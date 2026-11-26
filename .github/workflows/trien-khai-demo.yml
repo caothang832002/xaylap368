@@ -1,0 +1,44 @@
+# Bản chạy thử trên máy chủ Mắt Bão (demo368.thaycaoanh.net).
+# Bí mật cần có trong Settings > Secrets and variables > Actions:
+#   DEMO_HOST (địa chỉ IP), DEMO_PORT (cổng SSH, thường 22), DEMO_USER (thường root), DEMO_PASSWORD
+name: Bản chạy thử
+
+on:
+  workflow_dispatch:
+    inputs:
+      viec:
+        description: "kiem-tra (chỉ xem máy) hoặc trien-khai"
+        required: true
+        default: kiem-tra
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ban-chay-thu
+  cancel-in-progress: false
+
+jobs:
+  chay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SSHPASS: ${{ secrets.DEMO_PASSWORD }}
+      HOST: ${{ secrets.DEMO_HOST }}
+      PORT: ${{ secrets.DEMO_PORT || '22' }}
+      USER: ${{ secrets.DEMO_USER || 'root' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài sshpass
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+      - name: Kiểm tra máy chủ (chỉ đọc)
+        if: inputs.viec == 'kiem-tra'
+        run: |
+          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -p "$PORT" "$USER@$HOST" 'bash -s' < deploy/kiem-tra-may-chu.sh
+      - name: Triển khai
+        if: inputs.viec == 'trien-khai'
+        run: |
+          test -f deploy/trien-khai.sh || { echo "Chưa có deploy/trien-khai.sh"; exit 1; }
+          tar czf /tmp/ma.tgz --exclude=.git --exclude=node_modules .
+          sshpass -e scp -o StrictHostKeyChecking=accept-new -P "$PORT" /tmp/ma.tgz "$USER@$HOST:/tmp/xaylap368-ma.tgz"
+          sshpass -e ssh -o StrictHostKeyChecking=accept-new -p "$PORT" "$USER@$HOST" 'bash -s' < deploy/trien-khai.sh
