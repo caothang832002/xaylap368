@@ -10,6 +10,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { toAuditJson, writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
+import { syncInvoiceObligations } from '../cashflow/cashflow-queries.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { effectiveVersionAt } from '../contracts/versioning.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -161,6 +162,9 @@ export class AcceptanceSigningController {
         const replaced = record.previousVersionId ? await tx.acceptanceEvent.findUnique({ where: { recordId: record.previousVersionId } }) : null;
         if (replaced && !replaced.supersededAt) await tx.acceptanceEvent.update({ where: { id: replaced.id }, data: { supersededAt: new Date() } });
         if (event) await tx.acceptanceEvent.create({ data: { ...event, replacesEventId: replaced?.id ?? null } });
+        // M5-1, PL-10 (TC-PL-008): biên bản ký xong là sinh (hoặc cập nhật) nghĩa vụ lập hóa đơn ngay, không chờ thu tiền.
+        const owner = await tx.contract.findUniqueOrThrow({ where: { id: record.contractId }, select: { id: true, projectId: true, direction: true, regimeFundingSource: true } });
+        await syncInvoiceObligations(tx as unknown as ScopedPrisma, owner, me.userId, { tolerateRace: false });
       }
       await writeAudit(tx, { entityType: 'AcceptanceRecord', entityId: id, action: 'KY', projectId: record.projectId, userId: me.userId, before: { status: record.status }, after: { status, vaiTro: role, hinhThuc: input.hinhThuc, ghiNhanThay: onBehalf, yKien: input.yKien || null } });
       return updated;

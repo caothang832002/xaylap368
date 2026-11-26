@@ -99,4 +99,16 @@ export const INITIAL_RULES: InitialRule[] = [
     },
     note: `${NOTE} Kinh nghiệm công trình tương ứng chưa có tiêu chí cụ thể, chỉ liệt kê để người đánh giá xem.`,
   },
+  {
+    // M5-1 (docs/44 mục 3): hạn lập hóa đơn xây lắp tính từ ngày nghiệm thu. Quá hạn chỉ cảnh báo.
+    code: 'PL-10-HAN-LAP-HOA-DON',
+    description: 'Hóa đơn xây lắp lập tại thời điểm nghiệm thu, bàn giao, không phụ thuộc đã thu tiền hay chưa; hạn lập tính bằng số ngày sau ngày nghiệm thu.',
+    basisDocument: 'NĐ 254/2026; TT 91/2026/TT-BTC',
+    basisArticle: 'Điều 9 NĐ 254/2026',
+    basisClause: 'Khoản 4 điểm c',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    params: { soNgayToiDaSauNghiemThu: 0 },
+    note: `${NOTE} Số ngày 0 (lập ngay trong ngày nghiệm thu) và ngày hiệu lực là cách hiểu tạm, CHUA-DOI-CHIEU: cần kế toán, pháp chế 368 xác nhận.`,
+  },
 ];

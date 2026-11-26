@@ -1513,3 +1513,144 @@ model AcceptanceEvent {
 
   @@index([contractId, acceptedDate])
 }
+
+// ---------------------------------------------------------------------------
+// M5-1 (docs/44): nghĩa vụ hóa đơn (PL-10), hóa đơn, thu chi, phân bổ
+// ---------------------------------------------------------------------------
+
+enum InvoiceObligationStatus {
+  CHO_LAP
+  DA_LAP
+  MIEN
+}
+
+/// Nghĩa vụ lập hóa đơn, sinh từ sự kiện "đã nghiệm thu" của hợp đồng nhận thầu (PL-10, TC-PL-008): phát sinh khi biên bản
+/// ký xong, KHÔNG chờ thu tiền, KHÔNG phụ thuộc quy định áp dụng của hợp đồng (TC-PL-003). Hạn lập lấy từ bộ quy tắc pháp lý
+/// hiệu lực tại ngày phát sinh; lưu mã và phiên bản quy tắc đã dùng.
+model InvoiceObligation {
+  id                String                  @id @default(uuid()) @db.Uuid
+  projectId         String                  @db.Uuid
+  contractId        String                  @db.Uuid
+  /// Sự kiện nghiệm thu đang làm căn cứ. Biên bản có phiên bản mới được ký thì nghĩa vụ chuyển sang sự kiện mới.
+  acceptanceEventId String                  @unique @db.Uuid
+  recordId          String                  @db.Uuid
+  /// Giá trị đã nghiệm thu (đồng) theo sự kiện.
+  amount            BigInt
+  arisenDate        DateTime                @db.Date
+  /// Hạn lập theo quy tắc; null = không có quy tắc áp dụng tại ngày phát sinh.
+  dueDate           DateTime?               @db.Date
+  ruleCode          String?
+  ruleVersion       Int?
+  status            InvoiceObligationStatus @default(CHO_LAP)
+  exemptReason      String?
+  exemptById        String?                 @db.Uuid
+  exemptAt          DateTime?
+  /// Biên bản bị thay bằng phiên bản không còn được tính là đã nghiệm thu: nghĩa vụ không còn căn cứ.
+  supersededAt      DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  invoices Invoice[]
+
+  @@index([contractId, status])
+}
+
+enum InvoiceDirection {
+  BAN_RA
+  MUA_VAO
+}
+
+enum InvoiceKind {
+  GOC
+  DIEU_CHINH
+  THAY_THE
+}
+
+/// Hóa đơn nhập tay (chưa nối hóa đơn điện tử). Tiền là số nguyên đồng. Hóa đơn điều chỉnh (giá trị âm = giảm) và hóa đơn
+/// thay thế trỏ về hóa đơn gốc. Không sửa, không xóa: nhập sai thì hủy có lý do.
+model Invoice {
+  id                String           @id @default(uuid()) @db.Uuid
+  projectId         String           @db.Uuid
+  contractId        String           @db.Uuid
+  direction         InvoiceDirection
+  kind              InvoiceKind      @default(GOC)
+  number            String
+  /// Ký hiệu hóa đơn.
+  series            String
+  date              DateTime         @db.Date
+  partnerId         String           @db.Uuid
+  amountBeforeTax   BigInt
+  /// Thuế suất (phần vạn); null = không kê thuế suất.
+  vatRateBp         Int?
+  vatAmount         BigInt
+  totalAmount       BigInt
+  paymentPeriodId   String?          @db.Uuid
+  obligationId      String?          @db.Uuid
+  originalInvoiceId String?          @db.Uuid
+  /// Ghi trên hóa đơn bị thay thế: mã hóa đơn thay thế.
+  replacedById      String?          @db.Uuid
+  note              String?
+  cancelledAt       DateTime?
+  cancelReason      String?
+  cancelledById     String?          @db.Uuid
+  createdById       String?          @db.Uuid
+  createdAt         DateTime         @default(now())
+
+  obligation  InvoiceObligation? @relation(fields: [obligationId], references: [id])
+  allocations CashAllocation[]
+
+  @@unique([contractId, direction, series, number])
+  @@index([contractId, date])
+  @@index([originalInvoiceId])
+  @@index([obligationId])
+  @@index([paymentPeriodId])
+}
+
+enum CashDirection {
+  THU
+  CHI
+}
+
+/// Một lần thu (hợp đồng nhận thầu) hoặc chi (hợp đồng giao thầu). Phần chưa phân bổ là "thu trước / chi trước chưa phân bổ".
+/// Chứng từ chỉ ghi số tham chiếu; không lưu số tài khoản ngân hàng.
+model CashEntry {
+  id              String        @id @default(uuid()) @db.Uuid
+  projectId       String        @db.Uuid
+  contractId      String        @db.Uuid
+  direction       CashDirection
+  date            DateTime      @db.Date
+  amount          BigInt
+  partnerId       String        @db.Uuid
+  paymentPeriodId String?       @db.Uuid
+  documentRef     String
+  note            String?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  cancelledById   String?       @db.Uuid
+  createdById     String?       @db.Uuid
+  createdAt       DateTime      @default(now())
+
+  allocations CashAllocation[]
+
+  @@index([contractId, date])
+}
+
+/// Phân bổ một lần thu chi vào MỘT hóa đơn hoặc MỘT kỳ thanh toán. Tổng phân bổ không vượt giá trị hóa đơn, kỳ, lần thu chi.
+model CashAllocation {
+  id              String   @id @default(uuid()) @db.Uuid
+  projectId       String   @db.Uuid
+  contractId      String   @db.Uuid
+  cashEntryId     String   @db.Uuid
+  invoiceId       String?  @db.Uuid
+  paymentPeriodId String?  @db.Uuid
+  amount          BigInt
+  createdById     String?  @db.Uuid
+  createdAt       DateTime @default(now())
+
+  cashEntry CashEntry @relation(fields: [cashEntryId], references: [id], onDelete: Cascade)
+  invoice   Invoice?  @relation(fields: [invoiceId], references: [id])
+
+  @@index([cashEntryId])
+  @@index([invoiceId])
+  @@index([paymentPeriodId])
+}
