@@ -35,6 +35,7 @@ export const PERMISSIONS = [
   'DONG_TIEN_XEM', // M5 (docs/44 mục 4): xem nghĩa vụ hóa đơn, hóa đơn, thu chi, công nợ. Chỉ huy trưởng KHÔNG có.
   'DONG_TIEN_SUA', // M5-1: lập, hủy hóa đơn; ghi thu chi; phân bổ
   'NGHIA_VU_HOA_DON_MIEN', // M5-1, PL-10: ghi miễn (có lý do) hoặc bỏ miễn một nghĩa vụ lập hóa đơn
+  'LIEN_DANH_PHAN_BO_DUYET', // M5-2, CON-04 (docs/44 mục 4): duyệt phân bổ tiền thu hộ liên danh (người lập không tự duyệt)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -53,7 +54,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
   KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA'],
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN'],
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET'],
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',

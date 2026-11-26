@@ -282,6 +282,8 @@ model Contract {
   vatRateBp               Int?
   durationDays            Int?
   paymentTerms            String?
+  /// M5-2 (docs/44): số ngày phải thanh toán kể từ ngày gửi hồ sơ kỳ; null = dùng mặc định của cấu hình dòng tiền.
+  paymentTermDays         Int?
   parentContractId        String?           @db.Uuid
   roundingMode            RoundingMode      @default(HALF_UP)
   roundingUnit            BigInt            @default(1)
@@ -475,16 +477,50 @@ model JvScopeItem {
   @@index([versionId, memberId])
 }
 
-/// Chỗ giữ cho M5: phân bổ tiền theo thành viên và kỳ. Không gộp vào bảng thành viên.
+/// Phân bổ tiền theo thành viên và kỳ. Không gộp vào bảng thành viên.
+/// M5-2 (docs/44, CON-04): mỗi dòng là phần của một thành viên trong một lần phân bổ thu hộ (JvDistribution).
 model JvPeriodAllocation {
-  id        String   @id @default(uuid()) @db.Uuid
-  projectId String   @db.Uuid
-  memberId  String   @db.Uuid
-  periodId  String   @db.Uuid
-  amount    BigInt
-  createdAt DateTime @default(now())
+  id             String    @id @default(uuid()) @db.Uuid
+  projectId      String    @db.Uuid
+  memberId       String    @db.Uuid
+  periodId       String?   @db.Uuid
+  amount         BigInt
+  createdAt      DateTime  @default(now())
+  distributionId String?   @db.Uuid
+  /// Đầu mối đã chuyển trả phần này cho thành viên: ngày và số chứng từ (không lưu số tài khoản).
+  transferredAt  DateTime? @db.Date
+  transferRef    String?
+  transferredById String?  @db.Uuid
 
-  member JvMember @relation(fields: [memberId], references: [id])
+  member       JvMember        @relation(fields: [memberId], references: [id])
+  distribution JvDistribution? @relation(fields: [distributionId], references: [id], onDelete: Cascade)
+
+  @@index([distributionId])
+}
+
+/// M5-2 (docs/44 mục 2, 4; CON-04): một lần phân bổ tiền thu hộ của liên danh cho các thành viên. Kế toán lập, kế toán trưởng
+/// duyệt (người lập không tự duyệt). Tổng các dòng luôn bằng số tiền của lần thu; phần lẻ dồn vào thành viên đứng đầu.
+model JvDistribution {
+  id              String         @id @default(uuid()) @db.Uuid
+  projectId       String         @db.Uuid
+  contractId      String         @db.Uuid
+  cashEntryId     String         @db.Uuid
+  paymentPeriodId String?        @db.Uuid
+  amount          BigInt
+  /// THEO_PHAN_VIEC_KY | THEO_GIA_TRI_THANH_VIEN | NHAP_TAY
+  basis           String
+  status          ApprovalStatus @default(CHO_DUYET)
+  note            String?
+  createdById     String?        @db.Uuid
+  createdAt       DateTime       @default(now())
+  decidedById     String?        @db.Uuid
+  decidedAt       DateTime?
+  decisionNote    String?
+
+  lines JvPeriodAllocation[]
+
+  @@index([contractId])
+  @@index([cashEntryId])
 }
 
 // ---------------------------------------------------------------------------
@@ -850,6 +886,9 @@ model PaymentPeriod {
   returnReason          String?
   unlockReason          String?
   cancelReason          String?
+  /// M5-2 (docs/44): hạn thanh toán của kỳ do kế toán ghi tay (thay cho hạn tính từ ngày gửi hồ sơ + số ngày của hợp đồng).
+  paymentDueDate        DateTime? @db.Date
+  paymentDueNote        String?
 
   contract    Contract            @relation(fields: [contractId], references: [id])
   adjustments PendingAdjustment[]

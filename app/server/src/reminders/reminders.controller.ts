@@ -1,10 +1,15 @@
 // docs/40 mục 4.8, 6.5 — bảng nhắc hạn (bảo lãnh, chứng chỉ chỉ huy trưởng) và cấu hình mốc nhắc.
 // docs/41 mục 3 — nhật ký thi công gửi quá số ngày cấu hình (mặc định 3) mà chưa xác nhận cũng vào bảng này.
+// docs/44 mục 3 (M5-2) — hạn thanh toán của các khoản còn phải thu, phải trả (nhắc trước hạn theo mốc cấu hình, sau hạn luôn
+// nhắc) và nghĩa vụ lập hóa đơn còn chờ lập (PL-10, chỉ cảnh báo). Hai loại này CHỈ hiện với người có quyền xem dòng tiền ở dự
+// án đó (chỉ huy trưởng không thấy công nợ).
 // Đi qua lớp lọc phạm vi: mỗi người chỉ thấy hạn của dự án mình được xem.
 import { Body, Controller, ForbiddenException, Get, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { can, type UserContext } from '../access/user-context.js';
+import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
+import { can, inProjectSet, projectsWith, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { cashflowConfig, contractDebt } from '../cashflow/debt-queries.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
@@ -60,7 +65,8 @@ export class RemindersController {
     const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null } }, orderBy: { certExpiry: 'asc' } });
     const confirmDays = await diaryConfirmDays(this.prisma);
     const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
-    const items: { loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+    const items: { loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+      ...(await this.cashflowItems(me, at)),
       ...waiting.flatMap((d) => {
         const due = confirmationDueDate(d.submittedAt!, at, confirmDays);
         if (!due) return [];
@@ -88,6 +94,35 @@ export class RemindersController {
     ].filter((i) => i.muc !== null);
     items.sort((a, b) => a.hetHan.getTime() - b.hetHan.getTime());
     return { ngay: at, mocNgay: thresholds, nhatKyChoXacNhanNgay: confirmDays, muc: items };
+  }
+
+  /** M5-2 (docs/44 mục 3): khoản còn phải thu, phải trả đến gần hoặc quá hạn thanh toán; nghĩa vụ lập hóa đơn còn chờ lập. */
+  private async cashflowItems(me: UserContext, at: Date) {
+    const allowed = projectsWith(me, 'DONG_TIEN_XEM');
+    if (allowed !== 'ALL' && allowed.size === 0) return [];
+    const scoped = this.prisma.forUser(me);
+    const config = await cashflowConfig(this.prisma);
+    const out = outputContextFor(me);
+    const inScope = allowed === 'ALL' ? {} : { projectId: { in: [...allowed] } };
+    const money = (v: bigint) => v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const items: { loai: 'THANH_TOAN' | 'HOA_DON'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [];
+    const contracts = await scoped.contract.findMany({ where: { ...inScope, OR: [{ paymentPeriods: { some: { status: { notIn: ['NHAP', 'HUY'] } } } }, { id: { in: (await scoped.invoice.findMany({ where: { ...inScope, cancelledAt: null }, select: { contractId: true }, distinct: ['contractId'] })).map((i) => i.contractId) } }] } });
+    for (const contract of contracts) {
+      if (!inProjectSet(allowed, contract.projectId) || !canSeeContractPriceTotals(out, contract)) continue;
+      const debt = await contractDebt(scoped, this.prisma, contract, config, at);
+      for (const k of debt.khoan) {
+        if (k.conLai <= 0n || !k.hanThanhToan) continue;
+        items.push({ loai: 'THANH_TOAN', id: k.id, duAnId: contract.projectId, moTa: `${debt.loaiCongNo === 'PHAI_THU' ? 'Còn phải thu' : 'Còn phải trả'} ${money(k.conLai)} đồng — hợp đồng ${contract.number}, ${k.nhan}`, hetHan: k.hanThanhToan, muc: reminderLevel(k.hanThanhToan, at, config.nhacTruocNgay) });
+      }
+    }
+    const obligations = await scoped.invoiceObligation.findMany({ where: { ...inScope, status: 'CHO_LAP', supersededAt: null, dueDate: { not: null } } });
+    const numbers = new Map((await scoped.contract.findMany({ where: { id: { in: [...new Set(obligations.map((o) => o.contractId))] } }, select: { id: true, number: true } })).map((c) => [c.id, c.number]));
+    for (const o of obligations) {
+      if (!inProjectSet(allowed, o.projectId)) continue;
+      const ngay = o.arisenDate.toISOString().slice(0, 10).split('-').reverse().join('/');
+      items.push({ loai: 'HOA_DON', id: o.id, duAnId: o.projectId, moTa: `Chưa lập hóa đơn cho giá trị nghiệm thu ngày ${ngay} — hợp đồng ${numbers.get(o.contractId) ?? ''} (chỉ cảnh báo)`, hetHan: o.dueDate!, muc: reminderLevel(o.dueDate!, at, config.nhacTruocNgay) });
+    }
+    return items;
   }
 
   @Get('cau-hinh/nhac-han')
