@@ -25,7 +25,12 @@ type Scoped = ReturnType<PrismaService['forUser']>;
 async function relatedPartnerSources(scoped: Scoped): Promise<(string | null)[][]> {
   const contracts = await scoped.contract.findMany({ select: { partyAId: true, partyBId: true } });
   const members = await scoped.jvMember.findMany({ select: { partnerId: true } });
-  return [contracts.flatMap((c) => [c.partyAId, c.partyBId]), members.map((m) => m.partnerId)];
+  const guarantees = await scoped.guarantee.findMany({ select: { bankId: true, beneficiaryId: true } });
+  return [
+    contracts.flatMap((c) => [c.partyAId, c.partyBId]),
+    members.map((m) => m.partnerId),
+    guarantees.flatMap((g) => [g.bankId, g.beneficiaryId]),
+  ];
 }
 
 export function partnerVisible(set: PartnerSet, partnerId: string): boolean {

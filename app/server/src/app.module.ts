@@ -10,6 +10,7 @@ import { ResponseInterceptor } from './common/response.interceptor.js';
 import { ContractsController } from './contracts/contracts.controller.js';
 import { RegimeController } from './contracts/regime.controller.js';
 import { VersionsController } from './contracts/versions.controller.js';
+import { GuaranteesController } from './guarantees/guarantees.controller.js';
 import { HealthController } from './health/health.controller.js';
 import { JvController } from './jv/jv.controller.js';
 import { LegalRulesController } from './legal/legal-rules.controller.js';
@@ -17,7 +18,9 @@ import { LegalRulesService } from './legal/legal-rules.service.js';
 import { OrgUnitsController } from './org/org-units.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
+import { RemindersController } from './reminders/reminders.controller.js';
 import { SubcontractsController } from './subcontracts/subcontracts.controller.js';
 import { UsersController } from './users/users.controller.js';
 import { WbsController } from './wbs/wbs.controller.js';
@@ -41,6 +44,9 @@ import { WbsController } from './wbs/wbs.controller.js';
     JvController,
     SubcontractsController,
     AdvancesController,
+    GuaranteesController,
+    PersonnelController,
+    RemindersController,
   ],
   providers: [
     InitialAdminBootstrap,
