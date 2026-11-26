@@ -63,7 +63,8 @@ const ReleaseConfirmInput = z.object({ chungCu: z.string().min(1, 'Cần chứng
 
 type AdvanceRow = Awaited<ReturnType<ScopedPrisma['advance']['findUniqueOrThrow']>>;
 
-function termsOf(a: AdvanceRow): AdvanceTerms {
+/** Điều khoản thu hồi của một tạm ứng (M4-2 dùng lại khi trừ thật vào kỳ thanh toán). */
+export function termsOf(a: AdvanceRow): AdvanceTerms {
   return {
     recoveryMethod: a.recoveryMethod,
     recoveryRateBp: a.recoveryRateBp,

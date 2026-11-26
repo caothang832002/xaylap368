@@ -1,0 +1,336 @@
+// M4-2 (docs/43 mục 2, 3, 4; PL-13, PL-21 chưa đối chiếu bản gốc): tổng hợp kỳ thanh toán và luồng duyệt — chốt.
+// - Tổng hợp: phát sinh đã duyệt, điều chỉnh giá (nhập tay, có căn cứ), thuế GTGT, thu hồi tạm ứng và giữ lại (số dự kiến của
+//   M1, cho sửa tay có lý do), khấu trừ khác theo danh mục cấu hình, giá trị đề nghị.
+// - Luồng: NHAP → CHO_DUYET → DA_DUYET → DA_GUI → DUOC_CHAP_NHAN → DA_CHOT; trả lại về NHAP; hủy chốt; hủy kỳ.
+// - Trần thanh toán (docs/40 mục 4.3): vượt thì CHẶN — quy tắc hợp đồng, không phải ngưỡng pháp lý.
+// - PL-13: hợp đồng chưa xác nhận quy định áp dụng thì không gửi được (contractGates của M1).
+// - PL-21 (TC-PL-007): đến mốc thu hồi hết mà còn dư tạm ứng thì CẢNH BÁO, lưu kết quả kèm mã và phiên bản quy tắc. Chỉ chặn khi
+//   quy tắc là CHAN đã được pháp chế xác nhận (không bao giờ tự bật).
+// - Chốt: ghi thu hồi tạm ứng và giữ lại THẬT vào sổ của M1; hủy chốt (quyền riêng, có lý do) hoàn lại.
+// - Người lập không tự duyệt (IAM-02).
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
+import { z } from 'zod';
+import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
+import { can, type UserContext } from '../access/user-context.js';
+import { CurrentUser } from '../auth/auth.guard.js';
+import { writeAudit } from '../common/audit.js';
+import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
+import { getContractOr404 } from '../contracts/contracts.controller.js';
+import { today } from '../contracts/versioning.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { LegalRulesService } from '../legal/legal-rules.service.js';
+import { contractGates } from '../legal/regime.js';
+import { blocks } from '../legal/rules.js';
+import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { DEDUCTION_SETTING_KEY, deductionCategories, fullRecoveryChecks, loadSummaries, summaryView } from './payment-summary-queries.js';
+import { freeze, nextStatus, type PeriodAction, type PeriodSummary } from './payment-summary.js';
+
+const zNonNegative = zMoney.refine((v) => v >= 0n, 'Số tiền không được âm.');
+const zReason = z.string().trim().min(1, 'Phải ghi lý do.');
+const zManual = z.object({ soTien: zNonNegative, lyDo: zReason });
+
+const SummaryInput = z.object({
+  /** Phát sinh ĐÃ DUYỆT nằm ngoài BOQ của phiên bản áp dụng; phải ghi văn bản duyệt (TC-PL-018). */
+  phatSinhDaDuyet: z.object({ soTien: zNonNegative, canCu: z.string().trim().nullable().optional() }).optional(),
+  /** Điều chỉnh giá nhập tay (có thể âm); khác 0 phải ghi căn cứ. */
+  dieuChinhGia: z.object({ soTien: zMoney, canCu: z.string().trim().nullable().optional() }).optional(),
+  congThueGtgt: z.boolean().optional(),
+  /** null = bỏ sửa tay, dùng lại số dự kiến. */
+  thuHoiTamUng: zManual.nullable().optional(),
+  giuLai: zManual.nullable().optional(),
+  mocDat: z.array(z.string().trim().min(1)).max(50).optional(),
+  khauTruKhac: z.array(z.object({ loai: z.string().trim().min(1), dienGiai: z.string().trim().min(1, 'Ghi diễn giải cho khoản khấu trừ.'), soTien: zMoney.refine((v) => v > 0n, 'Số tiền khấu trừ phải lớn hơn 0.') })).max(100).optional(),
+});
+const DecisionInput = z.object({ dongY: z.boolean(), lyDo: z.string().trim().nullable().optional() });
+const SendInput = z.object({ ngayGui: zDate.optional() });
+const AcceptInput = z.object({ giaTriDuocChapNhan: zNonNegative });
+const ReasonInput = z.object({ lyDo: zReason });
+const CategoriesInput = z.object({ danhMuc: z.array(z.object({ ma: z.string().trim().regex(/^[A-Z0-9_]{1,40}$/, 'Mã chỉ gồm chữ hoa, số, gạch dưới.'), ten: z.string().trim().min(1) })).min(1).max(50) });
+
+type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
+type Period = Awaited<ReturnType<ScopedPrisma['paymentPeriod']['findUniqueOrThrow']>>;
+type Contract = Awaited<ReturnType<typeof getContractOr404>>;
+
+@Controller()
+export class PaymentWorkflowController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rules: LegalRulesService,
+  ) {}
+
+  // ---------------------------------------------------------------- Danh mục khấu trừ (cấu hình)
+
+  @Get('cau-hinh/thanh-toan/khau-tru')
+  async categories() {
+    return { danhMuc: await deductionCategories(this.prisma) };
+  }
+
+  @Put('cau-hinh/thanh-toan/khau-tru')
+  async setCategories(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    if (!can(me, 'NGUOI_DUNG_QUAN_LY', null)) throw new ForbiddenException('Chỉ quản trị đổi được danh mục khấu trừ.');
+    const { danhMuc } = parseInput(CategoriesInput, body);
+    if (new Set(danhMuc.map((d) => d.ma)).size !== danhMuc.length) throw new BadRequestException('Mã loại khấu trừ bị trùng.');
+    const saved = await this.prisma.appSetting.upsert({ where: { key: DEDUCTION_SETTING_KEY }, create: { key: DEDUCTION_SETTING_KEY, value: danhMuc }, update: { value: danhMuc } });
+    await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: DEDUCTION_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, after: saved });
+    return { danhMuc };
+  }
+
+  // ---------------------------------------------------------------- Tổng hợp kỳ
+
+  /** Sửa các số nhập tay của tổng hợp khi kỳ còn nháp. Trường không gửi thì giữ nguyên. */
+  @Put('thanh-toan/ky/:id/tong-hop')
+  async setSummary(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_LAP', before.projectId);
+    if (before.status !== 'NHAP') throw new ConflictException('Kỳ thanh toán không còn ở trạng thái nháp nên không sửa tổng hợp được.');
+    await this.assertLatest(scoped, before, 'sửa');
+    const contract = await getContractOr404(scoped, before.contractId);
+    const input = parseInput(SummaryInput, body);
+    const variation = input.phatSinhDaDuyet;
+    if (variation && variation.soTien > 0n && !variation.canCu) throw new BadRequestException('Phát sinh chỉ đưa vào giá trị đề nghị khi đã được duyệt: phải ghi văn bản duyệt phát sinh.');
+    const adjustment = input.dieuChinhGia;
+    if (adjustment && adjustment.soTien !== 0n && !adjustment.canCu) throw new BadRequestException('Điều chỉnh giá phải ghi căn cứ.');
+    if (input.congThueGtgt && contract.vatRateBp === null) throw new BadRequestException('Hợp đồng chưa khai thuế suất GTGT nên chưa cộng thuế vào kỳ được.');
+    if (input.khauTruKhac) {
+      const known = new Set((await deductionCategories(this.prisma)).map((c) => c.ma));
+      const unknown = input.khauTruKhac.find((d) => !known.has(d.loai));
+      if (unknown) throw new BadRequestException(`Loại khấu trừ "${unknown.loai}" không có trong danh mục cấu hình.`);
+    }
+    await scoped.$transaction(async (tx) => {
+      if (input.khauTruKhac) {
+        await tx.paymentDeduction.deleteMany({ where: { periodId: id } });
+        await tx.paymentDeduction.createMany({ data: input.khauTruKhac.map((d, i) => ({ projectId: before.projectId, periodId: id, category: d.loai, description: d.dienGiai, amount: d.soTien, sortOrder: i })) });
+      }
+      const after = await tx.paymentPeriod.update({
+        where: { id },
+        data: {
+          ...(variation ? { variationAmount: variation.soTien, variationBasis: variation.soTien > 0n ? variation.canCu : null } : {}),
+          ...(adjustment ? { priceAdjustmentAmount: adjustment.soTien, priceAdjustmentBasis: adjustment.soTien !== 0n ? adjustment.canCu : null } : {}),
+          ...(input.congThueGtgt === undefined ? {} : { applyVat: input.congThueGtgt }),
+          ...(input.thuHoiTamUng === undefined ? {} : { manualRecoveryAmount: input.thuHoiTamUng?.soTien ?? null, manualRecoveryReason: input.thuHoiTamUng?.lyDo ?? null }),
+          ...(input.giuLai === undefined ? {} : { manualRetentionAmount: input.giuLai?.soTien ?? null, manualRetentionReason: input.giuLai?.lyDo ?? null }),
+          ...(input.mocDat === undefined ? {} : { reachedMilestones: input.mocDat }),
+        },
+      });
+      await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'SUA_TONG_HOP', projectId: before.projectId, userId: me.userId, before: this.manualOf(before), after: { ...this.manualOf(after), khauTruKhac: input.khauTruKhac } });
+    });
+    return this.result(scoped, me, contract, id);
+  }
+
+  // ---------------------------------------------------------------- Luồng duyệt
+
+  /** Trình duyệt: kiểm trần, số dư tạm ứng, giá trị đề nghị; chụp các số tính ra để kỳ sau không bị đổi theo điều khoản mới. */
+  @Post('thanh-toan/ky/:id/trinh-duyet')
+  async submit(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_LAP', before.projectId);
+    this.step(before, 'TRINH_DUYET');
+    const contract = await getContractOr404(scoped, before.contractId);
+    const earlier = await scoped.paymentPeriod.findFirst({ where: { contractId: contract.id, periodNo: { lt: before.periodNo }, status: 'NHAP' }, select: { periodNo: true } });
+    if (earlier) throw new ConflictException(`Kỳ ${earlier.periodNo} còn ở trạng thái nháp; phải trình duyệt (hoặc hủy) kỳ trước rồi mới trình kỳ này.`);
+    const summary = await this.summaryOrThrow(scoped, contract, id);
+    if (summary.periodValue === 0n && summary.otherDeductions === 0n) throw new BadRequestException('Kỳ chưa có giá trị nào để trình duyệt.');
+    this.assertNoErrors(summary);
+    const checks = await this.legalChecks(scoped, contract, summary);
+    await scoped.$transaction(async (tx) => {
+      await tx.paymentPeriod.update({ where: { id }, data: { status: 'CHO_DUYET', summarySnapshot: freeze(summary) as object, proposedAmount: summary.proposed, submittedById: me.userId, submittedAt: new Date(), returnReason: null } });
+      await this.rules.record(tx as unknown as ScopedPrisma, { projectId: before.projectId, entityType: 'PaymentPeriod', entityId: id }, checks, me.userId);
+      await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'TRINH_DUYET', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: 'CHO_DUYET', ...freeze(summary) } });
+    });
+    return this.result(scoped, me, contract, id);
+  }
+
+  /** Giám đốc dự án duyệt hoặc trả lại (về nháp, phải ghi lý do). Người lập, người trình không tự duyệt. */
+  @Post('thanh-toan/ky/:id/duyet')
+  async decide(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_DUYET', before.projectId);
+    const input = parseInput(DecisionInput, body);
+    const contract = await getContractOr404(scoped, before.contractId);
+    if (!input.dongY) return this.sendBack(scoped, me, contract, before, input.lyDo ?? null);
+    this.step(before, 'DUYET');
+    requireDifferentApprover(before.createdById, me.userId);
+    requireDifferentApprover(before.submittedById, me.userId);
+    this.assertNoErrors(await this.summaryOrThrow(scoped, contract, id));
+    await this.transition(scoped, me, before, 'DUYET', { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() }, { nguoiDuyetId: me.userId });
+    return this.result(scoped, me, contract, id);
+  }
+
+  /** Trả lại về nháp khi đã duyệt chưa gửi, hoặc đã gửi mà bên giao thầu không chấp nhận. Bỏ số đã chụp để tính lại. */
+  @Post('thanh-toan/ky/:id/tra-lai')
+  async returnToDraft(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_DUYET', before.projectId);
+    const { lyDo } = parseInput(ReasonInput, body);
+    return this.sendBack(scoped, me, await getContractOr404(scoped, before.contractId), before, lyDo);
+  }
+
+  /** Gửi hồ sơ cho bên giao thầu. PL-13: hợp đồng chưa xác nhận quy định áp dụng thì không gửi được. */
+  @Post('thanh-toan/ky/:id/gui')
+  async send(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_LAP', before.projectId);
+    this.step(before, 'GUI');
+    const input = parseInput(SendInput, body ?? {});
+    const contract = await getContractOr404(scoped, before.contractId);
+    const gate = contractGates(contract).phatHanhHoSoThanhToan;
+    if (!gate.choPhep) throw new ConflictException(`Chưa gửi được hồ sơ thanh toán: ${gate.lyDo}`);
+    const summary = await this.summaryOrThrow(scoped, contract, id);
+    this.assertNoErrors(summary);
+    const checks = await this.legalChecks(scoped, contract, summary);
+    await scoped.$transaction(async (tx) => {
+      await tx.paymentPeriod.update({ where: { id }, data: { status: 'DA_GUI', sentById: me.userId, sentDate: input.ngayGui ?? today() } });
+      await this.rules.record(tx as unknown as ScopedPrisma, { projectId: before.projectId, entityType: 'PaymentPeriod', entityId: id }, checks, me.userId);
+      await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'GUI', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: 'DA_GUI', ngayGui: input.ngayGui ?? today() } });
+    });
+    return this.result(scoped, me, contract, id);
+  }
+
+  /** Kế toán ghi giá trị được bên giao thầu chấp nhận. */
+  @Post('thanh-toan/ky/:id/chap-nhan')
+  async accept(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_CHOT', before.projectId);
+    this.step(before, 'CHAP_NHAN');
+    const input = parseInput(AcceptInput, body);
+    await this.transition(scoped, me, before, 'CHAP_NHAN', { status: 'DUOC_CHAP_NHAN', acceptedAmount: input.giaTriDuocChapNhan, acceptedById: me.userId, acceptedAt: new Date() }, { giaTriDuocChapNhan: input.giaTriDuocChapNhan });
+    return this.result(scoped, me, await getContractOr404(scoped, before.contractId), id);
+  }
+
+  /**
+   * Chốt kỳ: ghi thu hồi tạm ứng và tiền giữ lại THẬT vào sổ của M1 (docs/40 mục 4.6, 4.7), khóa kỳ. Phải chốt theo thứ tự kỳ
+   * để số dư tạm ứng và trần giữ lại nối đúng.
+   */
+  @Post('thanh-toan/ky/:id/chot')
+  async close(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_CHOT', before.projectId);
+    this.step(before, 'CHOT');
+    const contract = await getContractOr404(scoped, before.contractId);
+    const open = await scoped.paymentPeriod.findFirst({ where: { contractId: contract.id, periodNo: { lt: before.periodNo }, status: { notIn: ['DA_CHOT', 'HUY'] } }, select: { periodNo: true } });
+    if (open) throw new ConflictException(`Kỳ ${open.periodNo} chưa chốt; phải chốt các kỳ trước theo thứ tự.`);
+    const summary = await this.summaryOrThrow(scoped, contract, id);
+    this.assertNoErrors(summary);
+    const label = `Kỳ thanh toán ${before.periodNo}`;
+    await scoped.$transaction(async (tx) => {
+      for (const share of summary.recoveryShares) {
+        // Số dư không được âm (docs/40 mục 4.6): kiểm lại theo sổ thật ngay trong giao dịch.
+        const advance = await tx.advance.findUniqueOrThrow({ where: { id: share.advanceId }, include: { disbursements: true, recoveries: true } });
+        const balance = advance.disbursements.filter((d) => d.status === 'DA_DUYET').reduce((sum, d) => sum + d.amount, 0n) - advance.recoveries.reduce((sum, r) => sum + r.amount, 0n);
+        if (share.amount > balance) throw new ConflictException(`Thu hồi tạm ứng của kỳ (${share.amount.toString()} đồng) vượt số dư tạm ứng chưa thu hồi trên sổ (${balance.toString()} đồng); trả lại kỳ để tính lại.`);
+        await tx.advanceRecovery.create({ data: { projectId: before.projectId, advanceId: share.advanceId, date: before.toDate, amount: share.amount, periodRef: label, paymentPeriodId: id, note: 'Ghi tự động khi chốt kỳ thanh toán.', createdById: me.userId } });
+      }
+      if (summary.retention > 0n) await tx.retentionEntry.create({ data: { projectId: before.projectId, contractId: contract.id, paymentPeriodId: id, date: before.toDate, amount: summary.retention, createdById: me.userId } });
+      await tx.paymentPeriod.update({ where: { id }, data: { status: 'DA_CHOT', lockedAt: new Date(), closedById: me.userId, unlockReason: null } });
+      await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'CHOT', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: 'DA_CHOT', thuHoiTamUng: summary.recovery, giuLai: summary.retention } });
+    });
+    return this.result(scoped, me, contract, id);
+  }
+
+  /** Hủy chốt (quyền riêng, phải ghi lý do): xóa các dòng sổ đã ghi khi chốt, mở khóa kỳ. Chỉ hủy chốt kỳ chốt sau cùng. */
+  @Post('thanh-toan/ky/:id/huy-chot')
+  async reopen(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_HUY_CHOT', before.projectId);
+    this.step(before, 'HUY_CHOT');
+    const { lyDo } = parseInput(ReasonInput, body);
+    const later = await scoped.paymentPeriod.findFirst({ where: { contractId: before.contractId, periodNo: { gt: before.periodNo }, status: 'DA_CHOT' }, select: { periodNo: true } });
+    if (later) throw new ConflictException(`Kỳ ${later.periodNo} sau kỳ này đã chốt; phải hủy chốt kỳ sau trước.`);
+    await scoped.$transaction(async (tx) => {
+      const recoveries = await tx.advanceRecovery.findMany({ where: { paymentPeriodId: id } });
+      const retained = await tx.retentionEntry.findMany({ where: { paymentPeriodId: id } });
+      await tx.advanceRecovery.deleteMany({ where: { paymentPeriodId: id } });
+      await tx.retentionEntry.deleteMany({ where: { paymentPeriodId: id } });
+      await tx.paymentPeriod.update({ where: { id }, data: { status: 'DUOC_CHAP_NHAN', lockedAt: null, closedById: null, unlockReason: lyDo } });
+      await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'HUY_CHOT', projectId: before.projectId, userId: me.userId, before: { status: before.status, thuHoiTamUng: recoveries, giuLai: retained }, after: { status: 'DUOC_CHAP_NHAN', lyDo } });
+    });
+    return this.result(scoped, me, await getContractOr404(scoped, before.contractId), id);
+  }
+
+  /** Hủy kỳ chưa chốt (giữ bản ghi, không xóa). Chỉ hủy kỳ mới nhất để không làm lệch lũy kế các kỳ sau. */
+  @Post('thanh-toan/ky/:id/huy')
+  async cancel(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, before.status === 'NHAP' ? 'THANH_TOAN_LAP' : 'THANH_TOAN_DUYET', before.projectId);
+    this.step(before, 'HUY');
+    const { lyDo } = parseInput(ReasonInput, body);
+    await this.assertLatest(scoped, before, 'hủy');
+    await this.transition(scoped, me, before, 'HUY', { status: 'HUY', cancelReason: lyDo }, { lyDo });
+    return this.result(scoped, me, await getContractOr404(scoped, before.contractId), id);
+  }
+
+  // ---------------------------------------------------------------- Hàm dùng chung
+
+  private async periodOr404(scoped: ScopedPrisma, id: string): Promise<Period> {
+    const period = zUuid.safeParse(id).success ? await scoped.paymentPeriod.findUnique({ where: { id } }) : null;
+    if (!period) throw new NotFoundException('Không tìm thấy kỳ thanh toán.');
+    return period;
+  }
+
+  private step(period: Period, action: PeriodAction): void {
+    if (!nextStatus(period.status, action)) throw new ConflictException(`Kỳ thanh toán đang ở trạng thái ${period.status} nên không thực hiện được bước này.`);
+  }
+
+  private async assertLatest(scoped: ScopedPrisma, period: Period, verb: string): Promise<void> {
+    const later = await scoped.paymentPeriod.findFirst({ where: { contractId: period.contractId, periodNo: { gt: period.periodNo }, status: { not: 'HUY' } }, select: { periodNo: true } });
+    if (later) throw new ConflictException(`Hợp đồng đã có kỳ ${later.periodNo} sau kỳ này; chỉ ${verb} được kỳ mới nhất để không làm lệch lũy kế.`);
+  }
+
+  private async summaryOrThrow(scoped: ScopedPrisma, contract: Contract, id: string): Promise<PeriodSummary> {
+    const summary = (await loadSummaries(scoped, contract)).get(id);
+    if (!summary) throw new ConflictException('Không tính được tổng hợp của kỳ thanh toán.');
+    return summary;
+  }
+
+  /** Lỗi của tổng hợp (vượt trần thanh toán, thu hồi vượt số dư, giá trị đề nghị âm): chặn — quy tắc hợp đồng. */
+  private assertNoErrors(summary: PeriodSummary): void {
+    if (summary.errors.length) throw new BadRequestException({ message: summary.overCeiling ? 'Kỳ thanh toán vượt trần thanh toán của hợp đồng.' : 'Tổng hợp kỳ thanh toán chưa hợp lệ.', chiTiet: summary.errors });
+  }
+
+  /** PL-21: chỉ chặn khi quy tắc là CHAN đã được pháp chế xác nhận; còn lại là cảnh báo, vẫn cho đi tiếp. */
+  private async legalChecks(scoped: ScopedPrisma, contract: Contract, summary: PeriodSummary) {
+    const checks = await fullRecoveryChecks(scoped, this.rules, contract, summary);
+    if (blocks(checks)) throw new BadRequestException({ message: 'Kỳ thanh toán vi phạm quy tắc đã được pháp chế xác nhận (CHAN).', kiemTraPhapLy: checks });
+    return checks;
+  }
+
+  private async sendBack(scoped: ScopedPrisma, me: UserContext, contract: Contract, before: Period, reason: string | null) {
+    this.step(before, 'TRA_LAI');
+    if (!reason) throw new BadRequestException('Trả lại kỳ thanh toán phải ghi lý do.');
+    await this.transition(scoped, me, before, 'TRA_LAI', { status: 'NHAP', summarySnapshot: Prisma.DbNull, proposedAmount: null, acceptedAmount: null, approvedById: null, approvedAt: null, sentById: null, sentDate: null, returnReason: reason }, { lyDo: reason });
+    return this.result(scoped, me, contract, before.id);
+  }
+
+  private async transition(scoped: ScopedPrisma, me: UserContext, before: Period, action: PeriodAction, data: Prisma.PaymentPeriodUncheckedUpdateInput & { status: Period['status'] }, auditAfter: Record<string, unknown> = {}) {
+    await scoped.$transaction(async (tx: Tx) => {
+      await tx.paymentPeriod.update({ where: { id: before.id }, data });
+      await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: before.id, action, projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: data.status, ...auditAfter } });
+    });
+  }
+
+  private manualOf(p: Period) {
+    return { phatSinhDaDuyet: p.variationAmount, canCuPhatSinh: p.variationBasis, dieuChinhGia: p.priceAdjustmentAmount, canCuDieuChinhGia: p.priceAdjustmentBasis, congThueGtgt: p.applyVat, thuHoiTamUngTay: p.manualRecoveryAmount, lyDoThuHoi: p.manualRecoveryReason, giuLaiTay: p.manualRetentionAmount, lyDoGiuLai: p.manualRetentionReason, mocDat: p.reachedMilestones };
+  }
+
+  /** Kết quả các bước của luồng: thông tin kỳ và tổng hợp (bảng dòng xem ở GET thanh-toan/ky/:id). Số tiền che theo quyền. */
+  private async result(scoped: ScopedPrisma, me: UserContext, contract: Contract, id: string) {
+    const period = await this.periodOr404(scoped, id);
+    const canSee = canSeeContractPriceTotals(outputContextFor(me), contract);
+    return {
+      id: period.id, contractId: period.contractId, periodNo: period.periodNo, fromDate: period.fromDate, toDate: period.toDate, status: period.status, lockedAt: period.lockedAt,
+      sentDate: period.sentDate, returnReason: period.returnReason, unlockReason: period.unlockReason, cancelReason: period.cancelReason,
+      tongHop: canSee ? await summaryView(scoped, this.rules, contract, id) : null,
+      ...(canSee ? {} : { daCheDonGia: true }),
+    };
+  }
+}

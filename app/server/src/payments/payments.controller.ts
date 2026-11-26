@@ -1,6 +1,6 @@
 // M4-1 (docs/43 mục 2, 3, 4; PL-03 chưa đối chiếu bản gốc): kỳ thanh toán — lập kỳ, dòng kỳ theo loại giá, lũy kế.
-// Tổng hợp kỳ, trừ tạm ứng và giữ lại, trần thanh toán, duyệt, gửi, chốt: việc M4-2. Bộ hồ sơ, xuất Excel: việc M4-3.
-// Màn hình: việc M4-4. Mọi truy vấn đi qua lớp lọc phạm vi dự án dùng chung; đơn giá, thành tiền của hợp đồng giao thầu
+// Tổng hợp kỳ, trừ tạm ứng và giữ lại, trần thanh toán, duyệt, gửi, chốt (M4-2): payment-workflow.controller.ts; ở đây chỉ
+// ghép phần tổng hợp vào kết quả xem kỳ. Bộ hồ sơ, xuất Excel: việc M4-3. Màn hình: việc M4-4. Mọi truy vấn đi qua lớp lọc phạm vi dự án dùng chung; đơn giá, thành tiền của hợp đồng giao thầu
 // bị che với người không có quyền xem đơn giá giao thầu (docs/40 mục 5).
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
@@ -16,8 +16,10 @@ import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { effectiveVersionAt } from '../contracts/versioning.js';
 import { sumByLine } from '../diary/diary-progress.js';
 import { formatQuantity, parseQuantity, roundingRuleOf, sumMoney } from '../money/money.js';
+import { LegalRulesService } from '../legal/legal-rules.service.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
-import { basisOf, computeLines, defaultInputs, previousTotals, type BoqForPayment, type ComputedLine, type LineInput, type PriorLine } from './payment-calc.js';
+import { basisOf, computeLines, defaultInputs, payableLimit, pendingVariationQuantity, previousTotals, type BoqForPayment, type ComputedLine, type LineInput, type PriorLine } from './payment-calc.js';
+import { loadSummaries, summaryView } from './payment-summary-queries.js';
 
 const zQuantity = z.string().transform((value, ctx) => {
   const scaled = parseQuantity(value);
@@ -42,7 +44,10 @@ type Contract = Awaited<ReturnType<typeof getContractOr404>>;
 
 @Controller()
 export class PaymentsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rules: LegalRulesService,
+  ) {}
 
   /** Danh sách kỳ của hợp đồng kèm giá trị kỳ này và lũy kế (che với hợp đồng giao thầu nếu không có quyền). */
   @Get('hop-dong/:id/thanh-toan/ky')
@@ -51,11 +56,15 @@ export class PaymentsController {
     const contract = await getContractOr404(scoped, id);
     const canSee = canSeeContractPriceTotals(outputContextFor(me), contract);
     const periods = await scoped.paymentPeriod.findMany({ where: { contractId: contract.id }, include: { lines: { select: { amount: true } } }, orderBy: { periodNo: 'asc' } });
+    const summaries = canSee ? await loadSummaries(scoped, contract) : new Map();
     let cumulative = 0n;
-    return periods.map(({ lines, ...p }) => {
+    return periods.map(({ lines, summarySnapshot: _snapshot, ...p }) => {
       const value = sumMoney(lines.map((l) => l.amount));
       if (p.status !== 'HUY') cumulative += value;
-      return { ...p, soDong: lines.length, giaTriKyNay: canSee ? value : null, luyKeDenKyNay: canSee ? (p.status === 'HUY' ? null : cumulative) : null, ...(canSee ? {} : { daCheDonGia: true }) };
+      // M4-2: giá trị đề nghị (sau thuế, trừ tạm ứng, giữ lại, khấu trừ khác) — che cùng với các số tổng.
+      // Các cột tiền của tổng hợp (đề nghị, được chấp nhận, số nhập tay) chỉ trả qua `giaTriDeNghi`, `giaTriDuocChapNhan` đã che theo quyền.
+      const { variationAmount: _v, priceAdjustmentAmount: _a, manualRecoveryAmount: _r, manualRetentionAmount: _t, proposedAmount: _p, acceptedAmount, ...header } = p;
+      return { ...header, giaTriDuocChapNhan: canSee ? acceptedAmount : null, soDong: lines.length, giaTriKyNay: canSee ? value : null, luyKeDenKyNay: canSee ? (p.status === 'HUY' ? null : cumulative) : null, giaTriDeNghi: summaries.get(p.id)?.proposed ?? null, ...(canSee ? {} : { daCheDonGia: true }) };
     });
   }
 
@@ -201,7 +210,7 @@ export class PaymentsController {
       const isRate = basisOf(b.priceType) === 'TY_LE';
       const quantity = line ? scaled(line.quantity) : 0n;
       const amount = line?.amount ?? 0n;
-      const remaining = accepted - prev.quantity;
+      const remaining = payableLimit(b, basis.accepted) - prev.quantity;
       return {
         // projectId, isSubcontract và unitPrice để lớp che trường áp đúng quy tắc đơn giá giao thầu cho cả dòng.
         projectId: contract.projectId,
@@ -219,6 +228,8 @@ export class PaymentsController {
         khoiLuongKyNay: isRate ? null : formatQuantity(quantity),
         khoiLuongLuyKe: isRate ? null : formatQuantity(prev.quantity + quantity),
         toiDaKyNay: isRate ? null : formatQuantity(remaining > 0n ? remaining : 0n),
+        // TC-PL-018: phần đã nghiệm thu vượt khối lượng hợp đồng — phát sinh chờ duyệt, chưa vào giá trị đề nghị.
+        phatSinhChoDuyet: isRate ? null : formatQuantity(pendingVariationQuantity(b, basis.accepted)),
         tyLeKyTruoc: isRate ? prev.percentBp : null,
         tyLeLuyKe: isRate ? (line?.percentBp ?? prev.percentBp) : null,
         unitPrice: b.unitPrice,
@@ -232,14 +243,17 @@ export class PaymentsController {
     const canSee = canSeeContractPriceTotals(outputContextFor(me), contract);
     const parts = [...new Map(basis.boq.map((b) => [b.row.part.id, b.row.part])).values()];
     const total = (list: typeof rows) => ({ giaTriKyNay: sumMoney(list.map((r) => r.amount)), luyKeKyTruoc: sumMoney(list.map((r) => r.previousAmount)), luyKeDenKyNay: sumMoney(list.map((r) => r.cumulativeAmount)) });
-    const { lines: _lines, ...header } = period;
+    const { lines: _lines, summarySnapshot: _snapshot, ...header } = period;
     return {
       ...header,
+      // M4-2: số nhập tay và số chụp của tổng hợp nằm trong `tongHop`; ở phần đầu chỉ giữ thông tin luồng.
+      variationAmount: undefined, priceAdjustmentAmount: undefined, manualRecoveryAmount: undefined, manualRetentionAmount: undefined, proposedAmount: undefined, acceptedAmount: undefined,
       phienBan: { id: basis.version.id, seq: basis.version.seq, number: basis.version.number },
       lamTron: { cach: contract.roundingMode, donVi: contract.roundingUnit },
       dong: rows,
       // Số tổng suy ra từ đơn giá: che như đơn giá giao thầu (docs/40 mục 5).
       tong: canSee ? { ...total(rows), theoPhan: parts.map((p) => ({ phanId: p.id, ma: p.code, ten: p.name, loaiGia: p.priceType, ...total(rows.filter((r) => r.phanId === p.id)) })) } : null,
+      tongHop: canSee ? await summaryView(scoped, this.rules, contract, period.id) : null,
       ...(canSee ? {} : { daCheDonGia: true }),
     };
   }

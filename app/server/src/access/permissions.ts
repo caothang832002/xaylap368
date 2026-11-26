@@ -28,7 +28,10 @@ export const PERMISSIONS = [
   'NGHIEM_THU_KY', // M3-2, PL-15: duyệt nội bộ, ký biên bản nghiệm thu theo vai trò của mình; trả lại
   'NGHIEM_THU_GHI_NHAN_KY_NGOAI', // M3-2, PL-16: ghi nhận chữ ký của bên ngoài (tư vấn giám sát, chủ đầu tư) theo tệp đính kèm
   'NGHIEM_THU_CAU_HINH_SUA', // M3-2, PL-15: cấu hình vai trò ký bắt buộc, bật tắt "nội bộ đạt trước" theo dự án
-  'THANH_TOAN_LAP', // M4: lập, sửa kỳ thanh toán khi còn nháp
+  'THANH_TOAN_LAP', // M4: lập, sửa kỳ thanh toán khi còn nháp; trình duyệt; gửi hồ sơ sau khi được duyệt
+  'THANH_TOAN_DUYET', // M4-2: duyệt hoặc trả lại kỳ thanh toán (người lập không tự duyệt)
+  'THANH_TOAN_CHOT', // M4-2: ghi giá trị được chấp nhận, chốt kỳ (ghi thu hồi tạm ứng, giữ lại thật vào sổ)
+  'THANH_TOAN_HUY_CHOT', // M4-2: hủy chốt kỳ (quyền riêng, phải ghi lý do; hoàn lại sổ tạm ứng, giữ lại)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -44,8 +47,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'XEM_DON_GIA_GIAO_THAU',
     'THANH_TOAN_LAP', // M4 (docs/43 mục 4): phòng hợp đồng lập kỳ thanh toán. Vai trò "kỹ thuật thanh toán" riêng chưa có.
   ],
-  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU'],
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU'],
+  // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
+  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT'],
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT'],
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',
@@ -58,6 +62,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'AI_CAU_HINH_SUA',
     'NGHIEM_THU_GHI_NHAN_KY_NGOAI',
     'NGHIEM_THU_CAU_HINH_SUA',
+    'THANH_TOAN_DUYET', // M4-2 (docs/43 mục 4): giám đốc dự án duyệt kỳ thanh toán
   ],
   BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
