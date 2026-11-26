@@ -2,7 +2,7 @@
 // nhật ký do chủ đầu tư và nhà thầu thống nhất trước khi thi công; không áp một mẫu duy nhất.
 //
 // CHUA-DOI-CHIEU: bộ mặc định dưới đây dựng theo mô tả Phụ lục IIa trong docs/10 (PL-01), CHƯA đối chiếu với
-// văn bản gốc (chưa có trong docs/van-ban-goc/). Không khẳng định là đúng mẫu nhà nước; dự án sửa được.
+// văn bản gốc (chưa có trong docs/van-ban-goc/, xem Issue #17). Không khẳng định là đúng mẫu nhà nước; dự án sửa được.
 
 /** Các trường có thể đặt bắt buộc. Thêm trường mới: bổ sung ở đây và ở missingRequiredFields(). */
 export const DIARY_FIELDS = {
