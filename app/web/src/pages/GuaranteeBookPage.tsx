@@ -1,7 +1,8 @@
 // Màn hình 6.4: sổ bảo lãnh toàn công ty (theo phạm vi người dùng), lọc theo hạn, ngân hàng, loại.
 import { useState } from 'react';
 import { api } from '../api';
-import { Field, Status, useLoad } from '../components/common';
+import { Status, useLoad } from '../components/common';
+import { Card, DateInput, PageHeader, SelectInput } from '../components/ui';
 import { label } from '../format';
 import { GuaranteeTable, type GuaranteeView } from './ContractPage';
 import { GuaranteeCreateForm } from './CreateForms';
@@ -22,33 +23,30 @@ export function GuaranteeBookPage() {
   const banks = useLoad(() => api.get<{ id: string; name: string }[]>('/doi-tac?vaiTro=NGAN_HANG'), []);
   return (
     <section>
-      <h1>Sổ bảo lãnh</h1>
+      <PageHeader title="Sổ bảo lãnh" />
       <GuaranteeCreateForm onCreated={rows.reload} />
-      <div className="toolbar">
-        <Field label="Hết hạn trước ngày">
-          <input type="date" value={filters.hetHanTruoc} onChange={(e) => setFilters({ ...filters, hetHanTruoc: e.target.value })} />
-        </Field>
-        <Field label="Ngân hàng">
-          <select value={filters.nganHangId} onChange={(e) => setFilters({ ...filters, nganHangId: e.target.value })}>
+      {/* GD-2 (docs/60 mục 3): hàng lọc nằm trong một thẻ, nhãn trên ô. */}
+      <Card>
+        <div className="ui-luoi-o">
+          <DateInput label="Hết hạn trước ngày" value={filters.hetHanTruoc} onChange={(e) => setFilters({ ...filters, hetHanTruoc: e.target.value })} />
+          <SelectInput label="Ngân hàng" value={filters.nganHangId} onChange={(e) => setFilters({ ...filters, nganHangId: e.target.value })}>
             <option value="">Tất cả</option>
             {(banks.data ?? []).map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
               </option>
             ))}
-          </select>
-        </Field>
-        <Field label="Loại">
-          <select value={filters.loai} onChange={(e) => setFilters({ ...filters, loai: e.target.value })}>
+          </SelectInput>
+          <SelectInput label="Loại" value={filters.loai} onChange={(e) => setFilters({ ...filters, loai: e.target.value })}>
             <option value="">Tất cả</option>
             {TYPES.map((t) => (
               <option key={t} value={t}>
                 {label(t)}
               </option>
             ))}
-          </select>
-        </Field>
-      </div>
+          </SelectInput>
+        </div>
+      </Card>
       <Status state={rows}>{(list) => <GuaranteeTable rows={list} />}</Status>
     </section>
   );

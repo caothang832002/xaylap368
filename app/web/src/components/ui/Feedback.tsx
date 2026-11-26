@@ -36,13 +36,23 @@ export function EmptyState({ title, hint, action, icon }: { title: string; hint?
   );
 }
 
-/** Khung tải: các thanh xám giữ chỗ trong lúc chờ dữ liệu. */
-export function Skeleton({ lines = 3, label = 'Đang tải…' }: { lines?: number; label?: string }) {
+/**
+ * Khung tải: các thanh xám giữ chỗ trong lúc chờ dữ liệu. `quiet`: không tự xưng là vùng trạng thái (dùng ở chỗ trang đã
+ * có vùng trạng thái riêng, để trình đọc màn hình không đọc chồng), chỉ kèm dòng chữ ẩn.
+ */
+export function Skeleton({ lines = 3, label = 'Đang tải…', quiet }: { lines?: number; label?: string; quiet?: boolean }) {
+  const bars = Array.from({ length: lines }, (_, i) => <span key={i} style={{ width: `${92 - ((i * 17) % 40)}%` }} />);
+  if (quiet) {
+    return (
+      <div className="ui-khung-tai">
+        <p className="ui-an">{label}</p>
+        {bars}
+      </div>
+    );
+  }
   return (
     <div className="ui-khung-tai" role="status" aria-label={label}>
-      {Array.from({ length: lines }, (_, i) => (
-        <span key={i} style={{ width: `${92 - ((i * 17) % 40)}%` }} />
-      ))}
+      {bars}
     </div>
   );
 }

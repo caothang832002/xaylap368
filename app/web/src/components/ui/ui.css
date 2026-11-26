@@ -232,7 +232,7 @@ a {
 
 .ui-hang-so-lieu {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: var(--kc-3);
   margin-bottom: var(--kc-4);
 }
@@ -245,6 +245,7 @@ a {
   box-shadow: var(--bong-nhe);
   padding: var(--kc-3) var(--kc-4);
   min-width: 0;
+  container-type: inline-size;
 }
 
 .ui-so-lieu-dat {
@@ -278,11 +279,12 @@ a {
 }
 
 .ui-so-lieu-gia-tri {
-  font-size: var(--co-so-lieu);
+  /* Số tiền không bị bẻ dòng: cỡ chữ tự co theo bề rộng ô (không nhỏ hơn 15px, không lớn hơn --co-so-lieu). */
+  font-size: clamp(15px, 9.5cqi, var(--co-so-lieu));
   font-weight: 700;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .ui-so-lieu-ghi-chu {
@@ -637,9 +639,6 @@ a {
   }
   .ui-nut-cuoi .ui-nut {
     flex: 1;
-  }
-  .ui-so-lieu-gia-tri {
-    font-size: 22px;
   }
 }
 

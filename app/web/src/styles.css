@@ -454,3 +454,73 @@ details.create > summary::before {
 details.create[open] > summary::before {
   content: '−';
 }
+
+/* GD-2 (docs/60 mục 3): bảng của các màn hình cũ (.table-wrap) theo chuẩn bảng chung — tiêu đề cố định khi cuộn, cuộn ngang
+   trong khung của bảng, dòng đổi nền khi rê chuột; ô nội dung dài không bị bẻ từng chữ. */
+.table-wrap {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+.table-wrap table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.table-wrap tbody tr:hover td {
+  background: var(--be-mat-phu);
+}
+
+.table-wrap tbody tr.row-bad:hover td {
+  background: var(--bad-bg);
+}
+
+.table-wrap tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-wrap td {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.crumbs {
+  font-size: var(--co-chu-nho);
+  margin-bottom: var(--kc-2);
+}
+
+.toolbar {
+  padding: var(--kc-3) var(--kc-4);
+  background: var(--be-mat);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+}
+
+.facts {
+  box-shadow: var(--bong-nhe);
+}
+
+.ui-the .facts {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+@media print {
+  .table-wrap {
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+  }
+  .table-wrap thead th {
+    position: static;
+  }
+}
