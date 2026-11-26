@@ -62,6 +62,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   Invoice: 'projectId',
   CashEntry: 'projectId',
   CashAllocation: 'projectId',
+  JvDistribution: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
