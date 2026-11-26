@@ -49,3 +49,15 @@ Chưa kiểm: ứng dụng điện thoại, dùng khi mất mạng, quyền củ
 5. **Bổ sung vào M4:** vật tư chủ đầu tư cấp được khấu trừ; phạt; cảnh báo thanh toán vượt nghiệm thu.
 6. **Bổ sung vào M9:** hai mức cảnh báo định mức; lịch sử thay đổi định mức; % tiến độ nhập của phiếu mua.
 7. **Kéo lên:** nhập tiến độ từ Microsoft Project (PLN-01) và theo dõi chi phí theo khoản mục dự toán (COST-01, COST-02) nên vào bản chạy thử, vì lãnh đạo 368 sẽ so đúng hai màn hình này.
+
+## 6. Bổ sung từ trang hướng dẫn công khai (26/11/2026)
+
+Trang hướng dẫn: `helpfastcons.fastwork.vn` (không cần đăng nhập; mục lục cho máy đọc ở `/llms.txt`). Dùng để tra nghiệp vụ sau khi tài khoản dùng thử hết hạn. Nội dung chủ yếu là hướng dẫn bấm, ít quy tắc nghiệp vụ; bản cập nhật tính năng mới nhất ghi trên trang là tháng 3/2024, nên tài liệu đi sau phần mềm.
+
+- **Thanh toán:** giá trị đề nghị kỳ này = giá trị khối lượng kỳ này, cộng VAT, trừ chiết khấu, trừ thu hồi tạm ứng, trừ giữ lại. Thu hồi tạm ứng có ba cách: nhập số tiền, thu hết phần còn lại, hoặc theo % tổng tạm ứng. Khối lượng thanh toán lấy toàn bộ phần đã nghiệm thu chưa thanh toán, hoặc theo % trên khối lượng nghiệm thu. Chỉ giám đốc dự án hoặc kế toán dự án được lập. Nhập hàng loạt bằng Excel được.
+- **Luồng nhận thầu:** hợp đồng → phiếu thu tạm ứng → nhật ký khối lượng → bảng nghiệm thu → bảng thanh toán → chứng từ ghi nợ phải thu → công nợ. Có phân quyền người phụ trách từng hợp đồng.
+- **Vật tư:** định mức kho so được với dự trù từ BOQ hoặc từ kế hoạch thi công, và cập nhật ngược lại. Đề xuất mua lấy số lượng, đơn giá theo dự trù của hạng mục đã chọn. Có giới hạn khi xuất vượt định mức. Phiếu mua, nhập, xuất, hoàn, đề xuất mua, đề xuất cấp đều làm được trên điện thoại. Có tạm ứng và thu hồi tạm ứng nhà cung cấp.
+- **Nhật ký trên điện thoại:** vào từ công việc trong kế hoạch thi công rồi thêm nhật ký. Không thấy nhắc dùng khi mất mạng, giọng nói, định vị.
+- **Máy thi công (theo tài liệu):** danh mục máy, định mức máy lấy từ BOQ hoặc kế hoạch, so sánh định mức. Trang chi tiết không nhắc ca máy, nhiên liệu, chấm chuyến, bảo trì (slide thì có nêu).
+- **Phân quyền:** theo chức năng cho từng nhóm trong dự án. Không thấy phân quyền theo dữ liệu hay ẩn đơn giá.
+- **Không thấy trong toàn bộ mục lục:** liên danh, loại giá hợp đồng, mẫu biểu nhà nước, thí nghiệm, hồ sơ hoàn thành, AI.
