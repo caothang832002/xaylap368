@@ -84,6 +84,8 @@ export const ROLE_LABELS: Record<string, string> = {
   CHI_HUY_TRUONG: 'Chỉ huy trưởng',
   PHAP_CHE: 'Pháp chế',
   KY_THUAT_HIEN_TRUONG: 'Kỹ thuật hiện trường',
+  THU_KHO: 'Thủ kho',
+  PHONG_VAT_TU: 'Phòng vật tư',
 };
 
 export function roleText(me: Me | null): string {
