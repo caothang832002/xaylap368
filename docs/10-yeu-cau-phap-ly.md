@@ -23,7 +23,7 @@ Quy tắc bắt buộc với Claude Code:
 
 | Mã | Yêu cầu với phần mềm | Căn cứ | Điểm cần lưu ý | Phân hệ | Pháp lý | Lập trình | Kiểm thử |
 |---|---|---|---|---|---|---|---|
-| PL-01 | Nhật ký thi công: nội dung bắt buộc, xác nhận, đính chính | NĐ 207/2026 K13 Đ15, Phụ lục IIa | Hình thức nhật ký do chủ đầu tư và nhà thầu thống nhất trước khi thi công; không áp một mẫu duy nhất | M2 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |
+| PL-01 | Nhật ký thi công: nội dung bắt buộc, xác nhận, đính chính | NĐ 207/2026 K13 Đ15, Phụ lục IIa | Hình thức nhật ký do chủ đầu tư và nhà thầu thống nhất trước khi thi công; không áp một mẫu duy nhất | M2 | GPT-DE-XUAT | DA-LAM | DA-KIEM-THU |
 | PL-02 | Thỏa thuận dùng hồ sơ điện tử; xuất, in bản giấy khi cơ quan yêu cầu | NĐ 207/2026 K1, K2 Đ11 | Lưu văn bản thỏa thuận | M3, M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-03 | Hồ sơ thanh toán, quyết toán, thanh lý theo loại hợp đồng; thời hạn | NĐ 210/2026 Đ28–29, Đ30–31 | Ba quy trình tách riêng; hồ sơ theo loại giá và nguồn vốn | M4, M5 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-04 | Bảng xác định giá trị khối lượng hoàn thành Mẫu 03.a/TT | NĐ 254/2025, phụ lục mẫu biểu | Chỉ bắt buộc với dự án vốn đầu tư công | M4 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |

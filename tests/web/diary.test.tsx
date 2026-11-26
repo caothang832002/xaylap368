@@ -68,7 +68,7 @@ function server(routes: Record<string, unknown>) {
   }
   return mockServer(wrapped);
 }
-const bodyOf = (call: { body: unknown }) => JSON.parse(String(call.body));
+const bodyOf = (call: { body?: unknown }) => JSON.parse(String(call.body));
 
 beforeEach(() => {
   setToken('tok');
