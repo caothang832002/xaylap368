@@ -358,7 +358,7 @@ describe('M5-3: công nợ, liên danh, dự báo', () => {
     expect(within(period).getByText('04/11/2026')).toHaveAttribute('title', 'theo số ngày mặc định');
     expect(within(table).getByText('Đã đủ')).toHaveClass('ui-nhan-dat');
     const aging = screen.getByRole('table', { name: 'Bảng tuổi nợ' });
-    expect(within(aging).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent)).toEqual(['Chưa có hạn', 'Chưa đến hạn', 'Quá hạn 0–30 ngày', 'Quá hạn 31–60 ngày', 'Quá hạn 61–90 ngày', 'Quá hạn trên 90 ngày']);
+    expect(within(aging).getAllByRole('row').slice(1).map((r) => (r as HTMLTableRowElement).cells[0].textContent)).toEqual(['Chưa có hạn', 'Chưa đến hạn', 'Quá hạn 0–30 ngày', 'Quá hạn 31–60 ngày', 'Quá hạn 61–90 ngày', 'Quá hạn trên 90 ngày']);
     const bucket = within(aging).getByText('Quá hạn 31–60 ngày').closest('tr')!;
     expect(bucket).toHaveTextContent('179.999.999');
     expect(bucket).toHaveTextContent('59.999.999');
