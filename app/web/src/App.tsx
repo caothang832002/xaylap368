@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
 import { BoqImportPage } from './pages/BoqImportPage';
 import { ContractPage } from './pages/ContractPage';
+import { clearCachedLists } from './diary/cache';
+import { DiaryDetailPage } from './pages/DiaryDetailPage';
+import { DiaryCorrectionPage, DiaryEditPage } from './pages/DiaryEditPage';
+import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
@@ -73,7 +77,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
           Xây lắp 368
         </a>
         <nav aria-label="Chức năng chính">
-          <a href={href('du-an')} className={route.page === 'du-an' || route.page === 'chi-tiet-du-an' ? 'active' : undefined}>
+          <a href={href('du-an')} className={['du-an', 'chi-tiet-du-an', 'nhat-ky-du-an', 'lap-nhat-ky', 'nhat-ky', 'dinh-chinh-nhat-ky'].includes(route.page) ? 'active' : undefined}>
             Dự án
           </a>
           <a href={href('bao-lanh')} className={route.page === 'bao-lanh' ? 'active' : undefined}>
@@ -90,6 +94,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
             className="secondary"
             onClick={() => {
               setToken(null);
+              // Danh mục lưu trong máy để dùng khi mất mạng: xóa khi đăng xuất. Nháp nhật ký chưa gửi thì giữ lại cho người lập.
+              clearCachedLists();
               setLoggedIn(false);
             }}
           >
@@ -100,6 +106,10 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       <main className="khung">
         {route.page === 'du-an' && <ProjectsPage />}
         {route.page === 'chi-tiet-du-an' && <ProjectDetailPage id={route.id} />}
+        {route.page === 'nhat-ky-du-an' && <DiaryProjectPage projectId={route.id} tab={route.tab} />}
+        {route.page === 'lap-nhat-ky' && <DiaryEditPage projectId={route.id} syncKey={route.key} />}
+        {route.page === 'nhat-ky' && <DiaryDetailPage id={route.id} />}
+        {route.page === 'dinh-chinh-nhat-ky' && <DiaryCorrectionPage id={route.id} />}
         {route.page === 'hop-dong' && <ContractPage id={route.id} tab={route.tab} />}
         {route.page === 'nhap-boq' && <BoqImportPage id={route.id} />}
         {route.page === 'bao-lanh' && <GuaranteeBookPage />}

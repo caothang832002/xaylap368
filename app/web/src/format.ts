@@ -98,6 +98,26 @@ export const LABELS: Record<string, string> = {
   HALF_UP: 'Nửa lên',
   DOWN: 'Làm tròn xuống',
   UP: 'Làm tròn lên',
+  // M2: nhật ký thi công
+  CHO_XAC_NHAN: 'Chờ xác nhận',
+  CA_NGAY: 'Ca ngày',
+  CA_DEM: 'Ca đêm',
+  AN_TOAN: 'An toàn',
+  CHAT_LUONG: 'Chất lượng',
+  DUNG_THI_CONG: 'Dừng thi công',
+  THAY_DOI_THIET_KE: 'Thay đổi thiết kế',
+  KIEN_NGHI: 'Kiến nghị',
+  Y_KIEN_GIAM_SAT: 'Ý kiến giám sát',
+  NHE: 'Nhẹ',
+  TRUNG_BINH: 'Trung bình',
+  NANG: 'Nặng',
+  TU_VAN_GIAM_SAT: 'Tư vấn giám sát',
+  CHU_DAU_TU: 'Chủ đầu tư',
+  DANG_DUNG: 'Đang dừng',
+  DA_CHO_THI_CONG_LAI: 'Đã cho thi công lại',
+  DANG_THI_CONG: 'Đang thi công',
+  CO_MANG: 'Có mạng',
+  MAT_MANG: 'Mất mạng',
 };
 
 export function label(code: string | null | undefined): string {
