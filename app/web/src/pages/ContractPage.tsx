@@ -1,8 +1,11 @@
 // Màn hình 6.2: chi tiết hợp đồng theo thẻ. Dữ liệu và quyền do máy chủ quyết định; đơn giá giao thầu bị che
 // ở máy chủ (mục 5) nên giao diện chỉ hiện "không có quyền xem".
+// GD-3 (docs/60 mục 3): đầu trang có đường dẫn vị trí, trạng thái, ô số liệu; nội dung trong thẻ; bảng, nút, ô nhập của bộ thành phần chung.
+import { CalendarDays, Files, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, Badge, Field, Status, useLoad, Warnings, type CheckView } from '../components/common';
+import { Breadcrumb, ButtonLink, Card, EmptyState, Kpi, KpiRow, PageHeader, Table, Tabs } from '../components/ui';
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { href } from '../router';
 import { AdvanceCreateForm, GuaranteeCreateForm } from './CreateForms';
@@ -62,19 +65,17 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
       <Status state={contract}>
         {(c) => (
           <>
-            <p className="crumbs">
-              <a href={href('du-an')}>Dự án</a> / <a href={href(`du-an/${c.projectId}`)}>Dự án của hợp đồng</a> / {c.number}
-            </p>
-            <h1>
-              Hợp đồng {c.number} <Badge code={c.direction} tone="muted" />
-            </h1>
-            <nav className="tabs" aria-label="Các phần của hợp đồng">
-              {TABS.map(([key, text]) => (
-                <a key={key} href={href(`hop-dong/${id}/${key}`)} className={tab === key ? 'active' : undefined} aria-current={tab === key ? 'page' : undefined}>
-                  {text}
-                </a>
-              ))}
-            </nav>
+            <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: 'Dự án của hợp đồng', href: href(`du-an/${c.projectId}`) }, { label: c.number }]} />
+            <PageHeader title={`Hợp đồng ${c.number}`} status={<Badge code={c.direction} tone="muted" />}>
+              {c.title && <p className="ui-chu-phu">{c.title}</p>}
+            </PageHeader>
+            <KpiRow>
+              <Kpi label="Giá trị ban đầu" value={`${formatMoney(c.value)} đ`} icon={<Wallet />} />
+              <Kpi label="Phiên bản, phụ lục" value={c.versions.length} tone="nhap" icon={<Files />} />
+              <Kpi label="Ngày ký" value={formatDate(c.signedDate)} tone="tin" note={c.durationDays ? `thời hạn ${c.durationDays} ngày` : undefined} icon={<CalendarDays />} />
+              <Kpi label="Quy định áp dụng" value={<Badge code={c.regimeStatus} />} tone={c.regimeStatus === 'DA_XAC_NHAN' ? 'dat' : 'cho'} />
+            </KpiRow>
+            <Tabs label="Các phần của hợp đồng" active={tab} items={TABS.map(([key, text]) => ({ id: key, label: text, href: href(`hop-dong/${id}/${key}`) }))} />
             {tab === 'thong-tin' && <GeneralTab c={c} />}
             {tab === 'boq' && <BoqTab c={c} />}
             {tab === 'phien-ban' && <VersionsTab c={c} onChange={contract.reload} />}
@@ -110,7 +111,8 @@ function GeneralTab({ c }: { c: Contract }) {
   const ceiling = useLoad(() => api.get<{ tran: string | null }>(`/hop-dong/${c.id}/tran`), [c.id]);
   return (
     <>
-      <dl className="facts">
+      <Card title="Thông tin chung">
+      <dl className="ui-thong-tin">
         <dt>Bên giao</dt>
         <dd>{c.partyA.name}</dd>
         <dt>Bên nhận</dt>
@@ -134,13 +136,14 @@ function GeneralTab({ c }: { c: Contract }) {
         <dt>Hợp đồng cha</dt>
         <dd>{c.parentContract ? <a href={href(`hop-dong/${c.parentContract.id}`)}>{c.parentContract.number}</a> : '—'}</dd>
         <dt>Điều khoản thanh toán</dt>
-        <dd className="pre">{c.paymentTerms ?? '—'}</dd>
+        <dd className="ui-giu-dong">{c.paymentTerms ?? '—'}</dd>
       </dl>
+      </Card>
 
-      <h2>Quy định áp dụng (PL-13)</h2>
+      <Card title="Quy định áp dụng (PL-13)">
       <Status state={regime}>
         {(r) => (
-          <div className="card">
+          <div>
             <p>
               Trạng thái: <Badge code={r.trangThai} /> · Nguồn vốn: {label(r.nguonVon)} · Quy định đã chọn: {label(r.quyDinhChon)}
             </p>
@@ -149,7 +152,7 @@ function GeneralTab({ c }: { c: Contract }) {
                 <p>
                   Gợi ý của phần mềm (chỉ để tham khảo, người có quyền xác nhận): <strong>{label(r.goiY.goiY)}</strong>
                   {r.quyTacDaDung && (
-                    <span className="muted">
+                    <span className="ui-chu-phu">
                       {' '}
                       — theo quy tắc {r.quyTacDaDung.ma} phiên bản {r.quyTacDaDung.phienBan} ({r.quyTacDaDung.trangThaiPhapLy})
                     </span>
@@ -163,13 +166,13 @@ function GeneralTab({ c }: { c: Contract }) {
               </>
             )}
             {r.canCu && <p>Căn cứ: {r.canCu}</p>}
-            <p className="muted">{r.phamVi}</p>
+            <p className="ui-chu-phu">{r.phamVi}</p>
           </div>
         )}
       </Status>
       <Status state={gates}>
         {(g) => (
-          <ul className="gates">
+          <ul className="ui-ds-gon">
             <li>
               Phát hành hồ sơ thanh toán: {g.phatHanhHoSoThanhToan.choPhep ? <Badge code="DAT" /> : <Badge code="CHAN" />} {g.phatHanhHoSoThanhToan.lyDo}
             </li>
@@ -177,6 +180,7 @@ function GeneralTab({ c }: { c: Contract }) {
           </ul>
         )}
       </Status>
+      </Card>
     </>
   );
 }
@@ -202,15 +206,16 @@ function BoqTab({ c }: { c: Contract }) {
   const boq = useLoad(() => api.get<{ phienBan: Version | null; dong: BoqLine[]; tong: string | null }>(`/hop-dong/${c.id}/boq${query}`), [c.id, query]);
   return (
     <>
-      <h2>Phần hợp đồng</h2>
-      <ul>
-        {c.parts.map((p) => (
-          <li key={p.id}>
-            <strong>{p.code}</strong> — {p.name} ({label(p.priceType)})
-          </li>
-        ))}
-      </ul>
-      <div className="toolbar">
+      <Card title="Phần hợp đồng">
+        <ul className="ui-ds-gon">
+          {c.parts.map((p) => (
+            <li key={p.id}>
+              <strong>{p.code}</strong> — {p.name} ({label(p.priceType)})
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <div className="ui-thanh ui-thanh-khung">
         <Field label="Phiên bản">
           <select value={versionId} onChange={(e) => setVersionId(e.target.value)}>
             <option value="">Theo ngày (mặc định hôm nay)</option>
@@ -226,23 +231,20 @@ function BoqTab({ c }: { c: Contract }) {
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
         )}
-        <a className="button" href={href(`hop-dong/${c.id}/nhap-boq`)}>
-          Nhập BOQ từ Excel
-        </a>
-        <ActionButton action={() => downloadFile(`/hop-dong/${c.id}/boq/xuat-excel${query}`, `boq-${c.number}.xlsx`)}>Xuất Excel</ActionButton>
+        <ButtonLink href={href(`hop-dong/${c.id}/nhap-boq`)}>Nhập BOQ từ Excel</ButtonLink>
+        <ActionButton variant="phu" action={() => downloadFile(`/hop-dong/${c.id}/boq/xuat-excel${query}`, `boq-${c.number}.xlsx`)}>Xuất Excel</ActionButton>
       </div>
       <Status state={boq}>
         {(b) =>
           !b.phienBan ? (
-            <p className="muted">Chưa có phiên bản hiệu lực tại ngày này.</p>
+            <EmptyState title="Chưa có phiên bản hiệu lực tại ngày này." hint="Chọn một phiên bản cụ thể hoặc đổi ngày tra." />
           ) : (
             <>
               <p>
                 Đang xem: {label(b.phienBan.kind)} {b.phienBan.number ?? b.phienBan.seq} (<Badge code={b.phienBan.status} />) · Tổng thành tiền:{' '}
-                {b.tong === null ? <span className="muted">không có quyền xem</span> : <><strong>{formatMoney(b.tong)}</strong> đồng</>}
+                {b.tong === null ? <span className="ui-chu-phu">không có quyền xem</span> : <><strong>{formatMoney(b.tong)}</strong> đồng</>}
               </p>
-              <div className="table-wrap">
-                <table>
+              <Table>
                   <thead>
                     <tr>
                       <th>Phần</th>
@@ -259,19 +261,18 @@ function BoqTab({ c }: { c: Contract }) {
                       <tr key={l.id}>
                         <td>{l.part.code}</td>
                         <td>{l.code ?? ''}</td>
-                        <td>
+                        <td className="ui-cot-rong">
                           {l.description}
-                          {l.section && <div className="muted small">{l.section}</div>}
+                          {l.section && <div className="ui-chu-phu ui-chu-nho">{l.section}</div>}
                         </td>
                         <td>{l.unit ?? ''}</td>
                         <td className="num">{formatQuantity(l.quantity)}</td>
-                        <td className="num">{l.daCheDonGia ? <span className="muted">không có quyền xem</span> : formatMoney(l.unitPrice)}</td>
-                        <td className="num">{l.daCheDonGia ? <span className="muted">không có quyền xem</span> : formatMoney(l.amount)}</td>
+                        <td className="num">{l.daCheDonGia ? <span className="ui-chu-phu">không có quyền xem</span> : formatMoney(l.unitPrice)}</td>
+                        <td className="num">{l.daCheDonGia ? <span className="ui-chu-phu">không có quyền xem</span> : formatMoney(l.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </Table>
             </>
           )
         }
@@ -296,8 +297,7 @@ function VersionsTab({ c, onChange }: { c: Contract; onChange: () => void }) {
   return (
     <>
       <Warnings checks={warnings} />
-      <div className="table-wrap">
-        <table>
+      <Table>
           <thead>
             <tr>
               <th>#</th>
@@ -318,7 +318,7 @@ function VersionsTab({ c, onChange }: { c: Contract; onChange: () => void }) {
                 <td>{v.number ?? '—'}</td>
                 <td>
                   <Badge code={v.status} />
-                  {v.cancelledReason && <div className="muted small">Lý do hủy: {v.cancelledReason}</div>}
+                  {v.cancelledReason && <div className="ui-chu-phu ui-chu-nho">Lý do hủy: {v.cancelledReason}</div>}
                 </td>
                 <td>{formatDate(v.signedDate)}</td>
                 <td>{formatDate(v.effectiveDate)}</td>
@@ -328,7 +328,7 @@ function VersionsTab({ c, onChange }: { c: Contract; onChange: () => void }) {
                   {v.status === 'CHO_KY' && <ActionButton action={() => api.post(`/phien-ban/${v.id}/hieu-luc`)} onDone={done}>Đưa vào hiệu lực</ActionButton>}
                   {v.kind === 'PHU_LUC' && v.status !== 'HUY' && (
                     <ActionButton
-                      className="secondary"
+                      variant="phu"
                       action={() => {
                         const lyDo = window.prompt('Lý do hủy phiên bản:');
                         if (!lyDo) return Promise.resolve(null);
@@ -344,13 +344,12 @@ function VersionsTab({ c, onChange }: { c: Contract; onChange: () => void }) {
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </Table>
 
-      <h2>Trần trước và sau mỗi phiên bản</h2>
+      <Card title="Trần trước và sau mỗi phiên bản">
       <Status state={history}>
         {(rows) => (
-          <ul>
+          <ul className="ui-ds-gon">
             {rows.map((h) => (
               <li key={h.phienBanId}>
                 {h.so ?? `#${h.seq}`} (hiệu lực {formatDate(h.ngayHieuLuc)}, <Badge code={h.trangThai} />): trần {formatMoney(h.tranTruoc)} → {formatMoney(h.tranSau)} đồng
@@ -359,10 +358,11 @@ function VersionsTab({ c, onChange }: { c: Contract; onChange: () => void }) {
           </ul>
         )}
       </Status>
+      </Card>
 
-      <h2>Lập phụ lục</h2>
+      <Card title="Lập phụ lục">
       <form
-        className="card form-grid"
+        className="ui-luoi-o"
         onSubmit={(e) => {
           e.preventDefault();
         }}
@@ -393,6 +393,7 @@ function VersionsTab({ c, onChange }: { c: Contract; onChange: () => void }) {
           Lập phụ lục (chép BOQ từ phiên bản hiệu lực)
         </ActionButton>
       </form>
+      </Card>
     </>
   );
 }
@@ -412,7 +413,7 @@ function JvTab({ c }: { c: Contract }) {
     <Status state={jv}>
       {(d) =>
         d.thanhVien.length === 0 ? (
-          <p className="muted">Hợp đồng không có liên danh.</p>
+          <EmptyState title="Hợp đồng không có liên danh." />
         ) : (
           <>
             <p>
@@ -420,8 +421,7 @@ function JvTab({ c }: { c: Contract }) {
               {d.doiChieu.hopLe ? <Badge code="DAT" /> : <Badge code="CANH_BAO" />}
             </p>
             <Warnings checks={d.doiChieu.loi} />
-            <div className="table-wrap">
-              <table>
+            <Table>
                 <thead>
                   <tr>
                     <th>Thành viên</th>
@@ -449,8 +449,7 @@ function JvTab({ c }: { c: Contract }) {
                     </tr>
                   )}
                 </tbody>
-              </table>
-            </div>
+              </Table>
           </>
         )
       }
@@ -490,8 +489,7 @@ function SubcontractTab({ c }: { c: Contract }) {
                     </span>
                   ))}
             </p>
-            <div className="table-wrap">
-              <table>
+            <Table>
                 <thead>
                   <tr>
                     <th>Dòng BOQ</th>
@@ -502,7 +500,7 @@ function SubcontractTab({ c }: { c: Contract }) {
                 </thead>
                 <tbody>
                   {s.dong.map((d) => (
-                    <tr key={d.lineKey} className={d.vuot ? 'row-bad' : undefined}>
+                    <tr key={d.lineKey} className={d.vuot ? 'ui-dong-loi' : undefined}>
                       <td>{d.noiDung}</td>
                       <td className="num">{formatQuantity(d.khoiLuong368)}</td>
                       <td className="num">{formatQuantity(d.daGiaoThau)}</td>
@@ -510,8 +508,7 @@ function SubcontractTab({ c }: { c: Contract }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
           </>
         )
       }
@@ -550,11 +547,11 @@ function AdvancesTab({ c }: { c: Contract }) {
     <Status state={advances}>
       {(rows) =>
         rows.length === 0 ? (
-          <p className="muted">Chưa có tạm ứng.</p>
+          <EmptyState title="Chưa có tạm ứng." hint="Lập tạm ứng ở khối phía trên khi hợp đồng có thỏa thuận tạm ứng." />
         ) : (
-          <ul className="cards">
+          <ul className="ui-ds-the">
             {rows.map((a) => (
-              <li key={a.id} className="card">
+              <li key={a.id} className="ui-the">
                 <p>
                   Tạm ứng <strong>{formatMoney(a.agreedAmount)}</strong> đồng · thu hồi {label(a.recoveryMethod)}
                   {a.recoveryRateBp !== null && ` ${formatRateBp(a.recoveryRateBp)}/kỳ`}
@@ -601,9 +598,10 @@ function RetentionTab({ c }: { c: Contract }) {
     <Status state={r}>
       {(x) =>
         !x ? (
-          <p className="muted">Hợp đồng chưa khai báo tiền giữ lại.</p>
+          <EmptyState title="Hợp đồng chưa khai báo tiền giữ lại." />
         ) : (
-          <dl className="facts">
+          <Card title="Tiền giữ lại">
+          <dl className="ui-thong-tin">
             <dt>Tỷ lệ giữ lại mỗi kỳ</dt>
             <dd>{formatRateBp(x.rateBp)}</dd>
             <dt>Trần</dt>
@@ -617,6 +615,7 @@ function RetentionTab({ c }: { c: Contract }) {
             <dt>Được hoàn trả</dt>
             <dd>{x.duocHoanTra ? `Có (${x.releaseEvidence})` : 'Chưa — cần xác nhận điều kiện hoàn trả (PL-19)'}</dd>
           </dl>
+          </Card>
         )
       }
     </Status>
@@ -648,10 +647,9 @@ export interface GuaranteeView {
 }
 
 export function GuaranteeTable({ rows }: { rows: GuaranteeView[] }) {
-  if (rows.length === 0) return <p className="muted">Không có bảo lãnh.</p>;
+  if (rows.length === 0) return <EmptyState title="Không có bảo lãnh." hint="Bảo lãnh hiện ở đây sau khi được ghi vào sổ." />;
   return (
-    <div className="table-wrap">
-      <table>
+    <Table>
         <thead>
           <tr>
             <th>Loại</th>
@@ -683,8 +681,7 @@ export function GuaranteeTable({ rows }: { rows: GuaranteeView[] }) {
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
   );
 }
 
@@ -693,8 +690,10 @@ function FilesTab({ c }: { c: Contract }) {
   const [file, setFile] = useState<File | null>(null);
   return (
     <>
-      <div className="toolbar">
-        <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      <div className="ui-thanh ui-thanh-khung">
+        <Field label="Tệp kèm hợp đồng">
+          <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </Field>
         <ActionButton
           action={() => {
             if (!file) return Promise.reject(new Error('Chưa chọn tệp.'));
@@ -710,14 +709,14 @@ function FilesTab({ c }: { c: Contract }) {
         </ActionButton>
       </div>
       <Status state={files}>
-        {(list) => (
-          <ul>
+        {(list) => list.length === 0 ? <EmptyState title="Chưa có tệp nào." hint="Chọn tệp rồi bấm Tải lên." /> : (
+          <ul className="ui-ds-gon">
             {list.map((f) => (
               <li key={f.id}>
-                <ActionButton className="link" action={() => downloadFile(`/tep/${f.id}`, f.fileName)}>
+                <ActionButton variant="chu" small action={() => downloadFile(`/tep/${f.id}`, f.fileName)}>
                   {f.fileName}
                 </ActionButton>{' '}
-                <span className="muted small">
+                <span className="ui-chu-phu ui-chu-nho">
                   {formatDate(f.createdAt)} · SHA-256 {f.sha256.slice(0, 12)}…
                 </span>
               </li>
@@ -734,7 +733,7 @@ function HistoryTab({ c }: { c: Contract }) {
   return (
     <Status state={log}>
       {(rows) => (
-        <ul>
+        <ul className="ui-ds-gon">
           {rows.map((r) => (
             <li key={r.id}>
               {new Date(r.at).toLocaleString('vi-VN')} — {r.entityType} — {r.action}

@@ -7,10 +7,13 @@ export function StatusBadge({ tone = 'nhap', children }: { tone?: Tone; children
   return <span className={`ui-nhan ui-nhan-${tone}`}>{children}</span>;
 }
 
-/** Thông báo trong trang. Lỗi dùng role="alert" để trình đọc màn hình đọc ngay. */
-export function Notice({ tone = 'tin', title, children, onClose }: { tone?: Exclude<Tone, 'nhap'>; title?: string; children: ReactNode; onClose?: () => void }) {
+/**
+ * Thông báo trong trang. Lỗi dùng role="alert" để trình đọc màn hình đọc ngay; thông báo khác là vùng trạng thái.
+ * `passive` (GD-3): ghi chú có sẵn từ lúc mở trang (không phải kết quả của thao tác vừa làm) — role="note", không đọc chen ngang.
+ */
+export function Notice({ tone = 'tin', title, children, onClose, passive }: { tone?: Exclude<Tone, 'nhap'>; title?: string; children: ReactNode; onClose?: () => void; passive?: boolean }) {
   return (
-    <div className={`ui-thong-bao ui-thong-bao-${tone}`} role={tone === 'loi' ? 'alert' : 'status'}>
+    <div className={`ui-thong-bao ui-thong-bao-${tone}`} role={passive ? 'note' : tone === 'loi' ? 'alert' : 'status'}>
       <div>
         {title && <strong>{title} </strong>}
         {children}

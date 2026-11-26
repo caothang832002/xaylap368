@@ -116,7 +116,8 @@ a {
   min-width: 0;
 }
 
-.ui-o > label {
+.ui-o > label,
+.ui-o > .ui-o-nhan {
   font-size: var(--co-chu-nho);
   font-weight: 600;
   color: var(--chu);
@@ -620,6 +621,296 @@ a {
   overflow: auto;
 }
 
+/* ------------------------------------------------------------ GD-3: bố cục trong trang, danh sách, chữ phụ, bản in */
+/* Ô có phần nhập tự do (Field): gợi ý dưới ô; ô đánh dấu; ô nhập ngắn (số dòng, số thứ tự). */
+span.ui-o-goi-y {
+  display: block;
+}
+
+.ui-o-chon {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-2);
+  min-height: var(--vung-bam);
+  margin: var(--kc-2) 0;
+}
+
+.ui-o-chon input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+}
+
+.ui-o-ngan {
+  width: 5em;
+}
+
+/* Nhóm ô của một dòng lặp (công việc 1, công việc 2…): gọn hơn nhóm ô của cả biểu mẫu. */
+.ui-nhom-o-dong {
+  margin: var(--kc-2) 0;
+  padding: var(--kc-2) var(--kc-3) var(--kc-3);
+  background: var(--be-mat-phu);
+}
+
+.ui-nhom-o-dong > legend {
+  color: var(--chu);
+  font-size: var(--co-chu-nho);
+}
+
+/* Nút và cụm nút đặt trong lưới ô: nằm sát đáy ô, không giãn hết ô. */
+.ui-luoi-o > .ui-nut,
+.ui-luoi-o > .ui-hanh-dong {
+  align-self: end;
+  justify-self: start;
+}
+
+.ui-luoi-o > textarea,
+.ui-o textarea {
+  resize: vertical;
+}
+
+/* Khối dòng lặp trong lưới ô (phần hợp đồng, mốc thu hồi): chiếm trọn bề ngang. */
+.ui-dong-lap {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--kc-2);
+  justify-items: start;
+}
+
+.ui-dong-lap > .ui-luoi-o,
+.ui-dong-lap > fieldset {
+  width: 100%;
+  justify-self: stretch;
+}
+
+/* Hàng lọc, hàng nút: xếp ngang, tự xuống dòng; thêm `ui-thanh-khung` cho hàng lọc đầu danh sách. */
+.ui-thanh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--kc-3);
+  margin: var(--kc-3) 0;
+}
+
+.ui-thanh > .ui-o {
+  flex: 0 1 240px;
+}
+
+.ui-thanh > strong,
+.ui-thanh > a:not(.ui-nut) {
+  align-self: center;
+}
+
+.ui-thanh-khung {
+  padding: var(--kc-3) var(--kc-4);
+  background: var(--be-mat);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  box-shadow: var(--bong-nhe);
+}
+
+/* Nút kèm dòng báo lỗi của chính thao tác đó. */
+.ui-hanh-dong {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-2);
+  max-width: 100%;
+}
+
+/* Danh sách thẻ (mỗi mục một thẻ) và danh sách gọn trong thẻ. */
+.ui-ds-the {
+  list-style: none;
+  margin: 0 0 var(--kc-4);
+  padding: 0;
+  display: grid;
+  gap: var(--kc-3);
+}
+
+.ui-ds-the > .ui-the {
+  margin-bottom: 0;
+}
+
+.ui-the > :first-child {
+  margin-top: 0;
+}
+
+.ui-the > :last-child {
+  margin-bottom: 0;
+}
+
+.ui-ds-gon {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: var(--kc-1);
+}
+
+/* Khối gập mở (Collapsible). */
+.ui-gap-mo > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-2);
+  min-height: var(--vung-bam);
+  margin: calc(-1 * var(--kc-3)) 0;
+  color: var(--mau-chinh);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ui-gap-mo > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ui-gap-mo > summary::before {
+  content: '+';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--mau-chinh-nhat);
+  font-weight: 700;
+}
+
+.ui-gap-mo[open] > summary {
+  margin-bottom: var(--kc-3);
+}
+
+.ui-gap-mo[open] > summary::before {
+  content: '−';
+}
+
+/* Bảng thông tin dạng nhãn – giá trị (dl). Đứng riêng thì có khung; trong thẻ thì không. */
+.ui-thong-tin {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) 1fr;
+  gap: 6px var(--kc-4);
+  margin: 0 0 var(--kc-4);
+  padding: var(--kc-3) var(--kc-4);
+  background: var(--be-mat);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  box-shadow: var(--bong-nhe);
+}
+
+.ui-thong-tin dt {
+  color: var(--chu-phu);
+}
+
+.ui-thong-tin dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-the .ui-thong-tin {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Cảnh báo pháp lý, dòng lỗi: mỗi mục một dải nền vàng. */
+.ui-canh-bao {
+  list-style: none;
+  margin: var(--kc-2) 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.ui-canh-bao li {
+  padding: 6px 10px;
+  border-radius: var(--bo-goc);
+  background: var(--cho-nen);
+}
+
+/* Chữ phụ, chữ nhỏ, chữ báo lỗi, giữ xuống dòng của người nhập. */
+.ui-chu-phu {
+  color: var(--chu-phu);
+}
+
+.ui-chu-nho {
+  font-size: var(--co-chu-nho);
+}
+
+.ui-chu-loi {
+  color: var(--loi);
+}
+
+.ui-chu-dat {
+  color: var(--dat);
+}
+
+.ui-giu-dong {
+  white-space: pre-wrap;
+}
+
+/* Ô nhập đặt trong ô của bảng (bảng nhập khối lượng). */
+.ui-bang td input:not([type='checkbox']):not([type='radio']),
+.ui-bang td select {
+  width: 100%;
+  min-width: 96px;
+}
+
+.ui-bang td.num input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lịch tháng (nhật ký). */
+.ui-lich td {
+  min-width: 110px;
+  height: 84px;
+}
+
+.ui-lich td.ui-lich-hom-nay {
+  outline: 2px solid var(--mau-chinh);
+  outline-offset: -2px;
+}
+
+.ui-lich-muc {
+  margin: 2px 0;
+  font-size: var(--co-chu-nho);
+}
+
+/* Bản in: phần chỉ hiện khi in, phần ẩn khi in. */
+.ui-chi-in {
+  display: none;
+}
+
+@media print {
+  .ui-khong-in,
+  .ui-the-chon,
+  .ui-vi-tri,
+  .ui-nut-cuoi {
+    display: none !important;
+  }
+  .ui-chi-in {
+    display: block;
+  }
+  .ui-bang thead th {
+    position: static;
+  }
+  .ui-the {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  /* Ô chữ ký của biên bản xếp thành hàng ngang. */
+  .ui-ds-chu-ky {
+    display: flex;
+    gap: var(--kc-3);
+  }
+  .ui-ds-chu-ky > li {
+    flex: 1;
+    min-height: 90px;
+  }
+}
+
 /* ------------------------------------------------------------ Điện thoại */
 @media (max-width: 720px) {
   .ui-nut {
@@ -639,6 +930,15 @@ a {
   }
   .ui-nut-cuoi .ui-nut {
     flex: 1;
+  }
+  .ui-thong-tin {
+    grid-template-columns: 1fr;
+  }
+  .ui-thong-tin dd {
+    margin-bottom: var(--kc-2);
+  }
+  .ui-thanh > .ui-o {
+    flex: 1 1 100%;
   }
 }
 

@@ -111,7 +111,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
               <Kpi label="Nhân sự chủ chốt" value={people.data ? people.data.length : '…'} tone={people.data?.some((m) => m.canhBao.length > 0) ? 'cho' : 'dat'} note={people.data?.some((m) => m.canhBao.length > 0) ? 'có cảnh báo cần xem' : undefined} icon={<Users />} />
             </KpiRow>
             <Card title="Thông tin dự án">
-              <dl className="facts">
+              <dl className="ui-thong-tin">
                 <dt>Địa điểm</dt>
                 <dd>{p.location ?? '—'}</dd>
                 <dt>Nguồn vốn</dt>
@@ -133,7 +133,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
 
             <Card title="Gói thầu">
               {p.bidPackages.length === 0 ? (
-                <p className="muted">Chưa có gói thầu.</p>
+                <p className="ui-chu-phu">Chưa có gói thầu.</p>
               ) : (
                 <ul>
                   {p.bidPackages.map((b) => (
@@ -161,9 +161,9 @@ export function ProjectDetailPage({ id }: { id: string }) {
           rows.length === 0 ? (
             <EmptyState title="Chưa có nhân sự chủ chốt." hint="Thêm chỉ huy trưởng để phần mềm đối chiếu chứng chỉ và nhắc hạn." />
           ) : (
-            <ul className="cards">
+            <ul className="ui-ds-the">
               {rows.map((m) => (
-                <li key={m.id} className="card">
+                <li key={m.id} className="ui-the">
                   <strong>{m.personName}</strong> — {label(m.role)} · chứng chỉ hạng {m.certGrade ?? '—'} (hạn {formatDate(m.certExpiry)}) · yêu cầu hạng {m.requiredGrade ?? '—'} ·{' '}
                   <Badge code={m.assessment} />
                   <Warnings checks={m.canhBao} />

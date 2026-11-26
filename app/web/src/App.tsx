@@ -35,7 +35,7 @@ export function ServerStatus({ loadHealth = fetchHealth }: { loadHealth?: typeof
     };
   }, [loadHealth]);
   return (
-    <p role="status" className="muted small">
+    <p role="status" className="ui-chu-phu ui-chu-nho">
       {server.kind === 'dang-kiem-tra' && 'Đang kiểm tra kết nối máy chủ…'}
       {server.kind === 'ok' && 'Máy chủ và cơ sở dữ liệu: hoạt động bình thường.'}
       {server.kind === 'loi' && `Không kết nối được máy chủ: ${server.message}`}

@@ -3,10 +3,13 @@
 // - "Lũy kế": bảng bốn cột hợp đồng – nhật ký – nghiệm thu – thanh toán theo dòng BOQ (không có đơn giá).
 // - "Cấu hình" (PL-15): thành phần ký bắt buộc theo loại nghiệm thu, bật tắt "nội bộ đạt trước".
 // Quyền do máy chủ quyết định; giao diện chỉ ẩn bớt nút cho gọn.
+// GD-3 (docs/60 mục 3): đầu trang, thanh thẻ, hàng lọc, bảng, ô trống, nút của bộ thành phần chung.
+import { ClipboardCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { ACCEPTANCE_TYPES, TYPE_LABELS, type AcceptanceSetting, type SuggestionRow } from '../acceptance/model';
 import { ActionButton, Badge, errorText, Field, Status, useLoad, usePermission } from '../components/common';
+import { Breadcrumb, Button, ButtonLink, Card, CheckInput, EmptyState, FormActions, Notice, PageHeader, StatusBadge, Table, Tabs } from '../components/ui';
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
@@ -59,18 +62,19 @@ export function AcceptanceProjectPage({ projectId, tab }: { projectId: string; t
   const canWrite = usePermission('NGHIEM_THU_LAP', projectId);
   return (
     <section>
-      <p className="crumbs">
-        <a href={href('du-an')}>Dự án</a> / <a href={href(`du-an/${projectId}`)}>{project.data?.code ?? '…'}</a> / Nghiệm thu
-      </p>
-      <h1>Nghiệm thu{project.data ? ` — ${project.data.name}` : ''}</h1>
-      <nav className="tabs" aria-label="Các phần của nghiệm thu">
-        {TABS.map(([code, text]) => (
-          <a key={code} href={href(`du-an/${projectId}/nghiem-thu/${code}`)} className={tab === code ? 'active' : undefined}>
-            {text}
-          </a>
-        ))}
-      </nav>
-      {tab === 'bien-ban' && <RecordList projectId={projectId} canWrite={canWrite} />}
+      <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Nghiệm thu' }]} />
+      <PageHeader
+        title={`Nghiệm thu${project.data ? ` — ${project.data.name}` : ''}`}
+        actions={
+          canWrite && tab === 'bien-ban' ? (
+            <ButtonLink href={href(`du-an/${projectId}/nghiem-thu/lap`)} icon={<ClipboardCheck />}>
+              Lập biên bản nghiệm thu
+            </ButtonLink>
+          ) : undefined
+        }
+      />
+      <Tabs label="Các phần của nghiệm thu" active={tab} items={TABS.map(([code, text]) => ({ id: code, label: text, href: href(`du-an/${projectId}/nghiem-thu/${code}`) }))} />
+      {tab === 'bien-ban' && <RecordList projectId={projectId} />}
       {tab === 'yeu-cau' && <RequestList projectId={projectId} canWrite={canWrite} />}
       {tab === 'luy-ke' && <AcceptanceCumulative projectId={projectId} />}
       {tab === 'cau-hinh' && <SettingView projectId={projectId} />}
@@ -80,14 +84,14 @@ export function AcceptanceProjectPage({ projectId, tab }: { projectId: string; t
 
 // ---------------------------------------------------------------- Biên bản
 
-export function RecordList({ projectId, canWrite }: { projectId: string; canWrite: boolean }) {
+export function RecordList({ projectId }: { projectId: string }) {
   const [status, setStatus] = useState('');
   const rows = useLoad(() => api.get<RecordRow[]>(`/du-an/${projectId}/nghiem-thu/bien-ban${status ? `?trangThai=${status}` : ''}`), [projectId, status]);
   const contracts = useLoad(() => api.get<ContractOption[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
   const contractNo = (id: string) => contracts.data?.find((c) => c.id === id)?.number ?? '…';
   return (
     <>
-      <div className="toolbar">
+      <div className="ui-thanh ui-thanh-khung">
         <Field label="Trạng thái">
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
             {STATUS_FILTERS.map((s) => (
@@ -97,19 +101,13 @@ export function RecordList({ projectId, canWrite }: { projectId: string; canWrit
             ))}
           </select>
         </Field>
-        {canWrite && (
-          <a className="button" href={href(`du-an/${projectId}/nghiem-thu/lap`)}>
-            Lập biên bản nghiệm thu
-          </a>
-        )}
       </div>
       <Status state={rows}>
         {(list) =>
           list.length === 0 ? (
-            <p className="muted">Chưa có biên bản nghiệm thu.</p>
+            <EmptyState title="Chưa có biên bản nghiệm thu." hint="Lập biên bản từ yêu cầu nghiệm thu, hoặc bấm “Lập biên bản nghiệm thu”." />
           ) : (
-            <div className="table-wrap">
-              <table aria-label="Biên bản nghiệm thu">
+            <Table aria-label="Biên bản nghiệm thu">
                 <thead>
                   <tr>
                     <th>Số biên bản</th>
@@ -127,8 +125,8 @@ export function RecordList({ projectId, canWrite }: { projectId: string; canWrit
                     <tr key={r.id}>
                       <td>
                         <a href={href(`nghiem-thu/${r.id}`)}>{r.number}</a>
-                        {r.version > 1 && <span className="muted small"> · phiên bản {r.version}</span>}
-                        {r.reacceptsId && <span className="muted small"> · nghiệm thu lại</span>}
+                        {r.version > 1 && <span className="ui-chu-phu ui-chu-nho"> · phiên bản {r.version}</span>}
+                        {r.reacceptsId && <span className="ui-chu-phu ui-chu-nho"> · nghiệm thu lại</span>}
                       </td>
                       <td>{formatDate(r.date)}</td>
                       <td>{TYPE_LABELS[r.type] ?? r.type}</td>
@@ -142,8 +140,7 @@ export function RecordList({ projectId, canWrite }: { projectId: string; canWrit
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
           )
         }
       </Status>
@@ -166,10 +163,9 @@ export function RequestList({ projectId, canWrite }: { projectId: string; canWri
       <Status state={rows}>
         {(list) =>
           list.length === 0 ? (
-            <p className="muted">Chưa có yêu cầu nghiệm thu.</p>
+            <EmptyState title="Chưa có yêu cầu nghiệm thu." hint="Kỹ thuật hiện trường lập yêu cầu khi công việc sẵn sàng nghiệm thu." />
           ) : (
-            <div className="table-wrap">
-              <table aria-label="Yêu cầu nghiệm thu">
+            <Table aria-label="Yêu cầu nghiệm thu">
                 <thead>
                   <tr>
                     <th>Ngày đề nghị</th>
@@ -178,7 +174,7 @@ export function RequestList({ projectId, canWrite }: { projectId: string; canWri
                     <th>Hợp đồng</th>
                     <th>Đối tượng</th>
                     <th>Tình trạng</th>
-                    <th className="no-print">Thao tác</th>
+                    <th className="ui-khong-in">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -190,26 +186,27 @@ export function RequestList({ projectId, canWrite }: { projectId: string; canWri
                       <td>{contracts.data?.find((c) => c.id === r.contractId)?.number ?? '…'}</td>
                       <td>
                         {target(r)}
-                        {r.note && <div className="muted small">{r.note}</div>}
+                        {r.note && <div className="ui-chu-phu ui-chu-nho">{r.note}</div>}
                       </td>
                       <td>
                         <Badge code={r.trangThai} tone={r.trangThai === 'HUY' ? 'bad' : r.trangThai === 'DA_LAP_BIEN_BAN' ? 'ok' : 'warn'} />
-                        {r.cancelReason && <div className="muted small">Lý do hủy: {r.cancelReason}</div>}
+                        {r.cancelReason && <div className="ui-chu-phu ui-chu-nho">Lý do hủy: {r.cancelReason}</div>}
                         {r.records.map((b) => (
-                          <div key={b.id} className="small">
+                          <div key={b.id} className="ui-chu-nho">
                             <a href={href(`nghiem-thu/${b.id}`)}>Biên bản {b.number}</a> ({label(b.status).toLowerCase()})
                           </div>
                         ))}
                       </td>
-                      <td className="no-print">
+                      <td className="ui-khong-in">
                         {canWrite && r.trangThai === 'CHO_NGHIEM_THU' && (
                           <>
-                            <a className="button" href={href(`du-an/${projectId}/nghiem-thu/lap/${r.id}`)}>
+                            <ButtonLink small href={href(`du-an/${projectId}/nghiem-thu/lap/${r.id}`)}>
                               Lập biên bản
-                            </a>{' '}
+                            </ButtonLink>{' '}
                             {me.data?.id === r.requestedById && (
                               <ActionButton
-                                className="secondary"
+                                variant="phu"
+                                small
                                 action={async () => {
                                   const lyDo = window.prompt('Lý do hủy yêu cầu nghiệm thu:');
                                   if (!lyDo?.trim()) throw new Error('Cần ghi lý do hủy.');
@@ -226,8 +223,7 @@ export function RequestList({ projectId, canWrite }: { projectId: string; canWri
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
           )
         }
       </Status>
@@ -244,9 +240,9 @@ function RequestForm({ projectId, contracts, nodes, onCreated }: { projectId: st
   if (!open)
     return (
       <p>
-        <button type="button" onClick={() => setOpen(true)}>
+        <Button onClick={() => setOpen(true)}>
           Lập yêu cầu nghiệm thu
-        </button>
+        </Button>
       </p>
     );
   const submit = async (e: FormEvent) => {
@@ -268,8 +264,8 @@ function RequestForm({ projectId, contracts, nodes, onCreated }: { projectId: st
     }
   };
   return (
-    <form className="card" onSubmit={submit} aria-label="Lập yêu cầu nghiệm thu">
-      <div className="toolbar">
+    <form className="ui-the" onSubmit={submit} aria-label="Lập yêu cầu nghiệm thu">
+      <div className="ui-luoi-o">
         <Field label="Hợp đồng">
           <select value={f.hopDongId || contracts[0]?.id || ''} onChange={(e) => set({ hopDongId: e.target.value })}>
             {contracts.map((c) => (
@@ -311,19 +307,15 @@ function RequestForm({ projectId, contracts, nodes, onCreated }: { projectId: st
           <input value={f.ghiChu} onChange={(e) => set({ ghiChu: e.target.value })} />
         </Field>
       </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="toolbar">
-        <button type="submit" disabled={busy}>
+      {error && <Notice tone="loi">{error}</Notice>}
+      <FormActions>
+        <Button type="submit" disabled={busy}>
           {busy ? 'Đang lưu…' : 'Lưu yêu cầu'}
-        </button>
-        <button type="button" className="secondary" onClick={() => setOpen(false)}>
+        </Button>
+        <Button variant="phu" onClick={() => setOpen(false)}>
           Thôi
-        </button>
-      </div>
+        </Button>
+      </FormActions>
     </form>
   );
 }
@@ -349,7 +341,7 @@ export function AcceptanceCumulative({ projectId }: { projectId: string }) {
   const selected = contractId || contracts.data?.[0]?.id || '';
   return (
     <>
-      <div className="toolbar no-print">
+      <div className="ui-thanh ui-thanh-khung ui-khong-in">
         <Field label="Hợp đồng">
           <select value={selected} onChange={(e) => setContractId(e.target.value)}>
             {(contracts.data ?? []).map((c) => (
@@ -363,7 +355,7 @@ export function AcceptanceCumulative({ projectId }: { projectId: string }) {
           <input type="date" value={until} onChange={(e) => e.target.value && setUntil(e.target.value)} />
         </Field>
       </div>
-      {contracts.data?.length === 0 && <p className="muted">Dự án chưa có hợp đồng.</p>}
+      {contracts.data?.length === 0 && <EmptyState title="Dự án chưa có hợp đồng." hint="Bảng lũy kế tính theo dòng BOQ của hợp đồng." />}
       {selected && <CumulativeTable contractId={selected} until={until} />}
     </>
   );
@@ -375,12 +367,11 @@ function CumulativeTable({ contractId, until }: { contractId: string; until: str
     <Status state={data}>
       {(c) => (
         <>
-          <p className="muted small">
+          <p className="ui-chu-phu ui-chu-nho">
             {c.phienBan ? `Khối lượng hợp đồng theo phiên bản ${c.phienBan.number} hiệu lực tại ngày tra.` : 'Hợp đồng chưa có phiên bản hiệu lực tại ngày tra.'} Nhật ký: chỉ tính nhật ký đã xác nhận. Nghiệm thu: chỉ tính
             biên bản chính thức đã ký và đạt. Thanh toán: chưa có số liệu, sẽ có khi làm phần thanh toán (M4). Bảng không có đơn giá.
           </p>
-          <div className="table-wrap">
-            <table aria-label="Lũy kế hợp đồng, nhật ký, nghiệm thu, thanh toán">
+          <Table aria-label="Lũy kế hợp đồng, nhật ký, nghiệm thu, thanh toán">
               <thead>
                 <tr>
                   <th>Mã hiệu</th>
@@ -399,12 +390,12 @@ function CumulativeTable({ contractId, until }: { contractId: string; until: str
                   const overDiary = scaled(r.luyKeNghiemThu) > scaled(r.luyKeNhatKy);
                   const overContract = scaled(r.luyKeNghiemThu) > scaled(r.khoiLuongHopDong);
                   return (
-                    <tr key={r.lineKey} className={overDiary || overContract ? 'row-bad' : undefined}>
+                    <tr key={r.lineKey} className={overDiary || overContract ? 'ui-dong-loi' : undefined}>
                       <td>{r.maHieu ?? '—'}</td>
                       <td>
                         {r.noiDung}
-                        {overDiary && <span className="badge badge-warn">Nghiệm thu vượt nhật ký</span>}
-                        {overContract && <span className="badge badge-warn">Vượt hợp đồng · chờ phát sinh</span>}
+                        {overDiary && <StatusBadge tone="cho">Nghiệm thu vượt nhật ký</StatusBadge>}
+                        {overContract && <StatusBadge tone="cho">Vượt hợp đồng · chờ phát sinh</StatusBadge>}
                       </td>
                       <td>{r.donVi ?? '—'}</td>
                       <td className="num">{formatQuantity(r.khoiLuongHopDong)}</td>
@@ -412,13 +403,12 @@ function CumulativeTable({ contractId, until }: { contractId: string; until: str
                       <td className="num">{formatQuantity(r.luyKeNghiemThu)}</td>
                       <td className="num">{formatQuantity(r.dangNghiemThu)}</td>
                       <td className="num">{formatQuantity(r.goiY)}</td>
-                      <td className="num muted">chưa có</td>
+                      <td className="num ui-chu-phu">chưa có</td>
                     </tr>
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+            </Table>
         </>
       )}
     </Status>
@@ -440,19 +430,18 @@ function SettingForm({ projectId, setting, canEdit, onSaved }: { projectId: stri
   const toggle = (type: string, role: string, on: boolean) => setRoles((old) => ({ ...old, [type]: on ? [...(old[type] ?? []), role] : (old[type] ?? []).filter((r) => r !== role) }));
   return (
     <>
-      <p className="card">
+      <Notice passive tone="cho">
         <Badge code="CANH_BAO" /> Thành phần ký {setting.laMacDinh ? 'đang dùng giá trị mặc định của phần mềm' : 'đã được dự án cấu hình'}. Giá trị mặc định <strong>chưa đối chiếu văn bản gốc</strong> ({setting.trangThaiDoiChieu}, PL-15) —
         dự án cần rà theo hợp đồng và quy định áp dụng. {setting.ghiChuPhapLy}
-      </p>
-      <div className="table-wrap">
-        <table aria-label="Thành phần ký bắt buộc theo loại nghiệm thu">
+      </Notice>
+      <Table aria-label="Thành phần ký bắt buộc theo loại nghiệm thu">
           <thead>
             <tr>
               <th>Loại nghiệm thu</th>
               {setting.vaiTroCoThe.map((r) => (
                 <th key={r.ma}>
                   {label(r.ma)}
-                  {!r.coTaiKhoan && <div className="muted small">chưa có tài khoản — ghi nhận theo tệp</div>}
+                  {!r.coTaiKhoan && <div className="ui-chu-phu ui-chu-nho">chưa có tài khoản — ghi nhận theo tệp</div>}
                 </th>
               ))}
             </tr>
@@ -469,16 +458,15 @@ function SettingForm({ projectId, setting, canEdit, onSaved }: { projectId: stri
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
-      <p>
-        <label>
-          <input type="checkbox" checked={internalFirst} disabled={!canEdit} onChange={(e) => setInternalFirst(e.target.checked)} /> Nghiệm thu nội bộ phải đạt trước khi mời nghiệm thu với tư vấn, chủ đầu tư
-        </label>
-      </p>
+        </Table>
+      <Card>
+      <CheckInput checked={internalFirst} disabled={!canEdit} onChange={(e) => setInternalFirst(e.target.checked)}>
+        Nghiệm thu nội bộ phải đạt trước khi mời nghiệm thu với tư vấn, chủ đầu tư
+      </CheckInput>
       <Field label="Căn cứ (văn bản thống nhất của dự án, nếu có)">
         <input value={basis} disabled={!canEdit} onChange={(e) => setBasis(e.target.value)} />
       </Field>
+      </Card>
       {canEdit ? (
         <p>
           <ActionButton
@@ -493,7 +481,7 @@ function SettingForm({ projectId, setting, canEdit, onSaved }: { projectId: stri
           </ActionButton>
         </p>
       ) : (
-        <p className="muted">Bạn chỉ xem được cấu hình này.</p>
+        <p className="ui-chu-phu">Bạn chỉ xem được cấu hình này.</p>
       )}
     </>
   );

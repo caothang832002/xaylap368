@@ -51,6 +51,34 @@ jobs:
       - name: Kiểm thử
         run: npm test
 
+  # GD-3 (docs/60 mục 5): mọi trang chính hiển thị trong khung 390px và 1280px không tràn ngang ngoài bảng.
+  # Chạy bằng trình duyệt thật với máy chủ giả lập ngay trong trình duyệt (dữ liệu giả), không cần cơ sở dữ liệu.
+  tran-ngang:
+    name: Giao diện không tràn ngang
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build giao diện
+        run: npm run build -w app/web
+      - name: Cài trình duyệt Chromium
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Kiểm tra tràn ngang ở 1280px và 390px
+        env:
+          # Ảnh chụp ghi ra thư mục tạm, không ghi đè ảnh trong kho.
+          THU_MUC_ANH: ${{ runner.temp }}/anh-giao-dien
+        run: |
+          mkdir -p "$THU_MUC_ANH"
+          (cd app/web && npx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:4173 > /dev/null && break; sleep 1; done
+          node scripts/chup-anh-giao-dien.cjs
+
   docker:
     name: Dựng image Docker
     runs-on: ubuntu-latest

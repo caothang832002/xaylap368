@@ -2,9 +2,12 @@
 // - "Của tôi" (dùng trên điện thoại): nháp trong máy và trạng thái đồng bộ, nhật ký tôi đã lập.
 // - "Lịch": lịch nhật ký theo tháng của dự án. - "Lũy kế": khối lượng lũy kế theo dòng BOQ (không có đơn giá).
 // - "Lệnh dừng" (PL-08): hạng mục đang dừng thi công, điều kiện và cho thi công lại. Phần mềm chỉ hiển thị, cảnh báo.
+// GD-3 (docs/60 mục 3): đầu trang, thanh thẻ, thẻ, bảng, ô trống, nút của bộ thành phần chung.
+import { NotebookPen } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { ActionButton, Badge, Field, Status, useLoad, usePermission, Warnings } from '../components/common';
+import { Breadcrumb, Button, ButtonLink, Card, Collapsible, EmptyState, PageHeader, StatusBadge, Table, Tabs, TextArea, type Tone } from '../components/ui';
 import { cachedGet } from '../diary/cache';
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { diaryQueue, startAutoSync, type DiaryDraft, type DiaryQueue, type SyncOutcome } from '../diary/queue';
@@ -35,18 +38,19 @@ export function DiaryProjectPage({ projectId, tab, queue = diaryQueue }: { proje
   const canWrite = usePermission('NHAT_KY_LAP', projectId);
   return (
     <section>
-      <p className="crumbs">
-        <a href={href('du-an')}>Dự án</a> / <a href={href(`du-an/${projectId}`)}>{project.data?.code ?? '…'}</a> / Nhật ký thi công
-      </p>
-      <h1>Nhật ký thi công{project.data ? ` — ${project.data.name}` : ''}</h1>
-      <nav className="tabs" aria-label="Các phần của nhật ký">
-        {TABS.map(([code, text]) => (
-          <a key={code} href={href(`du-an/${projectId}/nhat-ky/${code}`)} className={tab === code ? 'active' : undefined}>
-            {text}
-          </a>
-        ))}
-      </nav>
-      {tab === 'cua-toi' && <MyDiaries projectId={projectId} queue={queue} canWrite={canWrite} />}
+      <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Nhật ký thi công' }]} />
+      <PageHeader
+        title={`Nhật ký thi công${project.data ? ` — ${project.data.name}` : ''}`}
+        actions={
+          canWrite && tab === 'cua-toi' ? (
+            <ButtonLink href={href(`du-an/${projectId}/nhat-ky/lap`)} icon={<NotebookPen />}>
+              Lập nhật ký hôm nay
+            </ButtonLink>
+          ) : undefined
+        }
+      />
+      <Tabs label="Các phần của nhật ký" active={tab} items={TABS.map(([code, text]) => ({ id: code, label: text, href: href(`du-an/${projectId}/nhat-ky/${code}`) }))} />
+      {tab === 'cua-toi' && <MyDiaries projectId={projectId} queue={queue} />}
       {tab === 'lich' && <DiaryCalendar projectId={projectId} />}
       {tab === 'luy-ke' && <CumulativeView projectId={projectId} />}
       {tab === 'lenh-dung' && <StopOrders projectId={projectId} />}
@@ -56,11 +60,11 @@ export function DiaryProjectPage({ projectId, tab, queue = diaryQueue }: { proje
 
 // ---------------------------------------------------------------- Của tôi: nháp trong máy, trạng thái đồng bộ
 
-const DRAFT_STATUS: Record<DiaryDraft['trangThai'], [string, 'ok' | 'warn' | 'bad' | 'muted']> = {
-  TRONG_MAY: ['Đang soạn, chưa bấm lưu', 'muted'],
-  CHO_GUI: ['Chờ gửi', 'warn'],
-  XUNG_DOT: ['Trùng với bản trên máy chủ', 'bad'],
-  LOI: ['Máy chủ chưa nhận', 'bad'],
+const DRAFT_STATUS: Record<DiaryDraft['trangThai'], [string, Tone]> = {
+  TRONG_MAY: ['Đang soạn, chưa bấm lưu', 'nhap'],
+  CHO_GUI: ['Chờ gửi', 'cho'],
+  XUNG_DOT: ['Trùng với bản trên máy chủ', 'loi'],
+  LOI: ['Máy chủ chưa nhận', 'loi'],
 };
 
 function useDrafts(queue: DiaryQueue, ownerId: string | undefined): DiaryDraft[] {
@@ -72,7 +76,7 @@ function useDrafts(queue: DiaryQueue, ownerId: string | undefined): DiaryDraft[]
   return JSON.parse(version) as DiaryDraft[];
 }
 
-export function MyDiaries({ projectId, queue, canWrite }: { projectId: string; queue: DiaryQueue; canWrite: boolean }) {
+export function MyDiaries({ projectId, queue }: { projectId: string; queue: DiaryQueue }) {
   const me = useLoad(() => cachedGet<MeInfo>('/toi'), []);
   const ownerId = me.data?.id;
   const online = useOnline();
@@ -99,43 +103,36 @@ export function MyDiaries({ projectId, queue, canWrite }: { projectId: string; q
 
   return (
     <>
-      {canWrite && (
-        <p>
-          <a className="button" href={href(`du-an/${projectId}/nhat-ky/lap`)}>
-            Lập nhật ký hôm nay
-          </a>
-        </p>
-      )}
-
-      <h2>Trạng thái đồng bộ</h2>
-      <div className="card" role="status" aria-label="Trạng thái đồng bộ">
+      <Card title="Trạng thái đồng bộ" tone={online ? undefined : 'cho'}>
+      <div role="status" aria-label="Trạng thái đồng bộ">
         <p>
           {online ? <Badge code="CO_MANG" tone="ok" /> : <Badge code="MAT_MANG" tone="bad" />}{' '}
           {waitingCount === 0 ? 'Không có nháp nào chờ gửi.' : `${waitingCount} nháp chờ gửi lên máy chủ${online ? '.' : '; sẽ tự gửi khi có mạng.'}`}
         </p>
-        {lastSync && <p className="muted small">{lastSync}</p>}
+        {lastSync && <p className="ui-chu-phu ui-chu-nho">{lastSync}</p>}
         {ownerId && waitingCount > 0 && (
-          <ActionButton className="secondary" action={() => queue.sync(ownerId)} onDone={(o) => report(o as SyncOutcome[])}>
+          <ActionButton variant="phu" action={() => queue.sync(ownerId)} onDone={(o) => report(o as SyncOutcome[])}>
             Gửi ngay
           </ActionButton>
         )}
       </div>
+      </Card>
 
       {drafts.length > 0 && (
         <>
           <h2>Nháp trong máy này</h2>
-          <ul className="cards" aria-label="Nháp trong máy">
+          <ul className="ui-ds-the" aria-label="Nháp trong máy">
             {drafts.map((d) => (
-              <li key={d.khoaDongBo} className={`card ${d.trangThai === 'XUNG_DOT' || d.trangThai === 'LOI' ? 'card-bad' : ''}`}>
+              <li key={d.khoaDongBo} className={`ui-the ${d.trangThai === 'XUNG_DOT' || d.trangThai === 'LOI' ? 'ui-the-loi' : ''}`}>
                 <strong>
                   {formatDate(d.ngay)} · {label(d.ca)}
                 </strong>{' '}
-                <span className={`badge badge-${DRAFT_STATUS[d.trangThai][1]}`}>{DRAFT_STATUS[d.trangThai][0]}</span>
-                {d.guiXacNhan && d.trangThai === 'CHO_GUI' && <span className="muted small"> · gửi xác nhận luôn khi có mạng</span>}
-                <div className="muted small">
+                <StatusBadge tone={DRAFT_STATUS[d.trangThai][1]}>{DRAFT_STATUS[d.trangThai][0]}</StatusBadge>
+                {d.guiXacNhan && d.trangThai === 'CHO_GUI' && <span className="ui-chu-phu ui-chu-nho"> · gửi xác nhận luôn khi có mạng</span>}
+                <div className="ui-chu-phu ui-chu-nho">
                   {d.noiDung.congViec.length} công việc · {d.anh.length} ảnh
                 </div>
-                {d.trangThai === 'LOI' && d.loi && <p className="error">{d.loi}</p>}
+                {d.trangThai === 'LOI' && d.loi && <p className="ui-chu-loi">{d.loi}</p>}
                 {d.trangThai === 'XUNG_DOT' && d.nhatKyTrungId ? (
                   <div>
                     <p>
@@ -143,7 +140,7 @@ export function MyDiaries({ projectId, queue, canWrite }: { projectId: string; q
                       <a href={href(`du-an/${projectId}/nhat-ky/lap/${d.khoaDongBo}`)}>xem bản trong máy</a> ·{' '}
                       <a href={href(`nhat-ky/${d.nhatKyTrungId}`)}>xem bản trên máy chủ</a>
                     </p>
-                    <div className="toolbar">
+                    <div className="ui-thanh">
                       <ActionButton
                         confirm="Ghi nội dung bản trong máy đè lên bản trên máy chủ?"
                         action={async () => {
@@ -154,16 +151,16 @@ export function MyDiaries({ projectId, queue, canWrite }: { projectId: string; q
                       >
                         Giữ bản trong máy
                       </ActionButton>
-                      <ActionButton className="secondary" confirm="Bỏ bản trong máy, giữ bản trên máy chủ?" action={() => queue.keepServer(d.khoaDongBo)}>
+                      <ActionButton variant="phu" confirm="Bỏ bản trong máy, giữ bản trên máy chủ?" action={() => queue.keepServer(d.khoaDongBo)}>
                         Giữ bản trên máy chủ
                       </ActionButton>
                     </div>
                   </div>
                 ) : (
-                  <div className="toolbar">
+                  <div className="ui-thanh">
                     <a href={href(`du-an/${projectId}/nhat-ky/lap/${d.khoaDongBo}`)}>Mở để sửa</a>
                     {d.nhatKyId === null && (
-                      <ActionButton className="secondary" confirm="Xóa nháp này khỏi máy?" action={() => queue.remove(d.khoaDongBo)}>
+                      <ActionButton variant="phu" confirm="Xóa nháp này khỏi máy?" action={() => queue.remove(d.khoaDongBo)}>
                         Xóa nháp
                       </ActionButton>
                     )}
@@ -179,17 +176,17 @@ export function MyDiaries({ projectId, queue, canWrite }: { projectId: string; q
       <Status state={mine}>
         {(rows) =>
           rows.length === 0 ? (
-            <p className="muted">Bạn chưa có nhật ký nào trên máy chủ ở dự án này.</p>
+            <EmptyState title="Bạn chưa có nhật ký nào trên máy chủ ở dự án này." hint="Bấm “Lập nhật ký hôm nay” để bắt đầu; mất mạng vẫn lưu nháp trong máy được." />
           ) : (
-            <ul className="cards" aria-label="Nhật ký của tôi">
+            <ul className="ui-ds-the" aria-label="Nhật ký của tôi">
               {rows.map((r) => (
-                <li key={r.id} className="card">
+                <li key={r.id} className="ui-the">
                   <a href={href(`nhat-ky/${r.id}`)}>
                     {formatDate(r.date)} · {label(r.shift)}
                   </a>{' '}
                   <Badge code={r.status} />
-                  {r.correctsDiaryId && <span className="muted small"> · bản đính chính</span>}
-                  <div className="muted small">
+                  {r.correctsDiaryId && <span className="ui-chu-phu ui-chu-nho"> · bản đính chính</span>}
+                  <div className="ui-chu-phu ui-chu-nho">
                     {r.soDong.congViec} công việc · {r.soDong.nhanLucThietBi} dòng nhân lực, thiết bị · {r.soDong.vatTu} vật tư
                   </div>
                 </li>
@@ -228,24 +225,23 @@ export function DiaryCalendar({ projectId }: { projectId: string }) {
   const today = todayVietnam();
   return (
     <>
-      <div className="toolbar">
-        <button type="button" className="secondary" onClick={() => setMonth(shiftMonth(month, -1))}>
+      <div className="ui-thanh ui-thanh-khung">
+        <Button variant="phu" onClick={() => setMonth(shiftMonth(month, -1))}>
           Tháng trước
-        </button>
+        </Button>
         <strong aria-live="polite">
           Tháng {month.slice(5)}/{month.slice(0, 4)}
         </strong>
-        <button type="button" className="secondary" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}>
+        <Button variant="phu" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}>
           Tháng sau
-        </button>
+        </Button>
       </div>
       <Status state={diaries}>
         {(rows) => {
           const byDay = new Map<string, DiaryRow[]>();
           for (const r of rows) byDay.set(r.date.slice(0, 10), [...(byDay.get(r.date.slice(0, 10)) ?? []), r]);
           return (
-            <div className="table-wrap">
-              <table className="calendar" aria-label="Lịch nhật ký">
+            <Table className="ui-lich" aria-label="Lịch nhật ký">
                 <thead>
                   <tr>
                     {['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'].map((d) => (
@@ -257,12 +253,12 @@ export function DiaryCalendar({ projectId }: { projectId: string }) {
                   {weeks.map((week, i) => (
                     <tr key={i}>
                       {week.map((day, j) => (
-                        <td key={j} className={day === today ? 'today' : undefined} data-ngay={day ?? undefined}>
+                        <td key={j} className={day === today ? 'ui-lich-hom-nay' : undefined} data-ngay={day ?? undefined}>
                           {day && (
                             <>
-                              <div className="muted small">{Number(day.slice(8))}</div>
+                              <div className="ui-chu-phu ui-chu-nho">{Number(day.slice(8))}</div>
                               {(byDay.get(day) ?? []).map((r) => (
-                                <div key={r.id} className="calendar-item">
+                                <div key={r.id} className="ui-lich-muc">
                                   <a href={href(`nhat-ky/${r.id}`)}>
                                     {r.nguoiLap ?? 'Nhật ký'}
                                     {r.shift === 'CA_DEM' ? ' (ca đêm)' : ''}
@@ -270,7 +266,7 @@ export function DiaryCalendar({ projectId }: { projectId: string }) {
                                   <Badge code={r.status} />
                                 </div>
                               ))}
-                              {day <= today && !byDay.has(day) && <div className="muted small">Chưa có nhật ký</div>}
+                              {day <= today && !byDay.has(day) && <div className="ui-chu-phu ui-chu-nho">Chưa có nhật ký</div>}
                             </>
                           )}
                         </td>
@@ -278,8 +274,7 @@ export function DiaryCalendar({ projectId }: { projectId: string }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
           );
         }}
       </Status>
@@ -303,7 +298,7 @@ export function CumulativeView({ projectId }: { projectId: string }) {
   const selected = contractId || contracts.data?.[0]?.id || '';
   return (
     <>
-      <div className="toolbar">
+      <div className="ui-thanh ui-thanh-khung">
         <Field label="Hợp đồng">
           <select value={selected} onChange={(e) => setContractId(e.target.value)}>
             {(contracts.data ?? []).map((c) => (
@@ -317,7 +312,7 @@ export function CumulativeView({ projectId }: { projectId: string }) {
           <input type="date" value={until} onChange={(e) => e.target.value && setUntil(e.target.value)} />
         </Field>
       </div>
-      {contracts.data?.length === 0 && <p className="muted">Dự án chưa có hợp đồng.</p>}
+      {contracts.data?.length === 0 && <EmptyState title="Dự án chưa có hợp đồng." hint="Lũy kế khối lượng tính theo dòng BOQ của hợp đồng." />}
       {selected && <CumulativeTable contractId={selected} until={until} />}
     </>
   );
@@ -330,13 +325,12 @@ function CumulativeTable({ contractId, until }: { contractId: string; until: str
       <Status state={data}>
         {(c) => (
           <>
-            <p className="muted small">
+            <p className="ui-chu-phu ui-chu-nho">
               Chỉ tính nhật ký đã xác nhận. {c.phienBan ? `Khối lượng hợp đồng theo phiên bản ${c.phienBan.number} hiệu lực tại ngày tra.` : 'Hợp đồng chưa có phiên bản hiệu lực tại ngày tra.'} Vượt khối lượng hợp đồng chỉ là
               cảnh báo (có thể là phát sinh), không chặn.
             </p>
             <Warnings checks={c.canhBao} />
-            <div className="table-wrap">
-              <table aria-label="Lũy kế khối lượng">
+            <Table aria-label="Lũy kế khối lượng">
                 <thead>
                   <tr>
                     <th>Mã hiệu</th>
@@ -349,9 +343,9 @@ function CumulativeTable({ contractId, until }: { contractId: string; until: str
                 </thead>
                 <tbody>
                   {c.dong.map((r) => (
-                    <tr key={r.lineKey} className={r.vuot ? 'row-bad' : undefined}>
+                    <tr key={r.lineKey} className={r.vuot ? 'ui-dong-loi' : undefined}>
                       <td>{r.maHieu ?? '—'}</td>
-                      <td>
+                      <td className="ui-cot-rong">
                         {r.noiDung} {r.vuot && <Badge code="CANH_BAO" />}
                       </td>
                       <td>{r.donVi ?? '—'}</td>
@@ -361,8 +355,7 @@ function CumulativeTable({ contractId, until }: { contractId: string; until: str
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </Table>
           </>
         )}
       </Status>
@@ -404,7 +397,7 @@ export function StopOrders({ projectId }: { projectId: string }) {
 
   return (
     <>
-      <p className="muted small">Hạng mục có lệnh dừng chưa cho thi công lại thì hiện trạng thái dừng (kể cả hạng mục con). Phần mềm chỉ hiển thị và cảnh báo, không tự chặn nghiệp vụ khác (PL-08, chưa đối chiếu văn bản gốc).</p>
+      <p className="ui-chu-phu ui-chu-nho">Hạng mục có lệnh dừng chưa cho thi công lại thì hiện trạng thái dừng (kể cả hạng mục con). Phần mềm chỉ hiển thị và cảnh báo, không tự chặn nghiệp vụ khác (PL-08, chưa đối chiếu văn bản gốc).</p>
 
       <h2>Hạng mục đang dừng thi công</h2>
       <Status state={status}>
@@ -413,7 +406,7 @@ export function StopOrders({ projectId }: { projectId: string }) {
           return stopped.length === 0 && !s.dungToanDuAn ? (
             <p>Không có hạng mục nào đang dừng thi công.</p>
           ) : (
-            <ul aria-label="Hạng mục đang dừng">
+            <ul className="ui-ds-gon" aria-label="Hạng mục đang dừng">
               {s.dungToanDuAn && (
                 <li>
                   <Badge code="DUNG_THI_CONG" /> Toàn dự án
@@ -430,9 +423,8 @@ export function StopOrders({ projectId }: { projectId: string }) {
       </Status>
 
       {canEdit && (
-        <details className="card create">
-          <summary>Lập lệnh dừng thi công</summary>
-          <form className="form-grid" onSubmit={(e) => e.preventDefault()}>
+        <Collapsible title="Lập lệnh dừng thi công">
+          <form className="ui-luoi-o" onSubmit={(e) => e.preventDefault()}>
             <Field label="Hạng mục dừng">
               <select value={form.hangMucId} onChange={(e) => setForm({ ...form, hangMucId: e.target.value })}>
                 <option value="">Toàn dự án</option>
@@ -443,12 +435,8 @@ export function StopOrders({ projectId }: { projectId: string }) {
                 ))}
               </select>
             </Field>
-            <Field label="Lý do dừng">
-              <textarea rows={2} value={form.lyDo} onChange={(e) => setForm({ ...form, lyDo: e.target.value })} />
-            </Field>
-            <Field label="Điều kiện cho thi công lại (có thể ghi sau)">
-              <textarea rows={2} value={form.dieuKien} onChange={(e) => setForm({ ...form, dieuKien: e.target.value })} />
-            </Field>
+            <TextArea label="Lý do dừng" value={form.lyDo} onChange={(e) => setForm({ ...form, lyDo: e.target.value })} />
+            <TextArea label="Điều kiện cho thi công lại (có thể ghi sau)" value={form.dieuKien} onChange={(e) => setForm({ ...form, dieuKien: e.target.value })} />
             <ActionButton
               action={async () => {
                 if (!form.lyDo.trim()) throw new Error('Cần nhập lý do dừng.');
@@ -462,16 +450,16 @@ export function StopOrders({ projectId }: { projectId: string }) {
               Lập lệnh dừng
             </ActionButton>
           </form>
-        </details>
+        </Collapsible>
       )}
 
       <h2>Các lệnh dừng</h2>
       <Status state={orders}>
         {(rows) =>
           rows.length === 0 ? (
-            <p className="muted">Chưa có lệnh dừng thi công nào.</p>
+            <EmptyState title="Chưa có lệnh dừng thi công nào." />
           ) : (
-            <ul className="cards" aria-label="Các lệnh dừng">
+            <ul className="ui-ds-the" aria-label="Các lệnh dừng">
               {rows.map((o) => (
                 <StopOrderCard key={o.id} order={o} scope={nameOf(o.wbsNodeId)} canEdit={canEdit} onChanged={reload} />
               ))}
@@ -488,35 +476,31 @@ function StopOrderCard({ order: o, scope, canEdit, onChanged }: { order: StopOrd
   const [evidence, setEvidence] = useState('');
   const active = o.status === 'DANG_DUNG';
   return (
-    <li className={`card ${active ? 'card-bad' : ''}`}>
-      <strong>{scope}</strong> <Badge code={o.status} /> <span className="muted small">lập ngày {formatDate(o.issuedAt)}</span>
+    <li className={`ui-the ${active ? 'ui-the-loi' : ''}`}>
+      <strong>{scope}</strong> <Badge code={o.status} /> <span className="ui-chu-phu ui-chu-nho">lập ngày {formatDate(o.issuedAt)}</span>
       <p>{o.reason}</p>
       {o.diaryId && (
-        <p className="small">
+        <p className="ui-chu-nho">
           <a href={href(`nhat-ky/${o.diaryId}`)}>Nhật ký ghi sự việc</a>
         </p>
       )}
       <p>
-        <span className="muted">Điều kiện cho thi công lại:</span> {o.resumeConditions ?? <em>chưa ghi — chưa thể cho thi công lại</em>}
+        <span className="ui-chu-phu">Điều kiện cho thi công lại:</span> {o.resumeConditions ?? <em>chưa ghi — chưa thể cho thi công lại</em>}
       </p>
       {!active && (
         <p>
-          <span className="muted">Chứng cứ đã đáp ứng:</span> {o.resumeEvidence} ({formatDate(o.resumedAt)})
+          <span className="ui-chu-phu">Chứng cứ đã đáp ứng:</span> {o.resumeEvidence} ({formatDate(o.resumedAt)})
         </p>
       )}
       {active && canEdit && (
-        <div className="form-grid">
-          <Field label="Điều kiện cho thi công lại">
-            <textarea rows={2} value={conditions} onChange={(e) => setConditions(e.target.value)} />
-          </Field>
-          <ActionButton className="secondary" action={() => api.patch(`/lenh-dung/${o.id}`, { dieuKienThiCongLai: conditions.trim() })} onDone={onChanged}>
+        <div className="ui-luoi-o">
+          <TextArea label="Điều kiện cho thi công lại" value={conditions} onChange={(e) => setConditions(e.target.value)} />
+          <ActionButton variant="phu" action={() => api.patch(`/lenh-dung/${o.id}`, { dieuKienThiCongLai: conditions.trim() })} onDone={onChanged}>
             Ghi điều kiện
           </ActionButton>
           {o.resumeConditions && (
             <>
-              <Field label="Chứng cứ các điều kiện đã đáp ứng">
-                <textarea rows={2} value={evidence} onChange={(e) => setEvidence(e.target.value)} />
-              </Field>
+              <TextArea label="Chứng cứ các điều kiện đã đáp ứng" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
               <ActionButton action={() => api.post(`/lenh-dung/${o.id}/cho-thi-cong-lai`, { chungCu: evidence.trim() })} onDone={onChanged} confirm="Cho thi công lại hạng mục này?">
                 Cho thi công lại
               </ActionButton>

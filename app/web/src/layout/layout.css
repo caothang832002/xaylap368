@@ -388,12 +388,6 @@ a.bo-cuc-menu-muc:hover {
     padding: var(--kc-4);
   }
 
-  /* Hàng nút dính cuối màn hình của các form cũ (nhật ký): nằm trên thanh dưới. */
-  .diary-actions {
-    bottom: calc(var(--thanh-duoi-cao) + env(safe-area-inset-bottom, 0px));
-    z-index: 5;
-  }
-
   .bo-cuc-thanh-tren {
     padding: 0 var(--kc-3);
     gap: var(--kc-2);

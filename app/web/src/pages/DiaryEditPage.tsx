@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { ActionButton, errorText, Field, Status, useLoad } from '../components/common';
+import { Breadcrumb, Button, ButtonLink, Card, FormActions, Notice, PageHeader, SelectInput, StatusBadge, TextArea, TextInput as UiTextInput } from '../components/ui';
 import { cachedGet } from '../diary/cache';
 import {
   contentFromDiary,
@@ -77,58 +78,52 @@ export function useOnline(): boolean {
   return online;
 }
 
+// GD-3 (docs/60 mục 3): biểu mẫu chia nhóm có tiêu đề (thẻ), nhãn trên ô, nút lưu cố định cuối màn hình trên điện thoại.
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="card diary-section" aria-label={title}>
-      <h2>{title}</h2>
+    <Card title={title} aria-label={title}>
       {children}
-    </section>
+    </Card>
   );
 }
 
 function TextInput({ label: text, value, onChange, type = 'text', max }: { label: string; value: string; onChange: (v: string) => void; type?: 'text' | 'date'; max?: string }) {
-  return (
-    <Field label={text}>
-      <input type={type} value={value} max={max} onChange={(e) => onChange(e.target.value)} />
-    </Field>
-  );
+  return <UiTextInput label={text} type={type} value={value} max={max} onChange={(e) => onChange(e.target.value)} />;
 }
 
 function Select({ label: text, value, onChange, options, empty }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; empty?: string }) {
   return (
-    <Field label={text}>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {empty !== undefined && <option value="">{empty}</option>}
-        {options.map(([v, t]) => (
-          <option key={v} value={v}>
-            {t}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <SelectInput label={text} value={value} onChange={(e) => onChange(e.target.value)}>
+      {empty !== undefined && <option value="">{empty}</option>}
+      {options.map(([v, t]) => (
+        <option key={v} value={v}>
+          {t}
+        </option>
+      ))}
+    </SelectInput>
   );
 }
 
 /** Danh sách dòng lặp (công việc, nhân lực…): thêm, sửa, bỏ dòng. */
 function Rows<T>({ name, items, onChange, make, render }: { name: string; items: T[]; onChange: (items: T[]) => void; make: () => T; render: (item: T, set: (change: Partial<T>) => void, index: number) => ReactNode }) {
   return (
-    <div className="form-rows">
+    <div className="ui-dong-lap">
       {items.map((item, i) => (
-        <fieldset key={i} className="diary-row">
+        <fieldset key={i} className="ui-nhom-o ui-nhom-o-dong">
           <legend>
             {name} {i + 1}
           </legend>
-          <div className="form-grid">
+          <div className="ui-luoi-o">
             {render(item, (change) => onChange(items.map((x, j) => (j === i ? { ...x, ...change } : x))), i)}
-            <button type="button" className="secondary" onClick={() => onChange(items.filter((_, j) => j !== i))}>
+            <Button variant="phu" onClick={() => onChange(items.filter((_, j) => j !== i))}>
               Bỏ {name.toLowerCase()} {i + 1}
-            </button>
+            </Button>
           </div>
         </fieldset>
       ))}
-      <button type="button" className="secondary" onClick={() => onChange([...items, make()])}>
+      <Button variant="phu" onClick={() => onChange([...items, make()])}>
         Thêm {name.toLowerCase()}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -146,13 +141,13 @@ interface AiProposal {
 /** Nhãn và nút duyệt của một dòng do AI đề xuất (PL-18): còn nhãn "AI đề xuất" cho tới khi người lập chấp nhận hoặc sửa. */
 function AiReview({ ai, onAccept }: { ai: AiMark | null | undefined; onAccept: () => void }) {
   if (!ai) return null;
-  if (ai.trangThai !== 'DE_XUAT') return <span className="badge badge-muted">{ai.trangThai === 'DA_SUA' ? 'AI đề xuất · bạn đã sửa' : 'AI đề xuất · bạn đã chấp nhận'}</span>;
+  if (ai.trangThai !== 'DE_XUAT') return <StatusBadge tone="nhap">{ai.trangThai === 'DA_SUA' ? 'AI đề xuất · bạn đã sửa' : 'AI đề xuất · bạn đã chấp nhận'}</StatusBadge>;
   return (
-    <span className="ai-review">
-      <span className="badge badge-warn">AI đề xuất</span>{' '}
-      <button type="button" className="secondary" onClick={onAccept}>
+    <span className="ui-hanh-dong">
+      <StatusBadge tone="cho">AI đề xuất</StatusBadge>{' '}
+      <Button variant="phu" small onClick={onAccept}>
         Chấp nhận dòng này
-      </button>
+      </Button>
     </span>
   );
 }
@@ -199,7 +194,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
   return (
     <>
       <Section title="Thông tin chung">
-        <div className="form-grid">
+        <div className="ui-luoi-o">
           {lockDay ? (
             <p>
               Ngày {formatDate(value.ngay)} · {label(value.ca)}
@@ -219,7 +214,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
           />
         </div>
         {template.data && template.data.truongBatBuoc.length > 0 && (
-          <p className="muted small">
+          <p className="ui-chu-phu ui-chu-nho">
             Mục bắt buộc theo mẫu của dự án (PL-01):{' '}
             {template.data.truongBatBuoc.map((ma) => template.data!.cacTruong.find((t) => t.ma === ma)?.ten ?? ma).join('; ')}.
             {template.data.trangThaiDoiChieu === 'CHUA-DOI-CHIEU' && ' Bộ mục mặc định chưa đối chiếu với văn bản gốc.'}
@@ -228,7 +223,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
       </Section>
 
       <Section title="Thời tiết">
-        <div className="form-grid">
+        <div className="ui-luoi-o">
           <TextInput label="Sáng" value={content.thoiTiet.sang} onChange={(sang) => set({ thoiTiet: { ...content.thoiTiet, sang } })} />
           <TextInput label="Chiều" value={content.thoiTiet.chieu} onChange={(chieu) => set({ thoiTiet: { ...content.thoiTiet, chieu } })} />
           <TextInput label="Đêm" value={content.thoiTiet.dem} onChange={(dem) => set({ thoiTiet: { ...content.thoiTiet, dem } })} />
@@ -236,7 +231,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
       </Section>
 
       <Section title="Công việc trong ngày">
-        {content.hopDongId && boqOptions.length === 0 && !boq.loading && <p className="muted small">Hợp đồng chưa có bảng khối lượng hiệu lực tại ngày này, hoặc đang mất mạng và chưa có bản lưu trong máy.</p>}
+        {content.hopDongId && boqOptions.length === 0 && !boq.loading && <p className="ui-chu-phu ui-chu-nho">Hợp đồng chưa có bảng khối lượng hiệu lực tại ngày này, hoặc đang mất mạng và chưa có bản lưu trong máy.</p>}
         <Rows
           name="Công việc"
           items={content.congViec}
@@ -262,9 +257,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
               <TextInput label="Vị trí, cấu kiện" value={l.viTri} onChange={(viTri) => setRow({ viTri, ...touchAi(l) })} />
               <TextInput label="Lý trình từ (Km1+250)" value={l.lyTrinhTu} onChange={(lyTrinhTu) => setRow({ lyTrinhTu, ...touchAi(l) })} />
               <TextInput label="Lý trình đến" value={l.lyTrinhDen} onChange={(lyTrinhDen) => setRow({ lyTrinhDen, ...touchAi(l) })} />
-              <Field label="Mô tả công việc">
-                <textarea rows={2} value={l.moTa} onChange={(e) => setRow({ moTa: e.target.value, ...touchAi(l) })} />
-              </Field>
+              <TextArea label="Mô tả công việc" rows={2} value={l.moTa} onChange={(e) => setRow({ moTa: e.target.value, ...touchAi(l) })} />
               <VoiceButton label="Nói mô tả" onText={(text) => setRow({ moTa: appendSpoken(l.moTa, text), ...touchAi(l) })} />
               <TextInput label="Khối lượng" value={l.khoiLuong} onChange={(khoiLuong) => setRow({ khoiLuong, ...touchAi(l) })} />
               <TextInput label="Đơn vị" value={l.donVi} onChange={(donVi) => setRow({ donVi, ...touchAi(l) })} />
@@ -299,7 +292,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
       </Section>
 
       <Section title="Sự việc">
-        <p className="muted small">Sự việc an toàn mức nặng sẽ sinh lệnh dừng thi công cho hạng mục đó khi gửi nhật ký (PL-08).</p>
+        <p className="ui-chu-phu ui-chu-nho">Sự việc an toàn mức nặng sẽ sinh lệnh dừng thi công cho hạng mục đó khi gửi nhật ký (PL-08).</p>
         <Rows
           name="Sự việc"
           items={content.suViec}
@@ -311,9 +304,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
               <Select label="Loại sự việc" value={e.loai} onChange={(loai) => setRow({ loai, ...touchAi(e) })} options={INCIDENT_TYPES.map((c) => [c, label(c)])} />
               <Select label="Mức độ" value={e.mucDo} onChange={(mucDo) => setRow({ mucDo, ...touchAi(e) })} options={SEVERITIES.map((c) => [c, label(c)])} />
               <Select label="Hạng mục liên quan" value={e.hangMucId} onChange={(hangMucId) => setRow({ hangMucId, ...touchAi(e) })} options={wbsOptions} empty="— Toàn dự án —" />
-              <Field label="Mô tả sự việc">
-                <textarea rows={2} value={e.moTa} onChange={(ev) => setRow({ moTa: ev.target.value, ...touchAi(e) })} />
-              </Field>
+              <TextArea label="Mô tả sự việc" rows={2} value={e.moTa} onChange={(ev) => setRow({ moTa: ev.target.value, ...touchAi(e) })} />
               <VoiceButton label="Nói mô tả sự việc" onText={(text) => setRow({ moTa: appendSpoken(e.moTa, text), ...touchAi(e) })} />
               <TextInput label="Người liên quan" value={e.nguoiLienQuan} onChange={(nguoiLienQuan) => setRow({ nguoiLienQuan, ...touchAi(e) })} />
             </>
@@ -322,13 +313,11 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
       </Section>
 
       <Section title="Ghi chú chung, diễn biến trong ngày">
-        <Field label="Ghi chú chung">
-          <textarea rows={4} value={content.ghiChu} onChange={(e) => set({ ghiChu: e.target.value })} />
-        </Field>
+        <TextArea label="Ghi chú chung" rows={4} value={content.ghiChu} onChange={(e) => set({ ghiChu: e.target.value })} />
         <VoiceButton onText={(text) => set({ ghiChu: appendSpoken(content.ghiChu, text) })} />
-        <p className="muted small">Lời nói chỉ được chép vào ô ghi chú của nháp; bạn đọc lại và sửa trước khi lưu.</p>
+        <p className="ui-chu-phu ui-chu-nho">Lời nói chỉ được chép vào ô ghi chú của nháp; bạn đọc lại và sửa trước khi lưu.</p>
         <ActionButton
-          className="secondary"
+          variant="phu"
           action={async () => {
             if (!content.ghiChu.trim()) throw new Error('Hãy nói hoặc gõ ghi chú trước, rồi mới nhờ AI tách.');
             return api.post<AiProposal>(`/du-an/${projectId}/nhat-ky/ai/de-xuat`, { vanBan: content.ghiChu.trim(), hopDongId: content.hopDongId || null, ngay: value.ngay });
@@ -354,11 +343,11 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
           AI đề xuất tách thành công việc, sự việc
         </ActionButton>
         {aiNote && (
-          <p className="card" role="status" aria-label="Kết quả AI đề xuất">
+          <div role="status" aria-label="Kết quả AI đề xuất" className="ui-thong-bao ui-thong-bao-cho">
             {aiNote}
-          </p>
+          </div>
         )}
-        <p className="muted small">AI chỉ đề xuất, bạn là người quyết định (PL-18). Cần có mạng. Dữ liệu không gửi ra dịch vụ ngoài khi dự án chưa bật cho phép (PL-17).</p>
+        <p className="ui-chu-phu ui-chu-nho">AI chỉ đề xuất, bạn là người quyết định (PL-18). Cần có mạng. Dữ liệu không gửi ra dịch vụ ngoài khi dự án chưa bật cho phép (PL-17).</p>
       </Section>
     </>
   );
@@ -407,11 +396,9 @@ export function DiaryEditPage({ projectId, syncKey, queue = diaryQueue }: { proj
   const me = useLoad(() => cachedGet<MeInfo>('/toi'), []);
   const key = useMemo(() => syncKey ?? newSyncKey(), [syncKey]);
   return (
-    <section className="diary-edit">
-      <p className="crumbs">
-        <a href={href(`du-an/${projectId}/nhat-ky`)}>Nhật ký thi công</a> / Lập nhật ký
-      </p>
-      <h1>Lập nhật ký thi công</h1>
+    <section>
+      <Breadcrumb items={[{ label: 'Nhật ký thi công', href: href(`du-an/${projectId}/nhat-ky`) }, { label: 'Lập nhật ký' }]} />
+      <PageHeader title="Lập nhật ký thi công" />
       <Status state={me}>{(user) => <DraftForm key={key} projectId={projectId} syncKey={key} owner={user} queue={queue} />}</Status>
     </section>
   );
@@ -485,7 +472,7 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
 
   return (
     <form onSubmit={(e) => e.preventDefault()}>
-      <p role="status" className={online ? 'muted small' : 'offline-note'}>
+      <p role="status" className={online ? 'ui-chu-phu ui-chu-nho' : 'ui-thong-bao ui-thong-bao-cho'}>
         {online ? 'Đang có mạng. Nháp vẫn được lưu trong máy sau mỗi thay đổi.' : 'Đang mất mạng. Nháp và ảnh lưu trong máy, sẽ tự gửi khi có mạng.'}
       </p>
       <DiaryEditor projectId={projectId} value={{ ngay: draft.ngay, ca: draft.ca, noiDung: draft.noiDung }} onChange={(v) => update({ ngay: v.ngay, ca: v.ca, noiDung: v.noiDung })} lockDay={draft.nhatKyId !== null} />
@@ -495,21 +482,20 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
           <input ref={fileInput} type="file" accept="image/*" capture="environment" multiple onChange={(e) => void addPhotos(e.target.files)} />
         </Field>
         {draft.anh.length > 0 && (
-          <ul aria-label="Ảnh trong nháp">
+          <ul className="ui-ds-gon" aria-label="Ảnh trong nháp">
             {draft.anh.map((p) => (
               <li key={p.khoa}>
                 {p.ten} {p.viDo ? `· có tọa độ` : ''} {p.daGui ? '· đã gửi' : '· lưu trong máy'}{' '}
                 {!p.daGui && (
-                  <button
-                    type="button"
-                    className="link"
+                  <Button
+                    variant="chu" small
                     onClick={() => {
                       void queue.photos.remove(p.khoa);
                       update({ anh: draft.anh.filter((x) => x.khoa !== p.khoa) });
                     }}
                   >
                     Bỏ ảnh
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
@@ -517,20 +503,18 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
         )}
       </Section>
 
-      <div className="toolbar diary-actions">
-        <button type="button" disabled={busy} onClick={() => void save(false)}>
+      {message && <Notice tone={message.tone === 'error' ? 'loi' : 'dat'}>{message.text}</Notice>}
+      <FormActions>
+        <Button variant="phu" disabled={busy} onClick={() => void save(false)}>
           {busy ? 'Đang xử lý…' : 'Lưu nháp'}
-        </button>
-        <button type="button" disabled={busy} onClick={() => void save(true)}>
+        </Button>
+        <Button disabled={busy} onClick={() => void save(true)}>
           Lưu và gửi xác nhận
-        </button>
-        <a href={href(`du-an/${projectId}/nhat-ky`)}>Về danh sách</a>
-      </div>
-      {message && (
-        <p className={message.tone === 'error' ? 'error' : 'ok'} role={message.tone === 'error' ? 'alert' : 'status'}>
-          {message.text}
-        </p>
-      )}
+        </Button>
+        <ButtonLink variant="chu" href={href(`du-an/${projectId}/nhat-ky`)}>
+          Về danh sách
+        </ButtonLink>
+      </FormActions>
     </form>
   );
 }
@@ -539,11 +523,9 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
 export function DiaryCorrectionPage({ id }: { id: string }) {
   const original = useLoad(() => api.get<DiaryDetail>(`/nhat-ky/${id}`), [id]);
   return (
-    <section className="diary-edit">
-      <p className="crumbs">
-        <a href={href(`nhat-ky/${id}`)}>Nhật ký</a> / Đính chính
-      </p>
-      <h1>Đính chính nhật ký đã xác nhận</h1>
+    <section>
+      <Breadcrumb items={[{ label: 'Nhật ký', href: href(`nhat-ky/${id}`) }, { label: 'Đính chính' }]} />
+      <PageHeader title="Đính chính nhật ký đã xác nhận" />
       <Status state={original}>{(d) => <CorrectionForm original={d} />}</Status>
     </section>
   );
@@ -556,12 +538,12 @@ function CorrectionForm({ original }: { original: DiaryDetail }) {
   const [syncKey] = useState(newSyncKey);
   return (
     <form onSubmit={(e) => e.preventDefault()}>
-      <p className="muted">Bản đã xác nhận được giữ nguyên. Bản đính chính là bản mới, phải được xác nhận lại; khi được xác nhận thì khối lượng lũy kế tính theo bản mới.</p>
-      <Field label="Lý do đính chính">
-        <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </Field>
+      <Notice passive>Bản đã xác nhận được giữ nguyên. Bản đính chính là bản mới, phải được xác nhận lại; khi được xác nhận thì khối lượng lũy kế tính theo bản mới.</Notice>
+      <Card title="Đính chính">
+        <TextArea label="Lý do đính chính" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Card>
       <DiaryEditor projectId={original.projectId} value={value} onChange={setValue} lockDay />
-      <div className="toolbar diary-actions">
+      <FormActions>
         <ActionButton
           action={async () => {
             if (!reason.trim()) throw new Error('Cần ghi lý do đính chính.');
@@ -572,8 +554,10 @@ function CorrectionForm({ original }: { original: DiaryDetail }) {
         >
           Gửi bản đính chính
         </ActionButton>
-        <a href={href(`nhat-ky/${original.id}`)}>Hủy</a>
-      </div>
+        <ButtonLink variant="chu" href={href(`nhat-ky/${original.id}`)}>
+          Hủy
+        </ButtonLink>
+      </FormActions>
     </form>
   );
 }

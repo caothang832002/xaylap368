@@ -2,7 +2,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../api';
 import { label } from '../format';
-import { Notice, Skeleton, StatusBadge, type Tone } from './ui';
+import { Button, Notice, Skeleton, StatusBadge, type ButtonVariant, type Tone } from './ui';
+
+// GD-3 (docs/60): ô có nhãn của các màn hình cũ nay là thành phần Field của bộ thành phần chung.
+export { Field } from './ui';
 
 export interface Loaded<T> {
   data: T | null;
@@ -71,7 +74,7 @@ export function Warnings({ checks }: { checks: CheckView[] | string[] | undefine
     .filter((c) => c.outcome !== 'DAT' && c.outcome !== 'KHONG_AP_DUNG');
   if (items.length === 0) return null;
   return (
-    <ul className="warnings">
+    <ul className="ui-canh-bao">
       {items.map((c, i) => (
         <li key={i}>
           <Badge code={c.outcome} /> {c.ruleCode && <strong>{c.ruleCode}: </strong>}
@@ -82,27 +85,29 @@ export function Warnings({ checks }: { checks: CheckView[] | string[] | undefine
   );
 }
 
-/** Nút gọi một thao tác, tự báo lỗi và gọi `onDone` khi xong. */
+/** Nút gọi một thao tác, tự báo lỗi và gọi `onDone` khi xong. GD-3: dùng Nút của bộ thành phần chung (chính, phụ, nguy hiểm, chỉ chữ). */
 export function ActionButton({
   children,
   action,
   onDone,
   confirm,
-  className,
+  variant = 'chinh',
+  small,
 }: {
   children: ReactNode;
   action: () => Promise<unknown>;
   onDone?: (result: unknown) => void;
   confirm?: string;
-  className?: string;
+  variant?: ButtonVariant;
+  small?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <span className="action">
-      <button
-        type="button"
-        className={className}
+    <span className="ui-hanh-dong">
+      <Button
+        variant={variant}
+        small={small}
         disabled={busy}
         onClick={async () => {
           if (confirm && !window.confirm(confirm)) return;
@@ -119,23 +124,14 @@ export function ActionButton({
         }}
       >
         {busy ? 'Đang xử lý…' : children}
-      </button>
+      </Button>
       {error && (
-        <span className="error" role="alert">
+        <span className="ui-chu-loi" role="alert">
           {' '}
           {error}
         </span>
       )}
     </span>
-  );
-}
-
-export function Field({ label: text, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="field">
-      <span>{text}</span>
-      {children}
-    </label>
   );
 }
 

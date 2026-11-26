@@ -117,7 +117,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
 
   return (
     <div className={`bo-cuc${collapsed ? ' bo-cuc-thu-gon' : ''}`}>
-      <aside className={`bo-cuc-menu no-print${drawer ? ' bo-cuc-menu-mo' : ''}`}>
+      <aside className={`bo-cuc-menu ui-khong-in${drawer ? ' bo-cuc-menu-mo' : ''}`}>
         <div className="bo-cuc-menu-dau">
           <BrandLockup href={href('du-an')} compact={collapsed && !drawer} />
           <button type="button" className="bo-cuc-nut-bieu-tuong bo-cuc-chi-dien-thoai" aria-label="Đóng menu" onClick={() => setDrawer(false)}>
@@ -139,10 +139,10 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           <span className="bo-cuc-menu-chu">Thu gọn</span>
         </button>
       </aside>
-      {drawer && <div className="bo-cuc-man-che no-print" onClick={() => setDrawer(false)} />}
+      {drawer && <div className="bo-cuc-man-che ui-khong-in" onClick={() => setDrawer(false)} />}
 
       <div className="bo-cuc-than">
-        <header className="bo-cuc-thanh-tren no-print">
+        <header className="bo-cuc-thanh-tren ui-khong-in">
           <span className="bo-cuc-chi-dien-thoai">
             <BrandLockup href={href('du-an')} compact />
           </span>
@@ -205,15 +205,15 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
         </header>
 
         <main className="khung bo-cuc-noi-dung">{children}</main>
-        {footer && <footer className="khung bo-cuc-chan no-print">{footer}</footer>}
+        {footer && <footer className="khung bo-cuc-chan ui-khong-in">{footer}</footer>}
       </div>
 
       {canWriteDiary && route.page !== 'lap-nhat-ky' && (
-        <a className="bo-cuc-them-nhanh bo-cuc-chi-dien-thoai no-print" href={href(`du-an/${projectId}/nhat-ky/lap`)} aria-label="Thêm nhanh: lập nhật ký thi công">
+        <a className="bo-cuc-them-nhanh bo-cuc-chi-dien-thoai ui-khong-in" href={href(`du-an/${projectId}/nhat-ky/lap`)} aria-label="Thêm nhanh: lập nhật ký thi công">
           <Plus aria-hidden="true" />
         </a>
       )}
-      <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai no-print" aria-label="Chức năng chính trên điện thoại">
+      <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai ui-khong-in" aria-label="Chức năng chính trên điện thoại">
         {items
           .filter((i) => i.mobile && !i.soon)
           .map((item) => {
