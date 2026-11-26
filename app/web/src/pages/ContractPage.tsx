@@ -9,6 +9,7 @@ import { Breadcrumb, ButtonLink, Card, EmptyState, Kpi, KpiRow, PageHeader, Tabl
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { href } from '../router';
 import { AdvanceCreateForm, GuaranteeCreateForm } from './CreateForms';
+import { PaymentPeriods } from './PaymentListPage';
 
 interface Contract {
   id: string;
@@ -51,6 +52,7 @@ const TABS: [string, string][] = [
   ['phien-ban', 'Phiên bản, phụ lục'],
   ['lien-danh', 'Liên danh'],
   ['giao-thau', 'Giao thầu'],
+  ['thanh-toan', 'Thanh toán'],
   ['tam-ung', 'Tạm ứng'],
   ['giu-lai', 'Tiền giữ lại'],
   ['bao-lanh', 'Bảo lãnh'],
@@ -81,6 +83,7 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
             {tab === 'phien-ban' && <VersionsTab c={c} onChange={contract.reload} />}
             {tab === 'lien-danh' && <JvTab c={c} />}
             {tab === 'giao-thau' && <SubcontractTab c={c} />}
+            {tab === 'thanh-toan' && <PaymentPeriods contractId={c.id} projectId={c.projectId} />}
             {tab === 'tam-ung' && <AdvancesTab c={c} />}
             {tab === 'giu-lai' && <RetentionTab c={c} />}
             {tab === 'bao-lanh' && <GuaranteesTab c={c} />}

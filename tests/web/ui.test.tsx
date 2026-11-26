@@ -214,7 +214,8 @@ describe('GD-1: khung bố cục', () => {
     // Dự án đầu tiên được chọn sẵn; mục Nhật ký, Nghiệm thu, Hợp đồng dẫn tới dự án đó.
     const select = screen.getByLabelText('Dự án đang làm') as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('p1'));
-    expect(within(menu).getByRole('link', { name: 'Nhật ký' })).toHaveAttribute('href', '#/du-an/p1/nhat-ky');
+    // Menu đổi theo dự án đang chọn ở lượt vẽ kế tiếp: chờ cho ổn định (bài này từng hỏng ngẫu nhiên khoảng 1/40 lần chạy).
+    await waitFor(() => expect(within(menu).getByRole('link', { name: 'Nhật ký' })).toHaveAttribute('href', '#/du-an/p1/nhat-ky'));
     expect(within(menu).getByRole('link', { name: 'Nghiệm thu' })).toHaveAttribute('href', '#/du-an/p1/nghiem-thu');
     expect(within(menu).getByRole('link', { name: 'Hợp đồng' })).toHaveAttribute('href', '#/du-an/p1');
     fireEvent.change(select, { target: { value: 'p2' } });

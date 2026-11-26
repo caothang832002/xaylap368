@@ -126,6 +126,10 @@ export const LABELS: Record<string, string> = {
   BAN_GIAY_QUET: 'Bản giấy quét',
   CHO_NGHIEM_THU: 'Chờ nghiệm thu',
   DA_LAP_BIEN_BAN: 'Đã lập biên bản',
+  // M4: thanh toán
+  DA_GUI: 'Đã gửi',
+  DUOC_CHAP_NHAN: 'Được chấp nhận',
+  DA_CHOT: 'Đã chốt',
 };
 
 export function label(code: string | null | undefined): string {

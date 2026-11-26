@@ -1,0 +1,191 @@
+// M4-4 (docs/43 mục 5): kiểu dữ liệu và hàm thuần của màn hình thanh toán. Tiền là chuỗi số nguyên đồng từ máy chủ; giao diện
+// không tự tính tiền, chỉ gửi khối lượng, tỷ lệ và các số nhập tay rồi hiện lại số máy chủ tính (docs/40 mục 4.2).
+import type { Tone } from '../components/ui';
+import { parseQuantityInput, quantityToInput } from '../diary/model';
+import { formatRateBp, parsePercentBp } from '../format';
+
+export const HIDDEN_TEXT = '(không có quyền xem)';
+
+export type PeriodStatus = 'NHAP' | 'CHO_DUYET' | 'DA_DUYET' | 'DA_GUI' | 'DUOC_CHAP_NHAN' | 'DA_CHOT' | 'HUY';
+
+export const STATUS_TONE: Record<PeriodStatus, Tone> = { NHAP: 'nhap', CHO_DUYET: 'cho', DA_DUYET: 'tin', DA_GUI: 'tin', DUOC_CHAP_NHAN: 'tin', DA_CHOT: 'dat', HUY: 'nhap' };
+
+/** Một kỳ trong danh sách kỳ của hợp đồng (GET /hop-dong/:id/thanh-toan/ky). */
+export interface PeriodRow {
+  id: string;
+  periodNo: number;
+  fromDate: string;
+  toDate: string;
+  status: PeriodStatus;
+  soDong: number;
+  giaTriKyNay: string | null;
+  luyKeDenKyNay: string | null;
+  giaTriDeNghi: string | null;
+  giaTriDuocChapNhan: string | null;
+  daCheDonGia?: boolean;
+}
+
+export interface PeriodLine {
+  lineKey: string;
+  phanId: string;
+  loaiGia: string;
+  cachTinh: 'KHOI_LUONG' | 'TY_LE';
+  maHieu: string | null;
+  noiDung: string;
+  donVi: string | null;
+  khoiLuongHopDong: string;
+  luyKeNghiemThu: string | null;
+  khoiLuongKyTruoc: string | null;
+  khoiLuongKyNay: string | null;
+  khoiLuongLuyKe: string | null;
+  toiDaKyNay: string | null;
+  phatSinhChoDuyet: string | null;
+  tyLeKyTruoc: number | null;
+  tyLeLuyKe: number | null;
+  unitPrice: string | null;
+  lineValue: string | null;
+  previousAmount: string | null;
+  amount: string | null;
+  cumulativeAmount: string | null;
+  coTrongKy: boolean;
+  daCheDonGia?: boolean;
+}
+
+export interface PeriodSummary {
+  giaTriThucHien: string;
+  phatSinhDaDuyet: string;
+  canCuPhatSinh: string | null;
+  dieuChinhGia: string;
+  canCuDieuChinhGia: string | null;
+  giaTriKy: string;
+  congThueGtgt: boolean;
+  thueSuatHopDongPhanVan: number | null;
+  thueGtgt: string;
+  giaTriSauThue: string;
+  tamUng: { soDuTruocKy: string; thuHoiDuKien: string; lyDoDuKien: string[]; thuHoi: string; suaTay: boolean; lyDoSuaTay: string | null; soDuSauKy: string };
+  giuLai: { daGiuLaiTruocKy: string; duKien: string; giuLai: string; suaTay: boolean; lyDoSuaTay: string | null; tran: string | null };
+  khauTruKhac: { id: string; loai: string; dienGiai: string; soTien: string }[];
+  tongKhauTruKhac: string;
+  giaTriDeNghi: string;
+  giaTriDuocChapNhan: string | null;
+  luyKe: { giaTriSauThueKyTruoc: string; giaTriSauThueDenKyNay: string; deNghiDenKyNay: string };
+  tranThanhToan: string | null;
+  vuotTran: boolean;
+  loi: string[];
+  canhBao: string[];
+  canDieuChinh: { id: string; lyDo: string }[];
+}
+
+export interface PeriodDetail {
+  id: string;
+  projectId: string;
+  contractId: string;
+  periodNo: number;
+  fromDate: string;
+  toDate: string;
+  status: PeriodStatus;
+  note: string | null;
+  returnReason?: string | null;
+  cancelReason?: string | null;
+  unlockReason?: string | null;
+  phienBan: { seq: number; number: string | null };
+  dong: PeriodLine[];
+  tong: { giaTriKyNay: string; luyKeKyTruoc: string; luyKeDenKyNay: string } | null;
+  tongHop: PeriodSummary | null;
+  daCheDonGia?: boolean;
+}
+
+/** Giá trị ô nhập của từng dòng: khối lượng kỳ này (kiểu Việt Nam) hoặc tỷ lệ hoàn thành lũy kế (%). */
+export type LineInputs = Record<string, string>;
+
+/** Ô nhập ban đầu lấy từ số của máy chủ: dòng có trong kỳ thì điền, dòng chưa có thì để trống. */
+export function initialInputs(lines: readonly PeriodLine[]): LineInputs {
+  const inputs: LineInputs = {};
+  for (const l of lines) {
+    if (!l.coTrongKy) inputs[l.lineKey] = '';
+    else inputs[l.lineKey] = l.cachTinh === 'TY_LE' ? (l.tyLeLuyKe === null ? '' : formatRateBp(l.tyLeLuyKe).replace('%', '')) : quantityToInput(l.khoiLuongKyNay);
+  }
+  return inputs;
+}
+
+/**
+ * Ô nhập → dữ liệu gửi máy chủ (PUT /thanh-toan/ky/:id). Dòng để trống hoặc 0 thì không đưa vào kỳ. PL-03 (TC-PL-009): dòng
+ * trọn gói gửi tỷ lệ hoàn thành lũy kế, không gửi khối lượng chi tiết. Sai dạng thì ném lỗi tiếng Việt kèm tên dòng.
+ */
+export function toLinesPayload(lines: readonly PeriodLine[], inputs: LineInputs): { dongBoqKey: string; khoiLuong?: string; tyLeLuyKe?: number }[] {
+  const payload: { dongBoqKey: string; khoiLuong?: string; tyLeLuyKe?: number }[] = [];
+  for (const l of lines) {
+    const text = (inputs[l.lineKey] ?? '').trim();
+    if (text === '') continue;
+    if (l.cachTinh === 'TY_LE') {
+      const bp = parsePercentBp(text, `Tỷ lệ hoàn thành của dòng "${l.noiDung}"`);
+      // Tỷ lệ lũy kế bằng kỳ trước nghĩa là kỳ này không tính thêm dòng đó.
+      if (bp !== null && bp > (l.tyLeKyTruoc ?? 0)) payload.push({ dongBoqKey: l.lineKey, tyLeLuyKe: bp });
+      else if (bp !== null && bp < (l.tyLeKyTruoc ?? 0)) throw new Error(`Tỷ lệ hoàn thành lũy kế của dòng "${l.noiDung}" không được thấp hơn kỳ trước (${formatRateBp(l.tyLeKyTruoc ?? 0)}).`);
+    } else {
+      const quantity = parseQuantityInput(text, `Khối lượng của dòng "${l.noiDung}"`);
+      if (quantity !== null && /[1-9]/.test(quantity)) payload.push({ dongBoqKey: l.lineKey, khoiLuong: quantity });
+    }
+  }
+  return payload;
+}
+
+/** Số tiền người dùng gõ ("1.234.567" hoặc "1234567", cho phép âm khi `signed`) → chuỗi số nguyên đồng. */
+export function parseMoneyInput(text: string, fieldName: string, signed = false): string {
+  const value = text.replace(/[\s.]/g, '');
+  if (value === '') return '0';
+  if (!(signed ? /^-?\d+$/ : /^\d+$/).test(value)) throw new Error(`${fieldName} phải là số nguyên đồng${signed ? '' : ' không âm'} (ví dụ 1.250.000).`);
+  return value.replace(/^(-?)0+(?=\d)/, '$1');
+}
+
+/** Bước của luồng duyệt mà người dùng làm được ở trạng thái hiện tại, theo quyền (chỉ để ẩn bớt nút; máy chủ quyết định). */
+export type Step = 'TRINH_DUYET' | 'XOA_NHAP' | 'HUY' | 'DUYET' | 'TRA_LAI' | 'GUI' | 'CHAP_NHAN' | 'CHOT' | 'HUY_CHOT';
+
+export function availableSteps(status: PeriodStatus, can: { lap: boolean; duyet: boolean; chot: boolean; huyChot: boolean }): Step[] {
+  const steps: Step[] = [];
+  if (status === 'NHAP' && can.lap) steps.push('TRINH_DUYET', 'XOA_NHAP', 'HUY');
+  if (status === 'CHO_DUYET' && can.duyet) steps.push('DUYET', 'TRA_LAI', 'HUY');
+  if (status === 'DA_DUYET') {
+    if (can.lap) steps.push('GUI');
+    if (can.duyet) steps.push('TRA_LAI');
+  }
+  if (status === 'DA_GUI') {
+    if (can.chot) steps.push('CHAP_NHAN');
+    if (can.duyet) steps.push('TRA_LAI');
+  }
+  if (status === 'DUOC_CHAP_NHAN' && can.chot) steps.push('CHOT');
+  if (status === 'DA_CHOT' && can.huyChot) steps.push('HUY_CHOT');
+  return steps;
+}
+
+// ------------------------------------------------------------ Bộ hồ sơ, bản in (M4-3)
+
+export interface DossierItem {
+  ma: string;
+  ten: string;
+  batBuoc: boolean;
+  nguon: 'PHAN_MEM' | 'TEP';
+  trangThai: 'DU' | 'THIEU' | 'KHONG_AP_DUNG';
+  ghiChu: string | null;
+  tep: { id: string; fileName: string } | null;
+}
+
+export interface Dossier {
+  danhMuc: { phienBan: number; trangThaiDoiChieu: string };
+  taiLieu: DossierItem[];
+  du: boolean;
+  thieu: string[];
+  ghiChuPhapLy: string;
+}
+
+export type PrintCell = { loai: 'CHU' | 'TIEN' | 'KHOI_LUONG'; giaTri: string } | { loai: 'CHE' } | { loai: 'TRONG' };
+
+export interface PrintModel {
+  bieuMau: { phienBan: number; trangThaiDoiChieu: string; bangGiaTri: string; giayDeNghi: string };
+  ghiChuDoiChieu: string;
+  hopDong: { so: string; chieu: string; benGiao: string; benNhan: string };
+  ky: { so: number; tuNgay: string; denNgay: string; trangThai: PeriodStatus };
+  bang: { cot: { ma: string; tieuDe: string; so: boolean }[]; dong: PrintCell[][]; tong: PrintCell[] };
+  giayDeNghi: { ma: string; nhan: string; soTien: string }[] | null;
+  daCheDonGia?: boolean;
+}

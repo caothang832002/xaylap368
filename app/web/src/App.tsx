@@ -13,6 +13,8 @@ import { DiaryCorrectionPage, DiaryEditPage } from './pages/DiaryEditPage';
 import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
+import { PaymentProjectPage } from './pages/PaymentListPage';
+import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
 import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { useRoute } from './router';
@@ -94,6 +96,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'sua-nghiem-thu' && <AcceptanceEditPage id={route.id} />}
       {route.page === 'hop-dong' && <ContractPage id={route.id} tab={route.tab} />}
       {route.page === 'nhap-boq' && <BoqImportPage id={route.id} />}
+      {route.page === 'thanh-toan-du-an' && <PaymentProjectPage projectId={route.id} contractId={route.contractId} />}
+      {route.page === 'ky-thanh-toan' && <PaymentPeriodPage id={route.id} tab={route.tab} />}
       {route.page === 'bao-lanh' && <GuaranteeBookPage />}
       {route.page === 'nhac-han' && <RemindersPage />}
     </AppShell>
