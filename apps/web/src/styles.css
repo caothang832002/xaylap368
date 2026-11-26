@@ -1,0 +1,5 @@
+:root { font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; color: #1f2933; background: #f7f8fa; }
+body { margin: 0; }
+.khung { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+h1 { font-size: 1.5rem; }
+.loi { color: #b42318; }

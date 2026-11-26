@@ -122,7 +122,7 @@ Người lập không tự duyệt (IAM-02, bản tối thiểu): áp cho duyệ
 
 Cách thực thi (bắt buộc):
 - Phạm vi theo dự án và che trường (đơn giá giao thầu) **chặn ở máy chủ**, không dựa vào giao diện ẩn đi. Áp cho mọi đường ra: màn hình, API, xuất Excel, báo cáo.
-- Mọi truy vấn dữ liệu thuộc dự án đi qua một lớp lọc phạm vi dùng chung (lớp trung gian của Prisma hoặc chính sách theo dòng của PostgreSQL); không viết điều kiện lọc rải rác.
+- Mọi truy vấn dữ liệu thuộc dự án đi qua một lớp lọc phạm vi dùng chung (lớp truy vấn dùng chung của máy chủ hoặc chính sách theo dòng của PostgreSQL); không viết điều kiện lọc rải rác.
 - Dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh toàn công ty): chỉ hiện phần liên quan đến dự án người dùng được giao, trừ ban giám đốc, kế toán trưởng và quản trị.
 
 ## 6. Màn hình web
@@ -168,10 +168,10 @@ Mỗi bài ghi mã yêu cầu trong tên.
 
 Mặc định để Claude Code dựng ngay; anh Cao Thắng có thể đổi trước khi bắt đầu.
 
-- Máy chủ: TypeScript, NestJS, PostgreSQL, Prisma.
+- Máy chủ: TypeScript, NestJS, PostgreSQL, Drizzle ORM. (Bản 0.1 ghi Prisma; đổi sang Drizzle ở việc 1 vì Drizzle không cần tải phần lõi riêng khi cài, chạy được ở mọi môi trường kể cả máy chủ nội bộ không ra mạng, và viết truy vấn theo ngày gần với SQL hơn.)
 - Web: React, giao diện tiếng Việt.
 - Kiểm thử: Vitest hoặc Jest; chạy tự động trên GitHub Actions mỗi lần đưa mã lên.
-- Truy vấn theo ngày (trần, BOQ theo phiên bản, báo cáo liên danh) được phép dùng SQL thuần hoặc view khi Prisma không đủ. Grok đã soát: giữ nguyên bộ công nghệ này.
+- Truy vấn theo ngày (trần, BOQ theo phiên bản, báo cáo liên danh) được phép dùng SQL thuần hoặc view. Grok đã soát bộ công nghệ, không đề nghị đổi.
 - Chạy thử tại máy: Docker Compose (một lệnh dựng cả cơ sở dữ liệu và ứng dụng).
 - Ứng dụng điện thoại làm ở M2, không thuộc M1.
 

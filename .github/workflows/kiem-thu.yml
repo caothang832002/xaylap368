@@ -1,0 +1,42 @@
+name: Kiểm thử
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  kiem-thu:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: xl368
+          POSTGRES_PASSWORD: xl368
+          POSTGRES_DB: xl368
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U xl368"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://xl368:xl368@localhost:5432/xl368
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Kiểm tra kiểu
+        run: npm run typecheck
+      - name: Dựng máy chủ và chạy migration
+        run: npm run build -w apps/api && npm run db:migrate -w apps/api
+      - name: Kiểm tra migration khớp lược đồ
+        run: npm run db:generate -w apps/api && git diff --exit-code apps/api/drizzle
+      - name: Kiểm thử
+        run: npm test
+      - name: Dựng web
+        run: npm run build -w apps/web
