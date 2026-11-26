@@ -39,6 +39,11 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   Guarantee: 'projectId',
   GuaranteeAmendment: 'projectId',
   KeyPersonnel: 'projectId',
+  SiteDiary: 'projectId',
+  SiteDiaryWorkLine: 'projectId',
+  SiteDiaryResource: 'projectId',
+  SiteDiaryMaterial: 'projectId',
+  SiteDiaryTemplate: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

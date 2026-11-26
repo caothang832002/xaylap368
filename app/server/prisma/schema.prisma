@@ -29,6 +29,8 @@ enum Role {
   BAN_GIAM_DOC
   CHI_HUY_TRUONG
   PHAP_CHE
+  /// M2 (docs/41 mục 4): cán bộ kỹ thuật hiện trường lập nhật ký thi công.
+  KY_THUAT_HIEN_TRUONG
 }
 
 model User {
@@ -899,8 +901,128 @@ model Attachment {
   storageKey   String
   uploadedById String?  @db.Uuid
   createdAt    DateTime @default(now())
+  /// M2 (docs/41 mục 2): thời điểm chụp và tọa độ của ảnh hiện trường, nếu thiết bị cho phép.
+  capturedAt   DateTime?
+  latitude     Decimal? @db.Decimal(9, 6)
+  longitude    Decimal? @db.Decimal(9, 6)
 
   @@index([entityType, entityId])
+}
+
+// ---------------------------------------------------------------------------
+// M2, PL-01 (docs/41): nhật ký thi công — nhật ký ngày, công việc, nhân lực, thiết bị, vật tư, mẫu trường bắt buộc
+// ---------------------------------------------------------------------------
+
+enum DiaryStatus {
+  NHAP
+  CHO_XAC_NHAN
+  DA_XAC_NHAN
+  TU_CHOI
+}
+
+enum DiaryShift {
+  CA_NGAY
+  CA_DEM
+}
+
+enum DiaryResourceKind {
+  NHAN_LUC
+  THIET_BI
+}
+
+/// Nhật ký ngày. Mỗi dự án, ngày, ca, người lập chỉ một nhật ký (kiểm ở tầng nghiệp vụ, vì bản đính chính
+/// của việc M2-2 là bản ghi mới cùng ngày, ca, người lập). syncKey do máy khách sinh, chống ghi trùng khi gửi lại.
+model SiteDiary {
+  id               String      @id @default(uuid()) @db.Uuid
+  projectId        String      @db.Uuid
+  contractId       String?     @db.Uuid
+  date             DateTime    @db.Date
+  shift            DiaryShift
+  authorId         String      @db.Uuid
+  status           DiaryStatus @default(NHAP)
+  weatherMorning   String?
+  weatherAfternoon String?
+  weatherNight     String?
+  generalNote      String?
+  syncKey          String      @unique
+  submittedAt      DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  workLines SiteDiaryWorkLine[]
+  resources SiteDiaryResource[]
+  materials SiteDiaryMaterial[]
+
+  @@index([projectId, date])
+  @@index([authorId, date])
+}
+
+/// Dòng công việc trong ngày. boqLineKey là khóa ổn định của dòng BOQ qua các phiên bản (BoqLine.lineKey).
+model SiteDiaryWorkLine {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  diaryId       String   @db.Uuid
+  wbsNodeId     String?  @db.Uuid
+  boqLineKey    String?  @db.Uuid
+  /// Vị trí: cấu kiện, và lý trình tính bằng mét (Km1+250 = 1250) như cây hạng mục.
+  location      String?
+  chainageFromM Int?
+  chainageToM   Int?
+  description   String
+  /// Khối lượng thực hiện trong ngày, 4 chữ số lẻ như BOQ (Decimal, không phải số thực).
+  quantity      Decimal? @db.Decimal(20, 4)
+  unit          String?
+  sortOrder     Int      @default(0)
+
+  diary SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
+
+  @@index([diaryId])
+  @@index([projectId, boqLineKey])
+}
+
+/// Nhân lực, thiết bị trong ngày. partnerId trống = của 368; có = của thầu phụ (đối tác trong danh mục).
+model SiteDiaryResource {
+  id        String            @id @default(uuid()) @db.Uuid
+  projectId String            @db.Uuid
+  diaryId   String            @db.Uuid
+  kind      DiaryResourceKind
+  name      String
+  quantity  Decimal           @db.Decimal(20, 4)
+  unit      String?
+  partnerId String?           @db.Uuid
+  sortOrder Int               @default(0)
+
+  diary SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
+
+  @@index([diaryId])
+}
+
+/// Vật tư đưa vào sử dụng trong ngày. lotNumber để liên kết lô của M9 khi có.
+model SiteDiaryMaterial {
+  id        String  @id @default(uuid()) @db.Uuid
+  projectId String  @db.Uuid
+  diaryId   String  @db.Uuid
+  name      String
+  quantity  Decimal @db.Decimal(20, 4)
+  unit      String?
+  lotNumber String?
+  sortOrder Int     @default(0)
+
+  diary SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
+
+  @@index([diaryId])
+}
+
+/// PL-01: mẫu nhật ký theo dự án — danh sách trường bắt buộc là cấu hình (hình thức do chủ đầu tư và nhà thầu
+/// thống nhất). Dự án chưa có bản ghi thì dùng bộ mặc định trong src/diary/diary-template.ts (CHUA-DOI-CHIEU).
+model SiteDiaryTemplate {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      String   @unique @db.Uuid
+  requiredFields String[]
+  /// Văn bản thống nhất hình thức nhật ký giữa chủ đầu tư và nhà thầu (nếu có).
+  basis          String?
+  updatedById    String?  @db.Uuid
+  updatedAt      DateTime @updatedAt
 }
 
 // ---------------------------------------------------------------------------

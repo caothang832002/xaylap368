@@ -19,6 +19,8 @@ export const PERMISSIONS = [
   'QUY_TAC_PHAP_LY_SUA', // bộ quy tắc pháp lý (PL-50)
   'NGUOI_DUNG_QUAN_LY',
   'XEM_DON_GIA_GIAO_THAU', // che trường ở máy chủ (mục 5)
+  'NHAT_KY_LAP', // M2: lập, sửa nháp nhật ký thi công của mình, gửi xác nhận
+  'NHAT_KY_MAU_SUA', // M2, PL-01: cấu hình trường bắt buộc của mẫu nhật ký theo dự án
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -43,11 +45,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'TAM_UNG_DUYET',
     'NHAN_SU_DANH_GIA',
     'XEM_DON_GIA_GIAO_THAU',
+    'NHAT_KY_MAU_SUA',
   ],
   BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
-  CHI_HUY_TRUONG: ['DU_AN_XEM'],
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA'],
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
+  // M2 (docs/41 mục 4): kỹ thuật hiện trường lập, sửa nháp nhật ký của mình; không thấy đơn giá giao thầu.
+  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP'],
 };
 
 /** Vai trò được thấy toàn bộ dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh) — mục 5. */

@@ -10,6 +10,7 @@ import { ResponseInterceptor } from './common/response.interceptor.js';
 import { ContractsController } from './contracts/contracts.controller.js';
 import { RegimeController } from './contracts/regime.controller.js';
 import { VersionsController } from './contracts/versions.controller.js';
+import { DiaryController } from './diary/diary.controller.js';
 import { GuaranteesController } from './guarantees/guarantees.controller.js';
 import { HealthController } from './health/health.controller.js';
 import { JvController } from './jv/jv.controller.js';
@@ -47,6 +48,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     GuaranteesController,
     PersonnelController,
     RemindersController,
+    DiaryController,
   ],
   providers: [
     InitialAdminBootstrap,
