@@ -1,40 +1,149 @@
-// Dự án (bản tối thiểu ở việc 2). Đọc qua lớp lọc phạm vi dùng chung (IAM-01, docs/40 mục 5).
-import { Body, Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
+// Dự án và gói thầu. Đọc, ghi qua lớp lọc phạm vi dùng chung (IAM-01, docs/40 mục 5).
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { requirePermission } from '../common/guards.js';
-import { parseInput, zUuid } from '../common/validation.js';
+import { parseInput, zDate, zUuid } from '../common/validation.js';
+import { FundingSource, WorkGrade } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-const CreateProjectInput = z.object({
-  ma: z.string().min(1).max(50),
+const projectFields = {
   ten: z.string().min(1),
-});
+  diaDiem: z.string().nullable().optional(),
+  loaiCongTrinh: z.string().nullable().optional(),
+  capCongTrinh: z.enum(Object.values(WorkGrade) as [WorkGrade, ...WorkGrade[]]).nullable().optional(),
+  nguonVon: z.enum(Object.values(FundingSource) as [FundingSource, ...FundingSource[]]).nullable().optional(),
+  chuDauTuId: zUuid.nullable().optional(),
+  banQuanLyId: zUuid.nullable().optional(),
+  tuVanGiamSatId: zUuid.nullable().optional(),
+  ngayQuyetDinhDauTu: zDate.nullable().optional(),
+};
 
-@Controller('du-an')
+const CreateProjectInput = z.object({ ma: z.string().min(1).max(50), ...projectFields });
+const UpdateProjectInput = z.object(projectFields).partial();
+
+const bidPackageFields = {
+  ten: z.string().min(1),
+  hinhThucLuaChonNhaThau: z.string().nullable().optional(),
+  ngayPheDuyetHsmt: zDate.nullable().optional(),
+  ngayPhatHanhHsmt: zDate.nullable().optional(),
+  ngayDongThau: zDate.nullable().optional(),
+};
+const CreateBidPackageInput = z.object({ ma: z.string().min(1).max(50), ...bidPackageFields });
+const UpdateBidPackageInput = z.object(bidPackageFields).partial();
+
+function projectData(input: z.infer<typeof UpdateProjectInput>) {
+  return {
+    name: input.ten,
+    location: input.diaDiem,
+    workType: input.loaiCongTrinh,
+    workGrade: input.capCongTrinh,
+    fundingSource: input.nguonVon,
+    investorId: input.chuDauTuId,
+    pmuId: input.banQuanLyId,
+    supervisorId: input.tuVanGiamSatId,
+    investmentDecisionDate: input.ngayQuyetDinhDauTu,
+  };
+}
+
+function bidPackageData(input: z.infer<typeof UpdateBidPackageInput>) {
+  const data = {
+    name: input.ten,
+    selectionMethod: input.hinhThucLuaChonNhaThau,
+    hsmtApprovedDate: input.ngayPheDuyetHsmt,
+    hsmtIssuedDate: input.ngayPhatHanhHsmt,
+    bidClosingDate: input.ngayDongThau,
+  };
+  const { hsmtApprovedDate: approved, hsmtIssuedDate: issued, bidClosingDate: closing } = data;
+  if (approved && issued && issued < approved) {
+    throw new BadRequestException('Ngày phát hành hồ sơ mời thầu không được trước ngày phê duyệt.');
+  }
+  if (issued && closing && closing < issued) {
+    throw new BadRequestException('Ngày đóng thầu không được trước ngày phát hành hồ sơ mời thầu.');
+  }
+  return data;
+}
+
+@Controller()
 export class ProjectsController {
   constructor(private readonly prisma: PrismaService) {}
 
-  @Get()
+  @Get('du-an')
   list(@CurrentUser() me: UserContext) {
-    return this.prisma.forUser(me).project.findMany({ orderBy: { code: 'asc' } });
+    return this.prisma.forUser(me).project.findMany({
+      orderBy: { code: 'asc' },
+      include: { investor: { select: { id: true, name: true } } },
+    });
   }
 
-  @Get(':id')
+  @Get('du-an/:id')
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     if (!zUuid.safeParse(id).success) throw new NotFoundException('Không tìm thấy dự án.');
-    const project = await this.prisma.forUser(me).project.findUnique({ where: { id } });
+    const project = await this.prisma.forUser(me).project.findUnique({
+      where: { id },
+      include: {
+        investor: true,
+        pmu: true,
+        supervisor: true,
+        bidPackages: { orderBy: { code: 'asc' } },
+      },
+    });
     // Dự án ngoài phạm vi trả 404 như không tồn tại, để không lộ sự tồn tại của dự án.
     if (!project) throw new NotFoundException('Không tìm thấy dự án.');
     return project;
   }
 
-  @Post()
-  create(@CurrentUser() me: UserContext, @Body() body: unknown) {
+  @Post('du-an')
+  async create(@CurrentUser() me: UserContext, @Body() body: unknown) {
     // Tạo dự án mới cần quyền DU_AN_SUA ở cấp công ty (chưa có dự án để gán vai trò).
     requirePermission(me, 'DU_AN_SUA', null);
     const input = parseInput(CreateProjectInput, body);
-    return this.prisma.forUser(me).project.create({ data: { code: input.ma, name: input.ten } });
+    await this.assertPartnersUsable(input);
+    return this.prisma.forUser(me).project.create({ data: { code: input.ma, ...projectData(input), name: input.ten } });
+  }
+
+  @Patch('du-an/:id')
+  async update(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    await this.get(me, id);
+    requirePermission(me, 'DU_AN_SUA', id);
+    const input = parseInput(UpdateProjectInput, body);
+    await this.assertPartnersUsable(input);
+    return this.prisma.forUser(me).project.update({ where: { id }, data: projectData(input) });
+  }
+
+  @Post('du-an/:id/goi-thau')
+  async createBidPackage(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    await this.get(me, id);
+    requirePermission(me, 'DU_AN_SUA', id);
+    const input = parseInput(CreateBidPackageInput, body);
+    return this.prisma.forUser(me).bidPackage.create({
+      data: { projectId: id, code: input.ma, ...bidPackageData(input), name: input.ten },
+    });
+  }
+
+  @Patch('goi-thau/:id')
+  async updateBidPackage(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const pkg = zUuid.safeParse(id).success ? await scoped.bidPackage.findUnique({ where: { id } }) : null;
+    if (!pkg) throw new NotFoundException('Không tìm thấy gói thầu.');
+    requirePermission(me, 'DU_AN_SUA', pkg.projectId);
+    const input = parseInput(UpdateBidPackageInput, body);
+    const merged = {
+      ten: input.ten,
+      hinhThucLuaChonNhaThau: input.hinhThucLuaChonNhaThau,
+      ngayPheDuyetHsmt: input.ngayPheDuyetHsmt === undefined ? pkg.hsmtApprovedDate : input.ngayPheDuyetHsmt,
+      ngayPhatHanhHsmt: input.ngayPhatHanhHsmt === undefined ? pkg.hsmtIssuedDate : input.ngayPhatHanhHsmt,
+      ngayDongThau: input.ngayDongThau === undefined ? pkg.bidClosingDate : input.ngayDongThau,
+    };
+    return scoped.bidPackage.update({ where: { id }, data: bidPackageData(merged) });
+  }
+
+  /** Đối tác gắn vào dự án phải tồn tại và chưa bị hợp nhất vào đối tác khác. */
+  private async assertPartnersUsable(input: z.infer<typeof UpdateProjectInput>) {
+    const ids = [input.chuDauTuId, input.banQuanLyId, input.tuVanGiamSatId].filter((v): v is string => !!v);
+    if (ids.length === 0) return;
+    const found = await this.prisma.partner.findMany({ where: { id: { in: ids }, mergedIntoId: null } });
+    if (found.length !== new Set(ids).size) throw new BadRequestException('Đối tác không tồn tại hoặc đã hợp nhất.');
   }
 }

@@ -57,6 +57,12 @@ export function can(ctx: UserContext, permission: Permission, projectId: string 
   return inProjectSet(projectsWith(ctx, permission), projectId);
 }
 
+/** Có quyền `permission` ở ít nhất một dự án (dùng cho danh mục dùng chung như đối tác, đơn vị). */
+export function canAnywhere(ctx: UserContext, permission: Permission): boolean {
+  const set = projectsWith(ctx, permission);
+  return set === 'ALL' || set.size > 0;
+}
+
 /** Thấy toàn bộ dữ liệu dùng chung hay chỉ phần liên quan đến dự án được giao (mục 5). */
 export function seesAllSharedData(ctx: UserContext): boolean {
   return ctx.roles.some(

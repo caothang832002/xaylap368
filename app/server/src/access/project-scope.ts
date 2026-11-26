@@ -16,6 +16,8 @@ import type { ProjectSet } from './user-context.js';
 export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   Project: 'id',
   AuditLog: 'projectId',
+  BidPackage: 'projectId',
+  WbsNode: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -31,6 +33,7 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
 export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   RoleAssignment: ['project'],
   PermissionGrant: ['project'],
+  Partner: ['investorProjects', 'pmuProjects', 'supervisorProjects'],
 };
 
 const WHERE_OPERATIONS = new Set([
