@@ -2,18 +2,20 @@
 // Máy chủ được GIẢ LẬP ngay trong trình duyệt bằng dữ liệu giả (tên dự án, người đều là giả), không cần cơ sở dữ liệu.
 // Cách chạy (cần máy đã có Playwright và Chromium):
 //   npm run build -w app/web && (cd app/web && npx vite preview --port 4173 &) && node scripts/chup-anh-giao-dien.cjs
+// GD-3: thêm chi tiết hợp đồng, nhập BOQ, nhật ký, nghiệm thu. Trong GitHub Actions chạy với THU_MUC_ANH=<thư mục tạm> để chỉ
+// kiểm tràn ngang (không ghi đè ảnh trong kho); trang nào rộng hơn khung nhìn thì tập lệnh kết thúc với mã lỗi.
 const { chromium } = require('playwright');
 const path = require('node:path');
 
 const BASE = process.env.DIA_CHI_WEB || 'http://localhost:4173';
-const OUT = path.join(__dirname, '..', 'docs', 'anh-giao-dien');
+const OUT = process.env.THU_MUC_ANH || path.join(__dirname, '..', 'docs', 'anh-giao-dien');
 
 const projects = [
   { id: 'p1', code: 'DA-GL-01', name: 'Cầu vượt sông giả lập — gói XL-02', location: 'Tỉnh giả lập', fundingSource: 'DAU_TU_CONG', workGrade: 'II', investor: { name: 'Ban quản lý dự án giả lập' } },
   { id: 'p2', code: 'DA-GL-02', name: 'Đường nối khu công nghiệp giả lập', location: 'Tỉnh giả lập', fundingSource: 'TU_NHAN', workGrade: 'III', investor: { name: 'Công ty hạ tầng giả lập' } },
   { id: 'p3', code: 'DA-GL-03', name: 'Nâng cấp tuyến đường tỉnh giả lập, đoạn Km12–Km31', location: 'Tỉnh giả lập', fundingSource: 'PPP', workGrade: 'II', investor: { name: 'Sở giao thông giả lập' } },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DU_AN_XEM', 'DU_AN_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DU_AN_XEM', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
 const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2, muc: [
   { loai: 'BAO_LANH', id: 'b1', moTa: 'Bảo lãnh thực hiện hợp đồng HĐ-GL-01 (ngân hàng giả lập)', hetHan: '2026-12-06', muc: { kind: 'MOC', moc: 15, daysLeft: 9 } },
   { loai: 'CHUNG_CHI', id: 'c1', moTa: 'Chứng chỉ hành nghề của chỉ huy trưởng giả lập', hetHan: '2026-11-20', muc: { kind: 'QUA_HAN', daysLeft: -7 } },
@@ -27,6 +29,69 @@ const contracts = [
 ];
 const people = [
   { id: 'n1', personName: 'Trần Văn Giả Lập', role: 'CHI_HUY_TRUONG', certGrade: 'II', certExpiry: '2026-12-20', requiredGrade: 'I', assessment: 'CHUA_DANH_GIA', canhBao: [{ ruleCode: 'PL-09', outcome: 'CANH_BAO', message: 'Hạng chứng chỉ thấp hơn hạng yêu cầu (dữ liệu giả).' }] },
+];
+
+// ---- GD-3: dữ liệu giả cho chi tiết hợp đồng, nhật ký, nghiệm thu (mọi tên, số đều là giả).
+const contractDetail = {
+  id: 'c1', projectId: 'p1', number: 'HĐ-GL-01', title: 'Thi công cầu chính và đường dẫn (giả lập)', direction: 'NHAN_THAU', signedDate: '2026-08-01', effectiveDate: '2026-08-05', value: '100000000000',
+  vatRateBp: 800, durationDays: 540, paymentTerms: 'Thanh toán theo kỳ, mỗi kỳ trong 28 ngày kể từ khi nhận đủ hồ sơ (giả lập).', roundingMode: 'HALF_UP', roundingUnit: '1', regimeStatus: 'DA_XAC_NHAN',
+  partyA: { name: 'Ban quản lý dự án giả lập' }, partyB: { name: 'Liên danh Xây lắp 368 — Công ty giả lập B' }, parentContract: null, subcontracts: [{ id: 'c2', number: 'HĐTP-GL-01' }],
+  parts: [{ id: 'part1', code: 'P1', name: 'Phần cầu', priceType: 'DON_GIA_CO_DINH' }, { id: 'part2', code: 'P2', name: 'Đường dẫn hai đầu cầu', priceType: 'DON_GIA_DIEU_CHINH' }],
+  versions: [
+    { id: 'v0', seq: 0, kind: 'GOC', number: 'HĐ-GL-01', status: 'HIEU_LUC', signedDate: '2026-08-01', effectiveDate: '2026-08-05', value: '100000000000', cancelledReason: null },
+    { id: 'v1', seq: 1, kind: 'PHU_LUC', number: 'PL-01', status: 'NHAP', signedDate: null, effectiveDate: null, value: '103500000000', cancelledReason: null },
+  ],
+};
+const boqLine = (i, code, description, unit, quantity, unitPrice, part) => ({ id: `l${i}`, lineKey: `k${i}`, code, description, unit, quantity, unitPrice, amount: String(Math.round(Number(quantity) * Number(unitPrice))), section: i < 4 ? 'Trụ T1 – T4' : 'Đường dẫn', part });
+const boq = {
+  phienBan: contractDetail.versions[0],
+  dong: [
+    boqLine(1, 'AF.11213', 'Bê tông bệ trụ cầu, đá 1x2, mác 300', 'm3', '800.0000', '2150000', contractDetail.parts[0]),
+    boqLine(2, 'AF.61120', 'Gia công, lắp dựng cốt thép bệ trụ, đường kính ≤ 18 mm', 'tấn', '96.5000', '21800000', contractDetail.parts[0]),
+    boqLine(3, 'AF.11223', 'Bê tông thân trụ cầu, đá 1x2, mác 350', 'm3', '1250.7500', '2380000', contractDetail.parts[0]),
+    boqLine(4, 'AD.23225', 'Rải thảm mặt đường bê tông nhựa chặt C19, dày 7 cm', '100m2', '420.0000', '18500000', contractDetail.parts[1]),
+  ],
+  tong: '14570285000',
+};
+const wbs = [{ id: 'w1', code: 'T1', name: 'Trụ T1', children: [{ id: 'w2', code: 'T1.1', name: 'Bệ trụ T1', children: [] }, { id: 'w3', code: 'T1.2', name: 'Thân trụ T1', children: [] }] }];
+const diary = {
+  id: 'd1', projectId: 'p1', contractId: 'c1', date: '2026-11-20T00:00:00.000Z', shift: 'CA_NGAY', authorId: 'u9', status: 'CHO_XAC_NHAN',
+  weatherMorning: 'Nắng', weatherAfternoon: 'Mưa rào', weatherNight: null, generalNote: 'Thi công bình thường. Buổi chiều mưa, nghỉ 1 giờ.', syncKey: 'khoa-gia-lap-01', round: 1,
+  submittedAt: '2026-11-20T10:30:00.000Z', confirmedAt: null, correctsDiaryId: null, correctionReason: null,
+  workLines: [
+    { id: 'l1', wbsNodeId: 'w2', boqLineKey: 'k1', location: 'Bệ trụ T1', chainageFromM: 1250, chainageToM: null, description: 'Đổ bê tông bệ trụ T1, đợt 2', quantity: '12.5000', unit: 'm3' },
+    { id: 'l2', wbsNodeId: 'w3', boqLineKey: 'k2', location: 'Thân trụ T1', chainageFromM: 1250, chainageToM: null, description: 'Gia công, lắp dựng cốt thép thân trụ', quantity: '3.2000', unit: 'tấn', aiStatus: 'DA_CHAP_NHAN' },
+  ],
+  resources: [{ id: 'r1', kind: 'NHAN_LUC', name: 'Thợ bê tông', quantity: '8.0000', unit: 'người', partnerId: null }, { id: 'r2', kind: 'THIET_BI', name: 'Xe bơm bê tông', quantity: '1.0000', unit: 'ca', partnerId: 'dt1' }],
+  materials: [{ id: 'm1', name: 'Bê tông thương phẩm mác 300', quantity: '12.5000', unit: 'm3', lotNumber: 'L-2011' }],
+  incidents: [{ id: 'e1', type: 'CHAT_LUONG', severity: 'NHE', description: 'Một xe bê tông đến chậm 40 phút, đã kiểm tra độ sụt trước khi đổ.', peopleInvolved: null, wbsNodeId: 'w2' }],
+  confirmations: [], nguoiLap: 'Kỹ thuật giả lập', thieuTruongBatBuoc: [], conThieuXacNhan: ['CHI_HUY_TRUONG'], dinhChinhBoi: [], canhBao: [],
+};
+const diaryRows = [
+  { id: 'd1', date: '2026-11-20T00:00:00.000Z', shift: 'CA_NGAY', status: 'CHO_XAC_NHAN', authorId: 'u1', nguoiLap: 'Nguyễn Văn Giả Lập', correctsDiaryId: null, soDong: { congViec: 2, nhanLucThietBi: 2, vatTu: 1 } },
+  { id: 'd0', date: '2026-11-19T00:00:00.000Z', shift: 'CA_NGAY', status: 'DA_XAC_NHAN', authorId: 'u1', nguoiLap: 'Nguyễn Văn Giả Lập', correctsDiaryId: null, soDong: { congViec: 3, nhanLucThietBi: 4, vatTu: 2 } },
+];
+const acceptanceSetting = {
+  vaiTroKy: { NOI_BO: ['CHI_HUY_TRUONG'], CONG_VIEC: ['CHI_HUY_TRUONG', 'TU_VAN_GIAM_SAT'], GIAI_DOAN: ['CHI_HUY_TRUONG', 'TU_VAN_GIAM_SAT', 'CHU_DAU_TU'], HOAN_THANH: ['CHI_HUY_TRUONG', 'TU_VAN_GIAM_SAT', 'CHU_DAU_TU'] },
+  noiBoDatTruoc: false, canCu: null, laMacDinh: true, trangThaiDoiChieu: 'CHUA-DOI-CHIEU',
+  vaiTroCoThe: [{ ma: 'CHI_HUY_TRUONG', ten: 'chỉ huy trưởng', coTaiKhoan: true }, { ma: 'TU_VAN_GIAM_SAT', ten: 'tư vấn giám sát', coTaiKhoan: false }, { ma: 'CHU_DAU_TU', ten: 'chủ đầu tư', coTaiKhoan: false }],
+  ghiChuPhapLy: 'Phần mềm chỉ ghi nhận hình thức ký; không tự khẳng định giá trị pháp lý của chữ ký (PL-16, chưa đối chiếu).',
+};
+const acceptanceRecord = {
+  id: 'r1', projectId: 'p1', contractId: 'c1', requestId: null, type: 'CONG_VIEC', number: 'BB-GL-01', date: '2026-11-21T00:00:00.000Z', wbsNodeId: 'w2', location: 'Bệ trụ T1',
+  basisDrawings: 'BV-T1-01 (giả lập)', basisStandards: 'Tiêu chuẩn nêu trong hợp đồng (giả lập)', basisTests: 'Phiếu nén mẫu giả lập', basisMaterialCerts: null, diaryIds: ['d1'], internalRecordId: null,
+  conclusion: 'DAT', defects: null, defectsDueDate: null, status: 'CHO_KY', authorId: 'u9', nguoiLap: 'Kỹ thuật giả lập', round: 1, submittedAt: '2026-11-21T03:00:00.000Z', signedAt: null, cancelReason: null,
+  version: 1, previousVersionId: null, revisionReason: null, reacceptsId: null, signedHash: null,
+  lines: [
+    { id: 'l1', boqLineKey: 'k1', quantity: '30', note: null, maHieu: 'AF.11213', noiDung: 'Bê tông bệ trụ cầu, đá 1x2, mác 300', donVi: 'm3', khoiLuongHopDong: '800.0000', luyKeNghiemThu: '150.0000', vuotNhatKy: false, choPhatSinh: false },
+    { id: 'l2', boqLineKey: 'k2', quantity: '4.5', note: 'Theo phiếu cân giả lập', maHieu: 'AF.61120', noiDung: 'Gia công, lắp dựng cốt thép bệ trụ', donVi: 'tấn', khoiLuongHopDong: '96.5000', luyKeNghiemThu: '40.0000', vuotNhatKy: true, choPhatSinh: false },
+  ],
+  signatures: [], tinhVaoLuyKe: false, canhBao: ['Dòng "Gia công, lắp dựng cốt thép bệ trụ": lũy kế nghiệm thu vượt nhật ký đã xác nhận (dữ liệu giả).'], vaiTroKyBatBuoc: ['CHI_HUY_TRUONG', 'TU_VAN_GIAM_SAT'], conThieuChuKy: ['CHI_HUY_TRUONG', 'TU_VAN_GIAM_SAT'],
+  phienBanMoi: [], biThayTheBoiId: null, nghiemThuLai: [], banDaKyNguyenVen: null, ghiChuPhapLy: acceptanceSetting.ghiChuPhapLy,
+};
+const acceptanceRows = [
+  { id: 'r1', number: 'BB-GL-01', type: 'CONG_VIEC', date: '2026-11-21T00:00:00.000Z', status: 'CHO_KY', conclusion: 'DAT', contractId: 'c1', wbsNodeId: 'w2', location: 'Bệ trụ T1', version: 1, reacceptsId: null, soDong: 2, nguoiLap: 'Kỹ thuật giả lập' },
+  { id: 'r0', number: 'BB-GL-00', type: 'NOI_BO', date: '2026-11-18T00:00:00.000Z', status: 'DA_KY', conclusion: 'DAT_CO_DIEU_KIEN', contractId: 'c1', wbsNodeId: 'w2', location: 'Bệ trụ T1', version: 2, reacceptsId: null, soDong: 1, nguoiLap: 'Kỹ thuật giả lập' },
 ];
 
 async function mockApi(page) {
@@ -43,6 +108,21 @@ async function mockApi(page) {
     if (url.pathname === '/api/du-an/p1/nhan-su') return json(people);
     if (url.pathname === '/api/du-an/p1/bao-cao/gia-tri') return json({ tongGiaTri368: '40000000000' });
     if (url.pathname === '/api/doi-tac' || url.pathname === '/api/bao-lanh') return json([]);
+    if (url.pathname === '/api/hop-dong/c1') return json(contractDetail);
+    if (url.pathname === '/api/hop-dong/c1/boq') return json(boq);
+    if (url.pathname === '/api/hop-dong/c1/quy-dinh-ap-dung') return json({ trangThai: 'DA_XAC_NHAN', nguonVon: 'DAU_TU_CONG', goiY: { goiY: 'DAU_TU_CONG', lyDo: ['Dự án dùng vốn đầu tư công (dữ liệu giả).'] }, quyTacDaDung: { ma: 'PL-13', phienBan: 1, trangThaiPhapLy: 'CHUA-DOI-CHIEU' }, quyDinhChon: 'DAU_TU_CONG', canCu: 'Biên bản họp giả lập', phamVi: 'Gợi ý chỉ để tham khảo; người có quyền xác nhận.' });
+    if (url.pathname === '/api/hop-dong/c1/rang-buoc') return json({ phatHanhHoSoThanhToan: { choPhep: true, lyDo: null }, lapHoaDon: { choPhep: true, lyDo: null } });
+    if (url.pathname === '/api/hop-dong/c1/tran') return json({ tran: '100000000000' });
+    if (url.pathname === '/api/du-an/p1/hang-muc') return json(wbs);
+    if (url.pathname === '/api/du-an/p1/nhat-ky/mau') return json({ truongBatBuoc: ['thoiTiet', 'congViec'], trangThaiDoiChieu: 'CHUA-DOI-CHIEU', cacTruong: [{ ma: 'thoiTiet', ten: 'Thời tiết (ít nhất một buổi)' }, { ma: 'congViec', ten: 'Ít nhất một dòng công việc' }] });
+    if (url.pathname === '/api/du-an/p1/nhat-ky') return json(diaryRows);
+    if (url.pathname === '/api/nhat-ky/d1') return json(diary);
+    if (url.pathname === '/api/tep') return json([]);
+    if (url.pathname === '/api/du-an/p1/nghiem-thu/bien-ban') return json(acceptanceRows);
+    if (url.pathname === '/api/du-an/p1/nghiem-thu/yeu-cau') return json([]);
+    if (url.pathname === '/api/du-an/p1/nghiem-thu/cau-hinh') return json(acceptanceSetting);
+    if (url.pathname === '/api/nghiem-thu/bien-ban/r1') return json(acceptanceRecord);
+    if (url.pathname === '/api/hop-dong/c1/nghiem-thu/goi-y') return json({ denNgay: '2026-11-27', phienBan: { number: 'HĐ-GL-01' }, dong: [] });
     return json({ message: 'Không tìm thấy dữ liệu.' }, 404);
   });
 }
@@ -81,6 +161,39 @@ const loggedIn = (hash) => async (page) => {
     await shoot(browser, 'so-bao-lanh-may-tinh', desktop, loggedIn('bao-lanh')),
     await shoot(browser, 'nhac-han-may-tinh', desktop, loggedIn('nhac-han')),
     await shoot(browser, 'nhac-han-dien-thoai', phone, loggedIn('nhac-han')),
+    // GD-3: chi tiết hợp đồng, nhập BOQ, nhật ký, nghiệm thu.
+    await shoot(browser, 'hop-dong-may-tinh', desktop, loggedIn('hop-dong/c1')),
+    await shoot(browser, 'hop-dong-dien-thoai', phone, loggedIn('hop-dong/c1')),
+    await shoot(browser, 'hop-dong-boq-may-tinh', desktop, loggedIn('hop-dong/c1/boq')),
+    await shoot(browser, 'hop-dong-boq-dien-thoai', phone, loggedIn('hop-dong/c1/boq')),
+    await shoot(browser, 'hop-dong-phien-ban-may-tinh', desktop, loggedIn('hop-dong/c1/phien-ban')),
+    await shoot(browser, 'nhap-boq-may-tinh', desktop, loggedIn('hop-dong/c1/nhap-boq')),
+    await shoot(browser, 'nhap-boq-dien-thoai', phone, loggedIn('hop-dong/c1/nhap-boq')),
+    await shoot(browser, 'lap-hop-dong-may-tinh', desktop, async (page) => {
+      await loggedIn('du-an/p1')(page);
+      await page.getByText('Lập hợp đồng mới').click();
+      await page.getByText('Lập hợp đồng mới').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    }),
+    await shoot(browser, 'lap-hop-dong-dien-thoai', phone, async (page) => {
+      await loggedIn('du-an/p1')(page);
+      await page.getByText('Lập hợp đồng mới').click();
+      await page.getByText('Lập hợp đồng mới').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    }),
+    await shoot(browser, 'nhat-ky-may-tinh', desktop, loggedIn('du-an/p1/nhat-ky')),
+    await shoot(browser, 'nhat-ky-dien-thoai', phone, loggedIn('du-an/p1/nhat-ky')),
+    await shoot(browser, 'nhat-ky-lich-may-tinh', desktop, loggedIn('du-an/p1/nhat-ky/lich')),
+    await shoot(browser, 'nhat-ky-lich-dien-thoai', phone, loggedIn('du-an/p1/nhat-ky/lich')),
+    await shoot(browser, 'lap-nhat-ky-may-tinh', desktop, loggedIn('du-an/p1/nhat-ky/lap')),
+    await shoot(browser, 'lap-nhat-ky-dien-thoai', phone, loggedIn('du-an/p1/nhat-ky/lap')),
+    await shoot(browser, 'chi-tiet-nhat-ky-may-tinh', desktop, loggedIn('nhat-ky/d1')),
+    await shoot(browser, 'chi-tiet-nhat-ky-dien-thoai', phone, loggedIn('nhat-ky/d1')),
+    await shoot(browser, 'nghiem-thu-may-tinh', desktop, loggedIn('du-an/p1/nghiem-thu')),
+    await shoot(browser, 'nghiem-thu-dien-thoai', phone, loggedIn('du-an/p1/nghiem-thu')),
+    await shoot(browser, 'nghiem-thu-cau-hinh-dien-thoai', phone, loggedIn('du-an/p1/nghiem-thu/cau-hinh')),
+    await shoot(browser, 'lap-nghiem-thu-may-tinh', desktop, loggedIn('du-an/p1/nghiem-thu/lap')),
+    await shoot(browser, 'lap-nghiem-thu-dien-thoai', phone, loggedIn('du-an/p1/nghiem-thu/lap')),
+    await shoot(browser, 'bien-ban-nghiem-thu-may-tinh', desktop, loggedIn('nghiem-thu/r1')),
+    await shoot(browser, 'bien-ban-nghiem-thu-dien-thoai', phone, loggedIn('nghiem-thu/r1')),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();

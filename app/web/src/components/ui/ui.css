@@ -697,6 +697,11 @@ span.ui-o-goi-y {
   flex: 0 1 240px;
 }
 
+.ui-thanh > strong,
+.ui-thanh > a:not(.ui-nut) {
+  align-self: center;
+}
+
 .ui-thanh-khung {
   padding: var(--kc-3) var(--kc-4);
   background: var(--be-mat);
