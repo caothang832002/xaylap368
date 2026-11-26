@@ -94,6 +94,63 @@ const acceptanceRows = [
   { id: 'r0', number: 'BB-GL-00', type: 'NOI_BO', date: '2026-11-18T00:00:00.000Z', status: 'DA_KY', conclusion: 'DAT_CO_DIEU_KIEN', contractId: 'c1', wbsNodeId: 'w2', location: 'Bệ trụ T1', version: 2, reacceptsId: null, soDong: 1, nguoiLap: 'Kỹ thuật giả lập' },
 ];
 
+// ---- M4-4: dữ liệu giả cho màn hình thanh toán.
+const paymentRows = [
+  { id: 'ky1', periodNo: 1, fromDate: '2026-09-01T00:00:00.000Z', toDate: '2026-09-30T00:00:00.000Z', status: 'DA_CHOT', soDong: 3, giaTriKyNay: '533300000', luyKeDenKyNay: '533300000', giaTriDeNghi: '453300000', giaTriDuocChapNhan: '453300000' },
+  { id: 'ky2', periodNo: 2, fromDate: '2026-10-01T00:00:00.000Z', toDate: '2026-10-31T00:00:00.000Z', status: 'NHAP', soDong: 2, giaTriKyNay: '508400001', luyKeDenKyNay: '1041700001', giaTriDeNghi: '432140001', giaTriDuocChapNhan: null },
+];
+const payLine = (change) => ({
+  lineKey: 'k1', phanId: 'part1', loaiGia: 'DON_GIA_CO_DINH', cachTinh: 'KHOI_LUONG', maHieu: 'AF.11213', noiDung: 'Bê tông bệ trụ cầu, đá 1x2, mác 300', donVi: 'm3', khoiLuongHopDong: '800.0000', luyKeNghiemThu: '150.0000',
+  khoiLuongKyTruoc: '80.0000', khoiLuongKyNay: '70.0000', khoiLuongLuyKe: '150.0000', toiDaKyNay: '70.0000', phatSinhChoDuyet: '0.0000', tyLeKyTruoc: null, tyLeLuyKe: null,
+  unitPrice: '2500000', lineValue: '2000000000', previousAmount: '200000000', amount: '175000000', cumulativeAmount: '375000000', coTrongKy: true, ...change,
+});
+const paymentPeriod = {
+  id: 'ky2', projectId: 'p1', contractId: 'c1', periodNo: 2, fromDate: '2026-10-01T00:00:00.000Z', toDate: '2026-10-31T00:00:00.000Z', status: 'NHAP', note: 'Kỳ tháng 10 (giả lập)', returnReason: null, phienBan: { seq: 0, number: 'HĐ-GL-01' },
+  dong: [
+    payLine({}),
+    payLine({ lineKey: 'k3', maHieu: 'AF.61120', noiDung: 'Gia công, lắp dựng cốt thép bệ trụ, đường kính ≤ 18 mm', donVi: 'tấn', khoiLuongHopDong: '96.5000', luyKeNghiemThu: '20.5005', khoiLuongKyTruoc: '0.0000', khoiLuongKyNay: '0.0000', khoiLuongLuyKe: '0.0000', toiDaKyNay: '20.5005', unitPrice: '21800000', lineValue: '2103700000', previousAmount: '0', amount: '0', cumulativeAmount: '0', coTrongKy: false }),
+    payLine({ lineKey: 'k2', phanId: 'part2', loaiGia: 'TRON_GOI', cachTinh: 'TY_LE', maHieu: null, noiDung: 'Lán trại, đường công vụ', donVi: 'trọn gói', khoiLuongHopDong: '1.0000', luyKeNghiemThu: null, khoiLuongKyTruoc: null, khoiLuongKyNay: null, khoiLuongLuyKe: null, toiDaKyNay: null, phatSinhChoDuyet: null, tyLeKyTruoc: 3333, tyLeLuyKe: 6667, unitPrice: '1000000001', lineValue: '1000000001', previousAmount: '333300000', amount: '333400001', cumulativeAmount: '666700001' }),
+  ],
+  tong: { giaTriKyNay: '508400001', luyKeKyTruoc: '533300000', luyKeDenKyNay: '1041700001' },
+  tongHop: {
+    giaTriThucHien: '508400001', phatSinhDaDuyet: '0', canCuPhatSinh: null, dieuChinhGia: '0', canCuDieuChinhGia: null, giaTriKy: '508400001', congThueGtgt: false, thueSuatHopDongPhanVan: 800, thueGtgt: '0', giaTriSauThue: '508400001',
+    tamUng: { soDuTruocKy: '900000000', thuHoiDuKien: '50840000', lyDoDuKien: [], thuHoi: '50840000', suaTay: false, lyDoSuaTay: null, soDuSauKy: '849160000' },
+    giuLai: { daGiuLaiTruocKy: '26665000', duKien: '25420000', giuLai: '25420000', suaTay: false, lyDoSuaTay: null, tran: '250000000' },
+    khauTruKhac: [], tongKhauTruKhac: '0', giaTriDeNghi: '432140001', giaTriDuocChapNhan: null,
+    luyKe: { giaTriSauThueKyTruoc: '533300000', giaTriSauThueDenKyNay: '1041700001', deNghiDenKyNay: '885440001' }, tranThanhToan: '100000000000', vuotTran: false, loi: [],
+    canhBao: ['PL-21: đến mốc thu hồi hết mà còn dư tạm ứng (dữ liệu giả, quy tắc chưa đối chiếu).'], canDieuChinh: [],
+  },
+};
+const paymentDossier = {
+  danhMuc: { phienBan: 0, trangThaiDoiChieu: 'CHUA-DOI-CHIEU' }, du: false, thieu: ['Biên bản xác nhận tỷ lệ hoặc mốc hoàn thành của phần trọn gói'],
+  ghiChuPhapLy: 'Danh mục hồ sơ là cấu hình, chưa đối chiếu với văn bản gốc (PL-03, CHUA-DOI-CHIEU). Thiếu tài liệu chỉ hiển thị, không chặn luồng duyệt.',
+  taiLieu: [
+    { ma: 'BANG_GIA_TRI_KHOI_LUONG', ten: 'Bảng xác định giá trị khối lượng hoàn thành', batBuoc: true, nguon: 'PHAN_MEM', trangThai: 'DU', ghiChu: null, tep: null },
+    { ma: 'GIAY_DE_NGHI', ten: 'Giấy đề nghị thanh toán', batBuoc: true, nguon: 'PHAN_MEM', trangThai: 'DU', ghiChu: null, tep: null },
+    { ma: 'BIEN_BAN_NGHIEM_THU', ten: 'Biên bản nghiệm thu khối lượng của kỳ (đã ký)', batBuoc: true, nguon: 'TEP', trangThai: 'DU', ghiChu: 'Biên bản BB-GL-01', tep: { id: 'f1', fileName: 'bien-ban-nghiem-thu-gia-lap.pdf' } },
+    { ma: 'XAC_NHAN_TY_LE', ten: 'Biên bản xác nhận tỷ lệ hoặc mốc hoàn thành của phần trọn gói', batBuoc: true, nguon: 'TEP', trangThai: 'THIEU', ghiChu: null, tep: null },
+    { ma: 'TAI_LIEU_KHAC', ten: 'Tài liệu khác theo yêu cầu của bên giao thầu', batBuoc: false, nguon: 'TEP', trangThai: 'KHONG_AP_DUNG', ghiChu: 'Chủ đầu tư không yêu cầu thêm (giả lập)', tep: null },
+  ],
+};
+const T = (giaTri) => ({ loai: 'TIEN', giaTri });
+const K = (giaTri) => ({ loai: 'KHOI_LUONG', giaTri });
+const C = (giaTri) => ({ loai: 'CHU', giaTri });
+const X = { loai: 'TRONG' };
+const paymentPrint = {
+  bieuMau: { phienBan: 0, trangThaiDoiChieu: 'CHUA-DOI-CHIEU', bangGiaTri: 'Bảng xác định giá trị khối lượng hoàn thành', giayDeNghi: 'Giấy đề nghị thanh toán' },
+  ghiChuDoiChieu: 'Bố cục theo cấu hình của phần mềm (phiên bản 0), chưa đối chiếu với mẫu nhà nước (CHUA-DOI-CHIEU).',
+  hopDong: { so: 'HĐ-GL-01', chieu: 'NHAN_THAU', benGiao: 'Ban quản lý dự án giả lập', benNhan: 'Liên danh Xây lắp 368 — Công ty giả lập B' }, ky: { so: 2, tuNgay: '2026-10-01', denNgay: '2026-10-31', trangThai: 'NHAP' },
+  bang: {
+    cot: [['stt', 'STT', false], ['maHieu', 'Mã hiệu', false], ['noiDung', 'Nội dung công việc', false], ['donVi', 'Đơn vị', false], ['klHopDong', 'Khối lượng theo hợp đồng', true], ['klKyTruoc', 'Lũy kế đến hết kỳ trước', true], ['klKyNay', 'Thực hiện kỳ này', true], ['klLuyKe', 'Lũy kế đến hết kỳ này', true], ['tyLe', 'Tỷ lệ hoàn thành lũy kế', false], ['donGia', 'Đơn giá (đồng)', true], ['ttHopDong', 'Thành tiền theo hợp đồng (đồng)', true], ['ttKyTruoc', 'Thành tiền lũy kế đến hết kỳ trước (đồng)', true], ['ttKyNay', 'Thành tiền kỳ này (đồng)', true], ['ttLuyKe', 'Thành tiền lũy kế đến hết kỳ này (đồng)', true]].map(([ma, tieuDe, so]) => ({ ma, tieuDe, so })),
+    dong: [
+      [C('1'), C('AF.11213'), C('Bê tông bệ trụ cầu, đá 1x2, mác 300'), C('m3'), K('800.0000'), K('80.0000'), K('70.0000'), K('150.0000'), X, T('2500000'), T('2000000000'), T('200000000'), T('175000000'), T('375000000')],
+      [C('2'), X, C('Lán trại, đường công vụ'), C('trọn gói'), X, X, X, X, C('66,67%'), X, T('1000000001'), T('333300000'), T('333400001'), T('666700001')],
+    ],
+    tong: [C('Tổng cộng'), X, X, X, X, X, X, X, X, X, T('3000000001'), T('533300000'), T('508400001'), T('1041700001')],
+  },
+  giayDeNghi: [['Giá trị thực hiện kỳ này', '508400001'], ['Thu hồi tạm ứng', '50840000'], ['Tiền giữ lại', '25420000'], ['Giá trị đề nghị thanh toán kỳ này', '432140001']].map(([nhan, soTien], i) => ({ ma: `d${i}`, nhan, soTien })),
+};
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -113,6 +170,12 @@ async function mockApi(page) {
     if (url.pathname === '/api/hop-dong/c1/quy-dinh-ap-dung') return json({ trangThai: 'DA_XAC_NHAN', nguonVon: 'DAU_TU_CONG', goiY: { goiY: 'DAU_TU_CONG', lyDo: ['Dự án dùng vốn đầu tư công (dữ liệu giả).'] }, quyTacDaDung: { ma: 'PL-13', phienBan: 1, trangThaiPhapLy: 'CHUA-DOI-CHIEU' }, quyDinhChon: 'DAU_TU_CONG', canCu: 'Biên bản họp giả lập', phamVi: 'Gợi ý chỉ để tham khảo; người có quyền xác nhận.' });
     if (url.pathname === '/api/hop-dong/c1/rang-buoc') return json({ phatHanhHoSoThanhToan: { choPhep: true, lyDo: null }, lapHoaDon: { choPhep: true, lyDo: null } });
     if (url.pathname === '/api/hop-dong/c1/tran') return json({ tran: '100000000000' });
+    if (url.pathname === '/api/hop-dong/c1/thanh-toan/ky') return json(paymentRows);
+    if (url.pathname === '/api/hop-dong/c1/tam-ung') return json([{ soDu: '849160000' }]);
+    if (url.pathname === '/api/thanh-toan/ky/ky2') return json(paymentPeriod);
+    if (url.pathname === '/api/thanh-toan/ky/ky2/ho-so') return json(paymentDossier);
+    if (url.pathname === '/api/thanh-toan/ky/ky2/ban-in') return json(paymentPrint);
+    if (url.pathname === '/api/cau-hinh/thanh-toan/khau-tru') return json({ danhMuc: [{ ma: 'PHAT', ten: 'Phạt theo hợp đồng' }, { ma: 'KHAC', ten: 'Khấu trừ khác' }] });
     if (url.pathname === '/api/du-an/p1/hang-muc') return json(wbs);
     if (url.pathname === '/api/du-an/p1/nhat-ky/mau') return json({ truongBatBuoc: ['thoiTiet', 'congViec'], trangThaiDoiChieu: 'CHUA-DOI-CHIEU', cacTruong: [{ ma: 'thoiTiet', ten: 'Thời tiết (ít nhất một buổi)' }, { ma: 'congViec', ten: 'Ít nhất một dòng công việc' }] });
     if (url.pathname === '/api/du-an/p1/nhat-ky') return json(diaryRows);
@@ -194,6 +257,17 @@ const loggedIn = (hash) => async (page) => {
     await shoot(browser, 'lap-nghiem-thu-dien-thoai', phone, loggedIn('du-an/p1/nghiem-thu/lap')),
     await shoot(browser, 'bien-ban-nghiem-thu-may-tinh', desktop, loggedIn('nghiem-thu/r1')),
     await shoot(browser, 'bien-ban-nghiem-thu-dien-thoai', phone, loggedIn('nghiem-thu/r1')),
+    // M4-4: thanh toán.
+    await shoot(browser, 'thanh-toan-may-tinh', desktop, loggedIn('du-an/p1/thanh-toan')),
+    await shoot(browser, 'thanh-toan-dien-thoai', phone, loggedIn('du-an/p1/thanh-toan')),
+    await shoot(browser, 'ky-thanh-toan-may-tinh', desktop, loggedIn('thanh-toan/ky2')),
+    await shoot(browser, 'ky-thanh-toan-dien-thoai', phone, loggedIn('thanh-toan/ky2')),
+    await shoot(browser, 'ky-thanh-toan-tong-hop-may-tinh', desktop, loggedIn('thanh-toan/ky2/tong-hop')),
+    await shoot(browser, 'ky-thanh-toan-tong-hop-dien-thoai', phone, loggedIn('thanh-toan/ky2/tong-hop')),
+    await shoot(browser, 'ky-thanh-toan-ho-so-may-tinh', desktop, loggedIn('thanh-toan/ky2/ho-so')),
+    await shoot(browser, 'ky-thanh-toan-ho-so-dien-thoai', phone, loggedIn('thanh-toan/ky2/ho-so')),
+    await shoot(browser, 'ky-thanh-toan-ban-in-may-tinh', desktop, loggedIn('thanh-toan/ky2/ban-in')),
+    await shoot(browser, 'ky-thanh-toan-ban-in-dien-thoai', phone, loggedIn('thanh-toan/ky2/ban-in')),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();

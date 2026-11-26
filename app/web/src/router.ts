@@ -14,6 +14,8 @@ export type Route =
   | { page: 'sua-nghiem-thu'; id: string }
   | { page: 'hop-dong'; id: string; tab: string }
   | { page: 'nhap-boq'; id: string }
+  | { page: 'thanh-toan-du-an'; id: string; contractId: string | null }
+  | { page: 'ky-thanh-toan'; id: string; tab: string }
   | { page: 'bao-lanh' }
   | { page: 'nhac-han' };
 
@@ -31,6 +33,9 @@ export function parseRoute(hash: string): Route {
     return { page: 'nghiem-thu-du-an', id: parts[1], tab: parts[3] ?? 'bien-ban' };
   }
   if (parts[0] === 'nghiem-thu' && parts[1]) return parts[2] === 'sua' ? { page: 'sua-nghiem-thu', id: parts[1] } : { page: 'nghiem-thu', id: parts[1] };
+  // M4-4: thanh toán theo dự án (chọn hợp đồng), một kỳ thanh toán theo thẻ.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'thanh-toan') return { page: 'thanh-toan-du-an', id: parts[1], contractId: parts[3] ?? null };
+  if (parts[0] === 'thanh-toan' && parts[1]) return { page: 'ky-thanh-toan', id: parts[1], tab: parts[2] ?? 'khoi-luong' };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };

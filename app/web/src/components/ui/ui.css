@@ -854,7 +854,13 @@ span.ui-o-goi-y {
 .ui-bang td input:not([type='checkbox']):not([type='radio']),
 .ui-bang td select {
   width: 100%;
-  min-width: 96px;
+  min-width: 132px;
+}
+
+/* Mã, số kỳ ở cột đầu và khoảng ngày không bị bẻ dòng. */
+.ui-bang td:first-child a,
+.ui-khong-xuong-dong {
+  white-space: nowrap;
 }
 
 .ui-bang td.num input {
