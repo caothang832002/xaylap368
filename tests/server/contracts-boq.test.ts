@@ -142,9 +142,16 @@ describe.skipIf(!hasDatabase)('CON-01: hợp đồng và BOQ theo phiên bản',
       expect(line.amount).toBeNull();
       expect(line.daCheDonGia).toBe(true);
     }
+    // Số tổng suy ra từ đơn giá cũng bị che: tổng thành tiền BOQ và chi tiết lịch sử nhập BOQ.
+    expect(viaApi.body.tong).toBeNull();
+    const history = await api(t.app, chtA).get(`/hop-dong/${subContract.id}/lich-su`).expect(200);
+    expect(history.body.length).toBeGreaterThan(0);
+    expect(JSON.stringify(history.body)).not.toContain('1294627500');
+    expect(history.body.every((h: { before: unknown; after: unknown }) => h.before === null && h.after === null)).toBe(true);
     // Phòng hợp đồng vẫn thấy.
     const editorView = await api(t.app, editorA).get(`/hop-dong/${subContract.id}/boq?phienBanId=${version.id}`).expect(200);
     expect(editorView.body.dong[0].unitPrice).toBe('1850000');
+    expect(editorView.body.tong).toBe('1294627500');
 
     const file = await api(t.app, chtA)
       .get(`/hop-dong/${subContract.id}/boq/xuat-excel?phienBanId=${version.id}`)

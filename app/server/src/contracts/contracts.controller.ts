@@ -2,6 +2,7 @@
 // Mọi truy vấn qua lớp lọc phạm vi dùng chung (IAM-01); mọi thay đổi có lưu vết (mục 4.10).
 import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
+import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
@@ -226,9 +227,13 @@ export class ContractsController {
     const scoped = this.prisma.forUser(me);
     const contract = await getContractOr404(scoped, id);
     const versionIds = (await scoped.contractVersion.findMany({ where: { contractId: id }, select: { id: true } })).map((v) => v.id);
-    return scoped.auditLog.findMany({
+    const entries = await scoped.auditLog.findMany({
       where: { projectId: contract.projectId, entityId: { in: [id, ...versionIds] } },
       orderBy: { at: 'desc' },
     });
+    // Giá trị trước/sau có thể chứa số tiền suy ra từ đơn giá giao thầu: người không được xem thì chỉ thấy
+    // ai làm gì, lúc nào (mục 5).
+    if (canSeeContractPriceTotals(outputContextFor(me), contract)) return entries;
+    return entries.map((e) => ({ ...e, before: null, after: null, daCheChiTiet: true }));
   }
 }

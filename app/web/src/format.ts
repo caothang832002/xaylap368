@@ -1,0 +1,97 @@
+// Định dạng hiển thị tiếng Việt. Tiền nhận dạng chuỗi số nguyên đồng từ máy chủ và chỉ chèn dấu phân cách
+// bằng thao tác chuỗi — không đổi sang số thực (docs/40 mục 4.2).
+
+/** "1234567" → "1.234.567"; null → "—". */
+export function formatMoney(value: string | number | bigint | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const text = String(value);
+  if (!/^-?\d+$/.test(text)) return text;
+  const negative = text.startsWith('-');
+  const digits = negative ? text.slice(1) : text;
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return negative ? `-${grouped}` : grouped;
+}
+
+/** Khối lượng "1250.5000" → "1.250,5" (bỏ số 0 thừa, dấu phẩy thập phân). */
+export function formatQuantity(value: string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const [intPart, frac = ''] = String(value).split('.');
+  const trimmed = frac.replace(/0+$/, '');
+  return trimmed ? `${formatMoney(intPart)},${trimmed}` : formatMoney(intPart);
+}
+
+/** Ngày ISO → "dd/mm/yyyy". */
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  const [y, m, d] = value.slice(0, 10).split('-');
+  return y && m && d ? `${d}/${m}/${y}` : value;
+}
+
+/** Tỷ lệ phần vạn → "10%" / "3,33%". */
+export function formatRateBp(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  const whole = Math.trunc(value / 100);
+  const frac = String(value % 100).padStart(2, '0').replace(/0+$/, '');
+  return frac ? `${whole},${frac}%` : `${whole}%`;
+}
+
+/** Nhãn tiếng Việt cho các giá trị mã (enum) từ máy chủ. */
+export const LABELS: Record<string, string> = {
+  NHAN_THAU: 'Nhận thầu',
+  GIAO_THAU: 'Giao thầu',
+  TRON_GOI: 'Trọn gói',
+  DON_GIA_CO_DINH: 'Đơn giá cố định',
+  DON_GIA_DIEU_CHINH: 'Đơn giá điều chỉnh',
+  THEO_THOI_GIAN: 'Theo thời gian',
+  GOC: 'Bản gốc',
+  PHU_LUC: 'Phụ lục',
+  NHAP: 'Nháp',
+  CHO_KY: 'Chờ ký',
+  HIEU_LUC: 'Hiệu lực',
+  HUY: 'Đã hủy',
+  CHUA_XAC_DINH: 'Chưa xác định',
+  DANG_XEM_XET: 'Đang xem xét',
+  DA_XAC_NHAN: 'Đã xác nhận',
+  DAU_TU_CONG: 'Đầu tư công',
+  PPP: 'PPP',
+  TU_NHAN: 'Tư nhân',
+  HON_HOP: 'Hỗn hợp',
+  DU_THAU: 'Dự thầu',
+  THUC_HIEN_HD: 'Thực hiện hợp đồng',
+  TAM_UNG: 'Tạm ứng',
+  BAO_HANH: 'Bảo hành',
+  DA_THU_HOI: 'Đã thu hồi',
+  HET_HAN: 'Hết hạn',
+  DUNG_DAU: 'Đứng đầu',
+  THANH_VIEN: 'Thành viên',
+  THEO_TY_LE: 'Theo tỷ lệ',
+  THEO_MOC: 'Theo mốc',
+  NHAP_TAY: 'Nhập tay',
+  CHO_DUYET: 'Chờ duyệt',
+  DA_DUYET: 'Đã duyệt',
+  TU_CHOI: 'Từ chối',
+  CHI_HUY_TRUONG: 'Chỉ huy trưởng',
+  PHU_TRACH_AN_TOAN: 'Phụ trách an toàn',
+  PHU_TRACH_KY_THUAT: 'Phụ trách kỹ thuật',
+  PHU_TRACH_CHAT_LUONG: 'Phụ trách chất lượng',
+  KHAC: 'Khác',
+  CHO_DANH_GIA: 'Chờ đánh giá',
+  DAT: 'Đạt',
+  KHONG_DAT: 'Không đạt',
+  CANH_BAO: 'Cảnh báo',
+  CAN_DUYET: 'Cần duyệt',
+  CHAN: 'Chặn',
+  KHONG_AP_DUNG: 'Không áp dụng',
+  KHI_BAN_GIAO: 'Khi bàn giao',
+  KHI_HET_BAO_HANH: 'Khi hết bảo hành',
+  KHI_NOP_BAO_LANH_BAO_HANH: 'Khi nộp bảo lãnh bảo hành thay thế',
+  QUY_DINH_TRUOC_MOC_CHUYEN_TIEP: 'Quy định trước mốc chuyển tiếp',
+  QUY_DINH_TU_MOC_CHUYEN_TIEP: 'Quy định từ mốc chuyển tiếp',
+  THEO_THOA_THUAN_CAC_BEN: 'Theo thỏa thuận các bên',
+  CAN_XEM_XET: 'Cần xem xét',
+};
+
+export function label(code: string | null | undefined): string {
+  if (!code) return '—';
+  return LABELS[code] ?? code;
+}
