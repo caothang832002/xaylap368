@@ -6,7 +6,7 @@ Trạng thái: `CHO` (chưa làm) · `DANG-LAM` (ghi kèm thời điểm nhận,
 
 | Mã | Việc | Đặc tả | Trạng thái | Nhận lúc | Ghi chú |
 |---|---|---|---|---|---|
-| M8-1 | Form lập mới trên giao diện cho các đối tượng M1 | docs/46 | XONG | 2026-11-26 22:58 | 11 bài kiểm thử giao diện mới (toàn bộ 126 đạt). Form phụ lục đã có từ việc 9. Chưa có: form gói thầu, mục "công trình đã làm" của nhân sự, form sửa (mới chỉ lập mới). |
+| M8-1 | Form lập mới trên giao diện cho các đối tượng M1 | docs/46 | XONG | 2026-11-26 22:58 | 12 bài kiểm thử giao diện mới (toàn bộ 126 đạt). Form phụ lục đã có từ việc 9. Chưa có: form gói thầu, mục "công trình đã làm" của nhân sự, form sửa (mới chỉ lập mới). |
 | M2-1 | Nhật ký: dữ liệu, API, mẫu trường bắt buộc | docs/41 | CHO | | |
 | M2-2 | Nhật ký: xác nhận, đính chính, sự việc, lệnh dừng, lũy kế | docs/41 | CHO | | |
 | M2-3 | Nhật ký: màn hình web và điện thoại, lưu nháp offline, giọng nói | docs/41 | CHO | | |
