@@ -1,0 +1,70 @@
+// IAM-01: ngữ cảnh quyền của người dùng đang gọi, tính một lần cho mỗi yêu cầu.
+
+import type { Role } from '../generated/prisma/enums.js';
+import {
+  COMPANY_WIDE_SHARED_DATA_ROLES,
+  ROLE_PERMISSIONS,
+  type Permission,
+} from './permissions.js';
+
+export interface RoleScope {
+  role: Role;
+  /** null = áp cho mọi dự án. */
+  projectId: string | null;
+}
+
+export interface UserContext {
+  userId: string;
+  username: string;
+  fullName: string;
+  roles: RoleScope[];
+  /** Quyền cấp riêng theo dự án. */
+  grants: { projectId: string; permission: string }[];
+}
+
+/** Tập dự án: 'ALL' (mọi dự án) hoặc danh sách mã dự án. */
+export type ProjectSet = 'ALL' | ReadonlySet<string>;
+
+function roleHas(role: Role, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+/** Các dự án mà người dùng có quyền `permission`. */
+export function projectsWith(ctx: UserContext, permission: Permission): ProjectSet {
+  const ids = new Set<string>();
+  for (const scope of ctx.roles) {
+    if (!roleHas(scope.role, permission)) continue;
+    if (scope.projectId === null) return 'ALL';
+    ids.add(scope.projectId);
+  }
+  for (const grant of ctx.grants) {
+    if (grant.permission === permission) ids.add(grant.projectId);
+  }
+  return ids;
+}
+
+export function inProjectSet(set: ProjectSet, projectId: string | null | undefined): boolean {
+  if (set === 'ALL') return true;
+  return projectId != null && set.has(projectId);
+}
+
+/** Người dùng có quyền `permission` trên dự án `projectId` không. */
+export function can(ctx: UserContext, permission: Permission, projectId: string | null): boolean {
+  if (projectId === null) {
+    // Quyền không gắn dự án (danh mục, cấu hình): cần vai trò toàn công ty.
+    return ctx.roles.some((s) => s.projectId === null && roleHas(s.role, permission));
+  }
+  return inProjectSet(projectsWith(ctx, permission), projectId);
+}
+
+/** Thấy toàn bộ dữ liệu dùng chung hay chỉ phần liên quan đến dự án được giao (mục 5). */
+export function seesAllSharedData(ctx: UserContext): boolean {
+  return ctx.roles.some(
+    (s) => s.projectId === null && COMPANY_WIDE_SHARED_DATA_ROLES.includes(s.role),
+  );
+}
+
+/** Dự án người dùng được xem: nền của lớp lọc phạm vi dùng chung. */
+export function visibleProjects(ctx: UserContext): ProjectSet {
+  return projectsWith(ctx, 'DU_AN_XEM');
+}

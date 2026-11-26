@@ -1,0 +1,61 @@
+// IAM-01 (bản tối thiểu), docs/40 mục 5: ma trận quyền theo vai trò.
+// Đây là dữ liệu cấu hình tập trung một chỗ; đổi quyền của một vai trò chỉ cần sửa bảng dưới.
+
+import type { Role } from '../generated/prisma/enums.js';
+
+export const PERMISSIONS = [
+  'DU_AN_XEM', // xem dữ liệu dự án được giao
+  'DU_AN_SUA', // lập, sửa dự án, gói thầu, hạng mục
+  'DANH_MUC_SUA', // đơn vị, đối tác
+  'HOP_DONG_SUA', // hợp đồng, phần hợp đồng, BOQ, phụ lục, liên danh, giao thầu
+  'PHU_LUC_DUYET', // duyệt phụ lục (người lập không tự duyệt)
+  'QUY_DINH_AP_DUNG_XAC_NHAN', // xác nhận quy định áp dụng (PL-13)
+  'GIAO_THAU_VUOT_DUYET', // duyệt giao thầu vượt khối lượng (SUB-01)
+  'TAM_UNG_SUA',
+  'TAM_UNG_DUYET', // duyệt cấp tạm ứng
+  'BAO_LANH_SUA',
+  'NHAN_SU_SUA',
+  'NHAN_SU_DANH_GIA', // ghi kết luận DAT / KHONG_DAT (PL-09)
+  'QUY_TAC_PHAP_LY_SUA', // bộ quy tắc pháp lý (PL-50)
+  'NGUOI_DUNG_QUAN_LY',
+  'XEM_DON_GIA_GIAO_THAU', // che trường ở máy chủ (mục 5)
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  QUAN_TRI: PERMISSIONS,
+  PHONG_HOP_DONG: [
+    'DU_AN_XEM',
+    'DU_AN_SUA',
+    'DANH_MUC_SUA',
+    'HOP_DONG_SUA',
+    'NHAN_SU_SUA',
+    'XEM_DON_GIA_GIAO_THAU',
+  ],
+  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU'],
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU'],
+  GIAM_DOC_DU_AN: [
+    'DU_AN_XEM',
+    'PHU_LUC_DUYET',
+    'QUY_DINH_AP_DUNG_XAC_NHAN',
+    'GIAO_THAU_VUOT_DUYET',
+    'TAM_UNG_DUYET',
+    'NHAN_SU_DANH_GIA',
+    'XEM_DON_GIA_GIAO_THAU',
+  ],
+  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU'],
+  // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
+  CHI_HUY_TRUONG: ['DU_AN_XEM'],
+  PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
+};
+
+/** Vai trò được thấy toàn bộ dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh) — mục 5. */
+export const COMPANY_WIDE_SHARED_DATA_ROLES: readonly Role[] = ['QUAN_TRI', 'BAN_GIAM_DOC', 'KE_TOAN_TRUONG'];
+
+/** Quyền được phép cấp riêng cho một người trên một dự án. */
+export const GRANTABLE_PERMISSIONS: readonly Permission[] = ['XEM_DON_GIA_GIAO_THAU'];
+
+export function isPermission(value: string): value is Permission {
+  return (PERMISSIONS as readonly string[]).includes(value);
+}

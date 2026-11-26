@@ -1,0 +1,63 @@
+// docs/40 mục 5 (bắt buộc): che trường ở máy chủ, áp cho mọi đường ra (API, xuất Excel, báo cáo).
+// Mọi dữ liệu trả ra đều đi qua toOutput() (ResponseInterceptor cho API, và các hàm xuất tệp),
+// nên không dựa vào giao diện ẩn đi.
+//
+// Nguyên tắc "đóng khi không chắc": đối tượng có trường đơn giá mà thiếu cờ isSubcontract hoặc projectId
+// thì coi như đơn giá giao thầu và che, trừ khi người dùng được xem đơn giá giao thầu ở mọi dự án.
+
+import { Prisma } from '../generated/prisma/client.js';
+import { inProjectSet, projectsWith, type ProjectSet, type UserContext } from './user-context.js';
+
+/** Đối tượng có trường `marker` là dòng có đơn giá; các trường `fields` bị che với dòng giao thầu. */
+const PRICE_RULES = [{ marker: 'unitPrice', fields: ['unitPrice', 'amount'] }] as const;
+
+export const HIDDEN_FLAG = 'daCheDonGia';
+
+export interface OutputContext {
+  /** Dự án người dùng được xem đơn giá giao thầu. */
+  subcontractPriceProjects: ProjectSet;
+}
+
+export function outputContextFor(ctx: UserContext | undefined): OutputContext {
+  return {
+    subcontractPriceProjects: ctx ? projectsWith(ctx, 'XEM_DON_GIA_GIAO_THAU') : new Set<string>(),
+  };
+}
+
+function shouldHidePrice(row: Record<string, unknown>, out: OutputContext): boolean {
+  const isSubcontract = row.isSubcontract;
+  if (isSubcontract === false) return false;
+  const projectId = typeof row.projectId === 'string' ? row.projectId : null;
+  return !inProjectSet(out.subcontractPriceProjects, projectId);
+}
+
+function convertScalar(value: unknown): unknown {
+  if (typeof value === 'bigint') return value.toString();
+  if (Prisma.Decimal.isDecimal(value)) return (value as Prisma.Decimal).toString();
+  return value;
+}
+
+/**
+ * Chuyển dữ liệu sang dạng trả ra ngoài: bigint và Decimal thành chuỗi (giữ chính xác, không qua số thực),
+ * và che đơn giá giao thầu theo quyền.
+ */
+export function toOutput(value: unknown, out: OutputContext): unknown {
+  if (value === null || value === undefined) return value;
+  if (typeof value !== 'object') return convertScalar(value);
+  if (value instanceof Date) return value;
+  if (Prisma.Decimal.isDecimal(value)) return convertScalar(value);
+  if (Buffer.isBuffer(value)) return value;
+  if (Array.isArray(value)) return value.map((item) => toOutput(item, out));
+
+  const row = value as Record<string, unknown>;
+  const result: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(row)) result[key] = toOutput(child, out);
+
+  for (const rule of PRICE_RULES) {
+    if (rule.marker in row && shouldHidePrice(row, out)) {
+      for (const field of rule.fields) if (field in result) result[field] = null;
+      result[HIDDEN_FLAG] = true;
+    }
+  }
+  return result;
+}

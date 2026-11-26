@@ -34,6 +34,7 @@ jobs:
     env:
       # Cơ sở dữ liệu chỉ dùng cho kiểm thử, không chứa dữ liệu thật.
       DATABASE_URL: postgresql://xaylap368:matkhau_thu_nghiem@localhost:5432/xaylap368_test
+      AUTH_SECRET: chi-dung-cho-kiem-thu
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
