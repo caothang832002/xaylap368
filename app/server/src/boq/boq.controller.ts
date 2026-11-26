@@ -20,7 +20,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
-import { outputContextFor, toOutput } from '../access/redaction.js';
+import { canSeeContractPriceTotals, outputContextFor, toOutput } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
@@ -126,7 +126,9 @@ export class BoqController {
       orderBy: [{ part: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
       include: { part: { select: { code: true, name: true, priceType: true } } },
     });
-    return { phienBan: version, dong: lines, tong: sumMoney(lines.map((l) => l.amount)) };
+    // Tổng thành tiền suy ra từ đơn giá: che như đơn giá giao thầu (mục 5).
+    const tong = canSeeContractPriceTotals(outputContextFor(me), contract) ? sumMoney(lines.map((l) => l.amount)) : null;
+    return { phienBan: version, dong: lines, tong };
   }
 
   @Get('hop-dong/:id/boq/xuat-excel')

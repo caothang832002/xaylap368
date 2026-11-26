@@ -61,3 +61,12 @@ export function toOutput(value: unknown, out: OutputContext): unknown {
   }
   return result;
 }
+
+/**
+ * Người dùng có được xem số tiền tổng hợp từ đơn giá của hợp đồng này không (tổng thành tiền BOQ, số liệu
+ * trong lịch sử nhập BOQ…). Hợp đồng giao thầu: chỉ khi có quyền xem đơn giá giao thầu ở dự án đó.
+ * Dùng cho các số tổng không gắn với từng dòng, mà toOutput() không tự nhận ra.
+ */
+export function canSeeContractPriceTotals(out: OutputContext, contract: { direction: string; projectId: string }): boolean {
+  return contract.direction !== 'GIAO_THAU' || inProjectSet(out.subcontractPriceProjects, contract.projectId);
+}

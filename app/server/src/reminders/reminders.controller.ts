@@ -10,6 +10,20 @@ import { today } from '../contracts/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DEFAULT_REMINDER_DAYS, effectiveGuaranteeStatus, REMINDER_SETTING_KEY, reminderLevel } from './reminders.js';
 
+const GUARANTEE_LABELS: Record<string, string> = {
+  DU_THAU: 'dự thầu',
+  THUC_HIEN_HD: 'thực hiện hợp đồng',
+  TAM_UNG: 'tạm ứng',
+  BAO_HANH: 'bảo hành',
+};
+const ROLE_LABELS: Record<string, string> = {
+  CHI_HUY_TRUONG: 'chỉ huy trưởng',
+  PHU_TRACH_AN_TOAN: 'phụ trách an toàn',
+  PHU_TRACH_KY_THUAT: 'phụ trách kỹ thuật',
+  PHU_TRACH_CHAT_LUONG: 'phụ trách chất lượng',
+  KHAC: 'nhân sự chủ chốt',
+};
+
 const ThresholdsInput = z.object({
   mocNgay: z.array(z.number().int().min(1).max(365)).min(1).max(10),
 });
@@ -42,7 +56,7 @@ export class RemindersController {
           loai: 'BAO_LANH' as const,
           id: g.id,
           duAnId: g.projectId,
-          moTa: `Bảo lãnh ${g.type} số ${g.letterNumber} (${g.bank.name})`,
+          moTa: `Bảo lãnh ${GUARANTEE_LABELS[g.type] ?? g.type} số ${g.letterNumber} (${g.bank.name})`,
           hetHan: g.expiryDate,
           muc: reminderLevel(g.expiryDate, at, thresholds),
         })),
@@ -50,7 +64,7 @@ export class RemindersController {
         loai: 'CHUNG_CHI' as const,
         id: p.id,
         duAnId: p.projectId,
-        moTa: `Chứng chỉ hành nghề của ${p.personName} (${p.role})`,
+        moTa: `Chứng chỉ hành nghề của ${p.personName} (${ROLE_LABELS[p.role] ?? p.role})`,
         hetHan: p.certExpiry!,
         muc: reminderLevel(p.certExpiry!, at, thresholds),
       })),

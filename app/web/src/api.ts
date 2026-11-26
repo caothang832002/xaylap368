@@ -1,7 +1,101 @@
+// Gọi API máy chủ. Mã thông báo đăng nhập giữ trong localStorage (tiện cho từng máy; mất thì đăng nhập lại).
+// Quyền và che trường đều do máy chủ quyết định (docs/40 mục 5); giao diện chỉ hiển thị kết quả.
+
 export interface HealthStatus {
   trangThai: 'ok';
   coSoDuLieu: 'ok';
   thoiDiem: string;
+}
+
+const TOKEN_KEY = 'xaylap368.token';
+
+export function getToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Trình duyệt chặn lưu trữ: vẫn dùng được trong phiên hiện tại.
+  }
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly body: unknown,
+  ) {
+    super(message);
+  }
+}
+
+function messageOf(status: number, body: unknown): string {
+  if (body && typeof body === 'object' && 'message' in body) {
+    const m = (body as { message: unknown }).message;
+    const details = (body as { chiTiet?: unknown }).chiTiet;
+    const text = Array.isArray(m) ? m.join('; ') : String(m);
+    return Array.isArray(details) && details.length ? `${text} ${details.join('; ')}` : text;
+  }
+  if (status === 401) return 'Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.';
+  if (status === 403) return 'Bạn không có quyền thực hiện thao tác này.';
+  if (status === 404) return 'Không tìm thấy dữ liệu.';
+  return `Máy chủ trả lỗi ${status}.`;
+}
+
+/** Gọi khi máy chủ báo hết phiên (401), để App chuyển về màn hình đăng nhập. */
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, fetchImpl: typeof fetch = fetch): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let payload: BodyInit | undefined;
+  if (body instanceof FormData) payload = body;
+  else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const response = await fetchImpl(`/api${path}`, { method, headers, body: payload });
+  const text = await response.text();
+  const data = text ? (JSON.parse(text) as unknown) : null;
+  if (!response.ok) {
+    if (response.status === 401 && onUnauthorized) onUnauthorized();
+    throw new ApiError(response.status, messageOf(response.status, data), data);
+  }
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
+  patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),
+  delete: <T>(path: string) => request<T>('DELETE', path),
+  upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
+};
+
+/** Tải tệp (ví dụ xuất Excel) kèm mã thông báo rồi cho trình duyệt lưu. */
+export async function downloadFile(path: string, fileName: string): Promise<void> {
+  const token = getToken();
+  const response = await fetch(`/api${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) throw new ApiError(response.status, messageOf(response.status, null), null);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /** Gọi /api/suc-khoe; ném lỗi tiếng Việt khi máy chủ hoặc cơ sở dữ liệu không phản hồi. */
