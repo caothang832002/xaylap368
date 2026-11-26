@@ -31,9 +31,9 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const admin = { hoTen: 'Quản trị giả lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DU_AN_XEM', 'NGUOI_DUNG_QUAN_LY', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'NHAT_KY_LAP'] }] };
+const admin = { hoTen: 'Quản trị giả lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DU_AN_XEM', 'NGUOI_DUNG_QUAN_LY', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'NHAT_KY_LAP', 'DONG_TIEN_XEM'] }] };
 const engineer = { hoTen: 'Kỹ thuật giả lập', vaiTro: [{ vaiTro: 'KY_THUAT_HIEN_TRUONG', duAnId: 'p1', quyen: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP'] }] };
-const accountant = { hoTen: 'Kế toán giả lập', vaiTro: [{ vaiTro: 'KE_TOAN', duAnId: 'p1', quyen: ['DU_AN_XEM', 'TAM_UNG_SUA', 'THANH_TOAN_CHOT'] }] };
+const accountant = { hoTen: 'Kế toán giả lập', vaiTro: [{ vaiTro: 'KE_TOAN', duAnId: 'p1', quyen: ['DU_AN_XEM', 'TAM_UNG_SUA', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA'] }] }; // M5: kế toán có quyền dòng tiền
 const projects = [
   { id: 'p1', code: 'DA-GL-01', name: 'Dự án cầu giả lập' },
   { id: 'p2', code: 'DA-GL-02', name: 'Dự án đường giả lập' },
