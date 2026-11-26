@@ -18,6 +18,7 @@ import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { getVersionOr404, today } from '../contracts/versioning.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { requestedByNormKey } from '../purchasing/purchasing-queries.js';
 import { formatNormRate, normKey, normQuantity, parseNormRate } from './norm-calc.js';
 import { normComparison, normSetting, normsOfVersion, scaledRate } from './norm-queries.js';
 import { loadBalances, materialsById } from './stock-queries.js';
@@ -165,6 +166,8 @@ export class NormsController {
     const at = date ? parseInput(zDate, date) : today();
     const result = await normComparison(scoped, contract, at);
     const materials = await materialsById(scoped, result.rows.map((r) => r.materialId));
+    // M9-3 (STK-04): lũy kế đã đề xuất (đề xuất chờ duyệt, đã duyệt) và còn được đề xuất so với nhu cầu cả hợp đồng.
+    const requested = await requestedByNormKey(scoped, contract.projectId, result.lines.map((l) => l.lineKey));
     const lineOf = new Map(result.lines.map((l) => [l.lineKey, l]));
     const warehouses = await scoped.warehouse.findMany({ where: { projectId: contract.projectId }, select: { id: true } });
     const balances = await loadBalances(scoped, warehouses.map((w) => w.id));
@@ -190,6 +193,8 @@ export class NormsController {
           khoiLuongDaXacNhan: formatQuantity(r.doneQuantity), duocPhepDenNay: formatQuantity(r.allowedToDate),
           duocPhep: formatQuantity(r.allowed), daXuat: formatQuantity(r.issued), conDuocDung: formatQuantity(r.remaining),
           tyLePhanVan: r.usageBp, mucVuot: r.level,
+          daDeXuat: formatQuantity(requested.get(normKey(r.lineKey, r.materialId)) ?? 0n),
+          conDuocDeXuat: r.hasNorm ? formatQuantity(r.demand - (requested.get(normKey(r.lineKey, r.materialId)) ?? 0n)) : null,
         };
       }),
       theoVatTu: [...totals.entries()].map(([materialId, t]) => ({ ...name(materialId), nhuCau: formatQuantity(t.demand), duocPhep: formatQuantity(t.allowed), daXuat: formatQuantity(t.issued), conDuocDung: formatQuantity(t.allowed - t.issued), tonKhoDuAn: formatQuantity(stock.get(materialId) ?? 0n) })).sort((a, b) => a.maVatTu.localeCompare(b.maVatTu)),

@@ -43,6 +43,10 @@ export const PERMISSIONS = [
   'KHO_XEM_GIA', // M9 (docs/45 mục 4): xem và ghi đơn giá, giá trị tồn. Thủ kho KHÔNG có nếu không được cấp riêng.
   'KHO_DINH_MUC_SUA', // M9-2: nhập, sửa định mức vật tư theo dòng BOQ
   'KHO_VUOT_DINH_MUC_DUYET', // M9-2 (docs/45 mục 3): duyệt cho xuất vượt định mức mức 2; sửa ngưỡng cảnh báo của dự án
+  'VAT_TU_DE_XUAT', // M9-3 (docs/45 mục 3, 4): lập, gửi đề xuất vật tư của công trường
+  'VAT_TU_DE_XUAT_DUYET', // M9-3: duyệt hoặc từ chối đề xuất vật tư (người lập không tự duyệt)
+  'DON_MUA_LAP', // M9-3: lập, sửa, trình duyệt, đóng, hủy đơn mua
+  'DON_MUA_XEM', // M9-3: xem đơn mua (có giá mua). Thủ kho chỉ thấy số lượng chờ nhập, không có quyền này.
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -62,11 +66,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M9 (docs/45 mục 4): thủ kho nhập, xuất, kiểm kê kho mình (kho của dự án được giao); không thấy giá mua.
   THU_KHO: ['DU_AN_XEM', 'KHO_XEM', 'KHO_NHAP_XUAT'],
   // M9 (docs/45 mục 4): phòng vật tư quản lý danh mục, kho, giá; duyệt kiểm kê, điều chỉnh. Đơn mua: việc M9-3.
-  PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET', 'KHO_DINH_MUC_SUA'],
+  PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET', 'KHO_DINH_MUC_SUA', 'DON_MUA_LAP', 'DON_MUA_XEM'],
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
-  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA'],
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA'],
+  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM'],
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM'],
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',
@@ -85,12 +89,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'KHO_XEM_GIA',
     'KHO_DIEU_CHINH_DUYET',
     'KHO_VUOT_DINH_MUC_DUYET', // M9-2 (docs/45 mục 3): giám đốc dự án duyệt xuất vượt định mức mức 2
+    'VAT_TU_DE_XUAT_DUYET', // M9-3 (docs/45 mục 3): giám đốc dự án duyệt đề xuất vật tư
+    'DON_MUA_XEM',
   ],
-  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA'],
+  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
-  // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá).
-  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM'],
+  // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT'],
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
   // M2 (docs/41 mục 4): kỹ thuật hiện trường lập, sửa nháp nhật ký của mình; không thấy đơn giá giao thầu.
   // M3 (docs/42 mục 4): kỹ thuật lập yêu cầu và biên bản nghiệm thu. Vai trò QA/QC riêng chưa có, bổ sung khi 368 cần.

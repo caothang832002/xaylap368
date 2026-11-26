@@ -1796,6 +1796,8 @@ model StockVoucher {
   createdAt       DateTime           @default(now())
   postedById      String?            @db.Uuid
   postedAt        DateTime?
+  /// M9-3: phiếu nhập theo đơn mua.
+  purchaseOrderId      String?   @db.Uuid
   /// M9-2: phiếu xuất vượt định mức mức 2 — người duyệt cho xuất (docs/45 mục 3).
   overNormApprovedById String?   @db.Uuid
   overNormApprovedAt   DateTime?
@@ -1830,6 +1832,8 @@ model StockVoucherLine {
   sourceLineId     String?  @db.Uuid
   note             String?
   sortOrder        Int      @default(0)
+  /// M9-3: dòng đơn mua mà dòng nhập này giao theo (đơn giá lấy từ đơn mua).
+  purchaseOrderLineId String? @db.Uuid
   /// M9-2: kết quả đối chiếu định mức lúc ghi sổ phiếu xuất (0 = trong định mức, 1 = cảnh báo, 2 = đã được duyệt vượt).
   normLevel        Int?
   normAllowed      Decimal? @db.Decimal(20, 4)
@@ -1839,6 +1843,7 @@ model StockVoucherLine {
 
   @@index([voucherId])
   @@index([sourceLineId])
+  @@index([purchaseOrderLineId])
 }
 
 /// Bút toán sổ kho. Số lượng và giá trị có dấu: dương là nhập, âm là xuất.
@@ -1899,4 +1904,123 @@ model StockNormSetting {
   basis       StockNormBasis @default(NHAT_KY_XAC_NHAN)
   updatedById String?        @db.Uuid
   updatedAt   DateTime       @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// M9-3 (docs/45 mục 2, 3): đề xuất vật tư từ công trường, duyệt, đơn mua. Mỗi bước truy được bước trước:
+// phiếu nhập → dòng đơn mua → dòng đề xuất.
+// ---------------------------------------------------------------------------
+
+enum RequisitionStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+  HUY
+}
+
+model MaterialRequisition {
+  id           String            @id @default(uuid()) @db.Uuid
+  projectId    String            @db.Uuid
+  seq          Int
+  number       String
+  status       RequisitionStatus @default(NHAP)
+  date         DateTime          @db.Date
+  note         String?
+  /// Giải trình khi đề xuất vượt nhu cầu theo định mức (STK-04).
+  reason       String?
+  createdById  String?           @db.Uuid
+  createdAt    DateTime          @default(now())
+  submittedAt  DateTime?
+  decidedById  String?           @db.Uuid
+  decidedAt    DateTime?
+  decisionNote String?
+
+  lines MaterialRequisitionLine[]
+
+  @@unique([projectId, seq])
+}
+
+model MaterialRequisitionLine {
+  id               String    @id @default(uuid()) @db.Uuid
+  projectId        String    @db.Uuid
+  requisitionId    String    @db.Uuid
+  materialId       String    @db.Uuid
+  quantity         Decimal   @db.Decimal(20, 4)
+  /// Số lượng được duyệt (người duyệt có thể duyệt ít hơn đề xuất).
+  approvedQuantity Decimal?  @db.Decimal(20, 4)
+  neededDate       DateTime? @db.Date
+  wbsNodeId        String?   @db.Uuid
+  boqLineKey       String?   @db.Uuid
+  note             String?
+  sortOrder        Int       @default(0)
+
+  requisition MaterialRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+
+  @@index([requisitionId])
+  @@index([projectId, materialId])
+}
+
+enum PurchaseOrderStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  DA_DONG
+  HUY
+}
+
+model PurchaseOrder {
+  id            String              @id @default(uuid()) @db.Uuid
+  projectId     String              @db.Uuid
+  seq           Int
+  number        String
+  status        PurchaseOrderStatus @default(NHAP)
+  date          DateTime            @db.Date
+  supplierId    String              @db.Uuid
+  /// Thuế suất GTGT, phần vạn (10% = 1000); null = không tính thuế trên đơn.
+  vatRateBp     Int?
+  /// Tổng trước thuế, tiền thuế, tổng sau thuế: chốt lại mỗi lần lưu đơn.
+  subtotal      BigInt
+  vatAmount     BigInt
+  total         BigInt
+  paymentTerms  String?
+  deliveryTerms String?
+  expectedDate  DateTime?           @db.Date
+  note          String?
+  createdById   String?             @db.Uuid
+  createdAt     DateTime            @default(now())
+  submittedAt   DateTime?
+  decidedById   String?             @db.Uuid
+  decidedAt     DateTime?
+  decisionNote  String?
+  closedById    String?             @db.Uuid
+  closedAt      DateTime?
+  closeReason   String?
+
+  lines PurchaseOrderLine[]
+
+  @@unique([projectId, seq])
+  @@index([supplierId])
+}
+
+model PurchaseOrderLine {
+  id                String  @id @default(uuid()) @db.Uuid
+  projectId         String  @db.Uuid
+  orderId           String  @db.Uuid
+  materialId        String  @db.Uuid
+  quantity          Decimal @db.Decimal(20, 4)
+  /// Đơn giá mua chưa thuế (đồng trên một đơn vị chính).
+  unitCost          BigInt
+  /// Thành tiền chưa thuế của dòng, làm tròn theo dòng.
+  lineTotal         BigInt
+  /// Dòng đề xuất gốc (bắt buộc: mua phải theo đề xuất đã duyệt).
+  requisitionLineId String  @db.Uuid
+  note              String?
+  sortOrder         Int     @default(0)
+
+  order PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([requisitionLineId])
+  @@index([projectId, materialId])
 }

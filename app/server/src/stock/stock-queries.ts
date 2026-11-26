@@ -109,6 +109,7 @@ export function voucherHeaderView(v: Omit<VoucherWithLines, 'lines'>) {
     ngay: v.date,
     khoNhanId: v.toWarehouseId,
     nhaCungCapId: v.partnerId,
+    donMuaId: v.purchaseOrderId,
     soChungTu: v.documentRef,
     doiTuongXuat: v.issueTarget,
     hangMucId: v.wbsNodeId,
@@ -150,6 +151,7 @@ export async function voucherView(db: ScopedPrisma, v: VoucherWithLines, showPri
       soLo: l.lotNumber,
       dongBoqKey: l.boqLineKey,
       dongGocId: l.sourceLineId,
+      dongDonMuaId: l.purchaseOrderLineId,
       ghiChu: l.note,
       // M9-2: kết quả đối chiếu định mức lúc ghi sổ (null = dòng không đối chiếu định mức).
       mucVuotDinhMuc: l.normLevel,
