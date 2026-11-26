@@ -42,3 +42,9 @@ Nửa trái ảnh hoặc hình minh họa công trình cầu đường (tự v�
 - **Biểu trưng tạm và chế độ thử** đặt trong `app/web/src/brand.ts`: thay logo bằng `logoUrl`; nhãn "Bản chạy thử — dữ liệu giả" hiện khi build với `VITE_BAN_CHAY_THU=1` hoặc khi tên miền bắt đầu bằng `demo`.
 - **Hình trang đăng nhập** tự vẽ bằng SVG (`pages/LoginIllustration.tsx`), không dùng ảnh hay hình của bên khác.
 - **Kiểm tra tràn ngang** cần trình duyệt thật: `scripts/chup-anh-giao-dien.cjs` chụp ảnh vào `docs/anh-giao-dien/` ở 1280px và 390px với máy chủ giả lập, báo lỗi nếu trang rộng hơn khung nhìn. Tập lệnh chưa chạy trong GitHub Actions (cần cài trình duyệt); GD-2 bổ sung các trang còn lại (chi tiết hợp đồng, nhật ký, nghiệm thu, kỳ thanh toán).
+
+## 8. Ghi chú triển khai GD-2 (quyết định của phiên tự động, 27/11/2026)
+GD-2 quá lớn cho một lần chạy nên chia hai phần (theo `docs/02`, mục "Khi vướng").
+- **Đã làm (GD-2)**: thành phần dùng chung của mọi màn hình cũ — nhãn trạng thái theo màu chuẩn, khung tải thay dòng "Đang tải…", lỗi hiện trong khung thông báo đỏ; mọi bảng cũ (`.table-wrap`) có tiêu đề cố định khi cuộn, cuộn ngang trong khung của bảng, cột tiền căn phải; trang **danh sách dự án**, **chi tiết dự án** (đường dẫn vị trí, ô số liệu, thẻ, bảng hợp đồng, ô trống), **nhắc hạn** (ô số liệu, bảng), **sổ bảo lãnh** (hàng lọc) dùng bộ thành phần mới.
+- **Còn lại (GD-3)**: chuyển phần bên trong của chi tiết hợp đồng, nhập BOQ, các form lập mới, nhật ký (danh sách, lập, chi tiết), nghiệm thu (danh sách, lập, chi tiết, ký) sang bộ thành phần mới; thêm ảnh chụp các trang đó; đưa kiểm tra tràn ngang vào GitHub Actions. Các màn hình này hiện đã theo màu, phông, bảng chuẩn và nằm trong khung mới, nhưng biểu mẫu và bố cục bên trong vẫn kiểu cũ.
+- Ô số liệu tự co cỡ chữ theo bề rộng ô để số tiền không bị bẻ dòng.

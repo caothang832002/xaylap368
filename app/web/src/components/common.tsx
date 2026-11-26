@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../api';
 import { label } from '../format';
+import { Notice, Skeleton, StatusBadge, type Tone } from './ui';
 
 export interface Loaded<T> {
   data: T | null;
@@ -35,8 +36,9 @@ export function errorText(e: unknown): string {
 }
 
 export function Status<T>({ state, children }: { state: Loaded<T>; children: (data: T) => ReactNode }) {
-  if (state.loading && !state.data) return <p className="muted">Đang tải…</p>;
-  if (state.error) return <p className="error" role="alert">{state.error}</p>;
+  // GD-2 (docs/60): khung tải thay cho dòng chữ; lỗi hiện trong khung thông báo đỏ (role="alert").
+  if (state.loading && !state.data) return <Skeleton quiet />;
+  if (state.error) return <Notice tone="loi">{state.error}</Notice>;
   if (!state.data) return null;
   return <>{children(state.data)}</>;
 }
@@ -51,7 +53,9 @@ export function Badge({ code, tone }: { code: string | null | undefined; tone?: 
         : code === 'CANH_BAO' || code === 'CHO_KY' || code === 'CHO_DUYET' || code === 'CHO_XAC_NHAN' || code === 'DANG_XEM_XET' || code === 'CHUA_XAC_DINH' || code === 'DAT_CO_DIEU_KIEN'
           ? 'warn'
           : 'muted');
-  return <span className={`badge badge-${auto}`}>{label(code)}</span>;
+  // GD-2 (docs/60 mục 2): nhãn trạng thái của bộ thành phần chung — xanh lá, vàng, đỏ, xám.
+  const tones: Record<typeof auto, Tone> = { ok: 'dat', warn: 'cho', bad: 'loi', muted: 'nhap' };
+  return <StatusBadge tone={tones[auto]}>{label(code)}</StatusBadge>;
 }
 
 export interface CheckView {

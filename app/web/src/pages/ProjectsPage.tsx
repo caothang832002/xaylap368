@@ -1,6 +1,9 @@
 // Màn hình 6.1: danh sách dự án → chi tiết dự án (gói thầu, hợp đồng, nhân sự chủ chốt).
+// GD-2 (docs/60 mục 3): trang danh sách và trang chi tiết dùng bộ thành phần chung (đầu trang, ô số liệu, thẻ, bảng, ô trống).
+import { ClipboardCheck, FileText, Landmark, NotebookPen, Users, Wallet } from 'lucide-react';
 import { api } from '../api';
 import { Badge, Status, useLoad, Warnings, type CheckView } from '../components/common';
+import { Breadcrumb, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, PageHeader, type Column } from '../components/ui';
 import { formatDate, formatMoney, label } from '../format';
 import { href } from '../router';
 import { ContractCreateForm, goTo, PersonnelCreateForm, ProjectCreateForm } from './CreateForms';
@@ -17,43 +20,21 @@ interface Project {
 
 export function ProjectsPage() {
   const state = useLoad(() => api.get<Project[]>('/du-an'), []);
+  const columns: Column<Project>[] = [
+    { key: 'ma', header: 'Mã', render: (p) => <a href={href(`du-an/${p.id}`)}>{p.code}</a> },
+    { key: 'ten', header: 'Tên dự án', wide: true, render: (p) => p.name },
+    { key: 'cdt', header: 'Chủ đầu tư', render: (p) => p.investor?.name ?? '—' },
+    { key: 'von', header: 'Nguồn vốn', render: (p) => label(p.fundingSource) },
+    { key: 'cap', header: 'Cấp công trình', render: (p) => p.workGrade ?? '—' },
+  ];
   return (
     <section>
-      <h1>Dự án</h1>
+      <PageHeader title="Dự án" />
       <ProjectCreateForm onCreated={(p) => goTo(`du-an/${p.id}`)} />
       <Status state={state}>
-        {(projects) =>
-          projects.length === 0 ? (
-            <p className="muted">Bạn chưa được giao dự án nào.</p>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Mã</th>
-                    <th>Tên dự án</th>
-                    <th>Chủ đầu tư</th>
-                    <th>Nguồn vốn</th>
-                    <th>Cấp công trình</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {projects.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <a href={href(`du-an/${p.id}`)}>{p.code}</a>
-                      </td>
-                      <td>{p.name}</td>
-                      <td>{p.investor?.name ?? '—'}</td>
-                      <td>{label(p.fundingSource)}</td>
-                      <td>{p.workGrade ?? '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        }
+        {(projects) => (
+          <DataTable caption="Danh sách dự án" columns={columns} rows={projects} rowKey={(p) => p.id} empty={{ title: 'Bạn chưa được giao dự án nào.', hint: 'Dự án hiện ở đây khi quản trị giao cho bạn, hoặc khi bạn lập dự án mới.' }} />
+        )}
       </Status>
     </section>
   );
@@ -94,55 +75,75 @@ export function ProjectDetailPage({ id }: { id: string }) {
   const people = useLoad(() => api.get<Person[]>(`/du-an/${id}/nhan-su`), [id]);
   const report = useLoad(() => api.get<{ tongGiaTri368: string }>(`/du-an/${id}/bao-cao/gia-tri`), [id]);
 
+  const contractColumns: Column<ContractRow>[] = [
+    { key: 'so', header: 'Số hợp đồng', render: (c) => <a href={href(`hop-dong/${c.id}`)}>{c.number}</a> },
+    { key: 'chieu', header: 'Chiều', render: (c) => label(c.direction) },
+    { key: 'a', header: 'Bên giao', wide: true, render: (c) => c.partyA.name },
+    { key: 'b', header: 'Bên nhận', wide: true, render: (c) => c.partyB.name },
+    { key: 'ngay', header: 'Ngày ký', render: (c) => formatDate(c.signedDate) },
+    { key: 'gia', header: 'Giá trị (đồng)', numeric: true, render: (c) => formatMoney(c.value) },
+    { key: 'qd', header: 'Quy định áp dụng', render: (c) => <Badge code={c.regimeStatus} /> },
+  ];
+
   return (
     <section>
       <Status state={project}>
         {(p) => (
           <>
-            <p className="crumbs">
-              <a href={href('du-an')}>Dự án</a> / {p.code}
-            </p>
-            <h1>{p.name}</h1>
-            <dl className="facts">
-              <dt>Địa điểm</dt>
-              <dd>{p.location ?? '—'}</dd>
-              <dt>Nguồn vốn</dt>
-              <dd>{label(p.fundingSource)}</dd>
-              <dt>Cấp công trình</dt>
-              <dd>{p.workGrade ?? '—'}</dd>
-              <dt>Chủ đầu tư</dt>
-              <dd>{p.investor?.name ?? '—'}</dd>
-              <dt>Ban quản lý</dt>
-              <dd>{p.pmu?.name ?? '—'}</dd>
-              <dt>Tư vấn giám sát</dt>
-              <dd>{p.supervisor?.name ?? '—'}</dd>
-              <dt>Ngày quyết định đầu tư</dt>
-              <dd>{formatDate(p.investmentDecisionDate)}</dd>
-              <dt>Giá trị của 368</dt>
-              <dd>{report.data ? `${formatMoney(report.data.tongGiaTri368)} đồng` : '…'}</dd>
-            </dl>
+            <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: p.code }]} />
+            <PageHeader
+              title={p.name}
+              actions={
+                <>
+                  <ButtonLink href={href(`du-an/${id}/nhat-ky`)} icon={<NotebookPen />}>
+                    Nhật ký thi công
+                  </ButtonLink>
+                  <ButtonLink href={href(`du-an/${id}/nghiem-thu`)} variant="phu" icon={<ClipboardCheck />}>
+                    Nghiệm thu
+                  </ButtonLink>
+                </>
+              }
+            />
+            <KpiRow>
+              <Kpi label="Giá trị của 368" value={report.data ? `${formatMoney(report.data.tongGiaTri368)} đ` : '…'} note="chỉ tính phần việc của 368" icon={<Wallet />} />
+              <Kpi label="Hợp đồng" value={contracts.data ? contracts.data.length : '…'} tone="tin" icon={<FileText />} />
+              <Kpi label="Gói thầu" value={p.bidPackages.length} tone="nhap" icon={<Landmark />} />
+              <Kpi label="Nhân sự chủ chốt" value={people.data ? people.data.length : '…'} tone={people.data?.some((m) => m.canhBao.length > 0) ? 'cho' : 'dat'} note={people.data?.some((m) => m.canhBao.length > 0) ? 'có cảnh báo cần xem' : undefined} icon={<Users />} />
+            </KpiRow>
+            <Card title="Thông tin dự án">
+              <dl className="facts">
+                <dt>Địa điểm</dt>
+                <dd>{p.location ?? '—'}</dd>
+                <dt>Nguồn vốn</dt>
+                <dd>{label(p.fundingSource)}</dd>
+                <dt>Cấp công trình</dt>
+                <dd>{p.workGrade ?? '—'}</dd>
+                <dt>Chủ đầu tư</dt>
+                <dd>{p.investor?.name ?? '—'}</dd>
+                <dt>Ban quản lý</dt>
+                <dd>{p.pmu?.name ?? '—'}</dd>
+                <dt>Tư vấn giám sát</dt>
+                <dd>{p.supervisor?.name ?? '—'}</dd>
+                <dt>Ngày quyết định đầu tư</dt>
+                <dd>{formatDate(p.investmentDecisionDate)}</dd>
+                <dt>Giá trị của 368</dt>
+                <dd>{report.data ? `${formatMoney(report.data.tongGiaTri368)} đồng` : '…'}</dd>
+              </dl>
+            </Card>
 
-            <p>
-              <a className="button" href={href(`du-an/${id}/nhat-ky`)}>
-                Nhật ký thi công
-              </a>{' '}
-              <a className="button" href={href(`du-an/${id}/nghiem-thu`)}>
-                Nghiệm thu
-              </a>
-            </p>
-
-            <h2>Gói thầu</h2>
-            {p.bidPackages.length === 0 ? (
-              <p className="muted">Chưa có gói thầu.</p>
-            ) : (
-              <ul>
-                {p.bidPackages.map((b) => (
-                  <li key={b.id}>
-                    <strong>{b.code}</strong> — {b.name} (phát hành HSMT {formatDate(b.hsmtIssuedDate)}, đóng thầu {formatDate(b.bidClosingDate)})
-                  </li>
-                ))}
-              </ul>
-            )}
+            <Card title="Gói thầu">
+              {p.bidPackages.length === 0 ? (
+                <p className="muted">Chưa có gói thầu.</p>
+              ) : (
+                <ul>
+                  {p.bidPackages.map((b) => (
+                    <li key={b.id}>
+                      <strong>{b.code}</strong> — {b.name} (phát hành HSMT {formatDate(b.hsmtIssuedDate)}, đóng thầu {formatDate(b.bidClosingDate)})
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
           </>
         )}
       </Status>
@@ -150,40 +151,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
       <h2>Hợp đồng</h2>
       <ContractCreateForm projectId={id} bidPackages={project.data?.bidPackages ?? []} contracts={contracts.data ?? []} onCreated={(c) => goTo(`hop-dong/${c.id}`)} />
       <Status state={contracts}>
-        {(rows) => (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Số hợp đồng</th>
-                  <th>Chiều</th>
-                  <th>Bên giao</th>
-                  <th>Bên nhận</th>
-                  <th>Ngày ký</th>
-                  <th className="num">Giá trị (đồng)</th>
-                  <th>Quy định áp dụng</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => (
-                  <tr key={c.id}>
-                    <td>
-                      <a href={href(`hop-dong/${c.id}`)}>{c.number}</a>
-                    </td>
-                    <td>{label(c.direction)}</td>
-                    <td>{c.partyA.name}</td>
-                    <td>{c.partyB.name}</td>
-                    <td>{formatDate(c.signedDate)}</td>
-                    <td className="num">{formatMoney(c.value)}</td>
-                    <td>
-                      <Badge code={c.regimeStatus} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {(rows) => <DataTable caption="Hợp đồng của dự án" columns={contractColumns} rows={rows} rowKey={(c) => c.id} empty={{ title: 'Dự án chưa có hợp đồng.', hint: 'Lập hợp đồng nhận thầu trước, rồi nhập BOQ từ Excel.' }} />}
       </Status>
 
       <h2>Nhân sự chủ chốt</h2>
@@ -191,7 +159,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
       <Status state={people}>
         {(rows) =>
           rows.length === 0 ? (
-            <p className="muted">Chưa có nhân sự chủ chốt.</p>
+            <EmptyState title="Chưa có nhân sự chủ chốt." hint="Thêm chỉ huy trưởng để phần mềm đối chiếu chứng chỉ và nhắc hạn." />
           ) : (
             <ul className="cards">
               {rows.map((m) => (

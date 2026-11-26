@@ -20,6 +20,15 @@ const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNg
   { loai: 'NHAT_KY', id: 'n1', moTa: 'Nhật ký ngày 24/11 chờ xác nhận', hetHan: '2026-11-26', muc: { kind: 'QUA_HAN', daysLeft: -1 } },
 ] };
 
+const contracts = [
+  { id: 'c1', number: 'HĐ-GL-01', direction: 'NHAN_THAU', signedDate: '2026-08-01', value: '100000000000', regimeStatus: 'DA_XAC_NHAN', partyA: { name: 'Ban quản lý dự án giả lập' }, partyB: { name: 'Liên danh Xây lắp 368 — Công ty giả lập B' } },
+  { id: 'c2', number: 'HĐTP-GL-01', direction: 'GIAO_THAU', signedDate: '2026-08-15', value: '4200000000', regimeStatus: 'DANG_XEM_XET', partyA: { name: 'Xây lắp 368' }, partyB: { name: 'Thầu phụ bê tông giả lập' } },
+  { id: 'c3', number: 'HĐTP-GL-02', direction: 'GIAO_THAU', signedDate: '2026-09-01', value: '1850500000', regimeStatus: 'CHUA_XAC_DINH', partyA: { name: 'Xây lắp 368' }, partyB: { name: 'Thầu phụ cốt thép giả lập' } },
+];
+const people = [
+  { id: 'n1', personName: 'Trần Văn Giả Lập', role: 'CHI_HUY_TRUONG', certGrade: 'II', certExpiry: '2026-12-20', requiredGrade: 'I', assessment: 'CHUA_DANH_GIA', canhBao: [{ ruleCode: 'PL-09', outcome: 'CANH_BAO', message: 'Hạng chứng chỉ thấp hơn hạng yêu cầu (dữ liệu giả).' }] },
+];
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -29,6 +38,11 @@ async function mockApi(page) {
     if (url.pathname === '/api/toi') return json(me);
     if (url.pathname === '/api/du-an') return json(projects);
     if (url.pathname === '/api/nhac-han') return json(reminders);
+    if (url.pathname === '/api/du-an/p1') return json({ ...projects[0], investmentDecisionDate: '2026-03-01', pmu: { name: 'Ban quản lý dự án giả lập' }, supervisor: { name: 'Tư vấn giám sát giả lập' }, bidPackages: [{ id: 'g1', code: 'XL-02', name: 'Xây lắp cầu chính và đường dẫn (giả lập)', hsmtIssuedDate: '2026-05-10', bidClosingDate: '2026-06-15' }] });
+    if (url.pathname === '/api/du-an/p1/hop-dong') return json(contracts);
+    if (url.pathname === '/api/du-an/p1/nhan-su') return json(people);
+    if (url.pathname === '/api/du-an/p1/bao-cao/gia-tri') return json({ tongGiaTri368: '40000000000' });
+    if (url.pathname === '/api/doi-tac' || url.pathname === '/api/bao-lanh') return json([]);
     return json({ message: 'Không tìm thấy dữ liệu.' }, 404);
   });
 }
@@ -62,6 +76,9 @@ const loggedIn = (hash) => async (page) => {
     await shoot(browser, 'dang-nhap-dien-thoai', phone, (page) => page.goto(BASE)),
     await shoot(browser, 'du-an-may-tinh', desktop, loggedIn('du-an')),
     await shoot(browser, 'du-an-dien-thoai', phone, loggedIn('du-an')),
+    await shoot(browser, 'chi-tiet-du-an-may-tinh', desktop, loggedIn('du-an/p1')),
+    await shoot(browser, 'chi-tiet-du-an-dien-thoai', phone, loggedIn('du-an/p1')),
+    await shoot(browser, 'so-bao-lanh-may-tinh', desktop, loggedIn('bao-lanh')),
     await shoot(browser, 'nhac-han-may-tinh', desktop, loggedIn('nhac-han')),
     await shoot(browser, 'nhac-han-dien-thoai', phone, loggedIn('nhac-han')),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
