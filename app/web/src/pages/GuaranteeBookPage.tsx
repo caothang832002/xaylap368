@@ -4,6 +4,7 @@ import { api } from '../api';
 import { Field, Status, useLoad } from '../components/common';
 import { label } from '../format';
 import { GuaranteeTable, type GuaranteeView } from './ContractPage';
+import { GuaranteeCreateForm } from './CreateForms';
 
 const TYPES = ['DU_THAU', 'THUC_HIEN_HD', 'TAM_UNG', 'BAO_HANH'];
 
@@ -22,6 +23,7 @@ export function GuaranteeBookPage() {
   return (
     <section>
       <h1>Sổ bảo lãnh</h1>
+      <GuaranteeCreateForm onCreated={rows.reload} />
       <div className="toolbar">
         <Field label="Hết hạn trước ngày">
           <input type="date" value={filters.hetHanTruoc} onChange={(e) => setFilters({ ...filters, hetHanTruoc: e.target.value })} />

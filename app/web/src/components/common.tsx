@@ -1,6 +1,6 @@
 // Thành phần dùng chung: tải dữ liệu, thông báo, nhãn trạng thái, cảnh báo pháp lý.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ApiError } from '../api';
+import { api, ApiError } from '../api';
 import { label } from '../format';
 
 export interface Loaded<T> {
@@ -133,4 +133,28 @@ export function Field({ label: text, children }: { label: string; children: Reac
       {children}
     </label>
   );
+}
+
+/** Phần trả về của GET /toi mà giao diện cần để ẩn, hiện nút lập mới. */
+export interface Me {
+  vaiTro?: { vaiTro: string; duAnId: string | null; quyen: string[] }[];
+  quyenCapRieng?: { projectId: string; permission: string }[];
+}
+
+/**
+ * Người dùng có quyền `permission` không: `projectId` là mã dự án, `null` (quyền toàn công ty) hoặc 'BAT_KY'
+ * (có ở ít nhất một dự án). Chỉ để ẩn bớt form cho gọn; máy chủ vẫn là nơi quyết định (docs/40 mục 5).
+ */
+export function canDo(me: Me, permission: string, projectId: string | null | 'BAT_KY'): boolean {
+  const roles = (me.vaiTro ?? []).filter((r) => r.quyen.includes(permission));
+  const grants = (me.quyenCapRieng ?? []).filter((g) => g.permission === permission);
+  if (projectId === null) return roles.some((r) => r.duAnId === null);
+  if (projectId === 'BAT_KY') return roles.length > 0 || grants.length > 0;
+  return roles.some((r) => r.duAnId === null || r.duAnId === projectId) || grants.some((g) => g.projectId === projectId);
+}
+
+/** Chưa tải được thông tin người dùng thì cứ hiện form; máy chủ sẽ từ chối nếu thiếu quyền. */
+export function usePermission(permission: string, projectId: string | null | 'BAT_KY'): boolean {
+  const me = useLoad(() => api.get<Me>('/toi'), []);
+  return me.data ? canDo(me.data, permission, projectId) : true;
 }

@@ -358,3 +358,28 @@ tr.row-bad td {
     margin-left: 0;
   }
 }
+
+/* Form lập mới (việc M8-1): khối gập mở, nhãn đậm, dòng lặp (phần hợp đồng, mốc thu hồi). */
+details.create {
+  margin: 12px 0;
+}
+
+details.create > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.field > label {
+  font-weight: 600;
+}
+
+.form-rows {
+  width: 100%;
+}
+
+.form-rows .form-grid {
+  margin: 4px 0;
+}
