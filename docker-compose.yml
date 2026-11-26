@@ -1,0 +1,49 @@
+# Chạy thử tại máy: `docker compose up --build`, rồi mở http://localhost:8080
+# Mật khẩu mặc định chỉ để thử nghiệm; đặt giá trị khác trong tệp .env.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-xaylap368}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-matkhau_thu_nghiem}
+      POSTGRES_DB: ${POSTGRES_DB:-xaylap368}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  server:
+    build:
+      context: .
+      dockerfile: app/server/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-xaylap368}:${POSTGRES_PASSWORD:-matkhau_thu_nghiem}@db:5432/${POSTGRES_DB:-xaylap368}
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/suc-khoe').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: app/web/Dockerfile
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+
+volumes:
+  db-data:

@@ -1,0 +1,13 @@
+// Lược đồ cơ sở dữ liệu. Các bảng nghiệp vụ M1 (đơn vị, đối tác, dự án, hợp đồng…)
+// thêm từ việc 2 trở đi theo docs/40-dac-ta-M1-hop-dong.md.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
