@@ -32,6 +32,9 @@ export const PERMISSIONS = [
   'THANH_TOAN_DUYET', // M4-2: duyệt hoặc trả lại kỳ thanh toán (người lập không tự duyệt)
   'THANH_TOAN_CHOT', // M4-2: ghi giá trị được chấp nhận, chốt kỳ (ghi thu hồi tạm ứng, giữ lại thật vào sổ)
   'THANH_TOAN_HUY_CHOT', // M4-2: hủy chốt kỳ (quyền riêng, phải ghi lý do; hoàn lại sổ tạm ứng, giữ lại)
+  'DONG_TIEN_XEM', // M5 (docs/44 mục 4): xem nghĩa vụ hóa đơn, hóa đơn, thu chi, công nợ. Chỉ huy trưởng KHÔNG có.
+  'DONG_TIEN_SUA', // M5-1: lập, hủy hóa đơn; ghi thu chi; phân bổ
+  'NGHIA_VU_HOA_DON_MIEN', // M5-1, PL-10: ghi miễn (có lý do) hoặc bỏ miễn một nghĩa vụ lập hóa đơn
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -48,8 +51,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'THANH_TOAN_LAP', // M4 (docs/43 mục 4): phòng hợp đồng lập kỳ thanh toán. Vai trò "kỹ thuật thanh toán" riêng chưa có.
   ],
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
-  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT'],
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT'],
+  // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
+  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA'],
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN'],
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',
@@ -63,8 +67,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'NGHIEM_THU_GHI_NHAN_KY_NGOAI',
     'NGHIEM_THU_CAU_HINH_SUA',
     'THANH_TOAN_DUYET', // M4-2 (docs/43 mục 4): giám đốc dự án duyệt kỳ thanh toán
+    'DONG_TIEN_XEM', // M5 (docs/44 mục 4): giám đốc dự án, ban giám đốc xem
   ],
-  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU'],
+  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
   CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA'],

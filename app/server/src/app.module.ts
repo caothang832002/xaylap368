@@ -8,6 +8,8 @@ import { AttachmentsController } from './attachments/attachments.controller.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { BoqController } from './boq/boq.controller.js';
+import { CashController } from './cashflow/cash.controller.js';
+import { InvoicesController } from './cashflow/invoices.controller.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { ResponseInterceptor } from './common/response.interceptor.js';
 import { ContractsController } from './contracts/contracts.controller.js';
@@ -63,6 +65,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     PaymentsController,
     PaymentDossierController,
     PaymentWorkflowController,
+    InvoicesController,
+    CashController,
   ],
   providers: [
     InitialAdminBootstrap,

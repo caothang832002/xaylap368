@@ -58,6 +58,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   AcceptanceSignature: 'projectId',
   AcceptanceSetting: 'projectId',
   AcceptanceEvent: 'projectId',
+  InvoiceObligation: 'projectId',
+  Invoice: 'projectId',
+  CashEntry: 'projectId',
+  CashAllocation: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
