@@ -9,7 +9,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import { inProjectSet, projectsWith, type ProjectSet, type UserContext } from './user-context.js';
 
 /** Đối tượng có trường `marker` là dòng có đơn giá; các trường `fields` bị che với dòng giao thầu. */
-const PRICE_RULES = [{ marker: 'unitPrice', fields: ['unitPrice', 'amount'] }] as const;
+// M4: dòng kỳ thanh toán có thêm các số tiền suy ra từ đơn giá (giá trị dòng, lũy kế) — che cùng với đơn giá.
+const PRICE_RULES = [{ marker: 'unitPrice', fields: ['unitPrice', 'amount', 'lineValue', 'previousAmount', 'cumulativeAmount'] }] as const;
 
 export const HIDDEN_FLAG = 'daCheDonGia';
 

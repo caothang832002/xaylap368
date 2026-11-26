@@ -771,21 +771,76 @@ enum RegimeChoice {
 // Chỗ giữ cho M4, M5 (bản tối thiểu, chỉ phục vụ quy tắc của M1)
 // ---------------------------------------------------------------------------
 
-/// Kỳ thanh toán đã chốt (M4 sẽ mở rộng). M1 chỉ cần biết kỳ nào đã chốt để không sửa kỳ cũ (mục 4.3).
+/// M4 (docs/43 mục 2): trạng thái kỳ thanh toán. Việc M4-1 mới dùng NHAP; duyệt, gửi, chốt, hủy: việc M4-2.
+enum PaymentStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  DA_GUI
+  DUOC_CHAP_NHAN
+  DA_CHOT
+  HUY
+}
+
+/// Cách tính một dòng kỳ theo loại giá của phần hợp đồng (docs/43 mục 2):
+/// KHOI_LUONG — đơn giá cố định, đơn giá điều chỉnh, theo thời gian: khối lượng (công, ngày) × đơn giá;
+/// TY_LE — trọn gói: tỷ lệ hoàn thành lũy kế thay cho khối lượng chi tiết (PL-03, TC-PL-009).
+enum PaymentLineBasis {
+  KHOI_LUONG
+  TY_LE
+}
+
+/// Kỳ thanh toán. M1 chỉ cần biết kỳ nào đã chốt (lockedAt) để không sửa kỳ cũ (docs/40 mục 4.3).
+/// M4-1 (docs/43): thêm trạng thái, phiên bản hợp đồng áp dụng, dòng kỳ.
 model PaymentPeriod {
-  id         String    @id @default(uuid()) @db.Uuid
-  projectId  String    @db.Uuid
-  contractId String    @db.Uuid
-  periodNo   Int
-  fromDate   DateTime  @db.Date
-  toDate     DateTime  @db.Date
-  lockedAt   DateTime?
-  createdAt  DateTime  @default(now())
+  id                String        @id @default(uuid()) @db.Uuid
+  projectId         String        @db.Uuid
+  contractId        String        @db.Uuid
+  periodNo          Int
+  fromDate          DateTime      @db.Date
+  toDate            DateTime      @db.Date
+  lockedAt          DateTime?
+  createdAt         DateTime      @default(now())
+  status            PaymentStatus @default(NHAP)
+  /// Phiên bản hợp đồng áp dụng: phiên bản hiệu lực tại ngày cuối kỳ.
+  contractVersionId String?       @db.Uuid
+  note              String?
+  createdById       String?       @db.Uuid
+  updatedAt         DateTime      @default(now()) @updatedAt
 
   contract    Contract            @relation(fields: [contractId], references: [id])
   adjustments PendingAdjustment[]
+  lines       PaymentLine[]
 
   @@unique([contractId, periodNo])
+}
+
+/// Dòng kỳ thanh toán theo dòng BOQ (khóa dòng ổn định). Chỉ lưu phần KỲ NÀY; lũy kế kỳ trước tính từ các kỳ trước.
+/// Tiền là số nguyên đồng; thành tiền làm tròn theo từng dòng bằng quy tắc làm tròn của hợp đồng.
+model PaymentLine {
+  id            String           @id @default(uuid()) @db.Uuid
+  projectId     String           @db.Uuid
+  periodId      String           @db.Uuid
+  contractId    String           @db.Uuid
+  partId        String           @db.Uuid
+  boqLineKey    String           @db.Uuid
+  basis         PaymentLineBasis
+  /// Dòng của hợp đồng giao thầu: đơn giá, thành tiền bị che với người không được cấp (docs/40 mục 5).
+  isSubcontract Boolean
+  /// Đơn giá của phiên bản hợp đồng áp dụng cho kỳ.
+  unitPrice     BigInt
+  /// KHOI_LUONG: khối lượng kỳ này. TY_LE: 0.
+  quantity      Decimal          @default(0) @db.Decimal(20, 4)
+  /// TY_LE: tỷ lệ hoàn thành LŨY KẾ đến hết kỳ này, phần vạn (10000 = 100%). KHOI_LUONG: null.
+  percentBp     Int?
+  /// Thành tiền kỳ này (đồng).
+  amount        BigInt
+  sortOrder     Int              @default(0)
+
+  period PaymentPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+
+  @@unique([periodId, boqLineKey])
+  @@index([contractId, boqLineKey])
 }
 
 /// Ghi nhận cần điều chỉnh ở kỳ sau khi phụ lục ký lùi ngày ảnh hưởng kỳ đã chốt (mục 4.3, M4 xử lý).

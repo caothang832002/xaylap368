@@ -44,3 +44,12 @@ Danh sách kỳ theo hợp đồng; lập kỳ (bảng khối lượng, tổng h
 
 ## 7. Chia việc
 M4-1 kỳ thanh toán, dòng kỳ theo loại giá, lũy kế · M4-2 tổng hợp, trừ tạm ứng và giữ lại thật, trần, chốt và hủy chốt · M4-3 bộ hồ sơ theo cấu hình, xuất Excel và bản in, kỳ thầu phụ · M4-4 màn hình.
+
+## 8. Ghi chú triển khai M4-1 (quyết định của phiên tự động, 27/11/2026)
+- **Dòng kỳ chỉ lưu phần kỳ này**; lũy kế kỳ trước tính từ các kỳ trước (không tính kỳ đã hủy). Vì vậy chỉ sửa, xóa được kỳ mới nhất của hợp đồng.
+- **Loại giá → cách tính**: `TRON_GOI` nhập tỷ lệ hoàn thành lũy kế (phần vạn), không nhận khối lượng chi tiết (PL-03, TC-PL-009); `DON_GIA_CO_DINH`, `DON_GIA_DIEU_CHINH`, `THEO_THOI_GIAN` nhập khối lượng (công, ngày) kỳ này. "Mốc hoàn thành" của phần trọn gói hiện nhập bằng tỷ lệ; danh mục mốc đặt tên chưa làm.
+- **Làm tròn** theo quy tắc ghi trong hợp đồng: dòng theo khối lượng làm tròn thành tiền kỳ này theo từng dòng; dòng trọn gói làm tròn một lần trên giá trị lũy kế rồi trừ phần đã tính, nên ở 100% tổng các kỳ đúng bằng giá trị dòng.
+- **Giới hạn theo nghiệm thu**: lũy kế thanh toán của dòng theo khối lượng không vượt lũy kế đã nghiệm thu đến ngày cuối kỳ (biên bản chính thức đã ký, đạt hoặc đạt có điều kiện): từ chối lưu. Đây là quy tắc nghiệp vụ của đặc tả, không phải quy tắc pháp lý `CHAN`. Dòng trọn gói không ràng theo khối lượng nghiệm thu.
+- **Phiên bản hợp đồng áp dụng**: phiên bản hiệu lực tại ngày cuối kỳ; đơn giá kỳ này lấy theo phiên bản đó, các kỳ trước giữ số đã tính.
+- **Quyền**: `THANH_TOAN_LAP` cấp cho phòng hợp đồng. Kỳ của hợp đồng giao thầu: đơn giá, thành tiền, số tổng bị che với người không có quyền xem đơn giá giao thầu.
+
