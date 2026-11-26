@@ -1,6 +1,7 @@
 // M3-1 (docs/42 mục 2, 3; PL-15 chưa đối chiếu bản gốc): nghiệm thu — yêu cầu nghiệm thu, biên bản (lập và sửa khi còn
 // nháp), dòng khối lượng theo dòng BOQ, kéo khối lượng từ nhật ký đã xác nhận chưa nghiệm thu, cảnh báo lũy kế.
-// Luồng ký, vai trò ký bắt buộc, nghiệm thu lại, phiên bản biên bản đã ký: việc M3-2. Màn hình: việc M3-3.
+// Luồng ký, vai trò ký bắt buộc, nghiệm thu lại, phiên bản biên bản đã ký: acceptance-signing.controller.ts (việc M3-2).
+// Màn hình: việc M3-3.
 // Mọi truy vấn đi qua lớp lọc phạm vi dự án dùng chung. Biên bản và gợi ý KHÔNG chứa đơn giá.
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -12,11 +13,11 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { today } from '../contracts/versioning.js';
 import { confirmedQuantities, contractQuantities } from '../diary/diary-queries.js';
-import type { LineQuantity } from '../diary/diary-progress.js';
 import { AcceptanceConclusion, AcceptanceStatus, AcceptanceType } from '../generated/prisma/enums.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
-import { checkAcceptanceLines, countsAsAccepted, isInProgress, suggestionRows } from './acceptance-calc.js';
+import { countsAsAccepted, isInProgress, suggestionRows } from './acceptance-calc.js';
+import { RECORD_DETAIL, recordOr404, recordQuantities, recordView } from './acceptance-queries.js';
 
 const zText = z.string().trim().min(1);
 const zOptionalText = z.string().trim().nullable().optional();
@@ -51,7 +52,7 @@ const recordFields = {
   hangMucId: zUuid.nullable().optional(),
   viTri: zOptionalText,
   canCu: z
-    .object({ banVe: zOptionalText, tieuChuan: zOptionalText, thiNghiem: zOptionalText, chungChiVatLieu: zOptionalText, nhatKyIds: z.array(zUuid).max(200).default([]) })
+    .object({ banVe: zOptionalText, tieuChuan: zOptionalText, thiNghiem: zOptionalText, chungChiVatLieu: zOptionalText, nhatKyIds: z.array(zUuid).max(200).default([]), bienBanNoiBoId: zUuid.nullable().optional() })
     .default({ nhatKyIds: [] }),
   ketLuan: z.enum(Object.values(AcceptanceConclusion) as [AcceptanceConclusion, ...AcceptanceConclusion[]]).nullable().optional(),
   tonTai: zOptionalText,
@@ -62,27 +63,9 @@ const CreateRecordInput = z.object({ hopDongId: zUuid, ...recordFields });
 const UpdateRecordInput = z.object(recordFields);
 type RecordContent = z.infer<typeof UpdateRecordInput>;
 
-const RECORD_DETAIL = { lines: { orderBy: { sortOrder: 'asc' } } } as const;
-const scaled = (quantity: { toFixed(digits: number): string }) => parseQuantity(quantity.toFixed(4)) ?? 0n;
-
 /** Hôm nay theo giờ Việt Nam (UTC+7), dạng ngày 00:00 UTC để so với cột DATE. */
 function todayVietnam(): Date {
   return new Date(`${new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)}T00:00:00.000Z`);
-}
-
-/** Khối lượng theo dòng BOQ của các biên bản của hợp đồng thỏa điều kiện `pick`, đến hết ngày `at`. */
-async function recordQuantities(
-  scoped: ScopedPrisma,
-  contractId: string,
-  at: Date | null,
-  pick: (record: { status: AcceptanceStatus; conclusion: AcceptanceConclusion | null; type: AcceptanceType }) => boolean,
-  excludeRecordId?: string,
-): Promise<LineQuantity[]> {
-  const records = await scoped.acceptanceRecord.findMany({
-    where: { contractId, ...(at ? { date: { lte: at } } : {}), ...(excludeRecordId ? { id: { not: excludeRecordId } } : {}) },
-    select: { status: true, conclusion: true, type: true, lines: { select: { boqLineKey: true, quantity: true } } },
-  });
-  return records.filter(pick).flatMap((r) => r.lines.map((l) => ({ lineKey: l.boqLineKey, quantity: scaled(l.quantity) })));
 }
 
 @Controller()
@@ -155,7 +138,8 @@ export class AcceptanceController {
       quantities.lines,
       await confirmedQuantities(scoped, contract.id, at),
       await recordQuantities(scoped, contract.id, at, countsAsAccepted),
-      await recordQuantities(scoped, contract.id, null, isInProgress),
+      // Bản sửa đang làm dở của biên bản đã ký không "giữ chỗ" thêm lần nữa (bản đã ký trước vẫn đang được tính).
+      await recordQuantities(scoped, contract.id, null, (r) => isInProgress(r) && !r.previousVersionId),
     );
     const info = new Map(quantities.lines.map((l) => [l.lineKey, l]));
     return {
@@ -207,13 +191,13 @@ export class AcceptanceController {
       await writeAudit(tx, { entityType: 'AcceptanceRecord', entityId: created.id, action: 'TAO', projectId, userId: me.userId, after: created });
       return created;
     });
-    return this.recordView(scoped, record);
+    return recordView(scoped, record);
   }
 
   @Get('nghiem-thu/bien-ban/:id')
   async getRecord(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
-    return this.recordView(scoped, await this.recordOr404(scoped, id));
+    return recordView(scoped, await recordOr404(scoped, id));
   }
 
   /** Sửa biên bản khi còn NHAP (chỉ người lập). Thay toàn bộ nội dung. Biên bản đã trình ký, đã ký không sửa đè (M3-2). */
@@ -222,14 +206,14 @@ export class AcceptanceController {
     const scoped = this.prisma.forUser(me);
     const before = await this.ownDraft(scoped, me, id);
     const input = parseInput(UpdateRecordInput, body);
-    await this.assertContent(scoped, before.projectId, before.contractId, input, id);
+    await this.assertContent(scoped, before.projectId, before.contractId, input, before);
     const record = await scoped.$transaction(async (tx) => {
       await tx.acceptanceLine.deleteMany({ where: { recordId: id } });
       const after = await tx.acceptanceRecord.update({ where: { id }, data: { ...this.headerData(input), lines: this.linesData(before.projectId, input) }, include: RECORD_DETAIL });
       await writeAudit(tx, { entityType: 'AcceptanceRecord', entityId: id, action: 'SUA', projectId: before.projectId, userId: me.userId, before, after });
       return after;
     });
-    return this.recordView(scoped, record);
+    return recordView(scoped, record);
   }
 
   @Delete('nghiem-thu/bien-ban/:id')
@@ -261,14 +245,8 @@ export class AcceptanceController {
     if (!node || node.projectId !== projectId) throw new BadRequestException('Hạng mục không thuộc dự án này.');
   }
 
-  private async recordOr404(scoped: ScopedPrisma, id: string) {
-    const record = zUuid.safeParse(id).success ? await scoped.acceptanceRecord.findUnique({ where: { id }, include: RECORD_DETAIL }) : null;
-    if (!record) throw new NotFoundException('Không tìm thấy biên bản nghiệm thu.');
-    return record;
-  }
-
   private async ownDraft(scoped: ScopedPrisma, me: UserContext, id: string) {
-    const record = await this.recordOr404(scoped, id);
+    const record = await recordOr404(scoped, id);
     requirePermission(me, 'NGHIEM_THU_LAP', record.projectId);
     if (record.authorId !== me.userId) throw new ForbiddenException('Chỉ người lập được sửa biên bản nghiệm thu của mình.');
     if (record.status !== 'NHAP') throw new ConflictException('Biên bản không còn ở trạng thái nháp nên không sửa đè được.');
@@ -276,11 +254,21 @@ export class AcceptanceController {
   }
 
   /** Kiểm tra các tham chiếu và ràng buộc nội dung của biên bản. */
-  private async assertContent(scoped: ScopedPrisma, projectId: string, contractId: string, input: RecordContent, recordId: string | null): Promise<void> {
+  private async assertContent(scoped: ScopedPrisma, projectId: string, contractId: string, input: RecordContent, existing: { id: string; number: string; previousVersionId: string | null } | null): Promise<void> {
     if (input.ngay > todayVietnam()) throw new BadRequestException('Không lập biên bản nghiệm thu cho ngày chưa đến.');
     await this.assertWbs(scoped, projectId, input.hangMucId);
-    const sameNumber = await scoped.acceptanceRecord.findFirst({ where: { contractId, number: input.so, ...(recordId ? { id: { not: recordId } } : {}) }, select: { id: true } });
-    if (sameNumber) throw new ConflictException({ message: `Hợp đồng này đã có biên bản nghiệm thu số "${input.so}".`, bienBanDaCoId: sameNumber.id });
+    if (existing?.previousVersionId) {
+      // Bản sửa của biên bản đã ký (M3-2) giữ nguyên số biên bản; các phiên bản phân biệt bằng số phiên bản.
+      if (input.so !== existing.number) throw new BadRequestException('Phiên bản mới của biên bản đã ký phải giữ nguyên số biên bản.');
+    } else {
+      const sameNumber = await scoped.acceptanceRecord.findFirst({ where: { contractId, number: input.so, ...(existing ? { id: { not: existing.id } } : {}) }, select: { id: true } });
+      if (sameNumber) throw new ConflictException({ message: `Hợp đồng này đã có biên bản nghiệm thu số "${input.so}".`, bienBanDaCoId: sameNumber.id });
+    }
+    if (input.canCu.bienBanNoiBoId) {
+      if (input.loai === 'NOI_BO') throw new BadRequestException('Biên bản nghiệm thu nội bộ không lấy biên bản nội bộ khác làm căn cứ.');
+      const internal = await scoped.acceptanceRecord.findUnique({ where: { id: input.canCu.bienBanNoiBoId }, select: { contractId: true, type: true } });
+      if (!internal || internal.contractId !== contractId || internal.type !== 'NOI_BO') throw new BadRequestException('Biên bản làm căn cứ phải là biên bản nghiệm thu nội bộ của hợp đồng này.');
+    }
     if (input.yeuCauId) {
       const request = await scoped.acceptanceRequest.findUnique({ where: { id: input.yeuCauId }, select: { projectId: true, contractId: true, cancelledAt: true } });
       if (!request || request.projectId !== projectId || request.contractId !== contractId) throw new BadRequestException('Yêu cầu nghiệm thu không thuộc hợp đồng của biên bản.');
@@ -313,6 +301,7 @@ export class AcceptanceController {
       basisTests: input.canCu.thiNghiem || null,
       basisMaterialCerts: input.canCu.chungChiVatLieu || null,
       diaryIds: [...new Set(input.canCu.nhatKyIds)],
+      internalRecordId: input.canCu.bienBanNoiBoId ?? null,
       conclusion: input.ketLuan ?? null,
       defects: input.tonTai || null,
       defectsDueDate: input.hanSuaTonTai ?? null,
@@ -321,38 +310,5 @@ export class AcceptanceController {
 
   private linesData(projectId: string, input: RecordContent) {
     return { create: input.dong.map((l, i) => ({ projectId, boqLineKey: l.dongBoqKey, quantity: l.khoiLuong, note: l.ghiChu || null, sortOrder: i })) };
-  }
-
-  /**
-   * Biên bản kèm thông tin dòng BOQ (mã, nội dung, đơn vị — không có đơn giá) và cảnh báo lũy kế (không chặn):
-   * vượt lũy kế nhật ký đã xác nhận; vượt khối lượng hợp đồng thì đánh dấu "chờ phát sinh".
-   */
-  private async recordView(scoped: ScopedPrisma, record: Awaited<ReturnType<AcceptanceController['recordOr404']>>) {
-    const quantities = await contractQuantities(scoped, record.contractId, record.date);
-    const mine = record.lines.map((l) => ({ lineKey: l.boqLineKey, quantity: scaled(l.quantity) }));
-    const checks = checkAcceptanceLines(
-      quantities.lines,
-      await confirmedQuantities(scoped, record.contractId, record.date),
-      await recordQuantities(scoped, record.contractId, record.date, countsAsAccepted, record.id),
-      mine,
-    );
-    const checkOf = new Map(checks.map((c) => [c.lineKey, c]));
-    const info = new Map(quantities.lines.map((l) => [l.lineKey, l]));
-    return {
-      ...record,
-      lines: record.lines.map((l) => ({
-        ...l,
-        maHieu: info.get(l.boqLineKey)?.code ?? null,
-        noiDung: info.get(l.boqLineKey)?.description ?? null,
-        donVi: info.get(l.boqLineKey)?.unit ?? null,
-        khoiLuongHopDong: info.has(l.boqLineKey) ? formatQuantity(info.get(l.boqLineKey)!.quantity) : null,
-        luyKeNghiemThu: formatQuantity(checkOf.get(l.boqLineKey)?.cumulative ?? 0n),
-        vuotNhatKy: checkOf.get(l.boqLineKey)?.overDiary ?? false,
-        choPhatSinh: checkOf.get(l.boqLineKey)?.pendingVariation ?? false,
-      })),
-      // Biên bản được tính vào lũy kế nghiệm thu khi đã ký và đạt (khối lượng không đạt không tính).
-      tinhVaoLuyKe: countsAsAccepted(record),
-      canhBao: checks.flatMap((c) => c.warnings),
-    };
   }
 }
