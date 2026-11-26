@@ -946,15 +946,24 @@ model SiteDiary {
   generalNote      String?
   syncKey          String      @unique
   submittedAt      DateTime?
+  /// Lần gửi xác nhận thứ mấy; xác nhận của lần gửi trước (đã bị từ chối) không tính cho lần sau.
+  round            Int         @default(0)
+  confirmedAt      DateTime?
+  /// Đính chính: bản này thay cho nhật ký đã xác nhận nào (bản cũ giữ nguyên, không sửa đè).
+  correctsDiaryId  String?     @db.Uuid
+  correctionReason String?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
-  workLines SiteDiaryWorkLine[]
-  resources SiteDiaryResource[]
-  materials SiteDiaryMaterial[]
+  workLines     SiteDiaryWorkLine[]
+  resources     SiteDiaryResource[]
+  materials     SiteDiaryMaterial[]
+  incidents     SiteDiaryIncident[]
+  confirmations SiteDiaryConfirmation[]
 
   @@index([projectId, date])
   @@index([authorId, date])
+  @@index([correctsDiaryId])
 }
 
 /// Dòng công việc trong ngày. boqLineKey là khóa ổn định của dòng BOQ qua các phiên bản (BoqLine.lineKey).
@@ -1019,6 +1028,8 @@ model SiteDiaryTemplate {
   id             String   @id @default(uuid()) @db.Uuid
   projectId      String   @unique @db.Uuid
   requiredFields String[]
+  /// Các vai trò phải xác nhận thì nhật ký mới thành DA_XAC_NHAN (cấu hình theo dự án).
+  requiredConfirmRoles DiaryConfirmRole[] @default([CHI_HUY_TRUONG])
   /// Văn bản thống nhất hình thức nhật ký giữa chủ đầu tư và nhà thầu (nếu có).
   basis          String?
   updatedById    String?  @db.Uuid
@@ -1042,4 +1053,92 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([projectId])
+}
+
+// ---------------------------------------------------------------------------
+// M2-2 (docs/41): xác nhận, sự việc, lệnh dừng thi công (PL-08)
+// ---------------------------------------------------------------------------
+
+enum DiaryConfirmRole {
+  CHI_HUY_TRUONG
+  TU_VAN_GIAM_SAT
+  CHU_DAU_TU
+}
+
+enum DiaryDecision {
+  XAC_NHAN
+  TU_CHOI
+}
+
+/// Mỗi lần xác nhận hoặc từ chối của một người, theo lần gửi (round). Không sửa, không xóa.
+model SiteDiaryConfirmation {
+  id        String           @id @default(uuid()) @db.Uuid
+  projectId String           @db.Uuid
+  diaryId   String           @db.Uuid
+  round     Int
+  userId    String           @db.Uuid
+  role      DiaryConfirmRole
+  decision  DiaryDecision
+  comment   String?
+  at        DateTime         @default(now())
+
+  diary SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
+
+  @@index([diaryId])
+}
+
+enum IncidentType {
+  AN_TOAN
+  CHAT_LUONG
+  DUNG_THI_CONG
+  THAY_DOI_THIET_KE
+  KIEN_NGHI
+  Y_KIEN_GIAM_SAT
+}
+
+enum IncidentSeverity {
+  NHE
+  TRUNG_BINH
+  NANG
+}
+
+/// Sự việc trong ngày ghi trong nhật ký.
+model SiteDiaryIncident {
+  id             String           @id @default(uuid()) @db.Uuid
+  projectId      String           @db.Uuid
+  diaryId        String           @db.Uuid
+  type           IncidentType
+  severity       IncidentSeverity
+  description    String
+  peopleInvolved String?
+  wbsNodeId      String?          @db.Uuid
+  sortOrder      Int              @default(0)
+
+  diary SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
+
+  @@index([diaryId])
+}
+
+enum StopOrderStatus {
+  DANG_DUNG
+  DA_CHO_THI_CONG_LAI
+}
+
+/// PL-08: lệnh dừng thi công. wbsNodeId trống = dừng toàn dự án. Cho thi công lại cần điều kiện đã ghi và
+/// chứng cứ điều kiện đã đáp ứng. diaryId: nhật ký có sự việc an toàn mức nặng sinh ra lệnh này (nếu có).
+model StopWorkOrder {
+  id               String          @id @default(uuid()) @db.Uuid
+  projectId        String          @db.Uuid
+  wbsNodeId        String?         @db.Uuid
+  diaryId          String?         @db.Uuid
+  reason           String
+  resumeConditions String?
+  status           StopOrderStatus @default(DANG_DUNG)
+  issuedById       String?         @db.Uuid
+  issuedAt         DateTime        @default(now())
+  resumeEvidence   String?
+  resumedById      String?         @db.Uuid
+  resumedAt        DateTime?
+
+  @@index([projectId, status])
 }

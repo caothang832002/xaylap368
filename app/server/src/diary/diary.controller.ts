@@ -1,5 +1,5 @@
-// M2, PL-01 (docs/41): nhật ký thi công — dữ liệu, API và mẫu trường bắt buộc theo dự án (việc M2-1).
-// Xác nhận, đính chính, sự việc, lệnh dừng, lũy kế khối lượng làm ở việc M2-2.
+// M2, PL-01 (docs/41): nhật ký thi công — dữ liệu, API và mẫu trường bắt buộc theo dự án (việc M2-1);
+// xác nhận, từ chối, đính chính, sự việc, lũy kế khối lượng (việc M2-2). Lệnh dừng thi công (PL-08): stop-orders.controller.ts.
 // Mọi truy vấn đi qua lớp lọc phạm vi dự án dùng chung; nhật ký không chứa đơn giá.
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -8,10 +8,14 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
-import { DiaryShift, DiaryStatus } from '../generated/prisma/enums.js';
+import { getContractOr404 } from '../contracts/contracts.controller.js';
+import { today } from '../contracts/versioning.js';
+import { DiaryConfirmRole, DiaryShift, DiaryStatus, IncidentSeverity, IncidentType } from '../generated/prisma/enums.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { parseChainage } from '../wbs/chainage.js';
+import { CONFIRM_ROLE_LABELS, CONFIRM_ROLE_OF_SYSTEM_ROLE, cumulativeRows, DEFAULT_CONFIRM_ROLES, requiresStopOrder, statusAfterDecisions, type ConfirmRole } from './diary-progress.js';
+import { confirmedQuantities, contractQuantities, DIARY_DETAIL, diaryWarnings, projectTemplate } from './diary-queries.js';
 import { DEFAULT_REQUIRED_FIELDS, DIARY_FIELDS, DIARY_TEMPLATE_STATUS, isDiaryField, missingRequiredFields } from './diary-template.js';
 
 /** Khối lượng, số lượng: chuỗi thập phân (không nhận số thực), không âm, lưu Decimal 4 chữ số lẻ như BOQ. */
@@ -62,6 +66,15 @@ const ResourceInput = z.object({
 
 const MaterialInput = z.object({ ten: zText, soLuong: zQuantity, donVi: zOptionalText, lo: zOptionalText });
 
+/** Sự việc trong ngày. Sự việc an toàn mức nặng sinh lệnh dừng thi công khi gửi nhật ký (PL-08). */
+const IncidentInput = z.object({
+  loai: z.enum(Object.values(IncidentType) as [IncidentType, ...IncidentType[]]),
+  mucDo: z.enum(Object.values(IncidentSeverity) as [IncidentSeverity, ...IncidentSeverity[]]),
+  moTa: zText,
+  nguoiLienQuan: zOptionalText,
+  hangMucId: zUuid.nullable().optional(),
+});
+
 const contentFields = {
   hopDongId: zUuid.nullable().optional(),
   thoiTiet: z.object({ sang: zOptionalText, chieu: zOptionalText, dem: zOptionalText }).optional(),
@@ -70,6 +83,7 @@ const contentFields = {
   nhanLuc: z.array(ResourceInput).max(200).default([]),
   thietBi: z.array(ResourceInput).max(200).default([]),
   vatTu: z.array(MaterialInput).max(200).default([]),
+  suViec: z.array(IncidentInput).max(100).default([]),
 };
 
 const CreateInput = z.object({
@@ -81,17 +95,19 @@ const CreateInput = z.object({
 });
 const UpdateInput = z.object(contentFields);
 type Content = z.infer<typeof UpdateInput>;
+const CorrectionInput = z.object({ khoaDongBo: z.string().min(8).max(100), lyDo: z.string().trim().min(1, 'Cần ghi lý do đính chính.'), ...contentFields });
+const ConfirmInput = z.object({ yKien: zOptionalText });
+const RejectInput = z.object({ yKien: z.string().trim().min(1, 'Từ chối thì cần ghi ý kiến để người lập sửa.') });
 
 const TemplateInput = z.object({
   truongBatBuoc: z.array(z.string().refine(isDiaryField, 'Trường không có trong danh sách trường của nhật ký.')),
   canCu: zOptionalText,
+  /** Các vai trò phải xác nhận thì nhật ký mới thành đã xác nhận; bỏ trống = giữ như đang có. */
+  vaiTroXacNhan: z.array(z.enum(Object.values(DiaryConfirmRole) as [DiaryConfirmRole, ...DiaryConfirmRole[]])).min(1).optional(),
 });
 
-const DETAIL = {
-  workLines: { orderBy: { sortOrder: 'asc' } },
-  resources: { orderBy: { sortOrder: 'asc' } },
-  materials: { orderBy: { sortOrder: 'asc' } },
-} as const;
+const DETAIL = DIARY_DETAIL;
+type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 
 /** Hôm nay theo giờ Việt Nam (UTC+7), dạng ngày 00:00 UTC để so với cột DATE. */
 function todayVietnam(): Date {
@@ -121,7 +137,12 @@ export class DiaryController {
     const requiredFields = [...new Set(input.truongBatBuoc)];
     return scoped.$transaction(async (tx) => {
       const before = await tx.siteDiaryTemplate.findUnique({ where: { projectId } });
-      const data = { requiredFields, basis: input.canCu ?? null, updatedById: me.userId };
+      const data = {
+        requiredFields,
+        basis: input.canCu ?? null,
+        updatedById: me.userId,
+        ...(input.vaiTroXacNhan ? { requiredConfirmRoles: [...new Set(input.vaiTroXacNhan)] } : {}),
+      };
       const after = before
         ? await tx.siteDiaryTemplate.update({ where: { projectId }, data })
         : await tx.siteDiaryTemplate.create({ data: { ...data, projectId } });
@@ -202,23 +223,34 @@ export class DiaryController {
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
     const diary = await this.diaryOr404(scoped, me, id);
-    const template = await scoped.siteDiaryTemplate.findUnique({ where: { projectId: diary.projectId } });
+    const template = await projectTemplate(scoped, diary.projectId);
     const author = await this.prisma.user.findUnique({ where: { id: diary.authorId }, select: { fullName: true } });
-    return { ...diary, nguoiLap: author?.fullName ?? null, thieuTruongBatBuoc: missingRequiredFields(template?.requiredFields ?? DEFAULT_REQUIRED_FIELDS, diary) };
+    // Bản đính chính của nhật ký này (nếu có): bản cũ vẫn giữ nguyên, chỉ thêm đường dẫn sang bản mới.
+    const corrections = await scoped.siteDiary.findMany({ where: { correctsDiaryId: id, status: { not: 'NHAP' } }, select: { id: true, status: true, correctionReason: true } });
+    const confirmedRoles = new Set(diary.confirmations.filter((c) => c.round === diary.round && c.decision === 'XAC_NHAN').map((c) => c.role));
+    return {
+      ...diary,
+      nguoiLap: author?.fullName ?? null,
+      thieuTruongBatBuoc: missingRequiredFields(template.requiredFields, diary),
+      conThieuXacNhan: diary.status === 'CHO_XAC_NHAN' ? template.confirmRoles.filter((r) => !confirmedRoles.has(r)) : [],
+      dinhChinhBoi: corrections,
+      canhBao: await diaryWarnings(scoped, diary),
+    };
   }
 
-  /** Sửa nháp: chỉ người lập, chỉ khi còn ở trạng thái NHAP. Thay toàn bộ nội dung. */
+  /** Sửa nháp: chỉ người lập, khi còn NHAP hoặc bị TU_CHOI (sửa xong trở lại NHAP, gửi lại). Thay toàn bộ nội dung. */
   @Put('nhat-ky/:id')
   async update(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
-    const before = await this.ownDraft(scoped, me, id);
+    const before = await this.ownEditable(scoped, me, id);
     const input = parseInput(UpdateInput, body);
     const children = await this.childrenData(scoped, before.projectId, input);
     return scoped.$transaction(async (tx) => {
       await tx.siteDiaryWorkLine.deleteMany({ where: { diaryId: id } });
       await tx.siteDiaryResource.deleteMany({ where: { diaryId: id } });
       await tx.siteDiaryMaterial.deleteMany({ where: { diaryId: id } });
-      const after = await tx.siteDiary.update({ where: { id }, data: { ...this.headerData(input), ...children }, include: DETAIL });
+      await tx.siteDiaryIncident.deleteMany({ where: { diaryId: id } });
+      const after = await tx.siteDiary.update({ where: { id }, data: { status: 'NHAP', ...this.headerData(input), ...children }, include: DETAIL });
       await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: 'SUA', projectId: before.projectId, userId: me.userId, before, after });
       return after;
     });
@@ -227,7 +259,9 @@ export class DiaryController {
   @Delete('nhat-ky/:id')
   async remove(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
-    const before = await this.ownDraft(scoped, me, id);
+    const before = await this.ownEditable(scoped, me, id);
+    // Nhật ký đã từng gửi thì có lịch sử xác nhận, từ chối: không xóa.
+    if (before.status !== 'NHAP' || before.round > 0) throw new ConflictException('Nhật ký đã gửi xác nhận nên không xóa được.');
     return scoped.$transaction(async (tx) => {
       await tx.siteDiary.delete({ where: { id } });
       await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: 'XOA_NHAP', projectId: before.projectId, userId: me.userId, before });
@@ -235,28 +269,133 @@ export class DiaryController {
     });
   }
 
-  /** PL-01: gửi xác nhận. Thiếu trường bắt buộc theo mẫu của dự án thì không gửi được. */
+  /** PL-01: gửi xác nhận. Thiếu trường bắt buộc theo mẫu của dự án thì không gửi được. Cảnh báo lũy kế không chặn. */
   @Post('nhat-ky/:id/gui-xac-nhan')
   async submit(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
-    const before = await this.ownDraft(scoped, me, id);
-    const template = await scoped.siteDiaryTemplate.findUnique({ where: { projectId: before.projectId } });
-    const missing = missingRequiredFields(template?.requiredFields ?? DEFAULT_REQUIRED_FIELDS, before);
-    if (missing.length) {
-      throw new BadRequestException({ message: 'Nhật ký còn thiếu trường bắt buộc theo mẫu của dự án (PL-01), chưa gửi xác nhận được.', chiTiet: missing });
-    }
-    return scoped.$transaction(async (tx) => {
-      const after = await tx.siteDiary.update({ where: { id }, data: { status: 'CHO_XAC_NHAN', submittedAt: new Date() }, include: DETAIL });
-      await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: 'GUI_XAC_NHAN', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: after.status } });
-      return after;
+    const before = await this.ownEditable(scoped, me, id);
+    const template = await projectTemplate(scoped, before.projectId);
+    this.assertComplete(template.requiredFields, before);
+    const result = await scoped.$transaction(async (tx) => {
+      const after = await tx.siteDiary.update({ where: { id }, data: { status: 'CHO_XAC_NHAN', submittedAt: new Date(), round: { increment: 1 } }, include: DETAIL });
+      const lenhDungMoi = await this.issueStopOrders(tx, after, me);
+      await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: 'GUI_XAC_NHAN', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: after.status, round: after.round } });
+      return { ...after, lenhDungMoi };
     });
+    return { ...result, canhBao: await diaryWarnings(scoped, result) };
+  }
+
+  // ------------------------------------------------------------ Xác nhận, từ chối (việc M2-2)
+
+  @Post('nhat-ky/:id/xac-nhan')
+  confirm(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.decide(me, id, 'XAC_NHAN', parseInput(ConfirmInput, body ?? {}).yKien ?? null);
+  }
+
+  @Post('nhat-ky/:id/tu-choi')
+  reject(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.decide(me, id, 'TU_CHOI', parseInput(RejectInput, body).yKien);
+  }
+
+  private async decide(me: UserContext, id: string, decision: 'XAC_NHAN' | 'TU_CHOI', comment: string | null) {
+    const scoped = this.prisma.forUser(me);
+    const diary = await this.diaryOr404(scoped, me, id);
+    requirePermission(me, 'NHAT_KY_XAC_NHAN', diary.projectId);
+    // IAM-02: người lập không tự xác nhận nhật ký của mình.
+    if (diary.authorId === me.userId) throw new ForbiddenException('Người lập không được tự xác nhận nhật ký của mình (IAM-02).');
+    if (diary.status !== 'CHO_XAC_NHAN') throw new ConflictException('Nhật ký không ở trạng thái chờ xác nhận.');
+    const role = me.roles
+      .filter((r) => r.projectId === null || r.projectId === diary.projectId)
+      .map((r) => CONFIRM_ROLE_OF_SYSTEM_ROLE[r.role])
+      .find((r): r is ConfirmRole => Boolean(r));
+    if (!role) throw new ForbiddenException('Vai trò của bạn không thuộc diện xác nhận nhật ký thi công.');
+    const current = diary.confirmations.filter((c) => c.round === diary.round);
+    if (current.some((c) => c.role === role)) throw new ConflictException(`Lần gửi này đã có ý kiến của ${CONFIRM_ROLE_LABELS[role]}.`);
+    const template = await projectTemplate(scoped, diary.projectId);
+    const status = statusAfterDecisions(template.confirmRoles, [...current, { role, decision }]);
+    const after = await scoped.$transaction(async (tx) => {
+      await tx.siteDiaryConfirmation.create({ data: { projectId: diary.projectId, diaryId: id, round: diary.round, userId: me.userId, role, decision, comment } });
+      const updated = await tx.siteDiary.update({ where: { id }, data: { status, confirmedAt: status === 'DA_XAC_NHAN' ? new Date() : null }, include: DETAIL });
+      await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: decision, projectId: diary.projectId, userId: me.userId, before: { status: diary.status }, after: { status, vaiTro: role, yKien: comment } });
+      return updated;
+    });
+    return { ...after, canhBao: await diaryWarnings(scoped, after) };
+  }
+
+  // ------------------------------------------------------------ Đính chính (việc M2-2)
+
+  /**
+   * Đính chính nhật ký ĐÃ XÁC NHẬN: không sửa đè. Tạo nhật ký mới trỏ về bản cũ, có lý do, ở trạng thái chờ xác nhận
+   * (phải xác nhận lại). Bản cũ giữ nguyên; khi bản mới được xác nhận thì lũy kế tính theo bản mới.
+   */
+  @Post('nhat-ky/:id/dinh-chinh')
+  async correct(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const original = await this.diaryOr404(scoped, me, id);
+    requirePermission(me, 'NHAT_KY_LAP', original.projectId);
+    if (original.authorId !== me.userId) throw new ForbiddenException('Chỉ người lập được đính chính nhật ký của mình.');
+    const input = parseInput(CorrectionInput, body);
+    const resent = await this.findBySyncKey(scoped, me, original.projectId, input.khoaDongBo);
+    if (resent) return resent;
+    if (original.status !== 'DA_XAC_NHAN') throw new ConflictException('Chỉ đính chính nhật ký đã xác nhận. Nhật ký chưa xác nhận thì sửa trực tiếp.');
+    const existing = await scoped.siteDiary.findFirst({ where: { correctsDiaryId: id }, select: { id: true } });
+    if (existing) throw new ConflictException({ message: 'Nhật ký này đã có bản đính chính. Hãy sửa hoặc đính chính bản mới nhất.', banDinhChinhId: existing.id });
+    const template = await projectTemplate(scoped, original.projectId);
+    const children = await this.childrenData(scoped, original.projectId, input);
+    const result = await scoped.$transaction(async (tx) => {
+      const created = await tx.siteDiary.create({
+        data: {
+          projectId: original.projectId, date: original.date, shift: original.shift, authorId: me.userId, syncKey: input.khoaDongBo,
+          correctsDiaryId: id, correctionReason: input.lyDo, status: 'CHO_XAC_NHAN', submittedAt: new Date(), round: 1,
+          ...this.headerData(input), ...children,
+        },
+        include: DETAIL,
+      });
+      this.assertComplete(template.requiredFields, created);
+      const lenhDungMoi = await this.issueStopOrders(tx, created, me);
+      await writeAudit(tx, { entityType: 'SiteDiary', entityId: created.id, action: 'DINH_CHINH', projectId: original.projectId, userId: me.userId, before: original, after: created });
+      await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: 'CO_BAN_DINH_CHINH', projectId: original.projectId, userId: me.userId, after: { banDinhChinhId: created.id, lyDo: input.lyDo } });
+      return { ...created, lenhDungMoi, daCo: false };
+    });
+    return { ...result, canhBao: await diaryWarnings(scoped, result) };
+  }
+
+  // ------------------------------------------------------------ Lũy kế khối lượng (việc M2-2)
+
+  /** Lũy kế khối lượng theo dòng BOQ từ nhật ký đã xác nhận, so với khối lượng hợp đồng hiệu lực tại ngày tra. Không có đơn giá. */
+  @Get('hop-dong/:id/nhat-ky/luy-ke')
+  async cumulative(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('denNgay') until?: string) {
+    const scoped = this.prisma.forUser(me);
+    const contract = await getContractOr404(scoped, id);
+    const at = until ? parseInput(zDate, until) : today();
+    const quantities = await contractQuantities(scoped, contract.id, at);
+    const done = await confirmedQuantities(scoped, contract.id, at);
+    const info = new Map(quantities.lines.map((l) => [l.lineKey, l]));
+    const rows = cumulativeRows(quantities.lines, done).map((r) => ({
+      lineKey: r.lineKey,
+      maHieu: info.get(r.lineKey)?.code ?? null,
+      noiDung: info.get(r.lineKey)?.description ?? '',
+      donVi: info.get(r.lineKey)?.unit ?? null,
+      khoiLuongHopDong: formatQuantity(r.contractQuantity),
+      luyKe: formatQuantity(r.cumulative),
+      conLai: formatQuantity(r.remaining),
+      vuot: r.over,
+    }));
+    return {
+      denNgay: at,
+      phienBan: quantities.version ? { id: quantities.version.id, seq: quantities.version.seq, number: quantities.version.number } : null,
+      dong: rows,
+      // Vượt khối lượng hợp đồng chỉ là cảnh báo (có thể là phát sinh), không chặn.
+      canhBao: rows.filter((r) => r.vuot).map((r) => `Dòng BOQ "${r.noiDung}": lũy kế ${r.luyKe} vượt khối lượng hợp đồng ${r.khoiLuongHopDong}.`),
+    };
   }
 
   // ------------------------------------------------------------ Hàm dùng chung
 
-  private templateView(template: { requiredFields: string[]; basis: string | null } | null) {
+  private templateView(template: { requiredFields: string[]; basis: string | null; requiredConfirmRoles: ConfirmRole[] } | null) {
     return {
       truongBatBuoc: template ? template.requiredFields.filter(isDiaryField) : [...DEFAULT_REQUIRED_FIELDS],
+      vaiTroXacNhan: template?.requiredConfirmRoles.length ? template.requiredConfirmRoles : [...DEFAULT_CONFIRM_ROLES],
       laMacDinh: !template,
       canCu: template?.basis ?? null,
       // Bộ mặc định chưa đối chiếu văn bản gốc; không khẳng định là đúng mẫu nhà nước.
@@ -277,12 +416,49 @@ export class DiaryController {
     return diary;
   }
 
-  private async ownDraft(scoped: ScopedPrisma, me: UserContext, id: string) {
+  /** Nhật ký của chính mình còn sửa được: nháp, hoặc bị từ chối (sửa rồi gửi lại). */
+  private async ownEditable(scoped: ScopedPrisma, me: UserContext, id: string) {
     const diary = await this.diaryOr404(scoped, me, id);
     requirePermission(me, 'NHAT_KY_LAP', diary.projectId);
     if (diary.authorId !== me.userId) throw new ForbiddenException('Chỉ người lập được sửa nhật ký của mình.');
-    if (diary.status !== 'NHAP') throw new ConflictException('Nhật ký đã gửi xác nhận nên không sửa đè được.');
+    if (diary.status === 'DA_XAC_NHAN') throw new ConflictException('Nhật ký đã xác nhận không sửa đè được. Hãy lập bản đính chính.');
+    if (diary.status === 'CHO_XAC_NHAN') throw new ConflictException('Nhật ký đã gửi xác nhận nên không sửa đè được.');
     return diary;
+  }
+
+  private assertComplete(requiredFields: readonly string[], diary: Parameters<typeof missingRequiredFields>[1]): void {
+    const missing = missingRequiredFields(requiredFields, diary);
+    if (missing.length) {
+      throw new BadRequestException({ message: 'Nhật ký còn thiếu trường bắt buộc theo mẫu của dự án (PL-01), chưa gửi xác nhận được.', chiTiet: missing });
+    }
+  }
+
+  /**
+   * PL-08: sự việc an toàn mức nặng trong nhật ký vừa gửi tạo lệnh dừng thi công cho hạng mục của sự việc
+   * (không gắn hạng mục = toàn dự án). Đã có lệnh đang dừng từ chính nhật ký này (hoặc bản nó đính chính) thì không tạo thêm.
+   */
+  private async issueStopOrders(tx: Tx, diary: { id: string; projectId: string; date: Date; correctsDiaryId: string | null; incidents: { type: string; severity: string; description: string; wbsNodeId: string | null }[] }, me: UserContext) {
+    const created = [];
+    const sources = [diary.id, ...(diary.correctsDiaryId ? [diary.correctsDiaryId] : [])];
+    const handled = new Set<string | null>();
+    for (const incident of diary.incidents.filter(requiresStopOrder)) {
+      if (handled.has(incident.wbsNodeId)) continue;
+      handled.add(incident.wbsNodeId);
+      const existing = await tx.stopWorkOrder.findFirst({ where: { projectId: diary.projectId, wbsNodeId: incident.wbsNodeId, status: 'DANG_DUNG', diaryId: { in: sources } }, select: { id: true } });
+      if (existing) continue;
+      const order = await tx.stopWorkOrder.create({
+        data: {
+          projectId: diary.projectId,
+          wbsNodeId: incident.wbsNodeId,
+          diaryId: diary.id,
+          reason: `Sự việc an toàn mức nặng ngày ${diary.date.toISOString().slice(0, 10)}: ${incident.description}`,
+          issuedById: me.userId,
+        },
+      });
+      await writeAudit(tx, { entityType: 'StopWorkOrder', entityId: order.id, action: 'TAO_TU_NHAT_KY', projectId: diary.projectId, userId: me.userId, after: order });
+      created.push(order);
+    }
+    return created;
   }
 
   private async findBySyncKey(scoped: ScopedPrisma, me: UserContext, projectId: string, syncKey: string) {
@@ -310,7 +486,7 @@ export class DiaryController {
       const contract = await scoped.contract.findUnique({ where: { id: input.hopDongId }, select: { projectId: true } });
       if (!contract || contract.projectId !== projectId) throw new BadRequestException('Hợp đồng không thuộc dự án này.');
     }
-    const wbsIds = [...new Set(input.congViec.map((l) => l.hangMucId).filter((v): v is string => Boolean(v)))];
+    const wbsIds = [...new Set([...input.congViec, ...input.suViec].map((l) => l.hangMucId).filter((v): v is string => Boolean(v)))];
     if (wbsIds.length) {
       const found = await scoped.wbsNode.count({ where: { projectId, id: { in: wbsIds } } });
       if (found !== wbsIds.length) throw new BadRequestException('Có hạng mục không thuộc dự án này.');
@@ -349,6 +525,9 @@ export class DiaryController {
       },
       resources: { create: [...input.nhanLuc.map(resource('NHAN_LUC')), ...input.thietBi.map(resource('THIET_BI'))] },
       materials: { create: input.vatTu.map((m, i) => ({ projectId, name: m.ten, quantity: m.soLuong, unit: m.donVi || null, lotNumber: m.lo || null, sortOrder: i })) },
+      incidents: {
+        create: input.suViec.map((e, i) => ({ projectId, type: e.loai, severity: e.mucDo, description: e.moTa, peopleInvolved: e.nguoiLienQuan || null, wbsNodeId: e.hangMucId ?? null, sortOrder: i })),
+      },
     };
   }
 }

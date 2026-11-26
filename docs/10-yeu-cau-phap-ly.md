@@ -30,7 +30,7 @@ Quy tắc bắt buộc với Claude Code:
 | PL-05 | Danh mục hồ sơ hoàn thành công trình | NĐ 207/2026 K1–4 Đ28, Phụ lục VII | Ghi rõ bên chịu trách nhiệm từng tài liệu | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-06 | Hồ sơ vật liệu: thí nghiệm, xuất xứ, hợp quy | NĐ 207/2026 Đ14; TT 32/2026/TT-BXD | Hợp quy chỉ khi vật liệu thuộc diện bắt buộc | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-07 | Bản vẽ: thiết kế, điều chỉnh đã duyệt, hoàn công | NĐ 207/2026 K13 Đ15, Phụ lục IIb, VII | Không để AI hay cán bộ thi công tự hợp thức hóa thay đổi thiết kế | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
-| PL-08 | An toàn: người phụ trách, huấn luyện, lệnh dừng thi công, sự cố | NĐ 207/2026 K2, điểm b K3, K18 Đ15, Phụ lục III | Có điều kiện cho thi công trở lại | M2, M7 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-08 | An toàn: người phụ trách, huấn luyện, lệnh dừng thi công, sự cố | NĐ 207/2026 K2, điểm b K3, K18 Đ15, Phụ lục III | Có điều kiện cho thi công trở lại | M2, M7 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |
 | PL-09 | Chỉ huy trưởng: điều kiện năng lực | NĐ 212/2026 K1, K2 Đ38, mục 6 Phụ lục I | Xét trình độ, số năm kinh nghiệm, công trình đã làm; không chỉ so hạng chứng chỉ | M1 | GPT-DE-XUAT | DA-LAM | DA-KIEM-THU |
 | PL-10 | Thời điểm lập hóa đơn xây lắp | NĐ 254/2026 điểm c K4 Đ9; TT 91/2026/TT-BTC | Hóa đơn lập khi nghiệm thu, bàn giao, không chờ thu tiền | M5 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-11 | Thiết bị phải kiểm định, nhắc hạn | Luật ATVSLĐ 84/2015 Đ31 | Không cho dùng thiết bị hết hạn kiểm định | M7 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
