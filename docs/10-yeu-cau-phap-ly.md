@@ -40,7 +40,7 @@ Quy tắc bắt buộc với Claude Code:
 | PL-16 | Ký điện tử, lưu trữ, thời hạn lưu | Luật GDĐT Đ13; Luật Kế toán Đ41; NĐ 207/2026 K4 Đ28 | Phân biệt duyệt nội bộ với ký điện tử có giá trị pháp lý; thời hạn lưu theo nhóm hồ sơ | M3, M8 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-17 | Bảo vệ dữ liệu cá nhân khi dùng phần mềm và AI | Luật 91/2025/QH15 Đ20–22; NĐ 356/2025 | Đánh giá tác động; kiểm soát dữ liệu gửi API AI nước ngoài | M8 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-18 | Hệ thống AI: phân loại rủi ro, người giám sát, xử lý sai | Luật 134/2025/QH15 Đ9; NĐ 142/2026; QĐ 33/2026/QĐ-TTg | Phân loại theo từng chức năng AI, áp cho M1–M8, không chỉ M2 | M1–M8 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
-| PL-19 | Bảo hành, hoàn trả tiền giữ lại, bảo lãnh bảo hành | NĐ 207/2026 Đ32–33; NĐ 210/2026 Đ20 | Không tự trả tiền giữ lại chỉ vì hết hạn bảo hành; cần xác nhận hoàn thành bảo hành | M1, M7 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-19 | Bảo hành, hoàn trả tiền giữ lại, bảo lãnh bảo hành | NĐ 207/2026 Đ32–33; NĐ 210/2026 Đ20 | Không tự trả tiền giữ lại chỉ vì hết hạn bảo hành; cần xác nhận hoàn thành bảo hành | M1, M7 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |
 
 ## Yêu cầu GPT đề xuất thêm (chưa duyệt)
 

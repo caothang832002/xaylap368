@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AdvancesController } from './advances/advances.controller.js';
 import { AttachmentsController } from './attachments/attachments.controller.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
@@ -39,6 +40,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     LegalRulesController,
     JvController,
     SubcontractsController,
+    AdvancesController,
   ],
   providers: [
     InitialAdminBootstrap,
