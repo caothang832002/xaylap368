@@ -24,7 +24,8 @@ type Scoped = ReturnType<PrismaService['forUser']>;
 /** Nguồn liên kết đối tác – dự án từ các bảng nghiệp vụ (bổ sung ở các việc sau). */
 async function relatedPartnerSources(scoped: Scoped): Promise<(string | null)[][]> {
   const contracts = await scoped.contract.findMany({ select: { partyAId: true, partyBId: true } });
-  return [contracts.flatMap((c) => [c.partyAId, c.partyBId])];
+  const members = await scoped.jvMember.findMany({ select: { partnerId: true } });
+  return [contracts.flatMap((c) => [c.partyAId, c.partyBId]), members.map((m) => m.partnerId)];
 }
 
 export function partnerVisible(set: PartnerSet, partnerId: string): boolean {

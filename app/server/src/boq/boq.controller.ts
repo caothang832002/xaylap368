@@ -30,6 +30,8 @@ import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { assertVersionEditable, effectiveVersionAt, getVersionOr404, today } from '../contracts/versioning.js';
 import { formatQuantity, lineAmount, parseQuantity, roundingRuleOf, sumMoney } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { selfQuantities } from '../subcontracts/sub01.js';
+import { enforceSub01, parentLineMatcher } from '../subcontracts/sub01-guard.js';
 import { parseBoqRows, type ParsedBoq } from './boq-parser.js';
 import { readWorkbook, UnsupportedFileError, writeTableXlsx } from './excel.js';
 import { detectHeader } from './readers/header-detection.js';
@@ -176,7 +178,9 @@ export class BoqController {
     const input = parseInput(LineInput, body);
     const contract = await getContractOr404(scoped, version.contractId);
     await this.assertPart(scoped, contract.id, input.phanId);
-    const line = await scoped.boqLine.create({
+    const sortOrder = input.thuTu ?? (await scoped.boqLine.count({ where: { versionId } }));
+    return scoped.$transaction(async (tx) => {
+    const line = await tx.boqLine.create({
       data: {
         projectId: version.projectId,
         contractId: contract.id,
@@ -192,10 +196,12 @@ export class BoqController {
         wbsNodeId: input.hangMucId ?? null,
         isSubcontract: contract.direction === 'GIAO_THAU',
         parentLineKey: input.dongChaLineKey ?? null,
-        sortOrder: input.thuTu ?? (await scoped.boqLine.count({ where: { versionId } })),
+        sortOrder,
       },
     });
+    await enforceSub01(tx, contract, versionId, me.userId);
     return line;
+    });
   }
 
   @Patch('boq/:lineId')
@@ -209,19 +215,23 @@ export class BoqController {
     const contract = await getContractOr404(scoped, line.contractId);
     const quantity = input.khoiLuong ?? parseQuantity(line.quantity.toFixed(4))!;
     const unitPrice = input.donGia ?? line.unitPrice;
-    return scoped.boqLine.update({
-      where: { id: lineId },
-      data: {
-        code: input.maHieu,
-        description: input.noiDung,
-        unit: input.donVi,
-        quantity: formatQuantity(quantity),
-        unitPrice,
-        amount: lineAmount(quantity, unitPrice, roundingRuleOf(contract)),
-        wbsNodeId: input.hangMucId,
-        parentLineKey: input.dongChaLineKey,
-        sortOrder: input.thuTu,
-      },
+    return scoped.$transaction(async (tx) => {
+      const updated = await tx.boqLine.update({
+        where: { id: lineId },
+        data: {
+          code: input.maHieu,
+          description: input.noiDung,
+          unit: input.donVi,
+          quantity: formatQuantity(quantity),
+          unitPrice,
+          amount: lineAmount(quantity, unitPrice, roundingRuleOf(contract)),
+          wbsNodeId: input.hangMucId,
+          parentLineKey: input.dongChaLineKey,
+          sortOrder: input.thuTu,
+        },
+      });
+      await enforceSub01(tx, contract, line.versionId, me.userId);
+      return updated;
     });
   }
 
@@ -291,6 +301,13 @@ export class BoqController {
         })
       : [];
     const nextKey = lineKeyMatcher(baseLines);
+    // SUB-01: dòng giao thầu tự ghép với dòng hợp đồng cha theo (mã hiệu, nội dung, đơn vị).
+    let parentKeyOf: ReturnType<typeof parentLineMatcher> = () => null;
+    if (contract.direction === 'GIAO_THAU' && contract.parentContractId) {
+      const { parentVersionId } = await selfQuantities(scoped, contract.parentContractId);
+      const parentLines = parentVersionId ? await scoped.boqLine.findMany({ where: { versionId: parentVersionId } }) : [];
+      parentKeyOf = parentLineMatcher(parentLines);
+    }
 
     return scoped.$transaction(async (tx) => {
       const removed = await tx.boqLine.deleteMany({ where: { versionId: version.id, partId: fields.phanId } });
@@ -308,10 +325,12 @@ export class BoqController {
           unitPrice: l.unitPrice,
           amount: l.amount,
           isSubcontract: contract.direction === 'GIAO_THAU',
+          parentLineKey: parentKeyOf(l.code, l.description, l.unit),
           sortOrder: i,
           section: l.section,
         })),
       });
+      const sub01 = await enforceSub01(tx, contract, version.id, me.userId);
       await writeAudit(tx, {
         entityType: 'ContractVersion',
         entityId: version.id,
@@ -328,7 +347,12 @@ export class BoqController {
           chapNhanLech: hasMismatch,
         },
       });
-      return { daNhan: analysis.dong.length, tong: analysis.tongTinhLai, phanMem: analysis.phanMem };
+      return {
+        daNhan: analysis.dong.length,
+        tong: analysis.tongTinhLai,
+        phanMem: analysis.phanMem,
+        dongChuaGhepDongCha: sub01?.dongKhongCoDongCha ?? 0,
+      };
     });
   }
 
