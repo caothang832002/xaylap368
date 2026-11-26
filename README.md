@@ -12,8 +12,41 @@ Làm trước các phần do pháp luật quy định (không phụ thuộc quy 
 
 - `docs/` — đặc tả, bảng yêu cầu pháp lý, phân công.
 - `app/` — mã phần mềm (Claude Code tạo).
+  - `app/server/` — máy chủ: TypeScript, NestJS, Prisma, PostgreSQL.
+  - `app/web/` — giao diện web: React, Vite.
 - `tests/` — kiểm thử; mỗi yêu cầu pháp lý có ít nhất một bài kiểm thử mang mã của nó.
 - `data/gia-lap/` — dữ liệu giả lập. Không đưa dữ liệu thật của 368 vào kho này.
+
+## Chạy thử
+
+Cần Node.js 22 (xem `.nvmrc`) và Docker.
+
+Chạy cả hệ thống bằng một lệnh (cơ sở dữ liệu, máy chủ, web):
+
+```bash
+docker compose up --build
+```
+
+Sau đó mở http://localhost:8080. Máy chủ ở http://localhost:3000/api, kiểm tra kết nối tại `/api/suc-khoe`.
+
+Lập trình tại máy (chỉ chạy cơ sở dữ liệu bằng Docker):
+
+```bash
+cp .env.example .env
+docker compose up -d db
+npm install
+npm run dev:server   # cổng 3000
+npm run dev:web      # cổng 5173, tự chuyển /api sang máy chủ
+```
+
+Kiểm thử (bài cần cơ sở dữ liệu thật tự bỏ qua nếu chưa đặt `DATABASE_URL`; trên GitHub Actions luôn chạy):
+
+```bash
+npm test
+npm run typecheck
+```
+
+GitHub Actions (`.github/workflows/kiem-thu.yml`) chạy kiểm tra kiểu, build, kiểm thử với PostgreSQL và dựng image Docker mỗi lần đưa mã lên.
 
 ## Quy tắc chung
 

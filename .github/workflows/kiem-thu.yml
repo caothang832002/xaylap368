@@ -1,0 +1,59 @@
+# Chạy kiểm thử mỗi lần đưa mã lên và mỗi Pull Request (đặc tả M1, mục 9).
+name: Kiểm thử
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiem-thu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kiem-thu:
+    name: Kiểu, build và kiểm thử
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: xaylap368
+          POSTGRES_PASSWORD: matkhau_thu_nghiem
+          POSTGRES_DB: xaylap368_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U xaylap368"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # Cơ sở dữ liệu chỉ dùng cho kiểm thử, không chứa dữ liệu thật.
+      DATABASE_URL: postgresql://xaylap368:matkhau_thu_nghiem@localhost:5432/xaylap368_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Kiểm tra kiểu
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Áp dụng migration
+        run: npm run db:deploy -w app/server
+      - name: Kiểm thử
+        run: npm test
+
+  docker:
+    name: Dựng image Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: docker compose build
+        run: docker compose build
