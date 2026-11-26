@@ -10,7 +10,7 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { today } from '../contracts/versioning.js';
-import { DiaryConfirmRole, DiaryShift, DiaryStatus, IncidentSeverity, IncidentType } from '../generated/prisma/enums.js';
+import { AiItemStatus, DiaryConfirmRole, DiaryShift, DiaryStatus, IncidentSeverity, IncidentType } from '../generated/prisma/enums.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { parseChainage } from '../wbs/chainage.js';
@@ -44,6 +44,15 @@ const zChainage = z
 const zText = z.string().trim().min(1);
 const zOptionalText = z.string().trim().nullable().optional();
 
+/**
+ * M2-4, PL-18: dòng do AI đề xuất mang mã lần đề xuất và trạng thái duyệt của người lập. Không có = người lập tự nhập.
+ * DE_XUAT (chưa duyệt) chỉ được nằm trong nháp; DA_CHAP_NHAN, DA_SUA là người lập đã quyết định.
+ */
+const zAiMark = z
+  .object({ deXuatId: zUuid, trangThai: z.enum(Object.values(AiItemStatus) as [AiItemStatus, ...AiItemStatus[]]) })
+  .nullable()
+  .optional();
+
 const WorkLineInput = z.object({
   hangMucId: zUuid.nullable().optional(),
   /** Khóa ổn định của dòng BOQ (lineKey); cần nhật ký gắn hợp đồng. */
@@ -54,6 +63,7 @@ const WorkLineInput = z.object({
   moTa: zText,
   khoiLuong: zQuantity.nullable().optional(),
   donVi: zOptionalText,
+  ai: zAiMark,
 });
 
 const ResourceInput = z.object({
@@ -73,6 +83,7 @@ const IncidentInput = z.object({
   moTa: zText,
   nguoiLienQuan: zOptionalText,
   hangMucId: zUuid.nullable().optional(),
+  ai: zAiMark,
 });
 
 const contentFields = {
@@ -201,7 +212,7 @@ export class DiaryController {
       if (justCreated) return justCreated;
       throw new ConflictException({ message: 'Bạn đã có nhật ký cho ngày và ca này. Hãy mở nhật ký đã có để sửa.', nhatKyDaCoId: duplicate.id });
     }
-    const children = await this.childrenData(scoped, projectId, input);
+    const children = await this.childrenData(scoped, me, projectId, input);
     try {
       return await scoped.$transaction(async (tx) => {
         const diary = await tx.siteDiary.create({
@@ -234,6 +245,8 @@ export class DiaryController {
       thieuTruongBatBuoc: missingRequiredFields(template.requiredFields, diary),
       conThieuXacNhan: diary.status === 'CHO_XAC_NHAN' ? template.confirmRoles.filter((r) => !confirmedRoles.has(r)) : [],
       dinhChinhBoi: corrections,
+      // M2-4, PL-18: số dòng AI đề xuất còn chờ người lập duyệt (còn thì chưa gửi xác nhận được).
+      aiChoDuyet: [...diary.workLines, ...diary.incidents].filter((x) => x.aiStatus === 'DE_XUAT').length,
       canhBao: await diaryWarnings(scoped, diary),
     };
   }
@@ -244,7 +257,7 @@ export class DiaryController {
     const scoped = this.prisma.forUser(me);
     const before = await this.ownEditable(scoped, me, id);
     const input = parseInput(UpdateInput, body);
-    const children = await this.childrenData(scoped, before.projectId, input);
+    const children = await this.childrenData(scoped, me, before.projectId, input);
     return scoped.$transaction(async (tx) => {
       await tx.siteDiaryWorkLine.deleteMany({ where: { diaryId: id } });
       await tx.siteDiaryResource.deleteMany({ where: { diaryId: id } });
@@ -276,8 +289,10 @@ export class DiaryController {
     const before = await this.ownEditable(scoped, me, id);
     const template = await projectTemplate(scoped, before.projectId);
     this.assertComplete(template.requiredFields, before);
+    this.assertAiReviewed(before);
     const result = await scoped.$transaction(async (tx) => {
       const after = await tx.siteDiary.update({ where: { id }, data: { status: 'CHO_XAC_NHAN', submittedAt: new Date(), round: { increment: 1 } }, include: DETAIL });
+      await this.recordAiReview(tx, after, me);
       const lenhDungMoi = await this.issueStopOrders(tx, after, me);
       await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: 'GUI_XAC_NHAN', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: after.status, round: after.round } });
       return { ...after, lenhDungMoi };
@@ -304,6 +319,8 @@ export class DiaryController {
     // IAM-02: người lập không tự xác nhận nhật ký của mình.
     if (diary.authorId === me.userId) throw new ForbiddenException('Người lập không được tự xác nhận nhật ký của mình (IAM-02).');
     if (diary.status !== 'CHO_XAC_NHAN') throw new ConflictException('Nhật ký không ở trạng thái chờ xác nhận.');
+    // PL-18 (phòng xa): nội dung AI đề xuất chưa được người lập duyệt thì không vào nhật ký đã xác nhận.
+    if (decision === 'XAC_NHAN') this.assertAiReviewed(diary);
     const role = me.roles
       .filter((r) => r.projectId === null || r.projectId === diary.projectId)
       .map((r) => CONFIRM_ROLE_OF_SYSTEM_ROLE[r.role])
@@ -341,7 +358,7 @@ export class DiaryController {
     const existing = await scoped.siteDiary.findFirst({ where: { correctsDiaryId: id }, select: { id: true } });
     if (existing) throw new ConflictException({ message: 'Nhật ký này đã có bản đính chính. Hãy sửa hoặc đính chính bản mới nhất.', banDinhChinhId: existing.id });
     const template = await projectTemplate(scoped, original.projectId);
-    const children = await this.childrenData(scoped, original.projectId, input);
+    const children = await this.childrenData(scoped, me, original.projectId, input);
     const result = await scoped.$transaction(async (tx) => {
       const created = await tx.siteDiary.create({
         data: {
@@ -352,6 +369,8 @@ export class DiaryController {
         include: DETAIL,
       });
       this.assertComplete(template.requiredFields, created);
+      this.assertAiReviewed(created);
+      await this.recordAiReview(tx, created, me);
       const lenhDungMoi = await this.issueStopOrders(tx, created, me);
       await writeAudit(tx, { entityType: 'SiteDiary', entityId: created.id, action: 'DINH_CHINH', projectId: original.projectId, userId: me.userId, before: original, after: created });
       await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: 'CO_BAN_DINH_CHINH', projectId: original.projectId, userId: me.userId, after: { banDinhChinhId: created.id, lyDo: input.lyDo } });
@@ -434,6 +453,48 @@ export class DiaryController {
   }
 
   /**
+   * PL-18 (TC-PL-015): nội dung AI đề xuất chưa được người lập chấp nhận hoặc sửa thì không được vào nhật ký gửi xác nhận.
+   * Người lập phải quyết định từng dòng (chấp nhận, sửa hoặc bỏ) khi còn là nháp.
+   */
+  private assertAiReviewed(diary: { workLines: { description: string; aiStatus: AiItemStatus | null }[]; incidents: { description: string; aiStatus: AiItemStatus | null }[] }): void {
+    const pending = [...diary.workLines.map((l) => ({ ...l, kind: 'Công việc' })), ...diary.incidents.map((e) => ({ ...e, kind: 'Sự việc' }))].filter((x) => x.aiStatus === 'DE_XUAT');
+    if (pending.length) {
+      throw new BadRequestException({
+        message: 'Nhật ký còn nội dung AI đề xuất chưa được người lập chấp nhận hoặc sửa (PL-18), chưa gửi xác nhận được.',
+        chiTiet: pending.map((x) => `${x.kind} "${x.description}" còn nhãn AI đề xuất.`),
+      });
+    }
+  }
+
+  /**
+   * M2-4: lưu vết bản NGƯỜI DUYỆT bên cạnh bản AI đề xuất. Ghi lúc gửi xác nhận: với mỗi lần đề xuất có dòng còn nằm trong
+   * nhật ký, ghi các dòng người lập giữ lại (chấp nhận nguyên văn hay đã sửa, nội dung cuối cùng). Dòng AI đề xuất mà
+   * người lập bỏ thì không có trong bản người duyệt. Bản AI đề xuất (output) không bị đụng tới.
+   */
+  private async recordAiReview(
+    tx: Tx,
+    diary: {
+      id: string;
+      projectId: string;
+      workLines: { aiProposalId: string | null; aiStatus: AiItemStatus | null; description: string; quantity: unknown; unit: string | null; boqLineKey: string | null; wbsNodeId: string | null }[];
+      incidents: { aiProposalId: string | null; aiStatus: AiItemStatus | null; type: string; severity: string; description: string; wbsNodeId: string | null }[];
+    },
+    me: UserContext,
+  ): Promise<void> {
+    const ids = [...new Set([...diary.workLines, ...diary.incidents].map((x) => x.aiProposalId).filter((v): v is string => Boolean(v)))];
+    for (const proposalId of ids) {
+      const reviewed = {
+        congViec: diary.workLines
+          .filter((l) => l.aiProposalId === proposalId)
+          .map((l) => ({ quyetDinh: l.aiStatus, moTa: l.description, khoiLuong: l.quantity === null ? null : String(l.quantity), donVi: l.unit, dongBoqKey: l.boqLineKey, hangMucId: l.wbsNodeId })),
+        suViec: diary.incidents.filter((e) => e.aiProposalId === proposalId).map((e) => ({ quyetDinh: e.aiStatus, loai: e.type, mucDo: e.severity, moTa: e.description, hangMucId: e.wbsNodeId })),
+      };
+      await tx.aiProposal.update({ where: { id: proposalId }, data: { diaryId: diary.id, reviewed, reviewedById: me.userId, reviewedAt: new Date() } });
+      await writeAudit(tx, { entityType: 'AiProposal', entityId: proposalId, action: 'NGUOI_LAP_DUYET', projectId: diary.projectId, userId: me.userId, after: { nhatKyId: diary.id, ...reviewed } });
+    }
+  }
+
+  /**
    * PL-08: sự việc an toàn mức nặng trong nhật ký vừa gửi tạo lệnh dừng thi công cho hạng mục của sự việc
    * (không gắn hạng mục = toàn dự án). Đã có lệnh đang dừng từ chính nhật ký này (hoặc bản nó đính chính) thì không tạo thêm.
    */
@@ -481,7 +542,13 @@ export class DiaryController {
   }
 
   /** Kiểm tra các tham chiếu (hợp đồng, hạng mục, dòng BOQ, đơn vị thi công) rồi dựng dữ liệu các dòng con. */
-  private async childrenData(scoped: ScopedPrisma, projectId: string, input: Content) {
+  private async childrenData(scoped: ScopedPrisma, me: UserContext, projectId: string, input: Content) {
+    // M2-4: dòng mang dấu AI phải trỏ về lần đề xuất của chính người lập trong dự án này.
+    const proposalIds = [...new Set([...input.congViec, ...input.suViec].map((l) => l.ai?.deXuatId).filter((v): v is string => Boolean(v)))];
+    if (proposalIds.length) {
+      const found = await scoped.aiProposal.count({ where: { id: { in: proposalIds }, projectId, requestedById: me.userId } });
+      if (found !== proposalIds.length) throw new BadRequestException('Có dòng gắn với lần AI đề xuất không phải của bạn hoặc không thuộc dự án này.');
+    }
     if (input.hopDongId) {
       const contract = await scoped.contract.findUnique({ where: { id: input.hopDongId }, select: { projectId: true } });
       if (!contract || contract.projectId !== projectId) throw new BadRequestException('Hợp đồng không thuộc dự án này.');
@@ -520,13 +587,15 @@ export class DiaryController {
           description: l.moTa,
           quantity: l.khoiLuong ?? null,
           unit: l.donVi || null,
+          aiProposalId: l.ai?.deXuatId ?? null,
+          aiStatus: l.ai?.trangThai ?? null,
           sortOrder: i,
         })),
       },
       resources: { create: [...input.nhanLuc.map(resource('NHAN_LUC')), ...input.thietBi.map(resource('THIET_BI'))] },
       materials: { create: input.vatTu.map((m, i) => ({ projectId, name: m.ten, quantity: m.soLuong, unit: m.donVi || null, lotNumber: m.lo || null, sortOrder: i })) },
       incidents: {
-        create: input.suViec.map((e, i) => ({ projectId, type: e.loai, severity: e.mucDo, description: e.moTa, peopleInvolved: e.nguoiLienQuan || null, wbsNodeId: e.hangMucId ?? null, sortOrder: i })),
+        create: input.suViec.map((e, i) => ({ projectId, type: e.loai, severity: e.mucDo, description: e.moTa, peopleInvolved: e.nguoiLienQuan || null, wbsNodeId: e.hangMucId ?? null, aiProposalId: e.ai?.deXuatId ?? null, aiStatus: e.ai?.trangThai ?? null, sortOrder: i })),
       },
     };
   }

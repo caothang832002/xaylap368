@@ -23,6 +23,7 @@ export const PERMISSIONS = [
   'NHAT_KY_MAU_SUA', // M2, PL-01: cấu hình trường bắt buộc của mẫu nhật ký theo dự án
   'NHAT_KY_XAC_NHAN', // M2: xác nhận, từ chối nhật ký (người lập không tự xác nhận)
   'LENH_DUNG_SUA', // M2, PL-08: lập lệnh dừng thi công, ghi điều kiện và cho thi công lại
+  'AI_CAU_HINH_SUA', // M2-4, PL-17: bật, tắt cho phép gửi dữ liệu của dự án ra dịch vụ AI ngoài (mặc định tắt)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -48,6 +49,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'NHAN_SU_DANH_GIA',
     'XEM_DON_GIA_GIAO_THAU',
     'NHAT_KY_MAU_SUA',
+    'AI_CAU_HINH_SUA',
   ],
   BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
