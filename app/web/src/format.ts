@@ -89,9 +89,31 @@ export const LABELS: Record<string, string> = {
   QUY_DINH_TU_MOC_CHUYEN_TIEP: 'Quy định từ mốc chuyển tiếp',
   THEO_THOA_THUAN_CAC_BEN: 'Theo thỏa thuận các bên',
   CAN_XEM_XET: 'Cần xem xét',
+  DAC_BIET: 'Đặc biệt',
+  TRUNG_CAP: 'Trung cấp',
+  CAO_DANG: 'Cao đẳng',
+  DAI_HOC: 'Đại học',
+  THAC_SI: 'Thạc sĩ',
+  TIEN_SI: 'Tiến sĩ',
+  HALF_UP: 'Nửa lên',
+  DOWN: 'Làm tròn xuống',
+  UP: 'Làm tròn lên',
 };
 
 export function label(code: string | null | undefined): string {
   if (!code) return '—';
   return LABELS[code] ?? code;
+}
+
+/**
+ * Tỷ lệ phần trăm người dùng gõ ("10", "3,33", "12.5") → phần vạn (1000, 333, 1250). Ô trống → null.
+ * Chỉ thao tác chuỗi và số nguyên, không qua số thực; sai dạng thì ném lỗi tiếng Việt.
+ */
+export function parsePercentBp(text: string, fieldName = 'Tỷ lệ'): number | null {
+  const value = text.trim();
+  if (value === '') return null;
+  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value);
+  const bp = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : -1;
+  if (bp < 0 || bp > 10_000) throw new Error(`${fieldName} phải là số phần trăm từ 0 đến 100, tối đa hai chữ số thập phân.`);
+  return bp;
 }

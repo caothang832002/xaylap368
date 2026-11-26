@@ -5,6 +5,7 @@ import { api, downloadFile } from '../api';
 import { ActionButton, Badge, Field, Status, useLoad, Warnings, type CheckView } from '../components/common';
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { href } from '../router';
+import { AdvanceCreateForm, GuaranteeCreateForm } from './CreateForms';
 
 interface Contract {
   id: string;
@@ -537,7 +538,15 @@ function AdvancesTab({ c }: { c: Contract }) {
       >(`/hop-dong/${c.id}/tam-ung`),
     [c.id],
   );
+  const guarantees = useLoad(() => api.get<GuaranteeView[]>(`/bao-lanh?duAnId=${c.projectId}`), [c.projectId]);
   return (
+    <>
+    <AdvanceCreateForm
+      contractId={c.id}
+      projectId={c.projectId}
+      guarantees={(guarantees.data ?? []).filter((g) => g.contractId === c.id && g.type === 'TAM_UNG')}
+      onCreated={advances.reload}
+    />
     <Status state={advances}>
       {(rows) =>
         rows.length === 0 ? (
@@ -576,6 +585,7 @@ function AdvancesTab({ c }: { c: Contract }) {
         )
       }
     </Status>
+    </>
   );
 }
 
@@ -615,7 +625,12 @@ function RetentionTab({ c }: { c: Contract }) {
 
 function GuaranteesTab({ c }: { c: Contract }) {
   const rows = useLoad(() => api.get<GuaranteeView[]>(`/bao-lanh?duAnId=${c.projectId}`), [c.projectId]);
-  return <Status state={rows}>{(list) => <GuaranteeTable rows={list.filter((g) => g.contractId === c.id)} />}</Status>;
+  return (
+    <>
+      <GuaranteeCreateForm projectId={c.projectId} contractId={c.id} onCreated={rows.reload} />
+      <Status state={rows}>{(list) => <GuaranteeTable rows={list.filter((g) => g.contractId === c.id)} />}</Status>
+    </>
+  );
 }
 
 export interface GuaranteeView {
