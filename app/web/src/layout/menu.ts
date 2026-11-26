@@ -1,0 +1,102 @@
+// GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
+// thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
+import type { LucideIcon } from 'lucide-react';
+import { Banknote, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, NotebookPen, Package, Settings, ShieldCheck, TrendingUp } from 'lucide-react';
+import { canDo, type Me } from '../components/common';
+import type { Route } from '../router';
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  /** Đường dẫn (không gồm dấu #). Mục theo dự án nhận mã dự án đang chọn. */
+  path: (projectId: string | null) => string;
+  /** Các trang thuộc mục này (để tô mục đang mở). */
+  pages: Route['page'][];
+  /** Cần chọn dự án trước. */
+  needsProject?: boolean;
+  /** Chỉ hiện khi người dùng có ít nhất một trong các quyền này (ở bất kỳ dự án nào). */
+  anyPermission?: string[];
+  /** Phân hệ chưa có màn hình: hiện mờ kèm nhãn "Sắp có", không bấm được. */
+  soon?: boolean;
+  /** Có ở thanh dưới của điện thoại. */
+  mobile?: boolean;
+}
+
+export interface MenuGroup {
+  title: string;
+  items: MenuItem[];
+}
+
+const project = (suffix: string) => (projectId: string | null) => (projectId ? `du-an/${projectId}${suffix}` : 'du-an');
+
+export const MENU: MenuGroup[] = [
+  {
+    title: 'Chung',
+    items: [
+      { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'du-an', pages: [], soon: true },
+      { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an'], mobile: true },
+    ],
+  },
+  {
+    title: 'Thi công',
+    items: [
+      { id: 'nhat-ky', label: 'Nhật ký', icon: NotebookPen, path: project('/nhat-ky'), pages: ['nhat-ky-du-an', 'lap-nhat-ky', 'nhat-ky', 'dinh-chinh-nhat-ky'], needsProject: true, mobile: true },
+      { id: 'nghiem-thu', label: 'Nghiệm thu', icon: ClipboardCheck, path: project('/nghiem-thu'), pages: ['nghiem-thu-du-an', 'lap-nghiem-thu', 'nghiem-thu', 'sua-nghiem-thu'], needsProject: true, mobile: true },
+      { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: () => 'du-an', pages: [], soon: true },
+    ],
+  },
+  {
+    title: 'Hợp đồng và tiền',
+    items: [
+      { id: 'hop-dong', label: 'Hợp đồng', icon: FileText, path: project(''), pages: ['hop-dong', 'nhap-boq'], needsProject: true },
+      { id: 'thanh-toan', label: 'Thanh toán', icon: Banknote, path: () => 'du-an', pages: [], soon: true, anyPermission: ['THANH_TOAN_LAP', 'THANH_TOAN_DUYET', 'THANH_TOAN_CHOT'] },
+      { id: 'dong-tien', label: 'Dòng tiền', icon: TrendingUp, path: () => 'du-an', pages: [], soon: true, anyPermission: ['TAM_UNG_SUA', 'TAM_UNG_DUYET', 'THANH_TOAN_CHOT'] },
+      { id: 'bao-lanh', label: 'Sổ bảo lãnh', icon: ShieldCheck, path: () => 'bao-lanh', pages: ['bao-lanh'] },
+    ],
+  },
+  {
+    title: 'Theo dõi',
+    items: [
+      { id: 'nhac-han', label: 'Nhắc hạn', icon: Bell, path: () => 'nhac-han', pages: ['nhac-han'], mobile: true },
+      { id: 'quan-tri', label: 'Quản trị', icon: Settings, path: () => 'du-an', pages: [], soon: true, anyPermission: ['NGUOI_DUNG_QUAN_LY'] },
+    ],
+  },
+];
+
+/** Các nhóm và mục người dùng được thấy. Chưa tải được thông tin người dùng thì chỉ hiện mục không cần quyền riêng. */
+export function visibleMenu(me: Me | null): MenuGroup[] {
+  return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, 'BAT_KY')))) })).filter((g) => g.items.length > 0);
+}
+
+/** Tên vai trò để hiện cạnh tên người dùng. */
+export const ROLE_LABELS: Record<string, string> = {
+  QUAN_TRI: 'Quản trị',
+  PHONG_HOP_DONG: 'Phòng hợp đồng',
+  KE_TOAN: 'Kế toán',
+  KE_TOAN_TRUONG: 'Kế toán trưởng',
+  GIAM_DOC_DU_AN: 'Giám đốc dự án',
+  BAN_GIAM_DOC: 'Ban giám đốc',
+  CHI_HUY_TRUONG: 'Chỉ huy trưởng',
+  PHAP_CHE: 'Pháp chế',
+  KY_THUAT_HIEN_TRUONG: 'Kỹ thuật hiện trường',
+};
+
+export function roleText(me: Me | null): string {
+  const roles = [...new Set((me?.vaiTro ?? []).map((r) => ROLE_LABELS[r.vaiTro] ?? r.vaiTro))];
+  return roles.join(', ');
+}
+
+/** Mã dự án mà trang đang mở thuộc về (nếu địa chỉ có mã dự án). */
+export function projectOfRoute(route: Route): string | null {
+  switch (route.page) {
+    case 'chi-tiet-du-an':
+    case 'nhat-ky-du-an':
+    case 'lap-nhat-ky':
+    case 'nghiem-thu-du-an':
+    case 'lap-nghiem-thu':
+      return route.id;
+    default:
+      return null;
+  }
+}

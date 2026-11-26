@@ -31,3 +31,14 @@ Nửa trái ảnh hoặc hình minh họa công trình cầu đường (tự v�
 - GD-1: theme, phông, bộ thành phần, khung bố cục (menu trái, thanh trên, thanh dưới điện thoại), trang đăng nhập.
 - GD-2: áp chuẩn cho mọi màn hình đã có (M1, M2, M3, M4 đã làm), sửa bảng, biểu mẫu, trạng thái.
 - Từ sau GD-2: mọi màn hình mới bắt buộc dùng bộ thành phần này (ghi trong docs/02).
+
+## 7. Ghi chú triển khai GD-1 (quyết định của phiên tự động, 27/11/2026)
+- **Biến thiết kế** ở `app/web/src/theme.css` (tên tiếng Việt không dấu: `--mau-chinh`, `--mau-nhan`, `--nen`, `--chu`, `--dat`, `--cho`, `--loi`, `--nhap`…). Tên biến cũ của các màn hình M1–M4 (`--accent`, `--bg`…) trỏ sang biến mới nên màn hình cũ đổi màu, phông ngay; GD-2 chuyển hẳn sang bộ thành phần. Bài kiểm thử soát tương phản WCAG AA cho từng cặp chữ/nền.
+- **Bỏ chế độ tối tự động** của bản cũ: chuẩn này chỉ định một bộ màu (nền xám rất nhạt, chữ gần đen, menu tối). Cần chế độ tối thì thêm bộ biến thứ hai sau.
+- **Bộ thành phần** ở `app/web/src/components/ui/` (nhập từ `components/ui`): `Button`, `ButtonLink`, `TextInput`, `SelectInput`, `DateInput`, `FormSection`, `FormActions`, `Card`, `Kpi`, `KpiRow`, `PageHeader`, `DataTable`, `StatusBadge`, `Tabs`, `Dialog`, `Notice`, `EmptyState`, `Skeleton`, `Breadcrumb`, `Pagination`. Kiểu dáng ở `ui.css`.
+- **Khung bố cục** ở `app/web/src/layout/`: danh mục menu là cấu hình một chỗ (`menu.ts`), hiện theo quyền; phân hệ chưa có màn hình (Tổng quan, Thanh toán, Dòng tiền, Vật tư kho, Quản trị) hiện mờ kèm nhãn "Sắp có" — có màn hình thì bỏ cờ `soon`. Mục Hợp đồng dẫn về trang dự án đang chọn (chưa có trang danh sách hợp đồng riêng).
+- **Thanh trên**: ô chọn "dự án đang làm" (nhớ theo máy, tự đổi theo trang đang mở); ô tìm hiện chỉ tìm **dự án** theo mã, tên (chưa tìm hợp đồng, nhật ký); chuông lấy số mục từ bảng nhắc hạn.
+- **Điện thoại** (dưới 900px): thanh dưới gồm Dự án, Nhật ký, Nghiệm thu, Nhắc hạn, Thêm (mở menu đầy đủ); mục Kho thêm vào khi có màn hình kho (M9-5). Nút thêm nhanh nổi dẫn tới lập nhật ký, chỉ hiện với người được lập nhật ký ở dự án đang chọn.
+- **Biểu trưng tạm và chế độ thử** đặt trong `app/web/src/brand.ts`: thay logo bằng `logoUrl`; nhãn "Bản chạy thử — dữ liệu giả" hiện khi build với `VITE_BAN_CHAY_THU=1` hoặc khi tên miền bắt đầu bằng `demo`.
+- **Hình trang đăng nhập** tự vẽ bằng SVG (`pages/LoginIllustration.tsx`), không dùng ảnh hay hình của bên khác.
+- **Kiểm tra tràn ngang** cần trình duyệt thật: `scripts/chup-anh-giao-dien.cjs` chụp ảnh vào `docs/anh-giao-dien/` ở 1280px và 390px với máy chủ giả lập, báo lỗi nếu trang rộng hơn khung nhìn. Tập lệnh chưa chạy trong GitHub Actions (cần cài trình duyệt); GD-2 bổ sung các trang còn lại (chi tiết hợp đồng, nhật ký, nghiệm thu, kỳ thanh toán).

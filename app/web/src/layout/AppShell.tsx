@@ -1,0 +1,235 @@
+// GD-1 (docs/60 mục 3): khung bố cục — thanh menu trái màu tối (thu gọn được), thanh trên (dự án đang làm, tìm dự án, chuông
+// nhắc hạn, người dùng và vai trò), thanh dưới và nút thêm nhanh trên điện thoại. Hiển thị theo bề rộng màn hình bằng CSS.
+import { Bell, ChevronsLeft, ChevronsRight, Ellipsis, LogOut, Plus, Search, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { api } from '../api';
+import { canDo, type Me } from '../components/common';
+import { href, type Route } from '../router';
+import { BrandLockup } from './Brand';
+import { projectOfRoute, roleText, visibleMenu, type MenuItem } from './menu';
+
+interface ProjectOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+const PROJECT_KEY = 'xaylap368.du-an-dang-lam';
+const COLLAPSED_KEY = 'xaylap368.menu-thu-gon';
+
+function remembered(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function remember(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Trình duyệt chặn lưu trữ: chỉ mất phần ghi nhớ, khung vẫn dùng được.
+  }
+}
+
+function go(path: string): void {
+  window.location.hash = href(path);
+}
+
+export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & { hoTen?: string }) | null; route: Route; onLogout: () => void; children: ReactNode; footer?: ReactNode }) {
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [projectId, setProjectId] = useState<string | null>(() => remembered(PROJECT_KEY));
+  const [collapsed, setCollapsed] = useState(() => remembered(COLLAPSED_KEY) === '1');
+  const [drawer, setDrawer] = useState(false);
+  const [reminders, setReminders] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
+  const [notFound, setNotFound] = useState(false);
+
+  // Danh sách dự án cho ô chọn và ô tìm; số mục nhắc hạn cho chuông. Lỗi mạng thì bỏ qua: khung vẫn dùng được.
+  useEffect(() => {
+    let cancelled = false;
+    api.get<ProjectOption[]>('/du-an').then((list) => !cancelled && Array.isArray(list) && setProjects(list)).catch(() => undefined);
+    api.get<{ muc?: unknown[] }>('/nhac-han').then((board) => !cancelled && setReminders(Array.isArray(board?.muc) ? board.muc.length : null)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Dự án đang làm: theo trang đang mở nếu địa chỉ có mã dự án; không thì giữ lựa chọn trước; chưa có thì lấy dự án đầu tiên.
+  const routeProject = projectOfRoute(route);
+  useEffect(() => {
+    if (routeProject && routeProject !== projectId) setProjectId(routeProject);
+    else if (!routeProject && projects.length > 0 && !projects.some((p) => p.id === projectId)) setProjectId(projects[0].id);
+  }, [routeProject, projects, projectId]);
+  useEffect(() => remember(PROJECT_KEY, projectId), [projectId]);
+  useEffect(() => setDrawer(false), [route]);
+
+  const groups = visibleMenu(me);
+  const items = groups.flatMap((g) => g.items);
+  const isActive = (item: MenuItem) => item.pages.includes(route.page);
+  const link = (item: MenuItem) => href(item.path(projectId));
+  const canWriteDiary = me !== null && projectId !== null && canDo(me, 'NHAT_KY_LAP', projectId);
+
+  const search = (e: FormEvent) => {
+    e.preventDefault();
+    const text = query.trim().toLowerCase();
+    if (!text) return;
+    const found = projects.find((p) => `${p.code} — ${p.name}`.toLowerCase() === text) ?? projects.find((p) => p.code.toLowerCase().includes(text) || p.name.toLowerCase().includes(text));
+    setNotFound(!found);
+    if (found) {
+      setQuery('');
+      go(`du-an/${found.id}`);
+    }
+  };
+
+  const menu = (
+    <nav aria-label="Chức năng chính" className="bo-cuc-menu-danh-sach">
+      {groups.map((g) => (
+        <div key={g.title} className="bo-cuc-menu-nhom">
+          <p className="bo-cuc-menu-tieu-de">{g.title}</p>
+          <ul>
+            {g.items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.id}>
+                  {item.soon ? (
+                    <span className="bo-cuc-menu-muc bo-cuc-menu-sap-co" aria-disabled="true" title={`${item.label}: sắp có`}>
+                      <Icon aria-hidden="true" />
+                      <span className="bo-cuc-menu-chu">{item.label}</span>
+                      <span className="bo-cuc-menu-nhan">Sắp có</span>
+                    </span>
+                  ) : (
+                    <a className={`bo-cuc-menu-muc${isActive(item) ? ' active' : ''}`} href={link(item)} aria-current={isActive(item) ? 'page' : undefined} title={item.needsProject && !projectId ? `${item.label}: chọn dự án trước` : item.label}>
+                      <Icon aria-hidden="true" />
+                      <span className="bo-cuc-menu-chu">{item.label}</span>
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+
+  return (
+    <div className={`bo-cuc${collapsed ? ' bo-cuc-thu-gon' : ''}`}>
+      <aside className={`bo-cuc-menu no-print${drawer ? ' bo-cuc-menu-mo' : ''}`}>
+        <div className="bo-cuc-menu-dau">
+          <BrandLockup href={href('du-an')} compact={collapsed && !drawer} />
+          <button type="button" className="bo-cuc-nut-bieu-tuong bo-cuc-chi-dien-thoai" aria-label="Đóng menu" onClick={() => setDrawer(false)}>
+            <X aria-hidden="true" />
+          </button>
+        </div>
+        {menu}
+        <button
+          type="button"
+          className="bo-cuc-nut-thu-gon bo-cuc-chi-may-tinh"
+          aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+          aria-pressed={collapsed}
+          onClick={() => {
+            remember(COLLAPSED_KEY, collapsed ? null : '1');
+            setCollapsed(!collapsed);
+          }}
+        >
+          {collapsed ? <ChevronsRight aria-hidden="true" /> : <ChevronsLeft aria-hidden="true" />}
+          <span className="bo-cuc-menu-chu">Thu gọn</span>
+        </button>
+      </aside>
+      {drawer && <div className="bo-cuc-man-che no-print" onClick={() => setDrawer(false)} />}
+
+      <div className="bo-cuc-than">
+        <header className="bo-cuc-thanh-tren no-print">
+          <span className="bo-cuc-chi-dien-thoai">
+            <BrandLockup href={href('du-an')} compact />
+          </span>
+          <label className="bo-cuc-chon-du-an">
+            <span className="ui-an">Dự án đang làm</span>
+            <select
+              value={projectId ?? ''}
+              onChange={(e) => {
+                const id = e.target.value || null;
+                setProjectId(id);
+                if (id) go(`du-an/${id}`);
+              }}
+            >
+              {projects.length === 0 && <option value="">Chưa có dự án</option>}
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} — {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <form className="bo-cuc-tim bo-cuc-chi-may-tinh" role="search" onSubmit={search}>
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Tìm dự án"
+              placeholder="Tìm dự án theo mã, tên…"
+              list="bo-cuc-goi-y-du-an"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setNotFound(false);
+              }}
+            />
+            <datalist id="bo-cuc-goi-y-du-an">
+              {projects.map((p) => (
+                <option key={p.id} value={`${p.code} — ${p.name}`} />
+              ))}
+            </datalist>
+            {notFound && (
+              <span className="bo-cuc-tim-khong-thay" role="status">
+                Không tìm thấy dự án.
+              </span>
+            )}
+          </form>
+          <a className="bo-cuc-chuong" href={href('nhac-han')} aria-label={reminders ? `Nhắc hạn: ${reminders} mục cần xem` : 'Nhắc hạn'}>
+            <Bell aria-hidden="true" />
+            {reminders ? <span className="bo-cuc-chuong-so">{reminders > 99 ? '99+' : reminders}</span> : null}
+          </a>
+          <div className="bo-cuc-nguoi-dung">
+            <span className="bo-cuc-nguoi-dung-chu">
+              <strong>{me?.hoTen}</strong>
+              <small>{roleText(me)}</small>
+            </span>
+            <button type="button" className="ui-nut ui-nut-phu ui-nut-nho" onClick={onLogout}>
+              <LogOut aria-hidden="true" width={16} height={16} />
+              <span className="bo-cuc-nut-chu">Đăng xuất</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="khung bo-cuc-noi-dung">{children}</main>
+        {footer && <footer className="khung bo-cuc-chan no-print">{footer}</footer>}
+      </div>
+
+      {canWriteDiary && route.page !== 'lap-nhat-ky' && (
+        <a className="bo-cuc-them-nhanh bo-cuc-chi-dien-thoai no-print" href={href(`du-an/${projectId}/nhat-ky/lap`)} aria-label="Thêm nhanh: lập nhật ký thi công">
+          <Plus aria-hidden="true" />
+        </a>
+      )}
+      <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai no-print" aria-label="Chức năng chính trên điện thoại">
+        {items
+          .filter((i) => i.mobile && !i.soon)
+          .map((item) => {
+            const Icon = item.icon;
+            return (
+              <a key={item.id} href={link(item)} className={isActive(item) ? 'active' : undefined} aria-current={isActive(item) ? 'page' : undefined}>
+                <Icon aria-hidden="true" />
+                <span>{item.label}</span>
+              </a>
+            );
+          })}
+        <button type="button" onClick={() => setDrawer(true)} aria-expanded={drawer}>
+          <Ellipsis aria-hidden="true" />
+          <span>Thêm</span>
+        </button>
+      </nav>
+    </div>
+  );
+}

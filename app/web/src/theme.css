@@ -1,0 +1,94 @@
+/* GD-1 (docs/60 mục 1, 2): bộ biến thiết kế dùng chung. Mọi màn hình dùng biến ở đây, không viết màu, cỡ chữ rời rạc.
+   Các cặp chữ/nền dưới đây được bài kiểm thử tests/web/ui.test.tsx soát tương phản WCAG AA (≥ 4,5:1). */
+:root {
+  /* Nhận diện: xanh đậm tin cậy, cam công trường dùng tiết kiệm. */
+  --mau-chinh: #0b3d91;
+  --mau-chinh-dam: #082c6b;
+  --mau-chinh-nhat: #e8eef9;
+  --mau-nhan: #f59e0b;
+  --mau-nhan-nhat: #fef3c7;
+  --chu-tren-nhan: #111827;
+
+  /* Nền và chữ. */
+  --nen: #f4f6f9;
+  --be-mat: #ffffff;
+  --be-mat-phu: #f9fafb;
+  --chu: #111827;
+  --chu-phu: #5b6472;
+  --vien: #e2e7ee;
+  --vien-dam: #c9d1dc;
+
+  /* Thanh menu trái (tối). */
+  --menu-nen: #0a2540;
+  --menu-nen-noi: #12365b;
+  --menu-chu: #c7d2e3;
+  --menu-chu-noi: #ffffff;
+  --menu-tieu-de: #9fb0c8;
+
+  /* Trạng thái: xanh lá (đạt, hiệu lực), vàng (sắp hạn, chờ), đỏ (quá hạn, lỗi), xám (nháp, hủy). */
+  --dat: #166534;
+  --dat-nen: #dcfce7;
+  --cho: #92400e;
+  --cho-nen: #fef3c7;
+  --loi: #b91c1c;
+  --loi-nen: #fee2e2;
+  --nhap: #374151;
+  --nhap-nen: #e5e7eb;
+  --tin: #0b3d91;
+  --tin-nen: #e8eef9;
+
+  /* Chữ. */
+  --phong: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --co-chu: 15px;
+  --co-chu-nho: 13px;
+  --co-chu-lon: 17px;
+  --co-tieu-de-1: 24px;
+  --co-tieu-de-2: 18px;
+  --co-so-lieu: 26px;
+
+  /* Khoảng cách, bo góc, bóng đổ. */
+  --kc-1: 4px;
+  --kc-2: 8px;
+  --kc-3: 12px;
+  --kc-4: 16px;
+  --kc-5: 24px;
+  --kc-6: 32px;
+  --bo-goc: 8px;
+  --bo-goc-lon: 12px;
+  --bong-nhe: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --bong-noi: 0 8px 24px rgba(16, 24, 40, 0.16);
+  --vung-bam: 44px;
+  --menu-rong: 248px;
+  --menu-rong-thu: 68px;
+  --thanh-tren-cao: 60px;
+  --thanh-duoi-cao: 62px;
+
+  /* Tên biến cũ của các màn hình M1–M4 (styles.css): trỏ sang biến mới để màn hình cũ đổi theo ngay. */
+  --bg: var(--nen);
+  --surface: var(--be-mat);
+  --text: var(--chu);
+  --muted: var(--chu-phu);
+  --line: var(--vien);
+  --accent: var(--mau-chinh);
+  --accent-text: #ffffff;
+  --ok: var(--dat);
+  --ok-bg: var(--dat-nen);
+  --warn: var(--cho);
+  --warn-bg: var(--cho-nen);
+  --bad: var(--loi);
+  --bad-bg: var(--loi-nen);
+
+  font-family: var(--phong);
+  font-size: var(--co-chu);
+  line-height: 1.5;
+  color: var(--chu);
+  background: var(--nen);
+}
+
+/* Điện thoại: chữ thân 16px (docs/60 mục 2). */
+@media (max-width: 720px) {
+  :root {
+    --co-chu: 16px;
+    --co-chu-nho: 14px;
+  }
+}
