@@ -1,26 +1,87 @@
 # Bảng yêu cầu pháp lý
 
-Trạng thái: `CHUA-DOI-CHIEU` = mới có tên văn bản, chưa đối chiếu nguyên văn điều khoản; `DA-DOI-CHIEU` = đã đối chiếu, có trích dẫn trong `docs/van-ban-goc/`; `DA-LAM`; `DA-KIEM-THU`.
+Bản 0.2 — 26/11/2026, cập nhật theo góp ý GPT (issue #2).
 
-Số điều khoản lấy từ bản rà soát ngày 25/11/2026, cần GPT và cán bộ pháp chế 368 đối chiếu lại.
+## Cách đọc
 
-| Mã | Yêu cầu với phần mềm | Văn bản | Phân hệ | Trạng thái |
-|---|---|---|---|---|
-| PL-01 | Nhật ký thi công: mẫu, nội dung bắt buộc, xác nhận, đính chính | NĐ 207/2026, Điều 15, Phụ lục IIa | M2 | CHUA-DOI-CHIEU |
-| PL-02 | Thỏa thuận hồ sơ điện tử; xuất, in bản giấy khi cơ quan yêu cầu | NĐ 207/2026, Điều 11 | M3, M6 | CHUA-DOI-CHIEU |
-| PL-03 | Hồ sơ thanh toán theo loại hợp đồng; thời hạn thanh toán | NĐ 210/2026, Điều 28–31 | M4, M5 | CHUA-DOI-CHIEU |
-| PL-04 | Bảng xác định giá trị khối lượng hoàn thành Mẫu 03.a/TT | NĐ 254/2025, phụ lục mẫu biểu | M4 | CHUA-DOI-CHIEU |
-| PL-05 | Danh mục hồ sơ hoàn thành công trình | NĐ 207/2026, Điều 28, Phụ lục VII | M6 | CHUA-DOI-CHIEU |
-| PL-06 | Hồ sơ vật liệu: thí nghiệm, xuất xứ, hợp quy | NĐ 207/2026; TT 32/2026/TT-BXD | M6 | CHUA-DOI-CHIEU |
-| PL-07 | Bản vẽ hoàn công, thay đổi thiết kế | NĐ 207/2026, Phụ lục II, VII | M6 | CHUA-DOI-CHIEU |
-| PL-08 | Biện pháp an toàn, người phụ trách an toàn, huấn luyện | NĐ 207/2026, Điều 15, Phụ lục III | M2, M7 | CHUA-DOI-CHIEU |
-| PL-09 | Chỉ huy trưởng: điều kiện năng lực theo hạng | NĐ 212/2026, Điều 38 | M1 | CHUA-DOI-CHIEU |
-| PL-10 | Thời điểm lập hóa đơn xây lắp; liên kết nghiệm thu – hóa đơn – thu tiền | NĐ 254/2026, Điều 9; TT 91/2026/TT-BTC | M5 | CHUA-DOI-CHIEU |
-| PL-11 | Thiết bị phải kiểm định, nhắc hạn | Luật An toàn, vệ sinh lao động | M7 | CHUA-DOI-CHIEU |
-| PL-12 | Bảo hiểm bắt buộc trong xây dựng, nhắc hạn | NĐ 67/2023 sửa bởi NĐ 220/2026 | M7 | CHUA-DOI-CHIEU |
-| PL-13 | Xác định quy định áp dụng theo ngày ký hợp đồng (trước/sau 1/7/2026) | Luật Xây dựng 2025, Điều 94–95; NĐ 210/2026, Điều 33 | M1 | CHUA-DOI-CHIEU |
-| PL-15 | Nghiệm thu công việc, giai đoạn, hoàn thành; thành phần ký | NĐ 207/2026, Điều 22–29 | M3 | CHUA-DOI-CHIEU |
-| PL-16 | Ký điện tử, lưu trữ, thời hạn lưu | Luật Giao dịch điện tử; Luật Kế toán | M3, M8 | CHUA-DOI-CHIEU |
-| PL-17 | Bảo vệ dữ liệu cá nhân khi dùng phần mềm và AI | Luật 91/2025/QH15; NĐ 356/2025 | M8 | CHUA-DOI-CHIEU |
-| PL-18 | Hệ thống AI: phân loại rủi ro, người giám sát, xử lý sai | Luật 134/2025/QH15; NĐ 142/2026; QĐ 33/2026/QĐ-TTg | M2 | CHUA-DOI-CHIEU |
-| PL-19 | Bảo hành, hoàn trả tiền giữ lại, bảo lãnh | NĐ 207/2026, Điều 32–33; NĐ 210/2026 | M1, M7 | CHUA-DOI-CHIEU |
+Mỗi yêu cầu có **ba trạng thái độc lập**, vì một yêu cầu có thể đã lập trình xong mà chưa được xác nhận pháp lý, hoặc ngược lại:
+
+| Cột | Giá trị |
+|---|---|
+| Pháp lý | `CHUA-DOI-CHIEU` (mới có tên văn bản), `GPT-DE-XUAT` (GPT đã dẫn điều khoản, chưa đối chiếu bản gốc), `DA-DOI-CHIEU` (đã đối chiếu, có trích dẫn trong `docs/van-ban-goc/`), `PHAP-CHE-XAC-NHAN` (cán bộ pháp chế 368 đã xác nhận) |
+| Lập trình | `CHUA-LAM`, `DANG-LAM`, `DA-LAM` |
+| Kiểm thử | `CHUA-KIEM-THU`, `DA-KIEM-THU` |
+
+Quy tắc bắt buộc với Claude Code:
+- Quy tắc nào dùng để **chặn** nghiệp vụ, kết luận vi phạm, hoặc tự quyết số tiền thì chỉ được bật khi cột Pháp lý là `PHAP-CHE-XAC-NHAN`. Trước đó chỉ được **cảnh báo**.
+- Ngưỡng, tỷ lệ, mốc pháp lý không viết cứng trong mã. Đặt trong **bộ quy tắc pháp lý** có phiên bản, có hiệu lực từ – đến, điều kiện áp dụng (nguồn vốn, loại hợp đồng), căn cứ, người xác nhận.
+- Mã PL-14 bỏ trống từ khi đánh số, giữ nguyên để không đổi các mã khác.
+
+## Yêu cầu hiện có
+
+Điều khoản trong cột "Căn cứ" là theo GPT ngày 26/11/2026, chưa đối chiếu bản gốc.
+
+| Mã | Yêu cầu với phần mềm | Căn cứ | Điểm cần lưu ý | Phân hệ | Pháp lý | Lập trình | Kiểm thử |
+|---|---|---|---|---|---|---|---|
+| PL-01 | Nhật ký thi công: nội dung bắt buộc, xác nhận, đính chính | NĐ 207/2026 K13 Đ15, Phụ lục IIa | Hình thức nhật ký do chủ đầu tư và nhà thầu thống nhất trước khi thi công; không áp một mẫu duy nhất | M2 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-02 | Thỏa thuận dùng hồ sơ điện tử; xuất, in bản giấy khi cơ quan yêu cầu | NĐ 207/2026 K1, K2 Đ11 | Lưu văn bản thỏa thuận | M3, M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-03 | Hồ sơ thanh toán, quyết toán, thanh lý theo loại hợp đồng; thời hạn | NĐ 210/2026 Đ28–29, Đ30–31 | Ba quy trình tách riêng; hồ sơ theo loại giá và nguồn vốn | M4, M5 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-04 | Bảng xác định giá trị khối lượng hoàn thành Mẫu 03.a/TT | NĐ 254/2025, phụ lục mẫu biểu | Chỉ bắt buộc với dự án vốn đầu tư công | M4 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-05 | Danh mục hồ sơ hoàn thành công trình | NĐ 207/2026 K1–4 Đ28, Phụ lục VII | Ghi rõ bên chịu trách nhiệm từng tài liệu | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-06 | Hồ sơ vật liệu: thí nghiệm, xuất xứ, hợp quy | NĐ 207/2026 Đ14; TT 32/2026/TT-BXD | Hợp quy chỉ khi vật liệu thuộc diện bắt buộc | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-07 | Bản vẽ: thiết kế, điều chỉnh đã duyệt, hoàn công | NĐ 207/2026 K13 Đ15, Phụ lục IIb, VII | Không để AI hay cán bộ thi công tự hợp thức hóa thay đổi thiết kế | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-08 | An toàn: người phụ trách, huấn luyện, lệnh dừng thi công, sự cố | NĐ 207/2026 K2, điểm b K3, K18 Đ15, Phụ lục III | Có điều kiện cho thi công trở lại | M2, M7 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-09 | Chỉ huy trưởng: điều kiện năng lực | NĐ 212/2026 K1, K2 Đ38, mục 6 Phụ lục I | Xét trình độ, số năm kinh nghiệm, công trình đã làm; không chỉ so hạng chứng chỉ | M1 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-10 | Thời điểm lập hóa đơn xây lắp | NĐ 254/2026 điểm c K4 Đ9; TT 91/2026/TT-BTC | Hóa đơn lập khi nghiệm thu, bàn giao, không chờ thu tiền | M5 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-11 | Thiết bị phải kiểm định, nhắc hạn | Luật ATVSLĐ 84/2015 Đ31 | Không cho dùng thiết bị hết hạn kiểm định | M7 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-12 | Bảo hiểm bắt buộc trong xây dựng | NĐ 67/2023 sửa bởi NĐ 220/2026 | Ghi rõ bên có nghĩa vụ mua từng loại | M7 | CHUA-DOI-CHIEU | CHUA-LAM | CHUA-KIEM-THU |
+| PL-13 | Xác định quy định áp dụng cho hợp đồng | Luật Xây dựng 135/2025 Đ94–95; NĐ 210/2026 K1, K2 Đ33; NĐ 349/2026 (đấu thầu) | Không chỉ theo ngày ký: xét nguồn vốn, mốc phát hành hồ sơ mời thầu, đóng thầu, ký, thỏa thuận chuyển tiếp | M1 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-15 | Nghiệm thu công việc, giai đoạn, hoàn thành; thành phần ký | NĐ 207/2026 K14 Đ15; Đ22–29 | Có nghiệm thu không đạt, có điều kiện, nghiệm thu lại | M3 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-16 | Ký điện tử, lưu trữ, thời hạn lưu | Luật GDĐT Đ13; Luật Kế toán Đ41; NĐ 207/2026 K4 Đ28 | Phân biệt duyệt nội bộ với ký điện tử có giá trị pháp lý; thời hạn lưu theo nhóm hồ sơ | M3, M8 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-17 | Bảo vệ dữ liệu cá nhân khi dùng phần mềm và AI | Luật 91/2025/QH15 Đ20–22; NĐ 356/2025 | Đánh giá tác động; kiểm soát dữ liệu gửi API AI nước ngoài | M8 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-18 | Hệ thống AI: phân loại rủi ro, người giám sát, xử lý sai | Luật 134/2025/QH15 Đ9; NĐ 142/2026; QĐ 33/2026/QĐ-TTg | Phân loại theo từng chức năng AI, áp cho M1–M8, không chỉ M2 | M1–M8 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-19 | Bảo hành, hoàn trả tiền giữ lại, bảo lãnh bảo hành | NĐ 207/2026 Đ32–33; NĐ 210/2026 Đ20 | Không tự trả tiền giữ lại chỉ vì hết hạn bảo hành; cần xác nhận hoàn thành bảo hành | M1, M7 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+
+## Yêu cầu GPT đề xuất thêm (chưa duyệt)
+
+Chưa đưa vào phạm vi. Anh Cao Thắng duyệt từng nhóm rồi mới chuyển lên bảng trên. Căn cứ theo GPT, chưa đối chiếu.
+
+| Mã | Yêu cầu | Căn cứ theo GPT | Liên quan M1 |
+|---|---|---|---|
+| PL-20 | Bảo đảm thực hiện hợp đồng | NĐ 210/2026 Đ13; Luật Xây dựng Đ83 | Có |
+| PL-21 | Tạm ứng, thu hồi, bảo lãnh tạm ứng, ngoại lệ | NĐ 210/2026 Đ12 | Có |
+| PL-22 | Điều kiện khởi công | Luật 135/2025 Đ48; NĐ 207/2026 Đ12 | |
+| PL-23 | Thành phần hồ sơ hợp đồng, thứ tự ưu tiên tài liệu | NĐ 210/2026 Đ4–7 | Có |
+| PL-24 | Loại hợp đồng và hình thức giá | NĐ 210/2026 Đ6, Đ11 | Có |
+| PL-25 | Khối lượng, công việc phát sinh | NĐ 210/2026 Đ22–23 | |
+| PL-26 | Điều chỉnh đơn giá, giá hợp đồng | NĐ 210/2026 Đ24 | |
+| PL-27 | Điều chỉnh tiến độ, gia hạn | NĐ 210/2026 Đ10, Đ25 | |
+| PL-28 | Nhà thầu phụ và năng lực nhà thầu phụ | NĐ 210/2026 Đ19; NĐ 207/2026 K11 Đ15 | Có |
+| PL-29 | Cấm chuyển nhượng thầu | Luật Đấu thầu 22/2023 Đ16 (cần đối chiếu sửa đổi) | Có |
+| PL-30 | Khiếu nại, thời hạn thông báo | NĐ 210/2026 Đ21 | |
+| PL-31 | Tạm dừng, chấm dứt hợp đồng | NĐ 210/2026 Đ26–27; Luật Xây dựng Đ85 | |
+| PL-32 | Phạt vi phạm, bồi thường | Luật Xây dựng Đ86 | |
+| PL-33 | Rủi ro, bất khả kháng | NĐ 210/2026 Đ18 | |
+| PL-34 | Giải quyết tranh chấp | NĐ 210/2026 Đ17 | |
+| PL-35 | Quyết toán, thanh lý hợp đồng | NĐ 210/2026 Đ30–31 | |
+| PL-36 | Sự cố công trình, tai nạn lao động | NĐ 207/2026 K9, K18 Đ15 | |
+| PL-37 | Kiểm tra nghiệm thu của cơ quan nhà nước | NĐ 207/2026 Đ25–27 | |
+| PL-38 | Bàn giao, đưa công trình vào sử dụng | NĐ 207/2026 Đ29 | |
+| PL-39 | Bảo vệ môi trường khi thi công | Luật BVMT 72/2020 | |
+| PL-40 | Hồ sơ PCCC | Luật 55/2024/QH15 | |
+| PL-41 | Hóa đơn điều chỉnh, thay thế, sai sót | NĐ 254/2026; TT 91/2026 | |
+| PL-42 | Hồ sơ năng lực doanh nghiệp | NĐ 212/2026 | |
+| PL-43 | Quản lý hợp đồng trúng thầu, thay đổi nhân sự so với hồ sơ dự thầu | NĐ 214/2025; NĐ 349/2026 | Có |
+| PL-44 | Đánh giá tác động xử lý dữ liệu cá nhân | Luật 91/2025 Đ21–22 | |
+| PL-45 | Chuyển dữ liệu ra nước ngoài, kể cả API AI | Luật 91/2025 Đ20; NĐ 356/2025 | |
+| PL-46 | Phân loại rủi ro từng hệ thống AI | Luật 134/2025 Đ9; QĐ 33/2026 | |
+| PL-47 | An ninh mạng, xử lý sự cố dữ liệu | Luật An ninh mạng 116/2025 | |
+| PL-48 | Cập nhật cơ sở dữ liệu quốc gia về xây dựng | NĐ 207/2026 K4 Đ28; NĐ 212/2026 | |
+| PL-49 | Ủy quyền ký, đại diện doanh nghiệp | Bộ luật Dân sự; Luật Doanh nghiệp | Có |
+| PL-50 | Quản lý phiên bản pháp luật và chứng cứ tuân thủ | Yêu cầu quản trị, không phải điều luật | Có |
+
+## Ca kiểm thử pháp lý (theo GPT)
+
+Dùng khi lập trình các phân hệ liên quan. Ca nào thuộc M1 đã đưa vào mục 8 của `docs/40`.
+
+TC-PL-001 hợp đồng đầu tư công ký trước 1/7/2026 không tự áp luật mới · 002 ký sau 1/7 nhưng đóng thầu trước đó · 003 hợp đồng cũ, hóa đơn tháng 11/2026 theo luật thuế hiện hành · 004 tạm ứng 35% vốn đầu tư công cần hồ sơ ngoại lệ · 005 tạm ứng 35% vốn tư nhân không tự kết luận vi phạm · 006 tạm ứng trên 1 tỷ chưa có bảo lãnh · 007 đến mốc thu hồi mà còn dư tạm ứng · 008 đã nghiệm thu chưa thu tiền vẫn lập hóa đơn · 009 hợp đồng trọn gói không đòi xác nhận từng khối lượng · 010 chỉ huy trưởng có chứng chỉ nhưng thiếu kinh nghiệm · 011 thiết bị hết hạn kiểm định · 012 nghiệm thu thiếu người ký có thẩm quyền · 013 hết bảo hành chưa có xác nhận thì không giải phóng bảo đảm · 014 sửa hồ sơ đã ký điện tử tạo phiên bản mới · 015 AI tạo nhật ký có thông tin không có nguồn · 016 gửi dữ liệu CCCD tới API AI chưa duyệt · 017 pháp luật đổi khi hợp đồng đang thực hiện · 018 phát sinh chưa được chấp thuận không vào giá trị thanh toán · 019 nhà thầu phụ không đủ điều kiện · 020 công trình có nguy cơ mất an toàn.
