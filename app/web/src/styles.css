@@ -1,35 +1,6 @@
-/* Kiểu của các màn hình M1–M4 (trước chuẩn giao diện docs/60). Màu, phông, cỡ chữ lấy từ biến trong theme.css; khung
-   bố cục và bộ thành phần mới nằm ở layout/layout.css và components/ui/ui.css. Việc GD-2 chuyển dần các màn hình sang
-   bộ thành phần mới; từ đó không thêm kiểu rời rạc vào tệp này nữa. */
-
-.tabs {
-  display: flex;
-  gap: var(--kc-1);
-  border-bottom: 1px solid var(--vien);
-  margin-bottom: var(--kc-4);
-  overflow-x: auto;
-}
-
-.tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--vung-bam);
-  padding: 0 var(--kc-4);
-  border-bottom: 3px solid transparent;
-  color: var(--chu-phu);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.tabs a:hover {
-  color: var(--mau-chinh);
-}
-
-.tabs a.active {
-  color: var(--mau-chinh);
-  border-bottom-color: var(--mau-nhan);
-}
+/* Kiểu nền cho thẻ HTML trần (tiêu đề, nút, ô nhập, bảng) — chỉ dùng biến trong theme.css.
+   GD-3 (docs/60): mọi màn hình đã chuyển sang bộ thành phần ở components/ui/ui.css; tệp này không còn lớp riêng của màn
+   hình nào. Màn hình mới dùng thành phần và lớp `ui-…`, không thêm kiểu rời rạc vào đây. */
 
 h1 {
   font-size: var(--co-tieu-de-1);
@@ -42,8 +13,7 @@ h2 {
   margin: var(--kc-5) 0 var(--kc-2);
 }
 
-button,
-.button {
+button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -51,26 +21,11 @@ button,
   padding: 0 var(--kc-4);
   border: 1px solid transparent;
   border-radius: var(--bo-goc);
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--mau-chinh);
+  color: #ffffff;
   font: inherit;
   font-weight: 600;
-  text-decoration: none;
   cursor: pointer;
-}
-
-button.secondary {
-  background: var(--be-mat);
-  color: var(--accent);
-  border: 1px solid var(--vien-dam);
-}
-
-button.link {
-  background: none;
-  color: var(--accent);
-  padding: 0;
-  min-height: 0;
-  text-decoration: underline;
 }
 
 button:disabled {
@@ -85,442 +40,55 @@ textarea {
   padding: var(--kc-2) var(--kc-3);
   border: 1px solid var(--vien-dam);
   border-radius: var(--bo-goc);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--be-mat);
+  color: var(--chu);
   font: inherit;
   max-width: 100%;
 }
 
-input.short {
-  width: 5em;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--co-chu-nho);
-  color: var(--chu);
-}
-
-.field > span {
-  font-weight: 600;
-}
-
-.toolbar,
-.form-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin: 12px 0;
-}
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--bo-goc-lon);
-  box-shadow: var(--bong-nhe);
-  padding: var(--kc-3) var(--kc-4);
-}
-
-.card-bad {
-  border-color: var(--bad);
-}
-
-.cards {
-  list-style: none;
+input[type='checkbox'],
+input[type='radio'] {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
   padding: 0;
-  display: grid;
-  gap: 10px;
-}
-
-.table-wrap {
-  overflow-x: auto;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--bo-goc-lon);
-  box-shadow: var(--bong-nhe);
+  accent-color: var(--mau-chinh);
 }
 
 table {
   border-collapse: collapse;
   width: 100%;
-  min-width: 640px;
 }
 
 th,
 td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 10px var(--kc-3);
+  border-bottom: 1px solid var(--vien);
   text-align: left;
   vertical-align: top;
 }
 
-th {
-  background: var(--be-mat-phu);
-  font-size: var(--co-chu-nho);
-  font-weight: 700;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-tr.row-bad td {
-  background: var(--bad-bg);
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: minmax(160px, 240px) 1fr;
-  gap: 6px 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 16px;
-}
-
-.facts dt {
-  color: var(--muted);
-}
-
-.facts dd {
-  margin: 0;
-}
-
-.pre {
-  white-space: pre-wrap;
-}
-
-.badge {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: var(--co-chu-nho);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.badge-ok {
-  background: var(--ok-bg);
-  color: var(--ok);
-}
-
-.badge-warn {
-  background: var(--warn-bg);
-  color: var(--warn);
-}
-
-.badge-bad {
-  background: var(--bad-bg);
-  color: var(--bad);
-}
-
-.badge-muted {
-  background: var(--nhap-nen);
-  color: var(--nhap);
-}
-
-.warnings {
-  padding-left: 0;
-  list-style: none;
-  display: grid;
-  gap: 6px;
-  margin: 8px 0;
-}
-
-.warnings li {
-  background: var(--warn-bg);
-  border-radius: 8px;
-  padding: 6px 10px;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.small {
-  font-size: var(--co-chu-nho);
-}
-
-.error {
-  color: var(--bad);
-}
-
-.ok {
-  color: var(--ok);
-}
-
-.crumbs {
-  color: var(--muted);
-  margin: 0;
-}
-
-.check {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 12px 0;
-}
-
-.check input {
-  min-height: 24px;
-  width: 24px;
-}
-
 @media (max-width: 720px) {
-  .facts {
-    grid-template-columns: 1fr;
-  }
   button,
-  .button,
   input,
   select,
   textarea {
     min-height: var(--vung-bam);
   }
-}
-
-/* Form lập mới (việc M8-1): khối gập mở, nhãn đậm, dòng lặp (phần hợp đồng, mốc thu hồi). */
-details.create {
-  margin: 12px 0;
-}
-
-details.create > summary {
-  cursor: pointer;
-  font-weight: 600;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
-
-.field > label {
-  font-weight: 600;
-}
-
-.form-rows {
-  width: 100%;
-}
-
-.form-rows .form-grid {
-  margin: 4px 0;
-}
-
-/* Nhật ký thi công (việc M2-3): form một cột dễ bấm trên điện thoại, lịch tháng, bản in. */
-.diary-section {
-  margin: 12px 0;
-}
-
-.diary-section h2 {
-  margin-top: 0;
-}
-
-.diary-row {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  margin: 8px 0;
-  padding: 4px 12px 8px;
-}
-
-.diary-row legend {
-  font-weight: 600;
-  padding: 0 6px;
-}
-
-.diary-edit textarea {
-  width: 100%;
-  min-width: 240px;
-}
-
-.diary-actions {
-  position: sticky;
-  bottom: 0;
-  background: var(--bg);
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-}
-
-.offline-note {
-  background: var(--warn-bg);
-  color: var(--warn);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-weight: 600;
-}
-
-table.calendar td {
-  min-width: 110px;
-  height: 84px;
-}
-
-table.calendar td.today {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.calendar-item {
-  margin: 2px 0;
-  font-size: var(--co-chu-nho);
-}
-
-.print-only {
-  display: none;
-}
-
-@media (max-width: 720px) {
-  .diary-edit .field,
-  .diary-edit .field input,
-  .diary-edit .field select,
-  .diary-edit .field textarea {
-    width: 100%;
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-height: 0;
   }
 }
 
 @media print {
-  footer,
-  .no-print,
-  .tabs {
-    display: none !important;
-  }
-  .print-only {
-    display: block;
-  }
   :root {
-    --bg: #ffffff;
-    --surface: #ffffff;
-    --text: #000000;
     --nen: #ffffff;
+    --be-mat: #ffffff;
     --chu: #000000;
     font-size: 12pt;
   }
-  .table-wrap {
-    overflow: visible;
-  }
-}
-
-/* M3-3: nghiệm thu — khung ghi nhận chữ ký của bên ngoài; bản in xếp ô chữ ký thành hàng ngang. */
-.acceptance-detail fieldset {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  margin: 12px 0 0;
-  padding: 8px 12px 12px;
-}
-
-@media print {
-  .acceptance-detail ul.cards {
-    display: flex;
-    gap: 12px;
-    list-style: none;
-    padding: 0;
-  }
-  .acceptance-detail ul.cards li {
-    flex: 1;
-    min-height: 90px;
-  }
-}
-
-/* GD-1: chỉnh nhỏ cho màn hình cũ trong khung mới — mã ở cột đầu không bị bẻ dòng; khối gập mở có dấu chỉ đóng/mở. */
-td:first-child a {
-  white-space: nowrap;
-}
-
-details.create > summary {
-  list-style: none;
-  gap: var(--kc-2);
-  color: var(--mau-chinh);
-}
-
-details.create > summary::-webkit-details-marker {
-  display: none;
-}
-
-details.create > summary::before {
-  content: '+';
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--mau-chinh-nhat);
-  font-weight: 700;
-}
-
-details.create[open] > summary::before {
-  content: '−';
-}
-
-/* GD-2 (docs/60 mục 3): bảng của các màn hình cũ (.table-wrap) theo chuẩn bảng chung — tiêu đề cố định khi cuộn, cuộn ngang
-   trong khung của bảng, dòng đổi nền khi rê chuột; ô nội dung dài không bị bẻ từng chữ. */
-.table-wrap {
-  overflow: auto;
-  max-height: 70vh;
-}
-
-.table-wrap table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.table-wrap thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.table-wrap tbody tr:hover td {
-  background: var(--be-mat-phu);
-}
-
-.table-wrap tbody tr.row-bad:hover td {
-  background: var(--bad-bg);
-}
-
-.table-wrap tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.table-wrap td {
-  overflow-wrap: break-word;
-  word-break: normal;
-}
-
-.crumbs {
-  font-size: var(--co-chu-nho);
-  margin-bottom: var(--kc-2);
-}
-
-.toolbar {
-  padding: var(--kc-3) var(--kc-4);
-  background: var(--be-mat);
-  border: 1px solid var(--vien);
-  border-radius: var(--bo-goc-lon);
-}
-
-.facts {
-  box-shadow: var(--bong-nhe);
-}
-
-.ui-the .facts {
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-}
-
-@media print {
-  .table-wrap {
-    max-height: none;
-    overflow: visible;
-    box-shadow: none;
-  }
-  .table-wrap thead th {
-    position: static;
+  footer {
+    display: none !important;
   }
 }

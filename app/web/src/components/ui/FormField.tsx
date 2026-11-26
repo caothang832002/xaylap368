@@ -1,5 +1,5 @@
 // GD-1 (docs/60 mục 1, 3): Ô nhập, Chọn, Ngày — nhãn trên ô, báo lỗi ngay dưới ô bằng tiếng Việt.
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 interface FieldProps {
   label: string;
@@ -51,6 +51,40 @@ export function SelectInput({ label, error, hint, required, id, children, ...res
         {children}
       </select>
     </Shell>
+  );
+}
+
+export function TextArea({ label, error, hint, required, id, rows = 2, ...rest }: FieldProps & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'required'>) {
+  const auto = useId();
+  const fieldId = id ?? auto;
+  return (
+    <Shell id={fieldId} label={label} error={error} hint={hint} required={required}>
+      <textarea id={fieldId} rows={rows} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy(fieldId, error, hint)} {...rest} />
+    </Shell>
+  );
+}
+
+/**
+ * GD-3: ô có phần nhập tự do (ô chọn tệp, ô nhập kèm nút, nhiều ô nhỏ): nhãn trên ô, bọc cả phần nhập nên bấm vào nhãn
+ * là vào ô. Ô nhập, chọn, ngày thông thường thì dùng TextInput, SelectInput, DateInput, TextArea.
+ */
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="ui-o">
+      <span className="ui-o-nhan">{label}</span>
+      {children}
+      {hint && <span className="ui-o-goi-y">{hint}</span>}
+    </label>
+  );
+}
+
+/** GD-3: ô đánh dấu (checkbox) kèm lời; vùng bấm đủ 44px trên điện thoại. */
+export function CheckInput({ children, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  return (
+    <label className="ui-o-chon">
+      <input type="checkbox" {...rest} />
+      <span>{children}</span>
+    </label>
   );
 }
 

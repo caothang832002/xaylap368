@@ -2,6 +2,7 @@
 // Văn bản nhận được chỉ điền vào ô của nháp đang soạn; không tự lưu, không tự gửi. Trình duyệt không hỗ trợ thì ẩn nút.
 // Lưu ý cho người dùng: tùy trình duyệt, việc nhận dạng có thể do dịch vụ của hãng trình duyệt xử lý (không phải máy chủ 368).
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../components/ui';
 
 interface RecognitionResultEvent {
   resultIndex: number;
@@ -80,12 +81,12 @@ export function VoiceButton({ onText, label = 'Nói để nhập' }: { onText: (
   };
 
   return (
-    <span className="action">
-      <button type="button" className={listening ? undefined : 'secondary'} aria-pressed={listening} onClick={toggle}>
+    <span className="ui-hanh-dong">
+      <Button variant={listening ? 'chinh' : 'phu'} aria-pressed={listening} onClick={toggle}>
         {listening ? 'Đang nghe… bấm để dừng' : label}
-      </button>
+      </Button>
       {error && (
-        <span className="error" role="alert">
+        <span className="ui-chu-loi" role="alert">
           {' '}
           {error}
         </span>

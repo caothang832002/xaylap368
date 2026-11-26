@@ -1,9 +1,11 @@
 // M3-3 (docs/42 mục 5): lập và sửa biên bản nghiệm thu khi còn nháp, kéo khối lượng từ nhật ký đã xác nhận.
 // Biên bản không có đơn giá. Cảnh báo lũy kế (vượt nhật ký, vượt hợp đồng) do máy chủ tính và hiện ở trang chi tiết sau khi lưu.
+// GD-3 (docs/60 mục 3): biểu mẫu chia nhóm có tiêu đề (thẻ), nhãn trên ô, lỗi trong khung thông báo, nút lưu cố định cuối màn hình trên điện thoại.
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { ACCEPTANCE_TYPES, CONCLUSIONS, emptyForm, formFromRecord, pullFromDiary, toRecordPayload, TYPE_LABELS, type AcceptanceRecord, type RecordForm, type SuggestionRow } from '../acceptance/model';
 import { errorText, Field, Status, useLoad } from '../components/common';
+import { Breadcrumb, Button, ButtonLink, Card, EmptyState, FormActions, Notice, PageHeader, Table } from '../components/ui';
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { formatQuantity, label } from '../format';
 import { href } from '../router';
@@ -32,11 +34,9 @@ interface RequestOption {
 export function AcceptanceCreatePage({ projectId, requestId }: { projectId: string; requestId: string | null }) {
   const requests = useLoad(() => (requestId ? api.get<RequestOption[]>(`/du-an/${projectId}/nghiem-thu/yeu-cau`) : Promise.resolve([] as RequestOption[])), [projectId, requestId]);
   return (
-    <section className="diary-edit">
-      <p className="crumbs">
-        <a href={href(`du-an/${projectId}/nghiem-thu`)}>Nghiệm thu</a> / Lập biên bản
-      </p>
-      <h1>Lập biên bản nghiệm thu</h1>
+    <section>
+      <Breadcrumb items={[{ label: 'Nghiệm thu', href: href(`du-an/${projectId}/nghiem-thu`) }, { label: 'Lập biên bản' }]} />
+      <PageHeader title="Lập biên bản nghiệm thu" />
       <Status state={requests}>
         {(list) => {
           const request = list.find((r) => r.id === requestId);
@@ -52,21 +52,14 @@ export function AcceptanceCreatePage({ projectId, requestId }: { projectId: stri
 export function AcceptanceEditPage({ id }: { id: string }) {
   const record = useLoad(() => api.get<AcceptanceRecord>(`/nghiem-thu/bien-ban/${id}`), [id]);
   return (
-    <section className="diary-edit">
+    <section>
       <Status state={record}>
         {(r) => (
           <>
-            <p className="crumbs">
-              <a href={href(`du-an/${r.projectId}/nghiem-thu`)}>Nghiệm thu</a> / <a href={href(`nghiem-thu/${r.id}`)}>{r.number}</a> / Sửa
-            </p>
-            <h1>
-              Sửa biên bản nghiệm thu {r.number}
-              {r.version > 1 ? ` (phiên bản ${r.version})` : ''}
-            </h1>
+            <Breadcrumb items={[{ label: 'Nghiệm thu', href: href(`du-an/${r.projectId}/nghiem-thu`) }, { label: r.number, href: href(`nghiem-thu/${r.id}`) }, { label: 'Sửa' }]} />
+            <PageHeader title={`Sửa biên bản nghiệm thu ${r.number}${r.version > 1 ? ` (phiên bản ${r.version})` : ''}`} />
             {r.status !== 'NHAP' ? (
-              <p className="error" role="alert">
-                Biên bản không còn ở trạng thái nháp nên không sửa đè được. Biên bản đã ký thì lập phiên bản mới ở trang chi tiết.
-              </p>
+              <Notice tone="loi">Biên bản không còn ở trạng thái nháp nên không sửa đè được. Biên bản đã ký thì lập phiên bản mới ở trang chi tiết.</Notice>
             ) : (
               <RecordEditor projectId={r.projectId} recordId={r.id} initial={formFromRecord(r)} revision={r.previousVersionId !== null} />
             )}
@@ -129,8 +122,8 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
 
   return (
     <form onSubmit={save} aria-label="Biên bản nghiệm thu">
-      <h2>Thông tin chung</h2>
-      <div className="toolbar">
+      <Card title="Thông tin chung">
+      <div className="ui-luoi-o">
         <Field label="Hợp đồng">
           <select value={contractId} disabled={recordId !== null} onChange={(e) => set({ hopDongId: e.target.value, dong: [] })}>
             {(contracts.data ?? []).map((c) => (
@@ -169,10 +162,11 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
           <input value={f.viTri} onChange={(e) => set({ viTri: e.target.value })} />
         </Field>
       </div>
-      {revision && <p className="muted small">Đây là phiên bản mới của biên bản đã ký nên giữ nguyên số biên bản.</p>}
+      {revision && <p className="ui-chu-phu ui-chu-nho">Đây là phiên bản mới của biên bản đã ký nên giữ nguyên số biên bản.</p>}
+      </Card>
 
-      <h2>Căn cứ nghiệm thu</h2>
-      <div className="toolbar">
+      <Card title="Căn cứ nghiệm thu">
+      <div className="ui-luoi-o">
         <Field label="Bản vẽ">
           <input value={f.banVe} onChange={(e) => set({ banVe: e.target.value })} />
         </Field>
@@ -201,27 +195,25 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
           </Field>
         )}
       </div>
-      {f.nhatKyIds.length > 0 && <p className="muted small">Biên bản đang lấy {f.nhatKyIds.length} nhật ký đã xác nhận làm căn cứ.</p>}
+      {f.nhatKyIds.length > 0 && <p className="ui-chu-phu ui-chu-nho">Biên bản đang lấy {f.nhatKyIds.length} nhật ký đã xác nhận làm căn cứ.</p>}
+      </Card>
 
-      <h2>Khối lượng nghiệm thu đợt này</h2>
-      <p className="toolbar">
-        <button type="button" className="secondary" onClick={pull}>
+      <Card title="Khối lượng nghiệm thu đợt này">
+      <div className="ui-thanh">
+        <Button variant="phu" onClick={pull}>
           Kéo khối lượng từ nhật ký
-        </button>
-        <button type="button" className="secondary" onClick={() => set({ dong: [...f.dong, { dongBoqKey: '', khoiLuong: '', ghiChu: '' }] })}>
+        </Button>
+        <Button variant="phu" onClick={() => set({ dong: [...f.dong, { dongBoqKey: '', khoiLuong: '', ghiChu: '' }] })}>
           Thêm dòng
-        </button>
-      </p>
+        </Button>
+      </div>
       {notice && (
-        <p className="muted" role="status">
-          {notice}
-        </p>
+        <Notice>{notice}</Notice>
       )}
       {f.dong.length === 0 ? (
-        <p className="muted">Chưa có dòng khối lượng.</p>
+        <EmptyState title="Chưa có dòng khối lượng." hint="Bấm “Kéo khối lượng từ nhật ký” hoặc “Thêm dòng”." />
       ) : (
-        <div className="table-wrap">
-          <table aria-label="Dòng khối lượng nghiệm thu">
+        <Table aria-label="Dòng khối lượng nghiệm thu">
             <thead>
               <tr>
                 <th>Dòng BOQ</th>
@@ -253,20 +245,20 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
                     <input aria-label={`Ghi chú ${i + 1}`} value={l.ghiChu} onChange={(e) => setLine(i, { ghiChu: e.target.value })} />
                   </td>
                   <td>
-                    <button type="button" className="secondary" aria-label={`Xóa dòng ${i + 1}`} onClick={() => set({ dong: f.dong.filter((_, j) => j !== i) })}>
+                    <Button variant="phu" small aria-label={`Xóa dòng ${i + 1}`} onClick={() => set({ dong: f.dong.filter((_, j) => j !== i) })}>
                       Xóa
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
       )}
-      <p className="muted small">Khối lượng viết kiểu Việt Nam, ví dụ {formatQuantity('12.5000')}. Máy chủ sẽ cảnh báo nếu lũy kế nghiệm thu vượt nhật ký đã xác nhận hoặc vượt hợp đồng (không chặn lưu).</p>
+      <p className="ui-chu-phu ui-chu-nho">Khối lượng viết kiểu Việt Nam, ví dụ {formatQuantity('12.5000')}. Máy chủ sẽ cảnh báo nếu lũy kế nghiệm thu vượt nhật ký đã xác nhận hoặc vượt hợp đồng (không chặn lưu).</p>
+      </Card>
 
-      <h2>Kết luận</h2>
-      <div className="toolbar">
+      <Card title="Kết luận">
+      <div className="ui-luoi-o">
         <Field label="Kết luận">
           <select value={f.ketLuan} onChange={(e) => set({ ketLuan: e.target.value })}>
             <option value="">— chưa kết luận —</option>
@@ -284,20 +276,17 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
           <input type="date" value={f.hanSuaTonTai} onChange={(e) => set({ hanSuaTonTai: e.target.value })} />
         </Field>
       </div>
+      </Card>
 
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="toolbar">
-        <button type="submit" disabled={busy}>
+      {error && <Notice tone="loi">{error}</Notice>}
+      <FormActions>
+        <Button type="submit" disabled={busy}>
           {busy ? 'Đang lưu…' : 'Lưu nháp'}
-        </button>
-        <a className="button secondary" href={href(recordId ? `nghiem-thu/${recordId}` : `du-an/${projectId}/nghiem-thu`)}>
+        </Button>
+        <ButtonLink variant="phu" href={href(recordId ? `nghiem-thu/${recordId}` : `du-an/${projectId}/nghiem-thu`)}>
           Thôi
-        </a>
-      </div>
+        </ButtonLink>
+      </FormActions>
     </form>
   );
 }

@@ -1,6 +1,6 @@
 // GD-1 (docs/60 mục 1, 3): Bảng — tiêu đề cố định khi cuộn, cuộn ngang trên màn hình hẹp, cột tên không bị bẻ từng chữ,
 // cột số căn phải với chữ số đều. Không có dòng thì hiện ô trống có hướng dẫn.
-import type { ReactNode } from 'react';
+import type { ReactNode, TableHTMLAttributes } from 'react';
 import { EmptyState } from './Feedback';
 
 export interface Column<T> {
@@ -50,6 +50,20 @@ export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone }:
             );
           })}
         </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * GD-3: bảng tự dựng dòng (có dòng gộp ô, dòng tổng, ô nhập trong bảng) — cùng khung và kiểu với DataTable.
+ * Bên trong viết <thead>, <tbody> như thường; cột số thêm lớp `num`, dòng cần chú ý thêm lớp `ui-dong-loi`.
+ */
+export function Table({ className, children, ...rest }: TableHTMLAttributes<HTMLTableElement>) {
+  return (
+    <div className="ui-bang-khung">
+      <table className={['ui-bang', className ?? ''].filter(Boolean).join(' ')} {...rest}>
+        {children}
       </table>
     </div>
   );

@@ -75,7 +75,7 @@ describe('Màn hình nhập BOQ từ Excel (6.3)', () => {
     expect(screen.getByText('Tổng lệch so với tệp gốc.')).toBeInTheDocument();
     expect(screen.getByLabelText('Cột Khối lượng')).toHaveValue('3');
     const row = screen.getByText('Rải thảm bê tông nhựa').closest('tr')!;
-    expect(row).toHaveClass('row-bad');
+    expect(row).toHaveClass('ui-dong-loi');
     expect(within(row).getByText('714.000.000')).toBeInTheDocument();
 
     const importButton = screen.getByRole('button', { name: /Nhận 2 dòng/ });

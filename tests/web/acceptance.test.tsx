@@ -168,8 +168,8 @@ describe('M3-3: danh sách theo dự án', () => {
     expect(within(a).getAllByRole('cell').map((c) => c.textContent)).toEqual(['AF.11213', 'Bê tông thân trụ', 'm3', '800', '150', '120', '0', '30', 'chưa có']);
     const b = within(table).getByText(/Bê tông bệ trụ/).closest('tr')!;
     expect(b).toHaveTextContent('Nghiệm thu vượt nhật ký'); // 25 đã nghiệm thu > 20,5 nhật ký
-    expect(b).toHaveClass('row-bad');
-    expect(a).not.toHaveClass('row-bad');
+    expect(b).toHaveClass('ui-dong-loi');
+    expect(a).not.toHaveClass('ui-dong-loi');
     expect(screen.getByText(/Thanh toán: chưa có số liệu/)).toBeInTheDocument();
     expect(table.textContent).not.toMatch(/đơn giá|thành tiền/i);
   });
@@ -429,14 +429,14 @@ describe('M3-3: chi tiết biên bản và màn ký', () => {
     vi.stubGlobal('print', print);
     const first = render(<AcceptanceDetailPage id="r1" />);
     expect(await screen.findByText('BIÊN BẢN NGHIỆM THU CÔNG VIỆC XÂY DỰNG')).toBeInTheDocument();
-    expect(screen.getByText(/chưa đối chiếu với mẫu nhà nước \(CHUA-DOI-CHIEU\)/)).toHaveClass('print-only');
+    expect(screen.getByText(/chưa đối chiếu với mẫu nhà nước \(CHUA-DOI-CHIEU\)/)).toHaveClass('ui-chi-in');
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 4)).toEqual(['Căn cứ nghiệm thu', 'Khối lượng nghiệm thu đợt này', 'Kết luận', 'Thành phần ký']);
     expect(within(screen.getByRole('list', { name: 'Thành phần ký' })).getAllByRole('listitem').map((li) => li.textContent!.split(':')[0])).toEqual(['Chỉ huy trưởng', 'Tư vấn giám sát']);
     expect(within(screen.getByRole('table', { name: 'Khối lượng nghiệm thu' })).getByRole('columnheader', { name: 'Lũy kế nghiệm thu' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'In biên bản' }));
     expect(print).toHaveBeenCalledTimes(1);
     // Thanh thao tác, tệp, lịch sử ký không in.
-    expect(screen.getByRole('button', { name: 'In biên bản' }).closest('.no-print')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'In biên bản' }).closest('.ui-khong-in')).not.toBeNull();
     first.unmount();
 
     // Đổi cấu hình mẫu: tiêu đề khác, bỏ phần căn cứ, đưa chữ ký lên trước kết luận, bỏ cột lũy kế, bỏ quốc hiệu.

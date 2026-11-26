@@ -2,9 +2,10 @@
 // nhân sự chủ chốt (form lập phụ lục đã có ở thẻ "Phiên bản, phụ lục").
 // Giao diện chỉ kiểm tra các ô bắt buộc cho đỡ gõ lại; quyền, quy tắc pháp lý và mọi ràng buộc do máy chủ quyết định.
 // Tiền gửi dạng chuỗi số nguyên đồng, tỷ lệ gửi dạng phần vạn (docs/40 mục 4.2).
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { ActionButton, Field, useLoad, usePermission, Warnings, type CheckView } from '../components/common';
+import { ActionButton, useLoad, usePermission, Warnings, type CheckView } from '../components/common';
+import { Button, Collapsible, SelectInput, TextArea, TextInput } from '../components/ui';
 import { formatMoney, label, parsePercentBp } from '../format';
 import { href } from '../router';
 
@@ -24,37 +25,24 @@ function required(value: string, fieldName: string): string {
 const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
 
 function Text({ label: text, value, onChange, type = 'text' }: { label: string; value: string; onChange: (v: string) => void; type?: 'text' | 'date' }) {
-  return (
-    <Field label={text}>
-      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} />
-    </Field>
-  );
+  return <TextInput label={text} type={type} value={value} onChange={(e) => onChange(e.target.value)} />;
 }
 
 /** Ô số nguyên (tiền, số ngày, số tháng): chỉ nhận chữ số. Tiền hiện kèm dạng có dấu chấm để soát. */
 function Digits({ label: text, value, onChange, money = false }: { label: string; value: string; onChange: (v: string) => void; money?: boolean }) {
-  const id = useId();
-  return (
-    <div className="field">
-      <label htmlFor={id}>{text}</label>
-      <input id={id} inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))} />
-      {money && value && <span className="muted small">{formatMoney(value)} đồng</span>}
-    </div>
-  );
+  return <TextInput label={text} inputMode="numeric" value={value} hint={money && value ? `${formatMoney(value)} đồng` : undefined} onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))} />;
 }
 
 function Choice({ label: text, value, onChange, options, empty }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; empty: string }) {
   return (
-    <Field label={text}>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{empty}</option>
-        {options.map(([v, t]) => (
-          <option key={v} value={v}>
-            {t}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <SelectInput label={text} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{empty}</option>
+      {options.map(([v, t]) => (
+        <option key={v} value={v}>
+          {t}
+        </option>
+      ))}
+    </SelectInput>
   );
 }
 
@@ -66,14 +54,14 @@ function usePartners() {
   return useLoad(() => api.get<Partner[]>('/doi-tac'), []).data;
 }
 
+// GD-3 (docs/60 mục 3): form lập mới nằm trong khối gập mở của bộ thành phần chung; ô nhập xếp lưới, nhãn trên ô.
 function CreateBox({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="card create">
-      <summary>{title}</summary>
-      <form className="form-grid" onSubmit={(e) => e.preventDefault()}>
+    <Collapsible title={title}>
+      <form className="ui-luoi-o" onSubmit={(e) => e.preventDefault()}>
         {children}
       </form>
-    </details>
+    </Collapsible>
   );
 }
 
@@ -178,26 +166,24 @@ export function ContractCreateForm({
       {/* Làm tròn theo điều khoản của hợp đồng (docs/40 mục 4.2); mặc định nửa lên đến 1 đồng như máy chủ. */}
       <Choice label="Cách làm tròn theo hợp đồng" value={f.lamTronCach} onChange={set('lamTronCach')} options={codes(['HALF_UP', 'DOWN', 'UP'])} empty="Chọn" />
       <Digits label="Làm tròn đến (đồng)" value={f.lamTronDonVi} onChange={set('lamTronDonVi')} />
-      <Field label="Điều khoản thanh toán">
-        <textarea rows={2} value={f.dieuKhoanThanhToan} onChange={(e) => set('dieuKhoanThanhToan')(e.target.value)} />
-      </Field>
-      <div className="form-rows">
+      <TextArea label="Điều khoản thanh toán" value={f.dieuKhoanThanhToan} onChange={(e) => set('dieuKhoanThanhToan')(e.target.value)} />
+      <div className="ui-dong-lap">
         <strong>Phần hợp đồng (mỗi phần một loại giá)</strong>
         {parts.map((p, i) => (
-          <div key={i} className="form-grid">
+          <div key={i} className="ui-luoi-o">
             <Text label={`Mã phần ${i + 1}`} value={p.ma} onChange={setPart(i, 'ma')} />
             <Text label={`Tên phần ${i + 1}`} value={p.ten} onChange={setPart(i, 'ten')} />
             <Choice label={`Loại giá phần ${i + 1}`} value={p.loaiGia} onChange={setPart(i, 'loaiGia')} options={codes(PRICE_TYPES)} empty="Chọn" />
             {parts.length > 1 && (
-              <button type="button" className="secondary" onClick={() => setParts(parts.filter((_, j) => j !== i))}>
+              <Button variant="phu" onClick={() => setParts(parts.filter((_, j) => j !== i))}>
                 Bỏ phần {i + 1}
-              </button>
+              </Button>
             )}
           </div>
         ))}
-        <button type="button" className="secondary" onClick={() => setParts([...parts, PART_EMPTY])}>
+        <Button variant="phu" onClick={() => setParts([...parts, PART_EMPTY])}>
           Thêm phần
-        </button>
+        </Button>
       </div>
       <ActionButton
         action={async () => {
@@ -277,32 +263,32 @@ export function AdvanceCreateForm({
           </>
         )}
         {f.cachThuHoi === 'THEO_MOC' && (
-          <div className="form-rows">
+          <div className="ui-dong-lap">
             <strong>Các mốc thu hồi</strong>
             {milestones.map((m, i) => (
-              <div key={i} className="form-grid">
+              <div key={i} className="ui-luoi-o">
                 <Text label={`Mã mốc ${i + 1}`} value={m.ma} onChange={(v) => setMilestones(milestones.map((x, j) => (j === i ? { ...x, ma: v } : x)))} />
                 <Text label={`Mô tả mốc ${i + 1}`} value={m.moTa} onChange={(v) => setMilestones(milestones.map((x, j) => (j === i ? { ...x, moTa: v } : x)))} />
                 <Digits label={`Số tiền thu hồi mốc ${i + 1} (đồng)`} money value={m.soTien} onChange={(v) => setMilestones(milestones.map((x, j) => (j === i ? { ...x, soTien: v } : x)))} />
               </div>
             ))}
-            <button type="button" className="secondary" onClick={() => setMilestones([...milestones, MILESTONE_EMPTY])}>
+            <Button variant="phu" onClick={() => setMilestones([...milestones, MILESTONE_EMPTY])}>
               Thêm mốc
-            </button>
+            </Button>
           </div>
         )}
         {f.cachThuHoi === 'NHAP_TAY' && (
-          <div className="form-rows">
+          <div className="ui-dong-lap">
             <strong>Lịch thu hồi theo kỳ thanh toán</strong>
             {periods.map((p, i) => (
-              <div key={i} className="form-grid">
+              <div key={i} className="ui-luoi-o">
                 <Digits label={`Kỳ thanh toán số (dòng ${i + 1})`} value={p.ky} onChange={(v) => setPeriods(periods.map((x, j) => (j === i ? { ...x, ky: v } : x)))} />
                 <Digits label={`Số tiền thu hồi (dòng ${i + 1}, đồng)`} money value={p.soTien} onChange={(v) => setPeriods(periods.map((x, j) => (j === i ? { ...x, soTien: v } : x)))} />
               </div>
             ))}
-            <button type="button" className="secondary" onClick={() => setPeriods([...periods, PERIOD_EMPTY])}>
+            <Button variant="phu" onClick={() => setPeriods([...periods, PERIOD_EMPTY])}>
               Thêm kỳ
-            </button>
+            </Button>
           </div>
         )}
         <Choice label="Bảo lãnh tạm ứng" value={f.baoLanhId} onChange={set('baoLanhId')} options={guarantees.map((g) => [g.id, g.letterNumber])} empty="Chưa có" />

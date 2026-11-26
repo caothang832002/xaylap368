@@ -1,9 +1,12 @@
 // M2-3 (docs/41 mục 5): chi tiết một nhật ký — xem, gửi xác nhận, xác nhận hoặc từ chối, đính chính, in.
 // Người lập không tự xác nhận (IAM-02): giao diện ẩn nút, máy chủ vẫn là nơi quyết định. Nhật ký không có đơn giá.
 // Bản in: bố cục dựng theo cấu hình của dự án, CHUA-DOI-CHIEU với mẫu nhà nước — không khẳng định là đúng mẫu.
+// GD-3 (docs/60 mục 3): đầu trang có trạng thái và ô số liệu; nội dung trong thẻ; bảng, nút, thông báo của bộ thành phần chung.
+import { ListChecks, Printer, Send, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
-import { ActionButton, Badge, Field, Status, useLoad, usePermission, Warnings } from '../components/common';
+import { ActionButton, Badge, Status, useLoad, usePermission, Warnings } from '../components/common';
+import { Breadcrumb, Button, ButtonLink, Card, EmptyState, Kpi, KpiRow, Notice, PageHeader, StatusBadge, Table, TextArea } from '../components/ui';
 import { cachedGet } from '../diary/cache';
 import { contentFromDiary, flattenWbs, formatChainage, type DiaryDetail, type WbsNode } from '../diary/model';
 import { diaryQueue, type DiaryQueue } from '../diary/queue';
@@ -25,8 +28,8 @@ interface AttachmentRow {
 /** Nhãn nguồn gốc của dòng do AI đề xuất (PL-18). */
 function AiTag({ status }: { status: string | null | undefined }) {
   if (!status) return null;
-  if (status === 'DE_XUAT') return <span className="badge badge-warn">AI đề xuất · chưa duyệt</span>;
-  return <span className="badge badge-muted">{status === 'DA_SUA' ? 'AI đề xuất · người lập đã sửa' : 'AI đề xuất · người lập đã chấp nhận'}</span>;
+  if (status === 'DE_XUAT') return <StatusBadge tone="cho">AI đề xuất · chưa duyệt</StatusBadge>;
+  return <StatusBadge tone="nhap">{status === 'DA_SUA' ? 'AI đề xuất · người lập đã sửa' : 'AI đề xuất · người lập đã chấp nhận'}</StatusBadge>;
 }
 
 function dateTime(value: string | null): string {
@@ -39,7 +42,7 @@ function dateTime(value: string | null): string {
 export function DiaryDetailPage({ id, queue = diaryQueue }: { id: string; queue?: DiaryQueue }) {
   const diary = useLoad(() => api.get<DiaryDetail>(`/nhat-ky/${id}`), [id]);
   return (
-    <section className="diary-detail">
+    <section>
       <Status state={diary}>{(d) => <Detail d={d} reload={diary.reload} queue={queue} />}</Status>
     </section>
   );
@@ -91,13 +94,19 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
 
   return (
     <>
-      <p className="crumbs no-print">
-        <a href={href(`du-an/${d.projectId}/nhat-ky`)}>Nhật ký thi công</a> / {formatDate(d.date)}
-      </p>
-      <h1>
-        Nhật ký thi công ngày {formatDate(d.date)} <Badge code={d.status} />
-      </h1>
-      <dl className="facts">
+      <div className="ui-khong-in">
+        <Breadcrumb items={[{ label: 'Nhật ký thi công', href: href(`du-an/${d.projectId}/nhat-ky`) }, { label: formatDate(d.date) }]} />
+      </div>
+      <PageHeader title={`Nhật ký thi công ngày ${formatDate(d.date)}`} status={<Badge code={d.status} />} />
+      <div className="ui-khong-in">
+      <KpiRow>
+        <Kpi label="Công việc" value={d.workLines.length} icon={<ListChecks />} />
+        <Kpi label="Sự việc" value={d.incidents.length} tone={d.incidents.some((e) => e.severity === 'NANG') ? 'loi' : d.incidents.length > 0 ? 'cho' : 'dat'} icon={<TriangleAlert />} />
+        <Kpi label="Lần gửi xác nhận" value={d.round} tone="nhap" icon={<Send />} />
+      </KpiRow>
+      </div>
+      <Card title="Thông tin chung">
+      <dl className="ui-thong-tin">
         <dt>Dự án</dt>
         <dd>{project.data ? `${project.data.code} — ${project.data.name}` : '…'}</dd>
         <dt>Hợp đồng</dt>
@@ -113,21 +122,22 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
           Sáng: {d.weatherMorning ?? '—'} · Chiều: {d.weatherAfternoon ?? '—'} · Đêm: {d.weatherNight ?? '—'}
         </dd>
       </dl>
+      </Card>
 
       {d.correctsDiaryId && (
-        <p className="card">
+        <Notice passive>
           Đây là <strong>bản đính chính</strong> của <a href={href(`nhat-ky/${d.correctsDiaryId}`)}>nhật ký đã xác nhận trước đó</a>. Lý do: {d.correctionReason}
-        </p>
+        </Notice>
       )}
       {(d.dinhChinhBoi ?? []).map((c) => (
-        <p key={c.id} className="card card-bad">
+        <Notice passive key={c.id} tone="cho">
           Nhật ký này đã có <a href={href(`nhat-ky/${c.id}`)}>bản đính chính</a> <Badge code={c.status} />. Lý do: {c.correctionReason}. Bản này được giữ nguyên để đối chiếu.
-        </p>
+        </Notice>
       ))}
 
       <Warnings checks={d.canhBao} />
       {(d.thieuTruongBatBuoc ?? []).length > 0 && d.status !== 'DA_XAC_NHAN' && (
-        <div className="card card-bad" role="note" aria-label="Mục bắt buộc còn thiếu">
+        <div className="ui-the ui-the-loi" role="note" aria-label="Mục bắt buộc còn thiếu">
           <strong>Còn thiếu mục bắt buộc theo mẫu của dự án (PL-01), chưa gửi xác nhận được:</strong>
           <ul>
             {d.thieuTruongBatBuoc!.map((t) => (
@@ -138,17 +148,16 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
       )}
 
       {(d.aiChoDuyet ?? 0) > 0 && (
-        <p className="card card-bad" role="note" aria-label="AI đề xuất chờ duyệt">
+        <p className="ui-the ui-the-loi" role="note" aria-label="AI đề xuất chờ duyệt">
           Còn {d.aiChoDuyet} dòng có nhãn "AI đề xuất" chưa được người lập chấp nhận hoặc sửa (PL-18), chưa gửi xác nhận được.
         </p>
       )}
 
       <h2>Công việc trong ngày</h2>
       {d.workLines.length === 0 ? (
-        <p className="muted">Không có dòng công việc.</p>
+        <EmptyState title="Không có dòng công việc." />
       ) : (
-        <div className="table-wrap">
-          <table aria-label="Công việc trong ngày">
+        <Table aria-label="Công việc trong ngày">
             <thead>
               <tr>
                 <th>Mã BOQ</th>
@@ -163,7 +172,7 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
                 <tr key={l.id}>
                   <td>{boqCode(l.boqLineKey) || '—'}</td>
                   <td>{position(l)}</td>
-                  <td className="pre">
+                  <td className="ui-giu-dong">
                     {l.description} <AiTag status={l.aiStatus} />
                   </td>
                   <td className="num">{formatQuantity(l.quantity)}</td>
@@ -171,17 +180,15 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
       )}
 
       {(['NHAN_LUC', 'THIET_BI'] as const).map((kind) => (
-        <div key={kind}>
-          <h2>{kind === 'NHAN_LUC' ? 'Nhân lực' : 'Thiết bị'}</h2>
+        <Card key={kind} title={kind === 'NHAN_LUC' ? 'Nhân lực' : 'Thiết bị'}>
           {resources(kind).length === 0 ? (
-            <p className="muted">Không ghi.</p>
+            <p className="ui-chu-phu">Không ghi.</p>
           ) : (
-            <ul>
+            <ul className="ui-ds-gon">
               {resources(kind).map((r) => (
                 <li key={r.id}>
                   {r.name}: {formatQuantity(r.quantity)} {r.unit ?? ''} {r.partnerId ? '(thầu phụ)' : ''}
@@ -189,14 +196,14 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
               ))}
             </ul>
           )}
-        </div>
+        </Card>
       ))}
 
-      <h2>Vật tư đưa vào sử dụng</h2>
+      <Card title="Vật tư đưa vào sử dụng">
       {d.materials.length === 0 ? (
-        <p className="muted">Không ghi.</p>
+        <p className="ui-chu-phu">Không ghi.</p>
       ) : (
-        <ul>
+        <ul className="ui-ds-gon">
           {d.materials.map((m) => (
             <li key={m.id}>
               {m.name}: {formatQuantity(m.quantity)} {m.unit ?? ''} {m.lotNumber ? `· lô ${m.lotNumber}` : ''}
@@ -204,21 +211,22 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
           ))}
         </ul>
       )}
+      </Card>
 
       <h2>Sự việc</h2>
       {d.incidents.length === 0 ? (
-        <p className="muted">Không có sự việc.</p>
+        <p className="ui-chu-phu">Không có sự việc.</p>
       ) : (
-        <ul className="cards" aria-label="Sự việc">
+        <ul className="ui-ds-the" aria-label="Sự việc">
           {d.incidents.map((e) => (
-            <li key={e.id} className={`card ${e.severity === 'NANG' ? 'card-bad' : ''}`}>
+            <li key={e.id} className={`ui-the ${e.severity === 'NANG' ? 'ui-the-loi' : ''}`}>
               <strong>{label(e.type)}</strong> · mức {label(e.severity).toLowerCase()} {wbsName(e.wbsNodeId) && `· ${wbsName(e.wbsNodeId)}`}
-              <div className="pre">
+              <div className="ui-giu-dong">
                 {e.description} <AiTag status={e.aiStatus} />
               </div>
-              {e.peopleInvolved && <div className="muted small">Người liên quan: {e.peopleInvolved}</div>}
+              {e.peopleInvolved && <div className="ui-chu-phu ui-chu-nho">Người liên quan: {e.peopleInvolved}</div>}
               {e.type === 'AN_TOAN' && e.severity === 'NANG' && (
-                <div className="small">
+                <div className="ui-chu-nho">
                   Sự việc này sinh lệnh dừng thi công (PL-08). <a href={href(`du-an/${d.projectId}/nhat-ky/lenh-dung`)}>Xem lệnh dừng</a>
                 </div>
               )}
@@ -227,22 +235,23 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
         </ul>
       )}
 
-      <h2>Ghi chú chung</h2>
-      <p className="pre">{d.generalNote ?? '—'}</p>
+      <Card title="Ghi chú chung">
+        <p className="ui-giu-dong">{d.generalNote ?? '—'}</p>
+      </Card>
 
-      <h2>Ảnh, tệp kèm theo</h2>
+      <Card title="Ảnh, tệp kèm theo">
       <Status state={files}>
         {(rows) =>
           rows.length === 0 ? (
-            <p className="muted">Không có ảnh, tệp.</p>
+            <p className="ui-chu-phu">Không có ảnh, tệp.</p>
           ) : (
-            <ul aria-label="Ảnh, tệp kèm theo">
+            <ul className="ui-ds-gon" aria-label="Ảnh, tệp kèm theo">
               {rows.map((f) => (
                 <li key={f.id}>
-                  <button type="button" className="link" onClick={() => void downloadFile(`/tep/${f.id}`, f.fileName)}>
+                  <Button variant="chu" small onClick={() => void downloadFile(`/tep/${f.id}`, f.fileName)}>
                     {f.fileName}
-                  </button>{' '}
-                  <span className="muted small">
+                  </Button>{' '}
+                  <span className="ui-chu-phu ui-chu-nho">
                     {f.capturedAt ? `chụp ${dateTime(f.capturedAt)}` : ''} {f.latitude && f.longitude ? `· tọa độ ${f.latitude}, ${f.longitude}` : ''} · mã băm {f.sha256.slice(0, 12)}…
                   </span>
                 </li>
@@ -251,12 +260,13 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
           )
         }
       </Status>
+      </Card>
 
-      <h2>Xác nhận</h2>
+      <Card title="Xác nhận">
       {d.confirmations.length === 0 ? (
-        <p className="muted">Chưa có ý kiến xác nhận.</p>
+        <p className="ui-chu-phu">Chưa có ý kiến xác nhận.</p>
       ) : (
-        <ul aria-label="Lịch sử xác nhận">
+        <ul className="ui-ds-gon" aria-label="Lịch sử xác nhận">
           {d.confirmations.map((c) => (
             <li key={c.id}>
               Lần gửi {c.round}: {label(c.role)} — <Badge code={c.decision === 'XAC_NHAN' ? 'DA_XAC_NHAN' : 'TU_CHOI'} /> lúc {dateTime(c.at)}
@@ -266,45 +276,42 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
         </ul>
       )}
       {(d.conThieuXacNhan ?? []).length > 0 && <p>Còn chờ xác nhận của: {d.conThieuXacNhan!.map((r) => label(r).toLowerCase()).join(', ')}.</p>}
+      </Card>
 
-      <div className="toolbar no-print" aria-label="Thao tác">
+      <div className="ui-thanh ui-khong-in" aria-label="Thao tác">
         {editable && (
           <>
-            <button type="button" className="secondary" onClick={edit}>
+            <Button variant="phu" onClick={edit}>
               Sửa nhật ký
-            </button>
+            </Button>
             <ActionButton action={() => api.post(`/nhat-ky/${d.id}/gui-xac-nhan`)} onDone={reload}>
               Gửi xác nhận
             </ActionButton>
             {d.status === 'NHAP' && d.round === 0 && (
-              <ActionButton className="secondary" confirm="Xóa nháp nhật ký này?" action={() => api.delete(`/nhat-ky/${d.id}`)} onDone={() => goTo(`du-an/${d.projectId}/nhat-ky`)}>
+              <ActionButton variant="phu" confirm="Xóa nháp nhật ký này?" action={() => api.delete(`/nhat-ky/${d.id}`)} onDone={() => goTo(`du-an/${d.projectId}/nhat-ky`)}>
                 Xóa nháp
               </ActionButton>
             )}
           </>
         )}
         {isAuthor && d.status === 'DA_XAC_NHAN' && (d.dinhChinhBoi ?? []).length === 0 && (
-          <a className="button" href={href(`nhat-ky/${d.id}/dinh-chinh`)}>
-            Đính chính
-          </a>
+          <ButtonLink href={href(`nhat-ky/${d.id}/dinh-chinh`)}>Đính chính</ButtonLink>
         )}
-        <button type="button" className="secondary" onClick={() => window.print()}>
+        <Button variant="phu" icon={<Printer />} onClick={() => window.print()}>
           In nhật ký
-        </button>
+        </Button>
       </div>
 
-      {d.status === 'CHO_XAC_NHAN' && isAuthor && <p className="muted no-print">Bạn là người lập nên không tự xác nhận nhật ký này.</p>}
+      {d.status === 'CHO_XAC_NHAN' && isAuthor && <p className="ui-chu-phu ui-khong-in">Bạn là người lập nên không tự xác nhận nhật ký này.</p>}
       {d.status === 'CHO_XAC_NHAN' && !isAuthor && canConfirm && me.data && (
-        <div className="card no-print" role="group" aria-label="Xác nhận nhật ký">
-          <Field label="Ý kiến (bắt buộc khi từ chối)">
-            <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
-          </Field>
-          <div className="toolbar">
+        <div className="ui-the ui-khong-in" role="group" aria-label="Xác nhận nhật ký">
+          <TextArea label="Ý kiến (bắt buộc khi từ chối)" value={comment} onChange={(e) => setComment(e.target.value)} />
+          <div className="ui-thanh">
             <ActionButton action={() => api.post(`/nhat-ky/${d.id}/xac-nhan`, { yKien: comment.trim() || null })} onDone={reload}>
               Xác nhận
             </ActionButton>
             <ActionButton
-              className="secondary"
+              variant="phu"
               action={async () => {
                 if (!comment.trim()) throw new Error('Từ chối thì cần ghi ý kiến để người lập sửa.');
                 return api.post(`/nhat-ky/${d.id}/tu-choi`, { yKien: comment.trim() });
@@ -317,7 +324,7 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
         </div>
       )}
 
-      <p className="muted small print-only">Bản in từ phần mềm quản trị Xây lắp 368. Bố cục theo cấu hình của dự án, chưa đối chiếu với mẫu nhà nước (CHUA-DOI-CHIEU).</p>
+      <p className="ui-chu-phu ui-chu-nho ui-chi-in">Bản in từ phần mềm quản trị Xây lắp 368. Bố cục theo cấu hình của dự án, chưa đối chiếu với mẫu nhà nước (CHUA-DOI-CHIEU).</p>
     </>
   );
 }

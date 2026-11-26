@@ -1,8 +1,10 @@
 // Màn hình 6.3: nhập BOQ từ Excel — tải tệp, máy chủ tự nhận dạng phần mềm và cột, người dùng sửa cách ghép
 // cột, xem trước, báo lỗi theo dòng và dòng lệch thành tiền; xác nhận rồi mới nhận.
+// GD-3 (docs/60 mục 3): các bước nằm trong thẻ; ô nhập, bảng, thông báo, nút của bộ thành phần chung.
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import { Badge, errorText, Field, Status, useLoad } from '../components/common';
+import { Breadcrumb, Button, Card, CheckInput, FormActions, Notice, PageHeader, Table } from '../components/ui';
 import { formatMoney, formatQuantity, label } from '../format';
 import { href } from '../router';
 
@@ -140,18 +142,18 @@ export function BoqImport({ contract }: { contract: ContractLite }) {
 
   return (
     <>
-      <p className="crumbs">
-        <a href={href(`hop-dong/${contract.id}/boq`)}>Hợp đồng {contract.number}</a> / Nhập BOQ từ Excel
-      </p>
-      <h1>Nhập BOQ từ Excel</h1>
-      <p className="muted">
-        Nhận tệp .xlsx xuất từ các phần mềm dự toán (G8, Eta, Delta, F1, BNSC, GXD, Acitt, ADTPro, ESCON…). Không cần chọn phần mềm: máy chủ tự nhận dạng dòng tiêu
-        đề và cột; bạn kiểm tra và sửa cách ghép cột trước khi nhận.
-      </p>
+      <Breadcrumb items={[{ label: `Hợp đồng ${contract.number}`, href: href(`hop-dong/${contract.id}/boq`) }, { label: 'Nhập BOQ từ Excel' }]} />
+      <PageHeader title="Nhập BOQ từ Excel">
+        <p className="ui-chu-phu">
+          Nhận tệp .xlsx xuất từ các phần mềm dự toán (G8, Eta, Delta, F1, BNSC, GXD, Acitt, ADTPro, ESCON…). Không cần chọn phần mềm: máy chủ tự nhận dạng dòng tiêu
+          đề và cột; bạn kiểm tra và sửa cách ghép cột trước khi nhận.
+        </p>
+      </PageHeader>
 
-      {drafts.length === 0 && <p className="error">Hợp đồng không có phiên bản nháp. Hãy lập phụ lục để nhập BOQ mới (không sửa đè phiên bản đã hiệu lực).</p>}
+      {drafts.length === 0 && <Notice passive tone="cho">Hợp đồng không có phiên bản nháp. Hãy lập phụ lục để nhập BOQ mới (không sửa đè phiên bản đã hiệu lực).</Notice>}
 
-      <div className="card form-grid">
+      <Card title="Chọn tệp">
+      <div className="ui-luoi-o">
         <Field label="Tệp Excel (.xlsx)">
           <input
             type="file"
@@ -183,39 +185,33 @@ export function BoqImport({ contract }: { contract: ContractLite }) {
             ))}
           </select>
         </Field>
-        <button type="button" onClick={runPreview} disabled={busy || !file}>
+        <Button onClick={runPreview} disabled={busy || !file}>
           {busy ? 'Đang đọc…' : preview ? 'Đọc thử lại với cách ghép mới' : 'Đọc thử'}
-        </button>
+        </Button>
       </div>
+      </Card>
 
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {result && (
-        <p className="ok" role="status">
-          {result}
-        </p>
-      )}
+      {error && <Notice tone="loi">{error}</Notice>}
+      {result && <Notice tone="dat">{result}</Notice>}
 
       {preview && (
         <>
-          <h2>Nhận dạng</h2>
+          <Card title="Nhận dạng">
           <p>
             Phần mềm: <strong>{preview.phanMem.ten}</strong>
-            {preview.phanMem.trangThaiMau === 'CHUA_CO_TEP_MAU' && <span className="muted"> (dấu hiệu nhận dạng chưa đối chiếu tệp mẫu thật)</span>} · Trang tính:{' '}
+            {preview.phanMem.trangThaiMau === 'CHUA_CO_TEP_MAU' && <span className="ui-chu-phu"> (dấu hiệu nhận dạng chưa đối chiếu tệp mẫu thật)</span>} · Trang tính:{' '}
             <select value={sheet} onChange={(e) => setSheet(e.target.value)} aria-label="Trang tính">
               {preview.cacTrangTinh.map((s) => (
                 <option key={s}>{s}</option>
               ))}
             </select>{' '}
             · Dòng tiêu đề:{' '}
-            <input className="short" inputMode="numeric" aria-label="Dòng tiêu đề" value={headerRow} onChange={(e) => setHeaderRow(e.target.value.replace(/\D/g, ''))} />
+            <input className="ui-o-ngan" inputMode="numeric" aria-label="Dòng tiêu đề" value={headerRow} onChange={(e) => setHeaderRow(e.target.value.replace(/\D/g, ''))} />
           </p>
+          </Card>
 
-          <h2>Ghép cột</h2>
-          <div className="form-grid">
+          <Card title="Ghép cột">
+          <div className="ui-luoi-o">
             {FIELDS.map(([key, text, required]) => (
               <Field key={key} label={`${text}${required ? ' *' : ''}`}>
                 <select
@@ -238,9 +234,10 @@ export function BoqImport({ contract }: { contract: ContractLite }) {
               </Field>
             ))}
           </div>
+          </Card>
 
-          <h2>Đối chiếu</h2>
-          <ul>
+          <Card title="Đối chiếu" tone={mismatch ? 'cho' : undefined}>
+          <ul className="ui-ds-gon">
             <li>
               Tổng tính lại: <strong>{formatMoney(preview.tongTinhLai)}</strong> đồng
             </li>
@@ -249,21 +246,20 @@ export function BoqImport({ contract }: { contract: ContractLite }) {
             <li>{preview.tongLech ? <Badge code="CANH_BAO" /> : <Badge code="DAT" />} {preview.tongLech ? 'Tổng lệch so với tệp gốc.' : 'Tổng khớp tệp gốc.'}</li>
             {preview.dongLech.length > 0 && <li>Dòng lệch thành tiền (số dòng Excel): {preview.dongLech.join(', ')}</li>}
           </ul>
+          </Card>
 
           {preview.loi.length > 0 && (
-            <>
-              <h2>Dòng lỗi (chưa nhận được)</h2>
-              <ul className="warnings" aria-label="Dòng lỗi">
+            <Card title="Dòng lỗi (chưa nhận được)" tone="loi">
+              <ul className="ui-canh-bao" aria-label="Dòng lỗi">
                 {preview.loi.map((l) => (
                   <li key={l.sourceRow}>{l.message}</li>
                 ))}
               </ul>
-            </>
+            </Card>
           )}
 
           <h2>Xem trước ({preview.dong.length} dòng)</h2>
-          <div className="table-wrap">
-            <table>
+          <Table>
               <thead>
                 <tr>
                   <th>Dòng</th>
@@ -278,10 +274,10 @@ export function BoqImport({ contract }: { contract: ContractLite }) {
               </thead>
               <tbody>
                 {preview.dong.map((l) => (
-                  <tr key={l.sourceRow} className={l.mismatch ? 'row-bad' : undefined}>
+                  <tr key={l.sourceRow} className={l.mismatch ? 'ui-dong-loi' : undefined}>
                     <td>{l.sourceRow}</td>
                     <td>{l.code ?? ''}</td>
-                    <td>{l.description}</td>
+                    <td className="ui-cot-rong">{l.description}</td>
                     <td>{l.unit ?? ''}</td>
                     <td className="num">{formatQuantity(l.quantity)}</td>
                     <td className="num">{formatMoney(l.unitPrice)}</td>
@@ -290,18 +286,18 @@ export function BoqImport({ contract }: { contract: ContractLite }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </Table>
 
           {mismatch && (
-            <label className="check">
-              <input type="checkbox" checked={acceptMismatch} onChange={(e) => setAcceptMismatch(e.target.checked)} /> Tôi đã kiểm tra các dòng lệch và vẫn nhận (thành
-              tiền lấy theo phần mềm tính lại)
-            </label>
+            <CheckInput checked={acceptMismatch} onChange={(e) => setAcceptMismatch(e.target.checked)}>
+              Tôi đã kiểm tra các dòng lệch và vẫn nhận (thành tiền lấy theo phần mềm tính lại)
+            </CheckInput>
           )}
-          <button type="button" onClick={runImport} disabled={busy || !canImport}>
-            Nhận {preview.dong.length} dòng vào phiên bản nháp
-          </button>
+          <FormActions>
+            <Button onClick={runImport} disabled={busy || !canImport}>
+              Nhận {preview.dong.length} dòng vào phiên bản nháp
+            </Button>
+          </FormActions>
         </>
       )}
     </>

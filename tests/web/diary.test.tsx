@@ -457,10 +457,10 @@ describe('Lịch nhật ký, lũy kế khối lượng, lệnh dừng', () => {
     render(<CumulativeView projectId="p1" />);
     const table = await screen.findByRole('table', { name: 'Lũy kế khối lượng' });
     const over = within(table).getByText('Bê tông bệ trụ').closest('tr')!;
-    expect(over).toHaveClass('row-bad');
+    expect(over).toHaveClass('ui-dong-loi');
     expect(within(over).getByText('812,5')).toBeInTheDocument();
     expect(within(over).getByText('-12,5')).toBeInTheDocument();
-    expect(within(table).getByText('Cốt thép bệ trụ').closest('tr')).not.toHaveClass('row-bad');
+    expect(within(table).getByText('Cốt thép bệ trụ').closest('tr')).not.toHaveClass('ui-dong-loi');
     expect(screen.getByText(/lũy kế 812.5000 vượt khối lượng hợp đồng 800.0000\./)).toBeInTheDocument();
     expect(within(table).queryByText(/Đơn giá|Thành tiền/)).not.toBeInTheDocument();
   });

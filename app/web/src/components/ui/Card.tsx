@@ -1,9 +1,9 @@
 // GD-1 (docs/60 mục 1, 3): Thẻ nội dung và Ô số liệu (KPI) ở đầu trang chi tiết.
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 
-export function Card({ title, actions, children, tone }: { title?: string; actions?: ReactNode; children: ReactNode; tone?: 'loi' | 'cho' }) {
+export function Card({ title, actions, children, tone, className, ...rest }: { title?: string; actions?: ReactNode; children: ReactNode; tone?: 'loi' | 'cho' } & Omit<HTMLAttributes<HTMLElement>, 'title'>) {
   return (
-    <section className={`ui-the${tone ? ` ui-the-${tone}` : ''}`}>
+    <section className={['ui-the', tone ? `ui-the-${tone}` : '', className ?? ''].filter(Boolean).join(' ')} {...rest}>
       {(title || actions) && (
         <header className="ui-the-dau">
           {title && <h2>{title}</h2>}
@@ -47,5 +47,15 @@ export function PageHeader({ title, status, actions, children }: { title: string
       </div>
       {actions && <div className="ui-dau-trang-nut">{actions}</div>}
     </header>
+  );
+}
+
+/** GD-3: khối gập mở (ví dụ form "Lập … mới" đặt ngay trên danh sách). Đóng sẵn để trang danh sách gọn. */
+export function Collapsible({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="ui-the ui-gap-mo">
+      <summary>{title}</summary>
+      {children}
+    </details>
   );
 }

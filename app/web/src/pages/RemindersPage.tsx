@@ -44,7 +44,7 @@ export function RemindersPage() {
                 <Kpi label="Sắp đến hạn" value={b.muc.length - overdue} tone={b.muc.length - overdue ? 'cho' : 'dat'} icon={<CalendarClock />} />
                 <Kpi label="Mốc nhắc" value={`${b.mocNgay.join(', ')} ngày`} note="trước hạn" tone="tin" icon={<BellRing />} />
               </KpiRow>
-              <p className="muted">Mốc nhắc: {b.mocNgay.join(', ')} ngày trước hạn.</p>
+              <p className="ui-chu-phu">Mốc nhắc: {b.mocNgay.join(', ')} ngày trước hạn.</p>
               <DataTable
                 caption="Các hạn cần nhắc"
                 columns={columns}
