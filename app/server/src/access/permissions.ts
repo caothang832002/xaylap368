@@ -21,6 +21,8 @@ export const PERMISSIONS = [
   'XEM_DON_GIA_GIAO_THAU', // che trường ở máy chủ (mục 5)
   'NHAT_KY_LAP', // M2: lập, sửa nháp nhật ký thi công của mình, gửi xác nhận
   'NHAT_KY_MAU_SUA', // M2, PL-01: cấu hình trường bắt buộc của mẫu nhật ký theo dự án
+  'NHAT_KY_XAC_NHAN', // M2: xác nhận, từ chối nhật ký (người lập không tự xác nhận)
+  'LENH_DUNG_SUA', // M2, PL-08: lập lệnh dừng thi công, ghi điều kiện và cho thi công lại
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -49,7 +51,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   ],
   BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
-  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA'],
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA'],
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
   // M2 (docs/41 mục 4): kỹ thuật hiện trường lập, sửa nháp nhật ký của mình; không thấy đơn giá giao thầu.
   KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP'],

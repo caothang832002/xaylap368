@@ -11,6 +11,7 @@ import { ContractsController } from './contracts/contracts.controller.js';
 import { RegimeController } from './contracts/regime.controller.js';
 import { VersionsController } from './contracts/versions.controller.js';
 import { DiaryController } from './diary/diary.controller.js';
+import { StopOrdersController } from './diary/stop-orders.controller.js';
 import { GuaranteesController } from './guarantees/guarantees.controller.js';
 import { HealthController } from './health/health.controller.js';
 import { JvController } from './jv/jv.controller.js';
@@ -49,6 +50,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     PersonnelController,
     RemindersController,
     DiaryController,
+    StopOrdersController,
   ],
   providers: [
     InitialAdminBootstrap,

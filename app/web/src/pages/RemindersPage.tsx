@@ -1,4 +1,4 @@
-// Màn hình 6.5: bảng nhắc hạn (bảo lãnh, chứng chỉ chỉ huy trưởng) theo các mốc cấu hình.
+// Màn hình 6.5: bảng nhắc hạn (bảo lãnh, chứng chỉ chỉ huy trưởng, nhật ký thi công chờ xác nhận) theo các mốc cấu hình.
 import { api } from '../api';
 import { Badge, Status, useLoad } from '../components/common';
 import { formatDate } from '../format';
@@ -6,7 +6,7 @@ import { formatDate } from '../format';
 interface Board {
   mocNgay: number[];
   muc: {
-    loai: 'BAO_LANH' | 'CHUNG_CHI';
+    loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY';
     id: string;
     moTa: string;
     hetHan: string;
