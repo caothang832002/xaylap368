@@ -3,7 +3,17 @@
 
 export type Shift = 'CA_NGAY' | 'CA_DEM';
 
+/**
+ * M2-4, PL-18: dấu của dòng do AI đề xuất. DE_XUAT = còn nhãn "AI đề xuất", chưa được người lập duyệt (không gửi xác nhận
+ * được); DA_CHAP_NHAN = người lập chấp nhận nguyên văn; DA_SUA = người lập đã sửa. Không có dấu = người lập tự nhập.
+ */
+export interface AiMark {
+  deXuatId: string;
+  trangThai: 'DE_XUAT' | 'DA_CHAP_NHAN' | 'DA_SUA';
+}
+
 export interface WorkLineDraft {
+  ai?: AiMark | null;
   hangMucId: string;
   dongBoqKey: string;
   viTri: string;
@@ -29,6 +39,7 @@ export interface MaterialDraft {
 }
 
 export interface IncidentDraft {
+  ai?: AiMark | null;
   loai: string;
   mucDo: string;
   moTa: string;
@@ -125,6 +136,7 @@ export function toPayload(content: DiaryContent): Record<string, unknown> {
       moTa: requiredText(l.moTa, `mô tả công việc (dòng ${i + 1})`),
       khoiLuong: parseQuantityInput(l.khoiLuong, `Khối lượng công việc (dòng ${i + 1})`),
       donVi: orNull(l.donVi),
+      ...(l.ai ? { ai: l.ai } : {}),
     })),
     nhanLuc: content.nhanLuc.map(resource('nhân lực')),
     thietBi: content.thietBi.map(resource('thiết bị')),
@@ -140,6 +152,7 @@ export function toPayload(content: DiaryContent): Record<string, unknown> {
       moTa: requiredText(e.moTa, `mô tả sự việc (dòng ${i + 1})`),
       nguoiLienQuan: orNull(e.nguoiLienQuan),
       hangMucId: orNull(e.hangMucId),
+      ...(e.ai ? { ai: e.ai } : {}),
     })),
   };
 }
@@ -163,16 +176,31 @@ export interface DiaryDetail {
   confirmedAt: string | null;
   correctsDiaryId: string | null;
   correctionReason: string | null;
-  workLines: { id: string; wbsNodeId: string | null; boqLineKey: string | null; location: string | null; chainageFromM: number | null; chainageToM: number | null; description: string; quantity: string | null; unit: string | null }[];
+  workLines: { id: string; wbsNodeId: string | null; boqLineKey: string | null; location: string | null; chainageFromM: number | null; chainageToM: number | null; description: string; quantity: string | null; unit: string | null; aiProposalId?: string | null; aiStatus?: AiMark['trangThai'] | null }[];
   resources: { id: string; kind: 'NHAN_LUC' | 'THIET_BI'; name: string; quantity: string; unit: string | null; partnerId: string | null }[];
   materials: { id: string; name: string; quantity: string; unit: string | null; lotNumber: string | null }[];
-  incidents: { id: string; type: string; severity: string; description: string; peopleInvolved: string | null; wbsNodeId: string | null }[];
+  incidents: { id: string; type: string; severity: string; description: string; peopleInvolved: string | null; wbsNodeId: string | null; aiProposalId?: string | null; aiStatus?: AiMark['trangThai'] | null }[];
   confirmations: { id: string; round: number; role: string; decision: string; comment: string | null; at: string }[];
   nguoiLap?: string | null;
   thieuTruongBatBuoc?: string[];
   conThieuXacNhan?: string[];
   dinhChinhBoi?: { id: string; status: string; correctionReason: string | null }[];
   canhBao?: string[];
+  /** Số dòng AI đề xuất còn chờ người lập duyệt. */
+  aiChoDuyet?: number;
+}
+
+const markOf = (row: { aiProposalId?: string | null; aiStatus?: AiMark['trangThai'] | null }): { ai?: AiMark } =>
+  row.aiProposalId && row.aiStatus ? { ai: { deXuatId: row.aiProposalId, trangThai: row.aiStatus } } : {};
+
+/** Còn dòng AI đề xuất chưa được người lập chấp nhận hoặc sửa. */
+export function pendingAiCount(content: DiaryContent): number {
+  return [...content.congViec, ...content.suViec].filter((x) => x.ai?.trangThai === 'DE_XUAT').length;
+}
+
+/** Người lập sửa một dòng AI đề xuất: dòng thành "đã sửa" (không còn chờ duyệt). */
+export function touchAi<T extends { ai?: AiMark | null }>(row: T): { ai?: AiMark | null } {
+  return row.ai?.trangThai === 'DE_XUAT' ? { ai: { ...row.ai, trangThai: 'DA_SUA' } } : {};
 }
 
 /** Nhật ký trên máy chủ → nội dung form (để sửa nháp hoặc lập bản đính chính). */
@@ -192,11 +220,12 @@ export function contentFromDiary(d: DiaryDetail): DiaryContent {
       moTa: l.description,
       khoiLuong: quantityToInput(l.quantity),
       donVi: l.unit ?? '',
+      ...markOf(l),
     })),
     nhanLuc: resources('NHAN_LUC'),
     thietBi: resources('THIET_BI'),
     vatTu: d.materials.map((m) => ({ ten: m.name, soLuong: quantityToInput(m.quantity), donVi: m.unit ?? '', lo: m.lotNumber ?? '' })),
-    suViec: d.incidents.map((e) => ({ loai: e.type, mucDo: e.severity, moTa: e.description, nguoiLienQuan: e.peopleInvolved ?? '', hangMucId: e.wbsNodeId ?? '' })),
+    suViec: d.incidents.map((e) => ({ loai: e.type, mucDo: e.severity, moTa: e.description, nguoiLienQuan: e.peopleInvolved ?? '', hangMucId: e.wbsNodeId ?? '', ...markOf(e) })),
   };
 }
 

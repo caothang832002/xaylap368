@@ -16,14 +16,20 @@ import {
   flattenWbs,
   INCIDENT_TYPES,
   newSyncKey,
+  pendingAiCount,
+  quantityToInput,
   SEVERITIES,
   todayVietnam,
+  touchAi,
   toPayload,
+  type AiMark,
   type DiaryContent,
   type DiaryDetail,
+  type IncidentDraft,
   type ResourceDraft,
   type Shift,
   type WbsNode,
+  type WorkLineDraft,
 } from '../diary/model';
 import { diaryQueue, type DiaryDraft, type DiaryQueue, type DraftPhoto } from '../diary/queue';
 import { appendSpoken, VoiceButton } from '../diary/voice';
@@ -127,6 +133,30 @@ function Rows<T>({ name, items, onChange, make, render }: { name: string; items:
   );
 }
 
+/** Kết quả POST /du-an/:id/nhat-ky/ai/de-xuat. */
+interface AiProposal {
+  deXuatId: string;
+  nhaCungCap: { ten: string; goiRaNgoai: boolean };
+  ghiChu: string | null;
+  congViec: { moTa: string; khoiLuong: string | null; donVi: string | null; dongBoqKey: string | null; hangMucId: string | null }[];
+  suViec: { loai: string; mucDo: string; moTa: string; hangMucId: string | null }[];
+  khongTach: string[];
+}
+
+/** Nhãn và nút duyệt của một dòng do AI đề xuất (PL-18): còn nhãn "AI đề xuất" cho tới khi người lập chấp nhận hoặc sửa. */
+function AiReview({ ai, onAccept }: { ai: AiMark | null | undefined; onAccept: () => void }) {
+  if (!ai) return null;
+  if (ai.trangThai !== 'DE_XUAT') return <span className="badge badge-muted">{ai.trangThai === 'DA_SUA' ? 'AI đề xuất · bạn đã sửa' : 'AI đề xuất · bạn đã chấp nhận'}</span>;
+  return (
+    <span className="ai-review">
+      <span className="badge badge-warn">AI đề xuất</span>{' '}
+      <button type="button" className="secondary" onClick={onAccept}>
+        Chấp nhận dòng này
+      </button>
+    </span>
+  );
+}
+
 export interface EditorValue {
   ngay: string;
   ca: Shift;
@@ -145,6 +175,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
     [content.hopDongId, value.ngay],
   );
   const template = useLoad(() => cachedGet<TemplateView>(`/du-an/${projectId}/nhat-ky/mau`), [projectId]);
+  const [aiNote, setAiNote] = useState<string | null>(null);
 
   const wbsOptions = useMemo(() => flattenWbs(wbs.data ?? []).map((n): [string, string] => [n.id, n.label]), [wbs.data]);
   const boqLines = useMemo(() => {
@@ -213,6 +244,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
           make={emptyWorkLine}
           render={(l, setRow) => (
             <>
+              <AiReview ai={l.ai} onAccept={() => setRow({ ai: { ...l.ai!, trangThai: 'DA_CHAP_NHAN' } })} />
               {content.hopDongId && (
                 <Select
                   label="Dòng khối lượng (BOQ)"
@@ -220,22 +252,22 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
                   onChange={(dongBoqKey) => {
                     const line = boqLines.find((b) => b.lineKey === dongBoqKey);
                     // Chọn dòng BOQ thì điền sẵn mô tả và đơn vị (chỉ khi ô còn trống), người lập vẫn sửa được.
-                    setRow({ dongBoqKey, moTa: l.moTa.trim() || !line ? l.moTa : line.description, donVi: l.donVi.trim() || !line ? l.donVi : (line.unit ?? '') });
+                    setRow({ dongBoqKey, moTa: l.moTa.trim() || !line ? l.moTa : line.description, donVi: l.donVi.trim() || !line ? l.donVi : (line.unit ?? ''), ...touchAi(l) });
                   }}
                   options={boqOptions}
                   empty="— Không gắn dòng BOQ —"
                 />
               )}
-              <Select label="Hạng mục" value={l.hangMucId} onChange={(hangMucId) => setRow({ hangMucId })} options={wbsOptions} empty="— Chưa chọn —" />
-              <TextInput label="Vị trí, cấu kiện" value={l.viTri} onChange={(viTri) => setRow({ viTri })} />
-              <TextInput label="Lý trình từ (Km1+250)" value={l.lyTrinhTu} onChange={(lyTrinhTu) => setRow({ lyTrinhTu })} />
-              <TextInput label="Lý trình đến" value={l.lyTrinhDen} onChange={(lyTrinhDen) => setRow({ lyTrinhDen })} />
+              <Select label="Hạng mục" value={l.hangMucId} onChange={(hangMucId) => setRow({ hangMucId, ...touchAi(l) })} options={wbsOptions} empty="— Chưa chọn —" />
+              <TextInput label="Vị trí, cấu kiện" value={l.viTri} onChange={(viTri) => setRow({ viTri, ...touchAi(l) })} />
+              <TextInput label="Lý trình từ (Km1+250)" value={l.lyTrinhTu} onChange={(lyTrinhTu) => setRow({ lyTrinhTu, ...touchAi(l) })} />
+              <TextInput label="Lý trình đến" value={l.lyTrinhDen} onChange={(lyTrinhDen) => setRow({ lyTrinhDen, ...touchAi(l) })} />
               <Field label="Mô tả công việc">
-                <textarea rows={2} value={l.moTa} onChange={(e) => setRow({ moTa: e.target.value })} />
+                <textarea rows={2} value={l.moTa} onChange={(e) => setRow({ moTa: e.target.value, ...touchAi(l) })} />
               </Field>
-              <VoiceButton label="Nói mô tả" onText={(text) => setRow({ moTa: appendSpoken(l.moTa, text) })} />
-              <TextInput label="Khối lượng" value={l.khoiLuong} onChange={(khoiLuong) => setRow({ khoiLuong })} />
-              <TextInput label="Đơn vị" value={l.donVi} onChange={(donVi) => setRow({ donVi })} />
+              <VoiceButton label="Nói mô tả" onText={(text) => setRow({ moTa: appendSpoken(l.moTa, text), ...touchAi(l) })} />
+              <TextInput label="Khối lượng" value={l.khoiLuong} onChange={(khoiLuong) => setRow({ khoiLuong, ...touchAi(l) })} />
+              <TextInput label="Đơn vị" value={l.donVi} onChange={(donVi) => setRow({ donVi, ...touchAi(l) })} />
             </>
           )}
         />
@@ -275,14 +307,15 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
           make={emptyIncident}
           render={(e, setRow) => (
             <>
-              <Select label="Loại sự việc" value={e.loai} onChange={(loai) => setRow({ loai })} options={INCIDENT_TYPES.map((c) => [c, label(c)])} />
-              <Select label="Mức độ" value={e.mucDo} onChange={(mucDo) => setRow({ mucDo })} options={SEVERITIES.map((c) => [c, label(c)])} />
-              <Select label="Hạng mục liên quan" value={e.hangMucId} onChange={(hangMucId) => setRow({ hangMucId })} options={wbsOptions} empty="— Toàn dự án —" />
+              <AiReview ai={e.ai} onAccept={() => setRow({ ai: { ...e.ai!, trangThai: 'DA_CHAP_NHAN' } })} />
+              <Select label="Loại sự việc" value={e.loai} onChange={(loai) => setRow({ loai, ...touchAi(e) })} options={INCIDENT_TYPES.map((c) => [c, label(c)])} />
+              <Select label="Mức độ" value={e.mucDo} onChange={(mucDo) => setRow({ mucDo, ...touchAi(e) })} options={SEVERITIES.map((c) => [c, label(c)])} />
+              <Select label="Hạng mục liên quan" value={e.hangMucId} onChange={(hangMucId) => setRow({ hangMucId, ...touchAi(e) })} options={wbsOptions} empty="— Toàn dự án —" />
               <Field label="Mô tả sự việc">
-                <textarea rows={2} value={e.moTa} onChange={(ev) => setRow({ moTa: ev.target.value })} />
+                <textarea rows={2} value={e.moTa} onChange={(ev) => setRow({ moTa: ev.target.value, ...touchAi(e) })} />
               </Field>
-              <VoiceButton label="Nói mô tả sự việc" onText={(text) => setRow({ moTa: appendSpoken(e.moTa, text) })} />
-              <TextInput label="Người liên quan" value={e.nguoiLienQuan} onChange={(nguoiLienQuan) => setRow({ nguoiLienQuan })} />
+              <VoiceButton label="Nói mô tả sự việc" onText={(text) => setRow({ moTa: appendSpoken(e.moTa, text), ...touchAi(e) })} />
+              <TextInput label="Người liên quan" value={e.nguoiLienQuan} onChange={(nguoiLienQuan) => setRow({ nguoiLienQuan, ...touchAi(e) })} />
             </>
           )}
         />
@@ -294,6 +327,38 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
         </Field>
         <VoiceButton onText={(text) => set({ ghiChu: appendSpoken(content.ghiChu, text) })} />
         <p className="muted small">Lời nói chỉ được chép vào ô ghi chú của nháp; bạn đọc lại và sửa trước khi lưu.</p>
+        <ActionButton
+          className="secondary"
+          action={async () => {
+            if (!content.ghiChu.trim()) throw new Error('Hãy nói hoặc gõ ghi chú trước, rồi mới nhờ AI tách.');
+            return api.post<AiProposal>(`/du-an/${projectId}/nhat-ky/ai/de-xuat`, { vanBan: content.ghiChu.trim(), hopDongId: content.hopDongId || null, ngay: value.ngay });
+          }}
+          onDone={(result) => {
+            const p = result as AiProposal;
+            const mark: AiMark = { deXuatId: p.deXuatId, trangThai: 'DE_XUAT' };
+            const work: WorkLineDraft[] = p.congViec.map((l) => ({ ...emptyWorkLine(), moTa: l.moTa, khoiLuong: quantityToInput(l.khoiLuong), donVi: l.donVi ?? '', dongBoqKey: content.hopDongId ? (l.dongBoqKey ?? '') : '', hangMucId: l.hangMucId ?? '', ai: mark }));
+            const incidents: IncidentDraft[] = p.suViec.map((e) => ({ ...emptyIncident(), loai: e.loai, mucDo: e.mucDo, moTa: e.moTa, hangMucId: e.hangMucId ?? '', ai: mark }));
+            set({ congViec: [...content.congViec, ...work], suViec: [...content.suViec, ...incidents] });
+            setAiNote(
+              [
+                `AI đề xuất ${work.length} công việc, ${incidents.length} sự việc (${p.nhaCungCap.ten}).`,
+                p.khongTach.length ? `Câu chưa tách được, bạn tự xử lý: ${p.khongTach.join('; ')}.` : '',
+                p.ghiChu ?? '',
+                'Hãy xem từng dòng có nhãn "AI đề xuất": chấp nhận, sửa hoặc bỏ. Còn dòng chưa duyệt thì chưa gửi xác nhận được.',
+              ]
+                .filter(Boolean)
+                .join(' '),
+            );
+          }}
+        >
+          AI đề xuất tách thành công việc, sự việc
+        </ActionButton>
+        {aiNote && (
+          <p className="card" role="status" aria-label="Kết quả AI đề xuất">
+            {aiNote}
+          </p>
+        )}
+        <p className="muted small">AI chỉ đề xuất, bạn là người quyết định (PL-18). Cần có mạng. Dữ liệu không gửi ra dịch vụ ngoài khi dự án chưa bật cho phép (PL-17).</p>
       </Section>
     </>
   );
@@ -375,6 +440,12 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
       toPayload(draft.noiDung);
     } catch (e) {
       setMessage({ tone: 'error', text: errorText(e) });
+      return;
+    }
+    // PL-18: dòng AI đề xuất chưa duyệt thì không gửi xác nhận (máy chủ cũng kiểm); lưu nháp thì vẫn được.
+    const pending = pendingAiCount(draft.noiDung);
+    if (submit && pending > 0) {
+      setMessage({ tone: 'error', text: `Còn ${pending} dòng có nhãn "AI đề xuất" chưa được bạn chấp nhận, sửa hoặc bỏ nên chưa gửi xác nhận được.` });
       return;
     }
     setBusy(true);
@@ -494,6 +565,7 @@ function CorrectionForm({ original }: { original: DiaryDetail }) {
         <ActionButton
           action={async () => {
             if (!reason.trim()) throw new Error('Cần ghi lý do đính chính.');
+            if (pendingAiCount(value.noiDung) > 0) throw new Error('Còn dòng có nhãn "AI đề xuất" chưa được bạn chấp nhận, sửa hoặc bỏ.');
             return api.post<{ id: string }>(`/nhat-ky/${original.id}/dinh-chinh`, { khoaDongBo: syncKey, lyDo: reason.trim(), ...toPayload(value.noiDung) });
           }}
           onDone={(created) => goTo(`nhat-ky/${(created as { id: string }).id}`)}

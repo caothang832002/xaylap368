@@ -497,3 +497,90 @@ describe('Lịch nhật ký, lũy kế khối lượng, lệnh dừng', () => {
     expect(bodyOf(s.calls.find((c) => c.url === '/api/lenh-dung/o1/cho-thi-cong-lai')!)).toEqual({ chungCu: 'Biên bản kiểm tra giả lập số 01' });
   });
 });
+
+// Việc M2-4 (docs/41 mục 3 "AI", mục 6 bài 7).
+describe('AI đề xuất trong nhật ký (PL-18)', () => {
+  const PROPOSAL = {
+    deXuatId: 'ai-1', nhan: 'AI đề xuất', nhaCungCap: { ma: 'quy-tac-noi-bo', ten: 'Tách câu theo quy tắc (chạy trong máy chủ, không gọi dịch vụ ngoài)', goiRaNgoai: false }, ghiChu: null,
+    congViec: [
+      { moTa: 'Sáng đổ bê tông bệ trụ 12,5 khối', khoiLuong: '12.5', donVi: 'm3', dongBoqKey: null, hangMucId: 'w2', cauGoc: 'sáng đổ bê tông bệ trụ 12,5 khối' },
+      { moTa: 'Chiều lắp cốt thép', khoiLuong: null, donVi: null, dongBoqKey: null, hangMucId: null, cauGoc: 'chiều lắp cốt thép' },
+    ],
+    suViec: [{ loai: 'AN_TOAN', mucDo: 'NHE', moTa: 'Một công nhân bị ngã xây xát nhẹ', hangMucId: null, cauGoc: 'một công nhân bị ngã xây xát nhẹ' }],
+    khongTach: ['trời nổi gió to'],
+  };
+
+  it('AI chỉ điền vào nháp kèm nhãn "AI đề xuất"; còn dòng chưa duyệt thì không gửi xác nhận; chấp nhận, sửa, bỏ xong mới gửi được', async () => {
+    const queue = newQueue();
+    const s = server({
+      '/api/toi': ME,
+      ...LISTS,
+      'POST /api/du-an/p1/nhat-ky/ai/de-xuat': PROPOSAL,
+      'POST /api/du-an/p1/nhat-ky': { id: 'd9', status: 'NHAP', daCo: false },
+      'POST /api/nhat-ky/d9/gui-xac-nhan': { id: 'd9', status: 'CHO_XAC_NHAN' },
+    });
+    render(<DiaryEditPage projectId="p1" syncKey="khoa-ai-000001" queue={queue} />);
+    const aiButton = await screen.findByRole('button', { name: 'AI đề xuất tách thành công việc, sự việc' });
+    // Chưa có ghi chú thì không gọi AI.
+    fireEvent.click(aiButton);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hãy nói hoặc gõ ghi chú trước');
+    expect(s.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('Sáng'), { target: { value: 'Nắng' } });
+    fireEvent.change(screen.getByLabelText('Ghi chú chung'), { target: { value: 'sáng đổ bê tông bệ trụ 12,5 khối chiều lắp cốt thép' } });
+    fireEvent.click(aiButton);
+    const note = await screen.findByRole('status', { name: 'Kết quả AI đề xuất' });
+    expect(note).toHaveTextContent('AI đề xuất 2 công việc, 1 sự việc');
+    expect(note).toHaveTextContent('Câu chưa tách được, bạn tự xử lý: trời nổi gió to.');
+    expect(bodyOf(s.calls.find((c) => c.url.endsWith('/ai/de-xuat'))!)).toMatchObject({ vanBan: 'sáng đổ bê tông bệ trụ 12,5 khối chiều lắp cốt thép', hopDongId: null });
+
+    const row1 = screen.getByRole('group', { name: 'Công việc 1' });
+    const row2 = screen.getByRole('group', { name: 'Công việc 2' });
+    const incident = screen.getByRole('group', { name: 'Sự việc 1' });
+    expect(within(row1).getByLabelText('Mô tả công việc')).toHaveValue('Sáng đổ bê tông bệ trụ 12,5 khối');
+    expect(within(row1).getByLabelText('Khối lượng')).toHaveValue('12,5');
+    expect(within(row1).getByLabelText('Hạng mục')).toHaveValue('w2');
+    for (const row of [row1, row2, incident]) expect(within(row).getByText('AI đề xuất')).toBeInTheDocument();
+    // Nằm trong nháp của máy với dấu DE_XUAT; chưa có gì được ghi vào nhật ký trên máy chủ.
+    expect(queue.get('khoa-ai-000001')!.noiDung.congViec.map((l) => l.ai)).toEqual([{ deXuatId: 'ai-1', trangThai: 'DE_XUAT' }, { deXuatId: 'ai-1', trangThai: 'DE_XUAT' }]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu và gửi xác nhận' }));
+    expect(await screen.findByText(/Còn 3 dòng có nhãn "AI đề xuất" chưa được bạn chấp nhận, sửa hoặc bỏ/)).toBeInTheDocument();
+    expect(s.calls.filter((c) => c.url === '/api/du-an/p1/nhat-ky')).toHaveLength(0);
+
+    // Chấp nhận dòng 1, sửa dòng 2, bỏ sự việc.
+    fireEvent.click(within(row1).getByRole('button', { name: 'Chấp nhận dòng này' }));
+    expect(within(row1).getByText('AI đề xuất · bạn đã chấp nhận')).toBeInTheDocument();
+    fireEvent.change(within(row2).getByLabelText('Mô tả công việc'), { target: { value: 'Lắp dựng cốt thép thân trụ' } });
+    expect(within(row2).getByText('AI đề xuất · bạn đã sửa')).toBeInTheDocument();
+    expect(within(row2).queryByRole('button', { name: 'Chấp nhận dòng này' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ sự việc 1' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu và gửi xác nhận' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/nhat-ky/d9'));
+    const sent = bodyOf(s.calls.find((c) => c.method === 'POST' && c.url === '/api/du-an/p1/nhat-ky')!);
+    expect(sent.congViec).toMatchObject([
+      { moTa: 'Sáng đổ bê tông bệ trụ 12,5 khối', khoiLuong: '12.5', ai: { deXuatId: 'ai-1', trangThai: 'DA_CHAP_NHAN' } },
+      { moTa: 'Lắp dựng cốt thép thân trụ', ai: { deXuatId: 'ai-1', trangThai: 'DA_SUA' } },
+    ]);
+    expect(sent.suViec).toEqual([]);
+    expect(s.calls.some((c) => c.url === '/api/nhat-ky/d9/gui-xac-nhan')).toBe(true);
+  });
+
+  it('chi tiết nhật ký ghi rõ dòng nào do AI đề xuất và người lập đã duyệt chưa', async () => {
+    const withAi = {
+      ...DIARY, status: 'NHAP', round: 0, conThieuXacNhan: [], aiChoDuyet: 1,
+      workLines: [{ ...DIARY.workLines[0], aiProposalId: 'ai-1', aiStatus: 'DA_SUA' }, { ...DIARY.workLines[0], id: 'l2', description: 'Lắp cốt thép', aiProposalId: 'ai-1', aiStatus: 'DE_XUAT' }],
+      incidents: [],
+    };
+    const queue = newQueue();
+    server({ '/api/toi': ME, ...DETAIL_ROUTES, '/api/nhat-ky/d1': withAi });
+    render(<DiaryDetailPage id="d1" queue={queue} />);
+    expect(await screen.findByRole('note', { name: 'AI đề xuất chờ duyệt' })).toHaveTextContent('Còn 1 dòng có nhãn "AI đề xuất"');
+    expect(screen.getByText('AI đề xuất · người lập đã sửa')).toBeInTheDocument();
+    expect(screen.getByText('AI đề xuất · chưa duyệt')).toBeInTheDocument();
+    // Chép về máy để sửa thì giữ nguyên dấu AI của từng dòng.
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa nhật ký' }));
+    expect(queue.get('khoa-da-gui-01')!.noiDung.congViec.map((l) => l.ai?.trangThai)).toEqual(['DA_SUA', 'DE_XUAT']);
+  });
+});
