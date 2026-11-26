@@ -309,6 +309,8 @@ model Contract {
   invoiceRequests     InvoiceRequest[]
   jvMembers           JvMember[]
   jvPendingAllocation JvPendingAllocation?
+  advances            Advance[]
+  retention           Retention?
 
   @@unique([projectId, number])
   @@index([projectId])
@@ -506,6 +508,109 @@ model SubcontractOverride {
   createdAt        DateTime       @default(now())
 
   @@index([subcontractId, parentLineKey])
+}
+
+// ---------------------------------------------------------------------------
+// Tạm ứng (mục 3, 4.6; PL-21 đề xuất) và tiền giữ lại (mục 3, 4.7; PL-19 phần dữ liệu)
+// ---------------------------------------------------------------------------
+
+enum AdvanceRecoveryMethod {
+  THEO_TY_LE
+  THEO_MOC
+  NHAP_TAY
+}
+
+/// Tạm ứng theo hợp đồng. Mức và cách thu hồi lấy theo hợp đồng nhập vào; kiểm với quy định qua bộ quy tắc.
+model Advance {
+  id                String                @id @default(uuid()) @db.Uuid
+  projectId         String                @db.Uuid
+  contractId        String                @db.Uuid
+  /// Giá trị tạm ứng theo hợp đồng (đồng).
+  agreedAmount      BigInt
+  recoveryMethod    AdvanceRecoveryMethod
+  /// THEO_TY_LE: tỷ lệ thu hồi trên giá trị mỗi kỳ (phần vạn).
+  recoveryRateBp    Int?
+  /// Bắt đầu thu hồi khi lũy kế giá trị thanh toán đạt tỷ lệ này của giá hợp đồng (phần vạn).
+  recoveryStartBp   Int?
+  /// Thu hồi hết khi lũy kế giá trị thanh toán đạt tỷ lệ này của giá hợp đồng (phần vạn).
+  recoveryEndBp     Int?
+  recoveryStartDate DateTime?             @db.Date
+  recoveryEndDate   DateTime?             @db.Date
+  /// THEO_MOC: [{ "ma": "M1", "moTa": "...", "soTien": "..." }]
+  milestones        Json?
+  /// NHAP_TAY: [{ "ky": 1, "soTien": "..." }]
+  manualSchedule    Json?
+  /// Bảo lãnh tạm ứng liên kết (bảng bảo lãnh ở việc 8).
+  guaranteeId       String?               @db.Uuid
+  /// Quyết định cho phép tạm ứng vượt mức thông thường (số, ngày, người ký). Tệp đính kèm qua Attachment.
+  exceptionDecision String?
+  note              String?
+  createdById       String?               @db.Uuid
+  createdAt         DateTime              @default(now())
+
+  contract      Contract              @relation(fields: [contractId], references: [id])
+  disbursements AdvanceDisbursement[]
+  recoveries    AdvanceRecovery[]
+}
+
+/// Một lần cấp tạm ứng. Chỉ lần đã duyệt (DA_DUYET) mới tính vào số đã cấp; người lập không tự duyệt.
+model AdvanceDisbursement {
+  id          String         @id @default(uuid()) @db.Uuid
+  projectId   String         @db.Uuid
+  advanceId   String         @db.Uuid
+  date        DateTime       @db.Date
+  amount      BigInt
+  document    String
+  status      ApprovalStatus @default(CHO_DUYET)
+  createdById String         @db.Uuid
+  decidedById String?        @db.Uuid
+  decidedAt   DateTime?
+  createdAt   DateTime       @default(now())
+
+  advance Advance @relation(fields: [advanceId], references: [id])
+}
+
+/// Một lần thu hồi tạm ứng thực tế (M4 sẽ ghi khi chốt kỳ; M1 cho ghi tay).
+model AdvanceRecovery {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  advanceId   String   @db.Uuid
+  date        DateTime @db.Date
+  amount      BigInt
+  periodRef   String?
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  advance Advance @relation(fields: [advanceId], references: [id])
+}
+
+enum RetentionReleaseType {
+  KHI_BAN_GIAO
+  KHI_HET_BAO_HANH
+  KHI_NOP_BAO_LANH_BAO_HANH
+}
+
+/// Tiền giữ lại theo hợp đồng. PL-19: không tự trả chỉ vì hết hạn bảo hành; cần xác nhận điều kiện hoàn trả.
+model Retention {
+  id                   String               @id @default(uuid()) @db.Uuid
+  projectId            String               @db.Uuid
+  contractId           String               @unique @db.Uuid
+  /// Tỷ lệ giữ lại mỗi kỳ (phần vạn).
+  rateBp               Int
+  /// Trần giữ lại: số tiền cố định, hoặc tỷ lệ trên giá hợp đồng (phần vạn). Có cả hai thì lấy số nhỏ hơn.
+  capAmount            BigInt?
+  capRateBp            Int?
+  releaseType          RetentionReleaseType
+  releaseConditionText String
+  /// Xác nhận điều kiện hoàn trả đã thỏa (ví dụ biên bản hoàn thành bảo hành); chưa có thì không hoàn trả.
+  releaseConfirmedById String?              @db.Uuid
+  releaseConfirmedAt   DateTime?
+  releaseEvidence      String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  contract Contract @relation(fields: [contractId], references: [id])
 }
 
 /// PL-13: quy định được chọn cho hợp đồng (sau khi người có quyền xác nhận).
