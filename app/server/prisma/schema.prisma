@@ -73,17 +73,153 @@ model PermissionGrant {
 }
 
 // ---------------------------------------------------------------------------
-// Dự án (bản tối thiểu ở việc 2; các trường nghiệp vụ thêm ở việc 3)
+// ORG-01, ORG-02: đơn vị, đối tác (dữ liệu dùng chung, không có projectId)
 // ---------------------------------------------------------------------------
 
-model Project {
-  id        String   @id @default(uuid()) @db.Uuid
-  code      String   @unique
+enum OrgUnitType {
+  PHAP_NHAN
+  CHI_NHANH
+  PHONG
+  BAN_CHI_HUY
+}
+
+/// ORG-01: đơn vị của 368, có ngày hiệu lực.
+model OrgUnit {
+  id        String      @id @default(uuid()) @db.Uuid
+  code      String      @unique
   name      String
-  createdAt DateTime @default(now())
+  type      OrgUnitType
+  parentId  String?     @db.Uuid
+  validFrom DateTime    @db.Date
+  validTo   DateTime?   @db.Date
+  createdAt DateTime    @default(now())
+
+  parent   OrgUnit?  @relation("OrgUnitTree", fields: [parentId], references: [id])
+  children OrgUnit[] @relation("OrgUnitTree")
+}
+
+enum PartnerRole {
+  CHU_DAU_TU
+  BAN_QUAN_LY
+  TU_VAN
+  THANH_VIEN_LIEN_DANH
+  THAU_PHU
+  NHA_CUNG_CAP
+  NGAN_HANG
+}
+
+/// ORG-02: đối tác; một đối tác nhiều vai trò. isInternal = pháp nhân 368 (dùng cho báo cáo liên danh).
+model Partner {
+  id           String        @id @default(uuid()) @db.Uuid
+  code         String        @unique
+  name         String
+  taxCode      String?
+  roles        PartnerRole[]
+  isInternal   Boolean       @default(false)
+  address      String?
+  mergedIntoId String?       @db.Uuid
+  createdAt    DateTime      @default(now())
+
+  investorProjects   Project[] @relation("ProjectInvestor")
+  pmuProjects        Project[] @relation("ProjectPmu")
+  supervisorProjects Project[] @relation("ProjectSupervisor")
+
+  @@index([taxCode])
+}
+
+// ---------------------------------------------------------------------------
+// Dự án, gói thầu, hạng mục (ORG-03)
+// ---------------------------------------------------------------------------
+
+enum FundingSource {
+  DAU_TU_CONG
+  PPP
+  TU_NHAN
+  HON_HOP
+}
+
+enum WorkGrade {
+  DAC_BIET
+  I
+  II
+  III
+  IV
+}
+
+model Project {
+  id                     String         @id @default(uuid()) @db.Uuid
+  code                   String         @unique
+  name                   String
+  location               String?
+  workType               String?
+  workGrade              WorkGrade?
+  fundingSource          FundingSource?
+  investorId             String?        @db.Uuid
+  pmuId                  String?        @db.Uuid
+  supervisorId           String?        @db.Uuid
+  investmentDecisionDate DateTime?      @db.Date
+  createdAt              DateTime       @default(now())
+
+  investor   Partner? @relation("ProjectInvestor", fields: [investorId], references: [id])
+  pmu        Partner? @relation("ProjectPmu", fields: [pmuId], references: [id])
+  supervisor Partner? @relation("ProjectSupervisor", fields: [supervisorId], references: [id])
 
   roleAssignments  RoleAssignment[]
   permissionGrants PermissionGrant[]
+  bidPackages      BidPackage[]
+  wbsNodes         WbsNode[]
+}
+
+/// Gói thầu. Các mốc dùng cho xác định quy định áp dụng (mục 4.1, PL-13).
+model BidPackage {
+  id               String    @id @default(uuid()) @db.Uuid
+  projectId        String    @db.Uuid
+  code             String
+  name             String
+  selectionMethod  String?
+  hsmtApprovedDate DateTime? @db.Date
+  hsmtIssuedDate   DateTime? @db.Date
+  bidClosingDate   DateTime? @db.Date
+  createdAt        DateTime  @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@unique([projectId, code])
+}
+
+enum WbsKind {
+  HANG_MUC
+  CAU
+  DUONG
+  TRU
+  MO
+  NHIP
+  DOAN_TUYEN
+  CAU_KIEN
+  KHAC
+}
+
+/// ORG-03: cây hạng mục. id là KHÓA ỔN ĐỊNH: đổi tên, đổi mã hiển thị không đổi id.
+/// Mã chỉ cần duy nhất trong cùng nút cha, nên hai cầu cùng có trụ T12 là hai nút riêng.
+model WbsNode {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  parentId      String?  @db.Uuid
+  code          String
+  name          String
+  kind          WbsKind
+  /// Lý trình tính bằng mét (Km1+250 = 1250).
+  chainageFromM Int?
+  chainageToM   Int?
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  project  Project   @relation(fields: [projectId], references: [id])
+  parent   WbsNode?  @relation("WbsTree", fields: [parentId], references: [id])
+  children WbsNode[] @relation("WbsTree")
+
+  @@unique([projectId, parentId, code])
+  @@index([projectId])
 }
 
 // ---------------------------------------------------------------------------
