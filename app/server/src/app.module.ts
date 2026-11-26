@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AiController } from './ai/ai.controller.js';
 import { AdvancesController } from './advances/advances.controller.js';
 import { AttachmentsController } from './attachments/attachments.controller.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
@@ -51,6 +52,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     RemindersController,
     DiaryController,
     StopOrdersController,
+    AiController,
   ],
   providers: [
     InitialAdminBootstrap,

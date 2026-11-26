@@ -47,6 +47,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SiteDiaryConfirmation: 'projectId',
   SiteDiaryIncident: 'projectId',
   StopWorkOrder: 'projectId',
+  AiProposal: 'projectId',
+  ProjectAiSetting: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

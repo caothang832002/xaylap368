@@ -22,6 +22,13 @@ interface AttachmentRow {
   longitude: string | null;
 }
 
+/** Nhãn nguồn gốc của dòng do AI đề xuất (PL-18). */
+function AiTag({ status }: { status: string | null | undefined }) {
+  if (!status) return null;
+  if (status === 'DE_XUAT') return <span className="badge badge-warn">AI đề xuất · chưa duyệt</span>;
+  return <span className="badge badge-muted">{status === 'DA_SUA' ? 'AI đề xuất · người lập đã sửa' : 'AI đề xuất · người lập đã chấp nhận'}</span>;
+}
+
 function dateTime(value: string | null): string {
   if (!value) return '—';
   // Giờ Việt Nam (UTC+7).
@@ -130,6 +137,12 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
         </div>
       )}
 
+      {(d.aiChoDuyet ?? 0) > 0 && (
+        <p className="card card-bad" role="note" aria-label="AI đề xuất chờ duyệt">
+          Còn {d.aiChoDuyet} dòng có nhãn "AI đề xuất" chưa được người lập chấp nhận hoặc sửa (PL-18), chưa gửi xác nhận được.
+        </p>
+      )}
+
       <h2>Công việc trong ngày</h2>
       {d.workLines.length === 0 ? (
         <p className="muted">Không có dòng công việc.</p>
@@ -150,7 +163,9 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
                 <tr key={l.id}>
                   <td>{boqCode(l.boqLineKey) || '—'}</td>
                   <td>{position(l)}</td>
-                  <td className="pre">{l.description}</td>
+                  <td className="pre">
+                    {l.description} <AiTag status={l.aiStatus} />
+                  </td>
                   <td className="num">{formatQuantity(l.quantity)}</td>
                   <td>{l.unit ?? '—'}</td>
                 </tr>
@@ -198,7 +213,9 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
           {d.incidents.map((e) => (
             <li key={e.id} className={`card ${e.severity === 'NANG' ? 'card-bad' : ''}`}>
               <strong>{label(e.type)}</strong> · mức {label(e.severity).toLowerCase()} {wbsName(e.wbsNodeId) && `· ${wbsName(e.wbsNodeId)}`}
-              <div className="pre">{e.description}</div>
+              <div className="pre">
+                {e.description} <AiTag status={e.aiStatus} />
+              </div>
               {e.peopleInvolved && <div className="muted small">Người liên quan: {e.peopleInvolved}</div>}
               {e.type === 'AN_TOAN' && e.severity === 'NANG' && (
                 <div className="small">

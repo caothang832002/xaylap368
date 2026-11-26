@@ -981,6 +981,9 @@ model SiteDiaryWorkLine {
   /// Khối lượng thực hiện trong ngày, 4 chữ số lẻ như BOQ (Decimal, không phải số thực).
   quantity      Decimal? @db.Decimal(20, 4)
   unit          String?
+  /// M2-4, PL-18: dòng do AI đề xuất (trỏ về lần đề xuất) và người lập đã duyệt chưa. Trống = người lập tự nhập.
+  aiProposalId String?       @db.Uuid
+  aiStatus     AiItemStatus?
   sortOrder     Int      @default(0)
 
   diary SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
@@ -1112,6 +1115,9 @@ model SiteDiaryIncident {
   description    String
   peopleInvolved String?
   wbsNodeId      String?          @db.Uuid
+  /// M2-4, PL-18: dòng do AI đề xuất (trỏ về lần đề xuất) và người lập đã duyệt chưa. Trống = người lập tự nhập.
+  aiProposalId String?       @db.Uuid
+  aiStatus     AiItemStatus?
   sortOrder      Int              @default(0)
 
   diary SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
@@ -1141,4 +1147,46 @@ model StopWorkOrder {
   resumedAt        DateTime?
 
   @@index([projectId, status])
+}
+
+// ---------------------------------------------------------------- M2-4: AI đề xuất và lưu vết (PL-18, PL-17)
+
+/// Trạng thái duyệt của một dòng do AI đề xuất: DE_XUAT (chưa duyệt, còn nhãn "AI đề xuất", không được vào nhật ký
+/// gửi xác nhận), DA_CHAP_NHAN (người lập chấp nhận nguyên văn), DA_SUA (người lập đã sửa).
+enum AiItemStatus {
+  DE_XUAT
+  DA_CHAP_NHAN
+  DA_SUA
+}
+
+/// Lưu vết mỗi lần AI đề xuất: đầu vào, bản AI đề xuất (output) và bản người duyệt (reviewed, ghi khi gửi xác nhận nhật ký).
+/// Không sửa output sau khi tạo.
+model AiProposal {
+  id            String    @id @default(uuid()) @db.Uuid
+  projectId     String    @db.Uuid
+  /// Chức năng AI, ví dụ NHAT_KY_TACH_LOI_NOI.
+  feature       String
+  providerCode  String
+  /// Lần này có gửi dữ liệu ra dịch vụ ngoài không (PL-17).
+  external      Boolean   @default(false)
+  requestedById String    @db.Uuid
+  inputText     String
+  output        Json
+  createdAt     DateTime  @default(now())
+  diaryId       String?   @db.Uuid
+  reviewed      Json?
+  reviewedById  String?   @db.Uuid
+  reviewedAt    DateTime?
+
+  @@index([projectId, createdAt])
+  @@index([diaryId])
+}
+
+/// PL-17: cấu hình AI theo dự án. Mặc định KHÔNG cho gửi dữ liệu ra dịch vụ ngoài.
+model ProjectAiSetting {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @unique @db.Uuid
+  allowExternal Boolean  @default(false)
+  updatedById   String?  @db.Uuid
+  updatedAt     DateTime @updatedAt
 }
