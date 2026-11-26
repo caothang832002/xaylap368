@@ -120,12 +120,15 @@ model Partner {
   mergedIntoId String?       @db.Uuid
   createdAt    DateTime      @default(now())
 
-  jvMemberships      JvMember[] @relation("JvMemberPartner")
-  contractsAsPartyA  Contract[] @relation("ContractPartyA")
-  contractsAsPartyB  Contract[] @relation("ContractPartyB")
-  investorProjects   Project[]  @relation("ProjectInvestor")
-  pmuProjects        Project[]  @relation("ProjectPmu")
-  supervisorProjects Project[]  @relation("ProjectSupervisor")
+  jvMemberships           JvMember[]      @relation("JvMemberPartner")
+  guaranteesAsBank        Guarantee[]     @relation("GuaranteeBank")
+  guaranteesAsBeneficiary Guarantee[]     @relation("GuaranteeBeneficiary")
+  creditLine              BankCreditLine? @relation("CreditLineBank")
+  contractsAsPartyA       Contract[]      @relation("ContractPartyA")
+  contractsAsPartyB       Contract[]      @relation("ContractPartyB")
+  investorProjects        Project[]       @relation("ProjectInvestor")
+  pmuProjects             Project[]       @relation("ProjectPmu")
+  supervisorProjects      Project[]       @relation("ProjectSupervisor")
 
   @@index([taxCode])
 }
@@ -611,6 +614,148 @@ model Retention {
   updatedAt            DateTime             @updatedAt
 
   contract Contract @relation(fields: [contractId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// CASH-03 (phần bảo lãnh), docs/40 mục 3, 4.8: sổ bảo lãnh, hạn mức ngân hàng
+// ---------------------------------------------------------------------------
+
+enum GuaranteeType {
+  DU_THAU
+  THUC_HIEN_HD
+  TAM_UNG
+  BAO_HANH
+}
+
+enum GuaranteeStatus {
+  HIEU_LUC
+  DA_THU_HOI
+  HET_HAN
+}
+
+model Guarantee {
+  id             String          @id @default(uuid()) @db.Uuid
+  projectId      String          @db.Uuid
+  contractId     String?         @db.Uuid
+  type           GuaranteeType
+  bankId         String          @db.Uuid
+  letterNumber   String
+  beneficiaryId  String          @db.Uuid
+  /// Giá trị hiện hành (đồng); mỗi lần điều chỉnh ghi ở GuaranteeAmendment.
+  amount         BigInt
+  issueDate      DateTime        @db.Date
+  expiryDate     DateTime        @db.Date
+  status         GuaranteeStatus @default(HIEU_LUC)
+  revokedAt      DateTime?       @db.Date
+  revokeDocument String?
+  note           String?
+  createdById    String?         @db.Uuid
+  createdAt      DateTime        @default(now())
+
+  bank        Partner              @relation("GuaranteeBank", fields: [bankId], references: [id])
+  beneficiary Partner              @relation("GuaranteeBeneficiary", fields: [beneficiaryId], references: [id])
+  amendments  GuaranteeAmendment[]
+
+  @@index([projectId, expiryDate])
+  @@index([bankId, status])
+}
+
+/// Lần gia hạn hoặc điều chỉnh giá trị bảo lãnh.
+model GuaranteeAmendment {
+  id            String    @id @default(uuid()) @db.Uuid
+  projectId     String    @db.Uuid
+  guaranteeId   String    @db.Uuid
+  date          DateTime  @db.Date
+  oldExpiryDate DateTime  @db.Date
+  newExpiryDate DateTime? @db.Date
+  oldAmount     BigInt
+  newAmount     BigInt?
+  document      String
+  createdById   String?   @db.Uuid
+  createdAt     DateTime  @default(now())
+
+  guarantee Guarantee @relation(fields: [guaranteeId], references: [id])
+}
+
+/// Hạn mức bảo lãnh tại ngân hàng (dữ liệu dùng chung toàn công ty). Số đã dùng tính từ bảo lãnh còn hiệu lực.
+model BankCreditLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  bankId      String   @unique @db.Uuid
+  limitAmount BigInt
+  note        String?
+  updatedAt   DateTime @updatedAt
+
+  bank Partner @relation("CreditLineBank", fields: [bankId], references: [id])
+}
+
+/// Cấu hình chung (ví dụ các mốc nhắc hạn). Giá trị JSON.
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// PL-09, PL-43 (đề xuất), docs/40 mục 3, 4.9: nhân sự chủ chốt
+// ---------------------------------------------------------------------------
+
+enum Education {
+  TRUNG_CAP
+  CAO_DANG
+  DAI_HOC
+  THAC_SI
+  TIEN_SI
+}
+
+enum CapabilityGrade {
+  I
+  II
+  III
+}
+
+enum KeyRole {
+  CHI_HUY_TRUONG
+  PHU_TRACH_AN_TOAN
+  PHU_TRACH_KY_THUAT
+  PHU_TRACH_CHAT_LUONG
+  KHAC
+}
+
+enum AssessmentStatus {
+  CHO_DANH_GIA
+  DAT
+  KHONG_DAT
+}
+
+/// Nhân sự chủ chốt trên dự án. Tách riêng: hạng chứng chỉ hành nghề, hạng năng lực đánh giá được,
+/// hạng yêu cầu của công trình, người trong hồ sơ dự thầu. Chỉ dữ liệu giả lập; không lưu số căn cước thật.
+model KeyPersonnel {
+  id                 String           @id @default(uuid()) @db.Uuid
+  projectId          String           @db.Uuid
+  personName         String
+  role               KeyRole
+  assignmentDecision String?
+  education          Education?
+  major              String?
+  experienceMonths   Int?
+  /// [{ "ten": "...", "loai": "...", "cap": "...", "vaiTro": "..." }]
+  pastProjects       Json?
+  certField          String?
+  certGrade          CapabilityGrade?
+  certNumber         String?
+  certExpiry         DateTime?        @db.Date
+  assessedGrade      CapabilityGrade?
+  requiredGrade      CapabilityGrade?
+  /// Người được nêu trong hồ sơ dự thầu cho vị trí này (PL-43).
+  bidPersonName      String?
+  assessment         AssessmentStatus @default(CHO_DANH_GIA)
+  assessorId         String?          @db.Uuid
+  assessedAt         DateTime?
+  evidence           String?
+  createdById        String?          @db.Uuid
+  createdAt          DateTime         @default(now())
+
+  @@index([projectId])
 }
 
 /// PL-13: quy định được chọn cho hợp đồng (sau khi người có quyền xác nhận).

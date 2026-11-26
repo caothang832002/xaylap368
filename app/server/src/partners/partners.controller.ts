@@ -202,6 +202,9 @@ export const PARTNER_REFERENCES: readonly (readonly [string, string])[] = [
   ['contract', 'partyAId'],
   ['contract', 'partyBId'],
   ['jvMember', 'partnerId'],
+  ['guarantee', 'bankId'],
+  ['guarantee', 'beneficiaryId'],
+  ['bankCreditLine', 'bankId'],
 ];
 
 type UpdateManyDelegate = { updateMany(args: { where: object; data: object }): Promise<unknown> };

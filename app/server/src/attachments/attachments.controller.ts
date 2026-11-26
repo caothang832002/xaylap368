@@ -45,6 +45,14 @@ const ATTACHABLE: Record<string, { permission: Permission; projectOf(scoped: Sco
     permission: 'HOP_DONG_SUA',
     projectOf: async (s, id) => (await s.contract.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  Guarantee: {
+    permission: 'BAO_LANH_SUA',
+    projectOf: async (s, id) => (await s.guarantee.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
+  KeyPersonnel: {
+    permission: 'NHAN_SU_SUA',
+    projectOf: async (s, id) => (await s.keyPersonnel.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   Advance: {
     permission: 'TAM_UNG_SUA',
     projectOf: async (s, id) => (await s.advance.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,

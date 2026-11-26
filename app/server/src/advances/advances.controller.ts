@@ -18,6 +18,7 @@ import { LegalRulesService } from '../legal/legal-rules.service.js';
 import { blocks, type RuleCheck, type RuleContext } from '../legal/rules.js';
 import { roundingRuleOf, sumMoney } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { effectiveGuaranteeStatus } from '../reminders/reminders.js';
 import { advanceBalance, projectRecovery, projectRetention, type AdvanceTerms } from './advance-calc.js';
 import { checkAdvance, checkFullRecovery, PL21_CODES } from './advance-rules.js';
 
@@ -354,9 +355,11 @@ export class AdvancesController {
     });
   }
 
-  /** Việc 8 bổ sung kiểm tra loại và trạng thái bảo lãnh; ở việc 7 chỉ cần có liên kết. */
-  protected async hasAdvanceGuarantee(_scoped: ScopedPrisma, guaranteeId: string | null): Promise<boolean> {
-    return guaranteeId !== null;
+  /** Có bảo lãnh tạm ứng: bảo lãnh liên kết phải đúng loại TAM_UNG và còn hiệu lực thực tế. */
+  private async hasAdvanceGuarantee(scoped: ScopedPrisma, guaranteeId: string | null): Promise<boolean> {
+    if (!guaranteeId) return false;
+    const g = await scoped.guarantee.findUnique({ where: { id: guaranteeId } });
+    return !!g && g.type === 'TAM_UNG' && effectiveGuaranteeStatus(g, today()) === 'HIEU_LUC';
   }
 
   private async advanceOr404(scoped: ScopedPrisma, id: string) {
