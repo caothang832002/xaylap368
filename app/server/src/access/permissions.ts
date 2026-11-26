@@ -24,6 +24,7 @@ export const PERMISSIONS = [
   'NHAT_KY_XAC_NHAN', // M2: xác nhận, từ chối nhật ký (người lập không tự xác nhận)
   'LENH_DUNG_SUA', // M2, PL-08: lập lệnh dừng thi công, ghi điều kiện và cho thi công lại
   'AI_CAU_HINH_SUA', // M2-4, PL-17: bật, tắt cho phép gửi dữ liệu của dự án ra dịch vụ AI ngoài (mặc định tắt)
+  'NGHIEM_THU_LAP', // M3: lập yêu cầu nghiệm thu, lập và sửa biên bản nghiệm thu khi còn nháp
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -56,7 +57,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA'],
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
   // M2 (docs/41 mục 4): kỹ thuật hiện trường lập, sửa nháp nhật ký của mình; không thấy đơn giá giao thầu.
-  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP'],
+  // M3 (docs/42 mục 4): kỹ thuật lập yêu cầu và biên bản nghiệm thu. Vai trò QA/QC riêng chưa có, bổ sung khi 368 cần.
+  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP'],
 };
 
 /** Vai trò được thấy toàn bộ dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh) — mục 5. */
