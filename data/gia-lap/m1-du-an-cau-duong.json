@@ -1,0 +1,1088 @@
+{
+  "ghiChu": "Dữ liệu GIẢ LẬP cho M1 (docs/40 mục 7). Tên người, công ty, ngân hàng, số liệu đều là giả.",
+  "nguoiDung": [
+    {
+      "tenDangNhap": "quantri.gialap",
+      "hoTen": "Quản trị giả lập",
+      "vaiTro": "QUAN_TRI",
+      "toanCongTy": true
+    },
+    {
+      "tenDangNhap": "bgd.gialap",
+      "hoTen": "Ban giám đốc giả lập",
+      "vaiTro": "BAN_GIAM_DOC",
+      "toanCongTy": true
+    },
+    {
+      "tenDangNhap": "ktt.gialap",
+      "hoTen": "Kế toán trưởng giả lập",
+      "vaiTro": "KE_TOAN_TRUONG",
+      "toanCongTy": true
+    },
+    {
+      "tenDangNhap": "phapche.gialap",
+      "hoTen": "Pháp chế giả lập",
+      "vaiTro": "PHAP_CHE",
+      "toanCongTy": true
+    },
+    {
+      "tenDangNhap": "hopdong.gialap",
+      "hoTen": "Phòng hợp đồng giả lập",
+      "vaiTro": "PHONG_HOP_DONG"
+    },
+    {
+      "tenDangNhap": "gdda.gialap",
+      "hoTen": "Giám đốc dự án giả lập",
+      "vaiTro": "GIAM_DOC_DU_AN"
+    },
+    {
+      "tenDangNhap": "ketoan.gialap",
+      "hoTen": "Kế toán giả lập",
+      "vaiTro": "KE_TOAN"
+    },
+    {
+      "tenDangNhap": "cht.gialap",
+      "hoTen": "Chỉ huy trưởng giả lập",
+      "vaiTro": "CHI_HUY_TRUONG"
+    }
+  ],
+  "doiTac": [
+    {
+      "khoa": "chuDauTu",
+      "ma": "GL-BQLDA",
+      "ten": "Ban QLDA Giao thông Giả lập",
+      "maSoThue": "0000000001",
+      "vaiTro": [
+        "CHU_DAU_TU"
+      ]
+    },
+    {
+      "khoa": "tuVan",
+      "ma": "GL-TVGS",
+      "ten": "Công ty Tư vấn Giám sát Giả lập Omega",
+      "maSoThue": "0000000002",
+      "vaiTro": [
+        "TU_VAN"
+      ]
+    },
+    {
+      "khoa": "dungDau",
+      "ma": "GL-GAMMA",
+      "ten": "Tổng công ty Xây dựng Giả lập Gamma",
+      "maSoThue": "0000000003",
+      "vaiTro": [
+        "THANH_VIEN_LIEN_DANH"
+      ]
+    },
+    {
+      "khoa": "xl368",
+      "ma": "GL-XL368",
+      "ten": "Công ty CP Xây lắp 368 (giả lập)",
+      "maSoThue": "0000000368",
+      "vaiTro": [
+        "THANH_VIEN_LIEN_DANH"
+      ],
+      "laPhapNhan368": true
+    },
+    {
+      "khoa": "thauPhu1",
+      "ma": "GL-BETA",
+      "ten": "Công ty Cọc khoan nhồi Giả lập Beta",
+      "maSoThue": "0000000004",
+      "vaiTro": [
+        "THAU_PHU"
+      ]
+    },
+    {
+      "khoa": "thauPhu2",
+      "ma": "GL-DELTA",
+      "ten": "Công ty Kết cấu thép Giả lập Delta",
+      "maSoThue": "0000000005",
+      "vaiTro": [
+        "THAU_PHU",
+        "NHA_CUNG_CAP"
+      ]
+    },
+    {
+      "khoa": "nganHang1",
+      "ma": "GL-NH-KAPPA",
+      "ten": "Ngân hàng Giả lập Kappa",
+      "maSoThue": "0000000006",
+      "vaiTro": [
+        "NGAN_HANG"
+      ]
+    },
+    {
+      "khoa": "nganHang2",
+      "ma": "GL-NH-SIGMA",
+      "ten": "Ngân hàng Giả lập Sigma",
+      "maSoThue": "0000000007",
+      "vaiTro": [
+        "NGAN_HANG"
+      ]
+    }
+  ],
+  "hanMucNganHang": [
+    {
+      "nganHang": "nganHang1",
+      "hanMuc": "60000000000"
+    },
+    {
+      "nganHang": "nganHang2",
+      "hanMuc": "10000000000"
+    }
+  ],
+  "duAn": {
+    "ma": "GL-CAU-01",
+    "ten": "Dự án cầu và đường dẫn Sông Giả (giả lập)",
+    "diaDiem": "Hà Nội (giả lập)",
+    "loaiCongTrinh": "GIAO_THONG",
+    "capCongTrinh": "II",
+    "nguonVon": "DAU_TU_CONG",
+    "chuDauTu": "chuDauTu",
+    "tuVanGiamSat": "tuVan",
+    "ngayQuyetDinhDauTu": "2025-12-15"
+  },
+  "goiThau": {
+    "ma": "XL-01",
+    "ten": "Gói thầu XL-01: thi công cầu và đường dẫn",
+    "hinhThucLuaChonNhaThau": "Đấu thầu rộng rãi trong nước",
+    "ngayPheDuyetHsmt": "2026-04-15",
+    "ngayPhatHanhHsmt": "2026-05-05",
+    "ngayDongThau": "2026-06-20"
+  },
+  "hangMuc": [
+    {
+      "ma": "CAU-1",
+      "ten": "Cầu Sông Giả 1",
+      "loai": "CAU",
+      "lyTrinhTu": "Km1+200",
+      "lyTrinhDen": "Km1+480"
+    },
+    {
+      "cha": "CAU-1",
+      "ma": "M1",
+      "ten": "Mố M1",
+      "loai": "MO",
+      "lyTrinhTu": "Km1+200"
+    },
+    {
+      "cha": "CAU-1",
+      "ma": "T1",
+      "ten": "Trụ T1",
+      "loai": "TRU",
+      "lyTrinhTu": "Km1+246"
+    },
+    {
+      "cha": "CAU-1",
+      "ma": "T2",
+      "ten": "Trụ T2",
+      "loai": "TRU",
+      "lyTrinhTu": "Km1+292"
+    },
+    {
+      "cha": "CAU-1",
+      "ma": "T3",
+      "ten": "Trụ T3",
+      "loai": "TRU",
+      "lyTrinhTu": "Km1+338"
+    },
+    {
+      "cha": "CAU-1",
+      "ma": "T4",
+      "ten": "Trụ T4",
+      "loai": "TRU",
+      "lyTrinhTu": "Km1+384"
+    },
+    {
+      "cha": "CAU-1",
+      "ma": "T5",
+      "ten": "Trụ T5",
+      "loai": "TRU",
+      "lyTrinhTu": "Km1+430"
+    },
+    {
+      "cha": "CAU-1",
+      "ma": "M2",
+      "ten": "Mố M2",
+      "loai": "MO",
+      "lyTrinhTu": "Km1+480"
+    },
+    {
+      "ma": "CAU-2",
+      "ten": "Cầu Kênh Giả 2",
+      "loai": "CAU",
+      "lyTrinhTu": "Km3+100",
+      "lyTrinhDen": "Km3+220"
+    },
+    {
+      "cha": "CAU-2",
+      "ma": "M1",
+      "ten": "Mố M1",
+      "loai": "MO",
+      "lyTrinhTu": "Km3+100"
+    },
+    {
+      "cha": "CAU-2",
+      "ma": "T1",
+      "ten": "Trụ T1",
+      "loai": "TRU",
+      "lyTrinhTu": "Km3+130"
+    },
+    {
+      "cha": "CAU-2",
+      "ma": "T2",
+      "ten": "Trụ T2",
+      "loai": "TRU",
+      "lyTrinhTu": "Km3+160"
+    },
+    {
+      "cha": "CAU-2",
+      "ma": "T3",
+      "ten": "Trụ T3",
+      "loai": "TRU",
+      "lyTrinhTu": "Km3+190"
+    },
+    {
+      "cha": "CAU-2",
+      "ma": "M2",
+      "ten": "Mố M2",
+      "loai": "MO",
+      "lyTrinhTu": "Km3+220"
+    },
+    {
+      "ma": "DUONG",
+      "ten": "Đường dẫn hai đầu cầu",
+      "loai": "DUONG",
+      "lyTrinhTu": "Km0+000",
+      "lyTrinhDen": "Km3+000"
+    },
+    {
+      "cha": "DUONG",
+      "ma": "D1",
+      "ten": "Đoạn Km0+000 – Km0+500",
+      "loai": "DOAN_TUYEN",
+      "lyTrinhTu": "Km0+000",
+      "lyTrinhDen": "Km0+500"
+    },
+    {
+      "cha": "DUONG",
+      "ma": "D2",
+      "ten": "Đoạn Km0+500 – Km1+000",
+      "loai": "DOAN_TUYEN",
+      "lyTrinhTu": "Km0+500",
+      "lyTrinhDen": "Km1+000"
+    },
+    {
+      "cha": "DUONG",
+      "ma": "D3",
+      "ten": "Đoạn Km1+000 – Km1+500",
+      "loai": "DOAN_TUYEN",
+      "lyTrinhTu": "Km1+000",
+      "lyTrinhDen": "Km1+500"
+    },
+    {
+      "cha": "DUONG",
+      "ma": "D4",
+      "ten": "Đoạn Km1+500 – Km2+000",
+      "loai": "DOAN_TUYEN",
+      "lyTrinhTu": "Km1+500",
+      "lyTrinhDen": "Km2+000"
+    },
+    {
+      "cha": "DUONG",
+      "ma": "D5",
+      "ten": "Đoạn Km2+000 – Km2+500",
+      "loai": "DOAN_TUYEN",
+      "lyTrinhTu": "Km2+000",
+      "lyTrinhDen": "Km2+500"
+    },
+    {
+      "cha": "DUONG",
+      "ma": "D6",
+      "ten": "Đoạn Km2+500 – Km3+000",
+      "loai": "DOAN_TUYEN",
+      "lyTrinhTu": "Km2+500",
+      "lyTrinhDen": "Km3+000"
+    }
+  ],
+  "hopDongNhanThau": {
+    "so": "01/2026/HĐXD-GL",
+    "tieuDe": "Hợp đồng thi công gói XL-01 (liên danh Gamma – 368)",
+    "ngayKy": "2026-08-01",
+    "ngayHieuLuc": "2026-08-01",
+    "benGiao": "chuDauTu",
+    "benNhan": "dungDau",
+    "giaTri": "100000000000",
+    "thueGtgtPhanVan": 800,
+    "thoiHanNgay": 540,
+    "dieuKhoanThanhToan": "Thanh toán theo kỳ hàng tháng; giữ lại 5% mỗi kỳ, tối đa 3% giá hợp đồng (giả lập).",
+    "phan": [
+      {
+        "ma": "P1",
+        "ten": "Phần cầu (trọn gói)",
+        "loaiGia": "TRON_GOI"
+      },
+      {
+        "ma": "P2",
+        "ten": "Phần đường dẫn (đơn giá điều chỉnh)",
+        "loaiGia": "DON_GIA_DIEU_CHINH"
+      }
+    ],
+    "boq": [
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "M1"
+        ],
+        "maHieu": "AF.21264",
+        "noiDung": "Bê tông mố C30 — Mố M1 Cầu Sông Giả 1 (Km1+200)",
+        "donVi": "m3",
+        "khoiLuong": "152.3",
+        "donGia": "2290000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "M1"
+        ],
+        "maHieu": "AF.67110",
+        "noiDung": "Cốt thép mố D≤18 — Mố M1 Cầu Sông Giả 1 (Km1+200)",
+        "donVi": "tấn",
+        "khoiLuong": "21.84",
+        "donGia": "25980000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T1"
+        ],
+        "maHieu": "AC.32222",
+        "noiDung": "Cọc khoan nhồi D1200 — Trụ T1 Cầu Sông Giả 1 (Km1+246)",
+        "donVi": "m",
+        "khoiLuong": "240",
+        "donGia": "9850000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T1"
+        ],
+        "maHieu": "AF.22264",
+        "noiDung": "Bê tông thân trụ C30 — Trụ T1 Cầu Sông Giả 1 (Km1+246)",
+        "donVi": "m3",
+        "khoiLuong": "86.45",
+        "donGia": "2310000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T1"
+        ],
+        "maHieu": "AF.67120",
+        "noiDung": "Cốt thép thân trụ D>18 — Trụ T1 Cầu Sông Giả 1 (Km1+246)",
+        "donVi": "tấn",
+        "khoiLuong": "14.725",
+        "donGia": "26450000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T2"
+        ],
+        "maHieu": "AC.32222",
+        "noiDung": "Cọc khoan nhồi D1200 — Trụ T2 Cầu Sông Giả 1 (Km1+292)",
+        "donVi": "m",
+        "khoiLuong": "240",
+        "donGia": "9850000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T2"
+        ],
+        "maHieu": "AF.22264",
+        "noiDung": "Bê tông thân trụ C30 — Trụ T2 Cầu Sông Giả 1 (Km1+292)",
+        "donVi": "m3",
+        "khoiLuong": "86.45",
+        "donGia": "2310000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T2"
+        ],
+        "maHieu": "AF.67120",
+        "noiDung": "Cốt thép thân trụ D>18 — Trụ T2 Cầu Sông Giả 1 (Km1+292)",
+        "donVi": "tấn",
+        "khoiLuong": "14.725",
+        "donGia": "26450000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T3"
+        ],
+        "maHieu": "AC.32222",
+        "noiDung": "Cọc khoan nhồi D1200 — Trụ T3 Cầu Sông Giả 1 (Km1+338)",
+        "donVi": "m",
+        "khoiLuong": "240",
+        "donGia": "9850000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T3"
+        ],
+        "maHieu": "AF.22264",
+        "noiDung": "Bê tông thân trụ C30 — Trụ T3 Cầu Sông Giả 1 (Km1+338)",
+        "donVi": "m3",
+        "khoiLuong": "86.45",
+        "donGia": "2310000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T3"
+        ],
+        "maHieu": "AF.67120",
+        "noiDung": "Cốt thép thân trụ D>18 — Trụ T3 Cầu Sông Giả 1 (Km1+338)",
+        "donVi": "tấn",
+        "khoiLuong": "14.725",
+        "donGia": "26450000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T4"
+        ],
+        "maHieu": "AC.32222",
+        "noiDung": "Cọc khoan nhồi D1200 — Trụ T4 Cầu Sông Giả 1 (Km1+384)",
+        "donVi": "m",
+        "khoiLuong": "240",
+        "donGia": "9850000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T4"
+        ],
+        "maHieu": "AF.22264",
+        "noiDung": "Bê tông thân trụ C30 — Trụ T4 Cầu Sông Giả 1 (Km1+384)",
+        "donVi": "m3",
+        "khoiLuong": "86.45",
+        "donGia": "2310000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T4"
+        ],
+        "maHieu": "AF.67120",
+        "noiDung": "Cốt thép thân trụ D>18 — Trụ T4 Cầu Sông Giả 1 (Km1+384)",
+        "donVi": "tấn",
+        "khoiLuong": "14.725",
+        "donGia": "26450000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T5"
+        ],
+        "maHieu": "AC.32222",
+        "noiDung": "Cọc khoan nhồi D1200 — Trụ T5 Cầu Sông Giả 1 (Km1+430)",
+        "donVi": "m",
+        "khoiLuong": "240",
+        "donGia": "9850000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T5"
+        ],
+        "maHieu": "AF.22264",
+        "noiDung": "Bê tông thân trụ C30 — Trụ T5 Cầu Sông Giả 1 (Km1+430)",
+        "donVi": "m3",
+        "khoiLuong": "86.45",
+        "donGia": "2310000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "T5"
+        ],
+        "maHieu": "AF.67120",
+        "noiDung": "Cốt thép thân trụ D>18 — Trụ T5 Cầu Sông Giả 1 (Km1+430)",
+        "donVi": "tấn",
+        "khoiLuong": "14.725",
+        "donGia": "26450000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "M2"
+        ],
+        "maHieu": "AF.21264",
+        "noiDung": "Bê tông mố C30 — Mố M2 Cầu Sông Giả 1 (Km1+480)",
+        "donVi": "m3",
+        "khoiLuong": "152.3",
+        "donGia": "2290000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-1",
+          "M2"
+        ],
+        "maHieu": "AF.67110",
+        "noiDung": "Cốt thép mố D≤18 — Mố M2 Cầu Sông Giả 1 (Km1+480)",
+        "donVi": "tấn",
+        "khoiLuong": "21.84",
+        "donGia": "25980000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "M1"
+        ],
+        "maHieu": "AF.21264",
+        "noiDung": "Bê tông mố C30 — Mố M1 Cầu Kênh Giả 2 (Km3+100)",
+        "donVi": "m3",
+        "khoiLuong": "152.3",
+        "donGia": "2290000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "M1"
+        ],
+        "maHieu": "AF.67110",
+        "noiDung": "Cốt thép mố D≤18 — Mố M1 Cầu Kênh Giả 2 (Km3+100)",
+        "donVi": "tấn",
+        "khoiLuong": "21.84",
+        "donGia": "25980000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T1"
+        ],
+        "maHieu": "AC.32222",
+        "noiDung": "Cọc khoan nhồi D1200 — Trụ T1 Cầu Kênh Giả 2 (Km3+130)",
+        "donVi": "m",
+        "khoiLuong": "240",
+        "donGia": "9850000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T1"
+        ],
+        "maHieu": "AF.22264",
+        "noiDung": "Bê tông thân trụ C30 — Trụ T1 Cầu Kênh Giả 2 (Km3+130)",
+        "donVi": "m3",
+        "khoiLuong": "86.45",
+        "donGia": "2310000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T1"
+        ],
+        "maHieu": "AF.67120",
+        "noiDung": "Cốt thép thân trụ D>18 — Trụ T1 Cầu Kênh Giả 2 (Km3+130)",
+        "donVi": "tấn",
+        "khoiLuong": "14.725",
+        "donGia": "26450000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T2"
+        ],
+        "maHieu": "AC.32222",
+        "noiDung": "Cọc khoan nhồi D1200 — Trụ T2 Cầu Kênh Giả 2 (Km3+160)",
+        "donVi": "m",
+        "khoiLuong": "240",
+        "donGia": "9850000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T2"
+        ],
+        "maHieu": "AF.22264",
+        "noiDung": "Bê tông thân trụ C30 — Trụ T2 Cầu Kênh Giả 2 (Km3+160)",
+        "donVi": "m3",
+        "khoiLuong": "86.45",
+        "donGia": "2310000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T2"
+        ],
+        "maHieu": "AF.67120",
+        "noiDung": "Cốt thép thân trụ D>18 — Trụ T2 Cầu Kênh Giả 2 (Km3+160)",
+        "donVi": "tấn",
+        "khoiLuong": "14.725",
+        "donGia": "26450000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T3"
+        ],
+        "maHieu": "AC.32222",
+        "noiDung": "Cọc khoan nhồi D1200 — Trụ T3 Cầu Kênh Giả 2 (Km3+190)",
+        "donVi": "m",
+        "khoiLuong": "240",
+        "donGia": "9850000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T3"
+        ],
+        "maHieu": "AF.22264",
+        "noiDung": "Bê tông thân trụ C30 — Trụ T3 Cầu Kênh Giả 2 (Km3+190)",
+        "donVi": "m3",
+        "khoiLuong": "86.45",
+        "donGia": "2310000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "T3"
+        ],
+        "maHieu": "AF.67120",
+        "noiDung": "Cốt thép thân trụ D>18 — Trụ T3 Cầu Kênh Giả 2 (Km3+190)",
+        "donVi": "tấn",
+        "khoiLuong": "14.725",
+        "donGia": "26450000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "M2"
+        ],
+        "maHieu": "AF.21264",
+        "noiDung": "Bê tông mố C30 — Mố M2 Cầu Kênh Giả 2 (Km3+220)",
+        "donVi": "m3",
+        "khoiLuong": "152.3",
+        "donGia": "2290000"
+      },
+      {
+        "phan": "P1",
+        "hangMuc": [
+          "CAU-2",
+          "M2"
+        ],
+        "maHieu": "AF.67110",
+        "noiDung": "Cốt thép mố D≤18 — Mố M2 Cầu Kênh Giả 2 (Km3+220)",
+        "donVi": "tấn",
+        "khoiLuong": "21.84",
+        "donGia": "25980000"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D1"
+        ],
+        "maHieu": "AB.65130",
+        "noiDung": "Đắp nền đường K95 — Km0+000 – Km0+500",
+        "donVi": "m3",
+        "khoiLuong": "6250.5",
+        "donGia": "128500"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D1"
+        ],
+        "maHieu": "AD.11222",
+        "noiDung": "Móng cấp phối đá dăm loại I — Km0+000 – Km0+500",
+        "donVi": "m3",
+        "khoiLuong": "1125.75",
+        "donGia": "462300"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D1"
+        ],
+        "maHieu": "AD.23224",
+        "noiDung": "Bê tông nhựa chặt 12,5 dày 7cm — Km0+000 – Km0+500",
+        "donVi": "m2",
+        "khoiLuong": "6000",
+        "donGia": "215400"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D2"
+        ],
+        "maHieu": "AB.65130",
+        "noiDung": "Đắp nền đường K95 — Km0+500 – Km1+000",
+        "donVi": "m3",
+        "khoiLuong": "6250.5",
+        "donGia": "128500"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D2"
+        ],
+        "maHieu": "AD.11222",
+        "noiDung": "Móng cấp phối đá dăm loại I — Km0+500 – Km1+000",
+        "donVi": "m3",
+        "khoiLuong": "1125.75",
+        "donGia": "462300"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D2"
+        ],
+        "maHieu": "AD.23224",
+        "noiDung": "Bê tông nhựa chặt 12,5 dày 7cm — Km0+500 – Km1+000",
+        "donVi": "m2",
+        "khoiLuong": "6000",
+        "donGia": "215400"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D3"
+        ],
+        "maHieu": "AB.65130",
+        "noiDung": "Đắp nền đường K95 — Km1+000 – Km1+500",
+        "donVi": "m3",
+        "khoiLuong": "6250.5",
+        "donGia": "128500"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D3"
+        ],
+        "maHieu": "AD.11222",
+        "noiDung": "Móng cấp phối đá dăm loại I — Km1+000 – Km1+500",
+        "donVi": "m3",
+        "khoiLuong": "1125.75",
+        "donGia": "462300"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D3"
+        ],
+        "maHieu": "AD.23224",
+        "noiDung": "Bê tông nhựa chặt 12,5 dày 7cm — Km1+000 – Km1+500",
+        "donVi": "m2",
+        "khoiLuong": "6000",
+        "donGia": "215400"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D4"
+        ],
+        "maHieu": "AB.65130",
+        "noiDung": "Đắp nền đường K95 — Km1+500 – Km2+000",
+        "donVi": "m3",
+        "khoiLuong": "6250.5",
+        "donGia": "128500"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D4"
+        ],
+        "maHieu": "AD.11222",
+        "noiDung": "Móng cấp phối đá dăm loại I — Km1+500 – Km2+000",
+        "donVi": "m3",
+        "khoiLuong": "1125.75",
+        "donGia": "462300"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D4"
+        ],
+        "maHieu": "AD.23224",
+        "noiDung": "Bê tông nhựa chặt 12,5 dày 7cm — Km1+500 – Km2+000",
+        "donVi": "m2",
+        "khoiLuong": "6000",
+        "donGia": "215400"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D5"
+        ],
+        "maHieu": "AB.65130",
+        "noiDung": "Đắp nền đường K95 — Km2+000 – Km2+500",
+        "donVi": "m3",
+        "khoiLuong": "6250.5",
+        "donGia": "128500"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D5"
+        ],
+        "maHieu": "AD.11222",
+        "noiDung": "Móng cấp phối đá dăm loại I — Km2+000 – Km2+500",
+        "donVi": "m3",
+        "khoiLuong": "1125.75",
+        "donGia": "462300"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D5"
+        ],
+        "maHieu": "AD.23224",
+        "noiDung": "Bê tông nhựa chặt 12,5 dày 7cm — Km2+000 – Km2+500",
+        "donVi": "m2",
+        "khoiLuong": "6000",
+        "donGia": "215400"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D6"
+        ],
+        "maHieu": "AB.65130",
+        "noiDung": "Đắp nền đường K95 — Km2+500 – Km3+000",
+        "donVi": "m3",
+        "khoiLuong": "6250.5",
+        "donGia": "128500"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D6"
+        ],
+        "maHieu": "AD.11222",
+        "noiDung": "Móng cấp phối đá dăm loại I — Km2+500 – Km3+000",
+        "donVi": "m3",
+        "khoiLuong": "1125.75",
+        "donGia": "462300"
+      },
+      {
+        "phan": "P2",
+        "hangMuc": [
+          "DUONG",
+          "D6"
+        ],
+        "maHieu": "AD.23224",
+        "noiDung": "Bê tông nhựa chặt 12,5 dày 7cm — Km2+500 – Km3+000",
+        "donVi": "m2",
+        "khoiLuong": "6000",
+        "donGia": "215400"
+      }
+    ],
+    "lienDanh": [
+      {
+        "doiTac": "dungDau",
+        "vaiTro": "DUNG_DAU",
+        "giaTri": "60000000000",
+        "dauMoiNhanTien": "Phòng Tài chính Gamma (giả lập)",
+        "phamVi": "P2"
+      },
+      {
+        "doiTac": "xl368",
+        "vaiTro": "THANH_VIEN",
+        "giaTri": "40000000000",
+        "dauMoiNhanTien": "Phòng Tài chính – Kế toán 368 (giả lập)",
+        "phamVi": "P1"
+      }
+    ],
+    "tienGiuLai": {
+      "tyLePhanVan": 500,
+      "tranTyLePhanVan": 300,
+      "loaiHoanTra": "KHI_NOP_BAO_LANH_BAO_HANH",
+      "dieuKienHoanTra": "Hoàn trả khi nộp bảo lãnh bảo hành thay thế và có biên bản bàn giao (giả lập)."
+    }
+  },
+  "hopDongGiaoThau": [
+    {
+      "so": "01/2026/HĐTP-GL",
+      "tieuDe": "Giao thầu cọc khoan nhồi Cầu Sông Giả 1",
+      "ngayKy": "2026-08-20",
+      "benNhan": "thauPhu1",
+      "giaTri": "9500000000",
+      "phan": [
+        {
+          "ma": "P1",
+          "ten": "Cọc khoan nhồi",
+          "loaiGia": "DON_GIA_CO_DINH"
+        }
+      ],
+      "dong": {
+        "maHieu": "AC.32222",
+        "cau": "Cầu Sông Giả 1",
+        "khoiLuong": "200",
+        "donGia": "8900000"
+      }
+    },
+    {
+      "so": "02/2026/HĐTP-GL",
+      "tieuDe": "Giao thầu cốt thép thân trụ Cầu Kênh Giả 2",
+      "ngayKy": "2026-09-05",
+      "benNhan": "thauPhu2",
+      "giaTri": "1050000000",
+      "phan": [
+        {
+          "ma": "P1",
+          "ten": "Gia công lắp dựng cốt thép",
+          "loaiGia": "DON_GIA_CO_DINH"
+        }
+      ],
+      "dong": {
+        "maHieu": "AF.67120",
+        "cau": "Cầu Kênh Giả 2",
+        "khoiLuong": "14.725",
+        "donGia": "23500000"
+      }
+    }
+  ],
+  "tamUng": {
+    "giaTri": "15000000000",
+    "cachThuHoi": "THEO_TY_LE",
+    "tyLeThuHoiPhanVan": 2000,
+    "batDauThuHoiPhanVan": 0,
+    "ketThucThuHoiPhanVan": 8000,
+    "lanCap": [
+      {
+        "ngay": "2026-08-15",
+        "soTien": "15000000000",
+        "chungTu": "UNC giả lập số 001/2026"
+      }
+    ]
+  },
+  "baoLanh": [
+    {
+      "loai": "DU_THAU",
+      "nganHang": "nganHang1",
+      "soThu": "GL-BL-DT-001",
+      "benNhan": "chuDauTu",
+      "giaTri": "1000000000",
+      "ngayPhatHanh": "2026-06-10",
+      "ngayHetHan": "2026-09-30",
+      "thuHoi": {
+        "ngay": "2026-08-05",
+        "vanBan": "Văn bản giải tỏa giả lập số 01/CV"
+      }
+    },
+    {
+      "loai": "THUC_HIEN_HD",
+      "nganHang": "nganHang1",
+      "soThu": "GL-BL-TH-002",
+      "benNhan": "chuDauTu",
+      "giaTri": "10000000000",
+      "ngayPhatHanh": "2026-08-01",
+      "ngayHetHan": "HOM_NAY+10",
+      "ganHopDong": true
+    },
+    {
+      "loai": "TAM_UNG",
+      "nganHang": "nganHang1",
+      "soThu": "GL-BL-TU-003",
+      "benNhan": "chuDauTu",
+      "giaTri": "15000000000",
+      "ngayPhatHanh": "2026-08-10",
+      "ngayHetHan": "HOM_NAY+300",
+      "ganHopDong": true,
+      "ganTamUng": true
+    },
+    {
+      "loai": "THUC_HIEN_HD",
+      "nganHang": "nganHang2",
+      "soThu": "GL-BL-TH-004",
+      "benNhan": "xl368",
+      "giaTri": "950000000",
+      "ngayPhatHanh": "2026-08-20",
+      "ngayHetHan": "HOM_NAY+200",
+      "ghiChu": "Bảo lãnh thực hiện hợp đồng của thầu phụ Beta cho 368"
+    }
+  ],
+  "nhanSu": [
+    {
+      "hoTen": "Nguyễn Văn Giả",
+      "vaiTro": "CHI_HUY_TRUONG",
+      "quyetDinhGiao": "QĐ giả lập số 15/QĐ-368",
+      "trinhDo": "DAI_HOC",
+      "chuyenNganh": "Cầu đường",
+      "soThangKinhNghiem": 108,
+      "hangChungChi": "II",
+      "linhVucChungChi": "Chỉ huy trưởng công trình giao thông",
+      "hanChungChi": "2028-03-31",
+      "hangYeuCau": "II",
+      "nguoiTrongHoSoDuThau": "Nguyễn Văn Giả",
+      "congTrinhDaLam": [
+        {
+          "ten": "Cầu giả lập A",
+          "loai": "Cầu",
+          "cap": "II",
+          "vaiTro": "Chỉ huy trưởng"
+        }
+      ]
+    },
+    {
+      "hoTen": "Trần Thị Mẫu",
+      "vaiTro": "PHU_TRACH_AN_TOAN",
+      "trinhDo": "DAI_HOC",
+      "soThangKinhNghiem": 60
+    }
+  ]
+}

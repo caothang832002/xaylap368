@@ -14,6 +14,8 @@ WORKDIR /repo
 COPY --from=build /repo/node_modules node_modules
 COPY --from=build /repo/package.json ./
 COPY --from=build /repo/app/server app/server
+# Dữ liệu giả lập để chạy thử (node dist/seed/cli.js); không chứa dữ liệu thật.
+COPY data/gia-lap data/gia-lap
 WORKDIR /repo/app/server
 EXPOSE 3000
 # Áp dụng migration (nếu có) rồi khởi động máy chủ.
