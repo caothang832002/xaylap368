@@ -1,0 +1,234 @@
+// CON-01: sổ hợp đồng (nhận thầu, giao thầu), loại giá theo phần, điều khoản.
+// Mọi truy vấn qua lớp lọc phạm vi dùng chung (IAM-01); mọi thay đổi có lưu vết (mục 4.10).
+import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { z } from 'zod';
+import type { UserContext } from '../access/user-context.js';
+import { CurrentUser } from '../auth/auth.guard.js';
+import { writeAudit } from '../common/audit.js';
+import { requirePermission } from '../common/guards.js';
+import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
+import { ContractDirection, PriceType, RoundingMode } from '../generated/prisma/enums.js';
+import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+
+const PartInput = z.object({
+  ma: z.string().min(1).max(30),
+  ten: z.string().min(1),
+  loaiGia: z.enum(Object.values(PriceType) as [PriceType, ...PriceType[]]),
+  thuTu: z.number().int().optional(),
+});
+
+const RoundingInput = z.object({
+  cach: z.enum(Object.values(RoundingMode) as [RoundingMode, ...RoundingMode[]]),
+  donVi: zMoney.refine((v) => v > 0n, 'Đơn vị làm tròn phải lớn hơn 0.'),
+});
+
+const CreateInput = z.object({
+  chieu: z.enum(Object.values(ContractDirection) as [ContractDirection, ...ContractDirection[]]),
+  so: z.string().min(1).max(100),
+  tieuDe: z.string().optional(),
+  goiThauId: zUuid.nullable().optional(),
+  ngayKy: zDate,
+  ngayHieuLuc: zDate.nullable().optional(),
+  benGiaoId: zUuid,
+  benNhanId: zUuid,
+  giaTri: zMoney.refine((v) => v >= 0n, 'Giá trị hợp đồng không được âm.'),
+  thueGtgtPhanVan: zRateBp.nullable().optional(),
+  thoiHanNgay: z.number().int().positive().nullable().optional(),
+  dieuKhoanThanhToan: z.string().nullable().optional(),
+  hopDongChaId: zUuid.nullable().optional(),
+  lamTron: RoundingInput.optional(),
+  phan: z.array(PartInput).min(1, 'Hợp đồng cần ít nhất một phần (mỗi phần một loại giá).'),
+});
+
+const UpdateInput = z.object({
+  tieuDe: z.string().nullable().optional(),
+  thueGtgtPhanVan: zRateBp.nullable().optional(),
+  thoiHanNgay: z.number().int().positive().nullable().optional(),
+  dieuKhoanThanhToan: z.string().nullable().optional(),
+  lamTron: RoundingInput.optional(),
+});
+
+export async function getContractOr404(scoped: ScopedPrisma, id: string) {
+  const contract = zUuid.safeParse(id).success ? await scoped.contract.findUnique({ where: { id } }) : null;
+  if (!contract) throw new NotFoundException('Không tìm thấy hợp đồng.');
+  return contract;
+}
+
+@Controller()
+export class ContractsController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get('du-an/:projectId/hop-dong')
+  async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+    const scoped = this.prisma.forUser(me);
+    const project = zUuid.safeParse(projectId).success
+      ? await scoped.project.findUnique({ where: { id: projectId }, select: { id: true } })
+      : null;
+    if (!project) throw new NotFoundException('Không tìm thấy dự án.');
+    return scoped.contract.findMany({
+      where: { projectId },
+      include: { partyA: { select: { id: true, name: true } }, partyB: { select: { id: true, name: true } } },
+      orderBy: [{ direction: 'asc' }, { signedDate: 'asc' }],
+    });
+  }
+
+  @Get('hop-dong/:id')
+  async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    await getContractOr404(scoped, id);
+    return scoped.contract.findUnique({
+      where: { id },
+      include: {
+        partyA: true,
+        partyB: true,
+        bidPackage: true,
+        parentContract: { select: { id: true, number: true, direction: true } },
+        subcontracts: { select: { id: true, number: true, partyBId: true } },
+        parts: { orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }] },
+        versions: { orderBy: { seq: 'asc' } },
+      },
+    });
+  }
+
+  @Post('du-an/:projectId/hop-dong')
+  async create(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const project = zUuid.safeParse(projectId).success
+      ? await scoped.project.findUnique({ where: { id: projectId } })
+      : null;
+    if (!project) throw new NotFoundException('Không tìm thấy dự án.');
+    requirePermission(me, 'HOP_DONG_SUA', projectId);
+    const input = parseInput(CreateInput, body);
+
+    if (input.ngayHieuLuc === undefined) input.ngayHieuLuc = null;
+    if (new Set(input.phan.map((p) => p.ma)).size !== input.phan.length) {
+      throw new BadRequestException('Mã các phần hợp đồng không được trùng nhau.');
+    }
+    if (input.benGiaoId === input.benNhanId) throw new BadRequestException('Bên giao và bên nhận phải khác nhau.');
+    const partners = await this.prisma.partner.count({
+      where: { id: { in: [input.benGiaoId, input.benNhanId] }, mergedIntoId: null },
+    });
+    if (partners !== 2) throw new BadRequestException('Bên giao hoặc bên nhận không có trong danh mục đối tác.');
+    if (input.goiThauId) {
+      const pkg = await scoped.bidPackage.findUnique({ where: { id: input.goiThauId } });
+      if (!pkg || pkg.projectId !== projectId) throw new BadRequestException('Gói thầu không thuộc dự án này.');
+    }
+    if (input.chieu === 'GIAO_THAU') {
+      if (!input.hopDongChaId) throw new BadRequestException('Hợp đồng giao thầu phải gắn hợp đồng nhận thầu (hợp đồng cha).');
+      const parent = await scoped.contract.findUnique({ where: { id: input.hopDongChaId } });
+      if (!parent || parent.projectId !== projectId || parent.direction !== 'NHAN_THAU') {
+        throw new BadRequestException('Hợp đồng cha phải là hợp đồng nhận thầu của cùng dự án.');
+      }
+    } else if (input.hopDongChaId) {
+      throw new BadRequestException('Hợp đồng nhận thầu không có hợp đồng cha.');
+    }
+    const duplicate = await scoped.contract.findFirst({ where: { projectId, number: input.so }, select: { id: true } });
+    if (duplicate) throw new ConflictException(`Số hợp đồng "${input.so}" đã có trong dự án.`);
+
+    return scoped.$transaction(async (tx) => {
+      const contract = await tx.contract.create({
+        data: {
+          projectId,
+          bidPackageId: input.goiThauId ?? null,
+          direction: input.chieu,
+          number: input.so,
+          title: input.tieuDe,
+          signedDate: input.ngayKy,
+          effectiveDate: input.ngayHieuLuc,
+          partyAId: input.benGiaoId,
+          partyBId: input.benNhanId,
+          value: input.giaTri,
+          vatRateBp: input.thueGtgtPhanVan ?? null,
+          durationDays: input.thoiHanNgay ?? null,
+          paymentTerms: input.dieuKhoanThanhToan ?? null,
+          parentContractId: input.hopDongChaId ?? null,
+          roundingMode: input.lamTron?.cach ?? 'HALF_UP',
+          roundingUnit: input.lamTron?.donVi ?? 1n,
+          createdById: me.userId,
+          parts: {
+            create: input.phan.map((p, i) => ({
+              projectId,
+              code: p.ma,
+              name: p.ten,
+              priceType: p.loaiGia,
+              sortOrder: p.thuTu ?? i,
+            })),
+          },
+        },
+        include: { parts: true },
+      });
+      // Phiên bản gốc ở trạng thái NHAP để nhập BOQ; đưa vào hiệu lực theo luồng phiên bản (việc 5).
+      const original = await tx.contractVersion.create({
+        data: {
+          projectId,
+          contractId: contract.id,
+          seq: 0,
+          kind: 'GOC',
+          number: input.so,
+          status: 'NHAP',
+          signedDate: input.ngayKy,
+          effectiveDate: input.ngayHieuLuc ?? input.ngayKy,
+          value: input.giaTri,
+          createdById: me.userId,
+        },
+      });
+      await writeAudit(tx, {
+        entityType: 'Contract',
+        entityId: contract.id,
+        action: 'TAO',
+        projectId,
+        userId: me.userId,
+        after: contract,
+      });
+      return { ...contract, versions: [original] };
+    });
+  }
+
+  @Patch('hop-dong/:id')
+  async update(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const before = await getContractOr404(scoped, id);
+    requirePermission(me, 'HOP_DONG_SUA', before.projectId);
+    const input = parseInput(UpdateInput, body);
+    return scoped.$transaction(async (tx) => {
+      const after = await tx.contract.update({
+        where: { id },
+        data: {
+          title: input.tieuDe,
+          vatRateBp: input.thueGtgtPhanVan,
+          durationDays: input.thoiHanNgay,
+          paymentTerms: input.dieuKhoanThanhToan,
+          roundingMode: input.lamTron?.cach,
+          roundingUnit: input.lamTron?.donVi,
+        },
+      });
+      await writeAudit(tx, { entityType: 'Contract', entityId: id, action: 'SUA', projectId: before.projectId, userId: me.userId, before, after });
+      return after;
+    });
+  }
+
+  @Post('hop-dong/:id/phan')
+  async addPart(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const contract = await getContractOr404(scoped, id);
+    requirePermission(me, 'HOP_DONG_SUA', contract.projectId);
+    const input = parseInput(PartInput, body);
+    const clash = await scoped.contractPart.findFirst({ where: { contractId: id, code: input.ma } });
+    if (clash) throw new ConflictException(`Mã phần "${input.ma}" đã có trong hợp đồng.`);
+    return scoped.contractPart.create({
+      data: { projectId: contract.projectId, contractId: id, code: input.ma, name: input.ten, priceType: input.loaiGia, sortOrder: input.thuTu ?? 0 },
+    });
+  }
+
+  /** Lịch sử thay đổi của hợp đồng và các phiên bản (mục 4.10). */
+  @Get('hop-dong/:id/lich-su')
+  async history(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const contract = await getContractOr404(scoped, id);
+    const versionIds = (await scoped.contractVersion.findMany({ where: { contractId: id }, select: { id: true } })).map((v) => v.id);
+    return scoped.auditLog.findMany({
+      where: { projectId: contract.projectId, entityId: { in: [id, ...versionIds] } },
+      orderBy: { at: 'desc' },
+    });
+  }
+}

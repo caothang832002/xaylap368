@@ -68,5 +68,10 @@ export function api(app: INestApplication, user?: TestUser) {
     put: (url: string, body?: object) => auth(request(server).put(`/api${url}`).send(body ?? {})),
     patch: (url: string, body?: object) => auth(request(server).patch(`/api${url}`).send(body ?? {})),
     delete: (url: string) => auth(request(server).delete(`/api${url}`)),
+    upload: (url: string, file: Buffer, fileName: string, fields: Record<string, string> = {}) => {
+      let req = auth(request(server).post(`/api${url}`)).attach('tep', file, fileName);
+      for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+      return req;
+    },
   };
 }

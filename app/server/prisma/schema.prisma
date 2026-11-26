@@ -120,9 +120,11 @@ model Partner {
   mergedIntoId String?       @db.Uuid
   createdAt    DateTime      @default(now())
 
-  investorProjects   Project[] @relation("ProjectInvestor")
-  pmuProjects        Project[] @relation("ProjectPmu")
-  supervisorProjects Project[] @relation("ProjectSupervisor")
+  contractsAsPartyA  Contract[] @relation("ContractPartyA")
+  contractsAsPartyB  Contract[] @relation("ContractPartyB")
+  investorProjects   Project[]  @relation("ProjectInvestor")
+  pmuProjects        Project[]  @relation("ProjectPmu")
+  supervisorProjects Project[]  @relation("ProjectSupervisor")
 
   @@index([taxCode])
 }
@@ -168,6 +170,7 @@ model Project {
   permissionGrants PermissionGrant[]
   bidPackages      BidPackage[]
   wbsNodes         WbsNode[]
+  contracts        Contract[]
 }
 
 /// Gói thầu. Các mốc dùng cho xác định quy định áp dụng (mục 4.1, PL-13).
@@ -182,7 +185,8 @@ model BidPackage {
   bidClosingDate   DateTime? @db.Date
   createdAt        DateTime  @default(now())
 
-  project Project @relation(fields: [projectId], references: [id])
+  project   Project    @relation(fields: [projectId], references: [id])
+  contracts Contract[]
 
   @@unique([projectId, code])
 }
@@ -217,9 +221,195 @@ model WbsNode {
   project  Project   @relation(fields: [projectId], references: [id])
   parent   WbsNode?  @relation("WbsTree", fields: [parentId], references: [id])
   children WbsNode[] @relation("WbsTree")
+  boqLines BoqLine[]
 
   @@unique([projectId, parentId, code])
   @@index([projectId])
+}
+
+// ---------------------------------------------------------------------------
+// CON-01: hợp đồng, phần hợp đồng, phiên bản, BOQ theo phiên bản (docs/40 mục 3)
+// ---------------------------------------------------------------------------
+
+enum ContractDirection {
+  NHAN_THAU
+  GIAO_THAU
+}
+
+enum PriceType {
+  TRON_GOI
+  DON_GIA_CO_DINH
+  DON_GIA_DIEU_CHINH
+  THEO_THOI_GIAN
+}
+
+/// Cách làm tròn tiền theo hợp đồng (mục 4.2), xem src/money/money.ts.
+enum RoundingMode {
+  HALF_UP
+  DOWN
+  UP
+}
+
+/// PL-13 (mục 4.1): trạng thái xác định quy định áp dụng cho hợp đồng.
+enum RegimeStatus {
+  CHUA_XAC_DINH
+  DANG_XEM_XET
+  DA_XAC_NHAN
+}
+
+model Contract {
+  id               String            @id @default(uuid()) @db.Uuid
+  projectId        String            @db.Uuid
+  bidPackageId     String?           @db.Uuid
+  direction        ContractDirection
+  number           String
+  title            String?
+  signedDate       DateTime          @db.Date
+  effectiveDate    DateTime?         @db.Date
+  /// Bên giao thầu (chủ đầu tư với hợp đồng nhận thầu; 368 với hợp đồng giao thầu).
+  partyAId         String            @db.Uuid
+  /// Bên nhận thầu (368 hoặc liên danh với hợp đồng nhận thầu; thầu phụ với hợp đồng giao thầu).
+  partyBId         String            @db.Uuid
+  /// Giá hợp đồng ban đầu (đồng). Giá trị theo thời gian lấy từ phiên bản (trần thanh toán, mục 4.3).
+  value            BigInt
+  /// Thuế GTGT (phần vạn); null = chưa xác định.
+  vatRateBp        Int?
+  durationDays     Int?
+  paymentTerms     String?
+  parentContractId String?           @db.Uuid
+  roundingMode     RoundingMode      @default(HALF_UP)
+  roundingUnit     BigInt            @default(1)
+  regimeStatus     RegimeStatus      @default(CHUA_XAC_DINH)
+  createdById      String?           @db.Uuid
+  createdAt        DateTime          @default(now())
+
+  project        Project           @relation(fields: [projectId], references: [id])
+  bidPackage     BidPackage?       @relation(fields: [bidPackageId], references: [id])
+  partyA         Partner           @relation("ContractPartyA", fields: [partyAId], references: [id])
+  partyB         Partner           @relation("ContractPartyB", fields: [partyBId], references: [id])
+  parentContract Contract?         @relation("Subcontracts", fields: [parentContractId], references: [id])
+  subcontracts   Contract[]        @relation("Subcontracts")
+  parts          ContractPart[]
+  versions       ContractVersion[]
+  boqLines       BoqLine[]
+
+  @@unique([projectId, number])
+  @@index([projectId])
+}
+
+/// Phần hợp đồng: mỗi phần một loại giá.
+model ContractPart {
+  id         String    @id @default(uuid()) @db.Uuid
+  projectId  String    @db.Uuid
+  contractId String    @db.Uuid
+  code       String
+  name       String
+  priceType  PriceType
+  sortOrder  Int       @default(0)
+
+  contract Contract  @relation(fields: [contractId], references: [id])
+  boqLines BoqLine[]
+
+  @@unique([contractId, code])
+}
+
+enum VersionKind {
+  GOC
+  PHU_LUC
+}
+
+enum VersionStatus {
+  NHAP
+  CHO_KY
+  HIEU_LUC
+  HUY
+}
+
+/// Phiên bản hợp đồng: bản gốc và mỗi phụ lục (mục 3, 4.3).
+model ContractVersion {
+  id                String        @id @default(uuid()) @db.Uuid
+  projectId         String        @db.Uuid
+  contractId        String        @db.Uuid
+  seq               Int
+  kind              VersionKind
+  number            String?
+  status            VersionStatus @default(NHAP)
+  signedDate        DateTime?     @db.Date
+  /// Ngày hiệu lực; có thể trước ngày ký (ký lùi ngày).
+  effectiveDate     DateTime?     @db.Date
+  /// Giá trị hợp đồng theo phiên bản này = trần thanh toán khi phiên bản có hiệu lực.
+  value             BigInt
+  note              String?
+  basedOnVersionId  String?       @db.Uuid
+  createdById       String?       @db.Uuid
+  approvedById      String?       @db.Uuid
+  approvedAt        DateTime?
+  cancelledById     String?       @db.Uuid
+  cancelledAt       DateTime?
+  cancelledReason   String?
+  cancelledDocument String?
+  createdAt         DateTime      @default(now())
+
+  contract Contract  @relation(fields: [contractId], references: [id])
+  boqLines BoqLine[]
+
+  @@unique([contractId, seq])
+  @@index([contractId, status, effectiveDate])
+}
+
+/// Dòng khối lượng – đơn giá, thuộc một phần hợp đồng VÀ một phiên bản.
+/// lineKey là khóa ổn định của dòng qua các phiên bản. Không sửa đè dòng của phiên bản đã HIEU_LUC.
+model BoqLine {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  contractId    String   @db.Uuid
+  versionId     String   @db.Uuid
+  partId        String   @db.Uuid
+  lineKey       String   @db.Uuid
+  code          String?
+  description   String
+  unit          String?
+  /// Khối lượng, 4 chữ số lẻ (Decimal, không phải số thực).
+  quantity      Decimal  @db.Decimal(20, 4)
+  unitPrice     BigInt
+  /// Thành tiền = khối lượng × đơn giá, làm tròn theo dòng (mục 4.2).
+  amount        BigInt
+  wbsNodeId     String?  @db.Uuid
+  /// Dòng của hợp đồng giao thầu: đơn giá bị che với người không được cấp (mục 5).
+  isSubcontract Boolean
+  /// Dòng giao thầu trỏ tới lineKey của dòng hợp đồng cha (SUB-01, việc 6).
+  parentLineKey String?  @db.Uuid
+  sortOrder     Int      @default(0)
+  section       String?
+  createdAt     DateTime @default(now())
+
+  contract Contract        @relation(fields: [contractId], references: [id])
+  version  ContractVersion @relation(fields: [versionId], references: [id])
+  part     ContractPart    @relation(fields: [partId], references: [id])
+  wbsNode  WbsNode?        @relation(fields: [wbsNodeId], references: [id])
+
+  @@unique([versionId, lineKey])
+  @@index([contractId, lineKey])
+}
+
+// ---------------------------------------------------------------------------
+// Tệp đính kèm (hợp đồng ký, phụ lục, thư bảo lãnh), có mã băm SHA-256 để kiểm toàn vẹn
+// ---------------------------------------------------------------------------
+
+model Attachment {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  entityType   String
+  entityId     String   @db.Uuid
+  fileName     String
+  mimeType     String
+  size         Int
+  sha256       String
+  storageKey   String
+  uploadedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  @@index([entityType, entityId])
 }
 
 // ---------------------------------------------------------------------------
