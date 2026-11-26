@@ -26,6 +26,7 @@ Dành cho phiên Claude chạy theo lịch. Không có người trực; không h
 - Không chờ tài liệu của 368: phần riêng của 368 (luồng duyệt, hạn mức, biểu mẫu riêng) làm dạng cấu hình với giá trị mặc định hợp lý.
 - Chỉ dùng dữ liệu giả trong `data/gia-lap/`. Không đưa bí mật, khóa dịch vụ, dữ liệu thật vào kho. AI gọi dịch vụ ngoài: chỉ làm lớp trừu tượng và bản mặc định không gọi ra ngoài.
 - Không chép giao diện, câu chữ của phần mềm thương mại.
+- Giao diện theo `docs/60-giao-dien.md`. Sau khi GD-2 xong, mọi màn hình mới phải dùng bộ thành phần trong `app/web/src/components/ui/` và biến trong `theme.css`; không viết kiểu dáng rời rạc.
 - Không sửa tệp ngoài phạm vi việc, trừ sửa lỗi làm hỏng kiểm thử.
 
 ## Khi vướng
