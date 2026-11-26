@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AcceptanceController } from './acceptance/acceptance.controller.js';
+import { AcceptanceSigningController } from './acceptance/acceptance-signing.controller.js';
 import { AiController } from './ai/ai.controller.js';
 import { AdvancesController } from './advances/advances.controller.js';
 import { AttachmentsController } from './attachments/attachments.controller.js';
@@ -55,6 +56,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     StopOrdersController,
     AiController,
     AcceptanceController,
+    AcceptanceSigningController,
   ],
   providers: [
     InitialAdminBootstrap,

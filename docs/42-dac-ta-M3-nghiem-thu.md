@@ -39,3 +39,11 @@ Danh sách yêu cầu và biên bản theo dự án; lập biên bản (kéo kh�
 
 ## 7. Chia việc
 M3-1 dữ liệu, API yêu cầu và biên bản, kéo khối lượng từ nhật ký · M3-2 luồng ký, vai trò bắt buộc, nghiệm thu lại, phiên bản · M3-3 màn hình, bảng lũy kế bốn cột, in biên bản.
+
+## 8. Ghi chú triển khai M3-2 (quyết định của phiên tự động, 27/11/2026)
+- **Thành phần ký mặc định** (`CHUA-DOI-CHIEU`, Issue #23): nội bộ — chỉ huy trưởng; công việc — chỉ huy trưởng, tư vấn giám sát; giai đoạn và hoàn thành — thêm chủ đầu tư. Từng dự án sửa được ở phần cấu hình nghiệm thu.
+- **Chữ ký của bên ngoài khi chưa có tài khoản ngoài (M8-2)**: chỉ huy trưởng hoặc giám đốc dự án *ghi nhận* chữ ký của tư vấn giám sát, chủ đầu tư theo bản giấy quét hoặc bản ký điện tử, bắt buộc có họ tên người ký và tệp đính kèm của chính biên bản. Người lập không ký và không ghi nhận thay. Vai trò đã có tài khoản thì phải tự ký.
+- **Nội bộ đạt trước**: công tắc theo dự án, mặc định tắt. Khi bật, biên bản chính thức phải chỉ ra một biên bản nội bộ của cùng hợp đồng đã ký với kết luận `DAT` (đạt có điều kiện chưa đủ).
+- **Phiên bản**: biên bản đã ký lưu bản chụp nội dung, chữ ký và mã băm SHA-256; phiên bản mới giữ nguyên số biên bản, tăng số phiên bản, phải ký lại. Bản đã ký trước vẫn có hiệu lực (tính lũy kế, sự kiện M5) cho đến khi phiên bản mới được ký.
+- **Sự kiện cho M5** (bảng `AcceptanceEvent`): chỉ sinh cho biên bản chính thức đã ký, đạt hoặc đạt có điều kiện. Giá trị làm tròn theo từng dòng bằng quy tắc làm tròn của hợp đồng. Dòng không có trong phiên bản hợp đồng hiệu lực tại ngày nghiệm thu: giá trị 0, đánh dấu chờ phát sinh.
+- **Chưa làm ở M3-2**: tồn tại của biên bản "đạt có điều kiện" chưa đưa vào bảng nhắc hạn (làm cùng trung tâm nhắc hạn, việc M7-1); tài khoản ngoài và phần còn lại của bài kiểm thử 7 (việc M8-2); lưu văn bản thỏa thuận dùng hồ sơ điện tử PL-02; danh mục kiểm tra theo loại công việc.

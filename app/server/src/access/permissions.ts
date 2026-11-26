@@ -25,6 +25,9 @@ export const PERMISSIONS = [
   'LENH_DUNG_SUA', // M2, PL-08: lập lệnh dừng thi công, ghi điều kiện và cho thi công lại
   'AI_CAU_HINH_SUA', // M2-4, PL-17: bật, tắt cho phép gửi dữ liệu của dự án ra dịch vụ AI ngoài (mặc định tắt)
   'NGHIEM_THU_LAP', // M3: lập yêu cầu nghiệm thu, lập và sửa biên bản nghiệm thu khi còn nháp
+  'NGHIEM_THU_KY', // M3-2, PL-15: duyệt nội bộ, ký biên bản nghiệm thu theo vai trò của mình; trả lại
+  'NGHIEM_THU_GHI_NHAN_KY_NGOAI', // M3-2, PL-16: ghi nhận chữ ký của bên ngoài (tư vấn giám sát, chủ đầu tư) theo tệp đính kèm
+  'NGHIEM_THU_CAU_HINH_SUA', // M3-2, PL-15: cấu hình vai trò ký bắt buộc, bật tắt "nội bộ đạt trước" theo dự án
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -51,10 +54,13 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'XEM_DON_GIA_GIAO_THAU',
     'NHAT_KY_MAU_SUA',
     'AI_CAU_HINH_SUA',
+    'NGHIEM_THU_GHI_NHAN_KY_NGOAI',
+    'NGHIEM_THU_CAU_HINH_SUA',
   ],
   BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
-  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA'],
+  // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA'],
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
   // M2 (docs/41 mục 4): kỹ thuật hiện trường lập, sửa nháp nhật ký của mình; không thấy đơn giá giao thầu.
   // M3 (docs/42 mục 4): kỹ thuật lập yêu cầu và biên bản nghiệm thu. Vai trò QA/QC riêng chưa có, bổ sung khi 368 cần.

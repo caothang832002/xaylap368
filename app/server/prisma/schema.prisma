@@ -1235,7 +1235,7 @@ model AcceptanceRequest {
   @@index([projectId, requestedDate])
 }
 
-/// Biên bản nghiệm thu. Việc M3-1: lập và sửa khi còn NHAP. Luồng ký, vai trò bắt buộc, nghiệm thu lại, phiên bản: việc M3-2.
+/// Biên bản nghiệm thu. Việc M3-1: lập và sửa khi còn NHAP. Việc M3-2: luồng ký, vai trò ký bắt buộc, nghiệm thu lại, phiên bản.
 model AcceptanceRecord {
   id                 String                @id @default(uuid()) @db.Uuid
   projectId          String                @db.Uuid
@@ -1260,12 +1260,32 @@ model AcceptanceRecord {
   authorId           String                @db.Uuid
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
+  /// M3-2: lần trình ký hiện tại (mỗi lần trình ký lại tăng 1; chữ ký của lần trước không tính).
+  round              Int                   @default(0)
+  submittedAt        DateTime?
+  signedAt           DateTime?
+  cancelledAt        DateTime?
+  cancelReason       String?
+  /// M3-2, PL-16 (TC-PL-014): biên bản đã ký không sửa đè; sửa thì tạo phiên bản mới trỏ về bản trước.
+  version            Int                   @default(1)
+  previousVersionId  String?               @db.Uuid
+  revisionReason     String?
+  /// M3-2: nghiệm thu lại trỏ về biên bản KHÔNG ĐẠT.
+  reacceptsId        String?               @db.Uuid
+  /// M3-2: biên bản nghiệm thu nội bộ làm căn cứ (bắt buộc khi dự án bật "nội bộ đạt trước").
+  internalRecordId   String?               @db.Uuid
+  /// M3-2, PL-16: chứng cứ bản đã ký — bản chụp nội dung, dòng khối lượng, chữ ký tại lúc đủ chữ ký, và mã băm SHA-256.
+  signedSnapshot     Json?
+  signedHash         String?
 
-  request AcceptanceRequest? @relation(fields: [requestId], references: [id])
-  lines   AcceptanceLine[]
+  request    AcceptanceRequest?    @relation(fields: [requestId], references: [id])
+  lines      AcceptanceLine[]
+  signatures AcceptanceSignature[]
 
-  @@unique([contractId, number])
+  @@unique([contractId, number, version])
   @@index([projectId, date])
+  @@index([previousVersionId])
+  @@index([reacceptsId])
 }
 
 /// Dòng khối lượng nghiệm thu đợt này theo dòng BOQ (khóa dòng ổn định). Không lưu đơn giá.
@@ -1282,4 +1302,85 @@ model AcceptanceLine {
 
   @@index([recordId])
   @@index([projectId, boqLineKey])
+}
+
+// ---------------------------------------------------------------------------
+// M3-2 (docs/42): luồng ký nghiệm thu, cấu hình vai trò ký, sự kiện "đã nghiệm thu" cho M5
+// ---------------------------------------------------------------------------
+
+/// Vai trò ký biên bản nghiệm thu (PL-15, thành phần ký là cấu hình, CHUA-DOI-CHIEU).
+enum AcceptanceSignRole {
+  CHI_HUY_TRUONG
+  TU_VAN_GIAM_SAT
+  CHU_DAU_TU
+}
+
+enum AcceptanceSignDecision {
+  KY
+  TRA_LAI
+}
+
+/// PL-16: hình thức ký. Phần mềm chỉ GHI NHẬN hình thức và lưu tệp, không khẳng định giá trị pháp lý.
+enum SignatureForm {
+  DUYET_NOI_BO
+  KY_DIEN_TU
+  BAN_GIAY_QUET
+}
+
+/// Mỗi chữ ký hoặc lần trả lại, theo lần trình ký (round). Không sửa, không xóa.
+model AcceptanceSignature {
+  id           String                 @id @default(uuid()) @db.Uuid
+  projectId    String                 @db.Uuid
+  recordId     String                 @db.Uuid
+  round        Int
+  role         AcceptanceSignRole
+  decision     AcceptanceSignDecision
+  form         SignatureForm?
+  /// Họ tên người ký (với chữ ký bên ngoài ghi nhận từ bản giấy, bản ký điện tử: tên người ký trên văn bản).
+  signerName   String
+  /// Người thao tác trên phần mềm.
+  userId       String                 @db.Uuid
+  /// true: người trong công ty ghi nhận chữ ký của bên ngoài (tư vấn giám sát, chủ đầu tư) theo tệp đính kèm.
+  onBehalf     Boolean                @default(false)
+  attachmentId String?                @db.Uuid
+  comment      String?
+  at           DateTime               @default(now())
+
+  record AcceptanceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId])
+}
+
+/// Cấu hình nghiệm thu theo dự án: vai trò ký bắt buộc theo loại nghiệm thu, bật tắt "nội bộ đạt trước".
+/// Dự án chưa có bản ghi thì dùng mặc định trong src/acceptance/acceptance-signing.ts (CHUA-DOI-CHIEU).
+model AcceptanceSetting {
+  id                String   @id @default(uuid()) @db.Uuid
+  projectId         String   @unique @db.Uuid
+  /// { CONG_VIEC: [...], GIAI_DOAN: [...], HOAN_THANH: [...], NOI_BO: [...] }
+  requiredSignRoles Json
+  internalFirst     Boolean  @default(false)
+  basis             String?
+  updatedById       String?  @db.Uuid
+  updatedAt         DateTime @updatedAt
+}
+
+/// Sự kiện "đã nghiệm thu" cho M5 (PL-10: thời điểm lập hóa đơn). Sinh khi biên bản chính thức đã ký và đạt.
+/// Giá trị = khối lượng × đơn giá của phiên bản hợp đồng hiệu lực tại ngày nghiệm thu, làm tròn theo từng dòng
+/// theo quy tắc làm tròn của hợp đồng. Biên bản có phiên bản mới được ký thì sự kiện cũ ghi supersededAt.
+model AcceptanceEvent {
+  id                String    @id @default(uuid()) @db.Uuid
+  projectId         String    @db.Uuid
+  contractId        String    @db.Uuid
+  recordId          String    @unique @db.Uuid
+  acceptedDate      DateTime  @db.Date
+  contractVersionId String?   @db.Uuid
+  amount            BigInt
+  /// Có dòng vượt khối lượng hợp đồng hoặc không có trong phiên bản hiệu lực: chờ phát sinh.
+  pendingVariation  Boolean   @default(false)
+  lines             Json
+  replacesEventId   String?   @db.Uuid
+  supersededAt      DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([contractId, acceptedDate])
 }
