@@ -23,6 +23,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ContractVersion: 'projectId',
   BoqLine: 'projectId',
   Attachment: 'projectId',
+  PaymentPeriod: 'projectId',
+  PendingAdjustment: 'projectId',
+  InvoiceRequest: 'projectId',
+  LegalCheckResult: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
