@@ -40,7 +40,98 @@ const CreateInput = z.object({ tuNgay: zDate, denNgay: zDate, ghiChu: z.string()
 const UpdateInput = z.object({ tuNgay: zDate.optional(), denNgay: zDate.optional(), ghiChu: z.string().trim().nullable().optional(), dong: z.array(zLine).max(5000) });
 
 const scaled = (quantity: { toFixed(digits: number): string }) => parseQuantity(quantity.toFixed(4)) ?? 0n;
-type Contract = Awaited<ReturnType<typeof getContractOr404>>;
+export type Contract = Awaited<ReturnType<typeof getContractOr404>>;
+
+// M4-3: các hàm xem kỳ tách khỏi lớp điều khiển để phần bộ hồ sơ, xuất Excel, bản in (payment-dossier.controller.ts) dùng chung.
+export async function periodOr404(scoped: ScopedPrisma, id: string) {
+  const period = zUuid.safeParse(id).success ? await scoped.paymentPeriod.findUnique({ where: { id }, include: { lines: { orderBy: { sortOrder: 'asc' } } } }) : null;
+  if (!period) throw new NotFoundException('Không tìm thấy kỳ thanh toán.');
+  return period;
+}
+
+/**
+ * Số liệu nền của một kỳ: BOQ của phiên bản hợp đồng hiệu lực tại ngày cuối kỳ (kèm loại giá của phần), lũy kế các kỳ
+ * trước (không tính kỳ đã hủy), lũy kế đã nghiệm thu đến ngày cuối kỳ (biên bản chính thức đã ký, đạt hoặc đạt có điều
+ * kiện — "đạt có điều kiện có tính không" sẽ là cấu hình hợp đồng, mặc định có, docs/42 mục 3).
+ */
+export async function periodBasis(scoped: ScopedPrisma, contract: Contract, periodNo: number, toDate: Date) {
+  const version = await effectiveVersionAt(scoped, contract.id, toDate);
+  if (!version) throw new ConflictException('Hợp đồng chưa có phiên bản hiệu lực tại ngày cuối kỳ nên chưa lập được kỳ thanh toán.');
+  const rows = await scoped.boqLine.findMany({
+    where: { versionId: version.id },
+    orderBy: [{ part: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
+    include: { part: { select: { id: true, code: true, name: true, priceType: true } } },
+  });
+  const boq = rows.map((r): BoqForPayment & { row: (typeof rows)[number] } => ({ lineKey: r.lineKey, priceType: r.part.priceType, description: r.description, quantity: scaled(r.quantity), unitPrice: r.unitPrice, lineValue: r.amount, row: r }));
+  const priorRows = await scoped.paymentLine.findMany({ where: { contractId: contract.id, period: { periodNo: { lt: periodNo }, status: { not: 'HUY' } } }, select: { boqLineKey: true, quantity: true, percentBp: true, amount: true, period: { select: { periodNo: true } } } });
+  const prior: PriorLine[] = priorRows.map((p) => ({ lineKey: p.boqLineKey, periodNo: p.period.periodNo, quantity: scaled(p.quantity), percentBp: p.percentBp, amount: p.amount }));
+  const accepted = sumByLine(await recordQuantities(scoped, contract.id, toDate, countsAsAccepted));
+  return { version, boq, previous: previousTotals(prior), accepted };
+}
+
+/**
+ * Kỳ thanh toán kèm bảng dòng: mọi dòng BOQ của phiên bản áp dụng với khối lượng hợp đồng, lũy kế kỳ trước, kỳ này, lũy kế
+ * đến kỳ này, đơn giá, thành tiền; tổng theo phần hợp đồng và tổng kỳ. Kỳ còn nháp thì lũy kế kỳ trước, giới hạn theo
+ * nghiệm thu được tính lại tại lúc xem.
+ */
+export async function periodView(scoped: ScopedPrisma, rules: LegalRulesService, me: UserContext, contract: Contract, periodId: string) {
+  const period = await periodOr404(scoped, periodId);
+  const basis = await periodBasis(scoped, contract, period.periodNo, period.toDate);
+  const mine = new Map(period.lines.map((l) => [l.boqLineKey, l]));
+  const rows = basis.boq.map((b) => {
+    const line = mine.get(b.lineKey);
+    const prev = basis.previous.get(b.lineKey) ?? { quantity: 0n, percentBp: 0, amount: 0n };
+    const accepted = basis.accepted.get(b.lineKey) ?? 0n;
+    const isRate = basisOf(b.priceType) === 'TY_LE';
+    const quantity = line ? scaled(line.quantity) : 0n;
+    const amount = line?.amount ?? 0n;
+    const remaining = payableLimit(b, basis.accepted) - prev.quantity;
+    return {
+      // projectId, isSubcontract và unitPrice để lớp che trường áp đúng quy tắc đơn giá giao thầu cho cả dòng.
+      projectId: contract.projectId,
+      isSubcontract: b.row.isSubcontract,
+      lineKey: b.lineKey,
+      phanId: b.row.part.id,
+      loaiGia: b.priceType,
+      cachTinh: basisOf(b.priceType),
+      maHieu: b.row.code,
+      noiDung: b.description,
+      donVi: b.row.unit,
+      khoiLuongHopDong: formatQuantity(b.quantity),
+      luyKeNghiemThu: isRate ? null : formatQuantity(accepted),
+      khoiLuongKyTruoc: isRate ? null : formatQuantity(prev.quantity),
+      khoiLuongKyNay: isRate ? null : formatQuantity(quantity),
+      khoiLuongLuyKe: isRate ? null : formatQuantity(prev.quantity + quantity),
+      toiDaKyNay: isRate ? null : formatQuantity(remaining > 0n ? remaining : 0n),
+      // TC-PL-018: phần đã nghiệm thu vượt khối lượng hợp đồng — phát sinh chờ duyệt, chưa vào giá trị đề nghị.
+      phatSinhChoDuyet: isRate ? null : formatQuantity(pendingVariationQuantity(b, basis.accepted)),
+      tyLeKyTruoc: isRate ? prev.percentBp : null,
+      tyLeLuyKe: isRate ? (line?.percentBp ?? prev.percentBp) : null,
+      unitPrice: b.unitPrice,
+      lineValue: b.lineValue,
+      previousAmount: prev.amount,
+      amount,
+      cumulativeAmount: prev.amount + amount,
+      coTrongKy: Boolean(line),
+    };
+  });
+  const canSee = canSeeContractPriceTotals(outputContextFor(me), contract);
+  const parts = [...new Map(basis.boq.map((b) => [b.row.part.id, b.row.part])).values()];
+  const total = (list: typeof rows) => ({ giaTriKyNay: sumMoney(list.map((r) => r.amount)), luyKeKyTruoc: sumMoney(list.map((r) => r.previousAmount)), luyKeDenKyNay: sumMoney(list.map((r) => r.cumulativeAmount)) });
+  const { lines: _lines, summarySnapshot: _snapshot, dossier: _dossier, ...header } = period;
+  return {
+    ...header,
+    // M4-2: số nhập tay và số chụp của tổng hợp nằm trong `tongHop`; ở phần đầu chỉ giữ thông tin luồng.
+    variationAmount: undefined, priceAdjustmentAmount: undefined, manualRecoveryAmount: undefined, manualRetentionAmount: undefined, proposedAmount: undefined, acceptedAmount: undefined,
+    phienBan: { id: basis.version.id, seq: basis.version.seq, number: basis.version.number },
+    lamTron: { cach: contract.roundingMode, donVi: contract.roundingUnit },
+    dong: rows,
+    // Số tổng suy ra từ đơn giá: che như đơn giá giao thầu (docs/40 mục 5).
+    tong: canSee ? { ...total(rows), theoPhan: parts.map((p) => ({ phanId: p.id, ma: p.code, ten: p.name, loaiGia: p.priceType, ...total(rows.filter((r) => r.phanId === p.id)) })) } : null,
+    tongHop: canSee ? await summaryView(scoped, rules, contract, period.id) : null,
+    ...(canSee ? {} : { daCheDonGia: true }),
+  };
+}
 
 @Controller()
 export class PaymentsController {
@@ -63,7 +154,7 @@ export class PaymentsController {
       if (p.status !== 'HUY') cumulative += value;
       // M4-2: giá trị đề nghị (sau thuế, trừ tạm ứng, giữ lại, khấu trừ khác) — che cùng với các số tổng.
       // Các cột tiền của tổng hợp (đề nghị, được chấp nhận, số nhập tay) chỉ trả qua `giaTriDeNghi`, `giaTriDuocChapNhan` đã che theo quyền.
-      const { variationAmount: _v, priceAdjustmentAmount: _a, manualRecoveryAmount: _r, manualRetentionAmount: _t, proposedAmount: _p, acceptedAmount, ...header } = p;
+      const { variationAmount: _v, priceAdjustmentAmount: _a, manualRecoveryAmount: _r, manualRetentionAmount: _t, proposedAmount: _p, acceptedAmount, dossier: _d, ...header } = p;
       return { ...header, giaTriDuocChapNhan: canSee ? acceptedAmount : null, soDong: lines.length, giaTriKyNay: canSee ? value : null, luyKeDenKyNay: canSee ? (p.status === 'HUY' ? null : cumulative) : null, giaTriDeNghi: summaries.get(p.id)?.proposed ?? null, ...(canSee ? {} : { daCheDonGia: true }) };
     });
   }
@@ -81,7 +172,7 @@ export class PaymentsController {
     const earlier = await scoped.paymentPeriod.findMany({ where: { contractId: contract.id }, select: { periodNo: true, toDate: true, status: true }, orderBy: { periodNo: 'asc' } });
     this.assertDates(input.tuNgay, input.denNgay, earlier.filter((p) => p.status !== 'HUY'));
     const periodNo = (earlier.at(-1)?.periodNo ?? 0) + 1;
-    const basis = await this.basis(scoped, contract, periodNo, input.denNgay);
+    const basis = await periodBasis(scoped, contract, periodNo, input.denNgay);
     const computed = computeLines(basis.boq, basis.previous, basis.accepted, defaultInputs(basis.boq, basis.previous, basis.accepted), roundingRuleOf(contract));
     const period = await scoped.$transaction(async (tx) => {
       const created = await tx.paymentPeriod.create({
@@ -93,14 +184,14 @@ export class PaymentsController {
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: created.id, action: 'TAO', projectId: contract.projectId, userId: me.userId, after: { ky: periodNo, tuNgay: input.tuNgay, denNgay: input.denNgay, soDong: computed.lines.length } });
       return created;
     });
-    return this.view(scoped, me, contract, period.id);
+    return periodView(scoped, this.rules, me, contract, period.id);
   }
 
   @Get('thanh-toan/ky/:id')
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
-    const period = await this.periodOr404(scoped, id);
-    return this.view(scoped, me, await getContractOr404(scoped, period.contractId), period.id);
+    const period = await periodOr404(scoped, id);
+    return periodView(scoped, this.rules, me, await getContractOr404(scoped, period.contractId), period.id);
   }
 
   /**
@@ -117,7 +208,7 @@ export class PaymentsController {
     const to = input.denNgay ?? before.toDate;
     const earlier = await scoped.paymentPeriod.findMany({ where: { contractId: contract.id, periodNo: { lt: before.periodNo }, status: { not: 'HUY' } }, select: { periodNo: true, toDate: true }, orderBy: { periodNo: 'asc' } });
     this.assertDates(from, to, earlier);
-    const basis = await this.basis(scoped, contract, before.periodNo, to);
+    const basis = await periodBasis(scoped, contract, before.periodNo, to);
     const inputs: LineInput[] = input.dong.map((l) => ({ lineKey: l.dongBoqKey, quantity: l.khoiLuong ?? null, percentBp: l.tyLeLuyKe ?? null }));
     const computed = computeLines(basis.boq, basis.previous, basis.accepted, inputs, roundingRuleOf(contract));
     if (computed.errors.length) throw new BadRequestException({ message: 'Dòng kỳ thanh toán chưa hợp lệ.', chiTiet: computed.errors });
@@ -129,7 +220,7 @@ export class PaymentsController {
       });
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'SUA', projectId: contract.projectId, userId: me.userId, before: { soDong: before.lines.length, giaTri: sumMoney(before.lines.map((l) => l.amount)) }, after: { soDong: computed.lines.length, giaTri: sumMoney(computed.lines.map((l) => l.amount)) } });
     });
-    return this.view(scoped, me, contract, id);
+    return periodView(scoped, this.rules, me, contract, id);
   }
 
   @Delete('thanh-toan/ky/:id')
@@ -145,14 +236,8 @@ export class PaymentsController {
 
   // ------------------------------------------------------------ Hàm dùng chung
 
-  private async periodOr404(scoped: ScopedPrisma, id: string) {
-    const period = zUuid.safeParse(id).success ? await scoped.paymentPeriod.findUnique({ where: { id }, include: { lines: { orderBy: { sortOrder: 'asc' } } } }) : null;
-    if (!period) throw new NotFoundException('Không tìm thấy kỳ thanh toán.');
-    return period;
-  }
-
   private async editable(scoped: ScopedPrisma, me: UserContext, id: string) {
-    const period = await this.periodOr404(scoped, id);
+    const period = await periodOr404(scoped, id);
     requirePermission(me, 'THANH_TOAN_LAP', period.projectId);
     if (period.status !== 'NHAP' || period.lockedAt) throw new ConflictException('Kỳ thanh toán không còn ở trạng thái nháp nên không sửa đè được.');
     const later = await scoped.paymentPeriod.findFirst({ where: { contractId: period.contractId, periodNo: { gt: period.periodNo }, status: { not: 'HUY' } }, select: { periodNo: true } });
@@ -166,27 +251,7 @@ export class PaymentsController {
     if (last && from <= last.toDate) throw new BadRequestException(`Kỳ mới phải bắt đầu sau ngày cuối của kỳ ${last.periodNo} (${last.toDate.toISOString().slice(0, 10)}).`);
   }
 
-  /**
-   * Số liệu nền của một kỳ: BOQ của phiên bản hợp đồng hiệu lực tại ngày cuối kỳ (kèm loại giá của phần), lũy kế các kỳ
-   * trước (không tính kỳ đã hủy), lũy kế đã nghiệm thu đến ngày cuối kỳ (biên bản chính thức đã ký, đạt hoặc đạt có điều
-   * kiện — "đạt có điều kiện có tính không" sẽ là cấu hình hợp đồng, mặc định có, docs/42 mục 3).
-   */
-  private async basis(scoped: ScopedPrisma, contract: Contract, periodNo: number, toDate: Date) {
-    const version = await effectiveVersionAt(scoped, contract.id, toDate);
-    if (!version) throw new ConflictException('Hợp đồng chưa có phiên bản hiệu lực tại ngày cuối kỳ nên chưa lập được kỳ thanh toán.');
-    const rows = await scoped.boqLine.findMany({
-      where: { versionId: version.id },
-      orderBy: [{ part: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
-      include: { part: { select: { id: true, code: true, name: true, priceType: true } } },
-    });
-    const boq = rows.map((r): BoqForPayment & { row: (typeof rows)[number] } => ({ lineKey: r.lineKey, priceType: r.part.priceType, description: r.description, quantity: scaled(r.quantity), unitPrice: r.unitPrice, lineValue: r.amount, row: r }));
-    const priorRows = await scoped.paymentLine.findMany({ where: { contractId: contract.id, period: { periodNo: { lt: periodNo }, status: { not: 'HUY' } } }, select: { boqLineKey: true, quantity: true, percentBp: true, amount: true, period: { select: { periodNo: true } } } });
-    const prior: PriorLine[] = priorRows.map((p) => ({ lineKey: p.boqLineKey, periodNo: p.period.periodNo, quantity: scaled(p.quantity), percentBp: p.percentBp, amount: p.amount }));
-    const accepted = sumByLine(await recordQuantities(scoped, contract.id, toDate, countsAsAccepted));
-    return { version, boq, previous: previousTotals(prior), accepted };
-  }
-
-  private linesData(contract: Contract, basis: Awaited<ReturnType<PaymentsController['basis']>>, lines: readonly ComputedLine[]) {
+  private linesData(contract: Contract, basis: Awaited<ReturnType<typeof periodBasis>>, lines: readonly ComputedLine[]) {
     const rowOf = new Map(basis.boq.map((b) => [b.lineKey, b.row]));
     return lines.map((l, i) => ({
       projectId: contract.projectId, contractId: contract.id, partId: rowOf.get(l.lineKey)!.partId, boqLineKey: l.lineKey, basis: l.basis, isSubcontract: rowOf.get(l.lineKey)!.isSubcontract,
@@ -194,67 +259,5 @@ export class PaymentsController {
     }));
   }
 
-  /**
-   * Kỳ thanh toán kèm bảng dòng: mọi dòng BOQ của phiên bản áp dụng với khối lượng hợp đồng, lũy kế kỳ trước, kỳ này, lũy kế
-   * đến kỳ này, đơn giá, thành tiền; tổng theo phần hợp đồng và tổng kỳ. Kỳ còn nháp thì lũy kế kỳ trước, giới hạn theo
-   * nghiệm thu được tính lại tại lúc xem.
-   */
-  private async view(scoped: ScopedPrisma, me: UserContext, contract: Contract, periodId: string) {
-    const period = await this.periodOr404(scoped, periodId);
-    const basis = await this.basis(scoped, contract, period.periodNo, period.toDate);
-    const mine = new Map(period.lines.map((l) => [l.boqLineKey, l]));
-    const rows = basis.boq.map((b) => {
-      const line = mine.get(b.lineKey);
-      const prev = basis.previous.get(b.lineKey) ?? { quantity: 0n, percentBp: 0, amount: 0n };
-      const accepted = basis.accepted.get(b.lineKey) ?? 0n;
-      const isRate = basisOf(b.priceType) === 'TY_LE';
-      const quantity = line ? scaled(line.quantity) : 0n;
-      const amount = line?.amount ?? 0n;
-      const remaining = payableLimit(b, basis.accepted) - prev.quantity;
-      return {
-        // projectId, isSubcontract và unitPrice để lớp che trường áp đúng quy tắc đơn giá giao thầu cho cả dòng.
-        projectId: contract.projectId,
-        isSubcontract: b.row.isSubcontract,
-        lineKey: b.lineKey,
-        phanId: b.row.part.id,
-        loaiGia: b.priceType,
-        cachTinh: basisOf(b.priceType),
-        maHieu: b.row.code,
-        noiDung: b.description,
-        donVi: b.row.unit,
-        khoiLuongHopDong: formatQuantity(b.quantity),
-        luyKeNghiemThu: isRate ? null : formatQuantity(accepted),
-        khoiLuongKyTruoc: isRate ? null : formatQuantity(prev.quantity),
-        khoiLuongKyNay: isRate ? null : formatQuantity(quantity),
-        khoiLuongLuyKe: isRate ? null : formatQuantity(prev.quantity + quantity),
-        toiDaKyNay: isRate ? null : formatQuantity(remaining > 0n ? remaining : 0n),
-        // TC-PL-018: phần đã nghiệm thu vượt khối lượng hợp đồng — phát sinh chờ duyệt, chưa vào giá trị đề nghị.
-        phatSinhChoDuyet: isRate ? null : formatQuantity(pendingVariationQuantity(b, basis.accepted)),
-        tyLeKyTruoc: isRate ? prev.percentBp : null,
-        tyLeLuyKe: isRate ? (line?.percentBp ?? prev.percentBp) : null,
-        unitPrice: b.unitPrice,
-        lineValue: b.lineValue,
-        previousAmount: prev.amount,
-        amount,
-        cumulativeAmount: prev.amount + amount,
-        coTrongKy: Boolean(line),
-      };
-    });
-    const canSee = canSeeContractPriceTotals(outputContextFor(me), contract);
-    const parts = [...new Map(basis.boq.map((b) => [b.row.part.id, b.row.part])).values()];
-    const total = (list: typeof rows) => ({ giaTriKyNay: sumMoney(list.map((r) => r.amount)), luyKeKyTruoc: sumMoney(list.map((r) => r.previousAmount)), luyKeDenKyNay: sumMoney(list.map((r) => r.cumulativeAmount)) });
-    const { lines: _lines, summarySnapshot: _snapshot, ...header } = period;
-    return {
-      ...header,
-      // M4-2: số nhập tay và số chụp của tổng hợp nằm trong `tongHop`; ở phần đầu chỉ giữ thông tin luồng.
-      variationAmount: undefined, priceAdjustmentAmount: undefined, manualRecoveryAmount: undefined, manualRetentionAmount: undefined, proposedAmount: undefined, acceptedAmount: undefined,
-      phienBan: { id: basis.version.id, seq: basis.version.seq, number: basis.version.number },
-      lamTron: { cach: contract.roundingMode, donVi: contract.roundingUnit },
-      dong: rows,
-      // Số tổng suy ra từ đơn giá: che như đơn giá giao thầu (docs/40 mục 5).
-      tong: canSee ? { ...total(rows), theoPhan: parts.map((p) => ({ phanId: p.id, ma: p.code, ten: p.name, loaiGia: p.priceType, ...total(rows.filter((r) => r.phanId === p.id)) })) } : null,
-      tongHop: canSee ? await summaryView(scoped, this.rules, contract, period.id) : null,
-      ...(canSee ? {} : { daCheDonGia: true }),
-    };
-  }
+
 }
