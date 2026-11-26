@@ -61,6 +61,11 @@ const ATTACHABLE: Record<string, { permission: Permission; projectOf(scoped: Sco
     permission: 'HOP_DONG_SUA',
     projectOf: async (s, id) => (await s.contractVersion.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M3: tệp của biên bản nghiệm thu (bản quét, kết quả thí nghiệm, chứng chỉ vật liệu).
+  AcceptanceRecord: {
+    permission: 'NGHIEM_THU_LAP',
+    projectOf: async (s, id) => (await s.acceptanceRecord.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   // M2: ảnh, tệp của nhật ký thi công.
   SiteDiary: {
     permission: 'NHAT_KY_LAP',

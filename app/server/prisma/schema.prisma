@@ -1190,3 +1190,96 @@ model ProjectAiSetting {
   updatedById   String?  @db.Uuid
   updatedAt     DateTime @updatedAt
 }
+
+// ---------------------------------------------------------------- M3: nghiệm thu (docs/42)
+
+enum AcceptanceType {
+  CONG_VIEC
+  GIAI_DOAN
+  HOAN_THANH
+  NOI_BO
+}
+
+enum AcceptanceConclusion {
+  DAT
+  DAT_CO_DIEU_KIEN
+  KHONG_DAT
+}
+
+enum AcceptanceStatus {
+  NHAP
+  CHO_KY
+  DA_KY
+  HUY
+}
+
+/// Yêu cầu nghiệm thu (đề nghị nghiệm thu một đối tượng vào ngày hẹn).
+model AcceptanceRequest {
+  id              String         @id @default(uuid()) @db.Uuid
+  projectId       String         @db.Uuid
+  contractId      String         @db.Uuid
+  type            AcceptanceType
+  /// Đối tượng nghiệm thu: hạng mục và/hoặc vị trí.
+  wbsNodeId       String?        @db.Uuid
+  location        String?
+  requestedDate   DateTime       @db.Date
+  appointmentDate DateTime?      @db.Date
+  requestedById   String         @db.Uuid
+  note            String?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  createdAt       DateTime       @default(now())
+
+  records AcceptanceRecord[]
+
+  @@index([projectId, requestedDate])
+}
+
+/// Biên bản nghiệm thu. Việc M3-1: lập và sửa khi còn NHAP. Luồng ký, vai trò bắt buộc, nghiệm thu lại, phiên bản: việc M3-2.
+model AcceptanceRecord {
+  id                 String                @id @default(uuid()) @db.Uuid
+  projectId          String                @db.Uuid
+  contractId         String                @db.Uuid
+  requestId          String?               @db.Uuid
+  type               AcceptanceType
+  number             String
+  date               DateTime              @db.Date
+  wbsNodeId          String?               @db.Uuid
+  location           String?
+  /// Căn cứ nghiệm thu (docs/42 mục 2): bản vẽ, tiêu chuẩn, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký liên quan.
+  basisDrawings      String?
+  basisStandards     String?
+  basisTests         String?
+  basisMaterialCerts String?
+  diaryIds           String[]              @db.Uuid
+  conclusion         AcceptanceConclusion?
+  /// Tồn tại cần sửa và hạn sửa.
+  defects            String?
+  defectsDueDate     DateTime?             @db.Date
+  status             AcceptanceStatus      @default(NHAP)
+  authorId           String                @db.Uuid
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  request AcceptanceRequest? @relation(fields: [requestId], references: [id])
+  lines   AcceptanceLine[]
+
+  @@unique([contractId, number])
+  @@index([projectId, date])
+}
+
+/// Dòng khối lượng nghiệm thu đợt này theo dòng BOQ (khóa dòng ổn định). Không lưu đơn giá.
+model AcceptanceLine {
+  id         String  @id @default(uuid()) @db.Uuid
+  projectId  String  @db.Uuid
+  recordId   String  @db.Uuid
+  boqLineKey String  @db.Uuid
+  quantity   Decimal @db.Decimal(20, 4)
+  note       String?
+  sortOrder  Int     @default(0)
+
+  record AcceptanceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId])
+  @@index([projectId, boqLineKey])
+}

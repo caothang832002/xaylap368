@@ -37,7 +37,8 @@ describe('PL-01: trường bắt buộc của mẫu nhật ký (hàm thuần)', 
   });
 
   it('M2: kỹ thuật hiện trường lập nhật ký nhưng không có quyền xem đơn giá giao thầu hay sửa hợp đồng', () => {
-    expect(ROLE_PERMISSIONS.KY_THUAT_HIEN_TRUONG).toEqual(['DU_AN_XEM', 'NHAT_KY_LAP']);
+    // M3-1 thêm quyền lập nghiệm thu; vẫn không có quyền xem đơn giá giao thầu hay sửa hợp đồng.
+    expect(ROLE_PERMISSIONS.KY_THUAT_HIEN_TRUONG).toEqual(['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP']);
     expect(ROLE_PERMISSIONS.CHI_HUY_TRUONG).not.toContain('NHAT_KY_LAP');
   });
 });
