@@ -1,0 +1,46 @@
+# Đặc tả M4 — Hồ sơ thanh toán
+
+Bản 0.1 — 26/11/2026. Căn cứ: PL-03, PL-04, PL-13, PL-21 (chưa đối chiếu bản gốc). Biểu mẫu dựng theo quy định; cột và bố cục là cấu hình để sửa khi đối chiếu văn bản gốc hoặc khi chủ đầu tư yêu cầu mẫu riêng.
+
+## 1. Mục tiêu
+Lập kỳ thanh toán với chủ đầu tư và với thầu phụ từ khối lượng đã nghiệm thu, trừ tạm ứng và tiền giữ lại đúng hợp đồng, xuất bộ hồ sơ theo loại giá hợp đồng.
+
+## 2. Dữ liệu
+- **Kỳ thanh toán**: hợp đồng, số kỳ, từ ngày – đến ngày, trạng thái (`NHAP`, `CHO_DUYET`, `DA_DUYET`, `DA_GUI`, `DUOC_CHAP_NHAN`, `DA_CHOT`, `HUY`), phiên bản hợp đồng áp dụng.
+- **Dòng kỳ**: dòng BOQ, khối lượng hợp đồng, lũy kế kỳ trước, kỳ này, lũy kế đến kỳ này, đơn giá, thành tiền; với phần `TRON_GOI`: tỷ lệ hoặc mốc hoàn thành thay cho khối lượng chi tiết (TC-PL-009); `THEO_THOI_GIAN`: công, ngày.
+- **Tổng hợp kỳ**: giá trị thực hiện kỳ này, phát sinh đã duyệt, điều chỉnh giá (nhập tay ở bản này), thuế GTGT, thu hồi tạm ứng, giữ lại, khấu trừ khác (phạt, vật tư cấp hộ: danh mục cấu hình), giá trị đề nghị, giá trị được chấp nhận.
+- **Bộ hồ sơ**: danh mục tài liệu theo loại giá và nguồn vốn (cấu hình, PL-03), tệp, trạng thái đủ hay thiếu.
+- **Biểu mẫu xuất**: bảng xác định giá trị khối lượng hoàn thành (bố cục theo Mẫu 03.a/TT cho vốn đầu tư công, PL-04, `CHUA-DOI-CHIEU`), giấy đề nghị thanh toán; định nghĩa cột là cấu hình có phiên bản.
+
+## 3. Quy tắc
+- Khối lượng kỳ này mặc định = đã nghiệm thu (biên bản đã ký) chưa thanh toán; sửa được trong giới hạn đó.
+- Thành tiền theo từng dòng rồi cộng; mọi phép tính dùng module tiền của M1 (mục 4.2 docs/40).
+- Thu hồi tạm ứng và giữ lại **thật** ghi vào sổ của M1 khi kỳ `DA_CHOT`; hủy chốt (có quyền riêng, có lý do) hoàn lại. Dùng hàm dự kiến của M1, cho sửa tay có lý do.
+- Lũy kế giá trị đề nghị không vượt trần thanh toán tại ngày lập (M1 4.3): chặn, vì đây là quy tắc hợp đồng chứ không phải ngưỡng pháp lý.
+- Hợp đồng chưa xác nhận quy định áp dụng (PL-13): không cho chuyển `DA_GUI`.
+- PL-21 (TC-PL-007): đến mốc thu hồi hết theo bộ quy tắc mà còn dư tạm ứng thì cảnh báo.
+- Thời hạn thanh toán: tính hạn theo điều khoản hợp đồng (số ngày cấu hình); mốc theo quy định đặt trong bộ quy tắc pháp lý, chỉ cảnh báo. Sinh nhắc hạn cho M5.
+- Kỳ với thầu phụ: cùng cơ chế, chiều `GIAO_THAU`; tổng thanh toán thầu phụ theo dòng không vượt khối lượng 368 được chủ đầu tư nghiệm thu: cảnh báo.
+- Phụ lục ký lùi ngày ảnh hưởng kỳ đã chốt: tạo dòng điều chỉnh ở kỳ sau (nối với cờ "cần điều chỉnh" của M1).
+- Người lập không tự duyệt.
+
+## 4. Quyền
+Phòng hợp đồng, kỹ thuật thanh toán: lập. Giám đốc dự án: duyệt. Kế toán: chốt, ghi giá trị được chấp nhận. Chỉ huy trưởng: xem khối lượng, không thấy đơn giá giao thầu.
+
+## 5. Màn hình
+Danh sách kỳ theo hợp đồng; lập kỳ (bảng khối lượng, tổng hợp, bộ hồ sơ); xem trước và xuất Excel, bản in; bảng theo dõi lũy kế thanh toán và tạm ứng còn lại.
+
+## 6. Kiểm thử bắt buộc
+1. Kỳ 1 và kỳ 2 nối lũy kế đúng; thành tiền từng dòng rồi cộng.
+2. Thu hồi tạm ứng theo tỷ lệ và giữ lại có trần ghi vào sổ khi chốt; hủy chốt hoàn lại đúng.
+3. Vượt trần thanh toán thì chặn; có phụ lục tăng giá hiệu lực thì qua.
+4. PL-03 (TC-PL-009): phần trọn gói không đòi khối lượng chi tiết.
+5. PL-13: chưa xác nhận quy định áp dụng thì không gửi được.
+6. PL-21 (TC-PL-007): còn dư tạm ứng ở mốc thu hồi hết thì cảnh báo.
+7. TC-PL-018: phát sinh chưa duyệt không vào giá trị đề nghị.
+8. PL-04: xuất Excel đúng định nghĩa cột cấu hình; tổng trong tệp bằng tổng trên hệ thống.
+9. Chỉ huy trưởng xuất kỳ thầu phụ không thấy đơn giá giao thầu.
+10. Giá trị lớn và làm tròn: tổng dòng bằng tổng kỳ đến từng đồng.
+
+## 7. Chia việc
+M4-1 kỳ thanh toán, dòng kỳ theo loại giá, lũy kế · M4-2 tổng hợp, trừ tạm ứng và giữ lại thật, trần, chốt và hủy chốt · M4-3 bộ hồ sơ theo cấu hình, xuất Excel và bản in, kỳ thầu phụ · M4-4 màn hình.

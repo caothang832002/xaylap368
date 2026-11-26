@@ -10,7 +10,7 @@ Làm trước các phần do pháp luật quy định (không phụ thuộc quy 
 
 ## Thư mục
 
-- `docs/` — đặc tả, bảng yêu cầu pháp lý, phân công.
+- `docs/` — đặc tả, bảng yêu cầu pháp lý, phân công. Hàng đợi việc tự động: `docs/01-hang-doi-viec.md`, cách làm: `docs/02-quy-trinh-tu-dong.md`.
 - `app/` — mã phần mềm (Claude Code tạo).
   - `app/server/` — máy chủ: TypeScript, NestJS, Prisma, PostgreSQL.
   - `app/web/` — giao diện web: React, Vite.

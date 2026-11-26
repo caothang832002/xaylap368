@@ -1,0 +1,42 @@
+# Hàng đợi việc
+
+Người làm tự động đọc tệp này, làm **việc đầu tiên chưa xong** theo đúng thứ tự từ trên xuống. Cách làm: `docs/02-quy-trinh-tu-dong.md`.
+
+Trạng thái: `CHO` (chưa làm) · `DANG-LAM` (ghi kèm thời điểm nhận, giờ Việt Nam) · `XONG` · `VUONG` (bị chặn, ghi lý do; bỏ qua làm việc sau).
+
+| Mã | Việc | Đặc tả | Trạng thái | Nhận lúc | Ghi chú |
+|---|---|---|---|---|---|
+| M8-1 | Form lập mới trên giao diện cho các đối tượng M1 | docs/46 | CHO | | |
+| M2-1 | Nhật ký: dữ liệu, API, mẫu trường bắt buộc | docs/41 | CHO | | |
+| M2-2 | Nhật ký: xác nhận, đính chính, sự việc, lệnh dừng, lũy kế | docs/41 | CHO | | |
+| M2-3 | Nhật ký: màn hình web và điện thoại, lưu nháp offline, giọng nói | docs/41 | CHO | | |
+| M2-4 | Nhật ký: lớp AI đề xuất và lưu vết | docs/41 | CHO | | |
+| M3-1 | Nghiệm thu: dữ liệu, API, kéo khối lượng từ nhật ký | docs/42 | CHO | | |
+| M3-2 | Nghiệm thu: luồng ký, vai trò bắt buộc, nghiệm thu lại, phiên bản | docs/42 | CHO | | |
+| M3-3 | Nghiệm thu: màn hình, bảng lũy kế, in biên bản | docs/42 | CHO | | |
+| M4-1 | Thanh toán: kỳ, dòng kỳ theo loại giá, lũy kế | docs/43 | CHO | | |
+| M4-2 | Thanh toán: tổng hợp, trừ tạm ứng và giữ lại thật, trần, chốt | docs/43 | CHO | | |
+| M4-3 | Thanh toán: bộ hồ sơ, xuất Excel và bản in, kỳ thầu phụ | docs/43 | CHO | | |
+| M4-4 | Thanh toán: màn hình | docs/43 | CHO | | |
+| M5-1 | Dòng tiền: nghĩa vụ hóa đơn, hóa đơn, thu chi, phân bổ | docs/44 | CHO | | |
+| M5-2 | Dòng tiền: công nợ, tuổi nợ, nhắc hạn, thu chi hộ liên danh | docs/44 | CHO | | |
+| M5-3 | Dòng tiền: màn hình, dự báo, xuất nhập Excel | docs/44 | CHO | | |
+| M9-1 | Kho: danh mục, kho, sổ kho, nhập xuất hoàn điều chuyển kiểm kê | docs/45 | CHO | | |
+| M9-2 | Kho: định mức, nhu cầu, cảnh báo vượt định mức | docs/45 | CHO | | |
+| M9-3 | Kho: đề xuất, duyệt, đơn mua | docs/45 | CHO | | |
+| M9-4 | Kho: hóa đơn nhà cung cấp, đối chiếu ba chiều, công nợ, cấp hộ | docs/45 | CHO | | |
+| M9-5 | Kho: màn hình web và điện thoại | docs/45 | CHO | | |
+| TQ-1 | Màn hình tổng quan lãnh đạo | docs/46 | CHO | | |
+| TQ-2 | Dữ liệu giả lập toàn chuỗi, bài nghiệm thu toàn chuỗi, kịch bản trình diễn | docs/46 | CHO | | Mốc bản chạy thử |
+| M10-1 | Đề trình, hỏi đáp, tồn tại: dữ liệu, API, nhắc hạn | docs/46 | CHO | | |
+| M10-2 | Đề trình, hỏi đáp, tồn tại: màn hình | docs/46 | CHO | | |
+| M6-1 | Hồ sơ hoàn thành: danh mục, tự gom, tỷ lệ | docs/46 | CHO | | |
+| M6-2 | Hồ sơ vật liệu, bản vẽ, xuất gói, màn hình | docs/46 | CHO | | |
+| M7-1 | Bảo hiểm, kiểm định, bảo hành, trung tâm nhắc hạn | docs/46 | CHO | | |
+| M7-2 | Nhắc hạn: màn hình và lớp gửi nhắc | docs/46 | CHO | | |
+| M8-2 | Nhật ký truy cập, tài khoản ngoài | docs/46 | CHO | | |
+| M8-3 | Dữ liệu cá nhân, sổ đăng ký AI | docs/46 | CHO | | |
+| DS-1 | Soạn đặc tả phát sinh, điều chỉnh giá, điều chỉnh tiến độ (PL-25–27) vào docs/47, chia việc và thêm vào cuối bảng này | docs/10, docs/11 | CHO | | Việc soạn đặc tả |
+| DS-2 | Soạn đặc tả tiến độ thi công (có nhập Microsoft Project) và chi phí dự án so với dự toán vào docs/48, chia việc, thêm vào bảng | docs/11, docs/31 | CHO | | Việc soạn đặc tả |
+| DS-3 | Soạn đặc tả nhân công, chấm công công trình và máy thi công (ca máy, nhiên liệu, bảo trì) vào docs/49, chia việc, thêm vào bảng | docs/11 | CHO | | Việc soạn đặc tả |
+| DS-4 | Soạn đặc tả các yêu cầu còn lại của ma trận (trạm trộn, đấu thầu và hồ sơ năng lực, KPI, luồng duyệt theo hạn mức dạng cấu hình, kết nối kế toán) vào docs/51, chia việc, thêm vào bảng | docs/11 | CHO | | Việc soạn đặc tả |
