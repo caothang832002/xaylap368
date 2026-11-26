@@ -8,6 +8,7 @@ import { AttachmentsController } from './attachments/attachments.controller.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { BoqController } from './boq/boq.controller.js';
+import { AccountingController } from './cashflow/accounting.controller.js';
 import { CashController } from './cashflow/cash.controller.js';
 import { DebtsController } from './cashflow/debts.controller.js';
 import { InvoicesController } from './cashflow/invoices.controller.js';
@@ -71,6 +72,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CashController,
     DebtsController,
     JvDistributionController,
+    AccountingController,
   ],
   providers: [
     InitialAdminBootstrap,

@@ -53,7 +53,9 @@ export const MENU: MenuGroup[] = [
       // M4-4: màn hình thanh toán theo dự án đang chọn. Người không có quyền thanh toán (ví dụ chỉ huy trưởng) vẫn xem được kỳ qua thẻ
       // "Thanh toán" của hợp đồng; số tiền giao thầu che ở máy chủ.
       { id: 'thanh-toan', label: 'Thanh toán', icon: Banknote, path: project('/thanh-toan'), pages: ['thanh-toan-du-an', 'ky-thanh-toan'], needsProject: true, anyPermission: ['THANH_TOAN_LAP', 'THANH_TOAN_DUYET', 'THANH_TOAN_CHOT'] },
-      { id: 'dong-tien', label: 'Dòng tiền', icon: TrendingUp, path: () => 'du-an', pages: [], soon: true, anyPermission: ['TAM_UNG_SUA', 'TAM_UNG_DUYET', 'THANH_TOAN_CHOT'] },
+      // M5-3: hóa đơn, thu chi, công nợ, liên danh, dự báo của dự án đang chọn. Chỉ người có quyền xem dòng tiền (docs/44 mục 4:
+      // chỉ huy trưởng không thấy công nợ); máy chủ vẫn là nơi từ chối.
+      { id: 'dong-tien', label: 'Dòng tiền', icon: TrendingUp, path: project('/dong-tien'), pages: ['dong-tien-du-an'], needsProject: true, anyPermission: ['DONG_TIEN_XEM'] },
       { id: 'bao-lanh', label: 'Sổ bảo lãnh', icon: ShieldCheck, path: () => 'bao-lanh', pages: ['bao-lanh'] },
     ],
   },
@@ -98,6 +100,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'nghiem-thu-du-an':
     case 'lap-nghiem-thu':
     case 'thanh-toan-du-an':
+    case 'dong-tien-du-an':
       return route.id;
     default:
       return null;

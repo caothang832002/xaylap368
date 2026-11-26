@@ -15,7 +15,7 @@ const projects = [
   { id: 'p2', code: 'DA-GL-02', name: 'Đường nối khu công nghiệp giả lập', location: 'Tỉnh giả lập', fundingSource: 'TU_NHAN', workGrade: 'III', investor: { name: 'Công ty hạ tầng giả lập' } },
   { id: 'p3', code: 'DA-GL-03', name: 'Nâng cấp tuyến đường tỉnh giả lập, đoạn Km12–Km31', location: 'Tỉnh giả lập', fundingSource: 'PPP', workGrade: 'II', investor: { name: 'Sở giao thông giả lập' } },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DU_AN_XEM', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
 const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2, muc: [
   { loai: 'BAO_LANH', id: 'b1', moTa: 'Bảo lãnh thực hiện hợp đồng HĐ-GL-01 (ngân hàng giả lập)', hetHan: '2026-12-06', muc: { kind: 'MOC', moc: 15, daysLeft: 9 } },
   { loai: 'CHUNG_CHI', id: 'c1', moTa: 'Chứng chỉ hành nghề của chỉ huy trưởng giả lập', hetHan: '2026-11-20', muc: { kind: 'QUA_HAN', daysLeft: -7 } },
@@ -151,6 +151,67 @@ const paymentPrint = {
   giayDeNghi: [['Giá trị thực hiện kỳ này', '508400001'], ['Thu hồi tạm ứng', '50840000'], ['Tiền giữ lại', '25420000'], ['Giá trị đề nghị thanh toán kỳ này', '432140001']].map(([nhan, soTien], i) => ({ ma: `d${i}`, nhan, soTien })),
 };
 
+// ---- M5-3: dữ liệu giả cho màn hình dòng tiền (mọi tên, số đều là giả).
+const cashSummary = {
+  chieu: 'THU', daNghiemThu: '1041700001',
+  nghiaVuHoaDon: { soChoLap: 1, giaTriChoLap: '508400001', soQuaHan: 1, soMien: 0 },
+  hoaDon: { soHoaDon: 1, truocThue: '484818182', thue: '48481818', tong: '533300000' },
+  thuChi: { soLan: 2, tong: '458300000', daPhanBo: '453300000', chuaPhanBo: '5000000' },
+  kyThanhToan: [
+    { id: 'ky1', periodNo: 1, status: 'DA_CHOT', giaTri: '453300000', daThuChi: '453300000', conLai: '0' },
+    { id: 'ky2', periodNo: 2, status: 'DA_GUI', giaTri: '432140001', daThuChi: '0', conLai: '432140001' },
+  ],
+};
+const cashObligations = [
+  { id: 'nv1', amount: '533300000', arisenDate: '2026-09-28', dueDate: '2026-09-28', ruleCode: 'PL-10-HAN-LAP-HOA-DON', ruleVersion: 1, trangThai: 'DA_LAP', exemptReason: null, soHoaDon: 1, daLapSauThue: '533300000', quaHan: false, soNgayQuaHan: null, bienBan: { id: 'r1', so: 'BB-NT-014', phienBan: 1 }, canhBao: [] },
+  { id: 'nv2', amount: '508400001', arisenDate: '2026-10-29', dueDate: '2026-10-29', ruleCode: 'PL-10-HAN-LAP-HOA-DON', ruleVersion: 1, trangThai: 'CHO_LAP', exemptReason: null, soHoaDon: 0, daLapSauThue: '0', quaHan: true, soNgayQuaHan: 29, bienBan: { id: 'r1', so: 'BB-NT-021', phienBan: 2 }, canhBao: [] },
+];
+const cashInvoices = [
+  { id: 'hd1', kind: 'GOC', number: '0000128', series: '1C26TGL', date: '2026-09-30', amountBeforeTax: '493796296', vatRateBp: 800, vatAmount: '39503704', totalAmount: '533300000', paymentPeriodId: 'ky1', obligationId: 'nv1', originalInvoiceId: null, note: null, cancelReason: null, trangThai: 'HIEU_LUC', giaTriHieuLuc: { truocThue: '493796296', thue: '39503704', tong: '533300000' }, daPhanBo: '0', conLai: '533300000' },
+  { id: 'hd2', kind: 'GOC', number: '0000131', series: '1C26TGL', date: '2026-10-02', amountBeforeTax: '1000000', vatRateBp: 800, vatAmount: '80000', totalAmount: '1080000', paymentPeriodId: null, obligationId: null, originalInvoiceId: null, note: 'Nhập nhầm', cancelReason: 'Nhập nhầm hợp đồng', trangThai: 'DA_HUY', giaTriHieuLuc: { truocThue: '0', thue: '0', tong: '0' }, daPhanBo: '0', conLai: '0' },
+];
+const cashEntries = [
+  { id: 't1', direction: 'THU', date: '2026-10-20', amount: '453300000', documentRef: 'Báo có 2010/GL', note: 'Thanh toán kỳ 1', cancelReason: null, trangThai: 'HIEU_LUC', daPhanBo: '453300000', chuaPhanBo: '0', allocations: [{ id: 'a1', invoiceId: null, paymentPeriodId: 'ky1', amount: '453300000' }] },
+  { id: 't2', direction: 'THU', date: '2026-11-18', amount: '5000000', documentRef: 'Báo có 1811/GL', note: null, cancelReason: null, trangThai: 'HIEU_LUC', daPhanBo: '0', chuaPhanBo: '5000000', allocations: [] },
+];
+const cashDebt = {
+  loaiCongNo: 'PHAI_THU', doiTac: 'Ban quản lý dự án giả lập', laLienDanh: true, soNgayThanhToan: 28, nguonSoNgayThanhToan: 'HOP_DONG',
+  khoan: [
+    { loai: 'KY', id: 'ky1', nhan: 'Kỳ thanh toán 1 (gửi hồ sơ 02/10/2026)', giaTri: '453300000', dieuChinhHoaDon: '0', daThuChi: '453300000', conLai: '0', conLai368: '0', hanThanhToan: '2026-10-30', nguonHan: 'HOP_DONG', nhomTuoi: 'DA_TRA_DU', soNgayQuaHan: null },
+    { loai: 'KY', id: 'ky2', nhan: 'Kỳ thanh toán 2 (gửi hồ sơ 03/11/2026)', giaTri: '432140001', dieuChinhHoaDon: '0', daThuChi: '0', conLai: '432140001', conLai368: '172856000', hanThanhToan: '2026-12-01', nguonHan: 'HOP_DONG', nhomTuoi: 'CHUA_DEN_HAN', soNgayQuaHan: null },
+  ],
+  tong: { giaTri: '885440001', daThuChi: '453300000', conLai: '432140001', quaHan: '0', thuTruocChuaPhanBo: '5000000', congNoRong: '427140001' },
+  phan368: { conLai: '172856000', quaHan: '0', thuTruocChuaPhanBo: '2000000', congNoRong: '170856000' },
+  tuoiNo: [['CHUA_CO_HAN', 0, '0', '0'], ['CHUA_DEN_HAN', 1, '432140001', '172856000'], ['0-30', 0, '0', '0'], ['31-60', 0, '0', '0'], ['61-90', 0, '0', '0'], ['TREN_90', 0, '0', '0']].map(([nhom, soKhoan, conLai, conLai368]) => ({ nhom, soKhoan, conLai, conLai368 })),
+  canhBao: [],
+};
+const cashJv = {
+  phanBo: [{ id: 'pb1', cashEntryId: 't1', amount: '453300000', status: 'DA_DUYET', cachChia: 'theo phần việc của kỳ', note: null, decisionNote: null, createdAt: '2026-10-21', tongPhanBo: '453300000',
+    dong: [{ id: 'd1', thanhVienId: 'tv1', thanhVien: 'Công ty giả lập B', la368: false, soTien: '271980000', daChuyenNgay: '2026-10-23', chungTuChuyen: 'UNC 2310/GL' }, { id: 'd2', thanhVienId: 'tv2', thanhVien: 'Xây lắp 368', la368: true, soTien: '181320000', daChuyenNgay: null, chungTuChuyen: null }] }],
+  theoThanhVien: [
+    { thanhVienId: 'tv1', thanhVien: 'Công ty giả lập B', vaiTro: 'THANH_VIEN', la368: false, duocChia: '271980000', daChuyen: '271980000', conPhaiChuyen: '0' },
+    { thanhVienId: 'tv2', thanhVien: 'Xây lắp 368', vaiTro: 'DUNG_DAU', la368: true, duocChia: '181320000', daChuyen: '0', conPhaiChuyen: '0' },
+  ],
+  tong: { daDuyet: '453300000', phan368: '181320000', conPhaiChuyenThanhVienKhac: '0', choDuyet: '0' },
+};
+const cashForecast = {
+  tuNgay: '2026-11-27', soNgay: 90, quaHan: { thu: '0', chi: '37800000' },
+  khoang: Array.from({ length: 13 }, (_, i) => {
+    const from = new Date(Date.UTC(2026, 10, 27 + i * 7));
+    const to = new Date(Date.UTC(2026, 10, 27 + i * 7 + (i === 12 ? 5 : 6)));
+    const thu = i === 0 ? '172856000' : i === 5 ? '96000000' : '0';
+    const chi = i === 1 ? '210000000' : i === 6 ? '54000000' : '0';
+    const luyKe = ['172856000', '-37144000', '-37144000', '-37144000', '-37144000', '58856000', '4856000', '4856000', '4856000', '4856000', '4856000', '4856000', '4856000'][i];
+    return { tuNgay: from.toISOString(), denNgay: to.toISOString(), thu, chi, rong: String(BigInt(thu) - BigInt(chi)), luyKe };
+  }),
+  trongKy: { thu: '268856000', chi: '264000000', rong: '4856000' }, sauKy: { thu: '0', chi: '0' }, chuaCoHan: { thu: '40000000', chi: '0' },
+  khoanLon: [
+    { loai: 'CHI', hanThanhToan: '2026-12-05', soTien: '210000000', hopDong: 'HĐTP-GL-01', khoan: 'Kỳ thanh toán 1 (gửi hồ sơ 07/11/2026)' },
+    { loai: 'THU', hanThanhToan: '2026-12-01', soTien: '172856000', hopDong: 'HĐ-GL-01', khoan: 'Kỳ thanh toán 2 (gửi hồ sơ 03/11/2026)' },
+  ],
+  ghiChu: 'Dự báo theo hạn thanh toán của các khoản còn phải thu, phải trả; khoản phải thu chỉ tính phần của 368. Không phải cam kết ngày tiền về.',
+};
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -176,6 +237,13 @@ async function mockApi(page) {
     if (url.pathname === '/api/thanh-toan/ky/ky2/ho-so') return json(paymentDossier);
     if (url.pathname === '/api/thanh-toan/ky/ky2/ban-in') return json(paymentPrint);
     if (url.pathname === '/api/cau-hinh/thanh-toan/khau-tru') return json({ danhMuc: [{ ma: 'PHAT', ten: 'Phạt theo hợp đồng' }, { ma: 'KHAC', ten: 'Khấu trừ khác' }] });
+    if (url.pathname === '/api/hop-dong/c1/dong-tien/tong-hop') return json(cashSummary);
+    if (url.pathname === '/api/hop-dong/c1/nghia-vu-hoa-don') return json(cashObligations);
+    if (url.pathname === '/api/hop-dong/c1/hoa-don') return json(cashInvoices);
+    if (url.pathname === '/api/hop-dong/c1/thu-chi') return json(cashEntries);
+    if (url.pathname === '/api/hop-dong/c1/cong-no') return json(cashDebt);
+    if (url.pathname === '/api/hop-dong/c1/lien-danh/phan-bo') return json(cashJv);
+    if (url.pathname === '/api/du-an/p1/dong-tien/du-bao') return json(cashForecast);
     if (url.pathname === '/api/du-an/p1/hang-muc') return json(wbs);
     if (url.pathname === '/api/du-an/p1/nhat-ky/mau') return json({ truongBatBuoc: ['thoiTiet', 'congViec'], trangThaiDoiChieu: 'CHUA-DOI-CHIEU', cacTruong: [{ ma: 'thoiTiet', ten: 'Thời tiết (ít nhất một buổi)' }, { ma: 'congViec', ten: 'Ít nhất một dòng công việc' }] });
     if (url.pathname === '/api/du-an/p1/nhat-ky') return json(diaryRows);
@@ -268,6 +336,19 @@ const loggedIn = (hash) => async (page) => {
     await shoot(browser, 'ky-thanh-toan-ho-so-dien-thoai', phone, loggedIn('thanh-toan/ky2/ho-so')),
     await shoot(browser, 'ky-thanh-toan-ban-in-may-tinh', desktop, loggedIn('thanh-toan/ky2/ban-in')),
     await shoot(browser, 'ky-thanh-toan-ban-in-dien-thoai', phone, loggedIn('thanh-toan/ky2/ban-in')),
+    // M5-3: dòng tiền.
+    await shoot(browser, 'dong-tien-may-tinh', desktop, loggedIn('du-an/p1/dong-tien')),
+    await shoot(browser, 'dong-tien-dien-thoai', phone, loggedIn('du-an/p1/dong-tien')),
+    await shoot(browser, 'dong-tien-hoa-don-may-tinh', desktop, loggedIn('du-an/p1/dong-tien/hoa-don')),
+    await shoot(browser, 'dong-tien-hoa-don-dien-thoai', phone, loggedIn('du-an/p1/dong-tien/hoa-don')),
+    await shoot(browser, 'dong-tien-thu-chi-may-tinh', desktop, loggedIn('du-an/p1/dong-tien/thu-chi')),
+    await shoot(browser, 'dong-tien-thu-chi-dien-thoai', phone, loggedIn('du-an/p1/dong-tien/thu-chi')),
+    await shoot(browser, 'dong-tien-cong-no-may-tinh', desktop, loggedIn('du-an/p1/dong-tien/cong-no')),
+    await shoot(browser, 'dong-tien-cong-no-dien-thoai', phone, loggedIn('du-an/p1/dong-tien/cong-no')),
+    await shoot(browser, 'dong-tien-lien-danh-may-tinh', desktop, loggedIn('du-an/p1/dong-tien/lien-danh')),
+    await shoot(browser, 'dong-tien-lien-danh-dien-thoai', phone, loggedIn('du-an/p1/dong-tien/lien-danh')),
+    await shoot(browser, 'dong-tien-du-bao-may-tinh', desktop, loggedIn('du-an/p1/dong-tien/du-bao')),
+    await shoot(browser, 'dong-tien-du-bao-dien-thoai', phone, loggedIn('du-an/p1/dong-tien/du-bao')),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();

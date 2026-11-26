@@ -4,6 +4,7 @@ import { AcceptanceDetailPage } from './pages/AcceptanceDetailPage';
 import { AcceptanceCreatePage, AcceptanceEditPage } from './pages/AcceptanceEditPage';
 import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
 import { BoqImportPage } from './pages/BoqImportPage';
+import { CashflowProjectPage } from './pages/CashflowPage';
 import { ContractPage } from './pages/ContractPage';
 import type { Me } from './components/common';
 import { clearCachedLists } from './diary/cache';
@@ -98,6 +99,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'nhap-boq' && <BoqImportPage id={route.id} />}
       {route.page === 'thanh-toan-du-an' && <PaymentProjectPage projectId={route.id} contractId={route.contractId} />}
       {route.page === 'ky-thanh-toan' && <PaymentPeriodPage id={route.id} tab={route.tab} />}
+      {route.page === 'dong-tien-du-an' && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
       {route.page === 'bao-lanh' && <GuaranteeBookPage />}
       {route.page === 'nhac-han' && <RemindersPage />}
     </AppShell>
