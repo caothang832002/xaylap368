@@ -41,6 +41,8 @@ export const PERMISSIONS = [
   'KHO_DIEU_CHINH_DUYET', // M9-1: duyệt ghi sổ phiếu kiểm kê, phiếu điều chỉnh (người lập không tự duyệt, IAM-02)
   'KHO_DANH_MUC_SUA', // M9-1: danh mục vật tư, lập và sửa kho
   'KHO_XEM_GIA', // M9 (docs/45 mục 4): xem và ghi đơn giá, giá trị tồn. Thủ kho KHÔNG có nếu không được cấp riêng.
+  'KHO_DINH_MUC_SUA', // M9-2: nhập, sửa định mức vật tư theo dòng BOQ
+  'KHO_VUOT_DINH_MUC_DUYET', // M9-2 (docs/45 mục 3): duyệt cho xuất vượt định mức mức 2; sửa ngưỡng cảnh báo của dự án
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -55,11 +57,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'NHAN_SU_SUA',
     'XEM_DON_GIA_GIAO_THAU',
     'THANH_TOAN_LAP', // M4 (docs/43 mục 4): phòng hợp đồng lập kỳ thanh toán. Vai trò "kỹ thuật thanh toán" riêng chưa có.
+    'KHO_DINH_MUC_SUA', // M9-2: định mức lấy từ dự toán của hợp đồng
   ],
   // M9 (docs/45 mục 4): thủ kho nhập, xuất, kiểm kê kho mình (kho của dự án được giao); không thấy giá mua.
   THU_KHO: ['DU_AN_XEM', 'KHO_XEM', 'KHO_NHAP_XUAT'],
   // M9 (docs/45 mục 4): phòng vật tư quản lý danh mục, kho, giá; duyệt kiểm kê, điều chỉnh. Đơn mua: việc M9-3.
-  PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET'],
+  PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET', 'KHO_DINH_MUC_SUA'],
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
   KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA'],
@@ -81,6 +84,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'KHO_XEM', // M9: xem tồn, sổ kho, giá; duyệt kiểm kê và điều chỉnh
     'KHO_XEM_GIA',
     'KHO_DIEU_CHINH_DUYET',
+    'KHO_VUOT_DINH_MUC_DUYET', // M9-2 (docs/45 mục 3): giám đốc dự án duyệt xuất vượt định mức mức 2
   ],
   BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.

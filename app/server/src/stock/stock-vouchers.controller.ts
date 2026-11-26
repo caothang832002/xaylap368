@@ -5,6 +5,9 @@
 //   KHO_DIEU_CHINH_DUYET ghi sổ (IAM-02, chống thất thoát). Các phiếu khác: người có quyền KHO_NHAP_XUAT ghi sổ.
 // - Đơn giá: chỉ người có quyền KHO_XEM_GIA ghi và xem được. Thủ kho lập phiếu nhập không có giá; người có quyền ghi giá
 //   (từ việc M9-3: lấy từ đơn mua) rồi mới ghi sổ được.
+// - M9-2 (docs/45 mục 3): phiếu xuất có dòng gắn dòng BOQ được đối chiếu định mức lúc ghi sổ — vượt mức 1 thì cảnh báo (vẫn ghi
+//   sổ, lưu mức vượt trên dòng), vượt mức 2 thì phải có người có quyền KHO_VUOT_DINH_MUC_DUYET duyệt trước (người lập phải ghi
+//   giải trình ở ô lý do; người lập không tự duyệt).
 // - Điều chuyển một bước: người lập phải có quyền nhập xuất ở cả kho đi và kho nhận.
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -17,6 +20,7 @@ import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { normCheck, type NormCheckResult } from './norm-queries.js';
 import { buildPosting, type PostingLine, type VoucherKind } from './stock-calc.js';
 import { canSeeStockPrice, loadBalances, loadVoucher, materialsById, scaled, stockWarehouse, voucherHeaderView, voucherOr404, voucherView, type WarehouseRow } from './stock-queries.js';
 
@@ -60,6 +64,7 @@ const VoucherInput = z.object({
   dong: z.array(LineInput).min(1, 'Phiếu phải có ít nhất một dòng.').max(500),
 });
 const UpdateInput = VoucherInput.omit({ loai: true });
+const OverNormInput = z.object({ ghiChu: z.string().trim().max(1000).nullable().optional() });
 const PriceInput = z.object({ dong: z.array(z.object({ id: zUuid, donGia: zUnitCost.nullable() })).min(1) });
 
 type VoucherBody = z.infer<typeof UpdateInput> & { loai: VoucherKind };
@@ -100,7 +105,7 @@ export class StockVouchersController {
     const scoped = this.prisma.forUser(me);
     const voucher = await voucherOr404(scoped, id);
     requirePermission(me, 'KHO_XEM', voucher.projectId);
-    return voucherView(scoped, voucher, canSeeStockPrice(me, voucher.projectId));
+    return this.result(scoped, me, id);
   }
 
   @Post('kho/:id/phieu')
@@ -139,7 +144,7 @@ export class StockVouchersController {
     const prepared = await this.prepare(scoped, me, warehouse, { ...input, loai: voucher.kind }, voucher.lines);
     await scoped.$transaction(async (tx) => {
       await tx.stockVoucherLine.deleteMany({ where: { voucherId: id } });
-      await tx.stockVoucher.update({ where: { id }, data: { ...prepared.header, lines: { create: prepared.lines.map((l) => ({ ...l, projectId: warehouse.projectId })) } } });
+      await tx.stockVoucher.update({ where: { id }, data: { ...prepared.header, overNormApprovedById: null, overNormApprovedAt: null, overNormNote: null, lines: { create: prepared.lines.map((l) => ({ ...l, projectId: warehouse.projectId })) } } });
       await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'SUA', projectId: voucher.projectId, userId: me.userId, before: { ngay: voucher.date, soDong: voucher.lines.length }, after: { ngay: prepared.header.date, soDong: prepared.lines.length } });
     });
     return this.result(scoped, me, id);
@@ -202,6 +207,15 @@ export class StockVouchersController {
         id: l.id, materialId: l.materialId, materialName: materials.get(l.materialId)?.name ?? 'Vật tư', quantity: scaled(l.quantity), unitCost: l.unitCost,
         source: l.sourceLineId ? (sources.get(l.sourceLineId) ?? null) : null,
       }));
+      // M9-2: đối chiếu định mức tại ngày chứng từ. Mức 2 chưa được duyệt thì không ghi sổ.
+      let normResults: NormCheckResult[] = [];
+      if (fresh.kind === 'PHIEU_XUAT' && fresh.projectId) {
+        normResults = (await normCheck(db, fresh.projectId, fresh.date, fresh.lines.map((l) => ({ id: l.id, materialId: l.materialId, materialName: materials.get(l.materialId)?.name ?? 'Vật tư', boqLineKey: l.boqLineKey, quantity: scaled(l.quantity) })))).results;
+        const blocked = normResults.filter((r) => r.level === 2);
+        if (blocked.length && !fresh.overNormApprovedById) {
+          throw new ConflictException({ message: 'Xuất vượt định mức quá ngưỡng cần duyệt: người có quyền duyệt (mặc định giám đốc dự án) phải duyệt rồi mới ghi sổ được.', chiTiet: blocked.map((r) => r.message), canDuyetVuotDinhMuc: true });
+        }
+      }
       const balances = await loadBalances(db, [warehouse.id], lines.map((l) => l.materialId));
       const posting = buildPosting(fresh.kind, warehouse.id, target?.id ?? null, lines, balances);
       if (posting.problems.length) throw new ConflictException({ message: 'Chưa ghi sổ được phiếu này.', chiTiet: posting.problems });
@@ -215,17 +229,58 @@ export class StockVouchersController {
         await tx.stockEntry.create({ data: { projectId: projectOf.get(e.warehouseId) ?? null, warehouseId: e.warehouseId, materialId: e.materialId, voucherId: id, voucherLineId: e.lineId, date: fresh.date, quantity: formatQuantity(e.quantity), value: e.value, seq } });
       }
       for (const [lineId, r] of posting.lines) await tx.stockVoucherLine.update({ where: { id: lineId }, data: { value: r.value, bookQuantity: formatQuantity(r.bookQuantity) } });
+      for (const r of normResults) await tx.stockVoucherLine.update({ where: { id: r.lineId }, data: { normLevel: r.level, normAllowed: formatQuantity(r.allowed), normCumulative: formatQuantity(r.cumulative) } });
       await tx.stockVoucher.update({ where: { id }, data: { status: 'DA_GHI_SO', postedById: me.userId, postedAt: new Date() } });
-      await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length } });
+      await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })) } });
+    });
+    return this.result(scoped, me, id);
+  }
+
+  /**
+   * M9-2 (docs/45 mục 3, STK-04): duyệt cho một phiếu xuất nháp được xuất vượt định mức mức 2. Phiếu phải có giải trình (ô lý do);
+   * người lập không tự duyệt. Sửa phiếu sau khi duyệt thì phải duyệt lại.
+   */
+  @Post('phieu-kho/:id/duyet-vuot-dinh-muc')
+  async approveOverNorm(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const voucher = await voucherOr404(scoped, id);
+    if (voucher.kind !== 'PHIEU_XUAT' || !voucher.projectId) throw new BadRequestException('Chỉ phiếu xuất của kho công trình mới đối chiếu định mức.');
+    requirePermission(me, 'KHO_VUOT_DINH_MUC_DUYET', voucher.projectId);
+    assertDraft(voucher);
+    requireDifferentApprover(voucher.createdById, me.userId);
+    const input = parseInput(OverNormInput, body ?? {});
+    if (!voucher.reason) throw new ConflictException('Phiếu chưa có giải trình vì sao xuất vượt định mức (ô lý do). Người lập ghi giải trình rồi mới duyệt được.');
+    const check = await this.normPreview(scoped, voucher);
+    if (!check.some((r) => r.level === 2)) throw new ConflictException('Phiếu này không vượt ngưỡng cần duyệt.');
+    await scoped.$transaction(async (tx) => {
+      await tx.stockVoucher.update({ where: { id }, data: { overNormApprovedById: me.userId, overNormApprovedAt: new Date(), overNormNote: input.ghiChu || null } });
+      await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'DUYET_VUOT_DINH_MUC', projectId: voucher.projectId, userId: me.userId, after: { giaiTrinh: voucher.reason, ghiChu: input.ghiChu || null, dong: check.filter((r) => r.level === 2).map((r) => r.message) } });
     });
     return this.result(scoped, me, id);
   }
 
   // ---------------------------------------------------------------- Hàm dùng chung
 
+  private async normPreview(scoped: ScopedPrisma, voucher: Awaited<ReturnType<typeof voucherOr404>>): Promise<NormCheckResult[]> {
+    if (voucher.kind !== 'PHIEU_XUAT' || !voucher.projectId) return [];
+    const materials = await materialsById(scoped, voucher.lines.map((l) => l.materialId));
+    return (await normCheck(scoped, voucher.projectId, voucher.date, voucher.lines.map((l) => ({ id: l.id, materialId: l.materialId, materialName: materials.get(l.materialId)?.name ?? 'Vật tư', boqLineKey: l.boqLineKey, quantity: scaled(l.quantity) })))).results;
+  }
+
+  /** Phiếu kèm đối chiếu định mức: phiếu xuất nháp tính theo số liệu hiện tại (để biết trước khi ghi sổ); phiếu đã ghi sổ xem mức lưu trên dòng. */
   private async result(scoped: ScopedPrisma, me: UserContext, id: string) {
     const voucher = await voucherOr404(scoped, id);
-    return voucherView(scoped, voucher, canSeeStockPrice(me, voucher.projectId));
+    const view = await voucherView(scoped, voucher, canSeeStockPrice(me, voucher.projectId));
+    if (voucher.kind !== 'PHIEU_XUAT' || voucher.status !== 'NHAP') return view;
+    const check = await this.normPreview(scoped, voucher);
+    return {
+      ...view,
+      dinhMuc: {
+        canhBao: check.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level, noiDung: r.message })),
+        canDuyet: check.some((r) => r.level === 2),
+        daDuyet: Boolean(voucher.overNormApprovedById),
+      },
+    };
   }
 
   /** Dòng phiếu xuất gốc của phiếu hoàn: số đã xuất, giá trị đã xuất và phần đã hoàn (theo các phiếu hoàn đã ghi sổ). */

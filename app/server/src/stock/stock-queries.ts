@@ -121,6 +121,9 @@ export function voucherHeaderView(v: Omit<VoucherWithLines, 'lines'>) {
     lapLuc: v.createdAt,
     nguoiGhiSoId: v.postedById,
     ghiSoLuc: v.postedAt,
+    nguoiDuyetVuotDinhMucId: v.overNormApprovedById,
+    duyetVuotDinhMucLuc: v.overNormApprovedAt,
+    ghiChuDuyetVuotDinhMuc: v.overNormNote,
   };
 }
 
@@ -148,6 +151,10 @@ export async function voucherView(db: ScopedPrisma, v: VoucherWithLines, showPri
       dongBoqKey: l.boqLineKey,
       dongGocId: l.sourceLineId,
       ghiChu: l.note,
+      // M9-2: kết quả đối chiếu định mức lúc ghi sổ (null = dòng không đối chiếu định mức).
+      mucVuotDinhMuc: l.normLevel,
+      duocPhepLucGhiSo: l.normAllowed ? formatQuantity(scaled(l.normAllowed)) : null,
+      luyKeXuatLucGhiSo: l.normCumulative ? formatQuantity(scaled(l.normCumulative)) : null,
     };
   });
   const total = v.lines.every((l) => l.value !== null) ? v.lines.reduce((a, l) => a + (l.value ?? 0n), 0n) : null;
