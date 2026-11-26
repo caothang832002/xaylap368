@@ -61,6 +61,11 @@ const ATTACHABLE: Record<string, { permission: Permission; projectOf(scoped: Sco
     permission: 'HOP_DONG_SUA',
     projectOf: async (s, id) => (await s.contractVersion.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M2: ảnh, tệp của nhật ký thi công.
+  SiteDiary: {
+    permission: 'NHAT_KY_LAP',
+    projectOf: async (s, id) => (await s.siteDiary.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
 };
 
 export function registerAttachable(
@@ -71,7 +76,15 @@ export function registerAttachable(
   ATTACHABLE[entityType] = { permission, projectOf };
 }
 
-const UploadFields = z.object({ doiTuong: z.string().min(1), doiTuongId: zUuid });
+const UploadFields = z.object({
+  doiTuong: z.string().min(1),
+  doiTuongId: zUuid,
+  // M2 (docs/41 mục 2): ảnh hiện trường kèm thời điểm chụp và tọa độ nếu thiết bị cho phép. Tọa độ gửi dạng chuỗi
+  // thập phân (tối đa 6 chữ số lẻ), lưu Decimal.
+  thoiDiemChup: z.iso.datetime({ offset: true, error: 'Thời điểm chụp phải có dạng ISO 8601.' }).optional(),
+  viDo: z.string().regex(/^-?\d{1,2}(\.\d{1,6})?$/, 'Vĩ độ không hợp lệ.').optional(),
+  kinhDo: z.string().regex(/^-?\d{1,3}(\.\d{1,6})?$/, 'Kinh độ không hợp lệ.').optional(),
+});
 
 interface UploadedBlob {
   buffer: Buffer;
@@ -115,6 +128,9 @@ export class AttachmentsController {
           sha256: hash,
           storageKey,
           uploadedById: me.userId,
+          capturedAt: fields.thoiDiemChup ? new Date(fields.thoiDiemChup) : null,
+          latitude: fields.viDo ?? null,
+          longitude: fields.kinhDo ?? null,
         },
       });
       await writeAudit(tx, {
