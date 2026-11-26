@@ -1,5 +1,8 @@
-// Lược đồ cơ sở dữ liệu. Các bảng nghiệp vụ M1 (đơn vị, đối tác, dự án, hợp đồng…)
-// thêm từ việc 2 trở đi theo docs/40-dac-ta-M1-hop-dong.md.
+// Lược đồ cơ sở dữ liệu phân hệ M1 (docs/40-dac-ta-M1-hop-dong.md, bản 0.2).
+// Quy ước:
+// - Tiền: BigInt (số nguyên đồng). Tỷ lệ: Int (phần vạn, 10% = 1000). Không dùng số thực (mục 4.2).
+// - Mọi bảng thuộc dự án có cột projectId và được khai báo trong
+//   src/access/project-scope.ts để lớp lọc phạm vi dùng chung áp vào (mục 5).
 
 generator client {
   provider            = "prisma-client"
@@ -10,4 +13,94 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// IAM-01 (bản tối thiểu của M8): người dùng, vai trò, phạm vi theo dự án
+// ---------------------------------------------------------------------------
+
+/// Vai trò theo mục 5. Quyền chi tiết của từng vai trò ở src/access/permissions.ts.
+enum Role {
+  QUAN_TRI
+  PHONG_HOP_DONG
+  KE_TOAN
+  KE_TOAN_TRUONG
+  GIAM_DOC_DU_AN
+  BAN_GIAM_DOC
+  CHI_HUY_TRUONG
+  PHAP_CHE
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  username     String   @unique
+  fullName     String
+  passwordHash String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  roles  RoleAssignment[]
+  grants PermissionGrant[] @relation("grantee")
+}
+
+/// Gán vai trò. projectId trống = vai trò áp cho mọi dự án (ban giám đốc, kế toán trưởng, quản trị).
+model RoleAssignment {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  role      Role
+  projectId String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Quyền cấp thêm cho một người trên một dự án (ví dụ cho chỉ huy trưởng xem đơn giá giao thầu).
+model PermissionGrant {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  projectId   String   @db.Uuid
+  permission  String
+  grantedById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  user    User    @relation("grantee", fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId, permission])
+}
+
+// ---------------------------------------------------------------------------
+// Dự án (bản tối thiểu ở việc 2; các trường nghiệp vụ thêm ở việc 3)
+// ---------------------------------------------------------------------------
+
+model Project {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+
+  roleAssignments  RoleAssignment[]
+  permissionGrants PermissionGrant[]
+}
+
+// ---------------------------------------------------------------------------
+// Lịch sử thay đổi (mục 4.10)
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  entityType String
+  entityId   String
+  action     String
+  projectId  String?  @db.Uuid
+  userId     String?  @db.Uuid
+  at         DateTime @default(now())
+  before     Json?
+  after      Json?
+
+  @@index([entityType, entityId])
+  @@index([projectId])
 }

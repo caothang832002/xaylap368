@@ -1,0 +1,144 @@
+// docs/40 mục 5 (bắt buộc): mọi truy vấn dữ liệu thuộc dự án đi qua MỘT lớp lọc phạm vi dùng chung,
+// không viết điều kiện lọc rải rác. Lớp này là phần mở rộng của Prisma (Prisma client extension),
+// gắn vào mọi truy vấn của người dùng qua PrismaService.forUser().
+//
+// Bất biến (được bài kiểm thử tests/server/iam-project-scope-schema.test.ts soát lại theo schema.prisma):
+// - Mọi bảng có cột projectId phải nằm trong PROJECT_SCOPED_MODELS hoặc SCOPE_EXEMPT_MODELS (có lý do).
+// - Quan hệ từ bảng không lọc trỏ sang bảng có lọc phải nằm trong GUARDED_RELATIONS, để chặn include lọt dữ liệu.
+//
+// Truy vấn SQL thuần ($queryRaw) không đi qua lớp này: phải dùng scopeSqlProjectIds() bên dưới.
+
+import { ForbiddenException } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
+import type { ProjectSet } from './user-context.js';
+
+/** Bảng thuộc dự án → tên cột chứa mã dự án. */
+export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
+  Project: 'id',
+  AuditLog: 'projectId',
+};
+
+/** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
+export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
+  RoleAssignment: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
+  PermissionGrant: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
+};
+
+/**
+ * Quan hệ từ bảng KHÔNG lọc sang bảng CÓ lọc. Include/select các quan hệ này qua client của người dùng
+ * bị chặn, vì Prisma không áp phần mở rộng cho truy vấn lồng nhau.
+ */
+export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
+  RoleAssignment: ['project'],
+  PermissionGrant: ['project'],
+};
+
+const WHERE_OPERATIONS = new Set([
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'count',
+  'aggregate',
+  'groupBy',
+  'update',
+  'updateMany',
+  'updateManyAndReturn',
+  'delete',
+  'deleteMany',
+  'upsert',
+]);
+
+const CREATE_OPERATIONS = new Set(['create', 'createMany', 'createManyAndReturn', 'upsert']);
+
+const DENIED = 'Bạn không có quyền với dữ liệu của dự án này.';
+
+type Args = Record<string, unknown> & {
+  where?: Record<string, unknown>;
+  data?: unknown;
+  create?: unknown;
+  update?: unknown;
+  include?: Record<string, unknown>;
+  select?: Record<string, unknown>;
+};
+
+function scopeCondition(field: string, projects: ProjectSet): Record<string, unknown> | null {
+  if (projects === 'ALL') return null;
+  return { [field]: { in: [...projects] } };
+}
+
+/** Thêm điều kiện phạm vi, giữ nguyên các trường khóa duy nhất ở mức ngoài (findUnique cần vậy). */
+function withScope(where: Record<string, unknown> | undefined, cond: Record<string, unknown>) {
+  const current = where ?? {};
+  const existingAnd = current.AND === undefined ? [] : Array.isArray(current.AND) ? current.AND : [current.AND];
+  return { ...current, AND: [cond, ...existingAnd] };
+}
+
+function assertProjectAllowed(value: unknown, projects: ProjectSet): void {
+  if (projects === 'ALL') return;
+  if (typeof value !== 'string' || !projects.has(value)) throw new ForbiddenException(DENIED);
+}
+
+function checkWriteData(data: unknown, field: string, projects: ProjectSet, requireField: boolean): void {
+  const rows = Array.isArray(data) ? data : [data];
+  for (const row of rows) {
+    if (row === null || typeof row !== 'object') continue;
+    const value = (row as Record<string, unknown>)[field];
+    if (value === undefined && !requireField) continue;
+    assertProjectAllowed(value, projects);
+  }
+}
+
+function assertNoGuardedRelations(model: string, args: Args): void {
+  const guarded = GUARDED_RELATIONS[model];
+  if (!guarded) return;
+  for (const key of ['include', 'select'] as const) {
+    const spec = args[key];
+    if (!spec) continue;
+    for (const relation of guarded) {
+      if (spec[relation]) {
+        throw new ForbiddenException(
+          `Không được lấy kèm "${relation}" từ ${model}: dữ liệu dự án phải truy vấn qua lớp lọc phạm vi.`,
+        );
+      }
+    }
+  }
+}
+
+/** Phần mở rộng Prisma áp phạm vi dự án `projects` cho mọi truy vấn. */
+export function projectScopeExtension(projects: ProjectSet) {
+  return Prisma.defineExtension({
+    name: 'project-scope',
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          const a = (args ?? {}) as Args;
+          const field = PROJECT_SCOPED_MODELS[model];
+          if (!field) {
+            assertNoGuardedRelations(model, a);
+            return query(args);
+          }
+          const cond = scopeCondition(field, projects);
+          if (cond && WHERE_OPERATIONS.has(operation)) {
+            a.where = withScope(a.where, cond);
+          }
+          if (CREATE_OPERATIONS.has(operation) && !(model === 'Project' && operation !== 'upsert')) {
+            // Tạo dự án mới chưa có mã để so; quyền tạo dự án kiểm ở tầng nghiệp vụ.
+            checkWriteData(operation === 'upsert' ? a.create : a.data, field, projects, true);
+          }
+          if (operation.startsWith('update') || operation === 'upsert') {
+            const data = operation === 'upsert' ? a.update : a.data;
+            checkWriteData(data, field, projects, false);
+          }
+          return query(a as typeof args);
+        },
+      },
+    },
+  });
+}
+
+/** Cho truy vấn SQL thuần: danh sách mã dự án được phép, hoặc null nếu được xem mọi dự án. */
+export function scopeSqlProjectIds(projects: ProjectSet): string[] | null {
+  return projects === 'ALL' ? null : [...projects];
+}

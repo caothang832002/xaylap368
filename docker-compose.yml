@@ -24,6 +24,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-xaylap368}:${POSTGRES_PASSWORD:-matkhau_thu_nghiem}@db:5432/${POSTGRES_DB:-xaylap368}
       PORT: 3000
+      AUTH_SECRET: ${AUTH_SECRET:-chi-dung-de-thu-nghiem-tren-may-ca-nhan}
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-quantri}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-doi-mat-khau-nay-ngay}
     depends_on:
       db:
         condition: service_healthy
