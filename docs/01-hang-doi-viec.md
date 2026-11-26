@@ -9,7 +9,7 @@ Trạng thái: `CHO` (chưa làm) · `DANG-LAM` (ghi kèm thời điểm nhận,
 | M8-1 | Form lập mới trên giao diện cho các đối tượng M1 | docs/46 | XONG | 2026-11-26 22:58 | 12 bài kiểm thử giao diện mới (toàn bộ 126 đạt). Form phụ lục đã có từ việc 9. Chưa có: form gói thầu, mục "công trình đã làm" của nhân sự, form sửa (mới chỉ lập mới). |
 | M2-1 | Nhật ký: dữ liệu, API, mẫu trường bắt buộc | docs/41 | XONG | 2026-11-26 23:05 | 11 bài kiểm thử mới. Thêm vai trò Kỹ thuật hiện trường. Bộ trường bắt buộc mặc định `CHUA-DOI-CHIEU` (chưa có Phụ lục IIa bản gốc, Issue #17). Xác nhận, đính chính, sự việc, lũy kế: việc M2-2. |
 | M2-2 | Nhật ký: xác nhận, đính chính, sự việc, lệnh dừng, lũy kế | docs/41 | XONG | 2026-11-26 23:15 | 11 bài kiểm thử mới (toàn bộ 148 đạt). Tư vấn giám sát, chủ đầu tư đã có trong dữ liệu vai trò xác nhận nhưng chưa có tài khoản ngoài (việc M8-2); dự án mặc định chỉ cần chỉ huy trưởng xác nhận. Lệnh dừng chỉ hiển thị và cảnh báo, không chặn. |
-| M2-3 | Nhật ký: màn hình web và điện thoại, lưu nháp offline, giọng nói | docs/41 | CHO | | |
+| M2-3 | Nhật ký: màn hình web và điện thoại, lưu nháp offline, giọng nói | docs/41 | DANG-LAM | 2026-11-26 23:58 | |
 | M2-4 | Nhật ký: lớp AI đề xuất và lưu vết | docs/41 | CHO | | |
 | M3-1 | Nghiệm thu: dữ liệu, API, kéo khối lượng từ nhật ký | docs/42 | CHO | | |
 | M3-2 | Nghiệm thu: luồng ký, vai trò bắt buộc, nghiệm thu lại, phiên bản | docs/42 | CHO | | |
