@@ -21,6 +21,7 @@ import { JvController } from './jv/jv.controller.js';
 import { LegalRulesController } from './legal/legal-rules.controller.js';
 import { LegalRulesService } from './legal/legal-rules.service.js';
 import { OrgUnitsController } from './org/org-units.controller.js';
+import { PaymentsController } from './payments/payments.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
@@ -57,6 +58,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AiController,
     AcceptanceController,
     AcceptanceSigningController,
+    PaymentsController,
   ],
   providers: [
     InitialAdminBootstrap,

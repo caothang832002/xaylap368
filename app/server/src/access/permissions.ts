@@ -28,6 +28,7 @@ export const PERMISSIONS = [
   'NGHIEM_THU_KY', // M3-2, PL-15: duyệt nội bộ, ký biên bản nghiệm thu theo vai trò của mình; trả lại
   'NGHIEM_THU_GHI_NHAN_KY_NGOAI', // M3-2, PL-16: ghi nhận chữ ký của bên ngoài (tư vấn giám sát, chủ đầu tư) theo tệp đính kèm
   'NGHIEM_THU_CAU_HINH_SUA', // M3-2, PL-15: cấu hình vai trò ký bắt buộc, bật tắt "nội bộ đạt trước" theo dự án
+  'THANH_TOAN_LAP', // M4: lập, sửa kỳ thanh toán khi còn nháp
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -41,6 +42,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'HOP_DONG_SUA',
     'NHAN_SU_SUA',
     'XEM_DON_GIA_GIAO_THAU',
+    'THANH_TOAN_LAP', // M4 (docs/43 mục 4): phòng hợp đồng lập kỳ thanh toán. Vai trò "kỹ thuật thanh toán" riêng chưa có.
   ],
   KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU'],
   KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU'],
