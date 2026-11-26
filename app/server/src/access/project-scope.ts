@@ -63,6 +63,11 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   CashEntry: 'projectId',
   CashAllocation: 'projectId',
   JvDistribution: 'projectId',
+  // M9 (docs/45): kho công ty có projectId = null — chỉ người thấy MỌI dự án (vai trò toàn công ty) đọc, ghi được.
+  Warehouse: 'projectId',
+  StockVoucher: 'projectId',
+  StockVoucherLine: 'projectId',
+  StockEntry: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

@@ -34,6 +34,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { RemindersController } from './reminders/reminders.controller.js';
+import { StockVouchersController } from './stock/stock-vouchers.controller.js';
+import { WarehousesController } from './stock/warehouses.controller.js';
 import { SubcontractsController } from './subcontracts/subcontracts.controller.js';
 import { UsersController } from './users/users.controller.js';
 import { WbsController } from './wbs/wbs.controller.js';
@@ -73,6 +75,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     DebtsController,
     JvDistributionController,
     AccountingController,
+    WarehousesController,
+    StockVouchersController,
   ],
   providers: [
     InitialAdminBootstrap,
