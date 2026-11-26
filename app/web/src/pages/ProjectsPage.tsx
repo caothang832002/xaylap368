@@ -3,6 +3,7 @@ import { api } from '../api';
 import { Badge, Status, useLoad, Warnings, type CheckView } from '../components/common';
 import { formatDate, formatMoney, label } from '../format';
 import { href } from '../router';
+import { ContractCreateForm, goTo, PersonnelCreateForm, ProjectCreateForm } from './CreateForms';
 
 interface Project {
   id: string;
@@ -19,6 +20,7 @@ export function ProjectsPage() {
   return (
     <section>
       <h1>Dự án</h1>
+      <ProjectCreateForm onCreated={(p) => goTo(`du-an/${p.id}`)} />
       <Status state={state}>
         {(projects) =>
           projects.length === 0 ? (
@@ -137,6 +139,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
       </Status>
 
       <h2>Hợp đồng</h2>
+      <ContractCreateForm projectId={id} bidPackages={project.data?.bidPackages ?? []} contracts={contracts.data ?? []} onCreated={(c) => goTo(`hop-dong/${c.id}`)} />
       <Status state={contracts}>
         {(rows) => (
           <div className="table-wrap">
@@ -175,6 +178,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
       </Status>
 
       <h2>Nhân sự chủ chốt</h2>
+      <PersonnelCreateForm projectId={id} onCreated={people.reload} />
       <Status state={people}>
         {(rows) =>
           rows.length === 0 ? (
