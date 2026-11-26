@@ -1,0 +1,507 @@
+// M2-3 (docs/41 mục 5): lập nhật ký thi công trên điện thoại hoặc web — chọn công việc từ BOQ, nói để nhập, chụp ảnh,
+// lưu nháp trong máy khi mất mạng và tự gửi khi có mạng. Cũng dùng để lập bản đính chính nhật ký đã xác nhận.
+// PL-01: trường bắt buộc theo mẫu của dự án do máy chủ kiểm khi gửi xác nhận; form chỉ nhắc trước cho đỡ gửi hụt.
+// Nhật ký không có đơn giá; dòng BOQ ở đây chỉ lấy mã, nội dung, đơn vị.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { api } from '../api';
+import { ActionButton, errorText, Field, Status, useLoad } from '../components/common';
+import { cachedGet } from '../diary/cache';
+import {
+  contentFromDiary,
+  emptyContent,
+  emptyIncident,
+  emptyMaterial,
+  emptyResource,
+  emptyWorkLine,
+  flattenWbs,
+  INCIDENT_TYPES,
+  newSyncKey,
+  SEVERITIES,
+  todayVietnam,
+  toPayload,
+  type DiaryContent,
+  type DiaryDetail,
+  type ResourceDraft,
+  type Shift,
+  type WbsNode,
+} from '../diary/model';
+import { diaryQueue, type DiaryDraft, type DiaryQueue, type DraftPhoto } from '../diary/queue';
+import { appendSpoken, VoiceButton } from '../diary/voice';
+import { formatDate, label } from '../format';
+import { href } from '../router';
+import { goTo } from './CreateForms';
+
+export interface MeInfo {
+  id: string;
+  hoTen: string;
+}
+
+interface ContractOption {
+  id: string;
+  number: string;
+  title?: string | null;
+}
+
+interface BoqOption {
+  lineKey: string;
+  code: string | null;
+  description: string;
+  unit: string | null;
+}
+
+interface TemplateView {
+  truongBatBuoc: string[];
+  trangThaiDoiChieu: string;
+  cacTruong: { ma: string; ten: string }[];
+}
+
+/** Trình duyệt đang có mạng hay không (theo sự kiện online, offline của trình duyệt). */
+export function useOnline(): boolean {
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+  return online;
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="card diary-section" aria-label={title}>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function TextInput({ label: text, value, onChange, type = 'text', max }: { label: string; value: string; onChange: (v: string) => void; type?: 'text' | 'date'; max?: string }) {
+  return (
+    <Field label={text}>
+      <input type={type} value={value} max={max} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+function Select({ label: text, value, onChange, options, empty }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; empty?: string }) {
+  return (
+    <Field label={text}>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {empty !== undefined && <option value="">{empty}</option>}
+        {options.map(([v, t]) => (
+          <option key={v} value={v}>
+            {t}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+/** Danh sách dòng lặp (công việc, nhân lực…): thêm, sửa, bỏ dòng. */
+function Rows<T>({ name, items, onChange, make, render }: { name: string; items: T[]; onChange: (items: T[]) => void; make: () => T; render: (item: T, set: (change: Partial<T>) => void, index: number) => ReactNode }) {
+  return (
+    <div className="form-rows">
+      {items.map((item, i) => (
+        <fieldset key={i} className="diary-row">
+          <legend>
+            {name} {i + 1}
+          </legend>
+          <div className="form-grid">
+            {render(item, (change) => onChange(items.map((x, j) => (j === i ? { ...x, ...change } : x))), i)}
+            <button type="button" className="secondary" onClick={() => onChange(items.filter((_, j) => j !== i))}>
+              Bỏ {name.toLowerCase()} {i + 1}
+            </button>
+          </div>
+        </fieldset>
+      ))}
+      <button type="button" className="secondary" onClick={() => onChange([...items, make()])}>
+        Thêm {name.toLowerCase()}
+      </button>
+    </div>
+  );
+}
+
+export interface EditorValue {
+  ngay: string;
+  ca: Shift;
+  noiDung: DiaryContent;
+}
+
+/** Form nội dung nhật ký. `lockDay`: bản đính chính giữ nguyên ngày và ca của bản gốc. */
+export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { projectId: string; value: EditorValue; onChange: (value: EditorValue) => void; lockDay?: boolean }) {
+  const content = value.noiDung;
+  const set = (change: Partial<DiaryContent>) => onChange({ ...value, noiDung: { ...content, ...change } });
+  const contracts = useLoad(() => cachedGet<ContractOption[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
+  const wbs = useLoad(() => cachedGet<WbsNode[]>(`/du-an/${projectId}/hang-muc`), [projectId]);
+  const partners = useLoad(() => cachedGet<{ id: string; code: string; name: string }[]>('/doi-tac'), []);
+  const boq = useLoad(
+    () => (content.hopDongId ? cachedGet<{ dong: BoqOption[] }>(`/hop-dong/${content.hopDongId}/boq?ngay=${value.ngay}`) : Promise.resolve({ dong: [] as BoqOption[] })),
+    [content.hopDongId, value.ngay],
+  );
+  const template = useLoad(() => cachedGet<TemplateView>(`/du-an/${projectId}/nhat-ky/mau`), [projectId]);
+
+  const wbsOptions = useMemo(() => flattenWbs(wbs.data ?? []).map((n): [string, string] => [n.id, n.label]), [wbs.data]);
+  const boqLines = useMemo(() => {
+    // Một khóa dòng chỉ hiện một lần (phòng khi máy chủ trả trùng).
+    const seen = new Map<string, BoqOption>();
+    for (const l of boq.data?.dong ?? []) if (!seen.has(l.lineKey)) seen.set(l.lineKey, l);
+    return [...seen.values()];
+  }, [boq.data]);
+  const boqOptions = boqLines.map((l): [string, string] => [l.lineKey, `${l.code ? `${l.code} — ` : ''}${l.description}${l.unit ? ` (${l.unit})` : ''}`]);
+  const partnerOptions = (partners.data ?? []).map((p): [string, string] => [p.id, `${p.code} — ${p.name}`]);
+
+  const resourceRow = (kind: string) => (r: ResourceDraft, setRow: (c: Partial<ResourceDraft>) => void) => (
+    <>
+      <TextInput label={`Loại ${kind}`} value={r.ten} onChange={(ten) => setRow({ ten })} />
+      <TextInput label="Số lượng" value={r.soLuong} onChange={(soLuong) => setRow({ soLuong })} />
+      <TextInput label="Đơn vị" value={r.donVi} onChange={(donVi) => setRow({ donVi })} />
+      <Select label="Đơn vị thi công" value={r.donViThiCongId} onChange={(donViThiCongId) => setRow({ donViThiCongId })} options={partnerOptions} empty="Xây lắp 368" />
+    </>
+  );
+
+  return (
+    <>
+      <Section title="Thông tin chung">
+        <div className="form-grid">
+          {lockDay ? (
+            <p>
+              Ngày {formatDate(value.ngay)} · {label(value.ca)}
+            </p>
+          ) : (
+            <>
+              <TextInput label="Ngày" type="date" value={value.ngay} max={todayVietnam()} onChange={(ngay) => onChange({ ...value, ngay })} />
+              <Select label="Ca" value={value.ca} onChange={(ca) => onChange({ ...value, ca: ca as Shift })} options={[['CA_NGAY', 'Ca ngày'], ['CA_DEM', 'Ca đêm']]} />
+            </>
+          )}
+          <Select
+            label="Hợp đồng"
+            value={content.hopDongId}
+            onChange={(hopDongId) => set({ hopDongId, congViec: content.congViec.map((l) => ({ ...l, dongBoqKey: '' })) })}
+            options={(contracts.data ?? []).map((c) => [c.id, c.number])}
+            empty="— Chưa gắn hợp đồng —"
+          />
+        </div>
+        {template.data && template.data.truongBatBuoc.length > 0 && (
+          <p className="muted small">
+            Mục bắt buộc theo mẫu của dự án (PL-01):{' '}
+            {template.data.truongBatBuoc.map((ma) => template.data!.cacTruong.find((t) => t.ma === ma)?.ten ?? ma).join('; ')}.
+            {template.data.trangThaiDoiChieu === 'CHUA-DOI-CHIEU' && ' Bộ mục mặc định chưa đối chiếu với văn bản gốc.'}
+          </p>
+        )}
+      </Section>
+
+      <Section title="Thời tiết">
+        <div className="form-grid">
+          <TextInput label="Sáng" value={content.thoiTiet.sang} onChange={(sang) => set({ thoiTiet: { ...content.thoiTiet, sang } })} />
+          <TextInput label="Chiều" value={content.thoiTiet.chieu} onChange={(chieu) => set({ thoiTiet: { ...content.thoiTiet, chieu } })} />
+          <TextInput label="Đêm" value={content.thoiTiet.dem} onChange={(dem) => set({ thoiTiet: { ...content.thoiTiet, dem } })} />
+        </div>
+      </Section>
+
+      <Section title="Công việc trong ngày">
+        {content.hopDongId && boqOptions.length === 0 && !boq.loading && <p className="muted small">Hợp đồng chưa có bảng khối lượng hiệu lực tại ngày này, hoặc đang mất mạng và chưa có bản lưu trong máy.</p>}
+        <Rows
+          name="Công việc"
+          items={content.congViec}
+          onChange={(congViec) => set({ congViec })}
+          make={emptyWorkLine}
+          render={(l, setRow) => (
+            <>
+              {content.hopDongId && (
+                <Select
+                  label="Dòng khối lượng (BOQ)"
+                  value={l.dongBoqKey}
+                  onChange={(dongBoqKey) => {
+                    const line = boqLines.find((b) => b.lineKey === dongBoqKey);
+                    // Chọn dòng BOQ thì điền sẵn mô tả và đơn vị (chỉ khi ô còn trống), người lập vẫn sửa được.
+                    setRow({ dongBoqKey, moTa: l.moTa.trim() || !line ? l.moTa : line.description, donVi: l.donVi.trim() || !line ? l.donVi : (line.unit ?? '') });
+                  }}
+                  options={boqOptions}
+                  empty="— Không gắn dòng BOQ —"
+                />
+              )}
+              <Select label="Hạng mục" value={l.hangMucId} onChange={(hangMucId) => setRow({ hangMucId })} options={wbsOptions} empty="— Chưa chọn —" />
+              <TextInput label="Vị trí, cấu kiện" value={l.viTri} onChange={(viTri) => setRow({ viTri })} />
+              <TextInput label="Lý trình từ (Km1+250)" value={l.lyTrinhTu} onChange={(lyTrinhTu) => setRow({ lyTrinhTu })} />
+              <TextInput label="Lý trình đến" value={l.lyTrinhDen} onChange={(lyTrinhDen) => setRow({ lyTrinhDen })} />
+              <Field label="Mô tả công việc">
+                <textarea rows={2} value={l.moTa} onChange={(e) => setRow({ moTa: e.target.value })} />
+              </Field>
+              <VoiceButton label="Nói mô tả" onText={(text) => setRow({ moTa: appendSpoken(l.moTa, text) })} />
+              <TextInput label="Khối lượng" value={l.khoiLuong} onChange={(khoiLuong) => setRow({ khoiLuong })} />
+              <TextInput label="Đơn vị" value={l.donVi} onChange={(donVi) => setRow({ donVi })} />
+            </>
+          )}
+        />
+      </Section>
+
+      <Section title="Nhân lực">
+        <Rows name="Nhân lực" items={content.nhanLuc} onChange={(nhanLuc) => set({ nhanLuc })} make={emptyResource} render={resourceRow('nhân lực')} />
+      </Section>
+
+      <Section title="Thiết bị">
+        <Rows name="Thiết bị" items={content.thietBi} onChange={(thietBi) => set({ thietBi })} make={emptyResource} render={resourceRow('thiết bị')} />
+      </Section>
+
+      <Section title="Vật tư đưa vào sử dụng">
+        <Rows
+          name="Vật tư"
+          items={content.vatTu}
+          onChange={(vatTu) => set({ vatTu })}
+          make={emptyMaterial}
+          render={(m, setRow) => (
+            <>
+              <TextInput label="Tên vật tư" value={m.ten} onChange={(ten) => setRow({ ten })} />
+              <TextInput label="Số lượng" value={m.soLuong} onChange={(soLuong) => setRow({ soLuong })} />
+              <TextInput label="Đơn vị" value={m.donVi} onChange={(donVi) => setRow({ donVi })} />
+              <TextInput label="Lô" value={m.lo} onChange={(lo) => setRow({ lo })} />
+            </>
+          )}
+        />
+      </Section>
+
+      <Section title="Sự việc">
+        <p className="muted small">Sự việc an toàn mức nặng sẽ sinh lệnh dừng thi công cho hạng mục đó khi gửi nhật ký (PL-08).</p>
+        <Rows
+          name="Sự việc"
+          items={content.suViec}
+          onChange={(suViec) => set({ suViec })}
+          make={emptyIncident}
+          render={(e, setRow) => (
+            <>
+              <Select label="Loại sự việc" value={e.loai} onChange={(loai) => setRow({ loai })} options={INCIDENT_TYPES.map((c) => [c, label(c)])} />
+              <Select label="Mức độ" value={e.mucDo} onChange={(mucDo) => setRow({ mucDo })} options={SEVERITIES.map((c) => [c, label(c)])} />
+              <Select label="Hạng mục liên quan" value={e.hangMucId} onChange={(hangMucId) => setRow({ hangMucId })} options={wbsOptions} empty="— Toàn dự án —" />
+              <Field label="Mô tả sự việc">
+                <textarea rows={2} value={e.moTa} onChange={(ev) => setRow({ moTa: ev.target.value })} />
+              </Field>
+              <VoiceButton label="Nói mô tả sự việc" onText={(text) => setRow({ moTa: appendSpoken(e.moTa, text) })} />
+              <TextInput label="Người liên quan" value={e.nguoiLienQuan} onChange={(nguoiLienQuan) => setRow({ nguoiLienQuan })} />
+            </>
+          )}
+        />
+      </Section>
+
+      <Section title="Ghi chú chung, diễn biến trong ngày">
+        <Field label="Ghi chú chung">
+          <textarea rows={4} value={content.ghiChu} onChange={(e) => set({ ghiChu: e.target.value })} />
+        </Field>
+        <VoiceButton onText={(text) => set({ ghiChu: appendSpoken(content.ghiChu, text) })} />
+        <p className="muted small">Lời nói chỉ được chép vào ô ghi chú của nháp; bạn đọc lại và sửa trước khi lưu.</p>
+      </Section>
+    </>
+  );
+}
+
+/** Tọa độ nơi chụp nếu thiết bị cho phép (chờ tối đa 5 giây), dạng chuỗi 6 chữ số lẻ. */
+function currentPosition(): Promise<{ viDo: string; kinhDo: string } | null> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 5000);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        clearTimeout(timer);
+        resolve({ viDo: position.coords.latitude.toFixed(6), kinhDo: position.coords.longitude.toFixed(6) });
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+      { timeout: 5000, maximumAge: 60_000 },
+    );
+  });
+}
+
+function newDraft(projectId: string, syncKey: string, ownerId: string): DiaryDraft {
+  return {
+    khoaDongBo: syncKey,
+    nguoiLapId: ownerId,
+    duAnId: projectId,
+    ngay: todayVietnam(),
+    ca: 'CA_NGAY',
+    noiDung: emptyContent(),
+    trangThai: 'TRONG_MAY',
+    guiXacNhan: false,
+    nhatKyId: null,
+    daGhiNoiDung: false,
+    nhatKyTrungId: null,
+    loi: null,
+    anh: [],
+    capNhatLuc: new Date().toISOString(),
+  };
+}
+
+/** Lập hoặc sửa một nháp nhật ký. Chưa có khóa nháp trên đường dẫn thì sinh khóa mới. */
+export function DiaryEditPage({ projectId, syncKey, queue = diaryQueue }: { projectId: string; syncKey: string | null; queue?: DiaryQueue }) {
+  const me = useLoad(() => cachedGet<MeInfo>('/toi'), []);
+  const key = useMemo(() => syncKey ?? newSyncKey(), [syncKey]);
+  return (
+    <section className="diary-edit">
+      <p className="crumbs">
+        <a href={href(`du-an/${projectId}/nhat-ky`)}>Nhật ký thi công</a> / Lập nhật ký
+      </p>
+      <h1>Lập nhật ký thi công</h1>
+      <Status state={me}>{(user) => <DraftForm key={key} projectId={projectId} syncKey={key} owner={user} queue={queue} />}</Status>
+    </section>
+  );
+}
+
+function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; syncKey: string; owner: MeInfo; queue: DiaryQueue }) {
+  const [draft, setDraft] = useState<DiaryDraft>(() => {
+    const saved = queue.get(syncKey);
+    return saved && saved.nguoiLapId === owner.id ? saved : newDraft(projectId, syncKey, owner.id);
+  });
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(() => (draft.trangThai === 'LOI' && draft.loi ? { tone: 'error', text: draft.loi } : null));
+  const [busy, setBusy] = useState(false);
+  const online = useOnline();
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  /** Mọi thay đổi đều lưu ngay vào máy; nháp đang sửa không tự gửi cho tới khi bấm lưu. */
+  const update = (change: Partial<DiaryDraft>) => {
+    const next: DiaryDraft = { ...draft, ...change, trangThai: 'TRONG_MAY', guiXacNhan: false, daGhiNoiDung: false, loi: null };
+    setDraft(next);
+    queue.save(next);
+  };
+
+  const save = async (submit: boolean) => {
+    setMessage(null);
+    try {
+      toPayload(draft.noiDung);
+    } catch (e) {
+      setMessage({ tone: 'error', text: errorText(e) });
+      return;
+    }
+    setBusy(true);
+    const next: DiaryDraft = { ...draft, trangThai: 'CHO_GUI', guiXacNhan: submit, loi: null };
+    setDraft(next);
+    queue.save(next);
+    try {
+      const outcome = (await queue.sync(owner.id)).find((o) => o.khoaDongBo === syncKey);
+      const after = queue.get(syncKey);
+      if (after) setDraft(after);
+      if (!outcome || outcome.ketQua === 'CHO_MANG') {
+        setMessage({ tone: 'ok', text: `Đã lưu trong máy. Chưa gửi được lên máy chủ; phần mềm sẽ tự gửi${submit ? ' và gửi xác nhận' : ''} khi có mạng.` });
+      } else if (outcome.ketQua === 'DA_GUI') {
+        goTo(`nhat-ky/${outcome.nhatKyId}`);
+      } else if (outcome.ketQua === 'XUNG_DOT') {
+        setMessage({ tone: 'error', text: 'Trên máy chủ đã có nhật ký của bạn cho ngày và ca này. Phần mềm giữ cả hai bản; hãy vào danh sách nhật ký để chọn bản cần giữ.' });
+      } else {
+        setMessage({ tone: 'error', text: outcome.thongBao });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addPhotos = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const position = await currentPosition();
+    const added: DraftPhoto[] = [];
+    for (const file of Array.from(files)) {
+      const khoa = `${syncKey}/${newSyncKey()}`;
+      await queue.photos.put(khoa, file);
+      added.push({ khoa, ten: file.name || 'anh.jpg', thoiDiemChup: new Date(file.lastModified || Date.now()).toISOString(), viDo: position?.viDo ?? null, kinhDo: position?.kinhDo ?? null, daGui: false });
+    }
+    update({ anh: [...draft.anh, ...added] });
+    if (fileInput.current) fileInput.current.value = '';
+  };
+
+  return (
+    <form onSubmit={(e) => e.preventDefault()}>
+      <p role="status" className={online ? 'muted small' : 'offline-note'}>
+        {online ? 'Đang có mạng. Nháp vẫn được lưu trong máy sau mỗi thay đổi.' : 'Đang mất mạng. Nháp và ảnh lưu trong máy, sẽ tự gửi khi có mạng.'}
+      </p>
+      <DiaryEditor projectId={projectId} value={{ ngay: draft.ngay, ca: draft.ca, noiDung: draft.noiDung }} onChange={(v) => update({ ngay: v.ngay, ca: v.ca, noiDung: v.noiDung })} lockDay={draft.nhatKyId !== null} />
+
+      <Section title="Ảnh hiện trường">
+        <Field label="Chụp hoặc chọn ảnh">
+          <input ref={fileInput} type="file" accept="image/*" capture="environment" multiple onChange={(e) => void addPhotos(e.target.files)} />
+        </Field>
+        {draft.anh.length > 0 && (
+          <ul aria-label="Ảnh trong nháp">
+            {draft.anh.map((p) => (
+              <li key={p.khoa}>
+                {p.ten} {p.viDo ? `· có tọa độ` : ''} {p.daGui ? '· đã gửi' : '· lưu trong máy'}{' '}
+                {!p.daGui && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      void queue.photos.remove(p.khoa);
+                      update({ anh: draft.anh.filter((x) => x.khoa !== p.khoa) });
+                    }}
+                  >
+                    Bỏ ảnh
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <div className="toolbar diary-actions">
+        <button type="button" disabled={busy} onClick={() => void save(false)}>
+          {busy ? 'Đang xử lý…' : 'Lưu nháp'}
+        </button>
+        <button type="button" disabled={busy} onClick={() => void save(true)}>
+          Lưu và gửi xác nhận
+        </button>
+        <a href={href(`du-an/${projectId}/nhat-ky`)}>Về danh sách</a>
+      </div>
+      {message && (
+        <p className={message.tone === 'error' ? 'error' : 'ok'} role={message.tone === 'error' ? 'alert' : 'status'}>
+          {message.text}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Đính chính nhật ký đã xác nhận: không sửa đè, tạo bản mới có lý do, phải xác nhận lại (docs/41 mục 2). Cần có mạng. */
+export function DiaryCorrectionPage({ id }: { id: string }) {
+  const original = useLoad(() => api.get<DiaryDetail>(`/nhat-ky/${id}`), [id]);
+  return (
+    <section className="diary-edit">
+      <p className="crumbs">
+        <a href={href(`nhat-ky/${id}`)}>Nhật ký</a> / Đính chính
+      </p>
+      <h1>Đính chính nhật ký đã xác nhận</h1>
+      <Status state={original}>{(d) => <CorrectionForm original={d} />}</Status>
+    </section>
+  );
+}
+
+function CorrectionForm({ original }: { original: DiaryDetail }) {
+  const [value, setValue] = useState<EditorValue>(() => ({ ngay: original.date.slice(0, 10), ca: original.shift, noiDung: contentFromDiary(original) }));
+  const [reason, setReason] = useState('');
+  // Một khóa cho cả lần lập bản đính chính này: bấm gửi lại không tạo hai bản.
+  const [syncKey] = useState(newSyncKey);
+  return (
+    <form onSubmit={(e) => e.preventDefault()}>
+      <p className="muted">Bản đã xác nhận được giữ nguyên. Bản đính chính là bản mới, phải được xác nhận lại; khi được xác nhận thì khối lượng lũy kế tính theo bản mới.</p>
+      <Field label="Lý do đính chính">
+        <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <DiaryEditor projectId={original.projectId} value={value} onChange={setValue} lockDay />
+      <div className="toolbar diary-actions">
+        <ActionButton
+          action={async () => {
+            if (!reason.trim()) throw new Error('Cần ghi lý do đính chính.');
+            return api.post<{ id: string }>(`/nhat-ky/${original.id}/dinh-chinh`, { khoaDongBo: syncKey, lyDo: reason.trim(), ...toPayload(value.noiDung) });
+          }}
+          onDone={(created) => goTo(`nhat-ky/${(created as { id: string }).id}`)}
+        >
+          Gửi bản đính chính
+        </ActionButton>
+        <a href={href(`nhat-ky/${original.id}`)}>Hủy</a>
+      </div>
+    </form>
+  );
+}

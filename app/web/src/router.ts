@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 export type Route =
   | { page: 'du-an' }
   | { page: 'chi-tiet-du-an'; id: string }
+  | { page: 'nhat-ky-du-an'; id: string; tab: string }
+  | { page: 'lap-nhat-ky'; id: string; key: string | null }
+  | { page: 'nhat-ky'; id: string }
+  | { page: 'dinh-chinh-nhat-ky'; id: string }
   | { page: 'hop-dong'; id: string; tab: string }
   | { page: 'nhap-boq'; id: string }
   | { page: 'bao-lanh' }
@@ -11,6 +15,12 @@ export type Route =
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  // M2-3: nhật ký thi công theo dự án, lập nháp (khóa nháp do máy sinh), chi tiết và đính chính.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'nhat-ky') {
+    if (parts[3] === 'lap') return { page: 'lap-nhat-ky', id: parts[1], key: parts[4] ?? null };
+    return { page: 'nhat-ky-du-an', id: parts[1], tab: parts[3] ?? 'cua-toi' };
+  }
+  if (parts[0] === 'nhat-ky' && parts[1]) return parts[2] === 'dinh-chinh' ? { page: 'dinh-chinh-nhat-ky', id: parts[1] } : { page: 'nhat-ky', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };

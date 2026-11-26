@@ -383,3 +383,94 @@ details.create > summary {
 .form-rows .form-grid {
   margin: 4px 0;
 }
+
+/* Nhật ký thi công (việc M2-3): form một cột dễ bấm trên điện thoại, lịch tháng, bản in. */
+.diary-section {
+  margin: 12px 0;
+}
+
+.diary-section h2 {
+  margin-top: 0;
+}
+
+.diary-row {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 8px 0;
+  padding: 4px 12px 8px;
+}
+
+.diary-row legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.diary-edit textarea {
+  width: 100%;
+  min-width: 240px;
+}
+
+.diary-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.offline-note {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+
+table.calendar td {
+  min-width: 110px;
+  height: 84px;
+}
+
+table.calendar td.today {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.calendar-item {
+  margin: 2px 0;
+  font-size: 15px;
+}
+
+.print-only {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .diary-edit .field,
+  .diary-edit .field input,
+  .diary-edit .field select,
+  .diary-edit .field textarea {
+    width: 100%;
+  }
+}
+
+@media print {
+  .topbar,
+  footer,
+  .no-print,
+  .tabs {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --text: #000000;
+    font-size: 12pt;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+}

@@ -122,6 +122,12 @@ export function ProjectDetailPage({ id }: { id: string }) {
               <dd>{report.data ? `${formatMoney(report.data.tongGiaTri368)} đồng` : '…'}</dd>
             </dl>
 
+            <p>
+              <a className="button" href={href(`du-an/${id}/nhat-ky`)}>
+                Nhật ký thi công
+              </a>
+            </p>
+
             <h2>Gói thầu</h2>
             {p.bidPackages.length === 0 ? (
               <p className="muted">Chưa có gói thầu.</p>

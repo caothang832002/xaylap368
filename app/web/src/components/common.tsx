@@ -44,11 +44,11 @@ export function Status<T>({ state, children }: { state: Loaded<T>; children: (da
 export function Badge({ code, tone }: { code: string | null | undefined; tone?: 'ok' | 'warn' | 'bad' | 'muted' }) {
   const auto =
     tone ??
-    (code === 'HIEU_LUC' || code === 'DAT' || code === 'DA_XAC_NHAN' || code === 'DA_DUYET'
+    (code === 'HIEU_LUC' || code === 'DAT' || code === 'DA_XAC_NHAN' || code === 'DA_DUYET' || code === 'DA_CHO_THI_CONG_LAI'
       ? 'ok'
-      : code === 'HUY' || code === 'KHONG_DAT' || code === 'CHAN' || code === 'HET_HAN' || code === 'TU_CHOI'
+      : code === 'HUY' || code === 'KHONG_DAT' || code === 'CHAN' || code === 'HET_HAN' || code === 'TU_CHOI' || code === 'DUNG_THI_CONG' || code === 'DANG_DUNG'
         ? 'bad'
-        : code === 'CANH_BAO' || code === 'CHO_KY' || code === 'CHO_DUYET' || code === 'DANG_XEM_XET' || code === 'CHUA_XAC_DINH'
+        : code === 'CANH_BAO' || code === 'CHO_KY' || code === 'CHO_DUYET' || code === 'CHO_XAC_NHAN' || code === 'DANG_XEM_XET' || code === 'CHUA_XAC_DINH'
           ? 'warn'
           : 'muted');
   return <span className={`badge badge-${auto}`}>{label(code)}</span>;
