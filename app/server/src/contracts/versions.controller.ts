@@ -13,6 +13,7 @@ import { requireDifferentApprover, requirePermission } from '../common/guards.js
 import { parseInput, zDate, zMoney } from '../common/validation.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { getContractOr404 } from './contracts.controller.js';
+import { enforceSub01 } from '../subcontracts/sub01-guard.js';
 import { getVersionOr404, pickEffectiveVersion, today } from './versioning.js';
 
 const AmendmentInput = z.object({
@@ -85,6 +86,13 @@ export class VersionsController {
           data: lines.map(({ id: _id, createdAt: _c, versionId: _v, ...line }) => ({ ...line, versionId: version.id })),
         });
       }
+      // Phạm vi việc liên danh gắn theo phiên bản như BOQ: chép sang phiên bản mới.
+      const scope = await tx.jvScopeItem.findMany({ where: { versionId: base.id } });
+      if (scope.length) {
+        await tx.jvScopeItem.createMany({
+          data: scope.map(({ id: _id, createdAt: _c, versionId: _v, ...item }) => ({ ...item, versionId: version.id })),
+        });
+      }
       await writeAudit(tx, {
         entityType: 'ContractVersion',
         entityId: version.id,
@@ -150,6 +158,8 @@ export class VersionsController {
         data: { status: 'HIEU_LUC', signedDate, effectiveDate, approvedById: me.userId, approvedAt: new Date() },
       });
       if (affected) warnings.push(...(await this.flagLockedPeriods(tx, after, affected, 'ký lùi ngày')));
+      const contract = await tx.contract.findUniqueOrThrow({ where: { id: before.contractId } });
+      await enforceSub01(tx, contract, id, me.userId);
       await writeAudit(tx, {
         entityType: 'ContractVersion',
         entityId: id,

@@ -10,12 +10,14 @@ import { ContractsController } from './contracts/contracts.controller.js';
 import { RegimeController } from './contracts/regime.controller.js';
 import { VersionsController } from './contracts/versions.controller.js';
 import { HealthController } from './health/health.controller.js';
+import { JvController } from './jv/jv.controller.js';
 import { LegalRulesController } from './legal/legal-rules.controller.js';
 import { LegalRulesService } from './legal/legal-rules.service.js';
 import { OrgUnitsController } from './org/org-units.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProjectsController } from './projects/projects.controller.js';
+import { SubcontractsController } from './subcontracts/subcontracts.controller.js';
 import { UsersController } from './users/users.controller.js';
 import { WbsController } from './wbs/wbs.controller.js';
 
@@ -35,6 +37,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     VersionsController,
     RegimeController,
     LegalRulesController,
+    JvController,
+    SubcontractsController,
   ],
   providers: [
     InitialAdminBootstrap,

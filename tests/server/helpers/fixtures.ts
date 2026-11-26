@@ -34,3 +34,17 @@ export async function activateVersion(prisma: PrismaService, versionId: string, 
     data: { status: 'HIEU_LUC', effectiveDate: new Date(`${effectiveDate}T00:00:00.000Z`) },
   });
 }
+
+/** Đưa phiên bản vào hiệu lực đúng luồng: người lập trình ký, người khác (giám đốc dự án) duyệt. */
+export async function activateViaApi(
+  app: INestApplication,
+  creator: TestUser,
+  approver: TestUser,
+  versionId: string,
+  body: Record<string, unknown> = {},
+) {
+  await api(app, creator).post(`/phien-ban/${versionId}/trinh-ky`).expect(201);
+  const res = await api(app, approver).post(`/phien-ban/${versionId}/hieu-luc`, body);
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return res.body;
+}

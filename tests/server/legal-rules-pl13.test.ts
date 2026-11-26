@@ -1,6 +1,7 @@
 // PL-50 (đề xuất), docs/40 mục 4.11 — bộ quy tắc pháp lý; PL-13 (mục 4.1) — quy định áp dụng cho hợp đồng.
 // Mục 8: bài 8 (PL-13 chưa xác định thì chặn phát hành hồ sơ thanh toán), bài 17 (vẫn lập được yêu cầu hóa đơn).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { INITIAL_RULES } from '../../app/server/src/legal/initial-rules.js';
 import { contractGates, suggestRegime } from '../../app/server/src/legal/regime.js';
 import { effectiveAction, pickRule, validateRuleAction, type LegalRuleRow } from '../../app/server/src/legal/rules.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, type TestApp, type TestUser } from './helpers/app.js';
@@ -117,8 +118,13 @@ describe.skipIf(!hasDatabase)('PL-50, PL-13: quy tắc và quy định áp dụn
   it('PL-50: dữ liệu ban đầu đã nạp, tất cả chỉ cảnh báo và chưa đối chiếu', async () => {
     const rules = (await api(t.app, editor).get('/quy-tac-phap-ly').expect(200)).body as LegalRuleRow[];
     const codes = rules.map((r) => r.code);
-    expect(codes).toEqual(expect.arrayContaining(['PL-13-MOC-CHUYEN-TIEP', 'PL-21-TAM-UNG-TOI-DA', 'PL-21-BAO-LANH-TAM-UNG', 'PL-09-DIEU-KIEN-HANG']));
-    expect(rules.every((r) => r.action === 'CANH_BAO' && r.legalStatus === 'GPT_DE_XUAT')).toBe(true);
+    expect(codes).toEqual(expect.arrayContaining(INITIAL_RULES.map((r) => r.code)));
+    // Phiên bản 1 (dữ liệu ban đầu) của mọi quy tắc: chỉ cảnh báo, theo GPT, chưa đối chiếu.
+    const firstVersions = await t.prisma.legalRule.findMany({ where: { code: { in: INITIAL_RULES.map((r) => r.code) }, version: 1 } });
+    expect(firstVersions).toHaveLength(INITIAL_RULES.length);
+    expect(firstVersions.every((r) => r.action === 'CANH_BAO' && r.legalStatus === 'GPT_DE_XUAT')).toBe(true);
+    // Không quy tắc hiện hành nào dùng CHAN khi chưa được pháp chế xác nhận.
+    expect(rules.filter((r) => r.action === 'CHAN' && r.legalStatus !== 'PHAP_CHE_XAC_NHAN')).toEqual([]);
   });
 
   it('PL-50: không bật được CHAN cho quy tắc chưa được pháp chế xác nhận (API và CSDL đều chặn)', async () => {
