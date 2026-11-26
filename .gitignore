@@ -8,3 +8,4 @@ coverage/
 # Mã Prisma sinh tự động (chạy `npm run db:generate`)
 app/server/src/generated/
 .DS_Store
+uploads/

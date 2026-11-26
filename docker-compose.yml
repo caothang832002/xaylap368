@@ -27,6 +27,9 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:-chi-dung-de-thu-nghiem-tren-may-ca-nhan}
       INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-quantri}
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-doi-mat-khau-nay-ngay}
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -50,3 +53,4 @@ services:
 
 volumes:
   db-data:
+  uploads:

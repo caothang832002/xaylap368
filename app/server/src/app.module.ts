@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { AttachmentsController } from './attachments/attachments.controller.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
+import { BoqController } from './boq/boq.controller.js';
+import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { ResponseInterceptor } from './common/response.interceptor.js';
+import { ContractsController } from './contracts/contracts.controller.js';
 import { HealthController } from './health/health.controller.js';
 import { OrgUnitsController } from './org/org-units.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
@@ -21,11 +25,15 @@ import { WbsController } from './wbs/wbs.controller.js';
     OrgUnitsController,
     PartnersController,
     WbsController,
+    ContractsController,
+    BoqController,
+    AttachmentsController,
   ],
   providers: [
     InitialAdminBootstrap,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
+    { provide: APP_FILTER, useClass: HttpExceptionFilter },
   ],
 })
 export class AppModule {}
