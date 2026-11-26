@@ -47,3 +47,10 @@ M3-1 dữ liệu, API yêu cầu và biên bản, kéo khối lượng từ nh�
 - **Phiên bản**: biên bản đã ký lưu bản chụp nội dung, chữ ký và mã băm SHA-256; phiên bản mới giữ nguyên số biên bản, tăng số phiên bản, phải ký lại. Bản đã ký trước vẫn có hiệu lực (tính lũy kế, sự kiện M5) cho đến khi phiên bản mới được ký.
 - **Sự kiện cho M5** (bảng `AcceptanceEvent`): chỉ sinh cho biên bản chính thức đã ký, đạt hoặc đạt có điều kiện. Giá trị làm tròn theo từng dòng bằng quy tắc làm tròn của hợp đồng. Dòng không có trong phiên bản hợp đồng hiệu lực tại ngày nghiệm thu: giá trị 0, đánh dấu chờ phát sinh.
 - **Chưa làm ở M3-2**: tồn tại của biên bản "đạt có điều kiện" chưa đưa vào bảng nhắc hạn (làm cùng trung tâm nhắc hạn, việc M7-1); tài khoản ngoài và phần còn lại của bài kiểm thử 7 (việc M8-2); lưu văn bản thỏa thuận dùng hồ sơ điện tử PL-02; danh mục kiểm tra theo loại công việc.
+
+## 9. Ghi chú triển khai M3-3 (quyết định của phiên tự động, 27/11/2026)
+- **Màn hình**: `Dự án → Nghiệm thu` có bốn phần: Biên bản, Yêu cầu nghiệm thu, Lũy kế theo dòng BOQ, Cấu hình ký. Trang chi tiết biên bản gồm cả màn ký.
+- **Bảng lũy kế**: cột Hợp đồng, Nhật ký đã xác nhận, Đã nghiệm thu (thêm Đang nghiệm thu, Đã làm chưa nghiệm thu), Thanh toán. Cột Thanh toán ghi "chưa có" cho đến khi làm M4. Không có đơn giá.
+- **Mẫu in**: bố cục là cấu hình (`app/web/src/acceptance/model.ts`, `DEFAULT_PRINT_TEMPLATE`): tiêu đề theo loại nghiệm thu, thứ tự các phần, có cột lũy kế hay không; ô ký lấy theo thành phần ký của dự án. `CHUA-DOI-CHIEU`, không khẳng định đúng mẫu nhà nước. Chưa có màn hình để từng dự án tự sửa mẫu in.
+- **Tệp ký**: người ký và người ghi nhận chữ ký bên ngoài tự đính kèm được bản quét, bản ký điện tử vào biên bản (trước đó chỉ người lập đính kèm được).
+

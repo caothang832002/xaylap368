@@ -8,6 +8,10 @@ export type Route =
   | { page: 'lap-nhat-ky'; id: string; key: string | null }
   | { page: 'nhat-ky'; id: string }
   | { page: 'dinh-chinh-nhat-ky'; id: string }
+  | { page: 'nghiem-thu-du-an'; id: string; tab: string }
+  | { page: 'lap-nghiem-thu'; id: string; requestId: string | null }
+  | { page: 'nghiem-thu'; id: string }
+  | { page: 'sua-nghiem-thu'; id: string }
   | { page: 'hop-dong'; id: string; tab: string }
   | { page: 'nhap-boq'; id: string }
   | { page: 'bao-lanh' }
@@ -21,6 +25,12 @@ export function parseRoute(hash: string): Route {
     return { page: 'nhat-ky-du-an', id: parts[1], tab: parts[3] ?? 'cua-toi' };
   }
   if (parts[0] === 'nhat-ky' && parts[1]) return parts[2] === 'dinh-chinh' ? { page: 'dinh-chinh-nhat-ky', id: parts[1] } : { page: 'nhat-ky', id: parts[1] };
+  // M3-3: nghiệm thu theo dự án, lập biên bản (có thể từ một yêu cầu), chi tiết và sửa biên bản.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'nghiem-thu') {
+    if (parts[3] === 'lap') return { page: 'lap-nghiem-thu', id: parts[1], requestId: parts[4] ?? null };
+    return { page: 'nghiem-thu-du-an', id: parts[1], tab: parts[3] ?? 'bien-ban' };
+  }
+  if (parts[0] === 'nghiem-thu' && parts[1]) return parts[2] === 'sua' ? { page: 'sua-nghiem-thu', id: parts[1] } : { page: 'nghiem-thu', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };

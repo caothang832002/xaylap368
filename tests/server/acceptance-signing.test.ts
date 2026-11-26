@@ -417,6 +417,22 @@ describe.skipIf(!hasDatabase)('M3-2: luồng ký nghiệm thu (PostgreSQL)', () 
     await api(t.app, engineer).post(path(formal.id, 'huy'), { lyDo: 'Lập thử' }).expect(201);
   });
 
+  it('M3-3: người ký tự đính kèm được bản quét của biên bản (PL-16); người chỉ xem thì không; biên bản trả kèm họ tên người lập', async () => {
+    const record = await draft([{ dongBoqKey: lineB, khoiLuong: '1' }]);
+    await submit(record.id).expect(201);
+    expect((await view(record.id, chief)).nguoiLap).toBe('Người dùng giả lập');
+    const upload = (user: TestUser) => api(t.app, user).upload('/tep', Buffer.from('ban-quet-gia-lap'), 'bien-ban-da-ky.pdf', { doiTuong: 'AcceptanceRecord', doiTuongId: record.id });
+    await upload(editor).expect(403); // phòng hợp đồng: xem được dự án nhưng không lập, không ký nghiệm thu
+    await upload(outsider).expect(404);
+    const byChief = (await upload(chief).expect(201)).body.id as string;
+    const byDirector = (await upload(director).expect(201)).body.id as string;
+    await sign(record.id, chief).expect(201);
+    const done = (await sign(record.id, director, { vaiTro: 'TU_VAN_GIAM_SAT', hinhThuc: 'KY_DIEN_TU', nguoiKy: 'Người ký giả lập', tepDinhKemId: byDirector }).expect(201)).body;
+    expect(done).toMatchObject({ status: 'DA_KY' });
+    expect(done.signatures[1]).toMatchObject({ form: 'KY_DIEN_TU', attachmentId: byDirector, onBehalf: true });
+    expect((await api(t.app, engineer).get(`/tep?doiTuong=AcceptanceRecord&doiTuongId=${record.id}`).expect(200)).body.map((f: { id: string }) => f.id).sort()).toEqual([byChief, byDirector].sort());
+  });
+
   it('M3 bài 7 (phần luồng ký): người ngoài dự án không thấy, không ký, không xem cấu hình và sự kiện của dự án này', async () => {
     const record = await draft([{ dongBoqKey: lineB, khoiLuong: '1' }]);
     await submit(record.id).expect(201);

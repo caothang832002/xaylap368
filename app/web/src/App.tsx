@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
+import { AcceptanceDetailPage } from './pages/AcceptanceDetailPage';
+import { AcceptanceCreatePage, AcceptanceEditPage } from './pages/AcceptanceEditPage';
+import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
 import { BoqImportPage } from './pages/BoqImportPage';
 import { ContractPage } from './pages/ContractPage';
 import { clearCachedLists } from './diary/cache';
@@ -77,7 +80,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
           Xây lắp 368
         </a>
         <nav aria-label="Chức năng chính">
-          <a href={href('du-an')} className={['du-an', 'chi-tiet-du-an', 'nhat-ky-du-an', 'lap-nhat-ky', 'nhat-ky', 'dinh-chinh-nhat-ky'].includes(route.page) ? 'active' : undefined}>
+          <a href={href('du-an')} className={['du-an', 'chi-tiet-du-an', 'nhat-ky-du-an', 'lap-nhat-ky', 'nhat-ky', 'dinh-chinh-nhat-ky', 'nghiem-thu-du-an', 'lap-nghiem-thu', 'nghiem-thu', 'sua-nghiem-thu'].includes(route.page) ? 'active' : undefined}>
             Dự án
           </a>
           <a href={href('bao-lanh')} className={route.page === 'bao-lanh' ? 'active' : undefined}>
@@ -110,6 +113,10 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
         {route.page === 'lap-nhat-ky' && <DiaryEditPage projectId={route.id} syncKey={route.key} />}
         {route.page === 'nhat-ky' && <DiaryDetailPage id={route.id} />}
         {route.page === 'dinh-chinh-nhat-ky' && <DiaryCorrectionPage id={route.id} />}
+        {route.page === 'nghiem-thu-du-an' && <AcceptanceProjectPage projectId={route.id} tab={route.tab} />}
+        {route.page === 'lap-nghiem-thu' && <AcceptanceCreatePage projectId={route.id} requestId={route.requestId} />}
+        {route.page === 'nghiem-thu' && <AcceptanceDetailPage id={route.id} />}
+        {route.page === 'sua-nghiem-thu' && <AcceptanceEditPage id={route.id} />}
         {route.page === 'hop-dong' && <ContractPage id={route.id} tab={route.tab} />}
         {route.page === 'nhap-boq' && <BoqImportPage id={route.id} />}
         {route.page === 'bao-lanh' && <GuaranteeBookPage />}

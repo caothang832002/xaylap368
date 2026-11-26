@@ -84,8 +84,11 @@ export async function recordView(scoped: ScopedPrisma, record: RecordWithDetail)
   });
   const newerVersions = related.filter((r) => r.previousVersionId === record.id);
   const supersededBy = newerVersions.find((r) => r.status === 'DA_KY') ?? null;
+  // Họ tên người lập (bảng người dùng không thuộc dự án; chỉ lấy họ tên).
+  const author = await scoped.user.findUnique({ where: { id: record.authorId }, select: { fullName: true } });
   return {
     ...record,
+    nguoiLap: author?.fullName ?? null,
     lines: record.lines.map((l) => ({
       ...l,
       maHieu: info.get(l.boqLineKey)?.code ?? null,

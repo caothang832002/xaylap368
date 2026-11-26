@@ -19,7 +19,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import type { Permission } from '../access/permissions.js';
-import type { UserContext } from '../access/user-context.js';
+import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -40,7 +40,7 @@ export function sha256(buffer: Buffer): string {
  * Đối tượng được đính kèm tệp: cách tìm dự án của đối tượng (qua lớp lọc) và quyền cần để đính kèm.
  * Bảng mới cần đính kèm tệp thì bổ sung ở đây.
  */
-const ATTACHABLE: Record<string, { permission: Permission; projectOf(scoped: ScopedPrisma, id: string): Promise<string | null> }> = {
+const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[]; projectOf(scoped: ScopedPrisma, id: string): Promise<string | null> }> = {
   Contract: {
     permission: 'HOP_DONG_SUA',
     projectOf: async (s, id) => (await s.contract.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
@@ -62,8 +62,9 @@ const ATTACHABLE: Record<string, { permission: Permission; projectOf(scoped: Sco
     projectOf: async (s, id) => (await s.contractVersion.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
   // M3: tệp của biên bản nghiệm thu (bản quét, kết quả thí nghiệm, chứng chỉ vật liệu).
+  // M3-3: người ký, người ghi nhận chữ ký của bên ngoài cũng đính kèm được bản quét, bản ký điện tử (PL-16).
   AcceptanceRecord: {
-    permission: 'NGHIEM_THU_LAP',
+    permission: ['NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI'],
     projectOf: async (s, id) => (await s.acceptanceRecord.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
   // M2: ảnh, tệp của nhật ký thi công.
@@ -112,7 +113,9 @@ export class AttachmentsController {
     const scoped = this.prisma.forUser(me);
     const projectId = await target.projectOf(scoped, fields.doiTuongId);
     if (!projectId) throw new NotFoundException('Không tìm thấy đối tượng cần đính kèm.');
-    requirePermission(me, target.permission, projectId);
+    // Nhiều quyền: có một trong các quyền là đủ; không có quyền nào thì báo thiếu quyền đầu tiên.
+    const allowed = Array.isArray(target.permission) ? (target.permission as readonly Permission[]) : [target.permission as Permission];
+    if (!allowed.some((p) => can(me, p, projectId))) requirePermission(me, allowed[0], projectId);
 
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
