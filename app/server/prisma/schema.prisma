@@ -831,6 +831,9 @@ model PaymentPeriod {
   reachedMilestones     Json?
   /// Số đã chụp khi trình duyệt: { giaTriKy, thueSuat, thue, thuHoi: [{ tamUngId, soTien }], giuLai, khauTruKhac, deNghi, tran, ... } (tiền dạng chuỗi).
   summarySnapshot       Json?
+  /// M4-3 (docs/43 mục 2): trạng thái bộ hồ sơ của kỳ theo mã tài liệu của danh mục cấu hình:
+  /// { "<mã>": { tepId, khongApDung, ghiChu, capNhatBoi, capNhatLuc } }
+  dossier               Json?
   /// Giá trị đề nghị đã chụp (đồng) — để phân hệ khác (M5) đọc nhanh.
   proposedAmount        BigInt?
   /// Giá trị được chủ đầu tư (bên giao thầu) chấp nhận, kế toán ghi.
