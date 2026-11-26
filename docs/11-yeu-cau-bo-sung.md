@@ -1,19 +1,38 @@
-# Yêu cầu bổ sung sau đối chiếu đối thủ (26/11/2026)
+# Yêu cầu bổ sung sau đối chiếu đối thủ (cập nhật 26/11/2026)
 
-Bổ sung vào ma trận yêu cầu v1.2. Mã mới theo nhóm có sẵn.
+Sau khi soát lại ma trận yêu cầu v1.2, phần lớn tính năng của đối thủ **đã có sẵn**, chỉ xếp chặng muộn. Ma trận v1.3 (Drive, `Ma_tran_yeu_cau_Xay_lap_368_v1.3.xlsx`, 105 yêu cầu) xử lý như sau.
 
-| Mã | Nhóm | Yêu cầu | Đợt | Nguồn |
-|---|---|---|---|---|
-| RFX-01 | CDE | Đề trình hồ sơ (vật liệu, biện pháp, bản vẽ) gửi tư vấn giám sát, chủ đầu tư: số hiệu, phiên bản, hạn trả lời, kết quả chấp thuận hoặc yêu cầu sửa | GĐ1 (M10) | THAM-KHAO |
-| RFX-02 | CDE | Hỏi đáp kỹ thuật với thiết kế, tư vấn: câu hỏi, người trả lời, hạn, câu trả lời gắn với hạng mục và bản vẽ | GĐ1 (M10) | THAM-KHAO |
-| RFX-03 | QA | Vấn đề tồn tại hiện trường: ảnh, vị trí, người chịu trách nhiệm, hạn khắc phục, nghiệm thu khắc phục | GĐ1 (M10) | THAM-KHAO, PHAP-LY |
-| STK-04 | STK | Hoàn trả vật tư thừa về kho tổng hoặc chuyển công trình khác; trừ khỏi định mức đã dùng | GĐ1 (M9) | THAM-KHAO |
-| STK-05 | STK | Bảng một dòng cho mỗi vật tư: định mức – đã đề xuất – đã nhập – đã xuất – tồn – yêu cầu mới; cảnh báo khi yêu cầu mới vượt định mức còn lại | GĐ1 (M9) | THAM-KHAO, CAI-TIEN |
-| BUY-04 | BUY | Đánh giá nhà cung cấp sau mỗi đơn hàng (đúng hạn, đúng chất lượng, đúng giá) | GĐ1 (M9) | THAM-KHAO |
-| EQP-04 | EQP | Chấm chuyến xe vận chuyển: số chuyến, khối lượng mỗi chuyến, đối chiếu phiếu cân và nhiên liệu | Đợt sau | THAM-KHAO |
-| EQP-05 | EQP | Điều chuyển máy giữa các công trình, phân bổ chi phí ca máy theo công trình | Đợt sau | THAM-KHAO |
-| HR-04 | HR | Chấm công công trình và báo cáo quân số hằng ngày trên điện thoại | Đợt sau | THAM-KHAO |
-| HR-05 | HR | KPI cho ban chỉ huy và phòng ban, lấy số liệu từ chính phần mềm (tiến độ, thu tiền, vượt định mức) | Đợt sau | THAM-KHAO, AI |
-| AI-STK-02 | STK | Chụp phiếu nhập, phiếu cân, hóa đơn để AI tự điền phiếu kho, người dùng chỉ xác nhận | GĐ1 (M9) | AI |
+## Đã có, kéo lên sớm
 
-Không làm: tuyển dụng, đặt phòng họp (ít giá trị với 368, dùng công cụ văn phòng sẵn có).
+| Mã v1.3 | Nội dung | Trước | Sau |
+|---|---|---|---|
+| CDE-02 | Đề trình hồ sơ, hỏi đáp kỹ thuật (RFI), hạn trả lời | Chặng 4 / Để sau | Chặng 2 / Phải có |
+| BUY-01, BUY-02, BUY-03 | Đề nghị mua, đơn hàng đến giao nhận, đối soát ba chứng từ | Chặng 3 / Nên có | Chặng 2 / Phải có |
+| STK-01 | Nhập xuất theo lô, phiếu cân, thừa và phế liệu | Chặng 3 / Nên có | Chặng 2 / Phải có |
+| STK-02, STK-03 | Điều chuyển kho, kiểm kê | Chặng 3 / Nên có | Chặng 2 / Nên có |
+| GOV-02 | Đánh giá nhà cung cấp và tổ đội | Chặng 4 / Để sau | Chặng 3 / Nên có |
+
+## Đã có, giữ nguyên
+
+| Mã v1.3 | Nội dung |
+|---|---|
+| QA-03 | Vấn đề không phù hợp tại hiện trường, xử lý, nghiệm thu khắc phục |
+| SITE-01 | Nhật ký ca có nhân lực, thiết bị (thay cho báo cáo quân số riêng) |
+| EQP-01, EQP-02 | Điều máy giữa công trình, ca máy, nhiên liệu, phân bổ chi phí |
+| HR-02 | Chấm công theo ca, theo dự án |
+| AI-STK, AI-BUY, AI-FIN | AI đọc phiếu kho, phiếu cân, hóa đơn |
+| MIX-02 | Vé giao và chuyến xe của trạm trộn |
+
+## Mới thêm
+
+| Mã v1.3 | Nội dung | Chặng |
+|---|---|---|
+| STK-04 | Định mức – đã đề xuất – đã nhập – đã xuất – tồn – còn được đề xuất theo vật tư và hạng mục; đề xuất vượt phải giải trình và duyệt | Chặng 2 / Phải có |
+| EQP-04 | Chấm chuyến xe vận chuyển ngoài trạm trộn, đối chiếu phiếu cân, nhiên liệu, hóa đơn thuê xe | Chặng 3 / Nên có |
+| GOV-04 | Chỉ tiêu hiệu quả (KPI) lấy số liệu từ phần mềm | Chặng 4 / Để sau |
+
+Không làm: tuyển dụng, đặt phòng họp.
+
+## Ghép với phân hệ giai đoạn 1
+
+M9 (vật tư và kho) = BUY-01–03, STK-01–04, AI-STK. M10 (đề trình) = CDE-02, QA-03.
