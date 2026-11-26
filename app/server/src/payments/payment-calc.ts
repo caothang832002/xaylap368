@@ -142,17 +142,38 @@ export function computeLines(
         errors.push(`${name}: lũy kế thanh toán ${formatQuantity(prev.quantity + quantity)} vượt lũy kế đã nghiệm thu ${formatQuantity(limit)}.`);
         continue;
       }
+      // TC-PL-018 (M4-2): phần vượt khối lượng hợp đồng là phát sinh CHƯA được duyệt (chưa có phụ lục hiệu lực nâng khối lượng)
+      // nên không được đưa vào giá trị đề nghị. Quy tắc nghiệp vụ của đặc tả docs/43, không phải quy tắc pháp lý CHAN.
+      if (prev.quantity + quantity > line.quantity) {
+        errors.push(`${name}: lũy kế thanh toán ${formatQuantity(prev.quantity + quantity)} vượt khối lượng hợp đồng ${formatQuantity(line.quantity)}; phần vượt là phát sinh chưa được duyệt nên chưa đưa vào giá trị đề nghị (cần phụ lục có hiệu lực).`);
+        continue;
+      }
       lines.push({ lineKey: line.lineKey, basis: 'KHOI_LUONG', unitPrice: line.unitPrice, quantity, percentBp: null, amount: lineAmount(quantity, line.unitPrice, rule) });
     }
   }
   return { lines, errors };
 }
 
-/** Mặc định khi lập kỳ: mỗi dòng theo khối lượng lấy phần ĐÃ NGHIỆM THU CHƯA THANH TOÁN. Dòng trọn gói để người lập nhập tỷ lệ. */
+/** Khối lượng được thanh toán lũy kế của một dòng: đã nghiệm thu, nhưng không quá khối lượng hợp đồng (TC-PL-018). */
+export function payableLimit(line: BoqForPayment, accepted: ReadonlyMap<string, bigint>): bigint {
+  const done = accepted.get(line.lineKey) ?? 0n;
+  return done < line.quantity ? done : line.quantity;
+}
+
+/** Phần đã nghiệm thu vượt khối lượng hợp đồng: phát sinh chờ duyệt, chưa vào giá trị đề nghị (TC-PL-018). */
+export function pendingVariationQuantity(line: BoqForPayment, accepted: ReadonlyMap<string, bigint>): bigint {
+  const done = accepted.get(line.lineKey) ?? 0n;
+  return done > line.quantity ? done - line.quantity : 0n;
+}
+
+/**
+ * Mặc định khi lập kỳ: mỗi dòng theo khối lượng lấy phần ĐÃ NGHIỆM THU CHƯA THANH TOÁN, không quá khối lượng hợp đồng
+ * (TC-PL-018). Dòng trọn gói để người lập nhập tỷ lệ.
+ */
 export function defaultInputs(boq: readonly BoqForPayment[], previous: ReadonlyMap<string, PreviousTotal>, accepted: ReadonlyMap<string, bigint>): LineInput[] {
   return boq
     .filter((b) => basisOf(b.priceType) === 'KHOI_LUONG')
-    .map((b) => ({ lineKey: b.lineKey, quantity: (accepted.get(b.lineKey) ?? 0n) - (previous.get(b.lineKey)?.quantity ?? 0n) }))
+    .map((b) => ({ lineKey: b.lineKey, quantity: payableLimit(b, accepted) - (previous.get(b.lineKey)?.quantity ?? 0n) }))
     .filter((l) => l.quantity > 0n);
 }
 

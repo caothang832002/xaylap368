@@ -25,6 +25,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   Attachment: 'projectId',
   PaymentPeriod: 'projectId',
   PaymentLine: 'projectId',
+  PaymentDeduction: 'projectId',
+  RetentionEntry: 'projectId',
   PendingAdjustment: 'projectId',
   InvoiceRequest: 'projectId',
   LegalCheckResult: 'projectId',

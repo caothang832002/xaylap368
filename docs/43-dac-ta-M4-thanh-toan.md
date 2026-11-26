@@ -53,3 +53,16 @@ M4-1 kỳ thanh toán, dòng kỳ theo loại giá, lũy kế · M4-2 tổng h�
 - **Phiên bản hợp đồng áp dụng**: phiên bản hiệu lực tại ngày cuối kỳ; đơn giá kỳ này lấy theo phiên bản đó, các kỳ trước giữ số đã tính.
 - **Quyền**: `THANH_TOAN_LAP` cấp cho phòng hợp đồng. Kỳ của hợp đồng giao thầu: đơn giá, thành tiền, số tổng bị che với người không có quyền xem đơn giá giao thầu.
 
+
+## 9. Ghi chú triển khai M4-2 (quyết định của phiên tự động, 27/11/2026)
+Các điểm dưới đây là cách phiên tự động hiểu đặc tả khi chưa có tài liệu của 368; **cần kế toán và phòng hợp đồng 368 xem lại**.
+- **Cách tính một kỳ**: giá trị kỳ = giá trị thực hiện (cộng các dòng) + phát sinh đã duyệt ngoài BOQ + điều chỉnh giá; giá trị đề nghị = giá trị kỳ + thuế GTGT − thu hồi tạm ứng − giữ lại − khấu trừ khác. Thuế, thu hồi, giữ lại tính trên tổng kỳ rồi làm tròn một lần theo quy tắc làm tròn của hợp đồng.
+- **Thuế GTGT**: mặc định **không cộng** (coi đơn giá BOQ đã gồm thuế). Người lập bật "cộng thuế" cho kỳ thì cộng theo thuế suất khai trong hợp đồng. Chưa có cờ "đơn giá đã gồm thuế" ở mức hợp đồng.
+- **Thu hồi tạm ứng, giữ lại**: dùng hàm dự kiến của M1 (thu hồi theo tỷ lệ, theo mốc, nhập tay; giữ lại theo tỷ lệ có trần), tính trên giá trị kỳ trước thuế. Sửa tay được, bắt buộc ghi lý do; số dự kiến vẫn hiện để so. Hợp đồng có nhiều tạm ứng: mỗi tạm ứng tính riêng; số sửa tay chia theo thứ tự lập tạm ứng.
+- **Chụp số khi trình duyệt**: thuế, thu hồi, giữ lại của kỳ được chụp lại lúc trình duyệt; sau đó đổi điều khoản tạm ứng, giữ lại không làm đổi kỳ đã trình. Trả lại về nháp thì tính lại.
+- **Ghi sổ thật**: chốt kỳ ghi dòng thu hồi vào sổ tạm ứng của M1 (gắn mã kỳ) và dòng vào sổ giữ lại; hủy chốt xóa đúng các dòng đó, lịch sử giữ vết. Phải trình và chốt theo thứ tự kỳ; chỉ hủy chốt kỳ chốt sau cùng.
+- **Trần thanh toán**: so lũy kế (giá trị kỳ + thuế, **trước** khi trừ tạm ứng, giữ lại) với giá trị của phiên bản hợp đồng hiệu lực tại **ngày cuối kỳ**; vượt thì không trình duyệt, không duyệt, không gửi, không chốt được.
+- **Phát sinh chưa duyệt (TC-PL-018)**: phần đã nghiệm thu vượt khối lượng hợp đồng không được đưa vào kỳ cho đến khi có phụ lục hiệu lực nâng khối lượng; phát sinh ngoài BOQ nhập tay phải ghi văn bản duyệt. Phân hệ phát sinh riêng (PL-25) chưa có, chờ việc DS-1.
+- **Luồng và quyền**: phòng hợp đồng lập, trình, gửi; giám đốc dự án duyệt hoặc trả lại (người lập, người trình không tự duyệt); kế toán ghi giá trị được chấp nhận và chốt; **kế toán trưởng** hủy chốt (quyền riêng `THANH_TOAN_HUY_CHOT`). Hủy kỳ chưa chốt: giữ bản ghi, không tính vào lũy kế.
+- **PL-21 (TC-PL-007)**: mốc thu hồi hết lấy từ bộ quy tắc pháp lý (chưa đối chiếu bản gốc), chỉ cảnh báo, lưu kết quả kèm mã và phiên bản quy tắc khi trình duyệt và khi gửi.
+- **Chưa làm ở M4-2**: hạn thanh toán theo điều khoản hợp đồng và nhắc hạn (làm cùng M5-2); dòng điều chỉnh tự động khi phụ lục ký lùi ngày ảnh hưởng kỳ đã chốt (mới hiện danh sách "cần điều chỉnh" trong tổng hợp để người lập nhập điều chỉnh tay); cảnh báo tổng thanh toán thầu phụ vượt khối lượng chủ đầu tư nghiệm thu (M4-3); màn hình (M4-4).
