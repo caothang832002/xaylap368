@@ -258,40 +258,54 @@ enum RegimeStatus {
 }
 
 model Contract {
-  id               String            @id @default(uuid()) @db.Uuid
-  projectId        String            @db.Uuid
-  bidPackageId     String?           @db.Uuid
-  direction        ContractDirection
-  number           String
-  title            String?
-  signedDate       DateTime          @db.Date
-  effectiveDate    DateTime?         @db.Date
+  id                      String            @id @default(uuid()) @db.Uuid
+  projectId               String            @db.Uuid
+  bidPackageId            String?           @db.Uuid
+  direction               ContractDirection
+  number                  String
+  title                   String?
+  signedDate              DateTime          @db.Date
+  effectiveDate           DateTime?         @db.Date
   /// Bên giao thầu (chủ đầu tư với hợp đồng nhận thầu; 368 với hợp đồng giao thầu).
-  partyAId         String            @db.Uuid
+  partyAId                String            @db.Uuid
   /// Bên nhận thầu (368 hoặc liên danh với hợp đồng nhận thầu; thầu phụ với hợp đồng giao thầu).
-  partyBId         String            @db.Uuid
+  partyBId                String            @db.Uuid
   /// Giá hợp đồng ban đầu (đồng). Giá trị theo thời gian lấy từ phiên bản (trần thanh toán, mục 4.3).
-  value            BigInt
+  value                   BigInt
   /// Thuế GTGT (phần vạn); null = chưa xác định.
-  vatRateBp        Int?
-  durationDays     Int?
-  paymentTerms     String?
-  parentContractId String?           @db.Uuid
-  roundingMode     RoundingMode      @default(HALF_UP)
-  roundingUnit     BigInt            @default(1)
-  regimeStatus     RegimeStatus      @default(CHUA_XAC_DINH)
-  createdById      String?           @db.Uuid
-  createdAt        DateTime          @default(now())
+  vatRateBp               Int?
+  durationDays            Int?
+  paymentTerms            String?
+  parentContractId        String?           @db.Uuid
+  roundingMode            RoundingMode      @default(HALF_UP)
+  roundingUnit            BigInt            @default(1)
+  regimeStatus            RegimeStatus      @default(CHUA_XAC_DINH)
+  /// PL-13 (mục 4.1): khối xác định quy định áp dụng. Nguồn vốn mặc định lấy từ dự án, sửa được.
+  regimeFundingSource     FundingSource?
+  regimeChoice            RegimeChoice?
+  regimeRuleCode          String?
+  regimeRuleVersion       Int?
+  regimeTransitionClause  String?
+  regimeAgreementDocument String?
+  regimeBasis             String?
+  regimeProposedById      String?           @db.Uuid
+  regimeProposedAt        DateTime?
+  regimeConfirmedById     String?           @db.Uuid
+  regimeConfirmedAt       DateTime?
+  createdById             String?           @db.Uuid
+  createdAt               DateTime          @default(now())
 
-  project        Project           @relation(fields: [projectId], references: [id])
-  bidPackage     BidPackage?       @relation(fields: [bidPackageId], references: [id])
-  partyA         Partner           @relation("ContractPartyA", fields: [partyAId], references: [id])
-  partyB         Partner           @relation("ContractPartyB", fields: [partyBId], references: [id])
-  parentContract Contract?         @relation("Subcontracts", fields: [parentContractId], references: [id])
-  subcontracts   Contract[]        @relation("Subcontracts")
-  parts          ContractPart[]
-  versions       ContractVersion[]
-  boqLines       BoqLine[]
+  project         Project           @relation(fields: [projectId], references: [id])
+  bidPackage      BidPackage?       @relation(fields: [bidPackageId], references: [id])
+  partyA          Partner           @relation("ContractPartyA", fields: [partyAId], references: [id])
+  partyB          Partner           @relation("ContractPartyB", fields: [partyBId], references: [id])
+  parentContract  Contract?         @relation("Subcontracts", fields: [parentContractId], references: [id])
+  subcontracts    Contract[]        @relation("Subcontracts")
+  parts           ContractPart[]
+  versions        ContractVersion[]
+  boqLines        BoqLine[]
+  paymentPeriods  PaymentPeriod[]
+  invoiceRequests InvoiceRequest[]
 
   @@unique([projectId, number])
   @@index([projectId])
@@ -390,6 +404,131 @@ model BoqLine {
 
   @@unique([versionId, lineKey])
   @@index([contractId, lineKey])
+}
+
+/// PL-13: quy định được chọn cho hợp đồng (sau khi người có quyền xác nhận).
+enum RegimeChoice {
+  QUY_DINH_TRUOC_MOC_CHUYEN_TIEP
+  QUY_DINH_TU_MOC_CHUYEN_TIEP
+  THEO_THOA_THUAN_CAC_BEN
+}
+
+// ---------------------------------------------------------------------------
+// Chỗ giữ cho M4, M5 (bản tối thiểu, chỉ phục vụ quy tắc của M1)
+// ---------------------------------------------------------------------------
+
+/// Kỳ thanh toán đã chốt (M4 sẽ mở rộng). M1 chỉ cần biết kỳ nào đã chốt để không sửa kỳ cũ (mục 4.3).
+model PaymentPeriod {
+  id         String    @id @default(uuid()) @db.Uuid
+  projectId  String    @db.Uuid
+  contractId String    @db.Uuid
+  periodNo   Int
+  fromDate   DateTime  @db.Date
+  toDate     DateTime  @db.Date
+  lockedAt   DateTime?
+  createdAt  DateTime  @default(now())
+
+  contract    Contract            @relation(fields: [contractId], references: [id])
+  adjustments PendingAdjustment[]
+
+  @@unique([contractId, periodNo])
+}
+
+/// Ghi nhận cần điều chỉnh ở kỳ sau khi phụ lục ký lùi ngày ảnh hưởng kỳ đã chốt (mục 4.3, M4 xử lý).
+model PendingAdjustment {
+  id         String    @id @default(uuid()) @db.Uuid
+  projectId  String    @db.Uuid
+  contractId String    @db.Uuid
+  versionId  String    @db.Uuid
+  periodId   String    @db.Uuid
+  reason     String
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  period PaymentPeriod @relation(fields: [periodId], references: [id])
+}
+
+/// Yêu cầu lập hóa đơn (chỗ giữ cho M5). Không bị chặn bởi quy định áp dụng của hợp đồng (mục 4.1, PL-13).
+model InvoiceRequest {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  contractId  String   @db.Uuid
+  description String
+  amount      BigInt
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// PL-50 (đề xuất), mục 4.11: bộ quy tắc pháp lý có phiên bản
+// ---------------------------------------------------------------------------
+
+enum RuleAction {
+  CANH_BAO
+  CAN_DUYET
+  CHAN
+}
+
+/// Như cột "Pháp lý" của docs/10.
+enum LegalStatus {
+  CHUA_DOI_CHIEU
+  GPT_DE_XUAT
+  DA_DOI_CHIEU
+  PHAP_CHE_XAC_NHAN
+}
+
+/// Một phiên bản của một quy tắc. Sửa quy tắc = tạo phiên bản mới (version + 1), không sửa đè.
+/// Ràng buộc CSDL: action = CHAN chỉ khi legalStatus = PHAP_CHE_XAC_NHAN (xem migration).
+model LegalRule {
+  id             String              @id @default(uuid()) @db.Uuid
+  code           String
+  version        Int
+  description    String
+  basisDocument  String
+  basisArticle   String?
+  basisClause    String?
+  basisPoint     String?
+  basisAppendix  String?
+  sourceUrl      String?
+  effectiveFrom  DateTime            @db.Date
+  effectiveTo    DateTime?           @db.Date
+  /// Điều kiện áp dụng; mảng rỗng = mọi giá trị.
+  fundingSources FundingSource[]
+  directions     ContractDirection[]
+  workTypes      String[]
+  params         Json
+  action         RuleAction
+  legalStatus    LegalStatus
+  note           String?
+  confirmedById  String?             @db.Uuid
+  confirmedAt    DateTime?
+  createdById    String?             @db.Uuid
+  createdAt      DateTime            @default(now())
+  /// Thời điểm có phiên bản mới thay thế (null = phiên bản hiện hành).
+  supersededAt   DateTime?
+
+  @@unique([code, version])
+  @@index([code, supersededAt])
+}
+
+/// Kết quả một lần kiểm tra theo quy tắc: lưu mã và phiên bản quy tắc đã dùng để giải thích về sau.
+model LegalCheckResult {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  entityType  String
+  entityId    String   @db.Uuid
+  ruleId      String   @db.Uuid
+  ruleCode    String
+  ruleVersion Int
+  outcome     String
+  message     String
+  details     Json?
+  checkedById String?  @db.Uuid
+  checkedAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
 }
 
 // ---------------------------------------------------------------------------

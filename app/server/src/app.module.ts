@@ -7,7 +7,11 @@ import { BoqController } from './boq/boq.controller.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { ResponseInterceptor } from './common/response.interceptor.js';
 import { ContractsController } from './contracts/contracts.controller.js';
+import { RegimeController } from './contracts/regime.controller.js';
+import { VersionsController } from './contracts/versions.controller.js';
 import { HealthController } from './health/health.controller.js';
+import { LegalRulesController } from './legal/legal-rules.controller.js';
+import { LegalRulesService } from './legal/legal-rules.service.js';
 import { OrgUnitsController } from './org/org-units.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -28,9 +32,13 @@ import { WbsController } from './wbs/wbs.controller.js';
     ContractsController,
     BoqController,
     AttachmentsController,
+    VersionsController,
+    RegimeController,
+    LegalRulesController,
   ],
   providers: [
     InitialAdminBootstrap,
+    LegalRulesService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
