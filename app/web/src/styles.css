@@ -474,3 +474,24 @@ table.calendar td.today {
     overflow: visible;
   }
 }
+
+/* M3-3: nghiệm thu — khung ghi nhận chữ ký của bên ngoài; bản in xếp ô chữ ký thành hàng ngang. */
+.acceptance-detail fieldset {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin: 12px 0 0;
+  padding: 8px 12px 12px;
+}
+
+@media print {
+  .acceptance-detail ul.cards {
+    display: flex;
+    gap: 12px;
+    list-style: none;
+    padding: 0;
+  }
+  .acceptance-detail ul.cards li {
+    flex: 1;
+    min-height: 90px;
+  }
+}

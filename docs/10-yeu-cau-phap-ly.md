@@ -36,7 +36,7 @@ Quy tắc bắt buộc với Claude Code:
 | PL-11 | Thiết bị phải kiểm định, nhắc hạn | Luật ATVSLĐ 84/2015 Đ31 | Không cho dùng thiết bị hết hạn kiểm định | M7 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-12 | Bảo hiểm bắt buộc trong xây dựng | NĐ 67/2023 sửa bởi NĐ 220/2026 | Ghi rõ bên có nghĩa vụ mua từng loại | M7 | CHUA-DOI-CHIEU | CHUA-LAM | CHUA-KIEM-THU |
 | PL-13 | Xác định quy định áp dụng cho hợp đồng | Luật Xây dựng 135/2025 Đ94–95; NĐ 210/2026 K1, K2 Đ33; NĐ 349/2026 (đấu thầu) | Không chỉ theo ngày ký: xét nguồn vốn, mốc phát hành hồ sơ mời thầu, đóng thầu, ký, thỏa thuận chuyển tiếp | M1 | GPT-DE-XUAT | DA-LAM | DA-KIEM-THU |
-| PL-15 | Nghiệm thu công việc, giai đoạn, hoàn thành; thành phần ký | NĐ 207/2026 K14 Đ15; Đ22–29 | Có nghiệm thu không đạt, có điều kiện, nghiệm thu lại | M3 | GPT-DE-XUAT | DANG-LAM | DA-KIEM-THU |
+| PL-15 | Nghiệm thu công việc, giai đoạn, hoàn thành; thành phần ký | NĐ 207/2026 K14 Đ15; Đ22–29 | Có nghiệm thu không đạt, có điều kiện, nghiệm thu lại | M3 | GPT-DE-XUAT | DA-LAM | DA-KIEM-THU |
 | PL-16 | Ký điện tử, lưu trữ, thời hạn lưu | Luật GDĐT Đ13; Luật Kế toán Đ41; NĐ 207/2026 K4 Đ28 | Phân biệt duyệt nội bộ với ký điện tử có giá trị pháp lý; thời hạn lưu theo nhóm hồ sơ | M3, M8 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |
 | PL-17 | Bảo vệ dữ liệu cá nhân khi dùng phần mềm và AI | Luật 91/2025/QH15 Đ20–22; NĐ 356/2025 | Đánh giá tác động; kiểm soát dữ liệu gửi API AI nước ngoài | M8 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |
 | PL-18 | Hệ thống AI: phân loại rủi ro, người giám sát, xử lý sai | Luật 134/2025/QH15 Đ9; NĐ 142/2026; QĐ 33/2026/QĐ-TTg | Phân loại theo từng chức năng AI, áp cho M1–M8, không chỉ M2 | M1–M8 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |

@@ -125,6 +125,9 @@ export function ProjectDetailPage({ id }: { id: string }) {
             <p>
               <a className="button" href={href(`du-an/${id}/nhat-ky`)}>
                 Nhật ký thi công
+              </a>{' '}
+              <a className="button" href={href(`du-an/${id}/nghiem-thu`)}>
+                Nghiệm thu
               </a>
             </p>
 

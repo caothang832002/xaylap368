@@ -118,6 +118,14 @@ export const LABELS: Record<string, string> = {
   DANG_THI_CONG: 'Đang thi công',
   CO_MANG: 'Có mạng',
   MAT_MANG: 'Mất mạng',
+  // M3: nghiệm thu
+  DA_KY: 'Đã ký',
+  DAT_CO_DIEU_KIEN: 'Đạt có điều kiện',
+  DUYET_NOI_BO: 'Duyệt nội bộ',
+  KY_DIEN_TU: 'Ký điện tử',
+  BAN_GIAY_QUET: 'Bản giấy quét',
+  CHO_NGHIEM_THU: 'Chờ nghiệm thu',
+  DA_LAP_BIEN_BAN: 'Đã lập biên bản',
 };
 
 export function label(code: string | null | undefined): string {
