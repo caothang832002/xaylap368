@@ -2,6 +2,7 @@
 // - Không sửa đè dòng của phiên bản đã HIEU_LUC (assertVersionEditable).
 // - lineKey giữ ổn định qua các phiên bản: phụ lục chép dòng và giữ lineKey; nhập lại Excel vào phiên bản
 //   có phiên bản gốc thì ghép lại lineKey theo (mã hiệu, nội dung, đơn vị).
+import { ExternalAllowed } from '../access/external-access.js';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -110,6 +111,9 @@ export class BoqController {
   }
 
   /** BOQ theo phiên bản (`phienBanId`) hoặc theo ngày (`ngay`, lấy phiên bản hiệu lực tại ngày đó). */
+  // M8-4: thầu phụ xem BOQ hợp đồng giao thầu của mình (đơn giá giao thầu vẫn bị che như với mọi người không có quyền — chờ 368
+  // quyết có cho thầu phụ thấy đơn giá của chính họ trên phần mềm không); chủ đầu tư xem BOQ hợp đồng nhận thầu.
+  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU')
   @Get('hop-dong/:id/boq')
   async list(
     @CurrentUser() me: UserContext,

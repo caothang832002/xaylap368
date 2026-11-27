@@ -26,10 +26,16 @@ export const DEFAULT_REQUIRED_SIGN_ROLES: RequiredSignRoles = {
 export const DEFAULT_SIGN_ROLES_LEGAL_STATUS = 'CHUA-DOI-CHIEU';
 
 /**
- * Vai trò hệ thống nào ký biên bản với tư cách gì. Tài khoản ngoài (tư vấn giám sát, chủ đầu tư) bổ sung ở đây khi làm
- * việc M8-2; trước đó chữ ký của bên ngoài được người có quyền ghi nhận theo tệp đính kèm (bản giấy quét, bản ký điện tử).
+ * Vai trò hệ thống nào ký biên bản với tư cách gì. M8-4: tài khoản ngoài của tư vấn giám sát, chủ đầu tư ký với đúng tư cách
+ * của mình (kèm tệp đã ký, không dùng hình thức duyệt nội bộ).
  */
-export const SIGN_ROLE_OF_SYSTEM_ROLE: Readonly<Record<string, SignRole>> = { CHI_HUY_TRUONG: 'CHI_HUY_TRUONG' };
+export const SIGN_ROLE_OF_SYSTEM_ROLE: Readonly<Record<string, SignRole>> = { CHI_HUY_TRUONG: 'CHI_HUY_TRUONG', TU_VAN_GIAM_SAT: 'TU_VAN_GIAM_SAT', CHU_DAU_TU: 'CHU_DAU_TU' };
+
+/**
+ * Vai trò ký LUÔN có tài khoản trong công ty nên phải tự ký, không ai ghi nhận thay. Tư vấn giám sát, chủ đầu tư không nằm ở
+ * đây: dự án nào chưa mời tài khoản ngoài, hoặc bên ngoài ký trên giấy, thì người có quyền vẫn ghi nhận theo tệp như M3-2.
+ */
+export const INTERNAL_SIGN_ROLES: readonly SignRole[] = ['CHI_HUY_TRUONG'];
 
 export const SIGN_ROLE_LABELS: Record<SignRole, string> = { CHI_HUY_TRUONG: 'chỉ huy trưởng', TU_VAN_GIAM_SAT: 'tư vấn giám sát', CHU_DAU_TU: 'chủ đầu tư' };
 

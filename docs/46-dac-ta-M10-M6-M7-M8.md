@@ -181,3 +181,20 @@ Việc quá lớn nên chia ba: phần này làm **dữ liệu, API và lớp ch
 - Hợp nhất đối tác: tài khoản ngoài đi theo đối tác đích.
 - **Chưa có màn hình** (việc M8-5): tra nhật ký truy cập, quản lý người dùng và mời tài khoản ngoài, giao diện rút gọn cho tài khoản ngoài. Hiện tài khoản ngoài đăng nhập vào giao diện chung sẽ thấy nhiều mục báo "không được dùng chức năng này".
 - Bài kiểm thử (`tests/server/access-log.test.ts`, `tests/server/external-accounts.test.ts`): bài bắt buộc "nhật ký truy cập ghi đủ khi xuất Excel có đơn giá", "thầu phụ không thấy hợp đồng nhận thầu"; phần còn lại của M3 bài 7 và M10 "tài khoản ngoài không thấy dự án khác".
+
+## Ghi chú triển khai M8-4 (quyết định của phiên tự động, 27/11/2026)
+Mở thêm phần việc cho tài khoản ngoài, vẫn theo hai lớp chặn của M8-2 (mở đích danh từng đường dẫn + lọc dòng). Chỉ có API; màn hình là việc M8-5.
+
+- **Tệp đính kèm**: tài khoản ngoài xem, tải, kiểm toàn vẹn tệp **chỉ của loại mục mở cho vai trò mình** và chỉ khi chính mục đó họ thấy được (bảng `EXTERNAL_ATTACHMENT_READ`, `EXTERNAL_ATTACHMENT_WRITE` trong `external-access.ts`):
+  - tư vấn giám sát, chủ đầu tư: tệp của nhật ký đã gửi, biên bản nghiệm thu đã trình ký, đề trình và từng vòng trình, hỏi đáp, tồn tại hiện trường; đính kèm được văn bản trả lời (đề trình, hỏi đáp) và bản đã ký của biên bản nghiệm thu;
+  - chủ đầu tư thêm tệp của hợp đồng nhận thầu; thầu phụ: tệp của hợp đồng giao thầu của mình, không đính kèm được gì;
+  - không vai trò ngoài nào lấy được tệp hồ sơ nhân sự, bảo lãnh, tạm ứng, bảo hiểm, hồ sơ hoàn thành, bản vẽ, hồ sơ vật liệu.
+- **Hợp đồng và BOQ**: chủ đầu tư xem hợp đồng nhận thầu và BOQ của nó (có đơn giá — là hợp đồng của chính họ); thầu phụ xem BOQ hợp đồng giao thầu của mình. Tài khoản ngoài **chỉ thấy phiên bản đã hiệu lực** (không thấy phụ lục đang soạn, chờ ký). Tư vấn giám sát chưa mở trang hợp đồng, BOQ.
+  - **Cần 368 quyết**: thầu phụ hiện **chưa thấy đơn giá** trong BOQ của chính họ (đơn giá giao thầu đang che với mọi người không có quyền riêng, và tài khoản ngoài không được cấp quyền riêng). Giữ mặc định an toàn; mở ra cần quy tắc che theo từng hợp đồng thay vì theo dự án.
+  - Lượt xem BOQ của tài khoản ngoài cũng vào nhật ký truy cập (có cờ `taiKhoanNgoai`).
+- **Ký biên bản nghiệm thu bằng tài khoản ngoài** (PL-15, PL-16 — `CHUA-DOI-CHIEU`): tư vấn giám sát, chủ đầu tư ký hoặc trả lại **với đúng tư cách của mình**; không ký thay bên khác; không dùng hình thức "duyệt nội bộ"; **bắt buộc kèm tệp đã ký** (ký điện tử hoặc bản giấy quét) của chính biên bản đó. Phần mềm vẫn chỉ *ghi nhận hình thức họ khai và lưu tệp*, không khẳng định giá trị pháp lý của chữ ký — không bật quy tắc chặn nào mới. Ký đủ thành phần thì biên bản sang "đã ký" và sinh nghĩa vụ lập hóa đơn như trước.
+  - Dự án chưa mời tài khoản ngoài, hoặc bên ngoài ký trên giấy: chỉ huy trưởng, giám đốc dự án vẫn ghi nhận thay theo tệp như M3-2. Một lần trình ký mỗi vai trò chỉ có một chữ ký, nên không trùng.
+  - **Cần pháp chế 368 xác nhận**: có chấp nhận thao tác "ký" trên phần mềm kèm tệp là đủ ghi nhận nội bộ không, hay bắt buộc chữ ký số.
+- **Mật khẩu**: mọi người (kể cả tài khoản ngoài) tự đổi mật khẩu, phải đúng mật khẩu cũ; quản trị đặt lại mật khẩu cho người khác. Cả hai đều vào nhật ký truy cập (loại mới "tự đổi mật khẩu"), không ghi mật khẩu. Phiên đang mở ở máy khác chưa bị cắt khi đổi mật khẩu (hết hạn sau tối đa 12 giờ); cần cắt ngay thì khóa tài khoản.
+- **Chưa làm** (việc M8-6 trong hàng đợi, cần 368 quyết phạm vi trước): thầu phụ xem kỳ thanh toán, vật tư cấp hộ, tồn tại hiện trường được giao của mình; tư vấn giám sát xem hợp đồng, BOQ; thầu phụ thấy đơn giá của chính mình.
+- Bài kiểm thử: `tests/server/external-accounts-work.test.ts` (6 bài) và cập nhật `tests/server/external-accounts.test.ts` (danh sách đường dẫn đang mở: 26 đường dẫn).

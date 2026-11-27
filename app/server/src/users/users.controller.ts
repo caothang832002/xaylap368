@@ -29,6 +29,7 @@ const GrantInput = z.object({
   quyen: z.enum(GRANTABLE_PERMISSIONS as unknown as [string, ...string[]]),
 });
 
+const ResetPasswordInput = z.object({ matKhauMoi: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự.') });
 const LockInput = z.object({ lyDo: z.string().trim().min(1, 'Cần ghi lý do khóa tài khoản.') });
 
 const InviteExternalInput = z.object({
@@ -152,6 +153,18 @@ export class UsersController {
     await this.prisma.user.update({ where: { id }, data: { active: true } });
     await this.accessLog.recordPermissionChange(me, 'MO_KHOA_TAI_KHOAN', user);
     return { id, hoatDong: true };
+  }
+
+  /** M8-4: quản trị đặt lại mật khẩu cho người quên mật khẩu (không tự đặt lại cho mình — dùng "đổi mật khẩu"). Có ghi nhật ký. */
+  @Post('nguoi-dung/:id/dat-lai-mat-khau')
+  async resetPassword(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    const input = parseInput(ResetPasswordInput, body);
+    const user = await this.userOr404(id);
+    if (user.id === me.userId) throw new ForbiddenException('Hãy dùng chức năng đổi mật khẩu cho tài khoản của chính mình.');
+    await this.prisma.user.update({ where: { id }, data: { passwordHash: await hashPassword(input.matKhauMoi) } });
+    await this.accessLog.recordPermissionChange(me, 'DAT_LAI_MAT_KHAU', user);
+    return { id, daDatLai: true };
   }
 
   // ------------------------------------------------------------ Tài khoản ngoài (M8-2)

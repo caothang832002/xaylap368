@@ -15,6 +15,7 @@ const KIND_LABELS: Record<AccessLogKind, string> = {
   XEM_NHAY_CAM: 'Xem dữ liệu nhạy cảm',
   XUAT_NHAY_CAM: 'Xuất dữ liệu nhạy cảm',
   DOI_QUYEN: 'Thay đổi quyền',
+  DOI_MAT_KHAU: 'Tự đổi mật khẩu',
 };
 
 const QueryInput = z.object({

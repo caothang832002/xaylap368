@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import {
   BadRequestException,
   Body,
+  ForbiddenException,
   Controller,
   Get,
   NotFoundException,
@@ -18,6 +19,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
+import { ExternalAllowed, externalAttachmentAllowed, BEN_GIAM_SAT, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -155,11 +157,25 @@ interface UploadedBlob {
   size: number;
 }
 
-@Controller('tep')
+@Controller()
 export class AttachmentsController {
   constructor(private readonly prisma: PrismaService) {}
 
-  @Post()
+  /**
+   * M8-4 (docs/46 mục M8): tài khoản ngoài chỉ chạm tới tệp của loại đối tượng mở cho vai trò của họ
+   * (src/access/external-access.ts), và chỉ khi chính đối tượng đó họ thấy được qua lớp lọc (dự án + lọc dòng).
+   */
+  private async assertExternalMay(me: UserContext, scoped: ScopedPrisma, entityType: string, entityId: string, mode: 'read' | 'write'): Promise<void> {
+    if (!me.external) return;
+    if (!externalAttachmentAllowed(me, entityType, mode)) {
+      throw new ForbiddenException(mode === 'read' ? 'Tài khoản ngoài không xem được tệp của mục này.' : 'Tài khoản ngoài không đính kèm tệp được vào mục này.');
+    }
+    const visible = zUuid.safeParse(entityId).success ? await ATTACHABLE[entityType]?.projectOf(scoped, entityId) : null;
+    if (!visible) throw new NotFoundException(mode === 'read' ? 'Không tìm thấy tệp.' : 'Không tìm thấy đối tượng cần đính kèm.');
+  }
+
+  @ExternalAllowed(...BEN_GIAM_SAT)
+  @Post('tep')
   @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
   async upload(@CurrentUser() me: UserContext, @UploadedFile() file: UploadedBlob | undefined, @Body() body: unknown) {
     if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
@@ -167,6 +183,7 @@ export class AttachmentsController {
     const target = ATTACHABLE[fields.doiTuong];
     if (!target) throw new BadRequestException(`Không đính kèm tệp được vào "${fields.doiTuong}".`);
     const scoped = this.prisma.forUser(me);
+    await this.assertExternalMay(me, scoped, fields.doiTuong, fields.doiTuongId, 'write');
     const projectId = await target.projectOf(scoped, fields.doiTuongId);
     if (!projectId) throw new NotFoundException('Không tìm thấy đối tượng cần đính kèm.');
     // Nhiều quyền: có một trong các quyền là đủ; không có quyền nào thì báo thiếu quyền đầu tiên.
@@ -209,15 +226,19 @@ export class AttachmentsController {
     });
   }
 
-  @Get()
-  list(@CurrentUser() me: UserContext, @Query('doiTuong') entityType?: string, @Query('doiTuongId') entityId?: string) {
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @Get('tep')
+  async list(@CurrentUser() me: UserContext, @Query('doiTuong') entityType?: string, @Query('doiTuongId') entityId?: string) {
     if (!entityType || !entityId || !zUuid.safeParse(entityId).success) {
       throw new BadRequestException('Cần chỉ rõ doiTuong và doiTuongId.');
     }
-    return this.prisma.forUser(me).attachment.findMany({ where: { entityType, entityId }, orderBy: { createdAt: 'desc' } });
+    const scoped = this.prisma.forUser(me);
+    await this.assertExternalMay(me, scoped, entityType, entityId, 'read');
+    return scoped.attachment.findMany({ where: { entityType, entityId }, orderBy: { createdAt: 'desc' } });
   }
 
-  @Get(':id')
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @Get('tep/:id')
   async download(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
     const { attachment, content } = await this.load(me, id);
     if (sha256(content) !== attachment.sha256) {
@@ -230,7 +251,8 @@ export class AttachmentsController {
   }
 
   /** Kiểm toàn vẹn: tính lại mã băm và so với mã lưu lúc tải lên. */
-  @Get(':id/kiem-tra')
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @Get('tep/:id/kiem-tra')
   async verify(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const { attachment, content } = await this.load(me, id);
     const actual = sha256(content);
@@ -242,6 +264,7 @@ export class AttachmentsController {
       ? await this.prisma.forUser(me).attachment.findUnique({ where: { id } })
       : null;
     if (!attachment) throw new NotFoundException('Không tìm thấy tệp.');
+    await this.assertExternalMay(me, this.prisma.forUser(me), attachment.entityType, attachment.entityId, 'read');
     let content: Buffer;
     try {
       content = await readFile(join(uploadDir(), attachment.storageKey));

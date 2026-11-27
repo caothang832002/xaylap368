@@ -69,6 +69,8 @@ enum AccessLogKind {
   XEM_NHAY_CAM
   XUAT_NHAY_CAM
   DOI_QUYEN
+  /// M8-4: người dùng tự đổi mật khẩu của mình.
+  DOI_MAT_KHAU
 }
 
 /// M8-2 (docs/46 mục M8): nhật ký truy cập — đăng nhập, xem và xuất dữ liệu nhạy cảm, thay đổi quyền.

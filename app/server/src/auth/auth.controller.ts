@@ -1,5 +1,5 @@
 // IAM-01: đăng nhập và thông tin người dùng hiện tại.
-import { Body, Controller, Get, HttpCode, Injectable, Logger, OnModuleInit, Post, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Injectable, Logger, OnModuleInit, Post, UnauthorizedException } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
 import { ExternalAllowed, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
@@ -12,6 +12,7 @@ import { hashPassword, verifyPassword } from './password.js';
 import { issueToken } from './token.js';
 
 const LoginInput = z.object({ tenDangNhap: z.string().min(1), matKhau: z.string().min(1) });
+const ChangePasswordInput = z.object({ matKhauCu: z.string().min(1), matKhauMoi: z.string().min(8, 'Mật khẩu mới tối thiểu 8 ký tự.') });
 
 /** Tạo tài khoản quản trị đầu tiên từ biến môi trường khi cơ sở dữ liệu chưa có người dùng nào. */
 @Injectable()
@@ -58,6 +59,23 @@ export class AuthController {
     }
     await this.accessLog.record({ kind: 'DANG_NHAP', userId: user.id, username: user.username, method: 'POST', path: '/api/dang-nhap', detail: user.external ? { taiKhoanNgoai: true } : undefined });
     return { token: issueToken(user.id), nguoiDung: { id: user.id, hoTen: user.fullName } };
+  }
+
+  /**
+   * M8-4: người dùng (kể cả tài khoản ngoài) tự đổi mật khẩu, phải nhập đúng mật khẩu cũ. Ghi vào nhật ký truy cập (không ghi
+   * mật khẩu). Phiên đang mở ở máy khác vẫn dùng được đến khi hết hạn (tối đa 12 giờ): muốn cắt ngay thì quản trị khóa tài khoản.
+   */
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @Post('toi/doi-mat-khau')
+  @HttpCode(200)
+  async changePassword(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    const input = parseInput(ChangePasswordInput, body);
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: me.userId }, select: { passwordHash: true } });
+    if (!(await verifyPassword(input.matKhauCu, user.passwordHash))) throw new BadRequestException('Mật khẩu cũ không đúng.');
+    if (input.matKhauMoi === input.matKhauCu) throw new BadRequestException('Mật khẩu mới phải khác mật khẩu cũ.');
+    await this.prisma.user.update({ where: { id: me.userId }, data: { passwordHash: await hashPassword(input.matKhauMoi) } });
+    await this.accessLog.record({ kind: 'DOI_MAT_KHAU', userId: me.userId, username: me.username, method: 'POST', path: '/api/toi/doi-mat-khau', detail: me.external ? { taiKhoanNgoai: true } : undefined });
+    return { daDoi: true };
   }
 
   @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
