@@ -209,8 +209,8 @@ export function checkChangeRules(rules: readonly LegalRuleRow[], ctx: RuleContex
     checks.push(checkResult(M11_RULE_CODES.lumpSum, lumpRule, lump > 0, lump > 0 ? `Có ${lump} dòng thuộc phần trọn gói: kiểm tra điều khoản hợp đồng về phát sinh.` : 'Không có dòng phát sinh thuộc phần trọn gói.', { soDong: lump }));
   }
   // PL-26 (docs/47 mục 4.9): điều chỉnh giá cho phần KHÔNG theo đơn giá điều chỉnh → cảnh báo kiểm tra điều khoản hợp đồng. Không chặn.
-  if (input.kind === 'DIEU_CHINH_GIA') {
-    const other = (input.priceLines ?? []).filter((l) => l.partPriceType !== 'DON_GIA_DIEU_CHINH').length;
+  if (input.kind === 'DIEU_CHINH_GIA' && input.priceLines) {
+    const other = input.priceLines.filter((l) => l.partPriceType !== 'DON_GIA_DIEU_CHINH').length;
     checks.push(checkResult(M11_RULE_CODES.priceType, pickRule(rules, M11_RULE_CODES.priceType, ctx), other > 0, other > 0 ? `Có ${other} dòng điều chỉnh giá cho phần không theo đơn giá điều chỉnh: kiểm tra điều khoản điều chỉnh giá của hợp đồng.` : 'Các dòng điều chỉnh giá thuộc phần theo đơn giá điều chỉnh.', { soDong: other }));
   }
   if (input.kind === 'GIA_HAN') {

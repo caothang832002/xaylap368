@@ -195,7 +195,7 @@ describe.skipIf(!hasDatabase)('M11-3: mốc hợp đồng, gia hạn, hạn thô
     // Khai 28 ngày cho hợp đồng (quyền cấu hình ở dự án: giám đốc dự án) → hạn thông báo 02/11/2026, tính lại cho thay đổi đã có.
     await api(t.app, editor).put(`/hop-dong/${contractId}/cau-hinh-thay-doi`, { soNgayThongBao: 28 }).expect(403);
     await api(t.app, director).put(`/hop-dong/${contractId}/cau-hinh-thay-doi`, { soNgayThongBao: 0 }).expect(400);
-    expect((await api(t.app, director).put(`/hop-dong/${contractId}/cau-hinh-thay-doi`, { soNgayThongBao: 28 }).expect(200)).body).toEqual({ hopDongId: contractId, soNgayThongBao: 28 });
+    expect((await api(t.app, director).put(`/hop-dong/${contractId}/cau-hinh-thay-doi`, { soNgayThongBao: 28 }).expect(200)).body).toEqual({ hopDongId: contractId, soNgayThongBao: 28, thanhToanTruocPhuLuc: null });
     expect((await get(editor, `/hop-dong/${contractId}/moc`)).soNgayThongBao).toBe(28);
     const dated = await get(editor, `/thay-doi/${change.id}`);
     expect(dated).toMatchObject({ hanThongBao: '2026-11-02T00:00:00.000Z', quaHanThongBao: true, hopDongChuaKhaiHanThongBao: false }); // hôm nay đã qua 02/11/2026
