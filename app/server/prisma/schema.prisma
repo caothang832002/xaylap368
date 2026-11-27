@@ -2324,3 +2324,64 @@ model SiteIssue {
   @@unique([projectId, seq])
   @@index([projectId, status])
 }
+
+// ---------------------------------------------------------------- M6: hồ sơ hoàn thành (docs/46 mục M6; PL-05)
+
+enum CompletionItemStatus {
+  CHUA_CO
+  DANG_LAP
+  DU
+  KHONG_AP_DUNG
+}
+
+/// Bên chịu trách nhiệm lập, cung cấp tài liệu (PL-05: ghi rõ bên chịu trách nhiệm từng tài liệu).
+enum CompletionParty {
+  NHA_THAU
+  CHU_DAU_TU
+  TU_VAN_GIAM_SAT
+  TU_VAN_THIET_KE
+  THAU_PHU
+  KHAC
+}
+
+/// Nguồn tự gom tài liệu đã có trong hệ thống.
+enum CompletionSource {
+  HOP_DONG
+  NHAT_KY
+  BIEN_BAN_NGHIEM_THU
+  CHUNG_CHI_VAT_LIEU
+  BAN_VE_HOAN_CONG
+}
+
+/// M6-1, PL-05: một mục của danh mục hồ sơ hoàn thành theo dự án (cây mục). Nhóm chỉ để gom mục con, không có trạng thái.
+model CompletionItem {
+  id              String               @id @default(uuid()) @db.Uuid
+  projectId       String               @db.Uuid
+  parentId        String?              @db.Uuid
+  code            String
+  name            String
+  sortOrder       Int                  @default(0)
+  isGroup         Boolean              @default(false)
+  responsible     CompletionParty      @default(NHA_THAU)
+  /// Ghi rõ tên đơn vị, người phụ trách nếu cần.
+  responsibleNote String?
+  required        Boolean              @default(true)
+  status          CompletionItemStatus @default(CHUA_CO)
+  /// Lý do khi ghi "không áp dụng" (bắt buộc).
+  naReason        String?
+  autoSource      CompletionSource?
+  /// Hạng mục mà mục này thuộc về (để báo tỷ lệ theo hạng mục); trống = chung của dự án.
+  wbsNodeId       String?              @db.Uuid
+  note            String?
+  statusById      String?              @db.Uuid
+  statusAt        DateTime?
+  createdById     String?              @db.Uuid
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  parent   CompletionItem?  @relation("CompletionTree", fields: [parentId], references: [id])
+  children CompletionItem[] @relation("CompletionTree")
+
+  @@unique([projectId, code])
+  @@index([projectId, parentId])
+}

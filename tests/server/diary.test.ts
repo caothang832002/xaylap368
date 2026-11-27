@@ -38,8 +38,8 @@ describe('PL-01: trường bắt buộc của mẫu nhật ký (hàm thuần)', 
 
   it('M2: kỹ thuật hiện trường lập nhật ký nhưng không có quyền xem đơn giá giao thầu hay sửa hợp đồng', () => {
     // M3-1 thêm quyền lập nghiệm thu; M10-1 thêm lập đề trình, hỏi đáp và mở, báo sửa tồn tại (không ghi nhận trả lời, không đóng
-    // tồn tại). Vẫn không có quyền xem đơn giá giao thầu hay sửa hợp đồng.
-    expect(ROLE_PERMISSIONS.KY_THUAT_HIEN_TRUONG).toEqual(['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA']);
+    // tồn tại); M6-1 thêm lập, cập nhật danh mục hồ sơ hoàn thành. Vẫn không có quyền xem đơn giá giao thầu hay sửa hợp đồng.
+    expect(ROLE_PERMISSIONS.KY_THUAT_HIEN_TRUONG).toEqual(['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA', 'HO_SO_HOAN_THANH_SUA']);
     for (const p of ['XEM_DON_GIA_GIAO_THAU', 'HOP_DONG_SUA', 'DE_TRINH_TRA_LOI', 'TON_TAI_DONG'] as const) expect(ROLE_PERMISSIONS.KY_THUAT_HIEN_TRUONG).not.toContain(p);
     expect(ROLE_PERMISSIONS.CHI_HUY_TRUONG).not.toContain('NHAT_KY_LAP');
   });

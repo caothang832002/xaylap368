@@ -13,6 +13,7 @@ import { CashController } from './cashflow/cash.controller.js';
 import { DebtsController } from './cashflow/debts.controller.js';
 import { InvoicesController } from './cashflow/invoices.controller.js';
 import { JvDistributionController } from './cashflow/jv-distribution.controller.js';
+import { CompletionController } from './completion/completion.controller.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { ResponseInterceptor } from './common/response.interceptor.js';
 import { ContractsController } from './contracts/contracts.controller.js';
@@ -93,6 +94,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SubmittalsController,
     RfisController,
     SiteIssuesController,
+    CompletionController,
   ],
   providers: [
     InitialAdminBootstrap,

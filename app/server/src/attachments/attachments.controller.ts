@@ -89,6 +89,11 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: ['TON_TAI_SUA', 'TON_TAI_DONG'],
     projectOf: async (s, id) => (await s.siteIssue.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M6-1 (docs/46; PL-05): tệp của một mục hồ sơ hoàn thành (tài liệu chưa có nguồn tự gom, bản quét).
+  CompletionItem: {
+    permission: 'HO_SO_HOAN_THANH_SUA',
+    projectOf: async (s, id) => (await s.completionItem.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   // M2: ảnh, tệp của nhật ký thi công.
   SiteDiary: {
     permission: 'NHAT_KY_LAP',
