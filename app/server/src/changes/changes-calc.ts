@@ -103,6 +103,8 @@ export function nextApprovalStep(plan: readonly ApprovalStep[], approvedLevels: 
 
 /** TC-PL-018 (PL-25, docs/47 mục 4.3): chỉ thay đổi đã được chấp thuận mới được đưa vào giá trị đề nghị của kỳ thanh toán. */
 export const PAYABLE_CHANGE_STATUSES: readonly ChangeStatus[] = ['CHAP_THUAN', 'CHAP_THUAN_MOT_PHAN', 'DA_VAO_PHU_LUC'];
+/** M11-7: "chờ chấp thuận" = đã trình mà chưa có quyết định (chờ duyệt nội bộ, đã duyệt nội bộ, đã gửi bên giao thầu); nháp chưa tính. */
+export const AWAITING_DECISION_STATUSES: readonly ChangeStatus[] = ['CHO_DUYET', 'DA_DUYET', 'DA_GUI'];
 
 export function isPayableChangeStatus(status: string): boolean {
   return (PAYABLE_CHANGE_STATUSES as readonly string[]).includes(status);

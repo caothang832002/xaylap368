@@ -4,7 +4,8 @@
 // trả 0 (chỉ huy trưởng không thấy công nợ — docs/44 mục 4; không có quyền xem đơn giá giao thầu thì không thấy số thầu phụ);
 // mỗi người chỉ thấy dự án của mình.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { outstandingAdvance, overviewTotals, type OverviewRow } from '../../app/server/src/overview/overview-calc.js';
+import { AWAITING_DECISION_STATUSES } from '../../app/server/src/changes/changes-calc.js';
+import { outstandingAdvance, overviewTotals, type OverviewRow, changeOverview } from '../../app/server/src/overview/overview-calc.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 import { activateViaApi, createContractViaApi, createPartner } from './helpers/fixtures.js';
 
@@ -15,7 +16,21 @@ const AT = '2026-12-15';
 describe('TQ-1: hàm thuần', () => {
   const row = (change: Partial<OverviewRow>): OverviewRow => ({
     giaTriHopDong368: 0n, daNghiemThu368: 0n, daXuatHoaDon368: 0n, daThu368: 0n, conPhaiThu368: 0n, phaiThuQuaHan368: 0n, conPhaiTra: 0n, phaiTraQuaHan: 0n, tamUngNhanChuaThuHoi368: 0n, tamUngGiaoChuaThuHoi: 0n,
-    baoLanhSapHetHan: 0, baoLanhQuaHan: 0, nhatKyChoXacNhan: 0, nhatKyQuaHanXacNhan: 0, vuotDinhMucCanhBao: 0, vuotDinhMucCanDuyet: 0, ...change,
+    baoLanhSapHetHan: 0, baoLanhQuaHan: 0, nhatKyChoXacNhan: 0, nhatKyQuaHanXacNhan: 0, vuotDinhMucCanhBao: 0, vuotDinhMucCanDuyet: 0,
+    phatSinhChoChapThuan: 0n, soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0, ...change,
+  });
+
+  it('M11-7 (docs/47 mục 10; TC-PL-018): phát sinh, gia hạn chờ chấp thuận chỉ đếm và cộng số ĐỀ NGHỊ đã lưu của thay đổi đã trình; mốc quá hạn là mốc chưa đạt có số ngày chậm; cộng toàn công ty bằng số nguyên', () => {
+    const big = 9_007_199_254_740_993n;
+    const result = changeOverview(
+      [{ kind: 'PHAT_SINH', proposedAmount: big, proposedDays: 0 }, { kind: 'PHAT_SINH', proposedAmount: -3n, proposedDays: 0 }, { kind: 'GIA_HAN', proposedAmount: 0n, proposedDays: 20 }, { kind: 'GIA_HAN', proposedAmount: 0n, proposedDays: -5 }, { kind: 'DIEU_CHINH_GIA', proposedAmount: 77n, proposedDays: 0 }],
+      [{ daDat: false, soNgayCham: 12 }, { daDat: true, soNgayCham: 4 }, { daDat: false, soNgayCham: 0 }],
+    );
+    // Điều chỉnh giá không vào ô phát sinh; mốc đã đạt (dù đạt chậm) và mốc chưa đến hạn không tính là quá hạn.
+    expect(result).toEqual({ phatSinhChoChapThuan: big - 3n, soPhatSinhChoChapThuan: 2, giaHanChoChapThuan: 2, soNgayGiaHanChoChapThuan: 15, mocQuaHan: 1 });
+    expect(changeOverview([], [])).toEqual({ phatSinhChoChapThuan: 0n, soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0 });
+    expect([...AWAITING_DECISION_STATUSES]).toEqual(['CHO_DUYET', 'DA_DUYET', 'DA_GUI']); // nháp và thay đổi đã có quyết định không phải "chờ chấp thuận"
+    expect(overviewTotals([row(result), row({ phatSinhChoChapThuan: 5n, mocQuaHan: 2, giaHanChoChapThuan: 1 })])).toMatchObject({ phatSinhChoChapThuan: big + 2n, soPhatSinhChoChapThuan: 2, giaHanChoChapThuan: 3, mocQuaHan: 3 });
   });
 
   it('tổng toàn công ty: cộng số nguyên đồng; số bị che (null) không coi là 0 mà được đếm là dự án không cộng được', () => {

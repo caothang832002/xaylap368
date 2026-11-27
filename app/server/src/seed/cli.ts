@@ -12,7 +12,7 @@ import { AppModule } from '../app.module.js';
 import { configureApp } from '../app.setup.js';
 import { hashPassword } from '../auth/password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { loadChainData } from './fake-chain-loader.js';
+import { loadChainData, loadContractChanges } from './fake-chain-loader.js';
 import { httpApiClient, loadFakeData, type LoadResult } from './fake-data-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -69,6 +69,25 @@ async function main(): Promise<void> {
       if (await prisma.warehouse.findUnique({ where: { code: chainData.kho.ma } })) {
         console.log(`Kho ${chainData.kho.ma} đã có trong cơ sở dữ liệu; bỏ qua bộ toàn chuỗi.`);
         chainAccounts = accounts(chainData.nguoiDung);
+        // M11-7: cơ sở dữ liệu đã nạp bộ toàn chuỗi TRƯỚC khi có phần thay đổi hợp đồng thì nạp thêm riêng phần đó (một lần:
+        // hợp đồng giả lập đã có thay đổi hoặc mốc trung gian nào thì bỏ qua).
+        const contractId = result.hopDongNhanThauId;
+        const hasChanges = (await prisma.contractChange.count({ where: { contractId } })) > 0 || (await prisma.contractMilestone.count({ where: { contractId, code: chainData.thayDoi?.mocTrungGian?.ma } })) > 0;
+        if (chainData.thayDoi && !hasChanges) {
+          const editorToken = await api.login(result.taiKhoan.PHONG_HOP_DONG, password);
+          const approverToken = await api.login(result.taiKhoan.GIAM_DOC_DU_AN, password);
+          const boq = (await api.call('GET', `/hop-dong/${contractId}/boq`, {}, editorToken)) as { dong: { lineKey: string; code: string | null; description: string }[] };
+          const lineKeyOf = (key: string) => {
+            const spec = chainData.dongBoq[key];
+            const found = spec && boq.dong.find((l) => l.code === spec.maHieu && l.description.includes(spec.chua));
+            if (!found) throw new Error(`Không tìm thấy dòng BOQ "${key}" của bộ giả lập trong hợp đồng.`);
+            return found.lineKey;
+          };
+          await loadContractChanges(api, adminToken, { contractId, editorToken, approverToken, lineKeyOf }, chainData.thayDoi);
+          console.log('Đã nạp thêm thay đổi hợp đồng giả lập: 1 phát sinh và 1 gia hạn chờ chấp thuận, 1 điều chỉnh giá đã chấp thuận, 1 mốc trung gian.');
+        } else if (chainData.thayDoi) {
+          console.log('Hợp đồng giả lập đã có thay đổi hợp đồng; bỏ qua phần này.');
+        }
       } else {
         const chain = await loadChainData(api, adminToken, result, data, chainData, { suffix: '', password });
         chainAccounts = chain.taiKhoan;

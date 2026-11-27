@@ -24,7 +24,9 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { diaryConfirmDays, reminderThresholds } from '../reminders/reminders.controller.js';
 import { reminderLevel } from '../reminders/reminders.js';
 import { normComparison } from '../stock/norm-queries.js';
-import { outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
+import { AWAITING_DECISION_STATUSES } from '../changes/changes-calc.js';
+import { milestoneRows } from '../changes/milestone-queries.js';
+import { changeOverview, outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
 
 interface Settings {
   at: Date;
@@ -53,6 +55,7 @@ export class OverviewController {
       ghiChu: [
         'Số của 368 chỉ tính phần việc của 368 trong liên danh, không cộng phần của thành viên khác.',
         'Số để trống là số bạn không được xem ở dự án đó; tổng toàn công ty chỉ cộng các dự án bạn xem được số ấy.',
+        'Phát sinh, gia hạn chờ chấp thuận là số ĐỀ NGHỊ của các thay đổi đã trình mà chưa có quyết định, tính cả hợp đồng nhận thầu (chưa tách phần 368 trong liên danh); chưa được chấp thuận thì chưa đưa vào thanh toán.',
       ],
     };
   }
@@ -66,7 +69,8 @@ export class OverviewController {
       giaTriHopDong368: 0n,
       daNghiemThu368: seesCash ? 0n : null, daXuatHoaDon368: seesCash ? 0n : null, daThu368: seesCash ? 0n : null, conPhaiThu368: seesCash ? 0n : null, phaiThuQuaHan368: seesCash ? 0n : null,
       conPhaiTra: seesCash ? 0n : null, phaiTraQuaHan: seesCash ? 0n : null,
-      tamUngNhanChuaThuHoi368: 0n, tamUngGiaoChuaThuHoi: 0n,
+      tamUngNhanChuaThuHoi368: 0n, tamUngGiaoChuaThuHoi: 0n, phatSinhChoChapThuan: 0n,
+      soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0,
       baoLanhSapHetHan: 0, baoLanhQuaHan: 0, nhatKyChoXacNhan: 0, nhatKyQuaHanXacNhan: 0,
       vuotDinhMucCanhBao: seesStock ? 0 : null, vuotDinhMucCanDuyet: seesStock ? 0 : null,
     };
@@ -134,6 +138,14 @@ export class OverviewController {
         row.vuotDinhMucCanDuyet! += rows.filter((r) => r.level === 2).length;
       }
     }
+    // M11-7 (docs/47 mục 10): phát sinh, gia hạn đã trình chưa có quyết định của các hợp đồng NHẬN THẦU (368 đề nghị bên giao thầu) —
+    // cùng định nghĩa với ô số liệu của sổ thay đổi, nên bấm từ tổng quan ra sổ thay đổi thấy đúng số đó. Giá trị của hợp đồng nhận
+    // thầu không bị che. Mốc quá hạn: mọi mốc của dự án chưa đạt mà đã qua ngày hiện hành (như dòng nhắc MOC_HOP_DONG).
+    const mainIds = contracts.filter((c) => c.direction === 'NHAN_THAU').map((c) => c.id);
+    const waitingChanges = mainIds.length
+      ? await scoped.contractChange.findMany({ where: { projectId, contractId: { in: mainIds }, kind: { in: ['PHAT_SINH', 'GIA_HAN'] }, status: { in: [...AWAITING_DECISION_STATUSES] } }, select: { kind: true, proposedAmount: true, proposedDays: true } })
+      : [];
+    Object.assign(row, changeOverview(waitingChanges, await milestoneRows(scoped, { projectId: { in: [projectId] } }, s.at)));
     return { ...row, coLienDanh: hasJv, soHopDongGiaoThauBiChe: hiddenSubcontracts };
   }
 }

@@ -148,6 +148,38 @@ describe.skipIf(!hasDatabase)('TQ-2: nghiệm thu toàn chuỗi trên dữ liệ
     expect(trace.dong[0].nguon[0]).toMatchObject({ loai: 'PHIEU_NHAP', phieuNhap: { id: chain.phieuNhapId }, donMua: { id: chain.donMuaId }, deXuat: { id: chain.deXuatId } });
   });
 
+  it('M11-7 (docs/47 mục 10; TC-PL-018, PL-27): thay đổi hợp đồng của bộ giả lập — phát sinh và gia hạn đã gửi, chờ chấp thuận, chưa được thanh toán và chưa đổi ngày mốc; điều chỉnh giá đã chấp thuận; số ở tổng quan bằng số của sổ thay đổi', async () => {
+    const detail = (id: string) => get('PHONG_HOP_DONG', `/thay-doi/${id}`);
+    const [variation, extension, price] = await Promise.all([chain.thayDoi.phatSinhId, chain.thayDoi.giaHanId, chain.thayDoi.dieuChinhGiaId].map(detail));
+    expect(variation).toMatchObject({ loai: 'PHAT_SINH', trangThai: 'DA_GUI', giaTriDeNghi: '44975000', giaTriChapThuan: null, duocThanhToan: false, quaHanThongBao: false });
+    expect(variation.dong).toMatchObject([{ dongBoqKey: chain.dongBoq.DAP_D1, khoiLuong: '350.0000', unitPrice: '128500', canCuDonGia: 'DON_GIA_HOP_DONG', amount: '44975000' }]);
+    expect(variation.capDuyet).toMatchObject([{ cap: 1, vaiTro: 'GIAM_DOC_DU_AN', daDuyet: true }]); // dưới hạn mức: chỉ một cấp
+    // Gia hạn: hạn thông báo 25/9 + 28 ngày đã qua mà chưa ghi đã thông báo → nhãn quá hạn (PL-30, chỉ cảnh báo); chưa gắn căn cứ → cảnh báo PL-27.
+    expect(extension).toMatchObject({ loai: 'GIA_HAN', trangThai: 'DA_GUI', soNgayDeNghi: 12, soNgayChapThuan: null, hanThongBao: '2026-10-23T00:00:00.000Z', quaHanThongBao: true });
+    expect(extension.kiemTraPhapLy.map((k: { maQuyTac: string; ketQua: string }) => [k.maQuyTac, k.ketQua])).toContainEqual(['PL-27-CAN-CU-GIA-HAN', 'CANH_BAO']);
+    expect([...variation.kiemTraPhapLy, ...extension.kiemTraPhapLy, ...price.kiemTraPhapLy].every((k: { ketQua: string }) => k.ketQua !== 'CHAN')).toBe(true);
+    expect(price).toMatchObject({ loai: 'DIEU_CHINH_GIA', trangThai: 'CHAP_THUAN', giaTriDeNghi: '18500000', giaTriChapThuan: '18500000', duocThanhToan: true });
+    // TC-PL-018: chỉ thay đổi đã chấp thuận mới nằm trong danh sách được thanh toán.
+    const payable = (await get('PHONG_HOP_DONG', `/hop-dong/${m1.hopDongNhanThauId}/thay-doi/duoc-thanh-toan`)) as { id: string }[];
+    expect(payable.map((c) => c.id)).toEqual([chain.thayDoi.dieuChinhGiaId]);
+    // PL-27: gia hạn chưa được chấp thuận thì ngày hiện hành của mốc chưa đổi; mốc đã qua ngày nên đang chậm.
+    const board = await get('CHI_HUY_TRUONG', `/hop-dong/${m1.hopDongNhanThauId}/moc`);
+    const mid = board.moc.find((m: { id: string }) => m.id === chain.thayDoi.mocId);
+    expect(mid).toMatchObject({ ma: 'TG-01', ngayGoc: '2026-10-31T00:00:00.000Z', ngayHienHanh: '2026-10-31T00:00:00.000Z', soNgayDaGiaHan: 0, daDat: false, giaHan: [] });
+    expect(mid.soNgayCham).toBeGreaterThan(0);
+    expect(board).toMatchObject({ soNgayThongBao: 28 });
+    expect(board.moc.filter((m: { daDat: boolean; soNgayCham: number }) => !m.daDat && m.soNgayCham > 0)).toHaveLength(1); // mốc hoàn thành hợp đồng (540 ngày) chưa đến hạn
+    // Số của tổng quan lấy đúng từ sổ thay đổi: cùng các thay đổi, cùng giá trị đề nghị.
+    const register = (await get('BAN_GIAM_DOC', `/du-an/${m1.duAnId}/thay-doi`)) as { loai: string; trangThai: string; giaTriDeNghi: string; soNgayDeNghi: number }[];
+    const waiting = register.filter((c) => ['CHO_DUYET', 'DA_DUYET', 'DA_GUI'].includes(c.trangThai));
+    const row = ((await get('BAN_GIAM_DOC', '/tong-quan')).duAn as Record<string, unknown>[]).find((r) => r.duAnId === m1.duAnId)!;
+    expect(row.phatSinhChoChapThuan).toBe(waiting.filter((c) => c.loai === 'PHAT_SINH').reduce((sum, c) => sum + BigInt(c.giaTriDeNghi), 0n).toString());
+    expect(row.soNgayGiaHanChoChapThuan).toBe(waiting.filter((c) => c.loai === 'GIA_HAN').reduce((sum, c) => sum + c.soNgayDeNghi, 0));
+    // Các kỳ thanh toán đã lập không đổi vì thay đổi: kỳ 2 vẫn chưa có khoản nào theo thay đổi.
+    const p2 = await get('PHONG_HOP_DONG', `/thanh-toan/ky/${chain.kyThanhToanIds[1]}`);
+    expect(p2.tongHop).toMatchObject({ giaTriDeNghi: '462227625', phatSinhDaDuyet: '0', dieuChinhGia: '0' });
+  });
+
   it('tổng quan lãnh đạo cộng đúng cả chuỗi cho dự án giả lập: chỉ phần của 368; chỉ huy trưởng không thấy số dòng tiền', async () => {
     const rowOf = async (role: string) => ((await get(role, '/tong-quan')).duAn as Record<string, unknown>[]).find((r) => r.duAnId === m1.duAnId)!;
     const expected = {
@@ -159,11 +191,13 @@ describe.skipIf(!hasDatabase)('TQ-2: nghiệm thu toàn chuỗi trên dữ liệ
       phaiThuQuaHan368: '130787625', // hạn thanh toán của cả hai kỳ đều đã qua
       tamUngNhanChuaThuHoi368: '5979440000', // 40% của 14.948.600.000
       baoLanhSapHetHan: 1, baoLanhQuaHan: 0, nhatKyChoXacNhan: 2, vuotDinhMucCanhBao: 1, vuotDinhMucCanDuyet: 0, coLienDanh: true,
+      // M11-7: 350 m3 đắp bù × 128.500 chờ chấp thuận; một gia hạn 12 ngày chờ chấp thuận; mốc thông xe kỹ thuật 31/10/2026 chưa đạt.
+      phatSinhChoChapThuan: '44975000', soPhatSinhChoChapThuan: 1, giaHanChoChapThuan: 1, soNgayGiaHanChoChapThuan: 12, mocQuaHan: 1,
     };
     expect(await rowOf('GIAM_DOC_DU_AN')).toMatchObject(expected);
     expect(await rowOf('BAN_GIAM_DOC')).toMatchObject(expected);
     const debt = await get('GIAM_DOC_DU_AN', `/du-an/${m1.duAnId}/cong-no?ngay=${today}`);
     expect(debt.phaiThu).toMatchObject({ conLai368: expected.conPhaiThu368, quaHan368: expected.phaiThuQuaHan368 });
-    expect(await rowOf('CHI_HUY_TRUONG')).toMatchObject({ giaTriHopDong368: '40000000000', daNghiemThu368: null, daThu368: null, conPhaiThu368: null, phaiThuQuaHan368: null, tamUngGiaoChuaThuHoi: null, nhatKyChoXacNhan: 2, vuotDinhMucCanhBao: 1 });
+    expect(await rowOf('CHI_HUY_TRUONG')).toMatchObject({ giaTriHopDong368: '40000000000', daNghiemThu368: null, daThu368: null, conPhaiThu368: null, phaiThuQuaHan368: null, tamUngGiaoChuaThuHoi: null, nhatKyChoXacNhan: 2, vuotDinhMucCanhBao: 1, phatSinhChoChapThuan: '44975000', giaHanChoChapThuan: 1, mocQuaHan: 1 });
   });
 });

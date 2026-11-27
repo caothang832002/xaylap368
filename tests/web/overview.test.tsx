@@ -12,12 +12,14 @@ import { mockServer } from './helpers';
 const numbers = {
   giaTriHopDong368: '1400000000', daNghiemThu368: '320000000', daXuatHoaDon368: '200000000', daThu368: '150000000', conPhaiThu368: '150000000', phaiThuQuaHan368: '50000000', conPhaiTra: '108000000', phaiTraQuaHan: '0',
   tamUngNhanChuaThuHoi368: '90000000', tamUngGiaoChuaThuHoi: '20000000', baoLanhSapHetHan: 1, baoLanhQuaHan: 0, nhatKyChoXacNhan: 2, nhatKyQuaHanXacNhan: 1, vuotDinhMucCanhBao: 1, vuotDinhMucCanDuyet: 0,
+  phatSinhChoChapThuan: '0', soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0,
 };
 const P1: OverviewProject = { duAnId: 'p1', ma: 'DA-GL-01', ten: 'Cầu vượt sông giả lập', coLienDanh: true, soHopDongGiaoThauBiChe: 0, ...numbers };
 const P2: OverviewProject = {
   duAnId: 'p2', ma: 'DA-GL-02', ten: 'Đường nối khu công nghiệp giả lập', coLienDanh: false, soHopDongGiaoThauBiChe: 1,
   giaTriHopDong368: '500000000', daNghiemThu368: null, daXuatHoaDon368: null, daThu368: null, conPhaiThu368: null, phaiThuQuaHan368: null, conPhaiTra: null, phaiTraQuaHan: null, tamUngNhanChuaThuHoi368: '0', tamUngGiaoChuaThuHoi: null,
   baoLanhSapHetHan: 0, baoLanhQuaHan: 0, nhatKyChoXacNhan: 0, nhatKyQuaHanXacNhan: 0, vuotDinhMucCanhBao: null, vuotDinhMucCanDuyet: null,
+  phatSinhChoChapThuan: '0', soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0,
 };
 const OVERVIEW: Overview = {
   ngay: '2026-11-27T00:00:00.000Z', mocNhacBaoLanhNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 3, duAn: [P1, P2],
@@ -138,3 +140,50 @@ describe('TQ-1: màn hình tổng quan', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Máy chủ gặp lỗi giả lập.'));
   });
 });
+
+describe('M11-7: thay đổi hợp đồng trên tổng quan (docs/47 mục 10)', () => {
+  const kpi = (name: string) => screen.getByText(name, { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu') as HTMLElement;
+
+  it('ba số mới có đường dẫn tới danh sách gốc: phát sinh, gia hạn chờ chấp thuận mở sổ thay đổi của dự án; mốc quá hạn mở trung tâm nhắc hạn; dự án có mốc quá hạn là dự án cần chú ý', () => {
+    expect((['phatSinhChoChapThuan', 'soPhatSinhChoChapThuan', 'giaHanChoChapThuan', 'soNgayGiaHanChoChapThuan'] as OverviewKey[]).map((k) => sourcePath(k, 'p1'))).toEqual(Array(4).fill('du-an/p1/thay-doi'));
+    expect(sourcePath('mocQuaHan', 'p1')).toBe('nhac-han');
+    expect(parseRoute('#/du-an/p1/thay-doi')).toMatchObject({ page: 'thay-doi-du-an', id: 'p1' });
+    expect(parseRoute('#/nhac-han')).toEqual({ page: 'nhac-han' });
+    const quiet = { ...numbers, phaiThuQuaHan368: '0', nhatKyQuaHanXacNhan: 0, mocQuaHan: 0 };
+    expect(needsAttention(quiet)).toBe(false);
+    expect(needsAttention({ ...quiet, mocQuaHan: 1 })).toBe(true);
+    // Phát sinh, gia hạn đang chờ bên giao thầu trả lời chưa phải việc "quá hạn": không tô màu dự án chỉ vì thế.
+    expect(needsAttention({ ...quiet, soPhatSinhChoChapThuan: 3, giaHanChoChapThuan: 2 })).toBe(false);
+  });
+
+  it('TC-PL-018, PL-27: ba ô số liệu và ba cột theo dự án hiện đúng số máy chủ trả; ghi rõ phát sinh chờ chấp thuận là giá trị đề nghị, chưa được thanh toán; gia hạn chưa chấp thuận thì ngày mốc chưa đổi', async () => {
+    // Số tổng cố ý khác tổng các dòng: màn hình không tự cộng.
+    const busy = { ...P1, phatSinhChoChapThuan: '44975000', soPhatSinhChoChapThuan: 1, giaHanChoChapThuan: 1, soNgayGiaHanChoChapThuan: 12, mocQuaHan: 1 };
+    mockServer({ '/api/tong-quan': { ...OVERVIEW, duAn: [busy, P2], tong: { ...OVERVIEW.tong, phatSinhChoChapThuan: '44975007', soPhatSinhChoChapThuan: 4, giaHanChoChapThuan: 3, soNgayGiaHanChoChapThuan: 31, mocQuaHan: 2 } } });
+    render(<OverviewPage />);
+    await screen.findByText('Phát sinh chờ chấp thuận', { selector: '.ui-so-lieu-nhan' });
+    expect(kpi('Phát sinh chờ chấp thuận')).toHaveTextContent('44.975.007 đ');
+    expect(kpi('Phát sinh chờ chấp thuận')).toHaveTextContent('4 thay đổi đã trình, chưa có quyết định · giá trị đề nghị, chưa được thanh toán');
+    expect(kpi('Gia hạn chờ chấp thuận')).toHaveTextContent('3tổng 31 ngày đề nghị · chưa chấp thuận thì ngày mốc chưa đổi');
+    expect(kpi('Mốc hợp đồng quá hạn')).toHaveTextContent('2');
+    expect(kpi('Mốc hợp đồng quá hạn')).toHaveClass('ui-so-lieu-loi');
+    expect(within(kpi('Mốc hợp đồng quá hạn')).getByRole('link', { name: 'mở trung tâm nhắc hạn' })).toHaveAttribute('href', '#/nhac-han');
+    const table = screen.getByRole('table', { name: 'Việc cần theo dõi theo từng dự án' });
+    const first = within(table).getAllByRole('row')[1];
+    expect(within(first).getByRole('link', { name: '44.975.000' })).toHaveAttribute('href', '#/du-an/p1/thay-doi');
+    const links = within(first).getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(links).toContain('#/nhac-han');
+    // Dự án không có thay đổi nào: hiện 0, không có đường dẫn.
+    const second = within(table).getAllByRole('row')[2];
+    expect(within(second).queryByRole('link', { name: '0' })).toBeNull();
+  });
+
+  it('không có phát sinh, gia hạn chờ và mốc quá hạn: ba ô ở màu bình thường', async () => {
+    mockServer({ '/api/tong-quan': { ...OVERVIEW, tong: { ...OVERVIEW.tong, phatSinhChoChapThuan: '0', soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0 } } });
+    render(<OverviewPage />);
+    await screen.findByText('Mốc hợp đồng quá hạn', { selector: '.ui-so-lieu-nhan' });
+    for (const name of ['Phát sinh chờ chấp thuận', 'Gia hạn chờ chấp thuận', 'Mốc hợp đồng quá hạn']) expect(kpi(name)).toHaveClass('ui-so-lieu-dat');
+    expect(kpi('Phát sinh chờ chấp thuận')).toHaveTextContent('0 đ');
+  });
+});
+

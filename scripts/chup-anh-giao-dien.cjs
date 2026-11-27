@@ -422,16 +422,17 @@ const suppliedReport = {
 const purchasingConfig = { bacDuyet: [{ denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] }, { denGiaTri: null, vaiTro: ['BAN_GIAM_DOC'] }], dungSaiNhanVuotPhanVan: 0, nguongLechGiaPhanVan: 1000, dungSaiHoaDonSoLuongPhanVan: 0, dungSaiHoaDonGiaPhanVan: 0 };
 
 // ---- TQ-1: dữ liệu giả cho màn hình tổng quan lãnh đạo (mọi tên, số đều là giả).
-const overviewRow = (duAnId, ma, ten, v) => ({ duAnId, ma, ten, coLienDanh: false, soHopDongGiaoThauBiChe: 0, conPhaiTra: '0', phaiTraQuaHan: '0', tamUngGiaoChuaThuHoi: '0', baoLanhQuaHan: 0, nhatKyQuaHanXacNhan: 0, vuotDinhMucCanhBao: 0, vuotDinhMucCanDuyet: 0, ...v });
+const overviewRow = (duAnId, ma, ten, v) => ({ duAnId, ma, ten, coLienDanh: false, soHopDongGiaoThauBiChe: 0, phatSinhChoChapThuan: '0', soPhatSinhChoChapThuan: 0, giaHanChoChapThuan: 0, soNgayGiaHanChoChapThuan: 0, mocQuaHan: 0, conPhaiTra: '0', phaiTraQuaHan: '0', tamUngGiaoChuaThuHoi: '0', baoLanhQuaHan: 0, nhatKyQuaHanXacNhan: 0, vuotDinhMucCanhBao: 0, vuotDinhMucCanDuyet: 0, ...v });
 const overviewData = {
   ngay: '2026-11-27', mocNhacBaoLanhNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 3,
   duAn: [
-    overviewRow('p1', 'DA-GL-01', 'Cầu vượt sông giả lập — gói XL-02', { coLienDanh: true, giaTriHopDong368: '40000000000', daNghiemThu368: '12480000000', daXuatHoaDon368: '11220000000', daThu368: '9350000000', conPhaiThu368: '1870000000', phaiThuQuaHan368: '172856000', conPhaiTra: '318665600', phaiTraQuaHan: '0', tamUngNhanChuaThuHoi368: '849160000', tamUngGiaoChuaThuHoi: '120000000', baoLanhSapHetHan: 1, nhatKyChoXacNhan: 3, nhatKyQuaHanXacNhan: 1, vuotDinhMucCanhBao: 1, vuotDinhMucCanDuyet: 1 }),
+    overviewRow('p1', 'DA-GL-01', 'Cầu vượt sông giả lập — gói XL-02', { coLienDanh: true, phatSinhChoChapThuan: '1250000000', soPhatSinhChoChapThuan: 1, giaHanChoChapThuan: 1, soNgayGiaHanChoChapThuan: 20, mocQuaHan: 1, giaTriHopDong368: '40000000000', daNghiemThu368: '12480000000', daXuatHoaDon368: '11220000000', daThu368: '9350000000', conPhaiThu368: '1870000000', phaiThuQuaHan368: '172856000', conPhaiTra: '318665600', phaiTraQuaHan: '0', tamUngNhanChuaThuHoi368: '849160000', tamUngGiaoChuaThuHoi: '120000000', baoLanhSapHetHan: 1, nhatKyChoXacNhan: 3, nhatKyQuaHanXacNhan: 1, vuotDinhMucCanhBao: 1, vuotDinhMucCanDuyet: 1 }),
     overviewRow('p2', 'DA-GL-02', 'Đường nối khu công nghiệp giả lập', { giaTriHopDong368: '18500000000', daNghiemThu368: '4625000000', daXuatHoaDon368: '4625000000', daThu368: '4625000000', conPhaiThu368: '0', phaiThuQuaHan368: '0', tamUngNhanChuaThuHoi368: '0', baoLanhSapHetHan: 0, nhatKyChoXacNhan: 1 }),
     overviewRow('p3', 'DA-GL-03', 'Nâng cấp tuyến đường tỉnh giả lập, đoạn Km12–Km31', { giaTriHopDong368: '62300000000', daNghiemThu368: '8100000000', daXuatHoaDon368: '6480000000', daThu368: '5200000000', conPhaiThu368: '1280000000', phaiThuQuaHan368: '0', tamUngNhanChuaThuHoi368: '6230000000', baoLanhSapHetHan: 2, nhatKyChoXacNhan: 0 }),
   ],
   tong: {
     giaTriHopDong368: '120800000000', daNghiemThu368: '25205000000', daXuatHoaDon368: '22325000000', daThu368: '19175000000', conPhaiThu368: '3150000000', phaiThuQuaHan368: '172856000', conPhaiTra: '318665600', phaiTraQuaHan: '0',
+    phatSinhChoChapThuan: '1250000000', soPhatSinhChoChapThuan: 1, giaHanChoChapThuan: 1, soNgayGiaHanChoChapThuan: 20, mocQuaHan: 1,
     tamUngNhanChuaThuHoi368: '7079160000', tamUngGiaoChuaThuHoi: '120000000', baoLanhSapHetHan: 3, baoLanhQuaHan: 0, nhatKyChoXacNhan: 4, nhatKyQuaHanXacNhan: 1, vuotDinhMucCanhBao: 1, vuotDinhMucCanDuyet: 1, soDuAnKhongCong: {},
   },
   ghiChu: ['Số của 368 chỉ tính phần việc của 368 trong liên danh, không cộng phần của thành viên khác.', 'Số để trống là số bạn không được xem ở dự án đó; tổng toàn công ty chỉ cộng các dự án bạn xem được số ấy.'],

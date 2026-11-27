@@ -1,9 +1,11 @@
 // TQ-1 (docs/46, mục "Tổng quan lãnh đạo"): một màn hình cho ban giám đốc — giá trị hợp đồng phần 368, đã nghiệm thu, đã xuất hóa
 // đơn, đã thu, công nợ quá hạn, tạm ứng chưa thu hồi, bảo lãnh sắp hết hạn, cảnh báo vượt định mức, nhật ký chưa xác nhận; theo
 // toàn công ty và từng dự án. Bấm vào số nào của một dự án thì ra danh sách gốc của số đó.
+// M11-7 (docs/47 mục 10; TC-PL-018, PL-27): thêm phát sinh chờ chấp thuận, gia hạn chờ chấp thuận, mốc hợp đồng quá hạn. Phát sinh chờ
+// chấp thuận là số ĐỀ NGHỊ, chưa được thanh toán; phần mềm không dự đoán kết quả, không tính phạt chậm tiến độ.
 // Giao diện KHÔNG tự tính: mọi số, kể cả số toàn công ty, là số máy chủ trả về. Số người xem không được xem hiện "không được xem".
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
-import { Banknote, BookOpenCheck, ClipboardCheck, FileText, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
+import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, FileText, Flag, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
@@ -57,6 +59,9 @@ function OverviewView({ o }: { o: Overview }) {
     { key: 'dm-can-duyet', header: 'Vượt định mức — cần duyệt', numeric: true, render: (p) => <Cell p={p} k="vuotDinhMucCanDuyet" strong /> },
     { key: 'nk-cho', header: 'Nhật ký chờ xác nhận', numeric: true, render: (p) => <Cell p={p} k="nhatKyChoXacNhan" /> },
     { key: 'nk-qua', header: 'Nhật ký quá hạn xác nhận', numeric: true, render: (p) => <Cell p={p} k="nhatKyQuaHanXacNhan" strong /> },
+    { key: 'ps-cho', header: 'Phát sinh chờ chấp thuận (đồng)', numeric: true, render: (p) => <Cell p={p} k="phatSinhChoChapThuan" /> },
+    { key: 'gh-cho', header: 'Gia hạn chờ chấp thuận', numeric: true, render: (p) => <Cell p={p} k="giaHanChoChapThuan" /> },
+    { key: 'moc-qua', header: 'Mốc hợp đồng quá hạn', numeric: true, render: (p) => <Cell p={p} k="mocQuaHan" strong /> },
   ];
   return (
     <>
@@ -85,6 +90,19 @@ function OverviewView({ o }: { o: Overview }) {
             icon={<ShieldAlert />}
           />
           <Kpi label="Xuất vật tư vượt định mức" value={t.vuotDinhMucCanhBao + t.vuotDinhMucCanDuyet} tone={t.vuotDinhMucCanDuyet > 0 ? 'loi' : t.vuotDinhMucCanhBao > 0 ? 'cho' : 'dat'} note={note('vuotDinhMucCanDuyet', `trong đó ${t.vuotDinhMucCanDuyet} vượt ngưỡng cần duyệt`)} icon={<Scale />} />
+          <Kpi label="Phát sinh chờ chấp thuận" value={dong(t.phatSinhChoChapThuan)} tone={t.soPhatSinhChoChapThuan > 0 ? 'cho' : 'dat'} note={`${t.soPhatSinhChoChapThuan} thay đổi đã trình, chưa có quyết định · giá trị đề nghị, chưa được thanh toán`} icon={<FilePlus2 />} />
+          <Kpi label="Gia hạn chờ chấp thuận" value={t.giaHanChoChapThuan} tone={t.giaHanChoChapThuan > 0 ? 'cho' : 'dat'} note={`tổng ${t.soNgayGiaHanChoChapThuan} ngày đề nghị · chưa chấp thuận thì ngày mốc chưa đổi`} icon={<CalendarClock />} />
+          <Kpi
+            label="Mốc hợp đồng quá hạn"
+            value={t.mocQuaHan}
+            tone={t.mocQuaHan > 0 ? 'loi' : 'dat'}
+            note={
+              <>
+                chưa đạt, đã qua ngày hiện hành · <a href={href('nhac-han')}>mở trung tâm nhắc hạn</a>
+              </>
+            }
+            icon={<Flag />}
+          />
           <Kpi label="Nhật ký chưa xác nhận" value={t.nhatKyChoXacNhan} tone={t.nhatKyQuaHanXacNhan > 0 ? 'cho' : 'dat'} note={`trong đó ${t.nhatKyQuaHanXacNhan} đã gửi quá ${o.nhatKyChoXacNhanNgay} ngày`} icon={<BookOpenCheck />} />
         </KpiRow>
       </Card>
