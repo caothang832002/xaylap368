@@ -28,6 +28,8 @@ export type Route =
   | { page: 'lap-thay-doi'; id: string; presetKind: string | null; presetId: string | null }
   | { page: 'thay-doi'; id: string; tab: ChangeTab }
   | { page: 'moc'; id: string }
+  | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null }
+  | { page: 'nhap-tien-do'; id: string }
   | { page: 'dong-tien-du-an'; id: string; tab: CashflowTab; contractId: string | null }
   | { page: 'kho-du-an'; id: string; tab: StockTab; itemId: string | null }
   | { page: 'phieu-kho'; id: string }
@@ -65,6 +67,13 @@ export function parseRoute(hash: string): Route {
   // M11-6: từ dòng nhắc loại mốc hợp đồng — tra hợp đồng của mốc rồi chuyển sang thẻ Mốc.
   if (parts[0] === 'moc' && parts[1]) return { page: 'moc', id: parts[1] };
   if (parts[0] === 'thay-doi' && parts[1]) return { page: 'thay-doi', id: parts[1], tab: isChangeTab(parts[2]) ? parts[2] : 'noi-dung' };
+  // M12-4: tiến độ của dự án — du-an/<dự án>/tien-do[/<bản tiến độ>][/viec/<công việc>]; từ dòng nhắc hạn chỉ có mã công việc:
+  // du-an/<dự án>/tien-do/viec/<công việc> (trang tự dò bản tiến độ). Nhập tệp vào một bản tiến độ: tien-do/<bản tiến độ>/nhap-tep.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'tien-do') {
+    if (parts[3] === 'viec') return { page: 'tien-do-du-an', id: parts[1], scheduleId: null, taskId: parts[4] ?? null };
+    return { page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3] ?? null, taskId: parts[4] === 'viec' && parts[5] ? parts[5] : null };
+  }
+  if (parts[0] === 'tien-do' && parts[1] && parts[2] === 'nhap-tep') return { page: 'nhap-tien-do', id: parts[1] };
   // M5-3: dòng tiền theo dự án — thẻ (ba mốc, hóa đơn, thu chi, công nợ, liên danh, dự báo) rồi tới hợp đồng đang chọn.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'dong-tien') return { page: 'dong-tien-du-an', id: parts[1], tab: isCashflowTab(parts[3]) ? parts[3] : 'tong-hop', contractId: parts[4] ?? null };
   // M9-5: vật tư – kho theo dự án — thẻ (tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ) rồi tới mục

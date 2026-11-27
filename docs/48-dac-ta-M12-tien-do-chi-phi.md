@@ -195,3 +195,24 @@ Phiên tự động quyết, cần 368 xác nhận:
 9. Đổi ngưỡng chậm (10, 20 điểm %) ở cấu hình `tienDo` thì mức đổi theo (kiểm ở bài hàm thuần; bài qua API dùng ngưỡng mặc định để không đụng cấu hình chung khi các bài chạy song song).
 
 Chưa có: lưu kết quả theo ngày để vẽ xu hướng; trang nguồn khi bấm dòng nhắc `TIEN_DO` (M12-4); lựa chọn bình quân theo giá trị BOQ.
+
+## 14. Ghi chú triển khai M12-4 (28/11/2026, luồng A)
+Đã làm: màn hình Tiến độ (mục 6.1–6.3) — `app/web/src/pages/SchedulePage.tsx`, `ScheduleGantt.tsx`, `ScheduleTask.tsx`, `ScheduleImportPage.tsx`, hàm thuần ở `app/web/src/schedule/model.ts`; 26 bài kiểm thử giao diện (`tests/web/schedule.test.tsx`) phủ phần giao diện của bài bắt buộc 2, 3, 5, 6, 7, 8, 12. Mười một ảnh chụp `tien-do-*` trong `docs/anh-giao-dien`; kiểm tra tràn ngang 199 lượt trang ở 1280px và 390px (chạy bằng Chromium thật tại máy làm việc: không trang nào tràn).
+
+- **Đường dẫn giao diện**: `#/du-an/<dự án>/tien-do[/<bản tiến độ>]` (cây và Gantt), `…/tien-do/<bản tiến độ>/viec/<công việc>` (chi tiết công việc), `#/du-an/<dự án>/tien-do/viec/<công việc>` (từ dòng nhắc hạn loại `TIEN_DO` — trang tự dò bản tiến độ, bản đang dùng trước), `#/tien-do/<bản tiến độ>/nhap-tep` (nhập tệp).
+- **Menu**: mục "Tiến độ" ở nhóm Thi công, ngay sau Nghiệm thu; ai xem được dự án thì thấy; tài khoản ngoài chưa thấy (M12-12). Trên điện thoại mở từ nút "Thêm".
+- **Máy chủ**: `GET tien-do/:id/tinh-hinh` trả thêm `tyLePhanVan` cho từng dòng khối lượng (cùng hàm với % của công việc) để màn hình không tự tính. Không có bảng mới, không có quy tắc pháp lý mới.
+- **Thêm vào tập lệnh chụp ảnh**: biến `CHI_CHUP=<biểu thức chính quy>` để chỉ chụp các ảnh có tên khớp khi đang làm một màn hình.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Chi tiết công việc là một trang** (không phải hộp thoại) để bảng dòng khối lượng đủ chỗ trên điện thoại; M12-9 thêm các thẻ khác vào chính trang này.
+2. **Bảng cây**: cột % kế hoạch, % thực tế, chênh lệch đứng trước cột ngày để không phải cuộn ngang mới thấy; dòng chậm tô vàng, chậm nhiều hoặc quá ngày tô đỏ theo đúng mức máy chủ trả.
+3. **Gantt**: ba tỷ lệ Ngày (22 điểm ảnh một ngày), Tuần (7), Tháng (2,4), mặc định Tuần; mở ra tự cuộn tới ngày đang xem. Thanh kế hoạch viền xanh, phần đã làm tô đậm (xong 100% tô xanh lá), thanh baseline xám mảnh bên dưới, mốc hình thoi màu cam, việc găng viền đậm, việc chậm đổi màu vàng hoặc đỏ. Việc tóm tắt vẽ thanh mảnh và không vẽ baseline riêng. Chưa vẽ mũi tên phụ thuộc (phụ thuộc xem ở chi tiết công việc).
+4. **Điện thoại** (dưới 900px, cùng ngưỡng với khung bố cục): chỉ có danh sách cây, mỗi việc một thanh % và một dòng "thực tế · kế hoạch · chênh"; không vẽ Gantt, không có bảng rộng.
+5. **Xem tại ngày** và **so với baseline** là hai ô chọn ở đầu trang; đổi là hỏi lại máy chủ. Câu "Đang so với …" luôn hiện ngay dưới ô số liệu.
+6. **Baseline**: người chụp nhìn thấy dòng "Bạn là người chụp nên không tự duyệt" thay cho nút Duyệt. Ô "căn cứ" chỉ liệt kê thay đổi gia hạn đã được chấp thuận. Chưa có nút sửa, xóa baseline nháp trên màn hình.
+7. **Nhập tệp**: bản xem trước hiện tối đa 300 dòng đầu (khi ghi vẫn ghi cả tệp); ô "xóa các công việc không còn trong tệp" mặc định không đánh dấu; còn lỗi chặn thì nút ghi bị khóa.
+8. **Đổi cách lấy % thực tế** (theo khối lượng ↔ nhập tay) làm được ở chi tiết công việc; ghi % tay chỉ hiện khi việc đang là nhập tay.
+
+Chưa có (đã thêm việc M12-4b vào hàng đợi): thêm, sửa, xóa công việc và phụ thuộc bằng tay trên màn hình; gắn hạng mục, dòng BOQ, mốc hợp đồng trên màn hình (hiện gắn dòng BOQ, hạng mục qua tệp Excel hoặc API); ngày nghỉ riêng của dự án; sửa tên, lưu trữ, xóa bản tiến độ; sửa, xóa baseline nháp. Màn hình cấu hình lịch làm việc và ngưỡng chậm của quản trị thuộc mục 6.5 (M12-7).
+
