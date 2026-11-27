@@ -3,7 +3,7 @@
 // Che giá (docs/45 mục 4): máy chủ không trả đơn giá, giá trị cho thủ kho, chỉ huy trưởng; màn hình chỉ ẩn cột theo cờ `daCheGia`.
 import type { Tone } from '../components/ui';
 import { canDo, type Me } from '../components/common';
-import { parseQuantityInput } from '../diary/model';
+import { parseQuantityInput, quantityToInput } from '../diary/model';
 
 /** Các thẻ của màn hình kho kèm quyền để hiện thẻ (có một trong các quyền là thấy; máy chủ vẫn là nơi quyết định). */
 export const STOCK_TABS = [
@@ -88,6 +88,8 @@ export interface VoucherHeader {
   nguoiLapId: string | null;
   ghiSoLuc: string | null;
   nguoiDuyetVuotDinhMucId: string | null;
+  /** Phiếu gốc của phiếu hoàn, phiếu điều chỉnh (M9-7: cần khi sửa phiếu nháp). */
+  phieuGocId?: string | null;
   soDong?: number;
 }
 
@@ -105,6 +107,11 @@ export interface VoucherLine {
   coDonGia: boolean;
   soLo: string | null;
   mucVuotDinhMuc: number | null;
+  /** M9-7: các mối nối của dòng, gửi lại nguyên khi sửa phiếu nháp. */
+  dongBoqKey?: string | null;
+  dongGocId?: string | null;
+  dongDonMuaId?: string | null;
+  ghiChu?: string | null;
 }
 
 export interface Voucher extends VoucherHeader {
@@ -144,6 +151,7 @@ export interface Requisition extends RequisitionHeader {
   vuotNhuCau: boolean;
   dong: {
     id: string; vatTuId: string; maVatTu: string; tenVatTu: string; donVi: string; soLuong: string; soLuongDuyet: string | null; ngayCan: string | null; ghiChu: string | null;
+    hangMucId?: string | null; dongBoqKey?: string | null;
     daDatMua: string; daNhan: string; conDuocMua: string | null; donMua: { id: string; so: string; trangThai: string }[];
     dinhMuc: { vuot: boolean; noiDung: string } | null;
   }[];
@@ -180,7 +188,7 @@ export interface PurchaseOrderHeader {
 
 export interface PurchaseOrder extends PurchaseOrderHeader {
   bacDuyet: { denGiaTri: string | null; vaiTro: string[] };
-  dong: { id: string; maVatTu: string; tenVatTu: string; donVi: string; soLuong: string; donGia: string; thanhTien: string; daNhan: string; conNhan: string; soDeXuat: string | null; goiYGia: { noiDung: string } | null }[];
+  dong: { id: string; maVatTu: string; tenVatTu: string; donVi: string; soLuong: string; donGia: string; thanhTien: string; daNhan: string; conNhan: string; soDeXuat: string | null; dongDeXuatId?: string; goiYGia: { noiDung: string } | null }[];
   phieuNhap: { id: string; soPhieu: string; trangThai: string; ngay: string }[];
 }
 
@@ -308,7 +316,8 @@ export interface RequisitionForm {
   ngay: string;
   ghiChu: string;
   giaiTrinh: string;
-  dong: { vatTuId: string; soLuong: string; ngayCan: string }[];
+  /** hangMucId, dongBoqKey, ghiChu: chỉ có khi sửa đề xuất đã lưu — giữ nguyên mối nối của dòng. */
+  dong: { vatTuId: string; soLuong: string; ngayCan: string; hangMucId?: string | null; dongBoqKey?: string | null; ghiChu?: string | null }[];
 }
 export const EMPTY_REQUISITION_FORM: RequisitionForm = { ngay: '', ghiChu: '', giaiTrinh: '', dong: [{ vatTuId: '', soLuong: '', ngayCan: '' }] };
 
@@ -317,7 +326,8 @@ export function toRequisitionPayload(form: RequisitionForm) {
   const lines = form.dong.filter((d) => d.vatTuId || d.soLuong.trim() !== '').map((d, i) => {
     if (!d.vatTuId) throw new Error(`Dòng ${i + 1}: cần chọn vật tư.`);
     if (d.ngayCan && d.ngayCan < form.ngay) throw new Error(`Dòng ${i + 1}: ngày cần không được trước ngày đề xuất.`);
-    return { vatTuId: d.vatTuId, soLuong: requiredQuantity(d.soLuong, `Số lượng dòng ${i + 1}`), ngayCan: d.ngayCan || null };
+    const kept = { ...(d.hangMucId ? { hangMucId: d.hangMucId } : {}), ...(d.dongBoqKey ? { dongBoqKey: d.dongBoqKey } : {}), ...(d.ghiChu ? { ghiChu: d.ghiChu } : {}) };
+    return { vatTuId: d.vatTuId, soLuong: requiredQuantity(d.soLuong, `Số lượng dòng ${i + 1}`), ngayCan: d.ngayCan || null, ...kept };
   });
   if (lines.length === 0) throw new Error('Đề xuất phải có ít nhất một dòng vật tư.');
   return { ngay: form.ngay, ghiChu: form.ghiChu.trim() || null, giaiTrinh: form.giaiTrinh.trim() || null, dong: lines };
@@ -529,4 +539,280 @@ export function toReturnPayload(source: Pick<Voucher, 'id' | 'dong'>, date: stri
   const lines = source.dong.filter((d) => (quantities[d.id] ?? '').trim() !== '').map((d) => ({ dongGocId: d.id, soLuong: requiredQuantity(quantities[d.id], `Số lượng hoàn ${d.tenVatTu}`) }));
   if (lines.length === 0) throw new Error('Cần ghi số lượng hoàn cho ít nhất một dòng.');
   return { loai: 'PHIEU_HOAN', ngay: date, phieuGocId: source.id, dong: lines };
+}
+
+// ---------------------------------------------------------------- M9-7: sửa nháp, nhập không theo đơn mua, ghi giá, duyệt từng dòng,
+// định mức, sổ kho, truy vết, vật tư cấp hộ, cấu hình mua hàng. Vẫn theo nguyên tắc: chỉ kiểm dạng nhập rồi gửi đi, máy chủ tính.
+
+const day = (iso: string | null | undefined) => (iso ?? '').slice(0, 10);
+/** Phần vạn → chữ để đưa lại vào ô phần trăm: 1000 → "10", 850 → "8,5", 10500 → "105". */
+export function bpToInput(bp: number | null | undefined): string {
+  if (bp === null || bp === undefined) return '';
+  const frac = String(bp % 100).padStart(2, '0').replace(/0+$/, '');
+  return frac ? `${Math.trunc(bp / 100)},${frac}` : String(Math.trunc(bp / 100));
+}
+
+/** Ô phần trăm (có thể trên 100%, ví dụ ngưỡng 105%) → phần vạn. Ô trống là lỗi. Chỉ thao tác trên chữ số, không qua số thực. */
+export function requiredPercentBp(text: string, fieldName: string, maxBp = 100_000): number {
+  const value = text.trim().replace(/%$/, '').trim();
+  if (value === '') throw new Error(`Cần nhập ${lowerFirst(fieldName)}.`);
+  const match = /^(\d{1,4})(?:[.,](\d{1,2}))?$/.exec(value);
+  const bp = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : -1;
+  if (bp < 0 || bp > maxBp) throw new Error(`${fieldName} phải là số phần trăm từ 0 đến ${bpToInput(maxBp)}, tối đa hai chữ số lẻ.`);
+  return bp;
+}
+
+// ----- Sửa đơn mua nháp
+
+/** Đơn mua đang có → nội dung form sửa (khóa dòng là mã dòng đơn mua). */
+export function orderToEditForm(order: PurchaseOrder): OrderForm {
+  return {
+    nhaCungCapId: order.nhaCungCapId, ngay: day(order.ngay), thueSuat: bpToInput(order.thueSuatPhanVan), ngayGiaoDuKien: day(order.ngayGiaoDuKien), dieuKhoanThanhToan: order.dieuKhoanThanhToan ?? '',
+    dong: Object.fromEntries(order.dong.map((d) => [d.id, { soLuong: quantityToInput(d.soLuong), donGia: d.donGia }])),
+  };
+}
+
+/** Sửa đơn mua nháp: gửi lại toàn bộ đơn. Dòng xóa trống số lượng là bỏ khỏi đơn (phần đó trả về đề xuất). */
+export function toOrderEditPayload(order: PurchaseOrder, form: OrderForm) {
+  if (!form.nhaCungCapId) throw new Error('Cần chọn nhà cung cấp.');
+  if (!form.ngay) throw new Error('Cần nhập ngày đơn mua.');
+  const lines = order.dong
+    .filter((d) => (form.dong[d.id]?.soLuong ?? '').trim() !== '')
+    .map((d) => {
+      if (!d.dongDeXuatId) throw new Error(`Dòng ${d.tenVatTu} không còn nối với đề xuất nào nên không sửa được ở đây.`);
+      return { dongDeXuatId: d.dongDeXuatId, soLuong: requiredQuantity(form.dong[d.id].soLuong, `Số lượng mua ${d.tenVatTu}`), donGia: requiredMoney(form.dong[d.id].donGia ?? '', `Đơn giá ${d.tenVatTu}`) };
+    });
+  if (lines.length === 0) throw new Error('Đơn mua phải còn ít nhất một dòng. Không mua nữa thì hủy đơn.');
+  return {
+    ngay: form.ngay, nhaCungCapId: form.nhaCungCapId, thueSuatPhanVan: optionalRateBp(form.thueSuat, 'Thuế suất GTGT'),
+    dieuKhoanThanhToan: form.dieuKhoanThanhToan.trim() || null, ngayGiaoDuKien: form.ngayGiaoDuKien || null, dong: lines,
+  };
+}
+
+// ----- Sửa phiếu kho nháp
+
+export interface VoucherEditForm {
+  ngay: string;
+  soChungTu: string;
+  lyDo: string;
+  /** Theo mã dòng phiếu. */
+  dong: Record<string, { soLuong: string; soLo: string }>;
+}
+
+/** Số lượng có dấu (phiếu điều chỉnh) → chữ trong ô nhập. */
+const signedToInput = (value: string) => (value.startsWith('-') ? `-${quantityToInput(value.slice(1))}` : quantityToInput(value));
+
+export function voucherToEditForm(v: Voucher): VoucherEditForm {
+  return { ngay: day(v.ngay), soChungTu: v.soChungTu ?? '', lyDo: v.lyDo ?? '', dong: Object.fromEntries(v.dong.map((d) => [d.id, { soLuong: signedToInput(d.soLuong), soLo: d.soLo ?? '' }])) };
+}
+
+/**
+ * Sửa phiếu kho nháp: sửa ngày, số chứng từ, lý do, số lượng và số lô từng dòng; xóa trống số lượng là bỏ dòng. Xuất cho ai, kho
+ * nhận, đơn mua, phiếu gốc giữ nguyên (muốn đổi thì xóa nháp, lập lại). Đơn giá: người được xem giá gửi lại đúng giá đang có
+ * (không sửa giá ở đây); người không được xem giá không gửi — máy chủ tự giữ giá người khác đã ghi.
+ */
+export function toVoucherEditPayload(v: Voucher, form: VoucherEditForm) {
+  if (!form.ngay) throw new Error('Cần nhập ngày phiếu.');
+  if (v.loai === 'DIEU_CHINH' && !form.lyDo.trim()) throw new Error('Phiếu điều chỉnh phải ghi lý do.');
+  const keepPrice = !v.daCheGia && !v.donMuaId && (v.loai === 'PHIEU_NHAP' || v.loai === 'KIEM_KE' || v.loai === 'DIEU_CHINH');
+  const lines = v.dong
+    .filter((d) => (form.dong[d.id]?.soLuong ?? '').trim() !== '')
+    .map((d) => {
+      const text = form.dong[d.id].soLuong.trim();
+      const name = `Số lượng ${d.tenVatTu}`;
+      const negative = v.loai === 'DIEU_CHINH' && text.startsWith('-');
+      const value = parseQuantityInput(negative ? text.slice(1) : text, name);
+      if (value === null) throw new Error(`Cần nhập ${lowerFirst(name)}.`);
+      if (v.loai !== 'KIEM_KE' && /^0+(\.0+)?$/.test(value)) throw new Error(`${name} phải ${v.loai === 'DIEU_CHINH' ? 'khác' : 'lớn hơn'} 0.`);
+      return {
+        id: d.id, vatTuId: d.vatTuId, soLuong: negative ? `-${value}` : value, soLo: (form.dong[d.id].soLo ?? '').trim() || null,
+        ...(d.soLuongChungTu ? { soLuongChungTu: d.soLuongChungTu } : {}), ...(d.dongBoqKey ? { dongBoqKey: d.dongBoqKey } : {}), ...(d.dongGocId ? { dongGocId: d.dongGocId } : {}),
+        ...(d.dongDonMuaId ? { dongDonMuaId: d.dongDonMuaId } : {}), ...(d.ghiChu ? { ghiChu: d.ghiChu } : {}), ...(keepPrice && d.donGia !== null ? { donGia: d.donGia } : {}),
+      };
+    });
+  if (lines.length === 0) throw new Error('Phiếu phải còn ít nhất một dòng. Không cần phiếu nữa thì xóa nháp.');
+  return {
+    ngay: form.ngay, khoNhanId: v.khoNhanId, nhaCungCapId: v.donMuaId ? null : v.nhaCungCapId, donMuaId: v.donMuaId, soChungTu: form.soChungTu.trim() || null, doiTuongXuat: v.doiTuongXuat, hangMucId: v.hangMucId,
+    toDoi: v.toDoi, hopDongThauPhuId: v.hopDongThauPhuId, phieuGocId: v.phieuGocId ?? null, lyDo: form.lyDo.trim() || null, ghiChu: v.ghiChu, dong: lines,
+  };
+}
+
+// ----- Phiếu nhập không theo đơn mua, ghi đơn giá
+
+export interface FreeReceiptForm {
+  ngay: string;
+  nhaCungCapId: string;
+  soChungTu: string;
+  lyDo: string;
+  dong: { vatTuId: string; soLuong: string; soLo: string; donGia: string }[];
+}
+export const EMPTY_FREE_RECEIPT_FORM: FreeReceiptForm = { ngay: '', nhaCungCapId: '', soChungTu: '', lyDo: '', dong: [{ vatTuId: '', soLuong: '', soLo: '', donGia: '' }] };
+
+/**
+ * Phiếu nhập KHÔNG theo đơn mua (hàng chủ đầu tư cấp, hàng nhận lại, tồn đầu kỳ…): phải ghi lý do để người duyệt biết vì sao không
+ * qua đơn mua. Đơn giá chỉ gửi khi người lập được ghi giá (`canPrice`); thủ kho lập không giá, người có quyền ghi giá sau.
+ */
+export function toFreeReceiptPayload(form: FreeReceiptForm, canPrice: boolean) {
+  if (!form.ngay) throw new Error('Cần nhập ngày nhập kho.');
+  if (!form.lyDo.trim()) throw new Error('Nhập kho không theo đơn mua phải ghi lý do (nguồn hàng).');
+  const lines = form.dong.filter((d) => d.vatTuId || d.soLuong.trim() !== '').map((d, i) => {
+    if (!d.vatTuId) throw new Error(`Dòng ${i + 1}: cần chọn vật tư.`);
+    return {
+      vatTuId: d.vatTuId, soLuong: requiredQuantity(d.soLuong, `Số lượng dòng ${i + 1}`), soLo: d.soLo.trim() || null,
+      ...(canPrice && d.donGia.trim() !== '' ? { donGia: requiredMoney(d.donGia, `Đơn giá dòng ${i + 1}`) } : {}),
+    };
+  });
+  if (lines.length === 0) throw new Error('Phiếu nhập phải có ít nhất một dòng vật tư.');
+  return { loai: 'PHIEU_NHAP', ngay: form.ngay, nhaCungCapId: form.nhaCungCapId || null, soChungTu: form.soChungTu.trim() || null, lyDo: form.lyDo.trim(), dong: lines };
+}
+
+/** Phiếu nháp nào ghi đơn giá riêng được: phiếu nhập không theo đơn mua, kiểm kê, điều chỉnh (các phiếu khác tính theo sổ hoặc đơn mua). */
+export function canPriceVoucher(v: Pick<Voucher, 'loai' | 'trangThai' | 'donMuaId'>): boolean {
+  return v.trangThai === 'NHAP' && !v.donMuaId && (v.loai === 'PHIEU_NHAP' || v.loai === 'KIEM_KE' || v.loai === 'DIEU_CHINH');
+}
+
+/** Ghi đơn giá cho các dòng có nhập giá; dòng để trống thì không đụng tới. */
+export function toPricePayload(v: Pick<Voucher, 'dong'>, prices: Record<string, string>) {
+  const lines = v.dong.filter((d) => (prices[d.id] ?? '').trim() !== '').map((d) => ({ id: d.id, donGia: requiredMoney(prices[d.id], `Đơn giá ${d.tenVatTu}`) }));
+  if (lines.length === 0) throw new Error('Cần ghi đơn giá cho ít nhất một dòng.');
+  return { dong: lines };
+}
+
+// ----- Đề xuất: duyệt ít hơn số đề xuất, sửa đề xuất nháp hoặc bị từ chối
+
+/** Duyệt theo số ghi ở từng dòng: để trống là duyệt đủ số đề xuất, 0 là không duyệt dòng đó. Máy chủ kiểm tra không vượt số đề xuất. */
+export function toApprovePayload(r: Pick<Requisition, 'dong'>, quantities: Record<string, string>, note: string) {
+  const lines = r.dong.filter((d) => (quantities[d.id] ?? '').trim() !== '').map((d) => {
+    const value = parseQuantityInput(quantities[d.id], `Số lượng duyệt ${d.tenVatTu}`);
+    return { id: d.id, soLuongDuyet: value ?? '0' };
+  });
+  return { ghiChu: note.trim() || null, ...(lines.length ? { dong: lines } : {}) };
+}
+
+export function requisitionToForm(r: Requisition): RequisitionForm {
+  return {
+    ngay: day(r.ngay), ghiChu: r.ghiChu ?? '', giaiTrinh: r.giaiTrinh ?? '',
+    dong: r.dong.map((d) => ({ vatTuId: d.vatTuId, soLuong: quantityToInput(d.soLuong), ngayCan: day(d.ngayCan), hangMucId: d.hangMucId ?? null, dongBoqKey: d.dongBoqKey ?? null, ghiChu: d.ghiChu })),
+  };
+}
+
+// ----- Định mức
+
+export interface NormList {
+  phienBanId: string;
+  dong: { dongBoqKey: string; ma: string | null; noiDung: string; donVi: string; khoiLuong: string; vatTu: { vatTuId: string; maVatTu: string; tenVatTu: string; donVi: string; dinhMuc: string; cuaPhienBanNay: boolean; nhuCau: string }[] }[];
+}
+export interface NormImportResult {
+  trangTinh: string;
+  soDongDoc: number;
+  soCapDinhMuc: number;
+  loi: string[];
+  daGhi: boolean;
+}
+export interface NormSetting {
+  mucCanhBaoPhanVan: number;
+  mucCanDuyetPhanVan: number;
+  coSo: 'NHAT_KY_XAC_NHAN' | 'KHOI_LUONG_HOP_DONG';
+  laMacDinh: boolean;
+}
+export const NORM_BASIS_LABELS: Record<NormSetting['coSo'], string> = { NHAT_KY_XAC_NHAN: 'Khối lượng nhật ký đã xác nhận', KHOI_LUONG_HOP_DONG: 'Khối lượng hợp đồng' };
+
+/** Định mức hao phí trên một đơn vị khối lượng: số không âm, tối đa 6 chữ số lẻ ("0,35" → "0.35"). Giữ nguyên dạng chữ, không qua số thực. */
+export function requiredNormRate(text: string): string {
+  const value = text.replace(/\s/g, '').replace(',', '.');
+  if (value === '') throw new Error('Cần nhập định mức.');
+  if (!/^\d+(\.\d{1,6})?$/.test(value)) throw new Error('Định mức phải là số không âm, tối đa 6 chữ số lẻ (ví dụ 0,35).');
+  return value;
+}
+
+/** Ghi một định mức (một cặp dòng BOQ – vật tư) cho phiên bản hợp đồng. */
+export function toNormPayload(form: { dongBoqKey: string; vatTuId: string; dinhMuc: string }) {
+  if (!form.dongBoqKey) throw new Error('Cần chọn dòng BOQ.');
+  if (!form.vatTuId) throw new Error('Cần chọn vật tư.');
+  return { nguon: 'Nhập tay trên màn hình', dong: [{ dongBoqKey: form.dongBoqKey, vatTuId: form.vatTuId, dinhMuc: requiredNormRate(form.dinhMuc) }] };
+}
+
+/** Ngưỡng cảnh báo vượt định mức của dự án. Mức cần duyệt không thấp hơn mức cảnh báo. */
+export function toNormSettingPayload(form: { canhBao: string; canDuyet: string; coSo: string }) {
+  const warn = requiredPercentBp(form.canhBao, 'Mức cảnh báo');
+  const approve = requiredPercentBp(form.canDuyet, 'Mức cần duyệt');
+  if (warn < 1 || approve < 1) throw new Error('Ngưỡng phải lớn hơn 0%.');
+  if (approve < warn) throw new Error('Mức cần duyệt không được thấp hơn mức cảnh báo.');
+  if (form.coSo !== 'NHAT_KY_XAC_NHAN' && form.coSo !== 'KHOI_LUONG_HOP_DONG') throw new Error('Cần chọn cơ sở so sánh.');
+  return { mucCanhBaoPhanVan: warn, mucCanDuyetPhanVan: approve, coSo: form.coSo };
+}
+
+// ----- Sổ kho, truy vết, vật tư cấp hộ
+
+export interface LedgerReport {
+  daCheGia: boolean;
+  dong: {
+    thuTu: number; ngay: string; phieuId: string; soPhieu: string; loaiPhieu: VoucherKind | null; phieuCuaKhoKhac: boolean; vatTuId: string; maVatTu: string; tenVatTu: string; donVi: string;
+    soLuong: string; giaTri: string | null; tonSau: string; giaTriTonSau: string | null; giaBinhQuanSau: string | null;
+  }[];
+}
+
+/** Đường dẫn sổ kho theo bộ lọc; ngày "đến" không được trước ngày "từ". */
+export function ledgerPath(warehouseId: string, filter: { vatTuId: string; tu: string; den: string }): string {
+  if (filter.tu && filter.den && filter.den < filter.tu) throw new Error('Ngày "đến" không được trước ngày "từ".');
+  const query = [filter.vatTuId && `vatTuId=${filter.vatTuId}`, filter.tu && `tu=${filter.tu}`, filter.den && `den=${filter.den}`].filter(Boolean).join('&');
+  return `/kho/${warehouseId}/so-kho${query ? `?${query}` : ''}`;
+}
+
+export type TraceSource =
+  | { loai: 'PHIEU_NHAP'; phieuNhap: { id: string; soPhieu: string; ngay: string; soLuong: string; soLo: string | null; soChungTu: string | null; nhaCungCap: string | null }; donMua: { id: string; so: string; ngay: string; nhaCungCap: string | null } | null; deXuat: { id: string; so: string; ngay: string } | null }
+  | { loai: 'DIEU_CHUYEN'; phieuDieuChuyen: { id: string; soPhieu: string; ngay: string; soLuong: string; tuKhoId: string }; nguon: TraceSource[] };
+export interface TraceReport {
+  phieuId: string;
+  soPhieu: string;
+  loai: VoucherKind;
+  phieuXuatGoc: { id: string; soPhieu: string } | null;
+  dong: { dongId: string; vatTuId: string; maVatTu: string; tenVatTu: string; soLuong: string; soLo: string | null; nguon: TraceSource[] }[];
+}
+
+export interface SuppliedReport {
+  phieu: { phieuKhoId: string; soPhieu: string; ngay: string; giaTriXuat: string; giaTriHoan: string; giaTriCapHo: string; kyKhauTru: { id: string; ky: number; trangThai: string; soTien: string } | null; chuaKhauTru: string; chenhLechCanDieuChinh: string }[];
+  tong: { giaTriCapHo: string; daKhauTru: string; chuaKhauTru: string; chenhLechCanDieuChinh: string };
+}
+
+// ----- Cấu hình mua hàng (toàn công ty, chỉ quản trị sửa)
+
+export interface PurchasingConfig {
+  bacDuyet: { denGiaTri: string | null; vaiTro: string[] }[];
+  dungSaiNhanVuotPhanVan: number;
+  nguongLechGiaPhanVan: number;
+  dungSaiHoaDonSoLuongPhanVan: number;
+  dungSaiHoaDonGiaPhanVan: number;
+}
+export interface PurchasingConfigForm {
+  /** `denGiaTri` để trống = bậc cuối, không giới hạn. */
+  bacDuyet: { denGiaTri: string; vaiTro: string[] }[];
+  nhanVuot: string;
+  lechGia: string;
+  hoaDonSoLuong: string;
+  hoaDonGia: string;
+}
+
+export function purchasingConfigToForm(c: PurchasingConfig): PurchasingConfigForm {
+  return {
+    bacDuyet: c.bacDuyet.map((t) => ({ denGiaTri: t.denGiaTri ?? '', vaiTro: [...t.vaiTro] })),
+    nhanVuot: bpToInput(c.dungSaiNhanVuotPhanVan), lechGia: bpToInput(c.nguongLechGiaPhanVan), hoaDonSoLuong: bpToInput(c.dungSaiHoaDonSoLuongPhanVan), hoaDonGia: bpToInput(c.dungSaiHoaDonGiaPhanVan),
+  };
+}
+
+/** Hạn mức duyệt đơn mua và các dung sai. Phải có đúng một bậc cuối không giới hạn; mỗi bậc có ít nhất một vai trò duyệt; hạn mức không trùng. */
+export function toPurchasingConfigPayload(form: PurchasingConfigForm) {
+  const tiers = form.bacDuyet.map((t, i) => {
+    if (t.vaiTro.length === 0) throw new Error(`Bậc duyệt ${i + 1}: cần chọn ít nhất một vai trò duyệt.`);
+    return { denGiaTri: t.denGiaTri.trim() === '' ? null : requiredMoney(t.denGiaTri, `Hạn mức bậc ${i + 1}`, false), vaiTro: t.vaiTro };
+  });
+  if (tiers.filter((t) => t.denGiaTri === null).length !== 1) throw new Error('Phải có đúng một bậc cuối không giới hạn (để trống ô hạn mức), để đơn lớn đến đâu cũng có người duyệt.');
+  if (new Set(tiers.map((t) => t.denGiaTri)).size !== tiers.length) throw new Error('Các hạn mức không được trùng nhau.');
+  return {
+    bacDuyet: tiers,
+    dungSaiNhanVuotPhanVan: requiredPercentBp(form.nhanVuot, 'Dung sai nhận vượt số đặt', 10_000),
+    nguongLechGiaPhanVan: requiredPercentBp(form.lechGia, 'Ngưỡng gợi ý lệch giá'),
+    dungSaiHoaDonSoLuongPhanVan: requiredPercentBp(form.hoaDonSoLuong, 'Dung sai số lượng hóa đơn', 10_000),
+    dungSaiHoaDonGiaPhanVan: requiredPercentBp(form.hoaDonGia, 'Dung sai đơn giá hóa đơn', 10_000),
+  };
 }

@@ -1,4 +1,4 @@
-// M9-5 (docs/45 mục 5): màn hình vật tư – kho của dự án — tồn kho theo công trình; nhập, xuất (dùng được trên điện thoại, chụp
+// M9-5, M9-7 (docs/45 mục 5): màn hình vật tư – kho của dự án — tồn kho theo công trình; nhập, xuất (dùng được trên điện thoại, chụp
 // ảnh phiếu cân); đề xuất vật tư và duyệt; bảng định mức – đã dùng – còn được dùng; đơn mua; đối chiếu ba chiều; công nợ nhà cung cấp.
 // Giao diện KHÔNG tự tính tồn, giá, định mức, công nợ và không tự đối chiếu: mọi số là số máy chủ trả về. Quyền và che giá do máy
 // chủ quyết định (thủ kho, chỉ huy trưởng không nhận được giá: màn hình chỉ ẩn cột theo cờ của máy chủ).
@@ -6,13 +6,14 @@
 import { Boxes, ClipboardList, HandCoins, PackageCheck, ReceiptText, Scale, TriangleAlert, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
-import { ActionButton, Status, useLoad, usePermission, type Me } from '../components/common';
+import { ActionButton, canDo, Status, useLoad, usePermission, type Me } from '../components/common';
 import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextInput, type Column } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatMoney, formatQuantity, formatRateBp } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 import {
+  canPriceVoucher,
   EMPTY_ISSUE_FORM,
   EMPTY_REQUISITION_FORM,
   FLOW_LABELS,
@@ -32,6 +33,7 @@ import {
   type IssueForm,
   type Material,
   type NormComparison,
+  type NormSetting,
   type ProjectStock,
   type PurchaseOrder,
   type PurchaseOrderHeader,
@@ -51,6 +53,7 @@ import {
 } from '../stock/model';
 import { goTo } from './CreateForms';
 import { OrderCreateForm, OtherVoucherFormCard, ReturnFormCard, SupplierInvoiceCreateForm, SupplierPayments } from './StockForms';
+import { CompanySupplierDebt, FreeReceiptFormCard, InvoiceAttachments, NormEditor, NormSettingForm, OrderEditForm, PurchasingConfigCard, RequisitionApproveForm, RequisitionEditForm, StockLedger, SuppliedMaterials, VoucherEditForm, VoucherPriceForm, VoucherTrace } from './StockMore';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
 const HIDDEN_PRICE = 'không có quyền xem giá';
@@ -221,6 +224,9 @@ export function VouchersTab({ projectId, warehouseId }: { projectId: string; war
 function WarehouseVouchers({ projectId, warehouse }: { projectId: string; warehouse: Warehouse }) {
   const vouchers = useLoad(() => api.get<VoucherHeader[]>(`/kho/${warehouse.id}/phieu`), [warehouse.id]);
   const canWrite = usePermission('KHO_NHAP_XUAT', projectId);
+  const me = useLoad(() => api.get<Me>('/toi'), []);
+  // Bảng cấp hộ có giá trị xuất kho: chỉ hiện với người đã biết chắc là được xem giá kho (thủ kho không thấy mục này).
+  const canSeePrice = me.data ? canDo(me.data, 'KHO_XEM_GIA', projectId) : false;
   const columns: Column<VoucherHeader>[] = [
     { key: 'so', header: 'Số phiếu', render: (v) => <a href={href(`phieu-kho/${v.id}`)}>{v.soPhieu}</a> },
     { key: 'loai', header: 'Loại', render: (v) => VOUCHER_KIND_LABELS[v.loai] ?? v.loai },
@@ -234,6 +240,7 @@ function WarehouseVouchers({ projectId, warehouse }: { projectId: string; wareho
       {canWrite && (
         <>
           <ReceiptForm warehouse={warehouse} />
+          <FreeReceiptFormCard projectId={projectId} warehouse={warehouse} />
           <IssueFormCard projectId={projectId} warehouse={warehouse} />
           <OtherVoucherFormCard projectId={projectId} warehouse={warehouse} />
         </>
@@ -250,6 +257,8 @@ function WarehouseVouchers({ projectId, warehouse }: { projectId: string; wareho
           />
         )}
       </Status>
+      <StockLedger warehouse={warehouse} />
+      {canSeePrice && <SuppliedMaterials projectId={projectId} />}
     </>
   );
 }
@@ -416,6 +425,7 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
   const canWrite = usePermission('KHO_NHAP_XUAT', projectId);
   const canApproveAdjust = usePermission('KHO_DIEU_CHINH_DUYET', projectId);
   const canApproveNorm = usePermission('KHO_VUOT_DINH_MUC_DUYET', projectId);
+  const canSeePrice = usePermission('KHO_XEM_GIA', projectId);
   const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=StockVoucher&doiTuongId=${v.id}`), [v.id]);
   const [file, setFile] = useState<File | null>(null);
   const draft = v.trangThai === 'NHAP';
@@ -530,7 +540,10 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
         {v.daCheGia && <p className="ui-chu-phu ui-chu-nho">Đơn giá và giá trị chỉ hiện với người được cấp quyền xem giá kho.</p>}
       </Card>
 
+      {draft && canWrite && <VoucherEditForm key={`sua-${v.dong.map((d) => d.id).join()}`} v={v} onDone={reload} />}
+      {canPriceVoucher(v) && !v.daCheGia && canSeePrice && <VoucherPriceForm key={`gia-${v.dong.map((d) => `${d.id}${d.donGia}`).join()}`} v={v} onDone={reload} />}
       {v.loai === 'PHIEU_XUAT' && !draft && canWrite && <ReturnFormCard source={v} />}
+      {(v.loai === 'PHIEU_XUAT' || v.loai === 'PHIEU_HOAN' || v.loai === 'PHIEU_NHAP') && <VoucherTrace v={v} />}
 
       <Card title="Ảnh phiếu cân, biên bản giao nhận">
         {canWrite && projectId && (
@@ -733,7 +746,9 @@ function RequisitionDetail({ id, projectId, onChange }: { id: string; projectId:
               </ActionButton>
             )}
           </div>
-          <p className="ui-chu-phu ui-chu-nho">Người lập không tự duyệt đề xuất của mình. Duyệt ít hơn số đề xuất ở từng dòng: chưa làm trên màn hình này.</p>
+          <p className="ui-chu-phu ui-chu-nho">Người lập không tự duyệt đề xuất của mình.</p>
+          {r.trangThai === 'CHO_DUYET' && canApprove && <RequisitionApproveForm r={r} onDone={done} />}
+          {(r.trangThai === 'NHAP' || r.trangThai === 'TU_CHOI') && canCreate && <RequisitionEditForm key={`${r.trangThai}-${r.dong.map((d) => d.id).join()}`} r={r} onDone={done} />}
         </Card>
       )}
     </Status>
@@ -763,7 +778,7 @@ export function NormsTab({ projectId, contractId }: { projectId: string; contrac
                 </select>
               </Field>
             </div>
-            <NormComparisonView key={selected.id} contractId={selected.id} />
+            <NormComparisonView key={selected.id} projectId={projectId} contractId={selected.id} />
           </>
         )
       }
@@ -771,8 +786,11 @@ export function NormsTab({ projectId, contractId }: { projectId: string; contrac
   );
 }
 
-function NormComparisonView({ contractId }: { contractId: string }) {
+function NormComparisonView({ projectId, contractId }: { projectId: string; contractId: string }) {
   const data = useLoad(() => api.get<NormComparison>(`/hop-dong/${contractId}/dinh-muc/doi-chieu`), [contractId]);
+  const me = useLoad(() => api.get<Me>('/toi'), []);
+  const canEditNorms = me.data ? canDo(me.data, 'KHO_DINH_MUC_SUA', projectId) : false;
+  const canEditSetting = me.data ? canDo(me.data, 'KHO_VUOT_DINH_MUC_DUYET', projectId) : false;
   type Row = NormComparison['dong'][number];
   type Total = NormComparison['theoVatTu'][number];
   const columns: Column<Row>[] = [
@@ -820,6 +838,8 @@ function NormComparisonView({ contractId }: { contractId: string }) {
                 <DataTable caption="Tổng theo vật tư" columns={totals} rows={d.theoVatTu} rowKey={(r) => r.vatTuId} />
               </Card>
             )}
+            {canEditNorms && <NormEditor contractId={contractId} onChange={data.reload} />}
+            {canEditSetting && <NormSettingForm key={`${d.cauHinh.mucCanhBaoPhanVan}-${d.cauHinh.mucCanDuyetPhanVan}-${d.cauHinh.coSo}`} projectId={projectId} current={d.cauHinh as NormSetting} onDone={data.reload} />}
           </>
         );
       }}
@@ -856,6 +876,7 @@ export function OrdersTab({ projectId, orderId }: { projectId: string; orderId: 
           />
         )}
       </Status>
+      {!orderId && <PurchasingConfigCard />}
     </>
   );
 }
@@ -950,6 +971,7 @@ function OrderDetail({ id, projectId, onChange }: { id: string; projectId: strin
             )}
           </div>
           <p className="ui-chu-phu ui-chu-nho">Duyệt theo hạn mức: chỉ người thuộc bậc duyệt của giá trị đơn duyệt được, người lập không tự duyệt (máy chủ kiểm tra).</p>
+          {o.trangThai === 'NHAP' && canEdit && <OrderEditForm key={`${o.tong}-${o.dong.map((d) => d.id).join()}`} order={o} onDone={done} />}
         </Card>
       )}
     </Status>
@@ -1094,6 +1116,7 @@ function SupplierInvoiceDetail({ id, projectId, onChange }: { id: string; projec
                 </ActionButton>
               )}
             </div>
+            <InvoiceAttachments invoiceId={i.id} canEdit={canEdit && i.trangThai !== 'HUY'} />
           </Card>
         );
       }}
@@ -1156,6 +1179,7 @@ export function SupplierDebtTab({ projectId }: { projectId: string }) {
               <p className="ui-chu-phu ui-chu-nho">Số liệu tại ngày {formatDate(d.ngayXet)}. Hóa đơn đang bị giữ hoặc chờ duyệt chưa tính là nợ phải trả.</p>
             </Card>
             <SupplierPayments projectId={projectId} onChange={report.reload} />
+            <CompanySupplierDebt />
           </>
         );
       }}
