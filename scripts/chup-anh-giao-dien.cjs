@@ -15,7 +15,7 @@ const projects = [
   { id: 'p2', code: 'DA-GL-02', name: 'Đường nối khu công nghiệp giả lập', location: 'Tỉnh giả lập', fundingSource: 'TU_NHAN', workGrade: 'III', investor: { name: 'Công ty hạ tầng giả lập' } },
   { id: 'p3', code: 'DA-GL-03', name: 'Nâng cấp tuyến đường tỉnh giả lập, đoạn Km12–Km31', location: 'Tỉnh giả lập', fundingSource: 'PPP', workGrade: 'II', investor: { name: 'Sở giao thông giả lập' } },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
 const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2, muc: [
   { loai: 'BAO_LANH', id: 'b1', moTa: 'Bảo lãnh thực hiện hợp đồng HĐ-GL-01 (ngân hàng giả lập)', hetHan: '2026-12-06', muc: { kind: 'MOC', moc: 15, daysLeft: 9 } },
   { loai: 'CHUNG_CHI', id: 'c1', moTa: 'Chứng chỉ hành nghề của chỉ huy trưởng giả lập', hetHan: '2026-11-20', muc: { kind: 'QUA_HAN', daysLeft: -7 } },
@@ -337,6 +337,48 @@ const overviewData = {
   ghiChu: ['Số của 368 chỉ tính phần việc của 368 trong liên danh, không cộng phần của thành viên khác.', 'Số để trống là số bạn không được xem ở dự án đó; tổng toàn công ty chỉ cộng các dự án bạn xem được số ấy.'],
 };
 
+// ---- M10-2: dữ liệu giả cho đề trình, hỏi đáp kỹ thuật, tồn tại hiện trường (mọi tên, số đều là giả).
+const fwRound1 = { id: 'v1', vong: 1, noiDung: 'Trình biện pháp thi công đổ bê tông thân trụ T2 bằng cẩu tháp và phễu, chiều cao mỗi đợt đổ 3 m.', hanTraLoi: '2026-11-18', nguoiTrinhId: 'u9', nguoiTrinh: 'Lê Thị Kỹ Thuật (giả lập)', trinhLuc: '2026-11-12T03:00:00.000Z', ketQua: 'TRINH_LAI', yKien: 'Bổ sung tính toán ván khuôn và biện pháp bảo dưỡng.', nguoiTraLoi: 'Kỹ sư tư vấn giám sát giả lập', nguoiGhiNhan: 'Trần Văn Giả Lập', traLoiLuc: '2026-11-17T08:00:00.000Z' };
+const fwRound2 = { id: 'v2', vong: 2, noiDung: 'Đã bổ sung bảng tính ván khuôn và quy trình bảo dưỡng 7 ngày.', hanTraLoi: '2026-11-24', nguoiTrinhId: 'u9', nguoiTrinh: 'Lê Thị Kỹ Thuật (giả lập)', trinhLuc: '2026-11-19T02:30:00.000Z', ketQua: null, yKien: null, nguoiTraLoi: null, nguoiGhiNhan: null, traLoiLuc: null };
+const fwSubmittal = {
+  id: 'dt1', projectId: 'p1', so: 'DT-0003', loai: 'BIEN_PHAP_THI_CONG', tieuDe: 'Biện pháp thi công thân trụ T2 (giả lập)', nguoiNhan: 'Tư vấn giám sát giả lập', hangMucId: 'w3', trangThai: 'CHO_TRA_LOI', soVong: 2, nguoiLapId: 'u9', lapLuc: '2026-11-12T02:00:00.000Z',
+  hanTraLoi: '2026-11-24', quaHan: true, soNgayQuaHan: 3, nguoiLap: 'Lê Thị Kỹ Thuật (giả lập)', lyDoHuy: null, duocTrinhLai: false, vong: [fwRound1, fwRound2],
+  lichSu: [{ thaoTac: 'LAP', luc: '2026-11-12T02:00:00.000Z', nguoi: 'Lê Thị Kỹ Thuật (giả lập)', ghiChu: null }, { thaoTac: 'TRINH', luc: '2026-11-12T03:00:00.000Z', nguoi: 'Lê Thị Kỹ Thuật (giả lập)', ghiChu: null }, { thaoTac: 'TRA_LOI', luc: '2026-11-17T08:00:00.000Z', nguoi: 'Trần Văn Giả Lập', ghiChu: 'Bổ sung tính toán ván khuôn và biện pháp bảo dưỡng.' }, { thaoTac: 'TRINH_LAI', luc: '2026-11-19T02:30:00.000Z', nguoi: 'Lê Thị Kỹ Thuật (giả lập)', ghiChu: null }],
+};
+const fwSubmittalRow = (extra) => ({ ...fwSubmittal, vong: undefined, lichSu: undefined, quaHan: false, soNgayQuaHan: 0, ...extra });
+const fwSubmittals = [
+  fwSubmittalRow({ quaHan: true, soNgayQuaHan: 3 }),
+  fwSubmittalRow({ id: 'dt2', so: 'DT-0002', loai: 'VAT_LIEU', tieuDe: 'Thép thanh vằn D16 CB400-V, lô 05 (giả lập)', trangThai: 'CHAP_THUAN_CO_Y_KIEN', soVong: 1, hanTraLoi: '2026-11-15' }),
+  fwSubmittalRow({ id: 'dt4', so: 'DT-0001', loai: 'NHA_THAU_PHU', tieuDe: 'Thầu phụ gia công cốt thép giả lập', nguoiNhan: 'Ban quản lý dự án giả lập', trangThai: 'KHONG_CHAP_THUAN', soVong: 1, hanTraLoi: '2026-11-10' }),
+  fwSubmittalRow({ id: 'dt5', so: 'DT-0004', loai: 'BAN_VE_THI_CONG', tieuDe: 'Bản vẽ thi công mố M1 (giả lập)', trangThai: 'NHAP', soVong: 0, hanTraLoi: null }),
+];
+const fwRfi = {
+  id: 'h1', projectId: 'p1', so: 'HOI-0002', tieuDe: 'Chiều dài neo thép chờ thân trụ (giả lập)', banVe: 'KC-T2-03 (giả lập)', viTri: 'Trụ T2, cao độ +5.200', hangMucId: 'w3', nguoiTraLoi: 'Tư vấn thiết kế giả lập', hanTraLoi: '2026-11-30', trangThai: 'DA_TRA_LOI',
+  anhHuongChiPhi: false, anhHuongTienDo: true, ghiChuAnhHuong: 'Chờ 2 ngày gia công lại thép chờ', nguoiHoiId: 'u1', lapLuc: '2026-11-22T02:00:00.000Z', quaHan: false, soNgayQuaHan: 0, nguoiHoi: 'Nguyễn Văn Giả Lập', nguoiDong: null, dongLuc: null, lyDoHuy: null,
+  luot: [
+    { id: 'l1', loai: 'HOI', noiDung: 'Bản vẽ KC-T2-03 không ghi chiều dài neo thép chờ D25 từ bệ lên thân trụ. Đề nghị làm rõ.', nguoiTraLoi: null, nguoiGhi: 'Nguyễn Văn Giả Lập', luc: '2026-11-22T02:00:00.000Z' },
+    { id: 'l2', loai: 'TRA_LOI', noiDung: 'Neo 40d theo ghi chú chung, tính từ mạch ngừng thi công.', nguoiTraLoi: 'Kỹ sư thiết kế giả lập', nguoiGhi: 'Trần Văn Giả Lập', luc: '2026-11-25T07:00:00.000Z' },
+  ],
+  lichSu: [{ thaoTac: 'LAP', luc: '2026-11-22T02:00:00.000Z', nguoi: 'Nguyễn Văn Giả Lập', ghiChu: null }, { thaoTac: 'TRA_LOI', luc: '2026-11-25T07:00:00.000Z', nguoi: 'Trần Văn Giả Lập', ghiChu: null }],
+};
+const fwRfis = [
+  { ...fwRfi, luot: undefined, lichSu: undefined },
+  { ...fwRfi, luot: undefined, lichSu: undefined, id: 'h2', so: 'HOI-0001', tieuDe: 'Mác bê tông bệ trụ giữa bản vẽ và chỉ dẫn kỹ thuật (giả lập)', banVe: 'KC-T1-01 (giả lập)', viTri: null, trangThai: 'CHO_TRA_LOI', hanTraLoi: '2026-11-25', anhHuongChiPhi: null, anhHuongTienDo: null, ghiChuAnhHuong: null, quaHan: true, soNgayQuaHan: 2 },
+];
+const fwIssue = {
+  id: 't1', projectId: 'p1', so: 'TT-0005', loai: 'CHAT_LUONG', mucDo: 'NGHIEM_TRONG', tieuDe: 'Rỗ bề mặt bê tông thân trụ T2 (giả lập)', viTri: 'Trụ T2, mặt thượng lưu, cao độ +3.500', hangMucId: 'w3', nguoiChiuTrachNhiem: 'Tổ bê tông số 2 (giả lập)', hanSua: '2026-11-24',
+  trangThai: 'MO', soLanTraLai: 1, nguoiMoId: 'u9', moLuc: '2026-11-20T02:00:00.000Z', quaHan: true, soNgayQuaHan: 3, moTa: 'Rỗ tổ ong diện tích khoảng 0,5 m2, lộ cốt liệu, chưa lộ cốt thép.', nguoiMo: 'Trần Văn Giả Lập', ghiChuSua: null, nguoiSua: null, suaLuc: null,
+  lyDoTraLai: 'Bề mặt sau trám còn lệch màu, mài lại', ghiChuDong: null, nguoiDong: null, dongLuc: null, lyDoHuy: null, soAnh: 2, soAnhSauSua: 1, nguoiMoKhongTuDong: false,
+  lichSu: [{ thaoTac: 'MO', luc: '2026-11-20T02:00:00.000Z', nguoi: 'Trần Văn Giả Lập', ghiChu: null }, { thaoTac: 'DA_SUA', luc: '2026-11-22T09:00:00.000Z', nguoi: 'Lê Thị Kỹ Thuật (giả lập)', ghiChu: 'Đã đục, trám vữa không co ngót' }, { thaoTac: 'TRA_LAI', luc: '2026-11-23T02:00:00.000Z', nguoi: 'Phạm Giám Đốc (giả lập)', ghiChu: 'Bề mặt sau trám còn lệch màu, mài lại' }],
+};
+const fwIssueRow = (extra) => ({ ...fwIssue, lichSu: undefined, quaHan: false, soNgayQuaHan: 0, ...extra });
+const fwIssues = [
+  fwIssueRow({ quaHan: true, soNgayQuaHan: 3 }),
+  fwIssueRow({ id: 't2', so: 'TT-0004', loai: 'AN_TOAN', mucDo: 'TRUNG_BINH', tieuDe: 'Lan can sàn công tác thiếu thanh giữa (giả lập)', viTri: 'Sàn công tác trụ T2', nguoiChiuTrachNhiem: 'Tổ giàn giáo (giả lập)', hanSua: '2026-11-28', trangThai: 'DA_SUA', soLanTraLai: 0 }),
+  fwIssueRow({ id: 't3', so: 'TT-0003', loai: 'MOI_TRUONG', mucDo: 'NHE', tieuDe: 'Bùn đất rơi vãi cổng công trường (giả lập)', viTri: 'Cổng số 1', nguoiChiuTrachNhiem: 'Đội xe (giả lập)', hanSua: '2026-11-21', trangThai: 'DONG', soLanTraLai: 0 }),
+];
+const fwFiles = { SiteIssue: [{ id: 'f1', fileName: 'ro-be-mat-1.jpg', createdAt: '2026-11-20T02:05:00.000Z' }, { id: 'f2', fileName: 'ro-be-mat-2.jpg', createdAt: '2026-11-20T02:06:00.000Z' }], SiteIssueFix: [{ id: 'f3', fileName: 'sau-sua-lan-1.jpg', createdAt: '2026-11-22T08:55:00.000Z' }], SubmittalRound: [{ id: 'f4', fileName: 'bien-phap-thi-cong-than-tru.pdf', createdAt: '2026-11-12T02:50:00.000Z' }] };
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -412,7 +454,13 @@ async function mockApi(page) {
     if (url.pathname === '/api/du-an/p1/nhat-ky/mau') return json({ truongBatBuoc: ['thoiTiet', 'congViec'], trangThaiDoiChieu: 'CHUA-DOI-CHIEU', cacTruong: [{ ma: 'thoiTiet', ten: 'Thời tiết (ít nhất một buổi)' }, { ma: 'congViec', ten: 'Ít nhất một dòng công việc' }] });
     if (url.pathname === '/api/du-an/p1/nhat-ky') return json(diaryRows);
     if (url.pathname === '/api/nhat-ky/d1') return json(diary);
-    if (url.pathname === '/api/tep') return json([]);
+    if (url.pathname === '/api/tep') return json(fwFiles[url.searchParams.get('doiTuong')] ?? []);
+    if (url.pathname === '/api/du-an/p1/de-trinh') return json(fwSubmittals);
+    if (url.pathname === '/api/de-trinh/dt1') return json(fwSubmittal);
+    if (url.pathname === '/api/du-an/p1/hoi-dap') return json(fwRfis);
+    if (url.pathname === '/api/hoi-dap/h1') return json(fwRfi);
+    if (url.pathname === '/api/du-an/p1/ton-tai') return json(fwIssues);
+    if (url.pathname === '/api/ton-tai/t1') return json(fwIssue);
     if (url.pathname === '/api/du-an/p1/nghiem-thu/bien-ban') return json(acceptanceRows);
     if (url.pathname === '/api/du-an/p1/nghiem-thu/yeu-cau') return json([]);
     if (url.pathname === '/api/du-an/p1/nghiem-thu/cau-hinh') return json(acceptanceSetting);
@@ -637,6 +685,23 @@ const loggedIn = (hash) => async (page) => {
         await shoot(browser, 'kho-de-xuat-chon-dong-boq-dien-thoai', phone, requisition),
       ];
     })()),
+    // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường.
+    await shoot(browser, 'de-trinh-may-tinh', desktop, loggedIn('du-an/p1/hien-truong/de-trinh')),
+    await shoot(browser, 'de-trinh-dien-thoai', phone, loggedIn('du-an/p1/hien-truong/de-trinh')),
+    await shoot(browser, 'de-trinh-chi-tiet-may-tinh', desktop, loggedIn('du-an/p1/hien-truong/de-trinh/dt1')),
+    await shoot(browser, 'de-trinh-chi-tiet-dien-thoai', phone, loggedIn('du-an/p1/hien-truong/de-trinh/dt1')),
+    await shoot(browser, 'hoi-dap-may-tinh', desktop, loggedIn('du-an/p1/hien-truong/hoi-dap')),
+    await shoot(browser, 'hoi-dap-chi-tiet-may-tinh', desktop, loggedIn('du-an/p1/hien-truong/hoi-dap/h1')),
+    await shoot(browser, 'hoi-dap-chi-tiet-dien-thoai', phone, loggedIn('du-an/p1/hien-truong/hoi-dap/h1')),
+    await shoot(browser, 'ton-tai-may-tinh', desktop, loggedIn('du-an/p1/hien-truong/ton-tai')),
+    await shoot(browser, 'ton-tai-dien-thoai', phone, loggedIn('du-an/p1/hien-truong/ton-tai')),
+    await shoot(browser, 'ton-tai-chi-tiet-may-tinh', desktop, loggedIn('du-an/p1/hien-truong/ton-tai/t1')),
+    await shoot(browser, 'ton-tai-chi-tiet-dien-thoai', phone, loggedIn('du-an/p1/hien-truong/ton-tai/t1')),
+    await shoot(browser, 'ton-tai-mo-moi-dien-thoai', phone, async (page) => {
+      await loggedIn('du-an/p1/hien-truong/ton-tai')(page);
+      await page.locator('summary', { hasText: 'Mở tồn tại' }).click();
+      await page.locator('summary', { hasText: 'Mở tồn tại' }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    }),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();
