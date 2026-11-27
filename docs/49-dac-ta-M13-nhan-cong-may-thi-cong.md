@@ -1,0 +1,179 @@
+# Đặc tả M13 — Nhân công, chấm công công trình và máy thi công
+
+Bản 0.1 — 27/11/2026 (luồng B soạn, việc DS-3). Nguồn: HR-02 (chấm công theo ca, theo dự án), EQP-01, EQP-02 (điều máy giữa công trình, ca máy, nhiên liệu, phân bổ chi phí) của ma trận v1.3 (`docs/11`); bổ sung 27/11 sau khi học chức năng phần mềm cầu đường của Mỹ (thẻ chấm công theo tổ đội, máy thi công là mảng riêng, bảng điều phối người và máy). Chỉ học chức năng, không chép giao diện hay câu chữ. Phần lớn là quản trị nội bộ; chỗ nào chạm quy định thì gắn mã và để `CHUA-DOI-CHIEU`. EQP-04 (chấm chuyến xe vận chuyển) và trạm trộn để DS-4; hồ sơ nhân sự, hợp đồng lao động, bảng lương để DS-5; an toàn lao động và thẻ an toàn để DS-9.
+
+## 1. Mục tiêu
+- Đội trưởng nhập **thẻ chấm công của tổ** mỗi ngày trên điện thoại, kể cả khi mất mạng: ai làm, bao nhiêu giờ, **giờ đó dành cho dòng công việc/BOQ nào**, máy nào chạy bao nhiêu giờ cho việc gì. Chỉ huy trưởng duyệt. Số liệu đã duyệt là nguồn cho chi phí nhân công, máy (sổ chi phí M12), năng suất và giá thành theo ngày (DS-7), đối chiếu camera (DS-10).
+- Có **mảng máy thi công riêng**: hồ sơ từng máy (của 368 hoặc thuê), đồng hồ giờ máy, nhiên liệu, bảo dưỡng định kỳ theo giờ máy, lệnh sửa chữa từ lúc báo hỏng đến lúc xong, máy thuê có ngày thuê – ngày trả và cảnh báo máy thuê nằm không.
+- Có **bảng điều phối người và máy** giữa các công trường nhìn trước 2–4 tuần; hiện trường xem được ai và máy nào sắp về, máy nào sắp bị điều đi.
+
+## 2. Phạm vi
+- Có: tổ đội, danh sách công nhân tối giản (đủ để chấm công), thẻ chấm công theo tổ – ngày – ca có chia giờ theo dòng công việc, giờ máy trên cùng thẻ, duyệt, bảng công tháng theo dự án và xuất Excel; hồ sơ máy toàn công ty, đồng hồ giờ máy, kiểm định gắn máy (nối M7), nhiên liệu, định mức tiêu hao, bảo dưỡng định kỳ, lệnh sửa chữa, máy thuê; điều động người và máy theo khoảng ngày, bảng điều phối, cảnh báo trùng lịch; ghi chi phí nhân công, máy vào sổ chi phí M12; gợi ý phần nhân lực, thiết bị của nhật ký M2 từ thẻ đã duyệt.
+- Không có ở bản này: hồ sơ nhân sự đầy đủ, hợp đồng lao động, bảng lương, bảo hiểm xã hội (DS-5 — sẽ nối vào bảng công nhân của M13, không tạo bảng thứ hai); chấm công văn phòng (DS-5); chấm công bằng khuôn mặt, vân tay hay GPS bắt buộc (không làm; chỉ ghi tọa độ nếu điện thoại cho phép, như ảnh nhật ký); khấu hao máy theo kế toán (kết nối kế toán ở DS-4); chấm chuyến xe và phiếu cân trạm trộn (DS-4); tự xếp lịch điều phối tối ưu (chỉ cảnh báo trùng, người quyết); đọc thiết bị định vị, cảm biến giờ máy gắn trên máy (để đợt sau, dữ liệu vào cùng bảng đồng hồ giờ máy với nguồn `THIET_BI`).
+
+## 3. Dữ liệu
+Tên gợi ý; tiền `BigInt` đồng, khối lượng và giờ `Decimal(20,4)` (giờ ghi đến 0,25 giờ trên màn hình), tỷ lệ phần vạn (mục 4.2 `docs/40`). Mọi bảng có `projectId` khi thuộc dự án để đi qua lớp lọc phạm vi dự án có sẵn.
+
+### 3.1 Tổ đội và công nhân
+- **Tổ đội** (`Crew`): mã, tên, loại (`CUA_368`, `THAU_PHU`, `KHOAN` — tổ nhận khoán), đối tác (`Partner` vai trò `THAU_PHU`, bắt buộc khi loại `THAU_PHU`), tổ trưởng (người dùng, tùy chọn), cách ghi chi phí (`THEO_CONG` mặc định với tổ của 368; `KHONG_GHI` mặc định với tổ thầu phụ và tổ khoán — chi phí của họ đi qua hợp đồng giao thầu M4 hoặc hợp đồng khoán, tránh tính hai lần), trạng thái. Tổ đội là danh mục toàn công ty; dự án nào đang dùng tổ nào do điều động (mục 3.4) quyết định.
+- **Công nhân** (`Worker`): mã, họ tên, tổ đội hiện tại, nghề (cấu hình, ví dụ thợ cốp pha, thợ sắt, thợ bê tông, lái máy, phụ), bậc (tùy chọn), loại (`BIEN_CHE`, `THOI_VU`, `THAU_PHU`), có chứng chỉ vận hành máy nào (danh sách loại máy, kèm số và hạn chứng chỉ — dữ liệu nhập, phần mềm không tự suy; liên quan đề xuất PL-54), ngày vào, ngày nghỉ, trạng thái, `employeeId` để trống (DS-5 sẽ nối với hồ sơ nhân sự). **Không** lưu số căn cước, số tài khoản, số điện thoại trong bảng này (CLAUDE.md; PL-17); dữ liệu giả lập chỉ ở `data/gia-lap/`.
+- **Đơn giá công nội bộ** (`LaborRate`, có hiệu lực từ ngày): theo nghề × bậc (mặc định) hoặc riêng một công nhân (ghi đè), đồng/công. Đây là **đơn giá quản trị để tính chi phí**, không phải tiền lương trả cho người lao động (bảng lương là DS-5). Chỉ người có `DON_GIA_NOI_BO_XEM` xem và sửa.
+
+### 3.2 Thẻ chấm công
+- **Thẻ chấm công** (`Timesheet`): dự án, ngày, ca (dùng lại `DiaryShift` của M2), tổ đội, người lập, trạng thái (`NHAP`, `CHO_DUYET`, `DA_DUYET`, `TU_CHOI`), lần gửi (`round`, như nhật ký), người duyệt, thời điểm duyệt, lý do từ chối, khóa đồng bộ do máy khách sinh (`syncKey`, duy nhất — chống ghi trùng khi gửi lại, như `SiteDiary`), tọa độ lúc lập (tùy chọn), ghi chú. Mỗi dự án, ngày, ca, tổ chỉ một thẻ đang hiệu lực. Thẻ đã duyệt không sửa đè; **đính chính** tạo thẻ mới trỏ về thẻ cũ (`correctsTimesheetId`, lý do), cần duyệt lại — cùng cách của nhật ký M2.
+- **Dòng công nhân** (`TimesheetWorker`): thẻ, công nhân, có mặt (`CO_MAT`, `VANG_CO_PHEP`, `VANG_KHONG_PHEP`, `NGHI_OM`, `DIEU_DI` — đang được điều sang chỗ khác), giờ vào, giờ ra (tùy chọn), tổng giờ thường, tổng giờ làm thêm, ghi chú.
+- **Phân bổ giờ công** (`TimesheetLaborLine`): thẻ, công nhân, **dòng công việc**: hạng mục WBS (`WbsNode`), dòng BOQ (`boqLineKey`, tùy chọn), công việc tiến độ (`ScheduleTask` của M12, tùy chọn), mô tả ngắn; giờ thường, giờ làm thêm. Tổng phân bổ của một công nhân phải bằng tổng giờ của dòng công nhân (mục 4.2). Có thể ghi cả tổ cùng một dòng công việc bằng một thao tác (màn hình chia đều hoặc gán cùng giờ cho người được chọn).
+- **Giờ máy trên thẻ** (`TimesheetMachineLine`): thẻ, máy (`Machine`), người vận hành (công nhân, tùy chọn), dòng công việc (như trên), số đồng hồ đầu ca, cuối ca (tùy chọn), giờ máy chạy, giờ máy chờ (có mặt ở công trường nhưng không chạy, kèm lý do: chờ việc, chờ vật tư, thời tiết, hỏng), ghi chú. Một máy trong một ca có thể có nhiều dòng (chạy cho nhiều việc).
+- **Khối lượng trong ngày** (tùy chọn, `TimesheetQuantity`): dòng công việc, khối lượng tổ làm được trong ca. **Không** thay nhật ký: khối lượng chính thức vẫn là nhật ký đã xác nhận (M2). Số trên thẻ dùng để tính năng suất của tổ khi một dòng BOQ có nhiều tổ cùng làm; khi thẻ duyệt mà nhật ký cùng ngày chưa có dòng đó thì màn hình nhật ký gợi ý (mục 4.8).
+
+### 3.3 Máy thi công
+- **Máy** (`Machine`): mã (duy nhất toàn công ty), tên, loại máy (cấu hình, ví dụ máy đào, máy lu, cần cẩu, ô tô tự đổ, trạm phát điện), hãng, đời, biển số hoặc số khung/số máy (tùy chọn), sở hữu (`CUA_368`, `THUE`), cách đo (`GIO_MAY` theo đồng hồ, `CA` — máy không có đồng hồ thì chấm theo ca, `KM` cho xe), định mức tiêu hao nhiên liệu (lít/giờ hoặc lít/ca hoặc lít/100 km, **368 nhập theo tài liệu máy hoặc thực tế**, phần mềm không có định mức mặc định), loại nhiên liệu (vật tư trong danh mục `Material` của M9), đơn giá giờ máy nội bộ (`MachineRate`, có hiệu lực từ ngày, đồng/giờ hoặc đồng/ca, có cờ "đã gồm nhiên liệu" mặc định **không**), trạng thái (`SAN_SANG`, `DANG_LAM`, `HONG`, `DANG_SUA`, `NGUNG_DUNG`, `DA_TRA` cho máy thuê), dự án đang ở (tính từ điều động, mục 3.4), ghi chú.
+- **Đồng hồ giờ máy** (`MachineMeterReading`): máy, thời điểm, số đồng hồ (giờ hoặc km), nguồn (`THE_CHAM_CONG`, `NHIEN_LIEU`, `SUA_CHUA`, `NHAP_TAY`, sau này `THIET_BI`), mã bản ghi nguồn. Chỉ thêm, không sửa; số nhỏ hơn số trước là cảnh báo (thay đồng hồ thì ghi tay kèm lý do "thay đồng hồ", tính lại từ mốc mới).
+- **Kiểm định của máy**: dùng lại bảng `EquipmentInspection` của M7 — thêm cột `machineId` (tùy chọn), `equipmentId` thành tùy chọn, ràng buộc đúng một trong hai có giá trị. Thiết bị của công trường (`Equipment` của M7) giữ cho những thứ không phải máy thi công của 368 (thiết bị thầu phụ, giàn giáo, thiết bị nâng nhỏ). Máy có cờ "thuộc diện kiểm định" như `Equipment.requiresInspection`.
+- **Nhiên liệu** (`FuelLog`): máy, dự án, ngày, số lượng (lít), nguồn (`KHO` — có tham chiếu dòng phiếu xuất kho M9; `NGOAI` — đổ tại cây xăng, có chứng từ tham chiếu và số tiền), số đồng hồ lúc đổ (khuyến khích), người ghi, ảnh (tùy chọn, dùng `Attachment`).
+- **Kế hoạch bảo dưỡng** (`MaintenancePlan`): máy (hoặc loại máy — áp cho mọi máy loại đó), tên việc (ví dụ thay dầu máy, thay lọc), chu kỳ theo giờ máy và/hoặc theo ngày (cái nào đến trước), báo trước (giờ hoặc ngày, mặc định 10% chu kỳ), lần làm gần nhất (giờ máy, ngày — tự cập nhật khi lệnh bảo dưỡng xong).
+- **Lệnh sửa chữa, bảo dưỡng** (`WorkOrder`): số lệnh, máy, dự án (nơi máy đang ở), loại (`SUA_CHUA` — hỏng đột xuất, `BAO_DUONG` — từ kế hoạch), mô tả hỏng, mức độ (`DUNG_MAY` — máy không làm được, `VAN_CHAY` — còn làm được), người báo, ảnh, trạng thái (`MOI`, `DA_DUYET`, `DANG_SUA`, `CHO_PHU_TUNG`, `XONG`, `DONG`, `HUY`), người được giao (thợ của 368 hoặc đơn vị sửa ngoài — đối tác), thời điểm bắt đầu và xong, số đồng hồ lúc xong, kết quả, chi phí ngoài (số tiền, chứng từ — đi qua hóa đơn nhà cung cấp M9-4 nếu có hóa đơn), phụ tùng (dòng phiếu xuất kho M9 gắn lệnh), lịch sử đổi trạng thái (ai, khi nào).
+- **Hợp đồng thuê máy** (`MachineRental`): máy (sở hữu `THUE`), đơn vị cho thuê (`Partner` vai trò `NHA_CUNG_CAP`), dự án, số hợp đồng hoặc đơn mua (tùy chọn gắn `PurchaseOrder` của M9-3 nếu 368 thuê qua đơn mua), ngày nhận máy, ngày trả dự kiến, ngày trả thực tế, đơn giá và đơn vị tính (`GIO`, `CA`, `NGAY`, `THANG`), mức tối thiểu (ví dụ tối thiểu 8 giờ/ngày hoặc 26 ngày/tháng — nhập theo hợp đồng thuê), có gồm người lái, nhiên liệu không, tệp hợp đồng (`Attachment`).
+
+### 3.4 Điều động và điều phối
+- **Điều động** (`ResourceAssignment`): đối tượng (`MAY` + `machineId`, `TO_DOI` + `crewId`, hoặc `CONG_NHAN` + `workerId` — điều lẻ người), dự án đến, từ ngày, đến ngày (dự kiến; có thể để trống = chưa biết), trạng thái (`KE_HOACH`, `XAC_NHAN`, `DANG_O`, `KET_THUC`, `HUY`), người lập, ghi chú (ví dụ "về làm mố M2"), chi phí vận chuyển máy (tùy chọn, ghi sổ chi phí của dự án đến, khoản mục `MTC`).
+- Nơi một máy, tổ, công nhân đang ở tại ngày X = điều động `XAC_NHAN` hoặc `DANG_O` phủ ngày X. Không lưu riêng "dự án hiện tại" để khỏi lệch.
+- **Cấu hình** `AppSetting` khóa `chamCong`: số giờ một công (mặc định 8), giờ tối đa một người một ca để chặn nhập nhầm (mặc định 24 — chỉ chặn số vô lý, không phải giới hạn pháp lý), bước giờ (0,25), hệ số chi phí giờ làm thêm (mặc định 1,0 tức tính như giờ thường cho đến khi 368 nhập — mục 4.3), danh mục nghề, lý do vắng, lý do máy chờ, thẻ chưa duyệt quá N ngày thì nhắc (mặc định 2). Khóa `mayThiCong`: danh mục loại máy, ngưỡng lệch tiêu hao (mặc định 15%), số ngày liên tiếp không có giờ máy thì coi là "nằm không" (mặc định 3 ngày làm việc), báo trước ngày trả máy thuê (mặc định 7 ngày), tầm nhìn bảng điều phối (mặc định 4 tuần).
+
+## 4. Quy tắc
+
+### 4.1 Lập và đồng bộ thẻ chấm công
+- Đội trưởng chọn tổ (chỉ tổ mình phụ trách, hoặc mọi tổ nếu là chỉ huy trưởng), ngày, ca; danh sách công nhân tự điền sẵn từ những người của tổ đang được điều động ở dự án ngày đó; thêm được người lẻ đang ở dự án.
+- Danh sách dòng công việc để chọn: dòng BOQ của hợp đồng nhận thầu của dự án và hạng mục WBS (như màn hình lập nhật ký M2), có ô tìm; công việc tiến độ M12 nếu đã có. Ưu tiên hiện các dòng tổ đã chấm trong 7 ngày gần nhất.
+- **Làm được khi mất mạng**: dùng lại cách của nhật ký (`app/web/src/diary/queue.ts`, `cache.ts`): nháp lưu trong máy, danh mục (công nhân, máy, dòng công việc) lưu đệm khi có mạng, tự gửi khi có mạng, khóa đồng bộ chống trùng, xung đột (máy chủ đã có thẻ khác cùng dự án, ngày, ca, tổ) thì giữ cả hai bản và báo người lập chọn. Nháp gắn với người lập. Luồng A tách phần hàng đợi dùng chung thành mô-đun chung nếu cần, không chép hai lần.
+- Gửi duyệt thì kiểm tra (mục 4.2); lỗi chặn trả về theo dòng bằng tiếng Việt.
+
+### 4.2 Kiểm tra trên thẻ
+- Chặn: tổng phân bổ giờ công của một công nhân khác tổng giờ của người đó (sai lệch cho phép 0); giờ âm; giờ một người một ca vượt mức chặn cấu hình; công nhân vắng mà có giờ; cùng một công nhân có giờ ở hai thẻ chồng ca cùng ngày (khác dự án cũng tính) — trừ khi hai thẻ khác ca.
+- Cảnh báo (vẫn gửi được): công nhân không được điều động ở dự án ngày đó; máy không được điều động ở dự án ngày đó; máy đang `HONG`, `DANG_SUA` mà có giờ chạy; máy hết hạn kiểm định (PL-11, theo trung tâm nhắc hạn M7 — chỉ cảnh báo vì PL-11 chưa được pháp chế xác nhận; không bật `CHAN`); người vận hành không có chứng chỉ cho loại máy đó hoặc chứng chỉ hết hạn (đề xuất PL-54); giờ máy chạy lệch số đồng hồ (cuối − đầu) quá 0,5 giờ; dòng BOQ đang bị lệnh dừng thi công (M2, PL-08); giờ làm thêm vượt ngưỡng pháp lý (mục 4.3).
+- Mọi cảnh báo pháp lý ghi vào `LegalCheckResult` như các phân hệ khác.
+
+### 4.3 Giờ làm thêm (đề xuất PL-52)
+- Phần mềm **không** tự đặt giới hạn giờ làm thêm hay tỷ lệ trả thêm theo trí nhớ. Nạp sẵn quy tắc `PL-52` trong bộ quy tắc pháp lý, mức `CANH_BAO`, trạng thái `CHUA-DOI-CHIEU`, tham số: giới hạn giờ làm thêm theo ngày, theo tháng, theo năm, **để trống**. Tham số trống thì quy tắc không đánh giá và màn hình ghi "chưa có ngưỡng giờ làm thêm — chờ pháp chế nhập". Khi pháp chế nhập ngưỡng (có căn cứ), thẻ chấm công và bảng công tháng cảnh báo người vượt. Không chặn.
+- Hệ số chi phí giờ làm thêm (để tính chi phí quản trị) là cấu hình `chamCong` của 368, mặc định 1,0, ghi rõ trên màn hình cấu hình "do 368 nhập, không phải mức trả lương theo luật".
+
+### 4.4 Duyệt và quy đổi
+- Chỉ huy trưởng (quyền `CHAM_CONG_DUYET`) duyệt hoặc từ chối có lý do; người lập không tự duyệt. Duyệt một thẻ hay duyệt nhiều thẻ cùng ngày một lần.
+- **Công** của một dòng = giờ ÷ số giờ một công (cấu hình), lưu `Decimal(20,4)`, không làm tròn khi lưu. Bảng công tháng hiện công làm tròn hai chữ số lẻ khi hiển thị.
+- Duyệt thẻ thì: ghi số đồng hồ cuối ca vào `MachineMeterReading` (nguồn `THE_CHAM_CONG`); ghi chi phí vào sổ M12 (mục 4.9); cập nhật lần cuối có giờ của máy (để tính nằm không). Đính chính thẻ đã duyệt: khi thẻ mới được duyệt thì ghi bút toán đảo của thẻ cũ rồi bút toán của thẻ mới, trong cùng giao dịch.
+
+### 4.5 Nhiên liệu và tiêu hao
+- Xuất kho nhiên liệu cho máy: thêm đối tượng xuất mới `MAY_THI_CONG` vào `StockIssueTarget` của M9 và cột `machineId` ở phiếu xuất; ghi sổ phiếu xuất thì tự tạo `FuelLog` nguồn `KHO` (một dòng phiếu là một lần đổ). Không tạo luồng kho riêng cho nhiên liệu.
+- Đổ ngoài: ghi `FuelLog` nguồn `NGOAI` trên điện thoại; tiền đi qua hóa đơn nhà cung cấp (M9-4) hoặc ghi tay sổ chi phí (M12) — M13 không ghi tiền nhiên liệu đổ ngoài vào sổ để tránh trùng; chỉ lưu số lít để đối chiếu.
+- **Tiêu hao thực tế** của máy trong khoảng ngày = tổng lít ÷ tổng giờ máy chạy (đã duyệt) cùng khoảng (hoặc ÷ số ca, ÷ km theo cách đo). So với định mức của máy: lệch quá ngưỡng (mặc định ±15%) thì cảnh báo "tiêu hao bất thường" vào trung tâm nhắc hạn loại mới `MAY_THI_CONG` cho chỉ huy trưởng và phòng thiết bị. Máy chưa có định mức: không đánh giá, hiện "chưa có định mức". Đây là phép chia do phần mềm chọn để đối chiếu, ghi rõ trên màn hình; không phải định mức nhà nước.
+
+### 4.6 Bảo dưỡng và sửa chữa
+- Kế hoạch bảo dưỡng: đến hạn khi giờ máy hiện tại − giờ lần làm gần nhất ≥ chu kỳ, hoặc số ngày ≥ chu kỳ ngày. Sắp đến hạn theo mức báo trước. Đến hạn thì tự tạo lệnh `BAO_DUONG` ở trạng thái `MOI` (một kế hoạch chỉ một lệnh mở) và nhắc loại `MAY_THI_CONG`.
+- Lệnh sửa chữa: ai cũng báo hỏng được từ điện thoại (kèm ảnh); mức `DUNG_MAY` thì máy chuyển `HONG` ngay. Phòng thiết bị duyệt và giao người; `DANG_SUA` → máy `DANG_SUA`; `XONG` bắt buộc ghi số đồng hồ, kết quả; máy về `SAN_SANG` (hoặc `DANG_LAM` nếu đang được điều động). Thời gian dừng máy = từ lúc báo `DUNG_MAY` đến lúc `XONG`, tính vào báo cáo máy.
+- Phụ tùng: dòng phiếu xuất kho M9 có đối tượng `MAY_THI_CONG`, gắn `workOrderId` (cột mới, tùy chọn).
+- Lệnh `MOI` hoặc `CHO_PHU_TUNG` quá N ngày (mặc định 3) thì nhắc.
+
+### 4.7 Máy thuê
+- Nhắc trước ngày trả dự kiến (mặc định 7 ngày) và khi quá ngày trả mà chưa ghi trả: loại nhắc `MAY_THI_CONG`.
+- **Máy thuê nằm không**: máy thuê còn trong thời gian thuê mà số ngày làm việc liên tiếp không có giờ chạy đã duyệt ≥ ngưỡng (mặc định 3) → cảnh báo đỏ ở trung tâm nhắc hạn và trên bảng điều phối, kèm số tiền thuê ước tính đã trả cho những ngày không chạy (đơn giá × số ngày, chỉ với đơn vị tính `NGAY`, `THANG`; hiển thị cho người có `DON_GIA_NOI_BO_XEM`).
+- **Đối chiếu hóa đơn thuê**: khi nhập hóa đơn nhà cung cấp (M9-4) gắn hợp đồng thuê máy, màn hình hiện "giá trị theo chấm công" = số giờ/ca/ngày đã duyệt trong kỳ × đơn giá (áp mức tối thiểu của hợp đồng) cạnh số tiền hóa đơn; lệch thì cảnh báo, không chặn. Chi phí thuê vào sổ chi phí M12 **qua hóa đơn nhà cung cấp** (khoản mục `MTC` theo ánh xạ), M13 không ghi riêng tiền thuê để tránh tính hai lần.
+- Ghi trả máy: trạng thái `DA_TRA`, kết thúc điều động.
+
+### 4.8 Nối nhật ký thi công (M2)
+- Khi lập nhật ký ngày X, ca Y, nút "Lấy từ chấm công" điền phần nhân lực (số người theo tổ, `partnerId` của tổ thầu phụ) và thiết bị (máy, số giờ) từ các thẻ **đã duyệt** cùng dự án, ngày, ca vào `SiteDiaryResource`. Người lập sửa được; chỉ là gợi ý, không bắt buộc.
+- Màn hình xác nhận nhật ký hiện lệch giữa số người trong nhật ký và số người có mặt trên thẻ đã duyệt (chỉ hiện, không chặn).
+
+### 4.9 Ghi chi phí vào sổ M12 (không công thức mới ngoài phép nhân dưới đây)
+- Nguồn `CHAM_CONG` (khoản mục mặc định `NC` theo ánh xạ `chiPhi` của M12): khi thẻ được duyệt, với tổ có cách ghi `THEO_CONG`, mỗi dòng phân bổ giờ công → một bút toán: tiền = (giờ thường + giờ làm thêm × hệ số làm thêm) ÷ giờ một công × đơn giá công hiệu lực tại ngày thẻ của công nhân (đơn giá riêng nếu có, không thì theo nghề × bậc). **Làm tròn một lần ở mỗi bút toán, nửa lên đến đồng** (dùng hàm làm tròn của module tiền `app/server/src/money`, ghi rõ trong mã). Hạng mục WBS theo dòng. Công nhân không có đơn giá: không ghi bút toán, đưa vào danh sách "thiếu đơn giá" để kế toán bổ sung; bổ sung đơn giá thì có lệnh ghi bù.
+- Nguồn `CA_MAY` (khoản mục mặc định `MTC`): khi thẻ được duyệt, mỗi dòng giờ máy của **máy của 368** → tiền = giờ chạy × đơn giá giờ máy nội bộ hiệu lực (hoặc số ca × đơn giá ca), làm tròn như trên. Giờ chờ không tính (cấu hình bật được theo tỷ lệ, mặc định tắt). Máy thuê không ghi ở đây (đã ghi qua hóa đơn, mục 4.7). Nhiên liệu từ kho đã vào sổ qua phiếu xuất (nguồn `KHO_XUAT` của M12 — với đối tượng `MAY_THI_CONG` thì khoản mục theo ánh xạ, mặc định `MTC`); vì vậy đơn giá giờ máy nội bộ mặc định **không** gồm nhiên liệu. Nếu 368 đặt cờ "đã gồm nhiên liệu" cho một máy thì phiếu xuất nhiên liệu cho máy đó ghi sổ với số tiền 0 kèm ghi chú, để không tính hai lần — ghi rõ trong mã.
+- Chi phí vận chuyển máy khi điều động: ghi tay qua sổ M12 hoặc hóa đơn; ô "chi phí vận chuyển" của điều động chỉ là số dự kiến, không ghi sổ.
+- Dựng lại sổ từ nguồn (lệnh của M12-6) phải tính cả hai nguồn này và ra đúng bằng sổ đang có.
+
+### 4.10 Điều phối
+- Bảng điều phối: hàng là máy (nhóm theo loại máy) hoặc tổ đội, cột là ngày hoặc tuần trong tầm nhìn (mặc định 4 tuần từ tuần này); ô tô màu theo dự án; điều động `KE_HOACH` nét đứt, `XAC_NHAN`/`DANG_O` nét liền; máy `HONG`/`DANG_SUA` có dấu; lệnh bảo dưỡng sắp đến hạn có dấu.
+- **Trùng lịch**: một máy, tổ, công nhân có hai điều động không `HUY` chồng ngày → cảnh báo trên bảng và khi lưu (vẫn lưu được ở trạng thái `KE_HOACH`; không cho chuyển `XAC_NHAN` khi còn trùng).
+- Đổi điều động máy hoặc tổ sang dự án khác thì chỉ huy trưởng của cả hai dự án nhận thông báo trong ứng dụng (lớp gửi nhắc M7-2).
+- Hiện trường (người có `DU_AN_XEM` ở dự án): khối "Sắp về – sắp đi" trong 14 ngày tới: máy, tổ, người được điều đến hoặc điều đi khỏi dự án mình, ngày, ghi chú.
+- Máy rảnh: máy `SAN_SANG` không có điều động trong khoảng chọn — lọc nhanh trên bảng.
+
+### 4.11 Che và phạm vi
+- Mọi truy vấn qua lớp lọc phạm vi dự án có sẵn. Thẻ chấm công, nhiên liệu, lệnh sửa chữa thuộc dự án. Hồ sơ máy, tổ đội, công nhân là danh mục toàn công ty: người chỉ có vai trò theo dự án chỉ thấy máy, tổ, người đang hoặc sắp điều động về dự án mình (để chọn khi chấm công).
+- Đơn giá công, đơn giá giờ máy, đơn giá thuê và mọi số tiền của M13: máy chủ trả `null` cho người không có `DON_GIA_NOI_BO_XEM`, màn hình ghi "không được xem" (như cách che của tổng quan TQ-1 và M12).
+- Công nhân không có tài khoản; không có màn hình cho công nhân tự xem ở bản này.
+
+### 4.12 Pháp lý
+- PL-11 (kiểm định thiết bị): máy có kiểm định qua bảng của M7; chỉ cảnh báo.
+- PL-17 (dữ liệu cá nhân): bảng công nhân chỉ giữ dữ liệu tối thiểu để chấm công; tọa độ lúc lập thẻ là tùy chọn và chỉ lưu khi người lập cho phép trình duyệt; thời hạn lưu theo cấu hình của M8 khi có. Nội dung thông báo cho người lao động về việc xử lý dữ liệu: `CHUA-DOI-CHIEU`, 368 xác nhận.
+- Đề xuất mã mới (thêm vào bảng đề xuất `docs/10`, đều `CHUA-DOI-CHIEU`):
+  - **PL-52** Thời giờ làm việc, làm thêm giờ của người lao động trên công trường (giới hạn giờ làm thêm, ghi nhận) — căn cứ: Bộ luật Lao động và văn bản hướng dẫn hiện hành, chưa xác định điều khoản.
+  - **PL-53** Xe máy chuyên dùng, máy thi công: đăng ký, kiểm định an toàn kỹ thuật và bảo vệ môi trường khi lưu hành — căn cứ: văn bản hiện hành về xe máy chuyên dùng, chưa xác định số hiệu. M13 chỉ có chỗ ghi số đăng ký, hạn kiểm định (dùng kiểm định của M7, loại kiểm định cấu hình); không tự kết luận máy nào thuộc diện.
+  - **PL-54** Điều kiện của người vận hành máy, thiết bị thi công (chứng chỉ, giấy phép, huấn luyện) — căn cứ: văn bản hiện hành về an toàn lao động và xe máy chuyên dùng, chưa xác định số hiệu. Nối với huấn luyện an toàn của DS-9.
+- Không có quy tắc nào của M13 ở `CHAN`.
+
+## 5. Quyền và vai trò
+Thêm hai vai trò vào enum `Role`: **`DOI_TRUONG`** (đội trưởng, tổ trưởng: lập thẻ chấm công của tổ mình trên điện thoại, báo hỏng máy, ghi nhiên liệu) và **`PHONG_THIET_BI`** (phòng thiết bị, xe máy: hồ sơ máy, bảo dưỡng, sửa chữa, máy thuê, điều phối máy). Quyền mới trong `permissions.ts`:
+
+| Quyền | Việc | Vai trò mặc định |
+|---|---|---|
+| `CHAM_CONG_LAP` | Lập, sửa nháp, gửi duyệt thẻ chấm công (đội trưởng chỉ tổ mình là tổ trưởng) | Đội trưởng, Kỹ thuật hiện trường, Chỉ huy trưởng |
+| `CHAM_CONG_DUYET` | Duyệt, từ chối thẻ chấm công (người lập không tự duyệt) | Chỉ huy trưởng, Giám đốc dự án |
+| `CHAM_CONG_XEM` | Xem thẻ, bảng công tháng của dự án, xuất Excel | Chỉ huy trưởng, Giám đốc dự án, Kế toán, Kế toán trưởng, Ban giám đốc |
+| `NHAN_CONG_DANH_MUC_SUA` | Tổ đội, công nhân, nghề, điều động tổ và người | Chỉ huy trưởng, Giám đốc dự án, Quản trị |
+| `DON_GIA_NOI_BO_XEM` | Xem và sửa đơn giá công, đơn giá giờ máy, đơn giá thuê; xem mọi số tiền của M13 | Kế toán, Kế toán trưởng, Giám đốc dự án, Ban giám đốc |
+| `MAY_SUA` | Hồ sơ máy, định mức tiêu hao, kế hoạch bảo dưỡng, hợp đồng thuê máy, ghi trả máy, kiểm định của máy | Phòng thiết bị |
+| `MAY_BAO_HONG` | Báo hỏng máy, ghi nhiên liệu đổ ngoài, ghi số đồng hồ | Đội trưởng, Kỹ thuật hiện trường, Chỉ huy trưởng, Phòng thiết bị, Thủ kho |
+| `MAY_SUA_CHUA_XU_LY` | Duyệt, giao, cập nhật, đóng lệnh sửa chữa và bảo dưỡng | Phòng thiết bị |
+| `DIEU_PHOI_SUA` | Lập, xác nhận, kết thúc điều động máy (và tổ đội, khi điều giữa dự án) | Phòng thiết bị, Ban giám đốc |
+| `MAY_CAU_HINH` | Cấu hình `chamCong`, `mayThiCong`, danh mục nghề, loại máy | Quản trị |
+
+Xem máy, bảng điều phối (không tiền): `DU_AN_XEM` với máy liên quan dự án mình; toàn bộ bảng điều phối: người có vai trò toàn công ty. Đội trưởng mặc định chỉ có `CHAM_CONG_LAP`, `MAY_BAO_HONG`, `DU_AN_XEM`; **không** xem đơn giá.
+
+## 6. Màn hình (theo `docs/60`, bộ thành phần `components/ui`)
+1. **Chấm công** — mục menu mới "Chấm công" (nhóm thi công, cần dự án đang chọn; trên điện thoại ở phần "Thêm" và nút thêm nhanh cho người có vai trò đội trưởng mở thẻ chấm công thay cho nhật ký):
+   - *Điện thoại — lập thẻ*: chọn ngày, ca, tổ; danh sách công nhân dạng thẻ gọn (có mặt/vắng bấm một chạm, giờ thường, giờ làm thêm bằng nút tăng giảm 0,5 giờ); khối "Phân bổ công việc": chọn dòng công việc, chọn người (mặc định cả tổ), nhập giờ → phần mềm hiện số giờ còn chưa phân bổ của từng người (đỏ khi lệch); khối "Máy": chọn máy, người vận hành, giờ chạy, giờ chờ và lý do, số đồng hồ; khối khối lượng (tùy chọn); trạng thái đồng bộ như nhật ký (đã lưu trong máy, đang gửi, đã gửi, xung đột). Vùng bấm tối thiểu 44px; không tràn ngang ở 390px.
+   - *Web — danh sách thẻ*: lọc theo ngày, tổ, trạng thái; duyệt nhiều thẻ; chi tiết thẻ có cảnh báo; đính chính.
+   - *Bảng công tháng*: hàng là công nhân (nhóm theo tổ), cột là ngày, ô là công; cột tổng công, tổng giờ làm thêm; cảnh báo PL-52 (khi có ngưỡng); thẻ thứ hai "theo dòng công việc" (giờ công, giờ máy theo hạng mục/dòng BOQ); nút "Xuất Excel" (theo bộ xuất Excel có sẵn).
+2. **Máy thi công** — mục menu mới "Máy thi công" (nhóm thi công; không cần chọn dự án; người theo dự án chỉ thấy máy của dự án mình): `KpiRow` (tổng máy, đang làm, hỏng/đang sửa, máy thuê nằm không, bảo dưỡng đến hạn); bảng máy (mã, tên, loại, sở hữu, trạng thái, đang ở dự án nào, giờ máy hiện tại, kiểm định còn hạn đến, bảo dưỡng kế tiếp); lọc. *Chi tiết máy* (`Tabs`): Thông tin; Giờ máy (biểu đồ cột giờ chạy/giờ chờ theo ngày, đồng hồ); Nhiên liệu (lần đổ, tiêu hao thực tế so định mức); Bảo dưỡng – sửa chữa (kế hoạch, lệnh); Kiểm định (dùng lại phần hiển thị của M7-3); Điều động (lịch sử); Thuê (hợp đồng thuê, ngày trả, đối chiếu hóa đơn).
+3. **Lệnh sửa chữa**: danh sách theo trạng thái (dạng cột theo trạng thái trên máy tính, danh sách trên điện thoại); *Báo hỏng* trên điện thoại (chọn máy, mô tả, mức độ, chụp ảnh — dùng lại thành phần ảnh của nhật ký); chi tiết lệnh có dòng thời gian trạng thái, phụ tùng đã xuất, chi phí.
+4. **Điều phối** — mục menu mới "Điều phối" (nhóm thi công, cho người có vai trò toàn công ty hoặc `DIEU_PHOI_SUA`): lưới máy/tổ × ngày (tầm nhìn 2/4 tuần, chọn được), ô màu theo dự án, kéo dài thanh bằng hộp thoại sửa ngày (không kéo thả ở bản này), cảnh báo trùng tô đỏ, lọc loại máy, dự án, "chỉ máy rảnh". Vẽ bằng HTML/CSS lưới hoặc SVG trong mã của mình như Gantt của M12, không thêm thư viện lịch. Trên điện thoại: danh sách theo máy, mỗi máy một dòng thời gian gọn.
+5. **Khối "Sắp về – sắp đi"** trên trang tổng quan dự án và trên màn hình Chấm công của hiện trường.
+6. **Cấu hình** (quản trị): `chamCong`, `mayThiCong`, nghề, loại máy, lý do vắng, lý do chờ. **Đơn giá nội bộ** (cho `DON_GIA_NOI_BO_XEM`): đơn giá công theo nghề × bậc, theo người; đơn giá giờ máy; có hiệu lực từ ngày.
+7. Trung tâm nhắc hạn có thêm loại "Chấm công" (`CHAM_CONG` — thẻ chưa duyệt quá hạn) và "Máy thi công" (`MAY_THI_CONG` — bảo dưỡng đến hạn, lệnh sửa chữa tồn, máy thuê sắp trả, quá hạn trả, nằm không, tiêu hao bất thường). Kiểm định của máy đi vào loại `KIEM_DINH` đang có.
+
+## 7. Kiểm thử bắt buộc
+1. Thẻ chấm công: gửi lại cùng khóa đồng bộ không tạo thẻ trùng; một dự án, ngày, ca, tổ chỉ một thẻ hiệu lực; thẻ đã duyệt không sửa được, đính chính tạo thẻ mới và cần duyệt lại.
+2. Tổng phân bổ giờ công lệch tổng giờ của công nhân thì không gửi duyệt được, báo lỗi theo dòng bằng tiếng Việt; cùng công nhân có giờ ở hai thẻ cùng ca cùng ngày (hai dự án) bị chặn.
+3. Người lập không tự duyệt; đội trưởng không lập được thẻ cho tổ mình không phụ trách; người ngoài dự án không thấy thẻ.
+4. Lưu nháp khi mất mạng (giao diện): nháp và danh mục còn trong máy, có mạng thì tự gửi, xung đột giữ cả hai bản.
+5. PL-52: tham số giờ làm thêm để trống thì không cảnh báo và màn hình ghi "chưa có ngưỡng"; nhập ngưỡng thì cảnh báo người vượt, vẫn duyệt được; quy tắc luôn ở `CANH_BAO`.
+6. Cảnh báo (không chặn): máy hỏng có giờ chạy; máy hết hạn kiểm định (PL-11); người vận hành không có chứng chỉ loại máy (PL-54); công nhân, máy không được điều động ở dự án ngày đó.
+7. Duyệt thẻ ghi sổ chi phí M12: tiền nhân công = công × đơn giá hiệu lực tại ngày thẻ, làm tròn một lần mỗi bút toán đến đồng; tổ thầu phụ và tổ khoán không ghi; máy của 368 ghi theo đơn giá giờ máy; máy thuê không ghi; đính chính ghi đảo rồi ghi mới; công nhân thiếu đơn giá vào danh sách thiếu và ghi bù được; dựng lại sổ ra đúng bằng sổ đang có.
+8. Nhiên liệu: phiếu xuất kho đối tượng `MAY_THI_CONG` ghi sổ thì tạo lần đổ; tiêu hao thực tế lệch định mức quá ngưỡng thì có nhắc; máy chưa có định mức không đánh giá; máy có cờ "đã gồm nhiên liệu" thì phiếu xuất nhiên liệu không ghi thêm tiền vào sổ.
+9. Bảo dưỡng: đến hạn theo giờ máy hoặc theo ngày (cái nào trước) tự tạo đúng một lệnh mở; lệnh xong cập nhật lần làm gần nhất; báo hỏng mức dừng máy chuyển máy sang `HONG`, xong chuyển về đúng trạng thái; thời gian dừng máy tính đúng.
+10. Máy thuê: nhắc trước ngày trả và quá hạn trả; nằm không ≥ 3 ngày làm việc không có giờ chạy đã duyệt thì cảnh báo; đối chiếu hóa đơn thuê áp mức tối thiểu của hợp đồng, lệch thì cảnh báo, không chặn.
+11. Điều phối: trùng lịch một máy hai dự án thì cảnh báo, không chuyển được `XAC_NHAN`; khối "sắp về – sắp đi" của dự án chỉ hiện điều động liên quan dự án đó trong 14 ngày; nơi máy đang ở tính đúng theo ngày.
+12. Che tiền: đội trưởng, chỉ huy trưởng (không có `DON_GIA_NOI_BO_XEM`) nhận `null` ở đơn giá, tiền trong API và bảng xuất Excel; công nhân không có trường căn cước, tài khoản, điện thoại trong API.
+13. "Lấy từ chấm công" ở nhật ký chỉ lấy thẻ đã duyệt cùng dự án, ngày, ca; số người và giờ máy điền đúng.
+
+## 8. Chia việc
+M13-1 danh mục nhân công: tổ đội, công nhân, nghề, đơn giá công có hiệu lực, hai vai trò mới, quyền, cấu hình `chamCong` (dữ liệu, API) · M13-2 thẻ chấm công: dữ liệu, API, khóa đồng bộ, kiểm tra, duyệt, đính chính, quy đổi công, quy tắc PL-52 nạp sẵn, nhắc `CHAM_CONG` · M13-3 màn hình chấm công: lập thẻ trên điện thoại có lưu offline (dùng lại hàng đợi của nhật ký), danh sách và duyệt trên web, bảng công tháng, xuất Excel · M13-4 máy thi công: hồ sơ máy, đơn giá giờ máy, đồng hồ giờ máy, kiểm định gắn máy (sửa bảng kiểm định M7), giờ máy trên thẻ chấm công, cảnh báo máy hỏng/hết kiểm định/chứng chỉ người vận hành · M13-5 nhiên liệu, bảo dưỡng, sửa chữa: đối tượng xuất kho `MAY_THI_CONG`, lần đổ, tiêu hao so định mức, kế hoạch bảo dưỡng, lệnh sửa chữa, phụ tùng, nhắc `MAY_THI_CONG` · M13-6 máy thuê: hợp đồng thuê, ngày trả, nằm không, đối chiếu hóa đơn thuê với M9-4 · M13-7 màn hình máy thi công: danh sách, chi tiết máy, báo hỏng trên điện thoại, lệnh sửa chữa, cấu hình và đơn giá nội bộ · M13-8 điều động và điều phối: dữ liệu, API, trùng lịch, sắp về – sắp đi, màn hình lưới · M13-9 nối: ghi sổ chi phí M12 nguồn `CHAM_CONG`, `CA_MAY`, dựng lại sổ, "lấy từ chấm công" ở nhật ký, khối sắp về ở tổng quan dự án, dữ liệu giả lập. Thứ tự: M13-1 → M13-2 → M13-3; M13-4 cần M13-2; M13-9 cần M12-5 và M12-6 xong trước.
+
+## 9. Điểm cần 368 xác nhận
+1. Ai nhập chấm công ở công trường: đội trưởng (mặc định), cán bộ kỹ thuật hay thủ kho? Đội trưởng có điện thoại thông minh không; có cần một người nhập hộ cho nhiều tổ không.
+2. Chấm theo giờ (mặc định) hay theo công (cả ngày, nửa ngày); 8 giờ là một công có đúng không; ca đêm tính thế nào.
+3. **Đơn giá công nội bộ** để tính chi phí: theo nghề × bậc (mặc định) hay theo từng người; ai giữ bảng này; hệ số chi phí giờ làm thêm.
+4. Tổ khoán, tổ thầu phụ: có cần chấm công từng người không, hay chỉ đếm số người (mặc định: chấm từng người để có năng suất, nhưng không ghi chi phí).
+5. **Đơn giá giờ máy nội bộ** của máy 368: có sẵn bảng không; có gồm khấu hao, sửa chữa, lương lái máy không; có gồm nhiên liệu không (mặc định không).
+6. Định mức tiêu hao nhiên liệu từng máy: 368 có số liệu không; ngưỡng lệch 15% có hợp lý không.
+7. Phòng thiết bị, xe máy có phải là một bộ phận riêng không; ai duyệt lệnh sửa chữa; ai điều máy giữa công trường.
+8. Máy thuê thường tính theo giờ, ca, ngày hay tháng; có mức tối thiểu không; ngưỡng "nằm không" 3 ngày.
+9. Nội dung thông báo cho người lao động về việc ghi giờ làm, tọa độ khi chấm công (PL-17) — cần pháp chế.
+
+## 10. Điểm cần sửa ở đặc tả khác (luồng B không sửa; đã xếp vào việc của luồng A)
+- `docs/46` M7: bảng `EquipmentInspection` thêm `machineId`, `equipmentId` thành tùy chọn (đúng một trong hai); trung tâm nhắc hạn loại `KIEM_DINH` tính cả máy, dự án của máy là dự án đang được điều động tới; thêm hai loại nhắc `CHAM_CONG`, `MAY_THI_CONG` — làm trong M13-2, M13-4, M13-5. Ghi chú M7-1 "chặn dùng thiết bị hết hạn ở nhật ký (chờ DS-3)": M13 chỉ **cảnh báo** trên thẻ chấm công, chưa chặn vì PL-11 chưa được pháp chế xác nhận.
+- `docs/45` M9: `StockIssueTarget` thêm `MAY_THI_CONG`, phiếu xuất thêm `machineId`, dòng phiếu xuất thêm `workOrderId`; phiếu xuất cho tổ đội hiện ghi tên tổ dạng chữ (`crewName`) — thêm `crewId` tùy chọn trỏ về `Crew`, giữ `crewName` cho phiếu cũ — làm trong M13-5 (đối tượng máy) và M13-1 (tổ đội). Hóa đơn nhà cung cấp thêm liên kết tùy chọn tới hợp đồng thuê máy — M13-6.
+- `docs/48` M12: hai nguồn sổ chi phí `CHAM_CONG`, `CA_MAY` đã dự kiến; ánh xạ khoản mục cho phiếu xuất đối tượng `MAY_THI_CONG` (mặc định `MTC`) thêm vào cấu hình `chiPhi` — làm trong M13-9.
+- `docs/41` M2: nút "Lấy từ chấm công" và hiện lệch số người ở màn hình xác nhận — M13-9; không đổi luật của nhật ký.
+- `docs/40` mục 5 (vai trò): thêm `DOI_TRUONG`, `PHONG_THIET_BI` — M13-1.
+- DS-5 (nhân sự): nối `Worker.employeeId` với hồ sơ nhân sự, bảng lương đọc bảng công tháng của M13, không tạo bảng chấm công công trình thứ hai. DS-7 (sản lượng, giá thành ngày): đọc giờ công, giờ máy theo dòng công việc của thẻ đã duyệt. DS-9 (an toàn): thẻ an toàn, huấn luyện của công nhân gắn vào `Worker`; điểm danh họp an toàn có thể lấy danh sách có mặt của thẻ chấm công. DS-10 (camera): đối chiếu số người có mặt và giờ máy với thẻ đã duyệt.
+- `docs/10`: thêm đề xuất PL-52, PL-53, PL-54 (đã thêm trong việc DS-3).

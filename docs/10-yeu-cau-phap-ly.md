@@ -80,6 +80,9 @@ Chưa đưa vào phạm vi. Anh Cao Thắng duyệt từng nhóm rồi mới chu
 | PL-49 | Ủy quyền ký, đại diện doanh nghiệp | Bộ luật Dân sự; Luật Doanh nghiệp | Có |
 | PL-50 | Quản lý phiên bản pháp luật và chứng cứ tuân thủ | Yêu cầu quản trị, không phải điều luật | Có |
 | PL-51 | Cấu trúc dự toán xây dựng theo quy định quản lý chi phí đầu tư xây dựng, khi nhập hoặc đối chiếu dự toán của chủ đầu tư (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/48 mục 4.9) | Văn bản quản lý chi phí đầu tư xây dựng hiện hành — chưa xác định số hiệu | |
+| PL-52 | Thời giờ làm việc, làm thêm giờ của người lao động trên công trường: giới hạn giờ làm thêm, ghi nhận (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/49 mục 4.3; quy tắc nạp sẵn mức cảnh báo, ngưỡng để trống chờ pháp chế nhập) | Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
+| PL-53 | Xe máy chuyên dùng, máy thi công: đăng ký, kiểm định an toàn kỹ thuật và bảo vệ môi trường khi lưu hành (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/49 mục 4.12) | Văn bản hiện hành về xe máy chuyên dùng — chưa xác định số hiệu | |
+| PL-54 | Điều kiện người vận hành máy, thiết bị thi công: chứng chỉ, giấy phép, huấn luyện (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/49 mục 4.2, 4.12) | Văn bản hiện hành về an toàn lao động và xe máy chuyên dùng — chưa xác định số hiệu | |
 
 ## Ca kiểm thử pháp lý (theo GPT)
 
