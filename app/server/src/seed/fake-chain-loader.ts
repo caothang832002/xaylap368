@@ -25,6 +25,7 @@ export interface ChainResult {
   soTienDaThu: string;
   khoId: string;
   deXuatId: string;
+  deXuatChoDuyetId: string;
   donMuaId: string;
   phieuNhapId: string;
   phieuXuatIds: string[];
@@ -154,6 +155,13 @@ export async function loadChainData(api: ApiClient, adminToken: string, m1: Load
     issueIds.push(issue.id);
   }
 
+  // Đề xuất thứ hai còn CHỜ DUYỆT: cộng với đề xuất trước thì vượt nhu cầu theo định mức nên phải có giải trình (để trình diễn duyệt ít hơn số đề xuất).
+  const pending = await call(tok('CHI_HUY_TRUONG'), 'POST', `/du-an/${projectId}/de-xuat-vat-tu`, {
+    ngay: k.deXuatChoDuyet.ngay, ghiChu: k.deXuatChoDuyet.ghiChu, giaiTrinh: k.deXuatChoDuyet.giaiTrinh,
+    dong: k.deXuatChoDuyet.dong.map((d: Json) => ({ vatTuId: materials[d.vatTu], soLuong: d.soLuong, ngayCan: d.ngayCan, dongBoqKey: line(d.dong).lineKey, hangMucId: line(d.dong).wbsNodeId })),
+  });
+  await call(tok('CHI_HUY_TRUONG'), 'POST', `/de-xuat-vat-tu/${pending.id}/gui`);
+
   // 7. Nghiệm thu và kỳ thanh toán xen kẽ: kỳ lập sau đợt nghiệm thu nào thì gồm khối lượng đã nghiệm thu chưa thanh toán đến lúc đó.
   const recordIds: string[] = [];
   const periodIds: string[] = [];
@@ -199,7 +207,7 @@ export async function loadChainData(api: ApiClient, adminToken: string, m1: Load
 
   return {
     nhatKyIds: diaryIds, nhatKyChoXacNhanIds: waitingIds, bienBanIds: recordIds, kyThanhToanIds: periodIds, hoaDonId: invoice.id, thuTienId: receiptEntry.id, soTienDaThu: received,
-    khoId: warehouse.id, deXuatId: requisition.id, donMuaId: order.id, phieuNhapId: receipt.id, phieuXuatIds: issueIds, hoaDonNhaCungCapId: supplierInvoice.id,
+    khoId: warehouse.id, deXuatId: requisition.id, deXuatChoDuyetId: pending.id, donMuaId: order.id, phieuNhapId: receipt.id, phieuXuatIds: issueIds, hoaDonNhaCungCapId: supplierInvoice.id,
     dongBoq: Object.fromEntries(Object.entries(lines).map(([key, l]) => [key, l.lineKey])), vatTu: materials, taiKhoan: accounts,
   };
 }

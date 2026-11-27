@@ -45,6 +45,7 @@
     "vatTu": [{ "khoa": "ximang", "ma": "GL-XM-PCB40", "ten": "Xi măng PCB40 (giả lập)", "donVi": "tấn", "nhom": "Xi măng" }],
     "dinhMuc": [{ "dong": "BT_MO_M1", "vatTu": "ximang", "dinhMuc": "0.4" }],
     "deXuat": { "ngay": "2026-09-08", "ghiChu": "Xi măng đổ bê tông mố M1 (giả lập)", "dong": [{ "vatTu": "ximang", "soLuong": "50", "ngayCan": "2026-09-10", "dong": "BT_MO_M1" }] },
+    "deXuatChoDuyet": { "ngay": "2026-09-29", "ghiChu": "Xi măng đổ phần còn lại của mố M1 (giả lập)", "giaiTrinh": "Hao hụt khi bơm bê tông cao hơn dự kiến; đề nghị cấp thêm để đổ xong thân mố (giả lập).", "dong": [{ "vatTu": "ximang", "soLuong": "20", "ngayCan": "2026-10-02", "dong": "BT_MO_M1" }] },
     "donMua": { "ngay": "2026-09-09", "nhaCungCap": "thauPhu2", "thueSuatPhanVan": 800, "donGia": "1500000", "ngayGiaoDuKien": "2026-09-10", "dieuKhoanThanhToan": "Thanh toán trong 30 ngày kể từ ngày giao đủ hàng (giả lập)" },
     "nhap": { "ngay": "2026-09-10", "soChungTu": "Biên bản giao nhận giả lập số 01/BBGN", "soLo": "LÔ-GL-0910" },
     "hoaDonNhaCungCap": { "kyHieu": "1C26TVL", "so": "0000088", "ngay": "2026-09-11", "hanThanhToan": "2026-10-11" },

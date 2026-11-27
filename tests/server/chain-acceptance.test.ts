@@ -137,6 +137,12 @@ describe.skipIf(!hasDatabase)('TQ-2: nghiệm thu toàn chuỗi trên dữ liệ
     expect(second).toMatchObject({ trangThai: 'DA_GHI_SO', dong: [{ soLuong: '13.0000', mucVuotDinhMuc: 1, duocPhepLucGhiSo: '36.0000', luyKeXuatLucGhiSo: '37.0000' }] });
     const norms = await get('CHI_HUY_TRUONG', `/hop-dong/${m1.hopDongNhanThauId}/dinh-muc/doi-chieu?ngay=2026-11-27`);
     expect(norms.dong).toMatchObject([{ dongBoqKey: chain.dongBoq.BT_MO_M1, dinhMuc: '0.400000', khoiLuongDaXacNhan: '90.0000', duocPhep: '36.0000', daXuat: '37.0000', conDuocDung: '-1.0000', mucVuot: 1 }]);
+    // Đề xuất thứ hai (20 tấn) cộng với 50 tấn đã đề xuất vượt nhu cầu 60,92 tấn theo định mức: có cảnh báo và giải trình, đang chờ giám đốc dự án duyệt.
+    const pending = await get('GIAM_DOC_DU_AN', `/de-xuat-vat-tu/${chain.deXuatChoDuyetId}`);
+    expect(pending).toMatchObject({ trangThai: 'CHO_DUYET', vuotNhuCau: true });
+    expect(pending.giaiTrinh).toMatch(/Hao hụt/);
+    expect(pending.dong[0].dinhMuc).toMatchObject({ vuot: true, nhuCau: '60.9200', luyKe: '70.0000' });
+    await api(t.app, tokens.CHI_HUY_TRUONG).post(`/de-xuat-vat-tu/${chain.deXuatChoDuyetId}/duyet`, {}).expect(403); // người đề xuất không có quyền duyệt
     // Truy vết (bài kiểm thử 7 của docs/45): phiếu xuất → phiếu nhập → đơn mua → đề xuất gốc.
     const trace = await get('THU_KHO', `/phieu-kho/${chain.phieuXuatIds[1]}/truy-vet`);
     expect(trace.dong[0].nguon[0]).toMatchObject({ loai: 'PHIEU_NHAP', phieuNhap: { id: chain.phieuNhapId }, donMua: { id: chain.donMuaId }, deXuat: { id: chain.deXuatId } });

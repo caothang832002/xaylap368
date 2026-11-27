@@ -39,7 +39,7 @@ npm run dev:server   # cổng 3000
 npm run dev:web      # cổng 5173, tự chuyển /api sang máy chủ
 ```
 
-Nạp dữ liệu giả lập M1 (dự án cầu đường, liên danh, BOQ 50 dòng, bảo lãnh…; xem `data/gia-lap/README.md`):
+Nạp dữ liệu giả lập (xem `data/gia-lap/README.md`): bộ M1 (dự án cầu đường, liên danh, BOQ 50 dòng, bảo lãnh…) và bộ toàn chuỗi (30 ngày nhật ký, 3 đợt nghiệm thu, 2 kỳ thanh toán, hóa đơn, thu tiền một phần, vật tư có một lần vượt định mức):
 
 ```bash
 npm run build -w app/server
@@ -47,6 +47,8 @@ npm run seed:gia-lap -w app/server
 ```
 
 Với Docker Compose: `docker compose exec server node dist/seed/cli.js`. Đăng nhập bằng các tài khoản `*.gialap` mà lệnh in ra.
+
+**Bản chạy thử:** nạp xong, đăng nhập `bgd.gialap` và mở mục **Tổng quan**. Kịch bản trình diễn 15 phút theo từng vai trò: `docs/50-mot-ngay-lam-viec.md` mục 7.
 
 Kiểm thử (bài cần cơ sở dữ liệu thật tự bỏ qua nếu chưa đặt `DATABASE_URL`; trên GitHub Actions luôn chạy):
 

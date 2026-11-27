@@ -60,9 +60,26 @@ Tồn tại, câu hỏi kỹ thuật (1) → theo dõi hạn (3) → nhắc quá
 
 ## 7. Kịch bản bản chạy thử (15 phút)
 
-1. Chỉ huy trưởng đọc nhật ký một ca rải cấp phối bằng giọng nói; nhật ký hiện đủ, xác nhận.
-2. Đề xuất nhựa đường vượt định mức; phần mềm báo vượt, chuyển duyệt.
-3. Hàng về, chụp phiếu cân; phiếu nhập nháp hiện ra, thủ kho xác nhận.
-4. Lập kỳ thanh toán số 2 của hợp đồng đơn giá điều chỉnh trong liên danh; phần mềm trừ tạm ứng, giữ lại, in bộ hồ sơ.
-5. AI soát hồ sơ, chỉ ra một chỗ lệch khối lượng giữa hai biểu.
-6. Giám đốc hỏi một câu về tiền chưa thu; nhận câu trả lời kèm chứng từ.
+Cập nhật 27/11/2026 (việc TQ-2): kịch bản dưới đây chạy được ngay trên **bộ dữ liệu giả lập toàn chuỗi** (`data/gia-lap/README.md`), chỉ dùng những gì phần mềm đã làm được. Mọi tên, số liệu là giả.
+
+**Chuẩn bị (một lần):** nạp dữ liệu bằng `npm run seed:gia-lap -w app/server` (hoặc `docker compose exec server node dist/seed/cli.js`), mở phần mềm, chọn dự án `GL-CAU-01`. Mật khẩu các tài khoản `*.gialap` theo biến `SEED_PASSWORD`. Nên mở sẵn hai cửa sổ: máy tính cho văn phòng, điện thoại (hoặc cửa sổ hẹp) cho công trường.
+
+| Phút | Đăng nhập | Làm gì | Người xem thấy gì |
+|---|---|---|---|
+| 0–2 | `bgd.gialap` (ban giám đốc) | Mở **Tổng quan** | Giá trị hợp đồng phần 368 là 40 tỷ (không phải 100 tỷ của cả liên danh); đã nghiệm thu, đã xuất hóa đơn, đã thu; phải thu quá hạn; 1 bảo lãnh sắp hết hạn; 1 cảnh báo vượt định mức; 2 nhật ký chờ xác nhận. Bấm vào số "phải thu quá hạn" → ra đúng bảng công nợ |
+| 2–4 | `kythuat.gialap` (kỹ thuật, trên điện thoại) | **Nhật ký** → lập nhật ký hôm nay: chọn hạng mục, dòng BOQ, nhập hoặc đọc khối lượng; thử tắt mạng rồi lưu | Nhật ký lưu nháp khi mất mạng, tự gửi khi có mạng; lịch tháng 9/2026 có đủ 30 ngày |
+| 4–5 | `cht.gialap` (chỉ huy trưởng) | Xác nhận một trong hai nhật ký đang chờ (29/9, 30/9) | Nhật ký đã xác nhận không sửa được; người lập không tự xác nhận |
+| 5–7 | `gdda.gialap` (giám đốc dự án) | **Vật tư kho → Định mức**: dòng bê tông mố M1 đang vượt (đã xuất 37 tấn xi măng, được phép 36). Sang **Đề xuất**: mở đề xuất 20 tấn đang chờ duyệt, duyệt 10 tấn | Phần mềm báo đề xuất vượt nhu cầu theo định mức kèm giải trình của chỉ huy trưởng; giám đốc dự án duyệt ít hơn số đề xuất; phòng vật tư chỉ mua được trong số đã duyệt |
+| 7–9 | `thukho.gialap` (thủ kho, trên điện thoại) | **Nhập, xuất**: mở phiếu xuất ngày 28/9 có cảnh báo vượt định mức; bấm **Truy vết** | Từ phiếu xuất ra phiếu nhập, đơn mua, đề xuất gốc. Thủ kho không thấy đơn giá ở bất kỳ đâu |
+| 9–10 | `ktt.gialap` (kế toán trưởng) | **Đối chiếu ba chiều**: hóa đơn xi măng khớp đơn mua và phiếu nhập → **Duyệt trả** | Hóa đơn khớp mới duyệt trả được; hóa đơn lệch thì bị giữ lại |
+| 10–13 | `hopdong.gialap` rồi `ketoan.gialap` | **Thanh toán**: mở kỳ 2 (đã gửi chủ đầu tư) — bảng khối lượng, phần trọn gói theo tỷ lệ, tổng hợp. Kế toán ghi giá trị được chấp nhận rồi **chốt** | Phần mềm tự trừ thu hồi tạm ứng 20% và giữ lại 5%; chốt xong số dư tạm ứng giảm; bộ hồ sơ, bản in, xuất Excel |
+| 13–15 | `ketoan.gialap` rồi `bgd.gialap` | **Dòng tiền**: ghi thu thêm một khoản cho kỳ 1; mở lại **Tổng quan** | Công nợ giảm đúng số vừa thu; phần của 368 trong liên danh tính theo phần việc từng kỳ; tổng quan đổi theo |
+
+**Điểm nên nhấn mạnh:** một số liệu nhập một lần ở công trường đi suốt tới hồ sơ thanh toán và công nợ; người lập không tự duyệt; mỗi người chỉ thấy phần mình được xem; báo cáo của 368 chỉ tính phần việc của 368.
+
+**Phần của kịch bản ban đầu chưa trình diễn được** (chưa làm hoặc mới có chỗ cắm):
+- AI đọc phiếu cân để lập phiếu nhập nháp — hiện thủ kho chụp ảnh phiếu cân đính kèm, số lượng nhập tay theo đơn mua.
+- AI soát chéo hồ sơ thanh toán — chưa có.
+- Giám đốc hỏi bằng câu thường và nhận câu trả lời kèm chứng từ — chưa có (đặc tả ở việc DS-8); hiện dùng màn hình Tổng quan.
+- Lập đề xuất vật tư và phiếu xuất kho **trên màn hình** chưa chọn được dòng BOQ, nên phiếu lập trên màn hình chưa được đối chiếu định mức (máy chủ đã làm được; bộ dữ liệu giả lập nạp qua API có đủ). Việc bổ sung: M9-8 trong hàng đợi.
+- Nhật ký bằng giọng nói: có nút đọc dùng tính năng của trình duyệt và bộ tách câu theo quy tắc; chưa nối dịch vụ AI nào.

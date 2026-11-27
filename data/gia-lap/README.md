@@ -17,6 +17,18 @@ Chỉ chứa dữ liệu tự tạo để thử nghiệm. Không đưa dữ li�
 - **Tên người, công ty, ngân hàng đều là giả.** Mã số thuế giả bắt đầu bằng `00` (không có mã tỉnh 00) nên không trùng doanh nghiệp thật.
 - Ngày dạng `HOM_NAY+n` tính theo ngày nạp, để luôn có bảo lãnh sắp hết hạn khi chạy thử.
 
+## Toàn chuỗi: từ nhật ký đến thu tiền và vật tư (`docs/46`, việc TQ-2)
+
+- `chuoi-toan-trinh.json`: nối tiếp bộ M1 trên cùng dự án và hợp đồng nhận thầu. Viết tay, kết quả cố định, không ngẫu nhiên.
+- **Ba tài khoản thêm:** kỹ thuật hiện trường, thủ kho, phòng vật tư.
+- **30 ngày nhật ký** (01–30/09/2026): đắp nền đoạn D1, bê tông mố M1, cấp phối đá dăm đoạn D1. Chỉ huy trưởng đã xác nhận 28 bản, **2 bản cuối còn chờ xác nhận**.
+- **3 đợt nghiệm thu** (12/9, 22/9, 29/9), tổng giá trị 882.120.000 đồng.
+- **2 kỳ thanh toán:** kỳ 1 đã chốt (đề nghị 192.750.000 đồng sau khi trừ thu hồi tạm ứng 20% và giữ lại 5%), kỳ 2 đã gửi chủ đầu tư, chưa chốt (có dòng trọn gói thanh toán theo tỷ lệ 50%).
+- **Một hóa đơn** cho kỳ 1 và **thu tiền một phần** (60% của kỳ 1).
+- **Vật tư:** kho công trình, xi măng có định mức 0,4 tấn cho 1 m3 bê tông mố; đề xuất 50 tấn → đơn mua → nhập kho → hóa đơn nhà cung cấp khớp ba chiều (chờ duyệt trả); hai lần xuất, **lần thứ hai làm lũy kế vượt định mức ở mức cảnh báo** (37 tấn so với 36 tấn được phép). Một đề xuất thứ hai (20 tấn) **đang chờ duyệt**, vượt nhu cầu theo định mức nên có giải trình.
+- Để chuỗi chạy được, bộ dữ liệu cho giám đốc dự án giả lập chọn và pháp chế giả lập xác nhận quy định áp dụng của hợp đồng (PL-13), và đặt thành phần ký nghiệm thu của dự án giả lập là chỉ huy trưởng duyệt nội bộ. Đây chỉ là dữ liệu của dự án giả; **không** bật quy tắc pháp lý nào và không đổi trạng thái đối chiếu của quy tắc nào.
+- Kịch bản trình diễn 15 phút trên bộ này: `docs/50-mot-ngay-lam-viec.md` mục 7. Bài nghiệm thu toàn chuỗi: `tests/server/chain-acceptance.test.ts`.
+
 **Nạp vào cơ sở dữ liệu.** Dữ liệu đi qua API bằng đúng vai trò từng bước, nên mọi quy tắc nghiệp vụ và phân quyền đều được áp:
 
 ```bash
@@ -30,4 +42,4 @@ Với Docker Compose:
 docker compose exec server node dist/seed/cli.js
 ```
 
-Mật khẩu các tài khoản giả lập lấy từ biến `SEED_PASSWORD` (mặc định `doi-mat-khau-gia-lap`, chỉ dùng để thử). Lệnh tự bỏ qua nếu dự án `GL-CAU-01` đã có, và từ chối chạy khi `NODE_ENV=production`.
+Một lệnh nạp cả hai bộ: bộ M1 trước, rồi bộ toàn chuỗi. Mật khẩu các tài khoản giả lập lấy từ biến `SEED_PASSWORD` (mặc định `doi-mat-khau-gia-lap`, chỉ dùng để thử). Lệnh chạy lại được nhiều lần: bỏ qua bộ M1 nếu dự án `GL-CAU-01` đã có, bỏ qua bộ toàn chuỗi nếu kho `GL-KCT-01` đã có (máy đã nạp bộ M1 từ trước chỉ cần chạy lại lệnh để có thêm bộ toàn chuỗi). Đặt `SEED_CHAIN=khong` để chỉ nạp bộ M1. Lệnh từ chối chạy khi `NODE_ENV=production`.
