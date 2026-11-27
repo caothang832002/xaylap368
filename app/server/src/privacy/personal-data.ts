@@ -189,6 +189,14 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ContractMilestone.createdById',
   // M11-4: người đưa phát sinh đã chấp thuận vào kỳ thanh toán — chứng từ, giữ.
   'PaymentPeriodChange.createdById',
+  // M12-1 (docs/48): người lập, đặt đang dùng bản tiến độ; người lập công việc, ghi % tay; người chụp, duyệt baseline; người ghi ngày nghỉ — vết quản trị, giữ.
+  'Schedule.createdById',
+  'Schedule.activatedById',
+  'ScheduleTask.createdById',
+  'ScheduleTaskManualProgress.recordedById',
+  'ScheduleBaseline.capturedById',
+  'ScheduleBaseline.approvedById',
+  'ScheduleSetting.updatedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

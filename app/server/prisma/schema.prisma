@@ -3076,3 +3076,207 @@ model ContractChangeTimeLine {
   @@unique([changeId, milestoneId])
   @@index([milestoneId])
 }
+
+// ---------------------------------------------------------------------------
+// M12-1 (docs/48 mục 3.1, 4.4): tiến độ thi công — bản tiến độ, công việc dạng cây, dòng khối lượng, phụ thuộc, baseline.
+// Quản trị nội bộ, không phải biểu mẫu nhà nước. Không tự tính lại lịch theo đường găng (docs/48 mục 2).
+// ---------------------------------------------------------------------------
+
+enum ScheduleStatus {
+  NHAP
+  DANG_DUNG
+  LUU_TRU
+}
+
+enum ScheduleTaskKind {
+  TOM_TAT
+  CONG_VIEC
+  MOC
+}
+
+enum ScheduleProgressMode {
+  THEO_KHOI_LUONG
+  NHAP_TAY
+  THEO_VIEC_CON
+}
+
+enum ScheduleDependencyKind {
+  FS
+  SS
+  FF
+  SF
+}
+
+enum ScheduleBaselineStatus {
+  NHAP
+  DA_DUYET
+}
+
+/// Bản tiến độ của dự án. Mỗi dự án tối đa một bản DANG_DUNG cho mỗi hợp đồng (kể cả "không gắn hợp đồng") — kiểm trong mã.
+model Schedule {
+  id          String         @id @default(uuid()) @db.Uuid
+  projectId   String         @db.Uuid
+  contractId  String?        @db.Uuid
+  name        String
+  status      ScheduleStatus @default(NHAP)
+  createdById String?        @db.Uuid
+  activatedById String?      @db.Uuid
+  activatedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  tasks        ScheduleTask[]
+  dependencies ScheduleDependency[]
+  baselines    ScheduleBaseline[]
+
+  @@index([projectId])
+  @@index([contractId])
+}
+
+/// Công việc của bản tiến độ. `taskKey` ổn định qua các lần nhập lại và các baseline.
+model ScheduleTask {
+  id            String               @id @default(uuid()) @db.Uuid
+  projectId     String               @db.Uuid
+  scheduleId    String               @db.Uuid
+  taskKey       String               @default(uuid()) @db.Uuid
+  /// Mã WBS hiển thị do người dùng (hoặc tệp nhập) ghi; trống thì hiện số thứ tự theo cây (1.2.3).
+  wbsCode       String?
+  name          String
+  parentId      String?              @db.Uuid
+  sortOrder     Int                  @default(0)
+  kind          ScheduleTaskKind     @default(CONG_VIEC)
+  plannedStart  DateTime             @db.Date
+  plannedEnd    DateTime             @db.Date
+  wbsNodeId     String?              @db.Uuid
+  /// Cờ găng lấy từ tệp nhập hoặc ghi tay; phần mềm không tự tính.
+  critical      Boolean              @default(false)
+  /// UID của Microsoft Project, để nhập lại khớp việc (M12-2).
+  externalUid   String?
+  progressMode  ScheduleProgressMode
+  /// % thực tế nhập tay, phần vạn (0..10000).
+  manualPercentBp Int?
+  manualPercentDate DateTime?        @db.Date
+  actualStart   DateTime?            @db.Date
+  actualEnd     DateTime?            @db.Date
+  /// Mốc hợp đồng của M11 (nguồn duy nhất của mốc; tiến độ chỉ gắn vào).
+  milestoneId   String?              @db.Uuid
+  createdById   String?              @db.Uuid
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  schedule   Schedule               @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  parent     ScheduleTask?          @relation("ScheduleTaskTree", fields: [parentId], references: [id])
+  children   ScheduleTask[]         @relation("ScheduleTaskTree")
+  quantities ScheduleTaskQuantity[]
+  manualLogs ScheduleTaskManualProgress[]
+  predecessorLinks ScheduleDependency[] @relation("ScheduleDependencySuccessor")
+  successorLinks   ScheduleDependency[] @relation("ScheduleDependencyPredecessor")
+
+  @@unique([scheduleId, taskKey])
+  @@index([projectId])
+  @@index([scheduleId, parentId, sortOrder])
+  @@index([milestoneId])
+}
+
+/// Dòng khối lượng của công việc: công việc làm bao nhiêu trên dòng BOQ nào của hợp đồng.
+model ScheduleTaskQuantity {
+  id              String  @id @default(uuid()) @db.Uuid
+  projectId       String  @db.Uuid
+  taskId          String  @db.Uuid
+  boqLineKey      String  @db.Uuid
+  plannedQuantity Decimal @db.Decimal(20, 4)
+
+  task ScheduleTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, boqLineKey])
+  @@index([projectId])
+  @@index([boqLineKey])
+}
+
+/// Lịch sử % thực tế nhập tay (docs/48 mục 4.2): chỉ thêm.
+model ScheduleTaskManualProgress {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  taskId       String   @db.Uuid
+  percentBp    Int
+  recordedDate DateTime @db.Date
+  note         String?
+  recordedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  task ScheduleTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@index([projectId])
+}
+
+/// Phụ thuộc giữa hai công việc cùng bản tiến độ. Độ trễ tính bằng ngày làm việc, có thể âm.
+model ScheduleDependency {
+  id            String                 @id @default(uuid()) @db.Uuid
+  projectId     String                 @db.Uuid
+  scheduleId    String                 @db.Uuid
+  predecessorId String                 @db.Uuid
+  successorId   String                 @db.Uuid
+  kind          ScheduleDependencyKind @default(FS)
+  lagDays       Int                    @default(0)
+
+  schedule    Schedule     @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  predecessor ScheduleTask @relation("ScheduleDependencyPredecessor", fields: [predecessorId], references: [id], onDelete: Cascade)
+  successor   ScheduleTask @relation("ScheduleDependencySuccessor", fields: [successorId], references: [id], onDelete: Cascade)
+
+  @@unique([predecessorId, successorId])
+  @@index([projectId])
+  @@index([scheduleId])
+  @@index([successorId])
+}
+
+/// Baseline (bản kế hoạch gốc để so). Đã duyệt thì không sửa, không xóa.
+model ScheduleBaseline {
+  id            String                 @id @default(uuid()) @db.Uuid
+  projectId     String                 @db.Uuid
+  scheduleId    String                 @db.Uuid
+  seq           Int
+  name          String
+  capturedDate  DateTime               @db.Date
+  capturedById  String?                @db.Uuid
+  approvedById  String?                @db.Uuid
+  approvedAt    DateTime?
+  /// Bắt buộc từ baseline 1.
+  reason        String?
+  /// Căn cứ: thay đổi loại GIA_HAN của M11 (tùy chọn).
+  basisChangeId String?                @db.Uuid
+  status        ScheduleBaselineStatus @default(NHAP)
+  createdAt     DateTime               @default(now())
+
+  schedule Schedule               @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  tasks    ScheduleBaselineTask[]
+
+  @@unique([scheduleId, seq])
+  @@index([projectId])
+}
+
+/// Dòng baseline: ngày kế hoạch và khối lượng kế hoạch của công việc lúc chụp.
+model ScheduleBaselineTask {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  baselineId   String   @db.Uuid
+  taskKey      String   @db.Uuid
+  plannedStart DateTime @db.Date
+  plannedEnd   DateTime @db.Date
+  /// Khối lượng kế hoạch theo từng dòng BOQ lúc chụp: [{ boqLineKey, khoiLuong }] (đơn vị khác nhau nên không cộng thành một số).
+  quantities   Json
+
+  baseline ScheduleBaseline @relation(fields: [baselineId], references: [id], onDelete: Cascade)
+
+  @@unique([baselineId, taskKey])
+  @@index([projectId])
+}
+
+/// Ngày nghỉ riêng của dự án, ghi đè danh sách ngày nghỉ chung của cấu hình `tienDo` (docs/48 mục 3.1).
+model ScheduleSetting {
+  projectId   String   @id @db.Uuid
+  /// Danh sách ngày nghỉ dạng YYYY-MM-DD.
+  holidays    Json
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+}
