@@ -221,6 +221,31 @@ describe.skipIf(!hasDatabase)('M8-4: phần việc mở thêm cho tài khoản n
     expect(onBehalf.signatures.at(-1)).toMatchObject({ role: 'TU_VAN_GIAM_SAT', onBehalf: true, userId: chief.id });
   });
 
+  // M8-8: mở thêm đúng một đường dẫn chỉ đọc cho bên giám sát.
+  it('M8-8 cây hạng mục: tư vấn giám sát, chủ đầu tư đọc được cây hạng mục của dự án được mời; không đọc được của dự án khác; thầu phụ không đọc được; không ai thêm, sửa được', async () => {
+    const bridge = (await api(t.app, editor).post(`/du-an/${projectId}/hang-muc`, { ma: 'C1', ten: 'Cầu giả lập số 1', loai: 'CAU' }).expect(201)).body;
+    await api(t.app, editor).post(`/du-an/${projectId}/hang-muc`, { nutChaId: bridge.id, ma: 'T2', ten: 'Trụ T2 giả lập', loai: 'TRU' }).expect(201);
+    const otherProjectId = await createProject(t.prisma, 'Dự án giả lập khác (không mời tài khoản ngoài)');
+    const otherEditor = await createUser(t.prisma, [{ role: 'PHONG_HOP_DONG', projectId: otherProjectId }]);
+    await api(t.app, otherEditor).post(`/du-an/${otherProjectId}/hang-muc`, { ma: 'K1', ten: 'Hạng mục của dự án khác', loai: 'CAU' }).expect(201);
+
+    for (const user of [tvgs, owner]) {
+      const tree = (await api(t.app, user).get(`/du-an/${projectId}/hang-muc`).expect(200)).body;
+      expect(tree).toHaveLength(1);
+      expect(tree[0]).toMatchObject({ code: 'C1', name: 'Cầu giả lập số 1' });
+      expect(tree[0].children.map((n: { name: string }) => n.name)).toEqual(['Trụ T2 giả lập']);
+      // Cây chỉ có mã, tên, loại, lý trình: không có khối lượng, đơn giá, số tiền.
+      expect(JSON.stringify(tree)).not.toMatch(/unitPrice|amount|quantity|donGia|giaTri/);
+      // Không thấy phần của bên khác: dự án không được mời.
+      await api(t.app, user).get(`/du-an/${otherProjectId}/hang-muc`).expect(404);
+      // Chỉ đọc: thêm, sửa vẫn đóng với tài khoản ngoài.
+      await api(t.app, user).post(`/du-an/${projectId}/hang-muc`, { ma: 'X', ten: 'Không được thêm', loai: 'CAU' }).expect(403);
+      await api(t.app, user).patch(`/hang-muc/${bridge.id}`, { ten: 'Không được sửa' }).expect(403);
+    }
+    await api(t.app, sub).get(`/du-an/${projectId}/hang-muc`).expect(403);
+    expect((await api(t.app, editor).get(`/du-an/${projectId}/hang-muc`).expect(200)).body[0].name).toBe('Cầu giả lập số 1');
+  });
+
   it('đổi mật khẩu: tự đổi phải đúng mật khẩu cũ; quản trị đặt lại cho người khác; đều ghi nhật ký, không ghi mật khẩu', async () => {
     await api(t.app, sub).post('/toi/doi-mat-khau', { matKhauCu: 'sai-mat-khau-cu', matKhauMoi: 'mat-khau-moi-gia-lap' }).expect(400);
     await api(t.app, sub).post('/toi/doi-mat-khau', { matKhauCu: PASSWORD, matKhauMoi: 'ngan' }).expect(400);

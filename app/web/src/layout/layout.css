@@ -641,3 +641,12 @@ a.bo-cuc-menu-muc:hover {
     padding: 0;
   }
 }
+
+/* M8-8: lối sang trang tài khoản trong ngăn menu của điện thoại (tên người dùng ở thanh trên bị ẩn cho gọn). */
+.bo-cuc-menu-tai-khoan {
+  margin: var(--kc-2) var(--kc-3);
+  border-top: 1px solid var(--menu-nen-noi);
+  border-radius: 0;
+  padding-top: var(--kc-2);
+  min-height: var(--vung-bam);
+}

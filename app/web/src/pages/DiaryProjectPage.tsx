@@ -7,9 +7,10 @@ import { NotebookPen } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { ActionButton, Badge, Field, Status, useLoad, usePermission, Warnings } from '../components/common';
-import { Breadcrumb, Button, ButtonLink, Card, Collapsible, EmptyState, PageHeader, StatusBadge, Table, Tabs, TextArea, type Tone } from '../components/ui';
+import { Breadcrumb, Button, ButtonLink, Card, Collapsible, EmptyState, Notice, PageHeader, StatusBadge, Table, Tabs, TextArea, type Tone } from '../components/ui';
 import { cachedGet } from '../diary/cache';
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
+import { loadProjectHeader } from '../external/model';
 import { diaryQueue, startAutoSync, type DiaryDraft, type DiaryQueue, type SyncOutcome } from '../diary/queue';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
@@ -33,9 +34,16 @@ const TABS: [string, string][] = [
   ['lenh-dung', 'Lệnh dừng'],
 ];
 
-export function DiaryProjectPage({ projectId, tab, queue = diaryQueue }: { projectId: string; tab: string; queue?: DiaryQueue }) {
-  const project = useLoad(() => cachedGet<{ code: string; name: string }>(`/du-an/${projectId}`), [projectId]);
-  const canWrite = usePermission('NHAT_KY_LAP', projectId);
+// M8-8: tài khoản ngoài của bên giám sát (tư vấn giám sát, chủ đầu tư) chỉ có phần xem nhật ký nhà thầu đã gửi — máy chủ không mở
+// cho họ nháp, lũy kế, lệnh dừng, nên trang không gọi các đường dẫn đó và không hiện nút lập.
+const EXTERNAL_TABS: [string, string][] = [['lich', 'Nhật ký theo ngày']];
+
+export function DiaryProjectPage({ projectId, tab: requestedTab, queue = diaryQueue, external = false }: { projectId: string; tab: string; queue?: DiaryQueue; external?: boolean }) {
+  const project = useLoad(() => (external ? loadProjectHeader(projectId, true) : cachedGet<{ code: string; name: string }>(`/du-an/${projectId}`)), [projectId, external]);
+  const mayWrite = usePermission('NHAT_KY_LAP', projectId);
+  const canWrite = mayWrite && !external;
+  const tabs = external ? EXTERNAL_TABS : TABS;
+  const tab = external ? 'lich' : requestedTab;
   return (
     <section>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Nhật ký thi công' }]} />
@@ -49,9 +57,14 @@ export function DiaryProjectPage({ projectId, tab, queue = diaryQueue }: { proje
           ) : undefined
         }
       />
-      <Tabs label="Các phần của nhật ký" active={tab} items={TABS.map(([code, text]) => ({ id: code, label: text, href: href(`du-an/${projectId}/nhat-ky/${code}`) }))} />
+      <Tabs label="Các phần của nhật ký" active={tab} items={tabs.map(([code, text]) => ({ id: code, label: text, href: href(`du-an/${projectId}/nhat-ky/${code}`) }))} />
+      {external && (
+        <Notice tone="tin" passive>
+          Chỉ hiện nhật ký nhà thầu đã gửi xác nhận. Bấm vào một nhật ký để xem và xác nhận hoặc từ chối với tư cách của bạn.
+        </Notice>
+      )}
       {tab === 'cua-toi' && <MyDiaries projectId={projectId} queue={queue} />}
-      {tab === 'lich' && <DiaryCalendar projectId={projectId} />}
+      {tab === 'lich' && <DiaryCalendar projectId={projectId} external={external} />}
       {tab === 'luy-ke' && <CumulativeView projectId={projectId} />}
       {tab === 'lenh-dung' && <StopOrders projectId={projectId} />}
     </section>
@@ -217,7 +230,7 @@ export function shiftMonth(month: string, delta: number): string {
   return new Date(Date.UTC(year, m - 1 + delta, 1)).toISOString().slice(0, 7);
 }
 
-export function DiaryCalendar({ projectId }: { projectId: string }) {
+export function DiaryCalendar({ projectId, external = false }: { projectId: string; external?: boolean }) {
   const [month, setMonth] = useState(() => todayVietnam().slice(0, 7));
   const weeks = monthWeeks(month);
   const lastDay = weeks.flat().filter(Boolean).at(-1)!;
@@ -266,7 +279,7 @@ export function DiaryCalendar({ projectId }: { projectId: string }) {
                                   <Badge code={r.status} />
                                 </div>
                               ))}
-                              {day <= today && !byDay.has(day) && <div className="ui-chu-phu ui-chu-nho">Chưa có nhật ký</div>}
+                              {day <= today && !byDay.has(day) && <div className="ui-chu-phu ui-chu-nho">{external ? 'Chưa có nhật ký gửi xác nhận' : 'Chưa có nhật ký'}</div>}
                             </>
                           )}
                         </td>

@@ -44,6 +44,8 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'POST toi/doi-mat-khau': '...MOI_TAI_KHOAN_NGOAI',
       'GET du-an': '...MOI_TAI_KHOAN_NGOAI',
       // M8-6: tư vấn giám sát vào được khi dự án bật cờ `tuVanGiamSatXemHopDong` (mặc định tắt).
+      // M8-8: bên giám sát đọc cây hạng mục (chỉ mã, tên, lý trình) để các trang nhật ký, nghiệm thu, đề trình hiện tên hạng mục.
+      'GET du-an/:projectId/hang-muc': '...BEN_GIAM_SAT',
       'GET du-an/:projectId/hop-dong': "'THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",
       'GET hop-dong/:id': "'THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",
       'GET hop-dong/:id/boq': "'THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",

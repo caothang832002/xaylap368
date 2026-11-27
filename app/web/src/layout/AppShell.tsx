@@ -1,6 +1,6 @@
 // GD-1 (docs/60 mục 3): khung bố cục — thanh menu trái màu tối (thu gọn được), thanh trên (dự án đang làm, tìm dự án, chuông
 // nhắc hạn, người dùng và vai trò), thanh dưới và nút thêm nhanh trên điện thoại. Hiển thị theo bề rộng màn hình bằng CSS.
-import { Bell, ChevronsLeft, ChevronsRight, Ellipsis, LogOut, Plus, Search, X } from 'lucide-react';
+import { Bell, ChevronsLeft, ChevronsRight, CircleUserRound, Ellipsis, LogOut, Plus, Search, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../api';
 import { canDo, type Me } from '../components/common';
@@ -136,6 +136,11 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           </button>
         </div>
         {menu}
+        {/* M8-8: trên điện thoại tên người dùng ở thanh trên bị ẩn cho gọn, nên lối sang trang tài khoản (đổi mật khẩu) nằm ở đây. */}
+        <a className={`bo-cuc-menu-muc bo-cuc-menu-tai-khoan bo-cuc-chi-dien-thoai${route.page === 'tai-khoan' ? ' active' : ''}`} href={href('tai-khoan')} aria-current={route.page === 'tai-khoan' ? 'page' : undefined}>
+          <CircleUserRound aria-hidden="true" />
+          <span className="bo-cuc-menu-chu">Tài khoản của tôi</span>
+        </a>
         <button
           type="button"
           className="bo-cuc-nut-thu-gon bo-cuc-chi-may-tinh"

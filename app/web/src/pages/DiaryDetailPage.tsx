@@ -5,11 +5,12 @@
 import { ListChecks, Printer, Send, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
-import { ActionButton, Badge, Status, useLoad, usePermission, Warnings } from '../components/common';
+import { ActionButton, Badge, Status, useLoad, usePermission, Warnings, type Me } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, EmptyState, Kpi, KpiRow, Notice, PageHeader, StatusBadge, Table, TextArea } from '../components/ui';
 import { cachedGet } from '../diary/cache';
 import { contentFromDiary, flattenWbs, formatChainage, type DiaryDetail, type WbsNode } from '../diary/model';
 import { diaryQueue, type DiaryQueue } from '../diary/queue';
+import { loadProjectHeader, myPendingRole, optionalPart } from '../external/model';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
 import { goTo } from './CreateForms';
@@ -39,26 +40,37 @@ function dateTime(value: string | null): string {
   return `${formatDate(local)} ${local.slice(11, 16)}`;
 }
 
-export function DiaryDetailPage({ id, queue = diaryQueue }: { id: string; queue?: DiaryQueue }) {
+// M8-8 `external`: tài khoản ngoài của bên giám sát — tên dự án lấy từ danh sách dự án được mời; số hợp đồng, mã BOQ là phần phụ
+// (tư vấn giám sát chỉ xem được hợp đồng khi dự án bật cờ) nên máy chủ từ chối thì bỏ trống, không báo lỗi; ẩn mọi thứ của người lập.
+export function DiaryDetailPage({ id, queue = diaryQueue, external = false }: { id: string; queue?: DiaryQueue; external?: boolean }) {
   const diary = useLoad(() => api.get<DiaryDetail>(`/nhat-ky/${id}`), [id]);
   return (
     <section>
-      <Status state={diary}>{(d) => <Detail d={d} reload={diary.reload} queue={queue} />}</Status>
+      <Status state={diary}>{(d) => <Detail d={d} reload={diary.reload} queue={queue} external={external} />}</Status>
     </section>
   );
 }
 
-function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queue: DiaryQueue }) {
-  const me = useLoad(() => cachedGet<MeInfo>('/toi'), []);
-  const project = useLoad(() => api.get<{ code: string; name: string }>(`/du-an/${d.projectId}`), [d.projectId]);
-  const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${d.projectId}/hang-muc`), [d.projectId]);
-  const contract = useLoad(() => (d.contractId ? api.get<{ number: string }>(`/hop-dong/${d.contractId}`) : Promise.resolve(null)), [d.contractId]);
-  const boq = useLoad(
-    () => (d.contractId ? api.get<{ dong: { lineKey: string; code: string | null }[] }>(`/hop-dong/${d.contractId}/boq?ngay=${d.date.slice(0, 10)}`) : Promise.resolve({ dong: [] })),
-    [d.contractId, d.date],
-  );
+function Detail({ d, reload, queue, external }: { d: DiaryDetail; reload: () => void; queue: DiaryQueue; external: boolean }) {
+  const me = useLoad(() => cachedGet<MeInfo & Me>('/toi'), []);
+  const project = useLoad(() => loadProjectHeader(d.projectId, external), [d.projectId, external]);
+  // Cây hạng mục: mở cho bên giám sát (chỉ đọc) từ M8-8.
+  const wbs = useLoad(() => optionalPart(api.get<WbsNode[]>(`/du-an/${d.projectId}/hang-muc`), [] as WbsNode[]), [d.projectId]);
+  const contract = useLoad(() => {
+    if (!d.contractId) return Promise.resolve(null);
+    const load = api.get<{ number: string } | null>(`/hop-dong/${d.contractId}`);
+    return external ? optionalPart(load, null) : load;
+  }, [d.contractId, external]);
+  const boq = useLoad(() => {
+    if (!d.contractId) return Promise.resolve({ dong: [] });
+    const load = api.get<{ dong: { lineKey: string; code: string | null }[] }>(`/hop-dong/${d.contractId}/boq?ngay=${d.date.slice(0, 10)}`);
+    return external ? optionalPart(load, { dong: [] }) : load;
+  }, [d.contractId, d.date, external]);
   const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=SiteDiary&doiTuongId=${d.id}`), [d.id]);
-  const canConfirm = usePermission('NHAT_KY_XAC_NHAN', d.projectId);
+  const mayConfirm = usePermission('NHAT_KY_XAC_NHAN', d.projectId);
+  // Tài khoản ngoài chỉ xác nhận khi lần gửi này còn chờ ý kiến của đúng vai trò mình (máy chủ trả danh sách còn thiếu).
+  const pendingRole = external ? myPendingRole(me.data ?? null, d.projectId, d.conThieuXacNhan) : null;
+  const canConfirm = mayConfirm && (!external || pendingRole !== null);
   const [comment, setComment] = useState('');
 
   const isAuthor = me.data?.id === d.authorId;
@@ -110,7 +122,7 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
         <dt>Dự án</dt>
         <dd>{project.data ? `${project.data.code} — ${project.data.name}` : '…'}</dd>
         <dt>Hợp đồng</dt>
-        <dd>{d.contractId ? (contract.data?.number ?? '…') : '—'}</dd>
+        <dd>{d.contractId ? (contract.data?.number ?? (contract.loading ? '…' : '—')) : '—'}</dd>
         <dt>Ca</dt>
         <dd>{label(d.shift)}</dd>
         <dt>Người lập</dt>
@@ -129,14 +141,14 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
           Đây là <strong>bản đính chính</strong> của <a href={href(`nhat-ky/${d.correctsDiaryId}`)}>nhật ký đã xác nhận trước đó</a>. Lý do: {d.correctionReason}
         </Notice>
       )}
-      {(d.dinhChinhBoi ?? []).map((c) => (
+      {(d.dinhChinhBoi ?? []).filter((c) => !external || c.status !== 'NHAP').map((c) => (
         <Notice passive key={c.id} tone="cho">
           Nhật ký này đã có <a href={href(`nhat-ky/${c.id}`)}>bản đính chính</a> <Badge code={c.status} />. Lý do: {c.correctionReason}. Bản này được giữ nguyên để đối chiếu.
         </Notice>
       ))}
 
       <Warnings checks={d.canhBao} />
-      {(d.thieuTruongBatBuoc ?? []).length > 0 && d.status !== 'DA_XAC_NHAN' && (
+      {!external && (d.thieuTruongBatBuoc ?? []).length > 0 && d.status !== 'DA_XAC_NHAN' && (
         <div className="ui-the ui-the-loi" role="note" aria-label="Mục bắt buộc còn thiếu">
           <strong>Còn thiếu mục bắt buộc theo mẫu của dự án (PL-01), chưa gửi xác nhận được:</strong>
           <ul>
@@ -147,7 +159,7 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
         </div>
       )}
 
-      {(d.aiChoDuyet ?? 0) > 0 && (
+      {!external && (d.aiChoDuyet ?? 0) > 0 && (
         <p className="ui-the ui-the-loi" role="note" aria-label="AI đề xuất chờ duyệt">
           Còn {d.aiChoDuyet} dòng có nhãn "AI đề xuất" chưa được người lập chấp nhận hoặc sửa (PL-18), chưa gửi xác nhận được.
         </p>
@@ -227,7 +239,7 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
               {e.peopleInvolved && <div className="ui-chu-phu ui-chu-nho">Người liên quan: {e.peopleInvolved}</div>}
               {e.type === 'AN_TOAN' && e.severity === 'NANG' && (
                 <div className="ui-chu-nho">
-                  Sự việc này sinh lệnh dừng thi công (PL-08). <a href={href(`du-an/${d.projectId}/nhat-ky/lenh-dung`)}>Xem lệnh dừng</a>
+                  Sự việc này sinh lệnh dừng thi công (PL-08). {!external && <a href={href(`du-an/${d.projectId}/nhat-ky/lenh-dung`)}>Xem lệnh dừng</a>}
                 </div>
               )}
             </li>
@@ -279,7 +291,7 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
       </Card>
 
       <div className="ui-thanh ui-khong-in" aria-label="Thao tác">
-        {editable && (
+        {editable && !external && (
           <>
             <Button variant="phu" onClick={edit}>
               Sửa nhật ký
@@ -294,7 +306,7 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
             )}
           </>
         )}
-        {isAuthor && d.status === 'DA_XAC_NHAN' && (d.dinhChinhBoi ?? []).length === 0 && (
+        {isAuthor && !external && d.status === 'DA_XAC_NHAN' && (d.dinhChinhBoi ?? []).length === 0 && (
           <ButtonLink href={href(`nhat-ky/${d.id}/dinh-chinh`)}>Đính chính</ButtonLink>
         )}
         <Button variant="phu" icon={<Printer />} onClick={() => window.print()}>
@@ -303,8 +315,12 @@ function Detail({ d, reload, queue }: { d: DiaryDetail; reload: () => void; queu
       </div>
 
       {d.status === 'CHO_XAC_NHAN' && isAuthor && <p className="ui-chu-phu ui-khong-in">Bạn là người lập nên không tự xác nhận nhật ký này.</p>}
+      {external && d.status === 'CHO_XAC_NHAN' && me.data && mayConfirm && pendingRole === null && (
+        <p className="ui-chu-phu ui-khong-in">Lần gửi này không còn chờ ý kiến của bạn (đã có ý kiến, hoặc dự án không yêu cầu vai trò của bạn xác nhận).</p>
+      )}
       {d.status === 'CHO_XAC_NHAN' && !isAuthor && canConfirm && me.data && (
         <div className="ui-the ui-khong-in" role="group" aria-label="Xác nhận nhật ký">
+          {pendingRole && <p>Bạn xác nhận với tư cách <strong>{label(pendingRole).toLowerCase()}</strong>.</p>}
           <TextArea label="Ý kiến (bắt buộc khi từ chối)" value={comment} onChange={(e) => setComment(e.target.value)} />
           <div className="ui-thanh">
             <ActionButton action={() => api.post(`/nhat-ky/${d.id}/xac-nhan`, { yKien: comment.trim() || null })} onDone={reload}>

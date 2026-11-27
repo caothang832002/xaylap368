@@ -9,7 +9,8 @@ import { BoqImportPage } from './pages/BoqImportPage';
 import { CashflowProjectPage } from './pages/CashflowPage';
 import { ContractPage } from './pages/ContractPage';
 import type { Me } from './components/common';
-import { Skeleton } from './components/ui';
+import { Notice, Skeleton } from './components/ui';
+import { externalPageAllowed } from './external/model';
 import { clearCachedLists } from './diary/cache';
 import { AppShell } from './layout/AppShell';
 import { DiaryDetailPage } from './pages/DiaryDetailPage';
@@ -26,7 +27,7 @@ import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
 import { DeadlinesProjectPage } from './pages/DeadlinesPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
-import { useRoute } from './router';
+import { href, useRoute } from './router';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -84,6 +85,12 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   }
 
   const external = me?.taiKhoanNgoai === true;
+  // M8-8: mọi trang ngoài bốn trang chung chờ biết loại tài khoản rồi mới vẽ, để tài khoản ngoài không gọi nhầm đường dẫn chỉ mở
+  // cho người trong công ty. Trang chưa mở cho tài khoản ngoài thì hiện lời báo, không vẽ trang (đóng theo mặc định, giống máy chủ).
+  const common = externalPageAllowed(route.page, null);
+  const waiting = !meKnown && !common;
+  const blocked = meKnown && external && !externalPageAllowed(route.page, me);
+  const page = waiting || blocked ? null : route.page;
 
   // GD-1 (docs/60 mục 3): khung bố cục dùng chung — menu trái, thanh trên, thanh dưới trên điện thoại.
   return (
@@ -99,31 +106,37 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
         setLoggedIn(false);
       }}
     >
+      {waiting && <Skeleton />}
+      {blocked && (
+        <Notice tone="tin" passive title="Phần này không mở cho tài khoản của bạn">
+          Tài khoản của bạn chỉ dùng các mục có ở menu. <a href={href('du-an')}>Về danh sách dự án</a>
+        </Notice>
+      )}
       {route.page === 'du-an' && <ProjectsPage />}
-      {route.page === 'tong-quan' && <OverviewPage />}
+      {route.page === 'tong-quan' && page && <OverviewPage />}
       {/* M8-7: tài khoản ngoài dùng trang dự án, trang hợp đồng rút gọn (chỉ gọi các đường dẫn máy chủ đã mở cho họ). */}
       {route.page === 'chi-tiet-du-an' && (!meKnown ? <Skeleton /> : external ? <ExternalProjectPage projectId={route.id} me={me} /> : <ProjectDetailPage id={route.id} />)}
-      {route.page === 'nhat-ky-du-an' && <DiaryProjectPage projectId={route.id} tab={route.tab} />}
-      {route.page === 'lap-nhat-ky' && <DiaryEditPage projectId={route.id} syncKey={route.key} />}
-      {route.page === 'nhat-ky' && <DiaryDetailPage id={route.id} />}
-      {route.page === 'dinh-chinh-nhat-ky' && <DiaryCorrectionPage id={route.id} />}
-      {route.page === 'nghiem-thu-du-an' && <AcceptanceProjectPage projectId={route.id} tab={route.tab} />}
-      {route.page === 'lap-nghiem-thu' && <AcceptanceCreatePage projectId={route.id} requestId={route.requestId} />}
-      {route.page === 'nghiem-thu' && <AcceptanceDetailPage id={route.id} />}
-      {route.page === 'sua-nghiem-thu' && <AcceptanceEditPage id={route.id} />}
+      {route.page === 'nhat-ky-du-an' && page && <DiaryProjectPage projectId={route.id} tab={route.tab} external={external} />}
+      {route.page === 'lap-nhat-ky' && page && <DiaryEditPage projectId={route.id} syncKey={route.key} />}
+      {route.page === 'nhat-ky' && page && <DiaryDetailPage id={route.id} external={external} />}
+      {route.page === 'dinh-chinh-nhat-ky' && page && <DiaryCorrectionPage id={route.id} />}
+      {route.page === 'nghiem-thu-du-an' && page && <AcceptanceProjectPage projectId={route.id} tab={route.tab} external={external} />}
+      {route.page === 'lap-nghiem-thu' && page && <AcceptanceCreatePage projectId={route.id} requestId={route.requestId} />}
+      {route.page === 'nghiem-thu' && page && <AcceptanceDetailPage id={route.id} external={external} />}
+      {route.page === 'sua-nghiem-thu' && page && <AcceptanceEditPage id={route.id} />}
       {route.page === 'hop-dong' && (!meKnown ? <Skeleton /> : external ? <ExternalContractPage id={route.id} tab={route.tab} me={me} /> : <ContractPage id={route.id} tab={route.tab} />)}
-      {route.page === 'nhap-boq' && <BoqImportPage id={route.id} />}
-      {route.page === 'thanh-toan-du-an' && <PaymentProjectPage projectId={route.id} contractId={route.contractId} />}
-      {route.page === 'ky-thanh-toan' && <PaymentPeriodPage id={route.id} tab={route.tab} />}
-      {route.page === 'dong-tien-du-an' && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
-      {route.page === 'kho-du-an' && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
-      {route.page === 'phieu-kho' && <StockVoucherPage id={route.id} />}
-      {route.page === 'hien-truong-du-an' && <FieldworkProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
-      {route.page === 'ho-so-du-an' && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
-      {route.page === 'bao-lanh' && <GuaranteeBookPage />}
-      {route.page === 'bao-hiem-bao-hanh-du-an' && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
-      {route.page === 'nhac-han' && <RemindersPage />}
-      {route.page === 'quan-tri' && <AdminPage tab={route.tab} />}
+      {route.page === 'nhap-boq' && page && <BoqImportPage id={route.id} />}
+      {route.page === 'thanh-toan-du-an' && page && <PaymentProjectPage projectId={route.id} contractId={route.contractId} />}
+      {route.page === 'ky-thanh-toan' && page && <PaymentPeriodPage id={route.id} tab={route.tab} />}
+      {route.page === 'dong-tien-du-an' && page && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
+      {route.page === 'kho-du-an' && page && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
+      {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}
+      {route.page === 'hien-truong-du-an' && page && <FieldworkProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} external={external} />}
+      {route.page === 'ho-so-du-an' && page && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
+      {route.page === 'bao-lanh' && page && <GuaranteeBookPage />}
+      {route.page === 'bao-hiem-bao-hanh-du-an' && page && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
+      {route.page === 'nhac-han' && page && <RemindersPage />}
+      {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
     </AppShell>
   );

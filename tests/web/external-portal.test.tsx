@@ -117,7 +117,8 @@ describe('M8-7: trang hợp đồng rút gọn', () => {
     expect(screen.queryByText(/Tổng thành tiền/)).toBeNull();
     expect(screen.getByText('Công ty thầu phụ giả lập')).toBeInTheDocument();
     // Không gọi các đường dẫn nội bộ của trang hợp đồng đầy đủ (ràng buộc, bảo lãnh, lịch sử, trần, tệp).
-    expect(calls.map((c) => c.url).sort()).toEqual(['/api/hop-dong/c2', '/api/hop-dong/c2/boq']);
+    // M8-8: thêm đúng một lời gọi lấy danh sách tệp của chính hợp đồng này (đường dẫn mở cho thầu phụ từ M8-4).
+    expect(calls.map((c) => c.url).sort()).toEqual(['/api/hop-dong/c2', '/api/hop-dong/c2/boq', '/api/tep?doiTuong=Contract&doiTuongId=c2']);
   });
 
   it('thầu phụ, dự án đã mở đơn giá: hiện đơn giá, thành tiền và tổng đúng số máy chủ trả', async () => {

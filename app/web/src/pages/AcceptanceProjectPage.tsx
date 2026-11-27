@@ -11,6 +11,7 @@ import { ACCEPTANCE_TYPES, TYPE_LABELS, type AcceptanceSetting, type SuggestionR
 import { ActionButton, Badge, errorText, Field, Status, useLoad, usePermission } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, CheckInput, EmptyState, FormActions, Notice, PageHeader, StatusBadge, Table, Tabs } from '../components/ui';
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
+import { loadProjectHeader, optionalPart } from '../external/model';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
 
@@ -57,9 +58,17 @@ const TABS: [string, string][] = [
 
 const STATUS_FILTERS = ['', 'NHAP', 'CHO_KY', 'DA_KY', 'HUY'];
 
-export function AcceptanceProjectPage({ projectId, tab }: { projectId: string; tab: string }) {
-  const project = useLoad(() => api.get<{ code: string; name: string }>(`/du-an/${projectId}`), [projectId]);
-  const canWrite = usePermission('NGHIEM_THU_LAP', projectId);
+// M8-8: tài khoản ngoài của bên giám sát chỉ có danh sách biên bản đã trình ký của hợp đồng nhận thầu — máy chủ không mở cho họ
+// yêu cầu nghiệm thu, lũy kế, cấu hình ký, nên trang không gọi các đường dẫn đó và không hiện nút lập.
+const EXTERNAL_TABS: [string, string][] = [['bien-ban', 'Biên bản']];
+const EXTERNAL_STATUS_FILTERS = ['', 'CHO_KY', 'DA_KY', 'HUY'];
+
+export function AcceptanceProjectPage({ projectId, tab: requestedTab, external = false }: { projectId: string; tab: string; external?: boolean }) {
+  const project = useLoad(() => loadProjectHeader(projectId, external), [projectId, external]);
+  const mayWrite = usePermission('NGHIEM_THU_LAP', projectId);
+  const canWrite = mayWrite && !external;
+  const tabs = external ? EXTERNAL_TABS : TABS;
+  const tab = external ? 'bien-ban' : requestedTab;
   return (
     <section>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Nghiệm thu' }]} />
@@ -73,8 +82,13 @@ export function AcceptanceProjectPage({ projectId, tab }: { projectId: string; t
           ) : undefined
         }
       />
-      <Tabs label="Các phần của nghiệm thu" active={tab} items={TABS.map(([code, text]) => ({ id: code, label: text, href: href(`du-an/${projectId}/nghiem-thu/${code}`) }))} />
-      {tab === 'bien-ban' && <RecordList projectId={projectId} />}
+      <Tabs label="Các phần của nghiệm thu" active={tab} items={tabs.map(([code, text]) => ({ id: code, label: text, href: href(`du-an/${projectId}/nghiem-thu/${code}`) }))} />
+      {external && (
+        <Notice tone="tin" passive>
+          Chỉ hiện biên bản nhà thầu đã trình ký. Bấm vào số biên bản để xem và ký hoặc trả lại với tư cách của bạn.
+        </Notice>
+      )}
+      {tab === 'bien-ban' && <RecordList projectId={projectId} external={external} />}
       {tab === 'yeu-cau' && <RequestList projectId={projectId} canWrite={canWrite} />}
       {tab === 'luy-ke' && <AcceptanceCumulative projectId={projectId} />}
       {tab === 'cau-hinh' && <SettingView projectId={projectId} />}
@@ -84,17 +98,21 @@ export function AcceptanceProjectPage({ projectId, tab }: { projectId: string; t
 
 // ---------------------------------------------------------------- Biên bản
 
-export function RecordList({ projectId }: { projectId: string }) {
+export function RecordList({ projectId, external = false }: { projectId: string; external?: boolean }) {
   const [status, setStatus] = useState('');
   const rows = useLoad(() => api.get<RecordRow[]>(`/du-an/${projectId}/nghiem-thu/bien-ban${status ? `?trangThai=${status}` : ''}`), [projectId, status]);
-  const contracts = useLoad(() => api.get<ContractOption[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
-  const contractNo = (id: string) => contracts.data?.find((c) => c.id === id)?.number ?? '…';
+  // M8-8: số hợp đồng là phần phụ với tài khoản ngoài (tư vấn giám sát chỉ xem được hợp đồng khi dự án bật cờ): bị từ chối thì để trống.
+  const contracts = useLoad(() => {
+    const load = api.get<ContractOption[]>(`/du-an/${projectId}/hop-dong`);
+    return external ? optionalPart(load, [] as ContractOption[]) : load;
+  }, [projectId, external]);
+  const contractNo = (id: string) => contracts.data?.find((c) => c.id === id)?.number ?? (contracts.loading ? '…' : '—');
   return (
     <>
       <div className="ui-thanh ui-thanh-khung">
         <Field label="Trạng thái">
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            {STATUS_FILTERS.map((s) => (
+            {(external ? EXTERNAL_STATUS_FILTERS : STATUS_FILTERS).map((s) => (
               <option key={s} value={s}>
                 {s ? label(s) : 'Tất cả'}
               </option>
@@ -105,7 +123,7 @@ export function RecordList({ projectId }: { projectId: string }) {
       <Status state={rows}>
         {(list) =>
           list.length === 0 ? (
-            <EmptyState title="Chưa có biên bản nghiệm thu." hint="Lập biên bản từ yêu cầu nghiệm thu, hoặc bấm “Lập biên bản nghiệm thu”." />
+            <EmptyState title={external ? 'Chưa có biên bản nghiệm thu nào được trình ký.' : 'Chưa có biên bản nghiệm thu.'} hint={external ? 'Khi nhà thầu trình ký, biên bản sẽ hiện ở đây.' : 'Lập biên bản từ yêu cầu nghiệm thu, hoặc bấm “Lập biên bản nghiệm thu”.'} />
           ) : (
             <Table aria-label="Biên bản nghiệm thu">
                 <thead>
