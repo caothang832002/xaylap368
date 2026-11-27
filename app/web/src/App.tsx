@@ -16,6 +16,7 @@ import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
 import { PaymentProjectPage } from './pages/PaymentListPage';
 import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
+import { OverviewPage } from './pages/OverviewPage';
 import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
@@ -87,6 +88,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       }}
     >
       {route.page === 'du-an' && <ProjectsPage />}
+      {route.page === 'tong-quan' && <OverviewPage />}
       {route.page === 'chi-tiet-du-an' && <ProjectDetailPage id={route.id} />}
       {route.page === 'nhat-ky-du-an' && <DiaryProjectPage projectId={route.id} tab={route.tab} />}
       {route.page === 'lap-nhat-ky' && <DiaryEditPage projectId={route.id} syncKey={route.key} />}

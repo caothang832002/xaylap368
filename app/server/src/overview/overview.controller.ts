@@ -1,0 +1,139 @@
+// TQ-1 (docs/46, mục "Tổng quan lãnh đạo"): một API cho màn hình tổng quan — theo từng dự án và toàn công ty: giá trị hợp đồng phần
+// 368, đã nghiệm thu, đã xuất hóa đơn, đã thu, công nợ quá hạn, tạm ứng chưa thu hồi, bảo lãnh sắp hết hạn, cảnh báo vượt định
+// mức, nhật ký chưa xác nhận.
+// - KHÔNG có công thức mới: mỗi số lấy đúng từ nơi đã tính nó ở các phân hệ (liên danh M1, ba mốc và công nợ M5, tạm ứng M1, nhắc
+//   hạn M1, định mức M9-2, nhật ký M2), để bấm vào số nào ở màn hình cũng ra đúng danh sách gốc có cùng số.
+// - Chỉ đọc. Đi qua lớp lọc phạm vi: mỗi người chỉ thấy dự án mình được xem. Trong một dự án, số nào cần quyền riêng mà người xem
+//   không có thì trả `null` (không trả 0): đã nghiệm thu, hóa đơn, đã thu, công nợ cần DONG_TIEN_XEM (docs/44 mục 4: chỉ huy
+//   trưởng không thấy công nợ); số của hợp đồng giao thầu cần quyền xem đơn giá giao thầu; vượt định mức cần KHO_XEM.
+// - Số của 368 chỉ tính phần việc của 368 trong liên danh (CON-02, docs/44 mục 3). Công nợ: theo phần việc từng kỳ như báo cáo
+//   công nợ M5-2. Đã nghiệm thu, đã xuất hóa đơn, đã thu, tạm ứng nhận của hợp đồng liên danh: chia theo tỷ trọng giá trị thành
+//   viên (hệ thống chưa ghi các số này theo từng thành viên) — có cờ `coLienDanh` để màn hình ghi chú.
+import { Controller, Get, Query } from '@nestjs/common';
+import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
+import { can, type UserContext } from '../access/user-context.js';
+import { CurrentUser } from '../auth/auth.guard.js';
+import { loadLedger } from '../cashflow/cashflow-queries.js';
+import { ownShare } from '../cashflow/debt-calc.js';
+import { cashflowConfig, contractDebt, jvMembersOf } from '../cashflow/debt-queries.js';
+import { parseInput, zDate } from '../common/validation.js';
+import { pickEffectiveVersion, today } from '../contracts/versioning.js';
+import { confirmationDueDate } from '../diary/diary-progress.js';
+import { selfShare } from '../jv/joint-venture.js';
+import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { diaryConfirmDays, reminderThresholds } from '../reminders/reminders.controller.js';
+import { reminderLevel } from '../reminders/reminders.js';
+import { normComparison } from '../stock/norm-queries.js';
+import { outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
+
+interface Settings {
+  at: Date;
+  cashflow: Awaited<ReturnType<typeof cashflowConfig>>;
+  thresholds: number[];
+  confirmDays: number;
+}
+
+@Controller()
+export class OverviewController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get('tong-quan')
+  async overview(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string) {
+    const settings: Settings = { at: ngay ? parseInput(zDate, ngay) : today(), cashflow: await cashflowConfig(this.prisma), thresholds: await reminderThresholds(this.prisma), confirmDays: await diaryConfirmDays(this.prisma) };
+    const scoped = this.prisma.forUser(me);
+    const projects = await scoped.project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+    const rows = [];
+    for (const project of projects) rows.push({ duAnId: project.id, ma: project.code, ten: project.name, ...(await this.projectRow(scoped, me, project.id, settings)) });
+    return {
+      ngay: settings.at,
+      mocNhacBaoLanhNgay: settings.thresholds,
+      nhatKyChoXacNhanNgay: settings.confirmDays,
+      duAn: rows,
+      tong: overviewTotals(rows),
+      ghiChu: [
+        'Số của 368 chỉ tính phần việc của 368 trong liên danh, không cộng phần của thành viên khác.',
+        'Số để trống là số bạn không được xem ở dự án đó; tổng toàn công ty chỉ cộng các dự án bạn xem được số ấy.',
+      ],
+    };
+  }
+
+  private async projectRow(scoped: ScopedPrisma, me: UserContext, projectId: string, s: Settings): Promise<OverviewRow & { coLienDanh: boolean; soHopDongGiaoThauBiChe: number }> {
+    const out = outputContextFor(me);
+    const seesCash = can(me, 'DONG_TIEN_XEM', projectId);
+    const seesStock = can(me, 'KHO_XEM', projectId);
+    const contracts = await scoped.contract.findMany({ where: { projectId }, orderBy: { signedDate: 'asc' } });
+    const row: OverviewRow = {
+      giaTriHopDong368: 0n,
+      daNghiemThu368: seesCash ? 0n : null, daXuatHoaDon368: seesCash ? 0n : null, daThu368: seesCash ? 0n : null, conPhaiThu368: seesCash ? 0n : null, phaiThuQuaHan368: seesCash ? 0n : null,
+      conPhaiTra: seesCash ? 0n : null, phaiTraQuaHan: seesCash ? 0n : null,
+      tamUngNhanChuaThuHoi368: 0n, tamUngGiaoChuaThuHoi: 0n,
+      baoLanhSapHetHan: 0, baoLanhQuaHan: 0, nhatKyChoXacNhan: 0, nhatKyQuaHanXacNhan: 0,
+      vuotDinhMucCanhBao: seesStock ? 0 : null, vuotDinhMucCanDuyet: seesStock ? 0 : null,
+    };
+    let hasJv = false;
+    let hiddenSubcontracts = 0;
+
+    for (const contract of contracts) {
+      const advances = await scoped.advance.findMany({ where: { contractId: contract.id }, include: { disbursements: { select: { amount: true, status: true } }, recoveries: { select: { amount: true } } } });
+      const advanceBalance = advances.reduce((sum, a) => sum + outstandingAdvance(a), 0n);
+      if (contract.direction === 'GIAO_THAU') {
+        // Hợp đồng giao thầu: mọi số đều để lộ giá giao thầu, nên cần quyền xem đơn giá giao thầu (như báo cáo công nợ M5-2).
+        if (!canSeeContractPriceTotals(out, contract)) {
+          hiddenSubcontracts += 1;
+          continue;
+        }
+        row.tamUngGiaoChuaThuHoi! += advanceBalance;
+        if (seesCash) {
+          const debt = await contractDebt(scoped, this.prisma, contract, s.cashflow, s.at);
+          row.conPhaiTra! += debt.phan368.conLai;
+          row.phaiTraQuaHan! += debt.phan368.quaHan;
+        }
+        continue;
+      }
+      const members = await jvMembersOf(scoped, contract.id);
+      const partyB = await this.prisma.partner.findUnique({ where: { id: contract.partyBId }, select: { isInternal: true } });
+      const share = { direction: 'NHAN_THAU' as const, partyBIsInternal: partyB?.isInternal ?? false, members };
+      const own = (amount: bigint) => ownShare(amount, share, null);
+      if (members.length > 0) hasJv = true;
+      // Giá trị hợp đồng: trần hôm nay (phiên bản hiệu lực tại ngày xét), chưa có phiên bản hiệu lực thì giá trị ban đầu — như báo cáo giá trị của M1.
+      const versions = await scoped.contractVersion.findMany({ where: { contractId: contract.id } });
+      row.giaTriHopDong368 += selfShare(pickEffectiveVersion(versions, s.at)?.value ?? contract.value, members, share.partyBIsInternal);
+      row.tamUngNhanChuaThuHoi368 += own(advanceBalance);
+      if (!seesCash) continue;
+      // Ba mốc của M5 (docs/44): đã nghiệm thu – đã xuất hóa đơn – đã thu, cùng cách lấy số với API tổng hợp dòng tiền của hợp đồng.
+      const ledger = await loadLedger(scoped, contract.id);
+      const events = await scoped.acceptanceEvent.findMany({ where: { contractId: contract.id, supersededAt: null }, select: { amount: true } });
+      row.daNghiemThu368! += own(events.reduce((sum, e) => sum + e.amount, 0n));
+      row.daXuatHoaDon368! += own([...ledger.effective.values()].filter((e) => e.live).reduce((sum, e) => sum + e.total, 0n));
+      row.daThu368! += own(ledger.liveEntries.reduce((sum, e) => sum + e.amount, 0n));
+      const debt = await contractDebt(scoped, this.prisma, contract, s.cashflow, s.at);
+      row.conPhaiThu368! += debt.phan368.conLai;
+      row.phaiThuQuaHan368! += debt.phan368.quaHan;
+    }
+    // Còn hợp đồng giao thầu bị che: không trả số thiếu (dễ bị hiểu là số đủ) — trả null cho các số của giao thầu.
+    if (hiddenSubcontracts > 0) {
+      row.tamUngGiaoChuaThuHoi = null;
+      row.conPhaiTra = null;
+      row.phaiTraQuaHan = null;
+    }
+
+    // Bảo lãnh còn hiệu lực trên sổ: đến mốc nhắc (sắp hết hạn) hoặc đã quá ngày hết hạn — cùng mốc với bảng nhắc hạn.
+    const guarantees = await scoped.guarantee.findMany({ where: { projectId, status: 'HIEU_LUC' }, select: { expiryDate: true } });
+    for (const g of guarantees) {
+      const level = reminderLevel(g.expiryDate, s.at, s.thresholds);
+      if (level?.kind === 'QUA_HAN') row.baoLanhQuaHan += 1;
+      else if (level) row.baoLanhSapHetHan += 1;
+    }
+    const waiting = await scoped.siteDiary.findMany({ where: { projectId, status: 'CHO_XAC_NHAN' }, select: { submittedAt: true } });
+    row.nhatKyChoXacNhan = waiting.length;
+    row.nhatKyQuaHanXacNhan = waiting.filter((d) => d.submittedAt && confirmationDueDate(d.submittedAt, s.at, s.confirmDays)).length;
+    if (seesStock) {
+      for (const contract of contracts) {
+        const { rows } = await normComparison(scoped, contract, s.at);
+        row.vuotDinhMucCanhBao! += rows.filter((r) => r.level === 1).length;
+        row.vuotDinhMucCanDuyet! += rows.filter((r) => r.level === 2).length;
+      }
+    }
+    return { ...row, coLienDanh: hasJv, soHopDongGiaoThauBiChe: hiddenSubcontracts };
+  }
+}

@@ -5,6 +5,7 @@ import { isStockTab, type StockTab } from './stock/model';
 
 export type Route =
   | { page: 'du-an' }
+  | { page: 'tong-quan' }
   | { page: 'chi-tiet-du-an'; id: string }
   | { page: 'nhat-ky-du-an'; id: string; tab: string }
   | { page: 'lap-nhat-ky'; id: string; key: string | null }
@@ -50,6 +51,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
+  // TQ-1: màn hình tổng quan lãnh đạo.
+  if (parts[0] === 'tong-quan') return { page: 'tong-quan' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };
   if (parts[0] === 'nhac-han') return { page: 'nhac-han' };
   return { page: 'du-an' };

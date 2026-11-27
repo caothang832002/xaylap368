@@ -1,0 +1,128 @@
+// TQ-1 (docs/46, mục "Tổng quan lãnh đạo"): một màn hình cho ban giám đốc — giá trị hợp đồng phần 368, đã nghiệm thu, đã xuất hóa
+// đơn, đã thu, công nợ quá hạn, tạm ứng chưa thu hồi, bảo lãnh sắp hết hạn, cảnh báo vượt định mức, nhật ký chưa xác nhận; theo
+// toàn công ty và từng dự án. Bấm vào số nào của một dự án thì ra danh sách gốc của số đó.
+// Giao diện KHÔNG tự tính: mọi số, kể cả số toàn công ty, là số máy chủ trả về. Số người xem không được xem hiện "không được xem".
+// Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+import { Banknote, BookOpenCheck, ClipboardCheck, FileText, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { api } from '../api';
+import { Status, useLoad } from '../components/common';
+import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, StatusBadge, type Column } from '../components/ui';
+import { formatDate, formatMoney } from '../format';
+import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
+import { href } from '../router';
+
+const HIDDEN = <span className="ui-chu-phu">không được xem</span>;
+const dong = (value: string) => `${formatMoney(value)} đ`;
+
+/** Một số của một dự án: là đường dẫn tới danh sách gốc; số bị che thì không có đường dẫn. */
+function Cell({ p, k, strong }: { p: OverviewProject; k: OverviewKey; strong?: boolean }) {
+  const value = p[k];
+  if (value === null) return HIDDEN;
+  const text = typeof value === 'number' ? String(value) : formatMoney(value);
+  if (value === 0 || value === '0') return <>{text}</>;
+  return <a href={href(sourcePath(k, p.duAnId))}>{strong ? <strong>{text}</strong> : text}</a>;
+}
+
+export function OverviewPage() {
+  const state = useLoad(() => api.get<Overview>('/tong-quan'), []);
+  return (
+    <section>
+      <PageHeader title="Tổng quan" />
+      <Status state={state}>{(o) => <OverviewView o={o} />}</Status>
+    </section>
+  );
+}
+
+function OverviewView({ o }: { o: Overview }) {
+  const t = o.tong;
+  const note = (key: OverviewKey, fallback?: ReactNode) => hiddenNote(t, key) ?? fallback;
+  const money: Column<OverviewProject>[] = [
+    { key: 'du-an', header: 'Dự án', wide: true, render: (p) => <ProjectName p={p} /> },
+    { key: 'gia-tri', header: 'Giá trị hợp đồng phần 368', numeric: true, render: (p) => <Cell p={p} k="giaTriHopDong368" /> },
+    { key: 'nghiem-thu', header: 'Đã nghiệm thu', numeric: true, render: (p) => <Cell p={p} k="daNghiemThu368" /> },
+    { key: 'hoa-don', header: 'Đã xuất hóa đơn', numeric: true, render: (p) => <Cell p={p} k="daXuatHoaDon368" /> },
+    { key: 'da-thu', header: 'Đã thu', numeric: true, render: (p) => <Cell p={p} k="daThu368" /> },
+    { key: 'con-thu', header: 'Còn phải thu', numeric: true, render: (p) => <Cell p={p} k="conPhaiThu368" /> },
+    { key: 'qua-han', header: 'Phải thu quá hạn', numeric: true, render: (p) => <Cell p={p} k="phaiThuQuaHan368" strong /> },
+    { key: 'tra-qua-han', header: 'Phải trả thầu phụ quá hạn', numeric: true, render: (p) => <Cell p={p} k="phaiTraQuaHan" strong /> },
+    { key: 'tam-ung-nhan', header: 'Tạm ứng đã nhận chưa thu hồi', numeric: true, render: (p) => <Cell p={p} k="tamUngNhanChuaThuHoi368" /> },
+    { key: 'tam-ung-giao', header: 'Tạm ứng cho thầu phụ chưa thu hồi', numeric: true, render: (p) => <Cell p={p} k="tamUngGiaoChuaThuHoi" /> },
+  ];
+  const watch: Column<OverviewProject>[] = [
+    { key: 'du-an', header: 'Dự án', wide: true, render: (p) => <ProjectName p={p} /> },
+    { key: 'bl-sap', header: 'Bảo lãnh sắp hết hạn', numeric: true, render: (p) => <Cell p={p} k="baoLanhSapHetHan" /> },
+    { key: 'bl-qua', header: 'Bảo lãnh đã quá hạn', numeric: true, render: (p) => <Cell p={p} k="baoLanhQuaHan" strong /> },
+    { key: 'dm-canh-bao', header: 'Vượt định mức — cảnh báo', numeric: true, render: (p) => <Cell p={p} k="vuotDinhMucCanhBao" /> },
+    { key: 'dm-can-duyet', header: 'Vượt định mức — cần duyệt', numeric: true, render: (p) => <Cell p={p} k="vuotDinhMucCanDuyet" strong /> },
+    { key: 'nk-cho', header: 'Nhật ký chờ xác nhận', numeric: true, render: (p) => <Cell p={p} k="nhatKyChoXacNhan" /> },
+    { key: 'nk-qua', header: 'Nhật ký quá hạn xác nhận', numeric: true, render: (p) => <Cell p={p} k="nhatKyQuaHanXacNhan" strong /> },
+  ];
+  return (
+    <>
+      <p className="ui-chu-phu">
+        Số liệu tại ngày {formatDate(o.ngay)}, gồm {o.duAn.length} dự án bạn được xem. Tiền tính bằng đồng.
+      </p>
+      <Card title="Toàn công ty">
+        <KpiRow>
+          <Kpi label="Giá trị hợp đồng phần 368" value={dong(t.giaTriHopDong368)} tone="tin" note="hợp đồng nhận thầu, theo phiên bản đang hiệu lực" icon={<FileText />} />
+          <Kpi label="Đã nghiệm thu" value={dong(t.daNghiemThu368)} note={note('daNghiemThu368', 'biên bản đã ký')} icon={<ClipboardCheck />} />
+          <Kpi label="Đã xuất hóa đơn" value={dong(t.daXuatHoaDon368)} note={note('daXuatHoaDon368', 'hóa đơn còn hiệu lực, gồm thuế')} icon={<ReceiptText />} />
+          <Kpi label="Đã thu" value={dong(t.daThu368)} tone="dat" note={note('daThu368', `còn phải thu ${dong(t.conPhaiThu368)}`)} icon={<Banknote />} />
+          <Kpi label="Phải thu đã quá hạn" value={dong(t.phaiThuQuaHan368)} tone={t.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} />
+          <Kpi label="Phải trả thầu phụ đã quá hạn" value={dong(t.phaiTraQuaHan)} tone={t.phaiTraQuaHan === '0' ? 'dat' : 'cho'} note={note('phaiTraQuaHan', `còn phải trả ${dong(t.conPhaiTra)}`)} icon={<HandCoins />} />
+          <Kpi label="Tạm ứng đã nhận chưa thu hồi" value={dong(t.tamUngNhanChuaThuHoi368)} tone="nhap" note="chủ đầu tư còn trừ dần vào các kỳ thanh toán" icon={<Wallet />} />
+          <Kpi label="Tạm ứng cho thầu phụ chưa thu hồi" value={dong(t.tamUngGiaoChuaThuHoi)} tone="nhap" note={note('tamUngGiaoChuaThuHoi')} icon={<Wallet />} />
+          <Kpi
+            label="Bảo lãnh sắp hết hạn"
+            value={t.baoLanhSapHetHan}
+            tone={t.baoLanhQuaHan > 0 ? 'loi' : t.baoLanhSapHetHan > 0 ? 'cho' : 'dat'}
+            note={
+              <>
+                trong {Math.max(...o.mocNhacBaoLanhNgay, 0)} ngày tới · đã quá hạn: {t.baoLanhQuaHan} · <a href={href('bao-lanh')}>mở sổ bảo lãnh</a>
+              </>
+            }
+            icon={<ShieldAlert />}
+          />
+          <Kpi label="Xuất vật tư vượt định mức" value={t.vuotDinhMucCanhBao + t.vuotDinhMucCanDuyet} tone={t.vuotDinhMucCanDuyet > 0 ? 'loi' : t.vuotDinhMucCanhBao > 0 ? 'cho' : 'dat'} note={note('vuotDinhMucCanDuyet', `trong đó ${t.vuotDinhMucCanDuyet} vượt ngưỡng cần duyệt`)} icon={<Scale />} />
+          <Kpi label="Nhật ký chưa xác nhận" value={t.nhatKyChoXacNhan} tone={t.nhatKyQuaHanXacNhan > 0 ? 'cho' : 'dat'} note={`trong đó ${t.nhatKyQuaHanXacNhan} đã gửi quá ${o.nhatKyChoXacNhanNgay} ngày`} icon={<BookOpenCheck />} />
+        </KpiRow>
+      </Card>
+
+      <Card title="Tiền theo từng dự án (đồng)">
+        <DataTable caption="Tiền theo từng dự án" columns={money} rows={o.duAn} rowKey={(p) => p.duAnId} rowTone={(p) => (needsAttention(p) ? 'cho' : undefined)} empty={{ title: 'Bạn chưa được giao dự án nào.', hint: 'Tổng quan chỉ gồm các dự án bạn được xem.' }} />
+        <p className="ui-chu-phu ui-chu-nho">Bấm vào một số để mở danh sách gốc của số đó trong dự án. Dòng tô màu là dự án có việc cần chú ý.</p>
+      </Card>
+
+      {o.duAn.length > 0 && (
+        <Card title="Việc cần theo dõi theo từng dự án">
+          <DataTable caption="Việc cần theo dõi theo từng dự án" columns={watch} rows={o.duAn} rowKey={(p) => p.duAnId} rowTone={(p) => (needsAttention(p) ? 'cho' : undefined)} />
+        </Card>
+      )}
+
+      <Notice passive>
+        <ul className="ui-ds-gon">
+          {o.ghiChu.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+          {o.duAn.some((p) => p.coLienDanh) && <li>Dự án có hợp đồng liên danh: đã nghiệm thu, đã xuất hóa đơn, đã thu và tạm ứng đã nhận của hợp đồng liên danh được chia cho 368 theo tỷ trọng giá trị của các thành viên; công nợ tính theo phần việc của từng kỳ.</li>}
+          {o.duAn.some((p) => p.soHopDongGiaoThauBiChe > 0) && <li>Có dự án còn hợp đồng giao thầu bạn không được xem đơn giá: các số về thầu phụ của dự án đó không hiện.</li>}
+        </ul>
+      </Notice>
+    </>
+  );
+}
+
+function ProjectName({ p }: { p: OverviewProject }) {
+  return (
+    <>
+      <a href={href(`du-an/${p.duAnId}`)}>{p.ma}</a> — {p.ten}
+      {p.coLienDanh && (
+        <>
+          {' '}
+          <StatusBadge tone="tin">Có liên danh</StatusBadge>
+        </>
+      )}
+    </>
+  );
+}
