@@ -69,7 +69,7 @@ function memoryStore(): KeyValueStore {
 }
 
 /** Dùng localStorage khi có; trình duyệt chặn thì giữ tạm trong bộ nhớ của phiên. */
-function defaultStore(): KeyValueStore {
+export function defaultStore(): KeyValueStore {
   const fallback = memoryStore();
   return {
     getItem: (k) => {

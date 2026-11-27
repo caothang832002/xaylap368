@@ -93,7 +93,8 @@ const HeaderInput = z.object({
   /** Chỉ với loại DIEU_CHINH_GIA. */
   dieuChinhGia: z.array(PriceLineInput).max(500).optional(),
 });
-const CreateInput = HeaderInput.extend({ loai: z.enum(CHANGE_KINDS) });
+/** `khoaDongBo` (M11-5b): khóa do máy khách sinh khi lập lúc mất mạng — gửi lại cùng khóa thì trả thay đổi đã có, không lập bản thứ hai. */
+const CreateInput = HeaderInput.extend({ loai: z.enum(CHANGE_KINDS), khoaDongBo: z.string().min(8).max(100).optional() });
 const ReasonInput = z.object({ lyDo: zText(1000, 'Phải ghi lý do.') });
 const ApprovedLines = z.array(z.object({ id: zUuid, khoiLuong: zSignedQuantity, donGia: zMoney })).max(500);
 const ApprovedTimeLines = z.array(z.object({ mocId: zUuid, soNgay: zDays })).max(50);
@@ -220,9 +221,27 @@ export class ChangesController {
     const contract = await getContractOr404(scoped, contractId);
     const input = parseInput(CreateInput, body);
     this.requireDraftRight(me, contract.projectId, input.loai, me.userId);
+    // M11-5b (docs/47 mục 6.5): form điện thoại gửi lại sau khi mất mạng — cùng khóa đồng bộ thì trả thay đổi đã lập, không lập trùng.
+    const resent = input.khoaDongBo ? await this.findBySyncKey(scoped, me, contract.id, input.khoaDongBo) : null;
+    if (resent) return resent;
     const prepared = await this.prepare(scoped, me, contract, input.loai, input, null);
-    const created = await this.insertChange(scoped, me, contract, input.loai, prepared.header, prepared.sources, prepared.lines ?? [], { timeLines: prepared.timeLines ?? [], priceLines: prepared.priceLines ?? [] });
-    return this.view(scoped, me, await changeOr404(scoped, created.id));
+    try {
+      const created = await this.insertChange(scoped, me, contract, input.loai, prepared.header, prepared.sources, prepared.lines ?? [], { timeLines: prepared.timeLines ?? [], priceLines: prepared.priceLines ?? [], ...(input.khoaDongBo ? { syncKey: input.khoaDongBo } : {}) });
+      return this.view(scoped, me, await changeOr404(scoped, created.id));
+    } catch (error) {
+      // Hai lần gửi cùng khóa đến gần như đồng thời: lần sau vấp khóa duy nhất, trả bản của lần trước.
+      const again = input.khoaDongBo ? await this.findBySyncKey(scoped, me, contract.id, input.khoaDongBo) : null;
+      if (again) return again;
+      throw error;
+    }
+  }
+
+  /** Thay đổi đã lập với khóa đồng bộ này (kèm `daCo: true`). Khóa của người khác hoặc của hợp đồng khác: từ chối, không lộ nội dung. */
+  private async findBySyncKey(scoped: ScopedPrisma, me: UserContext, contractId: string, syncKey: string) {
+    const existing = await this.prisma.contractChange.findUnique({ where: { syncKey }, select: { id: true, createdById: true, contractId: true } });
+    if (!existing) return null;
+    if (existing.createdById !== me.userId || existing.contractId !== contractId) throw new ConflictException('Khóa đồng bộ đã được dùng cho một thay đổi khác.');
+    return { ...(await this.view(scoped, me, await changeOr404(scoped, existing.id))), daCo: true };
   }
 
   /** Sửa khi còn nháp. Không gửi `dong` hoặc `canCu` thì giữ nguyên phần đó. */
@@ -643,7 +662,7 @@ export class ChangesController {
     scoped: ScopedPrisma, me: UserContext, contract: ContractRow, kind: ChangeKind,
     header: { title: string; description: string | null; origin: (typeof ORIGINS)[number]; eventDate: Date; proposedAmount: bigint; proposedDays: number; noticeDueDate: Date | null },
     sources: { kind: (typeof SOURCE_KINDS)[number]; sourceId: string }[], lines: LineData[],
-    extra: { parentChangeId?: string; timeLines?: { milestoneId: string; days: number }[]; priceLines?: PriceLineData[] },
+    extra: { parentChangeId?: string; syncKey?: string; timeLines?: { milestoneId: string; days: number }[]; priceLines?: PriceLineData[] },
   ) {
     const { timeLines = [], priceLines = [], ...links } = extra;
     const config = await changeConfig(this.prisma);

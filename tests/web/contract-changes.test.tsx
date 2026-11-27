@@ -357,15 +357,21 @@ describe('M11-5: chi tiết thay đổi (docs/47 mục 6.2)', () => {
     await screen.findByRole('heading', { level: 1 });
     await waitFor(() => expect(buttons()).toEqual(['Duyệt', 'Trả lại']));
     expect(screen.queryByRole('form', { name: 'Sửa thông tin và căn cứ' })).toBeNull();
+    // M11-5b: duyệt, trả lại, hủy mở hộp thoại của phần mềm (không dùng window.prompt, window.confirm của trình duyệt).
+    const prompt = vi.spyOn(window, 'prompt');
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Duyệt thay đổi' })).getByRole('button', { name: 'Xác nhận duyệt' }));
     await waitFor(() => expect(server.calls.some((c) => c.url === '/api/thay-doi/td1/duyet')).toBe(true));
     expect(jsonOf(server.calls.find((c) => c.url === '/api/thay-doi/td1/duyet')!.body)).toEqual({});
-    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('  ');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Trả lại' }));
-    expect(await within(stepBar()!).findByRole('alert')).toHaveTextContent('Cần ghi lý do.');
+    const back = within(screen.getByRole('dialog', { name: 'Trả lại thay đổi' }));
+    fireEvent.change(back.getByLabelText(/Lý do trả lại/), { target: { value: '  ' } });
+    fireEvent.click(back.getByRole('button', { name: 'Xác nhận trả lại' }));
+    expect(await back.findByRole('alert')).toHaveTextContent('Cần ghi lý do.');
     expect(server.calls.some((c) => c.url === '/api/thay-doi/td1/tra-lai')).toBe(false);
-    prompt.mockReturnValue(' Thiếu bản vẽ kèm theo ');
-    fireEvent.click(screen.getByRole('button', { name: 'Trả lại' }));
+    fireEvent.change(back.getByLabelText(/Lý do trả lại/), { target: { value: ' Thiếu bản vẽ kèm theo ' } });
+    fireEvent.click(back.getByRole('button', { name: 'Xác nhận trả lại' }));
     await waitFor(() => expect(server.calls.some((c) => c.url === '/api/thay-doi/td1/tra-lai')).toBe(true));
     expect(jsonOf(server.calls.find((c) => c.url === '/api/thay-doi/td1/tra-lai')!.body)).toEqual({ lyDo: 'Thiếu bản vẽ kèm theo' });
     view.unmount();
@@ -386,10 +392,13 @@ describe('M11-5: chi tiết thay đổi (docs/47 mục 6.2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi bên giao thầu' }));
     await waitFor(() => expect(sendServer.calls.some((c) => c.method === 'POST' && c.url === '/api/thay-doi/td1/gui')).toBe(true));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Gửi thay đổi cho bên giao thầu?'));
-    prompt.mockReturnValue('Chủ đầu tư rút yêu cầu');
     fireEvent.click(screen.getByRole('button', { name: 'Hủy thay đổi' }));
+    const cancel = within(screen.getByRole('dialog', { name: 'Hủy thay đổi' }));
+    fireEvent.change(cancel.getByLabelText(/Lý do hủy/), { target: { value: 'Chủ đầu tư rút yêu cầu' } });
+    fireEvent.click(cancel.getByRole('button', { name: 'Xác nhận hủy' }));
     await waitFor(() => expect(sendServer.calls.some((c) => c.url === '/api/thay-doi/td1/huy')).toBe(true));
     expect(jsonOf(sendServer.calls.find((c) => c.url === '/api/thay-doi/td1/huy')!.body)).toEqual({ lyDo: 'Chủ đầu tư rút yêu cầu' });
+    expect(prompt).not.toHaveBeenCalled();
     sendView.unmount();
 
     mockServer({ ...base, '/api/thay-doi/td1': detail({ trangThai: 'DA_DUYET', hopDongId: 'c1', chieuHopDong: 'GIAO_THAU' }) });
@@ -772,6 +781,7 @@ describe('M11-5: form lập nhanh trên điện thoại (docs/47 mục 6.5)', ()
       loai: 'PHAT_SINH', tieuDe: 'Đá mồ côi tại hố móng trụ T4', moTa: 'Gặp đá mồ côi ở cao độ -6,5 m, phải phá đá.', nguonGoc: 'DIEU_KIEN_HIEN_TRUONG', ngaySuViec: '2026-11-26',
       canCu: [{ loai: 'RFI', banGhiId: 'h1' }, { loai: 'SU_VIEC_NHAT_KY', banGhiId: 'i1' }],
       dong: [{ dongBoqKey: 'k2', khoiLuong: '2.75', donGia: null, canCuDonGia: null, ghiChuCanCu: null }],
+      khoaDongBo: expect.any(String), // M11-5b: khóa đồng bộ chống lập trùng khi gửi lại
     });
     const upload = posts[1].body as FormData;
     expect(upload.get('doiTuong')).toBe('ContractChange');
@@ -806,7 +816,7 @@ describe('M11-5: form lập nhanh trên điện thoại (docs/47 mục 6.5)', ()
     expect(done).toHaveTextContent('Chưa tải lên được: ngap-ho-mong-gia-lap.jpg — mở nháp, vào thẻ Tệp để đính kèm lại.');
     const created = calls.filter((c) => c.url === '/api/hop-dong/c1/thay-doi');
     expect(created).toHaveLength(1);
-    expect(jsonOf(created[0].body)).toEqual({ loai: 'GIA_HAN', tieuDe: 'Gia hạn do mưa lũ tháng 10', moTa: null, nguonGoc: 'BAT_KHA_KHANG', ngaySuViec: '2026-10-20', canCu: [{ loai: 'LENH_DUNG', banGhiId: 's1' }] });
+    expect(jsonOf(created[0].body)).toEqual({ loai: 'GIA_HAN', tieuDe: 'Gia hạn do mưa lũ tháng 10', moTa: null, nguonGoc: 'BAT_KHA_KHANG', ngaySuViec: '2026-10-20', canCu: [{ loai: 'LENH_DUNG', banGhiId: 's1' }], khoaDongBo: expect.any(String) });
     expect(screen.queryByRole('button', { name: 'Lưu nháp' })).toBeNull(); // không bấm lưu lần nữa được → không trùng nháp
   });
 

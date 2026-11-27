@@ -2899,6 +2899,8 @@ model ContractChange {
   contractVersionId String?              @db.Uuid
   /// Thay đổi cha khi đẩy xuống thầu phụ (việc M11-2).
   parentChangeId    String?              @db.Uuid
+  /// M11-5b: khóa đồng bộ do máy khách sinh khi lập từ điện thoại lúc mất mạng; gửi lại cùng khóa không tạo thay đổi thứ hai.
+  syncKey           String?              @unique
   /// Các cấp duyệt nội bộ cần có, chụp theo cấu hình hạn mức tại lúc trình: [{ cap, vaiTro }].
   approvalPlan      Json?
   /// Lần trình thứ mấy; bước duyệt của lần trình trước (đã bị trả lại) giữ nguyên để tra.

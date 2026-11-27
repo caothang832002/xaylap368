@@ -378,4 +378,22 @@ describe.skipIf(!hasDatabase)('M11-1: thay đổi hợp đồng (PostgreSQL)', (
     await post(chief, mainChange, 'da-thong-bao', { ngay: '2026-10-08' }, 403);
     expect(await post(editor, mainChange, 'da-thong-bao', { ngay: '2026-10-08', vanBan: `CV-${uniq('TB')}` })).toMatchObject({ ngayThongBao: '2026-10-08T00:00:00.000Z' });
   });
+  it('M11-5b (docs/47 mục 6.5): lập từ điện thoại lúc mất mạng — gửi lại cùng khóa đồng bộ không lập thay đổi thứ hai; khóa của người khác hoặc hợp đồng khác bị từ chối', async () => {
+    const khoaDongBo = uniq('khoa-dong-bo');
+    const body = { loai: 'PHAT_SINH', ...base, tieuDe: 'Sạt taluy mố M1 (lập lúc mất mạng)', khoaDongBo };
+    const first = await api(t.app, chief).post(`/hop-dong/${contractId}/thay-doi`, body).expect(201);
+    expect(first.body).toMatchObject({ trangThai: 'NHAP', tieuDe: body.tieuDe });
+    expect(first.body.daCo).toBeUndefined();
+    // Lần gửi trước đã tới máy chủ nhưng máy khách không nhận được trả lời: gửi lại nhận đúng thay đổi đó.
+    const again = await api(t.app, chief).post(`/hop-dong/${contractId}/thay-doi`, { ...body, tieuDe: 'Nội dung gửi lại không ghi đè' }).expect(201);
+    expect(again.body).toMatchObject({ id: first.body.id, so: first.body.so, tieuDe: body.tieuDe, daCo: true });
+    expect(await t.prisma.contractChange.count({ where: { syncKey: khoaDongBo } })).toBe(1);
+    // Khóa đã dùng: người khác, hoặc chính người đó ở hợp đồng khác, không lấy được nội dung và không lập được bằng khóa này.
+    await api(t.app, editor).post(`/hop-dong/${contractId}/thay-doi`, body).expect(409);
+    await api(t.app, editor).post(`/hop-dong/${subContractId}/thay-doi`, body).expect(409);
+    // Không gửi khóa thì như cũ: mỗi lần lập một thay đổi.
+    const plain = await create(chief, contractId, { tieuDe: 'Không có khóa đồng bộ' });
+    expect(plain.id).not.toBe(first.body.id);
+    await api(t.app, chief).post(`/hop-dong/${contractId}/thay-doi`, { ...body, khoaDongBo: 'ngan' }).expect(400);
+  });
 });
