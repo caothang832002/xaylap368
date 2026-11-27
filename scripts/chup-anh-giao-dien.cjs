@@ -262,14 +262,14 @@ const stockNorms = {
   ],
 };
 const stockOrders = [
-  { id: 'dm2', so: 'DM-0002', trangThai: 'CHO_DUYET', ngay: '2026-11-26', nhaCungCap: 'Công ty thép giả lập', thueSuatPhanVan: 1000, tongTruocThue: '273600000', tienThue: '27360000', tong: '300960000', dieuKhoanThanhToan: 'Thanh toán trong 30 ngày kể từ ngày giao đủ hàng (giả lập)', ngayGiaoDuKien: '2026-12-03', nguoiLapId: 'u8', ghiChuQuyetDinh: null, lyDoDong: null, soDong: 1 },
-  { id: 'dm1', so: 'DM-0001', trangThai: 'DA_DUYET', ngay: '2026-11-18', nhaCungCap: 'Công ty vật liệu giả lập', thueSuatPhanVan: 1000, tongTruocThue: '394000000', tienThue: '39400000', tong: '433400000', dieuKhoanThanhToan: null, ngayGiaoDuKien: '2026-11-28', nguoiLapId: 'u8', ghiChuQuyetDinh: 'Đồng ý', lyDoDong: null, soDong: 2 },
+  { id: 'dm2', so: 'DM-0002', trangThai: 'CHO_DUYET', ngay: '2026-11-26', nhaCungCapId: 'ncc2', nhaCungCap: 'Công ty thép giả lập', thueSuatPhanVan: 1000, tongTruocThue: '273600000', tienThue: '27360000', tong: '300960000', dieuKhoanThanhToan: 'Thanh toán trong 30 ngày kể từ ngày giao đủ hàng (giả lập)', ngayGiaoDuKien: '2026-12-03', nguoiLapId: 'u8', ghiChuQuyetDinh: null, lyDoDong: null, soDong: 1 },
+  { id: 'dm1', so: 'DM-0001', trangThai: 'DA_DUYET', ngay: '2026-11-18', nhaCungCapId: 'ncc1', nhaCungCap: 'Công ty vật liệu giả lập', thueSuatPhanVan: 1000, tongTruocThue: '394000000', tienThue: '39400000', tong: '433400000', dieuKhoanThanhToan: null, ngayGiaoDuKien: '2026-11-28', nguoiLapId: 'u8', ghiChuQuyetDinh: 'Đồng ý', lyDoDong: null, soDong: 2 },
 ];
 const stockOrder = { ...stockOrders[0], bacDuyet: { denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] }, phieuNhap: [],
   dong: [{ id: 'dl9', maVatTu: 'THEP-D16', tenVatTu: 'Thép thanh vằn D16 CB400-V (giả lập)', donVi: 'kg', soLuong: '18000.0000', donGia: '15200', thanhTien: '273600000', daNhan: '0.0000', conNhan: '18000.0000', soDeXuat: 'DX-0001', goiYGia: { noiDung: 'Đơn giá cao hơn 12,59% so với lần mua gần nhất (đơn DM-0001). Gợi ý xem lại, không chặn.' } }] };
 const supplierInvoices = [
-  { id: 'hd1', donMuaId: 'dm1', soDonMua: 'DM-0001', nhaCungCap: 'Công ty vật liệu giả lập', so: '0000412', kyHieu: '1C26TVL', ngay: '2026-11-24', hanThanhToan: '2026-12-24', truocThue: '90000000', tienThue: '9000000', tong: '99000000', trangThai: 'GIU_LAI', daTra: '0', conPhaiTra: '99000000', nguoiLapId: 'u7', lyDoHuy: null },
-  { id: 'hd0', donMuaId: 'dm1', soDonMua: 'DM-0001', nhaCungCap: 'Công ty vật liệu giả lập', so: '0000398', kyHieu: '1C26TVL', ngay: '2026-11-21', hanThanhToan: '2026-12-21', truocThue: '189696000', tienThue: '18969600', tong: '208665600', trangThai: 'DA_DUYET', daTra: '100000000', conPhaiTra: '108665600', nguoiLapId: 'u7', lyDoHuy: null },
+  { id: 'hd1', donMuaId: 'dm1', soDonMua: 'DM-0001', nhaCungCapId: 'ncc1', nhaCungCap: 'Công ty vật liệu giả lập', so: '0000412', kyHieu: '1C26TVL', ngay: '2026-11-24', hanThanhToan: '2026-12-24', truocThue: '90000000', tienThue: '9000000', tong: '99000000', trangThai: 'GIU_LAI', daTra: '0', conPhaiTra: '99000000', nguoiLapId: 'u7', lyDoHuy: null },
+  { id: 'hd0', donMuaId: 'dm1', soDonMua: 'DM-0001', nhaCungCapId: 'ncc1', nhaCungCap: 'Công ty vật liệu giả lập', so: '0000398', kyHieu: '1C26TVL', ngay: '2026-11-21', hanThanhToan: '2026-12-21', truocThue: '189696000', tienThue: '18969600', tong: '208665600', trangThai: 'DA_DUYET', daTra: '100000000', conPhaiTra: '108665600', nguoiLapId: 'u7', lyDoHuy: null },
 ];
 const supplierInvoice = { ...supplierInvoices[0], canhBao: [],
   doiChieu: { khop: false, dungSai: { soLuongPhanVan: 0, giaPhanVan: 0 }, dong: [{ dongId: 'h1', soLuongHoaDon: '60.0000', luyKeHoaDon: '60.0000', soLuongDat: '60.0000', soLuongDaNhap: '40.0000', donGiaHoaDon: '1500000', donGiaDonMua: '1500000', khop: false, lech: [{ ma: 'VUOT_SO_LUONG_NHAP', noiDung: 'Xi măng PCB40 (giả lập): lũy kế hóa đơn 60.0000 vượt số đã nhập kho 40.0000.' }] }] },
@@ -332,6 +332,20 @@ async function mockApi(page) {
     if (url.pathname === '/api/du-an/p1/hoa-don-nha-cung-cap') return json(supplierInvoices);
     if (url.pathname === '/api/hoa-don-nha-cung-cap/hd1') return json(supplierInvoice);
     if (url.pathname === '/api/du-an/p1/cong-no-nha-cung-cap') return json(supplierDebt);
+    // M9-6: biểu mẫu lập đơn mua, nhập hóa đơn, ghi chi.
+    if (url.pathname === '/api/du-an/p1/de-xuat-vat-tu/cho-mua') return json({ goiYGop: [], dong: [
+      { dongDeXuatId: 'l1', soDeXuat: 'DX-0001', vatTuId: 'xm', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 (giả lập)', donVi: 'tấn', soLuongDuyet: '100.0000', daDatMua: '60.0000', conDuocMua: '40.0000', ngayCan: '2026-12-05' },
+      { dongDeXuatId: 'l2', soDeXuat: 'DX-0001', vatTuId: 'da12', maVatTu: 'DA-1X2', tenVatTu: 'Đá dăm 1x2 (giả lập)', donVi: 'm3', soLuongDuyet: '300.0000', daDatMua: '0.0000', conDuocMua: '300.0000', ngayCan: null },
+    ] });
+    if (url.pathname === '/api/nha-cung-cap') return json([{ id: 'ncc1', ma: 'NCC-01', ten: 'Công ty vật liệu giả lập' }, { id: 'ncc2', ma: 'NCC-02', ten: 'Công ty thép giả lập' }]);
+    if (url.pathname === '/api/don-mua/dm1') return json({ ...stockOrders[1], bacDuyet: { denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] }, phieuNhap: [], dong: [
+      { id: 'dl1', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 (giả lập)', donVi: 'tấn', soLuong: '60.0000', donGia: '1500000', thanhTien: '90000000', daNhan: '40.0000', conNhan: '20.0000', soDeXuat: 'DX-0001', goiYGia: null },
+      { id: 'dl2', maVatTu: 'THEP-D16', tenVatTu: 'Thép thanh vằn D16 CB400-V (giả lập)', donVi: 'kg', soLuong: '20000.0000', donGia: '15200', thanhTien: '304000000', daNhan: '12480.0000', conNhan: '7520.0000', soDeXuat: 'DX-0001', goiYGia: null },
+    ] });
+    if (url.pathname === '/api/du-an/p1/chi-nha-cung-cap') return json([
+      { id: 'ch2', nhaCungCapId: 'ncc2', nhaCungCap: 'Công ty thép giả lập', donMuaId: 'dm2', ngay: '2026-11-26', soTien: '50000000', chungTu: 'UNC 0231 (giả lập)', ghiChu: 'Tạm ứng theo đơn mua', trangThai: 'HIEU_LUC', daPhanBo: '0', traTruoc: '50000000', phanBo: [], lyDoHuy: null },
+      { id: 'ch1', nhaCungCapId: 'ncc1', nhaCungCap: 'Công ty vật liệu giả lập', donMuaId: 'dm1', ngay: '2026-11-25', soTien: '100000000', chungTu: 'UNC 0228 (giả lập)', ghiChu: null, trangThai: 'HIEU_LUC', daPhanBo: '100000000', traTruoc: '0', phanBo: [{ hoaDonId: 'hd0', soHoaDon: '0000398', kyHieu: '1C26TVL', soTien: '100000000' }], lyDoHuy: null },
+    ]);
     if (url.pathname === '/api/du-an/p1/hang-muc') return json(wbs);
     if (url.pathname === '/api/du-an/p1/nhat-ky/mau') return json({ truongBatBuoc: ['thoiTiet', 'congViec'], trangThaiDoiChieu: 'CHUA-DOI-CHIEU', cacTruong: [{ ma: 'thoiTiet', ten: 'Thời tiết (ít nhất một buổi)' }, { ma: 'congViec', ten: 'Ít nhất một dòng công việc' }] });
     if (url.pathname === '/api/du-an/p1/nhat-ky') return json(diaryRows);
@@ -458,6 +472,30 @@ const loggedIn = (hash) => async (page) => {
     await shoot(browser, 'kho-doi-chieu-ba-chieu-dien-thoai', phone, loggedIn('du-an/p1/kho/hoa-don/hd1')),
     await shoot(browser, 'kho-cong-no-may-tinh', desktop, loggedIn('du-an/p1/kho/cong-no')),
     await shoot(browser, 'kho-cong-no-dien-thoai', phone, loggedIn('du-an/p1/kho/cong-no')),
+    // M9-6: biểu mẫu lập đơn mua, nhập hóa đơn nhà cung cấp, ghi chi.
+    await shoot(browser, 'kho-lap-don-mua-may-tinh', desktop, async (page) => {
+      await loggedIn('du-an/p1/kho/don-mua')(page);
+      await page.getByText('Lập đơn mua').click();
+    }),
+    await shoot(browser, 'kho-lap-don-mua-dien-thoai', phone, async (page) => {
+      await loggedIn('du-an/p1/kho/don-mua')(page);
+      await page.getByText('Lập đơn mua').click();
+    }),
+    await shoot(browser, 'kho-nhap-hoa-don-may-tinh', desktop, async (page) => {
+      await loggedIn('du-an/p1/kho/hoa-don')(page);
+      await page.getByText('Nhập hóa đơn nhà cung cấp').click();
+      await page.getByLabel('Đơn mua của hóa đơn').selectOption('dm1');
+    }),
+    await shoot(browser, 'kho-nhap-hoa-don-dien-thoai', phone, async (page) => {
+      await loggedIn('du-an/p1/kho/hoa-don')(page);
+      await page.getByText('Nhập hóa đơn nhà cung cấp').click();
+      await page.getByLabel('Đơn mua của hóa đơn').selectOption('dm1');
+    }),
+    await shoot(browser, 'kho-ghi-chi-may-tinh', desktop, async (page) => {
+      await loggedIn('du-an/p1/kho/cong-no')(page);
+      await page.getByText('Ghi chi tiền cho nhà cung cấp').click();
+      await page.getByText('Ghi chi tiền cho nhà cung cấp').scrollIntoViewIfNeeded();
+    }),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();

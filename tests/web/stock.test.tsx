@@ -64,14 +64,14 @@ const NORMS: NormComparison = {
   theoVatTu: [{ vatTuId: 'xm', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 giả lập', donVi: 'tấn', nhuCau: '320.0000', duocPhep: '48.0000', daXuat: '52.5000', conDuocDung: '-4.5000', tonKhoDuAn: '36.5000' }],
 };
 const ORDER: PurchaseOrder = {
-  id: 'dm1', so: 'DM-0001', trangThai: 'CHO_DUYET', ngay: '2026-10-02T00:00:00.000Z', nhaCungCap: 'Nhà cung cấp giả lập', thueSuatPhanVan: 1000, tongTruocThue: '105000000', tienThue: '10500000', tong: '115500000',
+  id: 'dm1', so: 'DM-0001', trangThai: 'CHO_DUYET', ngay: '2026-10-02T00:00:00.000Z', nhaCungCapId: 'ncc1', nhaCungCap: 'Nhà cung cấp giả lập', thueSuatPhanVan: 1000, tongTruocThue: '105000000', tienThue: '10500000', tong: '115500000',
   dieuKhoanThanhToan: 'Thanh toán trong 30 ngày (giả lập)', ngayGiaoDuKien: '2026-10-08T00:00:00.000Z', nguoiLapId: 'u9', ghiChuQuyetDinh: null, lyDoDong: null,
   bacDuyet: { denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] },
   dong: [{ id: 'dl1', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 giả lập', donVi: 'tấn', soLuong: '60.0000', donGia: '1500000', thanhTien: '90000000', daNhan: '30.0000', conNhan: '30.0000', soDeXuat: 'DX-0001', goiYGia: { noiDung: 'Đơn giá cao hơn 13,33% so với lần mua gần nhất (đơn DM-0000). Gợi ý xem lại, không chặn.' } }],
   phieuNhap: [{ id: 'pn1', soPhieu: 'PN-KCT-01-0001', trangThai: 'DA_GHI_SO', ngay: '2026-10-05T00:00:00.000Z' }],
 };
 const INVOICE: SupplierInvoice = {
-  id: 'hd1', donMuaId: 'dm1', soDonMua: 'DM-0001', nhaCungCap: 'Nhà cung cấp giả lập', so: '0001', kyHieu: 'GL/26E', ngay: '2026-10-10T00:00:00.000Z', hanThanhToan: null,
+  id: 'hd1', donMuaId: 'dm1', soDonMua: 'DM-0001', nhaCungCapId: 'ncc1', nhaCungCap: 'Nhà cung cấp giả lập', so: '0001', kyHieu: 'GL/26E', ngay: '2026-10-10T00:00:00.000Z', hanThanhToan: null,
   truocThue: '60000000', tienThue: '6000000', tong: '66000000', trangThai: 'GIU_LAI', daTra: '0', conPhaiTra: '66000000', nguoiLapId: 'u9', lyDoHuy: null, canhBao: [],
   doiChieu: { khop: false, dungSai: { soLuongPhanVan: 0, giaPhanVan: 0 }, dong: [{ dongId: 'h1', soLuongHoaDon: '40.0000', luyKeHoaDon: '40.0000', soLuongDat: '60.0000', soLuongDaNhap: '30.0000', donGiaHoaDon: '1500000', donGiaDonMua: '1500000', khop: false, lech: [{ ma: 'VUOT_SO_LUONG_NHAP', noiDung: 'Xi măng PCB40 giả lập: lũy kế hóa đơn 40.0000 vượt số đã nhập kho 30.0000.' }] }] },
   dong: [{ id: 'h1', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 giả lập', donVi: 'tấn', soLuong: '40.0000', donGia: '1500000', thanhTien: '60000000' }],
