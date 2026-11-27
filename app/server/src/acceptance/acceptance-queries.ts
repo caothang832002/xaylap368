@@ -7,6 +7,7 @@ import type { LineQuantity } from '../diary/diary-progress.js';
 import type { AcceptanceConclusion, AcceptanceStatus, AcceptanceType } from '../generated/prisma/enums.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import type { ScopedPrisma } from '../prisma/prisma.service.js';
+import { materialWarningsForRecord } from '../completion/records-queries.js';
 import { checkAcceptanceLines, countsAsAccepted } from './acceptance-calc.js';
 import {
   DEFAULT_SIGN_ROLES_LEGAL_STATUS,
@@ -101,7 +102,8 @@ export async function recordView(scoped: ScopedPrisma, record: RecordWithDetail)
     })),
     // Biên bản được tính vào lũy kế nghiệm thu khi đã ký, đạt, và chưa bị phiên bản mới đã ký thay thế.
     tinhVaoLuyKe: countsAsAccepted(record) && !supersededBy,
-    canhBao: checks.flatMap((c) => c.warnings),
+    // M6-2, PL-06: thêm cảnh báo về hồ sơ lô vật liệu gắn với biên bản (thiếu chứng nhận hợp quy…). Chỉ cảnh báo, không chặn ký.
+    canhBao: [...checks.flatMap((c) => c.warnings), ...(await materialWarningsForRecord(scoped, record))],
     // PL-15: thành phần ký bắt buộc theo loại nghiệm thu là cấu hình của dự án.
     vaiTroKyBatBuoc: required,
     vaiTroKyMacDinh: setting.isDefault ? DEFAULT_SIGN_ROLES_LEGAL_STATUS : null,

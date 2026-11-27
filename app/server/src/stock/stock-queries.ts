@@ -53,8 +53,8 @@ export async function materialsById(db: ScopedPrisma, ids: readonly string[]): P
   return new Map(rows.map((m) => [m.id, m]));
 }
 
-export function materialView(m: { id: string; code: string; name: string; unit: string; group: string | null; altUnit: string | null; altFactor: { toFixed(d: number): string } | null; active: boolean }) {
-  return { id: m.id, ma: m.code, ten: m.name, donVi: m.unit, nhom: m.group, donViQuyDoi: m.altUnit, heSoQuyDoi: m.altFactor ? formatQuantity(scaled(m.altFactor)) : null, dangDung: m.active };
+export function materialView(m: { id: string; code: string; name: string; unit: string; group: string | null; altUnit: string | null; altFactor: { toFixed(d: number): string } | null; active: boolean; conformityRequired?: boolean }) {
+  return { id: m.id, ma: m.code, ten: m.name, donVi: m.unit, nhom: m.group, donViQuyDoi: m.altUnit, heSoQuyDoi: m.altFactor ? formatQuantity(scaled(m.altFactor)) : null, dangDung: m.active, thuocDienHopQuy: m.conformityRequired ?? false };
 }
 
 export function warehouseView(w: WarehouseRow) {

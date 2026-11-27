@@ -11,8 +11,8 @@ export const COMPLETION_TEMPLATE_STATUS = 'CHUA-DOI-CHIEU';
 export const COMPLETION_STATUSES = ['CHUA_CO', 'DANG_LAP', 'DU', 'KHONG_AP_DUNG'] as const;
 export const COMPLETION_PARTIES = ['NHA_THAU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT', 'TU_VAN_THIET_KE', 'THAU_PHU', 'KHAC'] as const;
 export const COMPLETION_SOURCES = ['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU', 'CHUNG_CHI_VAT_LIEU', 'BAN_VE_HOAN_CONG'] as const;
-/** Nguồn tự gom đã có dữ liệu trong hệ thống. Hồ sơ vật liệu và bản vẽ hoàn công có từ việc M6-2. */
-export const AVAILABLE_SOURCES: readonly CompletionSource[] = ['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU'];
+/** Nguồn tự gom đã có dữ liệu trong hệ thống (hồ sơ vật liệu và bản vẽ hoàn công có từ việc M6-2). */
+export const AVAILABLE_SOURCES: readonly CompletionSource[] = COMPLETION_SOURCES;
 
 export type CompletionStatus = (typeof COMPLETION_STATUSES)[number];
 export type CompletionParty = (typeof COMPLETION_PARTIES)[number];
@@ -189,5 +189,20 @@ export function wbsSubtree(nodes: readonly { id: string; parentId: string | null
   const out = new Set<string>([rootId]);
   const queue = [rootId];
   while (queue.length) for (const child of byParent.get(queue.shift() as string) ?? []) if (!out.has(child)) { out.add(child); queue.push(child); }
+  return out;
+}
+
+/** Xếp các mục theo cây (cha trước con, theo thứ tự rồi theo mã), kèm cấp và các mục cha ông. */
+export function treeOrder<T extends { id: string; parentId: string | null; sortOrder: number; code: string }>(rows: readonly T[]): { row: T; level: number; ancestors: T[] }[] {
+  const byParent = new Map<string | null, T[]>();
+  for (const r of [...rows].sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code))) byParent.set(r.parentId, [...(byParent.get(r.parentId) ?? []), r]);
+  const out: { row: T; level: number; ancestors: T[] }[] = [];
+  const walk = (parentId: string | null, ancestors: T[]) => {
+    for (const r of byParent.get(parentId) ?? []) {
+      out.push({ row: r, level: ancestors.length + 1, ancestors });
+      walk(r.id, [...ancestors, r]);
+    }
+  };
+  walk(null, []);
   return out;
 }

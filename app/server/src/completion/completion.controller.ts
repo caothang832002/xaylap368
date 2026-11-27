@@ -279,7 +279,7 @@ function itemView(r: ItemRow, g: Gatherer, files: number) {
     benChiuTrachNhiem: r.responsible, ghiChuBenChiuTrachNhiem: r.responsibleNote, batBuoc: r.required,
     trangThai: status, trangThaiDaGhi: r.isGroup ? null : r.status, lyDoKhongApDung: r.naReason,
     nguonTuGom: r.autoSource,
-    // Nguồn chưa có dữ liệu trong hệ thống (hồ sơ vật liệu, bản vẽ hoàn công: việc M6-2) — đính kèm tệp thay thế được.
+    // Nguồn chưa có dữ liệu trong hệ thống (từ M6-2 cả năm nguồn đều có; giữ cờ này cho nguồn thêm sau).
     nguonChuaCo: Boolean(r.autoSource) && !AVAILABLE_SOURCES.includes(r.autoSource!),
     hangMucId: r.wbsNodeId, soTaiLieuTuGom: gathered, soTep: files, ghiChu: r.note,
     canhBao: status === 'DU' && gathered + files === 0 ? 'Mục đã ghi "đủ" nhưng hiện không còn tài liệu nào (tài liệu gốc có thể đã bị hủy).' : null,
