@@ -15,7 +15,7 @@ import { historyOf, projectOr404, ReasonInput, userNames, zOptionalText, zText }
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { materialDocConfig, lotViews, type LotRow } from './records-queries.js';
-import { MATERIAL_DOC_SETTING_KEY, MATERIAL_DOC_STATUS, type MaterialDocConfig } from './records-calc.js';
+import { MATERIAL_DOC_ATTACHMENT, MATERIAL_DOC_SETTING_KEY, MATERIAL_DOC_STATUS, type MaterialDocConfig } from './records-calc.js';
 
 const zQuantity = z
   .union([z.string(), z.number()])
@@ -154,7 +154,10 @@ export class MaterialDossiersController {
   private async view(scoped: ScopedPrisma, row: LotRow) {
     const [view] = await lotViews(scoped, [row]);
     const names = await userNames(this.prisma, [row.createdById]);
-    return { ...view, nguoiLap: row.createdById ? (names.get(row.createdById) ?? null) : null, lichSu: await historyOf(scoped, this.prisma, 'MaterialDossier', row.id) };
+    // Lịch sử gồm cả các lần đính kèm chứng từ (ghi theo từng loại đối tượng đính kèm, cùng mã hồ sơ lô).
+    const history = (await Promise.all(['MaterialDossier', ...Object.values(MATERIAL_DOC_ATTACHMENT)].map((entityType) => historyOf(scoped, this.prisma, entityType, row.id)))).flat();
+    history.sort((a, b) => a.luc.getTime() - b.luc.getTime());
+    return { ...view, nguoiLap: row.createdById ? (names.get(row.createdById) ?? null) : null, lichSu: history };
   }
 }
 

@@ -1,7 +1,7 @@
 // M6-2 (docs/46 mục M6; PL-06, PL-07): hồ sơ vật liệu và bản vẽ — hàm thuần.
 //
 // PL-06: chứng từ nào bắt buộc cho một lô vật liệu là CẤU HÌNH (AppSetting), trạng thái CHUA-DOI-CHIEU (chưa đối chiếu
-// NĐ 207/2026 Đ14 và TT 32/2026/TT-BXD bản gốc). Chứng nhận hợp quy CHỈ bắt buộc khi vật tư được đánh dấu thuộc diện.
+// NĐ 207/2026 Đ14 và TT 32/2026/TT-BXD bản gốc, Issue #34). Chứng nhận hợp quy CHỈ bắt buộc khi vật tư được đánh dấu thuộc diện.
 // Thiếu chứng từ chỉ CẢNH BÁO (ở hồ sơ lô và ở biên bản nghiệm thu có gắn lô), không chặn nghiệp vụ nào.
 // PL-07: bản hiện hành là bản ĐÃ DUYỆT mới nhất; bản điều chỉnh chưa duyệt không bao giờ thành bản hiện hành.
 
@@ -116,8 +116,8 @@ export function safePathPart(text: string, max = 80): string {
 /** Tên tệp an toàn, giữ phần mở rộng. */
 export function safeFileName(name: string): string {
   const dot = name.lastIndexOf('.');
-  const ext = dot > 0 && name.length - dot <= 10 ? safePathPart(name.slice(dot), 10) : '';
-  return `${safePathPart(ext ? name.slice(0, dot) : name, 100)}${ext.startsWith('.') ? ext : ''}`;
+  const ext = dot > 0 && name.length - dot <= 10 && /^[\p{L}\p{N}]+$/u.test(name.slice(dot + 1)) ? name.slice(dot) : '';
+  return `${safePathPart(ext ? name.slice(0, dot) : name, 100)}${ext}`;
 }
 
 /** Tránh trùng tên trong cùng thư mục: thêm " (2)", " (3)"… trước phần mở rộng. */

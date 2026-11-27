@@ -130,7 +130,7 @@ describe.skipIf(!hasDatabase)('M6-1: danh mục hồ sơ hoàn thành (PostgreSQ
     ]);
     expect(created.muc.every((m) => typeof (m as unknown as { benChiuTrachNhiem: string }).benChiuTrachNhiem === 'string')).toBe(true);
     expect(created.muc.find((m) => m.ma === 'B.2.CAU')).toMatchObject({ hangMucId: bridgeId, nguonTuGom: 'BIEN_BAN_NGHIEM_THU', trangThai: 'CHUA_CO', nguonChuaCo: false });
-    expect(created.muc.find((m) => m.ma === 'B.3')).toMatchObject({ nguonTuGom: 'CHUNG_CHI_VAT_LIEU', nguonChuaCo: true });
+    expect(created.muc.find((m) => m.ma === 'B.3')).toMatchObject({ nguonTuGom: 'CHUNG_CHI_VAT_LIEU', nguonChuaCo: false });
     expect(created.muc.find((m) => m.ma === 'B')).toMatchObject({ trangThai: null, tyLe: { soMucBatBuoc: 6, soMucDu: 0, tyLePhanTram: 0 } });
     // PL-05: chưa có gì thì chưa đủ, mọi mục bắt buộc đều nằm trong danh sách thiếu (mục C không bắt buộc thì không).
     expect(created.du).toBe(false);
@@ -171,8 +171,8 @@ describe.skipIf(!hasDatabase)('M6-1: danh mục hồ sơ hoàn thành (PostgreSQ
     expect(await item('B.2.DUONG')).toMatchObject({ soTaiLieuTuGom: 0, trangThai: 'CHUA_CO' });
     const detail = await get(keeper, `/ho-so-hoan-thanh/muc/${(await item('B.2.CAU')).id}`);
     expect((detail.taiLieuTuGom as { ten: string; loai: string }[]).map((d) => d.ten)).toEqual(['Biên bản nghiệm thu công việc số BB-01 (phiên bản 2)', 'Biên bản nghiệm thu công việc số BB-02']);
-    // Nguồn chưa có dữ liệu (hồ sơ vật liệu, bản vẽ hoàn công: việc M6-2) thì không gom được gì.
-    expect(await item('B.3')).toMatchObject({ soTaiLieuTuGom: 0, trangThai: 'CHUA_CO', nguonChuaCo: true });
+    // Chưa có hồ sơ lô vật liệu, bản vẽ hoàn công nào (bài riêng ở completion-records.test.ts) thì không gom được gì.
+    expect(await item('B.3')).toMatchObject({ soTaiLieuTuGom: 0, trangThai: 'CHUA_CO' });
     // Tự gom không làm hồ sơ thành "đủ": phần mềm không tự ghi "đủ".
     expect((await tree()).tong.soMucDu).toBe(0);
   });
@@ -276,7 +276,7 @@ describe.skipIf(!hasDatabase)('M6-1: danh mục hồ sơ hoàn thành (PostgreSQ
 
   it('bộ mục mặc định là cấu hình: chỉ quản trị sửa, mỗi lần sửa tăng phiên bản và lưu vết, không tự nâng trạng thái đối chiếu; dự án khởi tạo sau dùng bộ mới, dự án đã có giữ nguyên', async () => {
     const before = await get(engineer, '/cau-hinh/ho-so-hoan-thanh');
-    expect(before).toMatchObject({ phienBan: 0, trangThaiDoiChieu: 'CHUA-DOI-CHIEU', nguonDaCo: ['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU'] });
+    expect(before).toMatchObject({ phienBan: 0, trangThaiDoiChieu: 'CHUA-DOI-CHIEU', nguonDaCo: ['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU', 'CHUNG_CHI_VAT_LIEU', 'BAN_VE_HOAN_CONG'] });
     const muc = [
       { ma: 'I', ten: 'Nhóm một (giả lập)', benChiuTrachNhiem: 'CHU_DAU_TU', batBuoc: true, mucCon: [{ ma: 'I.1', ten: 'Nhật ký (giả lập)', benChiuTrachNhiem: 'NHA_THAU', batBuoc: true, nguonTuGom: 'NHAT_KY' }] },
       { ma: 'II', ten: 'Biên bản theo hạng mục (giả lập)', benChiuTrachNhiem: 'TU_VAN_GIAM_SAT', batBuoc: false, nguonTuGom: 'BIEN_BAN_NGHIEM_THU', theoHangMuc: true },
