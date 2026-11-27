@@ -2,6 +2,7 @@
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
 import { Banknote, Bell, Building2, ClipboardCheck, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
+import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
 import { STOCK_MENU_PERMISSIONS } from '../stock/model';
@@ -18,6 +19,11 @@ export interface MenuItem {
   needsProject?: boolean;
   /** Chỉ hiện khi người dùng có ít nhất một trong các quyền này (ở bất kỳ dự án nào). */
   anyPermission?: string[];
+  /**
+   * M8-5: vai trò NGOÀI được thấy mục này. Tài khoản ngoài chỉ thấy các mục có khai báo ở đây cho vai trò của mình (đóng theo
+   * mặc định, giống máy chủ: mục mới thêm sau này tự ẩn với tài khoản ngoài cho đến khi có người chủ động mở).
+   */
+  externalRoles?: string[];
   /** Phân hệ chưa có màn hình: hiện mờ kèm nhãn "Sắp có", không bấm được. */
   soon?: boolean;
   /** Có ở thanh dưới của điện thoại. */
@@ -33,26 +39,31 @@ export interface MenuGroup {
 
 const project = (suffix: string) => (projectId: string | null) => (projectId ? `du-an/${projectId}${suffix}` : 'du-an');
 
+// M8-5: phần việc máy chủ mở cho tài khoản ngoài (M8-2, M8-4, M8-6): bên giám sát xem nhật ký, nghiệm thu, đề trình, tồn tại;
+// thầu phụ xem hợp đồng của mình và (khi dự án bật) tồn tại được giao; tư vấn giám sát xem hợp đồng khi dự án bật.
+const EXTERNAL_SUPERVISION = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU'];
+const EXTERNAL_ALL = [...EXTERNAL_SUPERVISION, 'THAU_PHU'];
+
 export const MENU: MenuGroup[] = [
   {
     title: 'Chung',
     items: [
       // TQ-1: tổng quan lãnh đạo — ai cũng mở được, mỗi người chỉ thấy số của dự án và phần việc mình được xem (máy chủ lọc).
       { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'tong-quan', pages: ['tong-quan'] },
-      { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an'], mobile: true },
+      { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an'], mobile: true, externalRoles: EXTERNAL_ALL },
     ],
   },
   {
     title: 'Thi công',
     items: [
-      { id: 'nhat-ky', label: 'Nhật ký', icon: NotebookPen, path: project('/nhat-ky'), pages: ['nhat-ky-du-an', 'lap-nhat-ky', 'nhat-ky', 'dinh-chinh-nhat-ky'], needsProject: true, mobile: true },
-      { id: 'nghiem-thu', label: 'Nghiệm thu', icon: ClipboardCheck, path: project('/nghiem-thu'), pages: ['nghiem-thu-du-an', 'lap-nghiem-thu', 'nghiem-thu', 'sua-nghiem-thu'], needsProject: true, mobile: true },
+      { id: 'nhat-ky', label: 'Nhật ký', icon: NotebookPen, path: project('/nhat-ky'), pages: ['nhat-ky-du-an', 'lap-nhat-ky', 'nhat-ky', 'dinh-chinh-nhat-ky'], needsProject: true, mobile: true, externalRoles: EXTERNAL_SUPERVISION },
+      { id: 'nghiem-thu', label: 'Nghiệm thu', icon: ClipboardCheck, path: project('/nghiem-thu'), pages: ['nghiem-thu-du-an', 'lap-nghiem-thu', 'nghiem-thu', 'sua-nghiem-thu'], needsProject: true, mobile: true, externalRoles: EXTERNAL_SUPERVISION },
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).
       { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho' },
       // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường của dự án đang chọn. Ai xem được dự án thì xem được; trên điện
       // thoại mở từ nút "Thêm" (thanh dưới đã đủ năm mục).
-      { id: 'hien-truong', label: 'Đề trình, tồn tại', icon: MessagesSquare, path: project('/hien-truong'), pages: ['hien-truong-du-an'], needsProject: true },
+      { id: 'hien-truong', label: 'Đề trình, tồn tại', icon: MessagesSquare, path: project('/hien-truong'), pages: ['hien-truong-du-an'], needsProject: true, externalRoles: EXTERNAL_ALL },
       // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ của dự án đang chọn. Ai xem được dự án thì xem được (không có đơn giá);
       // trên điện thoại mở từ nút "Thêm".
       { id: 'ho-so', label: 'Hồ sơ hoàn thành', icon: FolderCheck, path: project('/ho-so'), pages: ['ho-so-du-an'], needsProject: true },
@@ -61,7 +72,7 @@ export const MENU: MenuGroup[] = [
   {
     title: 'Hợp đồng và tiền',
     items: [
-      { id: 'hop-dong', label: 'Hợp đồng', icon: FileText, path: project(''), pages: ['hop-dong', 'nhap-boq'], needsProject: true },
+      { id: 'hop-dong', label: 'Hợp đồng', icon: FileText, path: project(''), pages: ['hop-dong', 'nhap-boq'], needsProject: true, externalRoles: EXTERNAL_ALL },
       // M4-4: màn hình thanh toán theo dự án đang chọn. Người không có quyền thanh toán (ví dụ chỉ huy trưởng) vẫn xem được kỳ qua thẻ
       // "Thanh toán" của hợp đồng; số tiền giao thầu che ở máy chủ.
       { id: 'thanh-toan', label: 'Thanh toán', icon: Banknote, path: project('/thanh-toan'), pages: ['thanh-toan-du-an', 'ky-thanh-toan'], needsProject: true, anyPermission: ['THANH_TOAN_LAP', 'THANH_TOAN_DUYET', 'THANH_TOAN_CHOT'] },
@@ -77,13 +88,19 @@ export const MENU: MenuGroup[] = [
       // M7-3: bảo hiểm, thiết bị – kiểm định, bảo hành của dự án đang chọn. Ai xem được dự án thì xem được; trên điện thoại mở từ nút "Thêm".
       { id: 'bao-hiem-bao-hanh', label: 'Bảo hiểm, bảo hành', icon: ShieldAlert, path: project('/bao-hiem-bao-hanh'), pages: ['bao-hiem-bao-hanh-du-an'], needsProject: true },
       { id: 'nhac-han', label: 'Nhắc hạn', icon: Bell, path: () => 'nhac-han', pages: ['nhac-han'], mobile: true },
-      { id: 'quan-tri', label: 'Quản trị', icon: Settings, path: () => 'du-an', pages: [], soon: true, anyPermission: ['NGUOI_DUNG_QUAN_LY'] },
+      // M8-5: người dùng, tài khoản ngoài, nhật ký truy cập. Hiện với người quản lý người dùng hoặc được xem nhật ký truy cập;
+      // trên điện thoại mở từ nút "Thêm".
+      { id: 'quan-tri', label: 'Quản trị', icon: Settings, path: () => 'quan-tri', pages: ['quan-tri'], anyPermission: ADMIN_MENU_PERMISSIONS },
     ],
   },
 ];
 
 /** Các nhóm và mục người dùng được thấy. Chưa tải được thông tin người dùng thì chỉ hiện mục không cần quyền riêng. */
 export function visibleMenu(me: Me | null): MenuGroup[] {
+  if (me?.taiKhoanNgoai) {
+    const mine = new Set((me.vaiTro ?? []).map((r) => r.vaiTro));
+    return MENU.map((g) => ({ ...g, items: g.items.filter((i) => i.externalRoles?.some((r) => mine.has(r))) })).filter((g) => g.items.length > 0);
+  }
   return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, 'BAT_KY')))) })).filter((g) => g.items.length > 0);
 }
 

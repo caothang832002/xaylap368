@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
+import { AdminPage } from './pages/AdminPage';
 import { AcceptanceDetailPage } from './pages/AcceptanceDetailPage';
 import { AcceptanceCreatePage, AcceptanceEditPage } from './pages/AcceptanceEditPage';
 import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
@@ -113,6 +114,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'bao-lanh' && <GuaranteeBookPage />}
       {route.page === 'bao-hiem-bao-hanh-du-an' && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'nhac-han' && <RemindersPage />}
+      {route.page === 'quan-tri' && <AdminPage tab={route.tab} />}
     </AppShell>
   );
 }
