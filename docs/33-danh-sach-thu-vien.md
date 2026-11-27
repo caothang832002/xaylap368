@@ -1,0 +1,15 @@
+# Danh sách thư viện đã thêm (theo `docs/32-thu-vien-ma-nguon-mo.md`)
+
+Mỗi dòng: thư viện, đúng phiên bản đã cài, giấy phép đã đọc ở đâu, dùng vào việc gì. Thêm thư viện mới thì thêm dòng ở cuối.
+
+| Thư viện | Phiên bản | Giấy phép | Đã kiểm ở đâu | Dùng cho | Việc |
+|---|---|---|---|---|---|
+| fast-xml-parser | 5.12.1 | MIT | tệp `LICENSE` trong gói | Đọc tệp XML tiến độ của Microsoft Project (chỉ ở máy chủ). Không nạp thực thể ngoài; phần mềm còn từ chối tệp có DOCTYPE, ENTITY trước khi đọc | M12-2 |
+| strnum (đi kèm fast-xml-parser) | 2.5.1 | MIT | tệp `LICENSE` trong gói | Phụ thuộc gián tiếp | M12-2 |
+| is-unsafe (đi kèm) | 2.0.3 | MIT | tệp `LICENSE` trong gói | Phụ thuộc gián tiếp | M12-2 |
+| xml-naming (đi kèm) | 0.3.1 | MIT | tệp `LICENSE` trong gói | Phụ thuộc gián tiếp | M12-2 |
+| fast-xml-builder (đi kèm) | 1.3.2 | MIT | tệp `LICENSE` trong gói | Phụ thuộc gián tiếp (phần ghi XML, phần mềm không dùng) | M12-2 |
+| path-expression-matcher (đi kèm) | 1.6.2 | MIT | tệp `LICENSE` trong gói | Phụ thuộc gián tiếp | M12-2 |
+| @nodable/entities (đi kèm) | 3.1.0 | MIT | gói **không có tệp LICENSE riêng**; giấy phép ghi ở `package.json` và mục "License" của `README.md` trong gói | Phụ thuộc gián tiếp (giải mã thực thể chuẩn như `&amp;`) | M12-2 |
+
+Ghi chú: các thư viện có từ trước (ExcelJS, JSZip, NestJS, Prisma, zod…) được thêm trước khi có tệp này, xem `package.json`.

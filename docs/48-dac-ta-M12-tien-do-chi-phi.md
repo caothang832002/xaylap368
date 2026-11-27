@@ -156,3 +156,22 @@ Phiên tự động quyết, cần 368 xác nhận:
 6. **Baseline** lưu khối lượng kế hoạch theo từng dòng BOQ (đơn vị khác nhau nên không cộng thành một số). Baseline nháp sửa được tên, lý do, căn cứ và xóa được; ngày đã chụp không sửa. Căn cứ (tùy chọn) phải là thay đổi `GIA_HAN` đã được chấp thuận.
 7. **% nhập tay** chỉ ghi được khi cách lấy % của việc là `NHAP_TAY`; mặc định công việc là `THEO_KHOI_LUONG`, mốc là `NHAP_TAY`, việc tóm tắt là `THEO_VIEC_CON`.
 8. Mã hiển thị: không ghi mã WBS thì hiện số thứ tự theo cây (1.2.3). Thời lượng không lưu, tính khi xem theo lịch đang áp dụng (đổi ngày nghỉ thì thời lượng đổi theo).
+
+## 12. Ghi chú triển khai M12-2 (28/11/2026, luồng A)
+Đã làm: nhập tiến độ từ tệp XML của Microsoft Project và Excel theo mẫu, xem trước rồi mới ghi, nhập lại khớp việc, xuất Excel (`schedule-import-files.ts`, `schedule-import-plan.ts`, `schedule-import.controller.ts`); 9 bài kiểm thử (`tests/server/schedule-import.test.ts`) phủ bài bắt buộc 1, 2, 3, 4. Tệp mẫu giả lập: `data/gia-lap/tien-do-mau-msp.xml`. Chưa có màn hình (M12-4).
+
+- **Đường dẫn**: `POST tien-do/:id/nhap-tep/doc-thu` (xem trước, không ghi), `POST tien-do/:id/nhap-tep/ghi` (gửi lại đúng tệp đó; trường `xoaViecVang=true` để xóa việc không còn trong tệp; Excel thêm `trangTinh`, `dongTieuDe`, `banGhep`), `GET tien-do/:id/lan-nhap`, `GET tien-do/:id/xuat-excel`, `GET tep-mau-tien-do`. Tệp gốc của mỗi lần nhập lưu ở bảng `Attachment` (loại `ScheduleImport`, có mã băm), tải lại qua `GET tep/:id`.
+- **Bảng**: thêm `ScheduleImport`; `ScheduleTask.missingFromFile` (việc không còn trong tệp ở lần nhập lại gần nhất).
+- **Thư viện**: `fast-xml-parser` 5.12.1 (MIT) — ghi ở `docs/33-danh-sach-thu-vien.md`. Tệp có `DOCTYPE` hoặc `ENTITY` bị từ chối trước khi đọc. Giới hạn tệp 20 MB (hằng số, chưa là cấu hình), tối đa 5.000 công việc một tệp.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Thứ tự khớp khi nhập lại**: cột "Khóa (không sửa)" của tệp Excel do phần mềm xuất → UID của Microsoft Project → mã WBS. Việc khớp giữ `taskKey`, dòng khối lượng, % tay, ngày thực tế, hạng mục, mốc hợp đồng; tệp ghi đè tên, mã, cha, thứ tự, ngày, loại, cờ găng.
+2. **Việc không còn trong tệp** mặc định được giữ và đánh dấu; cha của nó vẫn là việc tóm tắt. Phụ thuộc cũ của việc được giữ cũng giữ, trừ khi tạo vòng lặp với phụ thuộc mới (khi đó gỡ, có cảnh báo). Phụ thuộc giữa các việc có trong tệp luôn thay bằng phụ thuộc của tệp.
+3. **% hoàn thành trong tệp Microsoft Project** chỉ nhận cho việc lấy % bằng cách nhập tay (mốc, hoặc việc người dùng đã chọn nhập tay); việc lấy % theo khối lượng nhật ký thì bỏ qua và báo rõ — đúng mục tiêu "% thực tế không gõ tay".
+4. **Baseline 0 trong tệp** được ghi thành baseline NHÁP (vẫn phải có người khác duyệt) khi bản tiến độ chưa có baseline nào; đã có thì bỏ qua, không ghi đè.
+5. **Độ trễ liên kết** đổi ra ngày làm việc theo số phút một ngày ghi trong tệp (mặc định 480); lẻ thì làm tròn và cảnh báo; độ trễ theo phần trăm không đọc được, coi là 0 và cảnh báo.
+6. **Excel**: ngày ghi dạng ngày/tháng/năm; có ngày bắt đầu mà để trống ngày kết thúc là mốc; cột Cấp trống thì suy từ số dấu chấm của mã WBS; "việc trước" trỏ theo số thứ tự hoặc mã WBS. Cột mã hạng mục, mã dòng BOQ được gắn khi ghi nếu mã khớp đúng một hạng mục, một dòng; dòng BOQ gắn nhiều công việc thì không tự chia khối lượng (cảnh báo, người dùng ghi tay).
+7. **Gợi ý** hạng mục và dòng BOQ theo mã hoặc tên trùng chỉ hiện ở bước xem trước, không tự gắn. Việc đang gắn dòng khối lượng mà trong tệp thành việc tóm tắt hoặc mốc: dòng khối lượng bị gỡ, có cảnh báo trước.
+8. Cảnh báo "ngày ngoài thời hạn hợp đồng" tính từ ngày hiệu lực hợp đồng đến ngày hiện hành của mốc hoàn thành (hàm của M11).
+
+Chưa có: đọc tệp `.mpp` và `.xls`; cấu hình giới hạn kích thước; chọn giữ hay xóa từng việc vắng mặt (hiện chọn chung cho cả lần nhập).

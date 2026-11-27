@@ -117,6 +117,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ScheduleBaseline: 'projectId',
   ScheduleBaselineTask: 'projectId',
   ScheduleSetting: 'projectId',
+  ScheduleImport: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

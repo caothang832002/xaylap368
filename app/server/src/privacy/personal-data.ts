@@ -197,6 +197,7 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ScheduleBaseline.capturedById',
   'ScheduleBaseline.approvedById',
   'ScheduleSetting.updatedById',
+  'ScheduleImport.createdById', // M12-2: người nhập tệp tiến độ — vết quản trị, giữ.
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
