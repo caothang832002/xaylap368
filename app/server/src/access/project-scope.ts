@@ -108,6 +108,15 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ContractChangeTimeLine: 'projectId',
   ContractChangePriceLine: 'projectId',
   PaymentPeriodChange: 'projectId',
+  // M12-1 (docs/48): tiến độ thi công.
+  Schedule: 'projectId',
+  ScheduleTask: 'projectId',
+  ScheduleTaskQuantity: 'projectId',
+  ScheduleTaskManualProgress: 'projectId',
+  ScheduleDependency: 'projectId',
+  ScheduleBaseline: 'projectId',
+  ScheduleBaselineTask: 'projectId',
+  ScheduleSetting: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

@@ -139,3 +139,20 @@ M12-1 tiến độ: dữ liệu, API, lập tay, phụ thuộc, lịch làm vi�
 - `docs/46` tổng quan lãnh đạo: thêm % tiến độ thực tế – kế hoạch và % thực hiện chi phí từng dự án — làm trong M12-7.
 - `docs/47` M11: mốc hợp đồng là nguồn duy nhất của mốc; tiến độ chỉ gắn vào. DS-3 (nhân công, máy) ghi vào sổ chi phí của M12 với nguồn `CHAM_CONG`, `CA_MAY`; DS-7 (sản lượng, hiệu quả kinh doanh) đọc tiến độ và sổ chi phí của M12, không tạo sổ chi phí thứ hai.
 - `docs/10`: thêm đề xuất PL-51 (đã thêm trong việc DS-2).
+
+## 11. Ghi chú triển khai M12-1 (28/11/2026, luồng A)
+Đã làm: dữ liệu và API lập, sửa tay tiến độ (`app/server/src/schedule/`), 15 bài kiểm thử (`tests/server/schedule.test.ts`). Chưa có màn hình (M12-4), nhập tệp (M12-2), % thực tế và cảnh báo chậm (M12-3).
+
+- **Bảng**: `Schedule`, `ScheduleTask`, `ScheduleTaskQuantity`, `ScheduleTaskManualProgress` (lịch sử % tay), `ScheduleDependency`, `ScheduleBaseline`, `ScheduleBaselineTask`, `ScheduleSetting` (ngày nghỉ riêng của dự án). `ScheduleImport` để việc M12-2 thêm.
+- **Đường dẫn**: `GET/POST du-an/:id/tien-do`, `GET/PUT/DELETE tien-do/:id`, `POST tien-do/:id/dat-dang-dung`, `…/luu-tru`, `POST tien-do/:id/cong-viec`, `PUT/DELETE cong-viec-tien-do/:id`, `PUT cong-viec-tien-do/:id/khoi-luong`, `GET/POST cong-viec-tien-do/:id/phan-tram-tay`, `POST tien-do/:id/phu-thuoc`, `PUT/DELETE phu-thuoc-tien-do/:id`, `POST tien-do/:id/baseline`, `GET/PUT/DELETE baseline-tien-do/:id`, `POST baseline-tien-do/:id/duyet`, `GET/PUT cau-hinh-tien-do`, `GET du-an/:id/tien-do/lich`, `PUT du-an/:id/tien-do/ngay-nghi`.
+- **Quyền**: thêm `TIEN_DO_SUA` (chỉ huy trưởng, giám đốc dự án), `TIEN_DO_DUYET` (giám đốc dự án), `CHI_PHI_CAU_HINH` (chỉ quản trị — thêm sớm vì mục 5 giao lịch làm việc cho quyền này; M12-5 dùng tiếp). Tài khoản ngoài chưa được mở đường dẫn nào (M12-12).
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Việc tóm tắt** không khai tay: việc có việc con tự thành việc tóm tắt, ngày bắt đầu – kết thúc lấy theo việc con; hết việc con thì trở lại công việc thường (giữ ngày vừa lấy theo việc con).
+2. **Độ trễ của phụ thuộc** tính bằng ngày làm việc. FS: việc sau bắt đầu sớm nhất vào ngày làm việc kế tiếp sau khi việc trước xong. Vi phạm chỉ cảnh báo, không dời việc nào; chỉ chặn vòng lặp, phụ thuộc trùng, phụ thuộc giữa việc tóm tắt và việc con của nó.
+3. **Một bản đang dùng cho mỗi hợp đồng**: đặt bản mới thì bản đang dùng cũ tự sang lưu trữ; bản tiến độ không gắn hợp đồng tính là một nhóm riêng. Bản lưu trữ chỉ để xem; đặt lại làm bản đang dùng được.
+4. **Ngày nghỉ riêng của dự án** thay hẳn danh sách ngày nghỉ chung (không cộng thêm); người ghi là người có `TIEN_DO_DUYET` (giám đốc dự án). Ngày làm việc trong tuần chỉ có ở cấu hình chung.
+5. **Dòng khối lượng**: dòng BOQ phải thuộc phiên bản hợp đồng hiện hành; không ghi khối lượng thì lấy khối lượng BOQ khi dòng chưa gắn công việc khác. Tổng kế hoạch của các công việc lớn hơn khối lượng hợp đồng: chỉ cảnh báo. Việc đang gắn dòng khối lượng không nhận việc con.
+6. **Baseline** lưu khối lượng kế hoạch theo từng dòng BOQ (đơn vị khác nhau nên không cộng thành một số). Baseline nháp sửa được tên, lý do, căn cứ và xóa được; ngày đã chụp không sửa. Căn cứ (tùy chọn) phải là thay đổi `GIA_HAN` đã được chấp thuận.
+7. **% nhập tay** chỉ ghi được khi cách lấy % của việc là `NHAP_TAY`; mặc định công việc là `THEO_KHOI_LUONG`, mốc là `NHAP_TAY`, việc tóm tắt là `THEO_VIEC_CON`.
+8. Mã hiển thị: không ghi mã WBS thì hiện số thứ tự theo cây (1.2.3). Thời lượng không lưu, tính khi xem theo lịch đang áp dụng (đổi ngày nghỉ thì thời lượng đổi theo).
