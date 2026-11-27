@@ -212,28 +212,49 @@ export async function loadChainData(api: ApiClient, adminToken: string, m1: Load
   // 9. Thay đổi hợp đồng (M11-7): làm SAU các kỳ thanh toán để số của các kỳ đã lập không đổi. Phòng hợp đồng lập và trình, giám đốc
   // dự án duyệt (giá trị nhỏ nên chỉ một cấp theo hạn mức mặc định), phòng hợp đồng gửi. Phát sinh và gia hạn dừng ở "đã gửi" (chờ
   // chấp thuận — chưa được thanh toán, TC-PL-018); điều chỉnh giá theo số tiền được ghi quyết định chấp thuận, chưa đưa vào kỳ nào.
-  const td = data.thayDoi;
-  await call(adminToken, 'PUT', `/hop-dong/${contractId}/cau-hinh-thay-doi`, { soNgayThongBao: td.soNgayThongBao });
-  const milestone = await call(tok('PHONG_HOP_DONG'), 'POST', `/hop-dong/${contractId}/moc`, { ma: td.mocTrungGian.ma, ten: td.mocTrungGian.ten, loai: 'TRUNG_GIAN', ngayGoc: td.mocTrungGian.ngayGoc, thuTu: 10 });
-  const createChange = (loai: string, spec: Json, extra: Json) => call(tok('PHONG_HOP_DONG'), 'POST', `/hop-dong/${contractId}/thay-doi`, { loai, tieuDe: spec.tieuDe, moTa: spec.moTa, nguonGoc: spec.nguonGoc, ngaySuViec: spec.ngaySuViec, ...extra });
-  const sendChange = async (id: string) => {
-    await call(tok('PHONG_HOP_DONG'), 'POST', `/thay-doi/${id}/trinh-duyet`);
-    await call(tok('GIAM_DOC_DU_AN'), 'POST', `/thay-doi/${id}/duyet`, {});
-    await call(tok('PHONG_HOP_DONG'), 'POST', `/thay-doi/${id}/gui`);
+  const changes = await loadContractChanges(api, adminToken, { contractId, editorToken: tok('PHONG_HOP_DONG'), approverToken: tok('GIAM_DOC_DU_AN'), lineKeyOf: (key) => line(key).lineKey }, data.thayDoi);
+
+  return {
+    thayDoi: changes,
+    nhatKyIds: diaryIds, nhatKyChoXacNhanIds: waitingIds, bienBanIds: recordIds, kyThanhToanIds: periodIds, hoaDonId: invoice.id, thuTienId: receiptEntry.id, soTienDaThu: received,
+    khoId: warehouse.id, deXuatId: requisition.id, deXuatChoDuyetId: pending.id, donMuaId: order.id, phieuNhapId: receipt.id, phieuXuatIds: issueIds, hoaDonNhaCungCapId: supplierInvoice.id,
+    dongBoq: Object.fromEntries(Object.entries(lines).map(([key, l]) => [key, l.lineKey])), vatTu: materials, taiKhoan: accounts,
   };
-  const variation = await createChange('PHAT_SINH', td.phatSinh, { dong: td.phatSinh.dong.map((d: Json) => ({ dongBoqKey: line(d.dong).lineKey, khoiLuong: d.khoiLuong })) });
-  await call(tok('PHONG_HOP_DONG'), 'POST', `/thay-doi/${variation.id}/da-thong-bao`, { ngay: td.phatSinh.ngayThongBao, vanBan: td.phatSinh.vanBanThongBao });
+}
+
+export interface ChangeSeedContext {
+  contractId: string;
+  /** Phòng hợp đồng: lập, trình, gửi, ghi quyết định. */
+  editorToken: string;
+  /** Giám đốc dự án: duyệt nội bộ (không phải người lập). */
+  approverToken: string;
+  /** Khóa dòng BOQ theo tên khóa trong bộ dữ liệu. */
+  lineKeyOf: (key: string) => string;
+}
+
+/**
+ * M11-7 (docs/47 mục 10): nạp phần thay đổi hợp đồng của bộ giả lập — tách riêng để cơ sở dữ liệu chạy thử ĐÃ nạp bộ toàn chuỗi từ
+ * trước vẫn nạp thêm được phần này (seed/cli.ts). Phát sinh và gia hạn dừng ở "đã gửi" (chờ chấp thuận — chưa được thanh toán,
+ * TC-PL-018; chưa đổi ngày mốc, PL-27); điều chỉnh giá theo số tiền được ghi quyết định chấp thuận, chưa đưa vào kỳ nào.
+ */
+export async function loadContractChanges(api: ApiClient, adminToken: string, ctx: ChangeSeedContext, td: Json): Promise<ChainResult['thayDoi']> {
+  const call = (token: string, method: string, path: string, body?: unknown) => api.call(method, path, body ?? {}, token);
+  const { contractId } = ctx;
+  await call(adminToken, 'PUT', `/hop-dong/${contractId}/cau-hinh-thay-doi`, { soNgayThongBao: td.soNgayThongBao });
+  const milestone = await call(ctx.editorToken, 'POST', `/hop-dong/${contractId}/moc`, { ma: td.mocTrungGian.ma, ten: td.mocTrungGian.ten, loai: 'TRUNG_GIAN', ngayGoc: td.mocTrungGian.ngayGoc, thuTu: 10 });
+  const createChange = (loai: string, spec: Json, extra: Json) => call(ctx.editorToken, 'POST', `/hop-dong/${contractId}/thay-doi`, { loai, tieuDe: spec.tieuDe, moTa: spec.moTa, nguonGoc: spec.nguonGoc, ngaySuViec: spec.ngaySuViec, ...extra });
+  const sendChange = async (id: string) => {
+    await call(ctx.editorToken, 'POST', `/thay-doi/${id}/trinh-duyet`);
+    await call(ctx.approverToken, 'POST', `/thay-doi/${id}/duyet`, {});
+    await call(ctx.editorToken, 'POST', `/thay-doi/${id}/gui`);
+  };
+  const variation = await createChange('PHAT_SINH', td.phatSinh, { dong: td.phatSinh.dong.map((d: Json) => ({ dongBoqKey: ctx.lineKeyOf(d.dong), khoiLuong: d.khoiLuong })) });
+  await call(ctx.editorToken, 'POST', `/thay-doi/${variation.id}/da-thong-bao`, { ngay: td.phatSinh.ngayThongBao, vanBan: td.phatSinh.vanBanThongBao });
   await sendChange(variation.id);
   const extension = await createChange('GIA_HAN', td.giaHan, { giaHan: [{ mocId: milestone.id, soNgay: td.giaHan.soNgay }] });
   await sendChange(extension.id);
   const priceChange = await createChange('DIEU_CHINH_GIA', td.dieuChinhGia, { dieuChinhGia: [{ cach: 'SO_TIEN', soTien: td.dieuChinhGia.soTien, dienGiai: td.dieuChinhGia.dienGiai }] });
   await sendChange(priceChange.id);
-  await call(tok('PHONG_HOP_DONG'), 'POST', `/thay-doi/${priceChange.id}/ket-qua`, { ketQua: 'CHAP_THUAN', ngay: td.dieuChinhGia.quyetDinh.ngay, soVanBan: td.dieuChinhGia.quyetDinh.soVanBan });
-
-  return {
-    thayDoi: { phatSinhId: variation.id, giaHanId: extension.id, dieuChinhGiaId: priceChange.id, mocId: milestone.id },
-    nhatKyIds: diaryIds, nhatKyChoXacNhanIds: waitingIds, bienBanIds: recordIds, kyThanhToanIds: periodIds, hoaDonId: invoice.id, thuTienId: receiptEntry.id, soTienDaThu: received,
-    khoId: warehouse.id, deXuatId: requisition.id, deXuatChoDuyetId: pending.id, donMuaId: order.id, phieuNhapId: receipt.id, phieuXuatIds: issueIds, hoaDonNhaCungCapId: supplierInvoice.id,
-    dongBoq: Object.fromEntries(Object.entries(lines).map(([key, l]) => [key, l.lineKey])), vatTu: materials, taiKhoan: accounts,
-  };
+  await call(ctx.editorToken, 'POST', `/thay-doi/${priceChange.id}/ket-qua`, { ketQua: 'CHAP_THUAN', ngay: td.dieuChinhGia.quyetDinh.ngay, soVanBan: td.dieuChinhGia.quyetDinh.soVanBan });
+  return { phatSinhId: variation.id, giaHanId: extension.id, dieuChinhGiaId: priceChange.id, mocId: milestone.id };
 }
