@@ -1,6 +1,6 @@
 // IAM-01: quản trị người dùng, gán vai trò theo dự án, cấp quyền riêng. Chỉ quyền NGUOI_DUNG_QUAN_LY.
 // M8-2 (docs/46 mục M8): mọi thay đổi quyền ghi vào nhật ký truy cập; khóa, mở khóa tài khoản; mời tài khoản ngoài.
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
 import { EXTERNAL_ROLE_LABELS, EXTERNAL_ROLES, isExternalRole } from '../access/external-access.js';
@@ -79,7 +79,7 @@ export class UsersController {
   async assignRole(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
     const input = parseInput(AssignRoleInput, body);
-    const user = await this.userOr404(id);
+    const user = await this.usableUserOr404(id);
     if (input.duAnId) await this.ensureProject(input.duAnId);
     // M8-2: vai trò ngoài chỉ gán cho tài khoản ngoài và luôn theo một dự án; tài khoản ngoài không nhận vai trò trong công ty.
     const externalRole = isExternalRole(input.vaiTro);
@@ -110,7 +110,7 @@ export class UsersController {
   async grant(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
     const input = parseInput(GrantInput, body);
-    const user = await this.userOr404(id);
+    const user = await this.usableUserOr404(id);
     // M8-2: tài khoản ngoài không được cấp riêng quyền xem đơn giá giao thầu, giá kho.
     if (user.external) throw new BadRequestException('Không cấp quyền riêng cho tài khoản ngoài.');
     await this.ensureProject(input.duAnId);
@@ -149,7 +149,7 @@ export class UsersController {
   @Post('nguoi-dung/:id/mo-khoa')
   async unlock(@CurrentUser() me: UserContext, @Param('id') id: string) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
-    const user = await this.userOr404(id);
+    const user = await this.usableUserOr404(id);
     await this.prisma.user.update({ where: { id }, data: { active: true } });
     await this.accessLog.recordPermissionChange(me, 'MO_KHOA_TAI_KHOAN', user);
     return { id, hoatDong: true };
@@ -160,7 +160,7 @@ export class UsersController {
   async resetPassword(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
     const input = parseInput(ResetPasswordInput, body);
-    const user = await this.userOr404(id);
+    const user = await this.usableUserOr404(id);
     if (user.id === me.userId) throw new ForbiddenException('Hãy dùng chức năng đổi mật khẩu cho tài khoản của chính mình.');
     await this.prisma.user.update({ where: { id }, data: { passwordHash: await hashPassword(input.matKhauMoi) } });
     await this.accessLog.recordPermissionChange(me, 'DAT_LAI_MAT_KHAU', user);
@@ -223,7 +223,7 @@ export class UsersController {
   async updateExternal(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
     const input = parseInput(UpdateExternalInput, body);
-    const user = await this.userOr404(id);
+    const user = await this.usableUserOr404(id);
     if (!user.external) throw new BadRequestException('Đây không phải tài khoản ngoài.');
     if (input.doiTacId) await this.ensurePartner(input.doiTacId);
     if (input.doiTacId === null && (await this.prisma.roleAssignment.count({ where: { userId: id, role: 'THAU_PHU' } })) > 0) {
@@ -256,8 +256,15 @@ export class UsersController {
 
   private async userOr404(id: string) {
     const parsed = zUuid.safeParse(id);
-    const user = parsed.success ? await this.prisma.user.findUnique({ where: { id }, select: { id: true, username: true, external: true, partnerId: true, expiresAt: true } }) : null;
+    const user = parsed.success ? await this.prisma.user.findUnique({ where: { id }, select: { id: true, username: true, external: true, partnerId: true, expiresAt: true, personalDataErasedAt: true } }) : null;
     if (!user) throw new NotFoundException('Không tìm thấy người dùng.');
+    return user;
+  }
+
+  /** M8-3 (PL-17): tài khoản đã xử lý yêu cầu xóa dữ liệu cá nhân thì khóa vĩnh viễn — không mở khóa, không đặt lại mật khẩu, không gán quyền. */
+  private async usableUserOr404(id: string) {
+    const user = await this.userOr404(id);
+    if (user.personalDataErasedAt) throw new ConflictException('Tài khoản này đã được xử lý yêu cầu xóa dữ liệu cá nhân nên không dùng lại được.');
     return user;
   }
 

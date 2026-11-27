@@ -3,6 +3,8 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AcceptanceController } from './acceptance/acceptance.controller.js';
 import { AcceptanceSigningController } from './acceptance/acceptance-signing.controller.js';
 import { AiController } from './ai/ai.controller.js';
+import { AiRegistryController } from './ai/ai-registry.controller.js';
+import { PersonalDataController } from './privacy/personal-data.controller.js';
 import { AdvancesController } from './advances/advances.controller.js';
 import { AttachmentsController } from './attachments/attachments.controller.js';
 import { AccessLogController } from './access/access-log.controller.js';
@@ -87,6 +89,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     DiaryController,
     StopOrdersController,
     AiController,
+    AiRegistryController,
+    PersonalDataController,
     AcceptanceController,
     AcceptanceSigningController,
     PaymentsController,

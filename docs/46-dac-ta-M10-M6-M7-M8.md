@@ -251,3 +251,36 @@ Soát các trang **Nhật ký, Nghiệm thu, Đề trình – hỏi đáp – t�
 - **Cần 368 chốt** (không đổi so với M8-2, M8-4): pháp chế xác nhận cách ghi nhận chữ ký của bên ngoài trên phần mềm; bên giám sát có cần xem lệnh dừng thi công và lũy kế khối lượng không (hiện không mở).
 - **Chưa làm**: bên giám sát chưa nhận nhắc hạn (chưa có danh sách "việc đang chờ tôi" gộp một chỗ — hiện xem theo từng trang); xem tệp ngay trên trang; thầu phụ tự báo đã sửa tồn tại; bản in nhật ký, biên bản cho tài khoản ngoài dùng chung bản in hiện có.
 - Bài kiểm thử: `tests/web/external-supervision.test.tsx` (14 bài), 1 bài máy chủ trong `tests/server/external-accounts-work.test.ts`, cập nhật `tests/server/external-accounts.test.ts` và `tests/web/external-portal.test.tsx`. 11 ảnh chụp mới (`ngoai-giam-sat-*.png`, `ngoai-menu-tai-khoan-dien-thoai.png`), cập nhật `ngoai-hop-dong-may-tinh.png`; kiểm tra tràn ngang 162 lượt trang ở 1280px và 390px đều đạt (tại máy làm việc).
+
+## Ghi chú triển khai M8-3 (quyết định của phiên tự động, 27/11/2026)
+Dữ liệu cá nhân (PL-17) và sổ đăng ký chức năng AI (PL-18). Việc quá lớn nên chia hai: phần này làm **dữ liệu, API và bài kiểm thử**; màn hình là việc M8-9 ngay bên dưới trong hàng đợi. Cả hai yêu cầu vẫn `GPT-DE-XUAT`, chưa có văn bản gốc: mọi mặc định dưới đây là tạm, **chờ pháp chế 368** (Issue #38). Không bật quy tắc chặn nào.
+
+**Bảng kê dữ liệu cá nhân** (`GET /du-lieu-ca-nhan/bang-ke`)
+- Là cấu hình một chỗ (`app/server/src/privacy/personal-data.ts`): 9 nhóm, mỗi nhóm ghi loại chủ thể (người dùng, nhân sự chủ chốt, người khác được ghi tên trong chứng từ), bảng và cột, mục đích, thời hạn lưu, cách xử lý khi có yêu cầu xóa.
+- **Thời hạn lưu để "chưa xác định"** cho mọi nhóm — phần mềm không tự đặt con số theo trí nhớ (có bài kiểm thử giữ điều này).
+- Bài kiểm thử đọc lược đồ: mọi cột nêu trong bảng kê phải có thật; **mọi cột trỏ tới người dùng** (`userId`, `authorId`, `...ById` — hiện 101 cột) phải được phân loại là giữ (chứng từ, vết), xóa, sổ chỉ thêm, hoặc không phải người dùng. Phân hệ sau thêm bảng mà quên khai báo thì bài này hỏng.
+
+**Xuất theo yêu cầu** (`POST /du-lieu-ca-nhan/xuat`)
+- Người dùng: hồ sơ tài khoản, vai trò và quyền, nhật ký truy cập (200 dòng mới nhất), **số** chứng từ đã lập, duyệt, ký theo từng bảng (không trả nội dung chứng từ — đó là hồ sơ công trình). Không trả mật khẩu, kể cả dạng băm.
+- Nhân sự chủ chốt: hồ sơ, lý lịch nghề nghiệp, danh sách tệp đính kèm.
+- Mỗi lượt xuất ghi sổ yêu cầu, vết thao tác và nhật ký truy cập (nhóm hồ sơ nhân sự).
+
+**Xóa theo yêu cầu** (`POST /du-lieu-ca-nhan/xoa`) — không xóa chứng từ; phần buộc lưu được **giữ và đánh dấu** trong kết quả (từng bảng, số dòng, lý do)
+- Người dùng: hủy mật khẩu, xóa vai trò, quyền cấp riêng, thông báo nhắc hạn; khóa tài khoản **vĩnh viễn** (không mở khóa, không đặt lại mật khẩu, không gán quyền lại; phiên đang mở mất quyền ngay). Họ tên, tên đăng nhập **chỉ được ẩn danh khi người đó chưa lập, duyệt, ký chứng từ nào**; đã có thì giữ để chứng từ còn truy được người thực hiện. Nhật ký truy cập, vết thao tác giữ nguyên.
+- Nhân sự chủ chốt: xóa trình độ, chuyên ngành, số tháng kinh nghiệm, công trình đã làm; giữ họ tên, vị trí, quyết định giao, chứng chỉ, kết luận đánh giá và tệp đính kèm (coi là hồ sơ năng lực của dự án). Vết xóa không chép lại phần vừa xóa. **Hạn chế**: vết thao tác lúc tạo, sửa hồ sơ có bản chụp giá trị cũ, bảng vết không sửa được — kết quả ghi rõ và để pháp chế quyết.
+- Không tự xử lý cho chính mình; mỗi chủ thể xử lý xóa một lần; bắt buộc ghi căn cứ (văn bản, thư yêu cầu). Không khôi phục được.
+- Tên người ghi tự do trong chứng từ, ảnh hiện trường có hình người: chưa tra tự động theo chủ thể được — bảng kê ghi "xử lý thủ công".
+- Sổ yêu cầu (`GET /du-lieu-ca-nhan/yeu-cau`, bảng `PersonalDataRequest`): chỉ thêm, cơ sở dữ liệu chặn sửa xóa; **không lưu họ tên chủ thể** (chỉ loại và mã) để sổ không thành nơi giữ lại dữ liệu vừa xóa.
+- Quyền mới `DU_LIEU_CA_NHAN_QUAN_LY`, chỉ có tác dụng khi vai trò gán **toàn công ty**: quản trị, pháp chế. Tài khoản ngoài bị chặn.
+
+**Cờ gửi dữ liệu ra dịch vụ AI ngoài** (đã có từ M2-4): thêm bài **TC-PL-016** — dự án chưa bật thì nhà cung cấp ngoài không được gọi lần nào, kể cả khi đã đăng ký; cờ của dự án khác không mở dự án này; bật rồi mới gọi và lần nào cũng ghi "có gửi ra ngoài" vào nhật ký AI.
+
+**Sổ đăng ký chức năng AI** (`GET /ai/so-dang-ky`, `PUT /ai/so-dang-ky/:ma`)
+- Danh mục chức năng AI là cấu hình trong mã (`app/server/src/ai/ai-registry.ts`): hiện một chức năng (tách lời nói thành dòng nhật ký), ghi mục đích, dữ liệu đầu vào, con người quyết định ở bước nào, nơi lưu vết. Bài kiểm thử soát mọi mã chức năng AI trong mã nguồn đều có trong sổ.
+- 368 tự khai cho từng chức năng: **mức rủi ro tự đánh giá** (thang nội bộ: chưa tự đánh giá, thấp, trung bình, cao — không phải phân loại theo luật) và **người giám sát** (phải là người trong công ty, đang dùng). Thiếu thì sổ **chỉ nhắc**, chức năng vẫn chạy. Mỗi lần sửa có ghi vết.
+- Ai trong công ty cũng xem được sổ; sửa cần quyền mới `AI_SO_DANG_KY_SUA` toàn công ty (quản trị, pháp chế).
+- **Nhật ký AI của dự án** (`GET /du-an/:projectId/ai/nhat-ky`): mỗi lần AI đề xuất một dòng — chức năng, người yêu cầu, văn bản đầu vào, có gửi ra ngoài không, đã duyệt chưa, người duyệt. Xem được: người có quyền cấu hình AI của dự án (giám đốc dự án) hoặc quyền sổ AI toàn công ty.
+
+**Chưa làm**: màn hình (M8-9); biểu mẫu đánh giá tác động; ghi địa chỉ mạng trong nhật ký truy cập; hai người cho thao tác xóa; xuất ra tệp; chủ thể là đối tác, người liên hệ của đối tác; nhân sự của M19 (khi làm M19 phải khai vào bảng kê).
+
+Bài kiểm thử: `tests/server/personal-data.test.ts` (12 bài). `docs/10`: PL-17, PL-18 đã có bài kiểm thử; cột Lập trình giữ `DANG-LAM` đến khi có màn hình.
