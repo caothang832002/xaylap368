@@ -37,7 +37,8 @@ export const MENU: MenuGroup[] = [
   {
     title: 'Chung',
     items: [
-      { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'du-an', pages: [], soon: true },
+      // TQ-1: tổng quan lãnh đạo — ai cũng mở được, mỗi người chỉ thấy số của dự án và phần việc mình được xem (máy chủ lọc).
+      { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'tong-quan', pages: ['tong-quan'] },
       { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an'], mobile: true },
     ],
   },

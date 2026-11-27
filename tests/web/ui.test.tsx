@@ -206,9 +206,9 @@ describe('GD-1: khung bố cục', () => {
     const menu = screen.getByRole('navigation', { name: 'Chức năng chính' });
     expect(within(menu).getByRole('link', { name: 'Dự án' })).toHaveAttribute('aria-current', 'page');
     expect(within(menu).queryByText('Quản trị')).toBeNull();
-    // Phân hệ chưa có màn hình: hiện mờ kèm nhãn "Sắp có", không phải đường dẫn.
-    expect(within(menu).queryByRole('link', { name: /Tổng quan/ })).toBeNull();
-    expect(within(menu).getByText('Tổng quan').closest('[aria-disabled="true"]')).toHaveTextContent('Sắp có');
+    // TQ-1: Tổng quan đã có màn hình nên là đường dẫn, không còn nhãn "Sắp có".
+    expect(within(menu).getByRole('link', { name: 'Tổng quan' })).toHaveAttribute('href', '#/tong-quan');
+    expect(within(menu).queryByText('Sắp có')).toBeNull();
     // M9-5: Vật tư kho đã có màn hình nhưng kỹ thuật hiện trường không có quyền về kho nên không thấy mục này.
     expect(within(menu).queryByText('Vật tư kho')).toBeNull();
     // Chuông có số mục cần xem.

@@ -26,6 +26,7 @@ import { JvController } from './jv/jv.controller.js';
 import { LegalRulesController } from './legal/legal-rules.controller.js';
 import { LegalRulesService } from './legal/legal-rules.service.js';
 import { OrgUnitsController } from './org/org-units.controller.js';
+import { OverviewController } from './overview/overview.controller.js';
 import { PaymentDossierController } from './payments/payment-dossier.controller.js';
 import { PaymentsController } from './payments/payments.controller.js';
 import { PaymentWorkflowController } from './payments/payment-workflow.controller.js';
@@ -85,6 +86,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     RequisitionsController,
     SupplierInvoicesController,
     PurchaseOrdersController,
+    OverviewController,
   ],
   providers: [
     InitialAdminBootstrap,
