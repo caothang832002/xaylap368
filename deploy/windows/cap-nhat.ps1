@@ -1,0 +1,79 @@
+﻿# Tự cập nhật bản chạy thử trên máy Windows của chủ dự án (368.bonben.us).
+# Được gọi mỗi 15 phút bởi D:\xaylap368-demo-cau-hinh\cap-nhat.ps1 (tệp mồi), sau khi kho D:\xaylap368-repo đã lấy main mới nhất.
+# Chỉ thay bản đang chạy khi bản mới dựng thành công; lỗi thì quay về bản cũ. Không sửa tệp này nếu không phải việc triển khai.
+$ErrorActionPreference = 'Continue'
+$Repo = 'D:\xaylap368-repo'; $Dir = 'D:\xaylap368-demo'; $New = 'D:\xaylap368-demo-moi'; $Old = 'D:\xaylap368-demo-cu'
+$Cfg = 'D:\xaylap368-demo-cau-hinh'; $log = "$Cfg\log\cap-nhat.txt"; $npmLog = "$Cfg\log\cap-nhat-chi-tiet.txt"
+$node = 'C:\Program Files\nodejs\node.exe'; $npm = 'C:\Program Files\nodejs\npm.cmd'
+$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+Set-Location $Cfg
+function Ghi($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $log -Encoding UTF8 }
+function DungTienTrinh { Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='cloudflared.exe'" | Where-Object { $_.CommandLine -like '*xaylap368-demo*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 3 }
+function KhoiDong { & powershell -NoProfile -ExecutionPolicy Bypass -File "$Cfg\chay-demo.ps1" }
+function DoiTen($tu, $den) {
+  for ($i = 0; $i -lt 10; $i++) {
+    try { Rename-Item $tu (Split-Path $den -Leaf) -ErrorAction Stop; return $true } catch { Start-Sleep 3 }
+  }
+  Ghi "Khong doi ten duoc $tu -> $den"; return $false
+}
+function DangChay { try { (Invoke-WebRequest 'http://127.0.0.1:8080/api/suc-khoe' -UseBasicParsing -TimeoutSec 15).StatusCode -eq 200 } catch { $false } }
+function MoiTruong($S) {
+  $env:DATABASE_URL = "postgresql://postgres:$($S.pg)@localhost:5432/xaylap368"
+  $env:AUTH_SECRET = $S.auth; $env:CHO_PHEP_NAP_GIA_LAP = 'co'; $env:SEED_PASSWORD = $S.seed
+  $env:INITIAL_ADMIN_USERNAME = 'quantri'; $env:INITIAL_ADMIN_PASSWORD = $S.admin; $env:UPLOAD_DIR = "$Cfg\uploads"
+}
+
+$lock = "$Cfg\cap-nhat.lock"
+if ((Test-Path $lock) -and (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalMinutes -lt 40)) { exit }
+Set-Content $lock (Get-Date)
+try {
+  $S = Get-Content "$Cfg\bi-mat.json" -Raw | ConvertFrom-Json
+
+  # 1. Tự chữa: nếu thư mục đang chạy bị mất (lần cập nhật trước dở dang) thì khôi phục.
+  if (-not (Test-Path "$Dir\app\server\dist\main.js")) {
+    DungTienTrinh
+    if (Test-Path $Dir) { Remove-Item $Dir -Recurse -Force }
+    if (Test-Path "$New\.da-dung") { if (DoiTen $New $Dir) { Copy-Item "$Dir\.da-dung" "$Cfg\phien-ban.txt" -Force; Ghi 'Khoi phuc: dung ban moi da dung xong.' } }
+    elseif (Test-Path "$Old\app\server\dist\main.js") { if (DoiTen $Old $Dir) { Ghi 'Khoi phuc: quay ve ban cu.' } }
+    KhoiDong; Start-Sleep 20
+  } elseif (-not (DangChay)) { Ghi 'Ban dang chay khong tra loi, khoi dong lai.'; KhoiDong; Start-Sleep 20 }
+
+  # 2. Có bản mới trên GitHub không?
+  $remote = "$(git -C $Repo rev-parse origin/main)".Trim()
+  $cur = "$(Get-Content "$Cfg\phien-ban.txt" -ErrorAction SilentlyContinue)".Trim()
+  if (-not $remote -or $remote -eq $cur) { return }
+  Ghi "Co ban moi $remote (dang chay '$cur'). Bat dau dung ban moi."
+
+  # 3. Dựng bản mới ở thư mục riêng, bản đang chạy vẫn chạy.
+  if (Test-Path $New) { Remove-Item $New -Recurse -Force }
+  robocopy $Repo $New /MIR /XD .git node_modules /NFL /NDL /NJH /NJS /NP | Out-Null
+  "===== $(Get-Date) $remote =====" | Set-Content $npmLog -Encoding UTF8
+  MoiTruong $S
+  $env:NODE_ENV = $null
+  Push-Location $New
+  & $npm ci --no-audit --no-fund *>> $npmLog; $ok = $LASTEXITCODE -eq 0
+  if ($ok) { & $npm run build *>> $npmLog; $ok = $LASTEXITCODE -eq 0 }
+  Pop-Location
+  if (-not $ok) { Ghi 'Dung ban moi loi, giu nguyen ban dang chay.'; return }
+  Set-Content "$New\.da-dung" $remote
+
+  # 4. Đổi bản: dừng, cập nhật bảng dữ liệu, đổi thư mục, nạp dữ liệu giả mới, chạy.
+  DungTienTrinh
+  Push-Location "$New\app\server"; & $npm run db:deploy *>> $npmLog; $ok = $LASTEXITCODE -eq 0; Pop-Location
+  if (-not $ok) { Ghi 'Cap nhat bang du lieu loi, chay lai ban cu.'; KhoiDong; return }
+  if (Test-Path $Old) { Remove-Item $Old -Recurse -Force }
+  if (-not (DoiTen $Dir $Old)) { KhoiDong; return }
+  if (-not (DoiTen $New $Dir)) { DoiTen $Old $Dir | Out-Null; KhoiDong; return }
+  $env:NODE_ENV = 'production'
+  Push-Location "$Dir\app\server"; & $node dist/seed/cli.js *>> $npmLog; Pop-Location
+  KhoiDong; Start-Sleep 20
+  if (DangChay) { Set-Content "$Cfg\phien-ban.txt" $remote; Ghi "Da len ban $remote, chay binh thuong." }
+  else {
+    Ghi 'Ban moi khong chay, quay lai ban cu.'
+    DungTienTrinh
+    if (DoiTen $Dir 'D:\xaylap368-demo-hong') { DoiTen $Old $Dir | Out-Null }
+    KhoiDong
+    Remove-Item 'D:\xaylap368-demo-hong' -Recurse -Force -ErrorAction SilentlyContinue
+    Set-Content "$Cfg\phien-ban.txt" $remote   # không thử lại bản hỏng này; chờ bản sau
+  }
+} finally { Set-Location $Cfg; Remove-Item $lock -ErrorAction SilentlyContinue }
