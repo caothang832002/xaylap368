@@ -15,7 +15,7 @@ const projects = [
   { id: 'p2', code: 'DA-GL-02', name: 'Đường nối khu công nghiệp giả lập', location: 'Tỉnh giả lập', fundingSource: 'TU_NHAN', workGrade: 'III', investor: { name: 'Công ty hạ tầng giả lập' } },
   { id: 'p3', code: 'DA-GL-03', name: 'Nâng cấp tuyến đường tỉnh giả lập, đoạn Km12–Km31', location: 'Tỉnh giả lập', fundingSource: 'PPP', workGrade: 'II', investor: { name: 'Sở giao thông giả lập' } },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
 const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2, muc: [
   { loai: 'BAO_LANH', id: 'b1', moTa: 'Bảo lãnh thực hiện hợp đồng HĐ-GL-01 (ngân hàng giả lập)', hetHan: '2026-12-06', muc: { kind: 'MOC', moc: 15, daysLeft: 9 } },
   { loai: 'CHUNG_CHI', id: 'c1', moTa: 'Chứng chỉ hành nghề của chỉ huy trưởng giả lập', hetHan: '2026-11-20', muc: { kind: 'QUA_HAN', daysLeft: -7 } },
@@ -284,6 +284,43 @@ const supplierDebt = {
   tong: { giaTriDonMua: '433400000', hangDaNhap: '249696000', hoaDonTong: '307665600', hoaDonGiuLai: '99000000', hoaDonChoDuyet: '0', hoaDonDuocDuyetTra: '208665600', hangVeChuaHoaDon: '0', daChi: '150000000', traTruoc: '50000000', conPhaiTra: '108665600', conPhaiTraSauTraTruoc: '58665600', tuoiNo: { CHUA_CO_HAN: '0', CHUA_DEN_HAN: '108665600', '0-30': '0', '31-60': '0', '61-90': '0', TREN_90: '0' } },
 };
 
+// ---- M9-7: dữ liệu giả cho định mức theo phiên bản, sổ kho, truy vết, vật tư cấp hộ, cấu hình mua hàng (mọi tên, số đều là giả).
+const normList = { phienBanId: 'v0', dong: [
+  { dongBoqKey: 'k1', ma: 'AF.11213', noiDung: 'Bê tông bệ trụ cầu, đá 1x2, mác 300', donVi: 'm3', khoiLuong: '800.0000', vatTu: [
+    { vatTuId: 'xm', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 (giả lập)', donVi: 'tấn', dinhMuc: '0.400000', cuaPhienBanNay: true, nhuCau: '320.0000' },
+    { vatTuId: 'da12', maVatTu: 'DA-1X2', tenVatTu: 'Đá dăm 1x2 (giả lập)', donVi: 'm3', dinhMuc: '0.850000', cuaPhienBanNay: true, nhuCau: '680.0000' },
+  ] },
+  { dongBoqKey: 'k3', ma: 'AF.11223', noiDung: 'Bê tông thân trụ cầu, đá 1x2, mác 350', donVi: 'm3', khoiLuong: '1250.7500', vatTu: [{ vatTuId: 'xm', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 (giả lập)', donVi: 'tấn', dinhMuc: '0.450000', cuaPhienBanNay: true, nhuCau: '562.8375' }] },
+  { dongBoqKey: 'k2', ma: 'AF.61120', noiDung: 'Gia công, lắp dựng cốt thép bệ trụ, đường kính ≤ 18 mm', donVi: 'tấn', khoiLuong: '96.5000', vatTu: [] },
+] };
+const ledgerRow = (thuTu, ngay, phieuId, soPhieu, loaiPhieu, soLuong, giaTri, tonSau, giaTriTonSau) => ({ thuTu, ngay, phieuId, soPhieu, loaiPhieu, phieuCuaKhoKhac: false, vatTuId: 'xm', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 (giả lập)', donVi: 'tấn', soLuong, giaTri, tonSau, giaTriTonSau, giaBinhQuanSau: '1500000' });
+const stockLedger = { kho: stockWarehouse, daCheGia: false, dong: [
+  ledgerRow(1, '2026-11-20', 'pn1', 'PN-KCT-01-0001', 'PHIEU_NHAP', '40.0000', '60000000', '40.0000', '60000000'),
+  ledgerRow(2, '2026-11-22', 'px0', 'PX-KCT-01-0002', 'PHIEU_XUAT', '-12.5000', '-18750000', '27.5000', '41250000'),
+  ledgerRow(3, '2026-11-23', 'ph1', 'PH-KCT-01-0001', 'PHIEU_HOAN', '2.0000', '3000000', '29.5000', '44250000'),
+  ledgerRow(4, '2026-11-24', 'pn2', 'PN-KCT-01-0002', 'PHIEU_NHAP', '7.0000', '10500000', '36.5000', '54750000'),
+] };
+const postedIssue = { ...stockVouchers[1], daCheGia: false, tongGiaTri: '21790000', dong: [
+  { ...voucherLine, id: 'e1', vatTuId: 'xm', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 (giả lập)', donVi: 'tấn', soLuong: '12.5000', donGia: '1500000', giaTri: '18750000', soLo: 'LÔ 2611-A (giả lập)', mucVuotDinhMuc: 0 },
+  { ...voucherLine, id: 'e2', vatTuId: 'thep16', maVatTu: 'THEP-D16', tenVatTu: 'Thép thanh vằn D16 CB400-V (giả lập)', donVi: 'kg', soLuong: '200.0000', donGia: '15200', giaTri: '3040000', mucVuotDinhMuc: null },
+] };
+const receiptSource = (id, soPhieu, ngay, soLuong, soLo) => ({ loai: 'PHIEU_NHAP', phieuNhap: { id, soPhieu, ngay, soLuong, soLo, soChungTu: 'Biên bản giao nhận 0112 (giả lập)', nhaCungCap: 'Công ty vật liệu giả lập' }, donMua: { id: 'dm1', so: 'DM-0001', ngay: '2026-11-18', nhaCungCap: 'Công ty vật liệu giả lập' }, deXuat: { id: 'dx1', so: 'DX-0001', ngay: '2026-11-15' } });
+const stockTrace = { phieuId: 'px0', soPhieu: 'PX-KCT-01-0002', loai: 'PHIEU_XUAT', phieuXuatGoc: null, dong: [
+  { dongId: 'e1', vatTuId: 'xm', maVatTu: 'XM-PCB40', tenVatTu: 'Xi măng PCB40 (giả lập)', soLuong: '12.5000', soLo: 'LÔ 2611-A (giả lập)', nguon: [receiptSource('pn1', 'PN-KCT-01-0001', '2026-11-20', '40.0000', 'LÔ 2611-A (giả lập)')] },
+  { dongId: 'e2', vatTuId: 'thep16', maVatTu: 'THEP-D16', tenVatTu: 'Thép thanh vằn D16 CB400-V (giả lập)', soLuong: '200.0000', soLo: null, nguon: [
+    receiptSource('pn3', 'PN-KCT-01-0003', '2026-11-21', '12480.0000', null),
+    { loai: 'DIEU_CHUYEN', phieuDieuChuyen: { id: 'dc1', soPhieu: 'DC-KCT-02-0001', ngay: '2026-11-19', soLuong: '500.0000', tuKhoId: 'k2' }, nguon: [{ loai: 'PHIEU_NHAP', phieuNhap: { id: 'pn9', soPhieu: 'PN-KCT-02-0004', ngay: '2026-11-10', soLuong: '500.0000', soLo: null, soChungTu: null, nhaCungCap: null }, donMua: null, deXuat: null }] },
+  ] },
+] };
+const suppliedReport = {
+  phieu: [
+    { phieuKhoId: 'px0', soPhieu: 'PX-KCT-01-0002', ngay: '2026-11-22', giaTriXuat: '21790000', giaTriHoan: '3000000', giaTriCapHo: '18790000', kyKhauTru: { id: 'ky2', ky: 2, trangThai: 'NHAP', soTien: '18790000' }, chuaKhauTru: '0', chenhLechCanDieuChinh: '0' },
+    { phieuKhoId: 'px5', soPhieu: 'PX-KCT-01-0005', ngay: '2026-11-26', giaTriXuat: '9120000', giaTriHoan: '0', giaTriCapHo: '9120000', kyKhauTru: null, chuaKhauTru: '9120000', chenhLechCanDieuChinh: '0' },
+  ],
+  tong: { giaTriCapHo: '27910000', daKhauTru: '18790000', chuaKhauTru: '9120000', chenhLechCanDieuChinh: '0' },
+};
+const purchasingConfig = { bacDuyet: [{ denGiaTri: '500000000', vaiTro: ['GIAM_DOC_DU_AN'] }, { denGiaTri: null, vaiTro: ['BAN_GIAM_DOC'] }], dungSaiNhanVuotPhanVan: 0, nguongLechGiaPhanVan: 1000, dungSaiHoaDonSoLuongPhanVan: 0, dungSaiHoaDonGiaPhanVan: 0 };
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -346,6 +383,14 @@ async function mockApi(page) {
       { id: 'ch2', nhaCungCapId: 'ncc2', nhaCungCap: 'Công ty thép giả lập', donMuaId: 'dm2', ngay: '2026-11-26', soTien: '50000000', chungTu: 'UNC 0231 (giả lập)', ghiChu: 'Tạm ứng theo đơn mua', trangThai: 'HIEU_LUC', daPhanBo: '0', traTruoc: '50000000', phanBo: [], lyDoHuy: null },
       { id: 'ch1', nhaCungCapId: 'ncc1', nhaCungCap: 'Công ty vật liệu giả lập', donMuaId: 'dm1', ngay: '2026-11-25', soTien: '100000000', chungTu: 'UNC 0228 (giả lập)', ghiChu: null, trangThai: 'HIEU_LUC', daPhanBo: '100000000', traTruoc: '0', phanBo: [{ hoaDonId: 'hd0', soHoaDon: '0000398', kyHieu: '1C26TVL', soTien: '100000000' }], lyDoHuy: null },
     ]);
+    // M9-7: định mức theo phiên bản, sổ kho, truy vết, cấp hộ, cấu hình mua hàng, công nợ toàn công ty.
+    if (url.pathname === '/api/phien-ban/v0/dinh-muc') return json(normList);
+    if (url.pathname === '/api/kho/k1/so-kho') return json(stockLedger);
+    if (url.pathname === '/api/phieu-kho/px0') return json(postedIssue);
+    if (url.pathname === '/api/phieu-kho/px0/truy-vet') return json(stockTrace);
+    if (url.pathname === '/api/hop-dong/c2/cap-ho') return json(suppliedReport);
+    if (url.pathname === '/api/cau-hinh/mua-hang') return json(purchasingConfig);
+    if (url.pathname === '/api/cong-no-nha-cung-cap') return json(supplierDebt);
     if (url.pathname === '/api/du-an/p1/hang-muc') return json(wbs);
     if (url.pathname === '/api/du-an/p1/nhat-ky/mau') return json({ truongBatBuoc: ['thoiTiet', 'congViec'], trangThaiDoiChieu: 'CHUA-DOI-CHIEU', cacTruong: [{ ma: 'thoiTiet', ten: 'Thời tiết (ít nhất một buổi)' }, { ma: 'congViec', ten: 'Ít nhất một dòng công việc' }] });
     if (url.pathname === '/api/du-an/p1/nhat-ky') return json(diaryRows);
@@ -496,6 +541,50 @@ const loggedIn = (hash) => async (page) => {
       await page.getByText('Ghi chi tiền cho nhà cung cấp').click();
       await page.getByText('Ghi chi tiền cho nhà cung cấp').scrollIntoViewIfNeeded();
     }),
+    // M9-7: nhập định mức, sổ kho, truy vết, vật tư cấp hộ, cấu hình mua hàng, sửa phiếu nháp, nhập không theo đơn mua.
+    ...(await (async () => {
+      const open = (hash, title, after) => async (page) => {
+        await loggedIn(hash)(page);
+        await page.getByText(title, { exact: true }).click();
+        if (after) await after(page);
+        await page.getByText(title, { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      };
+      const ledger = open('du-an/p1/kho/phieu', 'Sổ kho theo vật tư', async (page) => {
+        await page.getByLabel('Vật tư xem sổ').selectOption('xm');
+        await page.getByRole('button', { name: 'Xem sổ kho' }).click();
+        await page.getByRole('table', { name: /^Sổ kho/ }).waitFor();
+      });
+      const trace = async (page) => {
+        await loggedIn('phieu-kho/px0')(page);
+        await page.getByRole('button', { name: 'Truy vết về đơn mua, đề xuất' }).click();
+        await page.getByRole('group', { name: /^Nguồn của Xi măng/ }).waitFor();
+        await page.getByText('Truy vết nguồn gốc vật tư').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      };
+      const supplied = open('du-an/p1/kho/phieu', 'Vật tư cấp hộ thầu phụ', async (page) => {
+        await page.getByLabel('Hợp đồng giao thầu xem cấp hộ').selectOption('c2');
+        await page.getByRole('table', { name: /^Vật tư cấp hộ/ }).waitFor();
+      });
+      return [
+        await shoot(browser, 'kho-nhap-dinh-muc-may-tinh', desktop, open('du-an/p1/kho/dinh-muc', 'Nhập, sửa định mức vật tư')),
+        await shoot(browser, 'kho-nhap-dinh-muc-dien-thoai', phone, open('du-an/p1/kho/dinh-muc', 'Nhập, sửa định mức vật tư')),
+        await shoot(browser, 'kho-nguong-dinh-muc-dien-thoai', phone, open('du-an/p1/kho/dinh-muc', 'Ngưỡng cảnh báo vượt định mức của dự án')),
+        await shoot(browser, 'kho-so-kho-may-tinh', desktop, ledger),
+        await shoot(browser, 'kho-so-kho-dien-thoai', phone, ledger),
+        await shoot(browser, 'kho-truy-vet-may-tinh', desktop, trace),
+        await shoot(browser, 'kho-truy-vet-dien-thoai', phone, trace),
+        await shoot(browser, 'kho-cap-ho-may-tinh', desktop, supplied),
+        await shoot(browser, 'kho-cap-ho-dien-thoai', phone, supplied),
+        await shoot(browser, 'kho-cau-hinh-mua-hang-may-tinh', desktop, open('du-an/p1/kho/don-mua', 'Cấu hình mua hàng: hạn mức duyệt, dung sai')),
+        await shoot(browser, 'kho-cau-hinh-mua-hang-dien-thoai', phone, open('du-an/p1/kho/don-mua', 'Cấu hình mua hàng: hạn mức duyệt, dung sai')),
+        await shoot(browser, 'kho-sua-phieu-nhap-dien-thoai', phone, open('phieu-kho/px1', 'Sửa phiếu nháp')),
+        await shoot(browser, 'kho-nhap-khong-theo-don-dien-thoai', phone, open('du-an/p1/kho/phieu', 'Nhập kho không theo đơn mua')),
+        await shoot(browser, 'kho-duyet-tung-dong-dien-thoai', phone, open('du-an/p1/kho/de-xuat/dx2', 'Duyệt theo số lượng từng dòng')),
+        await shoot(browser, 'kho-cong-no-toan-cong-ty-may-tinh', desktop, open('du-an/p1/kho/cong-no', 'Công nợ nhà cung cấp toàn công ty', async (page) => {
+          await page.getByRole('button', { name: 'Xem công nợ toàn công ty' }).click();
+          await page.getByRole('table', { name: /^Công nợ nhà cung cấp toàn công ty/ }).waitFor();
+        })),
+      ];
+    })()),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();
