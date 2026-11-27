@@ -29,6 +29,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'thanh-toan/ky/:id/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'paymentPeriod' },
   { method: 'GET', path: 'kho/:id/ton/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'warehouse' },
   { method: 'GET', path: 'hop-dong/:id/dong-tien/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'CONG_NO', project: 'contract' },
+  // M11-2 (docs/47): sổ thay đổi hợp đồng có đơn giá, giá trị phát sinh.
+  { method: 'GET', path: 'du-an/:projectId/thay-doi/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
   // Gói tệp hồ sơ hoàn thành có kèm tệp hợp đồng (giá trị, đơn giá) nên xếp vào nhóm đơn giá.
   { method: 'GET', path: 'du-an/:projectId/ho-so-hoan-thanh/goi', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
   // Xem

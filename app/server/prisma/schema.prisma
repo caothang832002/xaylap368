@@ -2853,6 +2853,8 @@ model ContractChange {
   approvedAmount    BigInt?
   approvedDays      Int?
   /// Quyết định của bên giao thầu (hoặc của 368 với hợp đồng giao thầu).
+  /// Kết quả quyết định (CHAP_THUAN, CHAP_THUAN_MOT_PHAN, KHONG_CHAP_THUAN): giữ lại để phụ lục bị hủy thì thay đổi quay về đúng trạng thái này.
+  decisionResult    ContractChangeStatus?
   decisionDate      DateTime?            @db.Date
   decisionDocument  String?
   decisionNote      String?

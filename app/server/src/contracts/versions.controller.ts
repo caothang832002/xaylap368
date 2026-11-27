@@ -13,6 +13,7 @@ import { requireDifferentApprover, requirePermission } from '../common/guards.js
 import { parseInput, zDate, zMoney } from '../common/validation.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { getContractOr404 } from './contracts.controller.js';
+import { syncChangesWithVersion } from '../changes/changes-amendment.js';
 import { enforceSub01 } from '../subcontracts/sub01-guard.js';
 import { getVersionOr404, pickEffectiveVersion, today } from './versioning.js';
 
@@ -45,6 +46,49 @@ export function ceilingAt(versions: readonly VersionRow[], at: Date): bigint | n
 
 const DAY_MS = 86_400_000;
 
+type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
+
+/** Phiên bản hiệu lực làm nền cho phụ lục mới: phiên bản hiệu lực hôm nay, không có thì phiên bản HIEU_LUC có số thứ tự lớn nhất. */
+export function amendmentBase<T extends VersionRow>(versions: readonly T[]): T | null {
+  return pickEffectiveVersion(versions, today()) ?? [...versions].filter((v) => v.status === 'HIEU_LUC').sort((a, b) => b.seq - a.seq)[0] ?? null;
+}
+
+/**
+ * Tạo phiên bản PHU_LUC trạng thái NHAP và chép toàn bộ dòng BOQ, phạm vi việc liên danh của phiên bản nền (giữ lineKey).
+ * Dùng chung cho "lập phụ lục" và "tạo phụ lục từ thay đổi đã chấp thuận" (M11-2, docs/47 mục 4.4). Người gọi tự ghi nhật ký.
+ */
+export async function copyAsAmendment(
+  tx: Tx,
+  args: { contract: { id: string; projectId: string }; base: { id: string }; seq: number; number: string; signedDate: Date | null; effectiveDate: Date | null; value: bigint; note: string | null; userId: string },
+) {
+  const version = await tx.contractVersion.create({
+    data: {
+      projectId: args.contract.projectId,
+      contractId: args.contract.id,
+      seq: args.seq,
+      kind: 'PHU_LUC',
+      number: args.number,
+      status: 'NHAP',
+      signedDate: args.signedDate,
+      effectiveDate: args.effectiveDate,
+      value: args.value,
+      note: args.note,
+      basedOnVersionId: args.base.id,
+      createdById: args.userId,
+    },
+  });
+  const lines = await tx.boqLine.findMany({ where: { versionId: args.base.id } });
+  if (lines.length) {
+    await tx.boqLine.createMany({ data: lines.map(({ id: _id, createdAt: _c, versionId: _v, ...line }) => ({ ...line, versionId: version.id })) });
+  }
+  // Phạm vi việc liên danh gắn theo phiên bản như BOQ: chép sang phiên bản mới.
+  const scope = await tx.jvScopeItem.findMany({ where: { versionId: args.base.id } });
+  if (scope.length) {
+    await tx.jvScopeItem.createMany({ data: scope.map(({ id: _id, createdAt: _c, versionId: _v, ...item }) => ({ ...item, versionId: version.id })) });
+  }
+  return { version, lines };
+}
+
 @Controller()
 export class VersionsController {
   constructor(private readonly prisma: PrismaService) {}
@@ -57,42 +101,12 @@ export class VersionsController {
     requirePermission(me, 'HOP_DONG_SUA', contract.projectId);
     const input = parseInput(AmendmentInput, body);
     const versions = await scoped.contractVersion.findMany({ where: { contractId: id } });
-    const base =
-      pickEffectiveVersion(versions, today()) ??
-      [...versions].filter((v) => v.status === 'HIEU_LUC').sort((a, b) => b.seq - a.seq)[0];
+    const base = amendmentBase(versions);
     if (!base) throw new ConflictException('Hợp đồng chưa có phiên bản hiệu lực để lập phụ lục.');
     const seq = Math.max(...versions.map((v) => v.seq)) + 1;
 
     return scoped.$transaction(async (tx) => {
-      const version = await tx.contractVersion.create({
-        data: {
-          projectId: contract.projectId,
-          contractId: id,
-          seq,
-          kind: 'PHU_LUC',
-          number: input.so,
-          status: 'NHAP',
-          signedDate: input.ngayKy ?? null,
-          effectiveDate: input.ngayHieuLuc ?? null,
-          value: input.giaTri,
-          note: input.ghiChu ?? null,
-          basedOnVersionId: base.id,
-          createdById: me.userId,
-        },
-      });
-      const lines = await tx.boqLine.findMany({ where: { versionId: base.id } });
-      if (lines.length) {
-        await tx.boqLine.createMany({
-          data: lines.map(({ id: _id, createdAt: _c, versionId: _v, ...line }) => ({ ...line, versionId: version.id })),
-        });
-      }
-      // Phạm vi việc liên danh gắn theo phiên bản như BOQ: chép sang phiên bản mới.
-      const scope = await tx.jvScopeItem.findMany({ where: { versionId: base.id } });
-      if (scope.length) {
-        await tx.jvScopeItem.createMany({
-          data: scope.map(({ id: _id, createdAt: _c, versionId: _v, ...item }) => ({ ...item, versionId: version.id })),
-        });
-      }
+      const { version, lines } = await copyAsAmendment(tx, { contract, base, seq, number: input.so, signedDate: input.ngayKy ?? null, effectiveDate: input.ngayHieuLuc ?? null, value: input.giaTri, note: input.ghiChu ?? null, userId: me.userId });
       await writeAudit(tx, {
         entityType: 'ContractVersion',
         entityId: version.id,
@@ -160,6 +174,8 @@ export class VersionsController {
       if (affected) warnings.push(...(await this.flagLockedPeriods(tx, after, affected, 'ký lùi ngày')));
       const contract = await tx.contract.findUniqueOrThrow({ where: { id: before.contractId } });
       await enforceSub01(tx, contract, id, me.userId);
+      // M11-2 (docs/47 mục 4.4): phụ lục hiệu lực → các thay đổi gắn với nó chuyển DA_VAO_PHU_LUC.
+      await syncChangesWithVersion(tx, after, 'HIEU_LUC', me.userId);
       await writeAudit(tx, {
         entityType: 'ContractVersion',
         entityId: id,
@@ -193,6 +209,8 @@ export class VersionsController {
         where: { id },
         data: { status: 'HUY', cancelledById: me.userId, cancelledAt: new Date(), cancelledReason: input.lyDo, cancelledDocument: input.vanBan ?? null },
       });
+      // M11-2 (docs/47 mục 4.4): phụ lục bị hủy → các thay đổi gắn với nó quay về trạng thái đã chấp thuận, gỡ khỏi phụ lục.
+      await syncChangesWithVersion(tx, after, 'HUY', me.userId);
       const warnings =
         wasEffective && before.effectiveDate
           ? await this.flagLockedPeriods(tx, after, { from: before.effectiveDate, to: new Date('9999-12-31T00:00:00.000Z') }, 'hủy phụ lục đã hiệu lực')
