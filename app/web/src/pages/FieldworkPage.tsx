@@ -9,6 +9,7 @@ import { api, downloadFile } from '../api';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
+import { loadProjectHeader } from '../external/model';
 import {
   EMPTY_ANSWER_FORM, EMPTY_IMPACT_FORM, EMPTY_ISSUE_FORM, EMPTY_RESPOND_FORM, EMPTY_RFI_FORM, EMPTY_ROUND_FORM, EMPTY_SUBMITTAL_FORM, FIELDWORK_TABS, HISTORY_LABELS, impactText, ISSUE_KIND_LABELS, ISSUE_SEVERITY_LABELS,
   ISSUE_SEVERITY_TONE, ISSUE_STATUS_LABELS, ISSUE_STATUS_TONE, issueToForm, overdueText, requiredReason, RFI_STATUS_LABELS, RFI_STATUS_TONE, SUBMITTAL_KIND_LABELS, SUBMITTAL_RESULT_LABELS, SUBMITTAL_STATUS_LABELS,
@@ -28,6 +29,8 @@ export function useAccess(projectId: string) {
   return {
     can: (permission: string) => (me.data ? canDo(me.data, permission, projectId) : true),
     isMe: (userId: string | null) => (me.data?.id ? me.data.id === userId : true),
+    // M8-8: tài khoản ngoài của bên giám sát tự trả lời bằng tài khoản của mình (không phải "ghi nhận hộ").
+    external: me.data?.taiKhoanNgoai === true,
   };
 }
 
@@ -35,8 +38,10 @@ const overdueBadge = (row: { quaHan: boolean; soNgayQuaHan: number }) => (row.qu
 const dateTime = (value: string | null) => (value ? `${formatDate(value)} ${new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '—');
 
 /** Trang đề trình, hỏi đáp, tồn tại của dự án. Ai xem được dự án thì xem được cả ba thẻ. */
-export function FieldworkProjectPage({ projectId, tab, itemId }: { projectId: string; tab: FieldworkTab; itemId: string | null }) {
-  const project = useLoad(() => api.get<{ code: string; name: string }>(`/du-an/${projectId}`), [projectId]);
+// M8-8 `external`: tài khoản ngoài lấy tên dự án từ danh sách dự án được mời (đường dẫn chi tiết dự án không mở cho họ). Nút lập,
+// sửa, đóng vốn đã ẩn theo quyền; bên giám sát chỉ có quyền trả lời đề trình, hỏi đáp.
+export function FieldworkProjectPage({ projectId, tab, itemId, external = false }: { projectId: string; tab: FieldworkTab; itemId: string | null; external?: boolean }) {
+  const project = useLoad(() => loadProjectHeader(projectId, external), [projectId, external]);
   return (
     <section>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Đề trình, tồn tại' }]} />
@@ -347,7 +352,7 @@ function SubmittalDetail({ id, projectId, onChange }: { id: string; projectId: s
                 <SubmittalEditForm key={`${s.loai}-${s.tieuDe}-${s.nguoiNhan}-${s.hangMucId}`} s={s} onDone={done} />
               </>
             )}
-            {s.trangThai === 'CHO_TRA_LOI' && canRespond && last && <RespondCard s={s} selfRecorded={access.isMe(last.nguoiTrinhId)} onDone={done} />}
+            {s.trangThai === 'CHO_TRA_LOI' && canRespond && last && <RespondCard s={s} selfRecorded={access.isMe(last.nguoiTrinhId)} external={access.external} onDone={done} />}
             {s.duocTrinhLai && canCreate && (
               <RoundForm title={`Trình lại (vòng ${s.soVong + 1})`} contentLabel="Nội dung trình lại" button="Trình lại" send={(body) => api.post(`/de-trinh/${s.id}/trinh-lai`, body)} onDone={done} />
             )}
@@ -377,25 +382,25 @@ function SubmittalEditForm({ s, onDone }: { s: Submittal; onDone: () => void }) 
   );
 }
 
-function RespondCard({ s, selfRecorded, onDone }: { s: Submittal; selfRecorded: boolean; onDone: () => void }) {
+function RespondCard({ s, selfRecorded, external = false, onDone }: { s: Submittal; selfRecorded: boolean; external?: boolean; onDone: () => void }) {
   const [form, setForm] = useState<RespondForm>(EMPTY_RESPOND_FORM);
   const set = (change: Partial<RespondForm>) => setForm((f) => ({ ...f, ...change }));
   return (
-    <Card title={`Ghi nhận trả lời vòng ${s.soVong}`}>
+    <Card title={external ? `Trả lời vòng ${s.soVong}` : `Ghi nhận trả lời vòng ${s.soVong}`}>
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="ui-luoi-o">
           <SelectInput label="Kết quả trả lời" value={form.ketQua} onChange={(e) => set({ ketQua: e.target.value })}>
             <option value="">Chọn kết quả</option>
             {options(SUBMITTAL_RESULT_LABELS)}
           </SelectInput>
-          <TextArea label="Ý kiến của bên nhận" value={form.yKien} onChange={(e) => set({ yKien: e.target.value })} hint='Bắt buộc khi kết quả không phải "chấp thuận".' />
-          <TextInput label="Tên người trả lời của bên nhận" value={form.nguoiTraLoi} onChange={(e) => set({ nguoiTraLoi: e.target.value })} hint={selfRecorded ? 'Bạn là người trình vòng này: bắt buộc ghi tên người trả lời.' : 'Ghi khi bạn ghi nhận hộ theo văn bản trả lời.'} />
+          <TextArea label={external ? 'Ý kiến' : 'Ý kiến của bên nhận'} value={form.yKien} onChange={(e) => set({ yKien: e.target.value })} hint='Bắt buộc khi kết quả không phải "chấp thuận".' />
+          {!external && <TextInput label="Tên người trả lời của bên nhận" value={form.nguoiTraLoi} onChange={(e) => set({ nguoiTraLoi: e.target.value })} hint={selfRecorded ? 'Bạn là người trình vòng này: bắt buộc ghi tên người trả lời.' : 'Ghi khi bạn ghi nhận hộ theo văn bản trả lời.'} />}
         </div>
         <div className="ui-thanh">
           <ActionButton action={async () => api.post(`/de-trinh/${s.id}/tra-loi`, toRespondPayload(form, selfRecorded))} onDone={onDone}>
-            Ghi nhận trả lời
+            {external ? 'Gửi trả lời' : 'Ghi nhận trả lời'}
           </ActionButton>
-          <span className="ui-chu-phu ui-chu-nho">Nên đính kèm văn bản trả lời vào tệp của vòng {s.soVong} trước khi ghi nhận.</span>
+          <span className="ui-chu-phu ui-chu-nho">Nên đính kèm văn bản trả lời vào tệp của vòng {s.soVong} trước khi {external ? 'gửi' : 'ghi nhận'}.</span>
         </div>
       </form>
     </Card>
@@ -534,7 +539,7 @@ function RfiDetail({ id, projectId, onChange }: { id: string; projectId: string;
               ))}
             </ul>
             <Files title="Bản vẽ, ảnh, văn bản trả lời" entityType="Rfi" entityId={q.id} canAdd={(canCreate || canRespond) && q.trangThai !== 'HUY' && q.trangThai !== 'DONG'} addLabel="Chọn tệp của câu hỏi" />
-            {q.trangThai === 'CHO_TRA_LOI' && canRespond && <AnswerCard q={q} selfRecorded={owner} onDone={done} />}
+            {q.trangThai === 'CHO_TRA_LOI' && canRespond && <AnswerCard q={q} selfRecorded={owner} external={access.external} onDone={done} />}
             {q.trangThai === 'DA_TRA_LOI' && canCreate && (
               <RoundForm title="Hỏi lại khi trả lời chưa rõ" contentLabel="Nội dung hỏi lại" button="Hỏi lại" send={(body) => api.post(`/hoi-dap/${q.id}/hoi-lai`, body)} onDone={done} />
             )}
@@ -548,20 +553,20 @@ function RfiDetail({ id, projectId, onChange }: { id: string; projectId: string;
   );
 }
 
-function AnswerCard({ q, selfRecorded, onDone }: { q: Rfi; selfRecorded: boolean; onDone: () => void }) {
+function AnswerCard({ q, selfRecorded, external = false, onDone }: { q: Rfi; selfRecorded: boolean; external?: boolean; onDone: () => void }) {
   const [form, setForm] = useState<AnswerForm>(EMPTY_ANSWER_FORM);
   const set = (change: Partial<AnswerForm>) => setForm((f) => ({ ...f, ...change }));
   return (
-    <Card title="Ghi nhận câu trả lời">
+    <Card title={external ? 'Trả lời câu hỏi' : 'Ghi nhận câu trả lời'}>
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="ui-luoi-o">
           <TextArea label="Nội dung trả lời" value={form.noiDung} onChange={(e) => set({ noiDung: e.target.value })} />
-          <TextInput label="Tên người trả lời" value={form.nguoiTraLoi} onChange={(e) => set({ nguoiTraLoi: e.target.value })} hint={selfRecorded ? 'Bạn là người hỏi: bắt buộc ghi tên người trả lời.' : 'Ghi khi bạn ghi nhận hộ theo văn bản trả lời.'} />
+          {!external && <TextInput label="Tên người trả lời" value={form.nguoiTraLoi} onChange={(e) => set({ nguoiTraLoi: e.target.value })} hint={selfRecorded ? 'Bạn là người hỏi: bắt buộc ghi tên người trả lời.' : 'Ghi khi bạn ghi nhận hộ theo văn bản trả lời.'} />}
           <ImpactFields form={form} set={set} />
         </div>
         <div className="ui-thanh">
           <ActionButton action={async () => api.post(`/hoi-dap/${q.id}/tra-loi`, toAnswerPayload(form, selfRecorded))} onDone={onDone}>
-            Ghi nhận câu trả lời
+            {external ? 'Gửi câu trả lời' : 'Ghi nhận câu trả lời'}
           </ActionButton>
         </div>
       </form>

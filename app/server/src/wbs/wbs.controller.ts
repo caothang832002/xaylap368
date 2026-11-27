@@ -2,6 +2,7 @@
 // Mã chỉ cần duy nhất trong cùng nút cha: hai cầu cùng có trụ T12 là hai cấu kiện riêng.
 import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
+import { BEN_GIAM_SAT, ExternalAllowed } from '../access/external-access.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
@@ -86,6 +87,10 @@ export function buildWbsTree(rows: WbsRow[]): WbsTreeNode[] {
 export class WbsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  // M8-8 (docs/46 mục M8): tư vấn giám sát, chủ đầu tư ĐỌC cây hạng mục của dự án được mời, để nhật ký, biên bản nghiệm thu,
+  // đề trình hiện đúng tên hạng mục. Cây chỉ có mã, tên, loại, lý trình — không có khối lượng, đơn giá. Dự án khác: lớp lọc
+  // phạm vi trả "không tìm thấy". Thầu phụ không được mở. Thêm, sửa hạng mục vẫn đóng với tài khoản ngoài.
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('du-an/:projectId/hang-muc')
   async tree(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
     const scoped = this.prisma.forUser(me);

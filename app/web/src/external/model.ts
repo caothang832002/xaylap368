@@ -99,3 +99,61 @@ export function passwordProblem(form: { matKhauCu: string; matKhauMoi: string; n
   if (form.matKhauMoi === form.matKhauCu) return 'Mật khẩu mới phải khác mật khẩu đang dùng.';
   return null;
 }
+
+// ------------------------------------------------------------ M8-8: bên giám sát dùng các trang nhật ký, nghiệm thu, đề trình
+
+export const SUPERVISION_ROLES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU'] as const;
+
+/** Tài khoản ngoài này có là bên giám sát (tư vấn giám sát, chủ đầu tư) ở dự án này không. */
+export function isSupervisor(me: Me | null, projectId?: string | null): boolean {
+  return externalRolesOf(me, projectId).some((r) => (SUPERVISION_ROLES as readonly string[]).includes(r));
+}
+
+// Trang mở cho tài khoản ngoài — ĐÓNG THEO MẶC ĐỊNH giống máy chủ: trang thêm sau này tự đóng với tài khoản ngoài cho đến
+// khi có người chủ động khai báo ở đây. Chỉ để khỏi gọi đường dẫn máy chủ sẽ từ chối; máy chủ vẫn là nơi quyết định.
+const EXTERNAL_PAGES_ALL = ['du-an', 'chi-tiet-du-an', 'hop-dong', 'tai-khoan'];
+const EXTERNAL_PAGES_SUPERVISION = ['nhat-ky-du-an', 'nhat-ky', 'nghiem-thu-du-an', 'nghiem-thu', 'hien-truong-du-an'];
+
+export function externalPageAllowed(page: string, me: Me | null): boolean {
+  if (EXTERNAL_PAGES_ALL.includes(page)) return true;
+  return EXTERNAL_PAGES_SUPERVISION.includes(page) && isSupervisor(me);
+}
+
+export interface ProjectHeader {
+  code: string;
+  name: string;
+}
+
+/**
+ * Mã và tên dự án cho đầu trang. Người trong công ty: `GET /du-an/:id`. Tài khoản ngoài: đường dẫn đó không mở cho họ, nên
+ * lấy từ danh sách dự án được mời (`GET /du-an`).
+ */
+export async function loadProjectHeader(projectId: string, external: boolean, get: <T>(path: string) => Promise<T> = api.get): Promise<ProjectHeader> {
+  if (!external) return get<ProjectHeader>(`/du-an/${projectId}`);
+  const list = await get<(ProjectHeader & { id: string })[]>('/du-an');
+  const found = (Array.isArray(list) ? list : []).find((p) => p.id === projectId);
+  if (!found) throw new ApiError(404, 'Không tìm thấy dự án.', null);
+  return { code: found.code, name: found.name };
+}
+
+/** Phần phụ của trang (số hợp đồng, mã BOQ…): máy chủ chưa mở cho tài khoản này (403) thì coi như không có, không báo lỗi. */
+export async function optionalPart<T>(load: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await load;
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return fallback;
+    throw e;
+  }
+}
+
+/** Vai trò ký, xác nhận của tài khoản ngoài này còn thiếu ở danh sách `missing` (máy chủ trả) — null nếu không còn phần của mình. */
+export function myPendingRole(me: Me | null, projectId: string, missing: readonly string[] | undefined): string | null {
+  return externalRolesOf(me, projectId).find((r) => (missing ?? []).includes(r)) ?? null;
+}
+
+/** Kiểm trước khi tài khoản ngoài ký biên bản nghiệm thu (PL-16, CHUA-DOI-CHIEU): bắt buộc kèm tệp đã ký. Máy chủ vẫn kiểm lại. */
+export function externalSignProblem(form: { hinhThuc: string; coTep: boolean }): string | null {
+  if (!['KY_DIEN_TU', 'BAN_GIAY_QUET'].includes(form.hinhThuc)) return 'Cần chọn hình thức ký: ký điện tử hoặc bản giấy quét.';
+  if (!form.coTep) return 'Cần đính kèm tệp biên bản đã ký (bản ký điện tử hoặc bản giấy quét).';
+  return null;
+}

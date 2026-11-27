@@ -7,7 +7,7 @@
 // chủ, không coi là lỗi. Tiền, đơn giá: máy chủ che thế nào hiện thế ấy; giao diện không tự tính.
 // GD-2 (docs/60): dùng bộ thành phần chung.
 import { useState, type ReactNode } from 'react';
-import { api } from '../api';
+import { api, downloadFile } from '../api';
 import { ActionButton, Status, useLoad, type Me } from '../components/common';
 import { Button, ButtonLink, Card, DataTable, FormActions, Notice, PageHeader, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import {
@@ -298,6 +298,7 @@ export function ExternalContractPage({ id, tab, me }: { id: string; tab: string;
                   </dl>
                 </Card>
                 <BoqCard contractId={c.id} />
+                <ContractFiles contractId={c.id} roles={externalRolesOf(me, c.projectId)} />
               </>
             )}
             {active === 'thanh-toan' && <PaymentsTab contractId={c.id} />}
@@ -306,6 +307,50 @@ export function ExternalContractPage({ id, tab, me }: { id: string; tab: string;
         );
       }}
     </GatedSection>
+  );
+}
+
+// M8-8 (ghi chú M8-4): tệp của hợp đồng — máy chủ mở cho chủ đầu tư (hợp đồng nhận thầu) và thầu phụ (hợp đồng của chính mình);
+// tư vấn giám sát không được lấy tệp hợp đồng nên không gọi, không hiện khối này. Chỉ tải về, không đính kèm.
+const CONTRACT_FILE_ROLES = ['CHU_DAU_TU', 'THAU_PHU'];
+
+function ContractFiles({ contractId, roles }: { contractId: string; roles: string[] }) {
+  if (!roles.some((r) => CONTRACT_FILE_ROLES.includes(r))) return null;
+  return (
+    <Card title="Tệp của hợp đồng">
+      <GatedSection<{ id: string; fileName: string; createdAt: string }[]> path={`/tep?doiTuong=Contract&doiTuongId=${contractId}`}>
+        {(files) =>
+          files.length === 0 ? (
+            <p className="ui-chu-phu">Chưa có tệp nào.</p>
+          ) : (
+            <ul className="ui-ds-gon" aria-label="Tệp của hợp đồng">
+              {files.map((f) => (
+                <li key={f.id}>
+                  <DownloadButton id={f.id} fileName={f.fileName} /> <span className="ui-chu-phu ui-chu-nho">{formatDate(f.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </GatedSection>
+    </Card>
+  );
+}
+
+function DownloadButton({ id, fileName }: { id: string; fileName: string }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <Button variant="chu" small onClick={() => void downloadFile(`/tep/${id}`, fileName).then(() => setError(null)).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Không tải được tệp.'))}>
+        {fileName}
+      </Button>
+      {error && (
+        <span className="ui-chu-loi" role="alert">
+          {' '}
+          {error}
+        </span>
+      )}
+    </>
   );
 }
 

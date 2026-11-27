@@ -7,9 +7,10 @@ import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { dateTimeVietnam, DEFAULT_PRINT_TEMPLATE, OUTSIDE_FORMS, TYPE_LABELS, type AcceptanceRecord, type AcceptanceSetting, type PrintSection, type PrintTemplate } from '../acceptance/model';
-import { ActionButton, Badge, Field, Status, useLoad, usePermission, Warnings } from '../components/common';
+import { ActionButton, Badge, Field, Status, useLoad, usePermission, Warnings, type Me } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, Notice, PageHeader, StatusBadge, Table, TextArea } from '../components/ui';
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
+import { externalSignProblem, loadProjectHeader, myPendingRole, optionalPart } from '../external/model';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
 import { goTo } from './CreateForms';
@@ -21,22 +22,29 @@ interface AttachmentRow {
   sha256: string;
 }
 
-export function AcceptanceDetailPage({ id, template = DEFAULT_PRINT_TEMPLATE }: { id: string; template?: PrintTemplate }) {
+// M8-8 `external`: tài khoản ngoài của bên giám sát — tên dự án lấy từ danh sách dự án được mời; số hợp đồng là phần phụ (bị từ
+// chối thì bỏ trống); không gọi cấu hình ký; ký hoặc trả lại bằng màn ký riêng, bắt buộc kèm tệp đã ký (PL-16).
+export function AcceptanceDetailPage({ id, template = DEFAULT_PRINT_TEMPLATE, external = false }: { id: string; template?: PrintTemplate; external?: boolean }) {
   const record = useLoad(() => api.get<AcceptanceRecord>(`/nghiem-thu/bien-ban/${id}`), [id]);
   return (
     <section>
-      <Status state={record}>{(r) => <Detail r={r} reload={record.reload} template={template} />}</Status>
+      <Status state={record}>{(r) => <Detail r={r} reload={record.reload} template={template} external={external} />}</Status>
     </section>
   );
 }
 
-function Detail({ r, reload, template }: { r: AcceptanceRecord; reload: () => void; template: PrintTemplate }) {
-  const me = useLoad(() => api.get<{ id: string }>('/toi'), []);
-  const project = useLoad(() => api.get<{ code: string; name: string }>(`/du-an/${r.projectId}`), [r.projectId]);
-  const contract = useLoad(() => api.get<{ number: string }>(`/hop-dong/${r.contractId}`), [r.contractId]);
-  const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${r.projectId}/hang-muc`), [r.projectId]);
+function Detail({ r, reload, template, external }: { r: AcceptanceRecord; reload: () => void; template: PrintTemplate; external: boolean }) {
+  const me = useLoad(() => api.get<Me & { id: string }>('/toi'), []);
+  const project = useLoad(() => loadProjectHeader(r.projectId, external), [r.projectId, external]);
+  const contract = useLoad(() => {
+    const load = api.get<{ number: string } | null>(`/hop-dong/${r.contractId}`);
+    return external ? optionalPart(load, null) : load;
+  }, [r.contractId, external]);
+  // Cây hạng mục: mở cho bên giám sát (chỉ đọc) từ M8-8.
+  const wbs = useLoad(() => optionalPart(api.get<WbsNode[]>(`/du-an/${r.projectId}/hang-muc`), [] as WbsNode[]), [r.projectId]);
   const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=AcceptanceRecord&doiTuongId=${r.id}`), [r.id]);
-  const canWrite = usePermission('NGHIEM_THU_LAP', r.projectId);
+  const mayWrite = usePermission('NGHIEM_THU_LAP', r.projectId);
+  const canWrite = mayWrite && !external;
   const isAuthor = me.data?.id === r.authorId;
   const wbsName = flattenWbs(wbs.data ?? []).find((n) => n.id === r.wbsNodeId)?.name;
   const current = r.signatures.filter((s) => s.round === r.round && s.decision === 'KY');
@@ -48,7 +56,7 @@ function Detail({ r, reload, template }: { r: AcceptanceRecord; reload: () => vo
         <dt>Dự án</dt>
         <dd>{project.data ? `${project.data.code} — ${project.data.name}` : '…'}</dd>
         <dt>Hợp đồng</dt>
-        <dd>{contract.data?.number ?? '…'}</dd>
+        <dd>{contract.data?.number ?? (contract.loading ? '…' : '—')}</dd>
         <dt>Loại</dt>
         <dd>{TYPE_LABELS[r.type] ?? r.type}</dd>
         <dt>Ngày nghiệm thu</dt>
@@ -286,7 +294,7 @@ function Detail({ r, reload, template }: { r: AcceptanceRecord; reload: () => vo
         )}
 
         <div className="ui-thanh" aria-label="Thao tác">
-          {isAuthor && r.status === 'NHAP' && (
+          {isAuthor && !external && r.status === 'NHAP' && (
             <>
               <ButtonLink variant="phu" href={href(`nghiem-thu/${r.id}/sua`)}>
                 Sửa biên bản
@@ -301,7 +309,7 @@ function Detail({ r, reload, template }: { r: AcceptanceRecord; reload: () => vo
               )}
             </>
           )}
-          {isAuthor && (r.status === 'CHO_KY' || (r.status === 'NHAP' && r.round > 0)) && (
+          {isAuthor && !external && (r.status === 'CHO_KY' || (r.status === 'NHAP' && r.round > 0)) && (
             <ActionButton
               variant="phu"
               action={async () => {
@@ -321,7 +329,8 @@ function Detail({ r, reload, template }: { r: AcceptanceRecord; reload: () => vo
 
         {r.status === 'CHO_KY' && r.conThieuChuKy.length > 0 && <p>Còn thiếu chữ ký của: {r.conThieuChuKy.map((x) => label(x).toLowerCase()).join(', ')}. Đủ các vai trò này biên bản mới thành "đã ký".</p>}
         {r.status === 'CHO_KY' && isAuthor && <p className="ui-chu-phu">Bạn là người lập nên không ký biên bản này, kể cả ghi nhận chữ ký thay vai trò khác.</p>}
-        {r.status === 'CHO_KY' && me.data && !isAuthor && <SignPanel r={r} reload={() => (reload(), files.reload())} />}
+        {r.status === 'CHO_KY' && me.data && !isAuthor && !external && <SignPanel r={r} reload={() => (reload(), files.reload())} />}
+        {r.status === 'CHO_KY' && me.data && external && <ExternalSignPanel r={r} me={me.data} reload={() => (reload(), files.reload())} />}
 
         {r.status === 'DA_KY' && canWrite && !r.biThayTheBoiId && r.phienBanMoi.length === 0 && <NewVersionForm r={r} />}
         {r.status === 'DA_KY' && canWrite && r.conclusion === 'KHONG_DAT' && !r.biThayTheBoiId && r.nghiemThuLai.length === 0 && <ReacceptForm r={r} />}
@@ -368,6 +377,70 @@ function SignPanel({ r, reload }: { r: AcceptanceRecord; reload: () => void }) {
         </>
       )}
       {canRecordOutside && outsideMissing.map((role) => <OutsideSignForm key={role} r={r} role={role} reload={reload} />)}
+    </div>
+  );
+}
+
+/**
+ * M8-8 (docs/46 mục M8, ghi chú M8-4; PL-15, PL-16 — CHUA-DOI-CHIEU): tư vấn giám sát, chủ đầu tư ký hoặc trả lại bằng tài khoản
+ * của mình, đúng tư cách của mình. Bắt buộc kèm tệp biên bản đã ký; không có hình thức "duyệt nội bộ". Phần mềm chỉ ghi nhận
+ * hình thức ký người ký khai và lưu tệp, không khẳng định giá trị pháp lý của chữ ký. Máy chủ là nơi quyết định.
+ */
+function ExternalSignPanel({ r, me, reload }: { r: AcceptanceRecord; me: Me; reload: () => void }) {
+  const role = myPendingRole(me, r.projectId, r.conThieuChuKy);
+  const [form, setForm] = useState<string>(OUTSIDE_FORMS[0]);
+  const [file, setFile] = useState<File | null>(null);
+  const [comment, setComment] = useState('');
+  if (!role) return <p className="ui-chu-phu">Lần trình ký này không còn chờ chữ ký của bạn (đã ký, hoặc dự án không yêu cầu vai trò của bạn ký loại biên bản này).</p>;
+  const who = label(role).toLowerCase();
+  return (
+    <div className="ui-the" role="group" aria-label="Ký biên bản">
+      <p>
+        Bạn ký với tư cách <strong>{who}</strong>. Hãy đính kèm tệp biên bản đã ký (bản ký điện tử hoặc bản giấy quét).
+      </p>
+      <div className="ui-thanh">
+        <Field label="Hình thức ký">
+          <select value={form} onChange={(e) => setForm(e.target.value)}>
+            {OUTSIDE_FORMS.map((x) => (
+              <option key={x} value={x}>
+                {label(x)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Tệp biên bản đã ký">
+          <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </Field>
+      </div>
+      <TextArea label="Ý kiến (bắt buộc khi trả lại)" value={comment} onChange={(e) => setComment(e.target.value)} />
+      <div className="ui-thanh">
+        <ActionButton
+          action={async () => {
+            const problem = externalSignProblem({ hinhThuc: form, coTep: file !== null });
+            if (problem) throw new Error(problem);
+            const data = new FormData();
+            data.append('tep', file!);
+            data.append('doiTuong', 'AcceptanceRecord');
+            data.append('doiTuongId', r.id);
+            const uploaded = await api.upload<{ id: string }>('/tep', data);
+            return api.post(`/nghiem-thu/bien-ban/${r.id}/ky`, { hinhThuc: form, tepDinhKemId: uploaded.id, yKien: comment.trim() || null });
+          }}
+          onDone={reload}
+        >
+          Ký biên bản
+        </ActionButton>
+        <ActionButton
+          variant="phu"
+          action={async () => {
+            if (!comment.trim()) throw new Error('Trả lại thì cần ghi ý kiến để nhà thầu sửa.');
+            return api.post(`/nghiem-thu/bien-ban/${r.id}/tra-lai`, { yKien: comment.trim() });
+          }}
+          onDone={reload}
+        >
+          Trả lại
+        </ActionButton>
+      </div>
+      <p className="ui-chu-phu ui-chu-nho">Phần mềm chỉ ghi nhận hình thức ký bạn khai và lưu tệp đã ký; không khẳng định giá trị pháp lý của chữ ký (chưa đối chiếu quy định — CHUA-DOI-CHIEU).</p>
     </div>
   );
 }
