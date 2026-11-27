@@ -74,6 +74,10 @@ export const PERMISSIONS = [
   'TIEN_DO_SUA', // M12-1 (docs/48 mục 5): lập, sửa bản tiến độ, công việc, phụ thuộc, dòng khối lượng, ghi % tay, chụp baseline
   'TIEN_DO_DUYET', // M12-1 (docs/48 mục 5): duyệt baseline (người chụp không tự duyệt), đặt bản đang dùng, lưu trữ, ngày nghỉ riêng của dự án
   'CHI_PHI_CAU_HINH', // M12-1 (docs/48 mục 5): lịch làm việc và ngưỡng cảnh báo tiến độ; về sau khoản mục, ánh xạ nguồn, ngưỡng chi phí (M12-5) — cần vai trò toàn công ty
+  'CHI_PHI_XEM', // M12-5 (docs/48 mục 4.8, 5): xem số tiền dự toán nội bộ, sổ chi phí, báo cáo dự toán – thực tế. Chỉ huy trưởng KHÔNG có.
+  'CHI_PHI_DU_TOAN_SUA', // M12-5 (docs/48 mục 4.7): lập, nhập, điều chỉnh, trình duyệt, hủy dự toán nội bộ
+  'CHI_PHI_DU_TOAN_DUYET', // M12-5 (docs/48 mục 4.7): duyệt, trả lại phiên bản dự toán (người lập không tự duyệt, IAM-02)
+  'CHI_PHI_GHI', // M12-5 (docs/48 mục 4.5): ghi tay, đảo bút toán, nhập Excel sổ chi phí
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -95,6 +99,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // M11-1 (docs/47 mục 5): phòng hợp đồng lập, trình, gửi thay đổi và ghi quyết định của bên giao thầu. Mặc định, chờ 368 chốt.
     'THAY_DOI_LAP',
     'THAY_DOI_GHI_KET_QUA',
+    'CHI_PHI_DU_TOAN_SUA', // M12-5 (docs/48 mục 5): phòng hợp đồng lập dự toán nội bộ. Mặc định, chờ 368 chốt.
   ],
   // M9 (docs/45 mục 4): thủ kho nhập, xuất, kiểm kê kho mình (kho của dự án được giao); không thấy giá mua.
   THU_KHO: ['DU_AN_XEM', 'KHO_XEM', 'KHO_NHAP_XUAT'],
@@ -103,8 +108,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
   // M9-4 (docs/45 mục 4): kế toán nhập hóa đơn nhà cung cấp, ghi chi; duyệt trả là quyền của kế toán trưởng (mặc định, chờ 368 chốt).
-  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'BAO_HIEM_SUA'],
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA'],
+  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI'], // M12-5 (docs/48 mục 5): kế toán xem chi phí, ghi sổ chi phí
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI'],
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',
@@ -139,9 +144,13 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // M12-1 (docs/48 mục 5): giám đốc dự án lập, sửa tiến độ; duyệt baseline và đặt bản đang dùng. Mặc định, chờ 368 chốt.
     'TIEN_DO_SUA',
     'TIEN_DO_DUYET',
+    // M12-5 (docs/48 mục 5): giám đốc dự án xem chi phí, lập và duyệt dự toán nội bộ (không tự duyệt bản mình lập). Mặc định, chờ 368 chốt.
+    'CHI_PHI_XEM',
+    'CHI_PHI_DU_TOAN_SUA',
+    'CHI_PHI_DU_TOAN_DUYET',
   ],
   // M8-2: ban giám đốc tra được nhật ký truy cập (mặc định do phiên tự động đặt, chờ 368 chốt); quản trị có sẵn mọi quyền.
-  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'THAY_DOI_DUYET'], // M11-1 (docs/47 mục 4.2): ban giám đốc duyệt cấp 2 thay đổi hợp đồng
+  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'THAY_DOI_DUYET', 'CHI_PHI_XEM', 'CHI_PHI_DU_TOAN_DUYET'], // M11-1 (docs/47 mục 4.2): ban giám đốc duyệt cấp 2 thay đổi hợp đồng
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
   // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.

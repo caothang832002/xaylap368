@@ -3311,3 +3311,115 @@ model ScheduleImport {
   @@index([projectId])
   @@index([scheduleId, createdAt])
 }
+
+/// M12-5 (docs/48 mục 3.2): trạng thái một phiên bản dự toán nội bộ.
+enum CostBudgetStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  HUY
+}
+
+/// M12-5 (docs/48 mục 3.2): nguồn của một bút toán chi phí. KHO_XUAT, THAU_PHU, HOA_DON_NCC do việc M12-6 tự gom.
+enum CostEntrySource {
+  KHO_XUAT
+  THAU_PHU
+  HOA_DON_NCC
+  NHAP_TAY
+}
+
+/// M12-5 (docs/48 mục 3.2): khoản mục chi phí — cây dùng chung toàn công ty, là cấu hình quản trị nội bộ của 368
+/// (KHÔNG phải cấu trúc dự toán của nhà nước, xem đề xuất PL-51).
+model CostCode {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  parentId  String?  @db.Uuid
+  sortOrder Int      @default(0)
+  /// Ngừng dùng: không chọn được cho dòng dự toán, bút toán mới; số liệu cũ giữ nguyên.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent   CostCode?  @relation("CostCodeTree", fields: [parentId], references: [id])
+  children CostCode[] @relation("CostCodeTree")
+
+  @@index([parentId, sortOrder])
+}
+
+/// M12-5 (docs/48 mục 3.2, 4.7): một phiên bản dự toán chi phí nội bộ của dự án. Phiên bản đã duyệt không sửa;
+/// điều chỉnh = phiên bản mới có lý do.
+model CostBudget {
+  id            String           @id @default(uuid()) @db.Uuid
+  projectId     String           @db.Uuid
+  /// 0 = ban đầu, 1… = các bản điều chỉnh.
+  version       Int
+  status        CostBudgetStatus @default(NHAP)
+  effectiveDate DateTime         @db.Date
+  /// Bắt buộc từ phiên bản 1.
+  reason        String?
+  /// Căn cứ: một thay đổi hợp đồng của M11 (tùy chọn).
+  basisChangeId String?          @db.Uuid
+  note          String?
+  createdById   String?          @db.Uuid
+  submittedById String?          @db.Uuid
+  submittedAt   DateTime?
+  approvedById  String?          @db.Uuid
+  approvedAt    DateTime?
+  returnReason  String?
+  cancelReason  String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  lines CostBudgetLine[]
+
+  @@unique([projectId, version])
+  @@index([projectId, status, effectiveDate])
+}
+
+/// M12-5 (docs/48 mục 3.2): dòng dự toán theo ô hạng mục × khoản mục. Tiền là số nguyên đồng.
+model CostBudgetLine {
+  id         String   @id @default(uuid()) @db.Uuid
+  projectId  String   @db.Uuid
+  budgetId   String   @db.Uuid
+  /// Trống = chung toàn dự án.
+  wbsNodeId  String?  @db.Uuid
+  costCodeId String   @db.Uuid
+  amount     BigInt
+  note       String?
+  /// Tùy chọn: dòng BOQ, khối lượng và đơn giá nội bộ để so theo khối lượng.
+  boqLineKey String?  @db.Uuid
+  quantity   Decimal? @db.Decimal(20, 4)
+  internalUnitPrice BigInt?
+  sortOrder  Int      @default(0)
+
+  budget CostBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([budgetId, sortOrder])
+}
+
+/// M12-5 (docs/48 mục 3.2): sổ chi phí thực tế — CHỈ THÊM (cơ sở dữ liệu chặn sửa, xóa); ghi sai thì ghi bút toán đảo.
+model CostEntry {
+  id          String          @id @default(uuid()) @db.Uuid
+  projectId   String          @db.Uuid
+  entryDate   DateTime        @db.Date
+  wbsNodeId   String?         @db.Uuid
+  costCodeId  String          @db.Uuid
+  /// Số nguyên đồng; âm khi là bút toán đảo.
+  amount      BigInt
+  source      CostEntrySource
+  /// Mã bản ghi nguồn (phiếu kho, kỳ thanh toán, hóa đơn) — việc M12-6 dùng.
+  sourceId    String?
+  /// Chứng từ tham chiếu (bắt buộc với bút toán ghi tay).
+  reference   String?
+  description String
+  /// Bút toán này đảo bút toán nào (mỗi bút toán chỉ bị đảo một lần).
+  reversesId  String?         @unique @db.Uuid
+  createdById String?         @db.Uuid
+  createdAt   DateTime        @default(now())
+
+  @@index([projectId, entryDate])
+  @@index([projectId, costCodeId])
+  @@index([source, sourceId])
+}
