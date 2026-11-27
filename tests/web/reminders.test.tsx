@@ -91,7 +91,7 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     const kindSelect = screen.getByLabelText('Loại') as HTMLSelectElement;
     await waitFor(() => expect(within(kindSelect).getByRole('option', { name: 'Bảo hiểm (2 sắp đến hạn)' })).toBeInTheDocument());
     expect(within(kindSelect).getByRole('option', { name: 'Bảo hành (1 quá hạn, 1 sắp đến hạn)' })).toBeInTheDocument();
-    expect(within(kindSelect).getAllByRole('option')).toHaveLength(14); // "Tất cả các loại" + 13 loại
+    expect(within(kindSelect).getAllByRole('option')).toHaveLength(16); // "Tất cả các loại" + 15 loại (M11-3 thêm thay đổi hợp đồng, mốc hợp đồng)
   });
 
   it('lọc theo loại và dự án thì gọi lại máy chủ với tham số lọc; giao diện không tự lọc', async () => {
@@ -152,6 +152,6 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     await screen.findByRole('table', { name: 'Các hạn cần nhắc' });
     expect(screen.getByText('Đã quá hạn', { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu')).toHaveTextContent('Đã quá hạn1');
     expect(screen.queryByText(/Thông báo mới/)).toBeNull();
-    expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(14);
+    expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(16);
   });
 });
