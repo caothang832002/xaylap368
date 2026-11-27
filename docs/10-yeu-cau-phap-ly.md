@@ -79,6 +79,7 @@ Chưa đưa vào phạm vi. Anh Cao Thắng duyệt từng nhóm rồi mới chu
 | PL-48 | Cập nhật cơ sở dữ liệu quốc gia về xây dựng | NĐ 207/2026 K4 Đ28; NĐ 212/2026 | |
 | PL-49 | Ủy quyền ký, đại diện doanh nghiệp | Bộ luật Dân sự; Luật Doanh nghiệp | Có |
 | PL-50 | Quản lý phiên bản pháp luật và chứng cứ tuân thủ | Yêu cầu quản trị, không phải điều luật | Có |
+| PL-51 | Cấu trúc dự toán xây dựng theo quy định quản lý chi phí đầu tư xây dựng, khi nhập hoặc đối chiếu dự toán của chủ đầu tư (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/48 mục 4.9) | Văn bản quản lý chi phí đầu tư xây dựng hiện hành — chưa xác định số hiệu | |
 
 ## Ca kiểm thử pháp lý (theo GPT)
 

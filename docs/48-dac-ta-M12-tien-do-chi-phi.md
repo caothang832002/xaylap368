@@ -1,0 +1,141 @@
+# Đặc tả M12 — Tiến độ thi công và chi phí dự án so với dự toán
+
+Bản 0.1 — 27/11/2026 (luồng B soạn, việc DS-2). Nguồn: PLN-01 (nhập tiến độ từ Microsoft Project, baseline), COST-01, COST-02 (chi phí theo khoản mục và hạng mục) của ma trận v1.3; `docs/31` mục 5.7 (lãnh đạo 368 sẽ so đúng hai màn hình này). Phần lớn là quản trị nội bộ, không phải biểu mẫu nhà nước; chỗ nào chạm quy định thì gắn mã và để `CHUA-DOI-CHIEU`. Chỉ học chức năng của phần mềm khác, không chép giao diện hay câu chữ.
+
+## 1. Mục tiêu
+- Có tiến độ thi công của từng dự án trong phần mềm (nhập từ Microsoft Project hoặc Excel, hoặc lập tay), có bản kế hoạch gốc (baseline) để so, và **% thực tế tự lấy từ nhật ký đã xác nhận** chứ không gõ tay — trả lời được "đang chậm ở hạng mục nào, chậm bao nhiêu, có ảnh hưởng mốc hợp đồng không".
+- Có dự toán chi phí nội bộ của 368 cho từng dự án theo hạng mục và khoản mục, và **chi phí thực tế tự gom từ các phân hệ đã có** (kho, thầu phụ, nhà cung cấp) cộng phần ghi tay — trả lời được "hạng mục nào, khoản mục nào đang vượt dự toán".
+
+## 2. Phạm vi
+- Có: tiến độ (công việc dạng cây, ngày kế hoạch, phụ thuộc, baseline có phiên bản, % thực tế từ nhật ký hoặc nhập tay, so kế hoạch – thực tế, cảnh báo chậm, nối mốc hợp đồng M11); nhập tệp XML của Microsoft Project và tệp Excel theo mẫu; xuất Excel; biểu đồ thanh ngang (Gantt) chỉ xem. Dự toán nội bộ theo hạng mục × khoản mục có phiên bản và duyệt; sổ chi phí thực tế (tự gom và ghi tay); chi phí cam kết; báo cáo dự toán – cam kết – thực tế – đã trả – còn lại – % vượt; cảnh báo vượt.
+- Không có ở bản này: tự tính lại lịch theo đường găng (sửa một việc không tự dời các việc sau — chỉ cảnh báo phụ thuộc bị vi phạm); đọc trực tiếp tệp `.mpp` (định dạng đóng; người dùng lưu thành XML từ Microsoft Project); xuất ngược ra Microsoft Project; kéo thả trên Gantt; phân bổ nguồn lực; kế hoạch sản lượng tháng và hiệu quả kinh doanh (DS-7 làm trên số liệu của M12); chi phí nhân công, máy chi tiết (DS-3 làm, đổ vào sổ chi phí của M12); dự toán theo cấu trúc của nhà nước (đề xuất PL-51, mục 4.9).
+
+## 3. Dữ liệu
+Tên gợi ý; tiền `BigInt` đồng, khối lượng `Decimal(20,4)`, tỷ lệ phần vạn (mục 4.2 `docs/40`).
+
+### 3.1 Tiến độ
+- **Bản tiến độ** (`Schedule`): dự án, hợp đồng (tùy chọn — thường là hợp đồng nhận thầu), tên, lịch làm việc (mục 3.1 cuối), trạng thái (`NHAP`, `DANG_DUNG`, `LUU_TRU`); mỗi dự án tối đa một bản `DANG_DUNG` cho mỗi hợp đồng.
+- **Công việc** (`ScheduleTask`): bản tiến độ, khóa ổn định (`taskKey`, giữ qua các lần nhập lại và các baseline), mã WBS hiển thị (ví dụ 1.2.3), tên, cha, thứ tự, loại (`TOM_TAT` — có việc con, `CONG_VIEC`, `MOC` — thời lượng 0), bắt đầu và kết thúc kế hoạch (ngày), thời lượng (ngày làm việc, tính ra), gắn hạng mục WBS dự án (`WbsNode`, tùy chọn), cờ găng (lấy từ tệp nhập, không tự tính), mã ngoài (UID của Microsoft Project, để nhập lại khớp), cách lấy % thực tế (`THEO_KHOI_LUONG`, `NHAP_TAY`, `THEO_VIEC_CON`), % thực tế nhập tay, bắt đầu và kết thúc thực tế (ghi tay hoặc tự lấy ngày nhật ký đầu tiên, ngày đạt 100%), mốc hợp đồng gắn (`ContractMilestone` của M11, tùy chọn).
+- **Dòng khối lượng của công việc** (`ScheduleTaskQuantity`): công việc, `boqLineKey` (dòng BOQ của hợp đồng), khối lượng kế hoạch của công việc trên dòng đó (mặc định = khối lượng BOQ hiện hành nếu một dòng chỉ gắn một công việc).
+- **Phụ thuộc** (`ScheduleDependency`): việc trước, việc sau, kiểu (`FS`, `SS`, `FF`, `SF`), độ trễ (ngày, có thể âm).
+- **Baseline** (`ScheduleBaseline`): bản tiến độ, số thứ tự, tên (Baseline 0, 1…), ngày chụp, người chụp, người duyệt, lý do (bắt buộc từ baseline 1), trạng thái (`NHAP`, `DA_DUYET`). **Dòng baseline** (`ScheduleBaselineTask`): `taskKey`, bắt đầu, kết thúc, khối lượng kế hoạch. Baseline đã duyệt không sửa.
+- **Lịch làm việc**: cấu hình `AppSetting` khóa `tienDo` — ngày làm việc trong tuần (mặc định thứ Hai đến thứ Bảy), danh sách ngày nghỉ theo năm (mặc định trống, quản trị nhập), ngưỡng cảnh báo (mục 4.3). Dự án ghi đè được ngày nghỉ.
+- **Lần nhập** (`ScheduleImport`): tệp (bảng `Attachment` có sẵn, có mã băm), loại (`MSP_XML`, `EXCEL`), số việc thêm, sửa, xóa, cảnh báo, người, thời điểm.
+
+### 3.2 Chi phí
+- **Khoản mục chi phí** (`CostCode`): cây dùng chung toàn công ty, cấu hình. Bộ mặc định của 368 (sửa được): `VL` Vật liệu, `NC` Nhân công, `MTC` Máy thi công, `TP` Thầu phụ, `CPC` Chi phí chung công trường (lán trại, điện nước, quản lý), `TC` Tài chính (lãi vay, phí bảo lãnh), `K` Khác. Đây là khoản mục quản trị nội bộ, **không** phải cấu trúc dự toán của nhà nước.
+- **Dự toán nội bộ** (`CostBudget`): dự án, phiên bản (0 = ban đầu, các bản điều chỉnh), trạng thái (`NHAP`, `CHO_DUYET`, `DA_DUYET`, `HUY`), ngày hiệu lực, lý do điều chỉnh, người lập, người duyệt. **Dòng dự toán** (`CostBudgetLine`): hạng mục WBS (trống = chung toàn dự án), khoản mục, số tiền, ghi chú; tùy chọn gắn `boqLineKey` và khối lượng, đơn giá nội bộ (để so theo khối lượng).
+- **Sổ chi phí** (`CostEntry`, chỉ thêm, không sửa, không xóa; sai thì ghi bút toán đảo): dự án, ngày, hạng mục WBS (tùy chọn), khoản mục, số tiền (có thể âm khi đảo), **nguồn** (`KHO_XUAT`, `THAU_PHU`, `HOA_DON_NCC`, `NHAP_TAY`, sau này `CHAM_CONG`, `CA_MAY` của DS-3), mã bản ghi nguồn, mô tả, người ghi.
+- **Chi phí cam kết** không lưu riêng, tính khi xem (mục 4.6).
+- **Cấu hình** `AppSetting` khóa `chiPhi`: bộ khoản mục mặc định cho từng nguồn tự gom (kho xuất → `VL`, thầu phụ → `TP`, hóa đơn nhà cung cấp không qua kho → `VL`); ngưỡng cảnh báo (mặc định 90% "sắp vượt", 100% "vượt"); quy tắc lấy giá trị kho xuất (theo giá xuất của sổ kho M9 — không có công thức mới).
+
+## 4. Quy tắc
+
+### 4.1 Nhập tiến độ
+- **Microsoft Project**: nhận tệp XML do Microsoft Project lưu (định dạng XML công khai của Project). Đọc: UID, tên, cấp lề (outline level), mã WBS, bắt đầu, kết thúc, thời lượng, mốc, tóm tắt, găng, % hoàn thành, các liên kết việc trước (kiểu và độ trễ), baseline 0 nếu có. Lịch, nguồn lực, chi phí trong tệp: bỏ qua, báo trong kết quả nhập. Dùng thư viện đọc XML nhẹ (luồng A chọn, ví dụ `fast-xml-parser`); chặn thực thể ngoài (XXE), giới hạn kích thước tệp (mặc định 20 MB).
+- **Excel**: theo mẫu tải về từ phần mềm (cột: mã WBS, tên, cấp, bắt đầu, kết thúc, việc trước dạng "3FS+2", mã dòng BOQ, mã hạng mục). Dùng bộ đọc Excel có sẵn của M1 (`boq/readers`), cùng cách ghép cột và báo lỗi theo dòng.
+- Luôn **xem trước** rồi mới ghi: số việc thêm, sửa, xóa; lỗi chặn (ngày kết thúc trước ngày bắt đầu, vòng lặp phụ thuộc, việc trước không tồn tại); cảnh báo (việc không gắn hạng mục, ngày ngoài thời hạn hợp đồng).
+- Nhập lại vào bản đã có: khớp theo mã ngoài (UID) rồi theo mã WBS; việc khớp giữ `taskKey`, nên % thực tế, dòng khối lượng và baseline cũ vẫn nối đúng. Việc biến mất khỏi tệp: hỏi xóa hay giữ (mặc định giữ, đánh dấu "không còn trong tệp").
+- Tự gợi ý gắn hạng mục WBS và dòng BOQ theo mã và tên trùng (chỉ gợi ý, người dùng xác nhận). Không dùng AI ở bản này.
+
+### 4.2 % thực tế và kế hoạch
+- `THEO_KHOI_LUONG`: % thực tế = Σ khối lượng nhật ký **đã xác nhận** đến ngày X của các dòng BOQ gắn với công việc ÷ Σ khối lượng kế hoạch của công việc, tính bằng số nguyên × 10.000 như `diary-progress.ts`, tối đa 100%. Dùng lại hàm lũy kế của M2, không viết hàm tính khối lượng mới. Một dòng BOQ gắn nhiều công việc: khối lượng nhật ký chia theo hạng mục WBS của nhật ký nếu có; không phân định được thì cảnh báo và cho chọn `NHAP_TAY`.
+- `THEO_VIEC_CON` (mặc định của việc tóm tắt): bình quân gia quyền % của việc con theo thời lượng kế hoạch (cấu hình được thành theo giá trị BOQ khi mọi việc con đều có dòng khối lượng).
+- `NHAP_TAY`: người có quyền ghi %, kèm ngày ghi; lưu lịch sử.
+- % kế hoạch tại ngày X = số ngày làm việc đã qua ÷ thời lượng (theo baseline đang so, mặc định baseline đã duyệt mới nhất; chưa có baseline thì theo ngày kế hoạch hiện tại), từ 0 đến 100%. Đây là cách tính tuyến tính do phần mềm chọn; ghi rõ trên màn hình.
+- Chênh lệch tiến độ của một việc = % thực tế − % kế hoạch. Dự kiến kết thúc (chỉ để tham khảo) = hôm nay + thời lượng còn lại × (1 − % thực tế) khi % thực tế > 0.
+
+### 4.3 Cảnh báo tiến độ
+- Việc chậm: chênh lệch ≤ −10 điểm % (cấu hình) → vàng; ≤ −20 → đỏ; quá ngày kết thúc kế hoạch chưa 100% → đỏ.
+- Phụ thuộc bị vi phạm (việc sau đã có khối lượng khi việc trước kiểu FS chưa xong): cảnh báo, không chặn nhật ký.
+- Việc gắn mốc hợp đồng M11 có ngày kết thúc kế hoạch (hoặc dự kiến) sau ngày hiện hành của mốc → cảnh báo "có nguy cơ trễ mốc hợp đồng" (dùng hàm ngày hiện hành của M11; liên quan PL-27).
+- Việc chậm và mốc nguy cơ trễ vào trung tâm nhắc hạn loại mới `TIEN_DO` (một mục không nhắc trùng trong cùng mức).
+
+### 4.4 Baseline
+- Chụp baseline từ ngày kế hoạch hiện tại; duyệt bởi người có `TIEN_DO_DUYET` khác người chụp. Baseline 0 là kế hoạch gốc; baseline sau phải có lý do (ví dụ "gia hạn GH-002 đã chấp thuận" — chọn được thay đổi `GIA_HAN` của M11 làm căn cứ).
+- So sánh luôn chỉ rõ đang so với baseline nào.
+
+### 4.5 Sổ chi phí tự gom (không công thức mới — mỗi số lấy đúng từ phân hệ gốc)
+- **Kho xuất** (M9): phiếu xuất đã ghi sổ cho dự án → một bút toán theo dòng phiếu, giá trị theo giá xuất của sổ kho, hạng mục lấy từ phiếu, khoản mục theo cấu hình (hoặc theo nhóm vật tư nếu cấu hình ánh xạ nhóm → khoản mục). Phiếu hoàn ghi âm. Phiếu xuất cấp hộ thầu phụ (đã khấu trừ ở kỳ thầu phụ, M9-4) **không** ghi để tránh tính hai lần với chi phí thầu phụ — ghi chú rõ trong mã.
+- **Thầu phụ** (M4): kỳ thanh toán hợp đồng `GIAO_THAU` khi `DA_CHOT` → bút toán theo dòng kỳ (giá trị thực hiện của dòng, trước thuế, trước thu hồi tạm ứng và giữ lại), hạng mục theo dòng BOQ; phát sinh và điều chỉnh giá của kỳ ghi dòng chung. Hủy chốt → bút toán đảo.
+- **Hóa đơn nhà cung cấp** (M9-4) cho dòng đơn mua **không nhập kho** (giao thẳng công trình, dịch vụ): khi hóa đơn được duyệt trả → bút toán theo dòng, giá trước thuế. Dòng có nhập kho thì không ghi (đã tính khi xuất).
+- **Ghi tay**: kế toán ghi các chi phí chưa có phân hệ (nhân công, máy cho đến khi có DS-3, chi phí chung, tài chính), bắt buộc chứng từ tham chiếu; có nhập Excel.
+- Ghi bút toán đồng bộ khi sự kiện gốc xảy ra (trong cùng giao dịch cơ sở dữ liệu); có lệnh dựng lại sổ từ nguồn cho một dự án (để kiểm), kết quả dựng lại phải trùng sổ đang có.
+
+### 4.6 Báo cáo dự toán – thực tế
+- Theo ô (hạng mục × khoản mục), cộng dần lên cây hạng mục và cây khoản mục, tại ngày X:
+  - **Dự toán** = dòng của phiên bản dự toán `DA_DUYET` có ngày hiệu lực ≤ X, muộn nhất (cùng cách chọn như trần thanh toán M1).
+  - **Cam kết** = phần còn lại chưa thực hiện của đơn mua đã duyệt (M9-3: số lượng chưa nhập × đơn giá) + phần còn lại của hợp đồng giao thầu (giá trị phiên bản hiệu lực − lũy kế đã chốt), theo hạng mục nếu dòng có hạng mục.
+  - **Thực tế** = tổng sổ chi phí đến ngày X.
+  - **Đã trả** = phần đã chi: thầu phụ theo phân bổ chi M5, nhà cung cấp theo M9-4; ghi tay thì bằng thực tế. Chỉ cho các khoản có nguồn trả tiền rõ.
+  - **Còn lại** = dự toán − thực tế; **dự báo cuối** = thực tế + cam kết; **% thực hiện** = thực tế ÷ dự toán (phần vạn, làm tròn một lần).
+- Ô có thực tế mà không có dự toán → hiện "ngoài dự toán". Chi phí không gắn hạng mục → dòng "Chung toàn dự án".
+- Cảnh báo: % thực hiện ≥ 90% → vàng; ≥ 100% hoặc dự báo cuối > dự toán → đỏ (ngưỡng cấu hình). Vào trung tâm nhắc hạn loại mới `CHI_PHI` cho người có quyền xem chi phí.
+- So tiến độ – chi phí (chỉ hiện, không kết luận): theo hạng mục, % thực tế của tiến độ cạnh % thực hiện chi phí.
+
+### 4.7 Dự toán
+- Lập tay, nhập Excel (mẫu: mã hạng mục, mã khoản mục, số tiền, ghi chú), hoặc **khởi tạo từ BOQ hợp đồng** (mỗi dòng BOQ thành dòng dự toán theo hạng mục của dòng, số tiền = thành tiền BOQ × tỷ lệ chi phí mục tiêu nhập vào, khoản mục do người lập chọn — chỉ là điểm khởi đầu, người lập sửa).
+- Người lập không tự duyệt; duyệt theo hạn mức của DS-4 khi có, tạm thời giám đốc dự án duyệt (mặc định).
+- Phiên bản đã duyệt không sửa; điều chỉnh = phiên bản mới có lý do (chọn được thay đổi M11 làm căn cứ).
+
+### 4.8 Che và phạm vi
+- Mọi truy vấn qua lớp lọc phạm vi dự án có sẵn. Số tiền chi phí, dự toán, giá trị trên Gantt (nếu hiện) chỉ trả cho người có `CHI_PHI_XEM`; người không có thì máy chủ trả `null`, màn hình ghi "không được xem" (như tổng quan TQ-1). Dòng thầu phụ vẫn tuân `XEM_DON_GIA_GIAO_THAU`.
+- Truy cập báo cáo chi phí và xuất Excel ghi vào nhật ký truy cập khi M8-2 có.
+
+### 4.9 Pháp lý
+- Tiến độ thi công so với mốc hợp đồng: dùng PL-27 qua M11, không thêm quy tắc.
+- Đề xuất mã mới **PL-51** (thêm vào bảng đề xuất `docs/10`): "Cấu trúc dự toán xây dựng theo quy định về quản lý chi phí đầu tư xây dựng, khi cần nhập hoặc đối chiếu dự toán của chủ đầu tư", căn cứ: văn bản quản lý chi phí đầu tư xây dựng hiện hành, **chưa xác định số hiệu**, `CHUA-DOI-CHIEU`. M12 không dựng cấu trúc này; khoản mục là cấu hình nội bộ. Không có quy tắc nào của M12 ở `CHAN`.
+
+## 5. Quyền
+| Quyền | Việc | Vai trò mặc định |
+|---|---|---|
+| `TIEN_DO_SUA` | Lập, nhập, sửa bản tiến độ, gắn hạng mục và dòng BOQ, ghi % tay, chụp baseline | Chỉ huy trưởng, Giám đốc dự án |
+| `TIEN_DO_DUYET` | Duyệt baseline (người chụp không tự duyệt), đặt bản đang dùng | Giám đốc dự án |
+| `CHI_PHI_XEM` | Xem dự toán, sổ chi phí, báo cáo dự toán – thực tế | Giám đốc dự án, Ban giám đốc, Kế toán, Kế toán trưởng |
+| `CHI_PHI_DU_TOAN_SUA` | Lập, nhập, điều chỉnh dự toán nội bộ | Phòng hợp đồng, Giám đốc dự án |
+| `CHI_PHI_DU_TOAN_DUYET` | Duyệt phiên bản dự toán | Giám đốc dự án, Ban giám đốc |
+| `CHI_PHI_GHI` | Ghi tay, đảo bút toán, nhập Excel sổ chi phí | Kế toán, Kế toán trưởng |
+| `CHI_PHI_CAU_HINH` | Sửa khoản mục, ánh xạ nguồn → khoản mục, ngưỡng; lịch làm việc | Quản trị |
+
+Xem tiến độ (không tiền): `DU_AN_XEM`. Chỉ huy trưởng mặc định **không** xem chi phí (368 xác nhận, mục 9).
+
+## 6. Màn hình (theo `docs/60`, bộ thành phần `components/ui`)
+1. **Tiến độ** — mục menu mới "Tiến độ" (nhóm thi công, cần dự án đang chọn; có ở menu điện thoại phần "Thêm"): `PageHeader` (chọn bản tiến độ, baseline đang so, nút "Nhập tệp", "Xuất Excel", "Chụp baseline"); `KpiRow` (% thực tế toàn dự án, % kế hoạch, số việc chậm, mốc hợp đồng nguy cơ trễ); bảng cây công việc (mã, tên, bắt đầu – kết thúc kế hoạch, baseline, % kế hoạch, % thực tế, chênh lệch tô màu) bên trái và **Gantt** bên phải: thanh kế hoạch, thanh baseline mảnh bên dưới, phần đã làm tô đậm, đường "hôm nay", mốc hình thoi; tỷ lệ ngày, tuần, tháng. Gantt vẽ bằng SVG trong mã của mình, không thêm thư viện Gantt nặng. Trên điện thoại (dưới 900px) chỉ hiện danh sách cây có thanh % gọn, không có Gantt, không tràn ngang ở 390px.
+2. **Chi tiết công việc** (`Dialog` hoặc trang): thông tin, phụ thuộc, dòng khối lượng gắn (dòng BOQ, khối lượng kế hoạch, khối lượng nhật ký đã xác nhận, %), lịch sử % tay, nhật ký liên quan (liên kết sang M2).
+3. **Nhập tệp**: các bước tải tệp → ghép cột (Excel) → xem trước (thêm, sửa, xóa, lỗi, cảnh báo) → ghi. Giống luồng nhập BOQ đã có.
+4. **Chi phí** — mục menu mới "Chi phí" (nhóm tài chính, chỉ hiện với `CHI_PHI_XEM`): thẻ *Dự toán – thực tế* (`KpiRow`: dự toán, thực tế, cam kết, dự báo cuối; bảng cây hạng mục × cột khoản mục hoặc ngược lại, chọn ngày xem; ô vượt tô đỏ; bấm một ô ra danh sách bút toán gốc, bấm bút toán ra chứng từ gốc ở M4, M9); thẻ *Sổ chi phí* (lọc theo nguồn, khoản mục, hạng mục, ngày; ghi tay, đảo, nhập Excel); thẻ *Dự toán* (các phiên bản, lập, nhập, khởi tạo từ BOQ, trình duyệt, duyệt); nút "Xuất Excel".
+5. **Cấu hình** (quản trị): khoản mục, ánh xạ nguồn → khoản mục, ngưỡng, lịch làm việc và ngày nghỉ.
+6. Trung tâm nhắc hạn có thêm loại "Tiến độ", "Chi phí".
+
+## 7. Kiểm thử bắt buộc
+1. Nhập tệp XML mẫu của Microsoft Project (tệp giả lập trong `data/gia-lap/`, tự soạn, không lấy tệp thật của 368): đúng số việc, cây, ngày, mốc, phụ thuộc kiểu và độ trễ, baseline 0; phần lịch, nguồn lực bị bỏ qua có báo.
+2. Tệp có thực thể ngoài (XXE) hoặc vượt kích thước bị từ chối; vòng lặp phụ thuộc và kết thúc trước bắt đầu là lỗi chặn ở bước xem trước, không ghi gì.
+3. Nhập lại tệp đã sửa: việc khớp UID giữ `taskKey`, % thực tế và dòng khối lượng còn nguyên; việc bị bỏ khỏi tệp mặc định được giữ và đánh dấu.
+4. Nhập Excel theo mẫu: cột "việc trước" dạng "3FS+2" đọc đúng; lỗi theo dòng bằng tiếng Việt.
+5. % thực tế theo khối lượng chỉ tính nhật ký đã xác nhận (nhật ký nháp, chờ xác nhận, bị từ chối không tính); tối đa 100%; việc tóm tắt bình quân theo thời lượng đúng.
+6. % kế hoạch theo ngày làm việc: bỏ Chủ nhật và ngày nghỉ cấu hình; chênh lệch và mức cảnh báo đúng ngưỡng; đổi ngưỡng cấu hình thì đổi theo.
+7. Việc gắn mốc hợp đồng M11: sau khi gia hạn được chấp thuận, cảnh báo nguy cơ trễ mốc tự hết nếu ngày kết thúc kế hoạch ≤ ngày hiện hành mới.
+8. Baseline: người chụp không tự duyệt; baseline đã duyệt không sửa; so sánh theo baseline được chọn.
+9. Sổ chi phí tự gom: phiếu xuất kho ghi đúng giá trị sổ kho và hạng mục; phiếu hoàn ghi âm; xuất cấp hộ thầu phụ không ghi; kỳ thầu phụ chốt ghi theo dòng, hủy chốt ghi đảo; hóa đơn nhà cung cấp hàng giao thẳng ghi, hàng có nhập kho không ghi.
+10. Dựng lại sổ từ nguồn cho dự án giả lập ra đúng bằng sổ đang có, đến từng đồng.
+11. Báo cáo: dự toán theo phiên bản hiệu lực tại ngày xem; cam kết đúng (đơn mua còn lại, hợp đồng giao thầu còn lại); tổng các ô bằng tổng sổ; ô ngoài dự toán hiện đúng; vượt 90% và 100% đúng màu.
+12. Quyền: chỉ huy trưởng xem được tiến độ nhưng số tiền chi phí là `null` (API, Excel); người ngoài dự án không thấy gì; sổ chi phí không sửa, không xóa được qua API.
+
+## 8. Chia việc
+M12-1 tiến độ: dữ liệu, API, lập tay, phụ thuộc, lịch làm việc · M12-2 nhập tệp XML Microsoft Project và Excel, xem trước, nhập lại khớp việc, xuất Excel · M12-3 % thực tế từ nhật ký, % kế hoạch, baseline, cảnh báo chậm, nối mốc hợp đồng M11, nhắc hạn · M12-4 màn hình tiến độ: cây, Gantt SVG, chi tiết công việc, nhập tệp, điện thoại · M12-5 chi phí: khoản mục, dự toán có phiên bản và duyệt, sổ chi phí ghi tay, khởi tạo từ BOQ, nhập Excel · M12-6 sổ chi phí tự gom từ kho, thầu phụ, hóa đơn nhà cung cấp, dựng lại sổ; báo cáo dự toán – cam kết – thực tế, cảnh báo · M12-7 màn hình chi phí, cấu hình, hai loại nhắc mới, nối tổng quan lãnh đạo và dữ liệu giả lập. Thứ tự: M12-3 cần M11-3 (mốc hợp đồng) xong trước; các việc khác không phụ thuộc M11.
+
+## 9. Điểm cần 368 xác nhận
+1. 368 đang lập tiến độ bằng Microsoft Project hay Excel? Cần một tệp mẫu (đã xóa thông tin nhạy cảm) để thử bộ đọc.
+2. Ngày làm việc: thứ Hai đến thứ Bảy có đúng cho công trường không; danh sách ngày nghỉ lễ hằng năm do ai nhập.
+3. % thực tế lấy theo khối lượng nhật ký đã xác nhận (mặc định) có hợp với cách báo cáo tiến độ hiện nay của 368 không; % kế hoạch tuyến tính theo ngày có chấp nhận được không.
+4. **Khoản mục chi phí nội bộ**: bộ mặc định VL, NC, MTC, TP, CPC, TC, K có khớp sổ sách quản trị của 368 không; có cần nhập dự toán theo cấu trúc của nhà nước (PL-51) không.
+5. Ngưỡng cảnh báo chậm (10, 20 điểm %) và vượt chi phí (90%, 100%).
+6. Chỉ huy trưởng có được xem chi phí của công trình mình không (mặc định: không).
+7. Giá trị kỳ thầu phụ ghi vào chi phí khi chốt kỳ (mặc định) hay khi ký biên bản nghiệm thu với thầu phụ.
+
+## 10. Điểm cần sửa ở đặc tả khác (luồng B không sửa)
+- `docs/45` M9: phiếu xuất và đề xuất đã có hạng mục và dòng BOQ; dòng đơn mua hiện **chưa** có cờ "nhập kho hay giao thẳng" (mọi dòng đều đối chiếu với phiếu nhập), nên M12-6 thêm cột này vào dòng đơn mua, mặc định "nhập kho" để không đổi hành vi của M9; dòng giao thẳng thì đối chiếu ba chiều dùng biên bản giao nhận thay phiếu nhập — điểm này cần sửa `docs/45` mục 3, ghi trong ghi chú triển khai của M12-6.
+- `docs/43` M4 và `docs/45` M9-4: khi chốt, hủy chốt kỳ thầu phụ và khi duyệt trả hóa đơn nhà cung cấp phải gọi hàm ghi sổ chi phí của M12 trong cùng giao dịch — làm trong M12-6, không đổi luật của M4, M9.
+- `docs/46` tổng quan lãnh đạo: thêm % tiến độ thực tế – kế hoạch và % thực hiện chi phí từng dự án — làm trong M12-7.
+- `docs/47` M11: mốc hợp đồng là nguồn duy nhất của mốc; tiến độ chỉ gắn vào. DS-3 (nhân công, máy) ghi vào sổ chi phí của M12 với nguồn `CHAM_CONG`, `CA_MAY`; DS-7 (sản lượng, hiệu quả kinh doanh) đọc tiến độ và sổ chi phí của M12, không tạo sổ chi phí thứ hai.
+- `docs/10`: thêm đề xuất PL-51 (đã thêm trong việc DS-2).
