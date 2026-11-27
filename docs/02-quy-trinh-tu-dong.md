@@ -47,6 +47,7 @@ Mỗi việc con luồng B thêm vào hàng đợi phải đủ nhỏ cho luồn
 - Không chờ tài liệu của 368: phần riêng của 368 (luồng duyệt, hạn mức, biểu mẫu riêng) làm dạng cấu hình với giá trị mặc định hợp lý.
 - Chỉ dùng dữ liệu giả trong `data/gia-lap/`. Không đưa bí mật, khóa dịch vụ, dữ liệu thật vào kho. AI gọi dịch vụ ngoài: chỉ làm lớp trừu tượng và bản mặc định không gọi ra ngoài.
 - Không chép giao diện, câu chữ của phần mềm thương mại.
+- Thư viện mã nguồn mở: theo `docs/32-thu-vien-ma-nguon-mo.md`. Không thêm thư viện GPL, AGPL, SSPL vào sản phẩm; kiểm tệp LICENSE của đúng phiên bản trước khi thêm.
 - Giao diện theo `docs/60-giao-dien.md`. Sau khi GD-2 xong, mọi màn hình mới phải dùng bộ thành phần trong `app/web/src/components/ui/` và biến trong `theme.css`; không viết kiểu dáng rời rạc.
 - Không sửa tệp ngoài phạm vi việc, trừ sửa lỗi làm hỏng kiểm thử. Không sửa `deploy/` (triển khai bản chạy thử 368.bonben.us).
 
