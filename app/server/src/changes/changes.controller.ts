@@ -13,7 +13,9 @@
 //   Mốc hợp đồng: src/changes/milestones.controller.ts. Nhắc hạn: src/changes/changes-reminders.ts.
 // - M11-4 (docs/47 mục 3, 4.5; PL-26): dòng điều chỉnh giá (cách đơn giá theo khoảng ngày, cách số tiền); khi đơn giá điều chỉnh được
 //   chấp thuận sau khi kỳ thanh toán trong khoảng đã chụp số thì sinh "cần điều chỉnh" cho kỳ sau (src/payments/payment-changes.ts).
-//   Nối sang kỳ thanh toán: src/payments/payment-changes.controller.ts. Chưa làm: áp đơn giá điều chỉnh vào BOQ của phụ lục.
+//   Nối sang kỳ thanh toán: src/payments/payment-changes.controller.ts.
+// - M11-4b (docs/47 mục 4.4): đưa thay đổi điều chỉnh giá cách đơn giá vào phụ lục = các bên thống nhất ghi đơn giá điều chỉnh vào phụ
+//   lục — dòng BOQ của phụ lục nháp nhận đơn giá điều chỉnh chấp thuận; kỳ dùng phiên bản đó không tính chênh lần nữa.
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
@@ -418,11 +420,26 @@ export class ChangesController {
     requirePermission(me, 'HOP_DONG_SUA', contract.projectId);
     const input = parseInput(AmendmentInput, body);
     const ids = [...new Set(input.thayDoiIds)];
-    const changes = await scoped.contractChange.findMany({ where: { id: { in: ids }, contractId: contract.id }, include: { lines: { orderBy: { sortOrder: 'asc' } }, priceLines: { select: { mode: true } } }, orderBy: { seq: 'asc' } });
+    const changes = await scoped.contractChange.findMany({ where: { id: { in: ids }, contractId: contract.id }, include: { lines: { orderBy: { sortOrder: 'asc' } }, priceLines: { orderBy: { sortOrder: 'asc' } } }, orderBy: { seq: 'asc' } });
     if (changes.length !== ids.length) throw new BadRequestException('Có thay đổi không thuộc hợp đồng này.');
-    // M11-4: thay đổi điều chỉnh giá cách SỐ TIỀN vào phụ lục được (giá trị phụ lục cộng số chấp thuận). Cách ĐƠN GIÁ chưa tự áp vào BOQ của phụ lục.
-    const unitPriceChanges = changes.filter((c) => c.priceLines.some((l) => l.mode === 'DON_GIA'));
-    if (unitPriceChanges.length) throw new ConflictException(`Thay đổi ${unitPriceChanges.map((c) => c.number).join(', ')} có dòng điều chỉnh ĐƠN GIÁ: bản này chưa tự áp đơn giá điều chỉnh vào BOQ của phụ lục. Hãy lập phụ lục và sửa đơn giá bằng tay nếu các bên thống nhất ghi vào phụ lục.`);
+    // M11-4b (docs/47 mục 4.4): thay đổi điều chỉnh giá cách ĐƠN GIÁ vào phụ lục nghĩa là các bên thống nhất GHI đơn giá điều chỉnh vào phụ
+    // lục: dòng BOQ của phụ lục nhận đơn giá điều chỉnh chấp thuận (áp cho mọi kỳ dùng phiên bản đó, không còn theo khoảng ngày). Một dòng
+    // BOQ chỉ có một đơn giá nên các thay đổi được chọn không được mang hai đơn giá khác nhau cho cùng một dòng, và không gộp chung với
+    // phát sinh khối lượng trên chính dòng đó (thành tiền chấp thuận của phát sinh tính theo đơn giá cũ).
+    const newPrices = new Map<string, bigint>();
+    const priceProblems: string[] = [];
+    for (const change of changes) {
+      for (const line of change.priceLines) {
+        if (line.mode !== 'DON_GIA' || !line.boqLineKey || line.approvedUnitPrice === null) continue;
+        const known = newPrices.get(line.boqLineKey);
+        if (known !== undefined && known !== line.approvedUnitPrice) priceProblems.push(`Dòng "${line.description}" có hai đơn giá điều chỉnh khác nhau trong các thay đổi được chọn; một dòng BOQ của phụ lục chỉ có một đơn giá — hãy chọn một thay đổi, hoặc lập phụ lục và sửa dòng bằng tay.`);
+        newPrices.set(line.boqLineKey, line.approvedUnitPrice);
+      }
+    }
+    for (const change of changes) {
+      for (const line of change.lines) if (line.boqLineKey && newPrices.has(line.boqLineKey)) priceProblems.push(`Thay đổi ${change.number} có phát sinh khối lượng trên dòng "${line.description}" cùng lúc dòng này đổi đơn giá; hãy tách thành hai phụ lục.`);
+    }
+    if (priceProblems.length) throw new BadRequestException({ message: 'Chưa tạo được phụ lục từ các thay đổi này.', chiTiet: [...new Set(priceProblems)] });
     const taken = changes.filter((c) => c.contractVersionId);
     if (taken.length) throw new ConflictException(`Thay đổi ${taken.map((c) => c.number).join(', ')} đã thuộc một phụ lục chưa hủy. Một thay đổi chỉ thuộc một phụ lục.`);
     const notApproved = changes.filter((c) => !APPROVED.includes(c.status));
@@ -475,12 +492,28 @@ export class ChangesController {
         // Thành tiền dòng tính lại từ khối lượng mới × đơn giá, làm tròn theo dòng (docs/40 mục 4.2).
         await tx.boqLine.update({ where: { versionId_lineKey: { versionId: version.id, lineKey } }, data: { quantity: formatQuantity(quantity), amount: lineAmount(quantity, line.unitPrice, rule) } });
       }
+      // M11-4b: áp đơn giá điều chỉnh chấp thuận vào dòng BOQ của phụ lục; thành tiền dòng tính lại = khối lượng × đơn giá mới, làm tròn theo
+      // dòng (docs/40 mục 4.2); giá trị phụ lục cộng thêm đúng phần chênh thành tiền của các dòng đổi đơn giá.
+      let priceDelta = 0n;
+      for (const [lineKey, unitPrice] of newPrices) {
+        const line = byKey.get(lineKey);
+        if (!line) throw new ConflictException('Có dòng điều chỉnh đơn giá không còn trong phiên bản hợp đồng hiện hành.');
+        const amount = lineAmount(scaled(line.quantity), unitPrice, rule);
+        priceDelta += amount - line.amount;
+        await tx.boqLine.update({ where: { versionId_lineKey: { versionId: version.id, lineKey } }, data: { unitPrice, amount } });
+      }
+      let value = version.value;
+      if (priceDelta !== 0n) {
+        value = version.value + priceDelta;
+        if (value < 0n) throw new BadRequestException('Giá trị phụ lục sau thay đổi bị âm.');
+        await tx.contractVersion.update({ where: { id: version.id }, data: { value } });
+      }
       await tx.contractChange.updateMany({ where: { id: { in: ids } }, data: { contractVersionId: version.id } });
-      const summary = { thayDoi: changes.map((c) => c.number), tongChapThuan: total, soDongDoiKhoiLuong: delta.size, soDongMoi: added, chepTuPhienBan: base.seq };
-      await writeAudit(tx, { entityType: 'ContractVersion', entityId: version.id, action: 'TAO_PHU_LUC', projectId: contract.projectId, userId: me.userId, after: { ...version, soDongBoqChep: copied.length, ...summary } });
+      const summary = { thayDoi: changes.map((c) => c.number), tongChapThuan: total, soDongDoiKhoiLuong: delta.size, soDongMoi: added, soDongDoiDonGia: newPrices.size, chenhDoDoiDonGia: priceDelta, chepTuPhienBan: base.seq };
+      await writeAudit(tx, { entityType: 'ContractVersion', entityId: version.id, action: 'TAO_PHU_LUC', projectId: contract.projectId, userId: me.userId, after: { ...version, value, soDongBoqChep: copied.length, ...summary } });
       for (const change of changes) await writeAudit(tx, { entityType: 'ContractChange', entityId: change.id, action: 'GAN_PHU_LUC', projectId: contract.projectId, userId: me.userId, after: { phuLucId: version.id, ghiChu: `Đưa vào phụ lục nháp ${input.so}` } });
       const seePrices = canSeeContractPriceTotals(outputContextFor(me), contract);
-      return { phienBan: { id: version.id, seq: version.seq, so: version.number, trangThai: version.status, giaTri: seePrices ? version.value : null }, ...summary, tongChapThuan: seePrices ? total : null };
+      return { phienBan: { id: version.id, seq: version.seq, so: version.number, trangThai: version.status, giaTri: seePrices ? value : null }, ...summary, tongChapThuan: seePrices ? total : null, chenhDoDoiDonGia: seePrices ? priceDelta : null };
     });
   }
 

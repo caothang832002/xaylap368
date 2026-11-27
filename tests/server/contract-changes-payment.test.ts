@@ -368,7 +368,46 @@ describe.skipIf(!hasDatabase)('M11-4: điều chỉnh giá và nối kỳ thanh 
     const period3 = await newPeriod(k.id, '2026-10-01', '2026-10-31');
     expect((await get(editor, `/thanh-toan/ky/${period3.id}/thay-doi`)).coTheDua.dieuChinhKyTruoc).toMatchObject([{ id: pending.id, daChon: false }]);
     expect(((await get(editor, `/thay-doi/${change.id}`)) as Change).canDieuChinhKyThanhToan).toMatchObject([{ daDuaVaoKyId: null }]);
-    // Thay đổi có dòng điều chỉnh ĐƠN GIÁ chưa tự đưa vào phụ lục được.
-    expect((await post(editor, `/hop-dong/${k.id}/thay-doi/tao-phu-luc`, { thayDoiIds: [change.id], so: 'PL-NK-07' }, 409)).message).toContain('chưa tự áp đơn giá điều chỉnh vào BOQ của phụ lục');
+  });
+
+  it('M11-4b (docs/47 mục 4.4, PL-26): phụ lục từ thay đổi điều chỉnh đơn giá — dòng BOQ của phụ lục nhận đơn giá điều chỉnh chấp thuận, giá trị phụ lục cộng đúng phần chênh; kỳ dùng phụ lục đó không tính chênh lần nữa', async () => {
+    const k = await makeContract('HĐ-NK-4B', '2000000000', 'DON_GIA_DIEU_CHINH', [['800', '2500000'], ['33.3333', '1234567']]);
+    const priceChange = async (tuNgay: string, denNgay: string, donGia: string, extra: object[] = []) => {
+      const c = await sent(k.id, { loai: 'DIEU_CHINH_GIA', tieuDe: `Điều chỉnh giá ${tuNgay} (giả lập)`, nguonGoc: 'BIEN_DONG_GIA', dieuChinhGia: [{ cach: 'DON_GIA', dongBoqKey: k.lines[0], tuNgay, denNgay, donGia }, ...extra] });
+      return decide(c.id);
+    };
+    // Thay đổi 1: dòng 1 lên 2.600.000 (tháng 9–11), dòng 2 lên 1.300.000, và một khoản số tiền 5.000.000.
+    const first = await priceChange('2026-09-01', '2026-11-30', '2600000', [{ cach: 'DON_GIA', dongBoqKey: k.lines[1], tuNgay: '2026-09-01', denNgay: '2026-11-30', donGia: '1300000' }, { cach: 'SO_TIEN', soTien: '5000000', dienGiai: 'Bù giá nhiên liệu (giả lập)' }]);
+    const second = await priceChange('2026-12-01', '2026-12-31', '2620000'); // khoảng ngày khác, đơn giá khác (ước tính 96 triệu < 5% giá hợp đồng nên chỉ cần một cấp duyệt)
+    const variation = await sent(k.id, { loai: 'PHAT_SINH', tieuDe: 'Bổ sung bê tông (giả lập)', dong: [{ dongBoqKey: k.lines[0], khoiLuong: '10' }] });
+    await decide(variation.id);
+    // Kỳ 1 (30/9) theo hợp đồng gốc: chênh 100 × 100.000 = 10.000.000, chốt.
+    await accept(k.id, '2026-09-20', [{ dongBoqKey: k.lines[0], khoiLuong: '100' }]);
+    const period1 = await newPeriod(k.id, '2026-09-01', '2026-09-30');
+    expect(period1.tongHop).toMatchObject({ giaTriThucHien: '250000000', dieuChinhGia: '10000000' });
+    await close(period1.id);
+
+    const amend = (thayDoiIds: string[], status = 201) => post(editor, `/hop-dong/${k.id}/thay-doi/tao-phu-luc`, { thayDoiIds, so: 'PL-NK-4B', ngayKy: '2026-11-22', ngayHieuLuc: '2026-11-22' }, status);
+    // Một dòng BOQ chỉ có một đơn giá: hai thay đổi mang hai đơn giá khác nhau cho cùng dòng thì từ chối; không gộp với phát sinh khối lượng trên chính dòng đó.
+    expect((await amend([first.id, second.id], 400)).chiTiet[0]).toContain('có hai đơn giá điều chỉnh khác nhau trong các thay đổi được chọn');
+    expect((await amend([first.id, variation.id], 400)).chiTiet[0]).toContain('hãy tách thành hai phụ lục');
+    const made = await amend([first.id]);
+    // Chênh thành tiền: 800 × 100.000 = 80.000.000; 33,3333 × 1.300.000 = 43.333.290 so với 33,3333 × 1.234.567 = 41.152.192 → 2.181.098.
+    expect(made).toMatchObject({ soDongDoiDonGia: 2, soDongDoiKhoiLuong: 0, soDongMoi: 0, tongChapThuan: '5000000', chenhDoDoiDonGia: '82181098', phienBan: { trangThai: 'NHAP', giaTri: '2087181098' } });
+    const boq = (await get(editor, `/hop-dong/${k.id}/boq?phienBanId=${made.phienBan.id}`)).dong as { lineKey: string; quantity: string; unitPrice: string; amount: string }[];
+    expect(boq.find((l) => l.lineKey === k.lines[0])).toMatchObject({ quantity: '800', unitPrice: '2600000', amount: '2080000000' });
+    expect(boq.find((l) => l.lineKey === k.lines[1])).toMatchObject({ quantity: '33.3333', unitPrice: '1300000', amount: '43333290' });
+    expect((await get(editor, `/hop-dong/${k.id}/tran`)).tran).toBe('2000000000'); // phụ lục còn nháp: trần chưa đổi
+    await activateViaApi(t.app, editor, director, made.phienBan.id);
+    expect((await get(editor, `/hop-dong/${k.id}/tran`)).tran).toBe('2087181098');
+    expect(((await get(editor, `/thay-doi/${first.id}`)) as Change).trangThai).toBe('DA_VAO_PHU_LUC');
+
+    // Kỳ 2 (26/11, sau ngày hiệu lực phụ lục, vẫn trong khoảng tháng 9–11): dòng kỳ đã theo đơn giá 2.600.000 nên KHÔNG tính chênh lần nữa.
+    await accept(k.id, '2026-11-24', [{ dongBoqKey: k.lines[0], khoiLuong: '50' }]);
+    const period2 = await newPeriod(k.id, '2026-11-01', '2026-11-26');
+    expect(period2.dong.find((r: { lineKey: string }) => r.lineKey === k.lines[0])).toMatchObject({ unitPrice: '2600000', khoiLuongKyNay: '50.0000', amount: '130000000' });
+    expect(period2.tongHop).toMatchObject({ giaTriThucHien: '130000000', dieuChinhGia: '0', giaTriKy: '130000000', thayDoi: { chenhDonGia: [] } });
+    // Kỳ 1 đã chốt không đổi.
+    expect((await view(period1.id)).tongHop).toMatchObject({ giaTriThucHien: '250000000', dieuChinhGia: '10000000' });
   });
 });
