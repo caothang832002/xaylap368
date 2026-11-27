@@ -1412,6 +1412,25 @@ model ProjectAiSetting {
   updatedAt     DateTime @updatedAt
 }
 
+/// M8-6 (docs/46 mục M8): phần việc mở thêm cho tài khoản ngoài, bật theo TỪNG DỰ ÁN. Mọi cờ mặc định TẮT; chưa có dòng = tắt hết.
+/// Đọc ở src/access/external-access.ts (lọc dòng) và src/external/external-portal.controller.ts.
+model ExternalAccessSetting {
+  id                 String   @id @default(uuid()) @db.Uuid
+  projectId          String   @unique @db.Uuid
+  /// Thầu phụ xem kỳ thanh toán (đã duyệt trở đi) của hợp đồng giao thầu của mình.
+  subPayments        Boolean  @default(false)
+  /// Thầu phụ xem vật tư cấp hộ của hợp đồng mình.
+  subSupplied        Boolean  @default(false)
+  /// Thầu phụ xem tồn tại hiện trường giao cho đối tác mình.
+  subSiteIssues      Boolean  @default(false)
+  /// Thầu phụ thấy đơn giá, thành tiền của CHÍNH hợp đồng mình (che theo từng hợp đồng, không theo dự án).
+  subOwnPrices       Boolean  @default(false)
+  /// Tư vấn giám sát xem hợp đồng nhận thầu và BOQ của nó.
+  supervisorContract Boolean  @default(false)
+  updatedById        String?  @db.Uuid
+  updatedAt          DateTime @updatedAt
+}
+
 // ---------------------------------------------------------------- M3: nghiệm thu (docs/42)
 
 enum AcceptanceType {

@@ -27,7 +27,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
-import { getContractOr404 } from '../contracts/contracts.controller.js';
+import { assertContractGate, getContractOr404 } from '../contracts/contracts.controller.js';
 import { assertVersionEditable, effectiveVersionAt, getVersionOr404, today } from '../contracts/versioning.js';
 import { formatQuantity, lineAmount, parseQuantity, roundingRuleOf, sumMoney } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
@@ -113,7 +113,8 @@ export class BoqController {
   /** BOQ theo phiên bản (`phienBanId`) hoặc theo ngày (`ngay`, lấy phiên bản hiệu lực tại ngày đó). */
   // M8-4: thầu phụ xem BOQ hợp đồng giao thầu của mình (đơn giá giao thầu vẫn bị che như với mọi người không có quyền — chờ 368
   // quyết có cho thầu phụ thấy đơn giá của chính họ trên phần mềm không); chủ đầu tư xem BOQ hợp đồng nhận thầu.
-  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU')
+  // M8-6: tư vấn giám sát xem khi dự án bật cờ; thầu phụ thấy đơn giá của chính hợp đồng mình khi dự án bật cờ (che theo hợp đồng).
+  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT')
   @Get('hop-dong/:id/boq')
   async list(
     @CurrentUser() me: UserContext,
@@ -123,6 +124,7 @@ export class BoqController {
   ) {
     const scoped = this.prisma.forUser(me);
     const contract = await getContractOr404(scoped, id);
+    assertContractGate(me, contract.projectId);
     const version = await this.resolveVersion(scoped, contract.id, versionId, ngay);
     if (!version) return { phienBan: null, dong: [], tong: '0' };
     const lines = await scoped.boqLine.findMany({

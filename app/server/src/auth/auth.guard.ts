@@ -9,8 +9,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { EXTERNAL_ALLOWED_KEY, externalMayCall, type ExternalRole } from '../access/external-access.js';
-import type { UserContext } from '../access/user-context.js';
+import { EXTERNAL_ALLOWED_KEY, externalMayCall, featureFlagsOf, isExternalRole, type ExternalRole } from '../access/external-access.js';
+import type { ExternalScope, UserContext } from '../access/user-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verifyToken } from './token.js';
 
@@ -45,7 +45,24 @@ export async function loadUserContext(prisma: PrismaService, userId: string): Pr
     grants: user.grants.map((g) => ({ projectId: g.projectId, permission: g.permission })),
     external: user.external,
     partnerId: user.partnerId,
+    ...(user.external ? { externalScope: await loadExternalScope(prisma, user.roles, user.partnerId) } : {}),
   };
+}
+
+/**
+ * M8-6 (docs/46 mục M8): cờ mở thêm của các dự án tài khoản ngoài được mời, và các hợp đồng giao thầu của chính thầu phụ.
+ * Nạp ở đây một lần để lớp lọc dòng và lớp che đơn giá đọc được mà không phải truy vấn lại.
+ */
+async function loadExternalScope(prisma: PrismaService, roles: { role: string; projectId: string | null }[], partnerId: string | null): Promise<ExternalScope> {
+  const invited = roles.filter((r): r is { role: string; projectId: string } => r.projectId !== null && isExternalRole(r.role));
+  const projectIds = [...new Set(invited.map((r) => r.projectId))];
+  if (!projectIds.length) return { features: {}, ownContracts: [] };
+  const settings = await prisma.externalAccessSetting.findMany({ where: { projectId: { in: projectIds } } });
+  const subProjects = [...new Set(invited.filter((r) => r.role === 'THAU_PHU').map((r) => r.projectId))];
+  const ownContracts = partnerId && subProjects.length
+    ? await prisma.contract.findMany({ where: { projectId: { in: subProjects }, direction: 'GIAO_THAU', partyBId: partnerId }, select: { id: true, projectId: true } })
+    : [];
+  return { features: Object.fromEntries(settings.map((s) => [s.projectId, featureFlagsOf(s)])), ownContracts };
 }
 
 @Injectable()

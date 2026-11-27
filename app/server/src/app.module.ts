@@ -57,6 +57,7 @@ import { NormsController } from './stock/norms.controller.js';
 import { StockVouchersController } from './stock/stock-vouchers.controller.js';
 import { WarehousesController } from './stock/warehouses.controller.js';
 import { SubcontractsController } from './subcontracts/subcontracts.controller.js';
+import { ExternalPortalController } from './external/external-portal.controller.js';
 import { UsersController } from './users/users.controller.js';
 import { WbsController } from './wbs/wbs.controller.js';
 
@@ -66,6 +67,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     HealthController,
     AuthController,
     UsersController,
+    ExternalPortalController,
     ProjectsController,
     OrgUnitsController,
     PartnersController,

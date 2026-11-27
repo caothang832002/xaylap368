@@ -43,9 +43,14 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET toi': '...MOI_TAI_KHOAN_NGOAI',
       'POST toi/doi-mat-khau': '...MOI_TAI_KHOAN_NGOAI',
       'GET du-an': '...MOI_TAI_KHOAN_NGOAI',
-      'GET du-an/:projectId/hop-dong': "'THAU_PHU', 'CHU_DAU_TU'",
-      'GET hop-dong/:id': "'THAU_PHU', 'CHU_DAU_TU'",
-      'GET hop-dong/:id/boq': "'THAU_PHU', 'CHU_DAU_TU'",
+      // M8-6: tư vấn giám sát vào được khi dự án bật cờ `tuVanGiamSatXemHopDong` (mặc định tắt).
+      'GET du-an/:projectId/hop-dong': "'THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",
+      'GET hop-dong/:id': "'THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",
+      'GET hop-dong/:id/boq': "'THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",
+      // M8-6: cổng của thầu phụ, mỗi đường dẫn một cờ theo dự án (mặc định tắt).
+      'GET hop-dong/:id/thau-phu/thanh-toan': "'THAU_PHU'",
+      'GET thau-phu/thanh-toan/:id': "'THAU_PHU'",
+      'GET hop-dong/:id/thau-phu/cap-ho': "'THAU_PHU'",
       'POST tep': '...BEN_GIAM_SAT',
       'GET tep': '...MOI_TAI_KHOAN_NGOAI',
       'GET tep/:id': '...MOI_TAI_KHOAN_NGOAI',
@@ -64,8 +69,9 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET du-an/:projectId/hoi-dap': '...BEN_GIAM_SAT',
       'GET hoi-dap/:id': '...BEN_GIAM_SAT',
       'POST hoi-dap/:id/tra-loi': '...BEN_GIAM_SAT',
-      'GET du-an/:projectId/ton-tai': '...BEN_GIAM_SAT',
-      'GET ton-tai/:id': '...BEN_GIAM_SAT',
+      // M8-6: thầu phụ vào được khi dự án bật cờ `thauPhuXemTonTai`, chỉ thấy tồn tại giao cho đối tác mình.
+      'GET du-an/:projectId/ton-tai': '...MOI_TAI_KHOAN_NGOAI',
+      'GET ton-tai/:id': '...MOI_TAI_KHOAN_NGOAI',
     });
   });
 

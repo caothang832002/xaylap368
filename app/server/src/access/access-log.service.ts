@@ -7,6 +7,7 @@ import { toAuditJson } from '../common/audit.js';
 import { zUuid } from '../common/validation.js';
 import type { AccessLogKind } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { externalFeatureOn } from './external-access.js';
 import { findSensitiveRoute, type ProjectSource, type SensitiveCategory } from './sensitive-routes.js';
 import { can, type UserContext } from './user-context.js';
 
@@ -104,6 +105,8 @@ export class AccessLogInterceptor implements NestInterceptor {
             // Đơn giá giao thầu bị che với người không có quyền (src/access/redaction.ts): ghi rõ lần này có thấy hay không.
             ...(rule.category === 'DON_GIA' && projectId ? { duocXemDonGiaGiaoThau: can(user, 'XEM_DON_GIA_GIAO_THAU', projectId) } : {}),
             ...(user.external ? { taiKhoanNgoai: true } : {}),
+            // M8-6: thầu phụ ở dự án đã bật cờ thì thấy đơn giá của chính hợp đồng mình — ghi rõ để tra được.
+            ...(rule.category === 'DON_GIA' && externalFeatureOn(user, projectId, 'thauPhuXemDonGia') ? { thauPhuXemDonGiaHopDongMinh: true } : {}),
           },
         });
         return body;

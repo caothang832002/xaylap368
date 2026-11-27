@@ -6,6 +6,7 @@
 // thì coi như đơn giá giao thầu và che, trừ khi người dùng được xem đơn giá giao thầu ở mọi dự án.
 
 import { Prisma } from '../generated/prisma/client.js';
+import { ownContractIdsWith } from './external-access.js';
 import { inProjectSet, projectsWith, type ProjectSet, type UserContext } from './user-context.js';
 
 /** Đối tượng có trường `marker` là dòng có đơn giá; các trường `fields` bị che với dòng giao thầu. */
@@ -17,17 +18,25 @@ export const HIDDEN_FLAG = 'daCheDonGia';
 export interface OutputContext {
   /** Dự án người dùng được xem đơn giá giao thầu. */
   subcontractPriceProjects: ProjectSet;
+  /**
+   * M8-6 (docs/46 mục M8): hợp đồng giao thầu của CHÍNH tài khoản thầu phụ, ở dự án đã bật cờ "thầu phụ thấy đơn giá của hợp
+   * đồng mình". Che theo TỪNG HỢP ĐỒNG: dòng phải mang đúng contractId của hợp đồng đó mới được mở; dòng không có contractId
+   * hoặc của hợp đồng khác trong cùng dự án vẫn bị che.
+   */
+  ownPriceContracts?: ReadonlySet<string>;
 }
 
 export function outputContextFor(ctx: UserContext | undefined): OutputContext {
   return {
     subcontractPriceProjects: ctx ? projectsWith(ctx, 'XEM_DON_GIA_GIAO_THAU') : new Set<string>(),
+    ownPriceContracts: new Set(ctx?.external ? ownContractIdsWith(ctx, 'thauPhuXemDonGia') : []),
   };
 }
 
 function shouldHidePrice(row: Record<string, unknown>, out: OutputContext): boolean {
   const isSubcontract = row.isSubcontract;
   if (isSubcontract === false) return false;
+  if (typeof row.contractId === 'string' && out.ownPriceContracts?.has(row.contractId)) return false;
   const projectId = typeof row.projectId === 'string' ? row.projectId : null;
   return !inProjectSet(out.subcontractPriceProjects, projectId);
 }
@@ -68,6 +77,7 @@ export function toOutput(value: unknown, out: OutputContext): unknown {
  * trong lịch sử nhập BOQ…). Hợp đồng giao thầu: chỉ khi có quyền xem đơn giá giao thầu ở dự án đó.
  * Dùng cho các số tổng không gắn với từng dòng, mà toOutput() không tự nhận ra.
  */
-export function canSeeContractPriceTotals(out: OutputContext, contract: { direction: string; projectId: string }): boolean {
+export function canSeeContractPriceTotals(out: OutputContext, contract: { direction: string; projectId: string; id?: string }): boolean {
+  if (contract.id && out.ownPriceContracts?.has(contract.id)) return true;
   return contract.direction !== 'GIAO_THAU' || inProjectSet(out.subcontractPriceProjects, contract.projectId);
 }

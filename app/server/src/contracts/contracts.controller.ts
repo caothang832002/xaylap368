@@ -1,7 +1,7 @@
 // CON-01: sổ hợp đồng (nhận thầu, giao thầu), loại giá theo phần, điều khoản.
 // Mọi truy vấn qua lớp lọc phạm vi dùng chung (IAM-01); mọi thay đổi có lưu vết (mục 4.10).
-import { ExternalAllowed } from '../access/external-access.js';
-import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { ExternalAllowed, externalGateOpen } from '../access/external-access.js';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
@@ -56,13 +56,23 @@ export async function getContractOr404(scoped: ScopedPrisma, id: string) {
   return contract;
 }
 
+/**
+ * M8-6 (docs/46 mục M8): tư vấn giám sát chỉ xem hợp đồng nhận thầu và BOQ khi dự án bật cờ `tuVanGiamSatXemHopDong`
+ * (mặc định tắt). Thầu phụ, chủ đầu tư mở sẵn từ M8-2, M8-4. Tài khoản trong công ty không qua cửa này.
+ */
+export function assertContractGate(me: UserContext, projectId: string): void {
+  if (!externalGateOpen(me, projectId, { THAU_PHU: null, CHU_DAU_TU: null, TU_VAN_GIAM_SAT: 'tuVanGiamSatXemHopDong' })) {
+    throw new ForbiddenException('Dự án chưa mở phần hợp đồng cho tài khoản của bạn.');
+  }
+}
+
 @Controller()
 export class ContractsController {
   constructor(private readonly prisma: PrismaService) {}
 
   // M8-2: thầu phụ chỉ thấy hợp đồng giao thầu của chính mình (lọc dòng ở lớp lọc phạm vi, src/access/external-access.ts).
   // M8-4: chủ đầu tư thấy hợp đồng nhận thầu (hợp đồng của chính họ với 368), không thấy hợp đồng giao thầu.
-  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU')
+  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT')
   @Get('du-an/:projectId/hop-dong')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
     const scoped = this.prisma.forUser(me);
@@ -70,6 +80,7 @@ export class ContractsController {
       ? await scoped.project.findUnique({ where: { id: projectId }, select: { id: true } })
       : null;
     if (!project) throw new NotFoundException('Không tìm thấy dự án.');
+    assertContractGate(me, projectId);
     return scoped.contract.findMany({
       where: { projectId },
       include: { partyA: { select: { id: true, name: true } }, partyB: { select: { id: true, name: true } } },
@@ -77,11 +88,11 @@ export class ContractsController {
     });
   }
 
-  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU')
+  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT')
   @Get('hop-dong/:id')
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
-    await getContractOr404(scoped, id);
+    assertContractGate(me, (await getContractOr404(scoped, id)).projectId);
     const contract = await scoped.contract.findUnique({
       where: { id },
       include: {

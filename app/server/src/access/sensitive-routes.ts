@@ -35,6 +35,10 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'hop-dong/:id/boq', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'contract' },
   { method: 'GET', path: 'thanh-toan/ky/:id/ban-in', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'paymentPeriod' },
   { method: 'GET', path: 'don-mua/:id', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'purchaseOrder' },
+  // M8-6: cổng của thầu phụ — kỳ thanh toán, vật tư cấp hộ của hợp đồng mình (có giá trị khi dự án bật cờ thấy đơn giá).
+  { method: 'GET', path: 'hop-dong/:id/thau-phu/thanh-toan', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'contract' },
+  { method: 'GET', path: 'thau-phu/thanh-toan/:id', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'paymentPeriod' },
+  { method: 'GET', path: 'hop-dong/:id/thau-phu/cap-ho', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'contract' },
   { method: 'GET', path: 'hop-dong/:id/cong-no', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'contract' },
   { method: 'GET', path: 'du-an/:projectId/cong-no', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'projectId' },
   { method: 'GET', path: 'cong-no', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'none' },

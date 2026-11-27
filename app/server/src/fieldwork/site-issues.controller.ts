@@ -4,7 +4,7 @@
 //   cấu hình (cau-hinh/hien-truong), không viết cứng.
 // - Ảnh: đính kèm qua API tệp, đối tượng "SiteIssue" (ảnh tồn tại) và "SiteIssueFix" (ảnh sau sửa), cùng mã tồn tại.
 // - Tồn tại chưa sửa đến gần hoặc quá hạn vào bảng nhắc hạn.
-import { ExternalAllowed, BEN_GIAM_SAT } from '../access/external-access.js';
+import { ExternalAllowed, externalGateOpen, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
@@ -46,17 +46,19 @@ type IssueRow = Awaited<ReturnType<typeof issueOr404>>;
 export class SiteIssuesController {
   constructor(private readonly prisma: PrismaService) {}
 
-  @ExternalAllowed(...BEN_GIAM_SAT)
+  // M8-6: thầu phụ xem tồn tại giao cho đối tác mình khi dự án bật cờ `thauPhuXemTonTai` (lọc dòng ở src/access/external-access.ts).
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
   @Get('du-an/:projectId/ton-tai')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
     await projectOr404(scoped, projectId);
+    if (!externalGateOpen(me, projectId, { TU_VAN_GIAM_SAT: null, CHU_DAU_TU: null, THAU_PHU: 'thauPhuXemTonTai' })) throw new ForbiddenException('Dự án chưa mở phần tồn tại hiện trường cho tài khoản của bạn.');
     const at = ngay ? parseInput(zDate, ngay) : today();
     const rows = await scoped.siteIssue.findMany({ where: { projectId, ...(STATUSES.includes(status as (typeof STATUSES)[number]) ? { status: status as (typeof STATUSES)[number] } : {}) }, orderBy: { seq: 'desc' }, take: 1000 });
     return rows.map((r) => ({ ...headerView(r), ...dueView(r.dueDate, r.status === 'MO', at) }));
   }
 
-  @ExternalAllowed(...BEN_GIAM_SAT)
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
   @Get('ton-tai/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
