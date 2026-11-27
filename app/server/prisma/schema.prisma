@@ -2637,3 +2637,28 @@ model WarrantyClaim {
   @@unique([warrantyId, seq])
   @@index([projectId, status])
 }
+
+// ---------------------------------------------------------------- M7-2: lớp gửi nhắc (docs/46 mục M7)
+
+/// Một lần nhắc đã gửi cho một người (thông báo trong ứng dụng). Mỗi người, mỗi mục, mỗi mốc chỉ MỘT dòng: khóa `key` = loại + mã
+/// mục + mốc, nên cùng một mốc không bao giờ gửi trùng.
+model ReminderNotification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  projectId String    @db.Uuid
+  key       String
+  kind      String
+  entityId  String
+  message   String
+  dueDate   DateTime  @db.Date
+  /// QUA_HAN hoặc MOC (kèm số ngày của mốc).
+  level     String
+  milestone Int?
+  /// Các kênh đã gửi (mặc định chỉ "UNG_DUNG"; email, Zalo thêm sau qua lớp Notifier).
+  channels  String[]
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@unique([userId, key])
+  @@index([userId, readAt])
+}

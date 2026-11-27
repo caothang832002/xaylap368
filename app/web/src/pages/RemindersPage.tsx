@@ -1,47 +1,142 @@
-// Màn hình 6.5: bảng nhắc hạn (bảo lãnh, chứng chỉ chỉ huy trưởng, nhật ký thi công chờ xác nhận) theo các mốc cấu hình.
+// Màn hình 6.5 và M7-2 (docs/46 mục M7): TRUNG TÂM NHẮC HẠN — bảo lãnh, chứng chỉ, bảo hiểm, kiểm định thiết bị, bảo hành, nhật ký
+// chờ xác nhận, tồn tại nghiệm thu, đề trình, hỏi đáp, tồn tại hiện trường, hạn thanh toán, hóa đơn chưa lập.
+// - Ô số liệu, lọc theo loại và dự án (máy chủ lọc), bấm từ dòng nhắc sang mục gốc.
+// - Thông báo mới: các lần nhắc phần mềm đã gửi cho mình trong ứng dụng (mỗi mục, mỗi mốc một lần), đánh dấu đã xem.
+// - Giao diện không tự tính: mức nhắc, số ngày còn lại, số đếm theo loại đều do máy chủ trả.
 // GD-2 (docs/60): dùng bộ thành phần chung — đầu trang, ô số liệu, bảng, ô trống.
 import { BellRing, CalendarClock, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { api } from '../api';
-import { Status, useLoad } from '../components/common';
-import { DataTable, Kpi, KpiRow, PageHeader, StatusBadge, type Column } from '../components/ui';
+import { ActionButton, Status, useLoad } from '../components/common';
+import { Card, DataTable, Kpi, KpiRow, PageHeader, SelectInput, StatusBadge, type Column } from '../components/ui';
 import { formatDate } from '../format';
+import { boardQuery, KIND_ORDER, kindLabel, kindOption, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
+import { href } from '../router';
 
-interface Item {
-  loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI' | 'BAO_HIEM' | 'KIEM_DINH' | 'BAO_HANH' | 'SUA_CHUA_BAO_HANH' | 'TON_TAI_NGHIEM_THU';
+interface ProjectOption {
   id: string;
-  moTa: string;
-  hetHan: string;
-  muc: { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
+  code: string;
+  name: string;
 }
 
-interface Board {
-  mocNgay: number[];
-  muc: Item[];
+function levelBadge(overdue: boolean) {
+  return overdue ? <StatusBadge tone="loi">Hết hạn</StatusBadge> : <StatusBadge tone="cho">Cảnh báo</StatusBadge>;
 }
 
-const KIND: Record<Item['loai'], string> = { BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', NHAT_KY: 'Nhật ký', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại', BAO_HIEM: 'Bảo hiểm', KIEM_DINH: 'Kiểm định thiết bị', BAO_HANH: 'Bảo hành', SUA_CHUA_BAO_HANH: 'Sửa chữa bảo hành', TON_TAI_NGHIEM_THU: 'Tồn tại nghiệm thu' }; // M10-1: ba loại cuối
+function openLink(loai: Item['loai'], id: string, duAnId: string | undefined, label: string) {
+  const path = sourcePath(loai, id, duAnId);
+  return path ? (
+    <a href={href(path)} aria-label={`Mở: ${label}`}>
+      Mở
+    </a>
+  ) : null;
+}
 
-const columns: Column<Item>[] = [
-  { key: 'muc', header: 'Mức', render: (m) => (m.muc.kind === 'QUA_HAN' ? <StatusBadge tone="loi">Hết hạn</StatusBadge> : <StatusBadge tone="cho">Cảnh báo</StatusBadge>) },
-  { key: 'loai', header: 'Loại', render: (m) => KIND[m.loai] },
-  { key: 'moTa', header: 'Nội dung', wide: true, render: (m) => m.moTa },
-  { key: 'hetHan', header: 'Hết hạn', render: (m) => `hết hạn ${formatDate(m.hetHan)}` },
-  { key: 'con', header: 'Còn lại', render: (m) => (m.muc.kind === 'QUA_HAN' ? `quá hạn ${-m.muc.daysLeft} ngày` : `còn ${m.muc.daysLeft} ngày, mốc ${m.muc.moc} ngày`) },
-];
+/** Thông báo chưa xem của người đang đăng nhập. Máy chủ chưa có API thông báo (bản cũ) thì không hiện khối này. */
+function NewNotifications({ projectName }: { projectName: (id: string | undefined) => string }) {
+  const inbox = useLoad(() => api.get<Inbox>('/thong-bao?chuaDoc=1'), []);
+  if (!inbox.data) return null;
+  const rows = inbox.data.muc;
+  const columns: Column<NotificationRow>[] = [
+    { key: 'muc', header: 'Mức', render: (n) => levelBadge(n.mucNhac === 'QUA_HAN') },
+    { key: 'loai', header: 'Loại', render: (n) => kindLabel(n.loai) },
+    { key: 'noiDung', header: 'Nội dung', wide: true, render: (n) => n.noiDung },
+    { key: 'duAn', header: 'Dự án', render: (n) => projectName(n.duAnId) },
+    { key: 'hetHan', header: 'Hạn', render: (n) => formatDate(n.hetHan) },
+    { key: 'gui', header: 'Nhắc ngày', render: (n) => formatDate(n.guiLuc) },
+    {
+      key: 'thaoTac',
+      header: 'Thao tác',
+      render: (n) => (
+        <>
+          {openLink(n.loai, n.doiTuongId, n.duAnId, n.noiDung)}{' '}
+          <ActionButton variant="chu" small action={() => api.post(`/thong-bao/${n.id}/da-doc`)} onDone={inbox.reload}>
+            Đã xem
+          </ActionButton>
+        </>
+      ),
+    },
+  ];
+  return (
+    <Card
+      title={`Thông báo mới (${inbox.data.chuaDoc})`}
+      actions={
+        rows.length > 0 ? (
+          <ActionButton variant="phu" small action={() => api.post('/thong-bao/da-doc-tat-ca')} onDone={inbox.reload}>
+            Đánh dấu đã xem tất cả
+          </ActionButton>
+        ) : undefined
+      }
+    >
+      <p className="ui-chu-phu">Mỗi mục chỉ được nhắc một lần cho mỗi mốc; sang mốc gần hơn hoặc khi quá hạn mới nhắc lại.</p>
+      <DataTable
+        caption="Thông báo nhắc hạn chưa xem"
+        columns={columns}
+        rows={rows}
+        rowKey={(n) => n.id}
+        rowTone={(n) => (n.mucNhac === 'QUA_HAN' ? 'loi' : undefined)}
+        empty={{ title: 'Không có thông báo mới.', hint: 'Khi một hạn sang mốc nhắc mới, thông báo sẽ hiện ở đây.' }}
+      />
+    </Card>
+  );
+}
 
 export function RemindersPage() {
-  const board = useLoad(() => api.get<Board>('/nhac-han'), []);
+  const [filters, setFilters] = useState({ loai: '', duAnId: '' });
+  const query = boardQuery(filters);
+  const board = useLoad(() => api.get<Board>(`/nhac-han${query}`), [query]);
+  // Bảng đếm theo loại của toàn bộ (không lọc) để ghi số bên cạnh tên loại ở ô lọc.
+  const all = useLoad(() => api.get<Board>('/nhac-han'), []);
+  const projects = useLoad(() => api.get<ProjectOption[]>('/du-an'), []);
+  const projectList = Array.isArray(projects.data) ? projects.data : [];
+  const projectName = (id: string | undefined) => {
+    const p = projectList.find((x) => x.id === id);
+    return p ? p.code : '';
+  };
+  const kinds = all.data?.cacLoai ?? KIND_ORDER;
+  const columns: Column<Item>[] = [
+    { key: 'muc', header: 'Mức', render: (m) => levelBadge(m.muc.kind === 'QUA_HAN') },
+    { key: 'loai', header: 'Loại', render: (m) => kindLabel(m.loai) },
+    { key: 'moTa', header: 'Nội dung', wide: true, render: (m) => m.moTa },
+    { key: 'duAn', header: 'Dự án', render: (m) => projectName(m.duAnId) },
+    { key: 'hetHan', header: 'Hết hạn', render: (m) => `hết hạn ${formatDate(m.hetHan)}` },
+    { key: 'con', header: 'Còn lại', render: (m) => remainingText(m.muc) },
+    { key: 'mo', header: 'Mở', render: (m) => openLink(m.loai, m.id, m.duAnId, m.moTa) },
+  ];
   return (
     <section>
       <PageHeader title="Nhắc hạn" />
+      <NewNotifications projectName={projectName} />
+      <Card>
+        <div className="ui-luoi-o">
+          <SelectInput label="Loại" value={filters.loai} onChange={(e) => setFilters({ ...filters, loai: e.target.value })}>
+            <option value="">Tất cả các loại</option>
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {kindOption(k, all.data?.tongHop?.theoLoai[k])}
+              </option>
+            ))}
+          </SelectInput>
+          <SelectInput label="Dự án" value={filters.duAnId} onChange={(e) => setFilters({ ...filters, duAnId: e.target.value })}>
+            <option value="">Tất cả dự án của tôi</option>
+            {projectList.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.code} – {p.name}
+              </option>
+            ))}
+          </SelectInput>
+        </div>
+      </Card>
       <Status state={board}>
         {(b) => {
-          const overdue = b.muc.filter((m) => m.muc.kind === 'QUA_HAN').length;
+          // Số quá hạn, sắp đến hạn lấy từ bảng đếm của máy chủ; máy chủ bản cũ không trả thì đếm số dòng đang hiện.
+          const overdue = b.tongHop?.quaHan ?? b.muc.filter((m) => m.muc.kind === 'QUA_HAN').length;
+          const soon = b.tongHop?.sapDenHan ?? b.muc.length - overdue;
           return (
             <>
               <KpiRow>
                 <Kpi label="Đã quá hạn" value={overdue} tone={overdue ? 'loi' : 'dat'} icon={<TriangleAlert />} />
-                <Kpi label="Sắp đến hạn" value={b.muc.length - overdue} tone={b.muc.length - overdue ? 'cho' : 'dat'} icon={<CalendarClock />} />
+                <Kpi label="Sắp đến hạn" value={soon} tone={soon ? 'cho' : 'dat'} icon={<CalendarClock />} />
                 <Kpi label="Mốc nhắc" value={`${b.mocNgay.join(', ')} ngày`} note="trước hạn" tone="tin" icon={<BellRing />} />
               </KpiRow>
               <p className="ui-chu-phu">Mốc nhắc: {b.mocNgay.join(', ')} ngày trước hạn.</p>
@@ -51,7 +146,7 @@ export function RemindersPage() {
                 rows={b.muc}
                 rowKey={(m) => `${m.loai}-${m.id}`}
                 rowTone={(m) => (m.muc.kind === 'QUA_HAN' ? 'loi' : undefined)}
-                empty={{ title: 'Không có hạn nào cần nhắc.', hint: 'Bảo lãnh, chứng chỉ và nhật ký chờ xác nhận sẽ hiện ở đây khi đến mốc nhắc.' }}
+                empty={{ title: 'Không có hạn nào cần nhắc.', hint: 'Bảo lãnh, chứng chỉ, bảo hiểm, kiểm định, bảo hành, nhật ký, đề trình, hạn thanh toán sẽ hiện ở đây khi đến mốc nhắc.' }}
               />
             </>
           );

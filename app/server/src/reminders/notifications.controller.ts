@@ -1,0 +1,64 @@
+// M7-2 (docs/46 mục M7): thông báo nhắc hạn trong ứng dụng của người đang đăng nhập.
+// - Mở hộp thông báo là phần mềm soát bảng nhắc hạn của người đó và ghi thông báo cho mục nào vừa sang mốc mới (không gửi trùng
+//   trong cùng mốc). Quản trị có thể cho gửi nhắc cho mọi người một lượt (để máy chủ gọi theo lịch hằng ngày).
+// - Mỗi người chỉ thấy, chỉ đánh dấu được thông báo của chính mình, và chỉ của dự án mình còn được xem.
+import { Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import { can, type UserContext } from '../access/user-context.js';
+import { CurrentUser } from '../auth/auth.guard.js';
+import { parseInput, zDate, zUuid } from '../common/validation.js';
+import { today } from '../contracts/versioning.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { ReminderNotificationService } from './notifier.js';
+import { daysBetween } from './reminders.js';
+
+const DispatchInput = z.object({ ngay: zDate.optional() });
+
+@Controller()
+export class NotificationsController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly service: ReminderNotificationService,
+  ) {}
+
+  /** Hộp thông báo: soát và ghi thông báo mới của mình, rồi trả 200 thông báo gần nhất (`?chuaDoc=1` chỉ lấy chưa xem). */
+  @Get('thong-bao')
+  async inbox(@CurrentUser() me: UserContext, @Query('chuaDoc') unreadOnly?: string) {
+    const at = today();
+    const moi = await this.service.dispatchFor(me, at);
+    const scoped = this.prisma.forUser(me);
+    const rows = await scoped.reminderNotification.findMany({ where: { userId: me.userId, ...(unreadOnly === '1' || unreadOnly === 'true' ? { readAt: null } : {}) }, orderBy: [{ createdAt: 'desc' }, { dueDate: 'asc' }], take: 200 });
+    const chuaDoc = await scoped.reminderNotification.count({ where: { userId: me.userId, readAt: null } });
+    return {
+      chuaDoc,
+      moi,
+      muc: rows.map((n) => ({
+        id: n.id, khoa: n.key, loai: n.kind, doiTuongId: n.entityId, duAnId: n.projectId, noiDung: n.message, hetHan: n.dueDate, mucNhac: n.level, moc: n.milestone,
+        soNgayConLai: daysBetween(at, n.dueDate), kenh: n.channels, guiLuc: n.createdAt, daDocLuc: n.readAt,
+      })),
+    };
+  }
+
+  @Post('thong-bao/da-doc-tat-ca')
+  async readAll(@CurrentUser() me: UserContext) {
+    const changed = await this.prisma.forUser(me).reminderNotification.updateMany({ where: { userId: me.userId, readAt: null }, data: { readAt: new Date() } });
+    return { daDanhDau: changed.count, chuaDoc: 0 };
+  }
+
+  @Post('thong-bao/:id/da-doc')
+  async read(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const row = zUuid.safeParse(id).success ? await scoped.reminderNotification.findFirst({ where: { id, userId: me.userId } }) : null;
+    if (!row) throw new NotFoundException('Không tìm thấy thông báo.');
+    if (!row.readAt) await scoped.reminderNotification.updateMany({ where: { id, userId: me.userId, readAt: null }, data: { readAt: new Date() } });
+    return { id, chuaDoc: await scoped.reminderNotification.count({ where: { userId: me.userId, readAt: null } }) };
+  }
+
+  /** Gửi nhắc cho mọi tài khoản đang hoạt động (quản trị; để gọi theo lịch hằng ngày). Chạy lại trong cùng mốc không gửi trùng. */
+  @Post('nhac-han/gui-nhac')
+  async dispatchAll(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    if (!can(me, 'NGUOI_DUNG_QUAN_LY', null)) throw new ForbiddenException('Chỉ quản trị cho gửi nhắc hạn cho mọi người được.');
+    const { ngay } = parseInput(DispatchInput, body ?? {});
+    return this.service.dispatchAll(ngay ?? today());
+  }
+}

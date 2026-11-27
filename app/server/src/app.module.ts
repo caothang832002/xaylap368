@@ -47,6 +47,9 @@ import { SupplierInvoicesController } from './purchasing/supplier-invoices.contr
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
+import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminders/notifier.js';
+import { NotificationsController } from './reminders/notifications.controller.js';
+import { ReminderCenterService } from './reminders/reminder-center.service.js';
 import { RemindersController } from './reminders/reminders.controller.js';
 import { NormsController } from './stock/norms.controller.js';
 import { StockVouchersController } from './stock/stock-vouchers.controller.js';
@@ -107,10 +110,16 @@ import { WbsController } from './wbs/wbs.controller.js';
     InsuranceController,
     EquipmentController,
     WarrantyController,
+    NotificationsController,
   ],
   providers: [
     InitialAdminBootstrap,
     LegalRulesService,
+    ReminderCenterService,
+    InAppNotifier,
+    // M7-2 (docs/46 mục M7): các kênh gửi nhắc. Mặc định CHỈ ghi trong ứng dụng, không gọi dịch vụ ngoài; thêm email, Zalo sau thì thêm vào đây.
+    { provide: NOTIFIERS, useFactory: (inApp: InAppNotifier) => [inApp], inject: [InAppNotifier] },
+    ReminderNotificationService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },

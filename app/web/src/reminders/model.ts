@@ -1,0 +1,87 @@
+// M7-2 (docs/46 mục M7): trung tâm nhắc hạn — kiểu dữ liệu, tên loại, đường dẫn sang mục gốc, tham số lọc.
+// Giao diện không tự tính hạn hay mốc: mức nhắc, số ngày, bảng đếm theo loại đều do máy chủ trả.
+export type ReminderKind =
+  | 'BAO_LANH' | 'CHUNG_CHI' | 'BAO_HIEM' | 'KIEM_DINH' | 'BAO_HANH' | 'SUA_CHUA_BAO_HANH' | 'NHAT_KY' | 'TON_TAI_NGHIEM_THU' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI' | 'THANH_TOAN' | 'HOA_DON';
+
+export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
+
+export interface Item {
+  loai: ReminderKind;
+  id: string;
+  duAnId?: string;
+  moTa: string;
+  hetHan: string;
+  khoa?: string;
+  muc: Level;
+}
+
+export interface Board {
+  mocNgay: number[];
+  cacLoai?: ReminderKind[];
+  tongHop?: { tong: number; quaHan: number; sapDenHan: number; theoLoai: Partial<Record<ReminderKind, { quaHan: number; sapDenHan: number }>> };
+  muc: Item[];
+}
+
+export interface NotificationRow {
+  id: string;
+  loai: ReminderKind;
+  doiTuongId: string;
+  duAnId: string;
+  noiDung: string;
+  hetHan: string;
+  mucNhac: 'QUA_HAN' | 'MOC';
+  moc: number | null;
+  soNgayConLai: number;
+  guiLuc: string;
+  daDocLuc: string | null;
+}
+
+export interface Inbox {
+  chuaDoc: number;
+  muc: NotificationRow[];
+}
+
+export const KIND_LABELS: Record<ReminderKind, string> = {
+  BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', BAO_HIEM: 'Bảo hiểm', KIEM_DINH: 'Kiểm định thiết bị', BAO_HANH: 'Bảo hành', SUA_CHUA_BAO_HANH: 'Sửa chữa bảo hành',
+  NHAT_KY: 'Nhật ký', TON_TAI_NGHIEM_THU: 'Tồn tại nghiệm thu', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn',
+};
+export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
+
+/** Thứ tự loại ở ô lọc khi máy chủ (bản cũ) không trả `cacLoai`. */
+export const KIND_ORDER = Object.keys(KIND_LABELS) as ReminderKind[];
+
+/**
+ * Đường dẫn sang mục gốc của một dòng nhắc (để bấm từ trung tâm nhắc hạn sang đúng phiếu). Loại chưa có màn hình riêng (bảo hiểm,
+ * kiểm định, bảo hành — việc M7-3) hoặc dòng thiếu mã dự án thì trả null.
+ */
+export function sourcePath(loai: ReminderKind, id: string, duAnId?: string): string | null {
+  if (loai === 'BAO_LANH') return 'bao-lanh';
+  if (loai === 'NHAT_KY') return `nhat-ky/${id}`;
+  if (loai === 'TON_TAI_NGHIEM_THU') return `nghiem-thu/${id}`;
+  if (!duAnId) return null;
+  if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
+  if (loai === 'DE_TRINH') return `du-an/${duAnId}/hien-truong/de-trinh/${id}`;
+  if (loai === 'HOI_DAP') return `du-an/${duAnId}/hien-truong/hoi-dap/${id}`;
+  if (loai === 'TON_TAI') return `du-an/${duAnId}/hien-truong/ton-tai/${id}`;
+  if (loai === 'THANH_TOAN') return `du-an/${duAnId}/dong-tien/cong-no`;
+  if (loai === 'HOA_DON') return `du-an/${duAnId}/dong-tien/hoa-don`;
+  return null;
+}
+
+/** Tham số lọc gửi máy chủ (máy chủ lọc, giao diện không tự lọc). */
+export function boardQuery(filters: { loai: string; duAnId: string }): string {
+  const params = [filters.loai ? `loai=${encodeURIComponent(filters.loai)}` : '', filters.duAnId ? `duAnId=${encodeURIComponent(filters.duAnId)}` : ''].filter(Boolean);
+  return params.length ? `?${params.join('&')}` : '';
+}
+
+/** Câu "còn lại" của một dòng nhắc, theo số ngày máy chủ trả. */
+export function remainingText(muc: Level): string {
+  return muc.kind === 'QUA_HAN' ? `quá hạn ${-muc.daysLeft} ngày` : `còn ${muc.daysLeft} ngày, mốc ${muc.moc} ngày`;
+}
+
+/** Tên loại kèm số mục ở ô lọc, ví dụ "Bảo hiểm (1 quá hạn, 2 sắp đến hạn)". Loại không có mục nào thì chỉ có tên. */
+export function kindOption(kind: ReminderKind, counts: { quaHan: number; sapDenHan: number } | undefined): string {
+  if (!counts || counts.quaHan + counts.sapDenHan === 0) return kindLabel(kind);
+  const parts = [counts.quaHan ? `${counts.quaHan} quá hạn` : '', counts.sapDenHan ? `${counts.sapDenHan} sắp đến hạn` : ''].filter(Boolean);
+  return `${kindLabel(kind)} (${parts.join(', ')})`;
+}

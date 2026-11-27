@@ -68,11 +68,27 @@ const hsDrawings = [
   { ...hsDrawing, id: 'bv3', soHieu: 'TN-01', ten: 'Thoát nước mặt cầu (giả lập)', boMon: 'Thoát nước', hangMucId: null, soPhienBan: 1, banHienHanh: null, soBanChoDuyet: 1 },
 ];
 const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
-const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2, muc: [
-  { loai: 'BAO_LANH', id: 'b1', moTa: 'Bảo lãnh thực hiện hợp đồng HĐ-GL-01 (ngân hàng giả lập)', hetHan: '2026-12-06', muc: { kind: 'MOC', moc: 15, daysLeft: 9 } },
-  { loai: 'CHUNG_CHI', id: 'c1', moTa: 'Chứng chỉ hành nghề của chỉ huy trưởng giả lập', hetHan: '2026-11-20', muc: { kind: 'QUA_HAN', daysLeft: -7 } },
-  { loai: 'NHAT_KY', id: 'n1', moTa: 'Nhật ký ngày 24/11 chờ xác nhận', hetHan: '2026-11-26', muc: { kind: 'QUA_HAN', daysLeft: -1 } },
+// M7-2: trung tâm nhắc hạn — đủ các loại, có bảng đếm theo loại và thông báo mới (mọi tên, số đều là giả).
+const rm = (loai, id, moTa, hetHan, muc, duAnId = 'p1') => ({ loai, id, duAnId, moTa, hetHan, khoa: `${loai}:${id}`, muc });
+const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2,
+  cacLoai: ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON'],
+  tongHop: { tong: 8, quaHan: 4, sapDenHan: 4, theoLoai: { BAO_LANH: { quaHan: 0, sapDenHan: 1 }, CHUNG_CHI: { quaHan: 1, sapDenHan: 0 }, NHAT_KY: { quaHan: 1, sapDenHan: 0 }, BAO_HIEM: { quaHan: 0, sapDenHan: 1 }, KIEM_DINH: { quaHan: 1, sapDenHan: 0 }, BAO_HANH: { quaHan: 1, sapDenHan: 0 }, DE_TRINH: { quaHan: 0, sapDenHan: 1 }, THANH_TOAN: { quaHan: 0, sapDenHan: 1 } } },
+  muc: [
+    rm('BAO_HANH', 'w1', 'Hết thời hạn bảo hành Đường dẫn phía Bắc (hợp đồng HĐ-GL-00) nhưng chưa có xác nhận hoàn thành bảo hành — chưa đủ điều kiện hoàn trả tiền giữ lại, giải tỏa bảo lãnh bảo hành', '2026-11-15', { kind: 'QUA_HAN', daysLeft: -12 }, 'p2'),
+    rm('CHUNG_CHI', 'c1', 'Chứng chỉ hành nghề của chỉ huy trưởng giả lập', '2026-11-20', { kind: 'QUA_HAN', daysLeft: -7 }),
+    rm('KIEM_DINH', 'kd1', 'Kiểm định an toàn thiết bị nâng của thiết bị CT-01 – Cần trục bánh xích 50 tấn (giả lập) — đã hết hạn, thiết bị không đủ điều kiện sử dụng', '2026-11-23', { kind: 'QUA_HAN', daysLeft: -4 }),
+    rm('NHAT_KY', 'n1', 'Nhật ký thi công ngày 24/11/2026 chưa được xác nhận', '2026-11-26', { kind: 'QUA_HAN', daysLeft: -1 }),
+    rm('DE_TRINH', 'dt1', 'Đề trình DT-0001 (vòng 2) chờ Tư vấn giám sát giả lập trả lời: Biện pháp thi công thân trụ T2', '2026-11-28', { kind: 'MOC', moc: 2, daysLeft: 1 }),
+    rm('BAO_LANH', 'b1', 'Bảo lãnh thực hiện hợp đồng số BL-GL-01 (Ngân hàng giả lập)', '2026-12-06', { kind: 'MOC', moc: 15, daysLeft: 9 }),
+    rm('BAO_HIEM', 'bh1', 'Bảo hiểm công trình trong thời gian xây dựng số BH-GL-001 (Bảo hiểm Giả lập Omega) — bên mua: Ban quản lý dự án giả lập', '2026-12-20', { kind: 'MOC', moc: 30, daysLeft: 23 }),
+    rm('THANH_TOAN', 'k1', 'Còn phải thu 1.250.000.000 đồng — hợp đồng HĐ-GL-01, kỳ 2', '2026-12-24', { kind: 'MOC', moc: 30, daysLeft: 27 }),
+  ] };
+const tb = (id, loai, doiTuongId, noiDung, hetHan, mucNhac, moc, duAnId = 'p1') => ({ id, khoa: `${loai}:${doiTuongId}`, loai, doiTuongId, duAnId, noiDung, hetHan, mucNhac, moc, soNgayConLai: 0, kenh: ['UNG_DUNG'], guiLuc: '2026-11-27T01:00:00.000Z', daDocLuc: null });
+const notifications = { chuaDoc: 2, moi: 2, muc: [
+  tb('tb1', 'KIEM_DINH', 'kd1', 'Kiểm định an toàn thiết bị nâng của thiết bị CT-01 – Cần trục bánh xích 50 tấn (giả lập) — đã hết hạn, thiết bị không đủ điều kiện sử dụng', '2026-11-23', 'QUA_HAN', null),
+  tb('tb2', 'DE_TRINH', 'dt1', 'Đề trình DT-0001 (vòng 2) chờ Tư vấn giám sát giả lập trả lời: Biện pháp thi công thân trụ T2', '2026-11-28', 'MOC', 2),
 ] };
+
 
 const contracts = [
   { id: 'c1', number: 'HĐ-GL-01', direction: 'NHAN_THAU', signedDate: '2026-08-01', value: '100000000000', regimeStatus: 'DA_XAC_NHAN', partyA: { name: 'Ban quản lý dự án giả lập' }, partyB: { name: 'Liên danh Xây lắp 368 — Công ty giả lập B' } },
@@ -445,6 +461,7 @@ async function mockApi(page) {
     if (url.pathname === '/api/toi') return json(me);
     if (url.pathname === '/api/du-an') return json(projects);
     if (url.pathname === '/api/nhac-han') return json(reminders);
+    if (url.pathname === '/api/thong-bao') return json(notifications);
     if (url.pathname === '/api/tong-quan') return json(overviewData);
     if (url.pathname === '/api/du-an/p1') return json({ ...projects[0], investmentDecisionDate: '2026-03-01', pmu: { name: 'Ban quản lý dự án giả lập' }, supervisor: { name: 'Tư vấn giám sát giả lập' }, bidPackages: [{ id: 'g1', code: 'XL-02', name: 'Xây lắp cầu chính và đường dẫn (giả lập)', hsmtIssuedDate: '2026-05-10', bidClosingDate: '2026-06-15' }] });
     if (url.pathname === '/api/du-an/p1/hop-dong') return json(contracts);
