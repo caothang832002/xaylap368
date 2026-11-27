@@ -23,7 +23,7 @@ import { goTo } from './CreateForms';
 type MeInfo = Me & { id?: string };
 
 /** Quyền và "có phải người lập không" của người đang xem ở dự án này. Chưa tải được thì cứ hiện nút; máy chủ sẽ từ chối. */
-function useAccess(projectId: string) {
+export function useAccess(projectId: string) {
   const me = useLoad(() => api.get<MeInfo>('/toi'), []);
   return {
     can: (permission: string) => (me.data ? canDo(me.data, permission, projectId) : true),
@@ -130,12 +130,12 @@ function History({ rows }: { rows: HistoryRow[] }) {
   );
 }
 
-function useWbsOptions(projectId: string) {
+export function useWbsOptions(projectId: string) {
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]), [projectId]);
   return flattenWbs(wbs.data ?? []);
 }
 
-function WbsSelect({ label, value, onChange, nodes }: { label: string; value: string; onChange: (id: string) => void; nodes: { id: string; label: string }[] }) {
+export function WbsSelect({ label, value, onChange, nodes }: { label: string; value: string; onChange: (id: string) => void; nodes: { id: string; label: string }[] }) {
   return (
     <SelectInput label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Không ghi hạng mục</option>
@@ -149,7 +149,7 @@ function WbsSelect({ label, value, onChange, nodes }: { label: string; value: st
   );
 }
 
-const options = (labels: Record<string, string>) =>
+export const options = (labels: Record<string, string>) =>
   Object.entries(labels).map(([code, text]) => (
     <option key={code} value={code}>
       {text}
@@ -157,7 +157,7 @@ const options = (labels: Record<string, string>) =>
   ));
 
 /** Ô nhập lý do rồi gửi (hủy, trả lại): không dùng hộp thoại của trình duyệt để dùng được trên điện thoại. */
-function ReasonAction({ label, button, variant = 'phu', send, onDone }: { label: string; button: string; variant?: 'phu' | 'nguy-hiem'; send: (body: { lyDo: string }) => Promise<unknown>; onDone: () => void }) {
+export function ReasonAction({ label, button, variant = 'phu', send, onDone }: { label: string; button: string; variant?: 'phu' | 'nguy-hiem'; send: (body: { lyDo: string }) => Promise<unknown>; onDone: () => void }) {
   const [text, setText] = useState('');
   return (
     <div className="ui-thanh">
