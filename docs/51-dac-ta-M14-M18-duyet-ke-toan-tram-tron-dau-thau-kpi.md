@@ -1,0 +1,315 @@
+# Đặc tả M14–M18 — Luồng duyệt theo hạn mức, kết nối kế toán, trạm trộn và chấm chuyến, đấu thầu và hồ sơ năng lực, bộ chỉ tiêu KPI
+
+Bản 0.1 — 27/11/2026 (luồng B soạn, việc DS-4). Nguồn: ma trận yêu cầu v1.3 (`Ma_tran_yeu_cau_Xay_lap_368_v1.3.xlsx` trên Drive): IAM-02 (ủy quyền và hạn mức), FIN-01 (xuất chứng từ sang kế toán), FIN-03 (khóa kỳ quản trị và đối chiếu), INT-01, INT-03 (kết nối bên ngoài, theo dõi giao tiếp), MIX-01, MIX-02 (cấp phối, mẻ trộn, vé giao, phiếu cân), EQP-04 (chấm chuyến xe vận chuyển), BID-01–04 (cơ hội, giá dự thầu có phiên bản, nộp thầu và bàn giao, kho hồ sơ năng lực), GOV-04 (KPI lấy số liệu từ phần mềm); `docs/20` mục "Làm dạng cấu hình, chờ tài liệu 368" (QC-02 luồng duyệt và hạn mức, QC-06 kết nối kế toán); bổ sung 27/11: kho đơn giá và năng suất thực tế (DS-7) để tham khảo khi lập giá dự thầu. Chỉ học chức năng của phần mềm khác, không chép giao diện hay câu chữ.
+
+Năm phân hệ độc lập nhau, viết chung một tệp vì cùng một việc DS. Mỗi phân hệ có mục tiêu – phạm vi – dữ liệu – quy tắc – quyền – màn hình – kiểm thử riêng; mục 6–9 ở cuối là chung.
+
+Quy ước chung (như `docs/40` mục 4.2): tiền `BigInt` đồng, khối lượng `Decimal(20,4)`, tỷ lệ phần vạn; mọi bảng thuộc dự án đi qua lớp lọc phạm vi dự án; mọi thay đổi ghi `AuditLog`; cấu hình riêng của 368 để trong `AppSetting` hoặc bảng cấu hình, có giá trị mặc định do phiên tự động đặt và **ghi rõ "chưa phải quy chế của 368"** trên màn hình cấu hình.
+
+---
+
+## M14 — Luồng duyệt theo hạn mức và ủy quyền (IAM-02, QC-02)
+
+### M14.1 Mục tiêu
+Một **bộ luồng duyệt dùng chung** cho mọi loại chứng từ cần duyệt: chọn đúng cấp duyệt theo loại chứng từ, số tiền, tỷ lệ so với giá hợp đồng và điều kiện khác; có bảng hạn mức có phiên bản và ngày hiệu lực; có ủy quyền khi vắng mặt có thời hạn; tách người lập – người duyệt – người phát lệnh chi. Thay các cấu hình hạn mức rời rạc đang có (đơn mua M9-3 `cau-hinh/mua-hang`, thay đổi hợp đồng M11 mục 4.2, dự toán nội bộ M12 mục 4.7) bằng một chỗ, **không đổi hành vi hiện tại** khi chưa có quy chế của 368.
+
+### M14.2 Phạm vi
+- Có: loại chứng từ đăng ký trong mã; bảng hạn mức có phiên bản (lập, duyệt bảng, hiệu lực từ ngày); điều kiện theo số tiền, theo tỷ lệ so với giá hợp đồng hiệu lực, theo số ngày (gia hạn), theo nguồn vốn của dự án, theo đơn vị; nhiều cấp tuần tự; mỗi cấp một hoặc nhiều vai trò, cần một người hoặc tất cả; phiên duyệt của từng chứng từ chụp lại bảng hạn mức đã dùng; ủy quyền có thời hạn và trần số tiền; hộp "Chờ tôi duyệt" chung; nhắc bước chờ quá hạn.
+- Không có: người dùng tự vẽ luồng tùy ý (rẽ nhánh, song song phức tạp) — chỉ cấp tuần tự; ký số (PL-16 làm riêng); tự duyệt khi quá hạn (không bao giờ).
+
+### M14.3 Dữ liệu
+- **Loại chứng từ** (hằng trong mã, không phải bảng): `DE_XUAT_VAT_TU`, `DON_MUA`, `HOA_DON_NCC_TRA`, `KY_THANH_TOAN`, `THAY_DOI_HOP_DONG`, `DU_TOAN_NOI_BO`, `BASELINE_TIEN_DO`, `LENH_SUA_CHUA_MAY` (M13), `HOP_DONG_THUE_MAY` (M13), `GIA_DU_THAU` (M17), `QUYET_DINH_DU_THAU` (M17), `DE_NGHI_CHI` (dành sẵn cho lệnh chi khi có), `KHAC`. Mỗi loại khai trong mã: hàm lấy số tiền, dự án, hợp đồng, người lập của chứng từ.
+- **Bảng hạn mức** (`ApprovalPolicy`): loại chứng từ, phiên bản, hiệu lực từ ngày, trạng thái (`NHAP`, `CHO_DUYET`, `HIEU_LUC`, `HET_HIEU_LUC`), người lập, người duyệt bảng, căn cứ (số quyết định, quy chế của 368 — tùy chọn, tệp).
+- **Bậc** (`ApprovalPolicyTier`): bảng hạn mức, thứ tự, điều kiện (một hoặc nhiều, kết hợp "hoặc"): số tiền từ – đến (đồng, sau thuế hay trước thuế theo khai báo của loại chứng từ), tỷ lệ so với giá hợp đồng vượt (phần vạn), số ngày vượt, nguồn vốn thuộc, đơn vị thuộc; và **danh sách cấp phải duyệt** khi điều kiện đúng.
+- **Cấp** (`ApprovalPolicyLevel`): bậc, thứ tự cấp, vai trò được duyệt (một hoặc nhiều `Role`), phạm vi vai trò (`THEO_DU_AN` — người có vai trò đó **ở dự án của chứng từ**; `TOAN_CONG_TY`), cách (`MOT_NGUOI`, `TAT_CA`), số giờ chờ trước khi nhắc (mặc định 24).
+- **Phiên duyệt** (`ApprovalRequest`): loại chứng từ, mã chứng từ, lần trình (`round`), dự án, số tiền và các giá trị điều kiện **chụp lúc trình**, bảng hạn mức và bậc đã chọn, trạng thái (`DANG_DUYET`, `DA_DUYET`, `TRA_LAI`, `HUY`). **Bước** (`ApprovalStep`): phiên, cấp, quyết định (`DUYET`, `TRA_LAI`), người, **duyệt thay cho** (người ủy quyền, nếu có) và mã ủy quyền, thời điểm, ý kiến. Không sửa, không xóa.
+- **Ủy quyền** (`ApprovalDelegation`): người ủy quyền, người được ủy quyền, loại chứng từ (danh sách hoặc tất cả), dự án (danh sách hoặc tất cả), trần số tiền mỗi chứng từ (tùy chọn), từ thời điểm – đến thời điểm, lý do, văn bản (tùy chọn), trạng thái (`HIEU_LUC`, `THU_HOI`, `HET_HAN`), người lập, thời điểm thu hồi.
+
+### M14.4 Quy tắc
+- **Chọn bậc**: lấy bảng hạn mức `HIEU_LUC` của loại chứng từ có hiệu lực ≤ ngày trình, muộn nhất (cùng cách chọn phiên bản hiệu lực như `effectiveVersionAt` của M1); xét các bậc theo thứ tự, lấy **bậc đầu tiên** có điều kiện đúng; bậc cuối luôn là "mọi trường hợp còn lại". Tỷ lệ so với giá hợp đồng tính theo giá phiên bản hợp đồng hiệu lực tại ngày trình. Giá trị điều kiện chụp lúc trình; trả lại rồi sửa và trình lại thì chọn lại bậc.
+- **Tách nhiệm vụ** (luôn bật, không cấu hình tắt được): người lập và người trình không duyệt chứng từ của mình **dù có vai trò duyệt**; một người không duyệt hai cấp của cùng phiên; người được ủy quyền không duyệt chứng từ do chính mình lập; với `DE_NGHI_CHI`: người duyệt không phải người ghi chi.
+- **Ủy quyền**: chỉ ủy quyền phần quyền duyệt mình đang có; người được ủy quyền **không ủy quyền tiếp**; trần số tiền vượt thì không dùng được ủy quyền cho chứng từ đó; bước duyệt ghi rõ "duyệt thay cho …"; hết hạn hoặc thu hồi có hiệu lực ngay ở lần duyệt tiếp theo. Liên quan đề xuất PL-49 (ủy quyền ký, đại diện doanh nghiệp) — ủy quyền ở đây là **ủy quyền duyệt nội bộ trong phần mềm**, không thay giấy ủy quyền pháp lý; màn hình ghi rõ.
+- **Bảng hạn mức**: quản trị lập, người có `HAN_MUC_DUYET` (ban giám đốc) duyệt bảng — người lập bảng không tự duyệt. Bảng đã hiệu lực không sửa; đổi = phiên bản mới. Phiên duyệt đang dở giữ bảng cũ đã chụp.
+- **Mặc định giữ hành vi hiện tại** (do phiên tự động đặt, chưa phải quy chế của 368): `DON_MUA` — đến 500.000.000 đồng giám đốc dự án, trên thì ban giám đốc (như M9-3); `THAY_DOI_HOP_DONG` — cấp 1 giám đốc dự án, thêm cấp 2 ban giám đốc khi vượt 5% giá hợp đồng hoặc 2.000.000.000 đồng hoặc gia hạn trên 30 ngày (như M11 mục 4.2); `DE_XUAT_VAT_TU` — giám đốc dự án (M9-3); `HOA_DON_NCC_TRA` — người có `HOA_DON_NCC_DUYET_TRA` hiện nay (kế toán trưởng); `KY_THANH_TOAN` — giám đốc dự án (M4-2); `DU_TOAN_NOI_BO`, `BASELINE_TIEN_DO` — giám đốc dự án (M12); các loại mới — giám đốc dự án một cấp. Quyền thao tác hiện có (`THANH_TOAN_DUYET`, `DON_MUA_LAP`…) vẫn giữ để biết ai được làm việc gì; bộ luồng duyệt quyết định **ai được duyệt chứng từ cụ thể này**.
+- **Nối các phân hệ**: mỗi phân hệ khi trình gọi `approvals.submit(loai, id)`, khi duyệt gọi `approvals.decide(...)`; phân hệ chỉ đổi trạng thái chứng từ của mình khi phiên duyệt `DA_DUYET` hoặc `TRA_LAI`. Bảng bước duyệt riêng đang có (ví dụ `ContractChangeApproval` của M11 nếu đã làm) chuyển sang đọc từ `ApprovalStep`; giữ dữ liệu cũ bằng migration chép sang.
+- **Nhắc**: bước chờ quá số giờ của cấp → trung tâm nhắc hạn loại mới `CHO_DUYET` cho những người duyệt được (kể cả người được ủy quyền). Không tự chuyển cấp, không tự duyệt.
+- **Truy vết** (IAM-03): xem được bảng hạn mức nào, bậc nào, ủy quyền nào đã áp cho một chứng từ tại ngày trình.
+
+### M14.5 Quyền
+| Quyền | Việc | Vai trò mặc định |
+|---|---|---|
+| `HAN_MUC_CAU_HINH` | Lập, sửa bảng hạn mức nháp, trình duyệt bảng | Quản trị |
+| `HAN_MUC_DUYET` | Duyệt bảng hạn mức (người lập không tự duyệt) | Ban giám đốc |
+| `UY_QUYEN_LAP` | Lập, thu hồi ủy quyền của chính mình | Mọi vai trò có quyền duyệt |
+| `UY_QUYEN_QUAN_LY` | Lập hộ, thu hồi ủy quyền của người khác (có văn bản) | Quản trị, Ban giám đốc |
+
+### M14.6 Màn hình
+1. **Chờ tôi duyệt** — mục menu mới (nhóm chung, có số trên biểu tượng; trên điện thoại ở phần "Thêm" và một ô trên trang chủ): danh sách mọi chứng từ đang chờ đúng tôi (hoặc người tôi được ủy quyền thay), lọc theo loại, dự án; mỗi dòng: loại, số, dự án, số tiền (theo quyền xem của phân hệ gốc — máy chủ che như phân hệ gốc), người trình, chờ bao lâu, cấp mấy/mấy; bấm mở trang chứng từ gốc để duyệt (phân hệ gốc giữ nút duyệt; bộ chung chỉ hiện khung "Luồng duyệt" dùng chung: các cấp, ai đã duyệt, thay cho ai, đang chờ ai).
+2. **Cấu hình hạn mức** (quản trị): theo loại chứng từ, các phiên bản, bậc và cấp dạng bảng; xem trước "với chứng từ X đồng, dự án Y thì cần ai duyệt"; trình duyệt bảng; ghi chú "mặc định do phần mềm đặt, chưa phải quy chế của 368".
+3. **Ủy quyền**: ủy quyền của tôi (lập, thu hồi), ủy quyền tôi đang nhận; quản trị xem tất cả.
+4. Khung "Luồng duyệt" là thành phần dùng chung đặt vào trang chi tiết của đơn mua, kỳ thanh toán, thay đổi hợp đồng, dự toán… (thay khung riêng từng nơi).
+
+### M14.7 Kiểm thử bắt buộc
+1. Đúng ngưỡng: chứng từ bằng đúng hạn mức bậc 1 vào bậc 1, hơn 1 đồng vào bậc 2; bảng có phiên bản mới hiệu lực từ ngày D thì chứng từ trình trước D dùng bảng cũ.
+2. Người lập có vai trò duyệt vẫn không duyệt được; một người không duyệt hai cấp; người được ủy quyền không duyệt chứng từ mình lập.
+3. Ủy quyền: trong hạn dùng được và ghi "duyệt thay cho"; quá trần, hết hạn, thu hồi thì không dùng được ở lần gọi tiếp theo; không ủy quyền tiếp được.
+4. Sau khi chuyển các luồng đang có sang bộ chung với bảng mặc định, **toàn bộ bài kiểm thử cũ** của M4, M9-3, M9-4, M11, M12 về duyệt vẫn đạt (không đổi hành vi).
+5. Bảng hạn mức: người lập bảng không tự duyệt; bảng đã hiệu lực không sửa; phiên đang dở giữ bảng đã chụp.
+6. Cấp `TAT_CA` cần đủ mọi người có vai trò ở dự án; cấp `THEO_DU_AN` không nhận người cùng vai trò ở dự án khác.
+7. Bước chờ quá số giờ vào nhắc `CHO_DUYET` đúng người, không nhắc trùng trong cùng mốc.
+
+---
+
+## M15 — Kết nối phần mềm kế toán (FIN-01, FIN-03, INT-01, INT-03, QC-06)
+
+### M15.1 Mục tiêu
+Phần mềm kế toán đang dùng của 368 là **sổ chính thức**; phần mềm này **không hạch toán, không kết chuyển**. Phần mềm giữ bảng ánh xạ (đối tượng, công trình, khoản mục, vật tư, kho → mã bên kế toán) và **xuất chứng từ** sang kế toán đúng một lần, nhận lại mã hạch toán bên kế toán, có hàng đợi lỗi để sửa; khóa kỳ quản trị và đối chiếu công nợ với số liệu xuất từ kế toán.
+
+### M15.2 Phạm vi
+- Có: bảng ánh xạ; hộp thư đi chứng từ (outbox) với khóa nghiệp vụ chống trùng; bộ kết nối Excel mở rộng (xuất chứng từ, nhập lại kết quả hạch toán); khung bộ kết nối cho phần mềm cụ thể (chưa gọi API nào); nhật ký giao tiếp và phát lại có quyền; khóa kỳ quản trị theo tháng; đối chiếu công nợ theo đối tượng với tệp số dư xuất từ kế toán.
+- Không có: hạch toán, sổ cái, bảng cân đối, kết chuyển, khấu hao, phân bổ chi phí chung (kế toán làm); hóa đơn điện tử (đợt sau, qua cùng khung kết nối); kết nối ngân hàng (đợt sau). Bộ kết nối cho một phần mềm kế toán cụ thể chỉ làm khi 368 cho biết phần mềm và tài liệu kết nối (mục 9).
+
+### M15.3 Dữ liệu
+- **Ánh xạ** (`AccountingMapping`): loại (`DOI_TUONG` ← `Partner`, `CONG_TRINH` ← `Project` hoặc `WbsNode`, `KHOAN_MUC` ← `CostCode` của M12, `VAT_TU` ← `Material`, `KHO` ← `Warehouse`, `LOAI_CHUNG_TU` ← loại chứng từ xuất), mã nội bộ, mã bên kế toán, tên bên kế toán, hiệu lực từ ngày, người sửa. **Tài khoản kế toán mặc định theo loại chứng từ** (nợ, có, thuế) là cấu hình kế toán trưởng nhập, **phần mềm không có giá trị mặc định** (phụ thuộc chế độ kế toán 368 áp dụng — mục 9).
+- **Chứng từ xuất** (`AccountingOutbox`): loại nguồn (`HOA_DON_RA` ← `Invoice` chiều ra, `HOA_DON_VAO` ← `SupplierInvoice`, `THU` / `CHI` ← `CashEntry`, `CHI_NCC` ← `SupplierPayment`, `NHAP_KHO` / `XUAT_KHO` ← `StockVoucher` đã ghi sổ, `KY_THAU_PHU` ← `PaymentPeriod` giao thầu đã chốt, `CHI_PHI_GHI_TAY` ← `CostEntry` nguồn `NHAP_TAY` của M12), mã nguồn, **khóa nghiệp vụ** = loại nguồn + mã nguồn + số lần thay đổi (duy nhất), nội dung chụp (JSON: ngày, số, đối tượng, dòng, số tiền, thuế, mã đã ánh xạ), trạng thái (`CHO_XUAT`, `LOI` — kèm danh sách lỗi như "đối tác X chưa có mã đối tượng", `DA_XUAT`, `DA_HACH_TOAN` — kèm mã chứng từ bên kế toán, `CAN_HUY` — chứng từ gốc bị hủy sau khi đã xuất, `DA_HUY`), lần xuất (tệp nào, lúc nào), người.
+- **Lần giao tiếp** (`AccountingExchange`): chiều (`XUAT`, `NHAP`), bộ kết nối, tệp (`Attachment`, mã băm), số chứng từ, số lỗi, người, thời điểm, kết quả. Nhật ký **không chứa bí mật** (khóa API, mật khẩu để ở biến môi trường, INT-03).
+- **Kỳ quản trị** (`ManagementPeriod`): tháng, trạng thái (`MO`, `KHOA`), người khóa, thời điểm, người mở lại, lý do mở lại.
+- **Số dư từ kế toán** (`AccountingBalanceImport` + dòng): ngày số dư, loại (`CONG_NO_PHAI_THU`, `CONG_NO_PHAI_TRA`), dòng: mã đối tượng bên kế toán, mã công trình (tùy chọn), số dư (đồng, có dấu).
+
+### M15.4 Quy tắc
+- **Sinh chứng từ xuất**: khi chứng từ nguồn đạt trạng thái đủ điều kiện (hóa đơn đã lập, thu chi đã ghi, phiếu kho đã ghi sổ, kỳ thầu phụ đã chốt, hóa đơn nhà cung cấp đã duyệt trả…), phân hệ gốc gọi hàm ghi outbox **trong cùng giao dịch** (như cách ghi sổ chi phí của M12). Thiếu ánh xạ thì vào `LOI`, không chặn nghiệp vụ gốc. Bổ sung ánh xạ thì có lệnh "kiểm lại" đưa về `CHO_XUAT`.
+- **Chống trùng**: một khóa nghiệp vụ chỉ một bản ghi; xuất lại tệp có chứng từ đã `DA_XUAT` thì tệp ghi cùng khóa (bên kế toán dùng khóa này để bỏ qua bản trùng); nhập kết quả mà một khóa đã có mã hạch toán khác thì **không ghi đè**, đưa vào danh sách "chênh mã" để kế toán xử lý. Chứng từ gốc sửa sau khi xuất (ví dụ hủy chốt kỳ, hủy hóa đơn): bản cũ chuyển `CAN_HUY`, sinh bản mới với số lần thay đổi + 1; tệp xuất có trang "chứng từ cần hủy".
+- **Bộ kết nối**: giao diện `AccountingConnector` có sẵn (M5-3) thêm hai phương thức: xuất chứng từ (`exportVouchers`), nhập kết quả (`importResults`). Bản mặc định `ExcelAccountingConnector` vẫn **không gọi ra ngoài**: tệp xuất có trang chứng từ (một dòng một dòng chứng từ, có khóa nghiệp vụ, mã đã ánh xạ) theo **bố cục riêng của phần mềm**, không phải mẫu của phần mềm kế toán nào; tệp kết quả kế toán điền cột "mã chứng từ bên kế toán" rồi nhập lại. Khung cho bộ kết nối phần mềm cụ thể: lớp rỗng có tên cấu hình, chọn trong cấu hình; chỉ viết khi có tài liệu kết nối chính thức của phần mềm đó.
+- **Phát lại** (INT-03): người có `KE_TOAN_KET_NOI` phát lại một lần giao tiếp lỗi; phát lại dùng đúng khóa nghiệp vụ nên không sinh trùng.
+- **Khóa kỳ quản trị** (FIN-03): kế toán trưởng khóa tháng; chứng từ có ngày trong tháng đã khóa **không lập mới, không sửa, không hủy, không chốt, không hủy chốt** ở các phân hệ tiền (M4, M5, M9 phiếu kho và hóa đơn, M12 sổ chi phí, M13 thẻ chấm công đã duyệt) — sửa bằng chứng từ điều chỉnh ngày trong kỳ đang mở; mở lại kỳ cần quyền riêng và lý do, ghi nhật ký. Đây là kiểm soát nội bộ, không phải quy định pháp luật, nên **được chặn** (không thuộc quy tắc pháp lý); kiểm thử các phân hệ cũ phải dùng ngày trong kỳ mở.
+- **Đối chiếu công nợ**: nhập tệp số dư từ kế toán; phần mềm tính công nợ cùng ngày từ M5 (phải thu theo hợp đồng nhận thầu, phần 368) và M9-4 (phải trả nhà cung cấp) theo đối tượng đã ánh xạ; hiện chênh từng đối tượng và bấm ra danh sách chứng từ (chứng từ chưa xuất, đã xuất chưa hạch toán, chênh mã). Không tự điều chỉnh số nào.
+- Pháp lý: lưu trữ chứng từ và thời hạn lưu theo PL-16 (Luật Kế toán, `GPT-DE-XUAT`); hóa đơn điều chỉnh, thay thế theo PL-41 (đề xuất). M15 không thêm quy tắc pháp lý mới.
+
+### M15.5 Quyền
+| Quyền | Việc | Vai trò mặc định |
+|---|---|---|
+| `KE_TOAN_ANH_XA` | Sửa bảng ánh xạ, tài khoản mặc định theo loại chứng từ | Kế toán trưởng, Kế toán |
+| `KE_TOAN_KET_NOI` | Xuất chứng từ, nhập kết quả, phát lại, đánh dấu đã hủy bên kế toán | Kế toán, Kế toán trưởng |
+| `KY_QUAN_TRI_KHOA` | Khóa kỳ | Kế toán trưởng |
+| `KY_QUAN_TRI_MO` | Mở lại kỳ đã khóa (có lý do) | Kế toán trưởng, Ban giám đốc |
+| `DOI_CHIEU_KE_TOAN` | Nhập số dư từ kế toán, xem đối chiếu | Kế toán, Kế toán trưởng |
+
+### M15.6 Màn hình
+Mục menu mới "Kết nối kế toán" (nhóm tài chính, chỉ kế toán, kế toán trưởng, quản trị): thẻ *Hộp thư đi* (`KpiRow`: chờ xuất, lỗi, đã xuất chưa hạch toán, cần hủy; bảng lọc theo loại, trạng thái, dự án, tháng; nút "Xuất tệp", "Nhập kết quả", "Kiểm lại"); thẻ *Lỗi* (nhóm theo nguyên nhân, bấm sửa ánh xạ ngay); thẻ *Ánh xạ* (theo loại, ô tìm, nhập Excel); thẻ *Giao tiếp* (các lần xuất nhập, tải lại tệp, phát lại); thẻ *Kỳ quản trị* (lịch 12 tháng, khóa, mở lại); thẻ *Đối chiếu* (nhập số dư, bảng chênh theo đối tượng). Trang chứng từ gốc ở các phân hệ hiện nhãn trạng thái kế toán (chưa xuất, đã xuất, đã hạch toán + mã).
+
+### M15.7 Kiểm thử bắt buộc
+1. Chứng từ nguồn đủ điều kiện sinh đúng một bản ghi xuất trong cùng giao dịch; thiếu ánh xạ vào `LOI` mà nghiệp vụ gốc vẫn thành công; bổ sung ánh xạ rồi "kiểm lại" thì về `CHO_XUAT`.
+2. Xuất hai lần cùng chứng từ: hai tệp mang cùng khóa nghiệp vụ; nhập kết quả hai lần chỉ có một mã hạch toán; mã khác vào danh sách chênh mã, không ghi đè.
+3. Hủy chốt kỳ thầu phụ đã xuất: bản cũ `CAN_HUY`, bản mới có số lần thay đổi + 1.
+4. Tệp Excel: tiền là số nguyên đồng, số lớn không mất đồng (như M5-3); không có lời gọi mạng nào trong bộ kết nối mặc định.
+5. Khóa kỳ: ghi thu chi, ghi sổ phiếu kho, chốt kỳ thanh toán, ghi tay sổ chi phí có ngày trong tháng khóa đều bị từ chối với thông báo tiếng Việt; mở lại cần quyền và lý do.
+6. Đối chiếu: tệp số dư giả lập có hai đối tượng lệch thì hiện đúng hai dòng chênh và đúng chứng từ gây chênh.
+7. Nhật ký giao tiếp không chứa khóa, mật khẩu; phát lại không sinh bản ghi trùng.
+
+---
+
+## M16 — Trạm trộn, vé giao, phiếu cân và chấm chuyến xe (MIX-01, MIX-02, EQP-04)
+
+### M16.1 Mục tiêu
+Theo dõi **từ mẻ trộn đến chỗ đổ**: cấp phối được duyệt có phiên bản, mẻ trộn với khối lượng thực cân và sai số, vé giao gắn xe – công trường – cấu kiện, phiếu cân vào ra, khối lượng nhận và loại ở công trường, đối chiếu trạm – công trường. Chấm **chuyến xe vận chuyển** (cả ngoài trạm trộn: đất, đá, cấp phối) theo xe, tài xế, điểm nhận – đổ, khối lượng theo phiếu cân hoặc thùng xe, cự ly; đối chiếu nhiên liệu và bảng kê xe thuê trước khi duyệt trả tiền.
+
+### M16.2 Phạm vi
+- Có: trạm; cấp phối có phiên bản và duyệt; mẻ trộn (nhập tay hoặc nhập tệp xuất từ máy tính điều khiển trạm theo mẫu ghép cột); sai số cân; tiêu hao nguyên liệu thành phiếu xuất kho nháp (M9); vé giao duy nhất; phiếu cân; xác nhận nhận ở công trường trên điện thoại; đối chiếu trạm – công trường; giá chuyển nội bộ vào sổ chi phí dự án (M12); địa điểm, tuyến, cự ly; chuyến xe; bảng kê tháng xe thuê; kiểm tra khi duyệt trả hóa đơn thuê xe.
+- Không có: đọc trực tiếp máy tính điều khiển trạm, đầu cân điện tử (đợt sau, cùng bảng dữ liệu với nguồn `THIET_BI`); bán bê tông, cấp phối cho khách ngoài (đợt sau); nguồn mỏ, đơn giá chân công trình, hao hụt theo tuyến (MIX-03, đợt sau); thí nghiệm mẫu (kết quả ở hồ sơ vật liệu M6, M16 chỉ gắn mã mẫu); AI ghép mẻ – xe – mẫu (AI-MIX, đợt sau qua lớp AI; bản này ghép theo quy tắc).
+
+### M16.3 Dữ liệu
+- **Trạm** (`MixingPlant`): mã, tên, loại sản phẩm (`BE_TONG_XI_MANG`, `BE_TONG_NHUA`, `CAP_PHOI`, `KHAC` — cấu hình), địa điểm (mục dưới), kho nguyên liệu (`Warehouse` của M9, thường là kho công ty), cân (đăng ký như máy ở M13 loại "cân" để dùng lại kiểm định — liên quan đề xuất PL-55), trưởng trạm, trạng thái. Trạm có thể không thuộc dự án nào.
+- **Cấp phối** (`MixDesign`): trạm, mã, tên sản phẩm (ví dụ mác bê tông — chữ do người lập ghi), phiên bản, hiệu lực từ – đến, căn cứ duyệt (số văn bản, ngày, bên duyệt, tệp), trạng thái (`NHAP`, `DA_DUYET`, `HET_HIEU_LUC`), đơn vị sản phẩm (`M3`, `TAN`). **Thành phần** (`MixDesignComponent`): vật tư (`Material`), khối lượng cho một đơn vị sản phẩm, sai số cân cho phép (± phần vạn) — **do 368 hoặc tư vấn nhập theo cấp phối được duyệt; phần mềm không có sai số mặc định** (để trống thì không đánh giá thành phần đó). Đơn giá chuyển nội bộ của sản phẩm (đồng/đơn vị, có hiệu lực từ ngày, cấu hình của 368).
+- **Mẻ trộn** (`MixBatch`): trạm, số mẻ, thời điểm trộn, cấp phối và phiên bản (tự chọn phiên bản hiệu lực tại thời điểm trộn, không cho chọn phiên bản khác), khối lượng sản phẩm, độ ẩm cốt liệu (nhập, tùy chọn), nguồn (`NHAP_TAY`, `TEP_TRAM`), trạng thái (`BINH_THUONG`, `CAN_XU_LY`, `DA_XU_LY` — có người, cách xử lý). **Thành phần thực cân** (`MixBatchComponent`): vật tư, khối lượng đặt, khối lượng thực cân, số lô (xi măng, nhựa, phụ gia — liên kết lô của M9 và hồ sơ vật liệu M6).
+- **Địa điểm** (`HaulLocation`): mã, tên, loại (`TRAM`, `MO`, `BAI_THAI`, `KHO`, `CONG_TRUONG`), dự án và lý trình (nếu là công trường), tọa độ (tùy chọn). **Tuyến** (`HaulRoute`): điểm đi, điểm đến, cự ly (km, `Decimal`), hiệu lực từ ngày — cự ly do người có quyền nhập.
+- **Phiếu cân** (`WeighTicket`): số phiếu (duy nhất theo cân), cân, xe (máy M13 hoặc biển số xe ngoài + đơn vị vận tải `Partner`), vật tư, khối lượng cân vào (tổng), cân ra (bì), khối lượng hàng = tổng − bì (tính, `Decimal`), thời điểm vào, ra, ảnh phiếu, nguồn (`NHAP_TAY`, `TEP_CAN`).
+- **Vé giao** (`DeliveryTicket`): số vé (duy nhất theo trạm, số tự tăng hoặc số in sẵn), trạm, mẻ trộn (một hoặc nhiều, kèm khối lượng lấy từ mỗi mẻ), sản phẩm (cấp phối), xe, tài xế (công nhân M13 hoặc tên tài xế xe ngoài), phiếu cân (tùy chọn), giờ đi, giờ đến, địa điểm nhận (công trường), dự án, hạng mục WBS, cấu kiện hoặc vị trí, dòng BOQ (tùy chọn), khối lượng xuất, **khối lượng nhận**, **khối lượng loại** và lý do (trả về, hỏng, quá giờ), người nhận xác nhận, thời điểm xác nhận, mã mẫu thí nghiệm (tùy chọn), giao cho thầu phụ (hợp đồng giao thầu — cấp hộ, tùy chọn), trạng thái (`DA_XUAT`, `DA_NHAN`, `NHAN_THIEU`, `HUY`).
+- **Chuyến xe** (`HaulTrip`): xe, tài xế, ngày, thời điểm nhận, đổ, điểm nhận, điểm đổ, tuyến (tự chọn theo hai điểm, cự ly lấy từ tuyến hiệu lực), vật tư, cách tính khối lượng (`PHIEU_CAN` — gắn phiếu cân; `THUNG_XE` — dung tích thùng của xe × hệ số đầy nhập trên chuyến), khối lượng, đơn vị, vé giao (nếu là chuyến chở từ trạm), dự án nhận (nếu đổ ở công trường), người ghi, trạng thái (`NHAP`, `DA_XAC_NHAN`, `HUY`). Dung tích thùng là thuộc tính của xe (thêm vào hồ sơ máy M13).
+- **Cấu hình** `AppSetting` khóa `tramTron`: số vé tự tăng hay in sẵn, giờ tối đa từ trạm đến công trường để cảnh báo (mặc định trống — không đánh giá), cho phép giờ chờ; khóa `chamChuyen`: hệ số đầy thùng mặc định (trống — bắt buộc nhập trên chuyến), ngưỡng lệch nhiên liệu theo km (dùng chung ngưỡng tiêu hao của M13).
+
+### M16.4 Quy tắc
+- **Cấp phối**: chỉ phiên bản `DA_DUYET` mới dùng được cho mẻ; phiên bản đã duyệt không sửa; mẻ luôn giữ phiên bản đúng tại thời điểm trộn (MIX-01).
+- **Sai số**: với mỗi thành phần có sai số cho phép, |thực cân − đặt| ÷ đặt > sai số → mẻ `CAN_XU_LY`, nhắc trưởng trạm (trung tâm nhắc hạn loại mới `TRAM_TRON`). Khối lượng đặt = khối lượng thành phần của cấp phối × khối lượng sản phẩm của mẻ (khi tệp trạm không ghi sẵn). Phép tính dùng `Decimal`, không làm tròn giữa chừng.
+- **Nhập tệp trạm**: theo mẫu ghép cột như nhập BOQ (`boq/readers`), xem trước rồi mới ghi; mẻ trùng số trong cùng trạm, cùng ngày bị bỏ qua và báo.
+- **Tiêu hao nguyên liệu**: cuối ngày (hoặc khi người dùng bấm) gom thành phần thực cân của các mẻ theo vật tư → **phiếu xuất kho nháp** ở kho nguyên liệu của trạm (đối tượng xuất `TO_DOI`/bộ phận = trạm, theo M9), thủ kho kiểm rồi ghi sổ. Không ghi sổ tự động.
+- **Vé giao duy nhất** (MIX-02): một số vé chỉ một bản ghi; gửi lại cùng số vé (kể cả từ điện thoại khi mạng chập chờn) không sinh chuyến thứ hai. Một phiếu cân chỉ gắn **một** vé giao hoặc một chuyến xe (chặn, EQP-04).
+- **Nhận ở công trường**: người ở dự án nhận (quyền `TRAM_TRON_NHAN`) xác nhận khối lượng nhận và loại trên điện thoại; nhận < xuất − loại thì vé `NHAN_THIEU`, hiện ở đối chiếu. Màn hình nhật ký M2 có nút "Lấy từ vé giao" điền phần vật tư đưa vào sử dụng (`SiteDiaryMaterial`) từ vé đã nhận cùng ngày (gợi ý, sửa được).
+- **Đối chiếu trạm – công trường**: theo ngày, trạm, dự án, sản phẩm: tổng sản xuất (mẻ), tổng xuất (vé), tổng nhận, tổng loại, chênh; vé chưa xác nhận nhận sau N giờ (mặc định 24) vào nhắc.
+- **Chi phí** (nối M12): vé `DA_NHAN` hoặc `NHAN_THIEU` → bút toán sổ chi phí của dự án nhận, nguồn mới `TRAM_TRON`, khoản mục theo ánh xạ (mặc định `VL`), tiền = khối lượng nhận × đơn giá chuyển nội bộ hiệu lực tại ngày nhận, làm tròn một lần mỗi vé, nửa lên đến đồng (module tiền, ghi rõ trong mã). Nguyên liệu xuất từ kho trạm **không** ghi vào chi phí dự án (kho trạm không thuộc dự án) để không tính hai lần. Vé giao cho thầu phụ: không ghi chi phí dự án mà sinh khoản cấp hộ khấu trừ ở kỳ thầu phụ như phiếu xuất cấp hộ (M9-4), cùng hàm.
+- **Chuyến xe**: khối lượng theo phiếu cân lấy từ phiếu (không gõ lại); theo thùng xe thì bắt buộc hệ số đầy. Đối chiếu **nhiên liệu**: tổng km (số chuyến × cự ly × 2 nếu có chiều về, cấu hình theo tuyến) và tổng lít đổ (FuelLog M13) của xe trong khoảng ngày → lít/100 km so định mức của xe (M13); lệch quá ngưỡng thì nhắc. Phép tính do phần mềm chọn, ghi rõ trên màn hình.
+- **Bảng kê tháng xe thuê** (EQP-04): xe thuê có hợp đồng thuê (M13 `MachineRental`) với đơn vị tính mới `CHUYEN`, `M3`, `TAN`, `TAN_KM` (thêm vào M13) — bảng kê = số chuyến / khối lượng / tấn × km đã xác nhận trong tháng × đơn giá. Khi duyệt trả hóa đơn nhà cung cấp (M9-4) gắn hợp đồng thuê xe, nếu số tiền hóa đơn khác bảng kê thì **người duyệt phải ghi giải trình** mới duyệt được (kiểm soát nội bộ, không phải quy tắc pháp lý).
+- Pháp lý: đề xuất **PL-55** (thêm vào bảng đề xuất `docs/10`, `CHUA-DOI-CHIEU`): "Phương tiện đo (cân) dùng trong giao nhận vật liệu phải được kiểm định, hiệu chuẩn theo quy định về đo lường" — căn cứ: Luật Đo lường và văn bản hướng dẫn hiện hành, chưa xác định điều khoản. Cân hết hạn kiểm định thì **cảnh báo** trên phiếu cân, không chặn. Không quy tắc nào của M16 ở `CHAN`.
+
+### M16.5 Quyền và vai trò
+Thêm vai trò **`TRAM_TRUONG`** (trưởng trạm, nhân viên trạm) vào enum `Role`.
+
+| Quyền | Việc | Vai trò mặc định |
+|---|---|---|
+| `TRAM_TRON_XEM` | Xem trạm, cấp phối, mẻ, vé, đối chiếu (không đơn giá chuyển nội bộ) | Trưởng trạm, Chỉ huy trưởng và Giám đốc dự án (vé của dự án mình), Ban giám đốc |
+| `CAP_PHOI_SUA` | Lập cấp phối, ghi căn cứ duyệt, đặt đơn giá chuyển nội bộ | Trưởng trạm (cấp phối), Kế toán trưởng (đơn giá) |
+| `TRAM_TRON_GHI` | Ghi mẻ, nhập tệp trạm, lập vé giao, phiếu cân, xử lý mẻ cần xử lý | Trưởng trạm |
+| `TRAM_TRON_NHAN` | Xác nhận khối lượng nhận, loại ở công trường | Kỹ thuật hiện trường, Chỉ huy trưởng |
+| `CHUYEN_XE_GHI` | Ghi chuyến xe, phiếu cân ngoài trạm | Trưởng trạm, Đội trưởng, Kỹ thuật hiện trường, Thủ kho |
+| `CHUYEN_XE_XAC_NHAN` | Xác nhận chuyến (người ghi không tự xác nhận), sửa địa điểm, tuyến, cự ly | Chỉ huy trưởng, Phòng thiết bị |
+
+Đơn giá chuyển nội bộ và tiền bảng kê: chỉ người có `DON_GIA_NOI_BO_XEM` (M13) thấy; người khác nhận `null`.
+
+### M16.6 Màn hình
+Mục menu mới "Trạm trộn" (nhóm thi công, cho người có `TRAM_TRON_XEM`): thẻ *Hôm nay* (`KpiRow`: số mẻ, khối lượng sản xuất, đã xuất, đã nhận, mẻ cần xử lý; danh sách vé theo xe); thẻ *Mẻ trộn* (danh sách, nhập tệp, chi tiết thành phần đặt – thực cân – sai số tô màu); thẻ *Vé giao* (lập vé — trên điện thoại cho trạm; danh sách; in vé bằng chức năng in của trình duyệt theo mẫu của phần mềm); thẻ *Cấp phối* (phiên bản, thành phần, căn cứ duyệt); thẻ *Đối chiếu* (bảng trạm – công trường theo ngày). **Điện thoại công trường**: danh sách "vé đang đến dự án mình", bấm xác nhận nhận, nhập khối lượng loại và lý do, chụp ảnh. Mục menu mới "Chuyến xe" (nhóm thi công): ghi chuyến trên điện thoại (chọn xe, điểm nhận – đổ, chụp phiếu cân); bảng chuyến theo xe, ngày; bảng kê tháng xe thuê có cột hóa đơn và chênh; cấu hình địa điểm, tuyến. Không tràn ngang ở 390px.
+
+### M16.7 Kiểm thử bắt buộc
+1. Mẻ trộn tự lấy phiên bản cấp phối hiệu lực tại thời điểm trộn; phiên bản đã duyệt không sửa; cấp phối chưa duyệt không dùng được.
+2. Sai số vượt giới hạn cấu hình đánh dấu mẻ `CAN_XU_LY` và nhắc; thành phần chưa có sai số không đánh giá.
+3. Gửi hai lần cùng số vé chỉ có một vé; một phiếu cân không gắn được cho hai vé hoặc hai chuyến.
+4. Nhận thiếu hiện trên đối chiếu trạm – công trường với đúng số chênh; vé chưa nhận quá 24 giờ vào nhắc.
+5. Vé đã nhận ghi sổ chi phí dự án đúng tiền (khối lượng nhận × đơn giá hiệu lực, làm tròn một lần); vé giao thầu phụ sinh khoản cấp hộ, không ghi chi phí; phiếu xuất nguyên liệu từ kho trạm không vào chi phí dự án.
+6. Tiêu hao nguyên liệu gom đúng tổng thực cân theo vật tư thành phiếu xuất **nháp**, không tự ghi sổ.
+7. Chuyến theo thùng xe thiếu hệ số đầy thì không lưu; theo phiếu cân lấy đúng khối lượng phiếu.
+8. Bảng kê tháng xe thuê khác số tiền hóa đơn thì duyệt trả phải có giải trình; khớp thì duyệt bình thường.
+9. Che: chỉ huy trưởng thấy vé, khối lượng nhưng đơn giá chuyển nội bộ và tiền là `null`.
+
+---
+
+## M17 — Đấu thầu và hồ sơ năng lực (BID-01–04)
+
+### M17.1 Mục tiêu
+- **Kho hồ sơ năng lực** dùng ngay (BID-04): hợp đồng tương tự kèm biên bản nghiệm thu và xác nhận giá trị, chứng chỉ năng lực doanh nghiệp có hạn, nhân sự chủ chốt và chứng chỉ, máy thi công, báo cáo tài chính theo năm; lọc theo tiêu chí của hồ sơ mời thầu và loại ra tài liệu hết hạn.
+- **Theo dõi cơ hội dự thầu** đến quyết định tham gia, nộp thầu, kết quả; khi trúng tạo dự án đúng một lần (BID-01, BID-03).
+- **Giá dự thầu có phiên bản và phương án** (BID-02), tham khảo **đơn giá, năng suất thực tế** rút từ các công trình đã làm (DS-7) và giá mua gần nhất (M9).
+
+### M17.2 Phạm vi
+- Có: các mục trên; nhắc hạn chứng chỉ doanh nghiệp, hạn nộp thầu, hạn bảo lãnh dự thầu; chuyển giá dự thầu phương án được chọn thành BOQ hợp đồng nháp và dự toán nội bộ nháp (M12).
+- Không có: nộp thầu qua hệ thống mạng đấu thầu quốc gia (người dùng nộp ở đó, phần mềm chỉ lưu bản đã nộp); đọc hồ sơ mời thầu bằng AI (AI-BID — đợt sau, qua lớp AI của DS-8, mặc định không gửi dữ liệu ra ngoài); dự toán theo cấu trúc nhà nước (đề xuất PL-51); kế hoạch năm và dự báo bán hàng (GOV-01, đợt sau).
+
+### M17.3 Dữ liệu
+- **Công trình đã làm** (`ReferenceProject`): tên, chủ đầu tư (`Partner`, tùy chọn) hoặc tên ghi chữ, loại công trình (cấu hình: cầu, đường, nút giao…), cấp công trình (`WorkGrade` có sẵn), địa điểm, vai trò của 368 (`THAU_CHINH`, `THANH_VIEN_LIEN_DANH`, `THAU_PHU`), giá trị hợp đồng, **giá trị phần 368**, năm khởi công, năm hoàn thành, tình trạng (`DANG_THI_CONG`, `HOAN_THANH`), dự án trong phần mềm (`Project`, tùy chọn — nếu có thì số liệu lấy từ M1, M3, không gõ lại), tệp minh chứng theo nhóm (`HOP_DONG`, `BIEN_BAN_NGHIEM_THU_HOAN_THANH`, `XAC_NHAN_GIA_TRI`, `KHAC`), **được phép dùng cho hồ sơ dự thầu** (cờ, người cho phép, ghi chú hạn chế).
+- **Chứng chỉ năng lực doanh nghiệp** (`CompanyCertificate`): loại (cấu hình), lĩnh vực, hạng, số, cơ quan cấp, ngày cấp, ngày hết hạn, tệp. Liên quan PL-42 (đề xuất).
+- **Báo cáo tài chính năm** (`FinancialYear`): năm, đã kiểm toán chưa, tệp báo cáo, các chỉ số nhập tay theo báo cáo (doanh thu, lợi nhuận sau thuế, tổng tài sản, nợ phải trả, vốn chủ sở hữu, tài sản ngắn hạn, nợ ngắn hạn — đồng). Chỉ số phái sinh (nếu hồ sơ mời thầu yêu cầu) người lập tự tính trong bảng của mình; phần mềm chỉ hiện số gốc.
+- **Nhân sự** và **thiết bị** cho hồ sơ năng lực: **không lập bảng mới** — nhân sự đọc từ hồ sơ nhân sự của DS-5 (`docs/52`) khi có, tạm thời đọc `KeyPersonnel` của M1 (gộp theo tên, chỉ đọc); thiết bị đọc `Machine` của M13 (máy của 368, kiểm định còn hạn).
+- **Cơ hội dự thầu** (`BidOpportunity`): mã, tên gói thầu, tên dự án, bên mời thầu (`Partner`), nguồn tin, nguồn vốn (`FundingSource`), hình thức lựa chọn (chữ hoặc cấu hình), loại hợp đồng dự kiến, giá gói thầu, ngày phát hành, **hạn nộp**, ngày mở thầu, hiệu lực hồ sơ dự thầu (ngày), bảo đảm dự thầu yêu cầu (số tiền, số ngày hiệu lực), yêu cầu năng lực tóm tắt (hợp đồng tương tự: loại, số lượng, giá trị tối thiểu, số năm; doanh thu bình quân; nhân sự; thiết bị — ô có cấu trúc để lọc kho), dự kiến liên danh (thành viên `Partner`, tỷ lệ phần vạn, vai trò), người phụ trách, trạng thái (`THEO_DOI`, `CHO_QUYET_DINH`, `THAM_GIA`, `KHONG_THAM_GIA`, `DA_NOP`, `TRUNG`, `TRUOT`, `HUY`), quyết định tham gia (phiên duyệt M14 loại `QUYET_DINH_DU_THAU`).
+- **Bảo lãnh dự thầu**: dùng bảng `Guarantee` có sẵn loại `DU_THAU` — sửa để `projectId` thành tùy chọn và thêm `bidOpportunityId` (mục 9), để sổ bảo lãnh và hạn mức ngân hàng (M1) tính cả bảo lãnh dự thầu.
+- **Hồ sơ nộp** (`BidSubmission`): cơ hội, ngày giờ nộp, giá dự thầu đã nộp (phương án và phiên bản), giảm giá (nếu có), tệp bản nộp (mã băm, **không sửa, không xóa**), biên nhận. **Làm rõ** (`BidClarification`): ngày, chiều (`BEN_MOI_HOI`, `368_HOI`), nội dung, trả lời, hạn, tệp. **Kết quả**: trúng/trượt, giá trúng, ngày quyết định, lý do trượt (cấu hình nhóm lý do + ghi chú), nhà thầu trúng và giá (nếu công khai).
+- **Giá dự thầu** (`BidEstimate`): cơ hội, phương án (A, B, C…), phiên bản, trạng thái (`NHAP`, `CHO_DUYET`, `DA_DUYET` — qua M14 loại `GIA_DU_THAU`), ghi chú giả định. **Dòng** (`BidEstimateLine`): mã, nội dung, đơn vị, khối lượng mời thầu (nhập Excel theo `boq/readers`), hạng mục. **Phân tích đơn giá** (`BidEstimateCost`): dòng, loại (`VAT_LIEU`, `NHAN_CONG`, `MAY`, `VAN_CHUYEN`, `THAU_PHU`, `KHAC`), đối tượng (vật tư `Material`, nghề, loại máy, chữ), hao phí cho một đơn vị (`Decimal`), đơn giá (đồng), nguồn số liệu (`NHAP_TAY`, `GIA_MUA_GAN_NHAT`, `THUC_TE_CONG_TRINH` + mã bộ số liệu DS-7, `BANG_GIA_PHUONG_AN`). **Bảng giá phương án** (`BidPriceSheet`): giá vật tư, đơn giá công, đơn giá máy dùng chung cho cả phương án (đổi một chỗ, mọi dòng cùng phương án đổi theo). **Tỷ lệ** của phương án: chi phí chung, dự phòng, lợi nhuận dự kiến (phần vạn, người lập nhập; không có mặc định).
+
+### M17.4 Quy tắc
+- **Kho năng lực — lọc** (BID-04): theo loại công trình, cấp, tình trạng `HOAN_THANH`, năm hoàn thành trong N năm gần nhất (tính từ ngày lọc), giá trị phần 368 ≥ X (hoặc giá trị hợp đồng ≥ X, chọn được), chỉ hồ sơ "được phép dùng" và đủ tệp minh chứng bắt buộc (cấu hình nhóm tệp bắt buộc, mặc định: hợp đồng + biên bản nghiệm thu hoàn thành). Trả danh sách kèm tệp, xuất Excel và tải tệp gộp (zip). Chứng chỉ doanh nghiệp, chứng chỉ nhân sự hết hạn tại **ngày đóng thầu** của cơ hội bị loại khỏi danh sách đề xuất (hiện riêng mục "hết hạn, cần thay").
+- Dự án trong phần mềm có hợp đồng nhận thầu đã có biên bản nghiệm thu hoàn thành (M3) thì gợi ý "đưa vào kho" với số liệu điền sẵn; người có quyền xác nhận.
+- **Cơ hội**: trình quyết định tham gia → kiểm tra và **cảnh báo** (không chặn): thiếu chứng chỉ yêu cầu hoặc hết hạn trước ngày đóng thầu; kho không đủ số hợp đồng tương tự theo yêu cầu đã khai; bảo lãnh dự thầu chưa có hoặc hết hạn trước (ngày đóng thầu + số ngày hiệu lực yêu cầu); hạn mức tín dụng còn lại của ngân hàng (M1) không đủ cho bảo lãnh dự thầu. Nhắc trung tâm nhắc hạn loại mới `DAU_THAU`: hạn nộp (mặc định trước 7, 3, 1 ngày), hạn làm rõ, chứng chỉ doanh nghiệp sắp hết hạn (30, 15, 7 ngày như M7).
+- **Chuyển trúng thành dự án** (BID-03): một lệnh, chạy trong một giao dịch, **khóa theo cơ hội**: gửi lại lệnh không tạo dự án thứ hai (trả về dự án đã tạo). Tạo: dự án (`Project`), gói thầu (`BidPackage`, ngày phát hành, đóng thầu lấy từ cơ hội), hợp đồng nhận thầu nháp (giá = giá trúng, liên danh theo dự kiến), BOQ phiên bản 0 nháp từ giá dự thầu phương án đã nộp (khối lượng, đơn giá), dự toán nội bộ nháp (M12) từ phân tích chi phí của phương án (khoản mục theo loại: vật liệu → `VL`, nhân công → `NC`, máy → `MTC`, thầu phụ → `TP`, khác → `K`; ánh xạ là cấu hình). Hồ sơ dự thầu gốc (bản nộp, giá dự thầu) giữ nguyên, liên kết sang dự án. Quy định áp dụng cho hợp đồng (PL-13) vẫn do người có quyền xác nhận ở M1 như cũ — mốc phát hành hồ sơ mời thầu, đóng thầu được chuyển sang để phục vụ PL-13.
+- **Giá dự thầu** (BID-02): đơn giá một dòng = Σ (hao phí × đơn giá) các thành phần; thành tiền dòng = khối lượng × đơn giá dòng, làm tròn theo dòng nửa lên đến đồng; chi phí chung, dự phòng, lợi nhuận = tỷ lệ × tổng chi phí trực tiếp (làm tròn một lần); tổng giá = tổng trực tiếp + các khoản trên (+ thuế GTGT nếu người lập bật, thuế suất nhập tay). Cách cộng này là **cấu trúc nội bộ đơn giản do phần mềm chọn** để so phương án, ghi rõ trên màn hình; không phải cấu trúc dự toán của nhà nước (PL-51).
+- **Phương án độc lập**: phương án là bản riêng (chép toàn bộ dòng, phân tích, bảng giá khi tạo từ phương án khác); đổi giá thép ở phương án B không đổi phương án A. **So sánh phương án**: theo tổng, theo loại chi phí, theo từng dòng — xuất được phần chênh tới dòng (Excel). Phiên bản đã duyệt không sửa; sửa = phiên bản mới.
+- **Tham khảo thực tế** (bổ sung 27/11): khi nhập hao phí một thành phần, màn hình hiện số tham khảo — năng suất, đơn giá thực tế theo loại công việc của các công trình đã làm (bộ số liệu DS-7 lưu khi kết thúc hạng mục, có tên công trình, thời gian, độ tin cậy = số ngày số liệu), giá mua gần nhất của vật tư (đơn mua M9-3 đã duyệt, kèm ngày và nhà cung cấp, chỉ cho người có `DON_MUA_XEM`). Người lập bấm "dùng số này" thì ghi nguồn; không tự điền. Khi chưa có DS-7, ô tham khảo năng suất hiện "chưa có số liệu thực tế".
+- Pháp lý: PL-13 (quy định áp dụng — mốc đấu thầu), PL-29 (cấm chuyển nhượng thầu — liên danh, thầu phụ dự kiến chỉ cảnh báo ở M1 như cũ), PL-42 (hồ sơ năng lực doanh nghiệp — chứng chỉ có hạn). Đề xuất **PL-56** (thêm vào `docs/10`, `CHUA-DOI-CHIEU`): "Hồ sơ dự thầu: hiệu lực hồ sơ, bảo đảm dự thầu (giá trị, thời hạn), làm rõ hồ sơ" — căn cứ: Luật Đấu thầu và nghị định hướng dẫn hiện hành, chưa đối chiếu. M17 không tự kiểm tra giá trị bảo đảm dự thầu theo tỷ lệ luật định; chỉ so với số yêu cầu người dùng nhập từ hồ sơ mời thầu. Không quy tắc nào ở `CHAN`.
+
+### M17.5 Quyền và vai trò
+Thêm vai trò **`PHONG_KE_HOACH`** (phòng kế hoạch – đấu thầu) vào enum `Role`.
+
+| Quyền | Việc | Vai trò mặc định |
+|---|---|---|
+| `NANG_LUC_XEM` | Xem, lọc, xuất kho hồ sơ năng lực | Phòng kế hoạch, Phòng hợp đồng, Ban giám đốc |
+| `NANG_LUC_SUA` | Lập, sửa công trình đã làm, chứng chỉ doanh nghiệp, báo cáo tài chính năm; cho phép dùng cho dự thầu | Phòng kế hoạch |
+| `DAU_THAU_XEM` | Xem cơ hội, hồ sơ nộp, kết quả (không giá dự thầu chi tiết) | Phòng kế hoạch, Phòng hợp đồng, Ban giám đốc |
+| `DAU_THAU_SUA` | Lập, sửa cơ hội, làm rõ, hồ sơ nộp, kết quả; trình quyết định tham gia | Phòng kế hoạch |
+| `GIA_DU_THAU_SUA` | Lập, sửa giá dự thầu, phương án, bảng giá; trình duyệt giá | Phòng kế hoạch |
+| `GIA_DU_THAU_XEM` | Xem giá dự thầu chi tiết (đơn giá, phân tích) | Phòng kế hoạch, Ban giám đốc, Kế toán trưởng |
+| `DAU_THAU_CHUYEN_DU_AN` | Chuyển cơ hội trúng thành dự án | Phòng hợp đồng, Ban giám đốc |
+
+Duyệt quyết định tham gia, duyệt giá dự thầu: theo bảng hạn mức M14 (mặc định ban giám đốc). Tài chính năm chỉ người có `NANG_LUC_XEM` và vai trò toàn công ty.
+
+### M17.6 Màn hình
+Mục menu mới "Đấu thầu" (nhóm kinh doanh, không cần chọn dự án): thẻ *Cơ hội* (`KpiRow`: đang theo dõi, sắp hạn nộp 7 ngày, đã nộp chờ kết quả, tỷ lệ trúng năm nay theo số gói; bảng có hạn nộp tô màu; dạng cột theo trạng thái trên máy tính); *chi tiết cơ hội* (thông tin, yêu cầu năng lực, khung "đối chiếu năng lực" chạy lọc kho theo yêu cầu đã khai và cảnh báo, liên danh, bảo lãnh, giá dự thầu, làm rõ, hồ sơ nộp, kết quả, nút "Chuyển thành dự án"); *giá dự thầu* (bảng dòng có cột đơn giá, thành tiền; ngăn bên phân tích đơn giá của dòng chọn có ô tham khảo thực tế; bảng giá phương án; so sánh phương án tô chênh; xuất Excel). Mục menu mới "Hồ sơ năng lực": thẻ công trình đã làm, chứng chỉ doanh nghiệp (hạn tô màu), nhân sự (đọc), thiết bị (đọc), tài chính năm; ô lọc theo tiêu chí; nút "Xuất danh sách" và "Tải tệp minh chứng".
+
+### M17.7 Kiểm thử bắt buộc
+1. Lọc kho: hợp đồng cầu đường hoàn thành trong 5 năm, giá trị phần 368 từ 90 tỷ đồng trả đúng danh sách giả lập kèm tệp; hồ sơ không được phép dùng hoặc thiếu tệp bắt buộc không vào danh sách; chứng chỉ hết hạn trước ngày đóng thầu bị loại và hiện ở mục "cần thay".
+2. Trình quyết định tham gia khi thiếu chứng chỉ hoặc bảo lãnh dự thầu hết hạn trước hạn yêu cầu thì có cảnh báo, vẫn trình được.
+3. Gửi lại lệnh chuyển gói trúng chỉ tạo **một** dự án; BOQ nháp và dự toán nháp đúng số của phương án đã nộp; hồ sơ dự thầu gốc không đổi.
+4. Tăng giá thép ở phương án B không đổi phương án A; so sánh xuất đúng phần chênh tới dòng.
+5. Đơn giá, thành tiền làm tròn theo dòng đến đồng; tổng giá đúng với bộ số giả lập tính tay.
+6. Bản nộp đã lưu không sửa, không xóa được qua API.
+7. Che: người có `DAU_THAU_XEM` không có `GIA_DU_THAU_XEM` nhận `null` ở đơn giá, phân tích; giá mua gần nhất chỉ hiện cho người có `DON_MUA_XEM`.
+8. Bảo lãnh dự thầu không có dự án vẫn vào sổ bảo lãnh và trừ hạn mức ngân hàng; nhắc hạn nộp đúng mốc 7, 3, 1 ngày.
+
+---
+
+## M18 — Bộ chỉ tiêu hiệu quả lấy số liệu từ phần mềm (GOV-04)
+
+### M18.1 Mục tiêu
+Một **thư viện chỉ tiêu** tính tự động từ số liệu đã có (tiến độ, giá trị nghiệm thu, thu tiền thực về, vượt định mức, an toàn, đúng hạn hồ sơ…), gán thành **bộ chỉ tiêu** cho ban chỉ huy (dự án) và phòng ban theo kỳ, có mục tiêu, trọng số, chốt kỳ, duyệt kết quả; truy được từ số về chứng từ gốc. KPI cá nhân, giao việc, đánh giá cá nhân và nối lương thưởng là DS-6 (`docs/53`), dùng lại thư viện này.
+
+### M18.2 Phạm vi
+- Có: thư viện chỉ tiêu khai trong mã (mỗi chỉ tiêu một hàm tính có kiểm thử); chỉ tiêu nhập tay có minh chứng; bộ chỉ tiêu theo đối tượng (dự án, đơn vị `OrgUnit`) và kỳ (tháng, quý, năm); mục tiêu, trọng số, cách chấm điểm theo bậc thang cấu hình; chốt kỳ (chụp số), duyệt, điều chỉnh có lý do; bảng xếp hạng và xu hướng.
+- Không có: người dùng tự viết công thức (bản này không có ngôn ngữ công thức); KPI cá nhân và lương thưởng (DS-6, chờ quy chế lương thưởng QC-13 của 368).
+
+### M18.3 Dữ liệu
+- **Chỉ tiêu** (`KpiDefinition`): mã, tên, đơn vị (`PHAN_VAN`, `DONG`, `SO_LUONG`, `NGAY`), chiều tốt (`CAO_TOT`, `THAP_TOT`), đối tượng áp được (`DU_AN`, `DON_VI`), nguồn (`TU_DONG` + mã hàm tính, `NHAP_TAY`), mô tả cách tính hiển thị cho người dùng. Bộ tự động ban đầu (mỗi cái một hàm, chỉ đọc số của phân hệ gốc, không công thức mới ngoài phép đếm, cộng, chia ghi trong mô tả):
+  - `THU_TIEN_KY` — tổng tiền **thực thu** (bút toán thu M5 có ngày trong kỳ, phần 368, không lấy số đề nghị thanh toán);
+  - `GIA_TRI_NGHIEM_THU_KY` — giá trị biên bản nghiệm thu đạt đã ký trong kỳ (M3, theo đơn giá hợp đồng hiệu lực như bảng lũy kế M3);
+  - `GIA_TRI_THANH_TOAN_CHOT_KY` — giá trị kỳ thanh toán nhận thầu được chốt trong kỳ (M4);
+  - `TIEN_DO_CHENH` — chênh lệch % thực tế − % kế hoạch của dự án tại ngày cuối kỳ (M12, cần M12-3);
+  - `CHI_PHI_THUC_HIEN` — % thực hiện chi phí so dự toán tại ngày cuối kỳ (M12, cần M12-6);
+  - `VUOT_DINH_MUC` — số phiếu xuất vượt định mức mức 2 trong kỳ và giá trị vượt (M9-2);
+  - `NHAT_KY_DUNG_HAN` — tỷ lệ nhật ký được xác nhận trong số ngày quy định (M2, ngưỡng nhắc của M2);
+  - `TON_TAI_DONG_DUNG_HAN` — tỷ lệ tồn tại hiện trường đóng trước hạn (M10);
+  - `DE_TRINH_DUNG_HAN` — tỷ lệ đề trình, hỏi đáp được trả lời trong hạn (M10);
+  - `SU_CO_AN_TOAN` — số sự việc an toàn theo mức trong kỳ (M2; thêm số liệu của DS-9 khi có);
+  - `NO_QUA_HAN` — công nợ phải thu quá hạn tại ngày cuối kỳ (M5).
+- **Bộ chỉ tiêu** (`KpiScorecard`): đối tượng (dự án hoặc đơn vị), kỳ (loại, từ ngày – đến ngày), trạng thái (`NHAP`, `DANG_THEO_DOI`, `CHO_DUYET`, `DA_DUYET`), người lập, người duyệt. **Dòng** (`KpiScorecardLine`): chỉ tiêu, mục tiêu, trọng số (phần vạn, tổng các dòng = 10.000), bảng bậc chấm điểm (danh sách ngưỡng → điểm, cấu hình theo dòng hoặc lấy mẫu của chỉ tiêu; **không có bảng mặc định của phần mềm** — người lập nhập), giá trị tính được (chụp khi chốt), thời điểm tính, giá trị điều chỉnh và lý do, người điều chỉnh, điểm, minh chứng (với chỉ tiêu nhập tay).
+- **Mẫu bộ chỉ tiêu** (`KpiTemplate`): bộ chỉ tiêu mẫu cho ban chỉ huy, cho phòng ban, để tạo nhanh mỗi kỳ.
+
+### M18.4 Quy tắc
+- Trong kỳ: giá trị chỉ tiêu tự động tính khi xem (không lưu), có ghi "tính lúc …". Khi **chốt kỳ**: chụp giá trị của mọi dòng, sau đó số liệu gốc có thay đổi cũng không đổi kết quả đã chốt (hiện chú thích "số liệu gốc đã đổi sau khi chốt: …").
+- Mỗi giá trị tự động **truy được về danh sách bản ghi gốc** (bấm số ra danh sách bút toán thu, biên bản, phiếu xuất… có liên kết).
+- Điểm dòng = điểm của bậc chứa giá trị (so theo chiều tốt); tổng điểm = Σ điểm × trọng số ÷ 10.000, làm tròn hai chữ số lẻ khi hiển thị (lưu `Decimal`). Đây là cách tổng hợp do phần mềm chọn, ghi rõ trên màn hình; 368 có quy chế riêng thì sửa bảng bậc.
+- **Người được đánh giá không tự sửa kết quả**: chỉ huy trưởng, giám đốc dự án của dự án được đánh giá không điều chỉnh, không duyệt bộ chỉ tiêu của dự án mình; người điều chỉnh phải ghi lý do, giữ nguyên số máy tính bên cạnh. Duyệt theo M14 (loại `KHAC` hoặc loại mới `KPI`, mặc định ban giám đốc).
+- Chỉ tiêu nhập tay: người nhập khác người duyệt; bắt buộc minh chứng (tệp hoặc ghi chú).
+- Phạm vi: người theo dự án chỉ thấy bộ chỉ tiêu của dự án mình; bộ của đơn vị chỉ người thuộc đơn vị đó và vai trò toàn công ty. Chỉ tiêu tiền (`THU_TIEN_KY`, `NO_QUA_HAN`, `CHI_PHI_THUC_HIEN`) che theo quyền xem tiền của phân hệ gốc (`DONG_TIEN_XEM`, `CHI_PHI_XEM`) — người không có quyền thấy điểm nhưng giá trị là `null`.
+- Pháp lý: không có. KPI đơn vị không xử lý dữ liệu cá nhân; KPI cá nhân (DS-6) sẽ gắn PL-17.
+
+### M18.5 Quyền
+| Quyền | Việc | Vai trò mặc định |
+|---|---|---|
+| `KPI_XEM` | Xem bộ chỉ tiêu trong phạm vi | Ban giám đốc, Giám đốc dự án, Chỉ huy trưởng (dự án mình), trưởng đơn vị |
+| `KPI_LAP` | Lập bộ chỉ tiêu, mẫu, nhập chỉ tiêu tay, chốt kỳ | Ban giám đốc, Quản trị |
+| `KPI_DIEU_CHINH` | Điều chỉnh giá trị có lý do (không với đối tượng mình thuộc) | Ban giám đốc |
+
+### M18.6 Màn hình
+Mục menu mới "Chỉ tiêu" (nhóm quản trị): bảng bộ chỉ tiêu theo kỳ (đối tượng, tổng điểm, xếp hạng, trạng thái); chi tiết bộ (dòng: chỉ tiêu, mục tiêu, giá trị, điểm, trọng số, thanh tiến độ; bấm giá trị ra bản ghi gốc; khối điều chỉnh có lý do); biểu đồ xu hướng 6 kỳ (theo bộ thành phần, SVG nhẹ như M12); mẫu bộ chỉ tiêu; thư viện chỉ tiêu (chỉ đọc mô tả cách tính). Tổng quan lãnh đạo có ô "Chỉ tiêu kỳ này" theo dự án.
+
+### M18.7 Kiểm thử bắt buộc
+1. `THU_TIEN_KY` lấy đúng số đã về tài khoản trong kỳ (bút toán thu), không lấy số đề nghị thanh toán; phần thu hộ liên danh chỉ tính phần 368.
+2. Mỗi chỉ tiêu tự động khớp bộ số giả lập tính tay; bấm số ra đúng danh sách bản ghi gốc.
+3. Chốt kỳ chụp giá trị; sửa số liệu gốc sau khi chốt không đổi kết quả.
+4. Chỉ huy trưởng của dự án được đánh giá không điều chỉnh, không duyệt được kết quả của dự án mình; điều chỉnh bắt buộc lý do và giữ số máy tính.
+5. Trọng số không đủ 10.000 thì không chuyển `DANG_THEO_DOI` được; điểm theo bậc đúng chiều tốt.
+6. Che: người không có `DONG_TIEN_XEM` thấy điểm nhưng giá trị chỉ tiêu tiền là `null`.
+
+---
+
+## 6. Chia việc (chung)
+Thứ tự gợi ý: **M14 trước** (các phân hệ sau dùng luồng duyệt chung), M15 sau M14-2, M16 sau M13-4 và M13-6, M17-3 sau M12-5 (tham khảo năng suất chờ DS-7, làm được không có), M18 sau M12-6.
+- M14-1 dữ liệu và API bộ luồng duyệt (bảng hạn mức có phiên bản, bậc, cấp, phiên duyệt, bước, ủy quyền, tách nhiệm vụ, nhắc `CHO_DUYET`) · M14-2 chuyển các luồng đang có sang bộ chung với bảng mặc định giữ nguyên hành vi (mọi kiểm thử cũ vẫn đạt) · M14-3 màn hình Chờ tôi duyệt, cấu hình hạn mức có xem trước, ủy quyền, khung Luồng duyệt dùng chung.
+- M15-1 ánh xạ, hộp thư đi chứng từ với khóa nghiệp vụ, hàng đợi lỗi, nối các phân hệ nguồn · M15-2 bộ kết nối Excel mở rộng (xuất chứng từ, nhập kết quả, chênh mã), nhật ký giao tiếp, phát lại, khung bộ kết nối phần mềm cụ thể · M15-3 khóa kỳ quản trị ở các phân hệ tiền, đối chiếu công nợ với tệp số dư từ kế toán · M15-4 màn hình Kết nối kế toán và nhãn trạng thái kế toán ở chứng từ gốc.
+- M16-1 trạm, cấp phối có phiên bản, mẻ trộn, sai số, nhập tệp trạm, phiếu xuất nguyên liệu nháp · M16-2 vé giao, phiếu cân, nhận ở công trường, đối chiếu trạm – công trường, chi phí nguồn `TRAM_TRON`, cấp hộ thầu phụ, "Lấy từ vé giao" ở nhật ký · M16-3 địa điểm, tuyến, chuyến xe, đối chiếu nhiên liệu theo km, bảng kê tháng xe thuê, giải trình khi duyệt trả hóa đơn · M16-4 màn hình Trạm trộn và Chuyến xe (có điện thoại).
+- M17-1 kho hồ sơ năng lực (công trình đã làm, chứng chỉ doanh nghiệp và nhắc, tài chính năm, đọc nhân sự và máy, lọc, xuất, tải tệp) · M17-2 cơ hội dự thầu, bảo lãnh dự thầu không cần dự án, cảnh báo khi trình quyết định, hồ sơ nộp, làm rõ, kết quả, chuyển trúng thành dự án một lần · M17-3 giá dự thầu có phương án và phiên bản, phân tích đơn giá, bảng giá phương án, so sánh, tham khảo thực tế và giá mua gần nhất · M17-4 màn hình Đấu thầu và Hồ sơ năng lực.
+- M18-1 thư viện chỉ tiêu tự động, bộ chỉ tiêu, mẫu, chốt kỳ, điều chỉnh, duyệt · M18-2 màn hình Chỉ tiêu và ô ở tổng quan lãnh đạo.
+
+## 7. Điểm cần 368 xác nhận
+1. **Ma trận duyệt** (khảo sát D08): hạn mức tiền và cấp duyệt thực tế của từng loại chứng từ; ai được thay người vắng; có cần ký nháy nhiều người cùng cấp không. Mặc định hiện là bảng phiên tự động đặt (mục M14.4).
+2. **Phần mềm kế toán** 368 đang dùng là gì, phiên bản nào, có nhập được tệp Excel/XML hay có giao diện kết nối không; **chế độ kế toán** áp dụng (khảo sát D14) để kế toán trưởng nhập tài khoản mặc định; chứng từ nào cần đẩy sang (mặc định: hóa đơn ra vào, thu chi, phiếu kho, kỳ thầu phụ).
+3. Có khóa kỳ quản trị theo tháng không; ngày khóa thường là ngày nào của tháng sau.
+4. **Trạm trộn**: 368 có mấy trạm, loại gì (bê tông xi măng, bê tông nhựa, cấp phối); máy tính điều khiển trạm xuất được tệp gì; vé giao đang in sẵn số hay tự đánh; có bán ra ngoài không; đơn giá chuyển nội bộ do ai đặt.
+5. Sai số cân cho phép của từng thành phần lấy theo cấp phối được duyệt hay quy định nội bộ — ai nhập.
+6. **Xe vận chuyển thuê** tính theo chuyến, m3, tấn hay tấn × km; bảng kê tháng do ai lập, ai đối chiếu.
+7. **Đấu thầu**: phòng nào phụ trách (mặc định "phòng kế hoạch"); danh sách loại chứng chỉ năng lực đang có; cách lập giá dự thầu hiện nay (Excel, phần mềm dự toán nào) để làm mẫu nhập.
+8. **KPI**: bộ chỉ tiêu hiện dùng cho ban chỉ huy và phòng ban (nếu có), kỳ đánh giá, bảng chấm điểm; quy chế lương thưởng (QC-13) cho phần cá nhân ở DS-6.
+
+## 8. Điểm cần sửa ở đặc tả khác (luồng B không sửa; đã xếp vào việc của luồng A)
+- `docs/45` M9-3, `docs/47` M11 mục 4.2, `docs/48` M12 mục 4.4, 4.7, `docs/43` M4-2, `docs/45` M9-4: cấu hình hạn mức và luồng duyệt riêng chuyển sang bộ chung M14 — làm trong M14-2, giữ nguyên hành vi mặc định.
+- `docs/44` M5-3: giao diện `AccountingConnector` thêm `exportVouchers`, `importResults`; tệp Excel hiện có (hóa đơn, thu chi, công nợ) giữ nguyên — M15-2. Các phân hệ tiền thêm kiểm tra kỳ quản trị đã khóa — M15-3.
+- `docs/40` M1: `Guarantee.projectId` thành tùy chọn, thêm `bidOpportunityId`; sổ bảo lãnh và hạn mức ngân hàng tính cả bảo lãnh dự thầu chưa có dự án — M17-2. Mục 5 vai trò: thêm `TRAM_TRUONG` (M16-1), `PHONG_KE_HOACH` (M17-1).
+- `docs/49` M13: hồ sơ máy thêm dung tích thùng; hợp đồng thuê máy thêm đơn vị tính `CHUYEN`, `M3`, `TAN`, `TAN_KM` — làm trong M16-3. Cân của trạm đăng ký như máy để dùng kiểm định.
+- `docs/48` M12: sổ chi phí thêm nguồn `TRAM_TRON` — M16-2; khởi tạo dự toán nội bộ từ giá dự thầu — M17-2.
+- `docs/41` M2: nút "Lấy từ vé giao" ở phần vật tư — M16-2.
+- `docs/46` M7: trung tâm nhắc hạn thêm loại `CHO_DUYET` (M14-1), `TRAM_TRON` (M16-1), `DAU_THAU` (M17-1); tổng quan lãnh đạo thêm ô chỉ tiêu (M18-2).
+- DS-5 (nhân sự): kho năng lực đọc hồ sơ nhân sự và chứng chỉ của DS-5 thay cho `KeyPersonnel`. DS-6 (giao việc, KPI cá nhân): dùng thư viện chỉ tiêu và cách chốt kỳ của M18, không tạo thư viện thứ hai. DS-7: lưu bộ số liệu năng suất, đơn giá thực tế theo loại công việc khi kết thúc hạng mục, có hàm tra cứu cho M17-3. DS-8: AI đọc hồ sơ mời thầu (AI-BID) và ghép mẻ – xe – mẫu (AI-MIX) qua lớp AI.
+- `docs/10`: thêm đề xuất PL-55, PL-56 (đã thêm trong việc DS-4).

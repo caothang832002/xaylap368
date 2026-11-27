@@ -83,6 +83,8 @@ Chưa đưa vào phạm vi. Anh Cao Thắng duyệt từng nhóm rồi mới chu
 | PL-52 | Thời giờ làm việc, làm thêm giờ của người lao động trên công trường: giới hạn giờ làm thêm, ghi nhận (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/49 mục 4.3; quy tắc nạp sẵn mức cảnh báo, ngưỡng để trống chờ pháp chế nhập) | Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
 | PL-53 | Xe máy chuyên dùng, máy thi công: đăng ký, kiểm định an toàn kỹ thuật và bảo vệ môi trường khi lưu hành (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/49 mục 4.12) | Văn bản hiện hành về xe máy chuyên dùng — chưa xác định số hiệu | |
 | PL-54 | Điều kiện người vận hành máy, thiết bị thi công: chứng chỉ, giấy phép, huấn luyện (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/49 mục 4.2, 4.12) | Văn bản hiện hành về an toàn lao động và xe máy chuyên dùng — chưa xác định số hiệu | |
+| PL-55 | Phương tiện đo (cân) dùng trong giao nhận vật liệu phải được kiểm định, hiệu chuẩn theo quy định về đo lường (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/51 mục M16.4) | Luật Đo lường và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
+| PL-56 | Hồ sơ dự thầu: hiệu lực hồ sơ, bảo đảm dự thầu (giá trị, thời hạn), làm rõ hồ sơ (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/51 mục M17.4) | Luật Đấu thầu và nghị định hướng dẫn hiện hành — chưa đối chiếu | |
 
 ## Ca kiểm thử pháp lý (theo GPT)
 
