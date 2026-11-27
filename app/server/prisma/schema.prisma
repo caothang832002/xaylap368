@@ -940,10 +940,13 @@ model PaymentDeduction {
   description String
   amount      BigInt
   sortOrder   Int    @default(0)
+  /// M9-4 (docs/45 mục 6 bài 6): khoản khấu trừ do hệ thống sinh từ phiếu xuất cấp hộ thầu phụ; null = khoản nhập tay.
+  stockVoucherId String? @db.Uuid
 
   period PaymentPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
 
   @@index([periodId])
+  @@index([stockVoucherId])
 }
 
 /// M4-2 (docs/43 mục 3, docs/40 mục 4.7): sổ tiền giữ lại THẬT — ghi khi chốt kỳ, xóa khi hủy chốt.
@@ -2023,4 +2026,111 @@ model PurchaseOrderLine {
   @@index([orderId])
   @@index([requisitionLineId])
   @@index([projectId, materialId])
+}
+
+// ---------------------------------------------------------------- M9-4 (docs/45): hóa đơn nhà cung cấp, đối chiếu ba chiều, công nợ
+
+enum SupplierInvoiceStatus {
+  /// Lệch đơn mua hoặc phiếu nhập quá dung sai: giữ lại chờ xử lý, chưa được duyệt trả.
+  GIU_LAI
+  /// Khớp ba chiều, chờ người có quyền duyệt trả.
+  CHO_DUYET
+  DA_DUYET
+  HUY
+}
+
+/// Hóa đơn của nhà cung cấp cho một đơn mua. Không sửa, không xóa: nhập sai thì hủy có lý do rồi nhập lại.
+model SupplierInvoice {
+  id              String                @id @default(uuid()) @db.Uuid
+  projectId       String                @db.Uuid
+  purchaseOrderId String                @db.Uuid
+  supplierId      String                @db.Uuid
+  number          String
+  /// Ký hiệu hóa đơn.
+  series          String
+  date            DateTime              @db.Date
+  /// Hạn thanh toán (nhập tay theo điều khoản của đơn mua); null = chưa có hạn.
+  dueDate         DateTime?             @db.Date
+  /// Thuế suất GTGT trên hóa đơn (phần vạn); null = không kê thuế suất.
+  vatRateBp       Int?
+  amountBeforeTax BigInt
+  vatAmount       BigInt
+  totalAmount     BigInt
+  status          SupplierInvoiceStatus
+  /// Kết quả đối chiếu ba chiều lần gần nhất (chụp lại để xem vì sao bị giữ).
+  matchResult     Json?
+  matchedAt       DateTime?
+  note            String?
+  createdById     String?               @db.Uuid
+  createdAt       DateTime              @default(now())
+  approvedById    String?               @db.Uuid
+  approvedAt      DateTime?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  cancelledById   String?               @db.Uuid
+
+  lines       SupplierInvoiceLine[]
+  allocations SupplierPaymentAllocation[]
+
+  @@index([projectId, supplierId])
+  @@index([purchaseOrderId])
+  @@index([supplierId, series, number])
+}
+
+model SupplierInvoiceLine {
+  id                  String  @id @default(uuid()) @db.Uuid
+  projectId           String  @db.Uuid
+  invoiceId           String  @db.Uuid
+  purchaseOrderLineId String  @db.Uuid
+  materialId          String  @db.Uuid
+  quantity            Decimal @db.Decimal(20, 4)
+  /// Đơn giá chưa thuế trên hóa đơn (đồng trên một đơn vị chính).
+  unitPrice           BigInt
+  /// Thành tiền chưa thuế của dòng, làm tròn theo dòng.
+  lineTotal           BigInt
+  sortOrder           Int     @default(0)
+
+  invoice SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@index([purchaseOrderLineId])
+}
+
+/// Một lần chi tiền cho nhà cung cấp. Phần chưa phân bổ vào hóa đơn là tiền trả trước (tạm ứng nhà cung cấp).
+model SupplierPayment {
+  id              String    @id @default(uuid()) @db.Uuid
+  projectId       String    @db.Uuid
+  supplierId      String    @db.Uuid
+  /// Đơn mua làm căn cứ khi trả trước (chưa có hóa đơn).
+  purchaseOrderId String?   @db.Uuid
+  date            DateTime  @db.Date
+  amount          BigInt
+  /// Số chứng từ chi (ủy nhiệm chi, phiếu chi). Không lưu số tài khoản ngân hàng.
+  documentRef     String
+  note            String?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  cancelledById   String?   @db.Uuid
+  createdById     String?   @db.Uuid
+  createdAt       DateTime  @default(now())
+
+  allocations SupplierPaymentAllocation[]
+
+  @@index([projectId, supplierId])
+}
+
+model SupplierPaymentAllocation {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  paymentId   String   @db.Uuid
+  invoiceId   String   @db.Uuid
+  amount      BigInt
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  payment SupplierPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  invoice SupplierInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([paymentId])
+  @@index([invoiceId])
 }

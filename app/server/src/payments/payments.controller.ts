@@ -20,6 +20,7 @@ import { LegalRulesService } from '../legal/legal-rules.service.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { basisOf, computeLines, defaultInputs, payableLimit, pendingVariationQuantity, previousTotals, type BoqForPayment, type ComputedLine, type LineInput, type PriorLine } from './payment-calc.js';
 import { loadSummaries, summaryView } from './payment-summary-queries.js';
+import { syncSuppliedDeductions } from './supplied-deductions.js';
 
 const zQuantity = z.string().transform((value, ctx) => {
   const scaled = parseQuantity(value);
@@ -182,6 +183,8 @@ export class PaymentsController {
         },
       });
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: created.id, action: 'TAO', projectId: contract.projectId, userId: me.userId, after: { ky: periodNo, tuNgay: input.tuNgay, denNgay: input.denNgay, soDong: computed.lines.length } });
+      // M9-4 (docs/45 bài kiểm thử 6): kỳ của hợp đồng giao thầu tự lấy vật tư cấp hộ chưa khấu trừ làm khoản khấu trừ.
+      if (contract.direction === 'GIAO_THAU') await syncSuppliedDeductions(tx as unknown as ScopedPrisma, created.id, me.userId);
       return created;
     });
     return periodView(scoped, this.rules, me, contract, period.id);

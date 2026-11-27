@@ -25,6 +25,7 @@ import { blocks } from '../legal/rules.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { DEDUCTION_SETTING_KEY, deductionCategories, fullRecoveryChecks, loadSummaries, summaryView } from './payment-summary-queries.js';
 import { freeze, nextStatus, type PeriodAction, type PeriodSummary } from './payment-summary.js';
+import { SUPPLIED_CATEGORY, suppliedVouchers, syncSuppliedDeductions } from './supplied-deductions.js';
 
 const zNonNegative = zMoney.refine((v) => v >= 0n, 'Số tiền không được âm.');
 const zReason = z.string().trim().min(1, 'Phải ghi lý do.');
@@ -100,7 +101,8 @@ export class PaymentWorkflowController {
     }
     await scoped.$transaction(async (tx) => {
       if (input.khauTruKhac) {
-        await tx.paymentDeduction.deleteMany({ where: { periodId: id } });
+        // M9-4: khoản khấu trừ vật tư cấp hộ do hệ thống sinh từ phiếu xuất kho thì giữ nguyên, không thay bằng tay.
+        await tx.paymentDeduction.deleteMany({ where: { periodId: id, stockVoucherId: null } });
         await tx.paymentDeduction.createMany({ data: input.khauTruKhac.map((d, i) => ({ projectId: before.projectId, periodId: id, category: d.loai, description: d.dienGiai, amount: d.soTien, sortOrder: i })) });
       }
       const after = await tx.paymentPeriod.update({
@@ -119,6 +121,49 @@ export class PaymentWorkflowController {
     return this.result(scoped, me, contract, id);
   }
 
+  // ---------------------------------------------------------------- Vật tư cấp hộ thầu phụ (M9-4, docs/45 bài kiểm thử 6)
+
+  /**
+   * Vật tư cấp hộ của một hợp đồng giao thầu: từng phiếu xuất đã ghi sổ, giá trị xuất, đã hoàn, đã khấu trừ ở kỳ nào, còn chưa
+   * khấu trừ. Có giá trị xuất kho nên cần quyền xem giá kho và quyền xem đơn giá giao thầu.
+   */
+  @Get('hop-dong/:id/cap-ho')
+  async supplied(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const contract = await getContractOr404(scoped, id);
+    if (contract.direction !== 'GIAO_THAU') throw new BadRequestException('Vật tư cấp hộ chỉ có ở hợp đồng giao thầu.');
+    requirePermission(me, 'KHO_XEM_GIA', contract.projectId);
+    if (!canSeeContractPriceTotals(outputContextFor(me), contract)) throw new ForbiddenException('Cần quyền xem đơn giá giao thầu để xem vật tư cấp hộ của hợp đồng này.');
+    const vouchers = await suppliedVouchers(scoped, contract.id);
+    const deductions = vouchers.length ? await scoped.paymentDeduction.findMany({ where: { stockVoucherId: { in: vouchers.map((v) => v.id) }, period: { status: { not: 'HUY' } } }, include: { period: { select: { id: true, periodNo: true, status: true } } } }) : [];
+    const byVoucher = new Map(deductions.map((d) => [d.stockVoucherId!, d]));
+    const rows = vouchers.map((v) => {
+      const d = byVoucher.get(v.id);
+      return {
+        phieuKhoId: v.id, soPhieu: v.number, ngay: v.date, khoId: v.warehouseId, giaTriXuat: v.issued, giaTriHoan: v.returned, giaTriCapHo: v.net,
+        kyKhauTru: d ? { id: d.period.id, ky: d.period.periodNo, trangThai: d.period.status, soTien: d.amount } : null,
+        chuaKhauTru: d ? 0n : v.net,
+        // Thầu phụ hoàn vật tư sau khi kỳ khấu trừ đã trình duyệt: số đã khấu trừ lớn hơn giá trị cấp hộ thực — cần điều chỉnh tay ở kỳ sau.
+        chenhLechCanDieuChinh: d ? d.amount - v.net : 0n,
+      };
+    });
+    const sum = (pick: (r: (typeof rows)[number]) => bigint) => rows.reduce((a, r) => a + pick(r), 0n);
+    return { contractId: contract.id, loaiKhauTru: SUPPLIED_CATEGORY, phieu: rows, tong: { giaTriCapHo: sum((r) => r.giaTriCapHo), daKhauTru: sum((r) => r.kyKhauTru?.soTien ?? 0n), chuaKhauTru: sum((r) => r.chuaKhauTru), chenhLechCanDieuChinh: sum((r) => r.chenhLechCanDieuChinh) } };
+  }
+
+  /** Lấy lại khoản khấu trừ vật tư cấp hộ của một kỳ còn nháp theo sổ kho hiện tại. */
+  @Post('thanh-toan/ky/:id/cap-ho/lam-moi')
+  async refreshSupplied(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const before = await this.periodOr404(scoped, id);
+    requirePermission(me, 'THANH_TOAN_LAP', before.projectId);
+    if (before.status !== 'NHAP') throw new ConflictException('Kỳ thanh toán không còn ở trạng thái nháp nên không lấy lại khấu trừ cấp hộ được.');
+    const contract = await getContractOr404(scoped, before.contractId);
+    if (contract.direction !== 'GIAO_THAU') throw new BadRequestException('Vật tư cấp hộ chỉ có ở kỳ thanh toán của hợp đồng giao thầu.');
+    await scoped.$transaction((tx) => syncSuppliedDeductions(tx as unknown as ScopedPrisma, id, me.userId));
+    return this.result(scoped, me, contract, id);
+  }
+
   // ---------------------------------------------------------------- Luồng duyệt
 
   /** Trình duyệt: kiểm trần, số dư tạm ứng, giá trị đề nghị; chụp các số tính ra để kỳ sau không bị đổi theo điều khoản mới. */
@@ -131,6 +176,8 @@ export class PaymentWorkflowController {
     const contract = await getContractOr404(scoped, before.contractId);
     const earlier = await scoped.paymentPeriod.findFirst({ where: { contractId: contract.id, periodNo: { lt: before.periodNo }, status: 'NHAP' }, select: { periodNo: true } });
     if (earlier) throw new ConflictException(`Kỳ ${earlier.periodNo} còn ở trạng thái nháp; phải trình duyệt (hoặc hủy) kỳ trước rồi mới trình kỳ này.`);
+    // M9-4: chốt lại khoản khấu trừ vật tư cấp hộ theo sổ kho ngay trước khi tính và chụp số của kỳ.
+    if (contract.direction === 'GIAO_THAU') await scoped.$transaction((tx) => syncSuppliedDeductions(tx as unknown as ScopedPrisma, id, me.userId));
     const summary = await this.summaryOrThrow(scoped, contract, id);
     if (summary.periodValue === 0n && summary.otherDeductions === 0n) throw new BadRequestException('Kỳ chưa có giá trị nào để trình duyệt.');
     this.assertNoErrors(summary);

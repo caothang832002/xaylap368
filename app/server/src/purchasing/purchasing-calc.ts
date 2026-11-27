@@ -21,6 +21,10 @@ export interface PurchasingConfig {
   dungSaiNhanVuotPhanVan: number;
   /** Đơn giá lệch quá ngưỡng này (phần vạn) so với lần mua gần nhất thì gợi ý xem lại. */
   nguongLechGiaPhanVan: number;
+  /** M9-4, đối chiếu ba chiều: lũy kế số lượng trên hóa đơn được vượt số đã nhập kho bao nhiêu phần vạn (0 = phải không vượt). */
+  dungSaiHoaDonSoLuongPhanVan: number;
+  /** M9-4, đối chiếu ba chiều: đơn giá trên hóa đơn được lệch đơn giá đơn mua bao nhiêu phần vạn (0 = phải đúng bằng). */
+  dungSaiHoaDonGiaPhanVan: number;
 }
 
 export const DEFAULT_PURCHASING_CONFIG: PurchasingConfig = {
@@ -30,6 +34,8 @@ export const DEFAULT_PURCHASING_CONFIG: PurchasingConfig = {
   ],
   dungSaiNhanVuotPhanVan: 0,
   nguongLechGiaPhanVan: 1000,
+  dungSaiHoaDonSoLuongPhanVan: 0,
+  dungSaiHoaDonGiaPhanVan: 0,
 };
 
 /** Chuẩn hóa cấu hình đọc từ CSDL; dữ liệu hỏng thì về mặc định (đóng khi không chắc: không tự nới hạn mức). */
@@ -45,6 +51,8 @@ export function purchasingConfigFrom(value: unknown): PurchasingConfig {
     bacDuyet: valid ? sorted : DEFAULT_PURCHASING_CONFIG.bacDuyet,
     dungSaiNhanVuotPhanVan: bp(v.dungSaiNhanVuotPhanVan, DEFAULT_PURCHASING_CONFIG.dungSaiNhanVuotPhanVan),
     nguongLechGiaPhanVan: bp(v.nguongLechGiaPhanVan, DEFAULT_PURCHASING_CONFIG.nguongLechGiaPhanVan),
+    dungSaiHoaDonSoLuongPhanVan: bp(v.dungSaiHoaDonSoLuongPhanVan, DEFAULT_PURCHASING_CONFIG.dungSaiHoaDonSoLuongPhanVan),
+    dungSaiHoaDonGiaPhanVan: bp(v.dungSaiHoaDonGiaPhanVan, DEFAULT_PURCHASING_CONFIG.dungSaiHoaDonGiaPhanVan),
   };
 }
 
