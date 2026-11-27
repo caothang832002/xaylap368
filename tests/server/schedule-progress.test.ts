@@ -122,7 +122,7 @@ describe.skipIf(!hasDatabase)('M12-3: tình hình tiến độ qua API (PostgreS
   type Row = {
     id: string; ten: string; loai: string; cachTinh: string; batDau: string; ketThuc: string; baselineBatDau: string | null; baselineKetThuc: string | null; coTrongBaseline: boolean | null; lechKetThucNgay: number | null;
     tyLeThucTePhanVan: number; tyLeKeHoachPhanVan: number; chenhLechPhanVan: number; mucCham: string | null; quaHan: boolean; duKienKetThuc: string | null; batDauThucTe: string | null; ketThucThucTe: string | null;
-    mocHopDong: { id: string; ngayHienHanh: string; nguyCoTre: boolean } | null; khoiLuong: { dongBoqKey: string; keHoach: string; daXacNhan: string; khongPhanDinh: string }[]; canhBao: string[];
+    mocHopDong: { id: string; ngayHienHanh: string; nguyCoTre: boolean } | null; khoiLuong: { dongBoqKey: string; keHoach: string; daXacNhan: string; khongPhanDinh: string; tyLePhanVan: number | null }[]; canhBao: string[];
   };
   type Progress = { soVoi: { loai: string; baseline: { id: string; so: number } | null }; tongHop: { tyLeThucTePhanVan: number; tyLeKeHoachPhanVan: number; chenhLechPhanVan: number; soViecCham: number; soViecChamDo: number; soMocNguyCoTre: number }; congViec: Row[]; phuThuocViPham: { viecTruoc: string; viecSau: string }[]; canhBao: string[]; ghiChu: string };
   type Item = { loai: string; id: string; duAnId: string; moTa: string; hetHan: string; khoa: string; muc: { kind: string; moc?: number; daysLeft: number } };
@@ -207,7 +207,7 @@ describe.skipIf(!hasDatabase)('M12-3: tình hình tiến độ qua API (PostgreS
     expect(at5.soVoi).toEqual({ loai: 'KE_HOACH_HIEN_TAI', baseline: null });
     expect(at5.ghiChu).toContain('tuyến tính');
     // A: 100 + 20 (bản đính chính thay bản 40) + 100 = 220 / 400.
-    expect(row(at5, 'A')).toMatchObject({ cachTinh: 'THEO_KHOI_LUONG', tyLeThucTePhanVan: 5500, tyLeKeHoachPhanVan: 3333, chenhLechPhanVan: 2167, mucCham: null, quaHan: false, khoiLuong: [{ dongBoqKey: lineA, keHoach: '400.0000', daXacNhan: '220.0000', khongPhanDinh: '0.0000' }] });
+    expect(row(at5, 'A')).toMatchObject({ cachTinh: 'THEO_KHOI_LUONG', tyLeThucTePhanVan: 5500, tyLeKeHoachPhanVan: 3333, chenhLechPhanVan: 2167, mucCham: null, quaHan: false, khoiLuong: [{ dongBoqKey: lineA, keHoach: '400.0000', daXacNhan: '220.0000', khongPhanDinh: '0.0000', tyLePhanVan: 5500 }] });
     expect(row(at5, 'A').batDauThucTe).toBe('2026-11-03T00:00:00.000Z'); // tự lấy ngày nhật ký đầu tiên
     expect(row(at5, 'A').ketThucThucTe).toBeNull();
     expect(row(at5, 'A').duKienKetThuc).toBe('2026-11-12T00:00:00.000Z');
@@ -220,7 +220,7 @@ describe.skipIf(!hasDatabase)('M12-3: tình hình tiến độ qua API (PostgreS
     expect(row(await progress('2026-11-09'), 'A')).toMatchObject({ tyLeThucTePhanVan: 5500, khoiLuong: [{ daXacNhan: '220.0000' }] });
     // 10/11: lũy kế 470 > 400 → tối đa 100%; ngày kết thúc thực tế tự lấy ngày đạt 100%.
     const at10 = await progress('2026-11-10');
-    expect(row(at10, 'A')).toMatchObject({ tyLeThucTePhanVan: 10_000, ketThucThucTe: '2026-11-10T00:00:00.000Z', duKienKetThuc: null, khoiLuong: [{ daXacNhan: '470.0000' }] });
+    expect(row(at10, 'A')).toMatchObject({ tyLeThucTePhanVan: 10_000, ketThucThucTe: '2026-11-10T00:00:00.000Z', duKienKetThuc: null, khoiLuong: [{ daXacNhan: '470.0000', tyLePhanVan: 10_000 }] });
     expect(row(at10, 'S').tyLeThucTePhanVan).toBe(5500); // (100% + 10%) / 2
     // Người xem được dự án thì xem được; người ngoài dự án không thấy; không có số tiền.
     expect((await progress('2026-11-10', '', engineer)).congViec).toHaveLength(6);

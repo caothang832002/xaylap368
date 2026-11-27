@@ -67,7 +67,7 @@ const hsDrawings = [
   { ...hsDrawing, id: 'bv2', soHieu: 'KC-T1-02', ten: 'Bố trí cốt thép thân trụ T1 (giả lập)', soPhienBan: 2, soBanChoDuyet: 0, banHoanCong: hsRev('rv4', 2, 'HC1', 'HOAN_CONG', 'DA_DUYET', { laBanHoanCongHienHanh: true }) },
   { ...hsDrawing, id: 'bv3', soHieu: 'TN-01', ten: 'Thoát nước mặt cầu (giả lập)', boMon: 'Thoát nước', hangMucId: null, soPhienBan: 1, banHienHanh: null, soBanChoDuyet: 1 },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'AI_CAU_HINH_SUA', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'THAY_DOI_LAP', 'THAY_DOI_GHI_KET_QUA', 'XEM_DON_GIA_GIAO_THAU'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['TIEN_DO_SUA', 'TIEN_DO_DUYET', 'BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'AI_CAU_HINH_SUA', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'THAY_DOI_LAP', 'THAY_DOI_GHI_KET_QUA', 'XEM_DON_GIA_GIAO_THAU'] }], quyenCapRieng: [] };
 // ---- M7-3: dữ liệu giả cho bảo hiểm, thiết bị – kiểm định, bảo hành (mọi tên, số đều là giả).
 const bhKinds = [
   { ma: 'CONG_TRINH', ten: 'Bảo hiểm công trình trong thời gian xây dựng', benCoNghiaVuMacDinh: 'CHU_DAU_TU', batBuoc: true },
@@ -653,6 +653,83 @@ const tdRoutes = {
 };
 // ---- M11-5 HẾT
 
+// ---- M12-4: dữ liệu giả cho màn hình Tiến độ (mọi tên, ngày, số đều là giả; số % là số máy chủ giả lập trả, giao diện không tính).
+const tdoDay = (d) => `${d}T00:00:00.000Z`;
+const tdoBaseline = { id: 'tb0', so: 0, ten: 'Baseline 0', ngayChup: tdoDay('2026-10-01'), nguoiChupId: 'u9', nguoiChup: 'Chỉ huy trưởng giả lập', nguoiDuyetId: 'u8', nguoiDuyet: 'Giám đốc dự án giả lập', duyetLuc: '2026-10-02T03:00:00.000Z', lyDo: null, thayDoiCanCuId: null, trangThai: 'DA_DUYET' };
+const tdoDraft = { id: 'tb1', so: 1, ten: 'Baseline 1', ngayChup: tdoDay('2026-11-20'), nguoiChupId: 'u9', nguoiChup: 'Chỉ huy trưởng giả lập', nguoiDuyetId: null, nguoiDuyet: null, duyetLuc: null, lyDo: 'Gia hạn GH-0001 đã được chấp thuận (giả lập)', thayDoiCanCuId: null, trangThai: 'NHAP' };
+const tdoTask = (id, ma, ten, cap, chaId, loai, batDau, ketThuc, thucTe, keHoach, extra = {}) => ({
+  id, taskKey: `k-${id}`, ma, ten, chaId, cap, loai, gang: false, hangMucId: null, batDau: tdoDay(batDau), ketThuc: tdoDay(ketThuc), thoiLuongNgay: loai === 'MOC' ? 0 : 20,
+  baselineBatDau: tdoDay(batDau), baselineKetThuc: tdoDay(ketThuc), coTrongBaseline: true, lechKetThucNgay: 0, cachTinh: loai === 'TOM_TAT' ? 'THEO_VIEC_CON' : loai === 'MOC' ? 'NHAP_TAY' : 'THEO_KHOI_LUONG',
+  tyLeThucTePhanVan: thucTe, tyLeKeHoachPhanVan: keHoach, chenhLechPhanVan: thucTe - keHoach, mucCham: null, quaHan: false, duKienKetThuc: null, batDauThucTe: null, ketThucThucTe: null, ngayThucTeTuNhatKy: false,
+  mocHopDong: null, khoiLuong: [], canhBao: [], ...extra,
+});
+const tdoTasks = [
+  tdoTask('t1', '1', 'Công tác chuẩn bị (giả lập)', 1, null, 'TOM_TAT', '2026-10-05', '2026-10-24', 10000, 10000),
+  tdoTask('t2', '1.1', 'Lán trại, đường công vụ, bãi đúc dầm', 2, 't1', 'CONG_VIEC', '2026-10-05', '2026-10-24', 10000, 10000, { batDauThucTe: tdoDay('2026-10-05'), ketThucThucTe: tdoDay('2026-10-23'), ngayThucTeTuNhatKy: true }),
+  tdoTask('t3', '2', 'Kết cấu phần dưới (giả lập)', 1, null, 'TOM_TAT', '2026-10-19', '2027-01-16', 4150, 5480, { mucCham: 'VANG', lechKetThucNgay: 6, baselineKetThuc: tdoDay('2027-01-10') }),
+  tdoTask('t4', '2.1', 'Cọc khoan nhồi D1200 trụ T1 – T4', 2, 't3', 'CONG_VIEC', '2026-10-19', '2026-11-21', 6800, 10000, {
+    gang: true, mucCham: 'DO', quaHan: true, duKienKetThuc: tdoDay('2026-12-10'), batDauThucTe: tdoDay('2026-10-20'), ngayThucTeTuNhatKy: true,
+    khoiLuong: [
+      { dongBoqKey: 'k1', maDong: 'AC.32110', noiDung: 'Bê tông cọc khoan nhồi D1200, mác C30 (giả lập)', donVi: 'm3', keHoach: '1250.0000', daXacNhan: '850.0000', khongPhanDinh: '0.0000', tyLePhanVan: 6800 },
+      { dongBoqKey: 'k2', maDong: 'AF.61120', noiDung: 'Gia công, lắp dựng lồng thép cọc khoan nhồi (giả lập)', donVi: 'tấn', keHoach: '186.5000', daXacNhan: '126.8200', khongPhanDinh: '0.0000', tyLePhanVan: 6800 },
+    ],
+    canhBao: ['Đã quá ngày kết thúc kế hoạch 21/11/2026 mà mới đạt 68%.'],
+  }),
+  tdoTask('t5', '2.2', 'Bệ trụ, thân trụ T1 – T4', 2, 't3', 'CONG_VIEC', '2026-11-09', '2026-12-26', 3000, 4250, {
+    cachTinh: 'NHAP_TAY', mucCham: 'VANG', duKienKetThuc: tdoDay('2027-01-05'), batDauThucTe: tdoDay('2026-11-10'), lechKetThucNgay: 6, baselineKetThuc: tdoDay('2026-12-20'),
+    mocHopDong: { id: 'm2', ma: 'TG-01', ten: 'Hoàn thành kết cấu phần dưới các trụ T1 – T4 (giả lập)', ngayHienHanh: tdoDay('2026-12-31'), soNgayDaGiaHan: 6, daDat: false, nguyCoTre: true },
+    canhBao: ['Chậm 12,5 điểm % so với kế hoạch (thực tế 30%, kế hoạch 42,5%).', 'Có nguy cơ trễ mốc hợp đồng "Hoàn thành kết cấu phần dưới các trụ T1 – T4 (giả lập)": dự kiến kết thúc 05/01/2027, sau ngày hiện hành của mốc 31/12/2026.'],
+  }),
+  tdoTask('t6', '2.3', 'Mố M1, M2 và tường cánh', 2, 't3', 'CONG_VIEC', '2026-12-07', '2027-01-16', 0, 0),
+  tdoTask('t7', '3', 'Kết cấu phần trên (giả lập)', 1, null, 'TOM_TAT', '2026-11-23', '2027-03-06', 500, 620),
+  tdoTask('t8', '3.1', 'Đúc dầm I33 tại bãi (24 phiến)', 2, 't7', 'CONG_VIEC', '2026-11-23', '2027-01-30', 1250, 1500),
+  tdoTask('t9', '3.2', 'Lao lắp dầm, bản mặt cầu', 2, 't7', 'CONG_VIEC', '2027-01-18', '2027-03-06', 0, 0),
+  tdoTask('t10', '4', 'Thông xe kỹ thuật (giả lập)', 1, null, 'MOC', '2027-03-20', '2027-03-20', 0, 0, { coTrongBaseline: false, baselineBatDau: null, baselineKetThuc: null, lechKetThucNgay: null }),
+];
+const tdoRow = { id: 'td-s1', ten: 'Tiến độ thi công cầu chính (giả lập)', trangThai: 'DANG_DUNG', hopDongId: 'c1', soHopDong: 'HĐ-GL-2026/01', soCongViec: tdoTasks.length, batDau: tdoDay('2026-10-05'), ketThuc: tdoDay('2027-03-20'), soBaseline: 2, baselineDaDuyetMoiNhat: { id: 'tb0', so: 0, ten: 'Baseline 0' }, lapLuc: '2026-10-01T02:00:00.000Z' };
+const tdoDetail = {
+  id: 'td-s1', duAnId: 'p1', hopDongId: 'c1', ten: tdoRow.ten, trangThai: 'DANG_DUNG', lich: { ngayLamViec: [1, 2, 3, 4, 5, 6], ngayNghi: [], nguonNgayNghi: 'CHUNG' },
+  congViec: tdoTasks.map((t) => ({ id: t.id, ma: t.ma, ten: t.ten, loai: t.loai, cachTinh: t.cachTinh, batDau: t.batDau, ketThuc: t.ketThuc })),
+  phuThuoc: [
+    { id: 'pt1', viecTruocId: 't4', viecSauId: 't5', kieu: 'SS', doTre: 15, ngaySomNhat: tdoDay('2026-11-06'), viPham: false },
+    { id: 'pt2', viecTruocId: 't5', viecSauId: 't9', kieu: 'FS', doTre: 0, ngaySomNhat: tdoDay('2026-12-28'), viPham: false },
+  ],
+  baseline: [tdoBaseline, tdoDraft], canhBao: [], ghiChu: 'Phần mềm không tự dời lịch theo phụ thuộc; phụ thuộc bị vi phạm chỉ được cảnh báo.',
+};
+const tdoProgress = {
+  id: 'td-s1', duAnId: 'p1', hopDongId: 'c1', ten: tdoRow.ten, trangThai: 'DANG_DUNG', ngay: tdoDay('2026-11-28'), soVoi: { loai: 'BASELINE', baseline: tdoBaseline }, nguong: { chamVangDiem: 10, chamDoDiem: 20 },
+  tongHop: { tyLeThucTePhanVan: 3380, tyLeKeHoachPhanVan: 4120, chenhLechPhanVan: -740, soViecCham: 2, soViecChamDo: 1, soMocNguyCoTre: 1 },
+  congViec: tdoTasks, phuThuocViPham: [], canhBao: tdoTasks.flatMap((t) => t.canhBao.map((w) => `${t.ten}: ${w}`)),
+  ghiChu: '% kế hoạch tính tuyến tính theo ngày làm việc (số ngày làm việc đã qua ÷ thời lượng). % thực tế theo khối lượng chỉ tính nhật ký đã xác nhận.',
+};
+const tdoPreviewTask = (dong, ma, ten, cap, loai, batDau, ketThuc, hanhDong, extra = {}) => ({ dong, maNgoai: String(dong), ma, ten, cap, loai, batDau: tdoDay(batDau), ketThuc: tdoDay(ketThuc), gang: false, hanhDong, congViecId: hanhDong === 'THEM' ? null : `t${dong}`, baseline: null, viecTruoc: [], goiY: { hangMuc: null, dongBoq: null }, ...extra });
+const tdoPreview = {
+  tep: 'tien-do-mau-msp.xml', loai: 'MSP_XML', soViecTrongTep: 6, soThem: 1, soSua: 2, soKhongDoi: 3, viecVang: [{ id: 't10', ma: '4', ten: 'Thông xe kỹ thuật (giả lập)' }], xoaViecVang: false, loi: [],
+  canhBao: ['4 công việc chưa gắn hạng mục của dự án.', 'Công việc "Lao lắp dầm, bản mặt cầu": độ trễ 2,5 ngày được làm tròn thành 3 ngày làm việc.'],
+  boQua: ['Lịch làm việc trong tệp: bỏ qua, phần mềm dùng lịch làm việc đã cấu hình.', 'Nguồn lực và chi phí trong tệp: bỏ qua.', 'Baseline trong tệp: bỏ qua vì bản tiến độ đã có baseline (baseline đã có không bị ghi đè).'],
+  baseline0: { coTrongTep: true, seGhi: false, soDong: 6 },
+  congViec: [
+    tdoPreviewTask(1, '2', 'Kết cấu phần dưới (giả lập)', 1, 'TOM_TAT', '2026-10-19', '2027-01-22', 'SUA'),
+    tdoPreviewTask(2, '2.1', 'Cọc khoan nhồi D1200 trụ T1 – T4', 2, 'CONG_VIEC', '2026-10-19', '2026-11-21', 'GIU_NGUYEN'),
+    tdoPreviewTask(3, '2.2', 'Bệ trụ, thân trụ T1 – T4', 2, 'CONG_VIEC', '2026-11-09', '2027-01-02', 'SUA', { viecTruoc: [{ dong: 2, ten: 'Cọc khoan nhồi D1200 trụ T1 – T4', kieu: 'SS', doTre: 15 }] }),
+    tdoPreviewTask(4, '2.3', 'Mố M1, M2 và tường cánh', 2, 'CONG_VIEC', '2026-12-07', '2027-01-16', 'GIU_NGUYEN'),
+    tdoPreviewTask(5, '2.4', 'Gối cầu, đá kê gối', 2, 'CONG_VIEC', '2027-01-04', '2027-01-22', 'THEM', { viecTruoc: [{ dong: 3, ten: 'Bệ trụ, thân trụ T1 – T4', kieu: 'FS', doTre: 0 }], goiY: { hangMuc: { id: 'w3', ma: 'GC', ten: 'Gối cầu' }, dongBoq: null } }),
+    tdoPreviewTask(6, '3.2', 'Lao lắp dầm, bản mặt cầu', 1, 'CONG_VIEC', '2027-01-25', '2027-03-06', 'GIU_NGUYEN', { viecTruoc: [{ dong: 5, ten: 'Gối cầu, đá kê gối', kieu: 'FS', doTre: 3 }] }),
+  ],
+};
+const tdoRoutes = {
+  '/api/du-an/p1/tien-do': [tdoRow, { ...tdoRow, id: 'td-s0', ten: 'Tiến độ dự thầu (giả lập)', trangThai: 'LUU_TRU', soBaseline: 0, baselineDaDuyetMoiNhat: null }],
+  '/api/tien-do/td-s1': tdoDetail,
+  '/api/tien-do/td-s1/tinh-hinh': tdoProgress,
+  '/api/tien-do/td-s1/nhap-tep/doc-thu': tdoPreview,
+  '/api/tien-do/td-s1/lan-nhap': [{ id: 'ln1', loai: 'MSP_XML', tep: 'tien-do-cau-chinh-gia-lap.xml', tepId: 'tep-ln1', soThem: 10, soSua: 0, soXoa: 0, soGiuVaDanhDau: 0, canhBao: [], nguoiNhap: 'Chỉ huy trưởng giả lập', nhapLuc: '2026-10-01T02:30:00.000Z' }],
+  '/api/cong-viec-tien-do/t5/phan-tram-tay': [
+    { id: 'pt-2', tyLePhanVan: 3000, ngay: tdoDay('2026-11-27'), ghiChu: 'Xong bệ trụ T1, T2; đang lắp cốt thép thân trụ T1 (giả lập)', nguoiGhiId: 'u9', ghiLuc: '2026-11-27T09:00:00.000Z' },
+    { id: 'pt-1', tyLePhanVan: 1500, ngay: tdoDay('2026-11-18'), ghiChu: 'Xong bệ trụ T1 (giả lập)', nguoiGhiId: 'u9', ghiLuc: '2026-11-18T09:00:00.000Z' },
+  ],
+};
+// ---- M12-4 HẾT
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -661,6 +738,8 @@ async function mockApi(page) {
     if (url.pathname === '/api/dang-nhap') return json({ token: 'gia-lap' });
     if (url.pathname === '/api/toi') return json(me);
     if (url.pathname === '/api/du-an') return json(projects);
+    // M12-4: tiến độ thi công.
+    if (tdoRoutes[url.pathname]) return json(tdoRoutes[url.pathname]);
     // M11-5: thay đổi hợp đồng (tệp của thay đổi trả danh sách giả ngay ở đây).
     if (tdRoutes[url.pathname]) return json(url.pathname === '/api/du-an/p1/thay-doi' && url.searchParams.get('hopDongId') ? tdRows.filter((r) => r.hopDongId === url.searchParams.get('hopDongId')) : tdRoutes[url.pathname]);
     if (url.pathname === '/api/tep' && url.searchParams.get('doiTuong') === 'ContractChange') return json([{ id: 'tep-td1', fileName: 'anh-tru-t3-gia-lap.jpg', createdAt: '2026-11-03T02:05:00.000Z' }, { id: 'tep-td2', fileName: 'bang-tinh-khoi-luong-phat-sinh-gia-lap.xlsx', createdAt: '2026-11-03T08:00:00.000Z' }]);
@@ -781,6 +860,8 @@ async function mockApi(page) {
 }
 
 async function shoot(browser, name, viewport, prepare) {
+  // CHI_CHUP=<biểu thức chính quy>: chỉ chụp các ảnh có tên khớp (dùng khi đang làm một màn hình); không đặt thì chụp tất cả.
+  if (process.env.CHI_CHUP && !new RegExp(process.env.CHI_CHUP).test(name)) return 0;
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'vi-VN' });
   const page = await context.newPage();
   await mockApi(page);
@@ -874,6 +955,14 @@ const loggedInSupervisor = (hash) => async (page) => {
   });
   await page.addInitScript(() => localStorage.setItem('xaylap368.token', 'gia-lap'));
   await page.goto(`${BASE}/#/${hash}`);
+};
+
+// M12-4: bước nhập tệp — chọn một tệp giả rồi bấm "Đọc thử" để hiện phần xem trước.
+const tdoImport = async (page) => {
+  await loggedIn('tien-do/td-s1/nhap-tep')(page);
+  await page.locator('input[type="file"]').setInputFiles({ name: 'tien-do-mau-msp.xml', mimeType: 'text/xml', buffer: Buffer.from('<Project/>') });
+  await page.getByRole('button', { name: 'Đọc thử' }).click();
+  await page.getByRole('table', { name: 'Công việc trong tệp' }).waitFor();
 };
 
 (async () => {
@@ -1214,6 +1303,27 @@ const loggedInSupervisor = (hash) => async (page) => {
     await shoot(browser, 'hop-dong-thay-doi-dien-thoai', phone, loggedIn('hop-dong/c1/thay-doi')),
     await shoot(browser, 'lap-thay-doi-may-tinh', desktop, loggedIn('du-an/p1/thay-doi/lap')),
     await shoot(browser, 'lap-thay-doi-dien-thoai', phone, loggedIn('du-an/p1/thay-doi/lap/RFI/h1')),
+    // M12-4: tiến độ — cây công việc và Gantt (máy tính), danh sách cây (điện thoại), chi tiết công việc, nhập tệp, chụp baseline.
+    await shoot(browser, 'tien-do-may-tinh', desktop, loggedIn('du-an/p1/tien-do')),
+    await shoot(browser, 'tien-do-dien-thoai', phone, loggedIn('du-an/p1/tien-do')),
+    await shoot(browser, 'tien-do-gantt-ngay-may-tinh', desktop, async (page) => {
+      await loggedIn('du-an/p1/tien-do')(page);
+      await page.getByLabel('Tỷ lệ Gantt').selectOption('ngay');
+    }),
+    await shoot(browser, 'tien-do-gantt-thang-may-tinh', desktop, async (page) => {
+      await loggedIn('du-an/p1/tien-do')(page);
+      await page.getByLabel('Tỷ lệ Gantt').selectOption('thang');
+    }),
+    await shoot(browser, 'tien-do-cong-viec-may-tinh', desktop, loggedIn('du-an/p1/tien-do/td-s1/viec/t4')),
+    await shoot(browser, 'tien-do-cong-viec-dien-thoai', phone, loggedIn('du-an/p1/tien-do/td-s1/viec/t4')),
+    await shoot(browser, 'tien-do-cong-viec-nhap-tay-may-tinh', desktop, loggedIn('du-an/p1/tien-do/viec/t5')),
+    await shoot(browser, 'tien-do-cong-viec-nhap-tay-dien-thoai', phone, loggedIn('du-an/p1/tien-do/viec/t5')),
+    await shoot(browser, 'tien-do-chup-baseline-dien-thoai', phone, async (page) => {
+      await loggedIn('du-an/p1/tien-do')(page);
+      await page.getByRole('button', { name: 'Chụp baseline' }).click();
+    }),
+    await shoot(browser, 'tien-do-nhap-tep-may-tinh', desktop, tdoImport),
+    await shoot(browser, 'tien-do-nhap-tep-dien-thoai', phone, tdoImport),
     await shoot(browser, 'tai-khoan-may-tinh', desktop, loggedIn('tai-khoan')),
     await shoot(browser, 'tai-khoan-dien-thoai', phone, loggedIn('tai-khoan')),
   ];

@@ -69,3 +69,11 @@ GD-2 quá lớn cho một lần chạy nên chia hai phần (theo `docs/02`, m�
 - **Nháp lưu trong máy**: thẻ "Nháp lưu trong máy này" ở đầu sổ thay đổi và sau khi lưu ở form lập; nhãn "Chờ có mạng" (màu chờ) và "Máy chủ từ chối" (màu lỗi); nói rõ nháp chưa có số hiệu và người khác chưa thấy.
 - **M11-6**: thẻ "Mốc" trong chi tiết hợp đồng (bảng mốc, ô "xem tại ngày", thêm – sửa mốc và ghi ngày thực tế trong hộp thoại, khối điều khoản thay đổi của hợp đồng); khung nhập dòng gia hạn và dòng điều chỉnh giá ở thẻ Dòng (mỗi dòng một khối ô xếp dọc, không nhập trong bảng để dùng được trên điện thoại); thẻ Tổng hợp của kỳ thanh toán có bảng "Phát sinh và điều chỉnh giá theo thay đổi" thay cho bốn ô nhập tự do; từ trung tâm nhắc hạn bấm sang đúng thay đổi và thẻ Mốc.
 - Ảnh chụp: 19 ảnh `thay-doi-*`, `hop-dong-thay-doi-*`, `hop-dong-moc-*`, `lap-thay-doi-*` trong `docs/anh-giao-dien`; kiểm tra tràn ngang 188 lượt trang ở 1280px và 390px (28/11 chạy bằng Playwright thật tại máy làm việc: không trang nào tràn).
+
+## 11. Ghi chú màn hình Tiến độ (M12-4 — quyết định của phiên tự động, 28/11/2026)
+- Bốn màn hình: tiến độ của dự án (`#/du-an/:id/tien-do`), chi tiết công việc, nhập tiến độ từ tệp (`#/tien-do/:id/nhap-tep`), hộp thoại chụp baseline. Chỉ dùng bộ thành phần `components/ui`.
+- **Gantt vẽ bằng SVG tự viết** (`pages/ScheduleGantt.tsx`), không thêm thư viện. Màu, cỡ chữ của Gantt nằm trong `ui.css` (các lớp `ui-gantt-…`) và dùng biến của `theme.css`; mã màn hình không viết màu. Bảng cây và Gantt đặt cạnh nhau trong khung `ui-gantt`: tiêu đề cao 44px, mỗi dòng cao 40px ở cả hai bên nên thẳng hàng; mỗi bên tự cuộn ngang trong khung của mình.
+- **Lớp mới trong `ui.css`**: `ui-gantt`, `ui-gantt-bang`, `ui-gantt-ten` (lề theo cấp qua biến `--cap`), `ui-tien-do-ds` (danh sách cây trên điện thoại), `ui-tien-trinh` (thanh %, bề rộng qua biến `--ty-le`). Dùng lại được cho các màn hình có cây và thanh % về sau.
+- **Dưới 900px** không vẽ Gantt (hook `schedule/useNarrow.ts`, cùng ngưỡng với `layout.css`).
+- Ảnh chụp: 11 ảnh `tien-do-*`; `menu-dien-thoai.png` chụp lại vì menu có thêm mục Tiến độ. Kiểm tra tràn ngang nay soát 199 lượt trang.
+

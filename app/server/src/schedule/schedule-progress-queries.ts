@@ -13,7 +13,7 @@ import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { daysBetween, reminderLevel, type ReminderLevel } from '../reminders/reminders.js';
 import { outline, taskDuration } from './schedule-calc.js';
 import {
-  actualDatesFromDiary, actualDependencyViolated, allocateDiaryLines, computeProgress, forecastEnd, FULL_BP, manualPercentAt, weightedPercentBp, type ProgressTask,
+  actualDatesFromDiary, actualDependencyViolated, allocateDiaryLines, computeProgress, forecastEnd, FULL_BP, manualPercentAt, quantityPercentBp, weightedPercentBp, type ProgressTask,
 } from './schedule-progress.js';
 import { baselineView, currentBoq, projectCalendar } from './schedule-queries.js';
 import { userNames } from '../fieldwork/fieldwork-queries.js';
@@ -79,7 +79,10 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
         const doneLine = (p.perLine?.get(q.boqLineKey) ?? []).reduce((sum, e) => sum + e.quantity, 0n);
         const lost = allocation.unallocated.get(q.boqLineKey) ?? 0n;
         if (lost > 0n) warnings.push(`Dòng BOQ "${line?.ma ?? line?.noiDung ?? q.boqLineKey}" gắn nhiều công việc; có ${formatQuantity(lost)} khối lượng nhật ký không phân định được theo hạng mục nên chưa tính cho công việc nào. Hãy ghi hạng mục ở nhật ký và ở công việc, hoặc chọn nhập % bằng tay.`);
-        return { dongBoqKey: q.boqLineKey, maDong: line?.ma ?? null, noiDung: line?.noiDung ?? null, donVi: line?.donVi ?? null, keHoach: formatQuantity(scaled(q.plannedQuantity)), daXacNhan: formatQuantity(doneLine), khongPhanDinh: formatQuantity(lost) };
+        return { dongBoqKey: q.boqLineKey, maDong: line?.ma ?? null, noiDung: line?.noiDung ?? null, donVi: line?.donVi ?? null, keHoach: formatQuantity(scaled(q.plannedQuantity)), daXacNhan: formatQuantity(doneLine), khongPhanDinh: formatQuantity(lost),
+          // M12-4: % của riêng dòng này (cùng hàm với % thực tế của công việc) để màn hình chi tiết không phải tự tính.
+          tyLePhanVan: quantityPercentBp(doneLine, scaled(q.plannedQuantity)),
+        };
       })
       .sort((a, b) => (a.maDong ?? '').localeCompare(b.maDong ?? '') || a.dongBoqKey.localeCompare(b.dongBoqKey));
     if (t.kind === 'CONG_VIEC' && t.progressMode === 'THEO_KHOI_LUONG' && !t.quantities.length) warnings.push('Công việc lấy % theo khối lượng nhật ký nhưng chưa gắn dòng BOQ nào nên % thực tế đang là 0.');

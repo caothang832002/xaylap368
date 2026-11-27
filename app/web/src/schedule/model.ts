@@ -1,0 +1,442 @@
+// M12-4 (docs/48 mục 6.1–6.3): kiểu dữ liệu và hàm thuần của màn hình Tiến độ.
+// - Mọi con số (% thực tế, % kế hoạch, chênh lệch, mức chậm, dự kiến kết thúc, nguy cơ trễ mốc hợp đồng — liên quan PL-27 qua M11)
+//   đều do máy chủ trả (M12-3). Ở đây chỉ có phép đổi ngày ra tọa độ để vẽ Gantt và cách ghép chữ hiển thị.
+// - Tiến độ không có số tiền (docs/48 mục 4.8): không có kiểu tiền nào trong tệp này.
+import { formatDate, formatRateBp, parsePercentBp } from '../format';
+import type { Tone } from '../components/ui';
+
+export type ScheduleStatus = 'NHAP' | 'DANG_DUNG' | 'LUU_TRU';
+export type TaskKind = 'TOM_TAT' | 'CONG_VIEC' | 'MOC';
+export type ProgressMode = 'THEO_KHOI_LUONG' | 'NHAP_TAY' | 'THEO_VIEC_CON';
+export type DelayLevel = 'VANG' | 'DO' | null;
+
+export interface ScheduleRow {
+  id: string;
+  ten: string;
+  trangThai: ScheduleStatus;
+  hopDongId: string | null;
+  soHopDong: string | null;
+  soCongViec: number;
+  batDau: string | null;
+  ketThuc: string | null;
+  soBaseline: number;
+  baselineDaDuyetMoiNhat: { id: string; so: number; ten: string } | null;
+  lapLuc: string;
+}
+
+export interface BaselineView {
+  id: string;
+  so: number;
+  ten: string;
+  ngayChup: string;
+  nguoiChupId: string | null;
+  nguoiChup: string | null;
+  nguoiDuyetId: string | null;
+  nguoiDuyet: string | null;
+  duyetLuc: string | null;
+  lyDo: string | null;
+  thayDoiCanCuId: string | null;
+  trangThai: 'NHAP' | 'DA_DUYET';
+}
+
+export interface DependencyView {
+  id: string;
+  viecTruocId: string;
+  viecSauId: string;
+  kieu: 'FS' | 'SS' | 'FF' | 'SF';
+  doTre: number;
+  ngaySomNhat: string | null;
+  viPham: boolean;
+}
+
+export interface ScheduleTaskView {
+  id: string;
+  ma: string;
+  ten: string;
+  loai: TaskKind;
+  cachTinh: ProgressMode;
+  batDau: string;
+  ketThuc: string;
+}
+
+export interface ScheduleDetail {
+  id: string;
+  duAnId: string;
+  hopDongId: string | null;
+  ten: string;
+  trangThai: ScheduleStatus;
+  lich: { ngayLamViec: number[]; ngayNghi: string[]; nguonNgayNghi: 'DU_AN' | 'CHUNG' };
+  congViec: ScheduleTaskView[];
+  phuThuoc: DependencyView[];
+  baseline: BaselineView[];
+  canhBao: string[];
+  ghiChu: string;
+}
+
+export interface QuantityLine {
+  dongBoqKey: string;
+  maDong: string | null;
+  noiDung: string | null;
+  donVi: string | null;
+  keHoach: string;
+  daXacNhan: string;
+  khongPhanDinh: string;
+  tyLePhanVan: number | null;
+}
+
+export interface ProgressTask {
+  id: string;
+  taskKey: string;
+  ma: string;
+  ten: string;
+  chaId: string | null;
+  cap: number;
+  loai: TaskKind;
+  gang: boolean;
+  hangMucId: string | null;
+  batDau: string;
+  ketThuc: string;
+  thoiLuongNgay: number;
+  baselineBatDau: string | null;
+  baselineKetThuc: string | null;
+  coTrongBaseline: boolean | null;
+  lechKetThucNgay: number | null;
+  cachTinh: ProgressMode;
+  tyLeThucTePhanVan: number;
+  tyLeKeHoachPhanVan: number;
+  chenhLechPhanVan: number;
+  mucCham: DelayLevel;
+  quaHan: boolean;
+  duKienKetThuc: string | null;
+  batDauThucTe: string | null;
+  ketThucThucTe: string | null;
+  ngayThucTeTuNhatKy: boolean;
+  mocHopDong: { id: string; ma: string | null; ten: string; ngayHienHanh: string; soNgayDaGiaHan: number; daDat: boolean; nguyCoTre: boolean } | null;
+  khoiLuong: QuantityLine[];
+  canhBao: string[];
+}
+
+export interface Progress {
+  id: string;
+  duAnId: string;
+  hopDongId: string | null;
+  ten: string;
+  trangThai: ScheduleStatus;
+  ngay: string;
+  soVoi: { loai: 'BASELINE'; baseline: BaselineView } | { loai: 'KE_HOACH_HIEN_TAI'; baseline: null };
+  nguong: { chamVangDiem: number; chamDoDiem: number };
+  tongHop: { tyLeThucTePhanVan: number; tyLeKeHoachPhanVan: number; chenhLechPhanVan: number; soViecCham: number; soViecChamDo: number; soMocNguyCoTre: number };
+  congViec: ProgressTask[];
+  phuThuocViPham: { id: string; viecTruocId: string; viecTruoc: string; viecSauId: string; viecSau: string }[];
+  canhBao: string[];
+  ghiChu: string;
+}
+
+export interface ManualPercentRow {
+  id: string;
+  tyLePhanVan: number;
+  ngay: string;
+  ghiChu: string | null;
+  nguoiGhiId: string | null;
+  ghiLuc: string;
+}
+
+export const STATUS_LABELS: Record<ScheduleStatus, string> = { NHAP: 'Nháp', DANG_DUNG: 'Đang dùng', LUU_TRU: 'Lưu trữ' };
+export const STATUS_TONE: Record<ScheduleStatus, Tone> = { NHAP: 'nhap', DANG_DUNG: 'dat', LUU_TRU: 'nhap' };
+export const KIND_LABELS: Record<TaskKind, string> = { TOM_TAT: 'Việc tóm tắt', CONG_VIEC: 'Công việc', MOC: 'Mốc' };
+export const MODE_LABELS: Record<ProgressMode, string> = {
+  THEO_KHOI_LUONG: 'Theo khối lượng nhật ký đã xác nhận',
+  NHAP_TAY: 'Nhập tay',
+  THEO_VIEC_CON: 'Bình quân việc con theo thời lượng',
+};
+export const DEPENDENCY_LABELS: Record<DependencyView['kieu'], string> = {
+  FS: 'xong rồi mới bắt đầu', SS: 'bắt đầu rồi mới bắt đầu', FF: 'xong rồi mới xong', SF: 'bắt đầu rồi mới xong',
+};
+
+/** Cách lấy % mà một loại việc được chọn (máy chủ là nơi quyết định; đây chỉ để hiện ô chọn). */
+export function modesOf(kind: TaskKind): ProgressMode[] {
+  if (kind === 'MOC') return ['NHAP_TAY'];
+  return kind === 'TOM_TAT' ? ['THEO_VIEC_CON', 'NHAP_TAY'] : ['THEO_KHOI_LUONG', 'NHAP_TAY'];
+}
+
+/** Bản tiến độ mở sẵn khi vào trang: bản đang dùng đầu tiên; chưa có thì bản lập gần nhất. */
+export function defaultSchedule(rows: readonly ScheduleRow[]): ScheduleRow | null {
+  return rows.find((r) => r.trangThai === 'DANG_DUNG') ?? rows.at(-1) ?? null;
+}
+
+export function scheduleOption(row: ScheduleRow): string {
+  return `${row.ten}${row.soHopDong ? ` — ${row.soHopDong}` : ''} (${STATUS_LABELS[row.trangThai]})`;
+}
+
+export function baselineOption(b: BaselineView): string {
+  return `${b.ten}${b.trangThai === 'NHAP' ? ' (nháp, chưa duyệt)' : ''} — chụp ${formatDate(b.ngayChup)}`;
+}
+
+/** Câu nói rõ đang so với gì (docs/48 mục 4.4: so sánh luôn chỉ rõ đang so với baseline nào). */
+export function comparedText(progress: Pick<Progress, 'soVoi'>): string {
+  if (progress.soVoi.loai === 'KE_HOACH_HIEN_TAI') return 'Đang so với kế hoạch hiện tại (chưa có baseline đã duyệt).';
+  const b = progress.soVoi.baseline;
+  return `Đang so với ${b.ten}${b.trangThai === 'NHAP' ? ' (nháp, chưa duyệt)' : ''}, chụp ngày ${formatDate(b.ngayChup)}.`;
+}
+
+/** Chênh lệch phần vạn → "+21,67" / "−12,5" / "0" (điểm %). Chỉ ghép chữ, không tính lại. */
+export function varianceText(bp: number): string {
+  const text = formatRateBp(Math.abs(bp)).replace('%', '');
+  return bp > 0 ? `+${text}` : bp < 0 ? `−${text}` : '0';
+}
+
+export function delayTone(task: Pick<ProgressTask, 'mucCham'>): 'loi' | 'cho' | undefined {
+  return task.mucCham === 'DO' ? 'loi' : task.mucCham === 'VANG' ? 'cho' : undefined;
+}
+
+export function delayLabel(task: Pick<ProgressTask, 'mucCham' | 'quaHan'>): string | null {
+  if (task.quaHan) return 'Quá ngày';
+  return task.mucCham === 'DO' ? 'Chậm nhiều' : task.mucCham === 'VANG' ? 'Chậm' : null;
+}
+
+/** Các việc đang hiện: việc nằm dưới một việc tóm tắt đã thu gọn thì ẩn. Danh sách máy chủ trả đã xếp theo cây. */
+export function visibleTasks<T extends { id: string; chaId: string | null }>(tasks: readonly T[], collapsed: ReadonlySet<string>): T[] {
+  const hidden = new Set<string>();
+  const out: T[] = [];
+  for (const t of tasks) {
+    if (t.chaId && (hidden.has(t.chaId) || collapsed.has(t.chaId))) hidden.add(t.id);
+    else out.push(t);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Gantt (chỉ đổi ngày ra tọa độ)
+
+export type GanttScale = 'ngay' | 'tuan' | 'thang';
+export const SCALE_LABELS: Record<GanttScale, string> = { ngay: 'Ngày', tuan: 'Tuần', thang: 'Tháng' };
+/** Số điểm ảnh của một ngày theo từng tỷ lệ. */
+export const SCALE_PX: Record<GanttScale, number> = { ngay: 22, tuan: 7, thang: 2.4 };
+export const GANTT_ROW = 40;
+export const GANTT_HEAD = 44;
+
+const DAY_MS = 86_400_000;
+/** Ngày ISO → số ngày tính từ 01/01/1970 (số nguyên, theo UTC — máy chủ lưu ngày ở 00:00 UTC). */
+export function dayNumber(iso: string): number {
+  return Math.floor(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / DAY_MS);
+}
+const isoOf = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+export interface GanttRange {
+  /** Ngày đầu và ngày cuối của trục (số ngày), đã nới mỗi bên vài ngày. */
+  start: number;
+  end: number;
+}
+
+/** Khoảng ngày của trục: phủ ngày kế hoạch, baseline, dự kiến kết thúc và ngày đang xem. */
+export function ganttRange(tasks: readonly ProgressTask[], at: string): GanttRange {
+  const days = [dayNumber(at)];
+  for (const t of tasks) {
+    days.push(dayNumber(t.batDau), dayNumber(t.ketThuc));
+    if (t.baselineBatDau) days.push(dayNumber(t.baselineBatDau));
+    if (t.baselineKetThuc) days.push(dayNumber(t.baselineKetThuc));
+    if (t.duKienKetThuc) days.push(dayNumber(t.duKienKetThuc));
+  }
+  return { start: Math.min(...days) - 3, end: Math.max(...days) + 4 };
+}
+
+export interface GanttBar {
+  id: string;
+  row: number;
+  kind: TaskKind;
+  /** Thanh kế hoạch (ngày kết thúc tính trọn ngày). */
+  x: number;
+  width: number;
+  /** Phần đã làm, theo % thực tế máy chủ trả. */
+  doneWidth: number;
+  /** Thanh baseline mảnh bên dưới (nếu việc có trong baseline đang so). */
+  baseline: { x: number; width: number } | null;
+  tone: 'loi' | 'cho' | undefined;
+  critical: boolean;
+  title: string;
+}
+
+export function ganttBars(tasks: readonly ProgressTask[], range: GanttRange, scale: GanttScale): GanttBar[] {
+  const px = SCALE_PX[scale];
+  const x = (iso: string) => (dayNumber(iso) - range.start) * px;
+  const span = (from: string, to: string) => Math.max(px, (dayNumber(to) - dayNumber(from) + 1) * px);
+  return tasks.map((t, row) => {
+    const width = t.loai === 'MOC' ? 0 : span(t.batDau, t.ketThuc);
+    const delay = delayLabel(t);
+    return {
+      id: t.id, row, kind: t.loai, x: x(t.batDau), width, doneWidth: Math.round((width * t.tyLeThucTePhanVan) / 100) / 100,
+      baseline: t.baselineBatDau && t.baselineKetThuc ? { x: x(t.baselineBatDau), width: t.loai === 'MOC' ? 0 : span(t.baselineBatDau, t.baselineKetThuc) } : null,
+      tone: delayTone(t), critical: t.gang,
+      title: `${t.ma} ${t.ten}: ${t.loai === 'MOC' ? formatDate(t.batDau) : `${formatDate(t.batDau)} – ${formatDate(t.ketThuc)}`}, thực tế ${formatRateBp(t.tyLeThucTePhanVan)}, kế hoạch ${formatRateBp(t.tyLeKeHoachPhanVan)}${delay ? `, ${delay.toLowerCase()}` : ''}`,
+    };
+  });
+}
+
+export interface GanttTick {
+  x: number;
+  label: string;
+}
+
+/** Vạch đầu tháng (nhãn "tháng/năm") trên trục. */
+export function monthTicks(range: GanttRange, scale: GanttScale): GanttTick[] {
+  const px = SCALE_PX[scale];
+  const ticks: GanttTick[] = [];
+  const first = new Date(range.start * DAY_MS);
+  let y = first.getUTCFullYear();
+  let m = first.getUTCMonth();
+  for (;;) {
+    const day = Math.floor(Date.UTC(y, m, 1) / DAY_MS);
+    if (day > range.end) break;
+    ticks.push({ x: Math.max(0, (day - range.start) * px), label: `${String(m + 1).padStart(2, '0')}/${y}` });
+    m += 1;
+    if (m === 12) {
+      m = 0;
+      y += 1;
+    }
+  }
+  return ticks;
+}
+
+/** Vạch nhỏ: từng ngày (tỷ lệ Ngày), mỗi thứ Hai (tỷ lệ Tuần); tỷ lệ Tháng không có vạch nhỏ. */
+export function minorTicks(range: GanttRange, scale: GanttScale): GanttTick[] {
+  if (scale === 'thang') return [];
+  const px = SCALE_PX[scale];
+  const ticks: GanttTick[] = [];
+  for (let day = range.start; day <= range.end; day += 1) {
+    // 01/01/1970 là thứ Năm: (day + 3) % 7 === 0 là thứ Hai.
+    if (scale === 'tuan' && (day + 3) % 7 !== 0) continue;
+    ticks.push({ x: (day - range.start) * px, label: isoOf(day).slice(8, 10) });
+  }
+  return ticks;
+}
+
+export function ganttWidth(range: GanttRange, scale: GanttScale): number {
+  return Math.ceil((range.end - range.start + 1) * SCALE_PX[scale]);
+}
+
+// ---------------------------------------------------------------- Ghi % tay, chụp baseline
+
+/** Nội dung gửi khi ghi % bằng tay; ô % trống hoặc sai dạng thì ném lỗi tiếng Việt. */
+export function toManualPercentPayload(form: { tyLe: string; ngay: string; ghiChu: string }): { tyLePhanVan: number; ngay?: string; ghiChu?: string } {
+  const bp = parsePercentBp(form.tyLe, '% thực tế');
+  if (bp === null) throw new Error('Phải ghi % thực tế.');
+  return { tyLePhanVan: bp, ...(form.ngay ? { ngay: form.ngay } : {}), ...(form.ghiChu.trim() ? { ghiChu: form.ghiChu.trim() } : {}) };
+}
+
+/** Nội dung gửi khi chụp baseline. Từ baseline thứ hai phải có lý do (docs/48 mục 4.4) — báo ngay ở ô, máy chủ vẫn kiểm lại. */
+export function toBaselinePayload(form: { ten: string; lyDo: string }, existingCount: number): { ten?: string; lyDo?: string } {
+  if (existingCount > 0 && !form.lyDo.trim()) throw new Error('Từ baseline thứ hai trở đi phải ghi lý do chụp lại.');
+  return { ...(form.ten.trim() ? { ten: form.ten.trim() } : {}), ...(form.lyDo.trim() ? { lyDo: form.lyDo.trim() } : {}) };
+}
+
+/** Đổi cách lấy % thực tế: máy chủ nhận cả công việc, nên gửi lại tên và ngày kế hoạch đang có (các phần khác giữ nguyên). */
+export function toModePayload(task: Pick<ProgressTask, 'ten' | 'batDau' | 'ketThuc' | 'loai'>, mode: ProgressMode) {
+  return { ten: task.ten, batDau: task.batDau.slice(0, 10), ...(task.loai === 'MOC' ? {} : { ketThuc: task.ketThuc.slice(0, 10) }), cachTinh: mode };
+}
+
+// ---------------------------------------------------------------- Nhập tệp
+
+export type ImportField = 'stt' | 'wbs' | 'name' | 'level' | 'start' | 'end' | 'predecessors' | 'boq' | 'wbsNode' | 'key';
+/** Các cột của tệp Excel theo mẫu: [trường, tên hiển thị, bắt buộc]. */
+export const IMPORT_FIELDS: [ImportField, string, boolean][] = [
+  ['stt', 'STT', false],
+  ['wbs', 'Mã WBS', false],
+  ['name', 'Tên công việc', true],
+  ['level', 'Cấp', false],
+  ['start', 'Bắt đầu', true],
+  ['end', 'Kết thúc', false],
+  ['predecessors', 'Việc trước', false],
+  ['boq', 'Mã dòng BOQ', false],
+  ['wbsNode', 'Mã hạng mục', false],
+  ['key', 'Khóa (không sửa)', false],
+];
+
+export interface ImportPreview {
+  tep: string;
+  loai: 'MSP_XML' | 'EXCEL';
+  trangTinh?: string;
+  cacTrangTinh?: string[];
+  dongTieuDe?: number;
+  banGhep?: Partial<Record<ImportField, number>>;
+  tieuDeCot?: (string | null)[];
+  soViecTrongTep: number;
+  soThem: number;
+  soSua: number;
+  soKhongDoi: number;
+  viecVang: { id: string; ma: string | null; ten: string }[];
+  xoaViecVang: boolean;
+  loi: string[];
+  canhBao: string[];
+  boQua: string[];
+  baseline0: { coTrongTep: boolean; seGhi: boolean; soDong: number };
+  congViec: {
+    dong: number;
+    maNgoai: string | null;
+    ma: string | null;
+    ten: string;
+    cap: number;
+    loai: TaskKind;
+    batDau: string;
+    ketThuc: string;
+    gang: boolean | null;
+    hanhDong: 'THEM' | 'SUA' | 'GIU_NGUYEN';
+    congViecId: string | null;
+    baseline: { batDau: string; ketThuc: string } | null;
+    viecTruoc: { dong: number; ten: string; kieu: string; doTre: number }[];
+    goiY: { hangMuc: { id: string; ma: string; ten: string } | null; dongBoq: { dongBoqKey: string; ma: string | null; noiDung: string } | null };
+  }[];
+}
+
+export interface ImportResult {
+  lanNhapId: string;
+  daThem: number;
+  daSua: number;
+  khongDoi: number;
+  daXoa: number;
+  giuVaDanhDau: number;
+  daGhiBaseline0: boolean;
+  canhBao: string[];
+  boQua: string[];
+}
+
+export interface ImportRecord {
+  id: string;
+  loai: 'MSP_XML' | 'EXCEL';
+  tep: string;
+  tepId: string | null;
+  soThem: number;
+  soSua: number;
+  soXoa: number;
+  soGiuVaDanhDau: number;
+  canhBao: string[];
+  nguoiNhap: string | null;
+  nhapLuc: string;
+}
+
+export const ACTION_LABELS: Record<ImportPreview['congViec'][number]['hanhDong'], string> = { THEM: 'Thêm mới', SUA: 'Sửa', GIU_NGUYEN: 'Không đổi' };
+export const ACTION_TONE: Record<ImportPreview['congViec'][number]['hanhDong'], Tone> = { THEM: 'dat', SUA: 'cho', GIU_NGUYEN: 'nhap' };
+export const FILE_KIND_LABELS: Record<ImportPreview['loai'], string> = { MSP_XML: 'Microsoft Project (XML)', EXCEL: 'Excel theo mẫu' };
+
+/** Việc trước dạng "3FS+2" như trong tệp mẫu (số dòng của việc trước, kiểu, độ trễ ngày làm việc). */
+export function predecessorText(links: ImportPreview['congViec'][number]['viecTruoc']): string {
+  return links.map((l) => `${l.dong}${l.kieu}${l.doTre > 0 ? `+${l.doTre}` : l.doTre < 0 ? l.doTre : ''}`).join('; ');
+}
+
+/** Chữ cột Excel theo chỉ số (0 → A, 26 → AA). */
+export function columnName(index: number): string {
+  let n = index + 1;
+  let name = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    name = String.fromCharCode(65 + r) + name;
+    n = Math.floor((n - 1) / 26);
+  }
+  return name;
+}
+
+/** Câu kết quả sau khi ghi tệp. */
+export function importResultText(r: ImportResult): string {
+  const parts = [`thêm ${r.daThem}`, `sửa ${r.daSua}`, `không đổi ${r.khongDoi}`];
+  if (r.daXoa) parts.push(`xóa ${r.daXoa} công việc không còn trong tệp`);
+  if (r.giuVaDanhDau) parts.push(`giữ và đánh dấu ${r.giuVaDanhDau} công việc không còn trong tệp`);
+  return `Đã ghi tệp vào bản tiến độ: ${parts.join(', ')}.${r.daGhiBaseline0 ? ' Baseline trong tệp đã ghi thành baseline nháp, cần người có quyền duyệt.' : ''}`;
+}

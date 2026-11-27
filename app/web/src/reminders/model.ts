@@ -69,6 +69,8 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string): str
   if (loai === 'MOC_HOP_DONG') return `moc/${id}`;
   if (!duAnId) return null;
   if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
+  // M12-4: việc chậm, việc có nguy cơ trễ mốc hợp đồng — mở chi tiết công việc (mã của dòng nhắc là mã công việc; trang tự dò bản tiến độ).
+  if (loai === 'TIEN_DO') return `du-an/${duAnId}/tien-do/viec/${id}`;
   if (loai === 'DE_TRINH') return `du-an/${duAnId}/hien-truong/de-trinh/${id}`;
   if (loai === 'HOI_DAP') return `du-an/${duAnId}/hien-truong/hoi-dap/${id}`;
   if (loai === 'TON_TAI') return `du-an/${duAnId}/hien-truong/ton-tai/${id}`;

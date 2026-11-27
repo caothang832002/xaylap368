@@ -895,6 +895,226 @@ span.ui-o-goi-y {
   font-size: var(--co-chu-nho);
 }
 
+/* ------------------------------------------------------------ Tiến độ (M12-4, docs/48 mục 6.1) */
+/* Máy tính: bảng cây bên trái, Gantt bên phải. Hai bên cùng chiều cao tiêu đề (44px) và dòng (40px) nên thẳng hàng;
+   mỗi bên tự cuộn ngang trong khung của mình, cả trang cuộn dọc. */
+.ui-gantt {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  margin-bottom: var(--kc-4);
+  background: var(--be-mat);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  box-shadow: var(--bong-nhe);
+  overflow: hidden;
+}
+
+.ui-gantt > .ui-bang-khung {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 0;
+  border-right: 1px solid var(--vien-dam);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ui-gantt-bang {
+  min-width: 0;
+  width: max-content;
+}
+
+.ui-gantt-bang thead th {
+  position: static;
+  height: 44px;
+  padding: 0 var(--kc-3);
+  vertical-align: middle;
+}
+
+.ui-gantt-bang tbody td {
+  height: 40px;
+  padding: 0 var(--kc-3);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ui-gantt-bang tbody tr:last-child td {
+  border-bottom: 1px solid var(--vien);
+}
+
+.ui-gantt-ten {
+  max-width: 270px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: calc(var(--kc-2) + var(--cap, 0) * 16px) !important;
+}
+
+.ui-gantt-mo {
+  display: inline-flex;
+  width: 28px;
+  min-height: 28px !important;
+  padding: 0;
+  margin-right: 2px;
+  vertical-align: middle;
+}
+
+.ui-gantt-tom-tat {
+  font-weight: 700;
+}
+
+.ui-gantt-khung {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.ui-gantt-ve {
+  display: block;
+  font-family: var(--phong);
+}
+
+.ui-gantt-dau {
+  fill: var(--be-mat-phu);
+}
+
+.ui-gantt-chu {
+  fill: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+  font-weight: 700;
+}
+
+.ui-gantt-chu-nho {
+  fill: var(--chu-phu);
+  font-size: 10px;
+}
+
+.ui-gantt-vach-thang {
+  stroke: var(--vien-dam);
+}
+
+.ui-gantt-vach,
+.ui-gantt-dong {
+  stroke: var(--vien);
+}
+
+.ui-gantt-ke-hoach {
+  fill: var(--mau-chinh-nhat);
+  stroke: var(--mau-chinh);
+}
+
+.ui-gantt-da-lam {
+  fill: var(--mau-chinh);
+}
+
+.ui-gantt-tom-tat-thanh {
+  fill: var(--vien-dam);
+}
+
+.ui-gantt-tom-tat-thanh + .ui-gantt-da-lam {
+  fill: var(--menu-nen);
+}
+
+.ui-gantt-baseline {
+  fill: var(--chu-phu);
+}
+
+.ui-gantt-moc {
+  fill: var(--mau-nhan);
+  stroke: var(--chu);
+}
+
+.ui-gantt-gang .ui-gantt-ke-hoach {
+  stroke-width: 2;
+}
+
+.ui-gantt-cho .ui-gantt-ke-hoach {
+  fill: var(--cho-nen);
+  stroke: var(--cho);
+}
+
+.ui-gantt-cho .ui-gantt-da-lam {
+  fill: var(--cho);
+}
+
+.ui-gantt-loi .ui-gantt-ke-hoach {
+  fill: var(--loi-nen);
+  stroke: var(--loi);
+}
+
+.ui-gantt-loi .ui-gantt-da-lam,
+.ui-gantt-loi .ui-gantt-moc {
+  fill: var(--loi);
+}
+
+.ui-gantt-xong .ui-gantt-da-lam {
+  fill: var(--dat);
+}
+
+.ui-gantt-hom-nay {
+  stroke: var(--mau-nhan);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+/* Điện thoại: danh sách cây có thanh % gọn (không Gantt, không bảng rộng). */
+.ui-tien-do-ds {
+  list-style: none;
+  margin: 0 0 var(--kc-4);
+  padding: 0;
+  background: var(--be-mat);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  box-shadow: var(--bong-nhe);
+}
+
+.ui-tien-do-ds > li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--kc-3) var(--kc-3) var(--kc-3) calc(var(--kc-3) + var(--cap, 0) * 12px);
+  border-bottom: 1px solid var(--vien);
+  overflow-wrap: anywhere;
+}
+
+.ui-tien-do-ds > li:last-child {
+  border-bottom: 0;
+}
+
+.ui-tien-do-ds > li.ui-tien-do-cho {
+  background: var(--cho-nen);
+}
+
+.ui-tien-do-ds > li.ui-tien-do-loi {
+  background: var(--loi-nen);
+}
+
+.ui-tien-do-ds > li > a {
+  display: block;
+  min-height: 28px;
+}
+
+.ui-tien-trinh {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--vien);
+  overflow: hidden;
+}
+
+.ui-tien-trinh > span {
+  display: block;
+  width: var(--ty-le, 0%);
+  height: 100%;
+  background: var(--mau-chinh);
+}
+
+.ui-tien-do-loi .ui-tien-trinh > span {
+  background: var(--loi);
+}
+
+.ui-tien-do-cho .ui-tien-trinh > span {
+  background: var(--cho);
+}
+
 /* Bản in: phần chỉ hiện khi in, phần ẩn khi in. */
 .ui-chi-in {
   display: none;
