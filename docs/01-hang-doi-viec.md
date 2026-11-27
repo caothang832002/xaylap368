@@ -44,7 +44,7 @@ Trạng thái: `CHO` (chưa làm) · `DANG-LAM` (ghi kèm thời điểm nhận,
 | M8-2 | Nhật ký truy cập, tài khoản ngoài | docs/46 | CHO | | |
 | M8-3 | Dữ liệu cá nhân, sổ đăng ký AI | docs/46 | CHO | | |
 | DS-1 | Soạn đặc tả phát sinh, điều chỉnh giá, điều chỉnh tiến độ (PL-25–27) vào docs/47, chia việc và thêm vào cuối bảng này | docs/10, docs/11 | XONG | 2026-11-27 10:27 | Đặc tả docs/47 (M11 thay đổi hợp đồng). Chia thành M11-1 đến M11-7 ở cuối bảng. Điểm cần 368 xác nhận: docs/47 mục 9; văn bản gốc: Issue #35. |
-| DS-2 | Soạn đặc tả tiến độ thi công (có nhập Microsoft Project) và chi phí dự án so với dự toán vào docs/48, chia việc, thêm vào bảng | docs/11, docs/31 | CHO | | Việc soạn đặc tả |
+| DS-2 | Soạn đặc tả tiến độ thi công (có nhập Microsoft Project) và chi phí dự án so với dự toán vào docs/48, chia việc, thêm vào bảng | docs/11, docs/31 | DANG-LAM | 2026-11-27 10:32 | Việc soạn đặc tả |
 | DS-3 | Soạn đặc tả nhân công, chấm công công trình và máy thi công (ca máy, nhiên liệu, bảo trì) vào docs/49, chia việc, thêm vào bảng | docs/11 | CHO | | Việc soạn đặc tả |
 | DS-4 | Soạn đặc tả các yêu cầu còn lại của ma trận (trạm trộn, đấu thầu và hồ sơ năng lực, KPI, luồng duyệt theo hạn mức dạng cấu hình, kết nối kế toán) vào docs/51, chia việc, thêm vào bảng | docs/11 | CHO | | Việc soạn đặc tả |
 | DS-5 | Soạn đặc tả nhân sự văn phòng và công trường: hồ sơ nhân sự, hợp đồng lao động, điều động giữa dự án, chấm công, bảng lương, khung năng lực và thực chứng, đào tạo (nối với nhân sự chủ chốt M1) vào docs/52, chia việc, thêm vào bảng | docs/11 | CHO | | Bổ sung 27/11 sau khi xem giải pháp VCI: chỉ học chức năng, không chép giao diện, câu chữ |
