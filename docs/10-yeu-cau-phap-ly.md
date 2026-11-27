@@ -27,7 +27,7 @@ Quy tắc bắt buộc với Claude Code:
 | PL-02 | Thỏa thuận dùng hồ sơ điện tử; xuất, in bản giấy khi cơ quan yêu cầu | NĐ 207/2026 K1, K2 Đ11 | Lưu văn bản thỏa thuận | M3, M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-03 | Hồ sơ thanh toán, quyết toán, thanh lý theo loại hợp đồng; thời hạn | NĐ 210/2026 Đ28–29, Đ30–31 | Ba quy trình tách riêng; hồ sơ theo loại giá và nguồn vốn | M4, M5 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |
 | PL-04 | Bảng xác định giá trị khối lượng hoàn thành Mẫu 03.a/TT | NĐ 254/2025, phụ lục mẫu biểu | Chỉ bắt buộc với dự án vốn đầu tư công | M4 | GPT-DE-XUAT | DA-LAM | DA-KIEM-THU |
-| PL-05 | Danh mục hồ sơ hoàn thành công trình | NĐ 207/2026 K1–4 Đ28, Phụ lục VII | Ghi rõ bên chịu trách nhiệm từng tài liệu | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
+| PL-05 | Danh mục hồ sơ hoàn thành công trình | NĐ 207/2026 K1–4 Đ28, Phụ lục VII | Ghi rõ bên chịu trách nhiệm từng tài liệu | M6 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |
 | PL-06 | Hồ sơ vật liệu: thí nghiệm, xuất xứ, hợp quy | NĐ 207/2026 Đ14; TT 32/2026/TT-BXD | Hợp quy chỉ khi vật liệu thuộc diện bắt buộc | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-07 | Bản vẽ: thiết kế, điều chỉnh đã duyệt, hoàn công | NĐ 207/2026 K13 Đ15, Phụ lục IIb, VII | Không để AI hay cán bộ thi công tự hợp thức hóa thay đổi thiết kế | M6 | GPT-DE-XUAT | CHUA-LAM | CHUA-KIEM-THU |
 | PL-08 | An toàn: người phụ trách, huấn luyện, lệnh dừng thi công, sự cố | NĐ 207/2026 K2, điểm b K3, K18 Đ15, Phụ lục III | Có điều kiện cho thi công trở lại | M2, M7 | GPT-DE-XUAT | DANG-LAM | CHUA-KIEM-THU |

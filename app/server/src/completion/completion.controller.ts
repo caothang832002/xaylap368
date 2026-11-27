@@ -226,9 +226,11 @@ export class CompletionController {
       }
       return under;
     };
-    walk(null, 1);
-    const result = completeness(leaves);
+    // Mục lá theo đúng thứ tự cây, để danh sách "còn thiếu" đọc xuôi như danh mục.
+    const result = completeness(walk(null, 1));
     const wbsById = new Map(g.wbs.map((w) => [w.id, w]));
+    const wbsIndex = new Map(g.wbs.map((w, i) => [w.id, i]));
+    const wbsOrder = (id: string | null) => (id ? (wbsIndex.get(id) ?? g.wbs.length) : -1);
     return {
       duAnId: projectId,
       daKhoiTao: rows.length > 0,
@@ -237,7 +239,10 @@ export class CompletionController {
       du: result.du,
       thieu: result.thieu,
       tong: result.tong,
-      theoHangMuc: result.theoHangMuc.map((h) => ({ ...h, maHangMuc: h.hangMucId ? (wbsById.get(h.hangMucId)?.code ?? null) : null, tenHangMuc: h.hangMucId ? (wbsById.get(h.hangMucId)?.name ?? null) : 'Chung của dự án' })),
+      // Phần chung của dự án trước, rồi các hạng mục theo thứ tự cây hạng mục.
+      theoHangMuc: result.theoHangMuc
+        .map((h) => ({ ...h, maHangMuc: h.hangMucId ? (wbsById.get(h.hangMucId)?.code ?? null) : null, tenHangMuc: h.hangMucId ? (wbsById.get(h.hangMucId)?.name ?? null) : 'Chung của dự án' }))
+        .sort((a, b) => wbsOrder(a.hangMucId) - wbsOrder(b.hangMucId)),
       muc: ordered,
     };
   }

@@ -1,7 +1,7 @@
 // M6-1 (docs/46 mục M6; PL-05): danh mục hồ sơ hoàn thành — hàm thuần (bộ mục mặc định, trạng thái, hồ sơ đủ hay chưa, tỷ lệ).
 //
 // CHUA-DOI-CHIEU: bộ mục mặc định dưới đây KHÔNG phải bản chép Phụ lục VII Nghị định 207/2026 (văn bản gốc chưa có trong
-// docs/van-ban-goc/, xem Issue trên kho). Nó chỉ gồm các loại tài liệu mà đặc tả docs/46 mục M6 nêu (hợp đồng, nhật ký, biên bản
+// docs/van-ban-goc/, xem Issue #33). Nó chỉ gồm các loại tài liệu mà đặc tả docs/46 mục M6 nêu (hợp đồng, nhật ký, biên bản
 // nghiệm thu, hồ sơ vật liệu, bản vẽ hoàn công) để phần mềm chạy được; là CẤU HÌNH (AppSetting), quản trị sửa được, từng dự án
 // sửa tiếp được sau khi khởi tạo. Phần mềm không khẳng định bộ này đủ theo quy định.
 
