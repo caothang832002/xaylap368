@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, canDo, Status, useLoad, usePermission, type Me } from '../components/common';
 import { Button, Card, CheckInput, Collapsible, DataTable, DateInput, Field, Notice, SelectInput, StatusBadge, Table, TextInput, type Column } from '../components/ui';
+import { type WbsNode } from '../diary/model';
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
@@ -54,6 +55,7 @@ import {
   type Warehouse,
 } from '../stock/model';
 import { goTo } from './CreateForms';
+import { BoqContractSelect, BoqLineSelect, RequisitionLineLinks, useBoqChoices } from './StockBoq';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
 
@@ -110,7 +112,10 @@ export function OrderEditForm({ order, onDone }: { order: PurchaseOrder; onDone:
 export function VoucherEditForm({ v, onDone }: { v: Voucher; onDone: () => void }) {
   const [form, setForm] = useState<VoucherEditState>(() => voucherToEditForm(v));
   const set = (change: Partial<VoucherEditState>) => setForm((f) => ({ ...f, ...change }));
-  const setLine = (id: string, change: Partial<{ soLuong: string; soLo: string }>) => setForm((f) => ({ ...f, dong: { ...f.dong, [id]: { ...(f.dong[id] ?? { soLuong: '', soLo: '' }), ...change } } }));
+  const setLine = (id: string, change: Partial<{ soLuong: string; soLo: string; dongBoqKey: string }>) => setForm((f) => ({ ...f, dong: { ...f.dong, [id]: { ...(f.dong[id] ?? { soLuong: '', soLo: '' }), ...change } } }));
+  // M9-8: phiếu xuất nháp gắn hoặc đổi được dòng BOQ của từng dòng (phiếu loại khác không gắn dòng BOQ, không tải gì).
+  const isIssue = v.loai === 'PHIEU_XUAT';
+  const boq = useBoqChoices(isIssue ? v.projectId : null, form.ngay);
   const quantityLabel = v.loai === 'KIEM_KE' ? 'số đếm được' : 'số lượng';
   return (
     <Collapsible title="Sửa phiếu nháp">
@@ -119,12 +124,14 @@ export function VoucherEditForm({ v, onDone }: { v: Voucher; onDone: () => void 
           <DateInput label="Ngày phiếu (sửa)" value={form.ngay} onChange={(e) => set({ ngay: e.target.value })} />
           {v.loai === 'PHIEU_NHAP' && <TextInput label="Số chứng từ (sửa)" value={form.soChungTu} onChange={(e) => set({ soChungTu: e.target.value })} />}
           <TextInput label="Lý do, giải trình (sửa)" value={form.lyDo} onChange={(e) => set({ lyDo: e.target.value })} />
+          {isIssue && <BoqContractSelect choices={boq} />}
         </div>
         <div className="ui-dong-lap" role="group" aria-label={`Sửa các dòng của phiếu ${v.soPhieu}`}>
           {v.dong.map((d) => (
             <div key={d.id} className="ui-luoi-o">
               <TextInput label={`Sửa ${quantityLabel} ${d.tenVatTu}`} inputMode="text" value={form.dong[d.id]?.soLuong ?? ''} onChange={(e) => setLine(d.id, { soLuong: e.target.value })} hint={`Đơn vị: ${d.donVi}. Xóa trống để bỏ dòng.`} />
               {v.loai === 'PHIEU_NHAP' && <TextInput label={`Sửa số lô ${d.tenVatTu}`} value={form.dong[d.id]?.soLo ?? ''} onChange={(e) => setLine(d.id, { soLo: e.target.value })} />}
+              {isIssue && <BoqLineSelect label={`Sửa dòng BOQ ${d.tenVatTu}`} value={form.dong[d.id]?.dongBoqKey ?? d.dongBoqKey ?? ''} onChange={(dongBoqKey) => setLine(d.id, { dongBoqKey })} choices={boq} materialId={d.vatTuId} purpose="XUAT" />}
             </div>
           ))}
         </div>
@@ -255,9 +262,12 @@ export function RequisitionApproveForm({ r, onDone }: { r: Requisition; onDone: 
 }
 
 /** Sửa đề xuất còn nháp hoặc bị từ chối (sửa xong về nháp để gửi lại). Chỉ người lập sửa được — máy chủ kiểm tra. */
-export function RequisitionEditForm({ r, onDone }: { r: Requisition; onDone: () => void }) {
+export function RequisitionEditForm({ r, onDone, projectId = null }: { r: Requisition; onDone: () => void; projectId?: string | null }) {
   const materials = useLoad(() => api.get<Material[]>('/vat-tu'), []);
   const [form, setForm] = useState<RequisitionForm>(() => requisitionToForm(r));
+  // M9-8: sửa được hạng mục và dòng BOQ của từng dòng (đề xuất lập trước đây chưa gắn dòng BOQ thì gắn bổ sung ở đây).
+  const wbs = useLoad(() => (projectId ? api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]) : Promise.resolve([] as WbsNode[])), [projectId]);
+  const boq = useBoqChoices(projectId, form.ngay);
   const set = (change: Partial<RequisitionForm>) => setForm((f) => ({ ...f, ...change }));
   const setLine = (i: number, change: Partial<RequisitionForm['dong'][number]>) => set({ dong: form.dong.map((d, j) => (j === i ? { ...d, ...change } : d)) });
   return (
@@ -267,6 +277,7 @@ export function RequisitionEditForm({ r, onDone }: { r: Requisition; onDone: () 
           <DateInput label="Ngày đề xuất (sửa)" value={form.ngay} onChange={(e) => set({ ngay: e.target.value })} />
           <TextInput label="Ghi chú (sửa)" value={form.ghiChu} onChange={(e) => set({ ghiChu: e.target.value })} />
           <TextInput label="Giải trình (sửa)" value={form.giaiTrinh} onChange={(e) => set({ giaiTrinh: e.target.value })} hint="Bắt buộc khi đề xuất vượt nhu cầu theo định mức." />
+          {projectId && <BoqContractSelect choices={boq} />}
         </div>
         <div className="ui-dong-lap">
           {form.dong.map((d, i) => (
@@ -282,6 +293,7 @@ export function RequisitionEditForm({ r, onDone }: { r: Requisition; onDone: () 
               </SelectInput>
               <TextInput label={`Sửa số lượng ${i + 1}`} inputMode="decimal" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} hint="Bỏ dòng: chọn “Bỏ dòng này” và xóa trống số lượng." />
               <DateInput label={`Sửa ngày cần ${i + 1}`} value={d.ngayCan} onChange={(e) => setLine(i, { ngayCan: e.target.value })} />
+              {projectId && <RequisitionLineLinks edit index={i} line={d} onChange={(change) => setLine(i, change)} wbs={wbs.data ?? []} boq={boq} />}
             </div>
           ))}
           <Button variant="phu" onClick={() => set({ dong: [...form.dong, { vatTuId: '', soLuong: '', ngayCan: '' }] })}>

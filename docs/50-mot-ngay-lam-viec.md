@@ -81,5 +81,5 @@ Cập nhật 27/11/2026 (việc TQ-2): kịch bản dưới đây chạy đượ
 - AI đọc phiếu cân để lập phiếu nhập nháp — hiện thủ kho chụp ảnh phiếu cân đính kèm, số lượng nhập tay theo đơn mua.
 - AI soát chéo hồ sơ thanh toán — chưa có.
 - Giám đốc hỏi bằng câu thường và nhận câu trả lời kèm chứng từ — chưa có (đặc tả ở việc DS-8); hiện dùng màn hình Tổng quan.
-- Lập đề xuất vật tư và phiếu xuất kho **trên màn hình** chưa chọn được dòng BOQ, nên phiếu lập trên màn hình chưa được đối chiếu định mức (máy chủ đã làm được; bộ dữ liệu giả lập nạp qua API có đủ). Việc bổ sung: M9-8 trong hàng đợi.
+- (Đã bổ sung ở việc M9-8) Lập đề xuất vật tư và phiếu xuất kho trên màn hình nay chọn được dòng BOQ ở từng dòng, nên được đối chiếu định mức ngay khi trình diễn; bỏ trống dòng BOQ thì không đối chiếu.
 - Nhật ký bằng giọng nói: có nút đọc dùng tính năng của trình duyệt và bộ tách câu theo quy tắc; chưa nối dịch vụ AI nào.

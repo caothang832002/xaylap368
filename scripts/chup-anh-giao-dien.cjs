@@ -605,6 +605,38 @@ const loggedIn = (hash) => async (page) => {
         })),
       ];
     })()),
+    // M9-8: form xuất kho và form đề xuất chọn dòng BOQ (để máy chủ đối chiếu định mức).
+    ...(await (async () => {
+      const issue = async (page) => {
+        await loggedIn('du-an/p1/kho/phieu')(page);
+        await page.getByText('Xuất kho', { exact: true }).click();
+        await page.getByLabel('Ngày xuất kho').fill('2026-11-27');
+        await page.getByLabel('Xuất cho').selectOption('TO_DOI');
+        await page.getByLabel('Tổ đội').fill('Tổ bê tông giả lập');
+        await page.getByLabel('Vật tư 1').selectOption('xm');
+        await page.getByLabel('Số lượng 1').fill('4,5');
+        await page.getByLabel('Dùng cho dòng BOQ 1').selectOption('k3');
+        await page.getByText(/^Theo định mức:/).waitFor();
+        await page.getByText('Xuất kho', { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      };
+      const requisition = async (page) => {
+        await loggedIn('du-an/p1/kho/de-xuat')(page);
+        await page.getByText('Lập đề xuất vật tư', { exact: true }).click();
+        await page.getByLabel('Ngày đề xuất').fill('2026-11-27');
+        await page.getByLabel('Vật tư 1').selectOption('xm');
+        await page.getByLabel('Số lượng 1').fill('40');
+        await page.getByLabel('Hạng mục 1').selectOption('w3');
+        await page.getByLabel('Dùng cho dòng BOQ 1').selectOption('k3');
+        await page.getByText(/^Theo định mức:/).waitFor();
+        await page.getByText('Lập đề xuất vật tư', { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      };
+      return [
+        await shoot(browser, 'kho-xuat-chon-dong-boq-may-tinh', desktop, issue),
+        await shoot(browser, 'kho-xuat-chon-dong-boq-dien-thoai', phone, issue),
+        await shoot(browser, 'kho-de-xuat-chon-dong-boq-may-tinh', desktop, requisition),
+        await shoot(browser, 'kho-de-xuat-chon-dong-boq-dien-thoai', phone, requisition),
+      ];
+    })()),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();
