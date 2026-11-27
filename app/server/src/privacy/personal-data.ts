@@ -198,6 +198,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ScheduleBaseline.approvedById',
   'ScheduleSetting.updatedById',
   'ScheduleImport.createdById', // M12-2: người nhập tệp tiến độ — vết quản trị, giữ.
+  // M12-5 (docs/48): người lập, trình, duyệt dự toán nội bộ; người ghi bút toán sổ chi phí (sổ chỉ thêm) — chứng từ quản trị, giữ.
+  'CostBudget.createdById',
+  'CostBudget.submittedById',
+  'CostBudget.approvedById',
+  'CostEntry.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

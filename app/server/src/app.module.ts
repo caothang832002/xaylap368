@@ -23,6 +23,9 @@ import { ScheduleController } from './schedule/schedule.controller.js';
 import { ScheduleBaselinesController } from './schedule/schedule-baselines.controller.js';
 import { ScheduleImportController } from './schedule/schedule-import.controller.js';
 import { ScheduleProgressController } from './schedule/schedule-progress.controller.js';
+import { CostBudgetsController } from './cost/cost-budgets.controller.js';
+import { CostCodesController } from './cost/cost-codes.controller.js';
+import { CostEntriesController } from './cost/cost-entries.controller.js';
 import { CompletionController } from './completion/completion.controller.js';
 import { CompletionExportController } from './completion/completion-export.controller.js';
 import { DrawingsController } from './completion/drawings.controller.js';
@@ -134,6 +137,9 @@ import { WbsController } from './wbs/wbs.controller.js';
     ScheduleBaselinesController,
     ScheduleImportController,
     ScheduleProgressController,
+    CostCodesController,
+    CostBudgetsController,
+    CostEntriesController,
   ],
   providers: [
     InitialAdminBootstrap,
