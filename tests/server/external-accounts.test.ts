@@ -41,9 +41,17 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
   it('danh sách đường dẫn đang mở cho tài khoản ngoài đúng như đã duyệt (thêm, bớt phải sửa bài này)', () => {
     expect(openedRoutes()).toEqual({
       'GET toi': '...MOI_TAI_KHOAN_NGOAI',
+      'POST toi/doi-mat-khau': '...MOI_TAI_KHOAN_NGOAI',
       'GET du-an': '...MOI_TAI_KHOAN_NGOAI',
-      'GET du-an/:projectId/hop-dong': "'THAU_PHU'",
-      'GET hop-dong/:id': "'THAU_PHU'",
+      'GET du-an/:projectId/hop-dong': "'THAU_PHU', 'CHU_DAU_TU'",
+      'GET hop-dong/:id': "'THAU_PHU', 'CHU_DAU_TU'",
+      'GET hop-dong/:id/boq': "'THAU_PHU', 'CHU_DAU_TU'",
+      'POST tep': '...BEN_GIAM_SAT',
+      'GET tep': '...MOI_TAI_KHOAN_NGOAI',
+      'GET tep/:id': '...MOI_TAI_KHOAN_NGOAI',
+      'GET tep/:id/kiem-tra': '...MOI_TAI_KHOAN_NGOAI',
+      'POST nghiem-thu/bien-ban/:id/ky': '...BEN_GIAM_SAT',
+      'POST nghiem-thu/bien-ban/:id/tra-lai': '...BEN_GIAM_SAT',
       'GET du-an/:projectId/nhat-ky': '...BEN_GIAM_SAT',
       'GET nhat-ky/:id': '...BEN_GIAM_SAT',
       'POST nhat-ky/:id/xac-nhan': '...BEN_GIAM_SAT',
@@ -74,7 +82,9 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
     // Thầu phụ chưa gắn đối tác: điều kiện không bao giờ khớp.
     expect(externalRowCondition(ctx('THAU_PHU', 'p1'), 'Contract')).toEqual({ OR: [{ projectId: 'p1', direction: 'GIAO_THAU', partyBId: '00000000-0000-0000-0000-000000000000' }] });
     expect(externalRowCondition(ctx('CHU_DAU_TU', 'p1'), 'Contract')).toEqual({ OR: [{ projectId: 'p1', direction: 'NHAN_THAU' }] });
-    expect(externalRowCondition(ctx('TU_VAN_GIAM_SAT', 'p1'), 'BoqLine')).toEqual({ contract: { OR: [{ projectId: 'p1', direction: 'NHAN_THAU' }] } });
+    // Phiên bản hợp đồng và dòng BOQ: chỉ của phiên bản đã hiệu lực (M8-4).
+    expect(externalRowCondition(ctx('TU_VAN_GIAM_SAT', 'p1'), 'BoqLine')).toEqual({ contract: { OR: [{ projectId: 'p1', direction: 'NHAN_THAU' }] }, version: { status: 'HIEU_LUC' } });
+    expect(externalRowCondition(ctx('THAU_PHU', 'p1', 'dt1'), 'ContractVersion')).toEqual({ status: 'HIEU_LUC', contract: { OR: [{ projectId: 'p1', direction: 'GIAO_THAU', partyBId: 'dt1' }] } });
     expect(externalRowCondition(ctx('TU_VAN_GIAM_SAT', 'p1'), 'SiteDiary')).toEqual({ status: { not: 'NHAP' } });
     expect(externalRowCondition(ctx('TU_VAN_GIAM_SAT', 'p1'), 'AcceptanceRecord')).toEqual({ status: { not: 'NHAP' }, type: { not: 'NOI_BO' } });
     expect(externalRowCondition(ctx('TU_VAN_GIAM_SAT', 'p1'), 'Rfi')).toBeNull();
@@ -190,16 +200,19 @@ describe.skipIf(!hasDatabase)('M8-2: tài khoản ngoài (PostgreSQL)', () => {
     await api(t.app, admin).put(`/tai-khoan-ngoai/${sub.id}`, { doiTacId: sub2Id }).expect(200);
     expect(ids((await api(t.app, sub).get(`/du-an/${projectId}/hop-dong`).expect(200)).body)).toEqual([otherSubContract.id]);
     await api(t.app, admin).put(`/tai-khoan-ngoai/${sub.id}`, { doiTacId: sub1Id }).expect(200);
-    // Tư vấn giám sát, chủ đầu tư chưa được mở trang hợp đồng.
+    // Chủ đầu tư thấy hợp đồng nhận thầu của chính họ với 368, không thấy hợp đồng giao thầu (M8-4); tư vấn giám sát chưa mở.
+    expect(ids((await api(t.app, owner).get(`/du-an/${projectId}/hop-dong`).expect(200)).body)).toEqual([mainContract.id]);
+    expect((await api(t.app, owner).get(`/hop-dong/${mainContract.id}`).expect(200)).body).toMatchObject({ number: 'HĐ-TKN-01', subcontracts: [] });
+    await api(t.app, owner).get(`/hop-dong/${subContract.id}`).expect(404);
     await api(t.app, tvgs).get(`/du-an/${projectId}/hop-dong`).expect(403);
   });
 
   it('đóng theo mặc định: tài khoản ngoài bị từ chối mọi chức năng không mở đích danh, kể cả trong dự án của mình', async () => {
     const blocked = [
-      '/tong-quan', '/nhac-han', '/thong-bao', '/nguoi-dung', '/tai-khoan-ngoai', '/nhat-ky-truy-cap', '/doi-tac', '/bao-lanh', '/cong-no', '/kho', '/vat-tu', '/tep',
+      '/tong-quan', '/nhac-han', '/thong-bao', '/nguoi-dung', '/tai-khoan-ngoai', '/nhat-ky-truy-cap', '/doi-tac', '/bao-lanh', '/cong-no', '/kho', '/vat-tu',
       `/du-an/${projectId}`, `/du-an/${projectId}/cong-no`, `/du-an/${projectId}/nhan-su`, `/du-an/${projectId}/ton-kho`, `/du-an/${projectId}/don-mua`, `/du-an/${projectId}/bao-hiem`,
-      `/hop-dong/${subContract.id}/boq`, `/hop-dong/${subContract.id}/boq/xuat-excel`, `/hop-dong/${subContract.id}/thanh-toan/ky`, `/hop-dong/${subContract.id}/tam-ung`, `/hop-dong/${subContract.id}/lich-su`,
-      `/hop-dong/${mainContract.id}/boq`, `/hop-dong/${mainContract.id}/cong-no`, `/du-an/${projectId}/ho-so-hoan-thanh/goi`,
+      `/hop-dong/${subContract.id}/boq/xuat-excel`, `/hop-dong/${subContract.id}/nhat-ky/luy-ke`, `/hop-dong/${subContract.id}/thanh-toan/ky`, `/hop-dong/${subContract.id}/tam-ung`, `/hop-dong/${subContract.id}/lich-su`,
+      `/hop-dong/${mainContract.id}/boq/xuat-excel`, `/hop-dong/${mainContract.id}/cong-no`, `/du-an/${projectId}/ho-so-hoan-thanh/goi`,
     ];
     for (const user of [tvgs, owner, sub]) {
       for (const url of blocked) {
@@ -209,8 +222,8 @@ describe.skipIf(!hasDatabase)('M8-2: tài khoản ngoài (PostgreSQL)', () => {
       }
       await api(t.app, user).post(`/du-an/${projectId}/nhat-ky`, {}).expect(403);
       await api(t.app, user).post(`/du-an/${projectId}/de-trinh`, {}).expect(403);
-      await api(t.app, user).post('/tep', {}).expect(403);
     }
+    await api(t.app, sub).post('/tep', {}).expect(403);
     // Thầu phụ không vào phần của bên giám sát.
     await api(t.app, sub).get(`/du-an/${projectId}/nhat-ky`).expect(403);
     await api(t.app, sub).get(`/du-an/${projectId}/nghiem-thu/bien-ban`).expect(403);
@@ -304,8 +317,9 @@ describe.skipIf(!hasDatabase)('M8-2: tài khoản ngoài (PostgreSQL)', () => {
       expect(detail).toMatchObject({ id: visible.id, number: 'BB-TKN-01' });
       expect(detail.lines).toHaveLength(1);
       for (const hidden of [draft, internal, ofSub]) await api(t.app, user).get(`/nghiem-thu/bien-ban/${hidden.id}`).expect(404);
-      // Chưa mở ký bằng tài khoản ngoài (việc M8-4): chữ ký của họ vẫn do người trong công ty ghi nhận theo tệp.
-      await api(t.app, user).post(`/nghiem-thu/bien-ban/${visible.id}/ky`, { hinhThuc: 'KY_DIEN_TU' }).expect(403);
+      // Không ký, không trả lại được biên bản mình không thấy.
+      await api(t.app, user).post(`/nghiem-thu/bien-ban/${ofSub.id}/ky`, { hinhThuc: 'KY_DIEN_TU' }).expect(404);
+      await api(t.app, user).post(`/nghiem-thu/bien-ban/${internal.id}/tra-lai`, { yKien: 'Trả lại chui' }).expect(404);
     }
     // Người trong công ty vẫn thấy đủ bốn biên bản.
     expect(ids((await api(t.app, chief).get(`/du-an/${projectId}/nghiem-thu/bien-ban`).expect(200)).body).sort()).toEqual([visible.id, draft.id, internal.id, ofSub.id].sort());

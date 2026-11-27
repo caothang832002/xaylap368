@@ -61,7 +61,8 @@ export class ContractsController {
   constructor(private readonly prisma: PrismaService) {}
 
   // M8-2: thầu phụ chỉ thấy hợp đồng giao thầu của chính mình (lọc dòng ở lớp lọc phạm vi, src/access/external-access.ts).
-  @ExternalAllowed('THAU_PHU')
+  // M8-4: chủ đầu tư thấy hợp đồng nhận thầu (hợp đồng của chính họ với 368), không thấy hợp đồng giao thầu.
+  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU')
   @Get('du-an/:projectId/hop-dong')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
     const scoped = this.prisma.forUser(me);
@@ -76,7 +77,7 @@ export class ContractsController {
     });
   }
 
-  @ExternalAllowed('THAU_PHU')
+  @ExternalAllowed('THAU_PHU', 'CHU_DAU_TU')
   @Get('hop-dong/:id')
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
@@ -94,7 +95,10 @@ export class ContractsController {
       },
     });
     // M8-2: tài khoản ngoài không nhận thông tin về hợp đồng cha (hợp đồng nhận thầu), gói thầu, hợp đồng con.
-    if (contract && me.external) return { ...contract, parentContract: null, parentContractId: null, bidPackage: null, bidPackageId: null, subcontracts: [] };
+    // M8-4: và chỉ thấy các phiên bản đã hiệu lực (không thấy phụ lục đang soạn, chờ ký).
+    if (contract && me.external) {
+      return { ...contract, parentContract: null, parentContractId: null, bidPackage: null, bidPackageId: null, subcontracts: [], versions: contract.versions.filter((v) => v.status === 'HIEU_LUC') };
+    }
     return contract;
   }
 

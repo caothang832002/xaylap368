@@ -139,8 +139,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M8-2 (docs/46 mục M8): ba vai trò của tài khoản ngoài. Quyền dưới đây CHỈ có tác dụng ở các đường dẫn đã khai báo cho
   // tài khoản ngoài (src/access/external-access.ts) — mọi đường dẫn khác bị chặn từ cổng. Không có quyền xem đơn giá giao thầu,
   // dòng tiền, kho. Mặc định do phiên tự động đặt, chờ 368 chốt.
-  TU_VAN_GIAM_SAT: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI'],
-  CHU_DAU_TU: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI'],
+  // M8-4: tư vấn giám sát, chủ đầu tư ký (hoặc trả lại) biên bản nghiệm thu bằng tài khoản của mình, kèm tệp đã ký (PL-16).
+  TU_VAN_GIAM_SAT: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI', 'NGHIEM_THU_KY'],
+  CHU_DAU_TU: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI', 'NGHIEM_THU_KY'],
   THAU_PHU: ['DU_AN_XEM'],
   KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'THIET_BI_SUA'],
 };

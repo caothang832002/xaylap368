@@ -51,6 +51,7 @@ type Where = Record<string, unknown>;
  * Điều kiện lọc dòng thêm cho tài khoản ngoài, theo bảng và theo vai trò ở từng dự án. Trả `null` = không thu hẹp thêm.
  * - Hợp đồng: thầu phụ chỉ thấy hợp đồng GIAO THẦU mà bên nhận là đối tác của mình (không thấy hợp đồng nhận thầu của 368
  *   với chủ đầu tư, không thấy hợp đồng của thầu phụ khác). Tư vấn giám sát, chủ đầu tư chỉ thấy hợp đồng NHẬN THẦU.
+ * - Phiên bản hợp đồng, dòng BOQ: chỉ của phiên bản đã hiệu lực.
  * - Nhật ký thi công, đề trình: không thấy bản nháp chưa gửi.
  * - Biên bản nghiệm thu: không thấy bản nháp, không thấy nghiệm thu nội bộ; thu hẹp theo hợp đồng nhận thầu làm ở
  *   project-scope.ts (cần tra hợp đồng).
@@ -69,11 +70,13 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
   switch (model) {
     case 'Contract':
       return contractCondition(ctx);
-    // Phần, phiên bản, dòng BOQ đi theo hợp đồng được thấy.
+    // Phần, phiên bản, dòng BOQ đi theo hợp đồng được thấy. M8-4: chỉ phiên bản ĐÃ HIỆU LỰC (không thấy phụ lục đang soạn, chờ ký).
     case 'ContractPart':
-    case 'ContractVersion':
-    case 'BoqLine':
       return { contract: contractCondition(ctx) };
+    case 'ContractVersion':
+      return { status: 'HIEU_LUC', contract: contractCondition(ctx) };
+    case 'BoqLine':
+      return { contract: contractCondition(ctx), version: { status: 'HIEU_LUC' } };
     case 'SiteDiary':
       return { status: { not: 'NHAP' } };
     case 'Submittal':
@@ -83,4 +86,31 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
     default:
       return null;
   }
+}
+
+// ------------------------------------------------------------ Tệp đính kèm (M8-4)
+
+const TEP_BEN_GIAM_SAT = ['SiteDiary', 'AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi', 'SiteIssue', 'SiteIssueFix'] as const;
+
+/**
+ * Loại đối tượng mà tài khoản ngoài được XEM, TẢI tệp đính kèm — và chỉ khi chính đối tượng đó họ thấy được qua lớp lọc
+ * (kiểm ở attachments.controller.ts). Loại không có ở đây: tài khoản ngoài không lấy được tệp, dù cùng dự án.
+ */
+export const EXTERNAL_ATTACHMENT_READ: Readonly<Record<ExternalRole, readonly string[]>> = {
+  TU_VAN_GIAM_SAT: TEP_BEN_GIAM_SAT,
+  CHU_DAU_TU: [...TEP_BEN_GIAM_SAT, 'Contract', 'ContractVersion'],
+  THAU_PHU: ['Contract', 'ContractVersion'],
+};
+
+/** Loại đối tượng mà tài khoản ngoài được ĐÍNH KÈM tệp: văn bản trả lời đề trình, hỏi đáp; bản đã ký của biên bản nghiệm thu. */
+export const EXTERNAL_ATTACHMENT_WRITE: Readonly<Record<ExternalRole, readonly string[]>> = {
+  TU_VAN_GIAM_SAT: ['AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi'],
+  CHU_DAU_TU: ['AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi'],
+  THAU_PHU: [],
+};
+
+export function externalAttachmentAllowed(ctx: UserContext, entityType: string, mode: 'read' | 'write'): boolean {
+  if (!ctx.external) return true;
+  const table = mode === 'read' ? EXTERNAL_ATTACHMENT_READ : EXTERNAL_ATTACHMENT_WRITE;
+  return ctx.roles.some((r) => isExternalRole(r.role) && table[r.role].includes(entityType));
 }

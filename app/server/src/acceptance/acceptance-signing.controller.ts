@@ -2,6 +2,7 @@
 // bắt buộc (cấu hình theo dự án), trả lại, hủy, nghiệm thu lại, phiên bản mới của biên bản đã ký, sự kiện "đã nghiệm thu" cho M5.
 // Mọi truy vấn đi qua lớp lọc phạm vi dự án dùng chung. Biên bản KHÔNG chứa đơn giá; giá trị chỉ nằm ở sự kiện cho M5
 // và được che theo quyền xem đơn giá giao thầu.
+import { BEN_GIAM_SAT, ExternalAllowed } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
@@ -22,6 +23,7 @@ import {
   acceptanceEventValue,
   ACCEPTANCE_TYPES,
   DEFAULT_SIGN_ROLES_LEGAL_STATUS,
+  INTERNAL_SIGN_ROLES,
   SIGN_ROLE_LABELS,
   SIGN_ROLE_OF_SYSTEM_ROLE,
   SIGN_ROLES,
@@ -51,7 +53,7 @@ const ReturnInput = z.object({ vaiTro: zSignRole.optional(), yKien: z.string().t
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Cần ghi lý do.') });
 const ReacceptInput = z.object({ so: z.string().trim().min(1), ngay: zDate });
 
-const SYSTEM_SIGN_ROLES = new Set<SignRole>(Object.values(SIGN_ROLE_OF_SYSTEM_ROLE));
+const SYSTEM_SIGN_ROLES = new Set<SignRole>(INTERNAL_SIGN_ROLES);
 
 /** Hôm nay theo giờ Việt Nam (UTC+7), dạng ngày 00:00 UTC để so với cột DATE. */
 function todayVietnam(): Date {
@@ -121,6 +123,8 @@ export class AcceptanceSigningController {
    *   bắt buộc có họ tên người ký và tệp đính kèm của biên bản; không dùng hình thức duyệt nội bộ.
    * Người lập không ký biên bản của mình, kể cả ghi nhận thay vai trò khác (docs/42 mục 4).
    */
+  // M8-4: tư vấn giám sát, chủ đầu tư ký bằng tài khoản của mình — chỉ với tư cách của chính mình, bắt buộc kèm tệp đã ký.
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Post('nghiem-thu/bien-ban/:id/ky')
   async sign(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
@@ -128,6 +132,8 @@ export class AcceptanceSigningController {
     const input = parseInput(SignInput, body);
     const { role, onBehalf } = this.signingRole(me, record, input.vaiTro);
     if (record.status !== 'CHO_KY') throw new ConflictException('Biên bản không ở trạng thái chờ ký.');
+    // M8-4 (PL-16, chưa đối chiếu): tài khoản ngoài không "duyệt nội bộ"; phần mềm chỉ ghi nhận hình thức họ khai và lưu tệp đã ký.
+    if (me.external && input.hinhThuc === 'DUYET_NOI_BO') throw new BadRequestException('Tài khoản ngoài ký bằng hình thức ký điện tử hoặc bản giấy quét, kèm tệp đã ký của biên bản.');
     if (onBehalf) {
       if (input.hinhThuc === 'DUYET_NOI_BO') throw new BadRequestException('Chữ ký của bên ngoài không ghi nhận bằng hình thức duyệt nội bộ; hãy chọn ký điện tử hoặc bản giấy quét kèm tệp.');
       if (!input.nguoiKy) throw new BadRequestException('Cần ghi họ tên người ký của bên ngoài.');
@@ -173,6 +179,7 @@ export class AcceptanceSigningController {
   }
 
   /** Trả lại biên bản đang chờ ký để người lập sửa: CHO_KY → NHAP, có lý do. Lần trình ký sau phải ký lại từ đầu. */
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Post('nghiem-thu/bien-ban/:id/tra-lai')
   async sendBack(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
