@@ -327,4 +327,43 @@ describe.skipIf(!hasDatabase)('M9-2: định mức, nhu cầu, cảnh báo vư�
     expect(warn.dinhMuc.canhBao[0].noiDung).toMatch(/khối lượng hợp đồng 800\.0000/);
     expect(warn.dinhMuc.canDuyet).toBe(false);
   });
+
+  // M9-8: màn hình lập đề xuất và xuất kho chọn dòng BOQ bằng các API đã có. Bài này giữ cho đúng hai vai trò dùng form (thủ kho,
+  // chỉ huy trưởng) đọc được danh sách để chọn, và nội dung gửi đúng dạng của form thì được đối chiếu định mức; bỏ trống thì không.
+  it('M9-8: thủ kho và chỉ huy trưởng đọc được hợp đồng, dòng BOQ theo ngày để chọn; có dongBoqKey thì đề xuất và phiếu xuất được đối chiếu định mức, không có thì không', async () => {
+    for (const user of [keeper, chief]) {
+      const contracts = (await get(user, `/du-an/${projectId}/hop-dong`)) as { id: string; number: string; direction: string }[];
+      expect(contracts.find((c) => c.id === contractId)).toMatchObject({ direction: 'NHAN_THAU' });
+      const lines = (await get(user, `/hop-dong/${contractId}/boq?ngay=2026-11-16`)).dong as Record<string, unknown>[];
+      expect(lines.find((l) => l.lineKey === lineA)).toMatchObject({ code: codeA, description: 'Bê tông thân trụ C30', unit: 'm3' });
+      expect(lines.some((l) => l.lineKey === lineB)).toBe(true);
+      const compared = (await get(user, `/hop-dong/${contractId}/dinh-muc/doi-chieu?ngay=2026-11-16`)).dong as Record<string, unknown>[];
+      expect(compared.find((r) => r.dongBoqKey === lineA && r.vatTuId === cement)).toMatchObject({ coDinhMuc: true });
+      expect(JSON.stringify(compared)).not.toMatch(/donGia|giaTri/); // bảng đối chiếu không có giá
+    }
+    // Phiếu xuất đúng dạng form trên màn hình gửi: dòng có dongBoqKey được đối chiếu, dòng không có thì không.
+    const header = { loai: 'PHIEU_XUAT', ngay: '2026-11-16', doiTuongXuat: 'TO_DOI', hangMucId: null, toDoi: 'Tổ bê tông giả lập', hopDongThauPhuId: null, lyDo: null };
+    const linked = await post(keeper, `/kho/${warehouseId}/phieu`, { ...header, dong: [{ vatTuId: cement, soLuong: '300', dongBoqKey: lineA }] });
+    expect(linked.dong[0].dongBoqKey).toBe(lineA);
+    expect(linked.dinhMuc.canhBao).toHaveLength(1); // lũy kế 39 + 300 vượt nhu cầu 280
+    expect(linked.dinhMuc.canDuyet).toBe(true);
+    const plain = await post(keeper, `/kho/${warehouseId}/phieu`, { ...header, dong: [{ vatTuId: cement, soLuong: '300' }] });
+    expect(plain.dong[0].dongBoqKey ?? null).toBeNull();
+    expect(plain.dinhMuc).toEqual({ canhBao: [], canDuyet: false, daDuyet: false });
+    // Sửa phiếu nháp để gắn bổ sung dòng BOQ (form sửa của M9-8) thì được đối chiếu lại.
+    const fixed = await put(keeper, `/phieu-kho/${plain.id}`, { ...header, dong: [{ id: plain.dong[0].id, vatTuId: cement, soLuong: '300', soLo: null, dongBoqKey: lineA }] });
+    expect(fixed.dinhMuc.canDuyet).toBe(true);
+    for (const v of [linked, plain]) await api(t.app, keeper).delete(`/phieu-kho/${v.id}`).expect(200);
+    // Dòng BOQ của dự án khác hoặc không có thật: từ chối, không lưu.
+    await post(keeper, `/kho/${warehouseId}/phieu`, { ...header, dong: [{ vatTuId: cement, soLuong: '1', dongBoqKey: randomUUID() }] }, 400);
+
+    // Đề xuất đúng dạng form gửi: có dongBoqKey thì so với nhu cầu theo định mức (280 tấn), không có thì không so.
+    const wanted = await post(chief, `/du-an/${projectId}/de-xuat-vat-tu`, { ngay: '2026-11-16', ghiChu: null, giaiTrinh: null, dong: [{ vatTuId: cement, soLuong: '300', ngayCan: null, dongBoqKey: lineA }, { vatTuId: steel, soLuong: '100', ngayCan: null }] });
+    expect(wanted.vuotNhuCau).toBe(true);
+    expect(wanted.dong[0]).toMatchObject({ dongBoqKey: lineA, dinhMuc: { vuot: true } });
+    expect(wanted.dong[1].dinhMuc).toBeNull();
+    const loose = await post(chief, `/du-an/${projectId}/de-xuat-vat-tu`, { ngay: '2026-11-16', ghiChu: null, giaiTrinh: null, dong: [{ vatTuId: cement, soLuong: '300', ngayCan: null }] });
+    expect(loose.vuotNhuCau).toBe(false);
+    expect(loose.dong[0].dinhMuc).toBeNull();
+  });
 });

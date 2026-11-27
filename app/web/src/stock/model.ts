@@ -4,6 +4,7 @@
 import type { Tone } from '../components/ui';
 import { canDo, type Me } from '../components/common';
 import { parseQuantityInput, quantityToInput } from '../diary/model';
+import { formatQuantity } from '../format';
 
 /** Các thẻ của màn hình kho kèm quyền để hiện thẻ (có một trong các quyền là thấy; máy chủ vẫn là nơi quyết định). */
 export const STOCK_TABS = [
@@ -289,11 +290,12 @@ export interface IssueForm {
   toDoi: string;
   hopDongThauPhuId: string;
   lyDo: string;
-  dong: { vatTuId: string; soLuong: string }[];
+  /** dongBoqKey (M9-8): dòng BOQ mà vật tư dùng cho — có thì máy chủ mới đối chiếu định mức khi ghi sổ; bỏ trống thì không đối chiếu. */
+  dong: { vatTuId: string; soLuong: string; dongBoqKey?: string }[];
 }
-export const EMPTY_ISSUE_FORM: IssueForm = { ngay: '', doiTuong: '', hangMucId: '', toDoi: '', hopDongThauPhuId: '', lyDo: '', dong: [{ vatTuId: '', soLuong: '' }] };
+export const EMPTY_ISSUE_FORM: IssueForm = { ngay: '', doiTuong: '', hangMucId: '', toDoi: '', hopDongThauPhuId: '', lyDo: '', dong: [{ vatTuId: '', soLuong: '', dongBoqKey: '' }] };
 
-/** Phiếu xuất: phải ghi xuất cho ai (hạng mục, tổ đội hay thầu phụ) và ít nhất một dòng vật tư. */
+/** Phiếu xuất: phải ghi xuất cho ai (hạng mục, tổ đội hay thầu phụ) và ít nhất một dòng vật tư. Dòng có chọn dòng BOQ thì gửi `dongBoqKey` (M9-8). */
 export function toIssuePayload(form: IssueForm) {
   if (!form.ngay) throw new Error('Cần nhập ngày xuất kho.');
   if (!form.doiTuong) throw new Error('Cần chọn xuất cho hạng mục, tổ đội hay thầu phụ.');
@@ -302,7 +304,7 @@ export function toIssuePayload(form: IssueForm) {
   if (form.doiTuong === 'THAU_PHU' && !form.hopDongThauPhuId) throw new Error('Cần chọn hợp đồng giao thầu của thầu phụ nhận vật tư.');
   const lines = form.dong.filter((d) => d.vatTuId || d.soLuong.trim() !== '').map((d, i) => {
     if (!d.vatTuId) throw new Error(`Dòng ${i + 1}: cần chọn vật tư.`);
-    return { vatTuId: d.vatTuId, soLuong: requiredQuantity(d.soLuong, `Số lượng dòng ${i + 1}`) };
+    return { vatTuId: d.vatTuId, soLuong: requiredQuantity(d.soLuong, `Số lượng dòng ${i + 1}`), ...(d.dongBoqKey ? { dongBoqKey: d.dongBoqKey } : {}) };
   });
   if (lines.length === 0) throw new Error('Phiếu xuất phải có ít nhất một dòng vật tư.');
   return {
@@ -316,7 +318,7 @@ export interface RequisitionForm {
   ngay: string;
   ghiChu: string;
   giaiTrinh: string;
-  /** hangMucId, dongBoqKey, ghiChu: chỉ có khi sửa đề xuất đã lưu — giữ nguyên mối nối của dòng. */
+  /** hangMucId, dongBoqKey: hạng mục và dòng BOQ của dòng đề xuất (M9-8: chọn được trên màn hình; có dòng BOQ thì máy chủ mới so với nhu cầu theo định mức). ghiChu: chỉ có khi sửa đề xuất đã lưu. */
   dong: { vatTuId: string; soLuong: string; ngayCan: string; hangMucId?: string | null; dongBoqKey?: string | null; ghiChu?: string | null }[];
 }
 export const EMPTY_REQUISITION_FORM: RequisitionForm = { ngay: '', ghiChu: '', giaiTrinh: '', dong: [{ vatTuId: '', soLuong: '', ngayCan: '' }] };
@@ -595,15 +597,15 @@ export interface VoucherEditForm {
   ngay: string;
   soChungTu: string;
   lyDo: string;
-  /** Theo mã dòng phiếu. */
-  dong: Record<string, { soLuong: string; soLo: string }>;
+  /** Theo mã dòng phiếu. dongBoqKey (M9-8): chỉ phiếu xuất — dòng BOQ đang gắn, '' là không gắn. */
+  dong: Record<string, { soLuong: string; soLo: string; dongBoqKey?: string }>;
 }
 
 /** Số lượng có dấu (phiếu điều chỉnh) → chữ trong ô nhập. */
 const signedToInput = (value: string) => (value.startsWith('-') ? `-${quantityToInput(value.slice(1))}` : quantityToInput(value));
 
 export function voucherToEditForm(v: Voucher): VoucherEditForm {
-  return { ngay: day(v.ngay), soChungTu: v.soChungTu ?? '', lyDo: v.lyDo ?? '', dong: Object.fromEntries(v.dong.map((d) => [d.id, { soLuong: signedToInput(d.soLuong), soLo: d.soLo ?? '' }])) };
+  return { ngay: day(v.ngay), soChungTu: v.soChungTu ?? '', lyDo: v.lyDo ?? '', dong: Object.fromEntries(v.dong.map((d) => [d.id, { soLuong: signedToInput(d.soLuong), soLo: d.soLo ?? '', ...(v.loai === 'PHIEU_XUAT' ? { dongBoqKey: d.dongBoqKey ?? '' } : {}) }])) };
 }
 
 /**
@@ -624,9 +626,11 @@ export function toVoucherEditPayload(v: Voucher, form: VoucherEditForm) {
       const value = parseQuantityInput(negative ? text.slice(1) : text, name);
       if (value === null) throw new Error(`Cần nhập ${lowerFirst(name)}.`);
       if (v.loai !== 'KIEM_KE' && /^0+(\.0+)?$/.test(value)) throw new Error(`${name} phải ${v.loai === 'DIEU_CHINH' ? 'khác' : 'lớn hơn'} 0.`);
+      // M9-8: phiếu xuất nháp đổi được dòng BOQ của từng dòng; form không đụng tới thì giữ nguyên dòng đang gắn.
+      const boqKey = v.loai === 'PHIEU_XUAT' ? (form.dong[d.id].dongBoqKey ?? d.dongBoqKey ?? '') : d.dongBoqKey;
       return {
         id: d.id, vatTuId: d.vatTuId, soLuong: negative ? `-${value}` : value, soLo: (form.dong[d.id].soLo ?? '').trim() || null,
-        ...(d.soLuongChungTu ? { soLuongChungTu: d.soLuongChungTu } : {}), ...(d.dongBoqKey ? { dongBoqKey: d.dongBoqKey } : {}), ...(d.dongGocId ? { dongGocId: d.dongGocId } : {}),
+        ...(d.soLuongChungTu ? { soLuongChungTu: d.soLuongChungTu } : {}), ...(boqKey ? { dongBoqKey: boqKey } : {}), ...(d.dongGocId ? { dongGocId: d.dongGocId } : {}),
         ...(d.dongDonMuaId ? { dongDonMuaId: d.dongDonMuaId } : {}), ...(d.ghiChu ? { ghiChu: d.ghiChu } : {}), ...(keepPrice && d.donGia !== null ? { donGia: d.donGia } : {}),
       };
     });
@@ -815,4 +819,44 @@ export function toPurchasingConfigPayload(form: PurchasingConfigForm) {
     dungSaiHoaDonSoLuongPhanVan: requiredPercentBp(form.hoaDonSoLuong, 'Dung sai số lượng hóa đơn', 10_000),
     dungSaiHoaDonGiaPhanVan: requiredPercentBp(form.hoaDonGia, 'Dung sai đơn giá hóa đơn', 10_000),
   };
+}
+
+// ----- M9-8: chọn dòng BOQ cho dòng đề xuất và dòng phiếu xuất (để máy chủ đối chiếu định mức)
+
+/** Một dòng BOQ trong ô chọn — chỉ mã, nội dung, đơn vị, hạng mục; không có đơn giá. */
+export interface BoqLineOption {
+  lineKey: string;
+  code: string | null;
+  description: string;
+  unit: string | null;
+  wbsNodeId?: string | null;
+}
+
+export const boqLineLabel = (l: Pick<BoqLineOption, 'code' | 'description' | 'unit'>) => `${l.code ? `${l.code} — ` : ''}${l.description}${l.unit ? ` (${l.unit})` : ''}`;
+
+/** Một khóa dòng chỉ hiện một lần (phòng khi máy chủ trả trùng). */
+export function uniqueBoqLines(lines: readonly BoqLineOption[]): BoqLineOption[] {
+  const seen = new Map<string, BoqLineOption>();
+  for (const l of lines) if (!seen.has(l.lineKey)) seen.set(l.lineKey, l);
+  return [...seen.values()];
+}
+
+/** Hợp đồng mặc định để chọn dòng BOQ: hợp đồng nhận thầu đầu tiên (định mức ghi theo BOQ của hợp đồng với chủ đầu tư), không có thì hợp đồng đầu tiên. */
+export function defaultBoqContract<T extends { id: string; direction: string }>(contracts: readonly T[]): T | null {
+  return contracts.find((c) => c.direction === 'NHAN_THAU') ?? contracts[0] ?? null;
+}
+
+/**
+ * Dòng nhắc dưới ô chọn dòng BOQ: đọc lại số của bảng đối chiếu định mức máy chủ trả về cho cặp dòng BOQ – vật tư đang chọn.
+ * Giao diện KHÔNG tự tính: không cộng số đang gõ vào, không tự kết luận vượt hay không — việc đó máy chủ làm khi lưu, khi ghi sổ.
+ */
+export function normHint(comparison: Pick<NormComparison, 'dong'> | null | undefined, lineKey: string | null | undefined, materialId: string, purpose: 'XUAT' | 'DE_XUAT'): string {
+  if (!lineKey) return 'Chọn dòng BOQ để được đối chiếu định mức; bỏ trống thì không đối chiếu.';
+  if (!materialId) return 'Chọn vật tư để xem định mức của cặp dòng BOQ – vật tư.';
+  if (!comparison) return 'Máy chủ sẽ đối chiếu định mức khi lưu.';
+  const row = comparison.dong.find((r) => r.dongBoqKey === lineKey && r.vatTuId === materialId);
+  if (!row || !row.coDinhMuc) return 'Cặp dòng BOQ – vật tư này chưa có định mức nên chưa đối chiếu được.';
+  return purpose === 'XUAT'
+    ? `Theo định mức: được phép dùng ${formatQuantity(row.duocPhep)} ${row.donVi}, đã xuất ${formatQuantity(row.daXuat)}, còn được dùng ${formatQuantity(row.conDuocDung)}.`
+    : `Theo định mức: nhu cầu ${formatQuantity(row.nhuCau)} ${row.donVi}, đã đề xuất ${formatQuantity(row.daDeXuat)}${row.conDuocDeXuat === null ? '' : `, còn được đề xuất ${formatQuantity(row.conDuocDeXuat)}`}.`;
 }

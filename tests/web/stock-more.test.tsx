@@ -116,7 +116,7 @@ describe('M9-7: hàm thuần', () => {
 
   it('sửa phiếu kho nháp: giữ nguyên người nhận, dòng BOQ; người không xem giá không gửi giá; người xem giá gửi lại đúng giá đang có', () => {
     const form = voucherToEditForm(ISSUE_DRAFT);
-    expect(form).toEqual({ ngay: '2026-10-12', soChungTu: '', lyDo: 'Đổ bù thân trụ (giả lập)', dong: { d1: { soLuong: '12,5', soLo: '' }, d2: { soLuong: '200', soLo: '' } } });
+    expect(form).toEqual({ ngay: '2026-10-12', soChungTu: '', lyDo: 'Đổ bù thân trụ (giả lập)', dong: { d1: { soLuong: '12,5', soLo: '', dongBoqKey: 'boq1' }, d2: { soLuong: '200', soLo: '', dongBoqKey: '' } } }); // M9-8: phiếu xuất mang theo dòng BOQ đang gắn
     const payload = toVoucherEditPayload(ISSUE_DRAFT, { ...form, ngay: '2026-10-13', dong: { d1: { soLuong: '10', soLo: '' }, d2: { soLuong: ' ', soLo: '' } } });
     expect(payload).toMatchObject({ ngay: '2026-10-13', doiTuongXuat: 'HANG_MUC', hangMucId: 'hm1', lyDo: 'Đổ bù thân trụ (giả lập)', donMuaId: null, phieuGocId: null });
     expect(payload.dong).toEqual([{ id: 'd1', vatTuId: 'xm', soLuong: '10', soLo: null, dongBoqKey: 'boq1' }]);

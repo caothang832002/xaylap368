@@ -52,6 +52,7 @@ import {
   type Warehouse,
 } from '../stock/model';
 import { goTo } from './CreateForms';
+import { BoqContractSelect, BoqLineSelect, RequisitionLineLinks, useBoqChoices } from './StockBoq';
 import { OrderCreateForm, OtherVoucherFormCard, ReturnFormCard, SupplierInvoiceCreateForm, SupplierPayments } from './StockForms';
 import { CompanySupplierDebt, FreeReceiptFormCard, InvoiceAttachments, NormEditor, NormSettingForm, OrderEditForm, PurchasingConfigCard, RequisitionApproveForm, RequisitionEditForm, StockLedger, SuppliedMaterials, VoucherEditForm, VoucherPriceForm, VoucherTrace } from './StockMore';
 
@@ -331,8 +332,9 @@ function ReceiptForm({ warehouse }: { warehouse: Warehouse }) {
 function IssueFormCard({ projectId, warehouse }: { projectId: string; warehouse: Warehouse }) {
   const stock = useLoad(() => api.get<{ dong: StockRow[] }>(`/kho/${warehouse.id}/ton`), [warehouse.id]);
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`), [projectId]);
-  const contracts = useLoad(() => api.get<{ id: string; number: string; direction: string }[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
   const [form, setForm] = useState<IssueForm>(EMPTY_ISSUE_FORM);
+  // M9-8: dòng BOQ theo phiên bản hợp đồng có hiệu lực tại ngày xuất — có dòng BOQ thì máy chủ mới đối chiếu định mức khi ghi sổ.
+  const boq = useBoqChoices(projectId, form.ngay);
   const set = (change: Partial<IssueForm>) => setForm((f) => ({ ...f, ...change }));
   const setLine = (i: number, change: Partial<IssueForm['dong'][number]>) => set({ dong: form.dong.map((d, j) => (j === i ? { ...d, ...change } : d)) });
   const available = (stock.data?.dong ?? []).filter((r) => !/^0+(\.0+)?$/.test(r.soLuong));
@@ -363,7 +365,7 @@ function IssueFormCard({ projectId, warehouse }: { projectId: string; warehouse:
           {form.doiTuong === 'THAU_PHU' && (
             <SelectInput label="Hợp đồng giao thầu" value={form.hopDongThauPhuId} onChange={(e) => set({ hopDongThauPhuId: e.target.value })} hint="Vật tư cấp hộ sẽ thành khoản khấu trừ ở kỳ thanh toán của thầu phụ.">
               <option value="">Chọn hợp đồng</option>
-              {(contracts.data ?? []).filter((c) => c.direction === 'GIAO_THAU').map((c) => (
+              {boq.contracts.filter((c) => c.direction === 'GIAO_THAU').map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.number}
                 </option>
@@ -371,6 +373,7 @@ function IssueFormCard({ projectId, warehouse }: { projectId: string; warehouse:
             </SelectInput>
           )}
           <TextInput label="Lý do, giải trình" value={form.lyDo} onChange={(e) => set({ lyDo: e.target.value })} hint="Bắt buộc khi xuất vượt định mức quá ngưỡng cần duyệt." />
+          <BoqContractSelect choices={boq} />
         </div>
         <div className="ui-dong-lap">
           <strong>Vật tư xuất</strong>
@@ -385,9 +388,10 @@ function IssueFormCard({ projectId, warehouse }: { projectId: string; warehouse:
                 ))}
               </SelectInput>
               <TextInput label={`Số lượng ${i + 1}`} inputMode="decimal" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} />
+              <BoqLineSelect label={`Dùng cho dòng BOQ ${i + 1}`} value={d.dongBoqKey ?? ''} onChange={(dongBoqKey) => setLine(i, { dongBoqKey })} choices={boq} materialId={d.vatTuId} purpose="XUAT" />
             </div>
           ))}
-          <Button variant="phu" onClick={() => set({ dong: [...form.dong, { vatTuId: '', soLuong: '' }] })}>
+          <Button variant="phu" onClick={() => set({ dong: [...form.dong, { vatTuId: '', soLuong: '', dongBoqKey: '' }] })}>
             Thêm dòng vật tư
           </Button>
         </div>
@@ -395,7 +399,7 @@ function IssueFormCard({ projectId, warehouse }: { projectId: string; warehouse:
           <ActionButton action={async () => api.post<{ id: string }>(`/kho/${warehouse.id}/phieu`, toIssuePayload(form))} onDone={(created) => goTo(`phieu-kho/${(created as { id: string }).id}`)}>
             Lập phiếu xuất
           </ActionButton>
-          <span className="ui-chu-phu ui-chu-nho">Phiếu lập ở trạng thái nháp; ghi sổ rồi mới trừ tồn. Tồn kho không được âm.</span>
+          <span className="ui-chu-phu ui-chu-nho">Phiếu lập ở trạng thái nháp; ghi sổ rồi mới trừ tồn. Tồn kho không được âm. Dòng có chọn dòng BOQ được đối chiếu định mức khi ghi sổ.</span>
         </div>
       </form>
     </Collapsible>
@@ -628,6 +632,9 @@ export function RequisitionsTab({ projectId, requisitionId }: { projectId: strin
 function RequisitionCreateForm({ projectId }: { projectId: string }) {
   const materials = useLoad(() => api.get<Material[]>('/vat-tu'), []);
   const [form, setForm] = useState<RequisitionForm>(EMPTY_REQUISITION_FORM);
+  // M9-8: hạng mục và dòng BOQ của từng dòng — có dòng BOQ thì máy chủ mới so đề xuất với nhu cầu theo định mức.
+  const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]), [projectId]);
+  const boq = useBoqChoices(projectId, form.ngay);
   const set = (change: Partial<RequisitionForm>) => setForm((f) => ({ ...f, ...change }));
   const setLine = (i: number, change: Partial<RequisitionForm['dong'][number]>) => set({ dong: form.dong.map((d, j) => (j === i ? { ...d, ...change } : d)) });
   return (
@@ -637,6 +644,7 @@ function RequisitionCreateForm({ projectId }: { projectId: string }) {
           <DateInput label="Ngày đề xuất" value={form.ngay} onChange={(e) => set({ ngay: e.target.value })} />
           <TextInput label="Ghi chú" value={form.ghiChu} onChange={(e) => set({ ghiChu: e.target.value })} />
           <TextInput label="Giải trình" value={form.giaiTrinh} onChange={(e) => set({ giaiTrinh: e.target.value })} hint="Bắt buộc khi đề xuất vượt nhu cầu theo định mức." />
+          <BoqContractSelect choices={boq} />
         </div>
         <div className="ui-dong-lap">
           <strong>Vật tư đề xuất</strong>
@@ -652,6 +660,7 @@ function RequisitionCreateForm({ projectId }: { projectId: string }) {
               </SelectInput>
               <TextInput label={`Số lượng ${i + 1}`} inputMode="decimal" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} />
               <DateInput label={`Ngày cần ${i + 1}`} value={d.ngayCan} onChange={(e) => setLine(i, { ngayCan: e.target.value })} />
+              <RequisitionLineLinks index={i} line={d} onChange={(change) => setLine(i, change)} wbs={wbs.data ?? []} boq={boq} />
             </div>
           ))}
           <Button variant="phu" onClick={() => set({ dong: [...form.dong, { vatTuId: '', soLuong: '', ngayCan: '' }] })}>
@@ -748,7 +757,7 @@ function RequisitionDetail({ id, projectId, onChange }: { id: string; projectId:
           </div>
           <p className="ui-chu-phu ui-chu-nho">Người lập không tự duyệt đề xuất của mình.</p>
           {r.trangThai === 'CHO_DUYET' && canApprove && <RequisitionApproveForm r={r} onDone={done} />}
-          {(r.trangThai === 'NHAP' || r.trangThai === 'TU_CHOI') && canCreate && <RequisitionEditForm key={`${r.trangThai}-${r.dong.map((d) => d.id).join()}`} r={r} onDone={done} />}
+          {(r.trangThai === 'NHAP' || r.trangThai === 'TU_CHOI') && canCreate && <RequisitionEditForm projectId={projectId} key={`${r.trangThai}-${r.dong.map((d) => d.id).join()}`} r={r} onDone={done} />}
         </Card>
       )}
     </Status>
