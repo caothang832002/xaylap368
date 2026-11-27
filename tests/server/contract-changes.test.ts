@@ -185,7 +185,7 @@ describe.skipIf(!hasDatabase)('M11-1: thay đổi hợp đồng (PostgreSQL)', (
     const negative = await api(t.app, editor).post(`/hop-dong/${contractId}/thay-doi`, { loai: 'PHAT_SINH', ...base, dong: [{ dongBoqKey: lineA, khoiLuong: '-500' }, { dongBoqKey: lineA, khoiLuong: '-301' }] }).expect(400);
     expect(JSON.stringify(negative.body)).toContain('khối lượng sau thay đổi bị âm');
     await api(t.app, editor).post(`/hop-dong/${contractId}/thay-doi`, { loai: 'PHAT_SINH', ...base, dong: [{ phanId: partUnit, noiDung: 'Khoan cọc bổ sung', donVi: 'm', khoiLuong: '3.3333' }] }).expect(400); // công việc mới: phần mềm không tự chọn đơn giá
-    await api(t.app, editor).post(`/hop-dong/${contractId}/thay-doi`, { loai: 'DIEU_CHINH_GIA', ...base }).expect(400); // dòng điều chỉnh giá: việc M11-4
+    await api(t.app, editor).post(`/hop-dong/${contractId}/thay-doi`, { loai: 'DIEU_CHINH_GIA', ...base, dong: [{ phanId: partUnit, noiDung: 'Khoan cọc bổ sung', donVi: 'm', khoiLuong: '1', donGia: '1000' }] }).expect(400); // điều chỉnh giá không có dòng khối lượng (dòng điều chỉnh giá: M11-4, tests/server/contract-changes-payment.test.ts)
 
     const created = await create(editor, contractId, {
       canCu: [{ loai: 'RFI', banGhiId: rfiId }],

@@ -322,7 +322,7 @@ function SummaryForm({ p, s, reload }: { p: PeriodDetail; s: PeriodSummary; relo
   const categories = useLoad(() => api.get<{ danhMuc: { ma: string; ten: string }[] }>('/cau-hinh/thanh-toan/khau-tru'), []);
   const zero = (value: string) => (value === '0' ? '' : value);
   const start = () => ({
-    vat: s.congThueGtgt, variation: zero(s.phatSinhDaDuyet), variationBasis: s.canCuPhatSinh ?? '', adjustment: zero(s.dieuChinhGia), adjustmentBasis: s.canCuDieuChinhGia ?? '',
+    vat: s.congThueGtgt, variation: zero(s.phatSinhNhapTay ?? s.phatSinhDaDuyet), variationBasis: s.canCuPhatSinh ?? '', adjustment: zero(s.dieuChinhGiaNhapTay ?? s.dieuChinhGia), adjustmentBasis: s.canCuDieuChinhGia ?? '',
     recoveryManual: s.tamUng.suaTay, recovery: s.tamUng.suaTay ? s.tamUng.thuHoi : '', recoveryReason: s.tamUng.lyDoSuaTay ?? '',
     retentionManual: s.giuLai.suaTay, retention: s.giuLai.suaTay ? s.giuLai.giuLai : '', retentionReason: s.giuLai.lyDoSuaTay ?? '',
     deductions: s.khauTruKhac.map((d) => ({ loai: d.loai, dienGiai: d.dienGiai, soTien: d.soTien })),

@@ -323,7 +323,8 @@ describe.skipIf(!hasDatabase)('M4-3: bộ hồ sơ, xuất Excel, kỳ thầu ph
     expect(audit).toHaveLength(2);
 
     // Kỳ có phát sinh đã duyệt thì bộ hồ sơ đòi thêm văn bản duyệt phát sinh (TC-PL-018).
-    await api(t.app, editor).put(`/thanh-toan/ky/${period}/tong-hop`, { phatSinhDaDuyet: { soTien: '10000000', canCu: 'Quyết định duyệt phát sinh giả lập số 01' } }).expect(200);
+    // M11-4: phát sinh không còn nhập tay qua API; ở đây dựng số của dữ liệu cũ (kỳ lập trước khi có sổ thay đổi hợp đồng).
+    await t.prisma.paymentPeriod.update({ where: { id: period }, data: { variationAmount: 10_000_000n, variationBasis: 'Quyết định duyệt phát sinh giả lập số 01' } });
     const withVariation = (await api(t.app, editor).get(`/thanh-toan/ky/${period}/ho-so`).expect(200)).body;
     expect(withVariation.taiLieu.find((x: { ma: string }) => x.ma === 'VAN_BAN_PHAT_SINH')).toMatchObject({ batBuoc: true, trangThai: 'THIEU' });
     expect(withVariation).toMatchObject({ du: false, thieu: ['Văn bản duyệt phát sinh'] });

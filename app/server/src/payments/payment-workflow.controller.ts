@@ -23,7 +23,9 @@ import { LegalRulesService } from '../legal/legal-rules.service.js';
 import { contractGates } from '../legal/regime.js';
 import { blocks } from '../legal/rules.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
-import { DEDUCTION_SETTING_KEY, deductionCategories, fullRecoveryChecks, loadSummaries, summaryView } from './payment-summary-queries.js';
+import { PAYABLE_CHANGE_STATUSES } from '../changes/changes-calc.js';
+import { changeAmountsOf, freezeChangeAmounts, periodChangeProblems, releasePeriodChanges, reopenPeriodChanges } from './payment-changes.js';
+import { DEDUCTION_SETTING_KEY, deductionCategories, fullRecoveryChecks, loadSummaries, loadSummariesWithChanges, summaryView } from './payment-summary-queries.js';
 import { freeze, nextStatus, type PeriodAction, type PeriodSummary } from './payment-summary.js';
 import { SUPPLIED_CATEGORY, suppliedVouchers, syncSuppliedDeductions } from './supplied-deductions.js';
 
@@ -34,8 +36,8 @@ const zManual = z.object({ soTien: zNonNegative, lyDo: zReason });
 const SummaryInput = z.object({
   /** Phát sinh ĐÃ DUYỆT nằm ngoài BOQ của phiên bản áp dụng; phải ghi văn bản duyệt (TC-PL-018). */
   phatSinhDaDuyet: z.object({ soTien: zNonNegative, canCu: z.string().trim().nullable().optional() }).optional(),
-  /** Điều chỉnh giá nhập tay (có thể âm); khác 0 phải ghi căn cứ. */
-  dieuChinhGia: z.object({ soTien: zMoney, canCu: z.string().trim().nullable().optional() }).optional(),
+  /** Điều chỉnh giá nhập tay (có thể âm); khác 0 phải ghi căn cứ VÀ chọn thay đổi loại điều chỉnh giá đã chấp thuận (M11-4, docs/47 mục 4.5). */
+  dieuChinhGia: z.object({ soTien: zMoney, canCu: z.string().trim().nullable().optional(), thayDoiId: zUuid.nullable().optional() }).optional(),
   congThueGtgt: z.boolean().optional(),
   /** null = bỏ sửa tay, dùng lại số dự kiến. */
   thuHoiTamUng: zManual.nullable().optional(),
@@ -90,9 +92,23 @@ export class PaymentWorkflowController {
     const contract = await getContractOr404(scoped, before.contractId);
     const input = parseInput(SummaryInput, body);
     const variation = input.phatSinhDaDuyet;
+    // M11-4 (docs/47 mục 4.5; TC-PL-018): bỏ nhập tự do — phát sinh vào kỳ phải lấy từ thay đổi hợp đồng đã chấp thuận. Số cũ đã có thì giữ được.
+    if (variation && variation.soTien > 0n && variation.soTien !== before.variationAmount) throw new BadRequestException('Phát sinh không còn nhập tay: hãy đưa vào kỳ từ thay đổi hợp đồng loại phát sinh đã được chấp thuận (TC-PL-018).');
     if (variation && variation.soTien > 0n && !variation.canCu) throw new BadRequestException('Phát sinh chỉ đưa vào giá trị đề nghị khi đã được duyệt: phải ghi văn bản duyệt phát sinh.');
     const adjustment = input.dieuChinhGia;
     if (adjustment && adjustment.soTien !== 0n && !adjustment.canCu) throw new BadRequestException('Điều chỉnh giá phải ghi căn cứ.');
+    // M11-4: số điều chỉnh giá nhập tay khác 0 phải chọn thay đổi loại điều chỉnh giá đã chấp thuận làm căn cứ (số cũ không đổi thì giữ được).
+    let adjustmentChangeId = before.priceAdjustmentChangeId;
+    if (adjustment) {
+      const unchanged = adjustment.soTien === before.priceAdjustmentAmount && adjustment.thayDoiId === undefined;
+      if (adjustment.soTien === 0n) adjustmentChangeId = null;
+      else if (!unchanged) {
+        if (!adjustment.thayDoiId) throw new BadRequestException('Điều chỉnh giá nhập tay phải chọn thay đổi hợp đồng loại điều chỉnh giá đã được chấp thuận làm căn cứ.');
+        const change = await scoped.contractChange.findFirst({ where: { id: adjustment.thayDoiId, contractId: contract.id, kind: 'DIEU_CHINH_GIA', status: { in: [...PAYABLE_CHANGE_STATUSES] } }, select: { id: true } });
+        if (!change) throw new BadRequestException('Thay đổi làm căn cứ phải là thay đổi loại điều chỉnh giá của hợp đồng này và đã được chấp thuận.');
+        adjustmentChangeId = change.id;
+      }
+    }
     if (input.congThueGtgt && contract.vatRateBp === null) throw new BadRequestException('Hợp đồng chưa khai thuế suất GTGT nên chưa cộng thuế vào kỳ được.');
     if (input.khauTruKhac) {
       const known = new Set((await deductionCategories(this.prisma)).map((c) => c.ma));
@@ -109,7 +125,7 @@ export class PaymentWorkflowController {
         where: { id },
         data: {
           ...(variation ? { variationAmount: variation.soTien, variationBasis: variation.soTien > 0n ? variation.canCu : null } : {}),
-          ...(adjustment ? { priceAdjustmentAmount: adjustment.soTien, priceAdjustmentBasis: adjustment.soTien !== 0n ? adjustment.canCu : null } : {}),
+          ...(adjustment ? { priceAdjustmentAmount: adjustment.soTien, priceAdjustmentBasis: adjustment.soTien !== 0n ? adjustment.canCu : null, priceAdjustmentChangeId: adjustmentChangeId } : {}),
           ...(input.congThueGtgt === undefined ? {} : { applyVat: input.congThueGtgt }),
           ...(input.thuHoiTamUng === undefined ? {} : { manualRecoveryAmount: input.thuHoiTamUng?.soTien ?? null, manualRecoveryReason: input.thuHoiTamUng?.lyDo ?? null }),
           ...(input.giuLai === undefined ? {} : { manualRetentionAmount: input.giuLai?.soTien ?? null, manualRetentionReason: input.giuLai?.lyDo ?? null }),
@@ -178,12 +194,18 @@ export class PaymentWorkflowController {
     if (earlier) throw new ConflictException(`Kỳ ${earlier.periodNo} còn ở trạng thái nháp; phải trình duyệt (hoặc hủy) kỳ trước rồi mới trình kỳ này.`);
     // M9-4: chốt lại khoản khấu trừ vật tư cấp hộ theo sổ kho ngay trước khi tính và chụp số của kỳ.
     if (contract.direction === 'GIAO_THAU') await scoped.$transaction((tx) => syncSuppliedDeductions(tx as unknown as ScopedPrisma, id, me.userId));
-    const summary = await this.summaryOrThrow(scoped, contract, id);
+    // M11-4 (TC-PL-018): các khoản theo thay đổi hợp đồng phải còn hợp lệ tại lúc trình; số theo thay đổi được CHỤP cùng tổng hợp.
+    const changeProblems = await periodChangeProblems(scoped, this.prisma, contract, before);
+    if (changeProblems.length) throw new BadRequestException({ message: 'Khoản phát sinh, điều chỉnh giá theo thay đổi hợp đồng của kỳ chưa hợp lệ.', chiTiet: changeProblems });
+    const loaded = await loadSummariesWithChanges(scoped, contract);
+    const summary = loaded.summaries.get(id);
+    if (!summary) throw new ConflictException('Không tính được tổng hợp của kỳ thanh toán.');
     if (summary.periodValue === 0n && summary.otherDeductions === 0n) throw new BadRequestException('Kỳ chưa có giá trị nào để trình duyệt.');
     this.assertNoErrors(summary);
     const checks = await this.legalChecks(scoped, contract, summary);
+    const snapshot = { ...freeze(summary), thayDoi: freezeChangeAmounts(changeAmountsOf(loaded.changes, id)) };
     await scoped.$transaction(async (tx) => {
-      await tx.paymentPeriod.update({ where: { id }, data: { status: 'CHO_DUYET', summarySnapshot: freeze(summary) as object, proposedAmount: summary.proposed, submittedById: me.userId, submittedAt: new Date(), returnReason: null } });
+      await tx.paymentPeriod.update({ where: { id }, data: { status: 'CHO_DUYET', summarySnapshot: snapshot as object, proposedAmount: summary.proposed, submittedById: me.userId, submittedAt: new Date(), returnReason: null } });
       await this.rules.record(tx as unknown as ScopedPrisma, { projectId: before.projectId, entityType: 'PaymentPeriod', entityId: id }, checks, me.userId);
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'TRINH_DUYET', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: 'CHO_DUYET', ...freeze(summary) } });
     });
@@ -312,7 +334,8 @@ export class PaymentWorkflowController {
     this.step(before, 'HUY');
     const { lyDo } = parseInput(ReasonInput, body);
     await this.assertLatest(scoped, before, 'hủy');
-    await this.transition(scoped, me, before, 'HUY', { status: 'HUY', cancelReason: lyDo }, { lyDo });
+    // M11-4: trả lại các khoản điều chỉnh theo thay đổi đã đưa vào kỳ bị hủy để đưa vào kỳ khác.
+    await this.transition(scoped, me, before, 'HUY', { status: 'HUY', cancelReason: lyDo }, { lyDo }, (tx) => releasePeriodChanges(tx, before.id));
     return this.result(scoped, me, await getContractOr404(scoped, before.contractId), id);
   }
 
@@ -354,19 +377,20 @@ export class PaymentWorkflowController {
   private async sendBack(scoped: ScopedPrisma, me: UserContext, contract: Contract, before: Period, reason: string | null) {
     this.step(before, 'TRA_LAI');
     if (!reason) throw new BadRequestException('Trả lại kỳ thanh toán phải ghi lý do.');
-    await this.transition(scoped, me, before, 'TRA_LAI', { status: 'NHAP', summarySnapshot: Prisma.DbNull, proposedAmount: null, acceptedAmount: null, approvedById: null, approvedAt: null, sentById: null, sentDate: null, returnReason: reason }, { lyDo: reason });
+    await this.transition(scoped, me, before, 'TRA_LAI', { status: 'NHAP', summarySnapshot: Prisma.DbNull, proposedAmount: null, acceptedAmount: null, approvedById: null, approvedAt: null, sentById: null, sentDate: null, returnReason: reason }, { lyDo: reason }, (tx) => reopenPeriodChanges(tx, before.id));
     return this.result(scoped, me, contract, before.id);
   }
 
-  private async transition(scoped: ScopedPrisma, me: UserContext, before: Period, action: PeriodAction, data: Prisma.PaymentPeriodUncheckedUpdateInput & { status: Period['status'] }, auditAfter: Record<string, unknown> = {}) {
+  private async transition(scoped: ScopedPrisma, me: UserContext, before: Period, action: PeriodAction, data: Prisma.PaymentPeriodUncheckedUpdateInput & { status: Period['status'] }, auditAfter: Record<string, unknown> = {}, also?: (tx: Tx) => Promise<void>) {
     await scoped.$transaction(async (tx: Tx) => {
       await tx.paymentPeriod.update({ where: { id: before.id }, data });
+      if (also) await also(tx);
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: before.id, action, projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: data.status, ...auditAfter } });
     });
   }
 
   private manualOf(p: Period) {
-    return { phatSinhDaDuyet: p.variationAmount, canCuPhatSinh: p.variationBasis, dieuChinhGia: p.priceAdjustmentAmount, canCuDieuChinhGia: p.priceAdjustmentBasis, congThueGtgt: p.applyVat, thuHoiTamUngTay: p.manualRecoveryAmount, lyDoThuHoi: p.manualRecoveryReason, giuLaiTay: p.manualRetentionAmount, lyDoGiuLai: p.manualRetentionReason, mocDat: p.reachedMilestones };
+    return { phatSinhDaDuyet: p.variationAmount, canCuPhatSinh: p.variationBasis, dieuChinhGia: p.priceAdjustmentAmount, canCuDieuChinhGia: p.priceAdjustmentBasis, thayDoiCanCuDieuChinhGiaId: p.priceAdjustmentChangeId, congThueGtgt: p.applyVat, thuHoiTamUngTay: p.manualRecoveryAmount, lyDoThuHoi: p.manualRecoveryReason, giuLaiTay: p.manualRetentionAmount, lyDoGiuLai: p.manualRetentionReason, mocDat: p.reachedMilestones };
   }
 
   /** Kết quả các bước của luồng: thông tin kỳ và tổng hợp (bảng dòng xem ở GET thanh-toan/ky/:id). Số tiền che theo quyền. */

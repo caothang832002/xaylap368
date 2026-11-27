@@ -134,6 +134,15 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     return advance.id as string;
   };
   const newPeriod = async (user: TestUser, hopDongId: string, tuNgay: string, denNgay: string) => (await api(t.app, user).post(`/hop-dong/${hopDongId}/thanh-toan/ky`, { tuNgay, denNgay }).expect(201)).body;
+  /** M11-4: một thay đổi loại điều chỉnh giá ĐÃ CHẤP THUẬN của hợp đồng chứa kỳ (dựng thẳng vào cơ sở dữ liệu) — căn cứ cho số điều chỉnh giá nhập tay. */
+  const approvedPriceChange = async (periodId: string) => {
+    const period = await t.prisma.paymentPeriod.findUniqueOrThrow({ where: { id: periodId } });
+    const seq = (await t.prisma.contractChange.count({ where: { contractId: period.contractId } })) + 1;
+    const change = await t.prisma.contractChange.create({
+      data: { projectId: period.projectId, contractId: period.contractId, seq, number: `DCG-${String(seq).padStart(3, '0')}`, kind: 'DIEU_CHINH_GIA', title: 'Điều chỉnh giá giả lập', origin: 'BIEN_DONG_GIA', eventDate: new Date('2026-09-01'), status: 'CHAP_THUAN', isSubcontract: false, decisionResult: 'CHAP_THUAN' },
+    });
+    return change.id;
+  };
   const view = async (id: string, user: TestUser = editor) => (await api(t.app, user).get(`/thanh-toan/ky/${id}`).expect(200)).body;
   const step = (user: TestUser, id: string, buoc: string, body?: object) => api(t.app, user).post(`/thanh-toan/ky/${id}/${buoc}`, body);
   const confirmRegime = async (hopDongId: string) => {
@@ -195,8 +204,11 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     await put({ giuLai: { soTien: '1.5', lyDo: 'Số lẻ' } }).expect(400); // không nhận số thực
     await put({ congThueGtgt: true }).expect(400); // hợp đồng chưa khai thuế suất
     await put({ dieuChinhGia: { soTien: '-1000000' } }).expect(400); // điều chỉnh giá không có căn cứ
+    // M11-4 (docs/47 mục 4.5): số điều chỉnh giá nhập tay khác 0 phải chọn thay đổi loại điều chỉnh giá đã chấp thuận làm căn cứ.
+    await put({ dieuChinhGia: { soTien: '-1000000', canCu: 'Biên bản điều chỉnh giá giả lập' } }).expect(400);
+    const priceChangeId = await approvedPriceChange(period1);
     await put({}, chief).expect(403);
-    const edited = (await put({ thuHoiTamUng: { soTien: '50000000', lyDo: 'Theo thỏa thuận giả lập ngày 30/9' }, giuLai: { soTien: '8000000', lyDo: 'Chủ đầu tư giả lập đồng ý giảm' }, dieuChinhGia: { soTien: '-1000000', canCu: 'Biên bản điều chỉnh giá giả lập' }, khauTruKhac: [{ loai: 'PHAT', dienGiai: 'Phạt chậm tiến độ giả lập', soTien: '3000000' }, { loai: 'VAT_TU_CAP_HO', dienGiai: 'Thép chủ đầu tư cấp (giả lập)', soTien: '2000000' }] }).expect(200)).body;
+    const edited = (await put({ thuHoiTamUng: { soTien: '50000000', lyDo: 'Theo thỏa thuận giả lập ngày 30/9' }, giuLai: { soTien: '8000000', lyDo: 'Chủ đầu tư giả lập đồng ý giảm' }, dieuChinhGia: { soTien: '-1000000', canCu: 'Biên bản điều chỉnh giá giả lập', thayDoiId: priceChangeId }, khauTruKhac: [{ loai: 'PHAT', dienGiai: 'Phạt chậm tiến độ giả lập', soTien: '3000000' }, { loai: 'VAT_TU_CAP_HO', dienGiai: 'Thép chủ đầu tư cấp (giả lập)', soTien: '2000000' }] }).expect(200)).body;
     // 200 − 1 = 199 triệu; − 50 thu hồi − 8 giữ lại − 5 khấu trừ = 136 triệu. Số dự kiến vẫn hiện để so: 20% × 199 = 39,8; 5% × 199 = 9,95.
     expect(edited.tongHop).toMatchObject({ giaTriKy: '199000000', tamUng: { thuHoiDuKien: '39800000', thuHoi: '50000000', suaTay: true, lyDoSuaTay: 'Theo thỏa thuận giả lập ngày 30/9', soDuSauKy: '150000000' }, giuLai: { duKien: '9950000', giuLai: '8000000', suaTay: true }, tongKhauTruKhac: '5000000', giaTriDeNghi: '136000000' });
     expect(edited.tongHop.khauTruKhac.map((d: Record<string, string>) => [d.loai, d.soTien])).toEqual([['PHAT', '3000000'], ['VAT_TU_CAP_HO', '2000000']]);
@@ -300,9 +312,9 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     await accept(k3.id, '2026-09-20', [{ dongBoqKey: k3.lines[0], khoiLuong: '250' }]);
     const period = await newPeriod(both, k3.id, '2026-09-01', '2026-09-30');
     expect(period.tongHop).toMatchObject({ giaTriSauThue: '500000000', tranThanhToan: '500000000', vuotTran: false, loi: [] }); // đúng bằng trần thì chưa vượt
-    // Thêm 50 triệu phát sinh đã duyệt ngoài BOQ → 550 triệu > trần 500 triệu.
-    const over = (await api(t.app, both).put(`/thanh-toan/ky/${period.id}/tong-hop`, { phatSinhDaDuyet: { soTien: '50000000', canCu: 'Quyết định duyệt phát sinh giả lập số 05' } }).expect(200)).body;
-    expect(over.tongHop).toMatchObject({ phatSinhDaDuyet: '50000000', giaTriSauThue: '550000000', vuotTran: true, loi: ['Lũy kế giá trị thanh toán 550.000.000 đồng vượt trần thanh toán 500.000.000 đồng của hợp đồng tại ngày cuối kỳ.'] });
+    // Thêm 50 triệu điều chỉnh giá theo thay đổi đã chấp thuận → 550 triệu > trần 500 triệu. (M11-4: phát sinh không còn nhập tay.)
+    const over = (await api(t.app, both).put(`/thanh-toan/ky/${period.id}/tong-hop`, { dieuChinhGia: { soTien: '50000000', canCu: 'Quyết định điều chỉnh giá giả lập số 05', thayDoiId: await approvedPriceChange(period.id) } }).expect(200)).body;
+    expect(over.tongHop).toMatchObject({ dieuChinhGia: '50000000', giaTriSauThue: '550000000', vuotTran: true, loi: ['Lũy kế giá trị thanh toán 550.000.000 đồng vượt trần thanh toán 500.000.000 đồng của hợp đồng tại ngày cuối kỳ.'] });
     const blocked = await step(both, period.id, 'trinh-duyet').expect(400);
     expect(blocked.body.message).toBe('Kỳ thanh toán vượt trần thanh toán của hợp đồng.');
     expect((await view(period.id, both)).status).toBe('NHAP');
@@ -357,9 +369,9 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     expect(period.tongHop).toMatchObject({ giaTriThucHien: '200000000', phatSinhDaDuyet: '0', giaTriDeNghi: '200000000' }); // không phải 240 triệu
     const over = await api(t.app, editor).put(`/thanh-toan/ky/${period.id}`, { dong: [{ dongBoqKey: k7.lines[1], khoiLuong: '120' }] }).expect(400);
     expect(over.body.chiTiet[0]).toContain('phần vượt là phát sinh chưa được duyệt nên chưa đưa vào giá trị đề nghị');
-    // Nhập tay phát sinh mà không có văn bản duyệt: từ chối.
-    const noBasis = await api(t.app, editor).put(`/thanh-toan/ky/${period.id}/tong-hop`, { phatSinhDaDuyet: { soTien: '40000000' } }).expect(400);
-    expect(noBasis.body.message).toBe('Phát sinh chỉ đưa vào giá trị đề nghị khi đã được duyệt: phải ghi văn bản duyệt phát sinh.');
+    // M11-4 (docs/47 mục 4.5): phát sinh không còn nhập tay, kể cả khi có ghi văn bản — phải lấy từ thay đổi hợp đồng đã chấp thuận.
+    const noBasis = await api(t.app, editor).put(`/thanh-toan/ky/${period.id}/tong-hop`, { phatSinhDaDuyet: { soTien: '40000000', canCu: 'Văn bản giả lập' } }).expect(400);
+    expect(noBasis.body.message).toBe('Phát sinh không còn nhập tay: hãy đưa vào kỳ từ thay đổi hợp đồng loại phát sinh đã được chấp thuận (TC-PL-018).');
     expect((await view(period.id)).tongHop.giaTriDeNghi).toBe('200000000');
     // Phụ lục nâng khối lượng dòng 2 lên 120 còn nháp: chưa đổi gì. Có hiệu lực rồi: phần phát sinh đã duyệt, thanh toán được.
     const amendment = (await api(t.app, editor).post(`/hop-dong/${k7.id}/phu-luc`, { so: 'PL-TH-07', ngayKy: '2026-09-28', ngayHieuLuc: '2026-09-28', giaTri: '1040000000' }).expect(201)).body;

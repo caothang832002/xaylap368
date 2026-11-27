@@ -45,6 +45,7 @@ import { WarrantyController } from './deadlines/warranty.controller.js';
 import { SubmittalsController } from './fieldwork/submittals.controller.js';
 import { PaymentDossierController } from './payments/payment-dossier.controller.js';
 import { PaymentsController } from './payments/payments.controller.js';
+import { PaymentChangesController } from './payments/payment-changes.controller.js';
 import { PaymentWorkflowController } from './payments/payment-workflow.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
@@ -98,6 +99,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     PaymentsController,
     PaymentDossierController,
     PaymentWorkflowController,
+    PaymentChangesController,
     InvoicesController,
     CashController,
     DebtsController,

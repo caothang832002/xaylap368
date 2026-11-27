@@ -32,6 +32,8 @@ export interface PriorLine {
   quantity: bigint;
   percentBp: number | null;
   amount: bigint;
+  /** M11-4 (docs/47 mục 4.5): phần phát sinh đã trả TRƯỚC phụ lục, nay tính vào lũy kế của dòng BOQ (không phải dòng kỳ thật). */
+  prepaid?: boolean;
 }
 
 export interface PreviousTotal {
@@ -39,6 +41,8 @@ export interface PreviousTotal {
   /** Tỷ lệ lũy kế của kỳ gần nhất có ghi dòng này (dòng trọn gói). */
   percentBp: number;
   amount: bigint;
+  /** Trong `amount`, phần đã trả trước phụ lục (M11-4). Có phần này thì lũy kế thành tiền của dòng không được vượt giá trị dòng. */
+  prepaidAmount?: bigint;
 }
 
 const NO_PREVIOUS: PreviousTotal = { quantity: 0n, percentBp: 0, amount: 0n };
@@ -50,6 +54,7 @@ export function previousTotals(prior: readonly PriorLine[]): Map<string, Previou
     const t = totals.get(p.lineKey) ?? { ...NO_PREVIOUS, lastPeriod: -1 };
     t.quantity += p.quantity;
     t.amount += p.amount;
+    if (p.prepaid) t.prepaidAmount = (t.prepaidAmount ?? 0n) + p.amount;
     if (p.percentBp !== null && p.periodNo > t.lastPeriod) {
       t.percentBp = p.percentBp;
       t.lastPeriod = p.periodNo;
@@ -148,7 +153,11 @@ export function computeLines(
         errors.push(`${name}: lũy kế thanh toán ${formatQuantity(prev.quantity + quantity)} vượt khối lượng hợp đồng ${formatQuantity(line.quantity)}; phần vượt là phát sinh chưa được duyệt nên chưa đưa vào giá trị đề nghị (cần phụ lục có hiệu lực).`);
         continue;
       }
-      lines.push({ lineKey: line.lineKey, basis: 'KHOI_LUONG', unitPrice: line.unitPrice, quantity, percentBp: null, amount: lineAmount(quantity, line.unitPrice, rule) });
+      let amount = lineAmount(quantity, line.unitPrice, rule);
+      // M11-4 (docs/47 mục 4.5, kiểm thử 5): dòng đã có phần trả trước phụ lục — số tiền đã trả quy ra khối lượng có thể lệch vài đồng do
+      // làm tròn, nên chặn lũy kế thành tiền ở đúng giá trị dòng của hợp đồng: không thanh toán hai lần, đúng đến từng đồng.
+      if ((prev.prepaidAmount ?? 0n) > 0n && prev.amount + amount > line.lineValue) amount = line.lineValue > prev.amount ? line.lineValue - prev.amount : 0n;
+      lines.push({ lineKey: line.lineKey, basis: 'KHOI_LUONG', unitPrice: line.unitPrice, quantity, percentBp: null, amount });
     }
   }
   return { lines, errors };

@@ -18,12 +18,13 @@ import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { sumByLine } from '../diary/diary-progress.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { LegalRulesService } from '../legal/legal-rules.service.js';
-import { parseQuantity, sumMoney, type Money } from '../money/money.js';
+import { parseQuantity, roundingRuleOf, sumMoney, type Money } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import {
   applicableItems, buildExportTable, COLUMN_SOURCES, DEFAULT_DOSSIER_CONFIG, DEFAULT_FORMS_CONFIG, DOSSIER_SETTING_KEY, dossierRows, FORM_STATUS, FORMS_SETTING_KEY, HIDDEN_TEXT, parseDossierState,
   REQUEST_SOURCES, subcontractCheck, type ColumnSource, type DossierConfig, type ExportCell, type ExportLine, type ExportTable, type FormsConfig, type RequestSource,
 } from './payment-dossier.js';
+import { changeAmountsOf, loadPeriodChangeAmounts } from './payment-changes.js';
 import { periodOr404, periodView } from './payments.controller.js';
 
 // Tệp của bộ hồ sơ đính vào kỳ thanh toán; người lập kỳ là người đính kèm.
@@ -265,12 +266,14 @@ export class PaymentDossierController {
     const parts = await scoped.contractPart.findMany({ where: { contractId: contract.id }, select: { priceType: true } });
     const project = await scoped.project.findUnique({ where: { id: contract.projectId }, select: { fundingSource: true } });
     const config = await dossierConfig(this.prisma);
+    // M11-4: kỳ có phát sinh, điều chỉnh giá theo thay đổi hợp đồng cũng đòi văn bản duyệt tương ứng trong bộ hồ sơ.
+    const byChange = changeAmountsOf(await loadPeriodChangeAmounts(scoped, contract.id, [period], roundingRuleOf(contract)), period.id);
     const items = applicableItems(config, {
       priceTypes: [...new Set(parts.map((p) => p.priceType))],
       fundingSource: contract.regimeFundingSource ?? project?.fundingSource ?? null,
       direction: contract.direction,
-      hasVariation: period.variationAmount !== 0n,
-      hasPriceAdjustment: period.priceAdjustmentAmount !== 0n,
+      hasVariation: period.variationAmount !== 0n || byChange.phatSinh.length > 0,
+      hasPriceAdjustment: period.priceAdjustmentAmount !== 0n || byChange.chenhDonGia.length + byChange.dieuChinhSoTien.length + byChange.dieuChinhKyTruoc.length > 0,
     });
     const files = await scoped.attachment.findMany({ where: { entityType: 'PaymentPeriod', entityId: period.id }, select: { id: true, fileName: true, sha256: true, createdAt: true }, orderBy: { createdAt: 'asc' } });
     const rows = dossierRows(items, parseDossierState(period.dossier), new Set(files.map((f) => f.id)));

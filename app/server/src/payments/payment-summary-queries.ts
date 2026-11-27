@@ -7,6 +7,7 @@ import type { LegalRulesService } from '../legal/legal-rules.service.js';
 import type { RuleCheck, RuleContext } from '../legal/rules.js';
 import { roundingRuleOf, sumMoney, type RoundingMode } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
+import { changeAmountsOf, loadPeriodChangeAmounts, type PeriodChangeAmounts } from './payment-changes.js';
 import { rollForward, thaw, type AdvanceState, type PeriodFacts, type PeriodSummary } from './payment-summary.js';
 
 export interface ContractForSummary {
@@ -36,11 +37,17 @@ export async function deductionCategories(prisma: PrismaService): Promise<{ ma: 
 
 /** Tổng hợp của mọi kỳ chưa hủy của hợp đồng, theo mã kỳ. */
 export async function loadSummaries(scoped: ScopedPrisma, contract: ContractForSummary): Promise<Map<string, PeriodSummary>> {
+  return (await loadSummariesWithChanges(scoped, contract)).summaries;
+}
+
+/** Như loadSummaries, kèm chi tiết phát sinh và điều chỉnh giá theo thay đổi hợp đồng của từng kỳ (M11-4, docs/47 mục 4.5). */
+export async function loadSummariesWithChanges(scoped: ScopedPrisma, contract: ContractForSummary): Promise<{ summaries: Map<string, PeriodSummary>; changes: Map<string, PeriodChangeAmounts> }> {
   const periods = await scoped.paymentPeriod.findMany({
     where: { contractId: contract.id, status: { not: 'HUY' } },
-    include: { lines: { select: { amount: true } }, deductions: { select: { amount: true } } },
+    include: { lines: { select: { amount: true, boqLineKey: true, basis: true, quantity: true, unitPrice: true } }, deductions: { select: { amount: true } } },
     orderBy: { periodNo: 'asc' },
   });
+  const changes = await loadPeriodChangeAmounts(scoped, contract.id, periods, roundingRuleOf(contract));
   const versions = await scoped.contractVersion.findMany({ where: { contractId: contract.id } });
   const advances = await scoped.advance.findMany({ where: { contractId: contract.id }, include: { disbursements: true, recoveries: true }, orderBy: { createdAt: 'asc' } });
   const retention = await scoped.retention.findUnique({ where: { contractId: contract.id } });
@@ -49,8 +56,9 @@ export async function loadSummaries(scoped: ScopedPrisma, contract: ContractForS
     id: p.id,
     periodNo: p.periodNo,
     executed: sumMoney(p.lines.map((l) => l.amount)),
-    variation: p.variationAmount,
-    priceAdjustment: p.priceAdjustmentAmount,
+    // M11-4: số nhập tay của dữ liệu cũ + số theo thay đổi hợp đồng đã chấp thuận (kỳ đã trình duyệt: số đã chụp).
+    variation: p.variationAmount + changeAmountsOf(changes, p.id).variation,
+    priceAdjustment: p.priceAdjustmentAmount + changeAmountsOf(changes, p.id).priceAdjustment,
     vatRateBp: p.applyVat ? contract.vatRateBp : null,
     manualRecovery: p.manualRecoveryAmount,
     manualRetention: p.manualRetentionAmount,
@@ -65,7 +73,7 @@ export async function loadSummaries(scoped: ScopedPrisma, contract: ContractForS
     disbursed: sumMoney(a.disbursements.filter((d) => d.status === 'DA_DUYET').map((d) => d.amount)),
     recoveredOutsidePeriods: sumMoney(a.recoveries.filter((r) => r.paymentPeriodId === null).map((r) => r.amount)),
   }));
-  return rollForward(facts, states, retention ? { rateBp: retention.rateBp, capAmount: retention.capAmount, capRateBp: retention.capRateBp } : null, roundingRuleOf(contract));
+  return { summaries: rollForward(facts, states, retention ? { rateBp: retention.rateBp, capAmount: retention.capAmount, capRateBp: retention.capRateBp } : null, roundingRuleOf(contract)), changes };
 }
 
 /**
@@ -91,8 +99,10 @@ const outcomeIsWarning = (c: RuleCheck) => c.outcome !== 'DAT' && c.outcome !== 
  */
 export async function summaryView(scoped: ScopedPrisma, rules: LegalRulesService, contract: ContractForSummary, periodId: string) {
   const period = await scoped.paymentPeriod.findUniqueOrThrow({ where: { id: periodId }, include: { deductions: { orderBy: { sortOrder: 'asc' } } } });
-  const summary = period.status === 'HUY' ? undefined : (await loadSummaries(scoped, contract)).get(periodId);
-  if (!summary) return null;
+  const loaded = period.status === 'HUY' ? null : await loadSummariesWithChanges(scoped, contract);
+  const summary = loaded?.summaries.get(periodId);
+  if (!loaded || !summary) return null;
+  const byChange = changeAmountsOf(loaded.changes, periodId);
   const checks = await fullRecoveryChecks(scoped, rules, contract, summary);
   const pending = await scoped.pendingAdjustment.findMany({ where: { contractId: contract.id, resolvedAt: null }, orderBy: { createdAt: 'asc' } });
   return {
@@ -101,6 +111,15 @@ export async function summaryView(scoped: ScopedPrisma, rules: LegalRulesService
     canCuPhatSinh: period.variationBasis,
     dieuChinhGia: summary.priceAdjustment,
     canCuDieuChinhGia: period.priceAdjustmentBasis,
+    // M11-4 (docs/47 mục 4.5): `phatSinhDaDuyet`, `dieuChinhGia` là TỔNG; phần theo thay đổi hợp đồng đã chấp thuận nằm ở `thayDoi`,
+    // phần nhập tay (dữ liệu cũ; điều chỉnh giá nhập tay phải có thay đổi làm căn cứ) tách riêng.
+    phatSinhNhapTay: period.variationAmount,
+    dieuChinhGiaNhapTay: period.priceAdjustmentAmount,
+    thayDoiCanCuDieuChinhGiaId: period.priceAdjustmentChangeId,
+    thayDoi: {
+      daChup: byChange.daChup, phatSinhTong: byChange.variation, dieuChinhGiaTong: byChange.priceAdjustment,
+      phatSinh: byChange.phatSinh, chenhDonGia: byChange.chenhDonGia, dieuChinhSoTien: byChange.dieuChinhSoTien, dieuChinhKyTruoc: byChange.dieuChinhKyTruoc,
+    },
     giaTriKy: summary.periodValue,
     congThueGtgt: period.applyVat,
     thueSuatPhanVan: summary.vatRateBp,
@@ -139,6 +158,7 @@ export async function summaryView(scoped: ScopedPrisma, rules: LegalRulesService
     canhBao: [...summary.warnings, ...checks.filter(outcomeIsWarning).map((c) => c.message)],
     kiemTraPhapLy: checks,
     // Phụ lục ký lùi ngày hoặc bị hủy ảnh hưởng kỳ đã chốt (docs/40 mục 4.3): nhắc người lập điều chỉnh ở kỳ này.
-    canDieuChinh: pending.map((a) => ({ id: a.id, lyDo: a.reason, kyBiAnhHuongId: a.periodId })),
+    // M11-4: bản ghi do đơn giá điều chỉnh chấp thuận sau khi kỳ đã chụp số có thêm số chênh tính sẵn và thay đổi gây ra.
+    canDieuChinh: pending.map((a) => ({ id: a.id, lyDo: a.reason, kyBiAnhHuongId: a.periodId, thayDoiId: a.changeId, soTien: a.amount })),
   };
 }
