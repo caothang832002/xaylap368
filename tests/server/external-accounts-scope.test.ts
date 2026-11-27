@@ -243,9 +243,9 @@ describe.skipIf(!hasDatabase)('M8-6: phần việc mở thêm theo dự án cho 
     const saved = await setFlags('thauPhuXemTonTai');
     expect(saved).toMatchObject(body);
     expect(await get(admin, `/du-an/${projectId}/tai-khoan-ngoai/pham-vi`)).toMatchObject(body);
-    const audit = await t.prisma.auditLog.findFirst({ where: { entityType: 'ExternalAccessSetting', projectId }, orderBy: { createdAt: 'desc' } });
+    const audit = await t.prisma.auditLog.findFirst({ where: { entityType: 'ExternalAccessSetting', projectId }, orderBy: { at: 'desc' } });
     expect(audit).toMatchObject({ action: 'TAO', userId: admin.id });
-    const log = await t.prisma.accessLog.findFirst({ where: { kind: 'DOI_QUYEN', projectId, userId: admin.id }, orderBy: { createdAt: 'desc' } });
+    const log = await t.prisma.accessLog.findFirst({ where: { kind: 'DOI_QUYEN', projectId, userId: admin.id }, orderBy: { at: 'desc' } });
     expect(log?.detail).toMatchObject({ thaoTac: 'SUA_PHAM_VI_TAI_KHOAN_NGOAI', truoc: EXTERNAL_FEATURES_OFF, sau: body });
     await setFlags();
     expect(await get(admin, `/du-an/${projectId}/tai-khoan-ngoai/pham-vi`)).toMatchObject(EXTERNAL_FEATURES_OFF);
@@ -318,7 +318,7 @@ describe.skipIf(!hasDatabase)('M8-6: phần việc mở thêm theo dự án cho 
     // Tư vấn giám sát chưa bật cờ: vẫn không vào được BOQ.
     await get(tvgs, `/hop-dong/${mainContract.id}/boq`, 403);
     // Lượt xem vào nhật ký truy cập, ghi rõ là thầu phụ thấy đơn giá hợp đồng mình.
-    const logs = await t.prisma.accessLog.findMany({ where: { userId: subA.id, kind: 'XEM_NHAY_CAM', projectId }, orderBy: { createdAt: 'desc' }, take: 3 });
+    const logs = await t.prisma.accessLog.findMany({ where: { userId: subA.id, kind: 'XEM_NHAY_CAM', projectId }, orderBy: { at: 'desc' }, take: 3 });
     expect(logs.map((l) => (l.detail as { duongDan: string }).duongDan)).toEqual(['hop-dong/:id/thau-phu/thanh-toan', 'thau-phu/thanh-toan/:id', 'hop-dong/:id/boq']);
     for (const l of logs) expect(l.detail).toMatchObject({ taiKhoanNgoai: true, thauPhuXemDonGiaHopDongMinh: true, duocXemDonGiaGiaoThau: false });
 
