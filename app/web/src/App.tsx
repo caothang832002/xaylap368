@@ -8,6 +8,7 @@ import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
 import { BoqImportPage } from './pages/BoqImportPage';
 import { CashflowProjectPage } from './pages/CashflowPage';
 import { ChangeCreatePage } from './pages/ChangeCreatePage';
+import { MilestoneRedirect } from './pages/ContractMilestones';
 import { ChangeDetailPage } from './pages/ChangeDetailPage';
 import { ChangesProjectPage } from './pages/ChangeListPage';
 import { ContractPage } from './pages/ContractPage';
@@ -135,6 +136,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'thay-doi-du-an' && page && <ChangesProjectPage projectId={route.id} />}
       {route.page === 'lap-thay-doi' && page && <ChangeCreatePage key={`${route.presetKind}:${route.presetId}`} projectId={route.id} presetKind={route.presetKind} presetId={route.presetId} />}
       {route.page === 'thay-doi' && page && <ChangeDetailPage id={route.id} tab={route.tab} />}
+      {route.page === 'moc' && page && <MilestoneRedirect id={route.id} />}
       {route.page === 'dong-tien-du-an' && page && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
       {route.page === 'kho-du-an' && page && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}

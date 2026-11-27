@@ -529,3 +529,111 @@ export const amendable = (r: Pick<ChangeHeader, 'trangThai' | 'phuLucId'>) => AP
 export function todayInput(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
+
+// ---------------------------------------------------------------- M11-6: mốc hợp đồng, dòng gia hạn, dòng điều chỉnh giá
+
+/** Một mốc của hợp đồng (GET /hop-dong/:id/moc). Ngày hiện hành, số ngày đã gia hạn, số ngày chậm đều do máy chủ tính (PL-27). */
+export interface Milestone {
+  id: string;
+  hopDongId: string;
+  ma: string;
+  ten: string;
+  loai: 'KHOI_CONG' | 'TRUNG_GIAN' | 'HOAN_THANH';
+  thuTu: number;
+  ngayGoc: string;
+  ngayHienHanh: string;
+  soNgayDaGiaHan: number;
+  ngayThucTe: string | null;
+  daDat: boolean;
+  soNgayCham: number;
+  giaHan: { thayDoiId: string; so: string; ngayQuyetDinh: string; soNgay: number; daTinh: boolean }[];
+}
+export interface MilestoneBoard {
+  ngay: string;
+  soNgayThongBao: number | null;
+  thanhToanTruocPhuLuc: boolean | null;
+  moc: Milestone[];
+}
+export const MILESTONE_KIND_LABELS: Record<Milestone['loai'], string> = { KHOI_CONG: 'Khởi công', TRUNG_GIAN: 'Mốc trung gian', HOAN_THANH: 'Hoàn thành' };
+
+export interface MilestoneForm {
+  ma: string;
+  ten: string;
+  loai: string;
+  ngayGoc: string;
+  thuTu: string;
+}
+export const emptyMilestone = (): MilestoneForm => ({ ma: '', ten: '', loai: 'TRUNG_GIAN', ngayGoc: '', thuTu: '' });
+export const milestoneToForm = (m: Milestone): MilestoneForm => ({ ma: m.ma, ten: m.ten, loai: m.loai, ngayGoc: m.ngayGoc.slice(0, 10), thuTu: String(m.thuTu) });
+
+export function toMilestonePayload(form: MilestoneForm): Record<string, unknown> {
+  if (!form.ma.trim()) throw new Error('Cần ghi mã mốc.');
+  if (!form.ten.trim()) throw new Error('Cần ghi tên mốc.');
+  if (!form.ngayGoc) throw new Error('Cần ghi ngày gốc của mốc theo hợp đồng.');
+  const order = form.thuTu.trim();
+  if (order && !/^\d{1,5}$/.test(order)) throw new Error('Thứ tự phải là số nguyên không âm.');
+  return { ma: form.ma.trim(), ten: form.ten.trim(), loai: form.loai, ngayGoc: form.ngayGoc, ...(order ? { thuTu: Number(order) } : {}) };
+}
+
+/** Mục cấu hình thay đổi của từng hợp đồng. Số ngày để trống = chưa khai (không tính hạn thông báo, PL-30). Cờ '' = theo mặc định của công ty. */
+export function toContractSettingPayload(form: { soNgayThongBao: string; thanhToanTruocPhuLuc: string }): Record<string, unknown> {
+  const days = form.soNgayThongBao.trim();
+  if (days && (!/^\d{1,4}$/.test(days) || Number(days) < 1)) throw new Error('Số ngày phải thông báo phải là số nguyên từ 1 trở lên (để trống nếu hợp đồng không quy định).');
+  return { soNgayThongBao: days ? Number(days) : null, thanhToanTruocPhuLuc: form.thanhToanTruocPhuLuc === '' ? null : form.thanhToanTruocPhuLuc === 'BAT' };
+}
+
+/** Câu chữ số ngày chậm của một mốc — chỉ để hiện, phần mềm không tính phạt chậm tiến độ. */
+export function delayText(m: Pick<Milestone, 'soNgayCham' | 'daDat'>): string {
+  if (m.soNgayCham > 0) return m.daDat ? `Đạt chậm ${m.soNgayCham} ngày` : `Đang chậm ${m.soNgayCham} ngày`;
+  return m.daDat ? 'Đạt đúng hạn' : 'Chưa đến hạn';
+}
+
+/** Dòng gia hạn đang nhập: mốc và số ngày (âm = rút ngắn). PL-27: số ngày do người lập ghi, phần mềm không đề xuất. */
+export interface TimeDraft {
+  mocId: string;
+  soNgay: string;
+}
+export const toTimeDrafts = (lines: readonly ChangeTimeLine[]): TimeDraft[] => lines.map((l) => ({ mocId: l.mocId, soNgay: String(l.soNgay) }));
+
+export function toTimeLinesPayload(drafts: readonly TimeDraft[]): { mocId: string; soNgay: number }[] {
+  const seen = new Set<string>();
+  return drafts.map((d, i) => {
+    if (!d.mocId) throw new Error(`Cần chọn mốc hợp đồng cho dòng ${i + 1}.`);
+    if (seen.has(d.mocId)) throw new Error(`Dòng ${i + 1}: mỗi mốc chỉ ghi một dòng gia hạn trong một thay đổi.`);
+    seen.add(d.mocId);
+    const text = d.soNgay.trim();
+    if (!/^-?\d{1,4}$/.test(text) || Number(text) === 0) throw new Error(`Số ngày gia hạn của dòng ${i + 1} phải là số nguyên khác 0 (âm nếu rút ngắn).`);
+    return { mocId: d.mocId, soNgay: Number(text) };
+  });
+}
+
+/** Dòng điều chỉnh giá đang nhập. PL-26: phần mềm không có công thức theo chỉ số giá — người lập ghi đơn giá hoặc số tiền. */
+export interface PriceDraft {
+  cach: 'DON_GIA' | 'SO_TIEN';
+  dongBoqKey: string;
+  tuNgay: string;
+  denNgay: string;
+  donGia: string;
+  soTien: string;
+  dienGiai: string;
+}
+export const emptyPriceDraft = (cach: PriceDraft['cach']): PriceDraft => ({ cach, dongBoqKey: '', tuNgay: '', denNgay: '', donGia: '', soTien: '', dienGiai: '' });
+export const toPriceDrafts = (lines: readonly ChangePriceLine[]): PriceDraft[] =>
+  lines.map((l) => ({ cach: l.cach, dongBoqKey: l.dongBoqKey ?? '', tuNgay: l.tuNgay?.slice(0, 10) ?? '', denNgay: l.denNgay?.slice(0, 10) ?? '', donGia: l.donGia ?? '', soTien: l.soTien ?? '', dienGiai: l.cach === 'SO_TIEN' ? l.dienGiai : '' }));
+
+export function toPriceLinesPayload(drafts: readonly PriceDraft[]): Record<string, unknown>[] {
+  return drafts.map((d, i) => {
+    const name = `dòng ${i + 1}`;
+    if (d.cach === 'SO_TIEN') {
+      if (!d.dienGiai.trim()) throw new Error(`Cần ghi diễn giải cho ${name}.`);
+      const amount = parseMoneyInput(d.soTien, `Số tiền điều chỉnh (${name})`, true);
+      if (!/[1-9]/.test(amount)) throw new Error(`Số tiền điều chỉnh của ${name} phải khác 0.`);
+      return { cach: 'SO_TIEN', soTien: amount, dienGiai: d.dienGiai.trim() };
+    }
+    if (!d.dongBoqKey) throw new Error(`Cần chọn dòng BOQ cho ${name}.`);
+    if (!d.tuNgay || !d.denNgay) throw new Error(`Cần ghi khoảng ngày áp dụng (từ ngày, đến ngày) cho ${name}.`);
+    if (d.tuNgay > d.denNgay) throw new Error(`Ngày bắt đầu áp dụng của ${name} không được sau ngày kết thúc.`);
+    if (d.donGia.trim() === '') throw new Error(`Cần ghi đơn giá điều chỉnh cho ${name}: phần mềm không tự tính đơn giá.`);
+    return { cach: 'DON_GIA', dongBoqKey: d.dongBoqKey, tuNgay: d.tuNgay, denNgay: d.denNgay, donGia: parseMoneyInput(d.donGia, `Đơn giá điều chỉnh (${name})`), dienGiai: d.dienGiai.trim() || null };
+  });
+}

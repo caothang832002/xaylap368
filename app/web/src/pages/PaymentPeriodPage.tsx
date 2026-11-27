@@ -11,6 +11,7 @@ import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '..
 import {
   availableSteps, HIDDEN_TEXT, initialInputs, parseMoneyInput, STATUS_TONE, toLinesPayload,
   type Dossier, type DossierItem, type LineInputs, type PeriodDetail, type PeriodSummary, type PrintCell, type PrintModel, type Step,
+  changeAmountRows, initialPeriodChangeForm, toPeriodChangePayload, type PeriodChangeChoices, type PeriodChangeForm,
 } from '../payments/model';
 import { href } from '../router';
 import { goTo } from './CreateForms';
@@ -312,17 +313,162 @@ function SummaryTab({ p, editable, reload }: { p: PeriodDetail; editable: boolea
           </ul>
         </Card>
       )}
+      <ChangeAmountsCard p={p} s={s} editable={editable} reload={reload} />
       {editable ? <SummaryForm p={p} s={s} reload={reload} /> : p.status !== 'NHAP' && <p className="ui-chu-phu ui-chu-nho">Các số của kỳ đã được chụp lại khi trình duyệt; muốn sửa thì trả lại kỳ về nháp.</p>}
     </>
   );
 }
 
-/** Các số nhập tay của tổng hợp khi kỳ còn nháp. Máy chủ kiểm: phát sinh phải có văn bản duyệt (TC-PL-018), điều chỉnh giá phải có căn cứ. */
+/**
+ * M11-6 (docs/47 mục 4.5, 6.4; PL-25, PL-26 — CHUA-DOI-CHIEU; TC-PL-018): bảng "Phát sinh và điều chỉnh giá theo thay đổi" thay cho ô
+ * nhập tự do. Phát sinh, điều chỉnh giá chỉ vào kỳ từ THAY ĐỔI HỢP ĐỒNG ĐÃ CHẤP THUẬN; phần chênh đơn giá do máy chủ tự tính theo
+ * dòng kỳ. Giao diện không cộng, không nhân: mọi số là số máy chủ trả.
+ */
+function ChangeAmountsCard({ p, s, editable, reload }: { p: PeriodDetail; s: PeriodSummary; editable: boolean; reload: () => void }) {
+  const a = s.thayDoi;
+  const rows = a ? changeAmountRows(a) : [];
+  const manualVariation = s.phatSinhNhapTay && s.phatSinhNhapTay !== '0' ? s.phatSinhNhapTay : null;
+  const manualAdjustment = s.dieuChinhGiaNhapTay && s.dieuChinhGiaNhapTay !== '0' ? s.dieuChinhGiaNhapTay : null;
+  return (
+    <Card title="Phát sinh và điều chỉnh giá theo thay đổi">
+      {rows.length === 0 && !manualVariation && !manualAdjustment ? (
+        <p className="ui-chu-phu">Kỳ này chưa có khoản phát sinh hay điều chỉnh giá nào theo thay đổi hợp đồng.</p>
+      ) : (
+        <Table aria-label="Phát sinh và điều chỉnh giá theo thay đổi">
+          <thead>
+            <tr>
+              <th>Khoản</th>
+              <th>Thay đổi</th>
+              <th>Diễn giải</th>
+              <th className="num">Số tiền (đồng)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>{r.loai}</td>
+                <td>{r.thayDoiId ? <a className="ui-khong-xuong-dong" href={href(`thay-doi/${r.thayDoiId}`)}>{r.so}</a> : r.so || '—'}</td>
+                <td className="ui-cot-rong">{r.dienGiai}</td>
+                <td className="num">{formatMoney(r.soTien)}</td>
+              </tr>
+            ))}
+            {manualVariation && (
+              <tr>
+                <td>Phát sinh nhập tay trước đây</td>
+                <td>—</td>
+                <td className="ui-cot-rong">{s.canCuPhatSinh ?? '—'}</td>
+                <td className="num">{formatMoney(manualVariation)}</td>
+              </tr>
+            )}
+            {manualAdjustment && (
+              <tr>
+                <td>Điều chỉnh giá nhập tay trước đây</td>
+                <td>—</td>
+                <td className="ui-cot-rong">{s.canCuDieuChinhGia ?? '—'}</td>
+                <td className="num">{formatMoney(manualAdjustment)}</td>
+              </tr>
+            )}
+            <tr>
+              <td colSpan={3}>
+                <strong>Tổng phát sinh của kỳ</strong>
+              </td>
+              <td className="num">
+                <strong>{formatMoney(s.phatSinhDaDuyet)}</strong>
+              </td>
+            </tr>
+            <tr>
+              <td colSpan={3}>
+                <strong>Tổng điều chỉnh giá của kỳ</strong>
+              </td>
+              <td className="num">
+                <strong>{formatMoney(s.dieuChinhGia)}</strong>
+              </td>
+            </tr>
+          </tbody>
+        </Table>
+      )}
+      <p className="ui-chu-phu ui-chu-nho">
+        Chỉ thay đổi hợp đồng đã được chấp thuận mới vào kỳ thanh toán (TC-PL-018). Phần chênh đơn giá do máy chủ tính theo khối lượng của kỳ có ngày cuối kỳ nằm trong khoảng áp dụng. Các quy tắc PL-25, PL-26 đang CHUA-DOI-CHIEU.
+        {a?.daChup ? ' Kỳ đã trình duyệt: đây là số đã chụp lại.' : ''}
+      </p>
+      {editable && <PeriodChangesForm p={p} reload={reload} />}
+    </Card>
+  );
+}
+
+/** Chọn khoản theo thay đổi đưa vào kỳ nháp (PUT /thanh-toan/ky/:id/thay-doi). Máy chủ chặn vượt giá trị chấp thuận, trùng kỳ. */
+function PeriodChangesForm({ p, reload }: { p: PeriodDetail; reload: () => void }) {
+  const choices = useLoad(() => api.get<PeriodChangeChoices>(`/thanh-toan/ky/${p.id}/thay-doi`), [p.id, p]);
+  if (choices.error) return <p className="ui-chu-phu ui-chu-nho">Chưa tải được danh sách khoản đưa vào kỳ: {choices.error}</p>;
+  if (!choices.data) return null;
+  return <PeriodChangesFields key={JSON.stringify(choices.data.daDua)} p={p} view={choices.data} reload={reload} />;
+}
+
+function PeriodChangesFields({ p, view, reload }: { p: PeriodDetail; view: PeriodChangeChoices; reload: () => void }) {
+  const [form, setForm] = useState<PeriodChangeForm>(() => initialPeriodChangeForm(view));
+  const toggle = (list: 'dieuChinhSoTien' | 'dieuChinhKyTruoc', id: string, on: boolean) => setForm((old) => ({ ...old, [list]: on ? [...old[list], id] : old[list].filter((x) => x !== id) }));
+  const c = view.coTheDua;
+  const nothing = c.phatSinh.length + c.dieuChinhSoTien.length + c.dieuChinhKyTruoc.length === 0;
+  return (
+    <form onSubmit={(e) => e.preventDefault()} aria-label="Đưa phát sinh, điều chỉnh giá vào kỳ">
+      {!view.choThanhToanTruocPhuLuc && (
+        <Notice passive tone="cho">
+          Hợp đồng chưa cho thanh toán phát sinh trước khi có phụ lục: phát sinh đã chấp thuận chỉ thanh toán qua dòng BOQ khi phụ lục có hiệu lực. Muốn thanh toán trước, bật ở thẻ Mốc của hợp đồng (mục điều khoản thay đổi).
+        </Notice>
+      )}
+      {nothing && <p className="ui-chu-phu">Không có thay đổi đã chấp thuận nào còn đưa được vào kỳ này.</p>}
+      {c.phatSinh.length > 0 && (
+        <div className="ui-dong-lap">
+          <strong>Phát sinh đã chấp thuận, chưa vào phụ lục</strong>
+          {c.phatSinh.map((v) => (
+            <TextInput
+              key={v.thayDoiId}
+              label={`Đưa vào kỳ — ${v.so}: ${v.tieuDe} (đồng)`}
+              inputMode="numeric"
+              value={form.phatSinh[v.thayDoiId] ?? ''}
+              onChange={(e) => setForm((old) => ({ ...old, phatSinh: { ...old.phatSinh, [v.thayDoiId]: e.target.value.replace(/\D/g, '') } }))}
+              hint={`Chấp thuận ${formatMoney(v.giaTriChapThuan)}; đã đưa vào các kỳ ${formatMoney(v.daDuaVaoCacKy)}; còn lại ${formatMoney(v.conLai)}. Để trống = không đưa vào kỳ này.`}
+            />
+          ))}
+        </div>
+      )}
+      {c.dieuChinhSoTien.length > 0 && (
+        <div role="group" aria-label="Điều chỉnh giá theo số tiền">
+          <strong>Điều chỉnh giá theo số tiền (mỗi dòng chỉ vào một kỳ)</strong>
+          {c.dieuChinhSoTien.map((l) => (
+            <CheckInput key={l.dongId} checked={form.dieuChinhSoTien.includes(l.dongId)} onChange={(e) => toggle('dieuChinhSoTien', l.dongId, e.target.checked)}>
+              {l.so}: {l.dienGiai} — {formatMoney(l.soTien)} đồng
+            </CheckInput>
+          ))}
+        </div>
+      )}
+      {c.dieuChinhKyTruoc.length > 0 && (
+        <div role="group" aria-label="Điều chỉnh cho kỳ trước">
+          <strong>Điều chỉnh cho kỳ trước (đơn giá điều chỉnh được chấp thuận sau khi kỳ đó đã trình)</strong>
+          {c.dieuChinhKyTruoc.map((l) => (
+            <CheckInput key={l.id} checked={form.dieuChinhKyTruoc.includes(l.id)} onChange={(e) => toggle('dieuChinhKyTruoc', l.id, e.target.checked)}>
+              Kỳ {l.kyBiAnhHuong}: {l.lyDo}
+              {l.soTien !== null ? ` — ${formatMoney(l.soTien)} đồng` : ''}
+            </CheckInput>
+          ))}
+        </div>
+      )}
+      {!nothing && (
+        <div className="ui-thanh">
+          <ActionButton action={async () => api.put(`/thanh-toan/ky/${p.id}/thay-doi`, toPeriodChangePayload(view, form))} onDone={reload}>
+            Lưu khoản theo thay đổi
+          </ActionButton>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** Các số nhập tay của tổng hợp khi kỳ còn nháp. M11-6: phát sinh, điều chỉnh giá không còn nhập tự do ở đây (bảng theo thay đổi ở trên). */
 function SummaryForm({ p, s, reload }: { p: PeriodDetail; s: PeriodSummary; reload: () => void }) {
   const categories = useLoad(() => api.get<{ danhMuc: { ma: string; ten: string }[] }>('/cau-hinh/thanh-toan/khau-tru'), []);
-  const zero = (value: string) => (value === '0' ? '' : value);
   const start = () => ({
-    vat: s.congThueGtgt, variation: zero(s.phatSinhNhapTay ?? s.phatSinhDaDuyet), variationBasis: s.canCuPhatSinh ?? '', adjustment: zero(s.dieuChinhGiaNhapTay ?? s.dieuChinhGia), adjustmentBasis: s.canCuDieuChinhGia ?? '',
+    vat: s.congThueGtgt,
     recoveryManual: s.tamUng.suaTay, recovery: s.tamUng.suaTay ? s.tamUng.thuHoi : '', recoveryReason: s.tamUng.lyDoSuaTay ?? '',
     retentionManual: s.giuLai.suaTay, retention: s.giuLai.suaTay ? s.giuLai.giuLai : '', retentionReason: s.giuLai.lyDoSuaTay ?? '',
     deductions: s.khauTruKhac.map((d) => ({ loai: d.loai, dienGiai: d.dienGiai, soTien: d.soTien })),
@@ -336,12 +482,6 @@ function SummaryForm({ p, s, reload }: { p: PeriodDetail; s: PeriodSummary; relo
   return (
     <Card title="Sửa số nhập tay của kỳ">
       <form onSubmit={(e) => e.preventDefault()} aria-label="Số nhập tay của kỳ">
-        <div className="ui-luoi-o">
-          <TextInput label="Phát sinh đã duyệt (đồng)" inputMode="numeric" value={f.variation} onChange={(e) => set({ variation: digits(e.target.value) })} hint={f.variation ? `${formatMoney(f.variation)} đồng` : 'Chỉ nhập phần đã có văn bản duyệt'} />
-          <TextInput label="Văn bản duyệt phát sinh" value={f.variationBasis} onChange={(e) => set({ variationBasis: e.target.value })} />
-          <TextInput label="Điều chỉnh giá (đồng, có thể âm)" value={f.adjustment} onChange={(e) => set({ adjustment: e.target.value.replace(/[^\d-]/g, '') })} hint={f.adjustment && f.adjustment !== '-' ? `${formatMoney(f.adjustment)} đồng` : undefined} />
-          <TextInput label="Căn cứ điều chỉnh giá" value={f.adjustmentBasis} onChange={(e) => set({ adjustmentBasis: e.target.value })} />
-        </div>
         <CheckInput checked={f.vat} onChange={(e) => set({ vat: e.target.checked })}>
           Cộng thuế GTGT theo thuế suất của hợp đồng ({formatRateBp(s.thueSuatHopDongPhanVan)}) vào giá trị đề nghị
         </CheckInput>
@@ -390,8 +530,6 @@ function SummaryForm({ p, s, reload }: { p: PeriodDetail; s: PeriodSummary; relo
           <ActionButton
             action={async () =>
               api.put(`/thanh-toan/ky/${p.id}/tong-hop`, {
-                phatSinhDaDuyet: { soTien: parseMoneyInput(f.variation, 'Phát sinh đã duyệt'), canCu: f.variationBasis.trim() || null },
-                dieuChinhGia: { soTien: parseMoneyInput(f.adjustment, 'Điều chỉnh giá', true), canCu: f.adjustmentBasis.trim() || null },
                 congThueGtgt: f.vat,
                 thuHoiTamUng: f.recoveryManual ? { soTien: parseMoneyInput(f.recovery, 'Thu hồi tạm ứng'), lyDo: f.recoveryReason.trim() } : null,
                 giuLai: f.retentionManual ? { soTien: parseMoneyInput(f.retention, 'Tiền giữ lại'), lyDo: f.retentionReason.trim() } : null,

@@ -626,6 +626,14 @@ const tdRoutes = {
     hoiDap: [{ loai: 'RFI', banGhiId: 'h2', so: 'HD-0005', tieuDe: 'Chờ bản vẽ sửa đổi mố M1 (giả lập)', ghiChuAnhHuong: null }],
     phatSinh: [],
   },
+  // M11-6: mốc hợp đồng (dữ liệu giả).
+  '/api/hop-dong/c1/moc': {
+    ngay: '2026-11-28T00:00:00.000Z', soNgayThongBao: 28, thanhToanTruocPhuLuc: null,
+    moc: [
+      { id: 'm2', hopDongId: 'c1', ma: 'TG-01', ten: 'Hoàn thành kết cấu phần dưới các trụ T1 – T4 (giả lập)', loai: 'TRUNG_GIAN', thuTu: 10, ngayGoc: '2026-10-31T00:00:00.000Z', ngayHienHanh: '2026-11-06T00:00:00.000Z', soNgayDaGiaHan: 6, ngayThucTe: null, daDat: false, soNgayCham: 22, giaHan: [{ thayDoiId: 'td4', so: 'GH-004', ngayQuyetDinh: '2026-11-05T00:00:00.000Z', soNgay: 6, daTinh: true }] },
+      { id: 'm1', hopDongId: 'c1', ma: 'HT', ten: 'Hoàn thành toàn bộ công trình (giả lập)', loai: 'HOAN_THANH', thuTu: 100, ngayGoc: '2027-06-30T00:00:00.000Z', ngayHienHanh: '2027-07-14T00:00:00.000Z', soNgayDaGiaHan: 14, ngayThucTe: null, daDat: false, soNgayCham: 0, giaHan: [{ thayDoiId: 'td4', so: 'GH-004', ngayQuyetDinh: '2026-11-05T00:00:00.000Z', soNgay: 14, daTinh: true }] },
+    ],
+  },
   '/api/thay-doi/td1': tdDetail({}),
   '/api/thay-doi/td1/lich-su': [
     { thaoTac: 'LAP', luc: '2026-11-03T02:00:00.000Z', nguoi: 'Chỉ huy trưởng giả lập', ghiChu: null },
@@ -1199,6 +1207,8 @@ const loggedInSupervisor = (hash) => async (page) => {
     await shoot(browser, 'thay-doi-gia-han-dien-thoai', phone, loggedIn('thay-doi/td4/dong')),
     await shoot(browser, 'thay-doi-dieu-chinh-gia-may-tinh', desktop, loggedIn('thay-doi/td5/dong')),
     await shoot(browser, 'thay-doi-dieu-chinh-gia-dien-thoai', phone, loggedIn('thay-doi/td5/dong')),
+    await shoot(browser, 'hop-dong-moc-may-tinh', desktop, loggedIn('hop-dong/c1/moc')),
+    await shoot(browser, 'hop-dong-moc-dien-thoai', phone, loggedIn('hop-dong/c1/moc')),
     await shoot(browser, 'hop-dong-thay-doi-may-tinh', desktop, loggedIn('hop-dong/c1/thay-doi')),
     await shoot(browser, 'hop-dong-thay-doi-dien-thoai', phone, loggedIn('hop-dong/c1/thay-doi')),
     await shoot(browser, 'lap-thay-doi-may-tinh', desktop, loggedIn('du-an/p1/thay-doi/lap')),
