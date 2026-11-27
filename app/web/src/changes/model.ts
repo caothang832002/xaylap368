@@ -1,0 +1,453 @@
+// M11-5 (docs/47 mục 6.1, 6.2, 6.3, 6.5; PL-25, PL-26, PL-27, PL-30 — CHUA-DOI-CHIEU; TC-PL-018): kiểu dữ liệu, nhãn và hàm thuần
+// của màn hình thay đổi hợp đồng. Giao diện KHÔNG tự tính thành tiền, không tự chọn đơn giá, không tự quyết quyền hay luồng: gửi khối
+// lượng, đơn giá người dùng nhập rồi hiện lại số máy chủ tính (làm tròn theo dòng theo quy tắc của hợp đồng). Tiền là chuỗi số nguyên
+// đồng; chỗ phải cộng (ô số liệu của sổ) thì cộng bằng BigInt, không qua số thực (docs/40 mục 4.2).
+import type { Tone } from '../components/ui';
+import { parseQuantityInput, quantityToInput } from '../diary/model';
+import { parseMoneyInput } from '../payments/model';
+
+export const HIDDEN_TEXT = '(không có quyền xem)';
+
+export type ChangeKind = 'PHAT_SINH' | 'DIEU_CHINH_GIA' | 'GIA_HAN';
+export type ChangeStatus = 'NHAP' | 'CHO_DUYET' | 'DA_DUYET' | 'DA_GUI' | 'CHAP_THUAN' | 'CHAP_THUAN_MOT_PHAN' | 'KHONG_CHAP_THUAN' | 'DA_VAO_PHU_LUC' | 'HUY';
+export type SourceKind = 'RFI' | 'SU_VIEC_NHAT_KY' | 'LENH_DUNG' | 'BAN_VE' | 'DE_TRINH' | 'TON_TAI';
+export type PriceBasis = 'DON_GIA_HOP_DONG' | 'DON_GIA_TUONG_TU' | 'DON_GIA_MOI';
+
+export const KIND_LABELS: Record<ChangeKind, string> = { PHAT_SINH: 'Phát sinh', DIEU_CHINH_GIA: 'Điều chỉnh giá', GIA_HAN: 'Gia hạn' };
+export const STATUS_LABELS: Record<ChangeStatus, string> = {
+  NHAP: 'Nháp', CHO_DUYET: 'Chờ duyệt nội bộ', DA_DUYET: 'Đã duyệt nội bộ', DA_GUI: 'Đã gửi bên giao thầu', CHAP_THUAN: 'Chấp thuận', CHAP_THUAN_MOT_PHAN: 'Chấp thuận một phần',
+  KHONG_CHAP_THUAN: 'Không chấp thuận', DA_VAO_PHU_LUC: 'Đã vào phụ lục', HUY: 'Đã hủy',
+};
+export const STATUS_TONE: Record<ChangeStatus, Tone> = { NHAP: 'nhap', CHO_DUYET: 'cho', DA_DUYET: 'tin', DA_GUI: 'cho', CHAP_THUAN: 'dat', CHAP_THUAN_MOT_PHAN: 'dat', KHONG_CHAP_THUAN: 'loi', DA_VAO_PHU_LUC: 'dat', HUY: 'nhap' };
+export const ORIGIN_LABELS: Record<string, string> = {
+  CDT_YEU_CAU: 'Chủ đầu tư yêu cầu', THAY_DOI_THIET_KE: 'Thay đổi thiết kế', DIEU_KIEN_HIEN_TRUONG: 'Điều kiện hiện trường', NHA_THAU_DE_XUAT: 'Nhà thầu đề xuất', BIEN_DONG_GIA: 'Biến động giá', BAT_KHA_KHANG: 'Bất khả kháng', KHAC: 'Khác',
+};
+export const PRICE_BASIS_LABELS: Record<PriceBasis, string> = { DON_GIA_HOP_DONG: 'Đơn giá hợp đồng', DON_GIA_TUONG_TU: 'Đơn giá tương tự', DON_GIA_MOI: 'Đơn giá mới' };
+export const SOURCE_KIND_LABELS: Record<SourceKind, string> = { RFI: 'Phiếu hỏi đáp', SU_VIEC_NHAT_KY: 'Sự việc nhật ký', LENH_DUNG: 'Lệnh dừng thi công', BAN_VE: 'Bản vẽ', DE_TRINH: 'Đề trình', TON_TAI: 'Tồn tại' };
+export const PRICE_MODE_LABELS: Record<string, string> = { DON_GIA: 'Theo đơn giá', SO_TIEN: 'Theo số tiền' };
+export const HISTORY_LABELS: Record<string, string> = {
+  LAP: 'Lập', SUA: 'Sửa nội dung', TRINH_DUYET: 'Trình duyệt', DUYET_CAP: 'Duyệt một cấp', DUYET: 'Duyệt đủ các cấp', TRA_LAI: 'Trả lại', GUI: 'Gửi bên giao thầu', GHI_KET_QUA: 'Ghi quyết định của bên giao thầu',
+  HUY: 'Hủy', GHI_DA_THONG_BAO: 'Ghi đã thông báo', GAN_PHU_LUC: 'Đưa vào phụ lục', DINH_KEM_TEP: 'Đính kèm tệp',
+};
+export const CHANGE_TABS = [
+  ['noi-dung', 'Nội dung'],
+  ['dong', 'Dòng'],
+  ['duyet', 'Duyệt'],
+  ['tep', 'Tệp'],
+  ['lich-su', 'Lịch sử'],
+] as const;
+export type ChangeTab = (typeof CHANGE_TABS)[number][0];
+export const isChangeTab = (value: string | undefined): value is ChangeTab => CHANGE_TABS.some(([code]) => code === value);
+
+/** Phần đầu của một thay đổi (GET /du-an/:id/thay-doi). Giá trị của hợp đồng giao thầu bị máy chủ che: `null` kèm `daCheDonGia`. */
+export interface ChangeHeader {
+  id: string;
+  projectId: string;
+  hopDongId: string;
+  soHopDong: string | null;
+  chieuHopDong: string | null;
+  so: string;
+  loai: ChangeKind;
+  tieuDe: string;
+  moTa: string | null;
+  nguonGoc: string;
+  ngaySuViec: string;
+  hanThongBao: string | null;
+  ngayThongBao: string | null;
+  vanBanThongBao: string | null;
+  trangThai: ChangeStatus;
+  quaHanThongBao: boolean;
+  hopDongChuaKhaiHanThongBao: boolean | null;
+  giaTriDeNghi: string | null;
+  soNgayDeNghi: number;
+  giaTriChapThuan: string | null;
+  soNgayChapThuan: number | null;
+  daCheDonGia?: boolean;
+  ngayQuyetDinh: string | null;
+  soVanBanQuyetDinh: string | null;
+  ghiChuQuyetDinh: string | null;
+  phuLucId: string | null;
+  thayDoiChaId: string | null;
+  nguoiLapId: string | null;
+  lapLuc: string;
+  trinhLuc: string | null;
+  guiLuc: string | null;
+  lyDoHuy: string | null;
+  huyLuc: string | null;
+  duocThanhToan: boolean;
+}
+
+export interface ChangeLine {
+  id: string;
+  phanId: string;
+  maPhan: string | null;
+  loaiGia: string | null;
+  dongBoqKey: string | null;
+  congViecMoi: boolean;
+  ma: string | null;
+  noiDung: string;
+  donVi: string | null;
+  hangMucId: string | null;
+  muc: string | null;
+  khoiLuong: string;
+  unitPrice: string | null;
+  canCuDonGia: PriceBasis | null;
+  ghiChuCanCu: string | null;
+  amount: string | null;
+  khoiLuongChapThuan: string | null;
+  approvedUnitPrice: string | null;
+  approvedAmount: string | null;
+  dongMoiKey: string | null;
+  daCheDonGia?: boolean;
+}
+
+export interface ChangePriceLine {
+  id: string;
+  cach: 'DON_GIA' | 'SO_TIEN';
+  maPhan: string | null;
+  loaiGia: string | null;
+  dongBoqKey: string | null;
+  dienGiai: string;
+  tuNgay: string | null;
+  denNgay: string | null;
+  kyThanhToanId: string | null;
+  donGiaHopDong: string | null;
+  donGia: string | null;
+  donGiaChapThuan: string | null;
+  soTien: string | null;
+  soTienChapThuan: string | null;
+  daCheDonGia?: boolean;
+}
+
+export interface ChangeTimeLine {
+  id: string;
+  mocId: string;
+  maMoc: string;
+  tenMoc: string;
+  soNgay: number;
+  soNgayChapThuan: number | null;
+}
+
+export interface ChangeSource {
+  loai: SourceKind;
+  banGhiId: string;
+  nhan: string;
+}
+
+/** Một thay đổi đầy đủ (GET /thay-doi/:id). */
+export interface ChangeDetail extends ChangeHeader {
+  nguoiLap: string | null;
+  nguoiTrinh: string | null;
+  nguoiGui: string | null;
+  nguoiGhiQuyetDinh: string | null;
+  capDuyet: { cap: number; vaiTro: string; daDuyet: boolean; nguoi: string | null; luc: string | null; yKien: string | null }[];
+  lichSuDuyet: { lanTrinh: number; cap: number; vaiTro: string; quyetDinh: 'DUYET' | 'TRA_LAI'; nguoi: string | null; luc: string; yKien: string | null }[];
+  canCu: ChangeSource[];
+  dong: ChangeLine[];
+  dieuChinhGia: ChangePriceLine[];
+  canDieuChinhKyThanhToan: { id: string; kyBiAnhHuongId: string | null; lyDo: string; soTien: string | null; daDuaVaoKyId: string | null }[];
+  giaHan: ChangeTimeLine[];
+  phuLuc: { id: string; seq: number; so: string | null; trangThai: string } | null;
+  thayDoiThauPhu: { id: string; so: string; hopDongId: string; trangThai: ChangeStatus }[];
+  soTepDinhKem: number;
+  kiemTraPhapLy: { maQuyTac: string; phienBanQuyTac: number; ketQua: string; noiDung: string; luc: string }[];
+  canhBao: string[];
+}
+
+/** Đầu mối chưa xử lý của dự án (GET /du-an/:id/thay-doi/dau-moi). */
+export interface OpenLeads {
+  hoiDap: { loai: 'RFI'; banGhiId: string; so: string; tieuDe: string; anhHuongChiPhi: boolean; anhHuongTienDo: boolean; ghiChuAnhHuong: string | null }[];
+  lenhDung: { loai: 'LENH_DUNG'; banGhiId: string; lyDo: string; ngayDung: string; dangDung: boolean; soNgayDung: number }[];
+}
+
+/** Sự kiện căn cứ gợi ý (GET /hop-dong/:id/thay-doi/su-kien-can-cu). Tổng ngày dừng chỉ để tham khảo (PL-27). */
+export interface BasisEvents {
+  lenhDung: { loai: 'LENH_DUNG'; banGhiId: string; lyDo: string; ngayDung: string; ngayChoThiCongLai: string | null; dangDung: boolean; soNgayDung: number }[];
+  tongNgayDungThamKhao: number;
+  suViec: { loai: 'SU_VIEC_NHAT_KY'; banGhiId: string; loaiSuViec: string; ngay: string; noiDung: string }[];
+  hoiDap: { loai: 'RFI'; banGhiId: string; so: string; tieuDe: string; ghiChuAnhHuong: string | null }[];
+  phatSinh: { thayDoiId: string; so: string; tieuDe: string; trangThai: ChangeStatus }[];
+}
+
+export interface BoqOption {
+  lineKey: string;
+  code: string | null;
+  description: string;
+  unit: string | null;
+  quantity: string;
+  unitPrice: string | null;
+  daCheDonGia?: boolean;
+}
+
+// ---------------------------------------------------------------- Ô số liệu của sổ
+
+const WAITING: readonly ChangeStatus[] = ['CHO_DUYET', 'DA_DUYET', 'DA_GUI'];
+const APPROVED_OPEN: readonly ChangeStatus[] = ['CHAP_THUAN', 'CHAP_THUAN_MOT_PHAN'];
+
+export interface MoneyTotal {
+  /** Tổng các giá trị xem được, chuỗi số nguyên đồng. */
+  tong: string;
+  /** Số thay đổi thuộc ô này mà giá trị bị máy chủ che. */
+  biChe: number;
+  soThayDoi: number;
+}
+
+function sumOf(values: (string | null)[]): MoneyTotal {
+  const seen = values.filter((v): v is string => v !== null);
+  return { tong: seen.reduce((sum, v) => sum + BigInt(v), 0n).toString(), biChe: values.length - seen.length, soThayDoi: values.length };
+}
+
+/**
+ * Bốn ô số liệu của sổ thay đổi (docs/47 mục 6.1). "Chờ chấp thuận" = đã trình mà chưa có quyết định (chờ duyệt nội bộ, đã duyệt, đã
+ * gửi); nháp chưa tính. "Đã chấp thuận chưa vào phụ lục" = chấp thuận, chấp thuận một phần (kể cả đang nằm trong phụ lục còn nháp).
+ * TC-PL-018: hai ô tiền tách riêng để thấy phần chưa được chấp thuận thì chưa thanh toán được.
+ */
+export function registerKpis(rows: readonly ChangeHeader[]) {
+  return {
+    phatSinhChoChapThuan: sumOf(rows.filter((r) => r.loai === 'PHAT_SINH' && WAITING.includes(r.trangThai)).map((r) => r.giaTriDeNghi)),
+    daChapThuanChuaVaoPhuLuc: sumOf(rows.filter((r) => r.loai !== 'GIA_HAN' && APPROVED_OPEN.includes(r.trangThai)).map((r) => r.giaTriChapThuan)),
+    ngayGiaHanChoChapThuan: rows.filter((r) => r.loai === 'GIA_HAN' && WAITING.includes(r.trangThai)).reduce((sum, r) => sum + r.soNgayDeNghi, 0),
+    quaHanThongBao: rows.filter((r) => r.quaHanThongBao).length,
+  };
+}
+
+/** Tham số lọc của sổ; ô để trống thì không gửi. */
+export function registerQuery(filters: { hopDongId: string; loai: string; trangThai: string }): string {
+  const params = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+  return params.length ? `?${params.join('&')}` : '';
+}
+
+// ---------------------------------------------------------------- Nút theo trạng thái và quyền
+
+export type ChangeAction = 'TRINH_DUYET' | 'DUYET' | 'TRA_LAI' | 'GUI' | 'GHI_KET_QUA' | 'HUY' | 'DA_THONG_BAO' | 'SUA_NHAP';
+
+export interface ChangeRights {
+  lap: boolean;
+  /** Chỉ huy trưởng: chỉ lập và sửa nháp của chính mình, loại phát sinh, gia hạn. */
+  lapNhap: boolean;
+  duyet: boolean;
+  ghiKetQua: boolean;
+  /** Người đang xem có phải người lập thay đổi này không. */
+  laNguoiLap: boolean;
+}
+
+/**
+ * Thao tác hiện trên màn hình ở trạng thái hiện tại, theo quyền (docs/47 mục 4.1, 5). Chỉ để ẩn bớt nút cho gọn — máy chủ vẫn là nơi
+ * quyết định (người lập không tự duyệt, vai trò của từng cấp, IAM-02). Hợp đồng giao thầu không có bước gửi.
+ */
+export function availableActions(change: Pick<ChangeHeader, 'trangThai' | 'loai' | 'chieuHopDong'>, can: ChangeRights): ChangeAction[] {
+  const actions: ChangeAction[] = [];
+  const status = change.trangThai;
+  const ownDraft = can.lapNhap && can.laNguoiLap && change.loai !== 'DIEU_CHINH_GIA';
+  if (status === 'NHAP') {
+    if (can.lap || ownDraft) actions.push('SUA_NHAP');
+    if (can.lap) actions.push('TRINH_DUYET');
+    if (can.lap || ownDraft) actions.push('HUY');
+  }
+  if (status === 'CHO_DUYET') {
+    if (can.duyet) actions.push('DUYET', 'TRA_LAI');
+    if (can.lap) actions.push('HUY');
+  }
+  if (status === 'DA_DUYET' && can.lap) {
+    if (change.chieuHopDong !== 'GIAO_THAU') actions.push('GUI');
+    actions.push('HUY');
+  }
+  if (status === 'DA_GUI') {
+    if (can.ghiKetQua) actions.push('GHI_KET_QUA');
+    if (can.lap) actions.push('HUY');
+  }
+  // PL-30: ghi đã thông báo ở mọi trạng thái trừ đã hủy.
+  if (status !== 'HUY' && can.lap) actions.push('DA_THONG_BAO');
+  return actions;
+}
+
+/** Cảnh báo của máy chủ có mã quy tắc pháp lý ở cuối ("… [PL-25-TRON-GOI]") → tách mã để ghi rõ là quy tắc CHUA-DOI-CHIEU. */
+export function splitWarning(text: string): { noiDung: string; maQuyTac: string | null } {
+  const match = /^(.*?)\s*\[((?:PL|LG)-[\w-]+)\]$/.exec(text);
+  return match ? { noiDung: match[1], maQuyTac: match[2] } : { noiDung: text, maQuyTac: null };
+}
+
+// ---------------------------------------------------------------- Dòng phát sinh (PL-25)
+
+/** Một dòng phát sinh đang nhập. `dongBoqKey` rỗng = công việc mới chưa có trong BOQ. */
+export interface LineDraft {
+  moi: boolean;
+  dongBoqKey: string;
+  phanId: string;
+  ma: string;
+  noiDung: string;
+  donVi: string;
+  muc: string;
+  hangMucId: string | null;
+  khoiLuong: string;
+  donGia: string;
+  canCuDonGia: PriceBasis | '';
+  ghiChuCanCu: string;
+}
+
+export const emptyLine = (moi: boolean): LineDraft => ({ moi, dongBoqKey: '', phanId: '', ma: '', noiDung: '', donVi: '', muc: '', hangMucId: null, khoiLuong: '', donGia: '', canCuDonGia: moi ? '' : 'DON_GIA_HOP_DONG', ghiChuCanCu: '' });
+
+/** Dòng máy chủ trả về → ô nhập. Đơn giá bị che thì để trống (người không được xem đơn giá giao thầu không sửa được dòng). */
+export function toLineDrafts(lines: readonly ChangeLine[]): LineDraft[] {
+  return lines.map((l) => ({
+    moi: l.congViecMoi, dongBoqKey: l.dongBoqKey ?? '', phanId: l.phanId, ma: l.ma ?? '', noiDung: l.noiDung, donVi: l.donVi ?? '', muc: l.muc ?? '', hangMucId: l.hangMucId,
+    khoiLuong: signedQuantityToInput(l.khoiLuong), donGia: l.unitPrice ?? '', canCuDonGia: l.canCuDonGia ?? '', ghiChuCanCu: l.ghiChuCanCu ?? '',
+  }));
+}
+
+export function signedQuantityToInput(value: string | null | undefined): string {
+  if (!value) return '';
+  return value.startsWith('-') ? `-${quantityToInput(value.slice(1))}` : quantityToInput(value);
+}
+
+/** Khối lượng tăng (+) giảm (−) người dùng gõ kiểu Việt Nam ("-12,5") → chuỗi thập phân gửi máy chủ ("-12.5"). */
+export function parseSignedQuantity(text: string, fieldName: string): string | null {
+  const value = text.trim();
+  const negative = value.startsWith('-');
+  const parsed = parseQuantityInput(negative ? value.slice(1) : value.replace(/^\+/, ''), fieldName);
+  if (parsed === null) return null;
+  return negative && /[1-9]/.test(parsed) ? `-${parsed}` : parsed;
+}
+
+const orNull = (text: string) => text.trim() || null;
+
+/**
+ * Ô nhập → `dong` gửi máy chủ (POST, PUT thay đổi). PL-25: phần mềm không tự chọn đơn giá — dòng BOQ có sẵn để trống đơn giá thì máy
+ * chủ lấy đơn giá hợp đồng; công việc mới bắt buộc người lập ghi đơn giá đề nghị và căn cứ. Thành tiền do máy chủ tính.
+ */
+export function toLinesPayload(drafts: readonly LineDraft[]): Record<string, unknown>[] {
+  return drafts.map((d, i) => {
+    const name = `dòng ${i + 1}`;
+    const quantity = parseSignedQuantity(d.khoiLuong, `Khối lượng tăng giảm (${name})`);
+    if (quantity === null || !/[1-9]/.test(quantity)) throw new Error(`Cần nhập khối lượng tăng giảm khác 0 cho ${name}.`);
+    const price = d.donGia.trim() === '' ? null : parseMoneyInput(d.donGia, `Đơn giá đề nghị (${name})`);
+    if (!d.moi) {
+      if (!d.dongBoqKey) throw new Error(`Cần chọn dòng BOQ cho ${name}.`);
+      if (price !== null && !d.canCuDonGia) throw new Error(`Cần chọn căn cứ đơn giá cho ${name} (đã ghi đơn giá riêng).`);
+      return { dongBoqKey: d.dongBoqKey, khoiLuong: quantity, donGia: price, canCuDonGia: price === null ? null : d.canCuDonGia || null, ghiChuCanCu: orNull(d.ghiChuCanCu) };
+    }
+    if (!d.phanId) throw new Error(`Cần chọn phần hợp đồng cho ${name} (công việc mới).`);
+    if (!d.noiDung.trim()) throw new Error(`Cần ghi nội dung công việc cho ${name}.`);
+    if (!d.donVi.trim()) throw new Error(`Cần ghi đơn vị cho ${name}.`);
+    if (price === null) throw new Error(`Cần ghi đơn giá đề nghị cho ${name}: phần mềm không tự chọn đơn giá cho công việc mới.`);
+    if (!d.canCuDonGia) throw new Error(`Cần chọn căn cứ đơn giá cho ${name}.`);
+    return { dongBoqKey: null, phanId: d.phanId, ma: orNull(d.ma), noiDung: d.noiDung.trim(), donVi: d.donVi.trim(), muc: orNull(d.muc), hangMucId: d.hangMucId, khoiLuong: quantity, donGia: price, canCuDonGia: d.canCuDonGia, ghiChuCanCu: orNull(d.ghiChuCanCu) };
+  });
+}
+
+// ---------------------------------------------------------------- Phần đầu, căn cứ
+
+export interface HeaderForm {
+  tieuDe: string;
+  moTa: string;
+  nguonGoc: string;
+  ngaySuViec: string;
+}
+
+export const sourceKey = (s: { loai: string; banGhiId: string }) => `${s.loai}:${s.banGhiId}`;
+
+/** Phần đầu → dữ liệu gửi máy chủ; kiểm ngay trên máy những ô bắt buộc để báo lỗi tiếng Việt trước khi gửi. */
+export function toHeaderPayload(form: HeaderForm, sources: readonly string[]): Record<string, unknown> {
+  if (!form.tieuDe.trim()) throw new Error('Cần ghi tiêu đề.');
+  if (!form.ngaySuViec) throw new Error('Cần ghi ngày xảy ra sự việc.');
+  return {
+    tieuDe: form.tieuDe.trim(), moTa: orNull(form.moTa), nguonGoc: form.nguonGoc, ngaySuViec: form.ngaySuViec,
+    canCu: sources.map((key) => {
+      const at = key.indexOf(':');
+      return { loai: key.slice(0, at), banGhiId: key.slice(at + 1) };
+    }),
+  };
+}
+
+/** Bản ghi nguồn có thể chọn làm căn cứ: phiếu hỏi đáp, sự việc nhật ký, lệnh dừng (gộp gợi ý của hợp đồng và đầu mối của dự án). */
+export function basisOptions(events: BasisEvents | null, leads: OpenLeads | null, chosen: readonly ChangeSource[] = []): { key: string; loai: SourceKind; nhan: string }[] {
+  const options = new Map<string, { key: string; loai: SourceKind; nhan: string }>();
+  const add = (loai: SourceKind, banGhiId: string, nhan: string) => {
+    const key = sourceKey({ loai, banGhiId });
+    if (!options.has(key)) options.set(key, { key, loai, nhan });
+  };
+  // Căn cứ đã gắn (kể cả bản vẽ, đề trình, tồn tại gắn từ nơi khác) luôn có trong danh sách để không bị mất khi lưu lại.
+  for (const s of chosen) add(s.loai, s.banGhiId, s.nhan);
+  for (const r of [...(events?.hoiDap ?? []), ...(leads?.hoiDap ?? [])]) add('RFI', r.banGhiId, `Phiếu hỏi đáp ${r.so}: ${r.tieuDe}`);
+  for (const i of events?.suViec ?? []) add('SU_VIEC_NHAT_KY', i.banGhiId, `Sự việc nhật ký ${i.ngay.slice(8, 10)}/${i.ngay.slice(5, 7)}/${i.ngay.slice(0, 4)}: ${i.noiDung}`);
+  for (const o of [...(events?.lenhDung ?? []), ...(leads?.lenhDung ?? [])]) add('LENH_DUNG', o.banGhiId, `Lệnh dừng thi công: ${o.lyDo} (${o.dangDung ? 'đang dừng' : 'đã cho thi công lại'}, ${o.soNgayDung} ngày)`);
+  return [...options.values()];
+}
+
+// ---------------------------------------------------------------- Ghi quyết định
+
+export interface DecisionForm {
+  ketQua: 'CHAP_THUAN' | 'CHAP_THUAN_MOT_PHAN' | 'KHONG_CHAP_THUAN';
+  ngay: string;
+  soVanBan: string;
+  ghiChu: string;
+  /** Số được chấp thuận từng dòng phát sinh (theo mã dòng). */
+  dong: Record<string, { khoiLuong: string; donGia: string }>;
+  /** Số ngày được chấp thuận từng mốc (theo mã mốc). */
+  giaHan: Record<string, string>;
+  /** Đơn giá hoặc số tiền được chấp thuận từng dòng điều chỉnh giá (theo mã dòng). */
+  dieuChinhGia: Record<string, string>;
+}
+
+/** Ô nhập ban đầu của "chấp thuận một phần": điền sẵn số đề nghị để người ghi chỉ sửa dòng bị cắt giảm. */
+export function initialDecision(change: ChangeDetail): DecisionForm {
+  return {
+    ketQua: 'CHAP_THUAN', ngay: '', soVanBan: '', ghiChu: '',
+    dong: Object.fromEntries(change.dong.map((l) => [l.id, { khoiLuong: signedQuantityToInput(l.khoiLuong), donGia: l.unitPrice ?? '' }])),
+    giaHan: Object.fromEntries(change.giaHan.map((l) => [l.mocId, String(l.soNgay)])),
+    dieuChinhGia: Object.fromEntries(change.dieuChinhGia.map((l) => [l.id, (l.cach === 'DON_GIA' ? l.donGia : l.soTien) ?? ''])),
+  };
+}
+
+/** Số được chấp thuận từng dòng (chỉ gửi khi chấp thuận một phần — docs/47 mục 4.1). */
+export function approvedLinesPayload(change: ChangeDetail, form: Pick<DecisionForm, 'dong' | 'giaHan' | 'dieuChinhGia'>): Record<string, unknown> {
+  if (change.loai === 'GIA_HAN') {
+    return {
+      giaHan: change.giaHan.map((l) => {
+        const text = (form.giaHan[l.mocId] ?? '').trim();
+        if (!/^-?\d{1,4}$/.test(text)) throw new Error(`Số ngày được chấp thuận của mốc "${l.tenMoc}" phải là số nguyên.`);
+        return { mocId: l.mocId, soNgay: Number(text) };
+      }),
+    };
+  }
+  if (change.loai === 'DIEU_CHINH_GIA') {
+    return {
+      dieuChinhGia: change.dieuChinhGia.map((l) => {
+        const text = (form.dieuChinhGia[l.id] ?? '').trim();
+        if (l.cach === 'DON_GIA') return { id: l.id, donGia: text === '' ? null : parseMoneyInput(text, `Đơn giá điều chỉnh được chấp thuận của "${l.dienGiai}"`) };
+        return { id: l.id, soTien: parseMoneyInput(text, `Số tiền được chấp thuận của "${l.dienGiai}"`, true) };
+      }),
+    };
+  }
+  return {
+    dong: change.dong.map((l) => {
+      const input = form.dong[l.id] ?? { khoiLuong: '', donGia: '' };
+      const quantity = parseSignedQuantity(input.khoiLuong, `Khối lượng được chấp thuận của "${l.noiDung}"`);
+      if (quantity === null) throw new Error(`Cần ghi khối lượng được chấp thuận của "${l.noiDung}" (0 nếu không chấp thuận dòng này).`);
+      if (input.donGia.trim() === '') throw new Error(`Cần ghi đơn giá được chấp thuận của "${l.noiDung}".`);
+      return { id: l.id, khoiLuong: quantity, donGia: parseMoneyInput(input.donGia, `Đơn giá được chấp thuận của "${l.noiDung}"`) };
+    }),
+  };
+}
+
+/** Thân yêu cầu ghi quyết định của bên giao thầu (POST /thay-doi/:id/ket-qua): cần số văn bản và ngày. */
+export function toDecisionPayload(change: ChangeDetail, form: DecisionForm): Record<string, unknown> {
+  if (!form.ngay) throw new Error('Cần ghi ngày quyết định.');
+  if (!form.soVanBan.trim()) throw new Error('Cần ghi số văn bản quyết định.');
+  return { ketQua: form.ketQua, ngay: form.ngay, soVanBan: form.soVanBan.trim(), ghiChu: orNull(form.ghiChu), ...(form.ketQua === 'CHAP_THUAN_MOT_PHAN' ? approvedLinesPayload(change, form) : {}) };
+}
+
+/** Thân yêu cầu tạo phụ lục từ các thay đổi đã chấp thuận (POST /hop-dong/:id/thay-doi/tao-phu-luc). */
+export function toAmendmentPayload(ids: readonly string[], form: { so: string; ngayKy: string; ngayHieuLuc: string; ghiChu: string }): Record<string, unknown> {
+  if (ids.length === 0) throw new Error('Cần chọn ít nhất một thay đổi đã chấp thuận.');
+  if (!form.so.trim()) throw new Error('Cần ghi số phụ lục.');
+  return { thayDoiIds: [...ids], so: form.so.trim(), ngayKy: form.ngayKy || null, ngayHieuLuc: form.ngayHieuLuc || null, ghiChu: orNull(form.ghiChu) };
+}
+
+/** Thay đổi đưa được vào phụ lục: đã chấp thuận (cả một phần) và chưa thuộc phụ lục nào chưa hủy. */
+export const amendable = (r: Pick<ChangeHeader, 'trangThai' | 'phuLucId'>) => APPROVED_OPEN.includes(r.trangThai) && !r.phuLucId;
+
+/** Ngày hôm nay theo giờ máy, dạng YYYY-MM-DD cho ô ngày. */
+export function todayInput(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}

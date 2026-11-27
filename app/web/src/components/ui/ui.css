@@ -747,6 +747,17 @@ span.ui-o-goi-y {
   gap: var(--kc-1);
 }
 
+/* M11-5: tên tệp dài trong danh sách (nút chỉ chữ) được xuống dòng, để không đẩy trang rộng hơn khung nhìn trên điện thoại. */
+.ui-ds-gon > li {
+  min-width: 0;
+}
+
+.ui-ds-gon .ui-nut-chu {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 /* Khối gập mở (Collapsible). */
 .ui-gap-mo > summary {
   display: flex;
