@@ -139,6 +139,8 @@ export function ActionButton({
 export interface Me {
   vaiTro?: { vaiTro: string; duAnId: string | null; quyen: string[] }[];
   quyenCapRieng?: { projectId: string; permission: string }[];
+  /** M8-2: tài khoản ngoài (tư vấn giám sát, chủ đầu tư, thầu phụ) — menu chỉ hiện phần việc mở cho vai trò của họ. */
+  taiKhoanNgoai?: boolean;
 }
 
 /**

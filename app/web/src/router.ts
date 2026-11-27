@@ -1,5 +1,6 @@
 // Định tuyến tối giản theo dấu # (không cần cấu hình máy chủ web, chạy được sau nginx).
 import { useEffect, useState } from 'react';
+import { isAdminTab, type AdminTab } from './admin/model';
 import { isCashflowTab, type CashflowTab } from './cashflow/model';
 import { isDeadlineTab, type DeadlineTab } from './deadlines/model';
 import { isDossierTab, type DossierTab } from './dossier/model';
@@ -29,7 +30,8 @@ export type Route =
   | { page: 'ho-so-du-an'; id: string; tab: DossierTab; itemId: string | null }
   | { page: 'bao-hiem-bao-hanh-du-an'; id: string; tab: DeadlineTab; itemId: string | null }
   | { page: 'bao-lanh' }
-  | { page: 'nhac-han' };
+  | { page: 'nhac-han' }
+  | { page: 'quan-tri'; tab: AdminTab };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -67,6 +69,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'tong-quan') return { page: 'tong-quan' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };
   if (parts[0] === 'nhac-han') return { page: 'nhac-han' };
+  // M8-5: quản trị — người dùng, tài khoản ngoài, nhật ký truy cập.
+  if (parts[0] === 'quan-tri') return { page: 'quan-tri', tab: isAdminTab(parts[1]) ? parts[1] : 'nguoi-dung' };
   return { page: 'du-an' };
 }
 

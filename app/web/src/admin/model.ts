@@ -1,0 +1,154 @@
+// M8-5 (docs/46 mục M8, ghi chú M8-2, M8-4, M8-6): kiểu dữ liệu và hàm thuần của màn hình Quản trị — người dùng, tài khoản ngoài,
+// nhật ký truy cập. Giao diện không tự quyết quyền: ai làm được gì do máy chủ kiểm; ở đây chỉ hiển thị và dựng tham số.
+import { canDo, type Me } from '../components/common';
+
+export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap'] as const;
+export type AdminTab = (typeof ADMIN_TABS)[number];
+export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập' };
+/** Quyền cần có (toàn công ty) để mở từng thẻ. */
+export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = { 'nguoi-dung': 'NGUOI_DUNG_QUAN_LY', 'tai-khoan-ngoai': 'NGUOI_DUNG_QUAN_LY', 'nhat-ky-truy-cap': 'NHAT_KY_TRUY_CAP_XEM' };
+export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM'];
+
+export function isAdminTab(value: string | undefined): value is AdminTab {
+  return (ADMIN_TABS as readonly string[]).includes(value ?? '');
+}
+
+/** Các thẻ người này mở được. Chưa tải được thông tin người dùng thì hiện đủ; máy chủ sẽ từ chối nếu thiếu quyền. */
+export function visibleAdminTabs(me: Me | null): AdminTab[] {
+  return ADMIN_TABS.filter((t) => me === null || canDo(me, ADMIN_TAB_PERMISSION[t], null));
+}
+
+/** Vai trò ngoài: chỉ gán qua "Mời tài khoản ngoài", không có trong ô chọn vai trò của người trong công ty. */
+export const EXTERNAL_ROLE_CODES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'];
+
+export interface RoleRow {
+  id: string;
+  role: string;
+  projectId: string | null;
+}
+
+export interface UserRow {
+  id: string;
+  username: string;
+  fullName: string;
+  active: boolean;
+  external: boolean;
+  partnerId: string | null;
+  expiresAt: string | null;
+  roles: RoleRow[];
+  grants: { id: string; projectId: string; permission: string }[];
+}
+
+export interface ExternalUserRow extends UserRow {
+  tenDoiTac: string | null;
+  daHetHan: boolean;
+}
+
+export interface ProjectOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface ExternalRoleOption {
+  ma: string;
+  ten: string;
+  canDoiTac: boolean;
+}
+
+/** GET du-an/:id/tai-khoan-ngoai/pham-vi (M8-6): năm cờ và danh mục để hiển thị. */
+export interface ScopeSetting {
+  danhMuc: { ma: string; ten: string; vaiTro: string; tenVaiTro: string; dangBat: boolean }[];
+  [flag: string]: unknown;
+}
+
+export interface AccessLogRow {
+  id: string;
+  luc: string;
+  loai: string;
+  tenLoai: string;
+  nguoiDungId: string | null;
+  tenDangNhap: string;
+  hoTen: string | null;
+  taiKhoanNgoai: boolean;
+  nhom: string | null;
+  tenNhom: string | null;
+  duAnId: string | null;
+  phuongThuc: string | null;
+  duongDan: string | null;
+  chiTiet: Record<string, unknown> | null;
+}
+
+export interface AccessLogPage {
+  tong: number;
+  trang: number;
+  soDong: number;
+  loai: Record<string, string>;
+  nhom: Record<string, string>;
+  dong: AccessLogRow[];
+}
+
+export interface AccessLogFilters {
+  tenDangNhap: string;
+  loai: string;
+  nhom: string;
+  duAnId: string;
+  tuNgay: string;
+  denNgay: string;
+}
+
+export const EMPTY_LOG_FILTERS: AccessLogFilters = { tenDangNhap: '', loai: '', nhom: '', duAnId: '', tuNgay: '', denNgay: '' };
+
+/** Tham số tra nhật ký truy cập: bỏ ô trống, máy chủ lọc và phân trang. */
+export function accessLogQuery(filters: AccessLogFilters, page: number): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value.trim()) params.set(key, value.trim());
+  if (page > 1) params.set('trang', String(page));
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}
+
+/** Phạm vi của một vai trò: mã dự án, hoặc "Toàn công ty". */
+export function scopeText(projectId: string | null, projects: readonly ProjectOption[]): string {
+  if (projectId === null) return 'Toàn công ty';
+  return projects.find((p) => p.id === projectId)?.code ?? 'Dự án khác';
+}
+
+/** Thời điểm ISO → "dd/mm/yyyy hh:mm" theo giờ Việt Nam. */
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return '—';
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return value;
+  const vn = new Date(at.getTime() + 7 * 60 * 60 * 1000).toISOString();
+  return `${vn.slice(8, 10)}/${vn.slice(5, 7)}/${vn.slice(0, 4)} ${vn.slice(11, 16)}`;
+}
+
+const DETAIL_LABELS: Record<string, string> = {
+  thaoTac: 'Thao tác',
+  lyDo: 'Lý do',
+  vaiTro: 'Vai trò',
+  quyen: 'Quyền',
+  duongDan: 'Đường dẫn',
+  duocXemDonGiaGiaoThau: 'Được xem đơn giá giao thầu',
+  thauPhuXemDonGiaHopDongMinh: 'Thầu phụ xem đơn giá hợp đồng mình',
+  taiKhoanNgoai: 'Tài khoản ngoài',
+  hetHan: 'Hạn mời',
+};
+
+/** Tóm tắt phần chi tiết của một dòng nhật ký thành một câu ngắn (chỉ các trường đơn; đối tượng lồng ghi tên đăng nhập nếu có). */
+export function detailText(detail: Record<string, unknown> | null): string {
+  if (!detail) return '';
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(detail)) {
+    if (value === null || value === undefined || key === 'thamSo') continue;
+    if (key === 'doiTuong' && typeof value === 'object') {
+      const name = (value as { tenDangNhap?: unknown }).tenDangNhap;
+      if (typeof name === 'string') parts.push(`Tài khoản: ${name}`);
+      continue;
+    }
+    if (typeof value === 'object') continue;
+    const text = typeof value === 'boolean' ? (value ? 'có' : 'không') : String(value);
+    parts.push(`${DETAIL_LABELS[key] ?? key}: ${text}`);
+  }
+  return parts.join(' · ');
+}
