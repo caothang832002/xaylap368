@@ -19,5 +19,22 @@ Lập 27/11/2026 sau khi khảo sát. Mục đích: không tự viết lại th�
 | Hỏi đáp bằng lời trên số liệu (DS-8) | Vanna | MIT, nhưng kho đã ngừng phát triển (lưu trữ 29/3/2026) | Không phụ thuộc; chỉ học cách làm: câu hỏi → truy vấn chỉ đọc qua lớp quyền của mình |
 | Excel | ExcelJS (đang dùng hay chưa: xem package.json) | MIT | |
 
+## Phân tích camera công trường (DS-10) — đầu ghi Hikvision
+368 dùng đầu ghi Hikvision (anh Cao Thắng báo 27/11; còn thiếu mã máy và số camera). Ba đường lấy dữ liệu, dùng theo thứ tự từ dễ đến khó:
+
+1. **Sự kiện có sẵn của đầu ghi/camera qua ISAPI** (vượt vạch, vào vùng, đếm người, đọc biển số nếu máy hỗ trợ): máy phân tích nghe luồng sự kiện rồi chuyển về phần mềm. Không cần card đồ họa. Tùy đời máy và bản phần mềm của thiết bị — phải thử trên máy thật.
+2. **Ảnh chụp theo giờ** qua ISAPI hoặc cắt từ luồng RTSP: cho ảnh tiến độ và ảnh tua nhanh.
+3. **Tự phân tích luồng RTSP** (dùng luồng phụ độ phân giải thấp để nhận dạng): cho mũ, áo phản quang, máy hoạt động, đếm xe khi thiết bị không tự làm được.
+
+| Nhu cầu | Ứng viên | Giấy phép ghi nhận 27/11 | Ghi chú |
+|---|---|---|---|
+| Bộ khung nhận luồng camera, vùng, phát sự kiện | Frigate (blakeblackshear/frigate) | MIT (tên và biểu trưng là nhãn hiệu, không dùng) | Chạy tách rời tại trụ sở, phát sự kiện qua MQTT/API; phần mềm 368 chỉ nhận sự kiện. Vốn làm cho nhà ở, cần thử với số camera lớn |
+| Đếm theo vùng, đếm qua vạch, theo vết | Roboflow Supervision | MIT | Dùng khi tự viết bộ phân tích |
+| Mô hình nhận dạng | RF-DETR (kiểm lại giấy phép từng cỡ mô hình), D-FINE, RT-DETR | Apache-2.0 — kiểm lại | **Không dùng** Ultralytics YOLO và các mô hình huấn luyện/xuất từ nó (AGPL-3.0) |
+| Dữ liệu mũ, áo phản quang | Các bộ trên Roboflow Universe ghi CC BY 4.0 | CC BY 4.0 (ghi nguồn) | Phải tự huấn luyện lại bằng mô hình giấy phép thoáng và bổ sung ảnh công trường Việt Nam; bộ Construction-PPE của Ultralytics: kiểm giấy phép trước khi dùng |
+| Chuyển tiếp luồng | go2rtc, MediaMTX | MIT | Giảm số kết nối vào đầu ghi |
+
+Mật khẩu đầu ghi chỉ nằm trên máy phân tích tại trụ sở, không đưa vào kho mã hay phần mềm.
+
 ## Chỉ tham khảo chức năng, không lấy mã
 ERPNext (GPL-3.0), OpenProject và bản BIM (GPL-3.0), OpenConstructionERP (AGPL-3.0), xeokit (AGPL-3.0).
