@@ -92,6 +92,8 @@ Chưa đưa vào phạm vi. Anh Cao Thắng duyệt từng nhóm rồi mới chu
 | PL-61 | Mức lương tối thiểu theo vùng: lương theo hợp đồng không thấp hơn mức của vùng nơi làm việc (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/52 mục 4.2; tham số để trống, chỉ cảnh báo) | Nghị định quy định mức lương tối thiểu hiện hành — chưa xác định số hiệu | |
 | PL-62 | Quản lý lao động: sổ quản lý lao động, báo cáo tình hình sử dụng lao động định kỳ (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/52 mục 4.11; chưa làm bản in) | Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
 | PL-63 | Đánh giá mức độ hoàn thành công việc và quy chế thưởng của người sử dụng lao động: tiêu chí, thủ tục ban hành, dùng kết quả đánh giá trong quyết định về người lao động (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/53 mục 4.9; chỉ gắn quy chế của 368, kết quả KPI không tự dẫn tới quyết định nhân sự) | Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
+| PL-64 | Ghi nhận doanh thu, chi phí của hợp đồng xây dựng theo chuẩn mực và chế độ kế toán doanh nghiệp, khi đối chiếu số hiệu quả quản trị với sổ kế toán (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/54 mục 4.11; M21 là số quản trị, ghi rõ "không phải số kế toán") | Chuẩn mực kế toán về hợp đồng xây dựng và chế độ kế toán doanh nghiệp hiện hành — chưa xác định số hiệu | |
+| PL-65 | Báo cáo thống kê định kỳ của doanh nghiệp xây dựng (giá trị sản xuất, sản lượng) gửi cơ quan thống kê (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/54 mục 4.11; chưa làm biểu, chờ văn bản gốc) | Luật Thống kê và chế độ báo cáo thống kê hiện hành — chưa xác định số hiệu | |
 
 ## Ca kiểm thử pháp lý (theo GPT)
 
