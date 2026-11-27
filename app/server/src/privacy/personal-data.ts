@@ -185,6 +185,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ContractChange.decidedById',
   'ContractChange.cancelledById',
   'ContractChangeApproval.userId',
+  'ContractMilestone.actualRecordedById',
+  'ContractMilestone.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

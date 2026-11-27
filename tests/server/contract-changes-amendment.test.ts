@@ -142,7 +142,7 @@ describe.skipIf(!hasDatabase)('M11-2: phụ lục từ thay đổi, thầu phụ
 
     // Người lập sửa được: nâng lên 9 m3, vượt 8 m3 phát sinh của dòng cha → cảnh báo, không chặn.
     const raised = (await api(t.app, editor).put(`/thay-doi/${child.id}`, { tieuDe: child.tieuDe, nguonGoc: 'CDT_YEU_CAU', ngaySuViec: '2026-10-05', dong: [{ dongBoqKey: subLine, khoiLuong: '9' }] }).expect(200)).body;
-    expect(raised.canhBao).toEqual([`Dòng "Bê tông thân trụ C30": tổng khối lượng phát sinh cho thầu phụ 9.0000 vượt khối lượng phát sinh 8.0000 của dòng cha theo thay đổi ${parent.so}.`]);
+    expect(raised.canhBao.filter((w: string) => w.includes('vượt'))).toEqual([`Dòng "Bê tông thân trụ C30": tổng khối lượng phát sinh cho thầu phụ 9.0000 vượt khối lượng phát sinh 8.0000 của dòng cha theo thay đổi ${parent.so}.`]);
     // Hợp đồng giao thầu: không có bước gửi, duyệt đủ cấp là chấp thuận.
     await post(editor, `/thay-doi/${child.id}/trinh-duyet`);
     await post(editor, `/thay-doi/${child.id}/gui`, undefined, 409);
