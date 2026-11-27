@@ -347,6 +347,24 @@ describe.skipIf(!hasDatabase)('M7-1: bảo hiểm, kiểm định, bảo hành, 
     await post(chief, `/nghiem-thu/bien-ban/${record.id}/ton-tai-da-sua`, { ghiChu: 'Lần nữa' }, 409);
   });
 
+  it('M7-3: đính kèm bản quét vào hợp đồng bảo hiểm, thiết bị, đợt bảo hành — người có quyền mới đính kèm được, người của dự án xem được', async () => {
+    const p = await post(editor, `/du-an/${projectId}/bao-hiem`, policy({ soHopDong: 'BH-GL-TEP', hieuLucTu: '2030-01-01', hieuLucDen: '2030-12-31' }));
+    const e = await post(chief, `/du-an/${projectId}/thiet-bi`, { ma: 'MX-TEP', ten: 'Máy xúc giả lập', canKiemDinh: false });
+    expect(e).toMatchObject({ tinhTrang: 'KHONG_CAN_KIEM_DINH', duDieuKienSuDung: true });
+    const w = await post(editor, `/du-an/${projectId}/bao-hanh`, { hopDongId: contractId, phamVi: 'Hạng mục thử đính kèm (giả lập)', batDau: fromToday(-10), ketThuc: fromToday(355) });
+    const upload = (user: TestUser, doiTuong: string, doiTuongId: string) => api(t.app, user).upload('/tep', Buffer.from(`bản quét giả lập ${doiTuong}`), 'ban-quet-gia-lap.pdf', { doiTuong, doiTuongId });
+    await upload(keeper, 'InsurancePolicy', p.id).expect(403);
+    await upload(editor, 'InsurancePolicy', p.id).expect(201);
+    await upload(editor, 'Equipment', e.id).expect(403); // phòng hợp đồng không lập thiết bị
+    await upload(chief, 'Equipment', e.id).expect(201);
+    await upload(director, 'Warranty', w.id).expect(201); // người xác nhận hoàn thành đính kèm văn bản xác nhận
+    await upload(outsider, 'Warranty', w.id).expect(404);
+    expect((await get(keeper, `/tep?doiTuong=InsurancePolicy&doiTuongId=${p.id}`)) as unknown[]).toHaveLength(1);
+    expect((await get(outsider, `/tep?doiTuong=InsurancePolicy&doiTuongId=${p.id}`)) as unknown[]).toHaveLength(0);
+    await post(editor, `/bao-hiem/${p.id}/huy`, { lyDo: 'Dọn dữ liệu thử (giả lập)' });
+    await post(editor, `/bao-hanh/${w.id}/huy`, { lyDo: 'Dọn dữ liệu thử (giả lập)' });
+  });
+
   it('trung tâm nhắc hạn: một mục chỉ một dòng và một khóa trong cùng mốc; lọc theo loại, dự án; đếm theo loại; chỉ thấy nhắc của dự án mình', async () => {
     const p = await post(editor, `/du-an/${projectId}/bao-hiem`, policy({ loai: 'BEN_THU_BA', benCoNghiaVu: 'NHA_THAU', tenBenMua: 'Xây lắp 368 (giả lập)', soHopDong: 'BH-GL-TT', hieuLucTu: '2028-01-01', hieuLucDen: '2028-12-31' }));
     const otherAdmin = await createUser(t.prisma, [{ role: 'PHONG_HOP_DONG', projectId: otherProjectId }]);

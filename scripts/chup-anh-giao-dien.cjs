@@ -67,7 +67,39 @@ const hsDrawings = [
   { ...hsDrawing, id: 'bv2', soHieu: 'KC-T1-02', ten: 'Bố trí cốt thép thân trụ T1 (giả lập)', soPhienBan: 2, soBanChoDuyet: 0, banHoanCong: hsRev('rv4', 2, 'HC1', 'HOAN_CONG', 'DA_DUYET', { laBanHoanCongHienHanh: true }) },
   { ...hsDrawing, id: 'bv3', soHieu: 'TN-01', ten: 'Thoát nước mặt cầu (giả lập)', boMon: 'Thoát nước', hangMucId: null, soPhienBan: 1, banHienHanh: null, soBanChoDuyet: 1 },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+// ---- M7-3: dữ liệu giả cho bảo hiểm, thiết bị – kiểm định, bảo hành (mọi tên, số đều là giả).
+const bhKinds = [
+  { ma: 'CONG_TRINH', ten: 'Bảo hiểm công trình trong thời gian xây dựng', benCoNghiaVuMacDinh: 'CHU_DAU_TU', batBuoc: true },
+  { ma: 'NGUOI_LAO_DONG', ten: 'Bảo hiểm đối với người lao động thi công trên công trường', benCoNghiaVuMacDinh: 'NHA_THAU', batBuoc: true },
+  { ma: 'BEN_THU_BA', ten: 'Bảo hiểm trách nhiệm dân sự đối với bên thứ ba', benCoNghiaVuMacDinh: 'NHA_THAU', batBuoc: true },
+  { ma: 'TNNN_TU_VAN', ten: 'Bảo hiểm trách nhiệm nghề nghiệp tư vấn', benCoNghiaVuMacDinh: 'TU_VAN', batBuoc: false },
+];
+const bhPolicy = (id, extra = {}) => ({ id, projectId: 'p1', hopDongId: 'c1', loai: 'CONG_TRINH', tenLoai: bhKinds[0].ten, benCoNghiaVu: 'CHU_DAU_TU', tenBenMua: 'Ban quản lý dự án giả lập', doanhNghiepBaoHiem: 'Bảo hiểm Giả lập Omega', soHopDong: 'BH-GL-001', soTienBaoHiem: '100000000000', hieuLucTu: '2026-01-01', hieuLucDen: '2026-12-20', trangThai: 'HIEU_LUC', trangThaiThucTe: 'HIEU_LUC', soNgayConLai: 23, lyDoDong: null, ghiChu: null, ...extra });
+const bhPolicies = [
+  bhPolicy('bh1'),
+  bhPolicy('bh2', { loai: 'NGUOI_LAO_DONG', tenLoai: bhKinds[1].ten, benCoNghiaVu: 'NHA_THAU', tenBenMua: 'Xây lắp 368 (giả lập)', soHopDong: 'BH-GL-002', soTienBaoHiem: null, hieuLucDen: '2026-11-22', trangThaiThucTe: 'HET_HAN', soNgayConLai: -5 }),
+];
+const bhCoverage = { ngay: '2026-11-27', trangThaiPhapLy: 'CHUA_DOI_CHIEU', ghiChu: 'Danh mục loại bảo hiểm và bên có nghĩa vụ mua là cấu hình tạm, chưa đối chiếu văn bản gốc (PL-12). Thiếu chỉ cảnh báo, không chặn.',
+  theoLoai: [{ ...bhKinds[0], soHopDongHieuLuc: 1, thieu: false }, { ...bhKinds[1], soHopDongHieuLuc: 0, thieu: true }, { ...bhKinds[2], soHopDongHieuLuc: 0, thieu: true }, { ...bhKinds[3], soHopDongHieuLuc: 0, thieu: false }],
+  canhBao: ['Chưa có hợp đồng "Bảo hiểm đối với người lao động thi công trên công trường" còn hiệu lực (theo danh mục, bên có nghĩa vụ mua: NHA_THAU).', 'Chưa có hợp đồng "Bảo hiểm trách nhiệm dân sự đối với bên thứ ba" còn hiệu lực (theo danh mục, bên có nghĩa vụ mua: NHA_THAU).'] };
+const tbInspection = (id, extra = {}) => ({ id, loaiKiemDinh: 'Kiểm định an toàn thiết bị nâng', soGiayChungNhan: 'KD-GL-0001', toChucKiemDinh: 'Trung tâm kiểm định giả lập', ngayKiemDinh: '2025-11-24', hanKiemDinh: '2026-11-23', ketQua: 'DAT', ghiChu: null, dangTinh: true, hetHan: true, soNgayConLai: -4, ...extra });
+const tbRow = (id, extra = {}) => ({ id, projectId: 'p1', ma: 'CT-01', ten: 'Cần trục bánh xích 50 tấn (giả lập)', loai: 'Thiết bị nâng', chuSoHuu: 'Xây lắp 368 (giả lập)', canKiemDinh: true, trangThai: 'DANG_DUNG', ghiChu: null, tinhTrang: 'KHONG_DU_DIEU_KIEN', duDieuKienSuDung: false, nhan: 'Không đủ điều kiện sử dụng', lyDo: ['Kiểm định Kiểm định an toàn thiết bị nâng hết hạn từ ngày 23/11/2026.'], kiemDinh: [tbInspection('kd1'), tbInspection('kd0', { soGiayChungNhan: 'KD-GL-0000', ngayKiemDinh: '2024-11-25', hanKiemDinh: '2025-11-24', dangTinh: false, soNgayConLai: -368 })], ...extra });
+const tbList = [
+  tbRow('tb1'),
+  tbRow('tb2', { ma: 'MB-02', ten: 'Máy bơm bê tông cần 36 m (giả lập)', loai: 'Thiết bị áp lực', tinhTrang: 'DU_DIEU_KIEN', duDieuKienSuDung: true, nhan: 'Còn hạn kiểm định', lyDo: [], kiemDinh: [tbInspection('kd2', { loaiKiemDinh: 'Kiểm định hệ thống thủy lực', hanKiemDinh: '2027-05-10', hetHan: false, soNgayConLai: 164 })] }),
+  tbRow('tb3', { ma: 'MX-03', ten: 'Máy xúc bánh xích 0,8 m³ (giả lập)', loai: 'Máy đào', chuSoHuu: 'Thầu phụ giả lập', canKiemDinh: false, tinhTrang: 'KHONG_CAN_KIEM_DINH', duDieuKienSuDung: true, nhan: 'Không thuộc diện kiểm định', lyDo: [], kiemDinh: [] }),
+];
+const bhWarranty = { id: 'w1', projectId: 'p1', hopDongId: 'c1', phamVi: 'Đường dẫn phía Bắc Km0–Km1+200 (giả lập)', batDau: '2025-11-01', ketThuc: '2026-11-15', trangThai: 'DANG_BAO_HANH', ghiChu: null, soNgayConLai: -12, hetHanChuaXacNhan: true, vanBanXacNhan: null, ngayXacNhan: null, lyDoHuy: null, nguoiLapId: 'u-khac', soYeuCauDangMo: 1, nguoiLap: 'Trần Thị Giả Lập', nguoiXacNhan: null,
+  yeuCauSuaChua: [
+    { id: 'yc1', so: 1, noiDung: 'Nứt lớp phủ mặt đường tại vị trí khe co giãn (giả lập)', viTri: 'Km0+850', ngayYeuCau: '2026-11-01', hanSua: '2026-11-20', trangThai: 'MO', quaHan: true, ngaySuaXong: null, ghiChuSua: null, lyDoHuy: null },
+    { id: 'yc0', so: 2, noiDung: 'Bong sơn lan can (giả lập)', viTri: 'Km0+300', ngayYeuCau: '2026-06-10', hanSua: '2026-06-30', trangThai: 'DA_SUA', quaHan: false, ngaySuaXong: '2026-06-25', ghiChuSua: 'Đã sơn lại', lyDoHuy: null },
+  ],
+  lichSu: [{ thaoTac: 'LAP', luc: '2025-11-01T02:00:00.000Z', nguoi: 'Trần Thị Giả Lập', ghiChu: null }, { thaoTac: 'YEU_CAU_SUA_CHUA', luc: '2026-11-01T03:00:00.000Z', nguoi: 'Nguyễn Văn Giả Lập', ghiChu: 'Yêu cầu số 1: Nứt lớp phủ mặt đường' }] };
+const bhWarranties = [bhWarranty, { ...bhWarranty, id: 'w2', phamVi: 'Cầu chính (giả lập)', batDau: '2026-09-01', ketThuc: '2028-09-01', soNgayConLai: 644, hetHanChuaXacNhan: false, soYeuCauDangMo: 0, yeuCauSuaChua: [] }];
+const bhCondition = { ngay: '2026-11-27', coBaoHanh: true, daXacNhanHet: false, duDieuKien: false, soChuaXacNhan: 2, soHetHanChuaXacNhan: 1, thongDiep: 'Đã hết thời hạn bảo hành nhưng chưa có xác nhận hoàn thành bảo hành (Đường dẫn phía Bắc Km0–Km1+200 (giả lập)). Hết hạn không tự coi là hoàn thành bảo hành.', kiemTraPhapLy: [{ ruleCode: 'PL-19-XAC-NHAN-BAO-HANH', outcome: 'CANH_BAO', message: '', rule: { legalStatus: 'GPT_DE_XUAT' } }] };
+const bhGuarantees = [{ id: 'bl-bh', contractId: 'c1', type: 'BAO_HANH', letterNumber: 'BL-BH-GL-01', amount: '5000000000', issueDate: '2025-11-01', expiryDate: '2027-01-31', trangThaiThucTe: 'HIEU_LUC', bank: { name: 'Ngân hàng giả lập' }, beneficiary: { name: 'Ban quản lý dự án giả lập' }, canhBao: [] }];
+
 // M7-2: trung tâm nhắc hạn — đủ các loại, có bảng đếm theo loại và thông báo mới (mọi tên, số đều là giả).
 const rm = (loai, id, moTa, hetHan, muc, duAnId = 'p1') => ({ loai, id, duAnId, moTa, hetHan, khoa: `${loai}:${id}`, muc });
 const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2,
@@ -467,6 +499,17 @@ async function mockApi(page) {
     if (url.pathname === '/api/du-an/p1/hop-dong') return json(contracts);
     if (url.pathname === '/api/du-an/p1/nhan-su') return json(people);
     if (url.pathname === '/api/du-an/p1/bao-cao/gia-tri') return json({ tongGiaTri368: '40000000000' });
+    // M7-3: bảo hiểm, thiết bị – kiểm định, bảo hành.
+    if (url.pathname === '/api/cau-hinh/nhac-han-tong-hop') return json({ loaiBaoHiem: bhKinds, nhacSuaChuaTruocNgay: 3, trangThaiPhapLy: 'CHUA_DOI_CHIEU' });
+    if (url.pathname === '/api/du-an/p1/bao-hiem') return json(bhPolicies);
+    if (url.pathname === '/api/du-an/p1/bao-hiem/tong-hop') return json(bhCoverage);
+    if (url.pathname === '/api/bao-hiem/bh2') return json({ ...bhPolicies[1], lichSu: [{ thaoTac: 'LAP', luc: '2025-11-23T02:00:00.000Z', nguoi: 'Trần Thị Giả Lập', ghiChu: null }] });
+    if (url.pathname === '/api/du-an/p1/thiet-bi') return json(tbList);
+    if (url.pathname === '/api/thiet-bi/tb1') return json({ ...tbList[0], lichSu: [{ thaoTac: 'LAP', luc: '2024-11-20T02:00:00.000Z', nguoi: 'Nguyễn Văn Giả Lập', ghiChu: null }, { thaoTac: 'KIEM_DINH', luc: '2025-11-24T02:00:00.000Z', nguoi: 'Nguyễn Văn Giả Lập', ghiChu: 'Kiểm định an toàn thiết bị nâng: đạt' }] });
+    if (url.pathname === '/api/du-an/p1/bao-hanh') return json(bhWarranties);
+    if (url.pathname === '/api/bao-hanh/w1') return json(bhWarranty);
+    if (url.pathname === '/api/hop-dong/c1/bao-hanh/dieu-kien-hoan-tra') return json(bhCondition);
+    if (url.pathname === '/api/bao-lanh' && url.searchParams.get('loai') === 'BAO_HANH') return json(bhGuarantees);
     if (url.pathname === '/api/doi-tac' || url.pathname === '/api/bao-lanh') return json([]);
     if (url.pathname === '/api/hop-dong/c1') return json(contractDetail);
     if (url.pathname === '/api/hop-dong/c1/boq') return json(boq);
@@ -800,6 +843,19 @@ const loggedIn = (hash) => async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();
     }),
+    // M7-3: bảo hiểm, thiết bị – kiểm định, bảo hành.
+    await shoot(browser, 'bao-hiem-may-tinh', desktop, loggedIn('du-an/p1/bao-hiem-bao-hanh')),
+    await shoot(browser, 'bao-hiem-dien-thoai', phone, loggedIn('du-an/p1/bao-hiem-bao-hanh')),
+    await shoot(browser, 'bao-hiem-chi-tiet-may-tinh', desktop, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hiem/bh2')),
+    await shoot(browser, 'bao-hiem-chi-tiet-dien-thoai', phone, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hiem/bh2')),
+    await shoot(browser, 'thiet-bi-may-tinh', desktop, loggedIn('du-an/p1/bao-hiem-bao-hanh/thiet-bi')),
+    await shoot(browser, 'thiet-bi-dien-thoai', phone, loggedIn('du-an/p1/bao-hiem-bao-hanh/thiet-bi')),
+    await shoot(browser, 'thiet-bi-chi-tiet-may-tinh', desktop, loggedIn('du-an/p1/bao-hiem-bao-hanh/thiet-bi/tb1')),
+    await shoot(browser, 'thiet-bi-chi-tiet-dien-thoai', phone, loggedIn('du-an/p1/bao-hiem-bao-hanh/thiet-bi/tb1')),
+    await shoot(browser, 'bao-hanh-may-tinh', desktop, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hanh')),
+    await shoot(browser, 'bao-hanh-dien-thoai', phone, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hanh')),
+    await shoot(browser, 'bao-hanh-chi-tiet-may-tinh', desktop, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hanh/w1')),
+    await shoot(browser, 'bao-hanh-chi-tiet-dien-thoai', phone, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hanh/w1')),
   ];
   await browser.close();
   if (results.some((o) => o > 0)) {

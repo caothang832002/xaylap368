@@ -20,6 +20,7 @@ import { PaymentProjectPage } from './pages/PaymentListPage';
 import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
+import { DeadlinesProjectPage } from './pages/DeadlinesPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
 import { useRoute } from './router';
@@ -110,6 +111,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'hien-truong-du-an' && <FieldworkProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'ho-so-du-an' && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'bao-lanh' && <GuaranteeBookPage />}
+      {route.page === 'bao-hiem-bao-hanh-du-an' && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'nhac-han' && <RemindersPage />}
     </AppShell>
   );

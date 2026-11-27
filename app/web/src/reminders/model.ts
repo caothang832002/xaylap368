@@ -51,8 +51,9 @@ export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderK
 export const KIND_ORDER = Object.keys(KIND_LABELS) as ReminderKind[];
 
 /**
- * Đường dẫn sang mục gốc của một dòng nhắc (để bấm từ trung tâm nhắc hạn sang đúng phiếu). Loại chưa có màn hình riêng (bảo hiểm,
- * kiểm định, bảo hành — việc M7-3) hoặc dòng thiếu mã dự án thì trả null.
+ * Đường dẫn sang mục gốc của một dòng nhắc (để bấm từ trung tâm nhắc hạn sang đúng phiếu). Dòng thiếu mã dự án thì trả null.
+ * M7-3: bảo hiểm và bảo hành mở đúng hợp đồng bảo hiểm, đợt bảo hành; kiểm định và yêu cầu sửa chữa bảo hành mở thẻ danh sách (mã
+ * của dòng nhắc là mã lần kiểm định, mã yêu cầu — không phải mã thiết bị, mã đợt bảo hành).
  */
 export function sourcePath(loai: ReminderKind, id: string, duAnId?: string): string | null {
   if (loai === 'BAO_LANH') return 'bao-lanh';
@@ -65,6 +66,10 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string): str
   if (loai === 'TON_TAI') return `du-an/${duAnId}/hien-truong/ton-tai/${id}`;
   if (loai === 'THANH_TOAN') return `du-an/${duAnId}/dong-tien/cong-no`;
   if (loai === 'HOA_DON') return `du-an/${duAnId}/dong-tien/hoa-don`;
+  if (loai === 'BAO_HIEM') return `du-an/${duAnId}/bao-hiem-bao-hanh/bao-hiem/${id}`;
+  if (loai === 'KIEM_DINH') return `du-an/${duAnId}/bao-hiem-bao-hanh/thiet-bi`;
+  if (loai === 'BAO_HANH') return `du-an/${duAnId}/bao-hiem-bao-hanh/bao-hanh/${id}`;
+  if (loai === 'SUA_CHUA_BAO_HANH') return `du-an/${duAnId}/bao-hiem-bao-hanh/bao-hanh`;
   return null;
 }
 

@@ -1,6 +1,7 @@
 // Định tuyến tối giản theo dấu # (không cần cấu hình máy chủ web, chạy được sau nginx).
 import { useEffect, useState } from 'react';
 import { isCashflowTab, type CashflowTab } from './cashflow/model';
+import { isDeadlineTab, type DeadlineTab } from './deadlines/model';
 import { isDossierTab, type DossierTab } from './dossier/model';
 import { isFieldworkTab, type FieldworkTab } from './fieldwork/model';
 import { isStockTab, type StockTab } from './stock/model';
@@ -26,6 +27,7 @@ export type Route =
   | { page: 'phieu-kho'; id: string }
   | { page: 'hien-truong-du-an'; id: string; tab: FieldworkTab; itemId: string | null }
   | { page: 'ho-so-du-an'; id: string; tab: DossierTab; itemId: string | null }
+  | { page: 'bao-hiem-bao-hanh-du-an'; id: string; tab: DeadlineTab; itemId: string | null }
   | { page: 'bao-lanh' }
   | { page: 'nhac-han' };
 
@@ -56,6 +58,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'hien-truong') return { page: 'hien-truong-du-an', id: parts[1], tab: isFieldworkTab(parts[3]) ? parts[3] : 'de-trinh', itemId: parts[4] ?? null };
   // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ theo dự án — thẻ rồi tới mục, lô, bản vẽ đang mở.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ho-so') return { page: 'ho-so-du-an', id: parts[1], tab: isDossierTab(parts[3]) ? parts[3] : 'hoan-thanh', itemId: parts[4] ?? null };
+  // M7-3: bảo hiểm, thiết bị – kiểm định, bảo hành theo dự án — thẻ rồi tới hợp đồng bảo hiểm, thiết bị, đợt bảo hành đang mở.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'bao-hiem-bao-hanh') return { page: 'bao-hiem-bao-hanh-du-an', id: parts[1], tab: isDeadlineTab(parts[3]) ? parts[3] : 'bao-hiem', itemId: parts[4] ?? null };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };

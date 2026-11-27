@@ -45,7 +45,7 @@ describe('M7-2: hàm thuần của trung tâm nhắc hạn', () => {
     expect(kindOption('BAO_HIEM', undefined)).toBe('Bảo hiểm');
   });
 
-  it('bấm từ dòng nhắc sang đúng mục gốc; loại chưa có màn hình riêng thì không có liên kết', () => {
+  it('bấm từ dòng nhắc sang đúng mục gốc (M7-3: cả bảo hiểm, kiểm định, bảo hành); dòng thiếu mã dự án thì không có liên kết', () => {
     expect(sourcePath('BAO_LANH', 'b1', 'p1')).toBe('bao-lanh');
     expect(sourcePath('NHAT_KY', 'n1')).toBe('nhat-ky/n1');
     expect(sourcePath('TON_TAI_NGHIEM_THU', 'bb1', 'p1')).toBe('nghiem-thu/bb1');
@@ -56,7 +56,11 @@ describe('M7-2: hàm thuần của trung tâm nhắc hạn', () => {
     expect(sourcePath('HOA_DON', 'o1', 'p1')).toBe('du-an/p1/dong-tien/hoa-don');
     expect(sourcePath('CHUNG_CHI', 'c1', 'p1')).toBe('du-an/p1');
     expect(sourcePath('DE_TRINH', 'dt1')).toBeNull();
-    for (const k of ['BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH'] as const) expect(sourcePath(k, 'x', 'p1')).toBeNull();
+    expect(sourcePath('BAO_HIEM', 'bh1', 'p1')).toBe('du-an/p1/bao-hiem-bao-hanh/bao-hiem/bh1');
+    expect(sourcePath('KIEM_DINH', 'kd1', 'p1')).toBe('du-an/p1/bao-hiem-bao-hanh/thiet-bi');
+    expect(sourcePath('BAO_HANH', 'w1', 'p1')).toBe('du-an/p1/bao-hiem-bao-hanh/bao-hanh/w1');
+    expect(sourcePath('SUA_CHUA_BAO_HANH', 'yc1', 'p1')).toBe('du-an/p1/bao-hiem-bao-hanh/bao-hanh');
+    for (const k of ['BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH'] as const) expect(sourcePath(k, 'x')).toBeNull();
   });
 });
 
@@ -76,7 +80,7 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     expect(equipment).toHaveTextContent('không đủ điều kiện sử dụng');
     expect(equipment).toHaveTextContent('quá hạn 4 ngày');
     await waitFor(() => expect(equipment).toHaveTextContent('DA-GL-01'));
-    expect(within(equipment).queryByRole('link')).toBeNull(); // chưa có màn hình riêng (M7-3)
+    expect(within(equipment).getByRole('link')).toHaveAttribute('href', '#/du-an/p1/bao-hiem-bao-hanh/thiet-bi'); // M7-3
     const insurance = row(/BH-GL-001/);
     expect(insurance).not.toHaveClass('ui-dong-loi');
     expect(insurance).toHaveTextContent('còn 9 ngày, mốc 15 ngày');

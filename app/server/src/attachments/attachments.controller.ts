@@ -109,6 +109,20 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'BAN_VE_SUA',
     projectOf: async (s, id) => (await s.drawingRevision.findFirst({ where: { id, status: 'NHAP' }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M7-3 (docs/46 mục M7): bản quét hợp đồng bảo hiểm (PL-12), giấy chứng nhận kiểm định của thiết bị (PL-11), văn bản xác nhận
+  // hoàn thành bảo hành và biên bản sửa chữa (PL-19).
+  InsurancePolicy: {
+    permission: 'BAO_HIEM_SUA',
+    projectOf: async (s, id) => (await s.insurancePolicy.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
+  Equipment: {
+    permission: 'THIET_BI_SUA',
+    projectOf: async (s, id) => (await s.equipment.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
+  Warranty: {
+    permission: ['BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN'],
+    projectOf: async (s, id) => (await s.warranty.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   // M2: ảnh, tệp của nhật ký thi công.
   SiteDiary: {
     permission: 'NHAT_KY_LAP',
