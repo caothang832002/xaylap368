@@ -1,6 +1,6 @@
 # Hàng đợi việc
 
-Người làm tự động đọc tệp này, làm **việc đầu tiên chưa xong** theo đúng thứ tự từ trên xuống. Cách làm: `docs/02-quy-trinh-tu-dong.md`.
+Người làm tự động đọc tệp này, làm **việc đầu tiên chưa xong thuộc làn của mình** theo đúng thứ tự từ trên xuống: luồng A làm việc không phải `DS-`, luồng B làm việc `DS-` (soạn đặc tả). Cách làm: `docs/02-quy-trinh-tu-dong.md`.
 
 Trạng thái: `CHO` (chưa làm) · `DANG-LAM` (ghi kèm thời điểm nhận, giờ Việt Nam) · `XONG` · `VUONG` (bị chặn, ghi lý do; bỏ qua làm việc sau).
 

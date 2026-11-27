@@ -2,6 +2,27 @@
 
 Dành cho phiên Claude chạy theo lịch. Không có người trực; không hỏi lại, tự quyết theo đặc tả và ghi lại quyết định.
 
+## Hai luồng chạy song song (từ 27/11)
+Có hai phiên chạy theo lịch, mỗi phiên một làn riêng để không giẫm chân nhau:
+
+- **Luồng A — lập trình** (chạy mỗi giờ, phút 57): chỉ nhận các việc có mã **không** bắt đầu bằng `DS-`. Bỏ qua hẳn các dòng `DS-` (kể cả khi chúng đang `DANG-LAM`).
+- **Luồng B — soạn đặc tả** (chạy mỗi giờ, phút 27): chỉ nhận các việc có mã bắt đầu bằng `DS-`. Bỏ qua hẳn các dòng khác.
+
+Mọi bước bên dưới hiểu là **trong làn của mình**: bước 2 và 3 chỉ xét việc `DANG-LAM` thuộc làn mình; bước 4 nhận việc `CHO` đầu tiên thuộc làn mình. Việc của làn kia đang `DANG-LAM` không phải lý do để dừng.
+
+Luồng B chỉ được:
+- tạo tệp đặc tả mới `docs/47`–`docs/59` theo đúng việc DS đang làm;
+- thêm dòng việc mới vào **cuối** bảng `docs/01-hang-doi-viec.md` và sửa dòng DS của mình;
+- thêm đề xuất mới vào bảng đề xuất của `docs/10-yeu-cau-phap-ly.md` (trạng thái pháp lý chỉ là `CHUA-DOI-CHIEU` hoặc `GPT-DE-XUAT`).
+
+Luồng B **không** sửa `app/`, `tests/`, `scripts/`, `deploy/`, `.github/`, `docs/60`, các đặc tả đã có (`docs/40`–`docs/46`) và các dòng việc không phải DS. Thấy đặc tả cũ cần sửa thì ghi vào phần "Điểm cần sửa ở đặc tả khác" trong đặc tả mới, và thêm một dòng việc riêng cho luồng A.
+
+Luồng B không cần chạy `npm ci` hay kiểm thử. Trước khi soạn, luồng B phải đọc mã và đặc tả liên quan đã có, để đặc tả mới dùng lại bảng, quyền, vai trò, module tiền, bộ quy tắc pháp lý, lớp AI và bộ thành phần giao diện đang có, không đặt ra cái trùng.
+
+Mỗi việc con luồng B thêm vào hàng đợi phải đủ nhỏ cho luồng A làm xong trong một lần (dữ liệu và API một việc, màn hình một việc). Mỗi việc ghi rõ cột Đặc tả (tệp và mục) và trạng thái `CHO`. Mỗi lần chạy luồng B làm tối đa 2 việc DS. Gộp thẳng vào `main` một commit cho mỗi việc, tiêu đề `Việc DS-<số>: <nội dung>`.
+
+**Khi đẩy lên `main` bị từ chối** (luồng kia vừa đẩy): `git pull --rebase origin main`. Nếu vướng xung đột ở `docs/01` thì lấy bản của `main` rồi áp lại đúng các dòng của mình. Sau đó đẩy lại. Không bao giờ đẩy đè (`--force`) lên `main`.
+
 ## Mỗi lần chạy
 1. Lấy `main` mới nhất. Đọc `CLAUDE.md`, tệp này, `docs/01-hang-doi-viec.md`.
 2. Nếu có việc `DANG-LAM` nhận chưa quá 90 phút: phiên khác đang làm. **Dừng ngay**, không làm gì, báo một dòng.
