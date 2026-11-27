@@ -189,9 +189,11 @@ export interface ChangeRuleInput {
   kind: ChangeKind;
   lines: readonly Pick<VariationLineDraft, 'boqLineKey' | 'partPriceType' | 'priceBasis'>[];
   sourceCount: number;
+  /** PL-30 (M11-3): hạn thông báo theo hợp đồng (null = hợp đồng chưa khai, không xét), ngày đã thông báo, ngày kiểm tra. */
+  notice?: { dueDate: Date | null; notifiedDate: Date | null; today: Date };
 }
 
-/** Kiểm tra khi trình duyệt và khi gửi. PL-26-LOAI-GIA (việc M11-4) và PL-30-HAN-THONG-BAO (việc M11-3) chưa xét ở đây. */
+/** Kiểm tra khi trình duyệt và khi gửi. PL-26-LOAI-GIA (việc M11-4) chưa xét ở đây. */
 export function checkChangeRules(rules: readonly LegalRuleRow[], ctx: RuleContext, input: ChangeRuleInput): RuleCheck[] {
   const checks: RuleCheck[] = [];
   if (input.kind === 'PHAT_SINH') {
@@ -208,5 +210,61 @@ export function checkChangeRules(rules: readonly LegalRuleRow[], ctx: RuleContex
     const rule = pickRule(rules, M11_RULE_CODES.extensionBasis, ctx);
     checks.push(checkResult(M11_RULE_CODES.extensionBasis, rule, input.sourceCount === 0, input.sourceCount === 0 ? 'Đề nghị gia hạn chưa gắn căn cứ nào (lệnh dừng, sự việc nhật ký, phiếu hỏi đáp…).' : `Đề nghị gia hạn có ${input.sourceCount} căn cứ.`, { soCanCu: input.sourceCount }));
   }
+  // PL-30 (docs/47 mục 4.6): hạn thông báo lấy theo HỢP ĐỒNG (không lấy số ngày từ quy định khi chưa đối chiếu). Quá hạn chỉ cảnh báo.
+  if (input.notice?.dueDate) {
+    const { dueDate, notifiedDate, today } = input.notice;
+    const late = notifiedDate ? notifiedDate > dueDate : today > dueDate;
+    const due = dueDate.toISOString().slice(0, 10).split('-').reverse().join('/');
+    const message = notifiedDate ? (late ? `Đã thông báo cho bên giao thầu sau hạn thông báo ${due}.` : `Đã thông báo cho bên giao thầu trong hạn ${due}.`) : late ? `Quá hạn thông báo ${due} mà chưa ghi đã thông báo cho bên giao thầu.` : `Chưa ghi đã thông báo cho bên giao thầu; hạn thông báo ${due}.`;
+    checks.push(checkResult(M11_RULE_CODES.noticeDue, pickRule(rules, M11_RULE_CODES.noticeDue, ctx), late, message, { hanThongBao: dueDate.toISOString().slice(0, 10) }));
+  }
   return checks;
 }
+
+// ---------------------------------------------------------------------------
+// M11-3 (docs/47 mục 4.6, 4.7; PL-27, PL-30): mốc hợp đồng, gia hạn, hạn thông báo — hàm thuần, ngày tính theo ngày (không giờ).
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+
+function dayOf(date: Date): number {
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+export function addDays(date: Date, days: number): Date {
+  return new Date(dayOf(date) + days * DAY_MS);
+}
+
+/** Số ngày từ `from` đến `to` (âm nếu `to` trước `from`). */
+export function dayDiff(from: Date, to: Date): number {
+  return Math.round((dayOf(to) - dayOf(from)) / DAY_MS);
+}
+
+export const EXTENSION_EFFECTIVE_STATUSES: readonly ChangeStatus[] = ['CHAP_THUAN', 'CHAP_THUAN_MOT_PHAN', 'DA_VAO_PHU_LUC'];
+
+/**
+ * PL-27 (docs/47 mục 4.7): ngày hiện hành của một mốc tại ngày `at` = ngày gốc + tổng số ngày CHẤP THUẬN của các lần gia hạn có
+ * ngày quyết định ≤ `at`. Truy được tại bất kỳ ngày nào (như trần thanh toán). Số ngày âm = rút ngắn.
+ */
+export function milestoneDateAt(baseDate: Date, extensions: readonly { decisionDate: Date; days: number }[], at: Date): { date: Date; extendedDays: number } {
+  const extendedDays = extensions.filter((e) => dayOf(e.decisionDate) <= dayOf(at)).reduce((sum, e) => sum + e.days, 0);
+  return { date: addDays(baseDate, extendedDays), extendedDays };
+}
+
+/** Số ngày chậm của mốc = ngày thực tế đạt (chưa đạt thì ngày `at`) − ngày hiện hành, nếu dương. Chỉ để hiện, không tính phạt (PL-32 ngoài phạm vi). */
+export function milestoneDelayDays(currentDate: Date, actualDate: Date | null, at: Date): number {
+  return Math.max(0, dayDiff(currentDate, actualDate ?? at));
+}
+
+/** Số ngày dừng của một lệnh dừng thi công: ngày cho thi công lại − ngày dừng; đang dừng thì tính đến ngày `at`. Chỉ để tham khảo. */
+export function stopOrderDays(issuedAt: Date, resumedAt: Date | null, at: Date): number {
+  return Math.max(0, dayDiff(issuedAt, resumedAt ?? at));
+}
+
+/** PL-30 (docs/47 mục 4.6): hạn thông báo = ngày xảy ra sự việc + số ngày theo hợp đồng; hợp đồng chưa khai thì không tính hạn. */
+export function noticeDueDate(eventDate: Date, noticeDays: number | null): Date | null {
+  return noticeDays === null ? null : addDays(eventDate, noticeDays);
+}
+
+/** Trạng thái còn phải thông báo, còn nhắc hạn thông báo. */
+export const NOTICE_OPEN_STATUSES: readonly ChangeStatus[] = ['NHAP', 'CHO_DUYET', 'DA_DUYET', 'DA_GUI'];

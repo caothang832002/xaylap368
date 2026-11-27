@@ -170,6 +170,14 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
     case 'StockEntry':
     case 'Warehouse':
       return { id: KHONG_KHOP };
+    // M11 (docs/47): thay đổi hợp đồng, mốc hợp đồng là việc nội bộ của 368 — không mở cho tài khoản ngoài ở lớp lọc dòng.
+    case 'ContractChange':
+    case 'ContractChangeSource':
+    case 'ContractChangeLine':
+    case 'ContractChangeApproval':
+    case 'ContractChangeTimeLine':
+    case 'ContractMilestone':
+      return { id: KHONG_KHOP };
     default:
       return null;
   }

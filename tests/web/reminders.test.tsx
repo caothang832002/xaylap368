@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe('M7-2: hàm thuần của trung tâm nhắc hạn', () => {
   it('tên loại đủ 13 loại; tham số lọc; câu còn lại; tên loại kèm số đếm của máy chủ', () => {
-    expect(Object.keys(KIND_LABELS)).toHaveLength(13);
+    expect(Object.keys(KIND_LABELS)).toHaveLength(15); // M11-3: thêm thay đổi hợp đồng, mốc hợp đồng
     expect(kindLabel('KIEM_DINH')).toBe('Kiểm định thiết bị');
     expect(kindLabel('LOAI_MOI')).toBe('LOAI_MOI'); // loại máy chủ thêm sau vẫn hiện được
     expect(boardQuery({ loai: '', duAnId: '' })).toBe('');

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { ensureDefaultMilestone } from '../changes/milestone-queries.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
@@ -180,6 +181,8 @@ export class ContractsController {
         },
         include: { parts: true },
       });
+      // M11-3 (docs/47 mục 3): hợp đồng có thời hạn thực hiện thì tạo sẵn mốc hoàn thành = ngày hiệu lực + số ngày (sửa được).
+      await ensureDefaultMilestone(tx, contract, me.userId);
       // Phiên bản gốc ở trạng thái NHAP để nhập BOQ; đưa vào hiệu lực theo luồng phiên bản (việc 5).
       const original = await tx.contractVersion.create({
         data: {

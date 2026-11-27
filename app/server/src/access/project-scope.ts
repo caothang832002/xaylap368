@@ -104,6 +104,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ContractChangeSource: 'projectId',
   ContractChangeLine: 'projectId',
   ContractChangeApproval: 'projectId',
+  ContractMilestone: 'projectId',
+  ContractChangeTimeLine: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

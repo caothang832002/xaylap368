@@ -8,6 +8,7 @@ import { Injectable } from '@nestjs/common';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import { inProjectSet, projectsWith, type UserContext } from '../access/user-context.js';
 import { cashflowConfig, contractDebt } from '../cashflow/debt-queries.js';
+import { changeReminders } from '../changes/changes-reminders.js';
 import { reminderKey } from '../deadlines/deadlines-calc.js';
 import { deadlineReminders } from '../deadlines/deadlines-queries.js';
 import { confirmationDueDate, DEFAULT_DIARY_CONFIRM_DAYS, DIARY_CONFIRM_SETTING_KEY } from '../diary/diary-progress.js';
@@ -30,7 +31,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -60,7 +61,9 @@ export class ReminderCenterService {
     const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null } }, orderBy: { certExpiry: 'asc' } });
     const confirmDays = await diaryConfirmDays(this.prisma);
     const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
-    const all: { loai: ReminderKind; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+    const all: { loai: ReminderKind; id: string; khoaId?: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+      // M11-3 (docs/47 mục 4.6, 4.7): hạn thông báo và chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt.
+      ...(await changeReminders(this.prisma, me, at, thresholds)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),
@@ -96,7 +99,7 @@ export class ReminderCenterService {
       .filter((i): i is typeof i & { muc: NonNullable<ReminderLevel> } => i.muc !== null)
       .filter((i) => (!duAnId || i.duAnId === duAnId) && (kinds.length === 0 || kinds.includes(i.loai)))
       // Mỗi mục chỉ ra một dòng ở một thời điểm; `khoa` giống nhau khi cùng mục, cùng mốc (TC: không nhắc trùng trong cùng mốc).
-      .map((i) => ({ ...i, khoa: reminderKey(i.loai, i.id, i.muc) }));
+      .map(({ khoaId, ...i }) => ({ ...i, khoa: reminderKey(i.loai, khoaId ?? i.id, i.muc) }));
     items.sort((a, b) => a.hetHan.getTime() - b.hetHan.getTime());
     const theoLoai: Partial<Record<ReminderKind, { quaHan: number; sapDenHan: number }>> = {};
     for (const i of items) {

@@ -121,6 +121,7 @@ describe.skipIf(!hasDatabase)('M11-1: thay đổi hợp đồng (PostgreSQL)', (
   let lineA: string;
   let subLine: string;
   let rfiId: string;
+  let milestoneId: string;
 
   const base = { tieuDe: 'Bổ sung bê tông thân trụ T2', nguonGoc: 'THAY_DOI_THIET_KE', ngaySuViec: '2026-10-05' };
   const create = async (user: TestUser, hopDongId: string, body: Record<string, unknown>) => {
@@ -167,6 +168,8 @@ describe.skipIf(!hasDatabase)('M11-1: thay đổi hợp đồng (PostgreSQL)', (
     subContractId = sub.id;
     subLine = await add(sub.versions[0].id, { phanId: sub.parts[0].id, noiDung: 'Bê tông thân trụ (giao thầu)', donVi: 'm3', khoiLuong: '200', donGia: '2100000', dongChaLineKey: lineA });
     await activateViaApi(t.app, editor, director, sub.versions[0].id, { ngayHieuLuc: '2026-08-15' });
+    // M11-3: dòng gia hạn ghi theo mốc hợp đồng.
+    milestoneId = (await api(t.app, editor).post(`/hop-dong/${contractId}/moc`, { ma: 'HT', ten: 'Hoàn thành hợp đồng', loai: 'HOAN_THANH', ngayGoc: '2027-06-30' }).expect(201)).body.id as string;
     rfiId = (await t.prisma.rfi.create({ data: { projectId, seq: 1, number: 'HD-0001', subject: 'Cao độ đáy bệ trụ T2 (giả lập)', assigneeName: 'Tư vấn thiết kế giả lập', dueDate: new Date('2026-10-20T00:00:00.000Z'), scheduleImpact: true } })).id;
   });
 
@@ -247,7 +250,7 @@ describe.skipIf(!hasDatabase)('M11-1: thay đổi hợp đồng (PostgreSQL)', (
     expect(done.capDuyet.map((c: { daDuyet: boolean }) => c.daDuyet)).toEqual([true, true]);
 
     const extension = async (soNgayDeNghi: number, canCu: object[] = []) => {
-      const res = await api(t.app, editor).post(`/hop-dong/${contractId}/thay-doi`, { loai: 'GIA_HAN', tieuDe: `Gia hạn ${soNgayDeNghi} ngày`, nguonGoc: 'DIEU_KIEN_HIEN_TRUONG', ngaySuViec: '2026-10-05', soNgayDeNghi, canCu }).expect(201);
+      const res = await api(t.app, editor).post(`/hop-dong/${contractId}/thay-doi`, { loai: 'GIA_HAN', tieuDe: `Gia hạn ${soNgayDeNghi} ngày`, nguonGoc: 'DIEU_KIEN_HIEN_TRUONG', ngaySuViec: '2026-10-05', giaHan: [{ mocId: milestoneId, soNgay: soNgayDeNghi }], canCu }).expect(201);
       return (await post(editor, res.body.id, 'trinh-duyet')) as { id: string; so: string; soNgayDeNghi: number; capDuyet: { vaiTro: string }[]; canhBao: string[]; kiemTraPhapLy: { maQuyTac: string; ketQua: string }[] };
     };
     const d30 = await extension(30, [{ loai: 'RFI', banGhiId: rfiId }]);
