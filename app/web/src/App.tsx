@@ -12,6 +12,7 @@ import { AppShell } from './layout/AppShell';
 import { DiaryDetailPage } from './pages/DiaryDetailPage';
 import { DiaryCorrectionPage, DiaryEditPage } from './pages/DiaryEditPage';
 import { DiaryProjectPage } from './pages/DiaryProjectPage';
+import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
 import { PaymentProjectPage } from './pages/PaymentListPage';
@@ -105,6 +106,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'dong-tien-du-an' && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
       {route.page === 'kho-du-an' && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'phieu-kho' && <StockVoucherPage id={route.id} />}
+      {route.page === 'hien-truong-du-an' && <FieldworkProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'bao-lanh' && <GuaranteeBookPage />}
       {route.page === 'nhac-han' && <RemindersPage />}
     </AppShell>

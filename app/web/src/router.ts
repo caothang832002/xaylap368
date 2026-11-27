@@ -1,6 +1,7 @@
 // Định tuyến tối giản theo dấu # (không cần cấu hình máy chủ web, chạy được sau nginx).
 import { useEffect, useState } from 'react';
 import { isCashflowTab, type CashflowTab } from './cashflow/model';
+import { isFieldworkTab, type FieldworkTab } from './fieldwork/model';
 import { isStockTab, type StockTab } from './stock/model';
 
 export type Route =
@@ -22,6 +23,7 @@ export type Route =
   | { page: 'dong-tien-du-an'; id: string; tab: CashflowTab; contractId: string | null }
   | { page: 'kho-du-an'; id: string; tab: StockTab; itemId: string | null }
   | { page: 'phieu-kho'; id: string }
+  | { page: 'hien-truong-du-an'; id: string; tab: FieldworkTab; itemId: string | null }
   | { page: 'bao-lanh' }
   | { page: 'nhac-han' };
 
@@ -48,6 +50,8 @@ export function parseRoute(hash: string): Route {
   // đang mở (kho, đề xuất, hợp đồng, đơn mua, hóa đơn); một phiếu kho có trang riêng.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'kho') return { page: 'kho-du-an', id: parts[1], tab: isStockTab(parts[3]) ? parts[3] : 'ton-kho', itemId: parts[4] ?? null };
   if (parts[0] === 'phieu-kho' && parts[1]) return { page: 'phieu-kho', id: parts[1] };
+  // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường theo dự án — thẻ rồi tới phiếu đang mở.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'hien-truong') return { page: 'hien-truong-du-an', id: parts[1], tab: isFieldworkTab(parts[3]) ? parts[3] : 'de-trinh', itemId: parts[4] ?? null };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
