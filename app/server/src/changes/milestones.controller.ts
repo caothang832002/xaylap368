@@ -49,6 +49,14 @@ export class MilestonesController {
     return { ngay: at, soNgayThongBao: contract.noticeDays, thanhToanTruocPhuLuc: contract.payBeforeAmendment, moc: await milestoneRows(scoped, { contractId: contract.id }, at) };
   }
 
+  /** M11-6: một mốc theo mã (trung tâm nhắc hạn bấm từ dòng nhắc loại MOC_HOP_DONG sang đúng thẻ Mốc của hợp đồng). Dự án khác: không tìm thấy. */
+  @Get('moc/:id')
+  async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const row = await this.milestoneOr404(scoped, id);
+    return (await milestoneRows(scoped, { contractId: row.contractId }, today())).find((m) => m.id === id);
+  }
+
   @Post('hop-dong/:contractId/moc')
   async create(@CurrentUser() me: UserContext, @Param('contractId') contractId: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);

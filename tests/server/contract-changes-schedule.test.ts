@@ -154,6 +154,10 @@ describe.skipIf(!hasDatabase)('M11-3: mốc hợp đồng, gia hạn, hạn thô
     expect(await post(editor, `/moc/${mid.id}/thuc-te`, { ngay: '2026-10-05' })).toMatchObject({ daDat: true, ngayThucTe: '2026-10-05T00:00:00.000Z', soNgayCham: 4 });
     expect((await milestones())[0]).toMatchObject({ ma: 'M1', soNgayCham: 4 }); // đã đạt: không tăng theo ngày
     expect((await api(t.app, editor).put(`/moc/${mid.id}`, { ma: 'M1', ten: 'Xong mố M1 (sửa)', loai: 'TRUNG_GIAN', ngayGoc: '2026-10-03', thuTu: 1 }).expect(200)).body).toMatchObject({ ten: 'Xong mố M1 (sửa)', soNgayCham: 2 });
+    // M11-6: tra một mốc theo mã (trung tâm nhắc hạn bấm sang thẻ Mốc của đúng hợp đồng); người của dự án khác không thấy.
+    expect(await get(chief, `/moc/${mid.id}`)).toMatchObject({ id: mid.id, hopDongId: contractId, ma: 'M1', ten: 'Xong mố M1 (sửa)', soNgayCham: 2 });
+    await api(t.app, outsider).get(`/moc/${mid.id}`).expect(404);
+    await api(t.app, chief).get('/moc/khong-phai-ma').expect(404);
   });
 
   it('M11 bài 9: sự kiện căn cứ gợi ý — lệnh dừng đã cho thi công lại tính đúng số ngày dừng, lệnh đang dừng tính đến hôm nay; đầu mối chưa gắn vào thay đổi', async () => {

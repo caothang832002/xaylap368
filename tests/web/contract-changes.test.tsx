@@ -596,9 +596,9 @@ describe('M11-5: chi tiết thay đổi (docs/47 mục 6.2)', () => {
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Ghi đã thông báo' })).toBeNull());
   });
 
-  it('PL-27, PL-26: dòng gia hạn theo mốc và dòng điều chỉnh giá chỉ HIỂN THỊ (không có ô nhập); ô số liệu của gia hạn là số ngày; ghi chú PL-26 ghi CHUA-DOI-CHIEU', async () => {
+  it('PL-27, PL-26: thay đổi đã trình duyệt — dòng gia hạn theo mốc và dòng điều chỉnh giá chỉ HIỂN THỊ (không có ô nhập; nhập khi còn nháp: M11-6); ô số liệu của gia hạn là số ngày; ghi chú PL-26 ghi CHUA-DOI-CHIEU', async () => {
     const extension = detail({
-      id: 'td3', so: 'GH-003', loai: 'GIA_HAN', tieuDe: 'Gia hạn do mưa lũ', giaTriDeNghi: '0', soNgayDeNghi: 20, dong: [],
+      id: 'td3', so: 'GH-003', loai: 'GIA_HAN', trangThai: 'CHO_DUYET', tieuDe: 'Gia hạn do mưa lũ', giaTriDeNghi: '0', soNgayDeNghi: 20, dong: [],
       giaHan: [{ id: 'g1', mocId: 'm1', maMoc: 'HT', tenMoc: 'Hoàn thành toàn bộ công trình', soNgay: 20, soNgayChapThuan: null }],
       canhBao: ['Gia hạn chưa gắn căn cứ nào. [PL-27-CAN-CU-GIA-HAN]'],
     });
@@ -610,14 +610,14 @@ describe('M11-5: chi tiết thay đổi (docs/47 mục 6.2)', () => {
     expect(kpi('Số ngày chấp thuận')).toHaveTextContent('Chưa có quyết định');
     expect(screen.queryByText('Giá trị đề nghị', { selector: '.ui-so-lieu-nhan' })).toBeNull();
     expect(screen.getByText('Cảnh báo pháp lý PL-27-CAN-CU-GIA-HAN (CHUA-DOI-CHIEU):')).toBeInTheDocument();
-    // Còn nháp và người xem có quyền lập, nhưng thẻ Dòng của gia hạn không có form nhập, không có nút thêm dòng.
+    // Đã trình duyệt: thẻ Dòng của gia hạn không có form nhập, không có nút thêm dòng (số đề nghị đã chụp).
     expect(screen.queryByRole('form', { name: /Sửa dòng/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Thêm|Lưu dòng/ })).toBeNull();
     expect(document.querySelectorAll('.ui-bang input, .ui-bang select')).toHaveLength(0);
     view.unmount();
 
     const price = detail({
-      id: 'td5', so: 'DCG-004', loai: 'DIEU_CHINH_GIA', tieuDe: 'Bù giá thép', giaTriDeNghi: '-40000000', dong: [],
+      id: 'td5', so: 'DCG-004', loai: 'DIEU_CHINH_GIA', trangThai: 'CHO_DUYET', tieuDe: 'Bù giá thép', giaTriDeNghi: '-40000000', dong: [],
       dieuChinhGia: [
         { id: 'p1', cach: 'DON_GIA', maPhan: 'P1', loaiGia: 'DON_GIA_DIEU_CHINH', dongBoqKey: 'k1', dienGiai: 'Bê tông thân trụ', tuNgay: '2026-10-01T00:00:00.000Z', denNgay: '2026-12-31T00:00:00.000Z', kyThanhToanId: null, donGiaHopDong: '2500000', donGia: '2650000', donGiaChapThuan: null, soTien: null, soTienChapThuan: null },
         { id: 'p2', cach: 'SO_TIEN', maPhan: null, loaiGia: null, dongBoqKey: null, dienGiai: 'Bù giá thép quý III', tuNgay: null, denNgay: null, kyThanhToanId: null, donGiaHopDong: null, donGia: null, donGiaChapThuan: null, soTien: '-40000000', soTienChapThuan: null },
@@ -678,7 +678,7 @@ describe('M11-5: thẻ "Thay đổi" trong chi tiết hợp đồng (docs/47 m�
     const labels = tabs.getAllByRole('link').map((a) => a.textContent);
     expect(labels.slice(labels.indexOf('Phiên bản, phụ lục'), labels.indexOf('Phiên bản, phụ lục') + 2)).toEqual(['Phiên bản, phụ lục', 'Thay đổi']);
     expect(tabs.getByRole('link', { name: 'Thay đổi' })).toHaveAttribute('aria-current', 'page');
-    expect(labels).not.toContain('Mốc'); // thẻ Mốc thuộc việc M11-6
+    expect(labels[labels.indexOf('Thay đổi') + 1]).toBe('Mốc'); // M11-6: thẻ Mốc ngay sau thẻ Thay đổi
     const table = await screen.findByRole('table', { name: 'Thay đổi của hợp đồng' });
     expect(calls.some((c) => c.url === '/api/du-an/p1/thay-doi?hopDongId=c1')).toBe(true);
     expect(within(table).getByRole('link', { name: 'PS-002' })).toHaveAttribute('href', '#/thay-doi/td2');

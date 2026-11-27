@@ -6,7 +6,8 @@
 // - PL-25, PL-26, PL-27, PL-30: các quy tắc đều CHUA-DOI-CHIEU (docs/10, Issue #35) — cảnh báo hiện bằng Notice, ghi rõ CHUA-DOI-CHIEU,
 //   không chặn và không khẳng định căn cứ pháp lý. TC-PL-018: thay đổi chưa được chấp thuận thì chưa đưa vào kỳ thanh toán.
 // - Đơn giá, thành tiền của hợp đồng giao thầu bị máy chủ che với người không được xem: hiện "(không có quyền xem)".
-// - Dòng gia hạn và dòng điều chỉnh giá ở đây chỉ HIỂN THỊ; phần nhập của chúng thuộc việc M11-6.
+// M11-6 (docs/47 mục 6.2, 4.5, 4.7): khi còn nháp, nhập được dòng gia hạn theo mốc hợp đồng (số ngày do người lập ghi — PL-27) và dòng
+// điều chỉnh giá theo hai cách đơn giá, số tiền (PL-26: không có công thức theo chỉ số giá); gửi nguyên số người dùng nhập.
 // M11-5b (docs/47 mục 6.2): bảng sự kiện căn cứ gợi ý đầy đủ ở thẻ Dòng (chỉ tham khảo — PL-27: không đề xuất số ngày); công việc mới
 // chọn được hạng mục WBS; căn cứ chọn thêm được bản vẽ, đề trình, tồn tại; duyệt có ô ý kiến, trả lại và hủy ghi lý do trong hộp
 // thoại (thay window.prompt); hợp đồng giao thầu, cấp duyệt cuối: chấp thuận một phần cho cả gia hạn và điều chỉnh giá.
@@ -16,9 +17,9 @@ import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, CheckInput, Collapsible, DateInput, Dialog, EmptyState, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type ButtonVariant } from '../components/ui';
 import {
-  approvePayload, approvedLinesPayload, availableActions, basisEventRows, basisOptions, canPartialApprove, CHANGE_TABS, extraBasisOptions, filterBasisOptions, emptyLine, HIDDEN_TEXT, HISTORY_LABELS, initialDecision, KIND_LABELS, ORIGIN_LABELS, PRICE_BASIS_LABELS, PRICE_MODE_LABELS, sourceKey, splitWarning, STATUS_LABELS,
-  STATUS_TONE, toDecisionPayload, toHeaderPayload, toLineDrafts, toLinesPayload, todayInput,
-  type BasisEvents, type BoqOption, type DrawingOption, type NumberedOption, type ChangeAction, type ChangeDetail, type DecisionForm, type LineDraft, type OpenLeads, type PriceBasis,
+  approvePayload, approvedLinesPayload, availableActions, basisEventRows, basisOptions, canPartialApprove, CHANGE_TABS, extraBasisOptions, filterBasisOptions, emptyLine, emptyPriceDraft, HIDDEN_TEXT, HISTORY_LABELS, initialDecision, KIND_LABELS, ORIGIN_LABELS, PRICE_BASIS_LABELS, PRICE_MODE_LABELS, sourceKey, splitWarning, STATUS_LABELS,
+  STATUS_TONE, toDecisionPayload, toHeaderPayload, toLineDrafts, toLinesPayload, toPriceDrafts, toPriceLinesPayload, toTimeDrafts, toTimeLinesPayload, todayInput,
+  type BasisEvents, type BoqOption, type DrawingOption, type NumberedOption, type ChangeAction, type ChangeDetail, type DecisionForm, type LineDraft, type MilestoneBoard, type OpenLeads, type PriceBasis, type PriceDraft, type TimeDraft,
 } from '../changes/model';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatMoney, formatQuantity, label } from '../format';
@@ -506,8 +507,8 @@ function BasisEventsCard({ c }: { c: ChangeDetail }) {
 }
 
 function LinesBody({ c, editable, contract, reload }: { c: ChangeDetail; editable: boolean; contract: ContractInfo | null; reload: () => void }) {
-  if (c.loai === 'GIA_HAN') return <TimeLines c={c} />;
-  if (c.loai === 'DIEU_CHINH_GIA') return <PriceLines c={c} />;
+  if (c.loai === 'GIA_HAN') return <TimeLines c={c} editable={editable} reload={reload} />;
+  if (c.loai === 'DIEU_CHINH_GIA') return <PriceLines c={c} editable={editable} reload={reload} />;
   const hidden = c.daCheDonGia === true;
   return (
     <>
@@ -695,9 +696,18 @@ function LinesEditor({ c, contract, reload }: { c: ChangeDetail; contract: Contr
   );
 }
 
-/** Dòng gia hạn theo mốc hợp đồng — chỉ hiển thị (PL-27, CHUA-DOI-CHIEU). */
-function TimeLines({ c }: { c: ChangeDetail }) {
-  if (c.giaHan.length === 0) return <EmptyState title="Thay đổi chưa có dòng gia hạn theo mốc hợp đồng." hint="Màn hình này mới hiển thị dòng gia hạn; phần nhập số ngày theo mốc chưa có ở đây." />;
+const headerOf = (c: ChangeDetail) => toHeaderPayload({ tieuDe: c.tieuDe, moTa: c.moTa ?? '', nguonGoc: c.nguonGoc, ngaySuViec: c.ngaySuViec.slice(0, 10) }, c.canCu.map(sourceKey));
+
+/** Dòng gia hạn theo mốc hợp đồng (PL-27, CHUA-DOI-CHIEU); còn nháp thì nhập được ở khung bên dưới. */
+function TimeLines({ c, editable, reload }: { c: ChangeDetail; editable: boolean; reload: () => void }) {
+  if (c.giaHan.length === 0) {
+    return (
+      <>
+        <EmptyState title="Thay đổi chưa có dòng gia hạn theo mốc hợp đồng." hint={editable ? 'Chọn mốc và ghi số ngày ở khung bên dưới.' : 'Người lập ghi số ngày theo mốc khi thay đổi còn nháp.'} />
+        {editable && <TimeLinesEditor c={c} reload={reload} />}
+      </>
+    );
+  }
   return (
     <>
       <Table aria-label="Dòng gia hạn theo mốc">
@@ -732,19 +742,70 @@ function TimeLines({ c }: { c: ChangeDetail }) {
         </tbody>
       </Table>
       <p className="ui-chu-phu ui-chu-nho">Số ngày âm là rút ngắn. Gia hạn đã chấp thuận có hiệu lực về ngày của mốc từ ngày quyết định, không cần chờ phụ lục. Phần mềm không tính tiền phạt chậm tiến độ.</p>
+      {editable && <TimeLinesEditor c={c} reload={reload} />}
     </>
   );
 }
 
-/** Dòng điều chỉnh giá — chỉ hiển thị (PL-26, CHUA-DOI-CHIEU). Không có công thức điều chỉnh theo chỉ số giá. */
-function PriceLines({ c }: { c: ChangeDetail }) {
+/** M11-6: nhập dòng gia hạn theo mốc. PL-27 (CHUA-DOI-CHIEU): số ngày do người lập ghi; phần mềm không đề xuất, không lấy từ tổng ngày dừng. */
+function TimeLinesEditor({ c, reload }: { c: ChangeDetail; reload: () => void }) {
+  const board = useLoad(() => api.get<MilestoneBoard>(`/hop-dong/${c.hopDongId}/moc`), [c.hopDongId]);
+  const [drafts, setDrafts] = useState<TimeDraft[]>(() => toTimeDrafts(c.giaHan));
+  useRefill(c, () => setDrafts(toTimeDrafts(c.giaHan)));
+  const setDraft = (i: number, change: Partial<TimeDraft>) => setDrafts((old) => old.map((d, j) => (j === i ? { ...d, ...change } : d)));
+  const milestones = board.data?.moc ?? [];
+  return (
+    <Card title="Sửa dòng gia hạn">
+      <form onSubmit={(e) => e.preventDefault()} aria-label="Sửa dòng gia hạn">
+        {board.data && milestones.length === 0 && (
+          <Notice passive tone="cho">
+            Hợp đồng chưa có mốc nào. Thêm mốc ở <a href={href(`hop-dong/${c.hopDongId}/moc`)}>thẻ Mốc của hợp đồng</a> rồi quay lại ghi số ngày gia hạn.
+          </Notice>
+        )}
+        <div className="ui-dong-lap">
+          {drafts.map((d, i) => {
+            const chosen = milestones.find((m) => m.id === d.mocId);
+            return (
+              <div key={i} className="ui-luoi-o">
+                <SelectInput label={`Mốc hợp đồng ${i + 1}`} required value={d.mocId} onChange={(e) => setDraft(i, { mocId: e.target.value })} hint={chosen ? `Ngày hiện hành ${formatDate(chosen.ngayHienHanh)}, đã gia hạn ${chosen.soNgayDaGiaHan} ngày` : undefined}>
+                  <option value="">{board.loading ? 'Đang tải mốc…' : 'Chọn mốc'}</option>
+                  {milestones.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.ma} — {m.ten}
+                    </option>
+                  ))}
+                </SelectInput>
+                <TextInput label={`Số ngày gia hạn ${i + 1}`} required inputMode="numeric" value={d.soNgay} onChange={(e) => setDraft(i, { soNgay: e.target.value.replace(/[^\d-]/g, '') })} hint="Số nguyên khác 0; ghi số âm nếu rút ngắn." />
+                <Button variant="phu" onClick={() => setDrafts((old) => old.filter((_, j) => j !== i))}>
+                  Bỏ dòng gia hạn {i + 1}
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="ui-thanh">
+          <Button variant="phu" onClick={() => setDrafts((old) => [...old, { mocId: '', soNgay: '' }])}>
+            Thêm dòng gia hạn
+          </Button>
+          <ActionButton action={async () => api.put(`/thay-doi/${c.id}`, { ...headerOf(c), giaHan: toTimeLinesPayload(drafts) })} onDone={reload}>
+            Lưu dòng gia hạn
+          </ActionButton>
+        </div>
+        <p className="ui-chu-phu ui-chu-nho">Số ngày đề nghị của thay đổi là tổng các dòng, do máy chủ cộng. Phần mềm không đề xuất số ngày (PL-27, CHUA-DOI-CHIEU).</p>
+      </form>
+    </Card>
+  );
+}
+
+/** Dòng điều chỉnh giá (PL-26, CHUA-DOI-CHIEU); còn nháp thì nhập được ở khung bên dưới. Không có công thức điều chỉnh theo chỉ số giá. */
+function PriceLines({ c, editable, reload }: { c: ChangeDetail; editable: boolean; reload: () => void }) {
   return (
     <>
       <Notice passive tone="cho" title="PL-26 (CHUA-DOI-CHIEU):">
         Phần mềm không tính công thức điều chỉnh giá theo chỉ số: người lập ghi đơn giá hoặc số tiền điều chỉnh và đính kèm bảng tính của mình. Hãy kiểm tra điều khoản điều chỉnh giá của hợp đồng.
       </Notice>
       {c.dieuChinhGia.length === 0 ? (
-        <EmptyState title="Thay đổi chưa có dòng điều chỉnh giá." hint="Màn hình này mới hiển thị dòng điều chỉnh giá; phần nhập chưa có ở đây." />
+        <EmptyState title="Thay đổi chưa có dòng điều chỉnh giá." hint={editable ? 'Thêm dòng theo đơn giá hoặc theo số tiền ở khung bên dưới.' : 'Người lập ghi dòng điều chỉnh giá khi thay đổi còn nháp.'} />
       ) : (
         <Table aria-label="Dòng điều chỉnh giá">
           <thead>
@@ -797,7 +858,72 @@ function PriceLines({ c }: { c: ChangeDetail }) {
           </ul>
         </Card>
       )}
+      {editable && (c.daCheDonGia ? <p className="ui-chu-phu">Bạn không được xem đơn giá giao thầu nên không sửa được dòng điều chỉnh giá của hợp đồng giao thầu.</p> : <PriceLinesEditor c={c} reload={reload} />)}
     </>
+  );
+}
+
+/**
+ * M11-6: nhập dòng điều chỉnh giá, hai cách. Theo ĐƠN GIÁ: dòng BOQ, khoảng ngày áp dụng, đơn giá điều chỉnh — phần chênh từng kỳ
+ * do máy chủ tính theo khối lượng kỳ có ngày cuối kỳ trong khoảng. Theo SỐ TIỀN: một số tiền (có thể âm) kèm diễn giải.
+ * PL-26 (CHUA-DOI-CHIEU): phần mềm không tính đơn giá điều chỉnh; người lập ghi và đính kèm bảng tính ở thẻ Tệp.
+ */
+function PriceLinesEditor({ c, reload }: { c: ChangeDetail; reload: () => void }) {
+  const boq = useLoad(() => api.get<{ dong: BoqOption[] }>(`/hop-dong/${c.hopDongId}/boq`), [c.hopDongId]);
+  const [drafts, setDrafts] = useState<PriceDraft[]>(() => toPriceDrafts(c.dieuChinhGia));
+  useRefill(c, () => setDrafts(toPriceDrafts(c.dieuChinhGia)));
+  const setDraft = (i: number, change: Partial<PriceDraft>) => setDrafts((old) => old.map((d, j) => (j === i ? { ...d, ...change } : d)));
+  const boqLines = boq.data?.dong ?? [];
+  return (
+    <Card title="Sửa dòng điều chỉnh giá">
+      <form onSubmit={(e) => e.preventDefault()} aria-label="Sửa dòng điều chỉnh giá">
+        <div className="ui-dong-lap">
+          {drafts.length === 0 && <p className="ui-chu-phu">Chưa có dòng nào. Thêm dòng theo đơn giá hoặc theo số tiền.</p>}
+          {drafts.map((d, i) => {
+            const chosen = boqLines.find((b) => b.lineKey === d.dongBoqKey);
+            return (
+              <FormSection key={i} title={`Dòng ${i + 1} — ${PRICE_MODE_LABELS[d.cach].toLowerCase()}`}>
+                {d.cach === 'DON_GIA' ? (
+                  <>
+                    <SelectInput label={`Dòng BOQ điều chỉnh ${i + 1}`} required value={d.dongBoqKey} onChange={(e) => setDraft(i, { dongBoqKey: e.target.value })} hint={chosen ? `Đơn giá hợp đồng ${formatMoney(chosen.unitPrice)} đồng/${chosen.unit ?? ''}` : undefined}>
+                      <option value="">{boq.loading ? 'Đang tải BOQ…' : 'Chọn dòng BOQ'}</option>
+                      {boqLines.map((b) => (
+                        <option key={b.lineKey} value={b.lineKey}>
+                          {b.code ? `${b.code} — ` : ''}
+                          {b.description}
+                        </option>
+                      ))}
+                    </SelectInput>
+                    <DateInput label={`Áp dụng từ ngày ${i + 1}`} required value={d.tuNgay} onChange={(e) => setDraft(i, { tuNgay: e.target.value })} />
+                    <DateInput label={`Áp dụng đến ngày ${i + 1}`} required value={d.denNgay} onChange={(e) => setDraft(i, { denNgay: e.target.value })} hint="Kỳ thanh toán có ngày cuối kỳ trong khoảng này mới tính chênh." />
+                    <TextInput label={`Đơn giá điều chỉnh ${i + 1} (đồng)`} required inputMode="numeric" value={d.donGia} onChange={(e) => setDraft(i, { donGia: digits(e.target.value) })} hint={d.donGia ? `${formatMoney(d.donGia)} đồng` : 'Người lập tự ghi; phần mềm không tính đơn giá.'} />
+                  </>
+                ) : (
+                  <>
+                    <TextInput label={`Diễn giải ${i + 1}`} required maxLength={1000} value={d.dienGiai} onChange={(e) => setDraft(i, { dienGiai: e.target.value })} />
+                    <TextInput label={`Số tiền điều chỉnh ${i + 1} (đồng, có thể âm)`} required value={d.soTien} onChange={(e) => setDraft(i, { soTien: e.target.value.replace(/[^\d-]/g, '') })} hint={d.soTien && d.soTien !== '-' ? `${formatMoney(d.soTien)} đồng` : undefined} />
+                  </>
+                )}
+                <Button variant="phu" onClick={() => setDrafts((old) => old.filter((_, j) => j !== i))}>
+                  Bỏ dòng điều chỉnh {i + 1}
+                </Button>
+              </FormSection>
+            );
+          })}
+        </div>
+        <div className="ui-thanh">
+          <Button variant="phu" onClick={() => setDrafts((old) => [...old, emptyPriceDraft('DON_GIA')])}>
+            Thêm dòng theo đơn giá
+          </Button>
+          <Button variant="phu" onClick={() => setDrafts((old) => [...old, emptyPriceDraft('SO_TIEN')])}>
+            Thêm dòng theo số tiền
+          </Button>
+          <ActionButton action={async () => api.put(`/thay-doi/${c.id}`, { ...headerOf(c), dieuChinhGia: toPriceLinesPayload(drafts) })} onDone={reload}>
+            Lưu dòng điều chỉnh giá
+          </ActionButton>
+        </div>
+      </form>
+    </Card>
   );
 }
 

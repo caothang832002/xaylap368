@@ -2,7 +2,7 @@
 // không tự tính tiền, chỉ gửi khối lượng, tỷ lệ và các số nhập tay rồi hiện lại số máy chủ tính (docs/40 mục 4.2).
 import type { Tone } from '../components/ui';
 import { parseQuantityInput, quantityToInput } from '../diary/model';
-import { formatRateBp, parsePercentBp } from '../format';
+import { formatMoney, formatQuantity, formatRateBp, parsePercentBp } from '../format';
 
 export const HIDDEN_TEXT = '(không có quyền xem)';
 
@@ -60,6 +60,8 @@ export interface PeriodSummary {
   /** M11-4: `phatSinhDaDuyet`, `dieuChinhGia` là tổng (gồm phần theo thay đổi hợp đồng); đây là phần nhập tay. Bảng theo thay đổi: việc M11-6. */
   phatSinhNhapTay?: string;
   dieuChinhGiaNhapTay?: string;
+  /** M11-6: các khoản của kỳ theo thay đổi hợp đồng đã chấp thuận (máy chủ tính; kỳ đã trình duyệt thì là số đã chụp). */
+  thayDoi?: PeriodChangeAmounts;
   giaTriKy: string;
   congThueGtgt: boolean;
   thueSuatHopDongPhanVan: number | null;
@@ -193,4 +195,77 @@ export interface PrintModel {
   bang: { cot: { ma: string; tieuDe: string; so: boolean }[]; dong: PrintCell[][]; tong: PrintCell[] };
   giayDeNghi: { ma: string; nhan: string; soTien: string }[] | null;
   daCheDonGia?: boolean;
+}
+
+// ---------------------------------------------------------------- M11-6: phát sinh, điều chỉnh giá theo thay đổi hợp đồng (docs/47 mục 4.5, 6.4)
+
+export interface PeriodChangeAmounts {
+  daChup?: boolean;
+  phatSinhTong: string;
+  dieuChinhGiaTong: string;
+  phatSinh: { thayDoiId: string; so: string; tieuDe: string; soTien: string }[];
+  chenhDonGia: { dongId: string; thayDoiId: string; so: string; noiDung: string; khoiLuong: string; donGiaHopDong: string; donGiaDieuChinh: string; soTien: string }[];
+  dieuChinhSoTien: { dongId: string; thayDoiId: string; so: string; dienGiai: string; soTien: string }[];
+  dieuChinhKyTruoc: { id: string; thayDoiId: string | null; so: string; lyDo: string; soTien: string }[];
+}
+
+/** GET /thanh-toan/ky/:id/thay-doi: khoản đã đưa vào kỳ và khoản còn đưa vào được. */
+export interface PeriodChangeChoices {
+  kyId: string;
+  trangThai: string;
+  choThanhToanTruocPhuLuc: boolean;
+  daDua: PeriodChangeAmounts;
+  coTheDua: {
+    phatSinh: { thayDoiId: string; so: string; tieuDe: string; giaTriChapThuan: string; daDuaVaoCacKy: string; conLai: string }[];
+    dieuChinhSoTien: { dongId: string; thayDoiId: string; so: string; dienGiai: string; soTien: string; daChon: boolean }[];
+    dieuChinhKyTruoc: { id: string; thayDoiId: string | null; kyBiAnhHuong: number; lyDo: string; soTien: string | null; daChon: boolean }[];
+  };
+}
+
+export interface ChangeAmountRow {
+  key: string;
+  loai: string;
+  thayDoiId: string | null;
+  so: string;
+  dienGiai: string;
+  soTien: string;
+}
+
+/** Các hàng của bảng "Phát sinh và điều chỉnh giá theo thay đổi". Chỉ xếp hàng để hiện — mọi số tiền là số máy chủ trả. */
+export function changeAmountRows(a: PeriodChangeAmounts): ChangeAmountRow[] {
+  return [
+    ...a.phatSinh.map((r) => ({ key: `ps:${r.thayDoiId}`, loai: 'Phát sinh đã chấp thuận, chưa vào phụ lục', thayDoiId: r.thayDoiId, so: r.so, dienGiai: r.tieuDe, soTien: r.soTien })),
+    ...a.chenhDonGia.map((r) => ({ key: `cl:${r.dongId}`, loai: 'Chênh đơn giá điều chỉnh', thayDoiId: r.thayDoiId, so: r.so, dienGiai: `${r.noiDung}: khối lượng kỳ ${formatQuantity(r.khoiLuong)}, đơn giá ${formatMoney(r.donGiaHopDong)} → ${formatMoney(r.donGiaDieuChinh)}`, soTien: r.soTien })),
+    ...a.dieuChinhSoTien.map((r) => ({ key: `st:${r.dongId}`, loai: 'Điều chỉnh giá theo số tiền', thayDoiId: r.thayDoiId, so: r.so, dienGiai: r.dienGiai, soTien: r.soTien })),
+    ...a.dieuChinhKyTruoc.map((r) => ({ key: `kt:${r.id}`, loai: 'Điều chỉnh cho kỳ trước', thayDoiId: r.thayDoiId, so: r.so, dienGiai: r.lyDo, soTien: r.soTien })),
+  ];
+}
+
+export interface PeriodChangeForm {
+  /** Số tiền phát sinh đưa vào kỳ theo mã thay đổi; chuỗi rỗng = không đưa. */
+  phatSinh: Record<string, string>;
+  dieuChinhSoTien: string[];
+  dieuChinhKyTruoc: string[];
+}
+
+export function initialPeriodChangeForm(view: PeriodChangeChoices): PeriodChangeForm {
+  return {
+    phatSinh: Object.fromEntries(view.daDua.phatSinh.map((p) => [p.thayDoiId, p.soTien])),
+    dieuChinhSoTien: view.coTheDua.dieuChinhSoTien.filter((l) => l.daChon).map((l) => l.dongId),
+    dieuChinhKyTruoc: view.coTheDua.dieuChinhKyTruoc.filter((l) => l.daChon).map((l) => l.id),
+  };
+}
+
+/**
+ * Thân yêu cầu PUT /thanh-toan/ky/:id/thay-doi. TC-PL-018: chỉ chọn trong các thay đổi ĐÃ chấp thuận máy chủ trả về; hợp đồng chưa
+ * bật cờ thanh toán trước phụ lục thì không gửi `phatSinh`. Tiền là chuỗi số nguyên đồng.
+ */
+export function toPeriodChangePayload(view: PeriodChangeChoices, form: PeriodChangeForm): Record<string, unknown> {
+  const phatSinh = view.coTheDua.phatSinh.flatMap((c) => {
+    const text = (form.phatSinh[c.thayDoiId] ?? '').trim();
+    if (text === '') return [];
+    const amount = parseMoneyInput(text, `Số tiền đưa vào kỳ của ${c.so}`);
+    return /[1-9]/.test(amount) ? [{ thayDoiId: c.thayDoiId, soTien: amount }] : [];
+  });
+  return { ...(view.choThanhToanTruocPhuLuc ? { phatSinh } : {}), dieuChinhSoTien: [...form.dieuChinhSoTien], dieuChinhKyTruoc: [...form.dieuChinhKyTruoc] };
 }

@@ -242,7 +242,7 @@ describe('M4-4: một kỳ thanh toán', () => {
     expect(screen.queryByRole('button', { name: 'Trình duyệt' })).toBeNull();
   });
 
-  it('tổng hợp kỳ: hiện các khoản do máy chủ tính; sửa số nhập tay khi còn nháp (phát sinh kèm văn bản duyệt, khấu trừ khác theo danh mục cấu hình)', async () => {
+  it('tổng hợp kỳ: hiện các khoản do máy chủ tính; sửa số nhập tay khi còn nháp (thuế, khấu trừ khác theo danh mục cấu hình); không còn ô nhập tự do cho phát sinh, điều chỉnh giá', async () => {
     const { calls } = base(EDITOR, period(), { '/api/cau-hinh/thanh-toan/khau-tru': { danhMuc: [{ ma: 'PHAT', ten: 'Phạt theo hợp đồng' }, { ma: 'KHAC', ten: 'Khấu trừ khác' }] }, 'PUT /api/thanh-toan/ky/ky2/tong-hop': { id: 'ky2' } });
     render(<PaymentPeriodPage id="ky2" tab="tong-hop" />);
     const table = await screen.findByRole('table', { name: 'Tổng hợp kỳ thanh toán' });
@@ -253,8 +253,9 @@ describe('M4-4: một kỳ thanh toán', () => {
     expect(rowOf('Thuế GTGT')).toHaveTextContent('Không cộng: đơn giá coi như đã gồm thuế');
     expect(rowOf('Lũy kế giá trị sau thuế đến kỳ này')).toHaveTextContent('Trần thanh toán 5.000.000.000');
     const form = screen.getByRole('form', { name: 'Số nhập tay của kỳ' });
-    fireEvent.change(within(form).getByLabelText('Phát sinh đã duyệt (đồng)'), { target: { value: '10.000.000' } });
-    fireEvent.change(within(form).getByLabelText('Văn bản duyệt phát sinh'), { target: { value: 'QĐ duyệt phát sinh giả lập 01' } });
+    // M11-6 (TC-PL-018): phát sinh, điều chỉnh giá không còn ô nhập tự do — chỉ vào kỳ từ thay đổi hợp đồng đã chấp thuận.
+    expect(within(form).queryByLabelText(/Phát sinh đã duyệt/)).toBeNull();
+    expect(within(form).queryByLabelText(/Điều chỉnh giá/)).toBeNull();
     fireEvent.click(within(form).getByLabelText(/Cộng thuế GTGT theo thuế suất của hợp đồng \(8%\)/));
     fireEvent.click(within(form).getByRole('button', { name: 'Thêm khoản khấu trừ' }));
     fireEvent.click(within(form).getByRole('button', { name: 'Lưu tổng hợp' }));
@@ -266,7 +267,7 @@ describe('M4-4: một kỳ thanh toán', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Lưu tổng hợp' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
     expect(jsonOf(calls.find((c) => c.method === 'PUT')!.body)).toEqual({
-      phatSinhDaDuyet: { soTien: '10000000', canCu: 'QĐ duyệt phát sinh giả lập 01' }, dieuChinhGia: { soTien: '0', canCu: null }, congThueGtgt: true, thuHoiTamUng: null, giuLai: null,
+      congThueGtgt: true, thuHoiTamUng: null, giuLai: null,
       khauTruKhac: [{ loai: 'PHAT', dienGiai: 'Chậm tiến độ giả lập', soTien: '2000000' }],
     });
   });

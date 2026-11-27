@@ -27,6 +27,7 @@ export type Route =
   | { page: 'thay-doi-du-an'; id: string }
   | { page: 'lap-thay-doi'; id: string; presetKind: string | null; presetId: string | null }
   | { page: 'thay-doi'; id: string; tab: ChangeTab }
+  | { page: 'moc'; id: string }
   | { page: 'dong-tien-du-an'; id: string; tab: CashflowTab; contractId: string | null }
   | { page: 'kho-du-an'; id: string; tab: StockTab; itemId: string | null }
   | { page: 'phieu-kho'; id: string }
@@ -61,6 +62,8 @@ export function parseRoute(hash: string): Route {
     if (parts[3] === 'lap') return { page: 'lap-thay-doi', id: parts[1], presetKind: parts[4] && parts[5] ? parts[4] : null, presetId: parts[4] && parts[5] ? parts[5] : null };
     return { page: 'thay-doi-du-an', id: parts[1] };
   }
+  // M11-6: từ dòng nhắc loại mốc hợp đồng — tra hợp đồng của mốc rồi chuyển sang thẻ Mốc.
+  if (parts[0] === 'moc' && parts[1]) return { page: 'moc', id: parts[1] };
   if (parts[0] === 'thay-doi' && parts[1]) return { page: 'thay-doi', id: parts[1], tab: isChangeTab(parts[2]) ? parts[2] : 'noi-dung' };
   // M5-3: dòng tiền theo dự án — thẻ (ba mốc, hóa đơn, thu chi, công nợ, liên danh, dự báo) rồi tới hợp đồng đang chọn.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'dong-tien') return { page: 'dong-tien-du-an', id: parts[1], tab: isCashflowTab(parts[3]) ? parts[3] : 'tong-hop', contractId: parts[4] ?? null };
