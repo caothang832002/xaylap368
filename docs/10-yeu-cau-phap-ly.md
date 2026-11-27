@@ -94,6 +94,7 @@ Chưa đưa vào phạm vi. Anh Cao Thắng duyệt từng nhóm rồi mới chu
 | PL-63 | Đánh giá mức độ hoàn thành công việc và quy chế thưởng của người sử dụng lao động: tiêu chí, thủ tục ban hành, dùng kết quả đánh giá trong quyết định về người lao động (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/53 mục 4.9; chỉ gắn quy chế của 368, kết quả KPI không tự dẫn tới quyết định nhân sự) | Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
 | PL-64 | Ghi nhận doanh thu, chi phí của hợp đồng xây dựng theo chuẩn mực và chế độ kế toán doanh nghiệp, khi đối chiếu số hiệu quả quản trị với sổ kế toán (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/54 mục 4.11; M21 là số quản trị, ghi rõ "không phải số kế toán") | Chuẩn mực kế toán về hợp đồng xây dựng và chế độ kế toán doanh nghiệp hiện hành — chưa xác định số hiệu | |
 | PL-65 | Báo cáo thống kê định kỳ của doanh nghiệp xây dựng (giá trị sản xuất, sản lượng) gửi cơ quan thống kê (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/54 mục 4.11; chưa làm biểu, chờ văn bản gốc) | Luật Thống kê và chế độ báo cáo thống kê hiện hành — chưa xác định số hiệu | |
+| PL-66 | Hóa đơn điện tử đầu vào: định dạng dữ liệu, kiểm tra tính hợp lệ, tra cứu trên hệ thống của cơ quan thuế (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/55 mục 4.6, 4.10; Issue #37 xin văn bản gốc; chưa làm nhập tệp) | Văn bản hiện hành về hóa đơn, chứng từ và hướng dẫn định dạng dữ liệu hóa đơn điện tử — chưa xác định số hiệu | |
 
 ## Ca kiểm thử pháp lý (theo GPT)
 
