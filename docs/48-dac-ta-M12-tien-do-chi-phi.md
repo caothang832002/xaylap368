@@ -175,3 +175,23 @@ Phiên tự động quyết, cần 368 xác nhận:
 8. Cảnh báo "ngày ngoài thời hạn hợp đồng" tính từ ngày hiệu lực hợp đồng đến ngày hiện hành của mốc hoàn thành (hàm của M11).
 
 Chưa có: đọc tệp `.mpp` và `.xls`; cấu hình giới hạn kích thước; chọn giữ hay xóa từng việc vắng mặt (hiện chọn chung cho cả lần nhập).
+
+## 13. Ghi chú triển khai M12-3 (28/11/2026, luồng A)
+Đã làm: tình hình thực hiện của bản tiến độ (`schedule-progress.ts`, `schedule-progress-queries.ts`, `schedule-progress.controller.ts`); 10 bài kiểm thử (`tests/server/schedule-progress.test.ts`) phủ bài bắt buộc 5, 6, 7 và phần so sánh của bài 8. Chưa có màn hình (M12-4).
+
+- **Đường dẫn**: `GET tien-do/:id/tinh-hinh?ngay=&baselineId=` — chỉ đọc, ai xem được dự án thì xem được, không có số tiền. Trả từng công việc: % thực tế, % kế hoạch, chênh lệch (phần vạn), mức chậm (`VANG`, `DO`), quá ngày, dự kiến kết thúc, ngày thực tế, ngày theo baseline và số ngày lệch, mốc hợp đồng gắn và nguy cơ trễ, khối lượng kế hoạch – đã xác nhận – không phân định được; tổng hợp toàn bản; phụ thuộc bị vi phạm theo thực tế; `soVoi` nói rõ đang so với baseline nào hay với kế hoạch hiện tại.
+- **Nhắc hạn**: thêm loại `TIEN_DO` vào trung tâm nhắc hạn (và tên loại "Tiến độ" ở giao diện); chỉ tính bản tiến độ **đang dùng**.
+- **Dùng lại, không viết mới**: khối lượng thực hiện lấy từ hàm "nhật ký đã xác nhận" của M2 (tách thêm `confirmedWorkLines` trong `diary-queries.ts`, hàm cũ gọi lại hàm này); ngày hiện hành của mốc lấy từ hàm của M11. Không có bảng mới, không có quy tắc pháp lý mới.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **% kế hoạch** tính cả ngày đang xem (đến hết ngày kết thúc là 100%); mốc đến ngày mốc là 100%. Làm tròn xuống một lần ở phần vạn.
+2. **% thực tế theo khối lượng** = tổng khối lượng nhật ký đã xác nhận ÷ tổng khối lượng kế hoạch của các dòng BOQ gắn với công việc (đúng công thức mục 4.2, kể cả khi các dòng khác đơn vị), tối đa 100%.
+3. **Một dòng BOQ gắn nhiều công việc**: khối lượng nhật ký về công việc có hạng mục trùng với hạng mục của dòng nhật ký, hoặc là cấp trên gần nhất của nó; không có hoặc có hơn một công việc như vậy thì không tính cho việc nào và cảnh báo ở từng việc.
+4. **Việc tóm tắt**: % kế hoạch và % thực tế cùng là bình quân việc con theo thời lượng kế hoạch (chưa có lựa chọn "theo giá trị BOQ" — cần quyền xem đơn giá, để M12-7 nếu 368 cần). Toàn bản tiến độ: bình quân các việc gốc theo thời lượng.
+5. **So với baseline**: mặc định baseline đã duyệt mới nhất; việc không có trong baseline thì so theo ngày kế hoạch hiện tại của chính nó, có đánh dấu. Mức chậm và "quá ngày" tính theo ngày của baseline đang so.
+6. **Dự kiến kết thúc** = ngày xem + (thời lượng kế hoạch × phần chưa làm), theo ngày làm việc, làm tròn lên; chỉ có khi 0% < thực tế < 100%. **Nguy cơ trễ mốc**: ngày muộn hơn giữa kế hoạch và dự kiến sau ngày hiện hành của mốc, việc chưa xong, mốc chưa đạt.
+7. **% nhập tay** có hiệu lực từ ngày ghi (xem tại ngày trước đó thì chưa tính). Ngày bắt đầu, kết thúc thực tế chưa ghi tay thì tự lấy ngày nhật ký đầu tiên và ngày lũy kế đạt đủ khối lượng kế hoạch.
+8. **Mục nhắc `TIEN_DO`**: mỗi công việc chậm một mục, hạn là ngày kết thúc kế hoạch (theo baseline đang so); khóa gồm mức chậm (vàng, đỏ, quá ngày) nên chỉ nhắc lại khi mức đổi; việc chậm còn xa hạn hơn mốc nhắc lớn nhất vẫn nhắc, theo nấc 30 ngày. Nguy cơ trễ mốc hợp đồng là một mục riêng, hạn là ngày hiện hành của mốc. Việc tóm tắt không nhắc riêng.
+9. Đổi ngưỡng chậm (10, 20 điểm %) ở cấu hình `tienDo` thì mức đổi theo (kiểm ở bài hàm thuần; bài qua API dùng ngưỡng mặc định để không đụng cấu hình chung khi các bài chạy song song).
+
+Chưa có: lưu kết quả theo ngày để vẽ xu hướng; trang nguồn khi bấm dòng nhắc `TIEN_DO` (M12-4); lựa chọn bình quân theo giá trị BOQ.

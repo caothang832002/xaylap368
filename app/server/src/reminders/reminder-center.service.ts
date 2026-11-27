@@ -2,7 +2,7 @@
 // docs/40 mục 4.8, 6.5 — bảo lãnh, chứng chỉ chỉ huy trưởng theo mốc cấu hình. docs/41 mục 3 — nhật ký chờ xác nhận quá số ngày cấu hình.
 // docs/44 mục 3 (M5-2) — hạn thanh toán và nghĩa vụ lập hóa đơn còn chờ (PL-10, chỉ cảnh báo): CHỈ hiện với người có quyền xem
 // dòng tiền ở dự án đó. docs/46 (M10-1) — đề trình, hỏi đáp chờ trả lời, tồn tại chưa sửa. docs/46 (M7-1) — bảo hiểm (PL-12),
-// kiểm định (PL-11), bảo hành (PL-19), tồn tại nghiệm thu. Mỗi mục có `khoa` theo mốc để không gửi nhắc trùng trong cùng một mốc.
+// kiểm định (PL-11), bảo hành (PL-19), tồn tại nghiệm thu. docs/48 (M12-3) — tiến độ chậm, nguy cơ trễ mốc hợp đồng. Mỗi mục có `khoa` theo mốc để không gửi nhắc trùng trong cùng một mốc.
 // Đi qua lớp lọc phạm vi: mỗi người chỉ thấy hạn của dự án mình được xem.
 import { Injectable } from '@nestjs/common';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
@@ -14,6 +14,7 @@ import { deadlineReminders } from '../deadlines/deadlines-queries.js';
 import { confirmationDueDate, DEFAULT_DIARY_CONFIRM_DAYS, DIARY_CONFIRM_SETTING_KEY } from '../diary/diary-progress.js';
 import { fieldworkReminders } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { scheduleReminders } from '../schedule/schedule-progress-queries.js';
 import { daysBetween, DEFAULT_REMINDER_DAYS, effectiveGuaranteeStatus, REMINDER_SETTING_KEY, reminderLevel, type ReminderLevel } from './reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
@@ -31,7 +32,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -64,6 +65,8 @@ export class ReminderCenterService {
     const all: { loai: ReminderKind; id: string; khoaId?: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
       // M11-3 (docs/47 mục 4.6, 4.7): hạn thông báo và chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt.
       ...(await changeReminders(this.prisma, me, at, thresholds)),
+      // M12-3 (docs/48 mục 4.3): công việc chậm và công việc có nguy cơ trễ mốc hợp đồng của các bản tiến độ đang dùng.
+      ...(await scheduleReminders(this.prisma, me, at, thresholds)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

@@ -41,13 +41,21 @@ export async function contractQuantities(scoped: ScopedPrisma, contractId: strin
  * Nhật ký đã có bản đính chính được xác nhận thì không tính nữa (bản đính chính thay cho nó).
  */
 export async function confirmedQuantities(scoped: ScopedPrisma, contractId: string, at: Date, excludeDiaryIds: readonly string[] = []): Promise<LineQuantity[]> {
+  return (await confirmedWorkLines(scoped, contractId, at, excludeDiaryIds)).map((l) => ({ lineKey: l.lineKey, quantity: l.quantity }));
+}
+
+/**
+ * Cùng quy tắc "nhật ký đã xác nhận" như trên, nhưng giữ từng dòng kèm hạng mục và ngày nhật ký — M12-3 (docs/48 mục 4.2) dùng
+ * để tính % thực tế của tiến độ, không viết quy tắc tính khối lượng thứ hai.
+ */
+export async function confirmedWorkLines(scoped: ScopedPrisma, contractId: string, at: Date, excludeDiaryIds: readonly string[] = []): Promise<(LineQuantity & { wbsNodeId: string | null; date: Date })[]> {
   const superseded = await scoped.siteDiary.findMany({ where: { contractId, status: 'DA_XAC_NHAN', correctsDiaryId: { not: null } }, select: { correctsDiaryId: true } });
   const skip = [...excludeDiaryIds, ...superseded.map((d) => d.correctsDiaryId!)];
   const lines = await scoped.siteDiaryWorkLine.findMany({
     where: { boqLineKey: { not: null }, quantity: { not: null }, diary: { contractId, status: 'DA_XAC_NHAN', date: { lte: at }, id: { notIn: skip } } },
-    select: { boqLineKey: true, quantity: true },
+    select: { boqLineKey: true, quantity: true, wbsNodeId: true, diary: { select: { date: true } } },
   });
-  return lines.map((l) => ({ lineKey: l.boqLineKey!, quantity: scaled(l.quantity!) }));
+  return lines.map((l) => ({ lineKey: l.boqLineKey!, quantity: scaled(l.quantity!), wbsNodeId: l.wbsNodeId, date: l.diary.date }));
 }
 
 interface DiaryForWarnings {
