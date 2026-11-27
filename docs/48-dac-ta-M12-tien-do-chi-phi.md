@@ -216,3 +216,19 @@ Phiên tự động quyết, cần 368 xác nhận:
 
 Chưa có (đã thêm việc M12-4b vào hàng đợi): thêm, sửa, xóa công việc và phụ thuộc bằng tay trên màn hình; gắn hạng mục, dòng BOQ, mốc hợp đồng trên màn hình (hiện gắn dòng BOQ, hạng mục qua tệp Excel hoặc API); ngày nghỉ riêng của dự án; sửa tên, lưu trữ, xóa bản tiến độ; sửa, xóa baseline nháp. Màn hình cấu hình lịch làm việc và ngưỡng chậm của quản trị thuộc mục 6.5 (M12-7).
 
+## 15. Ghi chú triển khai M12-4b (28/11/2026, luồng A)
+Đã làm: sửa tay bản tiến độ trên màn hình (`app/web/src/pages/ScheduleEdit.tsx`, hàm thuần thêm vào `schedule/model.ts`); 15 bài kiểm thử giao diện (`tests/web/schedule-edit.test.tsx`). Chỉ là biểu mẫu trên API đã có từ M12-1; máy chủ không đổi. Sáu ảnh chụp mới (`tien-do-them-cong-viec-*`, `tien-do-sua-phu-thuoc-khoi-luong-*`, `tien-do-ngay-nghi-quan-ly-*`); kiểm tra tràn ngang 205 lượt trang, không trang nào tràn.
+
+- **Công việc**: nút "Thêm công việc" ở đầu trang tiến độ; ở chi tiết công việc có "Sửa công việc", "Thêm việc con", "Xóa công việc" (hỏi lại trước khi xóa). Hộp thoại gồm tên, mã WBS, việc cha, loại (công việc, mốc), ngày kế hoạch, hạng mục của dự án, mốc hợp đồng (chỉ khi bản tiến độ gắn hợp đồng), ngày thực tế, cờ găng.
+- **Phụ thuộc**: khối "Sửa phụ thuộc" trong thẻ Phụ thuộc — thêm việc trước (kiểu, độ trễ), sửa kiểu và độ trễ, gỡ. Vòng lặp, phụ thuộc trùng do máy chủ báo, hiện nguyên văn.
+- **Dòng khối lượng**: khối "Sửa dòng khối lượng gắn" — chọn dòng BOQ của hợp đồng (chỉ mã, nội dung, đơn vị, khối lượng; không có đơn giá), ghi khối lượng kế hoạch; bỏ trống thì máy chủ lấy khối lượng hợp đồng.
+- **Ngày nghỉ của dự án**, **quản lý bản tiến độ** (đổi tên, lưu trữ, xóa bản nháp), **baseline nháp** (sửa tên – lý do – căn cứ, xóa): ở cuối trang tiến độ và trong bảng baseline.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Việc cha chọn được** không gồm mốc, việc đang gắn dòng khối lượng, chính nó và các việc bên dưới nó (đúng điều kiện máy chủ kiểm). Việc tóm tắt không sửa ngày, không đổi loại, không có nút xóa (phải xóa việc con trước).
+2. **Thêm phụ thuộc theo chiều "việc trước của việc đang xem"**; muốn thêm việc sau thì mở việc sau rồi thêm việc trước.
+3. **Ngày nghỉ**: sửa trên một danh sách nháp, bấm "Lưu ngày nghỉ riêng của dự án" mới ghi; danh sách riêng thay hẳn danh sách chung (quyết định 4 của mục 11). Chỉ người có `TIEN_DO_DUYET` sửa; ai xem được dự án thì xem được.
+4. **Xóa bản tiến độ** chỉ hiện với bản nháp; bản đang dùng thì lưu trữ.
+
+Chưa có: kéo thả thanh trên Gantt và sắp cột (M12-11); đổi thứ tự công việc bằng kéo thả (hiện việc mới xếp cuối trong việc cha); ghi ngày nghỉ nhiều ngày một lần.
+

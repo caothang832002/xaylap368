@@ -2,6 +2,7 @@
 // - Mọi con số (% thực tế, % kế hoạch, chênh lệch, mức chậm, dự kiến kết thúc, nguy cơ trễ mốc hợp đồng — liên quan PL-27 qua M11)
 //   đều do máy chủ trả (M12-3). Ở đây chỉ có phép đổi ngày ra tọa độ để vẽ Gantt và cách ghép chữ hiển thị.
 // - Tiến độ không có số tiền (docs/48 mục 4.8): không có kiểu tiền nào trong tệp này.
+import { parseQuantityInput, quantityToInput } from '../diary/model';
 import { formatDate, formatRateBp, parsePercentBp } from '../format';
 import type { Tone } from '../components/ui';
 
@@ -52,11 +53,21 @@ export interface DependencyView {
 export interface ScheduleTaskView {
   id: string;
   ma: string;
+  /** Mã WBS người dùng ghi; trống thì `ma` là số thứ tự theo cây. */
+  maWbs: string | null;
   ten: string;
+  chaId: string | null;
+  cap: number;
   loai: TaskKind;
   cachTinh: ProgressMode;
   batDau: string;
   ketThuc: string;
+  hangMucId: string | null;
+  gang: boolean;
+  mocHopDongId: string | null;
+  batDauThucTe: string | null;
+  ketThucThucTe: string | null;
+  khoiLuong: { dongBoqKey: string; maDong: string | null; noiDung: string | null; donVi: string | null; khoiLuong: string; conTrongBoq: boolean }[];
 }
 
 export interface ScheduleDetail {
@@ -440,3 +451,117 @@ export function importResultText(r: ImportResult): string {
   if (r.giuVaDanhDau) parts.push(`giữ và đánh dấu ${r.giuVaDanhDau} công việc không còn trong tệp`);
   return `Đã ghi tệp vào bản tiến độ: ${parts.join(', ')}.${r.daGhiBaseline0 ? ' Baseline trong tệp đã ghi thành baseline nháp, cần người có quyền duyệt.' : ''}`;
 }
+
+// ---------------------------------------------------------------- M12-4b: sửa tay trên màn hình (docs/48 mục 5, ghi chú mục 11)
+// Máy chủ là nơi kiểm (vòng lặp, việc cha hợp lệ, ngày thực tế…); ở đây chỉ kiểm điền đủ để báo ngay dưới ô.
+
+export interface TaskForm {
+  ten: string;
+  ma: string;
+  chaId: string;
+  loai: 'CONG_VIEC' | 'MOC';
+  batDau: string;
+  ketThuc: string;
+  hangMucId: string;
+  gang: boolean;
+  mocHopDongId: string;
+  batDauThucTe: string;
+  ketThucThucTe: string;
+}
+
+export const EMPTY_TASK_FORM: TaskForm = { ten: '', ma: '', chaId: '', loai: 'CONG_VIEC', batDau: '', ketThuc: '', hangMucId: '', gang: false, mocHopDongId: '', batDauThucTe: '', ketThucThucTe: '' };
+const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
+
+export function taskToForm(t: ScheduleTaskView): TaskForm {
+  return {
+    ten: t.ten, ma: t.maWbs ?? '', chaId: t.chaId ?? '', loai: t.loai === 'MOC' ? 'MOC' : 'CONG_VIEC', batDau: day(t.batDau), ketThuc: t.loai === 'MOC' ? '' : day(t.ketThuc), hangMucId: t.hangMucId ?? '', gang: t.gang,
+    mocHopDongId: t.mocHopDongId ?? '', batDauThucTe: day(t.batDauThucTe), ketThucThucTe: day(t.ketThucThucTe),
+  };
+}
+
+/**
+ * Nội dung gửi khi thêm hoặc sửa một công việc. `summary`: việc đang có việc con — loại và ngày do việc con quyết định nên
+ * không gửi loại (máy chủ tự giữ là việc tóm tắt và lấy ngày theo việc con).
+ */
+export function toTaskPayload(form: TaskForm, summary = false) {
+  if (!form.ten.trim()) throw new Error('Phải ghi tên công việc.');
+  if (!form.batDau) throw new Error('Phải ghi ngày bắt đầu kế hoạch.');
+  const milestone = !summary && form.loai === 'MOC';
+  if (!milestone && !form.ketThuc) throw new Error('Phải ghi ngày kết thúc kế hoạch (mốc thì chọn loại Mốc).');
+  if (!milestone && form.ketThuc < form.batDau) throw new Error('Ngày kết thúc kế hoạch không được trước ngày bắt đầu.');
+  if (form.ketThucThucTe && !form.batDauThucTe) throw new Error('Có ngày kết thúc thực tế thì phải có ngày bắt đầu thực tế.');
+  if (form.batDauThucTe && form.ketThucThucTe && form.ketThucThucTe < form.batDauThucTe) throw new Error('Ngày kết thúc thực tế không được trước ngày bắt đầu thực tế.');
+  return {
+    ten: form.ten.trim(), ma: form.ma.trim() || null, chaId: form.chaId || null, ...(summary ? {} : { loai: form.loai }), batDau: form.batDau, ...(milestone ? {} : { ketThuc: form.ketThuc }),
+    hangMucId: form.hangMucId || null, gang: form.gang, mocHopDongId: form.mocHopDongId || null, batDauThucTe: form.batDauThucTe || null, ketThucThucTe: form.ketThucThucTe || null,
+  };
+}
+
+/** Việc chọn làm việc cha được: không phải chính nó, không phải việc bên dưới nó, không phải mốc, không phải việc đang gắn dòng khối lượng. */
+export function parentOptions(tasks: readonly ScheduleTaskView[], selfId: string | null): ScheduleTaskView[] {
+  const below = new Set<string>(selfId ? [selfId] : []);
+  // Danh sách đã xếp theo cây (cha đứng trước con) nên duyệt một lượt là đủ.
+  for (const t of tasks) if (t.chaId && below.has(t.chaId)) below.add(t.id);
+  return tasks.filter((t) => !below.has(t.id) && t.loai !== 'MOC' && t.khoiLuong.length === 0);
+}
+
+/** Độ trễ người dùng gõ ("2", "-1", trống = 0) → số ngày làm việc. */
+export function parseLag(text: string): number {
+  const value = text.trim();
+  if (value === '') return 0;
+  if (!/^[-+]?\d{1,4}$/.test(value)) throw new Error('Độ trễ phải là số nguyên ngày làm việc (âm là cho bắt đầu sớm hơn), ví dụ 2 hoặc -1.');
+  return Number(value);
+}
+
+export function toDependencyPayload(form: { viecTruocId: string; kieu: DependencyView['kieu']; doTre: string }, taskId: string) {
+  if (!form.viecTruocId) throw new Error('Phải chọn việc trước.');
+  return { viecTruocId: form.viecTruocId, viecSauId: taskId, kieu: form.kieu, doTre: parseLag(form.doTre) };
+}
+
+export interface QuantityRow {
+  dongBoqKey: string;
+  khoiLuong: string;
+}
+
+export function quantityRows(task: Pick<ScheduleTaskView, 'khoiLuong'>): QuantityRow[] {
+  return task.khoiLuong.map((q) => ({ dongBoqKey: q.dongBoqKey, khoiLuong: quantityToInput(q.khoiLuong) }));
+}
+
+/** Nội dung gửi khi ghi lại dòng khối lượng của công việc; ô khối lượng trống thì máy chủ lấy khối lượng BOQ (nếu dòng chỉ gắn một việc). */
+export function toQuantitiesPayload(rows: readonly QuantityRow[]) {
+  const seen = new Set<string>();
+  return {
+    dong: rows.map((r, i) => {
+      if (!r.dongBoqKey) throw new Error(`Dòng ${i + 1}: phải chọn dòng BOQ.`);
+      if (seen.has(r.dongBoqKey)) throw new Error(`Dòng ${i + 1}: dòng BOQ bị lặp.`);
+      seen.add(r.dongBoqKey);
+      const quantity = parseQuantityInput(r.khoiLuong, `Dòng ${i + 1}: khối lượng kế hoạch`);
+      if (quantity !== null && /^0+(\.0+)?$/.test(quantity)) throw new Error(`Dòng ${i + 1}: khối lượng kế hoạch phải lớn hơn 0.`);
+      return quantity === null ? { dongBoqKey: r.dongBoqKey } : { dongBoqKey: r.dongBoqKey, khoiLuong: quantity };
+    }),
+  };
+}
+
+export interface CalendarView {
+  ngayLamViec: number[];
+  ngayNghi: string[];
+  nguonNgayNghi: 'DU_AN' | 'CHUNG';
+}
+
+const WEEKDAYS = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+export function weekdaysText(days: readonly number[]): string {
+  return [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAYS[d] ?? String(d)).join(', ');
+}
+
+/** Thêm một ngày nghỉ vào danh sách (không trùng, xếp tăng dần). */
+export function addHoliday(days: readonly string[], date: string): string[] {
+  if (!date) throw new Error('Phải chọn ngày nghỉ.');
+  return [...new Set([...days, date])].sort();
+}
+
+export function toBaselineEditPayload(form: { ten: string; lyDo: string; thayDoiCanCuId: string }, seq: number) {
+  if (!form.ten.trim()) throw new Error('Phải ghi tên baseline.');
+  if (seq > 0 && !form.lyDo.trim()) throw new Error('Từ baseline thứ hai trở đi phải ghi lý do chụp lại.');
+  return { ten: form.ten.trim(), lyDo: form.lyDo.trim(), thayDoiCanCuId: form.thayDoiCanCuId || null };
+}
+

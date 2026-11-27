@@ -6,9 +6,10 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, errorText, Status, useLoad } from '../components/common';
-import { Button, Card, DataTable, DateInput, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
+import { Button, Card, Collapsible, DataTable, DateInput, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
 import { formatDate, formatQuantity, formatRateBp } from '../format';
 import { href } from '../router';
+import { DependencyEditor, QuantityEditor, TaskDialog } from './ScheduleEdit';
 import {
   delayLabel, delayTone, DEPENDENCY_LABELS, KIND_LABELS, MODE_LABELS, modesOf, toManualPercentPayload, toModePayload, varianceText,
   type DependencyView, type ManualPercentRow, type Progress, type ProgressMode, type QuantityLine, type ScheduleDetail,
@@ -70,7 +71,7 @@ function ManualPercent({ taskId, canEdit, onChanged }: { taskId: string; canEdit
   );
 }
 
-function Dependencies({ detail, taskId, link }: { detail: ScheduleDetail; taskId: string; link: (id: string) => string }) {
+function Dependencies({ detail, taskId, link, canEdit, onChanged }: { detail: ScheduleDetail; taskId: string; link: (id: string) => string; canEdit: boolean; onChanged: () => void }) {
   const name = new Map(detail.congViec.map((t) => [t.id, `${t.ma} ${t.ten}`]));
   const before = detail.phuThuoc.filter((d) => d.viecSauId === taskId);
   const after = detail.phuThuoc.filter((d) => d.viecTruocId === taskId);
@@ -108,6 +109,12 @@ function Dependencies({ detail, taskId, link }: { detail: ScheduleDetail; taskId
           )}
         </>
       )}
+      {/* M12-4b: thêm việc trước, sửa kiểu và độ trễ, gỡ phụ thuộc. */}
+      {canEdit && (
+        <Collapsible title="Sửa phụ thuộc">
+          <DependencyEditor detail={detail} taskId={taskId} onChanged={onChanged} />
+        </Collapsible>
+      )}
     </Card>
   );
 }
@@ -125,6 +132,8 @@ const QUANTITY_COLUMNS: Column<QuantityLine>[] = [
 export function ScheduleTaskView({ projectId, detail, progress, taskId, canEdit, onChanged }: { projectId: string; detail: ScheduleDetail; progress: Progress; taskId: string; canEdit: boolean; onChanged: () => void }) {
   const task = progress.congViec.find((t) => t.id === taskId);
   const [mode, setMode] = useState<ProgressMode | ''>('');
+  const [dialog, setDialog] = useState<'SUA' | 'THEM_CON' | null>(null);
+  const full = detail.congViec.find((t) => t.id === taskId);
   const back = href(`du-an/${projectId}/tien-do/${detail.id}`);
   const link = (id: string) => href(`du-an/${projectId}/tien-do/${detail.id}/viec/${id}`);
   if (!task) {
@@ -141,7 +150,38 @@ export function ScheduleTaskView({ projectId, detail, progress, taskId, canEdit,
 
   return (
     <>
-      <PageHeader title={`${task.ma} ${task.ten}`} status={delay ? <StatusBadge tone={delayTone(task) ?? 'cho'}>{delay}</StatusBadge> : undefined}>
+      <PageHeader
+        title={`${task.ma} ${task.ten}`}
+        status={delay ? <StatusBadge tone={delayTone(task) ?? 'cho'}>{delay}</StatusBadge> : undefined}
+        actions={
+          canEdit && full ? (
+            <>
+              <Button variant="phu" onClick={() => setDialog('SUA')}>
+                Sửa công việc
+              </Button>
+              {/* Mốc không có việc con; việc đang gắn dòng khối lượng phải gỡ dòng trước khi thêm việc con (máy chủ cũng kiểm). */}
+              {task.loai !== 'MOC' && full.khoiLuong.length === 0 && (
+                <Button variant="phu" onClick={() => setDialog('THEM_CON')}>
+                  Thêm việc con
+                </Button>
+              )}
+              {task.loai !== 'TOM_TAT' && (
+                <ActionButton
+                  variant="nguy-hiem"
+                  action={() => api.delete(`/cong-viec-tien-do/${task.id}`)}
+                  onDone={() => {
+                    onChanged();
+                    window.location.hash = back;
+                  }}
+                  confirm={`Xóa công việc "${task.ten}"? Phụ thuộc và dòng khối lượng của nó bị xóa theo; baseline đã chụp giữ nguyên.`}
+                >
+                  Xóa công việc
+                </ActionButton>
+              )}
+            </>
+          ) : undefined
+        }
+      >
         <p className="ui-chu-phu">
           {KIND_LABELS[task.loai]} của bản tiến độ <a href={back}>{detail.ten}</a>
           {task.gang ? ' · việc găng (theo tệp nhập)' : ''}
@@ -220,7 +260,7 @@ export function ScheduleTaskView({ projectId, detail, progress, taskId, canEdit,
         )}
       </Card>
 
-      <Dependencies detail={detail} taskId={task.id} link={link} />
+      <Dependencies detail={detail} taskId={task.id} link={link} canEdit={canEdit} onChanged={onChanged} />
 
       {/* Việc nhập tay chưa gắn dòng BOQ nào thì không hiện thẻ này (không có gì để xem). */}
       {task.loai === 'CONG_VIEC' && (task.cachTinh === 'THEO_KHOI_LUONG' || task.khoiLuong.length > 0) && (
@@ -233,10 +273,29 @@ export function ScheduleTaskView({ projectId, detail, progress, taskId, canEdit,
             empty={{ title: 'Công việc chưa gắn dòng BOQ nào', hint: 'Gắn dòng BOQ qua cột "Mã dòng BOQ" của tệp Excel nhập tiến độ, hoặc chọn cách lấy % là nhập tay.' }}
           />
           <p className="ui-chu-phu ui-chu-nho">Chỉ nhật ký đã xác nhận được tính; nhật ký nháp, chờ xác nhận, bị từ chối không tính.</p>
+          {/* M12-4b: gắn dòng BOQ và khối lượng kế hoạch ngay trên màn hình (bản tiến độ phải gắn hợp đồng). */}
+          {canEdit && full && detail.hopDongId && (
+            <Collapsible title="Sửa dòng khối lượng gắn">
+              <QuantityEditor detail={detail} task={full} onChanged={onChanged} />
+            </Collapsible>
+          )}
+          {canEdit && !detail.hopDongId && <p className="ui-chu-phu ui-chu-nho">Bản tiến độ chưa gắn hợp đồng nên chưa gắn được dòng BOQ.</p>}
         </Card>
       )}
 
       {task.cachTinh === 'NHAP_TAY' && <ManualPercent taskId={task.id} canEdit={canEdit} onChanged={onChanged} />}
+      {dialog && full && (
+        <TaskDialog
+          detail={detail}
+          task={dialog === 'SUA' ? full : null}
+          parentId={dialog === 'THEM_CON' ? full.id : null}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            onChanged();
+          }}
+        />
+      )}
     </>
   );
 }
