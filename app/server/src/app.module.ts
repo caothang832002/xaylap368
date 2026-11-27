@@ -32,6 +32,7 @@ import { PaymentWorkflowController } from './payments/payment-workflow.controlle
 import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
 import { RequisitionsController } from './purchasing/requisitions.controller.js';
+import { SupplierInvoicesController } from './purchasing/supplier-invoices.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
@@ -82,6 +83,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     StockVouchersController,
     NormsController,
     RequisitionsController,
+    SupplierInvoicesController,
     PurchaseOrdersController,
   ],
   providers: [

@@ -45,6 +45,8 @@ const ConfigInput = z.object({
   bacDuyet: z.array(z.object({ denGiaTri: z.string().regex(/^\d+$/, 'Hạn mức phải là số nguyên đồng.').nullable(), vaiTro: z.array(z.string().min(1)).min(1) })).min(1).optional(),
   dungSaiNhanVuotPhanVan: z.number().int().min(0).max(10_000).optional(),
   nguongLechGiaPhanVan: z.number().int().min(0).max(100_000).optional(),
+  dungSaiHoaDonSoLuongPhanVan: z.number().int().min(0).max(10_000).optional(),
+  dungSaiHoaDonGiaPhanVan: z.number().int().min(0).max(10_000).optional(),
 });
 
 type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
@@ -62,7 +64,7 @@ export class PurchaseOrdersController {
     return purchasingConfig(this.prisma);
   }
 
-  /** Hạn mức duyệt đơn mua, dung sai nhận hàng, ngưỡng gợi ý lệch giá: cấu hình toàn công ty, chỉ quản trị sửa. */
+  /** Hạn mức duyệt đơn mua, dung sai nhận hàng, ngưỡng gợi ý lệch giá, dung sai đối chiếu ba chiều (M9-4): cấu hình toàn công ty, chỉ quản trị sửa. */
   @Put('cau-hinh/mua-hang')
   async setConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
     if (!can(me, 'NGUOI_DUNG_QUAN_LY', null)) throw new ForbiddenException('Chỉ quản trị đổi được cấu hình mua hàng.');

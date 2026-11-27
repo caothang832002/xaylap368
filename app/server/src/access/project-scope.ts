@@ -74,6 +74,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   MaterialRequisitionLine: 'projectId',
   PurchaseOrder: 'projectId',
   PurchaseOrderLine: 'projectId',
+  SupplierInvoice: 'projectId',
+  SupplierInvoiceLine: 'projectId',
+  SupplierPayment: 'projectId',
+  SupplierPaymentAllocation: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

@@ -10,6 +10,7 @@
 //   giải trình ở ô lý do; người lập không tự duyệt).
 // - M9-3: phiếu nhập theo đơn mua (donMuaId) — mỗi dòng theo một dòng của đơn đã duyệt; vật tư, nhà cung cấp, ĐƠN GIÁ lấy từ đơn
 //   mua nên thủ kho không cần và không thấy giá; lũy kế nhận không vượt số đặt cộng dung sai cấu hình (kiểm lúc ghi sổ).
+// - M9-4: phiếu xuất cho thầu phụ (cấp hộ) ghi sổ xong thì sinh khoản khấu trừ ở kỳ thanh toán nháp của hợp đồng giao thầu.
 // - Điều chuyển một bước: người lập phải có quyền nhập xuất ở cả kho đi và kho nhận.
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { syncDraftPeriodsOfSubcontract } from '../payments/supplied-deductions.js';
 import { purchasingConfig, receiptProblems } from '../purchasing/purchasing-queries.js';
 import { normCheck, type NormCheckResult } from './norm-queries.js';
 import { buildPosting, type PostingLine, type VoucherKind } from './stock-calc.js';
@@ -244,6 +246,10 @@ export class StockVouchersController {
       for (const [lineId, r] of posting.lines) await tx.stockVoucherLine.update({ where: { id: lineId }, data: { value: r.value, bookQuantity: formatQuantity(r.bookQuantity) } });
       for (const r of normResults) await tx.stockVoucherLine.update({ where: { id: r.lineId }, data: { normLevel: r.level, normAllowed: formatQuantity(r.allowed), normCumulative: formatQuantity(r.cumulative) } });
       await tx.stockVoucher.update({ where: { id }, data: { status: 'DA_GHI_SO', postedById: me.userId, postedAt: new Date() } });
+      // M9-4 (docs/45 bài kiểm thử 6): phiếu xuất cấp hộ thầu phụ (hoặc phiếu hoàn của nó) vừa ghi sổ thì cập nhật khoản khấu
+      // trừ vật tư cấp hộ ở kỳ thanh toán còn nháp của hợp đồng giao thầu đó.
+      const supplied = fresh.kind === 'PHIEU_XUAT' ? fresh : fresh.kind === 'PHIEU_HOAN' && fresh.sourceVoucherId ? await tx.stockVoucher.findUnique({ where: { id: fresh.sourceVoucherId }, select: { issueTarget: true, subcontractId: true } }) : null;
+      if (supplied?.issueTarget === 'THAU_PHU' && supplied.subcontractId) await syncDraftPeriodsOfSubcontract(db, supplied.subcontractId, me.userId);
       await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })) } });
     });
     return this.result(scoped, me, id);

@@ -296,7 +296,7 @@ function SummaryTab({ p, editable, reload }: { p: PeriodDetail; editable: boolea
           {row('Giá trị kỳ sau thuế', s.giaTriSauThue)}
           {row('Thu hồi tạm ứng', s.tamUng.thuHoi, s.tamUng.suaTay ? `Sửa tay (dự kiến ${formatMoney(s.tamUng.thuHoiDuKien)}): ${s.tamUng.lyDoSuaTay ?? ''}` : `Số dư tạm ứng trước kỳ ${formatMoney(s.tamUng.soDuTruocKy)}, sau kỳ ${formatMoney(s.tamUng.soDuSauKy)}`)}
           {row('Tiền giữ lại', s.giuLai.giuLai, s.giuLai.suaTay ? `Sửa tay (dự kiến ${formatMoney(s.giuLai.duKien)}): ${s.giuLai.lyDoSuaTay ?? ''}` : `Đã giữ lại trước kỳ ${formatMoney(s.giuLai.daGiuLaiTruocKy)}${s.giuLai.tran ? `, trần ${formatMoney(s.giuLai.tran)}` : ''}`)}
-          {row('Khấu trừ khác', s.tongKhauTruKhac, s.khauTruKhac.map((d) => `${d.dienGiai}: ${formatMoney(d.soTien)}`).join(' · ') || null)}
+          {row('Khấu trừ khác', s.tongKhauTruKhac, [...s.khauTruKhac, ...(s.khauTruCapHo ?? [])].map((d) => `${d.dienGiai}: ${formatMoney(d.soTien)}`).join(' · ') || null)}
           {row('Giá trị đề nghị thanh toán kỳ này', s.giaTriDeNghi, null, true)}
           {s.giaTriDuocChapNhan !== null && row('Giá trị được chấp nhận', s.giaTriDuocChapNhan)}
           {row('Lũy kế giá trị sau thuế đến kỳ này', s.luyKe.giaTriSauThueDenKyNay, s.tranThanhToan ? `Trần thanh toán ${formatMoney(s.tranThanhToan)}` : 'Chưa có trần thanh toán tại ngày cuối kỳ')}
