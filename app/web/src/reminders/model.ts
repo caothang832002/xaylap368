@@ -3,7 +3,9 @@
 export type ReminderKind =
   | 'BAO_LANH' | 'CHUNG_CHI' | 'BAO_HIEM' | 'KIEM_DINH' | 'BAO_HANH' | 'SUA_CHUA_BAO_HANH' | 'NHAT_KY' | 'TON_TAI_NGHIEM_THU' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI' | 'THANH_TOAN' | 'HOA_DON'
   // M11-3 (docs/47 mục 6.6): hạn thông báo, chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt. Màn hình nguồn: việc M11-5, M11-6.
-  | 'THAY_DOI' | 'MOC_HOP_DONG';
+  | 'THAY_DOI' | 'MOC_HOP_DONG'
+  // M12-3 (docs/48 mục 4.3): công việc chậm, nguy cơ trễ mốc hợp đồng. Mới thêm tên loại; màn hình nguồn: việc M12-4, M12-7.
+  | 'TIEN_DO';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -46,7 +48,7 @@ export interface Inbox {
 export const KIND_LABELS: Record<ReminderKind, string> = {
   BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', BAO_HIEM: 'Bảo hiểm', KIEM_DINH: 'Kiểm định thiết bị', BAO_HANH: 'Bảo hành', SUA_CHUA_BAO_HANH: 'Sửa chữa bảo hành',
   NHAT_KY: 'Nhật ký', TON_TAI_NGHIEM_THU: 'Tồn tại nghiệm thu', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn',
-  THAY_DOI: 'Thay đổi hợp đồng', MOC_HOP_DONG: 'Mốc hợp đồng',
+  THAY_DOI: 'Thay đổi hợp đồng', MOC_HOP_DONG: 'Mốc hợp đồng', TIEN_DO: 'Tiến độ',
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
 

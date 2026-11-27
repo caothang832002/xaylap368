@@ -379,25 +379,29 @@ describe.skipIf(!hasDatabase)('M12-1: tiến độ thi công — dữ liệu và
     await put(director, '/cau-hinh-tien-do', original, 403);
     await put(admin, '/cau-hinh-tien-do', { ...original, ngayLamViec: [] }, 400);
     await put(admin, '/cau-hinh-tien-do', { ...original, nguongChamVangDiem: 30 }, 400);
+    // Dùng một công việc ở năm 2031 để ngày nghỉ CHUNG đặt tạm ở đây không đụng tới các tệp kiểm thử tiến độ khác chạy song song.
+    const far = (await post(chief, `/tien-do/${scheduleId}/cong-viec`, task('Việc thử lịch (giả lập)', '2031-03-03', '2031-03-08', { cachTinh: 'NHAP_TAY' }))) as TaskView;
+    expect(far.thoiLuongNgay).toBe(6); // thứ Hai đến thứ Bảy
     try {
-      // A: 02/11–07/11 = 6 ngày làm việc; thêm ngày nghỉ chung 03/11 → 5.
-      expect(await put(admin, '/cau-hinh-tien-do', { ...original, ngayNghi: ['2026-11-03'] })).toMatchObject({ ngayNghi: ['2026-11-03'] });
-      expect((await taskOf(taskA)).thoiLuongNgay).toBe(5);
-      // Dự án ghi đè: nghỉ 04/11 và 05/11 thay cho danh sách chung → 4.
-      await put(chief, `/du-an/${projectId}/tien-do/ngay-nghi`, { ngayNghi: ['2026-11-05', '2026-11-04'] }, 403);
-      await put(director, `/du-an/${projectId}/tien-do/ngay-nghi`, { ngayNghi: ['2026-11-31'] }, 400);
-      expect(await put(director, `/du-an/${projectId}/tien-do/ngay-nghi`, { ngayNghi: ['2026-11-05', '2026-11-04'] })).toEqual({ ngayLamViec: [1, 2, 3, 4, 5, 6], ngayNghi: ['2026-11-04', '2026-11-05'], nguonNgayNghi: 'DU_AN' });
-      expect((await taskOf(taskA)).thoiLuongNgay).toBe(4);
+      // Thêm ngày nghỉ chung 04/03/2031 → 5 ngày làm việc.
+      expect(await put(admin, '/cau-hinh-tien-do', { ...original, ngayNghi: ['2031-03-04'] })).toMatchObject({ ngayNghi: ['2031-03-04'] });
+      expect((await taskOf(far.id)).thoiLuongNgay).toBe(5);
+      // Dự án ghi đè: nghỉ 05/03 và 06/03 thay cho danh sách chung → 4.
+      await put(chief, `/du-an/${projectId}/tien-do/ngay-nghi`, { ngayNghi: ['2031-03-06', '2031-03-05'] }, 403);
+      await put(director, `/du-an/${projectId}/tien-do/ngay-nghi`, { ngayNghi: ['2031-02-30'] }, 400);
+      expect(await put(director, `/du-an/${projectId}/tien-do/ngay-nghi`, { ngayNghi: ['2031-03-06', '2031-03-05'] })).toEqual({ ngayLamViec: [1, 2, 3, 4, 5, 6], ngayNghi: ['2031-03-05', '2031-03-06'], nguonNgayNghi: 'DU_AN' });
+      expect((await taskOf(far.id)).thoiLuongNgay).toBe(4);
       expect((await view()).lich.nguonNgayNghi).toBe('DU_AN');
       expect(await get(engineer, `/du-an/${projectId}/tien-do/lich`)).toMatchObject({ nguonNgayNghi: 'DU_AN' });
       await get(outsider, `/du-an/${projectId}/tien-do/lich`, 404);
       // Bỏ ghi đè: quay về danh sách chung.
-      expect(await put(director, `/du-an/${projectId}/tien-do/ngay-nghi`, { ngayNghi: null })).toMatchObject({ ngayNghi: ['2026-11-03'], nguonNgayNghi: 'CHUNG' });
-      expect((await taskOf(taskA)).thoiLuongNgay).toBe(5);
+      expect(await put(director, `/du-an/${projectId}/tien-do/ngay-nghi`, { ngayNghi: null })).toMatchObject({ ngayNghi: ['2031-03-04'], nguonNgayNghi: 'CHUNG' });
+      expect((await taskOf(far.id)).thoiLuongNgay).toBe(5);
     } finally {
       await put(admin, '/cau-hinh-tien-do', original);
     }
-    expect((await taskOf(taskA)).thoiLuongNgay).toBe(6);
+    expect((await taskOf(far.id)).thoiLuongNgay).toBe(6);
+    await del(chief, `/cong-viec-tien-do/${far.id}`);
   });
 
   it('mỗi hợp đồng tối đa một bản đang dùng: đặt bản mới thì bản cũ sang lưu trữ; bản lưu trữ chỉ để xem; chỉ xóa được bản nháp chưa có baseline đã duyệt', async () => {

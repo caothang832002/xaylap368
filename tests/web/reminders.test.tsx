@@ -32,7 +32,8 @@ afterEach(() => {
 
 describe('M7-2: hàm thuần của trung tâm nhắc hạn', () => {
   it('tên loại đủ 13 loại; tham số lọc; câu còn lại; tên loại kèm số đếm của máy chủ', () => {
-    expect(Object.keys(KIND_LABELS)).toHaveLength(15); // M11-3: thêm thay đổi hợp đồng, mốc hợp đồng
+    expect(Object.keys(KIND_LABELS)).toHaveLength(16); // M11-3: thêm thay đổi hợp đồng, mốc hợp đồng; M12-3: thêm tiến độ
+    expect(kindLabel('TIEN_DO')).toBe('Tiến độ');
     expect(kindLabel('KIEM_DINH')).toBe('Kiểm định thiết bị');
     expect(kindLabel('LOAI_MOI')).toBe('LOAI_MOI'); // loại máy chủ thêm sau vẫn hiện được
     expect(boardQuery({ loai: '', duAnId: '' })).toBe('');
@@ -91,7 +92,7 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     const kindSelect = screen.getByLabelText('Loại') as HTMLSelectElement;
     await waitFor(() => expect(within(kindSelect).getByRole('option', { name: 'Bảo hiểm (2 sắp đến hạn)' })).toBeInTheDocument());
     expect(within(kindSelect).getByRole('option', { name: 'Bảo hành (1 quá hạn, 1 sắp đến hạn)' })).toBeInTheDocument();
-    expect(within(kindSelect).getAllByRole('option')).toHaveLength(16); // "Tất cả các loại" + 15 loại (M11-3 thêm thay đổi hợp đồng, mốc hợp đồng)
+    expect(within(kindSelect).getAllByRole('option')).toHaveLength(17); // "Tất cả các loại" + 16 loại (M11-3 thêm thay đổi hợp đồng, mốc hợp đồng; M12-3 thêm tiến độ)
   });
 
   it('lọc theo loại và dự án thì gọi lại máy chủ với tham số lọc; giao diện không tự lọc', async () => {
@@ -152,6 +153,6 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     await screen.findByRole('table', { name: 'Các hạn cần nhắc' });
     expect(screen.getByText('Đã quá hạn', { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu')).toHaveTextContent('Đã quá hạn1');
     expect(screen.queryByText(/Thông báo mới/)).toBeNull();
-    expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(16);
+    expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(17);
   });
 });
