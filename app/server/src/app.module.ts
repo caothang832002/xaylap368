@@ -21,6 +21,7 @@ import { ChangesController } from './changes/changes.controller.js';
 import { MilestonesController } from './changes/milestones.controller.js';
 import { ScheduleController } from './schedule/schedule.controller.js';
 import { ScheduleBaselinesController } from './schedule/schedule-baselines.controller.js';
+import { ScheduleImportController } from './schedule/schedule-import.controller.js';
 import { CompletionController } from './completion/completion.controller.js';
 import { CompletionExportController } from './completion/completion-export.controller.js';
 import { DrawingsController } from './completion/drawings.controller.js';
@@ -130,6 +131,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     MilestonesController,
     ScheduleController,
     ScheduleBaselinesController,
+    ScheduleImportController,
   ],
   providers: [
     InitialAdminBootstrap,

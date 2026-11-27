@@ -44,3 +44,9 @@ docker compose exec server node dist/seed/cli.js
 ```
 
 Một lệnh nạp cả hai bộ: bộ M1 trước, rồi bộ toàn chuỗi. Mật khẩu các tài khoản giả lập lấy từ biến `SEED_PASSWORD` (mặc định `doi-mat-khau-gia-lap`, chỉ dùng để thử). Lệnh chạy lại được nhiều lần: bỏ qua bộ M1 nếu dự án `GL-CAU-01` đã có, bỏ qua bộ toàn chuỗi nếu kho `GL-KCT-01` đã có (máy đã nạp bộ M1 từ trước chỉ cần chạy lại lệnh để có thêm bộ toàn chuỗi). Đặt `SEED_CHAIN=khong` để chỉ nạp bộ M1. Lệnh từ chối chạy khi `NODE_ENV=production`.
+
+## Tiến độ: tệp XML mẫu của Microsoft Project (`docs/48`, việc M12-2)
+
+- `tien-do-mau-msp.xml`: tệp **tự soạn** theo định dạng XML công khai mà Microsoft Project lưu ra, để thử bộ đọc tiến độ. Không lấy từ tệp thật của 368; tên việc, ngày, chi phí đều là giả.
+- 7 công việc (2 việc tóm tắt, 4 công việc, 1 mốc) của mố M1 và trụ T1, tháng 11/2026; 6 liên kết việc trước đủ các kiểu FS, SS, FF, có độ trễ +2 và −1 ngày; baseline 0 ở 5 việc.
+- Cố ý có một dòng tổng của dự án, một dòng trống, một lịch, hai nguồn lực, hai dòng phân công và một khoản chi phí: phần mềm phải bỏ qua và báo rõ.

@@ -3128,6 +3128,7 @@ model Schedule {
   tasks        ScheduleTask[]
   dependencies ScheduleDependency[]
   baselines    ScheduleBaseline[]
+  imports      ScheduleImport[]
 
   @@index([projectId])
   @@index([contractId])
@@ -3158,6 +3159,8 @@ model ScheduleTask {
   manualPercentDate DateTime?        @db.Date
   actualStart   DateTime?            @db.Date
   actualEnd     DateTime?            @db.Date
+  /// M12-2: việc không còn trong tệp ở lần nhập lại gần nhất (mặc định được giữ và đánh dấu).
+  missingFromFile   Boolean              @default(false)
   /// Mốc hợp đồng của M11 (nguồn duy nhất của mốc; tiến độ chỉ gắn vào).
   milestoneId   String?              @db.Uuid
   createdById   String?              @db.Uuid
@@ -3279,4 +3282,32 @@ model ScheduleSetting {
   holidays    Json
   updatedById String?  @db.Uuid
   updatedAt   DateTime @updatedAt
+}
+
+enum ScheduleImportKind {
+  MSP_XML
+  EXCEL
+}
+
+/// M12-2 (docs/48 mục 3.1): một lần nhập tệp tiến độ. Tệp gốc lưu ở bảng Attachment (có mã băm), loại đối tượng "ScheduleImport".
+model ScheduleImport {
+  id           String             @id @default(uuid()) @db.Uuid
+  projectId    String             @db.Uuid
+  scheduleId   String             @db.Uuid
+  kind         ScheduleImportKind
+  fileName     String
+  attachmentId String?            @db.Uuid
+  added        Int
+  updated      Int
+  deleted      Int
+  /// Việc không còn trong tệp được giữ lại và đánh dấu.
+  keptMissing  Int
+  warnings     Json
+  createdById  String?            @db.Uuid
+  createdAt    DateTime           @default(now())
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([scheduleId, createdAt])
 }
