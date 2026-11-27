@@ -84,6 +84,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   Rfi: 'projectId',
   RfiEntry: 'projectId',
   SiteIssue: 'projectId',
+  // M6 (docs/46): danh mục hồ sơ hoàn thành.
+  CompletionItem: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
