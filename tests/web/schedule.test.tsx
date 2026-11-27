@@ -67,7 +67,10 @@ const progress = (extra: Partial<Progress> = {}): Progress => ({
 });
 const detail = (extra: Partial<ScheduleDetail> = {}): ScheduleDetail => ({
   id: 's1', duAnId: 'p1', hopDongId: 'c1', ten: 'Tiến độ thi công cầu giả lập', trangThai: 'DANG_DUNG', lich: { ngayLamViec: [1, 2, 3, 4, 5, 6], ngayNghi: [], nguonNgayNghi: 'CHUNG' },
-  congViec: TASKS.map((t) => ({ id: t.id, ma: t.ma, ten: t.ten, loai: t.loai, cachTinh: t.cachTinh, batDau: t.batDau, ketThuc: t.ketThuc })),
+  congViec: TASKS.map((t) => ({
+    id: t.id, ma: t.ma, maWbs: null, ten: t.ten, chaId: t.chaId, cap: t.cap, loai: t.loai, cachTinh: t.cachTinh, batDau: t.batDau, ketThuc: t.ketThuc, hangMucId: null, gang: t.gang, mocHopDongId: t.mocHopDong?.id ?? null, batDauThucTe: null, ketThucThucTe: null,
+    khoiLuong: t.khoiLuong.map((q) => ({ dongBoqKey: q.dongBoqKey, maDong: q.maDong, noiDung: q.noiDung, donVi: q.donVi, khoiLuong: q.keHoach, conTrongBoq: true })),
+  })),
   phuThuoc: [{ id: 'd1', viecTruocId: 't2', viecSauId: 't3', kieu: 'FS', doTre: 2, ngaySomNhat: '2026-11-18T00:00:00.000Z', viPham: true }],
   baseline: [baseline()], canhBao: [], ghiChu: 'Phần mềm không tự dời lịch theo phụ thuộc; phụ thuộc bị vi phạm chỉ được cảnh báo.', ...extra,
 });
@@ -264,7 +267,7 @@ describe('M12-4: màn hình Tiến độ trên máy tính', () => {
     mockServer(routes(KEEPER, { '/api/du-an/p1/tien-do': [row({ trangThai: 'NHAP' })] }));
     const first = render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId={null} />);
     await screen.findByRole('table', { name: 'Cây công việc' });
-    expect(screen.queryByRole('link', { name: 'Nhập tệp' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Nhập tệp' })).toBeNull());
     expect(screen.queryByRole('button', { name: 'Chụp baseline' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Đặt làm bản đang dùng' })).toBeNull();
     expect(screen.queryByText('Lập bản tiến độ mới')).toBeNull();
@@ -328,7 +331,7 @@ describe('M12-4: baseline', () => {
     expect(rows[0]).toHaveTextContent('Baseline 0Đã duyệt01/11/2026 — Chỉ huy trưởng giả lập02/11/2026 — Giám đốc dự án giả lập');
     expect(within(rows[0]).queryByRole('button')).toBeNull();
     await waitFor(() => expect(rows[1]).toHaveTextContent('Bạn là người chụp nên không tự duyệt'));
-    expect(within(rows[1]).queryByRole('button')).toBeNull();
+    expect(within(rows[1]).queryByRole('button', { name: 'Duyệt' })).toBeNull();
     fireEvent.click(within(rows[2]).getByRole('button', { name: 'Duyệt' }));
     await waitFor(() => expect(sent(server, 'POST').map((c) => c.url)).toEqual(['/api/baseline-tien-do/b2/duyet']));
     first.unmount();

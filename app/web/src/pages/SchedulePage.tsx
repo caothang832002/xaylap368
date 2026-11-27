@@ -5,7 +5,7 @@
 // - Nguy cơ trễ mốc hợp đồng lấy từ M11 (liên quan PL-27, CHUA-DOI-CHIEU): chỉ là cảnh báo, không chặn gì.
 // - Tiến độ không có số tiền (docs/48 mục 4.8). Nút chỉ ẩn bớt theo quyền; máy chủ vẫn là nơi quyết định.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
-import { CalendarCheck, Camera, ChevronDown, ChevronRight, FileSpreadsheet, FileUp, Flag, Gauge, TriangleAlert } from 'lucide-react';
+import { CalendarCheck, Camera, ChevronDown, ChevronRight, FileSpreadsheet, FileUp, Flag, Gauge, ListPlus, TriangleAlert } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, errorText, Status, useLoad, usePermission, type Me } from '../components/common';
@@ -17,6 +17,7 @@ import {
   type BaselineView, type GanttScale, type Progress, type ProgressTask, type ScheduleDetail, type ScheduleRow,
 } from '../schedule/model';
 import { useNarrow } from '../schedule/useNarrow';
+import { BaselineEditDialog, ProjectCalendar, ScheduleManage, TaskDialog } from './ScheduleEdit';
 import { ScheduleGantt } from './ScheduleGantt';
 import { ScheduleTaskView } from './ScheduleTask';
 
@@ -124,7 +125,8 @@ function CaptureBaseline({ detail, onClose, onDone }: { detail: ScheduleDetail; 
 }
 
 /** Bảng baseline của bản tiến độ; người có quyền duyệt (không phải người chụp) duyệt baseline nháp. */
-function Baselines({ detail, canApprove, myId, onChanged }: { detail: ScheduleDetail; canApprove: boolean; myId: string | null; onChanged: () => void }) {
+function Baselines({ detail, canEdit, canApprove, myId, onChanged }: { detail: ScheduleDetail; canEdit: boolean; canApprove: boolean; myId: string | null; onChanged: () => void }) {
+  const [editing, setEditing] = useState<BaselineView | null>(null);
   const columns: Column<BaselineView>[] = [
     { key: 'ten', header: 'Baseline', render: (b) => <span className="ui-khong-xuong-dong">{b.ten}</span> },
     { key: 'trang-thai', header: 'Trạng thái', render: (b) => <StatusBadge tone={b.trangThai === 'DA_DUYET' ? 'dat' : 'cho'}>{b.trangThai === 'DA_DUYET' ? 'Đã duyệt' : 'Nháp, chờ duyệt'}</StatusBadge> },
@@ -135,13 +137,31 @@ function Baselines({ detail, canApprove, myId, onChanged }: { detail: ScheduleDe
       key: 'thao-tac',
       header: 'Thao tác',
       render: (b) => {
-        if (b.trangThai !== 'NHAP' || !canApprove || detail.trangThai === 'LUU_TRU') return null;
-        // docs/48 mục 4.4: người chụp không tự duyệt (máy chủ cũng từ chối).
-        if (myId && b.nguoiChupId === myId) return <span className="ui-chu-phu">Bạn là người chụp nên không tự duyệt</span>;
+        if (b.trangThai !== 'NHAP' || detail.trangThai === 'LUU_TRU') return null;
         return (
-          <ActionButton small action={() => api.post(`/baseline-tien-do/${b.id}/duyet`)} onDone={onChanged} confirm={`Duyệt ${b.ten}? Baseline đã duyệt không sửa, không xóa được.`}>
-            Duyệt
-          </ActionButton>
+          <>
+            {/* docs/48 mục 4.4: người chụp không tự duyệt (máy chủ cũng từ chối). */}
+            {canApprove &&
+              (myId && b.nguoiChupId === myId ? (
+                <span className="ui-chu-phu">Bạn là người chụp nên không tự duyệt</span>
+              ) : (
+                <ActionButton small action={() => api.post(`/baseline-tien-do/${b.id}/duyet`)} onDone={onChanged} confirm={`Duyệt ${b.ten}? Baseline đã duyệt không sửa, không xóa được.`}>
+                  Duyệt
+                </ActionButton>
+              ))}
+            {/* M12-4b: baseline còn nháp thì người lập tiến độ sửa tên, lý do, căn cứ hoặc xóa để chụp lại. */}
+            {canEdit && (
+              <>
+                {' '}
+                <Button variant="chu" small aria-label={`Sửa ${b.ten}`} onClick={() => setEditing(b)}>
+                  Sửa
+                </Button>{' '}
+                <ActionButton variant="chu" small action={() => api.delete(`/baseline-tien-do/${b.id}`)} onDone={onChanged} confirm={`Xóa ${b.ten} (còn nháp)? Muốn có lại thì chụp baseline mới.`}>
+                  Xóa nháp
+                </ActionButton>
+              </>
+            )}
+          </>
         );
       },
     },
@@ -149,6 +169,17 @@ function Baselines({ detail, canApprove, myId, onChanged }: { detail: ScheduleDe
   return (
     <Card title="Baseline">
       <DataTable columns={columns} rows={detail.baseline} rowKey={(b) => b.id} caption="Baseline của bản tiến độ" empty={{ title: 'Chưa có baseline', hint: 'Chụp baseline để giữ lại kế hoạch gốc; về sau so thực tế với baseline đã duyệt.' }} />
+      {editing && (
+        <BaselineEditDialog
+          baseline={editing}
+          projectId={detail.duAnId}
+          onClose={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
+            onChanged();
+          }}
+        />
+      )}
     </Card>
   );
 }
@@ -233,6 +264,7 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, me, reloadList }: { 
   const [scale, setScale] = useState<GanttScale>('tuan');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [capturing, setCapturing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const narrow = useNarrow();
   const canEdit = usePermission('TIEN_DO_SUA', projectId);
   const canApprove = usePermission('TIEN_DO_DUYET', projectId);
@@ -257,7 +289,7 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, me, reloadList }: { 
   if (taskId) {
     return (
       <Status state={progress}>
-        {(p) => <Status state={detail}>{(d) => <ScheduleTaskView projectId={projectId} detail={d} progress={p} taskId={taskId} canEdit={canEdit && editable} onChanged={reload} />}</Status>}
+        {(p) => <Status state={detail}>{(d) => <ScheduleTaskView key={taskId} projectId={projectId} detail={d} progress={p} taskId={taskId} canEdit={canEdit && editable} onChanged={reload} />}</Status>}
       </Status>
     );
   }
@@ -273,6 +305,11 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, me, reloadList }: { 
               <ButtonLink variant="phu" href={href(`tien-do/${schedule.id}/nhap-tep`)} icon={<FileUp />}>
                 Nhập tệp
               </ButtonLink>
+            )}
+            {canEdit && editable && (
+              <Button variant="phu" icon={<ListPlus />} onClick={() => setAdding(true)}>
+                Thêm công việc
+              </Button>
             )}
             <ActionButton variant="phu" action={() => downloadFile(`/tien-do/${schedule.id}/xuat-excel`, `tien-do-${schedule.id.slice(0, 8)}.xlsx`)}>
               <FileSpreadsheet size={18} aria-hidden="true" /> Xuất Excel
@@ -348,7 +385,7 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, me, reloadList }: { 
               {p.congViec.length === 0 ? (
                 <EmptyState
                   title="Bản tiến độ chưa có công việc"
-                  hint="Nhập tiến độ từ tệp XML của Microsoft Project hoặc tệp Excel theo mẫu."
+                  hint="Nhập tiến độ từ tệp XML của Microsoft Project hoặc tệp Excel theo mẫu, hoặc bấm Thêm công việc để lập bằng tay."
                   action={canEdit && editable ? <ButtonLink href={href(`tien-do/${schedule.id}/nhap-tep`)}>Nhập tệp</ButtonLink> : undefined}
                 />
               ) : narrow ? (
@@ -361,7 +398,36 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, me, reloadList }: { 
         }}
       </Status>
 
-      <Status state={detail}>{(d) => <Baselines detail={d} canApprove={canApprove} myId={me?.id ?? null} onChanged={reload} />}</Status>
+      <Status state={detail}>{(d) => <Baselines detail={d} canEdit={canEdit && editable} canApprove={canApprove} myId={me?.id ?? null} onChanged={reload} />}</Status>
+      {/* M12-4b: ngày nghỉ riêng của dự án; đổi tên, lưu trữ, xóa bản tiến độ. */}
+      <Collapsible title="Lịch làm việc và ngày nghỉ của dự án">
+        <ProjectCalendar projectId={projectId} canApprove={canApprove} onChanged={reload} />
+      </Collapsible>
+      {(canEdit || canApprove) && (
+        <Collapsible title="Quản lý bản tiến độ này">
+          <ScheduleManage
+            schedule={schedule}
+            canEdit={canEdit}
+            canApprove={canApprove}
+            onChanged={reload}
+            onDeleted={() => {
+              reloadList();
+              go(`du-an/${projectId}/tien-do`);
+            }}
+          />
+        </Collapsible>
+      )}
+      {adding && detail.data && (
+        <TaskDialog
+          detail={detail.data}
+          task={null}
+          onClose={() => setAdding(false)}
+          onSaved={() => {
+            setAdding(false);
+            reload();
+          }}
+        />
+      )}
       {capturing && detail.data && (
         <CaptureBaseline
           detail={detail.data}

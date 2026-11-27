@@ -76,4 +76,4 @@ GD-2 quá lớn cho một lần chạy nên chia hai phần (theo `docs/02`, m�
 - **Lớp mới trong `ui.css`**: `ui-gantt`, `ui-gantt-bang`, `ui-gantt-ten` (lề theo cấp qua biến `--cap`), `ui-tien-do-ds` (danh sách cây trên điện thoại), `ui-tien-trinh` (thanh %, bề rộng qua biến `--ty-le`). Dùng lại được cho các màn hình có cây và thanh % về sau.
 - **Dưới 900px** không vẽ Gantt (hook `schedule/useNarrow.ts`, cùng ngưỡng với `layout.css`).
 - Ảnh chụp: 11 ảnh `tien-do-*`; `menu-dien-thoai.png` chụp lại vì menu có thêm mục Tiến độ. Kiểm tra tràn ngang nay soát 199 lượt trang.
-
+- **Cập nhật M12-4b**: hộp thoại thêm – sửa công việc, khối gập mở "Sửa phụ thuộc", "Sửa dòng khối lượng gắn" (mỗi dòng một khối ô xếp dọc `ui-dong-lap`), "Lịch làm việc và ngày nghỉ của dự án", "Quản lý bản tiến độ này"; lỗi của máy chủ hiện cạnh nút trong hộp thoại. Thêm 6 ảnh chụp; kiểm tra tràn ngang nay soát 205 lượt trang.
