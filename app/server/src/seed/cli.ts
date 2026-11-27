@@ -1,4 +1,4 @@
-// Lệnh nạp dữ liệu giả lập M1 vào cơ sở dữ liệu đang cấu hình (DATABASE_URL):
+// Lệnh nạp dữ liệu giả lập (bộ M1, rồi bộ toàn chuỗi của việc TQ-2) vào cơ sở dữ liệu đang cấu hình (DATABASE_URL):
 //   npm run build -w app/server && npm run seed:gia-lap -w app/server
 //   (Docker) docker compose exec server node dist/seed/cli.js
 // Chạy ứng dụng trong tiến trình, nạp dữ liệu qua chính API (đủ kiểm tra nghiệp vụ, phân quyền).
@@ -12,10 +12,12 @@ import { AppModule } from '../app.module.js';
 import { configureApp } from '../app.setup.js';
 import { hashPassword } from '../auth/password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { httpApiClient, loadFakeData } from './fake-data-loader.js';
+import { loadChainData } from './fake-chain-loader.js';
+import { httpApiClient, loadFakeData, type LoadResult } from './fake-data-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
+const DEFAULT_CHAIN_FILE = resolve(here, '../../../../data/gia-lap/chuoi-toan-trinh.json');
 
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production' && process.env.CHO_PHEP_NAP_GIA_LAP !== 'co') {
@@ -24,16 +26,14 @@ async function main(): Promise<void> {
   const file = process.env.SEED_FILE ?? DEFAULT_FILE;
   const password = process.env.SEED_PASSWORD ?? 'doi-mat-khau-gia-lap';
   const data = JSON.parse(readFileSync(file, 'utf8'));
+  // Bộ toàn chuỗi (nhật ký → nghiệm thu → thanh toán → thu tiền → vật tư): đặt SEED_CHAIN=khong để chỉ nạp bộ M1.
+  const chainData = process.env.SEED_CHAIN === 'khong' ? null : JSON.parse(readFileSync(process.env.SEED_CHAIN_FILE ?? DEFAULT_CHAIN_FILE, 'utf8'));
 
   const app = configureApp(await NestFactory.create(AppModule, { logger: ['error', 'warn'] }));
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };
   const prisma = app.get(PrismaService);
   try {
-    if (await prisma.project.findUnique({ where: { code: data.duAn.ma } })) {
-      console.log(`Dự án ${data.duAn.ma} đã có trong cơ sở dữ liệu; bỏ qua.`);
-      return;
-    }
     // Tài khoản nạp dữ liệu: quản trị giả lập, tạo thẳng trong CSDL nếu chưa có.
     const adminName = 'nap-du-lieu.gialap';
     const admin =
@@ -48,11 +48,36 @@ async function main(): Promise<void> {
       }));
     const api = httpApiClient(`http://127.0.0.1:${address.port}/api`);
     const adminToken = await api.login(admin.username, password);
-    const result = await loadFakeData(api, adminToken, data, { today: new Date(), suffix: '', password });
-    console.log('Đã nạp dữ liệu giả lập M1.');
+    const accounts = (list: { vaiTro: string; tenDangNhap: string }[]) => Object.fromEntries(list.map((u) => [u.vaiTro, u.tenDangNhap]));
+
+    // 1. Bộ M1. Đã có dự án thì bỏ qua, chỉ lấy lại mã dự án và hợp đồng để nạp tiếp bộ toàn chuỗi.
+    let result: LoadResult;
+    const existing = await prisma.project.findUnique({ where: { code: data.duAn.ma } });
+    if (existing) {
+      console.log(`Dự án ${data.duAn.ma} đã có trong cơ sở dữ liệu; bỏ qua bộ M1.`);
+      const contract = await prisma.contract.findFirst({ where: { projectId: existing.id, number: data.hopDongNhanThau.so } });
+      if (!contract) throw new Error(`Dự án ${data.duAn.ma} đã có nhưng thiếu hợp đồng ${data.hopDongNhanThau.so}: không nạp tiếp được.`);
+      result = { duAnId: existing.id, hopDongNhanThauId: contract.id, hopDongGiaoThauIds: [], baoLanhIds: [], tamUngId: '', taiKhoan: accounts(data.nguoiDung) };
+    } else {
+      result = await loadFakeData(api, adminToken, data, { today: new Date(), suffix: '', password });
+      console.log('Đã nạp dữ liệu giả lập M1.');
+    }
+
+    // 2. Bộ toàn chuỗi (TQ-2). Dấu hiệu đã nạp: kho công trình giả lập đã có.
+    let chainAccounts: Record<string, string> = {};
+    if (chainData) {
+      if (await prisma.warehouse.findUnique({ where: { code: chainData.kho.ma } })) {
+        console.log(`Kho ${chainData.kho.ma} đã có trong cơ sở dữ liệu; bỏ qua bộ toàn chuỗi.`);
+        chainAccounts = accounts(chainData.nguoiDung);
+      } else {
+        const chain = await loadChainData(api, adminToken, result, data, chainData, { suffix: '', password });
+        chainAccounts = chain.taiKhoan;
+        console.log(`Đã nạp dữ liệu giả lập toàn chuỗi: ${chain.nhatKyIds.length} nhật ký, ${chain.bienBanIds.length} biên bản nghiệm thu, ${chain.kyThanhToanIds.length} kỳ thanh toán, 1 hóa đơn, 1 lần thu tiền, ${chain.phieuXuatIds.length + 1} phiếu kho.`);
+      }
+    }
     console.log(`Dự án: ${result.duAnId}`);
     console.log('Tài khoản (mật khẩu theo SEED_PASSWORD):');
-    for (const [role, username] of Object.entries(result.taiKhoan)) console.log(`  ${role.padEnd(16)} ${username}`);
+    for (const [role, username] of Object.entries({ ...result.taiKhoan, ...chainAccounts })) console.log(`  ${role.padEnd(20)} ${username}`);
   } finally {
     await app.close();
   }
