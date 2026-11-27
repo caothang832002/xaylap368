@@ -161,7 +161,13 @@ function PeriodDetail({ id }: { id: string }) {
           </p>
           <PriceNote hidden={p.daCheDonGia} />
           <DataTable caption={`Khối lượng kỳ ${p.ky}`} columns={lineColumns} rows={p.dong} rowKey={(l) => l.dongBoqKey} empty={{ title: 'Kỳ này không có dòng khối lượng.' }} />
-          {p.khauTru.length > 0 && <DataTable caption={`Khấu trừ kỳ ${p.ky}`} columns={deductionColumns} rows={p.khauTru} rowKey={(_, i) => String(i)} />}
+          {p.khauTru.length > 0 && (
+            <>
+              <h3>Khấu trừ</h3>
+              <DataTable caption={`Khấu trừ kỳ ${p.ky}`} columns={deductionColumns} rows={p.khauTru} rowKey={(_, i) => String(i)} />
+            </>
+          )}
+          {p.tongHop && <h3>Tổng hợp kỳ</h3>}
           {p.tongHop && (
             <dl className="ui-thong-tin">
               <dt>Giá trị kỳ này</dt>

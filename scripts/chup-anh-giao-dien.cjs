@@ -656,6 +656,51 @@ const loggedIn = (hash) => async (page) => {
   await page.goto(`${BASE}/#/${hash}`);
 };
 
+// ---- M8-7: tài khoản ngoài (thầu phụ giả lập) — đè lên máy chủ giả lập chung bằng dữ liệu của riêng các trang rút gọn.
+const ngoaiMe = { id: 'n3', tenDangNhap: 'thauphu.gl', hoTen: 'Thầu phụ giả lập', taiKhoanNgoai: true, vaiTro: [{ vaiTro: 'THAU_PHU', duAnId: 'p1', quyen: ['DU_AN_XEM'] }], quyenCapRieng: [] };
+const ngoaiContract = { id: 'tp1', number: 'HĐTP-GL-01', title: 'Thi công thân trụ T1–T4 (giả lập)', direction: 'GIAO_THAU', signedDate: '2026-08-15T00:00:00.000Z', projectId: 'p1', partyA: { name: 'Xây lắp 368 (giả lập)' }, partyB: { name: 'Công ty thầu phụ giả lập' } };
+const ngoaiBoq = { phienBan: { id: 'v1', number: 'HĐTP-GL-01', seq: 0 }, tong: '650000000', dong: [
+  { id: 'b1', code: 'BT.01', description: 'Bê tông thân trụ C30 (giao thầu)', unit: 'm3', quantity: '200.0000', unitPrice: '2000000', amount: '400000000' },
+  { id: 'b2', code: 'CT.01', description: 'Gia công, lắp dựng cốt thép thân trụ (giao thầu)', unit: 'tấn', quantity: '50.0000', unitPrice: '5000000', amount: '250000000' },
+] };
+const ngoaiPeriods = [
+  { id: 'k1', ky: 1, tuNgay: '2026-09-01T00:00:00.000Z', denNgay: '2026-09-30T00:00:00.000Z', trangThai: 'DA_CHOT', soDong: 2, giaTriKyNay: '150000000', giaTriDeNghi: '150000000', giaTriDuocChapNhan: '150000000' },
+  { id: 'k2', ky: 2, tuNgay: '2026-10-01T00:00:00.000Z', denNgay: '2026-10-31T00:00:00.000Z', trangThai: 'DA_DUYET', soDong: 1, giaTriKyNay: '120000000', giaTriDeNghi: '117000000', giaTriDuocChapNhan: null },
+];
+const ngoaiPeriod = {
+  id: 'k2', ky: 2, tuNgay: '2026-10-01T00:00:00.000Z', denNgay: '2026-10-31T00:00:00.000Z', trangThai: 'DA_DUYET',
+  dong: [{ dongBoqKey: 'lk1', maHieu: 'BT.01', noiDung: 'Bê tông thân trụ C30 (giao thầu)', donVi: 'm3', cachTinh: 'KHOI_LUONG', khoiLuongKyNay: '60.0000', tyLeLuyKe: null, unitPrice: '2000000', amount: '120000000' }],
+  khauTru: [{ loai: 'VAT_TU_CAP_HO', dienGiai: 'Vật tư cấp hộ theo phiếu xuất PX-KCT-0007 ngày 2026-10-12', tuPhieuKho: true, soTien: '3000000' }],
+  tongHop: { giaTriKy: '120000000', thue: '0', thuHoiTamUng: '0', giuLai: '0', khauTruKhac: '3000000', deNghi: '117000000', duocChapNhan: null },
+};
+const ngoaiSupplied = { contractId: 'tp1', daCheDonGia: true, tong: null, phieu: [
+  { soPhieu: 'PX-KCT-0007', ngay: '2026-10-12T00:00:00.000Z', vatTu: [{ ma: 'XM-PCB40', ten: 'Xi măng PCB40 (giả lập)', donVi: 'tấn', soLuong: '2.0000' }], coHoanLai: false, giaTriCapHo: null, kyKhauTru: { id: 'k2', ky: 2, trangThai: 'DA_DUYET', soTien: null } },
+  { soPhieu: 'PX-KCT-0011', ngay: '2026-11-05T00:00:00.000Z', vatTu: [{ ma: 'THEP-D16', ten: 'Thép thanh vằn D16 (giả lập)', donVi: 'kg', soLuong: '1250.0000' }], coHoanLai: true, giaTriCapHo: null, kyKhauTru: null },
+] };
+const ngoaiIssues = [
+  { id: 't1', so: 'TT-0003', mucDo: 'TRUNG_BINH', tieuDe: 'Rỗ bề mặt bê tông thân trụ T2 (giả lập)', viTri: 'Trụ T2, mặt thượng lưu', hanSua: '2026-12-05T00:00:00.000Z', trangThai: 'MO' },
+  { id: 't2', so: 'TT-0001', mucDo: 'NHE', tieuDe: 'Vệ sinh ván khuôn sau tháo dỡ (giả lập)', viTri: 'Bãi gia công', hanSua: '2026-11-20T00:00:00.000Z', trangThai: 'DONG' },
+];
+/** Đăng nhập bằng tài khoản thầu phụ giả lập: các đường dẫn nội bộ trả 403 như máy chủ thật, chỉ phần đã mở có dữ liệu. */
+const loggedInExternal = (hash) => async (page) => {
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url());
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (url.pathname === '/api/suc-khoe') return json({ trangThai: 'ok', coSoDuLieu: 'ok', thoiDiem: '' });
+    if (url.pathname === '/api/toi') return json(ngoaiMe);
+    if (url.pathname === '/api/du-an') return json([projects[0]]);
+    if (url.pathname === '/api/du-an/p1/hop-dong') return json([ngoaiContract]);
+    if (url.pathname === '/api/du-an/p1/ton-tai') return json(ngoaiIssues);
+    if (url.pathname === '/api/hop-dong/tp1') return json(ngoaiContract);
+    if (url.pathname === '/api/hop-dong/tp1/boq') return json(ngoaiBoq);
+    if (url.pathname === '/api/hop-dong/tp1/thau-phu/thanh-toan') return json(ngoaiPeriods);
+    if (url.pathname === '/api/thau-phu/thanh-toan/k2') return json(ngoaiPeriod);
+    if (url.pathname === '/api/hop-dong/tp1/thau-phu/cap-ho') return json(ngoaiSupplied);
+    return json({ message: 'Tài khoản ngoài không được dùng chức năng này.' }, 403);
+  });
+  await loggedIn(hash)(page);
+};
+
 (async () => {
   const browser = await chromium.launch();
   const desktop = { width: 1280, height: 800 };
@@ -915,6 +960,23 @@ const loggedIn = (hash) => async (page) => {
     }),
     await shoot(browser, 'quan-tri-nhat-ky-truy-cap-may-tinh', desktop, loggedIn('quan-tri/nhat-ky-truy-cap')),
     await shoot(browser, 'quan-tri-nhat-ky-truy-cap-dien-thoai', phone, loggedIn('quan-tri/nhat-ky-truy-cap')),
+    // M8-7: các trang rút gọn của tài khoản ngoài (thầu phụ giả lập) và trang tài khoản.
+    await shoot(browser, 'ngoai-du-an-may-tinh', desktop, loggedInExternal('du-an/p1')),
+    await shoot(browser, 'ngoai-du-an-dien-thoai', phone, loggedInExternal('du-an/p1')),
+    await shoot(browser, 'ngoai-hop-dong-may-tinh', desktop, loggedInExternal('hop-dong/tp1')),
+    await shoot(browser, 'ngoai-hop-dong-dien-thoai', phone, loggedInExternal('hop-dong/tp1')),
+    await shoot(browser, 'ngoai-ky-thanh-toan-may-tinh', desktop, async (page) => {
+      await loggedInExternal('hop-dong/tp1/thanh-toan')(page);
+      await page.getByRole('button', { name: 'Xem kỳ 2' }).click();
+    }),
+    await shoot(browser, 'ngoai-ky-thanh-toan-dien-thoai', phone, async (page) => {
+      await loggedInExternal('hop-dong/tp1/thanh-toan')(page);
+      await page.getByRole('button', { name: 'Xem kỳ 2' }).click();
+    }),
+    await shoot(browser, 'ngoai-cap-ho-may-tinh', desktop, loggedInExternal('hop-dong/tp1/cap-ho')),
+    await shoot(browser, 'ngoai-cap-ho-dien-thoai', phone, loggedInExternal('hop-dong/tp1/cap-ho')),
+    await shoot(browser, 'tai-khoan-may-tinh', desktop, loggedIn('tai-khoan')),
+    await shoot(browser, 'tai-khoan-dien-thoai', phone, loggedIn('tai-khoan')),
   ];
   await browser.close();
   if (results.some((o) => o > 0)) {
