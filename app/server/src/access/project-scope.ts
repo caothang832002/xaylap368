@@ -97,6 +97,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   WarrantyClaim: 'projectId',
   // M7-2: thông báo nhắc hạn của từng người (ngoài phạm vi dự án, truy vấn còn lọc theo người nhận).
   ReminderNotification: 'projectId',
+  // M8-6: phần việc mở thêm cho tài khoản ngoài theo dự án.
+  ExternalAccessSetting: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

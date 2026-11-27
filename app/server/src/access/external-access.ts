@@ -11,7 +11,7 @@
 
 import { SetMetadata } from '@nestjs/common';
 import type { Role } from '../generated/prisma/enums.js';
-import type { UserContext } from './user-context.js';
+import type { ExternalFeatureFlags, ExternalScope, UserContext } from './user-context.js';
 
 export const EXTERNAL_ROLES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'] as const satisfies readonly Role[];
 export type ExternalRole = (typeof EXTERNAL_ROLES)[number];
@@ -42,6 +42,65 @@ export function externalMayCall(ctx: UserContext, allowed: readonly ExternalRole
   return ctx.roles.some((r) => (allowed as readonly string[]).includes(r.role));
 }
 
+// ------------------------------------------------------------ Phần việc mở thêm theo dự án (M8-6)
+
+export type ExternalFeature = keyof ExternalFeatureFlags;
+
+/** Mọi cờ, kèm vai trò ngoài được hưởng và lời giải thích để màn hình cấu hình hiển thị. Mặc định TẮT hết. */
+export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: ExternalRole; ten: string; cot: 'subPayments' | 'subSupplied' | 'subSiteIssues' | 'subOwnPrices' | 'supervisorContract' }[] = [
+  { ma: 'thauPhuXemKyThanhToan', vaiTro: 'THAU_PHU', cot: 'subPayments', ten: 'Thầu phụ xem kỳ thanh toán đã duyệt của hợp đồng mình' },
+  { ma: 'thauPhuXemVatTuCapHo', vaiTro: 'THAU_PHU', cot: 'subSupplied', ten: 'Thầu phụ xem vật tư cấp hộ của hợp đồng mình' },
+  { ma: 'thauPhuXemTonTai', vaiTro: 'THAU_PHU', cot: 'subSiteIssues', ten: 'Thầu phụ xem tồn tại hiện trường giao cho mình' },
+  { ma: 'thauPhuXemDonGia', vaiTro: 'THAU_PHU', cot: 'subOwnPrices', ten: 'Thầu phụ thấy đơn giá, thành tiền của chính hợp đồng mình' },
+  { ma: 'tuVanGiamSatXemHopDong', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorContract', ten: 'Tư vấn giám sát xem hợp đồng nhận thầu và BOQ' },
+];
+
+export const EXTERNAL_FEATURES_OFF: ExternalFeatureFlags = { thauPhuXemKyThanhToan: false, thauPhuXemVatTuCapHo: false, thauPhuXemTonTai: false, thauPhuXemDonGia: false, tuVanGiamSatXemHopDong: false };
+
+type SettingRow = Partial<Record<(typeof EXTERNAL_FEATURES)[number]['cot'], boolean>>;
+
+/** Dòng cấu hình của dự án (hoặc chưa có) → bộ cờ. */
+export function featureFlagsOf(row: SettingRow | null | undefined): ExternalFeatureFlags {
+  const flags = { ...EXTERNAL_FEATURES_OFF };
+  for (const f of EXTERNAL_FEATURES) flags[f.ma] = row?.[f.cot] === true;
+  return flags;
+}
+
+/** Phần việc `feature` có đang bật ở dự án `projectId` cho tài khoản ngoài này không (thiếu thông tin = tắt). */
+export function externalFeatureOn(ctx: UserContext, projectId: string | null | undefined, feature: ExternalFeature): boolean {
+  if (!ctx.external || !projectId) return false;
+  return ctx.externalScope?.features[projectId]?.[feature] === true;
+}
+
+/** Tài khoản ngoài có vai trò `role` ở dự án này không. */
+export function hasExternalRole(ctx: UserContext, projectId: string, role: ExternalRole): boolean {
+  return Boolean(ctx.external) && ctx.roles.some((r) => r.role === role && r.projectId === projectId);
+}
+
+/**
+ * Cửa của một đường dẫn ở MỘT dự án: tài khoản ngoài phải có ở dự án đó ít nhất một vai trò trong `gates` mà cờ tương ứng
+ * đang bật (`null` = vai trò đó được mở sẵn, không cần cờ). Vai trò ở dự án khác không tính. Tài khoản trong công ty: bỏ qua.
+ */
+export function externalGateOpen(ctx: UserContext, projectId: string, gates: Partial<Record<ExternalRole, ExternalFeature | null>>): boolean {
+  if (!ctx.external) return true;
+  return ctx.roles.some((r) => {
+    if (r.projectId !== projectId || !isExternalRole(r.role)) return false;
+    const gate = gates[r.role];
+    if (gate === undefined) return false;
+    return gate === null || externalFeatureOn(ctx, projectId, gate);
+  });
+}
+
+/** Mã các hợp đồng của chính thầu phụ ở những dự án đang bật `feature`. */
+export function ownContractIdsWith(ctx: UserContext, feature: ExternalFeature): string[] {
+  const scope: ExternalScope | undefined = ctx.externalScope;
+  if (!ctx.external || !scope) return [];
+  return scope.ownContracts.filter((c) => hasExternalRole(ctx, c.projectId, 'THAU_PHU') && externalFeatureOn(ctx, c.projectId, feature)).map((c) => c.id);
+}
+
+/** Kỳ thanh toán thầu phụ được thấy: từ lúc 368 đã duyệt nội bộ trở đi (không thấy kỳ nháp, chờ duyệt, đã hủy). */
+export const SUB_VISIBLE_PAYMENT_STATUSES = ['DA_DUYET', 'DA_GUI', 'DUOC_CHAP_NHAN', 'DA_CHOT'] as const;
+
 /** Mã không tồn tại: điều kiện không bao giờ khớp (tài khoản thầu phụ chưa gắn đối tác thì không thấy hợp đồng nào). */
 const KHONG_KHOP = '00000000-0000-0000-0000-000000000000';
 
@@ -65,6 +124,16 @@ function contractCondition(ctx: UserContext): Where {
   return perProject.length ? { OR: perProject } : { id: KHONG_KHOP };
 }
 
+function siteIssueCondition(ctx: UserContext): Where {
+  const perProject: Where[] = [];
+  for (const r of ctx.roles) {
+    if (r.projectId === null || !isExternalRole(r.role)) continue;
+    if (r.role !== 'THAU_PHU') perProject.push({ projectId: r.projectId });
+    else if (ctx.partnerId && externalFeatureOn(ctx, r.projectId, 'thauPhuXemTonTai')) perProject.push({ projectId: r.projectId, responsiblePartnerId: ctx.partnerId });
+  }
+  return perProject.length ? { OR: perProject } : { id: KHONG_KHOP };
+}
+
 export function externalRowCondition(ctx: UserContext, model: string): Where | null {
   if (!ctx.external) return null;
   switch (model) {
@@ -83,6 +152,24 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
       return { status: { not: 'NHAP' } };
     case 'AcceptanceRecord':
       return { status: { not: 'NHAP' }, type: { not: 'NOI_BO' } };
+    // M8-6: kỳ thanh toán — chỉ thầu phụ, chỉ hợp đồng của mình ở dự án đã bật cờ, chỉ kỳ đã duyệt trở đi. Vai trò ngoài khác,
+    // dự án chưa bật: danh sách hợp đồng rỗng nên không khớp dòng nào.
+    case 'PaymentPeriod':
+      return { contractId: { in: ownContractIdsWith(ctx, 'thauPhuXemKyThanhToan') }, status: { in: [...SUB_VISIBLE_PAYMENT_STATUSES] } };
+    case 'PaymentLine':
+      return { contractId: { in: ownContractIdsWith(ctx, 'thauPhuXemKyThanhToan') }, period: { status: { in: [...SUB_VISIBLE_PAYMENT_STATUSES] } } };
+    case 'PaymentDeduction':
+      return { period: { contractId: { in: ownContractIdsWith(ctx, 'thauPhuXemKyThanhToan') }, status: { in: [...SUB_VISIBLE_PAYMENT_STATUSES] } } };
+    // M8-6: tồn tại hiện trường — bên giám sát thấy cả dự án như M8-2; thầu phụ chỉ thấy tồn tại giao cho ĐỐI TÁC MÌNH, khi bật cờ.
+    case 'SiteIssue':
+      return siteIssueCondition(ctx);
+    // M8-6: sổ kho không mở cho tài khoản ngoài ở lớp lọc dòng. Vật tư cấp hộ của thầu phụ đọc ở
+    // src/external/external-portal.controller.ts sau khi đã kiểm hợp đồng là của chính họ và cờ đang bật.
+    case 'StockVoucher':
+    case 'StockVoucherLine':
+    case 'StockEntry':
+    case 'Warehouse':
+      return { id: KHONG_KHOP };
     default:
       return null;
   }
@@ -99,7 +186,8 @@ const TEP_BEN_GIAM_SAT = ['SiteDiary', 'AcceptanceRecord', 'Submittal', 'Submitt
 export const EXTERNAL_ATTACHMENT_READ: Readonly<Record<ExternalRole, readonly string[]>> = {
   TU_VAN_GIAM_SAT: TEP_BEN_GIAM_SAT,
   CHU_DAU_TU: [...TEP_BEN_GIAM_SAT, 'Contract', 'ContractVersion'],
-  THAU_PHU: ['Contract', 'ContractVersion'],
+  // M8-6: ảnh tồn tại và ảnh sau sửa — chỉ lấy được khi chính tồn tại đó thầu phụ thấy được (giao cho mình, dự án đã bật cờ).
+  THAU_PHU: ['Contract', 'ContractVersion', 'SiteIssue', 'SiteIssueFix'],
 };
 
 /** Loại đối tượng mà tài khoản ngoài được ĐÍNH KÈM tệp: văn bản trả lời đề trình, hỏi đáp; bản đã ký của biên bản nghiệm thu. */

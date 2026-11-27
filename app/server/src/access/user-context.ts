@@ -24,6 +24,24 @@ export interface UserContext {
   external?: boolean;
   /** M8-2: đối tác mà tài khoản ngoài đại diện (thầu phụ: chỉ thấy hợp đồng giao thầu của đối tác này). */
   partnerId?: string | null;
+  /** M8-6: cờ mở thêm theo dự án và hợp đồng của chính thầu phụ, nạp một lần cho mỗi yêu cầu (auth.guard.ts). Không có = tắt hết. */
+  externalScope?: ExternalScope;
+}
+
+/** M8-6 (docs/46 mục M8): các phần việc mở thêm cho tài khoản ngoài, bật theo từng dự án; mặc định tắt. */
+export interface ExternalFeatureFlags {
+  thauPhuXemKyThanhToan: boolean;
+  thauPhuXemVatTuCapHo: boolean;
+  thauPhuXemTonTai: boolean;
+  thauPhuXemDonGia: boolean;
+  tuVanGiamSatXemHopDong: boolean;
+}
+
+export interface ExternalScope {
+  /** Cờ theo mã dự án. Dự án không có ở đây = tắt hết. */
+  features: Readonly<Record<string, ExternalFeatureFlags>>;
+  /** Hợp đồng GIAO THẦU mà bên nhận là đối tác của tài khoản thầu phụ, ở các dự án tài khoản được mời làm thầu phụ. */
+  ownContracts: readonly { id: string; projectId: string }[];
 }
 
 /** Tập dự án: 'ALL' (mọi dự án) hoặc danh sách mã dự án. */
