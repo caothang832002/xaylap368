@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
 import { AdminPage } from './pages/AdminPage';
+import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
 import { AcceptanceDetailPage } from './pages/AcceptanceDetailPage';
 import { AcceptanceCreatePage, AcceptanceEditPage } from './pages/AcceptanceEditPage';
 import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
@@ -8,6 +9,7 @@ import { BoqImportPage } from './pages/BoqImportPage';
 import { CashflowProjectPage } from './pages/CashflowPage';
 import { ContractPage } from './pages/ContractPage';
 import type { Me } from './components/common';
+import { Skeleton } from './components/ui';
 import { clearCachedLists } from './diary/cache';
 import { AppShell } from './layout/AppShell';
 import { DiaryDetailPage } from './pages/DiaryDetailPage';
@@ -55,6 +57,8 @@ export function ServerStatus({ loadHealth = fetchHealth }: { loadHealth?: typeof
 export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHealth }) {
   const [loggedIn, setLoggedIn] = useState(() => getToken() !== null);
   const [me, setMe] = useState<(Me & { hoTen: string }) | null>(null);
+  // M8-7: đã hỏi xong máy chủ "tôi là ai" chưa — trang dự án, trang hợp đồng chờ biết rồi mới chọn bản đầy đủ hay bản rút gọn.
+  const [meKnown, setMeKnown] = useState(false);
   const route = useRoute();
 
   useEffect(() => {
@@ -67,15 +71,19 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
 
   useEffect(() => {
     if (!loggedIn) return;
+    setMeKnown(false);
     api
       .get<Me & { hoTen: string }>('/toi')
       .then(setMe)
-      .catch(() => setMe(null));
+      .catch(() => setMe(null))
+      .finally(() => setMeKnown(true));
   }, [loggedIn]);
 
   if (!loggedIn) {
     return <LoginPage onLoggedIn={() => setLoggedIn(true)} footer={<ServerStatus loadHealth={loadHealth} />} />;
   }
+
+  const external = me?.taiKhoanNgoai === true;
 
   // GD-1 (docs/60 mục 3): khung bố cục dùng chung — menu trái, thanh trên, thanh dưới trên điện thoại.
   return (
@@ -93,7 +101,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
     >
       {route.page === 'du-an' && <ProjectsPage />}
       {route.page === 'tong-quan' && <OverviewPage />}
-      {route.page === 'chi-tiet-du-an' && <ProjectDetailPage id={route.id} />}
+      {/* M8-7: tài khoản ngoài dùng trang dự án, trang hợp đồng rút gọn (chỉ gọi các đường dẫn máy chủ đã mở cho họ). */}
+      {route.page === 'chi-tiet-du-an' && (!meKnown ? <Skeleton /> : external ? <ExternalProjectPage projectId={route.id} me={me} /> : <ProjectDetailPage id={route.id} />)}
       {route.page === 'nhat-ky-du-an' && <DiaryProjectPage projectId={route.id} tab={route.tab} />}
       {route.page === 'lap-nhat-ky' && <DiaryEditPage projectId={route.id} syncKey={route.key} />}
       {route.page === 'nhat-ky' && <DiaryDetailPage id={route.id} />}
@@ -102,7 +111,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'lap-nghiem-thu' && <AcceptanceCreatePage projectId={route.id} requestId={route.requestId} />}
       {route.page === 'nghiem-thu' && <AcceptanceDetailPage id={route.id} />}
       {route.page === 'sua-nghiem-thu' && <AcceptanceEditPage id={route.id} />}
-      {route.page === 'hop-dong' && <ContractPage id={route.id} tab={route.tab} />}
+      {route.page === 'hop-dong' && (!meKnown ? <Skeleton /> : external ? <ExternalContractPage id={route.id} tab={route.tab} me={me} /> : <ContractPage id={route.id} tab={route.tab} />)}
       {route.page === 'nhap-boq' && <BoqImportPage id={route.id} />}
       {route.page === 'thanh-toan-du-an' && <PaymentProjectPage projectId={route.id} contractId={route.contractId} />}
       {route.page === 'ky-thanh-toan' && <PaymentPeriodPage id={route.id} tab={route.tab} />}
@@ -115,6 +124,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'bao-hiem-bao-hanh-du-an' && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'nhac-han' && <RemindersPage />}
       {route.page === 'quan-tri' && <AdminPage tab={route.tab} />}
+      {route.page === 'tai-khoan' && <AccountPage me={me} />}
     </AppShell>
   );
 }

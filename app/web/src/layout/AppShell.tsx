@@ -47,15 +47,26 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [query, setQuery] = useState('');
   const [notFound, setNotFound] = useState(false);
 
-  // Danh sách dự án cho ô chọn và ô tìm; số mục nhắc hạn cho chuông. Lỗi mạng thì bỏ qua: khung vẫn dùng được.
+  // Danh sách dự án cho ô chọn và ô tìm. Lỗi mạng thì bỏ qua: khung vẫn dùng được.
   useEffect(() => {
     let cancelled = false;
     api.get<ProjectOption[]>('/du-an').then((list) => !cancelled && Array.isArray(list) && setProjects(list)).catch(() => undefined);
-    api.get<{ muc?: unknown[] }>('/nhac-han').then((board) => !cancelled && setReminders(Array.isArray(board?.muc) ? board.muc.length : null)).catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // Số mục nhắc hạn cho chuông. M8-7: tài khoản ngoài không có nhắc hạn nên không gọi; chờ biết người dùng là ai rồi mới gọi.
+  const external = me?.taiKhoanNgoai === true;
+  const known = me !== null;
+  useEffect(() => {
+    if (!known || external) return;
+    let cancelled = false;
+    api.get<{ muc?: unknown[] }>('/nhac-han').then((board) => !cancelled && setReminders(Array.isArray(board?.muc) ? board.muc.length : null)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [known, external]);
 
   // Dự án đang làm: theo trang đang mở nếu địa chỉ có mã dự án; không thì giữ lựa chọn trước; chưa có thì lấy dự án đầu tiên.
   const routeProject = projectOfRoute(route);
@@ -188,13 +199,18 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               </span>
             )}
           </form>
-          <a className="bo-cuc-chuong" href={href('nhac-han')} aria-label={reminders ? `Nhắc hạn: ${reminders} mục cần xem` : 'Nhắc hạn'}>
-            <Bell aria-hidden="true" />
-            {reminders ? <span className="bo-cuc-chuong-so">{reminders > 99 ? '99+' : reminders}</span> : null}
-          </a>
+          {!external && (
+            <a className="bo-cuc-chuong" href={href('nhac-han')} aria-label={reminders ? `Nhắc hạn: ${reminders} mục cần xem` : 'Nhắc hạn'}>
+              <Bell aria-hidden="true" />
+              {reminders ? <span className="bo-cuc-chuong-so">{reminders > 99 ? '99+' : reminders}</span> : null}
+            </a>
+          )}
           <div className="bo-cuc-nguoi-dung">
             <span className="bo-cuc-nguoi-dung-chu">
-              <strong>{me?.hoTen}</strong>
+              {/* M8-7: bấm tên để mở trang tài khoản (tự đổi mật khẩu). */}
+              <a href={href('tai-khoan')} title="Tài khoản của tôi, đổi mật khẩu">
+                <strong>{me?.hoTen}</strong>
+              </a>
               <small>{roleText(me)}</small>
             </span>
             <button type="button" className="ui-nut ui-nut-phu ui-nut-nho" onClick={onLogout}>

@@ -41,6 +41,7 @@ const project = (suffix: string) => (projectId: string | null) => (projectId ? `
 
 // M8-5: phần việc máy chủ mở cho tài khoản ngoài (M8-2, M8-4, M8-6): bên giám sát xem nhật ký, nghiệm thu, đề trình, tồn tại;
 // thầu phụ xem hợp đồng của mình và (khi dự án bật) tồn tại được giao; tư vấn giám sát xem hợp đồng khi dự án bật.
+// M8-7: thầu phụ xem tồn tại ngay ở trang dự án rút gọn nên không cần mục "Đề trình, tồn tại" (trang đó dành cho bên giám sát).
 const EXTERNAL_SUPERVISION = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU'];
 const EXTERNAL_ALL = [...EXTERNAL_SUPERVISION, 'THAU_PHU'];
 
@@ -63,7 +64,7 @@ export const MENU: MenuGroup[] = [
       { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho' },
       // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường của dự án đang chọn. Ai xem được dự án thì xem được; trên điện
       // thoại mở từ nút "Thêm" (thanh dưới đã đủ năm mục).
-      { id: 'hien-truong', label: 'Đề trình, tồn tại', icon: MessagesSquare, path: project('/hien-truong'), pages: ['hien-truong-du-an'], needsProject: true, externalRoles: EXTERNAL_ALL },
+      { id: 'hien-truong', label: 'Đề trình, tồn tại', icon: MessagesSquare, path: project('/hien-truong'), pages: ['hien-truong-du-an'], needsProject: true, externalRoles: EXTERNAL_SUPERVISION },
       // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ của dự án đang chọn. Ai xem được dự án thì xem được (không có đơn giá);
       // trên điện thoại mở từ nút "Thêm".
       { id: 'ho-so', label: 'Hồ sơ hoàn thành', icon: FolderCheck, path: project('/ho-so'), pages: ['ho-so-du-an'], needsProject: true },
