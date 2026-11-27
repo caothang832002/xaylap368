@@ -6,14 +6,20 @@
 //   và căn cứ đơn giá do người hoàn thiện ghi ở thẻ Dòng của thay đổi. Giao diện không tính tiền.
 // - PL-27 (CHUA-DOI-CHIEU): tổng ngày dừng chỉ để tham khảo; phần mềm không đề xuất số ngày gia hạn.
 // - PL-30 (CHUA-DOI-CHIEU): hạn thông báo do máy chủ tính theo số ngày khai ở hợp đồng.
+// M11-5b (docs/47 mục 6.5): lưu được khi MẤT MẠNG — danh mục (hợp đồng, căn cứ, BOQ) lấy bản đã lưu trong máy; bấm lưu thì nháp và
+// ảnh vào hàng đợi trong máy (changes/queue.ts, dùng lại hạ tầng của nhật ký) rồi gửi ngay; không kết nối được thì giữ lại, tự gửi khi
+// có mạng. Mỗi lần lập một khóa đồng bộ nên gửi lại không lập trùng. Máy chủ từ chối thì báo lỗi cạnh nút như cũ, không giữ trong máy.
 // Bố cục theo docs/60: nhãn trên ô, nút lưu trong thanh cố định cuối màn hình trên điện thoại, vùng bấm ≥ 44px (bộ thành phần chung).
-import { useEffect, useState } from 'react';
-import { api } from '../api';
-import { ActionButton, Status, useLoad, usePermission } from '../components/common';
+import { useEffect, useMemo, useState } from 'react';
+import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DateInput, EmptyState, Field, FormActions, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui';
-import { basisOptions, KIND_LABELS, ORIGIN_LABELS, sourceKey, toHeaderPayload, toLinesPayload, todayInput, emptyLine, type BasisEvents, type BoqOption, type ChangeDetail, type ChangeKind, type OpenLeads } from '../changes/model';
+import { basisOptions, KIND_LABELS, ORIGIN_LABELS, sourceKey, toHeaderPayload, toLinesPayload, todayInput, emptyLine, type BasisEvents, type BoqOption, type ChangeKind, type OpenLeads } from '../changes/model';
+import { changeQueue, type ChangeQueue } from '../changes/queue';
+import { cachedGet } from '../diary/cache';
+import { newSyncKey } from '../diary/model';
 import { formatQuantity, label } from '../format';
 import { href } from '../router';
+import { PendingChangeDrafts } from './ChangeDrafts';
 import { goTo } from './CreateForms';
 
 interface ContractOption {
@@ -28,6 +34,8 @@ interface QuickLine {
 }
 
 interface Saved {
+  /** Đang mất mạng: nháp mới nằm trong máy, chưa có mã và số hiệu. */
+  choGui: boolean;
   id: string;
   so: string;
   /** Tên các ảnh chưa tải lên được (nháp đã lưu; đính kèm lại ở thẻ Tệp). */
@@ -35,9 +43,9 @@ interface Saved {
   soAnh: number;
 }
 
-export function ChangeCreatePage({ projectId, presetKind, presetId }: { projectId: string; presetKind: string | null; presetId: string | null }) {
-  const project = useLoad(() => api.get<{ code: string; name: string }>(`/du-an/${projectId}`), [projectId]);
-  const contracts = useLoad(() => api.get<ContractOption[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
+export function ChangeCreatePage({ projectId, presetKind, presetId, queue = changeQueue }: { projectId: string; presetKind: string | null; presetId: string | null; queue?: ChangeQueue }) {
+  const project = useLoad(() => cachedGet<{ code: string; name: string }>(`/du-an/${projectId}`), [projectId]);
+  const contracts = useLoad(() => cachedGet<ContractOption[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
   return (
     <section>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Thay đổi hợp đồng', href: href(`du-an/${projectId}/thay-doi`) }, { label: 'Lập thay đổi' }]} />
@@ -49,7 +57,7 @@ export function ChangeCreatePage({ projectId, presetKind, presetId }: { projectI
           list.length === 0 ? (
             <EmptyState title="Dự án chưa có hợp đồng." hint="Lập hợp đồng trước, rồi mới lập thay đổi của hợp đồng." />
           ) : (
-            <CreateForm projectId={projectId} contracts={list} presetContract={presetKind === 'hop-dong' ? presetId : null} presetSource={presetKind && presetKind !== 'hop-dong' && presetId ? sourceKey({ loai: presetKind, banGhiId: presetId }) : null} />
+            <CreateForm projectId={projectId} queue={queue} contracts={list} presetContract={presetKind === 'hop-dong' ? presetId : null} presetSource={presetKind && presetKind !== 'hop-dong' && presetId ? sourceKey({ loai: presetKind, banGhiId: presetId }) : null} />
           )
         }
       </Status>
@@ -57,8 +65,11 @@ export function ChangeCreatePage({ projectId, presetKind, presetId }: { projectI
   );
 }
 
-function CreateForm({ projectId, contracts, presetContract, presetSource }: { projectId: string; contracts: ContractOption[]; presetContract: string | null; presetSource: string | null }) {
-  const canFull = usePermission('THAY_DOI_LAP', projectId);
+function CreateForm({ projectId, queue, contracts, presetContract, presetSource }: { projectId: string; queue: ChangeQueue; contracts: ContractOption[]; presetContract: string | null; presetSource: string | null }) {
+  // Thông tin người dùng lấy bản lưu trong máy khi mất mạng: cần mã người lập để gắn nháp, và quyền để biết có loại điều chỉnh giá không.
+  const me = useLoad(() => cachedGet<Me & { id: string }>('/toi'), []);
+  const canFull = me.data ? canDo(me.data, 'THAY_DOI_LAP', projectId) : true;
+  const syncKey = useMemo(() => newSyncKey(), []);
   const [contractId, setContractId] = useState(() => contracts.find((c) => c.id === presetContract)?.id ?? contracts.find((c) => c.direction === 'NHAN_THAU')?.id ?? contracts[0].id);
   // Đầu mối là lệnh dừng thì thường dẫn tới gia hạn; còn lại mặc định là phát sinh.
   const [kind, setKind] = useState<ChangeKind>(presetSource?.startsWith('LENH_DUNG:') ? 'GIA_HAN' : 'PHAT_SINH');
@@ -68,9 +79,9 @@ function CreateForm({ projectId, contracts, presetContract, presetSource }: { pr
   const [photos, setPhotos] = useState<File[]>([]);
   const [pickerRound, setPickerRound] = useState(0);
   const [saved, setSaved] = useState<Saved | null>(null);
-  const events = useLoad(() => api.get<BasisEvents>(`/hop-dong/${contractId}/thay-doi/su-kien-can-cu`), [contractId]);
-  const leads = useLoad(() => api.get<OpenLeads>(`/du-an/${projectId}/thay-doi/dau-moi`), [projectId]);
-  const boq = useLoad(() => api.get<{ dong: BoqOption[] }>(`/hop-dong/${contractId}/boq`), [contractId]);
+  const events = useLoad(() => cachedGet<BasisEvents>(`/hop-dong/${contractId}/thay-doi/su-kien-can-cu`), [contractId]);
+  const leads = useLoad(() => cachedGet<OpenLeads>(`/du-an/${projectId}/thay-doi/dau-moi`), [projectId]);
+  const boq = useLoad(() => cachedGet<{ dong: BoqOption[] }>(`/hop-dong/${contractId}/boq`), [contractId]);
   const set = (change: Partial<typeof form>) => setForm((old) => ({ ...old, ...change }));
   const setLine = (i: number, change: Partial<QuickLine>) => setLines((old) => old.map((l, j) => (j === i ? { ...l, ...change } : l)));
   // Đổi hợp đồng thì dòng đã chọn không còn đúng BOQ.
@@ -82,6 +93,23 @@ function CreateForm({ projectId, contracts, presetContract, presetSource }: { pr
   // Đơn giá giao thầu bị che: máy chủ không cho người này ghi dòng của hợp đồng giao thầu (docs/47 mục 5).
   const pricesHidden = boqLines.some((l) => l.daCheDonGia);
 
+  if (saved?.choGui) {
+    return (
+      <>
+        <Card title="Đã lưu trong máy, chờ có mạng">
+          <Notice tone="cho">
+            Chưa kết nối được máy chủ. Nháp "{form.tieuDe.trim()}"{saved.soAnh > 0 ? ` cùng ${saved.soAnh} ảnh` : ''} đã lưu trong máy này và sẽ tự gửi khi có mạng. Nháp chưa có số hiệu; phòng hợp đồng chỉ thấy sau khi máy chủ nhận.
+          </Notice>
+          <div className="ui-thanh">
+            <ButtonLink variant="phu" href={href(`du-an/${projectId}/thay-doi`)}>
+              Về sổ thay đổi
+            </ButtonLink>
+          </div>
+        </Card>
+        <PendingChangeDrafts projectId={projectId} queue={queue} />
+      </>
+    );
+  }
   if (saved) {
     return (
       <Card title={`Đã lưu nháp ${saved.so}`}>
@@ -103,21 +131,20 @@ function CreateForm({ projectId, contracts, presetContract, presetSource }: { pr
   const save = async (): Promise<Saved> => {
     const body: Record<string, unknown> = { loai: kind, ...toHeaderPayload(form, sources) };
     if (kind === 'PHAT_SINH' && lines.length > 0) body.dong = toLinesPayload(lines.map((l) => ({ ...emptyLine(false), ...l })));
-    const created = await api.post<ChangeDetail>(`/hop-dong/${contractId}/thay-doi`, body);
-    // Nháp đã lưu rồi mới tải ảnh: ảnh nào lỗi thì báo tên, không lập lại nháp (tránh trùng).
-    const failed: string[] = [];
-    for (const photo of photos) {
-      const data = new FormData();
-      data.append('tep', photo);
-      data.append('doiTuong', 'ContractChange');
-      data.append('doiTuongId', created.id);
-      try {
-        await api.upload('/tep', data);
-      } catch {
-        failed.push(photo.name);
-      }
+    const owner = me.data?.id;
+    if (!owner) throw new Error('Chưa tải được thông tin đăng nhập nên chưa lưu được. Hãy thử lại khi có mạng.');
+    // Nháp và ảnh vào hàng đợi trong máy trước, rồi gửi ngay. Ảnh nào máy chủ từ chối thì báo tên, không lập lại nháp (tránh trùng).
+    await queue.add({ khoaDongBo: syncKey, nguoiLapId: owner, duAnId: projectId, hopDongId: contractId, soHopDong: contracts.find((c) => c.id === contractId)?.number ?? '', loai: kind, tieuDe: form.tieuDe.trim(), than: body }, photos);
+    let outcome = (await queue.sync(owner)).find((o) => o.khoaDongBo === syncKey);
+    // Một lượt gửi khác đang chạy dở (tự gửi khi có mạng) có thể chưa gồm nháp này: gửi thêm một lượt.
+    if (!outcome && queue.get(syncKey)) outcome = (await queue.sync(owner)).find((o) => o.khoaDongBo === syncKey);
+    if (outcome?.ketQua === 'DA_GUI') return { choGui: false, id: outcome.thayDoiId, so: outcome.so, anhLoi: outcome.anhLoi, soAnh: outcome.soAnh };
+    if (outcome?.ketQua === 'LOI') {
+      // Máy chủ từ chối (thiếu quyền, dữ liệu sai): không giữ trong máy; người lập sửa rồi lưu lại.
+      await queue.remove(syncKey);
+      throw new Error(outcome.thongBao);
     }
-    return { id: created.id, so: created.so, anhLoi: failed, soAnh: photos.length };
+    return { choGui: true, id: '', so: '', anhLoi: [], soAnh: photos.length };
   };
 
   return (
@@ -246,7 +273,7 @@ function CreateForm({ projectId, contracts, presetContract, presetSource }: { pr
           onDone={(result) => {
             const done = result as Saved;
             // Phòng hợp đồng đi thẳng tới thẻ Dòng để hoàn thiện; chỉ huy trưởng ở lại xem lời báo đã lưu nháp.
-            if (canFull && done.anhLoi.length === 0) goTo(`thay-doi/${done.id}/dong`);
+            if (canFull && !done.choGui && done.anhLoi.length === 0) goTo(`thay-doi/${done.id}/dong`);
             else setSaved(done);
           }}
         >

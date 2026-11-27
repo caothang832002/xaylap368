@@ -7,16 +7,20 @@
 //   không chặn và không khẳng định căn cứ pháp lý. TC-PL-018: thay đổi chưa được chấp thuận thì chưa đưa vào kỳ thanh toán.
 // - Đơn giá, thành tiền của hợp đồng giao thầu bị máy chủ che với người không được xem: hiện "(không có quyền xem)".
 // - Dòng gia hạn và dòng điều chỉnh giá ở đây chỉ HIỂN THỊ; phần nhập của chúng thuộc việc M11-6.
+// M11-5b (docs/47 mục 6.2): bảng sự kiện căn cứ gợi ý đầy đủ ở thẻ Dòng (chỉ tham khảo — PL-27: không đề xuất số ngày); công việc mới
+// chọn được hạng mục WBS; căn cứ chọn thêm được bản vẽ, đề trình, tồn tại; duyệt có ô ý kiến, trả lại và hủy ghi lý do trong hộp
+// thoại (thay window.prompt); hợp đồng giao thầu, cấp duyệt cuối: chấp thuận một phần cho cả gia hạn và điều chỉnh giá.
 import { CalendarClock, Stamp, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
-import { Breadcrumb, Button, ButtonLink, Card, CheckInput, Collapsible, DateInput, EmptyState, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput } from '../components/ui';
+import { Breadcrumb, Button, ButtonLink, Card, CheckInput, Collapsible, DateInput, Dialog, EmptyState, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type ButtonVariant } from '../components/ui';
 import {
-  approvedLinesPayload, availableActions, basisOptions, CHANGE_TABS, emptyLine, HIDDEN_TEXT, HISTORY_LABELS, initialDecision, KIND_LABELS, ORIGIN_LABELS, PRICE_BASIS_LABELS, PRICE_MODE_LABELS, sourceKey, splitWarning, STATUS_LABELS,
+  approvePayload, approvedLinesPayload, availableActions, basisEventRows, basisOptions, canPartialApprove, CHANGE_TABS, extraBasisOptions, filterBasisOptions, emptyLine, HIDDEN_TEXT, HISTORY_LABELS, initialDecision, KIND_LABELS, ORIGIN_LABELS, PRICE_BASIS_LABELS, PRICE_MODE_LABELS, sourceKey, splitWarning, STATUS_LABELS,
   STATUS_TONE, toDecisionPayload, toHeaderPayload, toLineDrafts, toLinesPayload, todayInput,
-  type BasisEvents, type BoqOption, type ChangeAction, type ChangeDetail, type DecisionForm, type LineDraft, type OpenLeads, type PriceBasis,
+  type BasisEvents, type BoqOption, type DrawingOption, type NumberedOption, type ChangeAction, type ChangeDetail, type DecisionForm, type LineDraft, type OpenLeads, type PriceBasis,
 } from '../changes/model';
+import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatMoney, formatQuantity, label } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
@@ -37,11 +41,49 @@ const dateTime = (value: string | null) => (value ? `${formatDate(value)} ${new 
 const roleName = (code: string) => ROLE_LABELS[code] ?? code;
 const digits = (text: string) => text.replace(/\D/g, '');
 
-const reason = (question: string): string => {
-  const text = window.prompt(question);
-  if (!text?.trim()) throw new Error('Cần ghi lý do.');
-  return text.trim();
-};
+/**
+ * M11-5b: một bước cần ghi chữ (lý do trả lại, lý do hủy, ý kiến duyệt) — nút mở hộp thoại có ô nhập, lỗi máy chủ hiện ngay cạnh nút
+ * xác nhận trong hộp thoại. `required`: để trống thì báo lỗi, không gọi máy chủ.
+ */
+function StepDialog({ label: buttonLabel, variant = 'chinh', title, fieldLabel, required, note, submitLabel, action, onDone }: {
+  label: string; variant?: ButtonVariant; title: string; fieldLabel: string; required?: boolean; note?: string; submitLabel: string; action: (text: string) => Promise<unknown>; onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button variant={variant} onClick={() => setOpen(true)}>
+        {buttonLabel}
+      </Button>
+      <Dialog open={open} title={title} onClose={close}>
+        <form onSubmit={(e) => e.preventDefault()} aria-label={title}>
+          {note && <p className="ui-chu-phu">{note}</p>}
+          <TextArea label={fieldLabel} required={required} rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="ui-thanh">
+            <ActionButton
+              variant={variant === 'phu' ? 'chinh' : variant}
+              action={async () => {
+                if (required && !text.trim()) throw new Error('Cần ghi lý do.');
+                return action(text.trim());
+              }}
+              onDone={() => {
+                close();
+                setText('');
+                onDone();
+              }}
+            >
+              {submitLabel}
+            </ActionButton>
+            <Button variant="phu" onClick={close}>
+              Đóng, không làm
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+}
 
 /** Gọi `refill` khi máy chủ trả dữ liệu MỚI (sau khi lưu, trả lại…), không gọi ở lần hiện đầu để không xóa thứ người dùng đang gõ. */
 function useRefill(data: unknown, refill: () => void): void {
@@ -169,14 +211,18 @@ function ActionBar({ c, actions, reload }: { c: ChangeDetail; actions: ChangeAct
         </ActionButton>
       )}
       {has('DUYET') && (
-        <ActionButton action={() => post('duyet', {})} onDone={reload} confirm={own ? 'Duyệt? Với hợp đồng giao thầu, duyệt cấp cuối là quyết định chấp thuận toàn bộ của 368.' : undefined}>
-          Duyệt
-        </ActionButton>
+        <StepDialog
+          label="Duyệt"
+          title="Duyệt thay đổi"
+          fieldLabel="Ý kiến duyệt"
+          note={own ? 'Với hợp đồng giao thầu, duyệt cấp cuối là quyết định chấp thuận toàn bộ của 368. Chỉ chấp thuận một phần thì ghi số từng dòng ở thẻ Duyệt.' : 'Ý kiến không bắt buộc; được lưu cùng bước duyệt.'}
+          submitLabel="Xác nhận duyệt"
+          action={(text) => post('duyet', approvePayload(text))}
+          onDone={reload}
+        />
       )}
       {has('TRA_LAI') && (
-        <ActionButton variant="phu" action={async () => post('tra-lai', { lyDo: reason('Lý do trả lại thay đổi:') })} onDone={reload}>
-          Trả lại
-        </ActionButton>
+        <StepDialog label="Trả lại" variant="phu" title="Trả lại thay đổi" fieldLabel="Lý do trả lại" required note="Thay đổi về nháp để người lập sửa rồi trình lại." submitLabel="Xác nhận trả lại" action={(text) => post('tra-lai', { lyDo: text })} onDone={reload} />
       )}
       {has('GUI') && (
         <ActionButton action={() => post('gui')} onDone={reload} confirm="Gửi thay đổi cho bên giao thầu? Số đề nghị sẽ được chụp lại.">
@@ -185,9 +231,7 @@ function ActionBar({ c, actions, reload }: { c: ChangeDetail; actions: ChangeAct
       )}
       {has('GHI_KET_QUA') && <ButtonLink href={href(`thay-doi/${c.id}/duyet`)}>Ghi quyết định của bên giao thầu</ButtonLink>}
       {has('HUY') && (
-        <ActionButton variant="nguy-hiem" action={async () => post('huy', { lyDo: reason('Lý do hủy thay đổi:') })} onDone={reload}>
-          Hủy thay đổi
-        </ActionButton>
+        <StepDialog label="Hủy thay đổi" variant="nguy-hiem" title="Hủy thay đổi" fieldLabel="Lý do hủy" required note="Thay đổi đã hủy không dùng lại được; số hiệu không cấp lại." submitLabel="Xác nhận hủy" action={(text) => post('huy', { lyDo: text })} onDone={reload} />
       )}
     </div>
   );
@@ -324,6 +368,14 @@ function HeaderEditor({ c, reload }: { c: ChangeDetail; reload: () => void }) {
   const leads = useLoad(() => api.get<OpenLeads>(`/du-an/${c.projectId}/thay-doi/dau-moi`), [c.projectId]);
   const set = (change: Partial<ReturnType<typeof start>>) => setForm((old) => ({ ...old, ...change }));
   const options = basisOptions(events.data, leads.data, c.canCu);
+  // M11-5b: căn cứ loại bản vẽ, đề trình, tồn tại. Danh sách nào không tải được (không có quyền, mất mạng) thì bỏ qua loại đó.
+  const drawings = useLoad(() => api.get<DrawingOption[]>(`/du-an/${c.projectId}/ban-ve`), [c.projectId]);
+  const submittals = useLoad(() => api.get<NumberedOption[]>(`/du-an/${c.projectId}/de-trinh`), [c.projectId]);
+  const issues = useLoad(() => api.get<NumberedOption[]>(`/du-an/${c.projectId}/ton-tai`), [c.projectId]);
+  const [search, setSearch] = useState('');
+  const extras = extraBasisOptions(drawings.data, submittals.data, issues.data).filter((o) => !options.some((m) => m.key === o.key));
+  const shown = filterBasisOptions(extras, sources, search);
+  const toggle = (key: string, on: boolean) => setSources((old) => (on ? [...old, key] : old.filter((k) => k !== key)));
   return (
     <Card title="Sửa thông tin và căn cứ">
       <form onSubmit={(e) => e.preventDefault()} aria-label="Sửa thông tin và căn cứ">
@@ -344,11 +396,29 @@ function HeaderEditor({ c, reload }: { c: ChangeDetail; reload: () => void }) {
           {c.loai === 'GIA_HAN' && events.data && <p className="ui-chu-phu ui-chu-nho">Tổng số ngày dừng theo các lệnh dừng của dự án: {events.data.tongNgayDungThamKhao} ngày — chỉ để tham khảo, phần mềm không đề xuất số ngày gia hạn (PL-27, CHUA-DOI-CHIEU).</p>}
           {options.length === 0 && <p className="ui-chu-phu">{events.loading || leads.loading ? 'Đang tải danh sách căn cứ…' : 'Dự án chưa có phiếu hỏi đáp, sự việc nhật ký hay lệnh dừng nào để chọn.'}</p>}
           {options.map((o) => (
-            <CheckInput key={o.key} checked={sources.includes(o.key)} onChange={(e) => setSources((old) => (e.target.checked ? [...old, o.key] : old.filter((k) => k !== o.key)))}>
+            <CheckInput key={o.key} checked={sources.includes(o.key)} onChange={(e) => toggle(o.key, e.target.checked)}>
               {o.nhan}
             </CheckInput>
           ))}
         </div>
+        <Collapsible title={`Căn cứ là bản vẽ, đề trình, tồn tại (${extras.filter((o) => sources.includes(o.key)).length} đang chọn)`}>
+          <div role="group" aria-label="Chọn căn cứ là bản vẽ, đề trình, tồn tại">
+            {extras.length === 0 ? (
+              <p className="ui-chu-phu">{drawings.loading || submittals.loading || issues.loading ? 'Đang tải bản vẽ, đề trình, tồn tại…' : 'Dự án chưa có bản vẽ hiện hành, đề trình hay tồn tại nào để chọn.'}</p>
+            ) : (
+              <>
+                <TextInput label="Tìm bản vẽ, đề trình, tồn tại" value={search} onChange={(e) => setSearch(e.target.value)} hint="Gõ số hiệu hoặc một phần tên." />
+                {shown.hien.map((o) => (
+                  <CheckInput key={o.key} checked={sources.includes(o.key)} onChange={(e) => toggle(o.key, e.target.checked)}>
+                    {o.nhan}
+                  </CheckInput>
+                ))}
+                {shown.an > 0 && <p className="ui-chu-phu ui-chu-nho">Còn {shown.an} mục chưa hiện — gõ thêm chữ để tìm.</p>}
+                <p className="ui-chu-phu ui-chu-nho">Bản vẽ: chỉ chọn được bản hiện hành để thi công và bản hoàn công. Phần mềm chỉ ghi liên kết, không chép nội dung.</p>
+              </>
+            )}
+          </div>
+        </Collapsible>
         <div className="ui-thanh">
           <ActionButton action={async () => api.put(`/thay-doi/${c.id}`, toHeaderPayload(form, sources))} onDone={reload}>
             Lưu thông tin
@@ -380,7 +450,62 @@ function PushDownForm({ c, contract }: { c: ChangeDetail; contract: ContractInfo
 
 // ---------------------------------------------------------------- Dòng
 
-function LinesTab({ c, editable, contract, reload }: { c: ChangeDetail; editable: boolean; contract: ContractInfo | null; reload: () => void }) {
+function LinesTab(props: { c: ChangeDetail; editable: boolean; contract: ContractInfo | null; reload: () => void }) {
+  return (
+    <>
+      <LinesBody {...props} />
+      <BasisEventsCard c={props.c} />
+    </>
+  );
+}
+
+/**
+ * M11-5b (docs/47 mục 4.7, 6.2): bảng sự kiện căn cứ gợi ý của hợp đồng — lệnh dừng (kèm số ngày dừng), sự việc nhật ký, phiếu hỏi
+ * đáp có ảnh hưởng tiến độ, phát sinh. PL-27 (CHUA-DOI-CHIEU): chỉ để tham khảo; phần mềm KHÔNG đề xuất số ngày gia hạn hay số tiền.
+ */
+function BasisEventsCard({ c }: { c: ChangeDetail }) {
+  const events = useLoad(() => api.get<BasisEvents>(`/hop-dong/${c.hopDongId}/thay-doi/su-kien-can-cu`), [c.hopDongId]);
+  if (!events.data) return events.error ? <p className="ui-chu-phu ui-chu-nho">Chưa tải được bảng sự kiện căn cứ gợi ý: {events.error}</p> : null;
+  const rows = basisEventRows(events.data, c.canCu);
+  return (
+    <Card title="Sự kiện căn cứ gợi ý">
+      {c.loai === 'GIA_HAN' && (
+        <p>
+          Tổng số ngày dừng theo các lệnh dừng: <strong>{events.data.tongNgayDungThamKhao} ngày</strong> <span className="ui-chu-phu">(tham khảo)</span>
+        </p>
+      )}
+      {rows.length === 0 ? (
+        <p className="ui-chu-phu">Hợp đồng chưa có lệnh dừng, sự việc nhật ký, phiếu hỏi đáp ảnh hưởng tiến độ hay phát sinh nào.</p>
+      ) : (
+        <Table aria-label="Sự kiện căn cứ gợi ý">
+          <thead>
+            <tr>
+              <th>Loại</th>
+              <th>Ngày</th>
+              <th>Nội dung</th>
+              <th>Ghi chú</th>
+              <th>Căn cứ của thay đổi này</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>{r.loai}</td>
+                <td>{r.ngay ? <span className="ui-khong-xuong-dong">{formatDate(r.ngay)}</span> : '—'}</td>
+                <td className="ui-cot-rong">{r.thayDoiId && r.thayDoiId !== c.id ? <a href={href(`thay-doi/${r.thayDoiId}`)}>{r.noiDung}</a> : r.noiDung}</td>
+                <td>{r.ghiChu || '—'}</td>
+                <td>{r.thayDoiId ? (r.thayDoiId === c.id ? 'Chính thay đổi này' : '—') : r.daGan ? <StatusBadge tone="dat">Đã gắn</StatusBadge> : <StatusBadge tone="nhap">Chưa gắn</StatusBadge>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      <p className="ui-chu-phu ui-chu-nho">Chỉ để tham khảo: phần mềm không đề xuất số ngày gia hạn hay số tiền (PL-27, CHUA-DOI-CHIEU). Gắn căn cứ ở thẻ Nội dung khi thay đổi còn nháp.</p>
+    </Card>
+  );
+}
+
+function LinesBody({ c, editable, contract, reload }: { c: ChangeDetail; editable: boolean; contract: ContractInfo | null; reload: () => void }) {
   if (c.loai === 'GIA_HAN') return <TimeLines c={c} />;
   if (c.loai === 'DIEU_CHINH_GIA') return <PriceLines c={c} />;
   const hidden = c.daCheDonGia === true;
@@ -466,6 +591,9 @@ function LinesEditor({ c, contract, reload }: { c: ChangeDetail; contract: Contr
   const setDraft = (i: number, change: Partial<LineDraft>) => setDrafts((old) => old.map((d, j) => (j === i ? { ...d, ...change } : d)));
   const boqLines = boq.data?.dong ?? [];
   const parts = contract?.parts ?? [];
+  // M11-5b: công việc mới gắn được hạng mục WBS của dự án (không bắt buộc); máy chủ kiểm hạng mục thuộc đúng dự án.
+  const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${c.projectId}/hang-muc`), [c.projectId]);
+  const wbsOptions = flattenWbs(wbs.data ?? []);
   const basisSelect = (d: LineDraft, i: number) => (
     <SelectInput label={`Căn cứ đơn giá ${i + 1}`} value={d.canCuDonGia} onChange={(e) => setDraft(i, { canCuDonGia: e.target.value as PriceBasis | '' })}>
       <option value="">Chọn căn cứ</option>
@@ -499,6 +627,16 @@ function LinesEditor({ c, contract, reload }: { c: ChangeDetail; contract: Contr
                       <TextInput label={`Mã hiệu ${i + 1}`} value={d.ma} onChange={(e) => setDraft(i, { ma: e.target.value })} />
                       <TextInput label={`Nội dung công việc ${i + 1}`} required value={d.noiDung} onChange={(e) => setDraft(i, { noiDung: e.target.value })} />
                       <TextInput label={`Đơn vị ${i + 1}`} required value={d.donVi} onChange={(e) => setDraft(i, { donVi: e.target.value })} />
+                      <SelectInput label={`Hạng mục ${i + 1}`} value={d.hangMucId ?? ''} onChange={(e) => setDraft(i, { hangMucId: e.target.value || null })} hint={wbs.error ? 'Chưa tải được cây hạng mục.' : undefined}>
+                        <option value="">{wbs.loading ? 'Đang tải hạng mục…' : 'Không gắn hạng mục'}</option>
+                        {/* Hạng mục đã lưu mà cây chưa tải được vẫn giữ để lưu lại không bị mất. */}
+                        {d.hangMucId && !wbsOptions.some((w) => w.id === d.hangMucId) && <option value={d.hangMucId}>Hạng mục đã gắn</option>}
+                        {wbsOptions.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.label}
+                          </option>
+                        ))}
+                      </SelectInput>
                       <TextInput label={`Mục ${i + 1}`} value={d.muc} onChange={(e) => setDraft(i, { muc: e.target.value })} />
                     </>
                   ) : (
@@ -713,7 +851,7 @@ function ApprovalTab({ c, actions, reload }: { c: ChangeDetail; actions: ChangeA
             ))}
           </ul>
         )}
-        {actions.includes('DUYET') && own && lastLevel && c.loai === 'PHAT_SINH' && !c.daCheDonGia && <PartialApproveForm c={c} reload={reload} />}
+        {actions.includes('DUYET') && own && lastLevel && canPartialApprove(c) && <PartialApproveForm c={c} reload={reload} />}
       </Card>
       <Card title={own ? 'Quyết định của 368 (hợp đồng giao thầu)' : 'Quyết định của bên giao thầu'}>
         {own && <p className="ui-chu-phu ui-chu-nho">Hợp đồng giao thầu không có bước gửi: duyệt đủ các cấp nội bộ là quyết định của 368.</p>}
@@ -842,7 +980,10 @@ function DecisionEditor({ c, reload }: { c: ChangeDetail; reload: () => void }) 
   );
 }
 
-/** Hợp đồng giao thầu, cấp duyệt cuối: 368 chỉ chấp thuận một phần thì ghi số được chấp thuận từng dòng phát sinh khi duyệt. */
+/**
+ * Hợp đồng giao thầu, cấp duyệt cuối: 368 chỉ chấp thuận một phần thì ghi số được chấp thuận từng dòng khi duyệt — dòng phát sinh,
+ * số ngày từng mốc của gia hạn, đơn giá hoặc số tiền của từng dòng điều chỉnh giá (M11-5b; máy chủ nhận `dong`, `giaHan`, `dieuChinhGia`).
+ */
 function PartialApproveForm({ c, reload }: { c: ChangeDetail; reload: () => void }) {
   const [form, setFormState] = useState<DecisionForm>(() => initialDecision(c));
   const [note, setNote] = useState('');
@@ -853,7 +994,7 @@ function PartialApproveForm({ c, reload }: { c: ChangeDetail; reload: () => void
         <ApprovedInputs c={c} form={form} setForm={setForm} />
         <TextInput label="Ý kiến duyệt" value={note} onChange={(e) => setNote(e.target.value)} />
         <div className="ui-thanh">
-          <ActionButton action={async () => api.post(`/thay-doi/${c.id}/duyet`, { ghiChu: note.trim() || null, ...approvedLinesPayload(c, form) })} onDone={reload} confirm="Duyệt và ghi số được chấp thuận? Đây là quyết định của 368 với thầu phụ.">
+          <ActionButton action={async () => api.post(`/thay-doi/${c.id}/duyet`, { ...approvePayload(note), ...approvedLinesPayload(c, form) })} onDone={reload} confirm="Duyệt và ghi số được chấp thuận? Đây là quyết định của 368 với thầu phụ.">
             Duyệt, chấp thuận một phần
           </ActionButton>
         </div>

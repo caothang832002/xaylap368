@@ -360,7 +360,7 @@ export function toHeaderPayload(form: HeaderForm, sources: readonly string[]): R
 }
 
 /** Bản ghi nguồn có thể chọn làm căn cứ: phiếu hỏi đáp, sự việc nhật ký, lệnh dừng (gộp gợi ý của hợp đồng và đầu mối của dự án). */
-export function basisOptions(events: BasisEvents | null, leads: OpenLeads | null, chosen: readonly ChangeSource[] = []): { key: string; loai: SourceKind; nhan: string }[] {
+export function basisOptions(events: BasisEvents | null, leads: OpenLeads | null, chosen: readonly ChangeSource[] = []): BasisOption[] {
   const options = new Map<string, { key: string; loai: SourceKind; nhan: string }>();
   const add = (loai: SourceKind, banGhiId: string, nhan: string) => {
     const key = sourceKey({ loai, banGhiId });
@@ -372,6 +372,84 @@ export function basisOptions(events: BasisEvents | null, leads: OpenLeads | null
   for (const i of events?.suViec ?? []) add('SU_VIEC_NHAT_KY', i.banGhiId, `Sự việc nhật ký ${i.ngay.slice(8, 10)}/${i.ngay.slice(5, 7)}/${i.ngay.slice(0, 4)}: ${i.noiDung}`);
   for (const o of [...(events?.lenhDung ?? []), ...(leads?.lenhDung ?? [])]) add('LENH_DUNG', o.banGhiId, `Lệnh dừng thi công: ${o.lyDo} (${o.dangDung ? 'đang dừng' : 'đã cho thi công lại'}, ${o.soNgayDung} ngày)`);
   return [...options.values()];
+}
+
+/** Danh sách của dự án dùng làm căn cứ loại bản vẽ, đề trình, tồn tại (M11-5b): chỉ lấy mã và tên, không chép nội dung nguồn. */
+export interface DrawingOption {
+  soHieu: string;
+  ten: string;
+  banHienHanh: { id: string; kyHieu: string } | null;
+  banHoanCong: { id: string; kyHieu: string } | null;
+}
+export interface NumberedOption {
+  id: string;
+  so: string;
+  tieuDe: string;
+}
+export interface BasisOption {
+  key: string;
+  loai: SourceKind;
+  nhan: string;
+}
+
+/**
+ * Căn cứ loại bản vẽ, đề trình, tồn tại (docs/47 mục 3, 6.2). Bản vẽ trỏ tới PHIÊN BẢN bản vẽ: chỉ chọn được bản hiện hành để thi
+ * công (đã ghi nhận duyệt — PL-07) và bản hoàn công mà danh sách bản vẽ trả về. Nhãn viết giống nhãn máy chủ trả ở `canCu`.
+ */
+export function extraBasisOptions(drawings: readonly DrawingOption[] | null, submittals: readonly NumberedOption[] | null, issues: readonly NumberedOption[] | null): BasisOption[] {
+  const options: BasisOption[] = [];
+  for (const d of drawings ?? []) {
+    for (const r of [d.banHienHanh, d.banHoanCong]) {
+      if (r && !options.some((o) => o.key === sourceKey({ loai: 'BAN_VE', banGhiId: r.id }))) options.push({ key: sourceKey({ loai: 'BAN_VE', banGhiId: r.id }), loai: 'BAN_VE', nhan: `Bản vẽ ${d.soHieu} (${r.kyHieu}): ${d.ten}` });
+    }
+  }
+  for (const s of submittals ?? []) options.push({ key: sourceKey({ loai: 'DE_TRINH', banGhiId: s.id }), loai: 'DE_TRINH', nhan: `Đề trình ${s.so}: ${s.tieuDe}` });
+  for (const i of issues ?? []) options.push({ key: sourceKey({ loai: 'TON_TAI', banGhiId: i.id }), loai: 'TON_TAI', nhan: `Tồn tại ${i.so}: ${i.tieuDe}` });
+  return options;
+}
+
+/** Lọc căn cứ theo chữ gõ (không phân biệt hoa thường); căn cứ đang chọn luôn hiện. Trả tối đa `limit` dòng và số dòng bị ẩn. */
+export function filterBasisOptions(options: readonly BasisOption[], chosen: readonly string[], text: string, limit = 30): { hien: BasisOption[]; an: number } {
+  const needle = text.trim().toLocaleLowerCase('vi');
+  const picked = options.filter((o) => chosen.includes(o.key));
+  const rest = options.filter((o) => !chosen.includes(o.key) && (!needle || o.nhan.toLocaleLowerCase('vi').includes(needle)));
+  const room = Math.max(0, limit - picked.length);
+  return { hien: [...picked, ...rest.slice(0, room)], an: Math.max(0, rest.length - room) };
+}
+
+/** Một hàng của bảng sự kiện căn cứ gợi ý ở thẻ Dòng (docs/47 mục 4.7, 6.2). Chỉ để tham khảo: không đề xuất số ngày, số tiền. */
+export interface BasisEventRow {
+  key: string;
+  loai: string;
+  ngay: string | null;
+  noiDung: string;
+  ghiChu: string;
+  /** Đã gắn làm căn cứ của thay đổi đang xem. */
+  daGan: boolean;
+  thayDoiId?: string;
+}
+
+export function basisEventRows(events: BasisEvents, attached: readonly ChangeSource[]): BasisEventRow[] {
+  const has = (loai: SourceKind, id: string) => attached.some((s) => s.loai === loai && s.banGhiId === id);
+  return [
+    ...events.lenhDung.map((o) => ({
+      key: sourceKey(o), loai: SOURCE_KIND_LABELS.LENH_DUNG, ngay: o.ngayDung, noiDung: o.lyDo,
+      ghiChu: `${o.dangDung ? 'Đang dừng' : 'Đã cho thi công lại'} — ${o.soNgayDung} ngày dừng`, daGan: has('LENH_DUNG', o.banGhiId),
+    })),
+    ...events.suViec.map((i) => ({ key: sourceKey(i), loai: SOURCE_KIND_LABELS.SU_VIEC_NHAT_KY, ngay: i.ngay, noiDung: i.noiDung, ghiChu: '', daGan: has('SU_VIEC_NHAT_KY', i.banGhiId) })),
+    ...events.hoiDap.map((r) => ({ key: sourceKey(r), loai: SOURCE_KIND_LABELS.RFI, ngay: null, noiDung: `${r.so}: ${r.tieuDe}`, ghiChu: r.ghiChuAnhHuong ?? '', daGan: has('RFI', r.banGhiId) })),
+    ...events.phatSinh.map((p) => ({ key: `PHAT_SINH:${p.thayDoiId}`, loai: 'Phát sinh của hợp đồng', ngay: null, noiDung: `${p.so}: ${p.tieuDe}`, ghiChu: STATUS_LABELS[p.trangThai] ?? p.trangThai, daGan: false, thayDoiId: p.thayDoiId })),
+  ];
+}
+
+/** Thân yêu cầu duyệt một cấp: ý kiến để trống thì không gửi `ghiChu`. */
+export const approvePayload = (note: string): Record<string, unknown> => (note.trim() ? { ghiChu: note.trim() } : {});
+
+/** Hợp đồng giao thầu, cấp duyệt cuối: có dòng để ghi số được chấp thuận một phần không (gia hạn không phụ thuộc quyền xem đơn giá). */
+export function canPartialApprove(change: Pick<ChangeDetail, 'loai' | 'daCheDonGia' | 'dong' | 'giaHan' | 'dieuChinhGia'>): boolean {
+  if (change.loai === 'GIA_HAN') return change.giaHan.length > 0;
+  if (change.daCheDonGia) return false;
+  return change.loai === 'DIEU_CHINH_GIA' ? change.dieuChinhGia.length > 0 : change.dong.length > 0;
 }
 
 // ---------------------------------------------------------------- Ghi quyết định

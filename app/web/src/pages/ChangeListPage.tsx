@@ -12,6 +12,8 @@ import { Breadcrumb, ButtonLink, Card, CheckInput, DataTable, DateInput, Kpi, Kp
 import { amendable, HIDDEN_TEXT, KIND_LABELS, registerKpis, registerQuery, STATUS_LABELS, STATUS_TONE, toAmendmentPayload, type ChangeHeader, type MoneyTotal, type OpenLeads } from '../changes/model';
 import { formatDate, formatMoney, label } from '../format';
 import { href } from '../router';
+import type { ChangeQueue } from '../changes/queue';
+import { PendingChangeDrafts } from './ChangeDrafts';
 
 interface ContractOption {
   id: string;
@@ -53,7 +55,7 @@ const baseColumns = (withContract: boolean): Column<ChangeHeader>[] => [
 ];
 
 /** Sổ thay đổi của dự án: ô số liệu, hàng lọc, bảng, đầu mối chưa xử lý. */
-export function ChangesProjectPage({ projectId }: { projectId: string }) {
+export function ChangesProjectPage({ projectId, queue }: { projectId: string; queue?: ChangeQueue }) {
   const project = useLoad(() => api.get<{ code: string; name: string }>(`/du-an/${projectId}`), [projectId]);
   const contracts = useLoad(() => api.get<ContractOption[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
   const [filters, setFilters] = useState({ hopDongId: '', loai: '', trangThai: '' });
@@ -87,6 +89,8 @@ export function ChangesProjectPage({ projectId }: { projectId: string }) {
       >
         <p className="ui-chu-phu">Phát sinh, điều chỉnh giá, gia hạn tiến độ — từ lúc sự việc xảy ra đến khi bên giao thầu chấp thuận và ghi vào phụ lục.</p>
       </PageHeader>
+      {/* M11-5b: nháp lập lúc mất mạng còn trong máy — tự gửi khi có mạng; gửi xong thì tải lại sổ. */}
+      <PendingChangeDrafts projectId={projectId} queue={queue} onSynced={all.reload} />
       <Status state={all}>
         {(everything) => {
           // Ô số liệu: mặc định chỉ tính hợp đồng NHẬN THẦU (368 đề nghị bên giao thầu); đang lọc một hợp đồng thì tính hợp đồng đó.
