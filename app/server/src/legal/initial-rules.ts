@@ -14,6 +14,8 @@ export interface InitialRule {
   fundingSources: ('DAU_TU_CONG' | 'PPP' | 'TU_NHAN' | 'HON_HOP')[];
   params: Record<string, unknown>;
   note: string;
+  /** Mặc định GPT_DE_XUAT. Quy tắc M11 (docs/47 mục 4.9) ghi CHUA_DOI_CHIEU. Không có giá trị nào cao hơn ở dữ liệu ban đầu. */
+  legalStatus?: 'CHUA_DOI_CHIEU' | 'GPT_DE_XUAT';
 }
 
 const NOTE = 'Theo GPT 26/11/2026, chưa đối chiếu bản gốc. Chỉ cảnh báo cho đến khi pháp chế 368 xác nhận.';
@@ -122,4 +124,27 @@ export const INITIAL_RULES: InitialRule[] = [
     params: {},
     note: `${NOTE} Ngày hiệu lực là mốc tạm, CHUA-DOI-CHIEU.`,
   },
+  // M11-1 (docs/47 mục 4.9): năm quy tắc của phân hệ thay đổi hợp đồng. Tất cả CANH_BAO, CHUA_DOI_CHIEU, tham số trống
+  // (không đặt ngưỡng, công thức theo trí nhớ — Issue #35). Căn cứ ghi theo docs/10; ngày hiệu lực là mốc tạm.
+  ...(
+    [
+      ['PL-25-CAN-CU-DON-GIA', 'Phát sinh có công việc mới hoặc đơn giá không lấy theo hợp đồng: kiểm tra căn cứ xác định đơn giá theo hợp đồng và quy định.', 'Điều 22–23'],
+      ['PL-25-TRON-GOI', 'Phát sinh thuộc phần trọn gói: kiểm tra điều khoản hợp đồng về phát sinh.', 'Điều 22–23'],
+      ['PL-26-LOAI-GIA', 'Điều chỉnh giá cho phần không theo đơn giá điều chỉnh: kiểm tra điều khoản điều chỉnh giá của hợp đồng.', 'Điều 24'],
+      ['PL-27-CAN-CU-GIA-HAN', 'Đề nghị gia hạn tiến độ cần có căn cứ (lệnh dừng, sự việc, hỏi đáp, phát sinh).', 'Điều 10, Điều 25'],
+      ['PL-30-HAN-THONG-BAO', 'Thời hạn thông báo với bên giao thầu kể từ ngày xảy ra sự việc: theo hợp đồng và quy định.', 'Điều 21'],
+    ] as const
+  ).map(
+    ([code, description, basisArticle]): InitialRule => ({
+      code,
+      description,
+      basisDocument: 'NĐ 210/2026',
+      basisArticle,
+      effectiveFrom: '2026-01-01',
+      fundingSources: [],
+      params: {},
+      note: 'Theo đề xuất của GPT trong docs/10, CHUA-DOI-CHIEU bản gốc (Issue #35). Chỉ cảnh báo; tham số trống cho đến khi có văn bản gốc. Ngày hiệu lực là mốc tạm.',
+      legalStatus: 'CHUA_DOI_CHIEU',
+    }),
+  ),
 ];

@@ -125,6 +125,11 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: ['BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN'],
     projectOf: async (s, id) => (await s.warranty.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M11-1 (docs/47 mục 3, 4.1): tệp của thay đổi hợp đồng (ảnh hiện trường, văn bản thông báo, quyết định của bên giao thầu).
+  ContractChange: {
+    permission: ['THAY_DOI_LAP', 'THAY_DOI_LAP_NHAP', 'THAY_DOI_GHI_KET_QUA'],
+    projectOf: async (s, id) => (await s.contractChange.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   // M2: ảnh, tệp của nhật ký thi công.
   SiteDiary: {
     permission: 'NHAT_KY_LAP',

@@ -178,6 +178,13 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'Warranty.createdById',
   'WarrantyClaim.fixedById',
   'WarrantyClaim.createdById',
+  // M11-1 (docs/47): người lập, trình, gửi, ghi quyết định, hủy và người duyệt từng cấp của thay đổi hợp đồng — chứng từ, giữ.
+  'ContractChange.createdById',
+  'ContractChange.submittedById',
+  'ContractChange.sentById',
+  'ContractChange.decidedById',
+  'ContractChange.cancelledById',
+  'ContractChangeApproval.userId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
