@@ -53,5 +53,27 @@
       { "ngay": "2026-09-22", "soLuong": "24", "lyDo": "Đổ bê tông thân mố M1, đợt 1 (giả lập)" },
       { "ngay": "2026-09-28", "soLuong": "13", "lyDo": "Đổ bê tông thân mố M1, đợt 2, có đổ bù do hao hụt khi bơm (giả lập)" }
     ]
+  },
+  "thayDoi": {
+    "ghiChu": "Việc M11-7 (docs/47): một phát sinh và một gia hạn đã gửi, chờ bên giao thầu chấp thuận; một điều chỉnh giá đã được chấp thuận, chưa đưa vào kỳ thanh toán. Số văn bản, số tiền đều là giả.",
+    "soNgayThongBao": 28,
+    "mocTrungGian": { "ma": "TG-01", "ten": "Thông xe kỹ thuật đường dẫn đoạn D1 (giả lập)", "ngayGoc": "2026-10-31" },
+    "phatSinh": {
+      "tieuDe": "Đắp bù nền đường đoạn D1 do gặp nền yếu (giả lập)",
+      "moTa": "Khi đào bóc hữu cơ đoạn Km0+120 – Km0+260 gặp lớp đất yếu dày hơn hồ sơ khảo sát, phải đào thay và đắp bù (giả lập).",
+      "nguonGoc": "DIEU_KIEN_HIEN_TRUONG", "ngaySuViec": "2026-09-20", "ngayThongBao": "2026-09-28", "vanBanThongBao": "Công văn giả lập số 15/CV-GL",
+      "dong": [{ "dong": "DAP_D1", "khoiLuong": "350" }]
+    },
+    "giaHan": {
+      "tieuDe": "Gia hạn mốc thông xe kỹ thuật đoạn D1 do mưa lũ cuối tháng 9 (giả lập)",
+      "moTa": "Mưa lớn kéo dài làm ngập nền đường, không thi công được lớp cấp phối (giả lập).",
+      "nguonGoc": "BAT_KHA_KHANG", "ngaySuViec": "2026-09-25", "soNgay": 12
+    },
+    "dieuChinhGia": {
+      "tieuDe": "Bù giá xi măng quý 3 theo điều khoản điều chỉnh giá (giả lập)",
+      "moTa": "Người lập tự tính theo bảng tính đính kèm; phần mềm không có công thức điều chỉnh giá (giả lập).",
+      "nguonGoc": "BIEN_DONG_GIA", "ngaySuViec": "2026-09-30", "dienGiai": "Bù giá xi măng quý 3/2026 (giả lập)", "soTien": "18500000",
+      "quyetDinh": { "ngay": "2026-10-20", "soVanBan": "Văn bản chấp thuận giả lập số 07/CĐT-GL" }
+    }
   }
 }

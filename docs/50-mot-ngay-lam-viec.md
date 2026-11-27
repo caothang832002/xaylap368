@@ -60,22 +60,25 @@ Tồn tại, câu hỏi kỹ thuật (1) → theo dõi hạn (3) → nhắc quá
 
 ## 7. Kịch bản bản chạy thử (15 phút)
 
+Cập nhật 28/11/2026 (việc M11-7): bộ dữ liệu có thêm thay đổi hợp đồng — một phát sinh và một gia hạn đã gửi chờ chủ đầu tư chấp thuận, một điều chỉnh giá đã được chấp thuận, một mốc trung gian đã quá hạn; kịch bản thêm bước 13–15, các bước sau gọn lại để vẫn trong 15 phút.
+
 Cập nhật 27/11/2026 (việc TQ-2): kịch bản dưới đây chạy được ngay trên **bộ dữ liệu giả lập toàn chuỗi** (`data/gia-lap/README.md`), chỉ dùng những gì phần mềm đã làm được. Mọi tên, số liệu là giả.
 
 **Chuẩn bị (một lần):** nạp dữ liệu bằng `npm run seed:gia-lap -w app/server` (hoặc `docker compose exec server node dist/seed/cli.js`), mở phần mềm, chọn dự án `GL-CAU-01`. Mật khẩu các tài khoản `*.gialap` theo biến `SEED_PASSWORD`. Nên mở sẵn hai cửa sổ: máy tính cho văn phòng, điện thoại (hoặc cửa sổ hẹp) cho công trường.
 
 | Phút | Đăng nhập | Làm gì | Người xem thấy gì |
 |---|---|---|---|
-| 0–2 | `bgd.gialap` (ban giám đốc) | Mở **Tổng quan** | Giá trị hợp đồng phần 368 là 40 tỷ (không phải 100 tỷ của cả liên danh); đã nghiệm thu, đã xuất hóa đơn, đã thu; phải thu quá hạn; 1 bảo lãnh sắp hết hạn; 1 cảnh báo vượt định mức; 2 nhật ký chờ xác nhận. Bấm vào số "phải thu quá hạn" → ra đúng bảng công nợ |
+| 0–2 | `bgd.gialap` (ban giám đốc) | Mở **Tổng quan** | Giá trị hợp đồng phần 368 là 40 tỷ (không phải 100 tỷ của cả liên danh); đã nghiệm thu, đã xuất hóa đơn, đã thu; phải thu quá hạn; 1 bảo lãnh sắp hết hạn; 1 cảnh báo vượt định mức; 2 nhật ký chờ xác nhận. Ba ô mới: phát sinh chờ chấp thuận 44.975.000 đồng (1 thay đổi), 1 gia hạn chờ chấp thuận (12 ngày), 1 mốc hợp đồng quá hạn. Bấm vào số "phải thu quá hạn" → ra đúng bảng công nợ |
 | 2–4 | `kythuat.gialap` (kỹ thuật, trên điện thoại) | **Nhật ký** → lập nhật ký hôm nay: chọn hạng mục, dòng BOQ, nhập hoặc đọc khối lượng; thử tắt mạng rồi lưu | Nhật ký lưu nháp khi mất mạng, tự gửi khi có mạng; lịch tháng 9/2026 có đủ 30 ngày |
 | 4–5 | `cht.gialap` (chỉ huy trưởng) | Xác nhận một trong hai nhật ký đang chờ (29/9, 30/9) | Nhật ký đã xác nhận không sửa được; người lập không tự xác nhận |
 | 5–7 | `gdda.gialap` (giám đốc dự án) | **Vật tư kho → Định mức**: dòng bê tông mố M1 đang vượt (đã xuất 37 tấn xi măng, được phép 36). Sang **Đề xuất**: mở đề xuất 20 tấn đang chờ duyệt, duyệt 10 tấn | Phần mềm báo đề xuất vượt nhu cầu theo định mức kèm giải trình của chỉ huy trưởng; giám đốc dự án duyệt ít hơn số đề xuất; phòng vật tư chỉ mua được trong số đã duyệt |
 | 7–9 | `thukho.gialap` (thủ kho, trên điện thoại) | **Nhập, xuất**: mở phiếu xuất ngày 28/9 có cảnh báo vượt định mức; bấm **Truy vết** | Từ phiếu xuất ra phiếu nhập, đơn mua, đề xuất gốc. Thủ kho không thấy đơn giá ở bất kỳ đâu |
 | 9–10 | `ktt.gialap` (kế toán trưởng) | **Đối chiếu ba chiều**: hóa đơn xi măng khớp đơn mua và phiếu nhập → **Duyệt trả** | Hóa đơn khớp mới duyệt trả được; hóa đơn lệch thì bị giữ lại |
-| 10–13 | `hopdong.gialap` rồi `ketoan.gialap` | **Thanh toán**: mở kỳ 2 (đã gửi chủ đầu tư) — bảng khối lượng, phần trọn gói theo tỷ lệ, tổng hợp. Kế toán ghi giá trị được chấp nhận rồi **chốt** | Phần mềm tự trừ thu hồi tạm ứng 20% và giữ lại 5%; chốt xong số dư tạm ứng giảm; bộ hồ sơ, bản in, xuất Excel |
-| 13–15 | `ketoan.gialap` rồi `bgd.gialap` | **Dòng tiền**: ghi thu thêm một khoản cho kỳ 1; mở lại **Tổng quan** | Công nợ giảm đúng số vừa thu; phần của 368 trong liên danh tính theo phần việc từng kỳ; tổng quan đổi theo |
+| 10–12 | `hopdong.gialap` rồi `ketoan.gialap` | **Thanh toán**: mở kỳ 2 (đã gửi chủ đầu tư) — bảng khối lượng, phần trọn gói theo tỷ lệ, tổng hợp. Kế toán ghi giá trị được chấp nhận rồi **chốt** | Phần mềm tự trừ thu hồi tạm ứng 20% và giữ lại 5%; chốt xong số dư tạm ứng giảm; bộ hồ sơ, bản in, xuất Excel |
+| 12–13 | `ketoan.gialap` rồi `bgd.gialap` | **Dòng tiền**: ghi thu thêm một khoản cho kỳ 1; mở lại **Tổng quan** | Công nợ giảm đúng số vừa thu; phần của 368 trong liên danh tính theo phần việc từng kỳ; tổng quan đổi theo |
+| 13–15 | `hopdong.gialap` rồi `bgd.gialap` | **Thay đổi hợp đồng**: sổ thay đổi có phát sinh PS (đắp bù nền đoạn D1) và gia hạn GH đang "Đã gửi bên giao thầu", điều chỉnh giá DCG đã "Chấp thuận". Mở gia hạn → thẻ Dòng; mở hợp đồng → thẻ **Mốc**. Mở kỳ thanh toán 2 → thẻ Tổng hợp | Gia hạn bị cảnh báo quá hạn thông báo (28 ngày theo hợp đồng) và chưa gắn căn cứ — chỉ cảnh báo, không chặn; mốc "Thông xe kỹ thuật" 31/10/2026 đang chậm, ngày hiện hành chưa đổi vì gia hạn chưa được chấp thuận; phát sinh chưa chấp thuận không có trong danh sách đưa vào kỳ thanh toán, khoản bù giá đã chấp thuận 18.500.000 đồng thì chọn được (kỳ 2 đã gửi nên chỉ xem; lập kỳ 3 mới đưa vào được) |
 
-**Điểm nên nhấn mạnh:** một số liệu nhập một lần ở công trường đi suốt tới hồ sơ thanh toán và công nợ; người lập không tự duyệt; mỗi người chỉ thấy phần mình được xem; báo cáo của 368 chỉ tính phần việc của 368.
+**Điểm nên nhấn mạnh:** một số liệu nhập một lần ở công trường đi suốt tới hồ sơ thanh toán và công nợ; người lập không tự duyệt; mỗi người chỉ thấy phần mình được xem; báo cáo của 368 chỉ tính phần việc của 368. Với thay đổi hợp đồng: chưa được chấp thuận thì chưa thanh toán, chưa đổi ngày mốc; phần mềm không tự chọn đơn giá, không tự đề xuất số ngày gia hạn, không tính công thức điều chỉnh giá — các quy tắc pháp lý liên quan (PL-25, 26, 27, 30) đang `CHUA-DOI-CHIEU`, chỉ cảnh báo.
 
 **Phần của kịch bản ban đầu chưa trình diễn được** (chưa làm hoặc mới có chỗ cắm):
 - AI đọc phiếu cân để lập phiếu nhập nháp — hiện thủ kho chụp ảnh phiếu cân đính kèm, số lượng nhập tay theo đơn mua.

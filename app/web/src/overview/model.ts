@@ -18,6 +18,13 @@ export interface OverviewNumbers {
   nhatKyQuaHanXacNhan: number;
   vuotDinhMucCanhBao: number | null;
   vuotDinhMucCanDuyet: number | null;
+  /** M11-7 (docs/47 mục 10): giá trị ĐỀ NGHỊ của phát sinh đã trình chưa có quyết định (hợp đồng nhận thầu) — cùng số với sổ thay đổi. */
+  phatSinhChoChapThuan: string;
+  soPhatSinhChoChapThuan: number;
+  giaHanChoChapThuan: number;
+  soNgayGiaHanChoChapThuan: number;
+  /** Mốc hợp đồng chưa đạt mà đã qua ngày hiện hành. */
+  mocQuaHan: number;
 }
 export type OverviewKey = keyof OverviewNumbers;
 
@@ -70,6 +77,15 @@ export function sourcePath(key: OverviewKey, projectId: string): string {
     case 'vuotDinhMucCanhBao':
     case 'vuotDinhMucCanDuyet':
       return `${project}/kho/dinh-muc`;
+    // M11-7: phát sinh, gia hạn chờ chấp thuận mở sổ thay đổi của dự án (ô số liệu của sổ có cùng số); mốc quá hạn mở trung tâm nhắc
+    // hạn (loại "Mốc hợp đồng", từ đó bấm sang thẻ Mốc của đúng hợp đồng).
+    case 'phatSinhChoChapThuan':
+    case 'soPhatSinhChoChapThuan':
+    case 'giaHanChoChapThuan':
+    case 'soNgayGiaHanChoChapThuan':
+      return `${project}/thay-doi`;
+    case 'mocQuaHan':
+      return 'nhac-han';
   }
 }
 
@@ -79,8 +95,8 @@ export function hiddenNote(total: Overview['tong'], key: OverviewKey): string | 
   return count > 0 ? `chưa gồm ${count} dự án bạn không được xem số này` : null;
 }
 
-/** Dự án có việc cần lãnh đạo chú ý: nợ phải thu quá hạn, bảo lãnh quá hạn, xuất vượt định mức cần duyệt, nhật ký quá hạn xác nhận. */
+/** Dự án có việc cần lãnh đạo chú ý: nợ phải thu quá hạn, bảo lãnh quá hạn, xuất vượt định mức cần duyệt, nhật ký quá hạn xác nhận, mốc hợp đồng quá hạn (M11-7). */
 export function needsAttention(p: OverviewNumbers): boolean {
   const positive = (value: string | null) => value !== null && value !== '0' && !value.startsWith('-');
-  return positive(p.phaiThuQuaHan368) || positive(p.phaiTraQuaHan) || p.baoLanhQuaHan > 0 || (p.vuotDinhMucCanDuyet ?? 0) > 0 || p.nhatKyQuaHanXacNhan > 0;
+  return positive(p.phaiThuQuaHan368) || positive(p.phaiTraQuaHan) || p.baoLanhQuaHan > 0 || (p.vuotDinhMucCanDuyet ?? 0) > 0 || p.nhatKyQuaHanXacNhan > 0 || p.mocQuaHan > 0;
 }

@@ -19,6 +19,11 @@ export interface OverviewMoney {
   tamUngNhanChuaThuHoi368: Money;
   /** Tạm ứng đã cấp cho thầu phụ còn chưa thu hồi; null khi không được xem đơn giá giao thầu. */
   tamUngGiaoChuaThuHoi: Money | null;
+  /**
+   * M11-7 (docs/47 mục 10): giá trị ĐỀ NGHỊ của các phát sinh đã trình mà chưa có quyết định, của các hợp đồng nhận thầu — cùng số với
+   * ô "Phát sinh chờ chấp thuận" của sổ thay đổi (cả hợp đồng, chưa tách phần 368 vì thay đổi không ghi theo thành viên liên danh).
+   */
+  phatSinhChoChapThuan: Money;
 }
 
 export interface OverviewCounts {
@@ -29,12 +34,18 @@ export interface OverviewCounts {
   /** null = người xem không có quyền xem kho ở dự án đó. */
   vuotDinhMucCanhBao: number | null;
   vuotDinhMucCanDuyet: number | null;
+  /** M11-7: số phát sinh, số gia hạn đã trình chưa có quyết định (hợp đồng nhận thầu) và tổng số ngày gia hạn đề nghị của chúng. */
+  soPhatSinhChoChapThuan: number;
+  giaHanChoChapThuan: number;
+  soNgayGiaHanChoChapThuan: number;
+  /** M11-7: mốc hợp đồng chưa đạt mà đã qua ngày hiện hành (ngày gốc + gia hạn đã chấp thuận) — cùng cách tính với thẻ Mốc và nhắc hạn. */
+  mocQuaHan: number;
 }
 
 export type OverviewRow = OverviewMoney & OverviewCounts;
 
-export const MONEY_KEYS = ['giaTriHopDong368', 'daNghiemThu368', 'daXuatHoaDon368', 'daThu368', 'conPhaiThu368', 'phaiThuQuaHan368', 'conPhaiTra', 'phaiTraQuaHan', 'tamUngNhanChuaThuHoi368', 'tamUngGiaoChuaThuHoi'] as const satisfies readonly (keyof OverviewMoney)[];
-export const COUNT_KEYS = ['baoLanhSapHetHan', 'baoLanhQuaHan', 'nhatKyChoXacNhan', 'nhatKyQuaHanXacNhan', 'vuotDinhMucCanhBao', 'vuotDinhMucCanDuyet'] as const satisfies readonly (keyof OverviewCounts)[];
+export const MONEY_KEYS = ['giaTriHopDong368', 'daNghiemThu368', 'daXuatHoaDon368', 'daThu368', 'conPhaiThu368', 'phaiThuQuaHan368', 'conPhaiTra', 'phaiTraQuaHan', 'tamUngNhanChuaThuHoi368', 'tamUngGiaoChuaThuHoi', 'phatSinhChoChapThuan'] as const satisfies readonly (keyof OverviewMoney)[];
+export const COUNT_KEYS = ['baoLanhSapHetHan', 'baoLanhQuaHan', 'nhatKyChoXacNhan', 'nhatKyQuaHanXacNhan', 'vuotDinhMucCanhBao', 'vuotDinhMucCanDuyet', 'soPhatSinhChoChapThuan', 'giaHanChoChapThuan', 'soNgayGiaHanChoChapThuan', 'mocQuaHan'] as const satisfies readonly (keyof OverviewCounts)[];
 
 export type OverviewTotals = { [K in (typeof MONEY_KEYS)[number]]: Money } & { [K in (typeof COUNT_KEYS)[number]]: number } & {
   /** Với mỗi số: bao nhiêu dự án KHÔNG cộng được vì người xem thiếu quyền (chỉ ghi số lớn hơn 0). */
@@ -66,4 +77,24 @@ export function outstandingAdvance(a: { disbursements: readonly { amount: Money;
   const disbursed = a.disbursements.filter((d) => d.status === 'DA_DUYET').reduce((sum, d) => sum + d.amount, 0n);
   const recovered = a.recoveries.reduce((sum, r) => sum + r.amount, 0n);
   return disbursed > recovered ? disbursed - recovered : 0n;
+}
+
+/**
+ * M11-7 (docs/47 mục 10): số của thay đổi hợp đồng cho tổng quan. KHÔNG có công thức mới — chỉ đếm và cộng số đề nghị đã lưu ở từng
+ * thay đổi (máy chủ tính từ dòng khi lập), theo đúng định nghĩa "chờ chấp thuận" của sổ thay đổi; mốc quá hạn lấy số ngày chậm của
+ * thẻ Mốc. Phần mềm không dự đoán kết quả chấp thuận, không tính phạt chậm tiến độ.
+ */
+export function changeOverview(
+  waiting: readonly { kind: string; proposedAmount: Money; proposedDays: number }[],
+  milestones: readonly { daDat: boolean; soNgayCham: number }[],
+): Pick<OverviewRow, 'phatSinhChoChapThuan' | 'soPhatSinhChoChapThuan' | 'giaHanChoChapThuan' | 'soNgayGiaHanChoChapThuan' | 'mocQuaHan'> {
+  const variations = waiting.filter((c) => c.kind === 'PHAT_SINH');
+  const extensions = waiting.filter((c) => c.kind === 'GIA_HAN');
+  return {
+    phatSinhChoChapThuan: variations.reduce((sum, c) => sum + c.proposedAmount, 0n),
+    soPhatSinhChoChapThuan: variations.length,
+    giaHanChoChapThuan: extensions.length,
+    soNgayGiaHanChoChapThuan: extensions.reduce((sum, c) => sum + c.proposedDays, 0),
+    mocQuaHan: milestones.filter((m) => !m.daDat && m.soNgayCham > 0).length,
+  };
 }
