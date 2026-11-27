@@ -2,12 +2,19 @@
 // nhật ký truy cập. Giao diện không tự quyết quyền: ai làm được gì do máy chủ kiểm; ở đây chỉ hiển thị và dựng tham số.
 import { canDo, type Me } from '../components/common';
 
-export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap'] as const;
+// M8-9 (docs/46 mục M8, ghi chú M8-3; PL-17, PL-18): thêm hai thẻ "Dữ liệu cá nhân" và "AI".
+export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
-export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập' };
+export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI' };
 /** Quyền cần có (toàn công ty) để mở từng thẻ. */
-export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = { 'nguoi-dung': 'NGUOI_DUNG_QUAN_LY', 'tai-khoan-ngoai': 'NGUOI_DUNG_QUAN_LY', 'nhat-ky-truy-cap': 'NHAT_KY_TRUY_CAP_XEM' };
-export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM'];
+export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
+  'nguoi-dung': 'NGUOI_DUNG_QUAN_LY',
+  'tai-khoan-ngoai': 'NGUOI_DUNG_QUAN_LY',
+  'nhat-ky-truy-cap': 'NHAT_KY_TRUY_CAP_XEM',
+  'du-lieu-ca-nhan': 'DU_LIEU_CA_NHAN_QUAN_LY',
+  ai: 'AI_SO_DANG_KY_SUA',
+};
+export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA'];
 
 export function isAdminTab(value: string | undefined): value is AdminTab {
   return (ADMIN_TABS as readonly string[]).includes(value ?? '');
@@ -35,6 +42,8 @@ export interface UserRow {
   external: boolean;
   partnerId: string | null;
   expiresAt: string | null;
+  /** M8-9 (PL-17): thời điểm đã xử lý yêu cầu xóa dữ liệu cá nhân — tài khoản khóa vĩnh viễn, không mở lại, không gán quyền lại. */
+  personalDataErasedAt?: string | null;
   roles: RoleRow[];
   grants: { id: string; projectId: string; permission: string }[];
 }

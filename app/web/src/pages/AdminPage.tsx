@@ -3,6 +3,8 @@
 // - Tài khoản ngoài: mời (theo một dự án, một vai trò; thầu phụ phải gắn đối tác), gia hạn, khóa và mở khóa; bật tắt các phần
 //   việc mở thêm cho tài khoản ngoài của từng dự án (M8-6, mặc định tắt).
 // - Nhật ký truy cập: tra theo người, thời gian, loại, nhóm dữ liệu, dự án (máy chủ lọc và phân trang); chỉ xem, không sửa xóa.
+// M8-9 (PL-17, PL-18): thêm hai thẻ Dữ liệu cá nhân và AI (AdminPrivacyAi.tsx); bảng người dùng hiện "Đã xử lý xóa dữ liệu" — tài
+//   khoản đó khóa vĩnh viễn nên không còn nút gán vai trò, đặt lại mật khẩu, mở khóa, gia hạn.
 // Giao diện không tự quyết quyền: mọi thao tác do máy chủ kiểm và từ chối; thẻ chỉ ẩn bớt cho gọn.
 // GD-2 (docs/60): dùng bộ thành phần chung, không viết kiểu dáng rời.
 import { useState, type ReactNode } from 'react';
@@ -16,6 +18,7 @@ import { Button, Card, CheckInput, Collapsible, DataTable, DateInput, Dialog, Fo
 import { formatDate } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
+import { AiTab, PersonalDataTab } from './AdminPrivacyAi';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
 
@@ -76,6 +79,7 @@ function FormDialog({ title, submitLabel, onClose, onDone, submit, danger, child
 }
 
 function StateBadge({ user, expired }: { user: UserRow; expired?: boolean }) {
+  if (user.personalDataErasedAt) return <StatusBadge tone="loi">Đã xử lý xóa dữ liệu</StatusBadge>;
   if (!user.active) return <StatusBadge tone="loi">Đã khóa</StatusBadge>;
   if (expired) return <StatusBadge tone="cho">Hết hạn mời</StatusBadge>;
   return <StatusBadge tone="dat">Đang dùng</StatusBadge>;
@@ -93,6 +97,8 @@ function LockDialog({ user, onClose, onDone }: { user: UserRow; onClose: () => v
 }
 
 function LockButtons({ user, isSelf, onLock, onDone }: { user: UserRow; isSelf: boolean; onLock: () => void; onDone: () => void }) {
+  // M8-9 (PL-17): đã xử lý xóa dữ liệu cá nhân thì khóa vĩnh viễn, máy chủ không cho mở lại.
+  if (user.personalDataErasedAt) return null;
   if (!user.active) {
     return (
       <ActionButton variant="phu" small action={() => api.post(`/nguoi-dung/${user.id}/mo-khoa`)} onDone={onDone}>
@@ -204,7 +210,10 @@ function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
     {
       key: 'thaoTac',
       header: 'Thao tác',
-      render: (u) => (
+      render: (u) =>
+        u.personalDataErasedAt ? (
+          <span className="ui-chu-phu">Khóa vĩnh viễn</span>
+        ) : (
         <span className="ui-hanh-dong">
           <Button variant="chu" small onClick={() => setDialog({ kind: 'vai-tro', user: u })} aria-label={`Gán vai trò cho ${u.username}`}>
             Gán vai trò
@@ -216,7 +225,7 @@ function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
           )}{' '}
           <LockButtons user={u} isSelf={u.id === me?.id} onLock={() => setDialog({ kind: 'khoa', user: u })} onDone={users.reload} />
         </span>
-      ),
+        ),
     },
   ];
   return (
@@ -379,14 +388,17 @@ function ExternalTab() {
     {
       key: 'thaoTac',
       header: 'Thao tác',
-      render: (u) => (
+      render: (u) =>
+        u.personalDataErasedAt ? (
+          <span className="ui-chu-phu">Khóa vĩnh viễn</span>
+        ) : (
         <span className="ui-hanh-dong">
           <Button variant="chu" small onClick={() => setDialog({ kind: 'gia-han', user: u })} aria-label={`Gia hạn cho ${u.username}`}>
             Gia hạn
           </Button>{' '}
           <LockButtons user={u} isSelf={false} onLock={() => setDialog({ kind: 'khoa', user: u })} onDone={users.reload} />
         </span>
-      ),
+        ),
     },
   ];
   return (
@@ -528,7 +540,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
       <PageHeader title="Quản trị" />
       {tabs.length === 0 ? (
         <Notice tone="cho" passive>
-          Bạn không có quyền quản lý người dùng hoặc xem nhật ký truy cập.
+          Bạn không có quyền dùng phần nào của trang Quản trị.
         </Notice>
       ) : (
         <>
@@ -536,6 +548,8 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'nguoi-dung' && <UsersTab me={me.data} />}
           {active === 'tai-khoan-ngoai' && <ExternalTab />}
           {active === 'nhat-ky-truy-cap' && <AccessLogTab />}
+          {active === 'du-lieu-ca-nhan' && <PersonalDataTab />}
+          {active === 'ai' && <AiTab me={me.data} />}
         </>
       )}
     </section>

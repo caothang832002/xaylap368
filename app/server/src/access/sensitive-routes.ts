@@ -47,6 +47,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'du-an/:projectId/nhan-su', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'projectId' },
   // M8-3 (PL-17): xuất dữ liệu cá nhân của một chủ thể theo yêu cầu.
   { method: 'POST', path: 'du-lieu-ca-nhan/xuat', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  // M8-9: danh sách chủ thể (họ tên người dùng, nhân sự chủ chốt mọi dự án) để chọn khi xử lý yêu cầu.
+  { method: 'GET', path: 'du-lieu-ca-nhan/chu-the', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */

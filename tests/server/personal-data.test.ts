@@ -170,6 +170,7 @@ describe.skipIf(!hasDatabase)('M8-3: dữ liệu cá nhân và sổ đăng ký A
   it('PL-18: sổ đăng ký chức năng AI — ai trong công ty cũng xem được; chỉ người có quyền toàn công ty ghi mức rủi ro tự đánh giá và người giám sát; có ghi vết', async () => {
     const before = (await api(t.app, engineer).get('/ai/so-dang-ky').expect(200)).body;
     expect(before).toMatchObject({ trangThaiDoiChieu: 'CHUA-DOI-CHIEU', duocSua: false });
+    expect(before.ungVienGiamSat).toEqual([]); // M8-9: người không được sửa không nhận danh sách người trong công ty
     expect(before.chucNang).toHaveLength(AI_FUNCTIONS.length);
     const fn = before.chucNang.find((f: { ma: string }) => f.ma === 'NHAT_KY_TACH_LOI_NOI');
     expect(fn.nguoiQuyetDinh).toMatch(/chấp nhận hoặc sửa/);
@@ -185,6 +186,11 @@ describe.skipIf(!hasDatabase)('M8-3: dữ liệu cá nhân và sổ đăng ký A
     expect(saved).toMatchObject({ ma: 'NHAT_KY_TACH_LOI_NOI', mucRuiRo: 'THAP', tenMucRuiRo: 'Thấp', nguoiGiamSat: { id: director.id, hoTen: 'Người dùng giả lập' }, canhBao: [] });
     const after = (await api(t.app, legal).get('/ai/so-dang-ky').expect(200)).body;
     expect(after.duocSua).toBe(true);
+    // M8-9: người được sửa nhận danh sách để chọn người giám sát — chỉ người trong công ty đang dùng, chỉ mã và họ tên.
+    const candidates = after.ungVienGiamSat as { id: string; hoTen: string }[];
+    expect(candidates.map((u) => u.id)).toEqual(expect.arrayContaining([director.id, engineer.id]));
+    expect(candidates.some((u) => u.id === outside.id)).toBe(false);
+    expect(Object.keys(candidates[0]).sort()).toEqual(['hoTen', 'id']);
     const row = await t.prisma.aiFunctionRegistration.findUniqueOrThrow({ where: { code: 'NHAT_KY_TACH_LOI_NOI' } });
     expect(await t.prisma.auditLog.count({ where: { entityType: 'AiFunctionRegistration', entityId: row.id } })).toBeGreaterThanOrEqual(1);
     // Bỏ người giám sát: chức năng vẫn chạy, sổ chỉ nhắc.
@@ -315,5 +321,36 @@ describe.skipIf(!hasDatabase)('M8-3: dữ liệu cá nhân và sổ đăng ký A
     expect(JSON.stringify(trail.after)).not.toMatch(/DAI_HOC|Xây dựng cầu đường|Cầu giả lập số 1/);
     await api(t.app, legal).post('/du-lieu-ca-nhan/xoa', subject('NHAN_SU_CHU_CHOT', person.id)).expect(409);
     await api(t.app, legal).post('/du-lieu-ca-nhan/xoa', subject('NHAN_SU_CHU_CHOT', editor.id)).expect(404);
+  });
+
+  it('M8-9, PL-17: danh sách chủ thể để chọn khi xử lý yêu cầu — chỉ người có quyền toàn công ty; chỉ đủ để nhận ra đúng người; bảng người dùng có cờ đã xử lý xóa', async () => {
+    const manager = await createUser(t.prisma, [{ role: 'PHONG_HOP_DONG', projectId }]);
+    const person = (await api(t.app, manager).post(`/du-an/${projectId}/nhan-su`, { hoTen: 'Trần Thị Giả Lập', vaiTro: 'CHI_HUY_TRUONG', trinhDo: 'DAI_HOC', chuyenNganh: 'Xây dựng (giả lập)', soThangKinhNghiem: 60 }).expect(201)).body;
+    const gone = await createUser(t.prisma, [{ role: 'KE_TOAN', projectId }]);
+    await api(t.app, admin).post('/du-lieu-ca-nhan/xoa', subject('NGUOI_DUNG', gone.id)).expect(201);
+
+    // Pháp chế toàn công ty không có quyền quản lý người dùng nhưng vẫn chọn được chủ thể.
+    await api(t.app, legal).get('/nguoi-dung').expect(403);
+    const list = (await api(t.app, legal).get('/du-lieu-ca-nhan/chu-the').expect(200)).body;
+    const projectCode = (await t.prisma.project.findUniqueOrThrow({ where: { id: projectId } })).code;
+    expect(list.nhanSuChuChot.find((p: { id: string }) => p.id === person.id)).toEqual({ id: person.id, hoTen: 'Trần Thị Giả Lập', viTri: 'CHI_HUY_TRUONG', duAnId: projectId, maDuAn: projectCode, daXuLyXoaLuc: null });
+    expect(list.nguoiDung.find((u: { id: string }) => u.id === engineer.id)).toMatchObject({ dangHoatDong: true, taiKhoanNgoai: false, daXuLyXoaLuc: null });
+    expect(list.nguoiDung.find((u: { id: string }) => u.id === outside.id)).toMatchObject({ taiKhoanNgoai: true });
+    const erased = list.nguoiDung.find((u: { id: string }) => u.id === gone.id);
+    expect(erased).toMatchObject({ hoTen: ERASED_USER_NAME, dangHoatDong: false });
+    expect(erased.daXuLyXoaLuc).not.toBeNull();
+    // Không trả lý lịch, quyền, mật khẩu.
+    expect(Object.keys(list.nguoiDung[0]).sort()).toEqual(['daXuLyXoaLuc', 'dangHoatDong', 'hoTen', 'id', 'taiKhoanNgoai', 'tenDangNhap']);
+    expect(JSON.stringify(list)).not.toMatch(/passwordHash|DAI_HOC|Xây dựng \(giả lập\)|experienceMonths/);
+    // Người không có quyền toàn công ty, tài khoản ngoài: bị chặn.
+    for (const user of [director, projectLegal, engineer, outside]) await api(t.app, user).get('/du-lieu-ca-nhan/chu-the').expect(403);
+    await api(t.app).get('/du-lieu-ca-nhan/chu-the').expect(401);
+    // Lượt xem danh sách vào nhật ký truy cập, nhóm hồ sơ nhân sự.
+    const logged = (await api(t.app, admin).get(`/nhat-ky-truy-cap?nguoiDungId=${legal.id}&loai=XEM_NHAY_CAM`).expect(200)).body;
+    expect(logged.dong[0]).toMatchObject({ nhom: 'HO_SO_NHAN_SU' });
+    // Bảng người dùng của quản trị có cờ "đã xử lý xóa dữ liệu".
+    const users = (await api(t.app, admin).get('/nguoi-dung').expect(200)).body as { id: string; personalDataErasedAt: string | null }[];
+    expect(users.find((u) => u.id === gone.id)?.personalDataErasedAt).not.toBeNull();
+    expect(users.find((u) => u.id === engineer.id)?.personalDataErasedAt).toBeNull();
   });
 });
