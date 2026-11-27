@@ -67,7 +67,7 @@ const hsDrawings = [
   { ...hsDrawing, id: 'bv2', soHieu: 'KC-T1-02', ten: 'Bố trí cốt thép thân trụ T1 (giả lập)', soPhienBan: 2, soBanChoDuyet: 0, banHoanCong: hsRev('rv4', 2, 'HC1', 'HOAN_CONG', 'DA_DUYET', { laBanHoanCongHienHanh: true }) },
   { ...hsDrawing, id: 'bv3', soHieu: 'TN-01', ten: 'Thoát nước mặt cầu (giả lập)', boMon: 'Thoát nước', hangMucId: null, soPhienBan: 1, banHienHanh: null, soBanChoDuyet: 1 },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
 // ---- M7-3: dữ liệu giả cho bảo hiểm, thiết bị – kiểm định, bảo hành (mọi tên, số đều là giả).
 const bhKinds = [
   { ma: 'CONG_TRINH', ten: 'Bảo hiểm công trình trong thời gian xây dựng', benCoNghiaVuMacDinh: 'CHU_DAU_TU', batBuoc: true },
@@ -484,6 +484,42 @@ const fwFiles = {
   MaterialDocTest: [hsFile('f-vl3', 'ket-qua-keo-uon-so-118.pdf')], DrawingRevision: [hsFile('f-bv1', 'KC-T1-01.pdf', '2026-08-10T02:10:00.000Z')],
   SiteIssue: [{ id: 'f1', fileName: 'ro-be-mat-1.jpg', createdAt: '2026-11-20T02:05:00.000Z' }, { id: 'f2', fileName: 'ro-be-mat-2.jpg', createdAt: '2026-11-20T02:06:00.000Z' }], SiteIssueFix: [{ id: 'f3', fileName: 'sau-sua-lan-1.jpg', createdAt: '2026-11-22T08:55:00.000Z' }], SubmittalRound: [{ id: 'f4', fileName: 'bien-phap-thi-cong-than-tru.pdf', createdAt: '2026-11-12T02:50:00.000Z' }] };
 
+// ---- M8-5: dữ liệu giả cho màn hình Quản trị (mọi tên, tài khoản đều là giả).
+const qtUser = (id, username, fullName, extra = {}) => ({ id, username, fullName, active: true, external: false, partnerId: null, expiresAt: null, roles: [], grants: [], ...extra });
+const qtUsers = [
+  qtUser('u1', 'chihuy', 'Nguyễn Văn Giả Lập', { roles: [{ id: 'r1', role: 'QUAN_TRI', projectId: null }] }),
+  qtUser('u2', 'giamdoc.gl', 'Giám đốc dự án giả lập', { roles: [{ id: 'r2', role: 'GIAM_DOC_DU_AN', projectId: 'p1' }, { id: 'r3', role: 'CHI_HUY_TRUONG', projectId: 'p2' }] }),
+  qtUser('u3', 'ketoan.gl', 'Kế toán trưởng giả lập', { roles: [{ id: 'r4', role: 'KE_TOAN_TRUONG', projectId: null }] }),
+  qtUser('u4', 'kythuat.gl', 'Kỹ thuật hiện trường giả lập', { roles: [{ id: 'r5', role: 'KY_THUAT_HIEN_TRUONG', projectId: 'p1' }] }),
+  qtUser('u5', 'nghiviec.gl', 'Người đã nghỉ giả lập', { active: false }),
+];
+const qtExternals = [
+  { ...qtUser('n1', 'tvgs.gl', 'Tư vấn giám sát giả lập', { external: true, roles: [{ id: 'r9', role: 'TU_VAN_GIAM_SAT', projectId: 'p1' }] }), tenDoiTac: null, daHetHan: false },
+  { ...qtUser('n2', 'chudautu.gl', 'Chủ đầu tư giả lập', { external: true, expiresAt: '2027-06-30T16:59:59.000Z', roles: [{ id: 'r10', role: 'CHU_DAU_TU', projectId: 'p1' }] }), tenDoiTac: 'Ban quản lý dự án giả lập', daHetHan: false },
+  { ...qtUser('n3', 'thauphu.gl', 'Thầu phụ giả lập', { external: true, expiresAt: '2026-10-31T16:59:59.000Z', roles: [{ id: 'r11', role: 'THAU_PHU', projectId: 'p1' }] }), tenDoiTac: 'Công ty thầu phụ giả lập', daHetHan: true },
+];
+const qtScope = { danhMuc: [
+  { ma: 'thauPhuXemKyThanhToan', ten: 'Thầu phụ xem kỳ thanh toán đã duyệt của hợp đồng mình', vaiTro: 'THAU_PHU', tenVaiTro: 'Thầu phụ', dangBat: true },
+  { ma: 'thauPhuXemVatTuCapHo', ten: 'Thầu phụ xem vật tư cấp hộ của hợp đồng mình', vaiTro: 'THAU_PHU', tenVaiTro: 'Thầu phụ', dangBat: false },
+  { ma: 'thauPhuXemTonTai', ten: 'Thầu phụ xem tồn tại hiện trường giao cho mình', vaiTro: 'THAU_PHU', tenVaiTro: 'Thầu phụ', dangBat: true },
+  { ma: 'thauPhuXemDonGia', ten: 'Thầu phụ thấy đơn giá, thành tiền của chính hợp đồng mình', vaiTro: 'THAU_PHU', tenVaiTro: 'Thầu phụ', dangBat: false },
+  { ma: 'tuVanGiamSatXemHopDong', ten: 'Tư vấn giám sát xem hợp đồng nhận thầu và BOQ', vaiTro: 'TU_VAN_GIAM_SAT', tenVaiTro: 'Tư vấn giám sát', dangBat: false },
+] };
+const qtLogRow = (id, luc, loai, tenLoai, tenDangNhap, hoTen, extra = {}) => ({ id, luc, loai, tenLoai, nguoiDungId: 'u', tenDangNhap, hoTen, taiKhoanNgoai: false, nhom: null, tenNhom: null, duAnId: null, phuongThuc: 'GET', duongDan: null, chiTiet: null, ...extra });
+const qtLog = {
+  tong: 128, trang: 1, soDong: 50,
+  loai: { DANG_NHAP: 'Đăng nhập', DANG_NHAP_THAT_BAI: 'Đăng nhập không thành công', XEM_NHAY_CAM: 'Xem dữ liệu nhạy cảm', XUAT_NHAY_CAM: 'Xuất dữ liệu nhạy cảm', DOI_QUYEN: 'Thay đổi quyền', DOI_MAT_KHAU: 'Tự đổi mật khẩu' },
+  nhom: { DON_GIA: 'Đơn giá, giá trị', CONG_NO: 'Công nợ, dòng tiền', HO_SO_NHAN_SU: 'Hồ sơ nhân sự' },
+  dong: [
+    qtLogRow('l1', '2026-11-27T02:05:00.000Z', 'XUAT_NHAY_CAM', 'Xuất dữ liệu nhạy cảm', 'giamdoc.gl', 'Giám đốc dự án giả lập', { nhom: 'DON_GIA', tenNhom: 'Đơn giá, giá trị', duAnId: 'p1', chiTiet: { duongDan: 'hop-dong/:id/boq/xuat-excel', duocXemDonGiaGiaoThau: true } }),
+    qtLogRow('l2', '2026-11-27T01:40:00.000Z', 'DOI_QUYEN', 'Thay đổi quyền', 'chihuy', 'Nguyễn Văn Giả Lập', { duAnId: 'p1', chiTiet: { thaoTac: 'GAN_VAI_TRO', doiTuong: { id: 'u4', tenDangNhap: 'kythuat.gl' }, vaiTro: 'KY_THUAT_HIEN_TRUONG' } }),
+    qtLogRow('l3', '2026-11-27T01:00:00.000Z', 'DANG_NHAP_THAT_BAI', 'Đăng nhập không thành công', 'khong.co.gl', null, { nguoiDungId: null, chiTiet: { lyDo: 'KHONG_CO_TAI_KHOAN' } }),
+    qtLogRow('l4', '2026-11-26T09:30:00.000Z', 'XEM_NHAY_CAM', 'Xem dữ liệu nhạy cảm', 'thauphu.gl', 'Thầu phụ giả lập', { taiKhoanNgoai: true, nhom: 'DON_GIA', tenNhom: 'Đơn giá, giá trị', duAnId: 'p1', chiTiet: { duongDan: 'hop-dong/:id/boq', taiKhoanNgoai: true, duocXemDonGiaGiaoThau: false } }),
+    qtLogRow('l5', '2026-11-26T08:10:00.000Z', 'XEM_NHAY_CAM', 'Xem dữ liệu nhạy cảm', 'ketoan.gl', 'Kế toán trưởng giả lập', { nhom: 'CONG_NO', tenNhom: 'Công nợ, dòng tiền', duAnId: 'p1', chiTiet: { duongDan: 'du-an/:projectId/cong-no' } }),
+    qtLogRow('l6', '2026-11-26T01:02:00.000Z', 'DANG_NHAP', 'Đăng nhập', 'giamdoc.gl', 'Giám đốc dự án giả lập'),
+  ],
+};
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -492,6 +528,12 @@ async function mockApi(page) {
     if (url.pathname === '/api/dang-nhap') return json({ token: 'gia-lap' });
     if (url.pathname === '/api/toi') return json(me);
     if (url.pathname === '/api/du-an') return json(projects);
+    // M8-5: quản trị.
+    if (url.pathname === '/api/nguoi-dung') return json([...qtUsers, ...qtExternals]);
+    if (url.pathname === '/api/tai-khoan-ngoai/vai-tro') return json([{ ma: 'TU_VAN_GIAM_SAT', ten: 'Tư vấn giám sát', canDoiTac: false }, { ma: 'CHU_DAU_TU', ten: 'Chủ đầu tư', canDoiTac: false }, { ma: 'THAU_PHU', ten: 'Thầu phụ', canDoiTac: true }]);
+    if (url.pathname === '/api/tai-khoan-ngoai') return json(qtExternals);
+    if (url.pathname === '/api/du-an/p1/tai-khoan-ngoai/pham-vi') return json(qtScope);
+    if (url.pathname === '/api/nhat-ky-truy-cap') return json(qtLog);
     if (url.pathname === '/api/nhac-han') return json(reminders);
     if (url.pathname === '/api/thong-bao') return json(notifications);
     if (url.pathname === '/api/tong-quan') return json(overviewData);
@@ -856,6 +898,23 @@ const loggedIn = (hash) => async (page) => {
     await shoot(browser, 'bao-hanh-dien-thoai', phone, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hanh')),
     await shoot(browser, 'bao-hanh-chi-tiet-may-tinh', desktop, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hanh/w1')),
     await shoot(browser, 'bao-hanh-chi-tiet-dien-thoai', phone, loggedIn('du-an/p1/bao-hiem-bao-hanh/bao-hanh/w1')),
+    // M8-5: quản trị — người dùng, tài khoản ngoài (kèm phần việc mở thêm theo dự án), nhật ký truy cập.
+    await shoot(browser, 'quan-tri-nguoi-dung-may-tinh', desktop, loggedIn('quan-tri')),
+    await shoot(browser, 'quan-tri-nguoi-dung-dien-thoai', phone, loggedIn('quan-tri')),
+    await shoot(browser, 'quan-tri-gan-vai-tro-dien-thoai', phone, async (page) => {
+      await loggedIn('quan-tri')(page);
+      await page.getByRole('button', { name: 'Gán vai trò cho giamdoc.gl' }).click();
+    }),
+    await shoot(browser, 'quan-tri-tai-khoan-ngoai-may-tinh', desktop, async (page) => {
+      await loggedIn('quan-tri/tai-khoan-ngoai')(page);
+      await page.getByLabel('Dự án cần đặt').selectOption('p1');
+    }),
+    await shoot(browser, 'quan-tri-tai-khoan-ngoai-dien-thoai', phone, async (page) => {
+      await loggedIn('quan-tri/tai-khoan-ngoai')(page);
+      await page.getByText('Mời tài khoản ngoài').first().click();
+    }),
+    await shoot(browser, 'quan-tri-nhat-ky-truy-cap-may-tinh', desktop, loggedIn('quan-tri/nhat-ky-truy-cap')),
+    await shoot(browser, 'quan-tri-nhat-ky-truy-cap-dien-thoai', phone, loggedIn('quan-tri/nhat-ky-truy-cap')),
   ];
   await browser.close();
   if (results.some((o) => o > 0)) {
