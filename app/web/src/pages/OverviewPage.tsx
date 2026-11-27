@@ -69,14 +69,10 @@ function OverviewView({ o }: { o: Overview }) {
           <Kpi label="Đã nghiệm thu" value={dong(t.daNghiemThu368)} note={note('daNghiemThu368', 'biên bản đã ký')} icon={<ClipboardCheck />} />
           <Kpi label="Đã xuất hóa đơn" value={dong(t.daXuatHoaDon368)} note={note('daXuatHoaDon368', 'hóa đơn còn hiệu lực, gồm thuế')} icon={<ReceiptText />} />
           <Kpi label="Đã thu" value={dong(t.daThu368)} tone="dat" note={note('daThu368', `còn phải thu ${dong(t.conPhaiThu368)}`)} icon={<Banknote />} />
-        </KpiRow>
-        <KpiRow>
           <Kpi label="Phải thu đã quá hạn" value={dong(t.phaiThuQuaHan368)} tone={t.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} />
           <Kpi label="Phải trả thầu phụ đã quá hạn" value={dong(t.phaiTraQuaHan)} tone={t.phaiTraQuaHan === '0' ? 'dat' : 'cho'} note={note('phaiTraQuaHan', `còn phải trả ${dong(t.conPhaiTra)}`)} icon={<HandCoins />} />
           <Kpi label="Tạm ứng đã nhận chưa thu hồi" value={dong(t.tamUngNhanChuaThuHoi368)} tone="nhap" note="chủ đầu tư còn trừ dần vào các kỳ thanh toán" icon={<Wallet />} />
           <Kpi label="Tạm ứng cho thầu phụ chưa thu hồi" value={dong(t.tamUngGiaoChuaThuHoi)} tone="nhap" note={note('tamUngGiaoChuaThuHoi')} icon={<Wallet />} />
-        </KpiRow>
-        <KpiRow>
           <Kpi
             label="Bảo lãnh sắp hết hạn"
             value={t.baoLanhSapHetHan}
