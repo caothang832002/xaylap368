@@ -6,17 +6,23 @@
 // - Hạn mức duyệt, tiền tố số hiệu: cấu hình (AppSetting `thayDoi`), không viết cứng. Người lập, người trình không tự duyệt;
 //   một người không duyệt hai cấp của cùng một thay đổi (IAM-02). Bước duyệt chỉ thêm, không sửa, không xóa.
 // - Quy tắc pháp lý của M11 chỉ CẢNH BÁO (không bao giờ CHAN); kết quả lưu kèm mã và phiên bản quy tắc khi trình và khi gửi.
-// - Chưa làm ở việc này: dòng điều chỉnh giá và nối kỳ thanh toán (M11-4), mốc hợp đồng, dòng gia hạn theo mốc, hạn thông báo
-//   (M11-3), tạo phụ lục và đẩy xuống thầu phụ (M11-2). Loại GIA_HAN tạm ghi số ngày đề nghị ở đầu hồ sơ.
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+// - M11-2 (docs/47 mục 4.4, 4.8): tạo phụ lục nháp từ các thay đổi đã chấp thuận (chép BOQ, đổi khối lượng, thêm dòng mới); trạng
+//   thái theo phụ lục (src/changes/changes-amendment.ts); đẩy thay đổi xuống hợp đồng thầu phụ; xuất Excel sổ thay đổi (đã che giá).
+// - Chưa làm: dòng điều chỉnh giá và nối kỳ thanh toán (M11-4), mốc hợp đồng, dòng gia hạn theo mốc, hạn thông báo (M11-3).
+//   Loại GIA_HAN tạm ghi số ngày đề nghị ở đầu hồ sơ.
+import { randomUUID } from 'node:crypto';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
-import { canSeeContractPriceTotals, HIDDEN_FLAG, outputContextFor } from '../access/redaction.js';
+import { canSeeContractPriceTotals, HIDDEN_FLAG, outputContextFor, toOutput } from '../access/redaction.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { toAuditJson, writeAudit } from '../common/audit.js';
 import { requireDifferentApprover, requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
+import { writeTableXlsx } from '../boq/excel.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
+import { amendmentBase, copyAsAmendment } from '../contracts/versions.controller.js';
 import { effectiveVersionAt, today } from '../contracts/versioning.js';
 import { historyOf, projectOr404, userNames } from '../fieldwork/fieldwork-queries.js';
 import { LegalRulesService } from '../legal/legal-rules.service.js';
@@ -80,9 +86,15 @@ const DecisionInput = z.object({
   soNgay: zDays.optional(),
 });
 const NotifiedInput = z.object({ ngay: zDate, vanBan: zOptionalText(300) });
+const AmendmentInput = z.object({ thayDoiIds: z.array(zUuid).min(1, 'Phải chọn ít nhất một thay đổi.').max(50), so: zText(100, 'Phải ghi số phụ lục.'), ngayKy: zDate.nullable().optional(), ngayHieuLuc: zDate.nullable().optional(), ghiChu: zOptionalText(1000) });
+const PushDownInput = z.object({ hopDongThauPhuId: zUuid, tieuDe: zOptionalText(300) });
+const APPROVED: readonly ChangeStatus[] = ['CHAP_THUAN', 'CHAP_THUAN_MOT_PHAN'];
+const HIDDEN_TEXT = '(không có quyền xem)';
 
 type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 type ContractRow = Awaited<ReturnType<typeof getContractOr404>>;
+/** Dữ liệu một dòng phát sinh trước khi gắn vào thay đổi. */
+type LineData = Omit<Prisma.ContractChangeLineCreateManyInput, 'changeId' | 'projectId'>;
 const scaled = (quantity: { toFixed(digits: number): string }) => parseQuantity(quantity.toFixed(4)) ?? 0n;
 
 async function changeOr404(scoped: ScopedPrisma, id: string) {
@@ -185,22 +197,7 @@ export class ChangesController {
     this.requireDraftRight(me, contract.projectId, input.loai, me.userId);
     if (input.loai === 'DIEU_CHINH_GIA') throw new BadRequestException('Thay đổi loại điều chỉnh giá chưa lập được ở bản này (dòng điều chỉnh giá: việc M11-4).');
     const prepared = await this.prepare(scoped, me, contract, input.loai, input, null);
-    const config = await changeConfig(this.prisma);
-    const created = await scoped.$transaction(async (tx) => {
-      // Khóa dòng hợp đồng để hai người lập cùng lúc không trùng số thứ tự.
-      await tx.$queryRaw`SELECT id FROM "Contract" WHERE id = ${contract.id}::uuid FOR UPDATE`;
-      const seq = ((await tx.contractChange.aggregate({ where: { contractId: contract.id }, _max: { seq: true } }))._max.seq ?? 0) + 1;
-      const row = await tx.contractChange.create({
-        data: {
-          projectId: contract.projectId, contractId: contract.id, seq, number: changeNumber(config, input.loai, seq), kind: input.loai, isSubcontract: contract.direction === 'GIAO_THAU', createdById: me.userId,
-          ...prepared.header,
-          sources: { create: prepared.sources.map((s) => ({ ...s, projectId: contract.projectId })) },
-          lines: { create: (prepared.lines ?? []).map((l) => ({ ...l, projectId: contract.projectId })) },
-        },
-      });
-      await writeAudit(tx, { entityType: 'ContractChange', entityId: row.id, action: 'LAP', projectId: contract.projectId, userId: me.userId, after: { ...row, soDong: prepared.lines?.length ?? 0, soCanCu: prepared.sources.length } });
-      return row;
-    });
+    const created = await this.insertChange(scoped, me, contract, input.loai, prepared.header, prepared.sources, prepared.lines ?? [], {});
     return this.view(scoped, me, await changeOr404(scoped, created.id));
   }
 
@@ -372,6 +369,151 @@ export class ChangesController {
     return this.view(scoped, me, await changeOr404(scoped, id));
   }
 
+  // ---------------------------------------------------------------- M11-2: phụ lục, thầu phụ, xuất Excel
+
+  /**
+   * Tạo phụ lục NHÁP từ một hoặc nhiều thay đổi đã chấp thuận của cùng hợp đồng (docs/47 mục 4.4): chép BOQ của phiên bản hiện hành,
+   * đổi khối lượng dòng có sẵn theo số chấp thuận, thêm dòng mới (khóa dòng mới ghi vào `newLineKey`); giá trị phiên bản = giá trị cũ
+   * + tổng chấp thuận. Phụ lục đi tiếp luồng trình ký, duyệt có sẵn; còn nháp thì trần thanh toán chưa đổi.
+   * Dòng có sẵn nhưng đơn giá chấp thuận KHÁC đơn giá hợp đồng: thêm thành dòng mới (một dòng BOQ chỉ có một đơn giá).
+   */
+  @Post('hop-dong/:contractId/thay-doi/tao-phu-luc')
+  async createAmendment(@CurrentUser() me: UserContext, @Param('contractId') contractId: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const contract = await getContractOr404(scoped, contractId);
+    requirePermission(me, 'HOP_DONG_SUA', contract.projectId);
+    const input = parseInput(AmendmentInput, body);
+    const ids = [...new Set(input.thayDoiIds)];
+    const changes = await scoped.contractChange.findMany({ where: { id: { in: ids }, contractId: contract.id }, include: { lines: { orderBy: { sortOrder: 'asc' } } }, orderBy: { seq: 'asc' } });
+    if (changes.length !== ids.length) throw new BadRequestException('Có thay đổi không thuộc hợp đồng này.');
+    const taken = changes.filter((c) => c.contractVersionId);
+    if (taken.length) throw new ConflictException(`Thay đổi ${taken.map((c) => c.number).join(', ')} đã thuộc một phụ lục chưa hủy. Một thay đổi chỉ thuộc một phụ lục.`);
+    const notApproved = changes.filter((c) => !APPROVED.includes(c.status));
+    if (notApproved.length) throw new ConflictException(`Chỉ đưa vào phụ lục thay đổi đã được chấp thuận (chưa đạt: ${notApproved.map((c) => c.number).join(', ')}).`);
+    const versions = await scoped.contractVersion.findMany({ where: { contractId: contract.id } });
+    const base = amendmentBase(versions);
+    if (!base) throw new ConflictException('Hợp đồng chưa có phiên bản hiệu lực để lập phụ lục.');
+    const rule = roundingRuleOf(contract);
+    const total = sumMoney(changes.map((c) => c.approvedAmount ?? 0n));
+    if (base.value + total < 0n) throw new BadRequestException('Giá trị phụ lục sau thay đổi bị âm.');
+
+    return scoped.$transaction(async (tx) => {
+      // Khóa dòng hợp đồng: hai người không cùng lúc đưa một thay đổi vào hai phụ lục.
+      await tx.$queryRaw`SELECT id FROM "Contract" WHERE id = ${contract.id}::uuid FOR UPDATE`;
+      const still = await tx.contractChange.count({ where: { id: { in: ids }, contractVersionId: null, status: { in: [...APPROVED] } } });
+      if (still !== ids.length) throw new ConflictException('Có thay đổi vừa được người khác xử lý. Hãy tải lại.');
+      const seq = Math.max(...versions.map((v) => v.seq)) + 1;
+      const { version, lines: copied } = await copyAsAmendment(tx, { contract, base, seq, number: input.so, signedDate: input.ngayKy ?? null, effectiveDate: input.ngayHieuLuc ?? null, value: base.value + total, note: input.ghiChu || `Từ thay đổi ${changes.map((c) => c.number).join(', ')}`, userId: me.userId });
+      const byKey = new Map(copied.map((l) => [l.lineKey, l]));
+      const delta = new Map<string, bigint>();
+      let sortOrder = Math.max(0, ...copied.map((l) => l.sortOrder));
+      let added = 0;
+      for (const change of changes) {
+        for (const line of change.lines) {
+          const quantity = line.approvedQuantity ? scaled(line.approvedQuantity) : 0n;
+          if (quantity === 0n) continue; // dòng không được chấp thuận
+          const unitPrice = line.approvedUnitPrice ?? line.unitPrice;
+          const existing = line.boqLineKey ? byKey.get(line.boqLineKey) : undefined;
+          if (line.boqLineKey && !existing) throw new ConflictException(`Thay đổi ${change.number}: dòng "${line.description}" không còn trong phiên bản hợp đồng hiện hành.`);
+          if (existing && existing.unitPrice === unitPrice) {
+            delta.set(existing.lineKey, (delta.get(existing.lineKey) ?? 0n) + quantity);
+            continue;
+          }
+          if (quantity < 0n) throw new BadRequestException(`Thay đổi ${change.number}: dòng "${line.description}" giảm khối lượng với đơn giá khác đơn giá hợp đồng — không tự đưa vào phụ lục được, hãy lập phụ lục và sửa dòng bằng tay.`);
+          const lineKey = randomUUID();
+          await tx.boqLine.create({
+            data: {
+              projectId: contract.projectId, contractId: contract.id, versionId: version.id, partId: line.partId, lineKey, code: line.code, description: existing ? `${line.description} (phát sinh ${change.number})` : line.description, unit: line.unit,
+              quantity: formatQuantity(quantity), unitPrice, amount: lineAmount(quantity, unitPrice, rule), wbsNodeId: line.wbsNodeId, isSubcontract: contract.direction === 'GIAO_THAU', parentLineKey: existing?.parentLineKey ?? null, sortOrder: ++sortOrder, section: line.section,
+            },
+          });
+          await tx.contractChangeLine.update({ where: { id: line.id }, data: { newLineKey: lineKey } });
+          added += 1;
+        }
+      }
+      for (const [lineKey, change] of delta) {
+        const line = byKey.get(lineKey)!;
+        const quantity = scaled(line.quantity) + change;
+        if (quantity < 0n) throw new BadRequestException(`Dòng "${line.description}": khối lượng sau các thay đổi bị âm.`);
+        // Thành tiền dòng tính lại từ khối lượng mới × đơn giá, làm tròn theo dòng (docs/40 mục 4.2).
+        await tx.boqLine.update({ where: { versionId_lineKey: { versionId: version.id, lineKey } }, data: { quantity: formatQuantity(quantity), amount: lineAmount(quantity, line.unitPrice, rule) } });
+      }
+      await tx.contractChange.updateMany({ where: { id: { in: ids } }, data: { contractVersionId: version.id } });
+      const summary = { thayDoi: changes.map((c) => c.number), tongChapThuan: total, soDongDoiKhoiLuong: delta.size, soDongMoi: added, chepTuPhienBan: base.seq };
+      await writeAudit(tx, { entityType: 'ContractVersion', entityId: version.id, action: 'TAO_PHU_LUC', projectId: contract.projectId, userId: me.userId, after: { ...version, soDongBoqChep: copied.length, ...summary } });
+      for (const change of changes) await writeAudit(tx, { entityType: 'ContractChange', entityId: change.id, action: 'GAN_PHU_LUC', projectId: contract.projectId, userId: me.userId, after: { phuLucId: version.id, ghiChu: `Đưa vào phụ lục nháp ${input.so}` } });
+      const seePrices = canSeeContractPriceTotals(outputContextFor(me), contract);
+      return { phienBan: { id: version.id, seq: version.seq, so: version.number, trangThai: version.status, giaTri: seePrices ? version.value : null }, ...summary, tongChapThuan: seePrices ? total : null };
+    });
+  }
+
+  /**
+   * Đẩy thay đổi của hợp đồng nhận thầu xuống một hợp đồng giao thầu con (docs/47 mục 4.8): lập thay đổi NHÁP trên hợp đồng thầu phụ,
+   * chép các dòng có dòng giao thầu tương ứng (`parentLineKey`), đơn giá lấy theo hợp đồng giao thầu, người lập sửa được; ghi thay đổi cha.
+   */
+  @Post('thay-doi/:id/tao-cho-thau-phu')
+  async pushDown(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const parent = await changeOr404(scoped, id);
+    requirePermission(me, 'THAY_DOI_LAP', parent.projectId);
+    requirePermission(me, 'XEM_DON_GIA_GIAO_THAU', parent.projectId);
+    const input = parseInput(PushDownInput, body);
+    const contract = await getContractOr404(scoped, parent.contractId);
+    if (contract.direction !== 'NHAN_THAU' || parent.kind !== 'PHAT_SINH') throw new ConflictException('Chỉ đẩy xuống thầu phụ thay đổi loại phát sinh của hợp đồng nhận thầu.');
+    if (parent.status === 'HUY' || parent.status === 'KHONG_CHAP_THUAN') throw new ConflictException('Thay đổi đã hủy hoặc không được chấp thuận thì không đẩy xuống thầu phụ.');
+    const sub = await getContractOr404(scoped, input.hopDongThauPhuId);
+    if (sub.direction !== 'GIAO_THAU' || sub.parentContractId !== contract.id) throw new BadRequestException('Hợp đồng được chọn không phải hợp đồng giao thầu của hợp đồng này.');
+    const subBoq = [...(await this.currentBoq(scoped, sub)).values()].sort((a, b) => a.sortOrder - b.sortOrder);
+    const rule = roundingRuleOf(sub);
+    const lines = parent.lines.flatMap((line) => {
+      const target = line.boqLineKey ? subBoq.find((l) => l.parentLineKey === line.boqLineKey) : undefined;
+      const quantity = scaled(line.approvedQuantity ?? line.quantity);
+      if (!target || quantity === 0n) return [];
+      return [{ target, quantity }];
+    });
+    if (!lines.length) throw new BadRequestException('Thay đổi này không có dòng nào có dòng giao thầu tương ứng ở hợp đồng thầu phụ được chọn.');
+    const problems = validateVariationLines(lines.map((l) => ({ boqLineKey: l.target.lineKey, description: l.target.description, unit: l.target.unit, partPriceType: '', quantity: l.quantity, unitPrice: l.target.unitPrice, priceBasis: 'DON_GIA_HOP_DONG' as const })), currentMap(new Map(subBoq.map((l) => [l.lineKey, l]))), false);
+    if (problems.length) throw new BadRequestException({ message: 'Chưa đẩy xuống thầu phụ được.', chiTiet: problems });
+    const data = lines.map((l, i) => ({
+      contractId: sub.id, partId: l.target.partId, boqLineKey: l.target.lineKey, code: l.target.code, description: l.target.description, unit: l.target.unit, wbsNodeId: l.target.wbsNodeId, section: l.target.section,
+      quantity: formatQuantity(l.quantity), unitPrice: l.target.unitPrice, priceBasis: 'DON_GIA_HOP_DONG' as const, priceBasisNote: null, amount: lineAmount(l.quantity, l.target.unitPrice, rule), isSubcontract: true, sortOrder: i,
+    }));
+    const header = { title: input.tieuDe || parent.title, description: `Theo thay đổi ${parent.number} của hợp đồng ${contract.number}.`, origin: parent.origin, eventDate: parent.eventDate, proposedAmount: sumMoney(data.map((l) => l.amount)), proposedDays: 0 };
+    const created = await this.insertChange(scoped, me, sub, 'PHAT_SINH', header, parent.sources.map((s) => ({ kind: s.kind, sourceId: s.sourceId })), data, { parentChangeId: parent.id });
+    return this.view(scoped, me, await changeOr404(scoped, created.id));
+  }
+
+  /** Xuất sổ thay đổi của dự án ra Excel, mỗi dòng phát sinh một hàng. Che đơn giá giao thầu bằng cùng lớp che trường như API (docs/47 mục 5). */
+  @Get('du-an/:projectId/thay-doi/xuat-excel')
+  async exportExcel(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('hopDongId') contractId?: string): Promise<StreamableFile> {
+    const scoped = this.prisma.forUser(me);
+    await projectOr404(scoped, projectId);
+    const changes = await scoped.contractChange.findMany({ where: { projectId, ...(contractId && zUuid.safeParse(contractId).success ? { contractId } : {}) }, include: { lines: { orderBy: { sortOrder: 'asc' } } }, orderBy: [{ contractId: 'asc' }, { seq: 'asc' }], take: 2000 });
+    const contracts = new Map((await scoped.contract.findMany({ where: { projectId }, select: { id: true, number: true, direction: true, projectId: true } })).map((c) => [c.id, c]));
+    const out = outputContextFor(me);
+    const rows = changes.flatMap((c) => {
+      const contract = contracts.get(c.contractId);
+      const see = !!contract && canSeeContractPriceTotals(out, contract);
+      const head = {
+        so: c.number, loai: c.kind, tieuDe: c.title, hopDong: contract?.number ?? '', trangThai: c.status, ngaySuViec: c.eventDate.toISOString().slice(0, 10), soNgayDeNghi: c.proposedDays || '', soNgayChapThuan: c.approvedDays ?? '',
+        giaTriDeNghi: see ? c.proposedAmount.toString() : HIDDEN_TEXT, giaTriChapThuan: see ? (c.approvedAmount?.toString() ?? '') : HIDDEN_TEXT,
+      };
+      if (!c.lines.length) return [head];
+      // Che trường theo quyền TRƯỚC khi ghi tệp: cùng hàm toOutput như API.
+      const safe = toOutput(c.lines.map((l) => ({ projectId: l.projectId, contractId: l.contractId, isSubcontract: l.isSubcontract, description: l.description, unit: l.unit, quantity: l.quantity.toFixed(4), unitPrice: l.unitPrice, amount: l.amount, approvedQuantity: l.approvedQuantity?.toFixed(4) ?? '', approvedUnitPrice: l.approvedUnitPrice, approvedAmount: l.approvedAmount })), out) as Record<string, unknown>[];
+      const money = (l: Record<string, unknown>, key: string) => l[key] ?? (l[HIDDEN_FLAG] ? HIDDEN_TEXT : '');
+      return safe.map((l) => ({ ...head, noiDung: l.description, donVi: l.unit, khoiLuong: l.quantity, donGia: money(l, 'unitPrice'), thanhTien: money(l, 'amount'), khoiLuongChapThuan: l.approvedQuantity, donGiaChapThuan: money(l, 'approvedUnitPrice'), thanhTienChapThuan: money(l, 'approvedAmount') }));
+    });
+    const buffer = await writeTableXlsx('Thay doi hop dong', 'Sổ thay đổi hợp đồng', [
+      { header: 'Số hiệu', key: 'so', width: 10 }, { header: 'Loại', key: 'loai', width: 14 }, { header: 'Tiêu đề', key: 'tieuDe', width: 36 }, { header: 'Hợp đồng', key: 'hopDong', width: 16 }, { header: 'Trạng thái', key: 'trangThai', width: 20 },
+      { header: 'Ngày sự việc', key: 'ngaySuViec', width: 12 }, { header: 'Nội dung dòng', key: 'noiDung', width: 40 }, { header: 'Đơn vị', key: 'donVi', width: 8 }, { header: 'Khối lượng đề nghị', key: 'khoiLuong', width: 14 },
+      { header: 'Đơn giá đề nghị', key: 'donGia', width: 16 }, { header: 'Thành tiền đề nghị', key: 'thanhTien', width: 18 }, { header: 'Khối lượng chấp thuận', key: 'khoiLuongChapThuan', width: 14 }, { header: 'Đơn giá chấp thuận', key: 'donGiaChapThuan', width: 16 },
+      { header: 'Thành tiền chấp thuận', key: 'thanhTienChapThuan', width: 18 }, { header: 'Giá trị đề nghị của thay đổi', key: 'giaTriDeNghi', width: 20 }, { header: 'Giá trị chấp thuận của thay đổi', key: 'giaTriChapThuan', width: 20 },
+      { header: 'Số ngày đề nghị', key: 'soNgayDeNghi', width: 10 }, { header: 'Số ngày chấp thuận', key: 'soNgayChapThuan', width: 10 },
+    ], rows);
+    return new StreamableFile(buffer, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: 'attachment; filename="so-thay-doi-hop-dong.xlsx"' });
+  }
+
   // ---------------------------------------------------------------- Hàm dùng chung
 
   /** Quyền lập, sửa nháp: THAY_DOI_LAP; hoặc THAY_DOI_LAP_NHAP với nháp của chính mình, loại phát sinh hoặc gia hạn. */
@@ -379,6 +521,60 @@ export class ChangesController {
     if (can(me, 'THAY_DOI_LAP', projectId)) return;
     if (can(me, 'THAY_DOI_LAP_NHAP', projectId) && DRAFT_ONLY_KINDS.includes(kind) && creatorId === me.userId) return;
     requirePermission(me, 'THAY_DOI_LAP', projectId);
+  }
+
+  /** Ghi một thay đổi mới: khóa hợp đồng để cấp số thứ tự, số hiệu theo tiền tố cấu hình, kèm căn cứ, dòng và nhật ký. */
+  private async insertChange(
+    scoped: ScopedPrisma, me: UserContext, contract: ContractRow, kind: ChangeKind,
+    header: { title: string; description: string | null; origin: (typeof ORIGINS)[number]; eventDate: Date; proposedAmount: bigint; proposedDays: number },
+    sources: { kind: (typeof SOURCE_KINDS)[number]; sourceId: string }[], lines: LineData[],
+    extra: { parentChangeId?: string },
+  ) {
+    const config = await changeConfig(this.prisma);
+    return scoped.$transaction(async (tx) => {
+      // Khóa dòng hợp đồng để hai người lập cùng lúc không trùng số thứ tự.
+      await tx.$queryRaw`SELECT id FROM "Contract" WHERE id = ${contract.id}::uuid FOR UPDATE`;
+      const seq = ((await tx.contractChange.aggregate({ where: { contractId: contract.id }, _max: { seq: true } }))._max.seq ?? 0) + 1;
+      const row = await tx.contractChange.create({
+        data: {
+          projectId: contract.projectId, contractId: contract.id, seq, number: changeNumber(config, kind, seq), kind, isSubcontract: contract.direction === 'GIAO_THAU', createdById: me.userId, ...header, ...extra,
+          sources: { create: sources.map((s) => ({ ...s, projectId: contract.projectId })) },
+        },
+      });
+      if (lines.length) await tx.contractChangeLine.createMany({ data: lines.map((l) => ({ ...l, changeId: row.id, projectId: contract.projectId })) });
+      await writeAudit(tx, { entityType: 'ContractChange', entityId: row.id, action: 'LAP', projectId: contract.projectId, userId: me.userId, after: { ...row, soDong: lines.length, soCanCu: sources.length } });
+      return row;
+    });
+  }
+
+  /**
+   * docs/47 mục 4.8: tổng khối lượng phát sinh cho thầu phụ trên một dòng (thay đổi này cộng các thay đổi thầu phụ ĐÃ chấp thuận khác
+   * của cùng thay đổi cha) vượt khối lượng phát sinh của 368 trên dòng cha → cảnh báo. Khi vào phụ lục, SUB-01 có sẵn sẽ chặn nếu vượt
+   * khối lượng dòng cha.
+   */
+  private async subcontractWarnings(scoped: ScopedPrisma, row: ChangeRow): Promise<string[]> {
+    if (!row.parentChangeId) return [];
+    const parent = await scoped.contractChange.findUnique({ where: { id: row.parentChangeId }, include: { lines: true } });
+    if (!parent) return [];
+    const siblings = await scoped.contractChange.findMany({ where: { parentChangeId: parent.id, id: { not: row.id }, status: { in: [...PAYABLE_CHANGE_STATUSES] } }, include: { lines: true } });
+    const all = [row, ...siblings];
+    const keys = [...new Set(all.flatMap((c) => c.lines.map((l) => l.boqLineKey)).filter((v): v is string => Boolean(v)))];
+    const boq = keys.length ? await scoped.boqLine.findMany({ where: { contractId: { in: [...new Set(all.map((c) => c.contractId))] }, lineKey: { in: keys } }, select: { lineKey: true, parentLineKey: true }, distinct: ['lineKey'] }) : [];
+    const parentKeyOf = new Map(boq.map((b) => [b.lineKey, b.parentLineKey]));
+    const given = new Map<string, bigint>();
+    for (const change of all) {
+      for (const line of change.lines) {
+        const parentKey = line.boqLineKey ? parentKeyOf.get(line.boqLineKey) : null;
+        if (parentKey) given.set(parentKey, (given.get(parentKey) ?? 0n) + scaled(line.approvedQuantity ?? line.quantity));
+      }
+    }
+    const warnings: string[] = [];
+    for (const [parentKey, quantity] of given) {
+      const parentLines = parent.lines.filter((l) => l.boqLineKey === parentKey);
+      const allowed = parentLines.reduce((sum, l) => sum + scaled(l.approvedQuantity ?? l.quantity), 0n);
+      if (quantity > allowed) warnings.push(`Dòng "${parentLines[0]?.description ?? 'không có trong thay đổi cha'}": tổng khối lượng phát sinh cho thầu phụ ${formatQuantity(quantity)} vượt khối lượng phát sinh ${formatQuantity(allowed)} của dòng cha theo thay đổi ${parent.number}.`);
+    }
+    return warnings;
   }
 
   /** Cấp đang chờ của lần trình hiện tại và các bước đã duyệt; người gọi phải giữ vai trò của cấp đó. */
@@ -484,15 +680,15 @@ export class ChangesController {
 
   /** Dữ liệu ghi quyết định: số được chấp thuận từng dòng và tổng (PL-25: làm tròn theo dòng rồi cộng). */
   private async decisionData(scoped: ScopedPrisma, contract: ContractRow, row: ChangeRow, result: 'CHAP_THUAN' | 'CHAP_THUAN_MOT_PHAN' | 'KHONG_CHAP_THUAN', input: { dong?: z.infer<typeof ApprovedLines>; soNgay?: number }) {
-    if (result === 'KHONG_CHAP_THUAN') return { header: { status: result, approvedAmount: 0n, approvedDays: 0 }, lines: [] };
+    if (result === 'KHONG_CHAP_THUAN') return { header: { status: result, decisionResult: result, approvedAmount: 0n, approvedDays: 0 }, lines: [] };
     if (row.kind === 'GIA_HAN') {
       if (result === 'CHAP_THUAN_MOT_PHAN' && input.soNgay === undefined) throw new BadRequestException('Chấp thuận một phần: phải ghi số ngày được chấp thuận.');
-      return { header: { status: result, approvedAmount: 0n, approvedDays: result === 'CHAP_THUAN' ? row.proposedDays : input.soNgay! }, lines: [] };
+      return { header: { status: result, decisionResult: result, approvedAmount: 0n, approvedDays: result === 'CHAP_THUAN' ? row.proposedDays : input.soNgay! }, lines: [] };
     }
     const rule = roundingRuleOf(contract);
     if (result === 'CHAP_THUAN') {
       const lines = row.lines.map((l) => ({ id: l.id, data: { approvedQuantity: l.quantity.toFixed(4), approvedUnitPrice: l.unitPrice, approvedAmount: l.amount } }));
-      return { header: { status: result, approvedAmount: sumMoney(row.lines.map((l) => l.amount)), approvedDays: 0 }, lines };
+      return { header: { status: result, decisionResult: result, approvedAmount: sumMoney(row.lines.map((l) => l.amount)), approvedDays: 0 }, lines };
     }
     const given = new Map((input.dong ?? []).map((d) => [d.id, d]));
     const problems: string[] = [];
@@ -510,7 +706,7 @@ export class ChangesController {
       const d = given.get(l.id)!;
       return { id: l.id, data: { approvedQuantity: formatQuantity(d.khoiLuong), approvedUnitPrice: d.donGia, approvedAmount: lineAmount(d.khoiLuong, d.donGia, rule) } };
     });
-    return { header: { status: result, approvedAmount: sumMoney(lines.map((l) => l.data.approvedAmount)), approvedDays: 0 }, lines };
+    return { header: { status: result, decisionResult: result, approvedAmount: sumMoney(lines.map((l) => l.data.approvedAmount)), approvedDays: 0 }, lines };
   }
 
   /** PL-25, PL-27 (docs/47 mục 4.9): kiểm tra với bộ quy tắc pháp lý — chỉ cảnh báo. */
@@ -537,6 +733,9 @@ export class ChangesController {
     const attachments = await scoped.attachment.count({ where: { entityType: 'ContractChange', entityId: row.id } });
     const warnings = latest.filter((c) => c.outcome !== 'DAT').map((c) => `${c.message} [${c.ruleCode}]`);
     if (['CHAP_THUAN', 'CHAP_THUAN_MOT_PHAN', 'KHONG_CHAP_THUAN'].includes(row.status) && contract.direction === 'NHAN_THAU' && attachments === 0) warnings.push('Chưa đính kèm tệp văn bản quyết định của bên giao thầu.');
+    warnings.push(...(await this.subcontractWarnings(scoped, row)));
+    const children = await scoped.contractChange.findMany({ where: { parentChangeId: row.id }, select: { id: true, number: true, contractId: true, status: true }, orderBy: { createdAt: 'asc' } });
+    const version = row.contractVersionId ? await scoped.contractVersion.findUnique({ where: { id: row.contractVersionId }, select: { id: true, seq: true, number: true, status: true } }) : null;
     return {
       ...headerView(row, contract, see),
       nguoiLap: name(names, row.createdById), nguoiTrinh: name(names, row.submittedById), nguoiGui: name(names, row.sentById), nguoiGhiQuyetDinh: name(names, row.decidedById),
@@ -553,6 +752,8 @@ export class ChangesController {
         khoiLuong: l.quantity.toFixed(4), unitPrice: l.unitPrice, canCuDonGia: l.priceBasis, ghiChuCanCu: l.priceBasisNote, amount: l.amount,
         khoiLuongChapThuan: l.approvedQuantity?.toFixed(4) ?? null, approvedUnitPrice: l.approvedUnitPrice, approvedAmount: l.approvedAmount, dongMoiKey: l.newLineKey,
       })),
+      phuLuc: version ? { id: version.id, seq: version.seq, so: version.number, trangThai: version.status } : null,
+      thayDoiThauPhu: children.map((c) => ({ id: c.id, so: c.number, hopDongId: c.contractId, trangThai: c.status })),
       soTepDinhKem: attachments,
       kiemTraPhapLy: latest.map((c) => ({ maQuyTac: c.ruleCode, phienBanQuyTac: c.ruleVersion, ketQua: c.outcome, noiDung: c.message, luc: c.checkedAt })),
       canhBao: warnings,
