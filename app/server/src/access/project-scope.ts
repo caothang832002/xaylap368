@@ -78,6 +78,12 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SupplierInvoiceLine: 'projectId',
   SupplierPayment: 'projectId',
   SupplierPaymentAllocation: 'projectId',
+  // M10 (docs/46): đề trình, hỏi đáp kỹ thuật, tồn tại hiện trường.
+  Submittal: 'projectId',
+  SubmittalRound: 'projectId',
+  Rfi: 'projectId',
+  RfiEntry: 'projectId',
+  SiteIssue: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

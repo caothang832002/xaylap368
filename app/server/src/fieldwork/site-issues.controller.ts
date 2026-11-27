@@ -1,0 +1,223 @@
+// M10-1 (docs/46 mục M10): tồn tại hiện trường — vị trí, ảnh, mức độ, người chịu trách nhiệm, hạn sửa, ảnh sau sửa, người đóng.
+// - Luồng: mở (kèm ảnh tồn tại) → báo đã sửa (kèm ảnh sau sửa) → đóng, hoặc trả lại vì sửa chưa đạt (về "mở", đếm số lần trả lại).
+// - Người mở KHÔNG tự đóng tồn tại chất lượng (docs/46; IAM-02). Loại nào bị cấm tự đóng và có buộc ảnh sau sửa hay không là
+//   cấu hình (cau-hinh/hien-truong), không viết cứng.
+// - Ảnh: đính kèm qua API tệp, đối tượng "SiteIssue" (ảnh tồn tại) và "SiteIssueFix" (ảnh sau sửa), cùng mã tồn tại.
+// - Tồn tại chưa sửa đến gần hoặc quá hạn vào bảng nhắc hạn.
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+import { z } from 'zod';
+import { can, type UserContext } from '../access/user-context.js';
+import { CurrentUser } from '../auth/auth.guard.js';
+import { writeAudit } from '../common/audit.js';
+import { requirePermission } from '../common/guards.js';
+import { parseInput, zDate, zUuid } from '../common/validation.js';
+import { today } from '../contracts/versioning.js';
+import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { FIELDWORK_SETTING_KEY, ISSUE_KINDS, ISSUE_SEVERITIES, numberOf, selfCloseBlocked } from './fieldwork-calc.js';
+import { dueView, fieldworkConfig, historyOf, linkProblems, projectOr404, ReasonInput, userNames, zOptionalText, zText } from './fieldwork-queries.js';
+
+const IssueInput = z.object({
+  loai: z.enum(ISSUE_KINDS),
+  mucDo: z.enum(ISSUE_SEVERITIES),
+  tieuDe: zText(300, 'Phải ghi tiêu đề tồn tại.'),
+  moTa: zOptionalText(5000),
+  viTri: zText(300, 'Phải ghi vị trí.'),
+  hangMucId: zUuid.nullable().optional(),
+  nguoiChiuTrachNhiem: zText(200, 'Phải ghi người hoặc đơn vị chịu trách nhiệm sửa.'),
+  doiTacChiuTrachNhiemId: zUuid.nullable().optional(),
+  hanSua: zDate,
+});
+const NoteInput = z.object({ ghiChu: zOptionalText(2000) });
+const ConfigInput = z.object({ nhacTruocNgay: z.number().int().min(0).max(60), loaiKhongTuDong: z.array(z.enum(ISSUE_KINDS)).max(ISSUE_KINDS.length), batBuocAnhSauSua: z.boolean() });
+
+const STATUSES = ['MO', 'DA_SUA', 'DONG', 'HUY'] as const;
+export const ISSUE_PHOTO = 'SiteIssue';
+export const ISSUE_FIX_PHOTO = 'SiteIssueFix';
+
+async function issueOr404(scoped: ScopedPrisma, id: string) {
+  const row = zUuid.safeParse(id).success ? await scoped.siteIssue.findUnique({ where: { id } }) : null;
+  if (!row) throw new NotFoundException('Không tìm thấy tồn tại.');
+  return row;
+}
+type IssueRow = Awaited<ReturnType<typeof issueOr404>>;
+
+@Controller()
+export class SiteIssuesController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get('du-an/:projectId/ton-tai')
+  async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('ngay') ngay?: string) {
+    const scoped = this.prisma.forUser(me);
+    await projectOr404(scoped, projectId);
+    const at = ngay ? parseInput(zDate, ngay) : today();
+    const rows = await scoped.siteIssue.findMany({ where: { projectId, ...(STATUSES.includes(status as (typeof STATUSES)[number]) ? { status: status as (typeof STATUSES)[number] } : {}) }, orderBy: { seq: 'desc' }, take: 1000 });
+    return rows.map((r) => ({ ...headerView(r), ...dueView(r.dueDate, r.status === 'MO', at) }));
+  }
+
+  @Get('ton-tai/:id')
+  async detail(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('ngay') ngay?: string) {
+    const scoped = this.prisma.forUser(me);
+    return this.view(scoped, me, await issueOr404(scoped, id), ngay ? parseInput(zDate, ngay) : today());
+  }
+
+  @Post('du-an/:projectId/ton-tai')
+  async create(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    await projectOr404(scoped, projectId);
+    requirePermission(me, 'TON_TAI_MO', projectId);
+    const input = parseInput(IssueInput, body);
+    await this.assertInput(scoped, projectId, input);
+    const created = await scoped.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId}::uuid FOR UPDATE`;
+      const seq = ((await tx.siteIssue.aggregate({ where: { projectId }, _max: { seq: true } }))._max.seq ?? 0) + 1;
+      const row = await tx.siteIssue.create({ data: { projectId, seq, number: numberOf('TT', seq), ...dataOf(input), createdById: me.userId } });
+      await writeAudit(tx, { entityType: 'SiteIssue', entityId: row.id, action: 'MO', projectId, userId: me.userId, after: row });
+      return row;
+    });
+    return this.view(scoped, me, await issueOr404(scoped, created.id), today());
+  }
+
+  /** Sửa nội dung tồn tại khi còn mở (người mở): mức độ, người chịu trách nhiệm, hạn sửa… Mọi lần sửa đều vào lịch sử. */
+  @Put('ton-tai/:id')
+  async update(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const row = await issueOr404(scoped, id);
+    requirePermission(me, 'TON_TAI_MO', row.projectId);
+    if (row.createdById !== me.userId) throw new ForbiddenException('Chỉ người mở tồn tại mới sửa được nội dung.');
+    if (row.status !== 'MO') throw new ConflictException('Chỉ sửa được tồn tại đang mở.');
+    const input = parseInput(IssueInput, body);
+    await this.assertInput(scoped, row.projectId, input);
+    await scoped.$transaction(async (tx) => {
+      const saved = await tx.siteIssue.update({ where: { id }, data: dataOf(input) });
+      await writeAudit(tx, { entityType: 'SiteIssue', entityId: id, action: 'SUA', projectId: row.projectId, userId: me.userId, before: row, after: saved });
+    });
+    return this.view(scoped, me, await issueOr404(scoped, id), today());
+  }
+
+  /** Báo đã sửa xong, chờ người có quyền kiểm tra và đóng. Mặc định phải có ảnh sau sửa (cấu hình). */
+  @Post('ton-tai/:id/da-sua')
+  async fixed(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const row = await issueOr404(scoped, id);
+    requirePermission(me, 'TON_TAI_SUA', row.projectId);
+    if (row.status !== 'MO') throw new ConflictException('Chỉ báo đã sửa được với tồn tại đang mở.');
+    const { ghiChu } = parseInput(NoteInput, body ?? {});
+    const config = await fieldworkConfig(this.prisma);
+    if (config.batBuocAnhSauSua) {
+      // Ảnh sau sửa của LẦN sửa này: tải lên sau lần bị trả lại gần nhất (nếu có).
+      const since = row.reopenCount > 0 ? ((await scoped.auditLog.findFirst({ where: { entityType: 'SiteIssue', entityId: id, action: 'TRA_LAI' }, orderBy: { at: 'desc' }, select: { at: true } }))?.at ?? null) : null;
+      const photos = await scoped.attachment.count({ where: { entityType: ISSUE_FIX_PHOTO, entityId: id, ...(since ? { createdAt: { gt: since } } : {}) } });
+      if (photos === 0) throw new BadRequestException('Phải đính kèm ít nhất một ảnh sau sửa rồi mới báo đã sửa được.');
+    }
+    await this.transition(scoped, me, row, 'DA_SUA', { status: 'DA_SUA', fixNote: ghiChu || null, fixedById: me.userId, fixedAt: new Date() }, ghiChu);
+    return this.view(scoped, me, await issueOr404(scoped, id), today());
+  }
+
+  /** Đóng tồn tại đã sửa đạt. Người mở không tự đóng các loại trong cấu hình (mặc định: tồn tại chất lượng). */
+  @Post('ton-tai/:id/dong')
+  async close(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const row = await issueOr404(scoped, id);
+    requirePermission(me, 'TON_TAI_DONG', row.projectId);
+    if (row.status !== 'DA_SUA') throw new ConflictException('Chỉ đóng được tồn tại đã báo sửa xong.');
+    const config = await fieldworkConfig(this.prisma);
+    if (selfCloseBlocked(row.kind, row.createdById, me.userId, config)) throw new ForbiddenException('Người mở không được tự đóng tồn tại loại này (IAM-02). Cần người khác có quyền đóng kiểm tra.');
+    const { ghiChu } = parseInput(NoteInput, body ?? {});
+    await this.transition(scoped, me, row, 'DONG', { status: 'DONG', closeNote: ghiChu || null, closedById: me.userId, closedAt: new Date() }, ghiChu);
+    return this.view(scoped, me, await issueOr404(scoped, id), today());
+  }
+
+  /** Trả lại vì sửa chưa đạt: về "mở", phải ghi lý do; hạn sửa giữ nguyên nên quá hạn vẫn bị nhắc. */
+  @Post('ton-tai/:id/tra-lai')
+  async reject(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const row = await issueOr404(scoped, id);
+    requirePermission(me, 'TON_TAI_DONG', row.projectId);
+    if (row.status !== 'DA_SUA') throw new ConflictException('Chỉ trả lại được tồn tại đã báo sửa xong.');
+    const { lyDo } = parseInput(ReasonInput, body);
+    await this.transition(scoped, me, row, 'TRA_LAI', { status: 'MO', lastRejectNote: lyDo, reopenCount: row.reopenCount + 1 }, lyDo);
+    return this.view(scoped, me, await issueOr404(scoped, id), today());
+  }
+
+  /** Hủy tồn tại mở nhầm (người mở), phải ghi lý do; bản ghi và ảnh vẫn giữ. */
+  @Post('ton-tai/:id/huy')
+  async cancel(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const row = await issueOr404(scoped, id);
+    requirePermission(me, 'TON_TAI_MO', row.projectId);
+    if (row.createdById !== me.userId) throw new ForbiddenException('Chỉ người mở tồn tại mới hủy được.');
+    if (row.status !== 'MO') throw new ConflictException('Chỉ hủy được tồn tại đang mở.');
+    const { lyDo } = parseInput(ReasonInput, body);
+    await this.transition(scoped, me, row, 'HUY', { status: 'HUY', cancelReason: lyDo }, lyDo);
+    return this.view(scoped, me, await issueOr404(scoped, id), today());
+  }
+
+  // ---------------------------------------------------------------- Cấu hình (toàn công ty)
+
+  @Get('cau-hinh/hien-truong')
+  async getConfig() {
+    return fieldworkConfig(this.prisma);
+  }
+
+  @Put('cau-hinh/hien-truong')
+  async setConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    if (!can(me, 'NGUOI_DUNG_QUAN_LY', null)) throw new ForbiddenException('Chỉ quản trị đổi được cấu hình đề trình, hỏi đáp, tồn tại.');
+    const input = parseInput(ConfigInput, body);
+    const value = { nhacTruocNgay: input.nhacTruocNgay, loaiKhongTuDong: ISSUE_KINDS.filter((k) => input.loaiKhongTuDong.includes(k)), batBuocAnhSauSua: input.batBuocAnhSauSua };
+    const before = await fieldworkConfig(this.prisma);
+    await this.prisma.appSetting.upsert({ where: { key: FIELDWORK_SETTING_KEY }, create: { key: FIELDWORK_SETTING_KEY, value }, update: { value } });
+    await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: FIELDWORK_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
+    return fieldworkConfig(this.prisma);
+  }
+
+  // ---------------------------------------------------------------- Hàm dùng chung
+
+  private async assertInput(scoped: ScopedPrisma, projectId: string, input: z.infer<typeof IssueInput>): Promise<void> {
+    const problems = await linkProblems(scoped, this.prisma, projectId, { wbsNodeId: input.hangMucId, partnerId: input.doiTacChiuTrachNhiemId });
+    if (problems.length) throw new BadRequestException({ message: 'Tồn tại chưa hợp lệ.', chiTiet: problems });
+  }
+
+  private async transition(scoped: ScopedPrisma, me: UserContext, row: IssueRow, action: string, data: Record<string, unknown>, note?: string | null): Promise<void> {
+    await scoped.$transaction(async (tx) => {
+      // Chỉ đổi khi trạng thái chưa bị người khác đổi trước (hai người bấm cùng lúc).
+      const changed = await tx.siteIssue.updateMany({ where: { id: row.id, status: row.status }, data });
+      if (changed.count !== 1) throw new ConflictException('Tồn tại vừa được người khác thay đổi. Hãy tải lại.');
+      await writeAudit(tx, { entityType: 'SiteIssue', entityId: row.id, action, projectId: row.projectId, userId: me.userId, before: { trangThai: row.status }, after: { trangThai: data.status, ghiChu: note || null } });
+    });
+  }
+
+  private async view(scoped: ScopedPrisma, me: UserContext, row: IssueRow, at: Date) {
+    const names = await userNames(this.prisma, [row.createdById, row.fixedById, row.closedById]);
+    const name = (id: string | null) => (id ? (names.get(id) ?? null) : null);
+    const config = await fieldworkConfig(this.prisma);
+    const [before, after] = await Promise.all([ISSUE_PHOTO, ISSUE_FIX_PHOTO].map((entityType) => scoped.attachment.count({ where: { entityType, entityId: row.id } })));
+    return {
+      ...headerView(row),
+      ...dueView(row.dueDate, row.status === 'MO', at),
+      moTa: row.description,
+      nguoiMo: name(row.createdById),
+      ghiChuSua: row.fixNote, nguoiSua: name(row.fixedById), suaLuc: row.fixedAt,
+      lyDoTraLai: row.lastRejectNote,
+      ghiChuDong: row.closeNote, nguoiDong: name(row.closedById), dongLuc: row.closedAt,
+      lyDoHuy: row.cancelReason,
+      soAnh: before, soAnhSauSua: after,
+      // Người đang xem có bị cấm tự đóng không — để màn hình báo trước, máy chủ vẫn kiểm tra lại khi đóng.
+      nguoiMoKhongTuDong: selfCloseBlocked(row.kind, row.createdById, me.userId, config),
+      lichSu: await historyOf(scoped, this.prisma, 'SiteIssue', row.id),
+    };
+  }
+}
+
+function dataOf(input: z.infer<typeof IssueInput>) {
+  return {
+    kind: input.loai, severity: input.mucDo, title: input.tieuDe, description: input.moTa || null, location: input.viTri, wbsNodeId: input.hangMucId ?? null,
+    responsibleName: input.nguoiChiuTrachNhiem, responsiblePartnerId: input.doiTacChiuTrachNhiemId ?? null, dueDate: input.hanSua,
+  };
+}
+
+function headerView(r: IssueRow) {
+  return {
+    id: r.id, projectId: r.projectId, so: r.number, loai: r.kind, mucDo: r.severity, tieuDe: r.title, viTri: r.location, hangMucId: r.wbsNodeId, nguoiChiuTrachNhiem: r.responsibleName, doiTacChiuTrachNhiemId: r.responsiblePartnerId,
+    hanSua: r.dueDate, trangThai: r.status, soLanTraLai: r.reopenCount, nguoiMoId: r.createdById, moLuc: r.createdAt,
+  };
+}

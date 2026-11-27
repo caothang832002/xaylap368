@@ -50,6 +50,11 @@ export const PERMISSIONS = [
   'CONG_NO_NCC_XEM', // M9-4 (docs/45 mục 4): xem hóa đơn nhà cung cấp, đối chiếu ba chiều, tiền đã chi, công nợ nhà cung cấp
   'CONG_NO_NCC_SUA', // M9-4: nhập, hủy hóa đơn nhà cung cấp; ghi chi tiền cho nhà cung cấp; phân bổ
   'HOA_DON_NCC_DUYET_TRA', // M9-4 (docs/45 mục 3): duyệt trả hóa đơn nhà cung cấp đã khớp ba chiều (người nhập không tự duyệt)
+  'DE_TRINH_LAP', // M10-1 (docs/46): lập, trình, trình lại đề trình hồ sơ; lập, hỏi lại, đóng phiếu hỏi đáp kỹ thuật
+  'DE_TRINH_TRA_LOI', // M10-1: trả lời đề trình, hỏi đáp (hoặc ghi nhận hộ câu trả lời của tư vấn, chủ đầu tư khi chưa có tài khoản ngoài)
+  'TON_TAI_MO', // M10-1: mở tồn tại hiện trường, sửa nội dung khi còn mở, hủy tồn tại mở nhầm
+  'TON_TAI_SUA', // M10-1: báo đã sửa xong tồn tại (kèm ảnh sau sửa)
+  'TON_TAI_DONG', // M10-1: kiểm tra và đóng tồn tại, hoặc trả lại vì sửa chưa đạt (người mở không tự đóng tồn tại chất lượng)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -96,16 +101,22 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'VAT_TU_DE_XUAT_DUYET', // M9-3 (docs/45 mục 3): giám đốc dự án duyệt đề xuất vật tư
     'DON_MUA_XEM',
     'CONG_NO_NCC_XEM', // M9-4: xem hóa đơn và công nợ nhà cung cấp của dự án
+    // M10-1 (docs/46): giám đốc dự án ghi nhận trả lời đề trình, hỏi đáp; mở, kiểm tra và đóng tồn tại. Mặc định do phiên tự động đặt, chờ 368 chốt.
+    'DE_TRINH_TRA_LOI',
+    'TON_TAI_MO',
+    'TON_TAI_DONG',
   ],
   BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
   // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.
-  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT'],
+  // M10-1 (docs/46): chỉ huy trưởng lập và ghi nhận trả lời đề trình, hỏi đáp; mở, báo sửa, đóng tồn tại (mặc định, chờ 368 chốt).
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG'],
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
   // M2 (docs/41 mục 4): kỹ thuật hiện trường lập, sửa nháp nhật ký của mình; không thấy đơn giá giao thầu.
   // M3 (docs/42 mục 4): kỹ thuật lập yêu cầu và biên bản nghiệm thu. Vai trò QA/QC riêng chưa có, bổ sung khi 368 cần.
-  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP'],
+  // M10-1 (docs/46): kỹ thuật hiện trường lập đề trình, hỏi đáp; mở tồn tại và báo đã sửa. Không tự ghi nhận trả lời, không đóng tồn tại.
+  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA'],
 };
 
 /** Vai trò được thấy toàn bộ dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh) — mục 5. */
