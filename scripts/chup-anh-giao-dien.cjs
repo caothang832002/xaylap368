@@ -15,7 +15,59 @@ const projects = [
   { id: 'p2', code: 'DA-GL-02', name: 'Đường nối khu công nghiệp giả lập', location: 'Tỉnh giả lập', fundingSource: 'TU_NHAN', workGrade: 'III', investor: { name: 'Công ty hạ tầng giả lập' } },
   { id: 'p3', code: 'DA-GL-03', name: 'Nâng cấp tuyến đường tỉnh giả lập, đoạn Km12–Km31', location: 'Tỉnh giả lập', fundingSource: 'PPP', workGrade: 'II', investor: { name: 'Sở giao thông giả lập' } },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+// ---- M6-3: dữ liệu giả cho hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ (mọi tên, số đều là giả).
+const hsItem = (ma, ten, cap, extra = {}) => ({ id: `m-${ma}`, projectId: 'p1', ma, ten, mucChaId: null, cap, laNhom: false, benChiuTrachNhiem: 'NHA_THAU', ghiChuBenChiuTrachNhiem: null, batBuoc: true, trangThai: 'CHUA_CO', trangThaiDaGhi: 'CHUA_CO', lyDoKhongApDung: null, nguonTuGom: null, hangMucId: null, soTaiLieuTuGom: 0, soTep: 0, ghiChu: null, canhBao: null, ...extra });
+const hsTree = {
+  duAnId: 'p1', daKhoiTao: true, trangThaiDoiChieu: 'CHUA-DOI-CHIEU', du: false,
+  thieu: [{ id: 'm-B.1', ma: 'B.1', ten: 'Nhật ký thi công', trangThai: 'DANG_LAP' }, { id: 'm-B.4.T1', ma: 'B.4.T1', ten: 'Bản vẽ hoàn công — Trụ T1', trangThai: 'CHUA_CO' }],
+  tong: { soMucBatBuoc: 5, soMucDu: 3, tyLePhanTram: 60 },
+  theoHangMuc: [{ hangMucId: null, maHangMuc: null, tenHangMuc: 'Chung của dự án', soMucBatBuoc: 3, soMucDu: 2, tyLePhanTram: 66 }, { hangMucId: 'w1', maHangMuc: 'T1', tenHangMuc: 'Trụ T1', soMucBatBuoc: 2, soMucDu: 1, tyLePhanTram: 50 }],
+  muc: [
+    hsItem('A', 'Hợp đồng', 1, { laNhom: true, trangThai: null, trangThaiDaGhi: null, tyLe: { soMucBatBuoc: 1, soMucDu: 1, tyLePhanTram: 100 } }),
+    hsItem('A.1', 'Hợp đồng thi công và các phụ lục', 2, { mucChaId: 'm-A', trangThai: 'DU', trangThaiDaGhi: 'DU', nguonTuGom: 'HOP_DONG', soTaiLieuTuGom: 1 }),
+    hsItem('B', 'Hồ sơ quản lý chất lượng thi công', 1, { laNhom: true, trangThai: null, trangThaiDaGhi: null, tyLe: { soMucBatBuoc: 4, soMucDu: 2, tyLePhanTram: 50 } }),
+    hsItem('B.1', 'Nhật ký thi công', 2, { mucChaId: 'm-B', trangThai: 'DANG_LAP', nguonTuGom: 'NHAT_KY', soTaiLieuTuGom: 30, soTep: 1 }),
+    hsItem('B.2', 'Biên bản nghiệm thu', 2, { mucChaId: 'm-B', laNhom: true, trangThai: null, trangThaiDaGhi: null, tyLe: { soMucBatBuoc: 1, soMucDu: 1, tyLePhanTram: 100 } }),
+    hsItem('B.2.T1', 'Biên bản nghiệm thu — Trụ T1', 3, { mucChaId: 'm-B.2', hangMucId: 'w1', trangThai: 'DU', trangThaiDaGhi: 'DU', nguonTuGom: 'BIEN_BAN_NGHIEM_THU', soTaiLieuTuGom: 3 }),
+    hsItem('B.3', 'Hồ sơ vật liệu: chứng từ xuất xứ, chất lượng, kết quả thí nghiệm', 2, { mucChaId: 'm-B', trangThai: 'DU', trangThaiDaGhi: 'DU', nguonTuGom: 'CHUNG_CHI_VAT_LIEU', soTaiLieuTuGom: 2 }),
+    hsItem('B.4', 'Bản vẽ hoàn công', 2, { mucChaId: 'm-B', laNhom: true, trangThai: null, trangThaiDaGhi: null, tyLe: { soMucBatBuoc: 1, soMucDu: 0, tyLePhanTram: 0 } }),
+    hsItem('B.4.T1', 'Bản vẽ hoàn công — Trụ T1', 3, { mucChaId: 'm-B.4', hangMucId: 'w1', nguonTuGom: 'BAN_VE_HOAN_CONG' }),
+    hsItem('C', 'Tài liệu khác theo yêu cầu của chủ đầu tư', 1, { batBuoc: false }),
+  ],
+};
+const hsDetail = {
+  ...hsItem('B.1', 'Nhật ký thi công', 2, { mucChaId: 'm-B', trangThai: 'DANG_LAP', nguonTuGom: 'NHAT_KY', soTaiLieuTuGom: 3, soTep: 1 }),
+  nguoiGhiTrangThai: null, ghiTrangThaiLuc: null, nguoiLap: 'Kỹ thuật giả lập',
+  taiLieuTuGom: ['18', '19', '20'].map((d) => ({ loai: 'NHAT_KY', id: `n${d}`, ten: `Nhật ký thi công ngày ${d}/11/2026 (ca ngày)`, ngay: `2026-11-${d}T00:00:00.000Z` })),
+  tep: [{ id: 'f-hs1', tenTep: 'so-nhat-ky-quet-thang-10.pdf', kichThuoc: 2400000, taiLenLuc: '2026-11-20T02:00:00.000Z' }],
+  lichSu: [{ thaoTac: 'DINH_KEM_TEP', luc: '2026-11-20T02:00:00.000Z', nguoi: 'Kỹ thuật giả lập', ghiChu: null }],
+};
+const hsLot = {
+  id: 'l1', projectId: 'p1', so: 'HSVL-0001', vatTu: { id: 'thep', ma: 'THEP-D16', ten: 'Thép thanh vằn D16 (giả lập)', donVi: 'kg', thuocDienHopQuy: true }, soLo: 'L05', nhaCungCapId: null, tenNhaCungCap: 'Công ty thép giả lập', nhaSanXuat: 'Nhà máy thép giả lập',
+  soLuong: '12500.0000', ngayNhap: '2026-11-10T00:00:00.000Z', phieuNhap: { id: 'pn1', so: 'PN-KCT-0001', ngay: '2026-11-10T00:00:00.000Z' }, bienBanNghiemThu: [{ id: 'r1', so: 'BB-NT-01', phienBan: 1, trangThai: 'DA_KY' }], hangMucId: 'w1',
+  ketQuaThiNghiem: 'DAT', ghiChuThiNghiem: 'Phiếu kết quả kéo, uốn số 118 (giả lập)', ghiChu: null, daHuy: false, lyDoHuy: null, trangThaiDoiChieu: 'CHUA-DOI-CHIEU',
+  taiLieu: [{ loai: 'XUAT_XU', batBuoc: true, soTep: 1 }, { loai: 'CHAT_LUONG', batBuoc: true, soTep: 1 }, { loai: 'THI_NGHIEM', batBuoc: false, soTep: 1 }, { loai: 'HOP_QUY', batBuoc: true, soTep: 0 }],
+  du: false, thieu: ['HOP_QUY'], canhBao: ['Vật liệu "Thép thanh vằn D16 (giả lập)" lô L05 (HSVL-0001) thuộc diện phải có chứng nhận hợp quy nhưng hồ sơ chưa có chứng nhận hợp quy (PL-06).'],
+  nguoiLap: 'Kỹ thuật giả lập', lichSu: [{ thaoTac: 'LAP', luc: '2026-11-10T03:00:00.000Z', nguoi: 'Kỹ thuật giả lập', ghiChu: null }, { thaoTac: 'DINH_KEM_TEP', luc: '2026-11-10T03:10:00.000Z', nguoi: 'Kỹ thuật giả lập', ghiChu: null }],
+};
+const hsLots = [
+  hsLot,
+  { ...hsLot, id: 'l2', so: 'HSVL-0002', vatTu: { id: 'xm', ma: 'XM-PCB40', ten: 'Xi măng PCB40 (giả lập)', donVi: 'tấn', thuocDienHopQuy: true }, soLo: 'XM-1125', tenNhaCungCap: 'Công ty vật liệu giả lập', soLuong: '120.0000', taiLieu: hsLot.taiLieu.map((d) => ({ ...d, soTep: 1 })), du: true, thieu: [], canhBao: [] },
+  { ...hsLot, id: 'l3', so: 'HSVL-0003', vatTu: { id: 'cat', ma: 'CAT-VANG', ten: 'Cát vàng (giả lập)', donVi: 'm3', thuocDienHopQuy: false }, soLo: 'C-03', tenNhaCungCap: 'Mỏ cát giả lập', phieuNhap: null, soLuong: '350.0000', ketQuaThiNghiem: null, du: false, thieu: ['CHAT_LUONG'], canhBao: ['Vật liệu "Cát vàng (giả lập)" lô C-03 (HSVL-0003) còn thiếu chứng chỉ chất lượng (PL-06).'] },
+];
+const hsRev = (id, thuTu, kyHieu, loai, trangThai, extra = {}) => ({ id, thuTu, kyHieu, loai, trangThai, noiDungThayDoi: null, nguoiDuyet: null, vanBanDuyet: null, ngayDuyet: null, lyDoHuy: null, nguoiLapId: 'u9', lapLuc: '2026-08-10T02:00:00.000Z', nguoiLap: 'Kỹ thuật giả lập', nguoiGhiNhanDuyet: null, ghiNhanLuc: null, soTep: 1, laBanHienHanh: false, laBanHoanCongHienHanh: false, nguoiLapKhongTuDuyet: false, ...extra });
+const hsRevA = hsRev('rv1', 1, 'A', 'THIET_KE', 'DA_DUYET', { nguoiDuyet: 'Ban quản lý dự án giả lập', vanBanDuyet: 'QĐ-01/2026 (giả lập)', ngayDuyet: '2026-08-15T00:00:00.000Z', nguoiGhiNhanDuyet: 'Chỉ huy trưởng giả lập', ghiNhanLuc: '2026-08-16T02:00:00.000Z', laBanHienHanh: true });
+const hsRevB = hsRev('rv2', 2, 'B', 'DIEU_CHINH', 'NHAP', { noiDungThayDoi: 'Tăng chiều dày bệ trụ từ 2,0 m lên 2,2 m theo yêu cầu của tư vấn thiết kế (giả lập)', lapLuc: '2026-11-20T02:00:00.000Z' });
+const hsDrawing = {
+  id: 'bv1', projectId: 'p1', soHieu: 'KC-T1-01', ten: 'Kết cấu bệ và thân trụ T1 (giả lập)', boMon: 'Kết cấu', hangMucId: 'w1', soPhienBan: 2, banHienHanh: hsRevA, banHoanCong: null, soBanChoDuyet: 1, nguoiLap: 'Kỹ thuật giả lập', phienBan: [hsRevA, hsRevB],
+  lichSu: [{ thaoTac: 'LAP', luc: '2026-08-10T02:00:00.000Z', nguoi: 'Kỹ thuật giả lập', ghiChu: null }, { thaoTac: 'DUYET_PHIEN_BAN', luc: '2026-08-16T02:00:00.000Z', nguoi: 'Chỉ huy trưởng giả lập', ghiChu: 'A: Ban quản lý dự án giả lập, QĐ-01/2026 (giả lập)' }, { thaoTac: 'THEM_PHIEN_BAN', luc: '2026-11-20T02:00:00.000Z', nguoi: 'Kỹ thuật giả lập', ghiChu: 'DIEU_CHINH B' }],
+};
+const hsDrawings = [
+  hsDrawing,
+  { ...hsDrawing, id: 'bv2', soHieu: 'KC-T1-02', ten: 'Bố trí cốt thép thân trụ T1 (giả lập)', soPhienBan: 2, soBanChoDuyet: 0, banHoanCong: hsRev('rv4', 2, 'HC1', 'HOAN_CONG', 'DA_DUYET', { laBanHoanCongHienHanh: true }) },
+  { ...hsDrawing, id: 'bv3', soHieu: 'TN-01', ten: 'Thoát nước mặt cầu (giả lập)', boMon: 'Thoát nước', hangMucId: null, soPhienBan: 1, banHienHanh: null, soBanChoDuyet: 1 },
+];
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
 const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2, muc: [
   { loai: 'BAO_LANH', id: 'b1', moTa: 'Bảo lãnh thực hiện hợp đồng HĐ-GL-01 (ngân hàng giả lập)', hetHan: '2026-12-06', muc: { kind: 'MOC', moc: 15, daysLeft: 9 } },
   { loai: 'CHUNG_CHI', id: 'c1', moTa: 'Chứng chỉ hành nghề của chỉ huy trưởng giả lập', hetHan: '2026-11-20', muc: { kind: 'QUA_HAN', daysLeft: -7 } },
@@ -377,7 +429,12 @@ const fwIssues = [
   fwIssueRow({ id: 't2', so: 'TT-0004', loai: 'AN_TOAN', mucDo: 'TRUNG_BINH', tieuDe: 'Lan can sàn công tác thiếu thanh giữa (giả lập)', viTri: 'Sàn công tác trụ T2', nguoiChiuTrachNhiem: 'Tổ giàn giáo (giả lập)', hanSua: '2026-11-28', trangThai: 'DA_SUA', soLanTraLai: 0 }),
   fwIssueRow({ id: 't3', so: 'TT-0003', loai: 'MOI_TRUONG', mucDo: 'NHE', tieuDe: 'Bùn đất rơi vãi cổng công trường (giả lập)', viTri: 'Cổng số 1', nguoiChiuTrachNhiem: 'Đội xe (giả lập)', hanSua: '2026-11-21', trangThai: 'DONG', soLanTraLai: 0 }),
 ];
-const fwFiles = { SiteIssue: [{ id: 'f1', fileName: 'ro-be-mat-1.jpg', createdAt: '2026-11-20T02:05:00.000Z' }, { id: 'f2', fileName: 'ro-be-mat-2.jpg', createdAt: '2026-11-20T02:06:00.000Z' }], SiteIssueFix: [{ id: 'f3', fileName: 'sau-sua-lan-1.jpg', createdAt: '2026-11-22T08:55:00.000Z' }], SubmittalRound: [{ id: 'f4', fileName: 'bien-phap-thi-cong-than-tru.pdf', createdAt: '2026-11-12T02:50:00.000Z' }] };
+const hsFile = (id, fileName, createdAt = '2026-11-10T03:10:00.000Z') => ({ id, fileName, createdAt });
+const fwFiles = {
+  // M6-3: tệp giả của mục hồ sơ, chứng từ lô vật liệu, phiên bản bản vẽ.
+  CompletionItem: [hsFile('f-hs1', 'so-nhat-ky-quet-thang-10.pdf', '2026-11-20T02:00:00.000Z')], MaterialDocOrigin: [hsFile('f-vl1', 'chung-tu-xuat-xu-lo-L05.pdf')], MaterialDocQuality: [hsFile('f-vl2', 'chung-chi-chat-luong-lo-L05.pdf')],
+  MaterialDocTest: [hsFile('f-vl3', 'ket-qua-keo-uon-so-118.pdf')], DrawingRevision: [hsFile('f-bv1', 'KC-T1-01.pdf', '2026-08-10T02:10:00.000Z')],
+  SiteIssue: [{ id: 'f1', fileName: 'ro-be-mat-1.jpg', createdAt: '2026-11-20T02:05:00.000Z' }, { id: 'f2', fileName: 'ro-be-mat-2.jpg', createdAt: '2026-11-20T02:06:00.000Z' }], SiteIssueFix: [{ id: 'f3', fileName: 'sau-sua-lan-1.jpg', createdAt: '2026-11-22T08:55:00.000Z' }], SubmittalRound: [{ id: 'f4', fileName: 'bien-phap-thi-cong-than-tru.pdf', createdAt: '2026-11-12T02:50:00.000Z' }] };
 
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
@@ -450,6 +507,13 @@ async function mockApi(page) {
     if (url.pathname === '/api/hop-dong/c2/cap-ho') return json(suppliedReport);
     if (url.pathname === '/api/cau-hinh/mua-hang') return json(purchasingConfig);
     if (url.pathname === '/api/cong-no-nha-cung-cap') return json(supplierDebt);
+    // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ.
+    if (url.pathname === '/api/du-an/p1/ho-so-hoan-thanh') return json(hsTree);
+    if (url.pathname === '/api/ho-so-hoan-thanh/muc/m-B.1') return json(hsDetail);
+    if (url.pathname === '/api/du-an/p1/ho-so-vat-lieu') return json(hsLots);
+    if (url.pathname === '/api/ho-so-vat-lieu/l1') return json(hsLot);
+    if (url.pathname === '/api/du-an/p1/ban-ve') return json(hsDrawings);
+    if (url.pathname === '/api/ban-ve/bv1') return json(hsDrawing);
     if (url.pathname === '/api/du-an/p1/hang-muc') return json(wbs);
     if (url.pathname === '/api/du-an/p1/nhat-ky/mau') return json({ truongBatBuoc: ['thoiTiet', 'congViec'], trangThaiDoiChieu: 'CHUA-DOI-CHIEU', cacTruong: [{ ma: 'thoiTiet', ten: 'Thời tiết (ít nhất một buổi)' }, { ma: 'congViec', ten: 'Ít nhất một dòng công việc' }] });
     if (url.pathname === '/api/du-an/p1/nhat-ky') return json(diaryRows);
@@ -702,6 +766,19 @@ const loggedIn = (hash) => async (page) => {
       await page.locator('summary', { hasText: 'Mở tồn tại' }).click();
       await page.locator('summary', { hasText: 'Mở tồn tại' }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
     }),
+    // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ.
+    await shoot(browser, 'ho-so-hoan-thanh-may-tinh', desktop, loggedIn('du-an/p1/ho-so')),
+    await shoot(browser, 'ho-so-hoan-thanh-dien-thoai', phone, loggedIn('du-an/p1/ho-so')),
+    await shoot(browser, 'ho-so-hoan-thanh-muc-may-tinh', desktop, loggedIn('du-an/p1/ho-so/hoan-thanh/m-B.1')),
+    await shoot(browser, 'ho-so-hoan-thanh-muc-dien-thoai', phone, loggedIn('du-an/p1/ho-so/hoan-thanh/m-B.1')),
+    await shoot(browser, 'ho-so-vat-lieu-may-tinh', desktop, loggedIn('du-an/p1/ho-so/vat-lieu')),
+    await shoot(browser, 'ho-so-vat-lieu-dien-thoai', phone, loggedIn('du-an/p1/ho-so/vat-lieu')),
+    await shoot(browser, 'ho-so-vat-lieu-lo-may-tinh', desktop, loggedIn('du-an/p1/ho-so/vat-lieu/l1')),
+    await shoot(browser, 'ho-so-vat-lieu-lo-dien-thoai', phone, loggedIn('du-an/p1/ho-so/vat-lieu/l1')),
+    await shoot(browser, 'ban-ve-may-tinh', desktop, loggedIn('du-an/p1/ho-so/ban-ve')),
+    await shoot(browser, 'ban-ve-dien-thoai', phone, loggedIn('du-an/p1/ho-so/ban-ve')),
+    await shoot(browser, 'ban-ve-chi-tiet-may-tinh', desktop, loggedIn('du-an/p1/ho-so/ban-ve/bv1')),
+    await shoot(browser, 'ban-ve-chi-tiet-dien-thoai', phone, loggedIn('du-an/p1/ho-so/ban-ve/bv1')),
     await shoot(browser, 'menu-dien-thoai', phone, async (page) => {
       await loggedIn('du-an')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();
