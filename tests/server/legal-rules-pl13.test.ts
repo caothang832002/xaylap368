@@ -122,7 +122,8 @@ describe.skipIf(!hasDatabase)('PL-50, PL-13: quy tắc và quy định áp dụn
     // Phiên bản 1 (dữ liệu ban đầu) của mọi quy tắc: chỉ cảnh báo, theo GPT, chưa đối chiếu.
     const firstVersions = await t.prisma.legalRule.findMany({ where: { code: { in: INITIAL_RULES.map((r) => r.code) }, version: 1 } });
     expect(firstVersions).toHaveLength(INITIAL_RULES.length);
-    expect(firstVersions.every((r) => r.action === 'CANH_BAO' && r.legalStatus === 'GPT_DE_XUAT')).toBe(true);
+    // M11-1 (docs/47 mục 4.9): quy tắc của M11 ghi CHUA_DOI_CHIEU; không quy tắc ban đầu nào ở mức cao hơn GPT_DE_XUAT.
+    expect(firstVersions.every((r) => r.action === 'CANH_BAO' && (r.legalStatus === 'GPT_DE_XUAT' || r.legalStatus === 'CHUA_DOI_CHIEU'))).toBe(true);
     // Không quy tắc hiện hành nào dùng CHAN khi chưa được pháp chế xác nhận.
     expect(rules.filter((r) => r.action === 'CHAN' && r.legalStatus !== 'PHAP_CHE_XAC_NHAN')).toEqual([]);
   });

@@ -99,6 +99,11 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ReminderNotification: 'projectId',
   // M8-6: phần việc mở thêm cho tài khoản ngoài theo dự án.
   ExternalAccessSetting: 'projectId',
+  // M11 (docs/47): thay đổi hợp đồng.
+  ContractChange: 'projectId',
+  ContractChangeSource: 'projectId',
+  ContractChangeLine: 'projectId',
+  ContractChangeApproval: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

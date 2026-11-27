@@ -2774,3 +2774,178 @@ model ReminderNotification {
   @@unique([userId, key])
   @@index([userId, readAt])
 }
+
+// ---------------------------------------------------------------------------
+// M11 (docs/47; PL-25, PL-26, PL-27, PL-30 — CHUA-DOI-CHIEU): thay đổi hợp đồng — phát sinh, điều chỉnh giá, gia hạn.
+// ---------------------------------------------------------------------------
+
+enum ContractChangeKind {
+  PHAT_SINH
+  DIEU_CHINH_GIA
+  GIA_HAN
+}
+
+enum ContractChangeOrigin {
+  CDT_YEU_CAU
+  THAY_DOI_THIET_KE
+  DIEU_KIEN_HIEN_TRUONG
+  NHA_THAU_DE_XUAT
+  BIEN_DONG_GIA
+  BAT_KHA_KHANG
+  KHAC
+}
+
+enum ContractChangeStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  DA_GUI
+  CHAP_THUAN
+  CHAP_THUAN_MOT_PHAN
+  KHONG_CHAP_THUAN
+  DA_VAO_PHU_LUC
+  HUY
+}
+
+enum ContractChangeSourceKind {
+  RFI
+  SU_VIEC_NHAT_KY
+  LENH_DUNG
+  BAN_VE
+  DE_TRINH
+  TON_TAI
+}
+
+enum ContractChangePriceBasis {
+  DON_GIA_HOP_DONG
+  DON_GIA_TUONG_TU
+  DON_GIA_MOI
+}
+
+enum ContractChangeDecision {
+  DUYET
+  TRA_LAI
+}
+
+/// Hồ sơ thay đổi của một hợp đồng (docs/47 mục 3, 4.1).
+model ContractChange {
+  id                String               @id @default(uuid()) @db.Uuid
+  projectId         String               @db.Uuid
+  contractId        String               @db.Uuid
+  /// Số thứ tự trong hợp đồng; số hiệu = tiền tố theo loại (cấu hình) + số thứ tự 3 chữ số.
+  seq               Int
+  number            String
+  kind              ContractChangeKind
+  title             String
+  description       String?
+  origin            ContractChangeOrigin
+  /// Ngày xảy ra sự việc; hạn thông báo tính ra từ đây (mục 4.6, việc M11-3).
+  eventDate         DateTime             @db.Date
+  noticeDueDate     DateTime?            @db.Date
+  notifiedDate      DateTime?            @db.Date
+  noticeDocument    String?
+  status            ContractChangeStatus @default(NHAP)
+  /// Dòng thuộc hợp đồng giao thầu: giá trị bị che với người không được xem đơn giá giao thầu (docs/40 mục 5).
+  isSubcontract     Boolean
+  /// Giá trị và số ngày đề nghị: tính từ dòng, chụp lại khi trình duyệt và khi gửi.
+  proposedAmount    BigInt               @default(0)
+  proposedDays      Int                  @default(0)
+  approvedAmount    BigInt?
+  approvedDays      Int?
+  /// Quyết định của bên giao thầu (hoặc của 368 với hợp đồng giao thầu).
+  decisionDate      DateTime?            @db.Date
+  decisionDocument  String?
+  decisionNote      String?
+  decidedById       String?              @db.Uuid
+  /// Phụ lục kết quả (việc M11-2).
+  contractVersionId String?              @db.Uuid
+  /// Thay đổi cha khi đẩy xuống thầu phụ (việc M11-2).
+  parentChangeId    String?              @db.Uuid
+  /// Các cấp duyệt nội bộ cần có, chụp theo cấu hình hạn mức tại lúc trình: [{ cap, vaiTro }].
+  approvalPlan      Json?
+  /// Lần trình thứ mấy; bước duyệt của lần trình trước (đã bị trả lại) giữ nguyên để tra.
+  approvalRound     Int                  @default(0)
+  createdById       String?              @db.Uuid
+  createdAt         DateTime             @default(now())
+  submittedById     String?              @db.Uuid
+  submittedAt       DateTime?
+  sentById          String?              @db.Uuid
+  sentAt            DateTime?
+  cancelReason      String?
+  cancelledById     String?              @db.Uuid
+  cancelledAt       DateTime?
+
+  sources   ContractChangeSource[]
+  lines     ContractChangeLine[]
+  approvals ContractChangeApproval[]
+
+  @@unique([contractId, seq])
+  @@index([projectId, status])
+}
+
+/// Căn cứ của thay đổi: trỏ tới bản ghi nguồn có sẵn, không chép nội dung.
+model ContractChangeSource {
+  id        String                   @id @default(uuid()) @db.Uuid
+  projectId String                   @db.Uuid
+  changeId  String                   @db.Uuid
+  kind      ContractChangeSourceKind
+  sourceId  String                   @db.Uuid
+
+  change ContractChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+
+  @@unique([changeId, kind, sourceId])
+  @@index([kind, sourceId])
+}
+
+/// Dòng phát sinh (PL-25): tăng giảm khối lượng dòng BOQ có sẵn, hoặc công việc mới (boqLineKey trống).
+model ContractChangeLine {
+  id                String                    @id @default(uuid()) @db.Uuid
+  projectId         String                    @db.Uuid
+  changeId          String                    @db.Uuid
+  contractId        String                    @db.Uuid
+  partId            String                    @db.Uuid
+  boqLineKey        String?                   @db.Uuid
+  code              String?
+  description       String
+  unit              String?
+  wbsNodeId         String?                   @db.Uuid
+  section           String?
+  /// Khối lượng tăng giảm đề nghị (có thể âm).
+  quantity          Decimal                   @db.Decimal(20, 4)
+  unitPrice         BigInt
+  /// Căn cứ đơn giá; trống được khi còn nháp, bắt buộc khi trình.
+  priceBasis        ContractChangePriceBasis?
+  priceBasisNote    String?
+  /// Thành tiền đề nghị = khối lượng × đơn giá, làm tròn theo dòng bằng quy tắc của hợp đồng.
+  amount            BigInt
+  approvedQuantity  Decimal?                  @db.Decimal(20, 4)
+  approvedUnitPrice BigInt?
+  approvedAmount    BigInt?
+  /// Khóa dòng sinh ra khi tạo phụ lục, với công việc mới (việc M11-2).
+  newLineKey        String?                   @db.Uuid
+  isSubcontract     Boolean
+  sortOrder         Int                       @default(0)
+
+  change ContractChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+
+  @@index([changeId])
+  @@index([contractId, boqLineKey])
+}
+
+/// Bước duyệt nội bộ. Chỉ thêm: không sửa, không xóa (có ràng buộc ở cơ sở dữ liệu).
+model ContractChangeApproval {
+  id           String                 @id @default(uuid()) @db.Uuid
+  projectId    String                 @db.Uuid
+  changeId     String                 @db.Uuid
+  round        Int
+  level        Int
+  requiredRole String
+  decision     ContractChangeDecision
+  userId       String                 @db.Uuid
+  at           DateTime               @default(now())
+  note         String?
+
+  change ContractChange @relation(fields: [changeId], references: [id])
+
+  @@index([changeId, round])
+}

@@ -40,7 +40,7 @@ export class LegalRulesService implements OnModuleInit {
             fundingSources: rule.fundingSources,
             params: rule.params as object,
             action: 'CANH_BAO',
-            legalStatus: 'GPT_DE_XUAT',
+            legalStatus: rule.legalStatus ?? 'GPT_DE_XUAT',
             note: rule.note,
           },
         });

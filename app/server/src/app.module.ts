@@ -17,6 +17,7 @@ import { CashController } from './cashflow/cash.controller.js';
 import { DebtsController } from './cashflow/debts.controller.js';
 import { InvoicesController } from './cashflow/invoices.controller.js';
 import { JvDistributionController } from './cashflow/jv-distribution.controller.js';
+import { ChangesController } from './changes/changes.controller.js';
 import { CompletionController } from './completion/completion.controller.js';
 import { CompletionExportController } from './completion/completion-export.controller.js';
 import { DrawingsController } from './completion/drawings.controller.js';
@@ -120,6 +121,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     WarrantyController,
     NotificationsController,
     AccessLogController,
+    ChangesController,
   ],
   providers: [
     InitialAdminBootstrap,

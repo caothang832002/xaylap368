@@ -66,6 +66,11 @@ export const PERMISSIONS = [
   'NHAT_KY_TRUY_CAP_XEM', // M8-2 (docs/46 mục M8): tra nhật ký truy cập toàn công ty (đăng nhập, xem và xuất dữ liệu nhạy cảm, đổi quyền)
   'DU_LIEU_CA_NHAN_QUAN_LY', // M8-3 (docs/46 mục M8; PL-17): xem bảng kê dữ liệu cá nhân; xuất, xóa dữ liệu cá nhân theo yêu cầu của chủ thể (toàn công ty)
   'AI_SO_DANG_KY_SUA', // M8-3 (PL-18): ghi mức rủi ro tự đánh giá và người giám sát của từng chức năng AI; xem nhật ký AI mọi dự án (toàn công ty)
+  'THAY_DOI_LAP', // M11-1 (docs/47 mục 5; PL-25, PL-27): lập, sửa nháp, trình duyệt, gửi, hủy thay đổi hợp đồng; ghi đã thông báo
+  'THAY_DOI_LAP_NHAP', // M11-1 (docs/47 mục 5, 6.5): CHỈ lập và sửa nháp của mình loại phát sinh, gia hạn (chỉ huy trưởng từ công trường); không trình, không gửi
+  'THAY_DOI_DUYET', // M11-1 (docs/47 mục 4.2): duyệt, trả lại một cấp nội bộ theo vai trò của cấp đó (người lập không tự duyệt, IAM-02)
+  'THAY_DOI_GHI_KET_QUA', // M11-1 (docs/47 mục 4.1): ghi quyết định của bên giao thầu
+  'THAY_DOI_CAU_HINH', // M11-1 (docs/47 mục 3): sửa cấu hình thay đổi hợp đồng (tiền tố số hiệu, hạn mức duyệt) — cần vai trò toàn công ty
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -84,6 +89,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // M7-1 (docs/46): phòng hợp đồng theo dõi bảo hiểm và bảo hành theo hợp đồng. Mặc định do phiên tự động đặt, chờ 368 chốt.
     'BAO_HIEM_SUA',
     'BAO_HANH_SUA',
+    // M11-1 (docs/47 mục 5): phòng hợp đồng lập, trình, gửi thay đổi và ghi quyết định của bên giao thầu. Mặc định, chờ 368 chốt.
+    'THAY_DOI_LAP',
+    'THAY_DOI_GHI_KET_QUA',
   ],
   // M9 (docs/45 mục 4): thủ kho nhập, xuất, kiểm kê kho mình (kho của dự án được giao); không thấy giá mua.
   THU_KHO: ['DU_AN_XEM', 'KHO_XEM', 'KHO_NHAP_XUAT'],
@@ -122,14 +130,17 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'HO_SO_HOAN_THANH_SUA', // M6-1 (docs/46): mặc định do phiên tự động đặt, chờ 368 chốt
     'BAN_VE_DUYET', // M6-2 (PL-07): giám đốc dự án ghi nhận duyệt bản vẽ theo văn bản duyệt (mặc định, chờ 368 chốt)
     'BAO_HANH_XAC_NHAN', // M7-1 (PL-19): giám đốc dự án ghi nhận xác nhận hoàn thành bảo hành (mặc định, chờ 368 chốt)
+    // M11-1 (docs/47 mục 4.2, 5): giám đốc dự án duyệt cấp 1 thay đổi hợp đồng; sửa mục cấu hình của hợp đồng (việc M11-3, M11-4).
+    'THAY_DOI_DUYET',
+    'THAY_DOI_CAU_HINH',
   ],
   // M8-2: ban giám đốc tra được nhật ký truy cập (mặc định do phiên tự động đặt, chờ 368 chốt); quản trị có sẵn mọi quyền.
-  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM'],
+  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'THAY_DOI_DUYET'], // M11-1 (docs/47 mục 4.2): ban giám đốc duyệt cấp 2 thay đổi hợp đồng
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
   // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.
   // M10-1 (docs/46): chỉ huy trưởng lập và ghi nhận trả lời đề trình, hỏi đáp; mở, báo sửa, đóng tồn tại (mặc định, chờ 368 chốt).
-  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'THIET_BI_SUA', 'BAO_HANH_SUA'],
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'THAY_DOI_LAP_NHAP'], // M11-1 (docs/47 mục 5): chỉ huy trưởng chỉ lập nháp phát sinh, gia hạn
   // M8-3 (PL-17, PL-18): pháp chế quản lý yêu cầu dữ liệu cá nhân và sổ đăng ký AI — chỉ có tác dụng khi vai trò gán TOÀN CÔNG TY.
   // Mặc định do phiên tự động đặt, chờ 368 chốt.
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA'],
