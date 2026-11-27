@@ -83,12 +83,13 @@ describe('M8-5: hàm thuần và menu của màn hình Quản trị', () => {
     const labels = (vaiTro: string) => visibleMenu(external(vaiTro)).flatMap((g) => g.items.map((i) => i.label));
     expect(labels('TU_VAN_GIAM_SAT')).toEqual(['Dự án', 'Nhật ký', 'Nghiệm thu', 'Đề trình, tồn tại', 'Hợp đồng']);
     expect(labels('CHU_DAU_TU')).toEqual(['Dự án', 'Nhật ký', 'Nghiệm thu', 'Đề trình, tồn tại', 'Hợp đồng']);
-    expect(labels('THAU_PHU')).toEqual(['Dự án', 'Đề trình, tồn tại', 'Hợp đồng']);
+    // M8-7: thầu phụ xem tồn tại được giao ngay ở trang dự án rút gọn, không cần mục "Đề trình, tồn tại".
+    expect(labels('THAU_PHU')).toEqual(['Dự án', 'Hợp đồng']);
     // Vai trò lạ, hoặc tài khoản ngoài chưa có vai trò: không thấy mục nào.
     expect(labels('VAI_TRO_MOI')).toEqual([]);
     expect(visibleMenu({ taiKhoanNgoai: true })).toEqual([]);
     // Dù máy chủ có trả nhầm quyền quản lý người dùng, tài khoản ngoài vẫn không thấy Quản trị ở menu.
-    expect(visibleMenu({ taiKhoanNgoai: true, vaiTro: [{ vaiTro: 'THAU_PHU', duAnId: 'p1', quyen: ['NGUOI_DUNG_QUAN_LY', 'DONG_TIEN_XEM', 'KHO_XEM'] }] }).flatMap((g) => g.items.map((i) => i.label))).toEqual(['Dự án', 'Đề trình, tồn tại', 'Hợp đồng']);
+    expect(visibleMenu({ taiKhoanNgoai: true, vaiTro: [{ vaiTro: 'THAU_PHU', duAnId: 'p1', quyen: ['NGUOI_DUNG_QUAN_LY', 'DONG_TIEN_XEM', 'KHO_XEM'] }] }).flatMap((g) => g.items.map((i) => i.label))).toEqual(['Dự án', 'Hợp đồng']);
     // Mọi mục không khai báo vai trò ngoài đều ẩn với tài khoản ngoài.
     const closed = MENU.flatMap((g) => g.items).filter((i) => !i.externalRoles).map((i) => i.id);
     expect(closed).toEqual(['tong-quan', 'vat-tu-kho', 'ho-so', 'thanh-toan', 'dong-tien', 'bao-lanh', 'bao-hiem-bao-hanh', 'nhac-han', 'quan-tri']);

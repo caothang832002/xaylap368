@@ -337,6 +337,17 @@ a.bo-cuc-menu-muc:hover {
   text-align: right;
 }
 
+/* M8-7: tên người dùng là đường dẫn sang trang tài khoản — giữ nguyên màu chữ của thanh trên. */
+.bo-cuc-nguoi-dung-chu a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.bo-cuc-nguoi-dung-chu a:hover strong,
+.bo-cuc-nguoi-dung-chu a:focus-visible strong {
+  text-decoration: underline;
+}
+
 .bo-cuc-nguoi-dung-chu strong,
 .bo-cuc-nguoi-dung-chu small {
   overflow: hidden;

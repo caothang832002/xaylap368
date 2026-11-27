@@ -1,0 +1,101 @@
+// M8-7 (docs/46 mục M8, ghi chú M8-2, M8-4, M8-6): kiểu dữ liệu và hàm thuần của các trang rút gọn cho TÀI KHOẢN NGOÀI.
+// Các trang này chỉ gọi đúng những đường dẫn máy chủ đã mở cho tài khoản ngoài; phần nào dự án chưa mở (máy chủ trả 403) thì
+// hiện lời báo, không coi là lỗi. Giao diện không tự tính tiền, không tự quyết quyền.
+import { api, ApiError } from '../api';
+import type { Me } from '../components/common';
+
+export const EXTERNAL_CONTRACT_TABS = ['thong-tin', 'thanh-toan', 'cap-ho'] as const;
+export type ExternalContractTab = (typeof EXTERNAL_CONTRACT_TABS)[number];
+export const EXTERNAL_CONTRACT_TAB_LABELS: Record<ExternalContractTab, string> = { 'thong-tin': 'Hợp đồng và BOQ', 'thanh-toan': 'Kỳ thanh toán', 'cap-ho': 'Vật tư cấp hộ' };
+
+/** Vai trò ngoài của người này ở một dự án (hoặc ở bất kỳ dự án nào khi không nêu dự án). */
+export function externalRolesOf(me: Me | null, projectId?: string | null): string[] {
+  return [...new Set((me?.vaiTro ?? []).filter((r) => !projectId || r.duAnId === projectId).map((r) => r.vaiTro))];
+}
+
+/** Thẻ của trang hợp đồng theo vai trò: kỳ thanh toán và vật tư cấp hộ chỉ có với thầu phụ. */
+export function contractTabsFor(roles: readonly string[]): ExternalContractTab[] {
+  return roles.includes('THAU_PHU') ? [...EXTERNAL_CONTRACT_TABS] : ['thong-tin'];
+}
+
+/** Kết quả tải một phần: có dữ liệu, hoặc phần đó dự án chưa mở cho tài khoản này (máy chủ trả 403 kèm lời giải thích). */
+export type Gated<T> = { data: T; closed?: undefined } | { data?: undefined; closed: string };
+
+export async function loadGated<T>(path: string): Promise<Gated<T>> {
+  try {
+    return { data: await api.get<T>(path) };
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) return { closed: e.message };
+    throw e;
+  }
+}
+
+export interface ContractRow {
+  id: string;
+  number: string;
+  title?: string | null;
+  direction: string;
+  signedDate: string;
+  projectId: string;
+  partyA: { name: string } | null;
+  partyB: { name: string } | null;
+}
+
+export interface BoqView {
+  phienBan: { id: string; number: string | null; seq: number } | null;
+  dong: { id: string; code: string | null; description: string; unit: string | null; quantity: string | null; unitPrice: string | null; amount: string | null; daCheDonGia?: boolean }[];
+  tong: string | null;
+}
+
+export interface SubPeriodRow {
+  id: string;
+  ky: number;
+  tuNgay: string;
+  denNgay: string;
+  trangThai: string;
+  soDong: number;
+  giaTriKyNay: string | null;
+  giaTriDeNghi: string | null;
+  giaTriDuocChapNhan: string | null;
+  daCheDonGia?: boolean;
+}
+
+export interface SubPeriodDetail {
+  id: string;
+  ky: number;
+  tuNgay: string;
+  denNgay: string;
+  trangThai: string;
+  dong: { dongBoqKey: string; maHieu: string | null; noiDung: string | null; donVi: string | null; cachTinh: string; khoiLuongKyNay: string | null; tyLeLuyKe: number | null; unitPrice: string | null; amount: string | null; daCheDonGia?: boolean }[];
+  khauTru: { loai: string; dienGiai: string; tuPhieuKho: boolean; soTien: string | null }[];
+  tongHop: { giaTriKy: string | null; thue: string | null; thuHoiTamUng: string | null; giuLai: string | null; khauTruKhac: string | null; deNghi: string | null; duocChapNhan: string | null } | null;
+  daCheDonGia?: boolean;
+}
+
+export interface SuppliedView {
+  phieu: { soPhieu: string; ngay: string; vatTu: { ma: string | null; ten: string | null; donVi: string | null; soLuong: string }[]; coHoanLai: boolean; giaTriCapHo: string | null; kyKhauTru: { id: string; ky: number; trangThai: string; soTien: string | null } | null }[];
+  tong: { giaTriCapHo: string; daKhauTru: string } | null;
+  daCheDonGia?: boolean;
+}
+
+export interface IssueRow {
+  id: string;
+  so: string;
+  mucDo: string;
+  tieuDe: string;
+  viTri: string;
+  hanSua: string;
+  trangThai: string;
+}
+
+export const ISSUE_STATUS_LABELS: Record<string, string> = { MO: 'Chưa sửa', DA_SUA: 'Đã báo sửa, chờ kiểm tra', DONG: 'Đã đóng', HUY: 'Đã hủy' };
+export const DEDUCTION_LABELS: Record<string, string> = { VAT_TU_CAP_HO: 'Vật tư cấp hộ' };
+
+/** Kiểm trước khi gửi đổi mật khẩu; trả lời báo lỗi tiếng Việt hoặc null. Máy chủ vẫn kiểm lại. */
+export function passwordProblem(form: { matKhauCu: string; matKhauMoi: string; nhapLai: string }): string | null {
+  if (!form.matKhauCu) return 'Cần nhập mật khẩu đang dùng.';
+  if (form.matKhauMoi.length < 8) return 'Mật khẩu mới tối thiểu 8 ký tự.';
+  if (form.matKhauMoi !== form.nhapLai) return 'Hai lần nhập mật khẩu mới không giống nhau.';
+  if (form.matKhauMoi === form.matKhauCu) return 'Mật khẩu mới phải khác mật khẩu đang dùng.';
+  return null;
+}
