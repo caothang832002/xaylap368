@@ -64,6 +64,8 @@ export const PERMISSIONS = [
   'BAO_HANH_SUA', // M7-1 (docs/46; PL-19): lập, sửa đợt bảo hành; ghi và đóng yêu cầu sửa chữa bảo hành
   'BAO_HANH_XAC_NHAN', // M7-1, PL-19: ghi nhận xác nhận hoàn thành bảo hành theo văn bản (người lập không tự ghi nhận)
   'NHAT_KY_TRUY_CAP_XEM', // M8-2 (docs/46 mục M8): tra nhật ký truy cập toàn công ty (đăng nhập, xem và xuất dữ liệu nhạy cảm, đổi quyền)
+  'DU_LIEU_CA_NHAN_QUAN_LY', // M8-3 (docs/46 mục M8; PL-17): xem bảng kê dữ liệu cá nhân; xuất, xóa dữ liệu cá nhân theo yêu cầu của chủ thể (toàn công ty)
+  'AI_SO_DANG_KY_SUA', // M8-3 (PL-18): ghi mức rủi ro tự đánh giá và người giám sát của từng chức năng AI; xem nhật ký AI mọi dự án (toàn công ty)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -128,7 +130,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.
   // M10-1 (docs/46): chỉ huy trưởng lập và ghi nhận trả lời đề trình, hỏi đáp; mở, báo sửa, đóng tồn tại (mặc định, chờ 368 chốt).
   CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'THIET_BI_SUA', 'BAO_HANH_SUA'],
-  PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
+  // M8-3 (PL-17, PL-18): pháp chế quản lý yêu cầu dữ liệu cá nhân và sổ đăng ký AI — chỉ có tác dụng khi vai trò gán TOÀN CÔNG TY.
+  // Mặc định do phiên tự động đặt, chờ 368 chốt.
+  PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA'],
   // M2 (docs/41 mục 4): kỹ thuật hiện trường lập, sửa nháp nhật ký của mình; không thấy đơn giá giao thầu.
   // M3 (docs/42 mục 4): kỹ thuật lập yêu cầu và biên bản nghiệm thu. Vai trò QA/QC riêng chưa có, bổ sung khi 368 cần.
   // M10-1 (docs/46): kỹ thuật hiện trường lập đề trình, hỏi đáp; mở tồn tại và báo đã sửa. Không tự ghi nhận trả lời, không đóng tồn tại.

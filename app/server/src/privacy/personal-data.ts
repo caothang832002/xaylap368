@@ -1,0 +1,219 @@
+// M8-3 (docs/46 mục M8; PL-17 — CHUA-DOI-CHIEU: yêu cầu mới ở mức GPT-DE-XUAT trong docs/10, chưa đối chiếu văn bản gốc).
+// BẢNG KÊ DỮ LIỆU CÁ NHÂN hệ thống đang giữ và CÁCH XỬ LÝ khi chủ thể yêu cầu xóa. Đây là cấu hình tập trung một chỗ:
+// - Thêm bảng, cột có dữ liệu cá nhân thì thêm vào PERSONAL_DATA_INVENTORY.
+// - Thêm cột trỏ tới người dùng (userId, authorId, ...ById) thì thêm vào USER_DOCUMENT_REFERENCES (giữ) hoặc
+//   USER_REFERENCES_DELETED (xóa), hoặc NOT_USER_REFERENCES (không phải mã người dùng). Bài kiểm thử
+//   tests/server/personal-data.test.ts đọc schema.prisma và báo hỏng nếu có cột chưa phân loại.
+// Thời hạn lưu: phần mềm KHÔNG tự đặt con số theo trí nhớ — để "chưa xác định" cho đến khi pháp chế 368 chốt theo văn bản gốc.
+
+export const PERSONAL_DATA_LEGAL_STATUS = 'CHUA-DOI-CHIEU';
+export const RETENTION_UNDETERMINED = 'Chưa xác định — chờ pháp chế 368 chốt theo văn bản gốc (CHUA-DOI-CHIEU)';
+
+export type SubjectKind = 'NGUOI_DUNG' | 'NHAN_SU_CHU_CHOT' | 'NGUOI_KHAC';
+/** XOA: xóa hoặc ẩn danh khi có yêu cầu. GIU_VA_DANH_DAU: giữ nguyên, ghi rõ lý do trong kết quả xử lý. THU_CONG: không tra tự động theo chủ thể được. */
+export type ErasureHandling = 'XOA' | 'XOA_NEU_KHONG_GAN_CHUNG_TU' | 'GIU_VA_DANH_DAU' | 'THU_CONG';
+
+export interface PersonalDataEntry {
+  ma: string;
+  chuThe: SubjectKind;
+  ten: string;
+  /** Bảng và cột trong cơ sở dữ liệu ("Bảng.cột"). */
+  truong: readonly string[];
+  mucDich: string;
+  thoiHanLuu: string;
+  khiXoa: ErasureHandling;
+  ghiChu: string;
+}
+
+export const SUBJECT_KIND_LABELS: Record<SubjectKind, string> = {
+  NGUOI_DUNG: 'Người dùng phần mềm (kể cả tài khoản ngoài)',
+  NHAN_SU_CHU_CHOT: 'Nhân sự chủ chốt của dự án',
+  NGUOI_KHAC: 'Người khác được ghi tên trong chứng từ',
+};
+
+export const ERASURE_HANDLING_LABELS: Record<ErasureHandling, string> = {
+  XOA: 'Xóa khi có yêu cầu',
+  XOA_NEU_KHONG_GAN_CHUNG_TU: 'Ẩn danh khi có yêu cầu, trừ khi người này đã lập, duyệt, ký chứng từ đang được giữ',
+  GIU_VA_DANH_DAU: 'Giữ lại và đánh dấu (chứng từ, vết kiểm soát)',
+  THU_CONG: 'Không tra tự động theo chủ thể được — xử lý thủ công từng trường hợp',
+};
+
+const KEEP_DOCUMENT = 'Là một phần của chứng từ, hồ sơ công trình hoặc vết kiểm soát mà 368 phải lưu; không xóa, chỉ đánh dấu. Căn cứ pháp lý cụ thể chờ pháp chế 368 xác nhận.';
+
+export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
+  {
+    ma: 'TAI_KHOAN', chuThe: 'NGUOI_DUNG', ten: 'Tài khoản đăng nhập', truong: ['User.username', 'User.fullName', 'User.passwordHash'],
+    mucDich: 'Đăng nhập; ghi nhận ai lập, duyệt, ký từng chứng từ.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA_NEU_KHONG_GAN_CHUNG_TU',
+    ghiChu: 'Mật khẩu chỉ lưu dạng băm và luôn bị hủy khi xóa. Họ tên, tên đăng nhập được ẩn danh nếu người này chưa lập, duyệt, ký chứng từ nào; nếu đã có thì giữ để chứng từ còn truy được người thực hiện.',
+  },
+  {
+    ma: 'PHAN_QUYEN', chuThe: 'NGUOI_DUNG', ten: 'Vai trò, quyền được cấp, thông báo nhắc hạn', truong: ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId'],
+    mucDich: 'Phân quyền theo dự án; gửi nhắc hạn trong ứng dụng.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA', ghiChu: 'Xóa hẳn khi xử lý yêu cầu xóa; việc gỡ quyền vẫn có dòng trong nhật ký truy cập.',
+  },
+  {
+    ma: 'NHAT_KY_TRUY_CAP', chuThe: 'NGUOI_DUNG', ten: 'Nhật ký truy cập', truong: ['AccessLog.userId', 'AccessLog.username'],
+    mucDich: 'Kiểm soát truy cập: đăng nhập, xem và xuất dữ liệu nhạy cảm, thay đổi quyền.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU', ghiChu: 'Bảng chỉ thêm, cơ sở dữ liệu chặn sửa xóa. ' + KEEP_DOCUMENT,
+  },
+  {
+    ma: 'VET_VA_CHUNG_TU', chuThe: 'NGUOI_DUNG', ten: 'Người lập, duyệt, ký trên chứng từ và vết thao tác', truong: ['AuditLog.userId', 'SiteDiary.authorId', 'SiteDiaryConfirmation.userId', 'AcceptanceRecord.authorId', 'AcceptanceSignature.userId', 'AcceptanceSignature.signerName'],
+    mucDich: 'Truy được ai lập, duyệt, ký hợp đồng, nhật ký, biên bản nghiệm thu, kỳ thanh toán, phiếu kho… (danh sách đầy đủ các cột: USER_DOCUMENT_REFERENCES).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU', ghiChu: KEEP_DOCUMENT,
+  },
+  {
+    ma: 'NHAN_SU_HO_SO', chuThe: 'NHAN_SU_CHU_CHOT', ten: 'Hồ sơ nhân sự chủ chốt gắn với dự án', truong: ['KeyPersonnel.personName', 'KeyPersonnel.bidPersonName', 'KeyPersonnel.assignmentDecision', 'KeyPersonnel.certField', 'KeyPersonnel.certNumber', 'KeyPersonnel.certExpiry', 'KeyPersonnel.evidence'],
+    mucDich: 'Chứng minh năng lực nhân sự chủ chốt của dự án theo hợp đồng, hồ sơ dự thầu (PL-09, PL-43).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU', ghiChu: 'Tệp đính kèm (chứng chỉ, quyết định) cũng được giữ. ' + KEEP_DOCUMENT,
+  },
+  {
+    ma: 'NHAN_SU_LY_LICH', chuThe: 'NHAN_SU_CHU_CHOT', ten: 'Lý lịch nghề nghiệp của nhân sự chủ chốt', truong: ['KeyPersonnel.education', 'KeyPersonnel.major', 'KeyPersonnel.experienceMonths', 'KeyPersonnel.pastProjects'],
+    mucDich: 'Đánh giá năng lực trước khi giao vị trí.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA', ghiChu: 'Mặc định do phiên tự động đặt: coi là phần không buộc lưu sau khi đã có kết luận đánh giá. Cần pháp chế 368 chốt.',
+  },
+  {
+    ma: 'TEN_TRONG_CHUNG_TU', chuThe: 'NGUOI_KHAC', ten: 'Tên người ghi tự do trong chứng từ',
+    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName'],
+    mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
+  },
+  {
+    ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude'],
+    mucDich: 'Chứng minh ảnh chụp tại công trường, đúng thời điểm.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Ảnh có thể có hình người. ' + KEEP_DOCUMENT,
+  },
+  {
+    ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
+    mucDich: 'Lưu vết mỗi lần AI đề xuất và người duyệt (PL-18).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Văn bản tự do có thể chứa tên người. Chỉ gửi ra dịch vụ ngoài khi dự án bật cho phép (mặc định tắt).',
+  },
+];
+
+/** Cột trỏ tới người dùng trên chứng từ, vết thao tác: GIỮ khi xử lý yêu cầu xóa, đếm để báo trong kết quả. */
+export const USER_DOCUMENT_REFERENCES: readonly string[] = [
+  'AuditLog.userId',
+  'User.invitedById',
+  'PermissionGrant.grantedById',
+  'Contract.regimeProposedById',
+  'Contract.regimeConfirmedById',
+  'Contract.createdById',
+  'ContractVersion.createdById',
+  'ContractVersion.approvedById',
+  'ContractVersion.cancelledById',
+  'JvPeriodAllocation.transferredById',
+  'JvDistribution.createdById',
+  'JvDistribution.decidedById',
+  'SubcontractOverride.requestedById',
+  'SubcontractOverride.decidedById',
+  'Advance.createdById',
+  'AdvanceDisbursement.createdById',
+  'AdvanceDisbursement.decidedById',
+  'AdvanceRecovery.createdById',
+  'Retention.releaseConfirmedById',
+  'Guarantee.createdById',
+  'GuaranteeAmendment.createdById',
+  'KeyPersonnel.createdById',
+  'PaymentPeriod.createdById',
+  'PaymentPeriod.submittedById',
+  'PaymentPeriod.approvedById',
+  'PaymentPeriod.sentById',
+  'PaymentPeriod.acceptedById',
+  'PaymentPeriod.closedById',
+  'RetentionEntry.createdById',
+  'InvoiceRequest.createdById',
+  'LegalRule.confirmedById',
+  'LegalRule.createdById',
+  'LegalCheckResult.checkedById',
+  'Attachment.uploadedById',
+  'SiteDiary.authorId',
+  'SiteDiaryTemplate.updatedById',
+  'SiteDiaryConfirmation.userId',
+  'StopWorkOrder.issuedById',
+  'StopWorkOrder.resumedById',
+  'AiProposal.requestedById',
+  'AiProposal.reviewedById',
+  'ProjectAiSetting.updatedById',
+  'AiFunctionRegistration.updatedById',
+  'ExternalAccessSetting.updatedById',
+  'AcceptanceRequest.requestedById',
+  'AcceptanceRecord.defectsFixedById',
+  'AcceptanceRecord.authorId',
+  'AcceptanceSignature.userId',
+  'AcceptanceSetting.updatedById',
+  'InvoiceObligation.exemptById',
+  'Invoice.cancelledById',
+  'Invoice.createdById',
+  'CashEntry.cancelledById',
+  'CashEntry.createdById',
+  'CashAllocation.createdById',
+  'Material.createdById',
+  'Warehouse.createdById',
+  'StockVoucher.createdById',
+  'StockVoucher.postedById',
+  'StockVoucher.overNormApprovedById',
+  'MaterialNorm.createdById',
+  'StockNormSetting.updatedById',
+  'MaterialRequisition.createdById',
+  'MaterialRequisition.decidedById',
+  'PurchaseOrder.createdById',
+  'PurchaseOrder.decidedById',
+  'PurchaseOrder.closedById',
+  'SupplierInvoice.createdById',
+  'SupplierInvoice.approvedById',
+  'SupplierInvoice.cancelledById',
+  'SupplierPayment.cancelledById',
+  'SupplierPayment.createdById',
+  'SupplierPaymentAllocation.createdById',
+  'Submittal.createdById',
+  'SubmittalRound.submittedById',
+  'SubmittalRound.respondedById',
+  'Rfi.closedById',
+  'Rfi.createdById',
+  'RfiEntry.createdById',
+  'SiteIssue.fixedById',
+  'SiteIssue.closedById',
+  'SiteIssue.createdById',
+  'CompletionItem.statusById',
+  'CompletionItem.createdById',
+  'MaterialDossier.createdById',
+  'Drawing.createdById',
+  'DrawingRevision.recordedById',
+  'DrawingRevision.createdById',
+  'InsurancePolicy.createdById',
+  'Equipment.createdById',
+  'EquipmentInspection.createdById',
+  'Warranty.completedById',
+  'Warranty.createdById',
+  'WarrantyClaim.fixedById',
+  'WarrantyClaim.createdById',
+];
+
+/** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
+export const USER_REFERENCES_DELETED: readonly string[] = ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId'];
+
+/** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */
+export const USER_REFERENCES_APPEND_ONLY: readonly string[] = ['AccessLog.userId', 'PersonalDataRequest.handledById'];
+
+/** Cột có tên giống mã người dùng nhưng không phải. */
+export const NOT_USER_REFERENCES: Readonly<Record<string, string>> = {
+  'Invoice.replacedById': 'Mã hóa đơn thay thế, không phải người dùng.',
+};
+
+/** Phần lý lịch của nhân sự chủ chốt bị xóa khi có yêu cầu (nhóm NHAN_SU_LY_LICH). */
+export const KEY_PERSONNEL_ERASED_FIELDS = ['education', 'major', 'experienceMonths', 'pastProjects'] as const;
+
+export const ERASED_USER_NAME = 'Người dùng đã xóa dữ liệu theo yêu cầu';
+
+/** "Bảng.cột" → [tên thuộc tính của Prisma client, cột]. */
+export function splitReference(reference: string): { model: string; delegate: string; field: string } {
+  const [model, field] = reference.split('.');
+  return { model, delegate: model.charAt(0).toLowerCase() + model.slice(1), field };
+}
+
+export interface ReferenceCount {
+  bang: string;
+  truong: string;
+  soDong: number;
+}
+
+/** Họ tên, tên đăng nhập có được ẩn danh không: chỉ khi người này không còn gắn với chứng từ, vết thao tác nào đang được giữ. */
+export function mayAnonymizeUser(retained: readonly ReferenceCount[]): boolean {
+  return retained.every((r) => r.soDong === 0);
+}
+
+/** Nhãn không định danh của chủ thể để ghi sổ và hiển thị (không dùng họ tên). */
+export function subjectLabel(kind: Exclude<SubjectKind, 'NGUOI_KHAC'>, id: string): string {
+  return `${kind === 'NGUOI_DUNG' ? 'Người dùng' : 'Nhân sự chủ chốt'} #${id.slice(0, 8)}`;
+}

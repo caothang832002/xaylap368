@@ -1,0 +1,50 @@
+// M8-3 (docs/46 mục M8; PL-18 — CHUA-DOI-CHIEU: yêu cầu mới ở mức GPT-DE-XUAT trong docs/10, chưa đối chiếu văn bản gốc).
+// SỔ ĐĂNG KÝ CHỨC NĂNG AI. Danh mục dưới đây là MỌI chức năng AI có trong mã nguồn; thêm chức năng AI mới thì thêm một dòng ở
+// đây (bài kiểm thử tests/server/personal-data.test.ts soát mã chức năng ghi vào bảng AiProposal đều có trong danh mục).
+// Phần 368 tự khai cho từng chức năng — mức rủi ro tự đánh giá, người giám sát — lưu ở bảng AiFunctionRegistration.
+// Nguyên tắc chung: AI CHỈ ĐỀ XUẤT; người có trách nhiệm chấp nhận hoặc sửa rồi mới thành dữ liệu.
+
+export interface AiFunction {
+  ma: string;
+  ten: string;
+  phanHe: string;
+  mucDich: string;
+  duLieuDauVao: string;
+  /** Con người quyết định ở bước nào. */
+  nguoiQuyetDinh: string;
+  /** Nơi lưu vết mỗi lần AI đề xuất và người duyệt. */
+  luuVet: string;
+}
+
+export const AI_FUNCTIONS: readonly AiFunction[] = [
+  {
+    ma: 'NHAT_KY_TACH_LOI_NOI',
+    ten: 'Tách lời nói, ghi chú thành dòng công việc và sự việc của nhật ký thi công',
+    phanHe: 'M2 — Nhật ký thi công',
+    mucDich: 'Giúp người lập nhật ký nhập nhanh: từ đoạn lời nói hoặc ghi chú, đề xuất các dòng công việc (khối lượng, đơn vị, dòng BOQ, hạng mục) và sự việc.',
+    duLieuDauVao: 'Đoạn văn người lập đọc hoặc gõ; mã, nội dung, đơn vị của dòng BOQ (không có đơn giá); tên hạng mục.',
+    nguoiQuyetDinh: 'Người lập nhật ký chấp nhận hoặc sửa TỪNG dòng có nhãn "AI đề xuất"; còn dòng chưa duyệt thì không gửi xác nhận được (TC-PL-015). Sau đó nhật ký vẫn phải được người có thẩm quyền xác nhận.',
+    luuVet: 'Bảng AiProposal: văn bản đầu vào, bản AI đề xuất, bản người lập đã duyệt, người yêu cầu, người duyệt, thời điểm, có gửi ra dịch vụ ngoài không.',
+  },
+];
+
+/**
+ * Thang mức rủi ro TỰ ĐÁNH GIÁ của 368 (nội bộ). Đây KHÔNG phải kết luận phân loại theo quy định pháp luật về AI — việc phân loại
+ * theo luật do pháp chế 368 thực hiện và ghi ở ô ghi chú. CHUA-DOI-CHIEU.
+ */
+export const AI_RISK_LEVELS = ['CHUA_PHAN_LOAI', 'THAP', 'TRUNG_BINH', 'CAO'] as const;
+export type AiRiskLevel = (typeof AI_RISK_LEVELS)[number];
+export const AI_RISK_LABELS: Record<AiRiskLevel, string> = { CHUA_PHAN_LOAI: 'Chưa tự đánh giá', THAP: 'Thấp', TRUNG_BINH: 'Trung bình', CAO: 'Cao' };
+export const AI_REGISTRY_LEGAL_STATUS = 'CHUA-DOI-CHIEU';
+
+export function findAiFunction(code: string): AiFunction | null {
+  return AI_FUNCTIONS.find((f) => f.ma === code) ?? null;
+}
+
+/** Điều còn thiếu trong phần 368 tự khai của một chức năng. Chỉ để nhắc; không chặn chức năng (không tự bật quy tắc chặn). */
+export function registrationGaps(registration: { riskLevel: string; supervisorId: string | null } | null): string[] {
+  const gaps: string[] = [];
+  if (!registration || registration.riskLevel === 'CHUA_PHAN_LOAI') gaps.push('Chưa tự đánh giá mức rủi ro.');
+  if (!registration?.supervisorId) gaps.push('Chưa ghi người giám sát chức năng.');
+  return gaps;
+}

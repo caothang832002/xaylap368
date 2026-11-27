@@ -56,6 +56,8 @@ model User {
   /// Hết hạn mời: qua thời điểm này tài khoản ngoài không đăng nhập, không gọi API được. Trống = không hạn.
   expiresAt    DateTime?
   invitedById  String?   @db.Uuid
+  /// M8-3, PL-17: thời điểm xử lý yêu cầu xóa dữ liệu cá nhân của người này. Có giá trị = tài khoản đã khóa vĩnh viễn, không mở lại.
+  personalDataErasedAt DateTime?
 
   roles   RoleAssignment[]
   grants  PermissionGrant[] @relation("grantee")
@@ -846,6 +848,8 @@ model KeyPersonnel {
   evidence           String?
   createdById        String?          @db.Uuid
   createdAt          DateTime         @default(now())
+  /// M8-3, PL-17: thời điểm xử lý yêu cầu xóa dữ liệu cá nhân của người này (phần không buộc lưu đã xóa, phần còn lại được đánh dấu giữ).
+  personalDataErasedAt DateTime?
 
   @@index([projectId])
 }
@@ -1410,6 +1414,49 @@ model ProjectAiSetting {
   allowExternal Boolean  @default(false)
   updatedById   String?  @db.Uuid
   updatedAt     DateTime @updatedAt
+}
+
+/// M8-3, PL-18 (CHUA-DOI-CHIEU): sổ đăng ký chức năng AI — phần do 368 tự khai cho từng chức năng AI có trong mã nguồn
+/// (danh mục chức năng ở src/ai/ai-registry.ts): mức rủi ro tự đánh giá và người giám sát. Chưa có dòng = chưa khai.
+model AiFunctionRegistration {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// Mã chức năng AI trong mã nguồn, ví dụ NHAT_KY_TACH_LOI_NOI.
+  code         String   @unique
+  /// Mức rủi ro TỰ ĐÁNH GIÁ theo thang nội bộ (src/ai/ai-registry.ts), không phải kết luận phân loại theo luật.
+  riskLevel    String   @default("CHUA_PHAN_LOAI")
+  riskNote     String?
+  /// Người giám sát chức năng (người trong công ty).
+  supervisorId String?  @db.Uuid
+  updatedById  String?  @db.Uuid
+  updatedAt    DateTime @updatedAt
+}
+
+/// M8-3, PL-17 (CHUA-DOI-CHIEU): loại yêu cầu của chủ thể dữ liệu.
+enum PersonalDataRequestKind {
+  XUAT
+  XOA
+}
+
+enum PersonalDataSubjectType {
+  NGUOI_DUNG
+  NHAN_SU_CHU_CHOT
+}
+
+/// M8-3, PL-17: sổ các lần xử lý yêu cầu xuất, xóa dữ liệu cá nhân theo yêu cầu của chủ thể. Chỉ thêm (không có API sửa, xóa).
+/// Không lưu họ tên chủ thể ở đây: chỉ lưu loại và mã, để sổ này không tự thành nơi giữ lại dữ liệu vừa xóa.
+model PersonalDataRequest {
+  id          String                  @id @default(uuid()) @db.Uuid
+  kind        PersonalDataRequestKind
+  subjectType PersonalDataSubjectType
+  subjectId   String                  @db.Uuid
+  /// Căn cứ: văn bản, thư yêu cầu của chủ thể (số, ngày) do người xử lý ghi.
+  basis       String
+  /// Tóm tắt kết quả: nhóm đã xóa, nhóm giữ lại kèm lý do, số dòng.
+  result      Json
+  handledById String                  @db.Uuid
+  createdAt   DateTime                @default(now())
+
+  @@index([subjectType, subjectId])
 }
 
 /// M8-6 (docs/46 mục M8): phần việc mở thêm cho tài khoản ngoài, bật theo TỪNG DỰ ÁN. Mọi cờ mặc định TẮT; chưa có dòng = tắt hết.
