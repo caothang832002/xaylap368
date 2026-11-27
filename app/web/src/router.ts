@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { isAdminTab, type AdminTab } from './admin/model';
 import { isCashflowTab, type CashflowTab } from './cashflow/model';
+import { isChangeTab, type ChangeTab } from './changes/model';
 import { isDeadlineTab, type DeadlineTab } from './deadlines/model';
 import { isDossierTab, type DossierTab } from './dossier/model';
 import { isFieldworkTab, type FieldworkTab } from './fieldwork/model';
@@ -23,6 +24,9 @@ export type Route =
   | { page: 'nhap-boq'; id: string }
   | { page: 'thanh-toan-du-an'; id: string; contractId: string | null }
   | { page: 'ky-thanh-toan'; id: string; tab: string }
+  | { page: 'thay-doi-du-an'; id: string }
+  | { page: 'lap-thay-doi'; id: string; presetKind: string | null; presetId: string | null }
+  | { page: 'thay-doi'; id: string; tab: ChangeTab }
   | { page: 'dong-tien-du-an'; id: string; tab: CashflowTab; contractId: string | null }
   | { page: 'kho-du-an'; id: string; tab: StockTab; itemId: string | null }
   | { page: 'phieu-kho'; id: string }
@@ -51,6 +55,13 @@ export function parseRoute(hash: string): Route {
   // M4-4: thanh toán theo dự án (chọn hợp đồng), một kỳ thanh toán theo thẻ.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'thanh-toan') return { page: 'thanh-toan-du-an', id: parts[1], contractId: parts[3] ?? null };
   if (parts[0] === 'thanh-toan' && parts[1]) return { page: 'ky-thanh-toan', id: parts[1], tab: parts[2] ?? 'khoi-luong' };
+  // M11-5: sổ thay đổi hợp đồng của dự án; lập thay đổi (có thể kèm sẵn hợp đồng hoặc một đầu mối làm căn cứ: lap/hop-dong/<mã>,
+  // lap/RFI/<mã>, lap/LENH_DUNG/<mã>); chi tiết một thay đổi theo thẻ.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'thay-doi') {
+    if (parts[3] === 'lap') return { page: 'lap-thay-doi', id: parts[1], presetKind: parts[4] && parts[5] ? parts[4] : null, presetId: parts[4] && parts[5] ? parts[5] : null };
+    return { page: 'thay-doi-du-an', id: parts[1] };
+  }
+  if (parts[0] === 'thay-doi' && parts[1]) return { page: 'thay-doi', id: parts[1], tab: isChangeTab(parts[2]) ? parts[2] : 'noi-dung' };
   // M5-3: dòng tiền theo dự án — thẻ (ba mốc, hóa đơn, thu chi, công nợ, liên danh, dự báo) rồi tới hợp đồng đang chọn.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'dong-tien') return { page: 'dong-tien-du-an', id: parts[1], tab: isCashflowTab(parts[3]) ? parts[3] : 'tong-hop', contractId: parts[4] ?? null };
   // M9-5: vật tư – kho theo dự án — thẻ (tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ) rồi tới mục

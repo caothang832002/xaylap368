@@ -7,6 +7,9 @@ import { AcceptanceCreatePage, AcceptanceEditPage } from './pages/AcceptanceEdit
 import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
 import { BoqImportPage } from './pages/BoqImportPage';
 import { CashflowProjectPage } from './pages/CashflowPage';
+import { ChangeCreatePage } from './pages/ChangeCreatePage';
+import { ChangeDetailPage } from './pages/ChangeDetailPage';
+import { ChangesProjectPage } from './pages/ChangeListPage';
 import { ContractPage } from './pages/ContractPage';
 import type { Me } from './components/common';
 import { Notice, Skeleton } from './components/ui';
@@ -128,6 +131,10 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'nhap-boq' && page && <BoqImportPage id={route.id} />}
       {route.page === 'thanh-toan-du-an' && page && <PaymentProjectPage projectId={route.id} contractId={route.contractId} />}
       {route.page === 'ky-thanh-toan' && page && <PaymentPeriodPage id={route.id} tab={route.tab} />}
+      {/* M11-5: sổ thay đổi hợp đồng, lập thay đổi (form dùng được trên điện thoại), chi tiết một thay đổi. */}
+      {route.page === 'thay-doi-du-an' && page && <ChangesProjectPage projectId={route.id} />}
+      {route.page === 'lap-thay-doi' && page && <ChangeCreatePage key={`${route.presetKind}:${route.presetId}`} projectId={route.id} presetKind={route.presetKind} presetId={route.presetId} />}
+      {route.page === 'thay-doi' && page && <ChangeDetailPage id={route.id} tab={route.tab} />}
       {route.page === 'dong-tien-du-an' && page && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
       {route.page === 'kho-du-an' && page && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}

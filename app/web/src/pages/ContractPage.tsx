@@ -8,6 +8,7 @@ import { ActionButton, Badge, Field, Status, useLoad, Warnings, type CheckView }
 import { Breadcrumb, ButtonLink, Card, EmptyState, Kpi, KpiRow, PageHeader, Table, Tabs } from '../components/ui';
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { href } from '../router';
+import { ContractChangesTab } from './ChangeListPage';
 import { AdvanceCreateForm, GuaranteeCreateForm } from './CreateForms';
 import { PaymentPeriods } from './PaymentListPage';
 
@@ -50,6 +51,7 @@ const TABS: [string, string][] = [
   ['thong-tin', 'Thông tin chung'],
   ['boq', 'Phần hợp đồng và BOQ'],
   ['phien-ban', 'Phiên bản, phụ lục'],
+  ['thay-doi', 'Thay đổi'],
   ['lien-danh', 'Liên danh'],
   ['giao-thau', 'Giao thầu'],
   ['thanh-toan', 'Thanh toán'],
@@ -81,6 +83,8 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
             {tab === 'thong-tin' && <GeneralTab c={c} />}
             {tab === 'boq' && <BoqTab c={c} />}
             {tab === 'phien-ban' && <VersionsTab c={c} onChange={contract.reload} />}
+            {/* M11-5 (docs/47 mục 6.3): thay đổi của hợp đồng và tạo phụ lục nháp từ thay đổi đã chấp thuận. */}
+            {tab === 'thay-doi' && <ContractChangesTab contractId={c.id} projectId={c.projectId} onAmendment={contract.reload} />}
             {tab === 'lien-danh' && <JvTab c={c} />}
             {tab === 'giao-thau' && <SubcontractTab c={c} />}
             {tab === 'thanh-toan' && <PaymentPeriods contractId={c.id} projectId={c.projectId} />}
