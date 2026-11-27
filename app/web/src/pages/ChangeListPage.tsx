@@ -41,10 +41,10 @@ function noticeCell(r: ChangeHeader) {
 }
 
 const baseColumns = (withContract: boolean): Column<ChangeHeader>[] => [
-  { key: 'so', header: 'Số hiệu', render: (r) => <a href={href(`thay-doi/${r.id}`)}>{r.so}</a> },
+  { key: 'so', header: 'Số hiệu', render: (r) => <a className="ui-khong-xuong-dong" href={href(`thay-doi/${r.id}`)}>{r.so}</a> },
   { key: 'loai', header: 'Loại', render: (r) => <span className="ui-khong-xuong-dong">{KIND_LABELS[r.loai] ?? r.loai}</span> },
   { key: 'tieu-de', header: 'Tiêu đề', wide: true, render: (r) => r.tieuDe },
-  ...(withContract ? [{ key: 'hop-dong', header: 'Hợp đồng', render: (r: ChangeHeader) => <a href={href(`hop-dong/${r.hopDongId}/thay-doi`)}>{r.soHopDong ?? '—'}</a> }] : []),
+  ...(withContract ? [{ key: 'hop-dong', header: 'Hợp đồng', render: (r: ChangeHeader) => <a className="ui-khong-xuong-dong" href={href(`hop-dong/${r.hopDongId}/thay-doi`)}>{r.soHopDong ?? '—'}</a> }] : []),
   { key: 'de-nghi', header: 'Giá trị đề nghị (đồng)', numeric: true, render: (r) => (r.loai === 'GIA_HAN' ? '—' : money(r.giaTriDeNghi, r)) },
   { key: 'chap-thuan', header: 'Giá trị chấp thuận (đồng)', numeric: true, render: (r) => (r.loai === 'GIA_HAN' ? '—' : money(r.giaTriChapThuan, r)) },
   { key: 'ngay', header: 'Số ngày đề nghị – chấp thuận', numeric: true, render: (r) => (r.loai === 'GIA_HAN' ? `${days(r.soNgayDeNghi)} – ${days(r.soNgayChapThuan)}` : '—') },

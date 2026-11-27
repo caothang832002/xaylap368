@@ -253,7 +253,7 @@ function CreateForm({ projectId, contracts, presetContract, presetSource }: { pr
           Lưu nháp
         </ActionButton>
         <ButtonLink variant="phu" href={href(`du-an/${projectId}/thay-doi`)}>
-          Bỏ, về sổ thay đổi
+          Hủy bỏ
         </ButtonLink>
       </FormActions>
     </form>

@@ -67,7 +67,7 @@ const hsDrawings = [
   { ...hsDrawing, id: 'bv2', soHieu: 'KC-T1-02', ten: 'Bố trí cốt thép thân trụ T1 (giả lập)', soPhienBan: 2, soBanChoDuyet: 0, banHoanCong: hsRev('rv4', 2, 'HC1', 'HOAN_CONG', 'DA_DUYET', { laBanHoanCongHienHanh: true }) },
   { ...hsDrawing, id: 'bv3', soHieu: 'TN-01', ten: 'Thoát nước mặt cầu (giả lập)', boMon: 'Thoát nước', hangMucId: null, soPhienBan: 1, banHienHanh: null, soBanChoDuyet: 1 },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'AI_CAU_HINH_SUA', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'AI_CAU_HINH_SUA', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'THAY_DOI_LAP', 'THAY_DOI_GHI_KET_QUA', 'XEM_DON_GIA_GIAO_THAU'] }], quyenCapRieng: [] };
 // ---- M7-3: dữ liệu giả cho bảo hiểm, thiết bị – kiểm định, bảo hành (mọi tên, số đều là giả).
 const bhKinds = [
   { ma: 'CONG_TRINH', ten: 'Bảo hiểm công trình trong thời gian xây dựng', benCoNghiaVuMacDinh: 'CHU_DAU_TU', batBuoc: true },
@@ -575,6 +575,75 @@ const qtLog = {
   ],
 };
 
+// ---- M11-5 BẮT ĐẦU: dữ liệu giả cho màn hình thay đổi hợp đồng (docs/47 mục 6; mọi tên, số đều là giả).
+const tdHeader = (o) => ({
+  id: 'td1', projectId: 'p1', hopDongId: 'c1', soHopDong: 'HĐ-GL-01', chieuHopDong: 'NHAN_THAU', so: 'PS-001', soThuTu: 1, loai: 'PHAT_SINH', tieuDe: 'Bổ sung bê tông thân trụ T3 theo yêu cầu nâng cao độ đỉnh trụ (giả lập)',
+  moTa: 'Chủ đầu tư yêu cầu nâng cao độ đỉnh trụ T3 thêm 0,45 m; tăng khối lượng bê tông và cốt thép thân trụ (giả lập).', nguonGoc: 'CDT_YEU_CAU', ngaySuViec: '2026-11-02T00:00:00.000Z', hanThongBao: '2026-11-30T00:00:00.000Z',
+  ngayThongBao: null, vanBanThongBao: null, trangThai: 'NHAP', quaHanThongBao: false, hopDongChuaKhaiHanThongBao: false, giaTriDeNghi: '1264990000', soNgayDeNghi: 0, giaTriChapThuan: null, soNgayChapThuan: null,
+  ngayQuyetDinh: null, soVanBanQuyetDinh: null, ghiChuQuyetDinh: null, phuLucId: null, thayDoiChaId: null, nguoiLapId: 'u1', lapLuc: '2026-11-03T02:00:00.000Z', trinhLuc: null, guiLuc: null, lyDoHuy: null, huyLuc: null, duocThanhToan: false, ...o,
+});
+const tdRows = [
+  tdHeader({ id: 'td2', so: 'PS-002', tieuDe: 'Gia cố mái taluy mố M1 bằng đá hộc xây (giả lập)', trangThai: 'DA_GUI', giaTriDeNghi: '1250000000', hanThongBao: '2026-11-10T00:00:00.000Z', quaHanThongBao: true, trinhLuc: '2026-11-04T03:00:00.000Z', guiLuc: '2026-11-06T03:00:00.000Z' }),
+  tdHeader({ id: 'td3', so: 'PS-003', tieuDe: 'Bổ sung lan can thép đường dẫn (giả lập)', trangThai: 'CHAP_THUAN_MOT_PHAN', giaTriDeNghi: '800000001', giaTriChapThuan: '640000001', ngayThongBao: '2026-10-05T00:00:00.000Z', ngayQuyetDinh: '2026-11-18T00:00:00.000Z', soVanBanQuyetDinh: '123/QĐ-GL', duocThanhToan: true }),
+  tdHeader({ id: 'td4', so: 'GH-004', loai: 'GIA_HAN', tieuDe: 'Gia hạn do mưa lũ ngập hố móng tháng 10 (giả lập)', nguonGoc: 'BAT_KHA_KHANG', trangThai: 'CHO_DUYET', giaTriDeNghi: '0', soNgayDeNghi: 20 }),
+  tdHeader({ id: 'td5', so: 'DCG-005', loai: 'DIEU_CHINH_GIA', tieuDe: 'Bù giá thép quý III (giả lập)', nguonGoc: 'BIEN_DONG_GIA', trangThai: 'DA_DUYET', giaTriDeNghi: '-40000000' }),
+  tdHeader({ id: 'td6', so: 'PS-001', hopDongId: 'c2', soHopDong: 'HĐTP-GL-01', chieuHopDong: 'GIAO_THAU', tieuDe: 'Phát sinh bê tông thân trụ của thầu phụ (giả lập)', trangThai: 'CHO_DUYET', giaTriDeNghi: '310000000', hanThongBao: null, hopDongChuaKhaiHanThongBao: true, thayDoiChaId: 'td1' }),
+  tdHeader({}),
+];
+const tdLine = (o) => ({
+  id: 'tl1', projectId: 'p1', contractId: 'c1', isSubcontract: false, phanId: 'part1', maPhan: 'P1', loaiGia: 'DON_GIA_CO_DINH', dongBoqKey: 'k3', congViecMoi: false, ma: 'AF.11223', noiDung: 'Bê tông thân trụ cầu, đá 1x2, mác 350', donVi: 'm3', hangMucId: 'w3', muc: 'Trụ T1 – T4',
+  khoiLuong: '420.5000', unitPrice: '2380000', canCuDonGia: 'DON_GIA_HOP_DONG', ghiChuCanCu: null, amount: '1000790000', khoiLuongChapThuan: null, approvedUnitPrice: null, approvedAmount: null, dongMoiKey: null, ...o,
+});
+const tdDetail = (o) => ({
+  ...tdHeader({}), nguoiLap: 'Phòng hợp đồng giả lập', nguoiTrinh: null, nguoiGui: null, nguoiGhiQuyetDinh: null, capDuyet: [], lichSuDuyet: [],
+  canCu: [{ loai: 'RFI', banGhiId: 'h1', nhan: 'Phiếu hỏi đáp HD-0003: Cao độ đỉnh trụ T3 theo bản vẽ sửa đổi (giả lập)' }],
+  dong: [tdLine({}), tdLine({ id: 'tl2', dongBoqKey: null, congViecMoi: true, ma: 'PS.01', noiDung: 'Khoan cấy thép chờ D25 vào thân trụ hiện hữu, sâu 40 cm, bơm keo cấy thép (giả lập)', donVi: 'lỗ', hangMucId: null, muc: null, khoiLuong: '1760.0000', unitPrice: '150000', canCuDonGia: 'DON_GIA_MOI', ghiChuCanCu: 'Báo giá của ba nhà cung cấp giả lập', amount: '264000000' }), tdLine({ id: 'tl3', dongBoqKey: 'k1', ma: 'AF.11213', noiDung: 'Bê tông bệ trụ cầu, đá 1x2, mác 300', khoiLuong: '-12.5000', unitPrice: '2150000', amount: '-26875000' })],
+  dieuChinhGia: [], canDieuChinhKyThanhToan: [], giaHan: [], phuLuc: null, thayDoiThauPhu: [{ id: 'td6', so: 'PS-001', hopDongId: 'c2', trangThai: 'CHO_DUYET' }], soTepDinhKem: 2,
+  kiemTraPhapLy: [], canhBao: ['Phần trọn gói: kiểm tra điều khoản hợp đồng về phát sinh (dữ liệu giả). [PL-25-TRON-GOI]'], ...o,
+});
+const tdApprovals = {
+  trinhLuc: '2026-11-04T03:00:00.000Z', guiLuc: '2026-11-06T03:00:00.000Z', nguoiTrinh: 'Phòng hợp đồng giả lập', nguoiGui: 'Phòng hợp đồng giả lập',
+  capDuyet: [
+    { cap: 1, vaiTro: 'GIAM_DOC_DU_AN', daDuyet: true, nguoi: 'Giám đốc dự án giả lập', luc: '2026-11-05T03:00:00.000Z', yKien: 'Đồng ý trình chủ đầu tư (giả lập).' },
+    { cap: 2, vaiTro: 'BAN_GIAM_DOC', daDuyet: true, nguoi: 'Ban giám đốc giả lập', luc: '2026-11-05T08:00:00.000Z', yKien: null },
+  ],
+  lichSuDuyet: [{ lanTrinh: 1, cap: 1, vaiTro: 'GIAM_DOC_DU_AN', quyetDinh: 'TRA_LAI', nguoi: 'Giám đốc dự án giả lập', luc: '2026-11-03T09:00:00.000Z', yKien: 'Thiếu bản vẽ sửa đổi kèm theo (giả lập).' }],
+  kiemTraPhapLy: [
+    { maQuyTac: 'PL-25-CAN-CU-DON-GIA', phienBanQuyTac: 1, ketQua: 'CANH_BAO', noiDung: 'Kiểm tra căn cứ xác định đơn giá theo hợp đồng và quy định (dữ liệu giả).', luc: '2026-11-06T03:00:00.000Z' },
+    { maQuyTac: 'PL-30-HAN-THONG-BAO', phienBanQuyTac: 1, ketQua: 'DAT', noiDung: 'Chưa quá hạn thông báo theo hợp đồng (dữ liệu giả).', luc: '2026-11-06T03:00:00.000Z' },
+  ],
+};
+const tdRoutes = {
+  '/api/du-an/p1/thay-doi': tdRows,
+  '/api/du-an/p1/thay-doi/dau-moi': {
+    hoiDap: [{ loai: 'RFI', banGhiId: 'h1', so: 'HD-0003', tieuDe: 'Cao độ đỉnh trụ T3 theo bản vẽ sửa đổi (giả lập)', anhHuongChiPhi: true, anhHuongTienDo: true, ghiChuAnhHuong: 'Tăng khối lượng bê tông, chờ bản vẽ sửa đổi' }],
+    lenhDung: [{ loai: 'LENH_DUNG', banGhiId: 's1', lyDo: 'Mưa lũ ngập hố móng trụ T4 (giả lập)', ngayDung: '2026-10-20T00:00:00.000Z', dangDung: false, soNgayDung: 6 }],
+  },
+  '/api/hop-dong/c1/thay-doi/su-kien-can-cu': {
+    ngay: '2026-11-27T00:00:00.000Z', tongNgayDungThamKhao: 6,
+    lenhDung: [{ loai: 'LENH_DUNG', banGhiId: 's1', lyDo: 'Mưa lũ ngập hố móng trụ T4 (giả lập)', ngayDung: '2026-10-20T00:00:00.000Z', ngayChoThiCongLai: '2026-10-26T00:00:00.000Z', dangDung: false, soNgayDung: 6 }],
+    suViec: [{ loai: 'SU_VIEC_NHAT_KY', banGhiId: 'i1', loaiSuViec: 'THAY_DOI_THIET_KE', ngay: '2026-11-01T00:00:00.000Z', noiDung: 'Tư vấn thiết kế thông báo đổi cao độ đỉnh trụ T3, chờ bản vẽ sửa đổi chính thức (giả lập)' }],
+    hoiDap: [{ loai: 'RFI', banGhiId: 'h2', so: 'HD-0005', tieuDe: 'Chờ bản vẽ sửa đổi mố M1 (giả lập)', ghiChuAnhHuong: null }],
+    phatSinh: [],
+  },
+  '/api/thay-doi/td1': tdDetail({}),
+  '/api/thay-doi/td1/lich-su': [
+    { thaoTac: 'LAP', luc: '2026-11-03T02:00:00.000Z', nguoi: 'Chỉ huy trưởng giả lập', ghiChu: null },
+    { thaoTac: 'DINH_KEM_TEP', luc: '2026-11-03T02:05:00.000Z', nguoi: 'Chỉ huy trưởng giả lập', ghiChu: null },
+    { thaoTac: 'SUA', luc: '2026-11-03T08:00:00.000Z', nguoi: 'Phòng hợp đồng giả lập', ghiChu: null },
+  ],
+  '/api/thay-doi/td2': tdDetail({ ...tdRows[0], ...tdApprovals, dong: [tdLine({ khoiLuong: '525.2100', amount: '1250000000' })], thayDoiThauPhu: [], soTepDinhKem: 0, canhBao: ['Quá hạn thông báo với bên giao thầu mà chưa ghi đã thông báo.'] }),
+  '/api/thay-doi/td4': tdDetail({ ...tdRows[2], dong: [], canCu: [], thayDoiThauPhu: [], giaHan: [{ id: 'g1', mocId: 'm1', maMoc: 'HT', tenMoc: 'Hoàn thành toàn bộ công trình (giả lập)', soNgay: 14, soNgayChapThuan: null }, { id: 'g2', mocId: 'm2', maMoc: 'TG-01', tenMoc: 'Hoàn thành kết cấu phần dưới các trụ T1 – T4 (giả lập)', soNgay: 6, soNgayChapThuan: null }], canhBao: ['Gia hạn chưa gắn căn cứ nào (dữ liệu giả). [PL-27-CAN-CU-GIA-HAN]'] }),
+  '/api/thay-doi/td5': tdDetail({
+    ...tdRows[3], dong: [], thayDoiThauPhu: [], canhBao: ['Điều chỉnh giá cho phần không theo đơn giá điều chỉnh: kiểm tra điều khoản điều chỉnh giá của hợp đồng (dữ liệu giả). [PL-26-LOAI-GIA]'],
+    dieuChinhGia: [
+      { id: 'dg1', cach: 'DON_GIA', phanId: 'part2', maPhan: 'P2', loaiGia: 'DON_GIA_DIEU_CHINH', dongBoqKey: 'k4', dienGiai: 'Rải thảm mặt đường bê tông nhựa chặt C19, dày 7 cm', tuNgay: '2026-10-01T00:00:00.000Z', denNgay: '2026-12-31T00:00:00.000Z', kyThanhToanId: null, donGiaHopDong: '18500000', donGia: '19350000', donGiaChapThuan: null, soTien: null, soTienChapThuan: null },
+      { id: 'dg2', cach: 'SO_TIEN', phanId: null, maPhan: null, loaiGia: null, dongBoqKey: null, dienGiai: 'Bù chênh lệch giá thép quý III theo bảng tính đính kèm (giả lập)', tuNgay: null, denNgay: null, kyThanhToanId: null, donGiaHopDong: null, donGia: null, donGiaChapThuan: null, soTien: '-40000000', soTienChapThuan: null },
+    ],
+  }),
+};
+// ---- M11-5 HẾT
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -583,6 +652,9 @@ async function mockApi(page) {
     if (url.pathname === '/api/dang-nhap') return json({ token: 'gia-lap' });
     if (url.pathname === '/api/toi') return json(me);
     if (url.pathname === '/api/du-an') return json(projects);
+    // M11-5: thay đổi hợp đồng (tệp của thay đổi trả danh sách giả ngay ở đây).
+    if (tdRoutes[url.pathname]) return json(url.pathname === '/api/du-an/p1/thay-doi' && url.searchParams.get('hopDongId') ? tdRows.filter((r) => r.hopDongId === url.searchParams.get('hopDongId')) : tdRoutes[url.pathname]);
+    if (url.pathname === '/api/tep' && url.searchParams.get('doiTuong') === 'ContractChange') return json([{ id: 'tep-td1', fileName: 'anh-tru-t3-gia-lap.jpg', createdAt: '2026-11-03T02:05:00.000Z' }, { id: 'tep-td2', fileName: 'bang-tinh-khoi-luong-phat-sinh-gia-lap.xlsx', createdAt: '2026-11-03T08:00:00.000Z' }]);
     // M8-5: quản trị.
     if (url.pathname === '/api/nguoi-dung') return json([...qtUsers, ...qtExternals]);
     if (url.pathname === '/api/tai-khoan-ngoai/vai-tro') return json([{ ma: 'TU_VAN_GIAM_SAT', ten: 'Tư vấn giám sát', canDoiTac: false }, { ma: 'CHU_DAU_TU', ten: 'Chủ đầu tư', canDoiTac: false }, { ma: 'THAU_PHU', ten: 'Thầu phụ', canDoiTac: true }]);
@@ -1113,6 +1185,24 @@ const loggedInSupervisor = (hash) => async (page) => {
       await loggedInSupervisor('du-an/p1/nhat-ky')(page);
       await page.getByRole('button', { name: 'Thêm' }).click();
     }),
+    // M11-5: thay đổi hợp đồng — sổ của dự án, chi tiết (các thẻ, ba loại), thẻ Thay đổi của hợp đồng, form lập nhanh trên điện thoại.
+    await shoot(browser, 'thay-doi-may-tinh', desktop, loggedIn('du-an/p1/thay-doi')),
+    await shoot(browser, 'thay-doi-dien-thoai', phone, loggedIn('du-an/p1/thay-doi')),
+    await shoot(browser, 'thay-doi-chi-tiet-may-tinh', desktop, loggedIn('thay-doi/td1')),
+    await shoot(browser, 'thay-doi-chi-tiet-dien-thoai', phone, loggedIn('thay-doi/td1')),
+    await shoot(browser, 'thay-doi-dong-may-tinh', desktop, loggedIn('thay-doi/td1/dong')),
+    await shoot(browser, 'thay-doi-dong-dien-thoai', phone, loggedIn('thay-doi/td1/dong')),
+    await shoot(browser, 'thay-doi-duyet-may-tinh', desktop, loggedIn('thay-doi/td2/duyet')),
+    await shoot(browser, 'thay-doi-duyet-dien-thoai', phone, loggedIn('thay-doi/td2/duyet')),
+    await shoot(browser, 'thay-doi-tep-dien-thoai', phone, loggedIn('thay-doi/td1/tep')),
+    await shoot(browser, 'thay-doi-lich-su-dien-thoai', phone, loggedIn('thay-doi/td1/lich-su')),
+    await shoot(browser, 'thay-doi-gia-han-dien-thoai', phone, loggedIn('thay-doi/td4/dong')),
+    await shoot(browser, 'thay-doi-dieu-chinh-gia-may-tinh', desktop, loggedIn('thay-doi/td5/dong')),
+    await shoot(browser, 'thay-doi-dieu-chinh-gia-dien-thoai', phone, loggedIn('thay-doi/td5/dong')),
+    await shoot(browser, 'hop-dong-thay-doi-may-tinh', desktop, loggedIn('hop-dong/c1/thay-doi')),
+    await shoot(browser, 'hop-dong-thay-doi-dien-thoai', phone, loggedIn('hop-dong/c1/thay-doi')),
+    await shoot(browser, 'lap-thay-doi-may-tinh', desktop, loggedIn('du-an/p1/thay-doi/lap')),
+    await shoot(browser, 'lap-thay-doi-dien-thoai', phone, loggedIn('du-an/p1/thay-doi/lap/RFI/h1')),
     await shoot(browser, 'tai-khoan-may-tinh', desktop, loggedIn('tai-khoan')),
     await shoot(browser, 'tai-khoan-dien-thoai', phone, loggedIn('tai-khoan')),
   ];
