@@ -91,6 +91,7 @@ Chưa đưa vào phạm vi. Anh Cao Thắng duyệt từng nhóm rồi mới chu
 | PL-60 | Thuế thu nhập cá nhân từ tiền lương, tiền công: khoản chịu thuế, giảm trừ gia cảnh, biểu thuế, khấu trừ, quyết toán (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/52 mục 4.6; chỉ gợi ý như PL-59) | Luật Thuế thu nhập cá nhân và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
 | PL-61 | Mức lương tối thiểu theo vùng: lương theo hợp đồng không thấp hơn mức của vùng nơi làm việc (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/52 mục 4.2; tham số để trống, chỉ cảnh báo) | Nghị định quy định mức lương tối thiểu hiện hành — chưa xác định số hiệu | |
 | PL-62 | Quản lý lao động: sổ quản lý lao động, báo cáo tình hình sử dụng lao động định kỳ (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/52 mục 4.11; chưa làm bản in) | Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
+| PL-63 | Đánh giá mức độ hoàn thành công việc và quy chế thưởng của người sử dụng lao động: tiêu chí, thủ tục ban hành, dùng kết quả đánh giá trong quyết định về người lao động (luồng B đề xuất 27/11, `CHUA-DOI-CHIEU`, docs/53 mục 4.9; chỉ gắn quy chế của 368, kết quả KPI không tự dẫn tới quyết định nhân sự) | Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản | |
 
 ## Ca kiểm thử pháp lý (theo GPT)
 
