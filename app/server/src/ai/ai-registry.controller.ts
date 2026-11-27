@@ -31,11 +31,16 @@ export class AiRegistryController {
   async list(@CurrentUser() me: UserContext) {
     const rows = await this.prisma.aiFunctionRegistration.findMany();
     const people = await this.prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => (r.supervisorId ? [r.supervisorId] : [])) } }, select: { id: true, fullName: true, active: true } });
+    // M8-9: người có quyền sửa sổ cần danh sách để chọn người giám sát (người trong công ty, đang dùng) mà không cần quyền
+    // quản lý người dùng. Chỉ mã và họ tên; người không được sửa thì nhận danh sách rỗng.
+    const editable = can(me, 'AI_SO_DANG_KY_SUA', null);
+    const candidates = editable ? await this.prisma.user.findMany({ where: { active: true, external: false }, select: { id: true, fullName: true }, orderBy: { fullName: 'asc' } }) : [];
     return {
       trangThaiDoiChieu: AI_REGISTRY_LEGAL_STATUS,
       ghiChu: 'Mức rủi ro là tự đánh giá nội bộ của 368, không phải kết luận phân loại theo quy định pháp luật về AI.',
       mucRuiRo: AI_RISK_LEVELS.map((ma) => ({ ma, ten: AI_RISK_LABELS[ma] })),
-      duocSua: can(me, 'AI_SO_DANG_KY_SUA', null),
+      duocSua: editable,
+      ungVienGiamSat: candidates.map((u) => ({ id: u.id, hoTen: u.fullName })),
       nhaCungCapNgoaiDaDangKy: registeredExternalProviders().map((p) => ({ ma: p.code, ten: p.name })),
       chucNang: AI_FUNCTIONS.map((f) => {
         const r = rows.find((x) => x.code === f.ma) ?? null;

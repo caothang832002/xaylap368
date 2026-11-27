@@ -284,3 +284,24 @@ Dữ liệu cá nhân (PL-17) và sổ đăng ký chức năng AI (PL-18). Việ
 **Chưa làm**: màn hình (M8-9); biểu mẫu đánh giá tác động; ghi địa chỉ mạng trong nhật ký truy cập; hai người cho thao tác xóa; xuất ra tệp; chủ thể là đối tác, người liên hệ của đối tác; nhân sự của M19 (khi làm M19 phải khai vào bảng kê).
 
 Bài kiểm thử: `tests/server/personal-data.test.ts` (12 bài). `docs/10`: PL-17, PL-18 đã có bài kiểm thử; cột Lập trình giữ `DANG-LAM` đến khi có màn hình.
+
+## Ghi chú triển khai M8-9 (quyết định của phiên tự động, 27/11/2026)
+Màn hình cho phần M8-3: hai thẻ mới của trang **Quản trị** — `#/quan-tri/du-lieu-ca-nhan` và `#/quan-tri/ai`. PL-17, PL-18 vẫn `GPT-DE-XUAT`, chưa có văn bản gốc (Issue #38): giao diện ghi rõ `CHUA-DOI-CHIEU` ở đầu mỗi thẻ, không tự đặt thời hạn lưu, không khẳng định phân loại rủi ro theo luật. Không bật quy tắc chặn nào.
+
+- **Ai thấy**: thẻ Dữ liệu cá nhân cần quyền `DU_LIEU_CA_NHAN_QUAN_LY`, thẻ AI cần `AI_SO_DANG_KY_SUA` — cả hai chỉ tính khi gán **toàn công ty** (quản trị, pháp chế). Mục menu Quản trị hiện thêm với hai quyền này; pháp chế vào thẳng thẻ của mình, không gọi danh sách người dùng. Máy chủ vẫn là nơi từ chối.
+- **Thẻ Dữ liệu cá nhân**
+  - Khối "Xử lý yêu cầu của chủ thể dữ liệu": chọn loại chủ thể (người dùng, nhân sự chủ chốt), chọn người, **bắt buộc ghi căn cứ** (thiếu thì báo tại ô, không gọi máy chủ). Nút "Xuất dữ liệu" và nút đỏ "Xóa dữ liệu theo yêu cầu…".
+  - **Hỏi lại trước khi xóa**: hộp thoại nêu tên người, nói rõ sẽ xóa gì, giữ gì, và "không khôi phục được". Người đã xử lý xóa thì nút xóa tắt (mỗi chủ thể xử lý xóa một lần).
+  - **Kết quả xóa**: bảng "Đã xóa" và bảng "Giữ lại và đánh dấu" (bảng dữ liệu, phần giữ, số dòng, **lý do giữ**) đúng như máy chủ trả; ghi rõ họ tên có được ẩn danh không.
+  - **Kết quả xuất**: từng nhóm dữ liệu hiện bằng chữ đọc được (có/không, giờ Việt Nam; danh sách dài chỉ ghi số dòng); nút "Tải về tệp .json" để trao cho chủ thể — tệp tạo ngay trong trình duyệt, tên tệp không chứa họ tên.
+  - **Sổ các lần đã xử lý** (thời điểm, xuất hay xóa, chủ thể dạng mã, căn cứ, người xử lý, tóm tắt kết quả) và **bảng kê dữ liệu cá nhân** (nhóm, của ai, dùng để làm gì, thời hạn lưu "chưa xác định", cách xử lý khi có yêu cầu xóa, nơi lưu).
+- **Thẻ AI**
+  - **Sổ đăng ký chức năng AI**: mỗi chức năng một thẻ — phân hệ, dùng để làm gì, dữ liệu đưa cho AI, con người quyết định ở bước nào, nơi lưu vết, mức rủi ro tự đánh giá, người giám sát, lần cập nhật cuối. Thiếu mức rủi ro hoặc người giám sát: khung vàng "Còn thiếu… Chức năng vẫn chạy; phần mềm chỉ nhắc". Hộp thoại "Ghi phần 368 tự khai" (mức rủi ro theo thang nội bộ, ghi chú, người giám sát); người giám sát đã bị khóa tài khoản thì ô chọn về "chưa ghi".
+  - **Theo từng dự án**: chọn dự án → ô "Cho phép gửi dữ liệu của dự án này ra dịch vụ AI ngoài" (mặc định tắt; **bật phải xác nhận**, tắt thì không hỏi; người không có quyền `AI_CAU_HINH_SUA` của dự án chỉ xem) và **nhật ký AI của dự án** (thời điểm, chức năng, người yêu cầu, văn bản đưa cho AI rút gọn, có gửi ra ngoài không — dòng có gửi ra ngoài tô vàng, người duyệt), phân trang.
+- **Bảng người dùng** (thẻ Người dùng, Tài khoản ngoài): tài khoản đã xử lý xóa hiện nhãn "Đã xử lý xóa dữ liệu", ghi "Khóa vĩnh viễn", không còn nút gán vai trò, đặt lại mật khẩu, mở khóa, gia hạn.
+- **Thêm ở máy chủ** (thiếu trường hiển thị — việc cho phép):
+  - `GET /du-lieu-ca-nhan/chu-the` (quyền `DU_LIEU_CA_NHAN_QUAN_LY` toàn công ty): danh sách để chọn chủ thể — người dùng (mã, tên đăng nhập, họ tên, đang dùng, tài khoản ngoài, đã xử lý xóa lúc nào) và nhân sự chủ chốt (mã, họ tên, vị trí, mã dự án, đã xử lý xóa lúc nào). Cần vì pháp chế không có quyền quản lý người dùng và không nhất thiết vào từng dự án. Không trả lý lịch, quyền; mỗi lượt xem vào nhật ký truy cập (nhóm hồ sơ nhân sự).
+  - `GET /nguoi-dung`, `GET /tai-khoan-ngoai` trả thêm `personalDataErasedAt`.
+  - `GET /ai/so-dang-ky` trả thêm `ungVienGiamSat` (mã, họ tên người trong công ty đang dùng) **chỉ cho người được sửa sổ**; người khác nhận danh sách rỗng.
+- **Chưa làm**: biểu mẫu đánh giá tác động; hai người cho thao tác xóa; xuất tệp dạng khác ngoài .json; tìm chủ thể theo tên khi danh sách dài (hiện là ô chọn); xem đủ văn bản đưa cho AI và bản AI đề xuất ngay ở nhật ký AI (hiện xem ở vết AI của từng nhật ký); chủ thể là đối tác, người liên hệ; nhân sự của M19.
+- Bài kiểm thử: `tests/web/admin-privacy-ai.test.tsx` (13 bài), 1 bài máy chủ mới và bổ sung bài sổ AI trong `tests/server/personal-data.test.ts`. 7 ảnh chụp mới `docs/anh-giao-dien/quan-tri-du-lieu-ca-nhan-*.png`, `quan-tri-xoa-du-lieu-*.png`, `quan-tri-ai-*.png`; kiểm tra tràn ngang 169 lượt trang ở 1280px và 390px đều đạt (tại máy làm việc).

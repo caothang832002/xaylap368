@@ -48,7 +48,8 @@ const UpdateExternalInput = z.object({
   hetHan: zDate.nullable().optional(),
 });
 
-const USER_VIEW = { id: true, username: true, fullName: true, active: true, external: true, partnerId: true, expiresAt: true, roles: true, grants: true } as const;
+// M8-9: personalDataErasedAt để bảng người dùng hiện "đã xử lý xóa dữ liệu" (tài khoản khóa vĩnh viễn, PL-17).
+const USER_VIEW = { id: true, username: true, fullName: true, active: true, external: true, partnerId: true, expiresAt: true, personalDataErasedAt: true, roles: true, grants: true } as const;
 
 @Controller()
 export class UsersController {

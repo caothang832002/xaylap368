@@ -321,7 +321,7 @@ describe('M8-5: thẻ Nhật ký truy cập', () => {
   it('người không có quyền nào của Quản trị: chỉ thấy lời báo, không gọi danh sách người dùng hay nhật ký', async () => {
     const { calls } = mockServer({ '/api/toi': ENGINEER });
     render(<AdminPage tab="nguoi-dung" />);
-    expect(await screen.findByText('Bạn không có quyền quản lý người dùng hoặc xem nhật ký truy cập.')).toBeInTheDocument();
+    expect(await screen.findByText('Bạn không có quyền dùng phần nào của trang Quản trị.')).toBeInTheDocument();
     expect(calls.map((c) => c.url)).toEqual(['/api/toi']);
   });
 });

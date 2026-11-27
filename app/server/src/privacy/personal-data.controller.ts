@@ -50,6 +50,25 @@ export class PersonalDataController {
     };
   }
 
+  /**
+   * M8-9: danh sách chủ thể để chọn khi xử lý yêu cầu (người dùng, nhân sự chủ chốt) — người có quyền dữ liệu cá nhân (ví dụ pháp chế)
+   * không nhất thiết có quyền quản lý người dùng hay vào từng dự án. Chỉ trả phần đủ để nhận ra đúng người và biết đã xử lý xóa
+   * chưa; không trả lý lịch, quyền. Lượt xem vào nhật ký truy cập (sensitive-routes.ts, nhóm hồ sơ nhân sự).
+   */
+  @Get('du-lieu-ca-nhan/chu-the')
+  async subjects(@CurrentUser() me: UserContext) {
+    requirePermission(me, 'DU_LIEU_CA_NHAN_QUAN_LY', null);
+    const [users, people, projects] = await Promise.all([
+      this.prisma.user.findMany({ select: { id: true, username: true, fullName: true, active: true, external: true, personalDataErasedAt: true }, orderBy: { username: 'asc' } }),
+      this.prisma.keyPersonnel.findMany({ select: { id: true, personName: true, role: true, projectId: true, personalDataErasedAt: true }, orderBy: [{ personName: 'asc' }, { id: 'asc' }] }),
+      this.prisma.project.findMany({ select: { id: true, code: true } }),
+    ]);
+    return {
+      nguoiDung: users.map((u) => ({ id: u.id, tenDangNhap: u.username, hoTen: u.fullName, dangHoatDong: u.active, taiKhoanNgoai: u.external, daXuLyXoaLuc: u.personalDataErasedAt })),
+      nhanSuChuChot: people.map((p) => ({ id: p.id, hoTen: p.personName, viTri: p.role, duAnId: p.projectId, maDuAn: projects.find((x) => x.id === p.projectId)?.code ?? null, daXuLyXoaLuc: p.personalDataErasedAt })),
+    };
+  }
+
   /** Sổ các lần đã xử lý yêu cầu xuất, xóa (mới nhất trước). */
   @Get('du-lieu-ca-nhan/yeu-cau')
   async requests(@CurrentUser() me: UserContext) {
