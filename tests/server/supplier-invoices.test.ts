@@ -316,6 +316,20 @@ describe.skipIf(!hasDatabase)('M9-4: hóa đơn nhà cung cấp, đối chiếu 
     expect((await get(keeper, '/cong-no-nha-cung-cap')).nhaCungCap).toEqual([]);
   });
 
+  it('M9-6: danh sách nhà cung cấp để chọn khi lập đơn mua, ghi chi — chỉ mã và tên; người không làm mua hàng, công nợ thì không xem được', async () => {
+    const list = await get(supply, '/nha-cung-cap');
+    const mine = list.find((s: { id: string }) => s.id === supplierId);
+    expect(mine).toEqual({ id: supplierId, ma: expect.any(String), ten: 'Nhà cung cấp vật liệu giả lập (M9-4)' });
+    // Nhà cung cấp chưa từng giao dịch với dự án cũng chọn được (danh mục đối tác chung chỉ trả đối tác đã gắn với dự án).
+    const fresh = await createPartner(t.prisma, 'Nhà cung cấp mới giả lập (M9-6)', ['NHA_CUNG_CAP']);
+    const notSupplier = await createPartner(t.prisma, 'Tư vấn giám sát giả lập (M9-6)', ['TU_VAN']);
+    const again = (await get(accountant, '/nha-cung-cap')).map((s: { id: string }) => s.id);
+    expect(again).toContain(fresh.id);
+    expect(again).not.toContain(notSupplier.id);
+    await get(keeper, '/nha-cung-cap', 403);
+    await get(engineer, '/nha-cung-cap', 403);
+  });
+
   it('M9 bài 6: vật tư cấp hộ thầu phụ sinh khoản khấu trừ ở kỳ thanh toán của hợp đồng giao thầu; mỗi phiếu chỉ khấu trừ một lần', async () => {
     // Hợp đồng nhận thầu và hợp đồng giao thầu (giả lập); thầu phụ được nghiệm thu 60 m3 × 2.100.000 = 126 triệu.
     const investor = await createPartner(t.prisma, 'Chủ đầu tư giả lập (M9-4)', ['CHU_DAU_TU']);

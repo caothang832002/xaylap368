@@ -9,7 +9,7 @@
 // - Gợi ý giá lệch so với lần mua gần nhất: theo quy tắc, không gọi dịch vụ AI ngoài, không chặn.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { can, type UserContext } from '../access/user-context.js';
+import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requireDifferentApprover, requirePermission } from '../common/guards.js';
@@ -76,6 +76,20 @@ export class PurchaseOrdersController {
     const saved = await this.prisma.appSetting.upsert({ where: { key: PURCHASING_SETTING_KEY }, create: { key: PURCHASING_SETTING_KEY, value: value as object }, update: { value: value as object } });
     await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: PURCHASING_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, after: saved });
     return value;
+  }
+
+  // ---------------------------------------------------------------- Danh sách nhà cung cấp (M9-6)
+
+  /**
+   * Danh sách nhà cung cấp để chọn khi lập đơn mua, ghi chi tiền: chỉ mã và tên của các đối tác có vai trò nhà cung cấp.
+   * Danh mục đối tác chung (`/doi-tac`) chỉ trả đối tác đã gắn với dự án của người xem, nên người làm mua hàng ở một dự án không
+   * chọn được nhà cung cấp mới qua đó. Cần một trong các quyền về đơn mua hoặc công nợ nhà cung cấp (ở bất kỳ dự án nào).
+   */
+  @Get('nha-cung-cap')
+  async suppliers(@CurrentUser() me: UserContext) {
+    if (!(['DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM'] as const).some((p) => canAnywhere(me, p))) throw new ForbiddenException('Bạn không có quyền xem danh sách nhà cung cấp.');
+    const rows = await this.prisma.partner.findMany({ where: { mergedIntoId: null, roles: { has: 'NHA_CUNG_CAP' } }, select: { id: true, code: true, name: true }, orderBy: { name: 'asc' }, take: 2000 });
+    return rows.map((p) => ({ id: p.id, ma: p.code, ten: p.name }));
   }
 
   // ---------------------------------------------------------------- Đơn mua

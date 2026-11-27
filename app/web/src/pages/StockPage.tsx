@@ -50,6 +50,7 @@ import {
   type Warehouse,
 } from '../stock/model';
 import { goTo } from './CreateForms';
+import { OrderCreateForm, OtherVoucherFormCard, ReturnFormCard, SupplierInvoiceCreateForm, SupplierPayments } from './StockForms';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
 const HIDDEN_PRICE = 'không có quyền xem giá';
@@ -234,6 +235,7 @@ function WarehouseVouchers({ projectId, warehouse }: { projectId: string; wareho
         <>
           <ReceiptForm warehouse={warehouse} />
           <IssueFormCard projectId={projectId} warehouse={warehouse} />
+          <OtherVoucherFormCard projectId={projectId} warehouse={warehouse} />
         </>
       )}
       <Status state={vouchers}>
@@ -527,6 +529,8 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
         </Table>
         {v.daCheGia && <p className="ui-chu-phu ui-chu-nho">Đơn giá và giá trị chỉ hiện với người được cấp quyền xem giá kho.</p>}
       </Card>
+
+      {v.loai === 'PHIEU_XUAT' && !draft && canWrite && <ReturnFormCard source={v} />}
 
       <Card title="Ảnh phiếu cân, biên bản giao nhận">
         {canWrite && projectId && (
@@ -835,9 +839,11 @@ export function OrdersTab({ projectId, orderId }: { projectId: string; orderId: 
     { key: 'tong', header: 'Tổng sau thuế (đồng)', numeric: true, render: (o) => formatMoney(o.tong) },
     { key: 'giao', header: 'Giao dự kiến', render: (o) => formatDate(o.ngayGiaoDuKien) },
   ];
+  const canCreate = usePermission('DON_MUA_LAP', projectId);
   return (
     <>
       {orderId && <OrderDetail key={orderId} id={orderId} projectId={projectId} onChange={list.reload} />}
+      {canCreate && !orderId && <OrderCreateForm projectId={projectId} />}
       <Status state={list}>
         {(rows) => (
           <DataTable
@@ -964,9 +970,11 @@ export function SupplierInvoicesTab({ projectId, invoiceId }: { projectId: strin
     { key: 'con', header: 'Còn phải trả (đồng)', numeric: true, render: (i) => formatMoney(i.conPhaiTra) },
     { key: 'han', header: 'Hạn thanh toán', render: (i) => formatDate(i.hanThanhToan) },
   ];
+  const canCreate = usePermission('CONG_NO_NCC_SUA', projectId);
   return (
     <>
       {invoiceId && <SupplierInvoiceDetail key={invoiceId} id={invoiceId} projectId={projectId} onChange={list.reload} />}
+      {canCreate && !invoiceId && <SupplierInvoiceCreateForm projectId={projectId} />}
       <Status state={list}>
         {(rows) => {
           const held = rows.filter((i) => i.trangThai === 'GIU_LAI');
@@ -1147,6 +1155,7 @@ export function SupplierDebtTab({ projectId }: { projectId: string }) {
               </Table>
               <p className="ui-chu-phu ui-chu-nho">Số liệu tại ngày {formatDate(d.ngayXet)}. Hóa đơn đang bị giữ hoặc chờ duyệt chưa tính là nợ phải trả.</p>
             </Card>
+            <SupplierPayments projectId={projectId} onChange={report.reload} />
           </>
         );
       }}
