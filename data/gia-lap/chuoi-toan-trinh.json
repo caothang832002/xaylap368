@@ -1,0 +1,56 @@
+{
+  "ghiChu": "Dữ liệu GIẢ LẬP toàn chuỗi (docs/46, việc TQ-2), nối tiếp bộ M1: nhật ký → nghiệm thu → thanh toán → hóa đơn → thu tiền → vật tư. Tên người, công ty, số liệu đều là giả.",
+  "nguoiDung": [
+    { "tenDangNhap": "kythuat.gialap", "hoTen": "Kỹ thuật hiện trường giả lập", "vaiTro": "KY_THUAT_HIEN_TRUONG" },
+    { "tenDangNhap": "thukho.gialap", "hoTen": "Thủ kho giả lập", "vaiTro": "THU_KHO" },
+    { "tenDangNhap": "vattu.gialap", "hoTen": "Phòng vật tư giả lập", "vaiTro": "PHONG_VAT_TU" }
+  ],
+  "quyDinhApDung": { "quyDinhChon": "QUY_DINH_TU_MOC_CHUYEN_TIEP", "canCu": "Biên bản thống nhất giả lập số 02/BB-GL về quy định áp dụng cho hợp đồng" },
+  "nghiemThuCauHinh": { "vaiTroKy": { "CONG_VIEC": ["CHI_HUY_TRUONG"] } },
+  "dongBoq": {
+    "DAP_D1": { "maHieu": "AB.65130", "chua": "Km0+000 – Km0+500", "viTri": "Đường dẫn đoạn D1", "lyTrinhTu": "Km0+000", "lyTrinhDen": "Km0+500" },
+    "CPDD_D1": { "maHieu": "AD.11222", "chua": "Km0+000 – Km0+500", "viTri": "Đường dẫn đoạn D1", "lyTrinhTu": "Km0+000", "lyTrinhDen": "Km0+500" },
+    "BT_MO_M1": { "maHieu": "AF.21264", "chua": "Mố M1 Cầu Sông Giả 1", "viTri": "Mố M1 Cầu Sông Giả 1", "lyTrinhTu": "Km1+200", "lyTrinhDen": "Km1+200" }
+  },
+  "nhatKy": {
+    "tuNgay": "2026-09-01",
+    "soNgay": 30,
+    "soNgayCuoiChuaXacNhan": 2,
+    "thoiTiet": [{ "sang": "Nắng", "chieu": "Nắng" }, { "sang": "Nắng", "chieu": "Mưa rào" }, { "sang": "Nhiều mây", "chieu": "Nắng nhẹ" }],
+    "ghiChu": "Thi công bình thường (giả lập).",
+    "yKienXacNhan": "Đúng thực tế hiện trường (giả lập).",
+    "congViec": [
+      { "dong": "DAP_D1", "tuNgayThu": 1, "denNgayThu": 20, "khoiLuong": "200", "donVi": "m3", "moTa": "Đắp nền đường K95 theo từng lớp, lu lèn đạt độ chặt" },
+      { "dong": "BT_MO_M1", "tuNgayThu": 11, "denNgayThu": 30, "khoiLuong": "5", "donVi": "m3", "moTa": "Đổ bê tông thân mố C30" },
+      { "dong": "CPDD_D1", "tuNgayThu": 21, "denNgayThu": 30, "khoiLuong": "60", "donVi": "m3", "moTa": "Rải và lu lèn móng cấp phối đá dăm loại I" }
+    ],
+    "nhanLuc": [{ "ten": "Công nhân làm đường", "soLuong": "12", "donVi": "người" }, { "ten": "Thợ bê tông", "soLuong": "6", "donVi": "người" }],
+    "thietBi": [{ "ten": "Máy lu rung 25 tấn", "soLuong": "1", "donVi": "ca" }, { "ten": "Máy ủi 110CV", "soLuong": "1", "donVi": "ca" }]
+  },
+  "nghiemThu": [
+    { "so": "BBNT-GL-01", "ngay": "2026-09-12", "viTri": "Đường dẫn đoạn D1, Km0+000 – Km0+500", "dong": [{ "dong": "DAP_D1", "khoiLuong": "2000" }] },
+    { "so": "BBNT-GL-02", "ngay": "2026-09-22", "viTri": "Đường dẫn đoạn D1; Mố M1 Cầu Sông Giả 1", "dong": [{ "dong": "DAP_D1", "khoiLuong": "2000" }, { "dong": "BT_MO_M1", "khoiLuong": "50" }] },
+    { "so": "BBNT-GL-03", "ngay": "2026-09-29", "viTri": "Đường dẫn đoạn D1; Mố M1 Cầu Sông Giả 1", "dong": [{ "dong": "CPDD_D1", "khoiLuong": "400" }, { "dong": "BT_MO_M1", "khoiLuong": "30" }] }
+  ],
+  "thanhToan": [
+    { "sauNghiemThu": 1, "tuNgay": "2026-09-01", "denNgay": "2026-09-15", "ngayGui": "2026-09-18", "chot": true },
+    { "sauNghiemThu": 3, "tuNgay": "2026-09-16", "denNgay": "2026-09-30", "ngayGui": "2026-10-05", "chot": false, "tronGoi": [{ "dong": "BT_MO_M1", "tyLeLuyKePhanVan": 5000 }] }
+  ],
+  "hoaDon": { "ky": 1, "kyHieu": "1C26TGL", "so": "0000001", "ngay": "2026-09-20", "giaTriTruocThue": "257000000", "thueSuatPhanVan": 800 },
+  "thuTien": { "ky": 1, "ngay": "2026-10-10", "chungTu": "Báo có giả lập số 001/2026", "phanTramCuaKy": 60 },
+  "kho": {
+    "ma": "GL-KCT-01",
+    "ten": "Kho công trình Cầu Sông Giả (giả lập)",
+    "diaDiem": "Bãi tập kết đầu cầu, Km1+150 (giả lập)",
+    "vatTu": [{ "khoa": "ximang", "ma": "GL-XM-PCB40", "ten": "Xi măng PCB40 (giả lập)", "donVi": "tấn", "nhom": "Xi măng" }],
+    "dinhMuc": [{ "dong": "BT_MO_M1", "vatTu": "ximang", "dinhMuc": "0.4" }],
+    "deXuat": { "ngay": "2026-09-08", "ghiChu": "Xi măng đổ bê tông mố M1 (giả lập)", "dong": [{ "vatTu": "ximang", "soLuong": "50", "ngayCan": "2026-09-10", "dong": "BT_MO_M1" }] },
+    "donMua": { "ngay": "2026-09-09", "nhaCungCap": "thauPhu2", "thueSuatPhanVan": 800, "donGia": "1500000", "ngayGiaoDuKien": "2026-09-10", "dieuKhoanThanhToan": "Thanh toán trong 30 ngày kể từ ngày giao đủ hàng (giả lập)" },
+    "nhap": { "ngay": "2026-09-10", "soChungTu": "Biên bản giao nhận giả lập số 01/BBGN", "soLo": "LÔ-GL-0910" },
+    "hoaDonNhaCungCap": { "kyHieu": "1C26TVL", "so": "0000088", "ngay": "2026-09-11", "hanThanhToan": "2026-10-11" },
+    "xuat": [
+      { "ngay": "2026-09-22", "soLuong": "24", "lyDo": "Đổ bê tông thân mố M1, đợt 1 (giả lập)" },
+      { "ngay": "2026-09-28", "soLuong": "13", "lyDo": "Đổ bê tông thân mố M1, đợt 2, có đổ bù do hao hụt khi bơm (giả lập)" }
+    ]
+  }
+}
