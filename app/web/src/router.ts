@@ -1,6 +1,7 @@
 // Định tuyến tối giản theo dấu # (không cần cấu hình máy chủ web, chạy được sau nginx).
 import { useEffect, useState } from 'react';
 import { isCashflowTab, type CashflowTab } from './cashflow/model';
+import { isStockTab, type StockTab } from './stock/model';
 
 export type Route =
   | { page: 'du-an' }
@@ -18,6 +19,8 @@ export type Route =
   | { page: 'thanh-toan-du-an'; id: string; contractId: string | null }
   | { page: 'ky-thanh-toan'; id: string; tab: string }
   | { page: 'dong-tien-du-an'; id: string; tab: CashflowTab; contractId: string | null }
+  | { page: 'kho-du-an'; id: string; tab: StockTab; itemId: string | null }
+  | { page: 'phieu-kho'; id: string }
   | { page: 'bao-lanh' }
   | { page: 'nhac-han' };
 
@@ -40,6 +43,10 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'thanh-toan' && parts[1]) return { page: 'ky-thanh-toan', id: parts[1], tab: parts[2] ?? 'khoi-luong' };
   // M5-3: dòng tiền theo dự án — thẻ (ba mốc, hóa đơn, thu chi, công nợ, liên danh, dự báo) rồi tới hợp đồng đang chọn.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'dong-tien') return { page: 'dong-tien-du-an', id: parts[1], tab: isCashflowTab(parts[3]) ? parts[3] : 'tong-hop', contractId: parts[4] ?? null };
+  // M9-5: vật tư – kho theo dự án — thẻ (tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ) rồi tới mục
+  // đang mở (kho, đề xuất, hợp đồng, đơn mua, hóa đơn); một phiếu kho có trang riêng.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'kho') return { page: 'kho-du-an', id: parts[1], tab: isStockTab(parts[3]) ? parts[3] : 'ton-kho', itemId: parts[4] ?? null };
+  if (parts[0] === 'phieu-kho' && parts[1]) return { page: 'phieu-kho', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };

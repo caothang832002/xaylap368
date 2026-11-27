@@ -31,9 +31,9 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const admin = { hoTen: 'Quản trị giả lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DU_AN_XEM', 'NGUOI_DUNG_QUAN_LY', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'NHAT_KY_LAP', 'DONG_TIEN_XEM'] }] };
+const admin = { hoTen: 'Quản trị giả lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['DU_AN_XEM', 'NGUOI_DUNG_QUAN_LY', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'NHAT_KY_LAP', 'DONG_TIEN_XEM', 'KHO_XEM'] }] };
 const engineer = { hoTen: 'Kỹ thuật giả lập', vaiTro: [{ vaiTro: 'KY_THUAT_HIEN_TRUONG', duAnId: 'p1', quyen: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP'] }] };
-const accountant = { hoTen: 'Kế toán giả lập', vaiTro: [{ vaiTro: 'KE_TOAN', duAnId: 'p1', quyen: ['DU_AN_XEM', 'TAM_UNG_SUA', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA'] }] }; // M5: kế toán có quyền dòng tiền
+const accountant = { hoTen: 'Kế toán giả lập', vaiTro: [{ vaiTro: 'KE_TOAN', duAnId: 'p1', quyen: ['DU_AN_XEM', 'TAM_UNG_SUA', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'CONG_NO_NCC_XEM'] }] }; // M5: kế toán có quyền dòng tiền; M9: xem kho, công nợ nhà cung cấp
 const projects = [
   { id: 'p1', code: 'DA-GL-01', name: 'Dự án cầu giả lập' },
   { id: 'p2', code: 'DA-GL-02', name: 'Dự án đường giả lập' },
@@ -184,8 +184,8 @@ describe('GD-1: khung bố cục', () => {
   it('thanh menu nhóm theo phân hệ và hiện đúng mục theo vai trò', () => {
     expect(MENU.flatMap((g) => g.items.map((i) => i.label))).toEqual(['Tổng quan', 'Dự án', 'Nhật ký', 'Nghiệm thu', 'Vật tư kho', 'Hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Nhắc hạn', 'Quản trị']);
     expect(labels(admin)).toEqual(['Tổng quan', 'Dự án', 'Nhật ký', 'Nghiệm thu', 'Vật tư kho', 'Hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Nhắc hạn', 'Quản trị']);
-    // Kỹ thuật hiện trường: không có Thanh toán, Dòng tiền, Quản trị.
-    expect(labels(engineer)).toEqual(['Tổng quan', 'Dự án', 'Nhật ký', 'Nghiệm thu', 'Vật tư kho', 'Hợp đồng', 'Sổ bảo lãnh', 'Nhắc hạn']);
+    // Kỹ thuật hiện trường: không có Vật tư kho (M9-5: chỉ người có quyền về kho, đề xuất, đơn mua, công nợ nhà cung cấp), Thanh toán, Dòng tiền, Quản trị.
+    expect(labels(engineer)).toEqual(['Tổng quan', 'Dự án', 'Nhật ký', 'Nghiệm thu', 'Hợp đồng', 'Sổ bảo lãnh', 'Nhắc hạn']);
     // Kế toán: có Thanh toán, Dòng tiền; không có Quản trị.
     expect(labels(accountant)).toEqual(['Tổng quan', 'Dự án', 'Nhật ký', 'Nghiệm thu', 'Vật tư kho', 'Hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Nhắc hạn']);
     // Chưa tải được thông tin người dùng: chỉ hiện mục không cần quyền riêng.
@@ -207,8 +207,10 @@ describe('GD-1: khung bố cục', () => {
     expect(within(menu).getByRole('link', { name: 'Dự án' })).toHaveAttribute('aria-current', 'page');
     expect(within(menu).queryByText('Quản trị')).toBeNull();
     // Phân hệ chưa có màn hình: hiện mờ kèm nhãn "Sắp có", không phải đường dẫn.
-    expect(within(menu).queryByRole('link', { name: /Vật tư kho/ })).toBeNull();
-    expect(within(menu).getByText('Vật tư kho').closest('[aria-disabled="true"]')).toHaveTextContent('Sắp có');
+    expect(within(menu).queryByRole('link', { name: /Tổng quan/ })).toBeNull();
+    expect(within(menu).getByText('Tổng quan').closest('[aria-disabled="true"]')).toHaveTextContent('Sắp có');
+    // M9-5: Vật tư kho đã có màn hình nhưng kỹ thuật hiện trường không có quyền về kho nên không thấy mục này.
+    expect(within(menu).queryByText('Vật tư kho')).toBeNull();
     // Chuông có số mục cần xem.
     expect(await screen.findByRole('link', { name: 'Nhắc hạn: 3 mục cần xem' })).toHaveAttribute('href', '#/nhac-han');
     // Dự án đầu tiên được chọn sẵn; mục Nhật ký, Nghiệm thu, Hợp đồng dẫn tới dự án đó.

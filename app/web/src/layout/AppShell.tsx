@@ -221,7 +221,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
             return (
               <a key={item.id} href={link(item)} className={isActive(item) ? 'active' : undefined} aria-current={isActive(item) ? 'page' : undefined}>
                 <Icon aria-hidden="true" />
-                <span>{item.label}</span>
+                <span>{item.mobileLabel ?? item.label}</span>
               </a>
             );
           })}

@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Banknote, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, NotebookPen, Package, Settings, ShieldCheck, TrendingUp } from 'lucide-react';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
+import { STOCK_MENU_PERMISSIONS } from '../stock/model';
 
 export interface MenuItem {
   id: string;
@@ -21,6 +22,8 @@ export interface MenuItem {
   soon?: boolean;
   /** Có ở thanh dưới của điện thoại. */
   mobile?: boolean;
+  /** Tên ngắn ở thanh dưới của điện thoại (mặc định dùng `label`). */
+  mobileLabel?: string;
 }
 
 export interface MenuGroup {
@@ -43,7 +46,9 @@ export const MENU: MenuGroup[] = [
     items: [
       { id: 'nhat-ky', label: 'Nhật ký', icon: NotebookPen, path: project('/nhat-ky'), pages: ['nhat-ky-du-an', 'lap-nhat-ky', 'nhat-ky', 'dinh-chinh-nhat-ky'], needsProject: true, mobile: true },
       { id: 'nghiem-thu', label: 'Nghiệm thu', icon: ClipboardCheck, path: project('/nghiem-thu'), pages: ['nghiem-thu-du-an', 'lap-nghiem-thu', 'nghiem-thu', 'sua-nghiem-thu'], needsProject: true, mobile: true },
-      { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: () => 'du-an', pages: [], soon: true },
+      // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
+      // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).
+      { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho' },
     ],
   },
   {
@@ -103,6 +108,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'lap-nghiem-thu':
     case 'thanh-toan-du-an':
     case 'dong-tien-du-an':
+    case 'kho-du-an':
       return route.id;
     default:
       return null;

@@ -18,6 +18,7 @@ import { PaymentProjectPage } from './pages/PaymentListPage';
 import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
 import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
 import { RemindersPage } from './pages/RemindersPage';
+import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
 import { useRoute } from './router';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
@@ -100,6 +101,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'thanh-toan-du-an' && <PaymentProjectPage projectId={route.id} contractId={route.contractId} />}
       {route.page === 'ky-thanh-toan' && <PaymentPeriodPage id={route.id} tab={route.tab} />}
       {route.page === 'dong-tien-du-an' && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
+      {route.page === 'kho-du-an' && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
+      {route.page === 'phieu-kho' && <StockVoucherPage id={route.id} />}
       {route.page === 'bao-lanh' && <GuaranteeBookPage />}
       {route.page === 'nhac-han' && <RemindersPage />}
     </AppShell>
