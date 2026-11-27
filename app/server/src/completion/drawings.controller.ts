@@ -49,7 +49,7 @@ export class DrawingsController {
   @Get('ban-ve/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
-    return this.view(scoped, await drawingOr404(scoped, id));
+    return this.view(scoped, me, await drawingOr404(scoped, id));
   }
 
   @Post('du-an/:projectId/ban-ve')
@@ -64,7 +64,7 @@ export class DrawingsController {
       await writeAudit(tx, { entityType: 'Drawing', entityId: row.id, action: 'LAP', projectId, userId: me.userId, after: row });
       return row;
     });
-    return this.view(scoped, await drawingOr404(scoped, created.id));
+    return this.view(scoped, me, await drawingOr404(scoped, created.id));
   }
 
   /** Sửa số hiệu, tên, bộ môn, hạng mục của bản vẽ (không đụng tới các phiên bản). */
@@ -79,7 +79,7 @@ export class DrawingsController {
       const saved = await tx.drawing.update({ where: { id }, data: { number: input.soHieu, title: input.ten, discipline: input.boMon || null, wbsNodeId: input.hangMucId ?? null } });
       await writeAudit(tx, { entityType: 'Drawing', entityId: id, action: 'SUA', projectId: row.projectId, userId: me.userId, before: { number: row.number, title: row.title, discipline: row.discipline, wbsNodeId: row.wbsNodeId }, after: saved });
     });
-    return this.view(scoped, await drawingOr404(scoped, id));
+    return this.view(scoped, me, await drawingOr404(scoped, id));
   }
 
   /** Thêm phiên bản (nháp). Bản điều chỉnh chỉ thêm được khi đã có bản thiết kế được duyệt. */
@@ -97,7 +97,7 @@ export class DrawingsController {
       const row = await tx.drawingRevision.create({ data: { projectId: drawing.projectId, drawingId: id, seq, label: input.kyHieu, kind: input.loai, changeNote: input.noiDungThayDoi || null, createdById: me.userId } });
       await writeAudit(tx, { entityType: 'Drawing', entityId: id, action: 'THEM_PHIEN_BAN', projectId: drawing.projectId, userId: me.userId, after: { phienBanId: row.id, ghiChu: `${input.loai} ${input.kyHieu}` } });
     });
-    return this.view(scoped, await drawingOr404(scoped, id));
+    return this.view(scoped, me, await drawingOr404(scoped, id));
   }
 
   /** Sửa ký hiệu, nội dung thay đổi của phiên bản còn nháp (người lập). Bản đã duyệt giữ nguyên. */
@@ -113,7 +113,7 @@ export class DrawingsController {
       await tx.drawingRevision.update({ where: { id }, data: { label: input.kyHieu, changeNote: input.noiDungThayDoi || null } });
       await writeAudit(tx, { entityType: 'Drawing', entityId: row.drawingId, action: 'SUA_PHIEN_BAN', projectId: row.projectId, userId: me.userId, before: { label: row.label, changeNote: row.changeNote }, after: { phienBanId: id, ghiChu: input.kyHieu } });
     });
-    return this.view(scoped, await drawingOr404(scoped, row.drawingId));
+    return this.view(scoped, me, await drawingOr404(scoped, row.drawingId));
   }
 
   /**
@@ -134,7 +134,7 @@ export class DrawingsController {
       if (changed.count !== 1) throw new ConflictException('Phiên bản vừa được người khác thay đổi. Hãy tải lại.');
       await writeAudit(tx, { entityType: 'Drawing', entityId: row.drawingId, action: 'DUYET_PHIEN_BAN', projectId: row.projectId, userId: me.userId, after: { phienBanId: id, ghiChu: `${row.label}: ${input.nguoiDuyet}, ${input.vanBanDuyet}` } });
     });
-    return this.view(scoped, await drawingOr404(scoped, row.drawingId));
+    return this.view(scoped, me, await drawingOr404(scoped, row.drawingId));
   }
 
   /** Hủy phiên bản: bản nháp do người lập hủy; bản đã duyệt ghi nhầm do người có quyền ghi nhận duyệt hủy. Phải ghi lý do; bản ghi và tệp vẫn giữ. */
@@ -154,7 +154,7 @@ export class DrawingsController {
       if (changed.count !== 1) throw new ConflictException('Phiên bản vừa được người khác thay đổi. Hãy tải lại.');
       await writeAudit(tx, { entityType: 'Drawing', entityId: row.drawingId, action: 'HUY_PHIEN_BAN', projectId: row.projectId, userId: me.userId, before: { trangThai: row.status }, after: { phienBanId: id, ghiChu: `${row.label}: ${lyDo}` } });
     });
-    return this.view(scoped, await drawingOr404(scoped, row.drawingId));
+    return this.view(scoped, me, await drawingOr404(scoped, row.drawingId));
   }
 
   // ---------------------------------------------------------------- Hàm dùng chung
@@ -165,7 +165,7 @@ export class DrawingsController {
     if (clash) throw new ConflictException(`Số hiệu bản vẽ "${input.soHieu}" đã có trong dự án.`);
   }
 
-  private async view(scoped: ScopedPrisma, row: DrawingRow) {
+  private async view(scoped: ScopedPrisma, me: UserContext, row: DrawingRow) {
     const names = await userNames(this.prisma, [row.createdById, ...row.revisions.flatMap((r) => [r.createdById, r.recordedById])]);
     const name = (id: string | null) => (id ? (names.get(id) ?? null) : null);
     const files = await scoped.attachment.groupBy({ by: ['entityId'], where: { entityType: DRAWING_ATTACHMENT, entityId: { in: row.revisions.map((r) => r.id) } }, _count: { _all: true } });
@@ -178,6 +178,8 @@ export class DrawingsController {
         ...revisionView(r),
         nguoiLap: name(r.createdById), nguoiGhiNhanDuyet: name(r.recordedById), ghiNhanLuc: r.recordedAt, soTep: fileCount.get(r.id) ?? 0,
         laBanHienHanh: current.thiCong?.id === r.id, laBanHoanCongHienHanh: current.hoanCong?.id === r.id,
+        // Người đang xem có bị cấm tự ghi nhận duyệt bản này không — để màn hình báo trước, máy chủ vẫn kiểm tra lại khi ghi nhận.
+        nguoiLapKhongTuDuyet: r.status === 'NHAP' && selfApprovalBlocked(r.kind, r.createdById, me.userId),
       })),
       lichSu: await historyOf(scoped, this.prisma, 'Drawing', row.id),
     };

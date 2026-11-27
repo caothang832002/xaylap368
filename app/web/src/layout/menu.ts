@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Banknote, Bell, Building2, ClipboardCheck, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldCheck, TrendingUp } from 'lucide-react';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
 import { STOCK_MENU_PERMISSIONS } from '../stock/model';
@@ -53,6 +53,9 @@ export const MENU: MenuGroup[] = [
       // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường của dự án đang chọn. Ai xem được dự án thì xem được; trên điện
       // thoại mở từ nút "Thêm" (thanh dưới đã đủ năm mục).
       { id: 'hien-truong', label: 'Đề trình, tồn tại', icon: MessagesSquare, path: project('/hien-truong'), pages: ['hien-truong-du-an'], needsProject: true },
+      // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ của dự án đang chọn. Ai xem được dự án thì xem được (không có đơn giá);
+      // trên điện thoại mở từ nút "Thêm".
+      { id: 'ho-so', label: 'Hồ sơ hoàn thành', icon: FolderCheck, path: project('/ho-so'), pages: ['ho-so-du-an'], needsProject: true },
     ],
   },
   {
@@ -114,6 +117,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'dong-tien-du-an':
     case 'kho-du-an':
     case 'hien-truong-du-an':
+    case 'ho-so-du-an':
       return route.id;
     default:
       return null;
