@@ -3,6 +3,8 @@
 // docs/44 mục 3 (M5-2) — hạn thanh toán của các khoản còn phải thu, phải trả (nhắc trước hạn theo mốc cấu hình, sau hạn luôn
 // nhắc) và nghĩa vụ lập hóa đơn còn chờ lập (PL-10, chỉ cảnh báo). Hai loại này CHỈ hiện với người có quyền xem dòng tiền ở dự
 // án đó (chỉ huy trưởng không thấy công nợ).
+// docs/46 (M10-1) — đề trình, hỏi đáp kỹ thuật chờ trả lời và tồn tại hiện trường chưa sửa: nhắc trước hạn theo cấu hình
+// "hien-truong.cau-hinh", quá hạn luôn nhắc.
 // Đi qua lớp lọc phạm vi: mỗi người chỉ thấy hạn của dự án mình được xem.
 import { Body, Controller, ForbiddenException, Get, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -13,6 +15,7 @@ import { cashflowConfig, contractDebt } from '../cashflow/debt-queries.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
+import { fieldworkReminders } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { confirmationDueDate, DEFAULT_DIARY_CONFIRM_DAYS, DIARY_CONFIRM_SETTING_KEY } from '../diary/diary-progress.js';
 import { daysBetween, DEFAULT_REMINDER_DAYS, effectiveGuaranteeStatus, REMINDER_SETTING_KEY, reminderLevel, type ReminderLevel } from './reminders.js';
@@ -65,8 +68,10 @@ export class RemindersController {
     const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null } }, orderBy: { certExpiry: 'asc' } });
     const confirmDays = await diaryConfirmDays(this.prisma);
     const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
-    const items: { loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+    const items: { loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
       ...(await this.cashflowItems(me, at)),
+      // M10-1 (docs/46): đề trình, hỏi đáp chờ trả lời và tồn tại chưa sửa đến gần hoặc quá hạn.
+      ...(await fieldworkReminders(this.prisma, me, at)),
       ...waiting.flatMap((d) => {
         const due = confirmationDueDate(d.submittedAt!, at, confirmDays);
         if (!due) return [];

@@ -7,7 +7,7 @@ import { DataTable, Kpi, KpiRow, PageHeader, StatusBadge, type Column } from '..
 import { formatDate } from '../format';
 
 interface Item {
-  loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON';
+  loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI';
   id: string;
   moTa: string;
   hetHan: string;
@@ -19,7 +19,7 @@ interface Board {
   muc: Item[];
 }
 
-const KIND: Record<Item['loai'], string> = { BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', NHAT_KY: 'Nhật ký', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn' };
+const KIND: Record<Item['loai'], string> = { BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', NHAT_KY: 'Nhật ký', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại' }; // M10-1: ba loại cuối
 
 const columns: Column<Item>[] = [
   { key: 'muc', header: 'Mức', render: (m) => (m.muc.kind === 'QUA_HAN' ? <StatusBadge tone="loi">Hết hạn</StatusBadge> : <StatusBadge tone="cho">Cảnh báo</StatusBadge>) },

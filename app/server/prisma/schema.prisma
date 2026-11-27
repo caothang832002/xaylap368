@@ -2134,3 +2134,193 @@ model SupplierPaymentAllocation {
   @@index([paymentId])
   @@index([invoiceId])
 }
+
+// ---------------------------------------------------------------------------
+// M10 (docs/46): đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường
+// ---------------------------------------------------------------------------
+
+enum SubmittalKind {
+  BIEN_PHAP_THI_CONG
+  VAT_LIEU
+  BAN_VE_THI_CONG
+  NHA_THAU_PHU
+  KHAC
+}
+
+/// Trạng thái đề trình. Sau khi có trả lời, trạng thái mang luôn kết quả của vòng mới nhất.
+enum SubmittalStatus {
+  NHAP
+  CHO_TRA_LOI
+  CHAP_THUAN
+  CHAP_THUAN_CO_Y_KIEN
+  KHONG_CHAP_THUAN
+  TRINH_LAI
+  HUY
+}
+
+/// Kết quả trả lời một vòng trình (docs/46).
+enum SubmittalResult {
+  CHAP_THUAN
+  CHAP_THUAN_CO_Y_KIEN
+  KHONG_CHAP_THUAN
+  TRINH_LAI
+}
+
+model Submittal {
+  id            String          @id @default(uuid()) @db.Uuid
+  projectId     String          @db.Uuid
+  seq           Int
+  number        String
+  kind          SubmittalKind
+  title         String
+  /// Người nhận (tư vấn giám sát, chủ đầu tư…): ghi tên; chọn đối tác nếu có trong danh mục.
+  recipientName String
+  recipientPartnerId String?    @db.Uuid
+  wbsNodeId     String?         @db.Uuid
+  status        SubmittalStatus @default(NHAP)
+  /// Số vòng đã trình (0 khi còn nháp).
+  roundCount    Int             @default(0)
+  cancelReason  String?
+  createdById   String?         @db.Uuid
+  createdAt     DateTime        @default(now())
+
+  rounds SubmittalRound[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+}
+
+/// Một vòng trình. Vòng đã trình không sửa, không xóa: trình lại là thêm vòng mới (giữ lịch sử).
+model SubmittalRound {
+  id              String           @id @default(uuid()) @db.Uuid
+  projectId       String           @db.Uuid
+  submittalId     String           @db.Uuid
+  round           Int
+  content         String
+  dueDate         DateTime         @db.Date
+  submittedById   String?          @db.Uuid
+  submittedAt     DateTime         @default(now())
+  result          SubmittalResult?
+  responseNote    String?
+  /// Tên người trả lời của bên nhận khi người trong công ty ghi nhận hộ (theo văn bản trả lời đính kèm).
+  responderName   String?
+  respondedById   String?          @db.Uuid
+  respondedAt     DateTime?
+
+  submittal Submittal @relation(fields: [submittalId], references: [id], onDelete: Cascade)
+
+  @@unique([submittalId, round])
+  @@index([projectId, dueDate])
+}
+
+enum RfiStatus {
+  CHO_TRA_LOI
+  DA_TRA_LOI
+  DONG
+  HUY
+}
+
+model Rfi {
+  id             String    @id @default(uuid()) @db.Uuid
+  projectId      String    @db.Uuid
+  seq            Int
+  number         String
+  subject        String
+  /// Bản vẽ liên quan (số hiệu, tên bản vẽ) và vị trí.
+  drawingRef     String?
+  location       String?
+  wbsNodeId      String?   @db.Uuid
+  /// Người trả lời (tư vấn thiết kế, tư vấn giám sát…): ghi tên.
+  assigneeName   String
+  dueDate        DateTime  @db.Date
+  status         RfiStatus @default(CHO_TRA_LOI)
+  /// Ảnh hưởng chi phí, tiến độ: trống = chưa đánh giá. Để nối sang phát sinh sau này (PL-25–27).
+  costImpact     Boolean?
+  scheduleImpact Boolean?
+  impactNote     String?
+  closedById     String?   @db.Uuid
+  closedAt       DateTime?
+  cancelReason   String?
+  createdById    String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+
+  entries RfiEntry[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+}
+
+enum RfiEntryKind {
+  HOI
+  TRA_LOI
+}
+
+/// Từng lượt hỏi, trả lời của một phiếu hỏi đáp. Không sửa, không xóa.
+model RfiEntry {
+  id         String       @id @default(uuid()) @db.Uuid
+  projectId  String       @db.Uuid
+  rfiId      String       @db.Uuid
+  kind       RfiEntryKind
+  content    String
+  /// Tên người trả lời của bên ngoài khi người trong công ty ghi nhận hộ.
+  authorName String?
+  createdById String?     @db.Uuid
+  createdAt  DateTime     @default(now())
+
+  rfi Rfi @relation(fields: [rfiId], references: [id], onDelete: Cascade)
+
+  @@index([rfiId])
+}
+
+enum SiteIssueKind {
+  CHAT_LUONG
+  AN_TOAN
+  MOI_TRUONG
+  KHAC
+}
+
+enum SiteIssueSeverity {
+  NHE
+  TRUNG_BINH
+  NGHIEM_TRONG
+}
+
+enum SiteIssueStatus {
+  MO
+  DA_SUA
+  DONG
+  HUY
+}
+
+model SiteIssue {
+  id              String            @id @default(uuid()) @db.Uuid
+  projectId       String            @db.Uuid
+  seq             Int
+  number          String
+  kind            SiteIssueKind
+  severity        SiteIssueSeverity
+  title           String
+  description     String?
+  location        String
+  wbsNodeId       String?           @db.Uuid
+  /// Người hoặc đơn vị chịu trách nhiệm sửa (tổ đội, thầu phụ): ghi tên.
+  responsibleName String
+  responsiblePartnerId String?      @db.Uuid
+  dueDate         DateTime          @db.Date
+  status          SiteIssueStatus   @default(MO)
+  fixNote         String?
+  fixedById       String?           @db.Uuid
+  fixedAt         DateTime?
+  /// Số lần bị trả lại vì sửa chưa đạt.
+  reopenCount     Int               @default(0)
+  lastRejectNote  String?
+  closeNote       String?
+  closedById      String?           @db.Uuid
+  closedAt        DateTime?
+  cancelReason    String?
+  createdById     String?           @db.Uuid
+  createdAt       DateTime          @default(now())
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+}

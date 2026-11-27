@@ -67,6 +67,28 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: ['NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI'],
     projectOf: async (s, id) => (await s.acceptanceRecord.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M10-1 (docs/46): tệp của đề trình và của từng vòng trình (hồ sơ trình, văn bản trả lời); tệp của phiếu hỏi đáp (bản vẽ,
+  // ảnh, văn bản trả lời); ảnh tồn tại hiện trường ("SiteIssue") và ảnh sau sửa ("SiteIssueFix", cùng mã tồn tại).
+  Submittal: {
+    permission: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI'],
+    projectOf: async (s, id) => (await s.submittal.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
+  SubmittalRound: {
+    permission: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI'],
+    projectOf: async (s, id) => (await s.submittalRound.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
+  Rfi: {
+    permission: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI'],
+    projectOf: async (s, id) => (await s.rfi.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
+  SiteIssue: {
+    permission: ['TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG'],
+    projectOf: async (s, id) => (await s.siteIssue.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
+  SiteIssueFix: {
+    permission: ['TON_TAI_SUA', 'TON_TAI_DONG'],
+    projectOf: async (s, id) => (await s.siteIssue.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   // M2: ảnh, tệp của nhật ký thi công.
   SiteDiary: {
     permission: 'NHAT_KY_LAP',
