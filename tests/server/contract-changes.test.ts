@@ -321,18 +321,18 @@ describe.skipIf(!hasDatabase)('M11-1: thay đổi hợp đồng (PostgreSQL)', (
 
   it('M11 mục 4.1, 5: hợp đồng giao thầu không có bước gửi — duyệt đủ cấp là chấp thuận; chỉ huy trưởng không thấy và không ghi được đơn giá giao thầu', async () => {
     await api(t.app, chief).post(`/hop-dong/${subContractId}/thay-doi`, { loai: 'PHAT_SINH', ...base, dong: [{ dongBoqKey: subLine, khoiLuong: '10' }] }).expect(403);
-    const change = await create(editor, subContractId, { tieuDe: 'Giao thêm bê tông cho thầu phụ', dong: [{ dongBoqKey: subLine, khoiLuong: '10' }, { dongBoqKey: subLine, khoiLuong: '2.5' }] });
-    expect(change).toMatchObject({ chieuHopDong: 'GIAO_THAU', giaTriDeNghi: '26250000' });
+    const change = await create(editor, subContractId, { tieuDe: 'Giao thêm bê tông cho thầu phụ', dong: [{ dongBoqKey: subLine, khoiLuong: '5' }, { dongBoqKey: subLine, khoiLuong: '2.5' }] }); // 15.750.000 < 5% của 420 triệu
+    expect(change).toMatchObject({ chieuHopDong: 'GIAO_THAU', giaTriDeNghi: '15750000' });
     const seen = (await api(t.app, chief).get(`/thay-doi/${change.id}`).expect(200)).body;
     expect(seen).toMatchObject({ giaTriDeNghi: null, giaTriChapThuan: null, daCheDonGia: true });
-    expect(seen.dong[0]).toMatchObject({ khoiLuong: '10.0000', unitPrice: null, amount: null, approvedUnitPrice: null, approvedAmount: null, daCheDonGia: true });
+    expect(seen.dong[0]).toMatchObject({ khoiLuong: '5.0000', unitPrice: null, amount: null, approvedUnitPrice: null, approvedAmount: null, daCheDonGia: true });
     const listed = ((await api(t.app, chief).get(`/du-an/${projectId}/thay-doi?hopDongId=${subContractId}`).expect(200)).body as { id: string; giaTriDeNghi: string | null }[]).find((c) => c.id === change.id);
     expect(listed).toMatchObject({ giaTriDeNghi: null, daCheDonGia: true });
     await post(editor, change.id, 'trinh-duyet');
     await post(editor, change.id, 'gui', undefined, 409);
     // Cấp cuối duyệt và ghi số được chấp thuận (một phần): chuyển thẳng CHAP_THUAN_MOT_PHAN, không qua DA_DUYET, DA_GUI.
-    const decided = await post(director, change.id, 'duyet', { dong: [{ id: change.dong[0].id, khoiLuong: '10', donGia: '2100000' }, { id: change.dong[1].id, khoiLuong: '0', donGia: '2100000' }] });
-    expect(decided).toMatchObject({ trangThai: 'CHAP_THUAN_MOT_PHAN', giaTriChapThuan: '21000000', soVanBanQuyetDinh: null });
+    const decided = await post(director, change.id, 'duyet', { dong: [{ id: change.dong[0].id, khoiLuong: '5', donGia: '2100000' }, { id: change.dong[1].id, khoiLuong: '0', donGia: '2100000' }] });
+    expect(decided).toMatchObject({ trangThai: 'CHAP_THUAN_MOT_PHAN', giaTriChapThuan: '10500000', soVanBanQuyetDinh: null });
     expect(decided.canhBao).not.toContain('Chưa đính kèm tệp văn bản quyết định của bên giao thầu.');
     const whole = await create(editor, subContractId, { dong: [{ dongBoqKey: subLine, khoiLuong: '1' }] });
     await post(editor, whole.id, 'trinh-duyet');
