@@ -57,6 +57,9 @@ export interface PeriodSummary {
   canCuPhatSinh: string | null;
   dieuChinhGia: string;
   canCuDieuChinhGia: string | null;
+  /** M11-4: `phatSinhDaDuyet`, `dieuChinhGia` là tổng (gồm phần theo thay đổi hợp đồng); đây là phần nhập tay. Bảng theo thay đổi: việc M11-6. */
+  phatSinhNhapTay?: string;
+  dieuChinhGiaNhapTay?: string;
   giaTriKy: string;
   congThueGtgt: boolean;
   thueSuatHopDongPhanVan: number | null;

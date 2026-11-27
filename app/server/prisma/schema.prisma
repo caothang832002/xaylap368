@@ -338,6 +338,8 @@ model Contract {
   paymentTermDays         Int?
   /// M11-3 (docs/47 mục 4.6; PL-30): số ngày phải thông báo với bên giao thầu kể từ ngày xảy ra sự việc, THEO HỢP ĐỒNG; null = chưa khai (không tính hạn).
   noticeDays              Int?
+  /// M11-4 (docs/47 mục 3, 4.5): cho thanh toán phát sinh đã chấp thuận TRƯỚC khi có phụ lục; null = theo mặc định của cấu hình `thayDoi`.
+  payBeforeAmendment      Boolean?
   parentContractId        String?           @db.Uuid
   roundingMode            RoundingMode      @default(HALF_UP)
   roundingUnit            BigInt            @default(1)
@@ -912,6 +914,8 @@ model PaymentPeriod {
   /// Điều chỉnh giá nhập tay (đồng, có thể âm); khác 0 thì phải ghi căn cứ.
   priceAdjustmentAmount BigInt  @default(0)
   priceAdjustmentBasis  String?
+  /// M11-4 (docs/47 mục 4.5): thay đổi loại điều chỉnh giá làm căn cứ cho số điều chỉnh giá nhập tay (bắt buộc khi số khác 0; dữ liệu cũ để trống).
+  priceAdjustmentChangeId String? @db.Uuid
   /// Có cộng thuế GTGT theo thuế suất của hợp đồng vào giá trị đề nghị không (mặc định không: đơn giá coi như đã gồm thuế).
   applyVat              Boolean @default(false)
   /// Sửa tay số thu hồi tạm ứng, giữ lại (thay số dự kiến của M1), bắt buộc có lý do.
@@ -950,6 +954,7 @@ model PaymentPeriod {
   adjustments PendingAdjustment[]
   lines       PaymentLine[]
   deductions  PaymentDeduction[]
+  variations  PaymentPeriodChange[]
 
   @@unique([contractId, periodNo])
 }
@@ -1020,13 +1025,42 @@ model PendingAdjustment {
   id         String    @id @default(uuid()) @db.Uuid
   projectId  String    @db.Uuid
   contractId String    @db.Uuid
-  versionId  String    @db.Uuid
+  /// Phụ lục gây ra việc cần điều chỉnh; trống khi nguyên nhân là thay đổi điều chỉnh giá (M11-4).
+  versionId  String?   @db.Uuid
   periodId   String    @db.Uuid
   reason     String
   createdAt  DateTime  @default(now())
   resolvedAt DateTime?
+  /// M11-4 (docs/47 mục 4.5; PL-26): đơn giá điều chỉnh được chấp thuận SAU khi kỳ `periodId` đã chụp số — không sửa kỳ cũ,
+  /// ghi số chênh tính sẵn (đồng, có thể âm) để người lập đưa vào kỳ sau (`includedPeriodId`).
+  changeId         String? @db.Uuid
+  priceLineId      String? @db.Uuid
+  amount           BigInt?
+  includedPeriodId String? @db.Uuid
 
   period PaymentPeriod @relation(fields: [periodId], references: [id])
+
+  @@index([contractId, resolvedAt])
+  @@index([includedPeriodId])
+}
+
+/// M11-4 (docs/47 mục 4.5; TC-PL-018): phát sinh ĐÃ CHẤP THUẬN chưa vào phụ lục được đưa vào một kỳ thanh toán (chỉ khi hợp đồng
+/// bật cờ thanh toán trước phụ lục). Tổng các kỳ không vượt giá trị chấp thuận. Khi phụ lục chứa thay đổi có hiệu lực, số này
+/// tính vào lũy kế kỳ trước của các dòng BOQ tương ứng để không thanh toán hai lần.
+model PaymentPeriodChange {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  periodId    String   @db.Uuid
+  contractId  String   @db.Uuid
+  changeId    String   @db.Uuid
+  amount      BigInt
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  period PaymentPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+
+  @@unique([periodId, changeId])
+  @@index([changeId])
 }
 
 /// Yêu cầu lập hóa đơn (chỗ giữ cho M5). Không bị chặn bởi quy định áp dụng của hợp đồng (mục 4.1, PL-13).
@@ -2879,9 +2913,10 @@ model ContractChange {
   cancelledById     String?              @db.Uuid
   cancelledAt       DateTime?
 
-  sources   ContractChangeSource[]
-  lines     ContractChangeLine[]
-  timeLines ContractChangeTimeLine[]
+  sources    ContractChangeSource[]
+  lines      ContractChangeLine[]
+  priceLines ContractChangePriceLine[]
+  timeLines  ContractChangeTimeLine[]
   approvals ContractChangeApproval[]
 
   @@unique([contractId, seq])
@@ -2935,6 +2970,45 @@ model ContractChangeLine {
 
   @@index([changeId])
   @@index([contractId, boqLineKey])
+}
+
+enum ContractChangePriceMode {
+  DON_GIA
+  SO_TIEN
+}
+
+/// M11-4 (docs/47 mục 3, 4.5; PL-26 — CHUA-DOI-CHIEU): dòng điều chỉnh giá của thay đổi loại DIEU_CHINH_GIA. Hai cách:
+/// DON_GIA — đơn giá điều chỉnh của một dòng BOQ, áp cho kỳ thanh toán có ngày cuối kỳ trong khoảng [fromDate, toDate];
+/// SO_TIEN — một số tiền điều chỉnh (có thể âm), đưa vào đúng MỘT kỳ thanh toán (paymentPeriodId).
+/// Không lưu công thức điều chỉnh giá (chờ văn bản gốc, Issue #35): người lập đính kèm bảng tính của mình.
+model ContractChangePriceLine {
+  id                String                  @id @default(uuid()) @db.Uuid
+  projectId         String                  @db.Uuid
+  changeId          String                  @db.Uuid
+  contractId        String                  @db.Uuid
+  mode              ContractChangePriceMode
+  partId            String?                 @db.Uuid
+  boqLineKey        String?                 @db.Uuid
+  description       String
+  fromDate          DateTime?               @db.Date
+  toDate            DateTime?               @db.Date
+  /// DON_GIA: đơn giá hợp đồng lúc lập (để đối chiếu), đơn giá điều chỉnh đề nghị và được chấp thuận.
+  baseUnitPrice     BigInt?
+  unitPrice         BigInt?
+  approvedUnitPrice BigInt?
+  /// SO_TIEN: số tiền đề nghị và được chấp thuận (đồng, có thể âm).
+  amount            BigInt?
+  approvedAmount    BigInt?
+  /// SO_TIEN: kỳ thanh toán nhận khoản này (mỗi dòng chỉ vào một kỳ chưa hủy).
+  paymentPeriodId   String?                 @db.Uuid
+  isSubcontract     Boolean
+  sortOrder         Int                     @default(0)
+
+  change ContractChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+
+  @@index([changeId])
+  @@index([contractId, boqLineKey])
+  @@index([paymentPeriodId])
 }
 
 /// Bước duyệt nội bộ. Chỉ thêm: không sửa, không xóa (có ràng buộc ở cơ sở dữ liệu).

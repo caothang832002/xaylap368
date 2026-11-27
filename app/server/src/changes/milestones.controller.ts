@@ -27,7 +27,12 @@ const MilestoneInput = z.object({
   thuTu: z.number().int().min(0).max(10_000).optional(),
 });
 const ActualInput = z.object({ ngay: zDate.nullable() });
-const ContractSettingInput = z.object({ soNgayThongBao: z.number().int().min(1).max(3650).nullable() });
+const ContractSettingInput = z.object({
+  /** Không gửi thì giữ nguyên. */
+  soNgayThongBao: z.number().int().min(1).max(3650).nullable().optional(),
+  /** M11-4 (docs/47 mục 3, 4.5): cho thanh toán phát sinh đã chấp thuận trước khi có phụ lục; null = theo mặc định của cấu hình `thayDoi`. */
+  thanhToanTruocPhuLuc: z.boolean().nullable().optional(),
+});
 
 @Controller()
 export class MilestonesController {
@@ -41,7 +46,7 @@ export class MilestonesController {
     const at = ngay ? parseInput(zDate, ngay) : today();
     // Hợp đồng được khai thời hạn sau khi lập: tạo sẵn mốc hoàn thành ở lần xem đầu (việc của hệ thống, không cần quyền riêng).
     await ensureDefaultMilestone(scoped, contract, null);
-    return { ngay: at, soNgayThongBao: contract.noticeDays, moc: await milestoneRows(scoped, { contractId: contract.id }, at) };
+    return { ngay: at, soNgayThongBao: contract.noticeDays, thanhToanTruocPhuLuc: contract.payBeforeAmendment, moc: await milestoneRows(scoped, { contractId: contract.id }, at) };
   }
 
   @Post('hop-dong/:contractId/moc')
@@ -90,22 +95,27 @@ export class MilestonesController {
 
   /**
    * Mục cấu hình thay đổi của TỪNG hợp đồng (docs/47 mục 3): số ngày phải thông báo kể từ ngày xảy ra sự việc. Đổi số ngày thì hạn
-   * thông báo của các thay đổi của hợp đồng được tính lại. Cờ "thanh toán trước phụ lục" theo hợp đồng: việc M11-4.
+   * thông báo của các thay đổi của hợp đồng được tính lại. M11-4: cờ "thanh toán phát sinh đã chấp thuận trước phụ lục" theo hợp đồng
+   * (null = theo mặc định của cấu hình `thayDoi`, mặc định tắt).
    */
   @Put('hop-dong/:contractId/cau-hinh-thay-doi')
   async putContractSetting(@CurrentUser() me: UserContext, @Param('contractId') contractId: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const contract = await getContractOr404(scoped, contractId);
     requirePermission(me, 'THAY_DOI_CAU_HINH', contract.projectId);
-    const { soNgayThongBao } = parseInput(ContractSettingInput, body);
+    const input = parseInput(ContractSettingInput, body);
+    const soNgayThongBao = input.soNgayThongBao === undefined ? contract.noticeDays : input.soNgayThongBao;
+    const thanhToanTruocPhuLuc = input.thanhToanTruocPhuLuc === undefined ? contract.payBeforeAmendment : input.thanhToanTruocPhuLuc;
     await scoped.$transaction(async (tx) => {
-      await tx.contract.update({ where: { id: contract.id }, data: { noticeDays: soNgayThongBao } });
-      for (const change of await tx.contractChange.findMany({ where: { contractId: contract.id }, select: { id: true, eventDate: true } })) {
-        await tx.contractChange.update({ where: { id: change.id }, data: { noticeDueDate: noticeDueDate(change.eventDate, soNgayThongBao) } });
+      await tx.contract.update({ where: { id: contract.id }, data: { noticeDays: soNgayThongBao, payBeforeAmendment: thanhToanTruocPhuLuc } });
+      if (soNgayThongBao !== contract.noticeDays) {
+        for (const change of await tx.contractChange.findMany({ where: { contractId: contract.id }, select: { id: true, eventDate: true } })) {
+          await tx.contractChange.update({ where: { id: change.id }, data: { noticeDueDate: noticeDueDate(change.eventDate, soNgayThongBao) } });
+        }
       }
-      await writeAudit(tx, { entityType: 'Contract', entityId: contract.id, action: 'SUA_CAU_HINH_THAY_DOI', projectId: contract.projectId, userId: me.userId, before: { soNgayThongBao: contract.noticeDays }, after: { soNgayThongBao } });
+      await writeAudit(tx, { entityType: 'Contract', entityId: contract.id, action: 'SUA_CAU_HINH_THAY_DOI', projectId: contract.projectId, userId: me.userId, before: { soNgayThongBao: contract.noticeDays, thanhToanTruocPhuLuc: contract.payBeforeAmendment }, after: { soNgayThongBao, thanhToanTruocPhuLuc } });
     });
-    return { hopDongId: contract.id, soNgayThongBao };
+    return { hopDongId: contract.id, soNgayThongBao, thanhToanTruocPhuLuc };
   }
 
   private async milestoneOr404(scoped: ScopedPrisma, id: string) {

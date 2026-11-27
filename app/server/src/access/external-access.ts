@@ -176,6 +176,9 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
     case 'ContractChangeLine':
     case 'ContractChangeApproval':
     case 'ContractChangeTimeLine':
+    // M11-4: dòng điều chỉnh giá, phát sinh đưa vào kỳ — kỳ thầu phụ được thấy (đã duyệt trở đi) dùng số ĐÃ CHỤP của kỳ, không cần đọc bảng này.
+    case 'ContractChangePriceLine':
+    case 'PaymentPeriodChange':
     case 'ContractMilestone':
       return { id: KHONG_KHOP };
     default:

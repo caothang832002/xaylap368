@@ -188,12 +188,14 @@ export const M11_RULE_CODES = {
 export interface ChangeRuleInput {
   kind: ChangeKind;
   lines: readonly Pick<VariationLineDraft, 'boqLineKey' | 'partPriceType' | 'priceBasis'>[];
+  /** PL-26 (M11-4): loại giá của phần hợp đồng mà từng dòng điều chỉnh giá thuộc về. */
+  priceLines?: readonly { partPriceType: string }[];
   sourceCount: number;
   /** PL-30 (M11-3): hạn thông báo theo hợp đồng (null = hợp đồng chưa khai, không xét), ngày đã thông báo, ngày kiểm tra. */
   notice?: { dueDate: Date | null; notifiedDate: Date | null; today: Date };
 }
 
-/** Kiểm tra khi trình duyệt và khi gửi. PL-26-LOAI-GIA (việc M11-4) chưa xét ở đây. */
+/** Kiểm tra khi trình duyệt và khi gửi. */
 export function checkChangeRules(rules: readonly LegalRuleRow[], ctx: RuleContext, input: ChangeRuleInput): RuleCheck[] {
   const checks: RuleCheck[] = [];
   if (input.kind === 'PHAT_SINH') {
@@ -205,6 +207,11 @@ export function checkChangeRules(rules: readonly LegalRuleRow[], ctx: RuleContex
     const lump = input.lines.filter((l) => l.partPriceType === 'TRON_GOI').length;
     const lumpRule = pickRule(rules, M11_RULE_CODES.lumpSum, ctx);
     checks.push(checkResult(M11_RULE_CODES.lumpSum, lumpRule, lump > 0, lump > 0 ? `Có ${lump} dòng thuộc phần trọn gói: kiểm tra điều khoản hợp đồng về phát sinh.` : 'Không có dòng phát sinh thuộc phần trọn gói.', { soDong: lump }));
+  }
+  // PL-26 (docs/47 mục 4.9): điều chỉnh giá cho phần KHÔNG theo đơn giá điều chỉnh → cảnh báo kiểm tra điều khoản hợp đồng. Không chặn.
+  if (input.kind === 'DIEU_CHINH_GIA') {
+    const other = (input.priceLines ?? []).filter((l) => l.partPriceType !== 'DON_GIA_DIEU_CHINH').length;
+    checks.push(checkResult(M11_RULE_CODES.priceType, pickRule(rules, M11_RULE_CODES.priceType, ctx), other > 0, other > 0 ? `Có ${other} dòng điều chỉnh giá cho phần không theo đơn giá điều chỉnh: kiểm tra điều khoản điều chỉnh giá của hợp đồng.` : 'Các dòng điều chỉnh giá thuộc phần theo đơn giá điều chỉnh.', { soDong: other }));
   }
   if (input.kind === 'GIA_HAN') {
     const rule = pickRule(rules, M11_RULE_CODES.extensionBasis, ctx);
@@ -268,3 +275,81 @@ export function noticeDueDate(eventDate: Date, noticeDays: number | null): Date 
 
 /** Trạng thái còn phải thông báo, còn nhắc hạn thông báo. */
 export const NOTICE_OPEN_STATUSES: readonly ChangeStatus[] = ['NHAP', 'CHO_DUYET', 'DA_DUYET', 'DA_GUI'];
+
+// ---------------------------------------------------------------------------
+// M11-4 (docs/47 mục 3, 4.5; PL-26 — CHUA-DOI-CHIEU): dòng điều chỉnh giá — hàm thuần.
+// Phần mềm KHÔNG có công thức điều chỉnh giá theo chỉ số (chờ văn bản gốc, Issue #35): chỉ ghi đơn giá điều chỉnh hoặc số tiền do
+// người lập đề nghị và bên giao thầu chấp thuận.
+// ---------------------------------------------------------------------------
+
+export const PRICE_LINE_MODES = ['DON_GIA', 'SO_TIEN'] as const;
+export type PriceLineMode = (typeof PRICE_LINE_MODES)[number];
+
+export interface PriceLineDraft {
+  mode: PriceLineMode;
+  boqLineKey: string | null;
+  description: string;
+  fromDate: Date | null;
+  toDate: Date | null;
+  /** DON_GIA: đơn giá điều chỉnh. */
+  unitPrice: Money | null;
+  /** SO_TIEN: số tiền điều chỉnh (có thể âm). */
+  amount: Money | null;
+}
+
+/** Hai khoảng ngày giao nhau (tính cả hai đầu). */
+export function dateRangesOverlap(a: { fromDate: Date; toDate: Date }, b: { fromDate: Date; toDate: Date }): boolean {
+  return dayOf(a.fromDate) <= dayOf(b.toDate) && dayOf(b.fromDate) <= dayOf(a.toDate);
+}
+
+/**
+ * Kiểm tra dòng điều chỉnh giá (docs/47 mục 3).
+ * - Cách ĐƠN GIÁ: phải trỏ dòng BOQ của phiên bản hiện hành, có khoảng ngày áp dụng (từ ≤ đến), đơn giá điều chỉnh không âm và khác
+ *   đơn giá hợp đồng; trong một thay đổi, một dòng BOQ không có hai khoảng ngày giao nhau.
+ * - Cách SỐ TIỀN: số tiền khác 0, có diễn giải.
+ */
+export function validatePriceLines(lines: readonly PriceLineDraft[], current: ReadonlyMap<string, CurrentBoqLine>): string[] {
+  const problems: string[] = [];
+  lines.forEach((line, i) => {
+    const label = `Dòng ${i + 1}${line.description ? ` ("${line.description}")` : ''}`;
+    if (line.mode === 'SO_TIEN') {
+      if (line.amount === null || line.amount === 0n) problems.push(`${label}: số tiền điều chỉnh phải khác 0.`);
+      if (!line.description) problems.push(`${label}: phải ghi diễn giải cho khoản điều chỉnh.`);
+      return;
+    }
+    const boq = line.boqLineKey ? current.get(line.boqLineKey) : undefined;
+    if (!boq) {
+      problems.push(`${label}: đơn giá điều chỉnh phải chọn một dòng BOQ của phiên bản hợp đồng hiện hành.`);
+      return;
+    }
+    if (!line.fromDate || !line.toDate) problems.push(`${label}: phải ghi khoảng ngày áp dụng (từ ngày, đến ngày).`);
+    else if (line.fromDate > line.toDate) problems.push(`${label}: ngày bắt đầu áp dụng không được sau ngày kết thúc.`);
+    if (line.unitPrice === null) problems.push(`${label}: phải ghi đơn giá điều chỉnh (phần mềm không tự tính đơn giá).`);
+    else if (line.unitPrice < 0n) problems.push(`${label}: đơn giá điều chỉnh không được âm.`);
+    else if (line.unitPrice === boq.unitPrice) problems.push(`${label}: đơn giá điều chỉnh đang bằng đơn giá hợp đồng.`);
+    const range = line.fromDate && line.toDate && line.fromDate <= line.toDate ? { fromDate: line.fromDate, toDate: line.toDate } : null;
+    const clash = range && lines.slice(0, i).some((o) => o.mode === 'DON_GIA' && o.boqLineKey === line.boqLineKey && o.fromDate && o.toDate && dateRangesOverlap({ fromDate: o.fromDate, toDate: o.toDate }, range));
+    if (clash) problems.push(`${label}: một dòng BOQ không được có hai đơn giá điều chỉnh với khoảng ngày giao nhau.`);
+  });
+  return problems;
+}
+
+/** Giá trị đề nghị của thay đổi điều chỉnh giá = tổng các dòng cách SỐ TIỀN (dòng cách đơn giá chưa biết số tiền: tùy khối lượng các kỳ). */
+export function priceLinesAmount(lines: readonly Pick<PriceLineDraft, 'mode' | 'amount'>[]): Money {
+  return sumMoney(lines.filter((l) => l.mode === 'SO_TIEN').map((l) => l.amount ?? 0n));
+}
+
+/**
+ * Giá trị ƯỚC TÍNH để xét hạn mức duyệt nội bộ của thay đổi điều chỉnh giá (quyết định của phiên tự động, chờ 368 xác nhận):
+ * |chênh đơn giá| × TOÀN BỘ khối lượng hợp đồng hiện hành của dòng (làm tròn theo dòng) + |số tiền| của các dòng cách số tiền.
+ * Ước tính theo hướng thận trọng (lớn nhất có thể) để thay đổi lớn không lọt cấp duyệt; KHÔNG dùng làm giá trị thanh toán.
+ */
+export function priceChangeEstimate(lines: readonly PriceLineDraft[], current: ReadonlyMap<string, CurrentBoqLine>, rule: RoundingRule): Money {
+  return sumMoney(
+    lines.map((line) => {
+      if (line.mode === 'SO_TIEN') return abs(line.amount ?? 0n);
+      const boq = line.boqLineKey ? current.get(line.boqLineKey) : undefined;
+      return boq && line.unitPrice !== null ? abs(lineAmount(boq.quantity, line.unitPrice - boq.unitPrice, rule)) : 0n;
+    }),
+  );
+}

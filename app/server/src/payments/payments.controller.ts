@@ -19,6 +19,7 @@ import { formatQuantity, parseQuantity, roundingRuleOf, sumMoney } from '../mone
 import { LegalRulesService } from '../legal/legal-rules.service.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { basisOf, computeLines, defaultInputs, payableLimit, pendingVariationQuantity, previousTotals, type BoqForPayment, type ComputedLine, type LineInput, type PriorLine } from './payment-calc.js';
+import { paidBeforeAmendmentPriors, releasePeriodChanges } from './payment-changes.js';
 import { loadSummaries, summaryView } from './payment-summary-queries.js';
 import { syncSuppliedDeductions } from './supplied-deductions.js';
 
@@ -66,6 +67,8 @@ export async function periodBasis(scoped: ScopedPrisma, contract: Contract, peri
   const boq = rows.map((r): BoqForPayment & { row: (typeof rows)[number] } => ({ lineKey: r.lineKey, priceType: r.part.priceType, description: r.description, quantity: scaled(r.quantity), unitPrice: r.unitPrice, lineValue: r.amount, row: r }));
   const priorRows = await scoped.paymentLine.findMany({ where: { contractId: contract.id, period: { periodNo: { lt: periodNo }, status: { not: 'HUY' } } }, select: { boqLineKey: true, quantity: true, percentBp: true, amount: true, period: { select: { periodNo: true } } } });
   const prior: PriorLine[] = priorRows.map((p) => ({ lineKey: p.boqLineKey, periodNo: p.period.periodNo, quantity: scaled(p.quantity), percentBp: p.percentBp, amount: p.amount }));
+  // M11-4 (docs/47 mục 4.5, kiểm thử 5): phát sinh đã trả trước phụ lục, nay phụ lục đã hiệu lực → tính vào lũy kế kỳ trước của dòng BOQ.
+  prior.push(...(await paidBeforeAmendmentPriors(scoped, contract.id, periodNo, toDate)));
   const accepted = sumByLine(await recordQuantities(scoped, contract.id, toDate, countsAsAccepted));
   return { version, boq, previous: previousTotals(prior), accepted };
 }
@@ -231,6 +234,7 @@ export class PaymentsController {
     const scoped = this.prisma.forUser(me);
     const before = await this.editable(scoped, me, id);
     return scoped.$transaction(async (tx) => {
+      await releasePeriodChanges(tx, id);
       await tx.paymentPeriod.delete({ where: { id } });
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'XOA_NHAP', projectId: before.projectId, userId: me.userId, before: { ky: before.periodNo, soDong: before.lines.length } });
       return { daXoa: true };
