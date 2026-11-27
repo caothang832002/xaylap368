@@ -27,6 +27,8 @@ const MaterialInput = z.object({
   nhom: z.string().trim().max(100).nullable().optional(),
   donViQuyDoi: z.string().trim().max(30).nullable().optional(),
   heSoQuyDoi: zFactor.nullable().optional(),
+  // M6-2, PL-06: vật tư thuộc diện phải có chứng nhận hợp quy (người có quyền danh mục đánh dấu).
+  thuocDienHopQuy: z.boolean().optional(),
 });
 const MaterialUpdate = MaterialInput.omit({ ma: true }).partial().extend({ dangDung: z.boolean().optional() });
 
@@ -76,7 +78,7 @@ export class WarehousesController {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const created = await tx.material.create({
-          data: { code: input.ma, name: input.ten, unit: input.donVi, group: input.nhom || null, altUnit: input.donViQuyDoi || null, altFactor: input.heSoQuyDoi ? formatQuantity(parseQuantity(input.heSoQuyDoi)!) : null, createdById: me.userId },
+          data: { code: input.ma, name: input.ten, unit: input.donVi, group: input.nhom || null, altUnit: input.donViQuyDoi || null, altFactor: input.heSoQuyDoi ? formatQuantity(parseQuantity(input.heSoQuyDoi)!) : null, conformityRequired: input.thuocDienHopQuy ?? false, createdById: me.userId },
         });
         await writeAudit(tx, { entityType: 'Material', entityId: created.id, action: 'TAO', projectId: null, userId: me.userId, after: created });
         return materialView(created);
@@ -103,7 +105,7 @@ export class WarehousesController {
     return this.prisma.$transaction(async (tx) => {
       const after = await tx.material.update({
         where: { id },
-        data: { name: input.ten, unit: input.donVi, group: input.nhom === undefined ? undefined : input.nhom || null, altUnit, altFactor, active: input.dangDung },
+        data: { name: input.ten, unit: input.donVi, group: input.nhom === undefined ? undefined : input.nhom || null, altUnit, altFactor, active: input.dangDung, conformityRequired: input.thuocDienHopQuy },
       });
       await writeAudit(tx, { entityType: 'Material', entityId: id, action: 'SUA', projectId: null, userId: me.userId, before, after });
       return materialView(after);

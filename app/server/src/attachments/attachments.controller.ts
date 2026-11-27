@@ -94,6 +94,21 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'HO_SO_HOAN_THANH_SUA',
     projectOf: async (s, id) => (await s.completionItem.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M6-2 (docs/46; PL-06): chứng từ của một lô vật liệu, mỗi loại một đối tượng đính kèm (cùng mã hồ sơ lô).
+  ...Object.fromEntries(
+    ['MaterialDocOrigin', 'MaterialDocQuality', 'MaterialDocTest', 'MaterialDocConformity'].map((entityType) => [
+      entityType,
+      {
+        permission: 'HO_SO_VAT_LIEU_SUA' as Permission,
+        projectOf: async (s: ScopedPrisma, id: string) => (await s.materialDossier.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+      },
+    ]),
+  ),
+  // M6-2 (PL-07): tệp của một phiên bản bản vẽ. Chỉ đính kèm được khi phiên bản còn nháp — bản đã duyệt giữ nguyên.
+  DrawingRevision: {
+    permission: 'BAN_VE_SUA',
+    projectOf: async (s, id) => (await s.drawingRevision.findFirst({ where: { id, status: 'NHAP' }, select: { projectId: true } }))?.projectId ?? null,
+  },
   // M2: ảnh, tệp của nhật ký thi công.
   SiteDiary: {
     permission: 'NHAT_KY_LAP',

@@ -1719,6 +1719,8 @@ model Material {
   altUnit     String?
   altFactor   Decimal? @db.Decimal(20, 4)
   active      Boolean  @default(true)
+  /// M6-2, PL-06: vật tư được đánh dấu thuộc diện phải có chứng nhận hợp quy (người có quyền danh mục đánh dấu; phần mềm không tự suy).
+  conformityRequired Boolean @default(false)
   createdById String?  @db.Uuid
   createdAt   DateTime @default(now())
 
@@ -2384,4 +2386,95 @@ model CompletionItem {
 
   @@unique([projectId, code])
   @@index([projectId, parentId])
+}
+
+// ---------------------------------------------------------------- M6-2: hồ sơ vật liệu (PL-06), bản vẽ (PL-07)
+
+enum MaterialTestResult {
+  DAT
+  KHONG_DAT
+}
+
+/// M6-2, PL-06: hồ sơ của một lô vật liệu đưa vào công trình. Chứng từ (xuất xứ, chất lượng, kết quả thí nghiệm, hợp quy)
+/// là tệp đính kèm theo từng loại; liên kết phiếu nhập kho M9 và biên bản nghiệm thu M3.
+model MaterialDossier {
+  id                  String              @id @default(uuid()) @db.Uuid
+  projectId           String              @db.Uuid
+  seq                 Int
+  number              String
+  materialId          String              @db.Uuid
+  lotNumber           String
+  supplierId          String?             @db.Uuid
+  supplierName        String?
+  manufacturer        String?
+  quantity            Decimal?            @db.Decimal(20, 4)
+  receivedDate        DateTime?           @db.Date
+  stockVoucherId      String?             @db.Uuid
+  acceptanceRecordIds String[]            @db.Uuid
+  wbsNodeId           String?             @db.Uuid
+  testResult          MaterialTestResult?
+  testNote            String?
+  note                String?
+  cancelledAt         DateTime?
+  cancelReason        String?
+  createdById         String?             @db.Uuid
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@unique([projectId, seq])
+  @@index([projectId, materialId])
+}
+
+enum DrawingKind {
+  THIET_KE
+  DIEU_CHINH
+  HOAN_CONG
+}
+
+enum DrawingRevisionStatus {
+  NHAP
+  DA_DUYET
+  HUY
+}
+
+/// M6-2, PL-07: một bản vẽ (theo số hiệu) của dự án; nội dung nằm ở các phiên bản.
+model Drawing {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  number      String
+  title       String
+  discipline  String?
+  wbsNodeId   String?  @db.Uuid
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  revisions DrawingRevision[]
+
+  @@unique([projectId, number])
+}
+
+/// M6-2, PL-07: phiên bản của bản vẽ — thiết kế, điều chỉnh, hoàn công. Bản đã duyệt không sửa; bản cũ giữ nguyên.
+model DrawingRevision {
+  id           String                @id @default(uuid()) @db.Uuid
+  projectId    String                @db.Uuid
+  drawingId    String                @db.Uuid
+  seq          Int
+  label        String
+  kind         DrawingKind
+  status       DrawingRevisionStatus @default(NHAP)
+  changeNote   String?
+  /// Người duyệt (ghi tên người, đơn vị duyệt theo văn bản) và số, ký hiệu văn bản duyệt.
+  approverName String?
+  approvalRef  String?
+  approvedDate DateTime?             @db.Date
+  recordedById String?               @db.Uuid
+  recordedAt   DateTime?
+  cancelReason String?
+  createdById  String?               @db.Uuid
+  createdAt    DateTime              @default(now())
+
+  drawing Drawing @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+
+  @@unique([drawingId, seq])
+  @@index([projectId, status])
 }
