@@ -693,12 +693,43 @@ const loggedInExternal = (hash) => async (page) => {
     if (url.pathname === '/api/du-an/p1/ton-tai') return json(ngoaiIssues);
     if (url.pathname === '/api/hop-dong/tp1') return json(ngoaiContract);
     if (url.pathname === '/api/hop-dong/tp1/boq') return json(ngoaiBoq);
+    // M8-8: tệp của chính hợp đồng này (mở cho thầu phụ từ M8-4).
+    if (url.pathname === '/api/tep' && url.searchParams.get('doiTuong') === 'Contract') return json([{ id: 'tep-hd', fileName: 'hop-dong-thau-phu-gia-lap.pdf', createdAt: '2026-08-16T02:00:00.000Z' }]);
     if (url.pathname === '/api/hop-dong/tp1/thau-phu/thanh-toan') return json(ngoaiPeriods);
     if (url.pathname === '/api/thau-phu/thanh-toan/k2') return json(ngoaiPeriod);
     if (url.pathname === '/api/hop-dong/tp1/thau-phu/cap-ho') return json(ngoaiSupplied);
     return json({ message: 'Tài khoản ngoài không được dùng chức năng này.' }, 403);
   });
   await loggedIn(hash)(page);
+};
+
+// ---- M8-8: tài khoản ngoài của bên giám sát (tư vấn giám sát giả lập) trên các trang nhật ký, nghiệm thu, đề trình. Chỉ các đường
+// dẫn máy chủ đã mở cho họ có dữ liệu; còn lại trả 403 như máy chủ thật (hợp đồng: dự án giả lập chưa bật cờ cho tư vấn giám sát).
+const giamSatMe = { id: 'n1', tenDangNhap: 'tvgs.gl', hoTen: 'Tư vấn giám sát giả lập', taiKhoanNgoai: true, vaiTro: [{ vaiTro: 'TU_VAN_GIAM_SAT', duAnId: 'p1', quyen: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI', 'NGHIEM_THU_KY'] }], quyenCapRieng: [] };
+const loggedInSupervisor = (hash) => async (page) => {
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url());
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (url.pathname === '/api/suc-khoe') return json({ trangThai: 'ok', coSoDuLieu: 'ok', thoiDiem: '' });
+    if (url.pathname === '/api/toi') return json(giamSatMe);
+    if (url.pathname === '/api/du-an') return json([projects[0]]);
+    if (url.pathname === '/api/du-an/p1/hang-muc') return json(wbs);
+    if (url.pathname === '/api/du-an/p1/nhat-ky') return json(diaryRows.filter((r) => r.status !== 'NHAP'));
+    if (url.pathname === '/api/nhat-ky/d1') return json({ ...diary, thieuTruongBatBuoc: [], aiChoDuyet: 0, conThieuXacNhan: ['TU_VAN_GIAM_SAT'] });
+    if (url.pathname === '/api/tep') return json(fwFiles[url.searchParams.get('doiTuong')] ?? []);
+    if (url.pathname === '/api/du-an/p1/nghiem-thu/bien-ban') return json(acceptanceRows.filter((r) => r.status !== 'NHAP'));
+    if (url.pathname === '/api/nghiem-thu/bien-ban/r1') return json({ ...acceptanceRecord, status: 'CHO_KY', conThieuChuKy: ['TU_VAN_GIAM_SAT'] });
+    if (url.pathname === '/api/du-an/p1/de-trinh') return json(fwSubmittals);
+    if (url.pathname === '/api/de-trinh/dt1') return json(fwSubmittal);
+    if (url.pathname === '/api/du-an/p1/hoi-dap') return json(fwRfis);
+    if (url.pathname === '/api/hoi-dap/h1') return json(fwRfi);
+    if (url.pathname === '/api/du-an/p1/ton-tai') return json(fwIssues);
+    if (url.pathname === '/api/ton-tai/t1') return json(fwIssue);
+    if (url.pathname.startsWith('/api/hop-dong/') || url.pathname === '/api/du-an/p1/hop-dong') return json({ message: 'Dự án chưa mở phần hợp đồng cho tư vấn giám sát.' }, 403);
+    return json({ message: 'Tài khoản ngoài không được dùng chức năng này.' }, 403);
+  });
+  await page.addInitScript(() => localStorage.setItem('xaylap368.token', 'gia-lap'));
+  await page.goto(`${BASE}/#/${hash}`);
 };
 
 (async () => {
@@ -975,6 +1006,21 @@ const loggedInExternal = (hash) => async (page) => {
     }),
     await shoot(browser, 'ngoai-cap-ho-may-tinh', desktop, loggedInExternal('hop-dong/tp1/cap-ho')),
     await shoot(browser, 'ngoai-cap-ho-dien-thoai', phone, loggedInExternal('hop-dong/tp1/cap-ho')),
+    // M8-8: bên giám sát (tư vấn giám sát giả lập) — nhật ký, nghiệm thu, đề trình; lối sang trang tài khoản trên điện thoại.
+    await shoot(browser, 'ngoai-giam-sat-nhat-ky-may-tinh', desktop, loggedInSupervisor('du-an/p1/nhat-ky')),
+    await shoot(browser, 'ngoai-giam-sat-nhat-ky-dien-thoai', phone, loggedInSupervisor('du-an/p1/nhat-ky')),
+    await shoot(browser, 'ngoai-giam-sat-nhat-ky-chi-tiet-may-tinh', desktop, loggedInSupervisor('nhat-ky/d1')),
+    await shoot(browser, 'ngoai-giam-sat-nhat-ky-chi-tiet-dien-thoai', phone, loggedInSupervisor('nhat-ky/d1')),
+    await shoot(browser, 'ngoai-giam-sat-nghiem-thu-may-tinh', desktop, loggedInSupervisor('du-an/p1/nghiem-thu')),
+    await shoot(browser, 'ngoai-giam-sat-nghiem-thu-dien-thoai', phone, loggedInSupervisor('du-an/p1/nghiem-thu')),
+    await shoot(browser, 'ngoai-giam-sat-ky-nghiem-thu-may-tinh', desktop, loggedInSupervisor('nghiem-thu/r1')),
+    await shoot(browser, 'ngoai-giam-sat-ky-nghiem-thu-dien-thoai', phone, loggedInSupervisor('nghiem-thu/r1')),
+    await shoot(browser, 'ngoai-giam-sat-de-trinh-may-tinh', desktop, loggedInSupervisor('du-an/p1/hien-truong/de-trinh/dt1')),
+    await shoot(browser, 'ngoai-giam-sat-de-trinh-dien-thoai', phone, loggedInSupervisor('du-an/p1/hien-truong/de-trinh/dt1')),
+    await shoot(browser, 'ngoai-menu-tai-khoan-dien-thoai', phone, async (page) => {
+      await loggedInSupervisor('du-an/p1/nhat-ky')(page);
+      await page.getByRole('button', { name: 'Thêm' }).click();
+    }),
     await shoot(browser, 'tai-khoan-may-tinh', desktop, loggedIn('tai-khoan')),
     await shoot(browser, 'tai-khoan-dien-thoai', phone, loggedIn('tai-khoan')),
   ];
