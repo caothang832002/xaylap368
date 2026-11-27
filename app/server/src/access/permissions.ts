@@ -59,6 +59,10 @@ export const PERMISSIONS = [
   'HO_SO_VAT_LIEU_SUA', // M6-2 (docs/46; PL-06): lập, sửa, hủy hồ sơ lô vật liệu; đính kèm chứng từ xuất xứ, chất lượng, thí nghiệm, hợp quy
   'BAN_VE_SUA', // M6-2 (docs/46; PL-07): lập bản vẽ, thêm phiên bản (thiết kế, điều chỉnh, hoàn công), đính kèm tệp bản vẽ
   'BAN_VE_DUYET', // M6-2, PL-07: ghi nhận duyệt một phiên bản bản vẽ theo văn bản duyệt (người lập bản điều chỉnh, hoàn công không tự ghi nhận)
+  'BAO_HIEM_SUA', // M7-1 (docs/46; PL-12): lập, sửa, gia hạn, kết thúc, hủy hợp đồng bảo hiểm của dự án
+  'THIET_BI_SUA', // M7-1 (docs/46; PL-11): lập, sửa thiết bị của công trường; ghi kết quả kiểm định; ngừng dùng
+  'BAO_HANH_SUA', // M7-1 (docs/46; PL-19): lập, sửa đợt bảo hành; ghi và đóng yêu cầu sửa chữa bảo hành
+  'BAO_HANH_XAC_NHAN', // M7-1, PL-19: ghi nhận xác nhận hoàn thành bảo hành theo văn bản (người lập không tự ghi nhận)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -74,16 +78,19 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'XEM_DON_GIA_GIAO_THAU',
     'THANH_TOAN_LAP', // M4 (docs/43 mục 4): phòng hợp đồng lập kỳ thanh toán. Vai trò "kỹ thuật thanh toán" riêng chưa có.
     'KHO_DINH_MUC_SUA', // M9-2: định mức lấy từ dự toán của hợp đồng
+    // M7-1 (docs/46): phòng hợp đồng theo dõi bảo hiểm và bảo hành theo hợp đồng. Mặc định do phiên tự động đặt, chờ 368 chốt.
+    'BAO_HIEM_SUA',
+    'BAO_HANH_SUA',
   ],
   // M9 (docs/45 mục 4): thủ kho nhập, xuất, kiểm kê kho mình (kho của dự án được giao); không thấy giá mua.
   THU_KHO: ['DU_AN_XEM', 'KHO_XEM', 'KHO_NHAP_XUAT'],
   // M9 (docs/45 mục 4): phòng vật tư quản lý danh mục, kho, giá; duyệt kiểm kê, điều chỉnh. Đơn mua: việc M9-3.
-  PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET', 'KHO_DINH_MUC_SUA', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'HO_SO_VAT_LIEU_SUA'],
+  PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET', 'KHO_DINH_MUC_SUA', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'HO_SO_VAT_LIEU_SUA', 'THIET_BI_SUA'],
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
   // M9-4 (docs/45 mục 4): kế toán nhập hóa đơn nhà cung cấp, ghi chi; duyệt trả là quyền của kế toán trưởng (mặc định, chờ 368 chốt).
-  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA'],
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA'],
+  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'BAO_HIEM_SUA'],
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA'],
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',
@@ -111,13 +118,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'TON_TAI_DONG',
     'HO_SO_HOAN_THANH_SUA', // M6-1 (docs/46): mặc định do phiên tự động đặt, chờ 368 chốt
     'BAN_VE_DUYET', // M6-2 (PL-07): giám đốc dự án ghi nhận duyệt bản vẽ theo văn bản duyệt (mặc định, chờ 368 chốt)
+    'BAO_HANH_XAC_NHAN', // M7-1 (PL-19): giám đốc dự án ghi nhận xác nhận hoàn thành bảo hành (mặc định, chờ 368 chốt)
   ],
   BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
   // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.
   // M10-1 (docs/46): chỉ huy trưởng lập và ghi nhận trả lời đề trình, hỏi đáp; mở, báo sửa, đóng tồn tại (mặc định, chờ 368 chốt).
-  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET'],
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'THIET_BI_SUA', 'BAO_HANH_SUA'],
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA'],
   // M2 (docs/41 mục 4): kỹ thuật hiện trường lập, sửa nháp nhật ký của mình; không thấy đơn giá giao thầu.
   // M3 (docs/42 mục 4): kỹ thuật lập yêu cầu và biên bản nghiệm thu. Vai trò QA/QC riêng chưa có, bổ sung khi 368 cần.
@@ -125,7 +133,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M6-1 (docs/46; PL-05): kỹ thuật hiện trường, chỉ huy trưởng, giám đốc dự án lập và cập nhật danh mục hồ sơ hoàn thành (mặc định, chờ 368 chốt).
   // M6-2 (PL-06, PL-07): kỹ thuật hiện trường, chỉ huy trưởng lập hồ sơ vật liệu và bản vẽ (phòng vật tư cũng lập hồ sơ vật liệu);
   // ghi nhận duyệt bản vẽ: chỉ huy trưởng, giám đốc dự án — kỹ thuật hiện trường KHÔNG có (mặc định, chờ 368 chốt).
-  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA'],
+  // M7-1 (PL-11): kỹ thuật hiện trường, chỉ huy trưởng, phòng vật tư lập thiết bị và ghi kiểm định (mặc định, chờ 368 chốt).
+  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'THIET_BI_SUA'],
 };
 
 /** Vai trò được thấy toàn bộ dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh) — mục 5. */

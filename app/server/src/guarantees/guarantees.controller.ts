@@ -12,6 +12,8 @@ import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
+import { enforceWarrantyGate, warrantyReleaseCheck } from '../deadlines/deadlines-queries.js';
+import { LegalRulesService } from '../legal/legal-rules.service.js';
 import { GuaranteeType } from '../generated/prisma/enums.js';
 import { sumMoney } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
@@ -34,14 +36,22 @@ const GuaranteeInput = z.object({
 const AmendInput = z
   .object({ ngay: zDate, ngayHetHanMoi: zDate.nullable().optional(), giaTriMoi: zPositive.nullable().optional(), vanBan: z.string().min(1) })
   .refine((v) => v.ngayHetHanMoi || v.giaTriMoi, 'Cần ngày hết hạn mới hoặc giá trị mới.');
-const RevokeInput = z.object({ ngay: zDate, vanBan: z.string().min(1, 'Cần văn bản thu hồi (giải tỏa) bảo lãnh.') });
+const RevokeInput = z.object({
+  ngay: zDate,
+  vanBan: z.string().min(1, 'Cần văn bản thu hồi (giải tỏa) bảo lãnh.'),
+  /** M7-1, PL-19: lý do vẫn giải tỏa bảo lãnh bảo hành khi hợp đồng có đợt bảo hành chưa được xác nhận hoàn thành (chỉ cần khi vướng). */
+  lyDoChuaXacNhanBaoHanh: z.string().max(1000).nullable().optional(),
+});
 const CreditLineInput = z.object({ hanMuc: zMoney.refine((v) => v >= 0n, 'Hạn mức không được âm.'), ghiChu: z.string().nullable().optional() });
 
 type GuaranteeRow = Awaited<ReturnType<ScopedPrisma['guarantee']['findMany']>>[number];
 
 @Controller()
 export class GuaranteesController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rules: LegalRulesService,
+  ) {}
 
   /** Sổ bảo lãnh: lọc theo hạn (hết hạn trước ngày), ngân hàng, loại, dự án. */
   @Get('bao-lanh')
@@ -153,10 +163,15 @@ export class GuaranteesController {
     requirePermission(me, 'BAO_LANH_SUA', before.projectId);
     if (before.status === 'DA_THU_HOI') throw new ConflictException('Bảo lãnh đã được thu hồi.');
     const input = parseInput(RevokeInput, body);
+    // M7-1, PL-19 (TC-PL-013): bảo lãnh bảo hành của hợp đồng có đợt bảo hành chưa được xác nhận hoàn thành (kể cả đã hết hạn)
+    // thì không mặc nhiên cho giải tỏa.
+    const check = before.type === 'BAO_HANH' && before.contractId ? await warrantyReleaseCheck(scoped, this.rules, before.contractId, today()) : null;
+    const reason = enforceWarrantyGate(check, input.lyDoChuaXacNhanBaoHanh, 'giải tỏa bảo lãnh bảo hành');
     return scoped.$transaction(async (tx) => {
       const after = await tx.guarantee.update({ where: { id }, data: { status: 'DA_THU_HOI', revokedAt: input.ngay, revokeDocument: input.vanBan } });
-      await writeAudit(tx, { entityType: 'Guarantee', entityId: id, action: 'THU_HOI', projectId: before.projectId, userId: me.userId, before, after });
-      return after;
+      if (check) await this.rules.record(tx as unknown as ScopedPrisma, { projectId: before.projectId, entityType: 'Guarantee', entityId: id }, [check], me.userId);
+      await writeAudit(tx, { entityType: 'Guarantee', entityId: id, action: 'THU_HOI', projectId: before.projectId, userId: me.userId, before, after: { ...after, lyDoChuaXacNhanBaoHanh: reason } });
+      return { ...after, kiemTraPhapLy: check ? [check] : [], canhBao: check && check.outcome !== 'DAT' ? [check.message] : [] };
     });
   }
 

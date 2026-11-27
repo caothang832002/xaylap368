@@ -111,4 +111,15 @@ export const INITIAL_RULES: InitialRule[] = [
     params: { soNgayToiDaSauNghiemThu: 0 },
     note: `${NOTE} Số ngày 0 (lập ngay trong ngày nghiệm thu) và ngày hiệu lực là cách hiểu tạm, CHUA-DOI-CHIEU: cần kế toán, pháp chế 368 xác nhận (Issue #32).`,
   },
+  {
+    // M7-1 (docs/46 mục M7; TC-PL-013): hết thời hạn bảo hành không tự coi là hoàn thành bảo hành.
+    code: 'PL-19-XAC-NHAN-BAO-HANH',
+    description: 'Hoàn trả tiền giữ lại bảo hành, giải tỏa bảo lãnh bảo hành cần có xác nhận hoàn thành bảo hành; không tự hoàn trả chỉ vì hết thời hạn bảo hành.',
+    basisDocument: 'NĐ 207/2026; NĐ 210/2026',
+    basisArticle: 'Điều 32–33 NĐ 207/2026; Điều 20 NĐ 210/2026',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    params: {},
+    note: `${NOTE} Ngày hiệu lực là mốc tạm, CHUA-DOI-CHIEU.`,
+  },
 ];

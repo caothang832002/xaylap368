@@ -1431,6 +1431,10 @@ model AcceptanceRecord {
   /// Tồn tại cần sửa và hạn sửa.
   defects            String?
   defectsDueDate     DateTime?             @db.Date
+  /// M7-1: ghi nhận tồn tại của biên bản "đạt có điều kiện" đã sửa xong (để bảng nhắc hạn thôi nhắc).
+  defectsFixedAt     DateTime?
+  defectsFixedById   String?               @db.Uuid
+  defectsFixNote     String?
   status             AcceptanceStatus      @default(NHAP)
   authorId           String                @db.Uuid
   createdAt          DateTime              @default(now())
@@ -2476,5 +2480,160 @@ model DrawingRevision {
   drawing Drawing @relation(fields: [drawingId], references: [id], onDelete: Cascade)
 
   @@unique([drawingId, seq])
+  @@index([projectId, status])
+}
+
+// ---------------------------------------------------------------- M7: bảo hiểm, kiểm định thiết bị, bảo hành (docs/46 mục M7)
+
+/// PL-12: bên có nghĩa vụ mua bảo hiểm (ghi rõ cho từng hợp đồng bảo hiểm).
+enum InsuranceObligor {
+  CHU_DAU_TU
+  NHA_THAU
+  NHA_THAU_PHU
+  TU_VAN
+  KHAC
+}
+
+enum InsuranceStatus {
+  HIEU_LUC
+  DA_KET_THUC
+  HUY
+}
+
+/// PL-12 (CHUA-DOI-CHIEU): hợp đồng bảo hiểm của dự án — loại, bên có nghĩa vụ mua, số hợp đồng, hiệu lực.
+model InsurancePolicy {
+  id            String           @id @default(uuid()) @db.Uuid
+  projectId     String           @db.Uuid
+  contractId    String?          @db.Uuid
+  /// Mã và tên loại bảo hiểm lấy từ danh mục cấu hình tại lúc lập (đổi danh mục không làm đổi bản ghi cũ).
+  kindCode      String
+  kindName      String
+  obligor       InsuranceObligor
+  obligorName   String
+  insurerName   String
+  policyNumber  String
+  /// Số tiền bảo hiểm (đồng), không bắt buộc.
+  insuredAmount BigInt?
+  startDate     DateTime         @db.Date
+  endDate       DateTime         @db.Date
+  status        InsuranceStatus  @default(HIEU_LUC)
+  closeReason   String?
+  note          String?
+  createdById   String?          @db.Uuid
+  createdAt     DateTime         @default(now())
+
+  @@index([projectId, endDate])
+}
+
+enum EquipmentStatus {
+  DANG_DUNG
+  NGUNG_DUNG
+}
+
+/// PL-11 (GPT-DE-XUAT): thiết bị của công trường cần theo dõi kiểm định.
+model Equipment {
+  id                 String          @id @default(uuid()) @db.Uuid
+  projectId          String          @db.Uuid
+  code               String
+  name               String
+  kind               String?
+  ownerName          String?
+  /// Thiết bị thuộc diện phải kiểm định (người lập đánh dấu; phần mềm không tự suy ra từ danh mục pháp lý).
+  requiresInspection Boolean         @default(true)
+  status             EquipmentStatus @default(DANG_DUNG)
+  note               String?
+  createdById        String?         @db.Uuid
+  createdAt          DateTime        @default(now())
+
+  inspections EquipmentInspection[]
+
+  @@unique([projectId, code])
+}
+
+enum InspectionResult {
+  DAT
+  KHONG_DAT
+}
+
+/// PL-11: một lần kiểm định của thiết bị. Chỉ thêm, không sửa đè; lần mới nhất của từng loại kiểm định là lần đang tính.
+model EquipmentInspection {
+  id                String           @id @default(uuid()) @db.Uuid
+  projectId         String           @db.Uuid
+  equipmentId       String           @db.Uuid
+  inspectionType    String
+  certificateNumber String
+  inspectorName     String
+  inspectedDate     DateTime         @db.Date
+  expiryDate        DateTime         @db.Date
+  result            InspectionResult @default(DAT)
+  note              String?
+  createdById       String?          @db.Uuid
+  createdAt         DateTime         @default(now())
+
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, expiryDate])
+  @@index([equipmentId])
+}
+
+enum WarrantyStatus {
+  DANG_BAO_HANH
+  DA_XAC_NHAN_HOAN_THANH
+  HUY
+}
+
+/// PL-19 (GPT-DE-XUAT): thời hạn bảo hành công trình theo hợp đồng và xác nhận hoàn thành bảo hành.
+model Warranty {
+  id                 String         @id @default(uuid()) @db.Uuid
+  projectId          String         @db.Uuid
+  contractId         String         @db.Uuid
+  /// Phạm vi bảo hành (công trình, hạng mục).
+  scope              String
+  startDate          DateTime       @db.Date
+  endDate            DateTime       @db.Date
+  status             WarrantyStatus @default(DANG_BAO_HANH)
+  /// Xác nhận hoàn thành bảo hành: văn bản, ngày, người ghi nhận. Hết hạn mà chưa có thì KHÔNG coi là xong bảo hành.
+  completionDocument String?
+  completionDate     DateTime?      @db.Date
+  completedById      String?        @db.Uuid
+  completedAt        DateTime?
+  cancelReason       String?
+  note               String?
+  createdById        String?        @db.Uuid
+  createdAt          DateTime       @default(now())
+
+  claims WarrantyClaim[]
+
+  @@index([projectId, endDate])
+  @@index([contractId])
+}
+
+enum WarrantyClaimStatus {
+  MO
+  DA_SUA
+  HUY
+}
+
+/// PL-19: yêu cầu sửa chữa trong thời gian bảo hành.
+model WarrantyClaim {
+  id           String              @id @default(uuid()) @db.Uuid
+  projectId    String              @db.Uuid
+  warrantyId   String              @db.Uuid
+  seq          Int
+  description  String
+  location     String?
+  reportedDate DateTime            @db.Date
+  dueDate      DateTime            @db.Date
+  status       WarrantyClaimStatus @default(MO)
+  fixNote      String?
+  fixedDate    DateTime?           @db.Date
+  fixedById    String?             @db.Uuid
+  cancelReason String?
+  createdById  String?             @db.Uuid
+  createdAt    DateTime            @default(now())
+
+  warranty Warranty @relation(fields: [warrantyId], references: [id], onDelete: Cascade)
+
+  @@unique([warrantyId, seq])
   @@index([projectId, status])
 }

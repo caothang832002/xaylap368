@@ -8,6 +8,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, NotFound
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { enforceWarrantyGate, warrantyReleaseCheck } from '../deadlines/deadlines-queries.js';
 import { writeAudit } from '../common/audit.js';
 import { requireDifferentApprover, requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
@@ -59,7 +60,11 @@ const RetentionInput = z.object({
   loaiHoanTra: z.enum(Object.values(RetentionReleaseType) as [RetentionReleaseType, ...RetentionReleaseType[]]),
   dieuKienHoanTra: z.string().min(1, 'Ghi rõ điều kiện hoàn trả.'),
 });
-const ReleaseConfirmInput = z.object({ chungCu: z.string().min(1, 'Cần chứng cứ (ví dụ biên bản hoàn thành bảo hành).') });
+const ReleaseConfirmInput = z.object({
+  chungCu: z.string().min(1, 'Cần chứng cứ (ví dụ biên bản hoàn thành bảo hành).'),
+  /** M7-1, PL-19: lý do vẫn xác nhận hoàn trả khi hợp đồng có đợt bảo hành chưa được xác nhận hoàn thành (chỉ cần khi vướng). */
+  lyDoChuaXacNhanBaoHanh: z.string().max(1000).nullable().optional(),
+});
 
 type AdvanceRow = Awaited<ReturnType<ScopedPrisma['advance']['findUniqueOrThrow']>>;
 
@@ -290,13 +295,18 @@ export class AdvancesController {
     const scoped = this.prisma.forUser(me);
     const contract = await getContractOr404(scoped, id);
     requirePermission(me, 'PHU_LUC_DUYET', contract.projectId);
-    const { chungCu } = parseInput(ReleaseConfirmInput, body);
+    const { chungCu, lyDoChuaXacNhanBaoHanh } = parseInput(ReleaseConfirmInput, body);
+    if (!(await scoped.retention.findUnique({ where: { contractId: id }, select: { id: true } }))) throw new NotFoundException('Hợp đồng chưa khai báo tiền giữ lại.');
+    // M7-1, PL-19 (TC-PL-013): hợp đồng có đợt bảo hành chưa được xác nhận hoàn thành (kể cả đã hết hạn) thì không mặc nhiên cho qua.
+    const check = await warrantyReleaseCheck(scoped, this.rules, id, today());
+    const reason = enforceWarrantyGate(check, lyDoChuaXacNhanBaoHanh, 'xác nhận hoàn trả tiền giữ lại');
     return scoped.$transaction(async (tx) => {
       const before = await tx.retention.findUnique({ where: { contractId: id } });
       if (!before) throw new NotFoundException('Hợp đồng chưa khai báo tiền giữ lại.');
       const after = await tx.retention.update({ where: { contractId: id }, data: { releaseConfirmedById: me.userId, releaseConfirmedAt: new Date(), releaseEvidence: chungCu } });
-      await writeAudit(tx, { entityType: 'Retention', entityId: after.id, action: 'XAC_NHAN_HOAN_TRA', projectId: contract.projectId, userId: me.userId, before, after });
-      return { ...after, duocHoanTra: true };
+      if (check) await this.rules.record(tx as unknown as ScopedPrisma, { projectId: contract.projectId, entityType: 'Retention', entityId: after.id }, [check], me.userId);
+      await writeAudit(tx, { entityType: 'Retention', entityId: after.id, action: 'XAC_NHAN_HOAN_TRA', projectId: contract.projectId, userId: me.userId, before, after: { ...after, lyDoChuaXacNhanBaoHanh: reason } });
+      return { ...after, duocHoanTra: true, kiemTraPhapLy: check ? [check] : [], canhBao: check && check.outcome !== 'DAT' ? [check.message] : [] };
     });
   }
 

@@ -7,7 +7,7 @@ import { DataTable, Kpi, KpiRow, PageHeader, StatusBadge, type Column } from '..
 import { formatDate } from '../format';
 
 interface Item {
-  loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI';
+  loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI' | 'BAO_HIEM' | 'KIEM_DINH' | 'BAO_HANH' | 'SUA_CHUA_BAO_HANH' | 'TON_TAI_NGHIEM_THU';
   id: string;
   moTa: string;
   hetHan: string;
@@ -19,7 +19,7 @@ interface Board {
   muc: Item[];
 }
 
-const KIND: Record<Item['loai'], string> = { BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', NHAT_KY: 'Nhật ký', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại' }; // M10-1: ba loại cuối
+const KIND: Record<Item['loai'], string> = { BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', NHAT_KY: 'Nhật ký', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại', BAO_HIEM: 'Bảo hiểm', KIEM_DINH: 'Kiểm định thiết bị', BAO_HANH: 'Bảo hành', SUA_CHUA_BAO_HANH: 'Sửa chữa bảo hành', TON_TAI_NGHIEM_THU: 'Tồn tại nghiệm thu' }; // M10-1: ba loại cuối
 
 const columns: Column<Item>[] = [
   { key: 'muc', header: 'Mức', render: (m) => (m.muc.kind === 'QUA_HAN' ? <StatusBadge tone="loi">Hết hạn</StatusBadge> : <StatusBadge tone="cho">Cảnh báo</StatusBadge>) },

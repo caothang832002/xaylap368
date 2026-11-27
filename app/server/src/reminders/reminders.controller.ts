@@ -5,6 +5,9 @@
 // án đó (chỉ huy trưởng không thấy công nợ).
 // docs/46 (M10-1) — đề trình, hỏi đáp kỹ thuật chờ trả lời và tồn tại hiện trường chưa sửa: nhắc trước hạn theo cấu hình
 // "hien-truong.cau-hinh", quá hạn luôn nhắc.
+// docs/46 mục M7 (M7-1) — TRUNG TÂM NHẮC HẠN: thêm bảo hiểm (PL-12), kiểm định thiết bị (PL-11), bảo hành và yêu cầu sửa chữa bảo hành
+// (PL-19), tồn tại của biên bản nghiệm thu đạt có điều kiện; lọc theo dự án và loại; bảng đếm theo loại; mỗi mục có `khoa` theo mốc
+// để lớp gửi nhắc (M7-2) không gửi trùng trong cùng một mốc.
 // Đi qua lớp lọc phạm vi: mỗi người chỉ thấy hạn của dự án mình được xem.
 import { Body, Controller, ForbiddenException, Get, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -15,6 +18,8 @@ import { cashflowConfig, contractDebt } from '../cashflow/debt-queries.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
+import { reminderKey } from '../deadlines/deadlines-calc.js';
+import { deadlineReminders } from '../deadlines/deadlines-queries.js';
 import { fieldworkReminders } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { confirmationDueDate, DEFAULT_DIARY_CONFIRM_DAYS, DIARY_CONFIRM_SETTING_KEY } from '../diary/diary-progress.js';
@@ -33,6 +38,10 @@ const ROLE_LABELS: Record<string, string> = {
   PHU_TRACH_CHAT_LUONG: 'phụ trách chất lượng',
   KHAC: 'nhân sự chủ chốt',
 };
+
+/** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON'] as const;
+export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 const ThresholdsInput = z.object({
   mocNgay: z.array(z.number().int().min(1).max(365)).min(1).max(10),
@@ -56,7 +65,7 @@ export class RemindersController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('nhac-han')
-  async board(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string) {
+  async board(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('duAnId') duAnId?: string, @Query('loai') loai?: string) {
     const at = ngay ? parseInput(zDate, ngay) : today();
     const thresholds = await reminderThresholds(this.prisma);
     const scoped = this.prisma.forUser(me);
@@ -68,7 +77,9 @@ export class RemindersController {
     const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null } }, orderBy: { certExpiry: 'asc' } });
     const confirmDays = await diaryConfirmDays(this.prisma);
     const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
-    const items: { loai: 'BAO_LANH' | 'CHUNG_CHI' | 'NHAT_KY' | 'THANH_TOAN' | 'HOA_DON' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+    const all: { loai: ReminderKind; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+      // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
+      ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),
       // M10-1 (docs/46): đề trình, hỏi đáp chờ trả lời và tồn tại chưa sửa đến gần hoặc quá hạn.
       ...(await fieldworkReminders(this.prisma, me, at)),
@@ -96,9 +107,22 @@ export class RemindersController {
         hetHan: p.certExpiry!,
         muc: reminderLevel(p.certExpiry!, at, thresholds),
       })),
-    ].filter((i) => i.muc !== null);
+    ];
+    const kinds = (loai ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const items = all
+      .filter((i): i is typeof i & { muc: NonNullable<ReminderLevel> } => i.muc !== null)
+      .filter((i) => (!duAnId || i.duAnId === duAnId) && (kinds.length === 0 || kinds.includes(i.loai)))
+      // Mỗi mục chỉ ra một dòng ở một thời điểm; `khoa` giống nhau khi cùng mục, cùng mốc (TC: không nhắc trùng trong cùng mốc).
+      .map((i) => ({ ...i, khoa: reminderKey(i.loai, i.id, i.muc) }));
     items.sort((a, b) => a.hetHan.getTime() - b.hetHan.getTime());
-    return { ngay: at, mocNgay: thresholds, nhatKyChoXacNhanNgay: confirmDays, muc: items };
+    const theoLoai: Partial<Record<ReminderKind, { quaHan: number; sapDenHan: number }>> = {};
+    for (const i of items) {
+      const row = (theoLoai[i.loai] ??= { quaHan: 0, sapDenHan: 0 });
+      if (i.muc.kind === 'QUA_HAN') row.quaHan += 1;
+      else row.sapDenHan += 1;
+    }
+    const quaHan = items.filter((i) => i.muc.kind === 'QUA_HAN').length;
+    return { ngay: at, mocNgay: thresholds, nhatKyChoXacNhanNgay: confirmDays, cacLoai: REMINDER_KINDS, tongHop: { tong: items.length, quaHan, sapDenHan: items.length - quaHan, theoLoai }, muc: items };
   }
 
   /** M5-2 (docs/44 mục 3): khoản còn phải thu, phải trả đến gần hoặc quá hạn thanh toán; nghĩa vụ lập hóa đơn còn chờ lập. */

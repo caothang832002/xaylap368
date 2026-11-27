@@ -33,6 +33,9 @@ import { OrgUnitsController } from './org/org-units.controller.js';
 import { OverviewController } from './overview/overview.controller.js';
 import { RfisController } from './fieldwork/rfis.controller.js';
 import { SiteIssuesController } from './fieldwork/site-issues.controller.js';
+import { EquipmentController } from './deadlines/equipment.controller.js';
+import { InsuranceController } from './deadlines/insurance.controller.js';
+import { WarrantyController } from './deadlines/warranty.controller.js';
 import { SubmittalsController } from './fieldwork/submittals.controller.js';
 import { PaymentDossierController } from './payments/payment-dossier.controller.js';
 import { PaymentsController } from './payments/payments.controller.js';
@@ -101,6 +104,9 @@ import { WbsController } from './wbs/wbs.controller.js';
     CompletionExportController,
     MaterialDossiersController,
     DrawingsController,
+    InsuranceController,
+    EquipmentController,
+    WarrantyController,
   ],
   providers: [
     InitialAdminBootstrap,
