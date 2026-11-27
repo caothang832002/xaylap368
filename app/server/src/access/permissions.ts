@@ -63,6 +63,7 @@ export const PERMISSIONS = [
   'THIET_BI_SUA', // M7-1 (docs/46; PL-11): lập, sửa thiết bị của công trường; ghi kết quả kiểm định; ngừng dùng
   'BAO_HANH_SUA', // M7-1 (docs/46; PL-19): lập, sửa đợt bảo hành; ghi và đóng yêu cầu sửa chữa bảo hành
   'BAO_HANH_XAC_NHAN', // M7-1, PL-19: ghi nhận xác nhận hoàn thành bảo hành theo văn bản (người lập không tự ghi nhận)
+  'NHAT_KY_TRUY_CAP_XEM', // M8-2 (docs/46 mục M8): tra nhật ký truy cập toàn công ty (đăng nhập, xem và xuất dữ liệu nhạy cảm, đổi quyền)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -120,7 +121,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'BAN_VE_DUYET', // M6-2 (PL-07): giám đốc dự án ghi nhận duyệt bản vẽ theo văn bản duyệt (mặc định, chờ 368 chốt)
     'BAO_HANH_XAC_NHAN', // M7-1 (PL-19): giám đốc dự án ghi nhận xác nhận hoàn thành bảo hành (mặc định, chờ 368 chốt)
   ],
-  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM'],
+  // M8-2: ban giám đốc tra được nhật ký truy cập (mặc định do phiên tự động đặt, chờ 368 chốt); quản trị có sẵn mọi quyền.
+  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM'],
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
   // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.
@@ -134,6 +136,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M6-2 (PL-06, PL-07): kỹ thuật hiện trường, chỉ huy trưởng lập hồ sơ vật liệu và bản vẽ (phòng vật tư cũng lập hồ sơ vật liệu);
   // ghi nhận duyệt bản vẽ: chỉ huy trưởng, giám đốc dự án — kỹ thuật hiện trường KHÔNG có (mặc định, chờ 368 chốt).
   // M7-1 (PL-11): kỹ thuật hiện trường, chỉ huy trưởng, phòng vật tư lập thiết bị và ghi kiểm định (mặc định, chờ 368 chốt).
+  // M8-2 (docs/46 mục M8): ba vai trò của tài khoản ngoài. Quyền dưới đây CHỈ có tác dụng ở các đường dẫn đã khai báo cho
+  // tài khoản ngoài (src/access/external-access.ts) — mọi đường dẫn khác bị chặn từ cổng. Không có quyền xem đơn giá giao thầu,
+  // dòng tiền, kho. Mặc định do phiên tự động đặt, chờ 368 chốt.
+  TU_VAN_GIAM_SAT: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI'],
+  CHU_DAU_TU: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI'],
+  THAU_PHU: ['DU_AN_XEM'],
   KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'THIET_BI_SUA'],
 };
 

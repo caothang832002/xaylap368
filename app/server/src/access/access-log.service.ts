@@ -1,0 +1,113 @@
+// M8-2 (docs/46 mục M8): ghi nhật ký truy cập — đăng nhập, xem và xuất dữ liệu nhạy cảm, thay đổi quyền.
+// Chỉ có hàm THÊM. Không có hàm sửa, xóa; cơ sở dữ liệu cũng chặn UPDATE, DELETE bằng trigger.
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import { mergeMap, type Observable } from 'rxjs';
+import type { AuthedRequest } from '../auth/auth.guard.js';
+import { toAuditJson } from '../common/audit.js';
+import { zUuid } from '../common/validation.js';
+import type { AccessLogKind } from '../generated/prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { findSensitiveRoute, type ProjectSource, type SensitiveCategory } from './sensitive-routes.js';
+import { can, type UserContext } from './user-context.js';
+
+export interface AccessLogEntry {
+  kind: AccessLogKind;
+  userId: string | null;
+  username: string;
+  category?: SensitiveCategory | null;
+  projectId?: string | null;
+  method?: string | null;
+  path?: string | null;
+  detail?: unknown;
+}
+
+@Injectable()
+export class AccessLogService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async record(entry: AccessLogEntry): Promise<void> {
+    await this.prisma.accessLog.create({
+      data: {
+        kind: entry.kind,
+        userId: entry.userId,
+        username: entry.username,
+        category: entry.category ?? null,
+        projectId: entry.projectId ?? null,
+        method: entry.method ?? null,
+        path: entry.path ?? null,
+        detail: toAuditJson(entry.detail),
+      },
+    });
+  }
+
+  /** Thay đổi quyền: tạo, khóa, mở khóa tài khoản; gán, gỡ vai trò; cấp, thu quyền riêng; mời tài khoản ngoài. */
+  async recordPermissionChange(actor: UserContext, action: string, target: { id: string; username: string }, detail: Record<string, unknown> = {}, projectId: string | null = null): Promise<void> {
+    await this.record({ kind: 'DOI_QUYEN', userId: actor.userId, username: actor.username, projectId, detail: { thaoTac: action, doiTuong: { id: target.id, tenDangNhap: target.username }, ...detail } });
+  }
+
+  /** Mã dự án của bản ghi mà đường dẫn nhạy cảm trỏ tới (tra không qua lớp lọc: chỉ lấy mã dự án để ghi nhật ký). */
+  async projectOf(source: ProjectSource, params: Record<string, string | undefined>): Promise<string | null> {
+    if (source === 'none') return null;
+    const id = source === 'projectId' ? params.projectId : params.id;
+    if (!id || !zUuid.safeParse(id).success) return null;
+    switch (source) {
+      case 'projectId':
+        return id;
+      case 'contract':
+        return (await this.prisma.contract.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
+      case 'paymentPeriod':
+        return (await this.prisma.paymentPeriod.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
+      case 'warehouse':
+        return (await this.prisma.warehouse.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
+      case 'purchaseOrder':
+        return (await this.prisma.purchaseOrder.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
+    }
+  }
+}
+
+interface RoutedRequest extends AuthedRequest {
+  method: string;
+  originalUrl?: string;
+  url?: string;
+  route?: { path?: string };
+  params?: Record<string, string | undefined>;
+}
+
+/**
+ * Mỗi lần gọi THÀNH CÔNG một đường dẫn trong SENSITIVE_ROUTES ghi một dòng nhật ký truy cập TRƯỚC khi trả dữ liệu:
+ * không ghi được nhật ký thì không trả dữ liệu (đóng khi không chắc).
+ */
+@Injectable()
+export class AccessLogInterceptor implements NestInterceptor {
+  constructor(private readonly log: AccessLogService) {}
+
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const request = context.switchToHttp().getRequest<RoutedRequest>();
+    const rule = findSensitiveRoute(request.method, request.route?.path);
+    const user = request.user;
+    if (!rule || !user) return next.handle();
+    return next.handle().pipe(
+      mergeMap(async (body: unknown) => {
+        const params = request.params ?? {};
+        const projectId = await this.log.projectOf(rule.project, params);
+        await this.log.record({
+          kind: rule.kind,
+          userId: user.userId,
+          username: user.username,
+          category: rule.category,
+          projectId,
+          method: request.method,
+          path: (request.originalUrl ?? request.url ?? '').split('?')[0],
+          detail: {
+            duongDan: rule.path,
+            thamSo: params,
+            // Đơn giá giao thầu bị che với người không có quyền (src/access/redaction.ts): ghi rõ lần này có thấy hay không.
+            ...(rule.category === 'DON_GIA' && projectId ? { duocXemDonGiaGiaoThau: can(user, 'XEM_DON_GIA_GIAO_THAU', projectId) } : {}),
+            ...(user.external ? { taiKhoanNgoai: true } : {}),
+          },
+        });
+        return body;
+      }),
+    );
+  }
+}

@@ -5,6 +5,8 @@ import { AcceptanceSigningController } from './acceptance/acceptance-signing.con
 import { AiController } from './ai/ai.controller.js';
 import { AdvancesController } from './advances/advances.controller.js';
 import { AttachmentsController } from './attachments/attachments.controller.js';
+import { AccessLogController } from './access/access-log.controller.js';
+import { AccessLogInterceptor, AccessLogService } from './access/access-log.service.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { BoqController } from './boq/boq.controller.js';
@@ -111,6 +113,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     EquipmentController,
     WarrantyController,
     NotificationsController,
+    AccessLogController,
   ],
   providers: [
     InitialAdminBootstrap,
@@ -121,7 +124,10 @@ import { WbsController } from './wbs/wbs.controller.js';
     { provide: NOTIFIERS, useFactory: (inApp: InAppNotifier) => [inApp], inject: [InAppNotifier] },
     ReminderNotificationService,
     { provide: APP_GUARD, useClass: AuthGuard },
+    AccessLogService,
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
+    // M8-2: ghi nhật ký truy cập cho đường dẫn nhạy cảm (src/access/sensitive-routes.ts).
+    { provide: APP_INTERCEPTOR, useClass: AccessLogInterceptor },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
   ],
 })

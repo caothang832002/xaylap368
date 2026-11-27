@@ -4,6 +4,7 @@
 //   cấu hình (cau-hinh/hien-truong), không viết cứng.
 // - Ảnh: đính kèm qua API tệp, đối tượng "SiteIssue" (ảnh tồn tại) và "SiteIssueFix" (ảnh sau sửa), cùng mã tồn tại.
 // - Tồn tại chưa sửa đến gần hoặc quá hạn vào bảng nhắc hạn.
+import { ExternalAllowed, BEN_GIAM_SAT } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
@@ -45,6 +46,7 @@ type IssueRow = Awaited<ReturnType<typeof issueOr404>>;
 export class SiteIssuesController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('du-an/:projectId/ton-tai')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
@@ -54,6 +56,7 @@ export class SiteIssuesController {
     return rows.map((r) => ({ ...headerView(r), ...dueView(r.dueDate, r.status === 'MO', at) }));
   }
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('ton-tai/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);

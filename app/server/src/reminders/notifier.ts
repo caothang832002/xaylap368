@@ -94,7 +94,8 @@ export class ReminderNotificationService {
 
   /** Gửi nhắc cho mọi tài khoản đang hoạt động (để chạy theo lịch hằng ngày). */
   async dispatchAll(at: Date): Promise<{ soNguoi: number; soThongBaoMoi: number }> {
-    const users = await this.prisma.user.findMany({ where: { active: true }, select: { id: true } });
+    // M8-2: tài khoản ngoài không dùng trung tâm nhắc hạn nên không ghi thông báo cho họ.
+    const users = await this.prisma.user.findMany({ where: { active: true, external: false }, select: { id: true } });
     let total = 0;
     for (const u of users) {
       const ctx = await loadUserContext(this.prisma, u.id);

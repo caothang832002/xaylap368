@@ -101,6 +101,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
 export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
+  AccessLog: 'Nhật ký truy cập (M8-2): hệ thống ghi; chỉ người có quyền NHAT_KY_TRUY_CAP_XEM toàn công ty đọc (src/access/access-log.controller.ts).',
   RoleAssignment: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
   PermissionGrant: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
 };
@@ -188,8 +189,11 @@ function assertNoGuardedRelations(model: string, args: Args): void {
   }
 }
 
-/** Phần mở rộng Prisma áp phạm vi dự án `projects` cho mọi truy vấn. */
-export function projectScopeExtension(projects: ProjectSet) {
+/** M8-2: điều kiện lọc dòng thêm theo bảng (tài khoản ngoài), xem src/access/external-access.ts. `null` = không thu hẹp thêm. */
+export type ExtraRowCondition = (model: string) => Promise<Record<string, unknown> | null>;
+
+/** Phần mở rộng Prisma áp phạm vi dự án `projects` cho mọi truy vấn; `extra` thu hẹp thêm theo dòng cho tài khoản ngoài. */
+export function projectScopeExtension(projects: ProjectSet, extra?: ExtraRowCondition) {
   return Prisma.defineExtension({
     name: 'project-scope',
     query: {
@@ -204,6 +208,10 @@ export function projectScopeExtension(projects: ProjectSet) {
           const cond = scopeCondition(field, projects);
           if (cond && WHERE_OPERATIONS.has(operation)) {
             a.where = withScope(a.where, cond);
+          }
+          if (extra && WHERE_OPERATIONS.has(operation)) {
+            const rowCond = await extra(model);
+            if (rowCond) a.where = withScope(a.where, rowCond);
           }
           if (CREATE_OPERATIONS.has(operation) && !(model === 'Project' && operation !== 'upsert')) {
             // Tạo dự án mới chưa có mã để so; quyền tạo dự án kiểm ở tầng nghiệp vụ.

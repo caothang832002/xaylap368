@@ -1,6 +1,7 @@
 // M2, PL-01 (docs/41): nhật ký thi công — dữ liệu, API và mẫu trường bắt buộc theo dự án (việc M2-1);
 // xác nhận, từ chối, đính chính, sự việc, lũy kế khối lượng (việc M2-2). Lệnh dừng thi công (PL-08): stop-orders.controller.ts.
 // Mọi truy vấn đi qua lớp lọc phạm vi dự án dùng chung; nhật ký không chứa đơn giá.
+import { ExternalAllowed, BEN_GIAM_SAT } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
@@ -165,6 +166,7 @@ export class DiaryController {
   // ------------------------------------------------------------ Nhật ký ngày
 
   /** Nháp chỉ người lập thấy; nhật ký đã gửi thì mọi người trong phạm vi dự án thấy. */
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('du-an/:projectId/nhat-ky')
   async list(
     @CurrentUser() me: UserContext,
@@ -230,6 +232,7 @@ export class DiaryController {
     }
   }
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('nhat-ky/:id')
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
@@ -302,11 +305,13 @@ export class DiaryController {
 
   // ------------------------------------------------------------ Xác nhận, từ chối (việc M2-2)
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Post('nhat-ky/:id/xac-nhan')
   confirm(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     return this.decide(me, id, 'XAC_NHAN', parseInput(ConfirmInput, body ?? {}).yKien ?? null);
   }
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Post('nhat-ky/:id/tu-choi')
   reject(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     return this.decide(me, id, 'TU_CHOI', parseInput(RejectInput, body).yKien);

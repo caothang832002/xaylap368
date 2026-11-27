@@ -5,6 +5,7 @@
 //   HỘ câu trả lời của tư vấn, chủ đầu tư và phải ghi tên người trả lời; người trình ghi nhận kết quả cho chính hồ sơ mình trình
 //   thì bắt buộc ghi tên người trả lời của bên nhận.
 // - Vòng chờ trả lời quá hạn vào bảng nhắc hạn (fieldwork-queries.ts). Tệp: đính kèm vào đề trình hoặc vào từng vòng.
+import { ExternalAllowed, BEN_GIAM_SAT } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
@@ -40,6 +41,7 @@ type SubmittalRow = Awaited<ReturnType<typeof submittalOr404>>;
 export class SubmittalsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('du-an/:projectId/de-trinh')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
@@ -54,6 +56,7 @@ export class SubmittalsController {
     return rows.map((r) => ({ ...headerView(r), hanTraLoi: r.rounds[0]?.dueDate ?? null, ...dueView(r.rounds[0]?.dueDate ?? at, r.status === 'CHO_TRA_LOI', at) }));
   }
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('de-trinh/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
@@ -121,6 +124,7 @@ export class SubmittalsController {
   }
 
   /** Trả lời vòng đang chờ (hoặc ghi nhận hộ câu trả lời của bên nhận). */
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Post('de-trinh/:id/tra-loi')
   async respond(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);

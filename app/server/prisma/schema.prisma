@@ -35,6 +35,10 @@ enum Role {
   THU_KHO
   /// M9 (docs/45 mục 4): phòng vật tư quản lý danh mục, đơn mua.
   PHONG_VAT_TU
+  /// M8-2 (docs/46 mục M8): ba vai trò của TÀI KHOẢN NGOÀI — chỉ gán cho tài khoản ngoài, luôn theo một dự án.
+  TU_VAN_GIAM_SAT
+  CHU_DAU_TU
+  THAU_PHU
 }
 
 model User {
@@ -44,9 +48,48 @@ model User {
   passwordHash String
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
+  /// M8-2 (docs/46 mục M8): tài khoản ngoài (tư vấn giám sát, chủ đầu tư, thầu phụ). Mặc định bị chặn mọi chức năng,
+  /// chỉ dùng được các đường dẫn khai báo cho phép (src/access/external-access.ts).
+  external     Boolean   @default(false)
+  /// Đối tác mà tài khoản ngoài đại diện. Thầu phụ bắt buộc có: chỉ thấy hợp đồng giao thầu của đúng đối tác này.
+  partnerId    String?   @db.Uuid
+  /// Hết hạn mời: qua thời điểm này tài khoản ngoài không đăng nhập, không gọi API được. Trống = không hạn.
+  expiresAt    DateTime?
+  invitedById  String?   @db.Uuid
 
-  roles  RoleAssignment[]
-  grants PermissionGrant[] @relation("grantee")
+  roles   RoleAssignment[]
+  grants  PermissionGrant[] @relation("grantee")
+  partner Partner?          @relation("ExternalUserPartner", fields: [partnerId], references: [id])
+}
+
+/// M8-2 (docs/46 mục M8): loại dòng nhật ký truy cập.
+enum AccessLogKind {
+  DANG_NHAP
+  DANG_NHAP_THAT_BAI
+  XEM_NHAY_CAM
+  XUAT_NHAY_CAM
+  DOI_QUYEN
+}
+
+/// M8-2 (docs/46 mục M8): nhật ký truy cập — đăng nhập, xem và xuất dữ liệu nhạy cảm, thay đổi quyền.
+/// CHỈ THÊM: không có API sửa, xóa; cơ sở dữ liệu có trigger chặn UPDATE, DELETE (xem migration).
+/// userId không đặt khóa ngoại để dòng nhật ký còn nguyên khi tài khoản bị xóa; username là bản chụp lúc ghi.
+model AccessLog {
+  id        String        @id @default(uuid()) @db.Uuid
+  at        DateTime      @default(now())
+  kind      AccessLogKind
+  userId    String?       @db.Uuid
+  username  String
+  /// Nhóm dữ liệu nhạy cảm: DON_GIA, CONG_NO, HO_SO_NHAN_SU (xem src/access/sensitive-routes.ts). Trống với đăng nhập, đổi quyền.
+  category  String?
+  projectId String?       @db.Uuid
+  method    String?
+  path      String?
+  detail    Json?
+
+  @@index([userId, at])
+  @@index([at])
+  @@index([kind, at])
 }
 
 /// Gán vai trò. projectId trống = vai trò áp cho mọi dự án (ban giám đốc, kế toán trưởng, quản trị).
@@ -135,6 +178,7 @@ model Partner {
   investorProjects        Project[]       @relation("ProjectInvestor")
   pmuProjects             Project[]       @relation("ProjectPmu")
   supervisorProjects      Project[]       @relation("ProjectSupervisor")
+  externalUsers           User[]          @relation("ExternalUserPartner")
 
   @@index([taxCode])
 }

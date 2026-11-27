@@ -3,6 +3,7 @@
 // Luồng ký, vai trò ký bắt buộc, nghiệm thu lại, phiên bản biên bản đã ký: acceptance-signing.controller.ts (việc M3-2).
 // Màn hình: việc M3-3.
 // Mọi truy vấn đi qua lớp lọc phạm vi dự án dùng chung. Biên bản và gợi ý KHÔNG chứa đơn giá.
+import { ExternalAllowed, BEN_GIAM_SAT } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
@@ -161,6 +162,7 @@ export class AcceptanceController {
 
   // ------------------------------------------------------------ Biên bản nghiệm thu
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('du-an/:projectId/nghiem-thu/bien-ban')
   async listRecords(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('hopDongId') contractId?: string, @Query('trangThai') status?: string, @Query('loai') type?: string) {
     const scoped = this.prisma.forUser(me);
@@ -194,6 +196,7 @@ export class AcceptanceController {
     return recordView(scoped, record);
   }
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('nghiem-thu/bien-ban/:id')
   async getRecord(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);

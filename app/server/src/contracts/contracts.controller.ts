@@ -1,5 +1,6 @@
 // CON-01: sổ hợp đồng (nhận thầu, giao thầu), loại giá theo phần, điều khoản.
 // Mọi truy vấn qua lớp lọc phạm vi dùng chung (IAM-01); mọi thay đổi có lưu vết (mục 4.10).
+import { ExternalAllowed } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
@@ -59,6 +60,8 @@ export async function getContractOr404(scoped: ScopedPrisma, id: string) {
 export class ContractsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  // M8-2: thầu phụ chỉ thấy hợp đồng giao thầu của chính mình (lọc dòng ở lớp lọc phạm vi, src/access/external-access.ts).
+  @ExternalAllowed('THAU_PHU')
   @Get('du-an/:projectId/hop-dong')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
     const scoped = this.prisma.forUser(me);
@@ -73,11 +76,12 @@ export class ContractsController {
     });
   }
 
+  @ExternalAllowed('THAU_PHU')
   @Get('hop-dong/:id')
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
     await getContractOr404(scoped, id);
-    return scoped.contract.findUnique({
+    const contract = await scoped.contract.findUnique({
       where: { id },
       include: {
         partyA: true,
@@ -89,6 +93,9 @@ export class ContractsController {
         versions: { orderBy: { seq: 'asc' } },
       },
     });
+    // M8-2: tài khoản ngoài không nhận thông tin về hợp đồng cha (hợp đồng nhận thầu), gói thầu, hợp đồng con.
+    if (contract && me.external) return { ...contract, parentContract: null, parentContractId: null, bidPackage: null, bidPackageId: null, subcontracts: [] };
+    return contract;
   }
 
   @Post('du-an/:projectId/hop-dong')

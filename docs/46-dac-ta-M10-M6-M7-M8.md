@@ -154,3 +154,30 @@ Màn hình web và điện thoại của bảo hiểm, thiết bị – kiểm �
 - **Hoàn trả tiền giữ lại, giải tỏa bảo lãnh bảo hành** (lần đầu có trên màn hình): thẻ ở cuối trang đợt bảo hành, theo hợp đồng — nói rõ đã đủ điều kiện về bảo hành hay chưa và quy tắc đang áp; form xác nhận hoàn trả tiền giữ lại (người có quyền duyệt phụ lục) và form giải tỏa từng bảo lãnh loại bảo hành (người có quyền sửa bảo lãnh). Chưa đủ điều kiện thì hiện thêm ô **lý do bắt buộc**; quy tắc đã được pháp chế đặt `CHAN` thì không hiện form nào.
 - **Kiểm thử**: `tests/web/deadlines.test.tsx` — 13 bài (3 hàm thuần, đường dẫn, menu; 10 màn hình), có phần giao diện của TC-PL-011 và TC-PL-013; thêm 1 bài máy chủ về đính kèm tệp. 12 ảnh chụp mới (`bao-hiem-*`, `thiet-bi-*`, `bao-hanh-*`), kiểm tra tràn ngang 134 lượt trang.
 - **Chưa làm**: màn hình sửa danh mục loại bảo hiểm (đổi qua API `cau-hinh/nhac-han-tong-hop`); ghi nhận tồn tại nghiệm thu đã sửa xong trên màn hình biên bản (API đã có); xem tệp ngay trên trang; lọc, tìm trong danh sách; làm khi mất mạng; số bảo hiểm, kiểm định, bảo hành ở màn hình tổng quan.
+
+## Ghi chú triển khai M8-2 (quyết định của phiên tự động, 27/11/2026)
+Việc quá lớn nên chia ba: phần này làm **dữ liệu, API và lớp chặn ở máy chủ**; phần còn lại là việc M8-4 (mở thêm phần việc cho tài khoản ngoài) và M8-5 (màn hình) trong hàng đợi.
+
+**Nhật ký truy cập**
+- Bảng `AccessLog` **chỉ thêm**: không có API sửa, xóa; cơ sở dữ liệu có trigger chặn `UPDATE`, `DELETE`, `TRUNCATE` (viết tay trong migration). Mỗi dòng: thời điểm, người (mã và tên đăng nhập chụp lại lúc ghi), loại, nhóm dữ liệu, dự án, đường dẫn, chi tiết.
+- Năm loại: đăng nhập; đăng nhập không thành công (ghi lý do: sai mật khẩu, tài khoản khóa, hết hạn mời, không có tài khoản — **không ghi mật khẩu**; thông báo ra ngoài vẫn một câu chung); xem dữ liệu nhạy cảm; xuất dữ liệu nhạy cảm; thay đổi quyền (tạo, khóa, mở khóa tài khoản; gán, gỡ vai trò; cấp, thu quyền riêng; mời, sửa tài khoản ngoài).
+- **Đường dẫn nhạy cảm là cấu hình một chỗ** (`app/server/src/access/sensitive-routes.ts`), ba nhóm theo đặc tả: đơn giá, công nợ, hồ sơ nhân sự. Hiện có 5 đường dẫn xuất (Excel BOQ, kỳ thanh toán, tồn kho, dòng tiền; gói tệp hồ sơ hoàn thành) và 8 đường dẫn xem (BOQ, bản in kỳ thanh toán, đơn mua, công nợ theo hợp đồng – dự án – toàn công ty, công nợ nhà cung cấp, nhân sự chủ chốt). Phân hệ mới có tệp xuất mà quên khai báo thì bài kiểm thử hỏng (mọi đường dẫn `xuat-excel` phải nằm ở danh sách nhạy cảm hoặc danh sách "không nhạy cảm, có lý do").
+- Ghi **trước khi trả dữ liệu**, chỉ khi lần gọi thành công; không ghi được nhật ký thì không trả dữ liệu. Với nhóm đơn giá, dòng nhật ký ghi thêm lần đó người gọi **có được thấy đơn giá giao thầu hay tệp đã che** (`duocXemDonGiaGiaoThau`).
+- Tra (`GET /nhat-ky-truy-cap`): theo người, tên đăng nhập, loại, nhóm, dự án, khoảng ngày; có phân trang. Quyền mới `NHAT_KY_TRUY_CAP_XEM`: quản trị và ban giám đốc — **cần 368 chốt** (có nên thêm pháp chế, kế toán trưởng).
+- Chưa ghi địa chỉ mạng (IP) của người gọi: đó là dữ liệu cá nhân, để việc M8-3 (PL-17) quyết cùng bảng kê dữ liệu cá nhân và thời hạn lưu. Chưa có thời hạn lưu, chưa xuất nhật ký ra tệp.
+- Khóa tài khoản (`POST /nguoi-dung/:id/khoa`, phải ghi lý do; không tự khóa mình): mất quyền ngay kể cả phiên đang mở; dữ liệu người đó đã lập giữ nguyên.
+
+**Tài khoản ngoài**
+- Ba vai trò mới chỉ dành cho tài khoản ngoài: `TU_VAN_GIAM_SAT`, `CHU_DAU_TU`, `THAU_PHU`. Mời bằng `POST /tai-khoan-ngoai` (quản trị): luôn theo **một dự án**, một vai trò; thầu phụ **bắt buộc gắn đối tác**; có hạn mời tùy chọn (qua hạn coi như khóa, gia hạn được). Tài khoản ngoài không nhận vai trò trong công ty, không nhận vai trò toàn công ty, không được cấp riêng quyền xem đơn giá; tài khoản trong công ty không nhận vai trò ngoài.
+- **Hai lớp chặn, đều ở máy chủ**:
+  1. *Đóng theo mặc định ở cổng*: tài khoản ngoài bị từ chối **mọi** đường dẫn, trừ đường dẫn gắn `@ExternalAllowed(...)` nêu đúng vai trò của họ. API thêm sau này tự động bị chặn với tài khoản ngoài cho đến khi có người chủ động mở. Danh sách đang mở được một bài kiểm thử chốt lại (thêm, bớt phải sửa bài đó).
+  2. *Lọc dòng trong lớp lọc phạm vi dùng chung* (`external-access.ts` + `project-scope.ts`): thầu phụ chỉ thấy hợp đồng **giao thầu mà bên nhận là đối tác của mình**; tư vấn giám sát, chủ đầu tư chỉ thấy hợp đồng nhận thầu; không ai trong ba vai trò thấy nhật ký nháp, đề trình nháp, biên bản nghiệm thu nháp, nghiệm thu nội bộ, biên bản nghiệm thu của hợp đồng giao thầu.
+- **Đang mở** (mặc định do phiên tự động đặt, **cần 368 chốt**):
+  - Cả ba vai trò: thông tin của chính mình, danh sách dự án được mời (tên dự án, tên chủ đầu tư).
+  - Tư vấn giám sát, chủ đầu tư: xem nhật ký thi công đã gửi và **tự xác nhận hoặc từ chối với đúng tư cách của mình**; xem biên bản nghiệm thu đã trình ký của hợp đồng nhận thầu; xem và **tự trả lời** đề trình, hỏi đáp kỹ thuật; xem tồn tại hiện trường.
+  - Thầu phụ: xem danh sách và chi tiết hợp đồng giao thầu của mình (không kèm thông tin hợp đồng nhận thầu, gói thầu).
+- **Chưa mở** (việc M8-4): ký biên bản nghiệm thu bằng tài khoản ngoài — cần pháp chế 368 quyết hình thức ghi nhận (PL-16 chưa đối chiếu), nên chữ ký của bên ngoài vẫn do người trong công ty ghi nhận theo tệp như M3-2; tải tệp đính kèm; thầu phụ xem BOQ, kỳ thanh toán, vật tư cấp hộ, tồn tại được giao của mình; trang hợp đồng cho chủ đầu tư; đổi mật khẩu.
+- Tài khoản ngoài không nhận thông báo nhắc hạn (chưa có màn hình cho họ).
+- Hợp nhất đối tác: tài khoản ngoài đi theo đối tác đích.
+- **Chưa có màn hình** (việc M8-5): tra nhật ký truy cập, quản lý người dùng và mời tài khoản ngoài, giao diện rút gọn cho tài khoản ngoài. Hiện tài khoản ngoài đăng nhập vào giao diện chung sẽ thấy nhiều mục báo "không được dùng chức năng này".
+- Bài kiểm thử (`tests/server/access-log.test.ts`, `tests/server/external-accounts.test.ts`): bài bắt buộc "nhật ký truy cập ghi đủ khi xuất Excel có đơn giá", "thầu phụ không thấy hợp đồng nhận thầu"; phần còn lại của M3 bài 7 và M10 "tài khoản ngoài không thấy dự án khác".

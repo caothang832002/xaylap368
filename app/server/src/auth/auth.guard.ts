@@ -4,10 +4,12 @@ import {
   createParamDecorator,
   ExecutionContext,
   Injectable,
+  ForbiddenException,
   SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { EXTERNAL_ALLOWED_KEY, externalMayCall, type ExternalRole } from '../access/external-access.js';
 import type { UserContext } from '../access/user-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verifyToken } from './token.js';
@@ -33,12 +35,16 @@ export async function loadUserContext(prisma: PrismaService, userId: string): Pr
     include: { roles: true, grants: true },
   });
   if (!user || !user.active) return null;
+  // M8-2: tài khoản ngoài quá hạn mời coi như đã khóa.
+  if (user.external && user.expiresAt && user.expiresAt.getTime() <= Date.now()) return null;
   return {
     userId: user.id,
     username: user.username,
     fullName: user.fullName,
     roles: user.roles.map((r) => ({ role: r.role, projectId: r.projectId })),
     grants: user.grants.map((g) => ({ projectId: g.projectId, permission: g.permission })),
+    external: user.external,
+    partnerId: user.partnerId,
   };
 }
 
@@ -64,6 +70,11 @@ export class AuthGuard implements CanActivate {
 
     const user = await loadUserContext(this.prisma, payload.sub);
     if (!user) throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa.');
+    // M8-2 (docs/46 mục M8): tài khoản ngoài bị chặn mọi đường dẫn, trừ đường dẫn mở đích danh cho vai trò của họ.
+    if (user.external) {
+      const allowed = this.reflector.getAllAndOverride<ExternalRole[] | undefined>(EXTERNAL_ALLOWED_KEY, [context.getHandler(), context.getClass()]);
+      if (!externalMayCall(user, allowed)) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
+    }
     request.user = user;
     return true;
   }

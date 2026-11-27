@@ -5,6 +5,7 @@
 //   phát sinh sau này (PL-25–27, việc DS-1) — chưa sinh phát sinh, chưa có quy tắc pháp lý nào ở đây.
 // - Trả lời: quyền DE_TRINH_TRA_LOI; người trong công ty ghi nhận hộ câu trả lời của bên ngoài thì ghi tên người trả lời (bắt
 //   buộc nếu chính người hỏi ghi nhận). Phiếu chờ trả lời quá hạn vào bảng nhắc hạn.
+import { ExternalAllowed, BEN_GIAM_SAT } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
@@ -44,6 +45,7 @@ type RfiRow = Awaited<ReturnType<typeof rfiOr404>>;
 export class RfisController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('du-an/:projectId/hoi-dap')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
@@ -53,6 +55,7 @@ export class RfisController {
     return rows.map((r) => ({ ...headerView(r), ...dueView(r.dueDate, r.status === 'CHO_TRA_LOI', at) }));
   }
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('hoi-dap/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
@@ -83,6 +86,7 @@ export class RfisController {
     return this.view(scoped, await rfiOr404(scoped, created.id), today());
   }
 
+  @ExternalAllowed(...BEN_GIAM_SAT)
   @Post('hoi-dap/:id/tra-loi')
   async answer(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);

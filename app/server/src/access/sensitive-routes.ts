@@ -1,0 +1,63 @@
+// M8-2 (docs/46 mục M8): đường dẫn XEM và XUẤT dữ liệu nhạy cảm (đơn giá, công nợ, hồ sơ nhân sự) — mỗi lần gọi thành công
+// ghi một dòng vào nhật ký truy cập (AccessLogInterceptor). Đây là cấu hình tập trung một chỗ: thêm màn hình, tệp xuất có dữ liệu
+// nhạy cảm thì thêm một dòng ở đây. Bài kiểm thử tests/server/access-log.test.ts soát mọi đường dẫn xuất tệp ("xuat-excel",
+// gói tệp) đều đã được phân loại ở đây hoặc ở NON_SENSITIVE_EXPORTS (có lý do).
+
+export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU';
+
+export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
+  DON_GIA: 'Đơn giá, giá trị',
+  CONG_NO: 'Công nợ, dòng tiền',
+  HO_SO_NHAN_SU: 'Hồ sơ nhân sự',
+};
+
+/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua. */
+export type ProjectSource = 'projectId' | 'contract' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'none';
+
+export interface SensitiveRoute {
+  method: 'GET' | 'POST';
+  /** Đường dẫn khai báo ở controller, không có tiền tố /api. */
+  path: string;
+  kind: 'XEM_NHAY_CAM' | 'XUAT_NHAY_CAM';
+  category: SensitiveCategory;
+  project: ProjectSource;
+}
+
+export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
+  // Xuất tệp
+  { method: 'GET', path: 'hop-dong/:id/boq/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'contract' },
+  { method: 'GET', path: 'thanh-toan/ky/:id/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'paymentPeriod' },
+  { method: 'GET', path: 'kho/:id/ton/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'warehouse' },
+  { method: 'GET', path: 'hop-dong/:id/dong-tien/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'CONG_NO', project: 'contract' },
+  // Gói tệp hồ sơ hoàn thành có kèm tệp hợp đồng (giá trị, đơn giá) nên xếp vào nhóm đơn giá.
+  { method: 'GET', path: 'du-an/:projectId/ho-so-hoan-thanh/goi', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
+  // Xem
+  { method: 'GET', path: 'hop-dong/:id/boq', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'contract' },
+  { method: 'GET', path: 'thanh-toan/ky/:id/ban-in', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'paymentPeriod' },
+  { method: 'GET', path: 'don-mua/:id', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'purchaseOrder' },
+  { method: 'GET', path: 'hop-dong/:id/cong-no', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'contract' },
+  { method: 'GET', path: 'du-an/:projectId/cong-no', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'projectId' },
+  { method: 'GET', path: 'cong-no', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'none' },
+  { method: 'GET', path: 'du-an/:projectId/cong-no-nha-cung-cap', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'projectId' },
+  { method: 'GET', path: 'cong-no-nha-cung-cap', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'none' },
+  { method: 'GET', path: 'du-an/:projectId/nhan-su', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'projectId' },
+];
+
+/** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */
+export const NON_SENSITIVE_EXPORTS: Readonly<Record<string, string>> = {
+  'du-an/:projectId/ho-so-hoan-thanh/muc-luc/xuat-excel': 'Mục lục hồ sơ hoàn thành: tên mục và tên tệp, không có đơn giá, công nợ, hồ sơ nhân sự.',
+};
+
+/** Bỏ dấu / đầu và tiền tố api/ của đường dẫn Express (ví dụ "/api/hop-dong/:id/boq"). */
+export function normalizeRoutePath(routePath: string, prefix = 'api'): string {
+  let p = routePath.replace(/^\/+/, '').replace(/\/+$/, '');
+  if (p === prefix) return '';
+  if (p.startsWith(`${prefix}/`)) p = p.slice(prefix.length + 1);
+  return p;
+}
+
+export function findSensitiveRoute(method: string, routePath: string | undefined): SensitiveRoute | null {
+  if (!routePath) return null;
+  const path = normalizeRoutePath(routePath);
+  return SENSITIVE_ROUTES.find((r) => r.method === method.toUpperCase() && r.path === path) ?? null;
+}

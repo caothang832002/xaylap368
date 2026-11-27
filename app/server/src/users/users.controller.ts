@@ -1,12 +1,15 @@
 // IAM-01: quản trị người dùng, gán vai trò theo dự án, cấp quyền riêng. Chỉ quyền NGUOI_DUNG_QUAN_LY.
-import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Post } from '@nestjs/common';
+// M8-2 (docs/46 mục M8): mọi thay đổi quyền ghi vào nhật ký truy cập; khóa, mở khóa tài khoản; mời tài khoản ngoài.
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { AccessLogService } from '../access/access-log.service.js';
+import { EXTERNAL_ROLE_LABELS, EXTERNAL_ROLES, isExternalRole } from '../access/external-access.js';
 import { GRANTABLE_PERMISSIONS } from '../access/permissions.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { hashPassword } from '../auth/password.js';
 import { requirePermission } from '../common/guards.js';
-import { parseInput, zUuid } from '../common/validation.js';
+import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -26,71 +29,237 @@ const GrantInput = z.object({
   quyen: z.enum(GRANTABLE_PERMISSIONS as unknown as [string, ...string[]]),
 });
 
-@Controller('nguoi-dung')
-export class UsersController {
-  constructor(private readonly prisma: PrismaService) {}
+const LockInput = z.object({ lyDo: z.string().trim().min(1, 'Cần ghi lý do khóa tài khoản.') });
 
-  @Get()
+const InviteExternalInput = z.object({
+  tenDangNhap: z.string().min(3).max(64),
+  hoTen: z.string().min(1),
+  matKhau: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự.'),
+  vaiTro: z.enum(EXTERNAL_ROLES),
+  duAnId: zUuid,
+  doiTacId: zUuid.nullable().optional(),
+  hetHan: zDate.nullable().optional(),
+});
+
+const UpdateExternalInput = z.object({
+  hoTen: z.string().min(1).optional(),
+  doiTacId: zUuid.nullable().optional(),
+  hetHan: zDate.nullable().optional(),
+});
+
+const USER_VIEW = { id: true, username: true, fullName: true, active: true, external: true, partnerId: true, expiresAt: true, roles: true, grants: true } as const;
+
+@Controller()
+export class UsersController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessLog: AccessLogService,
+  ) {}
+
+  @Get('nguoi-dung')
   async list(@CurrentUser() me: UserContext) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
-    return this.prisma.user.findMany({
-      select: { id: true, username: true, fullName: true, active: true, roles: true, grants: true },
-      orderBy: { username: 'asc' },
-    });
+    return this.prisma.user.findMany({ select: USER_VIEW, orderBy: { username: 'asc' } });
   }
 
-  @Post()
+  @Post('nguoi-dung')
   async create(@CurrentUser() me: UserContext, @Body() body: unknown) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
     const input = parseInput(CreateUserInput, body);
-    const exists = await this.prisma.user.findUnique({ where: { username: input.tenDangNhap } });
-    if (exists) throw new BadRequestException('Tên đăng nhập đã tồn tại.');
+    await this.ensureUsernameFree(input.tenDangNhap);
     const user = await this.prisma.user.create({
       data: { username: input.tenDangNhap, fullName: input.hoTen, passwordHash: await hashPassword(input.matKhau) },
     });
+    await this.accessLog.recordPermissionChange(me, 'TAO_TAI_KHOAN', user);
     return { id: user.id, tenDangNhap: user.username, hoTen: user.fullName };
   }
 
-  @Post(':id/vai-tro')
+  @Post('nguoi-dung/:id/vai-tro')
   async assignRole(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
     const input = parseInput(AssignRoleInput, body);
-    await this.ensureUser(id);
+    const user = await this.userOr404(id);
     if (input.duAnId) await this.ensureProject(input.duAnId);
-    return this.prisma.roleAssignment.create({
+    // M8-2: vai trò ngoài chỉ gán cho tài khoản ngoài và luôn theo một dự án; tài khoản ngoài không nhận vai trò trong công ty.
+    const externalRole = isExternalRole(input.vaiTro);
+    if (externalRole !== user.external) {
+      throw new BadRequestException(user.external ? 'Tài khoản ngoài chỉ nhận vai trò tư vấn giám sát, chủ đầu tư hoặc thầu phụ.' : 'Vai trò này chỉ dành cho tài khoản ngoài. Hãy mời tài khoản ngoài riêng.');
+    }
+    if (externalRole && !input.duAnId) throw new BadRequestException('Vai trò của tài khoản ngoài phải gắn với một dự án cụ thể.');
+    if (input.vaiTro === 'THAU_PHU' && !user.partnerId) throw new BadRequestException('Tài khoản thầu phụ phải gắn với đối tác là thầu phụ đó.');
+    const assignment = await this.prisma.roleAssignment.create({
       data: { userId: id, role: input.vaiTro, projectId: input.duAnId },
     });
+    await this.accessLog.recordPermissionChange(me, 'GAN_VAI_TRO', user, { vaiTro: input.vaiTro }, input.duAnId);
+    return assignment;
   }
 
-  @Delete(':id/vai-tro/:assignmentId')
+  @Delete('nguoi-dung/:id/vai-tro/:assignmentId')
   async revokeRole(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('assignmentId') assignmentId: string) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
-    const { count } = await this.prisma.roleAssignment.deleteMany({ where: { id: assignmentId, userId: id } });
-    if (count === 0) throw new NotFoundException('Không tìm thấy vai trò cần gỡ.');
+    const user = await this.userOr404(id);
+    const assignment = zUuid.safeParse(assignmentId).success ? await this.prisma.roleAssignment.findFirst({ where: { id: assignmentId, userId: id } }) : null;
+    if (!assignment) throw new NotFoundException('Không tìm thấy vai trò cần gỡ.');
+    await this.prisma.roleAssignment.delete({ where: { id: assignment.id } });
+    await this.accessLog.recordPermissionChange(me, 'GO_VAI_TRO', user, { vaiTro: assignment.role }, assignment.projectId);
     return { daGo: true };
   }
 
-  @Post(':id/quyen-cap-rieng')
+  @Post('nguoi-dung/:id/quyen-cap-rieng')
   async grant(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
     const input = parseInput(GrantInput, body);
-    await this.ensureUser(id);
+    const user = await this.userOr404(id);
+    // M8-2: tài khoản ngoài không được cấp riêng quyền xem đơn giá giao thầu, giá kho.
+    if (user.external) throw new BadRequestException('Không cấp quyền riêng cho tài khoản ngoài.');
     await this.ensureProject(input.duAnId);
-    return this.prisma.permissionGrant.upsert({
+    const grant = await this.prisma.permissionGrant.upsert({
       where: { userId_projectId_permission: { userId: id, projectId: input.duAnId, permission: input.quyen } },
       create: { userId: id, projectId: input.duAnId, permission: input.quyen, grantedById: me.userId },
       update: {},
     });
+    await this.accessLog.recordPermissionChange(me, 'CAP_QUYEN_RIENG', user, { quyen: input.quyen }, input.duAnId);
+    return grant;
   }
 
-  private async ensureUser(id: string) {
+  @Delete('nguoi-dung/:id/quyen-cap-rieng/:grantId')
+  async revokeGrant(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('grantId') grantId: string) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    const user = await this.userOr404(id);
+    const grant = zUuid.safeParse(grantId).success ? await this.prisma.permissionGrant.findFirst({ where: { id: grantId, userId: id } }) : null;
+    if (!grant) throw new NotFoundException('Không tìm thấy quyền cần thu.');
+    await this.prisma.permissionGrant.delete({ where: { id: grant.id } });
+    await this.accessLog.recordPermissionChange(me, 'THU_QUYEN_RIENG', user, { quyen: grant.permission }, grant.projectId);
+    return { daThu: true };
+  }
+
+  /** Khóa tài khoản: người bị khóa không đăng nhập, không gọi API được nữa (kể cả phiên đang mở). Dữ liệu họ đã lập giữ nguyên. */
+  @Post('nguoi-dung/:id/khoa')
+  async lock(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    const input = parseInput(LockInput, body);
+    const user = await this.userOr404(id);
+    if (user.id === me.userId) throw new ForbiddenException('Không tự khóa tài khoản của chính mình.');
+    await this.prisma.user.update({ where: { id }, data: { active: false } });
+    await this.accessLog.recordPermissionChange(me, 'KHOA_TAI_KHOAN', user, { lyDo: input.lyDo });
+    return { id, hoatDong: false };
+  }
+
+  @Post('nguoi-dung/:id/mo-khoa')
+  async unlock(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    const user = await this.userOr404(id);
+    await this.prisma.user.update({ where: { id }, data: { active: true } });
+    await this.accessLog.recordPermissionChange(me, 'MO_KHOA_TAI_KHOAN', user);
+    return { id, hoatDong: true };
+  }
+
+  // ------------------------------------------------------------ Tài khoản ngoài (M8-2)
+
+  /** Vai trò ngoài và phạm vi mặc định, để màn hình mời hiển thị. */
+  @Get('tai-khoan-ngoai/vai-tro')
+  externalRoles(@CurrentUser() me: UserContext) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    return EXTERNAL_ROLES.map((ma) => ({ ma, ten: EXTERNAL_ROLE_LABELS[ma], canDoiTac: ma === 'THAU_PHU' }));
+  }
+
+  @Get('tai-khoan-ngoai')
+  async listExternal(@CurrentUser() me: UserContext, @Query('duAnId') projectId?: string) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    const byProject = projectId && zUuid.safeParse(projectId).success ? { roles: { some: { projectId } } } : {};
+    const users = await this.prisma.user.findMany({ where: { external: true, ...byProject }, select: USER_VIEW, orderBy: { username: 'asc' } });
+    const partnerIds = [...new Set(users.map((u) => u.partnerId).filter((p): p is string => Boolean(p)))];
+    const partners = partnerIds.length ? await this.prisma.partner.findMany({ where: { id: { in: partnerIds } }, select: { id: true, name: true } }) : [];
+    const nameOf = new Map(partners.map((p) => [p.id, p.name]));
+    const now = Date.now();
+    return users.map((u) => ({ ...u, tenDoiTac: u.partnerId ? (nameOf.get(u.partnerId) ?? null) : null, daHetHan: Boolean(u.expiresAt && u.expiresAt.getTime() <= now) }));
+  }
+
+  /**
+   * Mời một tài khoản ngoài vào MỘT dự án với một vai trò ngoài. Tài khoản ngoài bị chặn mọi chức năng trừ phần mở đích danh
+   * cho vai trò đó (src/access/external-access.ts). Thầu phụ bắt buộc gắn đối tác: chỉ thấy hợp đồng giao thầu của đối tác đó.
+   */
+  @Post('tai-khoan-ngoai')
+  async inviteExternal(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    const input = parseInput(InviteExternalInput, body);
+    await this.ensureUsernameFree(input.tenDangNhap);
+    await this.ensureProject(input.duAnId);
+    if (input.vaiTro === 'THAU_PHU' && !input.doiTacId) throw new BadRequestException('Tài khoản thầu phụ phải gắn với đối tác là thầu phụ đó.');
+    if (input.doiTacId) await this.ensurePartner(input.doiTacId);
+    this.assertFutureExpiry(input.hetHan);
+    const user = await this.prisma.user.create({
+      data: {
+        username: input.tenDangNhap,
+        fullName: input.hoTen,
+        passwordHash: await hashPassword(input.matKhau),
+        external: true,
+        partnerId: input.doiTacId ?? null,
+        expiresAt: input.hetHan ? endOfDay(input.hetHan) : null,
+        invitedById: me.userId,
+        roles: { create: { role: input.vaiTro, projectId: input.duAnId } },
+      },
+      select: USER_VIEW,
+    });
+    await this.accessLog.recordPermissionChange(me, 'MOI_TAI_KHOAN_NGOAI', user, { vaiTro: input.vaiTro, doiTacId: input.doiTacId ?? null, hetHan: user.expiresAt }, input.duAnId);
+    return user;
+  }
+
+  /** Sửa họ tên, đối tác, hạn mời của tài khoản ngoài (gia hạn hoặc rút ngắn). */
+  @Put('tai-khoan-ngoai/:id')
+  async updateExternal(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    const input = parseInput(UpdateExternalInput, body);
+    const user = await this.userOr404(id);
+    if (!user.external) throw new BadRequestException('Đây không phải tài khoản ngoài.');
+    if (input.doiTacId) await this.ensurePartner(input.doiTacId);
+    if (input.doiTacId === null && (await this.prisma.roleAssignment.count({ where: { userId: id, role: 'THAU_PHU' } })) > 0) {
+      throw new BadRequestException('Tài khoản thầu phụ phải gắn với đối tác là thầu phụ đó.');
+    }
+    const after = await this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(input.hoTen !== undefined ? { fullName: input.hoTen } : {}),
+        ...(input.doiTacId !== undefined ? { partnerId: input.doiTacId } : {}),
+        ...(input.hetHan !== undefined ? { expiresAt: input.hetHan ? endOfDay(input.hetHan) : null } : {}),
+      },
+      select: USER_VIEW,
+    });
+    await this.accessLog.recordPermissionChange(me, 'SUA_TAI_KHOAN_NGOAI', user, {
+      truoc: { doiTacId: user.partnerId, hetHan: user.expiresAt },
+      sau: { doiTacId: after.partnerId, hetHan: after.expiresAt },
+    });
+    return after;
+  }
+
+  private assertFutureExpiry(date: Date | null | undefined): void {
+    if (date && endOfDay(date).getTime() <= Date.now()) throw new BadRequestException('Hạn mời phải từ hôm nay trở đi.');
+  }
+
+  private async ensureUsernameFree(username: string) {
+    const exists = await this.prisma.user.findUnique({ where: { username } });
+    if (exists) throw new BadRequestException('Tên đăng nhập đã tồn tại.');
+  }
+
+  private async userOr404(id: string) {
     const parsed = zUuid.safeParse(id);
-    const user = parsed.success ? await this.prisma.user.findUnique({ where: { id } }) : null;
+    const user = parsed.success ? await this.prisma.user.findUnique({ where: { id }, select: { id: true, username: true, external: true, partnerId: true, expiresAt: true } }) : null;
     if (!user) throw new NotFoundException('Không tìm thấy người dùng.');
+    return user;
   }
 
   private async ensureProject(id: string) {
     const project = await this.prisma.project.findUnique({ where: { id }, select: { id: true } });
     if (!project) throw new NotFoundException('Không tìm thấy dự án.');
   }
+
+  private async ensurePartner(id: string) {
+    const partner = await this.prisma.partner.findUnique({ where: { id }, select: { id: true } });
+    if (!partner) throw new NotFoundException('Không tìm thấy đối tác.');
+  }
+}
+
+/** Hạn mời tính hết ngày ghi (giờ UTC). */
+function endOfDay(date: Date): Date {
+  return new Date(date.getTime() + 24 * 60 * 60 * 1000 - 1);
 }

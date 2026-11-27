@@ -8,10 +8,10 @@ export type ConfirmRole = 'CHI_HUY_TRUONG' | 'TU_VAN_GIAM_SAT' | 'CHU_DAU_TU';
 export const DEFAULT_CONFIRM_ROLES: readonly ConfirmRole[] = ['CHI_HUY_TRUONG'];
 
 /**
- * Vai trò hệ thống nào được xác nhận nhật ký với tư cách gì. Tài khoản ngoài (tư vấn giám sát, chủ đầu tư)
- * bổ sung ở đây khi làm việc M8-2.
+ * Vai trò hệ thống nào được xác nhận nhật ký với tư cách gì. M8-2: tài khoản ngoài của tư vấn giám sát, chủ đầu tư
+ * xác nhận với đúng tư cách của mình.
  */
-export const CONFIRM_ROLE_OF_SYSTEM_ROLE: Readonly<Record<string, ConfirmRole>> = { CHI_HUY_TRUONG: 'CHI_HUY_TRUONG' };
+export const CONFIRM_ROLE_OF_SYSTEM_ROLE: Readonly<Record<string, ConfirmRole>> = { CHI_HUY_TRUONG: 'CHI_HUY_TRUONG', TU_VAN_GIAM_SAT: 'TU_VAN_GIAM_SAT', CHU_DAU_TU: 'CHU_DAU_TU' };
 
 export const CONFIRM_ROLE_LABELS: Record<ConfirmRole, string> = { CHI_HUY_TRUONG: 'chỉ huy trưởng', TU_VAN_GIAM_SAT: 'tư vấn giám sát', CHU_DAU_TU: 'chủ đầu tư' };
 

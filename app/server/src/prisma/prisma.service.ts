@@ -1,6 +1,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { projectScopeExtension } from '../access/project-scope.js';
+import { externalRowCondition } from '../access/external-access.js';
+import { projectScopeExtension, scopeSqlProjectIds, type ExtraRowCondition } from '../access/project-scope.js';
 import { visibleProjects, type UserContext } from '../access/user-context.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 
@@ -24,7 +25,21 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
 
   /** Client đã gắn lớp lọc phạm vi theo các dự án người dùng được xem. */
   forUser(ctx: UserContext) {
-    return this.$extends(projectScopeExtension(visibleProjects(ctx)));
+    const projects = visibleProjects(ctx);
+    return this.$extends(projectScopeExtension(projects, ctx.external ? this.externalRows(ctx, scopeSqlProjectIds(projects) ?? []) : undefined));
+  }
+
+  /**
+   * M8-2 (docs/46 mục M8): tài khoản ngoài bị thu hẹp thêm theo dòng (src/access/external-access.ts). Biên bản nghiệm thu
+   * không có quan hệ sang hợp đồng nên tra mã các hợp đồng tài khoản này được thấy rồi lọc theo đó.
+   */
+  private externalRows(ctx: UserContext, projectIds: string[]): ExtraRowCondition {
+    return async (model) => {
+      const cond = externalRowCondition(ctx, model);
+      if (model !== 'AcceptanceRecord') return cond;
+      const contracts = await this.contract.findMany({ where: { AND: [{ projectId: { in: projectIds } }, externalRowCondition(ctx, 'Contract') ?? {}] }, select: { id: true } });
+      return { ...cond, contractId: { in: contracts.map((c) => c.id) } };
+    };
   }
 
   async onModuleDestroy(): Promise<void> {

@@ -20,6 +20,10 @@ export interface UserContext {
   roles: RoleScope[];
   /** Quyền cấp riêng theo dự án. */
   grants: { projectId: string; permission: string }[];
+  /** M8-2: tài khoản ngoài (tư vấn giám sát, chủ đầu tư, thầu phụ). Không khai báo = tài khoản trong công ty. */
+  external?: boolean;
+  /** M8-2: đối tác mà tài khoản ngoài đại diện (thầu phụ: chỉ thấy hợp đồng giao thầu của đối tác này). */
+  partnerId?: string | null;
 }
 
 /** Tập dự án: 'ALL' (mọi dự án) hoặc danh sách mã dự án. */

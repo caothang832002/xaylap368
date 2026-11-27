@@ -100,6 +100,10 @@ export const ROLE_LABELS: Record<string, string> = {
   KY_THUAT_HIEN_TRUONG: 'Kỹ thuật hiện trường',
   THU_KHO: 'Thủ kho',
   PHONG_VAT_TU: 'Phòng vật tư',
+  // M8-2: vai trò của tài khoản ngoài.
+  TU_VAN_GIAM_SAT: 'Tư vấn giám sát',
+  CHU_DAU_TU: 'Chủ đầu tư',
+  THAU_PHU: 'Thầu phụ',
 };
 
 export function roleText(me: Me | null): string {

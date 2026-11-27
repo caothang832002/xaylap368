@@ -1,4 +1,5 @@
 // Dự án và gói thầu. Đọc, ghi qua lớp lọc phạm vi dùng chung (IAM-01, docs/40 mục 5).
+import { ExternalAllowed, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
@@ -69,6 +70,7 @@ function bidPackageData(input: z.infer<typeof UpdateBidPackageInput>) {
 export class ProjectsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
   @Get('du-an')
   list(@CurrentUser() me: UserContext) {
     return this.prisma.forUser(me).project.findMany({

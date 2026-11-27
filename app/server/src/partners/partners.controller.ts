@@ -205,6 +205,8 @@ export const PARTNER_REFERENCES: readonly (readonly [string, string])[] = [
   ['guarantee', 'bankId'],
   ['guarantee', 'beneficiaryId'],
   ['bankCreditLine', 'bankId'],
+  // M8-2: tài khoản ngoài đại diện đối tác — hợp nhất đối tác thì tài khoản đi theo đối tác đích.
+  ['user', 'partnerId'],
 ];
 
 type UpdateManyDelegate = { updateMany(args: { where: object; data: object }): Promise<unknown> };
