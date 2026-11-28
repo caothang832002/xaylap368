@@ -14,12 +14,15 @@ import { hashPassword } from '../auth/password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { loadChainData, loadContractChanges } from './fake-chain-loader.js';
 import { httpApiClient, loadFakeData, type LoadResult } from './fake-data-loader.js';
+import { COMPANY_PROGRESS_KEY, companyBudgetMs, loadCompanyStep, type CompanyProgress } from './fake-company-loader.js';
 import { loadLaborAndMachines } from './fake-labor-loader.js';
 import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
 const DEFAULT_CHAIN_FILE = resolve(here, '../../../../data/gia-lap/chuoi-toan-trinh.json');
+const DEFAULT_COMPANY_FILE = resolve(here, '../../../../data/gia-lap/cong-ty-gia-lap.json');
+
 
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production' && process.env.CHO_PHEP_NAP_GIA_LAP !== 'co') {
@@ -138,6 +141,21 @@ async function main(): Promise<void> {
         chainAccounts = chain.taiKhoan;
         console.log(`Đã nạp dữ liệu giả lập toàn chuỗi: ${chain.nhatKyIds.length} nhật ký, ${chain.bienBanIds.length} biên bản nghiệm thu, ${chain.kyThanhToanIds.length} kỳ thanh toán, 1 hóa đơn, 1 lần thu tiền, ${chain.phieuXuatIds.length + 1} phiếu kho.`);
       }
+    }
+    // 3. GL-3 (docs/59): bộ công ty giả lập — nạp TỪNG PHẦN có giới hạn thời gian; lần cập nhật sau nạp tiếp. SEED_CONG_TY=khong để tắt.
+    // Tiến độ nạp lưu ở AppSetting `seed.congTyGiaLap` (sổ ghi chép của lệnh nạp, không phải dữ liệu nghiệp vụ).
+    if (process.env.SEED_CONG_TY !== 'khong') {
+      const companyData = JSON.parse(readFileSync(process.env.SEED_CONG_TY_FILE ?? DEFAULT_COMPANY_FILE, 'utf8'));
+      const store = {
+        read: async () => ((await prisma.appSetting.findUnique({ where: { key: COMPANY_PROGRESS_KEY } }))?.value ?? null) as CompanyProgress | null,
+        write: async (value: CompanyProgress) => {
+          await prisma.appSetting.upsert({ where: { key: COMPANY_PROGRESS_KEY }, create: { key: COMPANY_PROGRESS_KEY, value: value as never }, update: { value: value as never } });
+        },
+      };
+      const step = await loadCompanyStep(api, adminToken, companyData, { today: new Date(), suffix: '', password, budgetMs: companyBudgetMs(process.env.SEED_CONG_TY_GIAY), log: (m) => console.log(`  ${m}`) }, store);
+      if (step.xong) console.log(step.daNapLanNay.length ? 'Đã nạp xong bộ công ty giả lập (20 dự án).' : 'Bộ công ty giả lập đã nạp đủ; bỏ qua.');
+      else console.log(`Bộ công ty giả lập: lần này nạp ${step.daNapLanNay.length} phần, còn ${step.conLai.length} phần — lần cập nhật sau nạp tiếp.`);
+      if (step.dangDo.length) console.log(`Cảnh báo: ${step.dangDo.length} phần dự án bị ngắt giữa chừng ở lần trước, không nạp lại: ${step.dangDo.join(', ')}.`);
     }
     console.log(`Dự án: ${result.duAnId}`);
     console.log('Tài khoản (mật khẩu theo SEED_PASSWORD):');

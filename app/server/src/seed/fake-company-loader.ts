@@ -1,0 +1,549 @@
+// GL-3 (docs/59 mục 1–3): nạp bộ dữ liệu "công ty giả lập" (data/gia-lap/cong-ty-gia-lap.json) QUA API bằng đúng vai trò
+// từng bước, như bộ M1 và bộ toàn chuỗi — mọi quy tắc nghiệp vụ, phân quyền, người lập không tự duyệt, SUB-01 đều được áp.
+//
+// Nạp TỪNG PHẦN có giới hạn thời gian (docs/59 mục 1): bản chạy thử gọi lệnh nạp lúc ứng dụng đang tắt, nên mỗi lần chạy chỉ
+// nạp tối đa `budgetMs` (mặc định 180 giây ở lệnh nạp), đánh dấu phần đã nạp, lần sau nạp tiếp. Mỗi PHẦN là một đơn vị:
+//   khung:doi-tac, khung:nguoi-dung, khung:vat-tu, khung:nhan-cong, khung:may (danh mục chung), rồi du-an:<mã dự án> (20 phần).
+// Phần đang làm thì làm cho xong (không cắt giữa chừng), hết giờ thì không bắt đầu phần mới. Lần chạy nào cũng làm ít nhất
+// một phần, để chắc chắn tiến lên. Đã nạp đủ thì lần sau bỏ qua ngay.
+//
+// Chạy lại không nhân đôi: phần đã đánh dấu thì bỏ qua; phần danh mục làm lại được (bỏ qua mã đã có); phần dự án bị ngắt giữa
+// chừng (dự án đã có mà chưa đánh dấu) thì KHÔNG nạp lại, ghi vào `dangDo` để người chạy thử biết (không đoán, không xóa).
+//
+// Phần này chỉ là KHUNG (người dùng, đối tác, danh mục vật tư – máy – tổ đội – công nhân, đơn giá công, 20 dự án, hạng mục, BOQ,
+// hợp đồng, liên danh, giao thầu, tạm ứng, bảo lãnh, nhân sự chủ chốt). Phần vận hành (GL-4) và tiền – hồ sơ (GL-5) thêm phần
+// mới cùng cơ chế. Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu nào. Chỉ dữ liệu GIẢ trong data/gia-lap/.
+import { resolveDate, type ApiClient } from './fake-data-loader.js';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Json = any;
+
+/** Khóa AppSetting lưu tiến độ nạp (sổ ghi chép của lệnh nạp, không phải dữ liệu nghiệp vụ). */
+export const COMPANY_PROGRESS_KEY = 'seed.congTyGiaLap';
+
+export interface CompanyProgress {
+  /** Các phần đã nạp xong. */
+  daNap: string[];
+  /** Phần dự án bị ngắt giữa chừng ở lần trước (dự án đã có, chưa đánh dấu): không nạp lại. */
+  dangDo: string[];
+  /** Phần đang làm (để biết lần trước có bị ngắt không). */
+  dangLam: string | null;
+}
+
+export interface ProgressStore {
+  read(): Promise<CompanyProgress | null>;
+  write(progress: CompanyProgress): Promise<void>;
+}
+
+export interface CompanyLoadOptions {
+  today: Date;
+  /** Hậu tố mã, tên đăng nhập (bài kiểm thử dùng để không trùng); lệnh nạp thật để trống. */
+  suffix: string;
+  password: string;
+  /** Giới hạn thời gian một lần chạy (mili giây). */
+  budgetMs: number;
+  /** Đồng hồ (bài kiểm thử thay được). */
+  now?: () => number;
+  log?: (message: string) => void;
+}
+
+export interface CompanyStepResult {
+  daNapLanNay: string[];
+  conLai: string[];
+  dangDo: string[];
+  xong: boolean;
+}
+
+// Tên hiển thị của mã nghề, mã loại máy trong tệp dữ liệu (danh mục nghề, loại máy là cấu hình của 368 — lệnh nạp chỉ THÊM
+// tên còn thiếu vào danh mục, không xóa, không đổi tên mục 368 đã có).
+const TRADE_NAMES: Record<string, string> = {
+  NE: 'Thợ nề', BE_TONG: 'Thợ bê tông', COT_THEP: 'Thợ sắt', COP_PHA: 'Thợ cốp pha', LAI_MAY: 'Lái máy', PHU: 'Lao động phổ thông',
+  HAN: 'Thợ hàn', KHOAN_COC: 'Thợ khoan cọc', DIEN: 'Thợ điện',
+};
+const MACHINE_TYPE_NAMES: Record<string, string> = {
+  MAY_DAO: 'Máy đào', MAY_UI: 'Máy ủi', LU_RUNG: 'Máy lu', LU_LOP: 'Máy lu', MAY_RAI: 'Máy rải', O_TO_TU_DO: 'Ô tô tự đổ', CAN_CAU: 'Cần cẩu',
+  KHOAN_COC: 'Máy khoan cọc nhồi', TRAM_TRON: 'Trạm trộn', MAY_PHAT: 'Trạm phát điện', XE_BON: 'Xe bồn', BOM_BT: 'Máy bơm bê tông',
+};
+export const tradeName = (code: string) => TRADE_NAMES[code] ?? code;
+export const machineTypeName = (code: string) => MACHINE_TYPE_NAMES[code] ?? code;
+
+/** Đơn giá máy của 368 có hiệu lực từ ngày này (ngày cố định trước mọi hợp đồng của bộ dữ liệu). */
+const MACHINE_RATE_FROM = '2024-01-01';
+
+/** GL-3: giới hạn thời gian một lần nạp bộ công ty giả lập (giây), biến SEED_CONG_TY_GIAY, mặc định 180. */
+export function companyBudgetMs(value: string | undefined): number {
+  const seconds = value === undefined || value.trim() === '' ? 180 : Number(value);
+  if (!Number.isFinite(seconds) || seconds < 0) throw new Error(`SEED_CONG_TY_GIAY phải là số giây không âm (đang là "${value}").`);
+  return Math.round(seconds * 1000);
+}
+
+/** Thứ tự các phần của bộ khung. */
+export function companyUnits(data: Json): string[] {
+  return ['khung:doi-tac', 'khung:nguoi-dung', 'khung:vat-tu', 'khung:nhan-cong', 'khung:may', ...data.duAn.map((p: Json) => `du-an:${p.ma}`)];
+}
+
+export async function loadCompanyStep(api: ApiClient, adminToken: string, data: Json, opts: CompanyLoadOptions, store: ProgressStore): Promise<CompanyStepResult> {
+  const now = opts.now ?? Date.now;
+  const log = opts.log ?? (() => undefined);
+  const started = now();
+  const progress: CompanyProgress = { daNap: [], dangDo: [], dangLam: null, ...((await store.read()) ?? {}) };
+  if (progress.dangLam) log(`Lần nạp trước bị ngắt khi đang làm phần ${progress.dangLam}.`);
+  const units = companyUnits(data);
+  const ctx = new CompanyContext(api, adminToken, data, opts);
+  const doneNow: string[] = [];
+
+  for (const unit of units) {
+    if (progress.daNap.includes(unit) || progress.dangDo.includes(unit)) continue;
+    if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
+    progress.dangLam = unit;
+    await store.write(progress);
+    const outcome = await ctx.run(unit);
+    if (outcome === 'DANG_DO') {
+      progress.dangDo.push(unit);
+      log(`Phần ${unit}: dự án đã có trong cơ sở dữ liệu nhưng chưa nạp xong ở lần trước — bỏ qua, không nạp lại.`);
+    } else {
+      progress.daNap.push(unit);
+      doneNow.push(unit);
+      log(`Đã nạp phần ${unit}.`);
+    }
+    progress.dangLam = null;
+    await store.write(progress);
+  }
+  const remaining = units.filter((u) => !progress.daNap.includes(u) && !progress.dangDo.includes(u));
+  return { daNapLanNay: doneNow, conLai: remaining, dangDo: [...progress.dangDo], xong: remaining.length === 0 };
+}
+
+/** Kho tiến độ trong bộ nhớ (bài kiểm thử). */
+export function memoryProgressStore(): ProgressStore & { value: CompanyProgress | null } {
+  const store = {
+    value: null as CompanyProgress | null,
+    read: async () => (store.value ? structuredClone(store.value) : null),
+    write: async (p: CompanyProgress) => {
+      store.value = structuredClone(p);
+    },
+  };
+  return store;
+}
+
+class CompanyContext {
+  private readonly sfx: string;
+  private partnerIds: Map<string, string> | null = null;
+  private userIds: Map<string, string> | null = null;
+  private readonly tokens = new Map<string, string>();
+
+  constructor(
+    private readonly api: ApiClient,
+    private readonly admin: string,
+    private readonly data: Json,
+    private readonly opts: CompanyLoadOptions,
+  ) {
+    this.sfx = opts.suffix;
+  }
+
+  private call(token: string, method: string, path: string, body?: unknown): Promise<Json> {
+    return this.api.call(method, path, body ?? {}, token);
+  }
+
+  private date(value: string | null | undefined): string | null {
+    return value ? resolveDate(value, this.opts.today) : null;
+  }
+
+  async run(unit: string): Promise<'XONG' | 'DANG_DO'> {
+    if (unit === 'khung:doi-tac') await this.partners();
+    else if (unit === 'khung:nguoi-dung') await this.users();
+    else if (unit === 'khung:vat-tu') await this.materials();
+    else if (unit === 'khung:nhan-cong') await this.labor();
+    else if (unit === 'khung:may') await this.machines();
+    else if (unit.startsWith('du-an:')) return this.project(unit.slice('du-an:'.length));
+    else throw new Error(`Không biết phần nạp "${unit}".`);
+    return 'XONG';
+  }
+
+  // ---------------------------------------------------------------- tra cứu theo mã (để chạy lại không nhân đôi)
+
+  private async partnerMap(): Promise<Map<string, string>> {
+    if (!this.partnerIds) {
+      const rows = (await this.call(this.admin, 'GET', '/doi-tac')) as { id: string; code: string }[];
+      const byCode = new Map(rows.map((r) => [r.code, r.id]));
+      this.partnerIds = new Map();
+      for (const p of this.data.doiTac) {
+        const id = byCode.get(`${p.ma}${this.sfx}`);
+        if (id) this.partnerIds.set(p.khoa, id);
+      }
+    }
+    return this.partnerIds;
+  }
+
+  private async partner(key: string): Promise<string> {
+    const id = (await this.partnerMap()).get(key);
+    if (!id) throw new Error(`Đối tác giả lập "${key}" chưa có trong cơ sở dữ liệu (phần khung:doi-tac chưa nạp).`);
+    return id;
+  }
+
+  private async userMap(): Promise<Map<string, string>> {
+    if (!this.userIds) {
+      const rows = (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string }[];
+      this.userIds = new Map(rows.map((r) => [r.username, r.id]));
+    }
+    return this.userIds;
+  }
+
+  private username(u: Json): string {
+    return `${u.tenDangNhap}${this.sfx}`;
+  }
+
+  private async token(username: string): Promise<string> {
+    let t = this.tokens.get(username);
+    if (!t) {
+      t = await this.api.login(username, this.opts.password);
+      this.tokens.set(username, t);
+    }
+    return t;
+  }
+
+  /** Tài khoản đúng vai trò cho dự án: ưu tiên người được giao riêng dự án này, không có thì người toàn công ty. */
+  private actor(role: string, projectCode: string): Json {
+    const users = this.data.nguoiDung.filter((u: Json) => u.vaiTro === role && !u.taiKhoanNgoai);
+    const found = users.find((u: Json) => u.duAn.includes(projectCode)) ?? users.find((u: Json) => u.toanCongTy);
+    if (!found) throw new Error(`Bộ dữ liệu giả lập thiếu tài khoản ${role} cho dự án ${projectCode}.`);
+    return found;
+  }
+
+  private employee(code: string | null | undefined): Json | null {
+    return code ? (this.data.nhanVien.find((e: Json) => e.ma === code) ?? null) : null;
+  }
+
+  // ---------------------------------------------------------------- khung:doi-tac
+
+  private async partners(): Promise<void> {
+    const existing = await this.partnerMap();
+    for (const p of this.data.doiTac) {
+      if (existing.has(p.khoa)) continue; // đã có (lần trước hoặc pháp nhân 368 của bộ M1)
+      const created = await this.call(this.admin, 'POST', '/doi-tac', {
+        ma: `${p.ma}${this.sfx}`,
+        ten: p.ten,
+        maSoThue: p.maSoThue,
+        vaiTro: p.vaiTro,
+        laPhapNhan368: p.laPhapNhan368 ?? false,
+        boQuaTrungMaSoThue: this.sfx !== '',
+      });
+      existing.set(p.khoa, created.id);
+    }
+    // Hạn mức ngân hàng cần kế toán trưởng: nạp ở phần người dùng (sau khi có tài khoản).
+  }
+
+  // ---------------------------------------------------------------- khung:nguoi-dung
+
+  private async users(): Promise<void> {
+    const existing = await this.userMap();
+    for (const u of this.data.nguoiDung) {
+      if (u.taiKhoanNgoai) continue; // tài khoản ngoài luôn theo một dự án: tạo ở phần dự án đó
+      const username = this.username(u);
+      if (existing.has(username)) continue;
+      const created = await this.call(this.admin, 'POST', '/nguoi-dung', { tenDangNhap: username, hoTen: u.hoTen, matKhau: this.opts.password });
+      existing.set(username, created.id);
+      if (u.toanCongTy) await this.call(this.admin, 'POST', `/nguoi-dung/${created.id}/vai-tro`, { vaiTro: u.vaiTro, duAnId: null });
+    }
+    // Hạn mức tín dụng ngân hàng: kế toán trưởng toàn công ty đặt (ghi đè được, chạy lại không sinh trùng).
+    const ktt = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'KE_TOAN_TRUONG' && u.toanCongTy);
+    if (ktt) {
+      const token = await this.token(this.username(ktt));
+      for (const line of this.data.hanMucNganHang) await this.call(token, 'PUT', `/ngan-hang/${await this.partner(line.nganHang)}/han-muc`, { hanMuc: line.hanMuc });
+    }
+  }
+
+  // ---------------------------------------------------------------- khung:vat-tu
+
+  private async materials(): Promise<void> {
+    const rows = (await this.call(this.admin, 'GET', '/vat-tu?tatCa=1')) as { ma: string }[];
+    const have = new Set(rows.map((r) => r.ma));
+    for (const m of this.data.vatTu) {
+      const code = `${m.ma}${this.sfx}`;
+      if (have.has(code)) continue;
+      await this.call(this.admin, 'POST', '/vat-tu', { ma: code, ten: m.ten, donVi: m.donVi, nhom: m.nhom });
+    }
+  }
+
+  // ---------------------------------------------------------------- khung:nhan-cong
+
+  private async labor(): Promise<void> {
+    // Danh mục nghề là cấu hình: chỉ thêm tên còn thiếu.
+    const config = await this.call(this.admin, 'GET', '/cau-hinh-cham-cong');
+    const { macDinh: _macDinh, ...current } = config;
+    void _macDinh;
+    const trades = new Set<string>([...this.data.congNhan.map((w: Json) => w.nghe), ...this.data.donGiaCong.map((r: Json) => r.nghe)]);
+    const missing = [...trades].map(tradeName).filter((n) => !current.danhMucNghe.includes(n));
+    if (missing.length) await this.call(this.admin, 'PUT', '/cau-hinh-cham-cong', { ...current, danhMucNghe: [...current.danhMucNghe, ...missing] });
+
+    const users = await this.userMap();
+    const crewRows = (await this.call(this.admin, 'GET', '/to-doi?tatCa=1')) as { id: string; ma: string }[];
+    const crews = new Map(crewRows.map((r) => [r.ma, r.id]));
+    for (const c of this.data.toDoi) {
+      const code = `${c.ma}${this.sfx}`;
+      if (crews.has(code)) continue;
+      const leader = this.data.nguoiDung.find((u: Json) => u.maNhanVien === c.toTruongNhanVien && !u.taiKhoanNgoai);
+      const created = await this.call(this.admin, 'POST', '/to-doi', {
+        ma: code,
+        ten: c.ten,
+        loai: c.loai,
+        doiTacId: c.doiTac ? await this.partner(c.doiTac) : null,
+        toTruongId: leader ? (users.get(this.username(leader)) ?? null) : null,
+        cachGhiChiPhi: c.cheDoChiPhi,
+      });
+      crews.set(code, created.id);
+    }
+    const workerRows = (await this.call(this.admin, 'GET', '/cong-nhan?tatCa=1')) as { ma: string }[];
+    const workers = new Set(workerRows.map((r) => r.ma));
+    // PL-17: công nhân chỉ có mã, họ tên giả, nghề, bậc — không số căn cước, điện thoại, tài khoản.
+    for (const w of this.data.congNhan) {
+      const code = `${w.ma}${this.sfx}`;
+      if (workers.has(code)) continue;
+      await this.call(this.admin, 'POST', '/cong-nhan', { ma: code, hoTen: w.hoTen, toDoiId: crews.get(`${w.to}${this.sfx}`) ?? null, nghe: tradeName(w.nghe), bac: w.bac ?? null, loai: w.loai });
+    }
+    const rateRows = (await this.call(this.admin, 'GET', '/don-gia-cong')) as { nghe: string | null; bac: number | null; tuNgay: string; soTien: string }[];
+    const rateKey = (nghe: string, bac: number | null, tuNgay: string, soTien: string) => `${nghe}|${bac ?? ''}|${tuNgay}|${soTien}`;
+    const rates = new Set(rateRows.map((r) => rateKey(r.nghe ?? '', r.bac, r.tuNgay, String(r.soTien))));
+    for (const r of this.data.donGiaCong) {
+      const key = rateKey(tradeName(r.nghe), r.bac ?? null, r.tuNgay, r.donGia);
+      if (rates.has(key)) continue;
+      await this.call(this.admin, 'POST', '/don-gia-cong', { nghe: tradeName(r.nghe), bac: r.bac ?? null, tuNgay: r.tuNgay, soTien: r.donGia, ghiChu: 'Đơn giá công nội bộ giả lập' });
+      rates.add(key);
+    }
+  }
+
+  // ---------------------------------------------------------------- khung:may
+
+  private async machines(): Promise<void> {
+    const config = await this.call(this.admin, 'GET', '/cau-hinh-may-thi-cong');
+    const { macDinh: _macDinh, ...current } = config;
+    void _macDinh;
+    const missing = [...new Set<string>(this.data.may.map((m: Json) => machineTypeName(m.loai)))].filter((n) => !current.danhMucLoaiMay.includes(n));
+    if (missing.length) await this.call(this.admin, 'PUT', '/cau-hinh-may-thi-cong', { ...current, danhMucLoaiMay: [...current.danhMucLoaiMay, ...missing] });
+
+    const rows = (await this.call(this.admin, 'GET', '/may')) as { id: string; ma: string }[];
+    const have = new Map(rows.map((r) => [r.ma, r.id]));
+    for (const m of this.data.may) {
+      const code = `${m.ma}${this.sfx}`;
+      if (have.has(code)) continue; // máy đã có: không thêm đơn giá lần nữa
+      {
+        const created = await this.call(this.admin, 'POST', '/may', {
+          ma: code,
+          ten: m.ten,
+          loaiMay: machineTypeName(m.loai),
+          hang: m.hang ?? null,
+          doi: m.namSanXuat ?? null,
+          soHuu: m.soHuu,
+          cachDo: m.donViDo,
+          dinhMucNhienLieu: m.dinhMucNhienLieu ?? null,
+          canKiemDinh: m.canKiemDinh ?? false,
+        });
+        have.set(code, created.id);
+      }
+      const id = have.get(code)!;
+      // Đơn giá giờ máy nội bộ: chỉ máy của 368 (máy thuê tính tiền qua hợp đồng thuê, phần GL-4).
+      if (m.soHuu === 'CUA_368' && m.donGia) await this.call(this.admin, 'POST', `/may/${id}/don-gia`, { tuNgay: MACHINE_RATE_FROM, soTien: m.donGia, donVi: m.donViGia, ghiChu: 'Đơn giá giờ máy nội bộ giả lập' });
+    }
+  }
+
+  // ---------------------------------------------------------------- du-an:<mã>
+
+  private async project(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    if (!p) throw new Error(`Bộ dữ liệu giả lập không có dự án ${code}.`);
+    const projectCode = `${p.ma}${this.sfx}`;
+    const projects = (await this.call(this.admin, 'GET', '/du-an')) as { code: string }[];
+    if (projects.some((x) => x.code === projectCode)) return 'DANG_DO';
+
+    // 1. Dự án (quản trị có quyền DU_AN_SUA toàn công ty). Nhóm nguồn vốn tự lấy theo danh mục nguồn vốn chi tiết.
+    const project = await this.call(this.admin, 'POST', '/du-an', {
+      ma: projectCode,
+      ten: p.ten,
+      diaDiem: [p.diaDiem, p.lyTrinh ? `lý trình ${p.lyTrinh.tu} – ${p.lyTrinh.den}` : null].filter(Boolean).join(', '),
+      loaiCongTrinh: p.loaiCongTrinhChiTiet ?? p.loaiCongTrinh,
+      capCongTrinh: p.capCongTrinh,
+      nguonVonChiTiet: p.nguonVonChiTiet,
+      chuDauTuId: await this.partner(p.chuDauTu),
+      tuVanGiamSatId: p.tuVanGiamSat ? await this.partner(p.tuVanGiamSat) : null,
+      ngayQuyetDinhDauTu: p.ngayQuyetDinhDauTu,
+    });
+    const projectId: string = project.id;
+
+    // 2. Giao việc theo dự án: tài khoản trong công ty nhận vai trò ở dự án; tài khoản ngoài được mời vào dự án.
+    const users = await this.userMap();
+    for (const u of this.data.nguoiDung.filter((x: Json) => x.duAn.includes(p.ma))) {
+      if (u.taiKhoanNgoai) {
+        const username = this.username(u);
+        if (users.has(username)) continue;
+        const created = await this.call(this.admin, 'POST', '/tai-khoan-ngoai', { tenDangNhap: username, hoTen: u.hoTen, matKhau: this.opts.password, vaiTro: u.vaiTro, duAnId: projectId, doiTacId: u.doiTac ? await this.partner(u.doiTac) : null });
+        users.set(username, created.id);
+      } else {
+        const id = users.get(this.username(u));
+        if (!id) throw new Error(`Tài khoản ${this.username(u)} chưa có (phần khung:nguoi-dung chưa nạp).`);
+        await this.call(this.admin, 'POST', `/nguoi-dung/${id}/vai-tro`, { vaiTro: u.vaiTro, duAnId: projectId });
+      }
+    }
+    const editor = await this.token(this.username(this.actor('PHONG_HOP_DONG', p.ma)));
+    const approver = await this.token(this.username(this.actor('GIAM_DOC_DU_AN', p.ma)));
+    const accountant = await this.token(this.username(this.actor('KE_TOAN', p.ma)));
+    const chiefAccountant = await this.token(this.username(this.actor('KE_TOAN_TRUONG', p.ma)));
+
+    // 3. Gói thầu (dự án đang dự thầu có ngày phát hành hồ sơ mời thầu, ngày đóng thầu dạng HOM_NAY±n).
+    const g = p.goiThau;
+    const pkg = await this.call(editor, 'POST', `/du-an/${projectId}/goi-thau`, {
+      ma: g.ma,
+      ten: g.ten,
+      hinhThucLuaChonNhaThau: g.hinhThucLuaChonNhaThau ?? null,
+      ngayPhatHanhHsmt: this.date(g.ngayPhatHanhHsmt),
+      ngayDongThau: this.date(g.ngayDongThau),
+    });
+
+    // 4. Hạng mục (cây hai tầng, lý trình).
+    const wbs = new Map<string, string>();
+    for (const node of p.hangMuc) {
+      const created = await this.call(editor, 'POST', `/du-an/${projectId}/hang-muc`, {
+        nutChaId: node.cha ? wbs.get(node.cha) : null,
+        ma: node.ma,
+        ten: node.ten,
+        loai: node.loai,
+        lyTrinhTu: node.lyTrinhTu ?? null,
+        lyTrinhDen: node.lyTrinhDen ?? null,
+      });
+      wbs.set(node.cha ? `${node.cha}/${node.ma}` : node.ma, created.id);
+    }
+
+    const h = p.hopDongNhanThau;
+    let contractId: string | null = null;
+    if (h) {
+      // 5. Hợp đồng nhận thầu, BOQ gắn hạng mục (thành tiền máy chủ tự tính theo cách làm tròn của hợp đồng).
+      const main = await this.call(editor, 'POST', `/du-an/${projectId}/hop-dong`, {
+        chieu: 'NHAN_THAU',
+        so: h.so,
+        tieuDe: h.tieuDe,
+        goiThauId: pkg.id,
+        ngayKy: h.ngayKy,
+        ngayHieuLuc: h.ngayHieuLuc,
+        benGiaoId: await this.partner(h.benGiao),
+        benNhanId: await this.partner(h.benNhan),
+        giaTri: h.giaTri,
+        thueGtgtPhanVan: h.thueGtgtPhanVan,
+        thoiHanNgay: h.thoiHanNgay,
+        dieuKhoanThanhToan: h.dieuKhoanThanhToan,
+        lamTron: h.lamTron ? { cach: h.lamTron.kieu, donVi: h.lamTron.donVi } : undefined,
+        phan: h.phan.map((x: Json, i: number) => ({ ma: x.ma, ten: x.ten, loaiGia: x.loaiGia, thuTu: i })),
+      });
+      contractId = main.id;
+      const partId = (c: string) => main.parts.find((x: Json) => x.code === c).id;
+      const v0: string = main.versions[0].id;
+      const lineOf = new Map<string, { lineKey: string; code: string; description: string; unit: string | null; part: string }>();
+      for (const [i, line] of h.boq.entries()) {
+        const created = await this.call(editor, 'POST', `/phien-ban/${v0}/boq`, {
+          phanId: partId(line.phan),
+          maHieu: line.maHieu,
+          noiDung: line.noiDung,
+          donVi: line.donVi,
+          khoiLuong: line.khoiLuong,
+          donGia: line.donGia,
+          hangMucId: wbs.get(line.hangMuc.join('/')) ?? null,
+          thuTu: i,
+        });
+        lineOf.set(line.ma, { lineKey: created.lineKey, code: line.maHieu, description: line.noiDung, unit: line.donVi ?? null, part: line.phan });
+      }
+
+      // 6. Liên danh: thành viên và phạm vi việc theo phần hợp đồng.
+      for (const m of h.lienDanh ?? []) {
+        const member = await this.call(editor, 'POST', `/hop-dong/${main.id}/lien-danh/thanh-vien`, { doiTacId: await this.partner(m.doiTac), vaiTro: m.vaiTro, giaTri: m.giaTri, dauMoiNhanTien: m.dauMoiNhanTien ?? null });
+        await this.call(editor, 'PUT', `/phien-ban/${v0}/lien-danh/pham-vi`, { thanhVienId: member.id, dongBoq: [...lineOf.values()].filter((l) => l.part === m.phamVi).map((l) => l.lineKey) });
+      }
+
+      // 7. Đưa bản gốc vào hiệu lực: phòng hợp đồng trình ký, giám đốc dự án duyệt (người lập không tự duyệt). Tiền giữ lại.
+      await this.call(editor, 'POST', `/phien-ban/${v0}/trinh-ky`);
+      await this.call(approver, 'POST', `/phien-ban/${v0}/hieu-luc`, { ngayHieuLuc: h.ngayHieuLuc });
+      if (h.tienGiuLai) await this.call(editor, 'PUT', `/hop-dong/${main.id}/giu-lai`, h.tienGiuLai);
+
+      // 8. Hợp đồng giao thầu: mỗi dòng gắn dòng hợp đồng cha (SUB-01 kiểm khi ghi và khi đưa vào hiệu lực).
+      const self = await this.partner('xl368');
+      for (const s of p.hopDongGiaoThau ?? []) {
+        const sub = await this.call(editor, 'POST', `/du-an/${projectId}/hop-dong`, {
+          chieu: 'GIAO_THAU',
+          so: s.so,
+          tieuDe: s.tieuDe,
+          ngayKy: s.ngayKy,
+          ngayHieuLuc: s.ngayKy,
+          benGiaoId: self,
+          benNhanId: await this.partner(s.benNhan),
+          giaTri: s.giaTri,
+          hopDongChaId: main.id,
+          lamTron: h.lamTron ? { cach: h.lamTron.kieu, donVi: h.lamTron.donVi } : undefined,
+          phan: [{ ma: 'P1', ten: 'Phần giao thầu', loaiGia: s.loaiGia }],
+        });
+        for (const [i, d] of s.dong.entries()) {
+          const parent = lineOf.get(d.dongNhanThau);
+          if (!parent) throw new Error(`Hợp đồng giao thầu ${s.so}: không tìm thấy dòng hợp đồng cha ${d.dongNhanThau}.`);
+          await this.call(editor, 'POST', `/phien-ban/${sub.versions[0].id}/boq`, {
+            phanId: sub.parts[0].id,
+            maHieu: parent.code,
+            noiDung: `${parent.description} (giao thầu)`,
+            donVi: parent.unit ?? undefined,
+            khoiLuong: d.khoiLuong,
+            donGia: d.donGia,
+            dongChaLineKey: parent.lineKey,
+            thuTu: i,
+          });
+        }
+        await this.call(editor, 'POST', `/phien-ban/${sub.versions[0].id}/trinh-ky`);
+        await this.call(approver, 'POST', `/phien-ban/${sub.versions[0].id}/hieu-luc`, { ngayHieuLuc: s.ngayKy });
+      }
+    }
+
+    // 9. Bảo lãnh (kế toán lập; ngày hết hạn dạng HOM_NAY+n để luôn có bảo lãnh sắp hết hạn).
+    let advanceGuaranteeId: string | null = null;
+    for (const b of p.baoLanh ?? []) {
+      const created = await this.call(accountant, 'POST', '/bao-lanh', {
+        duAnId: projectId,
+        hopDongId: b.ganHopDong && contractId ? contractId : null,
+        loai: b.loai,
+        nganHangId: await this.partner(b.nganHang),
+        soThu: `${b.soThu}${this.sfx}`,
+        benNhanId: await this.partner(b.benNhan),
+        giaTri: b.giaTri,
+        ngayPhatHanh: this.date(b.ngayPhatHanh),
+        ngayHetHan: this.date(b.ngayHetHan),
+        ghiChu: b.ghiChu ?? null,
+      });
+      if (b.thuHoi) await this.call(accountant, 'POST', `/bao-lanh/${created.id}/thu-hoi`, b.thuHoi);
+      if (b.ganTamUng) advanceGuaranteeId = created.id;
+    }
+
+    // 10. Tạm ứng: kế toán lập, kế toán trưởng duyệt lần cấp (người lập không tự duyệt).
+    const t = p.tamUng;
+    if (t && contractId) {
+      const advance = await this.call(accountant, 'POST', `/hop-dong/${contractId}/tam-ung`, {
+        giaTri: t.giaTri,
+        cachThuHoi: t.cachThuHoi,
+        tyLeThuHoiPhanVan: t.tyLeThuHoiPhanVan,
+        batDauThuHoiPhanVan: t.batDauThuHoiPhanVan,
+        ketThucThuHoiPhanVan: t.ketThucThuHoiPhanVan,
+        baoLanhId: advanceGuaranteeId,
+      });
+      for (const c of t.lanCap) {
+        const d = await this.call(accountant, 'POST', `/tam-ung/${advance.id}/cap`, c);
+        await this.call(chiefAccountant, 'POST', `/cap-tam-ung/${d.id}/quyet-dinh`, { dongY: true });
+      }
+    }
+
+    // 11. Nhân sự chủ chốt của dự án (chỉ huy trưởng, phụ trách kỹ thuật, phụ trách an toàn) — họ tên giả của danh sách nhân viên.
+    const ns = p.nhanSu;
+    if (ns) {
+      const people: [string | null | undefined, string][] = [
+        [ns.chiHuyTruong, 'CHI_HUY_TRUONG'],
+        [ns.kyThuat?.[0], 'PHU_TRACH_KY_THUAT'],
+        [ns.anToan, 'PHU_TRACH_AN_TOAN'],
+      ];
+      for (const [empCode, role] of people) {
+        const e = this.employee(empCode);
+        if (e) await this.call(editor, 'POST', `/du-an/${projectId}/nhan-su`, { hoTen: e.hoTen, vaiTro: role, quyetDinhGiao: `Quyết định giao việc giả lập — ${p.ma}` });
+      }
+    }
+    return 'XONG';
+  }
+}
