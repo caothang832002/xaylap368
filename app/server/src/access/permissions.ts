@@ -88,6 +88,10 @@ export const PERMISSIONS = [
   'MAY_SUA_CHUA_XU_LY', // M13-1 (docs/49 mục 5): duyệt, giao, cập nhật, đóng lệnh sửa chữa và bảo dưỡng — dùng từ M13-5
   'DIEU_PHOI_SUA', // M13-1 (docs/49 mục 5): lập, xác nhận, kết thúc điều động máy (và tổ đội giữa dự án) — dùng từ M13-8
   'MAY_CAU_HINH', // M13-1 (docs/49 mục 5): cấu hình chamCong, mayThiCong, danh mục nghề, loại máy — cần vai trò toàn công ty
+  'HAN_MUC_CAU_HINH', // M14-1 (docs/51 mục M14.5): lập, sửa bảng hạn mức duyệt nháp, trình duyệt bảng — cần vai trò toàn công ty
+  'HAN_MUC_DUYET', // M14-1 (docs/51 mục M14.5): duyệt bảng hạn mức (người lập bảng không tự duyệt) — cần vai trò toàn công ty
+  'UY_QUYEN_LAP', // M14-1 (docs/51 mục M14.5): lập, thu hồi ủy quyền duyệt của chính mình (chỉ phần quyền duyệt mình đang có)
+  'UY_QUYEN_QUAN_LY', // M14-1 (docs/51 mục M14.5): lập hộ (có văn bản), thu hồi ủy quyền của người khác; xem mọi ủy quyền — cần vai trò toàn công ty
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -119,7 +123,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
   // M9-4 (docs/45 mục 4): kế toán nhập hóa đơn nhà cung cấp, ghi chi; duyệt trả là quyền của kế toán trưởng (mặc định, chờ 368 chốt).
   KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM'], // M12-5 (docs/48 mục 5): kế toán xem chi phí, ghi sổ chi phí; M13-1 (docs/49 mục 5): xem chấm công, đơn giá nội bộ
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM'],
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'UY_QUYEN_LAP'], // M14-1: kế toán trưởng duyệt trả hóa đơn nhà cung cấp nên được ủy quyền duyệt
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',
@@ -163,14 +167,15 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'CHAM_CONG_XEM',
     'NHAN_CONG_DANH_MUC_SUA',
     'DON_GIA_NOI_BO_XEM',
+    'UY_QUYEN_LAP', // M14-1 (docs/51 mục M14.5): người có quyền duyệt lập, thu hồi ủy quyền của mình
   ],
   // M8-2: ban giám đốc tra được nhật ký truy cập (mặc định do phiên tự động đặt, chờ 368 chốt); quản trị có sẵn mọi quyền.
-  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'THAY_DOI_DUYET', 'CHI_PHI_XEM', 'CHI_PHI_DU_TOAN_DUYET', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'DIEU_PHOI_SUA'], // M13-1 (docs/49 mục 5): xem chấm công, đơn giá nội bộ, điều phối máy giữa công trường. M11-1 (docs/47 mục 4.2): ban giám đốc duyệt cấp 2 thay đổi hợp đồng
+  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'THAY_DOI_DUYET', 'CHI_PHI_XEM', 'CHI_PHI_DU_TOAN_DUYET', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'DIEU_PHOI_SUA', 'HAN_MUC_DUYET', 'UY_QUYEN_LAP', 'UY_QUYEN_QUAN_LY'], // M14-1 (docs/51 mục M14.5): ban giám đốc duyệt bảng hạn mức, quản lý ủy quyền. M13-1 (docs/49 mục 5): xem chấm công, đơn giá nội bộ, điều phối máy giữa công trường. M11-1 (docs/47 mục 4.2): ban giám đốc duyệt cấp 2 thay đổi hợp đồng
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
   // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.
   // M10-1 (docs/46): chỉ huy trưởng lập và ghi nhận trả lời đề trình, hỏi đáp; mở, báo sửa, đóng tồn tại (mặc định, chờ 368 chốt).
-  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'THAY_DOI_LAP_NHAP', 'TIEN_DO_SUA', 'CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM', 'NHAN_CONG_DANH_MUC_SUA', 'MAY_BAO_HONG'], // M13-1 (docs/49 mục 5): chỉ huy trưởng lập, duyệt chấm công; KHÔNG xem đơn giá nội bộ. // M11-1 (docs/47 mục 5): chỉ huy trưởng chỉ lập nháp phát sinh, gia hạn
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'THAY_DOI_LAP_NHAP', 'TIEN_DO_SUA', 'CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM', 'NHAN_CONG_DANH_MUC_SUA', 'MAY_BAO_HONG', 'UY_QUYEN_LAP'], // M14-1: chỉ huy trưởng có quyền duyệt (chấm công…) nên lập được ủy quyền của mình. M13-1 (docs/49 mục 5): chỉ huy trưởng lập, duyệt chấm công; KHÔNG xem đơn giá nội bộ. // M11-1 (docs/47 mục 5): chỉ huy trưởng chỉ lập nháp phát sinh, gia hạn
   // M8-3 (PL-17, PL-18): pháp chế quản lý yêu cầu dữ liệu cá nhân và sổ đăng ký AI — chỉ có tác dụng khi vai trò gán TOÀN CÔNG TY.
   // Mặc định do phiên tự động đặt, chờ 368 chốt.
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA'],

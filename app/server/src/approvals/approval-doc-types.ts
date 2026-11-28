@@ -1,0 +1,160 @@
+// M14 (docs/51 mục M14.3, M14.4): loại chứng từ của bộ luồng duyệt chung — hằng trong mã, không phải bảng. Mỗi loại khai: tên, bảng
+// hạn mức MẶC ĐỊNH (do phiên tự động đặt để giữ hành vi hiện tại, CHƯA PHẢI QUY CHẾ CỦA 368), quyền xem số tiền của phân hệ gốc, và hàm
+// lấy số tiền, dự án, hợp đồng, người lập của chứng từ.
+// - Việc M14-1 chỉ dựng bộ chung; nối các phân hệ (gọi submit/decide khi trình, duyệt) là việc M14-2. Loại chưa nối phân hệ (`noiPhanHe`
+//   = false) thì chỉ trình, duyệt qua API chung khi là `KHAC`; các loại khác trình, duyệt ở trang chứng từ gốc.
+import type { Permission } from '../access/permissions.js';
+import type { PolicySpec, TierSpec } from './approval-calc.js';
+
+export const DOC_TYPES = [
+  'DE_XUAT_VAT_TU',
+  'DON_MUA',
+  'HOA_DON_NCC_TRA',
+  'KY_THANH_TOAN',
+  'THAY_DOI_HOP_DONG',
+  'DU_TOAN_NOI_BO',
+  'BASELINE_TIEN_DO',
+  'LENH_SUA_CHUA_MAY',
+  'HOP_DONG_THUE_MAY',
+  'GIA_DU_THAU',
+  'QUYET_DINH_DU_THAU',
+  'DE_NGHI_CHI',
+  'KHAC',
+] as const;
+export type DocType = (typeof DOC_TYPES)[number];
+
+export const isDocType = (v: string): v is DocType => (DOC_TYPES as readonly string[]).includes(v);
+
+/** Thông tin chứng từ phân hệ gốc đưa cho bộ chung lúc trình. */
+export interface DocInfo {
+  projectId: string | null;
+  contractId: string | null;
+  amount: bigint | null;
+  days: number | null;
+  creatorId: string | null;
+  title: string | null;
+  /** Người phân hệ gốc loại khỏi duyệt (ví dụ DE_NGHI_CHI: người ghi chi). */
+  excludedApproverIds?: string[];
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any;
+
+export interface DocTypeDef {
+  ten: string;
+  /** Số tiền dùng để so hạn mức: sau thuế hay trước thuế (khai báo của loại chứng từ). */
+  soTien: 'SAU_THUE' | 'TRUOC_THUE' | 'KHONG';
+  /** Quyền xem số tiền của phân hệ gốc (máy chủ che như phân hệ gốc); null = không có số tiền. */
+  quyenXemTien: Permission | null;
+  /** Hàm đọc chứng từ (qua client đã lọc phạm vi của người trình); null = loại chưa có bảng chứng từ. */
+  docInfo: ((db: Db, id: string) => Promise<DocInfo | null>) | null;
+}
+
+const level = (cap: number, vaiTro: TierSpec['cap'][number]['vaiTro'], phamVi: 'THEO_DU_AN' | 'TOAN_CONG_TY' = 'THEO_DU_AN') => ({ cap, vaiTro, phamVi, cach: 'MOT_NGUOI' as const, soGioNhac: 24 });
+const oneLevel = (vaiTro: TierSpec['cap'][number]['vaiTro']): TierSpec[] => [{ bac: 1, dieuKien: [], cap: [level(1, vaiTro)] }];
+
+/**
+ * Bảng mặc định (phiên bản 0) — dùng khi loại chứng từ chưa có bảng hạn mức HIEU_LUC. Giữ hành vi hiện tại của từng phân hệ
+ * (docs/51 mục M14.4). Chưa phải quy chế của 368.
+ */
+export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
+  // M9-3: đến 500.000.000 đồng (sau thuế) giám đốc dự án; trên thì ban giám đốc.
+  DON_MUA: [
+    { bac: 1, dieuKien: [{ loai: 'SO_TIEN', den: '500000000' }], cap: [level(1, ['GIAM_DOC_DU_AN'])] },
+    { bac: 2, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'])] },
+  ],
+  // M11 mục 4.2: cấp 1 giám đốc dự án; thêm cấp 2 ban giám đốc khi vượt 5% giá hợp đồng, hoặc vượt 2.000.000.000 đồng, hoặc gia hạn trên 30 ngày.
+  THAY_DOI_HOP_DONG: [
+    { bac: 1, dieuKien: [{ loai: 'TY_LE_HOP_DONG', vuotPhanVan: 500 }, { loai: 'SO_TIEN', tu: '2000000001' }, { loai: 'SO_NGAY', vuot: 30 }], cap: [level(1, ['GIAM_DOC_DU_AN']), level(2, ['BAN_GIAM_DOC'])] },
+    { bac: 2, dieuKien: [], cap: [level(1, ['GIAM_DOC_DU_AN'])] },
+  ],
+  DE_XUAT_VAT_TU: oneLevel(['GIAM_DOC_DU_AN']),
+  // M9-4: người có HOA_DON_NCC_DUYET_TRA hiện nay (kế toán trưởng).
+  HOA_DON_NCC_TRA: oneLevel(['KE_TOAN_TRUONG']),
+  KY_THANH_TOAN: oneLevel(['GIAM_DOC_DU_AN']),
+  DU_TOAN_NOI_BO: oneLevel(['GIAM_DOC_DU_AN']),
+  BASELINE_TIEN_DO: oneLevel(['GIAM_DOC_DU_AN']),
+  LENH_SUA_CHUA_MAY: oneLevel(['GIAM_DOC_DU_AN']),
+  HOP_DONG_THUE_MAY: oneLevel(['GIAM_DOC_DU_AN']),
+  GIA_DU_THAU: oneLevel(['GIAM_DOC_DU_AN']),
+  QUYET_DINH_DU_THAU: oneLevel(['GIAM_DOC_DU_AN']),
+  DE_NGHI_CHI: oneLevel(['GIAM_DOC_DU_AN']),
+  KHAC: oneLevel(['GIAM_DOC_DU_AN']),
+};
+
+export function defaultPolicy(docType: DocType): PolicySpec {
+  return { id: null, phienBan: 0, hieuLucTu: new Date('2000-01-01T00:00:00.000Z'), bac: DEFAULT_TIERS[docType] };
+}
+
+export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
+  DE_XUAT_VAT_TU: {
+    ten: 'Đề xuất vật tư',
+    soTien: 'KHONG',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.materialRequisition.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Đề xuất vật tư ${r.number}` };
+    },
+  },
+  DON_MUA: {
+    ten: 'Đơn mua',
+    soTien: 'SAU_THUE',
+    quyenXemTien: 'DON_MUA_XEM',
+    docInfo: async (db, id) => {
+      const r = await db.purchaseOrder.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: null, amount: r.total, days: null, creatorId: r.createdById, title: `Đơn mua ${r.number}` };
+    },
+  },
+  HOA_DON_NCC_TRA: {
+    ten: 'Duyệt trả hóa đơn nhà cung cấp',
+    soTien: 'SAU_THUE',
+    quyenXemTien: 'CONG_NO_NCC_XEM',
+    docInfo: async (db, id) => {
+      const r = await db.supplierInvoice.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: null, amount: r.totalAmount, days: null, creatorId: r.createdById, title: `Hóa đơn nhà cung cấp số ${r.number}` };
+    },
+  },
+  KY_THANH_TOAN: {
+    ten: 'Kỳ thanh toán',
+    soTien: 'SAU_THUE',
+    quyenXemTien: 'DONG_TIEN_XEM',
+    docInfo: async (db, id) => {
+      const r = await db.paymentPeriod.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: r.contractId, amount: r.proposedAmount, days: null, creatorId: r.createdById, title: `Kỳ thanh toán số ${r.periodNo}` };
+    },
+  },
+  THAY_DOI_HOP_DONG: {
+    ten: 'Thay đổi hợp đồng',
+    soTien: 'SAU_THUE',
+    quyenXemTien: 'XEM_DON_GIA_GIAO_THAU',
+    docInfo: async (db, id) => {
+      const r = await db.contractChange.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: r.contractId, amount: r.proposedAmount, days: r.proposedDays, creatorId: r.createdById, title: `Thay đổi ${r.number}` };
+    },
+  },
+  DU_TOAN_NOI_BO: {
+    ten: 'Dự toán nội bộ',
+    soTien: 'KHONG',
+    quyenXemTien: 'CHI_PHI_XEM',
+    docInfo: async (db, id) => {
+      const r = await db.costBudget.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Dự toán nội bộ phiên bản ${r.version}` };
+    },
+  },
+  BASELINE_TIEN_DO: {
+    ten: 'Baseline tiến độ',
+    soTien: 'KHONG',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.scheduleBaseline.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.capturedById, title: `Baseline ${r.name}` };
+    },
+  },
+  LENH_SUA_CHUA_MAY: { ten: 'Lệnh sửa chữa máy', soTien: 'SAU_THUE', quyenXemTien: 'DON_GIA_NOI_BO_XEM', docInfo: null },
+  HOP_DONG_THUE_MAY: { ten: 'Hợp đồng thuê máy', soTien: 'TRUOC_THUE', quyenXemTien: 'DON_GIA_NOI_BO_XEM', docInfo: null },
+  GIA_DU_THAU: { ten: 'Giá dự thầu', soTien: 'TRUOC_THUE', quyenXemTien: null, docInfo: null },
+  QUYET_DINH_DU_THAU: { ten: 'Quyết định dự thầu', soTien: 'TRUOC_THUE', quyenXemTien: null, docInfo: null },
+  DE_NGHI_CHI: { ten: 'Đề nghị chi', soTien: 'SAU_THUE', quyenXemTien: 'DONG_TIEN_XEM', docInfo: null },
+  // Tờ trình khác: không có bảng chứng từ riêng; số tiền, dự án, hợp đồng, số ngày do người trình nhập. Trình, duyệt qua API chung.
+  KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },
+};

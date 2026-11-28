@@ -4074,3 +4074,183 @@ model ResourceAssignment {
   @@index([crewId])
   @@index([workerId])
 }
+
+// ---------------------------------------------------------------------------
+// M14 (docs/51 mục M14; IAM-02, QC-02): bộ luồng duyệt dùng chung — bảng hạn mức có phiên bản, bậc, cấp, phiên duyệt, bước, ủy quyền.
+// Loại chứng từ là hằng trong mã (src/approvals/approval-doc-types.ts), không phải bảng. Bảng hạn mức, bậc, cấp, ủy quyền là cấu hình
+// toàn công ty (không có projectId); phiên duyệt và bước thuộc dự án của chứng từ (lớp lọc phạm vi).
+// ---------------------------------------------------------------------------
+
+enum ApprovalPolicyStatus {
+  NHAP
+  CHO_DUYET
+  HIEU_LUC
+  HET_HIEU_LUC
+}
+
+enum ApprovalLevelScope {
+  /// Người có vai trò đó ở dự án của chứng từ (vai trò gán toàn công ty cũng tính).
+  THEO_DU_AN
+  /// Chỉ người có vai trò đó gán toàn công ty.
+  TOAN_CONG_TY
+}
+
+enum ApprovalLevelMode {
+  MOT_NGUOI
+  TAT_CA
+}
+
+enum ApprovalRequestStatus {
+  DANG_DUYET
+  DA_DUYET
+  TRA_LAI
+  HUY
+}
+
+enum ApprovalDecision {
+  DUYET
+  TRA_LAI
+}
+
+enum ApprovalDelegationStatus {
+  HIEU_LUC
+  THU_HOI
+  HET_HAN
+}
+
+/// Bảng hạn mức của một loại chứng từ. Đã HIEU_LUC thì không sửa; đổi = phiên bản mới. Người lập bảng không tự duyệt.
+model ApprovalPolicy {
+  id            String               @id @default(uuid()) @db.Uuid
+  docType       String
+  version       Int
+  effectiveFrom DateTime             @db.Date
+  status        ApprovalPolicyStatus @default(NHAP)
+  /// Căn cứ (số quyết định, quy chế của 368) — tùy chọn.
+  basisNumber   String?
+  basisNote     String?
+  note          String?
+  createdById   String?              @db.Uuid
+  submittedAt   DateTime?
+  approvedById  String?              @db.Uuid
+  approvedAt    DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  tiers ApprovalPolicyTier[]
+
+  @@unique([docType, version])
+  @@index([docType, status, effectiveFrom])
+}
+
+/// Bậc: điều kiện (danh sách, kết hợp "hoặc"; rỗng = mọi trường hợp còn lại) và các cấp phải duyệt khi điều kiện đúng.
+model ApprovalPolicyTier {
+  id         String @id @default(uuid()) @db.Uuid
+  policyId   String @db.Uuid
+  seq        Int
+  /// [{loai: SO_TIEN, tu, den} | {loai: TY_LE_HOP_DONG, vuotPhanVan} | {loai: SO_NGAY, vuot} | {loai: NGUON_VON, thuoc} | {loai: DON_VI, thuoc}]; tiền là chuỗi số nguyên đồng.
+  conditions Json
+
+  policy ApprovalPolicy        @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  levels ApprovalPolicyLevel[]
+
+  @@unique([policyId, seq])
+}
+
+/// Cấp duyệt tuần tự trong một bậc.
+model ApprovalPolicyLevel {
+  id                String             @id @default(uuid()) @db.Uuid
+  tierId            String             @db.Uuid
+  seq               Int
+  roles             Role[]
+  scope             ApprovalLevelScope @default(THEO_DU_AN)
+  mode              ApprovalLevelMode  @default(MOT_NGUOI)
+  remindAfterHours  Int                @default(24)
+
+  tier ApprovalPolicyTier @relation(fields: [tierId], references: [id], onDelete: Cascade)
+
+  @@unique([tierId, seq])
+}
+
+/// Phiên duyệt của một lần trình một chứng từ. Chụp số tiền, giá trị điều kiện, bảng hạn mức, bậc và các cấp lúc trình.
+model ApprovalRequest {
+  id              String                @id @default(uuid()) @db.Uuid
+  docType         String
+  docId           String
+  round           Int
+  /// Dự án của chứng từ; null = chứng từ không thuộc dự án (chỉ người toàn công ty thấy).
+  projectId       String?               @db.Uuid
+  contractId      String?               @db.Uuid
+  title           String?
+  amount          BigInt?
+  /// Giá trị điều kiện chụp lúc trình: giá hợp đồng, tỷ lệ, số ngày, nguồn vốn, đơn vị, người lập, người bị loại khỏi duyệt.
+  values          Json
+  /// null = bảng mặc định do phần mềm đặt (phiên bản 0).
+  policyId        String?               @db.Uuid
+  policyVersion   Int
+  tierSeq         Int
+  /// Bản chụp các cấp của bậc đã chọn: [{cap, vaiTro[], phamVi, cach, soGioNhac}].
+  levels          Json
+  status          ApprovalRequestStatus @default(DANG_DUYET)
+  /// Cấp đang chờ (1…); null khi đã kết thúc.
+  currentLevel    Int?
+  /// Thời điểm bắt đầu chờ cấp hiện tại (tính nhắc CHO_DUYET).
+  levelStartedAt  DateTime
+  /// Tăng mỗi lần có quyết định — chặn hai người bấm cùng lúc.
+  revision        Int                   @default(0)
+  creatorId       String?               @db.Uuid
+  submittedById   String                @db.Uuid
+  submittedAt     DateTime              @default(now())
+  submittedDate   DateTime              @db.Date
+  finishedAt      DateTime?
+  cancelledById   String?               @db.Uuid
+  cancelReason    String?
+
+  steps ApprovalStep[]
+
+  @@unique([docType, docId, round])
+  @@index([status, projectId])
+}
+
+/// Bước duyệt đã ghi. Không sửa, không xóa.
+model ApprovalStep {
+  id            String           @id @default(uuid()) @db.Uuid
+  requestId     String           @db.Uuid
+  projectId     String?          @db.Uuid
+  level         Int
+  decision      ApprovalDecision
+  userId        String           @db.Uuid
+  /// Duyệt thay cho (người ủy quyền), nếu có.
+  onBehalfOfId  String?          @db.Uuid
+  delegationId  String?          @db.Uuid
+  comment       String?
+  decidedAt     DateTime         @default(now())
+
+  request ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([requestId])
+}
+
+/// Ủy quyền duyệt nội bộ trong phần mềm (không thay giấy ủy quyền pháp lý). Người được ủy quyền không ủy quyền tiếp.
+model ApprovalDelegation {
+  id            String                   @id @default(uuid()) @db.Uuid
+  delegatorId   String                   @db.Uuid
+  delegateId    String                   @db.Uuid
+  /// Rỗng = mọi loại chứng từ.
+  docTypes      String[]
+  /// Rỗng = mọi dự án.
+  projectIds    String[]                 @db.Uuid
+  /// Trần số tiền mỗi chứng từ (đồng); null = không trần.
+  maxAmount     BigInt?
+  validFrom     DateTime
+  validTo       DateTime
+  reason        String
+  documentRef   String?
+  status        ApprovalDelegationStatus @default(HIEU_LUC)
+  createdById   String                   @db.Uuid
+  createdAt     DateTime                 @default(now())
+  revokedById   String?                  @db.Uuid
+  revokedAt     DateTime?
+
+  @@index([delegateId, status])
+  @@index([delegatorId, status])
+}

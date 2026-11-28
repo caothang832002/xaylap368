@@ -66,6 +66,9 @@ import { TimesheetReportController } from './labor/timesheet-report.controller.j
 import { MachinesController } from './machines/machines.controller.js';
 import { MachineServiceController } from './machines/machine-service.controller.js';
 import { MachineRentalsController } from './machines/machine-rentals.controller.js';
+import { ApprovalPoliciesController } from './approvals/approval-policies.controller.js';
+import { ApprovalsController } from './approvals/approvals.controller.js';
+import { DelegationsController } from './approvals/delegations.controller.js';
 import { MachineBoardController } from './machines/machine-board.controller.js';
 import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
@@ -158,6 +161,9 @@ import { WbsController } from './wbs/wbs.controller.js';
     MachinesController, // M13-4: máy thi công, đơn giá giờ máy, đồng hồ, kiểm định của máy
     MachineServiceController, // M13-5: nhiên liệu, kế hoạch bảo dưỡng, lệnh sửa chữa và bảo dưỡng
     MachineRentalsController, // M13-6: hợp đồng thuê máy, ghi trả, đối chiếu hóa đơn thuê
+    ApprovalPoliciesController, // M14-1: bảng hạn mức duyệt có phiên bản, xem trước
+    ApprovalsController, // M14-1: hộp Chờ tôi duyệt, truy vết phiên duyệt, tờ trình KHAC
+    DelegationsController, // M14-1: ủy quyền duyệt có thời hạn và trần
     MachineBoardController, // M13-7: số liệu màn hình máy thi công (KPI, dự án đang ở, bảo dưỡng kế tiếp, giờ máy theo ngày)
     DispatchController, // M13-8: điều động máy, tổ đội, công nhân; nơi đang ở; sắp về – sắp đi
   ],

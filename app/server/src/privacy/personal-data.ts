@@ -234,6 +234,14 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'MachineRental.returnedById',
   // M13-8: người lập điều động — chứng từ, giữ.
   'ResourceAssignment.createdById',
+  // M14-1: người lập, duyệt bảng hạn mức; người trình, rút lại, người duyệt từng bước (chỉ thêm); người lập, thu hồi ủy quyền — vết duyệt (IAM-03), giữ.
+  'ApprovalPolicy.createdById',
+  'ApprovalPolicy.approvedById',
+  'ApprovalRequest.submittedById',
+  'ApprovalRequest.cancelledById',
+  'ApprovalStep.userId',
+  'ApprovalDelegation.createdById',
+  'ApprovalDelegation.revokedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
