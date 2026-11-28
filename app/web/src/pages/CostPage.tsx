@@ -5,6 +5,8 @@
 // - Dự toán: các phiên bản, trình duyệt, duyệt, trả lại (người lập không tự duyệt — máy chủ chặn).
 // M12-7b: bấm bút toán tự gom ra chứng từ gốc (phiếu kho M9, kỳ thanh toán M4, hóa đơn nhà cung cấp M9-4); nút "Dựng lại sổ" (xem chênh
 // lệch, người có CHI_PHI_GHI ghi bù); M12-7d: mục "So tiến độ – chi phí theo hạng mục" dưới báo cáo (chỉ hiện, không kết luận); thẻ Dự toán chuyển sang CostBudget.tsx (lập, sửa dòng, nhập Excel, khởi tạo từ BOQ, hủy).
+// M13-9b: mục "Chưa có đơn giá" ở thẻ Sổ chi phí — công nhân, máy của 368 có giờ trên thẻ chấm công đã duyệt mà chưa có đơn giá nội
+// bộ (chưa ghi sổ); người có CHI_PHI_GHI bấm "Ghi bù" sau khi bổ sung đơn giá. Bút toán chấm công, ca máy bấm ra thẻ chấm công.
 // Mọi con số do máy chủ trả (M12-5, M12-6); số tiền người không được xem là null → "không được xem". Nút chỉ ẩn bớt theo quyền.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { FileSpreadsheet, Plus, RefreshCw, Undo2 } from 'lucide-react';
@@ -13,7 +15,7 @@ import { api, downloadFile } from '../api';
 import { ActionButton, errorText, Status, useLoad, usePermission } from '../components/common';
 import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, Dialog, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import {
-  cellLedgerQuery, COST_TABS, ledgerQuery, levelLabel, levelTone, SOURCE_LABELS, sourceHref, toEntryPayload,
+  cellLedgerQuery, COST_TABS, groupMissingRates, ledgerQuery, type MissingRateRow, levelLabel, levelTone, SOURCE_LABELS, sourceHref, toEntryPayload,
   type CostCodeRow, type CostReport, type CostTab, type EntryForm, type Figures, type Ledger, type LedgerRow, type ProgressVsCost, type RebuildResult,
 } from '../cost/model';
 import { flattenWbs, type WbsNode } from '../diary/model';
@@ -192,6 +194,7 @@ function LedgerTab({ projectId }: { projectId: string }) {
           <RefreshCw size={16} aria-hidden="true" /> Dựng lại sổ
         </Button>
       </div>
+      <MissingRates projectId={projectId} canWrite={canWrite} onWritten={reload} />
       <Status state={ledger}>{(l) => <LedgerTable projectId={projectId} ledger={l} canWrite={canWrite} onReverse={setReversing} />}</Status>
       {adding && <EntryDialog projectId={projectId} codes={(codes.data ?? []).filter((c) => c.dangDung)} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} />}
       {rebuilding && <RebuildDialog projectId={projectId} canWrite={canWrite} codes={codes.data ?? []} onClose={() => setRebuilding(false)} onWritten={reload} />}
@@ -272,6 +275,62 @@ function ReverseDialog({ row, onClose, onDone }: { row: LedgerRow; onClose: () =
  * Dựng lại sổ tự gom từ chứng từ nguồn (M12-6, bài 10): mặc định chỉ so, không ghi; có chênh lệch thì người có CHI_PHI_GHI bấm "Ghi bù"
  * (vẫn chỉ thêm bút toán, máy chủ ghi nhật ký).
  */
+/**
+ * M13-9b: công nhân, máy thiếu đơn giá nội bộ nên giờ trên thẻ chấm công đã duyệt chưa vào sổ. Không có số tiền. Máy chủ từ chối (không
+ * có quyền) hoặc danh sách trống thì mục tự ẩn. Bổ sung đơn giá ở màn hình Nhân công (đơn giá công) hoặc Máy thi công (đơn giá giờ máy).
+ */
+export function MissingRates({ projectId, canWrite, onWritten }: { projectId: string; canWrite: boolean; onWritten: () => void }) {
+  const [version, setVersion] = useState(0);
+  const [result, setResult] = useState<{ soButToanGhiBu: number; conThieuDonGia: number } | null>(null);
+  const list = useLoad(() => api.get<MissingRateRow[]>(`/du-an/${projectId}/chi-phi/thieu-don-gia`).catch(() => [] as MissingRateRow[]), [projectId, version]);
+  const groups = groupMissingRates(list.data ?? []);
+  if (!groups.length && !result) return null;
+  return (
+    <Card title={`Chưa có đơn giá (${groups.length})`} aria-label="Chưa có đơn giá">
+      {result && (
+        <Notice tone={result.conThieuDonGia ? 'cho' : 'dat'}>
+          Đã ghi bù {result.soButToanGhiBu} bút toán.{result.conThieuDonGia ? ` Còn ${result.conThieuDonGia} dòng chưa có đơn giá.` : ''}
+        </Notice>
+      )}
+      {groups.length > 0 && (
+        <>
+          <p className="ui-chu-phu ui-chu-nho">
+            Giờ công, giờ máy trên các thẻ chấm công đã duyệt dưới đây chưa vào sổ vì chưa có đơn giá nội bộ hiệu lực tại ngày thẻ. Bổ sung đơn giá công (mục Nhân công) hoặc đơn giá giờ máy (mục Máy thi công), rồi bấm Ghi bù.
+          </p>
+          <DataTable
+            caption="Công nhân, máy chưa có đơn giá"
+            columns={[
+              { key: 'loai', header: 'Loại', render: (g) => (g.loai === 'CONG_NHAN' ? 'Công nhân' : 'Máy') },
+              { key: 'ten', header: 'Mã, tên', render: (g) => `${g.ma} ${g.ten}` },
+              { key: 'nhom', header: 'Nghề, bậc / loại máy', render: (g) => g.nhom },
+              { key: 'soThe', header: 'Số thẻ', numeric: true, render: (g) => String(g.soThe) },
+              { key: 'gio', header: 'Giờ', numeric: true, render: (g) => String(g.gio).replace('.', ',') },
+              { key: 'tuNgay', header: 'Từ ngày', render: (g) => <a href={href(`cham-cong/${g.theDau}`)}>{formatDate(g.tuNgay)}</a> },
+            ]}
+            rows={groups}
+            rowKey={(g) => `${g.loai}|${g.doiTuongId}`}
+          />
+        </>
+      )}
+      {canWrite && (
+        <FormActions>
+          <ActionButton
+            confirm="Ghi bù sổ chi phí theo các thẻ chấm công đã duyệt của dự án? Sổ chỉ thêm phần chênh, không sửa, không xóa."
+            action={() => api.post<{ soButToanGhiBu: number; conThieuDonGia: number }>(`/du-an/${projectId}/chi-phi/thieu-don-gia/ghi-bu`)}
+            onDone={(res) => {
+              setResult(res as { soButToanGhiBu: number; conThieuDonGia: number });
+              setVersion((v) => v + 1);
+              onWritten();
+            }}
+          >
+            Ghi bù
+          </ActionButton>
+        </FormActions>
+      )}
+    </Card>
+  );
+}
+
 function RebuildDialog({ projectId, canWrite, codes, onClose, onWritten }: { projectId: string; canWrite: boolean; codes: CostCodeRow[]; onClose: () => void; onWritten: () => void }) {
   const [written, setWritten] = useState<RebuildResult | null>(null);
   const check = useLoad(() => api.post<RebuildResult>(`/du-an/${projectId}/chi-phi/so/dung-lai`), [projectId, written?.soButToanGhiBu]);
