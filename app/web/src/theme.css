@@ -63,6 +63,16 @@
   --thanh-tren-cao: 60px;
   --thanh-duoi-cao: 62px;
 
+  /* M13-8b: tám màu nhạt phân biệt dự án trên bảng điều phối. */
+  --dp-mau-0: #dbeafe;
+  --dp-mau-1: #dcfce7;
+  --dp-mau-2: #fef3c7;
+  --dp-mau-3: #fce7f3;
+  --dp-mau-4: #e0e7ff;
+  --dp-mau-5: #ccfbf1;
+  --dp-mau-6: #ffedd5;
+  --dp-mau-7: #ede9fe;
+
   /* Tên biến cũ của các màn hình M1–M4 (styles.css): trỏ sang biến mới để màn hình cũ đổi theo ngay. */
   --bg: var(--nen);
   --surface: var(--be-mat);

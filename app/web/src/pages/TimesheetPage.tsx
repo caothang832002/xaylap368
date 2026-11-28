@@ -25,6 +25,7 @@ import {
 } from '../timesheet/model';
 import { timesheetQueue, type TimesheetDraft, type TimesheetDraftStatus, type TimesheetQueue, type TimesheetSyncOutcome } from '../timesheet/queue';
 import { goTo } from './CreateForms';
+import { UpcomingMovesCard } from './DispatchPage';
 import { useOnline } from './DiaryEditPage';
 
 type MeInfo = Me & { id?: string };
@@ -92,6 +93,8 @@ export function TimesheetProjectPage({ projectId, tab, queue = timesheetQueue }:
       {tab === 'the' && (
         <>
           <SyncPanel projectId={projectId} ownerId={me.data?.id} queue={queue} />
+          {/* M13-8b: tổ, người, máy sắp về – sắp đi trong 14 ngày. */}
+          <UpcomingMovesCard projectId={projectId} />
           <SheetList projectId={projectId} canApprove={me.data ? canDo(me.data, 'CHAM_CONG_DUYET', projectId) : false} meId={me.data?.id} />
         </>
       )}

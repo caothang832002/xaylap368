@@ -48,6 +48,7 @@ export type Route =
   | { page: 'may'; id: string; tab: MachineTab }
   | { page: 'lenh-sua-chua'; id: string }
   | { page: 'thue-may'; id: string }
+  | { page: 'dieu-phoi' }
   | { page: 'bao-lanh' }
   | { page: 'nhac-han' }
   | { page: 'quan-tri'; tab: AdminTab }
@@ -113,6 +114,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'may' && parts[1]) return { page: 'may', id: parts[1], tab: isMachineTab(parts[2]) ? parts[2] : 'thong-tin' };
   if (parts[0] === 'lenh-sua-chua' && parts[1]) return { page: 'lenh-sua-chua', id: parts[1].split('?')[0] };
   if (parts[0] === 'thue-may' && parts[1]) return { page: 'thue-may', id: parts[1] };
+  // M13-8b: bảng điều phối máy, tổ đội (không cần chọn dự án).
+  if (parts[0] === 'dieu-phoi') return { page: 'dieu-phoi' };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };

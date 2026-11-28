@@ -1321,3 +1321,157 @@ span.ui-o-goi-y {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
+
+/* M13-8b: bảng điều phối — lưới máy/tổ × ngày (Table của bộ thành phần), cuộn trong khung bảng, cột tên dính bên trái; màu theo dự án. */
+.ui-dp-luoi {
+  width: auto;
+  border-collapse: collapse;
+  font-size: var(--co-chu-nho);
+}
+
+/* Nút trong ô lưới và đoạn điều động trên điện thoại: bỏ cỡ, đệm của nút thường để vừa ô. */
+.ui-dp-luoi .ui-nut,
+.ui-nut.ui-dp-thanh-gon {
+  min-height: 0;
+  justify-content: flex-start;
+  font-weight: 500;
+  border-radius: 0;
+}
+
+.ui-nut.ui-dp-thanh-gon {
+  min-height: 28px;
+  border-radius: var(--bo-goc);
+}
+
+.ui-dp-luoi th,
+.ui-dp-luoi td {
+  border-bottom: 1px solid var(--vien);
+  padding: 0;
+}
+
+.ui-dp-ngay {
+  min-width: 2.6em;
+  padding: var(--kc-1) 2px !important;
+  text-align: center;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-dp-chu-nhat {
+  background: var(--be-mat-phu);
+}
+
+.ui-dp-hom-nay {
+  background: var(--mau-chinh-nhat);
+}
+
+.ui-dp-ten {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 14em;
+  max-width: 18em;
+  padding: var(--kc-1) var(--kc-2) !important;
+  text-align: left;
+  background: var(--be-mat);
+  overflow-wrap: anywhere;
+}
+
+.ui-dp-nhom th {
+  padding: var(--kc-1) var(--kc-2) !important;
+  text-align: left;
+  background: var(--be-mat-phu);
+  color: var(--chu-phu);
+}
+
+.ui-dp-dau {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: var(--kc-1);
+  padding: 0 var(--kc-1);
+  border-radius: var(--bo-goc);
+  background: var(--cho-nen);
+  color: var(--cho);
+  font-size: 11px;
+}
+
+.ui-dp-o {
+  height: 32px;
+}
+
+.ui-dp-nut-trong,
+.ui-dp-thanh {
+  display: block;
+  width: 100%;
+  height: 28px;
+  border: 0;
+  margin: 0;
+  padding: 0 2px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  color: var(--chu);
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: left;
+}
+
+.ui-dp-nut-trong:hover,
+.ui-dp-nut-trong:focus-visible {
+  background: var(--mau-chinh-nhat);
+}
+
+.ui-dp-thanh,
+.ui-dp-thanh-gon,
+.ui-dp-o-mau {
+  border: 2px solid transparent;
+}
+
+.ui-dp-thanh-gon {
+  display: inline-block;
+  min-height: 28px;
+  padding: 0 var(--kc-2);
+  border-radius: var(--bo-goc);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-dp-ke-hoach {
+  border-style: dashed !important;
+  border-color: var(--chu-phu) !important;
+}
+
+.ui-dp-trung {
+  border-color: var(--loi) !important;
+  border-style: solid !important;
+  background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--loi-nen) 4px 8px);
+}
+
+.ui-dp-mau-0 { background-color: var(--dp-mau-0); }
+.ui-dp-mau-1 { background-color: var(--dp-mau-1); }
+.ui-dp-mau-2 { background-color: var(--dp-mau-2); }
+.ui-dp-mau-3 { background-color: var(--dp-mau-3); }
+.ui-dp-mau-4 { background-color: var(--dp-mau-4); }
+.ui-dp-mau-5 { background-color: var(--dp-mau-5); }
+.ui-dp-mau-6 { background-color: var(--dp-mau-6); }
+.ui-dp-mau-7 { background-color: var(--dp-mau-7); }
+
+.ui-dp-chu-giai {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-2) var(--kc-4);
+  list-style: none;
+  padding: 0;
+  margin: var(--kc-3) 0 0;
+  font-size: var(--co-chu-nho);
+}
+
+.ui-dp-o-mau {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  vertical-align: middle;
+}

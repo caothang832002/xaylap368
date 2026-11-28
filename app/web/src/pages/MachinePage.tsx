@@ -10,7 +10,7 @@
 // Giao diện KHÔNG tự quyết trạng thái, đến hạn, tiêu hao, nằm không, che tiền hay quyền: đều do máy chủ. Nút chỉ ẩn bớt theo quyền.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Camera, Plus, Wrench } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, canDo, errorText, Field, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput, EmptyState, FormActions, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
@@ -45,6 +45,8 @@ interface MachineConfig {
   soNgayNhacLenhTon: number;
   soNgayNhacTruocTraMay: number;
   soNgayMayThueNamKhong: number;
+  /** M13-8b: tầm nhìn mặc định của bảng điều phối (tuần). */
+  soTuanDieuPhoi?: number;
   macDinh?: unknown;
 }
 interface LaborConfig {
@@ -407,10 +409,10 @@ function InfoRows({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="ui-thong-tin">
       {rows.map(([k, v]) => (
-        <div key={k}>
+        <Fragment key={k}>
           <dt>{k}</dt>
           <dd>{v}</dd>
-        </div>
+        </Fragment>
       ))}
     </dl>
   );
@@ -1599,6 +1601,7 @@ function MachineConfigForm({ initial, onSaved }: { initial: MachineConfig; onSav
         <NumberInput label="Nhắc lệnh tồn sau (ngày)" value={c.soNgayNhacLenhTon} onChange={(v) => set({ soNgayNhacLenhTon: v })} />
         <NumberInput label="Nhắc trước ngày trả máy thuê (ngày)" value={c.soNgayNhacTruocTraMay} onChange={(v) => set({ soNgayNhacTruocTraMay: v })} />
         <NumberInput label="Máy thuê nằm không từ (ngày làm việc)" value={c.soNgayMayThueNamKhong} onChange={(v) => set({ soNgayMayThueNamKhong: v })} />
+        <NumberInput label="Tầm nhìn bảng điều phối (tuần)" value={c.soTuanDieuPhoi ?? 4} onChange={(v) => set({ soTuanDieuPhoi: v })} />
       </div>
       {saved && <Notice tone="dat">Đã lưu cấu hình máy thi công.</Notice>}
       <FormActions>

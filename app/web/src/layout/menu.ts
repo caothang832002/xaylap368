@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, Bell, Building2, ChartGantt, ClipboardClock, Truck, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Banknote, Bell, Building2, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
@@ -68,6 +68,9 @@ export const MENU: MenuGroup[] = [
       // M13-7 (docs/49 mục 6.2): máy thi công toàn công ty — không cần chọn dự án; hiện với người có một trong các quyền xem danh mục
       // máy (chấm công, nhân công, đơn giá nội bộ, máy, sửa chữa, điều phối). Trên điện thoại mở từ nút "Thêm".
       { id: 'may-thi-cong', label: 'Máy thi công', icon: Truck, path: () => 'may-thi-cong', pages: ['may-thi-cong', 'may', 'lenh-sua-chua', 'thue-may'], anyPermission: MACHINE_MENU_PERMISSIONS },
+      // M13-8b (docs/49 mục 6.4): bảng điều phối máy, tổ đội — người điều phối máy (DIEU_PHOI_SUA) và người điều động tổ đội
+      // (NHAN_CONG_DANH_MUC_SUA); không cần chọn dự án. Trên điện thoại mở từ "Thêm".
+      { id: 'dieu-phoi', label: 'Điều phối', icon: CalendarRange, path: () => 'dieu-phoi', pages: ['dieu-phoi'], anyPermission: ['DIEU_PHOI_SUA', 'NHAN_CONG_DANH_MUC_SUA'] },
       { id: 'tien-do', label: 'Tiến độ', icon: ChartGantt, path: project('/tien-do'), pages: ['tien-do-du-an', 'nhap-tien-do'], needsProject: true },
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).

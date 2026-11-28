@@ -21,6 +21,8 @@ export const MachineConfigInput = z
     soNgayNhacTruocTraMay: z.number().int().min(0).max(365),
     /** M13-6: máy thuê không có giờ chạy đã duyệt từ bấy nhiêu ngày làm việc liên tiếp thì cảnh báo "nằm không". */
     soNgayMayThueNamKhong: z.number().int().min(1).max(365),
+    /** M13-8b (docs/49 mục 3.4, 4.10): tầm nhìn mặc định của bảng điều phối (số tuần, từ tuần này). */
+    soTuanDieuPhoi: z.number().int().min(1).max(8),
   })
   .strict();
 export type MachineConfig = z.infer<typeof MachineConfigInput>;
@@ -34,6 +36,7 @@ export const DEFAULT_MACHINE_CONFIG: MachineConfig = {
   soNgayNhacLenhTon: 3,
   soNgayNhacTruocTraMay: 7,
   soNgayMayThueNamKhong: 3,
+  soTuanDieuPhoi: 4,
 };
 
 export function machineConfigOf(stored: unknown): MachineConfig {

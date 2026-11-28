@@ -319,3 +319,18 @@ Phiên tự động quyết, cần 368 xác nhận:
 4. **Điều động đã kết thúc không còn tính là nơi đang ở** (đúng mục 3.4: chỉ XAC_NHAN, DANG_O); điều động đang ở chưa tự chuyển KET_THUC khi qua đến ngày (người điều phối ghi kết thúc).
 
 Chưa có: màn hình lưới Điều phối, khối "Sắp về – sắp đi" trên tổng quan dự án và màn hình Chấm công, cấu hình tầm nhìn bảng điều phối (M13-8b); kết thúc điều động khi ghi trả máy thuê; nhắc KIEM_DINH theo dự án máy đang được điều động; chi phí vận chuyển vào sổ chi phí (M13-9).
+
+## 20. Ghi chú triển khai M13-8b (28/11/2026, luồng A)
+Đã làm: màn hình bảng điều phối và khối "Sắp về – sắp đi" — `app/web/src/pages/DispatchPage.tsx`, hàm thuần `app/web/src/machines/dispatch.ts`; cấu hình `mayThiCong` thêm `soTuanDieuPhoi` (mặc định 4, có ô ở màn hình cấu hình); màu dự án là biến `--dp-mau-0` … `--dp-mau-7` trong `theme.css`. Không thêm API (dùng API của M13-8). 8 bài kiểm thử giao diện (`tests/web/dispatch.test.tsx`).
+
+- **Mục menu "Điều phối"** (nhóm Thi công, không cần chọn dự án; hiện với người có `DIEU_PHOI_SUA` hoặc `NHAN_CONG_DANH_MUC_SUA`; trên điện thoại mở từ "Thêm"). Đường dẫn `dieu-phoi`.
+- **Máy tính**: bảng HTML (không thư viện lịch) — hàng là máy nhóm theo loại (máy ngừng dùng, đã trả không hiện) hoặc tổ đội đang dùng; cột là ngày của tầm nhìn 2/4 tuần từ thứ Hai (mặc định theo cấu hình), cột tên dính bên trái, cuộn ngang trong khung; ô tô màu theo dự án, mã dự án ở ngày đầu; kế hoạch viền nét đứt; trùng lịch (máy chủ trả) viền đỏ có sọc; dấu "Hỏng", "Đang sửa", "Bảo dưỡng đến hạn", "Sắp bảo dưỡng" ở tên máy; lọc loại máy, dự án, chỉ máy (tổ) rảnh; tuần trước, tuần sau; chú giải màu.
+- **Hộp thoại**: bấm ô trống lập điều động (dự án đến — chỉ dự án mình có quyền, từ ngày, đến ngày có thể trống, ghi chú, chi phí vận chuyển với người xem được đơn giá, "xác nhận luôn"); máy chủ trả kèm trùng lịch thì báo đã lưu ở kế hoạch và hiện phần trùng. Bấm thanh điều động: xem trùng lịch, sửa ngày và ghi chú, nút theo trạng thái (xác nhận, đã đến, trả về kế hoạch, kết thúc có chọn ngày, hủy); máy chủ từ chối thì hiện lời báo.
+- **Điện thoại**: danh sách theo máy (tổ), mỗi hàng các đoạn điều động gọn (dự án, khoảng ngày, trạng thái, nhãn trùng lịch) và nút lập điều động.
+- **Khối "Sắp về – sắp đi"** trên tổng quan dự án và thẻ "Thẻ chấm công" của màn hình Chấm công: dòng sắp về/sắp đi, ngày, loại và tên đối tượng, dự án đích (dự án người xem không thấy ghi "Dự án khác"), trạng thái, ghi chú. Máy chủ từ chối hoặc chưa có API thì khối tự ẩn.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Ai thấy mục Điều phối**: người có `DIEU_PHOI_SUA` (phòng thiết bị, ban giám đốc) hoặc `NHAN_CONG_DANH_MUC_SUA` (chỉ huy trưởng, giám đốc dự án — điều động tổ đội của dự án mình). Người theo dự án chỉ thấy điều động về dự án mình (máy chủ lọc).
+2. **Không kéo thả** thanh (đúng mục 6 điểm 4); sửa ngày bằng hộp thoại. Tầm nhìn chọn 2 hoặc 4 tuần (cấu hình cho phép 1–8 tuần).
+
+Chưa có: bảng theo công nhân (điều lẻ người lập được qua API, chưa có lưới riêng); lọc danh mục theo điều động (xem mục 19 điểm 2); ảnh chụp màn hình mới.

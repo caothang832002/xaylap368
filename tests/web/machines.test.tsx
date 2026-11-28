@@ -40,7 +40,7 @@ const BOARD = {
   ],
   ghiChu: 'Dự án đang ở: theo lần dùng gần nhất.',
 };
-const CONFIG = { danhMucLoaiMay: ['Máy đào', 'Máy lu'], phutLechDongHoChoPhep: 30, nguongLechTieuHaoPhanTram: 15, soNgayDanhGiaTieuHao: 30, soNgayNhacLenhTon: 3, soNgayNhacTruocTraMay: 7, soNgayMayThueNamKhong: 3, macDinh: { x: 1 } };
+const CONFIG = { danhMucLoaiMay: ['Máy đào', 'Máy lu'], phutLechDongHoChoPhep: 30, nguongLechTieuHaoPhanTram: 15, soNgayDanhGiaTieuHao: 30, soNgayNhacLenhTon: 3, soNgayNhacTruocTraMay: 7, soNgayMayThueNamKhong: 3, soTuanDieuPhoi: 4, macDinh: { x: 1 } };
 const LABOR = { phutMotCong: 480, phutToiDaMotCa: 1440, buocPhut: 15, heSoLamThemPhanVan: 10000, danhMucNghe: ['Thợ sắt', 'Lái máy'], lyDoVang: ['Ốm'], lyDoMayCho: ['Chờ việc'], soNgayNhacChuaDuyet: 2, macDinh: { y: 1 } };
 const order = (change: Partial<WorkOrderRow> = {}): WorkOrderRow => ({
   id: 'o1', soLenh: 'LSC-0001', duAnId: 'p1', mayId: 'm2', maMay: 'ML-02', tenMay: 'Máy lu giả lập', loai: 'SUA_CHUA', moTa: 'Gãy xích giả lập', mucDo: 'DUNG_MAY', trangThai: 'MOI', nhanTrangThai: 'Mới', doiTrangThaiLuc: '2026-11-25T02:00:00.000Z',

@@ -5,6 +5,7 @@ import { api } from '../api';
 import { Badge, Status, useLoad, Warnings, type CheckView } from '../components/common';
 import { Breadcrumb, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, PageHeader, type Column } from '../components/ui';
 import { formatDate, formatMoney, label } from '../format';
+import { UpcomingMovesCard } from './DispatchPage';
 import { href } from '../router';
 import { ContractCreateForm, goTo, PersonnelCreateForm, ProjectCreateForm } from './CreateForms';
 
@@ -110,6 +111,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
               <Kpi label="Gói thầu" value={p.bidPackages.length} tone="nhap" icon={<Landmark />} />
               <Kpi label="Nhân sự chủ chốt" value={people.data ? people.data.length : '…'} tone={people.data?.some((m) => m.canhBao.length > 0) ? 'cho' : 'dat'} note={people.data?.some((m) => m.canhBao.length > 0) ? 'có cảnh báo cần xem' : undefined} icon={<Users />} />
             </KpiRow>
+            {/* M13-8b: máy, tổ, người sắp về – sắp đi trong 14 ngày (khối tự ẩn khi không xem được). */}
+            <UpcomingMovesCard projectId={id} />
             <Card title="Thông tin dự án">
               <dl className="ui-thong-tin">
                 <dt>Địa điểm</dt>
