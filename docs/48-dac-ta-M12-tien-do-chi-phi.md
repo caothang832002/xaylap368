@@ -295,3 +295,18 @@ Phiên tự động quyết, cần 368 xác nhận:
 - **Dự toán**: danh sách phiên bản (đang áp dụng, trạng thái, hiệu lực, lý do, tổng), trình duyệt, duyệt, trả lại có lý do; nút duyệt ẩn với chính người lập (máy chủ vẫn chặn).
 
 Còn lại chuyển sang việc M12-7b: lập, sửa dòng, nhập Excel, khởi tạo từ BOQ dự toán trên màn hình; bấm bút toán ra chứng từ gốc ở M4, M9; màn hình cấu hình chi phí (khoản mục, ánh xạ nguồn và nhóm vật tư, ngưỡng) và lịch làm việc; dựng lại sổ trên màn hình; % tiến độ và % chi phí ở tổng quan lãnh đạo; so tiến độ – chi phí theo hạng mục; dữ liệu giả lập (tệp XML tiến độ mẫu tự soạn, dự toán, chi phí).
+
+## 20. Ghi chú triển khai M12-7b (28/11/2026, luồng A)
+Đã làm: thẻ **Dự toán** đầy đủ (`app/web/src/pages/CostBudget.tsx`), bút toán ra chứng từ gốc và nút **Dựng lại sổ** ở thẻ Sổ chi phí (`CostPage.tsx`), hàm thuần ở `app/web/src/cost/model.ts`; 11 bài kiểm thử giao diện mới (`tests/web/cost.test.tsx`), có phần giao diện của bài bắt buộc số 10. Không đổi máy chủ.
+
+- **Dự toán**: nút "Lập dự toán" (dự án đã có bản duyệt thì là "Lập phiên bản điều chỉnh", bắt buộc lý do, mặc định chép dòng của bản đã duyệt mới nhất); nút bị khóa khi đang có bản nháp hoặc chờ duyệt. Nút "Mở" ở mỗi phiên bản ra hộp chi tiết: trạng thái, lý do, căn cứ, bảng dòng. Bản **nháp** và người có `CHI_PHI_DU_TOAN_SUA` thì có: "Sửa dòng" (bảng ô nhập, thêm, xóa dòng, "Lưu dòng" ghi lại cả bảng), "Nhập Excel" (chọn tệp → "Đọc thử" xem số dòng, tổng, lỗi theo dòng → "Ghi vào dự toán" chỉ bật khi không lỗi; tùy chọn thêm vào thay vì thay toàn bộ), "Khởi tạo từ BOQ" (chỉ liệt kê hợp đồng nhận thầu; tỷ lệ % nhập "70" hoặc "70,5"; chọn thay hay thêm khi đã có dòng), "Hủy phiên bản" (lý do). Nút "Tệp mẫu Excel".
+- **Chứng từ gốc**: cột Chứng từ của bút toán tự gom là liên kết — kho xuất → trang phiếu kho, thầu phụ → trang kỳ thanh toán, hóa đơn giao thẳng → hóa đơn ở thẻ Đối chiếu ba chiều. Bút toán ghi tay chỉ có chứng từ tham chiếu (chữ).
+- **Dựng lại sổ**: so sổ tự gom với chứng từ nguồn, báo khớp hoặc bảng chênh lệch (có liên kết chứng từ), khoản mục thiếu trong cấu hình; người có `CHI_PHI_GHI` bấm "Ghi bù" (hỏi lại trước khi ghi).
+- Sửa lỗi cũ: danh sách hạng mục ở hộp "Ghi tay" đọc sai dạng cây của máy chủ (chỉ hiện cấp đầu, mất mã và tên) — nay hiện đủ cây.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Sửa số tiền của dòng có khối lượng và đơn giá nội bộ**: màn hình giữ khối lượng và dòng BOQ, bỏ đơn giá nội bộ (để số tiền mới không bị máy chủ báo lệch khối lượng × đơn giá). Muốn giữ đơn giá thì sửa qua Excel/API.
+2. Màn hình không sửa riêng ngày hiệu lực, lý do của bản nháp (API có); lập nhầm thì hủy, lập lại.
+
+Còn lại chuyển sang việc M12-7c: màn hình cấu hình chi phí và lịch làm việc; % tiến độ và % chi phí ở tổng quan lãnh đạo; so tiến độ – chi phí theo hạng mục; dữ liệu giả lập.
+
