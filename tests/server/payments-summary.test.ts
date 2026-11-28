@@ -328,6 +328,9 @@ describe.skipIf(!hasDatabase)('M4-2: tổng hợp, duyệt, chốt kỳ thanh to
     // Người lập (kiêm vai trò giám đốc dự án) không tự duyệt kỳ của mình.
     expect((await step(both, period.id, 'duyet', { dongY: true }).expect(403)).body.message).toMatch(/không được tự duyệt/);
     await step(director, period.id, 'duyet', { dongY: true }).expect(201);
+    // M14-2b: duyệt kỳ đi qua bộ luồng duyệt chung — truy vết người trình, người duyệt; số tiền so hạn mức là giá trị đề nghị.
+    const trail = (await api(t.app, director).get(`/luong-duyet?loai=KY_THANH_TOAN&chungTuId=${period.id}`).expect(200)).body.lanTrinh;
+    expect(trail[0]).toMatchObject({ trangThai: 'DA_DUYET', soTien: '550000000', nguoiTrinh: { id: both.id }, cap: [{ buoc: [{ quyetDinh: 'DUYET', nguoi: { id: director.id } }] }] });
     // Hủy kỳ (đã duyệt, chưa chốt): giữ bản ghi, không còn tính vào lũy kế.
     await step(editor, period.id, 'huy', { lyDo: 'Phòng hợp đồng không hủy được kỳ đã duyệt' }).expect(403);
     expect((await step(director, period.id, 'huy', { lyDo: 'Lập lại theo yêu cầu giả lập' }).expect(201)).body).toMatchObject({ status: 'HUY', cancelReason: 'Lập lại theo yêu cầu giả lập', tongHop: null });

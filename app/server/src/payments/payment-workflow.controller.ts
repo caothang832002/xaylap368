@@ -14,7 +14,9 @@ import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
-import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { requirePermission } from '../common/guards.js';
+import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { today } from '../contracts/versioning.js';
@@ -208,6 +210,8 @@ export class PaymentWorkflowController {
     await scoped.$transaction(async (tx) => {
       await tx.paymentPeriod.update({ where: { id }, data: { status: 'CHO_DUYET', summarySnapshot: snapshot as object, proposedAmount: summary.proposed, submittedById: me.userId, submittedAt: new Date(), returnReason: null } });
       await this.rules.record(tx as unknown as ScopedPrisma, { projectId: before.projectId, entityType: 'PaymentPeriod', entityId: id }, checks, me.userId);
+      // M14-2b: trình vào bộ luồng duyệt chung trong cùng giao dịch (số tiền so hạn mức: giá trị đề nghị của kỳ).
+      await startDocumentApproval(tx, this.prisma, me, 'KY_THANH_TOAN', id, periodDocInfo({ ...before, proposedAmount: summary.proposed }));
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'TRINH_DUYET', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: 'CHO_DUYET', ...freeze(summary) } });
     });
     return this.result(scoped, me, contract, id);
@@ -223,10 +227,14 @@ export class PaymentWorkflowController {
     const contract = await getContractOr404(scoped, before.contractId);
     if (!input.dongY) return this.sendBack(scoped, me, contract, before, input.lyDo ?? null);
     this.step(before, 'DUYET');
-    requireDifferentApprover(before.createdById, me.userId);
-    requireDifferentApprover(before.submittedById, me.userId);
     this.assertNoErrors(await this.summaryOrThrow(scoped, contract, id));
-    await this.transition(scoped, me, before, 'DUYET', { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() }, { nguoiDuyetId: me.userId });
+    // M14-2b: quyết định qua bộ luồng duyệt chung (người lập, người trình không tự duyệt; ủy quyền); kỳ chỉ sang DA_DUYET khi xong mọi cấp.
+    await scoped.$transaction(async (tx: Tx) => {
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'KY_THANH_TOAN', before.id, { decision: 'DUYET', legacy: { info: periodDocInfo(before), submittedById: before.submittedById, submittedAt: before.submittedAt } });
+      if (result.status !== 'DA_DUYET') return;
+      await tx.paymentPeriod.update({ where: { id: before.id }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() } });
+      await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: before.id, action: 'DUYET', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: 'DA_DUYET', nguoiDuyetId: me.userId } });
+    });
     return this.result(scoped, me, contract, id);
   }
 
@@ -340,7 +348,10 @@ export class PaymentWorkflowController {
     const { lyDo } = parseInput(ReasonInput, body);
     await this.assertLatest(scoped, before, 'hủy');
     // M11-4: trả lại các khoản điều chỉnh theo thay đổi đã đưa vào kỳ bị hủy để đưa vào kỳ khác.
-    await this.transition(scoped, me, before, 'HUY', { status: 'HUY', cancelReason: lyDo }, { lyDo }, (tx) => releasePeriodChanges(tx, before.id));
+    await this.transition(scoped, me, before, 'HUY', { status: 'HUY', cancelReason: lyDo }, { lyDo }, async (tx) => {
+      await releasePeriodChanges(tx, before.id);
+      await cancelDocumentApproval(tx, me, 'KY_THANH_TOAN', before.id, lyDo); // M14-2b: hủy phiên duyệt đang dở (nếu có)
+    });
     return this.result(scoped, me, await getContractOr404(scoped, before.contractId), id);
   }
 
@@ -382,7 +393,14 @@ export class PaymentWorkflowController {
   private async sendBack(scoped: ScopedPrisma, me: UserContext, contract: Contract, before: Period, reason: string | null) {
     this.step(before, 'TRA_LAI');
     if (!reason) throw new BadRequestException('Trả lại kỳ thanh toán phải ghi lý do.');
-    await this.transition(scoped, me, before, 'TRA_LAI', { status: 'NHAP', summarySnapshot: Prisma.DbNull, proposedAmount: null, acceptedAmount: null, approvedById: null, approvedAt: null, sentById: null, sentDate: null, returnReason: reason }, { lyDo: reason }, (tx) => reopenPeriodChanges(tx, before.id));
+    // M14-2b: kỳ đang chờ duyệt thì trả lại là quyết định của cấp đang chờ trong bộ luồng duyệt chung (đúng người duyệt được mới trả lại được).
+    const decide = before.status === 'CHO_DUYET'
+      ? async (tx: Tx) => { await decideDocumentApproval(tx, this.prisma, me, 'KY_THANH_TOAN', before.id, { decision: 'TRA_LAI', comment: reason, legacy: { info: periodDocInfo(before), submittedById: before.submittedById, submittedAt: before.submittedAt } }); }
+      : null;
+    await this.transition(scoped, me, before, 'TRA_LAI', { status: 'NHAP', summarySnapshot: Prisma.DbNull, proposedAmount: null, acceptedAmount: null, approvedById: null, approvedAt: null, sentById: null, sentDate: null, returnReason: reason }, { lyDo: reason }, async (tx) => {
+      if (decide) await decide(tx);
+      await reopenPeriodChanges(tx, before.id);
+    });
     return this.result(scoped, me, contract, before.id);
   }
 
@@ -409,4 +427,9 @@ export class PaymentWorkflowController {
       ...(canSee ? {} : { daCheDonGia: true }),
     };
   }
+}
+
+/** M14-2b: thông tin kỳ thanh toán đưa cho bộ luồng duyệt chung (số tiền so hạn mức: giá trị đề nghị của kỳ). */
+function periodDocInfo(p: { projectId: string; contractId: string; proposedAmount: bigint | null; createdById: string | null; periodNo: number }): DocInfo {
+  return { projectId: p.projectId, contractId: p.contractId, amount: p.proposedAmount, days: null, creatorId: p.createdById, title: `Kỳ thanh toán số ${p.periodNo}` };
 }

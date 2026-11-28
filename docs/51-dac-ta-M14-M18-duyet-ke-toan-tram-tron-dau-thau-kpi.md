@@ -344,3 +344,9 @@ Phiên tự động tự quyết:
 2. Không chép dữ liệu bằng migration cho đề xuất, đơn mua (không có bảng bước duyệt cũ): chứng từ đang "chờ duyệt" từ trước khi nối thì lần quyết định đầu tiên tự dựng phiên theo bảng đang áp, người trình là người lập gốc, thời điểm trình gốc.
 3. Thông báo khi không thuộc cấp duyệt giữ câu "… thuộc bậc duyệt của: <vai trò>. Bạn không thuộc bậc duyệt này." như M9-3. Quyền thao tác của phân hệ (`DON_MUA_XEM`, `VAT_TU_DE_XUAT_DUYET`) vẫn kiểm trước; bộ chung quyết định ai duyệt được chứng từ cụ thể.
 4. Tách nhiệm vụ của bộ chung chặt hơn bản cũ một điểm: người TRÌNH (không chỉ người lập) cũng không duyệt được; người lập không tự trả lại chứng từ của mình.
+
+### 9.3 Việc M14-2b (28/11/2026) — duyệt trả hóa đơn nhà cung cấp, duyệt kỳ thanh toán qua bộ chung
+- Hóa đơn nhà cung cấp (M9-4): không có bước "trình" riêng — người nhập hóa đơn là người trình, phiên duyệt dựng ở lần duyệt trả đầu tiên. Duyệt trả chỉ ghi quyết định khi hóa đơn khớp ba chiều tại lúc duyệt (lệch thì giữ lại như cũ, không ghi bước duyệt); còn cấp sau thì hóa đơn giữ "chờ duyệt". Hủy hóa đơn thì hủy phiên đang dở.
+- Kỳ thanh toán (M4-2): trình duyệt mở phiên trong cùng giao dịch (số tiền so hạn mức: giá trị đề nghị của kỳ, gắn hợp đồng để tính tỷ lệ); duyệt, trả lại khi kỳ đang chờ duyệt là quyết định của cấp đang chờ; trả lại sau khi đã duyệt / đã gửi (bên giao thầu không chấp nhận) không phải quyết định duyệt nên không đụng phiên; hủy kỳ thì hủy phiên đang dở.
+- Bảng mặc định: mọi vai trò đang có quyền `HOA_DON_NCC_DUYET_TRA` / `THANH_TOAN_DUYET` (gồm quản trị) — giữ đúng "ai duyệt được". Thông báo tách nhiệm vụ giữ cụm "không được tự duyệt" như bản cũ.
+- Kiểm thử cũ M4, M9-4 giữ nguyên; chỉ thêm vài dòng kiểm tra truy vết phiên duyệt vào `payments-summary.test.ts` và `supplier-invoices.test.ts`.

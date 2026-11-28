@@ -210,6 +210,10 @@ describe.skipIf(!hasDatabase)('M9-4: hóa đơn nhà cung cấp, đối chiếu 
     const approved = await post(chiefAccountant, `/hoa-don-nha-cung-cap/${invoice1}/duyet-tra`);
     expect(approved).toMatchObject({ trangThai: 'DA_DUYET', nguoiDuyetId: chiefAccountant.id, conPhaiTra: '66000000', doiChieu: { khop: true } });
     await post(chiefAccountant, `/hoa-don-nha-cung-cap/${invoice1}/duyet-tra`, undefined, 409); // không duyệt hai lần
+    // M14-2b: duyệt trả đi qua bộ luồng duyệt chung — người nhập hóa đơn là người trình, bảng mặc định một cấp (quyền duyệt trả hiện có).
+    const trail = (await api(t.app, chiefAccountant).get(`/luong-duyet?loai=HOA_DON_NCC_TRA&chungTuId=${invoice1}`).expect(200)).body.lanTrinh;
+    expect(trail).toHaveLength(1);
+    expect(trail[0]).toMatchObject({ trangThai: 'DA_DUYET', bangHanMuc: { macDinh: true }, nguoiTrinh: { id: accountant.id }, cap: [{ buoc: [{ quyetDinh: 'DUYET', nguoi: { id: chiefAccountant.id } }] }] });
     await post(accountant, `/hoa-don-nha-cung-cap/${invoice1}/doi-chieu-lai`, undefined, 409);
 
     // Trùng số hóa đơn của cùng nhà cung cấp: không nhận (tránh trả hai lần).
