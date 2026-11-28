@@ -19,6 +19,7 @@ import { costReminders } from '../cost/cost-report-queries.js';
 import { daysBetween, DEFAULT_REMINDER_DAYS, effectiveGuaranteeStatus, REMINDER_SETTING_KEY, reminderLevel, type ReminderLevel } from './reminders.js';
 import { timesheetReminders } from '../labor/timesheet-reminders.js';
 import { machineReminders } from '../machines/machine-service.js';
+import { rentalReminders } from '../machines/machine-rentals.controller.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -76,6 +77,8 @@ export class ReminderCenterService {
       ...(await timesheetReminders(this.prisma, me, at)),
       // M13-5 (docs/49 mục 6.7): bảo dưỡng đến hạn, sắp đến hạn, lệnh sửa chữa tồn, tiêu hao nhiên liệu bất thường.
       ...(await machineReminders(this.prisma, me, at)),
+      // M13-6 (docs/49 mục 4.7): máy thuê sắp trả, quá ngày trả, nằm không.
+      ...(await rentalReminders(this.prisma, me, at)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

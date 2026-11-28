@@ -264,3 +264,21 @@ Phiên tự động quyết, cần 368 xác nhận:
 5. **Thay đồng hồ** sau lần bảo dưỡng: giờ đã chạy tính theo hiệu số đồng hồ nên sẽ âm (không đến hạn theo giờ) cho tới khi có lần bảo dưỡng mới hoặc sửa mốc lần làm gần nhất ở kế hoạch.
 
 Chưa có: màn hình máy, lệnh sửa chữa, báo hỏng trên điện thoại, chọn máy ở phiếu xuất kho (M13-7); "máy có cờ đã gồm nhiên liệu thì phiếu xuất nhiên liệu không ghi thêm tiền" và ánh xạ phiếu xuất cho máy vào khoản mục máy (M13-9 — hiện phiếu xuất cho máy vẫn ghi sổ chi phí như vật tư xuất kho); nhắc máy thuê (M13-6).
+
+## 17. Ghi chú triển khai M13-6 (28/11/2026, luồng A)
+Đã làm: máy thuê — `app/server/src/machines/rental-calc.ts` (hàm thuần: giá trị theo chấm công áp mức tối thiểu, lệch hóa đơn, nằm không, tiền ước tính), `machine-rentals.controller.ts` (hợp đồng thuê, ghi trả, đối chiếu, nhắc); hóa đơn nhà cung cấp (M9-4) nhận thêm `thueMayId`, `kyThueTu`, `kyThueDen` và trả `doiChieuThueMay`; migration `20261128130000_viec_m13_6_may_thue` (bảng `MachineRental`; `SupplierInvoice` thêm `machineRentalId`, `rentalFrom`, `rentalTo`). Cấu hình `mayThiCong` thêm `soNgayNhacTruocTraMay` (7), `soNgayMayThueNamKhong` (3). 5 bài kiểm thử (`tests/server/machine-rentals.test.ts`), phủ bài bắt buộc 10. Chưa có màn hình (thẻ Thuê ở chi tiết máy: M13-7).
+
+- **Đường dẫn**: `GET/POST thue-may`, `GET/PATCH thue-may/:id`, `POST thue-may/:id/tra` (`{ ngayTra, ghiChu? }`), `GET thue-may/:id/doi-chieu?tuNgay&denNgay`. Tệp hợp đồng: đối tượng đính kèm `MachineRental`.
+- **Quyền**: lập, sửa, ghi trả: `MAY_SUA`. Đơn giá thuê: chỉ `DON_GIA_NOI_BO_XEM` ghi và xem (người khác nhận `null`, thấy `coDonGia`). Phòng thiết bị lập hợp đồng không có giá, kế toán ghi giá sau.
+- **Giá trị theo chấm công** (kỳ cắt theo ngày nhận, ngày trả): GIO = giờ chạy đã duyệt; CA = số ca có giờ chạy; NGAY = số ngày có giờ chạy; THANG = số ngày thuê trong tháng ÷ số ngày của tháng. Mức tối thiểu theo ngày áp từng ngày thuê; theo tháng chỉ áp tháng trọn trong kỳ và trong thời gian thuê. Tiền = số lượng tính tiền × đơn giá, làm tròn một lần đến đồng (nửa lên — quy tắc mặc định của module tiền).
+- **Hóa đơn thuê**: gắn hợp đồng thuê cùng dự án, cùng nhà cung cấp với đơn mua, bắt buộc kỳ thuê. Số tiền trước thuế khác giá trị theo chấm công thì thêm cảnh báo (người không xem được đơn giá chỉ thấy câu chung, không có số); không đổi trạng thái hóa đơn. Tiền thuê vào sổ chi phí qua hóa đơn như cũ.
+- **Nhắc `MAY_THI_CONG`** (người có `MAY_SUA`, `MAY_SUA_CHUA_XU_LY` hoặc `CHAM_CONG_DUYET` ở dự án): sắp đến ngày trả dự kiến (trong 7 ngày), quá ngày trả mà chưa ghi trả, máy thuê nằm không (kèm tiền ước tính với người xem được đơn giá; chỉ thuê theo ngày, tháng).
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Ngày làm việc** khi đếm máy nằm không: thứ Hai – thứ Bảy (Chủ nhật bỏ qua), đếm lùi từ hôm qua (thẻ hôm nay có thể chưa duyệt); giờ chạy đã duyệt ở bất kỳ dự án nào đều tính là có chạy. Chưa đọc lịch làm việc, ngày lễ của dự án.
+2. **Tiền ước tính** của ngày nằm không: thuê theo ngày = đơn giá × số ngày; thuê theo tháng = đơn giá ÷ 30 × số ngày.
+3. **Mức tối thiểu theo tháng** chỉ áp tháng trọn (tháng lẻ ở đầu, cuối kỳ không áp, không chia tỷ lệ); thuê theo tháng không có mức tối thiểu; thuê theo ngày chỉ có tối thiểu theo tháng.
+4. **Một máy một hợp đồng thuê chưa trả** tại một thời điểm (trùng thời gian thì từ chối). Lập hợp đồng mới cho máy "đã trả" thì máy về "sẵn sàng".
+5. **Ghi trả máy** không cho ngày sau hôm nay; đã trả thì chỉ còn sửa được đơn giá.
+
+Chưa có: màn hình (M13-7); kết thúc điều động khi trả máy và cảnh báo nằm không trên bảng điều phối (M13-8).

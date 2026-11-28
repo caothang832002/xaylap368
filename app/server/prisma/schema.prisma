@@ -2237,6 +2237,10 @@ model SupplierInvoice {
   cancelledAt     DateTime?
   cancelReason    String?
   cancelledById   String?               @db.Uuid
+  /// M13-6 (docs/49 mục 4.7): hóa đơn thuê máy gắn hợp đồng thuê và kỳ thuê, để đối chiếu với giá trị theo chấm công.
+  machineRentalId String?               @db.Uuid
+  rentalFrom      DateTime?             @db.Date
+  rentalTo        DateTime?             @db.Date
 
   lines       SupplierInvoiceLine[]
   allocations SupplierPaymentAllocation[]
@@ -3774,6 +3778,7 @@ model Machine {
   fuelLogs     FuelLog[]
   plans        MaintenancePlan[]
   workOrders   WorkOrder[]
+  rentals      MachineRental[]
 
   @@index([machineType])
 }
@@ -3973,4 +3978,50 @@ model WorkOrderEvent {
   workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
 
   @@index([workOrderId])
+}
+
+// ---------------------------------------------------------------- M13-6 (docs/49 mục 3.3, 4.7): máy thuê
+
+enum MachineRentalUnit {
+  GIO
+  CA
+  NGAY
+  THANG
+}
+
+enum RentalMinimumPer {
+  NGAY
+  THANG
+}
+
+/// Hợp đồng thuê máy (máy sở hữu THUE) của một dự án. Tiền thuê vào sổ chi phí qua hóa đơn nhà cung cấp, không ghi riêng ở đây.
+model MachineRental {
+  id                 String            @id @default(uuid()) @db.Uuid
+  projectId          String            @db.Uuid
+  machineId          String            @db.Uuid
+  supplierId         String            @db.Uuid
+  contractRef        String?
+  purchaseOrderId    String?           @db.Uuid
+  receivedDate       DateTime          @db.Date
+  expectedReturnDate DateTime          @db.Date
+  actualReturnDate   DateTime?         @db.Date
+  /// Đơn giá thuê (đồng/đơn vị tính) — chỉ người có DON_GIA_NOI_BO_XEM xem, sửa; null = chưa nhập.
+  unitPrice          BigInt?
+  unit               MachineRentalUnit
+  /// Mức tối thiểu theo hợp đồng: minQuantity đơn vị tính trên mỗi minPer (ví dụ 8 giờ/ngày, 26 ngày/tháng).
+  minQuantity        Decimal?          @db.Decimal(20, 4)
+  minPer             RentalMinimumPer?
+  includesOperator   Boolean           @default(false)
+  includesFuel       Boolean           @default(false)
+  note               String?
+  returnNote         String?
+  returnedById       String?           @db.Uuid
+  createdById        String?           @db.Uuid
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  machine Machine @relation(fields: [machineId], references: [id])
+
+  @@index([machineId])
+  @@index([projectId])
 }
