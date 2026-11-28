@@ -3,29 +3,27 @@
 //   sắp vượt tô vàng, ngoài dự toán); bấm một ô ra danh sách bút toán gốc; xuất Excel.
 // - Sổ chi phí: lọc theo nguồn, khoản mục, ngày; ghi tay và đảo bút toán ghi tay (quyền CHI_PHI_GHI).
 // - Dự toán: các phiên bản, trình duyệt, duyệt, trả lại (người lập không tự duyệt — máy chủ chặn).
+// M12-7b: bấm bút toán tự gom ra chứng từ gốc (phiếu kho M9, kỳ thanh toán M4, hóa đơn nhà cung cấp M9-4); nút "Dựng lại sổ" (xem chênh
+// lệch, người có CHI_PHI_GHI ghi bù); thẻ Dự toán chuyển sang CostBudget.tsx (lập, sửa dòng, nhập Excel, khởi tạo từ BOQ, hủy).
 // Mọi con số do máy chủ trả (M12-5, M12-6); số tiền người không được xem là null → "không được xem". Nút chỉ ẩn bớt theo quyền.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
-import { FileSpreadsheet, Plus, Undo2 } from 'lucide-react';
+import { FileSpreadsheet, Plus, RefreshCw, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, errorText, Status, useLoad, usePermission } from '../components/common';
-import { Breadcrumb, Button, Card, DataTable, DateInput, Dialog, EmptyState, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, Card, DataTable, DateInput, Dialog, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import {
-  BUDGET_STATUS, cellLedgerQuery, COST_TABS, ledgerQuery, levelLabel, levelTone, SOURCE_LABELS, toEntryPayload,
-  type BudgetHeader, type BudgetList, type CostCodeRow, type CostReport, type CostTab, type EntryForm, type Figures, type Ledger, type LedgerRow,
+  cellLedgerQuery, COST_TABS, ledgerQuery, levelLabel, levelTone, SOURCE_LABELS, sourceHref, toEntryPayload,
+  type CostCodeRow, type CostReport, type CostTab, type EntryForm, type Figures, type Ledger, type LedgerRow, type RebuildResult,
 } from '../cost/model';
+import { flattenWbs, type WbsNode } from '../diary/model';
+import { BudgetTab } from './CostBudget';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { href } from '../router';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const money = (v: string | null) => (v === null ? 'không được xem' : formatMoney(v));
 const percent = (f: Figures) => (f.tyLeThucHienPhanVan === null ? '—' : formatRateBp(f.tyLeThucHienPhanVan));
-
-interface WbsOption {
-  id: string;
-  ma: string;
-  ten: string;
-}
 
 function LevelBadge({ f }: { f: Figures }) {
   const text = levelLabel(f);
@@ -34,14 +32,17 @@ function LevelBadge({ f }: { f: Figures }) {
 }
 
 /** Danh sách bút toán của một ô hoặc theo bộ lọc; nút đảo cho bút toán ghi tay chưa đảo. */
-function LedgerTable({ ledger, canWrite, onReverse }: { ledger: Ledger; canWrite: boolean; onReverse?: (row: LedgerRow) => void }) {
+function LedgerTable({ projectId, ledger, canWrite, onReverse }: { projectId: string; ledger: Ledger; canWrite: boolean; onReverse?: (row: LedgerRow) => void }) {
   const columns: Column<LedgerRow>[] = [
     { key: 'ngay', header: 'Ngày', render: (r) => formatDate(r.ngay) },
     { key: 'nguon', header: 'Nguồn', render: (r) => SOURCE_LABELS[r.nguon] ?? r.nguon },
     { key: 'hangMuc', header: 'Hạng mục', render: (r) => (r.maHangMuc ? `${r.maHangMuc} ${r.tenHangMuc ?? ''}` : (r.tenHangMuc ?? 'Chung toàn dự án')) },
     { key: 'khoanMuc', header: 'Khoản mục', render: (r) => r.maKhoanMuc ?? '' },
     { key: 'moTa', header: 'Mô tả', wide: true, render: (r) => r.moTa },
-    { key: 'chungTu', header: 'Chứng từ', render: (r) => r.chungTu ?? '' },
+    { key: 'chungTu', header: 'Chứng từ', render: (r) => {
+      const link = sourceHref(r, projectId);
+      return link ? <a href={href(link)}>{r.chungTu || 'Chứng từ gốc'}</a> : (r.chungTu ?? '');
+    } },
     { key: 'soTien', header: 'Số tiền', numeric: true, render: (r) => money(r.soTien) },
     ...(canWrite && onReverse
       ? [{ key: 'dao', header: '', render: (r: LedgerRow) => (r.nguon === 'NHAP_TAY' && !r.daoButToanId && !r.biDaoBoiId ? <Button small variant="phu" onClick={() => onReverse(r)}><Undo2 size={14} aria-hidden="true" /> Đảo</Button> : r.biDaoBoiId ? <StatusBadge tone="nhap">Đã đảo</StatusBadge> : null) }]
@@ -106,7 +107,7 @@ function ReportTab({ projectId }: { projectId: string }) {
             <DataTable caption="Dự toán – thực tế theo hạng mục và khoản mục" columns={columns} rows={r.o} rowKey={(c) => `${c.hangMucId ?? ''}|${c.khoanMucId}`} rowTone={(c) => (c.muc === 'DO' ? 'loi' : c.muc === 'VANG' ? 'cho' : undefined)} empty={{ title: 'Chưa có dự toán hay chi phí nào.' }} />
             <p className="ui-chu-phu">{r.ghiChu}</p>
             <Dialog open={cell !== null} title={cell ? `Bút toán: ${cell.title}` : ''} onClose={() => setCell(null)}>
-              <Status state={cellLedger}>{(l) => (l ? <LedgerTable ledger={l} canWrite={false} /> : null)}</Status>
+              <Status state={cellLedger}>{(l) => (l ? <LedgerTable projectId={projectId} ledger={l} canWrite={false} /> : null)}</Status>
             </Dialog>
           </>
         );
@@ -121,6 +122,7 @@ function LedgerTab({ projectId }: { projectId: string }) {
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
   const [reversing, setReversing] = useState<LedgerRow | null>(null);
+  const [rebuilding, setRebuilding] = useState(false);
   const codes = useLoad(() => api.get<CostCodeRow[]>('/khoan-muc-chi-phi'), []);
   const ledger = useLoad(() => api.get<Ledger>(`/du-an/${projectId}/chi-phi/so${ledgerQuery(filter)}`), [projectId, filter.nguon, filter.khoanMucId, filter.tuNgay, filter.denNgay, version]);
   const reload = () => setVersion((v) => v + 1);
@@ -150,16 +152,20 @@ function LedgerTab({ projectId }: { projectId: string }) {
             <Plus size={16} aria-hidden="true" /> Ghi tay
           </Button>
         )}
+        <Button variant="phu" onClick={() => setRebuilding(true)}>
+          <RefreshCw size={16} aria-hidden="true" /> Dựng lại sổ
+        </Button>
       </div>
-      <Status state={ledger}>{(l) => <LedgerTable ledger={l} canWrite={canWrite} onReverse={setReversing} />}</Status>
+      <Status state={ledger}>{(l) => <LedgerTable projectId={projectId} ledger={l} canWrite={canWrite} onReverse={setReversing} />}</Status>
       {adding && <EntryDialog projectId={projectId} codes={(codes.data ?? []).filter((c) => c.dangDung)} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} />}
+      {rebuilding && <RebuildDialog projectId={projectId} canWrite={canWrite} codes={codes.data ?? []} onClose={() => setRebuilding(false)} onWritten={reload} />}
       {reversing && <ReverseDialog row={reversing} onClose={() => setReversing(null)} onDone={() => { setReversing(null); reload(); }} />}
     </>
   );
 }
 
 function EntryDialog({ projectId, codes, onClose, onDone }: { projectId: string; codes: CostCodeRow[]; onClose: () => void; onDone: () => void }) {
-  const wbs = useLoad(() => api.get<WbsOption[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsOption[]), [projectId]);
+  const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]), [projectId]);
   const [form, setForm] = useState<EntryForm>({ ngay: todayIso(), khoanMucId: '', hangMucId: '', soTien: '', chungTu: '', moTa: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -191,9 +197,9 @@ function EntryDialog({ projectId, codes, onClose, onDone }: { projectId: string;
         </SelectInput>
         <SelectInput label="Hạng mục" value={form.hangMucId} onChange={(e) => setForm({ ...form, hangMucId: e.target.value })}>
           <option value="">Chung toàn dự án</option>
-          {(wbs.data ?? []).map((w) => (
+          {flattenWbs(wbs.data ?? []).map((w) => (
             <option key={w.id} value={w.id}>
-              {`${w.ma} ${w.ten}`}
+              {w.label}
             </option>
           ))}
         </SelectInput>
@@ -226,67 +232,56 @@ function ReverseDialog({ row, onClose, onDone }: { row: LedgerRow; onClose: () =
   );
 }
 
-function BudgetTab({ projectId }: { projectId: string }) {
-  // Người lập không tự duyệt (máy chủ chặn); ẩn nút duyệt với chính người lập cho gọn.
-  const me = useLoad(() => api.get<{ id: string }>('/toi'), []).data;
-  const canSubmit = usePermission('CHI_PHI_DU_TOAN_SUA', projectId);
-  const canApprove = usePermission('CHI_PHI_DU_TOAN_DUYET', projectId);
-  const [version, setVersion] = useState(0);
-  const [returning, setReturning] = useState<BudgetHeader | null>(null);
-  const list = useLoad(() => api.get<BudgetList>(`/du-an/${projectId}/chi-phi/du-toan`), [projectId, version]);
-  const reload = () => setVersion((v) => v + 1);
+/**
+ * Dựng lại sổ tự gom từ chứng từ nguồn (M12-6, bài 10): mặc định chỉ so, không ghi; có chênh lệch thì người có CHI_PHI_GHI bấm "Ghi bù"
+ * (vẫn chỉ thêm bút toán, máy chủ ghi nhật ký).
+ */
+function RebuildDialog({ projectId, canWrite, codes, onClose, onWritten }: { projectId: string; canWrite: boolean; codes: CostCodeRow[]; onClose: () => void; onWritten: () => void }) {
+  const [written, setWritten] = useState<RebuildResult | null>(null);
+  const check = useLoad(() => api.post<RebuildResult>(`/du-an/${projectId}/chi-phi/so/dung-lai`), [projectId, written?.soButToanGhiBu]);
+  const codeName = new Map(codes.map((c) => [c.id, c.ma]));
   return (
-    <Status state={list}>
-      {(l) => {
-        const columns: Column<BudgetHeader>[] = [
-          { key: 'phienBan', header: 'Phiên bản', render: (b) => <>{b.phienBan}{b.dangHieuLuc ? <> <StatusBadge tone="tin">Đang áp dụng</StatusBadge></> : null}</> },
-          { key: 'trangThai', header: 'Trạng thái', render: (b) => <StatusBadge tone={BUDGET_STATUS[b.trangThai][1]}>{BUDGET_STATUS[b.trangThai][0]}</StatusBadge> },
-          { key: 'ngay', header: 'Hiệu lực từ', render: (b) => formatDate(b.ngayHieuLuc) },
-          { key: 'lyDo', header: 'Lý do điều chỉnh', wide: true, render: (b) => b.lyDoTraLai ? `${b.lyDo ?? ''} (trả lại: ${b.lyDoTraLai})` : (b.lyDo ?? '') },
-          { key: 'nguoi', header: 'Người lập / duyệt', render: (b) => [b.nguoiLap, b.nguoiDuyet].filter(Boolean).join(' / ') },
-          { key: 'tong', header: 'Tổng dự toán', numeric: true, render: (b) => money(b.tongSoTien) },
-          {
-            key: 'nut', header: '', render: (b) => (
-              <>
-                {b.trangThai === 'NHAP' && canSubmit && <ActionButton small action={() => api.post(`/du-toan-chi-phi/${b.id}/trinh-duyet`)} onDone={reload}>Trình duyệt</ActionButton>}
-                {b.trangThai === 'CHO_DUYET' && canApprove && b.nguoiLapId !== me?.id && (
-                  <>
-                    <ActionButton small action={() => api.post(`/du-toan-chi-phi/${b.id}/duyet`)} onDone={reload}>Duyệt</ActionButton>
-                    <Button small variant="phu" onClick={() => setReturning(b)}>Trả lại</Button>
-                  </>
-                )}
-              </>
-            ),
-          },
-        ];
-        return (
+    <Dialog open title="Dựng lại sổ chi phí từ chứng từ nguồn" onClose={onClose}>
+      {written && <Notice tone="dat">Đã ghi bù {written.soButToanGhiBu} bút toán.</Notice>}
+      <Status state={check}>
+        {(r) => (
           <>
-            {l.phienBan.length === 0 ? (
-              <EmptyState title="Dự án chưa có dự toán nội bộ." hint="Lập dự toán (tay, nhập Excel hoặc khởi tạo từ BOQ hợp đồng) rồi trình giám đốc dự án duyệt." />
-            ) : (
-              <DataTable caption="Các phiên bản dự toán" columns={columns} rows={l.phienBan} rowKey={(b) => b.id} />
+            <Notice tone={r.khop ? 'dat' : 'cho'}>
+              {r.khop ? 'Sổ tự gom khớp với chứng từ nguồn đến từng đồng.' : `Có ${r.chenhLech.length} chỗ chênh lệch giữa sổ và chứng từ nguồn.`} Đã so {r.soChungTu} chứng từ, {r.soButToanTuGom} bút toán tự gom
+              {r.tongSoTuGom !== null ? ` (trên sổ ${formatMoney(r.tongSoTuGom)}, dựng lại ${formatMoney(r.tongDungLai ?? '0')})` : ''}.
+              {r.khoanMucThieu.length ? ` Thiếu khoản mục trong cấu hình: ${r.khoanMucThieu.join(', ')}.` : ''}
+            </Notice>
+            {r.chenhLech.length > 0 && (
+              <DataTable
+                caption="Chênh lệch khi dựng lại sổ"
+                columns={[
+                  { key: 'nguon', header: 'Nguồn', render: (c) => SOURCE_LABELS[c.nguon] ?? c.nguon },
+                  { key: 'chungTu', header: 'Chứng từ', render: (c) => { const link = sourceHref(c, projectId); return link ? <a href={href(link)}>Mở chứng từ</a> : ''; } },
+                  { key: 'khoanMuc', header: 'Khoản mục', render: (c) => codeName.get(c.khoanMucId) ?? '' },
+                  { key: 'trenSo', header: 'Trên sổ', numeric: true, render: (c) => money(c.trenSo) },
+                  { key: 'dungLai', header: 'Dựng lại', numeric: true, render: (c) => money(c.dungLai) },
+                ]}
+                rows={r.chenhLech}
+                rowKey={(c) => `${c.nguon}|${c.maNguon}|${c.hangMucId ?? ''}|${c.khoanMucId}`}
+              />
             )}
-            {returning && <ReturnDialog budget={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); reload(); }} />}
+            <FormActions>
+              <Button variant="phu" onClick={onClose}>
+                Đóng
+              </Button>
+              {canWrite && !r.khop && r.chenhLech.length > 0 && (
+                <ActionButton
+                  confirm="Ghi bù các bút toán chênh lệch vào sổ chi phí? Sổ chỉ thêm, không sửa, không xóa."
+                  action={() => api.post<RebuildResult>(`/du-an/${projectId}/chi-phi/so/dung-lai?ghi=1`)}
+                  onDone={(res) => { setWritten(res as RebuildResult); onWritten(); }}
+                >
+                  Ghi bù
+                </ActionButton>
+              )}
+            </FormActions>
           </>
-        );
-      }}
-    </Status>
-  );
-}
-
-function ReturnDialog({ budget, onClose, onDone }: { budget: BudgetHeader; onClose: () => void; onDone: () => void }) {
-  const [lyDo, setLyDo] = useState('');
-  return (
-    <Dialog open title={`Trả lại dự toán phiên bản ${budget.phienBan}`} onClose={onClose}>
-      <TextInput label="Lý do trả lại" required value={lyDo} onChange={(e) => setLyDo(e.target.value)} />
-      <FormActions>
-        <Button variant="phu" onClick={onClose}>
-          Đóng
-        </Button>
-        <ActionButton action={() => api.post(`/du-toan-chi-phi/${budget.id}/tra-lai`, { lyDo })} onDone={onDone}>
-          Trả lại
-        </ActionButton>
-      </FormActions>
+        )}
+      </Status>
     </Dialog>
   );
 }
