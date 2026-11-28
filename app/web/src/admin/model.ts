@@ -3,9 +3,10 @@
 import { canDo, type Me } from '../components/common';
 
 // M8-9 (docs/46 mục M8, ghi chú M8-3; PL-17, PL-18): thêm hai thẻ "Dữ liệu cá nhân" và "AI".
-export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai'] as const;
+// M12-7c (docs/48 mục 6.5): thêm thẻ "Chi phí, lịch" (khoản mục, cấu hình chi phí, lịch làm việc) cho người có CHI_PHI_CAU_HINH.
+export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
-export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI' };
+export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch' };
 /** Quyền cần có (toàn công ty) để mở từng thẻ. */
 export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'nguoi-dung': 'NGUOI_DUNG_QUAN_LY',
@@ -13,8 +14,9 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'nhat-ky-truy-cap': 'NHAT_KY_TRUY_CAP_XEM',
   'du-lieu-ca-nhan': 'DU_LIEU_CA_NHAN_QUAN_LY',
   ai: 'AI_SO_DANG_KY_SUA',
+  'chi-phi': 'CHI_PHI_CAU_HINH',
 };
-export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA'];
+export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH'];
 
 export function isAdminTab(value: string | undefined): value is AdminTab {
   return (ADMIN_TABS as readonly string[]).includes(value ?? '');

@@ -310,3 +310,14 @@ Phiên tự động quyết, cần 368 xác nhận:
 
 Còn lại chuyển sang việc M12-7c: màn hình cấu hình chi phí và lịch làm việc; % tiến độ và % chi phí ở tổng quan lãnh đạo; so tiến độ – chi phí theo hạng mục; dữ liệu giả lập.
 
+## 21. Ghi chú triển khai M12-7c (28/11/2026, luồng A)
+Đã làm: thẻ **Chi phí, lịch** ở trang Quản trị (`app/web/src/pages/AdminCostConfig.tsx`, hàm thuần `app/web/src/cost/config.ts`), chỉ hiện với người có `CHI_PHI_CAU_HINH` **toàn công ty** (quản trị); 7 bài kiểm thử giao diện (`tests/web/cost-config.test.tsx`). Dùng các đường dẫn máy chủ đã có (M12-1, M12-5, M12-6), không đổi máy chủ.
+
+- **Khoản mục chi phí**: bảng cây (mã thụt theo cấp, tên, trạng thái); thêm (mã, tên, khoản mục cha), sửa tên và cha (mã khóa, không đổi), ngừng dùng / dùng lại, xóa (hỏi lại; máy chủ chặn khoản mục đã dùng hoặc đang nằm trong cấu hình, lời báo hiện ngay cạnh nút).
+- **Cấu hình chi phí**: khoản mục mặc định cho kho xuất, thầu phụ, hóa đơn hàng giao thẳng (chỉ chọn khoản mục đang dùng); ánh xạ nhóm vật tư → khoản mục (thêm, bỏ dòng; dòng trống bỏ qua; nhóm trùng là lỗi); ngưỡng sắp vượt và vượt nhập theo % (tối đa hai chữ số lẻ, gửi phần vạn).
+- **Lịch làm việc**: ô chọn từng ngày trong tuần, ngày nghỉ chung nhập mỗi dòng một ngày (dd/mm/yyyy hoặc yyyy-mm-dd; ngày không có thật là lỗi; bỏ trùng, xếp tăng), ngưỡng chậm vàng – đỏ (điểm %). Ngày nghỉ riêng của một dự án vẫn đặt theo dự án (API M12-1, quyền `TIEN_DO_DUYET`) — màn hình riêng cho phần này chưa làm.
+
+Phiên tự động quyết, cần 368 xác nhận: đặt màn hình cấu hình ở trang Quản trị (thẻ mới) thay vì trong trang Chi phí của từng dự án, vì khoản mục, ánh xạ, ngưỡng và lịch là cấu hình toàn công ty.
+
+Còn lại chuyển sang việc M12-7d: % tiến độ và % chi phí ở tổng quan lãnh đạo; so tiến độ – chi phí theo hạng mục; dữ liệu giả lập.
+
