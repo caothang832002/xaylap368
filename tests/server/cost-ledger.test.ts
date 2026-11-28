@@ -216,7 +216,10 @@ describe.skipIf(!hasDatabase)('M12-6: sổ chi phí tự gom, dựng lại sổ,
     const cementInvoice = await post(accountant, `/du-an/${projectId}/hoa-don-nha-cung-cap`, body('0101', [{ dongDonMuaId: po.dong[0].id, soLuong: '30', donGia: '1500000' }]));
     await post(chiefAccountant, `/hoa-don-nha-cung-cap/${cementInvoice.id}/duyet-tra`);
     expect(await t.prisma.costEntry.count({ where: { projectId, source: 'HOA_DON_NCC' } })).toBe(0);
-    // Hóa đơn cát giao thẳng 30 m3: không có phiếu nhập vẫn khớp (đối chiếu hóa đơn – đơn mua), duyệt trả thì ghi 6 triệu vào trụ T1.
+    // Cát giao thẳng: thủ kho lập biên bản giao nhận 50 m3, chỉ huy trưởng xác nhận (M12-6b) — thay phiếu nhập trong đối chiếu ba chiều.
+    const note = await post(keeper, `/du-an/${projectId}/bien-ban-giao-nhan`, { donMuaId: po.id, ngay: '2026-10-10', soChungTu: 'PGH giả lập', dong: [{ dongDonMuaId: po.dong[2].id, soLuong: '50' }] });
+    await post(chief, `/bien-ban-giao-nhan/${note.id}/xac-nhan`);
+    // Hóa đơn cát giao thẳng 30 m3: khớp biên bản giao nhận, duyệt trả thì ghi 6 triệu vào trụ T1.
     const sandInvoice = await post(accountant, `/du-an/${projectId}/hoa-don-nha-cung-cap`, body('0102', [{ dongDonMuaId: po.dong[2].id, soLuong: '30', donGia: '200000' }]));
     expect(sandInvoice.trangThai).toBe('CHO_DUYET');
     expect(await t.prisma.costEntry.count({ where: { projectId, source: 'HOA_DON_NCC' } })).toBe(0); // chưa duyệt trả: chưa ghi

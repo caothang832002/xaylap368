@@ -59,6 +59,7 @@ import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
 import { RequisitionsController } from './purchasing/requisitions.controller.js';
 import { SupplierInvoicesController } from './purchasing/supplier-invoices.controller.js';
+import { DeliveryNotesController } from './purchasing/delivery-notes.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
@@ -118,6 +119,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     NormsController,
     RequisitionsController,
     SupplierInvoicesController,
+    DeliveryNotesController,
     PurchaseOrdersController,
     OverviewController,
     SubmittalsController,

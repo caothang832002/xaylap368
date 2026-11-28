@@ -391,6 +391,8 @@ export class PurchaseOrdersController {
     const requisitionLines = new Map((await scoped.materialRequisitionLine.findMany({ where: { id: { in: order.lines.map((l) => l.requisitionLineId) } }, include: { requisition: { select: { id: true, number: true } } } })).map((l) => [l.id, l]));
     const suppliers = await this.supplierNames([order.supplierId]);
     const receipts = await scoped.stockVoucher.findMany({ where: { purchaseOrderId: order.id }, select: { id: true, number: true, status: true, date: true, warehouseId: true }, orderBy: { createdAt: 'asc' } });
+    // M12-6b: biên bản giao nhận của các dòng hàng giao thẳng.
+    const deliveries = await scoped.deliveryNote.findMany({ where: { purchaseOrderId: order.id }, select: { id: true, number: true, status: true, date: true }, orderBy: { createdAt: 'asc' } });
     // Lần mua gần nhất của từng vật tư ở đơn khác đã duyệt (trong các dự án người xem được thấy), để gợi ý giá lệch.
     const history = await scoped.purchaseOrderLine.findMany({
       where: { materialId: { in: order.lines.map((l) => l.materialId) }, orderId: { not: order.id }, order: { status: { in: ['DA_DUYET', 'DA_DONG'] }, date: { lte: order.date } } },
@@ -411,12 +413,13 @@ export class PurchaseOrdersController {
         const deviation = last ? priceDeviationBp(l.unitCost, last.unitCost, config.nguongLechGiaPhanVan) : null;
         return {
           id: l.id, vatTuId: l.materialId, maVatTu: m?.code ?? '', tenVatTu: m?.name ?? '', donVi: m?.unit ?? '',
-          soLuong: formatQuantity(ordered), donGia: l.unitCost, thanhTien: l.lineTotal, giaoThang: l.directDelivery, daNhan: formatQuantity(got), conNhan: formatQuantity(l.directDelivery ? 0n : ordered - got > 0n ? ordered - got : 0n),
+          soLuong: formatQuantity(ordered), donGia: l.unitCost, thanhTien: l.lineTotal, giaoThang: l.directDelivery, daNhan: formatQuantity(got), conNhan: formatQuantity(ordered - got > 0n ? ordered - got : 0n),
           dongDeXuatId: l.requisitionLineId, deXuatId: source?.requisition.id ?? null, soDeXuat: source?.requisition.number ?? null, ghiChu: l.note,
           goiYGia: deviation === null || !last ? null : { lechPhanVan: deviation, donGiaLanTruoc: last.unitCost, donMuaLanTruoc: last.order.number, ngayLanTruoc: last.order.date, noiDung: `Đơn giá ${deviation > 0 ? 'cao' : 'thấp'} hơn ${(Math.abs(deviation) / 100).toFixed(2).replace('.', ',')}% so với lần mua gần nhất (đơn ${last.order.number}). Gợi ý xem lại, không chặn.` },
         };
       }),
       phieuNhap: receipts.map((r) => ({ id: r.id, soPhieu: r.number, trangThai: r.status, ngay: r.date, khoId: r.warehouseId })),
+      bienBanGiaoNhan: deliveries.map((d) => ({ id: d.id, so: d.number, trangThai: d.status, ngay: d.date })),
     };
   }
 }

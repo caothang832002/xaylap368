@@ -27,6 +27,8 @@ export interface MatchLineInput {
   received: bigint;
   /** Số đã lên các hóa đơn KHÁC còn hiệu lực và đã khớp (chờ duyệt, đã duyệt) của cùng dòng đơn mua. */
   invoicedOther: bigint;
+  /** M12-6b: dòng hàng giao thẳng — `received` là số trên biên bản giao nhận đã xác nhận thay cho phiếu nhập kho. */
+  direct?: boolean;
 }
 
 export type MatchIssueCode = 'VUOT_SO_LUONG_NHAP' | 'VUOT_SO_LUONG_DAT' | 'LECH_GIA';
@@ -73,7 +75,7 @@ export function threeWayMatch(lines: readonly MatchLineInput[], tolerance: Match
     const issues: MatchLineResult['lech'] = [];
     const maxReceived = withTolerance(l.received, tolerance.quantityBp);
     if (cumulative > maxReceived) {
-      issues.push({ ma: 'VUOT_SO_LUONG_NHAP', noiDung: `${l.materialName}: lũy kế hóa đơn ${formatQuantity(cumulative)} vượt số đã nhập kho ${formatQuantity(l.received)}${tolerance.quantityBp ? ` (cho phép đến ${formatQuantity(maxReceived)})` : ''}.` });
+      issues.push({ ma: 'VUOT_SO_LUONG_NHAP', noiDung: `${l.materialName}: lũy kế hóa đơn ${formatQuantity(cumulative)} vượt ${l.direct ? 'số đã giao nhận tại công trình (biên bản giao nhận đã xác nhận)' : 'số đã nhập kho'} ${formatQuantity(l.received)}${tolerance.quantityBp ? ` (cho phép đến ${formatQuantity(maxReceived)})` : ''}.` });
     }
     const maxOrdered = withTolerance(l.ordered, tolerance.quantityBp);
     if (cumulative > maxOrdered) {
