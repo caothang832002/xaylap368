@@ -18,6 +18,7 @@ import { checkResult, type RuleCheck } from '../legal/rules.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { equipmentEligibility } from '../deadlines/deadlines-calc.js';
+import { dispatchWarnings } from '../machines/dispatch-service.js';
 import { meterMismatch, operatorCertificateProblem, parseMeter } from '../machines/machine-calc.js';
 import { machineConfig } from '../machines/machines.controller.js';
 import { laborConfig } from './labor.controller.js';
@@ -535,7 +536,7 @@ export class TimesheetsController {
     if (checks.length) await this.rules.record(scoped, { projectId: sheet.projectId, entityType: 'Timesheet', entityId: sheet.id }, checks, userId);
   }
 
-  /** Cảnh báo không chặn có thể tính ở việc này: hạng mục đang có lệnh dừng thi công (PL-08). Cảnh báo máy, điều động: M13-4, M13-8. */
+  /** Cảnh báo không chặn: hạng mục đang có lệnh dừng thi công (PL-08); cảnh báo máy (M13-4); không được điều động (M13-8). */
   private async warnings(scoped: ScopedPrisma, sheet: SheetRow): Promise<string[]> {
     const out: string[] = [];
     const wbsIds = [...new Set([...sheet.laborLines, ...sheet.quantities].map((l) => l.wbsNodeId).filter((v): v is string => Boolean(v)))];
@@ -547,6 +548,21 @@ export class TimesheetsController {
       }
     }
     out.push(...(await this.machineStatus(sheet)).canhBao);
+    // M13-8 (docs/49 mục 4.2, kiểm thử 6): công nhân, tổ, máy không có điều động đã xác nhận về dự án ngày thẻ (chỉ đối tượng đã dùng điều động).
+    const workerIds = sheet.workers.filter((w) => w.attendance === 'CO_MAT').map((w) => w.workerId);
+    const machineIds = [...new Set((sheet.machineLines ?? []).map((l) => l.machineId))];
+    const [crew, workers, machines] = await Promise.all([
+      sheet.crewId ? this.prisma.crew.findUnique({ where: { id: sheet.crewId }, select: { code: true, name: true } }) : null,
+      workerIds.length ? this.prisma.worker.findMany({ where: { id: { in: workerIds } }, select: { id: true, fullName: true } }) : [],
+      machineIds.length ? this.prisma.machine.findMany({ where: { id: { in: machineIds } }, select: { id: true, code: true } }) : [],
+    ]);
+    out.push(
+      ...(await dispatchWarnings(
+        this.prisma,
+        { projectId: sheet.projectId, date: sheet.date, crewId: sheet.crewId, workerIds, machineIds },
+        { crew: crew ? `${crew.code} – ${crew.name}` : null, workers: new Map(workers.map((w) => [w.id, w.fullName])), machines: new Map(machines.map((m) => [m.id, m.code])) },
+      )),
+    );
     return out;
   }
 

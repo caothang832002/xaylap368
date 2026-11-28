@@ -138,6 +138,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   WorkOrderEvent: 'projectId',
   // M13-6: hợp đồng thuê máy thuộc dự án.
   MachineRental: 'projectId',
+  // M13-8: điều động thuộc dự án đến — người theo dự án chỉ thấy điều động về dự án mình; người toàn công ty thấy cả bảng.
+  ResourceAssignment: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

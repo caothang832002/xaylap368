@@ -4025,3 +4025,45 @@ model MachineRental {
   @@index([machineId])
   @@index([projectId])
 }
+
+// ---------------------------------------------------------------- M13-8 (docs/49 mục 3.4, 4.10): điều động máy, tổ đội, công nhân
+
+enum ResourceKind {
+  MAY
+  TO_DOI
+  CONG_NHAN
+}
+
+enum AssignmentStatus {
+  KE_HOACH
+  XAC_NHAN
+  DANG_O
+  KET_THUC
+  HUY
+}
+
+/// Điều động một máy, một tổ đội hoặc một công nhân (điều lẻ) về dự án trong khoảng ngày. Nơi đang ở tại ngày X = điều động XAC_NHAN
+/// hoặc DANG_O phủ ngày X (không lưu riêng "dự án hiện tại"). Đúng một trong machineId, crewId, workerId có giá trị, khớp kind (CHECK).
+model ResourceAssignment {
+  id            String           @id @default(uuid()) @db.Uuid
+  projectId     String           @db.Uuid
+  kind          ResourceKind
+  machineId     String?          @db.Uuid
+  crewId        String?          @db.Uuid
+  workerId      String?          @db.Uuid
+  fromDate      DateTime         @db.Date
+  /// Đến ngày dự kiến; null = chưa biết (mở).
+  toDate        DateTime?        @db.Date
+  status        AssignmentStatus @default(KE_HOACH)
+  note          String?
+  /// Chi phí vận chuyển máy (đồng, tùy chọn) — chỉ người có DON_GIA_NOI_BO_XEM xem, ghi; ghi sổ chi phí là việc M13-9.
+  transportCost BigInt?
+  createdById   String?          @db.Uuid
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([projectId])
+  @@index([machineId])
+  @@index([crewId])
+  @@index([workerId])
+}

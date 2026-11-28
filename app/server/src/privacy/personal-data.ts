@@ -232,6 +232,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M13-6: người lập hợp đồng thuê máy, người ghi trả máy — chứng từ, giữ.
   'MachineRental.createdById',
   'MachineRental.returnedById',
+  // M13-8: người lập điều động — chứng từ, giữ.
+  'ResourceAssignment.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

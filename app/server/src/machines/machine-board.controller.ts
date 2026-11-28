@@ -79,7 +79,7 @@ export class MachineBoardController {
             : null,
         };
       }),
-      ghiChu: 'Dự án đang ở: dự án của lần dùng gần nhất (thẻ chấm công đã duyệt có giờ máy, lần đổ nhiên liệu) cho đến khi có điều động (M13-8).',
+      ghiChu: 'Dự án đang ở: theo điều động đã xác nhận phủ hôm nay; máy chưa có điều động thì theo lần dùng gần nhất (thẻ chấm công đã duyệt có giờ máy, lần đổ nhiên liệu).',
     };
   }
 

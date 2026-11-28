@@ -329,3 +329,25 @@ describe('M13-7: trang chung của mục Máy thi công', () => {
     expect(within(screen.getByRole('navigation', { name: 'Các phần của máy thi công' })).queryByRole('link', { name: 'Cấu hình' })).toBeNull();
   });
 });
+
+describe('M13-8: thẻ Điều động của máy', () => {
+  it('lịch sử điều động do máy chủ trả (mới nhất trước), dòng trùng lịch tô đỏ, dự án đích không xem được ghi "dự án khác"', async () => {
+    const detail = { ...machine(), dongHo: [], kiemDinh: [], donGia: null };
+    const s = mockServer({
+      '/api/may/m1': detail, '/api/toi': EQUIPMENT,
+      '/api/dieu-dong': { tuNgay: '2000-01-01', denNgay: '2100-12-31', dieuDong: [
+        { id: 'a1', maDuAn: 'DA-GL-01', tenDuAn: 'Dự án giả lập', tuNgay: '2026-11-01', denNgay: '2026-12-04', trangThai: 'KET_THUC', nhanTrangThai: 'Kết thúc', ghiChu: 'Về làm mố M1', trungLich: [] },
+        { id: 'a2', maDuAn: 'DA-GL-02', tenDuAn: 'Dự án khác giả lập', tuNgay: '2026-12-05', denNgay: null, trangThai: 'KE_HOACH', nhanTrangThai: 'Kế hoạch', ghiChu: null, trungLich: [{ duAn: 'dự án khác', tuNgay: '2026-12-01', denNgay: '2026-12-10' }] },
+      ] },
+    });
+    render(<MachineDetailPage id="m1" tab="dieu-dong" />);
+    const table = await screen.findByRole('table', { name: 'Lịch sử điều động' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('DA-GL-02');
+    expect(rows[0]).toHaveTextContent('Chưa biết');
+    expect(rows[0]).toHaveTextContent('dự án khác (01/12/2026–10/12/2026)');
+    expect(rows[0]).toHaveClass('ui-dong-loi');
+    expect(rows[1]).toHaveTextContent('Về làm mố M1');
+    expect(s.calls.find((c) => c.url.startsWith('/api/dieu-dong'))!.url).toContain('loai=MAY&doiTuongId=m1');
+  });
+});

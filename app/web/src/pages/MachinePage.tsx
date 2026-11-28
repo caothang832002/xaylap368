@@ -393,11 +393,7 @@ export function MachineDetailPage({ id, tab }: { id: string; tab: MachineTab }) 
               {active === 'nhien-lieu' && <FuelTab me={me.data} machine={m} />}
               {active === 'bao-duong' && <MaintenanceTab me={me.data} machine={m} />}
               {active === 'kiem-dinh' && <InspectionTab me={me.data} machine={m} onChanged={detail.reload} />}
-              {active === 'dieu-dong' && (
-                <Card title="Điều động">
-                  <EmptyState title="Chưa có lịch sử điều động." hint="Điều động máy giữa các công trường làm ở việc M13-8; hiện dự án đang ở lấy theo lần dùng gần nhất (thẻ chấm công, lần đổ nhiên liệu)." />
-                </Card>
-              )}
+              {active === 'dieu-dong' && <DispatchTab machine={m} />}
               {active === 'thue' && <RentalTab me={me.data} machine={m} />}
             </>
           );
@@ -922,6 +918,48 @@ function InspectionTab({ me, machine: m, onChanged }: { me: MeInfo | null; machi
         </Card>
       )}
     </>
+  );
+}
+
+// ---------------------------------------------------------------- Điều động (M13-8)
+
+interface AssignmentView {
+  id: string;
+  maDuAn: string | null;
+  tenDuAn: string | null;
+  tuNgay: string;
+  denNgay: string | null;
+  trangThai: string;
+  nhanTrangThai: string;
+  ghiChu: string | null;
+  trungLich: { duAn: string; tuNgay: string; denNgay: string | null }[];
+}
+
+/** Lịch sử điều động của máy (máy chủ lọc theo dự án người xem được thấy). Lập, xác nhận điều động trên bảng Điều phối (việc M13-8b). */
+function DispatchTab({ machine: m }: { machine: MachineDetail }) {
+  const rows = useLoad(() => api.get<{ dieuDong: AssignmentView[] }>(`/dieu-dong?loai=MAY&doiTuongId=${m.id}&tuNgay=2000-01-01&denNgay=2100-12-31&trangThai=KE_HOACH,XAC_NHAN,DANG_O,KET_THUC,HUY`), [m.id]);
+  return (
+    <Card title="Điều động">
+      <Status state={rows}>
+        {(r) => (
+          <DataTable
+            caption="Lịch sử điều động"
+            columns={[
+              { key: 'duAn', header: 'Dự án', wide: true, render: (a) => (a.maDuAn ? `${a.maDuAn} — ${a.tenDuAn ?? ''}` : '—') },
+              { key: 'tu', header: 'Từ ngày', render: (a) => formatDate(a.tuNgay) },
+              { key: 'den', header: 'Đến ngày', render: (a) => (a.denNgay ? formatDate(a.denNgay) : 'Chưa biết') },
+              { key: 'tt', header: 'Trạng thái', render: (a) => <StatusBadge tone={a.trangThai === 'XAC_NHAN' || a.trangThai === 'DANG_O' ? 'dat' : a.trangThai === 'KE_HOACH' ? 'cho' : 'nhap'}>{a.nhanTrangThai}</StatusBadge> },
+              { key: 'trung', header: 'Trùng lịch', render: (a) => (a.trungLich.length ? a.trungLich.map((c) => `${c.duAn} (${formatDate(c.tuNgay)}–${c.denNgay ? formatDate(c.denNgay) : '…'})`).join('; ') : '') },
+              { key: 'ghiChu', header: 'Ghi chú', render: (a) => a.ghiChu ?? '' },
+            ]}
+            rows={[...r.dieuDong].reverse()}
+            rowKey={(a) => a.id}
+            rowTone={(a) => (a.trungLich.length ? 'loi' : undefined)}
+            empty={{ title: 'Chưa có điều động nào bạn được xem.', hint: 'Máy chưa có điều động thì dự án đang ở lấy theo lần dùng gần nhất (thẻ chấm công, lần đổ nhiên liệu).' }}
+          />
+        )}
+      </Status>
+    </Card>
   );
 }
 
