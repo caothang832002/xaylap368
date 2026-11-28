@@ -18,6 +18,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { cashflowConfig } from '../cashflow/debt-queries.js';
 import { writeAudit } from '../common/audit.js';
 import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { cancelDocumentApproval, decideDocumentApproval } from '../approvals/module-link.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { applyRate, formatQuantity, lineAmount, parseQuantity, sumMoney } from '../money/money.js';
@@ -175,6 +176,8 @@ export class SupplierInvoicesController {
   /**
    * Duyệt trả: chỉ khi hóa đơn khớp ba chiều TẠI LÚC DUYỆT (đối chiếu lại sau khi khóa dòng đơn mua). Lệch thì hóa đơn chuyển
    * sang giữ lại và trả lỗi kèm chi tiết. Người nhập hóa đơn không tự duyệt.
+   * M14-2b: khớp thì ghi quyết định qua bộ luồng duyệt chung (người nhập hóa đơn là người trình); hóa đơn chỉ sang DA_DUYET khi phiên
+   * duyệt xong mọi cấp — còn cấp sau thì hóa đơn giữ CHO_DUYET.
    */
   @Post('hoa-don-nha-cung-cap/:id/duyet-tra')
   async approve(@CurrentUser() me: UserContext, @Param('id') id: string) {
@@ -183,7 +186,10 @@ export class SupplierInvoicesController {
     requirePermission(me, 'HOA_DON_NCC_DUYET_TRA', invoice.projectId);
     requireDifferentApprover(invoice.createdById, me.userId);
     const config = await purchasingConfig(this.prisma);
-    const match = await scoped.$transaction((tx) => this.rematchIn(tx, me, invoice.id, config, me.userId));
+    const info = { projectId: invoice.projectId, contractId: null, amount: invoice.totalAmount, days: null, creatorId: invoice.createdById, title: `Hóa đơn nhà cung cấp số ${invoice.number}` };
+    const match = await scoped.$transaction((tx) =>
+      this.rematchIn(tx, me, invoice.id, config, me.userId, async () => (await decideDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, { decision: 'DUYET', legacy: { info, submittedById: invoice.createdById, submittedAt: invoice.createdAt } })).status === 'DA_DUYET'),
+    );
     if (!match.khop) throw new ConflictException({ message: 'Hóa đơn lệch so với đơn mua hoặc phiếu nhập quá dung sai nên bị giữ lại, chưa duyệt trả được.', chiTiet: issuesOf(match) });
     return this.view(scoped, await supplierInvoiceOr404(scoped, id), me);
   }
@@ -202,6 +208,8 @@ export class SupplierInvoicesController {
       if (changed.count !== 1) throw new ConflictException('Hóa đơn này đã hủy.');
       // M12-6: hủy hóa đơn đã duyệt trả → bút toán đảo phần hàng giao thẳng đã ghi vào sổ chi phí.
       await syncCostDocument(tx as unknown as ScopedPrisma, 'HOA_DON_NCC', id, me.userId);
+      // M14-2b: hủy phiên duyệt trả đang dở (nếu có).
+      await cancelDocumentApproval(tx, me, 'HOA_DON_NCC_TRA', id, lyDo);
       await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: id, action: 'HUY', projectId: invoice.projectId, userId: me.userId, before: { trangThai: invoice.status }, after: { trangThai: 'HUY', lyDo } });
     });
     return this.view(scoped, await supplierInvoiceOr404(scoped, id), me);
@@ -327,14 +335,16 @@ export class SupplierInvoicesController {
    * Khóa dòng đơn mua, đối chiếu lại và ghi trạng thái theo kết quả. `approverId` khác null: nếu khớp thì ghi ĐÃ DUYỆT trả.
    * Trả kết quả đối chiếu (không ném lỗi khi lệch, để trạng thái "giữ lại" được lưu).
    */
-  private async rematchIn(tx: Tx, me: UserContext, invoiceId: string, config: Awaited<ReturnType<typeof purchasingConfig>>, approverId: string | null): Promise<MatchResult> {
+  /** `decide` (M14-2b): khi khớp và có người duyệt, ghi quyết định vào bộ luồng duyệt chung; trả false (còn cấp sau) thì hóa đơn giữ CHO_DUYET. */
+  private async rematchIn(tx: Tx, me: UserContext, invoiceId: string, config: Awaited<ReturnType<typeof purchasingConfig>>, approverId: string | null, decide?: () => Promise<boolean>): Promise<MatchResult> {
     const db = tx as unknown as ScopedPrisma;
     const current = await supplierInvoiceOr404(db, invoiceId);
     await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${current.purchaseOrderId}::uuid FOR UPDATE`;
     const fresh = await supplierInvoiceOr404(db, invoiceId);
     if (fresh.status !== 'GIU_LAI' && fresh.status !== 'CHO_DUYET') throw new ConflictException(fresh.status === 'HUY' ? 'Hóa đơn này đã hủy.' : 'Hóa đơn này đã được duyệt trả.');
     const match = await matchInvoice(db, config, { id: fresh.id, purchaseOrderId: fresh.purchaseOrderId, lines: matchLines(fresh) });
-    const status = !match.khop ? 'GIU_LAI' : approverId ? 'DA_DUYET' : 'CHO_DUYET';
+    let status: 'GIU_LAI' | 'DA_DUYET' | 'CHO_DUYET' = !match.khop ? 'GIU_LAI' : approverId ? 'DA_DUYET' : 'CHO_DUYET';
+    if (status === 'DA_DUYET' && decide && !(await decide())) status = 'CHO_DUYET';
     await tx.supplierInvoice.update({ where: { id: fresh.id }, data: { status, matchResult: match as object, matchedAt: new Date(), ...(status === 'DA_DUYET' ? { approvedById: approverId, approvedAt: new Date() } : {}) } });
     // M12-6 (docs/48 mục 4.5): duyệt trả → dòng hàng giao thẳng ghi vào sổ chi phí dự án trong cùng giao dịch.
     if (status === 'DA_DUYET') await syncCostDocument(db, 'HOA_DON_NCC', fresh.id, me.userId);

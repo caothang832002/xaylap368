@@ -82,9 +82,10 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   ],
   // M9-3: người có VAT_TU_DE_XUAT_DUYET ở dự án (giám đốc dự án; quản trị có mọi quyền).
   DE_XUAT_VAT_TU: oneLevel(rolesWithPermission('VAT_TU_DE_XUAT_DUYET')),
-  // M9-4: người có HOA_DON_NCC_DUYET_TRA hiện nay (kế toán trưởng).
-  HOA_DON_NCC_TRA: oneLevel(['KE_TOAN_TRUONG']),
-  KY_THANH_TOAN: oneLevel(['GIAM_DOC_DU_AN']),
+  // M9-4: người có HOA_DON_NCC_DUYET_TRA hiện nay (kế toán trưởng; quản trị có mọi quyền).
+  HOA_DON_NCC_TRA: oneLevel(rolesWithPermission('HOA_DON_NCC_DUYET_TRA')),
+  // M4-2: người có THANH_TOAN_DUYET hiện nay (giám đốc dự án; quản trị có mọi quyền).
+  KY_THANH_TOAN: oneLevel(rolesWithPermission('THANH_TOAN_DUYET')),
   DU_TOAN_NOI_BO: oneLevel(['GIAM_DOC_DU_AN']),
   BASELINE_TIEN_DO: oneLevel(['GIAM_DOC_DU_AN']),
   LENH_SUA_CHUA_MAY: oneLevel(['GIAM_DOC_DU_AN']),

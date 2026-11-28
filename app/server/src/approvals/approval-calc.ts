@@ -169,7 +169,7 @@ export function levelDone(level: LevelSpec, projectId: string | null, roles: rea
  */
 export function sodProblem(input: { actor: string; principal: string; level: LevelSpec; steps: readonly StepLite[]; excluded: ReadonlySet<string> }): string | null {
   const { actor, principal, level, steps, excluded } = input;
-  if (excluded.has(actor)) return 'Người lập, người trình (hoặc người phân hệ gốc loại ra) không được duyệt chứng từ này, dù có vai trò duyệt (IAM-02).';
+  if (excluded.has(actor)) return 'Người lập, người trình (hoặc người phân hệ gốc loại ra) không được tự duyệt chứng từ này, dù có vai trò duyệt (IAM-02).';
   if (excluded.has(principal)) return 'Người ủy quyền là người lập hoặc người trình chứng từ này nên không duyệt thay được (IAM-02).';
   const otherLevels = steps.filter((s) => s.level !== level.cap && s.decision === 'DUYET');
   if (otherLevels.some((s) => s.userId === actor || actingFor(s) === actor || actingFor(s) === principal || s.userId === principal)) return 'Một người không được duyệt hai cấp của cùng một chứng từ (IAM-02).';
