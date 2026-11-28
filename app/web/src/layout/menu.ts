@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, Bell, Building2, ChartGantt, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Banknote, Bell, Building2, ChartGantt, ClipboardClock, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
@@ -61,6 +61,9 @@ export const MENU: MenuGroup[] = [
       { id: 'nghiem-thu', label: 'Nghiệm thu', icon: ClipboardCheck, path: project('/nghiem-thu'), pages: ['nghiem-thu-du-an', 'lap-nghiem-thu', 'nghiem-thu', 'sua-nghiem-thu'], needsProject: true, mobile: true, externalRoles: EXTERNAL_SUPERVISION },
       // M12-4 (docs/48 mục 6.1): tiến độ thi công của dự án đang chọn — cây công việc, Gantt, % thực tế so với kế hoạch. Ai xem được
       // dự án thì xem được (không có số tiền); tài khoản ngoài chưa được mở (M12-12). Trên điện thoại mở từ nút "Thêm".
+      // M13-3 (docs/49 mục 6.1): chấm công của dự án đang chọn — người lập, duyệt, xem chấm công thấy; trên điện thoại mở từ nút
+      // "Thêm" (đội trưởng có nút thêm nhanh mở thẻ chấm công).
+      { id: 'cham-cong', label: 'Chấm công', icon: ClipboardClock, path: project('/cham-cong'), pages: ['cham-cong-du-an', 'lap-cham-cong', 'cham-cong', 'dinh-chinh-cham-cong'], needsProject: true, anyPermission: ['CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM'] },
       { id: 'tien-do', label: 'Tiến độ', icon: ChartGantt, path: project('/tien-do'), pages: ['tien-do-du-an', 'nhap-tien-do'], needsProject: true },
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).
@@ -159,6 +162,8 @@ export function projectOfRoute(route: Route): string | null {
     case 'ho-so-du-an':
     case 'bao-hiem-bao-hanh-du-an':
     case 'tien-do-du-an':
+    case 'cham-cong-du-an':
+    case 'lap-cham-cong':
       return route.id;
     default:
       return null;

@@ -1186,3 +1186,73 @@ span.ui-o-goi-y {
     box-shadow: none;
   }
 }
+
+/* M13-3 (docs/49 mục 6.1): chấm công trên điện thoại — thẻ công nhân gọn, ô giờ bằng nút tăng giảm (vùng bấm ≥ 44px). */
+.ui-cham-cong-dau {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kc-2);
+  flex-wrap: wrap;
+}
+
+.ui-cham-cong-dau > .ui-nut {
+  min-height: var(--vung-bam);
+  min-width: 96px;
+}
+
+.ui-cham-cong-gio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-3);
+  margin-top: var(--kc-2);
+}
+
+.ui-buoc-gio {
+  display: grid;
+  gap: var(--kc-1);
+}
+
+.ui-buoc-gio-hang {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-2);
+}
+
+.ui-buoc-gio-hang > .ui-nut {
+  min-width: var(--vung-bam);
+  min-height: var(--vung-bam);
+}
+
+.ui-buoc-gio-hang > output {
+  min-width: 4.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Bảng công tháng: cột ngày hẹp, cột công nhân dính bên trái khi cuộn ngang. */
+.ui-bang-cong th,
+.ui-bang-cong td {
+  padding-left: var(--kc-1);
+  padding-right: var(--kc-1);
+}
+
+.ui-bang-cong .ui-bang-cong-ngay {
+  min-width: 2.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-bang-cong tbody th[scope='row'] {
+  position: sticky;
+  left: 0;
+  background: var(--be-mat);
+  min-width: 10em;
+  text-align: left;
+}
+
+.ui-bang-cong .ui-bang-cong-to {
+  background: var(--be-mat-phu);
+  text-align: left;
+}

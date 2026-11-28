@@ -316,7 +316,8 @@ export const diaryQueue = new DiaryQueue();
  * Tự gửi khi có mạng: gửi ngay một lượt, rồi gửi lại mỗi lần trình duyệt báo có mạng trở lại.
  * Trả về hàm dừng.
  */
-export function startAutoSync(queue: DiaryQueue, ownerId: string, onResult?: (outcomes: SyncOutcome[]) => void): () => void {
+// M13-3: dùng chung cho hàng đợi thẻ chấm công (chỉ cần có hàm sync theo người lập).
+export function startAutoSync<O = SyncOutcome>(queue: { sync(ownerId: string): Promise<O[]> }, ownerId: string, onResult?: (outcomes: O[]) => void): () => void {
   const run = () => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     void queue.sync(ownerId).then((outcomes) => {

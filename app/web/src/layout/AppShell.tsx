@@ -82,6 +82,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const isActive = (item: MenuItem) => item.pages.includes(route.page);
   const link = (item: MenuItem) => href(item.path(projectId));
   const canWriteDiary = me !== null && projectId !== null && canDo(me, 'NHAT_KY_LAP', projectId);
+  // M13-3 (docs/49 mục 6.1): người có vai trò đội trưởng — nút thêm nhanh mở thẻ chấm công thay cho nhật ký.
+  const quickTimesheet = me !== null && projectId !== null && (me.vaiTro ?? []).some((r) => r.vaiTro === 'DOI_TRUONG') && canDo(me, 'CHAM_CONG_LAP', projectId);
 
   const search = (e: FormEvent) => {
     e.preventDefault();
@@ -229,7 +231,12 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
         {footer && <footer className="khung bo-cuc-chan ui-khong-in">{footer}</footer>}
       </div>
 
-      {canWriteDiary && route.page !== 'lap-nhat-ky' && (
+      {quickTimesheet && route.page !== 'lap-cham-cong' && (
+        <a className="bo-cuc-them-nhanh bo-cuc-chi-dien-thoai ui-khong-in" href={href(`du-an/${projectId}/cham-cong/lap`)} aria-label="Thêm nhanh: lập thẻ chấm công">
+          <Plus aria-hidden="true" />
+        </a>
+      )}
+      {!quickTimesheet && canWriteDiary && route.page !== 'lap-nhat-ky' && route.page !== 'lap-cham-cong' && (
         <a className="bo-cuc-them-nhanh bo-cuc-chi-dien-thoai ui-khong-in" href={href(`du-an/${projectId}/nhat-ky/lap`)} aria-label="Thêm nhanh: lập nhật ký thi công">
           <Plus aria-hidden="true" />
         </a>
