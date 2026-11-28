@@ -20,6 +20,7 @@ import { equipmentEligibility } from '../deadlines/deadlines-calc.js';
 import { formatQuantity } from '../money/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
+import { syncMaintenanceOrders } from './machine-service.js';
 import { DEFAULT_MACHINE_CONFIG, MACHINE_SETTING_KEY, MachineConfigInput, machineConfigOf, machineRateAt, meterWarning, parseMeter, type MachineConfig } from './machine-calc.js';
 
 const VIEW_PERMISSIONS: readonly Permission[] = ['CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM', 'NHAN_CONG_DANH_MUC_SUA', 'DON_GIA_NOI_BO_XEM', 'MAY_SUA', 'MAY_BAO_HONG', 'MAY_SUA_CHUA_XU_LY', 'DIEU_PHOI_SUA'];
@@ -174,7 +175,7 @@ export class MachinesController {
     return (await this.views(me, [created]))[0];
   }
 
-  /** Sửa hồ sơ, đổi trạng thái. Máy của 368 không có trạng thái "đã trả"; đổi trạng thái hỏng/sửa theo lệnh sửa chữa là việc M13-5. */
+  /** Sửa hồ sơ, đổi trạng thái. Máy của 368 không có trạng thái "đã trả"; máy tự chuyển hỏng/đang sửa theo lệnh sửa chữa (M13-5, machine-service.controller.ts). */
   @Patch('may/:id')
   async update(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     this.requireEdit(me);
@@ -250,6 +251,8 @@ export class MachinesController {
       await writeAudit(tx, { entityType: 'Machine', entityId: id, action: 'GHI_DONG_HO', projectId: null, userId: me.userId, after: row });
       return row;
     });
+    // M13-5: số đồng hồ mới có thể làm kế hoạch bảo dưỡng theo giờ máy đến hạn.
+    await syncMaintenanceOrders(this.prisma, today(), me.userId, [id]);
     return { id: created.id, thoiDiem: created.readAt, soDongHo: created.value.toFixed(4), nguon: created.source, thayDongHo: created.isReset, lyDo: created.reason, canhBao: warning };
   }
 

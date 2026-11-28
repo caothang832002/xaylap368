@@ -224,6 +224,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'Machine.createdById',
   'MachineRate.createdById',
   'MachineMeterReading.userId',
+  // M13-5: người ghi lần đổ nhiên liệu, lập kế hoạch bảo dưỡng, báo hỏng, đổi trạng thái lệnh (lịch sử chỉ thêm) — chứng từ, vết, giữ.
+  'FuelLog.createdById',
+  'MaintenancePlan.createdById',
+  'WorkOrder.reportedById',
+  'WorkOrderEvent.userId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
