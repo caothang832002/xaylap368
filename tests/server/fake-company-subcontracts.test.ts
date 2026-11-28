@@ -20,7 +20,11 @@ describe('GL-5c2: chọn dự án, khối lượng thầu phụ theo tỷ lệ',
   it('GL-5c2: 11 dự án đang thi công có nhật ký và hợp đồng giao thầu có phần thầu phụ, nối sau cùng; khối lượng, trạng thái kỳ', () => {
     const units = companyUnits(full).filter((u) => u.startsWith('tien-thau-phu:'));
     expect(units).toEqual(moneyProjects(full).map((p: Json) => `tien-thau-phu:${p.ma}`));
-    expect(companyUnits(full).slice(-units.length)).toEqual(units);
+    // Liền nhau, sau mọi phần nhà cung cấp (GL-5c3 nối thêm phần chi phí sau đó).
+    const all = companyUnits(full);
+    const at = all.indexOf(units[0]);
+    expect(all.slice(at, at + units.length)).toEqual(units);
+    expect(at).toBeGreaterThan(Math.max(...all.map((u, i) => (u.startsWith('tien-ncc:') ? i : -1))));
     // Dòng cha 100 đã làm 40 → dòng giao thầu 30 làm 12; làm tròn xuống 3 chữ số lẻ; không vượt khối lượng giao thầu.
     expect(subcontractCumulative(toBp4('40'), toBp4('100'), toBp4('30'))).toBe(toBp4('12'));
     expect(subcontractCumulative(toBp4('1'), toBp4('3'), toBp4('1'))).toBe(toBp4('0.333'));

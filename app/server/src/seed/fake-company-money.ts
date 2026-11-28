@@ -353,3 +353,75 @@ export async function loadSubcontractMoney(
   }
   return result;
 }
+
+// ================================================================ GL-5c3: chi phí khác vào sổ chi phí (ghi tay của kế toán)
+
+/** GL-5c3: các khoản chi phí chung công trường giả lập và tỷ lệ chia (phần trăm) — số do phần mềm chọn cho dữ liệu giả. */
+export const OTHER_COST_ITEMS: readonly { moTa: string; tyLe: bigint }[] = [
+  { moTa: 'Lán trại, văn phòng công trường (giả lập)', tyLe: 40n },
+  { moTa: 'Điện, nước thi công (giả lập)', tyLe: 35n },
+  { moTa: 'Bảo vệ, vệ sinh, an toàn công trường (giả lập)', tyLe: 25n },
+];
+
+export interface OtherCostEntry {
+  hangMucId: string | null;
+  ngay: string;
+  soTien: bigint;
+  moTa: string;
+}
+
+/**
+ * GL-5c3 (docs/59 mục 3, 4; docs/48 mục 4.5 phần ghi tay): kế hoạch bút toán chi phí chung công trường của một dự án đang thi công.
+ * - Mỗi dòng dự toán khoản mục chi phí chung (CPC) của một hạng mục: tổng ghi = dự toán × tỷ lệ thực tế của kịch bản × 90%, LÀM
+ *   TRÒN XUỐNG đến đồng (số nguyên, không dùng số thực) — nên chi phí chung luôn dưới dự toán đã duyệt.
+ * - `overFirst` (kịch bản `vuotChiPhiKhoanMuc: CHUNG`): dòng đầu tiên ghi 108% dự toán (làm tròn xuống) — vượt đúng khoản mục đó.
+ * - Tổng của dòng chia cho 3 khoản theo `OTHER_COST_ITEMS` (làm tròn xuống, khoản cuối nhận phần dư nên cộng lại đúng bằng tổng),
+ *   ghi ở ngày đầu, ngày giữa, ngày cuối của khoảng [from, to]. Khoản bằng 0 thì bỏ.
+ */
+export function otherCostPlan(budgets: readonly { hangMucId: string | null; soTien: bigint }[], actualPct: number, overFirst: boolean, from: string, to: string): OtherCostEntry[] {
+  const mid = addDays(from, Math.floor(daysBetween(from, to) / 2));
+  const days = [from, mid, to];
+  const out: OtherCostEntry[] = [];
+  for (const [i, b] of budgets.entries()) {
+    if (b.soTien <= 0n) continue;
+    const total = overFirst && i === 0 ? (b.soTien * 108n) / 100n : (b.soTien * BigInt(Math.round(actualPct)) * 90n) / 10_000n;
+    let rest = total;
+    for (const [k, item] of OTHER_COST_ITEMS.entries()) {
+      const amount = k === OTHER_COST_ITEMS.length - 1 ? rest : (total * item.tyLe) / 100n;
+      rest -= amount;
+      if (amount > 0n) out.push({ hangMucId: b.hangMucId, ngay: days[k], soTien: amount, moTa: item.moTa });
+    }
+  }
+  return out;
+}
+
+/**
+ * GL-5c3: ghi chi phí chung công trường của một dự án vào sổ chi phí (kế toán ghi tay qua đúng API sổ, có chứng từ tham chiếu) theo
+ * dòng CPC của dự toán nội bộ đã duyệt (GL-4b). Khoảng ngày: nhật ký đã xác nhận (đầu – cuối), không có thì 30 ngày gần nhất; ngày
+ * cuối không sau hôm qua. Trả số bút toán đã ghi. Gọi khi dự án chưa có bút toán chứng từ `prefix`.
+ */
+export async function loadOtherCosts(
+  api: ApiClient, tokens: { accountant: string; editor: string; siteManager: string },
+  spec: { projectId: string; today: string; actualPct: number; overFirst: boolean; prefix: string },
+): Promise<number> {
+  const call = (token: string, method: string, path: string, body?: unknown) => api.call(method, path, body ?? {}, token);
+  const codes = (await call(tokens.editor, 'GET', '/khoan-muc-chi-phi')) as { id: string; ma: string }[];
+  const cpc = codes.find((c) => c.ma === 'CPC');
+  if (!cpc) return 0;
+  const list = await call(tokens.editor, 'GET', `/du-an/${spec.projectId}/chi-phi/du-toan`);
+  if (!list.phienBanHieuLucId) return 0;
+  const budget = await call(tokens.editor, 'GET', `/du-toan-chi-phi/${list.phienBanHieuLucId}`);
+  const rows = (budget.dong as Json[]).filter((d) => d.khoanMucId === cpc.id && d.soTien !== null).map((d) => ({ hangMucId: d.hangMucId as string | null, soTien: BigInt(d.soTien) }));
+  const yesterday = addDays(spec.today, -1);
+  const diaries = (await call(tokens.siteManager, 'GET', `/du-an/${spec.projectId}/nhat-ky?trangThai=DA_XAC_NHAN`)) as { date: string }[];
+  const dates = diaries.map((d) => String(d.date).slice(0, 10)).sort();
+  const to = minDay(dates.at(-1) ?? yesterday, yesterday);
+  const from = minDay(dates[0] ?? addDays(yesterday, -30), to);
+  const plan = otherCostPlan(rows, spec.actualPct, spec.overFirst, from, to);
+  for (const [i, e] of plan.entries()) {
+    await call(tokens.accountant, 'POST', `/du-an/${spec.projectId}/chi-phi/so`, {
+      ngay: e.ngay, khoanMucId: cpc.id, hangMucId: e.hangMucId, soTien: e.soTien.toString(), chungTu: `${spec.prefix}-${String(i + 1).padStart(2, '0')}`, moTa: e.moTa,
+    });
+  }
+  return plan.length;
+}
