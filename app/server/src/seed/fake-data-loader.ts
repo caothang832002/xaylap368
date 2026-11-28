@@ -8,6 +8,8 @@ type Json = any;
 export interface ApiClient {
   call(method: string, path: string, body: unknown, token: string): Promise<Json>;
   login(username: string, password: string): Promise<string>;
+  /** Gửi tệp dạng multipart (trường tệp tên `tep`) kèm các trường chữ — dùng cho API nhập tệp (GL-4f nhập tiến độ). */
+  upload?(path: string, fields: Record<string, string>, file: { name: string; type: string; content: string | Uint8Array }, token: string): Promise<Json>;
 }
 
 export interface LoadOptions {
@@ -247,8 +249,18 @@ export function httpApiClient(baseUrl: string): ApiClient {
     if (!res.ok) throw new Error(`${method} ${path} → ${res.status}: ${text}`);
     return text ? JSON.parse(text) : null;
   }
+  async function upload(path: string, fields: Record<string, string>, file: { name: string; type: string; content: string | Uint8Array }, token: string): Promise<Json> {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    form.append('tep', new Blob([file.content], { type: file.type }), file.name);
+    const res = await fetch(`${baseUrl}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`POST ${path} → ${res.status}: ${text}`);
+    return text ? JSON.parse(text) : null;
+  }
   return {
     call: (method, path, body, token) => call(method, path, body, token),
+    upload,
     login: async (username, password) => (await call('POST', '/dang-nhap', { tenDangNhap: username, matKhau: password }, null)).token,
   };
 }
