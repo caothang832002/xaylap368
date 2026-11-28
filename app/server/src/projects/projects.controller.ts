@@ -1,6 +1,6 @@
 // Dự án và gói thầu. Đọc, ghi qua lớp lọc phạm vi dùng chung (IAM-01, docs/40 mục 5).
 import { ExternalAllowed, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -8,6 +8,13 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { FundingSource, WorkGrade } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { writeAudit } from '../common/audit.js';
+import { DEFAULT_FUNDING_DETAIL_CONFIG, FUNDING_DETAIL_NOTE, FUNDING_DETAIL_SETTING_KEY, FundingDetailConfigInput, fundingDetailConfigOf, resolveFunding, type FundingDetailConfig } from './funding-detail.js';
+
+export async function fundingDetailConfig(prisma: PrismaService): Promise<FundingDetailConfig> {
+  const row = await prisma.appSetting.findUnique({ where: { key: FUNDING_DETAIL_SETTING_KEY } });
+  return fundingDetailConfigOf(row?.value);
+}
 
 const projectFields = {
   ten: z.string().min(1),
@@ -15,6 +22,8 @@ const projectFields = {
   loaiCongTrinh: z.string().nullable().optional(),
   capCongTrinh: z.enum(Object.values(WorkGrade) as [WorkGrade, ...WorkGrade[]]).nullable().optional(),
   nguonVon: z.enum(Object.values(FundingSource) as [FundingSource, ...FundingSource[]]).nullable().optional(),
+  /** GL-2 (docs/59 mục 3): mã nguồn vốn chi tiết trong danh mục cấu hình `nguonVonChiTiet`; nhóm nguồn vốn tự lấy theo danh mục. */
+  nguonVonChiTiet: z.string().trim().min(1).max(30).nullable().optional(),
   chuDauTuId: zUuid.nullable().optional(),
   banQuanLyId: zUuid.nullable().optional(),
   tuVanGiamSatId: zUuid.nullable().optional(),
@@ -40,7 +49,6 @@ function projectData(input: z.infer<typeof UpdateProjectInput>) {
     location: input.diaDiem,
     workType: input.loaiCongTrinh,
     workGrade: input.capCongTrinh,
-    fundingSource: input.nguonVon,
     investorId: input.chuDauTuId,
     pmuId: input.banQuanLyId,
     supervisorId: input.tuVanGiamSatId,
@@ -102,16 +110,45 @@ export class ProjectsController {
     requirePermission(me, 'DU_AN_SUA', null);
     const input = parseInput(CreateProjectInput, body);
     await this.assertPartnersUsable(input);
-    return this.prisma.forUser(me).project.create({ data: { code: input.ma, ...projectData(input), name: input.ten } });
+    const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, null);
+    return this.prisma.forUser(me).project.create({ data: { code: input.ma, ...projectData(input), ...funding, name: input.ten } });
   }
 
   @Patch('du-an/:id')
   async update(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
-    await this.get(me, id);
+    const current = await this.get(me, id);
     requirePermission(me, 'DU_AN_SUA', id);
     const input = parseInput(UpdateProjectInput, body);
     await this.assertPartnersUsable(input);
-    return this.prisma.forUser(me).project.update({ where: { id }, data: projectData(input) });
+    const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, current);
+    return this.prisma.forUser(me).project.update({ where: { id }, data: { ...projectData(input), ...funding } });
+  }
+
+  // ---------------------------------------------------------------- GL-2: danh mục nguồn vốn chi tiết
+
+  @Get('cau-hinh-nguon-von-chi-tiet')
+  async getFundingDetails() {
+    return { ...(await fundingDetailConfig(this.prisma)), macDinh: DEFAULT_FUNDING_DETAIL_CONFIG, ghiChuPhapLy: FUNDING_DETAIL_NOTE };
+  }
+
+  /** Cần quyền DU_AN_SUA toàn công ty. Mục đã có dự án dùng: không xóa, không đổi nhóm (chỉ đổi tên hoặc ngừng dùng). */
+  @Put('cau-hinh-nguon-von-chi-tiet')
+  async putFundingDetails(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'DU_AN_SUA', null);
+    const before = await fundingDetailConfig(this.prisma);
+    const value = parseInput(FundingDetailConfigInput, body);
+    const used = await this.prisma.project.findMany({ where: { fundingDetailCode: { not: null } }, distinct: ['fundingDetailCode'], select: { fundingDetailCode: true } });
+    for (const { fundingDetailCode: code } of used) {
+      const next = value.danhSach.find((x) => x.ma === code);
+      if (!next) throw new BadRequestException(`Không bỏ được nguồn vốn chi tiết "${code}" vì đã có dự án dùng. Hãy đặt "ngừng dùng".`);
+      const prev = before.danhSach.find((x) => x.ma === code);
+      if (prev && prev.nhom !== next.nhom) throw new BadRequestException(`Không đổi được nhóm của nguồn vốn chi tiết "${code}" vì đã có dự án dùng.`);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.appSetting.upsert({ where: { key: FUNDING_DETAIL_SETTING_KEY }, create: { key: FUNDING_DETAIL_SETTING_KEY, value }, update: { value } });
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: FUNDING_DETAIL_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
+    });
+    return value;
   }
 
   @Post('du-an/:id/goi-thau')

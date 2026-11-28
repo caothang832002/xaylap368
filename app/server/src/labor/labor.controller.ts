@@ -14,6 +14,7 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { DEFAULT_SHIFT_CONFIG, SHIFT_LEGAL_NOTE, SHIFT_SETTING_KEY, ShiftConfigInput, shiftConfigOf, type ShiftConfig } from './shift-config.js';
 import { DEFAULT_LABOR_CONFIG, defaultCostMode, LABOR_SETTING_KEY, LaborConfigInput, laborConfigOf, laborRateAt, type LaborConfig, type RateRow } from './labor-calc.js';
 
 const CATALOG_VIEW_PERMISSIONS: readonly Permission[] = ['CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM', 'NHAN_CONG_DANH_MUC_SUA', 'DON_GIA_NOI_BO_XEM', 'MAY_SUA', 'DIEU_PHOI_SUA'];
@@ -87,6 +88,12 @@ export async function laborConfig(prisma: PrismaService): Promise<LaborConfig> {
   return laborConfigOf(row?.value);
 }
 
+/** GL-2 (docs/59 mục 2): danh mục ca làm việc (AppSetting `caLamViec`), dùng chung cho nhật ký và chấm công. */
+export async function shiftConfig(prisma: PrismaService): Promise<ShiftConfig> {
+  const row = await prisma.appSetting.findUnique({ where: { key: SHIFT_SETTING_KEY } });
+  return shiftConfigOf(row?.value);
+}
+
 @Controller()
 export class LaborController {
   constructor(private readonly prisma: PrismaService) {}
@@ -120,6 +127,40 @@ export class LaborController {
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: LABOR_SETTING_KEY }, create: { key: LABOR_SETTING_KEY, value }, update: { value } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: LABOR_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
+    });
+    return value;
+  }
+
+  // ---------------------------------------------------------------- GL-2: danh mục ca làm việc
+
+  /** Ai đăng nhập cũng đọc được (màn hình nhật ký, chấm công cần danh sách ca). */
+  @Get('cau-hinh-ca-lam-viec')
+  async getShiftConfig() {
+    return { ...(await shiftConfig(this.prisma)), macDinh: DEFAULT_SHIFT_CONFIG, ghiChuPhapLy: SHIFT_LEGAL_NOTE };
+  }
+
+  /** Cấu hình của 368, cần quyền MAY_CAU_HINH toàn công ty (như cấu hình chấm công). Không xóa được ca đã có dữ liệu — chỉ ngừng dùng. */
+  @Put('cau-hinh-ca-lam-viec')
+  async putShiftConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'MAY_CAU_HINH', null);
+    const before = await shiftConfig(this.prisma);
+    const value = parseInput(ShiftConfigInput, body);
+    const codes = new Set(value.danhSach.map((s) => s.ma));
+    const [diaries, sheets] = await Promise.all([
+      this.prisma.siteDiary.findMany({ where: { shiftCode: { not: null } }, distinct: ['shiftCode'], select: { shiftCode: true } }),
+      this.prisma.timesheet.findMany({ where: { shiftCode: { not: null } }, distinct: ['shiftCode'], select: { shiftCode: true } }),
+    ]);
+    const missing = [...new Set([...diaries, ...sheets].map((r) => r.shiftCode as string))].filter((c) => !codes.has(c));
+    if (missing.length) throw new BadRequestException(`Không bỏ được ca đã có nhật ký hoặc thẻ chấm công: ${missing.join(', ')}. Hãy đặt "ngừng dùng" thay vì xóa.`);
+    // Đổi ca tương thích làm đổi nghĩa của dữ liệu cũ chưa có mã ca: không cho đổi.
+    for (const legacy of ['CA_NGAY', 'CA_DEM'] as const) {
+      if (value.danhSach.find((s) => s.tuongThich === legacy)!.ma !== before.danhSach.find((s) => s.tuongThich === legacy)!.ma) {
+        throw new BadRequestException(`Không đổi được ca ứng với ${legacy === 'CA_NGAY' ? 'ca ngày' : 'ca đêm'} của dữ liệu cũ.`);
+      }
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.appSetting.upsert({ where: { key: SHIFT_SETTING_KEY }, create: { key: SHIFT_SETTING_KEY, value }, update: { value } });
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: SHIFT_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
     });
     return value;
   }

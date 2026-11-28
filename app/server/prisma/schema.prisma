@@ -218,6 +218,8 @@ model Project {
   workType               String?
   workGrade              WorkGrade?
   fundingSource          FundingSource?
+  /// GL-2 (docs/59 mục 3): nguồn vốn chi tiết theo danh mục cấu hình `nguonVonChiTiet`, luôn thuộc nhóm `fundingSource` (CHUA-DOI-CHIEU).
+  fundingDetailCode      String?
   investorId             String?        @db.Uuid
   pmuId                  String?        @db.Uuid
   supervisorId           String?        @db.Uuid
@@ -1203,6 +1205,8 @@ model SiteDiary {
   contractId       String?     @db.Uuid
   date             DateTime    @db.Date
   shift            DiaryShift
+  /// GL-2 (docs/59 mục 2): mã ca theo danh mục cấu hình `caLamViec` (CA_1, CA_2, CA_3…); bản ghi cũ đã điền theo ca ngày → CA_1, ca đêm → CA_3.
+  shiftCode        String?
   authorId         String      @db.Uuid
   status           DiaryStatus @default(NHAP)
   weatherMorning   String?
@@ -3617,6 +3621,8 @@ model Timesheet {
   projectId           String          @db.Uuid
   date                DateTime        @db.Date
   shift               DiaryShift
+  /// GL-2 (docs/59 mục 2): mã ca theo danh mục cấu hình `caLamViec` (như SiteDiary.shiftCode).
+  shiftCode           String?
   crewId              String          @db.Uuid
   authorId            String          @db.Uuid
   status              TimesheetStatus @default(NHAP)

@@ -11,13 +11,15 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { today } from '../contracts/versioning.js';
-import { AiItemStatus, DiaryConfirmRole, DiaryShift, DiaryStatus, IncidentSeverity, IncidentType } from '../generated/prisma/enums.js';
+import { AiItemStatus, DiaryConfirmRole, DiaryStatus, IncidentSeverity, IncidentType } from '../generated/prisma/enums.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { parseChainage } from '../wbs/chainage.js';
 import { CONFIRM_ROLE_LABELS, CONFIRM_ROLE_OF_SYSTEM_ROLE, cumulativeRows, DEFAULT_CONFIRM_ROLES, requiresStopOrder, statusAfterDecisions, type ConfirmRole } from './diary-progress.js';
 import { confirmedQuantities, contractQuantities, DIARY_DETAIL, diaryWarnings, projectTemplate } from './diary-queries.js';
 import { headcountGap, suggestFromTimesheets } from './diary-timesheet.js';
+import { shiftConfig } from '../labor/labor.controller.js';
+import { legacyCode, resolveShift, shiftCodeOf, shiftLabel, shiftWhere } from '../labor/shift-config.js';
 import { DEFAULT_REQUIRED_FIELDS, DIARY_FIELDS, DIARY_TEMPLATE_STATUS, isDiaryField, missingRequiredFields } from './diary-template.js';
 
 /** Khối lượng, số lượng: chuỗi thập phân (không nhận số thực), không âm, lưu Decimal 4 chữ số lẻ như BOQ. */
@@ -103,7 +105,8 @@ const CreateInput = z.object({
   /** Khóa đồng bộ do máy khách sinh (ví dụ UUID); gửi lại cùng khóa không tạo nhật ký mới. */
   khoaDongBo: z.string().min(8).max(100),
   ngay: zDate,
-  ca: z.enum(Object.values(DiaryShift) as [DiaryShift, ...DiaryShift[]]),
+  /** GL-2: mã ca của danh mục cấu hình `caLamViec` (CA_1, CA_2, CA_3…) hoặc giá trị cũ CA_NGAY / CA_DEM. */
+  ca: z.string().trim().min(1, 'Cần chọn ca.').max(20),
   ...contentFields,
 });
 const UpdateInput = z.object(contentFields);
@@ -205,8 +208,11 @@ export class DiaryController {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
     requirePermission(me, 'NHAT_KY_LAP', projectId);
-    const input = parseInput(z.object({ ngay: zDate, ca: z.enum(['CA_NGAY', 'CA_DEM']) }), { ngay, ca });
-    return suggestFromTimesheets(scoped, projectId, input.ngay, input.ca);
+    const input = parseInput(z.object({ ngay: zDate, ca: z.string().trim().min(1, 'Cần chọn ca.').max(20) }), { ngay, ca });
+    const config = await shiftConfig(this.prisma);
+    const code = input.ca === 'CA_NGAY' || input.ca === 'CA_DEM' ? legacyCode(config, input.ca) : input.ca;
+    if (!config.danhSach.some((s) => s.ma === code)) throw new BadRequestException(`Ca "${input.ca}" không có trong danh mục ca làm việc.`);
+    return suggestFromTimesheets(scoped, projectId, input.ngay, code, config);
   }
 
   @Post('du-an/:projectId/nhat-ky')
@@ -221,7 +227,9 @@ export class DiaryController {
     if (resent) return resent;
 
     if (input.ngay > todayVietnam()) throw new BadRequestException('Không lập nhật ký cho ngày chưa đến.');
-    const duplicate = await scoped.siteDiary.findFirst({ where: { projectId, date: input.ngay, shift: input.ca, authorId: me.userId }, select: { id: true } });
+    const shifts = await shiftConfig(this.prisma);
+    const ca = resolveShift(shifts, input.ca);
+    const duplicate = await scoped.siteDiary.findFirst({ where: { projectId, date: input.ngay, ...shiftWhere(shifts, ca.shiftCode), authorId: me.userId }, select: { id: true } });
     if (duplicate) {
       // Lần gửi lại đến ngay sau khi lần đầu vừa ghi xong: vẫn là cùng khóa đồng bộ, trả bản đã có.
       const justCreated = await this.findBySyncKey(scoped, me, projectId, input.khoaDongBo);
@@ -232,7 +240,7 @@ export class DiaryController {
     try {
       return await scoped.$transaction(async (tx) => {
         const diary = await tx.siteDiary.create({
-          data: { projectId, date: input.ngay, shift: input.ca, authorId: me.userId, syncKey: input.khoaDongBo, ...this.headerData(input), ...children },
+          data: { projectId, date: input.ngay, shift: ca.shift, shiftCode: ca.shiftCode, authorId: me.userId, syncKey: input.khoaDongBo, ...this.headerData(input), ...children },
           include: DETAIL,
         });
         await writeAudit(tx, { entityType: 'SiteDiary', entityId: diary.id, action: 'TAO', projectId, userId: me.userId, after: diary });
@@ -259,6 +267,7 @@ export class DiaryController {
     return {
       ...diary,
       nguoiLap: author?.fullName ?? null,
+      tenCa: shiftLabel(await shiftConfig(this.prisma), diary),
       thieuTruongBatBuoc: missingRequiredFields(template.requiredFields, diary),
       conThieuXacNhan: diary.status === 'CHO_XAC_NHAN' ? template.confirmRoles.filter((r) => !confirmedRoles.has(r)) : [],
       dinhChinhBoi: corrections,
@@ -267,7 +276,7 @@ export class DiaryController {
       canhBao: await diaryWarnings(scoped, diary),
       // M13-9 (docs/49 mục 4.8): lệch số người với thẻ chấm công đã duyệt — chỉ hiện, không chặn. Chỉ trả số đếm của chính dự án của
       // nhật ký (người xem đã thấy nhật ký), nên đọc bằng client hệ thống để bên giám sát cũng thấy khi xác nhận.
-      chamCong: await headcountGap(this.prisma, diary),
+      chamCong: await headcountGap(this.prisma, diary, await shiftConfig(this.prisma)),
     };
   }
 
@@ -384,7 +393,7 @@ export class DiaryController {
     const result = await scoped.$transaction(async (tx) => {
       const created = await tx.siteDiary.create({
         data: {
-          projectId: original.projectId, date: original.date, shift: original.shift, authorId: me.userId, syncKey: input.khoaDongBo,
+          projectId: original.projectId, date: original.date, shift: original.shift, shiftCode: shiftCodeOf(await shiftConfig(this.prisma), original), authorId: me.userId, syncKey: input.khoaDongBo,
           correctsDiaryId: id, correctionReason: input.lyDo, status: 'CHO_XAC_NHAN', submittedAt: new Date(), round: 1,
           ...this.headerData(input), ...children,
         },

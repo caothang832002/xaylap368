@@ -6,6 +6,7 @@
 // Không có đơn giá, số tiền.
 import { formatQuantity, roundMoney } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
+import { shiftCodeOf, shiftWhere, type ShiftConfig } from '../labor/shift-config.js';
 
 type Db = ScopedPrisma | PrismaService;
 type Shift = 'CA_NGAY' | 'CA_DEM';
@@ -21,18 +22,19 @@ export function minutesToHoursText(minutes: number): string {
   return formatQuantity(roundMoney(BigInt(minutes) * 10_000n, 60n)).replace(/\.?0+$/, '');
 }
 
-async function approvedSheets(db: Db, projectId: string, date: Date, shift: Shift) {
+// GL-2: "cùng ca" so theo mã ca của danh mục cấu hình (ca 1 và ca 2 là hai ca khác nhau dù cùng là ca ngày).
+async function approvedSheets(db: Db, projectId: string, date: Date, shiftCode: string, config: ShiftConfig) {
   return (db as PrismaService).timesheet.findMany({
-    where: { projectId, date, shift, status: 'DA_DUYET', supersededAt: null },
+    where: { projectId, date, ...shiftWhere(config, shiftCode), status: 'DA_DUYET', supersededAt: null },
     include: { workers: true, machineLines: { orderBy: { sortOrder: 'asc' } } },
     orderBy: { createdAt: 'asc' },
   });
 }
 
-/** Gợi ý nhân lực, thiết bị cho nhật ký ngày `date`, ca `shift` từ thẻ chấm công đã duyệt. */
-export async function suggestFromTimesheets(db: Db, projectId: string, date: Date, shift: Shift): Promise<TimesheetSuggestion> {
+/** Gợi ý nhân lực, thiết bị cho nhật ký ngày `date`, ca có mã `shiftCode` từ thẻ chấm công đã duyệt. */
+export async function suggestFromTimesheets(db: Db, projectId: string, date: Date, shiftCode: string, config: ShiftConfig): Promise<TimesheetSuggestion> {
   const p = db as PrismaService;
-  const sheets = await approvedSheets(db, projectId, date, shift);
+  const sheets = await approvedSheets(db, projectId, date, shiftCode, config);
   const crews = sheets.length ? await p.crew.findMany({ where: { id: { in: [...new Set(sheets.map((s) => s.crewId))] } }, select: { id: true, code: true, name: true, partnerId: true } }) : [];
   const crewOf = new Map(crews.map((c) => [c.id, c]));
   const byCrew = new Map<string, Set<string>>();
@@ -66,8 +68,8 @@ export async function suggestFromTimesheets(db: Db, projectId: string, date: Dat
  * Lệch số người giữa nhật ký và thẻ chấm công đã duyệt cùng dự án, ngày, ca (chỉ hiện). Chưa có thẻ đã duyệt thì null.
  * Số người của nhật ký = tổng số lượng các dòng nhân lực (người lập ghi theo người).
  */
-export async function headcountGap(db: Db, diary: { projectId: string; date: Date; shift: Shift; resources: { kind: string; quantity: { toString(): string } }[] }) {
-  const sheets = await approvedSheets(db, diary.projectId, diary.date, diary.shift);
+export async function headcountGap(db: Db, diary: { projectId: string; date: Date; shift: Shift; shiftCode?: string | null; resources: { kind: string; quantity: { toString(): string } }[] }, config: ShiftConfig) {
+  const sheets = await approvedSheets(db, diary.projectId, diary.date, shiftCodeOf(config, diary), config);
   if (!sheets.length) return null;
   const present = new Set<string>();
   for (const s of sheets) for (const w of s.workers) if (w.attendance === 'CO_MAT') present.add(w.workerId);
