@@ -85,6 +85,8 @@ export function companyUnits(data: Json): string[] {
     'van-hanh:kho-tong', ...operatingProjects(data).map((p: Json) => `van-hanh:${p.ma}`),
     // GL-4b: tiến độ có baseline và dự toán nội bộ cho dự án đang thi công. Phần mới luôn NỐI SAU để máy đã nạp dở vẫn nạp tiếp.
     ...data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `tien-do:${p.ma}`),
+    // GL-4c: số đồng hồ ban đầu, kế hoạch bảo dưỡng, máy đang sửa (toàn công ty), rồi chấm công – ca máy – nhiên liệu từng dự án.
+    'cham-cong:may', ...operatingProjects(data).map((p: Json) => `cham-cong:${p.ma}`),
   ];
 }
 
@@ -109,7 +111,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -177,6 +179,8 @@ class CompanyContext {
     else if (unit === 'van-hanh:kho-tong') return this.companyStore();
     else if (unit.startsWith('van-hanh:')) return this.operations(unit.slice('van-hanh:'.length));
     else if (unit.startsWith('tien-do:')) return this.scheduleAndBudget(unit.slice('tien-do:'.length));
+    else if (unit === 'cham-cong:may') return this.machineCare();
+    else if (unit.startsWith('cham-cong:')) return this.timesheets(unit.slice('cham-cong:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -681,22 +685,17 @@ class CompanyContext {
   }
 
   /**
-   * Nhật ký theo ca các ngày gần nhất (đến hôm qua): ca 1 đủ `kichBan.soNgayNhatKy` ngày; các ca khác của dự án nhiều ca chỉ
-   * 30 ngày gần nhất (đủ để thấy ba ca mà không làm lệnh nạp quá lâu). Công việc: các dòng BOQ phần việc của 368 theo thứ tự,
-   * đến khi giá trị đạt `kichBan.tienDoThucTePhanTram` — chia đều khối lượng cho các ca liền nhau, nên giá trị thực hiện theo nhật
-   * ký khớp tỷ lệ thực tế của kịch bản. Nhân lực, thiết bị lấy từ tổ đội, máy đang điều động về dự án ngày đó.
-   * Dự án không có tài khoản kỹ thuật hiện trường trong tệp thì chưa có nhật ký (ghi rõ ở hàng đợi việc).
+   * Kế hoạch công việc theo ca dùng chung cho nhật ký (GL-4) và thẻ chấm công (GL-4c): các ca (ngày × ca của dự án, đến hôm qua) và
+   * phần khối lượng mỗi ca. Tính lại từ tệp và BOQ nên lần nào cũng ra đúng như nhau — thẻ chấm công phân bổ giờ công vào đúng dòng
+   * công việc nhật ký đã ghi cùng ca.
    */
-  private async diaries(p: Json, projectId: string): Promise<void> {
+  private async workPlan(p: Json, projectId: string, token: string): Promise<WorkPlan | null> {
     const days = p.kichBan?.soNgayNhatKy ?? 0;
-    const engineerUser = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(p.ma));
-    if (days <= 0 || !engineerUser) return;
-    const engineer = await this.token(this.username(engineerUser));
-    const manager = await this.token(this.username(this.actor('CHI_HUY_TRUONG', p.ma)));
-    const contracts = (await this.call(engineer, 'GET', `/du-an/${projectId}/hop-dong`)) as { id: string; direction: string }[];
+    if (days <= 0) return null;
+    const contracts = (await this.call(token, 'GET', `/du-an/${projectId}/hop-dong`)) as { id: string; direction: string }[];
     const main = contracts.find((c) => c.direction === 'NHAN_THAU');
-    if (!main) return;
-    const boq = (await this.call(this.admin, 'GET', `/hop-dong/${main.id}/boq`)) as { dong: { lineKey: string; code: string | null; description: string; unit: string | null; wbsNodeId: string | null; quantity: string; amount: string; part: { code: string } }[] };
+    if (!main) return null;
+    const boq = (await this.call(this.admin, 'GET', `/hop-dong/${main.id}/boq`)) as { dong: BoqRow[] };
 
     // Phần việc của 368: liên danh thì chỉ phần 368 phụ trách; không liên danh thì cả hợp đồng.
     const h = p.hopDongNhanThau;
@@ -704,7 +703,7 @@ class CompanyContext {
     const lines = boq.dong.filter((l) => selfParts.size === 0 || selfParts.has(l.part.code));
     const total = lines.reduce((sum, l) => sum + BigInt(l.amount), 0n);
     const target = (total * BigInt(p.kichBan.tienDoThucTePhanTram)) / 100n;
-    const work: { line: (typeof lines)[number]; milli: bigint }[] = [];
+    const work: { line: BoqRow; milli: bigint }[] = [];
     let cum = 0n;
     for (const l of lines) {
       if (cum >= target) break;
@@ -726,7 +725,7 @@ class CompanyContext {
     const S = slots.length;
     const K = work.length;
     const W = Math.min(S, Math.max(3, Math.ceil((2 * S) / Math.max(1, K))));
-    const perSlot: { line: (typeof lines)[number]; milli: bigint }[][] = slots.map(() => []);
+    const perSlot: { line: BoqRow; milli: bigint }[][] = slots.map(() => []);
     work.forEach((w, i) => {
       const start = K <= 1 ? 0 : Math.floor((i * (S - W)) / (K - 1));
       const base = w.milli / BigInt(W);
@@ -735,6 +734,26 @@ class CompanyContext {
         if (part > 0n) perSlot[start + j].push({ line: w.line, milli: part });
       }
     });
+    return { main, lines, shifts, slots, perSlot };
+  }
+
+  /**
+   * Nhật ký theo ca các ngày gần nhất (đến hôm qua): ca 1 đủ `kichBan.soNgayNhatKy` ngày; các ca khác của dự án nhiều ca chỉ
+   * 30 ngày gần nhất (đủ để thấy ba ca mà không làm lệnh nạp quá lâu). Công việc: các dòng BOQ phần việc của 368 theo thứ tự,
+   * đến khi giá trị đạt `kichBan.tienDoThucTePhanTram` — chia đều khối lượng cho các ca liền nhau, nên giá trị thực hiện theo nhật
+   * ký khớp tỷ lệ thực tế của kịch bản. Nhân lực, thiết bị lấy từ tổ đội, máy đang điều động về dự án ngày đó.
+   * Dự án không có tài khoản kỹ thuật hiện trường trong tệp thì chưa có nhật ký (ghi rõ ở hàng đợi việc).
+   */
+  private async diaries(p: Json, projectId: string): Promise<void> {
+    const days = p.kichBan?.soNgayNhatKy ?? 0;
+    const engineerUser = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(p.ma));
+    if (days <= 0 || !engineerUser) return;
+    const engineer = await this.token(this.username(engineerUser));
+    const manager = await this.token(this.username(this.actor('CHI_HUY_TRUONG', p.ma)));
+    const plan = await this.workPlan(p, projectId, engineer);
+    if (!plan) return;
+    const { main, slots, perSlot, shifts } = plan;
+    const S = slots.length;
 
     // Tổ của thầu phụ ghi "đơn vị thi công" là đối tác thầu phụ.
     const crewPartner = new Map<string, string>();
@@ -913,7 +932,219 @@ class CompanyContext {
     }
     return 'XONG';
   }
+
+  // ================================================================ GL-4c: chấm công, ca máy, nhiên liệu, bảo dưỡng, sửa chữa
+
+  /**
+   * Phần máy toàn công ty (GL-4c, docs/49 mục 3.3, 4.5, 4.6) — phòng thiết bị toàn công ty làm:
+   * - máy của 368 đo theo giờ: một lần ghi số đồng hồ ban đầu (120 ngày trước, trước mọi thẻ chấm công của bộ dữ liệu) và kế hoạch bảo
+   *   dưỡng 250 giờ máy, lần làm gần nhất cách số ban đầu 0–199 giờ — nên sau giờ chạy trên thẻ chấm công vài máy đến hạn (phần mềm
+   *   tự tạo lệnh bảo dưỡng), vài máy sắp đến hạn;
+   * - máy của 368 chấm theo ca: kế hoạch bảo dưỡng 90 ngày, lần gần nhất 0–84 ngày trước (vài máy sắp đến hạn);
+   * - máy `trangThai: DANG_SUA` trong tệp: báo hỏng mức dừng máy, duyệt, bắt đầu sửa — máy chuyển "đang sửa" qua lệnh sửa chữa, không
+   *   đổi trạng thái máy bằng tay.
+   * Chu kỳ 250 giờ, 90 ngày là số phần mềm chọn cho dữ liệu giả, không phải khuyến cáo của hãng máy.
+   * Chạy lại không nhân đôi: máy đã có kế hoạch riêng thì bỏ qua đồng hồ và kế hoạch; máy đã có lệnh sửa chữa thì không báo hỏng lại.
+   */
+  private async machineCare(): Promise<'XONG'> {
+    const ks = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'PHONG_THIET_BI' && u.toanCongTy);
+    const equipment = await this.token(this.username(ks));
+    const machines = new Map(((await this.call(this.admin, 'GET', '/may')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    const today = isoDay(this.opts.today);
+    const meterAt = `${addDays(today, -120)}T00:00:00.000Z`;
+    for (const m of this.data.may.filter((x: Json) => x.soHuu === 'CUA_368')) {
+      const id = machines.get(`${m.ma}${this.sfx}`);
+      if (!id) throw new Error(`Máy giả lập ${m.ma} chưa có trong cơ sở dữ liệu (phần khung:may chưa nạp).`);
+      const h = hash(m.ma);
+      const plans = (await this.call(equipment, 'GET', `/bao-duong?mayId=${id}`)) as { mayId: string | null }[];
+      if (!plans.some((x) => x.mayId === id)) {
+        if (m.donViDo === 'GIO_MAY') {
+          const base = 1500 + (h % 4000);
+          await this.call(equipment, 'POST', `/may/${id}/dong-ho`, { soDongHo: String(base), thoiDiem: meterAt });
+          await this.call(equipment, 'POST', '/bao-duong', {
+            mayId: id,
+            ten: 'Bảo dưỡng định kỳ 250 giờ máy (giả lập)',
+            chuKyGio: '250',
+            baoTruocGio: '25',
+            lanGanNhatDongHo: String(base - ((h >>> 4) % 200)),
+            ghiChu: 'Kế hoạch bảo dưỡng giả lập — chu kỳ do phần mềm chọn cho dữ liệu giả',
+          });
+        } else {
+          await this.call(equipment, 'POST', '/bao-duong', {
+            mayId: id,
+            ten: 'Bảo dưỡng định kỳ 90 ngày (giả lập)',
+            chuKyNgay: 90,
+            baoTruocNgay: 7,
+            lanGanNhatNgay: addDays(today, -((h >>> 4) % 85)),
+            ghiChu: 'Kế hoạch bảo dưỡng giả lập — chu kỳ do phần mềm chọn cho dữ liệu giả',
+          });
+        }
+      }
+      if (m.trangThai === 'DANG_SUA') {
+        const orders = (await this.call(equipment, 'GET', `/lenh-sua-chua?mayId=${id}&loai=SUA_CHUA`)) as unknown[];
+        if (orders.length) continue;
+        const order = await this.call(equipment, 'POST', '/lenh-sua-chua', { mayId: id, duAnId: null, moTa: 'Hỏng bơm thủy lực, rò dầu (giả lập)', mucDo: 'DUNG_MAY' });
+        await this.call(equipment, 'POST', `/lenh-sua-chua/${order.id}/chuyen`, { trangThai: 'DA_DUYET', tenNguoiSua: 'Tổ sửa chữa xưởng cơ khí (giả lập)' });
+        await this.call(equipment, 'POST', `/lenh-sua-chua/${order.id}/chuyen`, { trangThai: 'DANG_SUA', ghiChu: 'Đưa máy về xưởng (giả lập)' });
+      }
+    }
+    return 'XONG';
+  }
+
+  /**
+   * Chấm công và ca máy theo ca của một dự án (GL-4c, docs/49 mục 3.2, 4.1–4.4, 4.9) cho {@link TIMESHEET_DAYS} ngày có nhật ký gần
+   * nhất — đủ để thấy bảng công, chi phí nhân công – ca máy mà lệnh nạp không quá lâu (số ngày do phần mềm chọn cho dữ liệu giả):
+   * - mỗi ca × mỗi tổ đang điều động về dự án một thẻ; dự án nhiều ca thì công nhân của tổ chia lần lượt vào các ca (một người một ca
+   *   một ngày); mỗi người 8 giờ thường, phân bổ vào các dòng công việc nhật ký đã ghi cùng ca (ca không có khối lượng thì vào hạng
+   *   mục đầu tiên);
+   * - máy đang điều động về dự án ghi giờ chạy, giờ chờ (có lý do) ở thẻ của một tổ cùng ca; máy đo theo giờ có số đồng hồ đầu và cuối
+   *   ca nối tiếp nhau. Máy thuê đang nằm không (không điều động) nên không có giờ chạy;
+   * - kỹ thuật hiện trường lập và gửi, chỉ huy trưởng duyệt (người lập không tự duyệt); duyệt thì sổ chi phí tự ghi nhân công (tổ theo
+   *   công) và ca máy (máy của 368). Dự án có tình huống `THE_CHAM_CONG_CHO_DUYET` để thẻ của 2 ngày cuối còn chờ duyệt;
+   * - nhiên liệu đổ ngoài theo tuần cho mỗi máy có giờ chạy và có định mức tiêu hao: số lít ≈ định mức × giờ chạy (máy chấm theo
+   *   ca: × số ca), 95–105%.
+   * Dự án không có nhật ký (chưa có tài khoản kỹ thuật hiện trường) thì chưa có thẻ.
+   * Dấu hiệu đã làm: kỹ thuật hiện trường đã có thẻ nào ở dự án thì coi là dở dang, không làm lại.
+   */
+  private async timesheets(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const projectId = project.id;
+    const engineerUser = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(code));
+    if (!engineerUser || !(p.kichBan?.soNgayNhatKy > 0)) return 'XONG';
+    const engineer = await this.token(this.username(engineerUser));
+    if (((await this.call(engineer, 'GET', `/du-an/${projectId}/cham-cong`)) as unknown[]).length > 0) return 'DANG_DO';
+    const manager = await this.token(this.username(this.actor('CHI_HUY_TRUONG', code)));
+    const plan = await this.workPlan(p, projectId, engineer);
+    if (!plan) return 'XONG';
+    const { lines, shifts, slots, perSlot } = plan;
+
+    const crews = new Map(((await this.call(this.admin, 'GET', '/to-doi?tatCa=1')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    const workers = new Map(((await this.call(this.admin, 'GET', '/cong-nhan?tatCa=1')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    const machineIds = new Map(((await this.call(this.admin, 'GET', '/may')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    const shiftOf = new Map<string, Json>(this.data.caLamViec.map((c: Json) => [c.ma, c]));
+    const active = (d: Json, date: string) => !d.trungLich && this.date(d.tuNgay)! <= date && (!d.denNgay || this.date(d.denNgay)! >= date);
+    const dispatches = this.data.dieuDong.filter((d: Json) => d.duAn === code);
+
+    const dates = [...new Set(slots.map((s) => s.date))].slice(-TIMESHEET_DAYS);
+    const pendingFrom = (p.tinhHuong ?? []).includes('THE_CHAM_CONG_CHO_DUYET') ? dates[Math.max(0, dates.length - 2)] : null;
+    const fallback = lines.find((l) => l.wbsNodeId) ?? lines[0];
+
+    // Số đồng hồ hiện tại của máy đo theo giờ (lần ghi mới nhất); máy chưa có số (máy thuê) thì thẻ không ghi đồng hồ.
+    const meters = new Map<string, bigint>();
+    const toApprove: string[] = [];
+    const runs = new Map<string, { date: string; minutes: number }[]>();
+
+    for (const [i, slot] of slots.entries()) {
+      if (!dates.includes(slot.date)) continue;
+      const shiftIdx = shifts.indexOf(slot.shift);
+      const mainShift = shiftIdx === 0;
+      const hours = shiftOf.get(slot.shift);
+      const refs: { hangMucId: string | null; dongBoqKey: string | null; moTa: string }[] = perSlot[i].length
+        ? perSlot[i].map((w) => ({ hangMucId: w.line.wbsNodeId, dongBoqKey: w.line.lineKey, moTa: w.line.description.split(' — ')[0] }))
+        : [{ hangMucId: fallback.wbsNodeId, dongBoqKey: fallback.wbsNodeId ? null : fallback.lineKey, moTa: 'Dọn dẹp mặt bằng, bảo dưỡng bê tông (giả lập)' }];
+
+      const sheets: { crew: string; congNhan: Json[]; phanBo: Json[]; may: Json[] }[] = [];
+      for (const d of dispatches.filter((x: Json) => x.loai === 'TO_DOI' && active(x, slot.date))) {
+        const members = this.data.congNhan.filter((w: Json) => w.to === d.ma).filter((_w: Json, j: number) => j % shifts.length === shiftIdx);
+        if (!members.length) continue;
+        const ids = members.map((w: Json) => workers.get(`${w.ma}${this.sfx}`)!);
+        sheets.push({
+          crew: d.ma,
+          congNhan: ids.map((id: string) => ({ congNhanId: id, coMat: 'CO_MAT', gioVao: hours?.gioBatDau ?? null, gioRa: hours?.gioKetThuc ?? null, phutThuong: 480 })),
+          phanBo: ids.map((id: string, k: number) => ({ congNhanId: id, ...refs[k % refs.length], phutThuong: 480 })),
+          may: [],
+        });
+      }
+      if (!sheets.length) continue;
+
+      const kit = dispatches.filter((x: Json) => x.loai === 'MAY' && active(x, slot.date));
+      for (const [k, d] of kit.entries()) {
+        if (!mainShift && k % shifts.length !== shiftIdx) continue;
+        const m = this.data.may.find((x: Json) => x.ma === d.ma);
+        const id = machineIds.get(`${m.ma}${this.sfx}`)!;
+        const hh = hash(`${m.ma}|${slot.date}|${slot.shift}`);
+        const run = 360 + (hh % 11) * 6; // bội của 6 phút: số đồng hồ (giờ, 1 chữ số lẻ) khớp đúng giờ chạy
+        const idle = hh % 4 === 0 ? 30 : 0;
+        const line: Json = { mayId: id, ...refs[k % refs.length], phutChay: run, phutCho: idle, lyDoCho: idle ? 'Chờ vật liệu (giả lập)' : null };
+        if (m.donViDo === 'GIO_MAY') {
+          if (!meters.has(m.ma)) {
+            const detail = await this.call(this.admin, 'GET', `/may/${id}`);
+            const last = detail.dongHo?.[0]?.soDongHo as string | undefined;
+            if (last) meters.set(m.ma, toMilli(last));
+          }
+          const start = meters.get(m.ma);
+          if (start !== undefined) {
+            const end = start + BigInt(run / 6) * 100n;
+            line.dongHoDau = fromMilli(start);
+            line.dongHoCuoi = fromMilli(end);
+            meters.set(m.ma, end);
+          }
+        }
+        sheets[k % sheets.length].may.push(line);
+        const list = runs.get(m.ma) ?? [];
+        list.push({ date: slot.date, minutes: run });
+        runs.set(m.ma, list);
+      }
+
+      for (const sh of sheets) {
+        const sheet = await this.call(engineer, 'POST', `/du-an/${projectId}/cham-cong`, {
+          khoaDongBo: `gia-lap-cc${this.sfx}-${code}-${slot.date}-${slot.shift}-${sh.crew}`,
+          ngay: slot.date,
+          ca: slot.shift,
+          toDoiId: crews.get(`${sh.crew}${this.sfx}`),
+          ghiChu: 'Chấm công giả lập',
+          congNhan: sh.congNhan,
+          phanBo: sh.phanBo,
+          may: sh.may,
+        });
+        await this.call(engineer, 'POST', `/cham-cong/${sheet.id}/gui-duyet`);
+        if (!pendingFrom || slot.date < pendingFrom) toApprove.push(sheet.id);
+      }
+    }
+
+    // Chỉ huy trưởng duyệt nhiều thẻ một lần (mỗi lần tối đa 200 thẻ); thẻ nào không duyệt được thì dừng, báo rõ.
+    for (let i = 0; i < toApprove.length; i += 200) {
+      const ids = toApprove.slice(i, i + 200);
+      const result = await this.call(manager, 'POST', `/du-an/${projectId}/cham-cong/duyet-nhieu`, { ids });
+      if (result.soDaDuyet !== ids.length) {
+        const errors = (result.ketQua as { daDuyet: boolean; loi: string | null }[]).filter((r) => !r.daDuyet).map((r) => r.loi);
+        throw new Error(`Dự án ${code}: ${ids.length - result.soDaDuyet} thẻ chấm công giả lập không duyệt được — ${errors.slice(0, 3).join(' | ')}`);
+      }
+    }
+
+    // Nhiên liệu đổ ngoài theo tuần (ngày cuối tuần có giờ chạy).
+    for (const [ma, list] of runs) {
+      const m = this.data.may.find((x: Json) => x.ma === ma);
+      const norm = Number(m.dinhMucNhienLieu);
+      if (!norm) continue;
+      const weeks = new Map<number, { date: string; minutes: number; shifts: number }>();
+      for (const r of list) {
+        const w = Math.floor(dates.indexOf(r.date) / 7);
+        const cur = weeks.get(w) ?? { date: r.date, minutes: 0, shifts: 0 };
+        weeks.set(w, { date: r.date > cur.date ? r.date : cur.date, minutes: cur.minutes + r.minutes, shifts: cur.shifts + 1 });
+      }
+      for (const wk of weeks.values()) {
+        const factor = 95 + (hash(`${ma}|${wk.date}`) % 11);
+        const amount = m.donViDo === 'GIO_MAY' ? (norm * wk.minutes) / 60 : norm * wk.shifts;
+        const tenths = Math.round((amount * factor) / 10);
+        if (tenths <= 0) continue;
+        await this.call(engineer, 'POST', `/may/${machineIds.get(`${ma}${this.sfx}`)}/nhien-lieu`, {
+          duAnId: projectId,
+          ngay: wk.date,
+          soLit: `${Math.floor(tenths / 10)}.${tenths % 10}`,
+          soChungTu: `GLC-NL-${ma}-${wk.date}${this.sfx}`,
+          ghiChu: 'Đổ dầu tại cây xăng (giả lập)',
+        });
+      }
+    }
+    return 'XONG';
+  }
 }
+
+/** GL-4c: số ngày có nhật ký gần nhất được chấm công (do phần mềm chọn cho dữ liệu giả). */
+export const TIMESHEET_DAYS = 14;
 
 const DAY_MS = 86_400_000;
 function isoDay(d: Date): string {
@@ -936,6 +1167,25 @@ function hash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
   return h;
+}
+
+interface BoqRow {
+  lineKey: string;
+  code: string | null;
+  description: string;
+  unit: string | null;
+  wbsNodeId: string | null;
+  quantity: string;
+  amount: string;
+  part: { code: string };
+}
+
+interface WorkPlan {
+  main: { id: string };
+  lines: BoqRow[];
+  shifts: string[];
+  slots: { date: string; shift: string }[];
+  perSlot: { line: BoqRow; milli: bigint }[][];
 }
 
 interface WbsTreeNode {
