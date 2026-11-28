@@ -182,7 +182,7 @@ describe('GD-1: khung bố cục', () => {
   const labels = (me: Parameters<typeof visibleMenu>[0]) => visibleMenu(me).flatMap((g) => g.items.map((i) => i.label));
 
   it('thanh menu nhóm theo phân hệ và hiện đúng mục theo vai trò', () => {
-    expect(MENU.flatMap((g) => g.items.map((i) => i.label))).toEqual(['Tổng quan', 'Dự án', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn', 'Quản trị']);
+    expect(MENU.flatMap((g) => g.items.map((i) => i.label))).toEqual(['Tổng quan', 'Dự án', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Chi phí', 'Dòng tiền', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn', 'Quản trị']);
     expect(labels(admin)).toEqual(['Tổng quan', 'Dự án', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn', 'Quản trị']);
     // Kỹ thuật hiện trường: không có Vật tư kho (M9-5: chỉ người có quyền về kho, đề xuất, đơn mua, công nợ nhà cung cấp), Thanh toán, Dòng tiền, Quản trị.
     // M10-2: mục Đề trình, tồn tại hiện với mọi người xem được dự án.

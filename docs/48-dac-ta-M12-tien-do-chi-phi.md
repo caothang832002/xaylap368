@@ -286,3 +286,12 @@ Phiên tự động quyết, cần 368 xác nhận:
 2. Lũy kế đã giao không vượt số đặt cộng dung sai nhận vượt (cùng cấu hình với phiếu nhập M9-3), kiểm lúc xác nhận sau khi khóa đơn mua.
 3. **Hủy** biên bản đã xác nhận (có lý do) bị chặn nếu lũy kế hóa đơn chờ duyệt, đã duyệt của dòng vượt số đã giao còn lại cộng dung sai hóa đơn — hủy hóa đơn trước. Không sửa biên bản: sai thì hủy, lập lại; nháp thì xóa.
 4. **Cam kết** của dòng giao thẳng vẫn tính theo hóa đơn (thành tiền dòng − hóa đơn đã duyệt trả), vì chi phí thực tế của hàng giao thẳng ghi khi hóa đơn được duyệt trả (mục 17 điểm 5).
+
+## 19. Ghi chú triển khai M12-7 — phần lõi (28/11/2026, luồng A)
+Đã làm: màn hình **Chi phí** (`app/web/src/pages/CostPage.tsx`, `app/web/src/cost/model.ts`), mục menu "Chi phí" ở nhóm Hợp đồng và tiền (chỉ hiện với `CHI_PHI_XEM`, trên điện thoại mở từ nút "Thêm"), đường dẫn `du-an/<mã>/chi-phi[/du-toan-thuc-te|so|du-toan]`; dòng nhắc loại Chi phí bấm sang thẻ đầu. 6 bài kiểm thử giao diện (`tests/web/cost.test.tsx`).
+
+- **Dự toán – thực tế**: chọn ngày xem; ô số liệu dự toán, thực tế (kèm %), cam kết, dự báo cuối; bảng ô hạng mục × khoản mục (đỏ: vượt, vàng: sắp vượt, nhãn "Ngoài dự toán"); nút "Bút toán" mở danh sách bút toán gốc của ô đến ngày xem; nút "Xuất Excel" (chỉ hiện khi được xem số tiền). Người không được xem số tiền thấy thông báo và chữ "không được xem".
+- **Sổ chi phí**: lọc nguồn, khoản mục, từ ngày, đến ngày; "Ghi tay" (ngày, khoản mục, hạng mục, số tiền nguyên đồng, chứng từ, mô tả); "Đảo" chỉ hiện ở bút toán ghi tay chưa đảo.
+- **Dự toán**: danh sách phiên bản (đang áp dụng, trạng thái, hiệu lực, lý do, tổng), trình duyệt, duyệt, trả lại có lý do; nút duyệt ẩn với chính người lập (máy chủ vẫn chặn).
+
+Còn lại chuyển sang việc M12-7b: lập, sửa dòng, nhập Excel, khởi tạo từ BOQ dự toán trên màn hình; bấm bút toán ra chứng từ gốc ở M4, M9; màn hình cấu hình chi phí (khoản mục, ánh xạ nguồn và nhóm vật tư, ngưỡng) và lịch làm việc; dựng lại sổ trên màn hình; % tiến độ và % chi phí ở tổng quan lãnh đạo; so tiến độ – chi phí theo hạng mục; dữ liệu giả lập (tệp XML tiến độ mẫu tự soạn, dự toán, chi phí).

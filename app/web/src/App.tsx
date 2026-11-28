@@ -32,6 +32,7 @@ import { DeadlinesProjectPage } from './pages/DeadlinesPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { ScheduleImportPage } from './pages/ScheduleImportPage';
 import { ScheduleProjectPage } from './pages/SchedulePage';
+import { CostProjectPage } from './pages/CostPage';
 import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
 import { href, useRoute } from './router';
 
@@ -142,6 +143,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {/* M12-4: tiến độ thi công của dự án (cây công việc, Gantt, chi tiết công việc, baseline) và nhập tiến độ từ tệp. */}
       {route.page === 'tien-do-du-an' && page && <ScheduleProjectPage projectId={route.id} scheduleId={route.scheduleId} taskId={route.taskId} />}
       {route.page === 'nhap-tien-do' && page && <ScheduleImportPage id={route.id} />}
+      {/* M12-7: chi phí dự án — dự toán – thực tế, sổ chi phí, dự toán. */}
+      {route.page === 'chi-phi-du-an' && page && <CostProjectPage projectId={route.id} tab={route.tab} />}
       {route.page === 'dong-tien-du-an' && page && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
       {route.page === 'kho-du-an' && page && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}

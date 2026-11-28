@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, Bell, Building2, ChartGantt, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Banknote, Bell, Building2, ChartGantt, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
@@ -85,6 +85,9 @@ export const MENU: MenuGroup[] = [
       { id: 'thanh-toan', label: 'Thanh toán', icon: Banknote, path: project('/thanh-toan'), pages: ['thanh-toan-du-an', 'ky-thanh-toan'], needsProject: true, anyPermission: ['THANH_TOAN_LAP', 'THANH_TOAN_DUYET', 'THANH_TOAN_CHOT'] },
       // M5-3: hóa đơn, thu chi, công nợ, liên danh, dự báo của dự án đang chọn. Chỉ người có quyền xem dòng tiền (docs/44 mục 4:
       // chỉ huy trưởng không thấy công nợ); máy chủ vẫn là nơi từ chối.
+      // M12-7 (docs/48 mục 6.4): dự toán – thực tế, sổ chi phí, dự toán nội bộ của dự án đang chọn. Chỉ hiện với người xem được chi phí
+      // (CHI_PHI_XEM — chỉ huy trưởng mặc định không có); trên điện thoại mở từ nút "Thêm".
+      { id: 'chi-phi', label: 'Chi phí', icon: Coins, path: project('/chi-phi'), pages: ['chi-phi-du-an'], needsProject: true, anyPermission: ['CHI_PHI_XEM'] },
       { id: 'dong-tien', label: 'Dòng tiền', icon: TrendingUp, path: project('/dong-tien'), pages: ['dong-tien-du-an'], needsProject: true, anyPermission: ['DONG_TIEN_XEM'] },
       { id: 'bao-lanh', label: 'Sổ bảo lãnh', icon: ShieldCheck, path: () => 'bao-lanh', pages: ['bao-lanh'] },
     ],
@@ -148,6 +151,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'thay-doi-du-an':
     case 'lap-thay-doi':
     case 'kho-du-an':
+    case 'chi-phi-du-an':
     case 'hien-truong-du-an':
     case 'ho-so-du-an':
     case 'bao-hiem-bao-hanh-du-an':
