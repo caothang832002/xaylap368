@@ -354,3 +354,8 @@ Phiên tự động quyết, cần 368 xác nhận:
 5. Bút toán 0 đồng (nhiên liệu đã gồm trong đơn giá) không ghi vào sổ thay vì ghi dòng 0 đồng kèm ghi chú như đặc tả gợi ý — sổ chỉ ghi phần chênh nên dòng 0 đồng không có tác dụng; ghi chú để ở mã.
 
 Chưa có (chuyển sang M13-9b): màn hình danh sách thiếu đơn giá và nút ghi bù trong mục Chi phí; dữ liệu giả lập tổ đội, công nhân, máy, thẻ chấm công đã duyệt trong bộ toàn chuỗi.
+
+## 22. Ghi chú triển khai M13-9b (28/11/2026, luồng A)
+Đã làm: mục **"Chưa có đơn giá"** ở thẻ Sổ chi phí (`MissingRates` trong `app/web/src/pages/CostPage.tsx`, hàm gộp `groupMissingRates` trong `app/web/src/cost/model.ts`) — gộp theo công nhân, máy (số thẻ, tổng giờ, ngày sớm nhất bấm ra thẻ chấm công), không có số tiền; người có `CHI_PHI_GHI` bấm "Ghi bù". Bút toán nguồn chấm công, ca máy trong sổ bấm ra thẻ chấm công. **Dữ liệu giả lập** nhân công – máy trong bộ toàn chuỗi (khóa `nhanCongMay`, `app/server/src/seed/fake-labor-loader.ts`, nạp qua API; lệnh nạp nạp thêm được cho máy đã có bộ toàn chuỗi). Số người theo tổ ở "Lấy từ chấm công" không thêm chữ "Tổ" khi tên tổ đã bắt đầu bằng "Tổ". 4 bài kiểm thử mới (3 giao diện `tests/web/cost-missing-rates.test.tsx`, 1 ở bài nghiệm thu toàn chuỗi; thêm kiểm tra dữ liệu giả vào bài sẵn có); bài nghiệm thu toàn chuỗi cập nhật tổng thực tế 294.840.000 đồng (2,41%).
+
+Chưa có: ảnh chụp màn hình; liên kết thẳng từ dòng thiếu đơn giá sang màn hình thêm đơn giá công/giờ máy.

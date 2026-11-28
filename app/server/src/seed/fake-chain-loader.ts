@@ -8,6 +8,7 @@
 // Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu pháp lý: chỉ là dữ liệu giả của một dự án giả.
 // M12-7e (docs/48 mục 6.4–6.6): thêm tiến độ (baseline đã duyệt), dự toán nội bộ đã duyệt, vài bút toán ghi tay — fake-schedule-cost-loader.ts.
 import type { ApiClient, LoadResult } from './fake-data-loader.js';
+import { loadLaborAndMachines, type LaborSeedResult } from './fake-labor-loader.js';
 import { loadScheduleAndCost, type ScheduleCostResult } from './fake-schedule-cost-loader.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -41,6 +42,8 @@ export interface ChainResult {
   thayDoi: { phatSinhId: string; giaHanId: string; dieuChinhGiaId: string; mocId: string };
   /** M12-7e: tiến độ và chi phí của bộ giả lập (null khi bộ dữ liệu không có khóa `tienDoChiPhi`). */
   tienDoChiPhi: ScheduleCostResult | null;
+  /** M13-9b: nhân công và máy của bộ giả lập (null khi bộ dữ liệu không có khóa `nhanCongMay`). */
+  nhanCongMay: LaborSeedResult | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -226,9 +229,15 @@ export async function loadChainData(api: ApiClient, adminToken: string, m1: Load
       }, data.tienDoChiPhi)
     : null;
 
+  // 11. Nhân công và máy (M13-9b): sau tiến độ – chi phí; duyệt thẻ chấm công thì sổ chi phí tự có bút toán nhân công, ca máy.
+  const labor = data.nhanCongMay
+    ? await loadLaborAndMachines(api, { projectId, lineOf: (key) => line(key), suffix: sfx, tokens: { admin: adminToken, engineer: tok('KY_THUAT_HIEN_TRUONG'), siteManager: tok('CHI_HUY_TRUONG') } }, data.nhanCongMay)
+    : null;
+
   return {
     thayDoi: changes,
     tienDoChiPhi: scheduleCost,
+    nhanCongMay: labor,
     nhatKyIds: diaryIds, nhatKyChoXacNhanIds: waitingIds, bienBanIds: recordIds, kyThanhToanIds: periodIds, hoaDonId: invoice.id, thuTienId: receiptEntry.id, soTienDaThu: received,
     khoId: warehouse.id, deXuatId: requisition.id, deXuatChoDuyetId: pending.id, donMuaId: order.id, phieuNhapId: receipt.id, phieuXuatIds: issueIds, hoaDonNhaCungCapId: supplierInvoice.id,
     dongBoq: Object.fromEntries(Object.entries(lines).map(([key, l]) => [key, l.lineKey])), vatTu: materials, taiKhoan: accounts,

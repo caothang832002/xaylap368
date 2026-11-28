@@ -34,6 +34,11 @@ describe('TQ-2: bộ dữ liệu giả lập toàn chuỗi đúng kịch bản c
     const text = readFileSync(new URL('../../data/gia-lap/chuoi-toan-trinh.json', import.meta.url), 'utf8');
     expect(text).not.toMatch(/\b0\d{9,11}\b/);
     expect(text).not.toMatch(/"[^"]*\b\d{12,}\b[^"]*"/);
+    // M13-9b: tổ đội, công nhân, máy đều ghi rõ là giả lập; công nhân không có trường căn cước, điện thoại, tài khoản (PL-17).
+    const nc = data.nhanCongMay;
+    expect([...nc.toDoi.map((x: { ten: string }) => x.ten), ...nc.congNhan.map((x: { hoTen: string }) => x.hoTen), ...nc.may.map((x: { ten: string }) => x.ten)].every((n: string) => n.includes('giả lập'))).toBe(true);
+    expect(nc.congNhan.every((w: Record<string, unknown>) => Object.keys(w).every((k) => ['khoa', 'ma', 'hoTen', 'toDoi', 'nghe', 'bac', 'loai', 'chungChi'].includes(k)))).toBe(true);
+    for (const sh of nc.theChamCong) expect(Object.keys(data.dongBoq)).toContain(sh.dong);
     // M12-7e: phần tiến độ – chi phí chỉ dùng các dòng BOQ đã khai; dự toán và bút toán ghi rõ là giả lập.
     const sc = data.tienDoChiPhi;
     for (const t of sc.tienDo.congViec) for (const k of t.dongBoq ?? []) expect(Object.keys(data.dongBoq)).toContain(k);
@@ -210,8 +215,9 @@ describe.skipIf(!hasDatabase)('TQ-2: nghiệm thu toàn chuỗi trên dữ liệ
     const budget = await get('GIAM_DOC_DU_AN', `/du-toan-chi-phi/${sc.duToanId}`);
     expect(budget).toMatchObject({ trangThai: 'DA_DUYET' });
     const report = await get('GIAM_DOC_DU_AN', `/du-an/${m1.duAnId}/chi-phi/bao-cao?ngay=2026-11-27`);
-    // Dự toán 12.255.000.000; thực tế = 37 tấn xi măng xuất kho × 1.500.000 (tự gom từ phiếu xuất) + 227.000.000 ghi tay.
-    expect(report.tongHop).toMatchObject({ duToan: '12255000000', thucTe: '282500000', tyLeThucHienPhanVan: 231, muc: null });
+    // Dự toán 12.255.000.000; thực tế = 37 tấn xi măng xuất kho × 1.500.000 (tự gom từ phiếu xuất) + 227.000.000 ghi tay
+    // + 12.340.000 nhân công, ca máy từ hai thẻ chấm công đã duyệt (M13-9b).
+    expect(report.tongHop).toMatchObject({ duToan: '12255000000', thucTe: '294840000', tyLeThucHienPhanVan: 241, muc: null });
     const codes = (await get('KE_TOAN', '/khoan-muc-chi-phi')) as { id: string; ma: string }[];
     const code = (ma: string) => codes.find((c) => c.ma === ma)!.id;
     const m1Node = ((await get('KE_TOAN', `/du-an/${m1.duAnId}/chi-phi/so?nguon=KHO_XUAT`)) as { dong: { hangMucId: string; maHangMuc: string; soTien: string }[] }).dong;
@@ -224,15 +230,36 @@ describe.skipIf(!hasDatabase)('TQ-2: nghiệm thu toàn chuỗi trên dữ liệ
     expect(cell(null, 'TC')).toMatchObject({ duToan: '20000000', thucTe: '22500000', tyLeThucHienPhanVan: 11250, muc: 'DO' });
     // Chỉ huy trưởng không xem được số tiền chi phí.
     expect((await get('CHI_HUY_TRUONG', `/du-an/${m1.duAnId}/chi-phi/bao-cao?ngay=2026-11-27`)).tongHop.thucTe).toBeNull();
-    // Tổng quan lãnh đạo: dự án giả lập có % tiến độ và % thực hiện chi phí (2,31%); chỉ huy trưởng thấy % tiến độ, % chi phí là null.
+    // Tổng quan lãnh đạo: dự án giả lập có % tiến độ và % thực hiện chi phí (2,41%); chỉ huy trưởng thấy % tiến độ, % chi phí là null.
     type Row = { duAnId: string; tienDoThucTePhanVan: number | null; tienDoSoViecCham: number | null; chiPhiThucHienPhanVan: number | null };
     const rowOf = async (role: string) => ((await get(role, '/tong-quan?ngay=2026-11-27')).duAn as Row[]).find((r) => r.duAnId === m1.duAnId)!;
     const director = await rowOf('GIAM_DOC_DU_AN');
     expect(director.tienDoThucTePhanVan).toBeGreaterThan(0);
     expect(director.tienDoSoViecCham).toBeGreaterThan(0);
-    expect(director.chiPhiThucHienPhanVan).toBe(231);
+    expect(director.chiPhiThucHienPhanVan).toBe(241);
     const chief = await rowOf('CHI_HUY_TRUONG');
     expect(chief).toMatchObject({ tienDoThucTePhanVan: director.tienDoThucTePhanVan, chiPhiThucHienPhanVan: null });
+  });
+
+  it('M13-9b (docs/49 mục 4.9): nhân công và máy của bộ giả lập — duyệt thẻ chấm công tự ghi sổ chi phí; tổ khoán, máy thuê, thẻ chưa duyệt không ghi; nhật ký lấy được từ chấm công', async () => {
+    const lab = chain.nhanCongMay!;
+    expect(lab).not.toBeNull();
+    expect([lab.theChamCongIds.length, lab.theDaDuyetIds.length]).toEqual([4, 3]);
+    type Entry = { soTien: string; maNguon: string };
+    const ledger = async (nguon: string) => ((await get('KE_TOAN', `/du-an/${m1.duAnId}/chi-phi/so?nguon=${nguon}`)) as { dong: Entry[] }).dong;
+    const total = (rows: Entry[]) => rows.reduce((s, r) => s + BigInt(r.soTien), 0n).toString();
+    // Mỗi ngày đã duyệt: 2 thợ bê tông × 420.000 + 300.000 + 480.000 = 1.620.000; máy đào 7 giờ × 650.000 = 4.550.000 (giờ chờ không tính).
+    const labor = await ledger('CHAM_CONG');
+    const machine = await ledger('CA_MAY');
+    expect([labor.length, total(labor)]).toEqual([8, '3240000']);
+    expect([machine.length, total(machine)]).toEqual([2, '9100000']);
+    const sheetOf = (r: Entry) => r.maNguon.split('/')[0];
+    expect(new Set([...labor, ...machine].map(sheetOf))).toEqual(new Set([lab.theDaDuyetIds[0], lab.theDaDuyetIds[1]])); // không có thẻ tổ khoán, thẻ chưa duyệt
+    expect(await get('KE_TOAN', `/du-an/${m1.duAnId}/chi-phi/thieu-don-gia`)).toEqual([]);
+    expect((await api(t.app, tokens.KE_TOAN).post(`/du-an/${m1.duAnId}/chi-phi/so/dung-lai`).expect(201)).body.khop).toBe(true);
+    const s = await get('KY_THUAT_HIEN_TRUONG', `/du-an/${m1.duAnId}/nhat-ky/tu-cham-cong?ngay=2026-09-29&ca=CA_NGAY`);
+    expect(s.nhanLuc.map((r: { ten: string; soLuong: string }) => [r.ten, r.soLuong])).toEqual([['Tổ khoán rãnh dọc giả lập', '2'], ['Tổ nền đường giả lập', '4']]);
+    expect(s.thietBi.map((r: { soLuong: string }) => r.soLuong)).toEqual(['7', '7']);
   });
 
   it('tổng quan lãnh đạo cộng đúng cả chuỗi cho dự án giả lập: chỉ phần của 368; chỉ huy trưởng không thấy số dòng tiền', async () => {

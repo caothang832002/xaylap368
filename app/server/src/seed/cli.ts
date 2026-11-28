@@ -14,6 +14,7 @@ import { hashPassword } from '../auth/password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { loadChainData, loadContractChanges } from './fake-chain-loader.js';
 import { httpApiClient, loadFakeData, type LoadResult } from './fake-data-loader.js';
+import { loadLaborAndMachines } from './fake-labor-loader.js';
 import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -111,6 +112,26 @@ async function main(): Promise<void> {
           console.log('Đã nạp thêm tiến độ – chi phí giả lập: 1 bản tiến độ đang dùng có baseline 0 đã duyệt, 1 dự toán nội bộ đã duyệt, vài bút toán ghi tay.');
         } else if (chainData.tienDoChiPhi) {
           console.log('Dự án giả lập đã có bản tiến độ hoặc dự toán nội bộ; bỏ qua phần tiến độ – chi phí.');
+        }
+        // M13-9b: cơ sở dữ liệu đã nạp bộ toàn chuỗi TRƯỚC khi có phần nhân công – máy thì nạp thêm riêng phần đó (một lần: tổ đội
+        // giả lập đầu tiên đã có thì bỏ qua).
+        if (chainData.nhanCongMay && !(await prisma.crew.findUnique({ where: { code: chainData.nhanCongMay.toDoi[0].ma } }))) {
+          const boq = (await api.call('GET', `/hop-dong/${contractId}/boq`, {}, adminToken)) as { dong: { lineKey: string; code: string | null; description: string; wbsNodeId?: string | null }[] };
+          const lineOf = (key: string) => {
+            const spec = chainData.dongBoq[key];
+            const found = spec && boq.dong.find((l) => l.code === spec.maHieu && l.description.includes(spec.chua));
+            if (!found) throw new Error(`Không tìm thấy dòng BOQ "${key}" của bộ giả lập trong hợp đồng.`);
+            return { lineKey: found.lineKey, wbsNodeId: found.wbsNodeId ?? null };
+          };
+          const login = (username: string | undefined) => {
+            if (!username) throw new Error('Bộ dữ liệu giả lập thiếu tài khoản để nạp nhân công – máy.');
+            return api.login(username, password);
+          };
+          const tokens = { admin: adminToken, engineer: await login(chainAccounts.KY_THUAT_HIEN_TRUONG), siteManager: await login(result.taiKhoan.CHI_HUY_TRUONG) };
+          const labor = await loadLaborAndMachines(api, { projectId, lineOf, suffix: '', tokens }, chainData.nhanCongMay);
+          console.log(`Đã nạp thêm nhân công – máy giả lập: ${Object.keys(labor.toDoi).length} tổ đội, ${Object.keys(labor.congNhan).length} công nhân, ${Object.keys(labor.may).length} máy, ${labor.theChamCongIds.length} thẻ chấm công (${labor.theDaDuyetIds.length} đã duyệt, đã vào sổ chi phí).`);
+        } else if (chainData.nhanCongMay) {
+          console.log('Tổ đội giả lập đã có; bỏ qua phần nhân công – máy.');
         }
       } else {
         const chain = await loadChainData(api, adminToken, result, data, chainData, { suffix: '', password });

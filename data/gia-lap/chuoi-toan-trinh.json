@@ -118,5 +118,41 @@
       { "ngay": "2026-09-30", "hangMuc": null, "khoanMuc": "CPC", "soTien": "42000000", "chungTu": "GL-CP-0903", "moTa": "Lán trại, điện nước tháng 9 (giả lập)" },
       { "ngay": "2026-09-30", "hangMuc": null, "khoanMuc": "TC", "soTien": "22500000", "chungTu": "GL-CP-0904", "moTa": "Phí bảo lãnh thực hiện hợp đồng tháng 9 (giả lập)" }
     ]
+  },
+  "nhanCongMay": {
+    "ghiChu": "Việc M13-9b (docs/49): tổ đội, công nhân, đơn giá công nội bộ, máy thi công, đơn giá giờ máy, điều động và thẻ chấm công của đoạn D1 — đều là GIẢ LẬP. Đơn giá nội bộ là số tự đặt để trình diễn, không phải đơn giá của 368. Công nhân không có số căn cước, số điện thoại, số tài khoản (PL-17).",
+    "toDoi": [
+      { "khoa": "TO_NEN", "ma": "GL-TO-NEN", "ten": "Tổ nền đường giả lập", "loai": "CUA_368" },
+      { "khoa": "TO_KHOAN", "ma": "GL-TO-KHOAN", "ten": "Tổ khoán rãnh dọc giả lập", "loai": "KHOAN" }
+    ],
+    "congNhan": [
+      { "khoa": "CN1", "ma": "GL-CN-01", "hoTen": "Trần Văn Một (giả lập)", "toDoi": "TO_NEN", "nghe": "Thợ bê tông", "bac": 3, "loai": "BIEN_CHE" },
+      { "khoa": "CN2", "ma": "GL-CN-02", "hoTen": "Lê Văn Hai (giả lập)", "toDoi": "TO_NEN", "nghe": "Thợ bê tông", "bac": 3, "loai": "BIEN_CHE" },
+      { "khoa": "CN3", "ma": "GL-CN-03", "hoTen": "Phạm Thị Ba (giả lập)", "toDoi": "TO_NEN", "nghe": "Lao động phổ thông", "bac": 2, "loai": "THOI_VU" },
+      { "khoa": "CN4", "ma": "GL-CN-04", "hoTen": "Hoàng Văn Bốn (giả lập)", "toDoi": "TO_NEN", "nghe": "Lái máy", "bac": 4, "loai": "BIEN_CHE", "chungChi": [{ "loaiMay": "Máy đào", "so": "GL-CC-0004", "hetHan": "2028-12-31" }] },
+      { "khoa": "CN5", "ma": "GL-CN-05", "hoTen": "Vũ Văn Năm (giả lập)", "toDoi": "TO_KHOAN", "nghe": "Lao động phổ thông", "bac": 2, "loai": "THOI_VU" },
+      { "khoa": "CN6", "ma": "GL-CN-06", "hoTen": "Đỗ Văn Sáu (giả lập)", "toDoi": "TO_KHOAN", "nghe": "Lao động phổ thông", "bac": 2, "loai": "THOI_VU" }
+    ],
+    "donGiaCong": [
+      { "nghe": "Thợ bê tông", "bac": 3, "tuNgay": "2026-08-01", "soTien": "420000", "ghiChu": "Đơn giá nội bộ giả lập" },
+      { "nghe": "Lao động phổ thông", "tuNgay": "2026-08-01", "soTien": "300000", "ghiChu": "Đơn giá nội bộ giả lập, mọi bậc" },
+      { "nghe": "Lái máy", "bac": 4, "tuNgay": "2026-08-01", "soTien": "480000", "ghiChu": "Đơn giá nội bộ giả lập" }
+    ],
+    "may": [
+      { "khoa": "MAY_DAO", "ma": "GL-MD-01", "ten": "Máy đào bánh xích giả lập", "loaiMay": "Máy đào", "soHuu": "CUA_368", "cachDo": "GIO_MAY", "donGia": { "tuNgay": "2026-08-01", "soTien": "650000", "donVi": "GIO", "ghiChu": "Đơn giá giờ máy nội bộ giả lập, chưa gồm nhiên liệu" } },
+      { "khoa": "LU_THUE", "ma": "GL-LU-01", "ten": "Lu rung thuê giả lập", "loaiMay": "Máy lu", "soHuu": "THUE", "cachDo": "GIO_MAY" }
+    ],
+    "dieuDong": [
+      { "toDoi": "TO_NEN", "tuNgay": "2026-09-01", "ghiChu": "Đắp nền đoạn D1 (giả lập)" },
+      { "toDoi": "TO_KHOAN", "tuNgay": "2026-09-15", "ghiChu": "Rãnh dọc đoạn D1 (giả lập)" },
+      { "may": "MAY_DAO", "tuNgay": "2026-09-01", "ghiChu": "Đào, đắp nền đoạn D1 (giả lập)" },
+      { "may": "LU_THUE", "tuNgay": "2026-09-01", "ghiChu": "Lu lèn nền đoạn D1 (giả lập)" }
+    ],
+    "theChamCong": [
+      { "ngay": "2026-09-28", "toDoi": "TO_NEN", "dong": "DAP_D1", "congNhan": ["CN1", "CN2", "CN3", "CN4"], "phut": 480, "may": [{ "may": "MAY_DAO", "nguoiVanHanh": "CN4", "phutChay": 420, "phutCho": 60, "lyDoCho": "Chờ việc" }, { "may": "LU_THUE", "phutChay": 360 }], "duyet": true },
+      { "ngay": "2026-09-29", "toDoi": "TO_NEN", "dong": "DAP_D1", "congNhan": ["CN1", "CN2", "CN3", "CN4"], "phut": 480, "may": [{ "may": "MAY_DAO", "nguoiVanHanh": "CN4", "phutChay": 420 }, { "may": "LU_THUE", "phutChay": 420 }], "duyet": true },
+      { "ngay": "2026-09-29", "toDoi": "TO_KHOAN", "dong": "DAP_D1", "congNhan": ["CN5", "CN6"], "phut": 480, "may": [], "duyet": true },
+      { "ngay": "2026-09-30", "toDoi": "TO_NEN", "dong": "DAP_D1", "congNhan": ["CN1", "CN2", "CN3", "CN4"], "phut": 480, "may": [{ "may": "MAY_DAO", "nguoiVanHanh": "CN4", "phutChay": 450 }], "duyet": false }
+    ]
   }
 }

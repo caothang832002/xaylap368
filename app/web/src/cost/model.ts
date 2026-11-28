@@ -161,7 +161,39 @@ export function sourceHref(row: Pick<LedgerRow, 'nguon' | 'maNguon'>, projectId:
   if (row.nguon === 'KHO_XUAT') return `phieu-kho/${id}`;
   if (row.nguon === 'THAU_PHU') return `thanh-toan/${id}`;
   if (row.nguon === 'HOA_DON_NCC') return `du-an/${projectId}/kho/hoa-don/${id}`;
+  if (row.nguon === 'CHAM_CONG' || row.nguon === 'CA_MAY') return `cham-cong/${id}`; // M13-9: thẻ chấm công đã duyệt
   return null;
+}
+
+/** M13-9b (docs/49 mục 4.9, 21): công nhân, máy của 368 có giờ trên thẻ đã duyệt mà chưa có đơn giá nội bộ (`GET du-an/:id/chi-phi/thieu-don-gia`). */
+export interface MissingRateRow {
+  loai: 'CONG_NHAN' | 'MAY';
+  theChamCongId: string;
+  ngay: string;
+  doiTuongId: string;
+  ma: string;
+  ten: string;
+  nhom: string;
+  gio: number;
+}
+
+/** Gộp theo đối tượng (một người, một máy) để kế toán biết cần bổ sung đơn giá cho ai: số thẻ, tổng giờ, ngày sớm nhất. */
+export function groupMissingRates(rows: readonly MissingRateRow[]) {
+  const map = new Map<string, { loai: MissingRateRow['loai']; doiTuongId: string; ma: string; ten: string; nhom: string; soThe: number; gio: number; tuNgay: string; theDau: string }>();
+  for (const r of rows) {
+    const key = `${r.loai}|${r.doiTuongId}`;
+    const g = map.get(key);
+    if (!g) map.set(key, { loai: r.loai, doiTuongId: r.doiTuongId, ma: r.ma, ten: r.ten, nhom: r.nhom, soThe: 1, gio: r.gio, tuNgay: r.ngay.slice(0, 10), theDau: r.theChamCongId });
+    else {
+      g.soThe += 1;
+      g.gio = Math.round((g.gio + r.gio) * 100) / 100;
+      if (r.ngay.slice(0, 10) < g.tuNgay) {
+        g.tuNgay = r.ngay.slice(0, 10);
+        g.theDau = r.theChamCongId;
+      }
+    }
+  }
+  return [...map.values()].sort((a, b) => (a.loai === b.loai ? a.ma.localeCompare(b.ma, 'vi') : a.loai === 'CONG_NHAN' ? -1 : 1));
 }
 
 export interface BudgetLineRow {

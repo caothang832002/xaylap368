@@ -45,7 +45,7 @@ export async function suggestFromTimesheets(db: Db, projectId: string, date: Dat
     .filter(([, set]) => set.size > 0)
     .map(([crewId, set]) => {
       const c = crewOf.get(crewId);
-      return { toDoiId: crewId, ten: c ? `Tổ ${c.name}` : 'Tổ đội', soLuong: String(set.size), donVi: 'người', donViThiCongId: c?.partnerId ?? null };
+      return { toDoiId: crewId, ten: c ? (/^tổ(\s|$)/i.test(c.name) ? c.name : `Tổ ${c.name}`) : 'Tổ đội', soLuong: String(set.size), donVi: 'người', donViThiCongId: c?.partnerId ?? null };
     })
     .sort((a, b) => a.ten.localeCompare(b.ten, 'vi'));
   const minutes = new Map<string, number>();
