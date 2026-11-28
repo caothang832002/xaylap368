@@ -232,17 +232,20 @@ export class ApprovalPoliciesController {
     this.requireView(me);
     const input = parseInput(PreviewInput, body);
     const at = input.ngay ?? today();
-    let policy: PolicySpec;
+    let policy: PolicySpec | null;
     if (input.bangHanMucId) {
       const p = await this.load(input.bangHanMucId);
       if (p.docType !== input.loai) throw new BadRequestException('Bảng hạn mức không thuộc loại chứng từ này.');
       policy = policySpecOf(p);
     } else {
-      const rows = (await this.prisma.approvalPolicy.findMany({ where: { docType: input.loai, status: 'HIEU_LUC' }, include: POLICY_INCLUDE })) as PolicyRow[];
-      policy = selectPolicy(rows.map(policySpecOf), at) ?? (await defaultPolicyFor(this.prisma, input.loai));
+      policy = null;
     }
     const scoped = this.prisma.forUser(me);
     const values = await docValuesFor(scoped, { projectId: input.duAnId ?? null, contractId: input.hopDongId ?? null, amount: input.soTien ?? null, days: input.soNgay ?? null }, at);
+    if (!policy) {
+      const rows = (await this.prisma.approvalPolicy.findMany({ where: { docType: input.loai, status: 'HIEU_LUC' }, include: POLICY_INCLUDE })) as PolicyRow[];
+      policy = selectPolicy(rows.map(policySpecOf), at) ?? (await defaultPolicyFor(this.prisma, input.loai, values));
+    }
     const tier = selectTier(policy.bac, values);
     if (!tier) throw new ConflictException('Bảng hạn mức không có bậc nào áp được.');
     const roles = input.duAnId ? await activeRoleAssignments(this.prisma) : [];

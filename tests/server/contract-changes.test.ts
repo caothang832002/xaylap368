@@ -221,9 +221,10 @@ describe.skipIf(!hasDatabase)('M11-1: thay đổi hợp đồng (PostgreSQL)', (
     const approved = await post(director, mainChange, 'duyet', { ghiChu: 'Đồng ý' });
     expect(approved).toMatchObject({ trangThai: 'DA_DUYET' });
     expect(approved.lichSuDuyet.map((a: { lanTrinh: number; quyetDinh: string }) => [a.lanTrinh, a.quyetDinh])).toEqual([[1, 'TRA_LAI'], [2, 'DUYET']]);
-    const step = await t.prisma.contractChangeApproval.findFirstOrThrow({ where: { changeId: mainChange, decision: 'DUYET' } });
-    await expect(t.prisma.contractChangeApproval.update({ where: { id: step.id }, data: { note: 'sửa lén' } })).rejects.toThrow();
-    await expect(t.prisma.contractChangeApproval.delete({ where: { id: step.id } })).rejects.toThrow();
+    // M14-2c: bước duyệt nay ghi ở bộ luồng duyệt chung (ApprovalStep) — vẫn chỉ thêm, không sửa, không xóa ở cơ sở dữ liệu.
+    const step = await t.prisma.approvalStep.findFirstOrThrow({ where: { request: { docType: 'THAY_DOI_HOP_DONG', docId: mainChange }, decision: 'DUYET' } });
+    await expect(t.prisma.approvalStep.update({ where: { id: step.id }, data: { comment: 'sửa lén' } })).rejects.toThrow();
+    await expect(t.prisma.approvalStep.delete({ where: { id: step.id } })).rejects.toThrow();
 
     // Người vừa có quyền lập vừa có quyền duyệt: tự lập (hoặc tự trình) thì không tự duyệt (IAM-02).
     const own = await create(both, contractId, { dong: [{ dongBoqKey: lineA, khoiLuong: '1' }] });

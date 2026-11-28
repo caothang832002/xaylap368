@@ -5,8 +5,9 @@
 //   = false) thì chỉ trình, duyệt qua API chung khi là `KHAC`; các loại khác trình, duyệt ở trang chứng từ gốc.
 import { ROLE_PERMISSIONS, type Permission } from '../access/permissions.js';
 import type { Role } from '../generated/prisma/enums.js';
+import { CHANGE_SETTING_KEY, changeConfigOf, requiredApprovalLevels, type ChangeConfig } from '../changes/changes-calc.js';
 import { purchasingConfigFrom, PURCHASING_SETTING_KEY } from '../purchasing/purchasing-calc.js';
-import type { PolicySpec, TierSpec } from './approval-calc.js';
+import type { DocValues, PolicySpec, TierCondition, TierSpec } from './approval-calc.js';
 
 export const DOC_TYPES = [
   'DE_XUAT_VAT_TU',
@@ -53,8 +54,10 @@ export interface DocTypeDef {
   /**
    * M14-2: bảng mặc định đọc từ cấu hình riêng đang có của phân hệ (ví dụ bậc duyệt đơn mua ở `cau-hinh/mua-hang`) để giữ đúng hành vi
    * hiện tại khi chưa có bảng hạn mức HIEU_LUC. Không khai thì dùng DEFAULT_TIERS.
+   * M14-2c: có `values` (giá trị điều kiện của chứng từ lúc trình, lúc xem trước) thì bảng mặc định được dựng ĐÚNG cho chứng từ đó — dùng khi
+   * cấu hình riêng của phân hệ không diễn đạt được bằng bậc "hoặc" (ví dụ nhiều cấp có điều kiện độc lập của thay đổi hợp đồng).
    */
-  defaultTiers?: (prisma: Db) => Promise<TierSpec[]>;
+  defaultTiers?: (prisma: Db, values?: DocValues) => Promise<TierSpec[]>;
 }
 
 /** Vai trò có sẵn một quyền duyệt (gồm quản trị) — để bảng mặc định giữ đúng "ai đang duyệt được" của phân hệ dựa trên quyền. */
@@ -101,9 +104,33 @@ export function defaultPolicy(docType: DocType): PolicySpec {
 }
 
 /** Bảng mặc định có đọc cấu hình riêng của phân hệ (nếu loại chứng từ khai `defaultTiers`). */
-export async function defaultPolicyFor(prisma: Db, docType: DocType): Promise<PolicySpec> {
+export async function defaultPolicyFor(prisma: Db, docType: DocType, values?: DocValues): Promise<PolicySpec> {
   const dynamic = DOC_TYPE_DEFS[docType].defaultTiers;
-  return dynamic ? { ...defaultPolicy(docType), bac: await dynamic(prisma) } : defaultPolicy(docType);
+  return dynamic ? { ...defaultPolicy(docType), bac: await dynamic(prisma, values) } : defaultPolicy(docType);
+}
+
+/**
+ * M14-2c (docs/47 mục 4.2; docs/51 mục M14.4): bậc mặc định của THAY_DOI_HOP_DONG đọc cấu hình `capDuyet` (AppSetting `thayDoi`).
+ * - Có giá trị của chứng từ: một bậc duy nhất gồm ĐÚNG các cấp `requiredApprovalLevels` chọn (cùng hàm M11 dùng trước đây) — giữ nguyên hành
+ *   vi kể cả khi cấu hình có nhiều cấp với ngưỡng khác nhau (bậc chỉ kết hợp "hoặc" nên không diễn đạt chính xác được trong trường hợp đó).
+ * - Không có giá trị (danh sách bảng, ủy quyền): bậc 1 = mọi cấp, khi vượt MỘT ngưỡng bất kỳ của các cấp có điều kiện; bậc 2 = các cấp
+ *   luôn cần. Chính xác khi chỉ có một cấp có điều kiện (như mặc định).
+ * Mỗi cấp một vai trò, phạm vi THEO_DU_AN (vai trò ở dự án hoặc toàn công ty) như kiểm tra cũ của M11.
+ */
+export function changeTiers(config: ChangeConfig, values?: DocValues): TierSpec[] {
+  const toLevel = (s: { cap: number; vaiTro: string }) => level(s.cap, [s.vaiTro as Role]);
+  if (values) {
+    const plan = requiredApprovalLevels(config, { proposedAmount: values.amount ?? 0n, proposedDays: values.days ?? 0, contractValue: values.contractValue ?? 0n });
+    return [{ bac: 1, dieuKien: [], cap: plan.map(toLevel) }];
+  }
+  const sorted = [...config.capDuyet].sort((a, b) => a.cap - b.cap);
+  const always = sorted.filter((l) => l.luonCan);
+  const conditions: TierCondition[] = sorted.filter((l) => !l.luonCan).flatMap((l) => [
+    ...(l.vuotTyLeGiaHopDongPhanVan !== null ? [{ loai: 'TY_LE_HOP_DONG' as const, vuotPhanVan: l.vuotTyLeGiaHopDongPhanVan }] : []),
+    ...(l.vuotGiaTri !== null ? [{ loai: 'SO_TIEN' as const, tu: (BigInt(l.vuotGiaTri) + 1n).toString() }] : []),
+    ...(l.vuotSoNgayGiaHan !== null ? [{ loai: 'SO_NGAY' as const, vuot: l.vuotSoNgayGiaHan }] : []),
+  ]);
+  return conditions.length ? [{ bac: 1, dieuKien: conditions, cap: sorted.map(toLevel) }, { bac: 2, dieuKien: [], cap: always.map(toLevel) }] : [{ bac: 1, dieuKien: [], cap: always.map(toLevel) }];
 }
 
 export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
@@ -152,6 +179,11 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     ten: 'Thay đổi hợp đồng',
     soTien: 'SAU_THUE',
     quyenXemTien: 'XEM_DON_GIA_GIAO_THAU',
+    // M14-2c: cấp duyệt theo cấu hình `capDuyet` của M11 (tỷ lệ so với giá hợp đồng, số tiền, số ngày gia hạn).
+    defaultTiers: async (prisma, values) => {
+      const setting = await prisma.appSetting.findUnique({ where: { key: CHANGE_SETTING_KEY } });
+      return changeTiers(changeConfigOf(setting?.value), values);
+    },
     docInfo: async (db, id) => {
       const r = await db.contractChange.findUnique({ where: { id } });
       return r && { projectId: r.projectId, contractId: r.contractId, amount: r.proposedAmount, days: r.proposedDays, creatorId: r.createdById, title: `Thay đổi ${r.number}` };

@@ -5,6 +5,10 @@
 //   DA_VAO_PHU_LUC do việc tạo phụ lục đặt (việc M11-2). HUY từ mọi trạng thái trước CHAP_THUAN, bắt buộc lý do.
 // - Hạn mức duyệt, tiền tố số hiệu: cấu hình (AppSetting `thayDoi`), không viết cứng. Người lập, người trình không tự duyệt;
 //   một người không duyệt hai cấp của cùng một thay đổi (IAM-02). Bước duyệt chỉ thêm, không sửa, không xóa.
+// - M14-2c (docs/51 mục M14.4): duyệt nội bộ đi qua bộ luồng duyệt chung (loại THAY_DOI_HOP_DONG): trình mở phiên duyệt trong cùng giao dịch,
+//   duyệt / trả lại là quyết định của cấp đang chờ, thay đổi chỉ đổi trạng thái khi phiên DA_DUYET (đủ mọi cấp) hoặc TRA_LAI; hủy thay đổi
+//   thì hủy phiên đang dở. Bảng mặc định đọc cấu hình `capDuyet` ở trên (src/approvals/approval-doc-types.ts). Khung các cấp và lịch sử
+//   duyệt đọc từ ApprovalRequest/ApprovalStep; bước cũ ở ContractChangeApproval đã chép sang bằng migration (bảng cũ giữ để tra, không ghi thêm).
 // - Quy tắc pháp lý của M11 chỉ CẢNH BÁO (không bao giờ CHAN); kết quả lưu kèm mã và phiên bản quy tắc khi trình và khi gửi.
 // - M11-2 (docs/47 mục 4.4, 4.8): tạo phụ lục nháp từ các thay đổi đã chấp thuận (chép BOQ, đổi khối lượng, thêm dòng mới); trạng
 //   thái theo phụ lục (src/changes/changes-amendment.ts); đẩy thay đổi xuống hợp đồng thầu phụ; xuất Excel sổ thay đổi (đã che giá).
@@ -23,8 +27,11 @@ import { canSeeContractPriceTotals, HIDDEN_FLAG, outputContextFor, toOutput } fr
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { toAuditJson, writeAudit } from '../common/audit.js';
-import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { writeAudit } from '../common/audit.js';
+import { requirePermission } from '../common/guards.js';
+import type { DocInfo } from '../approvals/approval-doc-types.js';
+import type { LevelSpec } from '../approvals/approval-calc.js';
+import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { writeTableXlsx } from '../boq/excel.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
@@ -37,8 +44,8 @@ import { formatQuantity, lineAmount, parseQuantity, roundingRuleOf, sumMoney } f
 import { flagPriceAdjustmentPeriods } from '../payments/payment-changes.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import {
-  CHANGE_KINDS, CHANGE_SETTING_KEY, CHANGE_STATUSES, ChangeConfigInput, NOTICE_OPEN_STATUSES, PAYABLE_CHANGE_STATUSES, PRICE_LINE_MODES, M11_RULE_CODES, changeConfigOf, changeNumber, checkChangeRules, dateRangesOverlap, nextApprovalStep,
-  noticeDueDate, priceChangeEstimate, priceLinesAmount, requiredApprovalLevels, stopOrderDays, validatePriceLines, validateVariationLines, variationAmounts, type ApprovalStep, type ChangeConfig, type ChangeKind, type ChangeStatus, type CurrentBoqLine, type PriceLineDraft,
+  CHANGE_KINDS, CHANGE_SETTING_KEY, CHANGE_STATUSES, ChangeConfigInput, NOTICE_OPEN_STATUSES, PAYABLE_CHANGE_STATUSES, PRICE_LINE_MODES, M11_RULE_CODES, changeConfigOf, changeNumber, checkChangeRules, dateRangesOverlap,
+  noticeDueDate, priceChangeEstimate, priceLinesAmount, stopOrderDays, validatePriceLines, validateVariationLines, variationAmounts, type ChangeConfig, type ChangeKind, type ChangeStatus, type CurrentBoqLine, type PriceLineDraft,
 } from './changes-calc.js';
 
 const ORIGINS = ['CDT_YEU_CAU', 'THAY_DOI_THIET_KE', 'DIEU_KIEN_HIEN_TRUONG', 'NHA_THAU_DE_XUAT', 'BIEN_DONG_GIA', 'BAT_KHA_KHANG', 'KHAC'] as const;
@@ -100,7 +107,9 @@ const ApprovedLines = z.array(z.object({ id: zUuid, khoiLuong: zSignedQuantity, 
 const ApprovedTimeLines = z.array(z.object({ mocId: zUuid, soNgay: zDays })).max(50);
 /** Số được chấp thuận của dòng điều chỉnh giá: `donGia` (cách đơn giá; null = không chấp thuận dòng) hoặc `soTien` (cách số tiền; 0 = không chấp thuận). */
 const ApprovedPriceLines = z.array(z.object({ id: zUuid, donGia: zMoney.nullable().optional(), soTien: zMoney.nullable().optional() })).max(500);
-const ApproveInput = z.object({ ghiChu: zOptionalText(1000), dong: ApprovedLines.optional(), giaHan: ApprovedTimeLines.optional(), dieuChinhGia: ApprovedPriceLines.optional() });
+/** `thayCho` (M14-2c): duyệt thay người ủy quyền này (bỏ trống: bộ luồng duyệt chung tự chọn, ưu tiên quyền của chính mình). */
+const ApproveInput = z.object({ ghiChu: zOptionalText(1000), dong: ApprovedLines.optional(), giaHan: ApprovedTimeLines.optional(), dieuChinhGia: ApprovedPriceLines.optional(), thayCho: zUuid.nullable().optional() });
+const SendBackInput = ReasonInput.extend({ thayCho: zUuid.nullable().optional() });
 const DecisionInput = z.object({
   ketQua: z.enum(['CHAP_THUAN', 'CHAP_THUAN_MOT_PHAN', 'KHONG_CHAP_THUAN']),
   ngay: zDate,
@@ -125,7 +134,7 @@ const scaled = (quantity: { toFixed(digits: number): string }) => parseQuantity(
 
 async function changeOr404(scoped: ScopedPrisma, id: string) {
   const row = zUuid.safeParse(id).success
-    ? await scoped.contractChange.findUnique({ where: { id }, include: { lines: { orderBy: { sortOrder: 'asc' } }, priceLines: { orderBy: { sortOrder: 'asc' } }, sources: true, approvals: { orderBy: { at: 'asc' } }, timeLines: { include: { milestone: true }, orderBy: { milestone: { sortOrder: 'asc' } } } } })
+    ? await scoped.contractChange.findUnique({ where: { id }, include: { lines: { orderBy: { sortOrder: 'asc' } }, priceLines: { orderBy: { sortOrder: 'asc' } }, sources: true, timeLines: { include: { milestone: true }, orderBy: { milestone: { sortOrder: 'asc' } } } } })
     : null;
   if (!row) throw new NotFoundException('Không tìm thấy thay đổi hợp đồng.');
   return row;
@@ -284,7 +293,10 @@ export class ChangesController {
 
   // ---------------------------------------------------------------- Luồng trạng thái
 
-  /** Trình duyệt nội bộ: kiểm tra đầy đủ, chụp số đề nghị, chụp các cấp duyệt cần theo hạn mức cấu hình, lưu kết quả kiểm tra pháp lý. */
+  /**
+   * Trình duyệt nội bộ: kiểm tra đầy đủ, chụp số đề nghị, mở phiên duyệt ở bộ luồng duyệt chung (chụp các cấp theo bảng hạn mức — mặc định
+   * là cấu hình `capDuyet`), lưu kết quả kiểm tra pháp lý.
+   */
   @Post('thay-doi/:id/trinh-duyet')
   async submit(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
@@ -293,22 +305,25 @@ export class ChangesController {
     if (row.status !== 'NHAP') throw new ConflictException('Chỉ trình duyệt được thay đổi còn nháp.');
     const contract = await getContractOr404(scoped, row.contractId);
     const snapshot = await this.snapshot(scoped, contract, row, true);
-    const plan = requiredApprovalLevels(await changeConfig(this.prisma), { proposedAmount: snapshot.thresholdAmount, proposedDays: snapshot.proposedDays, contractValue: await this.contractValue(scoped, contract) });
     const checks = await this.legalChecks(scoped, contract, row);
     await scoped.$transaction(async (tx) => {
       for (const line of snapshot.lineAmounts) await tx.contractChangeLine.update({ where: { id: line.id }, data: { amount: line.amount } });
+      // M14-2c: số tiền so hạn mức là giá trị đề nghị (điều chỉnh giá: giá trị ước tính), số ngày là tổng ngày gia hạn đề nghị; tỷ lệ tính theo
+      // giá hợp đồng hiệu lực hôm nay (như M11 mục 4.2).
+      const { phien } = await startDocumentApproval(tx, this.prisma, me, 'THAY_DOI_HOP_DONG', row.id, changeDocInfo(row, snapshot.thresholdAmount, snapshot.proposedDays));
+      const plan = (phien.levels as LevelSpec[]).map((l) => ({ cap: l.cap, vaiTro: l.vaiTro.join(', ') }));
       await this.transition(tx, me, row, 'TRINH_DUYET', {
-        status: 'CHO_DUYET', proposedAmount: snapshot.proposedAmount, proposedDays: snapshot.proposedDays, approvalPlan: toAuditJson(plan), approvalRound: row.approvalRound + 1, submittedById: me.userId, submittedAt: new Date(),
-      }, { capDuyet: plan, ...(row.kind === 'DIEU_CHINH_GIA' ? { giaTriUocTinhXetHanMuc: snapshot.thresholdAmount } : {}) });
+        status: 'CHO_DUYET', proposedAmount: snapshot.proposedAmount, proposedDays: snapshot.proposedDays, approvalRound: phien.round, submittedById: me.userId, submittedAt: new Date(),
+      }, { capDuyet: plan, phienDuyet: phien.id, ...(row.kind === 'DIEU_CHINH_GIA' ? { giaTriUocTinhXetHanMuc: snapshot.thresholdAmount } : {}) });
     });
     await this.rules.record(scoped, { projectId: row.projectId, entityType: 'ContractChange', entityId: row.id }, checks, me.userId);
     return this.view(scoped, me, await changeOr404(scoped, id));
   }
 
   /**
-   * Duyệt một cấp. Người duyệt phải giữ vai trò của cấp đó ở dự án (hoặc toàn công ty), không phải người lập hay người trình,
-   * và chưa duyệt cấp khác của thay đổi này (IAM-02). Hợp đồng giao thầu: cấp cuối duyệt là quyết định của 368 — gửi kèm
-   * `dong` (hoặc `soNgay`) khi chỉ chấp thuận một phần.
+   * Duyệt một cấp. Người duyệt phải giữ vai trò của cấp đó ở dự án (hoặc toàn công ty) hoặc duyệt thay người ủy quyền, không phải người lập
+   * hay người trình, và chưa duyệt cấp khác của thay đổi này (IAM-02) — bộ luồng duyệt chung kiểm. Hợp đồng giao thầu: cấp cuối duyệt là
+   * quyết định của 368 — gửi kèm `dong` (hoặc `soNgay`) khi chỉ chấp thuận một phần.
    */
   @Post('thay-doi/:id/duyet')
   async approve(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
@@ -317,41 +332,37 @@ export class ChangesController {
     requirePermission(me, 'THAY_DOI_DUYET', row.projectId);
     if (row.status !== 'CHO_DUYET') throw new ConflictException('Thay đổi không ở trạng thái chờ duyệt.');
     const input = parseInput(ApproveInput, body ?? {});
-    const { step, approved } = this.currentStep(row, me);
-    requireDifferentApprover(row.createdById, me.userId);
-    requireDifferentApprover(row.submittedById, me.userId);
-    if (approved.some((a) => a.userId === me.userId)) throw new ForbiddenException('Một người không được duyệt hai cấp của cùng một thay đổi (IAM-02).');
-    const plan = planOf(row);
-    const last = !nextApprovalStep(plan, [...approved.map((a) => a.level), step.cap]);
     const contract = await getContractOr404(scoped, row.contractId);
     const own = contract.direction === 'GIAO_THAU';
-    if ((input.dong || input.giaHan || input.dieuChinhGia) && !(last && own)) throw new BadRequestException('Số được chấp thuận chỉ ghi ở cấp duyệt cuối của thay đổi trên hợp đồng giao thầu.');
     const partial = input.dong !== undefined || input.giaHan !== undefined || input.dieuChinhGia !== undefined;
-    const decision = last && own ? await this.decisionData(scoped, contract, row, partial ? 'CHAP_THUAN_MOT_PHAN' : 'CHAP_THUAN', input) : null;
+    const level = await this.waitingLevel(row.id);
     await scoped.$transaction(async (tx) => {
-      await tx.contractChangeApproval.create({ data: { projectId: row.projectId, changeId: row.id, round: row.approvalRound, level: step.cap, requiredRole: step.vaiTro, decision: 'DUYET', userId: me.userId, note: input.ghiChu || null } });
-      if (!last) return writeAudit(tx, { entityType: 'ContractChange', entityId: row.id, action: 'DUYET_CAP', projectId: row.projectId, userId: me.userId, after: { cap: step.cap, vaiTro: step.vaiTro, ghiChu: input.ghiChu || null } });
-      if (!decision) return this.transition(tx, me, row, 'DUYET', { status: 'DA_DUYET' }, { cap: step.cap, ghiChu: input.ghiChu || null });
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'THAY_DOI_HOP_DONG', row.id, { decision: 'DUYET', comment: input.ghiChu || null, onBehalfOfId: input.thayCho ?? null, legacy: changeLegacy(row) });
+      const last = result.status === 'DA_DUYET';
+      if ((input.dong || input.giaHan || input.dieuChinhGia) && !(last && own)) throw new BadRequestException('Số được chấp thuận chỉ ghi ở cấp duyệt cuối của thay đổi trên hợp đồng giao thầu.');
+      if (!last) return writeAudit(tx, { entityType: 'ContractChange', entityId: row.id, action: 'DUYET_CAP', projectId: row.projectId, userId: me.userId, after: { cap: level?.cap ?? null, vaiTro: level?.vaiTro ?? null, ghiChu: input.ghiChu || null, phienDuyet: result.requestId } });
+      if (!own) return this.transition(tx, me, row, 'DUYET', { status: 'DA_DUYET' }, { cap: level?.cap ?? null, ghiChu: input.ghiChu || null, phienDuyet: result.requestId });
+      const decision = await this.decisionData(scoped, contract, row, partial ? 'CHAP_THUAN_MOT_PHAN' : 'CHAP_THUAN', input);
       for (const line of decision.lines) await tx.contractChangeLine.update({ where: { id: line.id }, data: line.data });
       for (const line of decision.timeLines) await tx.contractChangeTimeLine.update({ where: { id: line.id }, data: { approvedDays: line.approvedDays } });
       const canDieuChinh = await this.applyPriceDecision(tx, contract, row, decision.priceLines);
-      return this.transition(tx, me, row, 'DUYET', { ...decision.header, decisionDate: today(), decisionNote: input.ghiChu || null, decidedById: me.userId }, { cap: step.cap, ghiChu: input.ghiChu || null, ...(canDieuChinh.length ? { canDieuChinhKyThanhToan: canDieuChinh } : {}) });
+      return this.transition(tx, me, row, 'DUYET', { ...decision.header, decisionDate: today(), decisionNote: input.ghiChu || null, decidedById: me.userId }, { cap: level?.cap ?? null, ghiChu: input.ghiChu || null, phienDuyet: result.requestId, ...(canDieuChinh.length ? { canDieuChinhKyThanhToan: canDieuChinh } : {}) });
     });
     return this.view(scoped, me, await changeOr404(scoped, id));
   }
 
-  /** Trả lại về nháp, bắt buộc lý do. Người trả lại phải giữ vai trò của cấp đang chờ. */
+  /** Trả lại về nháp, bắt buộc lý do. Người trả lại phải duyệt được cấp đang chờ (bộ luồng duyệt chung kiểm). */
   @Post('thay-doi/:id/tra-lai')
   async sendBack(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const row = await changeOr404(scoped, id);
     requirePermission(me, 'THAY_DOI_DUYET', row.projectId);
     if (row.status !== 'CHO_DUYET') throw new ConflictException('Thay đổi không ở trạng thái chờ duyệt.');
-    const { lyDo } = parseInput(ReasonInput, body);
-    const { step } = this.currentStep(row, me);
+    const { lyDo, thayCho } = parseInput(SendBackInput, body);
+    const level = await this.waitingLevel(row.id);
     await scoped.$transaction(async (tx) => {
-      await tx.contractChangeApproval.create({ data: { projectId: row.projectId, changeId: row.id, round: row.approvalRound, level: step.cap, requiredRole: step.vaiTro, decision: 'TRA_LAI', userId: me.userId, note: lyDo } });
-      await this.transition(tx, me, row, 'TRA_LAI', { status: 'NHAP' }, { cap: step.cap, ghiChu: lyDo });
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'THAY_DOI_HOP_DONG', row.id, { decision: 'TRA_LAI', comment: lyDo, onBehalfOfId: thayCho ?? null, legacy: changeLegacy(row) });
+      await this.transition(tx, me, row, 'TRA_LAI', { status: 'NHAP' }, { cap: level?.cap ?? null, ghiChu: lyDo, phienDuyet: result.requestId });
     });
     return this.view(scoped, me, await changeOr404(scoped, id));
   }
@@ -404,7 +415,10 @@ export class ChangesController {
     else requirePermission(me, 'THAY_DOI_LAP', row.projectId);
     if (!CANCELLABLE.includes(row.status)) throw new ConflictException('Thay đổi đã có quyết định hoặc đã hủy thì không hủy được. Bên giao thầu đổi ý thì lập thay đổi mới.');
     const { lyDo } = parseInput(ReasonInput, body);
-    await scoped.$transaction((tx) => this.transition(tx, me, row, 'HUY', { status: 'HUY', cancelReason: lyDo, cancelledById: me.userId, cancelledAt: new Date() }, { ghiChu: lyDo }));
+    await scoped.$transaction(async (tx) => {
+      await this.transition(tx, me, row, 'HUY', { status: 'HUY', cancelReason: lyDo, cancelledById: me.userId, cancelledAt: new Date() }, { ghiChu: lyDo });
+      await cancelDocumentApproval(tx, me, 'THAY_DOI_HOP_DONG', row.id, lyDo); // M14-2c: hủy phiên duyệt đang dở (nếu có)
+    });
     return this.view(scoped, me, await changeOr404(scoped, id));
   }
 
@@ -714,13 +728,11 @@ export class ChangesController {
     return warnings;
   }
 
-  /** Cấp đang chờ của lần trình hiện tại và các bước đã duyệt; người gọi phải giữ vai trò của cấp đó. */
-  private currentStep(row: ChangeRow, me: UserContext) {
-    const approved = row.approvals.filter((a) => a.round === row.approvalRound && a.decision === 'DUYET');
-    const step = nextApprovalStep(planOf(row), approved.map((a) => a.level));
-    if (!step) throw new ConflictException('Thay đổi đã đủ các cấp duyệt.');
-    if (!me.roles.some((s) => s.role === step.vaiTro && (s.projectId === null || s.projectId === row.projectId))) throw new ForbiddenException(`Cấp duyệt ${step.cap} cần vai trò ${step.vaiTro}.`);
-    return { step, approved };
+  /** M14-2c: cấp đang chờ của phiên duyệt đang mở (để ghi nhật ký); null khi chưa có phiên (thay đổi trình trước khi nối bộ chung). */
+  private async waitingLevel(changeId: string): Promise<{ cap: number; vaiTro: string } | null> {
+    const active = await this.prisma.approvalRequest.findFirst({ where: { docType: 'THAY_DOI_HOP_DONG', docId: changeId, status: 'DANG_DUYET' }, select: { levels: true, currentLevel: true } });
+    const level = active ? (active.levels as unknown as LevelSpec[]).find((l) => l.cap === active.currentLevel) : undefined;
+    return level ? { cap: level.cap, vaiTro: level.vaiTro.join(', ') } : null;
   }
 
   /** Đổi trạng thái chỉ khi chưa bị người khác đổi trước (hai người bấm cùng lúc), kèm nhật ký. */
@@ -728,11 +740,6 @@ export class ChangesController {
     const changed = await tx.contractChange.updateMany({ where: { id: row.id, status: row.status }, data });
     if (changed.count !== 1) throw new ConflictException('Thay đổi vừa được người khác xử lý. Hãy tải lại.');
     await writeAudit(tx, { entityType: 'ContractChange', entityId: row.id, action, projectId: row.projectId, userId: me.userId, before: { trangThai: row.status }, after: { trangThai: data.status, ...extra } });
-  }
-
-  /** Giá hợp đồng hiện hành (phiên bản hiệu lực tại hôm nay; chưa có thì giá ban đầu) — nền của ngưỡng tỷ lệ (docs/47 mục 4.2). */
-  private async contractValue(scoped: ScopedPrisma, contract: ContractRow): Promise<bigint> {
-    return (await effectiveVersionAt(scoped, contract.id, today()))?.value ?? contract.value;
   }
 
   /** Dòng BOQ của phiên bản hợp đồng hiện hành, theo khóa dòng. */
@@ -963,10 +970,13 @@ export class ChangesController {
   private async view(scoped: ScopedPrisma, me: UserContext, row: ChangeRow) {
     const contract = await getContractOr404(scoped, row.contractId);
     const see = canSeeContractPriceTotals(outputContextFor(me), contract);
-    const names = await userNames(this.prisma, [row.createdById, row.submittedById, row.sentById, row.decidedById, row.cancelledById, ...row.approvals.map((a) => a.userId)]);
+    // M14-2c: các cấp và lịch sử duyệt đọc từ bộ luồng duyệt chung (mỗi lần trình một phiên duyệt).
+    const requests = await this.prisma.approvalRequest.findMany({ where: { docType: 'THAY_DOI_HOP_DONG', docId: row.id }, include: { steps: { orderBy: { decidedAt: 'asc' } } }, orderBy: { round: 'asc' } });
+    const steps = requests.flatMap((r) => r.steps.map((st) => ({ ...st, round: r.round, levels: r.levels as unknown as LevelSpec[] })));
+    const names = await userNames(this.prisma, [row.createdById, row.submittedById, row.sentById, row.decidedById, row.cancelledById, ...steps.flatMap((a) => [a.userId, a.onBehalfOfId])]);
     const parts = new Map((await scoped.contractPart.findMany({ where: { contractId: contract.id } })).map((p) => [p.id, p]));
-    const plan = planOf(row);
-    const current = row.approvals.filter((a) => a.round === row.approvalRound);
+    const currentRequest = row.approvalRound > 0 ? requests.find((r) => r.round === row.approvalRound) : undefined;
+    const roleOf = (levels: LevelSpec[], cap: number) => levels.find((l) => l.cap === cap)?.vaiTro.join(', ') ?? '';
     const checks = await scoped.legalCheckResult.findMany({ where: { entityType: 'ContractChange', entityId: row.id }, orderBy: { checkedAt: 'desc' }, take: 50 });
     const latest = checks.filter((c) => c.checkedAt.getTime() === checks[0]?.checkedAt.getTime() || checks[0].checkedAt.getTime() - c.checkedAt.getTime() < 5000);
     const attachments = await scoped.attachment.count({ where: { entityType: 'ContractChange', entityId: row.id } });
@@ -983,11 +993,8 @@ export class ChangesController {
     return {
       ...headerView(row, contract, see),
       nguoiLap: name(names, row.createdById), nguoiTrinh: name(names, row.submittedById), nguoiGui: name(names, row.sentById), nguoiGhiQuyetDinh: name(names, row.decidedById),
-      capDuyet: plan.map((step) => {
-        const done = current.find((a) => a.level === step.cap && a.decision === 'DUYET');
-        return { cap: step.cap, vaiTro: step.vaiTro, daDuyet: !!done, nguoi: done ? name(names, done.userId) : null, luc: done?.at ?? null, yKien: done?.note ?? null };
-      }),
-      lichSuDuyet: row.approvals.map((a) => ({ lanTrinh: a.round, cap: a.level, vaiTro: a.requiredRole, quyetDinh: a.decision, nguoi: name(names, a.userId), luc: a.at, yKien: a.note })),
+      capDuyet: currentRequest ? approvalLevelsView(currentRequest, names) : [],
+      lichSuDuyet: steps.map((a) => ({ lanTrinh: a.round, cap: a.level, vaiTro: roleOf(a.levels, a.level), quyetDinh: a.decision, nguoi: name(names, a.userId), luc: a.decidedAt, yKien: a.comment, ...(a.onBehalfOfId ? { thayCho: name(names, a.onBehalfOfId) } : {}) })),
       canCu: await Promise.all(row.sources.map(async (s) => ({ loai: s.kind, banGhiId: s.sourceId, nhan: (await sourceLabel(scoped, row.projectId, s.kind, s.sourceId)) ?? '(không còn thấy bản ghi nguồn)' }))),
       // Dòng mang `unitPrice`, `isSubcontract`, `projectId`, `contractId` để lớp che trường dùng chung tự che đơn giá giao thầu.
       dong: row.lines.map((l) => ({
@@ -1016,8 +1023,27 @@ export class ChangesController {
 
 const name = (names: Map<string, string>, id: string | null) => (id ? (names.get(id) ?? null) : null);
 
-function planOf(row: { approvalPlan: unknown }): ApprovalStep[] {
-  return Array.isArray(row.approvalPlan) ? (row.approvalPlan as ApprovalStep[]) : [];
+/** M14-2c: thông tin thay đổi đưa cho bộ luồng duyệt chung. */
+function changeDocInfo(row: { projectId: string; contractId: string; proposedAmount: bigint; proposedDays: number; createdById: string | null; number: string }, thresholdAmount: bigint, days: number): DocInfo {
+  return { projectId: row.projectId, contractId: row.contractId, amount: thresholdAmount, days, creatorId: row.createdById, title: `Thay đổi ${row.number}` };
+}
+
+/** Thay đổi đang chờ duyệt mà chưa có phiên duyệt (không còn sau migration chép bước cũ, giữ để an toàn): dựng phiên với người trình gốc. */
+function changeLegacy(row: ChangeRow) {
+  return { info: changeDocInfo(row, row.proposedAmount, row.proposedDays), submittedById: row.submittedById, submittedAt: row.submittedAt };
+}
+
+type RequestWithSteps = { status: string; currentLevel: number | null; levels: unknown; steps: { level: number; decision: string; userId: string; decidedAt: Date; comment: string | null }[] };
+
+/** Khung các cấp của lần trình hiện tại: cấp, vai trò, đã duyệt chưa, ai duyệt, lúc nào, ý kiến. */
+function approvalLevelsView(r: RequestWithSteps, names: Map<string, string>) {
+  return (r.levels as LevelSpec[]).map((l) => {
+    const done = r.steps.filter((st) => st.level === l.cap && st.decision === 'DUYET').at(-1);
+    // Cấp TAT_CA (bảng hạn mức do 368 lập): xong khi phiên đã qua cấp đó, không phải khi có một người duyệt.
+    const passed = r.status === 'DA_DUYET' || (r.currentLevel !== null && l.cap < r.currentLevel);
+    const daDuyet = l.cach === 'TAT_CA' ? passed : !!done;
+    return { cap: l.cap, vaiTro: l.vaiTro.join(', '), daDuyet, nguoi: done ? name(names, done.userId) : null, luc: done?.decidedAt ?? null, yKien: done?.comment ?? null };
+  });
 }
 
 function currentMap(boq: Map<string, { quantity: { toFixed(digits: number): string }; unitPrice: bigint }>): Map<string, CurrentBoqLine> {

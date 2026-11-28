@@ -60,9 +60,9 @@ export function policySpecOf(p: PolicyRow): PolicySpec {
 export const POLICY_INCLUDE = { tiers: { include: { levels: true } } } as const;
 
 /** Bảng hạn mức áp cho loại chứng từ tại ngày `at` (bảng HIEU_LUC hoặc bảng mặc định). */
-export async function policyAt(prisma: Db, docType: DocType, at: Date): Promise<PolicySpec> {
+export async function policyAt(prisma: Db, docType: DocType, at: Date, values?: DocValues): Promise<PolicySpec> {
   const rows = (await prisma.approvalPolicy.findMany({ where: { docType, status: 'HIEU_LUC' }, include: POLICY_INCLUDE })) as PolicyRow[];
-  return selectPolicy(rows.map(policySpecOf), at) ?? (await defaultPolicyFor(prisma, docType));
+  return selectPolicy(rows.map(policySpecOf), at) ?? (await defaultPolicyFor(prisma, docType, values));
 }
 
 /** Vai trò người dùng nội bộ đang hoạt động (nguồn của "ai duyệt được"). */
@@ -141,7 +141,7 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
   }
   const at = today();
   const values = await docValuesFor(scoped, info, at);
-  const policy = await policyAt(prisma, input.docType, at);
+  const policy = await policyAt(prisma, input.docType, at, values);
   const tier = selectTier(policy.bac, values);
   if (!tier) throw new ConflictException('Bảng hạn mức không có bậc nào áp được cho chứng từ này (bậc cuối phải là "mọi trường hợp còn lại").');
   const levels = [...tier.cap].sort((a, b) => a.cap - b.cap);
