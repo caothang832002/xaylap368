@@ -206,6 +206,14 @@ class CompanyContext {
     return this.userIds;
   }
 
+  /**
+   * Tên nghề dùng khi nạp. Bài kiểm thử (có hậu tố) thêm hậu tố vào tên nghề: đơn giá công tra theo nghề × bậc là dữ liệu
+   * dùng chung toàn công ty, nên đơn giá của bộ giả lập không được lẫn vào đơn giá các bài kiểm thử khác chạy song song.
+   */
+  private trade(code: string): string {
+    return this.sfx ? `${tradeName(code)} ${this.sfx}` : tradeName(code);
+  }
+
   private username(u: Json): string {
     return `${u.tenDangNhap}${this.sfx}`;
   }
@@ -290,7 +298,9 @@ class CompanyContext {
     const { macDinh: _macDinh, ...current } = config;
     void _macDinh;
     const trades = new Set<string>([...this.data.congNhan.map((w: Json) => w.nghe), ...this.data.donGiaCong.map((r: Json) => r.nghe)]);
-    const missing = [...trades].map(tradeName).filter((n) => !current.danhMucNghe.includes(n));
+    const missing = [...trades]
+      .map((c) => this.trade(c))
+      .filter((n) => !current.danhMucNghe.includes(n));
     if (missing.length) await this.call(this.admin, 'PUT', '/cau-hinh-cham-cong', { ...current, danhMucNghe: [...current.danhMucNghe, ...missing] });
 
     const users = await this.userMap();
@@ -316,15 +326,15 @@ class CompanyContext {
     for (const w of this.data.congNhan) {
       const code = `${w.ma}${this.sfx}`;
       if (workers.has(code)) continue;
-      await this.call(this.admin, 'POST', '/cong-nhan', { ma: code, hoTen: w.hoTen, toDoiId: crews.get(`${w.to}${this.sfx}`) ?? null, nghe: tradeName(w.nghe), bac: w.bac ?? null, loai: w.loai });
+      await this.call(this.admin, 'POST', '/cong-nhan', { ma: code, hoTen: w.hoTen, toDoiId: crews.get(`${w.to}${this.sfx}`) ?? null, nghe: this.trade(w.nghe), bac: w.bac ?? null, loai: w.loai });
     }
     const rateRows = (await this.call(this.admin, 'GET', '/don-gia-cong')) as { nghe: string | null; bac: number | null; tuNgay: string; soTien: string }[];
     const rateKey = (nghe: string, bac: number | null, tuNgay: string, soTien: string) => `${nghe}|${bac ?? ''}|${tuNgay}|${soTien}`;
     const rates = new Set(rateRows.map((r) => rateKey(r.nghe ?? '', r.bac, r.tuNgay, String(r.soTien))));
     for (const r of this.data.donGiaCong) {
-      const key = rateKey(tradeName(r.nghe), r.bac ?? null, r.tuNgay, r.donGia);
+      const key = rateKey(this.trade(r.nghe), r.bac ?? null, r.tuNgay, r.donGia);
       if (rates.has(key)) continue;
-      await this.call(this.admin, 'POST', '/don-gia-cong', { nghe: tradeName(r.nghe), bac: r.bac ?? null, tuNgay: r.tuNgay, soTien: r.donGia, ghiChu: 'Đơn giá công nội bộ giả lập' });
+      await this.call(this.admin, 'POST', '/don-gia-cong', { nghe: this.trade(r.nghe), bac: r.bac ?? null, tuNgay: r.tuNgay, soTien: r.donGia, ghiChu: 'Đơn giá công nội bộ giả lập' });
       rates.add(key);
     }
   }
