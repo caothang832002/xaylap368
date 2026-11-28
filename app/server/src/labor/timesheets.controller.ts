@@ -21,7 +21,8 @@ import { equipmentEligibility } from '../deadlines/deadlines-calc.js';
 import { dispatchWarnings } from '../machines/dispatch-service.js';
 import { meterMismatch, operatorCertificateProblem, parseMeter } from '../machines/machine-calc.js';
 import { machineConfig } from '../machines/machines.controller.js';
-import { laborConfig } from './labor.controller.js';
+import { laborConfig, shiftConfig } from './labor.controller.js';
+import { resolveShift, shiftCodeOf, shiftEndMinutes, shiftLabel, shiftWhere, type ShiftConfig } from './shift-config.js';
 import { syncMaintenanceOrders } from '../machines/machine-service.js';
 import { syncTimesheetCost } from '../cost/cost-posting.js';
 import { hasAnyLimit, overtimeBreaches, overtimeLimitsOf, PL52_NO_THRESHOLD, PL52_RULE_CODE, sheetProblems, workdays } from './timesheet-calc.js';
@@ -68,7 +69,8 @@ const Content = {
   may: z.array(MachineLine).max(100).optional(),
 };
 const zSyncKey = z.string().min(8).max(100);
-const CreateInput = z.object({ khoaDongBo: zSyncKey, ngay: zDate, ca: z.enum(['CA_NGAY', 'CA_DEM']), toDoiId: zUuid, ...Content });
+// GL-2: `ca` là mã ca của danh mục cấu hình `caLamViec` (CA_1, CA_2, CA_3…) hoặc giá trị cũ CA_NGAY / CA_DEM.
+const CreateInput = z.object({ khoaDongBo: zSyncKey, ngay: zDate, ca: z.string().trim().min(1, 'Cần chọn ca.').max(20), toDoiId: zUuid, ...Content });
 const UpdateInput = z.object(Content);
 const CorrectionInput = z.object({ khoaDongBo: zSyncKey, lyDo: z.string().trim().min(1, 'Phải ghi lý do đính chính.').max(1000), ...Content });
 const RejectInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do từ chối.').max(1000) });
@@ -121,9 +123,9 @@ export class TimesheetsController {
       orderBy: [{ date: 'desc' }, { shift: 'asc' }, { createdAt: 'asc' }],
       take: 2000,
     });
-    const [crews, users] = await Promise.all([this.crewNames(rows.map((r) => r.crewId)), this.userNames(rows.map((r) => r.authorId))]);
+    const [crews, users, shifts] = await Promise.all([this.crewNames(rows.map((r) => r.crewId)), this.userNames(rows.map((r) => r.authorId)), shiftConfig(this.prisma)]);
     return rows.map((r) => ({
-      id: r.id, ngay: iso(r.date), ca: r.shift, toDoiId: r.crewId, tenToDoi: crews.get(r.crewId) ?? null, trangThai: r.status, nguoiLapId: r.authorId, nguoiLap: users.get(r.authorId) ?? null,
+      id: r.id, ngay: iso(r.date), ca: r.shift, maCa: shiftCodeOf(shifts, r), tenCa: shiftLabel(shifts, r), toDoiId: r.crewId, tenToDoi: crews.get(r.crewId) ?? null, trangThai: r.status, nguoiLapId: r.authorId, nguoiLap: users.get(r.authorId) ?? null,
       soCongNhan: r._count.workers, tongPhutThuong: r.workers.reduce((s, w) => s + w.regularMinutes, 0), tongPhutLamThem: r.workers.reduce((s, w) => s + w.overtimeMinutes, 0),
       laDinhChinh: r.correctsTimesheetId !== null, conHieuLuc: r.supersededAt === null, guiLuc: r.submittedAt, duyetLuc: r.approvedAt,
     }));
@@ -147,7 +149,9 @@ export class TimesheetsController {
     if (resent) return resent;
     if (input.ngay > todayVietnam()) throw new BadRequestException('Không lập thẻ chấm công cho ngày chưa đến.');
     await this.assertCrewAllowed(me, projectId, input.toDoiId);
-    const existing = await this.effectiveSheet(scoped, projectId, input.ngay, input.ca, input.toDoiId);
+    const shifts = await shiftConfig(this.prisma);
+    const ca = resolveShift(shifts, input.ca);
+    const existing = await this.effectiveSheet(scoped, projectId, input.ngay, ca.shiftCode, input.toDoiId, shifts);
     if (existing) {
       const again = await this.findBySyncKey(scoped, me, projectId, input.khoaDongBo);
       if (again) return again;
@@ -157,7 +161,7 @@ export class TimesheetsController {
     try {
       const created = await scoped.$transaction(async (tx) => {
         const row = await tx.timesheet.create({
-          data: { projectId, date: input.ngay, shift: input.ca, crewId: input.toDoiId, authorId: me.userId, syncKey: input.khoaDongBo, ...this.headerData(input), ...children },
+          data: { projectId, date: input.ngay, shift: ca.shift, shiftCode: ca.shiftCode, crewId: input.toDoiId, authorId: me.userId, syncKey: input.khoaDongBo, ...this.headerData(input), ...children },
           include: DETAIL,
         });
         await writeAudit(tx, { entityType: 'Timesheet', entityId: row.id, action: 'TAO', projectId, userId: me.userId, after: row });
@@ -283,7 +287,7 @@ export class TimesheetsController {
     const created = await scoped.$transaction(async (tx) => {
       const row = await tx.timesheet.create({
         data: {
-          projectId: original.projectId, date: original.date, shift: original.shift, crewId: original.crewId, authorId: me.userId, syncKey: input.khoaDongBo,
+          projectId: original.projectId, date: original.date, shift: original.shift, shiftCode: shiftCodeOf(await shiftConfig(this.prisma), original), crewId: original.crewId, authorId: me.userId, syncKey: input.khoaDongBo,
           correctsTimesheetId: id, correctionReason: input.lyDo, status: 'CHO_DUYET', submittedAt: new Date(), round: 1, ...this.headerData(input), ...children,
         },
         include: DETAIL,
@@ -340,8 +344,8 @@ export class TimesheetsController {
   }
 
   /** Thẻ đang hiệu lực của khóa dự án – ngày – ca – tổ: thẻ gốc (không phải bản đính chính) chưa bị thay. */
-  private effectiveSheet(scoped: ScopedPrisma, projectId: string, date: Date, shift: 'CA_NGAY' | 'CA_DEM', crewId: string) {
-    return scoped.timesheet.findFirst({ where: { projectId, date, shift, crewId, correctsTimesheetId: null }, select: { id: true } });
+  private effectiveSheet(scoped: ScopedPrisma, projectId: string, date: Date, shiftCode: string, crewId: string, shifts: ShiftConfig) {
+    return scoped.timesheet.findFirst({ where: { projectId, date, ...shiftWhere(shifts, shiftCode), crewId, correctsTimesheetId: null }, select: { id: true } });
   }
 
   private async findBySyncKey(scoped: ScopedPrisma, me: UserContext, projectId: string, syncKey: string) {
@@ -444,10 +448,11 @@ export class TimesheetsController {
     const busy = sheet.workers.filter((w) => w.regularMinutes + w.overtimeMinutes > 0).map((w) => w.workerId);
     if (busy.length) {
       const exclude = [sheet.id, sheet.correctsTimesheetId].filter((x): x is string => Boolean(x));
+      const shifts = await shiftConfig(this.prisma);
       const clashes = await this.prisma.timesheetWorker.findMany({
         where: {
           workerId: { in: busy }, OR: [{ regularMinutes: { gt: 0 } }, { overtimeMinutes: { gt: 0 } }],
-          timesheet: { date: sheet.date, shift: sheet.shift, id: { notIn: exclude }, supersededAt: null, status: { in: ['CHO_DUYET', 'DA_DUYET'] } },
+          timesheet: { date: sheet.date, ...shiftWhere(shifts, shiftCodeOf(shifts, sheet)), id: { notIn: exclude }, supersededAt: null, status: { in: ['CHO_DUYET', 'DA_DUYET'] } },
         },
         select: { workerId: true },
       });
@@ -488,7 +493,9 @@ export class TimesheetsController {
         const end = l.meterEnd ? parseMeter(l.meterEnd.toFixed(4)) : null;
         if (end !== null && (!ends.has(l.machineId) || end > ends.get(l.machineId)!)) ends.set(l.machineId, end);
       }
-      const readAt = new Date(sheet.date.getTime() + (sheet.shift === 'CA_DEM' ? 30 : 17) * 3600 * 1000 - 7 * 3600 * 1000);
+      // Số đồng hồ ghi vào lúc kết thúc ca (giờ Việt Nam) theo danh mục ca (GL-2); ca qua nửa đêm thì sang ngày hôm sau.
+      const shifts = await shiftConfig(this.prisma);
+      const readAt = new Date(sheet.date.getTime() + shiftEndMinutes(shifts, shiftCodeOf(shifts, sheet)) * 60 * 1000 - 7 * 3600 * 1000);
       for (const [machineId, value] of ends) {
         await tx.machineMeterReading.create({ data: { machineId, readAt, value: formatQuantity(value), source: 'THE_CHAM_CONG', sourceId: sheet.id, userId: me.userId } });
       }
@@ -631,6 +638,7 @@ export class TimesheetsController {
     const config = await laborConfig(this.prisma);
     const perDay = sheet.minutesPerWorkday ?? config.phutMotCong;
     const ids = [...sheet.workers.map((w) => w.workerId), ...sheet.laborLines.map((l) => l.workerId)];
+    const shiftCfg = await shiftConfig(this.prisma);
     const [workers, crews, users, corrections, legal, overtime, warnings] = await Promise.all([
       ids.length ? this.prisma.worker.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, code: true, fullName: true, trade: true } }) : [],
       this.crewNames([sheet.crewId]),
@@ -643,7 +651,7 @@ export class TimesheetsController {
     const workerOf = new Map(workers.map((w) => [w.id, w]));
     const editable = sheet.authorId === me.userId && (sheet.status === 'NHAP' || sheet.status === 'TU_CHOI');
     return {
-      id: sheet.id, duAnId: sheet.projectId, ngay: iso(sheet.date), ca: sheet.shift, toDoiId: sheet.crewId, tenToDoi: crews.get(sheet.crewId) ?? null, trangThai: sheet.status, lanGui: sheet.round,
+      id: sheet.id, duAnId: sheet.projectId, ngay: iso(sheet.date), ca: sheet.shift, maCa: shiftCodeOf(shiftCfg, sheet), tenCa: shiftLabel(shiftCfg, sheet), toDoiId: sheet.crewId, tenToDoi: crews.get(sheet.crewId) ?? null, trangThai: sheet.status, lanGui: sheet.round,
       nguoiLapId: sheet.authorId, nguoiLap: users.get(sheet.authorId) ?? null, guiLuc: sheet.submittedAt,
       nguoiDuyet: sheet.approvedById ? (users.get(sheet.approvedById) ?? null) : null, duyetLuc: sheet.approvedAt,
       nguoiTuChoi: sheet.rejectedById ? (users.get(sheet.rejectedById) ?? null) : null, lyDoTuChoi: sheet.rejectReason,
