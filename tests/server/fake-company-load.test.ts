@@ -24,8 +24,10 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units[25]).toBe('van-hanh:kho-tong');
     expect(operatingProjects(data)).toHaveLength(12);
     expect(operatingProjects(data).every((p: Json) => ['DANG_THI_CONG', 'TAM_DUNG'].includes(p.giaiDoan))).toBe(true);
-    expect(units.slice(26)).toEqual(operatingProjects(data).map((p: Json) => `van-hanh:${p.ma}`));
-    expect(units).toHaveLength(38);
+    expect(units.slice(26, 38)).toEqual(operatingProjects(data).map((p: Json) => `van-hanh:${p.ma}`));
+    // GL-4b: tiến độ – dự toán của 11 dự án đang thi công, nối sau (không đổi thứ tự các phần cũ).
+    expect(units.slice(38)).toEqual(data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `tien-do:${p.ma}`));
+    expect(units).toHaveLength(49);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -190,6 +192,34 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     }
   });
 
+  it('GL-4b: tiến độ có baseline đã duyệt — % kế hoạch, % thực tế (từ nhật ký đã xác nhận) khớp kịch bản; mốc nguy cơ trễ; dự toán nội bộ đã duyệt, một khoản mục vượt', async () => {
+    const db = t.prisma;
+    for (const p of data.duAn.filter((x: Json) => x.giaiDoan === 'DANG_THI_CONG')) {
+      const project = await db.project.findUniqueOrThrow({ where: { code: `${p.ma}${suffix}` } });
+      const schedule = await db.schedule.findFirstOrThrow({ where: { projectId: project.id } });
+      expect(schedule.status).toBe('DANG_DUNG');
+      const baselines = await db.scheduleBaseline.findMany({ where: { scheduleId: schedule.id } });
+      expect(baselines).toHaveLength(1);
+      const director = data.nguoiDung.find((u: Json) => u.vaiTro === 'GIAM_DOC_DU_AN' && u.duAn.includes(p.ma));
+      const token = await client.login(`${director.tenDangNhap}${suffix}`, password);
+      const view = await client.call('GET', `/tien-do/${schedule.id}/tinh-hinh`, {}, token);
+      const hasDiary = data.nguoiDung.some((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(p.ma));
+      expect(Math.abs(view.tongHop.tyLeKeHoachPhanVan - p.kichBan.tienDoKeHoachPhanTram * 100)).toBeLessThanOrEqual(300);
+      if (hasDiary) expect(Math.abs(view.tongHop.tyLeThucTePhanVan - p.kichBan.tienDoThucTePhanTram * 100)).toBeLessThanOrEqual(500);
+      else expect(view.tongHop.tyLeThucTePhanVan).toBe(0); // chưa có nhật ký (việc GL-4e)
+      expect(view.tongHop.soMocNguyCoTre > 0).toBe(p.tinhHuong.includes('NGUY_CO_TRE_MOC'));
+
+      const budget = await db.costBudget.findFirstOrThrow({ where: { projectId: project.id }, include: { lines: true } });
+      expect(budget.status).toBe('DA_DUYET');
+      const entries = await db.costEntry.findMany({ where: { projectId: project.id } });
+      if (p.kichBan.vuotChiPhiKhoanMuc) {
+        expect(entries).toHaveLength(1);
+        const line = budget.lines.find((l) => l.costCodeId === entries[0].costCodeId && l.wbsNodeId === entries[0].wbsNodeId)!;
+        expect(entries[0].amount > line.amount).toBe(true);
+      } else expect(entries).toHaveLength(0);
+    }
+  });
+
   it('GL-3: chạy lại không nhân đôi — đã nạp đủ thì bỏ qua ngay; mất dấu tiến độ thì danh mục bỏ qua mã đã có, dự án đã có ghi "dở dang" và không nạp lại', async () => {
     // Chỉ đếm dữ liệu của lần nạp này (các tệp kiểm thử khác chạy song song trên cùng cơ sở dữ liệu).
     const mine = { endsWith: suffix };
@@ -218,7 +248,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     for (let i = 0; i < 30 && !last.xong; i++) last = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 0 }, lost);
     expect(last.xong).toBe(true);
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong']);
-    expect(lost.value!.dangDo).toEqual(companyUnits(data).filter((u) => u.startsWith('du-an:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong')));
+    expect(lost.value!.dangDo).toEqual(companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong')));
     expect(await count()).toEqual(before);
   }, 300_000);
 });

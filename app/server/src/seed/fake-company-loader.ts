@@ -83,6 +83,8 @@ export function companyUnits(data: Json): string[] {
     'khung:doi-tac', 'khung:nguoi-dung', 'khung:vat-tu', 'khung:nhan-cong', 'khung:may', ...data.duAn.map((p: Json) => `du-an:${p.ma}`),
     // GL-4: phần vận hành — kho tổng, rồi mỗi dự án có kho công trình (đang thi công hoặc tạm dừng).
     'van-hanh:kho-tong', ...operatingProjects(data).map((p: Json) => `van-hanh:${p.ma}`),
+    // GL-4b: tiến độ có baseline và dự toán nội bộ cho dự án đang thi công. Phần mới luôn NỐI SAU để máy đã nạp dở vẫn nạp tiếp.
+    ...data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `tien-do:${p.ma}`),
   ];
 }
 
@@ -105,8 +107,9 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
   for (const unit of units) {
     if (progress.daNap.includes(unit) || progress.dangDo.includes(unit)) continue;
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
-    // Phần vận hành của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
-    if (unit.startsWith('van-hanh:') && progress.dangDo.includes(`du-an:${unit.slice('van-hanh:'.length)}`)) {
+    // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
+    const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -173,6 +176,7 @@ class CompanyContext {
     else if (unit.startsWith('du-an:')) return this.project(unit.slice('du-an:'.length));
     else if (unit === 'van-hanh:kho-tong') return this.companyStore();
     else if (unit.startsWith('van-hanh:')) return this.operations(unit.slice('van-hanh:'.length));
+    else if (unit.startsWith('tien-do:')) return this.scheduleAndBudget(unit.slice('tien-do:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -780,6 +784,135 @@ class CompanyContext {
       if (slot.date < pendingFrom) await this.call(manager, 'POST', `/nhat-ky/${diary.id}/xac-nhan`, { yKien: 'Đồng ý (giả lập)' });
     }
   }
+
+  // ================================================================ GL-4b: tiến độ có baseline, dự toán nội bộ
+
+  /**
+   * Tiến độ và dự toán nội bộ của một dự án đang thi công (GL-4b, docs/48):
+   * - Bản tiến độ gắn hợp đồng nhận thầu, mỗi công việc là một hạng mục có dòng BOQ thuộc phần việc của 368 (gắn hạng mục, gắn
+   *   toàn bộ dòng BOQ của hạng mục nên % thực tế lấy từ nhật ký đã xác nhận). Thời lượng công việc tỷ lệ với giá trị, và mọi công
+   *   việc đã qua cùng một phần thời lượng = `tienDoKeHoachPhanTram` — nên % kế hoạch của dự án (bình quân theo thời lượng) bằng
+   *   tỷ lệ kế hoạch của kịch bản, % thực tế xấp xỉ giá trị nhật ký đã làm (tỷ lệ thực tế của kịch bản). Cách dựng do phần mềm
+   *   chọn cho dữ liệu giả, không phải tiến độ thật.
+   * - Dự án có tình huống "nguy cơ trễ mốc": thêm mốc hợp đồng sắp đến và mốc tiến độ gắn mốc đó nhưng kế hoạch muộn hơn.
+   * - Baseline 0 chỉ huy trưởng chụp, giám đốc dự án duyệt và đặt bản đang dùng (người chụp không tự duyệt).
+   * - Dự toán nội bộ (phòng hợp đồng lập, trình; giám đốc dự án duyệt): theo hạng mục cấp 1 và khoản mục vật liệu, nhân công,
+   *   máy, chi phí chung; thầu phụ một dòng bằng tổng giá trị giao thầu. Dự án có `vuotChiPhiKhoanMuc` thêm một bút toán ghi tay
+   *   của kế toán vượt dự toán đúng khoản mục đó ở hạng mục đầu tiên.
+   * Dấu hiệu đã làm: dự án đã có bản tiến độ nào thì coi là dở dang, không làm lại.
+   */
+  private async scheduleAndBudget(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const projectId = project.id;
+    const siteManager = await this.token(this.username(this.actor('CHI_HUY_TRUONG', code)));
+    if (((await this.call(siteManager, 'GET', `/du-an/${projectId}/tien-do`)) as unknown[]).length > 0) return 'DANG_DO';
+    const director = await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code)));
+    const editor = await this.token(this.username(this.actor('PHONG_HOP_DONG', code)));
+    const accountant = await this.token(this.username(this.actor('KE_TOAN', code)));
+    const contracts = (await this.call(editor, 'GET', `/du-an/${projectId}/hop-dong`)) as { id: string; direction: string; value: string }[];
+    const main = contracts.find((c) => c.direction === 'NHAN_THAU')!;
+    const subTotal = contracts.filter((c) => c.direction === 'GIAO_THAU').reduce((sum, c) => sum + BigInt(c.value), 0n);
+    const boq = (await this.call(editor, 'GET', `/hop-dong/${main.id}/boq`)) as { dong: { lineKey: string; wbsNodeId: string | null; amount: string; part: { code: string } }[] };
+    const h = p.hopDongNhanThau;
+    const selfParts = new Set<string>((h.lienDanh ?? []).filter((m: Json) => m.doiTac === 'xl368').map((m: Json) => m.phamVi));
+    const lines = boq.dong.filter((l) => l.wbsNodeId && (selfParts.size === 0 || selfParts.has(l.part.code)));
+    const tree = (await this.call(siteManager, 'GET', `/du-an/${projectId}/hang-muc`)) as WbsTreeNode[];
+    const nodes = new Map<string, { code: string; name: string; root: string }>();
+    const walk = (list: WbsTreeNode[], root: string | null) => {
+      for (const n of list) {
+        nodes.set(n.id, { code: n.code, name: n.name, root: root ?? n.id });
+        walk(n.children ?? [], root ?? n.id);
+      }
+    };
+    walk(tree, null);
+
+    // 1. Công việc: mỗi hạng mục có dòng BOQ một công việc; thời lượng ∝ giá trị; đã qua đúng tỷ lệ kế hoạch.
+    const groups = new Map<string, { keys: string[]; value: bigint }>();
+    for (const l of lines) {
+      const g = groups.get(l.wbsNodeId!) ?? { keys: [], value: 0n };
+      g.keys.push(l.lineKey);
+      g.value += BigInt(l.amount);
+      groups.set(l.wbsNodeId!, g);
+    }
+    const total = [...groups.values()].reduce((sum, g) => sum + g.value, 0n);
+    const today = isoDay(this.opts.today);
+    const planned = p.kichBan.tienDoKeHoachPhanTram / 100;
+    const T = h.thoiHanNgay ?? 720;
+    const schedule = await this.call(siteManager, 'POST', `/du-an/${projectId}/tien-do`, { ten: `Tiến độ thi công ${p.ma} (giả lập)`, hopDongId: main.id });
+    let order = 0;
+    for (const [wbsId, g] of groups) {
+      // % kế hoạch tính cả ngày xem: lùi ngày bắt đầu thêm 1 để số ngày đã qua (gồm hôm nay) đúng tỷ lệ.
+      const duration = Math.max(60, Math.round((Number(g.value) / Number(total)) * T));
+      const start = addDays(today, 1 - Math.round(planned * duration));
+      const task = await this.call(siteManager, 'POST', `/tien-do/${schedule.id}/cong-viec`, {
+        ten: nodes.get(wbsId)?.name ?? 'Công việc',
+        ma: nodes.get(wbsId)?.code ?? null,
+        thuTu: order++,
+        batDau: start,
+        ketThuc: addDays(start, duration - 1),
+        hangMucId: wbsId,
+      });
+      await this.call(siteManager, 'PUT', `/cong-viec-tien-do/${task.id}/khoi-luong`, { dong: g.keys.map((k) => ({ dongBoqKey: k })) });
+    }
+    if ((p.tinhHuong ?? []).includes('NGUY_CO_TRE_MOC')) {
+      const due = addDays(today, 20);
+      const milestone = await this.call(editor, 'POST', `/hop-dong/${main.id}/moc`, { ma: 'GLC-MOC-01', ten: 'Hoàn thành kết cấu phần dưới (giả lập)', loai: 'TRUNG_GIAN', ngayGoc: due, thuTu: 10 });
+      await this.call(siteManager, 'POST', `/tien-do/${schedule.id}/cong-viec`, { ten: 'Mốc: hoàn thành kết cấu phần dưới (giả lập)', loai: 'MOC', thuTu: order++, batDau: addDays(due, 15), mocHopDongId: milestone.id });
+    }
+
+    // 2. Baseline 0 và bản đang dùng.
+    const baseline = await this.call(siteManager, 'POST', `/tien-do/${schedule.id}/baseline`, { ten: 'Baseline 0 (giả lập)' });
+    await this.call(director, 'POST', `/baseline-tien-do/${baseline.id}/duyet`);
+    await this.call(director, 'POST', `/tien-do/${schedule.id}/dat-dang-dung`);
+
+    // 3. Dự toán nội bộ.
+    const codes = (await this.call(editor, 'GET', '/khoan-muc-chi-phi')) as { id: string; ma: string }[];
+    const codeOf = (ma: string) => codes.find((c) => c.ma === ma)!.id;
+    const byRoot = new Map<string, bigint>();
+    for (const [wbsId, g] of groups) {
+      const root = nodes.get(wbsId)?.root ?? wbsId;
+      byRoot.set(root, (byRoot.get(root) ?? 0n) + g.value);
+    }
+    const ownWork = total > subTotal ? total - subTotal : total;
+    const SPLIT: [string, bigint, string][] = [
+      ['VL', 50n, 'Vật liệu (giả lập)'],
+      ['NC', 14n, 'Nhân công (giả lập)'],
+      ['MTC', 16n, 'Máy thi công (giả lập)'],
+      ['CPC', 6n, 'Chi phí chung công trường (giả lập)'],
+    ];
+    const rows: { hangMucId: string | null; khoanMucId: string; soTien: string; ghiChu: string }[] = [];
+    const firstRoot = [...byRoot.keys()][0];
+    let firstVl = 0n;
+    for (const [root, value] of byRoot) {
+      const base = (value * ownWork) / total;
+      for (const [ma, pct, note] of SPLIT) {
+        const amount = (base * pct) / 100n;
+        if (root === firstRoot && ma === 'VL') firstVl = amount;
+        if (amount > 0n) rows.push({ hangMucId: root, khoanMucId: codeOf(ma), soTien: amount.toString(), ghiChu: note });
+      }
+    }
+    if (subTotal > 0n) rows.push({ hangMucId: null, khoanMucId: codeOf('TP'), soTien: subTotal.toString(), ghiChu: 'Thầu phụ theo các hợp đồng giao thầu (giả lập)' });
+    const budget = await this.call(editor, 'POST', `/du-an/${projectId}/chi-phi/du-toan`, { ngayHieuLuc: h.ngayHieuLuc, ghiChu: 'Dự toán nội bộ giả lập' });
+    await this.call(editor, 'PUT', `/du-toan-chi-phi/${budget.id}/dong`, { dong: rows });
+    await this.call(editor, 'POST', `/du-toan-chi-phi/${budget.id}/trinh-duyet`);
+    await this.call(director, 'POST', `/du-toan-chi-phi/${budget.id}/duyet`);
+
+    // 4. Vượt chi phí ở một khoản mục (tình huống của kịch bản).
+    const over = p.kichBan.vuotChiPhiKhoanMuc ? COST_CODE_OF[p.kichBan.vuotChiPhiKhoanMuc] : null;
+    if (over === 'VL' && firstVl > 0n) {
+      await this.call(accountant, 'POST', `/du-an/${projectId}/chi-phi/so`, {
+        ngay: addDays(today, -1),
+        khoanMucId: codeOf('VL'),
+        hangMucId: firstRoot,
+        soTien: ((firstVl * 108n) / 100n).toString(),
+        chungTu: `GLC-CP-${p.ma}${this.sfx}`,
+        moTa: 'Chi phí vật liệu lũy kế vượt dự toán (giả lập)',
+      });
+    }
+    return 'XONG';
+  }
 }
 
 const DAY_MS = 86_400_000;
@@ -804,3 +937,13 @@ function hash(text: string): number {
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
   return h;
 }
+
+interface WbsTreeNode {
+  id: string;
+  code: string;
+  name: string;
+  children?: WbsTreeNode[];
+}
+
+/** Khoản mục chi phí của tình huống "vượt chi phí" trong tệp dữ liệu → mã khoản mục chi phí (danh mục M12). */
+const COST_CODE_OF: Record<string, string> = { VAT_LIEU: 'VL', NHAN_CONG: 'NC', MAY: 'MTC', THAU_PHU: 'TP', CHUNG: 'CPC' };
