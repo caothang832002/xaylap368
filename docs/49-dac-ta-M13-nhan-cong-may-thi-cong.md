@@ -282,3 +282,20 @@ Phiên tự động quyết, cần 368 xác nhận:
 5. **Ghi trả máy** không cho ngày sau hôm nay; đã trả thì chỉ còn sửa được đơn giá.
 
 Chưa có: màn hình (M13-7); kết thúc điều động khi trả máy và cảnh báo nằm không trên bảng điều phối (M13-8).
+
+## 18. Ghi chú triển khai M13-7 (28/11/2026, luồng A)
+Đã làm: màn hình máy thi công — `app/web/src/pages/MachinePage.tsx`, hàm thuần `app/web/src/machines/model.ts`; máy chủ thêm `app/server/src/machines/machine-board.controller.ts` (chỉ đọc, không có tiền). Kiểm thử: 14 bài giao diện (`tests/web/machines.test.tsx`) và 3 bài máy chủ (`tests/server/machine-board.test.ts`).
+
+- **Mục menu "Máy thi công"** (nhóm Thi công, không cần chọn dự án; hiện với người có một trong các quyền xem danh mục máy hoặc `MAY_CAU_HINH`; trên điện thoại mở từ "Thêm"). Đường dẫn: `may-thi-cong` (danh sách), `may-thi-cong/lenh-sua-chua`, `may-thi-cong/bao-hong[/<máy>]`, `may-thi-cong/cau-hinh`, `may-thi-cong/don-gia-noi-bo`; `may/<máy>[/<thẻ>]`; `lenh-sua-chua/<lệnh>`; `thue-may/<hợp đồng thuê>` (tra máy rồi mở thẻ Thuê). Dòng nhắc loại Máy thi công nay bấm sang đúng nơi (lệnh, thẻ Bảo dưỡng, thẻ Nhiên liệu, thẻ Thuê) theo khóa nhắc.
+- **API mới**: `GET may-tong-quan` (KPI: tổng máy đang dùng, đang làm, hỏng/đang sửa, máy thuê nằm không, số máy có bảo dưỡng đến hạn; mỗi máy: dự án đang ở, số ngày nằm không, việc bảo dưỡng kế tiếp); `GET may/:id/gio-may?tuNgay&denNgay` (giờ chạy, giờ chờ theo ngày từ thẻ đã duyệt còn hiệu lực, qua lớp lọc phạm vi dự án, tối đa 366 ngày, mặc định 30 ngày).
+- **Danh sách**: dải KPI, bảng máy (mã, tên, loại, sở hữu, trạng thái, đang ở dự án, giờ máy hiện tại, kiểm định còn hạn đến, bảo dưỡng kế tiếp), lọc theo chữ, loại, trạng thái, sở hữu, dự án đang ở; thêm máy (`MAY_SUA`).
+- **Chi tiết máy** (thẻ): Thông tin (sửa hồ sơ và trạng thái, ghi đồng hồ, đơn giá giờ máy khi máy chủ trả); Giờ máy (biểu đồ cột SVG giờ chạy – giờ chờ, bảng đồng hồ); Nhiên liệu (lần đổ, tiêu hao so định mức do máy chủ tính, ghi lần đổ ngoài); Bảo dưỡng – sửa chữa (kế hoạch áp dụng có tình trạng, thêm kế hoạch theo máy hoặc loại máy, lệnh của máy); Kiểm định (kết luận PL-11 do máy chủ trả, ghi lần kiểm định); Điều động (chờ M13-8); Thuê (chỉ máy thuê: hợp đồng, cảnh báo nằm không, giá trị theo chấm công, ghi trả, lập hợp đồng).
+- **Lệnh sửa chữa**: máy tính dạng cột theo trạng thái (lệnh hủy chỉ hiện khi chọn), điện thoại dạng danh sách thẻ; báo hỏng trên điện thoại (chọn máy, dự án — gợi ý theo nơi máy đang ở, mô tả, mức độ, chụp ảnh bằng ô chụp ảnh như nhật ký; ảnh gửi vào tệp đính kèm của lệnh sau khi lệnh tạo xong); chi tiết lệnh có dòng thời gian trạng thái, phụ tùng đã xuất, chi phí (che theo máy chủ), ảnh – biên bản, nút chuyển trạng thái cho người có `MAY_SUA_CHUA_XU_LY`.
+- **Cấu hình** (`MAY_CAU_HINH` toàn công ty): `mayThiCong` (loại máy, ngưỡng, số ngày) và `chamCong` (giờ một công, giờ tối đa một ca, bước, số ngày nhắc, nghề, lý do vắng, lý do máy chờ). **Đơn giá nội bộ** (`DON_GIA_NOI_BO_XEM`): đơn giá công theo nghề × bậc hoặc riêng công nhân, đơn giá giờ máy theo từng máy của 368; chỉ xóa được dòng chưa đến ngày hiệu lực.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Báo hỏng chưa lưu được khi mất mạng** (đặc tả chỉ yêu cầu lưu offline cho chấm công, nhật ký); ảnh gửi lỗi thì lệnh vẫn tạo, màn hình lệnh nhắc đính kèm lại.
+2. **"Bảo dưỡng kế tiếp"** của một máy là cặp kế hoạch × máy gần hạn nhất (đến hạn trước, rồi sắp đến hạn, rồi còn ít ngày, ít giờ nhất). **KPI "bảo dưỡng đến hạn"** đếm số máy, không đếm số kế hoạch.
+3. **Người chỉ có quyền cấu hình** (quản trị) thấy mục menu để vào phần Cấu hình; danh sách máy và lệnh báo không có quyền.
+
+Chưa có: điều động và lịch sử điều động (M13-8); chọn máy và lệnh ở phiếu xuất kho trên màn hình Vật tư kho (máy chủ đã nhận `doiTuongXuat: 'MAY_THI_CONG'`, `mayId`, `lenhSuaChuaId`); sửa, tắt kế hoạch bảo dưỡng trên màn hình (máy chủ đã có `PATCH bao-duong/:id`); sửa đơn giá hợp đồng thuê trên màn hình; xuất Excel danh sách máy; ảnh chụp màn hình mới (chưa chụp ở máy làm việc).

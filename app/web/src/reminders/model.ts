@@ -1,5 +1,7 @@
 // M7-2 (docs/46 mục M7): trung tâm nhắc hạn — kiểu dữ liệu, tên loại, đường dẫn sang mục gốc, tham số lọc.
 // Giao diện không tự tính hạn hay mốc: mức nhắc, số ngày, bảng đếm theo loại đều do máy chủ trả.
+import { machineReminderPath } from '../machines/model';
+
 export type ReminderKind =
   | 'BAO_LANH' | 'CHUNG_CHI' | 'BAO_HIEM' | 'KIEM_DINH' | 'BAO_HANH' | 'SUA_CHUA_BAO_HANH' | 'NHAT_KY' | 'TON_TAI_NGHIEM_THU' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI' | 'THANH_TOAN' | 'HOA_DON'
   // M11-3 (docs/47 mục 6.6): hạn thông báo, chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt. Màn hình nguồn: việc M11-5, M11-6.
@@ -54,7 +56,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', BAO_HIEM: 'Bảo hiểm', KIEM_DINH: 'Kiểm định thiết bị', BAO_HANH: 'Bảo hành', SUA_CHUA_BAO_HANH: 'Sửa chữa bảo hành',
   NHAT_KY: 'Nhật ký', TON_TAI_NGHIEM_THU: 'Tồn tại nghiệm thu', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn',
   THAY_DOI: 'Thay đổi hợp đồng', MOC_HOP_DONG: 'Mốc hợp đồng', TIEN_DO: 'Tiến độ', CHI_PHI: 'Chi phí', CHAM_CONG: 'Chấm công',
-  MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu (màn hình máy là việc M13-7)
+  MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
 
@@ -66,12 +68,14 @@ export const KIND_ORDER = Object.keys(KIND_LABELS) as ReminderKind[];
  * M7-3: bảo hiểm và bảo hành mở đúng hợp đồng bảo hiểm, đợt bảo hành; kiểm định và yêu cầu sửa chữa bảo hành mở thẻ danh sách (mã
  * của dòng nhắc là mã lần kiểm định, mã yêu cầu — không phải mã thiết bị, mã đợt bảo hành).
  */
-export function sourcePath(loai: ReminderKind, id: string, duAnId?: string): string | null {
+export function sourcePath(loai: ReminderKind, id: string, duAnId?: string, khoa?: string): string | null {
   if (loai === 'BAO_LANH') return 'bao-lanh';
   if (loai === 'NHAT_KY') return `nhat-ky/${id}`;
   if (loai === 'TON_TAI_NGHIEM_THU') return `nghiem-thu/${id}`;
   // M13-3: thẻ chấm công chưa duyệt quá hạn — mở đúng thẻ.
   if (loai === 'CHAM_CONG') return `cham-cong/${id}`;
+  // M13-7: máy thi công — lệnh, kế hoạch bảo dưỡng, tiêu hao, máy thuê; phân biệt theo khóa nhắc (machines/model.ts).
+  if (loai === 'MAY_THI_CONG') return machineReminderPath(id, khoa);
   // M11-6: thay đổi hợp đồng mở đúng thay đổi; mốc hợp đồng mở thẻ Mốc của hợp đồng (trang `moc/<mã>` tra hợp đồng rồi chuyển tiếp).
   if (loai === 'THAY_DOI') return `thay-doi/${id}`;
   if (loai === 'MOC_HOP_DONG') return `moc/${id}`;

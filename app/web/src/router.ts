@@ -8,6 +8,7 @@ import { isDeadlineTab, type DeadlineTab } from './deadlines/model';
 import { isDossierTab, type DossierTab } from './dossier/model';
 import { isFieldworkTab, type FieldworkTab } from './fieldwork/model';
 import { isStockTab, type StockTab } from './stock/model';
+import { isMachineSection, isMachineTab, type MachineSection, type MachineTab } from './machines/model';
 import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 
 export type Route =
@@ -43,6 +44,10 @@ export type Route =
   | { page: 'lap-cham-cong'; id: string; key: string | null }
   | { page: 'cham-cong'; id: string }
   | { page: 'dinh-chinh-cham-cong'; id: string }
+  | { page: 'may-thi-cong'; section: MachineSection; machineId: string | null }
+  | { page: 'may'; id: string; tab: MachineTab }
+  | { page: 'lenh-sua-chua'; id: string }
+  | { page: 'thue-may'; id: string }
   | { page: 'bao-lanh' }
   | { page: 'nhac-han' }
   | { page: 'quan-tri'; tab: AdminTab }
@@ -102,6 +107,12 @@ export function parseRoute(hash: string): Route {
     return { page: 'cham-cong-du-an', id: parts[1], tab: isTimesheetTab(parts[3]) ? parts[3] : 'the' };
   }
   if (parts[0] === 'cham-cong' && parts[1]) return parts[2] === 'dinh-chinh' ? { page: 'dinh-chinh-cham-cong', id: parts[1] } : { page: 'cham-cong', id: parts[1] };
+  // M13-7: máy thi công toàn công ty (không cần chọn dự án) — may-thi-cong[/lenh-sua-chua|/bao-hong[/<máy>]|/cau-hinh|/don-gia-noi-bo];
+  // chi tiết máy theo thẻ may/<máy>[/<thẻ>]; chi tiết lệnh sửa chữa; từ dòng nhắc máy thuê: thue-may/<hợp đồng thuê>.
+  if (parts[0] === 'may-thi-cong') return { page: 'may-thi-cong', section: isMachineSection(parts[1]) ? parts[1] : 'danh-sach', machineId: parts[1] === 'bao-hong' ? (parts[2] ?? null) : null };
+  if (parts[0] === 'may' && parts[1]) return { page: 'may', id: parts[1], tab: isMachineTab(parts[2]) ? parts[2] : 'thong-tin' };
+  if (parts[0] === 'lenh-sua-chua' && parts[1]) return { page: 'lenh-sua-chua', id: parts[1].split('?')[0] };
+  if (parts[0] === 'thue-may' && parts[1]) return { page: 'thue-may', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };

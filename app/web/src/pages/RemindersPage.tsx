@@ -23,8 +23,8 @@ function levelBadge(overdue: boolean) {
   return overdue ? <StatusBadge tone="loi">Hết hạn</StatusBadge> : <StatusBadge tone="cho">Cảnh báo</StatusBadge>;
 }
 
-function openLink(loai: Item['loai'], id: string, duAnId: string | undefined, label: string) {
-  const path = sourcePath(loai, id, duAnId);
+function openLink(loai: Item['loai'], id: string, duAnId: string | undefined, label: string, khoa?: string) {
+  const path = sourcePath(loai, id, duAnId, khoa);
   return path ? (
     <a href={href(path)} aria-label={`Mở: ${label}`}>
       Mở
@@ -101,7 +101,7 @@ export function RemindersPage() {
     { key: 'duAn', header: 'Dự án', render: (m) => projectName(m.duAnId) },
     { key: 'hetHan', header: 'Hết hạn', render: (m) => `hết hạn ${formatDate(m.hetHan)}` },
     { key: 'con', header: 'Còn lại', render: (m) => remainingText(m.muc) },
-    { key: 'mo', header: 'Mở', render: (m) => openLink(m.loai, m.id, m.duAnId, m.moTa) },
+    { key: 'mo', header: 'Mở', render: (m) => openLink(m.loai, m.id, m.duAnId, m.moTa, m.khoa) },
   ];
   return (
     <section>

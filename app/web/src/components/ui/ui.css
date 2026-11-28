@@ -1256,3 +1256,68 @@ span.ui-o-goi-y {
   background: var(--be-mat-phu);
   text-align: left;
 }
+
+/* M13-7: biểu đồ cột giờ máy (giờ chạy đậm, giờ chờ nhạt) — cuộn ngang khi nhiều ngày, không tràn trang. */
+.ui-bieu-do-cot {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: var(--kc-2) 0;
+}
+
+.ui-bieu-do-cot-chay,
+.ui-bieu-do-cot-chay-mau {
+  fill: var(--mau-chinh);
+  background: var(--mau-chinh);
+}
+
+.ui-bieu-do-cot-cho,
+.ui-bieu-do-cot-cho-mau {
+  fill: var(--mau-nhan);
+  background: var(--mau-nhan);
+}
+
+.ui-bieu-do-cot-chu {
+  fill: var(--chu-phu);
+  font-size: 10px;
+}
+
+.ui-bieu-do-cot-chu-giai {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+/* M13-7: bảng lệnh sửa chữa dạng cột theo trạng thái (máy tính); trên điện thoại dùng danh sách thẻ. */
+.ui-cot-trang-thai {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(200px, 1fr);
+  gap: var(--kc-3);
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.ui-cot-trang-thai-cot {
+  background: var(--be-mat-phu);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  padding: var(--kc-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-2);
+  min-width: 0;
+}
+
+.ui-cot-trang-thai-cot > h3 {
+  font-size: var(--co-chu);
+  margin: 0;
+}
+
+.ui-cot-trang-thai-cot > .ui-the {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}

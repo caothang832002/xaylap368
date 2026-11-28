@@ -66,6 +66,7 @@ import { TimesheetReportController } from './labor/timesheet-report.controller.j
 import { MachinesController } from './machines/machines.controller.js';
 import { MachineServiceController } from './machines/machine-service.controller.js';
 import { MachineRentalsController } from './machines/machine-rentals.controller.js';
+import { MachineBoardController } from './machines/machine-board.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
@@ -156,6 +157,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     MachinesController, // M13-4: máy thi công, đơn giá giờ máy, đồng hồ, kiểm định của máy
     MachineServiceController, // M13-5: nhiên liệu, kế hoạch bảo dưỡng, lệnh sửa chữa và bảo dưỡng
     MachineRentalsController, // M13-6: hợp đồng thuê máy, ghi trả, đối chiếu hóa đơn thuê
+    MachineBoardController, // M13-7: số liệu màn hình máy thi công (KPI, dự án đang ở, bảo dưỡng kế tiếp, giờ máy theo ngày)
   ],
   providers: [
     InitialAdminBootstrap,
