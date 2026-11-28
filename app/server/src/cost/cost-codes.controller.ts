@@ -101,8 +101,14 @@ export class CostCodesController {
     const parsed = parseInput(CostConfigInput, body);
     const active = new Map((await costCodes(this.prisma)).filter((c) => c.active).map((c) => [c.code.toUpperCase(), c.code]));
     const problems = AUTO_COST_SOURCES.filter((s) => !active.has(parsed.khoanMucTheoNguon[s].toUpperCase())).map((s) => `khoanMucTheoNguon.${s}: không có khoản mục đang dùng mang mã "${parsed.khoanMucTheoNguon[s]}".`);
+    // M12-6: ánh xạ nhóm vật tư → khoản mục cũng phải trỏ tới khoản mục đang dùng.
+    for (const [group, code] of Object.entries(parsed.khoanMucTheoNhomVatTu)) if (!active.has(code.toUpperCase())) problems.push(`khoanMucTheoNhomVatTu["${group}"]: không có khoản mục đang dùng mang mã "${code}".`);
     if (problems.length) throw new BadRequestException({ message: 'Cấu hình chi phí chưa hợp lệ.', chiTiet: problems });
-    const value = { ...parsed, khoanMucTheoNguon: Object.fromEntries(AUTO_COST_SOURCES.map((s) => [s, active.get(parsed.khoanMucTheoNguon[s].toUpperCase())!])) as typeof parsed.khoanMucTheoNguon };
+    const value = {
+      ...parsed,
+      khoanMucTheoNguon: Object.fromEntries(AUTO_COST_SOURCES.map((s) => [s, active.get(parsed.khoanMucTheoNguon[s].toUpperCase())!])) as typeof parsed.khoanMucTheoNguon,
+      khoanMucTheoNhomVatTu: Object.fromEntries(Object.entries(parsed.khoanMucTheoNhomVatTu).map(([g, c]) => [g, active.get(c.toUpperCase())!])),
+    };
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: COST_SETTING_KEY }, create: { key: COST_SETTING_KEY, value }, update: { value } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: COST_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
@@ -112,7 +118,10 @@ export class CostCodesController {
 
   private async assertNotMapped(code: string, action: string): Promise<void> {
     const config = await costConfig(this.prisma);
-    const used = AUTO_COST_SOURCES.filter((s) => config.khoanMucTheoNguon[s].toUpperCase() === code.toUpperCase());
+    const used = [
+      ...AUTO_COST_SOURCES.filter((s) => config.khoanMucTheoNguon[s].toUpperCase() === code.toUpperCase()),
+      ...Object.entries(config.khoanMucTheoNhomVatTu).filter(([, c]) => c.toUpperCase() === code.toUpperCase()).map(([g]) => `nhóm vật tư "${g}"`),
+    ];
     if (used.length) throw new ConflictException(`Khoản mục đang là khoản mục mặc định của nguồn ${used.join(', ')} trong cấu hình chi phí nên chưa ${action} được; hãy đổi cấu hình trước.`);
   }
 }

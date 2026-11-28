@@ -62,7 +62,10 @@ export async function matchInvoice(
       const orderLine = orderLines.get(l.purchaseOrderLineId);
       return {
         lineId: l.id, orderLineId: l.purchaseOrderLineId, materialName: (orderLine && materials.get(orderLine.materialId)?.name) || 'Vật tư', quantity: l.quantity, unitPrice: l.unitPrice,
-        ordered: scaled(orderLine?.quantity), orderUnitCost: orderLine?.unitCost ?? 0n, received: received.get(l.purchaseOrderLineId) ?? 0n, invoicedOther: invoicedOther.get(l.purchaseOrderLineId) ?? 0n,
+        ordered: scaled(orderLine?.quantity), orderUnitCost: orderLine?.unitCost ?? 0n,
+        // M12-6 (docs/48 mục 10): hàng giao thẳng không có phiếu nhập — tạm đối chiếu hai chiều (hóa đơn – đơn mua): coi như đã nhận
+        // đủ số đặt. Biên bản giao nhận tại công trình thay phiếu nhập: việc M12-6b.
+        received: orderLine?.directDelivery ? scaled(orderLine.quantity) : (received.get(l.purchaseOrderLineId) ?? 0n), invoicedOther: invoicedOther.get(l.purchaseOrderLineId) ?? 0n,
       };
     }),
     { quantityBp: config.dungSaiHoaDonSoLuongPhanVan, priceBp: config.dungSaiHoaDonGiaPhanVan },

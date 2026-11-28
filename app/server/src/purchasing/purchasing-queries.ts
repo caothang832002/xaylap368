@@ -106,6 +106,11 @@ export async function receiptProblems(db: ScopedPrisma, config: PurchasingConfig
       problems.push('Có dòng nhập không thuộc đơn mua của phiếu.');
       continue;
     }
+    // M12-6 (docs/48 mục 10): dòng giao thẳng công trình không nhập kho (chi phí ghi khi hóa đơn được duyệt trả).
+    if (orderLine.directDelivery) {
+      problems.push(`${materialName(orderLine)}: dòng của đơn ${order.number} là hàng giao thẳng công trình, không nhập kho.`);
+      continue;
+    }
     const max = maxReceivable(scaled(orderLine.quantity), config.dungSaiNhanVuotPhanVan);
     const before = received.get(lineId) ?? 0n;
     if (before + quantity > max) problems.push(`${materialName(orderLine)}: đơn ${order.number} đặt ${formatQuantity(scaled(orderLine.quantity))}, đã nhận ${formatQuantity(before)}, chỉ còn nhận được ${formatQuantity(max - before > 0n ? max - before : 0n)}.`);

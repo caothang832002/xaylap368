@@ -19,6 +19,11 @@ export const CostConfigInput = z
   .object({
     /** Mã khoản mục mặc định cho từng nguồn tự gom. */
     khoanMucTheoNguon: z.object({ KHO_XUAT: zCode, THAU_PHU: zCode, HOA_DON_NCC: zCode }),
+    /**
+     * M12-6 (docs/48 mục 4.5): ánh xạ nhóm vật tư (trường `group` của vật tư) → mã khoản mục, cho kho xuất và hóa đơn hàng giao
+     * thẳng. Nhóm không có trong ánh xạ thì dùng khoản mục mặc định của nguồn. Mặc định trống.
+     */
+    khoanMucTheoNhomVatTu: z.record(z.string().trim().min(1).max(100), zCode).default({}),
     /** Ngưỡng cảnh báo theo % thực hiện so với dự toán, phần vạn. */
     nguongSapVuotPhanVan: z.number().int().min(1).max(100_000),
     nguongVuotPhanVan: z.number().int().min(1).max(100_000),
@@ -31,6 +36,7 @@ export type CostConfig = z.infer<typeof CostConfigInput>;
 /** Mặc định theo docs/48 mục 3.2: kho xuất → VL, thầu phụ → TP, hóa đơn nhà cung cấp không qua kho → VL; 90% sắp vượt, 100% vượt. */
 export const DEFAULT_COST_CONFIG: CostConfig = {
   khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL' },
+  khoanMucTheoNhomVatTu: {},
   nguongSapVuotPhanVan: 9000,
   nguongVuotPhanVan: 10_000,
   giaKhoXuat: 'GIA_XUAT_SO_KHO',

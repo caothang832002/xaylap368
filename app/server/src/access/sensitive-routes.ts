@@ -50,6 +50,9 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // M12-5 (docs/48 mục 4.8): xem dự toán nội bộ và sổ chi phí của dự án (số tiền chỉ trả cho người có quyền).
   { method: 'GET', path: 'du-an/:projectId/chi-phi/du-toan', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
   { method: 'GET', path: 'du-an/:projectId/chi-phi/so', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
+  // M12-6 (docs/48 mục 4.8): báo cáo dự toán – thực tế và tệp xuất của nó.
+  { method: 'GET', path: 'du-an/:projectId/chi-phi/bao-cao', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
+  { method: 'GET', path: 'du-an/:projectId/chi-phi/bao-cao/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
   // M8-3 (PL-17): xuất dữ liệu cá nhân của một chủ thể theo yêu cầu.
   { method: 'POST', path: 'du-lieu-ca-nhan/xuat', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   // M8-9: danh sách chủ thể (họ tên người dùng, nhân sự chủ chốt mọi dự án) để chọn khi xử lý yêu cầu.
