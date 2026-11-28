@@ -15,7 +15,7 @@
 // mới cùng cơ chế. Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu nào. Chỉ dữ liệu GIẢ trong data/gia-lap/.
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
-import { loadProjectMoney, type MoneyActors } from './fake-company-money.js';
+import { loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -102,6 +102,8 @@ export function companyUnits(data: Json): string[] {
     ...closedMoneyProjects(data).map((p: Json) => `tien:${p.ma}`),
     // GL-5c: hóa đơn nhà cung cấp theo đơn mua đã nhập (GL-4d) và chi trả, cho các dự án có kho công trình.
     ...supplierProjects(data).map((p: Json) => `tien-ncc:${p.ma}`),
+    // GL-5c2: kỳ thanh toán hợp đồng giao thầu của dự án đang thi công có nhật ký (sau phần tiền nhận thầu của dự án đó).
+    ...moneyProjects(data).filter((p: Json) => (p.hopDongGiaoThau ?? []).length > 0).map((p: Json) => `tien-thau-phu:${p.ma}`),
   ];
 }
 
@@ -207,7 +209,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -283,6 +285,7 @@ class CompanyContext {
     else if (unit.startsWith('tien-do-msp:')) return this.importMspSchedule(unit.slice('tien-do-msp:'.length));
     else if (unit.startsWith('tien:')) return this.money(unit.slice('tien:'.length));
     else if (unit.startsWith('tien-ncc:')) return this.supplierMoney(unit.slice('tien-ncc:'.length));
+    else if (unit.startsWith('tien-thau-phu:')) return this.subcontractMoney(unit.slice('tien-thau-phu:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -948,6 +951,34 @@ class CompanyContext {
           lyDoChuaXacNhanBaoHanh: 'Hợp đồng hoàn trả tiền giữ lại khi nộp bảo lãnh bảo hành, không chờ hết thời hạn bảo hành (giả lập).',
         });
       }
+    }
+    return 'XONG';
+  }
+
+  /**
+   * GL-5c2 (docs/59 mục 3, 4; docs/43): kỳ thanh toán các hợp đồng giao thầu của một dự án đang thi công (fake-company-money.ts,
+   * `loadSubcontractMoney`) — 2 đợt mỗi hợp đồng theo nhật ký đã xác nhận. Dấu hiệu đã làm: hợp đồng giao thầu nào của dự án đã có
+   * kỳ thanh toán thì coi là dở dang, không làm lại.
+   */
+  private async subcontractMoney(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const who = async (role: string) => this.token(this.username(this.actor(role, code)));
+    const actors: MoneyActors = {
+      engineer: await who('KY_THUAT_HIEN_TRUONG'), siteManager: await who('CHI_HUY_TRUONG'), director: await who('GIAM_DOC_DU_AN'),
+      contracts: await who('PHONG_HOP_DONG'), accountant: await who('KE_TOAN'), legal: await who('PHAP_CHE'),
+    };
+    const contracts = (await this.call(actors.contracts, 'GET', `/du-an/${project.id}/hop-dong`)) as { id: string; direction: string; number?: string; so?: string }[];
+    const main = contracts.find((c) => c.direction === 'NHAN_THAU')!;
+    const subs = contracts.filter((c) => c.direction === 'GIAO_THAU');
+    for (const sub of subs) if (((await this.call(actors.contracts, 'GET', `/hop-dong/${sub.id}/thanh-toan/ky`)) as unknown[]).length > 0) return 'DANG_DO';
+    // Chỉ huy trưởng duyệt nội bộ biên bản nghiệm thu công việc (như GL-5; đặt lại không hại).
+    await this.call(actors.siteManager, 'PUT', `/du-an/${project.id}/nghiem-thu/cau-hinh`, { vaiTroKy: { CONG_VIEC: ['CHI_HUY_TRUONG'] } });
+    for (const [k, s] of (p.hopDongGiaoThau as Json[]).entries()) {
+      const sub = subs.find((c) => (c.number ?? c.so) === s.so);
+      if (!sub) throw new Error(`Hợp đồng giao thầu giả lập ${s.so} của ${code} chưa có trong cơ sở dữ liệu.`);
+      await loadSubcontractMoney(this.api, actors, { code, projectId: project.id, today: isoDay(this.opts.today), suffix: this.sfx, tag: `TP${k + 1}`, periods: 2 }, sub.id, main.id, s.ngayKy);
     }
     return 'XONG';
   }

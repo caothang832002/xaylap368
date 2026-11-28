@@ -249,3 +249,107 @@ export async function loadProjectMoney(api: ApiClient, actors: MoneyActors, spec
   }
   return result;
 }
+
+// ================================================================ GL-5c2: kỳ thanh toán hợp đồng giao thầu (thầu phụ)
+
+/**
+ * GL-5c2: lũy kế khối lượng (phần vạn) của một dòng giao thầu theo lũy kế nhật ký đã xác nhận của dòng hợp đồng cha: cùng tỷ lệ
+ * hoàn thành (khối lượng giao thầu ÷ khối lượng dòng cha), làm tròn xuống 3 chữ số lẻ (đơn giá giả lập bội 1.000 đồng nên thành
+ * tiền không phải làm tròn), không vượt khối lượng giao thầu. Phiên tự động quyết: thầu phụ làm đúng phần việc giao theo tỷ lệ.
+ */
+export function subcontractCumulative(parentDone: bigint, parentQty: bigint, subQty: bigint): bigint {
+  if (parentQty <= 0n || parentDone <= 0n || subQty <= 0n) return 0n;
+  const v = (((parentDone * subQty) / parentQty) / 10n) * 10n;
+  return v > subQty ? subQty : v;
+}
+
+/** GL-5c2: trạng thái các kỳ giao thầu có giá trị — kỳ cuối chờ duyệt nếu có từ 2 kỳ, còn lại đã chốt (có chi trả). */
+export function subcontractStates(n: number): ('CHOT' | 'CHO_DUYET')[] {
+  return Array.from({ length: n }, (_, i) => (n >= 2 && i === n - 1 ? 'CHO_DUYET' : 'CHOT'));
+}
+
+export interface SubcontractResult {
+  bienBan: number;
+  ky: number;
+  chi: number;
+}
+
+/**
+ * GL-5c2: một hợp đồng giao thầu của dự án đang thi công. Khoảng ngày có nhật ký đã xác nhận (từ ngày ký hợp đồng giao thầu) chia
+ * làm `periods` đợt; mỗi đợt có khối lượng thì một biên bản nghiệm thu công việc của hợp đồng giao thầu (kỹ thuật hiện trường lập,
+ * chỉ huy trưởng duyệt nội bộ) và một kỳ thanh toán qua đúng API kỳ thanh toán (hợp đồng chiều giao thầu). Kỳ chốt thì vào sổ chi
+ * phí thầu phụ (máy chủ tự ghi khi chốt) và kế toán chi trả đủ giá trị được chấp nhận. Gọi khi hợp đồng giao thầu chưa có kỳ nào.
+ */
+export async function loadSubcontractMoney(
+  api: ApiClient, actors: MoneyActors, spec: { code: string; projectId: string; today: string; suffix: string; tag: string; periods: number }, subId: string, parentId: string, signedOn: string,
+): Promise<SubcontractResult> {
+  const call = (token: string, method: string, path: string, body?: unknown) => api.call(method, path, body ?? {}, token);
+  const result: SubcontractResult = { bienBan: 0, ky: 0, chi: 0 };
+  const diaries = (await call(actors.siteManager, 'GET', `/du-an/${spec.projectId}/nhat-ky?trangThai=DA_XAC_NHAN`)) as { date: string }[];
+  const dates = diaries.map((d) => String(d.date).slice(0, 10)).filter((d) => d >= signedOn).sort();
+  if (!dates.length) return result;
+  const first = dates[0];
+  const last = dates.at(-1)!;
+  const n = Math.min(spec.periods, daysBetween(first, last) + 1);
+  const ends = periodEnds(first, last, n);
+
+  // Dòng giao thầu ↔ dòng hợp đồng cha (SUB-01) và khối lượng hai bên.
+  const subBoq = (await call(actors.contracts, 'GET', `/hop-dong/${subId}/boq`)).dong as { lineKey: string; parentLineKey: string | null; quantity: string }[];
+  const before = await call(actors.siteManager, 'GET', `/hop-dong/${parentId}/nhat-ky/luy-ke?denNgay=${addDays(first, -1)}`);
+  const parentQty = new Map<string, bigint>((before.dong as Json[]).map((r) => [r.lineKey, toBp4(r.khoiLuongHopDong)]));
+  const base = new Map<string, bigint>((before.dong as Json[]).map((r) => [r.lineKey, toBp4(r.luyKe)]));
+
+  // PL-13: quy định áp dụng của hợp đồng giao thầu (như hợp đồng nhận thầu ở GL-5).
+  const regime = await call(actors.contracts, 'GET', `/hop-dong/${subId}/quy-dinh-ap-dung`);
+  if (regime.trangThai !== 'DA_XAC_NHAN') {
+    const choice = regime.goiY?.goiY && regime.goiY.goiY !== 'CAN_XEM_XET' ? regime.goiY.goiY : 'QUY_DINH_TU_MOC_CHUYEN_TIEP';
+    await call(actors.contracts, 'PUT', `/hop-dong/${subId}/quy-dinh-ap-dung`, { quyDinhChon: choice, canCu: 'Biên bản thống nhất quy định áp dụng của hợp đồng giao thầu (giả lập)' });
+    await call(actors.legal, 'POST', `/hop-dong/${subId}/quy-dinh-ap-dung/xac-nhan`);
+  }
+
+  // Đợt có khối lượng: biên bản nghiệm thu rồi kỳ thanh toán.
+  const made: { id: string; end: string }[] = [];
+  let previous = new Map<string, bigint>();
+  for (let i = 0; i < n; i++) {
+    const end = ends[i];
+    const from = i === 0 ? first : addDays(ends[i - 1], 1);
+    const cumulative = await call(actors.siteManager, 'GET', `/hop-dong/${parentId}/nhat-ky/luy-ke?denNgay=${end}`);
+    const done = new Map<string, bigint>((cumulative.dong as Json[]).map((r) => [r.lineKey, toBp4(r.luyKe)]));
+    const now = new Map<string, bigint>(
+      subBoq.map((l) => [l.lineKey, l.parentLineKey ? subcontractCumulative((done.get(l.parentLineKey) ?? 0n) - (base.get(l.parentLineKey) ?? 0n), parentQty.get(l.parentLineKey) ?? 0n, toBp4(String(l.quantity))) : 0n]),
+    );
+    const lines = subBoq.map((l) => ({ key: l.lineKey, qty: (now.get(l.lineKey) ?? 0n) - (previous.get(l.lineKey) ?? 0n) })).filter((l) => l.qty > 0n);
+    previous = now;
+    if (!lines.length) continue;
+    const record = await call(actors.engineer, 'POST', `/du-an/${spec.projectId}/nghiem-thu/bien-ban`, {
+      hopDongId: subId, loai: 'CONG_VIEC', so: `NT-${spec.code}-${spec.tag}-${String(made.length + 1).padStart(2, '0')}${spec.suffix}`, ngay: minDay(end, spec.today),
+      viTri: `Khối lượng thầu phụ thực hiện từ ${from} đến ${end} theo nhật ký đã xác nhận (giả lập)`, ketLuan: 'DAT', tonTai: null,
+      dong: lines.map((l) => ({ dongBoqKey: l.key, khoiLuong: fromBp4(l.qty) })),
+    });
+    await call(actors.engineer, 'POST', `/nghiem-thu/bien-ban/${record.id}/trinh-ky`);
+    await call(actors.siteManager, 'POST', `/nghiem-thu/bien-ban/${record.id}/ky`, { hinhThuc: 'DUYET_NOI_BO' });
+    result.bienBan += 1;
+    const period = await call(actors.contracts, 'POST', `/hop-dong/${subId}/thanh-toan/ky`, { tuNgay: from, denNgay: end });
+    made.push({ id: period.id, end });
+  }
+
+  const states = subcontractStates(made.length);
+  for (const [i, m] of made.entries()) {
+    await call(actors.contracts, 'POST', `/thanh-toan/ky/${m.id}/trinh-duyet`);
+    result.ky += 1;
+    if (states[i] !== 'CHOT') continue;
+    await call(actors.director, 'POST', `/thanh-toan/ky/${m.id}/duyet`, { dongY: true });
+    const sentDay = minDay(addDays(m.end, 2), spec.today);
+    const sent = await call(actors.contracts, 'POST', `/thanh-toan/ky/${m.id}/gui`, { ngayGui: sentDay });
+    await call(actors.accountant, 'POST', `/thanh-toan/ky/${m.id}/chap-nhan`, { giaTriDuocChapNhan: sent.tongHop.giaTriDeNghi });
+    const closed = await call(actors.accountant, 'POST', `/thanh-toan/ky/${m.id}/chot`);
+    const payable = BigInt(closed.tongHop.giaTriDuocChapNhan ?? closed.tongHop.giaTriDeNghi);
+    if (payable <= 0n) continue;
+    await call(actors.accountant, 'POST', `/hop-dong/${subId}/thu-chi`, {
+      ngay: minDay(addDays(sentDay, 10), spec.today), soTien: payable.toString(), chungTu: `UNC thầu phụ giả lập ${spec.code}-${spec.tag}-${i + 1}`,
+      phanBo: [{ kyThanhToanId: m.id, soTien: payable.toString() }],
+    });
+    result.chi += 1;
+  }
+  return result;
+}

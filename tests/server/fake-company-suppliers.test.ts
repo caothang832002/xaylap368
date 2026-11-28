@@ -21,7 +21,8 @@ describe('GL-5c: chọn dự án và ngày hóa đơn', () => {
     expect(codes).toHaveLength(11);
     expect(codes).not.toContain('GLC-QB-01'); // tạm dừng, không có nhật ký nên không có đơn mua
     expect(operatingProjects(full).map((p: Json) => p.ma)).toContain('GLC-QB-01');
-    expect(companyUnits(full).slice(-11)).toEqual(codes.map((c: string) => `tien-ncc:${c}`));
+    expect(companyUnits(full).filter((u) => u.startsWith('tien-ncc:'))).toEqual(codes.map((c: string) => `tien-ncc:${c}`));
+    expect(companyUnits(full).indexOf('tien-ncc:GLC-NA-01')).toBeGreaterThan(companyUnits(full).lastIndexOf('tien:GLC-SL-01'));
     expect(supplierInvoicePlan('2026-11-14', '2026-11-29', false)).toEqual({ ngay: '2026-11-17', han: '2026-12-17', ngayChi: '2026-11-24' });
     expect(supplierInvoicePlan('2026-11-14', '2026-11-29', true)).toEqual({ ngay: '2026-11-17', han: '2026-11-22', ngayChi: null });
     // Đơn quá gần hôm nay: hóa đơn không sau hôm nay; hạn của tình huống chờ trả không trước ngày hóa đơn.
