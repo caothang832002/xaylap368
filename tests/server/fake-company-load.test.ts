@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { companyBudgetMs, companyUnits, loadCompanyStep, memoryProgressStore, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { companyBudgetMs, companyUnits, operatingProjects, loadCompanyStep, memoryProgressStore, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -17,11 +17,15 @@ type Json = any;
 const data: Json = JSON.parse(readFileSync(new URL('../../data/gia-lap/cong-ty-gia-lap.json', import.meta.url), 'utf8'));
 
 describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
-  it('GL-3: năm phần danh mục chung rồi 20 phần dự án, theo đúng thứ tự tệp dữ liệu', () => {
+  it('GL-3, GL-4: năm phần danh mục chung, 20 phần dự án, rồi phần vận hành (kho tổng và 12 dự án có kho công trình), theo thứ tự tệp', () => {
     const units = companyUnits(data);
     expect(units.slice(0, 5)).toEqual(['khung:doi-tac', 'khung:nguoi-dung', 'khung:vat-tu', 'khung:nhan-cong', 'khung:may']);
-    expect(units.slice(5)).toEqual(data.duAn.map((p: Json) => `du-an:${p.ma}`));
-    expect(units).toHaveLength(25);
+    expect(units.slice(5, 25)).toEqual(data.duAn.map((p: Json) => `du-an:${p.ma}`));
+    expect(units[25]).toBe('van-hanh:kho-tong');
+    expect(operatingProjects(data)).toHaveLength(12);
+    expect(operatingProjects(data).every((p: Json) => ['DANG_THI_CONG', 'TAM_DUNG'].includes(p.giaiDoan))).toBe(true);
+    expect(units.slice(26)).toEqual(operatingProjects(data).map((p: Json) => `van-hanh:${p.ma}`));
+    expect(units).toHaveLength(38);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -125,6 +129,67 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     }
   });
 
+  it('GL-4: phần vận hành — kho, điều động (trùng lịch ở trạng thái kế hoạch), thuê máy (nằm không, sắp trả), kiểm định sắp hết hạn', async () => {
+    const db = t.prisma;
+    const day = (offset: number) => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()) + offset * 86_400_000);
+    expect(await db.warehouse.count({ where: { code: { in: data.kho.map((k: Json) => `${k.ma}${suffix}`) } } })).toBe(data.kho.length);
+    for (const p of operatingProjects(data)) {
+      const project = await db.project.findUniqueOrThrow({ where: { code: `${p.ma}${suffix}` } });
+      const assignments = await db.resourceAssignment.findMany({ where: { projectId: project.id } });
+      const planned = data.dieuDong.filter((d: Json) => d.duAn === p.ma);
+      expect(assignments).toHaveLength(planned.length);
+      expect(assignments.filter((a) => a.status === 'KE_HOACH')).toHaveLength(planned.filter((d: Json) => d.trungLich).length);
+    }
+    // Hai điều động cố ý trùng lịch: lưu kế hoạch (không xác nhận được khi còn trùng).
+    expect(data.dieuDong.filter((d: Json) => d.trungLich)).toHaveLength(2);
+
+    const rentals = await db.machineRental.findMany({ where: { machine: { code: { endsWith: suffix } } }, include: { machine: true } });
+    expect(rentals).toHaveLength(data.may.filter((m: Json) => m.thue).length);
+    const soon = rentals.filter((r) => r.expectedReturnDate <= day(7));
+    expect(soon.map((r) => r.machine.code).sort()).toEqual(data.may.filter((m: Json) => m.thue?.sapDenHanTra).map((m: Json) => `${m.ma}${suffix}`).sort());
+    const idleProject = await db.project.findUniqueOrThrow({ where: { code: `${data.duAn.find((p: Json) => p.tinhHuong.includes('MAY_THUE_NAM_KHONG')).ma}${suffix}` } });
+    const idle = data.may.filter((m: Json) => m.thue?.dangNamKhong).map((m: Json) => `${m.ma}${suffix}`);
+    expect(rentals.filter((r) => idle.includes(r.machine.code)).every((r) => r.projectId === idleProject.id)).toBe(true);
+
+    const inspections = await db.equipmentInspection.findMany({ where: { machine: { code: { endsWith: suffix } } } });
+    expect(inspections.length).toBeGreaterThan(20);
+    expect(inspections.filter((x) => x.expiryDate <= day(30)).length).toBeGreaterThanOrEqual(2); // máy sắp hết hạn kiểm định
+    expect(inspections.every((x) => x.inspectedDate <= day(0) && x.result === 'DAT')).toBe(true);
+  });
+
+  it('GL-4: nhật ký theo ca — kỹ thuật hiện trường lập, chỉ huy trưởng xác nhận, ngày cuối còn chờ; khối lượng theo nhật ký đạt đúng tỷ lệ thực tế của kịch bản', async () => {
+    const db = t.prisma;
+    for (const p of operatingProjects(data)) {
+      const project = await db.project.findUniqueOrThrow({ where: { code: `${p.ma}${suffix}` } });
+      const diaries = await db.siteDiary.findMany({ where: { projectId: project.id }, include: { workLines: true } });
+      const days = p.kichBan.soNgayNhatKy;
+      const hasEngineer = data.nguoiDung.some((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(p.ma));
+      if (!days || !hasEngineer) {
+        expect(diaries).toHaveLength(0);
+        continue;
+      }
+      expect(diaries).toHaveLength(days + (p.caLamViec.length - 1) * Math.min(days, 30));
+      expect(new Set(diaries.map((d) => d.shiftCode))).toEqual(new Set(p.caLamViec));
+      const lastDay = diaries.reduce((m, d) => (d.date > m ? d.date : m), diaries[0].date);
+      const pendingDays = p.tinhHuong.includes('NHAT_KY_CHO_XAC_NHAN') ? 3 : 1;
+      const pending = diaries.filter((d) => d.status === 'CHO_XAC_NHAN');
+      expect(pending.length).toBeGreaterThan(0);
+      expect(pending.every((d) => d.date.getTime() > lastDay.getTime() - pendingDays * 86_400_000)).toBe(true);
+      expect(diaries.filter((d) => d.status === 'DA_XAC_NHAN')).toHaveLength(diaries.length - pending.length);
+      expect(lastDay.getTime()).toBeLessThan(Date.now());
+
+      // Giá trị khối lượng theo nhật ký (theo đơn giá hợp đồng) ≈ tỷ lệ thực tế × giá trị phần việc của 368.
+      const main = await db.contract.findFirstOrThrow({ where: { projectId: project.id, direction: 'NHAN_THAU' } });
+      const lines = await db.boqLine.findMany({ where: { contractId: main.id }, include: { part: true } });
+      const selfParts = new Set((p.hopDongNhanThau.lienDanh ?? []).filter((m: Json) => m.doiTac === 'xl368').map((m: Json) => m.phamVi));
+      const mine = lines.filter((l) => selfParts.size === 0 || selfParts.has(l.part.code));
+      const price = new Map(mine.map((l) => [l.lineKey, Number(l.unitPrice)]));
+      const done = diaries.flatMap((d) => d.workLines).reduce((sum, w) => sum + (w.boqLineKey && w.quantity ? Number(w.quantity) * (price.get(w.boqLineKey) ?? 0) : 0), 0);
+      const total = mine.reduce((sum, l) => sum + Number(l.amount), 0);
+      expect(Math.abs(done / total - p.kichBan.tienDoThucTePhanTram / 100)).toBeLessThan(0.002);
+    }
+  });
+
   it('GL-3: chạy lại không nhân đôi — đã nạp đủ thì bỏ qua ngay; mất dấu tiến độ thì danh mục bỏ qua mã đã có, dự án đã có ghi "dở dang" và không nạp lại', async () => {
     // Chỉ đếm dữ liệu của lần nạp này (các tệp kiểm thử khác chạy song song trên cùng cơ sở dữ liệu).
     const mine = { endsWith: suffix };
@@ -152,8 +217,8 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     let last = first;
     for (let i = 0; i < 30 && !last.xong; i++) last = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 0 }, lost);
     expect(last.xong).toBe(true);
-    expect(lost.value!.daNap).toEqual(companyUnits(data).slice(0, 5));
-    expect(lost.value!.dangDo).toEqual(companyUnits(data).slice(5));
+    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong']);
+    expect(lost.value!.dangDo).toEqual(companyUnits(data).filter((u) => u.startsWith('du-an:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong')));
     expect(await count()).toEqual(before);
   }, 300_000);
 });
