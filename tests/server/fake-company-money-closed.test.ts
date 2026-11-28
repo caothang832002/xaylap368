@@ -20,7 +20,8 @@ describe('GL-5b: chọn dự án, khoảng ngày, khối lượng theo kế ho�
   it('GL-5b: 5 dự án không có nhật ký có phần tiền, nối sau cùng; người lập hồ sơ lấy từ dự án đang thi công cùng cụm', () => {
     const codes = closedMoneyProjects(full).map((p: Json) => p.ma).sort();
     expect(codes).toEqual(['GLC-HT-02', 'GLC-NA-05', 'GLC-NB-01', 'GLC-QB-01', 'GLC-SL-01']);
-    expect(companyUnits(full).slice(-5)).toEqual(closedMoneyProjects(full).map((p: Json) => `tien:${p.ma}`));
+    const units = companyUnits(full).filter((u) => u.startsWith('tien:'));
+    expect(units.slice(-5)).toEqual(closedMoneyProjects(full).map((p: Json) => `tien:${p.ma}`));
     for (const code of codes) {
       const ref = closedMoneyReference(full, code);
       expect(full.duAn.find((p: Json) => p.ma === ref).giaiDoan).toBe('DANG_THI_CONG');

@@ -100,6 +100,8 @@ export function companyUnits(data: Json): string[] {
     ...moneyProjects(data).map((p: Json) => `tien:${p.ma}`),
     // GL-5b: phần tiền của dự án không có nhật ký — hoàn thành bảo hành, quyết toán, tạm dừng (khối lượng theo BOQ).
     ...closedMoneyProjects(data).map((p: Json) => `tien:${p.ma}`),
+    // GL-5c: hóa đơn nhà cung cấp theo đơn mua đã nhập (GL-4d) và chi trả, cho các dự án có kho công trình.
+    ...supplierProjects(data).map((p: Json) => `tien-ncc:${p.ma}`),
   ];
 }
 
@@ -161,6 +163,26 @@ export function closedPlan(p: Json, today: string) {
   };
 }
 
+/** Dự án có đơn mua nhập kho ở GL-4d (dự án có kho công trình, có kỹ thuật hiện trường và nhật ký) — có phần nhà cung cấp GL-5c. */
+export function supplierProjects(data: Json): Json[] {
+  return operatingProjects(data).filter((p: Json) => (p.kichBan?.soNgayNhatKy ?? 0) > 0 && data.nguoiDung.some((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(p.ma)));
+}
+
+/**
+ * GL-5c: ngày hóa đơn nhà cung cấp, hạn trả, ngày chi của một đơn mua đã nhập kho. Hóa đơn 3 ngày sau ngày đơn (không quá hôm nay);
+ * hạn 30 ngày (theo điều khoản đơn mua giả lập). Dự án có tình huống `NHA_CUNG_CAP_CHO_TRA`: hạn 5 ngày, đã qua mà chưa chi (đến hạn
+ * chưa trả). Dự án khác: chi đủ 7 ngày sau ngày hóa đơn (không quá hôm nay). Phiên tự động quyết.
+ */
+export function supplierInvoicePlan(orderDay: string, today: string, waiting: boolean): { ngay: string; han: string; ngayChi: string | null } {
+  const ngay = minIso(addDays(orderDay, 3), today);
+  if (waiting) {
+    const han = minIso(addDays(ngay, 5), addDays(today, -1));
+    return { ngay, han: han < ngay ? ngay : han, ngayChi: null };
+  }
+  return { ngay, han: addDays(ngay, 30), ngayChi: minIso(addDays(ngay, 7), today) };
+}
+const minIso = (a: string, b: string) => (a < b ? a : b);
+
 /** Tên bản tiến độ nhập từ tệp (dấu hiệu đã làm khi chạy lại). */
 export const mspScheduleName = (code: string) => `Tiến độ nhập từ Microsoft Project ${code} (giả lập)`;
 
@@ -185,7 +207,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -260,6 +282,7 @@ class CompanyContext {
     else if (unit.startsWith('bo-sung:')) return this.addMissingDiaries(unit.slice('bo-sung:'.length));
     else if (unit.startsWith('tien-do-msp:')) return this.importMspSchedule(unit.slice('tien-do-msp:'.length));
     else if (unit.startsWith('tien:')) return this.money(unit.slice('tien:'.length));
+    else if (unit.startsWith('tien-ncc:')) return this.supplierMoney(unit.slice('tien-ncc:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -925,6 +948,45 @@ class CompanyContext {
           lyDoChuaXacNhanBaoHanh: 'Hợp đồng hoàn trả tiền giữ lại khi nộp bảo lãnh bảo hành, không chờ hết thời hạn bảo hành (giả lập).',
         });
       }
+    }
+    return 'XONG';
+  }
+
+  /**
+   * GL-5c (docs/59 mục 3, 4; docs/45 M9-4): hóa đơn nhà cung cấp cho mỗi đơn mua đã duyệt của dự án (đơn GL-4d đã nhập đủ kho) —
+   * kế toán nhập theo đúng số lượng, đơn giá, thuế suất của đơn (đối chiếu ba chiều khớp), kế toán trưởng duyệt trả; rồi chi trả
+   * phân bổ vào hóa đơn, trừ dự án có tình huống `NHA_CUNG_CAP_CHO_TRA` (hóa đơn đến hạn chưa trả). Dấu hiệu đã làm: dự án đã có hóa
+   * đơn nhà cung cấp nào thì coi là dở dang, không làm lại.
+   */
+  private async supplierMoney(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const accountant = await this.token(this.username(this.actor('KE_TOAN', code)));
+    const chief = await this.token(this.username(this.actor('KE_TOAN_TRUONG', code)));
+    if (((await this.call(accountant, 'GET', `/du-an/${project.id}/hoa-don-nha-cung-cap`)) as unknown[]).length > 0) return 'DANG_DO';
+    const orders = ((await this.call(accountant, 'GET', `/du-an/${project.id}/don-mua`)) as { id: string; trangThai: string; ngay: string }[])
+      .filter((o) => o.trangThai === 'DA_DUYET' || o.trangThai === 'DA_DONG')
+      .reverse(); // danh sách mới nhất trước → đánh số hóa đơn theo thứ tự đơn
+    const waiting = (p.tinhHuong ?? []).includes('NHA_CUNG_CAP_CHO_TRA');
+    const today = isoDay(this.opts.today);
+    const series = `1C26T${code.replace(/[^A-Z0-9]/g, '').slice(-5)}${this.sfx.replace(/[^A-Za-z0-9]/g, '').slice(-6)}`;
+    for (const [i, head] of orders.entries()) {
+      const order = await this.call(accountant, 'GET', `/don-mua/${head.id}`);
+      const lines = (order.dong as { id: string; daNhan: string; donGia: string }[]).filter((d) => Number(d.daNhan) > 0);
+      if (!lines.length) continue; // chưa nhập kho thì chưa có hóa đơn (đối chiếu ba chiều sẽ lệch)
+      const plan = supplierInvoicePlan(String(order.ngay).slice(0, 10), today, waiting);
+      const invoice = await this.call(accountant, 'POST', `/du-an/${project.id}/hoa-don-nha-cung-cap`, {
+        donMuaId: order.id, so: String(i + 1).padStart(7, '0'), kyHieu: series, ngay: plan.ngay, hanThanhToan: plan.han, thueSuatPhanVan: order.thueSuatPhanVan ?? null,
+        ghiChu: 'Hóa đơn nhà cung cấp giả lập', dong: lines.map((d) => ({ dongDonMuaId: d.id, soLuong: d.daNhan, donGia: String(d.donGia) })),
+      });
+      if (invoice.trangThai !== 'CHO_DUYET') throw new Error(`Hóa đơn nhà cung cấp giả lập của đơn ${order.so} không khớp ba chiều (trạng thái ${invoice.trangThai}).`);
+      const approved = await this.call(chief, 'POST', `/hoa-don-nha-cung-cap/${invoice.id}/duyet-tra`);
+      if (approved.trangThai !== 'DA_DUYET' || !plan.ngayChi) continue;
+      await this.call(accountant, 'POST', `/du-an/${project.id}/chi-nha-cung-cap`, {
+        nhaCungCapId: order.nhaCungCapId, ngay: plan.ngayChi, soTien: String(approved.tong), chungTu: `UNC giả lập ${code}-${i + 1}`,
+        phanBo: [{ hoaDonId: invoice.id, soTien: String(approved.tong) }],
+      });
     }
     return 'XONG';
   }

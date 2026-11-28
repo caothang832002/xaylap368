@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { closedMoneyProjects, closedMoneyReference, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { closedMoneyProjects, closedMoneyReference, supplierProjects, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -40,8 +40,10 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     // GL-5: phần tiền của 11 dự án đang thi công, nối sau.
     expect(units.slice(89, 100)).toEqual(moneyProjects(data).map((p: Json) => `tien:${p.ma}`));
     // GL-5b: phần tiền của 5 dự án không có nhật ký (hoàn thành bảo hành, quyết toán, tạm dừng), nối sau.
-    expect(units.slice(100)).toEqual(closedMoneyProjects(data).map((p: Json) => `tien:${p.ma}`));
-    expect(units).toHaveLength(105);
+    expect(units.slice(100, 105)).toEqual(closedMoneyProjects(data).map((p: Json) => `tien:${p.ma}`));
+    // GL-5c: hóa đơn, chi trả nhà cung cấp của dự án có đơn mua nhập kho (có kho công trình và nhật ký), nối sau.
+    expect(units.slice(105)).toEqual(supplierProjects(data).map((p: Json) => `tien-ncc:${p.ma}`));
+    expect(units).toHaveLength(105 + supplierProjects(data).length);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -478,7 +480,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     expect(last.xong).toBe(true);
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);
