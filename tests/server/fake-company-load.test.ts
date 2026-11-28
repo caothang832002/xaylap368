@@ -3,12 +3,12 @@
 // - chạy lại không nhân đôi; đã nạp đủ thì lần sau bỏ qua ngay;
 // - lần chạy nào cũng tiến ít nhất một phần, hết giờ thì không bắt đầu phần mới;
 // - phần dự án bị ngắt giữa chừng không nạp lại (ghi "dở dang").
-// Bài này kiểm cơ chế nạp và khung; số liệu vận hành, tiền là việc GL-4, GL-5.
+// Bài này kiểm cơ chế nạp và khung; phần vận hành GL-4, GL-4b, GL-4c (chấm công, ca máy, nhiên liệu, bảo dưỡng, sửa chữa); tiền là việc GL-5.
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { companyBudgetMs, companyUnits, operatingProjects, loadCompanyStep, memoryProgressStore, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { companyBudgetMs, companyUnits, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -26,8 +26,11 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(operatingProjects(data).every((p: Json) => ['DANG_THI_CONG', 'TAM_DUNG'].includes(p.giaiDoan))).toBe(true);
     expect(units.slice(26, 38)).toEqual(operatingProjects(data).map((p: Json) => `van-hanh:${p.ma}`));
     // GL-4b: tiến độ – dự toán của 11 dự án đang thi công, nối sau (không đổi thứ tự các phần cũ).
-    expect(units.slice(38)).toEqual(data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `tien-do:${p.ma}`));
-    expect(units).toHaveLength(49);
+    expect(units.slice(38, 49)).toEqual(data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `tien-do:${p.ma}`));
+    // GL-4c: phần máy toàn công ty, rồi chấm công – ca máy của 12 dự án có phần vận hành, nối sau.
+    expect(units[49]).toBe('cham-cong:may');
+    expect(units.slice(50)).toEqual(operatingProjects(data).map((p: Json) => `cham-cong:${p.ma}`));
+    expect(units).toHaveLength(62);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -211,13 +214,115 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
 
       const budget = await db.costBudget.findFirstOrThrow({ where: { projectId: project.id }, include: { lines: true } });
       expect(budget.status).toBe('DA_DUYET');
-      const entries = await db.costEntry.findMany({ where: { projectId: project.id } });
+      // Chỉ bút toán ghi tay (chấm công, ca máy của GL-4c tự ghi sổ khi duyệt thẻ).
+      const entries = await db.costEntry.findMany({ where: { projectId: project.id, source: 'NHAP_TAY' } });
       if (p.kichBan.vuotChiPhiKhoanMuc) {
         expect(entries).toHaveLength(1);
         const line = budget.lines.find((l) => l.costCodeId === entries[0].costCodeId && l.wbsNodeId === entries[0].wbsNodeId)!;
         expect(entries[0].amount > line.amount).toBe(true);
       } else expect(entries).toHaveLength(0);
     }
+  });
+
+  it('GL-4c: chấm công và ca máy theo ca các ngày có nhật ký — một người một ca một ngày, thẻ đã duyệt vào sổ chi phí, dự án THE_CHAM_CONG_CHO_DUYET còn thẻ chờ duyệt, máy thuê nằm không không có giờ chạy', async () => {
+    const db = t.prisma;
+    let withSheets = 0;
+    for (const p of operatingProjects(data)) {
+      const project = await db.project.findUniqueOrThrow({ where: { code: `${p.ma}${suffix}` } });
+      const sheets = await db.timesheet.findMany({ where: { projectId: project.id }, include: { workers: true, machineLines: true } });
+      const hasEngineer = data.nguoiDung.some((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(p.ma));
+      if (!hasEngineer || !p.kichBan.soNgayNhatKy) {
+        expect(sheets).toHaveLength(0); // chưa có nhật ký thì chưa có thẻ (GL-4e)
+        continue;
+      }
+      withSheets++;
+      const day = (d: Date) => d.toISOString().slice(0, 10);
+      // Chỉ các ngày có nhật ký, đúng TIMESHEET_DAYS ngày gần nhất; ca theo danh mục ca của dự án.
+      const diaryDays = new Set((await db.siteDiary.findMany({ where: { projectId: project.id }, select: { date: true } })).map((d) => day(d.date)));
+      const sheetDays = [...new Set(sheets.map((s) => day(s.date)))].sort();
+      expect(sheetDays).toHaveLength(Math.min(TIMESHEET_DAYS, diaryDays.size));
+      expect(sheetDays.every((d) => diaryDays.has(d))).toBe(true);
+      expect(sheetDays.at(-1)).toBe([...diaryDays].sort().at(-1));
+      expect(sheets.every((s) => p.caLamViec.includes(s.shiftCode))).toBe(true);
+      if (p.caLamViec.length > 1) expect(new Set(sheets.map((s) => s.shiftCode)).size).toBe(p.caLamViec.length);
+      // Một công nhân chỉ một ca trong một ngày; mỗi người 8 giờ thường.
+      const seen = new Set<string>();
+      for (const s of sheets)
+        for (const w of s.workers) {
+          const key = `${day(s.date)}|${w.workerId}`;
+          expect(seen.has(key)).toBe(false);
+          seen.add(key);
+          expect(w.regularMinutes).toBe(480);
+        }
+      // Duyệt: dự án có tình huống thẻ chờ duyệt thì 2 ngày cuối còn chờ; còn lại đã duyệt hết.
+      const pending = sheets.filter((s) => s.status === 'CHO_DUYET');
+      expect(pending.length + sheets.filter((s) => s.status === 'DA_DUYET').length).toBe(sheets.length);
+      if (p.tinhHuong.includes('THE_CHAM_CONG_CHO_DUYET')) {
+        expect(pending.length).toBeGreaterThan(0);
+        expect(new Set(pending.map((s) => day(s.date)))).toEqual(new Set(sheetDays.slice(-2)));
+      } else expect(pending).toHaveLength(0);
+      expect(sheets.every((s) => s.status !== 'DA_DUYET' || s.approvedById !== s.authorId)).toBe(true); // người lập không tự duyệt
+      // Sổ chi phí: nhân công (tổ theo công) và ca máy (máy của 368) tự ghi khi duyệt.
+      const entries = await db.costEntry.groupBy({ by: ['source'], where: { projectId: project.id }, _count: { _all: true } });
+      const byLabor = data.dieuDong.some((d: Json) => d.duAn === p.ma && d.loai === 'TO_DOI' && !d.trungLich && data.toDoi.find((c: Json) => c.ma === d.ma).cheDoChiPhi === 'THEO_CONG');
+      // Tổ khoán, tổ thầu phụ không ghi chi phí theo công (tránh tính hai lần với hợp đồng khoán, giao thầu).
+      expect((entries.find((e) => e.source === 'CHAM_CONG')?._count._all ?? 0) > 0).toBe(byLabor);
+      expect(entries.find((e) => e.source === 'CA_MAY')?._count._all ?? 0).toBeGreaterThan(0);
+      // Số đồng hồ cuối − đầu ca khớp đúng giờ chạy.
+      const lines = sheets.flatMap((s) => s.machineLines);
+      expect(lines.length).toBeGreaterThan(0);
+      for (const l of lines.filter((x) => x.meterStart && x.meterEnd)) expect(Math.round((Number(l.meterEnd) - Number(l.meterStart)) * 60)).toBe(l.runMinutes);
+      expect(lines.every((l) => l.idleMinutes === 0 || l.idleReason)).toBe(true);
+    }
+    expect(withSheets).toBe(8);
+    // Máy thuê đang nằm không: không có giờ chạy ở thẻ nào.
+    const idle = data.may.filter((m: Json) => m.thue?.dangNamKhong).map((m: Json) => `${m.ma}${suffix}`);
+    expect(idle.length).toBeGreaterThan(0);
+    expect(await db.timesheetMachineLine.count({ where: { machine: { code: { in: idle } } } })).toBe(0);
+  });
+
+  it('GL-4c: nhiên liệu theo tuần ≈ định mức × giờ chạy; kế hoạch bảo dưỡng cho mọi máy của 368 (vài máy đến hạn có lệnh bảo dưỡng); máy DANG_SUA qua lệnh sửa chữa', async () => {
+    const db = t.prisma;
+    const machines = await db.machine.findMany({ where: { code: { endsWith: suffix } } });
+    const byCode = new Map(machines.map((m) => [m.code, m]));
+    // Nhiên liệu: mỗi máy có giờ chạy và có định mức tiêu hao đều có lần đổ; tổng lít ÷ tổng giờ chạy trong khoảng 95–105% định mức (máy đo theo giờ).
+    const lines = await db.timesheetMachineLine.findMany({ where: { machine: { code: { endsWith: suffix } } } });
+    const runBy = new Map<string, number>();
+    for (const l of lines) runBy.set(l.machineId, (runBy.get(l.machineId) ?? 0) + l.runMinutes);
+    let checked = 0;
+    for (const [machineId, minutes] of runBy) {
+      const m = machines.find((x) => x.id === machineId)!;
+      const spec = data.may.find((x: Json) => `${x.ma}${suffix}` === m.code);
+      const fuel = await db.fuelLog.findMany({ where: { machineId } });
+      expect(fuel.length > 0).toBe(Boolean(Number(spec.dinhMucNhienLieu)));
+      if (spec.donViDo !== 'GIO_MAY') continue;
+      const ratio = fuel.reduce((sum, f) => sum + Number(f.quantity), 0) / (minutes / 60) / Number(spec.dinhMucNhienLieu);
+      expect(ratio).toBeGreaterThan(0.94);
+      expect(ratio).toBeLessThan(1.06);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(10);
+
+    // Kế hoạch bảo dưỡng: mỗi máy của 368 một kế hoạch riêng (giờ máy hoặc ngày).
+    const own = data.may.filter((m: Json) => m.soHuu === 'CUA_368');
+    const plans = await db.maintenancePlan.findMany({ where: { machine: { code: { endsWith: suffix } } } });
+    expect(plans).toHaveLength(own.length);
+    expect(plans.filter((x) => x.intervalHours !== null)).toHaveLength(own.filter((m: Json) => m.donViDo === 'GIO_MAY').length);
+    const maintenance = await db.workOrder.findMany({ where: { kind: 'BAO_DUONG', machine: { code: { endsWith: suffix } } } });
+    expect(maintenance.length).toBeGreaterThan(0); // máy đã chạy quá chu kỳ: phần mềm tự tạo lệnh bảo dưỡng
+
+    // Máy đang sửa: trạng thái DANG_SUA nhờ lệnh sửa chữa đang sửa, không đổi tay.
+    const repairing = data.may.filter((m: Json) => m.trangThai === 'DANG_SUA');
+    expect(repairing.length).toBeGreaterThan(0);
+    for (const m of repairing) {
+      const machine = byCode.get(`${m.ma}${suffix}`)!;
+      expect(machine.status).toBe('DANG_SUA');
+      const orders = await db.workOrder.findMany({ where: { machineId: machine.id, kind: 'SUA_CHUA' } });
+      expect(orders).toHaveLength(1);
+      expect(orders[0].status).toBe('DANG_SUA');
+      expect(orders[0].severity).toBe('DUNG_MAY');
+    }
+    expect(machines.filter((m) => m.status === 'DANG_SUA')).toHaveLength(repairing.length);
   });
 
   it('GL-3: chạy lại không nhân đôi — đã nạp đủ thì bỏ qua ngay; mất dấu tiến độ thì danh mục bỏ qua mã đã có, dự án đã có ghi "dở dang" và không nạp lại', async () => {
@@ -234,6 +339,10 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
         t.prisma.project.findMany({ where: { code: mine }, select: { id: true } }).then((ps) => t.prisma.guarantee.count({ where: { projectId: { in: ps.map((x) => x.id) } } })),
         t.prisma.laborRate.count({ where: { note: 'Đơn giá công nội bộ giả lập' } }),
         t.prisma.machineRate.count({ where: { machine: { code: mine } } }),
+        t.prisma.project.findMany({ where: { code: mine }, select: { id: true } }).then((ps) => t.prisma.timesheet.count({ where: { projectId: { in: ps.map((x) => x.id) } } })),
+        t.prisma.maintenancePlan.count({ where: { machine: { code: mine } } }),
+        t.prisma.workOrder.count({ where: { kind: 'SUA_CHUA', machine: { code: mine } } }),
+        t.prisma.fuelLog.count({ where: { machine: { code: mine } } }),
       ]);
     const before = await count();
     const again = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 180_000 }, store);
@@ -247,8 +356,10 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     let last = first;
     for (let i = 0; i < 30 && !last.xong; i++) last = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 0 }, lost);
     expect(last.xong).toBe(true);
-    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong']);
-    expect(lost.value!.dangDo).toEqual(companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong')));
+    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may']);
+    expect(lost.value!.dangDo).toEqual(
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may')),
+    );
     expect(await count()).toEqual(before);
   }, 300_000);
 });
