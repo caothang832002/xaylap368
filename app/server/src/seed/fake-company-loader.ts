@@ -87,6 +87,8 @@ export function companyUnits(data: Json): string[] {
     ...data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `tien-do:${p.ma}`),
     // GL-4c: số đồng hồ ban đầu, kế hoạch bảo dưỡng, máy đang sửa (toàn công ty), rồi chấm công – ca máy – nhiên liệu từng dự án.
     'cham-cong:may', ...operatingProjects(data).map((p: Json) => `cham-cong:${p.ma}`),
+    // GL-4d: kho của các dự án có kho công trình (định mức, đề xuất, mua, nhập, chuyển từ kho tổng, xuất, vượt định mức).
+    ...operatingProjects(data).map((p: Json) => `kho:${p.ma}`),
   ];
 }
 
@@ -111,7 +113,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -181,6 +183,7 @@ class CompanyContext {
     else if (unit.startsWith('tien-do:')) return this.scheduleAndBudget(unit.slice('tien-do:'.length));
     else if (unit === 'cham-cong:may') return this.machineCare();
     else if (unit.startsWith('cham-cong:')) return this.timesheets(unit.slice('cham-cong:'.length));
+    else if (unit.startsWith('kho:')) return this.stock(unit.slice('kho:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1141,10 +1144,237 @@ class CompanyContext {
     }
     return 'XONG';
   }
+
+  // ================================================================ GL-4d: kho — định mức, đề xuất, mua, nhập, chuyển, xuất
+
+  private async warehouseId(code: string): Promise<string | null> {
+    const rows = (await this.call(this.admin, 'GET', '/kho')) as { id: string; ma?: string; code?: string }[];
+    return rows.find((r) => (r.ma ?? r.code) === `${code}${this.sfx}`)?.id ?? null;
+  }
+
+  /**
+   * Kho của một dự án có kho công trình (GL-4d, docs/45):
+   * - định mức vật tư theo dòng BOQ phần việc của 368 (phòng vật tư ghi vào phiên bản hiệu lực): mỗi loại công việc một vật tư chính
+   *   theo bảng {@link NORM_OF_WORK} — định mức do phần mềm chọn cho dữ liệu giả, không phải định mức nhà nước;
+   * - dự án có nhật ký đã xác nhận: chọn tối đa 4 cặp dòng BOQ – vật tư có lượng "được phép dùng đến nay"; vật tư thứ nhất đi đường mua
+   *   (chỉ huy trưởng đề xuất, giám đốc dự án duyệt → phòng vật tư lập đơn mua, giám đốc dự án duyệt — giá trị giữ dưới hạn mức một cấp
+   *   → nhập kho theo đơn mua), phần còn lại chuyển từ kho tổng; rồi xuất cho hạng mục 90% lượng được phép (còn tồn ở kho);
+   * - `vuotDinhMuc: CANH_BAO`: một lần xuất làm lũy kế 103% lượng được phép (cảnh báo, vẫn ghi sổ);
+   * - `vuotDinhMuc: CHAN_CHO_GIAI_TRINH`: phiếu xuất vượt quá ngưỡng cần duyệt, có giải trình, để nháp chờ giám đốc dự án duyệt;
+   * - `DE_XUAT_VAT_TU_CHO_DUYET`: thêm một đề xuất đã gửi còn chờ duyệt;
+   * - dự án chưa có nhật ký đã xác nhận: chỉ chuyển một ít vật tư từ kho tổng về (có tồn), chưa xuất.
+   * Kho tổng không có thủ kho trong tệp: tài khoản nạp (quản trị) ghi phiếu nhập kho tổng (không theo đơn mua, có lý do) và phiếu điều
+   * chuyển; dự án không có thủ kho cũng do quản trị ghi phiếu. Dấu hiệu đã làm: kho công trình đã có phiếu thì coi là dở dang.
+   */
+  private async stock(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const projectId = project.id;
+    const siteStore = await this.warehouseId(this.data.kho.find((k: Json) => k.duAn === code).ma);
+    const mainStore = await this.warehouseId(this.data.kho.find((k: Json) => !k.duAn).ma);
+    if (!siteStore || !mainStore) throw new Error(`Dự án ${code}: kho công trình hoặc kho tổng chưa có (phần van-hanh chưa nạp).`);
+    if (((await this.call(this.admin, 'GET', `/kho/${siteStore}/phieu`)) as unknown[]).length > 0) return 'DANG_DO';
+
+    const purchasing = await this.token(this.username(this.actor('PHONG_VAT_TU', code)));
+    // Chỉ huy trưởng, giám đốc dự án chỉ cần khi có đề xuất (dự án tạm dừng có thể không có chỉ huy trưởng).
+    const manager = () => this.token(this.username(this.actor('CHI_HUY_TRUONG', code)));
+    const director = () => this.token(this.username(this.actor('GIAM_DOC_DU_AN', code)));
+    const keeperUser = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'THU_KHO' && u.duAn.includes(code));
+    const keeper = keeperUser ? await this.token(this.username(keeperUser)) : this.admin;
+    const today = isoDay(this.opts.today);
+    const materials = new Map(((await this.call(this.admin, 'GET', '/vat-tu?tatCa=1')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    const specOf = new Map<string, Json>(this.data.vatTu.map((m: Json) => [m.ma, m]));
+    const materialId = (ma: string) => materials.get(`${ma}${this.sfx}`)!;
+
+    // 1. Định mức theo dòng BOQ phần việc của 368.
+    const contracts = (await this.call(purchasing, 'GET', `/du-an/${projectId}/hop-dong`)) as { id: string; direction: string }[];
+    const main = contracts.find((c) => c.direction === 'NHAN_THAU')!;
+    const boq = (await this.call(this.admin, 'GET', `/hop-dong/${main.id}/boq`)) as { phienBan: { id: string }; dong: BoqRow[] };
+    const h = p.hopDongNhanThau;
+    const selfParts = new Set<string>((h.lienDanh ?? []).filter((m: Json) => m.doiTac === 'xl368').map((m: Json) => m.phamVi));
+    const normRows = boq.dong
+      .filter((l) => selfParts.size === 0 || selfParts.has(l.part.code))
+      .map((l) => ({ line: l, norm: NORM_OF_WORK[(l.code ?? '').replace(/^GLC\./, '').replace(/\d+$/, '')] }))
+      .filter((x) => x.norm);
+    if (!normRows.length) return 'XONG';
+    await this.call(purchasing, 'PUT', `/phien-ban/${boq.phienBan.id}/dinh-muc`, {
+      nguon: 'Định mức giả lập (phần mềm chọn cho dữ liệu giả)',
+      dong: normRows.map((x) => ({ dongBoqKey: x.line.lineKey, vatTuId: materialId(x.norm[0]), dinhMuc: x.norm[1] })),
+    });
+
+    // 2. Chọn các cặp dòng BOQ – vật tư sẽ cấp và xuất.
+    const compare = (await this.call(purchasing, 'GET', `/hop-dong/${main.id}/dinh-muc/doi-chieu`)) as { dong: { dongBoqKey: string; vatTuId: string; coDinhMuc: boolean; duocPhep: string; nhuCau: string }[] };
+    const lineOf = new Map(boq.dong.map((l) => [l.lineKey, l]));
+    const codeOfMaterial = new Map([...materials].map(([ma, id]) => [id, ma.slice(0, ma.length - this.sfx.length)]));
+    const withAllowance = compare.dong.filter((r) => r.coDinhMuc && toMilli(r.duocPhep) > 0n).slice(0, 4);
+    const scenario = p.kichBan?.vuotDinhMuc ?? null;
+    type Pick = { lineKey: string; wbs: string | null; material: string; issue: bigint; demand: bigint; level: string | null };
+    const picks: Pick[] = withAllowance.map((r, i) => {
+      const allowed = toMilli(r.duocPhep);
+      const over = scenario === 'CANH_BAO' && i === 0;
+      return { lineKey: r.dongBoqKey, wbs: lineOf.get(r.dongBoqKey)?.wbsNodeId ?? null, material: codeOfMaterial.get(r.vatTuId)!, issue: over ? (allowed * 103n) / 100n : (allowed * 90n) / 100n, demand: toMilli(r.nhuCau), level: over ? 'CANH_BAO' : null };
+    });
+    // Chưa có nhật ký đã xác nhận: lấy 2 dòng có định mức đầu tiên, chỉ đưa vật tư về kho (5% nhu cầu), chưa xuất — trừ dự án có
+    // tình huống "chặn chờ giải trình" (phiếu xuất vượt ngưỡng cần duyệt để nháp).
+    const noDiary = picks.length === 0;
+    if (noDiary) {
+      for (const r of compare.dong.filter((x) => x.coDinhMuc && toMilli(x.nhuCau) > 0n).slice(0, 2)) {
+        const demand = toMilli(r.nhuCau);
+        picks.push({ lineKey: r.dongBoqKey, wbs: lineOf.get(r.dongBoqKey)?.wbsNodeId ?? null, material: codeOfMaterial.get(r.vatTuId)!, issue: (demand * 5n) / 100n, demand, level: null });
+      }
+    }
+    if (!picks.length) return 'XONG';
+
+    // Số cần đưa về kho theo vật tư: lượng sẽ xuất + 10% dự phòng (còn tồn).
+    const need = new Map<string, bigint>();
+    for (const x of picks) need.set(x.material, (need.get(x.material) ?? 0n) + (x.issue * 110n) / 100n);
+    const priceOf = (ma: string) => BigInt(PRICE_OF_GROUP[specOf.get(ma)?.nhom] ?? 100_000);
+
+    // 3. Đường mua cho vật tư thứ nhất (dự án có nhật ký): đề xuất → duyệt → đơn mua → duyệt → nhập kho theo đơn mua.
+    const transfer = new Map(need);
+    if (!noDiary) {
+      const first = picks[0].material;
+      const price = priceOf(first);
+      const cap = (ORDER_CAP * 1000n) / price; // phần nghìn đơn vị
+      // Mỗi dòng đề xuất không vượt nhu cầu theo định mức của dòng BOQ đó; cả đơn giữ dưới hạn mức một cấp.
+      const firstPicks = picks.filter((x) => x.material === first);
+      const wanted = firstPicks.map((x) => minBig((x.issue * 110n) / 100n, x.demand));
+      const wantedTotal = wanted.reduce((sum, q) => sum + q, 0n);
+      const shares = wantedTotal > cap ? wanted.map((q) => (q * cap) / wantedTotal) : wanted;
+      const qty = shares.reduce((sum, q) => sum + q, 0n);
+      if (qty > 0n) {
+        const req = await this.call(await manager(), 'POST', `/du-an/${projectId}/de-xuat-vat-tu`, {
+          ngay: addDays(today, -16),
+          ghiChu: 'Đề xuất vật tư giả lập',
+          dong: firstPicks.map((x, i) => ({ vatTuId: materialId(first), soLuong: fromMilli(shares[i]), ngayCan: addDays(today, -13), dongBoqKey: x.lineKey, hangMucId: x.wbs })).filter((_d, i) => shares[i] > 0n),
+        });
+        await this.call(await manager(), 'POST', `/de-xuat-vat-tu/${req.id}/gui`);
+        const approved = await this.call(await director(), 'POST', `/de-xuat-vat-tu/${req.id}/duyet`, {});
+        const suppliers = (await this.call(purchasing, 'GET', '/nha-cung-cap')) as { id: string; ma: string }[];
+        const ncc = this.data.doiTac.filter((x: Json) => [x.vaiTro].flat().includes('NHA_CUNG_CAP'));
+        const supplierCode = `${ncc[hash(code) % ncc.length].ma}${this.sfx}`;
+        const supplier = suppliers.find((s) => s.ma === supplierCode);
+        if (!supplier) throw new Error(`Không tìm thấy nhà cung cấp giả lập ${supplierCode}.`);
+        const order = await this.call(purchasing, 'POST', `/du-an/${projectId}/don-mua`, {
+          ngay: addDays(today, -15),
+          nhaCungCapId: supplier.id,
+          thueSuatPhanVan: 800,
+          ngayGiaoDuKien: addDays(today, -13),
+          dieuKhoanThanhToan: 'Thanh toán trong 30 ngày kể từ ngày giao đủ hàng (giả lập)',
+          dong: (approved.dong as { id: string; soLuongDuyet?: string; soLuong: string }[]).map((d) => ({ dongDeXuatId: d.id, soLuong: d.soLuongDuyet ?? d.soLuong, donGia: price.toString() })),
+        });
+        await this.call(purchasing, 'POST', `/don-mua/${order.id}/trinh`);
+        await this.call(await director(), 'POST', `/don-mua/${order.id}/duyet`, {});
+        const receipt = await this.call(keeper, 'POST', `/kho/${siteStore}/phieu`, {
+          loai: 'PHIEU_NHAP',
+          ngay: addDays(today, -13),
+          donMuaId: order.id,
+          soChungTu: `BBGN-${code}${this.sfx} (giả lập)`,
+          dong: (order.dong as { id: string; soLuong: string }[]).map((d) => ({ dongDonMuaId: d.id, soLuong: d.soLuong })),
+        });
+        await this.call(keeper, 'POST', `/phieu-kho/${receipt.id}/ghi-so`);
+        transfer.set(first, need.get(first)! > qty ? need.get(first)! - qty : 0n);
+      }
+    }
+
+    // 4. Phần còn lại: nhập kho tổng (tồn chuyển sang phần mềm) rồi điều chuyển về kho công trình.
+    const moving = [...transfer].filter(([, q]) => q > 0n);
+    if (moving.length) {
+      const stockIn = await this.call(this.admin, 'POST', `/kho/${mainStore}/phieu`, {
+        loai: 'PHIEU_NHAP',
+        ngay: addDays(today, -20),
+        soChungTu: `TDK-${code}${this.sfx} (giả lập)`,
+        lyDo: 'Tồn kho tổng chuyển sang phần mềm (giả lập)',
+        dong: moving.map(([ma, q]) => ({ vatTuId: materialId(ma), soLuong: fromMilli(q), donGia: priceOf(ma).toString() })),
+      });
+      await this.call(this.admin, 'POST', `/phieu-kho/${stockIn.id}/ghi-so`);
+      const move = await this.call(this.admin, 'POST', `/kho/${mainStore}/phieu`, {
+        loai: 'DIEU_CHUYEN',
+        ngay: addDays(today, -12),
+        khoNhanId: siteStore,
+        lyDo: `Chuyển vật tư từ kho tổng về công trình ${code} (giả lập)`,
+        dong: moving.map(([ma, q]) => ({ vatTuId: materialId(ma), soLuong: fromMilli(q) })),
+      });
+      await this.call(this.admin, 'POST', `/phieu-kho/${move.id}/ghi-so`);
+    }
+
+    // 5. Xuất cho hạng mục (ghi sổ; mức cảnh báo vẫn ghi sổ). Dự án chặn chờ giải trình: phiếu vượt ngưỡng để nháp chờ duyệt.
+    if (!noDiary) {
+      for (const x of picks) {
+        if (x.issue <= 0n) continue;
+        const issue = await this.call(keeper, 'POST', `/kho/${siteStore}/phieu`, {
+          loai: 'PHIEU_XUAT',
+          ngay: today,
+          doiTuongXuat: 'HANG_MUC',
+          hangMucId: x.wbs,
+          lyDo: x.level === 'CANH_BAO' ? 'Xuất bù hao hụt khi thi công (giả lập)' : 'Xuất vật tư thi công (giả lập)',
+          dong: [{ vatTuId: materialId(x.material), soLuong: fromMilli(x.issue), dongBoqKey: x.lineKey }],
+        });
+        await this.call(keeper, 'POST', `/phieu-kho/${issue.id}/ghi-so`);
+      }
+    } else if (scenario === 'CHAN_CHO_GIAI_TRINH') {
+      const x = picks[0];
+      await this.call(keeper, 'POST', `/kho/${siteStore}/phieu`, {
+        loai: 'PHIEU_XUAT',
+        ngay: today,
+        doiTuongXuat: 'HANG_MUC',
+        hangMucId: x.wbs,
+        lyDo: 'Giải trình: cần vật tư thi công trước khi nhật ký các ngày qua được xác nhận (giả lập)',
+        dong: [{ vatTuId: materialId(x.material), soLuong: fromMilli(x.issue), dongBoqKey: x.lineKey }],
+      });
+    }
+
+    // 6. Đề xuất còn chờ duyệt (tình huống của kịch bản): 10% nhu cầu của dòng thứ hai (hoặc thứ nhất).
+    if ((p.tinhHuong ?? []).includes('DE_XUAT_VAT_TU_CHO_DUYET')) {
+      const x = picks[1] ?? picks[0];
+      const pending = await this.call(await manager(), 'POST', `/du-an/${projectId}/de-xuat-vat-tu`, {
+        ngay: addDays(today, -1),
+        ghiChu: 'Đề xuất vật tư đợt tiếp theo (giả lập)',
+        dong: [{ vatTuId: materialId(x.material), soLuong: fromMilli(x.demand / 10n || 1000n), ngayCan: addDays(today, 5), dongBoqKey: x.lineKey, hangMucId: x.wbs }],
+      });
+      await this.call(await manager(), 'POST', `/de-xuat-vat-tu/${pending.id}/gui`);
+    }
+    return 'XONG';
+  }
 }
 
 /** GL-4c: số ngày có nhật ký gần nhất được chấm công (do phần mềm chọn cho dữ liệu giả). */
 export const TIMESHEET_DAYS = 14;
+
+/**
+ * GL-4d: vật tư chính và định mức (đơn vị vật tư trên một đơn vị khối lượng) theo loại công việc — phần chữ của mã hiệu BOQ trong tệp
+ * (GLC.BT1 → BT). Số do phần mềm chọn cho dữ liệu giả, KHÔNG phải định mức nhà nước. Loại công việc không có ở đây thì không gắn định mức.
+ */
+export const NORM_OF_WORK: Record<string, [string, string]> = {
+  BT: ['GLC-VT-059', '1.025'], // bê tông mố, trụ → bê tông thương phẩm C30
+  BK: ['GLC-VT-058', '1.025'], // bê tông thân kè → C25
+  RA: ['GLC-VT-058', '0.35'], // rãnh dọc bê tông (m) → C25
+  CK: ['GLC-VT-060', '0.85'], // cọc khoan nhồi D1000 (m) → C35
+  CT: ['GLC-VT-013', '1.02'], // cốt thép → thép thanh vằn D18
+  CP: ['GLC-VT-046', '1.25'], // móng cấp phối đá dăm loại II
+  BN: ['GLC-VT-054', '0.17'], // bê tông nhựa dày 7 cm (m2) → tấn
+  TN: ['GLC-VT-051', '0.001'], // tưới nhựa thấm bám 1 kg/m2 → tấn
+  ATG: ['GLC-VT-095', '1'], // hộ lan tôn lượn sóng
+  GC: ['GLC-VT-029', '1'], // gối cầu cao su
+  KC: ['GLC-VT-034', '1'], // khe co giãn răng lược
+  VD: ['GLC-VT-098', '1.1'], // vải địa kỹ thuật
+  CC: ['GLC-VT-069', '1.01'], // cọc BTCT 30x30
+  CH: ['GLC-VT-081', '0.5'], // cống hộp 2x2 m (m) → đốt 2 m
+  SK: ['GLC-VT-091', '3.5'], // sơn kẻ đường nhiệt dẻo (m2) → kg
+  CN: ['GLC-VT-115', '1.1'], // chống thấm màng khò nóng
+  DT: ['GLC-VT-021', '1.03'], // dầm thép tổ hợp → thép hình
+  CV: ['GLC-VT-073', '1'], // cọc ván thép tạm
+};
+/** GL-4d: đơn giá mua giả lập theo nhóm vật tư (đồng trên một đơn vị vật tư) — chỉ cho dữ liệu giả. */
+const PRICE_OF_GROUP: Record<string, number> = {
+  XI_MANG: 1_650_000, THEP: 15_800_000, DU_UNG_LUC: 32_000_000, GOI_CAU: 4_500_000, KHE_CO_GIAN: 6_800_000, DA: 380_000, CAT: 320_000, CAP_PHOI: 290_000,
+  NHUA: 14_500_000, BE_TONG_NHUA: 1_450_000, BE_TONG_TP: 1_380_000, COC: 480_000, ONG_CONG: 2_600_000, AN_TOAN_GT: 650_000, SON: 38_000, HO_LAN: 650_000,
+  DIA_KY_THUAT: 18_000, COP_PHA: 250_000, PHU_KIEN: 60_000, PHU_GIA: 45_000, NHIEN_LIEU: 21_000, KHAC: 100_000,
+};
+/** GL-4d: giá trị trước thuế tối đa của một đơn mua giả lập — giữ dưới hạn mức duyệt một cấp mặc định (giám đốc dự án). */
+const ORDER_CAP = 400_000_000n;
+const minBig = (...values: bigint[]) => values.reduce((m, v) => (v < m ? v : m));
 
 const DAY_MS = 86_400_000;
 function isoDay(d: Date): string {
