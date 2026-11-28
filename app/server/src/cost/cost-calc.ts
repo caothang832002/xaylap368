@@ -9,8 +9,8 @@ import { applyRate, DEFAULT_ROUNDING, lineAmount, parseMoneyText, type Money } f
 
 export const COST_SETTING_KEY = 'chiPhi';
 
-/** Nguồn tự gom của sổ chi phí (việc M12-6 ghi); mỗi nguồn một khoản mục mặc định. */
-export const AUTO_COST_SOURCES = ['KHO_XUAT', 'THAU_PHU', 'HOA_DON_NCC'] as const;
+/** Nguồn tự gom của sổ chi phí (việc M12-6 ghi; CHAM_CONG, CA_MAY việc M13-9 ghi); mỗi nguồn một khoản mục mặc định. */
+export const AUTO_COST_SOURCES = ['KHO_XUAT', 'THAU_PHU', 'HOA_DON_NCC', 'CHAM_CONG', 'CA_MAY'] as const;
 export const COST_SOURCES = [...AUTO_COST_SOURCES, 'NHAP_TAY'] as const;
 export type CostSource = (typeof COST_SOURCES)[number];
 
@@ -18,7 +18,10 @@ const zCode = z.string().trim().min(1).max(30);
 export const CostConfigInput = z
   .object({
     /** Mã khoản mục mặc định cho từng nguồn tự gom. */
-    khoanMucTheoNguon: z.object({ KHO_XUAT: zCode, THAU_PHU: zCode, HOA_DON_NCC: zCode }),
+    // M13-9: CHAM_CONG, CA_MAY có mặc định để cấu hình đã lưu trước M13-9 (chỉ ba nguồn) vẫn đọc được.
+    khoanMucTheoNguon: z.object({ KHO_XUAT: zCode, THAU_PHU: zCode, HOA_DON_NCC: zCode, CHAM_CONG: zCode.default('NC'), CA_MAY: zCode.default('MTC') }),
+    /** M13-9 (docs/49 mục 4.9, 10): khoản mục của phiếu xuất kho đối tượng MAY_THI_CONG (nhiên liệu, phụ tùng) — mặc định MTC. */
+    khoanMucXuatChoMay: zCode.default('MTC'),
     /**
      * M12-6 (docs/48 mục 4.5): ánh xạ nhóm vật tư (trường `group` của vật tư) → mã khoản mục, cho kho xuất và hóa đơn hàng giao
      * thẳng. Nhóm không có trong ánh xạ thì dùng khoản mục mặc định của nguồn. Mặc định trống.
@@ -35,7 +38,8 @@ export type CostConfig = z.infer<typeof CostConfigInput>;
 
 /** Mặc định theo docs/48 mục 3.2: kho xuất → VL, thầu phụ → TP, hóa đơn nhà cung cấp không qua kho → VL; 90% sắp vượt, 100% vượt. */
 export const DEFAULT_COST_CONFIG: CostConfig = {
-  khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL' },
+  khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC' },
+  khoanMucXuatChoMay: 'MTC',
   khoanMucTheoNhomVatTu: {},
   nguongSapVuotPhanVan: 9000,
   nguongVuotPhanVan: 10_000,
@@ -44,7 +48,10 @@ export const DEFAULT_COST_CONFIG: CostConfig = {
 
 /** Cấu hình thiếu hoặc hỏng thì dùng mặc định (không để một giá trị lạ làm hỏng báo cáo). */
 export function costConfigOf(stored: unknown): CostConfig {
-  const parsed = CostConfigInput.safeParse({ ...DEFAULT_COST_CONFIG, ...(stored && typeof stored === 'object' ? stored : {}) });
+  const value = stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : {};
+  // Ánh xạ nguồn → khoản mục gộp theo từng nguồn: cấu hình lưu trước khi có nguồn mới vẫn giữ các nguồn cũ người dùng đã đặt.
+  const bySource = value.khoanMucTheoNguon && typeof value.khoanMucTheoNguon === 'object' ? value.khoanMucTheoNguon : {};
+  const parsed = CostConfigInput.safeParse({ ...DEFAULT_COST_CONFIG, ...value, khoanMucTheoNguon: { ...DEFAULT_COST_CONFIG.khoanMucTheoNguon, ...bySource } });
   return parsed.success ? parsed.data : DEFAULT_COST_CONFIG;
 }
 

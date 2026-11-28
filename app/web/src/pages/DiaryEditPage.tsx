@@ -13,6 +13,8 @@ import {
   emptyIncident,
   emptyMaterial,
   emptyResource,
+  applyTimesheetSuggestion,
+  type TimesheetSuggestion,
   emptyWorkLine,
   flattenWbs,
   INCIDENT_TYPES,
@@ -158,6 +160,40 @@ export interface EditorValue {
   noiDung: DiaryContent;
 }
 
+/**
+ * M13-9 (docs/49 mục 4.8): nút "Lấy từ chấm công" — điền nhân lực (số người có mặt theo tổ) và thiết bị (giờ máy chạy) từ thẻ chấm
+ * công đã duyệt cùng ngày, ca. Chỉ gợi ý; cần mạng.
+ */
+function FromTimesheets({ projectId, ngay, ca, onApply }: { projectId: string; ngay: string; ca: string; onApply: (s: TimesheetSuggestion) => void }) {
+  const [note, setNote] = useState<{ tone: 'dat' | 'cho' | 'loi'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const s = await api.get<TimesheetSuggestion>(`/du-an/${projectId}/nhat-ky/tu-cham-cong?ngay=${ngay}&ca=${ca}`);
+      if (s.soThe === 0) setNote({ tone: 'cho', text: 'Chưa có thẻ chấm công đã duyệt cho ngày và ca này.' });
+      else {
+        onApply(s);
+        setNote({ tone: 'dat', text: `Đã điền từ ${s.soThe} thẻ chấm công đã duyệt: ${s.nhanLuc.length} dòng nhân lực, ${s.thietBi.length} dòng thiết bị. Kiểm tra và sửa nếu cần.` });
+      }
+    } catch (error) {
+      setNote({ tone: 'loi', text: `Chưa lấy được từ chấm công: ${errorText(error)}` });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <p className="ui-chu-phu ui-chu-nho">Điền nhân lực và thiết bị từ thẻ chấm công đã duyệt cùng ngày, ca. Dòng cùng tên được cập nhật số lượng; dòng bạn tự ghi khác vẫn giữ.</p>
+      <Button variant="phu" small onClick={() => void load()} disabled={busy}>
+        {busy ? 'Đang lấy…' : 'Lấy từ chấm công'}
+      </Button>
+      {note && <Notice tone={note.tone}>{note.text}</Notice>}
+    </>
+  );
+}
+
 /** Form nội dung nhật ký. `lockDay`: bản đính chính giữ nguyên ngày và ca của bản gốc. */
 export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { projectId: string; value: EditorValue; onChange: (value: EditorValue) => void; lockDay?: boolean }) {
   const content = value.noiDung;
@@ -264,6 +300,10 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
             </>
           )}
         />
+      </Section>
+
+      <Section title="Lấy từ chấm công">
+        <FromTimesheets projectId={projectId} ngay={value.ngay} ca={value.ca} onApply={(s) => onChange({ ...value, noiDung: applyTimesheetSuggestion(content, s) })} />
       </Section>
 
       <Section title="Nhân lực">

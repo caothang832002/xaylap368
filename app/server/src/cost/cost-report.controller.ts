@@ -12,8 +12,8 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { projectOr404 } from '../fieldwork/fieldwork-queries.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { rebuildProjectLedger } from './cost-posting.js';
+import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { missingTimesheetRates, rebuildProjectLedger, syncTimesheetCost } from './cost-posting.js';
 import { XLSX_MIME } from './cost-queries.js';
 import { outline as treeOutline, type Figures } from './cost-report-calc.js';
 import { loadCostReport } from './cost-report-queries.js';
@@ -114,6 +114,39 @@ export class CostReportController {
       khoanMucThieu: result.missingCodes,
       chenhLech: result.diffs.map((d) => ({ nguon: d.source, maNguon: d.sourceId, hangMucId: d.wbsNodeId, khoanMucId: d.costCodeId, trenSo: d.source === 'THAU_PHU' && !showSub ? null : d.onLedger, dungLai: d.source === 'THAU_PHU' && !showSub ? null : d.expected })),
     };
+  }
+
+  /**
+   * M13-9 (docs/49 mục 4.9): công nhân, máy của 368 có giờ trên thẻ chấm công đã duyệt mà chưa có đơn giá nội bộ hiệu lực tại ngày
+   * thẻ — chưa ghi sổ. Không có số tiền; xem cần CHI_PHI_XEM hoặc DON_GIA_NOI_BO_XEM ở dự án.
+   */
+  @Get('du-an/:projectId/chi-phi/thieu-don-gia')
+  async missingRates(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+    const scoped = this.prisma.forUser(me);
+    await projectOr404(scoped, projectId);
+    if (!can(me, 'CHI_PHI_XEM', projectId) && !can(me, 'DON_GIA_NOI_BO_XEM', projectId)) requirePermission(me, 'CHI_PHI_XEM', projectId);
+    const rows = await missingTimesheetRates(scoped, projectId);
+    return rows.map((r) => ({ loai: r.loai, theChamCongId: r.timesheetId, ngay: r.ngay, doiTuongId: r.doiTuongId, ma: r.ma, ten: r.ten, nhom: r.nhom, gio: Math.round((r.phut / 60) * 100) / 100 }));
+  }
+
+  /**
+   * M13-9: ghi bù sau khi bổ sung đơn giá — đồng bộ lại sổ với mọi thẻ chấm công đã duyệt còn hiệu lực của dự án (chỉ thêm phần chênh,
+   * gồm cả thẻ mà đơn giá đổi lùi ngày). Cần CHI_PHI_GHI.
+   */
+  @Post('du-an/:projectId/chi-phi/thieu-don-gia/ghi-bu')
+  async backfillRates(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+    const scoped = this.prisma.forUser(me);
+    await projectOr404(scoped, projectId);
+    requirePermission(me, 'CHI_PHI_GHI', projectId);
+    return scoped.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId}::uuid FOR UPDATE`;
+      const sheets = await tx.timesheet.findMany({ where: { projectId, status: 'DA_DUYET', supersededAt: null }, select: { id: true } });
+      let written = 0;
+      for (const sh of sheets) written += await syncTimesheetCost(tx as unknown as ScopedPrisma, sh.id, me.userId);
+      const conThieu = (await missingTimesheetRates(tx as unknown as ScopedPrisma, projectId)).length;
+      await writeAudit(tx, { entityType: 'CostEntry', entityId: projectId, action: 'GHI_BU_CHAM_CONG', projectId, userId: me.userId, after: { soThe: sheets.length, soButToanGhiBu: written, conThieu } });
+      return { soThe: sheets.length, soButToanGhiBu: written, conThieuDonGia: conThieu };
+    });
   }
 
   private async build(me: UserContext, projectId: string, ngay?: string) {

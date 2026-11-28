@@ -17,6 +17,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { parseChainage } from '../wbs/chainage.js';
 import { CONFIRM_ROLE_LABELS, CONFIRM_ROLE_OF_SYSTEM_ROLE, cumulativeRows, DEFAULT_CONFIRM_ROLES, requiresStopOrder, statusAfterDecisions, type ConfirmRole } from './diary-progress.js';
 import { confirmedQuantities, contractQuantities, DIARY_DETAIL, diaryWarnings, projectTemplate } from './diary-queries.js';
+import { headcountGap, suggestFromTimesheets } from './diary-timesheet.js';
 import { DEFAULT_REQUIRED_FIELDS, DIARY_FIELDS, DIARY_TEMPLATE_STATUS, isDiaryField, missingRequiredFields } from './diary-template.js';
 
 /** Khối lượng, số lượng: chuỗi thập phân (không nhận số thực), không âm, lưu Decimal 4 chữ số lẻ như BOQ. */
@@ -195,6 +196,19 @@ export class DiaryController {
     return rows.map(({ _count, ...r }) => ({ ...r, nguoiLap: nameOf.get(r.authorId) ?? null, soDong: { congViec: _count.workLines, nhanLucThietBi: _count.resources, vatTu: _count.materials } }));
   }
 
+  /**
+   * M13-9 (docs/49 mục 4.8; kiểm thử 13): nút "Lấy từ chấm công" — gợi ý nhân lực, thiết bị từ thẻ chấm công ĐÃ DUYỆT còn hiệu lực
+   * cùng dự án, ngày, ca. Người lập nhật ký sửa được; không bắt buộc.
+   */
+  @Get('du-an/:projectId/nhat-ky/tu-cham-cong')
+  async fromTimesheets(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('ngay') ngay?: string, @Query('ca') ca?: string) {
+    const scoped = this.prisma.forUser(me);
+    await this.ensureProject(scoped, projectId);
+    requirePermission(me, 'NHAT_KY_LAP', projectId);
+    const input = parseInput(z.object({ ngay: zDate, ca: z.enum(['CA_NGAY', 'CA_DEM']) }), { ngay, ca });
+    return suggestFromTimesheets(scoped, projectId, input.ngay, input.ca);
+  }
+
   @Post('du-an/:projectId/nhat-ky')
   async create(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
@@ -251,6 +265,9 @@ export class DiaryController {
       // M2-4, PL-18: số dòng AI đề xuất còn chờ người lập duyệt (còn thì chưa gửi xác nhận được).
       aiChoDuyet: [...diary.workLines, ...diary.incidents].filter((x) => x.aiStatus === 'DE_XUAT').length,
       canhBao: await diaryWarnings(scoped, diary),
+      // M13-9 (docs/49 mục 4.8): lệch số người với thẻ chấm công đã duyệt — chỉ hiện, không chặn. Chỉ trả số đếm của chính dự án của
+      // nhật ký (người xem đã thấy nhật ký), nên đọc bằng client hệ thống để bên giám sát cũng thấy khi xác nhận.
+      chamCong: await headcountGap(this.prisma, diary),
     };
   }
 
