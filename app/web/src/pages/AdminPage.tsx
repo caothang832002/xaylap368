@@ -20,6 +20,7 @@ import { formatDate } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 import { CostConfigTab } from './AdminCostConfig';
+import { FundingDetailTab, ShiftConfigTab } from './AdminCatalogs';
 import { AiTab, PersonalDataTab } from './AdminPrivacyAi';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
@@ -553,6 +554,8 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'du-lieu-ca-nhan' && <PersonalDataTab />}
           {active === 'ai' && <AiTab me={me.data} />}
           {active === 'chi-phi' && <CostConfigTab />}
+          {active === 'ca-lam-viec' && <ShiftConfigTab />}
+          {active === 'nguon-von' && <FundingDetailTab />}
         </>
       )}
     </section>

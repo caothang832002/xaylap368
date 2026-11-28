@@ -102,6 +102,10 @@ export const LABELS: Record<string, string> = {
   CHO_XAC_NHAN: 'Chờ xác nhận',
   CA_NGAY: 'Ca ngày',
   CA_DEM: 'Ca đêm',
+  // GL-2b: mã ca của danh mục mặc định (tên thật lấy từ cấu hình khi có).
+  CA_1: 'Ca 1',
+  CA_2: 'Ca 2',
+  CA_3: 'Ca 3',
   AN_TOAN: 'An toàn',
   CHAT_LUONG: 'Chất lượng',
   DUNG_THI_CONG: 'Dừng thi công',

@@ -37,6 +37,7 @@ import {
 import { diaryQueue, type DiaryDraft, type DiaryQueue, type DraftPhoto } from '../diary/queue';
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import { formatDate, label } from '../format';
+import { shiftCode, shiftName, shiftOptions, useShifts } from '../shifts';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 
@@ -197,6 +198,7 @@ function FromTimesheets({ projectId, ngay, ca, onApply }: { projectId: string; n
 /** Form nội dung nhật ký. `lockDay`: bản đính chính giữ nguyên ngày và ca của bản gốc. */
 export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { projectId: string; value: EditorValue; onChange: (value: EditorValue) => void; lockDay?: boolean }) {
   const content = value.noiDung;
+  const shifts = useShifts();
   const set = (change: Partial<DiaryContent>) => onChange({ ...value, noiDung: { ...content, ...change } });
   const contracts = useLoad(() => cachedGet<ContractOption[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
   const wbs = useLoad(() => cachedGet<WbsNode[]>(`/du-an/${projectId}/hang-muc`), [projectId]);
@@ -233,12 +235,12 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
         <div className="ui-luoi-o">
           {lockDay ? (
             <p>
-              Ngày {formatDate(value.ngay)} · {label(value.ca)}
+              Ngày {formatDate(value.ngay)} · {shiftName(shifts, value.ca, true)}
             </p>
           ) : (
             <>
               <TextInput label="Ngày" type="date" value={value.ngay} max={todayVietnam()} onChange={(ngay) => onChange({ ...value, ngay })} />
-              <Select label="Ca" value={value.ca} onChange={(ca) => onChange({ ...value, ca: ca as Shift })} options={[['CA_NGAY', 'Ca ngày'], ['CA_DEM', 'Ca đêm']]} />
+              <Select label="Ca" value={shiftCode(shifts, value.ca)} onChange={(ca) => onChange({ ...value, ca: ca as Shift })} options={shiftOptions(shifts, value.ca)} />
             </>
           )}
           <Select
@@ -572,7 +574,7 @@ export function DiaryCorrectionPage({ id }: { id: string }) {
 }
 
 function CorrectionForm({ original }: { original: DiaryDetail }) {
-  const [value, setValue] = useState<EditorValue>(() => ({ ngay: original.date.slice(0, 10), ca: original.shift, noiDung: contentFromDiary(original) }));
+  const [value, setValue] = useState<EditorValue>(() => ({ ngay: original.date.slice(0, 10), ca: original.shiftCode ?? original.shift, noiDung: contentFromDiary(original) }));
   const [reason, setReason] = useState('');
   // Một khóa cho cả lần lập bản đính chính này: bấm gửi lại không tạo hai bản.
   const [syncKey] = useState(newSyncKey);

@@ -20,6 +20,7 @@ interface DiaryRow {
   id: string;
   date: string;
   shift: string;
+  shiftCode?: string | null;
   status: string;
   authorId: string;
   nguoiLap: string | null;
@@ -195,7 +196,7 @@ export function MyDiaries({ projectId, queue }: { projectId: string; queue: Diar
               {rows.map((r) => (
                 <li key={r.id} className="ui-the">
                   <a href={href(`nhat-ky/${r.id}`)}>
-                    {formatDate(r.date)} · {label(r.shift)}
+                    {formatDate(r.date)} · {label(r.shiftCode ?? r.shift)}
                   </a>{' '}
                   <Badge code={r.status} />
                   {r.correctsDiaryId && <span className="ui-chu-phu ui-chu-nho"> · bản đính chính</span>}
@@ -274,7 +275,7 @@ export function DiaryCalendar({ projectId, external = false }: { projectId: stri
                                 <div key={r.id} className="ui-lich-muc">
                                   <a href={href(`nhat-ky/${r.id}`)}>
                                     {r.nguoiLap ?? 'Nhật ký'}
-                                    {r.shift === 'CA_DEM' ? ' (ca đêm)' : ''}
+                                    {r.shiftCode && r.shiftCode !== 'CA_1' ? ` (${label(r.shiftCode).toLowerCase()})` : r.shift === 'CA_DEM' ? ' (ca đêm)' : ''}
                                   </a>{' '}
                                   <Badge code={r.status} />
                                 </div>

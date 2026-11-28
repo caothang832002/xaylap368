@@ -14,12 +14,13 @@ import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput,
 import { cachedGet } from '../diary/cache';
 import { loadProjectHeader } from '../external/model';
 import { flattenWbs, newSyncKey, todayVietnam, type Shift, type WbsNode } from '../diary/model';
+import { shiftCode, shiftName, shiftOptions, useShifts } from '../shifts';
 import { startAutoSync } from '../diary/queue';
 import { formatDate } from '../format';
 import { href } from '../router';
 import { boqLineLabel, defaultBoqContract, uniqueBoqLines, type BoqLineOption } from '../stock/model';
 import {
-  ATTENDANCE_LABELS, contentFromSheet, currentMonth, emptyMachineLine, emptyQuantity, MACHINE_STATUS_LABELS, machinesOf, usableMachines, emptyTimesheetContent, groupByCrew, hoursText, isBalanced, newAllocation, SHEET_STATUS_LABELS, SHEET_STATUS_TONE, SHIFT_LABELS, STEP_MINUTES, stepMinutes,
+  ATTENDANCE_LABELS, contentFromSheet, currentMonth, emptyMachineLine, emptyQuantity, MACHINE_STATUS_LABELS, machinesOf, usableMachines, emptyTimesheetContent, groupByCrew, hoursText, isBalanced, newAllocation, SHEET_STATUS_LABELS, SHEET_STATUS_TONE, sheetShiftName, STEP_MINUTES, stepMinutes,
   TIMESHEET_TABS, toggleAttendance, toTimesheetPayload, unallocated, workdayText, workerEntryOf,
   type AllocationRow, type Attendance, type MachineLineRow, type MachineOption, type MonthReport, type SheetDetail, type SheetSummary, type TimesheetContent, type TimesheetTab, type WorkerEntry,
 } from '../timesheet/model';
@@ -106,6 +107,7 @@ export function TimesheetProjectPage({ projectId, tab, queue = timesheetQueue }:
 
 /** Trạng thái đồng bộ và nháp trong máy (như nhật ký): tự gửi khi mở màn hình và khi có mạng trở lại. */
 export function SyncPanel({ projectId, ownerId, queue }: { projectId: string; ownerId: string | undefined; queue: TimesheetQueue }) {
+  const shifts = useShifts();
   const online = useOnline();
   const drafts = useDrafts(queue, ownerId, projectId);
   const [lastSync, setLastSync] = useState<string | null>(null);
@@ -140,7 +142,7 @@ export function SyncPanel({ projectId, ownerId, queue }: { projectId: string; ow
           {drafts.map((d) => (
             <li key={d.khoaDongBo} className={`ui-the ${d.trangThai === 'XUNG_DOT' || d.trangThai === 'LOI' ? 'ui-the-loi' : ''}`}>
               <strong>
-                {d.tenToDoi ?? 'Tổ đội'} · {formatDate(d.ngay)} · {SHIFT_LABELS[d.ca]}
+                {d.tenToDoi ?? 'Tổ đội'} · {formatDate(d.ngay)} · {shiftName(shifts, d.ca)}
               </strong>{' '}
               <StatusBadge tone={DRAFT_STATUS[d.trangThai][1]}>{DRAFT_STATUS[d.trangThai][0]}</StatusBadge>
               {d.dinhChinhChoId && <span className="ui-chu-phu ui-chu-nho"> · đính chính</span>}
@@ -207,7 +209,7 @@ export function SheetList({ projectId, canApprove, meId }: { projectId: string; 
       ? [{ key: 'chon', header: 'Chọn', render: (s: SheetSummary) => (selectable(s) ? <CheckInput aria-label={`Chọn thẻ ${s.tenToDoi ?? ''} ngày ${formatDate(s.ngay)}`} checked={picked.includes(s.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, s.id] : p.filter((x) => x !== s.id)))} /> : null) } as Column<SheetSummary>]
       : []),
     { key: 'ngay', header: 'Ngày', render: (s) => <a href={href(`cham-cong/${s.id}`)}>{formatDate(s.ngay)}</a> },
-    { key: 'ca', header: 'Ca', render: (s) => SHIFT_LABELS[s.ca] },
+    { key: 'ca', header: 'Ca', render: (s) => sheetShiftName(s) },
     { key: 'to', header: 'Tổ đội', render: (s) => s.tenToDoi ?? '—' },
     { key: 'tt', header: 'Trạng thái', render: (s) => (
       <>
@@ -416,7 +418,7 @@ export function TimesheetCorrectionPage({ id, queue = timesheetQueue }: { id: st
             <Skeleton />
           ) : (
             <SheetForm
-              initial={() => ({ ...newDraft(s.duAnId, key, me.data!.id ?? ''), ngay: s.ngay, ca: s.ca, toDoiId: s.toDoiId, tenToDoi: s.tenToDoi, noiDung: contentFromSheet(s), dinhChinhChoId: s.id, guiDuyet: true })}
+              initial={() => ({ ...newDraft(s.duAnId, key, me.data!.id ?? ''), ngay: s.ngay, ca: s.maCa ?? s.ca, toDoiId: s.toDoiId, tenToDoi: s.tenToDoi, noiDung: contentFromSheet(s), dinhChinhChoId: s.id, guiDuyet: true })}
               owner={me.data}
               queue={queue}
             />
@@ -428,6 +430,7 @@ export function TimesheetCorrectionPage({ id, queue = timesheetQueue }: { id: st
 }
 
 function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; owner: MeInfo; queue: TimesheetQueue }) {
+  const shifts = useShifts();
   const [draft, setDraft] = useState<TimesheetDraft>(() => {
     const d = initial();
     return d.nguoiLapId === owner.id ? d : { ...d, nguoiLapId: owner.id ?? '' };
@@ -522,8 +525,8 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
       <FormSection title="Ngày, ca, tổ">
         <div className="ui-luoi-o">
           <DateInput label="Ngày" value={draft.ngay} max={todayVietnam()} disabled={locked} onChange={(e) => update({ ngay: e.target.value })} required />
-          <SelectInput label="Ca" value={draft.ca} disabled={locked} onChange={(e) => update({ ca: e.target.value as Shift })}>
-            {Object.entries(SHIFT_LABELS).map(([code, text]) => (
+          <SelectInput label="Ca" value={shiftCode(shifts, draft.ca)} disabled={locked} onChange={(e) => update({ ca: e.target.value as Shift })}>
+            {shiftOptions(shifts, draft.ca).map(([code, text]) => (
               <option key={code} value={code}>
                 {text}
               </option>
@@ -824,7 +827,7 @@ export function TimesheetDetailPage({ id, queue = timesheetQueue }: { id: string
           return (
             <>
               <Breadcrumb items={[{ label: 'Chấm công', href: href(`du-an/${s.duAnId}/cham-cong`) }, { label: `${s.tenToDoi ?? 'Tổ'} · ${formatDate(s.ngay)}` }]} />
-              <PageHeader title={`Thẻ chấm công ${s.tenToDoi ?? ''} — ${formatDate(s.ngay)}, ${SHIFT_LABELS[s.ca].toLowerCase()}`} status={<StatusBadge tone={SHEET_STATUS_TONE[s.trangThai] ?? 'nhap'}>{SHEET_STATUS_LABELS[s.trangThai] ?? s.trangThai}</StatusBadge>} />
+              <PageHeader title={`Thẻ chấm công ${s.tenToDoi ?? ''} — ${formatDate(s.ngay)}, ${sheetShiftName(s).toLowerCase()}`} status={<StatusBadge tone={SHEET_STATUS_TONE[s.trangThai] ?? 'nhap'}>{SHEET_STATUS_LABELS[s.trangThai] ?? s.trangThai}</StatusBadge>} />
               {!s.conHieuLuc && <Notice tone="cho">Thẻ này đã hết hiệu lực vì đã có bản đính chính được duyệt.</Notice>}
               {s.dinhChinhChoId && (
                 <Notice tone="tin">
@@ -908,7 +911,7 @@ export function TimesheetDetailPage({ id, queue = timesheetQueue }: { id: string
                     variant="phu"
                     onClick={() => {
                       // Sửa trên điện thoại: chép thẻ về máy thành nháp cùng khóa đồng bộ, gắn với thẻ đã có.
-                      queue.save({ ...newDraft(s.duAnId, s.khoaDongBo, me.data?.id ?? ''), ngay: s.ngay, ca: s.ca, toDoiId: s.toDoiId, tenToDoi: s.tenToDoi, noiDung: contentFromSheet(s), theId: s.id, daGhiNoiDung: true });
+                      queue.save({ ...newDraft(s.duAnId, s.khoaDongBo, me.data?.id ?? ''), ngay: s.ngay, ca: s.maCa ?? s.ca, toDoiId: s.toDoiId, tenToDoi: s.tenToDoi, noiDung: contentFromSheet(s), theId: s.id, daGhiNoiDung: true });
                       goTo(`du-an/${s.duAnId}/cham-cong/lap/${s.khoaDongBo}`);
                     }}
                   >
