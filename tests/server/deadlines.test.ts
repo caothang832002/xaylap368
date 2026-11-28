@@ -396,5 +396,7 @@ describe.skipIf(!hasDatabase)('M7-1: bảo hiểm, kiểm định, bảo hành, 
     expect(b.cacLoai).toEqual(expect.arrayContaining(['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'THANH_TOAN']));
     await post(editor, `/bao-hiem/${p.id}/huy`, { lyDo: 'Dọn dữ liệu thử (giả lập)' });
     await post(otherAdmin, `/bao-hiem/${foreign.id}/huy`, { lyDo: 'Dọn dữ liệu thử (giả lập)' });
-  });
+    // Bảng của quản trị quét mọi dự án trong cơ sở dữ liệu thử dùng chung (các bài nạp bộ công ty giả lập thêm nhiều dự án có dự toán,
+    // mỗi dự án dựng báo cáo chi phí để nhắc) nên thời gian tăng theo lượng dữ liệu của các bài khác — cho 30 giây thay vì 5 giây mặc định.
+  }, 30_000);
 });
