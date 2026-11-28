@@ -131,6 +131,9 @@ export const ROLE_LABELS: Record<string, string> = {
   TU_VAN_GIAM_SAT: 'Tư vấn giám sát',
   CHU_DAU_TU: 'Chủ đầu tư',
   THAU_PHU: 'Thầu phụ',
+  // M13-1 (docs/49 mục 5)
+  DOI_TRUONG: 'Đội trưởng',
+  PHONG_THIET_BI: 'Phòng thiết bị',
 };
 
 export function roleText(me: Me | null): string {

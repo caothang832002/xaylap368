@@ -72,6 +72,11 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
   },
   {
+    ma: 'CONG_NHAN', chuThe: 'NGUOI_KHAC', ten: 'Danh sách công nhân để chấm công (M13)', truong: ['Worker.fullName', 'Worker.certificates', 'Worker.startDate', 'Worker.endDate'],
+    mucDich: 'Chấm công theo tổ, tính chi phí nhân công nội bộ, kiểm chứng chỉ vận hành máy (PL-54). Chỉ dữ liệu tối thiểu: không có số căn cước, số tài khoản, số điện thoại.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Công nhân không có tài khoản nên không tra tự động theo chủ thể được. Nội dung thông báo cho người lao động về việc xử lý dữ liệu: CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
+  },
+  {
     ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude'],
     mucDich: 'Chứng minh ảnh chụp tại công trường, đúng thời điểm.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Ảnh có thể có hình người. ' + KEEP_DOCUMENT,
   },
@@ -207,6 +212,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'CostBudget.submittedById',
   'CostBudget.approvedById',
   'CostEntry.createdById',
+  // M13-1 (docs/49): người lập tổ đội, công nhân, dòng đơn giá công — vết quản trị, giữ.
+  'Crew.createdById',
+  'Worker.createdById',
+  'LaborRate.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

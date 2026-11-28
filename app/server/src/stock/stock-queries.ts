@@ -114,6 +114,7 @@ export function voucherHeaderView(v: Omit<VoucherWithLines, 'lines'>) {
     doiTuongXuat: v.issueTarget,
     hangMucId: v.wbsNodeId,
     toDoi: v.crewName,
+    toDoiId: v.crewId, // M13-1
     hopDongThauPhuId: v.subcontractId,
     phieuGocId: v.sourceVoucherId,
     lyDo: v.reason,
