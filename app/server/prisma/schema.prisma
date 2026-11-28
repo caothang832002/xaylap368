@@ -4254,3 +4254,97 @@ model ApprovalDelegation {
   @@index([delegateId, status])
   @@index([delegatorId, status])
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// M15-1 (docs/51 mục M15.3; FIN-01, INT-01): kết nối phần mềm kế toán — bảng ánh xạ, hộp thư đi chứng từ. Phần mềm KHÔNG hạch toán;
+// phần mềm kế toán của 368 là sổ chính thức.
+
+enum AccountingMappingKind {
+  /// Đối tác (Partner) → mã đối tượng bên kế toán.
+  DOI_TUONG
+  /// Dự án (Project) → mã công trình bên kế toán.
+  CONG_TRINH
+  /// Khoản mục chi phí (mã CostCode của M12) → mã khoản mục bên kế toán.
+  KHOAN_MUC
+  /// Vật tư (Material) → mã vật tư bên kế toán.
+  VAT_TU
+  /// Kho (Warehouse) → mã kho bên kế toán.
+  KHO
+  /// Loại chứng từ xuất (AccountingSourceType) → mã loại chứng từ bên kế toán.
+  LOAI_CHUNG_TU
+}
+
+enum AccountingSourceType {
+  HOA_DON_RA
+  HOA_DON_VAO
+  THU
+  CHI
+  CHI_NCC
+  NHAP_KHO
+  XUAT_KHO
+  KY_THAU_PHU
+  CHI_PHI_GHI_TAY
+}
+
+enum AccountingOutboxStatus {
+  CHO_XUAT
+  LOI
+  DA_XUAT
+  DA_HACH_TOAN
+  CAN_HUY
+  DA_HUY
+}
+
+/// Ánh xạ mã nội bộ → mã bên kế toán, có hiệu lực từ ngày (đổi mã = dòng mới với ngày hiệu lực mới). Chứng từ dùng dòng hiệu lực
+/// muộn nhất có ngày ≤ ngày chứng từ.
+model AccountingMapping {
+  id            String                @id @default(uuid()) @db.Uuid
+  kind          AccountingMappingKind
+  /// Mã nội bộ: mã bản ghi (uuid) của đối tác, dự án, vật tư, kho; mã khoản mục (chữ) của M12; mã loại chứng từ xuất.
+  internalId    String
+  externalCode  String
+  externalName  String?
+  effectiveFrom DateTime              @db.Date
+  createdById   String?               @db.Uuid
+  createdAt     DateTime              @default(now())
+  updatedById   String?               @db.Uuid
+  updatedAt     DateTime              @updatedAt
+
+  @@unique([kind, internalId, effectiveFrom])
+  @@index([kind, externalCode])
+}
+
+/// Chứng từ xuất sang kế toán. Khóa nghiệp vụ = loại nguồn + mã nguồn + số lần thay đổi (duy nhất): một chứng từ gốc ở một lần
+/// thay đổi chỉ có một bản ghi. Nội dung chụp lúc sinh; mã ánh xạ và lỗi tính lại được khi chưa xuất ("kiểm lại").
+model AccountingOutbox {
+  id                String                 @id @default(uuid()) @db.Uuid
+  projectId         String                 @db.Uuid
+  sourceType        AccountingSourceType
+  sourceId          String                 @db.Uuid
+  revision          Int
+  businessKey       String                 @unique
+  voucherDate       DateTime               @db.Date
+  voucherNo         String
+  /// Nội dung chụp từ chứng từ gốc (tiền dạng chuỗi số nguyên đồng): ngày, số, đối tượng, dòng, số tiền, thuế; và các mã nội bộ cần ánh xạ.
+  content           Json
+  /// Mã bên kế toán đã ánh xạ (theo `content.canAnhXa`) và tài khoản mặc định của loại chứng từ (nếu kế toán trưởng đã nhập).
+  mapped            Json
+  /// Danh sách lỗi (tiếng Việt), ví dụ "Đối tác X chưa có mã đối tượng bên kế toán".
+  errors            Json
+  status            AccountingOutboxStatus
+  accountingRef     String?
+  exportCount       Int                    @default(0)
+  lastExportedAt    DateTime?
+  lastExportedById  String?                @db.Uuid
+  postedAt          DateTime?
+  cancelRequestedAt DateTime?
+  cancelledAt       DateTime?
+  cancelledById     String?                @db.Uuid
+  createdById       String?                @db.Uuid
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@unique([sourceType, sourceId, revision])
+  @@index([status, projectId])
+  @@index([projectId, voucherDate])
+}

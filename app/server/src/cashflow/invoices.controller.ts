@@ -9,6 +9,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, NotFound
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
@@ -181,6 +182,9 @@ export class InvoicesController {
       await refreshObligationStatus(tx as unknown as ScopedPrisma, obligationId);
       if (original && original.obligationId !== obligationId) await refreshObligationStatus(tx as unknown as ScopedPrisma, original.obligationId);
       await this.rules.record(tx as unknown as ScopedPrisma, { projectId: contract.projectId, entityType: 'Invoice', entityId: invoice.id }, checks, me.userId);
+      // M15-1 (docs/51 mục M15.4): hóa đơn bán ra vào hộp thư đi kế toán trong cùng giao dịch; hóa đơn bị thay thế cần hủy bên kế toán.
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'HOA_DON', invoice.id, me.userId);
+      if (original && input.loai === 'THAY_THE') await syncAccountingDocument(tx as unknown as ScopedPrisma, 'HOA_DON', original.id, me.userId);
       await writeAudit(tx, { entityType: 'Invoice', entityId: invoice.id, action: 'LAP', projectId: contract.projectId, userId: me.userId, after: invoice });
       return invoice;
     });
@@ -210,6 +214,9 @@ export class InvoicesController {
       // Hủy hóa đơn thay thế: hóa đơn bị thay trở lại hiệu lực.
       if (invoice.kind === 'THAY_THE') await tx.invoice.updateMany({ where: { replacedById: id }, data: { replacedById: null } });
       await refreshObligationStatus(tx as unknown as ScopedPrisma, invoice.obligationId);
+      // M15-1: hủy hóa đơn → bản ghi xuất kế toán CAN_HUY (đã xuất) hoặc DA_HUY (chưa xuất); hóa đơn bị thay trở lại hiệu lực thì xuất lại.
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'HOA_DON', id, me.userId);
+      if (invoice.kind === 'THAY_THE' && invoice.originalInvoiceId) await syncAccountingDocument(tx as unknown as ScopedPrisma, 'HOA_DON', invoice.originalInvoiceId, me.userId);
       await writeAudit(tx, { entityType: 'Invoice', entityId: id, action: 'HUY', projectId: invoice.projectId, userId: me.userId, before: { trangThai: 'HIEU_LUC' }, after: { trangThai: 'DA_HUY', lyDo } });
     });
     return this.invoiceResult(scoped, id);

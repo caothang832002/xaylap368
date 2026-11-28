@@ -9,6 +9,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, NotFound
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
@@ -71,6 +72,8 @@ export class CashController {
           allocations: { create: rows.map((r) => ({ projectId: contract.projectId, contractId: contract.id, invoiceId: r.invoiceId, paymentPeriodId: r.paymentPeriodId, amount: r.amount, createdById: me.userId })) },
         },
       });
+      // M15-1 (docs/51 mục M15.4): thu chi vào hộp thư đi kế toán trong cùng giao dịch.
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'THU_CHI', entry.id, me.userId);
       await writeAudit(tx, { entityType: 'CashEntry', entityId: entry.id, action: 'GHI', projectId: contract.projectId, userId: me.userId, after: { ...entry, phanBo: rows } });
       return entry;
     });
@@ -107,6 +110,7 @@ export class CashController {
       const before = await tx.cashAllocation.findMany({ where: { cashEntryId: id } });
       await tx.cashAllocation.deleteMany({ where: { cashEntryId: id } });
       await tx.cashEntry.update({ where: { id }, data: { cancelledAt: new Date(), cancelReason: lyDo, cancelledById: me.userId } });
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'THU_CHI', id, me.userId);
       await writeAudit(tx, { entityType: 'CashEntry', entityId: id, action: 'HUY', projectId: entry.projectId, userId: me.userId, before: { trangThai: 'HIEU_LUC', phanBo: before.map((b) => ({ invoiceId: b.invoiceId, paymentPeriodId: b.paymentPeriodId, amount: b.amount })) }, after: { trangThai: 'DA_HUY', lyDo } });
     });
     return this.result(scoped, id);
