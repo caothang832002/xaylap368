@@ -3,7 +3,9 @@
 // lấy số tiền, dự án, hợp đồng, người lập của chứng từ.
 // - Việc M14-1 chỉ dựng bộ chung; nối các phân hệ (gọi submit/decide khi trình, duyệt) là việc M14-2. Loại chưa nối phân hệ (`noiPhanHe`
 //   = false) thì chỉ trình, duyệt qua API chung khi là `KHAC`; các loại khác trình, duyệt ở trang chứng từ gốc.
-import type { Permission } from '../access/permissions.js';
+import { ROLE_PERMISSIONS, type Permission } from '../access/permissions.js';
+import type { Role } from '../generated/prisma/enums.js';
+import { purchasingConfigFrom, PURCHASING_SETTING_KEY } from '../purchasing/purchasing-calc.js';
 import type { PolicySpec, TierSpec } from './approval-calc.js';
 
 export const DOC_TYPES = [
@@ -48,6 +50,16 @@ export interface DocTypeDef {
   quyenXemTien: Permission | null;
   /** Hàm đọc chứng từ (qua client đã lọc phạm vi của người trình); null = loại chưa có bảng chứng từ. */
   docInfo: ((db: Db, id: string) => Promise<DocInfo | null>) | null;
+  /**
+   * M14-2: bảng mặc định đọc từ cấu hình riêng đang có của phân hệ (ví dụ bậc duyệt đơn mua ở `cau-hinh/mua-hang`) để giữ đúng hành vi
+   * hiện tại khi chưa có bảng hạn mức HIEU_LUC. Không khai thì dùng DEFAULT_TIERS.
+   */
+  defaultTiers?: (prisma: Db) => Promise<TierSpec[]>;
+}
+
+/** Vai trò có sẵn một quyền duyệt (gồm quản trị) — để bảng mặc định giữ đúng "ai đang duyệt được" của phân hệ dựa trên quyền. */
+export function rolesWithPermission(permission: Permission): Role[] {
+  return (Object.keys(ROLE_PERMISSIONS) as Role[]).filter((r) => ROLE_PERMISSIONS[r].includes(permission));
 }
 
 const level = (cap: number, vaiTro: TierSpec['cap'][number]['vaiTro'], phamVi: 'THEO_DU_AN' | 'TOAN_CONG_TY' = 'THEO_DU_AN') => ({ cap, vaiTro, phamVi, cach: 'MOT_NGUOI' as const, soGioNhac: 24 });
@@ -68,7 +80,8 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
     { bac: 1, dieuKien: [{ loai: 'TY_LE_HOP_DONG', vuotPhanVan: 500 }, { loai: 'SO_TIEN', tu: '2000000001' }, { loai: 'SO_NGAY', vuot: 30 }], cap: [level(1, ['GIAM_DOC_DU_AN']), level(2, ['BAN_GIAM_DOC'])] },
     { bac: 2, dieuKien: [], cap: [level(1, ['GIAM_DOC_DU_AN'])] },
   ],
-  DE_XUAT_VAT_TU: oneLevel(['GIAM_DOC_DU_AN']),
+  // M9-3: người có VAT_TU_DE_XUAT_DUYET ở dự án (giám đốc dự án; quản trị có mọi quyền).
+  DE_XUAT_VAT_TU: oneLevel(rolesWithPermission('VAT_TU_DE_XUAT_DUYET')),
   // M9-4: người có HOA_DON_NCC_DUYET_TRA hiện nay (kế toán trưởng).
   HOA_DON_NCC_TRA: oneLevel(['KE_TOAN_TRUONG']),
   KY_THANH_TOAN: oneLevel(['GIAM_DOC_DU_AN']),
@@ -86,6 +99,12 @@ export function defaultPolicy(docType: DocType): PolicySpec {
   return { id: null, phienBan: 0, hieuLucTu: new Date('2000-01-01T00:00:00.000Z'), bac: DEFAULT_TIERS[docType] };
 }
 
+/** Bảng mặc định có đọc cấu hình riêng của phân hệ (nếu loại chứng từ khai `defaultTiers`). */
+export async function defaultPolicyFor(prisma: Db, docType: DocType): Promise<PolicySpec> {
+  const dynamic = DOC_TYPE_DEFS[docType].defaultTiers;
+  return dynamic ? { ...defaultPolicy(docType), bac: await dynamic(prisma) } : defaultPolicy(docType);
+}
+
 export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
   DE_XUAT_VAT_TU: {
     ten: 'Đề xuất vật tư',
@@ -100,6 +119,11 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     ten: 'Đơn mua',
     soTien: 'SAU_THUE',
     quyenXemTien: 'DON_MUA_XEM',
+    // M9-3: bậc duyệt theo tổng sau thuế đọc từ cấu hình mua hàng (mỗi bậc một cấp, vai trò ở dự án hoặc toàn công ty).
+    defaultTiers: async (prisma) => {
+      const setting = await prisma.appSetting.findUnique({ where: { key: PURCHASING_SETTING_KEY } });
+      return purchasingConfigFrom(setting?.value).bacDuyet.map((t, i) => ({ bac: i + 1, dieuKien: t.denGiaTri === null ? [] : [{ loai: 'SO_TIEN' as const, den: t.denGiaTri }], cap: [level(1, t.vaiTro as Role[])] }));
+    },
     docInfo: async (db, id) => {
       const r = await db.purchaseOrder.findUnique({ where: { id } });
       return r && { projectId: r.projectId, contractId: null, amount: r.total, days: null, creatorId: r.createdById, title: `Đơn mua ${r.number}` };

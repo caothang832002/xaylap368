@@ -14,7 +14,7 @@ import { today } from '../contracts/versioning.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { levelHolders, policyProblems, selectPolicy, selectTier, type PolicySpec, type TierSpec } from './approval-calc.js';
-import { DOC_TYPE_DEFS, DOC_TYPES, defaultPolicy, isDocType, type DocType } from './approval-doc-types.js';
+import { DOC_TYPE_DEFS, DOC_TYPES, defaultPolicyFor, isDocType, type DocType } from './approval-doc-types.js';
 import { activeRoleAssignments, docValuesFor, POLICY_INCLUDE, policySpecOf } from './approval-service.js';
 
 export const DEFAULT_POLICY_NOTE = 'Mặc định do phần mềm đặt để giữ cách duyệt hiện có, chưa phải quy chế của 368.';
@@ -122,7 +122,7 @@ export class ApprovalPoliciesController {
     for (const type of types) {
       const mine = rows.filter((r) => r.docType === type);
       const inUse = selectPolicy(mine.filter((r) => r.status === 'HIEU_LUC').map(policySpecOf), at)?.id ?? null;
-      out.push({ loai: type, tenLoai: DOC_TYPE_DEFS[type].ten, soTien: DOC_TYPE_DEFS[type].soTien, dangDungMacDinh: inUse === null, macDinh: { ghiChu: DEFAULT_POLICY_NOTE, bac: defaultPolicy(type).bac }, phienBan: mine.map((r) => policyView(r, inUse)) });
+      out.push({ loai: type, tenLoai: DOC_TYPE_DEFS[type].ten, soTien: DOC_TYPE_DEFS[type].soTien, dangDungMacDinh: inUse === null, macDinh: { ghiChu: DEFAULT_POLICY_NOTE, bac: (await defaultPolicyFor(this.prisma, type)).bac }, phienBan: mine.map((r) => policyView(r, inUse)) });
     }
     return { ghiChu: DEFAULT_POLICY_NOTE, loai: out };
   }
@@ -239,7 +239,7 @@ export class ApprovalPoliciesController {
       policy = policySpecOf(p);
     } else {
       const rows = (await this.prisma.approvalPolicy.findMany({ where: { docType: input.loai, status: 'HIEU_LUC' }, include: POLICY_INCLUDE })) as PolicyRow[];
-      policy = selectPolicy(rows.map(policySpecOf), at) ?? defaultPolicy(input.loai);
+      policy = selectPolicy(rows.map(policySpecOf), at) ?? (await defaultPolicyFor(this.prisma, input.loai));
     }
     const scoped = this.prisma.forUser(me);
     const values = await docValuesFor(scoped, { projectId: input.duAnId ?? null, contractId: input.hopDongId ?? null, amount: input.soTien ?? null, days: input.soNgay ?? null }, at);

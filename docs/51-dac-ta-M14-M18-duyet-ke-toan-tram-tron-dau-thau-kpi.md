@@ -333,3 +333,14 @@ Phiên tự động tự quyết (chưa phải quy chế của 368, cần 368 x�
 9. Quyền mặc định: `HAN_MUC_DUYET` — ban giám đốc; `UY_QUYEN_LAP` — giám đốc dự án, ban giám đốc, kế toán trưởng, chỉ huy trưởng; `UY_QUYEN_QUAN_LY` — ban giám đốc (quản trị có mọi quyền).
 
 Chưa có (việc sau): nối các phân hệ và chép bước duyệt cũ (M14-2); màn hình Chờ tôi duyệt, cấu hình hạn mức, ủy quyền, khung Luồng duyệt (M14-3).
+
+### 9.2 Việc M14-2 (28/11/2026) — nối phân hệ vào bộ chung: phần lõi (đề xuất vật tư, đơn mua)
+Việc M14-2 lớn hơn một lần chạy nên làm phần lõi và tách phần còn lại thành M14-2b (hóa đơn nhà cung cấp, kỳ thanh toán), M14-2c (thay đổi hợp đồng, chép bước duyệt cũ `ContractChangeApproval`), M14-2d (dự toán nội bộ, baseline tiến độ).
+
+Đã làm: lớp nối `app/server/src/approvals/module-link.ts` (trình trong cùng giao dịch, quyết định rồi chỉ đổi trạng thái chứng từ khi phiên DA_DUYET hoặc TRA_LAI, hủy phiên khi hủy chứng từ); đề xuất vật tư (gửi, duyệt, từ chối = trả lại, hủy) và đơn mua (trình, duyệt, trả lại, hủy) đi qua bộ chung. Kiểm thử cũ `tests/server/purchasing.test.ts` giữ nguyên và vẫn đạt; thêm `tests/server/approvals-purchasing.test.ts` (3 bài).
+
+Phiên tự động tự quyết:
+1. Bảng mặc định của loại chứng từ đọc cấu hình riêng đang có của phân hệ (`defaultTiers`): đơn mua lấy bậc duyệt ở `cau-hinh/mua-hang`; loại duyệt theo QUYỀN (đề xuất vật tư) lấy mọi vai trò đang có quyền duyệt đó (gồm quản trị) — để "ai duyệt được" không đổi.
+2. Không chép dữ liệu bằng migration cho đề xuất, đơn mua (không có bảng bước duyệt cũ): chứng từ đang "chờ duyệt" từ trước khi nối thì lần quyết định đầu tiên tự dựng phiên theo bảng đang áp, người trình là người lập gốc, thời điểm trình gốc.
+3. Thông báo khi không thuộc cấp duyệt giữ câu "… thuộc bậc duyệt của: <vai trò>. Bạn không thuộc bậc duyệt này." như M9-3. Quyền thao tác của phân hệ (`DON_MUA_XEM`, `VAT_TU_DE_XUAT_DUYET`) vẫn kiểm trước; bộ chung quyết định ai duyệt được chứng từ cụ thể.
+4. Tách nhiệm vụ của bộ chung chặt hơn bản cũ một điểm: người TRÌNH (không chỉ người lập) cũng không duyệt được; người lập không tự trả lại chứng từ của mình.
