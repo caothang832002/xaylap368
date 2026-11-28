@@ -63,6 +63,7 @@ import { DeliveryNotesController } from './purchasing/delivery-notes.controller.
 import { PrismaModule } from './prisma/prisma.module.js';
 import { LaborController } from './labor/labor.controller.js';
 import { TimesheetReportController } from './labor/timesheet-report.controller.js';
+import { MachinesController } from './machines/machines.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
@@ -150,6 +151,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     LaborController, // M13-1
     TimesheetsController, // M13-2
     TimesheetReportController, // M13-3: bảng công tháng, xuất Excel
+    MachinesController, // M13-4: máy thi công, đơn giá giờ máy, đồng hồ, kiểm định của máy
   ],
   providers: [
     InitialAdminBootstrap,

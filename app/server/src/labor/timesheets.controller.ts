@@ -17,9 +17,14 @@ import { LegalRulesService } from '../legal/legal-rules.service.js';
 import { checkResult, type RuleCheck } from '../legal/rules.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { equipmentEligibility } from '../deadlines/deadlines-calc.js';
+import { meterMismatch, operatorCertificateProblem, parseMeter } from '../machines/machine-calc.js';
+import { machineConfig } from '../machines/machines.controller.js';
 import { laborConfig } from './labor.controller.js';
 import { hasAnyLimit, overtimeBreaches, overtimeLimitsOf, PL52_NO_THRESHOLD, PL52_RULE_CODE, sheetProblems, workdays } from './timesheet-calc.js';
 
+const PL11_MACHINE_RULE = 'PL-11-KIEM-DINH-MAY';
+const PL54_RULE = 'PL-54-CHUNG-CHI-VAN-HANH';
 const ATTENDANCE = ['CO_MAT', 'VANG_CO_PHEP', 'VANG_KHONG_PHEP', 'NGHI_OM', 'DIEU_DI'] as const;
 const zMinutes = z.number().int('Giờ phải ghi bằng số phút nguyên.').min(0, 'Giờ không được âm.').max(1440);
 const zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Giờ vào, giờ ra phải có dạng HH:MM.');
@@ -36,6 +41,20 @@ const WorkRef = { hangMucId: zUuid.nullable().optional(), dongBoqKey: zUuid.null
 const WorkerLine = z.object({ congNhanId: zUuid, coMat: z.enum(ATTENDANCE).optional(), gioVao: zTime.nullable().optional(), gioRa: zTime.nullable().optional(), phutThuong: zMinutes.optional(), phutLamThem: zMinutes.optional(), ghiChu: zText(500) });
 const LaborLine = z.object({ congNhanId: zUuid, ...WorkRef, phutThuong: zMinutes.optional(), phutLamThem: zMinutes.optional() });
 const QuantityLine = z.object({ ...WorkRef, khoiLuong: zQuantity, donVi: zText(30) });
+// M13-4 (docs/49 mục 3.2): giờ máy trên thẻ — máy, người vận hành (công nhân, tùy chọn), dòng công việc (tùy chọn), số đồng hồ đầu
+// và cuối ca (tùy chọn), giờ chạy, giờ chờ (có lý do). Giờ ghi bằng phút như dòng công nhân.
+const zMeterText = z.union([z.string(), z.number()]).transform((value, ctx) => {
+  const scaled = parseMeter(value);
+  if (scaled === null) {
+    ctx.addIssue({ code: 'custom', message: 'Số đồng hồ phải là số không âm, tối đa 4 chữ số lẻ.' });
+    return z.NEVER;
+  }
+  return scaled;
+});
+const MachineLine = z.object({
+  mayId: zUuid, nguoiVanHanhId: zUuid.nullable().optional(), ...WorkRef, dongHoDau: zMeterText.nullable().optional(), dongHoCuoi: zMeterText.nullable().optional(),
+  phutChay: zMinutes.optional(), phutCho: zMinutes.optional(), lyDoCho: zText(200), ghiChu: zText(500),
+});
 const Content = {
   ghiChu: zText(2000),
   viDo: z.number().min(-90).max(90).nullable().optional(),
@@ -43,6 +62,7 @@ const Content = {
   congNhan: z.array(WorkerLine).max(300),
   phanBo: z.array(LaborLine).max(3000).optional(),
   khoiLuong: z.array(QuantityLine).max(300).optional(),
+  may: z.array(MachineLine).max(100).optional(),
 };
 const zSyncKey = z.string().min(8).max(100);
 const CreateInput = z.object({ khoaDongBo: zSyncKey, ngay: zDate, ca: z.enum(['CA_NGAY', 'CA_DEM']), toDoiId: zUuid, ...Content });
@@ -52,11 +72,12 @@ const RejectInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do
 const BatchInput = z.object({ ids: z.array(zUuid).min(1).max(200) });
 type ContentInput = z.infer<typeof UpdateInput>;
 
-const DETAIL = { workers: { orderBy: { sortOrder: 'asc' } }, laborLines: { orderBy: { sortOrder: 'asc' } }, quantities: { orderBy: { sortOrder: 'asc' } } } as const;
+const DETAIL = { workers: { orderBy: { sortOrder: 'asc' } }, laborLines: { orderBy: { sortOrder: 'asc' } }, quantities: { orderBy: { sortOrder: 'asc' } }, machineLines: { orderBy: { sortOrder: 'asc' } } } as const;
 type SheetRow = Awaited<ReturnType<ScopedPrisma['timesheet']['findUniqueOrThrow']>> & {
   workers: { workerId: string; attendance: (typeof ATTENDANCE)[number]; timeIn: string | null; timeOut: string | null; regularMinutes: number; overtimeMinutes: number; workdaysRegular: { toFixed(n: number): string } | null; workdaysOvertime: { toFixed(n: number): string } | null; note: string | null }[];
   laborLines: { workerId: string; wbsNodeId: string | null; boqLineKey: string | null; scheduleTaskId: string | null; description: string | null; regularMinutes: number; overtimeMinutes: number }[];
   quantities: { wbsNodeId: string | null; boqLineKey: string | null; scheduleTaskId: string | null; description: string | null; quantity: { toFixed(n: number): string }; unit: string | null }[];
+  machineLines: { machineId: string; operatorWorkerId: string | null; wbsNodeId: string | null; boqLineKey: string | null; scheduleTaskId: string | null; description: string | null; meterStart: { toFixed(n: number): string } | null; meterEnd: { toFixed(n: number): string } | null; runMinutes: number; idleMinutes: number; idleReason: string | null; note: string | null }[];
 };
 type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 
@@ -337,6 +358,7 @@ export class TimesheetsController {
     await tx.timesheetWorker.deleteMany({ where: { timesheetId: id } });
     await tx.timesheetLaborLine.deleteMany({ where: { timesheetId: id } });
     await tx.timesheetQuantity.deleteMany({ where: { timesheetId: id } });
+    await tx.timesheetMachineLine.deleteMany({ where: { timesheetId: id } });
   }
 
   /** Kiểm tham chiếu (công nhân, hạng mục, dòng BOQ, công việc tiến độ thuộc dự án) và dựng dữ liệu dòng. Lỗi gom lại báo một lần. */
@@ -344,7 +366,8 @@ export class TimesheetsController {
     const problems: string[] = [];
     const labor = input.phanBo ?? [];
     const quantities = input.khoiLuong ?? [];
-    const workerIds = [...new Set([...input.congNhan.map((w) => w.congNhanId), ...labor.map((l) => l.congNhanId)])];
+    const machineLines = input.may ?? [];
+    const workerIds = [...new Set([...input.congNhan.map((w) => w.congNhanId), ...labor.map((l) => l.congNhanId), ...machineLines.map((m) => m.nguoiVanHanhId).filter((v): v is string => Boolean(v))])];
     const workers = workerIds.length ? await this.prisma.worker.findMany({ where: { id: { in: workerIds } }, select: { id: true, code: true, fullName: true, active: true } }) : [];
     const workerOf = new Map(workers.map((w) => [w.id, w]));
     const seen = new Set<string>();
@@ -358,10 +381,24 @@ export class TimesheetsController {
     labor.forEach((l, i) => {
       if (!workerOf.has(l.congNhanId)) problems.push(`Dòng phân bổ ${i + 1}: không tìm thấy công nhân.`);
     });
+    // M13-4: máy phải có trong danh mục, đang dùng (không ngừng dùng, chưa trả); giờ chờ phải có lý do; người vận hành là công nhân.
+    const machineIds = [...new Set(machineLines.map((m) => m.mayId))];
+    const machines = machineIds.length ? await this.prisma.machine.findMany({ where: { id: { in: machineIds } }, select: { id: true, code: true, status: true } }) : [];
+    const machineOf = new Map(machines.map((m) => [m.id, m]));
+    machineLines.forEach((m, i) => {
+      const found = machineOf.get(m.mayId);
+      if (!found) problems.push(`Dòng máy ${i + 1}: không tìm thấy máy.`);
+      else if (found.status === 'NGUNG_DUNG' || found.status === 'DA_TRA') problems.push(`Dòng máy ${i + 1}: máy ${found.code} đã ${found.status === 'DA_TRA' ? 'trả' : 'ngừng dùng'}.`);
+      if (m.nguoiVanHanhId && !workerOf.has(m.nguoiVanHanhId)) problems.push(`Dòng máy ${i + 1}: không tìm thấy người vận hành.`);
+      if ((m.phutCho ?? 0) > 0 && !m.lyDoCho) problems.push(`Dòng máy ${i + 1}: có giờ chờ thì phải ghi lý do chờ.`);
+      if ((m.phutChay ?? 0) + (m.phutCho ?? 0) === 0) problems.push(`Dòng máy ${i + 1}: chưa có giờ chạy hoặc giờ chờ.`);
+    });
     const refs = [...labor, ...quantities];
     refs.forEach((r, i) => {
       if (!r.hangMucId && !r.dongBoqKey && !r.congViecTienDoId) problems.push(`${i < labor.length ? `Dòng phân bổ ${i + 1}` : `Dòng khối lượng ${i - labor.length + 1}`}: phải chọn hạng mục, dòng BOQ hoặc công việc tiến độ.`);
     });
+    // Dòng máy không bắt buộc dòng công việc (giờ chờ cả ca), nhưng nếu ghi thì phải thuộc dự án.
+    refs.push(...(machineLines as unknown as typeof refs));
     const wbsIds = [...new Set(refs.map((r) => r.hangMucId).filter((v): v is string => Boolean(v)))];
     if (wbsIds.length && (await scoped.wbsNode.count({ where: { projectId, id: { in: wbsIds } } })) !== wbsIds.length) problems.push('Có hạng mục không thuộc dự án này.');
     const lineKeys = [...new Set(refs.map((r) => r.dongBoqKey).filter((v): v is string => Boolean(v)))];
@@ -385,6 +422,12 @@ export class TimesheetsController {
       },
       quantities: {
         create: quantities.map((q, i) => ({ projectId, wbsNodeId: q.hangMucId ?? null, boqLineKey: q.dongBoqKey ?? null, scheduleTaskId: q.congViecTienDoId ?? null, description: q.moTa || null, quantity: formatQuantity(q.khoiLuong), unit: q.donVi || null, sortOrder: i })),
+      },
+      machineLines: {
+        create: machineLines.map((m, i) => ({
+          projectId, machineId: m.mayId, operatorWorkerId: m.nguoiVanHanhId ?? null, wbsNodeId: m.hangMucId ?? null, boqLineKey: m.dongBoqKey ?? null, scheduleTaskId: m.congViecTienDoId ?? null, description: m.moTa || null,
+          meterStart: m.dongHoDau == null ? null : formatQuantity(m.dongHoDau), meterEnd: m.dongHoCuoi == null ? null : formatQuantity(m.dongHoCuoi), runMinutes: m.phutChay ?? 0, idleMinutes: m.phutCho ?? 0, idleReason: m.lyDoCho || null, note: m.ghiChu || null, sortOrder: i,
+        })),
       },
     };
   }
@@ -434,6 +477,17 @@ export class TimesheetsController {
         await writeAudit(tx, { entityType: 'Timesheet', entityId: sheet.correctsTimesheetId, action: 'HET_HIEU_LUC', projectId: sheet.projectId, userId: me.userId, after: { thayBoi: sheet.id } });
       }
       const row = await tx.timesheet.update({ where: { id: sheet.id }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: now, minutesPerWorkday: config.phutMotCong }, include: DETAIL });
+      // M13-4 (docs/49 mục 3.3): thẻ đã duyệt có số đồng hồ cuối ca thì thêm một lần ghi đồng hồ (nguồn thẻ chấm công) cho mỗi máy —
+      // lấy số lớn nhất của máy đó trên thẻ; thời điểm là cuối ngày của thẻ (ca đêm tính sang sáng hôm sau).
+      const ends = new Map<string, bigint>();
+      for (const l of sheet.machineLines ?? []) {
+        const end = l.meterEnd ? parseMeter(l.meterEnd.toFixed(4)) : null;
+        if (end !== null && (!ends.has(l.machineId) || end > ends.get(l.machineId)!)) ends.set(l.machineId, end);
+      }
+      const readAt = new Date(sheet.date.getTime() + (sheet.shift === 'CA_DEM' ? 30 : 17) * 3600 * 1000 - 7 * 3600 * 1000);
+      for (const [machineId, value] of ends) {
+        await tx.machineMeterReading.create({ data: { machineId, readAt, value: formatQuantity(value), source: 'THE_CHAM_CONG', sourceId: sheet.id, userId: me.userId } });
+      }
       await writeAudit(tx, { entityType: 'Timesheet', entityId: sheet.id, action: 'DUYET', projectId: sheet.projectId, userId: me.userId, before: { trangThai: sheet.status }, after: { trangThai: 'DA_DUYET', phutMotCong: config.phutMotCong } });
       return row as SheetRow;
     });
@@ -470,7 +524,10 @@ export class TimesheetsController {
 
   private async recordOvertimeChecks(scoped: ScopedPrisma, sheet: SheetRow, userId: string): Promise<void> {
     const status = await this.overtimeStatus(sheet);
-    if (status.checks.length) await this.rules.record(scoped, { projectId: sheet.projectId, entityType: 'Timesheet', entityId: sheet.id }, status.checks, userId);
+    // M13-4: kèm kết quả PL-11 (kiểm định máy), PL-54 (chứng chỉ người vận hành) — đều chỉ cảnh báo.
+    const machine = await this.machineStatus(sheet);
+    const checks = [...status.checks, ...machine.checks];
+    if (checks.length) await this.rules.record(scoped, { projectId: sheet.projectId, entityType: 'Timesheet', entityId: sheet.id }, checks, userId);
   }
 
   /** Cảnh báo không chặn có thể tính ở việc này: hạng mục đang có lệnh dừng thi công (PL-08). Cảnh báo máy, điều động: M13-4, M13-8. */
@@ -484,7 +541,64 @@ export class TimesheetsController {
         for (const n of nodes) out.push(`Hạng mục ${n.code} ${n.name} đang có lệnh dừng thi công (PL-08) mà vẫn có giờ công.`);
       }
     }
+    out.push(...(await this.machineStatus(sheet)).canhBao);
     return out;
+  }
+
+  /**
+   * M13-4 (docs/49 mục 4.2): cảnh báo của giờ máy — không chặn. Máy hỏng, đang sửa mà có giờ chạy; máy thuộc diện kiểm định mà
+   * chưa có, không đạt, hết hạn kiểm định tại ngày thẻ (PL-11); người vận hành không có chứng chỉ loại máy hoặc hết hạn (đề xuất
+   * PL-54); giờ chạy lệch số đồng hồ quá mức cấu hình. Kết quả pháp lý (PL-11, PL-54) ghi vào LegalCheckResult khi gửi duyệt.
+   */
+  private async machineStatus(sheet: SheetRow): Promise<{ canhBao: string[]; checks: RuleCheck[] }> {
+    const lines = sheet.machineLines ?? [];
+    if (!lines.length) return { canhBao: [], checks: [] };
+    const ids = [...new Set(lines.map((l) => l.machineId))];
+    const operatorIds = [...new Set(lines.map((l) => l.operatorWorkerId).filter((v): v is string => Boolean(v)))];
+    const [machines, inspections, operators, config, pl11, pl54] = await Promise.all([
+      this.prisma.machine.findMany({ where: { id: { in: ids } } }),
+      this.prisma.equipmentInspection.findMany({ where: { machineId: { in: ids } } }),
+      operatorIds.length ? this.prisma.worker.findMany({ where: { id: { in: operatorIds } }, select: { id: true, fullName: true, certificates: true } }) : [],
+      machineConfig(this.prisma),
+      this.rules.findRule(PL11_MACHINE_RULE, { date: sheet.date, fundingSource: null }),
+      this.rules.findRule(PL54_RULE, { date: sheet.date, fundingSource: null }),
+    ]);
+    const machineOf = new Map(machines.map((m) => [m.id, m]));
+    const operatorOf = new Map(operators.map((o) => [o.id, o]));
+    const canhBao: string[] = [];
+    const checks: RuleCheck[] = [];
+    const runOf = (id: string) => lines.filter((l) => l.machineId === id).reduce((s, l) => s + l.runMinutes, 0);
+    for (const id of ids) {
+      const m = machineOf.get(id);
+      if (!m) continue;
+      const name = `Máy ${m.code} – ${m.name}`;
+      const run = runOf(id);
+      if (run > 0 && (m.status === 'HONG' || m.status === 'DANG_SUA')) canhBao.push(`${name} đang ${m.status === 'HONG' ? 'hỏng' : 'sửa'} mà có giờ chạy trên thẻ.`);
+      if (run > 0 && m.requiresInspection) {
+        const eligible = equipmentEligibility(m, inspections.filter((i) => i.machineId === id), sheet.date);
+        if (!eligible.duDieuKienSuDung) {
+          const text = `${name}: ${eligible.lyDo.join(' ')} Không đủ điều kiện sử dụng mà có giờ chạy (PL-11, chỉ cảnh báo).`;
+          canhBao.push(text);
+          checks.push(checkResult(PL11_MACHINE_RULE, pl11, true, text, { mayId: id }));
+        } else checks.push(checkResult(PL11_MACHINE_RULE, pl11, false, `${name}: còn hạn kiểm định.`, { mayId: id }));
+      }
+    }
+    lines.forEach((l, i) => {
+      const m = machineOf.get(l.machineId);
+      if (!m) return;
+      const mismatch = meterMismatch({ meterStart: l.meterStart ? parseMeter(l.meterStart.toFixed(4)) : null, meterEnd: l.meterEnd ? parseMeter(l.meterEnd.toFixed(4)) : null, runMinutes: l.runMinutes }, m.measure, config.phutLechDongHoChoPhep);
+      if (mismatch) canhBao.push(`Dòng máy ${i + 1} (${m.code}): ${mismatch}.`);
+      if (l.operatorWorkerId && l.runMinutes > 0) {
+        const op = operatorOf.get(l.operatorWorkerId);
+        const problem = op ? operatorCertificateProblem(op.certificates, m.machineType, sheet.date) : null;
+        if (op && problem) {
+          const text = `${op.fullName} vận hành máy ${m.code}: ${problem} (PL-54, chỉ cảnh báo).`;
+          canhBao.push(text);
+          checks.push(checkResult(PL54_RULE, pl54, true, text, { mayId: m.id, congNhanId: op.id }));
+        } else if (op) checks.push(checkResult(PL54_RULE, pl54, false, `${op.fullName} có chứng chỉ vận hành loại máy ${m.machineType}.`, { mayId: m.id, congNhanId: op.id }));
+      }
+    });
+    return { canhBao, checks };
   }
 
   private async view(scoped: ScopedPrisma, me: UserContext, sheet: SheetRow) {
@@ -518,12 +632,29 @@ export class TimesheetsController {
       })),
       phanBo: sheet.laborLines.map((l) => ({ congNhanId: l.workerId, hoTen: workerOf.get(l.workerId)?.fullName ?? null, hangMucId: l.wbsNodeId, dongBoqKey: l.boqLineKey, congViecTienDoId: l.scheduleTaskId, moTa: l.description, phutThuong: l.regularMinutes, phutLamThem: l.overtimeMinutes })),
       khoiLuong: sheet.quantities.map((q) => ({ hangMucId: q.wbsNodeId, dongBoqKey: q.boqLineKey, congViecTienDoId: q.scheduleTaskId, moTa: q.description, khoiLuong: q.quantity.toFixed(4), donVi: q.unit })),
+      may: await this.machineLineViews(sheet),
       // Lỗi chặn hiện ngay khi còn sửa được, để người lập biết trước khi bấm gửi.
       loi: editable ? await this.problemsOf(sheet) : [],
       canhBao: [...warnings, ...overtime.vuot.map((v) => `${v.hoTen}: ${v.noiDung.join('; ')} (PL-52, chỉ cảnh báo)`)],
       gioLamThem: { coNguong: overtime.coNguong, thongBao: overtime.thongBao },
       kiemTraPhapLy: legal.map((r) => ({ maQuyTac: r.ruleCode, phienBan: r.ruleVersion, ketQua: r.outcome, noiDung: r.message, luc: r.checkedAt })),
     };
+  }
+
+  private async machineLineViews(sheet: SheetRow) {
+    const lines = sheet.machineLines ?? [];
+    if (!lines.length) return [];
+    const [machines, operators] = await Promise.all([
+      this.prisma.machine.findMany({ where: { id: { in: [...new Set(lines.map((l) => l.machineId))] } }, select: { id: true, code: true, name: true, measure: true } }),
+      this.workerNames(lines.map((l) => l.operatorWorkerId).filter((v): v is string => Boolean(v))),
+    ]);
+    const machineOf = new Map(machines.map((m) => [m.id, m]));
+    return lines.map((l) => ({
+      mayId: l.machineId, maMay: machineOf.get(l.machineId)?.code ?? null, tenMay: machineOf.get(l.machineId)?.name ?? null, cachDo: machineOf.get(l.machineId)?.measure ?? null,
+      nguoiVanHanhId: l.operatorWorkerId, nguoiVanHanh: l.operatorWorkerId ? (operators.get(l.operatorWorkerId) ?? null) : null,
+      hangMucId: l.wbsNodeId, dongBoqKey: l.boqLineKey, congViecTienDoId: l.scheduleTaskId, moTa: l.description,
+      dongHoDau: l.meterStart?.toFixed(4) ?? null, dongHoCuoi: l.meterEnd?.toFixed(4) ?? null, phutChay: l.runMinutes, phutCho: l.idleMinutes, lyDoCho: l.idleReason, ghiChu: l.note,
+    }));
   }
 
   private async workerNames(ids: readonly string[]): Promise<Map<string, string>> {

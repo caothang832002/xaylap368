@@ -130,6 +130,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   TimesheetWorker: 'projectId',
   TimesheetLaborLine: 'projectId',
   TimesheetQuantity: 'projectId',
+  // M13-4 (docs/49 mục 3.2): giờ máy trên thẻ chấm công thuộc dự án của thẻ.
+  TimesheetMachineLine: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -146,6 +148,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
 export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   RoleAssignment: ['project'],
   PermissionGrant: ['project'],
+  // M13-4: máy là danh mục toàn công ty; kiểm định và giờ máy trên thẻ thuộc dự án.
+  Machine: ['inspections', 'timesheetUse'],
   Partner: ['investorProjects', 'pmuProjects', 'supervisorProjects', 'contractsAsPartyA', 'contractsAsPartyB', 'jvMemberships', 'guaranteesAsBank', 'guaranteesAsBeneficiary'],
 };
 

@@ -55,6 +55,20 @@ export async function deadlineReminders(prisma: PrismaService, me: UserContext, 
       push('KIEM_DINH', i.id, e.projectId, `Kiểm định ${i.inspectionType} của thiết bị ${e.code} – ${e.name}${suffix}`, i.expiryDate, muc);
     }
   }
+  // M13-4 (docs/49 mục 10): máy thi công thuộc diện kiểm định, còn dùng (chưa ngừng, chưa trả). Lần kiểm định đang tính lấy theo mọi
+  // dự án của máy; dòng nhắc thuộc dự án ghi lần kiểm định đó và chỉ hiện với người xem được dự án đó (lớp lọc phạm vi).
+  const visible = new Set((await scoped.equipmentInspection.findMany({ where: { machineId: { not: null } }, select: { id: true } })).map((i) => i.id));
+  if (visible.size) {
+    const machines = await prisma.machine.findMany({ where: { requiresInspection: true, status: { notIn: ['NGUNG_DUNG', 'DA_TRA'] } }, include: { inspections: true } });
+    for (const m of machines) {
+      for (const i of latestInspections(m.inspections)) {
+        if (i.result !== 'DAT' || !visible.has(i.id)) continue;
+        const muc = reminderLevel(i.expiryDate, at, thresholds);
+        const suffix = muc?.kind === 'QUA_HAN' ? ' — đã hết hạn, máy không đủ điều kiện sử dụng' : '';
+        push('KIEM_DINH', i.id, i.projectId, `Kiểm định ${i.inspectionType} của máy ${m.code} – ${m.name}${suffix}`, i.expiryDate, muc);
+      }
+    }
+  }
 
   // PL-19: bảo hành chưa có xác nhận hoàn thành. Hết hạn vẫn nhắc cho đến khi có xác nhận.
   const warranties = await scoped.warranty.findMany({ where: { status: 'DANG_BAO_HANH' } });
