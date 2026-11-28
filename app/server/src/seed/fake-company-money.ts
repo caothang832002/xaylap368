@@ -137,9 +137,11 @@ export async function loadProjectMoney(api: ApiClient, actors: MoneyActors, spec
           const total = row ? toBp4(row.khoiLuongHopDong) : 0n;
           const done = now.get(r.lineKey) ?? 0n;
           const bp = total > 0n ? (done >= total ? 10_000n : (done * 10_000n) / total) : 0n;
-          return { dongBoqKey: r.lineKey, tyLeLuyKe: Number(bp) };
+          return { dongBoqKey: r.lineKey, tyLeLuyKe: Number(bp), truoc: Number(r.tyLeKyTruoc ?? 0) };
         })
-        .filter((r) => r.tyLeLuyKe > 0);
+        // Chỉ dòng có tỷ lệ tăng so với kỳ trước (dòng đã 100% hoặc không đổi thì không đưa vào kỳ).
+        .filter((r) => r.tyLeLuyKe > r.truoc)
+        .map(({ dongBoqKey, tyLeLuyKe }) => ({ dongBoqKey, tyLeLuyKe }));
       const qtyRows = (period.dong as Json[]).filter((r) => r.coTrongKy && r.cachTinh === 'KHOI_LUONG').map((r) => ({ dongBoqKey: r.lineKey, khoiLuong: r.khoiLuongKyNay }));
       await call(actors.contracts, 'PUT', `/thanh-toan/ky/${period.id}`, { dong: [...qtyRows, ...lump] });
     }
