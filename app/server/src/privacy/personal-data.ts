@@ -156,6 +156,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SupplierPayment.cancelledById',
   'SupplierPayment.createdById',
   'SupplierPaymentAllocation.createdById',
+  // M12-6b: biên bản giao nhận hàng giao thẳng là chứng từ (căn cứ đối chiếu ba chiều).
+  'DeliveryNote.createdById',
+  'DeliveryNote.confirmedById',
+  'DeliveryNote.cancelledById',
   'Submittal.createdById',
   'SubmittalRound.submittedById',
   'SubmittalRound.respondedById',

@@ -76,6 +76,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   PurchaseOrderLine: 'projectId',
   SupplierInvoice: 'projectId',
   SupplierInvoiceLine: 'projectId',
+  // M12-6b: biên bản giao nhận hàng giao thẳng.
+  DeliveryNote: 'projectId',
+  DeliveryNoteLine: 'projectId',
   SupplierPayment: 'projectId',
   SupplierPaymentAllocation: 'projectId',
   // M10 (docs/46): đề trình, hỏi đáp kỹ thuật, tồn tại hiện trường.

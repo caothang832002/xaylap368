@@ -50,6 +50,10 @@ export async function receivedByOrderLine(db: ScopedPrisma, orderLineIds: readon
     select: { purchaseOrderLineId: true, quantity: true },
   });
   for (const l of lines) totals.set(l.purchaseOrderLineId!, (totals.get(l.purchaseOrderLineId!) ?? 0n) + scaled(l.quantity));
+  // M12-6b (docs/48 mục 10, 17): dòng hàng giao thẳng không nhập kho — số đã nhận là số trên biên bản giao nhận ĐÃ XÁC NHẬN.
+  // Một dòng đơn mua chỉ là nhập kho hoặc giao thẳng, nên hai nguồn không cộng trùng.
+  const delivered = await db.deliveryNoteLine.findMany({ where: { purchaseOrderLineId: { in: [...orderLineIds] }, deliveryNote: { status: 'DA_XAC_NHAN' } }, select: { purchaseOrderLineId: true, quantity: true } });
+  for (const l of delivered) totals.set(l.purchaseOrderLineId, (totals.get(l.purchaseOrderLineId) ?? 0n) + scaled(l.quantity));
   return totals;
 }
 

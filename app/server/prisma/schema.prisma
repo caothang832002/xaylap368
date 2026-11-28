@@ -3426,3 +3426,55 @@ model CostEntry {
   @@index([projectId, costCodeId])
   @@index([source, sourceId])
 }
+
+// ---------------------------------------------------------------- M12-6b (docs/48 mục 10, 17): biên bản giao nhận hàng giao thẳng
+
+enum DeliveryNoteStatus {
+  NHAP
+  DA_XAC_NHAN
+  HUY
+}
+
+/// Biên bản giao nhận hàng giao thẳng công trình (dòng đơn mua directDelivery = true) — thay phiếu nhập kho trong đối chiếu ba chiều.
+/// Không có đơn giá (người lập ở công trường không cần thấy giá mua).
+model DeliveryNote {
+  id              String             @id @default(uuid()) @db.Uuid
+  projectId       String             @db.Uuid
+  purchaseOrderId String             @db.Uuid
+  seq             Int
+  number          String
+  date            DateTime           @db.Date
+  status          DeliveryNoteStatus @default(NHAP)
+  /// Số chứng từ giao hàng của nhà cung cấp (phiếu giao hàng, phiếu cân).
+  documentRef     String?
+  /// Nơi nhận hàng ở công trường (ví dụ "bãi tập kết trụ T1").
+  location        String?
+  note            String?
+  createdById     String?            @db.Uuid
+  createdAt       DateTime           @default(now())
+  confirmedById   String?            @db.Uuid
+  confirmedAt     DateTime?
+  cancelledById   String?            @db.Uuid
+  cancelledAt     DateTime?
+  cancelReason    String?
+
+  lines DeliveryNoteLine[]
+
+  @@unique([projectId, seq])
+  @@index([purchaseOrderId])
+}
+
+model DeliveryNoteLine {
+  id                  String  @id @default(uuid()) @db.Uuid
+  projectId           String  @db.Uuid
+  noteId              String  @db.Uuid
+  purchaseOrderLineId String  @db.Uuid
+  quantity            Decimal @db.Decimal(20, 4)
+  note                String?
+  sortOrder           Int     @default(0)
+
+  deliveryNote DeliveryNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([noteId])
+  @@index([purchaseOrderLineId])
+}

@@ -13,7 +13,7 @@ Từ định mức và kế hoạch biết cần mua gì, đã mua, đã nhập,
 - **Hóa đơn nhà cung cấp** và **công nợ nhà cung cấp** (dùng chung sổ hóa đơn, thu chi của M5), tạm ứng nhà cung cấp.
 
 ## 3. Quy tắc
-- Đối chiếu ba chiều: hóa đơn chỉ được duyệt trả khi số lượng và giá khớp đơn mua và phiếu nhập trong dung sai cấu hình; lệch thì giữ lại chờ xử lý.
+- Đối chiếu ba chiều: hóa đơn chỉ được duyệt trả khi số lượng và giá khớp đơn mua và phiếu nhập trong dung sai cấu hình; lệch thì giữ lại chờ xử lý. (M12-6b, docs/48 mục 18: dòng đơn mua **giao thẳng** công trình không nhập kho, đối chiếu với biên bản giao nhận đã xác nhận thay phiếu nhập.)
 - Cảnh báo hai mức khi lũy kế xuất của một vật tư cho một dòng BOQ vượt "được phép dùng đến nay": mức 1 (mặc định trên 100%) cảnh báo; mức 2 (mặc định trên 105%) cần giám đốc dự án duyệt mới xuất được. Ngưỡng là cấu hình theo dự án.
 - Tồn kho không âm. Phiếu đã ghi sổ không sửa, chỉ lập phiếu điều chỉnh.
 - Đề xuất → duyệt → đơn mua → nhập → xuất: mỗi bước truy được bước trước. Luồng duyệt theo hạn mức là cấu hình (mặc định: chỉ huy trưởng đề xuất, giám đốc dự án duyệt, phòng vật tư mua).
