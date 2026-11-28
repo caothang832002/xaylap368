@@ -76,6 +76,11 @@ describe.skipIf(!hasDatabase)('M13-2: thẻ chấm công qua API (PostgreSQL)', 
   let outsider: TestUser;
   let wbsId: string;
 
+  /** Nhật ký truy cập ghi sau khi trả lời xong: chờ một chút cho đủ số dòng. */
+  const waitForAccessLog = async (count: () => Promise<number>, expected: number) => {
+    for (let i = 0; i < 40 && (await count()) < expected; i += 1) await new Promise((r) => setTimeout(r, 25));
+    expect(await count()).toBe(expected);
+  };
   const post = async (user: TestUser, url: string, body: object, status = 201) => {
     const res = await api(t.app, user).post(url, body);
     expect(res.status, JSON.stringify(res.body)).toBe(status);
@@ -323,5 +328,7 @@ describe.skipIf(!hasDatabase)('M13-2: thẻ chấm công qua API (PostgreSQL)', 
     const lines = await download(`/du-an/${projectId}/cham-cong/bang-cong/xuat-excel?thang=2026-10&kieu=cong-viec`);
     expect((lines.ws.getRow(3).values as unknown[]).slice(1)).toEqual(['Hạng mục', 'Dòng BOQ', 'Công việc tiến độ', 'Mô tả', 'Giờ thường', 'Giờ làm thêm', 'Công']);
     expect(await t.prisma.auditLog.count({ where: { entityId: projectId, action: 'XUAT_EXCEL_BANG_CONG' } })).toBe(2);
+    // Tệp có họ tên, ngày công theo người: nhật ký truy cập ghi là xuất dữ liệu nhạy cảm nhóm hồ sơ nhân sự (M8-2).
+    await waitForAccessLog(() => t.prisma.accessLog.count({ where: { userId: director.id, kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', projectId } }), 2);
   });
 });
