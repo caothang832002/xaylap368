@@ -380,3 +380,19 @@ Việc M14-3 lớn hơn một lần chạy nên làm phần lõi và tách phầ
 - **Ô Chờ tôi duyệt trên trang chủ điện thoại** (`approvals/ApprovalInboxTile.tsx`, đặt ở trang Dự án): số chứng từ đang chờ, bấm mở danh sách; chỉ hiện trên màn hình hẹp; máy chủ từ chối (tài khoản ngoài) thì không hiện.
 - Phiên tự động tự quyết: thời điểm ủy quyền nhập theo giờ máy người dùng, gửi ISO 8601; mặc định từ đầu giờ tới, kéo dài 7 ngày. Xem trước chưa chọn hợp đồng nên điều kiện "vượt tỷ lệ giá hợp đồng" không đúng ở xem trước (rơi xuống bậc sau) — chứng từ thật vẫn tính theo hợp đồng của chứng từ. Form soạn bảng chưa có điều kiện "đơn vị" (dự án chưa gắn đơn vị). Lý do trả lại / thôi dùng bảng hỏi bằng hộp nhập của trình duyệt như các trang cũ.
 - Kiểm thử: `tests/web/approvals-settings.test.tsx` (11 bài), một bài máy chủ trong `tests/server/approvals.test.ts` (danh sách người chọn ủy quyền).
+
+### 9.8 Việc M15-1 (28/11/2026) — kết nối kế toán: ánh xạ, hộp thư đi chứng từ, hàng đợi lỗi, nối nguồn (phần lõi)
+Mã: `app/server/src/accounting/` (hàm thuần `accounting-calc.ts`, sinh và đồng bộ chứng từ xuất `accounting-outbox.ts`, API `accounting-link.controller.ts`). Bảng `AccountingMapping`, `AccountingOutbox` (migration `20261128180000_viec_m15_1_ket_noi_ke_toan`). Quyền `KE_TOAN_ANH_XA`, `KE_TOAN_KET_NOI` (kế toán, kế toán trưởng; quản trị có mọi quyền). Kiểm thử `tests/server/accounting-outbox.test.ts` (bài bắt buộc 1 và 3).
+
+API: `GET/POST /ke-toan/anh-xa`, `PUT /ke-toan/anh-xa/:id`; `GET/PUT /ke-toan/tai-khoan-mac-dinh`; `GET /ke-toan/hop-thu-di` (lọc trạng thái, loại, dự án, tháng; số đếm theo trạng thái), `GET /ke-toan/hop-thu-di/loi` (nhóm theo câu lỗi), `GET /ke-toan/hop-thu-di/:id`, `POST /ke-toan/hop-thu-di/kiem-lai`.
+
+Nguồn đã nối (gọi trong cùng giao dịch với sự kiện gốc): hóa đơn bán ra (lập, hủy, thay thế), thu chi (ghi, hủy), hóa đơn nhà cung cấp (duyệt trả, hủy), kỳ thanh toán hợp đồng giao thầu (chốt, hủy chốt). Còn lại cho M15-1b: chi trả nhà cung cấp (`CHI_NCC`), phiếu nhập / xuất kho đã ghi sổ (`NHAP_KHO`, `XUAT_KHO`, ánh xạ kho, vật tư), chi phí ghi tay M12 (`CHI_PHI_GHI_TAY`, ánh xạ khoản mục).
+
+Phiên tự động tự quyết (chưa phải yêu cầu của 368, cần xác nhận cùng mục 7.2):
+1. Cách ghi một kiểu cho mọi nguồn (như sổ chi phí M12-6): tính nội dung lẽ ra phải xuất theo trạng thái hiện tại của chứng từ gốc rồi so với bản ghi còn hiệu lực. Nội dung đổi khi **chưa xuất** thì thay tại chỗ (cùng khóa); khi **đã xuất** thì bản cũ `CAN_HUY`, bản mới số lần thay đổi + 1. Chứng từ gốc hết đủ điều kiện (hủy, hủy chốt): đã xuất → `CAN_HUY`; **chưa xuất → `DA_HUY` ngay** (không có gì phải hủy bên kế toán). Chốt lại sau hủy chốt sinh bản mới số lần + 1.
+2. Mã loại chứng từ (`LOAI_CHUNG_TU`) là ánh xạ bắt buộc như đối tượng, công trình: chưa có thì chứng từ vào `LOI`. Hóa đơn nhà cung cấp cần thêm mã vật tư của từng dòng.
+3. Ánh xạ có hiệu lực từ ngày; chứng từ dùng dòng hiệu lực muộn nhất có ngày ≤ ngày chứng từ. Đổi mã từ một ngày = thêm dòng mới; sửa dòng đang có (mã, tên) có nhật ký. Chứng từ đã xuất giữ mã đã gửi; "kiểm lại" chỉ tra lại bản ghi chưa xuất.
+4. Tài khoản mặc định theo loại chứng từ: phần mềm không đặt sẵn; chưa nhập không phải lỗi; PUT chỉ thay các loại có gửi lên.
+5. Hóa đơn bán ra: chỉ hóa đơn chiều bán ra còn hiệu lực (chưa hủy, chưa bị thay thế); hóa đơn bị thay thế cần hủy bên kế toán, hóa đơn thay thế là chứng từ mới. Hóa đơn chiều mua vào của hợp đồng giao thầu chưa xuất (đặc tả chỉ nêu hóa đơn nhà cung cấp cho `HOA_DON_VAO`).
+6. Kỳ thầu phụ: số liệu lấy từ số đã chụp khi trình duyệt (giá trị kỳ, thuế, thu hồi tạm ứng, giữ lại, khấu trừ khác, đề nghị thanh toán), đối tượng là bên nhận thầu của hợp đồng giao thầu, ngày chứng từ là ngày cuối kỳ.
+7. Chưa có xuất tệp, nhập kết quả, phát lại, nhật ký giao tiếp (M15-2): bài kiểm thử giả lập trạng thái "đã xuất" bằng cách ghi thẳng vào bảng.

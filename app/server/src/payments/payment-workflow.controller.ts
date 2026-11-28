@@ -27,6 +27,7 @@ import { blocks } from '../legal/rules.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { PAYABLE_CHANGE_STATUSES } from '../changes/changes-calc.js';
 import { syncCostDocument } from '../cost/cost-posting.js';
+import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { changeAmountsOf, freezeChangeAmounts, periodChangeProblems, releasePeriodChanges, reopenPeriodChanges } from './payment-changes.js';
 import { DEDUCTION_SETTING_KEY, deductionCategories, fullRecoveryChecks, loadSummaries, loadSummariesWithChanges, summaryView } from './payment-summary-queries.js';
 import { freeze, nextStatus, type PeriodAction, type PeriodSummary } from './payment-summary.js';
@@ -310,6 +311,8 @@ export class PaymentWorkflowController {
       await tx.paymentPeriod.update({ where: { id }, data: { status: 'DA_CHOT', lockedAt: new Date(), closedById: me.userId, unlockReason: null } });
       // M12-6 (docs/48 mục 4.5): kỳ của hợp đồng giao thầu chốt → ghi sổ chi phí dự án theo dòng kỳ, trong cùng giao dịch.
       if (contract.direction === 'GIAO_THAU') await syncCostDocument(tx as unknown as ScopedPrisma, 'KY_THAU_PHU', id, me.userId);
+      // M15-1 (docs/51 mục M15.4): kỳ giao thầu đã chốt vào hộp thư đi kế toán trong cùng giao dịch.
+      if (contract.direction === 'GIAO_THAU') await syncAccountingDocument(tx as unknown as ScopedPrisma, 'KY_THANH_TOAN', id, me.userId);
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'CHOT', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: 'DA_CHOT', thuHoiTamUng: summary.recovery, giuLai: summary.retention } });
     });
     return this.result(scoped, me, contract, id);
@@ -333,6 +336,8 @@ export class PaymentWorkflowController {
       await tx.paymentPeriod.update({ where: { id }, data: { status: 'DUOC_CHAP_NHAN', lockedAt: null, closedById: null, unlockReason: lyDo } });
       // M12-6: hủy chốt kỳ giao thầu → bút toán đảo phần đã ghi vào sổ chi phí (sổ chỉ thêm).
       await syncCostDocument(tx as unknown as ScopedPrisma, 'KY_THAU_PHU', id, me.userId);
+      // M15-1: hủy chốt kỳ đã xuất → bản cũ CAN_HUY; chốt lại sinh bản mới với số lần thay đổi + 1.
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'KY_THANH_TOAN', id, me.userId);
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: id, action: 'HUY_CHOT', projectId: before.projectId, userId: me.userId, before: { status: before.status, thuHoiTamUng: recoveries, giuLai: retained }, after: { status: 'DUOC_CHAP_NHAN', lyDo } });
     });
     return this.result(scoped, me, await getContractOr404(scoped, before.contractId), id);

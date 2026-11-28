@@ -91,6 +91,8 @@ export const PERMISSIONS = [
   'HAN_MUC_CAU_HINH', // M14-1 (docs/51 mục M14.5): lập, sửa bảng hạn mức duyệt nháp, trình duyệt bảng — cần vai trò toàn công ty
   'HAN_MUC_DUYET', // M14-1 (docs/51 mục M14.5): duyệt bảng hạn mức (người lập bảng không tự duyệt) — cần vai trò toàn công ty
   'UY_QUYEN_LAP', // M14-1 (docs/51 mục M14.5): lập, thu hồi ủy quyền duyệt của chính mình (chỉ phần quyền duyệt mình đang có)
+  'KE_TOAN_ANH_XA', // M15-1 (docs/51 mục M15.5): sửa bảng ánh xạ sang mã bên kế toán, tài khoản mặc định theo loại chứng từ — vai trò toàn công ty
+  'KE_TOAN_KET_NOI', // M15-1 (docs/51 mục M15.5): xem hộp thư đi chứng từ, kiểm lại; xuất, nhập kết quả, phát lại (M15-2)
   'UY_QUYEN_QUAN_LY', // M14-1 (docs/51 mục M14.5): lập hộ (có văn bản), thu hồi ủy quyền của người khác; xem mọi ủy quyền — cần vai trò toàn công ty
 ] as const;
 
@@ -122,8 +124,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
   // M9-4 (docs/45 mục 4): kế toán nhập hóa đơn nhà cung cấp, ghi chi; duyệt trả là quyền của kế toán trưởng (mặc định, chờ 368 chốt).
-  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM'], // M12-5 (docs/48 mục 5): kế toán xem chi phí, ghi sổ chi phí; M13-1 (docs/49 mục 5): xem chấm công, đơn giá nội bộ
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'UY_QUYEN_LAP'], // M14-1: kế toán trưởng duyệt trả hóa đơn nhà cung cấp nên được ủy quyền duyệt
+  KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'KE_TOAN_ANH_XA', 'KE_TOAN_KET_NOI'], // M15-1 (docs/51 mục M15.5): ánh xạ, hộp thư đi chứng từ kế toán. M12-5 (docs/48 mục 5): kế toán xem chi phí, ghi sổ chi phí; M13-1 (docs/49 mục 5): xem chấm công, đơn giá nội bộ
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'UY_QUYEN_LAP', 'KE_TOAN_ANH_XA', 'KE_TOAN_KET_NOI'], // M15-1: ánh xạ, hộp thư đi chứng từ kế toán. M14-1: kế toán trưởng duyệt trả hóa đơn nhà cung cấp nên được ủy quyền duyệt
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',

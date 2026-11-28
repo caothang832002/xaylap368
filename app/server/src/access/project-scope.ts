@@ -143,6 +143,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M14-1 (docs/51 mục M14.3): phiên duyệt và bước thuộc dự án của chứng từ (chứng từ không thuộc dự án: projectId null — chỉ người toàn công ty).
   ApprovalRequest: 'projectId',
   ApprovalStep: 'projectId',
+  // M15-1 (docs/51 mục M15.3): chứng từ xuất sang kế toán thuộc dự án của chứng từ gốc.
+  AccountingOutbox: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

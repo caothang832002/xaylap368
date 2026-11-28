@@ -23,6 +23,7 @@ import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.
 import { today } from '../contracts/versioning.js';
 import { applyRate, formatQuantity, lineAmount, parseQuantity, sumMoney } from '../money/money.js';
 import { syncCostDocument } from '../cost/cost-posting.js';
+import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { materialsById } from '../stock/stock-queries.js';
 import { rentalValueFor } from '../machines/machine-rentals.controller.js';
@@ -208,6 +209,8 @@ export class SupplierInvoicesController {
       if (changed.count !== 1) throw new ConflictException('Hóa đơn này đã hủy.');
       // M12-6: hủy hóa đơn đã duyệt trả → bút toán đảo phần hàng giao thẳng đã ghi vào sổ chi phí.
       await syncCostDocument(tx as unknown as ScopedPrisma, 'HOA_DON_NCC', id, me.userId);
+      // M15-1 (docs/51 mục M15.4): hủy hóa đơn đã duyệt trả → bản ghi xuất kế toán CAN_HUY (đã xuất) hoặc DA_HUY.
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'HOA_DON_NCC', id, me.userId);
       // M14-2b: hủy phiên duyệt trả đang dở (nếu có).
       await cancelDocumentApproval(tx, me, 'HOA_DON_NCC_TRA', id, lyDo);
       await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: id, action: 'HUY', projectId: invoice.projectId, userId: me.userId, before: { trangThai: invoice.status }, after: { trangThai: 'HUY', lyDo } });
@@ -348,6 +351,8 @@ export class SupplierInvoicesController {
     await tx.supplierInvoice.update({ where: { id: fresh.id }, data: { status, matchResult: match as object, matchedAt: new Date(), ...(status === 'DA_DUYET' ? { approvedById: approverId, approvedAt: new Date() } : {}) } });
     // M12-6 (docs/48 mục 4.5): duyệt trả → dòng hàng giao thẳng ghi vào sổ chi phí dự án trong cùng giao dịch.
     if (status === 'DA_DUYET') await syncCostDocument(db, 'HOA_DON_NCC', fresh.id, me.userId);
+    // M15-1 (docs/51 mục M15.4): hóa đơn nhà cung cấp đã duyệt trả vào hộp thư đi kế toán trong cùng giao dịch.
+    if (status === 'DA_DUYET') await syncAccountingDocument(db, 'HOA_DON_NCC', fresh.id, me.userId);
     await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: fresh.id, action: status === 'DA_DUYET' ? 'DUYET_TRA' : 'DOI_CHIEU', projectId: fresh.projectId, userId: me.userId, before: { trangThai: fresh.status }, after: { trangThai: status, lech: issuesOf(match) } });
     return match;
   }
