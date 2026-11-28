@@ -15,7 +15,10 @@ export const isTimesheetTab = (value: string | undefined): value is TimesheetTab
 
 export type Attendance = 'CO_MAT' | 'VANG_CO_PHEP' | 'VANG_KHONG_PHEP' | 'NGHI_OM' | 'DIEU_DI';
 export const ATTENDANCE_LABELS: Record<Attendance, string> = { CO_MAT: 'Có mặt', VANG_CO_PHEP: 'Vắng có phép', VANG_KHONG_PHEP: 'Vắng không phép', NGHI_OM: 'Nghỉ ốm', DIEU_DI: 'Điều đi nơi khác' };
-export const SHIFT_LABELS: Record<Shift, string> = { CA_NGAY: 'Ca ngày', CA_DEM: 'Ca đêm' };
+/** Tên ca của giá trị cũ; GL-2b: thẻ mới hiện tên ca theo danh mục (`tenCa`, xem ../shifts). */
+export const SHIFT_LABELS: Record<string, string> = { CA_NGAY: 'Ca ngày', CA_DEM: 'Ca đêm', CA_1: 'Ca 1', CA_2: 'Ca 2', CA_3: 'Ca 3' };
+/** Tên ca của một thẻ: tên theo danh mục do máy chủ trả, không có thì theo giá trị ca. */
+export const sheetShiftName = (s: { ca: string; tenCa?: string }) => s.tenCa ?? SHIFT_LABELS[s.ca] ?? s.ca;
 export const SHEET_STATUS_LABELS: Record<string, string> = { NHAP: 'Nháp', CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', TU_CHOI: 'Bị từ chối' };
 export const SHEET_STATUS_TONE: Record<string, Tone> = { NHAP: 'nhap', CHO_DUYET: 'cho', DA_DUYET: 'dat', TU_CHOI: 'loi' };
 
@@ -207,6 +210,9 @@ export interface SheetSummary {
   id: string;
   ngay: string;
   ca: Shift;
+  /** GL-2: mã ca, tên ca theo danh mục cấu hình (máy chủ cũ có thể chưa trả). */
+  maCa?: string;
+  tenCa?: string;
   toDoiId: string;
   tenToDoi: string | null;
   trangThai: string;
@@ -224,6 +230,9 @@ export interface SheetDetail {
   duAnId: string;
   ngay: string;
   ca: Shift;
+  /** GL-2: mã ca, tên ca theo danh mục cấu hình (máy chủ cũ có thể chưa trả). */
+  maCa?: string;
+  tenCa?: string;
   toDoiId: string;
   tenToDoi: string | null;
   trangThai: string;

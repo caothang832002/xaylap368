@@ -67,13 +67,16 @@ function CreateBox({ title, children }: { title: string; children: ReactNode }) 
 
 // ---------------------------------------------------------------- Dự án
 
-const PROJECT_EMPTY = { ma: '', ten: '', diaDiem: '', loaiCongTrinh: '', capCongTrinh: '', nguonVon: '', chuDauTuId: '', banQuanLyId: '', tuVanGiamSatId: '', ngayQuyetDinhDauTu: '' };
+const PROJECT_EMPTY = { ma: '', ten: '', diaDiem: '', loaiCongTrinh: '', capCongTrinh: '', nguonVon: '', nguonVonChiTiet: '', chuDauTuId: '', banQuanLyId: '', tuVanGiamSatId: '', ngayQuyetDinhDauTu: '' };
 
 export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: string }) => void }) {
   const allowed = usePermission('DU_AN_SUA', null);
   const partners = usePartners();
+  // GL-2b (docs/59 mục 3): nguồn vốn chi tiết theo danh mục cấu hình; chọn chi tiết thì nhóm nguồn vốn tự theo.
+  const funding = useLoad(() => api.get<{ danhSach: { ma: string; ten: string; nhom: string; dangDung: boolean }[] }>('/cau-hinh-nguon-von-chi-tiet'), []);
   const [f, setF] = useState(PROJECT_EMPTY);
   const set = (key: keyof typeof PROJECT_EMPTY) => (v: string) => setF((old) => ({ ...old, [key]: v }));
+  const details = (funding.data?.danhSach ?? []).filter((x) => x.dangDung && (!f.nguonVon || x.nhom === f.nguonVon));
   if (!allowed) return null;
   return (
     <CreateBox title="Lập dự án mới">
@@ -83,7 +86,16 @@ export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: s
       <Text label="Loại công trình" value={f.loaiCongTrinh} onChange={set('loaiCongTrinh')} />
       <Choice label="Cấp công trình" value={f.capCongTrinh} onChange={set('capCongTrinh')} options={codes(['DAC_BIET', 'I', 'II', 'III', 'IV'])} empty="Chưa rõ" />
       {/* PL-13: nguồn vốn là đầu vào để gợi ý quy định áp dụng cho hợp đồng. */}
-      <Choice label="Nguồn vốn" value={f.nguonVon} onChange={set('nguonVon')} options={codes(['DAU_TU_CONG', 'PPP', 'TU_NHAN', 'HON_HOP'])} empty="Chưa rõ" />
+      <Choice label="Nguồn vốn" value={f.nguonVon} onChange={(v) => setF((old) => ({ ...old, nguonVon: v, nguonVonChiTiet: '' }))} options={codes(['DAU_TU_CONG', 'PPP', 'TU_NHAN', 'HON_HOP'])} empty="Chưa rõ" />
+      {details.length > 0 && (
+        <Choice
+          label="Nguồn vốn chi tiết"
+          value={f.nguonVonChiTiet}
+          onChange={(v) => setF((old) => ({ ...old, nguonVonChiTiet: v, nguonVon: funding.data?.danhSach.find((x) => x.ma === v)?.nhom ?? old.nguonVon }))}
+          options={details.map((x) => [x.ma, x.ten])}
+          empty="Chưa rõ"
+        />
+      )}
       <Choice label="Chủ đầu tư" value={f.chuDauTuId} onChange={set('chuDauTuId')} options={partnerOptions(partners, 'CHU_DAU_TU')} empty="Chưa chọn" />
       <Choice label="Ban quản lý dự án" value={f.banQuanLyId} onChange={set('banQuanLyId')} options={partnerOptions(partners, 'BAN_QUAN_LY')} empty="Chưa chọn" />
       <Choice label="Tư vấn giám sát" value={f.tuVanGiamSatId} onChange={set('tuVanGiamSatId')} options={partnerOptions(partners, 'TU_VAN')} empty="Chưa chọn" />
@@ -97,6 +109,7 @@ export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: s
             loaiCongTrinh: orNull(f.loaiCongTrinh),
             capCongTrinh: orNull(f.capCongTrinh),
             nguonVon: orNull(f.nguonVon),
+            ...(f.nguonVonChiTiet ? { nguonVonChiTiet: f.nguonVonChiTiet } : {}),
             chuDauTuId: orNull(f.chuDauTuId),
             banQuanLyId: orNull(f.banQuanLyId),
             tuVanGiamSatId: orNull(f.tuVanGiamSatId),

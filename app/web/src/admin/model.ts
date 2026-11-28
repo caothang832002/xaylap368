@@ -4,9 +4,10 @@ import { canDo, type Me } from '../components/common';
 
 // M8-9 (docs/46 mục M8, ghi chú M8-3; PL-17, PL-18): thêm hai thẻ "Dữ liệu cá nhân" và "AI".
 // M12-7c (docs/48 mục 6.5): thêm thẻ "Chi phí, lịch" (khoản mục, cấu hình chi phí, lịch làm việc) cho người có CHI_PHI_CAU_HINH.
-export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi'] as const;
+// GL-2b (docs/59 mục 2–3): thẻ "Ca làm việc" (MAY_CAU_HINH) và "Nguồn vốn chi tiết" (DU_AN_SUA).
+export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
-export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch' };
+export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết' };
 /** Quyền cần có (toàn công ty) để mở từng thẻ. */
 export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'nguoi-dung': 'NGUOI_DUNG_QUAN_LY',
@@ -15,6 +16,8 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'du-lieu-ca-nhan': 'DU_LIEU_CA_NHAN_QUAN_LY',
   ai: 'AI_SO_DANG_KY_SUA',
   'chi-phi': 'CHI_PHI_CAU_HINH',
+  'ca-lam-viec': 'MAY_CAU_HINH',
+  'nguon-von': 'DU_AN_SUA',
 };
 export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH'];
 

@@ -1,7 +1,8 @@
 // M2-3 (docs/41 mục 5): kiểu dữ liệu nhật ký thi công phía giao diện và phép đổi giữa ô nhập (chuỗi người dùng gõ)
 // với dữ liệu gửi máy chủ. Khối lượng chỉ thao tác chuỗi, không qua số thực; máy chủ là nơi kiểm tra cuối cùng.
 
-export type Shift = 'CA_NGAY' | 'CA_DEM';
+/** Mã ca của danh mục cấu hình (CA_1, CA_2, CA_3…) hoặc giá trị cũ CA_NGAY / CA_DEM (GL-2b). */
+export type Shift = string;
 
 /**
  * M2-4, PL-18: dấu của dòng do AI đề xuất. DE_XUAT = còn nhãn "AI đề xuất", chưa được người lập duyệt (không gửi xác nhận
@@ -191,6 +192,9 @@ export interface DiaryDetail {
   contractId: string | null;
   date: string;
   shift: Shift;
+  /** GL-2: mã ca theo danh mục; bản ghi cũ có thể chưa có. */
+  shiftCode?: string | null;
+  tenCa?: string;
   authorId: string;
   status: string;
   weatherMorning: string | null;

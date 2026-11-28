@@ -90,7 +90,7 @@ function Detail({ d, reload, queue, external }: { d: DiaryDetail; reload: () => 
       nguoiLapId: me.data.id,
       duAnId: d.projectId,
       ngay: d.date.slice(0, 10),
-      ca: d.shift,
+      ca: d.shiftCode ?? d.shift,
       noiDung: contentFromDiary(d),
       trangThai: 'TRONG_MAY',
       guiXacNhan: false,
@@ -124,7 +124,7 @@ function Detail({ d, reload, queue, external }: { d: DiaryDetail; reload: () => 
         <dt>Hợp đồng</dt>
         <dd>{d.contractId ? (contract.data?.number ?? (contract.loading ? '…' : '—')) : '—'}</dd>
         <dt>Ca</dt>
-        <dd>{label(d.shift)}</dd>
+        <dd>{d.tenCa ?? label(d.shiftCode ?? d.shift)}</dd>
         <dt>Người lập</dt>
         <dd>{d.nguoiLap ?? '—'}</dd>
         <dt>Gửi xác nhận lúc</dt>
