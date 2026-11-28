@@ -237,8 +237,8 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
 
       const budget = await db.costBudget.findFirstOrThrow({ where: { projectId: project.id }, include: { lines: true } });
       expect(budget.status).toBe('DA_DUYET');
-      // Chỉ bút toán ghi tay (chấm công, ca máy của GL-4c tự ghi sổ khi duyệt thẻ).
-      const entries = await db.costEntry.findMany({ where: { projectId: project.id, source: 'NHAP_TAY' } });
+      // Chỉ bút toán ghi tay (chấm công, ca máy của GL-4c tự ghi sổ khi duyệt thẻ); bỏ chi phí chung công trường của GL-5c3.
+      const entries = await db.costEntry.findMany({ where: { projectId: project.id, source: 'NHAP_TAY', NOT: { reference: { startsWith: 'GLC-CPK-' } } } });
       if (p.kichBan.vuotChiPhiKhoanMuc) {
         expect(entries).toHaveLength(1);
         const line = budget.lines.find((l) => l.costCodeId === entries[0].costCodeId && l.wbsNodeId === entries[0].wbsNodeId)!;
