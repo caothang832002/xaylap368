@@ -18,6 +18,7 @@ import { scheduleReminders } from '../schedule/schedule-progress-queries.js';
 import { costReminders } from '../cost/cost-report-queries.js';
 import { daysBetween, DEFAULT_REMINDER_DAYS, effectiveGuaranteeStatus, REMINDER_SETTING_KEY, reminderLevel, type ReminderLevel } from './reminders.js';
 import { timesheetReminders } from '../labor/timesheet-reminders.js';
+import { machineReminders } from '../machines/machine-service.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -34,7 +35,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -73,6 +74,8 @@ export class ReminderCenterService {
       ...(await costReminders(this.prisma, me, at)),
       // M13-2 (docs/49 mục 6.7): thẻ chấm công chưa duyệt quá số ngày cấu hình (người có CHAM_CONG_DUYET).
       ...(await timesheetReminders(this.prisma, me, at)),
+      // M13-5 (docs/49 mục 6.7): bảo dưỡng đến hạn, sắp đến hạn, lệnh sửa chữa tồn, tiêu hao nhiên liệu bất thường.
+      ...(await machineReminders(this.prisma, me, at)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

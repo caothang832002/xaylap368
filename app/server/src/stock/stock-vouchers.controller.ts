@@ -18,6 +18,7 @@ import type { UserContext } from '../access/user-context.js';
 import { registerAttachable } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
+import { recordFuelFromVoucher } from '../machines/machine-service.js';
 import { requireDifferentApprover, requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -53,6 +54,8 @@ const LineInput = z.object({
   dongBoqKey: zUuid.nullable().optional(),
   dongGocId: zUuid.nullable().optional(),
   dongDonMuaId: zUuid.nullable().optional(),
+  /** M13-5 (docs/49 mục 4.6): phụ tùng xuất cho lệnh sửa chữa, bảo dưỡng của máy (chỉ phiếu xuất đối tượng MAY_THI_CONG). */
+  lenhSuaChuaId: zUuid.nullable().optional(),
   ghiChu: z.string().trim().max(500).nullable().optional(),
 });
 const VoucherInput = z.object({
@@ -62,11 +65,13 @@ const VoucherInput = z.object({
   nhaCungCapId: zUuid.nullable().optional(),
   donMuaId: zUuid.nullable().optional(),
   soChungTu: z.string().trim().max(200).nullable().optional(),
-  doiTuongXuat: z.enum(['HANG_MUC', 'TO_DOI', 'THAU_PHU']).nullable().optional(),
+  doiTuongXuat: z.enum(['HANG_MUC', 'TO_DOI', 'THAU_PHU', 'MAY_THI_CONG']).nullable().optional(),
   hangMucId: zUuid.nullable().optional(),
   toDoi: z.string().trim().max(200).nullable().optional(),
   /** M13-1 (docs/49 mục 10): tổ đội trong danh mục (tùy chọn); có thì tên tổ lấy theo danh mục khi không ghi `toDoi`. */
   toDoiId: zUuid.nullable().optional(),
+  /** M13-5 (docs/49 mục 4.5): máy nhận nhiên liệu, phụ tùng (đối tượng MAY_THI_CONG). */
+  mayId: zUuid.nullable().optional(),
   hopDongThauPhuId: zUuid.nullable().optional(),
   phieuGocId: zUuid.nullable().optional(),
   lyDo: z.string().trim().max(1000).nullable().optional(),
@@ -82,8 +87,8 @@ type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 type ExistingLine = { id: string; materialId: string; unitCost: bigint | null };
 
 interface Prepared {
-  header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | null; wbsNodeId: string | null; crewName: string | null; crewId: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; reason: string | null; note: string | null };
-  lines: { materialId: string; quantity: string; documentQuantity: string | null; unitCost: bigint | null; lotNumber: string | null; boqLineKey: string | null; sourceLineId: string | null; purchaseOrderLineId: string | null; note: string | null; sortOrder: number }[];
+  header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | 'MAY_THI_CONG' | null; wbsNodeId: string | null; crewName: string | null; crewId: string | null; machineId: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; reason: string | null; note: string | null };
+  lines: { materialId: string; quantity: string; documentQuantity: string | null; unitCost: bigint | null; lotNumber: string | null; boqLineKey: string | null; sourceLineId: string | null; purchaseOrderLineId: string | null; workOrderId: string | null; note: string | null; sortOrder: number }[];
 }
 
 // Ảnh phiếu cân, biên bản giao nhận, chứng chỉ chất lượng của lô hàng đính vào phiếu kho (kho công trình).
@@ -256,6 +261,8 @@ export class StockVouchersController {
       // M12-6 (docs/48 mục 4.5): phiếu xuất, phiếu hoàn của kho công trình ghi vào sổ chi phí dự án trong cùng giao dịch
       // (cấp hộ thầu phụ không ghi — xem cost-posting.ts).
       if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await syncCostDocument(db, 'PHIEU_KHO', id, me.userId);
+      // M13-5 (docs/49 mục 4.5): phiếu xuất cho máy thi công (hoặc phiếu hoàn của nó) tạo lần đổ nhiên liệu nguồn KHO trong cùng giao dịch.
+      if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await recordFuelFromVoucher(tx, id, me.userId);
       await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })) } });
     });
     return this.result(scoped, me, id);
@@ -329,7 +336,7 @@ export class StockVouchersController {
   private async prepare(scoped: ScopedPrisma, me: UserContext, warehouse: WarehouseRow, input: VoucherBody, existing: readonly ExistingLine[]): Promise<Prepared> {
     const kind = input.loai;
     const problems: string[] = [];
-    const header: Prepared['header'] = { date: input.ngay, toWarehouseId: null, partnerId: null, documentRef: null, issueTarget: null, wbsNodeId: null, crewName: null, crewId: null, subcontractId: null, sourceVoucherId: null, purchaseOrderId: null, reason: input.lyDo || null, note: input.ghiChu || null };
+    const header: Prepared['header'] = { date: input.ngay, toWarehouseId: null, partnerId: null, documentRef: null, issueTarget: null, wbsNodeId: null, crewName: null, crewId: null, machineId: null, subcontractId: null, sourceVoucherId: null, purchaseOrderId: null, reason: input.lyDo || null, note: input.ghiChu || null };
     const showPrice = canSeeStockPrice(me, warehouse.projectId);
     const pricedKinds: readonly VoucherKind[] = ['PHIEU_NHAP', 'KIEM_KE', 'DIEU_CHINH'];
     if (input.dong.some((d) => d.donGia !== undefined && d.donGia !== null)) {
@@ -376,6 +383,15 @@ export class StockVouchersController {
         if (!input.toDoi) problems.push('Phải ghi tên tổ đội, bộ phận nhận vật tư.');
         header.wbsNodeId = warehouse.projectId && input.hangMucId && (await scoped.wbsNode.findFirst({ where: { id: input.hangMucId, projectId: warehouse.projectId }, select: { id: true } })) ? input.hangMucId : null;
       }
+      if (header.issueTarget === 'MAY_THI_CONG') {
+        // M13-5 (docs/49 mục 4.5): nhiên liệu, phụ tùng cho máy — không tạo luồng kho riêng. Ghi sổ thì dòng không gắn lệnh sửa chữa
+        // thành lần đổ nhiên liệu (machine-service.ts); dòng gắn lệnh là phụ tùng của lệnh.
+        const machine = input.mayId ? await this.prisma.machine.findUnique({ where: { id: input.mayId }, select: { id: true, code: true, status: true } }) : null;
+        if (!machine) problems.push('Xuất cho máy thi công phải chọn máy trong danh mục.');
+        else if (machine.status === 'NGUNG_DUNG' || machine.status === 'DA_TRA') problems.push(`Máy ${machine.code} đã ngừng dùng hoặc đã trả.`);
+        header.machineId = machine?.id ?? null;
+        header.wbsNodeId = warehouse.projectId && input.hangMucId && (await scoped.wbsNode.findFirst({ where: { id: input.hangMucId, projectId: warehouse.projectId }, select: { id: true } })) ? input.hangMucId : null;
+      }
       if (header.issueTarget === 'THAU_PHU') {
         // Cấp hộ thầu phụ: ghi hợp đồng giao thầu để khấu trừ ở kỳ thanh toán thầu phụ (việc M9-4).
         const contract = input.hopDongThauPhuId ? await scoped.contract.findFirst({ where: { id: input.hopDongThauPhuId, projectId: warehouse.projectId ?? undefined, direction: 'GIAO_THAU' }, select: { id: true } }) : null;
@@ -412,6 +428,9 @@ export class StockVouchersController {
     const boqKeys = [...new Set(input.dong.map((d) => d.dongBoqKey).filter((v): v is string => Boolean(v)))];
     const knownBoq = new Set(boqKeys.length && warehouse.projectId ? (await scoped.boqLine.findMany({ where: { projectId: warehouse.projectId, lineKey: { in: boqKeys } }, select: { lineKey: true }, distinct: ['lineKey'] })).map((b) => b.lineKey) : []);
 
+    // M13-5: lệnh sửa chữa, bảo dưỡng mà phụ tùng gắn vào phải của đúng máy, chưa đóng, chưa hủy.
+    const orderIds = [...new Set(input.dong.map((d) => d.lenhSuaChuaId).filter((v): v is string => Boolean(v)))];
+    const workOrders = new Map(orderIds.length ? (await this.prisma.workOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, number: true, machineId: true, status: true } })).map((o) => [o.id, o]) : []);
     const lines: Prepared['lines'] = [];
     input.dong.forEach((d, i) => {
       const at = `Dòng ${i + 1}`;
@@ -425,13 +444,19 @@ export class StockVouchersController {
         return void problems.push(`${at}: ${kind === 'KIEM_KE' ? 'số kiểm kê không được âm' : kind === 'DIEU_CHINH' ? 'số lượng điều chỉnh phải khác 0' : 'số lượng phải lớn hơn 0'}.`);
       }
       if (d.soLuongChungTu != null && d.soLuongChungTu < 0n) return void problems.push(`${at}: số lượng theo chứng từ không được âm.`);
+      if (d.lenhSuaChuaId) {
+        const order = workOrders.get(d.lenhSuaChuaId);
+        if (header.issueTarget !== 'MAY_THI_CONG') return void problems.push(`${at}: chỉ phiếu xuất cho máy thi công mới gắn lệnh sửa chữa.`);
+        if (!order || order.machineId !== header.machineId) return void problems.push(`${at}: lệnh sửa chữa không phải của máy được chọn.`);
+        if (order.status === 'DONG' || order.status === 'HUY') return void problems.push(`${at}: lệnh ${order.number} đã đóng hoặc đã hủy.`);
+      }
       if (d.dongBoqKey && (kind !== 'PHIEU_XUAT' || !knownBoq.has(d.dongBoqKey))) return void problems.push(`${at}: ${kind !== 'PHIEU_XUAT' ? 'chỉ phiếu xuất mới gắn dòng BOQ' : 'không tìm thấy dòng BOQ trong dự án của kho'}.`);
       // Người không có quyền xem giá: giữ đơn giá đã có của dòng cũ (cùng vật tư), không xóa mất giá người khác đã ghi.
       const old = d.id ? oldById.get(d.id) : undefined;
       const unitCost = byOrder ? orderLines.get(d.dongDonMuaId!)!.unitCost : !pricedKinds.includes(kind) ? null : showPrice ? (d.donGia ?? null) : old && old.materialId === material.id ? old.unitCost : null;
       lines.push({
         materialId: material.id, quantity: formatQuantity(d.soLuong), documentQuantity: kind === 'PHIEU_NHAP' && d.soLuongChungTu != null ? formatQuantity(d.soLuongChungTu) : null, unitCost,
-        lotNumber: d.soLo || null, boqLineKey: d.dongBoqKey ?? null, sourceLineId: kind === 'PHIEU_HOAN' ? (d.dongGocId ?? null) : null, purchaseOrderLineId: byOrder ? d.dongDonMuaId! : null, note: d.ghiChu || null, sortOrder: i,
+        lotNumber: d.soLo || null, boqLineKey: d.dongBoqKey ?? null, sourceLineId: kind === 'PHIEU_HOAN' ? (d.dongGocId ?? null) : null, purchaseOrderLineId: byOrder ? d.dongDonMuaId! : null, workOrderId: kind === 'PHIEU_XUAT' && header.issueTarget === 'MAY_THI_CONG' ? (d.lenhSuaChuaId ?? null) : null, note: d.ghiChu || null, sortOrder: i,
       });
     });
     if (kind === 'KIEM_KE' && new Set(lines.map((l) => l.materialId)).size !== lines.length) problems.push('Phiếu kiểm kê: mỗi vật tư chỉ ghi một dòng.');

@@ -11,6 +11,7 @@ import type { UserContext } from '../access/user-context.js';
 import { loadUserContext } from '../auth/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReminderCenterService } from './reminder-center.service.js';
+import { syncMaintenanceOrders } from '../machines/machine-service.js';
 
 /** Nội dung một lần nhắc gửi cho một người. */
 export interface ReminderMessage {
@@ -94,6 +95,8 @@ export class ReminderNotificationService {
 
   /** Gửi nhắc cho mọi tài khoản đang hoạt động (để chạy theo lịch hằng ngày). */
   async dispatchAll(at: Date): Promise<{ soNguoi: number; soThongBaoMoi: number }> {
+    // M13-5 (docs/49 mục 4.6): lượt chạy hằng ngày quét kế hoạch bảo dưỡng trước, để lệnh đến hạn theo ngày được tạo và nhắc ngay.
+    await syncMaintenanceOrders(this.prisma, at, null);
     // M8-2: tài khoản ngoài không dùng trung tâm nhắc hạn nên không ghi thông báo cho họ.
     const users = await this.prisma.user.findMany({ where: { active: true, external: false }, select: { id: true } });
     let total = 0;

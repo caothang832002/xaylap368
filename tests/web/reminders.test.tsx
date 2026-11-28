@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe('M7-2: hàm thuần của trung tâm nhắc hạn', () => {
   it('tên loại đủ 13 loại; tham số lọc; câu còn lại; tên loại kèm số đếm của máy chủ', () => {
-    expect(Object.keys(KIND_LABELS)).toHaveLength(18); // M11-3: thêm thay đổi hợp đồng, mốc hợp đồng; M12-3: thêm tiến độ; M12-6: thêm chi phí; M13-2: thêm chấm công
+    expect(Object.keys(KIND_LABELS)).toHaveLength(19); // M11-3: thêm thay đổi hợp đồng, mốc hợp đồng; M12-3: thêm tiến độ; M12-6: thêm chi phí; M13-2: thêm chấm công; M13-5: thêm máy thi công
     expect(kindLabel('TIEN_DO')).toBe('Tiến độ');
     expect(kindLabel('CHI_PHI')).toBe('Chi phí'); // M12-6
     expect(kindLabel('CHAM_CONG')).toBe('Chấm công'); // M13-2
@@ -96,7 +96,7 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     const kindSelect = screen.getByLabelText('Loại') as HTMLSelectElement;
     await waitFor(() => expect(within(kindSelect).getByRole('option', { name: 'Bảo hiểm (2 sắp đến hạn)' })).toBeInTheDocument());
     expect(within(kindSelect).getByRole('option', { name: 'Bảo hành (1 quá hạn, 1 sắp đến hạn)' })).toBeInTheDocument();
-    expect(within(kindSelect).getAllByRole('option')).toHaveLength(19); // "Tất cả các loại" + 18 loại (M11-3 thêm thay đổi hợp đồng, mốc hợp đồng; M12-3 thêm tiến độ; M12-6 thêm chi phí; M13-2 thêm chấm công)
+    expect(within(kindSelect).getAllByRole('option')).toHaveLength(20); // "Tất cả các loại" + 19 loại (M11-3 thêm thay đổi hợp đồng, mốc hợp đồng; M12-3 thêm tiến độ; M12-6 thêm chi phí; M13-2 thêm chấm công; M13-5 thêm máy thi công)
   });
 
   it('lọc theo loại và dự án thì gọi lại máy chủ với tham số lọc; giao diện không tự lọc', async () => {
@@ -157,6 +157,6 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     await screen.findByRole('table', { name: 'Các hạn cần nhắc' });
     expect(screen.getByText('Đã quá hạn', { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu')).toHaveTextContent('Đã quá hạn1');
     expect(screen.queryByText(/Thông báo mới/)).toBeNull();
-    expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(19);
+    expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(20);
   });
 });

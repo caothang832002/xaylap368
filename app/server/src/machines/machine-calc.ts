@@ -11,6 +11,12 @@ export const MachineConfigInput = z
     danhMucLoaiMay: z.array(z.string().trim().min(1).max(100)).min(1).max(200),
     /** Giờ chạy lệch số đồng hồ (cuối − đầu) quá mức này thì cảnh báo (docs/49 mục 4.2: 0,5 giờ). Ghi bằng phút. */
     phutLechDongHoChoPhep: z.number().int().min(0).max(1440),
+    /** M13-5 (docs/49 mục 4.5): tiêu hao thực tế lệch định mức quá ± mức này (phần trăm) thì cảnh báo "tiêu hao bất thường". */
+    nguongLechTieuHaoPhanTram: z.number().int().min(1).max(500),
+    /** M13-5: khoảng ngày (tính lùi từ hôm nay) dùng để đánh giá tiêu hao ở trung tâm nhắc hạn. */
+    soNgayDanhGiaTieuHao: z.number().int().min(1).max(366),
+    /** M13-5 (docs/49 mục 4.6): lệnh MOI hoặc CHO_PHU_TUNG quá số ngày này thì nhắc. */
+    soNgayNhacLenhTon: z.number().int().min(1).max(365),
   })
   .strict();
 export type MachineConfig = z.infer<typeof MachineConfigInput>;
@@ -19,6 +25,9 @@ export type MachineConfig = z.infer<typeof MachineConfigInput>;
 export const DEFAULT_MACHINE_CONFIG: MachineConfig = {
   danhMucLoaiMay: ['Máy đào', 'Máy lu', 'Cần cẩu', 'Ô tô tự đổ', 'Trạm phát điện'],
   phutLechDongHoChoPhep: 30,
+  nguongLechTieuHaoPhanTram: 15,
+  soNgayDanhGiaTieuHao: 30,
+  soNgayNhacLenhTon: 3,
 };
 
 export function machineConfigOf(stored: unknown): MachineConfig {

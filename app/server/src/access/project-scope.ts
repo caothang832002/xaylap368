@@ -132,6 +132,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   TimesheetQuantity: 'projectId',
   // M13-4 (docs/49 mục 3.2): giờ máy trên thẻ chấm công thuộc dự án của thẻ.
   TimesheetMachineLine: 'projectId',
+  // M13-5 (docs/49 mục 4.11): nhiên liệu, lệnh sửa chữa thuộc dự án (lệnh chưa biết dự án: projectId null — chỉ người toàn công ty).
+  FuelLog: 'projectId',
+  WorkOrder: 'projectId',
+  WorkOrderEvent: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -149,7 +153,7 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   RoleAssignment: ['project'],
   PermissionGrant: ['project'],
   // M13-4: máy là danh mục toàn công ty; kiểm định và giờ máy trên thẻ thuộc dự án.
-  Machine: ['inspections', 'timesheetUse'],
+  Machine: ['inspections', 'timesheetUse', 'fuelLogs', 'workOrders'],
   Partner: ['investorProjects', 'pmuProjects', 'supervisorProjects', 'contractsAsPartyA', 'contractsAsPartyB', 'jvMemberships', 'guaranteesAsBank', 'guaranteesAsBeneficiary'],
 };
 

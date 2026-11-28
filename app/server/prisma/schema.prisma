@@ -1927,6 +1927,8 @@ enum StockIssueTarget {
   HANG_MUC
   TO_DOI
   THAU_PHU
+  /// M13-5 (docs/49 mục 4.5, 4.6): xuất nhiên liệu, phụ tùng cho máy thi công (machineId).
+  MAY_THI_CONG
 }
 
 model StockVoucher {
@@ -1950,6 +1952,8 @@ model StockVoucher {
   crewName        String?
   /// M13-1 (docs/49 mục 10): phiếu xuất cho tổ đội trỏ về danh mục tổ đội (tùy chọn); phiếu cũ chỉ có crewName.
   crewId          String?            @db.Uuid
+  /// M13-5 (docs/49 mục 4.5): phiếu xuất cho máy thi công trỏ về máy (đối tượng MAY_THI_CONG).
+  machineId       String?            @db.Uuid
   subcontractId   String?            @db.Uuid
   /// Phiếu hoàn: phiếu xuất gốc. Phiếu điều chỉnh: phiếu được điều chỉnh (nếu có).
   sourceVoucherId String?            @db.Uuid
@@ -1997,6 +2001,8 @@ model StockVoucherLine {
   sortOrder        Int      @default(0)
   /// M9-3: dòng đơn mua mà dòng nhập này giao theo (đơn giá lấy từ đơn mua).
   purchaseOrderLineId String? @db.Uuid
+  /// M13-5 (docs/49 mục 4.6): phụ tùng xuất cho lệnh sửa chữa, bảo dưỡng của máy (phiếu xuất đối tượng MAY_THI_CONG).
+  workOrderId      String?  @db.Uuid
   /// M9-2: kết quả đối chiếu định mức lúc ghi sổ phiếu xuất (0 = trong định mức, 1 = cảnh báo, 2 = đã được duyệt vượt).
   normLevel        Int?
   normAllowed      Decimal? @db.Decimal(20, 4)
@@ -3765,6 +3771,9 @@ model Machine {
   meters       MachineMeterReading[]
   inspections  EquipmentInspection[]
   timesheetUse TimesheetMachineLine[]
+  fuelLogs     FuelLog[]
+  plans        MaintenancePlan[]
+  workOrders   WorkOrder[]
 
   @@index([machineType])
 }
@@ -3830,4 +3839,138 @@ model TimesheetMachineLine {
 
   @@index([timesheetId])
   @@index([machineId])
+}
+
+// ---------------------------------------------------------------- M13-5 (docs/49 mục 3.3, 4.5, 4.6): nhiên liệu, bảo dưỡng, sửa chữa
+
+enum FuelSource {
+  KHO
+  NGOAI
+}
+
+/// Một lần đổ nhiên liệu cho máy ở một dự án. KHO: tự tạo khi ghi sổ dòng phiếu xuất đối tượng MAY_THI_CONG (phiếu hoàn: số âm).
+/// NGOAI: đổ tại cây xăng, chỉ lưu số lít để đối chiếu (tiền đi qua hóa đơn nhà cung cấp hoặc ghi tay sổ chi phí).
+model FuelLog {
+  id                 String     @id @default(uuid()) @db.Uuid
+  projectId          String     @db.Uuid
+  machineId          String     @db.Uuid
+  date               DateTime   @db.Date
+  /// Số lít (4 chữ số lẻ). Âm khi hoàn kho.
+  quantity           Decimal    @db.Decimal(20, 4)
+  source             FuelSource
+  stockVoucherId     String?    @db.Uuid
+  stockVoucherLineId String?    @unique @db.Uuid
+  documentRef        String?
+  /// Số tiền trên chứng từ đổ ngoài (đồng) — chỉ lưu, không ghi sổ; che với người không có DON_GIA_NOI_BO_XEM.
+  amount             BigInt?
+  meterValue         Decimal?   @db.Decimal(20, 4)
+  note               String?
+  createdById        String?    @db.Uuid
+  createdAt          DateTime   @default(now())
+
+  machine Machine @relation(fields: [machineId], references: [id])
+
+  @@index([machineId, date])
+  @@index([projectId])
+}
+
+/// Kế hoạch bảo dưỡng theo giờ máy và/hoặc theo ngày (cái nào đến trước). Gắn một máy, hoặc một loại máy (áp cho mọi máy loại đó).
+model MaintenancePlan {
+  id            String    @id @default(uuid()) @db.Uuid
+  machineId     String?   @db.Uuid
+  machineType   String?
+  name          String
+  intervalHours Decimal?  @db.Decimal(20, 4)
+  intervalDays  Int?
+  /// Báo trước (null = 10% chu kỳ).
+  warnHours     Decimal?  @db.Decimal(20, 4)
+  warnDays      Int?
+  /// Lần làm gần nhất (máy cụ thể): tự cập nhật khi lệnh bảo dưỡng xong.
+  lastDoneMeter Decimal?  @db.Decimal(20, 4)
+  lastDoneDate  DateTime? @db.Date
+  active        Boolean   @default(true)
+  note          String?
+  createdById   String?   @db.Uuid
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  machine Machine? @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId])
+  @@index([machineType])
+}
+
+enum WorkOrderKind {
+  SUA_CHUA
+  BAO_DUONG
+}
+
+enum WorkOrderSeverity {
+  DUNG_MAY
+  VAN_CHAY
+}
+
+enum WorkOrderStatus {
+  MOI
+  DA_DUYET
+  DANG_SUA
+  CHO_PHU_TUNG
+  XONG
+  DONG
+  HUY
+}
+
+/// Lệnh sửa chữa (báo hỏng) hoặc bảo dưỡng (tự tạo từ kế hoạch). Thuộc dự án nơi máy đang ở (null khi chưa biết — chỉ người toàn công ty thấy).
+model WorkOrder {
+  id                  String            @id @default(uuid()) @db.Uuid
+  projectId           String?           @db.Uuid
+  seq                 Int
+  number              String            @unique
+  machineId           String            @db.Uuid
+  kind                WorkOrderKind
+  planId              String?           @db.Uuid
+  description         String
+  severity            WorkOrderSeverity
+  status              WorkOrderStatus   @default(MOI)
+  statusChangedAt     DateTime          @default(now())
+  reportedById        String?           @db.Uuid
+  reportedAt          DateTime          @default(now())
+  assigneeUserId      String?           @db.Uuid
+  assigneePartnerId   String?           @db.Uuid
+  assigneeName        String?
+  startedAt           DateTime?
+  finishedAt          DateTime?
+  finishMeter         Decimal?          @db.Decimal(20, 4)
+  result              String?
+  externalCost        BigInt?
+  externalDocRef      String?
+  /// Mốc bắt đầu dừng máy (báo mức DUNG_MAY); thời gian dừng = đến lúc XONG.
+  downtimeFrom        DateTime?
+  /// Trạng thái máy trước khi hỏng/sửa, để trả về đúng khi xong.
+  machineStatusBefore MachineStatus?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  machine Machine          @relation(fields: [machineId], references: [id])
+  events  WorkOrderEvent[]
+
+  @@index([machineId, status])
+  @@index([projectId])
+  @@index([planId])
+}
+
+/// Lịch sử đổi trạng thái lệnh (ai, khi nào). Chỉ thêm.
+model WorkOrderEvent {
+  id          String           @id @default(uuid()) @db.Uuid
+  projectId   String?          @db.Uuid
+  workOrderId String           @db.Uuid
+  fromStatus  WorkOrderStatus?
+  toStatus    WorkOrderStatus
+  userId      String?          @db.Uuid
+  at          DateTime         @default(now())
+  note        String?
+
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+
+  @@index([workOrderId])
 }

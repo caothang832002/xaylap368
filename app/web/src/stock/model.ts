@@ -64,7 +64,7 @@ export interface Material {
 
 export type VoucherKind = 'PHIEU_NHAP' | 'PHIEU_XUAT' | 'PHIEU_HOAN' | 'DIEU_CHUYEN' | 'KIEM_KE' | 'DIEU_CHINH';
 export const VOUCHER_KIND_LABELS: Record<VoucherKind, string> = { PHIEU_NHAP: 'Phiếu nhập', PHIEU_XUAT: 'Phiếu xuất', PHIEU_HOAN: 'Phiếu hoàn', DIEU_CHUYEN: 'Điều chuyển', KIEM_KE: 'Kiểm kê', DIEU_CHINH: 'Điều chỉnh' };
-export const ISSUE_TARGET_LABELS: Record<string, string> = { HANG_MUC: 'Hạng mục', TO_DOI: 'Tổ đội', THAU_PHU: 'Thầu phụ (cấp hộ)' };
+export const ISSUE_TARGET_LABELS: Record<string, string> = { HANG_MUC: 'Hạng mục', TO_DOI: 'Tổ đội', THAU_PHU: 'Thầu phụ (cấp hộ)', MAY_THI_CONG: 'Máy thi công' };
 export const VOUCHER_STATUS_LABELS: Record<string, string> = { NHAP: 'Nháp', DA_GHI_SO: 'Đã ghi sổ' };
 export const VOUCHER_STATUS_TONE: Record<string, Tone> = { NHAP: 'nhap', DA_GHI_SO: 'dat' };
 
@@ -80,7 +80,7 @@ export interface VoucherHeader {
   nhaCungCapId: string | null;
   donMuaId: string | null;
   soChungTu: string | null;
-  doiTuongXuat: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | null;
+  doiTuongXuat: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | 'MAY_THI_CONG' | null;
   hangMucId: string | null;
   toDoi: string | null;
   hopDongThauPhuId: string | null;

@@ -21,6 +21,7 @@ import { equipmentEligibility } from '../deadlines/deadlines-calc.js';
 import { meterMismatch, operatorCertificateProblem, parseMeter } from '../machines/machine-calc.js';
 import { machineConfig } from '../machines/machines.controller.js';
 import { laborConfig } from './labor.controller.js';
+import { syncMaintenanceOrders } from '../machines/machine-service.js';
 import { hasAnyLimit, overtimeBreaches, overtimeLimitsOf, PL52_NO_THRESHOLD, PL52_RULE_CODE, sheetProblems, workdays } from './timesheet-calc.js';
 
 const PL11_MACHINE_RULE = 'PL-11-KIEM-DINH-MAY';
@@ -466,7 +467,7 @@ export class TimesheetsController {
     // Kiểm lại lúc duyệt: một thẻ khác của cùng công nhân có thể vừa được duyệt sau khi thẻ này gửi.
     await this.assertValid(sheet);
     const config = await laborConfig(this.prisma);
-    return scoped.$transaction(async (tx) => {
+    const approved = await scoped.$transaction(async (tx) => {
       const now = new Date();
       const rows = await tx.timesheetWorker.findMany({ where: { timesheetId: sheet.id } });
       for (const w of rows) {
@@ -491,6 +492,10 @@ export class TimesheetsController {
       await writeAudit(tx, { entityType: 'Timesheet', entityId: sheet.id, action: 'DUYET', projectId: sheet.projectId, userId: me.userId, before: { trangThai: sheet.status }, after: { trangThai: 'DA_DUYET', phutMotCong: config.phutMotCong } });
       return row as SheetRow;
     });
+    // M13-5 (docs/49 mục 4.6): số đồng hồ mới của máy trên thẻ có thể làm kế hoạch bảo dưỡng theo giờ máy đến hạn.
+    const machineIds = [...new Set((sheet.machineLines ?? []).map((l) => l.machineId))];
+    if (machineIds.length) await syncMaintenanceOrders(this.prisma, todayVietnam(), me.userId, machineIds);
+    return approved;
   }
 
   /** PL-52: chỉ đánh giá khi pháp chế đã nhập ngưỡng; tham số trống thì không đánh giá (trả thông báo "chưa có ngưỡng"). */
