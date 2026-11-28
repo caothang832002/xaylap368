@@ -149,3 +149,112 @@ export function toEntryPayload(form: EntryForm): { payload: Record<string, unkno
   if (!form.moTa.trim()) return { payload: null, error: 'Phải ghi mô tả.' };
   return { payload: { ngay: form.ngay, khoanMucId: form.khoanMucId, hangMucId: form.hangMucId || null, soTien: amount, chungTu: form.chungTu.trim(), moTa: form.moTa.trim() }, error: null };
 }
+
+// ---------------------------------------------------------------- M12-7b (docs/48 mục 4.7, 6.4)
+
+/** Chứng từ gốc của một bút toán tự gom (mã nguồn dạng `<mã chứng từ>/<mã dòng>` — cost-posting.ts): phiếu kho M9, kỳ thanh toán
+ *  giao thầu M4, hóa đơn nhà cung cấp M9-4. Bút toán ghi tay không có trang gốc (chỉ có chứng từ tham chiếu). */
+export function sourceHref(row: Pick<LedgerRow, 'nguon' | 'maNguon'>, projectId: string): string | null {
+  const id = row.maNguon ? row.maNguon.split('/')[0] : '';
+  if (!id) return null;
+  if (row.nguon === 'KHO_XUAT') return `phieu-kho/${id}`;
+  if (row.nguon === 'THAU_PHU') return `thanh-toan/${id}`;
+  if (row.nguon === 'HOA_DON_NCC') return `du-an/${projectId}/kho/hoa-don/${id}`;
+  return null;
+}
+
+export interface BudgetLineRow {
+  id: string;
+  hangMucId: string | null;
+  maHangMuc: string | null;
+  tenHangMuc: string | null;
+  khoanMucId: string;
+  maKhoanMuc: string | null;
+  tenKhoanMuc: string | null;
+  soTien: string | null;
+  ghiChu: string | null;
+  dongBoqKey: string | null;
+  maDongBoq: string | null;
+  khoiLuong: string | null;
+  donGiaNoiBo: string | null;
+}
+
+export interface BudgetDetail extends BudgetHeader {
+  duocXemSoTien: boolean;
+  ghiChu: string | null;
+  lyDoHuy: string | null;
+  thayDoiCanCu: { so: string; tieuDe: string | null } | null;
+  dong: BudgetLineRow[];
+  theoKhoanMuc: { khoanMucId: string; ma: string | null; ten: string | null; soTien: string | null }[];
+}
+
+/** Một dòng đang sửa trên màn hình (chuỗi nhập của người dùng). `goc` giữ dòng máy chủ trả để không mất khối lượng, dòng BOQ. */
+export interface BudgetLineDraft {
+  key: string;
+  hangMucId: string;
+  khoanMucId: string;
+  soTien: string;
+  ghiChu: string;
+  goc: BudgetLineRow | null;
+}
+
+export const toLineDraft = (l: BudgetLineRow, i: number): BudgetLineDraft => ({ key: l.id || `d${i}`, hangMucId: l.hangMucId ?? '', khoanMucId: l.khoanMucId, soTien: l.soTien ?? '', ghiChu: l.ghiChu ?? '', goc: l });
+
+/**
+ * Dòng dự toán gửi lên `PUT du-toan-chi-phi/:id/dong` (ghi lại cả bảng). Số tiền là số nguyên đồng, bỏ dấu chấm phân cách, không tự làm
+ * tròn. Dòng có khối lượng và đơn giá nội bộ: giữ đơn giá khi số tiền không đổi; người dùng sửa số tiền thì bỏ đơn giá nội bộ (giữ
+ * khối lượng), để máy chủ không báo "số tiền không bằng khối lượng × đơn giá". Máy chủ vẫn kiểm lại toàn bộ.
+ */
+export function toBudgetLinesPayload(rows: BudgetLineDraft[]): { payload: { dong: Record<string, unknown>[] } | null; errors: string[] } {
+  const errors: string[] = [];
+  const dong = rows.map((r, i) => {
+    const at = `Dòng ${i + 1}`;
+    const amount = r.soTien.replace(/[.\s]/g, '');
+    if (!r.khoanMucId) errors.push(`${at}: chưa chọn khoản mục.`);
+    if (!/^\d+$/.test(amount)) errors.push(`${at}: số tiền phải là số nguyên đồng không âm.`);
+    const g = r.goc;
+    const keepUnitPrice = g !== null && g.donGiaNoiBo !== null && g.soTien !== null && g.soTien === amount;
+    return {
+      hangMucId: r.hangMucId || null, khoanMucId: r.khoanMucId, soTien: amount, ghiChu: r.ghiChu.trim() || null,
+      dongBoqKey: g?.dongBoqKey ?? null, khoiLuong: g?.khoiLuong ?? null, donGiaNoiBo: keepUnitPrice ? g.donGiaNoiBo : null,
+    };
+  });
+  return errors.length ? { payload: null, errors } : { payload: { dong }, errors };
+}
+
+/** Tổng số tiền các dòng đang sửa (chỉ để hiện; dòng chưa hợp lệ bỏ qua). */
+export function draftTotal(rows: BudgetLineDraft[]): bigint {
+  return rows.reduce((s, r) => {
+    const amount = r.soTien.replace(/[.\s]/g, '');
+    return /^\d+$/.test(amount) ? s + BigInt(amount) : s;
+  }, 0n);
+}
+
+/** Tỷ lệ chi phí mục tiêu nhập dạng "70" hoặc "70,5" (%) → phần vạn (7050); ngoài 0,01%–100% hoặc quá 2 chữ số lẻ là lỗi. */
+export function percentToBp(text: string): number | null {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return null;
+  const [whole, frac = ''] = t.split('.');
+  const bp = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
+  return bp >= 1 && bp <= 10_000 ? bp : null;
+}
+
+export interface RebuildResult {
+  khop: boolean;
+  soChungTu: number;
+  soButToanTuGom: number;
+  tongSoTuGom: string | null;
+  tongDungLai: string | null;
+  soButToanGhiBu: number;
+  khoanMucThieu: string[];
+  chenhLech: { nguon: CostSource; maNguon: string; hangMucId: string | null; khoanMucId: string; trenSo: string | null; dungLai: string | null }[];
+}
+
+export interface BudgetImportResult {
+  trangTinh: string;
+  soDongDoc: number;
+  soDongHopLe: number;
+  tongSoTien: string | null;
+  loi: string[];
+  daGhi: boolean;
+}
