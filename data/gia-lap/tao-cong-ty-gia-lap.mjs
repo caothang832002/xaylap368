@@ -304,8 +304,9 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
     const slug = d.ma.slice(4).toLowerCase().replace('-', '');
     if (!daCoTk.has(ns.chiHuyTruong.ma)) { daCoTk.add(ns.chiHuyTruong.ma); tk(`cht.${slug}`, ns.chiHuyTruong, 'CHI_HUY_TRUONG', { duAn: ns.chiHuyTruong.duAn }); }
   }
-  // Kỹ thuật hiện trường: tám người ở tám dự án đầu; thủ kho: bốn người (một người phụ trách 2 dự án).
-  for (const d of duAnThiCong.slice(0, 8)) tk(`kt.${d.ma.slice(4).toLowerCase().replace('-', '')}`, nhanSuDuAn[d.ma].kyThuat[0], 'KY_THUAT_HIEN_TRUONG', { duAn: [d.ma] });
+  // Kỹ thuật hiện trường: mỗi dự án đang thi công một người (GL-4e: thêm HP-01, QN-01, LC-01 để mọi dự án thi công có nhật ký);
+  // thủ kho: bốn người (một người phụ trách 2 dự án).
+  for (const d of duAnThiCong) tk(`kt.${d.ma.slice(4).toLowerCase().replace('-', '')}`, nhanSuDuAn[d.ma].kyThuat[0], 'KY_THUAT_HIEN_TRUONG', { duAn: [d.ma] });
   for (const m of ['GLC-NA-01', 'GLC-NA-02', 'GLC-TH-01', 'GLC-LC-01']) {
     const nv = nhanSuDuAn[m].thuKho;
     tk(`thukho.${m.slice(4).toLowerCase().replace('-', '')}`, nv, 'THU_KHO', { duAn: nv.duAn });

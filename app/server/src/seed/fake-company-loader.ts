@@ -89,6 +89,9 @@ export function companyUnits(data: Json): string[] {
     'cham-cong:may', ...operatingProjects(data).map((p: Json) => `cham-cong:${p.ma}`),
     // GL-4d: kho của các dự án có kho công trình (định mức, đề xuất, mua, nhập, chuyển từ kho tổng, xuất, vượt định mức).
     ...operatingProjects(data).map((p: Json) => `kho:${p.ma}`),
+    // GL-4e: máy đã nạp từ trước khi tệp có thêm tài khoản (kỹ thuật hiện trường HP-01, QN-01, LC-01) — thêm tài khoản, vai trò theo dự
+    // án, rồi nhật ký và thẻ chấm công cho dự án còn thiếu. Máy nạp mới thì các phần này không còn gì để làm (bỏ qua).
+    'bo-sung:tai-khoan', ...operatingProjects(data).map((p: Json) => `bo-sung:${p.ma}`),
   ];
 }
 
@@ -113,7 +116,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -184,6 +187,8 @@ class CompanyContext {
     else if (unit === 'cham-cong:may') return this.machineCare();
     else if (unit.startsWith('cham-cong:')) return this.timesheets(unit.slice('cham-cong:'.length));
     else if (unit.startsWith('kho:')) return this.stock(unit.slice('kho:'.length));
+    else if (unit === 'bo-sung:tai-khoan') return this.addMissingAccounts();
+    else if (unit.startsWith('bo-sung:')) return this.addMissingDiaries(unit.slice('bo-sung:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1160,7 +1165,8 @@ class CompanyContext {
    *   (chỉ huy trưởng đề xuất, giám đốc dự án duyệt → phòng vật tư lập đơn mua, giám đốc dự án duyệt — giá trị giữ dưới hạn mức một cấp
    *   → nhập kho theo đơn mua), phần còn lại chuyển từ kho tổng; rồi xuất cho hạng mục 90% lượng được phép (còn tồn ở kho);
    * - `vuotDinhMuc: CANH_BAO`: một lần xuất làm lũy kế 103% lượng được phép (cảnh báo, vẫn ghi sổ);
-   * - `vuotDinhMuc: CHAN_CHO_GIAI_TRINH`: phiếu xuất vượt quá ngưỡng cần duyệt, có giải trình, để nháp chờ giám đốc dự án duyệt;
+   * - `vuotDinhMuc: CHAN_CHO_GIAI_TRINH`: phiếu xuất lũy kế 112% lượng được phép (quá ngưỡng cần duyệt), có giải trình, để nháp chờ
+   *   giám đốc dự án duyệt (dự án chưa có nhật ký đã xác nhận thì được phép là 0, phiếu nào cũng quá ngưỡng);
    * - `DE_XUAT_VAT_TU_CHO_DUYET`: thêm một đề xuất đã gửi còn chờ duyệt;
    * - dự án chưa có nhật ký đã xác nhận: chỉ chuyển một ít vật tư từ kho tổng về (có tồn), chưa xuất.
    * Kho tổng không có thủ kho trong tệp: tài khoản nạp (quản trị) ghi phiếu nhập kho tổng (không theo đơn mua, có lý do) và phiếu điều
@@ -1212,8 +1218,9 @@ class CompanyContext {
     type Pick = { lineKey: string; wbs: string | null; material: string; issue: bigint; demand: bigint; level: string | null };
     const picks: Pick[] = withAllowance.map((r, i) => {
       const allowed = toMilli(r.duocPhep);
-      const over = scenario === 'CANH_BAO' && i === 0;
-      return { lineKey: r.dongBoqKey, wbs: lineOf.get(r.dongBoqKey)?.wbsNodeId ?? null, material: codeOfMaterial.get(r.vatTuId)!, issue: over ? (allowed * 103n) / 100n : (allowed * 90n) / 100n, demand: toMilli(r.nhuCau), level: over ? 'CANH_BAO' : null };
+      const level = i === 0 && (scenario === 'CANH_BAO' || scenario === 'CHAN_CHO_GIAI_TRINH') ? scenario : null;
+      const pct = level === 'CANH_BAO' ? 103n : level === 'CHAN_CHO_GIAI_TRINH' ? 112n : 90n;
+      return { lineKey: r.dongBoqKey, wbs: lineOf.get(r.dongBoqKey)?.wbsNodeId ?? null, material: codeOfMaterial.get(r.vatTuId)!, issue: (allowed * pct) / 100n, demand: toMilli(r.nhuCau), level };
     });
     // Chưa có nhật ký đã xác nhận: lấy 2 dòng có định mức đầu tiên, chỉ đưa vật tư về kho (5% nhu cầu), chưa xuất — trừ dự án có
     // tình huống "chặn chờ giải trình" (phiếu xuất vượt ngưỡng cần duyệt để nháp).
@@ -1303,15 +1310,19 @@ class CompanyContext {
     if (!noDiary) {
       for (const x of picks) {
         if (x.issue <= 0n) continue;
+        const blocked = x.level === 'CHAN_CHO_GIAI_TRINH';
         const issue = await this.call(keeper, 'POST', `/kho/${siteStore}/phieu`, {
           loai: 'PHIEU_XUAT',
           ngay: today,
           doiTuongXuat: 'HANG_MUC',
           hangMucId: x.wbs,
-          lyDo: x.level === 'CANH_BAO' ? 'Xuất bù hao hụt khi thi công (giả lập)' : 'Xuất vật tư thi công (giả lập)',
+          lyDo: blocked
+            ? 'Giải trình: hao hụt khi thi công trên sườn dốc cao hơn định mức, đề nghị cấp thêm (giả lập)'
+            : x.level === 'CANH_BAO' ? 'Xuất bù hao hụt khi thi công (giả lập)' : 'Xuất vật tư thi công (giả lập)',
           dong: [{ vatTuId: materialId(x.material), soLuong: fromMilli(x.issue), dongBoqKey: x.lineKey }],
         });
-        await this.call(keeper, 'POST', `/phieu-kho/${issue.id}/ghi-so`);
+        // Vượt ngưỡng cần duyệt: để nháp, chờ giám đốc dự án duyệt (chặn chờ giải trình).
+        if (!blocked) await this.call(keeper, 'POST', `/phieu-kho/${issue.id}/ghi-so`);
       }
     } else if (scenario === 'CHAN_CHO_GIAI_TRINH') {
       const x = picks[0];
@@ -1335,6 +1346,46 @@ class CompanyContext {
       });
       await this.call(await manager(), 'POST', `/de-xuat-vat-tu/${pending.id}/gui`);
     }
+    return 'XONG';
+  }
+
+  // ================================================================ GL-4e: bổ sung cho máy đã nạp từ trước
+
+  /**
+   * Tài khoản trong công ty có trong tệp mà cơ sở dữ liệu chưa có (tệp sinh lại có thêm người) thì tạo; vai trò theo dự án còn thiếu
+   * thì gán — chỉ ở dự án đã nạp. Không đổi, không xóa tài khoản, vai trò đã có; chạy lại không tạo trùng.
+   */
+  private async addMissingAccounts(): Promise<'XONG'> {
+    const read = async () => (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string; roles: { role: string; projectId: string | null }[] }[];
+    const before = new Set((await read()).map((u) => u.username));
+    for (const u of this.data.nguoiDung.filter((x: Json) => !x.taiKhoanNgoai && !before.has(this.username(x)))) {
+      const created = await this.call(this.admin, 'POST', '/nguoi-dung', { tenDangNhap: this.username(u), hoTen: u.hoTen, matKhau: this.opts.password });
+      if (u.toanCongTy) await this.call(this.admin, 'POST', `/nguoi-dung/${created.id}/vai-tro`, { vaiTro: u.vaiTro, duAnId: null });
+    }
+    const users = new Map((await read()).map((u) => [u.username, u]));
+    this.userIds = new Map([...users].map(([name, u]) => [name, u.id]));
+    const projects = new Map(((await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string }[]).map((x) => [x.code, x.id]));
+    for (const u of this.data.nguoiDung.filter((x: Json) => !x.taiKhoanNgoai && !x.toanCongTy)) {
+      const row = users.get(this.username(u))!;
+      for (const code of u.duAn) {
+        const projectId = projects.get(`${code}${this.sfx}`);
+        if (!projectId || row.roles.some((r) => r.role === u.vaiTro && r.projectId === projectId)) continue;
+        await this.call(this.admin, 'POST', `/nguoi-dung/${row.id}/vai-tro`, { vaiTro: u.vaiTro, duAnId: projectId });
+      }
+    }
+    return 'XONG';
+  }
+
+  /** Dự án có kỹ thuật hiện trường mà chưa có nhật ký thì nạp nhật ký theo ca (như GL-4), rồi thẻ chấm công – ca máy (như GL-4c) nếu chưa có. */
+  private async addMissingDiaries(code: string): Promise<'XONG'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const engineerUser = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(code));
+    if (!engineerUser || !(p.kichBan?.soNgayNhatKy > 0)) return 'XONG';
+    const engineer = await this.token(this.username(engineerUser));
+    if (((await this.call(engineer, 'GET', `/du-an/${project.id}/nhat-ky`)) as unknown[]).length === 0) await this.diaries(p, project.id);
+    await this.timesheets(code); // đã có thẻ thì trả "dở dang" và không làm gì
     return 'XONG';
   }
 }
