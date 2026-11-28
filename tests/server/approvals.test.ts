@@ -314,4 +314,18 @@ describe.skipIf(!hasDatabase)('M14-1: luồng duyệt chung qua API (PostgreSQL)
     await call('post', chief2, `/luong-duyet/phien/${fresh.id}/huy`, { lyDo: 'x' }, 403);
     expect((await call('post', engineer, `/luong-duyet/phien/${fresh.id}/huy`, { lyDo: 'Trình nhầm' }, 201)).trangThai).toBe('HUY');
   });
+  it('M14-3b: danh sách người chọn được khi lập ủy quyền — chỉ tài khoản nội bộ đang hoạt động, chỉ mã và họ tên; người không lập được ủy quyền thì bị từ chối', async () => {
+    const off = await createUser(t.prisma, [{ role: 'GIAM_DOC_DU_AN', projectId }]);
+    await t.prisma.user.update({ where: { id: off.id }, data: { active: false } });
+    const outsider = await createUser(t.prisma, [{ role: 'TU_VAN_GIAM_SAT', projectId }]);
+    await t.prisma.user.update({ where: { id: outsider.id }, data: { external: true } });
+    const list = (await call('get', director, '/uy-quyen/nguoi-dung', undefined, 200)) as { id: string; hoTen: string }[];
+    const ids = list.map((u) => u.id);
+    expect(ids).toEqual(expect.arrayContaining([director2.id, board.id, chiefTreasurer.id]));
+    expect(ids).not.toContain(off.id);
+    expect(ids).not.toContain(outsider.id);
+    expect(Object.keys(list[0]!).sort()).toEqual(['hoTen', 'id']);
+    await call('get', engineer, '/uy-quyen/nguoi-dung', undefined, 403);
+    await call('get', admin, '/uy-quyen/nguoi-dung', undefined, 200);
+  });
 });

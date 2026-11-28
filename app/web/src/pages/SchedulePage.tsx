@@ -8,6 +8,7 @@
 import { CalendarCheck, Camera, ChevronDown, ChevronRight, FileSpreadsheet, FileUp, Flag, Gauge, ListPlus, TriangleAlert } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { api, downloadFile } from '../api';
+import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, errorText, Status, useLoad, usePermission, type Me } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, Collapsible, DataTable, DateInput, Dialog, EmptyState, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, TextArea, TextInput, type Column } from '../components/ui';
 import { formatDate, formatRateBp } from '../format';
@@ -169,6 +170,10 @@ function Baselines({ detail, canEdit, canApprove, myId, onChanged }: { detail: S
   return (
     <Card title="Baseline">
       <DataTable columns={columns} rows={detail.baseline} rowKey={(b) => b.id} caption="Baseline của bản tiến độ" empty={{ title: 'Chưa có baseline', hint: 'Chụp baseline để giữ lại kế hoạch gốc; về sau so thực tế với baseline đã duyệt.' }} />
+      {/* M14-3b (docs/51 mục M14.6 màn hình 4): khung Luồng duyệt dùng chung của từng baseline (baseline chưa có lần duyệt nào thì không hiện). */}
+      {detail.baseline.map((b) => (
+        <ApprovalFlow key={`${b.id}-${b.trangThai}`} loai="BASELINE_TIEN_DO" chungTuId={b.id} title={`Luồng duyệt — ${b.ten}`} />
+      ))}
       {editing && (
         <BaselineEditDialog
           baseline={editing}

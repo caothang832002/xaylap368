@@ -1,0 +1,336 @@
+// M14-3b (docs/51 mục M14.6 màn hình 2, 3): kiểu dữ liệu và hàm thuần của màn hình CẤU HÌNH HẠN MỨC và ỦY QUYỀN.
+// - Máy chủ là nơi kiểm bảng hợp lệ (bậc cuối "mọi trường hợp còn lại", từ ≤ đến…), ai được lập, trình, duyệt bảng, ai được ủy quyền.
+//   Ở đây chỉ dựng dữ liệu gửi lên từ ô nhập và đổi dữ liệu máy chủ trả thành câu dễ đọc.
+// - Tiền là chuỗi số nguyên đồng (không qua số thực); tỷ lệ so với giá hợp đồng gửi lên theo phần vạn (5% = 500).
+import { formatMoney, formatRateBp, label, parsePercentBp } from '../format';
+import { parseMoneyInput } from '../payments/model';
+import { roleNames } from './model';
+
+/** Tên loại chứng từ (khớp `DOC_TYPE_DEFS` của máy chủ) — dùng ở form ủy quyền, nơi người dùng không xem được bảng hạn mức. */
+export const DOC_TYPE_NAMES: Record<string, string> = {
+  DE_XUAT_VAT_TU: 'Đề xuất vật tư',
+  DON_MUA: 'Đơn mua',
+  HOA_DON_NCC_TRA: 'Duyệt trả hóa đơn nhà cung cấp',
+  KY_THANH_TOAN: 'Kỳ thanh toán',
+  THAY_DOI_HOP_DONG: 'Thay đổi hợp đồng',
+  DU_TOAN_NOI_BO: 'Dự toán nội bộ',
+  BASELINE_TIEN_DO: 'Baseline tiến độ',
+  LENH_SUA_CHUA_MAY: 'Lệnh sửa chữa máy',
+  HOP_DONG_THUE_MAY: 'Hợp đồng thuê máy',
+  GIA_DU_THAU: 'Giá dự thầu',
+  QUYET_DINH_DU_THAU: 'Quyết định dự thầu',
+  DE_NGHI_CHI: 'Đề nghị chi',
+  KHAC: 'Tờ trình khác',
+};
+export const DOC_TYPE_CODES = Object.keys(DOC_TYPE_NAMES);
+
+/** Vai trò nội bộ chọn được ở một cấp duyệt (vai trò của tài khoản ngoài không duyệt chứng từ nội bộ). */
+export const APPROVER_ROLES = ['QUAN_TRI', 'BAN_GIAM_DOC', 'GIAM_DOC_DU_AN', 'CHI_HUY_TRUONG', 'KE_TOAN_TRUONG', 'KE_TOAN', 'PHONG_HOP_DONG', 'PHONG_VAT_TU', 'PHONG_THIET_BI', 'PHAP_CHE', 'KY_THUAT_HIEN_TRUONG', 'THU_KHO', 'DOI_TRUONG'];
+export const FUNDING_SOURCES = ['DAU_TU_CONG', 'PPP', 'TU_NHAN', 'HON_HOP'];
+
+// ------------------------------------------------------------------ Dữ liệu máy chủ trả (GET /han-muc, POST /han-muc/xem-truoc)
+
+export type Condition =
+  | { loai: 'SO_TIEN'; tu?: string | null; den?: string | null }
+  | { loai: 'TY_LE_HOP_DONG'; vuotPhanVan: number }
+  | { loai: 'SO_NGAY'; vuot: number }
+  | { loai: 'NGUON_VON'; thuoc: string[] }
+  | { loai: 'DON_VI'; thuoc: string[] };
+
+export interface Level {
+  cap: number;
+  vaiTro: string[];
+  phamVi: 'THEO_DU_AN' | 'TOAN_CONG_TY';
+  cach: 'MOT_NGUOI' | 'TAT_CA';
+  soGioNhac: number;
+}
+
+export interface Tier {
+  bac: number;
+  dieuKien: Condition[];
+  cap: Level[];
+}
+
+export type PolicyStatus = 'NHAP' | 'CHO_DUYET' | 'HIEU_LUC' | 'HET_HIEU_LUC';
+
+export interface PolicyVersion {
+  id: string;
+  loai: string;
+  tenLoai: string;
+  phienBan: number;
+  hieuLucTu: string;
+  trangThai: PolicyStatus;
+  dangApDung: boolean;
+  soQuyetDinh: string | null;
+  canCu: string | null;
+  ghiChu: string | null;
+  nguoiLapId: string;
+  trinhLuc: string | null;
+  nguoiDuyetId: string | null;
+  duyetLuc: string | null;
+  bac: Tier[];
+}
+
+export interface PolicyType {
+  loai: string;
+  tenLoai: string;
+  soTien: 'SAU_THUE' | 'TRUOC_THUE' | 'KHONG';
+  dangDungMacDinh: boolean;
+  macDinh: { ghiChu: string; bac: Tier[] };
+  phienBan: PolicyVersion[];
+}
+
+export interface PolicyList {
+  ghiChu: string;
+  loai: PolicyType[];
+}
+
+export interface PreviewResult {
+  ngay: string;
+  bangHanMuc: { id: string | null; phienBan: number; macDinh: boolean; ghiChu: string | null };
+  bac: number;
+  dieuKien: Condition[];
+  giaHopDong: string | null;
+  cap: (Level & { nguoiDuyetDuoc: { id: string; hoTen: string | null }[] | null })[];
+}
+
+export const POLICY_STATUS: Record<PolicyStatus, { text: string; tone: 'nhap' | 'cho' | 'dat' | 'loi' }> = {
+  NHAP: { text: 'Nháp', tone: 'nhap' },
+  CHO_DUYET: { text: 'Chờ duyệt bảng', tone: 'cho' },
+  HIEU_LUC: { text: 'Hiệu lực', tone: 'dat' },
+  HET_HIEU_LUC: { text: 'Thôi dùng', tone: 'nhap' },
+};
+
+export const AMOUNT_BASIS: Record<PolicyType['soTien'], string> = { SAU_THUE: 'sau thuế', TRUOC_THUE: 'trước thuế', KHONG: 'không có số tiền' };
+
+/** Câu đọc được của một điều kiện bậc. "Từ – đến" tính cả hai đầu; "vượt" là lớn hơn hẳn (như máy chủ). */
+export function conditionText(c: Condition): string {
+  switch (c.loai) {
+    case 'SO_TIEN':
+      if (c.tu != null && c.den != null) return `số tiền từ ${formatMoney(c.tu)} đến ${formatMoney(c.den)} đồng`;
+      if (c.den != null) return `số tiền đến ${formatMoney(c.den)} đồng`;
+      return `số tiền từ ${formatMoney(c.tu ?? '0')} đồng trở lên`;
+    case 'TY_LE_HOP_DONG':
+      return `vượt ${formatRateBp(c.vuotPhanVan)} giá hợp đồng`;
+    case 'SO_NGAY':
+      return `gia hạn trên ${c.vuot} ngày`;
+    case 'NGUON_VON':
+      return `nguồn vốn ${c.thuoc.map((v) => label(v)).join(', ')}`;
+    case 'DON_VI':
+      return `thuộc ${c.thuoc.length} đơn vị đã chọn`;
+  }
+}
+
+/** "Khi số tiền đến 500.000.000 đồng hoặc …"; bậc không điều kiện là "mọi trường hợp còn lại". */
+export function tierConditionText(t: Pick<Tier, 'dieuKien'>): string {
+  return t.dieuKien.length ? `Khi ${t.dieuKien.map(conditionText).join(' hoặc ')}` : 'Mọi trường hợp còn lại';
+}
+
+export function levelText(l: Level): string {
+  const scope = l.phamVi === 'THEO_DU_AN' ? 'người có vai trò ở dự án của chứng từ' : 'người có vai trò toàn công ty';
+  const mode = l.cach === 'TAT_CA' ? 'cần tất cả' : 'một người';
+  return `Cấp ${l.cap}: ${roleNames(l.vaiTro)} (${scope}, ${mode}, nhắc sau ${l.soGioNhac} giờ)`;
+}
+
+// ------------------------------------------------------------------ Form soạn bảng hạn mức
+
+export interface ConditionDraft {
+  loai: Condition['loai'];
+  tu: string;
+  den: string;
+  phanTram: string;
+  soNgay: string;
+  thuoc: string[];
+}
+
+export interface LevelDraft {
+  vaiTro: string[];
+  phamVi: Level['phamVi'];
+  cach: Level['cach'];
+  soGioNhac: string;
+}
+
+export interface TierDraft {
+  dieuKien: ConditionDraft[];
+  cap: LevelDraft[];
+}
+
+export interface PolicyDraft {
+  hieuLucTu: string;
+  soQuyetDinh: string;
+  canCu: string;
+  ghiChu: string;
+  bac: TierDraft[];
+}
+
+const moneyShown = (v: string | null | undefined) => (v == null ? '' : formatMoney(v));
+
+export const emptyCondition = (): ConditionDraft => ({ loai: 'SO_TIEN', tu: '', den: '', phanTram: '', soNgay: '', thuoc: [] });
+export const emptyLevel = (): LevelDraft => ({ vaiTro: ['GIAM_DOC_DU_AN'], phamVi: 'THEO_DU_AN', cach: 'MOT_NGUOI', soGioNhac: '24' });
+
+export function conditionDraft(c: Condition): ConditionDraft {
+  const d = emptyCondition();
+  d.loai = c.loai;
+  if (c.loai === 'SO_TIEN') Object.assign(d, { tu: moneyShown(c.tu), den: moneyShown(c.den) });
+  if (c.loai === 'TY_LE_HOP_DONG') d.phanTram = formatRateBp(c.vuotPhanVan).replace(/\s*%$/, '');
+  if (c.loai === 'SO_NGAY') d.soNgay = String(c.vuot);
+  if (c.loai === 'NGUON_VON' || c.loai === 'DON_VI') d.thuoc = [...c.thuoc];
+  return d;
+}
+
+/** Bảng đang áp dụng (hoặc mặc định) → bản nháp để lập phiên bản mới; bậc cuối luôn là "mọi trường hợp còn lại". */
+export function draftFromTiers(tiers: readonly Tier[], hieuLucTu: string, base?: Partial<Pick<PolicyVersion, 'soQuyetDinh' | 'canCu' | 'ghiChu'>>): PolicyDraft {
+  const sorted = [...tiers].sort((a, b) => a.bac - b.bac);
+  const bac: TierDraft[] = sorted.map((t) => ({ dieuKien: t.dieuKien.map(conditionDraft), cap: [...t.cap].sort((a, b) => a.cap - b.cap).map((l) => ({ vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: String(l.soGioNhac) })) }));
+  if (bac.length === 0 || bac.at(-1)!.dieuKien.length > 0) bac.push({ dieuKien: [], cap: [emptyLevel()] });
+  return { hieuLucTu, soQuyetDinh: base?.soQuyetDinh ?? '', canCu: base?.canCu ?? '', ghiChu: base?.ghiChu ?? '', bac };
+}
+
+function parseWhole(text: string, fieldName: string, min: number, max: number): number {
+  const v = text.trim();
+  if (!/^\d+$/.test(v) || Number(v) < min || Number(v) > max) throw new Error(`${fieldName} phải là số nguyên từ ${min} đến ${max}.`);
+  return Number(v);
+}
+
+function conditionPayload(d: ConditionDraft, where: string): Condition {
+  switch (d.loai) {
+    case 'SO_TIEN': {
+      const tu = d.tu.trim() ? parseMoneyInput(d.tu, `${where}: số tiền "từ"`) : null;
+      const den = d.den.trim() ? parseMoneyInput(d.den, `${where}: số tiền "đến"`) : null;
+      if (tu === null && den === null) throw new Error(`${where}: điều kiện số tiền phải có "từ" hoặc "đến".`);
+      if (tu !== null && den !== null && BigInt(tu) > BigInt(den)) throw new Error(`${where}: số tiền "từ" lớn hơn "đến".`);
+      return { loai: 'SO_TIEN', tu, den };
+    }
+    case 'TY_LE_HOP_DONG': {
+      const bp = parsePercentBp(d.phanTram, `${where}: tỷ lệ so với giá hợp đồng`);
+      if (bp === null) throw new Error(`${where}: phải ghi tỷ lệ so với giá hợp đồng (phần trăm).`);
+      return { loai: 'TY_LE_HOP_DONG', vuotPhanVan: bp };
+    }
+    case 'SO_NGAY':
+      return { loai: 'SO_NGAY', vuot: parseWhole(d.soNgay, `${where}: số ngày gia hạn`, 0, 36_500) };
+    case 'NGUON_VON':
+    case 'DON_VI':
+      if (d.thuoc.length === 0) throw new Error(`${where}: phải chọn ít nhất một ${d.loai === 'NGUON_VON' ? 'nguồn vốn' : 'đơn vị'}.`);
+      return { loai: d.loai, thuoc: [...d.thuoc] };
+  }
+}
+
+/** Bản nháp → nội dung gửi POST/PUT /han-muc. Lỗi nhập ném Error tiếng Việt (máy chủ vẫn kiểm lại). */
+export function policyPayload(d: PolicyDraft) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.hieuLucTu)) throw new Error('Phải chọn ngày hiệu lực.');
+  if (d.bac.length === 0) throw new Error('Bảng hạn mức phải có ít nhất một bậc.');
+  const bac = d.bac.map((t, i) => {
+    const last = i === d.bac.length - 1;
+    const where = `Bậc ${i + 1}`;
+    if (!last && t.dieuKien.length === 0) throw new Error(`${where} chưa có điều kiện nên các bậc sau không bao giờ được chọn.`);
+    if (t.cap.length === 0) throw new Error(`${where} phải có ít nhất một cấp duyệt.`);
+    return {
+      dieuKien: last ? [] : t.dieuKien.map((c) => conditionPayload(c, where)),
+      cap: t.cap.map((l, j) => {
+        if (l.vaiTro.length === 0) throw new Error(`${where}, cấp ${j + 1}: phải chọn ít nhất một vai trò.`);
+        return { vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: parseWhole(l.soGioNhac, `${where}, cấp ${j + 1}: số giờ chờ trước khi nhắc`, 1, 24 * 60) };
+      }),
+    };
+  });
+  const text = (v: string) => (v.trim() ? v.trim() : null);
+  return { hieuLucTu: d.hieuLucTu, soQuyetDinh: text(d.soQuyetDinh), canCu: text(d.canCu), ghiChu: text(d.ghiChu), bac };
+}
+
+// ------------------------------------------------------------------ Ủy quyền (GET /uy-quyen)
+
+export type DelegationStatus = 'HIEU_LUC' | 'THU_HOI' | 'HET_HAN';
+
+export interface Delegation {
+  id: string;
+  nguoiUyQuyen: { id: string; hoTen: string | null };
+  nguoiDuocUyQuyen: { id: string; hoTen: string | null };
+  loaiChungTu: string[];
+  tenLoai: string[];
+  duAnIds: string[];
+  tranSoTien: string | null;
+  tuLuc: string;
+  denLuc: string;
+  lyDo: string;
+  vanBan: string | null;
+  trangThai: DelegationStatus;
+  nguoiLapId: string;
+  lapLuc: string;
+  thuHoiLuc: string | null;
+}
+
+export interface DelegationList {
+  ghiChu: string;
+  cuaToi: Delegation[];
+  toiNhan: Delegation[];
+  tatCa?: Delegation[];
+}
+
+export const DELEGATION_STATUS: Record<DelegationStatus, { text: string; tone: 'dat' | 'nhap' }> = {
+  HIEU_LUC: { text: 'Hiệu lực', tone: 'dat' },
+  THU_HOI: { text: 'Đã thu hồi', tone: 'nhap' },
+  HET_HAN: { text: 'Hết hạn', tone: 'nhap' },
+};
+
+/** Thời điểm đầy đủ theo giờ máy người dùng: "28/11/2026 08:00". */
+export function formatInstant(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** Giá trị ô "datetime-local" (giờ máy người dùng) → ISO 8601 có múi giờ để gửi máy chủ. */
+export function localToIso(value: string, fieldName: string): string {
+  const d = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? new Date(value) : new Date(NaN);
+  if (Number.isNaN(d.getTime())) throw new Error(`Phải chọn ${fieldName} (ngày và giờ).`);
+  return d.toISOString();
+}
+
+/** Date → giá trị ô "datetime-local" theo giờ máy người dùng. */
+export function isoToLocal(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export function scopeText(d: Pick<Delegation, 'tenLoai' | 'duAnIds' | 'tranSoTien'>, projectCode: (id: string) => string): string {
+  const kinds = d.tenLoai.length ? d.tenLoai.join(', ') : 'mọi loại chứng từ';
+  const projects = d.duAnIds.length ? `dự án ${d.duAnIds.map(projectCode).join(', ')}` : 'mọi dự án';
+  const cap = d.tranSoTien === null ? 'không đặt trần' : `trần ${formatMoney(d.tranSoTien)} đồng mỗi chứng từ`;
+  return `${kinds}; ${projects}; ${cap}`;
+}
+
+export interface DelegationDraft {
+  nguoiUyQuyenId: string;
+  nguoiDuocUyQuyenId: string;
+  loaiChungTu: string[];
+  duAnIds: string[];
+  tranSoTien: string;
+  tuLuc: string;
+  denLuc: string;
+  lyDo: string;
+  vanBan: string;
+}
+
+/** Bản nháp → nội dung gửi POST /uy-quyen. `myId` để biết là lập cho mình hay lập hộ (lập hộ phải có văn bản). */
+export function delegationPayload(d: DelegationDraft, myId: string | null) {
+  if (!d.nguoiDuocUyQuyenId) throw new Error('Phải chọn người được ủy quyền.');
+  const onBehalf = d.nguoiUyQuyenId !== '' && d.nguoiUyQuyenId !== myId;
+  if (d.nguoiDuocUyQuyenId === (onBehalf ? d.nguoiUyQuyenId : myId)) throw new Error('Không tự ủy quyền cho chính mình.');
+  const tuLuc = localToIso(d.tuLuc, 'thời điểm bắt đầu');
+  const denLuc = localToIso(d.denLuc, 'thời điểm kết thúc');
+  if (new Date(denLuc).getTime() <= new Date(tuLuc).getTime()) throw new Error('Thời điểm kết thúc phải sau thời điểm bắt đầu.');
+  if (!d.lyDo.trim()) throw new Error('Phải ghi lý do ủy quyền.');
+  if (onBehalf && !d.vanBan.trim()) throw new Error('Lập ủy quyền hộ người khác phải ghi văn bản ủy quyền.');
+  const tran = d.tranSoTien.trim() ? parseMoneyInput(d.tranSoTien, 'Trần số tiền') : null;
+  return {
+    ...(onBehalf ? { nguoiUyQuyenId: d.nguoiUyQuyenId } : {}),
+    nguoiDuocUyQuyenId: d.nguoiDuocUyQuyenId,
+    loaiChungTu: [...d.loaiChungTu],
+    duAnIds: [...d.duAnIds],
+    tranSoTien: tran,
+    tuLuc,
+    denLuc,
+    lyDo: d.lyDo.trim(),
+    vanBan: d.vanBan.trim() || null,
+  };
+}

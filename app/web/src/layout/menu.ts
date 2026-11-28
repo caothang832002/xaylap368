@@ -57,7 +57,8 @@ export const MENU: MenuGroup[] = [
       { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an'], mobile: true, externalRoles: EXTERNAL_ALL },
       // M14-3 (docs/51 mục M14.6): chứng từ đang chờ đúng tôi duyệt (kể cả duyệt thay theo ủy quyền), có số đếm. Mọi tài khoản nội bộ đều
       // mở được (ai không có gì chờ thì danh sách trống); tài khoản ngoài không có. Trên điện thoại mở từ nút "Thêm".
-      { id: 'cho-toi-duyet', label: 'Chờ tôi duyệt', icon: ListChecks, path: () => 'cho-toi-duyet', pages: ['cho-toi-duyet'], countKey: 'cho-toi-duyet' },
+      // M14-3b: trang Ủy quyền và Hạn mức duyệt là thẻ của cùng mục này.
+      { id: 'cho-toi-duyet', label: 'Chờ tôi duyệt', icon: ListChecks, path: () => 'cho-toi-duyet', pages: ['cho-toi-duyet', 'uy-quyen', 'han-muc'], countKey: 'cho-toi-duyet' },
     ],
   },
   {

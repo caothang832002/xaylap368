@@ -7,6 +7,7 @@ import { api } from '../api';
 import { Status, useLoad } from '../components/common';
 import { Card, DataTable, Kpi, KpiRow, PageHeader, SelectInput, StatusBadge, type Column } from '../components/ui';
 import { formatDate, formatMoney } from '../format';
+import { ApprovalTabs } from '../approvals/ApprovalTabs';
 import { documentPath, waitText, type Inbox, type InboxItem } from '../approvals/model';
 import { href } from '../router';
 
@@ -55,6 +56,7 @@ export function ApprovalInboxPage() {
   return (
     <section>
       <PageHeader title="Chờ tôi duyệt" />
+      <ApprovalTabs active="cho-toi-duyet" />
       <Card>
         <div className="ui-luoi-o">
           <SelectInput label="Loại chứng từ" value={filters.loai} onChange={(e) => setFilters({ ...filters, loai: e.target.value })}>

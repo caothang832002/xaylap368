@@ -669,3 +669,13 @@ a.bo-cuc-menu-muc:hover {
   padding-top: var(--kc-2);
   min-height: var(--vung-bam);
 }
+
+/* M14-3b: ô "Chờ tôi duyệt" trên trang chủ điện thoại (ẩn trên máy tính nhờ lớp bo-cuc-chi-dien-thoai). */
+@media (max-width: 900px) {
+  a.o-cho-toi-duyet.bo-cuc-chi-dien-thoai {
+    display: block !important;
+    margin-bottom: var(--kc-3);
+    color: inherit;
+    text-decoration: none;
+  }
+}
