@@ -57,6 +57,17 @@ docker compose exec server node dist/seed/cli.js
 
 Một lệnh nạp cả hai bộ: bộ M1 trước, rồi bộ toàn chuỗi. Mật khẩu các tài khoản giả lập lấy từ biến `SEED_PASSWORD` (mặc định `doi-mat-khau-gia-lap`, chỉ dùng để thử). Lệnh chạy lại được nhiều lần: bỏ qua bộ M1 nếu dự án `GL-CAU-01` đã có, bỏ qua bộ toàn chuỗi nếu kho `GL-KCT-01` đã có (máy đã nạp bộ M1 từ trước chỉ cần chạy lại lệnh để có thêm bộ toàn chuỗi). Đặt `SEED_CHAIN=khong` để chỉ nạp bộ M1. Lệnh từ chối chạy khi `NODE_ENV=production`.
 
+## Công ty giả lập: 100 người, 20 dự án cầu đường (`docs/59`, việc GL-1)
+
+- `cong-ty-gia-lap.json`: sinh bằng `node data/gia-lap/tao-cong-ty-gia-lap.mjs` (hạt giống cố định, chạy lại ra đúng tệp cũ; thêm `--kiem-tra` để chỉ so với tệp đang có). **Chưa có lệnh nạp** — việc GL-3 đến GL-5.
+- 102 nhân viên (ban giám đốc 4, văn phòng 26, công trường 72), 46 tài khoản `*.gialap` đủ 16 vai trò (có tài khoản phụ trách nhiều dự án, tài khoản ngoài chỉ một dự án), 25 tổ đội với 301 công nhân, 60 máy của 368 và 15 máy thuê, 118 vật tư, 54 đối tác (pháp nhân 368 dùng lại `GL-XL368` của bộ M1).
+- 20 dự án mã `GLC-<tỉnh>-<số>` ở 14 tỉnh (Nghệ An 5): 2 dự thầu, 2 mới ký, 11 đang thi công, 1 tạm dừng, 2 bảo hành, 2 quyết toán; 3.215 dòng khối lượng. Đủ loại giá, liên danh đứng đầu và thành viên, thầu phụ cho tổng thầu, thiết kế – thi công, EPC; nguồn vốn chi tiết gắn nhóm nguồn vốn hiện có (`CHUA-DOI-CHIEU`).
+- Ba ca (ca 1, 2, 3) là cấu hình; hệ số làm đêm để trống, `CHUA-DOI-CHIEU`. Ca ngày cũ ứng với ca 1, ca đêm cũ ứng với ca 3.
+- Ngày ký hợp đồng cố định (2024–2026, cả trước và sau các mốc 01/01/2026, 01/07/2026); ngày vận hành (hạn bảo lãnh, kiểm định, thuê máy, điều động, đóng thầu) dạng `HOM_NAY±n`.
+- Tiền: thành tiền mỗi dòng làm tròn HALF_UP đến 1 đồng; giá hợp đồng, giá từng phần, phần liên danh, giao thầu đều bằng đúng tổng dòng. Mã hiệu công việc `GLC.xxx` là mã tự đặt.
+- Trường `tinhHuong` và `kichBan` của dự án ghi các "chuyện để xem" (chậm tiến độ, nợ quá hạn, vượt chi phí, vượt định mức…) cho các việc nạp vận hành và tiền dùng.
+- Bài kiểm thử: `tests/server/fake-company-data.test.ts`.
+
 ## Tiến độ: tệp XML mẫu của Microsoft Project (`docs/48`, việc M12-2)
 
 - `tien-do-mau-msp.xml`: tệp **tự soạn** theo định dạng XML công khai mà Microsoft Project lưu ra, để thử bộ đọc tiến độ. Không lấy từ tệp thật của 368; tên việc, ngày, chi phí đều là giả.

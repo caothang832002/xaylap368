@@ -54,7 +54,7 @@ describe('GL-1 (docs/59 mục 1; CLAUDE.md; PL-17): toàn bộ là giả, không
       if (key === 'maSoThue') return;
       if (MONEY_KEYS.has(key) && /^\d+$/.test(v)) return;
       if (key === 'khoiLuong' && /^\d+(\.\d{1,3})?$/.test(v)) return;
-      if (/\d{9,}/.test(v.replace(/[.,]/g, '')) || /(\+84|\b0)\d{2}[ .-]?\d{3}[ .-]?\d{3,4}\b/.test(v)) offenders.push(`${path}=${v}`);
+      if (/\d{9,}/.test(v.replace(/[.,]/g, '')) || /(?:\+84|\b0)(?:[ .-]?\d){9}\b/.test(v)) offenders.push(`${path}=${v}`);
     });
     expect(offenders).toEqual([]);
     // Không có trường dành cho dữ liệu định danh.
