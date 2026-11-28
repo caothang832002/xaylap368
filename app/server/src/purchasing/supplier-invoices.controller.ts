@@ -268,6 +268,8 @@ export class SupplierInvoicesController {
           allocations: { create: rows.map((r) => ({ projectId, invoiceId: r.invoiceId, amount: r.amount, createdById: me.userId })) },
         },
       });
+      // M15-1b (docs/51 mục M15.4): chi trả nhà cung cấp vào hộp thư đi kế toán trong cùng giao dịch.
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'CHI_NCC', payment.id, me.userId);
       await writeAudit(tx, { entityType: 'SupplierPayment', entityId: payment.id, action: 'GHI', projectId, userId: me.userId, after: { ...payment, phanBo: rows } });
       return payment;
     });
@@ -287,6 +289,8 @@ export class SupplierInvoicesController {
       const before = payment.allocations.map((a) => ({ invoiceId: a.invoiceId, amount: a.amount }));
       await tx.supplierPaymentAllocation.deleteMany({ where: { paymentId: id } });
       await tx.supplierPaymentAllocation.createMany({ data: rows.map((r) => ({ projectId: payment.projectId, paymentId: id, invoiceId: r.invoiceId, amount: r.amount, createdById: me.userId })) });
+      // M15-1b: phân bổ đổi → nội dung chứng từ xuất đổi (chưa xuất: thay tại chỗ; đã xuất: bản cũ CAN_HUY, bản mới).
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'CHI_NCC', id, me.userId);
       await writeAudit(tx, { entityType: 'SupplierPayment', entityId: id, action: 'PHAN_BO', projectId: payment.projectId, userId: me.userId, before: { phanBo: before }, after: { phanBo: rows } });
     });
     return (await this.paymentViews(scoped, [await supplierPaymentOr404(scoped, id)]))[0];
@@ -303,6 +307,7 @@ export class SupplierInvoicesController {
       const changed = await tx.supplierPayment.updateMany({ where: { id, cancelledAt: null }, data: { cancelledAt: new Date(), cancelReason: lyDo, cancelledById: me.userId } });
       if (changed.count !== 1) throw new ConflictException('Lần chi này đã hủy.');
       await tx.supplierPaymentAllocation.deleteMany({ where: { paymentId: id } });
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'CHI_NCC', id, me.userId);
       await writeAudit(tx, { entityType: 'SupplierPayment', entityId: id, action: 'HUY', projectId: payment.projectId, userId: me.userId, before: { trangThai: 'HIEU_LUC', phanBo: payment.allocations.map((a) => ({ invoiceId: a.invoiceId, amount: a.amount })) }, after: { trangThai: 'DA_HUY', lyDo } });
     });
     return (await this.paymentViews(scoped, [await supplierPaymentOr404(scoped, id)]))[0];

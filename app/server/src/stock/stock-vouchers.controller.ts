@@ -26,6 +26,7 @@ import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { syncDraftPeriodsOfSubcontract } from '../payments/supplied-deductions.js';
 import { syncCostDocument } from '../cost/cost-posting.js';
+import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { purchasingConfig, receiptProblems } from '../purchasing/purchasing-queries.js';
 import { normCheck, type NormCheckResult } from './norm-queries.js';
 import { buildPosting, type PostingLine, type VoucherKind } from './stock-calc.js';
@@ -263,6 +264,8 @@ export class StockVouchersController {
       if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await syncCostDocument(db, 'PHIEU_KHO', id, me.userId);
       // M13-5 (docs/49 mục 4.5): phiếu xuất cho máy thi công (hoặc phiếu hoàn của nó) tạo lần đổ nhiên liệu nguồn KHO trong cùng giao dịch.
       if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await recordFuelFromVoucher(tx, id, me.userId);
+      // M15-1b (docs/51 mục M15.4): phiếu nhập, hoàn, xuất của kho công trình vừa ghi sổ vào hộp thư đi kế toán trong cùng giao dịch.
+      if (fresh.projectId) await syncAccountingDocument(db, 'PHIEU_KHO', id, me.userId);
       await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })) } });
     });
     return this.result(scoped, me, id);

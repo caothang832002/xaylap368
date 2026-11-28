@@ -11,12 +11,13 @@ import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeTableXlsx } from '../boq/excel.js';
+import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { projectOr404, userNames } from '../fieldwork/fieldwork-queries.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { cellDate } from '../schedule/schedule-import-files.js';
 import { COST_SOURCES, findEntryTable } from './cost-calc.js';
 import {
@@ -108,6 +109,8 @@ export class CostEntriesController {
     if (problems.length) throw new BadRequestException({ message: 'Bút toán chi phí chưa hợp lệ.', chiTiet: problems });
     const created = await scoped.$transaction(async (tx) => {
       const row = await tx.costEntry.create({ data: { projectId, entryDate: input.ngay, wbsNodeId: input.hangMucId ?? null, costCodeId: input.khoanMucId, amount: input.soTien, source: 'NHAP_TAY', reference: input.chungTu, description: input.moTa, createdById: me.userId } });
+      // M15-1b (docs/51 mục M15.4): chi phí ghi tay vào hộp thư đi kế toán trong cùng giao dịch.
+      await syncAccountingDocument(tx as unknown as ScopedPrisma, 'CHI_PHI_GHI_TAY', row.id, me.userId);
       await writeAudit(tx, { entityType: 'CostEntry', entityId: row.id, action: 'GHI', projectId, userId: me.userId, after: row });
       return row;
     });
@@ -132,6 +135,8 @@ export class CostEntriesController {
         const row = await tx.costEntry.create({
           data: { projectId: original.projectId, entryDate: date, wbsNodeId: original.wbsNodeId, costCodeId: original.costCodeId, amount: -original.amount, source: 'NHAP_TAY', reference: original.reference, description: `Đảo bút toán ngày ${iso(original.entryDate)}: ${input.lyDo}`, reversesId: id, createdById: me.userId },
         });
+        // M15-1b: sổ chỉ thêm — bút toán đảo là chứng từ riêng (số âm) gửi sang kế toán.
+        await syncAccountingDocument(tx as unknown as ScopedPrisma, 'CHI_PHI_GHI_TAY', row.id, me.userId);
         await writeAudit(tx, { entityType: 'CostEntry', entityId: row.id, action: 'DAO', projectId: original.projectId, userId: me.userId, before: original, after: row });
         return row;
       });
@@ -178,7 +183,9 @@ export class CostEntriesController {
     const write = commit === '1' && problems.length === 0;
     if (write) {
       await scoped.$transaction(async (tx) => {
-        await tx.costEntry.createMany({ data: writes.map((w) => ({ ...w, projectId, source: 'NHAP_TAY' as const, createdById: me.userId })) });
+        const rows = await tx.costEntry.createManyAndReturn({ data: writes.map((w) => ({ ...w, projectId, source: 'NHAP_TAY' as const, createdById: me.userId })), select: { id: true } });
+        // M15-1b: mỗi bút toán nhập từ tệp là một chứng từ xuất sang kế toán.
+        for (const r of rows) await syncAccountingDocument(tx as unknown as ScopedPrisma, 'CHI_PHI_GHI_TAY', r.id, me.userId);
         await writeAudit(tx, { entityType: 'CostEntry', entityId: projectId, action: 'NHAP_EXCEL', projectId, userId: me.userId, after: { tep: uploadedName(file!), soButToan: writes.length, tongSoTien: writes.reduce((s, w) => s + w.amount, 0n) } });
       });
     }

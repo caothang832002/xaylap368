@@ -9,13 +9,15 @@
 //
 // Nguồn đã nối (việc M15-1): HOA_DON_RA (hóa đơn bán ra của M5 còn hiệu lực — chưa hủy, chưa bị thay thế), THU / CHI (thu chi của M5
 // chưa hủy), HOA_DON_VAO (hóa đơn nhà cung cấp M9-4 đã duyệt trả), KY_THAU_PHU (kỳ thanh toán hợp đồng giao thầu đã chốt, M4).
-// Nguồn CHI_NCC, NHAP_KHO / XUAT_KHO, CHI_PHI_GHI_TAY: việc M15-1b.
+// Việc M15-1b: CHI_NCC (chi trả nhà cung cấp M9-4 chưa hủy, kèm phân bổ vào hóa đơn), NHAP_KHO / XUAT_KHO (phiếu nhập, phiếu hoàn →
+// nhập; phiếu xuất → xuất; đã ghi sổ, của KHO CÔNG TRÌNH — có dự án), CHI_PHI_GHI_TAY (bút toán ghi tay của sổ chi phí M12, kể cả bút
+// toán đảo — sổ chỉ thêm nên bút toán đảo là chứng từ riêng, số âm).
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { ACCOUNT_SETTING_KEY, accountDefaultsOf, ACTIVE_STATUSES, businessKey, planSync, resolveMappings, type ActiveRecord, type MappingKind, type MappingRow, type OutboxStatus, type SourceType, type VoucherContent } from './accounting-calc.js';
 
 type Db = ScopedPrisma | PrismaService;
 /** Loại chứng từ gốc gọi đồng bộ (một chứng từ thu chi sinh THU hoặc CHI theo chiều). */
-export type AccountingDocKind = 'HOA_DON' | 'THU_CHI' | 'HOA_DON_NCC' | 'KY_THANH_TOAN';
+export type AccountingDocKind = 'HOA_DON' | 'THU_CHI' | 'HOA_DON_NCC' | 'KY_THANH_TOAN' | 'CHI_NCC' | 'PHIEU_KHO' | 'CHI_PHI_GHI_TAY';
 
 export interface ExpectedVoucher {
   type: SourceType;
@@ -193,6 +195,120 @@ async function periodExpected(p: PrismaService, id: string): Promise<{ projectId
   };
 }
 
+async function supplierPaymentExpected(p: PrismaService, id: string): Promise<{ projectId: string | null; expected: ExpectedVoucher | null }> {
+  const pay = await p.supplierPayment.findUnique({ where: { id }, include: { allocations: { orderBy: { createdAt: 'asc' } } } });
+  if (!pay) return { projectId: null, expected: null };
+  if (pay.cancelledAt) return { projectId: pay.projectId, expected: null };
+  const invoices = new Map((await p.supplierInvoice.findMany({ where: { id: { in: pay.allocations.map((a) => a.invoiceId) } }, select: { id: true, series: true, number: true } })).map((i) => [i.id, i]));
+  const order = pay.purchaseOrderId ? await p.purchaseOrder.findUnique({ where: { id: pay.purchaseOrderId }, select: { number: true } }) : null;
+  const partner = await partnerRef(p, pay.supplierId);
+  const project = await projectRef(p, pay.projectId);
+  const allocated = pay.allocations.reduce((sum, a) => sum + a.amount, 0n);
+  return {
+    projectId: pay.projectId,
+    expected: {
+      type: 'CHI_NCC',
+      projectId: pay.projectId,
+      content: {
+        loai: 'CHI_NCC',
+        ngay: day(pay.date),
+        so: pay.documentRef,
+        dienGiai: `Chi trả nhà cung cấp${order ? `, đơn mua ${order.number}` : ''}${pay.note ? ` — ${pay.note}` : ''}`,
+        donMua: order?.number ?? null,
+        doiTuong: partner.doiTuong,
+        congTrinh: project.congTrinh,
+        soTien: money(pay.amount),
+        // Phân bổ vào hóa đơn (để kế toán trừ công nợ theo hóa đơn); phần chưa phân bổ là trả trước.
+        hoaDon: pay.allocations.map((a) => ({ hoaDonId: a.invoiceId, soHoaDon: invoices.has(a.invoiceId) ? `${invoices.get(a.invoiceId)!.series}-${invoices.get(a.invoiceId)!.number}` : null, soTien: money(a.amount) })),
+        traTruoc: money(pay.amount - allocated),
+        canAnhXa: [partner.ref, project.ref],
+      },
+    },
+  };
+}
+
+async function stockVoucherExpected(p: PrismaService, id: string): Promise<{ projectId: string | null; expected: ExpectedVoucher | null }> {
+  const v = await p.stockVoucher.findUnique({ where: { id }, include: { lines: { orderBy: { sortOrder: 'asc' } } } });
+  if (!v) return { projectId: null, expected: null };
+  // Chỉ phiếu đã ghi sổ của kho công trình; điều chuyển, kiểm kê, điều chỉnh và kho công ty chưa xuất (chờ 368 xác nhận — docs/51 mục 9.9).
+  const type: SourceType | null = v.kind === 'PHIEU_XUAT' ? 'XUAT_KHO' : v.kind === 'PHIEU_NHAP' || v.kind === 'PHIEU_HOAN' ? 'NHAP_KHO' : null;
+  if (!type || !v.projectId || v.status !== 'DA_GHI_SO') return { projectId: v.projectId, expected: null };
+  const warehouse = await p.warehouse.findUnique({ where: { id: v.warehouseId }, select: { id: true, code: true, name: true } });
+  const materials = new Map((await p.material.findMany({ where: { id: { in: [...new Set(v.lines.map((l) => l.materialId))] } }, select: { id: true, code: true, name: true, unit: true } })).map((m) => [m.id, m]));
+  const order = v.purchaseOrderId ? await p.purchaseOrder.findUnique({ where: { id: v.purchaseOrderId }, select: { number: true, supplierId: true } }) : null;
+  const source = v.sourceVoucherId ? await p.stockVoucher.findUnique({ where: { id: v.sourceVoucherId }, select: { number: true } }) : null;
+  const wbs = v.wbsNodeId ? await p.wbsNode.findUnique({ where: { id: v.wbsNodeId }, select: { code: true, name: true } }) : null;
+  const partnerId = v.partnerId ?? order?.supplierId ?? null;
+  const partner = partnerId ? await partnerRef(p, partnerId) : null;
+  const project = await projectRef(p, v.projectId);
+  const total = v.lines.reduce((sum, l) => sum + (l.value ?? 0n), 0n);
+  const kindText = v.kind === 'PHIEU_XUAT' ? 'Phiếu xuất kho' : v.kind === 'PHIEU_HOAN' ? 'Phiếu hoàn kho' : 'Phiếu nhập kho';
+  const refs: { loai: MappingKind; maNoiBo: string; ten: string }[] = [
+    { loai: 'KHO', maNoiBo: v.warehouseId, ten: warehouse ? `${warehouse.code} – ${warehouse.name}` : v.warehouseId },
+    project.ref,
+    ...(partner ? [partner.ref] : []),
+    ...[...materials.values()].map((m) => ({ loai: 'VAT_TU' as MappingKind, maNoiBo: m.id, ten: `${m.code} – ${m.name}` })),
+  ];
+  return {
+    projectId: v.projectId,
+    expected: {
+      type,
+      projectId: v.projectId,
+      content: {
+        loai: type,
+        ngay: day(v.date),
+        so: v.number,
+        dienGiai: `${kindText} ${v.number}${order ? `, đơn mua ${order.number}` : ''}${source ? `, hoàn từ phiếu ${source.number}` : ''}${v.reason ? ` — ${v.reason}` : ''}`,
+        loaiPhieu: v.kind,
+        kho: warehouse ? { id: warehouse.id, ma: warehouse.code, ten: warehouse.name } : { id: v.warehouseId, ma: null, ten: null },
+        congTrinh: project.congTrinh,
+        doiTuong: partner?.doiTuong ?? null,
+        donMua: order?.number ?? null,
+        phieuGoc: source?.number ?? null,
+        doiTuongXuat: v.issueTarget ?? null,
+        hangMuc: wbs ? { ma: wbs.code, ten: wbs.name } : null,
+        chungTuKem: v.documentRef ?? null,
+        // Giá trị theo sổ kho lúc ghi sổ (giá nhập hoặc giá xuất bình quân của sổ kho), số nguyên đồng.
+        tongGiaTri: total.toString(),
+        dong: v.lines.map((l) => {
+          const m = materials.get(l.materialId);
+          return { vatTuId: l.materialId, maVatTu: m?.code ?? null, tenVatTu: m?.name ?? null, donVi: m?.unit ?? null, soLuong: l.quantity.toString(), donGia: l.unitCost === null ? null : money(l.unitCost), giaTri: l.value === null ? null : money(l.value) };
+        }),
+        canAnhXa: refs,
+      },
+    },
+  };
+}
+
+async function manualCostExpected(p: PrismaService, id: string): Promise<{ projectId: string | null; expected: ExpectedVoucher | null }> {
+  const e = await p.costEntry.findUnique({ where: { id } });
+  if (!e) return { projectId: null, expected: null };
+  if (e.source !== 'NHAP_TAY') return { projectId: e.projectId, expected: null };
+  const code = await p.costCode.findUnique({ where: { id: e.costCodeId }, select: { code: true, name: true } });
+  const wbs = e.wbsNodeId ? await p.wbsNode.findUnique({ where: { id: e.wbsNodeId }, select: { code: true, name: true } }) : null;
+  const project = await projectRef(p, e.projectId);
+  const codeText = code ? `${code.code} – ${code.name}` : e.costCodeId;
+  return {
+    projectId: e.projectId,
+    expected: {
+      type: 'CHI_PHI_GHI_TAY',
+      projectId: e.projectId,
+      content: {
+        loai: 'CHI_PHI_GHI_TAY',
+        ngay: day(e.entryDate),
+        so: e.reference ?? e.id,
+        dienGiai: e.description,
+        khoanMuc: code ? { ma: code.code, ten: code.name } : null,
+        hangMuc: wbs ? { ma: wbs.code, ten: wbs.name } : null,
+        congTrinh: project.congTrinh,
+        soTien: money(e.amount),
+        daoButToanId: e.reversesId,
+        canAnhXa: [project.ref, ...(code ? [{ loai: 'KHOAN_MUC' as MappingKind, maNoiBo: code.code, ten: codeText }] : [])],
+      },
+    },
+  };
+}
+
 /** Nội dung lẽ ra phải xuất của chứng từ gốc (null nếu chưa đủ điều kiện, đã hủy hoặc không phải loại xuất sang kế toán). */
 export async function expectedVoucher(db: Db, kind: AccountingDocKind, id: string) {
   const p = db as PrismaService;
@@ -205,11 +321,17 @@ export async function expectedVoucher(db: Db, kind: AccountingDocKind, id: strin
       return supplierInvoiceExpected(p, id);
     case 'KY_THANH_TOAN':
       return periodExpected(p, id);
+    case 'CHI_NCC':
+      return supplierPaymentExpected(p, id);
+    case 'PHIEU_KHO':
+      return stockVoucherExpected(p, id);
+    case 'CHI_PHI_GHI_TAY':
+      return manualCostExpected(p, id);
   }
 }
 
 /** Nguồn có thể có bản ghi của một chứng từ gốc (thu chi: THU hoặc CHI; hóa đơn: chỉ bán ra). */
-const SOURCES_OF: Record<AccountingDocKind, SourceType[]> = { HOA_DON: ['HOA_DON_RA'], THU_CHI: ['THU', 'CHI'], HOA_DON_NCC: ['HOA_DON_VAO'], KY_THANH_TOAN: ['KY_THAU_PHU'] };
+const SOURCES_OF: Record<AccountingDocKind, SourceType[]> = { HOA_DON: ['HOA_DON_RA'], THU_CHI: ['THU', 'CHI'], HOA_DON_NCC: ['HOA_DON_VAO'], KY_THANH_TOAN: ['KY_THAU_PHU'], CHI_NCC: ['CHI_NCC'], PHIEU_KHO: ['NHAP_KHO', 'XUAT_KHO'], CHI_PHI_GHI_TAY: ['CHI_PHI_GHI_TAY'] };
 
 export async function loadMappingContext(db: Db) {
   const p = db as PrismaService;
