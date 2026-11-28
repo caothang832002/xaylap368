@@ -19,9 +19,9 @@ import { formatDate } from '../format';
 import { href } from '../router';
 import { boqLineLabel, defaultBoqContract, uniqueBoqLines, type BoqLineOption } from '../stock/model';
 import {
-  ATTENDANCE_LABELS, contentFromSheet, currentMonth, emptyQuantity, emptyTimesheetContent, groupByCrew, hoursText, isBalanced, newAllocation, SHEET_STATUS_LABELS, SHEET_STATUS_TONE, SHIFT_LABELS, STEP_MINUTES, stepMinutes,
+  ATTENDANCE_LABELS, contentFromSheet, currentMonth, emptyMachineLine, emptyQuantity, MACHINE_STATUS_LABELS, machinesOf, usableMachines, emptyTimesheetContent, groupByCrew, hoursText, isBalanced, newAllocation, SHEET_STATUS_LABELS, SHEET_STATUS_TONE, SHIFT_LABELS, STEP_MINUTES, stepMinutes,
   TIMESHEET_TABS, toggleAttendance, toTimesheetPayload, unallocated, workdayText, workerEntryOf,
-  type AllocationRow, type Attendance, type MonthReport, type SheetDetail, type SheetSummary, type TimesheetContent, type TimesheetTab, type WorkerEntry,
+  type AllocationRow, type Attendance, type MachineLineRow, type MachineOption, type MonthReport, type SheetDetail, type SheetSummary, type TimesheetContent, type TimesheetTab, type WorkerEntry,
 } from '../timesheet/model';
 import { timesheetQueue, type TimesheetDraft, type TimesheetDraftStatus, type TimesheetQueue, type TimesheetSyncOutcome } from '../timesheet/queue';
 import { goTo } from './CreateForms';
@@ -142,7 +142,9 @@ export function SyncPanel({ projectId, ownerId, queue }: { projectId: string; ow
               <StatusBadge tone={DRAFT_STATUS[d.trangThai][1]}>{DRAFT_STATUS[d.trangThai][0]}</StatusBadge>
               {d.dinhChinhChoId && <span className="ui-chu-phu ui-chu-nho"> · đính chính</span>}
               {d.guiDuyet && d.trangThai === 'CHO_GUI' && <span className="ui-chu-phu ui-chu-nho"> · gửi duyệt luôn khi có mạng</span>}
-              <div className="ui-chu-phu ui-chu-nho">{d.noiDung.congNhan.length} công nhân · {d.noiDung.phanBo.length} dòng phân bổ</div>
+              <div className="ui-chu-phu ui-chu-nho">
+                {d.noiDung.congNhan.length} công nhân · {d.noiDung.phanBo.length} dòng phân bổ{machinesOf(d.noiDung).length ? ` · ${machinesOf(d.noiDung).length} dòng máy` : ''}
+              </div>
               {d.trangThai === 'LOI' && d.loi && <p className="ui-chu-loi">{d.loi}</p>}
               {d.trangThai === 'XUNG_DOT' && d.theTrungId ? (
                 <div>
@@ -435,8 +437,12 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
   const correction = draft.dinhChinhChoId !== null;
 
   const crews = useLoad(() => cachedGet<CrewOption[]>('/to-doi'), []);
-  const config = useLoad(() => cachedGet<{ phutMotCong: number }>('/cau-hinh-cham-cong').catch(() => ({ phutMotCong: 480 })), []);
+  const config = useLoad(() => cachedGet<{ phutMotCong: number; lyDoMayCho?: string[] }>('/cau-hinh-cham-cong').catch(() => ({ phutMotCong: 480, lyDoMayCho: [] as string[] })), []);
   const perDay = config.data?.phutMotCong ?? 480;
+  // M13-4b: danh mục máy (giữ một bản trong máy để chọn khi mất mạng); không có quyền xem máy thì danh sách trống, không chặn thẻ.
+  const machines = useLoad(() => cachedGet<MachineOption[]>('/may').catch(() => [] as MachineOption[]), []);
+  const machineOptions = usableMachines(machines.data ?? []);
+  const idleReasons = config.data?.lyDoMayCho ?? [];
   const workers = useLoad(() => (draft.toDoiId ? cachedGet<WorkerOption[]>(`/cong-nhan?toDoiId=${draft.toDoiId}`) : Promise.resolve([] as WorkerOption[])), [draft.toDoiId]);
   const wbs = useLoad(() => cachedGet<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]), [projectId]);
   const contracts = useLoad(() => cachedGet<ContractOption[]>(`/du-an/${projectId}/hop-dong`).catch(() => [] as ContractOption[]), [projectId]);
@@ -455,6 +461,8 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
   const setContent = (change: Partial<TimesheetContent>) => update({ noiDung: { ...draft.noiDung, ...change } });
   const setWorker = (id: string, change: Partial<WorkerEntry>) => setContent({ congNhan: draft.noiDung.congNhan.map((w) => (w.congNhanId === id ? { ...w, ...change } : w)) });
   const setRow = (i: number, change: Partial<AllocationRow>) => setContent({ phanBo: draft.noiDung.phanBo.map((r, j) => (j === i ? { ...r, ...change } : r)) });
+  const machineRows = machinesOf(draft.noiDung);
+  const setMachine = (i: number, change: Partial<MachineLineRow>) => setContent({ may: machineRows.map((r, j) => (j === i ? { ...r, ...change } : r)) });
 
   // Chọn tổ (thẻ mới, chưa có công nhân): điền sẵn công nhân đang làm của tổ, mặc định có mặt và đủ một công.
   useEffect(() => {
@@ -629,6 +637,95 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
         )}
       </FormSection>
 
+      <FormSection title="Máy">
+        <p className="ui-chu-phu ui-chu-nho">Máy chạy cho tổ trong ca: giờ chạy, giờ chờ (có lý do), số đồng hồ nếu máy có đồng hồ. Cảnh báo máy hỏng, hết kiểm định, người vận hành thiếu chứng chỉ do máy chủ kiểm khi lưu.</p>
+        {machineRows.map((m, i) => {
+          const picked = machineOptions.find((x) => x.id === m.mayId) ?? (machines.data ?? []).find((x) => x.id === m.mayId);
+          return (
+            <fieldset key={i} className="ui-nhom-o ui-nhom-o-dong" aria-label={`Máy ${i + 1}`}>
+              <legend>Máy {i + 1}</legend>
+              <div className="ui-luoi-o">
+                <SelectInput
+                  label="Máy"
+                  value={m.mayId}
+                  hint={
+                    picked
+                      ? [picked.trangThai === 'HONG' || picked.trangThai === 'DANG_SUA' ? `Máy đang ${MACHINE_STATUS_LABELS[picked.trangThai].toLowerCase()}.` : '', picked.dieuKienSuDung && !picked.dieuKienSuDung.duDieuKienSuDung ? `${picked.dieuKienSuDung.nhan} (PL-11).` : ''].filter(Boolean).join(' ') || undefined
+                      : machines.loading
+                        ? undefined
+                        : machineOptions.length === 0
+                          ? 'Chưa có máy trong danh mục, hoặc bạn chưa được xem danh mục máy.'
+                          : undefined
+                  }
+                  onChange={(e) => setMachine(i, { mayId: e.target.value, ...(machineOptions.find((x) => x.id === e.target.value)?.cachDo === 'CA' ? { dongHoDau: '', dongHoCuoi: '' } : {}) })}
+                >
+                  <option value="">— Chọn máy —</option>
+                  {machineOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.ma} – {o.ten}
+                    </option>
+                  ))}
+                </SelectInput>
+                <SelectInput label="Người vận hành" value={m.nguoiVanHanhId} onChange={(e) => setMachine(i, { nguoiVanHanhId: e.target.value })}>
+                  <option value="">— Không ghi —</option>
+                  {draft.noiDung.congNhan
+                    .filter((w) => w.coMat === 'CO_MAT')
+                    .map((w) => (
+                      <option key={w.congNhanId} value={w.congNhanId}>
+                        {w.hoTen ?? w.ma}
+                      </option>
+                    ))}
+                </SelectInput>
+                <SelectInput label="Hạng mục" value={m.hangMucId} onChange={(e) => setMachine(i, { hangMucId: e.target.value })}>
+                  <option value="">— Không chọn —</option>
+                  {wbsOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </SelectInput>
+                <SelectInput label="Dòng BOQ" value={m.dongBoqKey} onChange={(e) => setMachine(i, { dongBoqKey: e.target.value })}>
+                  <option value="">— Không chọn —</option>
+                  {boqOptions.map((l) => (
+                    <option key={l.lineKey} value={l.lineKey}>
+                      {boqLineLabel(l)}
+                    </option>
+                  ))}
+                </SelectInput>
+              </div>
+              <div className="ui-cham-cong-gio">
+                <HourStepper label="Giờ chạy" value={m.phutChay} onChange={(v) => setMachine(i, { phutChay: v })} />
+                <HourStepper label="Giờ chờ" value={m.phutCho} onChange={(v) => setMachine(i, { phutCho: v, ...(v === 0 ? { lyDoCho: '' } : {}) })} />
+              </div>
+              <div className="ui-luoi-o">
+                {m.phutCho > 0 && (
+                  <SelectInput label="Lý do chờ" value={m.lyDoCho} onChange={(e) => setMachine(i, { lyDoCho: e.target.value })}>
+                    <option value="">— Chọn lý do —</option>
+                    {[...new Set([...idleReasons, ...(m.lyDoCho ? [m.lyDoCho] : [])])].map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </SelectInput>
+                )}
+                {picked?.cachDo !== 'CA' && (
+                  <>
+                    <TextInput label={picked?.cachDo === 'KM' ? 'Đồng hồ km đầu ca' : 'Đồng hồ đầu ca'} inputMode="decimal" value={m.dongHoDau} onChange={(e) => setMachine(i, { dongHoDau: e.target.value })} />
+                    <TextInput label={picked?.cachDo === 'KM' ? 'Đồng hồ km cuối ca' : 'Đồng hồ cuối ca'} inputMode="decimal" value={m.dongHoCuoi} onChange={(e) => setMachine(i, { dongHoCuoi: e.target.value })} />
+                  </>
+                )}
+              </div>
+              <Button variant="chu" small onClick={() => setContent({ may: machineRows.filter((_, j) => j !== i) })}>
+                Bỏ máy {i + 1}
+              </Button>
+            </fieldset>
+          );
+        })}
+        <Button variant="phu" icon={<Plus aria-hidden="true" />} onClick={() => setContent({ may: [...machineRows, emptyMachineLine()] })}>
+          Thêm máy
+        </Button>
+      </FormSection>
+
       <FormSection title="Khối lượng (không bắt buộc)">
         {draft.noiDung.khoiLuong.map((q, i) => (
           <fieldset key={i} className="ui-nhom-o ui-nhom-o-dong" aria-label={`Khối lượng ${i + 1}`}>
@@ -780,6 +877,23 @@ export function TimesheetDetailPage({ id, queue = timesheetQueue }: { id: string
                   empty={{ title: "Chưa phân bổ giờ nào." }}
                 />
               </Card>
+              {(s.may ?? []).length > 0 && (
+                <Card title="Máy">
+                  <DataTable
+                    caption="Giờ máy của thẻ"
+                    columns={[
+                      { key: 'may', header: 'Máy', render: (m) => (m.maMay ? `${m.maMay} – ${m.tenMay ?? ''}` : '—') },
+                      { key: 'vh', header: 'Người vận hành', render: (m) => m.nguoiVanHanh ?? '—' },
+                      { key: 'cv', header: 'Dòng công việc', render: (m) => m.moTa ?? (m.dongBoqKey ? 'Dòng BOQ' : m.hangMucId ? 'Hạng mục' : '—') },
+                      { key: 'chay', header: 'Giờ chạy', numeric: true, render: (m) => hoursText(m.phutChay) },
+                      { key: 'cho', header: 'Giờ chờ', numeric: true, render: (m) => (m.phutCho ? `${hoursText(m.phutCho)} (${m.lyDoCho ?? ''})` : '0') },
+                      { key: 'dh', header: 'Đồng hồ đầu – cuối', render: (m) => (m.dongHoDau || m.dongHoCuoi ? `${workdayText(m.dongHoDau) || '?'} – ${workdayText(m.dongHoCuoi) || '?'}` : '—') },
+                    ]}
+                    rows={s.may ?? []}
+                    rowKey={(m) => `${m.mayId}:${m.hangMucId}:${m.dongBoqKey}:${m.phutChay}:${m.phutCho}`}
+                  />
+                </Card>
+              )}
               {s.ghiChu && <Card title="Ghi chú">{s.ghiChu}</Card>}
               <p className="ui-chu-phu ui-chu-nho">
                 Người lập: {s.nguoiLap ?? '—'}

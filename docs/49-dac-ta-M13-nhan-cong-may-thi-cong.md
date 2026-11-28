@@ -236,3 +236,12 @@ Phiên tự động quyết, cần 368 xác nhận:
 5. **Chứng chỉ người vận hành** so theo tên loại máy (không phân biệt hoa thường); chứng chỉ không ghi hạn coi là còn hạn.
 
 Chưa có: khối Máy trên màn hình lập thẻ và chi tiết thẻ (M13-4b); nhiên liệu, bảo dưỡng, sửa chữa (M13-5); máy thuê (M13-6); màn hình máy (M13-7); cảnh báo máy không được điều động (M13-8); ghi sổ chi phí ca máy (M13-9).
+
+## 15. Ghi chú triển khai M13-4b (28/11/2026, luồng A)
+Đã làm: khối "Máy" trên màn hình lập thẻ chấm công và bảng giờ máy trên chi tiết thẻ (`app/web/src/pages/TimesheetPage.tsx`, `app/web/src/timesheet/model.ts`). Không thêm API. 3 bài kiểm thử giao diện mới (`tests/web/timesheet.test.tsx`).
+
+- Mỗi dòng máy: chọn máy (danh mục máy giữ một bản trong máy để chọn khi mất mạng; máy đã ngừng dùng, đã trả không hiện), người vận hành (công nhân có mặt trên thẻ), hạng mục và dòng BOQ (tùy chọn), giờ chạy và giờ chờ bằng nút ±0,5 giờ, lý do chờ chọn theo danh mục `lyDoMayCho` của cấu hình chấm công, số đồng hồ đầu – cuối ca (máy chấm theo ca không có ô đồng hồ; xe ghi km). Dưới ô chọn máy hiện lời nhắc máy đang hỏng/đang sửa và "không đủ điều kiện sử dụng (PL-11)" theo đúng số máy chủ trả; cảnh báo đầy đủ (PL-11, PL-54, lệch đồng hồ) vẫn do máy chủ trả ở chi tiết thẻ.
+- Khối máy lưu trong máy theo từng thay đổi và gửi cùng thẻ qua hàng đợi như phần còn lại; nháp cũ (trước việc này) không có khối máy vẫn mở và gửi được. Sửa thẻ, đính chính giữ nguyên giờ máy (kể cả công việc tiến độ mà màn hình chưa chọn được).
+- Ảnh chụp mới `docs/anh-giao-dien/cham-cong-khoi-may-dien-thoai.png`; ảnh lập thẻ, chi tiết thẻ chụp lại có khối máy. Kiểm tra tràn ngang 215 lượt trang (tại máy làm việc).
+
+Chưa có: chọn công việc tiến độ cho dòng máy; cảnh báo máy không được điều động (M13-8).

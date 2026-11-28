@@ -53,14 +53,47 @@ export interface QuantityRow {
   donVi: string;
 }
 
+/** M13-4b (docs/49 mục 3.2, 6.1): một dòng giờ máy — máy, người vận hành, dòng công việc (tùy chọn), giờ chạy, giờ chờ có lý do, số đồng hồ. */
+export interface MachineLineRow {
+  mayId: string;
+  nguoiVanHanhId: string;
+  hangMucId: string;
+  dongBoqKey: string;
+  /** Giữ nguyên khi sửa thẻ đã có (màn hình chưa chọn được công việc tiến độ). */
+  congViecTienDoId: string;
+  moTa: string;
+  dongHoDau: string;
+  dongHoCuoi: string;
+  phutChay: number;
+  phutCho: number;
+  lyDoCho: string;
+}
+
 export interface TimesheetContent {
   congNhan: WorkerEntry[];
   phanBo: AllocationRow[];
   khoiLuong: QuantityRow[];
+  /** Nháp lưu trong máy trước M13-4b không có trường này: đọc bằng `machinesOf`. */
+  may?: MachineLineRow[];
   ghiChu: string;
 }
 
-export const emptyTimesheetContent = (): TimesheetContent => ({ congNhan: [], phanBo: [], khoiLuong: [], ghiChu: '' });
+export const emptyTimesheetContent = (): TimesheetContent => ({ congNhan: [], phanBo: [], khoiLuong: [], may: [], ghiChu: '' });
+export const emptyMachineLine = (): MachineLineRow => ({ mayId: '', nguoiVanHanhId: '', hangMucId: '', dongBoqKey: '', congViecTienDoId: '', moTa: '', dongHoDau: '', dongHoCuoi: '', phutChay: 0, phutCho: 0, lyDoCho: '' });
+export const machinesOf = (content: TimesheetContent): MachineLineRow[] => content.may ?? [];
+
+/** Máy chọn được trên thẻ: máy còn dùng (chưa ngừng dùng, chưa trả) — máy chủ cũng chặn. Danh sách do máy chủ trả. */
+export interface MachineOption {
+  id: string;
+  ma: string;
+  ten: string;
+  loaiMay: string;
+  cachDo: 'GIO_MAY' | 'CA' | 'KM';
+  trangThai: string;
+  dieuKienSuDung?: { duDieuKienSuDung: boolean; nhan: string; lyDo: string[] } | null;
+}
+export const usableMachines = (list: readonly MachineOption[]) => list.filter((m) => m.trangThai !== 'NGUNG_DUNG' && m.trangThai !== 'DA_TRA');
+export const MACHINE_STATUS_LABELS: Record<string, string> = { SAN_SANG: 'Sẵn sàng', DANG_LAM: 'Đang làm', HONG: 'Hỏng', DANG_SUA: 'Đang sửa', NGUNG_DUNG: 'Ngừng dùng', DA_TRA: 'Đã trả' };
 export const emptyQuantity = (): QuantityRow => ({ hangMucId: '', dongBoqKey: '', moTa: '', khoiLuong: '', donVi: '' });
 
 /** Phút → chữ giờ kiểu Việt Nam: 480 → "8", 510 → "8,5", 495 → "8,25". */
@@ -149,8 +182,19 @@ export function toTimesheetPayload(content: TimesheetContent): Record<string, un
     if (value === null) throw new Error(`Dòng khối lượng ${i + 1}: chưa ghi khối lượng.`);
     return { hangMucId: nul(q.hangMucId), dongBoqKey: nul(q.dongBoqKey), moTa: nul(q.moTa), khoiLuong: value, donVi: nul(q.donVi) };
   });
+  const may = machinesOf(content).map((m, i) => {
+    if (!m.mayId) throw new Error(`Dòng máy ${i + 1}: chọn máy.`);
+    if (m.phutChay + m.phutCho === 0) throw new Error(`Dòng máy ${i + 1}: chưa có giờ chạy hoặc giờ chờ.`);
+    if (m.phutCho > 0 && !m.lyDoCho.trim()) throw new Error(`Dòng máy ${i + 1}: có giờ chờ thì phải chọn lý do chờ.`);
+    return {
+      mayId: m.mayId, nguoiVanHanhId: nul(m.nguoiVanHanhId), hangMucId: nul(m.hangMucId), dongBoqKey: nul(m.dongBoqKey), congViecTienDoId: nul(m.congViecTienDoId), moTa: nul(m.moTa),
+      dongHoDau: parseQuantityInput(m.dongHoDau, `Đồng hồ đầu ca dòng máy ${i + 1}`), dongHoCuoi: parseQuantityInput(m.dongHoCuoi, `Đồng hồ cuối ca dòng máy ${i + 1}`),
+      phutChay: m.phutChay, phutCho: m.phutCho, lyDoCho: m.phutCho > 0 ? m.lyDoCho.trim() : null,
+    };
+  });
   return {
     ghiChu: nul(content.ghiChu),
+    may,
     congNhan: content.congNhan.map((w) => ({ congNhanId: w.congNhanId, coMat: w.coMat, gioVao: nul(w.gioVao), gioRa: nul(w.gioRa), phutThuong: w.phutThuong, phutLamThem: w.phutLamThem, ghiChu: nul(w.ghiChu) })),
     phanBo,
     khoiLuong,
@@ -199,6 +243,8 @@ export interface SheetDetail {
   congNhan: { congNhanId: string; ma: string | null; hoTen: string | null; nghe: string | null; coMat: Attendance; gioVao: string | null; gioRa: string | null; phutThuong: number; phutLamThem: number; ghiChu: string | null; congThuong: string; congLamThem: string }[];
   phanBo: { congNhanId: string; hoTen: string | null; hangMucId: string | null; dongBoqKey: string | null; congViecTienDoId: string | null; moTa: string | null; phutThuong: number; phutLamThem: number }[];
   khoiLuong: { hangMucId: string | null; dongBoqKey: string | null; congViecTienDoId: string | null; moTa: string | null; khoiLuong: string; donVi: string | null }[];
+  /** M13-4: giờ máy (thẻ cũ có thể không có). */
+  may?: { mayId: string; maMay: string | null; tenMay: string | null; cachDo: string | null; nguoiVanHanhId: string | null; nguoiVanHanh: string | null; hangMucId: string | null; dongBoqKey: string | null; congViecTienDoId: string | null; moTa: string | null; dongHoDau: string | null; dongHoCuoi: string | null; phutChay: number; phutCho: number; lyDoCho: string | null }[];
   loi: string[];
   canhBao: string[];
   gioLamThem: { coNguong: boolean; thongBao: string | null };
@@ -218,6 +264,10 @@ export function contentFromSheet(sheet: SheetDetail): TimesheetContent {
     congNhan: sheet.congNhan.map((w) => ({ congNhanId: w.congNhanId, ma: w.ma, hoTen: w.hoTen, coMat: w.coMat, gioVao: w.gioVao ?? '', gioRa: w.gioRa ?? '', phutThuong: w.phutThuong, phutLamThem: w.phutLamThem, ghiChu: w.ghiChu ?? '' })),
     phanBo: rows,
     khoiLuong: sheet.khoiLuong.map((q) => ({ hangMucId: q.hangMucId ?? '', dongBoqKey: q.dongBoqKey ?? '', moTa: q.moTa ?? '', khoiLuong: quantityToInput(q.khoiLuong), donVi: q.donVi ?? '' })),
+    may: (sheet.may ?? []).map((m) => ({
+      mayId: m.mayId, nguoiVanHanhId: m.nguoiVanHanhId ?? '', hangMucId: m.hangMucId ?? '', dongBoqKey: m.dongBoqKey ?? '', congViecTienDoId: m.congViecTienDoId ?? '', moTa: m.moTa ?? '', dongHoDau: quantityToInput(m.dongHoDau), dongHoCuoi: quantityToInput(m.dongHoCuoi),
+      phutChay: m.phutChay, phutCho: m.phutCho, lyDoCho: m.lyDoCho ?? '',
+    })),
   };
 }
 

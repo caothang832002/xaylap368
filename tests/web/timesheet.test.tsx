@@ -425,3 +425,87 @@ describe('M13-3: bảng công tháng, xuất Excel', () => {
     expect(screen.getByText('chưa có ngưỡng')).toBeInTheDocument();
   });
 });
+
+describe('M13-4b: khối "Máy" trên thẻ chấm công', () => {
+  const MACHINES = [
+    { id: 'm1', ma: 'MAY-01', ten: 'Máy đào giả lập', loaiMay: 'Máy đào', cachDo: 'GIO_MAY', trangThai: 'HONG', dieuKienSuDung: { duDieuKienSuDung: false, nhan: 'Không đủ điều kiện sử dụng', lyDo: ['Kiểm định hết hạn.'] } },
+    { id: 'm2', ma: 'MAY-02', ten: 'Trạm phát điện giả lập', loaiMay: 'Trạm phát điện', cachDo: 'CA', trangThai: 'SAN_SANG', dieuKienSuDung: null },
+    { id: 'm3', ma: 'MAY-03', ten: 'Máy lu đã trả giả lập', loaiMay: 'Máy lu', cachDo: 'GIO_MAY', trangThai: 'DA_TRA', dieuKienSuDung: null },
+  ];
+  const machine = (change: object = {}) => ({ mayId: 'm1', nguoiVanHanhId: 'w1', hangMucId: 'h1', dongBoqKey: '', congViecTienDoId: '', moTa: '', dongHoDau: '1000', dongHoCuoi: '1008,5', phutChay: 480, phutCho: 0, lyDoCho: '', ...change });
+
+  it('dữ liệu gửi máy chủ: đồng hồ dùng dấu chấm, giờ chờ kèm lý do; thiếu máy, thiếu giờ, giờ chờ không lý do thì báo lỗi; nháp cũ không có máy vẫn gửi được', () => {
+    expect(toTimesheetPayload(content({ may: [machine(), machine({ mayId: 'm2', nguoiVanHanhId: '', dongHoDau: '', dongHoCuoi: '', phutChay: 0, phutCho: 240, lyDoCho: ' Chờ vật tư ' })] })).may).toEqual([
+      { mayId: 'm1', nguoiVanHanhId: 'w1', hangMucId: 'h1', dongBoqKey: null, congViecTienDoId: null, moTa: null, dongHoDau: '1000', dongHoCuoi: '1008.5', phutChay: 480, phutCho: 0, lyDoCho: null },
+      { mayId: 'm2', nguoiVanHanhId: null, hangMucId: 'h1', dongBoqKey: null, congViecTienDoId: null, moTa: null, dongHoDau: null, dongHoCuoi: null, phutChay: 0, phutCho: 240, lyDoCho: 'Chờ vật tư' },
+    ]);
+    expect(() => toTimesheetPayload(content({ may: [machine({ mayId: '' })] }))).toThrow('Dòng máy 1: chọn máy.');
+    expect(() => toTimesheetPayload(content({ may: [machine({ phutChay: 0 })] }))).toThrow('Dòng máy 1: chưa có giờ chạy hoặc giờ chờ.');
+    expect(() => toTimesheetPayload(content({ may: [machine({ phutCho: 30 })] }))).toThrow('Dòng máy 1: có giờ chờ thì phải chọn lý do chờ.');
+    expect(() => toTimesheetPayload(content({ may: [machine({ dongHoCuoi: '1.008,5' })] }))).not.toThrow();
+    expect(() => toTimesheetPayload(content({ may: [machine({ dongHoCuoi: 'tám' })] }))).toThrow(/Đồng hồ cuối ca dòng máy 1/);
+    expect(toTimesheetPayload({ ...content(), may: undefined }).may).toEqual([]);
+    const sheet = { ...SHEET, may: [{ mayId: 'm1', maMay: 'MAY-01', tenMay: 'Máy đào giả lập', cachDo: 'GIO_MAY', nguoiVanHanhId: 'w1', nguoiVanHanh: 'Nguyễn Văn Giả', hangMucId: 'h1', dongBoqKey: null, congViecTienDoId: 't9', moTa: null, dongHoDau: '1000.0000', dongHoCuoi: '1008.5000', phutChay: 480, phutCho: 0, lyDoCho: null }] };
+    expect(contentFromSheet(sheet).may).toEqual([machine({ congViecTienDoId: 't9' })]);
+  });
+
+  it('lập thẻ: chọn máy (máy đã trả không có trong danh sách; máy hỏng, hết kiểm định có lời nhắc từ máy chủ), người vận hành, giờ chạy, giờ chờ có lý do theo danh mục; máy chấm theo ca không có ô đồng hồ; lưu gửi kèm giờ máy', async () => {
+    const queue = newQueue();
+    const s = server({
+      '/api/toi': ENGINEER,
+      ...LISTS,
+      '/api/cau-hinh-cham-cong': { phutMotCong: 480, lyDoMayCho: ['Chờ việc', 'Chờ vật tư', 'Thời tiết', 'Hỏng'] },
+      '/api/may': MACHINES,
+      'POST /api/du-an/p1/cham-cong': (init: RequestInit) => ({ body: { id: 's7', trangThai: 'NHAP', daCo: false, khoaDongBo: bodyOf(init).khoaDongBo } }),
+    });
+    render(<TimesheetEditPage projectId="p1" syncKey="khoa-may-01" queue={queue} />);
+    await screen.findByRole('option', { name: 'TO-01 – Tổ sắt giả lập' });
+    fireEvent.change(screen.getByLabelText('Tổ đội'), { target: { value: 'c1' } });
+    await screen.findByRole('group', { name: 'Nguyễn Văn Giả' });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm dòng phân bổ' }));
+    fireEvent.change(within(screen.getByRole('group', { name: 'Phân bổ 1' })).getByLabelText('Hạng mục'), { target: { value: 'h1' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm máy' }));
+    const first = screen.getByRole('group', { name: 'Máy 1' });
+    await within(first).findByRole('option', { name: 'MAY-01 – Máy đào giả lập' });
+    expect(within(first).queryByRole('option', { name: /MAY-03/ })).toBeNull();
+    fireEvent.change(within(first).getByLabelText('Máy'), { target: { value: 'm1' } });
+    expect(within(first).getByText('Máy đang hỏng. Không đủ điều kiện sử dụng (PL-11).')).toBeInTheDocument();
+    fireEvent.change(within(first).getByLabelText('Người vận hành'), { target: { value: 'w1' } });
+    for (let k = 0; k < 4; k += 1) fireEvent.click(within(first).getByRole('button', { name: 'Tăng giờ chạy 0,5 giờ' }));
+    fireEvent.change(within(first).getByLabelText('Đồng hồ đầu ca'), { target: { value: '1000' } });
+    fireEvent.change(within(first).getByLabelText('Đồng hồ cuối ca'), { target: { value: '1002' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm máy' }));
+    const second = screen.getByRole('group', { name: 'Máy 2' });
+    fireEvent.change(within(second).getByLabelText('Máy'), { target: { value: 'm2' } });
+    expect(within(second).queryByLabelText('Đồng hồ đầu ca')).toBeNull(); // máy chấm theo ca
+    expect(within(second).queryByLabelText('Lý do chờ')).toBeNull();
+    fireEvent.click(within(second).getByRole('button', { name: 'Tăng giờ chờ 0,5 giờ' }));
+    // Giờ chờ chưa có lý do: không gửi, báo lỗi theo dòng.
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+    expect(await screen.findByText('Dòng máy 2: có giờ chờ thì phải chọn lý do chờ.')).toBeInTheDocument();
+    fireEvent.change(within(second).getByLabelText('Lý do chờ'), { target: { value: 'Chờ vật tư' } });
+    expect(queue.get('khoa-may-01')?.noiDung.may).toHaveLength(2); // khối máy cũng lưu trong máy theo từng thay đổi
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/cham-cong/s7'));
+    expect(bodyOf(s.calls.find((c) => c.method === 'POST')!).may).toEqual([
+      { mayId: 'm1', nguoiVanHanhId: 'w1', hangMucId: null, dongBoqKey: null, congViecTienDoId: null, moTa: null, dongHoDau: '1000', dongHoCuoi: '1002', phutChay: 120, phutCho: 0, lyDoCho: null },
+      { mayId: 'm2', nguoiVanHanhId: null, hangMucId: null, dongBoqKey: null, congViecTienDoId: null, moTa: null, dongHoDau: null, dongHoCuoi: null, phutChay: 0, phutCho: 30, lyDoCho: 'Chờ vật tư' },
+    ]);
+  });
+
+  it('chi tiết thẻ: bảng giờ máy và cảnh báo máy của máy chủ (PL-11, PL-54 chỉ cảnh báo)', async () => {
+    const sheet = {
+      ...SHEET,
+      may: [{ mayId: 'm1', maMay: 'MAY-01', tenMay: 'Máy đào giả lập', cachDo: 'GIO_MAY', nguoiVanHanhId: 'w1', nguoiVanHanh: 'Nguyễn Văn Giả', hangMucId: 'h1', dongBoqKey: null, congViecTienDoId: null, moTa: 'Đào đất nền', dongHoDau: '1000.0000', dongHoCuoi: '1008.5000', phutChay: 480, phutCho: 60, lyDoCho: 'Thời tiết' }],
+      canhBao: ['Nguyễn Văn Giả vận hành máy MAY-01: không có chứng chỉ vận hành loại máy "Máy đào" (PL-54, chỉ cảnh báo).'],
+    };
+    mockServer({ '/api/toi': CHIEF, '/api/cham-cong/s1': sheet });
+    render(<TimesheetDetailPage id="s1" />);
+    const table = await screen.findByRole('table', { name: 'Giờ máy của thẻ' });
+    expect(within(table).getByText('MAY-01 – Máy đào giả lập').closest('tr')).toHaveTextContent('MAY-01 – Máy đào giả lậpNguyễn Văn GiảĐào đất nền81 (Thời tiết)1000 – 1008,5');
+    expect(screen.getByText(/không có chứng chỉ vận hành loại máy "Máy đào" \(PL-54, chỉ cảnh báo\)/)).toBeInTheDocument();
+  });
+});

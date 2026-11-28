@@ -748,7 +748,9 @@ const ccDetail = {
   dinhChinhChoId: null, lyDoDinhChinh: null, conHieuLuc: true, dinhChinhBoi: [], ghiChu: 'Chiều mưa nhỏ, nghỉ 30 phút (giả lập)', khoaDongBo: 'khoa-gia-lap', phutMotCong: 480,
   congNhan: ccWorkers.map((w, i) => ({ congNhanId: w.id, ma: w.ma, hoTen: w.hoTen, nghe: 'Thợ sắt', coMat: 'CO_MAT', gioVao: null, gioRa: null, phutThuong: 480, phutLamThem: i === 0 ? 120 : 0, ghiChu: null, congThuong: '1.0000', congLamThem: i === 0 ? '0.2500' : '0.0000' })),
   phanBo: ccWorkers.map((w, i) => ({ congNhanId: w.id, hoTen: w.hoTen, hangMucId: 'w1', dongBoqKey: null, congViecTienDoId: null, moTa: 'Gia công, lắp dựng cốt thép thân trụ T1', phutThuong: 480, phutLamThem: i === 0 ? 120 : 0 })),
-  khoiLuong: [], loi: [], canhBao: ['Hạng mục T1 – Trụ T1 đang có lệnh dừng thi công (PL-08). Kiểm tra lại trước khi duyệt.'], gioLamThem: { coNguong: false, thongBao: 'Chưa có ngưỡng giờ làm thêm — chờ pháp chế nhập (PL-52, CHUA-DOI-CHIEU).' }, kiemTraPhapLy: [],
+  khoiLuong: [],
+  may: [{ mayId: 'may1', maMay: 'MD-01', tenMay: 'Máy đào bánh xích giả lập', cachDo: 'GIO_MAY', nguoiVanHanhId: 'cn3', nguoiVanHanh: 'Lê Văn Giả Lập', hangMucId: 'w1', dongBoqKey: null, congViecTienDoId: null, moTa: 'Đào hố móng trụ T1', dongHoDau: '2140.0000', dongHoCuoi: '2147.5000', phutChay: 450, phutCho: 30, lyDoCho: 'Chờ vật tư' }],
+  loi: [], canhBao: ['Hạng mục T1 – Trụ T1 đang có lệnh dừng thi công (PL-08). Kiểm tra lại trước khi duyệt.', 'Lê Văn Giả Lập vận hành máy MD-01: không có chứng chỉ vận hành loại máy "Máy đào" (PL-54, chỉ cảnh báo).'], gioLamThem: { coNguong: false, thongBao: 'Chưa có ngưỡng giờ làm thêm — chờ pháp chế nhập (PL-52, CHUA-DOI-CHIEU).' }, kiemTraPhapLy: [],
 };
 const ccDays = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
 const ccWorkDays = (skip) => Object.fromEntries(ccDays.filter((d, i) => i < 27 && new Date(`${d}T00:00:00Z`).getUTCDay() !== 0 && !skip.includes(i)).map((d) => [d, '1.0000']));
@@ -770,7 +772,12 @@ const ccMonth = {
 const ccRoutes = {
   '/api/to-doi': ccCrews,
   '/api/cong-nhan': ccWorkers,
-  '/api/cau-hinh-cham-cong': { phutMotCong: 480 },
+  '/api/cau-hinh-cham-cong': { phutMotCong: 480, lyDoMayCho: ['Chờ việc', 'Chờ vật tư', 'Thời tiết', 'Hỏng'] },
+  // M13-4b: danh mục máy để chọn trên thẻ chấm công.
+  '/api/may': [
+    { id: 'may1', ma: 'MD-01', ten: 'Máy đào bánh xích giả lập', loaiMay: 'Máy đào', cachDo: 'GIO_MAY', trangThai: 'DANG_LAM', dieuKienSuDung: { duDieuKienSuDung: true, nhan: 'Còn hạn kiểm định', lyDo: [] } },
+    { id: 'may2', ma: 'PD-01', ten: 'Trạm phát điện giả lập', loaiMay: 'Trạm phát điện', cachDo: 'CA', trangThai: 'SAN_SANG', dieuKienSuDung: null },
+  ],
   '/api/du-an/p1/cham-cong': ccList,
   '/api/cham-cong/cc1': ccDetail,
   '/api/du-an/p1/cham-cong/bang-cong': ccMonth,
@@ -1014,6 +1021,13 @@ const ccCreate = async (page) => {
   await page.getByRole('group', { name: 'Trần Thị Giả' }).getByRole('button', { name: 'Có mặt' }).click();
   await page.getByRole('group', { name: 'Nguyễn Văn Giả' }).getByRole('button', { name: 'Tăng giờ làm thêm 0,5 giờ' }).click();
   await page.getByRole('button', { name: 'Thêm dòng phân bổ' }).click();
+  // M13-4b: một dòng máy có giờ chạy, giờ chờ và lý do.
+  await page.getByRole('button', { name: 'Thêm máy' }).click();
+  const may = page.getByRole('group', { name: 'Máy 1' });
+  await may.getByLabel('Máy', { exact: true }).selectOption('may1');
+  await may.getByRole('button', { name: 'Tăng giờ chạy 0,5 giờ' }).click();
+  await may.getByRole('button', { name: 'Tăng giờ chờ 0,5 giờ' }).click();
+  await may.getByLabel('Lý do chờ').selectOption('Chờ vật tư');
 };
 const ccMonthTab = (tab) => async (page) => {
   await loggedIn(`du-an/p1/cham-cong/${tab}`)(page);
@@ -1426,6 +1440,11 @@ const tdoManage = async (page) => {
     await shoot(browser, 'bang-cong-thang-may-tinh', desktop, ccMonthTab('bang-cong')),
     await shoot(browser, 'bang-cong-thang-dien-thoai', phone, ccMonthTab('bang-cong')),
     await shoot(browser, 'bang-cong-theo-cong-viec-may-tinh', desktop, ccMonthTab('theo-cong-viec')),
+    // M13-4b: khối Máy trên thẻ chấm công (cuộn tới khối Máy).
+    await shoot(browser, 'cham-cong-khoi-may-dien-thoai', phone, async (page) => {
+      await ccCreate(page);
+      await page.getByRole('group', { name: 'Máy 1' }).scrollIntoViewIfNeeded();
+    }),
   ];
   await browser.close();
   if (results.some((o) => o > 0)) {
