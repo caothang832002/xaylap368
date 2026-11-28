@@ -1,4 +1,4 @@
-// M15-1 (docs/51 mục M15.3–M15.5; kiểm thử bắt buộc M15 số 1, 3; FIN-01, INT-01): bảng ánh xạ sang mã bên kế toán, hộp thư đi chứng từ
+// M15-1, M15-1b (docs/51 mục M15.3–M15.5; kiểm thử bắt buộc M15 số 1, 3; FIN-01, INT-01): bảng ánh xạ sang mã bên kế toán, hộp thư đi chứng từ
 // với khóa nghiệp vụ duy nhất, hàng đợi lỗi thiếu ánh xạ, "kiểm lại", nối các phân hệ nguồn trong cùng giao dịch (hóa đơn bán ra, thu chi,
 // hóa đơn nhà cung cấp đã duyệt trả, kỳ thầu phụ đã chốt), chứng từ cần hủy khi gốc đổi sau khi đã xuất. Dữ liệu đều là giả lập.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -75,8 +75,8 @@ describe.skipIf(!hasDatabase)('M15-1: hộp thư đi chứng từ kế toán qua
 
   beforeAll(async () => {
     t = await createTestApp();
-    // Ánh xạ loại chứng từ là dữ liệu toàn công ty: xóa phần còn lại của lần chạy trước để bài kiểm thử bắt đầu từ "chưa có mã".
-    await t.prisma.accountingMapping.deleteMany({ where: { kind: 'LOAI_CHUNG_TU' } });
+    // Ánh xạ loại chứng từ, khoản mục (theo mã) là dữ liệu toàn công ty: xóa phần còn lại của lần chạy trước để bài kiểm thử bắt đầu từ "chưa có mã".
+    await t.prisma.accountingMapping.deleteMany({ where: { kind: { in: ['LOAI_CHUNG_TU', 'KHOAN_MUC'] } } });
     await t.prisma.appSetting.deleteMany({ where: { key: 'keToanTaiKhoan' } });
     projectId = await createProject(t.prisma, 'Dự án giả lập (kết nối kế toán)');
     otherProjectId = await createProject(t.prisma, 'Dự án khác giả lập (kết nối kế toán)');
@@ -228,7 +228,7 @@ describe.skipIf(!hasDatabase)('M15-1: hộp thư đi chứng từ kế toán qua
     expect(await outboxOf(periodId)).toHaveLength(2);
   });
 
-  it('bài 1: hóa đơn nhà cung cấp vào hộp thư đi khi duyệt trả (kèm mã vật tư), chưa duyệt trả thì chưa', async () => {
+  it('bài 1: hóa đơn nhà cung cấp vào hộp thư đi khi duyệt trả (kèm mã vật tư), chưa duyệt trả thì chưa; M15-1b: phiếu nhập, xuất kho đã ghi sổ, chi trả nhà cung cấp', async () => {
     const supplier = await createPartner(t.prisma, 'Nhà cung cấp giả lập (M15-1)', ['NHA_CUNG_CAP']);
     const cement = (await post(supply, '/vat-tu', { ma: uniq('XM'), ten: 'Xi măng giả lập (M15-1)', donVi: 'tấn' })).id as string;
     const warehouseId = (await post(supply, '/kho', { ma: uniq('KCT'), ten: 'Kho công trình giả lập (M15-1)', loai: 'CONG_TRINH', projectId })).id as string;
@@ -251,5 +251,59 @@ describe.skipIf(!hasDatabase)('M15-1: hộp thư đi chứng từ kế toán qua
     // Quản trị (mọi quyền) xem được; danh sách lỗi nhóm có loại "Hóa đơn mua vào".
     const errors = await get(admin, '/ke-toan/hop-thu-di/loi');
     expect(errors.nhom.some((g: { chungTu: { loai: string }[] }) => g.chungTu.some((c) => c.loai === 'HOA_DON_VAO'))).toBe(true);
+
+    // M15-1b: phiếu nhập kho công trình đã ghi sổ → NHAP_KHO (kho, vật tư, nhà cung cấp theo đơn mua); phiếu xuất → XUAT_KHO.
+    const [receiptRow] = await outboxOf(receipt.id);
+    expect(receiptRow).toMatchObject({ sourceType: 'NHAP_KHO', revision: 1, voucherNo: receipt.soPhieu });
+    expect(receiptRow!.content).toMatchObject({ loaiPhieu: 'PHIEU_NHAP', kho: { id: warehouseId }, doiTuong: { id: supplier.id }, tongGiaTri: '15000000', dong: [{ vatTuId: cement, soLuong: '10', giaTri: '15000000' }] });
+    expect(receiptRow!.errors).toEqual(expect.arrayContaining([expect.stringMatching(/^Kho ".*Kho công trình giả lập \(M15-1\)" chưa có mã kho bên kế toán\.$/)]));
+    const wbs = (await t.prisma.wbsNode.create({ data: { projectId, code: uniq('M'), name: 'Mố giả lập (M15-1b)', kind: 'MO' } })).id;
+    const issue = await post(keeper, `/kho/${warehouseId}/phieu`, { loai: 'PHIEU_XUAT', ngay: '2026-10-06', doiTuongXuat: 'HANG_MUC', hangMucId: wbs, dong: [{ vatTuId: cement, soLuong: '4' }] });
+    expect(await outboxOf(issue.id)).toEqual([]); // phiếu nháp: chưa xuất
+    await post(keeper, `/phieu-kho/${issue.id}/ghi-so`);
+    const [issueRow] = await outboxOf(issue.id);
+    expect(issueRow).toMatchObject({ sourceType: 'XUAT_KHO', businessKey: `XUAT_KHO:${issue.id}:1` });
+    expect(issueRow!.content).toMatchObject({ loaiPhieu: 'PHIEU_XUAT', doiTuongXuat: 'HANG_MUC', hangMuc: { ten: 'Mố giả lập (M15-1b)' }, tongGiaTri: '6000000', doiTuong: null });
+    await map('KHO', warehouseId, 'KHO-CT01');
+    await map('VAT_TU', cement, 'VT-XM01');
+    await map('DOI_TUONG', supplier.id, 'NCC001');
+    await map('LOAI_CHUNG_TU', 'XUAT_KHO', 'PX');
+    await post(chiefAccountant, '/ke-toan/hop-thu-di/kiem-lai', { ids: [issueRow!.id, receiptRow!.id] });
+    expect((await outboxOf(issue.id))[0]!.status).toBe('CHO_XUAT');
+    expect((await outboxOf(receipt.id))[0]!.errors).toEqual(['Loại chứng từ "Phiếu nhập kho" chưa có mã loại chứng từ bên kế toán.']);
+
+    // M15-1b: chi trả nhà cung cấp → CHI_NCC kèm phân bổ vào hóa đơn; đổi phân bổ khi đã xuất thì bản cũ CAN_HUY, bản mới số lần + 1; hủy lần chi.
+    const payment = await post(accountant, `/du-an/${projectId}/chi-nha-cung-cap`, { nhaCungCapId: supplier.id, donMuaId: po.id, ngay: '2026-10-20', soTien: '10000000', chungTu: 'UNC giả lập M15-1b' });
+    let payRows = await outboxOf(payment.id);
+    expect(payRows.map((x) => [x.sourceType, x.revision])).toEqual([['CHI_NCC', 1]]);
+    expect(payRows[0]!.content).toMatchObject({ soTien: '10000000', hoaDon: [], traTruoc: '10000000', doiTuong: { id: supplier.id } });
+    await t.prisma.accountingOutbox.update({ where: { id: payRows[0]!.id }, data: { status: 'DA_XUAT', exportCount: 1 } });
+    await put(accountant, `/chi-nha-cung-cap/${payment.id}/phan-bo`, { phanBo: [{ hoaDonId: invoice.id, soTien: '10000000' }] });
+    payRows = await outboxOf(payment.id);
+    expect(payRows.map((x) => [x.revision, x.status])).toEqual([[1, 'CAN_HUY'], [2, 'LOI']]);
+    expect(payRows[1]!.content).toMatchObject({ hoaDon: [{ hoaDonId: invoice.id, soTien: '10000000' }], traTruoc: '0' });
+    await post(accountant, `/chi-nha-cung-cap/${payment.id}/huy`, { lyDo: 'Nhập nhầm (giả lập)' });
+    expect((await outboxOf(payment.id)).map((x) => [x.revision, x.status])).toEqual([[1, 'CAN_HUY'], [2, 'DA_HUY']]);
+  });
+
+  it('M15-1b: chi phí ghi tay của sổ chi phí M12 → CHI_PHI_GHI_TAY kèm mã khoản mục; bút toán đảo là chứng từ riêng số âm', async () => {
+    const codes = (await get(accountant, '/khoan-muc-chi-phi')) as { id: string; ma: string }[];
+    const other = codes.find((c) => c.ma === 'CPC') ?? codes[0]!;
+    const entry = await post(accountant, `/du-an/${projectId}/chi-phi/so`, { ngay: '2026-11-20', khoanMucId: other.id, soTien: '2500000', chungTu: 'PC giả lập 05', moTa: 'Chi phí chung ghi tay (giả lập)' });
+    const [row] = await outboxOf(entry.id);
+    expect(row).toMatchObject({ sourceType: 'CHI_PHI_GHI_TAY', voucherNo: 'PC giả lập 05', status: 'LOI' });
+    expect(row!.content).toMatchObject({ soTien: '2500000', khoanMuc: { ma: other.ma }, dienGiai: 'Chi phí chung ghi tay (giả lập)', daoButToanId: null });
+    expect(row!.errors).toEqual(expect.arrayContaining([expect.stringMatching(new RegExp(`^Khoản mục "${other.ma} – .*" chưa có mã khoản mục bên kế toán\\.$`))]));
+    await map('KHOAN_MUC', other.ma, 'KM-627');
+    await map('LOAI_CHUNG_TU', 'CHI_PHI_GHI_TAY', 'CPGT');
+    await post(chiefAccountant, '/ke-toan/hop-thu-di/kiem-lai', { ids: [row!.id] });
+    const fixed = await t.prisma.accountingOutbox.findUniqueOrThrow({ where: { id: row!.id } });
+    expect(fixed.status).toBe('CHO_XUAT');
+    expect((fixed.mapped as { ma: Record<string, { ma: string }> }).ma[`KHOAN_MUC:${other.ma}`]!.ma).toBe('KM-627');
+    const reversal = await post(accountant, `/but-toan-chi-phi/${entry.id}/dao`, { lyDo: 'Ghi nhầm khoản mục (giả lập)' });
+    const [revRow] = await outboxOf(reversal.id);
+    expect(revRow).toMatchObject({ sourceType: 'CHI_PHI_GHI_TAY', revision: 1, status: 'CHO_XUAT' });
+    expect(revRow!.content).toMatchObject({ soTien: '-2500000', daoButToanId: entry.id });
+    expect((await outboxOf(entry.id)).map((x) => x.status)).toEqual(['CHO_XUAT']); // bút toán gốc giữ nguyên (sổ chỉ thêm)
   });
 });
