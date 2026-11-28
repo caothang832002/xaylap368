@@ -21,7 +21,10 @@ describe('GL-5c3: chọn dự án, kế hoạch bút toán chi phí chung', () =
     const units = companyUnits(full).filter((u) => u.startsWith('chi-phi:'));
     expect(units).toEqual(full.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `chi-phi:${p.ma}`));
     expect(units).toHaveLength(11);
-    expect(companyUnits(full).slice(-units.length)).toEqual(units);
+    const all = companyUnits(full);
+    const at = all.indexOf(units[0]);
+    expect(all.slice(at, at + units.length)).toEqual(units);
+    expect(at).toBeGreaterThan(Math.max(...all.map((u, i) => (u.startsWith('tien-thau-phu:') ? i : -1))));
 
     // 1.000.000 × 30% × 90% = 270.000 → 40% / 35% / phần dư; ngày đầu, giữa, cuối.
     const plan = otherCostPlan([{ hangMucId: 'a', soTien: 1_000_000n }, { hangMucId: 'b', soTien: 0n }, { hangMucId: null, soTien: 333n }], 30, false, '2026-10-01', '2026-10-31');
