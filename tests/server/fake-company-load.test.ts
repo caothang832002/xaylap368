@@ -46,8 +46,11 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units.slice(105, 105 + ncc.length)).toEqual(ncc);
     // GL-5c2: kỳ thanh toán giao thầu của dự án có phần tiền nhận thầu và có hợp đồng giao thầu, nối sau.
     const subs = moneyProjects(data).filter((p: Json) => (p.hopDongGiaoThau ?? []).length > 0).map((p: Json) => `tien-thau-phu:${p.ma}`);
-    expect(units.slice(105 + ncc.length)).toEqual(subs);
-    expect(units).toHaveLength(105 + ncc.length + subs.length);
+    expect(units.slice(105 + ncc.length, 105 + ncc.length + subs.length)).toEqual(subs);
+    // GL-5c3: chi phí chung công trường của mọi dự án đang thi công, nối sau.
+    const other = data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `chi-phi:${p.ma}`);
+    expect(units.slice(105 + ncc.length + subs.length)).toEqual(other);
+    expect(units).toHaveLength(105 + ncc.length + subs.length + other.length);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -234,8 +237,8 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
 
       const budget = await db.costBudget.findFirstOrThrow({ where: { projectId: project.id }, include: { lines: true } });
       expect(budget.status).toBe('DA_DUYET');
-      // Chỉ bút toán ghi tay (chấm công, ca máy của GL-4c tự ghi sổ khi duyệt thẻ).
-      const entries = await db.costEntry.findMany({ where: { projectId: project.id, source: 'NHAP_TAY' } });
+      // Chỉ bút toán ghi tay (chấm công, ca máy của GL-4c tự ghi sổ khi duyệt thẻ); bỏ chi phí chung công trường của GL-5c3.
+      const entries = await db.costEntry.findMany({ where: { projectId: project.id, source: 'NHAP_TAY', NOT: { reference: { startsWith: 'GLC-CPK-' } } } });
       if (p.kichBan.vuotChiPhiKhoanMuc) {
         expect(entries).toHaveLength(1);
         const line = budget.lines.find((l) => l.costCodeId === entries[0].costCodeId && l.wbsNodeId === entries[0].wbsNodeId)!;
@@ -484,7 +487,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     expect(last.xong).toBe(true);
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);

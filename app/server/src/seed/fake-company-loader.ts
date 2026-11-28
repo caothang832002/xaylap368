@@ -15,7 +15,7 @@
 // mới cùng cơ chế. Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu nào. Chỉ dữ liệu GIẢ trong data/gia-lap/.
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
-import { loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
+import { loadOtherCosts, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -104,6 +104,8 @@ export function companyUnits(data: Json): string[] {
     ...supplierProjects(data).map((p: Json) => `tien-ncc:${p.ma}`),
     // GL-5c2: kỳ thanh toán hợp đồng giao thầu của dự án đang thi công có nhật ký (sau phần tiền nhận thầu của dự án đó).
     ...moneyProjects(data).filter((p: Json) => (p.hopDongGiaoThau ?? []).length > 0).map((p: Json) => `tien-thau-phu:${p.ma}`),
+    // GL-5c3: chi phí chung công trường (ghi tay của kế toán) theo dự toán nội bộ của dự án đang thi công (sau phần tiến độ – dự toán).
+    ...data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `chi-phi:${p.ma}`),
   ];
 }
 
@@ -209,7 +211,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -286,6 +288,7 @@ class CompanyContext {
     else if (unit.startsWith('tien:')) return this.money(unit.slice('tien:'.length));
     else if (unit.startsWith('tien-ncc:')) return this.supplierMoney(unit.slice('tien-ncc:'.length));
     else if (unit.startsWith('tien-thau-phu:')) return this.subcontractMoney(unit.slice('tien-thau-phu:'.length));
+    else if (unit.startsWith('chi-phi:')) return this.otherCosts(unit.slice('chi-phi:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -980,6 +983,30 @@ class CompanyContext {
       if (!sub) throw new Error(`Hợp đồng giao thầu giả lập ${s.so} của ${code} chưa có trong cơ sở dữ liệu.`);
       await loadSubcontractMoney(this.api, actors, { code, projectId: project.id, today: isoDay(this.opts.today), suffix: this.sfx, tag: `TP${k + 1}`, periods: 2 }, sub.id, main.id, s.ngayKy);
     }
+    return 'XONG';
+  }
+
+  /**
+   * GL-5c3 (docs/59 mục 3, 4; docs/48 mục 4.5): chi phí chung công trường (lán trại, điện nước, bảo vệ – vệ sinh – an toàn) vào sổ chi
+   * phí của dự án đang thi công — kế toán ghi tay theo dòng khoản mục CPC của dự toán nội bộ đã duyệt (fake-company-money.ts,
+   * `otherCostPlan`): dưới dự toán theo tỷ lệ thực tế của kịch bản. Kịch bản `vuotChiPhiKhoanMuc: CHUNG` thì vượt ở khoản mục này;
+   * các khoản mục khác (NA-03 vượt vật liệu) đã ghi ở phần tiến độ – dự toán (GL-4b), phần này không đụng tới.
+   * Dấu hiệu đã làm: dự án đã có bút toán chứng từ `GLC-CPK-<mã>` thì coi là dở dang, không ghi lại.
+   */
+  private async otherCosts(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const accountant = await this.token(this.username(this.actor('KE_TOAN', code)));
+    const editor = await this.token(this.username(this.actor('PHONG_HOP_DONG', code)));
+    const siteManager = await this.token(this.username(this.actor('CHI_HUY_TRUONG', code)));
+    const prefix = `GLC-CPK-${p.ma}${this.sfx}`;
+    const ledger = await this.call(accountant, 'GET', `/du-an/${project.id}/chi-phi/so?nguon=NHAP_TAY`);
+    if ((ledger.dong as { chungTu: string | null }[]).some((r) => (r.chungTu ?? '').startsWith(`${prefix}-`))) return 'DANG_DO';
+    await loadOtherCosts(this.api, { accountant, editor, siteManager }, {
+      projectId: project.id, today: isoDay(this.opts.today), actualPct: p.kichBan?.tienDoThucTePhanTram ?? 0,
+      overFirst: p.kichBan?.vuotChiPhiKhoanMuc ? COST_CODE_OF[p.kichBan.vuotChiPhiKhoanMuc] === 'CPC' : false, prefix,
+    });
     return 'XONG';
   }
 
