@@ -3,13 +3,18 @@
 // - Baseline 0 là kế hoạch gốc; từ baseline 1 phải ghi lý do, chọn được một thay đổi GIA_HAN của M11 đã được chấp thuận làm căn cứ.
 // - Baseline đã duyệt không sửa, không xóa. Dòng baseline giữ `taskKey` nên vẫn nối đúng công việc sau các lần nhập lại (M12-2).
 // - So kế hoạch – thực tế theo baseline được chọn: việc M12-3.
+// - M14-2d (docs/51 mục M14.4): duyệt đi qua bộ luồng duyệt chung (loại BASELINE_TIEN_DO). Baseline không có bước "trình" riêng: người chụp
+//   là người trình, phiên duyệt dựng ở lần duyệt đầu tiên. Baseline chỉ sang "đã duyệt" khi xong mọi cấp; xóa nháp thì hủy phiên đang dở.
+//   Bảng mặc định: mọi vai trò đang có TIEN_DO_DUYET (giữ đúng "ai duyệt được"). `thayCho`: duyệt thay người ủy quyền.
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { EXTENSION_EFFECTIVE_STATUSES } from '../changes/changes-calc.js';
 import { writeAudit } from '../common/audit.js';
-import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { requirePermission } from '../common/guards.js';
+import type { DocInfo } from '../approvals/approval-doc-types.js';
+import { cancelDocumentApproval, decideDocumentApproval } from '../approvals/module-link.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { userNames } from '../fieldwork/fieldwork-queries.js';
@@ -81,15 +86,23 @@ export class ScheduleBaselinesController {
   }
 
   @Post('baseline-tien-do/:id/duyet')
-  async approve(@CurrentUser() me: UserContext, @Param('id') id: string) {
+  async approve(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const before = await this.baselineOr404(scoped, id);
     requirePermission(me, 'TIEN_DO_DUYET', before.projectId);
     if (before.status === 'DA_DUYET') throw new ConflictException('Baseline này đã được duyệt.');
-    requireDifferentApprover(before.capturedById, me.userId);
+    const { thayCho } = parseInput(DecideInput, body ?? {});
     await scoped.$transaction(async (tx) => {
-      await tx.scheduleBaseline.update({ where: { id }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() } });
-      await writeAudit(tx, { entityType: 'ScheduleBaseline', entityId: id, action: 'DUYET', projectId: before.projectId, userId: me.userId, before: { trangThai: before.status }, after: { trangThai: 'DA_DUYET' } });
+      // M14-2d: quyết định của cấp đang chờ ở bộ luồng duyệt chung (người chụp không tự duyệt — IAM-02).
+      const info = baselineDocInfo(before);
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'BASELINE_TIEN_DO', id, { decision: 'DUYET', onBehalfOfId: thayCho ?? null, legacy: { info, submittedById: before.capturedById, submittedAt: before.createdAt } });
+      if (result.status !== 'DA_DUYET') {
+        await writeAudit(tx, { entityType: 'ScheduleBaseline', entityId: id, action: 'DUYET_CAP', projectId: before.projectId, userId: me.userId, after: { phienDuyet: result.requestId, capDangCho: result.currentLevel } });
+        return;
+      }
+      const changed = await tx.scheduleBaseline.updateMany({ where: { id, status: before.status }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() } });
+      if (changed.count !== 1) throw new ConflictException('Baseline vừa được người khác xử lý. Hãy tải lại.');
+      await writeAudit(tx, { entityType: 'ScheduleBaseline', entityId: id, action: 'DUYET', projectId: before.projectId, userId: me.userId, before: { trangThai: before.status }, after: { trangThai: 'DA_DUYET', phienDuyet: result.requestId } });
     });
     return this.detailView(scoped, id);
   }
@@ -101,6 +114,7 @@ export class ScheduleBaselinesController {
     requirePermission(me, 'TIEN_DO_SUA', before.projectId);
     if (before.status === 'DA_DUYET') throw new ConflictException(APPROVED_LOCKED);
     await scoped.$transaction(async (tx) => {
+      await cancelDocumentApproval(tx, me, 'BASELINE_TIEN_DO', id, 'Xóa baseline nháp'); // M14-2d: hủy phiên duyệt đang dở (nếu có)
       await tx.scheduleBaseline.delete({ where: { id } });
       await writeAudit(tx, { entityType: 'ScheduleBaseline', entityId: id, action: 'XOA', projectId: before.projectId, userId: me.userId, before });
     });
@@ -138,4 +152,12 @@ export class ScheduleBaselinesController {
         .sort((a, b) => a.batDau.getTime() - b.batDau.getTime() || a.taskKey.localeCompare(b.taskKey)),
     };
   }
+}
+
+/** M14-2d: `thayCho` = duyệt thay người ủy quyền này (bỏ trống: bộ luồng duyệt chung tự chọn, ưu tiên quyền của chính mình). */
+const DecideInput = z.object({ thayCho: zUuid.nullable().optional() });
+
+/** M14-2d: thông tin baseline đưa cho bộ luồng duyệt chung (người lập = người chụp; không có số tiền). */
+function baselineDocInfo(b: { projectId: string; capturedById: string | null; name: string }): DocInfo {
+  return { projectId: b.projectId, contractId: null, amount: null, days: null, creatorId: b.capturedById, title: `Baseline ${b.name}` };
 }

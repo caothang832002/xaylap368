@@ -1,7 +1,10 @@
 // M12-5 (docs/48 mục 3.2, 4.7, 4.8, 5): dự toán chi phí nội bộ của dự án — có phiên bản và duyệt.
 // - Quản trị nội bộ; không có quy tắc pháp lý nào ở đây (khoản mục không phải cấu trúc dự toán của nhà nước — PL-51 mới là đề xuất).
 // - Lập, sửa, nhập Excel, khởi tạo từ BOQ, trình duyệt, hủy: CHI_PHI_DU_TOAN_SUA. Duyệt, trả lại: CHI_PHI_DU_TOAN_DUYET;
-//   người lập không tự duyệt (IAM-02). Hạn mức duyệt theo DS-4 (M14) chưa có: tạm thời giám đốc dự án, ban giám đốc duyệt.
+//   người lập không tự duyệt (IAM-02).
+// - M14-2d (docs/51 mục M14.4): duyệt đi qua bộ luồng duyệt chung (loại DU_TOAN_NOI_BO): trình mở phiên duyệt trong cùng giao dịch, duyệt /
+//   trả lại là quyết định của cấp đang chờ (người lập, người trình không tự duyệt; duyệt thay theo ủy quyền), phiên bản chỉ sang "đã duyệt"
+//   khi xong mọi cấp; hủy thì hủy phiên đang dở. Bảng mặc định: mọi vai trò đang có CHI_PHI_DU_TOAN_DUYET (giám đốc dự án, ban giám đốc…).
 // - Phiên bản đã duyệt không sửa, không hủy; điều chỉnh = phiên bản mới có lý do (chọn được thay đổi hợp đồng M11 làm căn cứ).
 // - Che số tiền (mục 4.8): ai xem được dự án thì thấy danh sách phiên bản, nhưng số tiền chỉ trả cho người được xem
 //   (costVisibility) — người khác nhận `null`.
@@ -13,7 +16,9 @@ import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeTableXlsx } from '../boq/excel.js';
 import { writeAudit } from '../common/audit.js';
-import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { requirePermission } from '../common/guards.js';
+import type { DocInfo } from '../approvals/approval-doc-types.js';
+import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { effectiveVersionAt, today } from '../contracts/versioning.js';
@@ -50,8 +55,12 @@ const LineInput = z.object({
 const LinesInput = z.object({ dong: z.array(LineInput).max(MAX_COST_ROWS) });
 const FromBoqInput = z.object({ hopDongId: zUuid, tyLePhanVan: z.number().int().min(1).max(10_000), khoanMucId: zUuid, cheDo: z.enum(['THAY', 'THEM']).optional() });
 const ReasonInput = z.object({ lyDo: zReason });
+/** M14-2d: `thayCho` = duyệt thay người ủy quyền này (bỏ trống: bộ luồng duyệt chung tự chọn, ưu tiên quyền của chính mình). */
+const DecideInput = z.object({ thayCho: zUuid.nullable().optional() });
+const ReturnInput = ReasonInput.extend({ thayCho: zUuid.nullable().optional() });
 
 type Budget = Awaited<ReturnType<typeof costBudgetOr404>>;
+type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 type LineWrite = { wbsNodeId: string | null; costCodeId: string; amount: bigint; note: string | null; boqLineKey: string | null; quantity: bigint | null; internalUnitPrice: bigint | null };
 
 const OPEN_STATUSES = ['NHAP', 'CHO_DUYET'] as const;
@@ -247,20 +256,38 @@ export class CostBudgetsController {
     requirePermission(me, 'CHI_PHI_DU_TOAN_SUA', before.projectId);
     assertDraft(before);
     if (!(await scoped.costBudgetLine.count({ where: { budgetId: id } }))) throw new ConflictException('Phiên bản dự toán chưa có dòng nào nên chưa trình duyệt được.');
-    return this.transition(me, scoped, before, 'TRINH_DUYET', { status: 'CHO_DUYET', submittedById: me.userId, submittedAt: new Date(), returnReason: null });
+    // M14-2d: mở phiên duyệt ở bộ luồng duyệt chung trong cùng giao dịch.
+    return this.transition(me, scoped, before, 'TRINH_DUYET', { status: 'CHO_DUYET', submittedById: me.userId, submittedAt: new Date(), returnReason: null }, async (tx) => {
+      await startDocumentApproval(tx, this.prisma, me, 'DU_TOAN_NOI_BO', before.id, budgetDocInfo(before));
+    });
   }
 
-  /** Duyệt: người lập không tự duyệt (IAM-02). Ngày hiệu lực không được trước ngày hiệu lực của phiên bản đã duyệt gần nhất. */
+  /**
+   * Duyệt: quyết định của cấp đang chờ ở bộ luồng duyệt chung (người lập, người trình không tự duyệt — IAM-02; `thayCho`: duyệt thay người ủy
+   * quyền). Ngày hiệu lực không được trước ngày hiệu lực của phiên bản đã duyệt gần nhất. Còn cấp sau thì phiên bản vẫn chờ duyệt.
+   */
   @Post('du-toan-chi-phi/:id/duyet')
-  async approve(@CurrentUser() me: UserContext, @Param('id') id: string) {
+  async approve(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const before = await costBudgetOr404(scoped, id);
     requirePermission(me, 'CHI_PHI_DU_TOAN_DUYET', before.projectId);
     if (before.status !== 'CHO_DUYET') throw new ConflictException(before.status === 'DA_DUYET' ? 'Phiên bản dự toán này đã được duyệt.' : 'Phiên bản dự toán chưa được trình duyệt.');
-    requireDifferentApprover(before.createdById, me.userId);
+    const { thayCho } = parseInput(DecideInput, body ?? {});
     const latest = (await scoped.costBudget.findMany({ where: { projectId: before.projectId, status: 'DA_DUYET' }, orderBy: { version: 'asc' } })).at(-1);
-    if (latest && before.effectiveDate < latest.effectiveDate) throw new ConflictException(`Ngày hiệu lực không được trước ngày hiệu lực của phiên bản ${latest.version} đã duyệt (${latest.effectiveDate.toISOString().slice(0, 10)}). Hãy trả lại để người lập sửa ngày.`);
-    return this.transition(me, scoped, before, 'DUYET', { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() });
+    const after = await scoped.$transaction(async (tx) => {
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DU_TOAN_NOI_BO', before.id, { decision: 'DUYET', onBehalfOfId: thayCho ?? null, legacy: budgetLegacy(before) });
+      // Kiểm ngày sau khi bộ chung đã kiểm người duyệt (giữ thứ tự lỗi cũ: người lập tự duyệt → 403 trước); lỗi thì cả giao dịch hoàn lại.
+      if (latest && before.effectiveDate < latest.effectiveDate) throw new ConflictException(`Ngày hiệu lực không được trước ngày hiệu lực của phiên bản ${latest.version} đã duyệt (${latest.effectiveDate.toISOString().slice(0, 10)}). Hãy trả lại để người lập sửa ngày.`);
+      if (result.status !== 'DA_DUYET') {
+        await writeAudit(tx, { entityType: 'CostBudget', entityId: before.id, action: 'DUYET_CAP', projectId: before.projectId, userId: me.userId, after: { phienDuyet: result.requestId, capDangCho: result.currentLevel } });
+        return before;
+      }
+      const changed = await tx.costBudget.updateMany({ where: { id: before.id, status: 'CHO_DUYET' }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() } });
+      if (changed.count !== 1) throw new ConflictException('Phiên bản dự toán vừa được người khác xử lý. Hãy tải lại.');
+      await writeAudit(tx, { entityType: 'CostBudget', entityId: before.id, action: 'DUYET', projectId: before.projectId, userId: me.userId, before: { trangThai: before.status }, after: { trangThai: 'DA_DUYET', phienDuyet: result.requestId } });
+      return before;
+    });
+    return this.detailView(me, scoped, after);
   }
 
   @Post('du-toan-chi-phi/:id/tra-lai')
@@ -269,8 +296,11 @@ export class CostBudgetsController {
     const before = await costBudgetOr404(scoped, id);
     requirePermission(me, 'CHI_PHI_DU_TOAN_DUYET', before.projectId);
     if (before.status !== 'CHO_DUYET') throw new ConflictException('Chỉ trả lại được phiên bản đang chờ duyệt.');
-    const { lyDo } = parseInput(ReasonInput, body);
-    return this.transition(me, scoped, before, 'TRA_LAI', { status: 'NHAP', returnReason: lyDo });
+    const { lyDo, thayCho } = parseInput(ReturnInput, body);
+    // M14-2d: trả lại là quyết định của cấp đang chờ (đúng người duyệt được mới trả lại được).
+    return this.transition(me, scoped, before, 'TRA_LAI', { status: 'NHAP', returnReason: lyDo }, async (tx) => {
+      await decideDocumentApproval(tx, this.prisma, me, 'DU_TOAN_NOI_BO', before.id, { decision: 'TRA_LAI', comment: lyDo, onBehalfOfId: thayCho ?? null, legacy: budgetLegacy(before) });
+    });
   }
 
   /** Hủy phiên bản nháp hoặc chờ duyệt (lập nhầm). Phiên bản đã duyệt không hủy: lập phiên bản điều chỉnh. */
@@ -282,7 +312,7 @@ export class CostBudgetsController {
     if (before.status === 'DA_DUYET') throw new ConflictException(LOCKED);
     if (before.status === 'HUY') throw new ConflictException('Phiên bản dự toán đã hủy rồi.');
     const { lyDo } = parseInput(ReasonInput, body);
-    return this.transition(me, scoped, before, 'HUY', { status: 'HUY', cancelReason: lyDo });
+    return this.transition(me, scoped, before, 'HUY', { status: 'HUY', cancelReason: lyDo }, (tx) => cancelDocumentApproval(tx, me, 'DU_TOAN_NOI_BO', before.id, lyDo)); // M14-2d: hủy phiên đang dở
   }
 
   // ---------------------------------------------------------------- Hàm dùng chung
@@ -322,9 +352,13 @@ export class CostBudgetsController {
     });
   }
 
-  private async transition(me: UserContext, scoped: ScopedPrisma, before: Budget, action: string, data: Record<string, unknown>) {
+  private async transition(me: UserContext, scoped: ScopedPrisma, before: Budget, action: string, data: Record<string, unknown>, also?: (tx: Tx) => Promise<unknown>) {
     const after = await scoped.$transaction(async (tx) => {
-      const row = await tx.costBudget.update({ where: { id: before.id }, data });
+      // Đổi trạng thái chỉ khi chưa bị người khác đổi trước (hai người bấm cùng lúc).
+      const changed = await tx.costBudget.updateMany({ where: { id: before.id, status: before.status }, data });
+      if (changed.count !== 1) throw new ConflictException('Phiên bản dự toán vừa được người khác xử lý. Hãy tải lại.');
+      if (also) await also(tx);
+      const row = await tx.costBudget.findUniqueOrThrow({ where: { id: before.id } });
       await writeAudit(tx, { entityType: 'CostBudget', entityId: before.id, action, projectId: before.projectId, userId: me.userId, before: { trangThai: before.status }, after: { trangThai: row.status, lyDo: row.status === 'HUY' ? row.cancelReason : row.returnReason } });
       return row;
     });
@@ -370,4 +404,14 @@ export class CostBudgetsController {
       theoHangMuc: [...sums.byWbs.entries()].map(([wbsId, amount]) => ({ hangMucId: wbsId, ma: wbsId ? (wbs.byId.get(wbsId)?.code ?? null) : null, ten: wbsId ? (wbs.byId.get(wbsId)?.name ?? null) : 'Chung toàn dự án', soTien: money(amount) })).sort((a, b) => String(a.ma ?? '').localeCompare(String(b.ma ?? ''))),
     };
   }
+}
+
+/** M14-2d: thông tin phiên bản dự toán đưa cho bộ luồng duyệt chung (không so số tiền — DU_TOAN_NOI_BO khai "không có số tiền"). */
+function budgetDocInfo(b: { projectId: string; createdById: string | null; version: number }): DocInfo {
+  return { projectId: b.projectId, contractId: null, amount: null, days: null, creatorId: b.createdById, title: `Dự toán nội bộ phiên bản ${b.version}` };
+}
+
+/** Phiên bản đã trình trước khi nối bộ chung (chưa có phiên duyệt): dựng phiên với người trình, thời điểm trình gốc. */
+function budgetLegacy(b: Budget) {
+  return { info: budgetDocInfo(b), submittedById: b.submittedById, submittedAt: b.submittedAt };
 }
