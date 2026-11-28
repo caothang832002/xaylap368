@@ -12,7 +12,7 @@
 //   tư, giám đốc dự án, ban giám đốc xem (CONG_NO_NCC_XEM). Thủ kho, chỉ huy trưởng không xem được (có giá mua).
 import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { projectsWith, type UserContext } from '../access/user-context.js';
+import { canAnywhere, projectsWith, type UserContext } from '../access/user-context.js';
 import { registerAttachable } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { cashflowConfig } from '../cashflow/debt-queries.js';
@@ -24,6 +24,8 @@ import { applyRate, formatQuantity, lineAmount, parseQuantity, sumMoney } from '
 import { syncCostDocument } from '../cost/cost-posting.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { materialsById } from '../stock/stock-queries.js';
+import { rentalValueFor } from '../machines/machine-rentals.controller.js';
+import { invoiceMismatch } from '../machines/rental-calc.js';
 import { purchasingConfig, scaled } from './purchasing-queries.js';
 import { supplierAllocationProblems, supplierDebt, type MatchResult } from './supplier-calc.js';
 import { matchInvoice, paidByInvoice, partnerNames, supplierInvoiceOr404, supplierLedgers, supplierPaymentOr404, type SupplierInvoiceRow, type SupplierLedger, type SupplierPaymentRow } from './supplier-queries.js';
@@ -46,6 +48,10 @@ const InvoiceInput = z.object({
   thueSuatPhanVan: zRateBp.nullable().optional(),
   tienThue: zNonNegative.optional(),
   ghiChu: zText(1000),
+  /** M13-6 (docs/49 mục 4.7): hóa đơn thuê máy gắn hợp đồng thuê và kỳ thuê (để đối chiếu giá trị theo chấm công; chỉ cảnh báo). */
+  thueMayId: zUuid.nullable().optional(),
+  kyThueTu: zDate.nullable().optional(),
+  kyThueDen: zDate.nullable().optional(),
   dong: z.array(z.object({ dongDonMuaId: zUuid, soLuong: zPositiveQuantity, donGia: zNonNegative })).min(1, 'Hóa đơn phải có ít nhất một dòng.').max(300),
 });
 const zAllocations = z.array(z.object({ hoaDonId: zUuid, soTien: zPositive })).max(200);
@@ -101,7 +107,7 @@ export class SupplierInvoicesController {
     const scoped = this.prisma.forUser(me);
     const invoice = await supplierInvoiceOr404(scoped, id);
     requirePermission(me, 'CONG_NO_NCC_XEM', invoice.projectId);
-    return this.view(scoped, invoice);
+    return this.view(scoped, invoice, me);
   }
 
   /** Nhập hóa đơn của nhà cung cấp theo một đơn mua. Máy đối chiếu ba chiều ngay: khớp thì chờ duyệt trả, lệch thì giữ lại. */
@@ -117,6 +123,12 @@ export class SupplierInvoicesController {
     const stray = input.dong.findIndex((d) => !orderLines.has(d.dongDonMuaId));
     if (stray !== -1) throw new BadRequestException(`Dòng ${stray + 1}: phải chọn một dòng của đơn mua ${order.number}.`);
     if (input.hanThanhToan && input.hanThanhToan < input.ngay) throw new BadRequestException('Hạn thanh toán không được trước ngày hóa đơn.');
+    // M13-6: hợp đồng thuê máy cùng dự án, cùng đơn vị cho thuê; phải ghi kỳ thuê.
+    if (input.thueMayId) {
+      const rental = await scoped.machineRental.findFirst({ where: { id: input.thueMayId, projectId }, select: { supplierId: true } });
+      if (!rental || rental.supplierId !== order.supplierId) throw new BadRequestException('Hợp đồng thuê máy phải của dự án này và cùng nhà cung cấp với đơn mua.');
+      if (!input.kyThueTu || !input.kyThueDen || input.kyThueDen < input.kyThueTu) throw new BadRequestException('Hóa đơn thuê máy phải ghi kỳ thuê (từ ngày – đến ngày).');
+    } else if (input.kyThueTu || input.kyThueDen) throw new BadRequestException('Kỳ thuê chỉ ghi khi hóa đơn gắn hợp đồng thuê máy.');
     const lineTotals = input.dong.map((d) => lineAmount(d.soLuong, d.donGia));
     const subtotal = sumMoney(lineTotals);
     const vatRateBp = input.thueSuatPhanVan ?? null;
@@ -135,6 +147,7 @@ export class SupplierInvoicesController {
         data: {
           projectId, purchaseOrderId: order.id, supplierId: order.supplierId, number: input.so, series: input.kyHieu, date: input.ngay, dueDate: input.hanThanhToan ?? null,
           vatRateBp, amountBeforeTax: subtotal, vatAmount, totalAmount: subtotal + vatAmount, status: 'GIU_LAI', note: input.ghiChu || null, createdById: me.userId,
+          machineRentalId: input.thueMayId ?? null, rentalFrom: input.thueMayId ? input.kyThueTu! : null, rentalTo: input.thueMayId ? input.kyThueDen! : null,
           lines: { create: input.dong.map((d, i) => ({ projectId, purchaseOrderLineId: d.dongDonMuaId, materialId: orderLines.get(d.dongDonMuaId)!.materialId, quantity: formatQuantity(d.soLuong), unitPrice: d.donGia, lineTotal: lineTotals[i], sortOrder: i })) },
         },
         include: { lines: { orderBy: { sortOrder: 'asc' } } },
@@ -145,7 +158,7 @@ export class SupplierInvoicesController {
       await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: invoice.id, action: 'NHAP', projectId, userId: me.userId, after: { so: invoice.number, kyHieu: invoice.series, donMua: order.number, tong: invoice.totalAmount, trangThai: status, lech: issuesOf(match) } });
       return invoice;
     });
-    return this.view(scoped, await supplierInvoiceOr404(scoped, created.id));
+    return this.view(scoped, await supplierInvoiceOr404(scoped, created.id), me);
   }
 
   /** Đối chiếu lại hóa đơn đang bị giữ hoặc đang chờ duyệt (ví dụ sau khi hàng về thêm, hoặc dung sai cấu hình vừa đổi). */
@@ -156,7 +169,7 @@ export class SupplierInvoicesController {
     requirePermission(me, 'CONG_NO_NCC_SUA', invoice.projectId);
     const config = await purchasingConfig(this.prisma);
     await scoped.$transaction((tx) => this.rematchIn(tx, me, invoice.id, config, null));
-    return this.view(scoped, await supplierInvoiceOr404(scoped, id));
+    return this.view(scoped, await supplierInvoiceOr404(scoped, id), me);
   }
 
   /**
@@ -172,7 +185,7 @@ export class SupplierInvoicesController {
     const config = await purchasingConfig(this.prisma);
     const match = await scoped.$transaction((tx) => this.rematchIn(tx, me, invoice.id, config, me.userId));
     if (!match.khop) throw new ConflictException({ message: 'Hóa đơn lệch so với đơn mua hoặc phiếu nhập quá dung sai nên bị giữ lại, chưa duyệt trả được.', chiTiet: issuesOf(match) });
-    return this.view(scoped, await supplierInvoiceOr404(scoped, id));
+    return this.view(scoped, await supplierInvoiceOr404(scoped, id), me);
   }
 
   /** Hủy hóa đơn nhập sai hoặc nhà cung cấp xuất lại (phải ghi lý do). Hóa đơn đã có tiền phân bổ thì gỡ phân bổ trước. */
@@ -191,7 +204,7 @@ export class SupplierInvoicesController {
       await syncCostDocument(tx as unknown as ScopedPrisma, 'HOA_DON_NCC', id, me.userId);
       await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: id, action: 'HUY', projectId: invoice.projectId, userId: me.userId, before: { trangThai: invoice.status }, after: { trangThai: 'HUY', lyDo } });
     });
-    return this.view(scoped, await supplierInvoiceOr404(scoped, id));
+    return this.view(scoped, await supplierInvoiceOr404(scoped, id), me);
   }
 
   // ---------------------------------------------------------------- Chi tiền cho nhà cung cấp
@@ -343,7 +356,7 @@ export class SupplierInvoicesController {
     if (problems.length) throw new BadRequestException({ message: 'Lần chi chưa hợp lệ.', chiTiet: problems });
   }
 
-  private async view(scoped: ScopedPrisma, invoice: SupplierInvoiceRow) {
+  private async view(scoped: ScopedPrisma, invoice: SupplierInvoiceRow, me: UserContext) {
     const names = await partnerNames(this.prisma, [invoice.supplierId]);
     const order = await scoped.purchaseOrder.findUnique({ where: { id: invoice.purchaseOrderId }, select: { id: true, number: true, vatRateBp: true } });
     const materials = await materialsById(scoped, invoice.lines.map((l) => l.materialId));
@@ -356,7 +369,23 @@ export class SupplierInvoicesController {
     if (invoice.vatAmount !== expectedVat) warnings.push(`Tiền thuế trên hóa đơn (${invoice.vatAmount} đồng) khác số tính theo thuế suất (${expectedVat} đồng). Giữ số ghi trên hóa đơn; hãy kiểm tra lại.`);
     if (order && order.vatRateBp !== invoice.vatRateBp) warnings.push('Thuế suất trên hóa đơn khác thuế suất ghi trên đơn mua.');
     if (open && match && !match.khop && invoice.status === 'CHO_DUYET') warnings.push('Số liệu đã đổi sau lần đối chiếu trước: hiện hóa đơn không còn khớp, sẽ bị giữ lại khi duyệt.');
+    // M13-6 (docs/49 mục 4.7): hóa đơn thuê máy — giá trị theo chấm công (áp mức tối thiểu) cạnh số tiền hóa đơn; lệch thì cảnh báo, không chặn.
+    let rentalCheck: Record<string, unknown> | null = null;
+    if (invoice.machineRentalId && invoice.rentalFrom && invoice.rentalTo) {
+      const rental = await scoped.machineRental.findUnique({ where: { id: invoice.machineRentalId } });
+      if (rental) {
+        const value = await rentalValueFor(scoped, rental, invoice.rentalFrom, invoice.rentalTo);
+        const mismatch = invoiceMismatch(invoice.amountBeforeTax, value.giaTri);
+        const showValue = canAnywhere(me, 'DON_GIA_NOI_BO_XEM');
+        if (mismatch) warnings.push(showValue || value.giaTri === null ? mismatch : 'Số tiền hóa đơn trước thuế lệch giá trị theo chấm công của hợp đồng thuê máy. Chỉ cảnh báo, không chặn.');
+        rentalCheck = {
+          thueMayId: rental.id, kyThueTu: invoice.rentalFrom.toISOString().slice(0, 10), kyThueDen: invoice.rentalTo.toISOString().slice(0, 10), donViTinh: rental.unit,
+          soLuongThucTe: formatQuantity(value.soLuongThucTe), soLuongTinhTien: formatQuantity(value.soLuongTinhTien), giaTriTheoChamCong: showValue ? value.giaTri : null, dienGiai: value.dienGiai, lech: mismatch !== null,
+        };
+      }
+    }
     return {
+      doiChieuThueMay: rentalCheck,
       ...headerView(invoice, names, new Map(order ? [[order.id, order.number]] : []), paid),
       canhBao: warnings,
       doiChieu: match,
@@ -405,6 +434,7 @@ function headerView(i: Omit<SupplierInvoiceRow, 'lines'>, names: Map<string, str
     id: i.id, projectId: i.projectId, donMuaId: i.purchaseOrderId, soDonMua: orders.get(i.purchaseOrderId) ?? '', nhaCungCapId: i.supplierId, nhaCungCap: names.get(i.supplierId) ?? '',
     so: i.number, kyHieu: i.series, ngay: i.date, hanThanhToan: i.dueDate, thueSuatPhanVan: i.vatRateBp, truocThue: i.amountBeforeTax, tienThue: i.vatAmount, tong: i.totalAmount,
     trangThai: i.status, daTra: paid, conPhaiTra: i.status === 'HUY' ? 0n : i.totalAmount - paid, ghiChu: i.note,
+    thueMayId: i.machineRentalId, kyThueTu: i.rentalFrom, kyThueDen: i.rentalTo, // M13-6
     nguoiLapId: i.createdById, lapLuc: i.createdAt, doiChieuLuc: i.matchedAt, nguoiDuyetId: i.approvedById, duyetLuc: i.approvedAt, huyLuc: i.cancelledAt, lyDoHuy: i.cancelReason,
   };
 }

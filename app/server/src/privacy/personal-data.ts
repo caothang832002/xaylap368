@@ -229,6 +229,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'MaintenancePlan.createdById',
   'WorkOrder.reportedById',
   'WorkOrderEvent.userId',
+  // M13-6: người lập hợp đồng thuê máy, người ghi trả máy — chứng từ, giữ.
+  'MachineRental.createdById',
+  'MachineRental.returnedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

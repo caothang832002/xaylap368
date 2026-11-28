@@ -485,7 +485,7 @@ function unionSets(a: ProjectSet, b: ProjectSet): ProjectSet {
 /**
  * Nhắc máy thi công cho chỉ huy trưởng (người duyệt chấm công) và phòng thiết bị (người xử lý lệnh sửa chữa) của dự án: lệnh bảo dưỡng
  * đến hạn đang mở, kế hoạch sắp đến hạn, lệnh mới hoặc chờ phụ tùng quá N ngày, tiêu hao bất thường trong N ngày gần nhất. Chỉ mục có dự
- * án (dòng nhắc thuộc dự án — qua lớp lọc phạm vi). Máy thuê (sắp trả, quá hạn, nằm không) là việc M13-6.
+ * án (dòng nhắc thuộc dự án — qua lớp lọc phạm vi). Máy thuê (sắp trả, quá hạn, nằm không): machine-rentals.controller.ts (M13-6).
  */
 export async function machineReminders(prisma: PrismaService, me: UserContext, at: Date): Promise<ReminderItem[]> {
   const perms: Permission[] = ['MAY_SUA_CHUA_XU_LY', 'CHAM_CONG_DUYET'];

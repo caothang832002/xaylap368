@@ -17,6 +17,10 @@ export const MachineConfigInput = z
     soNgayDanhGiaTieuHao: z.number().int().min(1).max(366),
     /** M13-5 (docs/49 mục 4.6): lệnh MOI hoặc CHO_PHU_TUNG quá số ngày này thì nhắc. */
     soNgayNhacLenhTon: z.number().int().min(1).max(365),
+    /** M13-6 (docs/49 mục 4.7): nhắc trước ngày trả máy thuê dự kiến bao nhiêu ngày. */
+    soNgayNhacTruocTraMay: z.number().int().min(0).max(365),
+    /** M13-6: máy thuê không có giờ chạy đã duyệt từ bấy nhiêu ngày làm việc liên tiếp thì cảnh báo "nằm không". */
+    soNgayMayThueNamKhong: z.number().int().min(1).max(365),
   })
   .strict();
 export type MachineConfig = z.infer<typeof MachineConfigInput>;
@@ -28,6 +32,8 @@ export const DEFAULT_MACHINE_CONFIG: MachineConfig = {
   nguongLechTieuHaoPhanTram: 15,
   soNgayDanhGiaTieuHao: 30,
   soNgayNhacLenhTon: 3,
+  soNgayNhacTruocTraMay: 7,
+  soNgayMayThueNamKhong: 3,
 };
 
 export function machineConfigOf(stored: unknown): MachineConfig {

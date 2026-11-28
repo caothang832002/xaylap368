@@ -136,6 +136,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   FuelLog: 'projectId',
   WorkOrder: 'projectId',
   WorkOrderEvent: 'projectId',
+  // M13-6: hợp đồng thuê máy thuộc dự án.
+  MachineRental: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -153,7 +155,7 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   RoleAssignment: ['project'],
   PermissionGrant: ['project'],
   // M13-4: máy là danh mục toàn công ty; kiểm định và giờ máy trên thẻ thuộc dự án.
-  Machine: ['inspections', 'timesheetUse', 'fuelLogs', 'workOrders'],
+  Machine: ['inspections', 'timesheetUse', 'fuelLogs', 'workOrders', 'rentals'],
   Partner: ['investorProjects', 'pmuProjects', 'supervisorProjects', 'contractsAsPartyA', 'contractsAsPartyB', 'jvMemberships', 'guaranteesAsBank', 'guaranteesAsBeneficiary'],
 };
 
