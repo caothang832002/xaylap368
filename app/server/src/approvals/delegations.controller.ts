@@ -13,7 +13,7 @@ import { parseInput, zMoney, zUuid } from '../common/validation.js';
 import type { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { effectiveDelegationStatus } from './approval-calc.js';
-import { DOC_TYPE_DEFS, DOC_TYPES, defaultPolicy, type DocType } from './approval-doc-types.js';
+import { DOC_TYPE_DEFS, DOC_TYPES, defaultPolicyFor, type DocType } from './approval-doc-types.js';
 import { POLICY_INCLUDE, policySpecOf } from './approval-service.js';
 
 export const DELEGATION_NOTE = 'Ủy quyền duyệt nội bộ trong phần mềm, không thay giấy ủy quyền pháp lý (ủy quyền ký, đại diện doanh nghiệp).';
@@ -67,7 +67,7 @@ export class DelegationsController {
   private async approvalRoles(docTypes: readonly DocType[]): Promise<Set<Role>> {
     const types = docTypes.length ? docTypes : [...DOC_TYPES];
     const rows = await this.prisma.approvalPolicy.findMany({ where: { docType: { in: [...types] }, status: 'HIEU_LUC' }, include: POLICY_INCLUDE });
-    const specs = [...rows.map((r) => policySpecOf(r as Parameters<typeof policySpecOf>[0])), ...types.map((t) => defaultPolicy(t))];
+    const specs = [...rows.map((r) => policySpecOf(r as Parameters<typeof policySpecOf>[0])), ...(await Promise.all(types.map((t) => defaultPolicyFor(this.prisma, t))))];
     return new Set(specs.flatMap((p) => p.bac.flatMap((t) => t.cap.flatMap((c) => c.vaiTro))));
   }
 

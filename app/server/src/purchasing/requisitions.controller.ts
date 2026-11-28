@@ -9,7 +9,9 @@ import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
-import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { requirePermission } from '../common/guards.js';
+import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
@@ -145,7 +147,11 @@ export class RequisitionsController {
     if (row.status !== 'NHAP') throw new ConflictException('Chỉ gửi được đề xuất còn nháp.');
     const over = (await this.overDemand(scoped, row)).filter((o) => o.vuot);
     if (over.length && !row.reason) throw new BadRequestException({ message: 'Đề xuất vượt nhu cầu theo định mức: phải ghi giải trình rồi mới gửi được.', chiTiet: over.map((o) => o.noiDung) });
-    await this.transition(scoped, me, row, 'GUI', { status: 'CHO_DUYET', submittedAt: new Date(), decidedById: null, decidedAt: null, decisionNote: null });
+    // M14-2: gửi vào bộ luồng duyệt chung trong cùng giao dịch.
+    await scoped.$transaction(async (tx) => {
+      await this.transitionIn(tx, me, row, 'GUI', { status: 'CHO_DUYET', submittedAt: new Date(), decidedById: null, decidedAt: null, decisionNote: null });
+      await startDocumentApproval(tx, this.prisma, me, 'DE_XUAT_VAT_TU', row.id, requisitionDocInfo(row));
+    });
     return this.view(scoped, await requisitionOr404(scoped, id));
   }
 
@@ -155,7 +161,6 @@ export class RequisitionsController {
     const scoped = this.prisma.forUser(me);
     const row = await requisitionOr404(scoped, id);
     requirePermission(me, 'VAT_TU_DE_XUAT_DUYET', row.projectId);
-    requireDifferentApprover(row.createdById, me.userId);
     if (row.status !== 'CHO_DUYET') throw new ConflictException('Đề xuất không ở trạng thái chờ duyệt.');
     const input = parseInput(ApproveInput, body ?? {});
     const changes = new Map((input.dong ?? []).map((d) => [d.id, d.soLuongDuyet]));
@@ -166,7 +171,10 @@ export class RequisitionsController {
       else if (quantity > scaled(line.quantity)) problems.push('Số lượng duyệt không được lớn hơn số đề xuất.');
     }
     if (problems.length) throw new BadRequestException({ message: 'Số lượng duyệt chưa hợp lệ.', chiTiet: [...new Set(problems)] });
+    // M14-2: quyết định qua bộ luồng duyệt chung (tách nhiệm vụ, ủy quyền); đề xuất chỉ sang DA_DUYET khi phiên duyệt xong mọi cấp.
     await scoped.$transaction(async (tx) => {
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DE_XUAT_VAT_TU', row.id, { decision: 'DUYET', comment: input.ghiChu || null, legacy: { info: requisitionDocInfo(row), submittedById: row.createdById, submittedAt: row.submittedAt } });
+      if (result.status !== 'DA_DUYET') return;
       for (const line of row.lines) await tx.materialRequisitionLine.update({ where: { id: line.id }, data: { approvedQuantity: formatQuantity(changes.get(line.id) ?? scaled(line.quantity)) } });
       await this.transitionIn(tx, me, row, 'DUYET', { status: 'DA_DUYET', decidedById: me.userId, decidedAt: new Date(), decisionNote: input.ghiChu || null });
     });
@@ -180,7 +188,10 @@ export class RequisitionsController {
     requirePermission(me, 'VAT_TU_DE_XUAT_DUYET', row.projectId);
     if (row.status !== 'CHO_DUYET') throw new ConflictException('Đề xuất không ở trạng thái chờ duyệt.');
     const { lyDo } = parseInput(ReasonInput, body);
-    await this.transition(scoped, me, row, 'TU_CHOI', { status: 'TU_CHOI', decidedById: me.userId, decidedAt: new Date(), decisionNote: lyDo });
+    await scoped.$transaction(async (tx) => {
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DE_XUAT_VAT_TU', row.id, { decision: 'TRA_LAI', comment: lyDo, legacy: { info: requisitionDocInfo(row), submittedById: row.createdById, submittedAt: row.submittedAt } });
+      if (result.status === 'TRA_LAI') await this.transitionIn(tx, me, row, 'TU_CHOI', { status: 'TU_CHOI', decidedById: me.userId, decidedAt: new Date(), decisionNote: lyDo });
+    });
     return this.view(scoped, await requisitionOr404(scoped, id));
   }
 
@@ -193,7 +204,10 @@ export class RequisitionsController {
     this.assertOwner(row, me);
     if (row.status === 'DA_DUYET' || row.status === 'HUY') throw new ConflictException('Đề xuất đã duyệt hoặc đã hủy thì không hủy được.');
     const { lyDo } = parseInput(ReasonInput, body);
-    await this.transition(scoped, me, row, 'HUY', { status: 'HUY', decisionNote: lyDo });
+    await scoped.$transaction(async (tx) => {
+      await this.transitionIn(tx, me, row, 'HUY', { status: 'HUY', decisionNote: lyDo });
+      await cancelDocumentApproval(tx, me, 'DE_XUAT_VAT_TU', row.id, lyDo);
+    });
     return this.view(scoped, await requisitionOr404(scoped, id));
   }
 
@@ -205,10 +219,6 @@ export class RequisitionsController {
 
   private assertOwner(row: RequisitionRow, me: UserContext): void {
     if (row.createdById !== me.userId) throw new ForbiddenException('Chỉ người lập đề xuất mới sửa, gửi, hủy được đề xuất này.');
-  }
-
-  private transition(scoped: ScopedPrisma, me: UserContext, row: RequisitionRow, action: string, data: Record<string, unknown>) {
-    return scoped.$transaction((tx) => this.transitionIn(tx, me, row, action, data));
   }
 
   private async transitionIn(tx: Tx, me: UserContext, row: RequisitionRow, action: string, data: Record<string, unknown>): Promise<void> {
@@ -297,4 +307,9 @@ function headerView(r: Omit<RequisitionRow, 'lines'>) {
     id: r.id, projectId: r.projectId, so: r.number, trangThai: r.status, ngay: r.date, ghiChu: r.note, giaiTrinh: r.reason,
     nguoiLapId: r.createdById, lapLuc: r.createdAt, guiLuc: r.submittedAt, nguoiQuyetDinhId: r.decidedById, quyetDinhLuc: r.decidedAt, ghiChuQuyetDinh: r.decisionNote,
   };
+}
+
+/** M14-2: thông tin đề xuất vật tư đưa cho bộ luồng duyệt chung (không có số tiền). */
+function requisitionDocInfo(row: RequisitionRow): DocInfo {
+  return { projectId: row.projectId, contractId: null, amount: null, days: null, creatorId: row.createdById, title: `Đề xuất vật tư ${row.number}` };
 }

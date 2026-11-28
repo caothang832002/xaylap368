@@ -12,12 +12,14 @@ import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
-import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { requirePermission } from '../common/guards.js';
+import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { materialsById, stockWarehouse, voucherOr404 } from '../stock/stock-queries.js';
-import { approvalTier, orderTotals, priceDeviationBp, PURCHASING_SETTING_KEY, purchasingConfigFrom, type PurchasingConfig } from './purchasing-calc.js';
+import { approvalTier, orderTotals, priceDeviationBp, PURCHASING_SETTING_KEY, purchasingConfigFrom } from './purchasing-calc.js';
 import { orderOr404, progressByRequisitionLine, purchasingConfig, receivedByOrderLine, scaled, type OrderRow } from './purchasing-queries.js';
 
 const zPositiveQuantity = z
@@ -162,20 +164,29 @@ export class PurchaseOrdersController {
     const scoped = this.prisma.forUser(me);
     const order = await orderOr404(scoped, id);
     requirePermission(me, 'DON_MUA_LAP', order.projectId);
-    await this.transition(scoped, me, order, ['NHAP'], 'TRINH', { status: 'CHO_DUYET', submittedAt: new Date(), decidedById: null, decidedAt: null, decisionNote: null });
+    // M14-2: trình vào bộ luồng duyệt chung trong cùng giao dịch (bậc theo tổng sau thuế — bảng hạn mức hoặc cấu hình mua hàng).
+    await scoped.$transaction(async (tx) => {
+      await this.transitionIn(tx, me, order, ['NHAP'], 'TRINH', { status: 'CHO_DUYET', submittedAt: new Date(), decidedById: null, decidedAt: null, decisionNote: null });
+      await startDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, orderDocInfo(order));
+    });
     return this.view(scoped, me, await orderOr404(scoped, id));
   }
 
-  /** Duyệt theo hạn mức: chỉ người giữ một vai trò thuộc bậc duyệt của giá trị đơn (ở dự án này hoặc toàn công ty), không phải người lập. */
+  /**
+   * Duyệt theo bộ luồng duyệt chung (M14-2): người giữ vai trò của cấp đang chờ (ở dự án này hoặc toàn công ty) hoặc người được ủy quyền,
+   * không phải người lập, người trình. Đơn chỉ sang DA_DUYET khi phiên duyệt xong mọi cấp.
+   */
   @Post('don-mua/:id/duyet')
   async approve(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const order = await orderOr404(scoped, id);
     requirePermission(me, 'DON_MUA_XEM', order.projectId);
-    this.assertInTier(me, order, await purchasingConfig(this.prisma));
-    requireDifferentApprover(order.createdById, me.userId);
     const input = parseInput(NoteInput, body ?? {});
-    await this.transition(scoped, me, order, ['CHO_DUYET'], 'DUYET', { status: 'DA_DUYET', decidedById: me.userId, decidedAt: new Date(), decisionNote: input.ghiChu || null });
+    this.assertStatus(order, ['CHO_DUYET']);
+    await scoped.$transaction(async (tx) => {
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'DUYET', comment: input.ghiChu || null, legacy: { info: orderDocInfo(order), submittedById: order.createdById, submittedAt: order.submittedAt } });
+      if (result.status === 'DA_DUYET') await this.transitionIn(tx, me, order, ['CHO_DUYET'], 'DUYET', { status: 'DA_DUYET', decidedById: me.userId, decidedAt: new Date(), decisionNote: input.ghiChu || null });
+    });
     return this.view(scoped, me, await orderOr404(scoped, id));
   }
 
@@ -185,9 +196,12 @@ export class PurchaseOrdersController {
     const scoped = this.prisma.forUser(me);
     const order = await orderOr404(scoped, id);
     requirePermission(me, 'DON_MUA_XEM', order.projectId);
-    this.assertInTier(me, order, await purchasingConfig(this.prisma));
     const { lyDo } = parseInput(ReasonInput, body);
-    await this.transition(scoped, me, order, ['CHO_DUYET'], 'TRA_LAI', { status: 'NHAP', decidedById: me.userId, decidedAt: new Date(), decisionNote: lyDo });
+    this.assertStatus(order, ['CHO_DUYET']);
+    await scoped.$transaction(async (tx) => {
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'TRA_LAI', comment: lyDo, legacy: { info: orderDocInfo(order), submittedById: order.createdById, submittedAt: order.submittedAt } });
+      if (result.status === 'TRA_LAI') await this.transitionIn(tx, me, order, ['CHO_DUYET'], 'TRA_LAI', { status: 'NHAP', decidedById: me.userId, decidedAt: new Date(), decisionNote: lyDo });
+    });
     return this.view(scoped, me, await orderOr404(scoped, id));
   }
 
@@ -214,6 +228,7 @@ export class PurchaseOrdersController {
       const received = await receivedByOrderLine(tx as unknown as ScopedPrisma, order.lines.map((l) => l.id));
       if ([...received.values()].some((q) => q > 0n)) throw new ConflictException('Đơn đã có hàng nhập kho nên không hủy được. Hãy đóng đơn.');
       await this.transitionIn(tx, me, order, ['NHAP', 'CHO_DUYET', 'DA_DUYET'], 'HUY', { status: 'HUY', closedById: me.userId, closedAt: new Date(), closeReason: lyDo });
+      await cancelDocumentApproval(tx, me, 'DON_MUA', order.id, lyDo);
     });
     return this.view(scoped, me, await orderOr404(scoped, id));
   }
@@ -330,12 +345,8 @@ export class PurchaseOrdersController {
     return new Map(rows.map((p) => [p.id, p.name]));
   }
 
-  private assertInTier(me: UserContext, order: OrderRow, config: PurchasingConfig): void {
-    const tier = approvalTier(order.total, config);
-    const mine = new Set(me.roles.filter((r) => r.projectId === null || r.projectId === order.projectId).map((r) => r.role as string));
-    if (!tier.vaiTro.some((role) => mine.has(role))) {
-      throw new ForbiddenException(`Đơn mua ${order.number} (tổng ${order.total} đồng) thuộc bậc duyệt của: ${tier.vaiTro.join(', ')}. Bạn không thuộc bậc duyệt này.`);
-    }
+  private assertStatus(order: OrderRow, from: readonly OrderRow['status'][]): void {
+    if (!from.includes(order.status)) throw new ConflictException(`Đơn mua đang ở trạng thái ${order.status} nên không thực hiện được thao tác này.`);
   }
 
   private transition(scoped: ScopedPrisma, me: UserContext, order: OrderRow, from: readonly OrderRow['status'][], action: string, data: Record<string, unknown>) {
@@ -422,6 +433,11 @@ export class PurchaseOrdersController {
       bienBanGiaoNhan: deliveries.map((d) => ({ id: d.id, so: d.number, trangThai: d.status, ngay: d.date })),
     };
   }
+}
+
+/** M14-2: thông tin đơn mua đưa cho bộ luồng duyệt chung (số tiền so hạn mức là tổng sau thuế). */
+function orderDocInfo(o: Omit<OrderRow, 'lines'>): DocInfo {
+  return { projectId: o.projectId, contractId: null, amount: o.total, days: null, creatorId: o.createdById, title: `Đơn mua ${o.number}` };
 }
 
 function headerView(o: Omit<OrderRow, 'lines'>, suppliers: Map<string, string>) {

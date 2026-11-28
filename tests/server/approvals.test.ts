@@ -197,7 +197,7 @@ describe.skipIf(!hasDatabase)('M14-1: luồng duyệt chung qua API (PostgreSQL)
     const own = await submit(director, 1_000);
     expect(own.nguoiLap.id).toBe(director.id);
     expect((await decide(director, own.id, 403)).message).toContain('IAM-02');
-    expect((await decide(engineer, own.id, 403)).message).toContain('không có vai trò duyệt');
+    expect((await decide(engineer, own.id, 403)).message).toContain('thuộc bậc duyệt của: GIAM_DOC_DU_AN');
     expect((await decide(director2, own.id, 201)).trangThai).toBe('DA_DUYET');
 
     const big = await submit(engineer, 200_000_000);
