@@ -68,6 +68,8 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string): str
   if (loai === 'BAO_LANH') return 'bao-lanh';
   if (loai === 'NHAT_KY') return `nhat-ky/${id}`;
   if (loai === 'TON_TAI_NGHIEM_THU') return `nghiem-thu/${id}`;
+  // M13-3: thẻ chấm công chưa duyệt quá hạn — mở đúng thẻ.
+  if (loai === 'CHAM_CONG') return `cham-cong/${id}`;
   // M11-6: thay đổi hợp đồng mở đúng thay đổi; mốc hợp đồng mở thẻ Mốc của hợp đồng (trang `moc/<mã>` tra hợp đồng rồi chuyển tiếp).
   if (loai === 'THAY_DOI') return `thay-doi/${id}`;
   if (loai === 'MOC_HOP_DONG') return `moc/${id}`;

@@ -67,7 +67,7 @@ const hsDrawings = [
   { ...hsDrawing, id: 'bv2', soHieu: 'KC-T1-02', ten: 'Bố trí cốt thép thân trụ T1 (giả lập)', soPhienBan: 2, soBanChoDuyet: 0, banHoanCong: hsRev('rv4', 2, 'HC1', 'HOAN_CONG', 'DA_DUYET', { laBanHoanCongHienHanh: true }) },
   { ...hsDrawing, id: 'bv3', soHieu: 'TN-01', ten: 'Thoát nước mặt cầu (giả lập)', boMon: 'Thoát nước', hangMucId: null, soPhienBan: 1, banHienHanh: null, soBanChoDuyet: 1 },
 ];
-const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['TIEN_DO_SUA', 'TIEN_DO_DUYET', 'BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'AI_CAU_HINH_SUA', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'THAY_DOI_LAP', 'THAY_DOI_GHI_KET_QUA', 'XEM_DON_GIA_GIAO_THAU'] }], quyenCapRieng: [] };
+const me = { id: 'u1', tenDangNhap: 'chihuy', hoTen: 'Nguyễn Văn Giả Lập', vaiTro: [{ vaiTro: 'QUAN_TRI', duAnId: null, quyen: ['TIEN_DO_SUA', 'TIEN_DO_DUYET', 'BAO_HIEM_SUA', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'BAO_HANH_XAC_NHAN', 'BAO_LANH_SUA', 'PHU_LUC_DUYET', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'KHO_DINH_MUC_SUA', 'KHO_XEM', 'KHO_NHAP_XUAT', 'KHO_XEM_GIA', 'KHO_DANH_MUC_SUA', 'KHO_VUOT_DINH_MUC_DUYET', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'DU_AN_XEM', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'DU_AN_SUA', 'HOP_DONG_SUA', 'BAO_LANH_SUA', 'NHAN_SU_SUA', 'NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'AI_CAU_HINH_SUA', 'NHAT_KY_LAP', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_LAP', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'THANH_TOAN_LAP', 'TAM_UNG_SUA', 'THAY_DOI_LAP', 'THAY_DOI_GHI_KET_QUA', 'XEM_DON_GIA_GIAO_THAU', 'CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM'] }], quyenCapRieng: [] };
 // ---- M7-3: dữ liệu giả cho bảo hiểm, thiết bị – kiểm định, bảo hành (mọi tên, số đều là giả).
 const bhKinds = [
   { ma: 'CONG_TRINH', ten: 'Bảo hiểm công trình trong thời gian xây dựng', benCoNghiaVuMacDinh: 'CHU_DAU_TU', batBuoc: true },
@@ -735,6 +735,48 @@ const tdoRoutes = {
 };
 // ---- M12-4 HẾT
 
+// ---- M13-3: dữ liệu giả cho chấm công (mọi tên, số đều là giả).
+const ccCrews = [{ id: 'to1', ma: 'TO-01', ten: 'Tổ cốt thép giả lập', loai: 'CUA_368', toTruongId: null, dangDung: true }, { id: 'to2', ma: 'TO-02', ten: 'Tổ bê tông giả lập', loai: 'CUA_368', toTruongId: null, dangDung: true }];
+const ccWorkers = [{ id: 'cn1', ma: 'CN-01', hoTen: 'Nguyễn Văn Giả' }, { id: 'cn2', ma: 'CN-02', hoTen: 'Trần Thị Giả' }, { id: 'cn3', ma: 'CN-03', hoTen: 'Lê Văn Giả Lập' }];
+const ccList = [
+  { id: 'cc1', ngay: '2026-11-27', ca: 'CA_NGAY', toDoiId: 'to1', tenToDoi: 'Tổ cốt thép giả lập', trangThai: 'CHO_DUYET', nguoiLapId: 'u5', nguoiLap: 'Đội trưởng giả lập', soCongNhan: 3, tongPhutThuong: 1440, tongPhutLamThem: 120, laDinhChinh: false, conHieuLuc: true },
+  { id: 'cc2', ngay: '2026-11-27', ca: 'CA_NGAY', toDoiId: 'to2', tenToDoi: 'Tổ bê tông giả lập', trangThai: 'CHO_DUYET', nguoiLapId: 'u5', nguoiLap: 'Đội trưởng giả lập', soCongNhan: 5, tongPhutThuong: 2400, tongPhutLamThem: 0, laDinhChinh: false, conHieuLuc: true },
+  { id: 'cc3', ngay: '2026-11-26', ca: 'CA_NGAY', toDoiId: 'to1', tenToDoi: 'Tổ cốt thép giả lập', trangThai: 'DA_DUYET', nguoiLapId: 'u5', nguoiLap: 'Đội trưởng giả lập', soCongNhan: 3, tongPhutThuong: 1440, tongPhutLamThem: 0, laDinhChinh: false, conHieuLuc: true },
+];
+const ccDetail = {
+  id: 'cc1', duAnId: 'p1', ngay: '2026-11-27', ca: 'CA_NGAY', toDoiId: 'to1', tenToDoi: 'Tổ cốt thép giả lập', trangThai: 'CHO_DUYET', nguoiLapId: 'u5', nguoiLap: 'Đội trưởng giả lập', nguoiDuyet: null, duyetLuc: null, nguoiTuChoi: null, lyDoTuChoi: null,
+  dinhChinhChoId: null, lyDoDinhChinh: null, conHieuLuc: true, dinhChinhBoi: [], ghiChu: 'Chiều mưa nhỏ, nghỉ 30 phút (giả lập)', khoaDongBo: 'khoa-gia-lap', phutMotCong: 480,
+  congNhan: ccWorkers.map((w, i) => ({ congNhanId: w.id, ma: w.ma, hoTen: w.hoTen, nghe: 'Thợ sắt', coMat: 'CO_MAT', gioVao: null, gioRa: null, phutThuong: 480, phutLamThem: i === 0 ? 120 : 0, ghiChu: null, congThuong: '1.0000', congLamThem: i === 0 ? '0.2500' : '0.0000' })),
+  phanBo: ccWorkers.map((w, i) => ({ congNhanId: w.id, hoTen: w.hoTen, hangMucId: 'w1', dongBoqKey: null, congViecTienDoId: null, moTa: 'Gia công, lắp dựng cốt thép thân trụ T1', phutThuong: 480, phutLamThem: i === 0 ? 120 : 0 })),
+  khoiLuong: [], loi: [], canhBao: ['Hạng mục T1 – Trụ T1 đang có lệnh dừng thi công (PL-08). Kiểm tra lại trước khi duyệt.'], gioLamThem: { coNguong: false, thongBao: 'Chưa có ngưỡng giờ làm thêm — chờ pháp chế nhập (PL-52, CHUA-DOI-CHIEU).' }, kiemTraPhapLy: [],
+};
+const ccDays = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
+const ccWorkDays = (skip) => Object.fromEntries(ccDays.filter((d, i) => i < 27 && new Date(`${d}T00:00:00Z`).getUTCDay() !== 0 && !skip.includes(i)).map((d) => [d, '1.0000']));
+const ccMonth = {
+  duAn: 'DA-GL-01 – Cầu vượt sông giả lập', thang: '2026-11', ngay: ccDays, soThe: 46,
+  congNhan: [
+    { congNhanId: 'cn1', ma: 'CN-01', hoTen: 'Nguyễn Văn Giả', toDoiId: 'to1', tenToDoi: 'Tổ cốt thép giả lập', theoNgay: ccWorkDays([]), tongCong: '23.0000', tongCongLamThem: '1.5000', tongPhutThuong: 11040, tongPhutLamThem: 720, vuotPL52: [] },
+    { congNhanId: 'cn2', ma: 'CN-02', hoTen: 'Trần Thị Giả', toDoiId: 'to1', tenToDoi: 'Tổ cốt thép giả lập', theoNgay: ccWorkDays([4, 5]), tongCong: '21.0000', tongCongLamThem: '0.0000', tongPhutThuong: 10080, tongPhutLamThem: 0, vuotPL52: [] },
+    { congNhanId: 'cn4', ma: 'CN-04', hoTen: 'Phạm Thị Giả', toDoiId: 'to2', tenToDoi: 'Tổ bê tông giả lập', theoNgay: { ...ccWorkDays([10]), '2026-11-12': '0.5000' }, tongCong: '21.5000', tongCongLamThem: '0.5000', tongPhutThuong: 10320, tongPhutLamThem: 240, vuotPL52: [] },
+  ],
+  theoDongCongViec: [
+    { hangMucId: 'w1', hangMuc: 'T1 – Trụ T1', dongBoqKey: 'b1', dongBoq: 'AF.61120 – Cốt thép thân trụ', congViecTienDoId: null, congViecTienDo: null, moTa: 'Gia công, lắp dựng cốt thép', phutThuong: 21120, phutLamThem: 720, cong: '45.5000' },
+    { hangMucId: 'w1', hangMuc: 'T1 – Trụ T1', dongBoqKey: 'b2', dongBoq: 'AF.22220 – Bê tông thân trụ', congViecTienDoId: null, congViecTienDo: null, moTa: 'Đổ, đầm bê tông', phutThuong: 10320, phutLamThem: 240, cong: '22.0000' },
+  ],
+  tong: { cong: '65.5000', congLamThem: '2.0000', phutLamThem: 960, congTheoDong: '67.5000' },
+  gioLamThem: { coNguong: false, thongBao: 'Chưa có ngưỡng giờ làm thêm — chờ pháp chế nhập (PL-52, CHUA-DOI-CHIEU).', soNguoiVuot: 0 },
+  gioMay: 'Giờ máy theo dòng công việc có khi thẻ chấm công có giờ máy (việc M13-4).',
+};
+const ccRoutes = {
+  '/api/to-doi': ccCrews,
+  '/api/cong-nhan': ccWorkers,
+  '/api/cau-hinh-cham-cong': { phutMotCong: 480 },
+  '/api/du-an/p1/cham-cong': ccList,
+  '/api/cham-cong/cc1': ccDetail,
+  '/api/du-an/p1/cham-cong/bang-cong': ccMonth,
+};
+// ---- M13-3 HẾT
+
 async function mockApi(page) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -743,6 +785,8 @@ async function mockApi(page) {
     if (url.pathname === '/api/dang-nhap') return json({ token: 'gia-lap' });
     if (url.pathname === '/api/toi') return json(me);
     if (url.pathname === '/api/du-an') return json(projects);
+    // M13-3: chấm công.
+    if (ccRoutes[url.pathname]) return json(ccRoutes[url.pathname]);
     // M12-4: tiến độ thi công.
     if (tdoRoutes[url.pathname]) return json(tdoRoutes[url.pathname]);
     // M11-5: thay đổi hợp đồng (tệp của thay đổi trả danh sách giả ngay ở đây).
@@ -960,6 +1004,20 @@ const loggedInSupervisor = (hash) => async (page) => {
   });
   await page.addInitScript(() => localStorage.setItem('xaylap368.token', 'gia-lap'));
   await page.goto(`${BASE}/#/${hash}`);
+};
+
+// M13-3: lập thẻ chấm công — chọn tổ (công nhân điền sẵn), một người vắng, thêm giờ làm thêm, thêm một dòng phân bổ.
+const ccCreate = async (page) => {
+  await loggedIn('du-an/p1/cham-cong/lap/khoa-anh-chup')(page);
+  await page.getByRole('option', { name: 'TO-01 – Tổ cốt thép giả lập' }).waitFor({ state: 'attached' });
+  await page.getByLabel('Tổ đội').selectOption('to1');
+  await page.getByRole('group', { name: 'Trần Thị Giả' }).getByRole('button', { name: 'Có mặt' }).click();
+  await page.getByRole('group', { name: 'Nguyễn Văn Giả' }).getByRole('button', { name: 'Tăng giờ làm thêm 0,5 giờ' }).click();
+  await page.getByRole('button', { name: 'Thêm dòng phân bổ' }).click();
+};
+const ccMonthTab = (tab) => async (page) => {
+  await loggedIn(`du-an/p1/cham-cong/${tab}`)(page);
+  await page.getByRole('table').first().waitFor();
 };
 
 // M12-4: bước nhập tệp — chọn một tệp giả rồi bấm "Đọc thử" để hiện phần xem trước.
@@ -1358,6 +1416,16 @@ const tdoManage = async (page) => {
     await shoot(browser, 'tien-do-nhap-tep-dien-thoai', phone, tdoImport),
     await shoot(browser, 'tai-khoan-may-tinh', desktop, loggedIn('tai-khoan')),
     await shoot(browser, 'tai-khoan-dien-thoai', phone, loggedIn('tai-khoan')),
+    // M13-3: chấm công — danh sách và duyệt nhiều thẻ, lập thẻ trên điện thoại, chi tiết thẻ, bảng công tháng.
+    await shoot(browser, 'cham-cong-may-tinh', desktop, loggedIn('du-an/p1/cham-cong')),
+    await shoot(browser, 'cham-cong-dien-thoai', phone, loggedIn('du-an/p1/cham-cong')),
+    await shoot(browser, 'cham-cong-lap-the-dien-thoai', phone, ccCreate),
+    await shoot(browser, 'cham-cong-lap-the-may-tinh', desktop, ccCreate),
+    await shoot(browser, 'cham-cong-chi-tiet-dien-thoai', phone, loggedIn('cham-cong/cc1')),
+    await shoot(browser, 'cham-cong-chi-tiet-may-tinh', desktop, loggedIn('cham-cong/cc1')),
+    await shoot(browser, 'bang-cong-thang-may-tinh', desktop, ccMonthTab('bang-cong')),
+    await shoot(browser, 'bang-cong-thang-dien-thoai', phone, ccMonthTab('bang-cong')),
+    await shoot(browser, 'bang-cong-theo-cong-viec-may-tinh', desktop, ccMonthTab('theo-cong-viec')),
   ];
   await browser.close();
   if (results.some((o) => o > 0)) {

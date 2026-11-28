@@ -53,6 +53,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // M12-6 (docs/48 mục 4.8): báo cáo dự toán – thực tế và tệp xuất của nó.
   { method: 'GET', path: 'du-an/:projectId/chi-phi/bao-cao', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
   { method: 'GET', path: 'du-an/:projectId/chi-phi/bao-cao/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
+  // M13-3 (docs/49 mục 6.1): bảng công tháng có họ tên công nhân, ngày công, giờ làm thêm theo người (không có tiền).
+  { method: 'GET', path: 'du-an/:projectId/cham-cong/bang-cong/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'projectId' },
   // M8-3 (PL-17): xuất dữ liệu cá nhân của một chủ thể theo yêu cầu.
   { method: 'POST', path: 'du-lieu-ca-nhan/xuat', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   // M8-9: danh sách chủ thể (họ tên người dùng, nhân sự chủ chốt mọi dự án) để chọn khi xử lý yêu cầu.

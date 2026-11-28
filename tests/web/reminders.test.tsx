@@ -36,7 +36,7 @@ describe('M7-2: hàm thuần của trung tâm nhắc hạn', () => {
     expect(kindLabel('TIEN_DO')).toBe('Tiến độ');
     expect(kindLabel('CHI_PHI')).toBe('Chi phí'); // M12-6
     expect(kindLabel('CHAM_CONG')).toBe('Chấm công'); // M13-2
-    expect(sourcePath('CHAM_CONG', 't1', 'p1')).toBeNull(); // M13-2: trang chấm công làm ở việc M13-3
+    expect(sourcePath('CHAM_CONG', 't1', 'p1')).toBe('cham-cong/t1'); // M13-3: mở đúng thẻ chấm công
     expect(sourcePath('CHI_PHI', 'p1', 'p1')).toBe('du-an/p1/chi-phi');
     expect(kindLabel('KIEM_DINH')).toBe('Kiểm định thiết bị');
     expect(kindLabel('LOAI_MOI')).toBe('LOAI_MOI'); // loại máy chủ thêm sau vẫn hiện được

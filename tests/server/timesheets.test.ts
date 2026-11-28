@@ -1,9 +1,11 @@
 // M13-2 (docs/49 mục 3.2, 4.1–4.4, 4.12): thẻ chấm công theo tổ – ngày – ca. Bài kiểm thử bắt buộc 1 (khóa đồng bộ, một thẻ hiệu lực,
 // đính chính), 2 (phân bổ lệch, trùng ca hai dự án), 3 (người lập không tự duyệt, đội trưởng chỉ tổ mình, người ngoài không thấy),
 // 5 (PL-52: ngưỡng trống thì không cảnh báo; có ngưỡng thì cảnh báo, vẫn duyệt được; luôn CANH_BAO). Quy đổi công, nhắc CHAM_CONG.
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INITIAL_RULES } from '../../app/server/src/legal/initial-rules.js';
 import { hoursText, overtimeBreaches, overtimeLimitsOf, PL52_RULE_CODE, sheetProblems, workdays } from '../../app/server/src/labor/timesheet-calc.js';
+import { monthRange } from '../../app/server/src/labor/timesheet-report.controller.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 describe('M13-2: hàm thuần của thẻ chấm công', () => {
@@ -50,6 +52,17 @@ describe('M13-2: hàm thuần của thẻ chấm công', () => {
   });
 });
 
+describe('M13-3: tháng của bảng công', () => {
+  it('tháng dạng YYYY-MM ra đủ ngày (tháng 2 năm thường 28 ngày); sai dạng thì báo lỗi tiếng Việt', () => {
+    const feb = monthRange('2026-02');
+    expect(feb.days).toHaveLength(28);
+    expect([feb.days[0], feb.days.at(-1), feb.to.toISOString().slice(0, 10)]).toEqual(['2026-02-01', '2026-02-28', '2026-03-01']);
+    expect(monthRange('2028-02').days).toHaveLength(29);
+    expect(() => monthRange('2026-13')).toThrow('Tháng phải có dạng YYYY-MM.');
+    expect(() => monthRange(undefined)).toThrow('Tháng phải có dạng YYYY-MM.');
+  });
+});
+
 describe.skipIf(!hasDatabase)('M13-2: thẻ chấm công qua API (PostgreSQL)', () => {
   let t: TestApp;
   let projectId: string;
@@ -63,6 +76,11 @@ describe.skipIf(!hasDatabase)('M13-2: thẻ chấm công qua API (PostgreSQL)', 
   let outsider: TestUser;
   let wbsId: string;
 
+  /** Nhật ký truy cập ghi sau khi trả lời xong: chờ một chút cho đủ số dòng. */
+  const waitForAccessLog = async (count: () => Promise<number>, expected: number) => {
+    for (let i = 0; i < 40 && (await count()) < expected; i += 1) await new Promise((r) => setTimeout(r, 25));
+    expect(await count()).toBe(expected);
+  };
   const post = async (user: TestUser, url: string, body: object, status = 201) => {
     const res = await api(t.app, user).post(url, body);
     expect(res.status, JSON.stringify(res.body)).toBe(status);
@@ -223,5 +241,94 @@ describe.skipIf(!hasDatabase)('M13-2: thẻ chấm công qua API (PostgreSQL)', 
     expect(await board(chief, sentDay)).toEqual([]);
     expect(await board(chief, later)).toMatchObject([{ loai: 'CHAM_CONG', muc: { kind: 'QUA_HAN' } }]);
     expect(await board(foreman, later)).toEqual([]);
+  });
+  it('M13-3 bảng công tháng: chỉ thẻ đã duyệt còn hiệu lực (bản đính chính thay bản cũ), công theo ngày theo người nhóm theo tổ, giờ theo dòng công việc; chỉ người xem/duyệt chấm công xem được; PL-52 khi có ngưỡng; xuất Excel không có tiền', async () => {
+    const crewId = await newCrew();
+    const a = await newWorker('Hoàng Văn Bảng');
+    const b = await newWorker('Đặng Thị Bảng');
+    const approve = async (body: object) => {
+      const sheet = await post(engineer, `/du-an/${projectId}/cham-cong`, body);
+      await post(engineer, `/cham-cong/${sheet.id}/gui-duyet`, {});
+      return post(chief, `/cham-cong/${sheet.id}/duyet`, {});
+    };
+    // Ngày 5: hai người, A có 2 giờ làm thêm; phân bổ A vào hạng mục, B vào hạng mục kèm mô tả khác.
+    const day5 = {
+      khoaDongBo: uniq('khoa-bang-cong'), ngay: '2026-10-05', ca: 'CA_NGAY', toDoiId: crewId,
+      congNhan: [
+        { congNhanId: a, coMat: 'CO_MAT', phutThuong: 480, phutLamThem: 120 },
+        { congNhanId: b, coMat: 'CO_MAT', phutThuong: 240, phutLamThem: 0 },
+      ],
+      phanBo: [
+        { congNhanId: a, hangMucId: wbsId, moTa: 'Buộc cốt thép (giả lập)', phutThuong: 480, phutLamThem: 120 },
+        { congNhanId: b, hangMucId: wbsId, moTa: 'Buộc cốt thép (giả lập)', phutThuong: 240, phutLamThem: 0 },
+      ],
+    };
+    const first = await approve(day5);
+    // Ngày 6 ca đêm: A nửa công, rồi đính chính thành 6 giờ — bảng chỉ lấy bản đính chính.
+    const night = await approve(sheetBody(crewId, a, '2026-10-06', { phutThuong: 240, ca: 'CA_DEM' }));
+    const corrected = await post(engineer, `/cham-cong/${night.id}/dinh-chinh`, { ...sheetBody(crewId, a, '2026-10-06', { phutThuong: 360 }), lyDo: 'Chấm thiếu (giả lập)' });
+    await post(chief, `/cham-cong/${corrected.id}/duyet`, {});
+    // Ngày 7: thẻ nháp (chưa duyệt) không tính.
+    await post(engineer, `/du-an/${projectId}/cham-cong`, sheetBody(crewId, b, '2026-10-07'));
+
+    const month = (await api(t.app, director).get(`/du-an/${projectId}/cham-cong/bang-cong?thang=2026-10`).expect(200)).body;
+    expect(month.ngay).toHaveLength(31);
+    const mine = month.congNhan.filter((w: { toDoiId: string }) => w.toDoiId === crewId);
+    expect(mine).toHaveLength(2);
+    const rowOf = (id: string) => mine.find((w: { congNhanId: string }) => w.congNhanId === id);
+    expect(rowOf(a)).toMatchObject({ hoTen: 'Hoàng Văn Bảng', theoNgay: { '2026-10-05': '1.0000', '2026-10-06': '0.7500' }, tongCong: '1.7500', tongCongLamThem: '0.2500', tongPhutLamThem: 120, vuotPL52: [] });
+    expect(rowOf(b)).toMatchObject({ theoNgay: { '2026-10-05': '0.5000' }, tongCong: '0.5000', tongPhutThuong: 240 });
+    expect(month.gioLamThem).toMatchObject({ coNguong: false, thongBao: expect.stringContaining('Chưa có ngưỡng') });
+    const line = month.theoDongCongViec.find((l: { hangMucId: string; moTa: string }) => l.hangMucId === wbsId && l.moTa === 'Buộc cốt thép (giả lập)');
+    // 480+120 (A ngày 5) + 240 (B ngày 5) + 360 (A ngày 6, bản đính chính) phút thường/làm thêm; công mỗi dòng làm tròn một lần.
+    expect(line).toMatchObject({ phutThuong: 1080, phutLamThem: 120, cong: '2.5000' });
+    expect(line.hangMuc).toContain('Trụ T1 giả lập');
+    expect(JSON.stringify(month)).not.toMatch(/donGia|soTien|thanhTien/);
+    expect(first.trangThai).toBe('DA_DUYET');
+
+    // Quyền: kỹ thuật, đội trưởng chỉ có quyền lập thì không xem bảng công; người ngoài dự án không thấy dự án; tháng sai dạng bị từ chối.
+    await api(t.app, engineer).get(`/du-an/${projectId}/cham-cong/bang-cong?thang=2026-10`).expect(403);
+    await api(t.app, foreman).get(`/du-an/${projectId}/cham-cong/bang-cong?thang=2026-10`).expect(403);
+    await api(t.app, outsider).get(`/du-an/${projectId}/cham-cong/bang-cong?thang=2026-10`).expect(404);
+    await api(t.app, chief).get(`/du-an/${projectId}/cham-cong/bang-cong?thang=10-2026`).expect(400);
+
+    // PL-52: có ngưỡng tháng 1 giờ thì A (2 giờ làm thêm) bị cảnh báo, B không.
+    const rule = await t.prisma.legalRule.findFirstOrThrow({ where: { code: PL52_RULE_CODE, supersededAt: null } });
+    const original = rule.params;
+    try {
+      await t.prisma.legalRule.update({ where: { id: rule.id }, data: { params: { gioiHanGioNgay: null, gioiHanGioThang: 1, gioiHanGioNam: null } } });
+      const warned = (await api(t.app, chief).get(`/du-an/${projectId}/cham-cong/bang-cong?thang=2026-10`).expect(200)).body;
+      expect(warned.gioLamThem.coNguong).toBe(true);
+      const byId = new Map(warned.congNhan.map((w: { congNhanId: string; vuotPL52: string[] }) => [w.congNhanId, w.vuotPL52]));
+      expect(byId.get(a)).toEqual(['2 giờ làm thêm trong tháng, vượt ngưỡng 1 giờ']);
+      expect(byId.get(b)).toEqual([]);
+    } finally {
+      await t.prisma.legalRule.update({ where: { id: rule.id }, data: { params: original ?? {} } });
+    }
+
+    // Xuất Excel theo người và theo dòng công việc.
+    const download = async (url: string) => {
+      const file = await api(t.app, director).get(url).buffer(true).parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      }).expect(200);
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(file.body as ArrayBuffer);
+      return { ws: wb.worksheets[0], headers: file.headers };
+    };
+    const people = await download(`/du-an/${projectId}/cham-cong/bang-cong/xuat-excel?thang=2026-10`);
+    expect(people.headers['content-disposition']).toContain('bang-cong-2026-10.xlsx');
+    const header = (people.ws.getRow(3).values as unknown[]).slice(1);
+    expect(header.slice(0, 4)).toEqual(['Tổ đội', 'Mã công nhân', 'Họ tên', '01']);
+    expect(header).toContain('Tổng công');
+    const rowA = people.ws.getRows(4, people.ws.rowCount - 3)!.find((r) => r.getCell(3).value === 'Hoàng Văn Bảng')!;
+    expect(rowA.getCell(3 + 5).value).toBe('1.0000'); // cột ngày 05
+    expect(rowA.getCell(header.indexOf('Tổng công') + 1).value).toBe('1.7500');
+    const lines = await download(`/du-an/${projectId}/cham-cong/bang-cong/xuat-excel?thang=2026-10&kieu=cong-viec`);
+    expect((lines.ws.getRow(3).values as unknown[]).slice(1)).toEqual(['Hạng mục', 'Dòng BOQ', 'Công việc tiến độ', 'Mô tả', 'Giờ thường', 'Giờ làm thêm', 'Công']);
+    expect(await t.prisma.auditLog.count({ where: { entityId: projectId, action: 'XUAT_EXCEL_BANG_CONG' } })).toBe(2);
+    // Tệp có họ tên, ngày công theo người: nhật ký truy cập ghi là xuất dữ liệu nhạy cảm nhóm hồ sơ nhân sự (M8-2).
+    await waitForAccessLog(() => t.prisma.accessLog.count({ where: { userId: director.id, kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', projectId } }), 2);
   });
 });
