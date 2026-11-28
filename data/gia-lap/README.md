@@ -59,7 +59,7 @@ Một lệnh nạp cả hai bộ: bộ M1 trước, rồi bộ toàn chuỗi. M�
 
 ## Công ty giả lập: 100 người, 20 dự án cầu đường (`docs/59`, việc GL-1)
 
-- `cong-ty-gia-lap.json`: sinh bằng `node data/gia-lap/tao-cong-ty-gia-lap.mjs` (hạt giống cố định, chạy lại ra đúng tệp cũ; thêm `--kiem-tra` để chỉ so với tệp đang có). **Chưa có lệnh nạp** — việc GL-3 đến GL-5.
+- `cong-ty-gia-lap.json`: sinh bằng `node data/gia-lap/tao-cong-ty-gia-lap.mjs` (hạt giống cố định, chạy lại ra đúng tệp cũ; thêm `--kiem-tra` để chỉ so với tệp đang có). Lệnh nạp: xem mục "Nạp bộ công ty giả lập" bên dưới (GL-3 nạp phần khung; phần vận hành, tiền – hồ sơ là việc GL-4, GL-5).
 - 102 nhân viên (ban giám đốc 4, văn phòng 26, công trường 72), 46 tài khoản `*.gialap` đủ 16 vai trò (có tài khoản phụ trách nhiều dự án, tài khoản ngoài chỉ một dự án), 25 tổ đội với 301 công nhân, 60 máy của 368 và 15 máy thuê, 118 vật tư, 54 đối tác (pháp nhân 368 dùng lại `GL-XL368` của bộ M1).
 - 20 dự án mã `GLC-<tỉnh>-<số>` ở 14 tỉnh (Nghệ An 5): 2 dự thầu, 2 mới ký, 11 đang thi công, 1 tạm dừng, 2 bảo hành, 2 quyết toán; 3.215 dòng khối lượng. Đủ loại giá, liên danh đứng đầu và thành viên, thầu phụ cho tổng thầu, thiết kế – thi công, EPC; nguồn vốn chi tiết gắn nhóm nguồn vốn hiện có (`CHUA-DOI-CHIEU`).
 - Ba ca (ca 1, 2, 3) là cấu hình; hệ số làm đêm để trống, `CHUA-DOI-CHIEU`. Ca ngày cũ ứng với ca 1, ca đêm cũ ứng với ca 3.
@@ -67,6 +67,14 @@ Một lệnh nạp cả hai bộ: bộ M1 trước, rồi bộ toàn chuỗi. M�
 - Tiền: thành tiền mỗi dòng làm tròn HALF_UP đến 1 đồng; giá hợp đồng, giá từng phần, phần liên danh, giao thầu đều bằng đúng tổng dòng. Mã hiệu công việc `GLC.xxx` là mã tự đặt.
 - Trường `tinhHuong` và `kichBan` của dự án ghi các "chuyện để xem" (chậm tiến độ, nợ quá hạn, vượt chi phí, vượt định mức…) cho các việc nạp vận hành và tiền dùng.
 - Bài kiểm thử: `tests/server/fake-company-data.test.ts`.
+
+**Nạp bộ công ty giả lập (việc GL-3).** Cùng lệnh nạp ở trên (`npm run seed:gia-lap -w app/server` hoặc `node dist/seed/cli.js`), sau bộ M1 và bộ toàn chuỗi:
+
+- Nạp **từng phần, có giới hạn thời gian**: mỗi lần chạy tối đa `SEED_CONG_TY_GIAY` giây (mặc định 180). Phần đang làm thì làm cho xong, hết giờ thì không bắt đầu phần mới; lần cập nhật sau nạp tiếp. Lần nào cũng nạp ít nhất một phần. Đã nạp đủ thì lần sau bỏ qua trong vài giây. Đặt `SEED_CONG_TY=khong` để tắt hẳn bộ này.
+- 25 phần theo thứ tự: `khung:doi-tac`, `khung:nguoi-dung` (cả hạn mức ngân hàng), `khung:vat-tu`, `khung:nhan-cong` (tổ đội, công nhân, đơn giá công), `khung:may` (máy và đơn giá giờ máy của 368), rồi `du-an:<mã>` cho 20 dự án (dự án, giao vai trò theo dự án, mời tài khoản ngoài, gói thầu, hạng mục, hợp đồng nhận thầu và BOQ, liên danh, giao thầu, bảo lãnh, tạm ứng, nhân sự chủ chốt). Dự án đang dự thầu chỉ có gói thầu, hạng mục và bảo lãnh dự thầu (bảng khối lượng mời thầu dùng khi có phân hệ đấu thầu).
+- Phần đã nạp ghi ở `AppSetting` khóa `seed.congTyGiaLap`. Chạy lại không nhân đôi: phần danh mục bỏ qua mã đã có; phần dự án bị ngắt giữa chừng (dự án đã có nhưng chưa đánh dấu) thì không nạp lại, lệnh in cảnh báo "dở dang".
+- Danh mục nghề và loại máy là cấu hình của 368: lệnh nạp chỉ **thêm** tên còn thiếu (ví dụ "Thợ khoan cọc", "Máy rải"), không xóa, không đổi tên mục đã có.
+- Trên máy sạch, cả bộ khung nạp khoảng 40 giây. Bài kiểm thử: `tests/server/fake-company-load.test.ts`.
 
 ## Tiến độ: tệp XML mẫu của Microsoft Project (`docs/48`, việc M12-2)
 
