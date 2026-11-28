@@ -14,6 +14,7 @@
 // hợp đồng, liên danh, giao thầu, tạm ứng, bảo lãnh, nhân sự chủ chốt). Phần vận hành (GL-4) và tiền – hồ sơ (GL-5) thêm phần
 // mới cùng cơ chế. Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu nào. Chỉ dữ liệu GIẢ trong data/gia-lap/.
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
+import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -92,8 +93,18 @@ export function companyUnits(data: Json): string[] {
     // GL-4e: máy đã nạp từ trước khi tệp có thêm tài khoản (kỹ thuật hiện trường HP-01, QN-01, LC-01) — thêm tài khoản, vai trò theo dự
     // án, rồi nhật ký và thẻ chấm công cho dự án còn thiếu. Máy nạp mới thì các phần này không còn gì để làm (bỏ qua).
     'bo-sung:tai-khoan', ...operatingProjects(data).map((p: Json) => `bo-sung:${p.ma}`),
+    // GL-4f: dự án đang thi công có `kichBan.nhapTienDoTuMsp` nhập bản tiến độ thứ hai từ tệp XML Microsoft Project (nháp).
+    ...mspProjects(data).map((p: Json) => `tien-do-msp:${p.ma}`),
   ];
 }
+
+/** Dự án nhập thêm bản tiến độ từ tệp XML Microsoft Project (GL-4f): đang thi công và có `kichBan.nhapTienDoTuMsp`. */
+export function mspProjects(data: Json): Json[] {
+  return data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG' && p.kichBan?.nhapTienDoTuMsp === true);
+}
+
+/** Tên bản tiến độ nhập từ tệp (dấu hiệu đã làm khi chạy lại). */
+export const mspScheduleName = (code: string) => `Tiến độ nhập từ Microsoft Project ${code} (giả lập)`;
 
 /** Dự án có phần vận hành: dự án có kho công trình trong tệp dữ liệu (đang thi công hoặc tạm dừng). */
 export function operatingProjects(data: Json): Json[] {
@@ -116,7 +127,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -189,6 +200,7 @@ class CompanyContext {
     else if (unit.startsWith('kho:')) return this.stock(unit.slice('kho:'.length));
     else if (unit === 'bo-sung:tai-khoan') return this.addMissingAccounts();
     else if (unit.startsWith('bo-sung:')) return this.addMissingDiaries(unit.slice('bo-sung:'.length));
+    else if (unit.startsWith('tien-do-msp:')) return this.importMspSchedule(unit.slice('tien-do-msp:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -813,6 +825,53 @@ class CompanyContext {
   }
 
   // ================================================================ GL-4b: tiến độ có baseline, dự toán nội bộ
+
+  /**
+   * GL-4f (docs/59 mục 3, docs/48 mục M12-2): bản tiến độ THỨ HAI nhập từ tệp XML Microsoft Project dựng theo hạng mục – BOQ của
+   * dự án (fake-msp-xml.ts), qua đúng API nhập tiến độ: chỉ huy trưởng lập bản tiến độ gắn hợp đồng nhận thầu, gửi tệp xem trước
+   * (còn lỗi chặn thì dừng, báo lỗi), rồi ghi. Bản nhập để NHÁP, không đặt đang dùng — bản đang dùng của GL-4b giữ nguyên; baseline
+   * 0 trong tệp thành baseline nháp (bộ nhập tự làm, chưa ai duyệt). Không gắn dòng khối lượng (tệp Microsoft Project không có).
+   * Dấu hiệu đã làm: dự án đã có bản tiến độ tên `mspScheduleName` — đã có lần nhập thì coi là xong, chưa có thì dở dang.
+   */
+  private async importMspSchedule(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const project = await this.projectByCode(code);
+    if (!project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    if (!this.api.upload) throw new Error('Lệnh nạp cần client gửi được tệp (upload) để nhập tiến độ từ tệp XML.');
+    const siteManager = await this.token(this.username(this.actor('CHI_HUY_TRUONG', code)));
+    const editor = await this.token(this.username(this.actor('PHONG_HOP_DONG', code)));
+    const schedules = (await this.call(siteManager, 'GET', `/du-an/${project.id}/tien-do`)) as { id: string; ten: string; trangThai: string }[];
+    const done = schedules.find((s) => s.ten === mspScheduleName(code));
+    if (done) return ((await this.call(siteManager, 'GET', `/tien-do/${done.id}/lan-nhap`)) as unknown[]).length > 0 ? 'XONG' : 'DANG_DO';
+    const current = schedules.find((s) => s.trangThai === 'DANG_DUNG');
+    if (!current) return 'DANG_DO'; // phần tien-do:<mã> chưa nạp xong — không có khoảng ngày để dựng tệp
+
+    const contracts = (await this.call(editor, 'GET', `/du-an/${project.id}/hop-dong`)) as { id: string; direction: string }[];
+    const main = contracts.find((c) => c.direction === 'NHAN_THAU')!;
+    const boq = (await this.call(editor, 'GET', `/hop-dong/${main.id}/boq`)) as { dong: { wbsNodeId: string | null; code: string | null; description: string; part: { code: string } }[] };
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const selfParts = new Set<string>((p.hopDongNhanThau.lienDanh ?? []).filter((m: Json) => m.doiTac === 'xl368').map((m: Json) => m.phamVi));
+    const lines = boq.dong
+      .filter((l) => l.wbsNodeId && (selfParts.size === 0 || selfParts.has(l.part.code)))
+      .map((l) => ({ wbsNodeId: l.wbsNodeId!, code: l.code, description: l.description }));
+    const tree = (await this.call(siteManager, 'GET', `/du-an/${project.id}/hang-muc`)) as WbsTreeNode[];
+    const view = (await this.call(siteManager, 'GET', `/tien-do/${current.id}`)) as { congViec: { hangMucId: string | null; batDau: string; ketThuc: string; loai: string }[] };
+    const day = (v: string) => String(v).slice(0, 10);
+    const ranges = new Map<string, MspRange>();
+    const all = view.congViec.filter((t) => t.loai !== 'MOC');
+    for (const t of all) if (t.hangMucId) ranges.set(t.hangMucId, { start: day(t.batDau), end: day(t.ketThuc) });
+    const fallback: MspRange = {
+      start: all.reduce((m, t) => (day(t.batDau) < m ? day(t.batDau) : m), day(all[0].batDau)),
+      end: all.reduce((m, t) => (day(t.ketThuc) > m ? day(t.ketThuc) : m), day(all[0].ketThuc)),
+    };
+    const { xml } = buildMspXml({ title: `Tiến độ thi công ${code} (giả lập, lập bằng Microsoft Project)`, tree, lines, ranges, fallback });
+
+    const schedule = await this.call(siteManager, 'POST', `/du-an/${project.id}/tien-do`, { ten: mspScheduleName(code), hopDongId: main.id });
+    const file = { name: `tien-do-msp-${code.toLowerCase()}.xml`, type: 'application/xml', content: xml };
+    const preview = await this.api.upload(`/tien-do/${schedule.id}/nhap-tep/doc-thu`, {}, file, siteManager);
+    if (preview.loi?.length) throw new Error(`Tệp tiến độ giả lập của ${code} còn lỗi: ${preview.loi.slice(0, 5).join(' | ')}`);
+    await this.api.upload(`/tien-do/${schedule.id}/nhap-tep/ghi`, {}, file, siteManager);
+    return 'XONG';
+  }
 
   /**
    * Tiến độ và dự toán nội bộ của một dự án đang thi công (GL-4b, docs/48):

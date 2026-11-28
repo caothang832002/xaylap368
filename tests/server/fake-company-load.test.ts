@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { companyBudgetMs, companyUnits, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { companyBudgetMs, companyUnits, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -34,8 +34,10 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units.slice(62, 74)).toEqual(operatingProjects(data).map((p: Json) => `kho:${p.ma}`));
     // GL-4e: bổ sung tài khoản, nhật ký, thẻ chấm công cho máy đã nạp từ trước, nối sau.
     expect(units[74]).toBe('bo-sung:tai-khoan');
-    expect(units.slice(75)).toEqual(operatingProjects(data).map((p: Json) => `bo-sung:${p.ma}`));
-    expect(units).toHaveLength(87);
+    expect(units.slice(75, 87)).toEqual(operatingProjects(data).map((p: Json) => `bo-sung:${p.ma}`));
+    // GL-4f: bản tiến độ nhập từ tệp XML Microsoft Project của dự án có nhapTienDoTuMsp, nối sau.
+    expect(units.slice(87)).toEqual(mspProjects(data).map((p: Json) => `tien-do-msp:${p.ma}`));
+    expect(units).toHaveLength(89);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -204,8 +206,9 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     const db = t.prisma;
     for (const p of data.duAn.filter((x: Json) => x.giaiDoan === 'DANG_THI_CONG')) {
       const project = await db.project.findUniqueOrThrow({ where: { code: `${p.ma}${suffix}` } });
-      const schedule = await db.schedule.findFirstOrThrow({ where: { projectId: project.id } });
-      expect(schedule.status).toBe('DANG_DUNG');
+      // GL-4f: dự án nhập thêm bản tiến độ từ tệp XML (nháp) — bản đang dùng vẫn là bản của GL-4b.
+      const schedule = await db.schedule.findFirstOrThrow({ where: { projectId: project.id, status: 'DANG_DUNG' } });
+      expect(schedule.name).not.toBe(mspScheduleName(p.ma));
       const baselines = await db.scheduleBaseline.findMany({ where: { scheduleId: schedule.id } });
       expect(baselines).toHaveLength(1);
       const director = data.nguoiDung.find((u: Json) => u.vaiTro === 'GIAM_DOC_DU_AN' && u.duAn.includes(p.ma));
@@ -387,6 +390,51 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     for (const flag of ['DE_XUAT_VAT_TU_CHO_DUYET', 'VUOT_DINH_MUC_CANH_BAO', 'VUOT_DINH_MUC_CHAN']) expect(operatingProjects(data).some((p: Json) => p.tinhHuong.includes(flag))).toBe(true);
   });
 
+  it('GL-4f: dự án có nhapTienDoTuMsp có bản tiến độ thứ hai nhập qua API từ tệp XML — nháp, đủ hạng mục và dòng BOQ, baseline 0 nháp, bản đang dùng giữ nguyên', async () => {
+    const db = t.prisma;
+    for (const p of data.duAn.filter((x: Json) => x.giaiDoan === 'DANG_THI_CONG')) {
+      const project = await db.project.findUniqueOrThrow({ where: { code: `${p.ma}${suffix}` } });
+      const schedules = await db.schedule.findMany({ where: { projectId: project.id }, orderBy: { createdAt: 'asc' } });
+      if (!mspProjects(data).includes(p)) {
+        expect(schedules).toHaveLength(1);
+        continue;
+      }
+      expect(schedules.map((s) => s.status)).toEqual(['DANG_DUNG', 'NHAP']);
+      const imported = schedules[1];
+      expect(imported.name).toBe(mspScheduleName(p.ma));
+      const main = await db.contract.findFirstOrThrow({ where: { projectId: project.id, direction: 'NHAN_THAU' } });
+      expect(imported.contractId).toBe(main.id);
+      const imports = await db.scheduleImport.findMany({ where: { scheduleId: imported.id } });
+      expect(imports).toHaveLength(1);
+      expect(imports[0].kind).toBe('MSP_XML');
+      expect(await db.attachment.count({ where: { projectId: project.id, entityType: 'ScheduleImport' } })).toBe(1);
+
+      // Mỗi dòng BOQ (phần việc của 368, có hạng mục) một công việc; mỗi hạng mục chứa chúng một việc tóm tắt.
+      const tasks = await db.scheduleTask.findMany({ where: { scheduleId: imported.id }, include: { quantities: true } });
+      const current = await db.scheduleTask.findMany({ where: { scheduleId: schedules[0].id, kind: 'CONG_VIEC' }, include: { quantities: true } });
+      const lineCount = current.reduce((sum, c) => sum + c.quantities.length, 0);
+      expect(tasks.filter((x) => x.kind === 'CONG_VIEC')).toHaveLength(lineCount);
+      expect(tasks.filter((x) => x.kind === 'TOM_TAT').length).toBeGreaterThanOrEqual(current.length);
+      expect(tasks.filter((x) => x.kind === 'MOC')).toHaveLength(0);
+      expect(tasks.every((x) => x.externalUid !== null && x.quantities.length === 0)).toBe(true);
+      // Việc con của một hạng mục nằm trong khoảng ngày của công việc cùng hạng mục ở bản đang dùng.
+      const nodes = await db.wbsNode.findMany({ where: { projectId: project.id } });
+      for (const c of current.slice(0, 3)) {
+        const path = (id: string | null): string => {
+          const n = nodes.find((x) => x.id === id)!;
+          return n.parentId ? `${path(n.parentId)}.${n.code}` : n.code;
+        };
+        const code = path(c.wbsNodeId);
+        const leaves = tasks.filter((x) => x.kind === 'CONG_VIEC' && x.wbsCode?.startsWith(`${code}.`) && x.wbsCode.split('.').length === code.split('.').length + 1);
+        expect(leaves).toHaveLength(c.quantities.length);
+        expect(leaves.every((x) => x.plannedStart >= c.plannedStart && x.plannedEnd <= c.plannedEnd)).toBe(true);
+      }
+      expect(await db.scheduleDependency.count({ where: { scheduleId: imported.id } })).toBe(lineCount - current.length);
+      const baselines = await db.scheduleBaseline.findMany({ where: { scheduleId: imported.id } });
+      expect(baselines.map((b) => b.status)).toEqual(['NHAP']);
+    }
+  });
+
   it('GL-3: chạy lại không nhân đôi — đã nạp đủ thì bỏ qua ngay; mất dấu tiến độ thì danh mục bỏ qua mã đã có, dự án đã có ghi "dở dang" và không nạp lại', async () => {
     // Chỉ đếm dữ liệu của lần nạp này (các tệp kiểm thử khác chạy song song trên cùng cơ sở dữ liệu).
     const mine = { endsWith: suffix };
@@ -407,6 +455,8 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
         t.prisma.fuelLog.count({ where: { machine: { code: mine } } }),
         t.prisma.warehouse.findMany({ where: { code: mine }, select: { id: true } }).then((ws) => t.prisma.stockVoucher.count({ where: { warehouseId: { in: ws.map((w) => w.id) } } })),
         t.prisma.project.findMany({ where: { code: mine }, select: { id: true } }).then((ps) => t.prisma.materialRequisition.count({ where: { projectId: { in: ps.map((x) => x.id) } } })),
+        t.prisma.project.findMany({ where: { code: mine }, select: { id: true } }).then((ps) => t.prisma.schedule.count({ where: { projectId: { in: ps.map((x) => x.id) } } })),
+        t.prisma.project.findMany({ where: { code: mine }, select: { id: true } }).then((ps) => t.prisma.scheduleImport.count({ where: { projectId: { in: ps.map((x) => x.id) } } })),
       ]);
     const before = await count();
     const again = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 180_000 }, store);
@@ -422,7 +472,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     expect(last.xong).toBe(true);
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);

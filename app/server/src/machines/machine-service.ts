@@ -8,7 +8,6 @@ import { writeAudit } from '../common/audit.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
-import { today } from '../contracts/versioning.js';
 import { locationsAt } from './dispatch-service.js';
 import { machineConfigOf, MACHINE_SETTING_KEY, type MachineConfig } from './machine-calc.js';
 import { fuelConsumption, OPEN_WORK_ORDER_STATUSES, planState, quantityText, type ConsumptionResult, type Measure, type PlanState } from './maintenance-calc.js';
@@ -65,7 +64,9 @@ export async function machineLastProjects(db: Db, ids: readonly string[]): Promi
   fuels.forEach((f) => offer(f.machineId, f.projectId, f.date.getTime()));
   const result = new Map([...best].map(([k, v]) => [k, v.projectId]));
   // M13-8 (docs/49 mục 3.4): máy có điều động đã xác nhận phủ hôm nay thì nơi đang ở là dự án của điều động đó (ưu tiên hơn lần dùng gần nhất).
-  for (const [machineId, projectId] of await locationsAt(db, 'MAY', ids, today())) result.set(machineId, projectId);
+  // "Hôm nay" theo giờ Việt Nam (UTC+7) như nhật ký, chấm công, điều động — tránh lệch một ngày từ 0 giờ đến 7 giờ sáng (sửa lỗi kiểm thử M13-8 bài 11, làm cùng GL-4f).
+  const vnToday = new Date(`${new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)}T00:00:00.000Z`);
+  for (const [machineId, projectId] of await locationsAt(db, 'MAY', ids, vnToday)) result.set(machineId, projectId);
   return result;
 }
 
