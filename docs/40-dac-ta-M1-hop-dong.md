@@ -117,6 +117,8 @@ Theo GPT (khoản 1, 2 Điều 33 NĐ 210/2026; Điều 94–95 Luật Xây dự
 | Giám đốc dự án | Xem toàn bộ dự án được giao; duyệt phụ lục, chế độ áp dụng |
 | Ban giám đốc | Xem mọi dự án |
 | Chỉ huy trưởng | Xem hợp đồng, BOQ dự án mình; không thấy đơn giá giao thầu nếu không được cấp |
+| Đội trưởng (M13-1, `docs/49` mục 5) | Lập thẻ chấm công của tổ mình, báo hỏng máy; không thấy đơn giá nội bộ |
+| Phòng thiết bị (M13-1, `docs/49` mục 5) | Hồ sơ máy, bảo dưỡng, sửa chữa, máy thuê, điều phối máy |
 
 Người lập không tự duyệt (IAM-02, bản tối thiểu): áp cho duyệt phụ lục, xác nhận quy định áp dụng, cấp tạm ứng, đánh giá chỉ huy trưởng.
 

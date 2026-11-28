@@ -65,6 +65,8 @@ const VoucherInput = z.object({
   doiTuongXuat: z.enum(['HANG_MUC', 'TO_DOI', 'THAU_PHU']).nullable().optional(),
   hangMucId: zUuid.nullable().optional(),
   toDoi: z.string().trim().max(200).nullable().optional(),
+  /** M13-1 (docs/49 mục 10): tổ đội trong danh mục (tùy chọn); có thì tên tổ lấy theo danh mục khi không ghi `toDoi`. */
+  toDoiId: zUuid.nullable().optional(),
   hopDongThauPhuId: zUuid.nullable().optional(),
   phieuGocId: zUuid.nullable().optional(),
   lyDo: z.string().trim().max(1000).nullable().optional(),
@@ -80,7 +82,7 @@ type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 type ExistingLine = { id: string; materialId: string; unitCost: bigint | null };
 
 interface Prepared {
-  header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | null; wbsNodeId: string | null; crewName: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; reason: string | null; note: string | null };
+  header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | null; wbsNodeId: string | null; crewName: string | null; crewId: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; reason: string | null; note: string | null };
   lines: { materialId: string; quantity: string; documentQuantity: string | null; unitCost: bigint | null; lotNumber: string | null; boqLineKey: string | null; sourceLineId: string | null; purchaseOrderLineId: string | null; note: string | null; sortOrder: number }[];
 }
 
@@ -327,7 +329,7 @@ export class StockVouchersController {
   private async prepare(scoped: ScopedPrisma, me: UserContext, warehouse: WarehouseRow, input: VoucherBody, existing: readonly ExistingLine[]): Promise<Prepared> {
     const kind = input.loai;
     const problems: string[] = [];
-    const header: Prepared['header'] = { date: input.ngay, toWarehouseId: null, partnerId: null, documentRef: null, issueTarget: null, wbsNodeId: null, crewName: null, subcontractId: null, sourceVoucherId: null, purchaseOrderId: null, reason: input.lyDo || null, note: input.ghiChu || null };
+    const header: Prepared['header'] = { date: input.ngay, toWarehouseId: null, partnerId: null, documentRef: null, issueTarget: null, wbsNodeId: null, crewName: null, crewId: null, subcontractId: null, sourceVoucherId: null, purchaseOrderId: null, reason: input.lyDo || null, note: input.ghiChu || null };
     const showPrice = canSeeStockPrice(me, warehouse.projectId);
     const pricedKinds: readonly VoucherKind[] = ['PHIEU_NHAP', 'KIEM_KE', 'DIEU_CHINH'];
     if (input.dong.some((d) => d.donGia !== undefined && d.donGia !== null)) {
@@ -365,6 +367,12 @@ export class StockVouchersController {
         header.wbsNodeId = input.hangMucId ?? null;
       }
       if (header.issueTarget === 'TO_DOI') {
+        // M13-1: chọn tổ trong danh mục tổ đội (Crew) thì giữ mã tổ; tên tổ dạng chữ vẫn nhận cho bộ phận không có trong danh mục.
+        const crew = input.toDoiId ? await this.prisma.crew.findUnique({ where: { id: input.toDoiId }, select: { id: true, name: true, active: true } }) : null;
+        if (input.toDoiId && !crew) problems.push('Không tìm thấy tổ đội trong danh mục.');
+        else if (crew && !crew.active) problems.push(`Tổ đội "${crew.name}" đã ngừng dùng.`);
+        header.crewId = crew?.id ?? null;
+        if (!input.toDoi && crew) input.toDoi = crew.name;
         if (!input.toDoi) problems.push('Phải ghi tên tổ đội, bộ phận nhận vật tư.');
         header.wbsNodeId = warehouse.projectId && input.hangMucId && (await scoped.wbsNode.findFirst({ where: { id: input.hangMucId, projectId: warehouse.projectId }, select: { id: true } })) ? input.hangMucId : null;
       }

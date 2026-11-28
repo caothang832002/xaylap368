@@ -61,6 +61,7 @@ import { RequisitionsController } from './purchasing/requisitions.controller.js'
 import { SupplierInvoicesController } from './purchasing/supplier-invoices.controller.js';
 import { DeliveryNotesController } from './purchasing/delivery-notes.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { LaborController } from './labor/labor.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminders/notifier.js';
@@ -144,6 +145,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CostBudgetsController,
     CostEntriesController,
     CostReportController,
+    LaborController, // M13-1
   ],
   providers: [
     InitialAdminBootstrap,

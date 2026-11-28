@@ -177,3 +177,19 @@ M13-1 danh mục nhân công: tổ đội, công nhân, nghề, đơn giá công
 - `docs/40` mục 5 (vai trò): thêm `DOI_TRUONG`, `PHONG_THIET_BI` — M13-1.
 - DS-5 (nhân sự): nối `Worker.employeeId` với hồ sơ nhân sự, bảng lương đọc bảng công tháng của M13, không tạo bảng chấm công công trình thứ hai. DS-7 (sản lượng, giá thành ngày): đọc giờ công, giờ máy theo dòng công việc của thẻ đã duyệt. DS-9 (an toàn): thẻ an toàn, huấn luyện của công nhân gắn vào `Worker`; điểm danh họp an toàn có thể lấy danh sách có mặt của thẻ chấm công. DS-10 (camera): đối chiếu số người có mặt và giờ máy với thẻ đã duyệt.
 - `docs/10`: thêm đề xuất PL-52, PL-53, PL-54 (đã thêm trong việc DS-3).
+
+## 11. Ghi chú triển khai M13-1 (28/11/2026, luồng A)
+Đã làm: danh mục nhân công — `app/server/src/labor/labor-calc.ts` (cấu hình `chamCong`, tra đơn giá công hiệu lực), `labor.controller.ts` (tổ đội, công nhân, đơn giá công, cấu hình); migration `20261128080000_viec_m13_1_danh_muc_nhan_cong` (bảng `Crew`, `Worker`, `LaborRate`, hai vai trò `DOI_TRUONG`, `PHONG_THIET_BI`, cột `StockVoucher.crewId`); mười quyền mới của M13 trong `permissions.ts` theo bảng mục 5; công nhân vào bảng kê dữ liệu cá nhân (M8-3). 8 bài kiểm thử (`tests/server/labor.test.ts`), có phần che của bài bắt buộc 12. Chưa có màn hình (M13-3, M13-7).
+
+- **Đường dẫn**: `GET/POST to-doi`, `GET/PATCH to-doi/:id`; `GET/POST cong-nhan`, `GET/PATCH cong-nhan/:id`, `GET cong-nhan/:id/don-gia?ngay=`; `GET/POST don-gia-cong`, `DELETE don-gia-cong/:id`; `GET/PUT cau-hinh-cham-cong`. Phiếu xuất kho cho tổ đội nhận thêm `toDoiId` (trả về `toDoiId`).
+- **Công nhân**: đầu vào từ chối mọi trường lạ (gửi số căn cước, điện thoại, tài khoản là lỗi 400), bảng không có cột nào như vậy. `employeeId` để trống chờ M19-1.
+- **Đơn giá công**: chỉ thêm dòng có hiệu lực từ ngày, không sửa đè; chỉ xóa được dòng chưa đến ngày hiệu lực. Thứ tự tra: riêng công nhân → nghề × bậc → nghề (dòng không ghi bậc). Không có thì null, không đoán.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Giờ trong cấu hình ghi bằng phút** (một công 480 phút, bước 15 phút) để không dùng số thực; giờ tối đa một ca mặc định 24 giờ (chỉ chặn nhập nhầm).
+2. **Danh mục nghề mặc định**: thợ cốp pha, thợ sắt, thợ bê tông, thợ nề, thợ hàn, lái máy, lao động phổ thông; lý do vắng: nghỉ phép, việc riêng, ốm, không báo; lý do máy chờ: chờ việc, chờ vật tư, thời tiết, hỏng. Công nhân mới phải chọn nghề trong danh mục.
+3. **Ai xem danh mục**: mọi người có một trong các quyền chấm công, danh mục nhân công, đơn giá nội bộ, máy, điều phối (ở bất kỳ dự án nào) thấy cả danh mục tổ đội, công nhân (không có tiền). Lọc "chỉ tổ, người điều động về dự án mình" làm cùng bảng điều động ở M13-8.
+4. **Ai sửa**: danh mục nhân công — người có `NHAN_CONG_DANH_MUC_SUA` ở bất kỳ dự án nào (chỉ huy trưởng, giám đốc dự án, quản trị), giống danh mục vật tư; đơn giá công — người có `DON_GIA_NOI_BO_XEM` ở bất kỳ dự án nào (kế toán, kế toán trưởng, giám đốc dự án, ban giám đốc).
+5. Thủ kho có thêm `MAY_BAO_HONG`, kỹ thuật hiện trường có `CHAM_CONG_LAP`, `MAY_BAO_HONG` (đúng bảng mục 5). Tổ đổi loại mà không ghi cách ghi chi phí thì lấy mặc định của loại mới; tổ còn công nhân đang làm không ngừng dùng được.
+
+Chưa có: cấu hình `mayThiCong` (M13-4), lọc danh mục theo điều động (M13-8), xuất Excel danh mục.

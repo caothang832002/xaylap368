@@ -39,6 +39,10 @@ enum Role {
   TU_VAN_GIAM_SAT
   CHU_DAU_TU
   THAU_PHU
+  /// M13-1 (docs/49 mục 5): đội trưởng, tổ trưởng — lập thẻ chấm công của tổ mình, báo hỏng máy, ghi nhiên liệu.
+  DOI_TRUONG
+  /// M13-1 (docs/49 mục 5): phòng thiết bị, xe máy — hồ sơ máy, bảo dưỡng, sửa chữa, máy thuê, điều phối máy.
+  PHONG_THIET_BI
 }
 
 model User {
@@ -1944,6 +1948,8 @@ model StockVoucher {
   issueTarget     StockIssueTarget?
   wbsNodeId       String?            @db.Uuid
   crewName        String?
+  /// M13-1 (docs/49 mục 10): phiếu xuất cho tổ đội trỏ về danh mục tổ đội (tùy chọn); phiếu cũ chỉ có crewName.
+  crewId          String?            @db.Uuid
   subcontractId   String?            @db.Uuid
   /// Phiếu hoàn: phiếu xuất gốc. Phiếu điều chỉnh: phiếu được điều chỉnh (nếu có).
   sourceVoucherId String?            @db.Uuid
@@ -3477,4 +3483,92 @@ model DeliveryNoteLine {
 
   @@index([noteId])
   @@index([purchaseOrderLineId])
+}
+
+// ---------------------------------------------------------------------------
+// M13-1 (docs/49 mục 3.1): danh mục nhân công — tổ đội, công nhân, đơn giá công nội bộ. Danh mục toàn công ty (không có projectId);
+// dự án nào dùng tổ, người nào do điều động quyết định (việc M13-8).
+
+/// Loại tổ đội: của 368, của thầu phụ, tổ nhận khoán.
+enum CrewKind {
+  CUA_368
+  THAU_PHU
+  KHOAN
+}
+
+/// Cách ghi chi phí nhân công của tổ vào sổ M12: theo công × đơn giá, hoặc không ghi (chi phí đi qua hợp đồng giao thầu, hợp đồng khoán).
+enum CrewCostMode {
+  THEO_CONG
+  KHONG_GHI
+}
+
+enum WorkerKind {
+  BIEN_CHE
+  THOI_VU
+  THAU_PHU
+}
+
+model Crew {
+  id           String       @id @default(uuid()) @db.Uuid
+  code         String       @unique
+  name         String
+  kind         CrewKind
+  /// Đối tác vai trò thầu phụ — bắt buộc khi loại THAU_PHU.
+  partnerId    String?      @db.Uuid
+  /// Tổ trưởng (tài khoản người dùng, tùy chọn): đội trưởng chỉ lập thẻ chấm công cho tổ mình là tổ trưởng (M13-2).
+  leaderUserId String?      @db.Uuid
+  costMode     CrewCostMode
+  active       Boolean      @default(true)
+  note         String?
+  createdById  String?      @db.Uuid
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([partnerId])
+  @@index([leaderUserId])
+}
+
+/// Công nhân: dữ liệu tối thiểu để chấm công. KHÔNG có số căn cước, số tài khoản, số điện thoại (CLAUDE.md; PL-17).
+model Worker {
+  id           String     @id @default(uuid()) @db.Uuid
+  code         String     @unique
+  fullName     String
+  /// Tổ đội hiện tại (tùy chọn).
+  crewId       String?    @db.Uuid
+  /// Nghề — một mục trong danh mục nghề của cấu hình chamCong.
+  trade        String
+  /// Bậc thợ (tùy chọn).
+  grade        Int?
+  kind         WorkerKind
+  /// Chứng chỉ vận hành máy: [{ loaiMay, so, hetHan }] — dữ liệu nhập, phần mềm không tự suy (PL-54).
+  certificates Json       @default("[]")
+  startDate    DateTime?  @db.Date
+  endDate      DateTime?  @db.Date
+  active       Boolean    @default(true)
+  /// Nối với hồ sơ nhân sự (DS-5, việc M19-1); để trống ở M13.
+  employeeId   String?    @db.Uuid
+  note         String?
+  createdById  String?    @db.Uuid
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([crewId])
+  @@index([trade])
+}
+
+/// Đơn giá công nội bộ (đồng/công) có hiệu lực từ ngày: theo nghề × bậc, theo nghề (mọi bậc) hoặc riêng một công nhân (ghi đè).
+/// Đơn giá quản trị để tính chi phí — không phải tiền lương. Chỉ người có DON_GIA_NOI_BO_XEM xem, sửa.
+model LaborRate {
+  id            String   @id @default(uuid()) @db.Uuid
+  trade         String?
+  grade         Int?
+  workerId      String?  @db.Uuid
+  effectiveFrom DateTime @db.Date
+  amount        BigInt
+  note          String?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  @@index([trade, grade, effectiveFrom])
+  @@index([workerId, effectiveFrom])
 }
