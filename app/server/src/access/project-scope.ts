@@ -140,6 +140,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   MachineRental: 'projectId',
   // M13-8: điều động thuộc dự án đến — người theo dự án chỉ thấy điều động về dự án mình; người toàn công ty thấy cả bảng.
   ResourceAssignment: 'projectId',
+  // M14-1 (docs/51 mục M14.3): phiên duyệt và bước thuộc dự án của chứng từ (chứng từ không thuộc dự án: projectId null — chỉ người toàn công ty).
+  ApprovalRequest: 'projectId',
+  ApprovalStep: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

@@ -313,3 +313,23 @@ Thứ tự gợi ý: **M14 trước** (các phân hệ sau dùng luồng duyệt
 - `docs/46` M7: trung tâm nhắc hạn thêm loại `CHO_DUYET` (M14-1), `TRAM_TRON` (M16-1), `DAU_THAU` (M17-1); tổng quan lãnh đạo thêm ô chỉ tiêu (M18-2).
 - DS-5 (nhân sự): kho năng lực đọc hồ sơ nhân sự và chứng chỉ của DS-5 thay cho `KeyPersonnel`. DS-6 (giao việc, KPI cá nhân): dùng thư viện chỉ tiêu và cách chốt kỳ của M18, không tạo thư viện thứ hai. DS-7: lưu bộ số liệu năng suất, đơn giá thực tế theo loại công việc khi kết thúc hạng mục, có hàm tra cứu cho M17-3. DS-8: AI đọc hồ sơ mời thầu (AI-BID) và ghép mẻ – xe – mẫu (AI-MIX) qua lớp AI.
 - `docs/10`: thêm đề xuất PL-55, PL-56 (đã thêm trong việc DS-4).
+
+## 9. Ghi chú lập trình (luồng A)
+
+### 9.1 Việc M14-1 (28/11/2026) — bộ luồng duyệt chung: dữ liệu và API
+Mã: `app/server/src/approvals/` (hàm thuần `approval-calc.ts`, loại chứng từ và bảng mặc định `approval-doc-types.ts`, trình/duyệt/nhắc `approval-service.ts`, ba bộ điều khiển). Bảng: `ApprovalPolicy`, `ApprovalPolicyTier`, `ApprovalPolicyLevel`, `ApprovalRequest`, `ApprovalStep`, `ApprovalDelegation`. Kiểm thử: `tests/server/approvals.test.ts` (bài bắt buộc 1, 2, 3, 5, 6, 7; bài 4 thuộc M14-2).
+
+API: `GET/POST /han-muc`, `GET/PUT /han-muc/:id`, `POST /han-muc/:id/trinh|duyet|tra-lai|het-hieu-luc`, `POST /han-muc/xem-truoc`; `GET /cho-toi-duyet`, `GET /luong-duyet?loai=&chungTuId=`, `GET /luong-duyet/phien/:id`, `POST /luong-duyet/trinh`, `POST /luong-duyet/phien/:id/quyet-dinh|huy`; `GET/POST /uy-quyen`, `POST /uy-quyen/:id/thu-hoi`. Nhắc loại `CHO_DUYET` trong trung tâm nhắc hạn.
+
+Phiên tự động tự quyết (chưa phải quy chế của 368, cần 368 xác nhận cùng mục 7.1):
+1. So hạn mức theo **giá trị tuyệt đối** của số tiền (thay đổi giảm trừ cũng cần cấp trên), như M11. "Từ – đến" tính cả hai đầu; "vượt tỷ lệ", "vượt số ngày" là lớn hơn hẳn. Thiếu giá trị cần so thì điều kiện sai (rơi xuống bậc sau).
+2. Cấp `THEO_DU_AN` nhận cả người có vai trò đó gán **toàn công ty**; `TOAN_CONG_TY` chỉ nhận người gán toàn công ty.
+3. Cấp `TAT_CA`: phải đủ mọi người có vai trò ở phạm vi, **trừ** người lập, người trình và người đã duyệt cấp khác của cùng phiên (nếu không, cấp không bao giờ xong). Lúc trình, cấp nào không có ai duyệt được thì trả cảnh báo (không chặn).
+4. Ủy quyền: người lập ủy quyền phải tự có vai trò xuất hiện trong bảng hạn mức (hiệu lực hoặc mặc định) của các loại chứng từ ủy quyền; lúc duyệt thay chỉ tính vai trò của chính người ủy quyền (không ủy quyền tiếp). Duyệt thay tính là người ủy quyền đã duyệt (cấp `TAT_CA`). Thời điểm ủy quyền theo giờ (ISO 8601), không chỉ theo ngày.
+5. Trả lại bắt buộc ghi ý kiến. Một người không duyệt hai cấp của cùng phiên kể cả khi một lần là duyệt thay.
+6. Thêm thao tác "thôi dùng" bảng đã hiệu lực (`HET_HIEU_LUC`, quyền `HAN_MUC_DUYET`, có lý do) để quay về phiên bản trước hoặc bảng mặc định.
+7. Chỉ loại `KHAC` (tờ trình khác) trình, duyệt qua API chung; các loại có trang chứng từ riêng trình, duyệt ở trang gốc (nối ở M14-2) để trạng thái chứng từ luôn khớp phiên duyệt. Loại `DON_VI` của điều kiện đã có nhưng dự án chưa gắn đơn vị nên hiện luôn sai.
+8. Nhắc `CHO_DUYET` tính theo giờ từ lúc bắt đầu chờ cấp hiện tại; khóa nhắc theo phiên + cấp; dòng nhắc không ghi số tiền. Phiên không thuộc dự án không vào nhắc.
+9. Quyền mặc định: `HAN_MUC_DUYET` — ban giám đốc; `UY_QUYEN_LAP` — giám đốc dự án, ban giám đốc, kế toán trưởng, chỉ huy trưởng; `UY_QUYEN_QUAN_LY` — ban giám đốc (quản trị có mọi quyền).
+
+Chưa có (việc sau): nối các phân hệ và chép bước duyệt cũ (M14-2); màn hình Chờ tôi duyệt, cấu hình hạn mức, ủy quyền, khung Luồng duyệt (M14-3).
