@@ -14,6 +14,7 @@
 import { CalendarClock, Stamp, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, CheckInput, Collapsible, DateInput, Dialog, EmptyState, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type ButtonVariant } from '../components/ui';
 import {
@@ -979,6 +980,8 @@ function ApprovalTab({ c, actions, reload }: { c: ChangeDetail; actions: ChangeA
         )}
         {actions.includes('DUYET') && own && lastLevel && canPartialApprove(c) && <PartialApproveForm c={c} reload={reload} />}
       </Card>
+      {/* M14-3: khung Luồng duyệt dùng chung — bảng hạn mức đã áp, duyệt thay cho ai, đang chờ ai. */}
+      <ApprovalFlow key={`${c.trangThai}-${c.lichSuDuyet.length}`} loai="THAY_DOI_HOP_DONG" chungTuId={c.id} />
       <Card title={own ? 'Quyết định của 368 (hợp đồng giao thầu)' : 'Quyết định của bên giao thầu'}>
         {own && <p className="ui-chu-phu ui-chu-nho">Hợp đồng giao thầu không có bước gửi: duyệt đủ các cấp nội bộ là quyết định của 368.</p>}
         {decided ? (

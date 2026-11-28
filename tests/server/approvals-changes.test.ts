@@ -95,6 +95,9 @@ describe.skipIf(!hasDatabase)('M14-2c: thay đổi hợp đồng qua bộ luồn
     const [first] = await trace(big.id);
     expect(first).toMatchObject({ lan: 1, trangThai: 'DANG_DUYET', capDangCho: 1, bangHanMuc: { macDinh: true }, nguoiTrinh: { id: editor.id } });
     expect(first!.cap.map((c) => c.cap)).toEqual([1, 2]);
+    // M14-3: hộp Chờ tôi duyệt của giám đốc dự án có thay đổi này, kèm mã, tên dự án.
+    const inbox = (await call('get', director, '/cho-toi-duyet?loai=THAY_DOI_HOP_DONG', undefined, 200)) as { muc: { chungTuId: string; maDuAn: string | null; tenDuAn: string | null; cap: number; tongCap: number }[] };
+    expect(inbox.muc.find((m) => m.chungTuId === big.id)).toMatchObject({ maDuAn: expect.any(String), tenDuAn: 'Dự án giả lập (luồng duyệt thay đổi hợp đồng)', cap: 1, tongCap: 2 });
     await post(director, `/thay-doi/${big.id}/tra-lai`, { lyDo: 'Bổ sung bản vẽ (giả lập)' });
     expect((await trace(big.id))[0]!.trangThai).toBe('TRA_LAI');
     await post(editor, `/thay-doi/${big.id}/trinh-duyet`);

@@ -44,6 +44,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [collapsed, setCollapsed] = useState(() => remembered(COLLAPSED_KEY) === '1');
   const [drawer, setDrawer] = useState(false);
   const [reminders, setReminders] = useState<number | null>(null);
+  const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [notFound, setNotFound] = useState(false);
 
@@ -63,10 +64,13 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
     if (!known || external) return;
     let cancelled = false;
     api.get<{ muc?: unknown[] }>('/nhac-han').then((board) => !cancelled && setReminders(Array.isArray(board?.muc) ? board.muc.length : null)).catch(() => undefined);
+    // M14-3: số chứng từ đang chờ tôi duyệt cho mục menu "Chờ tôi duyệt" (máy chủ bản cũ không có thì không hiện số).
+    api.get<{ tong?: number }>('/cho-toi-duyet').then((inbox) => !cancelled && setPendingApprovals(typeof inbox?.tong === 'number' ? inbox.tong : null)).catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, [known, external]);
+  const countOf = (item: MenuItem) => (item.countKey === 'cho-toi-duyet' ? pendingApprovals : null);
 
   // Dự án đang làm: theo trang đang mở nếu địa chỉ có mã dự án; không thì giữ lựa chọn trước; chưa có thì lấy dự án đầu tiên.
   const routeProject = projectOfRoute(route);
@@ -117,6 +121,11 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
                     <a className={`bo-cuc-menu-muc${isActive(item) ? ' active' : ''}`} href={link(item)} aria-current={isActive(item) ? 'page' : undefined} title={item.needsProject && !projectId ? `${item.label}: chọn dự án trước` : item.label}>
                       <Icon aria-hidden="true" />
                       <span className="bo-cuc-menu-chu">{item.label}</span>
+                      {countOf(item) ? (
+                        <span className="bo-cuc-menu-so" aria-label={`${countOf(item)} mục`}>
+                          {countOf(item)! > 99 ? '99+' : countOf(item)}
+                        </span>
+                      ) : null}
                     </a>
                   )}
                 </li>

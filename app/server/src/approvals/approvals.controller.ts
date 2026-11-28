@@ -58,6 +58,9 @@ export class ApprovalsController {
     const rows = (await pendingFor(this.prisma, me)).filter((p) => (!loai || p.request.docType === loai) && (!duAnId || p.request.projectId === duAnId));
     const ids = [...new Set(rows.flatMap((p) => [p.request.submittedById, ...p.thayCho]))];
     const names = new Map((await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
+    // M14-3: mã, tên dự án cho màn hình Chờ tôi duyệt (chỉ dự án của các phiên đang chờ chính người xem).
+    const projectIds = [...new Set(rows.map((p) => p.request.projectId).filter((x): x is string => Boolean(x)))];
+    const projects = new Map((await this.prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true } })).map((p) => [p.id, p]));
     const now = Date.now();
     return {
       tong: rows.length,
@@ -69,6 +72,8 @@ export class ApprovalsController {
         chungTuId: r.docId,
         tieuDe: r.title,
         duAnId: r.projectId,
+        maDuAn: r.projectId ? (projects.get(r.projectId)?.code ?? null) : null,
+        tenDuAn: r.projectId ? (projects.get(r.projectId)?.name ?? null) : null,
         soTien: canSeeAmount(me, r.docType, r.projectId) && r.amount !== null ? r.amount.toString() : null,
         nguoiTrinh: { id: r.submittedById, hoTen: names.get(r.submittedById) ?? null },
         trinhLuc: r.submittedAt,

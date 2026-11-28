@@ -25,6 +25,7 @@ import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
 import { DispatchPage } from './pages/DispatchPage';
+import { ApprovalInboxPage } from './pages/ApprovalInboxPage';
 import { MachineDetailPage, MachineSectionPage, RentalRedirectPage, WorkOrderDetailPage } from './pages/MachinePage';
 import { PaymentProjectPage } from './pages/PaymentListPage';
 import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
@@ -168,6 +169,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'bao-lanh' && page && <GuaranteeBookPage />}
       {route.page === 'bao-hiem-bao-hanh-du-an' && page && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'nhac-han' && page && <RemindersPage />}
+      {route.page === 'cho-toi-duyet' && page && <ApprovalInboxPage />}
       {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
     </AppShell>

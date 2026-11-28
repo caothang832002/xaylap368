@@ -51,6 +51,7 @@ export type Route =
   | { page: 'dieu-phoi' }
   | { page: 'bao-lanh' }
   | { page: 'nhac-han' }
+  | { page: 'cho-toi-duyet' }
   | { page: 'quan-tri'; tab: AdminTab }
   | { page: 'tai-khoan' };
 
@@ -123,6 +124,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'tong-quan') return { page: 'tong-quan' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };
   if (parts[0] === 'nhac-han') return { page: 'nhac-han' };
+  // M14-3: hộp Chờ tôi duyệt.
+  if (parts[0] === 'cho-toi-duyet') return { page: 'cho-toi-duyet' };
   // M8-7: tài khoản của tôi (tự đổi mật khẩu).
   if (parts[0] === 'tai-khoan') return { page: 'tai-khoan' };
   // M8-5: quản trị — người dùng, tài khoản ngoài, nhật ký truy cập.

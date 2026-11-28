@@ -77,3 +77,8 @@ GD-2 quá lớn cho một lần chạy nên chia hai phần (theo `docs/02`, m�
 - **Dưới 900px** không vẽ Gantt (hook `schedule/useNarrow.ts`, cùng ngưỡng với `layout.css`).
 - Ảnh chụp: 11 ảnh `tien-do-*`; `menu-dien-thoai.png` chụp lại vì menu có thêm mục Tiến độ. Kiểm tra tràn ngang nay soát 199 lượt trang.
 - **Cập nhật M12-4b**: hộp thoại thêm – sửa công việc, khối gập mở "Sửa phụ thuộc", "Sửa dòng khối lượng gắn" (mỗi dòng một khối ô xếp dọc `ui-dong-lap`), "Lịch làm việc và ngày nghỉ của dự án", "Quản lý bản tiến độ này"; lỗi của máy chủ hiện cạnh nút trong hộp thoại. Thêm 6 ảnh chụp; kiểm tra tràn ngang nay soát 205 lượt trang.
+
+## 12. Ghi chú màn hình Luồng duyệt (M14-3 — quyết định của phiên tự động, 28/11/2026)
+- Màn hình **Chờ tôi duyệt** (`#/cho-toi-duyet`) và khung **Luồng duyệt** dùng chung (`approvals/ApprovalFlow.tsx`) chỉ dùng bộ thành phần `components/ui`. Khung đặt dưới phần duyệt của trang chứng từ; nút duyệt vẫn ở trang gốc.
+- **Số đếm cạnh mục menu**: thuộc tính `countKey` của mục menu (`menu.ts`), lớp `bo-cuc-menu-so` trong `layout.css` (nền màu nhấn, chữ màu chữ chính; ẩn khi menu thu gọn, hiện lại trong ngăn kéo điện thoại).
+- Ảnh chụp: `cho-toi-duyet-may-tinh.png`, `cho-toi-duyet-dien-thoai.png`; kiểm tra tràn ngang nay soát 217 lượt trang.

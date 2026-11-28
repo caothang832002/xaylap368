@@ -157,6 +157,24 @@ a.bo-cuc-menu-muc:hover {
   font-size: 11px;
 }
 
+/* M14-3: số đếm cạnh mục menu (ví dụ "Chờ tôi duyệt"). */
+.bo-cuc-menu-so {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--mau-nhan);
+  color: var(--chu);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bo-cuc-thu-gon .bo-cuc-menu-so {
+  display: none;
+}
+
 .bo-cuc-nut-thu-gon {
   display: flex;
   align-items: center;
@@ -432,6 +450,7 @@ a.bo-cuc-menu-muc:hover {
 
   .bo-cuc-thu-gon .bo-cuc-menu-chu,
   .bo-cuc-thu-gon .bo-cuc-menu-nhan,
+  .bo-cuc-thu-gon .bo-cuc-menu-so,
   .bo-cuc-thu-gon .bo-cuc-menu-tieu-de {
     display: revert;
   }

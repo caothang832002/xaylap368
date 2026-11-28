@@ -5,6 +5,7 @@
 import { Download, FileSpreadsheet, Printer, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, downloadFile } from '../api';
+import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, Badge, Status, useLoad, usePermission, Warnings } from '../components/common';
 import { Breadcrumb, Button, Card, CheckInput, EmptyState, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextInput } from '../components/ui';
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
@@ -87,6 +88,8 @@ function Detail({ p, tab, reload }: { p: PeriodDetail; tab: string; reload: () =
       </div>
       {tab === 'khoi-luong' && <LinesTab p={p} editable={p.status === 'NHAP' && can.lap} reload={reload} />}
       {tab === 'tong-hop' && <SummaryTab p={p} editable={p.status === 'NHAP' && can.lap} reload={reload} />}
+      {/* M14-3: khung Luồng duyệt dùng chung (các cấp, ai đã duyệt, thay cho ai, đang chờ ai). */}
+      {tab === 'tong-hop' && <ApprovalFlow key={p.status} loai="KY_THANH_TOAN" chungTuId={p.id} />}
       {tab === 'ho-so' && <DossierTab p={p} editable={can.lap && p.status !== 'DA_CHOT' && p.status !== 'HUY'} subcontract={contract.data?.direction === 'GIAO_THAU'} />}
       {tab === 'ban-in' && <PrintTab id={p.id} />}
     </>

@@ -92,7 +92,7 @@ describe('M8-5: hàm thuần và menu của màn hình Quản trị', () => {
     expect(visibleMenu({ taiKhoanNgoai: true, vaiTro: [{ vaiTro: 'THAU_PHU', duAnId: 'p1', quyen: ['NGUOI_DUNG_QUAN_LY', 'DONG_TIEN_XEM', 'KHO_XEM'] }] }).flatMap((g) => g.items.map((i) => i.label))).toEqual(['Dự án', 'Hợp đồng']);
     // Mọi mục không khai báo vai trò ngoài đều ẩn với tài khoản ngoài.
     const closed = MENU.flatMap((g) => g.items).filter((i) => !i.externalRoles).map((i) => i.id);
-    expect(closed).toEqual(['tong-quan', 'cham-cong', 'may-thi-cong', 'dieu-phoi', 'tien-do', 'vat-tu-kho', 'ho-so', 'thay-doi', 'thanh-toan', 'chi-phi', 'dong-tien', 'bao-lanh', 'bao-hiem-bao-hanh', 'nhac-han', 'quan-tri']);
+    expect(closed).toEqual(['tong-quan', 'cho-toi-duyet', 'cham-cong', 'may-thi-cong', 'dieu-phoi', 'tien-do', 'vat-tu-kho', 'ho-so', 'thay-doi', 'thanh-toan', 'chi-phi', 'dong-tien', 'bao-lanh', 'bao-hiem-bao-hanh', 'nhac-han', 'quan-tri']);
   });
 
   it('tham số tra nhật ký bỏ ô trống; phạm vi vai trò; giờ Việt Nam; tóm tắt chi tiết không lộ tham số thô', () => {

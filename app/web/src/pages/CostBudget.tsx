@@ -6,6 +6,7 @@
 import { Download, FileSpreadsheet, Plus, Trash2, Wand2 } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
+import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, errorText, Status, useLoad, usePermission } from '../components/common';
 import { Button, CheckInput, DataTable, DateInput, Dialog, EmptyState, FormActions, Notice, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
 import {
@@ -165,6 +166,8 @@ function BudgetDetailBody({ projectId, d, canEdit, onChanged }: { projectId: str
       {mode === 'boq' && <FromBoq projectId={projectId} d={d} onCancel={() => setMode('xem')} onDone={onChanged} />}
       {mode === 'huy' && <CancelBudget d={d} onCancel={() => setMode('xem')} onDone={onChanged} />}
       {mode !== 'sua' && <LinesTable lines={d.dong} />}
+      {/* M14-3: khung Luồng duyệt dùng chung. */}
+      {mode === 'xem' && <ApprovalFlow loai="DU_TOAN_NOI_BO" chungTuId={d.id} />}
     </>
   );
 }

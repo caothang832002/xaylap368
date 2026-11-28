@@ -102,6 +102,16 @@ const bhGuarantees = [{ id: 'bl-bh', contractId: 'c1', type: 'BAO_HANH', letterN
 
 // M7-2: trung tâm nhắc hạn — đủ các loại, có bảng đếm theo loại và thông báo mới (mọi tên, số đều là giả).
 const rm = (loai, id, moTa, hetHan, muc, duAnId = 'p1') => ({ loai, id, duAnId, moTa, hetHan, khoa: `${loai}:${id}`, muc });
+// M14-3: hộp Chờ tôi duyệt (dữ liệu giả lập).
+const choToiDuyet = {
+  tong: 3,
+  cacLoai: [{ loai: 'DON_MUA', ten: 'Đơn mua' }, { loai: 'KY_THANH_TOAN', ten: 'Kỳ thanh toán' }, { loai: 'THAY_DOI_HOP_DONG', ten: 'Thay đổi hợp đồng' }],
+  muc: [
+    { id: 'ap1', loai: 'THAY_DOI_HOP_DONG', tenLoai: 'Thay đổi hợp đồng', chungTuId: 'td1', tieuDe: 'Thay đổi PS-001', duAnId: 'p1', maDuAn: 'DA-GL-01', tenDuAn: 'Dự án giả lập', soTien: '300000000', nguoiTrinh: { id: 'u2', hoTen: 'Phòng hợp đồng giả lập' }, trinhLuc: '2026-11-26T02:00:00.000Z', choTu: '2026-11-26T02:00:00.000Z', soGioCho: 30, cap: 2, tongCap: 2, cuaToi: true, thayCho: [] },
+    { id: 'ap2', loai: 'DON_MUA', tenLoai: 'Đơn mua', chungTuId: 'dm1', tieuDe: 'Đơn mua DM-0003', duAnId: 'p1', maDuAn: 'DA-GL-01', tenDuAn: 'Dự án giả lập', soTien: '1250000000', nguoiTrinh: { id: 'u3', hoTen: 'Phòng vật tư giả lập' }, trinhLuc: '2026-11-27T08:00:00.000Z', choTu: '2026-11-27T08:00:00.000Z', soGioCho: 5, cap: 1, tongCap: 1, cuaToi: true, thayCho: [] },
+    { id: 'ap3', loai: 'KY_THANH_TOAN', tenLoai: 'Kỳ thanh toán', chungTuId: 'k1', tieuDe: 'Kỳ thanh toán số 2', duAnId: 'p1', maDuAn: 'DA-GL-01', tenDuAn: 'Dự án giả lập', soTien: null, nguoiTrinh: { id: 'u4', hoTen: 'Kế toán giả lập' }, trinhLuc: '2026-11-27T09:00:00.000Z', choTu: '2026-11-27T09:00:00.000Z', soGioCho: 2, cap: 1, tongCap: 1, cuaToi: false, thayCho: [{ id: 'u5', hoTen: 'Giám đốc dự án khác giả lập' }] },
+  ],
+};
 const reminders = { ngay: '2026-11-27', mocNgay: [30, 15, 7], nhatKyChoXacNhanNgay: 2,
   cacLoai: ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON'],
   tongHop: { tong: 8, quaHan: 4, sapDenHan: 4, theoLoai: { BAO_LANH: { quaHan: 0, sapDenHan: 1 }, CHUNG_CHI: { quaHan: 1, sapDenHan: 0 }, NHAT_KY: { quaHan: 1, sapDenHan: 0 }, BAO_HIEM: { quaHan: 0, sapDenHan: 1 }, KIEM_DINH: { quaHan: 1, sapDenHan: 0 }, BAO_HANH: { quaHan: 1, sapDenHan: 0 }, DE_TRINH: { quaHan: 0, sapDenHan: 1 }, THANH_TOAN: { quaHan: 0, sapDenHan: 1 } } },
@@ -814,6 +824,7 @@ async function mockApi(page) {
     if (url.pathname === '/api/du-an/p1/ai/cau-hinh') return json(aiCauHinh);
     if (url.pathname === '/api/du-an/p1/ai/nhat-ky') return json(aiNhatKy);
     if (url.pathname === '/api/nhac-han') return json(reminders);
+    if (url.pathname === '/api/cho-toi-duyet') return json(choToiDuyet);
     if (url.pathname === '/api/thong-bao') return json(notifications);
     if (url.pathname === '/api/tong-quan') return json(overviewData);
     if (url.pathname === '/api/du-an/p1') return json({ ...projects[0], investmentDecisionDate: '2026-03-01', pmu: { name: 'Ban quản lý dự án giả lập' }, supervisor: { name: 'Tư vấn giám sát giả lập' }, bidPackages: [{ id: 'g1', code: 'XL-02', name: 'Xây lắp cầu chính và đường dẫn (giả lập)', hsmtIssuedDate: '2026-05-10', bidClosingDate: '2026-06-15' }] });
@@ -1079,6 +1090,9 @@ const tdoManage = async (page) => {
     await shoot(browser, 'so-bao-lanh-may-tinh', desktop, loggedIn('bao-lanh')),
     await shoot(browser, 'nhac-han-may-tinh', desktop, loggedIn('nhac-han')),
     await shoot(browser, 'nhac-han-dien-thoai', phone, loggedIn('nhac-han')),
+    // M14-3: Chờ tôi duyệt.
+    await shoot(browser, 'cho-toi-duyet-may-tinh', desktop, loggedIn('cho-toi-duyet')),
+    await shoot(browser, 'cho-toi-duyet-dien-thoai', phone, loggedIn('cho-toi-duyet')),
     // GD-3: chi tiết hợp đồng, nhập BOQ, nhật ký, nghiệm thu.
     await shoot(browser, 'hop-dong-may-tinh', desktop, loggedIn('hop-dong/c1')),
     await shoot(browser, 'hop-dong-dien-thoai', phone, loggedIn('hop-dong/c1')),
