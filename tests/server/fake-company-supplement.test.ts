@@ -60,7 +60,8 @@ describe.skipIf(!hasDatabase)('GL-4e: bổ sung tài khoản, nhật ký, chấm
     expect(before.sheets).toBe(0);
 
     const step = await loadCompanyStep(client, adminToken, data, opts(), store);
-    expect(step.daNapLanNay).toEqual(['bo-sung:tai-khoan', `bo-sung:${CODE}`]);
+    // GL-5: tệp mới có kỹ thuật hiện trường nên dự án có thêm phần tiền (nối sau cùng), nạp sau khi đã có nhật ký.
+    expect(step.daNapLanNay).toEqual(['bo-sung:tai-khoan', `bo-sung:${CODE}`, `tien:${CODE}`]);
     const user = await t.prisma.user.findUniqueOrThrow({ where: { username: `${engineer.tenDangNhap}${suffix}` }, include: { roles: true } });
     expect(user.roles.map((r) => [r.role, r.projectId])).toEqual([['KY_THUAT_HIEN_TRUONG', project.id]]);
 
