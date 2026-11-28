@@ -14,6 +14,7 @@ import { hashPassword } from '../auth/password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { loadChainData, loadContractChanges } from './fake-chain-loader.js';
 import { httpApiClient, loadFakeData, type LoadResult } from './fake-data-loader.js';
+import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
@@ -87,6 +88,29 @@ async function main(): Promise<void> {
           console.log('Đã nạp thêm thay đổi hợp đồng giả lập: 1 phát sinh và 1 gia hạn chờ chấp thuận, 1 điều chỉnh giá đã chấp thuận, 1 mốc trung gian.');
         } else if (chainData.thayDoi) {
           console.log('Hợp đồng giả lập đã có thay đổi hợp đồng; bỏ qua phần này.');
+        }
+        // M12-7e: cơ sở dữ liệu đã nạp bộ toàn chuỗi TRƯỚC khi có phần tiến độ – chi phí thì nạp thêm riêng phần đó (một lần: dự án
+        // giả lập đã có bản tiến độ hoặc dự toán nội bộ nào thì bỏ qua, để không chồng lên dữ liệu người chạy thử đã tự lập).
+        const projectId = result.duAnId;
+        const hasScheduleCost = (await prisma.schedule.count({ where: { projectId } })) > 0 || (await prisma.costBudget.count({ where: { projectId } })) > 0;
+        if (chainData.tienDoChiPhi && !hasScheduleCost) {
+          const login = (username: string | undefined) => {
+            if (!username) throw new Error('Bộ dữ liệu giả lập thiếu tài khoản để nạp tiến độ – chi phí.');
+            return api.login(username, password);
+          };
+          const tokens = { siteManager: await login(result.taiKhoan.CHI_HUY_TRUONG), projectDirector: await login(result.taiKhoan.GIAM_DOC_DU_AN), contracts: await login(result.taiKhoan.PHONG_HOP_DONG), accountant: await login(result.taiKhoan.KE_TOAN) };
+          const boq = (await api.call('GET', `/hop-dong/${contractId}/boq`, {}, tokens.contracts)) as { dong: { lineKey: string; code: string | null; description: string }[] };
+          const lineKeyOf = (key: string) => {
+            const spec = chainData.dongBoq[key];
+            const found = spec && boq.dong.find((l) => l.code === spec.maHieu && l.description.includes(spec.chua));
+            if (!found) throw new Error(`Không tìm thấy dòng BOQ "${key}" của bộ giả lập trong hợp đồng.`);
+            return found.lineKey;
+          };
+          const milestone = await prisma.contractMilestone.findFirst({ where: { contractId, code: chainData.thayDoi?.mocTrungGian?.ma }, select: { id: true } });
+          await loadScheduleAndCost(api, { projectId, contractId, milestoneId: milestone?.id ?? null, lineKeyOf, tokens }, chainData.tienDoChiPhi);
+          console.log('Đã nạp thêm tiến độ – chi phí giả lập: 1 bản tiến độ đang dùng có baseline 0 đã duyệt, 1 dự toán nội bộ đã duyệt, vài bút toán ghi tay.');
+        } else if (chainData.tienDoChiPhi) {
+          console.log('Dự án giả lập đã có bản tiến độ hoặc dự toán nội bộ; bỏ qua phần tiến độ – chi phí.');
         }
       } else {
         const chain = await loadChainData(api, adminToken, result, data, chainData, { suffix: '', password });

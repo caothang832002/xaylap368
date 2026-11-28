@@ -34,6 +34,10 @@ describe('TQ-2: bộ dữ liệu giả lập toàn chuỗi đúng kịch bản c
     const text = readFileSync(new URL('../../data/gia-lap/chuoi-toan-trinh.json', import.meta.url), 'utf8');
     expect(text).not.toMatch(/\b0\d{9,11}\b/);
     expect(text).not.toMatch(/"[^"]*\b\d{12,}\b[^"]*"/);
+    // M12-7e: phần tiến độ – chi phí chỉ dùng các dòng BOQ đã khai; dự toán và bút toán ghi rõ là giả lập.
+    const sc = data.tienDoChiPhi;
+    for (const t of sc.tienDo.congViec) for (const k of t.dongBoq ?? []) expect(Object.keys(data.dongBoq)).toContain(k);
+    expect([...sc.duToan.dong.map((d: { ghiChu: string }) => d.ghiChu), ...sc.soChiPhi.map((e: { moTa: string }) => e.moTa)].every((s: string) => s.includes('giả lập'))).toBe(true);
   });
 });
 
@@ -178,6 +182,57 @@ describe.skipIf(!hasDatabase)('TQ-2: nghiệm thu toàn chuỗi trên dữ liệ
     // Các kỳ thanh toán đã lập không đổi vì thay đổi: kỳ 2 vẫn chưa có khoản nào theo thay đổi.
     const p2 = await get('PHONG_HOP_DONG', `/thanh-toan/ky/${chain.kyThanhToanIds[1]}`);
     expect(p2.tongHop).toMatchObject({ giaTriDeNghi: '462227625', phatSinhDaDuyet: '0', dieuChinhGia: '0' });
+  });
+
+  it('M12-7e (docs/48 mục 6.4–6.6): tiến độ của bộ giả lập — bản đang dùng có baseline 0 đã duyệt, % thực tế lấy từ nhật ký đã xác nhận, một việc lệch baseline, mốc gắn mốc hợp đồng', async () => {
+    const sc = chain.tienDoChiPhi!;
+    expect(sc).not.toBeNull();
+    const list = (await get('CHI_HUY_TRUONG', `/du-an/${m1.duAnId}/tien-do`)) as { id: string; trangThai: string }[];
+    expect(list.map((s) => [s.id, s.trangThai])).toEqual([[sc.tienDoId, 'DANG_DUNG']]);
+    const baseline = await get('GIAM_DOC_DU_AN', `/baseline-tien-do/${sc.baselineId}`);
+    expect(baseline).toMatchObject({ trangThai: 'DA_DUYET', tienDoId: sc.tienDoId });
+    expect(baseline.dong).toHaveLength(data.tienDoChiPhi.tienDo.congViec.length);
+    type Row = { id: string; loai: string; tyLeThucTePhanVan: number; baselineKetThuc: string | null; ketThuc: string; lechKetThucNgay: number | null; quaHan: boolean; mocHopDong: { id: string } | null; khoiLuong: { daXacNhan: string }[] };
+    const p = (await get('CHI_HUY_TRUONG', `/tien-do/${sc.tienDoId}/tinh-hinh?ngay=2026-11-27`)) as { soVoi: { loai: string; baseline: { id: string; so: number } | null }; congViec: Row[]; tongHop: { soViecCham: number } };
+    expect(p.soVoi.baseline).toMatchObject({ id: sc.baselineId, so: 0 });
+    const row = (key: string) => p.congViec.find((c) => c.id === sc.congViec[key])!;
+    // Nhật ký đã xác nhận (28 ngày đầu): 4.000 m3 đắp nền / 6.250,5; 480 m3 cấp phối / 1.125,75; 90 m3 bê tông mố / 152,3 — làm tròn xuống phần vạn.
+    expect(row('DAP_D1')).toMatchObject({ tyLeThucTePhanVan: 6399, quaHan: true, khoiLuong: [{ daXacNhan: '4000.0000' }] });
+    expect(row('CPDD_D1')).toMatchObject({ tyLeThucTePhanVan: 4263, baselineKetThuc: '2026-12-10T00:00:00.000Z', ketThuc: '2026-12-20T00:00:00.000Z', lechKetThucNgay: 10 });
+    expect(row('BT_MO_M1')).toMatchObject({ tyLeThucTePhanVan: 5909 });
+    expect(row('MOC_D1')).toMatchObject({ loai: 'MOC', mocHopDong: { id: chain.thayDoi.mocId } });
+    expect(row('DUONG').loai).toBe('TOM_TAT');
+    expect(p.tongHop.soViecCham).toBeGreaterThan(0); // cố ý có việc chậm để trình diễn cảnh báo
+  });
+
+  it('M12-7e (docs/48 mục 6.4–6.6): chi phí của bộ giả lập — dự toán đã duyệt, sổ có bút toán kho xuất tự gom và bút toán ghi tay, một ô sắp vượt, một ô vượt; tổng quan có % tiến độ và % chi phí', async () => {
+    const sc = chain.tienDoChiPhi!;
+    const budget = await get('GIAM_DOC_DU_AN', `/du-toan-chi-phi/${sc.duToanId}`);
+    expect(budget).toMatchObject({ trangThai: 'DA_DUYET' });
+    const report = await get('GIAM_DOC_DU_AN', `/du-an/${m1.duAnId}/chi-phi/bao-cao?ngay=2026-11-27`);
+    // Dự toán 12.255.000.000; thực tế = 37 tấn xi măng xuất kho × 1.500.000 (tự gom từ phiếu xuất) + 227.000.000 ghi tay.
+    expect(report.tongHop).toMatchObject({ duToan: '12255000000', thucTe: '282500000', tyLeThucHienPhanVan: 231, muc: null });
+    const codes = (await get('KE_TOAN', '/khoan-muc-chi-phi')) as { id: string; ma: string }[];
+    const code = (ma: string) => codes.find((c) => c.ma === ma)!.id;
+    const m1Node = ((await get('KE_TOAN', `/du-an/${m1.duAnId}/chi-phi/so?nguon=KHO_XUAT`)) as { dong: { hangMucId: string; maHangMuc: string; soTien: string }[] }).dong;
+    expect(m1Node.every((e) => e.maHangMuc === 'M1')).toBe(true);
+    expect(m1Node.map((e) => e.soTien).sort()).toEqual(['19500000', '36000000']);
+    const cell = (hangMucId: string | null, ma: string) => report.o.find((x: { hangMucId: string | null; khoanMucId: string }) => x.hangMucId === hangMucId && x.khoanMucId === code(ma));
+    expect(cell(m1Node[0].hangMucId, 'VL')).toMatchObject({ duToan: '60000000', thucTe: '55500000', tyLeThucHienPhanVan: 9250, muc: 'VANG' });
+    // Hai hợp đồng giao thầu của bộ M1 (9,5 tỷ + 1,05 tỷ) là cam kết ở dòng thầu phụ chung, nằm trong dự toán 11 tỷ.
+    expect(cell(null, 'TP')).toMatchObject({ duToan: '11000000000', camKet: '10550000000', muc: null });
+    expect(cell(null, 'TC')).toMatchObject({ duToan: '20000000', thucTe: '22500000', tyLeThucHienPhanVan: 11250, muc: 'DO' });
+    // Chỉ huy trưởng không xem được số tiền chi phí.
+    expect((await get('CHI_HUY_TRUONG', `/du-an/${m1.duAnId}/chi-phi/bao-cao?ngay=2026-11-27`)).tongHop.thucTe).toBeNull();
+    // Tổng quan lãnh đạo: dự án giả lập có % tiến độ và % thực hiện chi phí (2,31%); chỉ huy trưởng thấy % tiến độ, % chi phí là null.
+    type Row = { duAnId: string; tienDoThucTePhanVan: number | null; tienDoSoViecCham: number | null; chiPhiThucHienPhanVan: number | null };
+    const rowOf = async (role: string) => ((await get(role, '/tong-quan?ngay=2026-11-27')).duAn as Row[]).find((r) => r.duAnId === m1.duAnId)!;
+    const director = await rowOf('GIAM_DOC_DU_AN');
+    expect(director.tienDoThucTePhanVan).toBeGreaterThan(0);
+    expect(director.tienDoSoViecCham).toBeGreaterThan(0);
+    expect(director.chiPhiThucHienPhanVan).toBe(231);
+    const chief = await rowOf('CHI_HUY_TRUONG');
+    expect(chief).toMatchObject({ tienDoThucTePhanVan: director.tienDoThucTePhanVan, chiPhiThucHienPhanVan: null });
   });
 
   it('tổng quan lãnh đạo cộng đúng cả chuỗi cho dự án giả lập: chỉ phần của 368; chỉ huy trưởng không thấy số dòng tiền', async () => {

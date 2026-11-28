@@ -75,5 +75,48 @@
       "nguonGoc": "BIEN_DONG_GIA", "ngaySuViec": "2026-09-30", "dienGiai": "Bù giá xi măng quý 3/2026 (giả lập)", "soTien": "18500000",
       "quyetDinh": { "ngay": "2026-10-20", "soVanBan": "Văn bản chấp thuận giả lập số 07/CĐT-GL" }
     }
+  },
+  "tienDoChiPhi": {
+    "ghiChu": "Việc M12-7e (docs/48 mục 6.4–6.6): bản tiến độ lập tay theo đúng các công việc đã có trong nhật ký giả lập, baseline 0 đã duyệt, dự toán nội bộ đã duyệt và vài bút toán ghi tay, để màn hình Tiến độ, Chi phí, Tổng quan có số khi trình diễn. Số liệu đều giả.",
+    "tienDo": {
+      "ten": "Tiến độ thi công gói XL-01 (giả lập)",
+      "congViec": [
+        { "khoa": "DUONG", "ma": "1", "ten": "Đường dẫn hai đầu cầu (giả lập)", "hangMuc": ["DUONG"] },
+        { "khoa": "D1", "cha": "DUONG", "ma": "1.1", "ten": "Đường dẫn đoạn D1", "hangMuc": ["DUONG", "D1"] },
+        { "khoa": "DAP_D1", "cha": "D1", "ma": "1.1.1", "ten": "Đắp nền K95 đoạn D1", "batDau": "2026-09-01", "ketThuc": "2026-10-15", "hangMuc": ["DUONG", "D1"], "gang": true, "dongBoq": ["DAP_D1"] },
+        { "khoa": "CPDD_D1", "cha": "D1", "ma": "1.1.2", "ten": "Móng cấp phối đá dăm loại I đoạn D1", "batDau": "2026-09-21", "ketThuc": "2026-12-10", "hangMuc": ["DUONG", "D1"], "gang": true, "dongBoq": ["CPDD_D1"] },
+        { "khoa": "MOC_D1", "cha": "D1", "ma": "1.1.3", "ten": "Thông xe kỹ thuật đoạn D1", "loai": "MOC", "batDau": "2026-10-31", "hangMuc": ["DUONG", "D1"], "mocHopDong": true },
+        { "khoa": "CAU1", "ma": "2", "ten": "Cầu Sông Giả 1 (giả lập)", "hangMuc": ["CAU-1"] },
+        { "khoa": "BT_MO_M1", "cha": "CAU1", "ma": "2.1", "ten": "Bê tông thân mố M1", "batDau": "2026-09-11", "ketThuc": "2027-01-15", "hangMuc": ["CAU-1", "M1"], "dongBoq": ["BT_MO_M1"] },
+        { "khoa": "TRU_T1", "cha": "CAU1", "ma": "2.2", "ten": "Thi công trụ T1", "batDau": "2027-01-05", "ketThuc": "2027-04-30", "hangMuc": ["CAU-1", "T1"] }
+      ],
+      "phuThuoc": [
+        { "truoc": "DAP_D1", "sau": "CPDD_D1", "kieu": "SS", "doTre": 17 },
+        { "truoc": "CPDD_D1", "sau": "MOC_D1", "kieu": "FS", "doTre": 0 },
+        { "truoc": "BT_MO_M1", "sau": "TRU_T1", "kieu": "SS", "doTre": 90 }
+      ],
+      "baseline": { "ten": "Baseline 0 — kế hoạch gốc (giả lập)" },
+      "doiSauBaseline": { "khoa": "CPDD_D1", "ketThuc": "2026-12-20", "ghiChu": "Sau khi duyệt baseline 0, chỉ huy trưởng lùi ngày kết thúc móng cấp phối 10 ngày để thấy lệch so với baseline." }
+    },
+    "duToan": {
+      "ngayHieuLuc": "2026-08-15",
+      "ghiChu": "Dự toán nội bộ ban đầu (giả lập)",
+      "dong": [
+        { "hangMuc": ["DUONG", "D1"], "khoanMuc": "VL", "soTien": "420000000", "ghiChu": "Đất đắp, cấp phối đá dăm (giả lập)" },
+        { "hangMuc": ["DUONG", "D1"], "khoanMuc": "NC", "soTien": "150000000", "ghiChu": "Nhân công làm đường (giả lập)" },
+        { "hangMuc": ["DUONG", "D1"], "khoanMuc": "MTC", "soTien": "260000000", "ghiChu": "Máy đào, lu, san (giả lập)" },
+        { "hangMuc": ["CAU-1", "M1"], "khoanMuc": "VL", "soTien": "60000000", "ghiChu": "Xi măng và cốt liệu bê tông mố (giả lập)" },
+        { "hangMuc": ["CAU-1", "M1"], "khoanMuc": "NC", "soTien": "45000000", "ghiChu": "Thợ bê tông (giả lập)" },
+        { "hangMuc": null, "khoanMuc": "TP", "soTien": "11000000000", "ghiChu": "Giao thầu cọc khoan nhồi và cốt thép thân trụ — hai hợp đồng giao thầu của bộ M1 ghi cam kết ở dòng chung (giả lập)" },
+        { "hangMuc": null, "khoanMuc": "CPC", "soTien": "300000000", "ghiChu": "Lán trại, điện nước, quản lý công trường (giả lập)" },
+        { "hangMuc": null, "khoanMuc": "TC", "soTien": "20000000", "ghiChu": "Phí bảo lãnh (giả lập)" }
+      ]
+    },
+    "soChiPhi": [
+      { "ngay": "2026-09-30", "hangMuc": ["DUONG", "D1"], "khoanMuc": "MTC", "soTien": "98000000", "chungTu": "GL-CP-0901", "moTa": "Thuê máy lu, máy san tháng 9 (giả lập)" },
+      { "ngay": "2026-09-30", "hangMuc": ["DUONG", "D1"], "khoanMuc": "NC", "soTien": "64500000", "chungTu": "GL-CP-0902", "moTa": "Nhân công tổ đắp nền tháng 9 (giả lập)" },
+      { "ngay": "2026-09-30", "hangMuc": null, "khoanMuc": "CPC", "soTien": "42000000", "chungTu": "GL-CP-0903", "moTa": "Lán trại, điện nước tháng 9 (giả lập)" },
+      { "ngay": "2026-09-30", "hangMuc": null, "khoanMuc": "TC", "soTien": "22500000", "chungTu": "GL-CP-0904", "moTa": "Phí bảo lãnh thực hiện hợp đồng tháng 9 (giả lập)" }
+    ]
   }
 }
