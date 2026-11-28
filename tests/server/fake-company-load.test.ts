@@ -52,8 +52,12 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units.slice(105 + ncc.length + subs.length, 105 + ncc.length + subs.length + other.length)).toEqual(other);
     // GL-5d: phát sinh, gia hạn của dự án có phần tiền, nối sau.
     const changes = moneyProjects(data).map((p: Json) => `thay-doi:${p.ma}`);
-    expect(units.slice(105 + ncc.length + subs.length + other.length)).toEqual(changes);
-    expect(units).toHaveLength(105 + ncc.length + subs.length + other.length + changes.length);
+    const base = 105 + ncc.length + subs.length + other.length;
+    expect(units.slice(base, base + changes.length)).toEqual(changes);
+    // GL-5d2: đề trình, tồn tại hiện trường của dự án có phần tiền, nối sau.
+    const field = moneyProjects(data).map((p: Json) => `hien-truong:${p.ma}`);
+    expect(units.slice(base + changes.length)).toEqual(field);
+    expect(units).toHaveLength(base + changes.length + field.length);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -490,7 +494,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     expect(last.xong).toBe(true);
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);

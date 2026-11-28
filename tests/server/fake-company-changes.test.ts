@@ -22,7 +22,10 @@ describe('GL-5d: chọn dự án, trạng thái phát sinh – gia hạn', () =>
     const units = companyUnits(full).filter((u) => u.startsWith('thay-doi:'));
     expect(units).toEqual(moneyProjects(full).map((p: Json) => `thay-doi:${p.ma}`));
     expect(units).toHaveLength(11);
-    expect(companyUnits(full).slice(-units.length)).toEqual(units);
+    const all = companyUnits(full);
+    const at = all.indexOf(units[0]);
+    expect(all.slice(at, at + units.length)).toEqual(units);
+    expect(at).toBeGreaterThan(Math.max(...all.map((u, i) => (u.startsWith('chi-phi:') ? i : -1))));
     expect(changeStates(true, -1)).toEqual({ phatSinh: 'DA_GUI', giaHan: 'DA_GUI' });
     const cycle = Array.from({ length: 10 }, (_, i) => changeStates(false, i));
     expect(cycle.slice(0, 4).map((s) => s.phatSinh)).toEqual(['CHAP_THUAN', 'CHO_DUYET', 'NHAP', 'KHONG_CHAP_THUAN']);
