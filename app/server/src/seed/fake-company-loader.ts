@@ -16,6 +16,7 @@
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
+import { loadProjectFieldwork } from './fake-company-fieldwork.js';
 import { loadOtherCosts, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -109,6 +110,8 @@ export function companyUnits(data: Json): string[] {
     ...data.duAn.filter((p: Json) => p.giaiDoan === 'DANG_THI_CONG').map((p: Json) => `chi-phi:${p.ma}`),
     // GL-5d: phát sinh và gia hạn ở các trạng thái của dự án có phần tiền (PL-13 đã xác nhận ở phần tiền nên gửi được).
     ...moneyProjects(data).map((p: Json) => `thay-doi:${p.ma}`),
+    // GL-5d2: đề trình, tồn tại hiện trường ở các trạng thái của dự án có phần tiền (đang thi công, có nhật ký).
+    ...moneyProjects(data).map((p: Json) => `hien-truong:${p.ma}`),
   ];
 }
 
@@ -214,7 +217,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -293,6 +296,7 @@ class CompanyContext {
     else if (unit.startsWith('tien-thau-phu:')) return this.subcontractMoney(unit.slice('tien-thau-phu:'.length));
     else if (unit.startsWith('chi-phi:')) return this.otherCosts(unit.slice('chi-phi:'.length));
     else if (unit.startsWith('thay-doi:')) return this.contractChanges(unit.slice('thay-doi:'.length));
+    else if (unit.startsWith('hien-truong:')) return this.fieldwork(unit.slice('hien-truong:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -987,6 +991,32 @@ class CompanyContext {
       if (!sub) throw new Error(`Hợp đồng giao thầu giả lập ${s.so} của ${code} chưa có trong cơ sở dữ liệu.`);
       await loadSubcontractMoney(this.api, actors, { code, projectId: project.id, today: isoDay(this.opts.today), suffix: this.sfx, tag: `TP${k + 1}`, periods: 2 }, sub.id, main.id, s.ngayKy);
     }
+    return 'XONG';
+  }
+
+  /**
+   * GL-5d2 (docs/59 mục 3, 4; docs/46 mục M10): đề trình và tồn tại hiện trường của một dự án đang thi công (fake-company-fieldwork.ts).
+   * Bên nhận đề trình, người trả lời là tư vấn giám sát của dự án trong tệp. Dấu hiệu đã làm: dự án đã có đề trình hoặc tồn tại nào thì
+   * coi là dở dang, không lập lại.
+   */
+  private async fieldwork(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const who = async (role: string) => this.token(this.username(this.actor(role, code)));
+    const actors: MoneyActors = {
+      engineer: await who('KY_THUAT_HIEN_TRUONG'), siteManager: await who('CHI_HUY_TRUONG'), director: await who('GIAM_DOC_DU_AN'),
+      contracts: await who('PHONG_HOP_DONG'), accountant: await who('KE_TOAN'), legal: await who('PHAP_CHE'),
+    };
+    const submittals = (await this.call(actors.engineer, 'GET', `/du-an/${project.id}/de-trinh`)) as unknown[];
+    const issues = (await this.call(actors.engineer, 'GET', `/du-an/${project.id}/ton-tai`)) as unknown[];
+    if (submittals.length > 0 || issues.length > 0) return 'DANG_DO';
+    const tree = (await this.call(actors.siteManager, 'GET', `/du-an/${project.id}/hang-muc`)) as WbsTreeNode[];
+    const consultant = this.data.doiTac.find((d: Json) => d.khoa === p.tuVanGiamSat);
+    await loadProjectFieldwork(this.api, actors, {
+      code, projectId: project.id, today: isoDay(this.opts.today), ordinal: moneyProjects(this.data).map((x: Json) => x.ma).indexOf(code),
+      reviewer: consultant ? consultant.ten : 'Tư vấn giám sát (giả lập)', wbsId: tree[0]?.id ?? null,
+    });
     return 'XONG';
   }
 
