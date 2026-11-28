@@ -3572,3 +3572,127 @@ model LaborRate {
   @@index([trade, grade, effectiveFrom])
   @@index([workerId, effectiveFrom])
 }
+
+// ---------------------------------------------------------------------------
+// M13-2 (docs/49 mục 3.2, 4.1–4.4): thẻ chấm công theo tổ – ngày – ca. Giờ ghi bằng PHÚT (số nguyên) để không dùng số thực;
+// công = phút ÷ số phút một công (cấu hình chamCong), tính và lưu khi duyệt (Decimal 4 chữ số lẻ).
+
+enum TimesheetStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+}
+
+/// Có mặt hay vắng của một công nhân trên thẻ.
+enum AttendanceKind {
+  CO_MAT
+  VANG_CO_PHEP
+  VANG_KHONG_PHEP
+  NGHI_OM
+  DIEU_DI
+}
+
+/// Mỗi dự án, ngày, ca, tổ chỉ một thẻ đang hiệu lực (kiểm ở tầng nghiệp vụ, vì bản đính chính là bản ghi mới cùng khóa).
+/// syncKey do máy khách sinh, chống ghi trùng khi gửi lại (như SiteDiary).
+model Timesheet {
+  id                  String          @id @default(uuid()) @db.Uuid
+  projectId           String          @db.Uuid
+  date                DateTime        @db.Date
+  shift               DiaryShift
+  crewId              String          @db.Uuid
+  authorId            String          @db.Uuid
+  status              TimesheetStatus @default(NHAP)
+  syncKey             String          @unique
+  /// Lần gửi duyệt thứ mấy.
+  round               Int             @default(0)
+  submittedAt         DateTime?
+  approvedById        String?         @db.Uuid
+  approvedAt          DateTime?
+  rejectedById        String?         @db.Uuid
+  rejectedAt          DateTime?
+  rejectReason        String?
+  /// Đính chính: bản này thay cho thẻ đã duyệt nào (bản cũ giữ nguyên, không sửa đè).
+  correctsTimesheetId String?         @db.Uuid
+  correctionReason    String?
+  /// Thời điểm bản đính chính của thẻ này được duyệt — từ đó thẻ này không còn hiệu lực.
+  supersededAt        DateTime?
+  /// Số phút một công dùng để quy đổi công khi duyệt (chụp từ cấu hình lúc duyệt).
+  minutesPerWorkday   Int?
+  /// Tọa độ lúc lập (tùy chọn, chỉ khi người lập cho phép trình duyệt lấy — PL-17).
+  latitude            Decimal?        @db.Decimal(10, 7)
+  longitude           Decimal?        @db.Decimal(10, 7)
+  note                String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  workers    TimesheetWorker[]
+  laborLines TimesheetLaborLine[]
+  quantities TimesheetQuantity[]
+
+  @@index([projectId, date])
+  @@index([crewId, date])
+  @@index([date, shift])
+  @@index([correctsTimesheetId])
+}
+
+model TimesheetWorker {
+  id                String         @id @default(uuid()) @db.Uuid
+  projectId         String         @db.Uuid
+  timesheetId       String         @db.Uuid
+  workerId          String         @db.Uuid
+  attendance        AttendanceKind
+  /// Giờ vào, giờ ra dạng "HH:MM" (tùy chọn).
+  timeIn            String?
+  timeOut           String?
+  regularMinutes    Int            @default(0)
+  overtimeMinutes   Int            @default(0)
+  /// Công giờ thường, công làm thêm — tính khi duyệt.
+  workdaysRegular   Decimal?       @db.Decimal(20, 4)
+  workdaysOvertime  Decimal?       @db.Decimal(20, 4)
+  note              String?
+  sortOrder         Int            @default(0)
+
+  timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+
+  @@unique([timesheetId, workerId])
+  @@index([workerId])
+}
+
+/// Phân bổ giờ công của một công nhân cho một dòng công việc (hạng mục, dòng BOQ, công việc tiến độ).
+model TimesheetLaborLine {
+  id              String    @id @default(uuid()) @db.Uuid
+  projectId       String    @db.Uuid
+  timesheetId     String    @db.Uuid
+  workerId        String    @db.Uuid
+  wbsNodeId       String?   @db.Uuid
+  boqLineKey      String?   @db.Uuid
+  scheduleTaskId  String?   @db.Uuid
+  description     String?
+  regularMinutes  Int       @default(0)
+  overtimeMinutes Int       @default(0)
+  sortOrder       Int       @default(0)
+
+  timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+
+  @@index([timesheetId])
+  @@index([boqLineKey])
+}
+
+/// Khối lượng tổ làm trong ca (tùy chọn) — KHÔNG thay nhật ký; khối lượng chính thức vẫn là nhật ký đã xác nhận (M2).
+model TimesheetQuantity {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      String   @db.Uuid
+  timesheetId    String   @db.Uuid
+  wbsNodeId      String?  @db.Uuid
+  boqLineKey     String?  @db.Uuid
+  scheduleTaskId String?  @db.Uuid
+  description    String?
+  quantity       Decimal  @db.Decimal(20, 4)
+  unit           String?
+  sortOrder      Int      @default(0)
+
+  timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+
+  @@index([timesheetId])
+}

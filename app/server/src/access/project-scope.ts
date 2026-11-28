@@ -125,6 +125,11 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   CostBudget: 'projectId',
   CostBudgetLine: 'projectId',
   CostEntry: 'projectId',
+  // M13-2 (docs/49 mục 4.11): thẻ chấm công thuộc dự án.
+  Timesheet: 'projectId',
+  TimesheetWorker: 'projectId',
+  TimesheetLaborLine: 'projectId',
+  TimesheetQuantity: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
