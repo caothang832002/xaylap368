@@ -160,4 +160,28 @@ export const INITIAL_RULES: InitialRule[] = [
     note: 'Đề xuất PL-52 (docs/49 mục 4.12), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập ngưỡng có căn cứ; chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
     legalStatus: 'CHUA_DOI_CHIEU',
   },
+  {
+    // M13-4 (docs/49 mục 4.2, 4.12; PL-11 trong docs/10): máy thi công thuộc diện kiểm định mà chưa có, không đạt hoặc hết hạn kiểm
+    // định vẫn có giờ chạy trên thẻ chấm công. Chỉ cảnh báo (PL-11 chưa được pháp chế xác nhận; không bật CHAN).
+    code: 'PL-11-KIEM-DINH-MAY',
+    description: 'Máy thi công thuộc diện kiểm định phải còn hạn kiểm định khi sử dụng (cảnh báo khi có giờ chạy trên thẻ chấm công).',
+    basisDocument: 'Luật ATVSLĐ 84/2015',
+    basisArticle: 'Điều 31',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    params: {},
+    note: `${NOTE} Căn cứ ghi theo docs/10 (PL-11). Ngày hiệu lực là mốc tạm.`,
+  },
+  {
+    // M13-4 (docs/49 mục 4.2, 4.12; đề xuất PL-54): người vận hành máy không có chứng chỉ cho loại máy hoặc chứng chỉ hết hạn.
+    // Phần mềm không tự kết luận loại máy nào cần chứng chỉ gì; chỉ so với chứng chỉ đã ghi ở hồ sơ công nhân. Chỉ cảnh báo.
+    code: 'PL-54-CHUNG-CHI-VAN-HANH',
+    description: 'Người vận hành máy, thiết bị thi công phải có chứng chỉ, giấy phép còn hạn cho loại máy (ghi nhận, cảnh báo).',
+    basisDocument: 'Văn bản hiện hành về an toàn lao động và xe máy chuyên dùng — chưa xác định số hiệu',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    params: {},
+    note: 'Đề xuất PL-54 (docs/49 mục 4.12), CHUA-DOI-CHIEU. Chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
 ];

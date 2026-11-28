@@ -2716,7 +2716,9 @@ enum InspectionResult {
 model EquipmentInspection {
   id                String           @id @default(uuid()) @db.Uuid
   projectId         String           @db.Uuid
-  equipmentId       String           @db.Uuid
+  /// M13-4 (docs/49 mục 3.3, 10): đúng một trong hai — thiết bị công trường (M7) hoặc máy thi công (M13); ràng buộc CHECK ở migration.
+  equipmentId       String?          @db.Uuid
+  machineId         String?          @db.Uuid
   inspectionType    String
   certificateNumber String
   inspectorName     String
@@ -2727,10 +2729,12 @@ model EquipmentInspection {
   createdById       String?          @db.Uuid
   createdAt         DateTime         @default(now())
 
-  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  equipment Equipment? @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  machine   Machine?   @relation(fields: [machineId], references: [id], onDelete: Cascade)
 
   @@index([projectId, expiryDate])
   @@index([equipmentId])
+  @@index([machineId])
 }
 
 enum WarrantyStatus {
@@ -3629,6 +3633,8 @@ model Timesheet {
   workers    TimesheetWorker[]
   laborLines TimesheetLaborLine[]
   quantities TimesheetQuantity[]
+  /// M13-4 (docs/49 mục 3.2): giờ máy trên thẻ.
+  machineLines TimesheetMachineLine[]
 
   @@index([projectId, date])
   @@index([crewId, date])
@@ -3695,4 +3701,133 @@ model TimesheetQuantity {
   timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
 
   @@index([timesheetId])
+}
+
+// ---------------------------------------------------------------- M13-4 (docs/49 mục 3.3): máy thi công
+
+enum MachineOwnership {
+  CUA_368
+  THUE
+}
+
+/// Cách đo: GIO_MAY theo đồng hồ giờ; CA — máy không có đồng hồ, chấm theo ca; KM — xe, đồng hồ km.
+enum MachineMeasure {
+  GIO_MAY
+  CA
+  KM
+}
+
+enum MachineStatus {
+  SAN_SANG
+  DANG_LAM
+  HONG
+  DANG_SUA
+  NGUNG_DUNG
+  DA_TRA
+}
+
+enum MachineRateUnit {
+  GIO
+  CA
+}
+
+enum MachineMeterSource {
+  THE_CHAM_CONG
+  NHIEN_LIEU
+  SUA_CHUA
+  NHAP_TAY
+  THIET_BI
+}
+
+/// Máy thi công: danh mục toàn công ty (không theo dự án). Dự án đang ở tính từ điều động (M13-8).
+model Machine {
+  id                 String           @id @default(uuid()) @db.Uuid
+  code               String           @unique
+  name               String
+  machineType        String
+  brand              String?
+  modelYear          Int?
+  plateNumber        String?
+  serialNumber       String?
+  ownership          MachineOwnership
+  measure            MachineMeasure   @default(GIO_MAY)
+  /// Định mức tiêu hao nhiên liệu (lít/giờ, lít/ca hoặc lít/100 km theo cách đo) — 368 nhập, không có mặc định.
+  fuelNorm           Decimal?         @db.Decimal(20, 4)
+  fuelMaterialId     String?          @db.Uuid
+  requiresInspection Boolean          @default(false)
+  status             MachineStatus    @default(SAN_SANG)
+  note               String?
+  createdById        String?          @db.Uuid
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  rates        MachineRate[]
+  meters       MachineMeterReading[]
+  inspections  EquipmentInspection[]
+  timesheetUse TimesheetMachineLine[]
+
+  @@index([machineType])
+}
+
+/// Đơn giá giờ máy nội bộ có hiệu lực từ ngày (đồng/giờ hoặc đồng/ca). Chỉ thêm; dòng đã hiệu lực không xóa.
+model MachineRate {
+  id            String          @id @default(uuid()) @db.Uuid
+  machineId     String          @db.Uuid
+  effectiveFrom DateTime        @db.Date
+  amount        BigInt
+  unit          MachineRateUnit
+  includesFuel  Boolean         @default(false)
+  note          String?
+  createdById   String?         @db.Uuid
+  createdAt     DateTime        @default(now())
+
+  machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId, effectiveFrom])
+}
+
+/// Số đồng hồ giờ máy (hoặc km). Chỉ thêm, không sửa. Thay đồng hồ: ghi tay kèm lý do, cờ isReset — tính lại từ mốc mới.
+model MachineMeterReading {
+  id        String             @id @default(uuid()) @db.Uuid
+  machineId String             @db.Uuid
+  readAt    DateTime
+  value     Decimal            @db.Decimal(20, 4)
+  source    MachineMeterSource
+  sourceId  String?            @db.Uuid
+  isReset   Boolean            @default(false)
+  reason    String?
+  /// Cảnh báo lúc ghi (ví dụ nhỏ hơn số trước), để màn hình hiện lại.
+  warning   String?
+  userId    String?            @db.Uuid
+  createdAt DateTime           @default(now())
+
+  machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId, readAt])
+}
+
+/// Giờ máy trên thẻ chấm công: một máy trong một ca có thể có nhiều dòng (chạy cho nhiều việc). Giờ ghi bằng phút.
+model TimesheetMachineLine {
+  id               String   @id @default(uuid()) @db.Uuid
+  projectId        String   @db.Uuid
+  timesheetId      String   @db.Uuid
+  machineId        String   @db.Uuid
+  operatorWorkerId String?  @db.Uuid
+  wbsNodeId        String?  @db.Uuid
+  boqLineKey       String?  @db.Uuid
+  scheduleTaskId   String?  @db.Uuid
+  description      String?
+  meterStart       Decimal? @db.Decimal(20, 4)
+  meterEnd         Decimal? @db.Decimal(20, 4)
+  runMinutes       Int      @default(0)
+  idleMinutes      Int      @default(0)
+  idleReason       String?
+  note             String?
+  sortOrder        Int      @default(0)
+
+  timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+  machine   Machine   @relation(fields: [machineId], references: [id])
+
+  @@index([timesheetId])
+  @@index([machineId])
 }
