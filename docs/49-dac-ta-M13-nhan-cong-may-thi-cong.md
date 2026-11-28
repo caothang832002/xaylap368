@@ -193,3 +193,19 @@ Phiên tự động quyết, cần 368 xác nhận:
 5. Thủ kho có thêm `MAY_BAO_HONG`, kỹ thuật hiện trường có `CHAM_CONG_LAP`, `MAY_BAO_HONG` (đúng bảng mục 5). Tổ đổi loại mà không ghi cách ghi chi phí thì lấy mặc định của loại mới; tổ còn công nhân đang làm không ngừng dùng được.
 
 Chưa có: cấu hình `mayThiCong` (M13-4), lọc danh mục theo điều động (M13-8), xuất Excel danh mục.
+
+## 12. Ghi chú triển khai M13-2 (28/11/2026, luồng A)
+Đã làm: thẻ chấm công — `app/server/src/labor/timesheets.controller.ts`, hàm thuần `timesheet-calc.ts`, nhắc `timesheet-reminders.ts`; migration `20261128090000_viec_m13_2_the_cham_cong` (bảng `Timesheet`, `TimesheetWorker`, `TimesheetLaborLine`, `TimesheetQuantity`, đi qua lớp lọc phạm vi dự án); quy tắc `PL-52-GIO-LAM-THEM` nạp sẵn (CANH_BAO, CHUA-DOI-CHIEU, ba tham số giờ trống); loại nhắc `CHAM_CONG`. 8 bài kiểm thử (`tests/server/timesheets.test.ts`) phủ bài bắt buộc 1, 2, 3, 5. Chưa có màn hình (M13-3).
+
+- **Đường dẫn**: `GET/POST du-an/:id/cham-cong`, `GET/PUT/DELETE cham-cong/:id`, `POST cham-cong/:id/gui-duyet`, `.../duyet`, `.../tu-choi`, `.../dinh-chinh`, `POST du-an/:id/cham-cong/duyet-nhieu`. Chi tiết thẻ trả: công nhân kèm công quy đổi, phân bổ, khối lượng, `loi` (lỗi chặn — hiện ngay khi còn sửa được), `canhBao`, `gioLamThem` (có ngưỡng hay chưa), `kiemTraPhapLy`.
+- **Giờ ghi bằng phút** (số nguyên) ở API và cơ sở dữ liệu; công = phút ÷ số phút một công của cấu hình lúc duyệt, lưu 4 chữ số lẻ, làm tròn nửa lên một lần; thẻ lưu số phút một công đã dùng nên đổi cấu hình sau không làm đổi công đã duyệt.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Một thẻ hiệu lực**: thẻ gốc (không phải bản đính chính) giữ khóa dự án – ngày – ca – tổ kể cả khi bị từ chối (sửa và gửi lại thẻ đó); bản đính chính được duyệt thì thẻ cũ hết hiệu lực. Mỗi thẻ chỉ một bản đính chính đang chờ.
+2. **Phân bổ phải khớp riêng từng loại giờ**: tổng giờ thường phân bổ = giờ thường đã chấm và tổng giờ làm thêm phân bổ = giờ làm thêm đã chấm (sai lệch 0). Mỗi dòng phân bổ, khối lượng phải chọn ít nhất hạng mục, dòng BOQ hoặc công việc tiến độ.
+3. **Trùng ca**: so với thẻ chờ duyệt hoặc đã duyệt còn hiệu lực của mọi dự án (nháp không tính); báo "có thể ở dự án khác" mà không lộ tên dự án người lập không được xem. Kiểm lại cả lúc duyệt.
+4. **Quyền**: người có quyền xem hoặc duyệt chấm công thấy mọi thẻ của dự án; người chỉ có quyền lập (đội trưởng, kỹ thuật hiện trường) thấy thẻ mình lập và thẻ của tổ mình là tổ trưởng. Đội trưởng chỉ lập, đính chính thẻ cho tổ mình là tổ trưởng; ai có quyền lập qua vai trò khác thì lập cho mọi tổ.
+5. **PL-52**: tham số ghi theo giờ (`gioiHanGioNgay`, `gioiHanGioThang`, `gioiHanGioNam`); cộng giờ làm thêm của thẻ đang xét với các thẻ đã duyệt còn hiệu lực của cùng người (mọi dự án) trong ngày, tháng, năm. Kết quả ghi vào kiểm tra pháp lý khi gửi duyệt và khi đính chính, chỉ khi đã có ngưỡng.
+6. **Nhắc CHAM_CONG**: thẻ gửi quá `soNgayNhacChuaDuyet` ngày (mặc định 2) mà chưa duyệt; chỉ người có quyền duyệt ở dự án đó thấy; chưa có trang nguồn nên dòng nhắc chưa bấm sang được (M13-3).
+
+Chưa có: giờ máy trên thẻ và cảnh báo máy (M13-4), cảnh báo công nhân không được điều động (M13-8), ghi sổ chi phí khi duyệt (M13-9), danh sách điền sẵn công nhân của tổ và dòng công việc gần đây (màn hình M13-3).

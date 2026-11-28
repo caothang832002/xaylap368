@@ -147,4 +147,17 @@ export const INITIAL_RULES: InitialRule[] = [
       legalStatus: 'CHUA_DOI_CHIEU',
     }),
   ),
+  {
+    // M13-2 (docs/49 mục 4.3; đề xuất PL-52 trong docs/10): giờ làm thêm của người lao động trên công trường. Phần mềm KHÔNG tự đặt
+    // giới hạn theo trí nhớ: tham số để trống thì quy tắc không đánh giá; pháp chế nhập ngưỡng (giờ) kèm căn cứ thì thẻ chấm công
+    // cảnh báo người vượt. Luôn CANH_BAO, không chặn.
+    code: 'PL-52-GIO-LAM-THEM',
+    description: 'Giờ làm thêm của người lao động trên công trường không vượt giới hạn theo ngày, tháng, năm (ghi nhận, cảnh báo).',
+    basisDocument: 'Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    params: { gioiHanGioNgay: null, gioiHanGioThang: null, gioiHanGioNam: null },
+    note: 'Đề xuất PL-52 (docs/49 mục 4.12), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập ngưỡng có căn cứ; chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
 ];

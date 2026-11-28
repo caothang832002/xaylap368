@@ -72,8 +72,8 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
   },
   {
-    ma: 'CONG_NHAN', chuThe: 'NGUOI_KHAC', ten: 'Danh sách công nhân để chấm công (M13)', truong: ['Worker.fullName', 'Worker.certificates', 'Worker.startDate', 'Worker.endDate'],
-    mucDich: 'Chấm công theo tổ, tính chi phí nhân công nội bộ, kiểm chứng chỉ vận hành máy (PL-54). Chỉ dữ liệu tối thiểu: không có số căn cước, số tài khoản, số điện thoại.',
+    ma: 'CONG_NHAN', chuThe: 'NGUOI_KHAC', ten: 'Danh sách công nhân để chấm công (M13)', truong: ['Worker.fullName', 'Worker.certificates', 'Worker.startDate', 'Worker.endDate', 'TimesheetWorker.attendance', 'TimesheetWorker.timeIn', 'TimesheetWorker.timeOut', 'Timesheet.latitude', 'Timesheet.longitude'],
+    mucDich: 'Chấm công theo tổ (có mặt, giờ vào ra; tọa độ lúc lập thẻ chỉ khi người lập cho phép), tính chi phí nhân công nội bộ, kiểm chứng chỉ vận hành máy (PL-54). Chỉ dữ liệu tối thiểu: không có số căn cước, số tài khoản, số điện thoại.',
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Công nhân không có tài khoản nên không tra tự động theo chủ thể được. Nội dung thông báo cho người lao động về việc xử lý dữ liệu: CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
   },
   {
@@ -216,6 +216,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'Crew.createdById',
   'Worker.createdById',
   'LaborRate.createdById',
+  // M13-2: người lập, duyệt, từ chối thẻ chấm công — chứng từ quản trị, giữ.
+  'Timesheet.authorId',
+  'Timesheet.approvedById',
+  'Timesheet.rejectedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
