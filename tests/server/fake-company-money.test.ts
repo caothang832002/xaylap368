@@ -19,7 +19,7 @@ const data: Json = { ...full, duAn: full.duAn.filter((p: Json) => CODES.includes
 describe('GL-5: các hàm chia đợt và số lượng', () => {
   it('GL-5: phần tiền cho 11 dự án đang thi công, nối sau cùng; chia đợt liền nhau, kết thúc đúng ngày cuối; trạng thái kỳ theo số kỳ', () => {
     expect(moneyProjects(full)).toHaveLength(11);
-    expect(companyUnits(full).slice(-11)).toEqual(moneyProjects(full).map((p: Json) => `tien:${p.ma}`));
+    expect(companyUnits(full).slice(-16, -5)).toEqual(moneyProjects(full).map((p: Json) => `tien:${p.ma}`)); // GL-5b nối 5 phần sau
     expect(periodEnds('2026-11-01', '2026-11-10', 3)).toEqual(['2026-11-04', '2026-11-07', '2026-11-10']);
     expect(periodEnds('2026-11-01', '2026-11-01', 1)).toEqual(['2026-11-01']);
     expect(periodStates(1)).toEqual(['CHOT']);

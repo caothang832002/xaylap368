@@ -98,6 +98,8 @@ export function companyUnits(data: Json): string[] {
     ...mspProjects(data).map((p: Json) => `tien-do-msp:${p.ma}`),
     // GL-5: phần tiền của dự án đang thi công — nghiệm thu, kỳ thanh toán nhiều trạng thái, hóa đơn, thu tiền (có nợ quá hạn).
     ...moneyProjects(data).map((p: Json) => `tien:${p.ma}`),
+    // GL-5b: phần tiền của dự án không có nhật ký — hoàn thành bảo hành, quyết toán, tạm dừng (khối lượng theo BOQ).
+    ...closedMoneyProjects(data).map((p: Json) => `tien:${p.ma}`),
   ];
 }
 
@@ -111,6 +113,52 @@ export function moneyProjects(data: Json): Json[] {
   return data.duAn.filter(
     (p: Json) => p.giaiDoan === 'DANG_THI_CONG' && (p.kichBan?.soKyThanhToan ?? 0) > 0 && data.nguoiDung.some((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(p.ma)),
   );
+}
+
+/** Giai đoạn dự án có phần tiền nhưng không có nhật ký (GL-5b). */
+const CLOSED_MONEY_STAGES = new Set(['HOAN_THANH_BAO_HANH', 'QUYET_TOAN', 'TAM_DUNG']);
+
+/** Dự án có phần tiền theo BOQ (GL-5b): hoàn thành bảo hành, quyết toán, tạm dừng và có kỳ thanh toán trong kịch bản. */
+export function closedMoneyProjects(data: Json): Json[] {
+  return data.duAn.filter((p: Json) => CLOSED_MONEY_STAGES.has(p.giaiDoan) && (p.kichBan?.soKyThanhToan ?? 0) > 0);
+}
+
+/**
+ * GL-5b: dự án đã đóng không còn chỉ huy trưởng, kỹ thuật hiện trường riêng trong tệp. Hồ sơ nghiệm thu – thanh toán của dự án đó do
+ * chỉ huy trưởng, kỹ thuật hiện trường của dự án đang thi công đầu tiên CÙNG giám đốc dự án (cùng cụm) lập (phiên tự động quyết);
+ * lệnh nạp gán thêm vai trò theo dự án cho hai người này ở dự án đã đóng. Trả về mã dự án tham chiếu.
+ */
+export function closedMoneyReference(data: Json, code: string): string {
+  const internal = data.nguoiDung.filter((u: Json) => !u.taiKhoanNgoai && !u.toanCongTy);
+  const director = internal.find((u: Json) => u.vaiTro === 'GIAM_DOC_DU_AN' && u.duAn.includes(code));
+  const hasRole = (role: string, m: string) => internal.some((u: Json) => u.vaiTro === role && u.duAn.includes(m));
+  // Kỹ thuật hiện trường chỉ có ở dự án đang thi công (bộ sinh GL-1), nên dự án có đủ hai vai trò là dự án đang thi công.
+  const candidates = internal.filter((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG').flatMap((u: Json) => u.duAn as string[]);
+  const ok = (m: string) => m !== code && hasRole('KY_THUAT_HIEN_TRUONG', m) && hasRole('CHI_HUY_TRUONG', m);
+  const ref = ((director?.duAn ?? []) as string[]).find(ok) ?? candidates.find(ok);
+  if (!ref) throw new Error(`Bộ dữ liệu giả lập không có dự án nào có chỉ huy trưởng và kỹ thuật hiện trường để lập hồ sơ của ${code}.`);
+  return ref;
+}
+
+/**
+ * GL-5b: khoảng thi công đã nghiệm thu của dự án đã đóng. Hoàn thành/quyết toán: từ ngày hiệu lực hợp đồng đến hết thời hạn hợp đồng.
+ * Tạm dừng: đến ngày ứng với `tienDoKeHoachPhanTram` thời hạn (lúc dừng), khối lượng `tienDoThucTePhanTram`. Ngày cuối không quá hôm qua.
+ * Mọi kỳ đều chốt, kể cả dự án tạm dừng (phiên tự động quyết): dự án dừng đã lâu mà còn kỳ "đã gửi" thì quá hạn thanh toán từ lâu,
+ * trái kịch bản `noQuaHan: false` của tệp.
+ */
+export function closedPlan(p: Json, today: string) {
+  const h = p.hopDongNhanThau;
+  const T = h.thoiHanNgay ?? 360;
+  const paused = p.giaiDoan === 'TAM_DUNG';
+  const span = paused ? Math.max(1, Math.floor((T * (p.kichBan.tienDoKeHoachPhanTram ?? 100)) / 100)) : T;
+  const to = addDays(h.ngayHieuLuc, span - 1);
+  const yesterday = addDays(today, -1);
+  return {
+    from: h.ngayHieuLuc,
+    to: to < yesterday ? to : yesterday,
+    donePct: paused ? (p.kichBan.tienDoThucTePhanTram ?? 0) : 100,
+    allClosed: true,
+  };
 }
 
 /** Tên bản tiến độ nhập từ tệp (dấu hiệu đã làm khi chạy lại). */
@@ -845,20 +893,50 @@ class CompanyContext {
     const p = this.data.duAn.find((x: Json) => x.ma === code);
     const project = await this.projectByCode(code);
     if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
-    const who = async (role: string) => this.token(this.username(this.actor(role, code)));
+    const closed = CLOSED_MONEY_STAGES.has(p.giaiDoan);
+    // GL-5b: dự án đã đóng — người lập hồ sơ lấy từ dự án đang thi công cùng cụm, gán thêm vai trò ở dự án này nếu chưa có.
+    const siteCode = closed ? closedMoneyReference(this.data, code) : code;
+    if (closed) await this.ensureProjectRoles(project.id, siteCode, ['KY_THUAT_HIEN_TRUONG', 'CHI_HUY_TRUONG']);
+    const who = async (role: string, at = code) => this.token(this.username(this.actor(role, at)));
     const actors: MoneyActors = {
-      engineer: await who('KY_THUAT_HIEN_TRUONG'), siteManager: await who('CHI_HUY_TRUONG'), director: await who('GIAM_DOC_DU_AN'),
+      engineer: await who('KY_THUAT_HIEN_TRUONG', siteCode), siteManager: await who('CHI_HUY_TRUONG', siteCode), director: await who('GIAM_DOC_DU_AN'),
       contracts: await who('PHONG_HOP_DONG'), accountant: await who('KE_TOAN'), legal: await who('PHAP_CHE'),
     };
     const contracts = (await this.call(actors.contracts, 'GET', `/du-an/${project.id}/hop-dong`)) as { id: string; direction: string }[];
     const main = contracts.find((c) => c.direction === 'NHAN_THAU')!;
     if (((await this.call(actors.contracts, 'GET', `/hop-dong/${main.id}/thanh-toan/ky`)) as unknown[]).length > 0) return 'DANG_DO';
+    const h = p.hopDongNhanThau;
+    const today = isoDay(this.opts.today);
     await loadProjectMoney(
       this.api, actors,
-      { code, projectId: project.id, periods: p.kichBan.soKyThanhToan, overdue: p.kichBan.noQuaHan === true, today: isoDay(this.opts.today), suffix: this.sfx },
-      main.id, p.hopDongNhanThau.soNgayThanhToan ?? 30,
+      {
+        code, projectId: project.id, periods: p.kichBan.soKyThanhToan, overdue: p.kichBan.noQuaHan === true, today, suffix: this.sfx,
+        closed: closed ? closedPlan(p, today) : undefined,
+      },
+      main.id, h.soNgayThanhToan ?? 30,
     );
+    // GL-5b: dự án đã hoàn thành, đang bảo hành — 368 đã nộp bảo lãnh bảo hành thay thế nên giám đốc dự án xác nhận hoàn trả tiền giữ
+    // lại (PL-19; chưa có biên bản hoàn thành bảo hành vì đang trong bảo hành nên ghi lý do).
+    if (p.giaiDoan === 'HOAN_THANH_BAO_HANH' && h.tienGiuLai) {
+      const retention = await this.call(actors.director, 'GET', `/hop-dong/${main.id}/giu-lai`);
+      if (retention && !retention.duocHoanTra) {
+        await this.call(actors.director, 'POST', `/hop-dong/${main.id}/giu-lai/xac-nhan-hoan-tra`, {
+          chungCu: 'Bảo lãnh bảo hành thay thế tiền giữ lại đã nộp chủ đầu tư (giả lập)',
+          lyDoChuaXacNhanBaoHanh: 'Hợp đồng hoàn trả tiền giữ lại khi nộp bảo lãnh bảo hành, không chờ hết thời hạn bảo hành (giả lập).',
+        });
+      }
+    }
     return 'XONG';
+  }
+
+  /** Gán vai trò theo dự án (nếu chưa có) cho người giữ vai trò đó ở dự án `fromCode` (GL-5b). Không đổi, không xóa vai trò đã có. */
+  private async ensureProjectRoles(projectId: string, fromCode: string, roles: string[]): Promise<void> {
+    const users = (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string; roles: { role: string; projectId: string | null }[] }[];
+    for (const role of roles) {
+      const row = users.find((u) => u.username === this.username(this.actor(role, fromCode)));
+      if (!row || row.roles.some((r) => r.role === role && r.projectId === projectId)) continue;
+      await this.call(this.admin, 'POST', `/nguoi-dung/${row.id}/vai-tro`, { vaiTro: role, duAnId: projectId });
+    }
   }
 
   /**
