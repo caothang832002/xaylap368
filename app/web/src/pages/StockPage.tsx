@@ -6,6 +6,7 @@
 import { Boxes, ClipboardList, HandCoins, PackageCheck, ReceiptText, Scale, TriangleAlert, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
+import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, canDo, Status, useLoad, usePermission, type Me } from '../components/common';
 import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextInput, type Column } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
@@ -756,6 +757,8 @@ function RequisitionDetail({ id, projectId, onChange }: { id: string; projectId:
             )}
           </div>
           <p className="ui-chu-phu ui-chu-nho">Người lập không tự duyệt đề xuất của mình.</p>
+          {/* M14-3b (docs/51 mục M14.6 màn hình 4): khung Luồng duyệt dùng chung. */}
+          <ApprovalFlow key={r.trangThai} loai="DE_XUAT_VAT_TU" chungTuId={r.id} />
           {r.trangThai === 'CHO_DUYET' && canApprove && <RequisitionApproveForm r={r} onDone={done} />}
           {(r.trangThai === 'NHAP' || r.trangThai === 'TU_CHOI') && canCreate && <RequisitionEditForm projectId={projectId} key={`${r.trangThai}-${r.dong.map((d) => d.id).join()}`} r={r} onDone={done} />}
         </Card>
@@ -980,6 +983,7 @@ function OrderDetail({ id, projectId, onChange }: { id: string; projectId: strin
             )}
           </div>
           <p className="ui-chu-phu ui-chu-nho">Duyệt theo hạn mức: chỉ người thuộc bậc duyệt của giá trị đơn duyệt được, người lập không tự duyệt (máy chủ kiểm tra).</p>
+          <ApprovalFlow key={o.trangThai} loai="DON_MUA" chungTuId={o.id} />
           {o.trangThai === 'NHAP' && canEdit && <OrderEditForm key={`${o.tong}-${o.dong.map((d) => d.id).join()}`} order={o} onDone={done} />}
         </Card>
       )}
@@ -1125,6 +1129,7 @@ function SupplierInvoiceDetail({ id, projectId, onChange }: { id: string; projec
                 </ActionButton>
               )}
             </div>
+            <ApprovalFlow key={i.trangThai} loai="HOA_DON_NCC_TRA" chungTuId={i.id} title="Luồng duyệt trả" />
             <InvoiceAttachments invoiceId={i.id} canEdit={canEdit && i.trangThai !== 'HUY'} />
           </Card>
         );

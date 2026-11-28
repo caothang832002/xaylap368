@@ -1,5 +1,6 @@
 // M14-3 (docs/51 mục M14.6 màn hình 4): khung "Luồng duyệt" dùng chung đặt vào trang chi tiết chứng từ (thay đổi hợp đồng, kỳ thanh toán,
 // dự toán nội bộ…): các cấp của lần trình gần nhất, ai đã duyệt, duyệt thay cho ai, đang chờ ai; các lần trình trước gập lại.
+// M14-3b: đặt thêm vào đơn mua, đề xuất vật tư, hóa đơn nhà cung cấp (duyệt trả), baseline tiến độ.
 // Chỉ hiện — nút duyệt, trả lại vẫn ở trang chứng từ gốc. Chứng từ chưa trình lần nào thì không hiện gì.
 import { api } from '../api';
 import { useLoad } from '../components/common';
@@ -45,14 +46,15 @@ function RoundView({ round }: { round: FlowRound }) {
   );
 }
 
-export function ApprovalFlow({ loai, chungTuId }: { loai: string; chungTuId: string }) {
+/** `title`: tiêu đề khung khi một trang có nhiều chứng từ (ví dụ nhiều baseline) — mặc định "Luồng duyệt". */
+export function ApprovalFlow({ loai, chungTuId, title = 'Luồng duyệt' }: { loai: string; chungTuId: string; title?: string }) {
   const state = useLoad(() => api.get<{ lanTrinh: FlowRound[] }>(`/luong-duyet?loai=${encodeURIComponent(loai)}&chungTuId=${encodeURIComponent(chungTuId)}`), [loai, chungTuId]);
   // Khung phụ: lỗi hay máy chủ bản cũ thì không chen vào trang chứng từ.
   const rounds = Array.isArray(state.data?.lanTrinh) ? [...state.data!.lanTrinh].sort((a, b) => b.lan - a.lan) : [];
   if (rounds.length === 0) return null;
   const [latest, ...older] = rounds;
   return (
-    <Card title="Luồng duyệt">
+    <Card title={title}>
       <RoundView round={latest!} />
       {older.length > 0 && (
         <Collapsible title={`Các lần trình trước (${older.length})`}>

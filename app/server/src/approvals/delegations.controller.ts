@@ -81,6 +81,17 @@ export class DelegationsController {
     return { ghiChu: DELEGATION_NOTE, cuaToi: items.filter((i) => i.nguoiUyQuyen.id === me.userId), toiNhan: items.filter((i) => i.nguoiDuocUyQuyen.id === me.userId), ...(all ? { tatCa: items } : {}) };
   }
 
+  /**
+   * M14-3b (docs/51 mục M14.6 màn hình 3): danh sách tài khoản nội bộ đang hoạt động (chỉ mã và họ tên) để chọn người được ủy quyền
+   * (và người ủy quyền khi lập hộ). Chỉ người lập được ủy quyền (UY_QUYEN_LAP ở bất kỳ đâu hoặc UY_QUYEN_QUAN_LY) mới gọi được.
+   */
+  @Get('uy-quyen/nguoi-dung')
+  async people(@CurrentUser() me: UserContext) {
+    if (!canAnywhere(me, 'UY_QUYEN_LAP') && !can(me, 'UY_QUYEN_QUAN_LY', null)) throw new ForbiddenException('Bạn không có quyền lập ủy quyền (cần UY_QUYEN_LAP).');
+    const users = await this.prisma.user.findMany({ where: { active: true, external: false }, select: { id: true, fullName: true }, orderBy: { fullName: 'asc' } });
+    return users.map((u) => ({ id: u.id, hoTen: u.fullName }));
+  }
+
   @Post('uy-quyen')
   async create(@CurrentUser() me: UserContext, @Body() body: unknown) {
     const input = parseInput(DelegationInput, body);

@@ -2,6 +2,7 @@
 // GD-2 (docs/60 mục 3): trang danh sách và trang chi tiết dùng bộ thành phần chung (đầu trang, ô số liệu, thẻ, bảng, ô trống).
 import { ClipboardCheck, FileText, Landmark, NotebookPen, Users, Wallet } from 'lucide-react';
 import { api } from '../api';
+import { ApprovalInboxTile } from '../approvals/ApprovalInboxTile';
 import { Badge, Status, useLoad, Warnings, type CheckView } from '../components/common';
 import { Breadcrumb, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, PageHeader, type Column } from '../components/ui';
 import { formatDate, formatMoney, label } from '../format';
@@ -31,6 +32,8 @@ export function ProjectsPage() {
   return (
     <section>
       <PageHeader title="Dự án" />
+      {/* M14-3b: ô "Chờ tôi duyệt" trên trang chủ điện thoại. */}
+      <ApprovalInboxTile />
       <ProjectCreateForm onCreated={(p) => goTo(`du-an/${p.id}`)} />
       <Status state={state}>
         {(projects) => (
