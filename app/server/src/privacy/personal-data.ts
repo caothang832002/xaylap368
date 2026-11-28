@@ -220,6 +220,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'Timesheet.authorId',
   'Timesheet.approvedById',
   'Timesheet.rejectedById',
+  // M13-4: người lập hồ sơ máy, dòng đơn giá giờ máy, người ghi số đồng hồ (sổ chỉ thêm) — vết quản trị, giữ.
+  'Machine.createdById',
+  'MachineRate.createdById',
+  'MachineMeterReading.userId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
