@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { closedMoneyProjects, closedMoneyReference, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -38,8 +38,10 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     // GL-4f: bản tiến độ nhập từ tệp XML Microsoft Project của dự án có nhapTienDoTuMsp, nối sau.
     expect(units.slice(87, 89)).toEqual(mspProjects(data).map((p: Json) => `tien-do-msp:${p.ma}`));
     // GL-5: phần tiền của 11 dự án đang thi công, nối sau.
-    expect(units.slice(89)).toEqual(moneyProjects(data).map((p: Json) => `tien:${p.ma}`));
-    expect(units).toHaveLength(100);
+    expect(units.slice(89, 100)).toEqual(moneyProjects(data).map((p: Json) => `tien:${p.ma}`));
+    // GL-5b: phần tiền của 5 dự án không có nhật ký (hoàn thành bảo hành, quyết toán, tạm dừng), nối sau.
+    expect(units.slice(100)).toEqual(closedMoneyProjects(data).map((p: Json) => `tien:${p.ma}`));
+    expect(units).toHaveLength(105);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -102,12 +104,14 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     expect(users).toHaveLength(data.nguoiDung.length);
     expect(users.filter((u) => u.external)).toHaveLength(data.nguoiDung.filter((u: Json) => u.taiKhoanNgoai).length);
 
-    // Tài khoản chỉ một dự án chỉ thấy đúng dự án đó; tài khoản phụ trách hai dự án thấy cả hai (lớp lọc phạm vi IAM-01).
+    // Tài khoản chỉ một dự án chỉ thấy đúng dự án đó; tài khoản phụ trách hai dự án thấy cả hai (lớp lọc phạm vi IAM-01). GL-5b: chỉ
+    // huy trưởng lập hồ sơ tiền của dự án đã đóng cùng cụm thì thấy thêm dự án đó (được gán vai trò ở đó).
     for (const name of ['cht.na01.gialap', 'cht.na02.gialap']) {
       const u = data.nguoiDung.find((x: Json) => x.tenDangNhap === name);
       const token = await client.login(`${name}${suffix}`, password);
       const seen = ((await client.call('GET', '/du-an', {}, token)) as { code: string }[]).map((x) => x.code).sort();
-      expect(seen).toEqual(u.duAn.map((c: string) => `${c}${suffix}`).sort());
+      const closed = closedMoneyProjects(data).map((p: Json) => p.ma).filter((code: string) => u.duAn.includes(closedMoneyReference(data, code)));
+      expect(seen).toEqual([...u.duAn, ...closed].map((c: string) => `${c}${suffix}`).sort());
     }
 
     for (const p of data.duAn) {
