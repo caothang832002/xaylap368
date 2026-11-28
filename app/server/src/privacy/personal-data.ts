@@ -242,6 +242,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ApprovalStep.userId',
   'ApprovalDelegation.createdById',
   'ApprovalDelegation.revokedById',
+  // M15-1: người sửa ánh xạ kế toán, người sinh, xuất, hủy chứng từ xuất sang kế toán — vết kết nối kế toán (INT-03), giữ.
+  'AccountingMapping.createdById',
+  'AccountingMapping.updatedById',
+  'AccountingOutbox.lastExportedById',
+  'AccountingOutbox.cancelledById',
+  'AccountingOutbox.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
