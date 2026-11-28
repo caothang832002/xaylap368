@@ -12,6 +12,12 @@
 //   hạn tính từ ngày gửi hồ sơ (số ngày thanh toán của hợp đồng) chưa qua, kế toán ghi hạn theo "văn bản đề nghị thanh toán giả lập"
 //   ở giữa ngày gửi và hôm nay (API hạn thanh toán ghi tay) — để tổng quan có nợ quá hạn ở đúng các dự án của kịch bản.
 // - Dòng trọn gói: tỷ lệ hoàn thành lũy kế = khối lượng nhật ký đã xác nhận lũy kế ÷ khối lượng hợp đồng (phần vạn, làm tròn xuống).
+//
+// GL-5b: dự án KHÔNG có nhật ký (hoàn thành bảo hành, quyết toán, tạm dừng) dùng `spec.closed`: khối lượng nghiệm thu theo BOQ —
+// mỗi dòng đạt `donePct`% khối lượng hợp đồng (phần vạn đơn vị, làm tròn xuống), chia đều lũy kế cho `soKyThanhToan` đợt trong khoảng
+// [from, to] (đợt cuối nhận phần dư). `allClosed`: chốt hết các kỳ (bộ giả lập dùng cho cả hoàn thành, quyết toán, tạm dừng);
+// không thì theo `periodStates` như dự án đang thi công. Nợ quá hạn của dự án đã đóng: các kỳ thu đủ trừ kỳ chốt cuối thu 50% (phiên tự động quyết — thu 50% kỳ 1 như dự
+// án đang thi công thì dự án quyết toán 8 kỳ sẽ nợ gần hết giá trị, không giống thực tế).
 import type { ApiClient } from './fake-data-loader.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -34,6 +40,42 @@ export interface MoneyProjectSpec {
   today: string;
   /** Hậu tố số biên bản, số hóa đơn (bài kiểm thử). */
   suffix: string;
+  /** GL-5b: dự án không có nhật ký — khối lượng theo BOQ thay cho nhật ký đã xác nhận. */
+  closed?: ClosedMoneyPlan;
+}
+
+export interface ClosedMoneyPlan {
+  /** Ngày đầu, ngày cuối của khoảng thi công đã nghiệm thu (ngày cuối không quá hôm qua). */
+  from: string;
+  to: string;
+  /** Phần trăm khối lượng hợp đồng đã thực hiện (100 cho dự án hoàn thành). */
+  donePct: number;
+  /** true: mọi kỳ đã chốt (hoàn thành, quyết toán). */
+  allClosed: boolean;
+}
+
+/**
+ * GL-5b: khối lượng theo kế hoạch làm tròn xuống 3 chữ số lẻ (bội 10 phần vạn) — đơn giá BOQ của bộ giả lập là bội 1.000 đồng nên
+ * thành tiền từng kỳ không phải làm tròn, cộng các kỳ đúng bằng thành tiền hợp đồng (làm tròn từng kỳ thì 100% khối lượng có thể vượt
+ * trần thanh toán vài đồng).
+ */
+const QTY_STEP = 10n;
+const floorStep = (v: bigint) => (v / QTY_STEP) * QTY_STEP;
+
+/** GL-5b: lũy kế khối lượng (phần vạn) của từng dòng đến hết đợt `i` (0-based) trong `n` đợt; đợt cuối đúng bằng `target`. */
+export function plannedCumulative(target: bigint, i: number, n: number): bigint {
+  return i >= n - 1 ? target : floorStep((target * BigInt(i + 1)) / BigInt(n));
+}
+
+/** GL-5b: khối lượng mục tiêu (phần vạn) = khối lượng hợp đồng × donePct ÷ 100, làm tròn xuống 3 chữ số lẻ (100% thì đúng bằng hợp đồng). */
+export function plannedTarget(contractQty: bigint, donePct: number): bigint {
+  if (contractQty <= 0n) return 0n;
+  return donePct >= 100 ? contractQty : floorStep((contractQty * BigInt(donePct)) / 100n);
+}
+
+/** GL-5b: số tiền thu của kỳ chốt thứ `i` khi có nợ quá hạn ở dự án đã đóng — đủ trừ kỳ chốt cuối thu một nửa. */
+export function closedOverduePaid(payable: bigint, i: number, lastClosed: number): bigint {
+  return i === lastClosed ? payable / 2n : payable;
 }
 
 const DAY_MS = 86_400_000;
@@ -82,14 +124,25 @@ export interface MoneyResult {
 export async function loadProjectMoney(api: ApiClient, actors: MoneyActors, spec: MoneyProjectSpec, contractId: string, termDays: number): Promise<MoneyResult> {
   const call = (token: string, method: string, path: string, body?: unknown) => api.call(method, path, body ?? {}, token);
   const result: MoneyResult = { bienBan: 0, ky: [], hoaDon: 0, thuTien: 0 };
-  const diaries = (await call(actors.siteManager, 'GET', `/du-an/${spec.projectId}/nhat-ky?trangThai=DA_XAC_NHAN`)) as { date: string }[];
-  if (!diaries.length || spec.periods < 1) return result;
-  const dates = diaries.map((d) => String(d.date).slice(0, 10)).sort();
-  const first = dates[0];
-  const last = dates.at(-1)!;
+  let first: string;
+  let last: string;
+  let planRows: Json[] | null = null;
+  if (spec.closed) {
+    first = spec.closed.from;
+    last = minDay(spec.closed.to, addDays(spec.today, -1));
+    if (spec.periods < 1 || last < first) return result;
+    planRows = ((await call(actors.siteManager, 'GET', `/hop-dong/${contractId}/nhat-ky/luy-ke?denNgay=${last}`)).dong as Json[]).filter((r) => toBp4(r.khoiLuongHopDong) > 0n);
+  } else {
+    const diaries = (await call(actors.siteManager, 'GET', `/du-an/${spec.projectId}/nhat-ky?trangThai=DA_XAC_NHAN`)) as { date: string }[];
+    if (!diaries.length || spec.periods < 1) return result;
+    const dates = diaries.map((d) => String(d.date).slice(0, 10)).sort();
+    first = dates[0];
+    last = dates.at(-1)!;
+  }
   const n = Math.min(spec.periods, daysBetween(first, last) + 1);
   const ends = periodEnds(first, last, n);
-  const states = periodStates(n);
+  const states: ('CHOT' | 'GUI' | 'CHO_DUYET')[] = spec.closed?.allClosed ? Array.from({ length: n }, () => 'CHOT' as const) : periodStates(n);
+  const targets = planRows ? new Map(planRows.map((r) => [r.lineKey as string, plannedTarget(toBp4(r.khoiLuongHopDong), spec.closed!.donePct)])) : null;
 
   // 1. PL-13: quy định áp dụng của hợp đồng — phòng hợp đồng đề xuất theo gợi ý của phần mềm, pháp chế xác nhận (khác người).
   const regime = await call(actors.contracts, 'GET', `/hop-dong/${contractId}/quy-dinh-ap-dung`);
@@ -107,8 +160,11 @@ export async function loadProjectMoney(api: ApiClient, actors: MoneyActors, spec
   for (let i = 0; i < n; i++) {
     const end = ends[i];
     const from = i === 0 ? first : addDays(ends[i - 1], 1);
-    const cumulative = await call(actors.siteManager, 'GET', `/hop-dong/${contractId}/nhat-ky/luy-ke?denNgay=${end}`);
-    const now = new Map<string, bigint>((cumulative.dong as Json[]).map((r) => [r.lineKey, toBp4(r.luyKe)]));
+    // Dự án có nhật ký: lũy kế nhật ký đã xác nhận đến ngày cuối đợt; dự án đã đóng (GL-5b): lũy kế theo kế hoạch chia đều.
+    const cumulative = planRows ? { dong: planRows } : await call(actors.siteManager, 'GET', `/hop-dong/${contractId}/nhat-ky/luy-ke?denNgay=${end}`);
+    const now = targets
+      ? new Map<string, bigint>([...targets].map(([k, t]) => [k, plannedCumulative(t, i, n)]))
+      : new Map<string, bigint>((cumulative.dong as Json[]).map((r) => [r.lineKey, toBp4(r.luyKe)]));
     const lines = (cumulative.dong as Json[])
       .map((r) => ({ lineKey: r.lineKey as string, qty: (now.get(r.lineKey) ?? 0n) - (previous.get(r.lineKey) ?? 0n) }))
       .filter((l) => l.qty > 0n);
@@ -117,7 +173,7 @@ export async function loadProjectMoney(api: ApiClient, actors: MoneyActors, spec
     if (lines.length) {
       const record = await call(actors.engineer, 'POST', `/du-an/${spec.projectId}/nghiem-thu/bien-ban`, {
         hopDongId: contractId, loai: 'CONG_VIEC', so: `NT-${spec.code}-${String(i + 1).padStart(2, '0')}${spec.suffix}`, ngay: recordDay,
-        viTri: `Khối lượng thực hiện từ ${from} đến ${end} theo nhật ký đã xác nhận (giả lập)`, ketLuan: 'DAT', tonTai: null,
+        viTri: `Khối lượng thực hiện từ ${from} đến ${end} ${planRows ? 'theo bảng khối lượng hợp đồng' : 'theo nhật ký đã xác nhận'} (giả lập)`, ketLuan: 'DAT', tonTai: null,
         dong: lines.map((l) => ({ dongBoqKey: l.lineKey, khoiLuong: fromBp4(l.qty) })),
       });
       await call(actors.engineer, 'POST', `/nghiem-thu/bien-ban/${record.id}/trinh-ky`);
@@ -160,6 +216,7 @@ export async function loadProjectMoney(api: ApiClient, actors: MoneyActors, spec
   }
 
   // 3. Hóa đơn GTGT cho kỳ đã chốt (giá trị kỳ, thuế suất của kỳ), rồi thu tiền phân bổ vào kỳ.
+  const lastClosed = states.lastIndexOf('CHOT');
   for (let i = 0; i < n; i++) {
     if (states[i] !== 'CHOT') continue;
     const body = periodBodies[i];
@@ -175,7 +232,7 @@ export async function loadProjectMoney(api: ApiClient, actors: MoneyActors, spec
     }
     const payable = BigInt(body.tongHop.giaTriDuocChapNhan ?? body.tongHop.giaTriDeNghi);
     if (payable <= 0n) continue;
-    const paid = spec.overdue ? (i === 0 ? payable / 2n : 0n) : payable;
+    const paid = !spec.overdue ? payable : spec.closed ? closedOverduePaid(payable, i, lastClosed) : i === 0 ? payable / 2n : 0n;
     if (paid > 0n) {
       const day = minDay(addDays(sent, Math.min(20, Math.max(1, daysBetween(sent, spec.today) - 1))), spec.today);
       await call(actors.accountant, 'POST', `/hop-dong/${contractId}/thu-chi`, {
