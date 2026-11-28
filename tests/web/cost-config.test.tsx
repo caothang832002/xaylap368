@@ -16,7 +16,7 @@ const CODES = [
   { id: 'k-tp', ma: 'TP', ten: 'Thầu phụ', chaId: null, cap: 1, thuTu: 2, dangDung: true },
   { id: 'k-k', ma: 'K', ten: 'Khác', chaId: null, cap: 1, thuTu: 3, dangDung: false },
 ];
-const CONFIG: CostConfig = { khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL' }, khoanMucTheoNhomVatTu: { 'Thép': 'VL.THEP' }, nguongSapVuotPhanVan: 9000, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO' };
+const CONFIG: CostConfig = { khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC' }, khoanMucXuatChoMay: 'MTC', khoanMucTheoNhomVatTu: { 'Thép': 'VL.THEP' }, nguongSapVuotPhanVan: 9000, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO' };
 const SCHEDULE = { ngayLamViec: [1, 2, 3, 4, 5, 6], ngayNghi: ['2026-09-02'], nguongChamVangDiem: 10, nguongChamDoDiem: 20 };
 const server = (extra: Record<string, unknown> = {}) => mockServer({ '/api/toi': ADMIN, '/api/khoan-muc-chi-phi': CODES, '/api/cau-hinh-chi-phi': CONFIG, '/api/cau-hinh-tien-do': SCHEDULE, ...extra });
 const jsonOf = (body: unknown) => JSON.parse(String(body)) as Record<string, unknown>;
@@ -39,6 +39,14 @@ describe('M12-7c: hàm thuần cấu hình chi phí và lịch', () => {
     expect(toCostConfigPayload({ ...form, nguon: { ...form.nguon, THAU_PHU: '' }, nhom: [{ nhom: 'Thép', ma: 'VL' }, { nhom: 'Thép', ma: 'TP' }, { nhom: 'Cát', ma: '' }] }).errors).toEqual([
       'Chưa chọn khoản mục cho nguồn Thầu phụ (kỳ đã chốt).', 'Nhóm vật tư "Thép" ghi hai lần.', 'Ánh xạ nhóm vật tư dòng 3: chưa chọn khoản mục.',
     ]);
+  });
+
+  it('M13-9: cấu hình lưu trước khi có nguồn chấm công, ca máy thì form điền mặc định NC, MTC và khoản mục xuất cho máy MTC', () => {
+    const old = { khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL' }, khoanMucTheoNhomVatTu: {}, nguongSapVuotPhanVan: 9000, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO' } as unknown as CostConfig;
+    const form = toCostConfigForm(old);
+    expect(form.nguon).toEqual({ KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC' });
+    expect(form.xuatChoMay).toBe('MTC');
+    expect(toCostConfigPayload({ ...form, xuatChoMay: '' }).errors).toEqual(['Chưa chọn khoản mục cho phiếu xuất kho cho máy thi công.']);
   });
 
   it('ngày nghỉ nhập dd/mm/yyyy hoặc yyyy-mm-dd, bỏ trùng, xếp tăng; ngày không có thật là lỗi', () => {
@@ -114,7 +122,7 @@ describe('M12-7c: màn hình cấu hình chi phí và lịch làm việc', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình chi phí' }));
     await waitFor(() => expect(s.calls.some((c) => c.method === 'PUT' && c.url === '/api/cau-hinh-chi-phi')).toBe(true));
     expect(jsonOf(s.calls.find((c) => c.method === 'PUT')!.body)).toEqual({
-      khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'TP' }, khoanMucTheoNhomVatTu: { 'Thép': 'VL.THEP', 'Xi măng': 'VL' }, nguongSapVuotPhanVan: 8550, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO',
+      khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'TP', CHAM_CONG: 'NC', CA_MAY: 'MTC' }, khoanMucXuatChoMay: 'MTC', khoanMucTheoNhomVatTu: { 'Thép': 'VL.THEP', 'Xi măng': 'VL' }, nguongSapVuotPhanVan: 8550, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO',
     });
     expect(await screen.findByText('Đã lưu cấu hình chi phí.')).toBeTruthy();
   });

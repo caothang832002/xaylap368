@@ -3,8 +3,8 @@
 // - Mỗi dự án, ngày, ca, tổ chỉ một thẻ đang hiệu lực; thẻ đã duyệt không sửa đè — đính chính tạo thẻ mới trỏ về thẻ cũ, duyệt lại.
 // - Gửi duyệt: kiểm tra chặn theo dòng bằng tiếng Việt (mục 4.2); cảnh báo không chặn; PL-52 chỉ đánh giá khi pháp chế đã nhập ngưỡng.
 // - Người lập không tự duyệt (IAM-02); đội trưởng chỉ lập thẻ cho tổ mình là tổ trưởng.
-// - Duyệt: quy đổi công theo số phút một công của cấu hình lúc duyệt. Ghi sổ chi phí M12 (nguồn CHAM_CONG) là việc M13-9; giờ máy là M13-4;
-//   cảnh báo "không được điều động" cần bảng điều động của M13-8.
+// - Duyệt: quy đổi công theo số phút một công của cấu hình lúc duyệt; M13-9: ghi sổ chi phí M12 nguồn CHAM_CONG, CA_MAY trong cùng
+//   giao dịch (đính chính: đảo phần của thẻ cũ rồi ghi thẻ mới — cost/timesheet-cost.ts, cost/cost-posting.ts).
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { ROLE_PERMISSIONS } from '../access/permissions.js';
@@ -23,6 +23,7 @@ import { meterMismatch, operatorCertificateProblem, parseMeter } from '../machin
 import { machineConfig } from '../machines/machines.controller.js';
 import { laborConfig } from './labor.controller.js';
 import { syncMaintenanceOrders } from '../machines/machine-service.js';
+import { syncTimesheetCost } from '../cost/cost-posting.js';
 import { hasAnyLimit, overtimeBreaches, overtimeLimitsOf, PL52_NO_THRESHOLD, PL52_RULE_CODE, sheetProblems, workdays } from './timesheet-calc.js';
 
 const PL11_MACHINE_RULE = 'PL-11-KIEM-DINH-MAY';
@@ -468,6 +469,7 @@ export class TimesheetsController {
     // Kiểm lại lúc duyệt: một thẻ khác của cùng công nhân có thể vừa được duyệt sau khi thẻ này gửi.
     await this.assertValid(sheet);
     const config = await laborConfig(this.prisma);
+    const machineCfg = await machineConfig(this.prisma);
     const approved = await scoped.$transaction(async (tx) => {
       const now = new Date();
       const rows = await tx.timesheetWorker.findMany({ where: { timesheetId: sheet.id } });
@@ -478,7 +480,7 @@ export class TimesheetsController {
         await tx.timesheet.update({ where: { id: sheet.correctsTimesheetId }, data: { supersededAt: now } });
         await writeAudit(tx, { entityType: 'Timesheet', entityId: sheet.correctsTimesheetId, action: 'HET_HIEU_LUC', projectId: sheet.projectId, userId: me.userId, after: { thayBoi: sheet.id } });
       }
-      const row = await tx.timesheet.update({ where: { id: sheet.id }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: now, minutesPerWorkday: config.phutMotCong }, include: DETAIL });
+      const row = await tx.timesheet.update({ where: { id: sheet.id }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: now, minutesPerWorkday: config.phutMotCong, overtimeFactorBp: config.heSoLamThemPhanVan, idleCostRatioBp: machineCfg.tyLeGioChoPhanVan }, include: DETAIL });
       // M13-4 (docs/49 mục 3.3): thẻ đã duyệt có số đồng hồ cuối ca thì thêm một lần ghi đồng hồ (nguồn thẻ chấm công) cho mỗi máy —
       // lấy số lớn nhất của máy đó trên thẻ; thời điểm là cuối ngày của thẻ (ca đêm tính sang sáng hôm sau).
       const ends = new Map<string, bigint>();
@@ -490,6 +492,9 @@ export class TimesheetsController {
       for (const [machineId, value] of ends) {
         await tx.machineMeterReading.create({ data: { machineId, readAt, value: formatQuantity(value), source: 'THE_CHAM_CONG', sourceId: sheet.id, userId: me.userId } });
       }
+      // M13-9 (docs/49 mục 4.4, 4.9): ghi sổ chi phí — bút toán đảo của thẻ cũ (đã hết hiệu lực) trước, rồi bút toán của thẻ này.
+      if (sheet.correctsTimesheetId) await syncTimesheetCost(tx as unknown as ScopedPrisma, sheet.correctsTimesheetId, me.userId);
+      await syncTimesheetCost(tx as unknown as ScopedPrisma, sheet.id, me.userId);
       await writeAudit(tx, { entityType: 'Timesheet', entityId: sheet.id, action: 'DUYET', projectId: sheet.projectId, userId: me.userId, before: { trangThai: sheet.status }, after: { trangThai: 'DA_DUYET', phutMotCong: config.phutMotCong } });
       return row as SheetRow;
     });

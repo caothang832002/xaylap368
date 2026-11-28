@@ -334,3 +334,23 @@ Phiên tự động quyết, cần 368 xác nhận:
 2. **Không kéo thả** thanh (đúng mục 6 điểm 4); sửa ngày bằng hộp thoại. Tầm nhìn chọn 2 hoặc 4 tuần (cấu hình cho phép 1–8 tuần).
 
 Chưa có: bảng theo công nhân (điều lẻ người lập được qua API, chưa có lưới riêng); lọc danh mục theo điều động (xem mục 19 điểm 2); ảnh chụp màn hình mới.
+
+## 21. Ghi chú triển khai M13-9 (28/11/2026, luồng A)
+Đã làm: sổ chi phí M12 tự gom từ thẻ chấm công đã duyệt — `app/server/src/cost/timesheet-cost.ts` (phép tính, bút toán lẽ ra phải có của một thẻ, danh sách thiếu đơn giá), nối vào `cost-posting.ts` (cùng cách "so với sổ rồi ghi phần chênh" của M12-6); nối nhật ký `app/server/src/diary/diary-timesheet.ts`; migration `20261128150000_viec_m13_9_so_chi_phi_cham_cong` (nguồn `CHAM_CONG`, `CA_MAY`; thẻ chụp `overtimeFactorBp`, `idleCostRatioBp` lúc duyệt). 13 bài kiểm thử mới (9 máy chủ `tests/server/timesheet-cost.test.ts`, 3 giao diện `tests/web/diary-timesheet.test.tsx`, 1 cấu hình chi phí ở `tests/web/cost-config.test.tsx`), phủ bài bắt buộc 7, 8 (phần sổ), 13.
+
+- **Ghi sổ khi duyệt** (cùng giao dịch): nhân công mỗi dòng phân bổ một bút toán (tổ `THEO_CONG`; tổ thầu phụ, khoán không ghi), ca máy mỗi dòng giờ máy của máy 368 một bút toán (máy thuê không ghi). Làm tròn nửa lên đến đồng một lần mỗi bút toán (`roundMoney`, `DEFAULT_ROUNDING`). Mã nguồn bút toán `<thẻ>/<dòng>`. Đính chính được duyệt: thẻ cũ hết hiệu lực → bút toán đảo (ngày hôm nay, mô tả "Đảo: …") rồi bút toán của thẻ mới.
+- **Thiếu đơn giá**: `GET du-an/:id/chi-phi/thieu-don-gia` (CHI_PHI_XEM hoặc DON_GIA_NOI_BO_XEM; không có số tiền) — công nhân, máy của 368 có giờ mà chưa có đơn giá hiệu lực tại ngày thẻ. `POST du-an/:id/chi-phi/thieu-don-gia/ghi-bu` (CHI_PHI_GHI): đồng bộ lại sổ với mọi thẻ đã duyệt còn hiệu lực của dự án, chỉ thêm phần chênh, chạy lại không ghi trùng.
+- **Dựng lại sổ** (`POST du-an/:id/chi-phi/so/dung-lai`) tính cả hai nguồn mới.
+- **Phiếu xuất cho máy** (`MAY_THI_CONG`): khoản mục theo cấu hình mới `chiPhi.khoanMucXuatChoMay` (mặc định MTC). Đơn giá giờ máy hiệu lực tại ngày phiếu có cờ "đã gồm nhiên liệu" thì dòng xuất đúng loại nhiên liệu của máy, không gắn lệnh sửa chữa, không ghi tiền (lần đổ nhiên liệu vẫn ghi để đối chiếu tiêu hao); phụ tùng vẫn ghi.
+- **Cấu hình**: `chiPhi.khoanMucTheoNguon` thêm `CHAM_CONG` (NC), `CA_MAY` (MTC) — cấu hình lưu trước M13-9 vẫn giữ các nguồn cũ (gộp theo từng nguồn); màn hình Quản trị › Chi phí có thêm hai nguồn và ô khoản mục xuất cho máy. `mayThiCong.tyLeGioChoPhanVan` (mặc định 0) — có ô "Tính giờ máy chờ vào chi phí (%)" ở cấu hình máy.
+- **Nhật ký**: `GET du-an/:id/nhat-ky/tu-cham-cong?ngay&ca` (NHAT_KY_LAP) gợi ý nhân lực (số người có mặt theo tổ, đơn vị thi công = đối tác của tổ) và thiết bị (tổng giờ chạy theo máy) từ thẻ đã duyệt còn hiệu lực cùng dự án, ngày, ca; nút "Lấy từ chấm công" trên màn hình lập nhật ký (dòng cùng tên được cập nhật, dòng tự ghi khác giữ nguyên). Chi tiết nhật ký trả `chamCong` (số người nhật ký – số người có mặt trên thẻ, lệch) và hiện lời báo "Lệch với chấm công" — không chặn xác nhận.
+- Khối "Sắp về – sắp đi" ở tổng quan dự án đã làm ở M13-8b.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Máy tính theo ca có nhiều dòng công việc trên một thẻ**: một thẻ có giờ chạy là một ca (như đối chiếu thuê máy M13-6), chia cho các dòng theo tỷ lệ phút chạy.
+2. **Thẻ chụp hệ số làm thêm và tỷ lệ giờ chờ lúc duyệt** (như số phút một công), để đổi cấu hình sau không làm lệch sổ. Đơn giá công, giờ máy thì không chụp: thêm hoặc đổi đơn giá lùi ngày thì "dựng lại sổ" báo lệch và "ghi bù" ghi phần chênh.
+3. **Cách ghi chi phí của tổ** lấy theo tổ hiện tại (không chụp lúc duyệt).
+4. **Số người của nhật ký** để so lệch = tổng số lượng các dòng nhân lực; số người chấm công = số công nhân khác nhau có mặt trên các thẻ đã duyệt cùng ngày, ca. Bên giám sát cũng thấy số đếm này (không có tên, tiền).
+5. Bút toán 0 đồng (nhiên liệu đã gồm trong đơn giá) không ghi vào sổ thay vì ghi dòng 0 đồng kèm ghi chú như đặc tả gợi ý — sổ chỉ ghi phần chênh nên dòng 0 đồng không có tác dụng; ghi chú để ở mã.
+
+Chưa có (chuyển sang M13-9b): màn hình danh sách thiếu đơn giá và nút ghi bù trong mục Chi phí; dữ liệu giả lập tổ đội, công nhân, máy, thẻ chấm công đã duyệt trong bộ toàn chuỗi.

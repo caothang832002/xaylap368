@@ -120,6 +120,9 @@ function CostSettingsForm({ codes, initial }: { codes: CostCodeAdminRow[]; initi
             {codeOptions}
           </SelectInput>
         ))}
+        <SelectInput label="Phiếu xuất kho cho máy thi công (nhiên liệu, phụ tùng)" value={form.xuatChoMay} onChange={(e) => setForm({ ...form, xuatChoMay: e.target.value })}>
+          {codeOptions}
+        </SelectInput>
       </div>
       <FormSection title="Theo nhóm vật tư (kho xuất, hàng giao thẳng)">
       <p className="ui-chu-phu">Nhóm vật tư ghi đúng như ở danh mục vật tư. Nhóm không có ở đây thì dùng khoản mục mặc định của nguồn.</p>

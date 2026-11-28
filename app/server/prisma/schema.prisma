@@ -3343,12 +3343,15 @@ enum CostBudgetStatus {
   HUY
 }
 
-/// M12-5 (docs/48 mục 3.2): nguồn của một bút toán chi phí. KHO_XUAT, THAU_PHU, HOA_DON_NCC do việc M12-6 tự gom.
+/// M12-5 (docs/48 mục 3.2): nguồn của một bút toán chi phí. KHO_XUAT, THAU_PHU, HOA_DON_NCC do việc M12-6 tự gom;
+/// CHAM_CONG (nhân công), CA_MAY (giờ máy của máy 368) do việc M13-9 tự gom khi duyệt thẻ chấm công (docs/49 mục 4.9).
 enum CostEntrySource {
   KHO_XUAT
   THAU_PHU
   HOA_DON_NCC
   NHAP_TAY
+  CHAM_CONG
+  CA_MAY
 }
 
 /// M12-5 (docs/48 mục 3.2): khoản mục chi phí — cây dùng chung toàn công ty, là cấu hình quản trị nội bộ của 368
@@ -3633,6 +3636,10 @@ model Timesheet {
   supersededAt        DateTime?
   /// Số phút một công dùng để quy đổi công khi duyệt (chụp từ cấu hình lúc duyệt).
   minutesPerWorkday   Int?
+  /// M13-9 (docs/49 mục 4.9): hệ số chi phí giờ làm thêm (phần vạn) và tỷ lệ tính giờ máy chờ (phần vạn) chụp từ cấu hình lúc duyệt,
+  /// để đổi cấu hình sau không làm lệch sổ chi phí đã ghi (dựng lại sổ vẫn ra đúng bằng sổ đang có).
+  overtimeFactorBp    Int?
+  idleCostRatioBp     Int?
   /// Tọa độ lúc lập (tùy chọn, chỉ khi người lập cho phép trình duyệt lấy — PL-17).
   latitude            Decimal?        @db.Decimal(10, 7)
   longitude           Decimal?        @db.Decimal(10, 7)

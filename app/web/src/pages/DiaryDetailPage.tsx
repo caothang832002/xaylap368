@@ -148,6 +148,11 @@ function Detail({ d, reload, queue, external }: { d: DiaryDetail; reload: () => 
       ))}
 
       <Warnings checks={d.canhBao} />
+      {d.chamCong?.thongBao && (
+        <Notice passive tone="cho" title="Lệch với chấm công">
+          {d.chamCong.thongBao}
+        </Notice>
+      )}
       {!external && (d.thieuTruongBatBuoc ?? []).length > 0 && d.status !== 'DA_XAC_NHAN' && (
         <div className="ui-the ui-the-loi" role="note" aria-label="Mục bắt buộc còn thiếu">
           <strong>Còn thiếu mục bắt buộc theo mẫu của dự án (PL-01), chưa gửi xác nhận được:</strong>

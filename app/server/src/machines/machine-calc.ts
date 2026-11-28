@@ -23,6 +23,11 @@ export const MachineConfigInput = z
     soNgayMayThueNamKhong: z.number().int().min(1).max(365),
     /** M13-8b (docs/49 mục 3.4, 4.10): tầm nhìn mặc định của bảng điều phối (số tuần, từ tuần này). */
     soTuanDieuPhoi: z.number().int().min(1).max(8),
+    /**
+     * M13-9 (docs/49 mục 4.9): tỷ lệ tính giờ máy CHỜ vào chi phí ca máy (phần vạn của đơn giá giờ). Mặc định 0 = giờ chờ không tính.
+     * Cấu hình của 368, không phải quy định.
+     */
+    tyLeGioChoPhanVan: z.number().int().min(0).max(10_000).default(0),
   })
   .strict();
 export type MachineConfig = z.infer<typeof MachineConfigInput>;
@@ -37,6 +42,7 @@ export const DEFAULT_MACHINE_CONFIG: MachineConfig = {
   soNgayNhacTruocTraMay: 7,
   soNgayMayThueNamKhong: 3,
   soTuanDieuPhoi: 4,
+  tyLeGioChoPhanVan: 0,
 };
 
 export function machineConfigOf(stored: unknown): MachineConfig {

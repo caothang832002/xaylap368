@@ -12,11 +12,18 @@ export interface CostCodeAdminRow {
   dangDung: boolean;
 }
 
-export type AutoSource = 'KHO_XUAT' | 'THAU_PHU' | 'HOA_DON_NCC';
-export const AUTO_SOURCE_LABELS: Record<AutoSource, string> = { KHO_XUAT: 'Kho xuất', THAU_PHU: 'Thầu phụ (kỳ đã chốt)', HOA_DON_NCC: 'Hóa đơn hàng giao thẳng' };
+export type AutoSource = 'KHO_XUAT' | 'THAU_PHU' | 'HOA_DON_NCC' | 'CHAM_CONG' | 'CA_MAY';
+// M13-9: thêm nhân công và ca máy từ thẻ chấm công đã duyệt (docs/49 mục 4.9).
+export const AUTO_SOURCE_LABELS: Record<AutoSource, string> = {
+  KHO_XUAT: 'Kho xuất', THAU_PHU: 'Thầu phụ (kỳ đã chốt)', HOA_DON_NCC: 'Hóa đơn hàng giao thẳng', CHAM_CONG: 'Nhân công (thẻ chấm công đã duyệt)', CA_MAY: 'Ca máy của máy 368 (thẻ chấm công đã duyệt)',
+};
+/** Cấu hình lưu trước M13-9 chưa có hai nguồn mới: màn hình hiện mặc định của máy chủ. */
+const SOURCE_DEFAULTS: Partial<Record<AutoSource, string>> = { CHAM_CONG: 'NC', CA_MAY: 'MTC' };
 
 export interface CostConfig {
   khoanMucTheoNguon: Record<AutoSource, string>;
+  /** M13-9: khoản mục của phiếu xuất kho cho máy thi công (nhiên liệu, phụ tùng); máy chủ mặc định MTC. */
+  khoanMucXuatChoMay?: string;
   khoanMucTheoNhomVatTu: Record<string, string>;
   nguongSapVuotPhanVan: number;
   nguongVuotPhanVan: number;
@@ -51,6 +58,7 @@ export function percentTextToBp(text: string): number | null {
 
 export interface CostConfigForm {
   nguon: Record<AutoSource, string>;
+  xuatChoMay: string;
   nhom: { nhom: string; ma: string }[];
   sapVuot: string;
   vuot: string;
@@ -58,7 +66,8 @@ export interface CostConfigForm {
 
 export function toCostConfigForm(c: CostConfig): CostConfigForm {
   return {
-    nguon: { ...c.khoanMucTheoNguon },
+    nguon: { ...SOURCE_DEFAULTS, ...c.khoanMucTheoNguon } as Record<AutoSource, string>,
+    xuatChoMay: c.khoanMucXuatChoMay ?? 'MTC',
     nhom: Object.entries(c.khoanMucTheoNhomVatTu).map(([nhom, ma]) => ({ nhom, ma })),
     sapVuot: bpToPercentText(c.nguongSapVuotPhanVan),
     vuot: bpToPercentText(c.nguongVuotPhanVan),
@@ -74,6 +83,7 @@ export function toCostConfigPayload(f: CostConfigForm): { payload: CostConfig | 
   if (vuot === null) errors.push('Ngưỡng "vượt" phải là số % (tối đa hai chữ số lẻ).');
   if (sapVuot !== null && vuot !== null && vuot < sapVuot) errors.push('Ngưỡng "vượt" không được thấp hơn ngưỡng "sắp vượt".');
   for (const [s, label] of Object.entries(AUTO_SOURCE_LABELS) as [AutoSource, string][]) if (!f.nguon[s]) errors.push(`Chưa chọn khoản mục cho nguồn ${label}.`);
+  if (!f.xuatChoMay) errors.push('Chưa chọn khoản mục cho phiếu xuất kho cho máy thi công.');
   const groups: Record<string, string> = {};
   f.nhom.forEach((r, i) => {
     const name = r.nhom.trim();
@@ -84,7 +94,7 @@ export function toCostConfigPayload(f: CostConfigForm): { payload: CostConfig | 
     else groups[name] = r.ma;
   });
   if (errors.length) return { payload: null, errors };
-  return { payload: { khoanMucTheoNguon: { ...f.nguon }, khoanMucTheoNhomVatTu: groups, nguongSapVuotPhanVan: sapVuot!, nguongVuotPhanVan: vuot!, giaKhoXuat: 'GIA_XUAT_SO_KHO' }, errors };
+  return { payload: { khoanMucTheoNguon: { ...f.nguon }, khoanMucXuatChoMay: f.xuatChoMay, khoanMucTheoNhomVatTu: groups, nguongSapVuotPhanVan: sapVuot!, nguongVuotPhanVan: vuot!, giaKhoXuat: 'GIA_XUAT_SO_KHO' }, errors };
 }
 
 /** Ngày nghỉ nhập mỗi dòng một ngày, dạng 2026-09-02 hoặc 02/09/2026; bỏ trùng, xếp tăng dần. */

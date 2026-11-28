@@ -64,6 +64,33 @@ export const emptyResource = (): ResourceDraft => ({ ten: '', soLuong: '', donVi
 export const emptyMaterial = (): MaterialDraft => ({ ten: '', soLuong: '', donVi: '', lo: '' });
 export const emptyIncident = (): IncidentDraft => ({ loai: 'AN_TOAN', mucDo: 'NHE', moTa: '', nguoiLienQuan: '', hangMucId: '' });
 
+/** M13-9 (docs/49 mục 4.8): gợi ý của máy chủ từ thẻ chấm công đã duyệt cùng dự án, ngày, ca (`GET du-an/:id/nhat-ky/tu-cham-cong`). */
+export interface TimesheetSuggestion {
+  soThe: number;
+  nhanLuc: { ten: string; soLuong: string; donVi: string; donViThiCongId: string | null }[];
+  thietBi: { ten: string; soLuong: string; donVi: string }[];
+}
+
+const isBlankResource = (r: ResourceDraft) => !r.ten.trim() && !r.soLuong.trim() && !r.donVi.trim() && !r.donViThiCongId;
+
+/**
+ * Điền phần nhân lực, thiết bị từ thẻ chấm công: dòng cùng tên (tổ, máy) thì thay số lượng và đơn vị theo thẻ; dòng trống bỏ đi; dòng
+ * khác người lập đã ghi giữ nguyên; tên mới thêm vào cuối. Chỉ là gợi ý — người lập sửa tiếp được.
+ */
+export function applyTimesheetSuggestion(content: DiaryContent, s: TimesheetSuggestion): DiaryContent {
+  const merge = (rows: ResourceDraft[], items: { ten: string; soLuong: string; donVi: string; donViThiCongId?: string | null }[]) => {
+    const out = rows.filter((r) => !isBlankResource(r)).map((r) => ({ ...r }));
+    for (const item of items) {
+      const existing = out.find((r) => r.ten.trim() === item.ten);
+      const next = { ten: item.ten, soLuong: item.soLuong, donVi: item.donVi, donViThiCongId: item.donViThiCongId ?? '' };
+      if (existing) Object.assign(existing, { soLuong: next.soLuong, donVi: next.donVi, donViThiCongId: next.donViThiCongId || existing.donViThiCongId });
+      else out.push(next);
+    }
+    return out;
+  };
+  return { ...content, nhanLuc: merge(content.nhanLuc, s.nhanLuc), thietBi: merge(content.thietBi, s.thietBi) };
+}
+
 export function emptyContent(): DiaryContent {
   return { hopDongId: '', thoiTiet: { sang: '', chieu: '', dem: '' }, ghiChu: '', congViec: [], nhanLuc: [], thietBi: [], vatTu: [], suViec: [] };
 }
@@ -186,6 +213,8 @@ export interface DiaryDetail {
   conThieuXacNhan?: string[];
   dinhChinhBoi?: { id: string; status: string; correctionReason: string | null }[];
   canhBao?: string[];
+  /** M13-9: lệch số người với thẻ chấm công đã duyệt cùng ngày, ca (chỉ hiện); null khi chưa có thẻ đã duyệt. */
+  chamCong?: { soThe: number; soNguoiNhatKy: number; soNguoiChamCong: number; lech: number; thongBao: string | null } | null;
   /** Số dòng AI đề xuất còn chờ người lập duyệt. */
   aiChoDuyet?: number;
 }

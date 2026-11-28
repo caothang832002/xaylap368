@@ -47,6 +47,8 @@ interface MachineConfig {
   soNgayMayThueNamKhong: number;
   /** M13-8b: tầm nhìn mặc định của bảng điều phối (tuần). */
   soTuanDieuPhoi?: number;
+  /** M13-9: tỷ lệ tính giờ máy chờ vào chi phí ca máy (phần vạn), mặc định 0. */
+  tyLeGioChoPhanVan?: number;
   macDinh?: unknown;
 }
 interface LaborConfig {
@@ -1602,6 +1604,12 @@ function MachineConfigForm({ initial, onSaved }: { initial: MachineConfig; onSav
         <NumberInput label="Nhắc trước ngày trả máy thuê (ngày)" value={c.soNgayNhacTruocTraMay} onChange={(v) => set({ soNgayNhacTruocTraMay: v })} />
         <NumberInput label="Máy thuê nằm không từ (ngày làm việc)" value={c.soNgayMayThueNamKhong} onChange={(v) => set({ soNgayMayThueNamKhong: v })} />
         <NumberInput label="Tầm nhìn bảng điều phối (tuần)" value={c.soTuanDieuPhoi ?? 4} onChange={(v) => set({ soTuanDieuPhoi: v })} />
+        <NumberInput
+          label="Tính giờ máy chờ vào chi phí (%)"
+          hint="Do 368 quyết; 0 = giờ chờ không tính. Áp cho thẻ duyệt sau khi lưu."
+          value={Math.round((c.tyLeGioChoPhanVan ?? 0) / 100)}
+          onChange={(v) => set({ tyLeGioChoPhanVan: Math.min(v, 100) * 100 })}
+        />
       </div>
       {saved && <Notice tone="dat">Đã lưu cấu hình máy thi công.</Notice>}
       <FormActions>
