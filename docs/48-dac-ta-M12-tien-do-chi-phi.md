@@ -335,3 +335,14 @@ Phiên tự động quyết, cần 368 xác nhận:
 
 Còn lại chuyển sang việc M12-7e: dữ liệu giả lập tiến độ, dự toán, chi phí trong bộ toàn chuỗi.
 
+
+## 23. Ghi chú triển khai M12-7e (28/11/2026, luồng A)
+Đã làm: phần tiến độ – chi phí của bộ dữ liệu giả lập toàn chuỗi — khóa `tienDoChiPhi` trong `data/gia-lap/chuoi-toan-trinh.json`, bộ nạp `app/server/src/seed/fake-schedule-cost-loader.ts` (gọi ở cuối `loadChainData`, và ở `seed/cli.ts` để máy đã nạp bộ toàn chuỗi từ trước nạp thêm được), cập nhật `data/gia-lap/README.md`. 3 bài kiểm thử mới/mở rộng trong `tests/server/chain-acceptance.test.ts` (một bài kiểm dữ liệu không cần cơ sở dữ liệu, hai bài trên PostgreSQL). Không đổi máy chủ, không đổi màn hình.
+
+- Mọi bước đi qua API bằng đúng vai trò: chỉ huy trưởng lập tiến độ và chụp baseline, giám đốc dự án duyệt baseline, đặt bản đang dùng, duyệt dự toán; phòng hợp đồng lập và trình dự toán; kế toán ghi tay sổ chi phí. Bút toán kho xuất đã tự ghi khi thủ kho ghi sổ phiếu xuất (M12-6), không ghi lại.
+- Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. **Lập tay thay vì nhập tệp XML mẫu**: tệp `tien-do-mau-msp.xml` (M12-2) là của tháng 11/2026 cho mố M1 và trụ T1, không khớp nhật ký giả lập tháng 9; lập tay theo đúng ba công việc của nhật ký thì % thực tế có số ngay. Tệp XML vẫn dùng để thử chức năng nhập.
+2. **Dự toán thầu phụ đặt ở dòng chung** (11 tỷ) vì cam kết của hai hợp đồng giao thầu bộ M1 hiện ghi ở dòng chung khoản mục thầu phụ; đặt theo hạng mục thì báo cáo sẽ báo "dự báo vượt" sai cho cả dự án.
+3. Cố ý có việc chậm, một việc lệch baseline 10 ngày, một ô sắp vượt và một ô vượt để trình diễn cảnh báo; ngày của bộ toàn chuỗi cố định (tháng 9/2026) nên xem càng muộn càng nhiều việc quá hạn.

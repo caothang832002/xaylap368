@@ -6,7 +6,9 @@
 // M11-7 (docs/47 mục 10): thêm thay đổi hợp đồng — một phát sinh và một gia hạn đã gửi, chờ chấp thuận; một điều chỉnh giá đã được
 // chấp thuận; một mốc trung gian đã quá hạn. Cũng đi qua API bằng đúng vai trò (phòng hợp đồng lập, giám đốc dự án duyệt).
 // Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu pháp lý: chỉ là dữ liệu giả của một dự án giả.
+// M12-7e (docs/48 mục 6.4–6.6): thêm tiến độ (baseline đã duyệt), dự toán nội bộ đã duyệt, vài bút toán ghi tay — fake-schedule-cost-loader.ts.
 import type { ApiClient, LoadResult } from './fake-data-loader.js';
+import { loadScheduleAndCost, type ScheduleCostResult } from './fake-schedule-cost-loader.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -37,6 +39,8 @@ export interface ChainResult {
   taiKhoan: Record<string, string>;
   /** M11-7: thay đổi hợp đồng của bộ dữ liệu giả lập và mốc trung gian. */
   thayDoi: { phatSinhId: string; giaHanId: string; dieuChinhGiaId: string; mocId: string };
+  /** M12-7e: tiến độ và chi phí của bộ giả lập (null khi bộ dữ liệu không có khóa `tienDoChiPhi`). */
+  tienDoChiPhi: ScheduleCostResult | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -214,8 +218,17 @@ export async function loadChainData(api: ApiClient, adminToken: string, m1: Load
   // chấp thuận — chưa được thanh toán, TC-PL-018); điều chỉnh giá theo số tiền được ghi quyết định chấp thuận, chưa đưa vào kỳ nào.
   const changes = await loadContractChanges(api, adminToken, { contractId, editorToken: tok('PHONG_HOP_DONG'), approverToken: tok('GIAM_DOC_DU_AN'), lineKeyOf: (key) => line(key).lineKey }, data.thayDoi);
 
+  // 10. Tiến độ và chi phí (M12-7e): làm cuối, sau nhật ký (để % thực tế có số) và sau mốc trung gian của M11 (để mốc tiến độ gắn vào).
+  const scheduleCost = data.tienDoChiPhi
+    ? await loadScheduleAndCost(api, {
+        projectId, contractId, milestoneId: changes.mocId, lineKeyOf: (key) => line(key).lineKey,
+        tokens: { siteManager: tok('CHI_HUY_TRUONG'), projectDirector: tok('GIAM_DOC_DU_AN'), contracts: tok('PHONG_HOP_DONG'), accountant: tok('KE_TOAN') },
+      }, data.tienDoChiPhi)
+    : null;
+
   return {
     thayDoi: changes,
+    tienDoChiPhi: scheduleCost,
     nhatKyIds: diaryIds, nhatKyChoXacNhanIds: waitingIds, bienBanIds: recordIds, kyThanhToanIds: periodIds, hoaDonId: invoice.id, thuTienId: receiptEntry.id, soTienDaThu: received,
     khoId: warehouse.id, deXuatId: requisition.id, deXuatChoDuyetId: pending.id, donMuaId: order.id, phieuNhapId: receipt.id, phieuXuatIds: issueIds, hoaDonNhaCungCapId: supplierInvoice.id,
     dongBoq: Object.fromEntries(Object.entries(lines).map(([key, l]) => [key, l.lineKey])), vatTu: materials, taiKhoan: accounts,
