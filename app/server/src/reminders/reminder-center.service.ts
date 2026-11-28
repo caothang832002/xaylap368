@@ -15,6 +15,7 @@ import { confirmationDueDate, DEFAULT_DIARY_CONFIRM_DAYS, DIARY_CONFIRM_SETTING_
 import { fieldworkReminders } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { scheduleReminders } from '../schedule/schedule-progress-queries.js';
+import { costReminders } from '../cost/cost-report-queries.js';
 import { daysBetween, DEFAULT_REMINDER_DAYS, effectiveGuaranteeStatus, REMINDER_SETTING_KEY, reminderLevel, type ReminderLevel } from './reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
@@ -32,7 +33,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -67,6 +68,8 @@ export class ReminderCenterService {
       ...(await changeReminders(this.prisma, me, at, thresholds)),
       // M12-3 (docs/48 mục 4.3): công việc chậm và công việc có nguy cơ trễ mốc hợp đồng của các bản tiến độ đang dùng.
       ...(await scheduleReminders(this.prisma, me, at, thresholds)),
+      // M12-6 (docs/48 mục 4.6): ô hạng mục × khoản mục sắp vượt, vượt dự toán (người có CHI_PHI_XEM).
+      ...(await costReminders(this.prisma, me, at)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

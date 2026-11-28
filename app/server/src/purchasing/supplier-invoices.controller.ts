@@ -21,6 +21,7 @@ import { requireDifferentApprover, requirePermission } from '../common/guards.js
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { applyRate, formatQuantity, lineAmount, parseQuantity, sumMoney } from '../money/money.js';
+import { syncCostDocument } from '../cost/cost-posting.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { materialsById } from '../stock/stock-queries.js';
 import { purchasingConfig, scaled } from './purchasing-queries.js';
@@ -186,6 +187,8 @@ export class SupplierInvoicesController {
       if ((await paidByInvoice(tx as unknown as ScopedPrisma, [id])).get(id)) throw new ConflictException('Hóa đơn đã có tiền chi phân bổ vào. Hãy gỡ phân bổ của các lần chi trước khi hủy hóa đơn.');
       const changed = await tx.supplierInvoice.updateMany({ where: { id, status: { not: 'HUY' } }, data: { status: 'HUY', cancelledAt: new Date(), cancelReason: lyDo, cancelledById: me.userId } });
       if (changed.count !== 1) throw new ConflictException('Hóa đơn này đã hủy.');
+      // M12-6: hủy hóa đơn đã duyệt trả → bút toán đảo phần hàng giao thẳng đã ghi vào sổ chi phí.
+      await syncCostDocument(tx as unknown as ScopedPrisma, 'HOA_DON_NCC', id, me.userId);
       await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: id, action: 'HUY', projectId: invoice.projectId, userId: me.userId, before: { trangThai: invoice.status }, after: { trangThai: 'HUY', lyDo } });
     });
     return this.view(scoped, await supplierInvoiceOr404(scoped, id));
@@ -320,6 +323,8 @@ export class SupplierInvoicesController {
     const match = await matchInvoice(db, config, { id: fresh.id, purchaseOrderId: fresh.purchaseOrderId, lines: matchLines(fresh) });
     const status = !match.khop ? 'GIU_LAI' : approverId ? 'DA_DUYET' : 'CHO_DUYET';
     await tx.supplierInvoice.update({ where: { id: fresh.id }, data: { status, matchResult: match as object, matchedAt: new Date(), ...(status === 'DA_DUYET' ? { approvedById: approverId, approvedAt: new Date() } : {}) } });
+    // M12-6 (docs/48 mục 4.5): duyệt trả → dòng hàng giao thẳng ghi vào sổ chi phí dự án trong cùng giao dịch.
+    if (status === 'DA_DUYET') await syncCostDocument(db, 'HOA_DON_NCC', fresh.id, me.userId);
     await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: fresh.id, action: status === 'DA_DUYET' ? 'DUYET_TRA' : 'DOI_CHIEU', projectId: fresh.projectId, userId: me.userId, before: { trangThai: fresh.status }, after: { trangThai: status, lech: issuesOf(match) } });
     return match;
   }

@@ -5,7 +5,9 @@ export type ReminderKind =
   // M11-3 (docs/47 mục 6.6): hạn thông báo, chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt. Màn hình nguồn: việc M11-5, M11-6.
   | 'THAY_DOI' | 'MOC_HOP_DONG'
   // M12-3 (docs/48 mục 4.3): công việc chậm, nguy cơ trễ mốc hợp đồng. Mới thêm tên loại; màn hình nguồn: việc M12-4, M12-7.
-  | 'TIEN_DO';
+  | 'TIEN_DO'
+  // M12-6 (docs/48 mục 4.6): ô hạng mục × khoản mục sắp vượt, vượt dự toán. Màn hình nguồn: việc M12-7.
+  | 'CHI_PHI';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -48,7 +50,7 @@ export interface Inbox {
 export const KIND_LABELS: Record<ReminderKind, string> = {
   BAO_LANH: 'Bảo lãnh', CHUNG_CHI: 'Chứng chỉ', BAO_HIEM: 'Bảo hiểm', KIEM_DINH: 'Kiểm định thiết bị', BAO_HANH: 'Bảo hành', SUA_CHUA_BAO_HANH: 'Sửa chữa bảo hành',
   NHAT_KY: 'Nhật ký', TON_TAI_NGHIEM_THU: 'Tồn tại nghiệm thu', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn',
-  THAY_DOI: 'Thay đổi hợp đồng', MOC_HOP_DONG: 'Mốc hợp đồng', TIEN_DO: 'Tiến độ',
+  THAY_DOI: 'Thay đổi hợp đồng', MOC_HOP_DONG: 'Mốc hợp đồng', TIEN_DO: 'Tiến độ', CHI_PHI: 'Chi phí',
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
 
@@ -71,6 +73,8 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string): str
   if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
   // M12-4: việc chậm, việc có nguy cơ trễ mốc hợp đồng — mở chi tiết công việc (mã của dòng nhắc là mã công việc; trang tự dò bản tiến độ).
   if (loai === 'TIEN_DO') return `du-an/${duAnId}/tien-do/viec/${id}`;
+  // M12-6: mã của dòng nhắc chi phí là mã dự án; trang chi phí làm ở việc M12-7.
+  if (loai === 'CHI_PHI') return `du-an/${duAnId}/chi-phi`;
   if (loai === 'DE_TRINH') return `du-an/${duAnId}/hien-truong/de-trinh/${id}`;
   if (loai === 'HOI_DAP') return `du-an/${duAnId}/hien-truong/hoi-dap/${id}`;
   if (loai === 'TON_TAI') return `du-an/${duAnId}/hien-truong/ton-tai/${id}`;

@@ -2174,6 +2174,9 @@ model PurchaseOrderLine {
   requisitionLineId String  @db.Uuid
   note              String?
   sortOrder         Int     @default(0)
+  /// M12-6 (docs/48 mục 4.5, 10): hàng giao thẳng công trình hoặc dịch vụ — không nhập kho; chi phí ghi khi hóa đơn được duyệt trả.
+  /// Mặc định false (nhập kho) để không đổi hành vi của M9.
+  directDelivery    Boolean @default(false)
 
   order PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 

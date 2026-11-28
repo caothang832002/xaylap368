@@ -24,6 +24,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { syncDraftPeriodsOfSubcontract } from '../payments/supplied-deductions.js';
+import { syncCostDocument } from '../cost/cost-posting.js';
 import { purchasingConfig, receiptProblems } from '../purchasing/purchasing-queries.js';
 import { normCheck, type NormCheckResult } from './norm-queries.js';
 import { buildPosting, type PostingLine, type VoucherKind } from './stock-calc.js';
@@ -250,6 +251,9 @@ export class StockVouchersController {
       // trừ vật tư cấp hộ ở kỳ thanh toán còn nháp của hợp đồng giao thầu đó.
       const supplied = fresh.kind === 'PHIEU_XUAT' ? fresh : fresh.kind === 'PHIEU_HOAN' && fresh.sourceVoucherId ? await tx.stockVoucher.findUnique({ where: { id: fresh.sourceVoucherId }, select: { issueTarget: true, subcontractId: true } }) : null;
       if (supplied?.issueTarget === 'THAU_PHU' && supplied.subcontractId) await syncDraftPeriodsOfSubcontract(db, supplied.subcontractId, me.userId);
+      // M12-6 (docs/48 mục 4.5): phiếu xuất, phiếu hoàn của kho công trình ghi vào sổ chi phí dự án trong cùng giao dịch
+      // (cấp hộ thầu phụ không ghi — xem cost-posting.ts).
+      if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await syncCostDocument(db, 'PHIEU_KHO', id, me.userId);
       await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })) } });
     });
     return this.result(scoped, me, id);

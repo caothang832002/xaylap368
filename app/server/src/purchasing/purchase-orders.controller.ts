@@ -35,7 +35,8 @@ const OrderInput = z.object({
   ngayGiaoDuKien: zDate.nullable().optional(),
   ghiChu: z.string().trim().max(1000).nullable().optional(),
   dong: z
-    .array(z.object({ dongDeXuatId: zUuid, soLuong: zPositiveQuantity, donGia: zMoney.refine((v) => v >= 0n, 'Đơn giá không được âm.'), ghiChu: z.string().trim().max(500).nullable().optional() }))
+    // M12-6 (docs/48 mục 10): `giaoThang` = hàng giao thẳng công trình hoặc dịch vụ, không nhập kho (mặc định: nhập kho).
+    .array(z.object({ dongDeXuatId: zUuid, soLuong: zPositiveQuantity, donGia: zMoney.refine((v) => v >= 0n, 'Đơn giá không được âm.'), giaoThang: z.boolean().optional(), ghiChu: z.string().trim().max(500).nullable().optional() }))
     .min(1, 'Đơn mua phải có ít nhất một dòng.')
     .max(300),
 });
@@ -368,7 +369,7 @@ export class PurchaseOrdersController {
       if (taken + d.soLuong > approved) {
         problems.push(`Dòng ${i + 1}: ${materials.get(source.materialId)?.name ?? 'vật tư'} của đề xuất ${source.requisition.number} được duyệt ${formatQuantity(approved)}, đã đặt mua ${formatQuantity(taken)}, chỉ còn mua được ${formatQuantity(approved - taken > 0n ? approved - taken : 0n)}.`);
       }
-      return { materialId: source.materialId, quantityScaled: d.soLuong, unitCost: d.donGia, requisitionLineId: source.id, note: d.ghiChu || null, sortOrder: i };
+      return { materialId: source.materialId, quantityScaled: d.soLuong, unitCost: d.donGia, requisitionLineId: source.id, directDelivery: d.giaoThang ?? false, note: d.ghiChu || null, sortOrder: i };
     });
     if (problems.length) throw new BadRequestException({ message: 'Đơn mua chưa hợp lệ.', chiTiet: problems });
     const ok = lines.filter((l): l is NonNullable<typeof l> => l !== null);
@@ -410,7 +411,7 @@ export class PurchaseOrdersController {
         const deviation = last ? priceDeviationBp(l.unitCost, last.unitCost, config.nguongLechGiaPhanVan) : null;
         return {
           id: l.id, vatTuId: l.materialId, maVatTu: m?.code ?? '', tenVatTu: m?.name ?? '', donVi: m?.unit ?? '',
-          soLuong: formatQuantity(ordered), donGia: l.unitCost, thanhTien: l.lineTotal, daNhan: formatQuantity(got), conNhan: formatQuantity(ordered - got > 0n ? ordered - got : 0n),
+          soLuong: formatQuantity(ordered), donGia: l.unitCost, thanhTien: l.lineTotal, giaoThang: l.directDelivery, daNhan: formatQuantity(got), conNhan: formatQuantity(l.directDelivery ? 0n : ordered - got > 0n ? ordered - got : 0n),
           dongDeXuatId: l.requisitionLineId, deXuatId: source?.requisition.id ?? null, soDeXuat: source?.requisition.number ?? null, ghiChu: l.note,
           goiYGia: deviation === null || !last ? null : { lechPhanVan: deviation, donGiaLanTruoc: last.unitCost, donMuaLanTruoc: last.order.number, ngayLanTruoc: last.order.date, noiDung: `Đơn giá ${deviation > 0 ? 'cao' : 'thấp'} hơn ${(Math.abs(deviation) / 100).toFixed(2).replace('.', ',')}% so với lần mua gần nhất (đơn ${last.order.number}). Gợi ý xem lại, không chặn.` },
         };
