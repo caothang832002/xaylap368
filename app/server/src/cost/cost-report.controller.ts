@@ -15,8 +15,9 @@ import { projectOr404 } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { rebuildProjectLedger } from './cost-posting.js';
 import { XLSX_MIME } from './cost-queries.js';
-import type { Figures } from './cost-report-calc.js';
+import { outline as treeOutline, type Figures } from './cost-report-calc.js';
 import { loadCostReport } from './cost-report-queries.js';
+import { activeScheduleProgress, progressByWbs } from './progress-cost.js';
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const HIDDEN: Figures = { duToan: null, camKet: null, thucTe: null, daTra: null, conLai: null, duBaoCuoi: null, tyLeThucHienPhanVan: null, ngoaiDuToan: false, muc: null };
@@ -29,6 +30,39 @@ export class CostReportController {
   @Get('du-an/:projectId/chi-phi/bao-cao')
   async report(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('ngay') ngay?: string) {
     return this.build(me, projectId, ngay);
+  }
+
+  /**
+   * M12-7d (docs/48 mục 4.6 dòng cuối): so tiến độ – chi phí theo hạng mục tại ngày `ngay` — % tiến độ thực tế, kế hoạch (bản tiến độ
+   * đang dùng, M12-3) cạnh % thực hiện chi phí (báo cáo M12-6). Chỉ hiện, không kết luận. % tiến độ không có tiền: ai xem được dự án
+   * thì thấy; % chi phí theo đúng luật che của báo cáo (null với người không có CHI_PHI_XEM).
+   */
+  @Get('du-an/:projectId/chi-phi/so-tien-do')
+  async progressVsCost(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('ngay') ngay?: string) {
+    const view = await this.build(me, projectId, ngay);
+    const scoped = this.prisma.forUser(me);
+    const progress = await activeScheduleProgress(this.prisma, scoped, projectId, view.ngay);
+    const wbs = await scoped.wbsNode.findMany({ where: { projectId }, select: { id: true, parentId: true, code: true, name: true, sortOrder: true } });
+    const byWbs = new Map(progressByWbs(progress?.congViec ?? [], wbs).map((r) => [r.hangMucId, r]));
+    const costOf = new Map(view.hangMuc.filter((h) => h.id !== null).map((h) => [h.id!, h]));
+    return {
+      ngay: view.ngay, duocXemSoTien: view.duocXemSoTien, duToan: view.duToan,
+      banTienDo: progress ? { id: progress.id, ten: progress.ten, soVoi: progress.soVoi.loai } : null,
+      toanDuAn: {
+        tienDoThucTePhanVan: progress?.tongHop.tyLeThucTePhanVan ?? null, tienDoKeHoachPhanVan: progress?.tongHop.tyLeKeHoachPhanVan ?? null,
+        chiPhiThucHienPhanVan: view.tongHop.tyLeThucHienPhanVan, muc: view.tongHop.muc,
+      },
+      // Hạng mục có chi phí (dự toán, cam kết, thực tế) hoặc có công việc tiến độ; xếp theo cây hạng mục.
+      hangMuc: treeOutline(wbs).filter(({ node }) => costOf.has(node.id) || (byWbs.get(node.id)?.soCongViec ?? 0) > 0).map(({ node, level }) => {
+        const p = byWbs.get(node.id);
+        const c = costOf.get(node.id);
+        return {
+          hangMucId: node.id, ma: node.code, ten: node.name, cap: level, soCongViec: p?.soCongViec ?? 0, tienDoThucTePhanVan: p?.tyLeThucTePhanVan ?? null, tienDoKeHoachPhanVan: p?.tyLeKeHoachPhanVan ?? null,
+          chiPhiThucHienPhanVan: c?.tyLeThucHienPhanVan ?? null, ngoaiDuToan: c?.ngoaiDuToan ?? false, muc: c?.muc ?? null,
+        };
+      }),
+      ghiChu: 'Chỉ để so cạnh nhau, phần mềm không kết luận. % tiến độ theo bản tiến độ đang dùng (bình quân theo thời lượng các công việc gắn hạng mục); % chi phí = thực tế ÷ dự toán của hạng mục.',
+    };
   }
 
   /** Xuất Excel báo cáo (bố cục riêng của phần mềm). Người không được xem số tiền thì không xuất được. */

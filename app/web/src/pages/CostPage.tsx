@@ -4,17 +4,17 @@
 // - Sổ chi phí: lọc theo nguồn, khoản mục, ngày; ghi tay và đảo bút toán ghi tay (quyền CHI_PHI_GHI).
 // - Dự toán: các phiên bản, trình duyệt, duyệt, trả lại (người lập không tự duyệt — máy chủ chặn).
 // M12-7b: bấm bút toán tự gom ra chứng từ gốc (phiếu kho M9, kỳ thanh toán M4, hóa đơn nhà cung cấp M9-4); nút "Dựng lại sổ" (xem chênh
-// lệch, người có CHI_PHI_GHI ghi bù); thẻ Dự toán chuyển sang CostBudget.tsx (lập, sửa dòng, nhập Excel, khởi tạo từ BOQ, hủy).
+// lệch, người có CHI_PHI_GHI ghi bù); M12-7d: mục "So tiến độ – chi phí theo hạng mục" dưới báo cáo (chỉ hiện, không kết luận); thẻ Dự toán chuyển sang CostBudget.tsx (lập, sửa dòng, nhập Excel, khởi tạo từ BOQ, hủy).
 // Mọi con số do máy chủ trả (M12-5, M12-6); số tiền người không được xem là null → "không được xem". Nút chỉ ẩn bớt theo quyền.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { FileSpreadsheet, Plus, RefreshCw, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, errorText, Status, useLoad, usePermission } from '../components/common';
-import { Breadcrumb, Button, Card, DataTable, DateInput, Dialog, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, Dialog, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import {
   cellLedgerQuery, COST_TABS, ledgerQuery, levelLabel, levelTone, SOURCE_LABELS, sourceHref, toEntryPayload,
-  type CostCodeRow, type CostReport, type CostTab, type EntryForm, type Figures, type Ledger, type LedgerRow, type RebuildResult,
+  type CostCodeRow, type CostReport, type CostTab, type EntryForm, type Figures, type Ledger, type LedgerRow, type ProgressVsCost, type RebuildResult,
 } from '../cost/model';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { BudgetTab } from './CostBudget';
@@ -106,6 +106,7 @@ function ReportTab({ projectId }: { projectId: string }) {
             </KpiRow>
             <DataTable caption="Dự toán – thực tế theo hạng mục và khoản mục" columns={columns} rows={r.o} rowKey={(c) => `${c.hangMucId ?? ''}|${c.khoanMucId}`} rowTone={(c) => (c.muc === 'DO' ? 'loi' : c.muc === 'VANG' ? 'cho' : undefined)} empty={{ title: 'Chưa có dự toán hay chi phí nào.' }} />
             <p className="ui-chu-phu">{r.ghiChu}</p>
+            <ProgressCompare projectId={projectId} ngay={ngay} />
             <Dialog open={cell !== null} title={cell ? `Bút toán: ${cell.title}` : ''} onClose={() => setCell(null)}>
               <Status state={cellLedger}>{(l) => (l ? <LedgerTable projectId={projectId} ledger={l} canWrite={false} /> : null)}</Status>
             </Dialog>
@@ -113,6 +114,41 @@ function ReportTab({ projectId }: { projectId: string }) {
         );
       }}
     </Status>
+  );
+}
+
+/** M12-7d: so tiến độ – chi phí theo hạng mục tại ngày xem — chỉ hiện cạnh nhau, không kết luận (số do máy chủ trả). */
+function ProgressCompare({ projectId, ngay }: { projectId: string; ngay: string }) {
+  const state = useLoad(() => api.get<ProgressVsCost>(`/du-an/${projectId}/chi-phi/so-tien-do?ngay=${ngay}`), [projectId, ngay]);
+  const chiPhi = (v: number | null, seen: boolean) => (seen ? formatRateBp(v) : 'không được xem');
+  return (
+    <Collapsible title="So tiến độ – chi phí theo hạng mục">
+      <Status state={state}>
+        {(c) => (
+          <>
+            <p className="ui-chu-phu">
+              {c.banTienDo ? <>Tiến độ theo bản đang dùng <a href={href(`du-an/${projectId}/tien-do/${c.banTienDo.id}`)}>{c.banTienDo.ten}</a>{c.banTienDo.soVoi === 'BASELINE' ? ' (kế hoạch theo baseline đã duyệt)' : ' (kế hoạch hiện tại, chưa có baseline đã duyệt)'}. </> : 'Dự án chưa có bản tiến độ đang dùng. '}
+              Toàn dự án: tiến độ thực tế {formatRateBp(c.toanDuAn.tienDoThucTePhanVan)}, kế hoạch {formatRateBp(c.toanDuAn.tienDoKeHoachPhanVan)}; chi phí thực hiện {chiPhi(c.toanDuAn.chiPhiThucHienPhanVan, c.duocXemSoTien)}.
+            </p>
+            <DataTable
+              caption="So tiến độ – chi phí theo hạng mục"
+              columns={[
+                { key: 'hangMuc', header: 'Hạng mục', wide: true, render: (h) => `${'· '.repeat(h.cap - 1)}${h.ma} ${h.ten}` },
+                { key: 'viec', header: 'Số công việc', numeric: true, render: (h) => h.soCongViec },
+                { key: 'thucTe', header: 'Tiến độ thực tế', numeric: true, render: (h) => formatRateBp(h.tienDoThucTePhanVan) },
+                { key: 'keHoach', header: 'Tiến độ kế hoạch', numeric: true, render: (h) => formatRateBp(h.tienDoKeHoachPhanVan) },
+                { key: 'chiPhi', header: 'Chi phí thực hiện', numeric: true, render: (h) => chiPhi(h.chiPhiThucHienPhanVan, c.duocXemSoTien) },
+                { key: 'muc', header: 'Cảnh báo chi phí', render: (h) => <LevelBadge f={{ ...h, duToan: null, camKet: null, thucTe: null, daTra: null, conLai: null, duBaoCuoi: null, tyLeThucHienPhanVan: h.chiPhiThucHienPhanVan }} /> },
+              ]}
+              rows={c.hangMuc}
+              rowKey={(h) => h.hangMucId}
+              empty={{ title: 'Chưa có hạng mục nào có công việc tiến độ hay chi phí.' }}
+            />
+            <p className="ui-chu-phu">{c.ghiChu}</p>
+          </>
+        )}
+      </Status>
+    </Collapsible>
   );
 }
 

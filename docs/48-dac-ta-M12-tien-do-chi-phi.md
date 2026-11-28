@@ -321,3 +321,17 @@ Phiên tự động quyết, cần 368 xác nhận: đặt màn hình cấu hìn
 
 Còn lại chuyển sang việc M12-7d: % tiến độ và % chi phí ở tổng quan lãnh đạo; so tiến độ – chi phí theo hạng mục; dữ liệu giả lập.
 
+## 22. Ghi chú triển khai M12-7d (28/11/2026, luồng A)
+Đã làm: so tiến độ – chi phí (`app/server/src/cost/progress-cost.ts`, đường dẫn `GET du-an/:id/chi-phi/so-tien-do?ngay=` ở `cost-report.controller.ts`), thêm % tiến độ và % chi phí vào `GET tong-quan` (`overview.controller.ts`); màn hình: mục "So tiến độ – chi phí theo hạng mục" dưới báo cáo ở thẻ Dự toán – thực tế (`CostPage.tsx`), bảng "Tiến độ và chi phí theo từng dự án" ở Tổng quan (`OverviewPage.tsx`). 4 bài kiểm thử máy chủ (`tests/server/progress-cost.test.ts`, có phần so sánh của bài bắt buộc 12), 2 bài giao diện (`tests/web/cost.test.tsx`, `tests/web/overview.test.tsx`).
+
+- **Không công thức mới**: % tiến độ lấy đúng từ tình hình thực hiện của M12-3 (`scheduleProgress`), % chi phí lấy đúng từ báo cáo M12-6 (`loadCostReport`). Theo hạng mục: % các công việc (không tính việc tóm tắt) gắn vào hạng mục đó **hoặc hạng mục con**, bình quân theo thời lượng bằng đúng hàm bình quân của M12-3. Hạng mục hiện khi có chi phí (dự toán, cam kết, thực tế) hoặc có công việc tiến độ, xếp theo cây.
+- **Tổng quan**: mỗi dự án thêm `tienDoThucTePhanVan`, `tienDoKeHoachPhanVan`, `tienDoChenhLechPhanVan`, `tienDoSoViecCham` (null khi chưa có bản tiến độ đang dùng) và `chiPhiThucHienPhanVan`, `chiPhiMuc` (null khi không có `CHI_PHI_XEM` hoặc chưa có dự toán đã duyệt áp dụng tại ngày xem; phần thầu phụ theo quyền đơn giá giao thầu như báo cáo). Không cộng thành số toàn công ty.
+- **Quyền**: % tiến độ không có tiền nên ai xem được dự án thì thấy; % chi phí theo đúng luật che của báo cáo chi phí.
+
+Phiên tự động quyết, cần 368 xác nhận:
+1. Dự án có nhiều bản tiến độ đang dùng (ví dụ theo từng hợp đồng) thì tổng quan và so sánh lấy **bản lập sớm nhất**. Nếu 368 cần gộp nhiều bản thì làm việc riêng.
+2. Chỉ hiện, không kết luận (không có chỉ số kiểu "hiệu suất chi phí"); tô màu chỉ theo mức cảnh báo chi phí đã có.
+3. Mỗi lần mở Tổng quan tính lại tiến độ và chi phí của từng dự án; với nhiều dự án có thể chậm — khi cần sẽ thêm bộ nhớ đệm.
+
+Còn lại chuyển sang việc M12-7e: dữ liệu giả lập tiến độ, dự toán, chi phí trong bộ toàn chuỗi.
+

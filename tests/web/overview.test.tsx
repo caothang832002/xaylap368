@@ -187,3 +187,22 @@ describe('M11-7: thay đổi hợp đồng trên tổng quan (docs/47 mục 10)'
   });
 });
 
+
+describe('M12-7d: tổng quan — tiến độ và chi phí theo từng dự án', () => {
+  it('% tiến độ thực tế, kế hoạch, chênh lệch và % chi phí (vượt tô đỏ, có nhãn); dự án chưa có tiến độ hay không được xem chi phí ghi rõ', async () => {
+    const withProgress = { ...P1, tienDoThucTePhanVan: 3000, tienDoKeHoachPhanVan: 4500, tienDoChenhLechPhanVan: -1500, tienDoSoViecCham: 2, chiPhiThucHienPhanVan: 10_250, chiPhiMuc: 'DO' as const };
+    const without = { ...P2, tienDoThucTePhanVan: null, tienDoKeHoachPhanVan: null, tienDoChenhLechPhanVan: null, tienDoSoViecCham: null, chiPhiThucHienPhanVan: null, chiPhiMuc: null };
+    mockServer({ '/api/tong-quan': { ...OVERVIEW, duAn: [withProgress, without] } });
+    render(<OverviewPage />);
+    const table = await screen.findByRole('table', { name: 'Tiến độ và chi phí theo từng dự án' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByRole('link', { name: '30%' }).getAttribute('href')).toBe('#/du-an/p1/tien-do');
+    expect(within(rows[0]).getByText('45%')).toBeTruthy();
+    expect(within(rows[0]).getByText('−15%')).toBeTruthy();
+    expect(within(rows[0]).getByRole('link', { name: '102,5%' }).getAttribute('href')).toBe('#/du-an/p1/chi-phi');
+    expect(within(rows[0]).getByText('Vượt')).toBeTruthy();
+    expect(rows[0].className).toMatch(/loi/);
+    expect(within(rows[1]).getByText('chưa có tiến độ')).toBeTruthy();
+    expect(within(rows[1]).getByText('không có số')).toBeTruthy();
+  });
+});

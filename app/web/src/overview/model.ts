@@ -34,6 +34,14 @@ export interface OverviewProject extends OverviewNumbers {
   ten: string;
   coLienDanh: boolean;
   soHopDongGiaoThauBiChe: number;
+  /** M12-7d (docs/48 mục 10): % tiến độ của bản tiến độ đang dùng (phần vạn); null khi dự án chưa có bản đang dùng. Không cộng toàn công ty. */
+  tienDoThucTePhanVan?: number | null;
+  tienDoKeHoachPhanVan?: number | null;
+  tienDoChenhLechPhanVan?: number | null;
+  tienDoSoViecCham?: number | null;
+  /** % thực hiện chi phí so với dự toán đã duyệt; null khi không được xem chi phí hoặc chưa có dự toán áp dụng. */
+  chiPhiThucHienPhanVan?: number | null;
+  chiPhiMuc?: 'VANG' | 'DO' | null;
 }
 
 export interface Overview {

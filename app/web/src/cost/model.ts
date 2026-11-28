@@ -258,3 +258,15 @@ export interface BudgetImportResult {
   loi: string[];
   daGhi: boolean;
 }
+
+// ---------------------------------------------------------------- M12-7d (docs/48 mục 4.6 dòng cuối)
+
+/** So tiến độ – chi phí theo hạng mục (GET du-an/:id/chi-phi/so-tien-do): chỉ hiện cạnh nhau, không kết luận. % là phần vạn. */
+export interface ProgressVsCost {
+  ngay: string;
+  duocXemSoTien: boolean;
+  banTienDo: { id: string; ten: string; soVoi: 'BASELINE' | 'KE_HOACH_HIEN_TAI' } | null;
+  toanDuAn: { tienDoThucTePhanVan: number | null; tienDoKeHoachPhanVan: number | null; chiPhiThucHienPhanVan: number | null; muc: CostLevel };
+  hangMuc: { hangMucId: string; ma: string; ten: string; cap: number; soCongViec: number; tienDoThucTePhanVan: number | null; tienDoKeHoachPhanVan: number | null; chiPhiThucHienPhanVan: number | null; ngoaiDuToan: boolean; muc: CostLevel }[];
+  ghiChu: string;
+}

@@ -6,6 +6,9 @@
 // - Chỉ đọc. Đi qua lớp lọc phạm vi: mỗi người chỉ thấy dự án mình được xem. Trong một dự án, số nào cần quyền riêng mà người xem
 //   không có thì trả `null` (không trả 0): đã nghiệm thu, hóa đơn, đã thu, công nợ cần DONG_TIEN_XEM (docs/44 mục 4: chỉ huy
 //   trưởng không thấy công nợ); số của hợp đồng giao thầu cần quyền xem đơn giá giao thầu; vượt định mức cần KHO_XEM.
+// - M12-7d (docs/48 mục 10): thêm % tiến độ (thực tế, kế hoạch, chênh lệch — lấy đúng từ M12-3, bản tiến độ đang dùng) và % thực hiện
+//   chi phí (lấy đúng từ báo cáo M12-6; chỉ trả cho người có CHI_PHI_XEM, phần thầu phụ theo quyền đơn giá giao thầu). Các % này
+//   không cộng thành số toàn công ty (không cộng được tỷ lệ của các dự án khác nhau).
 // - Số của 368 chỉ tính phần việc của 368 trong liên danh (CON-02, docs/44 mục 3). Công nợ: theo phần việc từng kỳ như báo cáo
 //   công nợ M5-2. Đã nghiệm thu, đã xuất hóa đơn, đã thu, tạm ứng nhận của hợp đồng liên danh: chia theo tỷ trọng giá trị thành
 //   viên (hệ thống chưa ghi các số này theo từng thành viên) — có cờ `coLienDanh` để màn hình ghi chú.
@@ -27,6 +30,8 @@ import { normComparison } from '../stock/norm-queries.js';
 import { AWAITING_DECISION_STATUSES } from '../changes/changes-calc.js';
 import { milestoneRows } from '../changes/milestone-queries.js';
 import { changeOverview, outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
+import { loadCostReport } from '../cost/cost-report-queries.js';
+import { activeScheduleProgress } from '../cost/progress-cost.js';
 
 interface Settings {
   at: Date;
@@ -57,6 +62,24 @@ export class OverviewController {
         'Số để trống là số bạn không được xem ở dự án đó; tổng toàn công ty chỉ cộng các dự án bạn xem được số ấy.',
         'Phát sinh, gia hạn chờ chấp thuận là số ĐỀ NGHỊ của các thay đổi đã trình mà chưa có quyết định, tính cả hợp đồng nhận thầu (chưa tách phần 368 trong liên danh); chưa được chấp thuận thì chưa đưa vào thanh toán.',
       ],
+    };
+  }
+
+  /** M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt). */
+  private async progressAndCost(scoped: ScopedPrisma, me: UserContext, projectId: string, at: Date) {
+    const progress = await activeScheduleProgress(this.prisma, scoped, projectId, at);
+    let cost: { tyLe: number | null; muc: 'VANG' | 'DO' | null } | null = null;
+    if (can(me, 'CHI_PHI_XEM', projectId)) {
+      const { budget, report } = await loadCostReport(this.prisma, scoped, projectId, at, can(me, 'XEM_DON_GIA_GIAO_THAU', projectId));
+      if (budget) cost = { tyLe: report.tongHop.tyLeThucHienPhanVan, muc: report.tongHop.muc };
+    }
+    return {
+      tienDoThucTePhanVan: progress ? progress.tongHop.tyLeThucTePhanVan : null,
+      tienDoKeHoachPhanVan: progress ? progress.tongHop.tyLeKeHoachPhanVan : null,
+      tienDoChenhLechPhanVan: progress ? progress.tongHop.chenhLechPhanVan : null,
+      tienDoSoViecCham: progress ? progress.tongHop.soViecCham : null,
+      chiPhiThucHienPhanVan: cost ? cost.tyLe : null,
+      chiPhiMuc: cost ? cost.muc : null,
     };
   }
 
@@ -146,6 +169,6 @@ export class OverviewController {
       ? await scoped.contractChange.findMany({ where: { projectId, contractId: { in: mainIds }, kind: { in: ['PHAT_SINH', 'GIA_HAN'] }, status: { in: [...AWAITING_DECISION_STATUSES] } }, select: { kind: true, proposedAmount: true, proposedDays: true } })
       : [];
     Object.assign(row, changeOverview(waitingChanges, await milestoneRows(scoped, { projectId: { in: [projectId] } }, s.at)));
-    return { ...row, coLienDanh: hasJv, soHopDongGiaoThauBiChe: hiddenSubcontracts };
+    return { ...row, coLienDanh: hasJv, soHopDongGiaoThauBiChe: hiddenSubcontracts, ...(await this.progressAndCost(scoped, me, projectId, s.at)) };
   }
 }
