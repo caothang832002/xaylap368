@@ -112,7 +112,8 @@ export async function loadProjectMoney(api: ApiClient, actors: MoneyActors, spec
     const lines = (cumulative.dong as Json[])
       .map((r) => ({ lineKey: r.lineKey as string, qty: (now.get(r.lineKey) ?? 0n) - (previous.get(r.lineKey) ?? 0n) }))
       .filter((l) => l.qty > 0n);
-    const recordDay = minDay(addDays(end, 1), spec.today);
+    // Biên bản ghi ngày cuối đợt: kỳ thanh toán chỉ lấy khối lượng nghiệm thu có ngày biên bản trong kỳ (đến ngày cuối kỳ).
+    const recordDay = minDay(end, spec.today);
     if (lines.length) {
       const record = await call(actors.engineer, 'POST', `/du-an/${spec.projectId}/nghiem-thu/bien-ban`, {
         hopDongId: contractId, loai: 'CONG_VIEC', so: `NT-${spec.code}-${String(i + 1).padStart(2, '0')}${spec.suffix}`, ngay: recordDay,

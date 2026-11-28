@@ -31,8 +31,8 @@ describe('GL-4f: tệp XML Microsoft Project giả lập theo hạng mục – B
   it('GL-4f: phần nạp tien-do-msp chỉ cho dự án đang thi công có nhapTienDoTuMsp (GLC-NA-01, GLC-HT-01), nối sau cùng', () => {
     expect(mspProjects(data).map((p: Json) => p.ma)).toEqual(['GLC-NA-01', 'GLC-HT-01']);
     const units = companyUnits(data);
-    expect(units.slice(-2)).toEqual(['tien-do-msp:GLC-NA-01', 'tien-do-msp:GLC-HT-01']);
-    expect(units).toHaveLength(89);
+    expect(units.filter((u) => u.startsWith('tien-do-msp:'))).toEqual(['tien-do-msp:GLC-NA-01', 'tien-do-msp:GLC-HT-01']);
+    expect(units.indexOf('tien-do-msp:GLC-NA-01')).toBe(87); // nối sau các phần GL-4e
   });
 
   it('GL-4f: chia khoảng ngày liền nhau, đủ cả hai đầu; khoảng ngắn hơn số đoạn thì dồn vào ngày cuối', () => {

@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { companyBudgetMs, companyUnits, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -36,8 +36,10 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units[74]).toBe('bo-sung:tai-khoan');
     expect(units.slice(75, 87)).toEqual(operatingProjects(data).map((p: Json) => `bo-sung:${p.ma}`));
     // GL-4f: bản tiến độ nhập từ tệp XML Microsoft Project của dự án có nhapTienDoTuMsp, nối sau.
-    expect(units.slice(87)).toEqual(mspProjects(data).map((p: Json) => `tien-do-msp:${p.ma}`));
-    expect(units).toHaveLength(89);
+    expect(units.slice(87, 89)).toEqual(mspProjects(data).map((p: Json) => `tien-do-msp:${p.ma}`));
+    // GL-5: phần tiền của 11 dự án đang thi công, nối sau.
+    expect(units.slice(89)).toEqual(moneyProjects(data).map((p: Json) => `tien:${p.ma}`));
+    expect(units).toHaveLength(100);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -67,12 +69,12 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     await t.prisma.user.create({ data: { username: adminName, fullName: 'Nạp dữ liệu', passwordHash: await hashPassword(password), roles: { create: { role: 'QUAN_TRI', projectId: null } } } });
     adminToken = await client.login(adminName, password);
     // Nhiều lần chạy, mỗi lần giới hạn 20 giây (lệnh nạp thật mặc định 180 giây).
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 80; i++) {
       const r = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 20_000 }, store);
       runs.push(r);
       if (r.xong) break;
     }
-  }, 900_000);
+  }, 1_800_000);
 
   afterAll(async () => {
     await t?.close();
@@ -472,7 +474,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     expect(last.xong).toBe(true);
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);
