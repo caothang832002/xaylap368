@@ -3,6 +3,8 @@
 // toàn công ty và từng dự án. Bấm vào số nào của một dự án thì ra danh sách gốc của số đó.
 // M11-7 (docs/47 mục 10; TC-PL-018, PL-27): thêm phát sinh chờ chấp thuận, gia hạn chờ chấp thuận, mốc hợp đồng quá hạn. Phát sinh chờ
 // chấp thuận là số ĐỀ NGHỊ, chưa được thanh toán; phần mềm không dự đoán kết quả, không tính phạt chậm tiến độ.
+// M12-7d (docs/48 mục 10): bảng "Tiến độ và chi phí theo từng dự án" — % tiến độ thực tế, kế hoạch, chênh lệch (bản tiến độ đang dùng) và %
+// thực hiện chi phí (chỉ người được xem chi phí); không có dòng toàn công ty vì tỷ lệ của các dự án không cộng được.
 // Giao diện KHÔNG tự tính: mọi số, kể cả số toàn công ty, là số máy chủ trả về. Số người xem không được xem hiện "không được xem".
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, FileText, Flag, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
@@ -10,7 +12,7 @@ import type { ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
 import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, StatusBadge, type Column } from '../components/ui';
-import { formatDate, formatMoney } from '../format';
+import { formatDate, formatMoney, formatRateBp } from '../format';
 import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { href } from '../router';
 
@@ -62,6 +64,21 @@ function OverviewView({ o }: { o: Overview }) {
     { key: 'ps-cho', header: 'Phát sinh chờ chấp thuận (đồng)', numeric: true, render: (p) => <Cell p={p} k="phatSinhChoChapThuan" /> },
     { key: 'gh-cho', header: 'Gia hạn chờ chấp thuận', numeric: true, render: (p) => <Cell p={p} k="giaHanChoChapThuan" /> },
     { key: 'moc-qua', header: 'Mốc hợp đồng quá hạn', numeric: true, render: (p) => <Cell p={p} k="mocQuaHan" strong /> },
+  ];
+  const progress: Column<OverviewProject>[] = [
+    { key: 'du-an', header: 'Dự án', wide: true, render: (p) => <ProjectName p={p} /> },
+    { key: 'td-thuc-te', header: 'Tiến độ thực tế', numeric: true, render: (p) => (p.tienDoThucTePhanVan == null ? <span className="ui-chu-phu">chưa có tiến độ</span> : <a href={href(`du-an/${p.duAnId}/tien-do`)}>{formatRateBp(p.tienDoThucTePhanVan)}</a>) },
+    { key: 'td-ke-hoach', header: 'Tiến độ kế hoạch', numeric: true, render: (p) => formatRateBp(p.tienDoKeHoachPhanVan) },
+    { key: 'td-chenh', header: 'Chênh lệch', numeric: true, render: (p) => (p.tienDoChenhLechPhanVan == null ? '—' : p.tienDoChenhLechPhanVan < 0 ? <strong>−{formatRateBp(-p.tienDoChenhLechPhanVan)}</strong> : `+${formatRateBp(p.tienDoChenhLechPhanVan)}`) },
+    { key: 'td-cham', header: 'Việc chậm', numeric: true, render: (p) => (p.tienDoSoViecCham == null ? '—' : p.tienDoSoViecCham) },
+    {
+      key: 'chi-phi', header: 'Chi phí thực hiện so với dự toán', numeric: true, render: (p) => (p.chiPhiThucHienPhanVan == null ? <span className="ui-chu-phu">không có số</span> : (
+        <>
+          <a href={href(`du-an/${p.duAnId}/chi-phi`)}>{formatRateBp(p.chiPhiThucHienPhanVan)}</a>
+          {p.chiPhiMuc && <> <StatusBadge tone={p.chiPhiMuc === 'DO' ? 'loi' : 'cho'}>{p.chiPhiMuc === 'DO' ? 'Vượt' : 'Sắp vượt'}</StatusBadge></>}
+        </>
+      )),
+    },
   ];
   return (
     <>
@@ -115,6 +132,13 @@ function OverviewView({ o }: { o: Overview }) {
       {o.duAn.length > 0 && (
         <Card title="Việc cần theo dõi theo từng dự án">
           <DataTable caption="Việc cần theo dõi theo từng dự án" columns={watch} rows={o.duAn} rowKey={(p) => p.duAnId} rowTone={(p) => (needsAttention(p) ? 'cho' : undefined)} />
+        </Card>
+      )}
+
+      {o.duAn.length > 0 && (
+        <Card title="Tiến độ và chi phí theo từng dự án">
+          <DataTable caption="Tiến độ và chi phí theo từng dự án" columns={progress} rows={o.duAn} rowKey={(p) => p.duAnId} rowTone={(p) => (p.chiPhiMuc === 'DO' ? 'loi' : p.chiPhiMuc === 'VANG' ? 'cho' : undefined)} />
+          <p className="ui-chu-phu ui-chu-nho">Tiến độ theo bản tiến độ đang dùng của dự án. Chi phí thực hiện = chi phí thực tế ÷ dự toán nội bộ đã duyệt; "không có số" là dự án chưa có dự toán áp dụng hoặc bạn không được xem chi phí. Chỉ để so, không kết luận.</p>
         </Card>
       )}
 

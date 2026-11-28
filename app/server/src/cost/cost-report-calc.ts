@@ -101,7 +101,7 @@ function figures(b: Bucket, input: ReportInput): Figures {
 }
 
 /** Xếp cây cha trước con (anh em theo thứ tự, rồi theo mã) kèm cấp; nút mồ côi coi là gốc; vòng lặp không làm treo. */
-function outline(nodes: readonly TreeNode[]): { node: TreeNode; level: number }[] {
+export function outline(nodes: readonly TreeNode[]): { node: TreeNode; level: number }[] {
   const ids = new Set(nodes.map((n) => n.id));
   const children = new Map<string | null, TreeNode[]>();
   for (const n of nodes) {

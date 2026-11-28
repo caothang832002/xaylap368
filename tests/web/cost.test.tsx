@@ -365,3 +365,36 @@ describe('M12-7b: màn hình Chi phí — chứng từ gốc, dựng lại sổ,
     for (const name of ['Sửa dòng', /Nhập Excel/, /Khởi tạo từ BOQ/, 'Hủy phiên bản']) expect(within(dialog).queryByRole('button', { name })).toBeNull();
   });
 });
+
+describe('M12-7d: so tiến độ – chi phí theo hạng mục (giao diện)', () => {
+  const COMPARE = {
+    ngay: '2026-11-28T00:00:00.000Z', duocXemSoTien: true, banTienDo: { id: 's1', ten: 'Tiến độ giả lập', soVoi: 'BASELINE' },
+    toanDuAn: { tienDoThucTePhanVan: 3000, tienDoKeHoachPhanVan: 10_000, chiPhiThucHienPhanVan: 8429, muc: 'DO' },
+    hangMuc: [
+      { hangMucId: 'w0', ma: 'C', ten: 'Cầu (giả lập)', cap: 1, soCongViec: 2, tienDoThucTePhanVan: 3000, tienDoKeHoachPhanVan: 10_000, chiPhiThucHienPhanVan: 8000, ngoaiDuToan: false, muc: 'DO' },
+      { hangMucId: 'w1', ma: 'T1', ten: 'Trụ T1 (giả lập)', cap: 2, soCongViec: 1, tienDoThucTePhanVan: 4000, tienDoKeHoachPhanVan: 10_000, chiPhiThucHienPhanVan: null, ngoaiDuToan: false, muc: null },
+    ],
+    ghiChu: 'Chỉ để so cạnh nhau, phần mềm không kết luận.',
+  };
+
+  it('hiện % tiến độ cạnh % chi phí theo cây hạng mục, liên kết sang bản tiến độ; người không được xem chi phí thấy "không được xem"', async () => {
+    const s = server(ACCOUNTANT, { '/api/du-an/p1/chi-phi/so-tien-do': COMPARE });
+    const view = render(<CostProjectPage projectId="p1" tab="du-toan-thuc-te" />);
+    const table = await screen.findByRole('table', { name: 'So tiến độ – chi phí theo hạng mục' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('C Cầu (giả lập)')).toBeTruthy();
+    expect(within(rows[0]).getByText('30%')).toBeTruthy();
+    expect(within(rows[0]).getByText('80%')).toBeTruthy();
+    expect(within(rows[0]).getByText('Vượt')).toBeTruthy();
+    expect(within(rows[1]).getByText('· T1 Trụ T1 (giả lập)')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Tiến độ giả lập' }).getAttribute('href')).toBe('#/du-an/p1/tien-do/s1');
+    expect(s.calls.some((c) => c.url.startsWith('/api/du-an/p1/chi-phi/so-tien-do?ngay='))).toBe(true);
+    view.unmount();
+    vi.unstubAllGlobals();
+    server(CHIEF, { '/api/du-an/p1/chi-phi/so-tien-do': { ...COMPARE, duocXemSoTien: false, toanDuAn: { ...COMPARE.toanDuAn, chiPhiThucHienPhanVan: null, muc: null }, hangMuc: COMPARE.hangMuc.map((h) => ({ ...h, chiPhiThucHienPhanVan: null, muc: null })) } });
+    render(<CostProjectPage projectId="p1" tab="du-toan-thuc-te" />);
+    const hidden = await screen.findByRole('table', { name: 'So tiến độ – chi phí theo hạng mục' });
+    expect(within(hidden).getAllByText('không được xem')).toHaveLength(2);
+    expect(within(hidden).getByText('40%')).toBeTruthy();
+  });
+});
