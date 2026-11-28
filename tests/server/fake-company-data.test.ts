@@ -116,6 +116,15 @@ describe('GL-1 (docs/59 mục 2): quy mô công ty', () => {
     for (const u of data.nguoiDung.filter((x: Json) => !x.taiKhoanNgoai)) expect(nv.has(u.maNhanVien)).toBe(true);
   });
 
+  it('GL-4e: mọi dự án đang thi công có đúng một tài khoản kỹ thuật hiện trường (để có nhật ký, chấm công), là nhân viên kỹ thuật của dự án đó', () => {
+    for (const p of data.duAn.filter((d: Json) => d.giaiDoan === 'DANG_THI_CONG')) {
+      const engineers = data.nguoiDung.filter((u: Json) => u.vaiTro === 'KY_THUAT_HIEN_TRUONG' && u.duAn.includes(p.ma));
+      expect(engineers, p.ma).toHaveLength(1);
+      expect(engineers[0].duAn).toEqual([p.ma]);
+      expect(p.nhanSu.kyThuat).toContain(engineers[0].maNhanVien);
+    }
+  });
+
   it('GL-1: ~25 tổ đội, 250–350 công nhân, đủ nghề; tổ 368 ghi chi phí theo công, tổ khoán và thầu phụ không ghi', () => {
     expect(data.toDoi).toHaveLength(25);
     expect(data.congNhan.length).toBeGreaterThanOrEqual(250);

@@ -31,8 +31,11 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units[49]).toBe('cham-cong:may');
     expect(units.slice(50, 62)).toEqual(operatingProjects(data).map((p: Json) => `cham-cong:${p.ma}`));
     // GL-4d: kho của 12 dự án có kho công trình, nối sau.
-    expect(units.slice(62)).toEqual(operatingProjects(data).map((p: Json) => `kho:${p.ma}`));
-    expect(units).toHaveLength(74);
+    expect(units.slice(62, 74)).toEqual(operatingProjects(data).map((p: Json) => `kho:${p.ma}`));
+    // GL-4e: bổ sung tài khoản, nhật ký, thẻ chấm công cho máy đã nạp từ trước, nối sau.
+    expect(units[74]).toBe('bo-sung:tai-khoan');
+    expect(units.slice(75)).toEqual(operatingProjects(data).map((p: Json) => `bo-sung:${p.ma}`));
+    expect(units).toHaveLength(87);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -276,7 +279,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
       for (const l of lines.filter((x) => x.meterStart && x.meterEnd)) expect(Math.round((Number(l.meterEnd) - Number(l.meterStart)) * 60)).toBe(l.runMinutes);
       expect(lines.every((l) => l.idleMinutes === 0 || l.idleReason)).toBe(true);
     }
-    expect(withSheets).toBe(8);
+    expect(withSheets).toBe(11); // GL-4e: mọi dự án đang thi công đều có kỹ thuật hiện trường nên có nhật ký
     // Máy thuê đang nằm không: không có giờ chạy ở thẻ nào.
     const idle = data.may.filter((m: Json) => m.thue?.dangNamKhong).map((m: Json) => `${m.ma}${suffix}`);
     expect(idle.length).toBeGreaterThan(0);
@@ -342,20 +345,22 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
       expect(balances.length).toBeGreaterThan(0);
       expect(balances.every((b) => Number(b._sum.quantity) > 0)).toBe(true);
       const issues = vouchers.filter((v) => v.kind === 'PHIEU_XUAT');
+      const posted = issues.filter((v) => v.status === 'DA_GHI_SO');
+      const drafts = issues.filter((v) => v.status === 'NHAP');
       const confirmed = await db.siteDiary.count({ where: { projectId: project.id, status: 'DA_XAC_NHAN' } });
       const requisitions = await db.materialRequisition.findMany({ where: { projectId: project.id } });
+      // "Chặn chờ giải trình": một phiếu xuất nháp vượt ngưỡng cần duyệt, có giải trình, chưa duyệt — thủ kho không ghi sổ được.
+      if (p.kichBan?.vuotDinhMuc === 'CHAN_CHO_GIAI_TRINH') {
+        expect(drafts).toHaveLength(1);
+        expect(drafts[0].reason).toMatch(/Giải trình/);
+        expect(drafts[0].overNormApprovedById).toBeNull();
+        const keeper = data.nguoiDung.find((u: Json) => u.vaiTro === 'THU_KHO' && u.duAn.includes(p.ma));
+        const token = await client.login(`${keeper.tenDangNhap}${suffix}`, password);
+        await expect(client.call('POST', `/phieu-kho/${drafts[0].id}/ghi-so`, {}, token)).rejects.toThrow(/vượt định mức/);
+      } else expect(drafts).toHaveLength(0);
       if (!confirmed) {
-        // Chưa có nhật ký đã xác nhận: chưa xuất ghi sổ; dự án "chặn chờ giải trình" có phiếu xuất nháp vượt ngưỡng, có giải trình, chưa duyệt.
-        expect(issues.filter((v) => v.status === 'DA_GHI_SO')).toHaveLength(0);
-        if (p.kichBan?.vuotDinhMuc === 'CHAN_CHO_GIAI_TRINH') {
-          expect(issues).toHaveLength(1);
-          expect(issues[0].status).toBe('NHAP');
-          expect(issues[0].reason).toMatch(/Giải trình/);
-          expect(issues[0].overNormApprovedById).toBeNull();
-          const keeper = data.nguoiDung.find((u: Json) => u.vaiTro === 'THU_KHO' && u.duAn.includes(p.ma));
-          const token = await client.login(`${keeper.tenDangNhap}${suffix}`, password);
-          await expect(client.call('POST', `/phieu-kho/${issues[0].id}/ghi-so`, {}, token)).rejects.toThrow(/vượt định mức/);
-        } else expect(issues).toHaveLength(0);
+        // Chưa có nhật ký đã xác nhận (dự án tạm dừng): chỉ có vật tư chuyển về, chưa xuất.
+        expect(issues).toHaveLength(0);
         continue;
       }
       // Có nhật ký đã xác nhận: đường mua đủ bước (người lập không tự duyệt), nhập theo đơn mua, xuất cho hạng mục gắn dòng BOQ.
@@ -366,9 +371,9 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
       expect(orders).toHaveLength(1);
       expect(orders[0].status).toBe('DA_DUYET');
       expect(vouchers.some((v) => v.kind === 'PHIEU_NHAP' && v.purchaseOrderId === orders[0].id && v.status === 'DA_GHI_SO')).toBe(true);
-      expect(issues.length).toBeGreaterThan(0);
-      expect(issues.every((v) => v.status === 'DA_GHI_SO' && v.issueTarget === 'HANG_MUC' && v.lines.every((l) => l.boqLineKey))).toBe(true);
-      const levels = issues.flatMap((v) => v.lines.map((l) => l.normLevel ?? 0));
+      expect(posted.length).toBeGreaterThan(0);
+      expect(posted.every((v) => v.issueTarget === 'HANG_MUC' && v.lines.every((l) => l.boqLineKey))).toBe(true);
+      const levels = posted.flatMap((v) => v.lines.map((l) => l.normLevel ?? 0));
       if (p.kichBan?.vuotDinhMuc === 'CANH_BAO') {
         expect(levels.filter((l) => l === 1)).toHaveLength(1); // một lần vượt mức cảnh báo, vẫn ghi sổ
         expect(levels.every((l) => l < 2)).toBe(true);
@@ -415,9 +420,9 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     let last = first;
     for (let i = 0; i < 30 && !last.xong; i++) last = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 0 }, lost);
     expect(last.xong).toBe(true);
-    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may']);
+    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);
