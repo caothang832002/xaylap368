@@ -26,6 +26,7 @@ import { resolveShift, shiftCodeOf, shiftEndMinutes, shiftLabel, shiftWhere, typ
 import { syncMaintenanceOrders } from '../machines/machine-service.js';
 import { syncTimesheetCost } from '../cost/cost-posting.js';
 import { hasAnyLimit, overtimeBreaches, overtimeLimitsOf, PL52_NO_THRESHOLD, PL52_RULE_CODE, sheetProblems, workdays } from './timesheet-calc.js';
+import { assertPeriodsOpen } from '../accounting/management-period.js';
 
 const PL11_MACHINE_RULE = 'PL-11-KIEM-DINH-MAY';
 const PL54_RULE = 'PL-54-CHUNG-CHI-VAN-HANH';
@@ -476,6 +477,8 @@ export class TimesheetsController {
     const config = await laborConfig(this.prisma);
     const machineCfg = await machineConfig(this.prisma);
     const approved = await scoped.$transaction(async (tx) => {
+      // M15-3 (docs/51 mục M15.4, FIN-03): thẻ có ngày trong tháng đã khóa kỳ quản trị thì không duyệt (thẻ đã duyệt là căn cứ tiền công).
+      await assertPeriodsOpen(tx, [sheet.date], 'duyệt');
       const now = new Date();
       const rows = await tx.timesheetWorker.findMany({ where: { timesheetId: sheet.id } });
       for (const w of rows) {

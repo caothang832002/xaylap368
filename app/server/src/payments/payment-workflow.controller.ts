@@ -28,6 +28,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { PAYABLE_CHANGE_STATUSES } from '../changes/changes-calc.js';
 import { syncCostDocument } from '../cost/cost-posting.js';
 import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
+import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { changeAmountsOf, freezeChangeAmounts, periodChangeProblems, releasePeriodChanges, reopenPeriodChanges } from './payment-changes.js';
 import { DEDUCTION_SETTING_KEY, deductionCategories, fullRecoveryChecks, loadSummaries, loadSummariesWithChanges, summaryView } from './payment-summary-queries.js';
 import { freeze, nextStatus, type PeriodAction, type PeriodSummary } from './payment-summary.js';
@@ -293,6 +294,7 @@ export class PaymentWorkflowController {
     const before = await this.periodOr404(scoped, id);
     requirePermission(me, 'THANH_TOAN_CHOT', before.projectId);
     this.step(before, 'CHOT');
+    await assertPeriodsOpen(this.prisma, [before.toDate], 'chốt'); // M15-3: báo ngay trước khi tính tổng hợp; kiểm lại trong giao dịch
     const contract = await getContractOr404(scoped, before.contractId);
     const open = await scoped.paymentPeriod.findFirst({ where: { contractId: contract.id, periodNo: { lt: before.periodNo }, status: { notIn: ['DA_CHOT', 'HUY'] } }, select: { periodNo: true } });
     if (open) throw new ConflictException(`Kỳ ${open.periodNo} chưa chốt; phải chốt các kỳ trước theo thứ tự.`);
@@ -300,6 +302,8 @@ export class PaymentWorkflowController {
     this.assertNoErrors(summary);
     const label = `Kỳ thanh toán ${before.periodNo}`;
     await scoped.$transaction(async (tx) => {
+      // M15-3 (docs/51 mục M15.4, FIN-03): kỳ có ngày cuối kỳ trong tháng đã khóa kỳ quản trị thì không chốt.
+      await assertPeriodsOpen(tx, [before.toDate], 'chốt');
       for (const share of summary.recoveryShares) {
         // Số dư không được âm (docs/40 mục 4.6): kiểm lại theo sổ thật ngay trong giao dịch.
         const advance = await tx.advance.findUniqueOrThrow({ where: { id: share.advanceId }, include: { disbursements: true, recoveries: true } });
@@ -326,9 +330,11 @@ export class PaymentWorkflowController {
     requirePermission(me, 'THANH_TOAN_HUY_CHOT', before.projectId);
     this.step(before, 'HUY_CHOT');
     const { lyDo } = parseInput(ReasonInput, body);
+    await assertPeriodsOpen(this.prisma, [before.toDate], 'hủy chốt'); // M15-3
     const later = await scoped.paymentPeriod.findFirst({ where: { contractId: before.contractId, periodNo: { gt: before.periodNo }, status: 'DA_CHOT' }, select: { periodNo: true } });
     if (later) throw new ConflictException(`Kỳ ${later.periodNo} sau kỳ này đã chốt; phải hủy chốt kỳ sau trước.`);
     await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [before.toDate], 'hủy chốt'); // M15-3
       const recoveries = await tx.advanceRecovery.findMany({ where: { paymentPeriodId: id } });
       const retained = await tx.retentionEntry.findMany({ where: { paymentPeriodId: id } });
       await tx.advanceRecovery.deleteMany({ where: { paymentPeriodId: id } });
@@ -411,6 +417,8 @@ export class PaymentWorkflowController {
 
   private async transition(scoped: ScopedPrisma, me: UserContext, before: Period, action: PeriodAction, data: Prisma.PaymentPeriodUncheckedUpdateInput & { status: Period['status'] }, auditAfter: Record<string, unknown> = {}, also?: (tx: Tx) => Promise<void>) {
     await scoped.$transaction(async (tx: Tx) => {
+      // M15-3 (docs/51 mục M15.4): ghi giá trị được chấp nhận, hủy kỳ có ngày cuối kỳ trong tháng đã khóa thì không làm.
+      if (action === 'CHAP_NHAN' || action === 'HUY') await assertPeriodsOpen(tx, [before.toDate], action === 'HUY' ? 'hủy' : 'ghi giá trị chấp nhận cho');
       await tx.paymentPeriod.update({ where: { id: before.id }, data });
       if (also) await also(tx);
       await writeAudit(tx, { entityType: 'PaymentPeriod', entityId: before.id, action, projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: data.status, ...auditAfter } });

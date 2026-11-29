@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
+import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
@@ -64,6 +65,8 @@ export class CashController {
     if (!(await this.prisma.partner.findUnique({ where: { id: partnerId }, select: { id: true } }))) throw new BadRequestException('Không tìm thấy đối tác của lần thu chi.');
     const rows = toRows(input.phanBo ?? []);
     const created = await scoped.$transaction(async (tx) => {
+      // M15-3 (docs/51 mục M15.4, FIN-03): ngày thu chi trong tháng đã khóa kỳ quản trị thì không ghi.
+      await assertPeriodsOpen(tx, [input.ngay], 'ghi');
       await this.lockAndCheck(tx, contract, null, input.soTien, rows, input.kyThanhToanId ?? null);
       const entry = await tx.cashEntry.create({
         data: {
@@ -89,6 +92,7 @@ export class CashController {
     if (entry.cancelledAt) throw new ConflictException('Lần thu chi này đã hủy.');
     const rows = toRows(parseInput(AllocateInput, body).phanBo);
     await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [entry.date], 'sửa phân bổ của'); // M15-3
       await this.lockAndCheck(tx, contract, id, entry.amount, rows, null);
       const before = await tx.cashAllocation.findMany({ where: { cashEntryId: id } });
       await tx.cashAllocation.deleteMany({ where: { cashEntryId: id } });
@@ -107,6 +111,7 @@ export class CashController {
     const { lyDo } = parseInput(ReasonInput, body);
     if (entry.cancelledAt) throw new ConflictException('Lần thu chi này đã hủy.');
     await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [entry.date], 'hủy'); // M15-3
       const before = await tx.cashAllocation.findMany({ where: { cashEntryId: id } });
       await tx.cashAllocation.deleteMany({ where: { cashEntryId: id } });
       await tx.cashEntry.update({ where: { id }, data: { cancelledAt: new Date(), cancelReason: lyDo, cancelledById: me.userId } });
