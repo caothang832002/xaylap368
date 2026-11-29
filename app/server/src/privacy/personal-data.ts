@@ -241,6 +241,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'MixTransferPrice.createdById',
   'MixBatch.createdById',
   'MixBatch.resolvedById',
+  // M16-2: người ghi phiếu cân; người lập, người nhận (công trường), người hủy vé giao — chứng từ, vết, giữ.
+  'WeighTicket.createdById',
+  'DeliveryTicket.createdById',
+  'DeliveryTicket.receivedById',
+  'DeliveryTicket.cancelledById',
   // M14-1: người lập, duyệt bảng hạn mức; người trình, rút lại, người duyệt từng bước (chỉ thêm); người lập, thu hồi ủy quyền — vết duyệt (IAM-03), giữ.
   'ApprovalPolicy.createdById',
   'ApprovalPolicy.approvedById',
@@ -272,6 +277,7 @@ export const USER_REFERENCES_APPEND_ONLY: readonly string[] = ['AccessLog.userId
 
 /** Cột có tên giống mã người dùng nhưng không phải. */
 export const NOT_USER_REFERENCES: Readonly<Record<string, string>> = {
+  'WeighTicket.usedById': 'M16-2: mã vé giao hoặc chuyến xe đã gắn phiếu cân, không phải người dùng.',
   'Invoice.replacedById': 'Mã hóa đơn thay thế, không phải người dùng.',
 };
 

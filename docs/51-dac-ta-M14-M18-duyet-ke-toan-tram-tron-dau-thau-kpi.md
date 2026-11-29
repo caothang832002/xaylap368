@@ -453,3 +453,15 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
 1. Cột "Mã nội bộ" ghi mã nghiệp vụ (mã đối tác, dự án, vật tư, kho, khoản mục, loại chứng từ), máy chủ tra ra bản ghi; cột "Loại" ghi mã hoặc tên tiếng Việt; "Hiệu lực từ" dạng dd/mm/yyyy, để trống là 01/01/2000.
 2. Cùng loại + mã nội bộ + ngày hiệu lực đã có thì sửa mã, tên bên kế toán (giống nút Sửa, có nhật ký); khác ngày thì thêm dòng mới; y hệt thì giữ nguyên. Tệp không có cột "Tên bên kế toán" thì giữ tên đang có.
 3. Lỗi ở bất kỳ dòng nào (loại lạ, thiếu mã, ngày sai, mã nội bộ không có, dòng lặp) thì không ghi dòng nào. Nhập xong không tự "kiểm lại"; màn hình nhắc bấm "Kiểm lại" ở thẻ Lỗi.
+
+### 9.14 Việc M16-2 (29/11/2026) — vé giao, phiếu cân, nhận ở công trường, đối chiếu, chi phí TRAM_TRON, cấp hộ thầu phụ
+Mã: bảng `WeighTicket`, `DeliveryTicket`, `DeliveryTicketBatch` (migration `20261129190000_viec_m16_2_ve_giao`); hàm thuần `app/server/src/mixing/delivery-calc.ts`, tiền của vé `delivery-cost.ts` (dùng chung cho sổ chi phí và khoản cấp hộ), API `delivery.controller.ts`: `POST/GET phieu-can`, `POST tram-tron/:id/ve-giao`, `GET ve-giao`, `GET ve-giao/:id`, `POST ve-giao/:id/nhan`, `POST ve-giao/:id/huy`, `GET tram-tron-doi-chieu?tuNgay&denNgay&tramId`, `GET du-an/:id/nhat-ky/tu-ve-giao?ngay`. Nguồn sổ chi phí mới `TRAM_TRON` (cost-posting.ts, khoản mục cấu hình `chiPhi.khoanMucTheoNguon.TRAM_TRON`, mặc định VL); khoản cấp hộ từ vé ở `payments/supplied-deductions.ts` (`PaymentDeduction.deliveryTicketId`). Nhắc vé chưa nhận ở `mixing-reminders.ts` (loại TRAM_TRON, thuộc dự án của vé). Nhật ký có nút "Lấy từ vé giao". Kiểm thử: `tests/server/mixing-delivery.test.ts`, `tests/web/diary-tickets.test.tsx`.
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.4):
+1. Khối lượng xuất của vé = tổng khối lượng lấy từ các mẻ (không gõ riêng); một vé chỉ một sản phẩm (cùng mã cấp phối); tổng lấy từ một mẻ qua các vé chưa hủy không vượt khối lượng mẻ.
+2. Gửi lại cùng số vé: cùng dự án và cùng mẻ, khối lượng thì trả vé đã có; khác thì báo trùng. Số tự tăng 6 chữ số theo trạm. Phiếu cân gửi lại cùng số, cùng số cân trả phiếu đã có.
+3. Ngày nhận (ngày bút toán, đơn giá hiệu lực) = ngày của giờ đến (giờ Việt Nam), trống thì lúc xác nhận. Nhận + loại không vượt xuất; có loại phải chọn lý do TRA_VE, HONG, QUA_GIO.
+4. Đối chiếu theo ngày xuất của vé; sản xuất là của trạm theo ngày trộn (không chia theo dự án); người xem chỉ thấy dòng dự án mình được xem, tổng sản xuất và tổng xuất của trạm thấy đủ.
+5. Vé chưa có đơn giá chuyển nội bộ hiệu lực: không ghi chi phí, không sinh khoản cấp hộ; người xem đơn giá thấy cờ `thieuDonGia`. Sau khi đặt đơn giá: dựng lại sổ chi phí (có sẵn ở M12-6) hoặc "lấy lại khấu trừ cấp hộ" ở kỳ còn nháp.
+6. Cân cần kiểm định mà không có kết quả đạt còn hạn tại ngày cân: chỉ cảnh báo trên phiếu cân (đề xuất PL-55, CHUA-DOI-CHIEU), không chặn.
+7. Bảng "vật tư cấp hộ" của hợp đồng (`hop-dong/:id/cap-ho`) và cổng thầu phụ vẫn chỉ liệt kê phiếu xuất kho; khoản từ vé giao hiện ở tổng hợp kỳ (`khauTruCapHo`, có `veGiaoId`). Ảnh phiếu cân, ảnh khi nhận: dùng tệp đính kèm chung (entityType `WeighTicket`, `DeliveryTicket`) ở màn hình M16-4.
