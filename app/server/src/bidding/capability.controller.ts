@@ -537,6 +537,11 @@ export class CapabilityController {
 
   // ---------------------------------------------------------------- Nội bộ
 
+  /** M17-2: khung "đối chiếu năng lực" của cơ hội dự thầu dùng lại đúng bộ lọc này (yêu cầu đã khai, hạn tại ngày đóng thầu). */
+  filterFor(me: UserContext, query: Record<string, string>) {
+    return this.runFilter(me, query);
+  }
+
   private async runFilter(me: UserContext, query: Record<string, string>) {
     const q = parseInput(FilterQuery, query ?? {});
     const config = await capabilityConfig(this.prisma);

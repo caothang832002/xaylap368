@@ -3,6 +3,8 @@
 //   chỉ thấy dự án được giao (mục 5).
 // - Thu hồi (hoặc hết hạn) bảo lãnh làm giảm số hạn mức đã dùng tại ngân hàng tương ứng.
 // - Bảo lãnh tạm ứng: cảnh báo khi giá trị thấp hơn số dư tạm ứng chưa thu hồi.
+// - M17-2 (docs/51 mục 8): bảo lãnh dự thầu lập ở cơ hội dự thầu (src/bidding/bids.controller.ts) có thể chưa có dự án (projectId trống);
+//   vẫn chiếm hạn mức ngân hàng. Điều chỉnh, thu hồi bảo lãnh chưa có dự án cần BAO_LANH_SUA ở vai trò toàn công ty.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, seesAllSharedData, type UserContext } from '../access/user-context.js';
@@ -169,7 +171,8 @@ export class GuaranteesController {
     const reason = enforceWarrantyGate(check, input.lyDoChuaXacNhanBaoHanh, 'giải tỏa bảo lãnh bảo hành');
     return scoped.$transaction(async (tx) => {
       const after = await tx.guarantee.update({ where: { id }, data: { status: 'DA_THU_HOI', revokedAt: input.ngay, revokeDocument: input.vanBan } });
-      if (check) await this.rules.record(tx as unknown as ScopedPrisma, { projectId: before.projectId, entityType: 'Guarantee', entityId: id }, [check], me.userId);
+      // Kiểm tra PL-19 chỉ có với bảo lãnh bảo hành (luôn thuộc dự án); bảo lãnh dự thầu chưa có dự án (M17-2) không vào đây.
+      if (check && before.projectId) await this.rules.record(tx as unknown as ScopedPrisma, { projectId: before.projectId, entityType: 'Guarantee', entityId: id }, [check], me.userId);
       await writeAudit(tx, { entityType: 'Guarantee', entityId: id, action: 'THU_HOI', projectId: before.projectId, userId: me.userId, before, after: { ...after, lyDoChuaXacNhanBaoHanh: reason } });
       return { ...after, kiemTraPhapLy: check ? [check] : [], canhBao: check && check.outcome !== 'DAT' ? [check.message] : [] };
     });

@@ -277,6 +277,13 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'CompanyCertificate.createdById',
   'FinancialYear.createdById',
   'CapabilityFile.uploadedById',
+  // M17-2: người lập, người phụ trách, người chuyển thành dự án của cơ hội dự thầu; người lập hồ sơ nộp (không sửa); người ghi, trả lời làm rõ — hồ sơ dự thầu của công ty, giữ.
+  'BidOpportunity.createdById',
+  'BidOpportunity.ownerId',
+  'BidOpportunity.convertedById',
+  'BidSubmission.createdById',
+  'BidClarification.createdById',
+  'BidClarification.answeredById',
   // M26-3: người đánh dấu bước khởi tạo là không áp dụng — vết thao tác, giữ.
   'ProjectSetupWaiver.userId',
 ];

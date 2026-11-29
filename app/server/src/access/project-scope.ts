@@ -181,6 +181,8 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   // M13-4: máy là danh mục toàn công ty; kiểm định và giờ máy trên thẻ thuộc dự án.
   Machine: ['inspections', 'timesheetUse', 'fuelLogs', 'workOrders', 'rentals'],
   Partner: ['investorProjects', 'pmuProjects', 'supervisorProjects', 'contractsAsPartyA', 'contractsAsPartyB', 'jvMemberships', 'guaranteesAsBank', 'guaranteesAsBeneficiary'],
+  // M17-2: cơ hội dự thầu là của công ty; bảo lãnh dự thầu đã gắn dự án (sau khi trúng) thì thuộc dự án.
+  BidOpportunity: ['guarantees'],
   // M26-3: người dùng không thuộc một dự án; danh sách theo dõi và vết "không áp dụng" thì có.
   User: ['followedProjects', 'setupWaivers'],
 };
