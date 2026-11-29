@@ -17,7 +17,7 @@ import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput,
 import { todayVietnam } from '../diary/model';
 import { formatDate, formatMoney } from '../format';
 import {
-  barHeights, EMPTY_FILTER, filterMachines, KIND_LABELS, linesToList, MACHINE_MENU_PERMISSIONS, MACHINE_STATUS, machineTabsFor, MEASURE_LABELS, METER_SOURCE_LABELS, minutesText, ordersByStatus, OWNERSHIP_LABELS, PLAN_STATE, RENTAL_STATE, RENTAL_UNIT_LABELS, scaledText, SEVERITY_LABELS,
+  barHeights, EMPTY_FILTER, filterMachines, KIND_LABELS, linesToList, MACHINE_MENU_PERMISSIONS, MACHINE_STATUS, machineTabsFor, MEASURE_LABELS, METER_SOURCE_LABELS, minutesText, ordersByStatus, OWNERSHIP_LABELS, PLAN_STATE, NO_MINIMUM_UNITS, RENTAL_STATE, RENTAL_UNIT_LABELS, scaledText, SEVERITY_LABELS,
   TRANSITION_LABELS, WORK_ORDER_COLUMNS, WORK_ORDER_NEXT, WORK_ORDER_STATUS,
   type HoursReport, type MachineBoard, type MachineBoardRow, type MachineDetail, type MachineFilter, type MachineRateRow, type MachineRow, type MachineSection, type MachineStatus, type MachineTab, type WorkOrderDetail, type WorkOrderRow, type WorkOrderStatus,
 } from '../machines/model';
@@ -1123,8 +1123,8 @@ function RentalForm({ me, machine, projects, suppliers, onCancel, onDone }: { me
           ))}
         </SelectInput>
         {showMoney && <TextInput label="Đơn giá thuê (đồng)" inputMode="numeric" value={f.donGia} onChange={(e) => set({ donGia: e.target.value })} />}
-        {f.donViTinh !== 'THANG' && <TextInput label="Mức tối thiểu (số lượng, để trống nếu không có)" inputMode="decimal" value={f.toiThieuSoLuong} onChange={(e) => set({ toiThieuSoLuong: e.target.value })} />}
-        {f.donViTinh !== 'THANG' && f.toiThieuSoLuong.trim() && (
+        {!NO_MINIMUM_UNITS.includes(f.donViTinh) && <TextInput label="Mức tối thiểu (số lượng, để trống nếu không có)" inputMode="decimal" value={f.toiThieuSoLuong} onChange={(e) => set({ toiThieuSoLuong: e.target.value })} />}
+        {!NO_MINIMUM_UNITS.includes(f.donViTinh) && f.toiThieuSoLuong.trim() && (
           <SelectInput label="Tối thiểu mỗi" value={f.toiThieuTheo} onChange={(e) => set({ toiThieuTheo: e.target.value })}>
             {f.donViTinh !== 'NGAY' && <option value="NGAY">ngày</option>}
             <option value="THANG">tháng</option>
@@ -1147,7 +1147,7 @@ function RentalForm({ me, machine, projects, suppliers, onCancel, onDone }: { me
               mayId: machine.id, duAnId: f.duAnId, nhaCungCapId: f.nhaCungCapId, soHopDong: f.soHopDong || null, ngayNhan: f.ngayNhan, ngayTraDuKien: f.ngayTraDuKien, donViTinh: f.donViTinh,
               gomNguoiLai: f.gomNguoiLai, gomNhienLieu: f.gomNhienLieu,
               ...(showMoney && f.donGia.trim() ? { donGia: parseMoneyInput(f.donGia, 'Đơn giá thuê') } : {}),
-              ...(f.donViTinh !== 'THANG' && f.toiThieuSoLuong.trim() ? { toiThieu: { soLuong: f.toiThieuSoLuong.trim().replace(',', '.'), theo: f.donViTinh === 'NGAY' ? 'THANG' : f.toiThieuTheo } } : {}),
+              ...(!NO_MINIMUM_UNITS.includes(f.donViTinh) && f.toiThieuSoLuong.trim() ? { toiThieu: { soLuong: f.toiThieuSoLuong.trim().replace(',', '.'), theo: f.donViTinh === 'NGAY' ? 'THANG' : f.toiThieuTheo } } : {}),
             })
           }
           onDone={onDone}

@@ -2250,6 +2250,8 @@ model SupplierInvoice {
   machineRentalId String?               @db.Uuid
   rentalFrom      DateTime?             @db.Date
   rentalTo        DateTime?             @db.Date
+  /// M16-3 (docs/51 mục M16.4, EQP-04): giải trình của người duyệt khi số tiền hóa đơn thuê xe khác bảng kê chuyến xe.
+  rentalExplanation String?
 
   lines       SupplierInvoiceLine[]
   allocations SupplierPaymentAllocation[]
@@ -3785,6 +3787,8 @@ model Machine {
   /// Định mức tiêu hao nhiên liệu (lít/giờ, lít/ca hoặc lít/100 km theo cách đo) — 368 nhập, không có mặc định.
   fuelNorm           Decimal?         @db.Decimal(20, 4)
   fuelMaterialId     String?          @db.Uuid
+  /// M16-3 (docs/51 mục M16.3): dung tích thùng xe (m3, 4 chữ số lẻ) — dùng cho chuyến xe tính theo thùng xe. null = chưa nhập.
+  bodyVolume         Decimal?         @db.Decimal(20, 4)
   requiresInspection Boolean          @default(false)
   status             MachineStatus    @default(SAN_SANG)
   note               String?
@@ -4008,6 +4012,11 @@ enum MachineRentalUnit {
   CA
   NGAY
   THANG
+  /// M16-3 (docs/51 mục M16.4, EQP-04): xe thuê tính theo chuyến xe đã xác nhận.
+  CHUYEN
+  M3
+  TAN
+  TAN_KM
 }
 
 enum RentalMinimumPer {
@@ -4698,6 +4707,7 @@ model WeighTicket {
   createdAt        DateTime          @default(now())
 
   deliveryTicket DeliveryTicket?
+  haulTrip       HaulTrip?
 
   @@unique([scaleMachineId, number])
 }
@@ -4780,4 +4790,102 @@ model DeliveryTicketBatch {
 
   @@unique([ticketId, batchId])
   @@index([batchId])
+}
+
+// ---------------------------------------------------------------- M16-3 (docs/51 mục M16.3, M16.4): địa điểm, tuyến, chuyến xe
+
+enum HaulLocationKind {
+  TRAM
+  MO
+  BAI_THAI
+  KHO
+  CONG_TRUONG
+}
+
+/// Địa điểm nhận – đổ của chuyến xe. Công trường gắn dự án (và lý trình nếu có).
+model HaulLocation {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  name        String
+  kind        HaulLocationKind
+  projectId   String?          @db.Uuid
+  chainage    String?
+  latitude    Decimal?         @db.Decimal(10, 7)
+  longitude   Decimal?         @db.Decimal(10, 7)
+  active      Boolean          @default(true)
+  createdById String?          @db.Uuid
+  createdAt   DateTime         @default(now())
+
+  routesFrom HaulRoute[] @relation("HaulRouteFrom")
+  routesTo   HaulRoute[] @relation("HaulRouteTo")
+
+  @@index([projectId])
+}
+
+/// Tuyến giữa hai địa điểm: cự ly (km) có hiệu lực từ ngày. Chỉ thêm dòng mới khi cự ly đổi. roundTrip: tính cả chiều về khi đối chiếu nhiên liệu.
+model HaulRoute {
+  id            String   @id @default(uuid()) @db.Uuid
+  fromId        String   @db.Uuid
+  toId          String   @db.Uuid
+  distanceKm    Decimal  @db.Decimal(20, 4)
+  effectiveFrom DateTime @db.Date
+  roundTrip     Boolean  @default(true)
+  note          String?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  from HaulLocation @relation("HaulRouteFrom", fields: [fromId], references: [id])
+  to   HaulLocation @relation("HaulRouteTo", fields: [toId], references: [id])
+
+  @@index([fromId, toId, effectiveFrom])
+}
+
+enum HaulQuantityMethod {
+  PHIEU_CAN
+  THUNG_XE
+}
+
+enum HaulTripStatus {
+  NHAP
+  DA_XAC_NHAN
+  HUY
+}
+
+/// Chuyến xe vận chuyển (đất, đá, cấp phối, bê tông từ trạm…). Khối lượng theo phiếu cân (lấy từ phiếu, tấn) hoặc thùng xe
+/// (dung tích thùng × hệ số đầy, m3). Cự ly chụp từ tuyến hiệu lực tại ngày chuyến.
+model HaulTrip {
+  id               String             @id @default(uuid()) @db.Uuid
+  clientKey        String?            @unique
+  vehicleMachineId String             @db.Uuid
+  driverWorkerId   String?            @db.Uuid
+  driverName       String?
+  tripDate         DateTime           @db.Date
+  pickupAt         DateTime?
+  dumpAt           DateTime?
+  fromLocationId   String             @db.Uuid
+  toLocationId     String             @db.Uuid
+  routeId          String?            @db.Uuid
+  distanceKm       Decimal?           @db.Decimal(20, 4)
+  roundTrip        Boolean            @default(true)
+  materialId       String?            @db.Uuid
+  method           HaulQuantityMethod
+  weighTicketId    String?            @unique @db.Uuid
+  bodyVolume       Decimal?           @db.Decimal(20, 4)
+  fillFactor       Decimal?           @db.Decimal(10, 4)
+  quantity         Decimal            @db.Decimal(20, 4)
+  unit             MixProductUnit
+  deliveryTicketId String?            @db.Uuid
+  projectId        String?            @db.Uuid
+  status           HaulTripStatus     @default(NHAP)
+  note             String?
+  createdById      String?            @db.Uuid
+  createdAt        DateTime           @default(now())
+  confirmedById    String?            @db.Uuid
+  confirmedAt      DateTime?
+  cancelReason     String?
+
+  weighTicket WeighTicket? @relation(fields: [weighTicketId], references: [id])
+
+  @@index([vehicleMachineId, tripDate])
+  @@index([projectId, tripDate])
 }

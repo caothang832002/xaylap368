@@ -22,6 +22,7 @@ import { machineReminders } from '../machines/machine-service.js';
 import { rentalReminders } from '../machines/machine-rentals.controller.js';
 import { approvalReminders } from '../approvals/approval-service.js';
 import { mixingReminders } from '../mixing/mixing-reminders.js';
+import { haulFuelReminders } from '../mixing/haul-trips.controller.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -86,6 +87,8 @@ export class ReminderCenterService {
       ...(await approvalReminders(this.prisma, me, at)),
       // M16-1b (docs/51 mục M16.4): mẻ trộn vượt sai số cân chưa ghi cách xử lý (người có TRAM_TRON_GHI; không thuộc dự án).
       ...(await mixingReminders(this.prisma, me, at)),
+      // M16-3 (docs/51 mục M16.4): tiêu hao nhiên liệu theo chuyến xe lệch định mức quá ngưỡng (người có CHUYEN_XE_XAC_NHAN).
+      ...(await haulFuelReminders(this.prisma, me, at)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

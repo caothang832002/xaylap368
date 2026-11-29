@@ -29,6 +29,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { materialsById } from '../stock/stock-queries.js';
 import { rentalValueFor } from '../machines/machine-rentals.controller.js';
 import { invoiceMismatch } from '../machines/rental-calc.js';
+import { explanationRequired, isHaulUnit } from '../mixing/haul-calc.js';
 import { purchasingConfig, scaled } from './purchasing-queries.js';
 import { supplierAllocationProblems, supplierDebt, type MatchResult } from './supplier-calc.js';
 import { matchInvoice, paidByInvoice, partnerNames, supplierInvoiceOr404, supplierLedgers, supplierPaymentOr404, type SupplierInvoiceRow, type SupplierLedger, type SupplierPaymentRow } from './supplier-queries.js';
@@ -68,6 +69,8 @@ const PaymentInput = z.object({
   phanBo: zAllocations.optional(),
 });
 const AllocateInput = z.object({ phanBo: zAllocations });
+/** M16-3 (docs/51 mục M16.4, EQP-04): giải trình khi số tiền hóa đơn thuê xe khác bảng kê chuyến xe. */
+const ApproveInput = z.object({ giaiTrinh: z.string().trim().min(1).max(2000).nullable().optional() }).strict();
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(1000) });
 
 type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
@@ -184,16 +187,25 @@ export class SupplierInvoicesController {
    * duyệt xong mọi cấp — còn cấp sau thì hóa đơn giữ CHO_DUYET.
    */
   @Post('hoa-don-nha-cung-cap/:id/duyet-tra')
-  async approve(@CurrentUser() me: UserContext, @Param('id') id: string) {
+  async approve(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body?: unknown) {
     const scoped = this.prisma.forUser(me);
     const invoice = await supplierInvoiceOr404(scoped, id);
     requirePermission(me, 'HOA_DON_NCC_DUYET_TRA', invoice.projectId);
     requireDifferentApprover(invoice.createdById, me.userId);
+    const input = parseInput(ApproveInput, body ?? {});
+    // M16-3 (EQP-04): hóa đơn thuê xe theo chuyến khác bảng kê (hoặc bảng kê chưa tính được tiền) → người duyệt phải ghi giải trình.
+    // Kiểm soát nội bộ của đặc tả, không phải quy tắc pháp lý. Hợp đồng thuê theo giờ / ca / ngày / tháng giữ cách M13-6 (chỉ cảnh báo).
+    const explanation = await this.haulExplanation(scoped, invoice, input.giaiTrinh ?? null);
     const config = await purchasingConfig(this.prisma);
     const info = { projectId: invoice.projectId, contractId: null, amount: invoice.totalAmount, days: null, creatorId: invoice.createdById, title: `Hóa đơn nhà cung cấp số ${invoice.number}` };
     const match = await scoped.$transaction(async (tx) => {
       await assertPeriodsOpen(tx, [invoice.date], 'duyệt trả'); // M15-3
-      return this.rematchIn(tx, me, invoice.id, config, me.userId, async () => (await decideDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, { decision: 'DUYET', legacy: { info, submittedById: invoice.createdById, submittedAt: invoice.createdAt } })).status === 'DA_DUYET');
+      const result = await this.rematchIn(tx, me, invoice.id, config, me.userId, async () => (await decideDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, { decision: 'DUYET', legacy: { info, submittedById: invoice.createdById, submittedAt: invoice.createdAt } })).status === 'DA_DUYET');
+      if (result.khop && explanation) {
+        await tx.supplierInvoice.update({ where: { id: invoice.id }, data: { rentalExplanation: explanation.text } });
+        await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: invoice.id, action: 'GIAI_TRINH_BANG_KE', projectId: invoice.projectId, userId: me.userId, after: { giaiTrinh: explanation.text, truocThue: invoice.amountBeforeTax, giaTriBangKe: explanation.value } });
+      }
+      return result;
     });
     if (!match.khop) throw new ConflictException({ message: 'Hóa đơn lệch so với đơn mua hoặc phiếu nhập quá dung sai nên bị giữ lại, chưa duyệt trả được.', chiTiet: issuesOf(match) });
     return this.view(scoped, await supplierInvoiceOr404(scoped, id), me);
@@ -370,6 +382,23 @@ export class SupplierInvoicesController {
     return match;
   }
 
+  /** M16-3: hóa đơn gắn hợp đồng thuê xe theo chuyến — trả giải trình phải lưu (null nếu không cần); thiếu giải trình khi lệch thì 400. */
+  private async haulExplanation(scoped: ScopedPrisma, invoice: { machineRentalId: string | null; rentalFrom: Date | null; rentalTo: Date | null; amountBeforeTax: bigint }, text: string | null) {
+    if (!invoice.machineRentalId || !invoice.rentalFrom || !invoice.rentalTo) return null;
+    const rental = await scoped.machineRental.findUnique({ where: { id: invoice.machineRentalId } });
+    if (!rental || !isHaulUnit(rental.unit)) return null;
+    const value = await rentalValueFor(scoped, rental, invoice.rentalFrom, invoice.rentalTo);
+    if (!explanationRequired(invoice.amountBeforeTax, value.giaTri)) return null;
+    if (!text) {
+      throw new BadRequestException(
+        value.giaTri === null
+          ? 'Hợp đồng thuê xe chưa có đơn giá nên chưa lập được bảng kê: phải ghi giải trình mới duyệt trả được.'
+          : 'Số tiền hóa đơn trước thuế khác giá trị bảng kê chuyến xe của hợp đồng thuê xe: phải ghi giải trình mới duyệt trả được.',
+      );
+    }
+    return { text, value: value.giaTri };
+  }
+
   /** Khóa dòng dự án (hai người cùng phân bổ phải xếp hàng) rồi kiểm tra bộ phân bổ mới của một lần chi. */
   private async lockAndCheck(tx: Tx, payment: { projectId: string; supplierId: string; purchaseOrderId: string | null; amount: bigint }, paymentId: string | null, rows: { invoiceId: string; amount: bigint }[]): Promise<void> {
     const db = tx as unknown as ScopedPrisma;
@@ -403,12 +432,20 @@ export class SupplierInvoicesController {
       const rental = await scoped.machineRental.findUnique({ where: { id: invoice.machineRentalId } });
       if (rental) {
         const value = await rentalValueFor(scoped, rental, invoice.rentalFrom, invoice.rentalTo);
-        const mismatch = invoiceMismatch(invoice.amountBeforeTax, value.giaTri);
+        const haul = isHaulUnit(rental.unit);
+        const mismatch = haul
+          ? explanationRequired(invoice.amountBeforeTax, value.giaTri)
+            ? value.giaTri === null
+              ? 'Hợp đồng thuê xe chưa có đơn giá nên chưa lập được bảng kê. Duyệt trả phải ghi giải trình.'
+              : `Số tiền hóa đơn trước thuế ${invoice.amountBeforeTax > value.giaTri ? 'cao hơn' : 'thấp hơn'} giá trị bảng kê chuyến xe ${String(invoice.amountBeforeTax > value.giaTri ? invoice.amountBeforeTax - value.giaTri : value.giaTri - invoice.amountBeforeTax).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} đồng. Duyệt trả phải ghi giải trình.`
+            : null
+          : invoiceMismatch(invoice.amountBeforeTax, value.giaTri);
         const showValue = canAnywhere(me, 'DON_GIA_NOI_BO_XEM');
-        if (mismatch) warnings.push(showValue || value.giaTri === null ? mismatch : 'Số tiền hóa đơn trước thuế lệch giá trị theo chấm công của hợp đồng thuê máy. Chỉ cảnh báo, không chặn.');
+        if (mismatch) warnings.push(showValue || value.giaTri === null ? mismatch : haul ? 'Số tiền hóa đơn trước thuế khác giá trị bảng kê chuyến xe. Duyệt trả phải ghi giải trình.' : 'Số tiền hóa đơn trước thuế lệch giá trị theo chấm công của hợp đồng thuê máy. Chỉ cảnh báo, không chặn.');
         rentalCheck = {
           thueMayId: rental.id, kyThueTu: invoice.rentalFrom.toISOString().slice(0, 10), kyThueDen: invoice.rentalTo.toISOString().slice(0, 10), donViTinh: rental.unit,
           soLuongThucTe: formatQuantity(value.soLuongThucTe), soLuongTinhTien: formatQuantity(value.soLuongTinhTien), giaTriTheoChamCong: showValue ? value.giaTri : null, dienGiai: value.dienGiai, lech: mismatch !== null,
+          canGiaiTrinh: haul && mismatch !== null, giaiTrinh: invoice.rentalExplanation, // M16-3
         };
       }
     }

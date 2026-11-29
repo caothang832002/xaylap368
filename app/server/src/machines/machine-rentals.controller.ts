@@ -16,7 +16,9 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
 import { parseMeter } from './machine-calc.js';
 import { loadMachineConfig, toScaled } from './machine-service.js';
-import { dayNumber, idleCost, idleWorkingDays, rentalValue, type DayUsage, type RentalTerms } from './rental-calc.js';
+import { dayNumber, idleCost, idleWorkingDays, rentalValue, type DayUsage, type RentalTerms, type RentalUnit } from './rental-calc.js';
+import { isHaulUnit, HAUL_RENTAL_UNITS } from '../mixing/haul-calc.js';
+import { haulRentalValue, monthRange } from '../mixing/haul-statement.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -43,7 +45,8 @@ const RentalInput = z
     ngayNhan: zDate,
     ngayTraDuKien: zDate,
     donGia: zMoney.nullable().optional(),
-    donViTinh: z.enum(['GIO', 'CA', 'NGAY', 'THANG']),
+    // M16-3 (docs/51 mục M16.4, EQP-04): xe thuê tính theo chuyến xe đã xác nhận — CHUYEN, M3, TAN, TAN_KM.
+    donViTinh: z.enum(['GIO', 'CA', 'NGAY', 'THANG', ...HAUL_RENTAL_UNITS]),
     toiThieu: MinimumInput.nullable().optional(),
     gomNguoiLai: z.boolean().optional(),
     gomNhienLieu: z.boolean().optional(),
@@ -59,7 +62,7 @@ const ddmmyyyy = (d: Date) => iso(d)!.split('-').reverse().join('/');
 
 export function rentalTerms(r: RentalRow): RentalTerms {
   return {
-    unit: r.unit,
+    unit: r.unit as RentalUnit,
     unitPrice: r.unitPrice,
     minimum: r.minQuantity !== null && r.minPer ? { quantity: toScaled(r.minQuantity)!, per: r.minPer } : null,
     receivedDate: r.receivedDate,
@@ -87,6 +90,8 @@ export async function machineUsageByDay(db: Db, machineId: string, projectId: st
 
 /** Giá trị theo chấm công của hợp đồng thuê trong kỳ (dùng ở màn hình thuê và ở đối chiếu hóa đơn nhà cung cấp). */
 export async function rentalValueFor(db: Db, rental: RentalRow, from: Date, to: Date) {
+  // M16-3: xe thuê theo chuyến / m3 / tấn / tấn × km → bảng kê chuyến xe đã xác nhận thay cho giờ chạy theo chấm công.
+  if (isHaulUnit(rental.unit)) return haulRentalValue(db, { ...rental, unit: rental.unit }, from, to);
   const usage = await machineUsageByDay(db, rental.machineId, rental.projectId, from, to);
   return rentalValue(rentalTerms(rental), from, to, usage);
 }
@@ -118,9 +123,11 @@ export async function rentalReminders(prisma: PrismaService, me: UserContext, at
     const left = daysBetween(at, r.expectedReturnDate);
     if (left < 0) items.push({ loai: 'MAY_THI_CONG', id: r.id, khoaId: `tra-may:${r.id}`, duAnId: r.projectId, moTa: `Quá ngày trả ${what} (dự kiến ${ddmmyyyy(r.expectedReturnDate)}) mà chưa ghi trả máy`, hetHan: r.expectedReturnDate, muc: { kind: 'QUA_HAN', daysLeft: left } });
     else if (left <= config.soNgayNhacTruocTraMay) items.push({ loai: 'MAY_THI_CONG', id: r.id, khoaId: `tra-may:${r.id}`, duAnId: r.projectId, moTa: `Sắp đến ngày trả ${what} (dự kiến ${ddmmyyyy(r.expectedReturnDate)})`, hetHan: r.expectedReturnDate, muc: { kind: 'MOC', moc: config.soNgayNhacTruocTraMay, daysLeft: left } });
+    // M16-3: xe thuê theo chuyến không có giờ chạy trên thẻ chấm công — không cảnh báo "nằm không".
+    if (isHaulUnit(r.unit)) continue;
     const idle = await idleOf(prisma, r as RentalRow, at);
     if (idle.soNgay >= config.soNgayMayThueNamKhong) {
-      const cost = showMoney ? idleCost(r.unit, r.unitPrice, idle.soNgay) : null;
+      const cost = showMoney ? idleCost(r.unit as RentalUnit, r.unitPrice, idle.soNgay) : null;
       items.push({
         loai: 'MAY_THI_CONG', id: r.id, khoaId: `nam-khong:${r.id}:${iso(idle.tuNgay)}`, duAnId: r.projectId,
         moTa: `Máy thuê nằm không: ${what} không có giờ chạy đã duyệt ${idle.soNgay} ngày làm việc liên tiếp (từ ${ddmmyyyy(idle.tuNgay!)})${cost !== null ? `, tiền thuê ước tính ${money(cost)} đồng` : ''}`,
@@ -277,6 +284,34 @@ export class MachineRentalsController {
     return this.valueView(me, await rentalValueFor(this.prisma.forUser(me), rental, from, to), rental);
   }
 
+  /**
+   * M16-3 (docs/51 mục M16.4, M16.6; EQP-04): bảng kê tháng của xe thuê theo chuyến — số chuyến, số lượng tính tiền, giá trị; các hóa đơn
+   * nhà cung cấp gắn hợp đồng có kỳ thuê nằm trong tháng, kèm giá trị bảng kê của đúng kỳ hóa đơn và chênh. Tiền chỉ người có
+   * DON_GIA_NOI_BO_XEM thấy (người khác nhận null).
+   */
+  @Get('thue-may/:id/bang-ke')
+  async monthlyStatement(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('thang') month?: string) {
+    this.requireView(me);
+    const rental = await this.rentalOr404(me, id);
+    if (!isHaulUnit(rental.unit)) throw new BadRequestException('Bảng kê tháng chỉ có cho xe thuê tính theo chuyến, m3, tấn hoặc tấn × km.');
+    if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('Tháng phải có dạng YYYY-MM.');
+    const { from, to } = monthRange(month);
+    const scoped = this.prisma.forUser(me);
+    const value = await rentalValueFor(scoped, rental, from, to);
+    const showMoney = canAnywhere(me, 'DON_GIA_NOI_BO_XEM');
+    const invoices = await scoped.supplierInvoice.findMany({ where: { machineRentalId: rental.id, status: { not: 'HUY' }, rentalFrom: { lte: to }, rentalTo: { gte: from } }, orderBy: { date: 'asc' } });
+    const rows = [];
+    for (const inv of invoices) {
+      const own = await rentalValueFor(scoped, rental, inv.rentalFrom!, inv.rentalTo!);
+      rows.push({
+        hoaDonId: inv.id, so: inv.number, kyHieu: inv.series, ngay: iso(inv.date), kyThueTu: iso(inv.rentalFrom), kyThueDen: iso(inv.rentalTo), trangThai: inv.status,
+        truocThue: showMoney ? inv.amountBeforeTax : null, giaTriBangKe: showMoney ? own.giaTri : null,
+        chenh: showMoney && own.giaTri !== null ? inv.amountBeforeTax - own.giaTri : null, giaiTrinh: inv.rentalExplanation,
+      });
+    }
+    return { thang: month, ...this.valueView(me, value, rental), soChuyen: 'soChuyen' in value ? value.soChuyen : 0, hoaDon: rows };
+  }
+
   // ---------------------------------------------------------------- Nội bộ
 
   private termProblems(received: Date, expected: Date, unit: string, minimum: { soLuong: bigint; theo: string } | null, price: bigint | null): string[] {
@@ -285,6 +320,7 @@ export class MachineRentalsController {
     if (price !== null && price < 0n) problems.push('Đơn giá thuê không được âm.');
     if (minimum && unit === 'THANG') problems.push('Thuê theo tháng không ghi mức tối thiểu.');
     if (minimum && unit === 'NGAY' && minimum.theo === 'NGAY') problems.push('Thuê theo ngày: mức tối thiểu ghi theo tháng (ví dụ 26 ngày/tháng).');
+    if (minimum && isHaulUnit(unit)) problems.push('Thuê xe theo chuyến, m3, tấn, tấn × km không ghi mức tối thiểu.');
     return problems;
   }
 
@@ -305,7 +341,8 @@ export class MachineRentalsController {
   private async view(me: UserContext, r: RentalRow & { machine: { code: string; name: string } }, at: Date) {
     const showMoney = canAnywhere(me, 'DON_GIA_NOI_BO_XEM');
     const config = await loadMachineConfig(this.prisma);
-    const idle = !r.actualReturnDate && r.receivedDate <= at ? await idleOf(this.prisma, r, at) : { soNgay: 0, tuNgay: null };
+    // M16-3: xe thuê theo chuyến không có giờ chạy trên thẻ chấm công — không đánh giá "nằm không".
+    const idle = !r.actualReturnDate && r.receivedDate <= at && !isHaulUnit(r.unit) ? await idleOf(this.prisma, r, at) : { soNgay: 0, tuNgay: null };
     const left = daysBetween(at, r.expectedReturnDate);
     return {
       id: r.id, duAnId: r.projectId, mayId: r.machineId, maMay: r.machine.code, tenMay: r.machine.name, nhaCungCapId: r.supplierId, soHopDong: r.contractRef, donMuaId: r.purchaseOrderId,
@@ -314,7 +351,7 @@ export class MachineRentalsController {
       gomNguoiLai: r.includesOperator, gomNhienLieu: r.includesFuel, ghiChu: r.note, duocXemTien: showMoney,
       trangThai: r.actualReturnDate ? 'DA_TRA' : left < 0 ? 'QUA_HAN_TRA' : 'DANG_THUE',
       conNgayDenHanTra: r.actualReturnDate ? null : left,
-      namKhong: { soNgay: idle.soNgay, tuNgay: iso(idle.tuNgay), canhBao: idle.soNgay >= config.soNgayMayThueNamKhong, tienUocTinh: showMoney && idle.soNgay ? idleCost(r.unit, r.unitPrice, idle.soNgay) : null },
+      namKhong: { soNgay: idle.soNgay, tuNgay: iso(idle.tuNgay), canhBao: idle.soNgay >= config.soNgayMayThueNamKhong, tienUocTinh: showMoney && idle.soNgay ? idleCost(r.unit as RentalUnit, r.unitPrice, idle.soNgay) : null },
     };
   }
 }

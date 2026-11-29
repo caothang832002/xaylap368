@@ -47,6 +47,7 @@ import { OrgUnitsController } from './org/org-units.controller.js';
 import { FieldPhotosController } from './overview/field-photos.controller.js';
 import { MixingController } from './mixing/mixing.controller.js';
 import { DeliveryTicketsController } from './mixing/delivery-tickets.controller.js';
+import { HaulTripsController } from './mixing/haul-trips.controller.js';
 import { OverviewController } from './overview/overview.controller.js';
 import { RfisController } from './fieldwork/rfis.controller.js';
 import { SiteIssuesController } from './fieldwork/site-issues.controller.js';
@@ -142,6 +143,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     FieldPhotosController,
     MixingController,
     DeliveryTicketsController,
+    HaulTripsController,
     SubmittalsController,
     RfisController,
     SiteIssuesController,

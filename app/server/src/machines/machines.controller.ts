@@ -47,6 +47,8 @@ const MachineInput = z
     soHuu: z.enum(['CUA_368', 'THUE']),
     cachDo: z.enum(['GIO_MAY', 'CA', 'KM']).optional(),
     dinhMucNhienLieu: z.union([z.string(), z.number()]).nullable().optional(),
+    /** M16-3 (docs/51 mục M16.3): dung tích thùng xe (m3) — dùng cho chuyến xe tính theo thùng xe. */
+    dungTichThung: z.union([z.string(), z.number()]).nullable().optional(),
     nhienLieuVatTuId: zUuid.nullable().optional(),
     canKiemDinh: z.boolean().optional(),
     ghiChu: zText(1000),
@@ -293,6 +295,7 @@ export class MachinesController {
     const config = await machineConfig(this.prisma);
     if (input.loaiMay && !config.danhMucLoaiMay.includes(input.loaiMay)) problems.push(`Loại máy "${input.loaiMay}" chưa có trong danh mục loại máy (cấu hình máy thi công).`);
     if (input.dinhMucNhienLieu != null && input.dinhMucNhienLieu !== '' && parseMeter(input.dinhMucNhienLieu) === null) problems.push('Định mức tiêu hao nhiên liệu phải là số không âm, tối đa 4 chữ số lẻ.');
+    if (input.dungTichThung != null && input.dungTichThung !== '' && !((parseMeter(input.dungTichThung) ?? 0n) > 0n)) problems.push('Dung tích thùng xe phải là số lớn hơn 0, tối đa 4 chữ số lẻ.');
     if (input.nhienLieuVatTuId && !(await this.prisma.material.findUnique({ where: { id: input.nhienLieuVatTuId }, select: { id: true } }))) problems.push('Không tìm thấy vật tư nhiên liệu trong danh mục vật tư.');
     if (problems.length) throw new BadRequestException({ message: 'Hồ sơ máy chưa hợp lệ.', chiTiet: problems });
   }
@@ -310,6 +313,7 @@ export class MachinesController {
       ...(has('soHuu') ? { ownership: input.soHuu } : {}),
       ...(has('cachDo') ? { measure: input.cachDo } : {}),
       ...(has('dinhMucNhienLieu') ? { fuelNorm: norm == null || norm === '' ? null : formatQuantity(parseMeter(norm)!) } : {}),
+      ...(has('dungTichThung') ? { bodyVolume: input.dungTichThung == null || input.dungTichThung === '' ? null : formatQuantity(parseMeter(input.dungTichThung)!) } : {}),
       ...(has('nhienLieuVatTuId') ? { fuelMaterialId: input.nhienLieuVatTuId ?? null } : {}),
       ...(has('canKiemDinh') ? { requiresInspection: input.canKiemDinh ?? false } : {}),
       ...(has('ghiChu') ? { note: input.ghiChu || null } : {}),
@@ -340,7 +344,7 @@ export class MachinesController {
       const meter = meterOf.get(r.id);
       return {
         id: r.id, ma: r.code, ten: r.name, loaiMay: r.machineType, hang: r.brand, doi: r.modelYear, bienSo: r.plateNumber, soKhungSoMay: r.serialNumber, soHuu: r.ownership, cachDo: r.measure,
-        dinhMucNhienLieu: r.fuelNorm?.toFixed(4) ?? null, nhienLieuVatTuId: r.fuelMaterialId, canKiemDinh: r.requiresInspection, trangThai: r.status, ghiChu: r.note,
+        dinhMucNhienLieu: r.fuelNorm?.toFixed(4) ?? null, dungTichThung: r.bodyVolume?.toFixed(4) ?? null, nhienLieuVatTuId: r.fuelMaterialId, canKiemDinh: r.requiresInspection, trangThai: r.status, ghiChu: r.note,
         dongHoHienTai: meter ? meter.value.toFixed(4) : null, dongHoLuc: meter?.readAt ?? null,
         kiemDinhConHanDen: iso(valid), dieuKienSuDung: eligibility,
         duocXemDonGia: showRates, donGiaHienHanh: rate ? rate.amount : null, donViDonGia: rate ? rate.unit : null, donGiaGomNhienLieu: rate ? rate.includesFuel : null,
