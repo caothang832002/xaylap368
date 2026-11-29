@@ -92,6 +92,28 @@ export function applyTimesheetSuggestion(content: DiaryContent, s: TimesheetSugg
   return { ...content, nhanLuc: merge(content.nhanLuc, s.nhanLuc), thietBi: merge(content.thietBi, s.thietBi) };
 }
 
+/** M16-2 (docs/51 mục M16.4): gợi ý vật tư từ vé giao trạm trộn đã nhận cùng ngày (`GET du-an/:id/nhat-ky/lay-tu-ve-giao`). */
+export interface DeliverySuggestion {
+  ngay: string;
+  soVe: number;
+  vatTu: { ten: string; khoiLuong: string; donVi: string; soLo: string | null }[];
+}
+
+/**
+ * Điền phần vật tư đưa vào sử dụng từ vé giao đã nhận: dòng cùng tên thì thay số lượng, đơn vị, lô theo vé; dòng trống bỏ đi; dòng
+ * khác người lập đã ghi giữ nguyên; tên mới thêm vào cuối. Chỉ là gợi ý — người lập sửa tiếp được.
+ */
+export function applyDeliverySuggestion(content: DiaryContent, s: DeliverySuggestion): DiaryContent {
+  const out = content.vatTu.filter((m) => m.ten.trim() || m.soLuong.trim()).map((m) => ({ ...m }));
+  for (const item of s.vatTu) {
+    const next = { ten: item.ten, soLuong: quantityToInput(item.khoiLuong), donVi: item.donVi, lo: item.soLo ?? '' };
+    const existing = out.find((m) => m.ten.trim() === item.ten);
+    if (existing) Object.assign(existing, next);
+    else out.push(next);
+  }
+  return { ...content, vatTu: out };
+}
+
 export function emptyContent(): DiaryContent {
   return { hopDongId: '', thoiTiet: { sang: '', chieu: '', dem: '' }, ghiChu: '', congViec: [], nhanLuc: [], thietBi: [], vatTu: [], suViec: [] };
 }

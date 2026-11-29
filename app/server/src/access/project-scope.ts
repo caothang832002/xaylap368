@@ -156,6 +156,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
   AccessLog: 'Nhật ký truy cập (M8-2): hệ thống ghi; chỉ người có quyền NHAT_KY_TRUY_CAP_XEM toàn công ty đọc (src/access/access-log.controller.ts).',
   RoleAssignment: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
   PermissionGrant: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
+  DeliveryTicket:
+    'Vé giao của trạm trộn (M16-2): chứng từ của trạm — danh mục toàn công ty, trưởng trạm không có DU_AN_XEM mà vẫn lập vé tới mọi dự án. Bộ điều khiển src/mixing/delivery-tickets.controller.ts tự lọc theo dự án người xem có TRAM_TRON_XEM / TRAM_TRON_NHAN; đơn giá và tiền chỉ người có DON_GIA_NOI_BO_XEM thấy.',
 };
 
 /**

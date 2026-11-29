@@ -1007,11 +1007,14 @@ model PaymentDeduction {
   sortOrder   Int    @default(0)
   /// M9-4 (docs/45 mục 6 bài 6): khoản khấu trừ do hệ thống sinh từ phiếu xuất cấp hộ thầu phụ; null = khoản nhập tay.
   stockVoucherId String? @db.Uuid
+  /// M16-2 (docs/51 mục M16.4): khoản cấp hộ do hệ thống sinh từ vé giao của trạm trộn giao cho thầu phụ (cùng hàm với phiếu xuất cấp hộ).
+  deliveryTicketId String? @db.Uuid
 
   period PaymentPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
 
   @@index([periodId])
   @@index([stockVoucherId])
+  @@index([deliveryTicketId])
 }
 
 /// M4-2 (docs/43 mục 3, docs/40 mục 4.7): sổ tiền giữ lại THẬT — ghi khi chốt kỳ, xóa khi hủy chốt.
@@ -3359,6 +3362,8 @@ enum CostEntrySource {
   NHAP_TAY
   CHAM_CONG
   CA_MAY
+  /// M16-2 (docs/51 mục M16.4): vé giao của trạm trộn đã nhận ở công trường — khối lượng nhận × đơn giá chuyển nội bộ.
+  TRAM_TRON
 }
 
 /// M12-5 (docs/48 mục 3.2): khoản mục chi phí — cây dùng chung toàn công ty, là cấu hình quản trị nội bộ của 368
@@ -4522,6 +4527,7 @@ model MixingPlant {
   designs MixDesign[]
   prices  MixTransferPrice[]
   batches MixBatch[]
+  tickets DeliveryTicket[]
 }
 
 enum MixDesignStatus {
@@ -4627,8 +4633,9 @@ model MixBatch {
   createdAt            DateTime       @default(now())
 
   plant      MixingPlant         @relation(fields: [plantId], references: [id], onDelete: Cascade)
-  design     MixDesign           @relation(fields: [mixDesignId], references: [id])
+  design     MixDesign             @relation(fields: [mixDesignId], references: [id])
   components MixBatchComponent[]
+  tickets    DeliveryTicketBatch[]
 
   @@unique([plantId, mixDay, number])
   @@index([plantId, status])
@@ -4651,5 +4658,126 @@ model MixBatchComponent {
 
   batch MixBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
 
+  @@index([batchId])
+}
+
+// ---------------------------------------------------------------------------
+// M16-2 (docs/51 mục M16.3, M16.4; MIX-02, EQP-04): phiếu cân, vé giao, nhận ở công trường.
+// Vé giao là chứng từ của TRẠM (danh mục toàn công ty) gửi tới một dự án: bảng không lọc phạm vi dự án qua lớp chung (SCOPE_EXEMPT_MODELS,
+// có lý do), bộ điều khiển tự lọc theo dự án người xem có quyền TRAM_TRON_XEM / TRAM_TRON_NHAN.
+// ---------------------------------------------------------------------------
+
+enum WeighTicketSource {
+  NHAP_TAY
+  TEP_CAN
+}
+
+/// Phiếu cân: số phiếu duy nhất theo cân. Một phiếu chỉ gắn MỘT vé giao hoặc MỘT chuyến xe (EQP-04) — cột usedByKind/usedById đặt
+/// một lần trong giao dịch (cập nhật có điều kiện usedById trống).
+model WeighTicket {
+  id               String            @id @default(uuid()) @db.Uuid
+  number           String
+  /// Cân: máy M13 (loại cân), để cảnh báo kiểm định (đề xuất PL-55, chỉ CANH_BAO).
+  scaleMachineId   String            @db.Uuid
+  /// Xe: máy M13 hoặc biển số xe ngoài + đơn vị vận tải.
+  vehicleMachineId String?           @db.Uuid
+  vehiclePlate     String?
+  carrierId        String?           @db.Uuid
+  materialId       String?           @db.Uuid
+  /// Tổng (cân vào), bì (cân ra), hàng = tổng − bì — đơn vị chính của vật tư/sản phẩm, 4 chữ số lẻ.
+  grossQuantity    Decimal           @db.Decimal(20, 4)
+  tareQuantity     Decimal           @db.Decimal(20, 4)
+  netQuantity      Decimal           @db.Decimal(20, 4)
+  inAt             DateTime?
+  outAt            DateTime?
+  source           WeighTicketSource @default(NHAP_TAY)
+  /// Đã gắn với: VE_GIAO (M16-2) hoặc CHUYEN_XE (M16-3).
+  usedByKind       String?
+  usedById         String?           @db.Uuid
+  createdById      String?           @db.Uuid
+  createdAt        DateTime          @default(now())
+
+  deliveryTicket DeliveryTicket?
+
+  @@unique([scaleMachineId, number])
+}
+
+enum DeliveryTicketStatus {
+  DA_XUAT
+  DA_NHAN
+  NHAN_THIEU
+  HUY
+}
+
+enum DeliveryRejectReason {
+  TRA_VE
+  HONG
+  QUA_GIO
+  KHAC
+}
+
+/// Vé giao duy nhất (MIX-02): số vé duy nhất theo trạm; gửi lại cùng số vé (hoặc cùng mã yêu cầu khi số tự tăng) trả lại vé đã có.
+model DeliveryTicket {
+  id               String                @id @default(uuid()) @db.Uuid
+  plantId          String                @db.Uuid
+  number           String
+  /// Mã yêu cầu do máy gửi tạo (điện thoại gửi lại khi mạng chập chờn) — duy nhất theo trạm.
+  clientKey        String?
+  /// Sản phẩm: mã cấp phối của các mẻ (cùng một mã), đơn vị theo cấp phối.
+  designCode       String
+  unit             MixProductUnit
+  vehicleMachineId String?               @db.Uuid
+  vehiclePlate     String?
+  driverWorkerId   String?               @db.Uuid
+  driverName       String?
+  weighTicketId    String?               @unique @db.Uuid
+  departedAt       DateTime
+  /// Ngày xuất theo giờ Việt Nam (đối chiếu theo ngày).
+  issueDay         DateTime              @db.Date
+  arrivedAt        DateTime?
+  projectId        String                @db.Uuid
+  wbsNodeId        String?               @db.Uuid
+  location         String?
+  boqLineKey       String?
+  quantity         Decimal               @db.Decimal(20, 4)
+  receivedQuantity Decimal?              @db.Decimal(20, 4)
+  rejectedQuantity Decimal?              @db.Decimal(20, 4)
+  rejectReason     DeliveryRejectReason?
+  rejectNote       String?
+  receivedById     String?               @db.Uuid
+  receivedAt       DateTime?
+  /// Ngày nhận theo giờ Việt Nam (đơn giá chuyển nội bộ hiệu lực, ngày bút toán chi phí).
+  receivedDay      DateTime?             @db.Date
+  sampleCode       String?
+  /// Giao cho thầu phụ: hợp đồng giao thầu của dự án nhận — cấp hộ, khấu trừ ở kỳ thầu phụ, không ghi chi phí dự án.
+  subcontractId    String?               @db.Uuid
+  status           DeliveryTicketStatus  @default(DA_XUAT)
+  cancelReason     String?
+  note             String?
+  createdById      String?               @db.Uuid
+  createdAt        DateTime              @default(now())
+
+  plant       MixingPlant           @relation(fields: [plantId], references: [id], onDelete: Restrict)
+  weighTicket WeighTicket?          @relation(fields: [weighTicketId], references: [id])
+  batches     DeliveryTicketBatch[]
+
+  @@unique([plantId, number])
+  @@unique([plantId, clientKey])
+  @@index([projectId, status])
+  @@index([plantId, issueDay])
+  @@index([subcontractId])
+}
+
+/// Mẻ của một vé, kèm khối lượng lấy từ mẻ đó.
+model DeliveryTicketBatch {
+  id       String  @id @default(uuid()) @db.Uuid
+  ticketId String  @db.Uuid
+  batchId  String  @db.Uuid
+  quantity Decimal @db.Decimal(20, 4)
+
+  ticket DeliveryTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  batch  MixBatch       @relation(fields: [batchId], references: [id])
+
+  @@unique([ticketId, batchId])
   @@index([batchId])
 }

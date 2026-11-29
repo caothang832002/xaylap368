@@ -17,6 +17,11 @@
 //   hiệu lực tại ngày phiếu của máy có cờ "đã gồm nhiên liệu" thì dòng xuất ĐÚNG LOẠI NHIÊN LIỆU của máy (không gắn lệnh sửa chữa)
 //   không ghi tiền (bút toán 0 đồng không ghi vì sổ chỉ ghi phần chênh) — tiền nhiên liệu đã nằm trong đơn giá ca máy, ghi thêm sẽ
 //   tính hai lần.
+// - TRAM_TRON (M16-2, docs/51 mục M16.4): vé giao của trạm trộn ĐÃ NHẬN (DA_NHAN hoặc NHAN_THIEU) ở công trường, không giao cho thầu
+//   phụ → một bút toán của dự án nhận, ngày = ngày nhận (giờ Việt Nam), tiền = khối lượng nhận × đơn giá chuyển nội bộ hiệu lực tại
+//   ngày nhận, làm tròn MỘT lần mỗi vé, nửa lên đến đồng (`lineAmount` của module tiền), khoản mục theo cấu hình (mặc định VL), hạng
+//   mục theo vé. Chưa có đơn giá thì chưa ghi (đặt đơn giá rồi dựng lại sổ để ghi bù). Vé giao cho thầu phụ không ghi (cấp hộ, khấu
+//   trừ ở kỳ thầu phụ — supplied-deductions.ts). Nguyên liệu xuất từ kho trạm (kho công ty) không bao giờ vào sổ dự án.
 //
 // Cách ghi (một cách cho mọi nguồn, để "dựng lại sổ" trùng sổ đang có đến từng đồng): với mỗi chứng từ gốc, máy tính TẬP BÚT TOÁN
 // LẼ RA PHẢI CÓ theo trạng thái hiện tại của chứng từ (rỗng nếu chứng từ chưa ghi sổ, chưa chốt, đã hủy chốt, đã hủy), so với số
@@ -31,6 +36,8 @@ import { today } from '../contracts/versioning.js';
 import { loadSummariesWithChanges } from '../payments/payment-summary-queries.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { machineRateAt } from '../machines/machine-calc.js';
+import { transferPriceAt } from '../mixing/mixing-calc.js';
+import { lineAmount } from '../money/money.js';
 import { AUTO_COST_SOURCES, costConfigOf, COST_SETTING_KEY, type CostConfig } from './cost-calc.js';
 import { timesheetEntries, type MissingRate } from './timesheet-cost.js';
 
@@ -38,7 +45,7 @@ import { timesheetEntries, type MissingRate } from './timesheet-cost.js';
 type Db = ScopedPrisma | PrismaService;
 export type AutoSource = (typeof AUTO_COST_SOURCES)[number];
 /** Thẻ chấm công là một chứng từ sinh hai nguồn: phần nhân công (THE_CHAM_CONG_NC) và phần ca máy (THE_CHAM_CONG_MAY). */
-export type CostDocKind = 'PHIEU_KHO' | 'KY_THAU_PHU' | 'HOA_DON_NCC' | 'THE_CHAM_CONG_NC' | 'THE_CHAM_CONG_MAY';
+export type CostDocKind = 'PHIEU_KHO' | 'KY_THAU_PHU' | 'HOA_DON_NCC' | 'THE_CHAM_CONG_NC' | 'THE_CHAM_CONG_MAY' | 'VE_GIAO';
 
 export interface ExpectedEntry {
   source: AutoSource;
@@ -53,8 +60,8 @@ export interface ExpectedEntry {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SOURCE_OF: Record<CostDocKind, AutoSource> = { PHIEU_KHO: 'KHO_XUAT', KY_THAU_PHU: 'THAU_PHU', HOA_DON_NCC: 'HOA_DON_NCC', THE_CHAM_CONG_NC: 'CHAM_CONG', THE_CHAM_CONG_MAY: 'CA_MAY' };
-const KIND_OF: Record<AutoSource, CostDocKind> = { KHO_XUAT: 'PHIEU_KHO', THAU_PHU: 'KY_THAU_PHU', HOA_DON_NCC: 'HOA_DON_NCC', CHAM_CONG: 'THE_CHAM_CONG_NC', CA_MAY: 'THE_CHAM_CONG_MAY' };
+const SOURCE_OF: Record<CostDocKind, AutoSource> = { PHIEU_KHO: 'KHO_XUAT', KY_THAU_PHU: 'THAU_PHU', HOA_DON_NCC: 'HOA_DON_NCC', THE_CHAM_CONG_NC: 'CHAM_CONG', THE_CHAM_CONG_MAY: 'CA_MAY', VE_GIAO: 'TRAM_TRON' };
+const KIND_OF: Record<AutoSource, CostDocKind> = { KHO_XUAT: 'PHIEU_KHO', THAU_PHU: 'KY_THAU_PHU', HOA_DON_NCC: 'HOA_DON_NCC', CHAM_CONG: 'THE_CHAM_CONG_NC', CA_MAY: 'THE_CHAM_CONG_MAY', TRAM_TRON: 'VE_GIAO' };
 
 async function loadConfig(db: Db): Promise<CostConfig> {
   const setting = await (db as PrismaService).appSetting.findUnique({ where: { key: COST_SETTING_KEY } });
@@ -154,22 +161,44 @@ async function supplierInvoiceEntries(db: Db, config: CostConfig, invoiceId: str
   };
 }
 
+/** M16-2: vé giao của trạm trộn đã nhận ở công trường (không giao thầu phụ) — một bút toán mỗi vé. */
+async function deliveryTicketEntries(db: Db, config: CostConfig, ticketId: string): Promise<{ projectId: string | null; entries: ExpectedEntry[] }> {
+  const p = db as PrismaService;
+  const t = await p.deliveryTicket.findUnique({ where: { id: ticketId }, include: { plant: { select: { code: true } } } });
+  if (!t) return { projectId: null, entries: [] };
+  if ((t.status !== 'DA_NHAN' && t.status !== 'NHAN_THIEU') || t.subcontractId || !t.receivedDay || !t.receivedQuantity) return { projectId: t.projectId, entries: [] };
+  const price = transferPriceAt(await p.mixTransferPrice.findMany({ where: { plantId: t.plantId, designCode: t.designCode } }), t.receivedDay);
+  if (!price) return { projectId: t.projectId, entries: [] };
+  const received = BigInt(t.receivedQuantity.toFixed(4).replace('.', ''));
+  const amount = lineAmount(received, price.unitPrice); // làm tròn một lần mỗi vé, nửa lên đến đồng
+  if (amount === 0n) return { projectId: t.projectId, entries: [] };
+  return {
+    projectId: t.projectId,
+    entries: [{
+      source: 'TRAM_TRON', sourceId: `${t.id}/VE`, entryDate: t.receivedDay, wbsNodeId: t.wbsNodeId, costCode: config.khoanMucTheoNguon.TRAM_TRON, amount,
+      reference: `Vé ${t.number}`, description: `Vé giao trạm ${t.plant.code} số ${t.number}: cấp phối ${t.designCode}, nhận ${t.receivedQuantity.toFixed(4)} ${t.unit === 'M3' ? 'm3' : 'tấn'}`.slice(0, 500),
+    }],
+  };
+}
+
 export async function expectedForDocument(db: Db, config: CostConfig, kind: CostDocKind, docId: string): Promise<{ projectId: string | null; entries: ExpectedEntry[]; missing?: MissingRate[] }> {
   if (kind === 'PHIEU_KHO') return stockVoucherEntries(db, config, docId);
   if (kind === 'THE_CHAM_CONG_NC') return timesheetEntries(db, config, docId, 'CHAM_CONG');
   if (kind === 'THE_CHAM_CONG_MAY') return timesheetEntries(db, config, docId, 'CA_MAY');
   if (kind === 'KY_THAU_PHU') return subcontractPeriodEntries(db, config, docId);
+  if (kind === 'VE_GIAO') return deliveryTicketEntries(db, config, docId);
   return supplierInvoiceEntries(db, config, docId);
 }
 
 /** Mọi chứng từ gốc của dự án có thể sinh bút toán tự gom (kể cả chứng từ hiện không sinh gì — để đảo phần đã ghi nếu có). */
 async function documentsOfProject(db: Db, projectId: string): Promise<{ kind: CostDocKind; id: string }[]> {
   const p = db as PrismaService;
-  const [vouchers, periods, invoices, sheets, ledger] = await Promise.all([
+  const [vouchers, periods, invoices, sheets, tickets, ledger] = await Promise.all([
     p.stockVoucher.findMany({ where: { projectId, status: 'DA_GHI_SO', kind: { in: ['PHIEU_XUAT', 'PHIEU_HOAN'] } }, select: { id: true } }),
     p.paymentPeriod.findMany({ where: { projectId, status: 'DA_CHOT', contract: { direction: 'GIAO_THAU' } }, select: { id: true } }),
     p.supplierInvoice.findMany({ where: { projectId, status: 'DA_DUYET' }, select: { id: true } }),
     p.timesheet.findMany({ where: { projectId, status: 'DA_DUYET', supersededAt: null }, select: { id: true } }),
+    p.deliveryTicket.findMany({ where: { projectId, status: { in: ['DA_NHAN', 'NHAN_THIEU'] }, subcontractId: null }, select: { id: true } }),
     p.costEntry.findMany({ where: { projectId, source: { in: [...AUTO_COST_SOURCES] } }, select: { source: true, sourceId: true }, distinct: ['source', 'sourceId'] }),
   ]);
   const kindOf = KIND_OF;
@@ -178,6 +207,7 @@ async function documentsOfProject(db: Db, projectId: string): Promise<{ kind: Co
   vouchers.forEach((v) => add('PHIEU_KHO', v.id));
   periods.forEach((v) => add('KY_THAU_PHU', v.id));
   invoices.forEach((v) => add('HOA_DON_NCC', v.id));
+  tickets.forEach((v) => add('VE_GIAO', v.id));
   sheets.forEach((v) => {
     add('THE_CHAM_CONG_NC', v.id);
     add('THE_CHAM_CONG_MAY', v.id);

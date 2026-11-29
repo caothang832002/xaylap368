@@ -71,7 +71,7 @@ export interface PeriodSummary {
   giuLai: { daGiuLaiTruocKy: string; duKien: string; giuLai: string; suaTay: boolean; lyDoSuaTay: string | null; tran: string | null };
   khauTruKhac: { id: string; loai: string; dienGiai: string; soTien: string }[];
   /** M9-4: khoản khấu trừ vật tư cấp hộ thầu phụ do hệ thống sinh từ phiếu xuất kho (không sửa tay). */
-  khauTruCapHo?: { id: string; loai: string; dienGiai: string; soTien: string; phieuKhoId: string }[];
+  khauTruCapHo?: { id: string; loai: string; dienGiai: string; soTien: string; phieuKhoId: string | null; veGiaoId?: string | null }[];
   tongKhauTruKhac: string;
   giaTriDeNghi: string;
   giaTriDuocChapNhan: string | null;
