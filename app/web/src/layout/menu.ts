@@ -1,12 +1,13 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, Bell, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Banknote, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
 import { MACHINE_MENU_PERMISSIONS } from '../machines/model';
+import { HAUL_MENU_PERMISSIONS, MIXING_MENU_PERMISSIONS } from '../mixing/model';
 import { STOCK_MENU_PERMISSIONS } from '../stock/model';
 
 export interface MenuItem {
@@ -78,6 +79,12 @@ export const MENU: MenuGroup[] = [
       // M13-8b (docs/49 mục 6.4): bảng điều phối máy, tổ đội — người điều phối máy (DIEU_PHOI_SUA) và người điều động tổ đội
       // (NHAN_CONG_DANH_MUC_SUA); không cần chọn dự án. Trên điện thoại mở từ "Thêm".
       { id: 'dieu-phoi', label: 'Điều phối', icon: CalendarRange, path: () => 'dieu-phoi', pages: ['dieu-phoi'], anyPermission: ['DIEU_PHOI_SUA', 'NHAN_CONG_DANH_MUC_SUA'] },
+      // M16-4 (docs/51 mục M16.6): trạm trộn toàn công ty (không cần chọn dự án) — người có quyền xem, ghi trạm trộn hoặc sửa cấp phối.
+      { id: 'tram-tron', label: 'Trạm trộn', icon: Factory, path: () => 'tram-tron', pages: ['tram-tron'], anyPermission: MIXING_MENU_PERMISSIONS },
+      // M16-4: điện thoại công trường — vé giao đang đến dự án đang chọn, xác nhận nhận và loại (người có TRAM_TRON_NHAN).
+      { id: 'nhan-ve', label: 'Nhận vé giao', icon: Container, path: project('/nhan-ve'), pages: ['nhan-ve'], needsProject: true, anyPermission: ['TRAM_TRON_NHAN'] },
+      // M16-4: chuyến xe, bảng kê xe thuê, địa điểm – tuyến, nhiên liệu (người ghi hoặc xác nhận chuyến xe). Trên điện thoại mở từ "Thêm".
+      { id: 'chuyen-xe', label: 'Chuyến xe', icon: RouteIcon, path: () => 'chuyen-xe', pages: ['chuyen-xe'], anyPermission: HAUL_MENU_PERMISSIONS },
       { id: 'tien-do', label: 'Tiến độ', icon: ChartGantt, path: project('/tien-do'), pages: ['tien-do-du-an', 'nhap-tien-do'], needsProject: true },
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).

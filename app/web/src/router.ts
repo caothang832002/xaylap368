@@ -10,6 +10,7 @@ import { isDossierTab, type DossierTab } from './dossier/model';
 import { isFieldworkTab, type FieldworkTab } from './fieldwork/model';
 import { isStockTab, type StockTab } from './stock/model';
 import { isMachineSection, isMachineTab, type MachineSection, type MachineTab } from './machines/model';
+import { isHaulTab, isMixingTab, type HaulTab, type MixingTab } from './mixing/model';
 import { isOverviewTab, type OverviewTab } from './overview/tabs';
 import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 
@@ -52,6 +53,9 @@ export type Route =
   | { page: 'lenh-sua-chua'; id: string }
   | { page: 'thue-may'; id: string }
   | { page: 'dieu-phoi' }
+  | { page: 'tram-tron'; tab: MixingTab }
+  | { page: 'chuyen-xe'; tab: HaulTab }
+  | { page: 'nhan-ve'; id: string }
   | { page: 'bao-lanh' }
   | { page: 'nhac-han' }
   | { page: 'cho-toi-duyet' }
@@ -123,6 +127,10 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'thue-may' && parts[1]) return { page: 'thue-may', id: parts[1] };
   // M13-8b: bảng điều phối máy, tổ đội (không cần chọn dự án).
   if (parts[0] === 'dieu-phoi') return { page: 'dieu-phoi' };
+  // M16-4: trạm trộn (thẻ Hôm nay, Mẻ trộn, Vé giao, Cấp phối, Đối chiếu), chuyến xe (thẻ), điện thoại công trường nhận vé giao.
+  if (parts[0] === 'tram-tron') return { page: 'tram-tron', tab: isMixingTab(parts[1]) ? parts[1] : 'hom-nay' };
+  if (parts[0] === 'chuyen-xe') return { page: 'chuyen-xe', tab: isHaulTab(parts[1]) ? parts[1] : 'chuyen' };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'nhan-ve') return { page: 'nhan-ve', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };

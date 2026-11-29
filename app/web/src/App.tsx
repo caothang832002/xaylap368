@@ -26,6 +26,8 @@ import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
 import { DispatchPage } from './pages/DispatchPage';
+import { HaulPage } from './pages/HaulPage';
+import { MixingPage, SiteTicketsPage } from './pages/MixingPage';
 import { ApprovalInboxPage } from './pages/ApprovalInboxPage';
 import { ApprovalDelegationsPage } from './pages/ApprovalDelegationsPage';
 import { ApprovalPoliciesPage } from './pages/ApprovalPoliciesPage';
@@ -171,6 +173,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'thue-may' && page && <RentalRedirectPage id={route.id} />}
       {/* M13-8b: bảng điều phối máy, tổ đội giữa các công trường. */}
       {route.page === 'dieu-phoi' && page && <DispatchPage />}
+      {route.page === 'tram-tron' && page && <MixingPage tab={route.tab} />}
+      {route.page === 'chuyen-xe' && page && <HaulPage tab={route.tab} />}
+      {route.page === 'nhan-ve' && page && <SiteTicketsPage projectId={route.id} />}
       {route.page === 'bao-lanh' && page && <GuaranteeBookPage />}
       {route.page === 'bao-hiem-bao-hanh-du-an' && page && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'nhac-han' && page && <RemindersPage />}
