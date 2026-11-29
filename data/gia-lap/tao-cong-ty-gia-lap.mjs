@@ -260,7 +260,7 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
     ['KH_KT', ['Trưởng phòng kế hoạch – kỹ thuật', 'Phó phòng kế hoạch – kỹ thuật', 'Kỹ sư kế hoạch', 'Kỹ sư kế hoạch', 'Kỹ sư dự toán', 'Kỹ sư trắc địa']],
     ['HOP_DONG', ['Trưởng phòng hợp đồng', 'Chuyên viên hợp đồng', 'Chuyên viên hợp đồng', 'Chuyên viên thanh toán']],
     ['TC_KT', ['Kế toán trưởng', 'Kế toán tổng hợp', 'Kế toán công nợ', 'Kế toán thanh toán', 'Kế toán vật tư', 'Thủ quỹ']],
-    ['VAT_TU_THIET_BI', ['Trưởng phòng vật tư – thiết bị', 'Chuyên viên vật tư', 'Chuyên viên vật tư', 'Kỹ sư thiết bị', 'Kỹ sư thiết bị']],
+    ['VAT_TU_THIET_BI', ['Trưởng phòng vật tư – thiết bị', 'Chuyên viên vật tư', 'Trưởng trạm trộn', 'Kỹ sư thiết bị', 'Kỹ sư thiết bị']], // M16-1: một chuyên viên vật tư thành trưởng trạm trộn
     ['TC_HC', ['Trưởng phòng tổ chức – hành chính', 'Chuyên viên nhân sự', 'Văn thư']],
     ['PHAP_CHE', ['Chuyên viên pháp chế']],
     ['AN_TOAN', ['Trưởng ban an toàn']],
@@ -312,6 +312,7 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   tk('vattu.cv', tim('Chuyên viên vật tư'), 'PHONG_VAT_TU', { duAn: cum[2] });
   tk('thietbi.ks1', tim('Kỹ sư thiết bị'), 'PHONG_THIET_BI', { toanCongTy: true });
   tk('thietbi.ks2', tim('Kỹ sư thiết bị', 1), 'PHONG_THIET_BI', { duAn: [...cum[0], ...cum[1]] });
+  tk('tramtron', tim('Trưởng trạm trộn'), 'TRAM_TRUONG', { toanCongTy: true }); // M16-1 (docs/51 mục M16.5)
   gdda.forEach((nv, i) => tk(`gdda.cum${i + 1}`, nv, 'GIAM_DOC_DU_AN', { duAn: nv.duAn }));
   const daCoTk = new Set();
   const duAnThiCong = DU_AN.filter((d) => d.giaiDoan === 'DANG_THI_CONG');
