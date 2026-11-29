@@ -71,6 +71,7 @@ import { ApprovalsController } from './approvals/approvals.controller.js';
 import { DelegationsController } from './approvals/delegations.controller.js';
 import { AccountingLinkController } from './accounting/accounting-link.controller.js';
 import { AccountingExchangeController } from './accounting/accounting-exchange.controller.js';
+import { AccountingPeriodController } from './accounting/accounting-period.controller.js';
 import { MachineBoardController } from './machines/machine-board.controller.js';
 import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
@@ -168,6 +169,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     DelegationsController, // M14-1: ủy quyền duyệt có thời hạn và trần
     AccountingLinkController, // M15-1: ánh xạ kế toán, hộp thư đi chứng từ
     AccountingExchangeController, // M15-2: xuất tệp chứng từ, nhập kết quả, nhật ký giao tiếp, phát lại, chênh mã
+    AccountingPeriodController, // M15-3: kỳ quản trị (khóa, mở lại), đối chiếu công nợ với tệp số dư từ kế toán
     MachineBoardController, // M13-7: số liệu màn hình máy thi công (KPI, dự án đang ở, bảo dưỡng kế tiếp, giờ máy theo ngày)
     DispatchController, // M13-8: điều động máy, tổ đội, công nhân; nơi đang ở; sắp về – sắp đi
   ],

@@ -22,6 +22,7 @@ import { basisOf, computeLines, defaultInputs, payableLimit, pendingVariationQua
 import { paidBeforeAmendmentPriors, releasePeriodChanges } from './payment-changes.js';
 import { loadSummaries, summaryView } from './payment-summary-queries.js';
 import { syncSuppliedDeductions } from './supplied-deductions.js';
+import { assertPeriodsOpen } from '../accounting/management-period.js';
 
 const zQuantity = z.string().transform((value, ctx) => {
   const scaled = parseQuantity(value);
@@ -179,6 +180,8 @@ export class PaymentsController {
     const basis = await periodBasis(scoped, contract, periodNo, input.denNgay);
     const computed = computeLines(basis.boq, basis.previous, basis.accepted, defaultInputs(basis.boq, basis.previous, basis.accepted), roundingRuleOf(contract));
     const period = await scoped.$transaction(async (tx) => {
+      // M15-3 (docs/51 mục M15.4, FIN-03): kỳ có ngày cuối kỳ trong tháng đã khóa kỳ quản trị thì không lập mới.
+      await assertPeriodsOpen(tx, [input.denNgay], 'lập');
       const created = await tx.paymentPeriod.create({
         data: {
           projectId: contract.projectId, contractId: contract.id, periodNo, fromDate: input.tuNgay, toDate: input.denNgay, contractVersionId: basis.version.id, note: input.ghiChu || null, createdById: me.userId,
@@ -219,6 +222,7 @@ export class PaymentsController {
     const computed = computeLines(basis.boq, basis.previous, basis.accepted, inputs, roundingRuleOf(contract));
     if (computed.errors.length) throw new BadRequestException({ message: 'Dòng kỳ thanh toán chưa hợp lệ.', chiTiet: computed.errors });
     await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [before.toDate, to], 'sửa'); // M15-3
       await tx.paymentLine.deleteMany({ where: { periodId: id } });
       await tx.paymentPeriod.update({
         where: { id },

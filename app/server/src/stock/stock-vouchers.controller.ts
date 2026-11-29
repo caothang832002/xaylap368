@@ -27,6 +27,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { syncDraftPeriodsOfSubcontract } from '../payments/supplied-deductions.js';
 import { syncCostDocument } from '../cost/cost-posting.js';
 import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
+import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { purchasingConfig, receiptProblems } from '../purchasing/purchasing-queries.js';
 import { normCheck, type NormCheckResult } from './norm-queries.js';
 import { buildPosting, type PostingLine, type VoucherKind } from './stock-calc.js';
@@ -219,6 +220,8 @@ export class StockVouchersController {
       const fresh = await loadVoucher(db, id);
       if (!fresh) throw new ConflictException('Phiếu đã bị xóa.');
       assertDraft(fresh);
+      // M15-3 (docs/51 mục M15.4, FIN-03): phiếu có ngày trong tháng đã khóa kỳ quản trị thì không ghi sổ.
+      await assertPeriodsOpen(tx, [fresh.date], 'ghi sổ');
       const materials = await materialsById(db, fresh.lines.map((l) => l.materialId));
       const sources = await this.returnSources(db, fresh.lines.map((l) => l.sourceLineId).filter((v): v is string => Boolean(v)));
       const lines: PostingLine[] = fresh.lines.map((l) => ({

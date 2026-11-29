@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
+import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
@@ -168,6 +169,8 @@ export class InvoicesController {
     const checks = input.loai === 'GOC' && obligation ? await this.lateCheck(obligation, input.ngay) : [];
 
     const created = await scoped.$transaction(async (tx) => {
+      // M15-3 (docs/51 mục M15.4, FIN-03): hóa đơn có ngày trong tháng đã khóa kỳ quản trị thì không lập; thay thế hóa đơn của tháng đã khóa cũng không.
+      await assertPeriodsOpen(tx, [input.ngay, input.loai === 'THAY_THE' ? original?.date : null], 'lập');
       const invoice = await tx.invoice.create({
         data: {
           projectId: contract.projectId, contractId: contract.id, direction, kind: input.loai, number: input.so, series: input.kyHieu, date: input.ngay, partnerId,
@@ -210,6 +213,7 @@ export class InvoicesController {
       if (ledger.effective.get(id)!.adjustmentIds.length) throw new ConflictException('Hóa đơn đang có hóa đơn điều chỉnh; hãy hủy các hóa đơn điều chỉnh trước.');
     }
     await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [invoice.date], 'hủy'); // M15-3
       await tx.invoice.update({ where: { id }, data: { cancelledAt: new Date(), cancelReason: lyDo, cancelledById: me.userId } });
       // Hủy hóa đơn thay thế: hóa đơn bị thay trở lại hiệu lực.
       if (invoice.kind === 'THAY_THE') await tx.invoice.updateMany({ where: { replacedById: id }, data: { replacedById: null } });

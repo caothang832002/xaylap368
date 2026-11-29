@@ -4434,3 +4434,59 @@ model ProfitSnapshot {
   @@unique([projectId, month])
   @@index([projectId, status])
 }
+
+// ---------------------------------------------------------------- M15-3 (docs/51 mục M15.3, M15.4; FIN-03): kỳ quản trị và đối chiếu công nợ
+// Khóa kỳ quản trị là kiểm soát nội bộ (không phải quy tắc pháp lý) nên được chặn. Tháng chưa có dòng nào là đang mở.
+
+enum ManagementPeriodStatus {
+  MO
+  KHOA
+}
+
+/// Một tháng của kỳ quản trị. Mỗi lần khóa, mở lại đều ghi nhật ký (AuditLog); dòng này giữ trạng thái và lần gần nhất.
+model ManagementPeriod {
+  id           String                 @id @default(uuid()) @db.Uuid
+  /// Ngày đầu tháng.
+  month        DateTime               @unique @db.Date
+  status       ManagementPeriodStatus
+  lockedById   String?                @db.Uuid
+  lockedAt     DateTime?
+  reopenedById String?                @db.Uuid
+  reopenedAt   DateTime?
+  reopenReason String?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+}
+
+enum AccountingBalanceKind {
+  CONG_NO_PHAI_THU
+  CONG_NO_PHAI_TRA
+}
+
+/// Một lần nhập tệp số dư công nợ xuất từ phần mềm kế toán. Chỉ đọc sau khi nhập; phần mềm không tự điều chỉnh số nào.
+model AccountingBalanceImport {
+  id          String                  @id @default(uuid()) @db.Uuid
+  balanceDate DateTime                @db.Date
+  kind        AccountingBalanceKind
+  fileName    String
+  sha256      String
+  storageKey  String
+  createdById String?                 @db.Uuid
+  createdAt   DateTime                @default(now())
+  lines       AccountingBalanceLine[]
+
+  @@index([balanceDate])
+}
+
+/// Một dòng số dư: mã đối tượng bên kế toán, mã công trình bên kế toán (tùy chọn), số dư (đồng, có dấu).
+model AccountingBalanceLine {
+  id          String                  @id @default(uuid()) @db.Uuid
+  importId    String                  @db.Uuid
+  import      AccountingBalanceImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  rowNo       Int
+  partnerCode String
+  projectCode String?
+  balance     BigInt
+
+  @@index([importId])
+}

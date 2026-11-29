@@ -419,3 +419,18 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
 5. Phát lại chỉ cho lần giao tiếp có lỗi: nhập — đọc lại đúng tệp đã lưu; xuất — xuất lại đúng các chứng từ của lần đó. Không sinh bản ghi chứng từ.
 6. Bộ kết nối chọn bằng biến môi trường `KE_TOAN_BO_KET_NOI` (mặc định `EXCEL`); khung cho phần mềm cụ thể chỉ báo "chưa viết, cần tài liệu kết nối chính thức". Khóa, mật khẩu (nếu sau này có) chỉ ở biến môi trường, không vào nhật ký.
 7. Chưa có: màn hình (M15-4), nhập ánh xạ từ Excel (thẻ Ánh xạ, M15-4).
+
+### 9.11 Việc M15-3 (29/11/2026) — kết nối kế toán: khóa kỳ quản trị, đối chiếu công nợ
+Mã: kiểm tra chặn `app/server/src/accounting/management-period.ts` (`assertPeriodsOpen`, `lockedPeriodProblem`, hàm thuần `lockedPeriodMessage`), API `accounting-period.controller.ts`, hàm thuần đối chiếu `balance-reconcile-calc.ts` (`parseBalanceSheets`, `reconcileBalances`). Bảng `ManagementPeriod`, `AccountingBalanceImport`, `AccountingBalanceLine` (migration `20261129130000_viec_m15_3_ky_quan_tri_doi_chieu`). Quyền `KY_QUAN_TRI_KHOA` (kế toán trưởng), `KY_QUAN_TRI_MO` (kế toán trưởng, ban giám đốc), `DOI_CHIEU_KE_TOAN` (kế toán, kế toán trưởng) — đều cần vai trò toàn công ty. Kiểm thử `tests/server/accounting-period.test.ts` (bài bắt buộc 5, 6).
+
+API: `GET /ke-toan/ky-quan-tri?nam=` (lịch 12 tháng), `POST /ke-toan/ky-quan-tri/:thang/khoa`, `POST /ke-toan/ky-quan-tri/:thang/mo-lai` (`lyDo` bắt buộc), `GET /ke-toan/ky-quan-tri/:thang/nhat-ky`; `GET /ke-toan/so-du/mau` (tệp mẫu), `POST /ke-toan/so-du` (tệp `tep`, `ngay`, `loai` = `CONG_NO_PHAI_THU` | `CONG_NO_PHAI_TRA`), `GET /ke-toan/so-du`, `GET /ke-toan/so-du/:id/doi-chieu`.
+
+Chỗ chặn khi ngày chứng từ thuộc tháng đã khóa (trả 409, câu tiếng Việt, kèm `kyQuanTriKhoa`): M4 kỳ thanh toán — lập, sửa, ghi giá trị chấp nhận, chốt, hủy chốt, hủy (theo ngày cuối kỳ); M5 thu chi — ghi, sửa phân bổ, hủy; hóa đơn — lập (và thay thế hóa đơn của tháng khóa), hủy; M9 phiếu kho — ghi sổ; hóa đơn nhà cung cấp — nhập, duyệt trả, hủy; chi trả nhà cung cấp — ghi, sửa phân bổ, hủy; M12 sổ chi phí — ghi tay, bút toán đảo (theo ngày đảo), nhập Excel (báo ngay ở lần đọc thử); M13 — duyệt thẻ chấm công (theo ngày của thẻ).
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
+1. Chỉ khóa được tháng đã kết thúc; tháng đã mở lại thì khóa lại được. Lịch kỳ quản trị ai đăng nhập cũng xem (không có số tiền).
+2. Phiếu kho nháp, kỳ thanh toán nháp bị xóa, nghĩa vụ hóa đơn (miễn, bỏ miễn), chấm công nháp không bị chặn: chưa vào sổ. Thẻ chấm công chỉ chặn bước duyệt.
+3. Số dư phần mềm tính theo chứng từ đến hết ngày số dư, cùng cách kế toán ghi sổ công nợ (không theo giá trị kỳ thanh toán): phải thu = hóa đơn bán ra còn hiệu lực − tiền đã thu (hợp đồng nhận thầu, phần 368 theo hàm liên danh có sẵn); phải trả = hóa đơn mua vào còn hiệu lực − tiền đã chi (hợp đồng giao thầu) + hóa đơn nhà cung cấp đã duyệt trả − tiền đã chi cho nhà cung cấp (kể cả trả trước). Hóa đơn, thu chi đã hủy thì không tính (theo trạng thái hiện tại). Đối tác lấy theo chứng từ, mã đối tượng theo ánh xạ hiệu lực tại ngày số dư.
+4. Tệp số dư theo bố cục riêng của phần mềm (trang "So du", cột "Mã đối tượng", "Mã công trình" tùy chọn, "Số dư"); có lỗi ở một dòng thì không ghi dòng nào. Dòng có mã công trình so với phần của dự án đó; dòng không có mã công trình nhận phần còn lại của đối tác. Đối tác có số dư mà tệp không có dòng cũng thành dòng chênh.
+5. Chứng từ gây chênh nêu theo chứng từ xuất của đối tác đến ngày số dư: chưa xuất (chờ xuất, lỗi), đã xuất chưa hạch toán, chênh mã còn mở.
+6. Chưa có: màn hình (M15-4, thẻ Kỳ quản trị và Đối chiếu).

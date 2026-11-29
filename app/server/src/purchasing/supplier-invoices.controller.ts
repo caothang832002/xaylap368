@@ -24,6 +24,7 @@ import { today } from '../contracts/versioning.js';
 import { applyRate, formatQuantity, lineAmount, parseQuantity, sumMoney } from '../money/money.js';
 import { syncCostDocument } from '../cost/cost-posting.js';
 import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
+import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { materialsById } from '../stock/stock-queries.js';
 import { rentalValueFor } from '../machines/machine-rentals.controller.js';
@@ -138,6 +139,8 @@ export class SupplierInvoicesController {
     const config = await purchasingConfig(this.prisma);
     const created = await scoped.$transaction(async (tx) => {
       const db = tx as unknown as ScopedPrisma;
+      // M15-3 (docs/51 mục M15.4, FIN-03): hóa đơn có ngày trong tháng đã khóa kỳ quản trị thì không nhập.
+      await assertPeriodsOpen(tx, [input.ngay], 'nhập');
       // Khóa dòng nhà cung cấp (hai người cùng nhập một số hóa đơn phải xếp hàng) rồi dòng đơn mua (đối chiếu).
       await tx.$queryRaw`SELECT id FROM "Partner" WHERE id = ${order.supplierId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${order.id}::uuid FOR UPDATE`;
@@ -188,9 +191,10 @@ export class SupplierInvoicesController {
     requireDifferentApprover(invoice.createdById, me.userId);
     const config = await purchasingConfig(this.prisma);
     const info = { projectId: invoice.projectId, contractId: null, amount: invoice.totalAmount, days: null, creatorId: invoice.createdById, title: `Hóa đơn nhà cung cấp số ${invoice.number}` };
-    const match = await scoped.$transaction((tx) =>
-      this.rematchIn(tx, me, invoice.id, config, me.userId, async () => (await decideDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, { decision: 'DUYET', legacy: { info, submittedById: invoice.createdById, submittedAt: invoice.createdAt } })).status === 'DA_DUYET'),
-    );
+    const match = await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [invoice.date], 'duyệt trả'); // M15-3
+      return this.rematchIn(tx, me, invoice.id, config, me.userId, async () => (await decideDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, { decision: 'DUYET', legacy: { info, submittedById: invoice.createdById, submittedAt: invoice.createdAt } })).status === 'DA_DUYET');
+    });
     if (!match.khop) throw new ConflictException({ message: 'Hóa đơn lệch so với đơn mua hoặc phiếu nhập quá dung sai nên bị giữ lại, chưa duyệt trả được.', chiTiet: issuesOf(match) });
     return this.view(scoped, await supplierInvoiceOr404(scoped, id), me);
   }
@@ -203,6 +207,7 @@ export class SupplierInvoicesController {
     requirePermission(me, 'CONG_NO_NCC_SUA', invoice.projectId);
     const { lyDo } = parseInput(ReasonInput, body);
     await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [invoice.date], 'hủy'); // M15-3
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${invoice.projectId}::uuid FOR UPDATE`;
       if ((await paidByInvoice(tx as unknown as ScopedPrisma, [id])).get(id)) throw new ConflictException('Hóa đơn đã có tiền chi phân bổ vào. Hãy gỡ phân bổ của các lần chi trước khi hủy hóa đơn.');
       const changed = await tx.supplierInvoice.updateMany({ where: { id, status: { not: 'HUY' } }, data: { status: 'HUY', cancelledAt: new Date(), cancelReason: lyDo, cancelledById: me.userId } });
@@ -261,6 +266,7 @@ export class SupplierInvoicesController {
     }
     const rows = (input.phanBo ?? []).map((a) => ({ invoiceId: a.hoaDonId, amount: a.soTien }));
     const created = await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [input.ngay], 'ghi'); // M15-3
       await this.lockAndCheck(tx, { projectId, supplierId: input.nhaCungCapId, purchaseOrderId: orderId, amount: input.soTien }, null, rows);
       const payment = await tx.supplierPayment.create({
         data: {
@@ -285,6 +291,7 @@ export class SupplierInvoicesController {
     if (payment.cancelledAt) throw new ConflictException('Lần chi này đã hủy.');
     const rows = parseInput(AllocateInput, body).phanBo.map((a) => ({ invoiceId: a.hoaDonId, amount: a.soTien }));
     await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [payment.date], 'sửa phân bổ của'); // M15-3
       await this.lockAndCheck(tx, payment, id, rows);
       const before = payment.allocations.map((a) => ({ invoiceId: a.invoiceId, amount: a.amount }));
       await tx.supplierPaymentAllocation.deleteMany({ where: { paymentId: id } });
@@ -304,6 +311,7 @@ export class SupplierInvoicesController {
     requirePermission(me, 'CONG_NO_NCC_SUA', payment.projectId);
     const { lyDo } = parseInput(ReasonInput, body);
     await scoped.$transaction(async (tx) => {
+      await assertPeriodsOpen(tx, [payment.date], 'hủy'); // M15-3
       const changed = await tx.supplierPayment.updateMany({ where: { id, cancelledAt: null }, data: { cancelledAt: new Date(), cancelReason: lyDo, cancelledById: me.userId } });
       if (changed.count !== 1) throw new ConflictException('Lần chi này đã hủy.');
       await tx.supplierPaymentAllocation.deleteMany({ where: { paymentId: id } });

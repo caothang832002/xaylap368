@@ -12,6 +12,7 @@ import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeTableXlsx } from '../boq/excel.js';
 import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
+import { assertPeriodsOpen, lockedPeriodProblem } from '../accounting/management-period.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
@@ -108,6 +109,8 @@ export class CostEntriesController {
     if (input.ngay > today()) problems.push('Ngày ghi không được sau hôm nay.');
     if (problems.length) throw new BadRequestException({ message: 'Bút toán chi phí chưa hợp lệ.', chiTiet: problems });
     const created = await scoped.$transaction(async (tx) => {
+      // M15-3 (docs/51 mục M15.4, FIN-03): ngày ghi trong tháng đã khóa kỳ quản trị thì không ghi.
+      await assertPeriodsOpen(tx, [input.ngay], 'ghi');
       const row = await tx.costEntry.create({ data: { projectId, entryDate: input.ngay, wbsNodeId: input.hangMucId ?? null, costCodeId: input.khoanMucId, amount: input.soTien, source: 'NHAP_TAY', reference: input.chungTu, description: input.moTa, createdById: me.userId } });
       // M15-1b (docs/51 mục M15.4): chi phí ghi tay vào hộp thư đi kế toán trong cùng giao dịch.
       await syncAccountingDocument(tx as unknown as ScopedPrisma, 'CHI_PHI_GHI_TAY', row.id, me.userId);
@@ -132,6 +135,7 @@ export class CostEntriesController {
     if (date < original.entryDate) throw new BadRequestException('Ngày đảo không được trước ngày của bút toán gốc.');
     try {
       const created = await scoped.$transaction(async (tx) => {
+        await assertPeriodsOpen(tx, [date], 'ghi bút toán đảo cho'); // M15-3: bút toán đảo phải có ngày trong kỳ đang mở
         const row = await tx.costEntry.create({
           data: { projectId: original.projectId, entryDate: date, wbsNodeId: original.wbsNodeId, costCodeId: original.costCodeId, amount: -original.amount, source: 'NHAP_TAY', reference: original.reference, description: `Đảo bút toán ngày ${iso(original.entryDate)}: ${input.lyDo}`, reversesId: id, createdById: me.userId },
         });
@@ -180,9 +184,13 @@ export class CostEntriesController {
       writes.push({ entryDate: date, wbsNodeId: node.id, costCodeId: code.id, amount: row.amount, reference: row.reference.slice(0, 200), description: (row.description || `Nhập từ tệp ${uploadedName(file!)}`).slice(0, 500) });
     }
     if (!found.rows.length) problems.push('Bảng sổ chi phí không có dòng dữ liệu nào.');
+    // M15-3: dòng có ngày trong tháng đã khóa kỳ quản trị là lỗi (báo ngay ở lần đọc thử).
+    const locked = await lockedPeriodProblem(this.prisma, writes.map((w) => w.entryDate), 'ghi');
+    if (locked) problems.push(locked.message);
     const write = commit === '1' && problems.length === 0;
     if (write) {
       await scoped.$transaction(async (tx) => {
+        await assertPeriodsOpen(tx, writes.map((w) => w.entryDate), 'ghi'); // M15-3
         const rows = await tx.costEntry.createManyAndReturn({ data: writes.map((w) => ({ ...w, projectId, source: 'NHAP_TAY' as const, createdById: me.userId })), select: { id: true } });
         // M15-1b: mỗi bút toán nhập từ tệp là một chứng từ xuất sang kế toán.
         for (const r of rows) await syncAccountingDocument(tx as unknown as ScopedPrisma, 'CHI_PHI_GHI_TAY', r.id, me.userId);

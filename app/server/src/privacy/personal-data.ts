@@ -251,6 +251,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M15-2: nhật ký giao tiếp kế toán và xử lý chênh mã là vết của chứng từ kế toán — giữ.
   'AccountingExchange.createdById',
   'AccountingRefMismatch.resolvedById',
+  // M15-3: người khóa, mở lại kỳ quản trị; người nhập tệp số dư — vết kiểm soát nội bộ, giữ.
+  'ManagementPeriod.lockedById',
+  'ManagementPeriod.reopenedById',
+  'AccountingBalanceImport.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
