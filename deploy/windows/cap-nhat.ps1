@@ -29,6 +29,9 @@ Set-Content $lock (Get-Date)
 try {
   $S = Get-Content "$Cfg\bi-mat.json" -Raw | ConvertFrom-Json
 
+  # 0. Gỡ khóa git bị kẹt (tệp .lock cũ hơn 10 phút) để lần lấy mã sau không đứng mãi.
+  Get-ChildItem "$Repo\.git" -Recurse -Filter '*.lock' -ErrorAction SilentlyContinue | Where-Object { ((Get-Date) - $_.LastWriteTime).TotalMinutes -gt 10 } | ForEach-Object { Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue; Ghi "Go khoa git ket: $($_.Name)" }
+
   # 1. Tự chữa: nếu thư mục đang chạy bị mất (lần cập nhật trước dở dang) thì khôi phục.
   if (-not (Test-Path "$Dir\app\server\dist\main.js")) {
     DungTienTrinh
