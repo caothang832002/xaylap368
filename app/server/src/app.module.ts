@@ -48,6 +48,7 @@ import { FieldPhotosController } from './overview/field-photos.controller.js';
 import { MixingController } from './mixing/mixing.controller.js';
 import { DeliveryTicketsController } from './mixing/delivery-tickets.controller.js';
 import { HaulTripsController } from './mixing/haul-trips.controller.js';
+import { BidsController } from './bidding/bids.controller.js';
 import { CapabilityController } from './bidding/capability.controller.js';
 import { OverviewController } from './overview/overview.controller.js';
 import { RfisController } from './fieldwork/rfis.controller.js';
@@ -147,6 +148,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     FieldPhotosController,
     MixingController,
     CapabilityController,
+    BidsController,
     DeliveryTicketsController,
     HaulTripsController,
     SubmittalsController,

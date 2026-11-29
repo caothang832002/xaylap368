@@ -757,7 +757,10 @@ enum GuaranteeStatus {
 
 model Guarantee {
   id             String          @id @default(uuid()) @db.Uuid
-  projectId      String          @db.Uuid
+  /// M17-2 (docs/51 mục M17.3, mục 8): bảo lãnh dự thầu chưa có dự án thì trống; vẫn vào sổ bảo lãnh và hạn mức ngân hàng.
+  projectId      String?         @db.Uuid
+  /// M17-2: cơ hội dự thầu của bảo lãnh dự thầu (loại DU_THAU).
+  bidOpportunityId String?       @db.Uuid
   contractId     String?         @db.Uuid
   type           GuaranteeType
   bankId         String          @db.Uuid
@@ -774,18 +777,21 @@ model Guarantee {
   createdById    String?         @db.Uuid
   createdAt      DateTime        @default(now())
 
-  bank        Partner              @relation("GuaranteeBank", fields: [bankId], references: [id])
-  beneficiary Partner              @relation("GuaranteeBeneficiary", fields: [beneficiaryId], references: [id])
-  amendments  GuaranteeAmendment[]
+  bank           Partner              @relation("GuaranteeBank", fields: [bankId], references: [id])
+  beneficiary    Partner              @relation("GuaranteeBeneficiary", fields: [beneficiaryId], references: [id])
+  bidOpportunity BidOpportunity?      @relation(fields: [bidOpportunityId], references: [id])
+  amendments     GuaranteeAmendment[]
 
   @@index([projectId, expiryDate])
   @@index([bankId, status])
+  @@index([bidOpportunityId])
 }
 
 /// Lần gia hạn hoặc điều chỉnh giá trị bảo lãnh.
 model GuaranteeAmendment {
   id            String    @id @default(uuid()) @db.Uuid
-  projectId     String    @db.Uuid
+  /// M17-2: trống khi bảo lãnh dự thầu chưa có dự án.
+  projectId     String?   @db.Uuid
   guaranteeId   String    @db.Uuid
   date          DateTime  @db.Date
   oldExpiryDate DateTime  @db.Date
@@ -5075,4 +5081,111 @@ model ProjectSetupWaiver {
 
   @@unique([projectId, stepCode])
   @@index([userId])
+}
+
+// ---------------------------------------------------------------- M17-2 (docs/51 mục M17.3, M17.4; BID-01, BID-03)
+// Cơ hội dự thầu là dữ liệu TOÀN CÔNG TY (chưa thuộc dự án): không có cột projectId, không khai quan hệ sang Project, Partner (như kho năng
+// lực M17-1) để include không kéo theo dữ liệu thuộc dự án. Dự án tạo khi trúng ghi ở `convertedProjectId` (duy nhất: một cơ hội một dự án).
+
+enum BidOpportunityStatus {
+  THEO_DOI
+  CHO_QUYET_DINH
+  THAM_GIA
+  KHONG_THAM_GIA
+  DA_NOP
+  TRUNG
+  TRUOT
+  HUY
+}
+
+/// Cơ hội dự thầu. Yêu cầu năng lực và liên danh dự kiến là JSON có lược đồ zod (src/bidding/bid-calc.ts).
+model BidOpportunity {
+  id                   String               @id @default(uuid()) @db.Uuid
+  code                 String               @unique
+  packageName          String
+  projectName          String?
+  /// Bên mời thầu (Partner). Không khai quan hệ Prisma.
+  inviterId            String?              @db.Uuid
+  source               String?
+  fundingSource        FundingSource?
+  selectionMethod      String?
+  contractType         String?
+  /// Giá gói thầu (đồng).
+  packagePrice         BigInt?
+  issueDate            DateTime?            @db.Date
+  /// Hạn nộp (ngày giờ). Ngày đóng thầu dùng để xét hạn chứng chỉ, bảo lãnh là ngày theo giờ Việt Nam của hạn nộp.
+  submissionDeadline   DateTime
+  openingAt            DateTime?
+  bidValidityDays      Int?
+  /// Bảo đảm dự thầu yêu cầu theo hồ sơ mời thầu (người dùng nhập; phần mềm không tự tính theo tỷ lệ luật định).
+  securityAmount       BigInt?
+  securityValidityDays Int?
+  requirements         Json
+  jvPlan               Json
+  ownerId              String?              @db.Uuid
+  status               BidOpportunityStatus @default(THEO_DOI)
+  decisionNote         String?
+  resultDate           DateTime?            @db.Date
+  winningPrice         BigInt?
+  lossReasonCode       String?
+  resultNote           String?
+  winnerName           String?
+  winnerPrice          BigInt?
+  closedReason         String?
+  convertedProjectId   String?              @unique @db.Uuid
+  convertedAt          DateTime?
+  convertedById        String?              @db.Uuid
+  createdById          String?              @db.Uuid
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  guarantees     Guarantee[]
+  submissions    BidSubmission[]
+  clarifications BidClarification[]
+
+  @@index([status, submissionDeadline])
+}
+
+/// Hồ sơ đã nộp: không sửa, không xóa (trigger trong cơ sở dữ liệu, API không có đường sửa, xóa).
+model BidSubmission {
+  id               String   @id @default(uuid()) @db.Uuid
+  opportunityId    String   @db.Uuid
+  submittedAt      DateTime
+  /// Giá dự thầu đã nộp (đồng), trước giảm giá.
+  bidPrice         BigInt
+  discountAmount   BigInt?
+  /// Phương án và phiên bản giá dự thầu đã nộp. Việc M17-3 nối sang bảng giá dự thầu; tới khi đó ghi chữ.
+  estimateId       String?  @db.Uuid
+  estimateLabel    String?
+  receipt          String?
+  fileName         String
+  mimeType         String
+  size             Int
+  sha256           String
+  storageKey       String
+  createdById      String?  @db.Uuid
+  createdAt        DateTime @default(now())
+
+  opportunity BidOpportunity @relation(fields: [opportunityId], references: [id])
+
+  @@index([opportunityId, submittedAt])
+}
+
+/// Làm rõ hồ sơ: chiều BEN_MOI_HOI (bên mời thầu hỏi 368) hoặc 368_HOI.
+model BidClarification {
+  id            String    @id @default(uuid()) @db.Uuid
+  opportunityId String    @db.Uuid
+  date          DateTime  @db.Date
+  direction     String
+  content       String
+  answer        String?
+  answeredAt    DateTime?
+  dueDate       DateTime? @db.Date
+  createdById   String?   @db.Uuid
+  answeredById  String?   @db.Uuid
+  createdAt     DateTime  @default(now())
+
+  opportunity BidOpportunity @relation(fields: [opportunityId], references: [id])
+
+  @@index([opportunityId, date])
 }

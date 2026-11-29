@@ -23,6 +23,7 @@ import { rentalReminders } from '../machines/machine-rentals.controller.js';
 import { approvalReminders } from '../approvals/approval-service.js';
 import { mixingReminders } from '../mixing/mixing-reminders.js';
 import { haulFuelReminders } from '../mixing/haul-trips.controller.js';
+import { bidReminders } from '../bidding/bid-reminders.js';
 import { capabilityReminders } from '../bidding/capability-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
@@ -92,6 +93,8 @@ export class ReminderCenterService {
       ...(await haulFuelReminders(this.prisma, me, at)),
       // M17-1 (docs/51 mục M17.4): chứng chỉ năng lực doanh nghiệp sắp hết hạn (người có NANG_LUC_SUA toàn công ty; không thuộc dự án).
       ...(await capabilityReminders(this.prisma, me, at, thresholds)),
+      // M17-2 (docs/51 mục M17.4): hạn nộp thầu (mặc định 7, 3, 1 ngày), hạn làm rõ chưa trả lời (DAU_THAU_SUA toàn công ty hoặc người phụ trách).
+      ...(await bidReminders(this.prisma, me, at)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

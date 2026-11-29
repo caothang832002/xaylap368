@@ -96,7 +96,8 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   LENH_SUA_CHUA_MAY: oneLevel(['GIAM_DOC_DU_AN']),
   HOP_DONG_THUE_MAY: oneLevel(['GIAM_DOC_DU_AN']),
   GIA_DU_THAU: oneLevel(['GIAM_DOC_DU_AN']),
-  QUYET_DINH_DU_THAU: oneLevel(['GIAM_DOC_DU_AN']),
+  // M17-2 (docs/51 mục M17.5): quyết định tham gia dự thầu — mặc định ban giám đốc (toàn công ty); cơ hội chưa thuộc dự án.
+  QUYET_DINH_DU_THAU: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   DE_NGHI_CHI: oneLevel(['GIAM_DOC_DU_AN']),
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
@@ -212,7 +213,16 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
   LENH_SUA_CHUA_MAY: { ten: 'Lệnh sửa chữa máy', soTien: 'SAU_THUE', quyenXemTien: 'DON_GIA_NOI_BO_XEM', docInfo: null },
   HOP_DONG_THUE_MAY: { ten: 'Hợp đồng thuê máy', soTien: 'TRUOC_THUE', quyenXemTien: 'DON_GIA_NOI_BO_XEM', docInfo: null },
   GIA_DU_THAU: { ten: 'Giá dự thầu', soTien: 'TRUOC_THUE', quyenXemTien: null, docInfo: null },
-  QUYET_DINH_DU_THAU: { ten: 'Quyết định dự thầu', soTien: 'TRUOC_THUE', quyenXemTien: null, docInfo: null },
+  // M17-2: chứng từ là cơ hội dự thầu (không thuộc dự án); số tiền so hạn mức là giá gói thầu. Trình, duyệt ở trang cơ hội (src/bidding).
+  QUYET_DINH_DU_THAU: {
+    ten: 'Quyết định dự thầu',
+    soTien: 'TRUOC_THUE',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.bidOpportunity.findUnique({ where: { id } });
+      return r && { projectId: null, contractId: null, amount: r.packagePrice, days: null, creatorId: r.createdById, title: `Quyết định dự thầu ${r.code} — ${r.packageName}` };
+    },
+  },
   DE_NGHI_CHI: { ten: 'Đề nghị chi', soTien: 'SAU_THUE', quyenXemTien: 'DONG_TIEN_XEM', docInfo: null },
   // Tờ trình khác: không có bảng chứng từ riêng; số tiền, dự án, hợp đồng, số ngày do người trình nhập. Trình, duyệt qua API chung.
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },

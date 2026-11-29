@@ -1,7 +1,7 @@
 // M17-1 (docs/51 mục M17.4; docs/46 mục M7): nhắc loại DAU_THAU ở trung tâm nhắc hạn — chứng chỉ năng lực doanh nghiệp sắp hết hạn, hết hạn
 // theo mốc chung của trung tâm nhắc hạn (mặc định 30, 15, 7 ngày như M7). Chứng chỉ thôi dùng hoặc không thời hạn không nhắc.
 // Người nhận: người có NANG_LUC_SUA ở vai trò toàn công ty (người gia hạn, thay chứng chỉ). Kho năng lực không thuộc dự án → `duAnId: null`.
-// Hạn nộp thầu, hạn làm rõ (cũng loại DAU_THAU): việc M17-2.
+// Hạn nộp thầu, hạn làm rõ (cũng loại DAU_THAU): bid-reminders.ts (M17-2).
 import { can, type UserContext } from '../access/user-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { reminderLevel } from '../reminders/reminders.js';
