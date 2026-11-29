@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { can, inProjectSet, visibleProjects, type UserContext } from '../access/user-context.js';
 import { ExternalAllowed, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
@@ -172,10 +173,15 @@ export class TodayController {
     // Sai hình thì 400 từ parseInput. Dòng toàn vai trò hoặc hành động lạ thì không ghi đè bằng mặc định.
     if (parsed.macDinh && input.theoVaiTro.length > 0) throw new BadRequestException('Cấu hình không hợp lệ.');
     const value = { theoVaiTro: parsed.config.theoVaiTro } satisfies Prisma.InputJsonValue;
-    await this.prisma.appSetting.upsert({
-      where: { key: QUICK_ACTION_SETTING_KEY },
-      create: { key: QUICK_ACTION_SETTING_KEY, value },
-      update: { value },
+    const before = (await this.quickConfig()).config;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.appSetting.upsert({
+        where: { key: QUICK_ACTION_SETTING_KEY },
+        create: { key: QUICK_ACTION_SETTING_KEY, value },
+        update: { value },
+      });
+      // Claude kiểm (M26-1): đổi cấu hình có vết như các cấu hình khác.
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: QUICK_ACTION_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
     });
     return { theoVaiTro: parsed.config.theoVaiTro, macDinh: false };
   }
