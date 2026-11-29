@@ -453,3 +453,20 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
 1. Cột "Mã nội bộ" ghi mã nghiệp vụ (mã đối tác, dự án, vật tư, kho, khoản mục, loại chứng từ), máy chủ tra ra bản ghi; cột "Loại" ghi mã hoặc tên tiếng Việt; "Hiệu lực từ" dạng dd/mm/yyyy, để trống là 01/01/2000.
 2. Cùng loại + mã nội bộ + ngày hiệu lực đã có thì sửa mã, tên bên kế toán (giống nút Sửa, có nhật ký); khác ngày thì thêm dòng mới; y hệt thì giữ nguyên. Tệp không có cột "Tên bên kế toán" thì giữ tên đang có.
 3. Lỗi ở bất kỳ dòng nào (loại lạ, thiếu mã, ngày sai, mã nội bộ không có, dòng lặp) thì không ghi dòng nào. Nhập xong không tự "kiểm lại"; màn hình nhắc bấm "Kiểm lại" ở thẻ Lỗi.
+
+### 9.14 Việc M17-1 (30/11/2026) — kho hồ sơ năng lực: dữ liệu và API
+Mã: bảng `ReferenceProject`, `CompanyCertificate`, `FinancialYear`, `CapabilityFile` (migration `20261130000000_viec_m17_1_ho_so_nang_luc`), vai trò `PHONG_KE_HOACH` và bảy quyền của mục M17.5 (`permissions.ts`); hàm thuần `app/server/src/bidding/capability-calc.ts` (cấu hình `nangLuc`, lọc, tách còn hạn / cần thay, gộp nhân sự), API `app/server/src/bidding/capability.controller.ts`, nhắc `capability-reminders.ts`. Kiểm thử `tests/server/capability.test.ts`.
+
+API: `GET/PUT /cau-hinh-nang-luc`; `GET/POST /nang-luc/cong-trinh`, `GET/PATCH /nang-luc/cong-trinh/:id`, `POST /nang-luc/cong-trinh/:id/cho-phep-dung`; `GET/POST /nang-luc/chung-chi`, `PATCH /nang-luc/chung-chi/:id`; `GET /nang-luc/tai-chinh`, `PUT /nang-luc/tai-chinh/:nam`; `POST /nang-luc/tep`, `GET/DELETE /nang-luc/tep/:id`; `GET /nang-luc/nhan-su`, `GET /nang-luc/thiet-bi`; `GET /nang-luc/loc`, `/nang-luc/loc/xuat-excel`, `/nang-luc/loc/goi` (tham số `loaiCongTrinh`, `capCongTrinh`, `soNam`, `giaTriToiThieu`, `theoGiaTri` = `PHAN_368`/`HOP_DONG`, `ngayLoc`, `ngayDongThau`).
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7):
+1. Kho là danh mục toàn công ty (không lọc phạm vi dự án). Xem, lọc, xuất: `NANG_LUC_XEM` ở bất kỳ phạm vi nào; lập, sửa, cho phép dùng, tải tệp: `NANG_LUC_SUA` ở vai trò toàn công ty; báo cáo tài chính năm: vai trò toàn công ty (người khác nhận `taiChinh: null` khi lọc, 403 khi mở thẳng).
+2. "Năm hoàn thành trong N năm gần nhất" = từ năm (năm của ngày lọc − N) trở đi; ví dụ lọc năm 2026 với N = 5 thì từ năm 2021.
+3. Còn hạn tại ngày đóng thầu: hết hạn đúng ngày đóng thầu vẫn tính còn hạn; không ghi ngày hết hạn là không thời hạn. Không truyền ngày đóng thầu thì tính tại ngày lọc (M17-2 sẽ truyền ngày đóng thầu của cơ hội).
+4. Công trình khớp tiêu chí nhưng chưa được phép dùng hoặc thiếu tệp bắt buộc không vào danh sách, trả riêng ở `congTrinhKhongDat` kèm lý do để người lập biết cần bổ sung gì.
+5. Tệp minh chứng lưu bảng riêng `CapabilityFile` (bảng `Attachment` bắt buộc có dự án). Gỡ tệp tải nhầm có nhật ký; tệp trên đĩa giữ lại. Tệp gộp gồm tệp của công trình đạt và chứng chỉ doanh nghiệp còn hạn.
+6. Nhân sự đọc `KeyPersonnel` mọi dự án (không qua lớp lọc), gộp theo tên (bỏ khoảng trắng thừa, không phân biệt hoa thường), lấy chứng chỉ có hạn xa nhất; bỏ người đã xử lý yêu cầu xóa dữ liệu cá nhân. Thiết bị: máy `CUA_368` chưa ngừng dùng, chưa trả; máy cần kiểm định lấy hạn của lần kiểm định đạt xa nhất, chưa kiểm định thì vào "cần thay".
+7. Xem lọc, xem nhân sự, xuất Excel ghi nhật ký truy cập nhóm hồ sơ nhân sự; tệp gộp ghi nhóm đơn giá (có hợp đồng).
+8. Nhắc `DAU_THAU`: chứng chỉ doanh nghiệp đang dùng có hạn, theo mốc chung của trung tâm nhắc hạn (mặc định 30, 15, 7 ngày), gửi người có `NANG_LUC_SUA` toàn công ty; không thuộc dự án.
+9. Cấu hình mặc định: loại công trình Cầu, Đường, Nút giao, Hạ tầng kỹ thuật, Khác; loại chứng chỉ Chứng chỉ năng lực hoạt động xây dựng, Chứng nhận hệ thống quản lý, Giấy phép, Khác; nhóm tệp bắt buộc: hợp đồng + biên bản nghiệm thu hoàn thành. Giá trị phần 368 không được lớn hơn giá trị hợp đồng; công trình hoàn thành phải ghi năm hoàn thành.
+10. Chưa có: gợi ý "đưa vào kho" từ dự án có biên bản nghiệm thu hoàn thành và lấy số liệu từ M1, M3 khi công trình gắn dự án (việc M17-1b); màn hình (M17-4).

@@ -45,6 +45,8 @@ enum Role {
   PHONG_THIET_BI
   /// M16-1 (docs/51 mục M16.5): trưởng trạm, nhân viên trạm trộn — cấp phối, mẻ trộn, vé giao, phiếu cân.
   TRAM_TRUONG
+  /// M17-1 (docs/51 mục M17.5): phòng kế hoạch – đấu thầu — kho hồ sơ năng lực, cơ hội dự thầu, giá dự thầu.
+  PHONG_KE_HOACH
 }
 
 model User {
@@ -4910,4 +4912,118 @@ model UserTablePreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, code])
+}
+
+// ---------------------------------------------------------------------------
+// M17-1 (docs/51 mục M17.3, M17.4, M17.5; BID-04): kho hồ sơ năng lực — công trình đã làm, chứng chỉ năng lực doanh nghiệp,
+// báo cáo tài chính năm, tệp minh chứng. Danh mục TOÀN CÔNG TY (không thuộc dự án); bộ điều khiển src/bidding/capability.controller.ts
+// kiểm quyền NANG_LUC_XEM / NANG_LUC_SUA. Nhân sự và thiết bị KHÔNG lập bảng mới: đọc KeyPersonnel (M1, tạm thời) và Machine (M13).
+// Không khai báo quan hệ Prisma sang Project, Partner để danh mục không kéo theo dữ liệu thuộc dự án qua include.
+// ---------------------------------------------------------------------------
+
+/// Vai trò của 368 ở công trình đã làm.
+enum ReferenceProjectRole {
+  THAU_CHINH
+  THANH_VIEN_LIEN_DANH
+  THAU_PHU
+}
+
+enum ReferenceProjectStatus {
+  DANG_THI_CONG
+  HOAN_THANH
+}
+
+/// Một công trình đã làm (hợp đồng tương tự) trong kho hồ sơ năng lực.
+model ReferenceProject {
+  id                String                 @id @default(uuid()) @db.Uuid
+  code              String                 @unique
+  name              String
+  /// Chủ đầu tư là đối tác trong danh mục (tùy chọn) hoặc tên ghi chữ.
+  investorId        String?                @db.Uuid
+  investorName      String?
+  /// Mã loại công trình theo cấu hình `nangLuc.loaiCongTrinh` (cầu, đường, nút giao…).
+  workType          String
+  workGrade         WorkGrade?
+  location          String?
+  role              ReferenceProjectRole
+  /// Giá trị hợp đồng (đồng).
+  contractValue     BigInt
+  /// Giá trị phần việc của 368 (đồng).
+  shareValue        BigInt
+  startYear         Int?
+  completionYear    Int?
+  status            ReferenceProjectStatus
+  /// Dự án trong phần mềm (tùy chọn). Không lọc phạm vi theo cột này: kho năng lực là danh mục toàn công ty.
+  projectId         String?                @db.Uuid
+  /// Được phép dùng cho hồ sơ dự thầu (cờ, người cho phép, ghi chú hạn chế).
+  usableForBid      Boolean                @default(false)
+  usableById        String?                @db.Uuid
+  usableAt          DateTime?
+  usableNote        String?
+  note              String?
+  createdById       String?                @db.Uuid
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@index([workType, status])
+  @@index([projectId])
+}
+
+/// Chứng chỉ năng lực doanh nghiệp có hạn (PL-42 — đề xuất, chưa đối chiếu).
+model CompanyCertificate {
+  id          String    @id @default(uuid()) @db.Uuid
+  /// Mã loại theo cấu hình `nangLuc.loaiChungChi`.
+  certType    String
+  field       String?
+  grade       String?
+  number      String
+  issuer      String?
+  issuedDate  DateTime? @db.Date
+  /// Trống = không thời hạn.
+  expiryDate  DateTime? @db.Date
+  note        String?
+  /// Thôi dùng (thay bằng chứng chỉ khác): không vào danh sách đề xuất, không nhắc hạn.
+  active      Boolean   @default(true)
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([expiryDate])
+}
+
+/// Báo cáo tài chính một năm: số gốc nhập tay theo báo cáo (đồng). Phần mềm không tự tính chỉ số phái sinh.
+model FinancialYear {
+  id                 String   @id @default(uuid()) @db.Uuid
+  year               Int      @unique
+  audited            Boolean  @default(false)
+  revenue            BigInt?
+  profitAfterTax     BigInt?
+  totalAssets        BigInt?
+  liabilities        BigInt?
+  equity             BigInt?
+  currentAssets      BigInt?
+  currentLiabilities BigInt?
+  note               String?
+  createdById        String?  @db.Uuid
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+/// Tệp minh chứng của kho năng lực (không thuộc dự án nên không dùng bảng Attachment). Có mã băm SHA-256 để kiểm toàn vẹn.
+model CapabilityFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// ReferenceProject, CompanyCertificate hoặc FinancialYear.
+  ownerType    String
+  ownerId      String   @db.Uuid
+  /// Nhóm tệp: HOP_DONG, BIEN_BAN_NGHIEM_THU_HOAN_THANH, XAC_NHAN_GIA_TRI, KHAC (công trình đã làm); TEP (chứng chỉ, báo cáo tài chính).
+  fileGroup    String
+  fileName     String
+  mimeType     String
+  size         Int
+  sha256       String
+  storageKey   String
+  uploadedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  @@index([ownerType, ownerId])
 }

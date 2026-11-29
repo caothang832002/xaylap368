@@ -313,6 +313,7 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   tk('thietbi.ks1', tim('Kỹ sư thiết bị'), 'PHONG_THIET_BI', { toanCongTy: true });
   tk('thietbi.ks2', tim('Kỹ sư thiết bị', 1), 'PHONG_THIET_BI', { duAn: [...cum[0], ...cum[1]] });
   tk('tramtron', tim('Trưởng trạm trộn'), 'TRAM_TRUONG', { toanCongTy: true }); // M16-1 (docs/51 mục M16.5)
+  tk('kehoach.dauthau', tim('Kỹ sư kế hoạch'), 'PHONG_KE_HOACH', { toanCongTy: true }); // M17-1 (docs/51 mục M17.5): phòng kế hoạch – đấu thầu
   gdda.forEach((nv, i) => tk(`gdda.cum${i + 1}`, nv, 'GIAM_DOC_DU_AN', { duAn: nv.duAn }));
   const daCoTk = new Set();
   const duAnThiCong = DU_AN.filter((d) => d.giaiDoan === 'DANG_THI_CONG');
