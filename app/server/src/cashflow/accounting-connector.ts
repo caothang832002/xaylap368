@@ -81,6 +81,61 @@ export interface AccountingImport {
   loi: string[];
 }
 
+/** M15-2 (docs/51 mục M15.4): một chứng từ xuất sang kế toán, đã tra mã bên kế toán. Tiền là số nguyên đồng. */
+export interface VoucherExportRow {
+  khoaNghiepVu: string;
+  loai: string;
+  tenLoai: string;
+  lanThayDoi: number;
+  ngay: string;
+  so: string;
+  dienGiai: string;
+  duAn: string | null;
+  maLoaiChungTu: string | null;
+  maDoiTuong: string | null;
+  tenDoiTuong: string | null;
+  maCongTrinh: string | null;
+  maKhac: string | null;
+  truocThue: bigint | null;
+  thue: bigint | null;
+  soTien: bigint;
+  taiKhoanNo: string | null;
+  taiKhoanCo: string | null;
+  taiKhoanThue: string | null;
+  maHachToan: string | null;
+}
+
+/** Dòng chi tiết (vật tư) của chứng từ có dòng — phiếu kho, hóa đơn nhà cung cấp. */
+export interface VoucherExportLine {
+  khoaNghiepVu: string;
+  stt: number;
+  maVatTu: string | null;
+  tenVatTu: string | null;
+  donVi: string | null;
+  soLuong: string;
+  giaTri: bigint | null;
+}
+
+export interface VoucherExport {
+  ngayXuat: string;
+  chungTu: VoucherExportRow[];
+  dong: VoucherExportLine[];
+  /** Chứng từ đã xuất mà chứng từ gốc bị sửa, hủy: kế toán hủy bên mình. */
+  canHuy: VoucherExportRow[];
+}
+
+export interface ImportedResult {
+  dong: number;
+  khoaNghiepVu: string;
+  maHachToan: string;
+}
+
+export interface ResultImport {
+  ketQua: ImportedResult[];
+  /** Lỗi đọc tệp (thiếu trang, sai tiêu đề, dòng thiếu khóa): có lỗi thì không ghi gì. */
+  loi: string[];
+}
+
 export interface AccountingConnector {
   readonly ma: string;
   readonly ten: string;
@@ -88,8 +143,19 @@ export interface AccountingConnector {
   readonly goiRaNgoai: boolean;
   export(data: AccountingExport): Promise<{ fileName: string; mimeType: string; content: Buffer }>;
   import(file: Buffer): Promise<AccountingImport>;
+  /** M15-2: xuất chứng từ (kèm khóa nghiệp vụ — xuất lại cùng chứng từ thì cùng khóa, bên kế toán dùng khóa để bỏ bản trùng). */
+  exportVouchers(data: VoucherExport): Promise<{ fileName: string; mimeType: string; content: Buffer }>;
+  /** M15-2: đọc kết quả hạch toán (khóa nghiệp vụ → mã chứng từ bên kế toán). */
+  importResults(file: Buffer): Promise<ResultImport>;
 }
 
+export const SHEET_VOUCHERS = 'Chung tu';
+export const SHEET_VOUCHER_LINES = 'Dong chung tu';
+export const SHEET_CANCELS = 'Chung tu can huy';
+export const VOUCHER_HEADERS = ['Khóa nghiệp vụ', 'Loại chứng từ', 'Mã loại chứng từ', 'Lần thay đổi', 'Ngày', 'Số', 'Diễn giải', 'Dự án', 'Mã đối tượng', 'Tên đối tượng', 'Mã công trình', 'Mã khác', 'Trước thuế', 'Thuế', 'Số tiền', 'TK nợ', 'TK có', 'TK thuế', 'Mã chứng từ bên kế toán'];
+export const VOUCHER_LINE_HEADERS = ['Khóa nghiệp vụ', 'STT', 'Mã vật tư', 'Tên vật tư', 'Đơn vị', 'Số lượng', 'Giá trị'];
+export const RESULT_KEY_HEADER = 'Khóa nghiệp vụ';
+export const RESULT_REF_HEADER = 'Mã chứng từ bên kế toán';
 export const SHEET_INVOICES = 'Hoa don';
 export const SHEET_CASH = 'Thu chi';
 export const SHEET_DEBTS = 'Cong no';
@@ -169,6 +235,53 @@ export class ExcelAccountingConnector implements AccountingConnector {
   }
 
   /**
+   * M15-2: tệp chứng từ — trang "Chung tu" một dòng một chứng từ (khóa nghiệp vụ, mã đã ánh xạ, tiền số nguyên đồng, cột cuối để
+   * kế toán điền mã chứng từ bên kế toán rồi nhập lại), trang "Dong chung tu" (dòng vật tư), trang "Chung tu can huy". Bố cục riêng
+   * của phần mềm, không theo mẫu của phần mềm kế toán nào. Không gọi ra ngoài.
+   */
+  async exportVouchers(data: VoucherExport) {
+    const workbook = new ExcelJS.Workbook();
+    const row = (v: VoucherExportRow) => [v.khoaNghiepVu, v.tenLoai, v.maLoaiChungTu, v.lanThayDoi, v.ngay, v.so, v.dienGiai, v.duAn, v.maDoiTuong, v.tenDoiTuong, v.maCongTrinh, v.maKhac,
+      v.truocThue === null ? null : moneyCell(v.truocThue), v.thue === null ? null : moneyCell(v.thue), moneyCell(v.soTien), v.taiKhoanNo, v.taiKhoanCo, v.taiKhoanThue, v.maHachToan];
+    addSheet(workbook, SHEET_VOUCHERS, `Chứng từ xuất sang kế toán (xuất ngày ${data.ngayXuat}) — điền cột "${RESULT_REF_HEADER}" rồi nhập lại`, VOUCHER_HEADERS, data.chungTu.map(row), [12, 13, 14]);
+    addSheet(workbook, SHEET_VOUCHER_LINES, `Dòng vật tư của chứng từ (xuất ngày ${data.ngayXuat})`, VOUCHER_LINE_HEADERS,
+      data.dong.map((l) => [l.khoaNghiepVu, l.stt, l.maVatTu, l.tenVatTu, l.donVi, l.soLuong, l.giaTri === null ? null : moneyCell(l.giaTri)]), [6]);
+    addSheet(workbook, SHEET_CANCELS, `Chứng từ cần hủy bên kế toán (chứng từ gốc đã sửa hoặc hủy sau khi xuất)`, VOUCHER_HEADERS, data.canHuy.map(row), [12, 13, 14]);
+    return { fileName: `chung-tu-ke-toan-${data.ngayXuat}.xlsx`, mimeType: XLSX_MIME, content: Buffer.from(await workbook.xlsx.writeBuffer()) };
+  }
+
+  /** M15-2: đọc trang "Chung tu" của tệp đã xuất mà kế toán điền mã chứng từ; dòng không có mã thì bỏ qua. */
+  async importResults(file: Buffer): Promise<ResultImport> {
+    const result: ResultImport = { ketQua: [], loi: [] };
+    let sheets;
+    try {
+      sheets = await readWorkbook(file);
+    } catch {
+      return { ketQua: [], loi: ['Không đọc được tệp. Hãy dùng tệp Excel (.xlsx) xuất từ phần mềm.'] };
+    }
+    const sheet = sheets.find((x) => x.name === SHEET_VOUCHERS);
+    if (!sheet) return { ketQua: [], loi: [`Tệp không có trang "${SHEET_VOUCHERS}". Hãy dùng tệp chứng từ xuất từ phần mềm.`] };
+    const header = (sheet.rows[HEADER_ROW - 1] ?? []).map(text);
+    const keyCol = header.indexOf(RESULT_KEY_HEADER);
+    const refCol = header.indexOf(RESULT_REF_HEADER);
+    if (keyCol < 0 || refCol < 0) return { ketQua: [], loi: [`Trang "${SHEET_VOUCHERS}": dòng ${HEADER_ROW} phải có cột "${RESULT_KEY_HEADER}" và "${RESULT_REF_HEADER}".`] };
+    const seen = new Map<string, number>();
+    sheet.rows.slice(HEADER_ROW).forEach((cells, i) => {
+      const dong = HEADER_ROW + 1 + i;
+      const key = text(cells[keyCol]);
+      const ref = text(cells[refCol]);
+      if (ref === '') return;
+      const where = `Trang "${SHEET_VOUCHERS}" dòng ${dong}`;
+      if (key === '') return void result.loi.push(`${where}: có mã chứng từ nhưng thiếu khóa nghiệp vụ.`);
+      if (ref.length > 100) return void result.loi.push(`${where}: mã chứng từ dài quá 100 ký tự.`);
+      if (seen.has(key)) return void result.loi.push(`${where}: khóa ${key} lặp lại (đã có ở dòng ${seen.get(key)}).`);
+      seen.set(key, dong);
+      result.ketQua.push({ dong, khoaNghiepVu: key, maHachToan: ref });
+    });
+    return result;
+  }
+
+  /**
    * Đọc tệp cùng bố cục với tệp xuất: trang "Hoa don" (chỉ nhận hóa đơn GỐC còn hiệu lực) và trang "Thu chi" (chỉ nhận dòng còn
    * hiệu lực). Hóa đơn điều chỉnh, thay thế và phân bổ phải nhập trên màn hình để có đủ kiểm tra. Thiếu cả hai trang là lỗi.
    */
@@ -232,7 +345,38 @@ export class ExcelAccountingConnector implements AccountingConnector {
   }
 }
 
-/** Kết nối đang dùng. Bản đầu chỉ có bản mặc định; thêm kết nối khác thì chọn ở đây theo cấu hình. */
-export function accountingConnector(): AccountingConnector {
-  return new ExcelAccountingConnector();
+/**
+ * M15-2 (docs/51 mục M15.4): khung cho bộ kết nối một phần mềm kế toán cụ thể — lớp rỗng có tên cấu hình. Chỉ viết phần gọi khi 368 cho
+ * biết phần mềm và có tài liệu kết nối chính thức của phần mềm đó. Khóa, mật khẩu (nếu có) chỉ đọc từ biến môi trường lúc gọi, không
+ * ghi vào cơ sở dữ liệu hay nhật ký giao tiếp (INT-03).
+ */
+export class SoftwareAccountingConnectorFrame implements AccountingConnector {
+  readonly goiRaNgoai = true;
+  constructor(
+    readonly ma: string,
+    readonly ten: string,
+  ) {}
+  private notReady(): never {
+    throw new Error(`Bộ kết nối "${this.ten}" chưa được viết: cần tài liệu kết nối chính thức của phần mềm kế toán này. Hãy dùng bộ kết nối Excel.`);
+  }
+  async export(): Promise<never> { return this.notReady(); }
+  async import(): Promise<never> { return this.notReady(); }
+  async exportVouchers(): Promise<never> { return this.notReady(); }
+  async importResults(): Promise<never> { return this.notReady(); }
+}
+
+/** Mã bộ kết nối mặc định và biến môi trường chọn bộ kết nối (chỉ là mã, không phải bí mật). */
+export const DEFAULT_CONNECTOR = 'EXCEL';
+export const CONNECTOR_ENV = 'KE_TOAN_BO_KET_NOI';
+
+/** Các bộ kết nối có trong phần mềm. Bộ cho phần mềm cụ thể thêm vào đây khi viết (dùng `SoftwareAccountingConnectorFrame` làm khung). */
+export const CONNECTORS: Record<string, () => AccountingConnector> = {
+  EXCEL: () => new ExcelAccountingConnector(),
+};
+
+/** Kết nối đang dùng: theo biến môi trường KE_TOAN_BO_KET_NOI (mặc định EXCEL). Mã không có trong danh sách thì báo lỗi rõ. */
+export function accountingConnector(code: string = process.env[CONNECTOR_ENV] || DEFAULT_CONNECTOR): AccountingConnector {
+  const make = CONNECTORS[code];
+  if (!make) throw new Error(`Chưa có bộ kết nối kế toán "${code}" (biến ${CONNECTOR_ENV}). Các bộ đang có: ${Object.keys(CONNECTORS).join(', ')}.`);
+  return make();
 }
