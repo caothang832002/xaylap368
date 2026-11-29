@@ -10,7 +10,7 @@ import { Minus, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, Badge, canDo, errorText, Status, useLoad, type Me } from '../components/common';
-import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput, EmptyState, FormActions, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, Skeleton, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput, EmptyState, FormActions, FormSection, Kpi, KpiRow, Notice, PagedDataTable, PageHeader, SelectInput, Skeleton, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import { cachedGet } from '../diary/cache';
 import { loadProjectHeader } from '../external/model';
 import { flattenWbs, newSyncKey, todayVietnam, type Shift, type WbsNode } from '../diary/model';
@@ -276,7 +276,7 @@ export function SheetList({ projectId, canApprove, meId }: { projectId: string; 
         </Notice>
       )}
       <Status state={sheets}>
-        {(rows) => (rows.length === 0 ? <EmptyState title="Chưa có thẻ chấm công nào" hint="Thẻ lập trên điện thoại sẽ hiện ở đây sau khi gửi lên máy chủ." /> : <DataTable caption="Danh sách thẻ chấm công" columns={columns} rows={rows} rowKey={(s) => s.id} />)}
+        {(rows) => (rows.length === 0 ? <EmptyState title="Chưa có thẻ chấm công nào" hint="Thẻ lập trên điện thoại sẽ hiện ở đây sau khi gửi lên máy chủ." /> : <PagedDataTable caption="Danh sách thẻ chấm công" columns={columns} rows={rows} rowKey={(s) => s.id} resetKey={query} />)}
       </Status>
     </>
   );

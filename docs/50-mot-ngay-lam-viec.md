@@ -86,3 +86,26 @@ Cập nhật 27/11/2026 (việc TQ-2): kịch bản dưới đây chạy đượ
 - Giám đốc hỏi bằng câu thường và nhận câu trả lời kèm chứng từ — chưa có (đặc tả ở việc DS-8); hiện dùng màn hình Tổng quan.
 - (Đã bổ sung ở việc M9-8) Lập đề xuất vật tư và phiếu xuất kho trên màn hình nay chọn được dòng BOQ ở từng dòng, nên được đối chiếu định mức ngay khi trình diễn; bỏ trống dòng BOQ thì không đối chiếu.
 - Nhật ký bằng giọng nói: có nút đọc dùng tính năng của trình duyệt và bộ tách câu theo quy tắc; chưa nối dịch vụ AI nào.
+
+## 8. Tài khoản trình diễn bộ công ty giả lập (việc GL-6)
+
+Bộ công ty giả lập (`data/gia-lap/cong-ty-gia-lap.json`, `docs/59`) có 49 tài khoản `*.gialap` theo 16 vai trò. Mật khẩu chung lấy từ biến `SEED_PASSWORD` (không ghi trong kho). Tên đăng nhập, dự án là giả lập; dự án ghi "toàn công ty" là tài khoản không gắn dự án riêng. Bảng sinh từ tệp dữ liệu — tệp đổi thì sinh lại.
+
+| Vai trò | Tài khoản | Dự án | Nên xem |
+|---|---|---|---|
+| Quản trị | `qt.cty.gialap` | toàn công ty | Người dùng, cấu hình, nhật ký truy cập |
+| Ban giám đốc | `tgd.cty.gialap`; `pgd.thicong.gialap` | toàn công ty | Tổng quan: 20 dự án, nợ quá hạn (NA-02, HP-01, LC-01, HT-02), phát sinh chờ chấp thuận (HT-01), vượt chi phí (NA-03) |
+| Kế toán trưởng | `ktt.cty.gialap` | toàn công ty | Duyệt trả hóa đơn nhà cung cấp; NA-01 có hóa đơn đến hạn chưa trả |
+| Kế toán | `ketoan.tonghop.gialap`; `ketoan.congno.gialap`; `ketoan.na.gialap` (NA-01, NA-02, NA-03, NA-04) | toàn công ty và theo dự án | Dòng tiền, công nợ, hóa đơn, chi phí chung công trường |
+| Pháp chế | `phapche.cty.gialap` | toàn công ty | Quy định áp dụng của hợp đồng (PL-13), bảng yêu cầu pháp lý |
+| Phòng hợp đồng | `hopdong.tp.gialap`; `hopdong.cv.gialap` (NA-01, NA-02, NA-03, NA-04, NA-05, HT-01, HT-02, QB-01, QT-01) | toàn công ty và theo dự án | Kỳ thanh toán nhiều trạng thái, sổ thay đổi hợp đồng |
+| Phòng vật tư | `vattu.tp.gialap`; `vattu.cv.gialap` (TH-01, TH-02, NB-01, HN-01, HP-01, QN-01, BG-01) | toàn công ty và theo dự án | Đơn mua, định mức, đề xuất chờ duyệt (NA-04) |
+| Phòng thiết bị | `thietbi.ks1.gialap`; `thietbi.ks2.gialap` (NA-01, NA-02, NA-03, NA-04, NA-05, HT-01, HT-02, QB-01, QT-01) | toàn công ty và theo dự án | Bảng điều phối (2 ô trùng lịch), máy đang sửa, bảo dưỡng quá chu kỳ, máy thuê nằm không |
+| Giám đốc dự án | `gdda.cum1.gialap` (NA-01, NA-02, NA-03, NA-04, NA-05); `gdda.cum2.gialap` (HT-01, HT-02, QB-01, QT-01); `gdda.cum3.gialap` (TH-01, TH-02, NB-01, HN-01, HP-01, QN-01, BG-01); `gdda.cum4.gialap` (LC-01, SL-01, DB-01, DL-01) | theo dự án | Duyệt kỳ thanh toán, đề xuất vật tư, phiếu xuất vượt định mức (LC-01) |
+| Chỉ huy trưởng | `cht.na01.gialap` (NA-01); `cht.na02.gialap` (NA-02, NA-04); `cht.na03.gialap` (NA-03); `cht.ht01.gialap` (HT-01); `cht.th01.gialap` (TH-01); `cht.th02.gialap` (TH-02); `cht.hn01.gialap` (HN-01); `cht.hp01.gialap` (HP-01, BG-01); `cht.qn01.gialap` (QN-01); `cht.lc01.gialap` (LC-01, DB-01) | theo dự án | Xác nhận nhật ký, duyệt thẻ chấm công (TH-01 còn thẻ chờ duyệt), đóng tồn tại |
+| Kỹ thuật hiện trường | `kt.na01.gialap` (NA-01); `kt.na02.gialap` (NA-02); `kt.na03.gialap` (NA-03); `kt.na04.gialap` (NA-04); `kt.ht01.gialap` (HT-01); `kt.th01.gialap` (TH-01); `kt.th02.gialap` (TH-02); `kt.hn01.gialap` (HN-01); `kt.hp01.gialap` (HP-01); `kt.qn01.gialap` (QN-01); `kt.lc01.gialap` (LC-01) | theo dự án | Nhật ký theo ca, thẻ chấm công, đề trình, tồn tại, hồ sơ vật liệu (lô thiếu chứng chỉ) |
+| Thủ kho | `thukho.na01.gialap` (NA-01); `thukho.na02.gialap` (NA-02, NA-04); `thukho.th01.gialap` (TH-01); `thukho.lc01.gialap` (LC-01) | theo dự án | Nhập, xuất, tồn kho công trình (không thấy giá) |
+| Đội trưởng | `doitruong.1.gialap` (NA-01); `doitruong.2.gialap` (NA-02); `doitruong.3.gialap` (NA-03) | theo dự án | Thẻ chấm công của tổ mình |
+| Tư vấn giám sát (tài khoản ngoài) | `tvgs.na01.gialap` (NA-01) | theo dự án | Cổng tài khoản ngoài của NA-01 (chỉ thấy dự án được mời) |
+| Chủ đầu tư (tài khoản ngoài) | `cdt.na01.gialap` (NA-01) | theo dự án | Cổng tài khoản ngoài của NA-01 |
+| Thầu phụ (tài khoản ngoài) | `thauphu.na01.gialap` (NA-01) | theo dự án | Cổng tài khoản ngoài của NA-01 |
