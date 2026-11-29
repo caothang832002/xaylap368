@@ -1475,3 +1475,29 @@ span.ui-o-goi-y {
   border-radius: 3px;
   vertical-align: middle;
 }
+
+/* M15-4 (docs/51 mục M15.6): lịch 12 tháng của kỳ quản trị và danh sách gọn (chứng từ vướng lỗi, chứng từ gây chênh). */
+.ui-luoi-thang {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--kc-3);
+}
+.ui-o-thang {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--kc-2);
+  padding: var(--kc-3);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+}
+.ui-o-thang-khoa {
+  background: var(--cho-nen);
+  border-color: var(--vien-dam);
+}
+.ui-danh-sach-gon {
+  margin: var(--kc-1) 0;
+  padding-left: var(--kc-5);
+  font-size: var(--co-chu-nho);
+}

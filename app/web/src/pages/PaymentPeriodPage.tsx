@@ -4,6 +4,7 @@
 // PL-03, PL-04: danh mục hồ sơ và cột biểu mẫu là cấu hình CHUA-DOI-CHIEU — màn hình ghi rõ, không khẳng định đúng mẫu nhà nước.
 import { Download, FileSpreadsheet, Printer, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { AccountingStatusBadge } from '../accounting/AccountingStatus';
 import { api, downloadFile } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, Badge, Status, useLoad, usePermission, Warnings } from '../components/common';
@@ -52,7 +53,13 @@ function Detail({ p, tab, reload }: { p: PeriodDetail; tab: string; reload: () =
         <Breadcrumb items={[{ label: 'Thanh toán', href: href(`du-an/${p.projectId}/thanh-toan/${p.contractId}`) }, { label: `Hợp đồng ${number}`, href: href(`hop-dong/${p.contractId}/thanh-toan`) }, { label: `Kỳ ${p.periodNo}` }]} />
         <PageHeader
           title={`Kỳ thanh toán ${p.periodNo} — hợp đồng ${number}`}
-          status={<StatusBadge tone={STATUS_TONE[p.status]}>{label(p.status)}</StatusBadge>}
+          status={
+            <>
+              <StatusBadge tone={STATUS_TONE[p.status]}>{label(p.status)}</StatusBadge>
+              {/* M15-4: kỳ thầu phụ đã chốt xuất sang kế toán; kỳ nhận thầu không có bản ghi nên không hiện nhãn. */}
+              <AccountingStatusBadge source="KY_THANH_TOAN" id={p.id} />
+            </>
+          }
           actions={
             <ActionButton variant="phu" action={() => downloadFile(`/thanh-toan/ky/${p.id}/xuat-excel`, `thanh-toan-${number}-ky-${p.periodNo}.xlsx`)}>
               <FileSpreadsheet size={18} aria-hidden="true" /> Xuất Excel

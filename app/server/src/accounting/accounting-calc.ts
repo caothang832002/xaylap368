@@ -129,6 +129,21 @@ export function resolveMappings(content: Pick<VoucherContent, 'loai' | 'canAnhXa
   return { mapped: { ma, taiKhoan: accounts[content.loai] ?? null }, errors };
 }
 
+/** M15-4 (docs/51 mục M15.6, thẻ Lỗi): mã còn thiếu ứng với một câu lỗi của chứng từ (để bấm "sửa ánh xạ" ngay); không thấy thì null. */
+export function missingRefOf(content: Pick<VoucherContent, 'loai' | 'canAnhXa'> | null | undefined, error: string): MappingRef | null {
+  if (!content || !Array.isArray(content.canAnhXa) || !(SOURCE_TYPES as readonly string[]).includes(content.loai)) return null;
+  return requiredRefs(content).find((ref) => MISSING_TEXT[ref.loai]?.(ref.ten) === error) ?? null;
+}
+
+/**
+ * M15-4 (docs/51 mục M15.6): trạng thái kế toán hiện ở trang chứng từ gốc — bản ghi đang hiệu lực (chờ xuất, lỗi, đã xuất, đã hạch toán),
+ * không có thì bản ghi có số lần thay đổi lớn nhất (cần hủy, đã hủy). Chưa có bản ghi nào thì null (chứng từ chưa đủ điều kiện xuất).
+ */
+export function currentOutboxRecord<T extends { status: string; revision: number }>(records: readonly T[]): T | null {
+  const sorted = [...records].sort((a, b) => b.revision - a.revision);
+  return sorted.find((r) => (ACTIVE_STATUSES as readonly string[]).includes(r.status)) ?? sorted[0] ?? null;
+}
+
 /** So nội dung hai lần chụp (không tính thứ tự khóa của đối tượng). */
 export function sameContent(a: unknown, b: unknown): boolean {
   return stableJson(a) === stableJson(b);

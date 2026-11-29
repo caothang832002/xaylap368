@@ -331,7 +331,7 @@ export async function expectedVoucher(db: Db, kind: AccountingDocKind, id: strin
 }
 
 /** Nguồn có thể có bản ghi của một chứng từ gốc (thu chi: THU hoặc CHI; hóa đơn: chỉ bán ra). */
-const SOURCES_OF: Record<AccountingDocKind, SourceType[]> = { HOA_DON: ['HOA_DON_RA'], THU_CHI: ['THU', 'CHI'], HOA_DON_NCC: ['HOA_DON_VAO'], KY_THANH_TOAN: ['KY_THAU_PHU'], CHI_NCC: ['CHI_NCC'], PHIEU_KHO: ['NHAP_KHO', 'XUAT_KHO'], CHI_PHI_GHI_TAY: ['CHI_PHI_GHI_TAY'] };
+export const SOURCES_OF: Record<AccountingDocKind, SourceType[]> = { HOA_DON: ['HOA_DON_RA'], THU_CHI: ['THU', 'CHI'], HOA_DON_NCC: ['HOA_DON_VAO'], KY_THANH_TOAN: ['KY_THAU_PHU'], CHI_NCC: ['CHI_NCC'], PHIEU_KHO: ['NHAP_KHO', 'XUAT_KHO'], CHI_PHI_GHI_TAY: ['CHI_PHI_GHI_TAY'] };
 
 export async function loadMappingContext(db: Db) {
   const p = db as PrismaService;

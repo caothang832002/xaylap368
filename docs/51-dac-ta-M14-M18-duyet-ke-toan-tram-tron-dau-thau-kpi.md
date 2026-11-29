@@ -434,3 +434,14 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
 4. Tệp số dư theo bố cục riêng của phần mềm (trang "So du", cột "Mã đối tượng", "Mã công trình" tùy chọn, "Số dư"); có lỗi ở một dòng thì không ghi dòng nào. Dòng có mã công trình so với phần của dự án đó; dòng không có mã công trình nhận phần còn lại của đối tác. Đối tác có số dư mà tệp không có dòng cũng thành dòng chênh.
 5. Chứng từ gây chênh nêu theo chứng từ xuất của đối tác đến ngày số dư: chưa xuất (chờ xuất, lỗi), đã xuất chưa hạch toán, chênh mã còn mở.
 6. Chưa có: màn hình (M15-4, thẻ Kỳ quản trị và Đối chiếu).
+
+### 9.12 Việc M15-4 (29/11/2026) — kết nối kế toán: màn hình và nhãn trạng thái ở trang chứng từ gốc
+Mã: trang `app/web/src/pages/AccountingPage.tsx` (đường dẫn `#/ke-toan/<thẻ>`, mục menu "Kết nối kế toán" nhóm Hợp đồng và tiền), kiểu và hàm thuần `app/web/src/accounting/model.ts`, nhãn `app/web/src/accounting/AccountingStatus.tsx` (`AccountingStatusBadge`, `useAccountingStatuses`). Máy chủ thêm: `GET /ke-toan/anh-xa/ung-vien?loai=&q=` (ứng viên mã nội bộ, kèm mã kế toán đang có), `GET /ke-toan/trang-thai?nguon=&ids=` (nhãn ở trang gốc, qua lớp lọc phạm vi dự án, không có tiền), nhóm lỗi `GET /ke-toan/hop-thu-di/loi` kèm `anhXa` (mã nội bộ còn thiếu); hàm thuần `missingRefOf`, `currentOutboxRecord` ở `accounting-calc.ts`. Kiểm thử `tests/server/accounting-screens.test.ts`, `tests/web/accounting.test.tsx`.
+
+Nhãn trạng thái kế toán đặt ở: hóa đơn bán ra và sổ thu chi (dòng tiền), bút toán ghi tay (sổ chi phí), phiếu kho, kỳ thanh toán (chỉ kỳ thầu phụ có bản ghi), hóa đơn nhà cung cấp. Chi trả nhà cung cấp chưa có trang chi tiết nên chưa có nhãn.
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
+1. Nhãn ở trang chứng từ gốc ai xem được chứng từ của dự án thì xem được (chỉ trạng thái và mã hạch toán, không có nội dung, số tiền); lỗi ánh xạ hiện là "chưa xuất (thiếu ánh xạ)".
+2. Mục menu hiện với người có một trong các quyền KE_TOAN_KET_NOI, KE_TOAN_ANH_XA, KY_QUAN_TRI_KHOA, KY_QUAN_TRI_MO, DOI_CHIEU_KE_TOAN (ban giám đốc thấy để mở lại kỳ).
+3. "Xuất tệp" xuất mọi chứng từ chờ xuất và cần hủy (theo dự án đang lọc nếu có) rồi tải ngay tệp vừa xuất; dòng đã xuất có nút "Xuất lại". Thêm ánh xạ từ thẻ Lỗi mặc định hiệu lực từ 01/01/2000 (sửa được) rồi tự "kiểm lại".
+4. Chưa có: nhập ánh xạ từ Excel, màn hình tài khoản mặc định theo loại chứng từ (việc M15-4b).
