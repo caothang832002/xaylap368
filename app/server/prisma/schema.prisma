@@ -4794,7 +4794,6 @@ model DeliveryTicketBatch {
   @@index([batchId])
 }
 
-<<<<<<< HEAD
 // ---------------------------------------------------------------- M16-3 (docs/51 mục M16.3, M16.4): địa điểm, tuyến, chuyến xe
 
 enum HaulLocationKind {
@@ -4891,7 +4890,8 @@ model HaulTrip {
 
   @@index([vehicleMachineId, tripDate])
   @@index([projectId, tripDate])
-=======
+}
+
 // ---------------------------------------------------------------- M26-1 (docs/58 mục A.3, C.1): tùy chỉnh theo người
 // Không có projectId: đây là tùy chỉnh của người dùng, không thuộc phạm vi một dự án, nên không vào lớp lọc phạm vi.
 // Mã `trang-dau` lưu { trang }. Mã `du-an-gan-day` lưu { duAnIds }.
@@ -4910,5 +4910,4 @@ model UserTablePreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, code])
->>>>>>> grok-M26-1
 }
