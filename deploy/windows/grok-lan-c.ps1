@@ -24,14 +24,32 @@ try {
   git fetch -q --prune origin 2>&1 | Out-Null
   git checkout -q -f main 2>&1 | Out-Null; git reset -q --hard origin/main; git clean -q -fd
 
-  # Đang có nhánh grok/* chờ Claude kiểm thì chưa làm việc mới (việc sau có thể dựa vào việc trước).
-  $dangCho = git ls-remote --heads origin 'grok/*'
-  if ($dangCho) { Ghi "Con nhanh cho kiem: $($dangCho -replace '.*refs/heads/','')"; return }
+  $hangDoi = Get-Content 'docs\01-hang-doi-viec.md' -Encoding UTF8
+  # Số lần Claude đã ghi "Grok lần N không đạt" trong dòng của một việc.
+  function SoLanKhongDat([string]$dongViec) { ([regex]::Matches($dongViec, 'Grok lần \d+ không đạt')).Count }
+
+  # Dọn nhánh Grok mà Claude đã xử lý xong (anh Cao Thắng đồng ý 29/11): việc đã XONG, hoặc lần làm đó đã bị ghi không đạt.
+  # Máy chủ của Claude không xóa được nhánh trên GitHub nên máy này xóa thay. Nhánh chưa kiểm thì giữ nguyên.
+  # Lần làm thứ k của một việc nằm trên nhánh grok/<mã> (k = 1) hoặc grok/<mã>-l<k>.
+  $dangCho = @()
+  foreach ($r in @(git ls-remote --heads origin 'grok/*')) {
+    $tenNhanh = $r -replace '.*refs/heads/',''
+    if ($tenNhanh -notmatch '^grok/([A-Z0-9]+-[0-9a-z]+?)(?:-l(\d+))?$') { $dangCho += $tenNhanh; continue }
+    $maNhanh = $Matches[1]; $lan = if ($Matches[2]) { [int]$Matches[2] } else { 1 }
+    $dongNhanh = $hangDoi | Where-Object { $_ -match "^\| *$([regex]::Escape($maNhanh)) *\|" } | Select-Object -First 1
+    $daXuLy = $dongNhanh -and (($dongNhanh -match '\| *XONG *\|') -or ($lan -le (SoLanKhongDat $dongNhanh)))
+    if ($daXuLy) {
+      git push -q origin --delete $tenNhanh 2>&1 | Add-Content $chiTiet
+      if ($LASTEXITCODE -eq 0) { Ghi "Da xoa nhanh da xu ly: $tenNhanh" } else { Ghi "Khong xoa duoc nhanh $tenNhanh"; $dangCho += $tenNhanh }
+    } else { $dangCho += $tenNhanh }
+  }
+  # Còn nhánh chờ Claude kiểm thì chưa làm việc mới (việc sau có thể dựa vào việc trước).
+  if ($dangCho.Count) { Ghi "Con nhanh cho kiem: $($dangCho -join ', ')"; return }
 
   # Việc đầu tiên trong hàng đợi có nhãn (Làn C) và trạng thái CHO, chưa quá 2 lần không đạt.
   $dem = @{}; if (Test-Path $boQua) { Get-Content $boQua | ForEach-Object { $p = $_ -split '\s+'; if ($p.Count -ge 2) { $dem[$p[0]] = [int]$p[1] } } }
   $viec = $null
-  foreach ($d in (Get-Content 'docs\01-hang-doi-viec.md' -Encoding UTF8)) {
+  foreach ($d in $hangDoi) {
     if ($d -match '^\| *([A-Z0-9]+-[0-9a-z]+) *\|(.*)\(Làn C\)(.*)\| *CHO *\|') {
       $ma = $Matches[1]; if (-not $dem.ContainsKey($ma) -or $dem[$ma] -lt 2) { $viec = $ma; $dong = $d; break }
     }
@@ -39,7 +57,10 @@ try {
   if (-not $viec) { Ghi 'Lan C het viec.'; return }
   Ghi "Bat dau viec $viec"
 
-  git checkout -q -b "grok/$viec"
+  # Lần làm lại dùng tên nhánh có số lần (grok/<mã>-l2, -l3) để biết nhánh nào đã được Claude xét.
+  $soLoi = SoLanKhongDat $dong
+  $nhanh = if ($soLoi -gt 0) { "grok/$viec-l$($soLoi + 1)" } else { "grok/$viec" }
+  git checkout -q -b $nhanh
   & $npm ci *>> $chiTiet
 
   # Cơ sở dữ liệu kiểm thử riêng, không đụng cơ sở dữ liệu của bản chạy thử.
@@ -74,8 +95,8 @@ Xong thì ghi tóm tắt ngắn bằng tiếng Việt vào tệp GROK-BAO-CAO.md
     Ghi "Viec ${viec}: Grok khong tao thay doi nao (lan $($dem[$viec]))."; return
   }
   git -c user.name='Grok (lan C)' -c user.email='grok-lan-c@xaylap368.invalid' commit -q -m "Làn C (Grok): việc $viec — chờ Claude kiểm" 2>&1 | Out-Null
-  git push -q origin "grok/$viec" 2>&1 | Add-Content $chiTiet
-  if ($LASTEXITCODE -eq 0) { Ghi "Da day nhanh grok/$viec, cho Claude kiem." } else { Ghi "Day nhanh grok/$viec loi (xem grok-chi-tiet.txt)." }
+  git push -q origin $nhanh 2>&1 | Add-Content $chiTiet
+  if ($LASTEXITCODE -eq 0) { Ghi "Da day nhanh $nhanh, cho Claude kiem." } else { Ghi "Day nhanh $nhanh loi (xem grok-chi-tiet.txt)." }
 } finally {
   Set-Location $Cfg
   git -C $W checkout -q -f main 2>&1 | Out-Null
