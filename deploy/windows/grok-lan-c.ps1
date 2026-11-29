@@ -5,15 +5,16 @@ $ErrorActionPreference = 'Continue'
 $Cfg = 'D:\xaylap368-demo-cau-hinh'; $W = 'D:\xaylap368-grok'; $Repo = 'D:\xaylap368-repo'
 $log = "$Cfg\log\grok.txt"; $chiTiet = "$Cfg\log\grok-chi-tiet.txt"; $boQua = "$Cfg\grok-dem-loi.txt"
 $npm = 'C:\Program Files\nodejs\npm.cmd'; $psql = 'C:\Program Files\PostgreSQL\16\bin\psql.exe'
-$grok = Join-Path $env:USERPROFILE '.grok\bin\grok.exe'
+$grok = @((Join-Path $env:USERPROFILE '.grok\bin\grok.exe'), (Join-Path $env:LOCALAPPDATA 'Programs\grok\grok.exe'), (Join-Path $env:LOCALAPPDATA 'grok\bin\grok.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+if (-not $grok) { $g = Get-Command grok -ErrorAction SilentlyContinue; if ($g) { $grok = $g.Source } }
 function Ghi($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $log -Encoding UTF8 }
 
 $lock = "$Cfg\grok.lock"
 if ((Test-Path $lock) -and (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalMinutes -lt 75)) { exit }
 Set-Content $lock (Get-Date)
 try {
-  if (-not (Test-Path $grok)) { Ghi 'Chua cai Grok Build.'; return }
+  if (-not $grok) { Ghi 'Chua cai Grok Build.'; return }
   if (-not (Test-Path "$W\.git")) {
     $url = git -C $Repo remote get-url origin
     git clone -q $url $W 2>&1 | Out-Null
