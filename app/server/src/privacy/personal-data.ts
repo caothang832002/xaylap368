@@ -47,8 +47,8 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ghiChu: 'Mật khẩu chỉ lưu dạng băm và luôn bị hủy khi xóa. Họ tên, tên đăng nhập được ẩn danh nếu người này chưa lập, duyệt, ký chứng từ nào; nếu đã có thì giữ để chứng từ còn truy được người thực hiện.',
   },
   {
-    ma: 'PHAN_QUYEN', chuThe: 'NGUOI_DUNG', ten: 'Vai trò, quyền được cấp, thông báo nhắc hạn', truong: ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId'],
-    mucDich: 'Phân quyền theo dự án; gửi nhắc hạn trong ứng dụng.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA', ghiChu: 'Xóa hẳn khi xử lý yêu cầu xóa; việc gỡ quyền vẫn có dòng trong nhật ký truy cập.',
+    ma: 'PHAN_QUYEN', chuThe: 'NGUOI_DUNG', ten: 'Vai trò, quyền được cấp, thông báo nhắc hạn', truong: ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId'],
+    mucDich: 'Phân quyền theo dự án; gửi nhắc hạn trong ứng dụng; lưu trang đầu và dự án gần đây của từng người.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA', ghiChu: 'Xóa hẳn khi xử lý yêu cầu xóa; việc gỡ quyền vẫn có dòng trong nhật ký truy cập.',
   },
   {
     ma: 'NHAT_KY_TRUY_CAP', chuThe: 'NGUOI_DUNG', ten: 'Nhật ký truy cập', truong: ['AccessLog.userId', 'AccessLog.username'],
@@ -274,7 +274,7 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
-export const USER_REFERENCES_DELETED: readonly string[] = ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId'];
+export const USER_REFERENCES_DELETED: readonly string[] = ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId'];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */
 export const USER_REFERENCES_APPEND_ONLY: readonly string[] = ['AccessLog.userId', 'PersonalDataRequest.handledById'];

@@ -68,6 +68,8 @@ model User {
   roles   RoleAssignment[]
   grants  PermissionGrant[] @relation("grantee")
   partner Partner?          @relation("ExternalUserPartner", fields: [partnerId], references: [id])
+  /// M26-1 (docs/58 mục A.3, C.1): tùy chỉnh theo người — trang đầu, dự án gần đây. M12-10 dùng cùng bảng cho thứ tự cột.
+  tablePreferences UserTablePreference[]
 }
 
 /// M8-2 (docs/46 mục M8): loại dòng nhật ký truy cập.
@@ -4792,6 +4794,7 @@ model DeliveryTicketBatch {
   @@index([batchId])
 }
 
+<<<<<<< HEAD
 // ---------------------------------------------------------------- M16-3 (docs/51 mục M16.3, M16.4): địa điểm, tuyến, chuyến xe
 
 enum HaulLocationKind {
@@ -4888,4 +4891,24 @@ model HaulTrip {
 
   @@index([vehicleMachineId, tripDate])
   @@index([projectId, tripDate])
+=======
+// ---------------------------------------------------------------- M26-1 (docs/58 mục A.3, C.1): tùy chỉnh theo người
+// Không có projectId: đây là tùy chỉnh của người dùng, không thuộc phạm vi một dự án, nên không vào lớp lọc phạm vi.
+// Mã `trang-dau` lưu { trang }. Mã `du-an-gan-day` lưu { duAnIds }.
+// M12-10 sẽ lưu thứ tự cột của một bảng ở cùng bảng này, mã bảng (ví dụ `tien-do`), giá trị { cot: string[] }.
+// Trang đầu không lưu dưới dạng danh sách cột giả.
+
+/// Một tùy chỉnh của một người cho một mã (trang đầu, dự án gần đây, sau này là cột của một bảng). Mất bản ghi thì về mặc định.
+model UserTablePreference {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  /// Mã tùy chỉnh: `trang-dau`, `du-an-gan-day`, hoặc mã bảng (M12-10).
+  code      String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, code])
+>>>>>>> grok-M26-1
 }

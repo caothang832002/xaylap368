@@ -79,6 +79,7 @@ import { AccountingPeriodController } from './accounting/accounting-period.contr
 import { MachineBoardController } from './machines/machine-board.controller.js';
 import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
+import { TodayController } from './today/today.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminders/notifier.js';
@@ -180,6 +181,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AccountingPeriodController, // M15-3: kỳ quản trị (khóa, mở lại), đối chiếu công nợ với tệp số dư từ kế toán
     MachineBoardController, // M13-7: số liệu màn hình máy thi công (KPI, dự án đang ở, bảo dưỡng kế tiếp, giờ máy theo ngày)
     DispatchController, // M13-8: điều động máy, tổ đội, công nhân; nơi đang ở; sắp về – sắp đi
+    TodayController, // M26-1: trang Hôm nay — nguồn việc, nhắc hạn, nút làm nhanh, dự án gần đây, trang đầu
   ],
   providers: [
     InitialAdminBootstrap,

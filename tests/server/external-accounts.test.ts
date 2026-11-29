@@ -41,6 +41,8 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
   it('danh sách đường dẫn đang mở cho tài khoản ngoài đúng như đã duyệt (thêm, bớt phải sửa bài này)', () => {
     expect(openedRoutes()).toEqual({
       'GET toi': '...MOI_TAI_KHOAN_NGOAI',
+      // M26-1: tài khoản ngoài đọc trang đầu để được đưa về trang dự án rút gọn. Đổi trang và trang Hôm nay vẫn đóng.
+      'GET trang-dau': '...MOI_TAI_KHOAN_NGOAI',
       'POST toi/doi-mat-khau': '...MOI_TAI_KHOAN_NGOAI',
       'GET du-an': '...MOI_TAI_KHOAN_NGOAI',
       // M8-6: tư vấn giám sát vào được khi dự án bật cờ `tuVanGiamSatXemHopDong` (mặc định tắt).
