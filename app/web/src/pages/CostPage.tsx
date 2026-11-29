@@ -11,6 +11,7 @@
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { FileSpreadsheet, Plus, RefreshCw, Undo2 } from 'lucide-react';
 import { useState } from 'react';
+import { AccountingStatusLabel, useAccountingStatuses } from '../accounting/AccountingStatus';
 import { api, downloadFile } from '../api';
 import { ActionButton, errorText, Status, useLoad, usePermission } from '../components/common';
 import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, Dialog, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
@@ -35,6 +36,8 @@ function LevelBadge({ f }: { f: Figures }) {
 
 /** Danh sách bút toán của một ô hoặc theo bộ lọc; nút đảo cho bút toán ghi tay chưa đảo. */
 function LedgerTable({ projectId, ledger, canWrite, onReverse }: { projectId: string; ledger: Ledger; canWrite: boolean; onReverse?: (row: LedgerRow) => void }) {
+  // M15-4: nhãn trạng thái kế toán của bút toán ghi tay (nguồn khác xuất theo chứng từ gốc của phân hệ đó).
+  const manualAccounting = useAccountingStatuses('CHI_PHI_GHI_TAY', ledger.dong.filter((r) => r.nguon === 'NHAP_TAY').map((r) => r.id));
   const columns: Column<LedgerRow>[] = [
     { key: 'ngay', header: 'Ngày', render: (r) => formatDate(r.ngay) },
     { key: 'nguon', header: 'Nguồn', render: (r) => SOURCE_LABELS[r.nguon] ?? r.nguon },
@@ -46,6 +49,7 @@ function LedgerTable({ projectId, ledger, canWrite, onReverse }: { projectId: st
       return link ? <a href={href(link)}>{r.chungTu || 'Chứng từ gốc'}</a> : (r.chungTu ?? '');
     } },
     { key: 'soTien', header: 'Số tiền', numeric: true, render: (r) => money(r.soTien) },
+    { key: 'keToan', header: 'Kế toán', render: (r) => (r.nguon === 'NHAP_TAY' ? <AccountingStatusLabel status={manualAccounting[r.id]} /> : null) },
     ...(canWrite && onReverse
       ? [{ key: 'dao', header: '', render: (r: LedgerRow) => (r.nguon === 'NHAP_TAY' && !r.daoButToanId && !r.biDaoBoiId ? <Button small variant="phu" onClick={() => onReverse(r)}><Undo2 size={14} aria-hidden="true" /> Đảo</Button> : r.biDaoBoiId ? <StatusBadge tone="nhap">Đã đảo</StatusBadge> : null) }]
       : []),

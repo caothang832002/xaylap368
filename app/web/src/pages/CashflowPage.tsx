@@ -6,6 +6,7 @@
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { CalendarClock, ClipboardCheck, HandCoins, Landmark, ReceiptText, Scale, TriangleAlert, Wallet } from 'lucide-react';
 import { useState } from 'react';
+import { AccountingStatusLabel, useAccountingStatuses } from '../accounting/AccountingStatus';
 import { api, downloadFile } from '../api';
 import { ActionButton, Status, useLoad, usePermission, type Loaded } from '../components/common';
 import { Breadcrumb, Card, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
@@ -234,6 +235,8 @@ export function InvoicesTab({ contract, projectId }: TabProps) {
     invoices.reload();
   };
   const numberOf = (id: string | null) => invoices.data?.find((i) => i.id === id)?.number ?? '—';
+  // M15-4: nhãn trạng thái kế toán của hóa đơn bán ra (hóa đơn mua vào theo hợp đồng không xuất qua hộp thư đi nên không có nhãn).
+  const invoiceAccounting = useAccountingStatuses('HOA_DON', (invoices.data ?? []).map((i) => i.id));
 
   const obligationColumns: Column<Obligation>[] = [
     { key: 'bien-ban', header: 'Biên bản nghiệm thu', wide: true, render: (o) => (o.bienBan ? <a href={href(`nghiem-thu/${o.bienBan.id}`)}>{`${o.bienBan.so}${o.bienBan.phienBan > 1 ? ` (phiên bản ${o.bienBan.phienBan})` : ''}`}</a> : '—') },
@@ -276,6 +279,7 @@ export function InvoicesTab({ contract, projectId }: TabProps) {
     { key: 'hieu-luc', header: 'Còn hiệu lực (đồng)', numeric: true, render: (i) => (i.giaTriHieuLuc ? formatMoney(i.giaTriHieuLuc.tong) : '—') },
     { key: 'con-lai', header: sale ? 'Còn phải thu (đồng)' : 'Còn phải trả (đồng)', numeric: true, render: (i) => (i.conLai === undefined ? '—' : formatMoney(i.conLai)) },
     { key: 'trang-thai', header: 'Trạng thái', render: (i) => <StatusBadge tone={RECORD_STATE_TONE[i.trangThai]}>{RECORD_STATE_LABELS[i.trangThai]}</StatusBadge> },
+    ...(sale ? [{ key: 'ke-toan', header: 'Kế toán', render: (i: Invoice) => <AccountingStatusLabel status={invoiceAccounting[i.id]} /> }] : []),
     {
       key: 'thao-tac',
       header: '',
@@ -406,6 +410,8 @@ export function CashTab({ contract, projectId }: TabProps) {
     ...(invoices.data ?? []).filter((i) => i.kind !== 'DIEU_CHINH' && i.trangThai === 'HIEU_LUC').map((i) => ({ value: `hd:${i.id}`, text: `Hóa đơn ${i.series} – ${i.number} (còn ${formatMoney(i.conLai ?? '0')} đ)` })),
     ...(summary.data?.kyThanhToan ?? []).filter((p) => p.giaTri !== null).map((p) => ({ value: `ky:${p.id}`, text: `Kỳ thanh toán ${p.periodNo} (còn ${formatMoney(p.conLai)} đ)` })),
   ];
+  // M15-4: nhãn trạng thái kế toán của từng lần thu, chi.
+  const cashAccounting = useAccountingStatuses('THU_CHI', (entries.data ?? []).map((e) => e.id));
   const targetName = (a: CashEntry['allocations'][number]) =>
     a.invoiceId ? `hóa đơn số ${invoices.data?.find((i) => i.id === a.invoiceId)?.number ?? '?'}` : `kỳ ${summary.data?.kyThanhToan.find((p) => p.id === a.paymentPeriodId)?.periodNo ?? '?'}`;
   const columns: Column<CashEntry>[] = [
@@ -415,6 +421,7 @@ export function CashTab({ contract, projectId }: TabProps) {
     { key: 'phan-bo', header: 'Phân bổ vào', wide: true, render: (e) => (e.allocations.length ? e.allocations.map((a) => `${formatMoney(a.amount)} đ vào ${targetName(a)}`).join('; ') : '—') },
     { key: 'chua', header: 'Chưa phân bổ (đồng)', numeric: true, render: (e) => formatMoney(e.chuaPhanBo) },
     { key: 'trang-thai', header: 'Trạng thái', render: (e) => <StatusBadge tone={RECORD_STATE_TONE[e.trangThai]}>{RECORD_STATE_LABELS[e.trangThai]}</StatusBadge> },
+    { key: 'ke-toan', header: 'Kế toán', render: (e) => <AccountingStatusLabel status={cashAccounting[e.id]} /> },
     {
       key: 'thao-tac',
       header: '',

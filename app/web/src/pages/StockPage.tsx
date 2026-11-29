@@ -5,6 +5,7 @@
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Boxes, ClipboardList, HandCoins, PackageCheck, ReceiptText, Scale, TriangleAlert, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
+import { AccountingStatusBadge } from '../accounting/AccountingStatus';
 import { api, downloadFile } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, canDo, Status, useLoad, usePermission, type Me } from '../components/common';
@@ -485,7 +486,13 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
       <Breadcrumb items={[{ label: 'Vật tư, kho', href: href(back) }, { label: v.soPhieu }]} />
       <PageHeader
         title={`${VOUCHER_KIND_LABELS[v.loai] ?? v.loai} ${v.soPhieu}`}
-        status={<StatusBadge tone={VOUCHER_STATUS_TONE[v.trangThai] ?? 'nhap'}>{VOUCHER_STATUS_LABELS[v.trangThai] ?? v.trangThai}</StatusBadge>}
+        status={
+          <>
+            <StatusBadge tone={VOUCHER_STATUS_TONE[v.trangThai] ?? 'nhap'}>{VOUCHER_STATUS_LABELS[v.trangThai] ?? v.trangThai}</StatusBadge>
+            {/* M15-4: phiếu kho công trình đã ghi sổ xuất sang kế toán. */}
+            <AccountingStatusBadge source="PHIEU_KHO" id={v.id} />
+          </>
+        }
         actions={
           <>
             {canPost && (
@@ -1101,7 +1108,7 @@ function SupplierInvoiceDetail({ id, projectId, onChange }: { id: string; projec
             tone={i.trangThai === 'GIU_LAI' ? 'loi' : undefined}
             actions={
               <>
-                {flow(i.trangThai)} <a href={href(`du-an/${projectId}/kho/hoa-don`)}>Đóng</a>
+                {flow(i.trangThai)} <AccountingStatusBadge source="HOA_DON_NCC" id={i.id} /> <a href={href(`du-an/${projectId}/kho/hoa-don`)}>Đóng</a>
               </>
             }
           >

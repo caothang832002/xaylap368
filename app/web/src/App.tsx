@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
 import { AdminPage } from './pages/AdminPage';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
+import { AccountingPage } from './pages/AccountingPage';
 import { AcceptanceDetailPage } from './pages/AcceptanceDetailPage';
 import { AcceptanceCreatePage, AcceptanceEditPage } from './pages/AcceptanceEditPage';
 import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
@@ -174,6 +175,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'cho-toi-duyet' && page && <ApprovalInboxPage />}
       {route.page === 'uy-quyen' && page && <ApprovalDelegationsPage />}
       {route.page === 'han-muc' && page && <ApprovalPoliciesPage />}
+      {/* M15-4: kết nối kế toán — hộp thư đi, lỗi, ánh xạ, giao tiếp, kỳ quản trị, đối chiếu. */}
+      {route.page === 'ke-toan' && page && <AccountingPage tab={route.tab} />}
       {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
     </AppShell>

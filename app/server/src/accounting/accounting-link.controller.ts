@@ -11,8 +11,8 @@ import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ACCOUNT_SETTING_KEY, accountDefaultsOf, MAPPING_KINDS, MAPPING_NAMES, SOURCE_NAMES, SOURCE_TYPES, type MappingKind, type SourceType } from './accounting-calc.js';
-import { recheckOutbox } from './accounting-outbox.js';
+import { ACCOUNT_SETTING_KEY, accountDefaultsOf, currentOutboxRecord, MAPPING_KINDS, MAPPING_NAMES, missingRefOf, SOURCE_NAMES, SOURCE_TYPES, type MappingKind, type MappingRef, type SourceType, type VoucherContent } from './accounting-calc.js';
+import { recheckOutbox, SOURCES_OF, type AccountingDocKind } from './accounting-outbox.js';
 
 export const ACCOUNTING_NOTE = 'Phần mềm không hạch toán: chỉ xuất chứng từ kèm mã đã ánh xạ để phần mềm kế toán của 368 (sổ chính thức) nhập.';
 
@@ -127,6 +127,52 @@ export class AccountingLinkController {
     };
   }
 
+  /**
+   * M15-4 (docs/51 mục M15.6, thẻ Ánh xạ): ứng viên mã nội bộ để thêm ánh xạ — tìm theo mã hoặc tên (tối đa 30), kèm mã kế toán đang có
+   * (nếu có). Đối tác, dự án, vật tư, kho theo mã bản ghi; khoản mục theo mã khoản mục; loại chứng từ theo danh mục cố định.
+   */
+  @Get('ke-toan/anh-xa/ung-vien')
+  async candidates(@CurrentUser() me: UserContext, @Query('loai') loai?: string, @Query('q') q?: string) {
+    this.requireMappingView(me);
+    if (!loai || !(MAPPING_KINDS as readonly string[]).includes(loai)) throw new BadRequestException('Loại ánh xạ không hợp lệ.');
+    const kind = loai as MappingKind;
+    const term = (q ?? '').trim().slice(0, 100);
+    const match = term ? { OR: [{ code: { contains: term, mode: 'insensitive' as const } }, { name: { contains: term, mode: 'insensitive' as const } }] } : {};
+    const take = 30;
+    const select = { id: true, code: true, name: true } as const;
+    const list: { maNoiBo: string; ten: string }[] =
+      kind === 'DOI_TUONG' ? (await this.prisma.partner.findMany({ where: match, select, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.id, ten: `${x.code} – ${x.name}` }))
+      : kind === 'CONG_TRINH' ? (await this.prisma.project.findMany({ where: match, select, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.id, ten: `${x.code} – ${x.name}` }))
+      : kind === 'VAT_TU' ? (await this.prisma.material.findMany({ where: match, select, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.id, ten: `${x.code} – ${x.name}` }))
+      : kind === 'KHO' ? (await this.prisma.warehouse.findMany({ where: match, select, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.id, ten: `${x.code} – ${x.name}` }))
+      : kind === 'KHOAN_MUC' ? (await this.prisma.costCode.findMany({ where: match, select: { code: true, name: true }, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.code, ten: `${x.code} – ${x.name}` }))
+      : SOURCE_TYPES.filter((t) => !term || t.toLowerCase().includes(term.toLowerCase()) || SOURCE_NAMES[t].toLowerCase().includes(term.toLowerCase())).map((t) => ({ maNoiBo: t, ten: SOURCE_NAMES[t] }));
+    const mapped = await this.prisma.accountingMapping.findMany({ where: { kind, internalId: { in: list.map((x) => x.maNoiBo) } }, orderBy: { effectiveFrom: 'asc' } });
+    const codeOf = new Map<string, string>();
+    for (const m of mapped) codeOf.set(m.internalId, m.externalCode);
+    return list.map((x) => ({ ...x, maKeToan: codeOf.get(x.maNoiBo) ?? null }));
+  }
+
+  /**
+   * M15-4 (docs/51 mục M15.6): nhãn trạng thái kế toán ở trang chứng từ gốc (chưa xuất, đã xuất, đã hạch toán + mã). Ai xem được chứng từ
+   * của dự án thì xem được nhãn (không có số tiền, không có nội dung chứng từ); qua lớp lọc phạm vi dự án. Tối đa 500 chứng từ một lần.
+   */
+  @Get('ke-toan/trang-thai')
+  async sourceStatuses(@CurrentUser() me: UserContext, @Query('nguon') nguon?: string, @Query('ids') ids?: string) {
+    if (!nguon || !Object.hasOwn(SOURCES_OF, nguon)) throw new BadRequestException('Nguồn chứng từ không hợp lệ.');
+    const list = [...new Set((ids ?? '').split(',').map((x) => x.trim()).filter(Boolean))];
+    if (list.length > 500) throw new BadRequestException('Tối đa 500 chứng từ một lần.');
+    const valid = list.filter((x) => zUuid.safeParse(x).success);
+    if (!valid.length) return {};
+    const rows = await this.prisma.forUser(me).accountingOutbox.findMany({ where: { sourceType: { in: SOURCES_OF[nguon as AccountingDocKind] }, sourceId: { in: valid } }, select: { sourceId: true, sourceType: true, status: true, revision: true, accountingRef: true, errors: true } });
+    const out: Record<string, { loai: string; trangThai: string; maHachToan: string | null; lanThayDoi: number; soLoi: number }> = {};
+    for (const id of valid) {
+      const r = currentOutboxRecord(rows.filter((x) => x.sourceId === id));
+      if (r) out[id] = { loai: r.sourceType, trangThai: r.status, maHachToan: r.accountingRef, lanThayDoi: r.revision, soLoi: Array.isArray(r.errors) ? r.errors.length : 0 };
+    }
+    return out;
+  }
+
   /** Thêm ánh xạ (đổi mã từ một ngày = thêm dòng mới với ngày hiệu lực mới; chứng từ đã xuất giữ mã đã gửi). */
   @Post('ke-toan/anh-xa')
   async createMapping(@CurrentUser() me: UserContext, @Body() body: unknown) {
@@ -207,10 +253,12 @@ export class AccountingLinkController {
   async errors(@CurrentUser() me: UserContext) {
     this.requireOutbox(me);
     const rows = await this.prisma.forUser(me).accountingOutbox.findMany({ where: { status: 'LOI' }, orderBy: { voucherDate: 'asc' } });
-    const groups = new Map<string, { loi: string; chungTu: { id: string; loai: string; tenLoai: string; so: string; ngay: string }[] }>();
+    // M15-4: mỗi nhóm kèm mã nội bộ còn thiếu (`anhXa`) để màn hình mở ngay hộp thêm ánh xạ.
+    const groups = new Map<string, { loi: string; anhXa: MappingRef | null; chungTu: { id: string; loai: string; tenLoai: string; so: string; ngay: string }[] }>();
     for (const r of rows) {
       for (const e of (Array.isArray(r.errors) ? r.errors : []) as string[]) {
-        const g = groups.get(e) ?? { loi: e, chungTu: [] };
+        const g = groups.get(e) ?? { loi: e, anhXa: null, chungTu: [] };
+        g.anhXa ??= missingRefOf(r.content as unknown as VoucherContent, e);
         g.chungTu.push({ id: r.id, loai: r.sourceType, tenLoai: SOURCE_NAMES[r.sourceType as SourceType], so: r.voucherNo, ngay: r.voucherDate.toISOString().slice(0, 10) });
         groups.set(e, g);
       }

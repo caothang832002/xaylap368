@@ -1,7 +1,8 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, Bell, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Banknote, Bell, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
+import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
@@ -106,6 +107,9 @@ export const MENU: MenuGroup[] = [
       { id: 'chi-phi', label: 'Chi phí', icon: Coins, path: project('/chi-phi'), pages: ['chi-phi-du-an'], needsProject: true, anyPermission: ['CHI_PHI_XEM'] },
       { id: 'dong-tien', label: 'Dòng tiền', icon: TrendingUp, path: project('/dong-tien'), pages: ['dong-tien-du-an'], needsProject: true, anyPermission: ['DONG_TIEN_XEM'] },
       { id: 'bao-lanh', label: 'Sổ bảo lãnh', icon: ShieldCheck, path: () => 'bao-lanh', pages: ['bao-lanh'] },
+      // M15-4 (docs/51 mục M15.6): kết nối kế toán toàn công ty — hộp thư đi chứng từ, lỗi ánh xạ, ánh xạ, giao tiếp, kỳ quản trị, đối chiếu
+      // công nợ. Chỉ kế toán, kế toán trưởng, quản trị (và ban giám đốc để mở lại kỳ); trên điện thoại mở từ nút "Thêm".
+      { id: 'ke-toan', label: 'Kết nối kế toán', icon: BookOpenCheck, path: () => 'ke-toan', pages: ['ke-toan'], anyPermission: ACCOUNTING_MENU_PERMISSIONS },
     ],
   },
   {
