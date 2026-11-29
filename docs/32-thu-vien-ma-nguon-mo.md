@@ -36,5 +36,10 @@ Lập 27/11/2026 sau khi khảo sát. Mục đích: không tự viết lại th�
 
 Mật khẩu đầu ghi chỉ nằm trên máy phân tích tại trụ sở, không đưa vào kho mã hay phần mềm.
 
+## Liên lạc nội bộ (DS-13)
+| Nhu cầu | Ứng viên | Giấy phép ghi nhận 29/11 | Ghi chú |
+|---|---|---|---|
+| Gọi thoại, video, chia sẻ màn hình | LiveKit server và SDK (livekit/livekit, client-sdk-js, components-react) | Apache-2.0 — kiểm lại từng gói | Tự đặt máy chủ; có TURN sẵn; cần cổng UDP hoặc TURN/TLS 443; không chạy qua đường hầm Cloudflare hiện tại |
+
 ## Chỉ tham khảo chức năng, không lấy mã
 ERPNext (GPL-3.0), OpenProject và bản BIM (GPL-3.0), OpenConstructionERP (AGPL-3.0), xeokit (AGPL-3.0).
