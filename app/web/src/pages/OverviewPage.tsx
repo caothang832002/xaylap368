@@ -11,7 +11,7 @@ import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, File
 import type { ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
-import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, StatusBadge, type Column } from '../components/ui';
+import { ButtonLink, Card, DataTable, Kpi, KpiRow, Notice, PageHeader, StatusBadge, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { href } from '../router';
@@ -32,7 +32,7 @@ export function OverviewPage() {
   const state = useLoad(() => api.get<Overview>('/tong-quan'), []);
   return (
     <section>
-      <PageHeader title="Tổng quan" />
+      <PageHeader title="Tổng quan" actions={<ButtonLink variant="phu" href={href('anh-hien-truong')}>Ảnh hiện trường</ButtonLink>} />
       <Status state={state}>{(o) => <OverviewView o={o} />}</Status>
     </section>
   );

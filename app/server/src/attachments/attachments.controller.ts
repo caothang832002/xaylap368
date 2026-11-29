@@ -19,9 +19,11 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
+import { AccessLogService } from '../access/access-log.service.js';
 import { ExternalAllowed, externalAttachmentAllowed, BEN_GIAM_SAT, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
+import { cameraPhotoClass, canReadFieldPhoto, lookupCameraKinds } from '../overview/field-photos.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -164,7 +166,10 @@ interface UploadedBlob {
 
 @Controller()
 export class AttachmentsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessLog: AccessLogService,
+  ) {}
 
   /**
    * M8-4 (docs/46 mục M8): tài khoản ngoài chỉ chạm tới tệp của loại đối tượng mở cho vai trò của họ
@@ -239,16 +244,19 @@ export class AttachmentsController {
     }
     const scoped = this.prisma.forUser(me);
     await this.assertExternalMay(me, scoped, entityType, entityId, 'read');
-    return scoped.attachment.findMany({ where: { entityType, entityId }, orderBy: { createdAt: 'desc' } });
+    const rows = await scoped.attachment.findMany({ where: { entityType, entityId }, orderBy: { createdAt: 'desc' } });
+    return this.withoutHiddenCamera(me, rows);
   }
 
   @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
   @Get('tep/:id')
   async download(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
-    const { attachment, content } = await this.load(me, id);
+    const { attachment, content, cameraClass } = await this.load(me, id);
     if (sha256(content) !== attachment.sha256) {
       throw new BadRequestException('Tệp đã bị thay đổi so với lúc tải lên (mã băm không khớp).');
     }
+    // TQ-4 / M24 (PL-17): mở ảnh camera có người thì ghi nhật ký trước khi trả byte.
+    await this.logCameraView(me, attachment, cameraClass, `/api/tep/${attachment.id}`);
     return new StreamableFile(content, {
       type: attachment.mimeType,
       disposition: `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`,
@@ -259,7 +267,8 @@ export class AttachmentsController {
   @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
   @Get('tep/:id/kiem-tra')
   async verify(@CurrentUser() me: UserContext, @Param('id') id: string) {
-    const { attachment, content } = await this.load(me, id);
+    const { attachment, content, cameraClass } = await this.load(me, id);
+    await this.logCameraView(me, attachment, cameraClass, `/api/tep/${attachment.id}/kiem-tra`);
     const actual = sha256(content);
     return { toanVen: actual === attachment.sha256, maBamLuu: attachment.sha256, maBamHienTai: actual };
   }
@@ -270,12 +279,41 @@ export class AttachmentsController {
       : null;
     if (!attachment) throw new NotFoundException('Không tìm thấy tệp.');
     await this.assertExternalMay(me, this.prisma.forUser(me), attachment.entityType, attachment.entityId, 'read');
+    const cameraClass = await this.classify(attachment);
+    // Ảnh camera người không đủ quyền: 404 như không có tệp. Tài khoản ngoài đã bị chặn ở assertExternalMay (403).
+    if (!canReadFieldPhoto(me, attachment, cameraClass)) throw new NotFoundException('Không tìm thấy tệp.');
     let content: Buffer;
     try {
       content = await readFile(join(uploadDir(), attachment.storageKey));
     } catch {
       throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
     }
-    return { attachment, content };
+    return { attachment, content, cameraClass };
+  }
+
+  private async classify(row: { entityType: string; entityId: string }) {
+    if (row.entityType !== 'CameraEvent') return cameraPhotoClass(row.entityType, null);
+    const kinds = await lookupCameraKinds(this.prisma, [row.entityId]);
+    return cameraPhotoClass(row.entityType, kinds.get(row.entityId) ?? null);
+  }
+
+  private async withoutHiddenCamera<T extends { projectId: string; entityType: string; entityId: string }>(me: UserContext, rows: T[]): Promise<T[]> {
+    const eventIds = [...new Set(rows.filter((row) => row.entityType === 'CameraEvent').map((row) => row.entityId))];
+    const kinds = await lookupCameraKinds(this.prisma, eventIds);
+    return rows.filter((row) => canReadFieldPhoto(me, row, cameraPhotoClass(row.entityType, row.entityType === 'CameraEvent' ? (kinds.get(row.entityId) ?? null) : null)));
+  }
+
+  private async logCameraView(me: UserContext, attachment: { id: string; projectId: string }, cameraClass: ReturnType<typeof cameraPhotoClass>, path: string): Promise<void> {
+    if (cameraClass !== 'ANH_CAMERA') return;
+    await this.accessLog.record({
+      kind: 'XEM_NHAY_CAM',
+      userId: me.userId,
+      username: me.username,
+      category: 'ANH_CAMERA',
+      projectId: attachment.projectId,
+      method: 'GET',
+      path,
+      detail: { anhId: attachment.id, nhom: 'ANH_CAMERA', pl: 'PL-17' },
+    });
   }
 }

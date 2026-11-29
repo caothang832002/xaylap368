@@ -44,6 +44,7 @@ import { JvController } from './jv/jv.controller.js';
 import { LegalRulesController } from './legal/legal-rules.controller.js';
 import { LegalRulesService } from './legal/legal-rules.service.js';
 import { OrgUnitsController } from './org/org-units.controller.js';
+import { FieldPhotosController } from './overview/field-photos.controller.js';
 import { OverviewController } from './overview/overview.controller.js';
 import { RfisController } from './fieldwork/rfis.controller.js';
 import { SiteIssuesController } from './fieldwork/site-issues.controller.js';
@@ -136,6 +137,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     DeliveryNotesController,
     PurchaseOrdersController,
     OverviewController,
+    FieldPhotosController,
     SubmittalsController,
     RfisController,
     SiteIssuesController,

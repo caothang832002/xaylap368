@@ -15,6 +15,7 @@ import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 export type Route =
   | { page: 'du-an' }
   | { page: 'tong-quan' }
+  | { page: 'anh-hien-truong' }
   | { page: 'chi-tiet-du-an'; id: string }
   | { page: 'nhat-ky-du-an'; id: string; tab: string }
   | { page: 'lap-nhat-ky'; id: string; key: string | null }
@@ -126,6 +127,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
   // TQ-1: màn hình tổng quan lãnh đạo.
   if (parts[0] === 'tong-quan') return { page: 'tong-quan' };
+  // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.
+  if (parts[0] === 'anh-hien-truong') return { page: 'anh-hien-truong' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };
   if (parts[0] === 'nhac-han') return { page: 'nhac-han' };
   // M14-3: hộp Chờ tôi duyệt.

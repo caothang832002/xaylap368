@@ -3,12 +3,16 @@
 // nhạy cảm thì thêm một dòng ở đây. Bài kiểm thử tests/server/access-log.test.ts soát mọi đường dẫn xuất tệp ("xuat-excel",
 // gói tệp) đều đã được phân loại ở đây hoặc ở NON_SENSITIVE_EXPORTS (có lý do).
 
-export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU';
+export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA';
 
 export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   DON_GIA: 'Đơn giá, giá trị',
   CONG_NO: 'Công nợ, dòng tiền',
   HO_SO_NHAN_SU: 'Hồ sơ nhân sự',
+  // TQ-4 (docs/58 D.3, PL-17): ảnh hiện trường có thể có hình người. Gói nén ghi ở controller, không khai báo
+  // đường dẫn ở SENSITIVE_ROUTES (tránh ghi hai lần). ANH_CAMERA để M24-5 dùng lại.
+  ANH_HIEN_TRUONG: 'Ảnh hiện trường',
+  ANH_CAMERA: 'Ảnh camera',
 };
 
 /** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua. */

@@ -32,6 +32,7 @@ import { ApprovalPoliciesPage } from './pages/ApprovalPoliciesPage';
 import { MachineDetailPage, MachineSectionPage, RentalRedirectPage, WorkOrderDetailPage } from './pages/MachinePage';
 import { PaymentProjectPage } from './pages/PaymentListPage';
 import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
+import { FieldPhotoPage } from './pages/FieldPhotoPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
 import { DeadlinesProjectPage } from './pages/DeadlinesPage';
@@ -128,6 +129,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       )}
       {route.page === 'du-an' && <ProjectsPage />}
       {route.page === 'tong-quan' && page && <OverviewPage />}
+      {route.page === 'anh-hien-truong' && page && <FieldPhotoPage />}
       {/* M8-7: tài khoản ngoài dùng trang dự án, trang hợp đồng rút gọn (chỉ gọi các đường dẫn máy chủ đã mở cho họ). */}
       {route.page === 'chi-tiet-du-an' && (!meKnown ? <Skeleton /> : external ? <ExternalProjectPage projectId={route.id} me={me} /> : <ProjectDetailPage id={route.id} />)}
       {route.page === 'nhat-ky-du-an' && page && <DiaryProjectPage projectId={route.id} tab={route.tab} external={external} />}

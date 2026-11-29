@@ -98,6 +98,31 @@ export async function downloadFile(path: string, fileName: string): Promise<void
   URL.revokeObjectURL(url);
 }
 
+/** Tải tệp từ một yêu cầu POST (gói ảnh hiện trường) rồi cho trình duyệt lưu. */
+export async function downloadFilePost(path: string, body: unknown, fileName: string): Promise<void> {
+  const token = getToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(`/api${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  if (!response.ok) {
+    const text = await response.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    throw new ApiError(response.status, messageOf(response.status, data), data);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 /** Gọi /api/suc-khoe; ném lỗi tiếng Việt khi máy chủ hoặc cơ sở dữ liệu không phản hồi. */
 export async function fetchHealth(fetchImpl: typeof fetch = fetch): Promise<HealthStatus> {
   const response = await fetchImpl('/api/suc-khoe');

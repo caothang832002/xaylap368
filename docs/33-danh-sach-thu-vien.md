@@ -11,5 +11,7 @@ Mỗi dòng: thư viện, đúng phiên bản đã cài, giấy phép đã đọ
 | fast-xml-builder (đi kèm) | 1.3.2 | MIT | tệp `LICENSE` trong gói | Phụ thuộc gián tiếp (phần ghi XML, phần mềm không dùng) | M12-2 |
 | path-expression-matcher (đi kèm) | 1.6.2 | MIT | tệp `LICENSE` trong gói | Phụ thuộc gián tiếp | M12-2 |
 | @nodable/entities (đi kèm) | 3.1.0 | MIT | gói **không có tệp LICENSE riêng**; giấy phép ghi ở `package.json` và mục "License" của `README.md` trong gói | Phụ thuộc gián tiếp (giải mã thực thể chuẩn như `&amp;`) | M12-2 |
+| jpeg-js | 0.4.4 | BSD-3-Clause | tệp `node_modules/jpeg-js/LICENSE` (Copyright (c) 2014, Eugene Ware) | Đọc và ghi JPEG để tạo ảnh thu nhỏ thư viện ảnh hiện trường. Không phụ thuộc lúc chạy | TQ-4 |
+| pngjs | 7.0.0 | MIT | tệp `node_modules/pngjs/LICENSE` (Copyright (c) 2015 Luke Page & Original Contributors; phần dẫn xuất Copyright (c) 2012 Kuba Niegowski) | Đọc PNG để tạo ảnh thu nhỏ. Không phụ thuộc lúc chạy | TQ-4 |
 
 Ghi chú: các thư viện có từ trước (ExcelJS, JSZip, NestJS, Prisma, zod…) được thêm trước khi có tệp này, xem `package.json`.

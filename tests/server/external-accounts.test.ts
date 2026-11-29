@@ -57,6 +57,11 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET tep': '...MOI_TAI_KHOAN_NGOAI',
       'GET tep/:id': '...MOI_TAI_KHOAN_NGOAI',
       'GET tep/:id/kiem-tra': '...MOI_TAI_KHOAN_NGOAI',
+      // TQ-4: thư viện ảnh hiện trường. Tài khoản ngoài chỉ nhận ảnh của chứng từ họ được xem (lọc trong controller).
+      'GET anh-hien-truong': '...MOI_TAI_KHOAN_NGOAI',
+      'GET anh-hien-truong/:id/thu-nho': '...MOI_TAI_KHOAN_NGOAI',
+      'GET anh-hien-truong/:id/anh': '...MOI_TAI_KHOAN_NGOAI',
+      'POST anh-hien-truong/tai-nen': '...MOI_TAI_KHOAN_NGOAI',
       'POST nghiem-thu/bien-ban/:id/ky': '...BEN_GIAM_SAT',
       'POST nghiem-thu/bien-ban/:id/tra-lai': '...BEN_GIAM_SAT',
       'GET du-an/:projectId/nhat-ky': '...BEN_GIAM_SAT',
