@@ -22,7 +22,10 @@ describe('GL-5d2: chọn dự án, kế hoạch đề trình – tồn tại', (
     const units = companyUnits(full).filter((u) => u.startsWith('hien-truong:'));
     expect(units).toEqual(moneyProjects(full).map((p: Json) => `hien-truong:${p.ma}`));
     expect(units).toHaveLength(11);
-    expect(companyUnits(full).slice(-units.length)).toEqual(units);
+    const all = companyUnits(full);
+    const at = all.indexOf(units[0]);
+    expect(all.slice(at, at + units.length)).toEqual(units);
+    expect(at).toBeGreaterThan(Math.max(...all.map((u, i) => (u.startsWith('thay-doi:') ? i : -1))));
     const even = fieldworkPlan(0);
     const odd = fieldworkPlan(1);
     expect(even.deTrinh.map((s) => s.trangThai)).toEqual(['CHAP_THUAN', 'CHAP_THUAN_CO_Y_KIEN', 'CHO_TRA_LOI', 'KHONG_CHAP_THUAN']);

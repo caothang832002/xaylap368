@@ -13,10 +13,12 @@
 // Phần này chỉ là KHUNG (người dùng, đối tác, danh mục vật tư – máy – tổ đội – công nhân, đơn giá công, 20 dự án, hạng mục, BOQ,
 // hợp đồng, liên danh, giao thầu, tạm ứng, bảo lãnh, nhân sự chủ chốt). Phần vận hành (GL-4) và tiền – hồ sơ (GL-5) thêm phần
 // mới cùng cơ chế. Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu nào. Chỉ dữ liệu GIẢ trong data/gia-lap/.
+import { formatQuantity, parseQuantity } from '../money/money.js';
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
+import { loadProjectMaterialLots, type LotSource } from './fake-company-materials.js';
 import { loadOtherCosts, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -112,6 +114,8 @@ export function companyUnits(data: Json): string[] {
     ...moneyProjects(data).map((p: Json) => `thay-doi:${p.ma}`),
     // GL-5d2: đề trình, tồn tại hiện trường ở các trạng thái của dự án có phần tiền (đang thi công, có nhật ký).
     ...moneyProjects(data).map((p: Json) => `hien-truong:${p.ma}`),
+    // GL-5d3: hồ sơ vật liệu theo lô (PL-06) cho phiếu nhập, điều chuyển về kho công trình của dự án có phần tiền.
+    ...moneyProjects(data).map((p: Json) => `vat-lieu:${p.ma}`),
   ];
 }
 
@@ -217,7 +221,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -297,6 +301,7 @@ class CompanyContext {
     else if (unit.startsWith('chi-phi:')) return this.otherCosts(unit.slice('chi-phi:'.length));
     else if (unit.startsWith('thay-doi:')) return this.contractChanges(unit.slice('thay-doi:'.length));
     else if (unit.startsWith('hien-truong:')) return this.fieldwork(unit.slice('hien-truong:'.length));
+    else if (unit.startsWith('vat-lieu:')) return this.materialLots(unit.slice('vat-lieu:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1017,6 +1022,49 @@ class CompanyContext {
       code, projectId: project.id, today: isoDay(this.opts.today), ordinal: moneyProjects(this.data).map((x: Json) => x.ma).indexOf(code),
       reviewer: consultant ? consultant.ten : 'Tư vấn giám sát (giả lập)', wbsId: tree[0]?.id ?? null,
     });
+    return 'XONG';
+  }
+
+  /**
+   * GL-5d3 (docs/59 mục 3, 4; docs/46 mục M6; PL-06): hồ sơ vật liệu theo lô của một dự án đang thi công (fake-company-materials.ts).
+   * Nguồn lô: phiếu nhập đã ghi sổ của kho công trình (mỗi vật tư trên phiếu một lô) rồi phiếu điều chuyển từ kho tổng đã ghi sổ về kho
+   * công trình. Dấu hiệu đã làm: dự án đã có hồ sơ vật liệu nào (kể cả đã hủy) thì coi là dở dang, không lập lại. Dự án không có kho
+   * công trình hoặc không có phiếu nào thì không có gì để làm.
+   */
+  private async materialLots(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const project = await this.projectByCode(code);
+    if (!project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const engineer = await this.token(this.username(this.actor('KY_THUAT_HIEN_TRUONG', code)));
+    if (((await this.call(engineer, 'GET', `/du-an/${project.id}/ho-so-vat-lieu?gomHuy=1`)) as unknown[]).length > 0) return 'DANG_DO';
+    const store = this.data.kho.find((k: Json) => k.duAn === code);
+    const siteStore = store ? await this.warehouseId(store.ma) : null;
+    if (!siteStore) return 'XONG';
+    type Header = { id: string; loai: string; trangThai: string; projectId: string | null; khoNhanId: string | null; ngay: string };
+    type Line = { vatTuId: string; tenVatTu: string; soLuong: string };
+    const headers = ((await this.call(this.admin, 'GET', `/kho/${siteStore}/phieu`)) as Header[])
+      .filter((v) => v.trangThai === 'DA_GHI_SO' && ((v.loai === 'PHIEU_NHAP' && v.projectId === project.id) || (v.loai === 'DIEU_CHUYEN' && v.khoNhanId === siteStore)))
+      // Phiếu nhập trước, rồi điều chuyển; cùng loại theo ngày tăng dần.
+      .sort((a, b) => (a.loai === b.loai ? String(a.ngay).localeCompare(String(b.ngay)) : a.loai === 'PHIEU_NHAP' ? -1 : 1));
+    const lots: LotSource[] = [];
+    for (const h of headers) {
+      const v = (await this.call(this.admin, 'GET', `/phieu-kho/${h.id}`)) as { soPhieu: string; nhaCungCapId: string | null; ngay: string; dong: Line[] };
+      const byMaterial = new Map<string, { ten: string; qty: bigint }>();
+      for (const l of v.dong) {
+        const cur = byMaterial.get(l.vatTuId) ?? { ten: l.tenVatTu, qty: 0n };
+        byMaterial.set(l.vatTuId, { ten: cur.ten, qty: cur.qty + (parseQuantity(l.soLuong) ?? 0n) });
+      }
+      for (const [vatTuId, m] of byMaterial) {
+        if (m.qty <= 0n) continue;
+        const receipt = h.loai === 'PHIEU_NHAP';
+        lots.push({ vatTuId, tenVatTu: m.ten, soLuong: formatQuantity(m.qty), ngayNhap: String(v.ngay).slice(0, 10), phieuNhapId: receipt ? h.id : null, nhaCungCapId: receipt ? v.nhaCungCapId : null, soPhieu: v.soPhieu });
+      }
+    }
+    if (!lots.length) return 'XONG';
+    const contracts = (await this.call(engineer, 'GET', `/du-an/${project.id}/hop-dong`)) as { id: string; direction: string }[];
+    const main = contracts.find((c) => c.direction === 'NHAN_THAU');
+    const records = main ? ((await this.call(engineer, 'GET', `/du-an/${project.id}/nghiem-thu/bien-ban?hopDongId=${main.id}`)) as { id: string }[]) : [];
+    const tree = (await this.call(engineer, 'GET', `/du-an/${project.id}/hang-muc`)) as WbsTreeNode[];
+    await loadProjectMaterialLots(this.api, engineer, { code, projectId: project.id, lots, acceptanceRecordId: records[0]?.id ?? null, wbsId: tree[0]?.id ?? null });
     return 'XONG';
   }
 
