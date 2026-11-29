@@ -95,7 +95,8 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   BASELINE_TIEN_DO: oneLevel(rolesWithPermission('TIEN_DO_DUYET')),
   LENH_SUA_CHUA_MAY: oneLevel(['GIAM_DOC_DU_AN']),
   HOP_DONG_THUE_MAY: oneLevel(['GIAM_DOC_DU_AN']),
-  GIA_DU_THAU: oneLevel(['GIAM_DOC_DU_AN']),
+  // M17-3 (docs/51 mục M17.5): duyệt giá dự thầu — mặc định ban giám đốc (toàn công ty); giá dự thầu chưa thuộc dự án.
+  GIA_DU_THAU: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   // M17-2 (docs/51 mục M17.5): quyết định tham gia dự thầu — mặc định ban giám đốc (toàn công ty); cơ hội chưa thuộc dự án.
   QUYET_DINH_DU_THAU: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   DE_NGHI_CHI: oneLevel(['GIAM_DOC_DU_AN']),
@@ -212,7 +213,17 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
   },
   LENH_SUA_CHUA_MAY: { ten: 'Lệnh sửa chữa máy', soTien: 'SAU_THUE', quyenXemTien: 'DON_GIA_NOI_BO_XEM', docInfo: null },
   HOP_DONG_THUE_MAY: { ten: 'Hợp đồng thuê máy', soTien: 'TRUOC_THUE', quyenXemTien: 'DON_GIA_NOI_BO_XEM', docInfo: null },
-  GIA_DU_THAU: { ten: 'Giá dự thầu', soTien: 'TRUOC_THUE', quyenXemTien: null, docInfo: null },
+  // M17-3: chứng từ là một phiên bản giá dự thầu (không thuộc dự án). Số tiền so hạn mức do trang giá dự thầu đưa (tổng giá trước thuế,
+  // tính từ dòng và bảng giá); đọc lại ở đây không có số tiền. Người không có GIA_DU_THAU_XEM không thấy số tiền ở hộp Chờ tôi duyệt.
+  GIA_DU_THAU: {
+    ten: 'Giá dự thầu',
+    soTien: 'TRUOC_THUE',
+    quyenXemTien: 'GIA_DU_THAU_XEM',
+    docInfo: async (db, id) => {
+      const r = await db.bidEstimate.findUnique({ where: { id } });
+      return r && { projectId: null, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Giá dự thầu phương án ${r.option}, phiên bản ${r.version}` };
+    },
+  },
   // M17-2: chứng từ là cơ hội dự thầu (không thuộc dự án); số tiền so hạn mức là giá gói thầu. Trình, duyệt ở trang cơ hội (src/bidding).
   QUYET_DINH_DU_THAU: {
     ten: 'Quyết định dự thầu',
