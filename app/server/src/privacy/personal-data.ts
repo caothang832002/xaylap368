@@ -245,6 +245,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'WeighTicket.createdById',
   'DeliveryTicket.createdById',
   'DeliveryTicket.receivedById',
+  // M16-3: người lập địa điểm, tuyến; người ghi, người xác nhận chuyến xe — chứng từ giao nhận, giữ.
+  'HaulLocation.createdById',
+  'HaulRoute.createdById',
+  'HaulTrip.createdById',
+  'HaulTrip.confirmedById',
   // M14-1: người lập, duyệt bảng hạn mức; người trình, rút lại, người duyệt từng bước (chỉ thêm); người lập, thu hồi ủy quyền — vết duyệt (IAM-03), giữ.
   'ApprovalPolicy.createdById',
   'ApprovalPolicy.approvedById',

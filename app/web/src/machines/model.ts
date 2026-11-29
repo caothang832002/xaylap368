@@ -25,7 +25,9 @@ export const MEASURE_LABELS: Record<string, string> = { GIO_MAY: 'Giờ máy (đ
 export const METER_SOURCE_LABELS: Record<string, string> = { THE_CHAM_CONG: 'Thẻ chấm công', NHIEN_LIEU: 'Đổ nhiên liệu', SUA_CHUA: 'Sửa chữa', NHAP_TAY: 'Ghi tay', THIET_BI: 'Thiết bị' };
 export const PLAN_STATE: Record<string, [string, Tone]> = { DEN_HAN: ['Đến hạn', 'loi'], SAP_DEN_HAN: ['Sắp đến hạn', 'cho'], CHUA_DEN_HAN: ['Chưa đến hạn', 'nhap'] };
 export const RENTAL_STATE: Record<string, [string, Tone]> = { DANG_THUE: ['Đang thuê', 'dat'], QUA_HAN_TRA: ['Quá ngày trả', 'loi'], DA_TRA: ['Đã trả', 'nhap'] };
-export const RENTAL_UNIT_LABELS: Record<string, string> = { GIO: 'giờ', CA: 'ca', NGAY: 'ngày', THANG: 'tháng' };
+// M16-3 (docs/51 mục M16.4): xe thuê tính theo chuyến xe đã xác nhận — chuyến, m3, tấn, tấn × km (không có mức tối thiểu).
+export const RENTAL_UNIT_LABELS: Record<string, string> = { GIO: 'giờ', CA: 'ca', NGAY: 'ngày', THANG: 'tháng', CHUYEN: 'chuyến', M3: 'm3', TAN: 'tấn', TAN_KM: 'tấn.km' };
+export const NO_MINIMUM_UNITS: readonly string[] = ['THANG', 'CHUYEN', 'M3', 'TAN', 'TAN_KM'];
 
 export const WORK_ORDER_STATUS: Record<WorkOrderStatus, [string, Tone]> = {
   MOI: ['Mới báo', 'cho'],

@@ -158,6 +158,10 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
   PermissionGrant: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
   DeliveryTicket:
     'Vé giao của trạm trộn (M16-2): chứng từ của trạm — danh mục toàn công ty, trưởng trạm không có DU_AN_XEM mà vẫn lập vé tới mọi dự án. Bộ điều khiển src/mixing/delivery-tickets.controller.ts tự lọc theo dự án người xem có TRAM_TRON_XEM / TRAM_TRON_NHAN; đơn giá và tiền chỉ người có DON_GIA_NOI_BO_XEM thấy.',
+  HaulLocation:
+    'Địa điểm nhận – đổ của chuyến xe (M16-3): danh mục toàn công ty (trạm, mỏ, bãi thải, kho, công trường); projectId chỉ để gắn công trường với dự án. Không có số tiền; bộ điều khiển src/mixing/haul-trips.controller.ts kiểm quyền CHUYEN_XE_*.',
+  HaulTrip:
+    'Chuyến xe (M16-3): ghi theo xe — trưởng trạm, phòng thiết bị không có DU_AN_XEM mà vẫn ghi, xác nhận chuyến tới mọi dự án; chuyến có thể không thuộc dự án (đổ ở bãi thải). Bộ điều khiển src/mixing/haul-trips.controller.ts tự lọc theo dự án người xem có CHUYEN_XE_GHI / CHUYEN_XE_XAC_NHAN; không có số tiền trên chuyến.',
 };
 
 /**
