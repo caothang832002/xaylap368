@@ -1,0 +1,207 @@
+// M26-2 (docs/58 mục C.5 số 1, nội dung C.1): trang Hôm nay.
+// Thẻ danh sách gọn, vùng bấm 44px, nút làm nhanh là lưới 2 cột trên điện thoại (ui.css).
+import { useState } from 'react';
+import { api } from '../api';
+import { errorText, Status, useLoad } from '../components/common';
+import { Button, ButtonLink, Card, EmptyState, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge } from '../components/ui';
+import { formatDate } from '../format';
+import { href } from '../router';
+import { useWorkingProject } from '../layout/working-project';
+import {
+  GROUP_LABELS,
+  HOME_PAGE_LABELS,
+  URGENCY_LABELS,
+  urgencyTone,
+  type HomePageView,
+  type TaskGroupFilter,
+  type TodayTask,
+  type TodayView,
+} from '../today/model';
+
+const GROUPS: TaskGroupFilter[] = ['TAT_CA', 'TOI_LAM', 'TOI_DUYET', 'TOI_GIAO', 'TOI_THEO_DOI'];
+
+function HomePreference() {
+  const home = useLoad(() => api.get<HomePageView>('/trang-dau'), []);
+  const [value, setValue] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (home.loading && !home.data) return null;
+  if (home.error) return <Notice tone="loi">{home.error}</Notice>;
+  if (!home.data?.doiDuoc) return null;
+  const current = value ?? home.data.trang;
+  return (
+    <Card>
+      <SelectInput
+        label="Trang đầu sau đăng nhập"
+        hint="Lần sau mở phần mềm sẽ vào trang này. Chọn Hôm nay, Tổng quan hoặc Dự án."
+        error={error}
+        value={current}
+        onChange={async (e) => {
+          const next = e.target.value;
+          const previous = current;
+          setValue(next);
+          setError(null);
+          try {
+            await api.put('/trang-dau', { trang: next });
+          } catch (err) {
+            setValue(previous);
+            setError(errorText(err));
+          }
+        }}
+      >
+        {home.data.luaChon.map((code) => (
+          <option key={code} value={code}>
+            {HOME_PAGE_LABELS[code] ?? code}
+          </option>
+        ))}
+      </SelectInput>
+    </Card>
+  );
+}
+
+function TaskCard({ item }: { item: TodayTask }) {
+  const due = item.han ? `Hạn ${formatDate(item.han)}` : 'Không có hạn';
+  return (
+    <li>
+      <a className="ui-the ui-the-gon" href={href(item.duongDan)}>
+        <span className="ui-the-gon-dau">
+          <strong>{item.tieuDe}</strong>
+          <StatusBadge tone={urgencyTone(item.mucGap)}>{URGENCY_LABELS[item.mucGap] ?? item.mucGap}</StatusBadge>
+        </span>
+        <span className="ui-chu-phu ui-chu-nho">
+          {item.tenNguon} · {GROUP_LABELS[item.nhom] ?? item.nhom} · {item.tenDuAn ?? 'Không thuộc dự án'} · {due}
+        </span>
+      </a>
+    </li>
+  );
+}
+
+export function TodayPage({ projectId }: { projectId?: string | null }) {
+  const fromShell = useWorkingProject();
+  const selected = projectId !== undefined ? projectId : fromShell;
+  const query = selected ? `?duAnId=${encodeURIComponent(selected)}` : '';
+  const board = useLoad(() => api.get<TodayView>(`/hom-nay${query}`), [query]);
+  const [group, setGroup] = useState<TaskGroupFilter>('TAT_CA');
+
+  return (
+    <section>
+      <PageHeader title="Hôm nay">Việc đến hạn, đang chờ bạn và kế hoạch tuần của dự án bạn có vai trò.</PageHeader>
+      <HomePreference />
+      <Status state={board}>
+        {(data) => {
+          const rows = group === 'TAT_CA' ? data.muc : data.nhom[group];
+          const weekFrom = formatDate(data.keHoachTuan.tu);
+          const weekTo = formatDate(data.keHoachTuan.den);
+          return (
+            <>
+              <KpiRow>
+                <Kpi label="Quá hạn" value={data.kpi.quaHan} tone={data.kpi.quaHan > 0 ? 'loi' : 'dat'} />
+                <Kpi label="Đến hạn hôm nay" value={data.kpi.denHanHomNay} tone={data.kpi.denHanHomNay > 0 ? 'cho' : 'dat'} />
+                <Kpi label="Chờ tôi xử lý" value={data.kpi.choToiXuLy} tone={data.kpi.choToiXuLy > 0 ? 'tin' : 'dat'} />
+                <Kpi label="Nhắc hạn chưa đọc" value={data.kpi.nhacHanChuaDoc} tone={data.kpi.nhacHanChuaDoc > 0 ? 'cho' : 'dat'} />
+              </KpiRow>
+              {data.loiNguon.map((failure) => (
+                <Notice key={failure.ma} tone="cho" passive>
+                  {failure.ghiChu}
+                </Notice>
+              ))}
+              <Card title="Làm nhanh">
+                {data.lamNhanh.length > 0 ? (
+                  <div className="ui-luoi-lam-nhanh" role="group" aria-label="Nút làm nhanh">
+                    {data.lamNhanh.map((action) => (
+                      <ButtonLink key={action.ma} href={href(action.duongDan)} variant="phu">
+                        {action.ten}
+                      </ButtonLink>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="ui-chu-phu">{data.ghiChuLamNhanh ?? 'Không có nút làm nhanh cho vai trò của bạn ở dự án này.'}</p>
+                )}
+              </Card>
+              <Card title="Việc của tôi">
+                {data.muc.length === 0 ? (
+                  <EmptyState title="Hôm nay bạn không có việc nào đang chờ." hint="Nhật ký, biên bản, đề trình, tồn tại, đơn mua và các việc khác sẽ hiện ở đây khi đến lượt bạn." />
+                ) : (
+                  <>
+                    <div className="ui-thanh" role="group" aria-label="Lọc theo nhóm việc">
+                      {GROUPS.map((code) => {
+                        const count = code === 'TAT_CA' ? data.muc.length : data.nhom[code].length;
+                        const label = code === 'TAT_CA' ? 'Tất cả' : GROUP_LABELS[code];
+                        return (
+                          <Button key={code} variant={group === code ? 'chinh' : 'phu'} aria-pressed={group === code} onClick={() => setGroup(code)}>
+                            {label} ({count})
+                          </Button>
+                        );
+                      })}
+                    </div>
+                    {rows.length === 0 ? (
+                      <EmptyState title="Không có việc trong nhóm này." />
+                    ) : (
+                      <ul className="ui-ds-the" aria-label="Việc hôm nay">
+                        {rows.map((item) => (
+                          <TaskCard key={`${item.maNguon}:${item.nhom}:${item.doiTuongId}`} item={item} />
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </Card>
+              {data.nhacHan.muc.length > 0 && (
+                <Card title="Nhắc hạn chưa đọc" actions={<ButtonLink href={href('nhac-han')} variant="chu">Mở sổ nhắc hạn</ButtonLink>}>
+                  <ul className="ui-ds-the" aria-label="Nhắc hạn chưa đọc">
+                    {data.nhacHan.muc.map((item) => (
+                      <li key={item.id}>
+                        <a className="ui-the ui-the-gon" href={href('nhac-han')}>
+                          <strong>{item.noiDung}</strong>
+                          <span className="ui-chu-phu ui-chu-nho">
+                            {item.tenDuAn ?? 'Không thuộc dự án'} · {formatDate(item.hetHan)}
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+              <Card title="Kế hoạch tuần này">
+                <p className="ui-chu-phu">
+                  Tuần {weekFrom} – {weekTo}.
+                  {data.keHoachTuan.ghiChu ? ` ${data.keHoachTuan.ghiChu}` : ''}
+                </p>
+                {data.keHoachTuan.keHoach.length > 0 && (
+                  <ul className="ui-ds-the" aria-label="Kế hoạch tuần này">
+                    {data.keHoachTuan.keHoach.map((item) => (
+                      <li key={`${item.duAnId}:${item.hopDongId}:${item.tieuDe}`}>
+                        <a className="ui-the ui-the-gon" href={href(`du-an/${item.duAnId}`)}>
+                          <strong>{item.tieuDe}</strong>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+              <Card title="Bản tin sáng">
+                <p className="ui-chu-phu">{data.banTinSang.ghiChu ?? (data.banTinSang.coPhanHe ? 'Chưa có bản tin.' : '')}</p>
+              </Card>
+              <Card title="Dự án gần đây">
+                {data.duAnGanDay.length === 0 ? (
+                  <p className="ui-chu-phu">Chưa có dự án nào vừa mở.</p>
+                ) : (
+                  <ul className="ui-ds-the" aria-label="Dự án gần đây">
+                    {data.duAnGanDay.map((project) => (
+                      <li key={project.id}>
+                        <a className="ui-the ui-the-gon" href={href(`du-an/${project.id}`)}>
+                          <strong>
+                            {project.ma} — {project.ten}
+                          </strong>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </>
+          );
+        }}
+      </Status>
+    </section>
+  );
+}

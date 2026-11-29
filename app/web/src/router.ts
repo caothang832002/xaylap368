@@ -16,6 +16,7 @@ import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 
 export type Route =
   | { page: 'du-an' }
+  | { page: 'hom-nay' }
   | { page: 'tong-quan'; tab: OverviewTab }
   | { page: 'anh-hien-truong' }
   | { page: 'chi-tiet-du-an'; id: string }
@@ -134,6 +135,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
+  // M26-2: trang Hôm nay của người nội bộ.
+  if (parts[0] === 'hom-nay') return { page: 'hom-nay' };
   // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
   if (parts[0] === 'tong-quan') return { page: 'tong-quan', tab: isOverviewTab(parts[1]) ? parts[1] : 'tien' };
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.

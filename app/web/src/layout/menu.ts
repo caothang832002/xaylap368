@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Banknote, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, Sun, TrendingUp } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
@@ -54,9 +54,13 @@ export const MENU: MenuGroup[] = [
   {
     title: 'Chung',
     items: [
+      // M26-2 (docs/58 mục C.5 số 1): mục đầu nhóm Chung. Điện thoại: ô đầu thanh dưới thay "Dự án"
+      // (Dự án mở từ nút "Thêm"). Ghi chú cho luồng A cập nhật docs/60 mục 7 nằm ở GROK-BAO-CAO.md
+      // (Làn C không sửa docs/60). Tài khoản ngoài không thấy mục này.
+      { id: 'hom-nay', label: 'Hôm nay', icon: Sun, path: () => 'hom-nay', pages: ['hom-nay'], mobile: true },
       // TQ-1: tổng quan lãnh đạo — ai cũng mở được, mỗi người chỉ thấy số của dự án và phần việc mình được xem (máy chủ lọc).
       { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'tong-quan', pages: ['tong-quan'] },
-      { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an'], mobile: true, externalRoles: EXTERNAL_ALL },
+      { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an'], externalRoles: EXTERNAL_ALL },
       // M14-3 (docs/51 mục M14.6): chứng từ đang chờ đúng tôi duyệt (kể cả duyệt thay theo ủy quyền), có số đếm. Mọi tài khoản nội bộ đều
       // mở được (ai không có gì chờ thì danh sách trống); tài khoản ngoài không có. Trên điện thoại mở từ nút "Thêm".
       // M14-3b: trang Ủy quyền và Hạn mức duyệt là thẻ của cùng mục này.

@@ -82,3 +82,9 @@ GD-2 quá lớn cho một lần chạy nên chia hai phần (theo `docs/02`, m�
 - Màn hình **Chờ tôi duyệt** (`#/cho-toi-duyet`) và khung **Luồng duyệt** dùng chung (`approvals/ApprovalFlow.tsx`) chỉ dùng bộ thành phần `components/ui`. Khung đặt dưới phần duyệt của trang chứng từ; nút duyệt vẫn ở trang gốc.
 - **Số đếm cạnh mục menu**: thuộc tính `countKey` của mục menu (`menu.ts`), lớp `bo-cuc-menu-so` trong `layout.css` (nền màu nhấn, chữ màu chữ chính; ẩn khi menu thu gọn, hiện lại trong ngăn kéo điện thoại).
 - Ảnh chụp: `cho-toi-duyet-may-tinh.png`, `cho-toi-duyet-dien-thoai.png`; kiểm tra tràn ngang nay soát 217 lượt trang.
+
+## 13. Ghi chú màn hình Hôm nay (M26-2 — Grok làm, Claude kiểm, 30/11/2026)
+- **Menu**: nhóm Chung bắt đầu bằng "Hôm nay" (`#/hom-nay`, chỉ người nội bộ). Sau đăng nhập, địa chỉ trống thì người nội bộ vào trang đầu đã lưu (`GET/PUT /trang-dau`, mặc định Hôm nay; đổi được sang Tổng quan hoặc Dự án). Tài khoản ngoài vẫn vào danh sách dự án rút gọn.
+- **Điện thoại** (dưới 900px): ô đầu thanh dưới là "Hôm nay", thay "Dự án"; "Dự án" mở từ nút "Thêm". Người có quyền kho vẫn thấy "Kho". Tài khoản ngoài không có "Hôm nay", không có "Dự án" trên thanh dưới; "Dự án" vẫn ở menu đầy đủ.
+- **Nút làm nhanh**: lưới; dưới 900px là 2 cột. Thẻ việc trên Hôm nay dùng lớp `ui-the-gon`, `min-height: var(--vung-bam)` (44px).
+- Chưa chụp ảnh giao diện mới cho trang này (`scripts/chup-anh-giao-dien.cjs`).

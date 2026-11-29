@@ -1616,3 +1616,45 @@ span.ui-o-goi-y {
     grid-template-columns: 1fr;
   }
 }
+
+/* M26-2 (docs/58 mục C.5 số 1): thẻ danh sách gọn, vùng bấm tối thiểu 44px; nút làm nhanh là lưới 2 cột trên điện thoại
+   (cùng ngưỡng 900px với thanh dưới). */
+.ui-the.ui-the-gon {
+  min-height: var(--vung-bam);
+  margin-bottom: 0;
+  padding: var(--kc-3);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--kc-1);
+  text-decoration: none;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.ui-the-gon-dau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kc-2);
+  min-height: var(--vung-bam);
+}
+
+.ui-luoi-lam-nhanh {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--kc-2);
+}
+
+.ui-luoi-lam-nhanh > .ui-nut {
+  min-height: var(--vung-bam);
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .ui-luoi-lam-nhanh {
+    grid-template-columns: 1fr 1fr;
+  }
+}

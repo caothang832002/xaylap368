@@ -153,7 +153,7 @@ describe('M9-5: hàm thuần của màn hình kho', () => {
       </AppShell>,
     );
     const bottom = screen.getByRole('navigation', { name: 'Chức năng chính trên điện thoại' });
-    expect(within(bottom).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dự án', 'Nhật ký', 'Nghiệm thu', 'Kho', 'Nhắc hạn']); // tên ngắn "Kho" (docs/60 mục 3)
+    expect(within(bottom).getAllByRole('link').map((a) => a.textContent)).toEqual(['Hôm nay', 'Nhật ký', 'Nghiệm thu', 'Kho', 'Nhắc hạn']); // M26-2: ô đầu là Hôm nay; tên ngắn "Kho" (docs/60 mục 3)
     const link = within(bottom).getByRole('link', { name: 'Kho' });
     expect(link).toHaveAttribute('aria-current', 'page');
     await waitFor(() => expect(link).toHaveAttribute('href', '#/du-an/p1/kho'));

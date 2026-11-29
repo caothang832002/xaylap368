@@ -7,6 +7,7 @@ import { canDo, type Me } from '../components/common';
 import { href, type Route } from '../router';
 import { BrandLockup } from './Brand';
 import { projectOfRoute, roleText, visibleMenu, type MenuItem } from './menu';
+import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 
 interface ProjectOption {
   id: string;
@@ -14,7 +15,6 @@ interface ProjectOption {
   name: string;
 }
 
-const PROJECT_KEY = 'xaylap368.du-an-dang-lam';
 const COLLAPSED_KEY = 'xaylap368.menu-thu-gon';
 
 function remembered(key: string): string | null {
@@ -40,7 +40,7 @@ function go(path: string): void {
 
 export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & { hoTen?: string }) | null; route: Route; onLogout: () => void; children: ReactNode; footer?: ReactNode }) {
   const [projects, setProjects] = useState<ProjectOption[]>([]);
-  const [projectId, setProjectId] = useState<string | null>(() => remembered(PROJECT_KEY));
+  const [projectId, setProjectId] = useState<string | null>(() => remembered(WORKING_PROJECT_KEY));
   const [collapsed, setCollapsed] = useState(() => remembered(COLLAPSED_KEY) === '1');
   const [drawer, setDrawer] = useState(false);
   const [reminders, setReminders] = useState<number | null>(null);
@@ -78,7 +78,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
     if (routeProject && routeProject !== projectId) setProjectId(routeProject);
     else if (!routeProject && projects.length > 0 && !projects.some((p) => p.id === projectId)) setProjectId(projects[0].id);
   }, [routeProject, projects, projectId]);
-  useEffect(() => remember(PROJECT_KEY, projectId), [projectId]);
+  useEffect(() => remember(WORKING_PROJECT_KEY, projectId), [projectId]);
   useEffect(() => setDrawer(false), [route]);
 
   const groups = visibleMenu(me);
@@ -180,7 +180,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               onChange={(e) => {
                 const id = e.target.value || null;
                 setProjectId(id);
-                if (id) go(`du-an/${id}`);
+                // M26-2: đang ở Hôm nay thì đổi dự án để nút làm nhanh đổi theo, không rời trang.
+                if (id && route.page !== 'hom-nay') go(`du-an/${id}`);
               }}
             >
               {projects.length === 0 && <option value="">Chưa có dự án</option>}
@@ -236,7 +237,9 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           </div>
         </header>
 
-        <main className="khung bo-cuc-noi-dung">{children}</main>
+        <main className="khung bo-cuc-noi-dung">
+          <WorkingProjectContext.Provider value={projectId}>{children}</WorkingProjectContext.Provider>
+        </main>
         {footer && <footer className="khung bo-cuc-chan ui-khong-in">{footer}</footer>}
       </div>
 

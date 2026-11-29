@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
+import { isBareLanding, landingPath } from './today/model';
 import { AdminPage } from './pages/AdminPage';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
 import { AccountingPage } from './pages/AccountingPage';
@@ -45,6 +46,8 @@ import { CostProjectPage } from './pages/CostPage';
 import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
 import { TimesheetCorrectionPage, TimesheetDetailPage, TimesheetEditPage, TimesheetProjectPage } from './pages/TimesheetPage';
 import { href, useRoute } from './router';
+import { projectOfRoute } from './layout/menu';
+import { TodayPage } from './pages/TodayPage';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -78,6 +81,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   // M8-7: đã hỏi xong máy chủ "tôi là ai" chưa — trang dự án, trang hợp đồng chờ biết rồi mới chọn bản đầy đủ hay bản rút gọn.
   const [meKnown, setMeKnown] = useState(false);
   const route = useRoute();
+  const external = me?.taiKhoanNgoai === true;
+  // M26-2: địa chỉ trống thì chờ biết trang đầu rồi mới vẽ, để người nội bộ không thấy chớp danh sách dự án.
+  const [landingSettled, setLandingSettled] = useState(() => !isBareLanding(window.location.hash));
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -97,17 +103,53 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       .finally(() => setMeKnown(true));
   }, [loggedIn]);
 
+  // M26-2 (docs/58 mục C.1): sau đăng nhập, địa chỉ trống thì người nội bộ vào trang đầu đã lưu (mặc định Hôm nay).
+  // Tài khoản ngoài giữ trang dự án rút gọn. Không đọc được trang đầu thì vẫn vào Hôm nay.
+  useEffect(() => {
+    if (!loggedIn || !meKnown) return;
+    if (external || !isBareLanding(window.location.hash)) {
+      setLandingSettled(true);
+      return;
+    }
+    let cancelled = false;
+    api
+      .get<{ trang: string }>('/trang-dau')
+      .then((home) => {
+        if (cancelled) return;
+        const path = landingPath(false, window.location.hash, home.trang);
+        if (path) window.location.hash = href(path);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        const path = landingPath(false, window.location.hash, null);
+        if (path) window.location.hash = href(path);
+      })
+      .finally(() => {
+        if (!cancelled) setLandingSettled(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loggedIn, meKnown, external]);
+
+  // M26-1: dự án vừa mở đưa lên "Dự án gần đây" của trang Hôm nay. Lỗi thì bỏ qua, trang dự án vẫn dùng được.
+  const openedProject = projectOfRoute(route);
+  useEffect(() => {
+    if (!loggedIn || !meKnown || external || !openedProject) return;
+    api.post('/hom-nay/du-an-gan-day', { duAnId: openedProject }).catch(() => undefined);
+  }, [loggedIn, meKnown, external, openedProject]);
+
   if (!loggedIn) {
     return <LoginPage onLoggedIn={() => setLoggedIn(true)} footer={<ServerStatus loadHealth={loadHealth} />} />;
   }
 
-  const external = me?.taiKhoanNgoai === true;
   // M8-8: mọi trang ngoài bốn trang chung chờ biết loại tài khoản rồi mới vẽ, để tài khoản ngoài không gọi nhầm đường dẫn chỉ mở
   // cho người trong công ty. Trang chưa mở cho tài khoản ngoài thì hiện lời báo, không vẽ trang (đóng theo mặc định, giống máy chủ).
   const common = externalPageAllowed(route.page, null);
   const waiting = !meKnown && !common;
   const blocked = meKnown && external && !externalPageAllowed(route.page, me);
   const page = waiting || blocked ? null : route.page;
+  const holdLanding = loggedIn && !external && !landingSettled && isBareLanding(window.location.hash);
 
   // GD-1 (docs/60 mục 3): khung bố cục dùng chung — menu trái, thanh trên, thanh dưới trên điện thoại.
   return (
@@ -123,13 +165,14 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
         setLoggedIn(false);
       }}
     >
-      {waiting && <Skeleton />}
+      {(holdLanding || waiting) && <Skeleton />}
       {blocked && (
         <Notice tone="tin" passive title="Phần này không mở cho tài khoản của bạn">
           Tài khoản của bạn chỉ dùng các mục có ở menu. <a href={href('du-an')}>Về danh sách dự án</a>
         </Notice>
       )}
-      {route.page === 'du-an' && <ProjectsPage />}
+      {!holdLanding && route.page === 'du-an' && <ProjectsPage />}
+      {!holdLanding && route.page === 'hom-nay' && page && <TodayPage />}
       {route.page === 'tong-quan' && page && <OverviewPage tab={route.tab} />}
       {route.page === 'anh-hien-truong' && page && <FieldPhotoPage />}
       {/* M8-7: tài khoản ngoài dùng trang dự án, trang hợp đồng rút gọn (chỉ gọi các đường dẫn máy chủ đã mở cho họ). */}

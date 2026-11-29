@@ -30,13 +30,15 @@ describe('Khung web', () => {
     expect(await screen.findByText('Không kết nối được máy chủ: Máy chủ trả lỗi 503.')).toBeInTheDocument();
   });
 
-  it('chưa đăng nhập thì hiện màn hình đăng nhập; đăng nhập đúng thì vào danh sách dự án', async () => {
+  it('chưa đăng nhập thì hiện màn hình đăng nhập; đăng nhập đúng thì người nội bộ vào trang Hôm nay', async () => {
     const server = mockServer({
       'POST /api/dang-nhap': (init: RequestInit | undefined) => {
         const body = JSON.parse(String(init?.body));
         return body.matKhau === 'dung' ? { body: { token: 'tok', nguoiDung: { hoTen: 'Kế toán giả lập' } } } : { status: 401, body: { message: 'Tên đăng nhập hoặc mật khẩu không đúng.' } };
       },
       '/api/toi': { hoTen: 'Kế toán giả lập' },
+      '/api/trang-dau': { trang: 'HOM_NAY', macDinh: true, doiDuoc: true, luaChon: ['HOM_NAY', 'TONG_QUAN', 'DU_AN'] },
+      '/api/hom-nay': { kpi: { quaHan: 0, denHanHomNay: 0, choToiXuLy: 0, nhacHanChuaDoc: 0 }, muc: [], nhom: { TOI_LAM: [], TOI_DUYET: [], TOI_GIAO: [], TOI_THEO_DOI: [] }, loiNguon: [], keHoachTuan: { coPhanHe: false, ghiChu: 'Phân hệ kế hoạch kỳ chưa có.', tu: '2026-11-23', den: '2026-11-29', keHoach: [] }, banTinSang: { coPhanHe: false, ghiChu: 'Phân hệ bản tin sáng chưa có.' }, duAnGanDay: [], lamNhanh: [], duAnDangChon: null, ghiChuLamNhanh: 'Chọn dự án để hiện nút làm nhanh.', nhacHan: { chuaDoc: 0, muc: [] } },
       '/api/du-an': [{ id: 'p1', code: 'DA-GL-01', name: 'Dự án cầu giả lập', location: null, fundingSource: 'DAU_TU_CONG', workGrade: 'II', investor: { name: 'Ban QLDA giả lập' } }],
     });
     render(<App loadHealth={healthy} />);
@@ -49,8 +51,8 @@ describe('Khung web', () => {
 
     fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'dung' } });
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-    expect(await screen.findByRole('link', { name: 'DA-GL-01' })).toBeInTheDocument();
-    expect(screen.getByText('Đầu tư công')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hôm nay' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/hom-nay');
     // Mọi lệnh gọi sau đăng nhập đều gửi mã thông báo.
     await waitFor(() => expect(server.fetchMock).toHaveBeenCalledWith('/api/du-an', expect.objectContaining({ headers: { Authorization: 'Bearer tok' } })));
   });
