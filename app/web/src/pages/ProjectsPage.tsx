@@ -27,7 +27,8 @@ export function ProjectsPage() {
     { key: 'ten', header: 'Tên dự án', wide: true, render: (p) => p.name },
     { key: 'cdt', header: 'Chủ đầu tư', render: (p) => p.investor?.name ?? '—' },
     { key: 'von', header: 'Nguồn vốn', render: (p) => label(p.fundingSource) },
-    { key: 'cap', header: 'Cấp công trình', render: (p) => p.workGrade ?? '—' },
+    // GL-7: mã danh mục hiện nhãn tiếng Việt (DAC_BIET → "Đặc biệt").
+    { key: 'cap', header: 'Cấp công trình', render: (p) => label(p.workGrade) },
   ];
   return (
     <section>
@@ -123,7 +124,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
                 <dt>Nguồn vốn</dt>
                 <dd>{label(p.fundingSource)}</dd>
                 <dt>Cấp công trình</dt>
-                <dd>{p.workGrade ?? '—'}</dd>
+                <dd>{label(p.workGrade)}</dd>
                 <dt>Chủ đầu tư</dt>
                 <dd>{p.investor?.name ?? '—'}</dd>
                 <dt>Ban quản lý</dt>

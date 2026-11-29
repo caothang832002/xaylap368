@@ -53,7 +53,7 @@ export const LABELS: Record<string, string> = {
   DANG_XEM_XET: 'Đang xem xét',
   DA_XAC_NHAN: 'Đã xác nhận',
   DAU_TU_CONG: 'Đầu tư công',
-  PPP: 'PPP',
+  PPP: 'Đối tác công tư (PPP)',
   TU_NHAN: 'Tư nhân',
   HON_HOP: 'Hỗn hợp',
   DU_THAU: 'Dự thầu',
