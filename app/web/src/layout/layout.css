@@ -391,6 +391,12 @@ a.bo-cuc-menu-muc:hover {
     display: inline-flex !important;
   }
 
+  /* GL-6b: danh sách thẻ chỉ hiện trên điện thoại (điều phối, lệnh sửa chữa) giữ bố cục lưới một cột của .ui-ds-the —
+     inline-flex làm các thẻ xếp hàng ngang, trang rộng hàng chục nghìn px khi có nhiều máy. */
+  ul.ui-ds-the.bo-cuc-chi-dien-thoai {
+    display: grid !important;
+  }
+
   .bo-cuc-chi-may-tinh {
     display: none !important;
   }

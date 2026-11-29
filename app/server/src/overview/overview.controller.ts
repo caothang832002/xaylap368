@@ -33,6 +33,22 @@ import { changeOverview, outstandingAdvance, overviewTotals, type OverviewRow } 
 import { loadCostReport } from '../cost/cost-report-queries.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
 
+const OVERVIEW_CONCURRENCY = 4;
+
+/** Chạy `fn` cho từng phần tử, tối đa `limit` việc cùng lúc; kết quả theo đúng thứ tự đầu vào. */
+export async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 interface Settings {
   at: Date;
   cashflow: Awaited<ReturnType<typeof cashflowConfig>>;
@@ -49,8 +65,9 @@ export class OverviewController {
     const settings: Settings = { at: ngay ? parseInput(zDate, ngay) : today(), cashflow: await cashflowConfig(this.prisma), thresholds: await reminderThresholds(this.prisma), confirmDays: await diaryConfirmDays(this.prisma) };
     const scoped = this.prisma.forUser(me);
     const projects = await scoped.project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
-    const rows = [];
-    for (const project of projects) rows.push({ duAnId: project.id, ma: project.code, ten: project.name, ...(await this.projectRow(scoped, me, project.id, settings)) });
+    // GL-6b: với bộ công ty giả lập (20 dự án) tính tuần tự từng dự án chậm quá 2 giây — tính song song theo nhóm nhỏ (không
+    // vượt số kết nối của Prisma), giữ nguyên thứ tự dự án. Chỉ đọc nên chạy song song không đổi số nào.
+    const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => ({ duAnId: project.id, ma: project.code, ten: project.name, ...(await this.projectRow(scoped, me, project.id, settings)) }));
     return {
       ngay: settings.at,
       mocNhacBaoLanhNgay: settings.thresholds,
