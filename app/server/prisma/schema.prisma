@@ -251,6 +251,8 @@ model Project {
   contracts        Contract[]
   followers        ProjectFollower[]
   setupWaivers     ProjectSetupWaiver[]
+  /// M26-4: cây thư mục hồ sơ tạo khi tạo dự án từ mẫu. Tài liệu và tự gom là việc M27.
+  folders          ProjectFolder[]
 
   @@index([phaseCode])
 }
@@ -5081,6 +5083,76 @@ model ProjectSetupWaiver {
 
   @@unique([projectId, stepCode])
   @@index([userId])
+}
+
+// ---------------------------------------------------------------- M26-4 (docs/58 mục C.3, C.4)
+// Dự án mẫu là dữ liệu TOÀN CÔNG TY: không có cột projectId, không quan hệ sang Project, Partner, User
+// (mã dự án gốc chỉ là chuỗi). Nội dung JSON không chứa đơn giá, tiền, đối tác, người, tệp.
+// Cây thư mục thuộc dự án, tạo khi tạo dự án từ mẫu. Tài liệu, phiên bản, tự gom, gói zip là việc M27.
+
+enum ProjectTemplateStatus {
+  NHAP
+  DANG_DUNG
+  LUU_TRU
+}
+
+enum ProjectTemplateSource {
+  TU_DU_AN
+  NAP_SAN
+}
+
+enum ProjectFolderKind {
+  THUONG
+  TU_GOM
+}
+
+/// Mẫu dự án. `content` theo lược đồ zod ở src/projects/template-content.ts.
+model ProjectTemplate {
+  id                String                @id @default(uuid()) @db.Uuid
+  code              String                @unique
+  name              String
+  fieldCode         String?
+  description       String?
+  sourceKind        ProjectTemplateSource
+  /// Mã dự án gốc khi nguồn là TU_DU_AN. Không phải khóa ngoại.
+  sourceProjectCode String?
+  version           Int                   @default(1)
+  status            ProjectTemplateStatus @default(NHAP)
+  /// Người lưu mẫu. Không quan hệ sang User (vết, giữ khi xóa dữ liệu cá nhân).
+  createdById       String?               @db.Uuid
+  content           Json
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@index([status])
+  @@index([fieldCode])
+}
+
+/// Thư mục hồ sơ của một dự án. M26-4 chỉ tạo cây khi tạo dự án từ mẫu; M27-1 thêm tài liệu.
+model ProjectFolder {
+  id                 String            @id @default(uuid()) @db.Uuid
+  projectId          String            @db.Uuid
+  /// Mã trong mẫu, để tạo lại đúng cây. Trống với thư mục lập tay sau này (M27).
+  templateCode       String?
+  name               String
+  parentId           String?           @db.Uuid
+  sortOrder          Int               @default(0)
+  kind               ProjectFolderKind @default(THUONG)
+  /// Cách tự gom (M27). M26-4 luôn để trống.
+  collectKind        String?
+  /// Vai trò tài khoản ngoài được xem (M27). M26-4 luôn là danh sách rỗng.
+  externalRoles      String[]          @default([])
+  requiredPermission String?
+  createdById        String?           @db.Uuid
+  createdAt          DateTime          @default(now())
+
+  project  Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent   ProjectFolder?  @relation("ProjectFolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children ProjectFolder[] @relation("ProjectFolderTree")
+
+  @@unique([projectId, templateCode])
+  @@index([projectId])
+  @@index([projectId, parentId])
 }
 
 // ---------------------------------------------------------------- M17-2 (docs/51 mục M17.3, M17.4; BID-01, BID-03)

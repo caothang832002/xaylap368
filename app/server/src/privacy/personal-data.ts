@@ -55,7 +55,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Kiểm soát truy cập: đăng nhập, xem và xuất dữ liệu nhạy cảm, thay đổi quyền.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU', ghiChu: 'Bảng chỉ thêm, cơ sở dữ liệu chặn sửa xóa. ' + KEEP_DOCUMENT,
   },
   {
-    ma: 'VET_VA_CHUNG_TU', chuThe: 'NGUOI_DUNG', ten: 'Người lập, duyệt, ký trên chứng từ và vết thao tác', truong: ['AuditLog.userId', 'SiteDiary.authorId', 'SiteDiaryConfirmation.userId', 'AcceptanceRecord.authorId', 'AcceptanceSignature.userId', 'AcceptanceSignature.signerName', 'ProjectSetupWaiver.userId'],
+    ma: 'VET_VA_CHUNG_TU', chuThe: 'NGUOI_DUNG', ten: 'Người lập, duyệt, ký trên chứng từ và vết thao tác', truong: ['AuditLog.userId', 'SiteDiary.authorId', 'SiteDiaryConfirmation.userId', 'AcceptanceRecord.authorId', 'AcceptanceSignature.userId', 'AcceptanceSignature.signerName', 'ProjectSetupWaiver.userId', 'ProjectTemplate.createdById', 'ProjectFolder.createdById'],
     mucDich: 'Truy được ai lập, duyệt, ký hợp đồng, nhật ký, biên bản nghiệm thu, kỳ thanh toán, phiếu kho… (danh sách đầy đủ các cột: USER_DOCUMENT_REFERENCES).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU', ghiChu: KEEP_DOCUMENT,
   },
   {
@@ -288,6 +288,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'BidEstimate.createdById',
   // M26-3: người đánh dấu bước khởi tạo là không áp dụng — vết thao tác, giữ.
   'ProjectSetupWaiver.userId',
+  // M26-4: người lưu mẫu và người tạo thư mục hồ sơ khi tạo dự án từ mẫu — vết thao tác, giữ.
+  'ProjectTemplate.createdById',
+  'ProjectFolder.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

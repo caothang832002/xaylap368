@@ -86,6 +86,7 @@ import { TodayController } from './today/today.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
+import { ProjectTemplatesController } from './projects/templates.controller.js';
 import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminders/notifier.js';
 import { NotificationsController } from './reminders/notifications.controller.js';
 import { ReminderCenterService } from './reminders/reminder-center.service.js';
@@ -107,6 +108,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ExternalPortalController,
     ProjectsController,
     ProjectSetupController, // M26-3: bước khởi tạo dự án, danh mục nhóm – lĩnh vực – giai đoạn, người theo dõi
+    ProjectTemplatesController, // M26-4: dự án mẫu — lưu theo phần, xem trước, tạo dự án từ mẫu
     OrgUnitsController,
     PartnersController,
     WbsController,

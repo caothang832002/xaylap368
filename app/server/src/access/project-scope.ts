@@ -152,6 +152,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M26-3 (docs/58 mục C.2): người theo dõi và bước khởi tạo đánh dấu không áp dụng thuộc dự án.
   ProjectFollower: 'projectId',
   ProjectSetupWaiver: 'projectId',
+  // M26-4 (docs/58 mục C.3): thư mục hồ sơ thuộc dự án. Mẫu dự án là danh mục toàn công ty, không có projectId.
+  ProjectFolder: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

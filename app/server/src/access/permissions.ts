@@ -113,6 +113,8 @@ export const PERMISSIONS = [
   'GIA_DU_THAU_SUA', // lập, sửa giá dự thầu, phương án, bảng giá; trình duyệt giá
   'GIA_DU_THAU_XEM', // xem giá dự thầu chi tiết (đơn giá, phân tích)
   'DAU_THAU_CHUYEN_DU_AN', // chuyển cơ hội trúng thành dự án
+  // M26-4 (docs/58 mục C.4): lưu dự án thành mẫu, sửa mẫu, lưu trữ mẫu. Tạo dự án từ mẫu dùng DU_AN_SUA toàn công ty.
+  'DU_AN_MAU_SUA',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -122,6 +124,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   PHONG_HOP_DONG: [
     'DU_AN_XEM',
     'DU_AN_SUA',
+    // M26-4 (docs/58 mục C.4): phòng hợp đồng lưu, sửa, lưu trữ mẫu. Tạo dự án từ mẫu nhờ DU_AN_SUA toàn công ty.
+    'DU_AN_MAU_SUA',
     'DANH_MUC_SUA',
     'HOP_DONG_SUA',
     'NHAN_SU_SUA',
@@ -151,6 +155,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'UY_QUYEN_LAP', 'KE_TOAN_ANH_XA', 'KE_TOAN_KET_NOI', 'KY_QUAN_TRI_KHOA', 'KY_QUAN_TRI_MO', 'DOI_CHIEU_KE_TOAN', 'CAP_PHOI_SUA', 'GIA_DU_THAU_XEM'], // M15-3 (docs/51 mục M15.5): khóa, mở lại kỳ quản trị; đối chiếu công nợ. M15-1: ánh xạ, hộp thư đi chứng từ kế toán. M14-1: kế toán trưởng duyệt trả hóa đơn nhà cung cấp nên được ủy quyền duyệt M17-1 (docs/51 mục M17.5): kế toán trưởng xem giá dự thầu chi tiết.
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
+    // M26-4 (docs/58 mục C.4): giám đốc dự án lưu dự án của mình thành mẫu, sửa và lưu trữ mẫu. Không có DU_AN_SUA nên không tạo được dự án từ mẫu.
+    'DU_AN_MAU_SUA',
     'PHU_LUC_DUYET',
     'QUY_DINH_AP_DUNG_XAC_NHAN',
     'GIAO_THAU_VUOT_DUYET',
