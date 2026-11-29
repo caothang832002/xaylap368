@@ -16,7 +16,9 @@ export type ReminderKind =
   // M14-1 (docs/51 mục M14.4): chứng từ chờ duyệt quá số giờ của cấp. Màn hình nguồn (Chờ tôi duyệt): việc M14-3.
   | 'CHO_DUYET'
   // M16-1b (docs/51 mục M16.4): mẻ trộn vượt sai số cân chưa ghi cách xử lý — không thuộc dự án. Màn hình nguồn (Trạm trộn): việc M16-4.
-  | 'TRAM_TRON';
+  | 'TRAM_TRON'
+  // M17-1 (docs/51 mục M17.4): chứng chỉ năng lực doanh nghiệp sắp hết hạn — không thuộc dự án. Màn hình nguồn (Hồ sơ năng lực): việc M17-4.
+  | 'DAU_THAU';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -63,6 +65,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   THAY_DOI: 'Thay đổi hợp đồng', MOC_HOP_DONG: 'Mốc hợp đồng', TIEN_DO: 'Tiến độ', CHI_PHI: 'Chi phí', CHAM_CONG: 'Chấm công',
   CHO_DUYET: 'Chờ duyệt', // M14-1: chứng từ chờ duyệt quá số giờ của cấp; màn hình Chờ tôi duyệt ở việc M14-3
   TRAM_TRON: 'Trạm trộn', // M16-1b: mẻ trộn vượt sai số cân chưa xử lý (không thuộc dự án); màn hình M16-4
+  DAU_THAU: 'Đấu thầu', // M17-1: chứng chỉ năng lực doanh nghiệp sắp hết hạn (không thuộc dự án); màn hình M17-4
   MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;

@@ -271,6 +271,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ManagementPeriod.lockedById',
   'ManagementPeriod.reopenedById',
   'AccountingBalanceImport.createdById',
+  // M17-1: người lập, người cho phép dùng, người tải tệp của kho hồ sơ năng lực — vết của hồ sơ công ty, giữ.
+  'ReferenceProject.createdById',
+  'ReferenceProject.usableById',
+  'CompanyCertificate.createdById',
+  'FinancialYear.createdById',
+  'CapabilityFile.uploadedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

@@ -153,6 +153,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
 export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
+  ReferenceProject:
+    'Công trình đã làm của kho hồ sơ năng lực (M17-1): danh mục toàn công ty, projectId chỉ là liên kết tùy chọn tới dự án trong phần mềm. Phòng kế hoạch không có DU_AN_XEM mà vẫn lập, lọc kho. Bộ điều khiển src/bidding/capability.controller.ts kiểm quyền NANG_LUC_XEM / NANG_LUC_SUA.',
   AccessLog: 'Nhật ký truy cập (M8-2): hệ thống ghi; chỉ người có quyền NHAT_KY_TRUY_CAP_XEM toàn công ty đọc (src/access/access-log.controller.ts).',
   RoleAssignment: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
   PermissionGrant: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
