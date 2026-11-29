@@ -310,3 +310,33 @@ describe('GL-1 (docs/59 mục 4): có "chuyện để xem" cho tổng quan lãnh
     }
   });
 });
+
+describe('GL-7 (docs/59 mục 3): địa phương của dự án, địa điểm và chủ đầu tư thống nhất', () => {
+  const CITIES = ['Hà Nội', 'Hải Phòng'];
+  const partner = (k: string): Json => data.doiTac.find((p: Json) => p.khoa === k);
+  // Hợp đồng nhận thầu của dự án thầu phụ cho tổng thầu ký với tổng thầu, không phải chủ đầu tư — chỉ xét trường chuDauTu.
+
+  it('GL-7: chủ đầu tư mang tên đúng địa phương của dự án; Hà Nội, Hải Phòng viết "thành phố", không viết "tỉnh"', () => {
+    for (const d of data.duAn) {
+      const cdt = partner(d.chuDauTu);
+      expect(cdt.vaiTro, d.ma).toContain('CHU_DAU_TU');
+      expect(cdt.ten, d.ma).toContain(d.tinh);
+      const prefix = CITIES.includes(d.tinh) ? 'thành phố' : 'tỉnh';
+      expect(d.diaDiem, d.ma).toMatch(new RegExp(`, ${prefix} ${d.tinh}$`));
+      if (cdt.ten.startsWith('Ban QLDA')) expect(cdt.ten, d.ma).toContain(`${prefix} ${d.tinh}`);
+      // Không nhắc tên tỉnh/thành phố khác trong tên chủ đầu tư.
+      for (const other of data.duAn.map((x: Json) => x.tinh)) if (other !== d.tinh) expect(cdt.ten, d.ma).not.toContain(other);
+    }
+    expect(FILE_TEXT).not.toMatch(/tỉnh (Hà Nội|Hải Phòng)/);
+  });
+
+  it('GL-7: ví dụ anh Cao Thắng nêu — GLC-NA-02 (Nghệ An) và GLC-DB-01 (Điện Biên) gắn ban QLDA của chính tỉnh đó', () => {
+    const byCode = (ma: string) => data.duAn.find((d: Json) => d.ma === ma);
+    expect(partner(byCode('GLC-NA-02').chuDauTu).ten).toBe('Ban QLDA đầu tư xây dựng công trình giao thông tỉnh Nghệ An giả lập');
+    expect(partner(byCode('GLC-DB-01').chuDauTu).ten).toBe('Ban QLDA đầu tư xây dựng công trình giao thông tỉnh Điện Biên giả lập');
+    expect(partner(byCode('GLC-HN-01').chuDauTu).ten).toBe('Ban QLDA đầu tư xây dựng công trình giao thông thành phố Hà Nội giả lập');
+    // Tài khoản chủ đầu tư của GLC-NA-01 gắn đúng chủ đầu tư của dự án đó.
+    const acc = data.nguoiDung.find((u: Json) => u.vaiTro === 'CHU_DAU_TU');
+    expect(acc.doiTac).toBe(byCode(acc.duAn[0]).chuDauTu);
+  });
+});

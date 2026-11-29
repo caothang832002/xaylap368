@@ -84,13 +84,14 @@ const NGUON_VON_CHI_TIET = [
   { ma: 'HON_HOP', ten: 'Vốn hỗn hợp nhiều nguồn', nhom: 'HON_HOP' },
 ].map((x) => ({ ...x, doiChieu: 'CHUA-DOI-CHIEU' }));
 
+// loai: đơn vị hành chính cấp tỉnh — Hà Nội, Hải Phòng là thành phố trực thuộc trung ương, không viết "tỉnh" (GL-7).
 const TINH = {
   NA: { ten: 'Nghệ An', lat: 18.95, lng: 105.3, khuVuc: ['Diễn Châu', 'Quỳnh Lưu', 'Tương Dương', 'Con Cuông', 'Nghi Lộc', 'Hưng Nguyên'] },
   HT: { ten: 'Hà Tĩnh', lat: 18.34, lng: 105.9, khuVuc: ['Kỳ Anh', 'Hương Sơn', 'Cẩm Xuyên'] },
   TH: { ten: 'Thanh Hóa', lat: 19.8, lng: 105.77, khuVuc: ['Nghi Sơn', 'Ngọc Lặc', 'Đông Sơn'] },
-  QB: { ten: 'Quảng Bình', lat: 17.47, lng: 106.6, khuVuc: ['Bố Trạch', 'Quảng Ninh (Quảng Bình)'] },
-  HN: { ten: 'Hà Nội', lat: 21.03, lng: 105.85, khuVuc: ['Long Biên', 'Hoàng Mai', 'Đông Anh'] },
-  HP: { ten: 'Hải Phòng', lat: 20.86, lng: 106.68, khuVuc: ['Hải An', 'An Dương'] },
+  QB: { ten: 'Quảng Bình', lat: 17.47, lng: 106.6, khuVuc: ['Bố Trạch', 'Quảng Trạch'] },
+  HN: { ten: 'Hà Nội', loai: 'thành phố', lat: 21.03, lng: 105.85, khuVuc: ['Long Biên', 'Hoàng Mai', 'Đông Anh'] },
+  HP: { ten: 'Hải Phòng', loai: 'thành phố', lat: 20.86, lng: 106.68, khuVuc: ['Hải An', 'An Dương'] },
   QN: { ten: 'Quảng Ninh', lat: 21.0, lng: 107.3, khuVuc: ['Cẩm Phả', 'Quảng Yên'] },
   NB: { ten: 'Ninh Bình', lat: 20.25, lng: 105.97, khuVuc: ['Gia Viễn', 'Yên Mô'] },
   LC: { ten: 'Lào Cai', lat: 22.48, lng: 103.97, khuVuc: ['Bảo Thắng', 'Sa Pa', 'Bát Xát'] },
@@ -100,6 +101,10 @@ const TINH = {
   DL: { ten: 'Đắk Lắk', lat: 12.67, lng: 108.04, khuVuc: ['Krông Pắc', 'Ea Kar'] },
   QT: { ten: 'Quảng Trị', lat: 16.75, lng: 107.18, khuVuc: ['Hướng Hóa', 'Gio Linh'] },
 };
+for (const t of Object.values(TINH)) {
+  t.loai ??= 'tỉnh';
+  t.tenDayDu = `${t.loai} ${t.ten}`; // "tỉnh Nghệ An", "thành phố Hà Nội"
+}
 
 // Hai mươi dự án (docs/59 mục 3). giaTri368Ty: phần giá trị của 368 (tỷ đồng, với dự thầu là giá dự thầu dự kiến).
 // soDong: số dòng khối lượng của toàn hợp đồng. tinhHuong: các "chuyện để xem" của tổng quan (mục 4).
@@ -220,8 +225,19 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
     }
     return keys;
   };
-  const tinhList = Object.values(TINH);
-  const chuDauTu = themDoiTac('cdt', 15, (i) => (i <= 6 ? `Ban QLDA giao thông tỉnh ${tinhList[i - 1].ten} giả lập` : i <= 11 ? `Ban QLDA đầu tư xây dựng khu vực ${tinhList[i - 1].ten} giả lập` : `Công ty Đầu tư hạ tầng giả lập ${tenHy[i]}`), ['CHU_DAU_TU', 'BAN_QUAN_LY']);
+  // Chủ đầu tư cùng địa phương với dự án (GL-7): mỗi tỉnh/thành phố có dự án vốn nhà nước một ban QLDA của chính địa
+  // phương đó; dự án vốn tư nhân một công ty đầu tư hạ tầng mang tên địa phương. Thứ tự: các ban theo thứ tự xuất hiện
+  // trong DU_AN, rồi các công ty tư nhân.
+  const loaiChuDauTu = (d) => (d.nguonVon === 'TU_NHAN' ? 'TU_NHAN' : 'BAN');
+  const dsChuDauTu = [];
+  for (const loai of ['BAN', 'TU_NHAN']) {
+    for (const d of DU_AN) if (loaiChuDauTu(d) === loai && !dsChuDauTu.some((x) => x.loai === loai && x.tinh === d.tinh)) dsChuDauTu.push({ loai, tinh: d.tinh });
+  }
+  const chuDauTu = themDoiTac('cdt', dsChuDauTu.length, (i) => {
+    const { loai, tinh } = dsChuDauTu[i - 1];
+    return loai === 'BAN' ? `Ban QLDA đầu tư xây dựng công trình giao thông ${TINH[tinh].tenDayDu} giả lập` : `Công ty Đầu tư hạ tầng ${TINH[tinh].ten} giả lập ${tenHy[i]}`;
+  }, ['CHU_DAU_TU', 'BAN_QUAN_LY']);
+  const chuDauTuCua = (d) => chuDauTu[dsChuDauTu.findIndex((x) => x.loai === loaiChuDauTu(d) && x.tinh === d.tinh)];
   const thauPhu = themDoiTac('tp', 10, (i) => `Công ty Thi công chuyên ngành giả lập ${tenHy[i + 2]}`, ['THAU_PHU']);
   const nhaCungCap = themDoiTac('ncc', 20, (i) => `Công ty ${['Vật liệu xây dựng', 'Thép', 'Xi măng', 'Nhựa đường', 'Cho thuê máy', 'Đá xây dựng', 'Dầm cầu', 'Thiết bị cầu'][i % 8]} giả lập ${tenHy[(i + 5) % tenHy.length]} ${i}`, ['NHA_CUNG_CAP']);
   const nganHang = themDoiTac('nh', 3, (i) => `Ngân hàng giả lập ${['Thịnh Phát', 'An Bình Giả', 'Phương Nam Giả'][i - 1]}`, ['NGAN_HANG']);
@@ -314,7 +330,7 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   doiTruong.slice(0, 3).forEach((nv, i) => tk(`doitruong.${i + 1}`, nv, 'DOI_TRUONG', { duAn: [duAnThiCong[i].ma] }));
   // Tài khoản ngoài (luôn theo một dự án, gắn đối tác): chỉ xem / làm việc trong đúng một dự án.
   tk('tvgs.na01', null, 'TU_VAN_GIAM_SAT', { hoTen: 'Tư vấn giám sát giả lập Vega', taiKhoanNgoai: true, doiTac: tuVan[0], duAn: ['GLC-NA-01'] });
-  tk('cdt.na01', null, 'CHU_DAU_TU', { hoTen: 'Đại diện chủ đầu tư giả lập', taiKhoanNgoai: true, doiTac: chuDauTu[0], duAn: ['GLC-NA-01'], chiXem: true });
+  tk('cdt.na01', null, 'CHU_DAU_TU', { hoTen: 'Đại diện chủ đầu tư giả lập', taiKhoanNgoai: true, doiTac: chuDauTuCua(DU_AN.find((d) => d.ma === 'GLC-NA-01')), duAn: ['GLC-NA-01'], chiXem: true });
   tk('thauphu.na01', null, 'THAU_PHU', { hoTen: 'Chỉ huy thầu phụ giả lập', taiKhoanNgoai: true, doiTac: thauPhu[0], duAn: ['GLC-NA-01'] });
 
   // ---- tổ đội (25) và công nhân (250–350)
@@ -406,7 +422,7 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   for (const d of DU_AN.filter((x) => ['DANG_THI_CONG', 'TAM_DUNG'].includes(x.giaiDoan))) kho.push({ ma: `${d.ma}-KHO`, ten: `Kho công trình ${d.ten}`, loai: 'CONG_TRINH', duAn: d.ma });
 
   // ---- hai mươi dự án
-  const duAn = DU_AN.map((d, idx) => taoDuAn(r, d, idx, { chuDauTu, tuVan, lienDanh, thauPhu, nganHang, nhanSuDuAn, gdda }));
+  const duAn = DU_AN.map((d, idx) => taoDuAn(r, d, idx, { chuDauTuCua, tuVan, lienDanh, thauPhu, nganHang, nhanSuDuAn, gdda }));
 
   // ---- điều động tổ đội và máy về các dự án đang thi công; cố ý trùng lịch hai máy để bảng điều phối có ô đỏ.
   const dieuDong = [];
@@ -451,7 +467,7 @@ function taoDuAn(r, d, idx, ctx) {
   const tinh = TINH[d.tinh];
   const nhomVon = NGUON_VON_CHI_TIET.find((x) => x.ma === d.nguonVon).nhom;
   const khuVuc = r.pick(tinh.khuVuc);
-  const chuDauTu = d.hinhThuc === 'THAU_PHU_CHO_TONG_THAU' ? ctx.chuDauTu[12] : ctx.chuDauTu[idx % 12];
+  const chuDauTu = ctx.chuDauTuCua(d);
   const toaDo = { viDo: Number((tinh.lat + (r.next() - 0.5) * 0.3).toFixed(4)), kinhDo: Number((tinh.lng + (r.next() - 0.5) * 0.3).toFixed(4)) };
   const laCau = d.kieu.startsWith('CAU');
   const kmBatDau = r.int(0, 80) * 1000 + r.int(0, 9) * 100;
@@ -532,7 +548,7 @@ function taoDuAn(r, d, idx, ctx) {
     ma: d.ma,
     ten: `${d.ten} (giả lập)`,
     tinh: tinh.ten,
-    diaDiem: `Khu vực ${khuVuc}, ${tinh.ten}`,
+    diaDiem: `Khu vực ${khuVuc}, ${tinh.tenDayDu}`,
     lyTrinh: { tu: km(kmBatDau), den: km(mHienTai) },
     toaDo,
     loaiCongTrinh: 'GIAO_THONG',
