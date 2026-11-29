@@ -1,10 +1,11 @@
 // M7-2 (docs/46 mục M7): thông báo nhắc hạn trong ứng dụng của người đang đăng nhập.
 // - Mở hộp thông báo là phần mềm soát bảng nhắc hạn của người đó và ghi thông báo cho mục nào vừa sang mốc mới (không gửi trùng
 //   trong cùng mốc). Quản trị có thể cho gửi nhắc cho mọi người một lượt (để máy chủ gọi theo lịch hằng ngày).
-// - Mỗi người chỉ thấy, chỉ đánh dấu được thông báo của chính mình, và chỉ của dự án mình còn được xem.
+// - Mỗi người chỉ thấy, chỉ đánh dấu được thông báo của chính mình, và chỉ của dự án mình còn được xem. M16-1b: cộng thêm thông báo
+//   KHÔNG thuộc dự án của chính mình (nhắc TRAM_TRON — trạm trộn là danh mục toàn công ty).
 import { Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { can, type UserContext } from '../access/user-context.js';
+import { can, visibleProjects, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
@@ -13,6 +14,13 @@ import { ReminderNotificationService } from './notifier.js';
 import { daysBetween } from './reminders.js';
 
 const DispatchInput = z.object({ ngay: zDate.optional() });
+
+/** Điều kiện "thông báo của tôi": của chính mình VÀ (dự án mình còn được xem HOẶC không thuộc dự án) — thay cho lớp lọc phạm vi, vốn bỏ dòng không có dự án. */
+function mine(me: UserContext, extra: Record<string, unknown> = {}) {
+  const projects = visibleProjects(me);
+  const scope = projects === 'ALL' ? {} : { OR: [{ projectId: null }, { projectId: { in: [...projects] } }] };
+  return { userId: me.userId, ...scope, ...extra };
+}
 
 @Controller()
 export class NotificationsController {
@@ -26,9 +34,8 @@ export class NotificationsController {
   async inbox(@CurrentUser() me: UserContext, @Query('chuaDoc') unreadOnly?: string) {
     const at = today();
     const moi = await this.service.dispatchFor(me, at);
-    const scoped = this.prisma.forUser(me);
-    const rows = await scoped.reminderNotification.findMany({ where: { userId: me.userId, ...(unreadOnly === '1' || unreadOnly === 'true' ? { readAt: null } : {}) }, orderBy: [{ createdAt: 'desc' }, { dueDate: 'asc' }], take: 200 });
-    const chuaDoc = await scoped.reminderNotification.count({ where: { userId: me.userId, readAt: null } });
+    const rows = await this.prisma.reminderNotification.findMany({ where: mine(me, unreadOnly === '1' || unreadOnly === 'true' ? { readAt: null } : {}), orderBy: [{ createdAt: 'desc' }, { dueDate: 'asc' }], take: 200 });
+    const chuaDoc = await this.prisma.reminderNotification.count({ where: mine(me, { readAt: null }) });
     return {
       chuaDoc,
       moi,
@@ -41,17 +48,16 @@ export class NotificationsController {
 
   @Post('thong-bao/da-doc-tat-ca')
   async readAll(@CurrentUser() me: UserContext) {
-    const changed = await this.prisma.forUser(me).reminderNotification.updateMany({ where: { userId: me.userId, readAt: null }, data: { readAt: new Date() } });
+    const changed = await this.prisma.reminderNotification.updateMany({ where: mine(me, { readAt: null }), data: { readAt: new Date() } });
     return { daDanhDau: changed.count, chuaDoc: 0 };
   }
 
   @Post('thong-bao/:id/da-doc')
   async read(@CurrentUser() me: UserContext, @Param('id') id: string) {
-    const scoped = this.prisma.forUser(me);
-    const row = zUuid.safeParse(id).success ? await scoped.reminderNotification.findFirst({ where: { id, userId: me.userId } }) : null;
+    const row = zUuid.safeParse(id).success ? await this.prisma.reminderNotification.findFirst({ where: mine(me, { id }) }) : null;
     if (!row) throw new NotFoundException('Không tìm thấy thông báo.');
-    if (!row.readAt) await scoped.reminderNotification.updateMany({ where: { id, userId: me.userId, readAt: null }, data: { readAt: new Date() } });
-    return { id, chuaDoc: await scoped.reminderNotification.count({ where: { userId: me.userId, readAt: null } }) };
+    if (!row.readAt) await this.prisma.reminderNotification.updateMany({ where: mine(me, { id, readAt: null }), data: { readAt: new Date() } });
+    return { id, chuaDoc: await this.prisma.reminderNotification.count({ where: mine(me, { readAt: null }) }) };
   }
 
   /** Gửi nhắc cho mọi tài khoản đang hoạt động (quản trị; để gọi theo lịch hằng ngày). Chạy lại trong cùng mốc không gửi trùng. */

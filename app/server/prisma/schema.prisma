@@ -2822,7 +2822,8 @@ model WarrantyClaim {
 model ReminderNotification {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @db.Uuid
-  projectId String    @db.Uuid
+  /// M16-1b: null khi mục nhắc không thuộc dự án (mẻ trộn cần xử lý của trạm trộn — trạm là danh mục toàn công ty).
+  projectId String?   @db.Uuid
   key       String
   kind      String
   entityId  String
@@ -4513,6 +4514,8 @@ model MixingPlant {
   scaleMachineId String?  @db.Uuid
   managerId      String?  @db.Uuid
   active         Boolean  @default(true)
+  /// M16-1b: mẫu ghép cột tệp xuất của máy trạm đã lưu ({ trangTinh, dongTieuDe, banGhep }), dùng lại cho lần nhập sau.
+  fileMapping    Json?
   createdById    String?  @db.Uuid
   createdAt      DateTime @default(now())
 

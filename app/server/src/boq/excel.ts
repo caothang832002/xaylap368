@@ -6,14 +6,25 @@ import type { BoqSheet, CellValue } from './readers/types.js';
 const MAX_ROWS = 20_000;
 const MAX_COLS = 60;
 
-function cellToValue(value: ExcelJS.CellValue): CellValue {
+/** Tùy chọn đọc. `keepTime`: ô ngày giờ có phần giờ khác 0 đọc thành "YYYY-MM-DD HH:mm:ss" (giờ ghi trong tệp, không đổi múi giờ) — M16-1b. */
+export interface ReadOptions {
+  keepTime?: boolean;
+}
+
+function dateToValue(value: Date, keepTime: boolean): string {
+  const iso = value.toISOString();
+  if (!keepTime || iso.slice(11, 19) === '00:00:00') return iso.slice(0, 10);
+  return `${iso.slice(0, 10)} ${iso.slice(11, 19)}`;
+}
+
+function cellToValue(value: ExcelJS.CellValue, keepTime = false): CellValue {
   if (value === null || value === undefined) return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'string') return value.trim() === '' ? null : value.trim();
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) return dateToValue(value, keepTime);
   if (typeof value === 'object') {
-    if ('result' in value) return cellToValue((value as ExcelJS.CellFormulaValue).result as ExcelJS.CellValue);
+    if ('result' in value) return cellToValue((value as ExcelJS.CellFormulaValue).result as ExcelJS.CellValue, keepTime);
     if ('richText' in value) return cellToValue((value as ExcelJS.CellRichTextValue).richText.map((r) => r.text).join(''));
     if ('text' in value) return cellToValue((value as ExcelJS.CellHyperlinkValue).text);
     if ('error' in value) return null;
@@ -23,7 +34,7 @@ function cellToValue(value: ExcelJS.CellValue): CellValue {
 
 export class UnsupportedFileError extends Error {}
 
-export async function readWorkbook(buffer: Buffer): Promise<BoqSheet[]> {
+export async function readWorkbook(buffer: Buffer, options: ReadOptions = {}): Promise<BoqSheet[]> {
   // Tệp .xlsx là tệp zip, bắt đầu bằng "PK". Tệp .xls cũ bắt đầu bằng chữ ký OLE D0 CF 11 E0.
   if (buffer.length >= 4 && buffer.readUInt32BE(0) === 0xd0cf11e0) {
     throw new UnsupportedFileError('Tệp .xls (Excel 97-2003) chưa được hỗ trợ. Hãy mở bằng Excel và lưu lại dạng .xlsx.');
@@ -49,7 +60,7 @@ export async function readWorkbook(buffer: Buffer): Promise<BoqSheet[]> {
         const cell = row.getCell(c);
         // Ô gộp: ExcelJS trả giá trị của ô gốc qua cell.master.
         const source = cell.isMerged ? cell.master : cell;
-        values.push(cellToValue(source.value));
+        values.push(cellToValue(source.value, options.keepTime ?? false));
       }
       while (values.length > 0 && values[values.length - 1] === null) values.pop();
       rows.push(values);

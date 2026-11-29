@@ -14,14 +14,17 @@ export type ReminderKind =
   | 'CHAM_CONG'
   | 'MAY_THI_CONG'
   // M14-1 (docs/51 mục M14.4): chứng từ chờ duyệt quá số giờ của cấp. Màn hình nguồn (Chờ tôi duyệt): việc M14-3.
-  | 'CHO_DUYET';
+  | 'CHO_DUYET'
+  // M16-1b (docs/51 mục M16.4): mẻ trộn vượt sai số cân chưa ghi cách xử lý — không thuộc dự án. Màn hình nguồn (Trạm trộn): việc M16-4.
+  | 'TRAM_TRON';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
 export interface Item {
   loai: ReminderKind;
   id: string;
-  duAnId?: string;
+  /** null: mục không thuộc dự án (TRAM_TRON). */
+  duAnId?: string | null;
   moTa: string;
   hetHan: string;
   khoa?: string;
@@ -39,7 +42,7 @@ export interface NotificationRow {
   id: string;
   loai: ReminderKind;
   doiTuongId: string;
-  duAnId: string;
+  duAnId: string | null;
   noiDung: string;
   hetHan: string;
   mucNhac: 'QUA_HAN' | 'MOC';
@@ -59,6 +62,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   NHAT_KY: 'Nhật ký', TON_TAI_NGHIEM_THU: 'Tồn tại nghiệm thu', DE_TRINH: 'Đề trình', HOI_DAP: 'Hỏi đáp kỹ thuật', TON_TAI: 'Tồn tại', THANH_TOAN: 'Thanh toán', HOA_DON: 'Hóa đơn',
   THAY_DOI: 'Thay đổi hợp đồng', MOC_HOP_DONG: 'Mốc hợp đồng', TIEN_DO: 'Tiến độ', CHI_PHI: 'Chi phí', CHAM_CONG: 'Chấm công',
   CHO_DUYET: 'Chờ duyệt', // M14-1: chứng từ chờ duyệt quá số giờ của cấp; màn hình Chờ tôi duyệt ở việc M14-3
+  TRAM_TRON: 'Trạm trộn', // M16-1b: mẻ trộn vượt sai số cân chưa xử lý (không thuộc dự án); màn hình M16-4
   MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
@@ -71,7 +75,7 @@ export const KIND_ORDER = Object.keys(KIND_LABELS) as ReminderKind[];
  * M7-3: bảo hiểm và bảo hành mở đúng hợp đồng bảo hiểm, đợt bảo hành; kiểm định và yêu cầu sửa chữa bảo hành mở thẻ danh sách (mã
  * của dòng nhắc là mã lần kiểm định, mã yêu cầu — không phải mã thiết bị, mã đợt bảo hành).
  */
-export function sourcePath(loai: ReminderKind, id: string, duAnId?: string, khoa?: string): string | null {
+export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | null, khoa?: string): string | null {
   if (loai === 'BAO_LANH') return 'bao-lanh';
   if (loai === 'NHAT_KY') return `nhat-ky/${id}`;
   if (loai === 'TON_TAI_NGHIEM_THU') return `nghiem-thu/${id}`;

@@ -23,7 +23,7 @@ function levelBadge(overdue: boolean) {
   return overdue ? <StatusBadge tone="loi">Hết hạn</StatusBadge> : <StatusBadge tone="cho">Cảnh báo</StatusBadge>;
 }
 
-function openLink(loai: Item['loai'], id: string, duAnId: string | undefined, label: string, khoa?: string) {
+function openLink(loai: Item['loai'], id: string, duAnId: string | null | undefined, label: string, khoa?: string) {
   const path = sourcePath(loai, id, duAnId, khoa);
   return path ? (
     <a href={href(path)} aria-label={`Mở: ${label}`}>
@@ -33,7 +33,7 @@ function openLink(loai: Item['loai'], id: string, duAnId: string | undefined, la
 }
 
 /** Thông báo chưa xem của người đang đăng nhập. Máy chủ chưa có API thông báo (bản cũ) thì không hiện khối này. */
-function NewNotifications({ projectName }: { projectName: (id: string | undefined) => string }) {
+function NewNotifications({ projectName }: { projectName: (id: string | null | undefined) => string }) {
   const inbox = useLoad(() => api.get<Inbox>('/thong-bao?chuaDoc=1'), []);
   if (!inbox.data) return null;
   const rows = inbox.data.muc;
@@ -89,7 +89,7 @@ export function RemindersPage() {
   const all = useLoad(() => api.get<Board>('/nhac-han'), []);
   const projects = useLoad(() => api.get<ProjectOption[]>('/du-an'), []);
   const projectList = Array.isArray(projects.data) ? projects.data : [];
-  const projectName = (id: string | undefined) => {
+  const projectName = (id: string | null | undefined) => {
     const p = projectList.find((x) => x.id === id);
     return p ? p.code : '';
   };

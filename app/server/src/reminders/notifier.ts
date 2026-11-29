@@ -20,7 +20,8 @@ export interface ReminderMessage {
   khoa: string;
   loai: string;
   doiTuongId: string;
-  duAnId: string;
+  /** null: mục không thuộc dự án (TRAM_TRON — M16-1b). */
+  duAnId: string | null;
   noiDung: string;
   hetHan: Date;
   muc: { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
@@ -68,13 +69,17 @@ export class ReminderNotificationService {
     const board = await this.center.board(me, at);
     if (board.muc.length === 0) return 0;
     const scoped = this.prisma.forUser(me);
-    const sent = new Set((await scoped.reminderNotification.findMany({ where: { userId: me.userId, key: { in: board.muc.map((m) => m.khoa) } }, select: { key: true } })).map((n) => n.key));
+    // Đọc khóa đã gửi không qua lớp lọc (chỉ dòng của chính người này) để thấy cả thông báo không thuộc dự án.
+    const sent = new Set((await this.prisma.reminderNotification.findMany({ where: { userId: me.userId, key: { in: board.muc.map((m) => m.khoa) } }, select: { key: true } })).map((n) => n.key));
     let created = 0;
     for (const item of board.muc) {
       if (sent.has(item.khoa)) continue;
       const channels = this.notifiers.map((n) => n.kenh);
       // Ràng buộc duy nhất (người nhận, khóa) chặn gửi trùng cả khi hai lượt gửi chạy cùng lúc.
-      const inserted = await scoped.reminderNotification.createMany({
+      // Mục không thuộc dự án (M16-1b): lớp lọc phạm vi chỉ nhận dòng có dự án, nên ghi thẳng — dòng là của chính người này, mục lấy từ
+      // bảng nhắc hạn của người đó (đã kiểm quyền TRAM_TRON_GHI).
+      const writer = item.duAnId === null ? this.prisma : scoped;
+      const inserted = await writer.reminderNotification.createMany({
         data: [{ userId: me.userId, projectId: item.duAnId, key: item.khoa, kind: item.loai, entityId: item.id, message: item.moTa, dueDate: item.hetHan, level: item.muc.kind, milestone: item.muc.kind === 'MOC' ? item.muc.moc : null, channels }],
         skipDuplicates: true,
       });

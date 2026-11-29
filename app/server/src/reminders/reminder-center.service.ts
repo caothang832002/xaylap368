@@ -21,6 +21,7 @@ import { timesheetReminders } from '../labor/timesheet-reminders.js';
 import { machineReminders } from '../machines/machine-service.js';
 import { rentalReminders } from '../machines/machine-rentals.controller.js';
 import { approvalReminders } from '../approvals/approval-service.js';
+import { mixingReminders } from '../mixing/mixing-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -37,7 +38,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -67,7 +68,8 @@ export class ReminderCenterService {
     const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null } }, orderBy: { certExpiry: 'asc' } });
     const confirmDays = await diaryConfirmDays(this.prisma);
     const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
-    const all: { loai: ReminderKind; id: string; khoaId?: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+    // duAnId null: mục không thuộc dự án (TRAM_TRON — trạm trộn là danh mục toàn công ty, M16-1b).
+    const all: { loai: ReminderKind; id: string; khoaId?: string; duAnId: string | null; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
       // M11-3 (docs/47 mục 4.6, 4.7): hạn thông báo và chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt.
       ...(await changeReminders(this.prisma, me, at, thresholds)),
       // M12-3 (docs/48 mục 4.3): công việc chậm và công việc có nguy cơ trễ mốc hợp đồng của các bản tiến độ đang dùng.
@@ -82,6 +84,8 @@ export class ReminderCenterService {
       ...(await rentalReminders(this.prisma, me, at)),
       // M14-1 (docs/51 mục M14.4): chứng từ chờ đúng người này duyệt (kể cả duyệt thay theo ủy quyền) quá số giờ của cấp.
       ...(await approvalReminders(this.prisma, me, at)),
+      // M16-1b (docs/51 mục M16.4): mẻ trộn vượt sai số cân chưa ghi cách xử lý (người có TRAM_TRON_GHI; không thuộc dự án).
+      ...(await mixingReminders(this.prisma, me, at)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

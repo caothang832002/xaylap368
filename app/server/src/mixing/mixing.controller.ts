@@ -5,9 +5,12 @@
 // - Lập, sửa trạm và cấu hình tramTron: TRAM_TRON_GHI / CAP_PHOI_SUA ở vai trò toàn công ty.
 // - Kho nguyên liệu phải là kho công ty (projectId null) để nguyên liệu xuất cho trạm không ghi vào chi phí dự án (docs/51 M16.4).
 // - Phiên bản cấp phối đã duyệt không sửa; mẻ luôn lấy phiên bản đã duyệt hiệu lực tại ngày trộn, người ghi không chọn phiên bản khác.
-// - Nhập tệp trạm (xem trước) và nhắc TRAM_TRON ở trung tâm nhắc hạn: việc M16-1b.
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
+// - M16-1b: nhập tệp xuất từ máy tính điều khiển trạm (mixing-import.ts) — xem trước rồi mới ghi; mẻ trùng số cùng trạm cùng ngày bỏ qua
+//   và báo; có dòng lỗi thì không ghi dòng nào. Nhắc TRAM_TRON ở trung tâm nhắc hạn: mixing-reminders.ts.
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpException, NotFoundException, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
+import { Prisma } from '../generated/prisma/client.js';
 import { canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
@@ -15,6 +18,9 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { readWorkbook, UnsupportedFileError } from '../boq/excel.js';
+import type { BoqSheet } from '../boq/readers/types.js';
+import { batchKey, detectStationHeader, findDuplicates, parseStationRows, StationMappingInput, type StationColumnMapping } from './mixing-import.js';
 import { NUMBER_PREFIX } from '../stock/stock-vouchers.controller.js';
 import {
   aggregateConsumption,
@@ -105,6 +111,21 @@ const BatchInput = z
   .strict();
 const ResolveInput = z.object({ cachXuLy: z.string().trim().min(1, 'Phải ghi cách xử lý.').max(2000) }).strict();
 const ConsumeInput = z.object({ ngay: zDate }).strict();
+/** Trường đi kèm tệp trạm (multipart: mọi trường là chuỗi). */
+const StationFileFields = z
+  .object({
+    trangTinh: z.string().trim().max(100).optional(),
+    dongTieuDe: z.coerce.number().int().min(1).max(1000).optional(),
+    banGhep: z.string().max(20_000).optional(),
+    luuBanGhep: z.enum(['true', 'false']).optional(),
+  })
+  .passthrough();
+const SavedStationMapping = z.object({ trangTinh: z.string().nullable(), dongTieuDe: z.number().int().min(1), banGhep: StationMappingInput });
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+interface UploadedExcel {
+  originalname: string;
+  buffer: Buffer;
+}
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const vnDate = (d: Date) => iso(d)!.split('-').reverse().join('/');
@@ -461,6 +482,175 @@ export class MixingController {
     });
   }
 
+  // ---------------------------------------------------------------- M16-1b: nhập tệp trạm
+
+  /** Xem trước tệp xuất của máy trạm: dòng tiêu đề, cách ghép cột, từng mẻ (phiên bản cấp phối, sai số dự kiến), mẻ trùng, dòng lỗi. Không ghi gì. */
+  @Post('tram-tron/:id/me-tron/doc-thu')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  async previewStationFile(@CurrentUser() me: UserContext, @Param('id') id: string, @UploadedFile() file: UploadedExcel | undefined, @Body() body: unknown) {
+    this.requireRecord(me);
+    const plant = await this.plantOr404(id);
+    const { view } = await this.analyseStationFile(plant, file, parseInput(StationFileFields, body ?? {}));
+    return view;
+  }
+
+  /**
+   * Nhập tệp trạm: có dòng lỗi thì không ghi dòng nào (sửa tệp hoặc cách ghép cột rồi nhập lại); mẻ trùng số cùng trạm cùng ngày bỏ qua và
+   * báo; các mẻ mới ghi trong MỘT giao dịch, nguồn TEP_TRAM (cùng hàm tính với nhập tay). `luuBanGhep=true`: lưu cách ghép cột cho lần sau.
+   */
+  @Post('tram-tron/:id/me-tron/nhap-tep')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  async importStationFile(@CurrentUser() me: UserContext, @Param('id') id: string, @UploadedFile() file: UploadedExcel | undefined, @Body() body: unknown) {
+    this.requireRecord(me);
+    const plant = await this.plantOr404(id);
+    if (!plant.active) throw new ConflictException('Trạm đã ngừng dùng, không ghi mẻ mới được.');
+    const fields = parseInput(StationFileFields, body ?? {});
+    const { view, prepared, mappingToSave } = await this.analyseStationFile(plant, file, fields);
+    if (view.loi.length > 0) throw new BadRequestException({ message: 'Tệp còn dòng lỗi, chưa nhập mẻ nào. Sửa tệp hoặc cách ghép cột rồi thử lại.', ...view });
+    try {
+      const ids = await this.prisma.$transaction(
+        async (tx) => {
+          const out: string[] = [];
+          for (const p of prepared) out.push(await insertBatch(tx, me, plant.id, p, 'TEP_TRAM'));
+          if (fields.luuBanGhep === 'true') await tx.mixingPlant.update({ where: { id: plant.id }, data: { fileMapping: mappingToSave as unknown as Prisma.InputJsonValue } });
+          await writeAudit(tx, {
+            entityType: 'MixingPlant', entityId: plant.id, action: 'NHAP_TEP_TRAM', projectId: null, userId: me.userId,
+            after: { tep: file?.originalname ?? null, trangTinh: view.trangTinh, dongTieuDe: view.dongTieuDe, soMeMoi: out.length, soMeTrung: view.tongHop.soMeTrung, luuBanGhep: fields.luuBanGhep === 'true' },
+          });
+          return out;
+        },
+        { timeout: 120_000, maxWait: 10_000 },
+      );
+      return { daNhap: ids.length, meIds: ids, boQuaTrung: view.dong.filter((d) => d.trung).map((d) => ({ dongTep: d.dongTep, so: d.so, ngay: d.ngay, lyDo: d.trung })), soMeCanXuLy: view.tongHop.soMeCanXuLy, daLuuBanGhep: fields.luuBanGhep === 'true' };
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') throw new ConflictException('Có mẻ vừa được ghi trùng số trong lúc nhập; hãy xem trước lại tệp.');
+      throw error;
+    }
+  }
+
+  private async analyseStationFile(plant: Awaited<ReturnType<MixingController['plantOr404']>>, file: UploadedExcel | undefined, fields: z.infer<typeof StationFileFields>) {
+    if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp Excel (trường "tep").');
+    let sheets: BoqSheet[];
+    try {
+      sheets = await readWorkbook(file.buffer, { keepTime: true });
+    } catch (error) {
+      if (error instanceof UnsupportedFileError) throw new BadRequestException(error.message);
+      throw error;
+    }
+    if (sheets.length === 0) throw new BadRequestException('Tệp không có trang nào.');
+    // Mã vật tư trong các cấp phối của trạm: để tự dò cột thực cân theo tiêu đề.
+    const designMaterialIds = (await this.prisma.mixDesignComponent.findMany({ where: { design: { plantId: plant.id } }, select: { materialId: true }, distinct: ['materialId'] })).map((c) => c.materialId);
+    const knownCodes = (await this.prisma.material.findMany({ where: { id: { in: designMaterialIds } }, select: { code: true } })).map((m) => m.code);
+    const savedParsed = SavedStationMapping.safeParse(plant.fileMapping);
+    const saved = savedParsed.success ? savedParsed.data : null;
+
+    let mapping: StationColumnMapping | null = null;
+    let headerRow: number | null = fields.dongTieuDe ? fields.dongTieuDe - 1 : null;
+    let source: 'GUI_KEM' | 'DA_LUU' | 'TU_NHAN';
+    const sheetName = fields.trangTinh ?? (fields.banGhep === undefined ? saved?.trangTinh ?? undefined : undefined);
+    let sheet = sheetName ? sheets.find((s) => s.name === sheetName) : undefined;
+    if (sheetName && !sheet) throw new BadRequestException({ message: `Tệp không có trang "${sheetName}".`, cacTrangTinh: sheets.map((s) => s.name) });
+    if (fields.banGhep !== undefined) {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(fields.banGhep);
+      } catch {
+        throw new BadRequestException('Cách ghép cột (banGhep) không phải JSON hợp lệ.');
+      }
+      mapping = parseInput(StationMappingInput, raw);
+      sheet ??= sheets[0];
+      source = 'GUI_KEM';
+    } else if (saved) {
+      mapping = saved.banGhep;
+      sheet ??= sheets[0];
+      headerRow ??= saved.dongTieuDe - 1;
+      source = 'DA_LUU';
+    } else {
+      source = 'TU_NHAN';
+      const candidates = sheet ? [sheet] : sheets;
+      for (const s of candidates) {
+        const found = headerRow !== null ? detectStationHeader({ name: s.name, rows: [s.rows[headerRow] ?? []] }, knownCodes) : detectStationHeader(s, knownCodes);
+        if (found) {
+          sheet = s;
+          mapping = found.mapping;
+          headerRow ??= found.headerRow;
+          break;
+        }
+      }
+    }
+    if (!sheet || !mapping || headerRow === null) {
+      throw new BadRequestException({
+        message: 'Không nhận dạng được dòng tiêu đề của tệp trạm. Hãy chỉ rõ dòng tiêu đề (dongTieuDe) và cách ghép cột (banGhep): cột số mẻ, thời điểm trộn (hoặc ngày và giờ), mã cấp phối, khối lượng, và cột thực cân của từng mã vật tư.',
+        cacTrangTinh: sheets.map((s) => s.name),
+      });
+    }
+    const parsed = parseStationRows(sheet, headerRow, mapping);
+    const loi = [...parsed.loi];
+    const codes = [...new Set(mapping.thanhPhan.map((c) => c.maVatTu))];
+    const materials = await this.prisma.material.findMany({ where: { code: { in: codes } }, select: { id: true, code: true } });
+    const idOfCode = new Map(materials.map((m) => [m.code, m.id]));
+    const codeOfId = new Map(materials.map((m) => [m.id, m.code]));
+    const unknown = codes.filter((c) => !idOfCode.has(c));
+    if (unknown.length) loi.unshift(`Mã vật tư ${unknown.map((c) => `"${c}"`).join(', ')} trong cách ghép cột không có trong danh mục vật tư.`);
+    const existing = await this.prisma.mixBatch.findMany({ where: { plantId: plant.id, number: { in: [...new Set(parsed.dong.map((r) => r.so))] } }, select: { number: true, mixDay: true } });
+    const duplicates = findDuplicates(parsed.dong, new Set(existing.map((b) => batchKey(iso(b.mixDay)!, b.number))));
+    const cache = newBatchCache();
+    const prepared: PreparedBatch[] = [];
+    const dong: {
+      dongTep: number; so: string; thoiDiemTron: string; ngay: string; maCapPhoi: string; phienBanCapPhoi: number | null; khoiLuong: string; doAm: string | null;
+      trangThaiDuKien: 'BINH_THUONG' | 'CAN_XU_LY' | null; trung: 'DA_CO' | 'TRUNG_TRONG_TEP' | null; loi: string[];
+      thanhPhan: { maVatTu: string; vatTuId: string | null; dat: string | null; thucCan: string; soLo: string | null; saiSoChoPhep: number | null; lech: number | null; vuot: boolean }[];
+    }[] = [];
+    for (const [i, r] of parsed.dong.entries()) {
+      const base = {
+        dongTep: r.dongTep, so: r.so, thoiDiemTron: r.thoiDiemTron, ngay: r.thoiDiemTron.slice(0, 10), maCapPhoi: r.maCapPhoi, khoiLuong: formatQuantity(r.khoiLuong), doAm: r.doAm,
+        trung: duplicates.get(i) ?? null,
+      };
+      const rawComponents = r.thanhPhan.map((c) => ({ maVatTu: c.maVatTu, vatTuId: idOfCode.get(c.maVatTu) ?? null, dat: c.dat === null ? null : formatQuantity(c.dat), thucCan: formatQuantity(c.thucCan), soLo: c.soLo, saiSoChoPhep: null, lech: null, vuot: false }));
+      if (base.trung || unknown.length) {
+        dong.push({ ...base, phienBanCapPhoi: null, trangThaiDuKien: null, loi: [], thanhPhan: rawComponents });
+        continue;
+      }
+      const input: BatchInputValue = {
+        so: r.so, thoiDiemTron: r.thoiDiemTron, maCapPhoi: r.maCapPhoi, khoiLuong: r.khoiLuong, doAm: r.doAm,
+        thanhPhan: r.thanhPhan.map((c) => ({ vatTuId: idOfCode.get(c.maVatTu)!, thucCan: c.thucCan, dat: c.dat, soLo: c.soLo })),
+      };
+      try {
+        const p = await prepareBatch(this.prisma, plant.id, input, cache);
+        prepared.push(p);
+        dong.push({
+          ...base, phienBanCapPhoi: p.design.version, trangThaiDuKien: p.status, loi: [],
+          thanhPhan: p.rows.map((x) => ({ maVatTu: codeOfId.get(x.materialId) ?? x.materialId, vatTuId: x.materialId, dat: x.targetQuantity, thucCan: x.actualQuantity, soLo: x.lotNumber, saiSoChoPhep: x.toleranceBp, lech: x.deviationBp, vuot: x.exceeded })),
+        });
+      } catch (error) {
+        if (!(error instanceof HttpException) || error.getStatus() !== 400) throw error;
+        const res = error.getResponse() as string | { message?: string; chiTiet?: string[] };
+        const messages = typeof res === 'string' ? [res] : res.chiTiet?.length ? res.chiTiet : [String(res.message ?? error.message)];
+        loi.push(`Dòng ${r.dongTep}: ${messages.join('; ')}`);
+        dong.push({ ...base, phienBanCapPhoi: null, trangThaiDuKien: null, loi: messages, thanhPhan: rawComponents });
+      }
+    }
+    const view = {
+      tep: file.originalname,
+      trangTinh: sheet.name,
+      cacTrangTinh: sheets.map((s) => s.name),
+      dongTieuDe: headerRow + 1,
+      nguonBanGhep: source,
+      banGhep: mapping,
+      tieuDeCot: (sheet.rows[headerRow] ?? []).map((c) => (c === null ? null : String(c))),
+      dong,
+      loi,
+      tongHop: {
+        soDong: dong.length,
+        soMeMoi: prepared.length,
+        soMeTrung: dong.filter((d) => d.trung).length,
+        soMeCanXuLy: prepared.filter((p) => p.status === 'CAN_XU_LY').length,
+        soDongLoi: loi.length,
+      },
+    };
+    return { view, prepared, mappingToSave: { trangTinh: sheet.name, dongTieuDe: headerRow + 1, banGhep: mapping } };
+  }
+
   // ---------------------------------------------------------------- Phụ trợ
 
   private async plantOr404(id: string) {
@@ -524,7 +714,8 @@ export class MixingController {
   }
 
   private plantView(p: Awaited<ReturnType<MixingController['plantOr404']>>) {
-    return { id: p.id, ma: p.code, ten: p.name, loaiSanPham: p.productKind, diaDiem: p.locationText, khoId: p.warehouseId, canMayId: p.scaleMachineId, truongTramId: p.managerId, dangDung: p.active };
+    const saved = SavedStationMapping.safeParse(p.fileMapping);
+    return { id: p.id, ma: p.code, ten: p.name, loaiSanPham: p.productKind, diaDiem: p.locationText, khoId: p.warehouseId, canMayId: p.scaleMachineId, truongTramId: p.managerId, dangDung: p.active, mauTepTram: saved.success ? saved.data : null };
   }
 
   private designView(d: DesignRow) {
@@ -554,16 +745,50 @@ export class MixingController {
 
 export type BatchInputValue = z.infer<typeof BatchInput>;
 
+type Tx = Parameters<Parameters<PrismaService['$transaction']>[0]>[0];
+type DesignWithComponents = Awaited<ReturnType<PrismaService['mixDesign']['findMany']>>[number] & { components: { materialId: string; quantityPerUnit: { toFixed(n: number): string }; toleranceBp: number | null }[] };
+
+/** Bộ nhớ đệm khi chuẩn bị nhiều mẻ một lượt (nhập tệp trạm — M16-1b): không đọc lại cấp phối, mã vật tư cho từng dòng. */
+export interface BatchCache {
+  designs: Map<string, DesignWithComponents[]>;
+  materialCodes: Map<string, string | null>;
+}
+export const newBatchCache = (): BatchCache => ({ designs: new Map(), materialCodes: new Map() });
+
+async function materialCodesOf(prisma: PrismaService, ids: readonly string[], cache: BatchCache): Promise<Map<string, string | null>> {
+  const missing = [...new Set(ids)].filter((id) => !cache.materialCodes.has(id));
+  if (missing.length) {
+    const found = await prisma.material.findMany({ where: { id: { in: missing } }, select: { id: true, code: true } });
+    for (const id of missing) cache.materialCodes.set(id, found.find((m) => m.id === id)?.code ?? null);
+  }
+  return cache.materialCodes;
+}
+
+/** Mẻ đã kiểm và tính xong (chưa ghi). */
+export interface PreparedBatch {
+  input: BatchInputValue;
+  mixedAt: Date;
+  mixDay: Date;
+  design: { id: string; version: number };
+  moisture: bigint | null;
+  rows: { materialId: string; targetQuantity: string; actualQuantity: string; lotNumber: string | null; toleranceBp: number | null; deviationBp: number | null; exceeded: boolean; sortOrder: number }[];
+  status: 'BINH_THUONG' | 'CAN_XU_LY';
+}
+
 /**
- * Ghi một mẻ (dùng chung cho nhập tay và nhập tệp trạm — M16-1b). Trả mã mẻ.
+ * Kiểm và tính một mẻ (dùng chung cho nhập tay, xem trước và nhập tệp trạm). Không ghi gì. Sai thì BadRequestException.
  * - Phiên bản cấp phối: phiên bản đã duyệt hiệu lực tại NGÀY trộn (giờ Việt Nam), không cho chọn khác (MIX-01).
  * - Mỗi thành phần của cấp phối phải có khối lượng thực cân; vật tư ngoài cấp phối ghi được nhưng không đánh giá sai số.
  * - Khối lượng đặt: lấy số máy trạm ghi (nếu có), không thì = thành phần × khối lượng mẻ (chính xác, chỉ làm tròn khi lưu).
  */
-export async function recordBatch(prisma: PrismaService, me: UserContext, plantId: string, input: BatchInputValue, source: 'NHAP_TAY' | 'TEP_TRAM'): Promise<string> {
+export async function prepareBatch(prisma: PrismaService, plantId: string, input: BatchInputValue, cache: BatchCache = newBatchCache()): Promise<PreparedBatch> {
   const mixedAt = new Date(input.thoiDiemTron);
   const mixDay = vietnamDayOf(mixedAt);
-  const versions = await prisma.mixDesign.findMany({ where: { plantId, code: input.maCapPhoi }, include: { components: { orderBy: { sortOrder: 'asc' } } } });
+  let versions = cache.designs.get(input.maCapPhoi);
+  if (!versions) {
+    versions = (await prisma.mixDesign.findMany({ where: { plantId, code: input.maCapPhoi }, include: { components: { orderBy: { sortOrder: 'asc' } } } })) as DesignWithComponents[];
+    cache.designs.set(input.maCapPhoi, versions);
+  }
   if (versions.length === 0) throw new BadRequestException(`Trạm chưa có cấp phối mã "${input.maCapPhoi}".`);
   const design = designVersionAt(versions, mixDay);
   if (!design) throw new BadRequestException(`Cấp phối "${input.maCapPhoi}" chưa có phiên bản đã duyệt hiệu lực ngày ${vnDate(mixDay)}; mẻ không dùng được phiên bản nháp hay hết hiệu lực.`);
@@ -572,9 +797,8 @@ export async function recordBatch(prisma: PrismaService, me: UserContext, plantI
   const problems: string[] = [];
   const ids = input.thanhPhan.map((c) => c.vatTuId);
   if (new Set(ids).size !== ids.length) problems.push('Một vật tư chỉ ghi một dòng thực cân.');
-  const materials = await prisma.material.findMany({ where: { id: { in: ids } }, select: { id: true, code: true } });
-  if (materials.length !== new Set(ids).size) problems.push('Có vật tư thực cân không có trong danh mục.');
-  const codeOf = new Map((await prisma.material.findMany({ where: { id: { in: design.components.map((c) => c.materialId) } }, select: { id: true, code: true } })).map((m) => [m.id, m.code]));
+  const codeOf = await materialCodesOf(prisma, [...ids, ...design.components.map((c) => c.materialId)], cache);
+  if (ids.some((id) => !codeOf.get(id))) problems.push('Có vật tư thực cân không có trong danh mục.');
   for (const c of design.components) {
     if (!input.thanhPhan.some((x) => x.vatTuId === c.materialId)) problems.push(`Thiếu khối lượng thực cân của vật tư ${codeOf.get(c.materialId) ?? c.materialId} (thành phần của cấp phối).`);
   }
@@ -592,20 +816,28 @@ export async function recordBatch(prisma: PrismaService, me: UserContext, plantI
       toleranceBp: tolerance, deviationBp: result.deviationBp, exceeded: result.exceeded, sortOrder: i,
     };
   });
-  const status = rows.some((r) => r.exceeded) ? 'CAN_XU_LY' : 'BINH_THUONG';
+  return { input, mixedAt, mixDay, design: { id: design.id, version: design.version }, moisture, rows, status: rows.some((r) => r.exceeded) ? 'CAN_XU_LY' : 'BINH_THUONG' };
+}
+
+/** Ghi một mẻ đã chuẩn bị trong giao dịch `tx` (kèm nhật ký). Trả mã mẻ. Trùng số cùng trạm cùng ngày: lỗi P2002 của cơ sở dữ liệu. */
+export async function insertBatch(tx: Tx, me: UserContext, plantId: string, p: PreparedBatch, source: 'NHAP_TAY' | 'TEP_TRAM'): Promise<string> {
+  const batch = await tx.mixBatch.create({
+    data: {
+      plantId, number: p.input.so, mixedAt: p.mixedAt, mixDay: p.mixDay, mixDesignId: p.design.id, quantity: formatQuantity(p.input.khoiLuong), moisture: p.moisture === null ? null : formatQuantity(p.moisture),
+      source, status: p.status, createdById: me.userId, components: { create: p.rows },
+    },
+  });
+  await writeAudit(tx, { entityType: 'MixBatch', entityId: batch.id, action: 'TAO', projectId: null, userId: me.userId, after: { ...batch, phienBanCapPhoi: p.design.version, vuot: p.rows.filter((r) => r.exceeded).map((r) => r.materialId) } });
+  return batch.id;
+}
+
+/** Ghi một mẻ (nhập tay). Trả mã mẻ. */
+export async function recordBatch(prisma: PrismaService, me: UserContext, plantId: string, input: BatchInputValue, source: 'NHAP_TAY' | 'TEP_TRAM'): Promise<string> {
+  const prepared = await prepareBatch(prisma, plantId, input);
   try {
-    return await prisma.$transaction(async (tx) => {
-      const batch = await tx.mixBatch.create({
-        data: {
-          plantId, number: input.so, mixedAt, mixDay, mixDesignId: design.id, quantity: formatQuantity(input.khoiLuong), moisture: moisture === null ? null : formatQuantity(moisture),
-          source, status, createdById: me.userId, components: { create: rows },
-        },
-      });
-      await writeAudit(tx, { entityType: 'MixBatch', entityId: batch.id, action: 'TAO', projectId: null, userId: me.userId, after: { ...batch, phienBanCapPhoi: design.version, vuot: rows.filter((r) => r.exceeded).map((r) => r.materialId) } });
-      return batch.id;
-    });
+    return await prisma.$transaction((tx) => insertBatch(tx, me, plantId, prepared, source));
   } catch (error) {
-    if ((error as { code?: string }).code === 'P2002') throw new ConflictException(`Mẻ số "${input.so}" ngày ${vnDate(mixDay)} đã có ở trạm này.`);
+    if ((error as { code?: string }).code === 'P2002') throw new ConflictException(`Mẻ số "${input.so}" ngày ${vnDate(prepared.mixDay)} đã có ở trạm này.`);
     throw error;
   }
 }
