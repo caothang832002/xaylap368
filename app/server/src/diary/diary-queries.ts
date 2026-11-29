@@ -8,7 +8,7 @@ import { DEFAULT_CONFIRM_ROLES, overContractWarnings, stoppedNodes, type Confirm
 
 export const DIARY_DETAIL = {
   workLines: { orderBy: { sortOrder: 'asc' } },
-  resources: { orderBy: { sortOrder: 'asc' } },
+  resources: { orderBy: [{ kind: 'asc' }, { sortOrder: 'asc' }] as ({ kind: 'asc' } | { sortOrder: 'asc' })[] }, // nhân lực trước, thiết bị sau (hai nhóm cùng đánh số từ 0)
   materials: { orderBy: { sortOrder: 'asc' } },
   incidents: { orderBy: { sortOrder: 'asc' } },
   confirmations: { orderBy: { at: 'asc' } },
