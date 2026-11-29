@@ -5142,6 +5142,7 @@ model BidOpportunity {
   guarantees     Guarantee[]
   submissions    BidSubmission[]
   clarifications BidClarification[]
+  estimates      BidEstimate[]
 
   @@index([status, submissionDeadline])
 }
@@ -5189,3 +5190,111 @@ model BidClarification {
 
   @@index([opportunityId, date])
 }
+
+// ---------------------------------------------------------------- M17-3 (docs/51 mục M17.3 "Giá dự thầu", M17.4; BID-02)
+// Giá dự thầu theo phương án (A, B, C…) và phiên bản. Mỗi phương án là bản RIÊNG (chép toàn bộ dòng, phân tích, bảng giá khi tạo từ phương
+// án khác). Phiên bản đã duyệt không sửa; sửa = phiên bản mới. Cách cộng là cấu trúc nội bộ đơn giản do phần mềm chọn để so phương án, không
+// phải cấu trúc dự toán nhà nước (PL-51). Công thức ở src/bidding/estimate-calc.ts.
+
+enum BidEstimateStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+}
+
+enum BidCostKind {
+  VAT_LIEU
+  NHAN_CONG
+  MAY
+  VAN_CHUYEN
+  THAU_PHU
+  KHAC
+}
+
+enum BidPriceSource {
+  NHAP_TAY
+  GIA_MUA_GAN_NHAT
+  THUC_TE_CONG_TRINH
+  BANG_GIA_PHUONG_AN
+}
+
+/// Một phiên bản của một phương án giá dự thầu.
+model BidEstimate {
+  id              String            @id @default(uuid()) @db.Uuid
+  opportunityId   String            @db.Uuid
+  option          String
+  version         Int
+  status          BidEstimateStatus @default(NHAP)
+  assumptions     String?
+  /// Tỷ lệ chi phí chung, dự phòng, lợi nhuận dự kiến (phần vạn) — người lập nhập, không có mặc định.
+  overheadBp      Int?
+  contingencyBp   Int?
+  profitBp        Int?
+  vatEnabled      Boolean           @default(false)
+  vatRateBp       Int?
+  /// Phương án hoặc phiên bản được chép khi tạo (truy vết; bản này độc lập với bản gốc).
+  basedOnId       String?           @db.Uuid
+  createdById     String?           @db.Uuid
+  submittedAt     DateTime?
+  approvedAt      DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  opportunity BidOpportunity    @relation(fields: [opportunityId], references: [id])
+  lines       BidEstimateLine[]
+  prices      BidPriceItem[]
+
+  @@unique([opportunityId, option, version])
+}
+
+/// Dòng giá dự thầu: khối lượng mời thầu.
+model BidEstimateLine {
+  id         String  @id @default(uuid()) @db.Uuid
+  estimateId String  @db.Uuid
+  code       String
+  content    String
+  unit       String
+  quantity   Decimal @db.Decimal(20, 4)
+  wbsName    String?
+  sortOrder  Int     @default(0)
+
+  estimate BidEstimate       @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  costs    BidEstimateCost[]
+
+  @@unique([estimateId, code])
+}
+
+/// Thành phần phân tích đơn giá của một dòng: hao phí cho một đơn vị × đơn giá.
+model BidEstimateCost {
+  id          String         @id @default(uuid()) @db.Uuid
+  lineId      String         @db.Uuid
+  kind        BidCostKind
+  /// Khóa đối tượng để tra bảng giá phương án: mã vật tư (Material), mã nghề, mã loại máy, hoặc chữ tự do.
+  objectKey   String
+  objectName  String
+  materialId  String?        @db.Uuid
+  norm        Decimal        @db.Decimal(20, 6)
+  /// Đơn giá (đồng). Nguồn BANG_GIA_PHUONG_AN thì để trống — lấy theo bảng giá của phương án khi tính.
+  unitPrice   BigInt?
+  priceSource BidPriceSource @default(NHAP_TAY)
+  sourceRef   String?
+  sortOrder   Int            @default(0)
+
+  line BidEstimateLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+}
+
+/// Bảng giá phương án: giá vật tư, đơn giá công, đơn giá máy dùng chung cho mọi dòng của phương án.
+model BidPriceItem {
+  id         String      @id @default(uuid()) @db.Uuid
+  estimateId String      @db.Uuid
+  kind       BidCostKind
+  objectKey  String
+  name       String
+  unit       String?
+  unitPrice  BigInt
+
+  estimate BidEstimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+
+  @@unique([estimateId, kind, objectKey])
+}
+

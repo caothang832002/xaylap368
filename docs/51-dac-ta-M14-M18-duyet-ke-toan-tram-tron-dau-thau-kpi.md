@@ -501,3 +501,17 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7):
 
 Chưa có (việc sau): BOQ phiên bản gốc và dự toán nội bộ nháp từ giá dự thầu phương án đã nộp — cần bảng giá dự thầu của M17-3, tách thành việc M17-2b; màn hình (M17-4).
 
+### 9.17 Việc M17-3 (30/11/2026) — giá dự thầu có phương án và phiên bản (phần lõi)
+Việc M17-3 lớn hơn một lần chạy nên làm phần lõi và tách phần còn lại thành M17-3b (nhập BOQ mời thầu từ Excel, xuất Excel bảng giá và phần chênh, ô tham khảo năng suất thực tế và giá mua gần nhất).
+
+Mã: `app/server/src/bidding/estimate-calc.ts` (hàm thuần: đơn giá, thành tiền, tổng, chia theo loại chi phí, so sánh), `estimates.controller.ts` (API). Bảng `BidEstimate`, `BidEstimateLine`, `BidEstimateCost`, `BidPriceItem` (migration `20261130160000_viec_m17_3_gia_du_thau`). Kiểm thử `tests/server/estimates.test.ts` (bài bắt buộc M17 số 4 — so sánh dạng dữ liệu, số 5, số 7 phần che đơn giá – phân tích).
+
+API: `GET/POST /dau-thau/co-hoi/:id/gia-du-thau` (tạo phương án trống hoặc chép từ `tuGiaDuThauId`), `GET/PUT /dau-thau/gia-du-thau/:id` (ghi chú giả định, tỷ lệ chi phí chung – dự phòng – lợi nhuận, thuế), `PUT /dau-thau/gia-du-thau/:id/dong` (thay toàn bộ dòng và phân tích), `PUT /dau-thau/gia-du-thau/:id/bang-gia`, `POST /dau-thau/gia-du-thau/:id/phien-ban-moi|trinh|quyet-dinh|rut-lai`, `GET /dau-thau/co-hoi/:id/so-sanh-gia?a=&b=`.
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7):
+1. Đơn giá dòng làm tròn nửa lên đến đồng TRƯỚC khi nhân khối lượng; thành tiền dòng làm tròn nửa lên đến đồng. Hao phí lưu 6 chữ số lẻ, khối lượng 4 chữ số lẻ; nhập quá số chữ số lẻ thì báo lỗi (không tự làm tròn).
+2. Thành phần lấy nguồn "bảng giá phương án" tra bảng giá theo (loại, mã đối tượng); chưa có trong bảng thì tính 0 và đếm "thành phần thiếu giá" (trình duyệt vẫn được, có cảnh báo).
+3. Chi phí theo loại (vật liệu, nhân công, máy…) chia thành tiền mỗi dòng theo tỷ trọng hao phí × đơn giá, phần lẻ dồn loại lớn nhất — để các loại cộng đúng bằng tổng trực tiếp.
+4. Duyệt giá qua bộ luồng duyệt M14 loại `GIA_DU_THAU`, mặc định ban giám đốc toàn công ty; số tiền so hạn mức = tổng giá trước thuế. Trả lại hoặc rút lại → về nháp. Phương án mới chỉ lập khi cơ hội chưa nộp, chưa kết thúc.
+5. Che: người chỉ có `DAU_THAU_XEM` xem danh sách phương án và dòng (mã, nội dung, đơn vị, khối lượng) nhưng nhận `null` ở đơn giá, thành tiền, tổng, phân tích, bảng giá, tỷ lệ; không gọi được so sánh.
+

@@ -284,6 +284,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'BidSubmission.createdById',
   'BidClarification.createdById',
   'BidClarification.answeredById',
+  // M17-3: người lập giá dự thầu — hồ sơ dự thầu của công ty, giữ.
+  'BidEstimate.createdById',
   // M26-3: người đánh dấu bước khởi tạo là không áp dụng — vết thao tác, giữ.
   'ProjectSetupWaiver.userId',
 ];
