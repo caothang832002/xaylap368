@@ -1,0 +1,82 @@
+﻿# Làn C: Grok Build làm một việc mỗi lần chạy trên máy Windows của chủ dự án (docs/02 mục "Làn C").
+# Được lịch Windows "Xay lap 368 - Grok lam viec" gọi mỗi giờ. Chỉ đẩy lên nhánh grok/<mã>; KHÔNG bao giờ đẩy lên main.
+# Luồng A (Claude) kiểm tra nhánh đó, chạy toàn bộ kiểm thử, đạt mới gộp. Không sửa tệp này nếu không phải việc triển khai.
+$ErrorActionPreference = 'Continue'
+$Cfg = 'D:\xaylap368-demo-cau-hinh'; $W = 'D:\xaylap368-grok'; $Repo = 'D:\xaylap368-repo'
+$log = "$Cfg\log\grok.txt"; $chiTiet = "$Cfg\log\grok-chi-tiet.txt"; $boQua = "$Cfg\grok-dem-loi.txt"
+$npm = 'C:\Program Files\nodejs\npm.cmd'; $psql = 'C:\Program Files\PostgreSQL\16\bin\psql.exe'
+$grok = Join-Path $env:USERPROFILE '.grok\bin\grok.exe'
+$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+function Ghi($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Add-Content $log -Encoding UTF8 }
+
+$lock = "$Cfg\grok.lock"
+if ((Test-Path $lock) -and (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalMinutes -lt 75)) { exit }
+Set-Content $lock (Get-Date)
+try {
+  if (-not (Test-Path $grok)) { Ghi 'Chua cai Grok Build.'; return }
+  if (-not (Test-Path "$W\.git")) {
+    $url = git -C $Repo remote get-url origin
+    git clone -q $url $W 2>&1 | Out-Null
+    if (-not (Test-Path "$W\.git")) { Ghi 'Khong tai duoc kho.'; return }
+  }
+  Set-Location $W
+  git fetch -q --prune origin 2>&1 | Out-Null
+  git checkout -q -f main 2>&1 | Out-Null; git reset -q --hard origin/main; git clean -q -fd
+
+  # Đang có nhánh grok/* chờ Claude kiểm thì chưa làm việc mới (việc sau có thể dựa vào việc trước).
+  $dangCho = git ls-remote --heads origin 'grok/*'
+  if ($dangCho) { Ghi "Con nhanh cho kiem: $($dangCho -replace '.*refs/heads/','')"; return }
+
+  # Việc đầu tiên trong hàng đợi có nhãn (Làn C) và trạng thái CHO, chưa quá 2 lần không đạt.
+  $dem = @{}; if (Test-Path $boQua) { Get-Content $boQua | ForEach-Object { $p = $_ -split '\s+'; if ($p.Count -ge 2) { $dem[$p[0]] = [int]$p[1] } } }
+  $viec = $null
+  foreach ($d in (Get-Content 'docs\01-hang-doi-viec.md' -Encoding UTF8)) {
+    if ($d -match '^\| *([A-Z0-9]+-[0-9a-z]+) *\|(.*)\(Làn C\)(.*)\| *CHO *\|') {
+      $ma = $Matches[1]; if (-not $dem.ContainsKey($ma) -or $dem[$ma] -lt 2) { $viec = $ma; $dong = $d; break }
+    }
+  }
+  if (-not $viec) { Ghi 'Lan C het viec.'; return }
+  Ghi "Bat dau viec $viec"
+
+  git checkout -q -b "grok/$viec"
+  & $npm ci *>> $chiTiet
+
+  # Cơ sở dữ liệu kiểm thử riêng, không đụng cơ sở dữ liệu của bản chạy thử.
+  $S = Get-Content "$Cfg\bi-mat.json" -Raw | ConvertFrom-Json
+  $env:PGPASSWORD = $S.pg
+  & $psql -q -h localhost -U postgres -c 'DROP DATABASE IF EXISTS xaylap368_grok_kt;' -c 'CREATE DATABASE xaylap368_grok_kt;' *>> $chiTiet
+  $env:DATABASE_URL = "postgresql://postgres:$($S.pg)@localhost:5432/xaylap368_grok_kt"
+  $env:AUTH_SECRET = 'chi-dung-cho-kiem-thu'; Remove-Item Env:PGPASSWORD
+  Push-Location 'app\server'; & $npm run db:deploy *>> $chiTiet; Pop-Location
+
+  $loiTruoc = if ($dong -match 'Grok lần [0-9]+ không đạt[^|]*') { "Lần trước Claude kiểm không đạt: $($Matches[0]). Sửa đúng chỗ đó." } else { '' }
+  $loiNhac = @"
+Bạn là LÀN C (Grok) của dự án phần mềm quản trị Công ty Cổ phần Xây lắp 368, thư mục hiện tại là kho mã. Không có người trực, không hỏi lại.
+Làm DUY NHẤT việc $viec trong docs/01-hang-doi-viec.md. Trước khi viết mã, đọc CLAUDE.md, docs/02-quy-trinh-tu-dong.md (ràng buộc kỹ thuật, ràng buộc nội dung, mục "Làn C"), docs/60-giao-dien.md và đặc tả ghi ở cột Đặc tả của việc đó; đọc mã đang có để dùng lại bảng, quyền, bộ thành phần giao diện, không làm trùng.
+Bắt buộc: viết bài kiểm thử cho phần mới; chạy "npm run typecheck" và "npm test" (cơ sở dữ liệu kiểm thử đã đặt sẵn trong biến DATABASE_URL) cho đến khi đạt hết; tiếng Việt cho chữ trên giao diện, tên biến tiếng Anh; tiền là số nguyên đồng.
+Cấm: sửa deploy/, .github/, docs/01-hang-doi-viec.md, các tệp đặc tả docs/40–62; chạy git commit, git push, đổi nhánh; xóa tệp ngoài thư mục kho; đưa dữ liệu thật hay mật khẩu vào kho; bật quy tắc pháp lý CHAN.
+$loiTruoc
+Xong thì ghi tóm tắt ngắn bằng tiếng Việt vào tệp GROK-BAO-CAO.md ở gốc kho: đã làm gì, bài kiểm thử nào, kết quả typecheck và test.
+"@
+  # Nhiệm vụ ghi ra tệp (tránh lỗi trích dẫn dòng lệnh), xóa trước khi ghi git.
+  Set-Content "$W\.grok-nhiem-vu.md" $loiNhac -Encoding UTF8
+  $p = Start-Process -FilePath $grok -ArgumentList @('-p', '"Read the file .grok-nhiem-vu.md in the current directory (Vietnamese) and carry out exactly what it says."', '--always-approve') -WorkingDirectory $W -NoNewWindow -PassThru -RedirectStandardOutput "$Cfg\log\grok-phien.txt" -RedirectStandardError "$Cfg\log\grok-phien-loi.txt"
+  if (-not $p.WaitForExit(55 * 60 * 1000)) { Stop-Process -Id $p.Id -Force; Ghi "Viec ${viec} qua 55 phut, dung." }
+
+  # Bỏ mọi thay đổi ở vùng cấm rồi mới ghi.
+  Remove-Item "$W\.grok-nhiem-vu.md" -ErrorAction SilentlyContinue
+  git checkout -q origin/main -- deploy .github docs/01-hang-doi-viec.md 2>&1 | Out-Null
+  git clean -q -fd -- deploy .github
+  git add -A
+  if (-not (git diff --cached --name-only)) {
+    $dem[$viec] = 1 + [int]$dem[$viec]; $dem.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" } | Set-Content $boQua
+    Ghi "Viec ${viec}: Grok khong tao thay doi nao (lan $($dem[$viec]))."; return
+  }
+  git -c user.name='Grok (lan C)' -c user.email='grok-lan-c@xaylap368.invalid' commit -q -m "Làn C (Grok): việc $viec — chờ Claude kiểm" 2>&1 | Out-Null
+  git push -q origin "grok/$viec" 2>&1 | Add-Content $chiTiet
+  if ($LASTEXITCODE -eq 0) { Ghi "Da day nhanh grok/$viec, cho Claude kiem." } else { Ghi "Day nhanh grok/$viec loi (xem grok-chi-tiet.txt)." }
+} finally {
+  Set-Location $Cfg
+  git -C $W checkout -q -f main 2>&1 | Out-Null
+  Remove-Item $lock -ErrorAction SilentlyContinue
+}

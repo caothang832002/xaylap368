@@ -21,6 +21,17 @@ Luồng B không cần chạy `npm ci` hay kiểm thử. Trước khi soạn, lu
 
 Mỗi việc con luồng B thêm vào hàng đợi phải đủ nhỏ cho luồng A làm xong trong một lần (dữ liệu và API một việc, màn hình một việc). Mỗi việc ghi rõ cột Đặc tả (tệp và mục) và trạng thái `CHO`. Mỗi lần chạy luồng B làm tối đa 2 việc DS. Gộp thẳng vào `main` một commit cho mỗi việc, tiêu đề `Việc DS-<số>: <nội dung>`.
 
+## Làn C — Grok Build trên máy Windows của chủ dự án (từ 29/11)
+- Grok chạy mỗi giờ (phút 12) bằng `deploy/windows/grok-lan-c.ps1`, nhận việc **đầu tiên có chữ `(Làn C)` trong cột Việc và trạng thái `CHO`**, làm trên nhánh `grok/<mã>`, đẩy nhánh đó lên. **Grok không bao giờ đẩy lên `main`, không sửa `docs/01`.** Còn nhánh `grok/*` nào chưa xử lý thì Grok chưa nhận việc mới.
+- **Luồng A không tự làm việc có `(Làn C)`** (bỏ qua như việc `DS-`), trừ khi việc đó đã ghi "Grok lần 2 không đạt" — khi đó luồng A xóa chữ `(Làn C)` và làm như việc thường.
+- **Đầu mỗi lượt, luồng A kiểm nhánh `grok/*` trước khi nhận việc của mình** (mỗi lượt tối đa 1 nhánh, không tính vào số việc của lượt):
+  1. Lấy nhánh, đưa lên trên `main` mới nhất (`git rebase origin/main`; vướng xung đột nhỏ thì tự gỡ).
+  2. Đọc `GROK-BAO-CAO.md`, đối chiếu với đặc tả; chạy `bash scripts/kiem-thu-dam-may.sh`.
+  3. **Đạt và đúng đặc tả:** xóa `GROK-BAO-CAO.md`, gộp squash vào `main` với tiêu đề `Việc <mã> (Grok làm, Claude kiểm): …`, đánh dấu `XONG`, ghi chú có tóm tắt báo cáo của Grok và số bài kiểm thử, xóa nhánh `grok/<mã>` trên GitHub.
+  4. **Không đạt nhưng chỉ sai nhỏ** (sửa dưới khoảng 30 dòng): luồng A sửa luôn, rồi làm như bước 3.
+  5. **Không đạt, sai nhiều hoặc làm lệch đặc tả:** không gộp; thêm vào cột Ghi chú `Grok lần N không đạt: <lý do một câu>`; xóa nhánh trên GitHub để Grok làm lại lần sau (Grok đọc lý do đó).
+- Không bao giờ gộp mã của Grok mà chưa chạy đủ kiểm thử. Phần dính tiền và pháp lý (M4 thanh toán, tạm ứng, M11 thay đổi hợp đồng, bộ quy tắc pháp lý) không gắn `(Làn C)`.
+
 **Khi đẩy lên `main` bị từ chối** (luồng kia vừa đẩy): `git pull --rebase origin main`. Nếu vướng xung đột ở `docs/01` thì lấy bản của `main` rồi áp lại đúng các dòng của mình. Sau đó đẩy lại. Không bao giờ đẩy đè (`--force`) lên `main`.
 
 ## Mỗi lần chạy
