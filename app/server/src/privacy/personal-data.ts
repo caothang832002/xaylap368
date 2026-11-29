@@ -248,6 +248,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'AccountingOutbox.lastExportedById',
   'AccountingOutbox.cancelledById',
   'AccountingOutbox.createdById',
+  // M15-2: nhật ký giao tiếp kế toán và xử lý chênh mã là vết của chứng từ kế toán — giữ.
+  'AccountingExchange.createdById',
+  'AccountingRefMismatch.resolvedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
