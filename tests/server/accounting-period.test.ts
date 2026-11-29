@@ -204,20 +204,22 @@ describe.skipIf(!hasDatabase)('M15-3: kỳ quản trị và đối chiếu công
     expect((await get(chiefAccountant, '/ke-toan/so-du')).some((x: { id: string }) => x.id === res.body.id)).toBe(true);
 
     const result = await get(chiefAccountant, `/ke-toan/so-du/${res.body.id}/doi-chieu`);
-    const mine = (rows: { doiTac: { id: string }[] }[]) => rows.filter((r) => r.doiTac.some((p) => [pA, pB, pC].includes(p.id)));
+    type Doc = { id: string; loai: string; soTien: string | null };
+    type Row = { maDoiTuong: string; soDuKeToan: string; soDuPhanMem: string; chenh: string; doiTac: { id: string }[]; chungTu: { chuaXuat: Doc[]; daXuatChuaHachToan: Doc[]; chenhMa: Doc[] } };
+    const mine = (rows: Row[]) => rows.filter((r) => r.doiTac.some((p) => [pA, pB, pC].includes(p.id)));
     const diff = mine(result.chenh);
-    expect(diff.map((r: { maDoiTuong: string; soDuKeToan: string; soDuPhanMem: string; chenh: string }) => [r.maDoiTuong, r.soDuKeToan, r.soDuPhanMem, r.chenh])).toEqual([
+    expect(diff.map((r) => [r.maDoiTuong, r.soDuKeToan, r.soDuPhanMem, r.chenh])).toEqual([
       [codes.B, '1000000', '2000000', '1000000'],
       [codes.C, '500000', '300000', '-200000'],
     ]);
-    expect(mine(result.khop).map((r: { maDoiTuong: string; soDuPhanMem: string }) => [r.maDoiTuong, r.soDuPhanMem])).toEqual([[codes.A, '600000']]);
+    expect(mine(result.khop).map((r) => [r.maDoiTuong, r.soDuPhanMem])).toEqual([[codes.A, '600000']]);
     // Chứng từ gây chênh: B có hóa đơn chưa xuất; C có hóa đơn đã xuất chưa hạch toán. Hóa đơn đã hạch toán không bị nêu.
-    const [rowB, rowC] = diff;
-    expect(rowB.chungTu.chuaXuat.map((c: { id: string }) => c.id)).toEqual([bPending.id]);
+    const [rowB, rowC] = diff as [Row, Row];
+    expect(rowB.chungTu.chuaXuat.map((c) => c.id)).toEqual([bPending.id]);
     expect(rowB.chungTu.daXuatChuaHachToan).toEqual([]);
     expect(rowB.chungTu.chuaXuat[0]).toMatchObject({ loai: 'HOA_DON_RA', soTien: '1000000' });
     expect(rowC.chungTu.chuaXuat).toEqual([]);
-    expect(rowC.chungTu.daXuatChuaHachToan.map((c: { id: string }) => c.id)).toEqual([cSent.id]);
+    expect(rowC.chungTu.daXuatChuaHachToan.map((c) => c.id)).toEqual([cSent.id]);
     // Không tự điều chỉnh: không thêm hóa đơn hay thu chi nào.
     expect(await t.prisma.invoice.count({ where: { contractId: mainId } })).toBe(before);
 
