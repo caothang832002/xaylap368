@@ -10,11 +10,12 @@ import { isDossierTab, type DossierTab } from './dossier/model';
 import { isFieldworkTab, type FieldworkTab } from './fieldwork/model';
 import { isStockTab, type StockTab } from './stock/model';
 import { isMachineSection, isMachineTab, type MachineSection, type MachineTab } from './machines/model';
+import { isOverviewTab, type OverviewTab } from './overview/tabs';
 import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 
 export type Route =
   | { page: 'du-an' }
-  | { page: 'tong-quan' }
+  | { page: 'tong-quan'; tab: OverviewTab }
   | { page: 'anh-hien-truong' }
   | { page: 'chi-tiet-du-an'; id: string }
   | { page: 'nhat-ky-du-an'; id: string; tab: string }
@@ -125,8 +126,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
-  // TQ-1: màn hình tổng quan lãnh đạo.
-  if (parts[0] === 'tong-quan') return { page: 'tong-quan' };
+  // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
+  if (parts[0] === 'tong-quan') return { page: 'tong-quan', tab: isOverviewTab(parts[1]) ? parts[1] : 'tien' };
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.
   if (parts[0] === 'anh-hien-truong') return { page: 'anh-hien-truong' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };

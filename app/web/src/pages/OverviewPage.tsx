@@ -8,13 +8,17 @@
 // Giao diện KHÔNG tự tính: mọi số, kể cả số toàn công ty, là số máy chủ trả về. Số người xem không được xem hiện "không được xem".
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, FileText, Flag, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
-import { ButtonLink, Card, DataTable, Kpi, KpiRow, Notice, PageHeader, StatusBadge, type Column } from '../components/ui';
+import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, StatusBadge, Tabs, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
+import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
+import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
+import { FieldPhotoBrowser } from './FieldPhotoPage';
+import { ConstructionSupplement, MaterialsPanel, MoneySupplement } from './OverviewSupplement';
 
 const HIDDEN = <span className="ui-chu-phu">không được xem</span>;
 const dong = (value: string) => `${formatMoney(value)} đ`;
@@ -28,12 +32,33 @@ function Cell({ p, k, strong }: { p: OverviewProject; k: OverviewKey; strong?: b
   return <a href={href(sourcePath(k, p.duAnId))}>{strong ? <strong>{text}</strong> : text}</a>;
 }
 
-export function OverviewPage() {
-  const state = useLoad(() => api.get<Overview>('/tong-quan'), []);
+export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
+  const [days, setDays] = useState<DiaryWindow>(7);
+  const overview = useLoad(() => api.get<Overview>('/tong-quan'), []);
+  const needsSupplement = tab === 'tien' || tab === 'thi-cong';
+  const supplement = useLoad(
+    () => (needsSupplement ? api.get<OverviewSupplement>(`/tong-quan/bo-sung?soNgay=${days}`) : Promise.resolve(null)),
+    [needsSupplement, days],
+  );
   return (
     <section>
-      <PageHeader title="Tổng quan" actions={<ButtonLink variant="phu" href={href('anh-hien-truong')}>Ảnh hiện trường</ButtonLink>} />
-      <Status state={state}>{(o) => <OverviewView o={o} />}</Status>
+      <PageHeader title="Tổng quan" />
+      <Tabs label="Các phần của tổng quan" active={tab} items={OVERVIEW_TABS.map(([id, label]) => ({ id, label, href: href(id === 'tien' ? 'tong-quan' : `tong-quan/${id}`) }))} />
+      {tab === 'anh' && <FieldPhotoBrowser />}
+      {tab === 'vat-tu' && <MaterialsPanel />}
+      {tab === 'tien' && (
+        <Status state={overview}>{(o) => (
+          <>
+            <OverviewView o={o} />
+            <Status state={supplement}>{(extra) => (extra ? <MoneySupplement data={extra} /> : null)}</Status>
+          </>
+        )}</Status>
+      )}
+      {tab === 'thi-cong' && (
+        <Status state={overview}>{(o) => (
+          <Status state={supplement}>{(extra) => (extra ? <ConstructionSupplement projects={o.duAn} data={extra} days={days} onDays={setDays} /> : null)}</Status>
+        )}</Status>
+      )}
     </section>
   );
 }

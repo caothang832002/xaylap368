@@ -71,6 +71,8 @@ interface PartnerMoney {
   doiTacId: string;
   /** Có khi dòng là một hợp đồng giao thầu; bỏ khi đã gộp theo đối tác. */
   hopDongId?: string;
+  /** Dự án của dòng, để màn hình bấm ra công nợ đúng dự án khi đối tác chỉ có ở một dự án. */
+  duAnId: string;
   giaTri: Money;
   daThucHien: Money;
   daTra: Money | null;
@@ -118,19 +120,22 @@ function flagView(flags: readonly AttentionFlag[]) {
   return flags.map((ma) => ({ ma, ten: FLAG_LABELS[ma] }));
 }
 
-function mergePartners(groups: readonly (readonly PartnerMoney[])[]): { doiTacId: string; ten?: string; giaTri: Money; daThucHien: Money; daTra: Money | null }[] {
-  const byId = new Map<string, { doiTacId: string; giaTri: Money; daThucHien: Money; daTra: Money | null }>();
+function mergePartners(groups: readonly (readonly PartnerMoney[])[]): { doiTacId: string; giaTri: Money; daThucHien: Money; daTra: Money | null; duAnIds: string[] }[] {
+  const byId = new Map<string, { doiTacId: string; giaTri: Money; daThucHien: Money; daTra: Money | null; duAnIds: Set<string> }>();
   for (const group of groups) {
     for (const row of group) {
-      const current = byId.get(row.doiTacId) ?? { doiTacId: row.doiTacId, giaTri: 0n, daThucHien: 0n, daTra: 0n };
+      const current = byId.get(row.doiTacId) ?? { doiTacId: row.doiTacId, giaTri: 0n, daThucHien: 0n, daTra: 0n, duAnIds: new Set<string>() };
       current.giaTri += row.giaTri;
       current.daThucHien += row.daThucHien;
       if (row.daTra === null || current.daTra === null) current.daTra = null;
       else current.daTra += row.daTra;
+      current.duAnIds.add(row.duAnId);
       byId.set(row.doiTacId, current);
     }
   }
-  return [...byId.values()].sort((a, b) => (a.giaTri === b.giaTri ? a.doiTacId.localeCompare(b.doiTacId) : a.giaTri > b.giaTri ? -1 : 1));
+  return [...byId.values()]
+    .map((row) => ({ doiTacId: row.doiTacId, giaTri: row.giaTri, daThucHien: row.daThucHien, daTra: row.daTra, duAnIds: [...row.duAnIds].sort() }))
+    .sort((a, b) => (a.giaTri === b.giaTri ? a.doiTacId.localeCompare(b.doiTacId) : a.giaTri > b.giaTri ? -1 : 1));
 }
 
 /** Giá trị đề nghị trước thu hồi và giữ lại = giá trị sau thuế − khấu trừ khác (M4: đề nghị = gross − thu hồi − giữ lại − khấu trừ khác). */
@@ -279,7 +284,7 @@ async function projectFacts(
       const versions = await scoped.contractVersion.findMany({ where: { contractId: contract.id } });
       const value = pickEffectiveVersion(versions, ctx.at)?.value ?? contract.value;
       const performed = await scoped.acceptanceEvent.aggregate({ where: { contractId: contract.id, supersededAt: null, acceptedDate: { lte: ctx.at } }, _sum: { amount: true } });
-      thauPhu.push({ doiTacId: contract.partyBId, hopDongId: contract.id, giaTri: value, daThucHien: performed._sum.amount ?? 0n, daTra: seesCash ? 0n : null });
+      thauPhu.push({ doiTacId: contract.partyBId, hopDongId: contract.id, duAnId: project.id, giaTri: value, daThucHien: performed._sum.amount ?? 0n, daTra: seesCash ? 0n : null });
       if (seesCash) {
         cashContractIds.push(contract.id);
         const debt = await contractDebt(scoped, prisma, contract, ctx.cashflow, ctx.at);
@@ -427,7 +432,7 @@ async function supplierBars(scoped: ScopedPrisma, projectId: string, at: Date): 
   ]);
   const byId = new Map<string, PartnerMoney>();
   const touch = (id: string) => {
-    const current = byId.get(id) ?? { doiTacId: id, giaTri: 0n, daThucHien: 0n, daTra: 0n };
+    const current = byId.get(id) ?? { doiTacId: id, duAnId: projectId, giaTri: 0n, daThucHien: 0n, daTra: 0n };
     byId.set(id, current);
     return current;
   };
@@ -510,8 +515,8 @@ function assemble(
     used.add(flag);
     unused.delete(flag);
   }
-  const named = (rows: readonly { doiTacId: string; giaTri: Money; daThucHien: Money; daTra: Money | null }[] | null) =>
-    rows?.map((row) => ({ doiTacId: row.doiTacId, ten: ctx.names.get(row.doiTacId) ?? '', giaTri: row.giaTri, daThucHien: row.daThucHien, daTra: row.daTra })) ?? null;
+  const named = (rows: ReturnType<typeof mergePartners> | null) =>
+    rows?.map((row) => ({ doiTacId: row.doiTacId, ten: ctx.names.get(row.doiTacId) ?? '', giaTri: row.giaTri, daThucHien: row.daThucHien, daTra: row.daTra, duAnIds: row.duAnIds })) ?? null;
   const tuSoTong = sumVisible(facts.map((fact) => (fact.mauSo === null ? null : fact.tuSo))) ?? 0n;
   const mauSoTong = sumVisible(facts.map((fact) => fact.mauSo));
   const costRows = facts.filter((fact) => fact.seesCost && fact.completeness);

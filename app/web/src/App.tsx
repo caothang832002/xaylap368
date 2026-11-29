@@ -128,7 +128,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
         </Notice>
       )}
       {route.page === 'du-an' && <ProjectsPage />}
-      {route.page === 'tong-quan' && page && <OverviewPage />}
+      {route.page === 'tong-quan' && page && <OverviewPage tab={route.tab} />}
       {route.page === 'anh-hien-truong' && page && <FieldPhotoPage />}
       {/* M8-7: tài khoản ngoài dùng trang dự án, trang hợp đồng rút gọn (chỉ gọi các đường dẫn máy chủ đã mở cho họ). */}
       {route.page === 'chi-tiet-du-an' && (!meKnown ? <Skeleton /> : external ? <ExternalProjectPage projectId={route.id} me={me} /> : <ProjectDetailPage id={route.id} />)}

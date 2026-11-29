@@ -1500,6 +1500,7 @@ span.ui-o-goi-y {
   margin: var(--kc-1) 0;
   padding-left: var(--kc-5);
   font-size: var(--co-chu-nho);
+}
 
 /* TQ-4: lưới ảnh hiện trường. Ô co được để không tràn ngang ở 390px. */
 .ui-luoi-anh {
@@ -1547,4 +1548,71 @@ span.ui-o-goi-y {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* TQ-5: chuỗi giá trị (thanh ngang) và biểu đồ cột dòng tiền. Cuộn trong khung, không kéo rộng trang. */
+.ui-chuoi {
+  display: grid;
+  gap: var(--kc-2);
+  min-width: 0;
+}
+
+.ui-chuoi-dong {
+  display: grid;
+  grid-template-columns: minmax(8rem, 16rem) minmax(0, 1fr) auto;
+  gap: var(--kc-2);
+  align-items: center;
+}
+
+.ui-chuoi-so {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-dong-tien-khung {
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ui-dong-tien-ve {
+  display: block;
+  min-width: 720px;
+}
+
+.ui-dong-tien-thu {
+  fill: var(--dat);
+}
+
+.ui-dong-tien-chi {
+  fill: var(--cho);
+}
+
+.ui-dong-tien-du-bao {
+  opacity: 0.45;
+}
+
+.ui-dong-tien-truc {
+  stroke: var(--vien-dam);
+}
+
+.ui-dong-tien-chu {
+  fill: var(--chu-phu);
+  font-size: 11px;
+  font-family: var(--phong);
+}
+
+.ui-dong-tien-mau-thu {
+  background: var(--dat);
+}
+
+.ui-dong-tien-mau-chi {
+  background: var(--cho);
+}
+
+@media (max-width: 720px) {
+  .ui-chuoi-dong {
+    grid-template-columns: 1fr;
+  }
 }

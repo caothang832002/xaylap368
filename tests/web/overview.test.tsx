@@ -48,7 +48,7 @@ describe('TQ-1: hàm thuần và định tuyến', () => {
     expect(parseRoute('#/du-an/p1/dong-tien/cong-no')).toEqual({ page: 'dong-tien-du-an', id: 'p1', tab: 'cong-no', contractId: null });
     expect(parseRoute('#/du-an/p1/kho/dinh-muc')).toMatchObject({ page: 'kho-du-an', tab: 'dinh-muc' });
     expect(parseRoute('#/du-an/p1/nhat-ky/lich')).toEqual({ page: 'nhat-ky-du-an', id: 'p1', tab: 'lich' });
-    expect(parseRoute('#/tong-quan')).toEqual({ page: 'tong-quan' });
+    expect(parseRoute('#/tong-quan')).toEqual({ page: 'tong-quan', tab: 'tien' });
   });
 
   it('ghi chú dự án không cộng được; dự án cần chú ý khi có nợ quá hạn, bảo lãnh quá hạn, vượt định mức cần duyệt, nhật ký quá hạn', () => {
@@ -89,7 +89,7 @@ describe('TQ-1: màn hình tổng quan', () => {
     expect(kpi('Xuất vật tư vượt định mức')).toHaveTextContent('1');
     expect(kpi('Nhật ký chưa xác nhận')).toHaveTextContent('trong đó 1 đã gửi quá 3 ngày');
     expect(screen.getByText(/Số liệu tại ngày 27\/11\/2026, gồm 2 dự án bạn được xem/)).toBeInTheDocument();
-    expect(server.calls.map((c) => c.url)).toEqual(['/api/tong-quan']); // một lần gọi, không gọi lẻ từng phân hệ để tự cộng
+    expect(server.calls.map((c) => c.url).sort()).toEqual(['/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7']); // không gọi lẻ từng phân hệ để tự cộng
   });
 
   it('bấm vào số nào của một dự án ra danh sách gốc số đó; số 0 không là đường dẫn', async () => {

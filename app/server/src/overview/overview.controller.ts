@@ -32,6 +32,7 @@ import { milestoneRows } from '../changes/milestone-queries.js';
 import { changeOverview, outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
 import { loadCostReport } from '../cost/cost-report-queries.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
+import { buildOverviewMaterials } from './overview-materials.js';
 import { buildOverviewSupplement } from './overview-supplement.js';
 
 const OVERVIEW_CONCURRENCY = 4;
@@ -87,6 +88,12 @@ export class OverviewController {
   @Get('tong-quan/bo-sung')
   supplement(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('soNgay') soNgay?: string, @Query('duAnId') duAnId?: string) {
     return buildOverviewSupplement(this.prisma, me, { ngay, soNgay, duAnId });
+  }
+
+  /** TQ-5 (docs/58 mục D.5): ngân sách vật tư VL, đã mua, còn lại, 10 vật tư lớn nhất, giá trị mua theo nhà cung cấp. */
+  @Get('tong-quan/vat-tu')
+  materials(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string) {
+    return buildOverviewMaterials(this.prisma, me, { ngay });
   }
 
   /** M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt). */

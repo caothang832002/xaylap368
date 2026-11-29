@@ -52,6 +52,17 @@ function AuthImage({ path, alt }: { path: string; alt: string }) {
 }
 
 export function FieldPhotoPage() {
+  return (
+    <section>
+      <Breadcrumb items={[{ label: 'Tổng quan', href: href('tong-quan') }, { label: 'Ảnh hiện trường' }]} />
+      <PageHeader title="Ảnh hiện trường" />
+      <FieldPhotoBrowser />
+    </section>
+  );
+}
+
+/** Lưới ảnh dùng chung cho trang riêng và thẻ Ảnh hiện trường của tổng quan (TQ-5). */
+export function FieldPhotoBrowser() {
   const [draft, setDraft] = useState<FieldPhotoFilters>(EMPTY_FIELD_PHOTO_FILTERS);
   const [applied, setApplied] = useState<FieldPhotoFilters>(EMPTY_FIELD_PHOTO_FILTERS);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -66,22 +77,18 @@ export function FieldPhotoPage() {
   const zipError = zipSelectionError(selected.length);
 
   return (
-    <section>
-      <Breadcrumb items={[{ label: 'Tổng quan', href: href('tong-quan') }, { label: 'Ảnh hiện trường' }]} />
-      <PageHeader
-        title="Ảnh hiện trường"
-        actions={(
-          <ActionButton
-            variant="phu"
-            action={async () => {
-              if (zipError) throw new Error(zipError);
-              await downloadFilePost('/anh-hien-truong/tai-nen', { anhIds: selected }, 'anh-hien-truong.zip');
-            }}
-          >
-            Tải nén ảnh đã chọn
-          </ActionButton>
-        )}
-      />
+    <>
+      <div className="ui-thanh">
+        <ActionButton
+          variant="phu"
+          action={async () => {
+            if (zipError) throw new Error(zipError);
+            await downloadFilePost('/anh-hien-truong/tai-nen', { anhIds: selected }, 'anh-hien-truong.zip');
+          }}
+        >
+          Tải nén ảnh đã chọn
+        </ActionButton>
+      </div>
       <div className="ui-thanh ui-thanh-khung">
         <SelectInput label="Dự án" value={draft.duAnId} onChange={(e) => setDraft((d) => ({ ...d, duAnId: e.target.value, hangMucId: '' }))}>
           <option value="">Tất cả dự án</option>
@@ -148,7 +155,7 @@ export function FieldPhotoPage() {
           </>
         )}
       </Dialog>
-    </section>
+    </>
   );
 }
 
