@@ -163,6 +163,7 @@ export class PersonalDataController {
       const grants = await tx.permissionGrant.deleteMany({ where: { userId: user.id } });
       const notices = await tx.reminderNotification.deleteMany({ where: { userId: user.id } });
       const preferences = await tx.userTablePreference.deleteMany({ where: { userId: user.id } });
+      const followers = await tx.projectFollower.deleteMany({ where: { userId: user.id } });
       await tx.user.update({
         where: { id: user.id },
         data: {
@@ -173,7 +174,7 @@ export class PersonalDataController {
       const result = {
         daXoa: [
           { nhom: 'TAI_KHOAN', noiDung: 'Mật khẩu (đã hủy); tài khoản khóa vĩnh viễn' },
-          { nhom: 'PHAN_QUYEN', noiDung: `${roles.count} vai trò, ${grants.count} quyền cấp riêng, ${notices.count} thông báo nhắc hạn, ${preferences.count} tùy chỉnh theo người` },
+          { nhom: 'PHAN_QUYEN', noiDung: `${roles.count} vai trò, ${grants.count} quyền cấp riêng, ${notices.count} thông báo nhắc hạn, ${preferences.count} tùy chỉnh theo người, ${followers.count} lượt theo dõi dự án` },
         ],
         daAnDanhHoTen: anonymize,
         giuLai: [

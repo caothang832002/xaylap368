@@ -47,15 +47,15 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ghiChu: 'Mật khẩu chỉ lưu dạng băm và luôn bị hủy khi xóa. Họ tên, tên đăng nhập được ẩn danh nếu người này chưa lập, duyệt, ký chứng từ nào; nếu đã có thì giữ để chứng từ còn truy được người thực hiện.',
   },
   {
-    ma: 'PHAN_QUYEN', chuThe: 'NGUOI_DUNG', ten: 'Vai trò, quyền được cấp, thông báo nhắc hạn', truong: ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId'],
-    mucDich: 'Phân quyền theo dự án; gửi nhắc hạn trong ứng dụng; lưu trang đầu và dự án gần đây của từng người.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA', ghiChu: 'Xóa hẳn khi xử lý yêu cầu xóa; việc gỡ quyền vẫn có dòng trong nhật ký truy cập.',
+    ma: 'PHAN_QUYEN', chuThe: 'NGUOI_DUNG', ten: 'Vai trò, quyền được cấp, thông báo nhắc hạn, người theo dõi dự án', truong: ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId'],
+    mucDich: 'Phân quyền theo dự án; gửi nhắc hạn trong ứng dụng; lưu trang đầu và dự án gần đây của từng người; ghi người nhận nhắc tóm tắt dự án (không phải quyền xem).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA', ghiChu: 'Xóa hẳn khi xử lý yêu cầu xóa; việc gỡ quyền vẫn có dòng trong nhật ký truy cập.',
   },
   {
     ma: 'NHAT_KY_TRUY_CAP', chuThe: 'NGUOI_DUNG', ten: 'Nhật ký truy cập', truong: ['AccessLog.userId', 'AccessLog.username'],
     mucDich: 'Kiểm soát truy cập: đăng nhập, xem và xuất dữ liệu nhạy cảm, thay đổi quyền.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU', ghiChu: 'Bảng chỉ thêm, cơ sở dữ liệu chặn sửa xóa. ' + KEEP_DOCUMENT,
   },
   {
-    ma: 'VET_VA_CHUNG_TU', chuThe: 'NGUOI_DUNG', ten: 'Người lập, duyệt, ký trên chứng từ và vết thao tác', truong: ['AuditLog.userId', 'SiteDiary.authorId', 'SiteDiaryConfirmation.userId', 'AcceptanceRecord.authorId', 'AcceptanceSignature.userId', 'AcceptanceSignature.signerName'],
+    ma: 'VET_VA_CHUNG_TU', chuThe: 'NGUOI_DUNG', ten: 'Người lập, duyệt, ký trên chứng từ và vết thao tác', truong: ['AuditLog.userId', 'SiteDiary.authorId', 'SiteDiaryConfirmation.userId', 'AcceptanceRecord.authorId', 'AcceptanceSignature.userId', 'AcceptanceSignature.signerName', 'ProjectSetupWaiver.userId'],
     mucDich: 'Truy được ai lập, duyệt, ký hợp đồng, nhật ký, biên bản nghiệm thu, kỳ thanh toán, phiếu kho… (danh sách đầy đủ các cột: USER_DOCUMENT_REFERENCES).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU', ghiChu: KEEP_DOCUMENT,
   },
   {
@@ -277,10 +277,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'CompanyCertificate.createdById',
   'FinancialYear.createdById',
   'CapabilityFile.uploadedById',
+  // M26-3: người đánh dấu bước khởi tạo là không áp dụng — vết thao tác, giữ.
+  'ProjectSetupWaiver.userId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
-export const USER_REFERENCES_DELETED: readonly string[] = ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId'];
+export const USER_REFERENCES_DELETED: readonly string[] = ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId'];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */
 export const USER_REFERENCES_APPEND_ONLY: readonly string[] = ['AccessLog.userId', 'PersonalDataRequest.handledById'];

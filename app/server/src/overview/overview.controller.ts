@@ -34,6 +34,7 @@ import { loadCostReport } from '../cost/cost-report-queries.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
 import { buildOverviewMaterials } from './overview-materials.js';
 import { buildOverviewSupplement } from './overview-supplement.js';
+import { phaseCodeWhere } from '../projects/setup-queries.js';
 
 const OVERVIEW_CONCURRENCY = 4;
 
@@ -63,10 +64,11 @@ export class OverviewController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('tong-quan')
-  async overview(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string) {
+  async overview(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('giaiDoan') giaiDoan?: string) {
     const settings: Settings = { at: ngay ? parseInput(zDate, ngay) : today(), cashflow: await cashflowConfig(this.prisma), thresholds: await reminderThresholds(this.prisma), confirmDays: await diaryConfirmDays(this.prisma) };
     const scoped = this.prisma.forUser(me);
-    const projects = await scoped.project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+    // M26-3: `giaiDoan` lọc theo giai đoạn. Không gửi thì giữ mọi dự án, kể cả dự án chưa phân loại.
+    const projects = await scoped.project.findMany({ where: await phaseCodeWhere(this.prisma, giaiDoan), select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
     // GL-6b: với bộ công ty giả lập (20 dự án) tính tuần tự từng dự án chậm quá 2 giây — tính song song theo nhóm nhỏ (không
     // vượt số kết nối của Prisma), giữ nguyên thứ tự dự án. Chỉ đọc nên chạy song song không đổi số nào.
     const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => ({ duAnId: project.id, ma: project.code, ten: project.name, ...(await this.projectRow(scoped, me, project.id, settings)) }));
@@ -86,14 +88,14 @@ export class OverviewController {
 
   /** TQ-3 (docs/58 mục D.2): lưới nhật ký, điểm chú ý, xếp hạng, tỷ lệ đề nghị/sản lượng, dòng tiền, chuỗi giá trị, đủ dữ liệu chi phí. */
   @Get('tong-quan/bo-sung')
-  supplement(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('soNgay') soNgay?: string, @Query('duAnId') duAnId?: string) {
-    return buildOverviewSupplement(this.prisma, me, { ngay, soNgay, duAnId });
+  supplement(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('soNgay') soNgay?: string, @Query('duAnId') duAnId?: string, @Query('giaiDoan') giaiDoan?: string) {
+    return buildOverviewSupplement(this.prisma, me, { ngay, soNgay, duAnId, giaiDoan });
   }
 
   /** TQ-5 (docs/58 mục D.5): ngân sách vật tư VL, đã mua, còn lại, 10 vật tư lớn nhất, giá trị mua theo nhà cung cấp. */
   @Get('tong-quan/vat-tu')
-  materials(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string) {
-    return buildOverviewMaterials(this.prisma, me, { ngay });
+  materials(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('giaiDoan') giaiDoan?: string) {
+    return buildOverviewMaterials(this.prisma, me, { ngay, giaiDoan });
   }
 
   /** M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt). */

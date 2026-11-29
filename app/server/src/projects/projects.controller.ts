@@ -10,6 +10,7 @@ import { FundingSource, WorkGrade } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { writeAudit } from '../common/audit.js';
 import { DEFAULT_FUNDING_DETAIL_CONFIG, FUNDING_DETAIL_NOTE, FUNDING_DETAIL_SETTING_KEY, FundingDetailConfigInput, fundingDetailConfigOf, resolveFunding, type FundingDetailConfig } from './funding-detail.js';
+import { assertProjectClassifiers } from './setup-queries.js';
 
 export async function fundingDetailConfig(prisma: PrismaService): Promise<FundingDetailConfig> {
   const row = await prisma.appSetting.findUnique({ where: { key: FUNDING_DETAIL_SETTING_KEY } });
@@ -28,6 +29,10 @@ const projectFields = {
   banQuanLyId: zUuid.nullable().optional(),
   tuVanGiamSatId: zUuid.nullable().optional(),
   ngayQuyetDinhDauTu: zDate.nullable().optional(),
+  /** M26-3 (docs/58 mục C.2): mã trong cấu hình `khoiTaoDuAn.danhMuc`. Null = xóa phân loại. */
+  nhom: z.string().regex(/^[A-Z0-9_]{1,40}$/, 'Mã nhóm không hợp lệ.').nullable().optional(),
+  linhVuc: z.string().regex(/^[A-Z0-9_]{1,40}$/, 'Mã lĩnh vực không hợp lệ.').nullable().optional(),
+  giaiDoan: z.string().regex(/^[A-Z0-9_]{1,40}$/, 'Mã giai đoạn không hợp lệ.').nullable().optional(),
 };
 
 const CreateProjectInput = z.object({ ma: z.string().min(1).max(50), ...projectFields });
@@ -53,6 +58,9 @@ function projectData(input: z.infer<typeof UpdateProjectInput>) {
     pmuId: input.banQuanLyId,
     supervisorId: input.tuVanGiamSatId,
     investmentDecisionDate: input.ngayQuyetDinhDauTu,
+    groupCode: input.nhom,
+    fieldCode: input.linhVuc,
+    phaseCode: input.giaiDoan,
   };
 }
 
@@ -110,6 +118,7 @@ export class ProjectsController {
     requirePermission(me, 'DU_AN_SUA', null);
     const input = parseInput(CreateProjectInput, body);
     await this.assertPartnersUsable(input);
+    await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, null);
     return this.prisma.forUser(me).project.create({ data: { code: input.ma, ...projectData(input), ...funding, name: input.ten } });
   }
@@ -120,6 +129,7 @@ export class ProjectsController {
     requirePermission(me, 'DU_AN_SUA', id);
     const input = parseInput(UpdateProjectInput, body);
     await this.assertPartnersUsable(input);
+    await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, current);
     return this.prisma.forUser(me).project.update({ where: { id }, data: { ...projectData(input), ...funding } });
   }

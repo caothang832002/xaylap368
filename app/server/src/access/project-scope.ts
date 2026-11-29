@@ -149,6 +149,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   AccountingRefMismatch: 'projectId',
   // TQ-3 (docs/58 mục D.2): chốt tháng đủ dữ liệu chi phí. Việc M21-4 sẽ bổ sung dòng.
   ProfitSnapshot: 'projectId',
+  // M26-3 (docs/58 mục C.2): người theo dõi và bước khởi tạo đánh dấu không áp dụng thuộc dự án.
+  ProjectFollower: 'projectId',
+  ProjectSetupWaiver: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -178,6 +181,8 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   // M13-4: máy là danh mục toàn công ty; kiểm định và giờ máy trên thẻ thuộc dự án.
   Machine: ['inspections', 'timesheetUse', 'fuelLogs', 'workOrders', 'rentals'],
   Partner: ['investorProjects', 'pmuProjects', 'supervisorProjects', 'contractsAsPartyA', 'contractsAsPartyB', 'jvMemberships', 'guaranteesAsBank', 'guaranteesAsBeneficiary'],
+  // M26-3: người dùng không thuộc một dự án; danh sách theo dõi và vết "không áp dụng" thì có.
+  User: ['followedProjects', 'setupWaivers'],
 };
 
 const WHERE_OPERATIONS = new Set([

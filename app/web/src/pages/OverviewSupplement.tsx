@@ -344,8 +344,9 @@ const attentionColumns: Column<AttentionRow>[] = [
   { key: 'ly-do', header: 'Lý do', render: (row) => row.co.map((flag) => flag.ten).join(', ') || '—' },
 ];
 
-export function MaterialsPanel() {
-  const state = useLoad(() => api.get<MaterialOverview>('/tong-quan/vat-tu'), []);
+export function MaterialsPanel({ phase = '' }: { phase?: string }) {
+  const query = phase ? `?giaiDoan=${encodeURIComponent(phase)}` : '';
+  const state = useLoad(() => api.get<MaterialOverview>(`/tong-quan/vat-tu${query}`), [phase]);
   return (
     <Status state={state}>{(data) => <MaterialsView data={data} />}</Status>
   );

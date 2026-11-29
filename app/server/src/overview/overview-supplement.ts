@@ -2,8 +2,10 @@
 // Lưới nhật ký, điểm chú ý, xếp hạng, tỷ lệ đề nghị/sản lượng, dòng tiền 12 tháng + 3 tháng dự báo, chuỗi giá trị,
 // nhãn "chưa đủ dữ liệu chi phí", các ô số mới. Màn hình bốn thẻ là việc TQ-5.
 //
-// Chưa có cột giai đoạn dự án (việc M26-3 đang chờ): lưới liệt kê mọi dự án người xem được thấy. Lệnh dừng toàn dự án
-// làm các ngày trong thời gian dừng thành NGAY_NGHI, dự án vẫn nằm trên lưới.
+// Cột giai đoạn (M26-3, docs/58 mục C.2) là `phaseCode`. Lưới vẫn liệt kê mọi dự án người xem được thấy, kể cả dự án
+// chưa gán giai đoạn. Chỉ khi gọi kèm `giaiDoan` thì lọc đúng mã đó. Báo cáo tuần (M25-4) sẽ chọn giai đoạn thi công
+// bằng CONSTRUCTION_PHASE_CODE trong src/projects/setup.ts; việc đó chưa làm ở đây.
+// Lệnh dừng toàn dự án làm các ngày trong thời gian dừng thành NGAY_NGHI, dự án vẫn nằm trên lưới.
 // Nhắc nhật ký thiếu chỉ ghi khi gọi API này (một lần cho mỗi chỉ huy trưởng của dự án). Không đưa vào bảng nhắc chung:
 // hầu hết dự án giả lập không có nhật ký, quét toàn bộ sẽ nhắc nhầm hàng loạt.
 // Lãi gộp khi đủ dữ liệu = sản lượng nghiệm thu trong tháng (phần 368, M3) − tổng sổ chi phí trong tháng (M12).
@@ -32,6 +34,7 @@ import { reminderThresholds } from '../reminders/reminder-center.service.js';
 import { daysBetween, reminderLevel } from '../reminders/reminders.js';
 import { isWorkday } from '../schedule/schedule-calc.js';
 import { projectCalendar } from '../schedule/schedule-queries.js';
+import { phaseCodeWhere } from '../projects/setup-queries.js';
 import { outstandingAdvance } from './overview-calc.js';
 import { ATTENTION_FLAGS, FLAG_LABELS, overviewConfig, type AttentionFlag, type OutputMeasure, type OverviewConfig } from './overview-config.js';
 import {
@@ -143,13 +146,14 @@ function proposedBeforeRecovery(summary: { gross: Money; otherDeductions: Money 
   return summary.gross - summary.otherDeductions;
 }
 
-export async function buildOverviewSupplement(prisma: PrismaService, me: UserContext, raw: { ngay?: string; soNgay?: string; duAnId?: string }) {
+export async function buildOverviewSupplement(prisma: PrismaService, me: UserContext, raw: { ngay?: string; soNgay?: string; duAnId?: string; giaiDoan?: string }) {
   const input = parseInput(QueryInput, { ngay: raw.ngay, soNgay: raw.soNgay, duAnId: raw.duAnId });
   const at = input.ngay ?? today();
   const soNgay = Number(input.soNgay ?? '7');
   const config = await overviewConfig(prisma);
   const scoped = prisma.forUser(me);
-  let projects = await scoped.project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+  const phase = await phaseCodeWhere(prisma, raw.giaiDoan);
+  let projects = await scoped.project.findMany({ where: phase, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
   if (input.duAnId) {
     projects = projects.filter((project) => project.id === input.duAnId);
     if (!projects.length) throw new NotFoundException('Không tìm thấy dự án.');

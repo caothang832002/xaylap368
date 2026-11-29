@@ -83,6 +83,7 @@ import { TimesheetsController } from './labor/timesheets.controller.js';
 import { TodayController } from './today/today.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
+import { ProjectSetupController } from './projects/setup.controller.js';
 import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminders/notifier.js';
 import { NotificationsController } from './reminders/notifications.controller.js';
 import { ReminderCenterService } from './reminders/reminder-center.service.js';
@@ -103,6 +104,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     UsersController,
     ExternalPortalController,
     ProjectsController,
+    ProjectSetupController, // M26-3: bước khởi tạo dự án, danh mục nhóm – lĩnh vực – giai đoạn, người theo dõi
     OrgUnitsController,
     PartnersController,
     WbsController,

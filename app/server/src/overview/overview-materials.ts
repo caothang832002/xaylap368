@@ -10,6 +10,7 @@ import { costCodes } from '../cost/cost-queries.js';
 import type { Money } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { today } from '../contracts/versioning.js';
+import { phaseCodeWhere } from '../projects/setup-queries.js';
 import { assembleMaterialOverview, MATERIAL_BUDGET_CODE, type MaterialProjectSlice } from './overview-materials-calc.js';
 
 const PURCHASED_STATUSES = ['DA_DUYET', 'DA_DONG'] as const;
@@ -81,12 +82,13 @@ async function projectSlice(
   };
 }
 
-export async function buildOverviewMaterials(prisma: PrismaService, me: UserContext, raw: { ngay?: string }) {
+export async function buildOverviewMaterials(prisma: PrismaService, me: UserContext, raw: { ngay?: string; giaiDoan?: string }) {
   const input = parseInput(QueryInput, { ngay: raw.ngay });
   const at = input.ngay ?? today();
   const scoped = prisma.forUser(me);
+  const phase = await phaseCodeWhere(prisma, raw.giaiDoan);
   const [projects, codes] = await Promise.all([
-    scoped.project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }),
+    scoped.project.findMany({ where: phase, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }),
     costCodes(prisma),
   ]);
   const root = codes.find((code) => code.code.toUpperCase() === MATERIAL_BUDGET_CODE);

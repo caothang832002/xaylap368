@@ -72,6 +72,10 @@ model User {
   partner Partner?          @relation("ExternalUserPartner", fields: [partnerId], references: [id])
   /// M26-1 (docs/58 mục A.3, C.1): tùy chỉnh theo người — trang đầu, dự án gần đây. M12-10 dùng cùng bảng cho thứ tự cột.
   tablePreferences UserTablePreference[]
+  /// M26-3 (docs/58 mục C.2): dự án người này theo dõi để nhận nhắc tóm tắt. Không phải quyền xem.
+  followedProjects ProjectFollower[]
+  /// M26-3: bước khởi tạo người này đánh dấu không áp dụng (vết, giữ khi xóa dữ liệu cá nhân).
+  setupWaivers     ProjectSetupWaiver[]
 }
 
 /// M8-2 (docs/46 mục M8): loại dòng nhật ký truy cập.
@@ -226,6 +230,10 @@ model Project {
   fundingSource          FundingSource?
   /// GL-2 (docs/59 mục 3): nguồn vốn chi tiết theo danh mục cấu hình `nguonVonChiTiet`, luôn thuộc nhóm `fundingSource` (CHUA-DOI-CHIEU).
   fundingDetailCode      String?
+  /// M26-3 (docs/58 mục C.2): nhóm, lĩnh vực, giai đoạn — mã trong cấu hình `khoiTaoDuAn.danhMuc`. Trống = chưa phân loại.
+  groupCode              String?
+  fieldCode              String?
+  phaseCode              String?
   investorId             String?        @db.Uuid
   pmuId                  String?        @db.Uuid
   supervisorId           String?        @db.Uuid
@@ -241,6 +249,10 @@ model Project {
   bidPackages      BidPackage[]
   wbsNodes         WbsNode[]
   contracts        Contract[]
+  followers        ProjectFollower[]
+  setupWaivers     ProjectSetupWaiver[]
+
+  @@index([phaseCode])
 }
 
 /// Gói thầu. Các mốc dùng cho xác định quy định áp dụng (mục 4.1, PL-13).
@@ -5029,4 +5041,38 @@ model CapabilityFile {
   createdAt    DateTime @default(now())
 
   @@index([ownerType, ownerId])
+}
+
+// ---------------------------------------------------------------- M26-3 (docs/58 mục C.2, C.5 số 2)
+// Người theo dõi chỉ để nhận nhắc tóm tắt. Không tạo RoleAssignment, không cấp DU_AN_XEM.
+// Đánh dấu "không áp dụng" bắt buộc có lý do; người và thời điểm là vết (không xóa khi ẩn danh tài khoản).
+
+/// Người nội bộ nhận nhắc tóm tắt của một dự án. Xóa khi xử lý yêu cầu xóa dữ liệu cá nhân của người đó.
+model ProjectFollower {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+/// Một bước khởi tạo được đánh dấu không áp dụng. Lý do bắt buộc. Giữ khi xóa dữ liệu cá nhân (vết thao tác).
+model ProjectSetupWaiver {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  stepCode  String
+  reason    String
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, stepCode])
+  @@index([userId])
 }

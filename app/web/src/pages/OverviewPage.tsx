@@ -11,7 +11,7 @@ import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, File
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
-import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, StatusBadge, Tabs, type Column } from '../components/ui';
+import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
@@ -34,18 +34,31 @@ function Cell({ p, k, strong }: { p: OverviewProject; k: OverviewKey; strong?: b
 
 export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
   const [days, setDays] = useState<DiaryWindow>(7);
-  const overview = useLoad(() => api.get<Overview>('/tong-quan'), []);
+  const [phase, setPhase] = useState('');
+  const catalog = useLoad(
+    () => api.get<{ danhMuc?: { giaiDoan?: { ma: string; ten: string }[] } } | null>('/cau-hinh-khoi-tao-du-an').catch(() => null),
+    [],
+  );
+  const phaseQuery = phase ? `giaiDoan=${encodeURIComponent(phase)}` : '';
+  const overview = useLoad(() => api.get<Overview>(`/tong-quan${phaseQuery ? `?${phaseQuery}` : ''}`), [phase]);
   const needsSupplement = tab === 'tien' || tab === 'thi-cong';
   const supplement = useLoad(
-    () => (needsSupplement ? api.get<OverviewSupplement>(`/tong-quan/bo-sung?soNgay=${days}`) : Promise.resolve(null)),
-    [needsSupplement, days],
+    () => (needsSupplement ? api.get<OverviewSupplement>(`/tong-quan/bo-sung?soNgay=${days}${phaseQuery ? `&${phaseQuery}` : ''}`) : Promise.resolve(null)),
+    [needsSupplement, days, phase],
   );
+  const phases = catalog.data?.danhMuc?.giaiDoan ?? [];
   return (
     <section>
       <PageHeader title="Tổng quan" />
+      {phases.length > 0 && (
+        <SelectInput label="Giai đoạn" value={phase} onChange={(e) => setPhase(e.target.value)}>
+          <option value="">Tất cả</option>
+          {phases.map((item) => <option key={item.ma} value={item.ma}>{item.ten}</option>)}
+        </SelectInput>
+      )}
       <Tabs label="Các phần của tổng quan" active={tab} items={OVERVIEW_TABS.map(([id, label]) => ({ id, label, href: href(id === 'tien' ? 'tong-quan' : `tong-quan/${id}`) }))} />
       {tab === 'anh' && <FieldPhotoBrowser />}
-      {tab === 'vat-tu' && <MaterialsPanel />}
+      {tab === 'vat-tu' && <MaterialsPanel phase={phase} />}
       {tab === 'tien' && (
         <Status state={overview}>{(o) => (
           <>
