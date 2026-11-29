@@ -299,7 +299,7 @@ export class MachineRentalsController {
     const scoped = this.prisma.forUser(me);
     const value = await rentalValueFor(scoped, rental, from, to);
     const showMoney = canAnywhere(me, 'DON_GIA_NOI_BO_XEM');
-    const invoices = await scoped.supplierInvoice.findMany({ where: { machineRentalId: rental.id, status: { not: 'HUY' }, rentalFrom: { lte: to }, rentalTo: { gte: from } }, orderBy: { date: 'asc' } });
+    const invoices = await scoped.supplierInvoice.findMany({ where: { machineRentalId: rental.id, status: { not: 'HUY' }, rentalFrom: { lte: to }, rentalTo: { gte: from } }, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }] });
     const rows = [];
     for (const inv of invoices) {
       const own = await rentalValueFor(scoped, rental, inv.rentalFrom!, inv.rentalTo!);
