@@ -445,3 +445,11 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
 2. Mục menu hiện với người có một trong các quyền KE_TOAN_KET_NOI, KE_TOAN_ANH_XA, KY_QUAN_TRI_KHOA, KY_QUAN_TRI_MO, DOI_CHIEU_KE_TOAN (ban giám đốc thấy để mở lại kỳ).
 3. "Xuất tệp" xuất mọi chứng từ chờ xuất và cần hủy (theo dự án đang lọc nếu có) rồi tải ngay tệp vừa xuất; dòng đã xuất có nút "Xuất lại". Thêm ánh xạ từ thẻ Lỗi mặc định hiệu lực từ 01/01/2000 (sửa được) rồi tự "kiểm lại".
 4. Chưa có: nhập ánh xạ từ Excel, màn hình tài khoản mặc định theo loại chứng từ (việc M15-4b).
+
+### 9.13 Việc M15-4b (29/11/2026) — kết nối kế toán: nhập ánh xạ từ Excel, màn hình tài khoản mặc định
+Mã: hàm thuần `app/server/src/accounting/mapping-import-calc.ts` (`parseMappingSheets`, `parseMappingKind`, `parseMappingDate`, `planMappingLine`), API `GET /ke-toan/anh-xa/mau` (tệp mẫu: trang "Anh xa" và trang "Danh muc"), `POST /ke-toan/anh-xa/nhap` (tệp `tep`; `xemTruoc` = `1` thì chỉ xem trước) ở `accounting-link.controller.ts`; thẻ Ánh xạ thêm hộp "Nhập từ Excel" và khung "Tài khoản mặc định theo loại chứng từ" (API `GET/PUT /ke-toan/tai-khoan-mac-dinh` có từ M15-1). Kiểm thử thêm ở `tests/server/accounting-screens.test.ts`, `tests/web/accounting.test.tsx`.
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
+1. Cột "Mã nội bộ" ghi mã nghiệp vụ (mã đối tác, dự án, vật tư, kho, khoản mục, loại chứng từ), máy chủ tra ra bản ghi; cột "Loại" ghi mã hoặc tên tiếng Việt; "Hiệu lực từ" dạng dd/mm/yyyy, để trống là 01/01/2000.
+2. Cùng loại + mã nội bộ + ngày hiệu lực đã có thì sửa mã, tên bên kế toán (giống nút Sửa, có nhật ký); khác ngày thì thêm dòng mới; y hệt thì giữ nguyên. Tệp không có cột "Tên bên kế toán" thì giữ tên đang có.
+3. Lỗi ở bất kỳ dòng nào (loại lạ, thiếu mã, ngày sai, mã nội bộ không có, dòng lặp) thì không ghi dòng nào. Nhập xong không tự "kiểm lại"; màn hình nhắc bấm "Kiểm lại" ở thẻ Lỗi.
