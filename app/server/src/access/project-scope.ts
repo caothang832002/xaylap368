@@ -149,6 +149,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   AccountingRefMismatch: 'projectId',
   // TQ-3 (docs/58 mục D.2): chốt tháng đủ dữ liệu chi phí. Việc M21-4 sẽ bổ sung dòng.
   ProfitSnapshot: 'projectId',
+  // M16-2 (docs/51 mục M16.3): vé giao thuộc dự án nhận (trạm, mẻ, phiếu cân là danh mục toàn công ty, không projectId).
+  DeliveryTicket: 'projectId',
+  DeliveryTicketBatch: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

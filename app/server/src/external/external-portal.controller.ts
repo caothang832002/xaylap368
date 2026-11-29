@@ -134,7 +134,7 @@ export class ExternalPortalController {
           unitPrice: l.unitPrice, amount: l.amount,
         };
       }),
-      khauTru: period.deductions.map((d) => ({ loai: d.category, dienGiai: d.description, tuPhieuKho: Boolean(d.stockVoucherId), soTien: canSee ? d.amount : null })),
+      khauTru: period.deductions.map((d) => ({ loai: d.category, dienGiai: d.description, tuPhieuKho: Boolean(d.stockVoucherId || d.deliveryTicketId), soTien: canSee ? d.amount : null })),
       tongHop: canSee && snapshot
         ? { giaTriKy: snapshot.giaTriKy ?? null, thue: snapshot.thue ?? null, thuHoiTamUng: sumText((snapshot.thuHoi ?? []).map((r) => r.soTien)), giuLai: snapshot.giuLai ?? null, khauTruKhac: snapshot.khauTruKhac ?? null, deNghi: snapshot.deNghi ?? null, duocChapNhan: period.acceptedAmount }
         : null,

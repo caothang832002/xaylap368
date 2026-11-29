@@ -145,9 +145,9 @@ export async function summaryView(scoped: ScopedPrisma, rules: LegalRulesService
       tran: summary.retentionCap,
     },
     // Khoản nhập tay (sửa được khi kỳ còn nháp). `tongKhauTruKhac` gồm cả hai nhóm.
-    khauTruKhac: period.deductions.filter((d) => !d.stockVoucherId).map((d) => ({ id: d.id, loai: d.category, dienGiai: d.description, soTien: d.amount })),
+    khauTruKhac: period.deductions.filter((d) => !d.stockVoucherId && !d.deliveryTicketId).map((d) => ({ id: d.id, loai: d.category, dienGiai: d.description, soTien: d.amount })),
     // M9-4: khoản do hệ thống sinh từ phiếu xuất vật tư cấp hộ thầu phụ (không sửa tay).
-    khauTruCapHo: period.deductions.filter((d) => d.stockVoucherId).map((d) => ({ id: d.id, loai: d.category, dienGiai: d.description, soTien: d.amount, phieuKhoId: d.stockVoucherId })),
+    khauTruCapHo: period.deductions.filter((d) => d.stockVoucherId || d.deliveryTicketId).map((d) => ({ id: d.id, loai: d.category, dienGiai: d.description, soTien: d.amount, phieuKhoId: d.stockVoucherId, veGiaoId: d.deliveryTicketId })),
     tongKhauTruKhac: summary.otherDeductions,
     giaTriDeNghi: summary.proposed,
     giaTriDuocChapNhan: period.acceptedAmount,

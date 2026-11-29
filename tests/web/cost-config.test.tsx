@@ -1,3 +1,4 @@
+// M16-2: cấu hình có thêm nguồn tự gom TRAM_TRON (vé giao trạm trộn, mặc định VL).
 // M12-7c (docs/48 mục 3.2, 5, 6.5): thẻ "Chi phí, lịch" của Quản trị — khoản mục chi phí, cấu hình chi phí (nguồn → khoản mục, nhóm vật
 // tư → khoản mục, ngưỡng), lịch làm việc (ngày làm việc, ngày nghỉ, ngưỡng chậm). Cấu hình riêng của 368 là dữ liệu cấu hình, không viết
 // cứng. Dữ liệu đều là giả lập.
@@ -16,7 +17,7 @@ const CODES = [
   { id: 'k-tp', ma: 'TP', ten: 'Thầu phụ', chaId: null, cap: 1, thuTu: 2, dangDung: true },
   { id: 'k-k', ma: 'K', ten: 'Khác', chaId: null, cap: 1, thuTu: 3, dangDung: false },
 ];
-const CONFIG: CostConfig = { khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC' }, khoanMucXuatChoMay: 'MTC', khoanMucTheoNhomVatTu: { 'Thép': 'VL.THEP' }, nguongSapVuotPhanVan: 9000, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO' };
+const CONFIG: CostConfig = { khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC', TRAM_TRON: 'VL' }, khoanMucXuatChoMay: 'MTC', khoanMucTheoNhomVatTu: { 'Thép': 'VL.THEP' }, nguongSapVuotPhanVan: 9000, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO' };
 const SCHEDULE = { ngayLamViec: [1, 2, 3, 4, 5, 6], ngayNghi: ['2026-09-02'], nguongChamVangDiem: 10, nguongChamDoDiem: 20 };
 const server = (extra: Record<string, unknown> = {}) => mockServer({ '/api/toi': ADMIN, '/api/khoan-muc-chi-phi': CODES, '/api/cau-hinh-chi-phi': CONFIG, '/api/cau-hinh-tien-do': SCHEDULE, ...extra });
 const jsonOf = (body: unknown) => JSON.parse(String(body)) as Record<string, unknown>;
@@ -44,7 +45,7 @@ describe('M12-7c: hàm thuần cấu hình chi phí và lịch', () => {
   it('M13-9: cấu hình lưu trước khi có nguồn chấm công, ca máy thì form điền mặc định NC, MTC và khoản mục xuất cho máy MTC', () => {
     const old = { khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL' }, khoanMucTheoNhomVatTu: {}, nguongSapVuotPhanVan: 9000, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO' } as unknown as CostConfig;
     const form = toCostConfigForm(old);
-    expect(form.nguon).toEqual({ KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC' });
+    expect(form.nguon).toEqual({ KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC', TRAM_TRON: 'VL' });
     expect(form.xuatChoMay).toBe('MTC');
     expect(toCostConfigPayload({ ...form, xuatChoMay: '' }).errors).toEqual(['Chưa chọn khoản mục cho phiếu xuất kho cho máy thi công.']);
   });
@@ -122,7 +123,7 @@ describe('M12-7c: màn hình cấu hình chi phí và lịch làm việc', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình chi phí' }));
     await waitFor(() => expect(s.calls.some((c) => c.method === 'PUT' && c.url === '/api/cau-hinh-chi-phi')).toBe(true));
     expect(jsonOf(s.calls.find((c) => c.method === 'PUT')!.body)).toEqual({
-      khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'TP', CHAM_CONG: 'NC', CA_MAY: 'MTC' }, khoanMucXuatChoMay: 'MTC', khoanMucTheoNhomVatTu: { 'Thép': 'VL.THEP', 'Xi măng': 'VL' }, nguongSapVuotPhanVan: 8550, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO',
+      khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'TP', CHAM_CONG: 'NC', CA_MAY: 'MTC', TRAM_TRON: 'VL' }, khoanMucXuatChoMay: 'MTC', khoanMucTheoNhomVatTu: { 'Thép': 'VL.THEP', 'Xi măng': 'VL' }, nguongSapVuotPhanVan: 8550, nguongVuotPhanVan: 10_000, giaKhoXuat: 'GIA_XUAT_SO_KHO',
     });
     expect(await screen.findByText('Đã lưu cấu hình chi phí.')).toBeTruthy();
   });

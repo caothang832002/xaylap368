@@ -1007,11 +1007,14 @@ model PaymentDeduction {
   sortOrder   Int    @default(0)
   /// M9-4 (docs/45 mục 6 bài 6): khoản khấu trừ do hệ thống sinh từ phiếu xuất cấp hộ thầu phụ; null = khoản nhập tay.
   stockVoucherId String? @db.Uuid
+  /// M16-2 (docs/51 mục M16.4): khoản khấu trừ do hệ thống sinh từ vé giao của trạm trộn giao cho thầu phụ (cấp hộ).
+  deliveryTicketId String? @db.Uuid
 
   period PaymentPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
 
   @@index([periodId])
   @@index([stockVoucherId])
+  @@index([deliveryTicketId])
 }
 
 /// M4-2 (docs/43 mục 3, docs/40 mục 4.7): sổ tiền giữ lại THẬT — ghi khi chốt kỳ, xóa khi hủy chốt.
@@ -3359,6 +3362,8 @@ enum CostEntrySource {
   NHAP_TAY
   CHAM_CONG
   CA_MAY
+  /// M16-2 (docs/51 mục M16.4): vé giao bê tông, cấp phối của trạm trộn đã nhận ở công trường (giá chuyển nội bộ).
+  TRAM_TRON
 }
 
 /// M12-5 (docs/48 mục 3.2): khoản mục chi phí — cây dùng chung toàn công ty, là cấu hình quản trị nội bộ của 368
@@ -4652,4 +4657,119 @@ model MixBatchComponent {
   batch MixBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
 
   @@index([batchId])
+}
+
+// ---------------------------------------------------------------------------
+// M16-2 (docs/51 mục M16.3, M16.4; MIX-02, EQP-04): phiếu cân, vé giao duy nhất, nhận ở công trường.
+// Phiếu cân là của cân (danh mục toàn công ty, không projectId). Vé giao thuộc dự án nhận (lọc phạm vi theo projectId).
+// Trạm, mẻ, cân, xe, tài xế, hợp đồng giao thầu: cột mã thuần (không khai báo quan hệ từ bảng không lọc sang bảng có lọc).
+// ---------------------------------------------------------------------------
+
+enum WeighTicketSource {
+  NHAP_TAY
+  TEP_CAN
+}
+
+model WeighTicket {
+  id               String            @id @default(uuid()) @db.Uuid
+  number           String
+  /// Cân: máy M13 (loại cân) — kiểm định của máy dùng cho cảnh báo PL-55.
+  scaleMachineId   String            @db.Uuid
+  plantId          String?           @db.Uuid
+  /// Xe của 368 (máy M13) hoặc biển số xe ngoài + đơn vị vận tải.
+  machineId        String?           @db.Uuid
+  plateNumber      String?
+  carrierPartnerId String?           @db.Uuid
+  materialId       String?           @db.Uuid
+  grossQuantity    Decimal           @db.Decimal(20, 4)
+  tareQuantity     Decimal           @db.Decimal(20, 4)
+  /// Khối lượng hàng = cân vào (tổng) − cân ra (bì), tính khi ghi.
+  netQuantity      Decimal           @db.Decimal(20, 4)
+  weighedInAt      DateTime
+  weighedOutAt     DateTime?
+  source           WeighTicketSource @default(NHAP_TAY)
+  /// EQP-04: phiếu cân chỉ gắn MỘT vé giao (VE_GIAO) hoặc một chuyến xe (CHUYEN_XE — M16-3). Trống = chưa gắn.
+  usedByKind       String?
+  usedById         String?           @db.Uuid
+  createdById      String?           @db.Uuid
+  createdAt        DateTime          @default(now())
+
+  @@unique([scaleMachineId, number])
+  @@index([usedById])
+}
+
+enum DeliveryTicketStatus {
+  DA_XUAT
+  DA_NHAN
+  NHAN_THIEU
+  HUY
+}
+
+/// Vé giao (MIX-02): một số vé của một trạm chỉ có một bản ghi.
+model DeliveryTicket {
+  id               String               @id @default(uuid()) @db.Uuid
+  plantId          String               @db.Uuid
+  number           String
+  /// Số tự tăng của trạm (cấu hình tramTron.soVe = TU_TANG); null khi số in sẵn.
+  seq              Int?
+  /// Sản phẩm: phiên bản cấp phối của các mẻ trên vé.
+  mixDesignId      String               @db.Uuid
+  designCode       String
+  projectId        String               @db.Uuid
+  wbsNodeId        String?              @db.Uuid
+  /// Cấu kiện hoặc vị trí đổ (chữ).
+  location         String?
+  boqLineKey       String?              @db.Uuid
+  machineId        String?              @db.Uuid
+  plateNumber      String?
+  driverWorkerId   String?              @db.Uuid
+  driverName       String?
+  weighTicketId    String?              @unique @db.Uuid
+  departedAt       DateTime
+  /// Ngày xuất theo giờ Việt Nam (đối chiếu trạm – công trường theo ngày).
+  departDay        DateTime             @db.Date
+  arrivedAt        DateTime?
+  /// Khối lượng xuất = tổng khối lượng lấy từ các mẻ.
+  issuedQuantity   Decimal              @db.Decimal(20, 4)
+  receivedQuantity Decimal?             @db.Decimal(20, 4)
+  rejectedQuantity Decimal?             @db.Decimal(20, 4)
+  /// TRA_VE, HONG, QUA_GIO.
+  rejectReason     String?
+  rejectNote       String?
+  receivedById     String?              @db.Uuid
+  receivedAt       DateTime?
+  /// Ngày nhận theo giờ Việt Nam — ngày bút toán chi phí, đơn giá chuyển nội bộ hiệu lực.
+  receivedDay      DateTime?            @db.Date
+  sampleCode       String?
+  /// Giao cho thầu phụ (hợp đồng GIAO_THAU): không ghi chi phí dự án mà sinh khoản cấp hộ khấu trừ ở kỳ thầu phụ.
+  subcontractId    String?              @db.Uuid
+  status           DeliveryTicketStatus @default(DA_XUAT)
+  cancelReason     String?
+  cancelledById    String?              @db.Uuid
+  cancelledAt      DateTime?
+  createdById      String?              @db.Uuid
+  createdAt        DateTime             @default(now())
+
+  batches DeliveryTicketBatch[]
+
+  @@unique([plantId, number])
+  @@index([projectId, status])
+  @@index([plantId, departDay])
+  @@index([subcontractId])
+}
+
+/// Khối lượng lấy từ từng mẻ trộn cho một vé.
+model DeliveryTicketBatch {
+  id        String  @id @default(uuid()) @db.Uuid
+  projectId String  @db.Uuid
+  ticketId  String  @db.Uuid
+  batchId   String  @db.Uuid
+  quantity  Decimal @db.Decimal(20, 4)
+  sortOrder Int     @default(0)
+
+  ticket DeliveryTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@unique([ticketId, batchId])
+  @@index([batchId])
+  @@index([projectId])
 }

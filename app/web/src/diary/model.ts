@@ -72,6 +72,26 @@ export interface TimesheetSuggestion {
   thietBi: { ten: string; soLuong: string; donVi: string }[];
 }
 
+/** M16-2 (docs/51 mục M16.4): gợi ý vật tư đưa vào sử dụng từ vé giao của trạm trộn đã nhận cùng ngày (`GET du-an/:id/nhat-ky/tu-ve-giao`). */
+export interface TicketSuggestion {
+  soVe: number;
+  vatTu: { ten: string; soLuong: string; donVi: string; lo: string }[];
+}
+
+/**
+ * Điền phần vật tư từ vé giao: dòng cùng tên (sản phẩm) thì thay số lượng, đơn vị, lô theo vé; dòng trống bỏ đi; dòng khác giữ nguyên;
+ * tên mới thêm vào cuối. Chỉ là gợi ý — người lập sửa tiếp được.
+ */
+export function applyTicketSuggestion(content: DiaryContent, s: TicketSuggestion): DiaryContent {
+  const out = content.vatTu.filter((m) => m.ten.trim() || m.soLuong.trim() || m.donVi.trim() || m.lo.trim()).map((m) => ({ ...m }));
+  for (const item of s.vatTu) {
+    const existing = out.find((m) => m.ten.trim() === item.ten);
+    if (existing) Object.assign(existing, { soLuong: item.soLuong, donVi: item.donVi, lo: item.lo });
+    else out.push({ ten: item.ten, soLuong: item.soLuong, donVi: item.donVi, lo: item.lo });
+  }
+  return { ...content, vatTu: out };
+}
+
 const isBlankResource = (r: ResourceDraft) => !r.ten.trim() && !r.soLuong.trim() && !r.donVi.trim() && !r.donViThiCongId;
 
 /**

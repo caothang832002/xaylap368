@@ -14,6 +14,8 @@ import {
   emptyMaterial,
   emptyResource,
   applyTimesheetSuggestion,
+  applyTicketSuggestion,
+  type TicketSuggestion,
   type TimesheetSuggestion,
   emptyWorkLine,
   flattenWbs,
@@ -195,6 +197,39 @@ function FromTimesheets({ projectId, ngay, ca, onApply }: { projectId: string; n
   );
 }
 
+/**
+ * M16-2 (docs/51 mục M16.4, docs/41 M2): nút "Lấy từ vé giao" — điền vật tư đưa vào sử dụng (bê tông, cấp phối) từ vé giao của trạm
+ * trộn đã nhận ở dự án trong ngày. Chỉ gợi ý; cần mạng.
+ */
+function FromTickets({ projectId, ngay, onApply }: { projectId: string; ngay: string; onApply: (s: TicketSuggestion) => void }) {
+  const [note, setNote] = useState<{ tone: 'dat' | 'cho' | 'loi'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const s = await api.get<TicketSuggestion>(`/du-an/${projectId}/nhat-ky/tu-ve-giao?ngay=${ngay}`);
+      if (s.soVe === 0) setNote({ tone: 'cho', text: 'Chưa có vé giao nào đã nhận ở dự án trong ngày này.' });
+      else {
+        onApply(s);
+        setNote({ tone: 'dat', text: `Đã điền từ ${s.soVe} vé giao đã nhận: ${s.vatTu.length} dòng vật tư. Kiểm tra và sửa nếu cần.` });
+      }
+    } catch (error) {
+      setNote({ tone: 'loi', text: `Chưa lấy được từ vé giao: ${errorText(error)}` });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button variant="phu" small onClick={() => void load()} disabled={busy}>
+        {busy ? 'Đang lấy…' : 'Lấy từ vé giao'}
+      </Button>
+      {note && <Notice tone={note.tone}>{note.text}</Notice>}
+    </>
+  );
+}
+
 /** Form nội dung nhật ký. `lockDay`: bản đính chính giữ nguyên ngày và ca của bản gốc. */
 export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { projectId: string; value: EditorValue; onChange: (value: EditorValue) => void; lockDay?: boolean }) {
   const content = value.noiDung;
@@ -317,6 +352,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
       </Section>
 
       <Section title="Vật tư đưa vào sử dụng">
+        <FromTickets projectId={projectId} ngay={value.ngay} onApply={(s) => onChange({ ...value, noiDung: applyTicketSuggestion(content, s) })} />
         <Rows
           name="Vật tư"
           items={content.vatTu}
