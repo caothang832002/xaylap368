@@ -4412,3 +4412,25 @@ model AccountingRefMismatch {
   @@index([resolvedAt])
   @@index([outboxId])
 }
+
+// ---------------------------------------------------------------- TQ-3 (docs/58 mục D.2): chốt tháng đủ dữ liệu chi phí
+// Bảng gọn để việc M21-4 bổ sung dòng lãi và người chốt. Không có cột người dùng.
+
+enum ProfitSnapshotStatus {
+  DA_CHOT
+  HUY_CHOT
+}
+
+/// Một tháng của dự án đã được coi là đủ dữ liệu chi phí. Đóng tháng (DA_CHOT) thì hiện lãi dù còn khoản mục chưa có bút toán.
+/// Không có dự toán đã duyệt thì vẫn chưa đủ, kể cả khi có dòng này.
+model ProfitSnapshot {
+  id        String               @id @default(uuid()) @db.Uuid
+  projectId String               @db.Uuid
+  /// Ngày đầu tháng.
+  month     DateTime             @db.Date
+  status    ProfitSnapshotStatus
+  createdAt DateTime             @default(now())
+
+  @@unique([projectId, month])
+  @@index([projectId, status])
+}

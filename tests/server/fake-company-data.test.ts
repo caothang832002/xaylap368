@@ -35,7 +35,8 @@ describe('GL-1 (docs/59 mục 1, 5): bộ sinh có hạt giống cố định', 
   it('GL-1: cùng hạt giống ra cùng tệp, và tệp trong kho đúng là bản sinh từ hạt giống mặc định', async () => {
     const gen = await loadGenerator();
     expect(gen.noiDungTep()).toBe(gen.noiDungTep(gen.HAT_GIONG_MAC_DINH));
-    expect(gen.noiDungTep()).toBe(FILE_TEXT);
+    // Tệp trong kho trên Windows có thể xuống dòng CR LF; bộ sinh luôn ghi LF.
+    expect(gen.noiDungTep()).toBe(FILE_TEXT.replace(/\r\n/g, '\n'));
     expect(data.hatGiong).toBe(gen.HAT_GIONG_MAC_DINH);
   });
 

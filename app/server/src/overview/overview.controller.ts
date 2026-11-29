@@ -32,6 +32,7 @@ import { milestoneRows } from '../changes/milestone-queries.js';
 import { changeOverview, outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
 import { loadCostReport } from '../cost/cost-report-queries.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
+import { buildOverviewSupplement } from './overview-supplement.js';
 
 const OVERVIEW_CONCURRENCY = 4;
 
@@ -80,6 +81,12 @@ export class OverviewController {
         'Phát sinh, gia hạn chờ chấp thuận là số ĐỀ NGHỊ của các thay đổi đã trình mà chưa có quyết định, tính cả hợp đồng nhận thầu (chưa tách phần 368 trong liên danh); chưa được chấp thuận thì chưa đưa vào thanh toán.',
       ],
     };
+  }
+
+  /** TQ-3 (docs/58 mục D.2): lưới nhật ký, điểm chú ý, xếp hạng, tỷ lệ đề nghị/sản lượng, dòng tiền, chuỗi giá trị, đủ dữ liệu chi phí. */
+  @Get('tong-quan/bo-sung')
+  supplement(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('soNgay') soNgay?: string, @Query('duAnId') duAnId?: string) {
+    return buildOverviewSupplement(this.prisma, me, { ngay, soNgay, duAnId });
   }
 
   /** M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt). */

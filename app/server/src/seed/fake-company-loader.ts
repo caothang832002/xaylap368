@@ -343,6 +343,25 @@ class CompanyContext {
     return this.sfx ? `${tradeName(code)} ${this.sfx}` : tradeName(code);
   }
 
+  /**
+   * Thêm tên còn thiếu vào một danh mục cấu hình dùng chung.
+   * Nhiều bài nạp chạy song song đọc rồi ghi cả danh sách, lần ghi sau có thể xóa tên lần ghi trước vừa thêm,
+   * nên đọc lại cho đến khi mọi tên cần dùng vẫn còn trong danh mục.
+   */
+  private async ensureNames(path: '/cau-hinh-cham-cong' | '/cau-hinh-may-thi-cong', field: 'danhMucNghe' | 'danhMucLoaiMay', names: string[]): Promise<void> {
+    const wanted = [...new Set(names)];
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const config = await this.call(this.admin, 'GET', path);
+      const { macDinh: _macDinh, ...current } = config;
+      void _macDinh;
+      const have = new Set<string>(current[field] ?? []);
+      const missing = wanted.filter((n) => !have.has(n));
+      if (!missing.length) return;
+      await this.call(this.admin, 'PUT', path, { ...current, [field]: [...(current[field] ?? []), ...missing] });
+    }
+    throw new Error(`Không thêm được mục vào ${path} sau vài lần thử.`);
+  }
+
   private username(u: Json): string {
     return `${u.tenDangNhap}${this.sfx}`;
   }
@@ -423,14 +442,8 @@ class CompanyContext {
 
   private async labor(): Promise<void> {
     // Danh mục nghề là cấu hình: chỉ thêm tên còn thiếu.
-    const config = await this.call(this.admin, 'GET', '/cau-hinh-cham-cong');
-    const { macDinh: _macDinh, ...current } = config;
-    void _macDinh;
     const trades = new Set<string>([...this.data.congNhan.map((w: Json) => w.nghe), ...this.data.donGiaCong.map((r: Json) => r.nghe)]);
-    const missing = [...trades]
-      .map((c) => this.trade(c))
-      .filter((n) => !current.danhMucNghe.includes(n));
-    if (missing.length) await this.call(this.admin, 'PUT', '/cau-hinh-cham-cong', { ...current, danhMucNghe: [...current.danhMucNghe, ...missing] });
+    await this.ensureNames('/cau-hinh-cham-cong', 'danhMucNghe', [...trades].map((c) => this.trade(c)));
 
     const users = await this.userMap();
     const crewRows = (await this.call(this.admin, 'GET', '/to-doi?tatCa=1')) as { id: string; ma: string }[];
@@ -455,7 +468,18 @@ class CompanyContext {
     for (const w of this.data.congNhan) {
       const code = `${w.ma}${this.sfx}`;
       if (workers.has(code)) continue;
-      await this.call(this.admin, 'POST', '/cong-nhan', { ma: code, hoTen: w.hoTen, toDoiId: crews.get(`${w.to}${this.sfx}`) ?? null, nghe: this.trade(w.nghe), bac: w.bac ?? null, loai: w.loai });
+      const nghe = this.trade(w.nghe);
+      const body = { ma: code, hoTen: w.hoTen, toDoiId: crews.get(`${w.to}${this.sfx}`) ?? null, nghe, bac: w.bac ?? null, loai: w.loai };
+      for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+          await this.call(this.admin, 'POST', '/cong-nhan', body);
+          break;
+        } catch (error) {
+          // Danh mục nghề vừa bị một bài nạp khác ghi đè: thêm lại rồi tạo công nhân lần nữa.
+          if (attempt === 7 || !String(error).includes('danh mục nghề')) throw error;
+          await this.ensureNames('/cau-hinh-cham-cong', 'danhMucNghe', [nghe]);
+        }
+      }
     }
     const rateRows = (await this.call(this.admin, 'GET', '/don-gia-cong')) as { nghe: string | null; bac: number | null; tuNgay: string; soTien: string }[];
     const rateKey = (nghe: string, bac: number | null, tuNgay: string, soTien: string) => `${nghe}|${bac ?? ''}|${tuNgay}|${soTien}`;
@@ -471,11 +495,7 @@ class CompanyContext {
   // ---------------------------------------------------------------- khung:may
 
   private async machines(): Promise<void> {
-    const config = await this.call(this.admin, 'GET', '/cau-hinh-may-thi-cong');
-    const { macDinh: _macDinh, ...current } = config;
-    void _macDinh;
-    const missing = [...new Set<string>(this.data.may.map((m: Json) => machineTypeName(m.loai)))].filter((n) => !current.danhMucLoaiMay.includes(n));
-    if (missing.length) await this.call(this.admin, 'PUT', '/cau-hinh-may-thi-cong', { ...current, danhMucLoaiMay: [...current.danhMucLoaiMay, ...missing] });
+    await this.ensureNames('/cau-hinh-may-thi-cong', 'danhMucLoaiMay', this.data.may.map((m: Json) => machineTypeName(m.loai)));
 
     const rows = (await this.call(this.admin, 'GET', '/may')) as { id: string; ma: string }[];
     const have = new Map(rows.map((r) => [r.ma, r.id]));

@@ -147,6 +147,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   AccountingOutbox: 'projectId',
   // M15-2: chênh mã hạch toán thuộc dự án của chứng từ.
   AccountingRefMismatch: 'projectId',
+  // TQ-3 (docs/58 mục D.2): chốt tháng đủ dữ liệu chi phí. Việc M21-4 sẽ bổ sung dòng.
+  ProfitSnapshot: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

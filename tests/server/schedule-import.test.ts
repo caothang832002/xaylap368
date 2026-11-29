@@ -307,7 +307,8 @@ describe.skipIf(!hasDatabase)('M12-2: nhập và xuất tiến độ qua API (Po
     await api(t.app, chief).post(`/cong-viec-tien-do/${milestone.id}/phan-tram-tay`, { tyLePhanVan: 2500, ngay: '2026-11-20' }).expect(201);
 
     // Tệp sửa: đổi tên và ngày UID 3, đổi mã WBS UID 4, bỏ UID 6 (và liên kết tới nó), thêm UID 8, mốc ghi 60%.
-    let text = SAMPLE.toString('utf8');
+    // Mẫu trên Windows có thể là CR LF; các mẫu thay thế bên dưới viết bằng LF.
+    let text = SAMPLE.toString('utf8').replace(/\r\n/g, '\n');
     text = text.replace('<Name>Đổ bê tông bệ mố M1</Name>', '<Name>Đổ bê tông bệ mố M1 (đợt 1)</Name>').replace('<Finish>2026-11-14T17:00:00</Finish>', '<Finish>2026-11-16T17:00:00</Finish>');
     text = text.replace('<WBS>1.3</WBS>', '<WBS>1.9</WBS>');
     text = text.replace(/\s*<Task>\s*<UID>6<\/UID>[\s\S]*?<\/Task>/, '').replace(/\s*<PredecessorLink>\s*<PredecessorUID>6<\/PredecessorUID>[\s\S]*?<\/PredecessorLink>/, '');

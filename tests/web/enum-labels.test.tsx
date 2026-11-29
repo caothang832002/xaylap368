@@ -24,7 +24,8 @@ import * as stock from '../../app/web/src/stock/model';
 import { ATTENDANCE_LABELS, MACHINE_STATUS_LABELS } from '../../app/web/src/timesheet/model';
 import { mockServer } from './helpers';
 
-const schema = readFileSync(join(__dirname, '../../app/server/prisma/schema.prisma'), 'utf8');
+// Bỏ CR để lời chú thích `//` vẫn bị cắt khi tệp xuống dòng kiểu CR LF (Windows).
+const schema = readFileSync(join(__dirname, '../../app/server/prisma/schema.prisma'), 'utf8').replace(/\r/g, '');
 function enumValues(name: string): string[] {
   const m = schema.match(new RegExp(`enum ${name} \\{([^}]*)\\}`));
   if (!m) throw new Error(`Không thấy danh mục ${name} trong schema.prisma`);
