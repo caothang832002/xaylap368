@@ -6,9 +6,14 @@
 // - Phương án độc lập: tạo từ phương án khác là CHÉP toàn bộ dòng, phân tích, bảng giá (kiểm thử M17 số 4). Chỉ phiên bản NHAP sửa được;
 //   phiên bản đã trình, đã duyệt muốn sửa thì tạo phiên bản mới (chép).
 // - Duyệt giá qua bộ luồng duyệt M14 loại GIA_DU_THAU (chứng từ không thuộc dự án; số tiền so hạn mức = tổng giá trước thuế).
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+// M17-3b (docs/51 mục M17.4, mục 9.18): nhập BOQ mời thầu từ Excel (bộ đọc chung `boq/readers`, chỉ khối lượng), xuất Excel bảng giá
+// phương án và phần chênh tới dòng khi so sánh (kiểm thử M17 số 4, phần xuất), ô tham khảo khi nhập hao phí — năng suất thực tế (DS-7,
+// chưa có → "chưa có số liệu thực tế") và giá mua gần nhất từ đơn mua M9-3 đã duyệt, chỉ cho người có DON_MUA_XEM, chỉ đơn ở dự án người
+// đó có quyền (kiểm thử M17 số 7, phần giá mua gần nhất). "Dùng số này" do người lập bấm: thành phần gửi kèm nguồn và mã nguồn.
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
-import { canAnywhere, type UserContext } from '../access/user-context.js';
+import { canAnywhere, projectsWith, type UserContext } from '../access/user-context.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -17,7 +22,14 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zMoney, zRateBp, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { parseBoqRows } from '../boq/boq-parser.js';
+import { readWorkbook, UnsupportedFileError } from '../boq/excel.js';
+import { detectHeader } from '../boq/readers/header-detection.js';
+import { detectBoqLayout } from '../boq/readers/registry.js';
+import type { ColumnMapping } from '../boq/readers/types.js';
+import { XLSX_MIME } from '../cost/cost-queries.js';
 import { FINAL_STATUSES } from './bid-calc.js';
+import { ACTUAL_HINT, comparisonWorkbook, estimateWorkbook, invitationLines, mergePlan, NO_ACTUAL_DATA, useThisNumber, type PurchaseRef } from './estimate-io.js';
 import {
   COST_KIND_LABELS,
   COST_KINDS,
@@ -56,7 +68,10 @@ const CostItem = z
     maNguon: zText(200),
   })
   .strict()
-  .refine((c) => c.nguon === 'BANG_GIA_PHUONG_AN' || (c.donGia !== undefined && c.donGia !== null), 'Thành phần không lấy theo bảng giá phương án phải có đơn giá.');
+  .refine((c) => c.nguon === 'BANG_GIA_PHUONG_AN' || (c.donGia !== undefined && c.donGia !== null), 'Thành phần không lấy theo bảng giá phương án phải có đơn giá.')
+  // M17-3b: "dùng số này" ghi nguồn — giá mua gần nhất phải chỉ rõ vật tư và đơn mua; thực tế công trình phải có mã bộ số liệu.
+  .refine((c) => c.nguon !== 'GIA_MUA_GAN_NHAT' || (!!c.vatTuId && !!c.maNguon), 'Thành phần lấy giá mua gần nhất phải có vật tư và mã nguồn (đơn mua).')
+  .refine((c) => c.nguon !== 'THUC_TE_CONG_TRINH' || !!c.maNguon, 'Thành phần lấy số thực tế công trình phải có mã bộ số liệu.');
 const LinesInput = z
   .object({
     dong: z
@@ -69,6 +84,21 @@ const PricesInput = z
   .object({ bangGia: z.array(z.object({ loai: z.enum(COST_KINDS), ma: z.string().trim().min(1).max(100), ten: z.string().trim().min(1).max(300), donVi: zText(50), donGia: zPrice }).strict()).max(2000) })
   .strict()
   .refine((v) => new Set(v.bangGia.map((p) => priceKey(p.loai, p.ma))).size === v.bangGia.length, 'Bảng giá có mục trùng (cùng loại, cùng mã).');
+/** Trường gửi kèm tệp BOQ mời thầu (multipart, đều là chuỗi). `docThu=true`: chỉ đọc thử, không ghi. */
+const ImportFields = z.object({ trangTinh: z.string().optional(), dongTieuDe: z.coerce.number().int().min(1).optional(), banGhep: z.string().optional(), docThu: z.enum(['true', 'false']).optional() });
+const MappingInput = z
+  .object({ code: z.number().int().min(0).optional(), description: z.number().int().min(0), unit: z.number().int().min(0).optional(), quantity: z.number().int().min(0) })
+  .strip();
+const ReferenceQuery = z.object({ loai: z.enum(COST_KINDS), vatTuId: zUuid.optional(), loaiCongViec: z.string().max(100).optional() });
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const PURCHASE_REF_LIMIT = 5;
+
+interface UploadedExcel {
+  buffer: Buffer;
+  originalname: string;
+  size: number;
+}
+
 const DecideInput = z.object({ quyetDinh: z.enum(['DUYET', 'TRA_LAI']), yKien: zText(2000), thayCho: zUuid.nullable().optional() }).strict();
 
 const FULL = { lines: { include: { costs: { orderBy: { sortOrder: 'asc' } } }, orderBy: { sortOrder: 'asc' } }, prices: { orderBy: [{ kind: 'asc' }, { objectKey: 'asc' }] } } satisfies Prisma.BidEstimateInclude;
@@ -276,13 +306,130 @@ export class EstimatesController {
   /** So sánh hai giá dự thầu của cùng cơ hội (B − A): theo tổng, theo loại chi phí, theo từng dòng; `dongChenh` là phần chênh tới dòng. */
   @Get('dau-thau/co-hoi/:id/so-sanh-gia')
   async compare(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('a') a?: string, @Query('b') b?: string) {
+    return (await this.compareData(me, id, a, b)).view;
+  }
+
+  /** Xuất Excel phần so sánh: tổng, theo loại chi phí, phần chênh tới dòng (kiểm thử M17 số 4, phần xuất). */
+  @Get('dau-thau/co-hoi/:id/so-sanh-gia/xuat-excel')
+  async compareExcel(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('a') a?: string, @Query('b') b?: string): Promise<StreamableFile> {
+    const { view, code, theoLoaiMap } = await this.compareData(me, id, a, b);
+    const name = (e: { phuongAn: string; phienBan: number }) => `PA ${e.phuongAn} v${e.phienBan}`;
+    const wb = comparisonWorkbook({ coHoi: code, a: name(view.a), b: name(view.b), tong: view.tong, theoLoai: theoLoaiMap, dong: view.dongChenh });
+    const content = Buffer.from(await wb.xlsx.writeBuffer());
+    return new StreamableFile(content, { type: XLSX_MIME, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(`so-sanh-gia-${code}-${view.a.phuongAn}${view.a.phienBan}-${view.b.phuongAn}${view.b.phienBan}.xlsx`)}` });
+  }
+
+  /** Xuất Excel bảng giá một phương án: tổng hợp, dòng, phân tích đơn giá, bảng giá. */
+  @Get('dau-thau/gia-du-thau/:id/xuat-excel')
+  async exportExcel(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
+    if (!this.canSeePrices(me)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền GIA_DU_THAU_XEM).');
+    const e = await this.findEstimate(id);
+    const o = await this.findOpportunity(e.opportunityId);
+    const sheet = new Map(e.prices.map((p) => [priceKey(p.kind, p.objectKey), p.unitPrice]));
+    const wb = estimateWorkbook({
+      coHoi: o.code,
+      phuongAn: e.option,
+      phienBan: e.version,
+      trangThai: e.status,
+      rates: { overheadBp: e.overheadBp, contingencyBp: e.contingencyBp, profitBp: e.profitBp, vatEnabled: e.vatEnabled, vatRateBp: e.vatRateBp },
+      lines: e.lines.map((l) => ({
+        code: l.code,
+        content: l.content,
+        unit: l.unit,
+        quantity: l.quantity.toFixed(4),
+        wbsName: l.wbsName,
+        costs: l.costs.map((c) => ({ kind: c.kind as CostKind, objectKey: c.objectKey, objectName: c.objectName, norm: c.norm.toFixed(NORM_DECIMALS), priceUsed: c.priceSource === 'BANG_GIA_PHUONG_AN' ? (sheet.get(priceKey(c.kind as CostKind, c.objectKey)) ?? null) : c.unitPrice, priceSource: c.priceSource as (typeof PRICE_SOURCES)[number], sourceRef: c.sourceRef })),
+      })),
+      prices: e.prices.map((p) => ({ kind: p.kind as CostKind, objectKey: p.objectKey, name: p.name, unit: p.unit, unitPrice: p.unitPrice })),
+      totals: totalsOf(e),
+    });
+    const content = Buffer.from(await wb.xlsx.writeBuffer());
+    return new StreamableFile(content, { type: XLSX_MIME, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(`gia-du-thau-${o.code}-${e.option}${e.version}.xlsx`)}` });
+  }
+
+  /**
+   * Nhập BOQ mời thầu từ Excel vào bản nháp (thay danh sách dòng): bộ đọc chung tự nhận dòng tiêu đề, cột; chỉ đọc mã, nội dung, đơn vị,
+   * khối lượng, hạng mục (dòng nhóm). Dòng cũ cùng mã giữ phân tích đơn giá. `docThu=true` chỉ đọc thử.
+   */
+  @Post('dau-thau/gia-du-thau/:id/nhap-excel')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  async importExcel(@CurrentUser() me: UserContext, @Param('id') id: string, @UploadedFile() file: UploadedExcel | undefined, @Body() body: unknown) {
+    this.requireEdit(me);
+    const before = await this.editable(id);
+    const fields = parseInput(ImportFields, body ?? {});
+    const analysis = await this.analyseInvitation(file, fields);
+    const plan = mergePlan(before.lines.map((l) => l.code), analysis.dong);
+    const preview = { ...analysis, giuPhanTich: plan.giuPhanTich.length, dongMoi: plan.dongMoi.length, dongBo: plan.dongBo };
+    if (fields.docThu === 'true') return preview;
+    if (analysis.loi.length) throw new BadRequestException({ message: 'Tệp còn dòng lỗi, chưa nhận. Sửa tệp hoặc cách ghép cột rồi thử lại.', ...preview });
+    if (!analysis.dong.length) throw new BadRequestException('Không tìm thấy dòng khối lượng nào trong tệp.');
+    const oldByCode = new Map(before.lines.map((l) => [l.code, l]));
+    await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.bidEstimate.updateMany({ where: { id, status: 'NHAP' }, data: { updatedAt: new Date() } });
+      if (locked.count !== 1) throw new ConflictException('Giá dự thầu vừa được người khác đổi trạng thái. Hãy tải lại.');
+      await tx.bidEstimateLine.deleteMany({ where: { estimateId: id } });
+      for (const [i, l] of analysis.dong.entries()) {
+        const old = oldByCode.get(l.ma);
+        await tx.bidEstimateLine.create({
+          data: {
+            estimateId: id,
+            code: l.ma,
+            content: l.noiDung,
+            unit: l.donVi,
+            quantity: l.khoiLuong,
+            wbsName: l.hangMuc,
+            sortOrder: i,
+            costs: old ? { create: old.costs.map((c) => ({ kind: c.kind, objectKey: c.objectKey, objectName: c.objectName, materialId: c.materialId, norm: c.norm, unitPrice: c.unitPrice, priceSource: c.priceSource, sourceRef: c.sourceRef, sortOrder: c.sortOrder })) } : undefined,
+          },
+        });
+      }
+      await writeAudit(tx, { entityType: 'BidEstimate', entityId: id, action: 'NHAP_BOQ_MOI_THAU', projectId: null, userId: me.userId, before: { soDong: before.lines.length }, after: { tep: file?.originalname ?? null, phanMem: analysis.phanMem.ma, soDong: analysis.dong.length, giuPhanTich: plan.giuPhanTich.length, dongBo: plan.dongBo } });
+    });
+    return { ...preview, daNhan: analysis.dong.length, giaDuThau: await this.detail(await this.findEstimate(id), true) };
+  }
+
+  /**
+   * Ô tham khảo khi nhập hao phí một thành phần. Năng suất, đơn giá thực tế theo loại công việc (bộ số liệu DS-7 qua `referenceFor` của
+   * M21-6): chưa có nên trả "chưa có số liệu thực tế". Giá mua gần nhất của vật tư: đơn mua đã duyệt (hoặc đã đóng sau duyệt), mới nhất trước,
+   * chỉ cho người có DON_MUA_XEM và chỉ đơn ở dự án người đó có quyền này. Không tự điền: kèm gói "dùng số này" để người lập bấm.
+   */
+  @Get('dau-thau/gia-du-thau-tham-khao')
+  async reference(@CurrentUser() me: UserContext, @Query() query: Record<string, string>) {
+    if (!this.canSeePrices(me)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền GIA_DU_THAU_XEM).');
+    const q = parseInput(ReferenceQuery, query);
+    const thucTe = { coSoLieu: false, thongBao: NO_ACTUAL_DATA, ghiNhac: ACTUAL_HINT, loaiCongViec: q.loaiCongViec ?? null, bo: [] as unknown[] };
+    if (q.loai !== 'VAT_LIEU' || !q.vatTuId) return { thucTe, giaMuaGanNhat: null };
+    const material = await this.prisma.material.findUnique({ where: { id: q.vatTuId } });
+    if (!material) throw new NotFoundException('Không tìm thấy vật tư.');
+    const scope = projectsWith(me, 'DON_MUA_XEM');
+    if (scope !== 'ALL' && scope.size === 0) return { thucTe, giaMuaGanNhat: { duocXem: false, thongBao: 'Chỉ người có quyền xem đơn mua (DON_MUA_XEM) mới thấy giá mua gần nhất.', dong: null } };
+    const rows = await this.prisma.purchaseOrderLine.findMany({
+      where: { materialId: material.id, order: { status: { in: ['DA_DUYET', 'DA_DONG'] }, ...(scope === 'ALL' ? {} : { projectId: { in: [...scope] } }) } },
+      include: { order: { select: { id: true, number: true, date: true, projectId: true, supplierId: true } } },
+      orderBy: [{ order: { date: 'desc' } }, { order: { createdAt: 'desc' } }],
+      take: PURCHASE_REF_LIMIT,
+    });
+    const suppliers = new Map((await this.prisma.partner.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.order.supplierId))] } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]));
+    const refs: PurchaseRef[] = rows.map((r) => ({ donMuaId: r.order.id, dongId: r.id, soDon: r.order.number, ngay: r.order.date, duAnId: r.order.projectId, nhaCungCapId: r.order.supplierId, nhaCungCap: suppliers.get(r.order.supplierId) ?? null, donGia: r.unitCost, donVi: material.unit }));
+    return {
+      thucTe,
+      giaMuaGanNhat: {
+        duocXem: true,
+        vatTu: { id: material.id, ma: material.code, ten: material.name, donVi: material.unit },
+        thongBao: refs.length ? null : 'Chưa có đơn mua đã duyệt cho vật tư này.',
+        dong: refs.map((r) => ({ ...r, ngay: r.ngay.toISOString().slice(0, 10), dungSoNay: useThisNumber(r) })),
+      },
+    };
+  }
+
+  private async compareData(me: UserContext, id: string, a?: string, b?: string) {
     if (!this.canSeePrices(me)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền GIA_DU_THAU_XEM).');
     const o = await this.findOpportunity(id);
     if (!a || !b) throw new BadRequestException('Chọn hai giá dự thầu để so sánh (a, b).');
     const [x, y] = [await this.findEstimate(a), await this.findEstimate(b)];
     if (x.opportunityId !== o.id || y.opportunityId !== o.id) throw new BadRequestException('Hai giá dự thầu phải cùng cơ hội.');
     const result = compareEstimates(totalsOf(x), totalsOf(y));
-    return {
+    const view = {
       ghiChuCachTinh: ESTIMATE_NOTE,
       a: { id: x.id, phuongAn: x.option, phienBan: x.version },
       b: { id: y.id, phuongAn: y.option, phienBan: y.version },
@@ -290,6 +437,48 @@ export class EstimatesController {
       theoLoai: COST_KINDS.map((k) => ({ loai: k, ten: COST_KIND_LABELS[k], ...result.theoLoai[k] })),
       dong: this.withContent(result.dong, x, y),
       dongChenh: this.withContent(result.dongChenh, x, y),
+    };
+    return { code: o.code, view, theoLoaiMap: result.theoLoai };
+  }
+
+  private async analyseInvitation(file: UploadedExcel | undefined, fields: z.infer<typeof ImportFields>) {
+    if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp Excel (trường "tep").');
+    let sheets;
+    try {
+      sheets = await readWorkbook(file.buffer);
+    } catch (error) {
+      if (error instanceof UnsupportedFileError) throw new BadRequestException(error.message);
+      throw error;
+    }
+    const detection = detectBoqLayout(sheets, fields.trangTinh);
+    if (!detection) throw new BadRequestException('Không tìm thấy trang tính phù hợp trong tệp.');
+    const { sheet, plugin } = detection;
+    let headerRow = detection.header?.headerRow ?? null;
+    let mapping: ColumnMapping | null = detection.header?.mapping ?? null;
+    if (fields.dongTieuDe) {
+      headerRow = fields.dongTieuDe - 1;
+      mapping = detectHeader({ name: sheet.name, rows: sheet.rows.slice(headerRow, headerRow + 1) })?.mapping ?? mapping;
+    }
+    if (fields.banGhep) {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(fields.banGhep);
+      } catch {
+        throw new BadRequestException('Cách ghép cột (banGhep) không phải JSON hợp lệ.');
+      }
+      mapping = parseInput(MappingInput, raw) as ColumnMapping;
+    }
+    if (headerRow === null || !mapping) throw new BadRequestException({ message: 'Không nhận dạng được dòng tiêu đề. Hãy chỉ rõ dòng tiêu đề (dongTieuDe) và cách ghép cột (banGhep: mã, nội dung, đơn vị, khối lượng).', trangTinh: sheets.map((s) => s.name) });
+    const parsed = parseBoqRows(sheet, headerRow, mapping, plugin, undefined, { quantityOnly: true });
+    const lines = invitationLines(parsed.lines);
+    return {
+      tep: file.originalname,
+      phanMem: { ma: plugin.id, ten: plugin.name, trangThaiMau: plugin.sampleStatus },
+      trangTinh: sheet.name,
+      dongTieuDe: headerRow + 1,
+      banGhep: { code: mapping.code, description: mapping.description, unit: mapping.unit, quantity: mapping.quantity },
+      dong: lines.dong,
+      loi: [...parsed.errors, ...lines.loi].sort((p, q) => p.sourceRow - q.sourceRow),
     };
   }
 

@@ -68,6 +68,9 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'nang-luc/loc', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'nang-luc/loc/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'nang-luc/loc/goi', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'none' },
+  // M17-3b (docs/51 mục M17.4): Excel bảng giá dự thầu (đơn giá, phân tích, bảng giá phương án) và phần chênh giữa hai phương án.
+  { method: 'GET', path: 'dau-thau/gia-du-thau/:id/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'none' },
+  { method: 'GET', path: 'dau-thau/co-hoi/:id/so-sanh-gia/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'none' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */
