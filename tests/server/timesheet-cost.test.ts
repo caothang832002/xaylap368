@@ -29,10 +29,10 @@ describe('M13-9: phép tính tiền nhân công, ca máy (hàm thuần)', () => 
   });
 
   it('cấu hình chiPhi: hai nguồn mới mặc định NC, MTC; cấu hình lưu trước M13-9 giữ nguyên các nguồn cũ người dùng đã đặt', () => {
-    expect(DEFAULT_COST_CONFIG.khoanMucTheoNguon).toMatchObject({ CHAM_CONG: 'NC', CA_MAY: 'MTC' });
+    expect(DEFAULT_COST_CONFIG.khoanMucTheoNguon).toMatchObject({ CHAM_CONG: 'NC', CA_MAY: 'MTC', TRAM_TRON: 'VL' });
     expect(DEFAULT_COST_CONFIG.khoanMucXuatChoMay).toBe('MTC');
     const old = costConfigOf({ khoanMucTheoNguon: { KHO_XUAT: 'VL.KHO', THAU_PHU: 'TP', HOA_DON_NCC: 'VL' }, nguongSapVuotPhanVan: 8000, nguongVuotPhanVan: 9000, giaKhoXuat: 'GIA_XUAT_SO_KHO' });
-    expect(old.khoanMucTheoNguon).toEqual({ KHO_XUAT: 'VL.KHO', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC' });
+    expect(old.khoanMucTheoNguon).toEqual({ KHO_XUAT: 'VL.KHO', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC', TRAM_TRON: 'VL' });
     expect(old.nguongSapVuotPhanVan).toBe(8000);
   });
 

@@ -10,7 +10,8 @@ import { applyRate, DEFAULT_ROUNDING, lineAmount, parseMoneyText, type Money } f
 export const COST_SETTING_KEY = 'chiPhi';
 
 /** Nguồn tự gom của sổ chi phí (việc M12-6 ghi; CHAM_CONG, CA_MAY việc M13-9 ghi); mỗi nguồn một khoản mục mặc định. */
-export const AUTO_COST_SOURCES = ['KHO_XUAT', 'THAU_PHU', 'HOA_DON_NCC', 'CHAM_CONG', 'CA_MAY'] as const;
+// M16-2 (docs/51 mục M16.4): thêm TRAM_TRON — vé giao của trạm trộn đã nhận ở công trường.
+export const AUTO_COST_SOURCES = ['KHO_XUAT', 'THAU_PHU', 'HOA_DON_NCC', 'CHAM_CONG', 'CA_MAY', 'TRAM_TRON'] as const;
 export const COST_SOURCES = [...AUTO_COST_SOURCES, 'NHAP_TAY'] as const;
 export type CostSource = (typeof COST_SOURCES)[number];
 
@@ -19,7 +20,7 @@ export const CostConfigInput = z
   .object({
     /** Mã khoản mục mặc định cho từng nguồn tự gom. */
     // M13-9: CHAM_CONG, CA_MAY có mặc định để cấu hình đã lưu trước M13-9 (chỉ ba nguồn) vẫn đọc được.
-    khoanMucTheoNguon: z.object({ KHO_XUAT: zCode, THAU_PHU: zCode, HOA_DON_NCC: zCode, CHAM_CONG: zCode.default('NC'), CA_MAY: zCode.default('MTC') }),
+    khoanMucTheoNguon: z.object({ KHO_XUAT: zCode, THAU_PHU: zCode, HOA_DON_NCC: zCode, CHAM_CONG: zCode.default('NC'), CA_MAY: zCode.default('MTC'), TRAM_TRON: zCode.default('VL') }),
     /** M13-9 (docs/49 mục 4.9, 10): khoản mục của phiếu xuất kho đối tượng MAY_THI_CONG (nhiên liệu, phụ tùng) — mặc định MTC. */
     khoanMucXuatChoMay: zCode.default('MTC'),
     /**
@@ -38,7 +39,7 @@ export type CostConfig = z.infer<typeof CostConfigInput>;
 
 /** Mặc định theo docs/48 mục 3.2: kho xuất → VL, thầu phụ → TP, hóa đơn nhà cung cấp không qua kho → VL; 90% sắp vượt, 100% vượt. */
 export const DEFAULT_COST_CONFIG: CostConfig = {
-  khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC' },
+  khoanMucTheoNguon: { KHO_XUAT: 'VL', THAU_PHU: 'TP', HOA_DON_NCC: 'VL', CHAM_CONG: 'NC', CA_MAY: 'MTC', TRAM_TRON: 'VL' },
   khoanMucXuatChoMay: 'MTC',
   khoanMucTheoNhomVatTu: {},
   nguongSapVuotPhanVan: 9000,

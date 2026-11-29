@@ -122,8 +122,8 @@ export class PaymentWorkflowController {
     }
     await scoped.$transaction(async (tx) => {
       if (input.khauTruKhac) {
-        // M9-4: khoản khấu trừ vật tư cấp hộ do hệ thống sinh từ phiếu xuất kho thì giữ nguyên, không thay bằng tay.
-        await tx.paymentDeduction.deleteMany({ where: { periodId: id, stockVoucherId: null } });
+        // M9-4: khoản khấu trừ vật tư cấp hộ do hệ thống sinh từ phiếu xuất kho (M16-2: hoặc vé giao trạm trộn) thì giữ nguyên, không thay bằng tay.
+        await tx.paymentDeduction.deleteMany({ where: { periodId: id, stockVoucherId: null, deliveryTicketId: null } });
         await tx.paymentDeduction.createMany({ data: input.khauTruKhac.map((d, i) => ({ projectId: before.projectId, periodId: id, category: d.loai, description: d.dienGiai, amount: d.soTien, sortOrder: i })) });
       }
       const after = await tx.paymentPeriod.update({

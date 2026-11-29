@@ -14,6 +14,8 @@ import {
   emptyMaterial,
   emptyResource,
   applyTimesheetSuggestion,
+  applyDeliverySuggestion,
+  type DeliverySuggestion,
   type TimesheetSuggestion,
   emptyWorkLine,
   flattenWbs,
@@ -195,6 +197,36 @@ function FromTimesheets({ projectId, ngay, ca, onApply }: { projectId: string; n
   );
 }
 
+/** M16-2 (docs/51 mục M16.4): "Lấy từ vé giao" — điền vật tư đưa vào sử dụng từ vé giao trạm trộn đã nhận cùng ngày. */
+function FromDeliveryTickets({ projectId, ngay, onApply }: { projectId: string; ngay: string; onApply: (s: DeliverySuggestion) => void }) {
+  const [note, setNote] = useState<{ tone: 'dat' | 'cho' | 'loi'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const s = await api.get<DeliverySuggestion>(`/du-an/${projectId}/nhat-ky/lay-tu-ve-giao?ngay=${ngay}`);
+      if (s.soVe === 0) setNote({ tone: 'cho', text: 'Chưa có vé giao trạm trộn nào được xác nhận nhận trong ngày này.' });
+      else {
+        onApply(s);
+        setNote({ tone: 'dat', text: `Đã điền từ ${s.soVe} vé giao đã nhận: ${s.vatTu.length} dòng vật tư. Kiểm tra và sửa nếu cần.` });
+      }
+    } catch (error) {
+      setNote({ tone: 'loi', text: `Chưa lấy được từ vé giao: ${errorText(error)}` });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button variant="phu" small onClick={() => void load()} disabled={busy}>
+        {busy ? 'Đang lấy…' : 'Lấy từ vé giao'}
+      </Button>
+      {note && <Notice tone={note.tone}>{note.text}</Notice>}
+    </>
+  );
+}
+
 /** Form nội dung nhật ký. `lockDay`: bản đính chính giữ nguyên ngày và ca của bản gốc. */
 export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { projectId: string; value: EditorValue; onChange: (value: EditorValue) => void; lockDay?: boolean }) {
   const content = value.noiDung;
@@ -317,6 +349,8 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
       </Section>
 
       <Section title="Vật tư đưa vào sử dụng">
+        <p className="ui-chu-phu ui-chu-nho">Có thể điền từ vé giao trạm trộn đã nhận cùng ngày; dòng cùng tên được cập nhật, dòng bạn tự ghi khác vẫn giữ.</p>
+        <FromDeliveryTickets projectId={projectId} ngay={value.ngay} onApply={(s) => onChange({ ...value, noiDung: applyDeliverySuggestion(content, s) })} />
         <Rows
           name="Vật tư"
           items={content.vatTu}
