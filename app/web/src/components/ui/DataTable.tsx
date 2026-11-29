@@ -1,7 +1,8 @@
 // GD-1 (docs/60 mục 1, 3): Bảng — tiêu đề cố định khi cuộn, cuộn ngang trên màn hình hẹp, cột tên không bị bẻ từng chữ,
 // cột số căn phải với chữ số đều. Không có dòng thì hiện ô trống có hướng dẫn.
-import type { ReactNode, TableHTMLAttributes } from 'react';
+import { useEffect, useState, type ReactNode, type TableHTMLAttributes } from 'react';
 import { EmptyState } from './Feedback';
+import { Pagination } from './Navigation';
 
 export interface Column<T> {
   key: string;
@@ -52,6 +53,32 @@ export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone }:
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** GL-6 (docs/59 mục 5, docs/60): số dòng mỗi trang mặc định của bảng dài (bộ công ty giả lập có hàng trăm thẻ, phiếu, vật tư). */
+export const PAGE_SIZE = 50;
+
+/** GL-6: các dòng của trang `page` (đếm từ 1); trang vượt quá số trang thì lấy trang cuối. */
+export function pageRows<T>(rows: readonly T[], page: number, pageSize = PAGE_SIZE): { rows: readonly T[]; page: number } {
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const current = Math.min(Math.max(1, page), pages);
+  return { rows: rows.slice((current - 1) * pageSize, current * pageSize), page: current };
+}
+
+/**
+ * GL-6 (docs/59 mục 5, docs/60): bảng có phân trang phía máy khách cho danh sách dài — dưới `pageSize` dòng thì như DataTable thường.
+ * `resetKey` đổi (ví dụ đổi bộ lọc) thì quay về trang 1. Chỉ cắt trang để hiển thị: không đổi, không tính lại số nào của máy chủ.
+ */
+export function PagedDataTable<T>({ pageSize = PAGE_SIZE, resetKey = '', ...table }: Parameters<typeof DataTable<T>>[0] & { pageSize?: number; resetKey?: string }) {
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [resetKey]);
+  const current = pageRows(table.rows, page, pageSize);
+  return (
+    <>
+      <DataTable {...table} rows={current.rows} rowKey={(row, i) => table.rowKey(row, (current.page - 1) * pageSize + i)} />
+      <Pagination page={current.page} pageSize={pageSize} total={table.rows.length} onChange={setPage} />
+    </>
   );
 }
 

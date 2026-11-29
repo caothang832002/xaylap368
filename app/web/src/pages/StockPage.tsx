@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, canDo, Status, useLoad, usePermission, type Me } from '../components/common';
-import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, Notice, PagedDataTable, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextInput, type Column } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatMoney, formatQuantity, formatRateBp } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
@@ -93,6 +93,10 @@ export function StockProjectPage({ projectId, tab, itemId }: { projectId: string
 export function StockTabView({ projectId }: { projectId: string }) {
   const stock = useLoad(() => api.get<ProjectStock>(`/du-an/${projectId}/ton-kho`), [projectId]);
   const canManage = usePermission('KHO_DANH_MUC_SUA', projectId);
+  // GL-6: lọc theo mã, tên vật tư (bộ công ty giả lập có hơn trăm vật tư) — chỉ lọc để hiển thị, số tổng ở trên vẫn tính cả kho.
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const matches = (r: StockRow) => !term || r.ma.toLowerCase().includes(term) || r.ten.toLowerCase().includes(term);
   return (
     <Status state={stock}>
       {(s) => {
@@ -121,6 +125,11 @@ export function StockTabView({ projectId }: { projectId: string }) {
             </KpiRow>
             {s.daCheGia && <Notice passive>Bạn xem được số lượng tồn. Đơn giá và giá trị chỉ hiện với người được cấp quyền xem giá kho.</Notice>}
             {s.kho.length === 0 && <EmptyState title="Công trình chưa có kho." hint="Phòng vật tư lập kho công trình trước, rồi thủ kho mới nhập, xuất được." />}
+            {rows.length > 0 && (
+              <div className="ui-thanh ui-thanh-khung" role="search" aria-label="Lọc tồn kho">
+                <TextInput label="Tìm vật tư" placeholder="Mã hoặc tên vật tư" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
+            )}
             {s.kho.map((k) => (
               <Card
                 key={k.kho.id}
@@ -134,7 +143,14 @@ export function StockTabView({ projectId }: { projectId: string }) {
                   </>
                 }
               >
-                <DataTable caption={`Tồn kho ${k.kho.ten}`} columns={columns(s.daCheGia)} rows={k.dong} rowKey={(r) => r.vatTuId} empty={{ title: 'Kho chưa có vật tư nào.', hint: 'Nhập kho theo đơn mua đã duyệt để có tồn.' }} />
+                <PagedDataTable
+                  caption={`Tồn kho ${k.kho.ten}`}
+                  columns={columns(s.daCheGia)}
+                  rows={k.dong.filter(matches)}
+                  rowKey={(r) => r.vatTuId}
+                  resetKey={term}
+                  empty={term && k.dong.length ? { title: 'Không có vật tư nào khớp từ tìm.' } : { title: 'Kho chưa có vật tư nào.', hint: 'Nhập kho theo đơn mua đã duyệt để có tồn.' }}
+                />
               </Card>
             ))}
             {canManage && <CatalogForms projectId={projectId} reload={stock.reload} />}
@@ -229,6 +245,9 @@ function WarehouseVouchers({ projectId, warehouse }: { projectId: string; wareho
   const me = useLoad(() => api.get<Me>('/toi'), []);
   // Bảng cấp hộ có giá trị xuất kho: chỉ hiện với người đã biết chắc là được xem giá kho (thủ kho không thấy mục này).
   const canSeePrice = me.data ? canDo(me.data, 'KHO_XEM_GIA', projectId) : false;
+  // GL-6: lọc loại phiếu, trạng thái ngay trên danh sách đã tải (máy chủ trả tối đa 1000 phiếu mới nhất) và phân trang.
+  const [kind, setKind] = useState('');
+  const [status, setStatus] = useState('');
   const columns: Column<VoucherHeader>[] = [
     { key: 'so', header: 'Số phiếu', render: (v) => <a href={href(`phieu-kho/${v.id}`)}>{v.soPhieu}</a> },
     { key: 'loai', header: 'Loại', render: (v) => VOUCHER_KIND_LABELS[v.loai] ?? v.loai },
@@ -249,14 +268,37 @@ function WarehouseVouchers({ projectId, warehouse }: { projectId: string; wareho
       )}
       <Status state={vouchers}>
         {(rows) => (
-          <DataTable
-            caption={`Phiếu kho của ${warehouse.ten}`}
-            columns={columns}
-            rows={rows}
-            rowKey={(v) => v.id}
-            rowTone={(v) => (v.trangThai === 'NHAP' ? 'cho' : undefined)}
-            empty={{ title: 'Kho chưa có phiếu nào.', hint: 'Lập phiếu nhập theo đơn mua, hoặc phiếu xuất cho hạng mục, tổ đội, thầu phụ.' }}
-          />
+          <>
+            {rows.length > 0 && (
+              <div className="ui-thanh ui-thanh-khung" role="group" aria-label="Lọc phiếu kho">
+                <SelectInput label="Loại phiếu" value={kind} onChange={(e) => setKind(e.target.value)}>
+                  <option value="">Tất cả</option>
+                  {Object.entries(VOUCHER_KIND_LABELS).map(([code, text]) => (
+                    <option key={code} value={code}>
+                      {text}
+                    </option>
+                  ))}
+                </SelectInput>
+                <SelectInput label="Trạng thái phiếu" value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <option value="">Tất cả</option>
+                  {Object.entries(VOUCHER_STATUS_LABELS).map(([code, text]) => (
+                    <option key={code} value={code}>
+                      {text}
+                    </option>
+                  ))}
+                </SelectInput>
+              </div>
+            )}
+            <PagedDataTable
+              caption={`Phiếu kho của ${warehouse.ten}`}
+              columns={columns}
+              rows={rows.filter((v) => (!kind || v.loai === kind) && (!status || v.trangThai === status))}
+              rowKey={(v) => v.id}
+              resetKey={`${kind}|${status}`}
+              rowTone={(v) => (v.trangThai === 'NHAP' ? 'cho' : undefined)}
+              empty={rows.length ? { title: 'Không có phiếu nào khớp bộ lọc.' } : { title: 'Kho chưa có phiếu nào.', hint: 'Lập phiếu nhập theo đơn mua, hoặc phiếu xuất cho hạng mục, tổ đội, thầu phụ.' }}
+            />
+          </>
         )}
       </Status>
       <StockLedger warehouse={warehouse} />
