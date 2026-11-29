@@ -35,7 +35,7 @@ import { canSeeStockPrice, loadBalances, loadVoucher, materialsById, scaled, sto
 
 const KINDS = ['PHIEU_NHAP', 'PHIEU_XUAT', 'PHIEU_HOAN', 'DIEU_CHUYEN', 'KIEM_KE', 'DIEU_CHINH'] as const;
 /** Tiền tố số phiếu theo loại (đánh số riêng từng kho, từng loại; số đã cấp không dùng lại). */
-const NUMBER_PREFIX: Record<VoucherKind, string> = { PHIEU_NHAP: 'PN', PHIEU_XUAT: 'PX', PHIEU_HOAN: 'PH', DIEU_CHUYEN: 'DC', KIEM_KE: 'KK', DIEU_CHINH: 'DCH' };
+export const NUMBER_PREFIX: Record<VoucherKind, string> = { PHIEU_NHAP: 'PN', PHIEU_XUAT: 'PX', PHIEU_HOAN: 'PH', DIEU_CHUYEN: 'DC', KIEM_KE: 'KK', DIEU_CHINH: 'DCH' };
 /** Loại phiếu phải do người khác duyệt ghi sổ. */
 const NEEDS_APPROVAL: readonly VoucherKind[] = ['KIEM_KE', 'DIEU_CHINH'];
 

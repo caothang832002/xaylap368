@@ -154,6 +154,8 @@ export const ROLE_LABELS: Record<string, string> = {
   // M13-1 (docs/49 mục 5)
   DOI_TRUONG: 'Đội trưởng',
   PHONG_THIET_BI: 'Phòng thiết bị',
+  // M16-1 (docs/51 mục M16.5)
+  TRAM_TRUONG: 'Trưởng trạm trộn',
 };
 
 export function roleText(me: Me | null): string {

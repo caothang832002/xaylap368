@@ -96,6 +96,13 @@ export const PERMISSIONS = [
   'KY_QUAN_TRI_KHOA', // M15-3 (docs/51 mục M15.4, M15.5; FIN-03): khóa tháng của kỳ quản trị — vai trò toàn công ty
   'KY_QUAN_TRI_MO', // M15-3 (docs/51 mục M15.5): mở lại tháng đã khóa, bắt buộc ghi lý do — vai trò toàn công ty
   'DOI_CHIEU_KE_TOAN', // M15-3 (docs/51 mục M15.4, M15.5): nhập tệp số dư công nợ từ kế toán, xem đối chiếu — vai trò toàn công ty
+  // M16-1 (docs/51 mục M16.5): trạm trộn, chấm chuyến xe. Đơn giá chuyển nội bộ chỉ người có DON_GIA_NOI_BO_XEM thấy.
+  'TRAM_TRON_XEM', // xem trạm, cấp phối, mẻ, vé, đối chiếu (không đơn giá chuyển nội bộ)
+  'CAP_PHOI_SUA', // lập cấp phối, ghi căn cứ duyệt; đặt đơn giá chuyển nội bộ (kèm DON_GIA_NOI_BO_XEM)
+  'TRAM_TRON_GHI', // ghi mẻ, nhập tệp trạm, lập vé giao, phiếu cân, xử lý mẻ cần xử lý, gom tiêu hao
+  'TRAM_TRON_NHAN', // xác nhận khối lượng nhận, loại ở công trường (M16-2)
+  'CHUYEN_XE_GHI', // ghi chuyến xe, phiếu cân ngoài trạm (M16-3)
+  'CHUYEN_XE_XAC_NHAN', // xác nhận chuyến (người ghi không tự xác nhận), sửa địa điểm, tuyến, cự ly (M16-3)
   'UY_QUYEN_QUAN_LY', // M14-1 (docs/51 mục M14.5): lập hộ (có văn bản), thu hồi ủy quyền của người khác; xem mọi ủy quyền — cần vai trò toàn công ty
 ] as const;
 
@@ -121,14 +128,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'CHI_PHI_DU_TOAN_SUA', // M12-5 (docs/48 mục 5): phòng hợp đồng lập dự toán nội bộ. Mặc định, chờ 368 chốt.
   ],
   // M9 (docs/45 mục 4): thủ kho nhập, xuất, kiểm kê kho mình (kho của dự án được giao); không thấy giá mua.
-  THU_KHO: ['DU_AN_XEM', 'KHO_XEM', 'KHO_NHAP_XUAT', 'MAY_BAO_HONG'], // M13-1 (docs/49 mục 5): thủ kho báo hỏng máy, ghi nhiên liệu, số đồng hồ
+  THU_KHO: ['DU_AN_XEM', 'KHO_XEM', 'KHO_NHAP_XUAT', 'MAY_BAO_HONG', 'CHUYEN_XE_GHI'], // M13-1 (docs/49 mục 5): thủ kho báo hỏng máy, ghi nhiên liệu, số đồng hồ
   // M9 (docs/45 mục 4): phòng vật tư quản lý danh mục, kho, giá; duyệt kiểm kê, điều chỉnh. Đơn mua: việc M9-3.
   PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET', 'KHO_DINH_MUC_SUA', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'HO_SO_VAT_LIEU_SUA', 'THIET_BI_SUA'],
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
   // M9-4 (docs/45 mục 4): kế toán nhập hóa đơn nhà cung cấp, ghi chi; duyệt trả là quyền của kế toán trưởng (mặc định, chờ 368 chốt).
   KE_TOAN: ['DU_AN_XEM', 'TAM_UNG_SUA', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'KE_TOAN_ANH_XA', 'KE_TOAN_KET_NOI', 'DOI_CHIEU_KE_TOAN'], // M15-3: đối chiếu công nợ. M15-1 (docs/51 mục M15.5): ánh xạ, hộp thư đi chứng từ kế toán. M12-5 (docs/48 mục 5): kế toán xem chi phí, ghi sổ chi phí; M13-1 (docs/49 mục 5): xem chấm công, đơn giá nội bộ
-  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'UY_QUYEN_LAP', 'KE_TOAN_ANH_XA', 'KE_TOAN_KET_NOI', 'KY_QUAN_TRI_KHOA', 'KY_QUAN_TRI_MO', 'DOI_CHIEU_KE_TOAN'], // M15-3 (docs/51 mục M15.5): khóa, mở lại kỳ quản trị; đối chiếu công nợ. M15-1: ánh xạ, hộp thư đi chứng từ kế toán. M14-1: kế toán trưởng duyệt trả hóa đơn nhà cung cấp nên được ủy quyền duyệt
+  KE_TOAN_TRUONG: ['DU_AN_XEM', 'TAM_UNG_SUA', 'TAM_UNG_DUYET', 'BAO_LANH_SUA', 'XEM_DON_GIA_GIAO_THAU', 'THANH_TOAN_CHOT', 'THANH_TOAN_HUY_CHOT', 'DONG_TIEN_XEM', 'DONG_TIEN_SUA', 'NGHIA_VU_HOA_DON_MIEN', 'LIEN_DANH_PHAN_BO_DUYET', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA', 'HOA_DON_NCC_DUYET_TRA', 'BAO_HIEM_SUA', 'CHI_PHI_XEM', 'CHI_PHI_GHI', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'UY_QUYEN_LAP', 'KE_TOAN_ANH_XA', 'KE_TOAN_KET_NOI', 'KY_QUAN_TRI_KHOA', 'KY_QUAN_TRI_MO', 'DOI_CHIEU_KE_TOAN', 'CAP_PHOI_SUA'], // M15-3 (docs/51 mục M15.5): khóa, mở lại kỳ quản trị; đối chiếu công nợ. M15-1: ánh xạ, hộp thư đi chứng từ kế toán. M14-1: kế toán trưởng duyệt trả hóa đơn nhà cung cấp nên được ủy quyền duyệt
   GIAM_DOC_DU_AN: [
     'DU_AN_XEM',
     'PHU_LUC_DUYET',
@@ -173,14 +180,15 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'NHAN_CONG_DANH_MUC_SUA',
     'DON_GIA_NOI_BO_XEM',
     'UY_QUYEN_LAP', // M14-1 (docs/51 mục M14.5): người có quyền duyệt lập, thu hồi ủy quyền của mình
+    'TRAM_TRON_XEM', // M16-1 (docs/51 mục M16.5): xem trạm trộn (vé của dự án mình — M16-2)
   ],
   // M8-2: ban giám đốc tra được nhật ký truy cập (mặc định do phiên tự động đặt, chờ 368 chốt); quản trị có sẵn mọi quyền.
-  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'THAY_DOI_DUYET', 'CHI_PHI_XEM', 'CHI_PHI_DU_TOAN_DUYET', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'DIEU_PHOI_SUA', 'HAN_MUC_DUYET', 'UY_QUYEN_LAP', 'UY_QUYEN_QUAN_LY', 'KY_QUAN_TRI_MO'], // M15-3 (docs/51 mục M15.5): ban giám đốc mở lại kỳ quản trị. M14-1 (docs/51 mục M14.5): ban giám đốc duyệt bảng hạn mức, quản lý ủy quyền. M13-1 (docs/49 mục 5): xem chấm công, đơn giá nội bộ, điều phối máy giữa công trường. M11-1 (docs/47 mục 4.2): ban giám đốc duyệt cấp 2 thay đổi hợp đồng
+  BAN_GIAM_DOC: ['DU_AN_XEM', 'XEM_DON_GIA_GIAO_THAU', 'DONG_TIEN_XEM', 'KHO_XEM', 'KHO_XEM_GIA', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'THAY_DOI_DUYET', 'CHI_PHI_XEM', 'CHI_PHI_DU_TOAN_DUYET', 'CHAM_CONG_XEM', 'DON_GIA_NOI_BO_XEM', 'DIEU_PHOI_SUA', 'HAN_MUC_DUYET', 'UY_QUYEN_LAP', 'UY_QUYEN_QUAN_LY', 'KY_QUAN_TRI_MO', 'TRAM_TRON_XEM'], // M15-3 (docs/51 mục M15.5): ban giám đốc mở lại kỳ quản trị. M14-1 (docs/51 mục M14.5): ban giám đốc duyệt bảng hạn mức, quản lý ủy quyền. M13-1 (docs/49 mục 5): xem chấm công, đơn giá nội bộ, điều phối máy giữa công trường. M11-1 (docs/47 mục 4.2): ban giám đốc duyệt cấp 2 thay đổi hợp đồng
   // Chỉ huy trưởng: xem hợp đồng, BOQ dự án mình; đơn giá giao thầu chỉ khi được cấp riêng.
   // M3-2 (docs/42 mục 4): chỉ huy trưởng duyệt nội bộ, ký biên bản nghiệm thu.
   // M9 (docs/45 mục 4): chỉ huy trưởng xem tồn kho công trình (không thấy giá), lập đề xuất vật tư.
   // M10-1 (docs/46): chỉ huy trưởng lập và ghi nhận trả lời đề trình, hỏi đáp; mở, báo sửa, đóng tồn tại (mặc định, chờ 368 chốt).
-  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'THAY_DOI_LAP_NHAP', 'TIEN_DO_SUA', 'CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM', 'NHAN_CONG_DANH_MUC_SUA', 'MAY_BAO_HONG', 'UY_QUYEN_LAP'], // M14-1: chỉ huy trưởng có quyền duyệt (chấm công…) nên lập được ủy quyền của mình. M13-1 (docs/49 mục 5): chỉ huy trưởng lập, duyệt chấm công; KHÔNG xem đơn giá nội bộ. // M11-1 (docs/47 mục 5): chỉ huy trưởng chỉ lập nháp phát sinh, gia hạn
+  CHI_HUY_TRUONG: ['DU_AN_XEM', 'NHAT_KY_MAU_SUA', 'NHAT_KY_XAC_NHAN', 'LENH_DUNG_SUA', 'NGHIEM_THU_KY', 'NGHIEM_THU_GHI_NHAN_KY_NGOAI', 'NGHIEM_THU_CAU_HINH_SUA', 'KHO_XEM', 'VAT_TU_DE_XUAT', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI', 'TON_TAI_MO', 'TON_TAI_SUA', 'TON_TAI_DONG', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'BAN_VE_DUYET', 'THIET_BI_SUA', 'BAO_HANH_SUA', 'THAY_DOI_LAP_NHAP', 'TIEN_DO_SUA', 'CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM', 'NHAN_CONG_DANH_MUC_SUA', 'MAY_BAO_HONG', 'UY_QUYEN_LAP', 'TRAM_TRON_XEM', 'TRAM_TRON_NHAN', 'CHUYEN_XE_XAC_NHAN'], // M14-1: chỉ huy trưởng có quyền duyệt (chấm công…) nên lập được ủy quyền của mình. M13-1 (docs/49 mục 5): chỉ huy trưởng lập, duyệt chấm công; KHÔNG xem đơn giá nội bộ. // M11-1 (docs/47 mục 5): chỉ huy trưởng chỉ lập nháp phát sinh, gia hạn
   // M8-3 (PL-17, PL-18): pháp chế quản lý yêu cầu dữ liệu cá nhân và sổ đăng ký AI — chỉ có tác dụng khi vai trò gán TOÀN CÔNG TY.
   // Mặc định do phiên tự động đặt, chờ 368 chốt.
   PHAP_CHE: ['DU_AN_XEM', 'QUY_DINH_AP_DUNG_XAC_NHAN', 'QUY_TAC_PHAP_LY_SUA', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA'],
@@ -198,11 +206,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   TU_VAN_GIAM_SAT: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI', 'NGHIEM_THU_KY'],
   CHU_DAU_TU: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI', 'NGHIEM_THU_KY'],
   THAU_PHU: ['DU_AN_XEM'],
-  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'THIET_BI_SUA', 'CHAM_CONG_LAP', 'MAY_BAO_HONG'], // M13-1: lập thẻ chấm công, báo hỏng máy
+  KY_THUAT_HIEN_TRUONG: ['DU_AN_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'THIET_BI_SUA', 'CHAM_CONG_LAP', 'MAY_BAO_HONG', 'TRAM_TRON_NHAN', 'CHUYEN_XE_GHI'], // M13-1: lập thẻ chấm công, báo hỏng máy
   // M13-1 (docs/49 mục 5): đội trưởng chỉ lập thẻ chấm công (tổ mình), báo hỏng máy; KHÔNG xem đơn giá. Gán theo dự án.
-  DOI_TRUONG: ['DU_AN_XEM', 'CHAM_CONG_LAP', 'MAY_BAO_HONG'],
+  DOI_TRUONG: ['DU_AN_XEM', 'CHAM_CONG_LAP', 'MAY_BAO_HONG', 'CHUYEN_XE_GHI'], // M16-1: ghi chuyến xe
   // M13-1 (docs/49 mục 5): phòng thiết bị — hồ sơ máy, bảo dưỡng, sửa chữa, máy thuê, điều phối máy. Mặc định, chờ 368 chốt.
-  PHONG_THIET_BI: ['DU_AN_XEM', 'MAY_SUA', 'MAY_BAO_HONG', 'MAY_SUA_CHUA_XU_LY', 'DIEU_PHOI_SUA'],
+  PHONG_THIET_BI: ['DU_AN_XEM', 'MAY_SUA', 'MAY_BAO_HONG', 'MAY_SUA_CHUA_XU_LY', 'DIEU_PHOI_SUA', 'CHUYEN_XE_XAC_NHAN'], // M16-1: xác nhận chuyến xe
+  // M16-1 (docs/51 mục M16.5): trưởng trạm — cấp phối, mẻ, vé giao, phiếu cân, chuyến xe. Không có DU_AN_XEM (gán toàn công ty mà có
+  // DU_AN_XEM thì thấy mọi dự án); không xem đơn giá chuyển nội bộ. Mặc định do phiên tự động đặt, chờ 368 chốt.
+  TRAM_TRUONG: ['TRAM_TRON_XEM', 'CAP_PHOI_SUA', 'TRAM_TRON_GHI', 'CHUYEN_XE_GHI'],
 };
 
 /** Vai trò được thấy toàn bộ dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh) — mục 5. */
