@@ -4955,6 +4955,9 @@ model ReferenceProject {
   status            ReferenceProjectStatus
   /// Dự án trong phần mềm (tùy chọn). Không lọc phạm vi theo cột này: kho năng lực là danh mục toàn công ty.
   projectId         String?                @db.Uuid
+  /// M17-1b: hợp đồng nhận thầu trong phần mềm (tùy chọn). Có thì giá trị hợp đồng, phần 368, năm khởi công, năm hoàn thành, tình trạng lấy từ M1, M3
+  /// (không gõ lại). Mỗi hợp đồng vào kho một lần.
+  contractId        String?                @unique @db.Uuid
   /// Được phép dùng cho hồ sơ dự thầu (cờ, người cho phép, ghi chú hạn chế).
   usableForBid      Boolean                @default(false)
   usableById        String?                @db.Uuid

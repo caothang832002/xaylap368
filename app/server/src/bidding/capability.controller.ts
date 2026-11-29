@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
@@ -42,6 +42,7 @@ import {
   type CapabilityCriteria,
   type PersonSummary,
 } from './capability-calc.js';
+import { loadContractContexts, matchWorkType, type ContractContext } from './capability-from-project.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const OWNER_TYPES = ['ReferenceProject', 'CompanyCertificate', 'FinancialYear'] as const;
@@ -69,16 +70,35 @@ const ReferenceInput = z
     capCongTrinh: z.enum(GRADES).nullable().optional(),
     diaDiem: zText(500),
     vaiTro: z.enum(['THAU_CHINH', 'THANH_VIEN_LIEN_DANH', 'THAU_PHU']),
-    giaTriHopDong: zMoneyNonNeg,
-    giaTriPhan368: zMoneyNonNeg,
+    // Năm trường dưới đây bắt buộc khi nhập tay; công trình gắn hợp đồng nhận thầu trong phần mềm thì lấy từ M1, M3 và KHÔNG được gửi (M17-1b).
+    giaTriHopDong: zMoneyNonNeg.optional(),
+    giaTriPhan368: zMoneyNonNeg.optional(),
     namKhoiCong: zYear.nullable().optional(),
     namHoanThanh: zYear.nullable().optional(),
-    tinhTrang: z.enum(['DANG_THI_CONG', 'HOAN_THANH']),
+    tinhTrang: z.enum(['DANG_THI_CONG', 'HOAN_THANH']).optional(),
     duAnId: zUuid.nullable().optional(),
+    /** M17-1b: hợp đồng nhận thầu của dự án. Không ghi mà dự án có đúng một hợp đồng nhận thầu thì tự gắn hợp đồng đó. */
+    hopDongId: zUuid.nullable().optional(),
     ghiChu: zText(2000),
   })
   .strict();
 const ReferenceUpdate = ReferenceInput.omit({ ma: true }).partial().strict();
+type ReferenceFields = Partial<z.infer<typeof ReferenceInput>>;
+/** Trường lấy từ M1, M3 khi công trình gắn hợp đồng (docs/51 mục M17.3: "số liệu lấy từ M1, M3, không gõ lại"). */
+const LINKED_FIELDS = ['giaTriHopDong', 'giaTriPhan368', 'namKhoiCong', 'namHoanThanh', 'tinhTrang'] as const;
+/** M17-1b: xác nhận đưa hợp đồng đã nghiệm thu hoàn thành vào kho. Số liệu điền sẵn; chỉ sửa được phần mô tả. */
+const SuggestionConfirm = z
+  .object({
+    ma: z.string().trim().min(1, 'Phải ghi mã công trình.').max(50),
+    ten: z.string().trim().min(1).max(500).optional(),
+    loaiCongTrinh: z.string().trim().min(1).max(40).optional(),
+    capCongTrinh: z.enum(GRADES).nullable().optional(),
+    diaDiem: zText(500),
+    vaiTro: z.enum(['THAU_CHINH', 'THANH_VIEN_LIEN_DANH', 'THAU_PHU']).optional(),
+    tenChuDauTu: zText(300),
+    ghiChu: zText(2000),
+  })
+  .strict();
 const UsableInput = z.object({ duocDung: z.boolean(), ghiChu: zText(1000) }).strict();
 
 const CertificateInput = z
@@ -181,7 +201,7 @@ export class CapabilityController {
   @Get('nang-luc/cong-trinh')
   async listReferences(@CurrentUser() me: UserContext) {
     this.requireView(me);
-    const rows = await this.prisma.referenceProject.findMany({ orderBy: [{ completionYear: 'desc' }, { code: 'asc' }] });
+    const rows = await this.withLinkedFacts(await this.prisma.referenceProject.findMany({ orderBy: [{ completionYear: 'desc' }, { code: 'asc' }] }));
     const files = await this.filesOf('ReferenceProject', rows.map((r) => r.id));
     return rows.map((r) => this.referenceView(r, files.get(r.id) ?? []));
   }
@@ -189,7 +209,7 @@ export class CapabilityController {
   @Get('nang-luc/cong-trinh/:id')
   async referenceDetail(@CurrentUser() me: UserContext, @Param('id') id: string) {
     this.requireView(me);
-    const row = await this.findReference(id);
+    const [row] = await this.withLinkedFacts([await this.findReference(id)]);
     return this.referenceView(row, (await this.filesOf('ReferenceProject', [row.id])).get(row.id) ?? []);
   }
 
@@ -197,18 +217,11 @@ export class CapabilityController {
   async createReference(@CurrentUser() me: UserContext, @Body() body: unknown) {
     this.requireEdit(me);
     const input = parseInput(ReferenceInput, body);
-    await this.validateReference(input, true);
-    try {
-      const row = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.referenceProject.create({ data: { ...this.referenceData(input), code: input.ma, createdById: me.userId } as Prisma.ReferenceProjectUncheckedCreateInput });
-        await writeAudit(tx, { entityType: 'ReferenceProject', entityId: created.id, action: 'TAO', projectId: null, userId: me.userId, after: input });
-        return created;
-      });
-      return this.referenceView(row, []);
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new BadRequestException(`Mã công trình ${input.ma} đã có.`);
-      throw e;
-    }
+    const link = await this.resolveLink(input.duAnId ?? null, input.hopDongId, null);
+    const merged = this.mergeLinked(input, link);
+    await this.validateReference(merged, true);
+    const row = await this.insertReference(me, { ...merged, ma: input.ma }, link, 'TAO');
+    return this.referenceView(row, []);
   }
 
   @Patch('nang-luc/cong-trinh/:id')
@@ -216,13 +229,24 @@ export class CapabilityController {
     this.requireEdit(me);
     const before = await this.findReference(id);
     const input = parseInput(ReferenceUpdate, body);
-    await this.validateReference({ ...input, tinhTrang: input.tinhTrang ?? before.status, namHoanThanh: input.namHoanThanh === undefined ? before.completionYear : input.namHoanThanh, giaTriHopDong: input.giaTriHopDong ?? before.contractValue, giaTriPhan368: input.giaTriPhan368 ?? before.shareValue }, true);
+    // M17-1b: xác định hợp đồng gắn sau lần sửa này (đổi dự án / hợp đồng, bỏ gắn, hoặc giữ như cũ).
+    let link: ContractContext | null;
+    if (input.duAnId === undefined && input.hopDongId === undefined) {
+      link = before.contractId ? ((await loadContractContexts(this.prisma, [before.contractId])).get(before.contractId) ?? null) : null;
+    } else {
+      const projectId = input.duAnId !== undefined ? input.duAnId : before.projectId;
+      const projectChanged = input.duAnId !== undefined && input.duAnId !== before.projectId;
+      const contractId = input.hopDongId !== undefined ? input.hopDongId : projectChanged ? undefined : before.contractId;
+      link = projectId === null && !contractId ? null : await this.resolveLink(projectId, contractId, id);
+    }
+    const merged = this.mergeLinked(input, link);
+    await this.validateReference({ ...merged, tinhTrang: merged.tinhTrang ?? before.status, namHoanThanh: merged.namHoanThanh === undefined ? before.completionYear : merged.namHoanThanh, giaTriHopDong: merged.giaTriHopDong ?? before.contractValue, giaTriPhan368: merged.giaTriPhan368 ?? before.shareValue }, true);
     const row = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.referenceProject.update({ where: { id }, data: this.referenceData(input) });
+      const updated = await tx.referenceProject.update({ where: { id }, data: { ...this.referenceData(merged), contractId: link?.id ?? null } });
       await writeAudit(tx, { entityType: 'ReferenceProject', entityId: id, action: 'SUA', projectId: null, userId: me.userId, before, after: input });
       return updated;
     });
-    return this.referenceView(row, (await this.filesOf('ReferenceProject', [id])).get(id) ?? []);
+    return this.referenceView((await this.withLinkedFacts([row]))[0], (await this.filesOf('ReferenceProject', [id])).get(id) ?? []);
   }
 
   /** Cho phép (hoặc thôi cho phép) dùng công trình này trong hồ sơ dự thầu; ghi người cho phép, thời điểm, ghi chú hạn chế. */
@@ -239,7 +263,56 @@ export class CapabilityController {
       await writeAudit(tx, { entityType: 'ReferenceProject', entityId: id, action: input.duocDung ? 'CHO_PHEP_DUNG' : 'THOI_CHO_PHEP_DUNG', projectId: null, userId: me.userId, before: { duocDung: before.usableForBid, ghiChu: before.usableNote }, after: input });
       return updated;
     });
-    return this.referenceView(row, (await this.filesOf('ReferenceProject', [id])).get(id) ?? []);
+    return this.referenceView((await this.withLinkedFacts([row]))[0], (await this.filesOf('ReferenceProject', [id])).get(id) ?? []);
+  }
+
+  // ---------------------------------------------------------------- Gợi ý đưa vào kho từ dự án (M17-1b)
+
+  /**
+   * docs/51 mục M17.4 (gạch thứ hai): hợp đồng nhận thầu đã có biên bản nghiệm thu hoàn thành đã ký (M3) mà chưa có trong kho → gợi ý
+   * "đưa vào kho" với số liệu điền sẵn từ M1, M3. Người có NANG_LUC_SUA xác nhận ở lệnh dưới.
+   */
+  @Get('nang-luc/goi-y')
+  async suggestions(@CurrentUser() me: UserContext) {
+    this.requireView(me);
+    const config = await capabilityConfig(this.prisma);
+    const signed = await this.prisma.acceptanceRecord.findMany({ where: { type: 'HOAN_THANH', status: 'DA_KY' }, select: { contractId: true }, distinct: ['contractId'] });
+    const taken = new Set((await this.prisma.referenceProject.findMany({ where: { contractId: { not: null } }, select: { contractId: true } })).map((r) => r.contractId));
+    const contexts = await loadContractContexts(this.prisma, signed.map((r) => r.contractId).filter((id) => !taken.has(id)));
+    return [...contexts.values()]
+      .filter((c) => c.facts.tinhTrang === 'HOAN_THANH')
+      .sort((a, b) => b.facts.ngayNghiemThuHoanThanh!.getTime() - a.facts.ngayNghiemThuHoanThanh!.getTime() || a.number.localeCompare(b.number))
+      .map((c) => this.suggestionView(c, config));
+  }
+
+  /** Xác nhận đưa hợp đồng vào kho: tạo công trình đã làm gắn dự án và hợp đồng; giá trị, năm, tình trạng lấy từ M1, M3 (không gõ lại). */
+  @Post('nang-luc/goi-y/:hopDongId/dua-vao-kho')
+  async confirmSuggestion(@CurrentUser() me: UserContext, @Param('hopDongId') hopDongId: string, @Body() body: unknown) {
+    this.requireEdit(me);
+    const input = parseInput(SuggestionConfirm, body);
+    const link = await this.resolveLink(null, hopDongId, null);
+    if (!link) throw new NotFoundException('Không tìm thấy hợp đồng nhận thầu.');
+    if (link.facts.tinhTrang !== 'HOAN_THANH') throw new BadRequestException(`Hợp đồng ${link.number} chưa có biên bản nghiệm thu hoàn thành đã ký (đạt) nên chưa đưa vào kho được.`);
+    const config = await capabilityConfig(this.prisma);
+    const prefill = this.suggestionView(link, config).dienSan;
+    const loaiCongTrinh = input.loaiCongTrinh ?? prefill.loaiCongTrinh;
+    if (!loaiCongTrinh) throw new BadRequestException('Loại công trình của dự án không khớp cấu hình nangLuc.loaiCongTrinh; phải chọn loại công trình.');
+    const merged = this.mergeLinked(
+      {
+        ten: input.ten ?? prefill.ten,
+        chuDauTuId: prefill.chuDauTuId,
+        tenChuDauTu: input.tenChuDauTu === undefined ? prefill.tenChuDauTu : input.tenChuDauTu,
+        loaiCongTrinh,
+        capCongTrinh: input.capCongTrinh === undefined ? (prefill.capCongTrinh as (typeof GRADES)[number] | null) : input.capCongTrinh,
+        diaDiem: input.diaDiem === undefined ? prefill.diaDiem : input.diaDiem,
+        vaiTro: input.vaiTro ?? prefill.vaiTro,
+        ghiChu: input.ghiChu,
+      },
+      link,
+    );
+    await this.validateReference(merged, true);
+    const row = await this.insertReference(me, { ...merged, ma: input.ma }, link, 'DUA_VAO_KHO_TU_HOP_DONG');
+    return this.referenceView(row, []);
   }
 
   // ---------------------------------------------------------------- Chứng chỉ năng lực doanh nghiệp
@@ -478,7 +551,8 @@ export class CapabilityController {
       theoGiaTri: q.theoGiaTri ?? 'PHAN_368',
       ngayLoc,
     };
-    const rows = await this.prisma.referenceProject.findMany({ where: { status: 'HOAN_THANH' }, orderBy: [{ completionYear: 'desc' }, { code: 'asc' }] });
+    // Công trình gắn hợp đồng: tình trạng, năm, giá trị lấy từ M1, M3 tại lúc lọc (M17-1b), nên lọc tình trạng sau khi đã lấy số liệu.
+    const rows = await this.withLinkedFacts(await this.prisma.referenceProject.findMany({ orderBy: [{ completionYear: 'desc' }, { code: 'asc' }] }));
     const files = await this.filesOf('ReferenceProject', rows.map((r) => r.id));
     const groups = new Map([...files.entries()].map(([id, fs]) => [id, new Set(fs.map((f) => f.fileGroup))]));
     const { dat, khongDat } = filterReferenceProjects(rows, criteria, (id) => groups.get(id) ?? new Set(), config.nhomTepBatBuoc);
@@ -531,8 +605,95 @@ export class CapabilityController {
     });
   }
 
+  /**
+   * M17-1b: hợp đồng nhận thầu mà công trình gắn vào. Có `contractId` → hợp đồng đó (phải thuộc dự án nếu có ghi dự án). Không có (undefined)
+   * mà có dự án → tự gắn khi dự án có đúng một hợp đồng nhận thầu; nhiều hợp đồng thì phải chọn; không có hợp đồng nào thì nhập tay như cũ.
+   * `contractId` = null → không gắn hợp đồng. Mỗi hợp đồng vào kho một lần (trừ chính công trình `selfId`).
+   */
+  private async resolveLink(projectId: string | null, contractId: string | null | undefined, selfId: string | null): Promise<ContractContext | null> {
+    let id = contractId ?? null;
+    if (contractId === undefined && projectId) {
+      const contracts = await this.prisma.contract.findMany({ where: { projectId, direction: 'NHAN_THAU' }, select: { id: true } });
+      if (contracts.length > 1) throw new BadRequestException('Dự án có nhiều hợp đồng nhận thầu; phải chọn hợp đồng (hopDongId).');
+      id = contracts[0]?.id ?? null;
+    }
+    if (!id) return null;
+    const ctx = zUuid.safeParse(id).success ? (await loadContractContexts(this.prisma, [id])).get(id) : undefined;
+    if (!ctx) throw new BadRequestException('Không tìm thấy hợp đồng nhận thầu.');
+    if (projectId && ctx.projectId !== projectId) throw new BadRequestException('Hợp đồng không thuộc dự án đã chọn.');
+    const existing = await this.prisma.referenceProject.findUnique({ where: { contractId: id }, select: { id: true, code: true } });
+    if (existing && existing.id !== selfId) throw new ConflictException(`Hợp đồng ${ctx.number} đã có trong kho (công trình ${existing.code}).`);
+    return ctx;
+  }
+
+  /** Gắn hợp đồng thì năm trường số liệu lấy từ M1, M3; gửi kèm các trường đó là lỗi (không gõ lại). */
+  private mergeLinked<T extends ReferenceFields>(input: T, link: ContractContext | null): T {
+    if (!link) return input;
+    const sent = LINKED_FIELDS.filter((f) => input[f] !== undefined);
+    if (sent.length) throw new BadRequestException(`Công trình gắn hợp đồng ${link.number} trong phần mềm: giá trị hợp đồng, phần 368, năm khởi công, năm hoàn thành, tình trạng lấy từ hợp đồng và nghiệm thu, không nhập tay (${sent.join(', ')}).`);
+    const f = link.facts;
+    return { ...input, duAnId: link.projectId, giaTriHopDong: f.giaTriHopDong, giaTriPhan368: f.giaTriPhan368, namKhoiCong: f.namKhoiCong, namHoanThanh: f.namHoanThanh, tinhTrang: f.tinhTrang };
+  }
+
+  private async insertReference(me: UserContext, input: ReferenceFields & { ma: string }, link: ContractContext | null, action: string): Promise<ReferenceRowDb> {
+    const { hopDongId: _ignored, ...audit } = input;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.referenceProject.create({ data: { ...this.referenceData(input), code: input.ma, contractId: link?.id ?? null, createdById: me.userId } as Prisma.ReferenceProjectUncheckedCreateInput });
+        await writeAudit(tx, { entityType: 'ReferenceProject', entityId: created.id, action, projectId: null, userId: me.userId, after: { ...audit, hopDongId: link?.id ?? null, bienBanHoanThanhId: link?.facts.bienBanHoanThanhId ?? null } });
+        return created;
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        if (String(e.meta?.target ?? '').includes('contractId')) throw new ConflictException('Hợp đồng này đã có trong kho.');
+        throw new BadRequestException(`Mã công trình ${input.ma} đã có.`);
+      }
+      throw e;
+    }
+  }
+
+  /** Công trình gắn hợp đồng: thay giá trị, năm, tình trạng đã lưu bằng số liệu hiện tại của M1, M3 (phụ lục, nghiệm thu sau này tự cập nhật). */
+  private async withLinkedFacts<T extends ReferenceRowDb>(rows: T[]): Promise<T[]> {
+    const contexts = await loadContractContexts(this.prisma, rows.flatMap((r) => (r.contractId ? [r.contractId] : [])));
+    return rows.map((r) => {
+      const c = r.contractId ? contexts.get(r.contractId) : undefined;
+      if (!c) return r;
+      return { ...r, contractValue: c.facts.giaTriHopDong, shareValue: c.facts.giaTriPhan368, startYear: c.facts.namKhoiCong, completionYear: c.facts.namHoanThanh, status: c.facts.tinhTrang };
+    });
+  }
+
+  private suggestionView(c: ContractContext, config: CapabilityConfig) {
+    return {
+      hopDongId: c.id,
+      soHopDong: c.number,
+      tenHopDong: c.title,
+      duAnId: c.projectId,
+      maDuAn: c.project.code,
+      ngayNghiemThuHoanThanh: day(c.facts.ngayNghiemThuHoanThanh),
+      bienBanHoanThanhId: c.facts.bienBanHoanThanhId,
+      dienSan: {
+        ten: c.project.name,
+        chuDauTuId: c.project.investorId,
+        tenChuDauTu: c.project.investorName,
+        loaiCongTrinh: matchWorkType(c.project.workType, config),
+        loaiCongTrinhDuAn: c.project.workType,
+        capCongTrinh: c.project.workGrade,
+        diaDiem: c.project.location,
+        vaiTro: c.facts.vaiTro,
+        giaTriHopDong: c.facts.giaTriHopDong,
+        giaTriPhan368: c.facts.giaTriPhan368,
+        namKhoiCong: c.facts.namKhoiCong,
+        namHoanThanh: c.facts.namHoanThanh,
+        tinhTrang: c.facts.tinhTrang,
+      },
+    };
+  }
+
   private async validateReference(input: Partial<z.infer<typeof ReferenceInput>>, whole: boolean) {
     const config = await capabilityConfig(this.prisma);
+    if (whole && (input.giaTriHopDong === undefined || input.giaTriPhan368 === undefined || input.tinhTrang === undefined)) {
+      throw new BadRequestException('Phải ghi giá trị hợp đồng, giá trị phần 368 và tình trạng (hoặc chọn dự án có hợp đồng nhận thầu để lấy số liệu).');
+    }
     if (input.loaiCongTrinh !== undefined && !config.loaiCongTrinh.some((t) => t.ma === input.loaiCongTrinh)) {
       throw new BadRequestException(`Loại công trình "${input.loaiCongTrinh}" không có trong cấu hình nangLuc.loaiCongTrinh.`);
     }
@@ -636,6 +797,9 @@ export class CapabilityController {
       namHoanThanh: r.completionYear,
       tinhTrang: r.status,
       duAnId: r.projectId,
+      hopDongId: r.contractId,
+      /** HOP_DONG: giá trị, năm, tình trạng lấy từ M1, M3 (M17-1b); NHAP_TAY: người lập nhập. */
+      nguonSoLieu: r.contractId ? 'HOP_DONG' : 'NHAP_TAY',
       duocDung: r.usableForBid,
       nguoiChoPhepId: r.usableById,
       choPhepLuc: r.usableAt,

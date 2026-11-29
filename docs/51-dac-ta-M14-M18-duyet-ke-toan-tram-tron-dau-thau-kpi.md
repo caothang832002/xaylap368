@@ -470,3 +470,17 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7):
 8. Nhắc `DAU_THAU`: chứng chỉ doanh nghiệp đang dùng có hạn, theo mốc chung của trung tâm nhắc hạn (mặc định 30, 15, 7 ngày), gửi người có `NANG_LUC_SUA` toàn công ty; không thuộc dự án.
 9. Cấu hình mặc định: loại công trình Cầu, Đường, Nút giao, Hạ tầng kỹ thuật, Khác; loại chứng chỉ Chứng chỉ năng lực hoạt động xây dựng, Chứng nhận hệ thống quản lý, Giấy phép, Khác; nhóm tệp bắt buộc: hợp đồng + biên bản nghiệm thu hoàn thành. Giá trị phần 368 không được lớn hơn giá trị hợp đồng; công trình hoàn thành phải ghi năm hoàn thành.
 10. Chưa có: gợi ý "đưa vào kho" từ dự án có biên bản nghiệm thu hoàn thành và lấy số liệu từ M1, M3 khi công trình gắn dự án (việc M17-1b); màn hình (M17-4).
+
+### 9.15 Việc M17-1b (30/11/2026) — gợi ý "đưa vào kho" từ dự án, số liệu lấy từ M1, M3
+Mã: cột `ReferenceProject.contractId` (duy nhất; migration `20261130020000_viec_m17_1b_nang_luc_tu_du_an`), hàm `app/server/src/bidding/capability-from-project.ts` (hàm thuần `deriveReferenceFacts`, `effectiveCompletionRecords`, `matchWorkType`; đọc `loadContractContexts`), API trong `capability.controller.ts`. Kiểm thử `tests/server/capability-from-project.test.ts`.
+
+API: `GET /nang-luc/goi-y` (NANG_LUC_XEM); `POST /nang-luc/goi-y/:hopDongId/dua-vao-kho` (NANG_LUC_SUA toàn công ty; thân: `ma` bắt buộc; `ten`, `loaiCongTrinh`, `capCongTrinh`, `diaDiem`, `vaiTro`, `tenChuDauTu`, `ghiChu` tùy chọn, không ghi thì lấy số điền sẵn). `POST/PATCH /nang-luc/cong-trinh` nhận thêm `hopDongId`; công trình trả thêm `hopDongId`, `nguonSoLieu` (`HOP_DONG`/`NHAP_TAY`).
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7):
+1. Gợi ý theo **từng hợp đồng nhận thầu** (một dự án nhiều hợp đồng thì nhiều gợi ý); mỗi hợp đồng vào kho một lần (gửi lại lệnh trả 409, không tạo công trình thứ hai). Gợi ý chỉ hiện hợp đồng chưa có trong kho.
+2. Căn cứ "đã nghiệm thu hoàn thành": biên bản loại `HOAN_THANH` đã ký, kết luận đạt hoặc đạt có điều kiện, chưa hủy, không bị phiên bản mới đã ký thay thế; năm hoàn thành = năm của biên bản muộn nhất. Chưa có thì tình trạng `DANG_THI_CONG`.
+3. Giá trị hợp đồng = giá trị phiên bản hiệu lực hôm nay (chưa có thì giá ban đầu); phần 368 = cách tính phần 368 của liên danh (CON-02). Năm khởi công = mốc `KHOI_CONG` (ngày thực tế, không có thì ngày theo hợp đồng), không có mốc thì ngày hiệu lực, rồi ngày ký.
+4. Năm trường giá trị hợp đồng, phần 368, năm khởi công, năm hoàn thành, tình trạng của công trình gắn hợp đồng **không nhập tay**: gửi kèm là lỗi 400. Khi xem, lọc, xuất, số liệu đọc lại từ M1, M3 tại lúc đó (phụ lục, biên bản ký sau tự cập nhật); bản lưu trong bảng là bản chụp lúc lập/sửa gần nhất.
+5. Gắn dự án mà không chọn hợp đồng: dự án có đúng một hợp đồng nhận thầu thì tự gắn; nhiều hợp đồng thì phải chọn; không có hợp đồng nào thì nhập tay như M17-1. Bỏ gắn dự án (`duAnId: null`) → công trình thành nhập tay, giữ số đã lưu.
+6. Điền sẵn: tên = tên dự án, chủ đầu tư = chủ đầu tư của dự án, cấp, địa điểm theo dự án; loại công trình khớp cấu hình `nangLuc.loaiCongTrinh` theo mã hoặc tên (không khớp thì người lập phải chọn); vai trò của 368: có liên danh → thành viên liên danh, bên giao là chủ đầu tư (hoặc dự án chưa ghi chủ đầu tư) → thầu chính, còn lại → thầu phụ (sửa được).
+7. Xác nhận đưa vào kho **không** tự bật "được phép dùng cho hồ sơ dự thầu" và không tự chép tệp minh chứng: người lập vẫn cho phép dùng và tải tệp như M17-1. Nhật ký ghi `DUA_VAO_KHO_TU_HOP_DONG` kèm mã biên bản hoàn thành làm căn cứ.
