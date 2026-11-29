@@ -403,3 +403,19 @@ Phiên tự động tự quyết (chưa phải yêu cầu của 368, cần xác 
 - **Chi phí ghi tay** (`CHI_PHI_GHI_TAY`): ghi tay, đảo, nhập từ tệp Excel (mỗi bút toán một chứng từ). Cần mã khoản mục (ánh xạ theo **mã** khoản mục M12, ví dụ `CPC`) và mã công trình. Sổ chi phí chỉ thêm nên **bút toán đảo là chứng từ riêng số âm** (ghi mã bút toán gốc), bút toán gốc giữ nguyên trạng thái.
 - Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2): phiếu **điều chuyển, kiểm kê, điều chỉnh** và phiếu của **kho công ty** (không thuộc dự án) chưa xuất sang kế toán — điều chuyển nội bộ không đổi giá trị, kiểm kê/điều chỉnh và kho công ty cần 368 cho biết kế toán có theo dõi ở phần mềm kế toán không. Bút toán sổ chi phí tự gom (kho xuất, thầu phụ, hóa đơn nhà cung cấp, chấm công, ca máy) không xuất riêng vì chứng từ gốc của chúng đã xuất hoặc là số quản trị nội bộ.
 - Kiểm thử: thêm vào `tests/server/accounting-outbox.test.ts` (phần phiếu kho, chi trả nhà cung cấp trong bài hóa đơn nhà cung cấp; một bài chi phí ghi tay).
+
+### 9.10 Việc M15-2 (29/11/2026) — kết nối kế toán: xuất tệp chứng từ, nhập kết quả, nhật ký giao tiếp, phát lại
+Mã: `app/server/src/accounting/accounting-exchange.controller.ts`; hàm thuần `voucherExportRow`, `voucherExportLines`, `planResultRow`, `exchangeOutcome` trong `accounting-calc.ts`; bộ kết nối `app/server/src/cashflow/accounting-connector.ts` thêm `exportVouchers`, `importResults` và khung `SoftwareAccountingConnectorFrame`. Bảng `AccountingExchange`, `AccountingRefMismatch` (migration `20261129100000_viec_m15_2_giao_tiep_ke_toan`). Kiểm thử `tests/server/accounting-exchange.test.ts` (bài bắt buộc 2, 4, 7).
+
+API: `POST /ke-toan/xuat` (mặc định mọi chứng từ chờ xuất và cần hủy trong phạm vi, lọc `duAnId`; hoặc đúng danh sách `ids` — xuất lại được), `POST /ke-toan/nhap-ket-qua` (tệp, trường `tep`), `GET /ke-toan/giao-tiep` (lọc `chieu`), `GET /ke-toan/giao-tiep/:id`, `GET /ke-toan/giao-tiep/:id/tep`, `POST /ke-toan/giao-tiep/:id/phat-lai`, `GET /ke-toan/chenh-ma`, `POST /ke-toan/chenh-ma/:id/xu-ly` (`dungMa`: `HIEN_TAI` | `NHAP_VE`, ghi chú bắt buộc), `POST /ke-toan/hop-thu-di/:id/da-huy`.
+
+Tệp Excel (bố cục riêng của phần mềm): trang "Chung tu" một dòng một chứng từ — khóa nghiệp vụ, loại, mã loại chứng từ, lần thay đổi, ngày, số, diễn giải, dự án, mã đối tượng, mã công trình, mã khác (kho, vật tư, khoản mục), trước thuế, thuế, số tiền, tài khoản nợ/có/thuế, cột "Mã chứng từ bên kế toán" để kế toán điền rồi nhập lại; trang "Dong chung tu" (dòng vật tư của phiếu kho, hóa đơn nhà cung cấp); trang "Chung tu can huy".
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7.2):
+1. Xuất, nhập, phát lại, nhật ký giao tiếp cần `KE_TOAN_KET_NOI` **toàn công ty** (nhật ký giao tiếp là của cả công ty); chứng từ chọn để xuất vẫn qua lớp lọc phạm vi. Kế toán theo dự án vẫn xem hộp thư đi, chênh mã của dự án mình.
+2. Số tiền của dòng: `tong` (hóa đơn, kỳ thầu phụ), `soTien` (thu chi, chi trả nhà cung cấp, chi phí ghi tay), `tongGiaTri` (phiếu kho). Mã đã ánh xạ lấy từ bản chụp lúc sinh chứng từ (đã xuất thì giữ mã đã gửi).
+3. Chứng từ cần hủy nằm ở trang riêng của mọi lần xuất cho tới khi kế toán bấm "đã hủy bên kế toán" (`CAN_HUY` → `DA_HUY`).
+4. Nhập kết quả: dòng lỗi (khóa không có, chứng từ chưa xuất) không chặn dòng khác — kết quả `CO_LOI`, phát lại được; tệp không đọc được thì không ghi gì (`LOI`). Mã khác mã đã có → danh sách chênh mã (mỗi cặp mã chỉ một dòng mở); kế toán chọn giữ mã hiện tại hoặc lấy mã nhập về, có nhật ký.
+5. Phát lại chỉ cho lần giao tiếp có lỗi: nhập — đọc lại đúng tệp đã lưu; xuất — xuất lại đúng các chứng từ của lần đó. Không sinh bản ghi chứng từ.
+6. Bộ kết nối chọn bằng biến môi trường `KE_TOAN_BO_KET_NOI` (mặc định `EXCEL`); khung cho phần mềm cụ thể chỉ báo "chưa viết, cần tài liệu kết nối chính thức". Khóa, mật khẩu (nếu sau này có) chỉ ở biến môi trường, không vào nhật ký.
+7. Chưa có: màn hình (M15-4), nhập ánh xạ từ Excel (thẻ Ánh xạ, M15-4).

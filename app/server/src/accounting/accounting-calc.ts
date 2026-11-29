@@ -193,3 +193,112 @@ export function accountDefaultsOf(value: unknown): Partial<Record<SourceType, Ac
 }
 
 export const ACCOUNT_SETTING_KEY = 'keToanTaiKhoan';
+
+// ---------------------------------------------------------------- M15-2: xuất tệp, nhập kết quả hạch toán (hàm thuần)
+
+/** Bản ghi hộp thư đi cần để dựng dòng xuất (đúng các cột của bảng). */
+export interface OutboxForExport {
+  businessKey: string;
+  sourceType: string;
+  revision: number;
+  voucherDate: Date;
+  voucherNo: string;
+  content: unknown;
+  mapped: unknown;
+  accountingRef: string | null;
+}
+
+const asText = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+const asMoney = (v: unknown): bigint | null => (typeof v === 'string' && /^-?\d+$/.test(v) ? BigInt(v) : null);
+
+/**
+ * Một dòng của trang chứng từ: số tiền là tổng phải ghi của chứng từ — `tong` (hóa đơn, kỳ thầu phụ), `soTien` (thu chi, chi trả nhà
+ * cung cấp, chi phí ghi tay), `tongGiaTri` (phiếu kho). Mã đối tượng, công trình, loại chứng từ lấy từ ánh xạ đã chụp lúc sinh chứng
+ * từ (chứng từ đã xuất giữ mã đã gửi); các mã còn lại (vật tư, kho, khoản mục) gom vào cột "Mã khác".
+ */
+export function voucherExportRow(r: OutboxForExport, projectCode: string | null) {
+  const c = (r.content ?? {}) as Record<string, unknown>;
+  const m = ((r.mapped ?? {}) as { ma?: Record<string, { ma: string; ten: string | null }>; taiKhoan?: AccountDefaults | null });
+  const ma = m.ma ?? {};
+  const type = r.sourceType as SourceType;
+  const idOf = (v: unknown) => (v && typeof v === 'object' && typeof (v as { id?: unknown }).id === 'string' ? (v as { id: string }).id : null);
+  const partnerId = idOf(c.doiTuong);
+  const projectId = idOf(c.congTrinh);
+  const partnerKey = partnerId ? mappingKey('DOI_TUONG', partnerId) : null;
+  const projectKey = projectId ? mappingKey('CONG_TRINH', projectId) : null;
+  const typeKey = mappingKey('LOAI_CHUNG_TU', type);
+  const others = Object.entries(ma)
+    .filter(([k]) => k !== partnerKey && k !== projectKey && k !== typeKey)
+    .map(([k, v]) => `${MAPPING_NAMES[k.split(':')[0] as MappingKind] ?? k.split(':')[0]}: ${v.ma}`);
+  const total = asMoney(c.tong) ?? asMoney(c.soTien) ?? asMoney(c.tongGiaTri) ?? 0n;
+  return {
+    khoaNghiepVu: r.businessKey,
+    loai: type,
+    tenLoai: SOURCE_NAMES[type] ?? type,
+    lanThayDoi: r.revision,
+    ngay: r.voucherDate.toISOString().slice(0, 10),
+    so: r.voucherNo,
+    dienGiai: asText(c.dienGiai) ?? '',
+    duAn: projectCode,
+    maLoaiChungTu: ma[typeKey]?.ma ?? null,
+    maDoiTuong: partnerKey ? (ma[partnerKey]?.ma ?? null) : null,
+    tenDoiTuong: c.doiTuong && typeof c.doiTuong === 'object' ? asText((c.doiTuong as { ten?: unknown }).ten) : null,
+    maCongTrinh: projectKey ? (ma[projectKey]?.ma ?? null) : null,
+    maKhac: others.length ? [...new Set(others)].join('; ') : null,
+    truocThue: asMoney(c.truocThue) ?? asMoney(c.giaTriKy),
+    thue: asMoney(c.thue),
+    soTien: total,
+    taiKhoanNo: m.taiKhoan?.no ?? null,
+    taiKhoanCo: m.taiKhoan?.co ?? null,
+    taiKhoanThue: m.taiKhoan?.thue ?? null,
+    maHachToan: r.accountingRef,
+  };
+}
+
+/** Dòng vật tư của chứng từ có dòng (phiếu kho, hóa đơn nhà cung cấp), kèm mã vật tư bên kế toán nếu đã ánh xạ. */
+export function voucherExportLines(r: OutboxForExport) {
+  const c = (r.content ?? {}) as { dong?: unknown };
+  const ma = ((r.mapped ?? {}) as { ma?: Record<string, { ma: string }> }).ma ?? {};
+  if (!Array.isArray(c.dong)) return [];
+  return c.dong.map((raw, i) => {
+    const l = (raw ?? {}) as Record<string, unknown>;
+    const materialId = asText(l.vatTuId);
+    return {
+      khoaNghiepVu: r.businessKey,
+      stt: i + 1,
+      maVatTu: materialId ? (ma[mappingKey('VAT_TU', materialId)]?.ma ?? null) : null,
+      tenVatTu: asText(l.tenVatTu),
+      donVi: asText(l.donVi),
+      soLuong: asText(l.soLuong) ?? '',
+      giaTri: asMoney(l.giaTri) ?? asMoney(l.thanhTien),
+    };
+  });
+}
+
+export type ResultAction =
+  | { kind: 'GHI'; id: string; ref: string; toPosted: boolean }
+  | { kind: 'TRUNG'; id: string }
+  | { kind: 'CHENH_MA'; id: string; current: string; imported: string }
+  | { kind: 'LOI'; message: string };
+
+/**
+ * Quyết định cho một dòng kết quả nhập về (M15.4 "chống trùng"):
+ * - khóa không có trong hộp thư đi (hoặc ngoài phạm vi người nhập) → lỗi;
+ * - chứng từ chưa xuất (chờ xuất, lỗi ánh xạ) → lỗi: phải xuất trước mới có kết quả hạch toán;
+ * - chưa có mã → ghi mã; đang `DA_XUAT` thì chuyển `DA_HACH_TOAN` (chứng từ cần hủy, đã hủy chỉ ghi mã, giữ trạng thái);
+ * - đã có đúng mã đó → trùng, bỏ qua (nhập lại, phát lại không sinh gì thêm);
+ * - đã có mã KHÁC → không ghi đè, đưa vào danh sách chênh mã.
+ */
+export function planResultRow(record: { id: string; status: string; accountingRef: string | null } | null, key: string, ref: string): ResultAction {
+  if (!record) return { kind: 'LOI', message: `Khóa ${key} không có trong hộp thư đi (hoặc bạn không có quyền với dự án của chứng từ).` };
+  if (record.status === 'CHO_XUAT' || record.status === 'LOI') return { kind: 'LOI', message: `Chứng từ ${key} chưa được xuất nên chưa nhận kết quả hạch toán.` };
+  if (record.accountingRef === null) return { kind: 'GHI', id: record.id, ref, toPosted: record.status === 'DA_XUAT' };
+  if (record.accountingRef === ref) return { kind: 'TRUNG', id: record.id };
+  return { kind: 'CHENH_MA', id: record.id, current: record.accountingRef, imported: ref };
+}
+
+/** Kết quả một lần giao tiếp: không lỗi → THANH_CONG; có dòng lỗi nhưng vẫn ghi được phần còn lại → CO_LOI; không đọc được tệp → LOI. */
+export function exchangeOutcome(readErrors: number, rowErrors: number): 'THANH_CONG' | 'CO_LOI' | 'LOI' {
+  if (readErrors > 0) return 'LOI';
+  return rowErrors > 0 ? 'CO_LOI' : 'THANH_CONG';
+}

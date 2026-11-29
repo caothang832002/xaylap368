@@ -4354,3 +4354,61 @@ model AccountingOutbox {
   @@index([status, projectId])
   @@index([projectId, voucherDate])
 }
+
+// M15-2 (docs/51 mục M15.3, M15.4; INT-01, INT-03): nhật ký giao tiếp với phần mềm kế toán (mỗi lần xuất tệp, nhập kết quả) và danh sách
+// chênh mã. Nhật ký KHÔNG chứa bí mật: khóa, mật khẩu của bộ kết nối (nếu có) chỉ ở biến môi trường.
+enum AccountingExchangeDirection {
+  XUAT
+  NHAP
+}
+
+enum AccountingExchangeResult {
+  THANH_CONG
+  CO_LOI
+  LOI
+}
+
+model AccountingExchange {
+  id             String                      @id @default(uuid()) @db.Uuid
+  direction      AccountingExchangeDirection
+  /// Mã bộ kết nối (EXCEL…), không phải bí mật.
+  connector      String
+  fileName       String
+  mimeType       String
+  size           Int
+  sha256         String
+  storageKey     String
+  voucherCount   Int
+  errorCount     Int
+  result         AccountingExchangeResult
+  /// Tóm tắt: các chứng từ (id, khóa), lỗi từng dòng, số dòng ghi mã, trùng, chênh mã. Không có bí mật.
+  summary        Json
+  /// Lần phát lại thì trỏ về lần giao tiếp gốc.
+  replayOfId     String?                     @db.Uuid
+  replayOf       AccountingExchange?         @relation("AccountingExchangeReplay", fields: [replayOfId], references: [id])
+  replays        AccountingExchange[]        @relation("AccountingExchangeReplay")
+  createdById    String?                     @db.Uuid
+  createdAt      DateTime                    @default(now())
+  mismatches     AccountingRefMismatch[]
+
+  @@index([createdAt])
+}
+
+/// Nhập kết quả mà khóa đã có mã hạch toán khác: không ghi đè, chờ kế toán xử lý.
+model AccountingRefMismatch {
+  id           String             @id @default(uuid()) @db.Uuid
+  outboxId     String             @db.Uuid
+  projectId    String             @db.Uuid
+  businessKey  String
+  currentRef   String
+  importedRef  String
+  exchangeId   String             @db.Uuid
+  exchange     AccountingExchange @relation(fields: [exchangeId], references: [id])
+  resolvedAt   DateTime?
+  resolvedById String?            @db.Uuid
+  resolveNote  String?
+  createdAt    DateTime           @default(now())
+
+  @@index([resolvedAt])
+  @@index([outboxId])
+}

@@ -145,6 +145,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ApprovalStep: 'projectId',
   // M15-1 (docs/51 mục M15.3): chứng từ xuất sang kế toán thuộc dự án của chứng từ gốc.
   AccountingOutbox: 'projectId',
+  // M15-2: chênh mã hạch toán thuộc dự án của chứng từ.
+  AccountingRefMismatch: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -159,6 +161,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
  * bị chặn, vì Prisma không áp phần mở rộng cho truy vấn lồng nhau.
  */
 export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
+  // M15-2: nhật ký giao tiếp kế toán là của toàn công ty; chênh mã trong đó thuộc dự án.
+  AccountingExchange: ['mismatches'],
   RoleAssignment: ['project'],
   PermissionGrant: ['project'],
   // M13-4: máy là danh mục toàn công ty; kiểm định và giờ máy trên thẻ thuộc dự án.
