@@ -43,6 +43,8 @@ enum Role {
   DOI_TRUONG
   /// M13-1 (docs/49 mục 5): phòng thiết bị, xe máy — hồ sơ máy, bảo dưỡng, sửa chữa, máy thuê, điều phối máy.
   PHONG_THIET_BI
+  /// M16-1 (docs/51 mục M16.5): trưởng trạm, nhân viên trạm trộn — cấp phối, mẻ trộn, vé giao, phiếu cân.
+  TRAM_TRUONG
 }
 
 model User {
@@ -4489,4 +4491,162 @@ model AccountingBalanceLine {
   balance     BigInt
 
   @@index([importId])
+}
+
+// ---------------------------------------------------------------------------
+// M16-1 (docs/51 mục M16.3, M16.4; MIX-01): trạm trộn, cấp phối có phiên bản, đơn giá chuyển nội bộ, mẻ trộn.
+// Trạm là danh mục toàn công ty (không có projectId). Kho nguyên liệu, cân, trưởng trạm, vật tư: cột mã thuần (không khai báo quan hệ
+// sang bảng có lọc phạm vi dự án).
+// ---------------------------------------------------------------------------
+
+model MixingPlant {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  name           String
+  /// Loại sản phẩm: mã trong cấu hình tramTron.loaiSanPham (mặc định BE_TONG_XI_MANG, BE_TONG_NHUA, CAP_PHOI, KHAC).
+  productKind    String
+  /// Địa điểm (chữ). Danh mục địa điểm HaulLocation là việc M16-3.
+  locationText   String?
+  /// Kho nguyên liệu: kho công ty của M9 (projectId null), để nguyên liệu không ghi vào chi phí dự án.
+  warehouseId    String   @db.Uuid
+  /// Cân của trạm: máy M13 (loại cân) để dùng lại kiểm định.
+  scaleMachineId String?  @db.Uuid
+  managerId      String?  @db.Uuid
+  active         Boolean  @default(true)
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  designs MixDesign[]
+  prices  MixTransferPrice[]
+  batches MixBatch[]
+}
+
+enum MixDesignStatus {
+  NHAP
+  DA_DUYET
+  HET_HIEU_LUC
+}
+
+enum MixProductUnit {
+  M3
+  TAN
+}
+
+/// Một phiên bản cấp phối. Cùng trạm + mã có nhiều phiên bản; phiên bản đã duyệt không sửa (MIX-01).
+model MixDesign {
+  id            String          @id @default(uuid()) @db.Uuid
+  plantId       String          @db.Uuid
+  code          String
+  productName   String
+  version       Int
+  effectiveFrom DateTime        @db.Date
+  effectiveTo   DateTime?       @db.Date
+  unit          MixProductUnit
+  status        MixDesignStatus @default(NHAP)
+  /// Căn cứ duyệt: số văn bản, ngày, bên duyệt (tệp đính kèm qua Attachment entityType "MixDesign").
+  approvalRef   String?
+  approvalDate  DateTime?       @db.Date
+  approvalParty String?
+  approvedById  String?         @db.Uuid
+  approvedAt    DateTime?
+  note          String?
+  createdById   String?         @db.Uuid
+  createdAt     DateTime        @default(now())
+
+  plant      MixingPlant          @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  components MixDesignComponent[]
+  batches    MixBatch[]
+
+  @@unique([plantId, code, version])
+  @@index([plantId, code, status])
+}
+
+model MixDesignComponent {
+  id              String  @id @default(uuid()) @db.Uuid
+  mixDesignId     String  @db.Uuid
+  materialId      String  @db.Uuid
+  /// Khối lượng vật tư cho một đơn vị sản phẩm (đơn vị chính của vật tư).
+  quantityPerUnit Decimal @db.Decimal(20, 4)
+  /// Sai số cân cho phép (± phần vạn). Trống = không đánh giá thành phần này (phần mềm không có sai số mặc định).
+  toleranceBp     Int?
+  sortOrder       Int     @default(0)
+
+  design MixDesign @relation(fields: [mixDesignId], references: [id], onDelete: Cascade)
+
+  @@unique([mixDesignId, materialId])
+}
+
+/// Đơn giá chuyển nội bộ của sản phẩm (theo trạm + mã cấp phối), có hiệu lực từ ngày. Chỉ người có DON_GIA_NOI_BO_XEM xem.
+model MixTransferPrice {
+  id            String   @id @default(uuid()) @db.Uuid
+  plantId       String   @db.Uuid
+  designCode    String
+  effectiveFrom DateTime @db.Date
+  unitPrice     BigInt
+  note          String?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  plant MixingPlant @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([plantId, designCode, effectiveFrom])
+}
+
+enum MixBatchSource {
+  NHAP_TAY
+  TEP_TRAM
+}
+
+enum MixBatchStatus {
+  BINH_THUONG
+  CAN_XU_LY
+  DA_XU_LY
+}
+
+model MixBatch {
+  id                   String         @id @default(uuid()) @db.Uuid
+  plantId              String         @db.Uuid
+  number               String
+  mixedAt              DateTime
+  /// Ngày trộn theo giờ Việt Nam (UTC+7): mẻ trùng số trong cùng trạm, cùng ngày bị từ chối.
+  mixDay               DateTime       @db.Date
+  mixDesignId          String         @db.Uuid
+  quantity             Decimal        @db.Decimal(20, 4)
+  moisture             Decimal?       @db.Decimal(10, 4)
+  source               MixBatchSource @default(NHAP_TAY)
+  status               MixBatchStatus @default(BINH_THUONG)
+  resolution           String?
+  resolvedById         String?        @db.Uuid
+  resolvedAt           DateTime?
+  /// Phiếu xuất kho nháp đã gom tiêu hao của mẻ này (M9). Đã gom thì không gom lại.
+  consumptionVoucherId String?        @db.Uuid
+  createdById          String?        @db.Uuid
+  createdAt            DateTime       @default(now())
+
+  plant      MixingPlant         @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  design     MixDesign           @relation(fields: [mixDesignId], references: [id])
+  components MixBatchComponent[]
+
+  @@unique([plantId, mixDay, number])
+  @@index([plantId, status])
+  @@index([consumptionVoucherId])
+}
+
+model MixBatchComponent {
+  id             String   @id @default(uuid()) @db.Uuid
+  batchId        String   @db.Uuid
+  materialId     String   @db.Uuid
+  targetQuantity Decimal  @db.Decimal(20, 4)
+  actualQuantity Decimal  @db.Decimal(20, 4)
+  lotNumber      String?
+  /// Sai số cho phép áp dụng (chép từ cấp phối lúc ghi); null = không đánh giá.
+  toleranceBp    Int?
+  /// Lệch (thực cân − đặt) ÷ đặt, phần vạn, làm tròn nửa lên để hiển thị; null khi không tính được.
+  deviationBp    Int?
+  exceeded       Boolean  @default(false)
+  sortOrder      Int      @default(0)
+
+  batch MixBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId])
 }

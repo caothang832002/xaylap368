@@ -234,6 +234,13 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'MachineRental.returnedById',
   // M13-8: người lập điều động — chứng từ, giữ.
   'ResourceAssignment.createdById',
+  // M16-1: người lập trạm, cấp phối, ghi căn cứ duyệt, đặt đơn giá chuyển nội bộ, ghi và xử lý mẻ trộn — chứng từ, vết, giữ.
+  'MixingPlant.createdById',
+  'MixDesign.createdById',
+  'MixDesign.approvedById',
+  'MixTransferPrice.createdById',
+  'MixBatch.createdById',
+  'MixBatch.resolvedById',
   // M14-1: người lập, duyệt bảng hạn mức; người trình, rút lại, người duyệt từng bước (chỉ thêm); người lập, thu hồi ủy quyền — vết duyệt (IAM-03), giữ.
   'ApprovalPolicy.createdById',
   'ApprovalPolicy.approvedById',
