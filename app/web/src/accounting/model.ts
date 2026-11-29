@@ -256,3 +256,54 @@ export function filterMappings(rows: readonly MappingRow[], loai: string, term: 
   const t = term.trim().toLowerCase();
   return rows.filter((r) => (!loai || r.loai === loai) && (!t || [r.maNoiBo, r.tenNoiBo ?? '', r.maKeToan, r.tenKeToan ?? ''].some((v) => v.toLowerCase().includes(t))));
 }
+
+// M15-4b: nhập ánh xạ từ Excel (xem trước rồi ghi) và tài khoản mặc định theo loại chứng từ.
+export interface MappingImportRow {
+  dong: number;
+  loai: string;
+  tenLoai: string;
+  maNoiBo: string;
+  tenNoiBo: string;
+  maKeToan: string;
+  tenKeToan: string | null;
+  hieuLucTu: string;
+  viec: 'TAO' | 'SUA' | 'GIU';
+  maCu: string | null;
+}
+
+export interface MappingImportResult {
+  xemTruoc: boolean;
+  tong: { TAO: number; SUA: number; GIU: number };
+  dong: MappingImportRow[];
+}
+
+export const IMPORT_ACTION: Record<MappingImportRow['viec'], { text: string; tone: Tone }> = {
+  TAO: { text: 'Thêm mới', tone: 'tin' },
+  SUA: { text: 'Sửa mã', tone: 'cho' },
+  GIU: { text: 'Giữ nguyên', tone: 'nhap' },
+};
+
+/** "Thêm 3, sửa 1, giữ nguyên 2" — câu tóm tắt lần nhập. */
+export function importSummary(t: MappingImportResult['tong']): string {
+  return `thêm ${t.TAO}, sửa ${t.SUA}, giữ nguyên ${t.GIU}`;
+}
+
+export interface AccountDefaultRow {
+  loai: string;
+  tenLoai: string;
+  no: string | null;
+  co: string | null;
+  thue: string | null;
+}
+
+/** Bảng tài khoản đang sửa → nội dung gửi (chỉ các loại có đổi; ô trống gửi null để xóa). */
+export function accountPayload(original: readonly AccountDefaultRow[], edited: readonly AccountDefaultRow[]): Record<string, { no: string | null; co: string | null; thue: string | null }> {
+  const clean = (v: string | null) => (v ?? '').trim() || null;
+  const out: Record<string, { no: string | null; co: string | null; thue: string | null }> = {};
+  for (const e of edited) {
+    const o = original.find((x) => x.loai === e.loai);
+    const next = { no: clean(e.no), co: clean(e.co), thue: clean(e.thue) };
+    if (!o || clean(o.no) !== next.no || clean(o.co) !== next.co || clean(o.thue) !== next.thue) out[e.loai] = next;
+  }
+  return out;
+}

@@ -3,16 +3,23 @@
 // - KE_TOAN_ANH_XA (toàn công ty): sửa ánh xạ, tài khoản mặc định. Phần mềm KHÔNG có tài khoản mặc định (chế độ kế toán do 368 chọn).
 // - KE_TOAN_KET_NOI: xem hộp thư đi (lọc theo phạm vi dự án của người xem), kiểm lại. Xuất tệp, nhập kết quả, phát lại: việc M15-2.
 // - Phần mềm KHÔNG hạch toán; phần mềm kế toán của 368 là sổ chính thức.
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { readWorkbook } from '../boq/excel.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ACCOUNT_SETTING_KEY, accountDefaultsOf, currentOutboxRecord, MAPPING_KINDS, MAPPING_NAMES, missingRefOf, SOURCE_NAMES, SOURCE_TYPES, type MappingKind, type MappingRef, type SourceType, type VoucherContent } from './accounting-calc.js';
 import { recheckOutbox, SOURCES_OF, type AccountingDocKind } from './accounting-outbox.js';
+import { MAPPING_HEADERS, MAPPING_SHEET, parseMappingSheets, planMappingLine, type MappingFileLine } from './mapping-import-calc.js';
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 
 export const ACCOUNTING_NOTE = 'Phần mềm không hạch toán: chỉ xuất chứng từ kèm mã đã ánh xạ để phần mềm kế toán của 368 (sổ chính thức) nhập.';
 
@@ -201,6 +208,105 @@ export class AccountingLinkController {
       return m;
     });
     return { id: saved.id, loai: saved.kind, maNoiBo: saved.internalId, maKeToan: saved.externalCode, tenKeToan: saved.externalName, hieuLucTu: saved.effectiveFrom.toISOString().slice(0, 10) };
+  }
+
+  // ---------------------------------------------------------------- M15-4b: nhập ánh xạ từ Excel
+
+  /** Tệp mẫu nhập ánh xạ: trang "Anh xa" (tiêu đề) và trang "Danh muc" (các loại ánh xạ, mã loại chứng từ). */
+  @Get('ke-toan/anh-xa/mau')
+  async mappingTemplate(@CurrentUser() me: UserContext): Promise<StreamableFile> {
+    this.requireMappingView(me);
+    const workbook = new ExcelJS.Workbook();
+    const ws = workbook.addWorksheet(MAPPING_SHEET);
+    ws.addRow([MAPPING_HEADERS.kind, MAPPING_HEADERS.internal, MAPPING_HEADERS.code, MAPPING_HEADERS.name, MAPPING_HEADERS.from]).font = { bold: true };
+    ws.columns.forEach((c) => { c.width = 26; });
+    const list = workbook.addWorksheet('Danh muc');
+    list.addRow(['Loại (ghi mã hoặc tên)', 'Tên', 'Mã nội bộ ghi gì']).font = { bold: true };
+    const hint: Record<MappingKind, string> = { DOI_TUONG: 'Mã đối tác trong phần mềm', CONG_TRINH: 'Mã dự án', KHOAN_MUC: 'Mã khoản mục chi phí', VAT_TU: 'Mã vật tư', KHO: 'Mã kho', LOAI_CHUNG_TU: 'Mã loại chứng từ (bảng dưới)' };
+    for (const k of MAPPING_KINDS) list.addRow([k, MAPPING_NAMES[k], hint[k]]);
+    list.addRow([]);
+    list.addRow(['Mã loại chứng từ', 'Tên']).font = { bold: true };
+    for (const t of SOURCE_TYPES) list.addRow([t, SOURCE_NAMES[t]]);
+    list.columns.forEach((c) => { c.width = 30; });
+    const content = Buffer.from(await workbook.xlsx.writeBuffer());
+    return new StreamableFile(content, { type: XLSX_MIME, disposition: 'attachment; filename="mau-anh-xa-ke-toan.xlsx"' });
+  }
+
+  /** Tra mã nghiệp vụ trong tệp ra mã nội bộ (mã bản ghi; khoản mục, loại chứng từ giữ nguyên mã) kèm tên để xem trước. */
+  private async resolveImportCodes(lines: MappingFileLine[]) {
+    const codes = (kind: MappingKind) => [...new Set(lines.filter((l) => l.kind === kind).map((l) => l.internalCode))];
+    const select = { id: true, code: true, name: true } as const;
+    const [partners, projects, materials, warehouses, costCodes] = await Promise.all([
+      this.prisma.partner.findMany({ where: { code: { in: codes('DOI_TUONG') } }, select }),
+      this.prisma.project.findMany({ where: { code: { in: codes('CONG_TRINH') } }, select }),
+      this.prisma.material.findMany({ where: { code: { in: codes('VAT_TU') } }, select }),
+      this.prisma.warehouse.findMany({ where: { code: { in: codes('KHO') } }, select }),
+      this.prisma.costCode.findMany({ where: { code: { in: codes('KHOAN_MUC') } }, select: { code: true, name: true } }),
+    ]);
+    const found = new Map<string, { id: string; ten: string }>();
+    const put = (kind: MappingKind, rows: { id?: string; code: string; name: string }[]) => rows.forEach((r) => found.set(`${kind}|${r.code}`, { id: r.id ?? r.code, ten: `${r.code} – ${r.name}` }));
+    put('DOI_TUONG', partners);
+    put('CONG_TRINH', projects);
+    put('VAT_TU', materials);
+    put('KHO', warehouses);
+    put('KHOAN_MUC', costCodes);
+    for (const t of SOURCE_TYPES) found.set(`LOAI_CHUNG_TU|${t}`, { id: t, ten: SOURCE_NAMES[t] });
+    const errors: string[] = [];
+    const resolved = lines.map((l) => {
+      const hit = found.get(`${l.kind}|${l.kind === 'LOAI_CHUNG_TU' ? l.internalCode.toUpperCase() : l.internalCode}`);
+      if (!hit) errors.push(`Dòng ${l.rowNo}: không tìm thấy ${MAPPING_NAMES[l.kind].toLowerCase()} có mã "${l.internalCode}".`);
+      return { ...l, internalId: hit?.id ?? '', internalName: hit?.ten ?? '' };
+    });
+    return { resolved, errors };
+  }
+
+  /**
+   * Nhập ánh xạ từ Excel (trường "tep"; "xemTruoc" = "1" thì chỉ xem trước, không ghi). Cùng loại + mã nội bộ + ngày hiệu lực đã có thì
+   * sửa mã, tên bên kế toán (giống nút Sửa); khác ngày thì thêm dòng mới. Lỗi ở bất kỳ dòng nào thì không ghi dòng nào.
+   */
+  @Post('ke-toan/anh-xa/nhap')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_IMPORT_BYTES } }))
+  async importMappings(@CurrentUser() me: UserContext, @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined, @Body() body: Record<string, unknown>) {
+    requirePermission(me, 'KE_TOAN_ANH_XA', null);
+    if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
+    const preview = body?.xemTruoc === '1' || body?.xemTruoc === 'true';
+    let sheets;
+    try {
+      sheets = await readWorkbook(file.buffer);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message || 'Không đọc được tệp Excel.');
+    }
+    const parsed = parseMappingSheets(sheets, '2000-01-01');
+    if (parsed.loi.length) throw new BadRequestException({ message: 'Tệp ánh xạ có lỗi, chưa ghi dòng nào.', chiTiet: parsed.loi });
+    const { resolved, errors } = await this.resolveImportCodes(parsed.dong);
+    if (errors.length) throw new BadRequestException({ message: 'Tệp ánh xạ có lỗi, chưa ghi dòng nào.', chiTiet: errors });
+    const existing = await this.prisma.accountingMapping.findMany({ where: { OR: resolved.map((l) => ({ kind: l.kind, internalId: l.internalId, effectiveFrom: new Date(`${l.effectiveFrom}T00:00:00.000Z`) })) } });
+    const keyOf = (kind: string, internalId: string, from: string) => `${kind}|${internalId}|${from}`;
+    const byKey = new Map(existing.map((m) => [keyOf(m.kind, m.internalId, m.effectiveFrom.toISOString().slice(0, 10)), m]));
+    const plan = resolved.map((l) => {
+      const before = byKey.get(keyOf(l.kind, l.internalId, l.effectiveFrom)) ?? null;
+      return { line: l, before, action: planMappingLine(before, l) };
+    });
+    const count = (a: string) => plan.filter((p) => p.action === a).length;
+    const view = {
+      xemTruoc: preview,
+      tong: { TAO: count('TAO'), SUA: count('SUA'), GIU: count('GIU') },
+      dong: plan.map((p) => ({ dong: p.line.rowNo, loai: p.line.kind, tenLoai: MAPPING_NAMES[p.line.kind], maNoiBo: p.line.internalCode, tenNoiBo: p.line.internalName, maKeToan: p.line.externalCode, tenKeToan: p.line.externalName === undefined ? (p.before?.externalName ?? null) : p.line.externalName, hieuLucTu: p.line.effectiveFrom, viec: p.action, maCu: p.before?.externalCode ?? null })),
+    };
+    if (preview) return view;
+    await this.prisma.$transaction(async (tx) => {
+      for (const p of plan) {
+        const name = p.line.externalName === undefined ? (p.before?.externalName ?? null) : p.line.externalName;
+        if (p.action === 'TAO') {
+          const m = await tx.accountingMapping.create({ data: { kind: p.line.kind, internalId: p.line.internalId, externalCode: p.line.externalCode, externalName: name, effectiveFrom: new Date(`${p.line.effectiveFrom}T00:00:00.000Z`), createdById: me.userId, updatedById: me.userId } });
+          await writeAudit(tx, { entityType: 'AccountingMapping', entityId: m.id, action: 'TAO', projectId: null, userId: me.userId, after: { ...m, nguon: 'NHAP_EXCEL' } });
+        } else if (p.action === 'SUA') {
+          const m = await tx.accountingMapping.update({ where: { id: p.before!.id }, data: { externalCode: p.line.externalCode, externalName: name, updatedById: me.userId } });
+          await writeAudit(tx, { entityType: 'AccountingMapping', entityId: m.id, action: 'SUA', projectId: null, userId: me.userId, before: p.before, after: { ...m, nguon: 'NHAP_EXCEL' } });
+        }
+      }
+    });
+    return view;
   }
 
   /** Tài khoản kế toán mặc định theo loại chứng từ (nợ, có, thuế) — kế toán trưởng nhập; phần mềm không có giá trị mặc định. PUT chỉ thay các loại có gửi lên. */

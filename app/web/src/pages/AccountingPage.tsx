@@ -6,8 +6,11 @@ import { AlertTriangle, Download, FileUp, Lock, RefreshCw, Send, Unlock } from '
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import {
+  accountPayload,
   ACCOUNTING_TABS,
   BALANCE_KIND,
+  IMPORT_ACTION,
+  importSummary,
   EXCHANGE_RESULT,
   filterMappings,
   monthEnded,
@@ -17,7 +20,9 @@ import {
   sourcePath,
   statusText,
   statusTone,
+  type AccountDefaultRow,
   type AccountingTab,
+  type MappingImportResult,
   type BalanceImport,
   type Candidate,
   type CauseRow,
@@ -446,12 +451,117 @@ function MappingDialog({ preset, editing, onClose, onDone }: { preset?: MappingR
   );
 }
 
+/** M15-4b: nhập ánh xạ từ Excel — xem trước (thêm, sửa, giữ nguyên từng dòng) rồi mới ghi; lỗi ở dòng nào thì không ghi dòng nào. */
+function MappingImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (r: MappingImportResult) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<MappingImportResult | null>(null);
+  const send = async (onlyPreview: boolean) => {
+    if (!file) throw new Error('Chọn tệp ánh xạ (.xlsx) theo tệp mẫu.');
+    const form = new FormData();
+    form.append('tep', file);
+    if (onlyPreview) form.append('xemTruoc', '1');
+    return api.upload<MappingImportResult>('/ke-toan/anh-xa/nhap', form);
+  };
+  const columns: Column<MappingImportResult['dong'][number]>[] = [
+    { key: 'dong', header: 'Dòng', numeric: true, render: (r) => r.dong },
+    { key: 'loai', header: 'Loại', render: (r) => r.tenLoai },
+    { key: 'noiBo', header: 'Trong phần mềm', wide: true, render: (r) => r.tenNoiBo },
+    { key: 'ma', header: 'Mã bên kế toán', render: (r) => (r.viec === 'SUA' && r.maCu ? `${r.maCu} → ${r.maKeToan}` : r.maKeToan) },
+    { key: 'tu', header: 'Hiệu lực từ', render: (r) => formatDate(r.hieuLucTu) },
+    { key: 'viec', header: 'Việc', render: (r) => <StatusBadge tone={IMPORT_ACTION[r.viec].tone}>{IMPORT_ACTION[r.viec].text}</StatusBadge> },
+  ];
+  return (
+    <Dialog
+      open
+      title="Nhập ánh xạ từ Excel"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="phu" onClick={onClose}>
+            Thôi
+          </Button>
+          <ActionButton variant="phu" action={() => send(true)} onDone={(r) => setPreview(r as MappingImportResult)}>
+            Xem trước
+          </ActionButton>
+          {preview && (
+            <ActionButton action={() => send(false)} onDone={(r) => onDone(r as MappingImportResult)}>
+              Ghi ánh xạ
+            </ActionButton>
+          )}
+        </>
+      }
+    >
+      <p className="ui-chu-phu">Mã nội bộ ghi theo mã trong phần mềm (mã đối tác, dự án, vật tư, kho, khoản mục, loại chứng từ). Cùng mã và cùng ngày hiệu lực đã có thì sửa mã bên kế toán; ngày khác thì thêm dòng mới. Hiệu lực từ để trống là từ 01/01/2000.</p>
+      <div className="ui-thanh">
+        <Field label="Tệp ánh xạ (.xlsx)">
+          <input type="file" accept=".xlsx" aria-label="Tệp ánh xạ" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null); }} />
+        </Field>
+        <ActionButton small variant="chu" action={() => downloadFile('/ke-toan/anh-xa/mau', 'mau-anh-xa-ke-toan.xlsx')}>
+          Tải tệp mẫu
+        </ActionButton>
+      </div>
+      {preview && (
+        <>
+          <p role="status">Xem trước: {importSummary(preview.tong)}.</p>
+          <DataTable caption="Xem trước ánh xạ" columns={columns} rows={preview.dong} rowKey={(r) => String(r.dong)} />
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+/** M15-4b: tài khoản kế toán mặc định theo loại chứng từ — phần mềm không đặt sẵn tài khoản nào (chế độ kế toán do 368 chọn). */
+function AccountDefaultsCard({ canEdit }: { canEdit: boolean }) {
+  const data = useLoad(() => api.get<{ ghiChu: string; muc: AccountDefaultRow[] }>('/ke-toan/tai-khoan-mac-dinh'), []);
+  const [edited, setEdited] = useState<AccountDefaultRow[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const rows = edited ?? data.data?.muc ?? [];
+  const set = (loai: string, field: 'no' | 'co' | 'thue', value: string) => setEdited(rows.map((r) => (r.loai === loai ? { ...r, [field]: value } : r)));
+  const cell = (r: AccountDefaultRow, field: 'no' | 'co' | 'thue', label: string) =>
+    canEdit ? <input aria-label={`${label} — ${r.tenLoai}`} value={r[field] ?? ''} onChange={(e) => set(r.loai, field, e.target.value)} /> : (r[field] ?? '—');
+  const columns: Column<AccountDefaultRow>[] = [
+    { key: 'loai', header: 'Loại chứng từ', wide: true, render: (r) => r.tenLoai },
+    { key: 'no', header: 'Tài khoản nợ', render: (r) => cell(r, 'no', 'Tài khoản nợ') },
+    { key: 'co', header: 'Tài khoản có', render: (r) => cell(r, 'co', 'Tài khoản có') },
+    { key: 'thue', header: 'Tài khoản thuế', render: (r) => cell(r, 'thue', 'Tài khoản thuế') },
+  ];
+  return (
+    <Status state={data}>
+      {(d) => (
+        <Card
+          title="Tài khoản mặc định theo loại chứng từ"
+          actions={
+            canEdit ? (
+              <ActionButton
+                action={async () => {
+                  const payload = accountPayload(d.muc, rows);
+                  if (!Object.keys(payload).length) throw new Error('Chưa đổi ô nào.');
+                  return api.put('/ke-toan/tai-khoan-mac-dinh', payload);
+                }}
+                onDone={() => { setEdited(null); setMessage('Đã lưu tài khoản mặc định.'); data.reload(); }}
+              >
+                Lưu tài khoản
+              </ActionButton>
+            ) : undefined
+          }
+        >
+          <p className="ui-chu-phu">{d.ghiChu}</p>
+          {message && <Notice tone="dat" onClose={() => setMessage(null)}>{message}</Notice>}
+          <DataTable caption="Tài khoản mặc định" columns={columns} rows={rows} rowKey={(r) => r.loai} />
+        </Card>
+      )}
+    </Status>
+  );
+}
+
 function MappingsTab() {
   const can = useMe();
   const list = useLoad(() => api.get<MappingList>('/ke-toan/anh-xa'), []);
   const [kind, setKind] = useState('');
   const [term, setTerm] = useState('');
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
   const [editing, setEditing] = useState<MappingRow | null>(null);
   const canEdit = can('KE_TOAN_ANH_XA');
   const columns: Column<MappingRow>[] = [
@@ -465,8 +575,22 @@ function MappingsTab() {
   return (
     <Status state={list}>
       {(d) => (
-        <Card title="Bảng ánh xạ sang mã bên kế toán" actions={canEdit ? <Button onClick={() => setAdding(true)}>Thêm ánh xạ</Button> : undefined}>
+        <>
+        <Card
+          title="Bảng ánh xạ sang mã bên kế toán"
+          actions={
+            canEdit ? (
+              <>
+                <Button onClick={() => setAdding(true)}>Thêm ánh xạ</Button>
+                <Button variant="phu" onClick={() => setImporting(true)}>
+                  <FileUp size={18} aria-hidden="true" /> Nhập từ Excel
+                </Button>
+              </>
+            ) : undefined
+          }
+        >
           <p className="ui-chu-phu">{d.ghiChu}</p>
+          {message && <Notice tone="dat" onClose={() => setMessage(null)}>{message}</Notice>}
           <div className="ui-luoi-o">
             <SelectInput label="Loại" value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="">Tất cả</option>
@@ -486,7 +610,15 @@ function MappingsTab() {
               onDone={() => { setAdding(false); setEditing(null); list.reload(); }}
             />
           )}
+          {importing && (
+            <MappingImportDialog
+              onClose={() => setImporting(false)}
+              onDone={(r) => { setImporting(false); setMessage(`Đã nhập ánh xạ: ${importSummary(r.tong)}. Bấm "Kiểm lại" ở thẻ Lỗi để chứng từ đủ mã về "Chờ xuất".`); list.reload(); }}
+            />
+          )}
         </Card>
+        <AccountDefaultsCard canEdit={canEdit} />
+        </>
       )}
     </Status>
   );

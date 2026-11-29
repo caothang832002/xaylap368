@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import { AccountingStatusBadge } from '../../app/web/src/accounting/AccountingStatus';
-import { filterMappings, monthEnded, monthLabel, outboxQuery, sourcePath, sourceStatusLabel, type MappingRow, type OutboxList } from '../../app/web/src/accounting/model';
+import { accountPayload, filterMappings, importSummary, monthEnded, monthLabel, outboxQuery, sourcePath, sourceStatusLabel, type MappingRow, type OutboxList } from '../../app/web/src/accounting/model';
 import { MENU, visibleMenu } from '../../app/web/src/layout/menu';
 import { AccountingPage } from '../../app/web/src/pages/AccountingPage';
 import { parseRoute } from '../../app/web/src/router';
@@ -215,6 +215,62 @@ describe('M15-4: màn hình Kết nối kế toán', () => {
     expect(within(table).getByText('Mã đối tượng chưa ánh xạ với đối tác nào trong phần mềm.')).toBeInTheDocument();
     expect(screen.getByText('2/3')).toBeInTheDocument();
     expect(screen.getByText('1 đối tượng khớp.')).toBeInTheDocument();
+  });
+});
+
+describe('M15-4b: nhập ánh xạ từ Excel, tài khoản mặc định', () => {
+  const ACCOUNTS = { ghiChu: 'Phần mềm không đặt sẵn tài khoản nào.', muc: [{ loai: 'THU', tenLoai: 'Phiếu thu', no: '1121', co: '131', thue: null }, { loai: 'CHI', tenLoai: 'Phiếu chi', no: null, co: null, thue: null }] };
+  const MAPPINGS = { ghiChu: 'Phần mềm không hạch toán.', cacLoai: [{ loai: 'DOI_TUONG', ten: 'Đối tượng (đối tác)' }], muc: [] };
+
+  it('hàm thuần: câu tóm tắt lần nhập; chỉ gửi loại chứng từ có đổi, ô trống thành null', () => {
+    expect(importSummary({ TAO: 3, SUA: 1, GIU: 2 })).toBe('thêm 3, sửa 1, giữ nguyên 2');
+    const edited = [{ ...ACCOUNTS.muc[0]!, co: ' 131 ' }, { ...ACCOUNTS.muc[1]!, no: '1111 ', co: '' }];
+    expect(accountPayload(ACCOUNTS.muc, edited)).toEqual({ CHI: { no: '1111', co: null, thue: null } });
+  });
+
+  it('nhập từ Excel: xem trước từng dòng (thêm, sửa có mã cũ → mới) rồi mới có nút ghi; ghi xong báo tóm tắt', async () => {
+    const result = (xemTruoc: boolean) => ({
+      xemTruoc,
+      tong: { TAO: 1, SUA: 1, GIU: 0 },
+      dong: [
+        { dong: 2, loai: 'DOI_TUONG', tenLoai: 'Đối tượng (đối tác)', maNoiBo: 'DT-01', tenNoiBo: 'DT-01 – Chủ đầu tư giả lập', maKeToan: 'KH001', tenKeToan: null, hieuLucTu: '2000-01-01', viec: 'TAO', maCu: null },
+        { dong: 3, loai: 'VAT_TU', tenLoai: 'Vật tư', maNoiBo: 'XM', tenNoiBo: 'XM – Xi măng', maKeToan: 'VT-XM2', tenKeToan: null, hieuLucTu: '2026-01-01', viec: 'SUA', maCu: 'VT-XM' },
+      ],
+    });
+    const { calls } = mockServer({
+      '/api/toi': CHIEF_ACCOUNTANT,
+      '/api/ke-toan/anh-xa': MAPPINGS,
+      '/api/ke-toan/tai-khoan-mac-dinh': ACCOUNTS,
+      'POST /api/ke-toan/anh-xa/nhap': (init: RequestInit | undefined) => ({ status: 201, body: result((init?.body as FormData).get('xemTruoc') === '1') }),
+    });
+    render(<AccountingPage tab="anh-xa" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Nhập từ Excel/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xem trước' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Chọn tệp ánh xạ');
+    expect(within(dialog).queryByRole('button', { name: 'Ghi ánh xạ' })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Tệp ánh xạ'), { target: { files: [new File(['x'], 'anh-xa.xlsx')] } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xem trước' }));
+    expect(await within(dialog).findByText('Xem trước: thêm 1, sửa 1, giữ nguyên 0.')).toBeInTheDocument();
+    expect(within(dialog).getByText('VT-XM → VT-XM2')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ghi ánh xạ' }));
+    expect(await screen.findByText(/Đã nhập ánh xạ: thêm 1, sửa 1, giữ nguyên 0\./)).toBeInTheDocument();
+    const posts = calls.filter((c) => c.method === 'POST' && c.url === '/api/ke-toan/anh-xa/nhap').map((c) => (c.body as FormData).get('xemTruoc'));
+    expect(posts).toEqual(['1', null]);
+  });
+
+  it('tài khoản mặc định: sửa ô rồi lưu chỉ gửi loại có đổi; người chỉ xem thấy bảng, không có ô nhập', async () => {
+    const { calls } = mockServer({
+      '/api/toi': CHIEF_ACCOUNTANT,
+      '/api/ke-toan/anh-xa': MAPPINGS,
+      '/api/ke-toan/tai-khoan-mac-dinh': ACCOUNTS,
+      'PUT /api/ke-toan/tai-khoan-mac-dinh': () => ({ body: ACCOUNTS }),
+    });
+    render(<AccountingPage tab="anh-xa" />);
+    fireEvent.change(await screen.findByLabelText('Tài khoản nợ — Phiếu chi'), { target: { value: '1111' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu tài khoản' }));
+    await waitFor(() => expect(sent(calls, 'PUT', '/api/ke-toan/tai-khoan-mac-dinh')).toEqual([{ CHI: { no: '1111', co: null, thue: null } }]));
+    expect(await screen.findByText('Đã lưu tài khoản mặc định.')).toBeInTheDocument();
   });
 });
 
