@@ -32,6 +32,12 @@ Mỗi việc con luồng B thêm vào hàng đợi phải đủ nhỏ cho luồn
   5. **Không đạt, sai nhiều hoặc làm lệch đặc tả:** không gộp; thêm vào cột Ghi chú `Grok lần N không đạt: <lý do một câu>`; xóa nhánh trên GitHub để Grok làm lại lần sau (Grok đọc lý do đó).
 - Không bao giờ gộp mã của Grok mà chưa chạy đủ kiểm thử. Phần dính tiền và pháp lý (M4 thanh toán, tạm ứng, M11 thay đổi hợp đồng, bộ quy tắc pháp lý) không gắn `(Làn C)`.
 
+## Làn D — Antigravity CLI (gói Google AI Ultra) trên cùng máy Windows (từ 30/11)
+- Giống hệt làn C, chỉ khác: công cụ là Antigravity CLI (`agy`, đăng nhập tài khoản Google gói Ultra của chủ dự án), chạy mỗi giờ **phút 42** bằng `deploy/windows/agy-lan-d.ps1`, kho riêng `D:\xaylap368-agy`, cơ sở dữ liệu kiểm thử riêng `xaylap368_agy_kt`, nhận việc có chữ **`(Làn D)`**, nhánh **`agy/<mã>`** (làm lại: `agy/<mã>-l<k>`), báo cáo **`AGY-BAO-CAO.md`**, ghi chú không đạt là **`Agy lần N không đạt: …`**, tiêu đề gộp `Việc <mã> (Antigravity làm, Claude kiểm): …`. Máy Windows tự xóa nhánh `agy/*` đã xử lý như làn C.
+- Luồng A không tự làm việc có `(Làn D)`, trừ khi đã ghi "Agy lần 2 không đạt" (khi đó xóa chữ `(Làn D)` và làm như việc thường).
+- **Đầu mỗi lượt luồng A kiểm tối đa 1 nhánh `grok/*` và 1 nhánh `agy/*`** theo đúng 5 bước của làn C (không tính vào số việc của lượt). Nếu đã kiểm 2 nhánh thì lượt đó chỉ nhận thêm tối đa 1 việc của mình.
+- Làn C và làn D nhận hai nhóm việc khác nhau, không gắn cả hai nhãn vào một việc. Phần tiền và pháp lý không gắn `(Làn D)`.
+
 **Khi đẩy lên `main` bị từ chối** (luồng kia vừa đẩy): `git pull --rebase origin main`. Nếu vướng xung đột ở `docs/01` thì lấy bản của `main` rồi áp lại đúng các dòng của mình. Sau đó đẩy lại. Không bao giờ đẩy đè (`--force`) lên `main`.
 
 ## Mỗi lần chạy
