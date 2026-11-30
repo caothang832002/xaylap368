@@ -410,6 +410,15 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ToolIncidentReport.createdById',
   'ToolIncidentReport.confirmedById',
   'ToolIncidentReport.holderUserId',
+  // M29-1 (docs/62 mục 3.1, 3.2; PL-17): người tạo cuộc trò chuyện, thành viên, người gửi và người thu hồi.
+  // Xóa nội dung tin theo yêu cầu là việc M29-11. Hiện đếm là tham chiếu giữ: đã nhắn tin thì không ẩn danh họ tên.
+  'ChatConversation.createdById',
+  'ChatMember.userId',
+  'ChatMessage.senderId',
+  'ChatMessage.recalledById',
+  'ChatDataNoticeAck.userId',
+  'ChatNotificationPref.userId',
+  'ChatPushIntent.userId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

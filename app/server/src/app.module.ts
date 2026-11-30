@@ -18,6 +18,7 @@ import { DebtsController } from './cashflow/debts.controller.js';
 import { InvoicesController } from './cashflow/invoices.controller.js';
 import { JvDistributionController } from './cashflow/jv-distribution.controller.js';
 import { ChangesController } from './changes/changes.controller.js';
+import { ChatController } from './chat/chat.controller.js';
 import { MilestonesController } from './changes/milestones.controller.js';
 import { ScheduleController } from './schedule/schedule.controller.js';
 import { ScheduleBaselinesController } from './schedule/schedule-baselines.controller.js';
@@ -232,6 +233,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ToolCatalogController, // M31-10: công cụ dụng cụ — cấu hình congCu, danh mục loại, nhập đầu kỳ (tay/Excel), đang ở đâu, sổ biến động
     ToolIssuesController, // M31-10: công cụ dụng cụ — phiếu cấp phát và thu hồi (ba cách ký nhận)
     ToolTransfersController, // M31-10: công cụ dụng cụ — phiếu điều chuyển hai bước (gửi – nhận, xử lý thiếu)
+    ChatController, // M29-1: nhắn tin nội bộ — dữ liệu và API
   ],
   providers: [
     InitialAdminBootstrap,

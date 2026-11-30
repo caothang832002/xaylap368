@@ -7210,3 +7210,175 @@ model SalaryAdvance {
   @@index([status])
   @@index([deductedPeriodId])
 }
+
+// ---------------------------------------------------------------------------
+// M29-1 (docs/62 mục 3.1, 3.2, 3.5–3.6): nhắn tin nội bộ.
+// Cuộc trò chuyện KHÔNG đi qua lớp lọc phạm vi dự án (projectId tùy chọn). Đọc tin chỉ theo thành viên
+// (src/chat, SCOPE_EXEMPT_MODELS). Quản trị không đọc trộm cuộc trò chuyện mình không tham gia.
+// ---------------------------------------------------------------------------
+
+enum ChatConversationKind {
+  MOT_MOT
+  NHOM
+  DU_AN
+  DON_VI
+  DOI_TUONG
+}
+
+enum ChatMemberRole {
+  QUAN_TRI_NHOM
+  THANH_VIEN
+}
+
+enum ChatMemberSource {
+  TU_THEM
+  TU_GOM
+}
+
+enum ChatMessageKind {
+  VAN_BAN
+  ANH
+  TEP
+  VI_TRI
+  HE_THONG
+  CUOC_GOI
+}
+
+/// Mức thông báo đẩy của một người (mặc định hoặc theo cuộc trò chuyện). Gửi đẩy thật là việc M29-5.
+enum ChatNotifyLevel {
+  TAT_CA
+  CHI_NHAC_TEN
+  TAT
+}
+
+enum ChatPushReason {
+  TIN
+  NHAC_TEN
+}
+
+/// Cuộc trò chuyện. MOT_MOT có directKey là cặp mã người dùng sắp xếp. Không có API đọc nếu không phải thành viên.
+model ChatConversation {
+  id                 String               @id @default(uuid()) @db.Uuid
+  kind               ChatConversationKind
+  /// Trống với MOT_MOT.
+  name               String?
+  /// Ảnh đại diện (tệp), tùy chọn. Tải tệp là việc M29-3.
+  avatarAttachmentId String?              @db.Uuid
+  /// Bắt buộc với DU_AN; tùy chọn với NHOM, DOI_TUONG. Không dùng để lọc quyền đọc.
+  projectId          String?              @db.Uuid
+  orgUnitId          String?              @db.Uuid
+  /// DOI_TUONG: loại và mã đối tượng (việc M29-2).
+  objectType         String?
+  objectId           String?
+  /// Cho tài khoản ngoài tham gia. Mặc định không. Cờ dùng từ M29-9.
+  allowExternal      Boolean              @default(false)
+  createdById        String?              @db.Uuid
+  archivedAt         DateTime?
+  lastSeq            Int                  @default(0)
+  lastMessageAt      DateTime?
+  /// Khóa duy nhất cặp người của MOT_MOT. Trống với loại khác.
+  directKey          String?              @unique
+  createdAt          DateTime             @default(now())
+
+  members  ChatMember[]
+  messages ChatMessage[]
+
+  @@index([projectId])
+  @@index([orgUnitId])
+  @@index([objectType, objectId])
+  @@index([kind])
+}
+
+/// Thành viên. Rời rồi (leftAt) không đọc tin sau thời điểm rời. lastReadSeq chỉ tăng.
+model ChatMember {
+  id             String           @id @default(uuid()) @db.Uuid
+  conversationId String           @db.Uuid
+  userId         String           @db.Uuid
+  role           ChatMemberRole
+  source         ChatMemberSource
+  joinedAt       DateTime         @default(now())
+  leftAt         DateTime?
+  lastReadSeq    Int              @default(0)
+  mutedUntil     DateTime?
+  pinnedAt       DateTime?
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+/// Tin nhắn. seq do máy chủ cấp trong giao dịch (khóa dòng cuộc trò chuyện). clientMessageId duy nhất theo người gửi.
+/// createdAt là giờ máy chủ — giá trị chứng cứ nội bộ CHUA-DOI-CHIEU (PL-16).
+model ChatMessage {
+  id              String          @id @default(uuid()) @db.Uuid
+  conversationId  String          @db.Uuid
+  seq             Int
+  senderId        String?         @db.Uuid
+  /// UUID do máy khách sinh khi bấm gửi. Trống với tin hệ thống.
+  clientMessageId String?         @db.Uuid
+  kind            ChatMessageKind
+  /// Tối đa 4.000 ký tự. Xóa khi thu hồi.
+  body            String?
+  replyToId       String?         @db.Uuid
+  /// Bản chụp ngắn lúc trả lời. Xóa khi tin gốc bị thu hồi.
+  replySnapshot   String?
+  mentionUserIds  String[]        @default([])
+  mentionAll      Boolean         @default(false)
+  /// Vị trí (việc M29-3 gửi; cột có sẵn để thu hồi xóa được).
+  latitude        Decimal?        @db.Decimal(9, 6)
+  longitude       Decimal?        @db.Decimal(9, 6)
+  accuracyMeters  Int?
+  locationLabel   String?
+  clientCreatedAt DateTime?
+  /// Giờ máy chủ nhận tin.
+  createdAt       DateTime        @default(now())
+  queuedOffline   Boolean         @default(false)
+  recalledAt      DateTime?
+  recalledById    String?         @db.Uuid
+  /// Đã gắn căn cứ thì khóa thu hồi (việc M29-8 đặt cờ này).
+  evidenceLocked  Boolean         @default(false)
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  replyTo      ChatMessage?     @relation("ChatReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      ChatMessage[]    @relation("ChatReply")
+
+  @@unique([conversationId, seq])
+  @@unique([senderId, clientMessageId])
+  @@index([conversationId, createdAt])
+}
+
+/// Đã đọc thông báo xử lý dữ liệu lần đầu mở phân hệ. Nội dung pháp lý CHUA-DOI-CHIEU.
+model ChatDataNoticeAck {
+  userId String   @id @db.Uuid
+  readAt DateTime
+}
+
+/// Cài đặt thông báo của người dùng. scopeKey = MAC_DINH hoặc mã cuộc trò chuyện.
+model ChatNotificationPref {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @db.Uuid
+  scopeKey  String
+  level     ChatNotifyLevel
+  /// Giờ yên lặng HH:MM — tôn trọng khi gửi đẩy thật (M29-5). Nhắc tên không bị giờ này chặn.
+  quietFrom String?
+  quietTo   String?
+  updatedAt DateTime        @updatedAt
+
+  @@unique([userId, scopeKey])
+  @@index([userId])
+}
+
+/// Ý định gửi đẩy, ghi lúc có tin mới. M29-5 gửi thật (ẩn nội dung, gộp, giờ yên lặng, đang mở cuộc trò chuyện).
+model ChatPushIntent {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @db.Uuid
+  conversationId String         @db.Uuid
+  messageId      String         @db.Uuid
+  reason         ChatPushReason
+  createdAt      DateTime       @default(now())
+
+  @@unique([userId, messageId])
+  @@index([userId, createdAt])
+  @@index([conversationId])
+}

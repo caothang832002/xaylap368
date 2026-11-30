@@ -203,6 +203,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
     'Bảng công tháng M19-4 (docs/52 mục 3.4): phạm vi đơn vị (projectId null) hoặc dự án. Lớp lọc chung loại hàng projectId null nên bảng công đơn vị không diễn tả được. Bộ điều khiển src/personnel/attendance.controller.ts kiểm CHAM_CONG_VP_DUYET toàn công ty khi chốt, mở lại; xem cần CHAM_CONG_VP_LAP / CHAM_CONG_VP_DUYET / NHAN_SU_HO_SO_XEM.',
   RecurringTask:
     'Mẫu việc định kỳ M20-2 (docs/53 mục 3.1): projectId tùy chọn. Người giao và người thực hiện phải thấy mẫu kể cả khi không có vai trò ở dự án. Bộ điều khiển src/work/work-recurring.controller.ts tự lọc theo người giao, người thực hiện và quyền VIEC_DINH_KY_SUA.',
+  ChatConversation:
+    'Nhắn tin M29-1 (docs/62 mục 3.1, 4.8): projectId tùy chọn và không phải cửa đọc. Cuộc trò chuyện 1–1 không thuộc dự án; nhóm có thể gắn dự án. Quyền đọc chỉ là thành viên — quản trị, ban giám đốc không đọc trộm cuộc trò chuyện mình không tham gia. Lớp lọc chung loại hàng projectId null và không diễn tả được thành viên ngoài dự án. Bộ điều khiển src/chat/chat.controller.ts tự kiểm thành viên.',
 };
 
 /**
