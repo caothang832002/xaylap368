@@ -1,6 +1,7 @@
 // PL-09, PL-43 (đề xuất), docs/40 mục 3, 4.9 — nhân sự chủ chốt.
 // Phần mềm chỉ đề xuất cảnh báo (lưu kèm mã, phiên bản quy tắc); kết luận DAT/KHONG_DAT do người có trách nhiệm
 // (quyền NHAN_SU_DANH_GIA) ghi, người lập hồ sơ không tự kết luận.
+// M19-3: dòng có employeeId (nối từ điều động nhân viên) đọc dữ liệu từ hồ sơ; dòng chưa nối đọc cột chữ cũ.
 import { Body, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
@@ -12,6 +13,7 @@ import { today } from '../contracts/versioning.js';
 import { CapabilityGrade, Education, KeyRole } from '../generated/prisma/enums.js';
 import { LegalRulesService } from '../legal/legal-rules.service.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { keyPersonnelFacts } from './employee-dispatch.js';
 import { checkKeyPersonnel, PL09_CODE } from './pl09.js';
 
 const zGrade = z.enum(Object.values(CapabilityGrade) as [CapabilityGrade, ...CapabilityGrade[]]);
@@ -125,7 +127,8 @@ export class PersonnelController {
     const project = await scoped.project.findUnique({ where: { id: p.projectId } });
     const now = today();
     const rule = await this.rules.findRule(PL09_CODE, { date: now, fundingSource: project?.fundingSource ?? null, workType: project?.workType ?? null });
-    return checkKeyPersonnel(rule, p, now);
+    // M19-3 (docs/52 mục 4.3): dòng đã nối hồ sơ nhân viên thì PL-09, PL-43 đọc họ tên, trình độ, kinh nghiệm từ hồ sơ.
+    return checkKeyPersonnel(rule, await keyPersonnelFacts(this.prisma, p, now), now);
   }
 
   private async ensureProject(scoped: ScopedPrisma, projectId: string) {

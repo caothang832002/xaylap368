@@ -2,7 +2,7 @@
 // nối tài khoản và công nhân M13, cấu hình `nhanSu`.
 // - Hồ sơ là danh mục toàn công ty (không có projectId): quyền NHAN_SU_* chỉ có tác dụng khi vai trò gán toàn công ty.
 // - Nhân viên luôn xem được hồ sơ của chính mình (qua Employee.userId), không sửa được.
-// - Người chỉ có vai trò theo dự án xem thẻ gọn của người điều động về dự án mình: cần điều động nhân viên (M19-3), chưa làm ở đây.
+// - Người chỉ có vai trò theo dự án xem thẻ gọn của người điều động về dự án mình: điều động nhân viên đã có (M19-3); thẻ gọn chưa làm ở đây.
 // - Dữ liệu riêng tư (PL-17): chỉ ở EmployeePrivate; trả qua `nhan-vien/:id/rieng-tu` (khai báo sensitive-routes.ts nhóm
 //   HO_SO_NHAN_SU nên mỗi lần xem có dòng nhật ký truy cập); sửa ghi nhật ký truy cập riêng; vết sửa chỉ ghi TÊN trường đổi, không ghi giá trị.
 // CHUA-DOI-CHIEU: PL-17 chưa đối chiếu văn bản gốc (docs/10).
@@ -22,6 +22,7 @@ import { today } from '../contracts/versioning.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { Education, EmployeeKind, EmployeeStatus, JobTitleGroup } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { totalExperienceMonths } from './employee-dispatch.js';
 import { NHAN_SU_SETTING_KEY, nhanSuConfig, nhanSuConfigFrom } from './hr-config.js';
 import { PRIVATE_FIELDS, privateAccess, privateView, type PrivateKey } from './hr-privacy.js';
 
@@ -93,6 +94,8 @@ const ConfigInput = z.object({
   baoTruocHetHanNgay: z.number().int().min(0).max(365).optional(),
   baoTruocHetThuViecNgay: z.number().int().min(0).max(365).optional(),
   mauInHopDong: z.string().trim().max(200).nullable().optional(),
+  // M19-3: ánh xạ chức danh → vai trò theo dự án (chỉ để đề xuất).
+  anhXaChucDanhVaiTro: z.array(z.object({ chucDanh: z.string(), vaiTro: z.string() })).max(100).optional(),
 });
 
 interface UploadedBlob {
@@ -491,6 +494,8 @@ export class EmployeesController {
       trinhDo: r.education,
       chuyenNganh: r.major,
       soThangKinhNghiemTruoc: r.priorExperienceMonths,
+      // M19-3 (docs/52 mục 4.3): tổng kinh nghiệm — cách tính của phần mềm, không thay cách xét theo PL-09.
+      tongKinhNghiemThang: totalExperienceMonths(r, today()),
       lyDoNghi: r.leaveReason,
       ghiChu: r.note,
       taiKhoan: r.user ? { id: r.user.id, tenDangNhap: r.user.username, hoatDong: r.user.active } : null,

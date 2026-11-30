@@ -11,15 +11,15 @@ type Db = any;
 export type AssignmentRow = Awaited<ReturnType<PrismaService['resourceAssignment']['findUniqueOrThrow']>>;
 const vnDate = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
 
-export function targetIdOf(a: { kind: ResourceKind; machineId: string | null; crewId: string | null; workerId: string | null }): string {
-  return (a.kind === 'MAY' ? a.machineId : a.kind === 'TO_DOI' ? a.crewId : a.workerId) ?? '';
+export function targetIdOf(a: { kind: ResourceKind; machineId: string | null; crewId: string | null; workerId: string | null; employeeId?: string | null }): string {
+  return (a.kind === 'MAY' ? a.machineId : a.kind === 'TO_DOI' ? a.crewId : a.kind === 'NHAN_VIEN' ? a.employeeId : a.workerId) ?? '';
 }
 
 export function toLike(a: AssignmentRow): AssignmentLike & { row: AssignmentRow } {
-  return { id: a.id, projectId: a.projectId, kind: a.kind, targetId: targetIdOf(a), fromDate: a.fromDate, toDate: a.toDate, status: a.status, row: a };
+  return { id: a.id, projectId: a.projectId, kind: a.kind, targetId: targetIdOf(a), fromDate: a.fromDate, toDate: a.toDate, status: a.status, timeShareBp: a.timeShareBp, row: a };
 }
 
-const columnOf = (kind: ResourceKind) => (kind === 'MAY' ? 'machineId' : kind === 'TO_DOI' ? 'crewId' : 'workerId');
+const columnOf = (kind: ResourceKind) => (kind === 'MAY' ? 'machineId' : kind === 'TO_DOI' ? 'crewId' : kind === 'NHAN_VIEN' ? 'employeeId' : 'workerId');
 
 /** Mọi điều động không HUY của các đối tượng cùng loại (mọi dự án). */
 export async function assignmentsOf(db: Db, kind: ResourceKind, ids: readonly string[]): Promise<(AssignmentLike & { row: AssignmentRow })[]> {

@@ -907,8 +907,11 @@ model KeyPersonnel {
   createdAt          DateTime         @default(now())
   /// M8-3, PL-17: thời điểm xử lý yêu cầu xóa dữ liệu cá nhân của người này (phần không buộc lưu đã xóa, phần còn lại được đánh dấu giữ).
   personalDataErasedAt DateTime?
+  /// M19-3 (docs/52 mục 4.3): dòng đã nối hồ sơ nhân viên — PL-09, PL-43 đọc trình độ, kinh nghiệm từ hồ sơ; cột chữ cũ giữ cho dòng chưa nối.
+  employeeId         String?          @db.Uuid
 
   @@index([projectId])
+  @@index([employeeId])
 }
 
 /// PL-13: quy định được chọn cho hợp đồng (sau khi người có quyền xác nhận).
@@ -4112,6 +4115,8 @@ enum ResourceKind {
   MAY
   TO_DOI
   CONG_NHAN
+  /// M19-3 (docs/52 mục 3.3): điều động nhân viên (văn phòng, ban chỉ huy, kỹ sư) — dùng chung bảng điều động của M13.
+  NHAN_VIEN
 }
 
 enum AssignmentStatus {
@@ -4131,6 +4136,15 @@ model ResourceAssignment {
   machineId     String?          @db.Uuid
   crewId        String?          @db.Uuid
   workerId      String?          @db.Uuid
+  /// M19-3 (docs/52 mục 3.3): nhân viên được điều động (kind = NHAN_VIEN). Như machineId, crewId: cột mã, không khai báo quan hệ.
+  employeeId    String?          @db.Uuid
+  /// M19-3: tỷ lệ thời gian (phần vạn, mặc định 10.000 = toàn thời gian). Kiêm nhiệm: tổng các điều động phủ cùng ngày ≤ 10.000.
+  timeShareBp   Int              @default(10000)
+  /// M19-3: vai trò chủ chốt trên dự án (xác nhận thì tạo/cập nhật KeyPersonnel); hoặc vai trò ghi chữ.
+  keyRole       KeyRole?
+  roleText      String?
+  /// M19-3: số quyết định điều động (tệp quyết định là Attachment entityType ResourceAssignment).
+  decisionNo    String?
   fromDate      DateTime         @db.Date
   /// Đến ngày dự kiến; null = chưa biết (mở).
   toDate        DateTime?        @db.Date
@@ -4146,6 +4160,7 @@ model ResourceAssignment {
   @@index([machineId])
   @@index([crewId])
   @@index([workerId])
+  @@index([employeeId])
 }
 
 // ---------------------------------------------------------------------------
@@ -5538,6 +5553,7 @@ model Employee {
   worker      Worker?
   files       EmployeeFile[]
   laborContracts LaborContract[]
+  projectHistory EmployeeProjectHistory[]
 
   @@index([orgUnitId])
   @@index([managerId])
@@ -6336,4 +6352,41 @@ model LaborContractAmendment {
 
   @@unique([contractId, number])
   @@index([contractId])
+}
+
+// ---------------------------------------------------------------------------
+// M19-3 (docs/52 mục 3.3, 4.3): công trình đã làm của nhân viên. Danh mục toàn công ty (miễn lớp lọc, xem project-scope.ts);
+// projectId chỉ là liên kết tùy chọn tới dự án trong phần mềm. Dòng nguồn DIEU_DONG sinh từ điều động kết thúc, không sửa tay.
+// ---------------------------------------------------------------------------
+
+enum EmployeeHistorySource {
+  DIEU_DONG
+  NHAP_TAY
+}
+
+model EmployeeProjectHistory {
+  id            String                @id @default(uuid()) @db.Uuid
+  employeeId    String                @db.Uuid
+  /// Dự án trong phần mềm (tùy chọn) — không khai báo quan hệ để không mở đường include sang bảng có lọc.
+  projectId     String?               @db.Uuid
+  /// Tên công trình ghi chữ (công trình trước khi có phần mềm hoặc trước khi vào 368).
+  projectName   String?
+  /// Mã loại công trình (cùng danh mục loại công trình của M17).
+  workTypeCode  String?
+  grade         WorkGrade?
+  role          String?
+  fromDate      DateTime              @db.Date
+  toDate        DateTime?             @db.Date
+  investorName  String?
+  source        EmployeeHistorySource
+  confirmedById String?               @db.Uuid
+  confirmedAt   DateTime?
+  createdById   String?               @db.Uuid
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([projectId])
 }

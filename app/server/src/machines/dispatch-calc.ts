@@ -1,7 +1,7 @@
 // M13-8 (docs/49 mục 3.4, 4.10; kiểm thử 11): hàm thuần của điều động — chồng ngày, trùng lịch, nơi đang ở theo ngày, luồng trạng
 // thái, khối "sắp về – sắp đi" của một dự án. Không truy cập cơ sở dữ liệu.
 
-export type ResourceKind = 'MAY' | 'TO_DOI' | 'CONG_NHAN';
+export type ResourceKind = 'MAY' | 'TO_DOI' | 'CONG_NHAN' | 'NHAN_VIEN';
 export type AssignmentStatus = 'KE_HOACH' | 'XAC_NHAN' | 'DANG_O' | 'KET_THUC' | 'HUY';
 
 export const DAY_MS = 86_400_000;
@@ -16,7 +16,13 @@ export interface AssignmentLike {
   fromDate: Date;
   toDate: Date | null;
   status: AssignmentStatus;
+  /** M19-3: tỷ lệ thời gian (phần vạn) — chỉ điều động NHAN_VIEN dùng; thiếu = 10.000. */
+  timeShareBp?: number;
 }
+
+/** M19-3 (docs/52 mục 4.3): toàn thời gian = 10.000 phần vạn. */
+export const FULL_TIME_SHARE_BP = 10_000;
+const shareOf = (a: { timeShareBp?: number }) => a.timeShareBp ?? FULL_TIME_SHARE_BP;
 
 export const ASSIGNMENT_STATUS_LABELS: Record<AssignmentStatus, string> = { KE_HOACH: 'Kế hoạch', XAC_NHAN: 'Đã xác nhận', DANG_O: 'Đang ở', KET_THUC: 'Kết thúc', HUY: 'Đã hủy' };
 /** Điều động "giữ chỗ" của đối tượng: tính vào nơi đang ở. */
@@ -50,8 +56,28 @@ export function rangesOverlap(a: { fromDate: Date; toDate: Date | null }, b: { f
  * Trùng lịch (docs/49 mục 4.10): điều động khác của CÙNG đối tượng (cùng loại, cùng mã), không HUY, không KET_THUC, chồng ngày.
  * Điều động đã kết thúc không còn giữ đối tượng nên không tính. Điều lẻ một công nhân và điều cả tổ của người đó không so với nhau.
  */
-export function conflictsOf<T extends AssignmentLike>(target: Pick<AssignmentLike, 'id' | 'kind' | 'targetId' | 'fromDate' | 'toDate'>, others: readonly T[]): T[] {
-  return others.filter((o) => o.id !== target.id && o.kind === target.kind && o.targetId === target.targetId && o.status !== 'HUY' && o.status !== 'KET_THUC' && rangesOverlap(o, target));
+export function conflictsOf<T extends AssignmentLike>(target: Pick<AssignmentLike, 'id' | 'kind' | 'targetId' | 'fromDate' | 'toDate' | 'timeShareBp'>, others: readonly T[]): T[] {
+  const overlapping = others.filter((o) => o.id !== target.id && o.kind === target.kind && o.targetId === target.targetId && o.status !== 'HUY' && o.status !== 'KET_THUC' && rangesOverlap(o, target));
+  // M19-3 (docs/52 mục 4.3): nhân viên được kiêm nhiệm — chỉ trùng khi tổng tỷ lệ thời gian của các điều động phủ cùng một ngày > 10.000.
+  if (target.kind === 'NHAN_VIEN' && maxShareSum(target, overlapping) <= FULL_TIME_SHARE_BP) return [];
+  return overlapping;
+}
+
+/**
+ * M19-3: tổng tỷ lệ thời gian lớn nhất trong khoảng ngày của `target` (gồm chính nó) khi cộng các điều động chồng ngày `overlapping`.
+ * Tổng chỉ tăng ở ngày bắt đầu của một điều động nên chỉ cần xét các ngày bắt đầu nằm trong khoảng của `target`.
+ */
+export function maxShareSum(target: Pick<AssignmentLike, 'fromDate' | 'toDate' | 'timeShareBp'>, overlapping: readonly Pick<AssignmentLike, 'fromDate' | 'toDate' | 'timeShareBp'>[]): number {
+  const start = dayNo(target.fromDate);
+  const end = target.toDate ? dayNo(target.toDate) : Number.MAX_SAFE_INTEGER;
+  const points = [start, ...overlapping.map((o) => dayNo(o.fromDate))].filter((n) => n >= start && n <= end);
+  let max = 0;
+  for (const n of points) {
+    let sum = shareOf(target);
+    for (const o of overlapping) if (dayNo(o.fromDate) <= n && (o.toDate === null || dayNo(o.toDate) >= n)) sum += shareOf(o);
+    max = Math.max(max, sum);
+  }
+  return max;
 }
 
 /** Nơi đối tượng đang ở tại ngày `at`: dự án của điều động XAC_NHAN/DANG_O phủ ngày đó (nhiều cái thì cái bắt đầu muộn nhất). */
