@@ -550,3 +550,14 @@ Phiên tự động tự quyết:
 6. Khung "đối chiếu năng lực" gọi API của máy chủ; người không có NANG_LUC_XEM thấy lý do, trang vẫn mở. Cảnh báo chỉ hiện, không chặn; sau khi trình hiện lại cảnh báo máy chủ trả.
 7. Khung duyệt quyết định tham gia hiện nút "Duyệt tham gia", "Trả lại" cho mọi người xem khi cơ hội đang chờ; máy chủ (bộ luồng duyệt M14) từ chối người không phải cấp đang chờ. Kèm khung "Luồng duyệt" dùng chung.
 8. Dòng nhắc DAU_THAU: hạn nộp mở đúng cơ hội; hạn làm rõ mở danh sách cơ hội (mã dòng nhắc là mã làm rõ); chứng chỉ doanh nghiệp chưa có trang mở (chờ M17-4c).
+
+### 9.21 Việc M17-4b (30/11/2026) — màn hình giá dự thầu
+Mã: `app/web/src/bidding/estimate-model.ts` (hàm thuần: số thập phân dạng chuỗi, dựng nội dung gửi dòng – phân tích – bảng giá, "dùng số này", nút theo trạng thái, tô chênh), `app/web/src/pages/BidEstimatePage.tsx`; đường dẫn `#/dau-thau/gia-du-thau/<mã>`; khung "Giá dự thầu" ở chi tiết cơ hội có liên kết sang trang và nút "Lập phương án" (trống hoặc chép). Không đổi máy chủ. Kiểm thử `tests/web/bid-estimates.test.tsx`.
+
+Phiên tự động tự quyết:
+1. Một trang cho một phương án – phiên bản; so sánh đặt ngay trên trang đó (bản đang xem là A, chọn B trong các bản khác của cùng cơ hội), chênh = B − A: vàng khi B cao hơn, xanh khi B thấp hơn; nút "Xuất phần chênh" tải Excel của máy chủ.
+2. Ngăn phân tích đơn giá mở khi bấm ô "Phân tích" của dòng; trên máy tính rộng đặt cạnh bảng dòng, màn hình hẹp xếp dưới (lớp `ui-luoi-gia-du-thau`). Lưu phân tích gửi lại toàn bộ dòng (API thay cả danh sách) — các dòng khác giữ nguyên.
+3. Ô "Tham khảo" của từng thành phần gọi API tham khảo: năng suất thực tế hiện thông báo của máy chủ ("chưa có số liệu thực tế" tới khi có M21-6); giá mua gần nhất chỉ khi thành phần là vật liệu đã chọn vật tư trong danh mục. "Dùng số này" điền đơn giá và ghi nguồn, mã nguồn; người lập sửa tay đơn giá sau đó thì nguồn trở về "Nhập tay".
+4. Tỷ lệ nhập theo phần trăm (tối đa 2 chữ số lẻ), gửi phần vạn; không có mặc định. Tắt "tính thuế" thì gửi thuế suất trống.
+5. Nhập BOQ mời thầu luôn đọc thử trước; còn dòng lỗi thì không có nút nhận; nhận sẽ bỏ dòng cũ không có trong tệp thì hỏi xác nhận, nêu mã dòng.
+6. Người không có GIA_DU_THAU_XEM: thấy dòng (mã, nội dung, đơn vị, khối lượng), không có cột giá, phân tích, bảng giá, so sánh, xuất Excel (máy chủ đã trả null).

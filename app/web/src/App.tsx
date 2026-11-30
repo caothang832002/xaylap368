@@ -5,6 +5,7 @@ import { AdminPage } from './pages/AdminPage';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
 import { AccountingPage } from './pages/AccountingPage';
 import { BidDetailPage, BidListPage } from './pages/BidsPage';
+import { BidEstimatePage } from './pages/BidEstimatePage';
 import { AcceptanceDetailPage } from './pages/AcceptanceDetailPage';
 import { AcceptanceCreatePage, AcceptanceEditPage } from './pages/AcceptanceEditPage';
 import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
@@ -234,6 +235,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'ke-toan' && page && <AccountingPage tab={route.tab} />}
       {route.page === 'dau-thau' && page && <BidListPage view={route.view} />}
       {route.page === 'co-hoi-du-thau' && page && <BidDetailPage id={route.id} />}
+      {route.page === 'gia-du-thau' && page && <BidEstimatePage id={route.id} />}
       {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
     </AppShell>

@@ -1,8 +1,8 @@
 // M17-4 (docs/51 mục M17.6; BID-01, BID-03): mục menu "Đấu thầu" — thẻ Cơ hội (ô số, bảng có hạn nộp tô màu, dạng cột theo trạng thái trên
 // máy tính) và trang chi tiết cơ hội (thông tin, yêu cầu năng lực, khung đối chiếu năng lực và cảnh báo, liên danh, bảo lãnh dự thầu, giá
-// dự thầu, làm rõ, hồ sơ nộp, kết quả, nút "Chuyển thành dự án"). Quyền do máy chủ quyết định (DAU_THAU_XEM, DAU_THAU_SUA,
+// dự thầu (bấm sang trang giá dự thầu — M17-4b), làm rõ, hồ sơ nộp, kết quả, nút "Chuyển thành dự án"). Quyền do máy chủ quyết định (DAU_THAU_XEM, DAU_THAU_SUA,
 // DAU_THAU_CHUYEN_DU_AN, NANG_LUC_XEM, BAO_LANH_SUA); giao diện chỉ ẩn bớt nút. Cảnh báo khi trình quyết định tham gia chỉ cảnh báo, không
-// chặn (PL-42, PL-56 đề xuất — CHUA-DOI-CHIEU). Màn hình giá dự thầu chi tiết làm ở M17-4b, Hồ sơ năng lực ở M17-4c. Dùng bộ thành phần chung.
+// chặn (PL-42, PL-56 đề xuất — CHUA-DOI-CHIEU). Hồ sơ năng lực ở M17-4c. Dùng bộ thành phần chung.
 import { AlertTriangle, Building2, Download, FilePlus2, Send, ShieldCheck } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
@@ -392,7 +392,7 @@ export function BidDetailPage({ id, now }: { id: string; now?: Date }) {
               <CapabilityCard id={d.id} version={version} />
               <JvCard detail={d} />
               <GuaranteeCard detail={d} canAdd={acts.baoLanh && (can('DAU_THAU_SUA') || can('BAO_LANH_SUA'))} onAdd={() => setDialog('bao-lanh')} />
-              <EstimatesCard id={d.id} />
+              <EstimatesCard id={d.id} canCreate={can('GIA_DU_THAU_SUA') && ['THEO_DOI', 'CHO_QUYET_DINH', 'THAM_GIA'].includes(d.trangThai)} />
               <ClarificationsCard detail={d} canEdit={acts.lamRo} onAdd={() => setDialog('lam-ro')} onChanged={reload} />
               <SubmissionsCard detail={d} canAdd={acts.nop} onAdd={() => setDialog('nop')} />
               <ResultCard detail={d} canAdd={acts.ketQua} onAdd={() => setDialog('ket-qua')} />
@@ -527,24 +527,44 @@ interface EstimateRow {
   tong: { tongGia: string } | null;
 }
 
-/** Giá dự thầu của cơ hội: danh sách phương án, phiên bản (màn hình nhập giá chi tiết và so sánh làm ở M17-4b). */
-function EstimatesCard({ id }: { id: string }) {
+/**
+ * Giá dự thầu của cơ hội: danh sách phương án, phiên bản (bấm để mở trang giá dự thầu — M17-4b); người có GIA_DU_THAU_SUA lập phương án mới
+ * (trống hoặc chép toàn bộ từ một bản có sẵn — phương án là bản riêng, đổi giá ở bản này không đổi bản kia).
+ */
+function EstimatesCard({ id, canCreate }: { id: string; canCreate: boolean }) {
   const state = useLoad(() => api.get<{ ghiChuCachTinh: string; giaDuThau: EstimateRow[] }>(`/dau-thau/co-hoi/${id}/gia-du-thau`), [id]);
+  const [creating, setCreating] = useState(false);
+  const [from, setFrom] = useState('');
   if (state.error) return null;
+  const rows = Array.isArray(state.data?.giaDuThau) ? state.data!.giaDuThau : [];
   const columns: Column<EstimateRow>[] = [
-    { key: 'pa', header: 'Phương án', render: (e) => `${e.phuongAn} · phiên bản ${e.phienBan}` },
+    { key: 'pa', header: 'Phương án', render: (e) => <a href={href(`dau-thau/gia-du-thau/${e.id}`)}>{`Phương án ${e.phuongAn} · phiên bản ${e.phienBan}`}</a> },
     { key: 'tt', header: 'Trạng thái', render: (e) => <StatusBadge tone={e.trangThai === 'DA_DUYET' ? 'dat' : e.trangThai === 'CHO_DUYET' ? 'cho' : 'nhap'}>{e.trangThai === 'DA_DUYET' ? 'Đã duyệt' : e.trangThai === 'CHO_DUYET' ? 'Chờ duyệt' : 'Nháp'}</StatusBadge> },
     { key: 'sd', header: 'Số dòng', numeric: true, render: (e) => e.soDong },
     { key: 'tg', header: 'Tổng giá (đồng)', numeric: true, render: (e) => (e.tong ? formatMoney(e.tong.tongGia) : <span className="ui-chu-phu">không có quyền xem</span>) },
     { key: 'gc', header: 'Giả định', wide: true, render: (e) => e.ghiChu ?? '—' },
   ];
   return (
-    <Card title="Giá dự thầu">
+    <Card title="Giá dự thầu" actions={canCreate && !creating ? <Button small variant="phu" onClick={() => setCreating(true)}>Lập phương án</Button> : undefined}>
       <Status state={state}>
         {(data) => (
           <>
             <p className="ui-chu-phu">{data.ghiChuCachTinh}</p>
-            <DataTable columns={columns} rows={Array.isArray(data.giaDuThau) ? data.giaDuThau : []} rowKey={(e) => e.id} caption="Phương án giá dự thầu" empty={{ title: 'Chưa lập giá dự thầu.' }} />
+            {creating && (
+              <div className="ui-thanh">
+                <SelectInput label="Lập từ" value={from} onChange={(e) => setFrom(e.target.value)}>
+                  <option value="">Phương án trống</option>
+                  {rows.map((e) => (
+                    <option key={e.id} value={e.id}>Chép phương án {e.phuongAn}, phiên bản {e.phienBan}</option>
+                  ))}
+                </SelectInput>
+                <ActionButton action={() => api.post<{ id: string }>(`/dau-thau/co-hoi/${id}/gia-du-thau`, from ? { tuGiaDuThauId: from } : {})} onDone={(r) => go(`dau-thau/gia-du-thau/${(r as { id: string }).id}`)}>
+                  Tạo phương án
+                </ActionButton>
+                <Button small variant="chu" onClick={() => setCreating(false)}>Thôi</Button>
+              </div>
+            )}
+            <DataTable columns={columns} rows={rows} rowKey={(e) => e.id} caption="Phương án giá dự thầu" empty={{ title: 'Chưa lập giá dự thầu.' }} />
           </>
         )}
       </Status>

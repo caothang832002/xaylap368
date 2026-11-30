@@ -1658,3 +1658,17 @@ span.ui-o-goi-y {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* M17-4b: trang giá dự thầu — bảng dòng và ngăn phân tích đơn giá của dòng chọn đặt cạnh nhau trên máy tính, xếp chồng trên điện thoại. */
+.ui-luoi-gia-du-thau {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--kc-3);
+}
+
+@media (min-width: 1100px) {
+  .ui-luoi-gia-du-thau:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+    align-items: start;
+  }
+}
