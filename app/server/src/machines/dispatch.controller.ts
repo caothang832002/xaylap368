@@ -221,6 +221,7 @@ export class DispatchController {
         },
       });
       await writeAudit(tx, { entityType: 'ResourceAssignment', entityId: id, action: 'SUA', projectId: before.projectId, userId: me.userId, before, after: row });
+      await this.onEmployeeEdited(tx, before, row, me);
       return row;
     });
     return (await this.views(me, [after]))[0];
@@ -326,6 +327,43 @@ export class DispatchController {
         trangThai: m.assignment.status, nhanTrangThai: ASSIGNMENT_STATUS_LABELS[m.assignment.status], duAnDen: m.assignment.projectId === projectId ? null : (projects.get(m.assignment.projectId) ?? { id: null, ma: 'Dự án khác', ten: null }),
         ghiChu: m.assignment.projectId === projectId ? m.assignment.row.note : null,
       })),
+    };
+  }
+
+  /**
+   * M19-3b (docs/52 mục 4.10): thẻ gọn nhân viên cho người có vai trò ở dự án — những người ĐANG hoặc SẮP điều động về dự án (điều động
+   * đã xác nhận hoặc đang ở, chưa qua ngày kết thúc). Chỉ họ tên, mã, chức danh, khoảng ngày, vai trò, tỷ lệ thời gian; không có dữ liệu
+   * riêng tư, lương. Chứng chỉ còn hạn đọc từ hồ sơ chứng chỉ (việc M19-7) — chưa có thì trả null.
+   */
+  @Get('du-an/:id/nhan-vien-the-gon')
+  async employeeCards(@CurrentUser() me: UserContext, @Param('id') projectId: string, @Query('ngay') dayText?: string) {
+    if (me.external || !zUuid.safeParse(projectId).success || !can(me, 'DU_AN_XEM', projectId)) throw new ForbiddenException('Bạn không có quyền xem dự án này.');
+    const at = dayText ? zDate.parse(dayText) : today();
+    const rows = await this.prisma.resourceAssignment.findMany({
+      where: { projectId, kind: 'NHAN_VIEN', employeeId: { not: null }, status: { in: [...HOLDING_STATUSES] }, OR: [{ toDate: null }, { toDate: { gte: at } }] },
+      orderBy: [{ fromDate: 'asc' }],
+      select: { id: true, employeeId: true, fromDate: true, toDate: true, status: true, keyRole: true, roleText: true, timeShareBp: true },
+    });
+    const employeeIds = [...new Set(rows.map((r) => r.employeeId!))];
+    const employees = await this.prisma.employee.findMany({ where: { id: { in: employeeIds } }, select: { id: true, code: true, fullName: true, jobTitle: { select: { name: true } } } });
+    const byId = new Map(employees.map((e) => [e.id, e]));
+    return {
+      ngay: iso(at),
+      nhanVien: employeeIds.flatMap((eid) => {
+        const e = byId.get(eid);
+        if (!e) return [];
+        const mine = rows.filter((r) => r.employeeId === eid);
+        return [{
+          nhanVienId: e.id, ma: e.code, hoTen: e.fullName, chucDanh: e.jobTitle?.name ?? null,
+          dangO: mine.some((r) => r.fromDate <= at),
+          dieuDong: mine.map((r) => ({
+            dieuDongId: r.id, tuNgay: iso(r.fromDate), denNgay: iso(r.toDate), trangThai: r.status, nhanTrangThai: ASSIGNMENT_STATUS_LABELS[r.status],
+            vaiTro: r.keyRole ? (KEY_ROLE_LABELS[r.keyRole] ?? r.keyRole) : r.roleText, tyLeThoiGian: r.timeShareBp,
+          })),
+          chungChiConHan: null,
+        }];
+      }),
+      ghiChu: 'Chứng chỉ còn hạn hiện khi có hồ sơ chứng chỉ nhân viên (việc M19-7).',
     };
   }
 
@@ -445,12 +483,28 @@ export class DispatchController {
   }
 
   /**
+   * M19-3b (docs/52 mục 4.3): sửa điều động NHAN_VIEN đang giữ chỗ (XAC_NHAN, DANG_O).
+   * - Đổi vai trò chủ chốt hoặc số quyết định: đồng bộ lại dòng KeyPersonnel của vai trò mới (điền lại từ hồ sơ, đưa về CHO_DANH_GIA như
+   *   khi xác nhận). Dòng của vai trò cũ GIỮ NGUYÊN (là hồ sơ đánh giá PL-09 đã có); người có NHAN_SU_DANH_GIA xử lý dòng đó — phần mềm không
+   *   tự xóa hay gỡ nối.
+   * - Đổi ngày hoặc vai trò: sinh lại công trình đã làm (dòng nguồn điều động không sửa tay, sửa điều động thì sinh lại).
+   */
+  private async onEmployeeEdited(tx: unknown, before: AssignmentRow, row: AssignmentRow, me: UserContext): Promise<void> {
+    if (row.kind !== 'NHAN_VIEN' || !row.employeeId || !HOLDING_STATUSES.includes(row.status)) return;
+    const keyChanged = before.keyRole !== row.keyRole || before.decisionNo !== row.decisionNo;
+    if (keyChanged && row.keyRole) {
+      await syncKeyPersonnel(tx, { projectId: row.projectId, employeeId: row.employeeId, keyRole: row.keyRole, decisionNo: row.decisionNo, userId: me.userId, at: today() });
+    }
+    await rebuildDispatchHistory(tx, { employeeId: row.employeeId, projectId: row.projectId, userId: me.userId, at: today() });
+  }
+
+  /**
    * Kết thúc điều động NHAN_VIEN: sinh lại công trình đã làm nguồn DIEU_DONG của nhân viên ở dự án (gộp điều động liền nhau cùng vai trò);
    * người có tài khoản còn vai trò ở dự án thì nhắc người quản lý người dùng gỡ (không tự gỡ).
    */
   private async onEmployeeEnded(tx: unknown, row: AssignmentRow, me: UserContext): Promise<void> {
     if (row.kind !== 'NHAN_VIEN' || !row.employeeId) return;
-    await rebuildDispatchHistory(tx, { employeeId: row.employeeId, projectId: row.projectId, userId: me.userId });
+    await rebuildDispatchHistory(tx, { employeeId: row.employeeId, projectId: row.projectId, userId: me.userId, at: today() });
     const hint = await this.roleRemovalHint(row, tx as PrismaService);
     if (!hint) return;
     const db = tx as PrismaService;

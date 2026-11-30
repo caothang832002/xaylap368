@@ -3,7 +3,7 @@
 // Các hàm đọc ghi ở đây dùng PrismaService KHÔNG lọc phạm vi (hồ sơ nhân viên là danh mục toàn công ty); nơi gọi đã kiểm quyền.
 import { writeAudit } from '../common/audit.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { DAY_MS, dayNo } from '../machines/dispatch-calc.js';
+import { DAY_MS, dayNo, HOLDING_STATUSES } from '../machines/dispatch-calc.js';
 import type { TitleRoleMapping } from './hr-config.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -79,17 +79,25 @@ export function suggestedRoles(mapping: readonly TitleRoleMapping[], jobTitleCod
 }
 
 /**
- * Sinh lại các dòng công trình đã làm nguồn DIEU_DONG của nhân viên ở dự án từ các điều động KET_THUC (xóa dòng DIEU_DONG cũ rồi tạo
- * lại — dòng nguồn điều động không sửa tay, sửa điều động thì sinh lại). Trả số dòng.
+ * Sinh lại các dòng công trình đã làm nguồn DIEU_DONG của nhân viên ở dự án (dòng nguồn điều động không sửa tay, sửa điều động thì sinh
+ * lại). Tính từ các điều động KET_THUC và — M19-3b (docs/52 mục 4.3) — các điều động đã xác nhận (XAC_NHAN, DANG_O) mà ĐÃ QUA ngày kết
+ * thúc (đến ngày `at` chưa ai bấm kết thúc). Kết quả gộp giống hệt các dòng đang có thì không ghi lại (giữ xác nhận, không đổi mã dòng).
+ * Trả số dòng.
  */
-export async function rebuildDispatchHistory(db: Db, input: { employeeId: string; projectId: string; userId: string }): Promise<number> {
+export async function rebuildDispatchHistory(db: Db, input: { employeeId: string; projectId: string; userId: string | null; at?: Date }): Promise<number> {
   const p = db as PrismaService;
+  const at = input.at ?? null;
   const rows = await p.resourceAssignment.findMany({
-    where: { kind: 'NHAN_VIEN', employeeId: input.employeeId, projectId: input.projectId, status: 'KET_THUC' },
+    where: {
+      kind: 'NHAN_VIEN', employeeId: input.employeeId, projectId: input.projectId,
+      OR: [{ status: 'KET_THUC' }, ...(at ? [{ status: { in: [...HOLDING_STATUSES] }, toDate: { lt: at } }] : [])],
+    },
     select: { keyRole: true, roleText: true, fromDate: true, toDate: true },
   });
-  const project = await p.project.findUnique({ where: { id: input.projectId }, select: { name: true, workType: true, workGrade: true, investor: { select: { name: true } } } });
   const segments = mergeHistory(rows);
+  const existing = await p.employeeProjectHistory.findMany({ where: { employeeId: input.employeeId, projectId: input.projectId, source: 'DIEU_DONG' }, select: { role: true, fromDate: true, toDate: true } });
+  if (sameSegments(existing, segments)) return segments.length;
+  const project = await p.project.findUnique({ where: { id: input.projectId }, select: { name: true, workType: true, workGrade: true, investor: { select: { name: true } } } });
   await p.employeeProjectHistory.deleteMany({ where: { employeeId: input.employeeId, projectId: input.projectId, source: 'DIEU_DONG' } });
   for (const s of segments) {
     await p.employeeProjectHistory.create({
@@ -100,6 +108,32 @@ export async function rebuildDispatchHistory(db: Db, input: { employeeId: string
     });
   }
   return segments.length;
+}
+
+/** Hai bộ dòng công trình đã làm giống nhau (vai trò, từ – đến), không kể thứ tự. */
+export function sameSegments(a: readonly { role: string | null; fromDate: Date; toDate: Date | null }[], b: readonly HistorySegment[]): boolean {
+  const key = (x: { role: string | null; fromDate: Date; toDate: Date | null }) => `${x.role ?? ''}|${dayNo(x.fromDate)}|${x.toDate ? dayNo(x.toDate) : ''}`;
+  if (a.length !== b.length) return false;
+  const left = a.map(key).sort();
+  const right = b.map(key).sort();
+  return left.every((k, i) => k === right[i]);
+}
+
+/**
+ * M19-3b (docs/52 mục 4.3): chạy hằng ngày cùng lượt gửi nhắc — điều động nhân viên đã xác nhận mà đã qua ngày kết thúc (chưa ai bấm kết
+ * thúc) vẫn sinh công trình đã làm. Không đổi trạng thái điều động (người điều động vẫn bấm kết thúc như M13). Chạy lại không sinh trùng.
+ * Trả số cặp nhân viên × dự án đã xét.
+ */
+export async function syncElapsedDispatchHistory(db: Db, at: Date): Promise<number> {
+  const p = db as PrismaService;
+  const due = await p.resourceAssignment.findMany({
+    where: { kind: 'NHAN_VIEN', employeeId: { not: null }, status: { in: [...HOLDING_STATUSES] }, toDate: { lt: at } },
+    select: { employeeId: true, projectId: true },
+  });
+  const pairs = new Map<string, { employeeId: string; projectId: string }>();
+  for (const d of due) if (d.employeeId) pairs.set(`${d.employeeId}|${d.projectId}`, { employeeId: d.employeeId, projectId: d.projectId });
+  for (const pair of pairs.values()) await rebuildDispatchHistory(p, { ...pair, userId: null, at });
+  return pairs.size;
 }
 
 /** Công trình đã làm dạng cột `pastProjects` của KeyPersonnel ([{ ten, loai, cap, vaiTro }]). */
