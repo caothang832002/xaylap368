@@ -22,6 +22,7 @@ export const DOC_TYPES = [
   'GIA_DU_THAU',
   'QUYET_DINH_DU_THAU',
   'DE_NGHI_CHI',
+  'KPI',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -100,6 +101,8 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   // M17-2 (docs/51 mục M17.5): quyết định tham gia dự thầu — mặc định ban giám đốc (toàn công ty); cơ hội chưa thuộc dự án.
   QUYET_DINH_DU_THAU: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   DE_NGHI_CHI: oneLevel(['GIAM_DOC_DU_AN']),
+  // M18-1 (docs/51 mục M18.4): duyệt kết quả bộ chỉ tiêu — mặc định ban giám đốc (toàn công ty). Người thuộc đối tượng được đánh giá bị loại.
+  KPI: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -235,6 +238,17 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     },
   },
   DE_NGHI_CHI: { ten: 'Đề nghị chi', soTien: 'SAU_THUE', quyenXemTien: 'DONG_TIEN_XEM', docInfo: null },
+  // M18-1: chứng từ là bộ chỉ tiêu đã chốt kỳ (không có số tiền). Trình, duyệt ở trang bộ chỉ tiêu (src/kpi). Người loại khỏi duyệt do trang
+  // bộ chỉ tiêu đưa khi trình (chỉ huy trưởng, giám đốc dự án của dự án; người thuộc đơn vị).
+  KPI: {
+    ten: 'Kết quả bộ chỉ tiêu',
+    soTien: 'KHONG',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.kpiScorecard.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.closedById ?? r.createdById, title: `Bộ chỉ tiêu ${r.fromDate.toISOString().slice(0, 10)} – ${r.toDate.toISOString().slice(0, 10)}` };
+    },
+  },
   // Tờ trình khác: không có bảng chứng từ riêng; số tiền, dự án, hợp đồng, số ngày do người trình nhập. Trình, duyệt qua API chung.
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },
 };

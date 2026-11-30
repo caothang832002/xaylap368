@@ -175,6 +175,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
     'Chuyến xe (M16-3): ghi theo xe — trưởng trạm, phòng thiết bị không có DU_AN_XEM mà vẫn ghi, xác nhận chuyến tới mọi dự án; chuyến có thể không thuộc dự án (đổ ở bãi thải). Bộ điều khiển src/mixing/haul-trips.controller.ts tự lọc theo dự án người xem có CHUYEN_XE_GHI / CHUYEN_XE_XAC_NHAN; không có số tiền trên chuyến.',
   WorkTask:
     'Việc M20 (docs/53 mục 4.8): projectId tùy chọn. Người được giao, người liên quan và chuỗi quản lý phải thấy việc kể cả khi không có vai trò ở dự án; việc không gắn dự án có projectId null. Lớp lọc chung loại hàng projectId null và không diễn tả được người liên quan ngoài dự án. Bộ điều khiển src/work/work.controller.ts tự lọc: việc gắn dự án không riêng tư còn hiện với người có DU_AN_XEM (visibleProjects — cùng tập dự án với lớp lọc); việc không gắn dự án lọc theo người liên quan, chuỗi quản lý và đơn vị.',
+  KpiScorecard:
+    'Bộ chỉ tiêu M18-1 (docs/51 mục M18.4): đối tượng là dự án (projectId) hoặc đơn vị (orgUnitId, projectId null). Lớp lọc chung loại hàng projectId null nên bộ của đơn vị không diễn tả được. Bộ điều khiển src/kpi/kpi.controller.ts tự lọc: bộ dự án chỉ trong visibleProjects của người xem (cùng tập với lớp lọc) và cần KPI_XEM ở dự án; bộ đơn vị chỉ người thuộc đơn vị đó (Employee.orgUnitId, trưởng đơn vị) hoặc có KPI_XEM toàn công ty.',
 };
 
 /**
@@ -195,6 +197,8 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   User: ['followedProjects', 'setupWaivers'],
   // M21-1: loại công việc là danh mục toàn công ty; gắn dòng BOQ và định mức hao phí thuộc dự án (hoặc toàn công ty).
   WorkType: ['boqLinks', 'productivityNorms'],
+  // M18-1: bộ chỉ tiêu miễn lớp lọc (bộ đơn vị không có dự án); không include dự án qua bộ chỉ tiêu.
+  KpiScorecard: ['project'],
 };
 
 const WHERE_OPERATIONS = new Set([
