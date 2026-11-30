@@ -14,7 +14,7 @@ import { roundMoney } from '../money/money.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { diaryConfirmDays } from '../reminders/reminder-center.service.js';
-import { canSeeStockPrice, scaled } from '../stock/stock-queries.js';
+import { scaled } from '../stock/stock-queries.js';
 import { linkPath } from '../work/work-links.js';
 import { ratioBp, type KpiDirection, type KpiUnit } from './kpi-calc.js';
 
@@ -59,6 +59,13 @@ export interface AutoKpi {
   moneyPermission: 'DONG_TIEN_XEM' | 'CHI_PHI_XEM' | null;
   coHam: boolean;
   compute?: (ctx: KpiContext) => Promise<KpiResult>;
+  /**
+   * M18-1b: quyền cần để xem số tiền của TỪNG BẢN GHI và ghi chú (giá trị chỉ tiêu vẫn hiện). Bộ điều khiển che theo người xem, vì hàm
+   * tính chạy bằng quyền đọc đầy đủ khi chốt kỳ và khi chấm điểm.
+   */
+  recordValuePermission?: 'KHO_XEM_GIA';
+  /** Ghi chú thay thế khi người xem không có recordValuePermission. */
+  maskedNote?: string;
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -181,7 +188,7 @@ const formatDong = (v: bigint) => v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, 
 
 /**
  * VUOT_DINH_MUC: số phiếu xuất của kho dự án đã ghi sổ, có ngày chứng từ trong kỳ, có ít nhất một dòng vượt định mức mức 2 (đã được duyệt
- * mới ghi sổ được — M9-2). Giá trị vượt của phiếu = cộng giá trị vượt các dòng mức 2 (hàm excessOfLine); che với người không có KHO_XEM_GIA.
+ * mới ghi sổ được — M9-2). Giá trị vượt của phiếu = cộng giá trị vượt các dòng mức 2 (hàm excessOfLine). Giá trị vượt che với người không có KHO_XEM_GIA ở bộ điều khiển (recordValuePermission).
  */
 async function vuotDinhMuc(ctx: KpiContext): Promise<KpiResult> {
   const vouchers = await ctx.scoped.stockVoucher.findMany({
@@ -189,7 +196,6 @@ async function vuotDinhMuc(ctx: KpiContext): Promise<KpiResult> {
     include: { lines: { where: { normLevel: 2 } } },
     orderBy: [{ date: 'asc' }, { seq: 'asc' }],
   });
-  const seePrice = canSeeStockPrice(ctx.me, ctx.projectId);
   let totalValue = 0n;
   let unknown = false;
   const records: KpiRecord[] = vouchers.map((v) => {
@@ -200,9 +206,9 @@ async function vuotDinhMuc(ctx: KpiContext): Promise<KpiResult> {
     }
     if (value === null) unknown = true;
     else totalValue += value;
-    return { loai: 'PHIEU_XUAT', id: v.id, nhan: `Phiếu xuất ${v.number} — ${v.lines.length} dòng vượt định mức mức 2`, ngay: iso(v.date), giaTri: seePrice && value !== null ? value.toString() : null, duongDan: `phieu-kho/${v.id}` };
+    return { loai: 'PHIEU_XUAT', id: v.id, nhan: `Phiếu xuất ${v.number} — ${v.lines.length} dòng vượt định mức mức 2`, ngay: iso(v.date), giaTri: value === null ? null : value.toString(), duongDan: `phieu-kho/${v.id}` };
   });
-  const note = !seePrice ? 'Giá trị vượt bị che (cần quyền xem giá kho).' : `Giá trị vượt: ${formatDong(totalValue)} đồng${unknown ? ' (có dòng chưa có giá trị ghi sổ, không cộng)' : ''}.`;
+  const note = `Giá trị vượt: ${formatDong(totalValue)} đồng${unknown ? ' (có dòng chưa có giá trị ghi sổ, không cộng)' : ''}.`;
   return { value: BigInt(vouchers.length), records, masked: false, note };
 }
 
@@ -302,7 +308,7 @@ export const AUTO_KPIS: readonly AutoKpi[] = [
   { code: 'GIA_TRI_THANH_TOAN_CHOT_KY', name: 'Giá trị thanh toán chốt trong kỳ', unit: 'DONG', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'DONG_TIEN_XEM', coHam: true, compute: giaTriThanhToanChotKy, description: 'Cộng giá trị các kỳ thanh toán của hợp đồng nhận thầu được chốt trong kỳ (giá trị được chấp nhận, chưa ghi thì giá trị đề nghị), phần 368.' },
   { code: 'TIEN_DO_CHENH', name: 'Chênh lệch tiến độ', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: tienDoChenh, description: 'Phần trăm thực tế trừ phần trăm kế hoạch của bản tiến độ đang dùng tại ngày cuối kỳ (âm là chậm).' },
   { code: 'CHI_PHI_THUC_HIEN', name: 'Thực hiện chi phí so dự toán', unit: 'PHAN_VAN', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: 'CHI_PHI_XEM', coHam: true, compute: chiPhiThucHien, description: 'Chi phí thực tế chia dự toán nội bộ đã duyệt tại ngày cuối kỳ, theo báo cáo chi phí.' },
-  { code: 'VUOT_DINH_MUC', name: 'Xuất vượt định mức mức 2', unit: 'SO_LUONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: vuotDinhMuc, description: 'Đếm phiếu xuất đã ghi sổ trong kỳ có dòng vượt định mức mức 2. Giá trị vượt mỗi dòng = giá trị ghi sổ × (lũy kế xuất − lượng được phép, không quá số xuất của dòng) ÷ số xuất, làm tròn xuống.' },
+  { code: 'VUOT_DINH_MUC', name: 'Xuất vượt định mức mức 2', unit: 'SO_LUONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: vuotDinhMuc, description: 'Đếm phiếu xuất đã ghi sổ trong kỳ có dòng vượt định mức mức 2. Giá trị vượt mỗi dòng = giá trị ghi sổ × (lũy kế xuất − lượng được phép, không quá số xuất của dòng) ÷ số xuất, làm tròn xuống.', recordValuePermission: 'KHO_XEM_GIA', maskedNote: 'Giá trị vượt bị che (cần quyền xem giá kho).' },
   { code: 'NHAT_KY_DUNG_HAN', name: 'Nhật ký xác nhận đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: nhatKyDungHan, description: 'Số nhật ký (ngày trong kỳ, đã gửi) được xác nhận trong số ngày quy định kể từ ngày gửi, chia tổng số nhật ký đã gửi.' },
   { code: 'TON_TAI_DONG_DUNG_HAN', name: 'Tồn tại đóng đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: tonTaiDongDungHan, description: 'Số tồn tại hiện trường có hạn trong kỳ được đóng đến hết ngày hạn, chia tổng số tồn tại có hạn trong kỳ (không tính đã hủy).' },
   { code: 'DE_TRINH_DUNG_HAN', name: 'Đề trình, hỏi đáp trả lời đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: deTrinhDungHan, description: 'Số lượt đề trình và phiếu hỏi đáp có hạn trong kỳ được trả lời đến hết ngày hạn, chia tổng số (không tính đã hủy).' },

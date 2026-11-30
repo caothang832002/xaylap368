@@ -43,7 +43,7 @@ describe.skipIf(!hasDatabase)('M18-1b: chỉ tiêu có dữ liệu (PostgreSQL)'
   const get = (user: TestUser, url: string, status = 200) => call('get', user, url, undefined, status);
   const post = (user: TestUser, url: string, body?: object, status = 201) => call('post', user, url, body, status);
   const put = (user: TestUser, url: string, body: object, status = 200) => call('put', user, url, body, status);
-  type LineView = { id: string; maChiTieu: string; giaTri: string | null; biChe: boolean };
+  type LineView = { id: string; maChiTieu: string; giaTri: string | null; biChe: boolean; ghiChu: string | null };
   type RecordView = { loai: string; id: string; giaTri: string | null; ngay: string | null; duongDan: string | null };
   const lineOf = (card: { dong: LineView[] }, code: string) => card.dong.find((l) => l.maChiTieu === code)!;
   const band = (nguong: number | string, diem: string) => ({ nguong: String(nguong), diem });
@@ -147,7 +147,8 @@ describe.skipIf(!hasDatabase)('M18-1b: chỉ tiêu có dữ liệu (PostgreSQL)'
       ['PHIEU_XUAT', ids.px1, '700000', `phieu-kho/${ids.px1}`],
       ['PHIEU_XUAT', ids.px2, '600000', `phieu-kho/${ids.px2}`],
     ]);
-    expect(over.ghiChu).toContain('1.300.000');
+    expect(over.ghiChu).toBe('Giá trị vượt: 1.300.000 đồng.');
+    expect(lineOf(card, 'VUOT_DINH_MUC').ghiChu).toBe('Giá trị vượt: 1.300.000 đồng.');
     expect((await recs(board, 'NO_QUA_HAN')).banGhi.map((r) => r.giaTri)).toEqual(['30000000']);
     expect((await recs(board, 'TIEN_DO_CHENH')).banGhi).toHaveLength(1);
     expect((await recs(board, 'CHI_PHI_THUC_HIEN')).banGhi[0].giaTri).toBe('4000');
@@ -159,7 +160,8 @@ describe.skipIf(!hasDatabase)('M18-1b: chỉ tiêu có dữ liệu (PostgreSQL)'
     expect(lineOf(card, 'VUOT_DINH_MUC')).toMatchObject({ giaTri: '2', biChe: false });
     const over = await get(chief, `/chi-tieu/bo/${ids.card}/dong/${lineOf(card, 'VUOT_DINH_MUC').id}/ban-ghi`);
     expect(over.banGhi.map((r: RecordView) => r.giaTri)).toEqual([null, null]);
-    expect(over.ghiChu).not.toContain('1.300.000');
+    expect(over.ghiChu).toBe('Giá trị vượt bị che (cần quyền xem giá kho).');
+    expect(lineOf(card, 'VUOT_DINH_MUC').ghiChu).toBe('Giá trị vượt bị che (cần quyền xem giá kho).'); // điểm chấm bằng quyền đầy đủ nhưng ghi chú che theo người xem
     const closed = await get(chief, `/chi-tieu/bo/${ids.card}/dong/${lineOf(card, 'GIA_TRI_THANH_TOAN_CHOT_KY').id}/ban-ghi`);
     expect(closed.banGhi.every((r: RecordView) => r.giaTri === null)).toBe(true);
   });

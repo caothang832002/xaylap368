@@ -6,7 +6,7 @@
 //   không duyệt. Điều chỉnh bắt buộc lý do, giữ nguyên số máy tính bên cạnh. Chỉ tiêu nhập tay: người nhập khác người duyệt, bắt buộc minh chứng.
 // - Phạm vi: bộ dự án — dự án người xem thấy (cùng tập với lớp lọc) và có KPI_XEM / KPI_LAP ở dự án; bộ đơn vị — người thuộc đơn vị đó
 //   (Employee.orgUnitId), trưởng đơn vị, hoặc vai trò toàn công ty có KPI_XEM / KPI_LAP. KpiScorecard miễn lớp lọc (project-scope.ts).
-// - Che: chỉ tiêu tiền (THU_TIEN_KY, NO_QUA_HAN, GIA_TRI_NGHIEM_THU_KY, CHI_PHI_THUC_HIEN) — người không có quyền xem tiền của phân hệ gốc thấy
+// - Che: chỉ tiêu tiền (THU_TIEN_KY, NO_QUA_HAN, GIA_TRI_NGHIEM_THU_KY, GIA_TRI_THANH_TOAN_CHOT_KY, CHI_PHI_THUC_HIEN; giá trị vượt của VUOT_DINH_MUC theo KHO_XEM_GIA) — người không có quyền xem tiền của phân hệ gốc thấy
 //   điểm nhưng giá trị là null.
 // - Không có quy tắc pháp lý nào ở đây (docs/51 mục M18.4). KPI cá nhân là M20-6.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
@@ -69,6 +69,9 @@ interface KpiMeta {
   moneyPermission: 'DONG_TIEN_XEM' | 'CHI_PHI_XEM' | null;
   coHam: boolean;
   description: string | null;
+  /** M18-1b: quyền xem số tiền từng bản ghi và ghi chú (giá trị chỉ tiêu vẫn hiện), ví dụ giá trị vượt định mức cần KHO_XEM_GIA. */
+  recordValuePermission?: 'KHO_XEM_GIA';
+  maskedNote?: string;
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -376,13 +379,13 @@ export class KpiController {
     const line = this.lineOr404(card, lineId);
     const meta = await this.meta(line.kpiCode);
     if (!meta || meta.manual) return { maChiTieu: line.kpiCode, banGhi: [], ghiChu: meta?.manual ? 'Chỉ tiêu nhập tay: xem minh chứng ở dòng.' : null };
-    const sees = this.seesMoney(me, card, meta);
+    const sees = this.seesRecordValues(me, card, meta);
     if (line.computedAt) {
       const detail = (line.computedDetail ?? {}) as { banGhi?: KpiRecord[]; ghiChu?: string | null };
-      return { maChiTieu: line.kpiCode, tinhLuc: line.computedAt, banChup: true, banGhi: (detail.banGhi ?? []).map((r) => (sees ? r : { ...r, giaTri: null })), ghiChu: detail.ghiChu ?? null };
+      return { maChiTieu: line.kpiCode, tinhLuc: line.computedAt, banChup: true, banGhi: (detail.banGhi ?? []).map((r) => (sees ? r : { ...r, giaTri: null })), ghiChu: this.shownNote(me, card, meta, detail.ghiChu ?? null) };
     }
     const result = await this.compute(me, card, line.kpiCode);
-    return { maChiTieu: line.kpiCode, tinhLuc: new Date(), banChup: false, banGhi: result?.records ?? [], ghiChu: result?.note ?? null };
+    return { maChiTieu: line.kpiCode, tinhLuc: new Date(), banChup: false, banGhi: (result?.records ?? []).map((r) => (sees ? r : { ...r, giaTri: null })), ghiChu: this.shownNote(me, card, meta, result?.note ?? null) };
   }
 
   // ---------------------------------------------------------------- Hàm dùng chung
@@ -428,13 +431,23 @@ export class KpiController {
 
   private async meta(code: string): Promise<KpiMeta | null> {
     const auto = AUTO_KPI_BY_CODE.get(code);
-    if (auto) return { code, name: auto.name, unit: auto.unit, direction: auto.direction, appliesTo: auto.appliesTo, manual: false, moneyPermission: auto.moneyPermission, coHam: auto.coHam, description: auto.description };
+    if (auto) return { code, name: auto.name, unit: auto.unit, direction: auto.direction, appliesTo: auto.appliesTo, manual: false, moneyPermission: auto.moneyPermission, coHam: auto.coHam, description: auto.description, recordValuePermission: auto.recordValuePermission, maskedNote: auto.maskedNote };
     const d = await this.prisma.kpiDefinition.findUnique({ where: { code } });
     return d ? { code, name: d.name, unit: d.unit, direction: d.direction as KpiDirection, appliesTo: d.appliesTo, manual: true, moneyPermission: null, coHam: false, description: d.description } : null;
   }
 
   private seesMoney(me: UserContext, card: { projectId: string | null }, meta: KpiMeta): boolean {
     return meta.moneyPermission === null || can(me, meta.moneyPermission, card.projectId);
+  }
+
+  /** Thấy số tiền từng bản ghi và ghi chú: quyền xem tiền của chỉ tiêu và (nếu khai) quyền riêng của bản ghi (M18-1b). */
+  private seesRecordValues(me: UserContext, card: { projectId: string | null }, meta: KpiMeta): boolean {
+    return this.seesMoney(me, card, meta) && (!meta.recordValuePermission || can(me, meta.recordValuePermission, card.projectId));
+  }
+
+  private shownNote(me: UserContext, card: { projectId: string | null }, meta: KpiMeta, note: string | null): string | null {
+    if (note === null || this.seesRecordValues(me, card, meta) || !meta.recordValuePermission) return note;
+    return meta.maskedNote ?? null;
   }
 
   private async compute(me: UserContext, card: { projectId: string | null; fromDate: Date; toDate: Date }, code: string): Promise<KpiResult | null> {
@@ -562,7 +575,7 @@ export class KpiController {
         giaTri: show(value), giaTriMayTinh: show(computedValue), giaTriNhapTay: show(l.manualValue), minhChung: l.evidenceNote, tepMinhChungId: l.evidenceAttachmentId,
         nguoiNhapTay: l.manualEnteredById ? (people.get(l.manualEnteredById) ?? null) : null,
         giaTriDieuChinh: show(l.adjustedValue), lyDoDieuChinh: l.adjustReason, nguoiDieuChinh: l.adjustedById ? (people.get(l.adjustedById) ?? null) : null, dieuChinhLuc: l.adjustedAt,
-        biChe: !sees, diem: point === null ? null : formatPoint(point), tinhLuc: live ? now : l.computedAt, ghiChu: note, chuThichSauChot: changedAfterClose,
+        biChe: !sees, diem: point === null ? null : formatPoint(point), tinhLuc: live ? now : l.computedAt, ghiChu: meta ? this.shownNote(me, card, meta, note) : note, chuThichSauChot: changedAfterClose,
       });
     }
     const total = live ? totalPoint(scored) : card.totalScore === null ? null : BigInt(card.totalScore.mul(10_000).toFixed(0));
