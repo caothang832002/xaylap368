@@ -180,6 +180,8 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
     case 'ContractChangePriceLine':
     case 'PaymentPeriodChange':
     case 'ContractMilestone':
+    // M25-1 (docs/58 mục B.9 số 7): báo cáo dựng sẵn chỉ dành cho nội bộ.
+    case 'SavedReportRun':
       return { id: KHONG_KHOP };
     default:
       return null;

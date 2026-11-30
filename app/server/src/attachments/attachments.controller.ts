@@ -25,6 +25,8 @@ import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { documentFileVisible } from '../dossiers/visibility.js';
 import { cameraPhotoClass, canReadFieldPhoto, lookupCameraKinds } from '../overview/field-photos.js';
+import { REPORT_SETTING_KEY, reportConfigOf } from '../reports/report-config.js';
+import { canAccessSavedReportRun } from '../reports/reports.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -308,6 +310,14 @@ export class AttachmentsController {
     if (!attachment) throw new NotFoundException('Không tìm thấy tệp.');
     await this.assertExternalMay(me, this.prisma.forUser(me), attachment.entityType, attachment.entityId, 'read');
     await this.hideRestricted(me, attachment.entityType, attachment.entityId, attachment.projectId);
+    // M25-1: tệp Excel của bản báo cáo đã lưu kiểm đúng quyền cột nhạy cảm để người bị che giá không tải qua /tep/:id.
+    if (attachment.entityType === 'SavedReportRun') {
+      const run = await this.prisma.forUser(me).savedReportRun.findUnique({ where: { id: attachment.entityId } });
+      const setting = await this.prisma.appSetting.findUnique({ where: { key: REPORT_SETTING_KEY } });
+      if (!run || !canAccessSavedReportRun(me, run, reportConfigOf(setting?.value))) {
+        throw new ForbiddenException('Bạn không có đủ quyền để tải tệp báo cáo đã lưu này.');
+      }
+    }
     const cameraClass = await this.classify(attachment);
     // Ảnh camera người không đủ quyền: 404 như không có tệp. Tài khoản ngoài đã bị chặn ở assertExternalMay (403).
     if (!canReadFieldPhoto(me, attachment, cameraClass)) throw new NotFoundException('Không tìm thấy tệp.');

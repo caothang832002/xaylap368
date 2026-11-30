@@ -6209,3 +6209,36 @@ model RecurringTaskSkip {
   @@index([recurringTaskId])
 }
 
+// ---------------------------------------------------------------------------
+// M25-1 (docs/58 mục B.3): báo cáo dựng sẵn đã lưu (tùy chọn, chỉ lưu khi người dùng bấm "Lưu bản này").
+// ---------------------------------------------------------------------------
+
+model SavedReportRun {
+  id                String   @id @default(uuid()) @db.Uuid
+  reportCode        String
+  reportName        String
+  /// Dự án của lần chạy (null = báo cáo toàn công ty hoặc kho công ty).
+  projectId         String?  @db.Uuid
+  params            Json
+  rowCount          Int
+  /// Bản lưu đã che cột nhạy cảm theo quyền của người lưu hay chưa.
+  redacted          Boolean  @default(false)
+  /// Danh sách quyền cột nhạy cảm đã mở trong tệp Excel lưu (ví dụ ["KHO_XEM_GIA"]).
+  openedPermissions Json     @default("[]")
+  /// Bản ghi Attachment tương ứng khi có projectId.
+  attachmentId      String?  @db.Uuid
+  fileName          String
+  mimeType          String
+  size              Int
+  sha256            String
+  storageKey        String
+  note              String?
+  createdById       String   @db.Uuid
+  createdAt         DateTime @default(now())
+
+  @@index([reportCode, createdAt])
+  @@index([projectId, createdAt])
+  @@index([createdById, createdAt])
+}
+
+

@@ -7,6 +7,7 @@ import { toAuditJson } from '../common/audit.js';
 import { zUuid } from '../common/validation.js';
 import type { AccessLogKind } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { findReport } from '../reports/catalog/index.js';
 import { externalFeatureOn } from './external-access.js';
 import { findSensitiveRoute, type ProjectSource, type SensitiveCategory } from './sensitive-routes.js';
 import { can, type UserContext } from './user-context.js';
@@ -47,8 +48,15 @@ export class AccessLogService {
   }
 
   /** Mã dự án của bản ghi mà đường dẫn nhạy cảm trỏ tới (tra không qua lớp lọc: chỉ lấy mã dự án để ghi nhật ký). */
-  async projectOf(source: ProjectSource, params: Record<string, string | undefined>): Promise<string | null> {
+  async projectOf(source: ProjectSource, params: Record<string, string | undefined>, query: Record<string, unknown> = {}): Promise<string | null> {
     if (source === 'none') return null;
+    if (source === 'reportQuery') {
+      const qProject = typeof query.projectId === 'string' && zUuid.safeParse(query.projectId).success ? query.projectId : null;
+      if (qProject) return qProject;
+      const qKho = typeof query.khoId === 'string' && zUuid.safeParse(query.khoId).success ? query.khoId : null;
+      if (qKho) return (await this.prisma.warehouse.findUnique({ where: { id: qKho }, select: { projectId: true } }))?.projectId ?? null;
+      return null;
+    }
     const id = source === 'projectId' ? params.projectId : params.id;
     if (!id || !zUuid.safeParse(id).success) return null;
     switch (source) {
@@ -64,6 +72,8 @@ export class AccessLogService {
         return (await this.prisma.purchaseOrder.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
       case 'periodPlan':
         return (await this.prisma.periodPlan.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
+      case 'savedReportRun':
+        return (await this.prisma.savedReportRun.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
     }
   }
 }
@@ -74,6 +84,7 @@ interface RoutedRequest extends AuthedRequest {
   url?: string;
   route?: { path?: string };
   params?: Record<string, string | undefined>;
+  query?: Record<string, unknown>;
 }
 
 /**
@@ -92,23 +103,37 @@ export class AccessLogInterceptor implements NestInterceptor {
     return next.handle().pipe(
       mergeMap(async (body: unknown) => {
         const params = request.params ?? {};
-        const projectId = await this.log.projectOf(rule.project, params);
+        const query = request.query ?? {};
+        // M25-1: báo cáo dựng sẵn khai nhóm nhạy cảm riêng trên từng định nghĩa báo cáo (báo cáo không có dữ liệu nhạy cảm thì không ghi).
+        let category: SensitiveCategory | null = rule.category;
+        let reportCode: string | null = null;
+        if (rule.project === 'reportQuery' && params.ma) {
+          const report = findReport(params.ma);
+          if (report) {
+            reportCode = report.ma;
+            category = report.nhomNhayCam;
+            if (!category) return body;
+          }
+        }
+        const projectId = await this.log.projectOf(rule.project, params, query);
         await this.log.record({
           kind: rule.kind,
           userId: user.userId,
           username: user.username,
-          category: rule.category,
+          category,
           projectId,
           method: request.method,
           path: (request.originalUrl ?? request.url ?? '').split('?')[0],
           detail: {
             duongDan: rule.path,
             thamSo: params,
+            ...(reportCode ? { maBaoCao: reportCode } : {}),
             // Đơn giá giao thầu bị che với người không có quyền (src/access/redaction.ts): ghi rõ lần này có thấy hay không.
-            ...(rule.category === 'DON_GIA' && projectId ? { duocXemDonGiaGiaoThau: can(user, 'XEM_DON_GIA_GIAO_THAU', projectId) } : {}),
+            ...(category === 'DON_GIA' && projectId ? { duocXemDonGiaGiaoThau: can(user, 'XEM_DON_GIA_GIAO_THAU', projectId) } : {}),
+            ...(reportCode === 'TON_KHO_KY' ? { duocXemGiaKho: can(user, 'KHO_XEM_GIA', projectId) } : {}),
             ...(user.external ? { taiKhoanNgoai: true } : {}),
             // M8-6: thầu phụ ở dự án đã bật cờ thì thấy đơn giá của chính hợp đồng mình — ghi rõ để tra được.
-            ...(rule.category === 'DON_GIA' && externalFeatureOn(user, projectId, 'thauPhuXemDonGia') ? { thauPhuXemDonGiaHopDongMinh: true } : {}),
+            ...(category === 'DON_GIA' && externalFeatureOn(user, projectId, 'thauPhuXemDonGia') ? { thauPhuXemDonGiaHopDongMinh: true } : {}),
           },
         });
         return body;

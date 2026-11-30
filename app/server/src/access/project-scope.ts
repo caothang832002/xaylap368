@@ -164,6 +164,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M12-13 (docs/58 mục A.3): kế hoạch kỳ (tháng, tuần) và dòng thuộc dự án.
   PeriodPlan: 'projectId',
   PeriodPlanLine: 'projectId',
+  // M25-1 (docs/58 mục B.3): bản lưu báo cáo dựng sẵn (projectId null = toàn công ty / kho công ty).
+  SavedReportRun: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

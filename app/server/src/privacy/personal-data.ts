@@ -338,6 +338,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PeriodPlan.issuedById',
   'PeriodPlan.closedById',
   'PeriodPlanLine.responsibleUserId',
+  // M25-1 (docs/58 mục B.3): người lưu bản chạy báo cáo dựng sẵn — vết lưu đối chiếu, giữ.
+  'SavedReportRun.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

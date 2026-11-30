@@ -15,8 +15,8 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   ANH_CAMERA: 'Ảnh camera',
 };
 
-/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, kế hoạch kỳ. */
-export type ProjectSource = 'projectId' | 'contract' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'periodPlan' | 'none';
+/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, kế hoạch kỳ, báo cáo dựng sẵn. */
+export type ProjectSource = 'projectId' | 'contract' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'periodPlan' | 'reportQuery' | 'savedReportRun' | 'none';
 
 export interface SensitiveRoute {
   method: 'GET' | 'POST';
@@ -77,6 +77,9 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // riêng tư (PUT) ghi nhật ký ở controller vì bộ chặn chỉ xét GET, POST.
   { method: 'GET', path: 'nhan-vien/:id/rieng-tu', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'nhan-vien/tep/:fileId', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  // M25-1 (docs/58 mục B.5, kiểm thử B.9 số 4): xuất Excel báo cáo dựng sẵn và tải bản báo cáo đã lưu có dữ liệu nhạy cảm.
+  { method: 'GET', path: 'bao-cao/:ma/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'reportQuery' },
+  { method: 'GET', path: 'bao-cao/da-luu/:id/tai', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'savedReportRun' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */

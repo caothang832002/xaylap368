@@ -82,10 +82,16 @@ export async function writeTableXlsx(
   title: string,
   columns: ExportColumn[],
   rows: Record<string, unknown>[],
+  metaLines?: readonly string[],
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   const ws = workbook.addWorksheet(sheetName);
   ws.addRow([title]).font = { bold: true, size: 13 };
+  if (metaLines?.length) {
+    for (const line of metaLines) {
+      ws.addRow([line]).font = { italic: true };
+    }
+  }
   ws.addRow([]);
   const header = ws.addRow(columns.map((c) => c.header));
   header.font = { bold: true };

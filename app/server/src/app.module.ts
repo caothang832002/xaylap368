@@ -101,6 +101,7 @@ import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminde
 import { NotificationsController } from './reminders/notifications.controller.js';
 import { ReminderCenterService } from './reminders/reminder-center.service.js';
 import { RemindersController } from './reminders/reminders.controller.js';
+import { ReportsController } from './reports/reports.controller.js';
 import { NormsController } from './stock/norms.controller.js';
 import { StockVouchersController } from './stock/stock-vouchers.controller.js';
 import { WarehousesController } from './stock/warehouses.controller.js';
@@ -212,6 +213,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     OutputConfigController, // M21-1: cấu hình sanLuong
     WorkTypesController, // M21-1: danh mục loại công việc (cây), gắn dòng BOQ kèm hệ số quy đổi và gợi ý
     ProductivityNormsController, // M21-1: định mức hao phí nội bộ có hiệu lực, phiên bản, duyệt và nhập Excel
+    ReportsController, // M25-1: khung danh mục báo cáo dựng sẵn, cấu hình baoCao, SavedReportRun và báo cáo tồn kho trong kỳ
   ],
   providers: [
     InitialAdminBootstrap,
