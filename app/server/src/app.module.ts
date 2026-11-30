@@ -93,6 +93,7 @@ import { ProductivityNormsController } from './output/productivity-norms.control
 import { WorkTypesController } from './output/work-types.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { EmployeesController } from './personnel/employees.controller.js';
+import { DossiersController } from './dossiers/dossiers.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
 import { ProjectTemplatesController } from './projects/templates.controller.js';
@@ -118,6 +119,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ProjectsController,
     ProjectSetupController, // M26-3: bước khởi tạo dự án, danh mục nhóm – lĩnh vực – giai đoạn, người theo dõi
     ProjectTemplatesController, // M26-4: dự án mẫu — lưu theo phần, xem trước, tạo dự án từ mẫu
+    DossiersController, // M27-1: hồ sơ dự án — cây mẫu, tài liệu có phiên bản, tự gom, gói nén
     OrgUnitsController,
     PartnersController,
     WbsController,

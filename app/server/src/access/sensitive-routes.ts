@@ -83,6 +83,7 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
 export const NON_SENSITIVE_EXPORTS: Readonly<Record<string, string>> = {
   'du-an/:projectId/ho-so-hoan-thanh/muc-luc/xuat-excel': 'Mục lục hồ sơ hoàn thành: tên mục và tên tệp, không có đơn giá, công nợ, hồ sơ nhân sự.',
   'tien-do/:id/xuat-excel': 'M12-2 (docs/48 mục 4.8): bảng tiến độ chỉ có tên việc, ngày, phụ thuộc, mã dòng BOQ, mã hạng mục — không có đơn giá, giá trị, công nợ, hồ sơ nhân sự.',
+  'du-an/:projectId/ho-so/thu-muc/:folderId/goi': 'M27-1 (docs/58 mục F.4): gói hồ sơ chỉ nhạy cảm khi cây xuất có hợp đồng, dự toán, thay đổi hoặc quyền CHI_PHI_XEM. Bộ điều khiển ghi XUAT_NHAY_CAM nhóm DON_GIA trước khi trả byte trong trường hợp đó; thư mục thường không ghi.',
 };
 
 /** Bỏ dấu / đầu và tiền tố api/ của đường dẫn Express (ví dụ "/api/hop-dong/:id/boq"). */

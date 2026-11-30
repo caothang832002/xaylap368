@@ -154,6 +154,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ProjectSetupWaiver: 'projectId',
   // M26-4 (docs/58 mục C.3): thư mục hồ sơ thuộc dự án. Mẫu dự án là danh mục toàn công ty, không có projectId.
   ProjectFolder: 'projectId',
+  // M27-1 (docs/58 mục F): tài liệu hồ sơ và từng phiên bản tệp thuộc dự án. Quyền thư mục kiểm thêm ở src/dossiers.
+  ProjectDocument: 'projectId',
+  ProjectDocumentVersion: 'projectId',
   // M21-1 (docs/54 mục 3.1): gắn dòng BOQ với loại công việc thuộc dự án của hợp đồng; định mức hao phí riêng dòng BOQ thuộc dự án (định mức theo loại công việc toàn công ty có projectId null).
   BoqLineWorkType: 'projectId',
   ProductivityNorm: 'projectId',

@@ -188,7 +188,7 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
 
 // ------------------------------------------------------------ Tệp đính kèm (M8-4)
 
-const TEP_BEN_GIAM_SAT = ['SiteDiary', 'AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi', 'SiteIssue', 'SiteIssueFix'] as const;
+const TEP_BEN_GIAM_SAT = ['SiteDiary', 'AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi', 'SiteIssue', 'SiteIssueFix', 'ProjectDocumentVersion'] as const;
 
 /**
  * Loại đối tượng mà tài khoản ngoài được XEM, TẢI tệp đính kèm — và chỉ khi chính đối tượng đó họ thấy được qua lớp lọc
@@ -198,7 +198,8 @@ export const EXTERNAL_ATTACHMENT_READ: Readonly<Record<ExternalRole, readonly st
   TU_VAN_GIAM_SAT: TEP_BEN_GIAM_SAT,
   CHU_DAU_TU: [...TEP_BEN_GIAM_SAT, 'Contract', 'ContractVersion'],
   // M8-6: ảnh tồn tại và ảnh sau sửa — chỉ lấy được khi chính tồn tại đó thầu phụ thấy được (giao cho mình, dự án đã bật cờ).
-  THAU_PHU: ['Contract', 'ContractVersion', 'SiteIssue', 'SiteIssueFix'],
+  // M27-1: tệp phiên bản hồ sơ. Thư mục có cho vai trò này hay không kiểm ở attachments.controller (documentFileVisible).
+  THAU_PHU: ['Contract', 'ContractVersion', 'SiteIssue', 'SiteIssueFix', 'ProjectDocumentVersion'],
 };
 
 /** Loại đối tượng mà tài khoản ngoài được ĐÍNH KÈM tệp: văn bản trả lời đề trình, hỏi đáp; bản đã ký của biên bản nghiệm thu. */

@@ -311,9 +311,14 @@ describe.skipIf(!hasDatabase)('M26-4, C.6 số 4: lưu mẫu và tạo dự án 
     expect(await t.prisma.costBudget.count({ where: { projectId: project.id } })).toBe(0);
 
     const folders = await t.prisma.projectFolder.findMany({ where: { projectId: project.id } });
-    expect(folders).toHaveLength(2);
-    expect(folders.every((folder) => folder.kind === 'THUONG' && folder.externalRoles.length === 0 && folder.requiredPermission === null)).toBe(true);
+    // M27-1: tạo từ mẫu vẫn chép HS-*, rồi thêm mã hồ sơ mặc định còn thiếu. Không khóa tổng số vì cây mẫu có thể đang được sửa ở bài khác.
+    const fromTemplate = folders.filter((folder) => folder.templateCode === 'HS-01' || folder.templateCode === 'HS-02');
+    expect(fromTemplate).toHaveLength(2);
+    expect(fromTemplate.every((folder) => folder.kind === 'THUONG' && folder.externalRoles.length === 0 && folder.requiredPermission === null)).toBe(true);
     expect(folders.find((folder) => folder.templateCode === 'HS-02')?.parentId).toBe(folders.find((folder) => folder.templateCode === 'HS-01')?.id);
+    for (const code of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15']) {
+      expect(folders.some((folder) => folder.templateCode === code), code).toBe(true);
+    }
 
     const items = await t.prisma.completionItem.findMany({ where: { projectId: project.id } });
     expect(items).toHaveLength(2);

@@ -261,8 +261,10 @@ model Project {
   contracts        Contract[]
   followers        ProjectFollower[]
   setupWaivers     ProjectSetupWaiver[]
-  /// M26-4: cây thư mục hồ sơ tạo khi tạo dự án từ mẫu. Tài liệu và tự gom là việc M27.
+  /// M26-4: cây thư mục hồ sơ. M27-1: tài liệu, phiên bản tệp và thư mục tự gom.
   folders          ProjectFolder[]
+  documents        ProjectDocument[]
+  documentVersions ProjectDocumentVersion[]
   /// M21-1: gắn dòng BOQ với loại công việc và định mức hao phí nội bộ riêng dòng BOQ của dự án.
   boqLineWorkTypes  BoqLineWorkType[]
   productivityNorms ProductivityNorm[]
@@ -1566,6 +1568,9 @@ model ExternalAccessSetting {
   subOwnPrices       Boolean  @default(false)
   /// Tư vấn giám sát xem hợp đồng nhận thầu và BOQ của nó.
   supervisorContract Boolean  @default(false)
+  /// M27-1 (docs/58 mục F.5): mở hồ sơ dự án cho tài khoản ngoài. Mặc định tắt. Không thuộc năm cờ phần việc M8-6
+  /// (những cờ đó sửa bằng quyền quản lý người dùng). Cờ này sửa ở hồ sơ, quyền HO_SO_DU_AN_QUAN_LY.
+  externalFolders    Boolean  @default(false)
   updatedById        String?  @db.Uuid
   updatedAt          DateTime @updatedAt
 }
@@ -5164,16 +5169,79 @@ model ProjectFolder {
   /// Vai trò tài khoản ngoài được xem (M27). M26-4 luôn là danh sách rỗng.
   externalRoles      String[]          @default([])
   requiredPermission String?
+  /// M27-1 (docs/58 mục F.5): tài khoản ngoài được tải tệp lên thư mục thường này. Thư mục tự gom luôn tắt.
+  externalUpload     Boolean           @default(false)
   createdById        String?           @db.Uuid
   createdAt          DateTime          @default(now())
 
-  project  Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parent   ProjectFolder?  @relation("ProjectFolderTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children ProjectFolder[] @relation("ProjectFolderTree")
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent    ProjectFolder?    @relation("ProjectFolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  ProjectFolder[]   @relation("ProjectFolderTree")
+  documents ProjectDocument[]
 
   @@unique([projectId, templateCode])
   @@index([projectId])
   @@index([projectId, parentId])
+}
+
+// ---------------------------------------------------------------- M27-1 (docs/58 mục F): hồ sơ dự án
+// Tệp nằm ở Attachment (entityType = ProjectDocumentVersion). Không có đường dẫn thay byte của một phiên bản.
+
+enum DocumentDirection {
+  DEN
+  DI
+  NOI_BO
+}
+
+enum ProjectDocumentStatus {
+  HIEN_HANH
+  THAY_THE
+  HUY
+}
+
+/// Tài liệu trong một thư mục hồ sơ. Hủy và thay thế giữ tệp. Không quan hệ sang User (vết, giữ khi xóa dữ liệu cá nhân).
+model ProjectDocument {
+  id             String                @id @default(uuid()) @db.Uuid
+  projectId      String                @db.Uuid
+  folderId       String                @db.Uuid
+  name           String
+  description    String?
+  documentNumber String?
+  documentDate   DateTime?             @db.Date
+  issuedBy       String?
+  direction      DocumentDirection?
+  labels         String[]              @default([])
+  status         ProjectDocumentStatus @default(HIEN_HANH)
+  cancelReason   String?
+  cancelledAt    DateTime?
+  cancelledById  String?               @db.Uuid
+  createdById    String?               @db.Uuid
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  project  Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folder   ProjectFolder            @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  versions ProjectDocumentVersion[]
+
+  @@index([projectId, folderId])
+  @@index([projectId, status])
+}
+
+/// Một phiên bản tệp. Phiên bản đã tải không sửa byte. Thêm phiên bản chỉ khi tài liệu còn HIEN_HANH.
+model ProjectDocumentVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  documentId    String   @db.Uuid
+  versionNumber Int
+  changeNote    String?
+  uploadedById  String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  project  Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, versionNumber])
+  @@index([projectId])
 }
 
 // ---------------------------------------------------------------- M17-2 (docs/51 mục M17.3, M17.4; BID-01, BID-03)

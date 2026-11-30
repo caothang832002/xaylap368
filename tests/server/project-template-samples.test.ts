@@ -145,7 +145,15 @@ describe.skipIf(!hasDatabase)('M26-5, C.6 số 5: hai mẫu nạp sẵn tạo đ
         expect(schedule.contractId).toBeNull();
         expect(await t.prisma.scheduleTask.count({ where: { scheduleId: schedule.id } })).toBe(sample.noiDung.tienDo.congViec.length);
         expect(await t.prisma.wbsNode.count({ where: { projectId: body.duAnId } })).toBe(sample.noiDung.cayHangMuc.length);
-        expect(await t.prisma.projectFolder.count({ where: { projectId: body.duAnId } })).toBe(sample.noiDung.cayThuMuc.length);
+        const folders = await t.prisma.projectFolder.findMany({ where: { projectId: body.duAnId } });
+        const sampleCodes = new Set(sample.noiDung.cayThuMuc.map((folder) => folder.ma));
+        const fromSample = folders.filter((folder) => folder.templateCode != null && sampleCodes.has(folder.templateCode));
+        expect(fromSample).toHaveLength(sample.noiDung.cayThuMuc.length);
+        expect(fromSample.every((folder) => folder.kind === 'THUONG' && folder.externalRoles.length === 0 && folder.requiredPermission === null)).toBe(true);
+        // M27-1: thêm mã hồ sơ mặc định còn thiếu, không đếm tổng vì cây mẫu có thể đang được sửa ở bài khác.
+        for (const code of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15']) {
+          expect(folders.some((folder) => folder.templateCode === code), code).toBe(true);
+        }
         expect(await t.prisma.completionItem.count({ where: { projectId: body.duAnId } })).toBe(sample.noiDung.hoSoHoanThanh.length);
         expect(await t.prisma.contract.count({ where: { projectId: body.duAnId } })).toBe(0);
         const project = await t.prisma.project.findUniqueOrThrow({ where: { id: body.duAnId } });

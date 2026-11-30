@@ -8,6 +8,7 @@ import { writeAudit } from '../common/audit.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { calendarOf, defaultProgressMode, type WorkCalendar } from '../schedule/schedule-calc.js';
 import { normalizeTree, scheduleConfig } from '../schedule/schedule-queries.js';
+import { seedMissingDossierFolders } from '../dossiers/folder-template.js';
 import { loadCatalog } from './setup-queries.js';
 import { orderByParent, planSchedule, type PlannedSchedule, type TemplateContent } from './template-content.js';
 
@@ -170,6 +171,8 @@ export async function applyTemplate(
         },
       });
     }
+    // M27-1: sau thư mục của mẫu dự án, thêm mã hồ sơ còn thiếu. Mã đã có thì giữ nguyên.
+    await seedMissingDossierFolders(tx as never, project.id, userId);
     for (const item of items) {
       await tx.completionItem.create({
         data: {

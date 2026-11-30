@@ -10,6 +10,7 @@ import { FundingSource, WorkGrade } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { writeAudit } from '../common/audit.js';
 import { DEFAULT_FUNDING_DETAIL_CONFIG, FUNDING_DETAIL_NOTE, FUNDING_DETAIL_SETTING_KEY, FundingDetailConfigInput, fundingDetailConfigOf, resolveFunding, type FundingDetailConfig } from './funding-detail.js';
+import { seedMissingDossierFolders } from '../dossiers/folder-template.js';
 import { assertProjectClassifiers } from './setup-queries.js';
 
 export async function fundingDetailConfig(prisma: PrismaService): Promise<FundingDetailConfig> {
@@ -120,7 +121,11 @@ export class ProjectsController {
     await this.assertPartnersUsable(input);
     await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, null);
-    return this.prisma.forUser(me).project.create({ data: { code: input.ma, ...projectData(input), ...funding, name: input.ten } });
+    return this.prisma.forUser(me).$transaction(async (tx) => {
+      const project = await tx.project.create({ data: { code: input.ma, ...projectData(input), ...funding, name: input.ten } });
+      await seedMissingDossierFolders(tx as never, project.id, me.userId);
+      return project;
+    });
   }
 
   @Patch('du-an/:id')

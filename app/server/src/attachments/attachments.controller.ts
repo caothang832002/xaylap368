@@ -23,6 +23,7 @@ import { AccessLogService } from '../access/access-log.service.js';
 import { ExternalAllowed, externalAttachmentAllowed, BEN_GIAM_SAT, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
+import { documentFileVisible } from '../dossiers/visibility.js';
 import { cameraPhotoClass, canReadFieldPhoto, lookupCameraKinds } from '../overview/field-photos.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
@@ -30,7 +31,7 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 
-const MAX_BYTES = 50 * 1024 * 1024;
+export const MAX_BYTES = 50 * 1024 * 1024;
 
 export function uploadDir(): string {
   return resolve(process.env.UPLOAD_DIR ?? 'uploads');
@@ -185,8 +186,29 @@ export class AttachmentsController {
     if (!externalAttachmentAllowed(me, entityType, mode)) {
       throw new ForbiddenException(mode === 'read' ? 'Tài khoản ngoài không xem được tệp của mục này.' : 'Tài khoản ngoài không đính kèm tệp được vào mục này.');
     }
+    // M27-1: không đăng ký ProjectDocumentVersion vào ATTACHABLE (POST /tep không được thay byte phiên bản).
+    // Tải tệp vẫn phải tôn trọng quyền thư mục.
+    if (entityType === 'ProjectDocumentVersion') {
+      const ok = zUuid.safeParse(entityId).success && await documentFileVisible(scoped, me, entityId);
+      if (!ok) throw new NotFoundException(mode === 'read' ? 'Không tìm thấy tệp.' : 'Không tìm thấy đối tượng cần đính kèm.');
+      return;
+    }
     const visible = zUuid.safeParse(entityId).success ? await ATTACHABLE[entityType]?.projectOf(scoped, entityId) : null;
     if (!visible) throw new NotFoundException(mode === 'read' ? 'Không tìm thấy tệp.' : 'Không tìm thấy đối tượng cần đính kèm.');
+  }
+
+  /** M27-1: tệp hồ sơ và tệp dự toán không lộ qua đường dẫn tệp chung khi thư mục hoặc quyền phân hệ gốc không cho xem. */
+  private async hideRestricted(me: UserContext, entityType: string, entityId: string, projectId: string | null): Promise<void> {
+    if (entityType === 'ProjectDocumentVersion') {
+      const ok = zUuid.safeParse(entityId).success && await documentFileVisible(this.prisma.forUser(me), me, entityId);
+      if (!ok) throw new NotFoundException('Không tìm thấy tệp.');
+    }
+    if (entityType === 'CostBudget') {
+      const project = projectId ?? (zUuid.safeParse(entityId).success
+        ? (await this.prisma.forUser(me).costBudget.findUnique({ where: { id: entityId }, select: { projectId: true } }))?.projectId ?? null
+        : null);
+      if (!project || !can(me, 'CHI_PHI_XEM', project)) throw new NotFoundException('Không tìm thấy tệp.');
+    }
   }
 
   @ExternalAllowed(...BEN_GIAM_SAT)
@@ -249,6 +271,7 @@ export class AttachmentsController {
     }
     const scoped = this.prisma.forUser(me);
     await this.assertExternalMay(me, scoped, entityType, entityId, 'read');
+    await this.hideRestricted(me, entityType, entityId, null);
     const rows = await scoped.attachment.findMany({ where: { entityType, entityId }, orderBy: { createdAt: 'desc' } });
     return this.withoutHiddenCamera(me, rows);
   }
@@ -284,6 +307,7 @@ export class AttachmentsController {
       : null;
     if (!attachment) throw new NotFoundException('Không tìm thấy tệp.');
     await this.assertExternalMay(me, this.prisma.forUser(me), attachment.entityType, attachment.entityId, 'read');
+    await this.hideRestricted(me, attachment.entityType, attachment.entityId, attachment.projectId);
     const cameraClass = await this.classify(attachment);
     // Ảnh camera người không đủ quyền: 404 như không có tệp. Tài khoản ngoài đã bị chặn ở assertExternalMay (403).
     if (!canReadFieldPhoto(me, attachment, cameraClass)) throw new NotFoundException('Không tìm thấy tệp.');

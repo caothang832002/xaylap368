@@ -36,7 +36,7 @@ describe('M13-1: hàm thuần — đơn giá công hiệu lực, cấu hình, va
   });
 
   it('hai vai trò mới: đội trưởng chỉ lập chấm công, báo hỏng máy; phòng thiết bị quản lý máy, điều phối; chỉ huy trưởng và đội trưởng không xem đơn giá nội bộ', () => {
-    expect([...ROLE_PERMISSIONS.DOI_TRUONG].sort()).toEqual(['CHAM_CONG_LAP', 'CHUYEN_XE_GHI', 'DU_AN_XEM', 'GIAO_VIEC', 'MAY_BAO_HONG']); // M16-1: thêm ghi chuyến xe. M20-1: giao việc.
+    expect([...ROLE_PERMISSIONS.DOI_TRUONG].sort()).toEqual(['CHAM_CONG_LAP', 'CHUYEN_XE_GHI', 'DU_AN_XEM', 'GIAO_VIEC', 'HO_SO_DU_AN_SUA', 'MAY_BAO_HONG']); // M16-1: thêm ghi chuyến xe. M20-1: giao việc. M27-1: tải hồ sơ dự án.
     expect(ROLE_PERMISSIONS.PHONG_THIET_BI).toEqual(expect.arrayContaining(['MAY_SUA', 'MAY_SUA_CHUA_XU_LY', 'DIEU_PHOI_SUA']));
     for (const role of ['DOI_TRUONG', 'CHI_HUY_TRUONG', 'KY_THUAT_HIEN_TRUONG', 'PHONG_THIET_BI'] as const) expect(ROLE_PERMISSIONS[role]).not.toContain('DON_GIA_NOI_BO_XEM');
     for (const role of ['KE_TOAN', 'KE_TOAN_TRUONG', 'GIAM_DOC_DU_AN', 'BAN_GIAM_DOC'] as const) expect(ROLE_PERMISSIONS[role]).toContain('DON_GIA_NOI_BO_XEM');
