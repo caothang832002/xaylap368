@@ -85,7 +85,8 @@ export class ScheduleController {
   async putConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
     requirePermission(me, 'CHI_PHI_CAU_HINH', null);
     const before = await scheduleConfig(this.prisma);
-    const value = parseInput(ScheduleConfigInput, body);
+    const parsed = parseInput(ScheduleConfigInput, body);
+    const value = { ...parsed, keHoachKy: parsed.keHoachKy ?? before.keHoachKy };
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: SCHEDULE_SETTING_KEY }, create: { key: SCHEDULE_SETTING_KEY, value }, update: { value } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: SCHEDULE_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });

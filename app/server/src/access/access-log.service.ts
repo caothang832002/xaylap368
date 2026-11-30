@@ -62,6 +62,8 @@ export class AccessLogService {
         return (await this.prisma.warehouse.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
       case 'purchaseOrder':
         return (await this.prisma.purchaseOrder.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
+      case 'periodPlan':
+        return (await this.prisma.periodPlan.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
     }
   }
 }

@@ -5776,6 +5776,101 @@ model ProductivityNormMachine {
   @@index([projectId])
 }
 
+// =============================================================================
+// M12-13 (docs/58 mục A.3, A.4.5): Kế hoạch kỳ (tháng, tuần) theo hợp đồng
+// =============================================================================
+
+enum PeriodPlanKind {
+  THANG
+  TUAN
+}
+
+enum PeriodPlanStatus {
+  NHAP
+  DA_GIAO
+  DA_DONG
+}
+
+/// M12-13 (docs/58 mục A.3): kế hoạch kỳ (tháng, tuần) của một hợp đồng (nhận thầu hoặc giao thầu), có phiên bản.
+/// Một hợp đồng, một kỳ tối đa một bản DA_GIAO (giao lại = phiên bản mới, bản cũ giữ nguyên ở trạng thái DA_DONG).
+model PeriodPlan {
+  id                  String           @id @default(uuid()) @db.Uuid
+  projectId           String           @db.Uuid
+  contractId          String           @db.Uuid
+  kind                PeriodPlanKind
+  /// Ngày bắt đầu kỳ: tháng = ngày 1; tuần = thứ Hai.
+  fromDate            DateTime         @db.Date
+  /// Ngày kết thúc kỳ: tháng = ngày cuối tháng; tuần = Chủ nhật.
+  toDate              DateTime         @db.Date
+  /// Số phiên bản tăng dần (1, 2, ...) trong cùng (contractId, kind, fromDate, toDate).
+  version             Int
+  status              PeriodPlanStatus @default(NHAP)
+  /// Nguồn sinh từ bản tiến độ (nếu có).
+  sourceScheduleId    String?          @db.Uuid
+  /// Nguồn sinh từ kế hoạch tháng đã giao (khi loại = TUAN và sinh từ tháng).
+  sourceMonthlyPlanId String?          @db.Uuid
+  /// Tùy chọn khi sinh từ tiến độ: trừ khối lượng đã thực hiện trước kỳ (mặc định có).
+  subtractPriorActual Boolean          @default(true)
+  note                String?
+  createdById         String?          @db.Uuid
+  issuedById          String?          @db.Uuid
+  issuedAt            DateTime?
+  closedById          String?          @db.Uuid
+  closedAt            DateTime?
+  /// true nếu hệ thống tự đóng sau N ngày cấu hình (mặc định 7 ngày sau khi hết kỳ).
+  autoClosed          Boolean          @default(false)
+  /// Khi giao lại phiên bản mới, bản DA_GIAO cũ chuyển sang DA_DONG và trỏ sang phiên bản mới thay thế.
+  supersededById      String?          @db.Uuid
+  /// Số liệu so sánh thực hiện chụp lúc đóng kỳ (hoặc lúc phiên bản mới thay thế).
+  comparisonSnapshot  Json?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  lines PeriodPlanLine[]
+
+  @@unique([contractId, kind, fromDate, toDate, version])
+  @@index([projectId])
+  @@index([projectId, kind, status, fromDate, toDate])
+  @@index([contractId, kind, fromDate, toDate])
+}
+
+/// M12-13 (docs/58 mục A.3): một dòng của kế hoạch kỳ.
+model PeriodPlanLine {
+  id                String   @id @default(uuid()) @db.Uuid
+  projectId         String   @db.Uuid
+  planId            String   @db.Uuid
+  /// Khóa ổn định của công việc tiến độ (ScheduleTask.taskKey), tùy chọn.
+  taskKey           String?  @db.Uuid
+  /// Dòng BOQ của hợp đồng (bắt buộc khi muốn so khối lượng thực hiện).
+  boqLineKey        String?  @db.Uuid
+  /// Hạng mục WBS của dự án, tùy chọn.
+  wbsNodeId         String?  @db.Uuid
+  /// Mô tả công việc (hữu ích khi thêm dòng ngoài tiến độ hoặc không gắn dòng BOQ).
+  description       String?
+  /// Đơn vị tính (dùng khi không gắn dòng BOQ).
+  unit              String?
+  /// Khối lượng kế hoạch của kỳ (4 chữ số lẻ, >= 0).
+  plannedQuantity   Decimal  @db.Decimal(20, 4)
+  /// Tổ đội (Crew M13), tùy chọn.
+  crewId            String?  @db.Uuid
+  /// Hợp đồng giao thầu (phân công cho thầu phụ), tùy chọn.
+  subcontractId     String?  @db.Uuid
+  /// Người phụ trách (User.id), tùy chọn.
+  responsibleUserId String?  @db.Uuid
+  /// Đánh dấu dòng thêm ngoài tiến độ ("ngoài tiến độ").
+  outsideSchedule   Boolean  @default(false)
+  note              String?
+  sortOrder         Int      @default(0)
+
+  plan PeriodPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([planId, sortOrder])
+  @@index([boqLineKey])
+  @@index([crewId])
+  @@index([subcontractId])
+}
+
 
 
 // ---------------------------------------------------------------------------

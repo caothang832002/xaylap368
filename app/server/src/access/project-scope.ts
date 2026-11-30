@@ -158,6 +158,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   BoqLineWorkType: 'projectId',
   ProductivityNorm: 'projectId',
   ProductivityNormMachine: 'projectId',
+  // M12-13 (docs/58 mục A.3): kế hoạch kỳ (tháng, tuần) và dòng thuộc dự án.
+  PeriodPlan: 'projectId',
+  PeriodPlanLine: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

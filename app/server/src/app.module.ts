@@ -23,6 +23,7 @@ import { ScheduleController } from './schedule/schedule.controller.js';
 import { ScheduleBaselinesController } from './schedule/schedule-baselines.controller.js';
 import { ScheduleImportController } from './schedule/schedule-import.controller.js';
 import { ScheduleProgressController } from './schedule/schedule-progress.controller.js';
+import { PeriodPlansController } from './schedule/period-plans.controller.js';
 import { CostBudgetsController } from './cost/cost-budgets.controller.js';
 import { CostCodesController } from './cost/cost-codes.controller.js';
 import { CostEntriesController } from './cost/cost-entries.controller.js';
@@ -180,6 +181,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ScheduleBaselinesController,
     ScheduleImportController,
     ScheduleProgressController,
+    PeriodPlansController, // M12-13: kế hoạch kỳ (tháng, tuần), chia theo ngày làm việc dùng chung với M21, so thực hiện, tự đóng, xuất Excel
     CostCodesController,
     CostBudgetsController,
     CostEntriesController,

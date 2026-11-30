@@ -311,6 +311,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'KpiScorecard.approvedById',
   'KpiScorecardLine.manualEnteredById',
   'KpiScorecardLine.adjustedById',
+  // M12-13 (docs/58 mục A.3): người lập, giao, đóng kế hoạch kỳ và người phụ trách dòng — chứng từ quản trị, giữ.
+  'PeriodPlan.createdById',
+  'PeriodPlan.issuedById',
+  'PeriodPlan.closedById',
+  'PeriodPlanLine.responsibleUserId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
@@ -323,6 +328,7 @@ export const USER_REFERENCES_APPEND_ONLY: readonly string[] = ['AccessLog.userId
 export const NOT_USER_REFERENCES: Readonly<Record<string, string>> = {
   'Invoice.replacedById': 'Mã hóa đơn thay thế, không phải người dùng.',
   'WeighTicket.usedById': 'Mã vé giao hoặc chuyến xe đã gắn phiếu cân (M16-2), không phải người dùng.',
+  'PeriodPlan.supersededById': 'Mã phiên bản kế hoạch kỳ thay thế (M12-13), không phải người dùng.',
 };
 
 /** Phần lý lịch của nhân sự chủ chốt bị xóa khi có yêu cầu (nhóm NHAN_SU_LY_LICH). */

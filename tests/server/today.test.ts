@@ -251,8 +251,9 @@ describe.skipIf(!hasDatabase)('M26-1 C.6: trang Hôm nay (PostgreSQL)', () => {
       expect(body.muc).toHaveLength(5);
       expect(body.loiNguon).toContainEqual({ ma: 'nguon-loi', ten: 'Nguồn giả lập lỗi', ghiChu: 'Không tải được mục của Nguồn giả lập lỗi.' });
       expect(JSON.stringify(body)).not.toContain('LOI_NOI_BO_KHONG_LO');
-      expect(body.keHoachTuan.coPhanHe).toBe(false);
-      expect(body.keHoachTuan.ghiChu).toContain('chưa có');
+      // M12-13 đã nối loader kế hoạch tuần vào trang Hôm nay.
+      expect(body.keHoachTuan.coPhanHe).toBe(true);
+      expect(body.keHoachTuan.ghiChu).toBeNull();
       expect(body.banTinSang.coPhanHe).toBe(false);
       expect(body.nhacHan.chuaDoc).toBe(1);
       expect(body.nhacHan.muc.map((row) => row.noiDung)).toEqual(['Nhắc hạn giả lập của dự án A']);

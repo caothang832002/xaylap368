@@ -8,6 +8,24 @@ import { z } from 'zod';
 
 export const SCHEDULE_SETTING_KEY = 'tienDo';
 
+export const PERIOD_PLAN_ACTUAL_SOURCES = ['NHAT_KY', 'KY_THAU_PHU_DA_DUYET'] as const;
+export type PeriodPlanActualSource = (typeof PERIOD_PLAN_ACTUAL_SOURCES)[number];
+
+export type PeriodPlanConfig = {
+  /** Thước đo thực hiện của kế hoạch hợp đồng nhận thầu (mặc định: nhật ký đã xác nhận). */
+  thuocDoNhanThau: 'NHAT_KY';
+  /** Thước đo thực hiện của kế hoạch hợp đồng giao thầu (mặc định: kỳ thầu phụ đã duyệt nội bộ; đổi được sang nhật ký). */
+  thuocDoGiaoThau: PeriodPlanActualSource;
+  /** Số ngày sau khi hết kỳ mà kế hoạch đã giao chưa đóng sẽ tự đóng và chụp số liệu so sánh (mặc định 7 ngày). */
+  tuDongSauNgay: number;
+};
+
+export const DEFAULT_PERIOD_PLAN_CONFIG: PeriodPlanConfig = {
+  thuocDoNhanThau: 'NHAT_KY',
+  thuocDoGiaoThau: 'KY_THAU_PHU_DA_DUYET',
+  tuDongSauNgay: 7,
+};
+
 export const TASK_KINDS = ['TOM_TAT', 'CONG_VIEC', 'MOC'] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 export const PROGRESS_MODES = ['THEO_KHOI_LUONG', 'NHAP_TAY', 'THEO_VIEC_CON'] as const;
@@ -27,6 +45,13 @@ export const HolidayList = z
   .max(2000)
   .transform((days) => [...new Set(days)].sort());
 
+/** M12-13 (docs/58 mục A.3): cấu hình kế hoạch kỳ nằm trong khóa `tienDo`. */
+export const PeriodPlanConfigInput = z.object({
+  thuocDoNhanThau: z.enum(['NHAT_KY']).default('NHAT_KY'),
+  thuocDoGiaoThau: z.enum(PERIOD_PLAN_ACTUAL_SOURCES).default('KY_THAU_PHU_DA_DUYET'),
+  tuDongSauNgay: z.number().int().min(1).max(90).default(7),
+});
+
 export const ScheduleConfigInput = z
   .object({
     /** Ngày làm việc trong tuần: 0 = Chủ nhật, 1 = thứ Hai … 6 = thứ Bảy. */
@@ -39,16 +64,32 @@ export const ScheduleConfigInput = z
     /** Chênh lệch tiến độ (điểm %) từ mức này trở xuống thì cảnh báo vàng, đỏ (docs/48 mục 4.3) — dùng ở việc M12-3. */
     nguongChamVangDiem: z.number().int().min(1).max(100),
     nguongChamDoDiem: z.number().int().min(1).max(100),
+    /** Cấu hình kế hoạch kỳ (M12-13, tùy chọn khi gửi cấu hình cũ). */
+    keHoachKy: PeriodPlanConfigInput.optional(),
   })
   .refine((c) => c.nguongChamDoDiem >= c.nguongChamVangDiem, { message: 'Ngưỡng đỏ không được nhỏ hơn ngưỡng vàng.', path: ['nguongChamDoDiem'] });
-export type ScheduleConfig = z.infer<typeof ScheduleConfigInput>;
+export type ScheduleConfig = Omit<z.infer<typeof ScheduleConfigInput>, 'keHoachKy'> & { keHoachKy: PeriodPlanConfig };
 
-export const DEFAULT_SCHEDULE_CONFIG: ScheduleConfig = { ngayLamViec: [1, 2, 3, 4, 5, 6], ngayNghi: [], nguongChamVangDiem: 10, nguongChamDoDiem: 20 };
+export const DEFAULT_SCHEDULE_CONFIG: ScheduleConfig = {
+  ngayLamViec: [1, 2, 3, 4, 5, 6],
+  ngayNghi: [],
+  nguongChamVangDiem: 10,
+  nguongChamDoDiem: 20,
+  keHoachKy: DEFAULT_PERIOD_PLAN_CONFIG,
+};
 
 /** Đọc cấu hình đã lưu; thiếu hoặc hỏng thì dùng mặc định. */
 export function scheduleConfigOf(stored: unknown): ScheduleConfig {
-  const parsed = ScheduleConfigInput.safeParse({ ...DEFAULT_SCHEDULE_CONFIG, ...(stored && typeof stored === 'object' ? stored : {}) });
-  return parsed.success ? parsed.data : DEFAULT_SCHEDULE_CONFIG;
+  const obj = stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : {};
+  const rawPeriod = 'keHoachKy' in obj ? obj.keHoachKy : undefined;
+  const mergedPeriod = rawPeriod === undefined
+    ? DEFAULT_PERIOD_PLAN_CONFIG
+    : rawPeriod && typeof rawPeriod === 'object'
+      ? { ...DEFAULT_PERIOD_PLAN_CONFIG, ...(rawPeriod as Record<string, unknown>) }
+      : rawPeriod;
+  const parsed = ScheduleConfigInput.safeParse({ ...DEFAULT_SCHEDULE_CONFIG, ...obj, keHoachKy: mergedPeriod });
+  if (!parsed.success) return DEFAULT_SCHEDULE_CONFIG;
+  return { ...parsed.data, keHoachKy: parsed.data.keHoachKy ?? DEFAULT_PERIOD_PLAN_CONFIG };
 }
 
 export interface WorkCalendar {

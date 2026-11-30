@@ -15,8 +15,8 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   ANH_CAMERA: 'Ảnh camera',
 };
 
-/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua. */
-export type ProjectSource = 'projectId' | 'contract' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'none';
+/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, kế hoạch kỳ. */
+export type ProjectSource = 'projectId' | 'contract' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'periodPlan' | 'none';
 
 export interface SensitiveRoute {
   method: 'GET' | 'POST';
@@ -71,6 +71,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // M17-3b (docs/51 mục M17.4): Excel bảng giá dự thầu (đơn giá, phân tích, bảng giá phương án) và phần chênh giữa hai phương án.
   { method: 'GET', path: 'dau-thau/gia-du-thau/:id/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'none' },
   { method: 'GET', path: 'dau-thau/co-hoi/:id/so-sanh-gia/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'none' },
+  // M12-13 (docs/58 mục A.4.5): Excel kế hoạch kỳ có đơn giá, thành tiền (hợp đồng giao thầu che theo XEM_DON_GIA_GIAO_THAU).
+  { method: 'GET', path: 'ke-hoach-ky/:id/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'periodPlan' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */
