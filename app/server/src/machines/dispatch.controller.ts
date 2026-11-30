@@ -5,21 +5,32 @@
 //   DANG_O khi còn trùng. Trùng xét mọi dự án; dự án người xem không thấy chỉ ghi "dự án khác".
 // - Xác nhận điều động máy hoặc tổ sang dự án khác: chỉ huy trưởng của dự án đi và dự án đến nhận thông báo trong ứng dụng.
 // - Chi phí vận chuyển: chỉ người có DON_GIA_NOI_BO_XEM ghi, xem (người khác nhận null); ghi sổ chi phí là việc M13-9.
+// M19-3 (docs/52 mục 3.3, 4.3; PL-09, PL-43): điều động NHAN_VIEN trên cùng bảng — quyền DIEU_DONG_NHAN_VIEN ở dự án đến; tỷ lệ thời gian
+//   (kiêm nhiệm: tổng các điều động phủ cùng ngày ≤ 10.000 thì không trùng); xác nhận có vai trò chủ chốt thì tạo/cập nhật KeyPersonnel
+//   nối hồ sơ; người có tài khoản thì ĐỀ XUẤT vai trò theo dự án (người có NGUOI_DUNG_QUAN_LY bấm áp); kết thúc thì sinh công trình đã làm
+//   và nhắc gỡ vai trò. Phòng nhân sự (DIEU_DONG_NHAN_VIEN toàn công ty) không có DU_AN_XEM: bộ điều khiển đọc điều động NHAN_VIEN không
+//   qua lớp lọc cho người đó (chỉ loại NHAN_VIEN), mọi loại khác vẫn qua lớp lọc.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { ROLE_PERMISSIONS } from '../access/permissions.js';
 import { can, canAnywhere, inProjectSet, projectsWith, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ASSIGNMENT_STATUS_LABELS, assignmentTransitionProblem, conflictsOf, HOLDING_STATUSES, locationAt, upcomingMovements, type AssignmentLike, type AssignmentStatus, type ResourceKind } from './dispatch-calc.js';
+import { KeyRole } from '../generated/prisma/enums.js';
+import { nhanSuConfig } from '../personnel/hr-config.js';
+import { KEY_ROLE_LABELS, rebuildDispatchHistory, suggestedRoles, syncKeyPersonnel } from '../personnel/employee-dispatch.js';
+import { ASSIGNMENT_STATUS_LABELS, assignmentTransitionProblem, conflictsOf, FULL_TIME_SHARE_BP, HOLDING_STATUSES, locationAt, upcomingMovements, type AssignmentLike, type AssignmentStatus, type ResourceKind } from './dispatch-calc.js';
 import { assignmentsOf, dayBefore, notifyChiefs, targetIdOf, toLike, type AssignmentRow } from './dispatch-service.js';
 
 const zText = (max: number) => z.string().trim().max(max).nullable().optional();
-const KINDS = ['MAY', 'TO_DOI', 'CONG_NHAN'] as const;
+const KINDS = ['MAY', 'TO_DOI', 'CONG_NHAN', 'NHAN_VIEN'] as const;
 const STATUSES = ['KE_HOACH', 'XAC_NHAN', 'DANG_O', 'KET_THUC', 'HUY'] as const;
-const KIND_LABELS: Record<ResourceKind, string> = { MAY: 'máy', TO_DOI: 'tổ đội', CONG_NHAN: 'công nhân' };
+const KIND_LABELS: Record<ResourceKind, string> = { MAY: 'máy', TO_DOI: 'tổ đội', CONG_NHAN: 'công nhân', NHAN_VIEN: 'nhân viên' };
+const zKeyRole = z.enum(Object.values(KeyRole) as [KeyRole, ...KeyRole[]]);
+const zShare = z.number().int().min(1, 'Tỷ lệ thời gian phải lớn hơn 0.').max(FULL_TIME_SHARE_BP, 'Tỷ lệ thời gian tối đa 10.000 phần vạn (100%).');
 /** Khối "Sắp về – sắp đi": số ngày tới (docs/49 mục 4.10). */
 export const UPCOMING_DAYS = 14;
 
@@ -29,15 +40,28 @@ const CreateInput = z
     mayId: zUuid.nullable().optional(),
     toDoiId: zUuid.nullable().optional(),
     congNhanId: zUuid.nullable().optional(),
+    nhanVienId: zUuid.nullable().optional(),
     duAnId: zUuid,
     tuNgay: zDate,
     denNgay: zDate.nullable().optional(),
     trangThai: z.enum(['KE_HOACH', 'XAC_NHAN']).optional(),
     ghiChu: zText(1000),
     chiPhiVanChuyen: zMoney.nullable().optional(),
+    // M19-3: chỉ điều động NHAN_VIEN.
+    tyLeThoiGian: zShare.optional(),
+    vaiTroChuChot: zKeyRole.nullable().optional(),
+    vaiTroGhiChu: zText(200),
+    soQuyetDinh: zText(100),
   })
   .strict();
-const UpdateInput = z.object({ tuNgay: zDate.optional(), denNgay: zDate.nullable().optional(), ghiChu: zText(1000), chiPhiVanChuyen: zMoney.nullable().optional() }).strict();
+const UpdateInput = z
+  .object({
+    tuNgay: zDate.optional(), denNgay: zDate.nullable().optional(), ghiChu: zText(1000), chiPhiVanChuyen: zMoney.nullable().optional(),
+    tyLeThoiGian: zShare.optional(), vaiTroChuChot: zKeyRole.nullable().optional(), vaiTroGhiChu: zText(200), soQuyetDinh: zText(100),
+  })
+  .strict();
+const ApplyRoleInput = z.object({ vaiTro: z.string() }).strict();
+const EMPLOYEE_FIELDS = ['tyLeThoiGian', 'vaiTroChuChot', 'vaiTroGhiChu', 'soQuyetDinh'] as const;
 const TransitionInput = z.object({ trangThai: z.enum(STATUSES), ngay: zDate.optional(), ghiChu: zText(1000) }).strict();
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -48,10 +72,19 @@ export class DispatchController {
   constructor(private readonly prisma: PrismaService) {}
 
   private requireView(me: UserContext): void {
-    if (!canAnywhere(me, 'DU_AN_XEM')) throw new ForbiddenException('Bạn không có quyền xem điều động.');
+    if (!canAnywhere(me, 'DU_AN_XEM') && !this.hrWide(me)) throw new ForbiddenException('Bạn không có quyền xem điều động.');
+  }
+
+  /** M19-3: người điều động nhân viên toàn công ty (phòng nhân sự, ban giám đốc) — xem mọi điều động NHAN_VIEN. */
+  private hrWide(me: UserContext): boolean {
+    return !me.external && can(me, 'DIEU_DONG_NHAN_VIEN', null);
   }
 
   private requireEdit(me: UserContext, kind: ResourceKind, projectId: string): void {
+    if (kind === 'NHAN_VIEN') {
+      if (!can(me, 'DIEU_DONG_NHAN_VIEN', projectId)) throw new ForbiddenException('Bạn không có quyền điều động nhân viên về dự án này (cần quyền DIEU_DONG_NHAN_VIEN).');
+      return;
+    }
     const ok = can(me, 'DIEU_PHOI_SUA', projectId) || (kind !== 'MAY' && can(me, 'NHAN_CONG_DANH_MUC_SUA', projectId));
     if (!ok) throw new ForbiddenException(kind === 'MAY' ? 'Bạn không có quyền điều động máy về dự án này (cần quyền DIEU_PHOI_SUA).' : 'Bạn không có quyền điều động tổ đội, công nhân về dự án này.');
   }
@@ -80,7 +113,7 @@ export class DispatchController {
         fromDate: { lte: to },
         AND: [
           { OR: [{ toDate: null }, { toDate: { gte: from } }] },
-          ...(targetId && zUuid.safeParse(targetId).success ? [{ OR: [{ machineId: targetId }, { crewId: targetId }, { workerId: targetId }] }] : []),
+          ...(targetId && zUuid.safeParse(targetId).success ? [{ OR: [{ machineId: targetId }, { crewId: targetId }, { workerId: targetId }, { employeeId: targetId }] }] : []),
         ],
         ...(k ? { kind: k } : {}),
         ...(projectId && zUuid.safeParse(projectId).success ? { projectId } : {}),
@@ -89,6 +122,22 @@ export class DispatchController {
       orderBy: [{ fromDate: 'asc' }, { createdAt: 'asc' }],
       take: 5000,
     });
+    if (this.hrWide(me) && (!k || k === 'NHAN_VIEN')) {
+      // Phòng nhân sự: điều động NHAN_VIEN mọi dự án (đọc không qua lớp lọc, chỉ loại NHAN_VIEN).
+      const seen = new Set(rows.map((r) => r.id));
+      const extra: AssignmentRow[] = await this.prisma.resourceAssignment.findMany({
+        where: {
+          kind: 'NHAN_VIEN', fromDate: { lte: to },
+          AND: [{ OR: [{ toDate: null }, { toDate: { gte: from } }] }, ...(targetId && zUuid.safeParse(targetId).success ? [{ employeeId: targetId }] : [])],
+          ...(projectId && zUuid.safeParse(projectId).success ? { projectId } : {}),
+          ...(statuses.length ? { status: { in: statuses } } : { status: { not: 'HUY' } }),
+        },
+        orderBy: [{ fromDate: 'asc' }, { createdAt: 'asc' }],
+        take: 5000,
+      });
+      rows.push(...extra.filter((r) => !seen.has(r.id)));
+      rows.sort((x, y) => x.fromDate.getTime() - y.fromDate.getTime() || x.createdAt.getTime() - y.createdAt.getTime());
+    }
     return { tuNgay: iso(from), denNgay: iso(to), dieuDong: await this.views(me, rows) };
   }
 
@@ -105,29 +154,36 @@ export class DispatchController {
   async create(@CurrentUser() me: UserContext, @Body() body: unknown) {
     const input = parseInput(CreateInput, body);
     this.requireEdit(me, input.loai, input.duAnId);
-    const target = input.loai === 'MAY' ? input.mayId : input.loai === 'TO_DOI' ? input.toDoiId : input.congNhanId;
-    const extra = [input.mayId, input.toDoiId, input.congNhanId].filter(Boolean).length;
+    const target = input.loai === 'MAY' ? input.mayId : input.loai === 'TO_DOI' ? input.toDoiId : input.loai === 'NHAN_VIEN' ? input.nhanVienId : input.congNhanId;
+    const extra = [input.mayId, input.toDoiId, input.congNhanId, input.nhanVienId].filter(Boolean).length;
     if (!target || extra !== 1) throw new BadRequestException(`Điều động ${KIND_LABELS[input.loai]} phải chọn đúng một ${KIND_LABELS[input.loai]}.`);
     const problems: string[] = [];
     if (input.denNgay && input.denNgay < input.tuNgay) problems.push('Đến ngày không được trước từ ngày.');
     if (input.chiPhiVanChuyen != null && !canAnywhere(me, 'DON_GIA_NOI_BO_XEM')) problems.push('Bạn không có quyền ghi chi phí vận chuyển (cần quyền DON_GIA_NOI_BO_XEM).');
     if (input.chiPhiVanChuyen != null && input.chiPhiVanChuyen < 0n) problems.push('Chi phí vận chuyển không được âm.');
     if (input.chiPhiVanChuyen != null && input.loai !== 'MAY') problems.push('Chi phí vận chuyển chỉ ghi cho điều động máy.');
+    if (input.loai !== 'NHAN_VIEN' && EMPLOYEE_FIELDS.some((f) => input[f] != null)) problems.push('Tỷ lệ thời gian, vai trò, số quyết định chỉ ghi cho điều động nhân viên.');
     problems.push(...(await this.targetProblems(input.loai, target)));
-    if (!(await this.prisma.forUser(me).project.findUnique({ where: { id: input.duAnId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy dự án.');
+    const projectDb = input.loai === 'NHAN_VIEN' && this.hrWide(me) ? this.prisma : this.prisma.forUser(me);
+    if (!(await projectDb.project.findUnique({ where: { id: input.duAnId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy dự án.');
     if (problems.length) throw new BadRequestException({ message: 'Điều động chưa hợp lệ.', chiTiet: problems });
     const status = input.trangThai ?? 'KE_HOACH';
-    const draft = { id: '', kind: input.loai, targetId: target, fromDate: input.tuNgay, toDate: input.denNgay ?? null };
+    const draft = { id: '', kind: input.loai, targetId: target, fromDate: input.tuNgay, toDate: input.denNgay ?? null, timeShareBp: input.tyLeThoiGian ?? FULL_TIME_SHARE_BP };
     const conflicts = conflictsOf(draft, await assignmentsOf(this.prisma, input.loai, [target]));
     if (conflicts.length && status !== 'KE_HOACH') throw new ConflictException({ message: 'Còn trùng lịch nên chưa xác nhận được; lưu ở trạng thái kế hoạch rồi xử lý trùng trước.', trungLich: await this.conflictViews(me, conflicts) });
     const created = await this.prisma.$transaction(async (tx) => {
       const row = await tx.resourceAssignment.create({
         data: {
           projectId: input.duAnId, kind: input.loai, machineId: input.loai === 'MAY' ? target : null, crewId: input.loai === 'TO_DOI' ? target : null, workerId: input.loai === 'CONG_NHAN' ? target : null,
+          employeeId: input.loai === 'NHAN_VIEN' ? target : null,
           fromDate: input.tuNgay, toDate: input.denNgay ?? null, status, note: input.ghiChu || null, transportCost: input.chiPhiVanChuyen ?? null, createdById: me.userId,
+          ...(input.loai === 'NHAN_VIEN'
+            ? { timeShareBp: input.tyLeThoiGian ?? FULL_TIME_SHARE_BP, keyRole: input.vaiTroChuChot ?? null, roleText: input.vaiTroGhiChu || null, decisionNo: input.soQuyetDinh || null }
+            : {}),
         },
       });
       await writeAudit(tx, { entityType: 'ResourceAssignment', entityId: row.id, action: 'TAO', projectId: input.duAnId, userId: me.userId, after: row });
+      if (status === 'XAC_NHAN') await this.onEmployeeConfirmed(tx, row, me);
       return row;
     });
     if (status === 'XAC_NHAN') await this.notifyMove(created);
@@ -148,15 +204,21 @@ export class DispatchController {
     if (input.chiPhiVanChuyen !== undefined && !canAnywhere(me, 'DON_GIA_NOI_BO_XEM')) problems.push('Bạn không có quyền ghi chi phí vận chuyển (cần quyền DON_GIA_NOI_BO_XEM).');
     if (input.chiPhiVanChuyen != null && before.kind !== 'MAY') problems.push('Chi phí vận chuyển chỉ ghi cho điều động máy.');
     if (input.chiPhiVanChuyen != null && input.chiPhiVanChuyen < 0n) problems.push('Chi phí vận chuyển không được âm.');
+    if (before.kind !== 'NHAN_VIEN' && EMPLOYEE_FIELDS.some((f) => input[f] != null)) problems.push('Tỷ lệ thời gian, vai trò, số quyết định chỉ ghi cho điều động nhân viên.');
     if (problems.length) throw new BadRequestException({ message: 'Điều động chưa hợp lệ.', chiTiet: problems });
+    const share = input.tyLeThoiGian ?? before.timeShareBp;
     if (HOLDING_STATUSES.includes(before.status)) {
-      const conflicts = conflictsOf({ id, kind: before.kind, targetId: targetIdOf(before), fromDate: from, toDate: to }, await assignmentsOf(this.prisma, before.kind, [targetIdOf(before)]));
+      const conflicts = conflictsOf({ id, kind: before.kind, targetId: targetIdOf(before), fromDate: from, toDate: to, timeShareBp: share }, await assignmentsOf(this.prisma, before.kind, [targetIdOf(before)]));
       if (conflicts.length) throw new ConflictException({ message: 'Ngày mới trùng lịch với điều động khác của cùng đối tượng; điều động đã xác nhận không sửa thành trùng được.', trungLich: await this.conflictViews(me, conflicts) });
     }
     const after = await this.prisma.$transaction(async (tx) => {
       const row = await tx.resourceAssignment.update({
         where: { id },
-        data: { fromDate: from, toDate: to, ...('ghiChu' in input ? { note: input.ghiChu || null } : {}), ...(input.chiPhiVanChuyen !== undefined ? { transportCost: input.chiPhiVanChuyen } : {}) },
+        data: {
+          fromDate: from, toDate: to, ...('ghiChu' in input ? { note: input.ghiChu || null } : {}), ...(input.chiPhiVanChuyen !== undefined ? { transportCost: input.chiPhiVanChuyen } : {}),
+          ...(input.tyLeThoiGian !== undefined ? { timeShareBp: input.tyLeThoiGian } : {}), ...('vaiTroChuChot' in input ? { keyRole: input.vaiTroChuChot ?? null } : {}),
+          ...('vaiTroGhiChu' in input ? { roleText: input.vaiTroGhiChu || null } : {}), ...('soQuyetDinh' in input ? { decisionNo: input.soQuyetDinh || null } : {}),
+        },
       });
       await writeAudit(tx, { entityType: 'ResourceAssignment', entityId: id, action: 'SUA', projectId: before.projectId, userId: me.userId, before, after: row });
       return row;
@@ -189,10 +251,32 @@ export class DispatchController {
     const after = await this.prisma.$transaction(async (tx) => {
       const row = await tx.resourceAssignment.update({ where: { id }, data: { status: to, toDate, ...(input.ghiChu ? { note: input.ghiChu } : {}) } });
       await writeAudit(tx, { entityType: 'ResourceAssignment', entityId: id, action: 'DOI_TRANG_THAI', projectId: before.projectId, userId: me.userId, before: { trangThai: before.status }, after: { trangThai: to, denNgay: iso(toDate) } });
+      if (to === 'XAC_NHAN') await this.onEmployeeConfirmed(tx, row, me);
+      if (to === 'KET_THUC') await this.onEmployeeEnded(tx, row, me);
       return row;
     });
     if (to === 'XAC_NHAN') await this.notifyMove(after);
     return (await this.views(me, [after]))[0];
+  }
+
+  /**
+   * M19-3 (docs/52 mục 4.3, kiểm thử M19 số 7): áp vai trò ĐỀ XUẤT cho tài khoản của nhân viên ở dự án của điều động. Chỉ người có
+   * NGUOI_DUNG_QUAN_LY (toàn công ty) bấm áp; chỉ áp được vai trò đang được đề xuất. Phần mềm không tự gán.
+   */
+  @Post('dieu-dong/:id/ap-vai-tro')
+  async applyRole(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    if (me.external || !can(me, 'NGUOI_DUNG_QUAN_LY', null)) throw new ForbiddenException('Chỉ người quản lý người dùng (toàn công ty) áp được vai trò.');
+    const input = parseInput(ApplyRoleInput, body);
+    const row = zUuid.safeParse(id).success ? await this.prisma.resourceAssignment.findUnique({ where: { id } }) : null;
+    if (!row || row.kind !== 'NHAN_VIEN') throw new NotFoundException('Không tìm thấy điều động nhân viên.');
+    const suggestion = await this.roleSuggestion(row);
+    if (!suggestion || !suggestion.vaiTro.includes(input.vaiTro)) throw new ConflictException('Vai trò này không nằm trong đề xuất của điều động (điều động chưa xác nhận, nhân viên chưa có tài khoản, hoặc đã có vai trò).');
+    const created = await this.prisma.$transaction(async (tx) => {
+      const ra = await tx.roleAssignment.create({ data: { userId: suggestion.taiKhoanId, role: input.vaiTro as 'CHI_HUY_TRUONG', projectId: row.projectId } });
+      await writeAudit(tx, { entityType: 'RoleAssignment', entityId: ra.id, action: 'TAO', projectId: row.projectId, userId: me.userId, after: { ...ra, tuDieuDong: row.id } });
+      return ra;
+    });
+    return { id: created.id, taiKhoanId: created.userId, vaiTro: created.role, duAnId: created.projectId };
   }
 
   // ---------------------------------------------------------------- Nơi đang ở, sắp về – sắp đi
@@ -227,7 +311,10 @@ export class DispatchController {
     // kết luận; dự án đích người xem không thấy thì ghi "dự án khác".
     const mine: AssignmentRow[] = await this.prisma.resourceAssignment.findMany({ where: { projectId, status: { notIn: ['HUY'] }, fromDate: { lte: end } } });
     const targets = (k: ResourceKind) => [...new Set(mine.filter((a) => a.kind === k).map(targetIdOf))];
-    const related = [...(await assignmentsOf(this.prisma, 'MAY', targets('MAY'))), ...(await assignmentsOf(this.prisma, 'TO_DOI', targets('TO_DOI'))), ...(await assignmentsOf(this.prisma, 'CONG_NHAN', targets('CONG_NHAN')))];
+    const related = [
+      ...(await assignmentsOf(this.prisma, 'MAY', targets('MAY'))), ...(await assignmentsOf(this.prisma, 'TO_DOI', targets('TO_DOI'))), ...(await assignmentsOf(this.prisma, 'CONG_NHAN', targets('CONG_NHAN'))),
+      ...(await assignmentsOf(this.prisma, 'NHAN_VIEN', targets('NHAN_VIEN'))),
+    ];
     const moves = upcomingMovements(related, projectId, at, UPCOMING_DAYS);
     const names = await this.targetNames(moves.map((m) => m.assignment.row));
     const projects = await this.projectNames(me, moves.map((m) => m.assignment.projectId));
@@ -245,7 +332,12 @@ export class DispatchController {
   // ---------------------------------------------------------------- Nội bộ
 
   private async rowOr404(me: UserContext, id: string): Promise<AssignmentRow> {
-    const row = zUuid.safeParse(id).success ? await this.prisma.forUser(me).resourceAssignment.findUnique({ where: { id } }) : null;
+    if (!zUuid.safeParse(id).success) throw new NotFoundException('Không tìm thấy điều động.');
+    let row: AssignmentRow | null = await this.prisma.forUser(me).resourceAssignment.findUnique({ where: { id } });
+    if (!row && this.hrWide(me)) {
+      const any = await this.prisma.resourceAssignment.findUnique({ where: { id } });
+      row = any?.kind === 'NHAN_VIEN' ? any : null;
+    }
     if (!row) throw new NotFoundException('Không tìm thấy điều động.');
     return row;
   }
@@ -261,27 +353,34 @@ export class DispatchController {
       if (!c) return ['Không tìm thấy tổ đội.'];
       return c.active ? [] : ['Tổ đội đã ngừng dùng nên không điều động được.'];
     }
+    if (kind === 'NHAN_VIEN') {
+      const e = await this.prisma.employee.findUnique({ where: { id }, select: { status: true } });
+      if (!e) return ['Không tìm thấy nhân viên.'];
+      return e.status === 'DA_NGHI' ? ['Nhân viên đã nghỉ việc nên không điều động được.'] : [];
+    }
     const w = await this.prisma.worker.findUnique({ where: { id }, select: { id: true } });
     return w ? [] : ['Không tìm thấy công nhân.'];
   }
 
   private async targetNames(rows: readonly AssignmentRow[]): Promise<Map<string, string>> {
     const ids = (k: ResourceKind) => [...new Set(rows.filter((r) => r.kind === k).map(targetIdOf))];
-    const [machines, crews, workers] = await Promise.all([
+    const [machines, crews, workers, employees] = await Promise.all([
       ids('MAY').length ? this.prisma.machine.findMany({ where: { id: { in: ids('MAY') } }, select: { id: true, code: true, name: true } }) : [],
       ids('TO_DOI').length ? this.prisma.crew.findMany({ where: { id: { in: ids('TO_DOI') } }, select: { id: true, code: true, name: true } }) : [],
       ids('CONG_NHAN').length ? this.prisma.worker.findMany({ where: { id: { in: ids('CONG_NHAN') } }, select: { id: true, code: true, fullName: true } }) : [],
+      ids('NHAN_VIEN').length ? this.prisma.employee.findMany({ where: { id: { in: ids('NHAN_VIEN') } }, select: { id: true, code: true, fullName: true } }) : [],
     ]);
     return new Map([
       ...machines.map((m) => [`MAY:${m.id}`, `${m.code} – ${m.name}`] as const),
       ...crews.map((c) => [`TO_DOI:${c.id}`, `${c.code} – ${c.name}`] as const),
       ...workers.map((w) => [`CONG_NHAN:${w.id}`, `${w.code} – ${w.fullName}`] as const),
+      ...employees.map((e) => [`NHAN_VIEN:${e.id}`, `${e.code} – ${e.fullName}`] as const),
     ]);
   }
 
   /** Mã, tên dự án — chỉ dự án người xem được thấy (còn lại không có trong bảng, nơi gọi ghi "dự án khác"). */
   private async projectNames(me: UserContext, ids: readonly string[]): Promise<Map<string, { id: string; ma: string; ten: string }>> {
-    const visible = projectsWith(me, 'DU_AN_XEM');
+    const visible = this.hrWide(me) ? 'ALL' : projectsWith(me, 'DU_AN_XEM');
     const wanted = [...new Set(ids)].filter((id) => inProjectSet(visible, id));
     if (!wanted.length) return new Map();
     const rows = await this.prisma.project.findMany({ where: { id: { in: wanted } }, select: { id: true, code: true, name: true } });
@@ -301,7 +400,7 @@ export class DispatchController {
     const names = await this.targetNames(rows);
     const projects = await this.projectNames(me, rows.map((r) => r.projectId));
     const byKind = async (k: ResourceKind) => assignmentsOf(this.prisma, k, [...new Set(rows.filter((r) => r.kind === k).map(targetIdOf))]);
-    const all = [...(await byKind('MAY')), ...(await byKind('TO_DOI')), ...(await byKind('CONG_NHAN'))];
+    const all = [...(await byKind('MAY')), ...(await byKind('TO_DOI')), ...(await byKind('CONG_NHAN')), ...(await byKind('NHAN_VIEN'))];
     return Promise.all(
       rows.map(async (r) => {
         const like = toLike(r);
@@ -311,6 +410,12 @@ export class DispatchController {
           id: r.id, loai: r.kind, doiTuongId: like.targetId, tenDoiTuong: names.get(`${r.kind}:${like.targetId}`) ?? '', duAnId: r.projectId, maDuAn: p?.ma ?? null, tenDuAn: p?.ten ?? null,
           tuNgay: iso(r.fromDate), denNgay: iso(r.toDate), trangThai: r.status, nhanTrangThai: ASSIGNMENT_STATUS_LABELS[r.status], ghiChu: r.note,
           chiPhiVanChuyen: showMoney ? r.transportCost : null, duocXemTien: showMoney, trungLich: await this.conflictViews(me, conflicts), ghiLuc: r.createdAt,
+          ...(r.kind === 'NHAN_VIEN'
+            ? {
+              tyLeThoiGian: r.timeShareBp, vaiTroChuChot: r.keyRole, nhanVaiTroChuChot: r.keyRole ? (KEY_ROLE_LABELS[r.keyRole] ?? r.keyRole) : null, vaiTroGhiChu: r.roleText, soQuyetDinh: r.decisionNo,
+              deXuatVaiTro: await this.roleSuggestion(r), nhacGoVaiTro: await this.roleRemovalHint(r),
+            }
+            : {}),
         };
       }),
     );
@@ -318,7 +423,7 @@ export class DispatchController {
 
   /** Máy, tổ đội vừa được xác nhận về dự án: báo chỉ huy trưởng dự án đến và dự án nơi đối tượng ở ngay trước ngày bắt đầu (nếu khác). */
   private async notifyMove(row: AssignmentRow): Promise<void> {
-    if (row.kind === 'CONG_NHAN') return;
+    if (row.kind === 'CONG_NHAN' || row.kind === 'NHAN_VIEN') return;
     // Dự án đi: nơi đối tượng ở ngay trước ngày bắt đầu — kể cả điều động vừa kết thúc ngày đó (kết thúc để đi nơi khác).
     const others = (await assignmentsOf(this.prisma, row.kind, [targetIdOf(row)])).filter((a) => a.id !== row.id).map((a) => (a.status === 'KET_THUC' ? { ...a, status: 'DANG_O' as const } : a));
     const fromProject = locationAt(others, dayBefore(row.fromDate));
@@ -329,5 +434,59 @@ export class DispatchController {
     const what = `${row.kind === 'MAY' ? 'Máy' : 'Tổ'} ${names.get(`${row.kind}:${targetIdOf(row)}`) ?? ''}`;
     const message = `${what} được điều động ${fromProject ? `từ dự án ${code(fromProject)} ` : ''}về dự án ${code(row.projectId)} từ ngày ${vnDate(row.fromDate)}${row.toDate ? ` đến ${vnDate(row.toDate)}` : ''}.`;
     await notifyChiefs(this.prisma, { projectIds: [row.projectId, ...(fromProject ? [fromProject] : [])], assignmentId: row.id, message, dueDate: row.fromDate, eventKey: `XAC_NHAN:${row.updatedAt.getTime()}` });
+  }
+
+  // ---------------------------------------------------------------- M19-3: điều động nhân viên
+
+  /** Xác nhận điều động NHAN_VIEN có vai trò chủ chốt: tạo/cập nhật KeyPersonnel nối hồ sơ (PL-09, PL-43 đọc từ hồ sơ). */
+  private async onEmployeeConfirmed(tx: unknown, row: AssignmentRow, me: UserContext): Promise<void> {
+    if (row.kind !== 'NHAN_VIEN' || !row.employeeId || !row.keyRole) return;
+    await syncKeyPersonnel(tx, { projectId: row.projectId, employeeId: row.employeeId, keyRole: row.keyRole, decisionNo: row.decisionNo, userId: me.userId, at: today() });
+  }
+
+  /**
+   * Kết thúc điều động NHAN_VIEN: sinh lại công trình đã làm nguồn DIEU_DONG của nhân viên ở dự án (gộp điều động liền nhau cùng vai trò);
+   * người có tài khoản còn vai trò ở dự án thì nhắc người quản lý người dùng gỡ (không tự gỡ).
+   */
+  private async onEmployeeEnded(tx: unknown, row: AssignmentRow, me: UserContext): Promise<void> {
+    if (row.kind !== 'NHAN_VIEN' || !row.employeeId) return;
+    await rebuildDispatchHistory(tx, { employeeId: row.employeeId, projectId: row.projectId, userId: me.userId });
+    const hint = await this.roleRemovalHint(row, tx as PrismaService);
+    if (!hint) return;
+    const db = tx as PrismaService;
+    const managerRoles = (Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]).filter((r) => ROLE_PERMISSIONS[r].includes('NGUOI_DUNG_QUAN_LY'));
+    const admins = await db.roleAssignment.findMany({ where: { projectId: null, role: { in: managerRoles } }, select: { userId: true } });
+    const project = await db.project.findUnique({ where: { id: row.projectId }, select: { code: true } });
+    for (const userId of [...new Set(admins.map((a) => a.userId))]) {
+      const key = `DIEU_DONG_GO_VAI_TRO:${row.id}`;
+      if (await db.reminderNotification.findUnique({ where: { userId_key: { userId, key } }, select: { id: true } })) continue;
+      await db.reminderNotification.create({
+        data: {
+          userId, projectId: row.projectId, key, kind: 'NHAN_SU', entityId: row.id, level: 'MOC', milestone: null, channels: ['UNG_DUNG'], dueDate: row.toDate ?? today(),
+          message: `${hint.hoTen} đã kết thúc điều động ở dự án ${project?.code ?? ''}; tài khoản còn vai trò ${hint.vaiTro.join(', ')} ở dự án này — xem xét gỡ (phần mềm không tự gỡ).`,
+        },
+      });
+    }
+  }
+
+  /** Vai trò ĐỀ XUẤT theo chức danh cho điều động NHAN_VIEN đã xác nhận hoặc đang ở, khi nhân viên có tài khoản (không tự gán). */
+  private async roleSuggestion(row: AssignmentRow): Promise<{ taiKhoanId: string; vaiTro: string[] } | null> {
+    if (row.kind !== 'NHAN_VIEN' || !row.employeeId || !HOLDING_STATUSES.includes(row.status)) return null;
+    const e = await this.prisma.employee.findUnique({ where: { id: row.employeeId }, select: { userId: true, jobTitle: { select: { code: true } } } });
+    if (!e?.userId) return null;
+    const existing = await this.prisma.roleAssignment.findMany({ where: { userId: e.userId, projectId: row.projectId }, select: { role: true } });
+    const roles = suggestedRoles((await nhanSuConfig(this.prisma)).anhXaChucDanhVaiTro, e.jobTitle?.code ?? null, existing.map((r) => r.role));
+    return roles.length ? { taiKhoanId: e.userId, vaiTro: roles } : null;
+  }
+
+  /** Điều động NHAN_VIEN đã kết thúc mà tài khoản còn vai trò ở dự án (và không còn điều động khác giữ chỗ ở đó): nhắc gỡ. */
+  private async roleRemovalHint(row: AssignmentRow, db: PrismaService = this.prisma): Promise<{ hoTen: string; vaiTro: string[] } | null> {
+    if (row.kind !== 'NHAN_VIEN' || !row.employeeId || row.status !== 'KET_THUC') return null;
+    const e = await db.employee.findUnique({ where: { id: row.employeeId }, select: { userId: true, fullName: true } });
+    if (!e?.userId) return null;
+    const still = await db.resourceAssignment.count({ where: { kind: 'NHAN_VIEN', employeeId: row.employeeId, projectId: row.projectId, status: { in: [...HOLDING_STATUSES] } } });
+    if (still) return null;
+    const roles = await db.roleAssignment.findMany({ where: { userId: e.userId, projectId: row.projectId }, select: { role: true } });
+    return roles.length ? { hoTen: e.fullName, vaiTro: roles.map((r) => r.role) } : null;
   }
 }

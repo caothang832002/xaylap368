@@ -185,6 +185,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
     'Việc M20 (docs/53 mục 4.8): projectId tùy chọn. Người được giao, người liên quan và chuỗi quản lý phải thấy việc kể cả khi không có vai trò ở dự án; việc không gắn dự án có projectId null. Lớp lọc chung loại hàng projectId null và không diễn tả được người liên quan ngoài dự án. Bộ điều khiển src/work/work.controller.ts tự lọc: việc gắn dự án không riêng tư còn hiện với người có DU_AN_XEM (visibleProjects — cùng tập dự án với lớp lọc); việc không gắn dự án lọc theo người liên quan, chuỗi quản lý và đơn vị.',
   KpiScorecard:
     'Bộ chỉ tiêu M18-1 (docs/51 mục M18.4): đối tượng là dự án (projectId) hoặc đơn vị (orgUnitId, projectId null). Lớp lọc chung loại hàng projectId null nên bộ của đơn vị không diễn tả được. Bộ điều khiển src/kpi/kpi.controller.ts tự lọc: bộ dự án chỉ trong visibleProjects của người xem (cùng tập với lớp lọc) và cần KPI_XEM ở dự án; bộ đơn vị chỉ người thuộc đơn vị đó (Employee.orgUnitId, trưởng đơn vị) hoặc có KPI_XEM toàn công ty.',
+  EmployeeProjectHistory:
+    'Công trình đã làm của nhân viên (M19-3, docs/52 mục 3.3): danh mục hồ sơ nhân sự toàn công ty, projectId chỉ là liên kết tùy chọn (công trình trước khi có phần mềm thì trống). Phòng nhân sự không có DU_AN_XEM mà vẫn xem, nhập. Bộ điều khiển src/personnel/employee-history.controller.ts kiểm NHAN_SU_HO_SO_XEM / NHAN_SU_HO_SO_SUA / NANG_LUC_DANH_GIA hoặc chính nhân viên.',
   RecurringTask:
     'Mẫu việc định kỳ M20-2 (docs/53 mục 3.1): projectId tùy chọn. Người giao và người thực hiện phải thấy mẫu kể cả khi không có vai trò ở dự án. Bộ điều khiển src/work/work-recurring.controller.ts tự lọc theo người giao, người thực hiện và quyền VIEC_DINH_KY_SUA.',
 };

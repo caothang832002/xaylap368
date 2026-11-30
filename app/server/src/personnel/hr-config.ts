@@ -28,7 +28,22 @@ export interface NhanSuConfig {
    * null: chỉ in trang tóm tắt thông tin hợp đồng theo bố cục riêng của phần mềm. Phần mềm KHÔNG soạn nội dung mẫu.
    */
   mauInHopDong: string | null;
+  /**
+   * M19-3 (docs/52 mục 4.3): ánh xạ chức danh → vai trò theo dự án. Xác nhận điều động người có tài khoản thì phần mềm chỉ ĐỀ XUẤT
+   * vai trò theo bảng này; người có NGUOI_DUNG_QUAN_LY bấm áp. Không tự gán, tự gỡ quyền.
+   */
+  anhXaChucDanhVaiTro: TitleRoleMapping[];
 }
+
+export interface TitleRoleMapping {
+  /** Mã chức danh (JobTitle.code). */
+  chucDanh: string;
+  /** Vai trò nội bộ (enum Role) đề xuất gán theo dự án. */
+  vaiTro: string;
+}
+
+/** M19-3: vai trò được phép đề xuất theo dự án — vai trò nội bộ gán theo dự án (không gồm quản trị, vai trò tài khoản ngoài). */
+export const PROJECT_SUGGESTABLE_ROLES = ['CHI_HUY_TRUONG', 'KY_THUAT_HIEN_TRUONG', 'GIAM_DOC_DU_AN', 'KE_TOAN', 'THU_KHO', 'DOI_TRUONG', 'PHONG_HOP_DONG', 'PHONG_VAT_TU', 'PHONG_THIET_BI'] as const;
 
 export interface LaborContractType {
   ma: string;
@@ -65,6 +80,14 @@ export const DEFAULT_NHAN_SU_CONFIG: NhanSuConfig = {
   baoTruocHetHanNgay: 30,
   baoTruocHetThuViecNgay: 7,
   mauInHopDong: null,
+  // Mặc định hợp lý để chạy thử; 368 sửa ở Cấu hình nhân sự theo mã chức danh thật của mình.
+  anhXaChucDanhVaiTro: [
+    { chucDanh: 'CHI_HUY_TRUONG', vaiTro: 'CHI_HUY_TRUONG' },
+    { chucDanh: 'KY_SU', vaiTro: 'KY_THUAT_HIEN_TRUONG' },
+    { chucDanh: 'KY_SU_CAU', vaiTro: 'KY_THUAT_HIEN_TRUONG' },
+    { chucDanh: 'KY_SU_DUONG', vaiTro: 'KY_THUAT_HIEN_TRUONG' },
+    { chucDanh: 'THU_KHO', vaiTro: 'THU_KHO' },
+  ],
 };
 
 const CODE = /^[A-Z0-9_]{1,40}$/;
@@ -105,6 +128,24 @@ function contractTypes(value: unknown): LaborContractType[] {
   return out.length > 0 ? out : fallback();
 }
 
+function titleRoles(value: unknown): TitleRoleMapping[] {
+  const fallback = () => DEFAULT_NHAN_SU_CONFIG.anhXaChucDanhVaiTro.map((x) => ({ ...x }));
+  if (!Array.isArray(value)) return fallback();
+  const out: TitleRoleMapping[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const { chucDanh, vaiTro } = item as Record<string, unknown>;
+    if (typeof chucDanh !== 'string' || !CODE.test(chucDanh) || typeof vaiTro !== 'string' || !(PROJECT_SUGGESTABLE_ROLES as readonly string[]).includes(vaiTro)) continue;
+    const key = `${chucDanh}:${vaiTro}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ chucDanh, vaiTro });
+  }
+  // Mảng rỗng là lựa chọn hợp lệ (368 không muốn đề xuất); chỉ về mặc định khi giá trị hỏng hẳn.
+  return value.length === 0 || out.length > 0 ? out : fallback();
+}
+
 function days(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 365 ? value : fallback;
 }
@@ -119,6 +160,7 @@ export function nhanSuConfigFrom(value: unknown): NhanSuConfig {
     baoTruocHetHanNgay: days(stored.baoTruocHetHanNgay, DEFAULT_NHAN_SU_CONFIG.baoTruocHetHanNgay),
     baoTruocHetThuViecNgay: days(stored.baoTruocHetThuViecNgay, DEFAULT_NHAN_SU_CONFIG.baoTruocHetThuViecNgay),
     mauInHopDong: template,
+    anhXaChucDanhVaiTro: titleRoles(stored.anhXaChucDanhVaiTro),
   };
 }
 
