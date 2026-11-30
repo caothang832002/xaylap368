@@ -109,6 +109,13 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Ghi công, nghỉ phép có duyệt, chốt bảng công tháng làm căn cứ tính lương (M19-5).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
     ghiChu: 'Phòng nhân sự (CHAM_CONG_VP_*, NHAN_SU_HO_SO_XEM toàn công ty), chỉ huy trưởng với dòng của dự án mình, quản lý trực tiếp với đơn nghỉ của người mình quản lý, và chính nhân viên xem được. Lý do nghỉ, giấy ốm có thể chứa thông tin sức khỏe — chỉ lưu khi nhân viên tự gửi. Bảng công đã chốt là căn cứ lương, không xóa — CHUA-DOI-CHIEU.',
   },
+  // M19-5 (docs/52 mục 3.5, 4.11; PL-17, PL-16): bảng lương và tạm ứng lương. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'NHAN_VIEN_BANG_LUONG', chuThe: 'NHAN_VIEN', ten: 'Dòng lương, giá trị thành phần lương, tạm ứng lương',
+    truong: ['PayrollLine.employeeId', 'PayrollLine.contracts', 'PayrollLine.work', 'PayrollLine.payBp', 'PayrollLine.grossIncome', 'PayrollLine.totalDeduction', 'PayrollLine.advanceDeduction', 'PayrollLine.netPay', 'PayrollLine.employerContribution', 'PayrollLineItem.amount', 'PayrollLineItem.suggestedAmount', 'PayrollLineItem.editReason', 'SalaryAdvance.employeeId', 'SalaryAdvance.date', 'SalaryAdvance.amount', 'SalaryAdvance.reason', 'SalaryAdvance.decisionNote'],
+    mucDich: 'Tính lương theo công và hợp đồng, khấu trừ, tạm ứng lương; căn cứ chứng từ kế toán chi lương.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Chỉ người có LUONG_XEM (toàn công ty) và chính nhân viên thấy số tiền; xem kỳ lương ghi nhật ký truy cập nhóm HO_SO_NHAN_SU. Bảng lương đã chốt là chứng từ kế toán (PL-16): không xóa trong thời hạn lưu, ẩn danh hóa phần không bắt buộc — CHUA-DOI-CHIEU.',
+  },
   {
     ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
     mucDich: 'Lưu vết mỗi lần AI đề xuất và người duyệt (PL-18).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Văn bản tự do có thể chứa tên người. Chỉ gửi ra dịch vụ ngoài khi dự án bật cho phép (mặc định tắt).',
@@ -327,6 +334,17 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'LeaveBalance.updatedById',
   'AttendancePeriod.closedById',
   'AttendancePeriod.reopenedById',
+  // M19-5: người sửa thành phần lương, người lập, trình, chốt, hủy chốt kỳ lương, người sửa mục lương, người lập, quyết định tạm ứng —
+  // vết thao tác của chứng từ lương, giữ.
+  'PayComponent.createdById',
+  'PayComponent.updatedById',
+  'PayrollPeriod.createdById',
+  'PayrollPeriod.submittedById',
+  'PayrollPeriod.closedById',
+  'PayrollPeriod.unclosedById',
+  'PayrollLineItem.editedById',
+  'SalaryAdvance.createdById',
+  'SalaryAdvance.decidedById',
   // M17-2: người lập, người phụ trách, người chuyển thành dự án của cơ hội dự thầu; người lập hồ sơ nộp (không sửa); người ghi, trả lời làm rõ — hồ sơ dự thầu của công ty, giữ.
   'BidOpportunity.createdById',
   'BidOpportunity.ownerId',

@@ -21,6 +21,7 @@ export const DOC_TYPE_NAMES: Record<string, string> = {
   QUYET_DINH_DU_THAU: 'Quyết định dự thầu',
   DE_NGHI_CHI: 'Đề nghị chi',
   KPI: 'Kết quả bộ chỉ tiêu',
+  BANG_LUONG: 'Bảng lương',
   KHAC: 'Tờ trình khác',
 };
 export const DOC_TYPE_CODES = Object.keys(DOC_TYPE_NAMES);

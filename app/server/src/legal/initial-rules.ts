@@ -211,4 +211,30 @@ export const INITIAL_RULES: InitialRule[] = [
     note: 'Đề xuất PL-61 (docs/52 mục 4.11), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập mức, vùng kèm căn cứ; chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
     legalStatus: 'CHUA_DOI_CHIEU',
   },
+  {
+    // M19-5 (docs/52 mục 4.6; đề xuất PL-59): bảo hiểm bắt buộc phần người lao động và phần công ty. Tỷ lệ theo phần, mức trần căn cứ
+    // đóng là tham số ĐỂ TRỐNG (không đặt theo trí nhớ). Chưa PHAP_CHE_XAC_NHAN thì bảng lương chỉ hiện gợi ý, không tự điền số tiền.
+    code: 'PL-59-BAO-HIEM-BAT-BUOC',
+    description: 'Bảo hiểm xã hội, y tế, thất nghiệp bắt buộc: tỷ lệ đóng của người lao động và công ty, mức trần căn cứ đóng (bảng lương chỉ gợi ý khi chưa được pháp chế xác nhận).',
+    basisDocument: 'Luật Bảo hiểm xã hội, Luật Bảo hiểm y tế, Luật Việc làm và văn bản hướng dẫn hiện hành — chưa xác định điều khoản',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    // tyLePhanVanTheoPhan: { "<phần>": phần vạn } — phần là khóa ghi ở thành phần lương (ví dụ NGUOI_LAO_DONG, CONG_TY);
+    // mucTranCanCuDong: "<số đồng>" hoặc null (không trần).
+    params: { tyLePhanVanTheoPhan: null, mucTranCanCuDong: null },
+    note: 'Đề xuất PL-59 (docs/52 mục 4.11), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập kèm căn cứ; chỉ gợi ý, không tự tính tiền. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
+  {
+    // M19-5 (docs/52 mục 4.6; đề xuất PL-60): thuế thu nhập cá nhân khấu trừ từ tiền lương. Giảm trừ, biểu thuế là tham số ĐỂ TRỐNG.
+    code: 'PL-60-THUE-TNCN',
+    description: 'Thuế thu nhập cá nhân từ tiền lương, tiền công: giảm trừ bản thân, người phụ thuộc, biểu thuế lũy tiến (bảng lương chỉ gợi ý khi chưa được pháp chế xác nhận).',
+    basisDocument: 'Luật Thuế thu nhập cá nhân và văn bản hướng dẫn hiện hành — chưa xác định điều khoản',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    // giamTruBanThan, giamTruMoiNguoiPhuThuoc: "<số đồng>"; bieuThue: [{ den: "<số đồng>" | null, tyLePhanVan }].
+    params: { giamTruBanThan: null, giamTruMoiNguoiPhuThuoc: null, bieuThue: null },
+    note: 'Đề xuất PL-60 (docs/52 mục 4.11), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập kèm căn cứ; chỉ gợi ý, không tự tính tiền. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
 ];

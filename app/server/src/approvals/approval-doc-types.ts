@@ -23,6 +23,7 @@ export const DOC_TYPES = [
   'QUYET_DINH_DU_THAU',
   'DE_NGHI_CHI',
   'KPI',
+  'BANG_LUONG',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -100,9 +101,13 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   GIA_DU_THAU: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   // M17-2 (docs/51 mục M17.5): quyết định tham gia dự thầu — mặc định ban giám đốc (toàn công ty); cơ hội chưa thuộc dự án.
   QUYET_DINH_DU_THAU: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
-  DE_NGHI_CHI: oneLevel(['GIAM_DOC_DU_AN']),
+  // M19-5: tạm ứng lương (không thuộc dự án) trình loại này — thêm kế toán trưởng (vai trò toàn công ty). Chưa phải quy chế của 368.
+  DE_NGHI_CHI: oneLevel(['GIAM_DOC_DU_AN', 'KE_TOAN_TRUONG']),
   // M18-1 (docs/51 mục M18.4): duyệt kết quả bộ chỉ tiêu — mặc định ban giám đốc (toàn công ty). Người thuộc đối tượng được đánh giá bị loại.
   KPI: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
+  // M19-5 (docs/52 mục 4.6): bảng lương — mặc định cấp 1 kế toán trưởng, cấp 2 ban giám đốc (toàn công ty). Bảng mặc định do phiên tự
+  // động đặt, chưa phải quy chế của 368 (368 sửa ở bảng hạn mức).
+  BANG_LUONG: [{ bac: 1, dieuKien: [], cap: [level(1, ['KE_TOAN_TRUONG'], 'TOAN_CONG_TY'), level(2, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -247,6 +252,17 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     docInfo: async (db, id) => {
       const r = await db.kpiScorecard.findUnique({ where: { id } });
       return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.closedById ?? r.createdById, title: `Bộ chỉ tiêu ${r.fromDate.toISOString().slice(0, 10)} – ${r.toDate.toISOString().slice(0, 10)}` };
+    },
+  },
+  // M19-5: chứng từ là kỳ lương (không thuộc dự án, không đưa số tiền vào bộ duyệt — lương từng người chỉ xem ở trang kỳ lương theo
+  // LUONG_XEM). Trình, duyệt ở trang kỳ lương (src/payroll).
+  BANG_LUONG: {
+    ten: 'Bảng lương',
+    soTien: 'KHONG',
+    quyenXemTien: 'LUONG_XEM',
+    docInfo: async (db, id) => {
+      const r = await db.payrollPeriod.findUnique({ where: { id } });
+      return r && { projectId: null, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Bảng lương tháng ${r.month.toISOString().slice(0, 7)}` };
     },
   },
   // Tờ trình khác: không có bảng chứng từ riêng; số tiền, dự án, hợp đồng, số ngày do người trình nhập. Trình, duyệt qua API chung.

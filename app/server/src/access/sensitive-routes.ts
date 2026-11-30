@@ -85,6 +85,9 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'hop-dong-lao-dong/:id', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'hop-dong-lao-dong/:id/hieu-luc', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'hop-dong-lao-dong/:id/ban-in', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  // M19-5 (docs/52 mục 4.10): xem kỳ lương (lương từng người), tạm ứng lương.
+  { method: 'GET', path: 'bang-luong/:id', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'tam-ung-luong', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */
