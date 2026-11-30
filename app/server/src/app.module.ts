@@ -95,6 +95,7 @@ import { WorkTypesController } from './output/work-types.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { EmployeesController } from './personnel/employees.controller.js';
 import { LaborContractsController } from './personnel/labor-contracts.controller.js';
+import { AttendanceController } from './personnel/attendance.controller.js';
 import { EmployeeHistoryController } from './personnel/employee-history.controller.js';
 import { DossiersController } from './dossiers/dossiers.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
@@ -142,6 +143,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     GuaranteesController,
     PersonnelController,
     EmployeesController, // M19-1: hồ sơ nhân viên, chức danh, dữ liệu riêng tư, tệp hồ sơ, cấu hình nhanSu
+    AttendanceController, // M19-4: chấm công văn phòng, ngày lễ, đơn nghỉ, phép năm, bảng công tháng hợp nhất (PL-52 cảnh báo)
     LaborContractsController, // M19-2: hợp đồng lao động, phụ lục, giá trị hiệu lực tại ngày, PL-57, PL-61 (cảnh báo)
     EmployeeHistoryController, // M19-3: công trình đã làm, tổng kinh nghiệm
     RemindersController,

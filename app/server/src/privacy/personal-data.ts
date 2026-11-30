@@ -102,6 +102,13 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Quản lý quan hệ lao động: loại, thời hạn, thử việc, chức danh, nơi làm việc, lương theo hợp đồng (căn cứ tính lương M19-5).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
     ghiChu: 'Người có NHAN_SU_HO_SO_XEM, HOP_DONG_LD_SUA (toàn công ty) và chính nhân viên xem được; lương, phụ cấp chỉ người có LUONG_XEM và chính nhân viên; xem chi tiết, bản in ghi nhật ký truy cập nhóm HO_SO_NHAN_SU; vết sửa chỉ ghi tên trường. Bản ký lưu ở tệp hồ sơ nhóm HOP_DONG_LD.',
   },
+  // M19-4 (docs/52 mục 3.4, 4.11; PL-17): chấm công văn phòng, đơn nghỉ, phép năm, bảng công tháng. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'NHAN_VIEN_CHAM_CONG', chuThe: 'NHAN_VIEN', ten: 'Chấm công văn phòng, đơn nghỉ, phép năm, bảng công tháng',
+    truong: ['AttendanceEntry.employeeId', 'AttendanceEntry.date', 'AttendanceEntry.symbol', 'AttendanceEntry.overtimeMinutes', 'AttendanceEntry.note', 'LeaveRequest.employeeId', 'LeaveRequest.symbol', 'LeaveRequest.fromDate', 'LeaveRequest.toDate', 'LeaveRequest.reason', 'LeaveRequest.employeeFileId', 'LeaveRequest.decisionNote', 'LeaveBalance.employeeId', 'LeaveBalance.entitledBp', 'LeaveBalance.basis', 'AttendanceSummary.employeeId', 'AttendanceSummary.days'],
+    mucDich: 'Ghi công, nghỉ phép có duyệt, chốt bảng công tháng làm căn cứ tính lương (M19-5).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Phòng nhân sự (CHAM_CONG_VP_*, NHAN_SU_HO_SO_XEM toàn công ty), chỉ huy trưởng với dòng của dự án mình, quản lý trực tiếp với đơn nghỉ của người mình quản lý, và chính nhân viên xem được. Lý do nghỉ, giấy ốm có thể chứa thông tin sức khỏe — chỉ lưu khi nhân viên tự gửi. Bảng công đã chốt là căn cứ lương, không xóa — CHUA-DOI-CHIEU.',
+  },
   {
     ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
     mucDich: 'Lưu vết mỗi lần AI đề xuất và người duyệt (PL-18).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Văn bản tự do có thể chứa tên người. Chỉ gửi ra dịch vụ ngoài khi dự án bật cho phép (mặc định tắt).',
@@ -312,6 +319,14 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'EmployeeProjectHistory.confirmedById',
   // M19-3c: người ghi dòng lịch sử trạng thái nhân viên (bảng chỉ thêm) — vết thao tác, giữ.
   'EmployeeStatusHistory.createdById',
+  // M19-4: người chấm công, người lập, người duyệt đơn nghỉ, người nhập phép năm, ngày lễ, người chốt, mở lại bảng công — vết thao tác, giữ.
+  'Holiday.createdById',
+  'AttendanceEntry.createdById',
+  'LeaveRequest.createdById',
+  'LeaveRequest.approverId',
+  'LeaveBalance.updatedById',
+  'AttendancePeriod.closedById',
+  'AttendancePeriod.reopenedById',
   // M17-2: người lập, người phụ trách, người chuyển thành dự án của cơ hội dự thầu; người lập hồ sơ nộp (không sửa); người ghi, trả lời làm rõ — hồ sơ dự thầu của công ty, giữ.
   'BidOpportunity.createdById',
   'BidOpportunity.ownerId',
