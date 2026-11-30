@@ -5514,8 +5514,10 @@ model WorkTask {
   approvedReportAt    DateTime?
   completedAt         DateTime?
   autoCompleted       Boolean              @default(false)
-  /// Mẫu việc định kỳ (M20-2). Cột để sẵn, chưa có khóa ngoại.
+  /// Mẫu việc định kỳ sinh ra việc này (M20-2).
   recurringTaskId     String?              @db.Uuid
+  /// Ngày sinh của kỳ. Cùng mẫu và cùng ngày chỉ một việc.
+  occurrenceOn        DateTime?            @db.Date
   source              WorkTaskSource       @default(TAY)
   /// Người duyệt kết quả được chỉ định. Trống = người giao. Không được là người thực hiện.
   reviewerId          String?              @db.Uuid
@@ -5527,15 +5529,17 @@ model WorkTask {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
-  parent     WorkTask?           @relation("WorkTaskTree", fields: [parentId], references: [id])
-  children   WorkTask[]          @relation("WorkTaskTree")
-  members    WorkTaskMember[]
-  checks     WorkTaskCheckItem[]
-  links      WorkTaskLink[]
-  events     WorkTaskEvent[]
-  review     WorkTaskReview?
-  extensions WorkTaskExtension[]
+  parent        WorkTask?           @relation("WorkTaskTree", fields: [parentId], references: [id])
+  children      WorkTask[]          @relation("WorkTaskTree")
+  members       WorkTaskMember[]
+  checks        WorkTaskCheckItem[]
+  links         WorkTaskLink[]
+  events        WorkTaskEvent[]
+  review        WorkTaskReview?
+  extensions    WorkTaskExtension[]
+  recurringTask RecurringTask?      @relation(fields: [recurringTaskId], references: [id])
 
+  @@unique([recurringTaskId, occurrenceOn])
   @@index([assigneeId, status])
   @@index([assignerId])
   @@index([projectId])
@@ -5880,3 +5884,61 @@ model KpiScorecardLine {
 
   @@index([scorecardId])
 }
+// ---------------------------------------------------------------------------
+// M20-2 (docs/53 mục 3.1 định kỳ, 3.2, 4.4, 4.5): mẫu việc định kỳ.
+// projectId tùy chọn, không khai quan hệ Prisma sang Project (cùng lý do WorkTask). Khóa ngoại nằm ở migration.
+// ---------------------------------------------------------------------------
+
+enum RecurringRule {
+  HANG_NGAY_LAM_VIEC
+  HANG_TUAN
+  HANG_THANG
+  HANG_QUY
+}
+
+/// Mẫu sinh việc theo kỳ. Một mẫu một ngày sinh đúng một việc (khóa ở WorkTask và ở nhật ký kỳ bỏ qua).
+model RecurringTask {
+  id            String        @id @default(uuid()) @db.Uuid
+  title         String
+  description   String?
+  assignerId    String        @db.Uuid
+  assigneeId    String        @db.Uuid
+  projectId     String?       @db.Uuid
+  orgUnitId     String?       @db.Uuid
+  rule          RecurringRule
+  /// 1 = thứ hai … 7 = chủ nhật. Chỉ dùng với HANG_TUAN.
+  weekday       Int?
+  /// Ngày trong tháng (1–31). Tháng ngắn thì lấy ngày cuối. Dùng với HANG_THANG và HANG_QUY.
+  monthDay      Int?
+  /// Hạn = ngày sinh cộng số ngày lịch này. 0 = hết ngày sinh.
+  dueOffsetDays Int
+  /// Nội dung các mục kiểm mẫu, theo thứ tự.
+  checklist     Json
+  startsOn      DateTime      @db.Date
+  endsOn        DateTime?     @db.Date
+  enabled       Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tasks WorkTask[]
+  skips RecurringTaskSkip[]
+
+  @@index([assignerId])
+  @@index([assigneeId])
+  @@index([enabled])
+}
+
+/// Kỳ không sinh vì máy chủ ngừng quá một kỳ. Không phải việc.
+model RecurringTaskSkip {
+  id              String   @id @default(uuid()) @db.Uuid
+  recurringTaskId String   @db.Uuid
+  occurrenceOn    DateTime @db.Date
+  reason          String
+  createdAt       DateTime @default(now())
+
+  template RecurringTask @relation(fields: [recurringTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([recurringTaskId, occurrenceOn])
+  @@index([recurringTaskId])
+}
+

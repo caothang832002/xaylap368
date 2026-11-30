@@ -83,6 +83,8 @@ import { MachineBoardController } from './machines/machine-board.controller.js';
 import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
 import { TodayController } from './today/today.controller.js';
+import { WorkInboxController } from './work/work-inbox.controller.js';
+import { WorkRecurringController } from './work/work-recurring.controller.js';
 import { WorkTasksController } from './work/work.controller.js';
 import { KpiController } from './kpi/kpi.controller.js';
 import { OutputConfigController } from './output/output-config.controller.js';
@@ -198,6 +200,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     DispatchController, // M13-8: điều động máy, tổ đội, công nhân; nơi đang ở; sắp về – sắp đi
     TodayController, // M26-1: trang Hôm nay — nguồn việc, nhắc hạn, nút làm nhanh, dự án gần đây, trang đầu
     KpiController, // M18-1: bộ chỉ tiêu KPI dự án và đơn vị — thư viện, mẫu, bộ, chốt kỳ, điều chỉnh, duyệt M14 loại KPI
+    WorkRecurringController, // M20-2: mẫu định kỳ — đăng ký trước `cong-viec/:id`
+    WorkInboxController, // M20-2: Việc của tôi và tắt nhắc theo dõi
     WorkTasksController, // M20-1: giao việc — dữ liệu và API, chưa có màn hình (M20-3)
     OutputConfigController, // M21-1: cấu hình sanLuong
     WorkTypesController, // M21-1: danh mục loại công việc (cây), gắn dòng BOQ kèm hệ số quy đổi và gợi ý

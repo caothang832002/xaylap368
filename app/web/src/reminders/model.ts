@@ -19,7 +19,9 @@ export type ReminderKind =
   // M16-1b (docs/51 mục M16.4): mẻ trộn vượt sai số cân chưa ghi cách xử lý — không thuộc dự án. Màn hình nguồn (Trạm trộn): việc M16-4.
   | 'TRAM_TRON'
   // M17-1 (docs/51 mục M17.4): chứng chỉ năng lực doanh nghiệp sắp hết hạn — không thuộc dự án. Màn hình nguồn (Hồ sơ năng lực): việc M17-4.
-  | 'DAU_THAU';
+  | 'DAU_THAU'
+  // M20-2 (docs/53 mục 4.4): nhắc việc. Việc không gắn dự án vẫn mở được. Màn hình nguồn: việc M20-3.
+  | 'CONG_VIEC';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -68,6 +70,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   TRAM_TRON: 'Trạm trộn', // M16-1b: mẻ trộn vượt sai số cân chưa xử lý (không thuộc dự án); màn hình M16-4
   DAU_THAU: 'Đấu thầu', // M17-1, M17-2: chứng chỉ năng lực doanh nghiệp, hạn nộp thầu, hạn làm rõ (không thuộc dự án); màn hình M17-4
   MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
+  CONG_VIEC: 'Công việc', // M20-2: nhắc việc; màn hình M20-3
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
 
@@ -92,6 +95,12 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   if (loai === 'MOC_HOP_DONG') return `moc/${id}`;
   // M17-4: đấu thầu — hạn nộp mở cơ hội, hạn làm rõ mở danh sách cơ hội; chứng chỉ doanh nghiệp chờ màn hình Hồ sơ năng lực (M17-4c).
   if (loai === 'DAU_THAU') return bidReminderPath(id, khoa);
+  // M20-2: việc mở được cả khi không gắn dự án. Tóm tắt về Việc của tôi; mẫu định kỳ về đúng mẫu.
+  if (loai === 'CONG_VIEC') {
+    if (id === 'tom-tat' || khoa?.includes(':tom-tat:')) return 'viec-cua-toi';
+    if (khoa?.includes(':mau:')) return `cong-viec/dinh-ky/${id}`;
+    return `cong-viec/${id}`;
+  }
   if (!duAnId) return null;
   if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
   // M12-4: việc chậm, việc có nguy cơ trễ mốc hợp đồng — mở chi tiết công việc (mã của dòng nhắc là mã công việc; trang tự dò bản tiến độ).

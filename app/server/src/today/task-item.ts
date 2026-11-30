@@ -20,6 +20,8 @@ export interface TaskDraft {
   href: string;
   group: TaskGroup;
   entityId: string;
+  /** Việc M20 đang chờ chính người này bấm nhận. Nguồn khác không đặt. */
+  waitingAccept?: boolean;
 }
 
 const URGENCY_RANK: Record<Urgency, number> = { QUA_HAN: 0, DEN_HAN: 1, KHAN: 2, BINH_THUONG: 3 };

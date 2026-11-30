@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { accessFacts, canSeeTask, commandsProject, isRelated, type AccessFacts, type TaskAccessRow } from './work-access.js';
 import { approvalWaitExceeded, lateWorkingDays, parseDue, pausedWorkingDays, shiftDue } from './work-calendar.js';
 import { GIAO_VIEC_SETTING_KEY, giaoViecConfig, giaoViecConfigFrom, type GiaoViecConfig } from './work-config.js';
+import { generateRecurringTasks } from './work-generate.js';
 import { LINK_TYPES, presentLink } from './work-links.js';
 
 const PRIORITIES = ['THAP', 'BINH_THUONG', 'CAO', 'KHAN'] as const;
@@ -180,30 +181,33 @@ export class WorkTasksController {
     const now = input.luc ? parseDue(input.luc)?.at : new Date();
     if (!now) throw new BadRequestException('Thời điểm chạy phải là thời điểm ISO.');
     const config = await giaoViecConfig(this.prisma);
-    if (!config.tuHoanThanh) return { daXuLy: 0 };
-    const waiting = await this.prisma.workTask.findMany({
-      where: { status: 'CHO_DUYET_KET_QUA', reportedDoneAt: { not: null } },
-      select: { id: true, reportedDoneAt: true },
-      take: 1000,
-    });
     let done = 0;
-    for (const row of waiting) {
-      if (!row.reportedDoneAt || !approvalWaitExceeded(row.reportedDoneAt, now, config.ngayChoDuyetKetQua, config)) continue;
-      const changed = await this.prisma.$transaction(async (tx) => {
-        const updated = await tx.workTask.updateMany({
-          where: { id: row.id, status: 'CHO_DUYET_KET_QUA' },
-          data: { status: 'HOAN_THANH', autoCompleted: true, completedAt: now, progressPercent: 100 },
-        });
-        if (updated.count !== 1) return false;
-        await tx.workTaskEvent.create({
-          data: { taskId: row.id, kind: 'TU_HOAN_THANH', actorId: null, at: now, content: 'Tự hoàn thành do người giao không duyệt' },
-        });
-        await this.refreshParent(tx, row.id);
-        return true;
+    if (config.tuHoanThanh) {
+      const waiting = await this.prisma.workTask.findMany({
+        where: { status: 'CHO_DUYET_KET_QUA', reportedDoneAt: { not: null } },
+        select: { id: true, reportedDoneAt: true },
+        take: 1000,
       });
-      if (changed) done += 1;
+      for (const row of waiting) {
+        if (!row.reportedDoneAt || !approvalWaitExceeded(row.reportedDoneAt, now, config.ngayChoDuyetKetQua, config)) continue;
+        const changed = await this.prisma.$transaction(async (tx) => {
+          const updated = await tx.workTask.updateMany({
+            where: { id: row.id, status: 'CHO_DUYET_KET_QUA' },
+            data: { status: 'HOAN_THANH', autoCompleted: true, completedAt: now, progressPercent: 100 },
+          });
+          if (updated.count !== 1) return false;
+          await tx.workTaskEvent.create({
+            data: { taskId: row.id, kind: 'TU_HOAN_THANH', actorId: null, at: now, content: 'Tự hoàn thành do người giao không duyệt' },
+          });
+          await this.refreshParent(tx, row.id);
+          return true;
+        });
+        if (changed) done += 1;
+      }
     }
-    return { daXuLy: done };
+    // Sinh việc định kỳ kể cả khi tắt tự hoàn thành. Việc mới không ở trạng thái chờ duyệt nên không bị đóng ngay.
+    const generated = await generateRecurringTasks(this.prisma, now);
+    return { daXuLy: done, sinhMoi: generated.sinhMoi, boQua: generated.boQua };
   }
 
   @Get('cong-viec')

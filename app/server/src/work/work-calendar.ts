@@ -41,6 +41,40 @@ export function isWorkingDay(iso: string, calendar: WorkCalendar): boolean {
   return calendar.ngayLamViec.includes(weekday(iso));
 }
 
+/** 00:00 giờ Việt Nam của ngày `iso`. */
+export function startOfVnDay(iso: string): Date {
+  return new Date(`${iso}T00:00:00+07:00`);
+}
+
+/**
+ * Số giờ nằm trên ngày làm việc từ `from` đến `to` (M20-2, chờ nhận).
+ * Ngày nghỉ không tính. Cùng một ngày làm việc thì lấy đúng số giờ trôi qua.
+ * Thứ sáu 10:00 đến thứ hai 10:00 = 24 (14 giờ thứ sáu + 10 giờ thứ hai).
+ */
+export function workingHoursElapsed(from: Date, to: Date, calendar: WorkCalendar): number {
+  if (to.getTime() <= from.getTime()) return 0;
+  const startDay = vnDate(from);
+  const endDay = vnDate(to);
+  if (startDay === endDay) {
+    if (!isWorkingDay(startDay, calendar)) return 0;
+    return (to.getTime() - from.getTime()) / 3_600_000;
+  }
+  let hours = 0;
+  if (isWorkingDay(startDay, calendar)) {
+    const next = startOfVnDay(addCalendarDays(startDay, 1));
+    hours += (next.getTime() - from.getTime()) / 3_600_000;
+  }
+  let cursor = addCalendarDays(startDay, 1);
+  for (let guard = 0; cursor < endDay && guard < 4000; guard += 1) {
+    if (isWorkingDay(cursor, calendar)) hours += 24;
+    cursor = addCalendarDays(cursor, 1);
+  }
+  if (isWorkingDay(endDay, calendar)) {
+    hours += (to.getTime() - startOfVnDay(endDay).getTime()) / 3_600_000;
+  }
+  return hours;
+}
+
 /**
  * Số ngày làm việc nằm chặt sau `fromDay` và tới hết `toDay`.
  * Cùng ngày hoặc `toDay` trước `fromDay` thì bằng 0.

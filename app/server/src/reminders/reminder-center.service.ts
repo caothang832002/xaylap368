@@ -25,6 +25,7 @@ import { mixingReminders } from '../mixing/mixing-reminders.js';
 import { haulFuelReminders } from '../mixing/haul-trips.controller.js';
 import { bidReminders } from '../bidding/bid-reminders.js';
 import { capabilityReminders } from '../bidding/capability-reminders.js';
+import { workReminders } from '../work/work-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -41,7 +42,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -95,6 +96,8 @@ export class ReminderCenterService {
       ...(await capabilityReminders(this.prisma, me, at, thresholds)),
       // M17-2 (docs/51 mục M17.4): hạn nộp thầu (mặc định 7, 3, 1 ngày), hạn làm rõ chưa trả lời (DAU_THAU_SUA toàn công ty hoặc người phụ trách).
       ...(await bidReminders(this.prisma, me, at)),
+      // M20-2 (docs/53 mục 4.4): việc sắp đến hạn, quá hạn, chưa nhận, chờ duyệt. Việc không gắn dự án có duAnId null.
+      ...(await workReminders(this.prisma, me, at)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

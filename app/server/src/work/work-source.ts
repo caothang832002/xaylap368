@@ -44,6 +44,7 @@ async function pendingFor(ctx: SourceContext): Promise<TaskDraft[]> {
       href: `cong-viec/${task.id}`,
       group,
       entityId: task.id,
+      waitingAccept: group === 'TOI_LAM' && task.status === 'CHO_NHAN' && task.assigneeId === userId,
     });
   }
   return drafts;
