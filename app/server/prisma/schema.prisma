@@ -2560,6 +2560,69 @@ model SiteIssue {
   @@index([projectId, status])
 }
 
+// ---------------------------------------------------------------- M27-3 (docs/58 mục F.3, F.4): trạng thái theo từng bên
+// Lớp xem thêm trên tồn tại, hỏi đáp, đề trình. Không thay luồng trạng thái chính của M10.
+
+/// Loại đối tượng được theo dõi trạng thái theo bên. Chỉ ba loại này (không gồm NCR — việc M31-3).
+enum PartyObjectType {
+  TON_TAI
+  HOI_DAP
+  DE_TRINH
+}
+
+/// Bên theo dõi. Nhà thầu là 368; tư vấn giám sát và chủ đầu tư là bên ngoài.
+enum PartySide {
+  NHA_THAU
+  TU_VAN_GIAM_SAT
+  CHU_DAU_TU
+}
+
+/// Trạng thái của một bên trên một đối tượng.
+enum PartyState {
+  CHUA_XEM
+  DANG_XEM
+  DONG_Y
+  KHONG_DONG_Y
+  CAN_BO_SUNG
+  KHONG_AP_DUNG
+}
+
+/// Cấu hình theo dự án: loại đối tượng nào theo dõi bên nào. Chưa có dòng = dùng mặc định trong mã
+/// (tồn tại: nhà thầu và tư vấn giám sát; hỏi đáp và đề trình: tư vấn giám sát và chủ đầu tư).
+model ProjectPartySetting {
+  id          String      @id @default(uuid()) @db.Uuid
+  projectId   String      @unique @db.Uuid
+  tonTai      PartySide[] @default([])
+  hoiDap      PartySide[] @default([])
+  deTrinh     PartySide[] @default([])
+  updatedById String?     @db.Uuid
+  updatedAt   DateTime    @updatedAt
+}
+
+/// Một lần ghi trạng thái của một bên. CHỈ THÊM: mỗi lần đổi là một dòng mới (seq tăng).
+/// Trạng thái hiện tại của bên = dòng có seq lớn nhất. Không có API sửa, xóa; cơ sở dữ liệu chặn UPDATE, DELETE.
+model PartyStatus {
+  id           String          @id @default(uuid()) @db.Uuid
+  projectId    String          @db.Uuid
+  objectType   PartyObjectType
+  objectId     String          @db.Uuid
+  party        PartySide
+  status       PartyState
+  /// Số thứ tự lần ghi của đúng bên đó trên đối tượng (1 = dòng CHUA_XEM sinh khi tạo).
+  seq          Int
+  note         String?
+  /// Tên người của bên ngoài khi người trong công ty ghi nhận hộ. Trống khi bên đó tự cập nhật hoặc khi cập nhật cột nhà thầu.
+  recordedName String?
+  onBehalf     Boolean         @default(false)
+  /// Tệp văn bản bắt buộc khi ghi nhận hộ (Attachment entityType PartyStatusEvidence, gắn mã đối tượng).
+  attachmentId String?         @unique @db.Uuid
+  updatedById  String?         @db.Uuid
+  createdAt    DateTime        @default(now())
+
+  @@unique([objectType, objectId, party, seq])
+  @@index([projectId, objectType, objectId])
+}
+
 // ---------------------------------------------------------------- M6: hồ sơ hoàn thành (docs/46 mục M6; PL-05)
 
 enum CompletionItemStatus {

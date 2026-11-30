@@ -16,6 +16,7 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { canResubmit, numberOf, SUBMITTAL_KINDS, SUBMITTAL_RESULTS, submittalStatusAfter } from './fieldwork-calc.js';
+import { seedPartyStatus } from './party-status.js';
 import { dueView, historyOf, linkProblems, projectOr404, ReasonInput, userNames, zOptionalText, zText } from './fieldwork-queries.js';
 
 const DraftInput = z.object({
@@ -77,6 +78,7 @@ export class SubmittalsController {
       const row = await tx.submittal.create({
         data: { projectId, seq, number: numberOf('DT', seq), kind: input.loai, title: input.tieuDe, recipientName: input.nguoiNhan, recipientPartnerId: input.nguoiNhanDoiTacId ?? null, wbsNodeId: input.hangMucId ?? null, createdById: me.userId },
       });
+      await seedPartyStatus(tx, projectId, 'DE_TRINH', row.id);
       await writeAudit(tx, { entityType: 'Submittal', entityId: row.id, action: 'LAP', projectId, userId: me.userId, after: row });
       return row;
     });

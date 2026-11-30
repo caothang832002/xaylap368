@@ -190,7 +190,7 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
 
 // ------------------------------------------------------------ Tệp đính kèm (M8-4)
 
-const TEP_BEN_GIAM_SAT = ['SiteDiary', 'AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi', 'SiteIssue', 'SiteIssueFix', 'ProjectDocumentVersion'] as const;
+const TEP_BEN_GIAM_SAT = ['SiteDiary', 'AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi', 'SiteIssue', 'SiteIssueFix', 'ProjectDocumentVersion', 'PartyStatusEvidence'] as const;
 
 /**
  * Loại đối tượng mà tài khoản ngoài được XEM, TẢI tệp đính kèm — và chỉ khi chính đối tượng đó họ thấy được qua lớp lọc

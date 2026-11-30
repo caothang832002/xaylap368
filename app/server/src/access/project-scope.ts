@@ -87,6 +87,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   Rfi: 'projectId',
   RfiEntry: 'projectId',
   SiteIssue: 'projectId',
+  // M27-3 (docs/58 mục F.3): trạng thái theo bên và cấu hình bên được theo dõi của dự án.
+  PartyStatus: 'projectId',
+  ProjectPartySetting: 'projectId',
   // M6 (docs/46): danh mục hồ sơ hoàn thành.
   CompletionItem: 'projectId',
   MaterialDossier: 'projectId',

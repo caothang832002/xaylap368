@@ -81,6 +81,13 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       // M8-6: thầu phụ vào được khi dự án bật cờ `thauPhuXemTonTai`, chỉ thấy tồn tại giao cho đối tác mình.
       'GET du-an/:projectId/ton-tai': '...MOI_TAI_KHOAN_NGOAI',
       'GET ton-tai/:id': '...MOI_TAI_KHOAN_NGOAI',
+      // M27-3: bên giám sát đọc và cập nhật trạng thái của bên mình. Thầu phụ không mở (việc M8-10).
+      'GET ton-tai/:id/trang-thai-ben': '...BEN_GIAM_SAT',
+      'POST ton-tai/:id/trang-thai-ben': '...BEN_GIAM_SAT',
+      'GET hoi-dap/:id/trang-thai-ben': '...BEN_GIAM_SAT',
+      'POST hoi-dap/:id/trang-thai-ben': '...BEN_GIAM_SAT',
+      'GET de-trinh/:id/trang-thai-ben': '...BEN_GIAM_SAT',
+      'POST de-trinh/:id/trang-thai-ben': '...BEN_GIAM_SAT',
       // M27-1: hồ sơ dự án — xem cây, thư mục, tài liệu, tìm, gói nén và tải tệp khi dự án mở cờ.
       'GET du-an/:projectId/ho-so/thu-muc': '...MOI_TAI_KHOAN_NGOAI',
       'GET du-an/:projectId/ho-so/thu-muc/:folderId': '...MOI_TAI_KHOAN_NGOAI',

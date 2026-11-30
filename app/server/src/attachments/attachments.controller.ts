@@ -96,6 +96,15 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: ['TON_TAI_SUA', 'TON_TAI_DONG'],
     projectOf: async (s, id) => (await s.siteIssue.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M27-3 (docs/58 mục F.4): văn bản ghi nhận hộ trạng thái của bên ngoài, gắn vào mã tồn tại, hỏi đáp hoặc đề trình.
+  // Quyền ghi trạng thái vẫn kiểm lại theo loại đối tượng ở party-status.controller.ts.
+  PartyStatusEvidence: {
+    permission: ['TON_TAI_SUA', 'DE_TRINH_LAP', 'DE_TRINH_TRA_LOI'],
+    projectOf: async (s, id) => (await s.siteIssue.findUnique({ where: { id }, select: { projectId: true } }))?.projectId
+      ?? (await s.rfi.findUnique({ where: { id }, select: { projectId: true } }))?.projectId
+      ?? (await s.submittal.findUnique({ where: { id }, select: { projectId: true } }))?.projectId
+      ?? null,
+  },
   // M6-1 (docs/46; PL-05): tệp của một mục hồ sơ hoàn thành (tài liệu chưa có nguồn tự gom, bản quét).
   CompletionItem: {
     permission: 'HO_SO_HOAN_THANH_SUA',

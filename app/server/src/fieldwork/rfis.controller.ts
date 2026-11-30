@@ -16,6 +16,7 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { numberOf } from './fieldwork-calc.js';
+import { seedPartyStatus } from './party-status.js';
 import { dueView, historyOf, linkProblems, projectOr404, ReasonInput, userNames, zOptionalText, zText } from './fieldwork-queries.js';
 
 const zImpact = z.boolean().nullable().optional();
@@ -80,6 +81,7 @@ export class RfisController {
           entries: { create: [{ projectId, kind: 'HOI', content: input.cauHoi, createdById: me.userId }] },
         },
       });
+      await seedPartyStatus(tx, projectId, 'HOI_DAP', row.id);
       await writeAudit(tx, { entityType: 'Rfi', entityId: row.id, action: 'LAP', projectId, userId: me.userId, after: row });
       return row;
     });

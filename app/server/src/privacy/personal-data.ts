@@ -69,7 +69,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   },
   {
     ma: 'TEN_TRONG_CHUNG_TU', chuThe: 'NGUOI_KHAC', ten: 'Tên người ghi tự do trong chứng từ',
-    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName'],
+    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName'],
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
   },
   {
@@ -355,6 +355,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PeriodPlanLine.responsibleUserId',
   // M25-1 (docs/58 mục B.3): người lưu bản chạy báo cáo dựng sẵn — vết lưu đối chiếu, giữ.
   'SavedReportRun.createdById',
+  // M27-3: người cập nhật trạng thái theo bên và người sửa cấu hình bên được theo dõi — vết hồ sơ, giữ.
+  'PartyStatus.updatedById',
+  'ProjectPartySetting.updatedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

@@ -15,6 +15,7 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { FIELDWORK_SETTING_KEY, ISSUE_KINDS, ISSUE_SEVERITIES, numberOf, selfCloseBlocked } from './fieldwork-calc.js';
+import { seedPartyStatus } from './party-status.js';
 import { dueView, fieldworkConfig, historyOf, linkProblems, projectOr404, ReasonInput, userNames, zOptionalText, zText } from './fieldwork-queries.js';
 
 const IssueInput = z.object({
@@ -76,6 +77,7 @@ export class SiteIssuesController {
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId}::uuid FOR UPDATE`;
       const seq = ((await tx.siteIssue.aggregate({ where: { projectId }, _max: { seq: true } }))._max.seq ?? 0) + 1;
       const row = await tx.siteIssue.create({ data: { projectId, seq, number: numberOf('TT', seq), ...dataOf(input), createdById: me.userId } });
+      await seedPartyStatus(tx, projectId, 'TON_TAI', row.id);
       await writeAudit(tx, { entityType: 'SiteIssue', entityId: row.id, action: 'MO', projectId, userId: me.userId, after: row });
       return row;
     });

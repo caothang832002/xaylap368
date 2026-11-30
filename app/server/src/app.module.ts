@@ -53,6 +53,7 @@ import { BidsController } from './bidding/bids.controller.js';
 import { EstimatesController } from './bidding/estimates.controller.js';
 import { CapabilityController } from './bidding/capability.controller.js';
 import { OverviewController } from './overview/overview.controller.js';
+import { PartyStatusController } from './fieldwork/party-status.controller.js';
 import { RfisController } from './fieldwork/rfis.controller.js';
 import { SiteIssuesController } from './fieldwork/site-issues.controller.js';
 import { EquipmentController } from './deadlines/equipment.controller.js';
@@ -175,6 +176,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SubmittalsController,
     RfisController,
     SiteIssuesController,
+    PartyStatusController, // M27-3: trạng thái theo từng bên — sinh khi tạo, cập nhật bên mình, ghi nhận hộ, cấu hình dự án
     CompletionController,
     CompletionExportController,
     MaterialDossiersController,
