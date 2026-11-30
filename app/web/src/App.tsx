@@ -4,6 +4,7 @@ import { isBareLanding, landingPath } from './today/model';
 import { AdminPage } from './pages/AdminPage';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
 import { AccountingPage } from './pages/AccountingPage';
+import { BidDetailPage, BidListPage } from './pages/BidsPage';
 import { AcceptanceDetailPage } from './pages/AcceptanceDetailPage';
 import { AcceptanceCreatePage, AcceptanceEditPage } from './pages/AcceptanceEditPage';
 import { AcceptanceProjectPage } from './pages/AcceptanceProjectPage';
@@ -227,6 +228,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'han-muc' && page && <ApprovalPoliciesPage />}
       {/* M15-4: kết nối kế toán — hộp thư đi, lỗi, ánh xạ, giao tiếp, kỳ quản trị, đối chiếu. */}
       {route.page === 'ke-toan' && page && <AccountingPage tab={route.tab} />}
+      {route.page === 'dau-thau' && page && <BidListPage view={route.view} />}
+      {route.page === 'co-hoi-du-thau' && page && <BidDetailPage id={route.id} />}
       {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
     </AppShell>

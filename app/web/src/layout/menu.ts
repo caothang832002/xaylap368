@@ -1,8 +1,9 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, Sun, TrendingUp } from 'lucide-react';
+import { Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, Sun, TrendingUp } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
+import { BID_MENU_PERMISSIONS } from '../bidding/model';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
@@ -122,6 +123,12 @@ export const MENU: MenuGroup[] = [
       // công nợ. Chỉ kế toán, kế toán trưởng, quản trị (và ban giám đốc để mở lại kỳ); trên điện thoại mở từ nút "Thêm".
       { id: 'ke-toan', label: 'Kết nối kế toán', icon: BookOpenCheck, path: () => 'ke-toan', pages: ['ke-toan'], anyPermission: ACCOUNTING_MENU_PERMISSIONS },
     ],
+  },
+  {
+    // M17-4 (docs/51 mục M17.6): nhóm kinh doanh — cơ hội dự thầu toàn công ty, không cần chọn dự án. Phòng kế hoạch, phòng hợp đồng, ban
+    // giám đốc (DAU_THAU_XEM / DAU_THAU_SUA); trên điện thoại mở từ nút "Thêm". Mục "Hồ sơ năng lực" thêm ở M17-4c.
+    title: 'Kinh doanh',
+    items: [{ id: 'dau-thau', label: 'Đấu thầu', icon: Gavel, path: () => 'dau-thau', pages: ['dau-thau', 'co-hoi-du-thau'], anyPermission: BID_MENU_PERMISSIONS }],
   },
   {
     title: 'Theo dõi',

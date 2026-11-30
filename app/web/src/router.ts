@@ -1,4 +1,5 @@
 // Định tuyến tối giản theo dấu # (không cần cấu hình máy chủ web, chạy được sau nginx).
+import type { BidListView } from './bidding/model';
 import { useEffect, useState } from 'react';
 import { isAccountingTab, type AccountingTab } from './accounting/model';
 import { isAdminTab, type AdminTab } from './admin/model';
@@ -63,6 +64,8 @@ export type Route =
   | { page: 'uy-quyen' }
   | { page: 'han-muc' }
   | { page: 'ke-toan'; tab: AccountingTab }
+  | { page: 'dau-thau'; view: BidListView }
+  | { page: 'co-hoi-du-thau'; id: string }
   | { page: 'quan-tri'; tab: AdminTab }
   | { page: 'tai-khoan' };
 
@@ -149,6 +152,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'uy-quyen') return { page: 'uy-quyen' };
   if (parts[0] === 'han-muc') return { page: 'han-muc' };
   // M15-4: kết nối kế toán toàn công ty — ke-toan/<thẻ> (hộp thư đi, lỗi, ánh xạ, giao tiếp, kỳ quản trị, đối chiếu).
+  // M17-4: đấu thầu toàn công ty (không cần chọn dự án) — dau-thau[/cot] (bảng hoặc cột theo trạng thái), dau-thau/co-hoi/<mã> (chi tiết).
+  if (parts[0] === 'dau-thau') return parts[1] === 'co-hoi' && parts[2] ? { page: 'co-hoi-du-thau', id: parts[2] } : { page: 'dau-thau', view: parts[1] === 'cot' ? 'cot' : 'bang' };
   if (parts[0] === 'ke-toan') return { page: 'ke-toan', tab: isAccountingTab(parts[1]) ? parts[1] : 'hop-thu-di' };
   // M8-7: tài khoản của tôi (tự đổi mật khẩu).
   if (parts[0] === 'tai-khoan') return { page: 'tai-khoan' };
