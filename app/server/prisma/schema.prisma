@@ -6869,3 +6869,156 @@ model ToolIncidentReport {
   @@index([sourceType, sourceId])
   @@index([toolItemId])
 }
+
+// ---------------------------------------------------------------------------
+// M19-4 (docs/52 mục 3.4, 4.4): chấm công văn phòng và ban chỉ huy, đơn nghỉ, phép năm, bảng công tháng hợp nhất.
+// Ký hiệu công là cấu hình `nhanSu.kyHieuCong`. Công ghi bằng PHẦN VẠN (10.000 = 1 công) để không dùng số thực.
+// Ngày làm việc trong tuần dùng lại cấu hình lịch `tienDo` của M12; ngày lễ do phòng nhân sự nhập (bảng Holiday, đề xuất PL-58).
+// ---------------------------------------------------------------------------
+
+enum AttendanceSource {
+  NHAP_TAY
+  DON_NGHI
+  NHAP_TEP
+}
+
+enum LeaveStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+  HUY
+}
+
+enum AttendancePeriodStatus {
+  MO
+  CHO_DUYET
+  DA_CHOT
+}
+
+/// Ngày lễ do phòng nhân sự nhập hằng năm (phần mềm không nạp sẵn — PL-58, CHUA-DOI-CHIEU).
+model Holiday {
+  id          String   @id @default(uuid()) @db.Uuid
+  date        DateTime @unique @db.Date
+  name        String
+  paid        Boolean  @default(true)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+}
+
+/// Chấm công ngày: mỗi nhân viên mỗi ngày một dòng. Công từ thẻ chấm công M13 KHÔNG lưu ở đây (dòng tính khi xem, chốt).
+model AttendanceEntry {
+  id              String           @id @default(uuid()) @db.Uuid
+  employeeId      String           @db.Uuid
+  date            DateTime         @db.Date
+  /// Mã ký hiệu công trong cấu hình nhanSu.kyHieuCong.
+  symbol          String
+  /// Công quy đổi, phần vạn (10.000 = 1 công).
+  unitsBp         Int
+  overtimeMinutes Int              @default(0)
+  /// Ban chỉ huy chấm tại dự án (tùy chọn).
+  projectId       String?          @db.Uuid
+  source          AttendanceSource @default(NHAP_TAY)
+  leaveRequestId  String?          @db.Uuid
+  note            String?
+  createdById     String?          @db.Uuid
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@index([projectId, date])
+  @@index([leaveRequestId])
+}
+
+/// Đơn nghỉ. Duyệt xong thì tự điền chấm công nguồn DON_NGHI (ngày làm việc, bỏ ngày nghỉ tuần và ngày lễ đã nhập).
+model LeaveRequest {
+  id             String      @id @default(uuid()) @db.Uuid
+  employeeId     String      @db.Uuid
+  symbol         String
+  fromDate       DateTime    @db.Date
+  toDate         DateTime    @db.Date
+  halfStart      Boolean     @default(false)
+  halfEnd        Boolean     @default(false)
+  reason         String?
+  /// Tệp kèm (giấy ốm…) — một tệp hồ sơ của chính nhân viên.
+  employeeFileId String?     @db.Uuid
+  status         LeaveStatus @default(NHAP)
+  /// Số ngày nghỉ theo lịch làm việc, phần vạn.
+  daysBp         Int         @default(0)
+  /// Vượt số phép còn lại lúc duyệt (chỉ cảnh báo, vẫn duyệt được).
+  overBalance    Boolean     @default(false)
+  approverId     String?     @db.Uuid
+  decidedAt      DateTime?
+  decisionNote   String?
+  createdById    String?     @db.Uuid
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([employeeId, fromDate])
+  @@index([status])
+}
+
+/// Phép năm: số ngày được hưởng do phòng nhân sự nhập có căn cứ (phần mềm không tự tính theo thâm niên). Phần vạn ngày.
+model LeaveBalance {
+  id           String   @id @default(uuid()) @db.Uuid
+  employeeId   String   @db.Uuid
+  year         Int
+  entitledBp   Int
+  carriedBp    Int      @default(0)
+  basis        String
+  updatedById  String?  @db.Uuid
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([employeeId, year])
+}
+
+/// Bảng công tháng theo phạm vi: đơn vị (orgUnitId) hoặc dự án (projectId — ban chỉ huy). scopeKey = "DV:<id>" | "DA:<id>".
+model AttendancePeriod {
+  id           String                 @id @default(uuid()) @db.Uuid
+  month        DateTime               @db.Date
+  scopeKey     String
+  orgUnitId    String?                @db.Uuid
+  projectId    String?                @db.Uuid
+  status       AttendancePeriodStatus @default(MO)
+  /// Lần chốt hiện tại (0 = chưa chốt lần nào). Mỗi lần chốt chụp một bộ dòng mới; mở lại không xóa bộ cũ.
+  round        Int                    @default(0)
+  closedById   String?                @db.Uuid
+  closedAt     DateTime?
+  /// Lý do chốt khi còn mục thiếu.
+  closeReason  String?
+  reopenedById String?                @db.Uuid
+  reopenedAt   DateTime?
+  reopenReason String?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  summaries AttendanceSummary[]
+
+  @@unique([month, scopeKey])
+}
+
+/// Dòng chụp lúc chốt: không đổi khi số chấm công gốc đổi sau đó.
+model AttendanceSummary {
+  id                   String @id @default(uuid()) @db.Uuid
+  periodId             String @db.Uuid
+  round                Int
+  employeeId           String @db.Uuid
+  /// Công thực tế (đi làm, công tác, công từ thẻ M13), phần vạn.
+  actualBp             Int
+  /// Công nghỉ có lương theo từng ký hiệu: { [kyHieu]: phần vạn }.
+  paidLeave            Json
+  unpaidBp             Int
+  overtimeRegularMin   Int
+  overtimeRestDayMin   Int
+  overtimeHolidayMin   Int
+  standardBp           Int
+  /// Từng ngày: [{ ngay, kyHieu, cong, nguon }].
+  days                 Json
+
+  period AttendancePeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+
+  @@unique([periodId, round, employeeId])
+  @@index([employeeId])
+}

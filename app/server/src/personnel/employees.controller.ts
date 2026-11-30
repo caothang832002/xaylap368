@@ -99,6 +99,8 @@ const ConfigInput = z.object({
   mauInHopDong: z.string().trim().max(200).nullable().optional(),
   // M19-3: ánh xạ chức danh → vai trò theo dự án (chỉ để đề xuất).
   anhXaChucDanhVaiTro: z.array(z.object({ chucDanh: z.string(), vaiTro: z.string() })).max(100).optional(),
+  // M19-4: ký hiệu công (công quy đổi phần vạn).
+  kyHieuCong: z.array(z.object({ ma: z.string(), ten: z.string(), congPhanVan: z.number().int().min(0).max(10_000), tinhLuong: z.boolean(), truPhepNam: z.boolean(), loai: z.string() })).max(50).optional(),
 });
 
 interface UploadedBlob {

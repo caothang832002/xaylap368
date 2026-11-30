@@ -33,6 +33,23 @@ export interface NhanSuConfig {
    * vai trò theo bảng này; người có NGUOI_DUNG_QUAN_LY bấm áp. Không tự gán, tự gỡ quyền.
    */
   anhXaChucDanhVaiTro: TitleRoleMapping[];
+  /**
+   * M19-4 (docs/52 mục 3.4): ký hiệu công. Bộ mặc định chỉ để chạy thử, 368 sửa. Công quy đổi ghi PHẦN VẠN (10.000 = 1 công).
+   */
+  kyHieuCong: AttendanceSymbol[];
+}
+
+export const ATTENDANCE_SYMBOL_KINDS = ['DI_LAM', 'NGHI_CO_LUONG', 'NGHI_KHONG_LUONG', 'CONG_TAC', 'LE'] as const;
+export type AttendanceSymbolKind = (typeof ATTENDANCE_SYMBOL_KINDS)[number];
+
+export interface AttendanceSymbol {
+  ma: string;
+  ten: string;
+  /** Số công quy đổi, phần vạn (đi làm 10.000, nửa ngày 5.000). */
+  congPhanVan: number;
+  tinhLuong: boolean;
+  truPhepNam: boolean;
+  loai: AttendanceSymbolKind;
 }
 
 export interface TitleRoleMapping {
@@ -87,6 +104,16 @@ export const DEFAULT_NHAN_SU_CONFIG: NhanSuConfig = {
     { chucDanh: 'KY_SU_CAU', vaiTro: 'KY_THUAT_HIEN_TRUONG' },
     { chucDanh: 'KY_SU_DUONG', vaiTro: 'KY_THUAT_HIEN_TRUONG' },
     { chucDanh: 'THU_KHO', vaiTro: 'THU_KHO' },
+  ],
+  // M19-4: bộ mặc định để chạy thử (docs/52 mục 3.4). Nghỉ ốm để "không tính lương công ty" — 368 sửa theo quy chế của mình.
+  kyHieuCong: [
+    { ma: 'DI_LAM', ten: 'Đi làm', congPhanVan: 10_000, tinhLuong: true, truPhepNam: false, loai: 'DI_LAM' },
+    { ma: 'NUA_NGAY', ten: 'Đi làm nửa ngày', congPhanVan: 5_000, tinhLuong: true, truPhepNam: false, loai: 'DI_LAM' },
+    { ma: 'CONG_TAC', ten: 'Công tác', congPhanVan: 10_000, tinhLuong: true, truPhepNam: false, loai: 'CONG_TAC' },
+    { ma: 'PHEP_NAM', ten: 'Nghỉ phép năm', congPhanVan: 10_000, tinhLuong: true, truPhepNam: true, loai: 'NGHI_CO_LUONG' },
+    { ma: 'NGHI_OM', ten: 'Nghỉ ốm', congPhanVan: 10_000, tinhLuong: false, truPhepNam: false, loai: 'NGHI_KHONG_LUONG' },
+    { ma: 'NGHI_KHONG_LUONG', ten: 'Nghỉ không lương', congPhanVan: 10_000, tinhLuong: false, truPhepNam: false, loai: 'NGHI_KHONG_LUONG' },
+    { ma: 'NGHI_LE', ten: 'Nghỉ lễ', congPhanVan: 10_000, tinhLuong: true, truPhepNam: false, loai: 'LE' },
   ],
 };
 
@@ -146,6 +173,23 @@ function titleRoles(value: unknown): TitleRoleMapping[] {
   return value.length === 0 || out.length > 0 ? out : fallback();
 }
 
+function attendanceSymbols(value: unknown): AttendanceSymbol[] {
+  const fallback = () => DEFAULT_NHAN_SU_CONFIG.kyHieuCong.map((x) => ({ ...x }));
+  if (!Array.isArray(value)) return fallback();
+  const seen = new Set<string>();
+  const out: AttendanceSymbol[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const { ma, ten, congPhanVan, tinhLuong, truPhepNam, loai } = item as Record<string, unknown>;
+    if (typeof ma !== 'string' || !CODE.test(ma) || typeof ten !== 'string' || !ten.trim() || seen.has(ma)) continue;
+    if (typeof congPhanVan !== 'number' || !Number.isInteger(congPhanVan) || congPhanVan < 0 || congPhanVan > 10_000) continue;
+    if (typeof loai !== 'string' || !(ATTENDANCE_SYMBOL_KINDS as readonly string[]).includes(loai)) continue;
+    seen.add(ma);
+    out.push({ ma, ten: ten.trim().slice(0, 100), congPhanVan, tinhLuong: tinhLuong === true, truPhepNam: truPhepNam === true, loai: loai as AttendanceSymbolKind });
+  }
+  return out.length > 0 ? out : fallback();
+}
+
 function days(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 365 ? value : fallback;
 }
@@ -161,6 +205,7 @@ export function nhanSuConfigFrom(value: unknown): NhanSuConfig {
     baoTruocHetThuViecNgay: days(stored.baoTruocHetThuViecNgay, DEFAULT_NHAN_SU_CONFIG.baoTruocHetThuViecNgay),
     mauInHopDong: template,
     anhXaChucDanhVaiTro: titleRoles(stored.anhXaChucDanhVaiTro),
+    kyHieuCong: attendanceSymbols(stored.kyHieuCong),
   };
 }
 
