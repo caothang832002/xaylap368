@@ -128,7 +128,7 @@ export const MENU: MenuGroup[] = [
     // M17-4 (docs/51 mục M17.6): nhóm kinh doanh — cơ hội dự thầu toàn công ty, không cần chọn dự án. Phòng kế hoạch, phòng hợp đồng, ban
     // giám đốc (DAU_THAU_XEM / DAU_THAU_SUA); trên điện thoại mở từ nút "Thêm". Mục "Hồ sơ năng lực" thêm ở M17-4c.
     title: 'Kinh doanh',
-    items: [{ id: 'dau-thau', label: 'Đấu thầu', icon: Gavel, path: () => 'dau-thau', pages: ['dau-thau', 'co-hoi-du-thau'], anyPermission: BID_MENU_PERMISSIONS }],
+    items: [{ id: 'dau-thau', label: 'Đấu thầu', icon: Gavel, path: () => 'dau-thau', pages: ['dau-thau', 'co-hoi-du-thau', 'gia-du-thau'], anyPermission: BID_MENU_PERMISSIONS }],
   },
   {
     title: 'Theo dõi',

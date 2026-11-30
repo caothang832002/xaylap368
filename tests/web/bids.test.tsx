@@ -142,7 +142,7 @@ describe('M17-4: hàm thuần, đường dẫn, menu', () => {
     expect(parseRoute('#/dau-thau/cot')).toEqual({ page: 'dau-thau', view: 'cot' });
     expect(parseRoute('#/dau-thau/co-hoi/b1')).toEqual({ page: 'co-hoi-du-thau', id: 'b1' });
     const item = MENU.flatMap((g) => g.items).find((i) => i.id === 'dau-thau')!;
-    expect(item.pages).toEqual(['dau-thau', 'co-hoi-du-thau']);
+    expect(item.pages).toEqual(['dau-thau', 'co-hoi-du-thau', 'gia-du-thau']);
     expect(item.needsProject).toBeFalsy();
     const ids = (me: object) => visibleMenu(me as never).flatMap((g) => g.items.map((i) => i.id));
     expect(ids(PLANNER)).toContain('dau-thau');
