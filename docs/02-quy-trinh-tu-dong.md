@@ -11,7 +11,7 @@ Có hai phiên chạy theo lịch, mỗi phiên một làn riêng để không g
 Mọi bước bên dưới hiểu là **trong làn của mình**: bước 2 và 3 chỉ xét việc `DANG-LAM` thuộc làn mình; bước 4 nhận việc `CHO` đầu tiên thuộc làn mình. Việc của làn kia đang `DANG-LAM` không phải lý do để dừng.
 
 Luồng B chỉ được:
-- tạo tệp đặc tả mới `docs/47`–`docs/59` theo đúng việc DS đang làm;
+- tạo tệp đặc tả mới `docs/47`–`docs/59` và `docs/61`–`docs/69` theo đúng việc DS đang làm;
 - thêm dòng việc mới vào **cuối** bảng `docs/01-hang-doi-viec.md` và sửa dòng DS của mình;
 - thêm đề xuất mới vào bảng đề xuất của `docs/10-yeu-cau-phap-ly.md` (trạng thái pháp lý chỉ là `CHUA-DOI-CHIEU` hoặc `GPT-DE-XUAT`).
 
