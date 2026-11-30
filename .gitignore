@@ -9,3 +9,5 @@ coverage/
 app/server/src/generated/
 .DS_Store
 uploads/
+# Trang tiến độ sinh khi dựng giao diện (scripts/bao-cao-tien-do)
+app/web/public/tien-do.html
