@@ -260,6 +260,9 @@ model Project {
   setupWaivers     ProjectSetupWaiver[]
   /// M26-4: cây thư mục hồ sơ tạo khi tạo dự án từ mẫu. Tài liệu và tự gom là việc M27.
   folders          ProjectFolder[]
+  /// M21-1: gắn dòng BOQ với loại công việc và định mức hao phí nội bộ riêng dòng BOQ của dự án.
+  boqLineWorkTypes  BoqLineWorkType[]
+  productivityNorms ProductivityNorm[]
 
   @@index([phaseCode])
 }
@@ -407,6 +410,8 @@ model Contract {
   jvPendingAllocation JvPendingAllocation?
   advances            Advance[]
   retention           Retention?
+  boqLineWorkTypes    BoqLineWorkType[]
+  productivityNorms   ProductivityNorm[]
 
   @@unique([projectId, number])
   @@index([projectId])
@@ -5629,4 +5634,140 @@ model WorkTaskExtension {
 
   @@index([taskId, status])
 }
+// M21-1 (docs/54 mục 3.1, 4.5): loại công việc, gắn dòng BOQ, định mức hao phí nội bộ
+// Định mức quản trị nội bộ của 368, không phải định mức dự toán của nhà nước (PL-51, CHUA-DOI-CHIEU).
+
+enum WorkTypeStatus {
+  DANG_DUNG
+  NGUNG_DUNG
+}
+
+enum ProductivityNormScope {
+  LOAI_CONG_VIEC
+  DONG_BOQ
+}
+
+enum ProductivityNormStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  HUY
+}
+
+enum ProductivityNormSource {
+  NHAP_TAY
+  BO_THAM_KHAO
+}
+
+enum ProductivityMachineUnit {
+  GIO_MAY
+  CA
+}
+
+/// M21-1: danh mục loại công việc dạng cây dùng chung toàn công ty. Phần mềm chỉ nạp sẵn các nhóm làm ví dụ (isGroup = true).
+model WorkType {
+  id           String         @id @default(uuid()) @db.Uuid
+  code         String         @unique
+  name         String
+  parentId     String?        @db.Uuid
+  /// true = nhóm phân loại (khung ví dụ); false = loại công việc cụ thể (bắt buộc đơn vị chuẩn, gắn được dòng BOQ và định mức).
+  isGroup      Boolean        @default(false)
+  standardUnit String?
+  sortOrder    Int            @default(0)
+  status       WorkTypeStatus @default(DANG_DUNG)
+  note         String?
+  createdById  String?        @db.Uuid
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  parent            WorkType?          @relation("WorkTypeTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children          WorkType[]         @relation("WorkTypeTree")
+  boqLinks          BoqLineWorkType[]
+  productivityNorms ProductivityNorm[]
+
+  @@index([parentId, sortOrder])
+  @@index([status])
+}
+
+/// M21-1: gắn một dòng BOQ của hợp đồng với một loại công việc kèm hệ số quy đổi sang đơn vị chuẩn (mặc định 1).
+model BoqLineWorkType {
+  id               String   @id @default(uuid()) @db.Uuid
+  projectId        String   @db.Uuid
+  contractId       String   @db.Uuid
+  boqLineKey       String   @db.Uuid
+  workTypeId       String   @db.Uuid
+  /// Hệ số quy đổi đơn vị dòng BOQ → đơn vị chuẩn của loại công việc (6 chữ số lẻ, > 0).
+  conversionFactor Decimal  @default(1) @db.Decimal(20, 6)
+  note             String?
+  assignedById     String?  @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  workType WorkType @relation(fields: [workTypeId], references: [id])
+
+  @@unique([contractId, boqLineKey])
+  @@index([projectId])
+  @@index([workTypeId])
+}
+
+/// M21-1: định mức hao phí nội bộ (giờ công, giờ máy/ca theo loại máy trên một đơn vị) có ngày hiệu lực, phiên bản và duyệt.
+/// Hao phí vật tư dùng bảng MaterialNorm của M9, không lưu trùng ở đây.
+model ProductivityNorm {
+  id                String                 @id @default(uuid()) @db.Uuid
+  scope             ProductivityNormScope
+  /// Trống khi scope = LOAI_CONG_VIEC (toàn công ty); có giá trị khi scope = DONG_BOQ (ghi đè theo hợp đồng).
+  projectId         String?                @db.Uuid
+  contractId        String?                @db.Uuid
+  boqLineKey        String?                @db.Uuid
+  workTypeId        String?                @db.Uuid
+  version           Int
+  status            ProductivityNormStatus @default(NHAP)
+  effectiveFrom     DateTime               @db.Date
+  /// Hao phí nhân công: giờ công trên một đơn vị chuẩn (6 chữ số lẻ, >= 0).
+  laborHoursPerUnit Decimal                @db.Decimal(20, 6)
+  source            ProductivityNormSource @default(NHAP_TAY)
+  /// Mã bộ số liệu tham khảo (mục 3.5, M21-6) khi source = BO_THAM_KHAO.
+  referenceSetCode  String?
+  sourceNote        String?
+  reason            String?
+  note              String?
+  createdById       String?                @db.Uuid
+  submittedById     String?                @db.Uuid
+  submittedAt       DateTime?
+  approvedById      String?                @db.Uuid
+  approvedAt        DateTime?
+  returnReason      String?
+  cancelReason      String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  project  Project?                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contract Contract?                 @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  workType WorkType?                 @relation(fields: [workTypeId], references: [id])
+  machines ProductivityNormMachine[]
+
+  @@index([scope, workTypeId, status, effectiveFrom])
+  @@index([projectId, contractId, boqLineKey, status, effectiveFrom])
+}
+
+/// M21-1: dòng hao phí máy theo loại máy thuộc một phiên bản định mức hao phí nội bộ.
+model ProductivityNormMachine {
+  id          String                  @id @default(uuid()) @db.Uuid
+  projectId   String?                 @db.Uuid
+  normId      String                  @db.Uuid
+  machineType String
+  unit        ProductivityMachineUnit @default(GIO_MAY)
+  /// Giờ máy hoặc ca trên một đơn vị chuẩn (6 chữ số lẻ, >= 0).
+  ratePerUnit Decimal                 @db.Decimal(20, 6)
+  note        String?
+  sortOrder   Int                     @default(0)
+
+  norm ProductivityNorm @relation(fields: [normId], references: [id], onDelete: Cascade)
+
+  @@unique([normId, machineType])
+  @@index([projectId])
+}
+
 

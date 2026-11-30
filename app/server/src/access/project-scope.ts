@@ -154,6 +154,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ProjectSetupWaiver: 'projectId',
   // M26-4 (docs/58 mục C.3): thư mục hồ sơ thuộc dự án. Mẫu dự án là danh mục toàn công ty, không có projectId.
   ProjectFolder: 'projectId',
+  // M21-1 (docs/54 mục 3.1): gắn dòng BOQ với loại công việc thuộc dự án của hợp đồng; định mức hao phí riêng dòng BOQ thuộc dự án (định mức theo loại công việc toàn công ty có projectId null).
+  BoqLineWorkType: 'projectId',
+  ProductivityNorm: 'projectId',
+  ProductivityNormMachine: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -189,6 +193,8 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   BidOpportunity: ['guarantees'],
   // M26-3: người dùng không thuộc một dự án; danh sách theo dõi và vết "không áp dụng" thì có.
   User: ['followedProjects', 'setupWaivers'],
+  // M21-1: loại công việc là danh mục toàn công ty; gắn dòng BOQ và định mức hao phí thuộc dự án (hoặc toàn công ty).
+  WorkType: ['boqLinks', 'productivityNorms'],
 };
 
 const WHERE_OPERATIONS = new Set([

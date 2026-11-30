@@ -297,6 +297,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'WorkTaskCheckItem.doneById',
   'WorkTaskExtension.requestedById',
   'WorkTaskExtension.decidedById',
+  // M21-1: người lập loại công việc, người gắn dòng BOQ, người lập/trình/duyệt định mức hao phí nội bộ — chứng từ quản trị, vết duyệt, giữ.
+  'WorkType.createdById',
+  'BoqLineWorkType.assignedById',
+  'ProductivityNorm.createdById',
+  'ProductivityNorm.submittedById',
+  'ProductivityNorm.approvedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

@@ -84,6 +84,9 @@ import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
 import { TodayController } from './today/today.controller.js';
 import { WorkTasksController } from './work/work.controller.js';
+import { OutputConfigController } from './output/output-config.controller.js';
+import { ProductivityNormsController } from './output/productivity-norms.controller.js';
+import { WorkTypesController } from './output/work-types.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
@@ -194,6 +197,9 @@ import { WbsController } from './wbs/wbs.controller.js';
     DispatchController, // M13-8: điều động máy, tổ đội, công nhân; nơi đang ở; sắp về – sắp đi
     TodayController, // M26-1: trang Hôm nay — nguồn việc, nhắc hạn, nút làm nhanh, dự án gần đây, trang đầu
     WorkTasksController, // M20-1: giao việc — dữ liệu và API, chưa có màn hình (M20-3)
+    OutputConfigController, // M21-1: cấu hình sanLuong
+    WorkTypesController, // M21-1: danh mục loại công việc (cây), gắn dòng BOQ kèm hệ số quy đổi và gợi ý
+    ProductivityNormsController, // M21-1: định mức hao phí nội bộ có hiệu lực, phiên bản, duyệt và nhập Excel
   ],
   providers: [
     InitialAdminBootstrap,
