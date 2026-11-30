@@ -83,6 +83,7 @@ import { MachineBoardController } from './machines/machine-board.controller.js';
 import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
 import { TodayController } from './today/today.controller.js';
+import { WorkTasksController } from './work/work.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
@@ -192,6 +193,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     MachineBoardController, // M13-7: số liệu màn hình máy thi công (KPI, dự án đang ở, bảo dưỡng kế tiếp, giờ máy theo ngày)
     DispatchController, // M13-8: điều động máy, tổ đội, công nhân; nơi đang ở; sắp về – sắp đi
     TodayController, // M26-1: trang Hôm nay — nguồn việc, nhắc hạn, nút làm nhanh, dự án gần đây, trang đầu
+    WorkTasksController, // M20-1: giao việc — dữ liệu và API, chưa có màn hình (M20-3)
   ],
   providers: [
     InitialAdminBootstrap,

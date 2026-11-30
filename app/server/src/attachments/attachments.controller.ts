@@ -137,6 +137,11 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'NHAT_KY_LAP',
     projectOf: async (s, id) => (await s.siteDiary.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M20-1: tệp của một sự kiện việc. Việc không gắn dự án thì không đính kèm được (Attachment.projectId bắt buộc).
+  WorkTaskEvent: {
+    permission: 'GIAO_VIEC',
+    projectOf: async (s, id) => (await s.workTaskEvent.findUnique({ where: { id }, select: { task: { select: { projectId: true } } } }))?.task.projectId ?? null,
+  },
 };
 
 export function registerAttachable(

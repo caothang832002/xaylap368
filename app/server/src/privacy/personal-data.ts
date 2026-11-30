@@ -291,6 +291,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M26-4: người lưu mẫu và người tạo thư mục hồ sơ khi tạo dự án từ mẫu — vết thao tác, giữ.
   'ProjectTemplate.createdById',
   'ProjectFolder.createdById',
+  // M20-1: tài khoản gắn với nhân viên (chuỗi quản lý); người phối hợp, người đánh dấu mục kiểm, người xin và người duyệt gia hạn — hồ sơ giao việc, giữ.
+  'Employee.userId',
+  'WorkTaskMember.userId',
+  'WorkTaskCheckItem.doneById',
+  'WorkTaskExtension.requestedById',
+  'WorkTaskExtension.decidedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

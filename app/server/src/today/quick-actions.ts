@@ -30,7 +30,7 @@ export const QUICK_ACTIONS: readonly QuickActionDef[] = [
   { code: 'LAP_KY_THANH_TOAN', label: 'Lập kỳ thanh toán', permission: 'THANH_TOAN_LAP', available: true, href: path('thanh-toan') },
   { code: 'GHI_THU', label: 'Ghi thu', permission: 'DONG_TIEN_SUA', available: true, href: path('dong-tien/thu-chi') },
   { code: 'GHI_CHI', label: 'Ghi chi', permission: 'DONG_TIEN_SUA', available: true, href: path('dong-tien/thu-chi') },
-  // M20 chưa có: giao việc không hiện.
+  // API giao việc đã có (M20-1). Nút làm nhanh vẫn ẩn đến khi có màn hình (M20-3).
   { code: 'GIAO_VIEC', label: 'Giao việc', permission: null, available: false, href: path('viec') },
   { code: 'THE_CHAM_CONG', label: 'Thẻ chấm công', permission: 'CHAM_CONG_LAP', available: true, href: path('cham-cong/lap') },
   // M23 chưa có: họp an toàn đầu ca không hiện.

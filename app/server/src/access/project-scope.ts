@@ -169,6 +169,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
     'Địa điểm nhận – đổ của chuyến xe (M16-3): danh mục toàn công ty (trạm, mỏ, bãi thải, kho, công trường); projectId chỉ để gắn công trường với dự án. Không có số tiền; bộ điều khiển src/mixing/haul-trips.controller.ts kiểm quyền CHUYEN_XE_*.',
   HaulTrip:
     'Chuyến xe (M16-3): ghi theo xe — trưởng trạm, phòng thiết bị không có DU_AN_XEM mà vẫn ghi, xác nhận chuyến tới mọi dự án; chuyến có thể không thuộc dự án (đổ ở bãi thải). Bộ điều khiển src/mixing/haul-trips.controller.ts tự lọc theo dự án người xem có CHUYEN_XE_GHI / CHUYEN_XE_XAC_NHAN; không có số tiền trên chuyến.',
+  WorkTask:
+    'Việc M20 (docs/53 mục 4.8): projectId tùy chọn. Người được giao, người liên quan và chuỗi quản lý phải thấy việc kể cả khi không có vai trò ở dự án; việc không gắn dự án có projectId null. Lớp lọc chung loại hàng projectId null và không diễn tả được người liên quan ngoài dự án. Bộ điều khiển src/work/work.controller.ts tự lọc: việc gắn dự án không riêng tư còn hiện với người có DU_AN_XEM (visibleProjects — cùng tập dự án với lớp lọc); việc không gắn dự án lọc theo người liên quan, chuỗi quản lý và đơn vị.',
 };
 
 /**

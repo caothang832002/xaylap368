@@ -76,6 +76,8 @@ model User {
   followedProjects ProjectFollower[]
   /// M26-3: bước khởi tạo người này đánh dấu không áp dụng (vết, giữ khi xóa dữ liệu cá nhân).
   setupWaivers     ProjectSetupWaiver[]
+  /// M20-1: hồ sơ nhân viên tối thiểu (M19-1 bổ sung cột còn lại). Một người một hồ sơ.
+  employee         Employee?
 }
 
 /// M8-2 (docs/46 mục M8): loại dòng nhật ký truy cập.
@@ -161,8 +163,13 @@ model OrgUnit {
   validTo   DateTime?   @db.Date
   createdAt DateTime    @default(now())
 
-  parent   OrgUnit?  @relation("OrgUnitTree", fields: [parentId], references: [id])
-  children OrgUnit[] @relation("OrgUnitTree")
+  /// M20-1 (docs/53 mục 5, 10): trưởng đơn vị — M19 chưa thêm cột này. Trưởng xem việc không riêng tư của đơn vị và đơn vị con.
+  headEmployeeId String? @db.Uuid
+
+  parent       OrgUnit?   @relation("OrgUnitTree", fields: [parentId], references: [id])
+  children     OrgUnit[]  @relation("OrgUnitTree")
+  headEmployee Employee?  @relation("OrgUnitHead", fields: [headEmployeeId], references: [id])
+  employees    Employee[]
 }
 
 enum PartnerRole {
@@ -5368,5 +5375,258 @@ model BidPriceItem {
   estimate BidEstimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
 
   @@unique([estimateId, kind, objectKey])
+}
+
+// ---------------------------------------------------------------------------
+// M20-1 (docs/53 mục 3.1, 4.1–4.3, 4.8, 5): giao việc.
+// Hồ sơ nhân viên ở đây chỉ đủ cho đơn vị, quản lý trực tiếp và tài khoản. M19-1 bổ sung cột còn lại trên cùng bảng Employee,
+// không tạo hồ sơ thứ hai. Đánh giá việc là dữ liệu cá nhân (PL-17); chưa gửi ra AI.
+// ---------------------------------------------------------------------------
+
+enum EmployeeStatus {
+  THU_VIEC
+  CHINH_THUC
+  TAM_NGHI
+  DA_NGHI
+}
+
+/// Cầu nối hồ sơ M19 (docs/52 mục 3.1) vì M19-1 chưa làm. M20 dùng đơn vị, managerId và userId.
+model Employee {
+  id        String         @id @default(uuid()) @db.Uuid
+  code      String         @unique
+  fullName  String
+  orgUnitId String         @db.Uuid
+  managerId String?        @db.Uuid
+  userId    String?        @unique @db.Uuid
+  status    EmployeeStatus @default(CHINH_THUC)
+  createdAt DateTime       @default(now())
+
+  orgUnit     OrgUnit    @relation(fields: [orgUnitId], references: [id])
+  manager     Employee?  @relation("EmployeeManager", fields: [managerId], references: [id])
+  reports     Employee[] @relation("EmployeeManager")
+  user        User?      @relation(fields: [userId], references: [id])
+  headedUnits OrgUnit[]  @relation("OrgUnitHead")
+
+  @@index([orgUnitId])
+  @@index([managerId])
+}
+
+enum WorkTaskPriority {
+  THAP
+  BINH_THUONG
+  CAO
+  KHAN
+}
+
+enum WorkTaskStatus {
+  CHO_NHAN
+  DA_NHAN
+  DANG_LAM
+  CHO_DUYET_KET_QUA
+  HOAN_THANH
+  TU_CHOI_NHAN
+  TAM_DUNG
+  HUY
+}
+
+enum WorkTaskSource {
+  TAY
+  DINH_KY
+  BAO_CAO
+  DOI_TUONG
+}
+
+enum WorkTaskProgressMode {
+  NHAP_TAY
+  THEO_VIEC_CON
+  THEO_DANH_MUC
+}
+
+enum WorkTaskMemberRole {
+  PHOI_HOP
+  THEO_DOI
+}
+
+enum WorkTaskEventKind {
+  GIAO
+  NHAN
+  TU_CHOI
+  CAP_NHAT
+  XIN_GIA_HAN
+  DUYET_GIA_HAN
+  KHONG_DUYET_GIA_HAN
+  BAO_XONG
+  DUYET_KET_QUA
+  TRA_LAI
+  CHUYEN_NGUOI
+  TAM_DUNG
+  TIEP_TUC
+  HUY
+  BINH_LUAN
+  SUA_THONG_TIN
+  TU_HOAN_THANH
+}
+
+enum WorkTaskExtensionStatus {
+  CHO_DUYET
+  DA_DUYET
+  KHONG_DUYET
+}
+
+/// Việc hành chính, quản lý. projectId tùy chọn: có thì người của dự án xem được (nếu không riêng tư); không có thì lọc theo người.
+/// Không khai quan hệ Prisma sang Project (bảng miễn lọc phạm vi — xem SCOPE_EXEMPT_MODELS). Khóa ngoại nằm ở migration.
+model WorkTask {
+  id                  String               @id @default(uuid()) @db.Uuid
+  seq                 Int                  @unique
+  number              String               @unique
+  title               String
+  description         String?
+  assignerId          String               @db.Uuid
+  assigneeId          String               @db.Uuid
+  projectId           String?              @db.Uuid
+  orgUnitId           String?              @db.Uuid
+  parentId            String?              @db.Uuid
+  priority            WorkTaskPriority     @default(BINH_THUONG)
+  startDate           DateTime?            @db.Date
+  /// Hạn gốc, không đổi khi gia hạn.
+  originalDueAt       DateTime
+  /// Hạn gốc hoặc hạn sau lần gia hạn được duyệt gần nhất, đã cộng ngày làm việc tạm dừng.
+  effectiveDueAt      DateTime
+  /// true: hạn chỉ có ngày — hết ngày đó theo giờ Việt Nam (UTC+7).
+  dueDateOnly         Boolean              @default(true)
+  needsResultApproval Boolean
+  /// Việc riêng tư: chỉ người liên quan và người có GIAO_VIEC_XEM_TOAN_CONG_TY.
+  private             Boolean              @default(false)
+  status              WorkTaskStatus
+  progressMode        WorkTaskProgressMode @default(NHAP_TAY)
+  /// % hoàn thành, số nguyên 0–100. Không phải tiền.
+  progressPercent     Int                  @default(0)
+  acceptedAt          DateTime?
+  reportedDoneAt      DateTime?
+  /// Thời điểm báo xong của lần được duyệt — mốc tính số ngày trễ. Trống nếu tự hoàn thành không duyệt.
+  approvedReportAt    DateTime?
+  completedAt         DateTime?
+  autoCompleted       Boolean              @default(false)
+  /// Mẫu việc định kỳ (M20-2). Cột để sẵn, chưa có khóa ngoại.
+  recurringTaskId     String?              @db.Uuid
+  source              WorkTaskSource       @default(TAY)
+  /// Người duyệt kết quả được chỉ định. Trống = người giao. Không được là người thực hiện.
+  reviewerId          String?              @db.Uuid
+  extensionCount      Int                  @default(0)
+  returnCount         Int                  @default(0)
+  pausedAt            DateTime?
+  statusBeforePause   WorkTaskStatus?
+  resultText          String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  parent     WorkTask?           @relation("WorkTaskTree", fields: [parentId], references: [id])
+  children   WorkTask[]          @relation("WorkTaskTree")
+  members    WorkTaskMember[]
+  checks     WorkTaskCheckItem[]
+  links      WorkTaskLink[]
+  events     WorkTaskEvent[]
+  review     WorkTaskReview?
+  extensions WorkTaskExtension[]
+
+  @@index([assigneeId, status])
+  @@index([assignerId])
+  @@index([projectId])
+  @@index([parentId])
+  @@index([orgUnitId])
+  @@index([status])
+}
+
+model WorkTaskMember {
+  id     String             @id @default(uuid()) @db.Uuid
+  taskId String             @db.Uuid
+  userId String             @db.Uuid
+  role   WorkTaskMemberRole
+
+  task WorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId, role])
+  @@index([userId])
+}
+
+model WorkTaskCheckItem {
+  id         String    @id @default(uuid()) @db.Uuid
+  taskId     String    @db.Uuid
+  sortOrder  Int
+  content    String
+  done       Boolean   @default(false)
+  doneById   String?   @db.Uuid
+  doneAt     DateTime?
+  skipReason String?
+
+  task WorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+model WorkTaskLink {
+  id         String @id @default(uuid()) @db.Uuid
+  taskId     String @db.Uuid
+  objectType String
+  objectId   String
+  /// Nhãn chụp lúc gắn. Người không xem được đối tượng chỉ thấy nhãn này.
+  label      String
+
+  task WorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@index([objectType, objectId])
+}
+
+/// Sự kiện chỉ thêm (PL-17 nằm trong nội dung việc). Trigger chặn sửa, xóa.
+model WorkTaskEvent {
+  id       String            @id @default(uuid()) @db.Uuid
+  taskId   String            @db.Uuid
+  kind     WorkTaskEventKind
+  actorId  String?           @db.Uuid
+  at       DateTime          @default(now())
+  content  String?
+  before   Json?
+  after    Json?
+
+  task WorkTask @relation(fields: [taskId], references: [id])
+
+  @@index([taskId, at])
+}
+
+/// Một việc một bản, ghi khi duyệt kết quả. Không sửa (trigger). Số ngày trễ do phần mềm tính, không nhập tay.
+model WorkTaskReview {
+  id             String   @id @default(uuid()) @db.Uuid
+  taskId         String   @unique @db.Uuid
+  reviewerId     String   @db.Uuid
+  /// Chất lượng 1–5.
+  quality        Int
+  /// Ngày hoàn thành (lần báo xong được duyệt) trừ hạn hiệu lực, theo lịch làm việc. Âm = sớm.
+  lateDays       Int
+  extensionCount Int
+  returnCount    Int
+  comment        String?
+  createdAt      DateTime @default(now())
+
+  task WorkTask @relation(fields: [taskId], references: [id])
+}
+
+model WorkTaskExtension {
+  id                String                  @id @default(uuid()) @db.Uuid
+  taskId            String                  @db.Uuid
+  requestedDueAt    DateTime
+  /// true: hạn đề nghị chỉ có ngày — hết ngày đó theo giờ Việt Nam.
+  requestedDateOnly Boolean                 @default(true)
+  reason            String
+  status            WorkTaskExtensionStatus @default(CHO_DUYET)
+  requestedById     String                  @db.Uuid
+  requestedAt       DateTime                @default(now())
+  decidedById       String?                 @db.Uuid
+  decidedAt         DateTime?
+  decisionNote      String?
+
+  task WorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, status])
 }
 

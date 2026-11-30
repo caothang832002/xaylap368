@@ -2,7 +2,7 @@
 // Nhật ký chờ xác nhận, biên bản chờ ký, đề trình và hỏi đáp chờ trả lời, tồn tại chờ đóng,
 // kỳ thanh toán, đơn mua, đề xuất vật tư, hóa đơn nhà cung cấp, phụ lục chờ duyệt, thẻ chấm công chờ duyệt,
 // và các loại chứng từ M14 còn lại. Mỗi mục là việc người này có quyền xử lý theo đúng quy tắc phân hệ gốc.
-// Chưa khai: việc M20, đơn nghỉ và bảng lương M19 (phân hệ chưa có). M20-1 chỉ thêm nguồn của mình sau.
+// Chưa khai: đơn nghỉ và bảng lương M19 (phân hệ chưa có). Việc M20 đăng ký ở src/work/work-source.ts.
 import { inProjectSet, visibleProjects, can, type UserContext } from '../access/user-context.js';
 import { missingRoles, requiredRolesFrom, SIGN_ROLE_OF_SYSTEM_ROLE, type SignRole } from '../acceptance/acceptance-signing.js';
 import { pendingFor } from '../approvals/approval-service.js';
@@ -17,7 +17,7 @@ import { registerTaskSource, type PendingApproval, type SourceContext } from './
 const TAKE = 200;
 const M14_OWN_SOURCES = new Set(['DE_XUAT_VAT_TU', 'DON_MUA', 'HOA_DON_NCC_TRA', 'KY_THANH_TOAN']);
 
-/** Mọi nguồn hiện có là việc chờ người này xử lý. M20 sẽ thêm nhóm tôi làm, tôi giao, tôi theo dõi. */
+/** Nguồn phân hệ đã có: việc chờ người này xử lý, nhóm tôi duyệt. Việc M20 tự đăng ký nhóm còn lại. */
 function task(fields: Omit<TaskDraft, 'group' | 'urgent'> & { urgent?: boolean }): TaskDraft {
   return { group: 'TOI_DUYET', urgent: false, ...fields };
 }
