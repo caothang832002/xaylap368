@@ -85,9 +85,14 @@ const ListQuery = z.object({
 
 const LinkUserInput = z.object({ taiKhoanId: zUuid.nullable() });
 const LinkWorkerInput = z.object({ congNhanId: zUuid.nullable() });
+// M19-2: thêm loại hợp đồng, số ngày báo trước, mẫu in. Trường không gửi thì giữ giá trị đang lưu.
 const ConfigInput = z.object({
-  nhomTep: z.array(z.object({ ma: z.string(), ten: z.string() })).max(50),
-  lyDoNghi: z.array(z.object({ ma: z.string(), ten: z.string() })).max(50),
+  nhomTep: z.array(z.object({ ma: z.string(), ten: z.string() })).max(50).optional(),
+  lyDoNghi: z.array(z.object({ ma: z.string(), ten: z.string() })).max(50).optional(),
+  loaiHopDong: z.array(z.object({ ma: z.string(), ten: z.string(), coThoiHan: z.boolean(), laHopDongLaoDong: z.boolean(), tinhBaoHiemBatBuoc: z.boolean() })).max(50).optional(),
+  baoTruocHetHanNgay: z.number().int().min(0).max(365).optional(),
+  baoTruocHetThuViecNgay: z.number().int().min(0).max(365).optional(),
+  mauInHopDong: z.string().trim().max(200).nullable().optional(),
 });
 
 interface UploadedBlob {
@@ -136,8 +141,9 @@ export class EmployeesController {
   @Put('cau-hinh/nhan-su')
   async setConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
     this.requireCompany(me, 'NHAN_SU_CAU_HINH', 'Chỉ người cấu hình nhân sự (toàn công ty) đổi được cấu hình nhân sự.');
-    const value = nhanSuConfigFrom(parseInput(ConfigInput, body));
+    const input = parseInput(ConfigInput, body);
     const before = await nhanSuConfig(this.prisma);
+    const value = nhanSuConfigFrom({ ...before, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) });
     const stored = JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
     await this.prisma.appSetting.upsert({ where: { key: NHAN_SU_SETTING_KEY }, create: { key: NHAN_SU_SETTING_KEY, value: stored }, update: { value: stored } });
     await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: NHAN_SU_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });

@@ -95,6 +95,13 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Ký hợp đồng lao động, đóng bảo hiểm, khấu trừ thuế, chuyển lương, liên hệ khẩn cấp.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
     ghiChu: 'Bảng riêng. Chỉ người có NHAN_SU_RIENG_TU_XEM (toàn công ty) và chính nhân viên xem đủ; người có LUONG_LAP thấy 4 số cuối số tài khoản, số định danh; mọi lần xem, sửa ghi nhật ký truy cập nhóm HO_SO_NHAN_SU; vết sửa chỉ ghi tên trường. Phần bắt buộc lưu theo luật kế toán (bảng lương đã chốt) không xóa mà ẩn danh hóa phần không bắt buộc — CHUA-DOI-CHIEU.',
   },
+  // M19-2 (docs/52 mục 4.11; PL-17): hợp đồng lao động và phụ lục. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'NHAN_VIEN_HOP_DONG_LD', chuThe: 'NHAN_VIEN', ten: 'Hợp đồng lao động và phụ lục',
+    truong: ['LaborContract.employeeId', 'LaborContract.number', 'LaborContract.contractType', 'LaborContract.signDate', 'LaborContract.effectiveFrom', 'LaborContract.effectiveTo', 'LaborContract.probation', 'LaborContract.probationFrom', 'LaborContract.probationTo', 'LaborContract.jobTitleId', 'LaborContract.orgUnitId', 'LaborContract.workplaceText', 'LaborContract.workplaceProjectId', 'LaborContract.salaryAmount', 'LaborContract.salaryUnit', 'LaborContract.allowances', 'LaborContract.insuranceSalary', 'LaborContract.status', 'LaborContract.terminatedOn', 'LaborContract.terminationReason', 'LaborContract.note', 'LaborContractAmendment.changes', 'LaborContractAmendment.note', 'EmployeeFile.laborContractId', 'EmployeeFile.laborAmendmentId'],
+    mucDich: 'Quản lý quan hệ lao động: loại, thời hạn, thử việc, chức danh, nơi làm việc, lương theo hợp đồng (căn cứ tính lương M19-5).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Người có NHAN_SU_HO_SO_XEM, HOP_DONG_LD_SUA (toàn công ty) và chính nhân viên xem được; lương, phụ cấp chỉ người có LUONG_XEM và chính nhân viên; xem chi tiết, bản in ghi nhật ký truy cập nhóm HO_SO_NHAN_SU; vết sửa chỉ ghi tên trường. Bản ký lưu ở tệp hồ sơ nhóm HOP_DONG_LD.',
+  },
   {
     ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
     mucDich: 'Lưu vết mỗi lần AI đề xuất và người duyệt (PL-18).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Văn bản tự do có thể chứa tên người. Chỉ gửi ra dịch vụ ngoài khi dự án bật cho phép (mặc định tắt).',
@@ -295,6 +302,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M19-1: người sửa dữ liệu riêng tư, người tải tệp hồ sơ nhân viên — vết thao tác, giữ.
   'EmployeePrivate.updatedById',
   'EmployeeFile.uploadedById',
+  // M19-2: người lập, người cho hiệu lực hợp đồng lao động và phụ lục — vết thao tác, giữ.
+  'LaborContract.createdById',
+  'LaborContract.activatedById',
+  'LaborContractAmendment.createdById',
+  'LaborContractAmendment.activatedById',
   // M17-2: người lập, người phụ trách, người chuyển thành dự án của cơ hội dự thầu; người lập hồ sơ nộp (không sửa); người ghi, trả lời làm rõ — hồ sơ dự thầu của công ty, giữ.
   'BidOpportunity.createdById',
   'BidOpportunity.ownerId',

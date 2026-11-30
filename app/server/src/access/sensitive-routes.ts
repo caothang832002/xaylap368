@@ -80,6 +80,11 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // M25-1 (docs/58 mục B.5, kiểm thử B.9 số 4): xuất Excel báo cáo dựng sẵn và tải bản báo cáo đã lưu có dữ liệu nhạy cảm.
   { method: 'GET', path: 'bao-cao/:ma/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'reportQuery' },
   { method: 'GET', path: 'bao-cao/da-luu/:id/tai', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'savedReportRun' },
+  // M19-2 (docs/52 mục 4.10; PL-17): xem hợp đồng lao động có lương của người khác, bản in hợp đồng.
+  { method: 'GET', path: 'nhan-vien/:id/hop-dong-lao-dong', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'hop-dong-lao-dong/:id', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'hop-dong-lao-dong/:id/hieu-luc', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'hop-dong-lao-dong/:id/ban-in', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */

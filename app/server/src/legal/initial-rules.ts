@@ -184,4 +184,31 @@ export const INITIAL_RULES: InitialRule[] = [
     note: 'Đề xuất PL-54 (docs/49 mục 4.12), CHUA-DOI-CHIEU. Chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
     legalStatus: 'CHUA_DOI_CHIEU',
   },
+  {
+    // M19-2 (docs/52 mục 4.2; đề xuất PL-57 trong docs/10): hợp đồng lao động — số lần ký có thời hạn liên tiếp, thời hạn tối đa,
+    // thử việc tối đa theo nhóm chức danh. Tham số ĐỂ TRỐNG (không đặt theo trí nhớ); trống thì không đánh giá. Luôn CANH_BAO.
+    code: 'PL-57-HOP-DONG-LAO-DONG',
+    description: 'Hợp đồng lao động: số lần ký hợp đồng có thời hạn liên tiếp, thời hạn tối đa của hợp đồng có thời hạn, thời gian thử việc tối đa theo nhóm chức danh (cảnh báo, không chặn).',
+    basisDocument: 'Bộ luật Lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    // thuViecToiDaNgayTheoNhom: { QUAN_LY?: số ngày, KY_THUAT?, NGHIEP_VU?, CONG_NHAN? }.
+    params: { soLanCoThoiHanLienTiepToiDa: null, thoiHanToiDaThang: null, thuViecToiDaNgayTheoNhom: null },
+    note: 'Đề xuất PL-57 (docs/52 mục 4.11), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập kèm căn cứ; chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
+  {
+    // M19-2 (docs/52 mục 4.2; đề xuất PL-61): lương theo hợp đồng quy ra tháng không thấp hơn mức tối thiểu của vùng nơi làm việc.
+    // Mức theo vùng, vùng của trụ sở và từng dự án, số ngày/giờ quy đổi ra tháng đều là tham số ĐỂ TRỐNG. Luôn CANH_BAO.
+    code: 'PL-61-LUONG-TOI-THIEU-VUNG',
+    description: 'Mức lương theo hợp đồng (quy ra tháng) không thấp hơn mức lương tối thiểu của vùng nơi làm việc (cảnh báo, không chặn).',
+    basisDocument: 'Nghị định quy định mức lương tối thiểu hiện hành — chưa xác định số hiệu',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    // mucTheoVung: { "<vùng>": số đồng/tháng }; apDungTuNgay: "YYYY-MM-DD"; vungTruSo: "<vùng>"; vungTheoDuAn: { "<mã dự án (uuid)>": "<vùng>" };
+    // soNgayCongThang, soGioCongThang: quy đổi lương ngày, lương giờ ra tháng.
+    params: { mucTheoVung: null, apDungTuNgay: null, vungTruSo: null, vungTheoDuAn: null, soNgayCongThang: null, soGioCongThang: null },
+    note: 'Đề xuất PL-61 (docs/52 mục 4.11), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập mức, vùng kèm căn cứ; chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
 ];

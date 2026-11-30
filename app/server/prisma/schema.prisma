@@ -5537,6 +5537,7 @@ model Employee {
   private     EmployeePrivate?
   worker      Worker?
   files       EmployeeFile[]
+  laborContracts LaborContract[]
 
   @@index([orgUnitId])
   @@index([managerId])
@@ -5584,10 +5585,16 @@ model EmployeeFile {
   storageKey   String
   uploadedById String?  @db.Uuid
   createdAt    DateTime @default(now())
+  /// M19-2: tệp bản ký của hợp đồng lao động hoặc phụ lục (nhóm tệp HOP_DONG_LD). Trống với tệp hồ sơ thường.
+  laborContractId  String? @db.Uuid
+  laborAmendmentId String? @db.Uuid
 
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee       Employee                @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  laborContract  LaborContract?          @relation(fields: [laborContractId], references: [id], onDelete: SetNull)
+  laborAmendment LaborContractAmendment? @relation(fields: [laborAmendmentId], references: [id], onDelete: SetNull)
 
   @@index([employeeId])
+  @@index([laborContractId])
 }
 
 enum WorkTaskPriority {
@@ -6242,3 +6249,91 @@ model SavedReportRun {
 }
 
 
+
+/// M19-2 (docs/52 mục 3.2): trạng thái hợp đồng lao động. HET_HAN do người dùng đánh dấu khi đã qua ngày kết thúc.
+enum LaborContractStatus {
+  NHAP
+  HIEU_LUC
+  HET_HAN
+  CHAM_DUT
+}
+
+/// M19-2: đơn vị của mức lương theo hợp đồng.
+enum SalaryUnit {
+  THANG
+  NGAY
+  GIO
+}
+
+/// M19-2: phụ lục hợp đồng lao động — nháp sửa được; đã hiệu lực thì không sửa (sai thì lập phụ lục mới).
+enum LaborAmendmentStatus {
+  NHAP
+  HIEU_LUC
+}
+
+/// M19-2 (docs/52 mục 3.2, 4.2; PL-57, PL-61 — CHUA-DOI-CHIEU): hợp đồng lao động. Tiền là số nguyên đồng (BigInt).
+/// Mỗi nhân viên tại một ngày chỉ một hợp đồng HIEU_LUC (kiểm ở máy chủ, khóa theo nhân viên khi cho hiệu lực).
+/// Loại hợp đồng là mã trong cấu hình nhanSu.loaiHopDong. Chức danh, đơn vị, dự án nơi làm việc lưu mã (không ràng buộc khóa ngoại).
+/// Lương (salaryAmount, allowances, insuranceSalary) trả null cho người không có LUONG_XEM, trừ chính nhân viên.
+model LaborContract {
+  id                 String              @id @default(uuid()) @db.Uuid
+  employeeId         String              @db.Uuid
+  number             String
+  contractType       String
+  signDate           DateTime?           @db.Date
+  effectiveFrom      DateTime            @db.Date
+  /// Trống = không thời hạn.
+  effectiveTo        DateTime?           @db.Date
+  probation          Boolean             @default(false)
+  probationFrom      DateTime?           @db.Date
+  probationTo        DateTime?           @db.Date
+  jobTitleId         String?             @db.Uuid
+  orgUnitId          String?             @db.Uuid
+  workplaceText      String?
+  workplaceProjectId String?             @db.Uuid
+  salaryAmount       BigInt
+  salaryUnit         SalaryUnit          @default(THANG)
+  /// Dòng phụ cấp ghi trong hợp đồng: [{ thanhPhan, soTien }] (số tiền là chuỗi số nguyên đồng).
+  allowances         Json                @default("[]")
+  insuranceSalary    BigInt?
+  status             LaborContractStatus @default(NHAP)
+  terminatedOn       DateTime?           @db.Date
+  terminationReason  String?
+  note               String?
+  createdById        String?             @db.Uuid
+  activatedById      String?             @db.Uuid
+  activatedAt        DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @default(now()) @updatedAt
+
+  employee   Employee                 @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  amendments LaborContractAmendment[]
+  files      EmployeeFile[]
+
+  @@unique([employeeId, number])
+  @@index([status, effectiveTo])
+}
+
+/// M19-2 (docs/52 mục 3.2): phụ lục hợp đồng lao động. `changes` là nội dung thay đổi có cấu trúc:
+/// { luong?, donViLuong?, phuCap?, chucDanhId?, noiLamViec?, duAnNoiLamViecId?, giaHanDen? }.
+/// Giá trị hiệu lực tại một ngày = hợp đồng + các phụ lục HIEU_LUC có hiệu lực từ ≤ ngày đó, theo thứ tự.
+model LaborContractAmendment {
+  id            String               @id @default(uuid()) @db.Uuid
+  contractId    String               @db.Uuid
+  number        String
+  signDate      DateTime?            @db.Date
+  effectiveFrom DateTime             @db.Date
+  changes       Json
+  status        LaborAmendmentStatus @default(NHAP)
+  note          String?
+  createdById   String?              @db.Uuid
+  activatedById String?              @db.Uuid
+  activatedAt   DateTime?
+  createdAt     DateTime             @default(now())
+
+  contract LaborContract  @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  files    EmployeeFile[]
+
+  @@unique([contractId, number])
+  @@index([contractId])
+}
