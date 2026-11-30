@@ -77,6 +77,11 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // riêng tư (PUT) ghi nhật ký ở controller vì bộ chặn chỉ xét GET, POST.
   { method: 'GET', path: 'nhan-vien/:id/rieng-tu', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'nhan-vien/tep/:fileId', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  // M19-2 (docs/52 mục 4.10; PL-17): xem hợp đồng lao động có lương của người khác, bản in hợp đồng.
+  { method: 'GET', path: 'nhan-vien/:id/hop-dong-lao-dong', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'hop-dong-lao-dong/:id', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'hop-dong-lao-dong/:id/hieu-luc', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'hop-dong-lao-dong/:id/ban-in', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */
