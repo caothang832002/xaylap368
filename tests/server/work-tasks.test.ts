@@ -21,7 +21,7 @@ import { linkPath } from '../../app/server/src/work/work-links.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 const WEEKDAY: WorkCalendar = { ngayLamViec: [1, 2, 3, 4, 5], ngayNghi: [] };
-const INTERNAL: Role[] = ['QUAN_TRI', 'PHONG_HOP_DONG', 'THU_KHO', 'PHONG_VAT_TU', 'KE_TOAN', 'KE_TOAN_TRUONG', 'GIAM_DOC_DU_AN', 'BAN_GIAM_DOC', 'CHI_HUY_TRUONG', 'PHAP_CHE', 'KY_THUAT_HIEN_TRUONG', 'DOI_TRUONG', 'PHONG_THIET_BI', 'TRAM_TRUONG', 'PHONG_KE_HOACH'];
+const INTERNAL: Role[] = ['QUAN_TRI', 'PHONG_HOP_DONG', 'THU_KHO', 'PHONG_VAT_TU', 'KE_TOAN', 'KE_TOAN_TRUONG', 'GIAM_DOC_DU_AN', 'BAN_GIAM_DOC', 'CHI_HUY_TRUONG', 'PHAP_CHE', 'KY_THUAT_HIEN_TRUONG', 'DOI_TRUONG', 'PHONG_THIET_BI', 'TRAM_TRUONG', 'PHONG_KE_HOACH', 'PHONG_NHAN_SU'];
 const EXTERNAL: Role[] = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'];
 
 describe('M20-1: hàm thuần lịch, cấu hình, liên kết, điểm chất lượng', () => {

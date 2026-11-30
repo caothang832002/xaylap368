@@ -9,7 +9,7 @@
 export const PERSONAL_DATA_LEGAL_STATUS = 'CHUA-DOI-CHIEU';
 export const RETENTION_UNDETERMINED = 'Chưa xác định — chờ pháp chế 368 chốt theo văn bản gốc (CHUA-DOI-CHIEU)';
 
-export type SubjectKind = 'NGUOI_DUNG' | 'NHAN_SU_CHU_CHOT' | 'NGUOI_KHAC';
+export type SubjectKind = 'NGUOI_DUNG' | 'NHAN_SU_CHU_CHOT' | 'NHAN_VIEN' | 'NGUOI_KHAC';
 /** XOA: xóa hoặc ẩn danh khi có yêu cầu. GIU_VA_DANH_DAU: giữ nguyên, ghi rõ lý do trong kết quả xử lý. THU_CONG: không tra tự động theo chủ thể được. */
 export type ErasureHandling = 'XOA' | 'XOA_NEU_KHONG_GAN_CHUNG_TU' | 'GIU_VA_DANH_DAU' | 'THU_CONG';
 
@@ -28,6 +28,7 @@ export interface PersonalDataEntry {
 export const SUBJECT_KIND_LABELS: Record<SubjectKind, string> = {
   NGUOI_DUNG: 'Người dùng phần mềm (kể cả tài khoản ngoài)',
   NHAN_SU_CHU_CHOT: 'Nhân sự chủ chốt của dự án',
+  NHAN_VIEN: 'Nhân viên của 368 (hồ sơ nhân sự M19)',
   NGUOI_KHAC: 'Người khác được ghi tên trong chứng từ',
 };
 
@@ -79,6 +80,20 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   {
     ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude'],
     mucDich: 'Chứng minh ảnh chụp tại công trường, đúng thời điểm.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Ảnh có thể có hình người. ' + KEEP_DOCUMENT,
+  },
+  // M19-1 (docs/52 mục 4.11; PL-17): hồ sơ nhân viên. Thời hạn lưu chờ pháp chế. Xuất, xóa theo chủ thể "nhân viên" chưa có ở
+  // chức năng chung M8-3 (chỉ người dùng, nhân sự chủ chốt) nên xử lý thủ công; dữ liệu không gửi ra AI ngoài (src/personnel/hr-ai-guard.ts).
+  {
+    ma: 'NHAN_VIEN_HO_SO', chuThe: 'NHAN_VIEN', ten: 'Hồ sơ nhân viên (không riêng tư)',
+    truong: ['Employee.code', 'Employee.fullName', 'Employee.gender', 'Employee.birthDate', 'Employee.orgUnitId', 'Employee.jobTitleId', 'Employee.managerId', 'Employee.kind', 'Employee.education', 'Employee.major', 'Employee.priorExperienceMonths', 'Employee.joinDate', 'Employee.leaveDate', 'Employee.leaveReason', 'Employee.status', 'Employee.note', 'Employee.userId', 'EmployeeFile.fileName', 'EmployeeFile.fileGroup', 'Worker.employeeId'],
+    mucDich: 'Quản lý lao động: đơn vị, chức danh, quản lý trực tiếp, quá trình làm việc; giao việc (M20), nhân sự chủ chốt và hồ sơ năng lực (M1, M17).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Người có NHAN_SU_HO_SO_XEM (toàn công ty) và chính nhân viên xem được. Tệp hồ sơ có thể có dữ liệu sức khỏe (giấy khám sức khỏe): mỗi lần tải ghi nhật ký truy cập. Nội dung thông báo xử lý dữ liệu cho người lao động: CHUA-DOI-CHIEU, 368 cung cấp.',
+  },
+  {
+    ma: 'NHAN_VIEN_RIENG_TU', chuThe: 'NHAN_VIEN', ten: 'Dữ liệu riêng tư của nhân viên',
+    truong: ['EmployeePrivate.idNumber', 'EmployeePrivate.idIssueDate', 'EmployeePrivate.idIssuePlace', 'EmployeePrivate.taxCode', 'EmployeePrivate.socialInsuranceNo', 'EmployeePrivate.bankName', 'EmployeePrivate.bankAccountNo', 'EmployeePrivate.phone', 'EmployeePrivate.personalEmail', 'EmployeePrivate.permanentAddress', 'EmployeePrivate.currentAddress', 'EmployeePrivate.emergencyName', 'EmployeePrivate.emergencyRelation', 'EmployeePrivate.emergencyPhone', 'EmployeePrivate.dependentsCount', 'EmployeePrivate.dependentsFrom'],
+    mucDich: 'Ký hợp đồng lao động, đóng bảo hiểm, khấu trừ thuế, chuyển lương, liên hệ khẩn cấp.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Bảng riêng. Chỉ người có NHAN_SU_RIENG_TU_XEM (toàn công ty) và chính nhân viên xem đủ; người có LUONG_LAP thấy 4 số cuối số tài khoản, số định danh; mọi lần xem, sửa ghi nhật ký truy cập nhóm HO_SO_NHAN_SU; vết sửa chỉ ghi tên trường. Phần bắt buộc lưu theo luật kế toán (bảng lương đã chốt) không xóa mà ẩn danh hóa phần không bắt buộc — CHUA-DOI-CHIEU.',
   },
   {
     ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
@@ -277,6 +292,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'CompanyCertificate.createdById',
   'FinancialYear.createdById',
   'CapabilityFile.uploadedById',
+  // M19-1: người sửa dữ liệu riêng tư, người tải tệp hồ sơ nhân viên — vết thao tác, giữ.
+  'EmployeePrivate.updatedById',
+  'EmployeeFile.uploadedById',
   // M17-2: người lập, người phụ trách, người chuyển thành dự án của cơ hội dự thầu; người lập hồ sơ nộp (không sửa); người ghi, trả lời làm rõ — hồ sơ dự thầu của công ty, giữ.
   'BidOpportunity.createdById',
   'BidOpportunity.ownerId',
@@ -354,6 +372,6 @@ export function mayAnonymizeUser(retained: readonly ReferenceCount[]): boolean {
 }
 
 /** Nhãn không định danh của chủ thể để ghi sổ và hiển thị (không dùng họ tên). */
-export function subjectLabel(kind: Exclude<SubjectKind, 'NGUOI_KHAC'>, id: string): string {
+export function subjectLabel(kind: Exclude<SubjectKind, 'NGUOI_KHAC' | 'NHAN_VIEN'>, id: string): string {
   return `${kind === 'NGUOI_DUNG' ? 'Người dùng' : 'Nhân sự chủ chốt'} #${id.slice(0, 8)}`;
 }

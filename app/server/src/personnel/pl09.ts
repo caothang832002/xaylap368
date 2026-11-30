@@ -9,10 +9,11 @@ import { daysBetween } from '../reminders/reminders.js';
 export const PL09_CODE = 'PL-09-DIEU-KIEN-HANG';
 
 type Grade = 'I' | 'II' | 'III';
-type EducationLevel = 'TRUNG_CAP' | 'CAO_DANG' | 'DAI_HOC' | 'THAC_SI' | 'TIEN_SI';
+// M19-1: PHO_THONG, KHAC thêm cho hồ sơ nhân viên; xếp hạng 0 nên không bao giờ đạt điều kiện trình độ của PL-09.
+type EducationLevel = 'PHO_THONG' | 'KHAC' | 'TRUNG_CAP' | 'CAO_DANG' | 'DAI_HOC' | 'THAC_SI' | 'TIEN_SI';
 
 const GRADE_RANK: Record<Grade, number> = { I: 3, II: 2, III: 1 };
-const EDUCATION_RANK: Record<EducationLevel, number> = { TRUNG_CAP: 1, CAO_DANG: 2, DAI_HOC: 3, THAC_SI: 4, TIEN_SI: 5 };
+const EDUCATION_RANK: Record<EducationLevel, number> = { PHO_THONG: 0, KHAC: 0, TRUNG_CAP: 1, CAO_DANG: 2, DAI_HOC: 3, THAC_SI: 4, TIEN_SI: 5 };
 
 export interface PersonnelFacts {
   personName: string;

@@ -45,7 +45,7 @@ describe('M8-3, PL-17: bảng kê dữ liệu cá nhân (cấu hình)', () => {
   it('bảng kê: mọi cột nêu tên đều có thật; đủ ba loại chủ thể; thời hạn lưu KHÔNG tự đặt con số (chờ pháp chế)', () => {
     const listed = PERSONAL_DATA_INVENTORY.flatMap((e) => e.truong);
     expect(listed.filter((f) => !fields.has(f))).toEqual([]);
-    expect(new Set(PERSONAL_DATA_INVENTORY.map((e) => e.chuThe))).toEqual(new Set(['NGUOI_DUNG', 'NHAN_SU_CHU_CHOT', 'NGUOI_KHAC']));
+    expect(new Set(PERSONAL_DATA_INVENTORY.map((e) => e.chuThe))).toEqual(new Set(['NGUOI_DUNG', 'NHAN_SU_CHU_CHOT', 'NHAN_VIEN', 'NGUOI_KHAC']));
     expect(new Set(PERSONAL_DATA_INVENTORY.map((e) => e.ma)).size).toBe(PERSONAL_DATA_INVENTORY.length);
     for (const e of PERSONAL_DATA_INVENTORY) {
       expect(e.thoiHanLuu, e.ma).toBe(RETENTION_UNDETERMINED);

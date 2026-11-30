@@ -73,6 +73,10 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'dau-thau/co-hoi/:id/so-sanh-gia/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'none' },
   // M12-13 (docs/58 mục A.4.5): Excel kế hoạch kỳ có đơn giá, thành tiền (hợp đồng giao thầu che theo XEM_DON_GIA_GIAO_THAU).
   { method: 'GET', path: 'ke-hoach-ky/:id/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'periodPlan' },
+  // M19-1 (docs/52 mục 3.1, 4.10; PL-17): dữ liệu riêng tư của nhân viên và tệp hồ sơ (bằng cấp, giấy khám sức khỏe…). Sửa dữ liệu
+  // riêng tư (PUT) ghi nhật ký ở controller vì bộ chặn chỉ xét GET, POST.
+  { method: 'GET', path: 'nhan-vien/:id/rieng-tu', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'nhan-vien/tep/:fileId', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */

@@ -47,6 +47,8 @@ enum Role {
   TRAM_TRUONG
   /// M17-1 (docs/51 mục M17.5): phòng kế hoạch – đấu thầu — kho hồ sơ năng lực, cơ hội dự thầu, giá dự thầu.
   PHONG_KE_HOACH
+  /// M19-1 (docs/52 mục 5): phòng tổ chức – hành chính, nhân sự — hồ sơ nhân viên, dữ liệu riêng tư, hợp đồng lao động.
+  PHONG_NHAN_SU
 }
 
 model User {
@@ -844,6 +846,9 @@ model AppSetting {
 // ---------------------------------------------------------------------------
 
 enum Education {
+  /// M19-1 (docs/52 mục 3.1): thêm cho hồ sơ nhân viên (công nhân).
+  PHO_THONG
+  KHAC
   TRUNG_CAP
   CAO_DANG
   DAI_HOC
@@ -3614,12 +3619,14 @@ model Worker {
   startDate    DateTime?  @db.Date
   endDate      DateTime?  @db.Date
   active       Boolean    @default(true)
-  /// Nối với hồ sơ nhân sự (DS-5, việc M19-1); để trống ở M13.
-  employeeId   String?    @db.Uuid
+  /// Nối với hồ sơ nhân sự (M19-1, docs/52 mục 4.1): một nhân viên chỉ nối một công nhân.
+  employeeId   String?    @unique @db.Uuid
   note         String?
   createdById  String?    @db.Uuid
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+
+  employee Employee? @relation(fields: [employeeId], references: [id])
 
   @@index([crewId])
   @@index([trade])
@@ -5397,7 +5404,37 @@ enum EmployeeStatus {
   DA_NGHI
 }
 
-/// Cầu nối hồ sơ M19 (docs/52 mục 3.1) vì M19-1 chưa làm. M20 dùng đơn vị, managerId và userId.
+/// M19-1 (docs/52 mục 3.1): nhóm chức danh.
+enum JobTitleGroup {
+  QUAN_LY
+  KY_THUAT
+  NGHIEP_VU
+  CONG_NHAN
+}
+
+/// M19-1 (docs/52 mục 3.1): loại nhân viên — văn phòng, gián tiếp công trường (ban chỉ huy, kỹ sư), trực tiếp (công nhân).
+enum EmployeeKind {
+  VAN_PHONG
+  GIAN_TIEP_CONG_TRUONG
+  TRUC_TIEP
+}
+
+/// M19-1 (docs/52 mục 3.1): danh mục chức danh (cấu hình). `trade` là mã nghề của cấu hình chamCong (M13), tùy chọn.
+model JobTitle {
+  id        String        @id @default(uuid()) @db.Uuid
+  code      String        @unique
+  name      String
+  group     JobTitleGroup
+  trade     String?
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  employees Employee[]
+}
+
+/// Hồ sơ nhân viên M19 (docs/52 mục 3.1) — một người một hồ sơ. M20-1 lập bảng với đơn vị, managerId, userId; M19-1 thêm cột còn lại.
+/// KHÔNG có trường riêng tư ở bảng này: số định danh, mã số thuế, sổ bảo hiểm, tài khoản, điện thoại, địa chỉ… ở EmployeePrivate (PL-17).
 model Employee {
   id        String         @id @default(uuid()) @db.Uuid
   code      String         @unique
@@ -5407,15 +5444,82 @@ model Employee {
   userId    String?        @unique @db.Uuid
   status    EmployeeStatus @default(CHINH_THUC)
   createdAt DateTime       @default(now())
+  /// M19-1: NAM, NU, KHAC — tùy chọn.
+  gender                String?
+  birthDate             DateTime?    @db.Date
+  jobTitleId            String?      @db.Uuid
+  kind                  EmployeeKind @default(VAN_PHONG)
+  education             Education?
+  major                 String?
+  /// Số tháng kinh nghiệm trước khi vào 368 (cộng thời gian ở 368 ra tổng kinh nghiệm — M19-3).
+  priorExperienceMonths Int          @default(0)
+  joinDate              DateTime?    @db.Date
+  leaveDate             DateTime?    @db.Date
+  /// Mã lý do nghỉ trong cấu hình nhanSu.lyDoNghi.
+  leaveReason           String?
+  note                  String?
+  updatedAt             DateTime     @default(now()) @updatedAt
 
   orgUnit     OrgUnit    @relation(fields: [orgUnitId], references: [id])
   manager     Employee?  @relation("EmployeeManager", fields: [managerId], references: [id])
   reports     Employee[] @relation("EmployeeManager")
   user        User?      @relation(fields: [userId], references: [id])
   headedUnits OrgUnit[]  @relation("OrgUnitHead")
+  jobTitle    JobTitle?  @relation(fields: [jobTitleId], references: [id])
+  private     EmployeePrivate?
+  worker      Worker?
+  files       EmployeeFile[]
 
   @@index([orgUnitId])
   @@index([managerId])
+  @@index([jobTitleId])
+}
+
+/// M19-1 (docs/52 mục 3.1; PL-17): dữ liệu riêng tư của nhân viên, BẢNG RIÊNG 1–1. Máy chủ chỉ trả cho người có NHAN_SU_RIENG_TU_XEM
+/// hoặc chính nhân viên; người có LUONG_LAP thấy 4 số cuối số tài khoản, số định danh. Mỗi lần xem, sửa ghi AccessLog nhóm HO_SO_NHAN_SU.
+/// Dữ liệu giả lập dùng dãy số giả rõ ràng (000000000001…), không đưa số thật vào kho.
+model EmployeePrivate {
+  employeeId        String    @id @db.Uuid
+  idNumber          String?
+  idIssueDate       DateTime? @db.Date
+  idIssuePlace      String?
+  taxCode           String?
+  socialInsuranceNo String?
+  bankName          String?
+  bankAccountNo     String?
+  phone             String?
+  personalEmail     String?
+  permanentAddress  String?
+  currentAddress    String?
+  emergencyName     String?
+  emergencyRelation String?
+  emergencyPhone    String?
+  dependentsCount   Int?
+  /// Tháng bắt đầu giảm trừ người phụ thuộc, dạng YYYY-MM.
+  dependentsFrom    String?
+  updatedById       String?   @db.Uuid
+  updatedAt         DateTime  @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+/// M19-1 (docs/52 mục 3.1): tệp hồ sơ nhân viên. Bảng riêng vì Attachment bắt buộc projectId mà hồ sơ là danh mục toàn công ty
+/// (cùng cách CapabilityFile của M17-1). Nhóm tệp lấy từ cấu hình nhanSu.nhomTep.
+model EmployeeFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  employeeId   String   @db.Uuid
+  fileGroup    String
+  fileName     String
+  mimeType     String
+  size         Int
+  sha256       String
+  storageKey   String
+  uploadedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
 }
 
 enum WorkTaskPriority {

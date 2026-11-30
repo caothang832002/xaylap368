@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe('M7-2: hàm thuần của trung tâm nhắc hạn', () => {
   it('tên loại đủ 13 loại; tham số lọc; câu còn lại; tên loại kèm số đếm của máy chủ', () => {
-    expect(Object.keys(KIND_LABELS)).toHaveLength(23); // M11-3: thêm thay đổi hợp đồng, mốc hợp đồng; M12-3: thêm tiến độ; M12-6: thêm chi phí; M13-2: thêm chấm công; M13-5: thêm máy thi công; M14-1: thêm chờ duyệt; M16-1b: thêm trạm trộn; M17-1: thêm đấu thầu; M20-2: thêm công việc
+    expect(Object.keys(KIND_LABELS)).toHaveLength(24); // M19-1: thêm nhân sự; M11-3: thêm thay đổi hợp đồng, mốc hợp đồng; M12-3: thêm tiến độ; M12-6: thêm chi phí; M13-2: thêm chấm công; M13-5: thêm máy thi công; M14-1: thêm chờ duyệt; M16-1b: thêm trạm trộn; M17-1: thêm đấu thầu; M20-2: thêm công việc
     expect(kindLabel('CONG_VIEC')).toBe('Công việc'); // M20-2
     expect(sourcePath('CONG_VIEC', 'cv1', null)).toBe('cong-viec/cv1');
     expect(sourcePath('CONG_VIEC', 'tom-tat', null, 'CONG_VIEC:tom-tat:2026-06-18:QUA_HAN')).toBe('viec-cua-toi');
@@ -102,7 +102,7 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     const kindSelect = screen.getByLabelText('Loại') as HTMLSelectElement;
     await waitFor(() => expect(within(kindSelect).getByRole('option', { name: 'Bảo hiểm (2 sắp đến hạn)' })).toBeInTheDocument());
     expect(within(kindSelect).getByRole('option', { name: 'Bảo hành (1 quá hạn, 1 sắp đến hạn)' })).toBeInTheDocument();
-    expect(within(kindSelect).getAllByRole('option')).toHaveLength(24); // "Tất cả các loại" + 23 loại (M20-2 thêm công việc) (M17-1 thêm đấu thầu) (M11-3 thêm thay đổi hợp đồng, mốc hợp đồng; M12-3 thêm tiến độ; M12-6 thêm chi phí; M13-2 thêm chấm công; M13-5 thêm máy thi công; M14-1 thêm chờ duyệt; M16-1b thêm trạm trộn)
+    expect(within(kindSelect).getAllByRole('option')).toHaveLength(25); // "Tất cả các loại" + 24 loại (M19-1 thêm nhân sự) (M20-2 thêm công việc) (M17-1 thêm đấu thầu) (M11-3 thêm thay đổi hợp đồng, mốc hợp đồng; M12-3 thêm tiến độ; M12-6 thêm chi phí; M13-2 thêm chấm công; M13-5 thêm máy thi công; M14-1 thêm chờ duyệt; M16-1b thêm trạm trộn)
   });
 
   it('lọc theo loại và dự án thì gọi lại máy chủ với tham số lọc; giao diện không tự lọc', async () => {
@@ -163,6 +163,6 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     await screen.findByRole('table', { name: 'Các hạn cần nhắc' });
     expect(screen.getByText('Đã quá hạn', { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu')).toHaveTextContent('Đã quá hạn1');
     expect(screen.queryByText(/Thông báo mới/)).toBeNull();
-    expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(24); // M20-2: thêm công việc; M17-1: thêm đấu thầu
+    expect(within(screen.getByLabelText('Loại')).getAllByRole('option')).toHaveLength(25); // M19-1: thêm nhân sự; M20-2: thêm công việc; M17-1: thêm đấu thầu
   });
 });

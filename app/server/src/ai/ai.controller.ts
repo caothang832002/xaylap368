@@ -15,6 +15,7 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { contractQuantities } from '../diary/diary-queries.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { hrDataMentioned } from '../personnel/hr-ai-guard.js';
 import { LOCAL_RULE_PROVIDER, registeredExternalProviders, resolveAiProvider, type AiProvider, type DiaryProposal } from './ai-provider.js';
 
 export const AI_FEATURE_DIARY_SPLIT = 'NHAT_KY_TACH_LOI_NOI';
@@ -48,10 +49,13 @@ export class AiController {
     const wbsNodes = await scoped.wbsNode.findMany({ where: { projectId }, select: { id: true, name: true } });
 
     // PL-17: chỉ dùng nhà cung cấp ngoài khi dự án đã bật cho phép.
+    // M19-1 (docs/52 mục 4.1; TC-PL-016): có dữ liệu hồ sơ nhân viên trong nội dung thì luôn dùng bản nội bộ.
     const setting = await scoped.projectAiSetting.findUnique({ where: { projectId } });
-    let provider: AiProvider = resolveAiProvider(setting?.allowExternal ?? false);
+    const allowExternal = setting?.allowExternal ?? false;
+    const coDuLieuNhanSu = allowExternal ? await hrDataMentioned(this.prisma, input.vanBan) : false;
+    let provider: AiProvider = resolveAiProvider(allowExternal, { coDuLieuNhanSu });
     let proposal: DiaryProposal;
-    let note: string | null = null;
+    let note: string | null = coDuLieuNhanSu ? 'Nội dung có dữ liệu hồ sơ nhân viên nên không gửi ra dịch vụ ngoài; đã dùng bản tách câu nội bộ.' : null;
     try {
       proposal = await provider.proposeDiary(input.vanBan, { boqLines, wbsNodes });
     } catch {

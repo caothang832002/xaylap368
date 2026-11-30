@@ -170,11 +170,14 @@ export function registerAiProvider(provider: AiProvider): () => void {
 }
 
 /**
+ * M19-1 (docs/52 mục 4.1; PL-17, TC-PL-016): nội dung có trường của hồ sơ nhân viên (`coDuLieuNhanSu`) thì KHÔNG BAO GIỜ gửi ra
+ * dịch vụ ngoài, kể cả dự án đã bật cho phép — luôn dùng bản nội bộ. Phát hiện ở src/personnel/hr-ai-guard.ts.
+ *
  * PL-17: dự án CHƯA bật cho phép gửi dữ liệu ra ngoài thì luôn dùng bản nội bộ, kể cả khi đã đăng ký nhà cung cấp ngoài.
  * Dự án đã bật và có nhà cung cấp ngoài thì dùng nhà cung cấp ngoài đăng ký đầu tiên.
  */
-export function resolveAiProvider(projectAllowsExternal: boolean): AiProvider {
-  if (!projectAllowsExternal) return LOCAL_RULE_PROVIDER;
+export function resolveAiProvider(projectAllowsExternal: boolean, options: { coDuLieuNhanSu?: boolean } = {}): AiProvider {
+  if (!projectAllowsExternal || options.coDuLieuNhanSu) return LOCAL_RULE_PROVIDER;
   return externalProviders.values().next().value ?? LOCAL_RULE_PROVIDER;
 }
 
