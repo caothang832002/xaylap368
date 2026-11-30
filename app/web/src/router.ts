@@ -44,6 +44,7 @@ export type Route =
   | { page: 'thay-doi'; id: string; tab: ChangeTab }
   | { page: 'moc'; id: string }
   | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null }
+  | { page: 'ke-hoach-ky-du-an'; id: string; planId: string | null }
   | { page: 'nhap-tien-do'; id: string }
   | { page: 'chi-phi-du-an'; id: string; tab: CostTab }
   | { page: 'dong-tien-du-an'; id: string; tab: CashflowTab; contractId: string | null }
@@ -114,7 +115,9 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'thay-doi' && parts[1]) return { page: 'thay-doi', id: parts[1], tab: isChangeTab(parts[2]) ? parts[2] : 'noi-dung' };
   // M12-4: tiến độ của dự án — du-an/<dự án>/tien-do[/<bản tiến độ>][/viec/<công việc>]; từ dòng nhắc hạn chỉ có mã công việc:
   // du-an/<dự án>/tien-do/viec/<công việc> (trang tự dò bản tiến độ). Nhập tệp vào một bản tiến độ: tien-do/<bản tiến độ>/nhap-tep.
+  // M12-14: thẻ Kế hoạch kỳ trong mục Tiến độ: du-an/<dự án>/tien-do/ke-hoach-ky[/<mã kế hoạch kỳ>].
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'tien-do') {
+    if (parts[3] === 'ke-hoach-ky') return { page: 'ke-hoach-ky-du-an', id: parts[1], planId: parts[4] ?? null };
     if (parts[3] === 'viec') return { page: 'tien-do-du-an', id: parts[1], scheduleId: null, taskId: parts[4] ?? null };
     return { page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3] ?? null, taskId: parts[4] === 'viec' && parts[5] ? parts[5] : null };
   }

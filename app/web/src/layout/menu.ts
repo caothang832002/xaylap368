@@ -103,7 +103,7 @@ export const MENU: MenuGroup[] = [
       { id: 'nhan-ve', label: 'Nhận vé giao', icon: Container, path: project('/nhan-ve'), pages: ['nhan-ve'], needsProject: true, anyPermission: ['TRAM_TRON_NHAN'] },
       // M16-4: chuyến xe, bảng kê xe thuê, địa điểm – tuyến, nhiên liệu (người ghi hoặc xác nhận chuyến xe). Trên điện thoại mở từ "Thêm".
       { id: 'chuyen-xe', label: 'Chuyến xe', icon: RouteIcon, path: () => 'chuyen-xe', pages: ['chuyen-xe'], anyPermission: HAUL_MENU_PERMISSIONS },
-      { id: 'tien-do', label: 'Tiến độ', icon: ChartGantt, path: project('/tien-do'), pages: ['tien-do-du-an', 'nhap-tien-do'], needsProject: true },
+      { id: 'tien-do', label: 'Tiến độ', icon: ChartGantt, path: project('/tien-do'), pages: ['tien-do-du-an', 'ke-hoach-ky-du-an', 'nhap-tien-do'], needsProject: true },
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).
       { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho' },
@@ -220,6 +220,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'ho-so-du-an':
     case 'bao-hiem-bao-hanh-du-an':
     case 'tien-do-du-an':
+    case 'ke-hoach-ky-du-an':
     case 'cham-cong-du-an':
     case 'lap-cham-cong':
       return route.id;

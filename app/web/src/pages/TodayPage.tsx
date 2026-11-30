@@ -170,7 +170,7 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
                   <ul className="ui-ds-the" aria-label="Kế hoạch tuần này">
                     {data.keHoachTuan.keHoach.map((item) => (
                       <li key={`${item.duAnId}:${item.hopDongId}:${item.tieuDe}`}>
-                        <a className="ui-the ui-the-gon" href={href(`du-an/${item.duAnId}`)}>
+                        <a className="ui-the ui-the-gon" href={href(`du-an/${item.duAnId}/tien-do/ke-hoach-ky`)}>
                           <strong>{item.tieuDe}</strong>
                         </a>
                       </li>

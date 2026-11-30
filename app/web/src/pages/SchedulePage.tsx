@@ -10,7 +10,7 @@ import { useState, type CSSProperties } from 'react';
 import { api, downloadFile } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, errorText, Status, useLoad, usePermission, type Me } from '../components/common';
-import { Breadcrumb, Button, ButtonLink, Card, Collapsible, DataTable, DateInput, Dialog, EmptyState, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, TextArea, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, ButtonLink, Card, Collapsible, DataTable, DateInput, Dialog, EmptyState, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import { formatDate, formatRateBp } from '../format';
 import { href } from '../router';
 import {
@@ -20,6 +20,7 @@ import {
 import { useNarrow } from '../schedule/useNarrow';
 import { BaselineEditDialog, ProjectCalendar, ScheduleManage, TaskDialog } from './ScheduleEdit';
 import { ScheduleGantt } from './ScheduleGantt';
+import { PeriodPlanTab } from './SchedulePeriodPlans';
 import { ScheduleTaskView } from './ScheduleTask';
 
 interface ContractOption {
@@ -464,13 +465,25 @@ async function resolveSchedule(rows: ScheduleRow[], scheduleId: string | null, t
   return defaultSchedule(rows);
 }
 
-export function ScheduleProjectPage({ projectId, scheduleId, taskId }: { projectId: string; scheduleId: string | null; taskId: string | null }) {
+export function ScheduleProjectPage({
+  projectId,
+  scheduleId,
+  taskId,
+  tab = 'tien-do',
+  planId = null,
+}: {
+  projectId: string;
+  scheduleId: string | null;
+  taskId: string | null;
+  tab?: 'tien-do' | 'ke-hoach-ky';
+  planId?: string | null;
+}) {
   const project = useLoad(() => api.get<{ code: string; name: string }>(`/du-an/${projectId}`), [projectId]);
   const me = useLoad(() => api.get<Me & { id?: string }>('/toi'), []);
   const list = useLoad(() => api.get<ScheduleRow[]>(`/du-an/${projectId}/tien-do`), [projectId]);
   const canEdit = usePermission('TIEN_DO_SUA', projectId);
   const rows = list.data;
-  const chosen = useLoad(() => (rows ? resolveSchedule(rows, scheduleId, taskId) : Promise.resolve(null)), [rows, scheduleId, taskId]);
+  const chosen = useLoad(() => (tab === 'tien-do' && rows ? resolveSchedule(rows, scheduleId, taskId) : Promise.resolve(null)), [tab, rows, scheduleId, taskId]);
 
   return (
     <section>
@@ -478,50 +491,70 @@ export function ScheduleProjectPage({ projectId, scheduleId, taskId }: { project
         items={[
           { label: 'Dự án', href: href('du-an') },
           { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) },
-          ...(taskId && chosen.data ? [{ label: 'Tiến độ', href: href(`du-an/${projectId}/tien-do/${chosen.data.id}`) }, { label: 'Công việc' }] : [{ label: 'Tiến độ' }]),
+          ...(tab === 'ke-hoach-ky'
+            ? [{ label: 'Tiến độ', href: href(`du-an/${projectId}/tien-do`) }, { label: 'Kế hoạch kỳ' }]
+            : taskId && chosen.data
+              ? [{ label: 'Tiến độ', href: href(`du-an/${projectId}/tien-do/${chosen.data.id}`) }, { label: 'Công việc' }]
+              : [{ label: 'Tiến độ' }]),
         ]}
       />
-      <Status state={list}>
-        {(all) =>
-          all.length === 0 ? (
-            <>
-              <PageHeader title={`Tiến độ thi công${project.data ? ` — ${project.data.name}` : ''}`} />
-              <EmptyState
-                title="Dự án chưa có bản tiến độ"
-                hint={canEdit ? 'Lập một bản tiến độ rồi nhập công việc từ tệp Microsoft Project (XML) hoặc Excel theo mẫu.' : 'Chỉ huy trưởng hoặc giám đốc dự án lập bản tiến độ; bạn sẽ thấy tiến độ ở đây khi đã có.'}
-              />
-              {canEdit && (
-                <Card title="Lập bản tiến độ">
-                  <CreateSchedule projectId={projectId} onCreated={(id) => go(`tien-do/${id}/nhap-tep`)} />
-                </Card>
-              )}
-            </>
-          ) : (
-            <Status state={chosen}>
-              {(schedule) => schedule && (
+      {!taskId && (
+        <Tabs
+          label="Các phần của tiến độ"
+          active={tab}
+          items={[
+            { id: 'tien-do', label: 'Tiến độ tổng', href: href(`du-an/${projectId}/tien-do`) },
+            { id: 'ke-hoach-ky', label: 'Kế hoạch kỳ', href: href(`du-an/${projectId}/tien-do/ke-hoach-ky`) },
+          ]}
+        />
+      )}
+      {tab === 'ke-hoach-ky' ? (
+        <PeriodPlanTab projectId={projectId} planId={planId} me={me.data} schedules={rows ?? []} />
+      ) : (
+        <>
+          <Status state={list}>
+            {(all) =>
+              all.length === 0 ? (
                 <>
-                  <ScheduleBoard key={schedule.id} projectId={projectId} rows={all} schedule={schedule} taskId={taskId} me={me.data} reloadList={list.reload} />
-                  {canEdit && !taskId && (
-                    <Collapsible title="Lập bản tiến độ mới">
-                      <CreateSchedule
-                        projectId={projectId}
-                        onCreated={(id) => {
-                          list.reload();
-                          go(`du-an/${projectId}/tien-do/${id}`);
-                        }}
-                      />
-                    </Collapsible>
+                  <PageHeader title={`Tiến độ thi công${project.data ? ` — ${project.data.name}` : ''}`} />
+                  <EmptyState
+                    title="Dự án chưa có bản tiến độ"
+                    hint={canEdit ? 'Lập một bản tiến độ rồi nhập công việc từ tệp Microsoft Project (XML) hoặc Excel theo mẫu.' : 'Chỉ huy trưởng hoặc giám đốc dự án lập bản tiến độ; bạn sẽ thấy tiến độ ở đây khi đã có.'}
+                  />
+                  {canEdit && (
+                    <Card title="Lập bản tiến độ">
+                      <CreateSchedule projectId={projectId} onCreated={(id) => go(`tien-do/${id}/nhap-tep`)} />
+                    </Card>
                   )}
                 </>
-              )}
-            </Status>
-          )
-        }
-      </Status>
-      {rows && rows.length > 0 && !chosen.loading && !chosen.data && !chosen.error && (
-        <Notice tone="cho" passive>
-          Không tìm thấy bản tiến độ hoặc công việc này trong dự án. <a href={href(`du-an/${projectId}/tien-do`)}>Mở bản tiến độ đang dùng</a>
-        </Notice>
+              ) : (
+                <Status state={chosen}>
+                  {(schedule) => schedule && (
+                    <>
+                      <ScheduleBoard key={schedule.id} projectId={projectId} rows={all} schedule={schedule} taskId={taskId} me={me.data} reloadList={list.reload} />
+                      {canEdit && !taskId && (
+                        <Collapsible title="Lập bản tiến độ mới">
+                          <CreateSchedule
+                            projectId={projectId}
+                            onCreated={(id) => {
+                              list.reload();
+                              go(`du-an/${projectId}/tien-do/${id}`);
+                            }}
+                          />
+                        </Collapsible>
+                      )}
+                    </>
+                  )}
+                </Status>
+              )
+            }
+          </Status>
+          {rows && rows.length > 0 && !chosen.loading && !chosen.data && !chosen.error && (
+            <Notice tone="cho" passive>
+              Không tìm thấy bản tiến độ hoặc công việc này trong dự án. <a href={href(`du-an/${projectId}/tien-do`)}>Mở bản tiến độ đang dùng</a>
+            </Notice>
+          )}
+        </>
       )}
     </section>
   );
