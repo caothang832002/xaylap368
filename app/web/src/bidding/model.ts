@@ -405,5 +405,7 @@ export function bidReminderPath(id: string, khoa: string | undefined): string | 
   const kind = (khoa ?? '').split(':')[1] ?? '';
   if (kind === 'han-nop') return `dau-thau/co-hoi/${id}`;
   if (kind === 'lam-ro') return 'dau-thau';
+  // M17-4c: chứng chỉ năng lực doanh nghiệp (khóa `DAU_THAU:<mã chứng chỉ>:<mốc>`) — mở thẻ Chứng chỉ doanh nghiệp, đúng chứng chỉ.
+  if (kind === id) return `ho-so-nang-luc/chung-chi/${id}`;
   return null;
 }

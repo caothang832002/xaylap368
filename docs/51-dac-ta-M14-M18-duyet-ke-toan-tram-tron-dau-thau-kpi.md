@@ -561,3 +561,14 @@ Phiên tự động tự quyết:
 4. Tỷ lệ nhập theo phần trăm (tối đa 2 chữ số lẻ), gửi phần vạn; không có mặc định. Tắt "tính thuế" thì gửi thuế suất trống.
 5. Nhập BOQ mời thầu luôn đọc thử trước; còn dòng lỗi thì không có nút nhận; nhận sẽ bỏ dòng cũ không có trong tệp thì hỏi xác nhận, nêu mã dòng.
 6. Người không có GIA_DU_THAU_XEM: thấy dòng (mã, nội dung, đơn vị, khối lượng), không có cột giá, phân tích, bảng giá, so sánh, xuất Excel (máy chủ đã trả null).
+
+### 9.22 Việc M17-4c (30/11/2026) — màn hình Hồ sơ năng lực
+Mã: `app/web/src/bidding/capability-model.ts` (hàm thuần: thẻ, tô màu hạn, nhóm tệp còn thiếu, biểu mẫu → nội dung gửi, tham số lọc, đường dẫn), `app/web/src/pages/CapabilityPage.tsx`; mục menu "Hồ sơ năng lực" trong nhóm "Kinh doanh" (`layout/menu.ts`); đường dẫn `#/ho-so-nang-luc/<thẻ>[/<mã>]` với thẻ `cong-trinh`, `chung-chi`, `nhan-su`, `thiet-bi`, `tai-chinh`, `loc`. Dòng nhắc DAU_THAU về chứng chỉ doanh nghiệp (`bidReminderPath`) mở `#/ho-so-nang-luc/chung-chi/<mã>`. Không đổi máy chủ. Kiểm thử `tests/web/capability.test.tsx`.
+
+Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7):
+1. "Ô lọc theo tiêu chí" là một thẻ riêng ("Lọc theo tiêu chí"); nút "Xuất danh sách" và "Tải tệp minh chứng" chỉ hiện sau khi đã lọc và dùng đúng tiêu chí vừa lọc (máy chủ quyết định danh sách, còn hạn tại ngày đóng thầu). Không ghi ngày đóng thầu thì tính tại hôm nay.
+2. Tô màu hạn (chứng chỉ doanh nghiệp, chứng chỉ nhân sự, kiểm định máy): đã hết hạn hoặc hết hạn hôm nay đỏ, còn ≤ 30 ngày (mốc nhắc lớn nhất mặc định) vàng; không thời hạn không tô; máy chưa kiểm định đỏ. Chứng chỉ thôi dùng không tô dòng.
+3. Công trình mở bằng hộp thoại theo đường dẫn (`cong-trinh/<mã>`), chứng chỉ cũng vậy (`chung-chi/<mã>`) để dòng nhắc, kết quả lọc bấm vào mở đúng chỗ. Bảng công trình có cột "Dùng cho dự thầu": chưa cho phép / thiếu tệp bắt buộc / được dùng (chỉ để nhắc; máy chủ quyết định khi lọc).
+4. Lập công trình trên màn hình là nhập tay; gắn dự án trong phần mềm đi qua khung "Gợi ý đưa vào kho" (hợp đồng đã nghiệm thu hoàn thành). Công trình gắn hợp đồng khi sửa không có ô giá trị, năm, tình trạng (không gửi — ghi chú 9.15 số 4).
+5. Thẻ "Tài chính năm" chỉ hiện với vai trò toàn công ty có NANG_LUC_XEM hoặc NANG_LUC_SUA. Lợi nhuận sau thuế được nhập số âm (lỗ); các chỉ số khác không âm; ô trống gửi null. Sửa một năm không đổi được năm.
+6. Nhân sự, thiết bị chỉ đọc, ghi rõ nơi sửa (trang dự án, mục Máy thi công). Chưa có: ô nhập doanh thu bình quân, nhân sự, thiết bị, liên danh dự kiến ở biểu mẫu cơ hội (ghi chú 9.20 số 5) — chờ 368 cần mới làm; sửa cấu hình `nangLuc` trên màn hình (đang qua API).
