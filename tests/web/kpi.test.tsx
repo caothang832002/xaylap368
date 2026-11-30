@@ -130,7 +130,7 @@ describe('M18-2: màn hình', () => {
     expect(screen.queryByText('DA-GL-01 Cầu giả lập')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lập bộ chỉ tiêu' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Lập bộ chỉ tiêu dự án' });
+    const dialog = await screen.findByRole('dialog', { name: 'Lập bộ chỉ tiêu' });
     fireEvent.change(within(dialog).getByLabelText(/Dự án/), { target: { value: 'p1' } });
     fireEvent.change(within(dialog).getByLabelText('Loại kỳ'), { target: { value: 'QUY' } });
     fireEvent.change(within(dialog).getByLabelText('Tháng trong kỳ'), { target: { value: '2026-11' } });
@@ -202,7 +202,8 @@ describe('M18-2: màn hình', () => {
     const table = await screen.findByRole('table', { name: 'Thư viện chỉ tiêu' });
     expect(within(table).getByText('Đếm phiếu xuất đã ghi sổ trong kỳ có dòng vượt định mức mức 2.')).toBeInTheDocument();
     expect(within(table).getByText('Thấp là tốt')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // M18-2b: người có KPI_LAP chỉ có thêm nút thêm chỉ tiêu nhập tay; bảng vẫn chỉ đọc.
+    expect((await screen.findAllByRole('button')).map((b) => b.textContent)).toEqual(['Thêm chỉ tiêu nhập tay']);
     unmount();
     render(<KpiPage tab="mau" />);
     expect(await screen.findByText('Chưa có mẫu bộ chỉ tiêu nào.')).toBeInTheDocument();

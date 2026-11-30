@@ -6,6 +6,7 @@
 // M12-7d (docs/48 mục 10): bảng "Tiến độ và chi phí theo từng dự án" — % tiến độ thực tế, kế hoạch, chênh lệch (bản tiến độ đang dùng) và %
 // thực hiện chi phí (chỉ người được xem chi phí); không có dòng toàn công ty vì tỷ lệ của các dự án không cộng được.
 // Giao diện KHÔNG tự tính: mọi số, kể cả số toàn công ty, là số máy chủ trả về. Số người xem không được xem hiện "không được xem".
+// M18-2b (docs/51 mục M18.6): ô "Chỉ tiêu kỳ này" theo dự án (tổng điểm bộ chỉ tiêu có kỳ chứa hôm nay; chỉ người có quyền chỉ tiêu thấy).
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, FileText, Flag, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -18,6 +19,7 @@ import { type DiaryWindow, type OverviewSupplement } from '../overview/supplemen
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
 import { FieldPhotoBrowser } from './FieldPhotoPage';
+import { KpiCurrentPanel } from './KpiEditors';
 import { ConstructionSupplement, MaterialsPanel, MoneySupplement } from './OverviewSupplement';
 
 const HIDDEN = <span className="ui-chu-phu">không được xem</span>;
@@ -179,6 +181,8 @@ function OverviewView({ o }: { o: Overview }) {
           <p className="ui-chu-phu ui-chu-nho">Tiến độ theo bản tiến độ đang dùng của dự án. Chi phí thực hiện = chi phí thực tế ÷ dự toán nội bộ đã duyệt; "không có số" là dự án chưa có dự toán áp dụng hoặc bạn không được xem chi phí. Chỉ để so, không kết luận.</p>
         </Card>
       )}
+
+      <KpiCurrentPanel />
 
       <Notice passive>
         <ul className="ui-ds-gon">

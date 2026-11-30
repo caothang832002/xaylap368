@@ -2,6 +2,7 @@
 // chi tiết bộ (dòng: chỉ tiêu, mục tiêu, giá trị, điểm, trọng số, thanh tiến độ; bấm giá trị ra bản ghi gốc; nhập tay có minh chứng;
 // điều chỉnh có lý do; theo dõi, chốt kỳ, duyệt, trả lại), xu hướng 6 kỳ (SVG nhẹ), mẫu bộ chỉ tiêu (xem), thư viện chỉ tiêu (chỉ đọc).
 // Giao diện không tự quyết quyền hay số: máy chủ tính giá trị, điểm, che tiền và kiểm "người được đánh giá không tự sửa kết quả".
+// M18-2b: lập bộ đơn vị; sửa dòng bộ (nháp, đang theo dõi); lập, sửa, thôi dùng mẫu; thêm chỉ tiêu nhập tay (phần sửa ở KpiEditors.tsx).
 import { Plus } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { api } from '../api';
@@ -32,8 +33,15 @@ import {
   type TrendPoint,
 } from '../kpi/model';
 import { href } from '../router';
+import { DefinitionDialog, EditLinesDialog, TemplateDialog } from './KpiEditors';
 
 interface ProjectOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+interface UnitOption {
   id: string;
   code: string;
   name: string;
@@ -47,22 +55,26 @@ function KpiTabs({ active }: { active: KpiTab }) {
 
 // ---------------------------------------------------------------- Bảng bộ chỉ tiêu
 
-function CreateCardDialog({ projects, templates, onClose, onDone }: { projects: ProjectOption[]; templates: KpiTemplate[]; onClose: () => void; onDone: (id: string) => void }) {
+function CreateCardDialog({ projects, units, templates, onClose, onDone }: { projects: ProjectOption[]; units: UnitOption[]; templates: KpiTemplate[]; onClose: () => void; onDone: (id: string) => void }) {
+  const [doiTuong, setDoiTuong] = useState<'DU_AN' | 'DON_VI'>('DU_AN');
   const [duAnId, setDuAnId] = useState('');
+  const [donViId, setDonViId] = useState('');
   const [loaiKy, setLoaiKy] = useState<KpiCardHeader['loaiKy']>('THANG');
   const [thang, setThang] = useState(() => new Date().toISOString().slice(0, 7));
   const [mauId, setMauId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const range = periodRange(loaiKy, thang);
-  const usable = templates.filter((t) => t.dangDung && t.doiTuong === 'DU_AN');
+  const usable = templates.filter((t) => t.dangDung && t.doiTuong === doiTuong);
   const save = async () => {
     setError(null);
-    if (!duAnId) return setError('Phải chọn dự án.');
+    if (doiTuong === 'DU_AN' && !duAnId) return setError('Phải chọn dự án.');
+    if (doiTuong === 'DON_VI' && !donViId) return setError('Phải chọn đơn vị.');
     if (!range) return setError('Tháng chưa đúng (năm-tháng).');
     setBusy(true);
     try {
-      const card = await api.post<{ id: string }>('/chi-tieu/bo', { doiTuong: 'DU_AN', duAnId, loaiKy, ...range, mauId: mauId || null });
+      const subject = doiTuong === 'DU_AN' ? { doiTuong, duAnId } : { doiTuong, donViId };
+      const card = await api.post<{ id: string }>('/chi-tieu/bo', { ...subject, loaiKy, ...range, mauId: mauId || null });
       onDone(card.id);
     } catch (e) {
       setError(errorText(e));
@@ -73,7 +85,7 @@ function CreateCardDialog({ projects, templates, onClose, onDone }: { projects: 
   return (
     <Dialog
       open
-      title="Lập bộ chỉ tiêu dự án"
+      title="Lập bộ chỉ tiêu"
       onClose={onClose}
       footer={
         <>
@@ -92,14 +104,36 @@ function CreateCardDialog({ projects, templates, onClose, onDone }: { projects: 
       }
     >
       <div className="ui-luoi-o">
-        <SelectInput label="Dự án" required value={duAnId} onChange={(e) => setDuAnId(e.target.value)}>
-          <option value="">— Chọn dự án —</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.code} – {p.name}
-            </option>
-          ))}
+        <SelectInput
+          label="Đối tượng"
+          value={doiTuong}
+          onChange={(e) => {
+            setDoiTuong(e.target.value as 'DU_AN' | 'DON_VI');
+            setMauId('');
+          }}
+        >
+          <option value="DU_AN">Dự án</option>
+          <option value="DON_VI">Đơn vị</option>
         </SelectInput>
+        {doiTuong === 'DU_AN' ? (
+          <SelectInput label="Dự án" required value={duAnId} onChange={(e) => setDuAnId(e.target.value)}>
+            <option value="">— Chọn dự án —</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.code} – {p.name}
+              </option>
+            ))}
+          </SelectInput>
+        ) : (
+          <SelectInput label="Đơn vị" required value={donViId} onChange={(e) => setDonViId(e.target.value)} hint="Bộ đơn vị dùng chỉ tiêu nhập tay; chỉ tiêu tự động chỉ áp cho dự án.">
+            <option value="">— Chọn đơn vị —</option>
+            {units.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.code} – {u.name}
+              </option>
+            ))}
+          </SelectInput>
+        )}
         <SelectInput label="Loại kỳ" value={loaiKy} onChange={(e) => setLoaiKy(e.target.value as KpiCardHeader['loaiKy'])}>
           {(['THANG', 'QUY', 'NAM'] as const).map((k) => (
             <option key={k} value={k}>
@@ -128,6 +162,7 @@ export function KpiListTab({ me }: { me: Me | null }) {
   const canCreate = me === null || canDo(me, 'KPI_LAP', 'BAT_KY');
   const projects = useLoad(() => (canCreate ? api.get<ProjectOption[]>('/du-an') : Promise.resolve([] as ProjectOption[])), [canCreate]);
   const templates = useLoad(() => (canCreate ? api.get<KpiTemplate[]>('/chi-tieu/mau') : Promise.resolve([] as KpiTemplate[])), [canCreate]);
+  const units = useLoad(() => (canCreate ? api.get<UnitOption[]>(`/don-vi?ngay=${new Date().toISOString().slice(0, 10)}`).catch(() => [] as UnitOption[]) : Promise.resolve([] as UnitOption[])), [canCreate]);
   return (
     <>
       <div className="ui-thanh ui-thanh-khung">
@@ -168,6 +203,7 @@ export function KpiListTab({ me }: { me: Me | null }) {
       {creating && (
         <CreateCardDialog
           projects={Array.isArray(projects.data) ? projects.data : []}
+          units={Array.isArray(units.data) ? units.data : []}
           templates={Array.isArray(templates.data) ? templates.data : []}
           onClose={() => setCreating(false)}
           onDone={(id) => {
@@ -336,18 +372,32 @@ export function KpiCardPage({ id, me }: { id: string; me: Me | null }) {
   const [records, setRecords] = useState<KpiLine | null>(null);
   const [editing, setEditing] = useState<{ line: KpiLine; mode: 'nhap-tay' | 'dieu-chinh' } | null>(null);
   const [returning, setReturning] = useState(false);
+  const [editingLines, setEditingLines] = useState(false);
   return (
     <section>
       <Status state={state}>
         {(c) => (
-          <CardBody
-            card={c}
-            me={me}
-            onReload={state.reload}
-            onRecords={setRecords}
-            onEdit={(line, mode) => setEditing({ line, mode })}
-            onReturn={() => setReturning(true)}
-          />
+          <>
+            <CardBody
+              card={c}
+              me={me}
+              onReload={state.reload}
+              onRecords={setRecords}
+              onEdit={(line, mode) => setEditing({ line, mode })}
+              onReturn={() => setReturning(true)}
+              onEditLines={() => setEditingLines(true)}
+            />
+            {editingLines && (
+              <EditLinesDialog
+                card={c}
+                onClose={() => setEditingLines(false)}
+                onDone={() => {
+                  setEditingLines(false);
+                  state.reload();
+                }}
+              />
+            )}
+          </>
         )}
       </Status>
       {records && <RecordsDialog cardId={id} line={records} onClose={() => setRecords(null)} />}
@@ -378,7 +428,7 @@ export function KpiCardPage({ id, me }: { id: string; me: Me | null }) {
   );
 }
 
-function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn }: { card: KpiCardDetail; me: Me | null; onReload: () => void; onRecords: (l: KpiLine) => void; onEdit: (l: KpiLine, mode: 'nhap-tay' | 'dieu-chinh') => void; onReturn: () => void }) {
+function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn, onEditLines }: { card: KpiCardDetail; me: Me | null; onReload: () => void; onRecords: (l: KpiLine) => void; onEdit: (l: KpiLine, mode: 'nhap-tay' | 'dieu-chinh') => void; onReturn: () => void; onEditLines: () => void }) {
   const scope = c.duAnId ?? null;
   // Quyền chỉ để ẩn bớt nút; chưa tải được thông tin người dùng thì cứ hiện, máy chủ quyết định.
   const canLap = me === null || canDo(me, 'KPI_LAP', scope);
@@ -386,6 +436,8 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn }: { card
   const history = useLoad(() => api.get<KpiCardHeader[]>(c.duAnId ? `/chi-tieu/bo?duAnId=${c.duAnId}` : `/chi-tieu/bo?donViId=${c.donViId ?? ''}`), [c.id]);
   const points = trendSeries(Array.isArray(history.data) ? history.data : [], c);
   const live = c.trangThai === 'NHAP' || c.trangThai === 'DANG_THEO_DOI';
+  // Dòng bị che mục tiêu, ngưỡng (không có quyền xem tiền): không sửa dòng trên màn hình để khỏi ghi đè số không thấy.
+  const masked = c.dong.some((l) => l.biChe);
   const columns: Column<KpiLine>[] = [
     { key: 'chi-tieu', header: 'Chỉ tiêu', wide: true, render: (l) => (
       <>
@@ -451,6 +503,11 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn }: { card
         status={<StatusBadge tone={STATUS_LABEL[c.trangThai].tone}>{STATUS_LABEL[c.trangThai].text}</StatusBadge>}
         actions={
           <>
+            {live && canLap && !masked && (
+              <Button variant="phu" onClick={onEditLines}>
+                Sửa dòng
+              </Button>
+            )}
             {c.trangThai === 'NHAP' && canLap && (
               <ActionButton action={() => api.post(`/chi-tieu/bo/${c.id}/theo-doi`, {})} onDone={onReload}>
                 Bắt đầu theo dõi
@@ -481,6 +538,7 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn }: { card
         {c.nguoiDuyet ? ` · Người duyệt: ${c.nguoiDuyet}` : ''}
       </p>
       {c.lyDoTraLai && c.trangThai === 'DANG_THEO_DOI' && <Notice tone="cho">Lần chốt trước bị trả lại: {c.lyDoTraLai}</Notice>}
+      {live && canLap && masked && <Notice passive>Có dòng bạn không được xem số tiền nên không sửa dòng ở đây; người có quyền xem tiền sửa giúp.</Notice>}
       <KpiRow>
         <Kpi label={live ? 'Tổng điểm (tạm tính)' : 'Tổng điểm'} value={formatPointText(c.tongDiem)} />
         <Kpi label="Tổng trọng số" value={formatWeight(c.tongTrongSoPhanVan)} tone={c.tongTrongSoPhanVan === 10_000 ? undefined : 'cho'} note={c.tongTrongSoPhanVan === 10_000 ? undefined : 'Phải đúng 100% mới theo dõi được.'} />
@@ -499,51 +557,116 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn }: { card
 
 // ---------------------------------------------------------------- Mẫu và thư viện
 
-export function KpiTemplatesTab() {
+export function KpiTemplatesTab({ me }: { me: Me | null }) {
   const state = useLoad(() => api.get<KpiTemplate[]>('/chi-tieu/mau'), []);
   const library = useLoad(() => api.get<{ chiTieu: KpiLibraryItem[] }>('/chi-tieu/thu-vien'), []);
-  const nameOf = (code: string) => library.data?.chiTieu.find((k) => k.ma === code)?.ten ?? code;
+  const [editing, setEditing] = useState<KpiTemplate | 'moi' | null>(null);
+  const canLap = me === null || canDo(me, 'KPI_LAP', null);
+  const items = library.data?.chiTieu ?? [];
+  const nameOf = (code: string) => items.find((k) => k.ma === code)?.ten ?? code;
+  const unitOf = (code: string) => items.find((k) => k.ma === code)?.donVi ?? null;
+  const toggle = (t: KpiTemplate) => api.put(`/chi-tieu/mau/${t.id}`, { ten: t.ten, doiTuong: t.doiTuong, dangDung: !t.dangDung, dong: t.dong });
   return (
-    <Status state={state}>
-      {(list) =>
-        list.length === 0 ? (
-          <EmptyState title="Chưa có mẫu bộ chỉ tiêu nào." hint="Phần mềm không có mẫu hay bảng bậc mặc định; người có quyền lập bộ chỉ tiêu tạo mẫu theo quy chế của 368." />
-        ) : (
-          <>
-            {list.map((t) => (
-              <Card key={t.id} title={t.ten} actions={<StatusBadge tone={t.dangDung ? 'dat' : 'nhap'}>{t.dangDung ? 'Đang dùng' : 'Thôi dùng'}</StatusBadge>}>
-                <p className="ui-chu-phu">Đối tượng: {t.doiTuong === 'DU_AN' ? 'dự án' : 'đơn vị'} · {t.dong.length} chỉ tiêu</p>
-                <DataTable
-                  caption={`Dòng của mẫu ${t.ten}`}
-                  columns={[
-                    { key: 'ct', header: 'Chỉ tiêu', wide: true, render: (d) => nameOf(d.maChiTieu) },
-                    { key: 'ts', header: 'Trọng số', numeric: true, render: (d) => formatWeight(d.trongSoPhanVan) },
-                    { key: 'bac', header: 'Bảng bậc', render: (d) => d.bac.map((b) => `≥ ${b.nguong}: ${formatPointText(b.diem)} điểm`).join('; ') || '—' },
-                  ]}
-                  rows={t.dong.map((d, i) => ({ ...d, key: `${t.id}-${i}` }))}
-                  rowKey={(d) => d.key}
-                />
-              </Card>
-            ))}
-          </>
-        )
-      }
-    </Status>
+    <>
+      {canLap && (
+        <div className="ui-thanh ui-thanh-khung">
+          <Button icon={<Plus />} onClick={() => setEditing('moi')} disabled={!library.data}>
+            Lập mẫu
+          </Button>
+        </div>
+      )}
+      <Status state={state}>
+        {(list) =>
+          list.length === 0 ? (
+            <EmptyState title="Chưa có mẫu bộ chỉ tiêu nào." hint="Phần mềm không có mẫu hay bảng bậc mặc định; người có quyền lập bộ chỉ tiêu tạo mẫu theo quy chế của 368." />
+          ) : (
+            <>
+              {list.map((t) => (
+                <Card
+                  key={t.id}
+                  title={t.ten}
+                  actions={
+                    <>
+                      <StatusBadge tone={t.dangDung ? 'dat' : 'nhap'}>{t.dangDung ? 'Đang dùng' : 'Thôi dùng'}</StatusBadge>
+                      {canLap && (
+                        <>
+                          <Button small variant="phu" onClick={() => setEditing(t)} disabled={!library.data} aria-label={`Sửa mẫu ${t.ten}`}>
+                            Sửa
+                          </Button>
+                          <ActionButton small variant="chu" action={() => toggle(t)} onDone={state.reload}>
+                            {t.dangDung ? 'Thôi dùng' : 'Dùng lại'}
+                          </ActionButton>
+                        </>
+                      )}
+                    </>
+                  }
+                >
+                  <p className="ui-chu-phu">Đối tượng: {t.doiTuong === 'DU_AN' ? 'dự án' : 'đơn vị'} · {t.dong.length} chỉ tiêu</p>
+                  <DataTable
+                    caption={`Dòng của mẫu ${t.ten}`}
+                    columns={[
+                      { key: 'ct', header: 'Chỉ tiêu', wide: true, render: (d) => nameOf(d.maChiTieu) },
+                      { key: 'mt', header: 'Mục tiêu', numeric: true, render: (d) => formatKpiValue(unitOf(d.maChiTieu), d.mucTieu) },
+                      { key: 'ts', header: 'Trọng số', numeric: true, render: (d) => formatWeight(d.trongSoPhanVan) },
+                      { key: 'bac', header: 'Bảng bậc', render: (d) => d.bac.map((b) => `ngưỡng ${formatKpiValue(unitOf(d.maChiTieu), b.nguong)}: ${formatPointText(b.diem)} điểm`).join('; ') || '—' },
+                    ]}
+                    rows={t.dong.map((d, i) => ({ ...d, key: `${t.id}-${i}` }))}
+                    rowKey={(d) => d.key}
+                  />
+                </Card>
+              ))}
+            </>
+          )
+        }
+      </Status>
+      {editing && (
+        <TemplateDialog
+          template={editing === 'moi' ? null : editing}
+          library={items}
+          onClose={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
+            state.reload();
+          }}
+        />
+      )}
+    </>
   );
 }
 
-export function KpiLibraryTab() {
+export function KpiLibraryTab({ me }: { me: Me | null }) {
   const state = useLoad(() => api.get<{ chiTieu: KpiLibraryItem[]; ghiChu: string }>('/chi-tieu/thu-vien'), []);
+  const [adding, setAdding] = useState(false);
+  const canLap = me !== null && canDo(me, 'KPI_LAP', null);
   return (
+    <>
+    {adding && (
+      <DefinitionDialog
+        onClose={() => setAdding(false)}
+        onDone={() => {
+          setAdding(false);
+          state.reload();
+        }}
+      />
+    )}
     <Status state={state}>
       {(lib) => (
-        <Card title="Thư viện chỉ tiêu">
+        <Card
+          title="Thư viện chỉ tiêu"
+          actions={
+            canLap ? (
+              <Button small icon={<Plus />} onClick={() => setAdding(true)}>
+                Thêm chỉ tiêu nhập tay
+              </Button>
+            ) : undefined
+          }
+        >
           <Notice passive>{lib.ghiChu}</Notice>
           <DataTable
             caption="Thư viện chỉ tiêu"
             columns={[
               { key: 'ten', header: 'Chỉ tiêu', wide: true, render: (k) => (<><strong>{k.ten}</strong><div className="ui-chu-phu">{k.ma}</div></>) },
-              { key: 'nguon', header: 'Nguồn', render: (k) => (k.nguon === 'TU_DONG' ? 'Tự động' : 'Nhập tay') },
+              { key: 'nguon', header: 'Nguồn', render: (k) => (k.nguon === 'TU_DONG' ? 'Tự động' : k.dangDung ? 'Nhập tay' : 'Nhập tay (thôi dùng)') },
               { key: 'don-vi', header: 'Đơn vị', render: (k) => UNIT_LABEL[k.donVi] },
               { key: 'chieu', header: 'Chiều tốt', render: (k) => DIRECTION_LABEL[k.chieuTot] },
               { key: 'cach-tinh', header: 'Cách tính', wide: true, render: (k) => k.moTa ?? '—' },
@@ -554,6 +677,7 @@ export function KpiLibraryTab() {
         </Card>
       )}
     </Status>
+    </>
   );
 }
 
@@ -565,8 +689,8 @@ export function KpiPage({ tab }: { tab: KpiTab }) {
       <PageHeader title="Chỉ tiêu" />
       <KpiTabs active={tab} />
       {tab === 'bo' && <KpiListTab me={me} />}
-      {tab === 'mau' && <KpiTemplatesTab />}
-      {tab === 'thu-vien' && <KpiLibraryTab />}
+      {tab === 'mau' && <KpiTemplatesTab me={me} />}
+      {tab === 'thu-vien' && <KpiLibraryTab me={me} />}
     </section>
   );
 }

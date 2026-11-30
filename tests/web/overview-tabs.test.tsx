@@ -188,7 +188,8 @@ describe('TQ-5: thẻ Tiền', () => {
     expect(screen.getByRole('link', { name: 'Thầu phụ giả lập' })).toHaveAttribute('href', '#/du-an/p1/dong-tien/cong-no');
     expect(screen.getByText('Nhà cung cấp hai dự án').closest('a')).toBeNull();
     expect(screen.getByText('Phải trả').parentElement).toHaveTextContent('không được xem');
-    expect(server.calls.map((call) => call.url).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7']);
+    // M18-2b: ô Chỉ tiêu kỳ này tự tải riêng (/chi-tieu/ky-nay), không phải số tổng quan.
+    expect(server.calls.map((call) => call.url).filter((u) => u !== '/api/chi-tieu/ky-nay').sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7']);
   });
 
   it('không có quyền dòng tiền thì không vẽ biểu đồ 0', async () => {

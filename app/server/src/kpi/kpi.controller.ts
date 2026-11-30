@@ -211,6 +211,33 @@ export class KpiController {
     return this.detailView(me, row.id);
   }
 
+  /**
+   * M18-2b (docs/51 mục M18.6, docs/46 M7): ô "Chỉ tiêu kỳ này" theo dự án ở tổng quan lãnh đạo. Mỗi dự án người xem được xem bộ chỉ tiêu:
+   * bộ có kỳ chứa ngày xem (mặc định hôm nay theo giờ Việt Nam), ưu tiên kỳ tháng, rồi quý, rồi năm. Tổng điểm lấy đúng như chi tiết bộ
+   * (đang theo dõi: tạm tính lúc mở; đã chốt: điểm đã chụp). Người không có quyền chỉ tiêu nhận danh sách rỗng (tổng quan không báo lỗi).
+   */
+  @Get('chi-tieu/ky-nay')
+  async currentPeriod(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string) {
+    const date = ngay ? parseInput(zDate, ngay) : new Date(`${new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10)}T00:00:00.000Z`);
+    if (me.external || (!canAnywhere(me, 'KPI_XEM') && !canAnywhere(me, 'KPI_LAP'))) return { ngay: iso(date), duAn: [] };
+    const rows = await this.prisma.kpiScorecard.findMany({ where: { objectKind: 'DU_AN', fromDate: { lte: date }, toDate: { gte: date } }, orderBy: { createdAt: 'asc' } });
+    const units = new Set<string>();
+    const rank: Record<string, number> = { THANG: 0, QUY: 1, NAM: 2 };
+    const chosen = new Map<string, (typeof rows)[number]>();
+    for (const r of rows) {
+      if (!r.projectId || !this.canView(me, r, units)) continue;
+      const prev = chosen.get(r.projectId);
+      if (!prev || rank[r.periodKind]! < rank[prev.periodKind]!) chosen.set(r.projectId, r);
+    }
+    const duAn = [];
+    for (const r of chosen.values()) {
+      const d = await this.detailView(me, r.id);
+      duAn.push({ duAnId: r.projectId, tenDuAn: d.tenDoiTuong, boId: r.id, loaiKy: r.periodKind, tuNgay: iso(r.fromDate), denNgay: iso(r.toDate), trangThai: r.status, tongDiem: d.tongDiem, soChiTieu: d.dong.length });
+    }
+    duAn.sort((a, b) => (a.tenDuAn ?? '').localeCompare(b.tenDuAn ?? ''));
+    return { ngay: iso(date), duAn };
+  }
+
   @Get('chi-tieu/bo/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
     await this.viewable(me, id);

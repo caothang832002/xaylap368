@@ -248,3 +248,114 @@ export function parseKpiInput(unit: KpiUnit | null, text: string): string | null
   if (!/^-?\d{1,18}$/.test(digits)) return null;
   return BigInt(digits).toString();
 }
+
+// ---------------------------------------------------------------- M18-2b: sửa dòng bộ chỉ tiêu, mẫu, ô "Chỉ tiêu kỳ này"
+
+/** Một dòng đang sửa trên màn hình: mọi ô là chữ người dùng gõ (mục tiêu, ngưỡng theo đơn vị của chỉ tiêu; trọng số theo %). */
+export interface KpiLineDraft {
+  maChiTieu: string;
+  mucTieu: string;
+  trongSo: string;
+  bac: { nguong: string; diem: string }[];
+}
+
+/** Dòng gửi máy chủ (PUT /chi-tieu/bo/:id/dong, POST/PUT /chi-tieu/mau): số nguyên dạng chuỗi, trọng số phần vạn, điểm dạng "7.5". */
+export interface KpiLinePayload {
+  maChiTieu: string;
+  mucTieu: string | null;
+  trongSoPhanVan: number;
+  bac: { nguong: string; diem: string }[];
+}
+
+/** Ô "Chỉ tiêu kỳ này" của một dự án (GET /chi-tieu/ky-nay). */
+export interface KpiCurrentRow {
+  duAnId: string;
+  tenDuAn: string | null;
+  boId: string;
+  loaiKy: KpiCardHeader['loaiKy'];
+  tuNgay: string;
+  denNgay: string;
+  trangThai: KpiStatus;
+  tongDiem: string | null;
+  soChiTieu: number;
+}
+
+export const emptyLineDraft = (): KpiLineDraft => ({ maChiTieu: '', mucTieu: '', trongSo: '', bac: [{ nguong: '', diem: '' }] });
+
+/** Trọng số nhập theo % (tối đa hai chữ số lẻ, dấu phẩy hoặc chấm) → phần vạn; sai hoặc ngoài 0–100% → null. */
+export function parseWeightPercent(text: string): number | null {
+  const m = /^(\d{1,3})(?:[,.](\d{1,2}))?%?$/.exec(text.trim().replace(/\s/g, ''));
+  if (!m) return null;
+  const bp = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0') || '0');
+  return bp >= 1 && bp <= 10_000 ? bp : null;
+}
+
+/** Điểm của bậc nhập "7,5" hoặc "7.5" → "7.5" (không âm, tối đa 4 chữ số lẻ như máy chủ); sai → null. */
+export function parsePointInput(text: string): string | null {
+  const m = /^(\d{1,6})(?:[,.](\d{1,4}))?$/.exec(text.trim());
+  if (!m) return null;
+  return m[2] ? `${Number(m[1])}.${m[2]}` : String(Number(m[1]));
+}
+
+/** Giá trị máy chủ (số nguyên dạng chuỗi) → chữ để điền sẵn vào ô nhập: phần vạn → "92,5"; số khác giữ nguyên. */
+export function valueToInput(unit: KpiUnit | null, value: string | null): string {
+  if (value === null || value === undefined) return '';
+  if (unit !== 'PHAN_VAN' || !/^-?\d+$/.test(value)) return value;
+  const n = BigInt(value);
+  const abs = n < 0n ? -n : n;
+  const frac = (abs % 100n).toString().padStart(2, '0').replace(/0+$/, '');
+  return `${n < 0n ? '-' : ''}${abs / 100n}${frac ? `,${frac}` : ''}`;
+}
+
+/** Trọng số phần vạn → chữ để điền sẵn: 2500 → "25", 1250 → "12,5". */
+export const weightToInput = (bp: number): string => formatWeight(bp).replace('%', '');
+
+/** Điểm máy chủ ("7.5000" hoặc "7.5") → "7,5" để điền sẵn. */
+export const pointToInput = (point: string): string => formatPointText(point);
+
+/** Dòng đã có (của bộ hoặc mẫu) → dòng đang sửa. `unitOf` cho đơn vị của chỉ tiêu theo mã (từ thư viện). */
+export function toDrafts(lines: readonly { maChiTieu: string; mucTieu: string | null; trongSoPhanVan: number; bac: { nguong: string | null; diem: string }[] }[], unitOf: (code: string) => KpiUnit | null): KpiLineDraft[] {
+  return lines.map((l) => {
+    const unit = unitOf(l.maChiTieu);
+    return { maChiTieu: l.maChiTieu, mucTieu: valueToInput(unit, l.mucTieu), trongSo: weightToInput(l.trongSoPhanVan), bac: l.bac.map((b) => ({ nguong: valueToInput(unit, b.nguong), diem: pointToInput(b.diem) })) };
+  });
+}
+
+/**
+ * Đọc các dòng đang sửa thành dữ liệu gửi máy chủ, kèm danh sách lỗi dễ hiểu (dòng nào, ô nào). Giao diện chỉ kiểm dạng số;
+ * máy chủ vẫn kiểm lại mọi điều kiện (chỉ tiêu áp được, lặp, bảng bậc, tổng trọng số khi đang theo dõi).
+ */
+export function readDrafts(drafts: readonly KpiLineDraft[], unitOf: (code: string) => KpiUnit | null): { dong: KpiLinePayload[]; loi: string[] } {
+  const loi: string[] = [];
+  const dong: KpiLinePayload[] = [];
+  drafts.forEach((d, i) => {
+    const at = `Dòng ${i + 1}`;
+    if (!d.maChiTieu) loi.push(`${at}: chưa chọn chỉ tiêu.`);
+    const unit = unitOf(d.maChiTieu);
+    let mucTieu: string | null = null;
+    if (d.mucTieu.trim()) {
+      mucTieu = parseKpiInput(unit, d.mucTieu);
+      if (mucTieu === null) loi.push(`${at}: mục tiêu chưa đúng dạng số.`);
+    }
+    const bp = parseWeightPercent(d.trongSo);
+    if (bp === null) loi.push(`${at}: trọng số là phần trăm từ 0,01 đến 100.`);
+    const bac: KpiLinePayload['bac'] = [];
+    d.bac.forEach((b, k) => {
+      const nguong = parseKpiInput(unit, b.nguong);
+      const diem = parsePointInput(b.diem);
+      if (nguong === null) loi.push(`${at}, bậc ${k + 1}: ngưỡng chưa đúng dạng số.`);
+      if (diem === null) loi.push(`${at}, bậc ${k + 1}: điểm là số không âm, tối đa 4 chữ số lẻ.`);
+      if (nguong !== null && diem !== null) bac.push({ nguong, diem });
+    });
+    if (!d.bac.length) loi.push(`${at}: phải có ít nhất một bậc chấm điểm (phần mềm không có bảng bậc mặc định).`);
+    dong.push({ maChiTieu: d.maChiTieu, mucTieu, trongSoPhanVan: bp ?? 0, bac });
+  });
+  return { dong, loi };
+}
+
+/** Tổng trọng số (phần vạn) của các dòng đang sửa; ô sai tính 0. */
+export const draftWeightTotal = (drafts: readonly KpiLineDraft[]): number => drafts.reduce((s, d) => s + (parseWeightPercent(d.trongSo) ?? 0), 0);
+
+/** Chỉ tiêu chọn được cho đối tượng: áp cho đối tượng đó; tự động phải có hàm; nhập tay phải đang dùng. */
+export const selectableKpis = (library: readonly KpiLibraryItem[], objectKind: 'DU_AN' | 'DON_VI'): KpiLibraryItem[] =>
+  library.filter((k) => k.apDung.includes(objectKind) && (k.nguon === 'TU_DONG' ? k.coHam : k.dangDung));
