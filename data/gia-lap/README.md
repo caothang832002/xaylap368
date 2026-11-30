@@ -98,3 +98,10 @@ Một lệnh nạp cả hai bộ: bộ M1 trước, rồi bộ toàn chuỗi. M�
 - `tien-do-mau-msp.xml`: tệp **tự soạn** theo định dạng XML công khai mà Microsoft Project lưu ra, để thử bộ đọc tiến độ. Không lấy từ tệp thật của 368; tên việc, ngày, chi phí đều là giả.
 - 7 công việc (2 việc tóm tắt, 4 công việc, 1 mốc) của mố M1 và trụ T1, tháng 11/2026; 6 liên kết việc trước đủ các kiểu FS, SS, FF, có độ trễ +2 và −1 ngày; baseline 0 ở 5 việc.
 - Cố ý có một dòng tổng của dự án, một dòng trống, một lịch, hai nguồn lực, hai dòng phân công và một khoản chi phí: phần mềm phải bỏ qua và báo rõ.
+
+## Dự án mẫu giả lập (`docs/58` mục C.3, việc M26-5)
+
+- `du-an-mau/cau-be-tong-cot-thep.json`: mẫu cầu bê tông cốt thép dầm giản đơn, mã `MAU-CAU-GIAN-DON`, lĩnh vực `GT_CAU`.
+- `du-an-mau/duong-be-tong-nhua.json`: mẫu đường bê tông nhựa, mã `MAU-DUONG-CAP-III`, lĩnh vực `GT_DUONG`. Tên "cấp III" chỉ để phân biệt mẫu; mặt cắt và hao phí không phải định mức đường cấp III của nhà nước.
+- Cả hai tệp tự soạn, ghi câu "Mẫu minh họa, không phải định mức hay tiến độ chuẩn". Không có đơn giá, tiền, đối tác, người hay tệp. Hao phí là số tròn tự đặt.
+- Cùng lệnh nạp ở trên. Mã đã có thì bỏ qua, không ghi đè. Mẫu mới được chuyển sang đang dùng.

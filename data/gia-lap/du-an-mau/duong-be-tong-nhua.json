@@ -1,0 +1,63 @@
+{
+  "ma": "MAU-DUONG-CAP-III",
+  "ten": "Đường bê tông nhựa cấp III",
+  "linhVuc": "GT_DUONG",
+  "moTa": "Mẫu minh họa, không phải định mức hay tiến độ chuẩn. Tên cấp III chỉ để phân biệt mẫu đường; mặt cắt, lý trình và hao phí là số tròn tự đặt, không phải định mức đường cấp III của nhà nước. Không có đơn giá, tiền, đối tác, người hay tệp.",
+  "ghiChu": "Mẫu minh họa, không phải định mức hay tiến độ chuẩn",
+  "noiDung": {
+    "cayHangMuc": [
+      { "ma": "DUONG", "maCha": null, "maNut": "DUONG", "ten": "Tuyến đường", "loai": "DUONG", "thuTu": 0, "lyTrinhTuM": 0, "lyTrinhDenM": 1000 },
+      { "ma": "NEN", "maCha": "DUONG", "maNut": "NEN", "ten": "Nền đường", "loai": "DOAN_TUYEN", "thuTu": 0, "lyTrinhTuM": 0, "lyTrinhDenM": 1000 },
+      { "ma": "MAT", "maCha": "DUONG", "maNut": "MAT", "ten": "Mặt bê tông nhựa", "loai": "DOAN_TUYEN", "thuTu": 1, "lyTrinhTuM": 0, "lyTrinhDenM": 1000 },
+      { "ma": "RANH", "maCha": "DUONG", "maNut": "RANH", "ten": "Rãnh dọc", "loai": "KHAC", "thuTu": 2, "lyTrinhTuM": null, "lyTrinhDenM": null }
+    ],
+    "tienDo": {
+      "congViec": [
+        { "ma": "TD", "maCha": null, "ten": "Thi công đường", "thuTu": 0, "loai": "TOM_TAT", "lechBatDauNgayLamViec": 0, "thoiLuongNgayLamViec": 26, "maHangMuc": "DUONG", "gang": false },
+        { "ma": "MOC-KC", "maCha": "TD", "ten": "Khởi công", "thuTu": 0, "loai": "MOC", "lechBatDauNgayLamViec": 0, "thoiLuongNgayLamViec": 0, "maHangMuc": null, "gang": false },
+        { "ma": "CV-NEN", "maCha": "TD", "ten": "Đắp nền", "thuTu": 1, "loai": "CONG_VIEC", "lechBatDauNgayLamViec": 0, "thoiLuongNgayLamViec": 15, "maHangMuc": "NEN", "gang": true },
+        { "ma": "CV-MAT", "maCha": "TD", "ten": "Rải mặt bê tông nhựa", "thuTu": 2, "loai": "CONG_VIEC", "lechBatDauNgayLamViec": 15, "thoiLuongNgayLamViec": 10, "maHangMuc": "MAT", "gang": true },
+        { "ma": "CV-RANH", "maCha": "TD", "ten": "Xây rãnh dọc", "thuTu": 3, "loai": "CONG_VIEC", "lechBatDauNgayLamViec": 15, "thoiLuongNgayLamViec": 8, "maHangMuc": "RANH", "gang": false },
+        { "ma": "MOC-HT", "maCha": "TD", "ten": "Hoàn thành tuyến", "thuTu": 4, "loai": "MOC", "lechBatDauNgayLamViec": 25, "thoiLuongNgayLamViec": 0, "maHangMuc": null, "gang": false }
+      ],
+      "phuThuoc": [
+        { "viecTruoc": "MOC-KC", "viecSau": "CV-NEN", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "CV-NEN", "viecSau": "CV-MAT", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "CV-NEN", "viecSau": "CV-RANH", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "CV-MAT", "viecSau": "MOC-HT", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "CV-RANH", "viecSau": "MOC-HT", "kieu": "FS", "doTreNgayLamViec": 0 }
+      ]
+    },
+    "boqMau": [
+      { "ma": "MAU-DAO-NEN", "ten": "Đào nền", "donVi": "m3", "maHangMuc": "NEN" },
+      { "ma": "MAU-DAP-NEN", "ten": "Đắp nền", "donVi": "m3", "maHangMuc": "NEN" },
+      { "ma": "MAU-BTN", "ten": "Bê tông nhựa", "donVi": "m2", "maHangMuc": "MAT" },
+      { "ma": "MAU-RANH", "ten": "Rãnh dọc", "donVi": "m", "maHangMuc": "RANH" }
+    ],
+    "dinhMuc": [
+      { "maCongViecMau": "MAU-BTN", "maVatTu": "MAU-NHUA", "tenVatTu": "Nhựa minh họa", "donVi": "kg", "haoPhi": "1" },
+      { "maCongViecMau": "MAU-BTN", "maVatTu": "MAU-DA", "tenVatTu": "Đá minh họa", "donVi": "m3", "haoPhi": "1" },
+      { "maCongViecMau": "MAU-DAP-NEN", "maVatTu": "MAU-DAT", "tenVatTu": "Đất đắp minh họa", "donVi": "m3", "haoPhi": "1" }
+    ],
+    "tyLeDuToan": [
+      { "maKhoanMuc": "VL", "tenKhoanMuc": "Vật liệu", "tyLePhanVan": 5000 },
+      { "maKhoanMuc": "NC", "tenKhoanMuc": "Nhân công", "tyLePhanVan": 1800 },
+      { "maKhoanMuc": "MTC", "tenKhoanMuc": "Máy thi công", "tyLePhanVan": 2000 },
+      { "maKhoanMuc": "CPC", "tenKhoanMuc": "Chi phí chung", "tyLePhanVan": 800 },
+      { "maKhoanMuc": "TC", "tenKhoanMuc": "Tạm tính", "tyLePhanVan": 400 }
+    ],
+    "cayThuMuc": [
+      { "ma": "HS", "maCha": null, "ten": "Hồ sơ đường", "thuTu": 0 },
+      { "ma": "HS-TK", "maCha": "HS", "ten": "Hồ sơ thiết kế tuyến", "thuTu": 0 },
+      { "ma": "HS-TC", "maCha": "HS", "ten": "Nhật ký và biên bản", "thuTu": 1 },
+      { "ma": "HS-NT", "maCha": "HS", "ten": "Nghiệm thu mặt đường", "thuTu": 2 }
+    ],
+    "hoSoHoanThanh": [
+      { "ma": "NHOM-HT", "maCha": null, "ten": "Hồ sơ hoàn thành đường", "thuTu": 0, "laNhom": true, "ben": "NHA_THAU", "batBuoc": true, "maHangMuc": null, "nguonTuGom": null },
+      { "ma": "HS-NEN", "maCha": "NHOM-HT", "ten": "Biên bản nền minh họa", "thuTu": 0, "laNhom": false, "ben": "NHA_THAU", "batBuoc": true, "maHangMuc": "NEN", "nguonTuGom": "BIEN_BAN_NGHIEM_THU" },
+      { "ma": "HS-MAT", "maCha": "NHOM-HT", "ten": "Hồ sơ lớp mặt minh họa", "thuTu": 1, "laNhom": false, "ben": "NHA_THAU", "batBuoc": true, "maHangMuc": "MAT", "nguonTuGom": "CHUNG_CHI_VAT_LIEU" }
+    ],
+    "kiemTraAnToan": [],
+    "buocKhongApDung": []
+  }
+}

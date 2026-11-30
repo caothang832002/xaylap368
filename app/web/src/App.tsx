@@ -39,6 +39,7 @@ import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
 import { FieldPhotoPage } from './pages/FieldPhotoPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
+import { CreateFromTemplatePage, ProjectTemplateDetailPage, ProjectTemplateListPage } from './pages/ProjectTemplatePage';
 import { DeadlinesProjectPage } from './pages/DeadlinesPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { ScheduleImportPage } from './pages/ScheduleImportPage';
@@ -173,6 +174,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
         </Notice>
       )}
       {!holdLanding && route.page === 'du-an' && <ProjectsPage />}
+      {route.page === 'du-an-mau' && page && <ProjectTemplateListPage />}
+      {route.page === 'chi-tiet-du-an-mau' && page && <ProjectTemplateDetailPage id={route.id} tab={route.tab} />}
+      {route.page === 'tao-tu-mau' && page && <CreateFromTemplatePage id={route.id} />}
       {!holdLanding && route.page === 'hom-nay' && page && <TodayPage />}
       {route.page === 'tong-quan' && page && <OverviewPage tab={route.tab} />}
       {route.page === 'anh-hien-truong' && page && <FieldPhotoPage />}

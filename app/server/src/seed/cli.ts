@@ -14,6 +14,7 @@ import { hashPassword } from '../auth/password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { loadChainData, loadContractChanges } from './fake-chain-loader.js';
 import { httpApiClient, loadFakeData, type LoadResult } from './fake-data-loader.js';
+import { loadSampleTemplates } from './sample-templates.js';
 import { COMPANY_PROGRESS_KEY, companyBudgetMs, loadCompanyStep, type CompanyProgress } from './fake-company-loader.js';
 import { loadLaborAndMachines } from './fake-labor-loader.js';
 import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
@@ -157,6 +158,9 @@ async function main(): Promise<void> {
       else console.log(`Bộ công ty giả lập: lần này nạp ${step.daNapLanNay.length} phần, còn ${step.conLai.length} phần — lần cập nhật sau nạp tiếp.`);
       if (step.dangDo.length) console.log(`Cảnh báo: ${step.dangDo.length} phần dự án bị ngắt giữa chừng ở lần trước, không nạp lại: ${step.dangDo.join(', ')}.`);
     }
+    // M26-5: hai mẫu giả lập cầu và đường. Mã đã có thì bỏ qua. Chạy cả khi tắt bộ công ty.
+    const mau = await loadSampleTemplates(api, adminToken);
+    console.log(mau.nap.length ? `Đã nạp dự án mẫu giả lập: ${mau.nap.join(', ')}.` : `Dự án mẫu giả lập đã có; bỏ qua${mau.boQua.length ? ` (${mau.boQua.join(', ')})` : ''}.`);
     console.log(`Dự án: ${result.duAnId}`);
     console.log('Tài khoản (mật khẩu theo SEED_PASSWORD):');
     for (const [role, username] of Object.entries({ ...result.taiKhoan, ...chainAccounts })) console.log(`  ${role.padEnd(20)} ${username}`);

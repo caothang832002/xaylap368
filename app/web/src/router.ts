@@ -14,9 +14,13 @@ import { isMachineSection, isMachineTab, type MachineSection, type MachineTab } 
 import { isHaulTab, isMixingTab, type HaulTab, type MixingTab } from './mixing/model';
 import { isOverviewTab, type OverviewTab } from './overview/tabs';
 import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
+import { isTemplateTab, type TemplateTab } from './projects/template-model';
 
 export type Route =
   | { page: 'du-an' }
+  | { page: 'du-an-mau' }
+  | { page: 'chi-tiet-du-an-mau'; id: string; tab: TemplateTab }
+  | { page: 'tao-tu-mau'; id: string }
   | { page: 'hom-nay' }
   | { page: 'tong-quan'; tab: OverviewTab }
   | { page: 'anh-hien-truong' }
@@ -159,6 +163,10 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'tai-khoan') return { page: 'tai-khoan' };
   // M8-5: quản trị — người dùng, tài khoản ngoài, nhật ký truy cập.
   if (parts[0] === 'quan-tri') return { page: 'quan-tri', tab: isAdminTab(parts[1]) ? parts[1] : 'nguoi-dung' };
+  // M26-5: dự án mẫu — danh sách, chi tiết (cây, khối lượng, hồ sơ), tạo dự án theo bước.
+  if (parts[0] === 'du-an-mau' && parts[1] && parts[2] === 'tao') return { page: 'tao-tu-mau', id: parts[1] };
+  if (parts[0] === 'du-an-mau' && parts[1]) return { page: 'chi-tiet-du-an-mau', id: parts[1], tab: isTemplateTab(parts[2]) ? parts[2] : 'cay' };
+  if (parts[0] === 'du-an-mau') return { page: 'du-an-mau' };
   return { page: 'du-an' };
 }
 

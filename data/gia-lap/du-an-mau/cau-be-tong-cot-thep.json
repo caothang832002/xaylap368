@@ -1,0 +1,67 @@
+{
+  "ma": "MAU-CAU-GIAN-DON",
+  "ten": "Cầu bê tông cốt thép dầm giản đơn",
+  "linhVuc": "GT_CAU",
+  "moTa": "Mẫu minh họa, không phải định mức hay tiến độ chuẩn. Cầu một nhịp, dầm giản đơn: số hạng mục, ngày làm việc và hao phí là số tròn tự đặt để xem mẫu, không phải tiến độ thi công hay định mức nhà nước. Không có đơn giá, tiền, đối tác, người hay tệp.",
+  "ghiChu": "Mẫu minh họa, không phải định mức hay tiến độ chuẩn",
+  "noiDung": {
+    "cayHangMuc": [
+      { "ma": "CAU", "maCha": null, "maNut": "CAU", "ten": "Cầu dầm giản đơn", "loai": "CAU", "thuTu": 0, "lyTrinhTuM": 0, "lyTrinhDenM": 44 },
+      { "ma": "MO1", "maCha": "CAU", "maNut": "MO1", "ten": "Mố M1", "loai": "MO", "thuTu": 0, "lyTrinhTuM": 0, "lyTrinhDenM": 12 },
+      { "ma": "N1", "maCha": "CAU", "maNut": "N1", "ten": "Nhịp N1", "loai": "NHIP", "thuTu": 1, "lyTrinhTuM": 12, "lyTrinhDenM": 32 },
+      { "ma": "MO2", "maCha": "CAU", "maNut": "MO2", "ten": "Mố M2", "loai": "MO", "thuTu": 2, "lyTrinhTuM": 32, "lyTrinhDenM": 44 },
+      { "ma": "LAN", "maCha": "CAU", "maNut": "LAN", "ten": "Lan can", "loai": "CAU_KIEN", "thuTu": 3, "lyTrinhTuM": null, "lyTrinhDenM": null }
+    ],
+    "tienDo": {
+      "congViec": [
+        { "ma": "TD", "maCha": null, "ten": "Thi công cầu", "thuTu": 0, "loai": "TOM_TAT", "lechBatDauNgayLamViec": 0, "thoiLuongNgayLamViec": 27, "maHangMuc": "CAU", "gang": false },
+        { "ma": "MOC-KC", "maCha": "TD", "ten": "Khởi công", "thuTu": 0, "loai": "MOC", "lechBatDauNgayLamViec": 0, "thoiLuongNgayLamViec": 0, "maHangMuc": null, "gang": false },
+        { "ma": "CV-MO1", "maCha": "TD", "ten": "Thi công mố M1", "thuTu": 1, "loai": "CONG_VIEC", "lechBatDauNgayLamViec": 0, "thoiLuongNgayLamViec": 10, "maHangMuc": "MO1", "gang": false },
+        { "ma": "CV-MO2", "maCha": "TD", "ten": "Thi công mố M2", "thuTu": 2, "loai": "CONG_VIEC", "lechBatDauNgayLamViec": 0, "thoiLuongNgayLamViec": 10, "maHangMuc": "MO2", "gang": false },
+        { "ma": "CV-DAM", "maCha": "TD", "ten": "Lao lắp dầm nhịp N1", "thuTu": 3, "loai": "CONG_VIEC", "lechBatDauNgayLamViec": 10, "thoiLuongNgayLamViec": 12, "maHangMuc": "N1", "gang": true },
+        { "ma": "CV-LAN", "maCha": "TD", "ten": "Lắp lan can", "thuTu": 4, "loai": "CONG_VIEC", "lechBatDauNgayLamViec": 22, "thoiLuongNgayLamViec": 4, "maHangMuc": "LAN", "gang": false },
+        { "ma": "MOC-HT", "maCha": "TD", "ten": "Hoàn thành cầu", "thuTu": 5, "loai": "MOC", "lechBatDauNgayLamViec": 26, "thoiLuongNgayLamViec": 0, "maHangMuc": null, "gang": false }
+      ],
+      "phuThuoc": [
+        { "viecTruoc": "MOC-KC", "viecSau": "CV-MO1", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "MOC-KC", "viecSau": "CV-MO2", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "CV-MO1", "viecSau": "CV-DAM", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "CV-MO2", "viecSau": "CV-DAM", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "CV-DAM", "viecSau": "CV-LAN", "kieu": "FS", "doTreNgayLamViec": 0 },
+        { "viecTruoc": "CV-LAN", "viecSau": "MOC-HT", "kieu": "FS", "doTreNgayLamViec": 0 }
+      ]
+    },
+    "boqMau": [
+      { "ma": "MAU-DAO-MO", "ten": "Đào đất mố", "donVi": "m3", "maHangMuc": "MO1" },
+      { "ma": "MAU-BT-MO", "ten": "Bê tông mố", "donVi": "m3", "maHangMuc": "MO1" },
+      { "ma": "MAU-DAM", "ten": "Dầm bê tông cốt thép", "donVi": "m3", "maHangMuc": "N1" },
+      { "ma": "MAU-LAN", "ten": "Lan can", "donVi": "m", "maHangMuc": "LAN" }
+    ],
+    "dinhMuc": [
+      { "maCongViecMau": "MAU-BT-MO", "maVatTu": "MAU-XM", "tenVatTu": "Xi măng minh họa", "donVi": "kg", "haoPhi": "100" },
+      { "maCongViecMau": "MAU-BT-MO", "maVatTu": "MAU-CAT", "tenVatTu": "Cát minh họa", "donVi": "m3", "haoPhi": "1" },
+      { "maCongViecMau": "MAU-BT-MO", "maVatTu": "MAU-DA", "tenVatTu": "Đá minh họa", "donVi": "m3", "haoPhi": "2" },
+      { "maCongViecMau": "MAU-DAM", "maVatTu": "MAU-THEP", "tenVatTu": "Thép minh họa", "donVi": "kg", "haoPhi": "50" }
+    ],
+    "tyLeDuToan": [
+      { "maKhoanMuc": "VL", "tenKhoanMuc": "Vật liệu", "tyLePhanVan": 4500 },
+      { "maKhoanMuc": "NC", "tenKhoanMuc": "Nhân công", "tyLePhanVan": 2200 },
+      { "maKhoanMuc": "MTC", "tenKhoanMuc": "Máy thi công", "tyLePhanVan": 1800 },
+      { "maKhoanMuc": "CPC", "tenKhoanMuc": "Chi phí chung", "tyLePhanVan": 1000 },
+      { "maKhoanMuc": "TC", "tenKhoanMuc": "Tạm tính", "tyLePhanVan": 500 }
+    ],
+    "cayThuMuc": [
+      { "ma": "HS", "maCha": null, "ten": "Hồ sơ cầu", "thuTu": 0 },
+      { "ma": "HS-TK", "maCha": "HS", "ten": "Hồ sơ thiết kế", "thuTu": 0 },
+      { "ma": "HS-TC", "maCha": "HS", "ten": "Hồ sơ thi công", "thuTu": 1 },
+      { "ma": "HS-NT", "maCha": "HS", "ten": "Hồ sơ nghiệm thu", "thuTu": 2 }
+    ],
+    "hoSoHoanThanh": [
+      { "ma": "NHOM-HT", "maCha": null, "ten": "Hồ sơ hoàn thành cầu", "thuTu": 0, "laNhom": true, "ben": "NHA_THAU", "batBuoc": true, "maHangMuc": null, "nguonTuGom": null },
+      { "ma": "HS-BV", "maCha": "NHOM-HT", "ten": "Bản vẽ hoàn công minh họa", "thuTu": 0, "laNhom": false, "ben": "NHA_THAU", "batBuoc": true, "maHangMuc": "CAU", "nguonTuGom": "BAN_VE_HOAN_CONG" },
+      { "ma": "HS-BB", "maCha": "NHOM-HT", "ten": "Biên bản nghiệm thu minh họa", "thuTu": 1, "laNhom": false, "ben": "NHA_THAU", "batBuoc": true, "maHangMuc": "CAU", "nguonTuGom": "BIEN_BAN_NGHIEM_THU" }
+    ],
+    "kiemTraAnToan": [],
+    "buocKhongApDung": []
+  }
+}

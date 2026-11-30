@@ -1,10 +1,12 @@
 // Màn hình 6.1: danh sách dự án → chi tiết dự án (gói thầu, hợp đồng, nhân sự chủ chốt).
 // GD-2 (docs/60 mục 3): trang danh sách và trang chi tiết dùng bộ thành phần chung (đầu trang, ô số liệu, thẻ, bảng, ô trống).
+import { useState } from 'react';
 import { ClipboardCheck, FileText, Landmark, NotebookPen, Users, Wallet } from 'lucide-react';
 import { api } from '../api';
 import { ApprovalInboxTile } from '../approvals/ApprovalInboxTile';
-import { Badge, Status, useLoad, Warnings, type CheckView } from '../components/common';
-import { Breadcrumb, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, PageHeader, type Column } from '../components/ui';
+import { Badge, Status, canDo, useLoad, Warnings, type CheckView, type Me } from '../components/common';
+import { Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, PageHeader, type Column } from '../components/ui';
+import { SaveProjectAsTemplate } from './ProjectTemplatePage';
 import { formatDate, formatMoney, label } from '../format';
 import { UpcomingMovesCard } from './DispatchPage';
 import { href } from '../router';
@@ -23,6 +25,8 @@ interface Project {
 
 export function ProjectsPage() {
   const state = useLoad(() => api.get<Project[]>('/du-an'), []);
+  const me = useLoad(() => api.get<Me>('/toi'), []);
+  const canOpenTemplates = Boolean(me.data && (canDo(me.data, 'DU_AN_MAU_SUA', 'BAT_KY') || canDo(me.data, 'DU_AN_SUA', 'BAT_KY')));
   const columns: Column<Project>[] = [
     { key: 'ma', header: 'Mã', render: (p) => <a href={href(`du-an/${p.id}`)}>{p.code}</a> },
     { key: 'ten', header: 'Tên dự án', wide: true, render: (p) => p.name },
@@ -33,7 +37,7 @@ export function ProjectsPage() {
   ];
   return (
     <section>
-      <PageHeader title="Dự án" />
+      <PageHeader title="Dự án" actions={canOpenTemplates ? <ButtonLink href={href('du-an-mau')} variant="phu">Tạo từ mẫu</ButtonLink> : undefined} />
       {/* M14-3b: ô "Chờ tôi duyệt" trên trang chủ điện thoại. */}
       <ApprovalInboxTile />
       <ProjectCreateForm onCreated={(p) => goTo(`du-an/${p.id}`)} />
@@ -77,6 +81,9 @@ interface Person {
 
 export function ProjectDetailPage({ id }: { id: string }) {
   const project = useLoad(() => api.get<ProjectDetail>(`/du-an/${id}`), [id]);
+  const me = useLoad(() => api.get<Me>('/toi'), []);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const canSaveTemplate = Boolean(me.data && canDo(me.data, 'DU_AN_MAU_SUA', id));
   const contracts = useLoad(() => api.get<ContractRow[]>(`/du-an/${id}/hop-dong`), [id]);
   const people = useLoad(() => api.get<Person[]>(`/du-an/${id}/nhan-su`), [id]);
   const report = useLoad(() => api.get<{ tongGiaTri368: string }>(`/du-an/${id}/bao-cao/gia-tri`), [id]);
@@ -107,6 +114,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
                   <ButtonLink href={href(`du-an/${id}/nghiem-thu`)} variant="phu" icon={<ClipboardCheck />}>
                     Nghiệm thu
                   </ButtonLink>
+                  {canSaveTemplate && <Button variant="phu" onClick={() => setSaveOpen(true)}>Lưu dự án này thành mẫu</Button>}
                 </>
               }
             />
@@ -140,6 +148,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
               </dl>
             </Card>
 
+            {saveOpen && <SaveProjectAsTemplate projectId={id} projectCode={p.code} projectName={p.name} onClose={() => setSaveOpen(false)} />}
             <Card title="Gói thầu">
               {p.bidPackages.length === 0 ? (
                 <p className="ui-chu-phu">Chưa có gói thầu.</p>
