@@ -276,6 +276,8 @@ describe('M17-4: màn hình Đấu thầu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lưu bản đã nộp' }));
     dialog = await screen.findByRole('dialog');
     await within(dialog).findByRole('option', { name: 'Phương án A, phiên bản 2' });
+    // Ghi rõ ngày nộp: mặc định là hôm nay theo giờ Việt Nam nên bài không được phụ thuộc ngày chạy.
+    fireEvent.change(within(dialog).getByLabelText('Ngày nộp'), { target: { value: '2026-11-30' } });
     fireEvent.change(within(dialog).getByLabelText('Giá dự thầu đã nộp'), { target: { value: 'e1' } });
     expect(within(dialog).getByLabelText('Giá dự thầu (đồng)')).toHaveValue('93000000000');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
