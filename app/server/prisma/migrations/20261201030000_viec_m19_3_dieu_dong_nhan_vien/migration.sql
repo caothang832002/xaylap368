@@ -17,6 +17,18 @@ ADD COLUMN "decisionNo" TEXT;
 -- CreateIndex
 CREATE INDEX "ResourceAssignment_employeeId_idx" ON "ResourceAssignment"("employeeId");
 
+-- Đúng một đối tượng, khớp loại (viết lại ràng buộc của M13-8 để thêm NHAN_VIEN; prisma không diễn tả được, viết tay).
+-- So sánh "kind"::text vì giá trị enum vừa thêm chưa dùng được dạng hằng trong cùng giao dịch.
+ALTER TABLE "ResourceAssignment" DROP CONSTRAINT "ResourceAssignment_target_check";
+ALTER TABLE "ResourceAssignment" ADD CONSTRAINT "ResourceAssignment_target_check" CHECK (
+    ("kind"::text = 'MAY' AND "machineId" IS NOT NULL AND "crewId" IS NULL AND "workerId" IS NULL AND "employeeId" IS NULL)
+    OR ("kind"::text = 'TO_DOI' AND "crewId" IS NOT NULL AND "machineId" IS NULL AND "workerId" IS NULL AND "employeeId" IS NULL)
+    OR ("kind"::text = 'CONG_NHAN' AND "workerId" IS NOT NULL AND "machineId" IS NULL AND "crewId" IS NULL AND "employeeId" IS NULL)
+    OR ("kind"::text = 'NHAN_VIEN' AND "employeeId" IS NOT NULL AND "machineId" IS NULL AND "crewId" IS NULL AND "workerId" IS NULL)
+);
+-- Tỷ lệ thời gian 1..10.000 phần vạn.
+ALTER TABLE "ResourceAssignment" ADD CONSTRAINT "ResourceAssignment_time_share_check" CHECK ("timeShareBp" BETWEEN 1 AND 10000);
+
 -- AlterTable
 ALTER TABLE "KeyPersonnel" ADD COLUMN "employeeId" UUID;
 

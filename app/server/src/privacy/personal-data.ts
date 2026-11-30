@@ -307,6 +307,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'LaborContract.activatedById',
   'LaborContractAmendment.createdById',
   'LaborContractAmendment.activatedById',
+  // M19-3: người nhập, người xác nhận công trình đã làm của nhân viên — vết thao tác, giữ.
+  'EmployeeProjectHistory.createdById',
+  'EmployeeProjectHistory.confirmedById',
   // M17-2: người lập, người phụ trách, người chuyển thành dự án của cơ hội dự thầu; người lập hồ sơ nộp (không sửa); người ghi, trả lời làm rõ — hồ sơ dự thầu của công ty, giữ.
   'BidOpportunity.createdById',
   'BidOpportunity.ownerId',

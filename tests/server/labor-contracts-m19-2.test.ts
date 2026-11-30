@@ -21,7 +21,7 @@ import {
   type AmendmentForTerms,
   type ContractForTerms,
 } from '../../app/server/src/personnel/labor-contract-calc.js';
-import { api, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
+import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const iso = (x: Date) => x.toISOString().slice(0, 10);
@@ -152,7 +152,8 @@ describe.skipIf(!hasDatabase)('M19-2: hợp đồng lao động (PostgreSQL)', (
     hr = await createUser(t.prisma, [{ role: 'PHONG_NHAN_SU', projectId: null }]);
     viewer = await createUser(t.prisma, [{ role: 'GIAM_DOC_DU_AN', projectId: null }]); // NHAN_SU_HO_SO_XEM, không LUONG_XEM
     staff = await createUser(t.prisma, [{ role: 'KY_THUAT_HIEN_TRUONG', projectId: null }]);
-    siteChief = await createUser(t.prisma, [{ role: 'CHI_HUY_TRUONG', projectId: null }]);
+    // Gán theo một dự án riêng (không gán toàn công ty) để không thành người duyệt ở dự án của bài kiểm thử khác chạy song song (M14-1 bài 6).
+    siteChief = await createUser(t.prisma, [{ role: 'CHI_HUY_TRUONG', projectId: await createProject(t.prisma, 'Dự án giả lập M19-2') }]);
   });
 
   afterAll(async () => {

@@ -1,7 +1,8 @@
 // M13-8b (docs/49 mục 4.10, 6.4, 6.5): hàm thuần của bảng điều phối và khối "Sắp về – sắp đi". Giao diện KHÔNG tự quyết trùng lịch,
 // nơi đang ở hay quyền: trùng lịch do máy chủ trả (`trungLich`), ở đây chỉ dựng lưới ngày, xếp điều động vào ô, chọn màu theo dự án.
 
-export type ResourceKind = 'MAY' | 'TO_DOI' | 'CONG_NHAN';
+// M19-3 (docs/52 mục 3.3, 6.9): NHAN_VIEN — điều động nhân viên dùng chung bảng; khối "Sắp về – sắp đi" hiện cả nhân viên.
+export type ResourceKind = 'MAY' | 'TO_DOI' | 'CONG_NHAN' | 'NHAN_VIEN';
 export type AssignmentStatus = 'KE_HOACH' | 'XAC_NHAN' | 'DANG_O' | 'KET_THUC' | 'HUY';
 
 export interface Assignment {
@@ -35,7 +36,7 @@ export interface Movement {
   ghiChu: string | null;
 }
 
-export const KIND_LABELS: Record<ResourceKind, string> = { MAY: 'Máy', TO_DOI: 'Tổ đội', CONG_NHAN: 'Công nhân' };
+export const KIND_LABELS: Record<ResourceKind, string> = { MAY: 'Máy', TO_DOI: 'Tổ đội', CONG_NHAN: 'Công nhân', NHAN_VIEN: 'Nhân viên' };
 /** Số màu dự án trong theme (lớp ui-dp-mau-0 … ui-dp-mau-7). */
 export const PROJECT_COLORS = 8;
 /** Bước chuyển hiện thành nút — bản sao để ẩn nút; máy chủ (dispatch-calc.ts) vẫn là nơi kiểm. */
@@ -110,6 +111,6 @@ export function newAssignmentPayload(v: { loai: ResourceKind; doiTuongId: string
   if (!v.duAnId) throw new Error('Chưa chọn dự án đến.');
   if (!v.tuNgay) throw new Error('Chưa chọn từ ngày.');
   if (v.denNgay && v.denNgay < v.tuNgay) throw new Error('Đến ngày không được trước từ ngày.');
-  const key = v.loai === 'MAY' ? 'mayId' : v.loai === 'TO_DOI' ? 'toDoiId' : 'congNhanId';
+  const key = v.loai === 'MAY' ? 'mayId' : v.loai === 'TO_DOI' ? 'toDoiId' : v.loai === 'NHAN_VIEN' ? 'nhanVienId' : 'congNhanId';
   return { loai: v.loai, [key]: v.doiTuongId, duAnId: v.duAnId, tuNgay: v.tuNgay, denNgay: v.denNgay || null, trangThai: v.xacNhan ? 'XAC_NHAN' : 'KE_HOACH', ghiChu: v.ghiChu || null, ...(v.chiPhi ? { chiPhiVanChuyen: v.chiPhi } : {}) };
 }
