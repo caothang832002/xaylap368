@@ -17,6 +17,7 @@ import {
   type AnswerForm, type FieldworkTab, type HistoryRow, type ImpactChoice, type ImpactForm, type Issue, type IssueForm, type IssueHeader, type RespondForm, type Rfi, type RfiForm, type RfiHeader, type RoundForm, type Submittal,
   type SubmittalDraftForm, type SubmittalHeader,
 } from '../fieldwork/model';
+import { PartyDots, PartyListView, PartyStatusLabels, PartyStatusPanel, rowParties, usePartyBoard } from '../fieldwork/PartyStatus';
 import { formatDate } from '../format';
 import { AssignWorkButton } from '../work/AssignWorkButton';
 import { href } from '../router';
@@ -180,6 +181,7 @@ export function ReasonAction({ label, button, variant = 'phu', send, onDone }: {
 export function SubmittalsTab({ projectId, itemId }: { projectId: string; itemId: string | null }) {
   const list = useLoad(() => api.get<SubmittalHeader[]>(`/du-an/${projectId}/de-trinh`), [projectId]);
   const access = useAccess(projectId);
+  const parties = usePartyBoard(projectId, 'DE_TRINH');
   const columns: Column<SubmittalHeader>[] = [
     { key: 'so', header: 'Số', render: (r) => <a href={href(`du-an/${projectId}/hien-truong/de-trinh/${r.id}`)}>{r.so}</a> },
     { key: 'tieu-de', header: 'Tiêu đề', wide: true, render: (r) => r.tieuDe },
@@ -188,10 +190,11 @@ export function SubmittalsTab({ projectId, itemId }: { projectId: string; itemId
     { key: 'vong', header: 'Vòng', numeric: true, render: (r) => r.soVong || '—' },
     { key: 'han', header: 'Hạn trả lời', render: (r) => formatDate(r.hanTraLoi) },
     { key: 'trang-thai', header: 'Trạng thái', render: (r) => <>{<StatusBadge tone={SUBMITTAL_STATUS_TONE[r.trangThai] ?? 'nhap'}>{SUBMITTAL_STATUS_LABELS[r.trangThai] ?? r.trangThai}</StatusBadge>} {overdueBadge(r)}</> },
+    { key: 'trang-thai-ben', header: 'Trạng thái các bên', render: (r) => <PartyStatusLabels current={rowParties(parties.ready, parties.byId, r.id)} /> },
   ];
   return (
     <>
-      {itemId && <SubmittalDetail key={itemId} id={itemId} projectId={projectId} onChange={list.reload} />}
+      {itemId && <SubmittalDetail key={itemId} id={itemId} projectId={projectId} onChange={list.reload} onPartyChange={parties.reload} />}
       {!itemId && access.can('DE_TRINH_LAP') && <SubmittalCreateForm projectId={projectId} />}
       <Status state={list}>
         {(rows) => (
@@ -203,13 +206,28 @@ export function SubmittalsTab({ projectId, itemId }: { projectId: string; itemId
                 <Kpi label="Cần trình lại" value={rows.filter((r) => r.trangThai === 'TRINH_LAI' || r.trangThai === 'KHONG_CHAP_THUAN').length} tone="tin" note="bị yêu cầu trình lại hoặc không chấp thuận" />
               </KpiRow>
             )}
-            <DataTable
+            <PartyListView
+              rows={rows}
+              ready={parties.ready}
+              byId={parties.byId}
+              blocked={parties.blocked}
+              error={parties.error}
+              statusOrder={Object.keys(SUBMITTAL_STATUS_LABELS)}
+              statusLabel={(status) => SUBMITTAL_STATUS_LABELS[status] ?? status}
+              noun="đề trình"
+              boardLabel="Đề trình theo trạng thái"
               caption="Đề trình hồ sơ của công trình"
               columns={columns}
-              rows={rows}
-              rowKey={(r) => r.id}
               rowTone={(r) => (r.quaHan ? 'loi' : r.trangThai === 'CHO_TRA_LOI' ? 'cho' : undefined)}
               empty={{ title: 'Chưa có đề trình nào.', hint: 'Kỹ thuật lập đề trình biện pháp thi công, vật liệu, bản vẽ, thầu phụ gửi tư vấn giám sát, chủ đầu tư; quá hạn trả lời sẽ vào bảng nhắc hạn.' }}
+              emptyFilter={{ title: 'Không có đề trình khớp bộ lọc trạng thái bên.' }}
+              renderCard={(r) => (
+                <a className="ui-the ui-the-chon" href={href(`du-an/${projectId}/hien-truong/de-trinh/${r.id}`)}>
+                  <strong>{r.so}</strong>
+                  <div>{r.tieuDe}</div>
+                  <PartyDots current={rowParties(parties.ready, parties.byId, r.id)} />
+                </a>
+              )}
             />
           </>
         )}
@@ -270,7 +288,7 @@ function RoundForm({ title, contentLabel, button, send, onDone }: { title: strin
   );
 }
 
-function SubmittalDetail({ id, projectId, onChange }: { id: string; projectId: string; onChange: () => void }) {
+function SubmittalDetail({ id, projectId, onChange, onPartyChange }: { id: string; projectId: string; onChange: () => void; onPartyChange: () => void }) {
   const detail = useLoad(() => api.get<Submittal>(`/de-trinh/${id}`), [id]);
   const access = useAccess(projectId);
   const done = () => {
@@ -360,6 +378,7 @@ function SubmittalDetail({ id, projectId, onChange }: { id: string; projectId: s
             )}
             {s.duocTrinhLai && <p className="ui-chu-phu ui-chu-nho">Trình lại là thêm vòng mới; các vòng trước giữ nguyên nội dung, kết quả và tệp.</p>}
             {cancellable && <ReasonAction label="Lý do hủy đề trình" button="Hủy đề trình" send={(body) => api.post(`/de-trinh/${s.id}/huy`, body)} onDone={done} />}
+            <PartyStatusPanel projectId={projectId} objectType="DE_TRINH" objectId={s.id} onChange={onPartyChange} />
             <History rows={s.lichSu} />
           </Card>
         );
@@ -601,6 +620,7 @@ function CloseRfiCard({ q, onDone }: { q: Rfi; onDone: () => void }) {
 export function IssuesTab({ projectId, itemId }: { projectId: string; itemId: string | null }) {
   const list = useLoad(() => api.get<IssueHeader[]>(`/du-an/${projectId}/ton-tai`), [projectId]);
   const access = useAccess(projectId);
+  const parties = usePartyBoard(projectId, 'TON_TAI');
   const columns: Column<IssueHeader>[] = [
     { key: 'so', header: 'Số', render: (r) => <a href={href(`du-an/${projectId}/hien-truong/ton-tai/${r.id}`)}>{r.so}</a> },
     { key: 'tieu-de', header: 'Tồn tại', wide: true, render: (r) => r.tieuDe },
@@ -610,10 +630,11 @@ export function IssuesTab({ projectId, itemId }: { projectId: string; itemId: st
     { key: 'nguoi', header: 'Chịu trách nhiệm', render: (r) => r.nguoiChiuTrachNhiem },
     { key: 'han', header: 'Hạn sửa', render: (r) => formatDate(r.hanSua) },
     { key: 'trang-thai', header: 'Trạng thái', render: (r) => <>{<StatusBadge tone={ISSUE_STATUS_TONE[r.trangThai] ?? 'nhap'}>{ISSUE_STATUS_LABELS[r.trangThai] ?? r.trangThai}</StatusBadge>} {overdueBadge(r)}</> },
+    { key: 'trang-thai-ben', header: 'Trạng thái các bên', render: (r) => <PartyStatusLabels current={rowParties(parties.ready, parties.byId, r.id)} /> },
   ];
   return (
     <>
-      {itemId && <IssueDetail key={itemId} id={itemId} projectId={projectId} onChange={list.reload} />}
+      {itemId && <IssueDetail key={itemId} id={itemId} projectId={projectId} onChange={list.reload} onPartyChange={parties.reload} />}
       {!itemId && access.can('TON_TAI_MO') && <IssueCreateForm projectId={projectId} />}
       <Status state={list}>
         {(rows) => (
@@ -625,13 +646,28 @@ export function IssuesTab({ projectId, itemId }: { projectId: string; itemId: st
                 <Kpi label="Đã sửa, chờ kiểm tra" value={rows.filter((r) => r.trangThai === 'DA_SUA').length} tone="tin" />
               </KpiRow>
             )}
-            <DataTable
+            <PartyListView
+              rows={rows}
+              ready={parties.ready}
+              byId={parties.byId}
+              blocked={parties.blocked}
+              error={parties.error}
+              statusOrder={Object.keys(ISSUE_STATUS_LABELS)}
+              statusLabel={(status) => ISSUE_STATUS_LABELS[status] ?? status}
+              noun="tồn tại"
+              boardLabel="Tồn tại theo trạng thái"
               caption="Tồn tại hiện trường của công trình"
               columns={columns}
-              rows={rows}
-              rowKey={(r) => r.id}
               rowTone={(r) => (r.quaHan ? 'loi' : r.trangThai === 'DA_SUA' ? 'cho' : undefined)}
               empty={{ title: 'Chưa có tồn tại nào.', hint: 'Mở tồn tại kèm ảnh, người chịu trách nhiệm và hạn sửa; quá hạn chưa sửa sẽ vào bảng nhắc hạn.' }}
+              emptyFilter={{ title: 'Không có tồn tại khớp bộ lọc trạng thái bên.' }}
+              renderCard={(r) => (
+                <a className="ui-the ui-the-chon" href={href(`du-an/${projectId}/hien-truong/ton-tai/${r.id}`)}>
+                  <strong>{r.so}</strong>
+                  <div>{r.tieuDe}</div>
+                  <PartyDots current={rowParties(parties.ready, parties.byId, r.id)} />
+                </a>
+              )}
             />
           </>
         )}
@@ -680,7 +716,7 @@ function IssueCreateForm({ projectId }: { projectId: string }) {
   );
 }
 
-function IssueDetail({ id, projectId, onChange }: { id: string; projectId: string; onChange: () => void }) {
+function IssueDetail({ id, projectId, onChange, onPartyChange }: { id: string; projectId: string; onChange: () => void; onPartyChange: () => void }) {
   const detail = useLoad(() => api.get<Issue>(`/ton-tai/${id}`), [id]);
   const access = useAccess(projectId);
   const [fixNote, setFixNote] = useState('');
@@ -769,6 +805,7 @@ function IssueDetail({ id, projectId, onChange }: { id: string; projectId: strin
                 <ReasonAction label="Lý do hủy tồn tại" button="Hủy tồn tại" send={(body) => api.post(`/ton-tai/${i.id}/huy`, body)} onDone={done} />
               </>
             )}
+            <PartyStatusPanel projectId={projectId} objectType="TON_TAI" objectId={i.id} onChange={onPartyChange} />
             <History rows={i.lichSu} />
           </Card>
         );

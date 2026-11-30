@@ -88,6 +88,8 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'POST hoi-dap/:id/trang-thai-ben': '...BEN_GIAM_SAT',
       'GET de-trinh/:id/trang-thai-ben': '...BEN_GIAM_SAT',
       'POST de-trinh/:id/trang-thai-ben': '...BEN_GIAM_SAT',
+      // M27-4: danh sách trạng thái hiện tại theo loại. Cùng cửa bên giám sát; thầu phụ không mở.
+      'GET du-an/:projectId/trang-thai-ben': '...BEN_GIAM_SAT',
       // M27-1: hồ sơ dự án — xem cây, thư mục, tài liệu, tìm, gói nén và tải tệp khi dự án mở cờ.
       'GET du-an/:projectId/ho-so/thu-muc': '...MOI_TAI_KHOAN_NGOAI',
       'GET du-an/:projectId/ho-so/thu-muc/:folderId': '...MOI_TAI_KHOAN_NGOAI',

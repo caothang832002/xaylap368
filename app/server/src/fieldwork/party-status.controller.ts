@@ -5,7 +5,7 @@
 //   (bắt buộc tên người và tệp — tệp tải lên đối tượng PartyStatusEvidence cùng mã đối tượng).
 // - Mỗi lần đổi là một dòng mới. Không có đường dẫn sửa, xóa.
 // Cấu hình dự án: người có HO_SO_DU_AN_QUAN_LY trên dự án, hoặc quản trị (NGUOI_DUNG_QUAN_LY). Không thêm quyền mới.
-import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { BEN_GIAM_SAT, ExternalAllowed, hasExternalRole } from '../access/external-access.js';
 import type { Permission } from '../access/permissions.js';
@@ -105,6 +105,39 @@ export class PartyStatusController {
     return this.configView({ macDinh: false, tracking });
   }
 
+  // M27-4: trạng thái hiện tại (seq lớn nhất của từng bên) cho danh sách. Chỉ đối tượng người này xem được,
+  // nên nháp đề trình không lọt sang tư vấn giám sát dù dòng PartyStatus không tự lọc theo tài khoản ngoài.
+  @ExternalAllowed(...BEN_GIAM_SAT)
+  @Get('du-an/:projectId/trang-thai-ben')
+  async listCurrent(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('loai') loai?: string) {
+    if (!loai || !(PARTY_OBJECT_TYPES as readonly string[]).includes(loai)) {
+      throw new BadRequestException('Cần loại đối tượng TON_TAI, HOI_DAP hoặc DE_TRINH.');
+    }
+    const objectType = loai as PartyObjectType;
+    const scoped = this.prisma.forUser(me);
+    await projectOr404(scoped, projectId);
+    const ids = await this.visibleIds(scoped, objectType, projectId);
+    const rows = ids.length === 0
+      ? []
+      : await scoped.partyStatus.findMany({
+          where: { objectType, objectId: { in: ids } },
+          select: { objectId: true, party: true, status: true, seq: true },
+        });
+    const grouped = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const list = grouped.get(row.objectId) ?? [];
+      list.push(row);
+      grouped.set(row.objectId, list);
+    }
+    return {
+      loai: objectType,
+      muc: ids.map((doiTuongId) => ({
+        doiTuongId,
+        hienTai: latestByParty(grouped.get(doiTuongId) ?? []).map((row) => ({ ben: row.party, trangThai: row.status })),
+      })),
+    };
+  }
+
   @ExternalAllowed(...BEN_GIAM_SAT)
   @Get('ton-tai/:id/trang-thai-ben')
   issueGet(@CurrentUser() me: UserContext, @Param('id') id: string) {
@@ -144,7 +177,7 @@ export class PartyStatusController {
   private async read(me: UserContext, objectType: PartyObjectType, objectId: string) {
     const scoped = this.prisma.forUser(me);
     const projectId = await this.projectOf(scoped, objectType, objectId);
-    return this.view(scoped, objectType, objectId, projectId);
+    return this.view(me, scoped, objectType, objectId, projectId);
   }
 
   private async update(me: UserContext, objectType: PartyObjectType, objectId: string, body: unknown) {
@@ -204,7 +237,7 @@ export class PartyStatusController {
         after: { loai: objectType, doiTuongId: objectId, ben: input.ben, trangThai: input.trangThai, ghiNhanHo: decision.mode === 'ghi-nhan-ho', tenNguoi: decision.mode === 'ghi-nhan-ho' ? name : null },
       });
     });
-    return this.view(scoped, objectType, objectId, projectId);
+    return this.view(me, scoped, objectType, objectId, projectId);
   }
 
   private async projectOf(scoped: ScopedPrisma, objectType: PartyObjectType, objectId: string): Promise<string> {
@@ -222,7 +255,7 @@ export class PartyStatusController {
     return scoped.partyStatus.findMany({ where: { objectType, objectId }, orderBy: [{ seq: 'asc' }, { createdAt: 'asc' }] });
   }
 
-  private async view(scoped: ScopedPrisma, objectType: PartyObjectType, objectId: string, projectId: string) {
+  private async view(me: UserContext, scoped: ScopedPrisma, objectType: PartyObjectType, objectId: string, projectId: string) {
     const rows = await this.rowsOf(scoped, objectType, objectId);
     const names = await userNames(this.prisma, rows.map((row) => row.updatedById));
     const viewOf = (row: StatusRow) => ({
@@ -238,7 +271,25 @@ export class PartyStatusController {
       luc: row.createdAt,
       thuTu: row.seq,
     });
-    return { loai: objectType, doiTuongId: objectId, duAnId: projectId, hienTai: latestByParty(rows).map(viewOf), lichSu: rows.map(viewOf) };
+    // Tài khoản ngoài không được biết bên kia đã có tài khoản hay chưa. Người trong công ty dùng cờ này để ẩn nút ghi nhận hộ.
+    const coTaiKhoan = me.external
+      ? null
+      : {
+          TU_VAN_GIAM_SAT: await this.partyHasAccount(projectId, 'TU_VAN_GIAM_SAT'),
+          CHU_DAU_TU: await this.partyHasAccount(projectId, 'CHU_DAU_TU'),
+        };
+    return { loai: objectType, doiTuongId: objectId, duAnId: projectId, coTaiKhoan, hienTai: latestByParty(rows).map(viewOf), lichSu: rows.map(viewOf) };
+  }
+
+  /** Cùng cửa sổ 1000 dòng, mới nhất trước, với danh sách đề trình / hỏi đáp / tồn tại — và đã qua lọc tài khoản ngoài. */
+  private async visibleIds(scoped: ScopedPrisma, objectType: PartyObjectType, projectId: string): Promise<string[]> {
+    const where = { projectId };
+    const rows = objectType === 'TON_TAI'
+      ? await scoped.siteIssue.findMany({ where, orderBy: { seq: 'desc' }, take: 1000, select: { id: true } })
+      : objectType === 'HOI_DAP'
+        ? await scoped.rfi.findMany({ where, orderBy: { seq: 'desc' }, take: 1000, select: { id: true } })
+        : await scoped.submittal.findMany({ where, orderBy: { seq: 'desc' }, take: 1000, select: { id: true } });
+    return rows.map((row) => row.id);
   }
 
   private async trackingOf(scoped: ScopedPrisma, projectId: string): Promise<{ macDinh: boolean; tracking: PartyTracking }> {

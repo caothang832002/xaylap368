@@ -315,6 +315,44 @@ describe.skipIf(!hasDatabase)('M27-3: trạng thái theo từng bên (PostgreSQL
     expect(await get(director, `/hoi-dap/${noQuestion.id}/trang-thai-ben`)).toMatchObject({ hienTai: [], lichSu: [] });
   });
 
+  it('M27-4: danh sách chỉ gồm đối tượng đang xem được; nháp đề trình không lọt; tài khoản ngoài không thấy cờ tài khoản', async () => {
+    const openIssue = await post(engineer, `/du-an/${projectOpen}/ton-tai`, issue({ tieuDe: 'Tồn tại dự án chưa có tài khoản (giả lập)' }));
+    const accountIssue = await post(chief, `/du-an/${projectAccounts}/ton-tai`, issue({ tieuDe: 'Tồn tại dự án đã có tài khoản (giả lập)' }));
+    await post(engineer, `/ton-tai/${accountIssue.id}/trang-thai-ben`, stamp('NHA_THAU', 'DANG_XEM'));
+    await post(engineer, `/ton-tai/${accountIssue.id}/trang-thai-ben`, stamp('NHA_THAU', 'DONG_Y'));
+
+    const list = (await get(engineer, `/du-an/${projectAccounts}/trang-thai-ben?loai=TON_TAI`)) as { loai: string; muc: { doiTuongId: string; hienTai: { ben: string; trangThai: string }[] }[] };
+    expect(list.loai).toBe('TON_TAI');
+    expect(list.muc.map((item) => item.doiTuongId)).toContain(accountIssue.id);
+    expect(list.muc.map((item) => item.doiTuongId)).not.toContain(openIssue.id);
+    const current = list.muc.find((item) => item.doiTuongId === accountIssue.id);
+    expect(current?.hienTai).toEqual([
+      { ben: 'NHA_THAU', trangThai: 'DONG_Y' },
+      { ben: 'TU_VAN_GIAM_SAT', trangThai: 'CHUA_XEM' },
+      { ben: 'CHU_DAU_TU', trangThai: 'CHUA_XEM' },
+    ]);
+    expect(current).not.toHaveProperty('lichSu');
+
+    expect(await get(engineer, `/ton-tai/${openIssue.id}/trang-thai-ben`)).toMatchObject({ coTaiKhoan: { TU_VAN_GIAM_SAT: false, CHU_DAU_TU: false } });
+    expect(await get(engineer, `/ton-tai/${accountIssue.id}/trang-thai-ben`)).toMatchObject({ coTaiKhoan: { TU_VAN_GIAM_SAT: true, CHU_DAU_TU: true } });
+    expect(await get(tvgs, `/ton-tai/${accountIssue.id}/trang-thai-ben`)).toMatchObject({ coTaiKhoan: null });
+
+    const hidden = await post(engineer, `/du-an/${projectAccounts}/de-trinh`, draft({ tieuDe: 'Nháp không lọt sang tư vấn (giả lập)' }));
+    expect(((await get(engineer, `/du-an/${projectAccounts}/trang-thai-ben?loai=DE_TRINH`)) as { muc: { doiTuongId: string }[] }).muc.map((item) => item.doiTuongId)).toContain(hidden.id);
+    expect(((await get(tvgs, `/du-an/${projectAccounts}/trang-thai-ben?loai=DE_TRINH`)) as { muc: { doiTuongId: string }[] }).muc.map((item) => item.doiTuongId)).not.toContain(hidden.id);
+    await post(engineer, `/de-trinh/${hidden.id}/gui`, { noiDung: 'Trình biện pháp (giả lập)', hanTraLoi: fromToday(6) });
+    const sent = (await get(tvgs, `/du-an/${projectAccounts}/trang-thai-ben?loai=DE_TRINH`)) as { muc: { doiTuongId: string; hienTai: { ben: string; trangThai: string }[] }[] };
+    expect(sent.muc.find((item) => item.doiTuongId === hidden.id)?.hienTai).toEqual([
+      { ben: 'TU_VAN_GIAM_SAT', trangThai: 'CHUA_XEM' },
+      { ben: 'CHU_DAU_TU', trangThai: 'CHUA_XEM' },
+    ]);
+
+    await get(sub, `/du-an/${projectAccounts}/trang-thai-ben?loai=TON_TAI`, 403);
+    await get(outsider, `/du-an/${projectAccounts}/trang-thai-ben?loai=TON_TAI`, 404);
+    await get(engineer, `/du-an/${projectOpen}/trang-thai-ben`, 400);
+    await get(engineer, `/du-an/${projectOpen}/trang-thai-ben?loai=NCR`, 400);
+  });
+
   async function photoFix(user: TestUser, issueId: string) {
     return api(t.app, user).upload('/tep', Buffer.from(`ảnh sau sửa giả lập ${Math.random()}`), 'sau-sua.jpg', { doiTuong: 'SiteIssueFix', doiTuongId: issueId });
   }

@@ -16,6 +16,7 @@ import { SOURCE_LABELS as COST_SOURCE_LABELS } from '../../app/web/src/cost/mode
 import { CLAIM_STATUS_LABELS, OBLIGOR_LABELS, POLICY_STATUS_LABELS, WARRANTY_STATUS_LABELS } from '../../app/web/src/deadlines/model';
 import * as dossier from '../../app/web/src/dossier/model';
 import * as fieldwork from '../../app/web/src/fieldwork/model';
+import { PARTY_LABELS, PARTY_STATE_LABELS } from '../../app/web/src/fieldwork/party-status';
 import { ROLE_LABELS } from '../../app/web/src/layout/menu';
 import { KIND_LABELS as RESOURCE_KIND_LABELS } from '../../app/web/src/machines/dispatch';
 import * as machines from '../../app/web/src/machines/model';
@@ -83,6 +84,8 @@ describe('GL-7 nhãn tiếng Việt cho danh mục', () => {
       ['loại tồn tại', fieldwork.ISSUE_KIND_LABELS, 'SiteIssueKind'],
       ['mức tồn tại', fieldwork.ISSUE_SEVERITY_LABELS, 'SiteIssueSeverity'],
       ['trạng thái tồn tại', fieldwork.ISSUE_STATUS_LABELS, 'SiteIssueStatus'],
+      ['bên theo dõi', PARTY_LABELS as Record<string, string>, 'PartySide'],
+      ['trạng thái theo bên', PARTY_STATE_LABELS as Record<string, string>, 'PartyState'],
       ['loại điều động', RESOURCE_KIND_LABELS, 'ResourceKind'],
       ['sở hữu máy', machines.OWNERSHIP_LABELS, 'MachineOwnership'],
       ['cách đo máy', machines.MEASURE_LABELS, 'MachineMeasure'],

@@ -1760,3 +1760,30 @@ span.ui-o-goi-y {
     min-height: 16rem;
   }
 }
+
+/* M27-4: ba chấm màu của nhà thầu, tư vấn giám sát, chủ đầu tư trên thẻ. Bên không theo dõi thì chấm rỗng. */
+.ui-cham-hang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-1);
+  align-items: center;
+}
+
+.ui-cham {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  display: inline-block;
+  background: var(--nhap);
+}
+
+.ui-cham-dat { background: var(--dat); }
+.ui-cham-cho { background: var(--cho); }
+.ui-cham-loi { background: var(--loi); }
+.ui-cham-nhap { background: var(--nhap); }
+.ui-cham-tin { background: var(--tin); }
+
+.ui-cham-trong {
+  background: transparent;
+  border: 1px solid var(--vien);
+}

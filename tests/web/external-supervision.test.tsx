@@ -37,6 +37,10 @@ const OPEN: [string, RegExp][] = [
   ['GET', /^\/api\/du-an\/[^/]+\/(de-trinh|hoi-dap|ton-tai)$/],
   ['GET', /^\/api\/(de-trinh|hoi-dap|ton-tai)\/[^/]+$/],
   ['POST', /^\/api\/(de-trinh|hoi-dap)\/[^/]+\/tra-loi$/],
+  // M27-4: đề trình và tồn tại đọc trạng thái theo bên. Hỏi đáp cùng đường dẫn nhưng màn hình chưa gọi.
+  ['GET', /^\/api\/du-an\/[^/]+\/trang-thai-ben(\?.*)?$/],
+  ['GET', /^\/api\/(de-trinh|hoi-dap|ton-tai)\/[^/]+\/trang-thai-ben$/],
+  ['POST', /^\/api\/(de-trinh|hoi-dap|ton-tai)\/[^/]+\/trang-thai-ben$/],
 ];
 const closedCalls = (calls: { method: string; url: string }[]) => calls.filter((c) => !OPEN.some(([m, re]) => m === c.method && re.test(c.url))).map((c) => `${c.method} ${c.url}`);
 

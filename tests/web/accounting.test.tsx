@@ -168,7 +168,8 @@ describe('M15-4: màn hình Kết nối kế toán', () => {
 
   it('thẻ Kỳ quản trị: lịch 12 tháng; chỉ tháng đã qua có nút Khóa; mở lại phải ghi lý do', async () => {
     const year = new Date().getFullYear();
-    const thisMonth = new Date().getMonth(); // 0-11
+    // Màn hình lấy "hôm nay" bằng toISOString (UTC). Sáng 1 tháng theo giờ Việt Nam, tháng lịch máy vẫn là tháng trước ở UTC.
+    const today = new Date().toISOString().slice(0, 10);
     const months = Array.from({ length: 12 }, (_, i) => ({ thang: `${year}-${String(i + 1).padStart(2, '0')}`, trangThai: i === 0 ? 'KHOA' : 'MO', khoaLuc: null, moLaiLuc: null, lyDoMoLai: null }));
     const { calls } = mockServer({
       '/api/toi': CHIEF_ACCOUNTANT,
@@ -178,8 +179,8 @@ describe('M15-4: màn hình Kết nối kế toán', () => {
     render(<AccountingPage tab="ky-quan-tri" />);
     const grid = await screen.findByRole('list', { name: `Lịch kỳ quản trị năm ${year}` });
     expect(within(grid).getAllByRole('listitem')).toHaveLength(12);
-    // Tháng 1 đã khóa; tháng 2 … tháng hiện tại − 1 có nút Khóa; tháng hiện tại và sau đó không có.
-    expect(within(grid).queryAllByRole('button', { name: /Khóa/ })).toHaveLength(Math.max(0, thisMonth - 1));
+    // Tháng 1 đã khóa. Tháng đã qua so với hôm nay (UTC, cùng quy tắc monthEnded) có nút Khóa; tháng hiện tại và sau đó không có.
+    expect(within(grid).queryAllByRole('button', { name: /Khóa/ })).toHaveLength(months.filter((p, i) => i > 0 && p.thang < today.slice(0, 7)).length);
     fireEvent.click(within(grid).getByRole('button', { name: /Mở lại/ }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mở lại' }));
