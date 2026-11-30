@@ -622,6 +622,8 @@ export class BidsController {
       trangThai: o.status,
       tenTrangThai: BID_STATUS_LABELS[o.status],
       giaTrung: o.winningPrice,
+      // M17-4: ngày quyết định kết quả — màn hình tính tỷ lệ trúng năm nay theo số gói.
+      ngayQuyetDinh: o.resultDate,
       duAnId: o.convertedProjectId,
     };
   }

@@ -1,5 +1,6 @@
 // M7-2 (docs/46 mục M7): trung tâm nhắc hạn — kiểu dữ liệu, tên loại, đường dẫn sang mục gốc, tham số lọc.
 // Giao diện không tự tính hạn hay mốc: mức nhắc, số ngày, bảng đếm theo loại đều do máy chủ trả.
+import { bidReminderPath } from '../bidding/model';
 import { machineReminderPath } from '../machines/model';
 
 export type ReminderKind =
@@ -65,7 +66,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   THAY_DOI: 'Thay đổi hợp đồng', MOC_HOP_DONG: 'Mốc hợp đồng', TIEN_DO: 'Tiến độ', CHI_PHI: 'Chi phí', CHAM_CONG: 'Chấm công',
   CHO_DUYET: 'Chờ duyệt', // M14-1: chứng từ chờ duyệt quá số giờ của cấp; màn hình Chờ tôi duyệt ở việc M14-3
   TRAM_TRON: 'Trạm trộn', // M16-1b: mẻ trộn vượt sai số cân chưa xử lý (không thuộc dự án); màn hình M16-4
-  DAU_THAU: 'Đấu thầu', // M17-1: chứng chỉ năng lực doanh nghiệp sắp hết hạn (không thuộc dự án); màn hình M17-4
+  DAU_THAU: 'Đấu thầu', // M17-1, M17-2: chứng chỉ năng lực doanh nghiệp, hạn nộp thầu, hạn làm rõ (không thuộc dự án); màn hình M17-4
   MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
@@ -89,6 +90,8 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   // M11-6: thay đổi hợp đồng mở đúng thay đổi; mốc hợp đồng mở thẻ Mốc của hợp đồng (trang `moc/<mã>` tra hợp đồng rồi chuyển tiếp).
   if (loai === 'THAY_DOI') return `thay-doi/${id}`;
   if (loai === 'MOC_HOP_DONG') return `moc/${id}`;
+  // M17-4: đấu thầu — hạn nộp mở cơ hội, hạn làm rõ mở danh sách cơ hội; chứng chỉ doanh nghiệp chờ màn hình Hồ sơ năng lực (M17-4c).
+  if (loai === 'DAU_THAU') return bidReminderPath(id, khoa);
   if (!duAnId) return null;
   if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
   // M12-4: việc chậm, việc có nguy cơ trễ mốc hợp đồng — mở chi tiết công việc (mã của dòng nhắc là mã công việc; trang tự dò bản tiến độ).
