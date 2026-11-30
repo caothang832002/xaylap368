@@ -1,5 +1,6 @@
 // Định tuyến tối giản theo dấu # (không cần cấu hình máy chủ web, chạy được sau nginx).
 import type { BidListView } from './bidding/model';
+import { isCapabilityTab, type CapabilityTab } from './bidding/capability-model';
 import { useEffect, useState } from 'react';
 import { isAccountingTab, type AccountingTab } from './accounting/model';
 import { isAdminTab, type AdminTab } from './admin/model';
@@ -71,6 +72,7 @@ export type Route =
   | { page: 'dau-thau'; view: BidListView }
   | { page: 'co-hoi-du-thau'; id: string }
   | { page: 'gia-du-thau'; id: string }
+  | { page: 'ho-so-nang-luc'; tab: CapabilityTab; id: string | null }
   | { page: 'quan-tri'; tab: AdminTab }
   | { page: 'tai-khoan' };
 
@@ -161,6 +163,8 @@ export function parseRoute(hash: string): Route {
   // M17-4b: một giá dự thầu (phương án, phiên bản) — dau-thau/gia-du-thau/<mã>.
   if (parts[0] === 'dau-thau' && parts[1] === 'gia-du-thau' && parts[2]) return { page: 'gia-du-thau', id: parts[2] };
   if (parts[0] === 'dau-thau') return parts[1] === 'co-hoi' && parts[2] ? { page: 'co-hoi-du-thau', id: parts[2] } : { page: 'dau-thau', view: parts[1] === 'cot' ? 'cot' : 'bang' };
+  // M17-4c: hồ sơ năng lực toàn công ty — ho-so-nang-luc/<thẻ>[/<mã công trình hoặc chứng chỉ cần mở>].
+  if (parts[0] === 'ho-so-nang-luc') return { page: 'ho-so-nang-luc', tab: isCapabilityTab(parts[1]) ? parts[1] : 'cong-trinh', id: isCapabilityTab(parts[1]) ? (parts[2] ?? null) : null };
   if (parts[0] === 'ke-toan') return { page: 'ke-toan', tab: isAccountingTab(parts[1]) ? parts[1] : 'hop-thu-di' };
   // M8-7: tài khoản của tôi (tự đổi mật khẩu).
   if (parts[0] === 'tai-khoan') return { page: 'tai-khoan' };

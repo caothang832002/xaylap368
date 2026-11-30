@@ -134,7 +134,7 @@ describe('M17-4: hàm thuần, đường dẫn, menu', () => {
     expect(bidReminderPath('b1', 'DAU_THAU:han-nop:b1:MOC-7')).toBe('dau-thau/co-hoi/b1');
     expect(bidReminderPath('lr1', 'DAU_THAU:lam-ro:lr1:QUA_HAN')).toBe('dau-thau');
     expect(sourcePath('DAU_THAU', 'b1', null, 'DAU_THAU:han-nop:b1:MOC-3')).toBe('dau-thau/co-hoi/b1');
-    expect(sourcePath('DAU_THAU', 'c1', null, 'DAU_THAU:c1:MOC-30')).toBeNull();
+    expect(sourcePath('DAU_THAU', 'c1', null, 'DAU_THAU:c1:MOC-30')).toBe('ho-so-nang-luc/chung-chi/c1');
   });
 
   it('#/dau-thau, #/dau-thau/cot, #/dau-thau/co-hoi/<mã>; mục menu "Đấu thầu" chỉ hiện với người có quyền đấu thầu', () => {
