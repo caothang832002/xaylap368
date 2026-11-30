@@ -107,6 +107,11 @@ export const BidConfigInput = z
   .object({
     mocNhacHanNop: z.array(z.number().int().min(0).max(365)).min(1).max(10),
     lyDoTruot: z.array(z.object({ ma: zCode, ten: z.string().trim().min(1).max(200) }).strict()).min(1).max(50),
+    // M17-2b (docs/51 mục M17.4, mục 9.19): loại chi phí của phân tích giá dự thầu → mã khoản mục (CostCode) của dự toán nội bộ khi chuyển trúng.
+    khoanMucTheoLoai: z
+      .object({ VAT_LIEU: zCode, NHAN_CONG: zCode, MAY: zCode, VAN_CHUYEN: zCode, THAU_PHU: zCode, KHAC: zCode })
+      .strict()
+      .default({ VAT_LIEU: 'VL', NHAN_CONG: 'NC', MAY: 'MTC', VAN_CHUYEN: 'VL', THAU_PHU: 'TP', KHAC: 'K' }),
   })
   .strict()
   .refine((c) => new Set(c.lyDoTruot.map((i) => i.ma)).size === c.lyDoTruot.length, { message: 'Mã lý do trượt bị trùng.' });
@@ -122,6 +127,9 @@ export const DEFAULT_BID_CONFIG: BidConfig = {
     { ma: 'HO_SO_KHONG_HOP_LE', ten: 'Hồ sơ không hợp lệ' },
     { ma: 'KHAC', ten: 'Khác' },
   ],
+  // docs/51 mục M17.4: vật liệu VL, nhân công NC, máy MTC, thầu phụ TP, khác K. Vận chuyển (đặc tả không ghi) phiên tự động đặt VL — cước đưa
+  // vật liệu tới công trình tính vào chi phí vật liệu (mục 9.19, cần 368 xác nhận).
+  khoanMucTheoLoai: { VAT_LIEU: 'VL', NHAN_CONG: 'NC', MAY: 'MTC', VAN_CHUYEN: 'VL', THAU_PHU: 'TP', KHAC: 'K' },
 };
 
 export function bidConfigOf(value: unknown): BidConfig {

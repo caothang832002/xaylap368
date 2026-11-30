@@ -8,6 +8,7 @@
 //   và trừ hạn mức ngân hàng như mọi bảo lãnh còn hiệu lực.
 // - Hồ sơ nộp (BidSubmission): lưu tệp kèm mã băm; không có đường sửa, xóa; cơ sở dữ liệu chặn UPDATE/DELETE (trigger) — kiểm thử M17 số 6.
 // - Chuyển trúng thành dự án (bid-convert.ts): một giao dịch, khóa dòng cơ hội; gửi lại trả dự án đã tạo — kiểm thử M17 số 3.
+// - M17-2b: hồ sơ nộp ghi `giaDuThauId` (BidSubmission.estimateId) = giá dự thầu đã duyệt của cơ hội; chuyển trúng dựng BOQ, dự toán từ đó.
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -96,6 +97,8 @@ const SubmissionFields = z
     giaDuThau: zMoney.refine((v) => v > 0n, 'Giá dự thầu phải lớn hơn 0.'),
     giamGia: zMoneyNonNeg.nullable().optional(),
     phuongAn: zText(200),
+    // M17-2b: phương án, phiên bản giá dự thầu (M17-3) đã nộp — phải cùng cơ hội và đã duyệt (bản đã duyệt không sửa được, số nộp cố định).
+    giaDuThauId: zUuid.optional(),
     bienNhan: zText(1000),
   })
   .strict();
@@ -403,15 +406,24 @@ export class BidsController {
     if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp bản nộp (trường "tep").');
     const input = parseInput(SubmissionFields, body ?? {});
     if (input.giamGia && input.giamGia >= input.giaDuThau) throw new BadRequestException('Giảm giá phải nhỏ hơn giá dự thầu.');
+    let estimate: { id: string; option: string; version: number; submittedAt: Date | null } | null = null;
+    if (input.giaDuThauId) {
+      const e = await this.prisma.bidEstimate.findUnique({ where: { id: input.giaDuThauId }, select: { id: true, opportunityId: true, option: true, version: true, status: true, submittedAt: true } });
+      if (!e || e.opportunityId !== id) throw new BadRequestException('Giá dự thầu đã nộp phải là một phương án của chính cơ hội này.');
+      if (e.status !== 'DA_DUYET') throw new BadRequestException('Chỉ nộp được giá dự thầu đã duyệt (phương án, phiên bản đã duyệt không sửa được).');
+      estimate = e;
+    }
     const stored = await this.store(file);
     const row = await this.prisma.$transaction(async (tx) => {
+      if (estimate && !estimate.submittedAt) await tx.bidEstimate.update({ where: { id: estimate.id }, data: { submittedAt: input.nopLuc } });
       const created = await tx.bidSubmission.create({
         data: {
           opportunityId: id,
           submittedAt: input.nopLuc,
           bidPrice: input.giaDuThau,
           discountAmount: input.giamGia ?? null,
-          estimateLabel: input.phuongAn ?? null,
+          estimateId: estimate?.id ?? null,
+          estimateLabel: input.phuongAn ?? (estimate ? `Phương án ${estimate.option}, phiên bản ${estimate.version}` : null),
           receipt: input.bienNhan ?? null,
           fileName: stored.fileName,
           mimeType: stored.mimeType,
