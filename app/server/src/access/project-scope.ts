@@ -201,6 +201,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
     'Chấm công văn phòng M19-4 (docs/52 mục 3.4): hồ sơ nhân sự toàn công ty, projectId chỉ ghi nơi ban chỉ huy chấm (tùy chọn). Phòng nhân sự không có DU_AN_XEM mà vẫn chấm, chốt. Bộ điều khiển src/personnel/attendance.controller.ts kiểm CHAM_CONG_VP_LAP / CHAM_CONG_VP_DUYET (toàn công ty, hoặc theo dự án với dòng của dự án đó), NHAN_SU_HO_SO_XEM hoặc chính nhân viên.',
   AttendancePeriod:
     'Bảng công tháng M19-4 (docs/52 mục 3.4): phạm vi đơn vị (projectId null) hoặc dự án. Lớp lọc chung loại hàng projectId null nên bảng công đơn vị không diễn tả được. Bộ điều khiển src/personnel/attendance.controller.ts kiểm CHAM_CONG_VP_DUYET toàn công ty khi chốt, mở lại; xem cần CHAM_CONG_VP_LAP / CHAM_CONG_VP_DUYET / NHAN_SU_HO_SO_XEM.',
+  PayrollCostSplit:
+    'Phân bổ chi phí lương M19-6 (docs/52 mục 3.5, 4.8): projectId tùy chọn (phần về đơn vị không có dự án) và là lương từng người — không mở theo vai trò dự án. Bộ điều khiển src/payroll/payroll.controller.ts kiểm LUONG_XEM / LUONG_LAP / LUONG_CHOT toàn công ty; sổ chi phí dự án chỉ có bút toán gộp theo kỳ (nguồn BANG_LUONG).',
   RecurringTask:
     'Mẫu việc định kỳ M20-2 (docs/53 mục 3.1): projectId tùy chọn. Người giao và người thực hiện phải thấy mẫu kể cả khi không có vai trò ở dự án. Bộ điều khiển src/work/work-recurring.controller.ts tự lọc theo người giao, người thực hiện và quyền VIEC_DINH_KY_SUA.',
 };

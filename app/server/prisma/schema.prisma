@@ -3479,7 +3479,9 @@ enum CostEntrySource {
   CHAM_CONG
   CA_MAY
   /// M16-2 (docs/51 mục M16.4): vé giao của trạm trộn đã nhận ở công trường — khối lượng nhận × đơn giá chuyển nội bộ.
-  TRAM_TRON
+  TRAM_TRON  /// M19-6 (docs/52 mục 4.8): lương gián tiếp của kỳ lương đã chốt phân bổ về dự án theo điều động (khoản mục mặc định CPC),
+  /// gộp theo kỳ và dự án — dòng sổ không ghi tên từng người.
+  BANG_LUONG
 }
 
 /// M12-5 (docs/48 mục 3.2): khoản mục chi phí — cây dùng chung toàn công ty, là cấu hình quản trị nội bộ của 368
@@ -7128,11 +7130,17 @@ model PayrollPeriod {
   unclosedById   String?       @db.Uuid
   unclosedAt     DateTime?
   uncloseReason  String?
+  /// M19-6 (docs/52 mục 4.6): ghi nhận đã chi — ngày chi, số chứng từ chi, người ghi. Không nối thẳng ngân hàng.
+  paidDate       DateTime?     @db.Date
+  paidRef        String?
+  paidById       String?       @db.Uuid
+  paidRecordedAt DateTime?
   note           String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @default(now()) @updatedAt
 
-  lines PayrollLine[]
+  lines      PayrollLine[]
+  costSplits PayrollCostSplit[]
 
   @@unique([month, scopeKey])
   @@index([status])
@@ -7160,6 +7168,7 @@ model PayrollLine {
   period   PayrollPeriod     @relation(fields: [periodId], references: [id], onDelete: Cascade)
   employee Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   items    PayrollLineItem[]
+  costSplits PayrollCostSplit[]
 
   @@unique([periodId, employeeId])
   @@index([employeeId])
@@ -7184,6 +7193,32 @@ model PayrollLineItem {
 
   @@unique([lineId, componentId])
   @@index([componentId])
+}
+
+/// M19-6 (docs/52 mục 3.5, 4.8): phân bổ chi phí lương của một dòng khi chốt kỳ — theo điều động NHAN_VIEN đã xác nhận phủ tháng và tỷ lệ
+/// thời gian; phần còn lại về đơn vị của nhân viên. Đúng một trong projectId, orgUnitId (hoặc cả hai trống khi nhân viên chưa có đơn vị).
+/// `amount` = (tổng thu nhập + phần công ty đóng) × tỷ trọng, làm tròn một lần, phần dư dồn vào dòng lớn nhất. Hủy chốt thì xóa.
+model PayrollCostSplit {
+  id             String   @id @default(uuid()) @db.Uuid
+  periodId       String   @db.Uuid
+  lineId         String   @db.Uuid
+  employeeId     String   @db.Uuid
+  /// Cột mã (không khai báo quan hệ sang Project — bảng miễn lọc phạm vi, xem SCOPE_EXEMPT_MODELS).
+  projectId      String?  @db.Uuid
+  orgUnitId      String?  @db.Uuid
+  /// Tỷ trọng trong tháng, phần vạn (làm tròn để hiển thị; tiền chia theo trọng số chính xác).
+  shareBp        Int
+  amount         BigInt
+  /// Nhân viên có công từ thẻ chấm công M13 đã duyệt trong tháng: chi phí nhân công đã ghi theo đơn giá nội bộ của M13, không ghi sổ thêm.
+  timesheetWork  Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  period PayrollPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  line   PayrollLine   @relation(fields: [lineId], references: [id], onDelete: Cascade)
+
+  @@index([periodId, projectId])
+  @@index([lineId])
+  @@index([projectId])
 }
 
 /// Tạm ứng lương: duyệt qua M14 loại DE_NGHI_CHI; trừ vào kỳ lương của tháng deductMonth (gợi ý kỳ kế tiếp chưa chốt).

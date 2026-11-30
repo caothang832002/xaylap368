@@ -9,17 +9,20 @@
 // - Thành phần lương sửa ở cấu hình (kế toán trưởng — quyền LUONG_CHOT); kỳ lương dùng thành phần đang dùng lúc lập, tính lại.
 // - Sửa tay một mục: giữ khi tính lại. Ghi đè mục tính tự động phải có lý do. Người được tính lương không sửa dòng của mình (chặn).
 // - Tách nhiệm vụ: người lập không duyệt (bộ duyệt M14 loại trừ người lập, người trình), không chốt (chặn ở đây).
-// - Chốt: chuyển tạm ứng lương đã trừ sang DA_TRU. Chứng từ xuất kế toán BANG_LUONG, ghi sổ chi phí M12, phân bổ chi phí theo điều động,
-//   danh sách chuyển khoản, phiếu lương là việc M19-6.
+// - Chốt: chuyển tạm ứng lương đã trừ sang DA_TRU; M19-6: lập phân bổ chi phí theo điều động và ghi sổ chi phí M12 nguồn BANG_LUONG
+//   (payroll-cost.ts). Chứng từ xuất kế toán BANG_LUONG và báo cáo chênh lệch với chi phí nhân công nội bộ là việc M19-6b.
+// - M19-6: phiếu lương (cả kỳ cho LUONG_XEM; của chính mình sau khi chốt), danh sách chuyển khoản (chỉ LUONG_CHOT, xuất nhạy cảm
+//   HO_SO_NHAN_SU — bố cục riêng của phần mềm, không phải mẫu ngân hàng nào), ghi nhận đã chi (DA_CHOT → DA_CHI, không nối ngân hàng).
 // - Hủy chốt: kế toán trưởng, có lý do, khi kỳ chưa chi (DA_CHI) và kỳ quản trị (M15-3) của tháng chưa khóa; kỳ về NHAP để sửa, trình lại.
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
 import { assertPeriodsOpen, lockedPeriodProblem, monthText, parseMonth } from '../accounting/management-period.js';
 import { decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import { writeTableXlsx, type ExportColumn } from '../boq/excel.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
-import { parseInput, zMoney, zUuid } from '../common/validation.js';
+import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import type { PayComponent, Prisma } from '../generated/prisma/client.js';
 import { LegalRulesService } from '../legal/legal-rules.service.js';
 import type { RoundingMode } from '../money/money.js';
@@ -45,6 +48,7 @@ import {
   type WorkInput,
 } from './payroll-calc.js';
 import { LUONG_SETTING_KEY, luongConfig, luongConfigFrom, type LuongConfig } from './payroll-config.js';
+import { buildCostSplits, syncPayrollCost } from './payroll-cost.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -79,6 +83,7 @@ const ConfigInput = z.object({
   soGioMotCong: z.number().int().min(1).max(24).optional(),
   thanhPhanMacDinh: z.array(z.string().max(40)).max(100).optional(),
   mauPhieuLuong: z.string().max(200).nullable().optional(),
+  ghiChiPhi: z.enum(['CHI_GIAN_TIEP', 'KHONG_GHI']).optional(),
 });
 
 const CreateInput = z.object({ thang: zMonth, donViId: zUuid.nullable().optional(), ghiChu: zText(1000) });
@@ -89,6 +94,7 @@ const ItemInput = z.object({
   lyDo: zText(500),
 });
 const DecideInput = z.object({ yKien: zText(1000), thayCho: zUuid.nullable().optional() });
+const PaidInput = z.object({ ngay: zDate, chungTu: z.string().trim().min(1, 'Cần số chứng từ chi.').max(120) });
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(1000) });
 const ListQuery = z.object({ thang: zMonth.optional(), trangThai: z.enum(['NHAP', 'CHO_DUYET', 'DA_DUYET', 'DA_CHOT', 'DA_CHI']).optional() });
 
@@ -373,7 +379,10 @@ export class PayrollController {
       if (changed.count !== 1) throw new ConflictException('Kỳ lương vừa được người khác đổi trạng thái. Hãy tải lại.');
       const ids = await this.advanceIdsOf(tx, period.id);
       if (ids.length) await tx.salaryAdvance.updateMany({ where: { id: { in: ids }, status: 'DA_DUYET', deductedPeriodId: null }, data: { status: 'DA_TRU', deductedPeriodId: period.id } });
-      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'CHOT', projectId: null, userId: me.userId, after: { trangThai: 'DA_CHOT', lan: period.round + 1, tamUngDaTru: ids.length } });
+      // M19-6 (docs/52 mục 4.8): phân bổ chi phí theo điều động, ghi sổ chi phí M12 (cùng giao dịch).
+      const splits = await buildCostSplits(tx, period.id);
+      const entries = await syncPayrollCost(tx, period.id, me.userId);
+      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'CHOT', projectId: null, userId: me.userId, after: { trangThai: 'DA_CHOT', lan: period.round + 1, tamUngDaTru: ids.length, dongPhanBo: splits, butToanChiPhi: entries } });
     });
     return this.detail(me, period.id);
   }
@@ -392,9 +401,146 @@ export class PayrollController {
       const changed = await tx.payrollPeriod.updateMany({ where: { id: period.id, status: 'DA_CHOT' }, data: { status: 'NHAP', unclosedById: me.userId, unclosedAt: new Date(), uncloseReason: input.lyDo, approvedAt: null } });
       if (changed.count !== 1) throw new ConflictException('Kỳ lương vừa được người khác đổi trạng thái. Hãy tải lại.');
       await tx.salaryAdvance.updateMany({ where: { deductedPeriodId: period.id, status: 'DA_TRU' }, data: { status: 'DA_DUYET', deductedPeriodId: null } });
-      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'HUY_CHOT', projectId: null, userId: me.userId, before: { trangThai: 'DA_CHOT', lan: period.round }, after: { trangThai: 'NHAP', lyDo: input.lyDo } });
+      // M19-6: bỏ phân bổ và đảo phần đã ghi sổ chi phí (bút toán đảo ngày hôm nay, sổ chỉ thêm).
+      await tx.payrollCostSplit.deleteMany({ where: { periodId: period.id } });
+      const reversed = await syncPayrollCost(tx, period.id, me.userId);
+      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'HUY_CHOT', projectId: null, userId: me.userId, before: { trangThai: 'DA_CHOT', lan: period.round }, after: { trangThai: 'NHAP', lyDo: input.lyDo, butToanDao: reversed } });
     });
     return this.detail(me, period.id);
+  }
+
+  // ---------------------------------------------------------------- M19-6: đã chi, phân bổ, phiếu lương, chuyển khoản
+
+  /** Ghi nhận đã chi (ngày, chứng từ): kế toán trưởng, kỳ đã chốt → DA_CHI. Không nối thẳng ngân hàng; đã chi thì không hủy chốt được. */
+  @Post('bang-luong/:id/da-chi')
+  async markPaid(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireCloser(me);
+    const input = parseInput(PaidInput, body);
+    const period = await this.findPeriod(id);
+    if (period.status !== 'DA_CHOT') throw new ConflictException(period.status === 'DA_CHI' ? 'Kỳ lương đã ghi nhận chi.' : 'Chỉ ghi nhận chi cho kỳ lương đã chốt.');
+    if (input.ngay < period.month) throw new BadRequestException('Ngày chi không được trước tháng của kỳ lương.');
+    await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.payrollPeriod.updateMany({ where: { id: period.id, status: 'DA_CHOT' }, data: { status: 'DA_CHI', paidDate: input.ngay, paidRef: input.chungTu, paidById: me.userId, paidRecordedAt: new Date() } });
+      if (changed.count !== 1) throw new ConflictException('Kỳ lương vừa được người khác đổi trạng thái. Hãy tải lại.');
+      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'DA_CHI', projectId: null, userId: me.userId, before: { trangThai: 'DA_CHOT' }, after: { trangThai: 'DA_CHI', ngayChi: day(input.ngay), chungTu: input.chungTu } });
+    });
+    return this.detail(me, period.id);
+  }
+
+  /**
+   * Phân bổ chi phí của kỳ đã chốt: gộp theo dự án, đơn vị (ai xem được kỳ lương cũng thấy); theo từng người chỉ khi có LUONG_XEM.
+   * Phần của người có công từ thẻ M13 không ghi sổ (đánh dấu).
+   */
+  @Get('bang-luong/:id/phan-bo')
+  async costSplits(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireViewer(me);
+    const period = await this.findPeriod(id);
+    const rows = await this.prisma.payrollCostSplit.findMany({ where: { periodId: period.id }, include: { line: { select: { employee: { select: { code: true, fullName: true } } } } }, orderBy: [{ employeeId: 'asc' }, { projectId: 'asc' }] });
+    const projectIds = [...new Set(rows.map((r) => r.projectId).filter((x): x is string => Boolean(x)))];
+    const unitIds = [...new Set(rows.map((r) => r.orgUnitId).filter((x): x is string => Boolean(x)))];
+    const [projects, units] = await Promise.all([
+      projectIds.length ? this.prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true } }) : [],
+      unitIds.length ? this.prisma.orgUnit.findMany({ where: { id: { in: unitIds } }, select: { id: true, code: true, name: true } }) : [],
+    ]);
+    const name = (r: { projectId: string | null; orgUnitId: string | null }) => {
+      if (r.projectId) {
+        const p = projects.find((x) => x.id === r.projectId);
+        return p ? `${p.code} – ${p.name}` : r.projectId;
+      }
+      const u = units.find((x) => x.id === r.orgUnitId);
+      return u ? `${u.code} – ${u.name}` : 'Chưa có đơn vị';
+    };
+    const groups = new Map<string, { duAnId: string | null; donViId: string | null; ten: string; soTien: bigint; ghiSo: bigint; soNguoi: Set<string> }>();
+    for (const r of rows) {
+      const key = r.projectId ? `DA:${r.projectId}` : `DV:${r.orgUnitId ?? ''}`;
+      const g = groups.get(key) ?? { duAnId: r.projectId, donViId: r.orgUnitId, ten: name(r), soTien: 0n, ghiSo: 0n, soNguoi: new Set<string>() };
+      g.soTien += r.amount;
+      if (r.projectId && !r.timesheetWork) g.ghiSo += r.amount;
+      g.soNguoi.add(r.employeeId);
+      groups.set(key, g);
+    }
+    const salary = this.seeSalary(me);
+    return {
+      kyId: period.id, thang: period.month.toISOString().slice(0, 7), trangThai: period.status,
+      theoNoi: [...groups.values()].map((g) => ({ duAnId: g.duAnId, donViId: g.donViId, ten: g.ten, soNguoi: g.soNguoi.size, soTien: g.soTien.toString(), ghiSoChiPhi: g.ghiSo.toString() })),
+      theoNguoi: salary
+        ? rows.map((r) => ({ nhanVienId: r.employeeId, ma: r.line.employee.code, hoTen: r.line.employee.fullName, duAnId: r.projectId, donViId: r.orgUnitId, ten: name(r), tyTrongPhanVan: r.shareBp, soTien: r.amount.toString(), coCongTheM13: r.timesheetWork }))
+        : null,
+    };
+  }
+
+  /** Phiếu lương của cả kỳ (kỳ đã chốt): chỉ người có LUONG_XEM. Bố cục riêng của phần mềm; in bằng chức năng in của trình duyệt. */
+  @Get('bang-luong/:id/phieu-luong')
+  async payslips(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    if (!this.seeSalary(me)) throw new ForbiddenException('Bạn không có quyền xem phiếu lương của người khác.');
+    const period = await this.findPeriod(id);
+    if (period.status !== 'DA_CHOT' && period.status !== 'DA_CHI') throw new ConflictException('Phiếu lương chỉ có khi kỳ lương đã chốt.');
+    return { kyId: period.id, thang: period.month.toISOString().slice(0, 7), phieu: await this.slipsOf([period.id], null) };
+  }
+
+  /** Phiếu lương của chính mình (mọi kỳ đã chốt có dòng của mình) — nhân viên nối tài khoản, không cần quyền thêm (docs/52 mục 4.10). */
+  @Get('phieu-luong-cua-toi')
+  async myPayslips(@CurrentUser() me: UserContext) {
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
+    const employee = await this.prisma.employee.findFirst({ where: { userId: me.userId }, select: { id: true } });
+    if (!employee) return { phieu: [] };
+    const periods = await this.prisma.payrollPeriod.findMany({ where: { status: { in: ['DA_CHOT', 'DA_CHI'] }, lines: { some: { employeeId: employee.id } } }, select: { id: true }, orderBy: { month: 'desc' }, take: 60 });
+    return { phieu: await this.slipsOf(periods.map((p) => p.id), employee.id) };
+  }
+
+  /**
+   * Danh sách chuyển khoản (Excel, bố cục riêng của phần mềm — không phải mẫu ngân hàng nào): chỉ LUONG_CHOT, kỳ đã chốt. Xuất nhạy cảm
+   * HO_SO_NHAN_SU (nhật ký truy cập ghi qua sensitive-routes.ts). Người thiếu số tài khoản vẫn có dòng, cột ghi chú báo thiếu.
+   */
+  @Get('bang-luong/:id/chuyen-khoan/xuat-excel')
+  async bankTransferList(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
+    this.requireCloser(me);
+    const period = await this.findPeriod(id);
+    if (period.status !== 'DA_CHOT' && period.status !== 'DA_CHI') throw new ConflictException('Chỉ xuất danh sách chuyển khoản cho kỳ lương đã chốt.');
+    const lines = await this.prisma.payrollLine.findMany({ where: { periodId: period.id }, include: { employee: { select: { id: true, code: true, fullName: true } } }, orderBy: { employee: { code: 'asc' } } });
+    const privates = lines.length ? await this.prisma.employeePrivate.findMany({ where: { employeeId: { in: lines.map((l) => l.employeeId) } }, select: { employeeId: true, bankName: true, bankAccountNo: true } }) : [];
+    const bank = new Map(privates.map((p) => [p.employeeId, p]));
+    const thang = monthText(period.month);
+    const rows = lines.filter((l) => l.netPay > 0n).map((l, i) => {
+      const b = bank.get(l.employeeId);
+      return {
+        stt: i + 1, ma: l.employee.code, hoTen: l.employee.fullName, nganHang: b?.bankName ?? null, soTaiKhoan: b?.bankAccountNo ?? null, soTien: l.netPay.toString(),
+        noiDung: `Lương tháng ${thang} ${l.employee.code}`, ghiChu: b?.bankAccountNo && b?.bankName ? null : 'Thiếu ngân hàng hoặc số tài khoản',
+      };
+    });
+    const columns: ExportColumn[] = [
+      { header: 'STT', key: 'stt', width: 6 },
+      { header: 'Mã nhân viên', key: 'ma', width: 14 },
+      { header: 'Họ tên', key: 'hoTen', width: 28 },
+      { header: 'Ngân hàng', key: 'nganHang', width: 24 },
+      { header: 'Số tài khoản', key: 'soTaiKhoan', width: 22 },
+      { header: 'Số tiền (đồng)', key: 'soTien', width: 16 },
+      { header: 'Nội dung', key: 'noiDung', width: 30 },
+      { header: 'Ghi chú', key: 'ghiChu', width: 30 },
+    ];
+    const total = rows.reduce((s, r) => s + BigInt(r.soTien), 0n);
+    // Số tiền ghi dạng chuỗi chữ số để Excel không đổi sang số thực.
+    const buffer = await writeTableXlsx('Chuyen khoan', `Danh sách chuyển khoản lương tháng ${thang}`, columns, rows, [`Tổng: ${total.toString()} đồng, ${rows.length} người. Bố cục riêng của phần mềm, không phải mẫu của ngân hàng.`]);
+    await writeAudit(this.prisma, { entityType: 'PayrollPeriod', entityId: period.id, action: 'XUAT_CHUYEN_KHOAN', projectId: null, userId: me.userId, after: { soNguoi: rows.length, tong: total.toString() } });
+    return new StreamableFile(buffer, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: `attachment; filename="chuyen-khoan-luong-${period.month.toISOString().slice(0, 7)}.xlsx"` });
+  }
+
+  /** Phiếu lương của các kỳ (chỉ dòng của `employeeId` nếu có): công, từng thành phần, tạm ứng, thực lĩnh. */
+  private async slipsOf(periodIds: readonly string[], employeeId: string | null) {
+    if (!periodIds.length) return [];
+    const lines = await this.prisma.payrollLine.findMany({
+      where: { periodId: { in: [...periodIds] }, ...(employeeId ? { employeeId } : {}) },
+      include: { period: { select: { id: true, month: true, status: true } }, employee: { select: { code: true, fullName: true } }, items: { include: { component: { select: { code: true, name: true, kind: true, seq: true } } } } },
+      orderBy: [{ period: { month: 'desc' } }, { employee: { code: 'asc' } }],
+    });
+    return lines.map((l) => ({
+      kyId: l.periodId, thang: l.period.month.toISOString().slice(0, 7), trangThaiKy: l.period.status, nhanVienId: l.employeeId, ma: l.employee.code, hoTen: l.employee.fullName,
+      congTinhLuong: l.payBp / FULL_BP, congChuan: l.standardBp / FULL_BP,
+      khoan: [...l.items]
+        .sort((a, b) => a.component.seq - b.component.seq || a.component.code.localeCompare(b.component.code))
+        .map((i) => ({ ma: i.component.code, ten: i.component.name, loai: i.component.kind, soTien: money(i.amount), nguon: i.source })),
+      tongThuNhap: l.grossIncome.toString(), tongKhauTru: l.totalDeduction.toString(), truTamUng: l.advanceDeduction.toString(), thucLinh: l.netPay.toString(), congTyDong: l.employerContribution.toString(),
+    }));
   }
 
   // ---------------------------------------------------------------- Phần dùng chung
@@ -557,10 +703,10 @@ export class PayrollController {
     return lines.flatMap((l: { work: unknown }) => ((l.work as WorkSnapshot).tamUng ?? []).map((a) => a.id));
   }
 
-  private periodHead(r: { id: string; month: Date; scopeKey: string; orgUnitId: string | null; status: string; standardBp: number; round: number; createdById: string | null; submittedAt: Date | null; approvedAt: Date | null; closedAt: Date | null; unclosedAt: Date | null; uncloseReason: string | null; note: string | null }) {
+  private periodHead(r: { id: string; month: Date; scopeKey: string; orgUnitId: string | null; status: string; standardBp: number; round: number; createdById: string | null; submittedAt: Date | null; approvedAt: Date | null; closedAt: Date | null; unclosedAt: Date | null; uncloseReason: string | null; note: string | null; paidDate?: Date | null; paidRef?: string | null }) {
     return {
       id: r.id, thang: r.month.toISOString().slice(0, 7), phamVi: r.scopeKey, donViId: r.orgUnitId, trangThai: r.status, congChuan: r.standardBp / FULL_BP, lanChot: r.round,
-      nguoiLapId: r.createdById, trinhLuc: r.submittedAt, duyetLuc: r.approvedAt, chotLuc: r.closedAt, huyChotLuc: r.unclosedAt, lyDoHuyChot: r.uncloseReason, ghiChu: r.note,
+      nguoiLapId: r.createdById, trinhLuc: r.submittedAt, duyetLuc: r.approvedAt, chotLuc: r.closedAt, huyChotLuc: r.unclosedAt, lyDoHuyChot: r.uncloseReason, ghiChu: r.note, ngayChi: day(r.paidDate), chungTuChi: r.paidRef ?? null,
     };
   }
 

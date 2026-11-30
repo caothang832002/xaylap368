@@ -17,6 +17,11 @@ export interface LuongConfig {
   thanhPhanMacDinh: string[];
   /** Mẫu phiếu lương: null = bố cục riêng của phần mềm. */
   mauPhieuLuong: string | null;
+  /**
+   * M19-6 (docs/52 mục 4.8): cách ghi chi phí lương vào sổ chi phí M12. CHI_GIAN_TIEP (mặc định): khi chốt kỳ, lương của người không có
+   * công từ thẻ M13 trong tháng phân bổ về dự án theo điều động, ghi khoản mục của nguồn BANG_LUONG; KHONG_GHI: không ghi sổ dự án.
+   */
+  ghiChiPhi: 'CHI_GIAN_TIEP' | 'KHONG_GHI';
 }
 
 export const DEFAULT_LUONG_CONFIG: LuongConfig = {
@@ -26,6 +31,7 @@ export const DEFAULT_LUONG_CONFIG: LuongConfig = {
   soGioMotCong: 8,
   thanhPhanMacDinh: [],
   mauPhieuLuong: null,
+  ghiChiPhi: 'CHI_GIAN_TIEP',
 };
 
 const intIn = (v: unknown, min: number, max: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null);
@@ -41,6 +47,7 @@ export function luongConfigFrom(value: unknown): LuongConfig {
     soGioMotCong: intIn(s.soGioMotCong, 1, 24) ?? DEFAULT_LUONG_CONFIG.soGioMotCong,
     thanhPhanMacDinh: Array.isArray(s.thanhPhanMacDinh) ? s.thanhPhanMacDinh.filter((x): x is string => typeof x === 'string').slice(0, 100) : [],
     mauPhieuLuong: typeof s.mauPhieuLuong === 'string' && s.mauPhieuLuong.trim() ? s.mauPhieuLuong.trim().slice(0, 200) : null,
+    ghiChiPhi: s.ghiChiPhi === 'KHONG_GHI' ? 'KHONG_GHI' : 'CHI_GIAN_TIEP',
   };
 }
 

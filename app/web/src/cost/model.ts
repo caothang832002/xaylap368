@@ -38,7 +38,7 @@ export interface CostReport {
 }
 
 // M13-9: CHAM_CONG (nhân công), CA_MAY (ca máy) tự gom khi duyệt thẻ chấm công.
-export type CostSource = 'KHO_XUAT' | 'THAU_PHU' | 'HOA_DON_NCC' | 'NHAP_TAY' | 'CHAM_CONG' | 'CA_MAY' | 'TRAM_TRON';
+export type CostSource = 'KHO_XUAT' | 'THAU_PHU' | 'HOA_DON_NCC' | 'NHAP_TAY' | 'CHAM_CONG' | 'CA_MAY' | 'TRAM_TRON' | 'BANG_LUONG';
 
 export interface LedgerRow {
   id: string;
@@ -98,7 +98,7 @@ export interface BudgetList {
   phienBan: BudgetHeader[];
 }
 
-export const SOURCE_LABELS: Record<CostSource, string> = { KHO_XUAT: 'Kho xuất', THAU_PHU: 'Thầu phụ', HOA_DON_NCC: 'Hóa đơn giao thẳng', NHAP_TAY: 'Ghi tay', CHAM_CONG: 'Chấm công', CA_MAY: 'Ca máy', TRAM_TRON: 'Trạm trộn' };
+export const SOURCE_LABELS: Record<CostSource, string> = { KHO_XUAT: 'Kho xuất', THAU_PHU: 'Thầu phụ', HOA_DON_NCC: 'Hóa đơn giao thẳng', NHAP_TAY: 'Ghi tay', CHAM_CONG: 'Chấm công', CA_MAY: 'Ca máy', TRAM_TRON: 'Trạm trộn', BANG_LUONG: 'Bảng lương' };
 export const BUDGET_STATUS: Record<BudgetHeader['trangThai'], [string, Tone]> = { NHAP: ['Nháp', 'nhap'], CHO_DUYET: ['Chờ duyệt', 'cho'], DA_DUYET: ['Đã duyệt', 'dat'], HUY: ['Đã hủy', 'nhap'] };
 
 /** Màu và chữ của mức cảnh báo (máy chủ quyết định mức theo ngưỡng cấu hình). */

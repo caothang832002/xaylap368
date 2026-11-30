@@ -112,7 +112,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   // M19-5 (docs/52 mục 3.5, 4.11; PL-17, PL-16): bảng lương và tạm ứng lương. Thời hạn lưu chờ pháp chế.
   {
     ma: 'NHAN_VIEN_BANG_LUONG', chuThe: 'NHAN_VIEN', ten: 'Dòng lương, giá trị thành phần lương, tạm ứng lương',
-    truong: ['PayrollLine.employeeId', 'PayrollLine.contracts', 'PayrollLine.work', 'PayrollLine.payBp', 'PayrollLine.grossIncome', 'PayrollLine.totalDeduction', 'PayrollLine.advanceDeduction', 'PayrollLine.netPay', 'PayrollLine.employerContribution', 'PayrollLineItem.amount', 'PayrollLineItem.suggestedAmount', 'PayrollLineItem.editReason', 'SalaryAdvance.employeeId', 'SalaryAdvance.date', 'SalaryAdvance.amount', 'SalaryAdvance.reason', 'SalaryAdvance.decisionNote'],
+    truong: ['PayrollLine.employeeId', 'PayrollLine.contracts', 'PayrollLine.work', 'PayrollLine.payBp', 'PayrollLine.grossIncome', 'PayrollLine.totalDeduction', 'PayrollLine.advanceDeduction', 'PayrollLine.netPay', 'PayrollLine.employerContribution', 'PayrollLineItem.amount', 'PayrollLineItem.suggestedAmount', 'PayrollLineItem.editReason', 'SalaryAdvance.employeeId', 'SalaryAdvance.date', 'SalaryAdvance.amount', 'SalaryAdvance.reason', 'SalaryAdvance.decisionNote', 'PayrollCostSplit.employeeId', 'PayrollCostSplit.amount'],
     mucDich: 'Tính lương theo công và hợp đồng, khấu trừ, tạm ứng lương; căn cứ chứng từ kế toán chi lương.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Chỉ người có LUONG_XEM (toàn công ty) và chính nhân viên thấy số tiền; xem kỳ lương ghi nhật ký truy cập nhóm HO_SO_NHAN_SU. Bảng lương đã chốt là chứng từ kế toán (PL-16): không xóa trong thời hạn lưu, ẩn danh hóa phần không bắt buộc — CHUA-DOI-CHIEU.',
   },
@@ -342,6 +342,7 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PayrollPeriod.submittedById',
   'PayrollPeriod.closedById',
   'PayrollPeriod.unclosedById',
+  'PayrollPeriod.paidById', // M19-6: người ghi nhận đã chi
   'PayrollLineItem.editedById',
   'SalaryAdvance.createdById',
   'SalaryAdvance.decidedById',
