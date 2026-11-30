@@ -35,6 +35,7 @@ import { MixingPage, SiteTicketsPage } from './pages/MixingPage';
 import { ApprovalInboxPage } from './pages/ApprovalInboxPage';
 import { ApprovalDelegationsPage } from './pages/ApprovalDelegationsPage';
 import { ApprovalPoliciesPage } from './pages/ApprovalPoliciesPage';
+import { KpiCardRoute, KpiPage } from './pages/KpiPage';
 import { MachineDetailPage, MachineSectionPage, RentalRedirectPage, WorkOrderDetailPage } from './pages/MachinePage';
 import { PaymentProjectPage } from './pages/PaymentListPage';
 import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
@@ -232,6 +233,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'cho-toi-duyet' && page && <ApprovalInboxPage />}
       {route.page === 'uy-quyen' && page && <ApprovalDelegationsPage />}
       {route.page === 'han-muc' && page && <ApprovalPoliciesPage />}
+      {route.page === 'chi-tieu' && page && <KpiPage tab={route.tab} />}
+      {route.page === 'bo-chi-tieu' && page && <KpiCardRoute id={route.id} />}
       {/* M15-4: kết nối kế toán — hộp thư đi, lỗi, ánh xạ, giao tiếp, kỳ quản trị, đối chiếu. */}
       {route.page === 'ke-toan' && page && <AccountingPage tab={route.tab} />}
       {route.page === 'dau-thau' && page && <BidListPage view={route.view} />}

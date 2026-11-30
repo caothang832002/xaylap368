@@ -14,6 +14,7 @@ import { isStockTab, type StockTab } from './stock/model';
 import { isMachineSection, isMachineTab, type MachineSection, type MachineTab } from './machines/model';
 import { isHaulTab, isMixingTab, type HaulTab, type MixingTab } from './mixing/model';
 import { isOverviewTab, type OverviewTab } from './overview/tabs';
+import { isKpiTab, type KpiTab } from './kpi/model';
 import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 import { isTemplateTab, type TemplateTab } from './projects/template-model';
 
@@ -68,6 +69,8 @@ export type Route =
   | { page: 'cho-toi-duyet' }
   | { page: 'uy-quyen' }
   | { page: 'han-muc' }
+  | { page: 'chi-tieu'; tab: KpiTab }
+  | { page: 'bo-chi-tieu'; id: string }
   | { page: 'ke-toan'; tab: AccountingTab }
   | { page: 'dau-thau'; view: BidListView }
   | { page: 'co-hoi-du-thau'; id: string }
@@ -158,6 +161,9 @@ export function parseRoute(hash: string): Route {
   // M14-3b: ủy quyền duyệt (của tôi, tôi đang nhận, quản trị xem tất cả) và cấu hình bảng hạn mức duyệt.
   if (parts[0] === 'uy-quyen') return { page: 'uy-quyen' };
   if (parts[0] === 'han-muc') return { page: 'han-muc' };
+  // M18-2: chỉ tiêu toàn công ty — chi-tieu[/<thẻ>] (bộ chỉ tiêu, mẫu, thư viện); một bộ: chi-tieu/bo/<mã>.
+  if (parts[0] === 'chi-tieu' && parts[1] === 'bo' && parts[2]) return { page: 'bo-chi-tieu', id: parts[2] };
+  if (parts[0] === 'chi-tieu') return { page: 'chi-tieu', tab: isKpiTab(parts[1]) ? parts[1] : 'bo' };
   // M15-4: kết nối kế toán toàn công ty — ke-toan/<thẻ> (hộp thư đi, lỗi, ánh xạ, giao tiếp, kỳ quản trị, đối chiếu).
   // M17-4: đấu thầu toàn công ty (không cần chọn dự án) — dau-thau[/cot] (bảng hoặc cột theo trạng thái), dau-thau/co-hoi/<mã> (chi tiết).
   // M17-4b: một giá dự thầu (phương án, phiên bản) — dau-thau/gia-du-thau/<mã>.
