@@ -6453,3 +6453,387 @@ model EmployeeProjectHistory {
   @@index([employeeId])
   @@index([projectId])
 }
+
+// ---------------------------------------------------------------------------
+// M31-10 (docs/64 mục 3.7, 4.7, 5): Công cụ dụng cụ — danh mục, từng cái, tồn lô, biến động chỉ thêm,
+// phiếu cấp phát – thu hồi (ba cách ký nhận), phiếu điều chuyển hai bước, biên bản hỏng – mất (bản nháp).
+// Không dính tiền ở M31-10 (giá trị ghi nhận và phân bổ tham khảo thuộc M31-11).
+// ---------------------------------------------------------------------------
+
+enum ToolTrackingMode {
+  THEO_CAI
+  THEO_LO
+}
+
+enum ToolCondition {
+  TOT
+  CAN_SUA
+  DANG_SUA
+  HONG
+  MAT
+  THANH_LY
+}
+
+enum ToolLocationKind {
+  KHO
+  DU_AN
+  NGUOI_DUNG
+  CONG_NHAN
+  TO_DOI
+  DANG_CHUYEN
+}
+
+enum ToolMovementKind {
+  NHAP_DAU_KY
+  NHAP_TU_KHO
+  NHAP_KHAC
+  CAP_PHAT
+  THU_HOI
+  DIEU_CHUYEN_DI
+  DIEU_CHUYEN_DEN
+  BAO_HONG
+  SUA_XONG
+  BAO_MAT
+  TIM_THAY
+  THANH_LY
+  KIEM_KE_DIEU_CHINH
+}
+
+enum ToolIssueSlipKind {
+  CAP_PHAT
+  THU_HOI
+}
+
+enum ToolIssueSlipStatus {
+  NHAP
+  CHO_KY_NHAN
+  HOAN_TAT
+  HUY
+}
+
+enum ToolReceiptSignMethod {
+  XAC_NHAN_TREN_UNG_DUNG
+  ANH_CHU_KY
+  DOI_TRUONG_XAC_NHAN_HO
+}
+
+enum ToolTransferStatus {
+  NHAP
+  DANG_CHUYEN
+  DA_NHAN
+  NHAN_THIEU
+  HUY
+}
+
+enum ToolTransferShortageAction {
+  BIEN_BAN_MAT
+  TRA_VE_NOI_GUI
+}
+
+enum ToolIncidentKind {
+  HONG
+  MAT
+}
+
+enum ToolIncidentStatus {
+  NHAP
+  DA_XAC_NHAN
+  HUY
+}
+
+enum ToolIncidentDisposition {
+  SUA
+  THANH_LY
+  DE_NGHI_BOI_THUONG
+  KHONG_XU_LY
+}
+
+/// M31-10 (docs/64 mục 3.7): loại công cụ dụng cụ — danh mục toàn công ty.
+model ToolType {
+  id                     String           @id @default(uuid()) @db.Uuid
+  code                   String           @unique
+  name                   String
+  /// Nhóm theo cấu hình AppSetting `congCu.nhom`.
+  group                  String
+  unit                   String
+  trackingMode           ToolTrackingMode
+  requiresCalibration    Boolean          @default(false)
+  calibrationCycleMonths Int?
+  /// Vật tư M9 tương ứng (tùy chọn — dùng ở M31-11 để sinh NHAP_TU_KHO).
+  materialId             String?          @db.Uuid
+  active                 Boolean          @default(true)
+  note                   String?
+  createdById            String?          @db.Uuid
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @default(now()) @updatedAt
+
+  @@index([group])
+  @@index([trackingMode])
+  @@index([materialId])
+}
+
+/// M31-10 (docs/64 mục 3.7): từng cái công cụ (với loại THEO_CAI).
+/// Cột vị trí hiện tại cập nhật trong cùng giao dịch với ToolMovement; cơ sở dữ liệu có ràng buộc CHECK
+/// bảo đảm mỗi cái luôn ở ĐÚNG MỘT vị trí (KHO / DU_AN / NGUOI_DUNG / CONG_NHAN / TO_DOI / DANG_CHUYEN).
+model ToolItem {
+  id                String           @id @default(uuid()) @db.Uuid
+  toolTypeId        String           @db.Uuid
+  code              String           @unique
+  /// Mã tem QR (= mã cái).
+  qrCode            String           @unique
+  serialNumber      String?
+  brand             String?
+  putInUseDate      DateTime?        @db.Date
+  condition         ToolCondition    @default(TOT)
+  locationKind      ToolLocationKind
+  warehouseId       String?          @db.Uuid
+  /// Khi ở dự án nhưng chưa giao cho ai (locationKind = DU_AN).
+  locationProjectId String?          @db.Uuid
+  holderUserId      String?          @db.Uuid
+  holderWorkerId    String?          @db.Uuid
+  holderCrewId      String?          @db.Uuid
+  /// Dự án hiện tại (suy ra, lưu đọc nhanh để lọc phạm vi; null với kho công ty / điều chuyển từ kho công ty).
+  projectId         String?          @db.Uuid
+  /// Phiếu điều chuyển đang giữ cái này khi locationKind = DANG_CHUYEN.
+  activeTransferId  String?          @db.Uuid
+  note              String?
+  createdById       String?          @db.Uuid
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @default(now()) @updatedAt
+
+  @@index([toolTypeId])
+  @@index([projectId])
+  @@index([warehouseId])
+  @@index([locationProjectId])
+  @@index([holderUserId])
+  @@index([holderWorkerId])
+  @@index([holderCrewId])
+  @@index([condition])
+  @@index([locationKind])
+  @@index([activeTransferId])
+}
+
+/// M31-10 (docs/64 mục 3.7): tồn công cụ theo lô (với loại THEO_LO).
+/// Cột đọc nhanh, cập nhật trong cùng giao dịch với ToolMovement và tính lại được từ ToolMovement.
+model ToolLotBalance {
+  id                String           @id @default(uuid()) @db.Uuid
+  toolTypeId        String           @db.Uuid
+  /// Khóa duy nhất theo vị trí (ví dụ KHO:<id>, DU_AN:<id>, NGUOI_DUNG:<id>:<projectId>, DANG_CHUYEN:<transferId>).
+  locationKey       String
+  locationKind      ToolLocationKind
+  warehouseId       String?          @db.Uuid
+  locationProjectId String?          @db.Uuid
+  holderUserId      String?          @db.Uuid
+  holderWorkerId    String?          @db.Uuid
+  holderCrewId      String?          @db.Uuid
+  transferId        String?          @db.Uuid
+  /// Dự án của vị trí để lọc phạm vi (null với kho công ty / điều chuyển từ kho công ty).
+  projectId         String?          @db.Uuid
+  quantity          Decimal          @default(0) @db.Decimal(20, 4)
+  damagedQuantity   Decimal          @default(0) @db.Decimal(20, 4)
+  updatedAt         DateTime         @default(now()) @updatedAt
+
+  @@unique([toolTypeId, locationKey])
+  @@index([projectId])
+  @@index([warehouseId])
+  @@index([holderUserId])
+  @@index([holderWorkerId])
+  @@index([holderCrewId])
+  @@index([transferId])
+}
+
+/// M31-10 (docs/64 mục 3.7, 4.7): sổ biến động công cụ dụng cụ — CHỈ THÊM, không sửa, không xóa.
+/// Cơ sở dữ liệu có trigger chặn UPDATE, DELETE và TRUNCATE.
+model ToolMovement {
+  id                 String            @id @default(uuid()) @db.Uuid
+  projectId          String?           @db.Uuid
+  kind               ToolMovementKind
+  toolTypeId         String            @db.Uuid
+  toolItemId         String?           @db.Uuid
+  quantity           Decimal           @db.Decimal(20, 4)
+  fromLocationKey    String?
+  fromLocationKind   ToolLocationKind?
+  fromWarehouseId    String?           @db.Uuid
+  fromProjectId      String?           @db.Uuid
+  fromHolderUserId   String?           @db.Uuid
+  fromHolderWorkerId String?           @db.Uuid
+  fromHolderCrewId   String?           @db.Uuid
+  fromScopeProjectId String?           @db.Uuid
+  toLocationKey      String?
+  toLocationKind     ToolLocationKind?
+  toWarehouseId      String?           @db.Uuid
+  toProjectId        String?           @db.Uuid
+  toHolderUserId     String?           @db.Uuid
+  toHolderWorkerId   String?           @db.Uuid
+  toHolderCrewId     String?           @db.Uuid
+  toScopeProjectId   String?           @db.Uuid
+  sourceType         String?
+  sourceId           String?           @db.Uuid
+  conditionAfter     ToolCondition?
+  performedById      String?           @db.Uuid
+  occurredAt         DateTime          @default(now())
+  note               String?
+
+  @@index([toolTypeId, occurredAt])
+  @@index([toolItemId, occurredAt])
+  @@index([projectId, occurredAt])
+  @@index([sourceType, sourceId])
+}
+
+/// M31-10 (docs/64 mục 3.7, 4.7): phiếu cấp phát / thu hồi công cụ (CP-0001 / TH-0001).
+/// Biến động chỉ sinh khi phiếu chuyển sang HOAN_TAT.
+model ToolIssueSlip {
+  id                       String                 @id @default(uuid()) @db.Uuid
+  kind                     ToolIssueSlipKind
+  /// Phạm vi đánh số theo dự án (`PRJ:<projectId>`) hoặc kho công ty (`KHO:<warehouseId>`).
+  scopeKey                 String
+  seq                      Int
+  number                   String
+  projectId                String?                @db.Uuid
+  /// Kho cấp phát / thu hồi về; null nếu cấp từ hoặc thu hồi về thẳng dự án (locationKind = DU_AN).
+  warehouseId              String?                @db.Uuid
+  issuerUserId             String                 @db.Uuid
+  recipientKind            ToolLocationKind
+  recipientUserId          String?                @db.Uuid
+  recipientWorkerId        String?                @db.Uuid
+  recipientCrewId          String?                @db.Uuid
+  /// Tổ trưởng đại diện (tổ đội) hoặc đội trưởng xác nhận hộ.
+  crewRepresentativeUserId String?                @db.Uuid
+  date                     DateTime               @db.Date
+  status                   ToolIssueSlipStatus    @default(NHAP)
+  signMethod               ToolReceiptSignMethod?
+  signedById               String?                @db.Uuid
+  signedAt                 DateTime?
+  /// Ảnh phiếu giấy có chữ ký hoặc ảnh chữ ký vẽ lưu thành Attachment (với phiếu thuộc dự án).
+  signatureAttachmentId    String?                @db.Uuid
+  /// Ảnh chữ ký lưu trực tiếp (hỗ trợ cả kho công ty không có projectId của Attachment).
+  signatureFileName        String?
+  signatureMimeType        String?
+  signatureStorageKey      String?
+  signatureSha256          String?
+  submittedAt              DateTime?
+  cancelReason             String?
+  note                     String?
+  createdById              String?                @db.Uuid
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @default(now()) @updatedAt
+
+  lines ToolIssueSlipLine[]
+
+  @@unique([scopeKey, kind, seq])
+  @@index([projectId, date])
+  @@index([warehouseId, date])
+  @@index([recipientUserId, status])
+  @@index([recipientWorkerId, status])
+  @@index([recipientCrewId, status])
+  @@index([status, submittedAt])
+}
+
+model ToolIssueSlipLine {
+  id              String        @id @default(uuid()) @db.Uuid
+  projectId       String?       @db.Uuid
+  slipId          String        @db.Uuid
+  toolTypeId      String        @db.Uuid
+  toolItemId      String?       @db.Uuid
+  quantity        Decimal       @db.Decimal(20, 4)
+  condition       ToolCondition @default(TOT)
+  /// Xác nhận "vẫn dùng được" khi cấp phát công cụ tình trạng CAN_SUA.
+  canSuaConfirmed Boolean       @default(false)
+  note            String?
+  sortOrder       Int           @default(0)
+
+  slip ToolIssueSlip @relation(fields: [slipId], references: [id], onDelete: Cascade)
+
+  @@index([slipId])
+  @@index([toolItemId])
+  @@index([toolTypeId])
+}
+
+/// M31-10 (docs/64 mục 3.7, 4.7): phiếu điều chuyển công cụ hai bước (gửi → nhận), số DC-0001.
+/// Kết nối hai địa điểm (kho hoặc dự án), lọc phạm vi theo fromProjectId và toProjectId ở bộ điều khiển.
+model ToolTransfer {
+  id               String                      @id @default(uuid()) @db.Uuid
+  seq              Int                         @unique
+  number           String                      @unique
+  fromLocationKind ToolLocationKind
+  fromWarehouseId  String?                     @db.Uuid
+  /// Dự án nơi gửi (kho công trình: projectId của kho; dự án: id dự án; kho công ty: null).
+  fromProjectId    String?                     @db.Uuid
+  toLocationKind   ToolLocationKind
+  toWarehouseId    String?                     @db.Uuid
+  /// Dự án nơi nhận (kho công trình: projectId của kho; dự án: id dự án; kho công ty: null).
+  toProjectId      String?                     @db.Uuid
+  date             DateTime                    @db.Date
+  status           ToolTransferStatus          @default(NHAP)
+  senderUserId     String?                     @db.Uuid
+  sentAt           DateTime?
+  receiverUserId   String?                     @db.Uuid
+  receivedAt       DateTime?
+  shortageAction   ToolTransferShortageAction?
+  cancelReason     String?
+  note             String?
+  createdById      String?                     @db.Uuid
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @default(now()) @updatedAt
+
+  lines ToolTransferLine[]
+
+  @@index([fromProjectId, status])
+  @@index([toProjectId, status])
+  @@index([fromWarehouseId])
+  @@index([toWarehouseId])
+}
+
+model ToolTransferLine {
+  id               String   @id @default(uuid()) @db.Uuid
+  transferId       String   @db.Uuid
+  toolTypeId       String   @db.Uuid
+  toolItemId       String?  @db.Uuid
+  sentQuantity     Decimal  @db.Decimal(20, 4)
+  receivedQuantity Decimal? @db.Decimal(20, 4)
+  missingQuantity  Decimal? @db.Decimal(20, 4)
+  note             String?
+  sortOrder        Int      @default(0)
+
+  transfer ToolTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  @@index([transferId])
+  @@index([toolItemId])
+  @@index([toolTypeId])
+}
+
+/// M31-10 (sinh bản nháp từ điều chuyển nhận thiếu và thu hồi báo hỏng) & M31-11 (xác nhận, thanh lý, PL-79):
+/// Biên bản hỏng – mất công cụ dụng cụ (số BB-0001).
+model ToolIncidentReport {
+  id             String                   @id @default(uuid()) @db.Uuid
+  projectId      String?                  @db.Uuid
+  scopeKey       String
+  seq            Int
+  number         String
+  kind           ToolIncidentKind
+  status         ToolIncidentStatus       @default(NHAP)
+  toolTypeId     String                   @db.Uuid
+  toolItemId     String?                  @db.Uuid
+  quantity       Decimal                  @db.Decimal(20, 4)
+  warehouseId    String?                  @db.Uuid
+  holderUserId   String?                  @db.Uuid
+  holderWorkerId String?                  @db.Uuid
+  holderCrewId   String?                  @db.Uuid
+  discoveredDate DateTime                 @db.Date
+  description    String
+  cause          String?
+  disposition    ToolIncidentDisposition?
+  sourceType     String?
+  sourceId       String?                  @db.Uuid
+  createdById    String?                  @db.Uuid
+  confirmedById  String?                  @db.Uuid
+  confirmedAt    DateTime?
+  note           String?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @default(now()) @updatedAt
+
+  @@unique([scopeKey, seq])
+  @@index([projectId, status])
+  @@index([sourceType, sourceId])
+  @@index([toolItemId])
+}

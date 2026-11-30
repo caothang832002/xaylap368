@@ -158,7 +158,7 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
 
 export function registerAttachable(
   entityType: string,
-  permission: Permission,
+  permission: Permission | readonly Permission[],
   projectOf: (scoped: ScopedPrisma, id: string) => Promise<string | null>,
 ): void {
   ATTACHABLE[entityType] = { permission, projectOf };

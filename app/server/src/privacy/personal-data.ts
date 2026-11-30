@@ -358,6 +358,23 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M27-3: người cập nhật trạng thái theo bên và người sửa cấu hình bên được theo dõi — vết hồ sơ, giữ.
   'PartyStatus.updatedById',
   'ProjectPartySetting.updatedById',
+  // M31-10 (docs/64 mục 3.7, 4.8; PL-17): người lập danh mục, người giữ công cụ, người giao/nhận/ký nhận phiếu cấp phát – thu hồi,
+  // người gửi/nhận điều chuyển, người thực hiện biến động và biên bản hỏng – mất — chứng từ bàn giao tài sản, giữ.
+  'ToolType.createdById',
+  'ToolItem.createdById',
+  'ToolItem.holderUserId',
+  'ToolMovement.performedById',
+  'ToolIssueSlip.createdById',
+  'ToolIssueSlip.issuerUserId',
+  'ToolIssueSlip.recipientUserId',
+  'ToolIssueSlip.crewRepresentativeUserId',
+  'ToolIssueSlip.signedById',
+  'ToolTransfer.createdById',
+  'ToolTransfer.senderUserId',
+  'ToolTransfer.receiverUserId',
+  'ToolIncidentReport.createdById',
+  'ToolIncidentReport.confirmedById',
+  'ToolIncidentReport.holderUserId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
