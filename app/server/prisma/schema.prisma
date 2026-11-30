@@ -170,6 +170,7 @@ model OrgUnit {
   children     OrgUnit[]  @relation("OrgUnitTree")
   headEmployee Employee?  @relation("OrgUnitHead", fields: [headEmployeeId], references: [id])
   employees    Employee[]
+  kpiScorecards KpiScorecard[]
 }
 
 enum PartnerRole {
@@ -265,6 +266,7 @@ model Project {
   productivityNorms ProductivityNorm[]
 
   @@index([phaseCode])
+  kpiScorecards KpiScorecard[]
 }
 
 /// Gói thầu. Các mốc dùng cho xác định quy định áp dụng (mục 4.1, PL-13).
@@ -5771,3 +5773,110 @@ model ProductivityNormMachine {
 }
 
 
+
+// ---------------------------------------------------------------------------
+// M18-1 (docs/51 mục M18.3–M18.5): bộ chỉ tiêu KPI dự án và đơn vị. Chỉ tiêu tự động khai trong mã (src/kpi/kpi-library.ts);
+// bảng KpiDefinition chỉ giữ chỉ tiêu nhập tay. Giá trị chỉ tiêu là số nguyên (phần vạn, đồng, số lượng, ngày) nên lưu BigInt;
+// điểm lưu Decimal. Không có bảng bậc mặc định của phần mềm: người lập nhập.
+// ---------------------------------------------------------------------------
+
+enum KpiObjectKind {
+  DU_AN
+  DON_VI
+}
+
+enum KpiPeriodKind {
+  THANG
+  QUY
+  NAM
+}
+
+enum KpiScorecardStatus {
+  NHAP
+  DANG_THEO_DOI
+  CHO_DUYET
+  DA_DUYET
+}
+
+/// Chỉ tiêu nhập tay (nguồn NHAP_TAY). Mã không trùng mã chỉ tiêu tự động.
+model KpiDefinition {
+  id          String          @id @default(uuid()) @db.Uuid
+  code        String          @unique
+  name        String
+  unit        String
+  direction   String
+  appliesTo   KpiObjectKind[]
+  description String?
+  active      Boolean         @default(true)
+  createdById String?         @db.Uuid
+  createdAt   DateTime        @default(now())
+}
+
+/// Mẫu bộ chỉ tiêu: danh sách dòng (mã chỉ tiêu, mục tiêu, trọng số phần vạn, bảng bậc) để tạo nhanh mỗi kỳ.
+model KpiTemplate {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String
+  objectKind  KpiObjectKind
+  lines       Json
+  active      Boolean       @default(true)
+  createdById String?       @db.Uuid
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @default(now()) @updatedAt
+}
+
+/// Bộ chỉ tiêu của một dự án hoặc một đơn vị trong một kỳ. projectId tùy chọn (bộ đơn vị) — miễn lớp lọc, bộ điều khiển tự lọc.
+model KpiScorecard {
+  id            String             @id @default(uuid()) @db.Uuid
+  objectKind    KpiObjectKind
+  projectId     String?            @db.Uuid
+  orgUnitId     String?            @db.Uuid
+  periodKind    KpiPeriodKind
+  fromDate      DateTime           @db.Date
+  toDate        DateTime           @db.Date
+  status        KpiScorecardStatus @default(NHAP)
+  templateId    String?            @db.Uuid
+  note          String?
+  createdById   String?            @db.Uuid
+  createdAt     DateTime           @default(now())
+  closedById    String?            @db.Uuid
+  closedAt      DateTime?
+  approvedById  String?            @db.Uuid
+  approvedAt    DateTime?
+  returnReason  String?
+  totalScore    Decimal?           @db.Decimal(12, 4)
+
+  project Project?          @relation(fields: [projectId], references: [id])
+  orgUnit OrgUnit?          @relation(fields: [orgUnitId], references: [id])
+  lines   KpiScorecardLine[]
+
+  @@index([projectId, fromDate])
+  @@index([orgUnitId, fromDate])
+}
+
+/// Dòng bộ chỉ tiêu. Giá trị tính được chụp khi chốt kỳ (computedValue, computedDetail); điều chỉnh giữ nguyên số máy tính bên cạnh.
+model KpiScorecardLine {
+  id                String    @id @default(uuid()) @db.Uuid
+  scorecardId       String    @db.Uuid
+  sortOrder         Int       @default(0)
+  kpiCode           String
+  target            BigInt?
+  weightBp          Int
+  bands             Json
+  computedValue     BigInt?
+  computedDetail    Json?
+  computedAt        DateTime?
+  manualValue       BigInt?
+  evidenceNote      String?
+  evidenceAttachmentId String? @db.Uuid
+  manualEnteredById String?   @db.Uuid
+  manualEnteredAt   DateTime?
+  adjustedValue     BigInt?
+  adjustReason      String?
+  adjustedById      String?   @db.Uuid
+  adjustedAt        DateTime?
+  score             Decimal?  @db.Decimal(12, 4)
+
+  scorecard KpiScorecard @relation(fields: [scorecardId], references: [id], onDelete: Cascade)
+
+  @@index([scorecardId])
+}

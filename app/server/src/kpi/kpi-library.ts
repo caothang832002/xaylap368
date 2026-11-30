@@ -1,0 +1,235 @@
+// M18-1 (docs/51 mục M18.3): thư viện chỉ tiêu tự động — mỗi chỉ tiêu một hàm, chỉ đọc số của phân hệ gốc, không công thức mới ngoài
+// phép đếm, cộng, chia ghi trong mô tả. Mỗi hàm trả giá trị và danh sách bản ghi gốc (bấm số ra danh sách).
+// - Đọc qua client đã lọc phạm vi của người xem (`scoped`). Chỉ tiêu tiền che theo quyền xem tiền của phân hệ gốc: không có quyền thì
+//   giá trị và số tiền từng bản ghi là null (bộ chỉ tiêu vẫn hiện điểm đã chấm lúc chốt).
+// - Số của 368 chỉ tính phần việc của 368 trong liên danh (CON-02), cùng hàm chia phần với tổng quan lãnh đạo (ownShare).
+// - Chỉ tiêu tự động áp cho đối tượng DU_AN. Bộ của đơn vị dùng chỉ tiêu nhập tay (bản này chưa gom số liệu theo đơn vị).
+// - Chưa làm ở việc này (việc M18-1b): GIA_TRI_THANH_TOAN_CHOT_KY (M4), VUOT_DINH_MUC (M9-2) — khai trong thư viện với `coHam = false`,
+//   không chọn được vào bộ chỉ tiêu.
+import { can, type UserContext } from '../access/user-context.js';
+import { ownShare } from '../cashflow/debt-calc.js';
+import { cashflowConfig, contractDebt, jvMembersOf } from '../cashflow/debt-queries.js';
+import { loadCostReport } from '../cost/cost-report-queries.js';
+import { activeScheduleProgress } from '../cost/progress-cost.js';
+import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
+import { diaryConfirmDays } from '../reminders/reminder-center.service.js';
+import { linkPath } from '../work/work-links.js';
+import { ratioBp, type KpiDirection, type KpiUnit } from './kpi-calc.js';
+
+export interface KpiRecord {
+  loai: string;
+  id: string;
+  nhan: string;
+  ngay: string | null;
+  /** Số tiền / giá trị của bản ghi (chuỗi số nguyên); null khi bị che hoặc không có. */
+  giaTri: string | null;
+  /** Bản ghi này có được tính là "đạt" (với chỉ tiêu tỷ lệ) không. */
+  dat?: boolean;
+  duongDan: string | null;
+}
+
+export interface KpiResult {
+  value: bigint | null;
+  records: KpiRecord[];
+  /** Giá trị bị che vì người xem không có quyền xem tiền của phân hệ gốc. */
+  masked: boolean;
+  note?: string;
+}
+
+export interface KpiContext {
+  prisma: PrismaService;
+  scoped: ScopedPrisma;
+  me: UserContext;
+  projectId: string;
+  /** Ngày đầu, ngày cuối kỳ (UTC 00:00, kiểu @db.Date). */
+  from: Date;
+  to: Date;
+}
+
+export interface AutoKpi {
+  code: string;
+  name: string;
+  unit: KpiUnit;
+  direction: KpiDirection;
+  appliesTo: readonly ('DU_AN' | 'DON_VI')[];
+  description: string;
+  /** Quyền xem tiền của phân hệ gốc (chỉ tiêu tiền). */
+  moneyPermission: 'DONG_TIEN_XEM' | 'CHI_PHI_XEM' | null;
+  coHam: boolean;
+  compute?: (ctx: KpiContext) => Promise<KpiResult>;
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const DAY_MS = 86_400_000;
+const endOfDay = (d: Date) => new Date(d.getTime() + DAY_MS - 1);
+
+/** Ngày lịch Việt Nam (UTC+7) của một thời điểm, dạng YYYY-MM-DD — để so với hạn kiểu @db.Date. */
+const vnDay = (instant: Date) => new Date(instant.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+
+async function mainContracts(ctx: KpiContext) {
+  const contracts = await ctx.scoped.contract.findMany({ where: { projectId: ctx.projectId, direction: 'NHAN_THAU' }, orderBy: { signedDate: 'asc' } });
+  const out = [];
+  for (const c of contracts) {
+    const members = await jvMembersOf(ctx.scoped, c.id);
+    const partyB = await ctx.prisma.partner.findUnique({ where: { id: c.partyBId }, select: { isInternal: true } });
+    const share = { direction: 'NHAN_THAU' as const, partyBIsInternal: partyB?.isInternal ?? false, members };
+    out.push({ contract: c, own: (amount: bigint) => ownShare(amount, share, null) });
+  }
+  return out;
+}
+
+const hidden = (records: KpiRecord[]): KpiResult => ({ value: null, records: records.map((r) => ({ ...r, giaTri: null })), masked: true });
+
+/** THU_TIEN_KY: tổng tiền thực thu (bút toán thu M5 không hủy, ngày trong kỳ) của hợp đồng nhận thầu, phần 368. */
+async function thuTienKy(ctx: KpiContext): Promise<KpiResult> {
+  const records: KpiRecord[] = [];
+  let total = 0n;
+  for (const { contract, own } of await mainContracts(ctx)) {
+    const entries = await ctx.scoped.cashEntry.findMany({ where: { contractId: contract.id, direction: 'THU', cancelledAt: null, date: { gte: ctx.from, lte: ctx.to } }, orderBy: { date: 'asc' } });
+    for (const e of entries) {
+      const part = own(e.amount);
+      total += part;
+      records.push({ loai: 'BUT_TOAN_THU', id: e.id, nhan: `Thu ${e.documentRef} — hợp đồng ${contract.number}`, ngay: iso(e.date), giaTri: part.toString(), duongDan: linkPath('HOP_DONG', { id: contract.id }) });
+    }
+  }
+  if (!can(ctx.me, 'DONG_TIEN_XEM', ctx.projectId)) return hidden(records);
+  return { value: total, records, masked: false };
+}
+
+/** GIA_TRI_NGHIEM_THU_KY: giá trị biên bản nghiệm thu đạt đã ký có ngày nghiệm thu trong kỳ (sự kiện nghiệm thu M3 còn hiệu lực), phần 368. */
+async function giaTriNghiemThuKy(ctx: KpiContext): Promise<KpiResult> {
+  const records: KpiRecord[] = [];
+  let total = 0n;
+  for (const { contract, own } of await mainContracts(ctx)) {
+    const events = await ctx.scoped.acceptanceEvent.findMany({ where: { contractId: contract.id, supersededAt: null, acceptedDate: { gte: ctx.from, lte: ctx.to } }, orderBy: { acceptedDate: 'asc' } });
+    const numbers = new Map((await ctx.scoped.acceptanceRecord.findMany({ where: { id: { in: events.map((e) => e.recordId) } }, select: { id: true, number: true } })).map((r) => [r.id, r.number]));
+    for (const e of events) {
+      const part = own(e.amount);
+      total += part;
+      records.push({ loai: 'BIEN_BAN_NGHIEM_THU', id: e.recordId, nhan: `Biên bản ${numbers.get(e.recordId) ?? ''} — hợp đồng ${contract.number}`.trim(), ngay: iso(e.acceptedDate), giaTri: part.toString(), duongDan: linkPath('BIEN_BAN_NGHIEM_THU', { id: e.recordId }) });
+    }
+  }
+  if (!can(ctx.me, 'DONG_TIEN_XEM', ctx.projectId)) return hidden(records);
+  return { value: total, records, masked: false };
+}
+
+/** NO_QUA_HAN: công nợ phải thu quá hạn tại ngày cuối kỳ (báo cáo công nợ M5-2), phần 368. */
+async function noQuaHan(ctx: KpiContext): Promise<KpiResult> {
+  const config = await cashflowConfig(ctx.prisma);
+  const records: KpiRecord[] = [];
+  let total = 0n;
+  for (const { contract } of await mainContracts(ctx)) {
+    const debt = await contractDebt(ctx.scoped, ctx.prisma, contract, config, ctx.to);
+    if (debt.phan368.quaHan <= 0n) continue;
+    total += debt.phan368.quaHan;
+    records.push({ loai: 'HOP_DONG', id: contract.id, nhan: `Hợp đồng ${contract.number} — quá hạn tại ${iso(ctx.to)}`, ngay: iso(ctx.to), giaTri: debt.phan368.quaHan.toString(), duongDan: linkPath('HOP_DONG', { id: contract.id }) });
+  }
+  if (!can(ctx.me, 'DONG_TIEN_XEM', ctx.projectId)) return hidden(records);
+  return { value: total, records, masked: false };
+}
+
+/** TIEN_DO_CHENH: chênh lệch % thực tế − % kế hoạch (phần vạn) của bản tiến độ đang dùng tại ngày cuối kỳ (M12-3). */
+async function tienDoChenh(ctx: KpiContext): Promise<KpiResult> {
+  const progress = await activeScheduleProgress(ctx.prisma, ctx.scoped, ctx.projectId, ctx.to);
+  if (!progress) return { value: null, records: [], masked: false, note: 'Dự án chưa có bản tiến độ đang dùng.' };
+  const v = progress.tongHop.chenhLechPhanVan;
+  return {
+    value: BigInt(v),
+    records: [{ loai: 'TIEN_DO', id: ctx.projectId, nhan: `Tiến độ đang dùng tại ${iso(ctx.to)}: thực tế ${progress.tongHop.tyLeThucTePhanVan ?? '—'}, kế hoạch ${progress.tongHop.tyLeKeHoachPhanVan ?? '—'} (phần vạn)`, ngay: iso(ctx.to), giaTri: String(v), duongDan: `du-an/${ctx.projectId}/tien-do` }],
+    masked: false,
+  };
+}
+
+/** CHI_PHI_THUC_HIEN: % thực hiện chi phí so dự toán (phần vạn) tại ngày cuối kỳ (báo cáo chi phí M12-6). */
+async function chiPhiThucHien(ctx: KpiContext): Promise<KpiResult> {
+  if (!can(ctx.me, 'CHI_PHI_XEM', ctx.projectId)) return { value: null, records: [], masked: true };
+  const { budget, report } = await loadCostReport(ctx.prisma, ctx.scoped, ctx.projectId, ctx.to, can(ctx.me, 'XEM_DON_GIA_GIAO_THAU', ctx.projectId));
+  if (!budget) return { value: null, records: [], masked: false, note: 'Dự án chưa có dự toán nội bộ đã duyệt.' };
+  const v = report.tongHop.tyLeThucHienPhanVan;
+  return { value: v === null ? null : BigInt(v), records: [{ loai: 'BAO_CAO_CHI_PHI', id: ctx.projectId, nhan: `Báo cáo chi phí tại ${iso(ctx.to)}`, ngay: iso(ctx.to), giaTri: v === null ? null : String(v), duongDan: `du-an/${ctx.projectId}/chi-phi` }], masked: false };
+}
+
+/**
+ * NHAT_KY_DUNG_HAN: trong các nhật ký có ngày trong kỳ đã gửi xác nhận (không tính nháp), tỷ lệ phần vạn được xác nhận trong số ngày
+ * quy định (ngưỡng nhắc của M2) tính từ ngày gửi.
+ */
+async function nhatKyDungHan(ctx: KpiContext): Promise<KpiResult> {
+  const days = await diaryConfirmDays(ctx.prisma);
+  const diaries = await ctx.scoped.siteDiary.findMany({ where: { projectId: ctx.projectId, date: { gte: ctx.from, lte: ctx.to }, submittedAt: { not: null }, status: { not: 'NHAP' } }, orderBy: { date: 'asc' } });
+  let hit = 0;
+  const records = diaries.map((d) => {
+    const submittedDay = Date.UTC(d.submittedAt!.getUTCFullYear(), d.submittedAt!.getUTCMonth(), d.submittedAt!.getUTCDate());
+    const due = new Date(submittedDay + days * DAY_MS);
+    const ok = d.status === 'DA_XAC_NHAN' && d.confirmedAt !== null && d.confirmedAt.getTime() <= endOfDay(due).getTime();
+    if (ok) hit += 1;
+    return { loai: 'NHAT_KY', id: d.id, nhan: `Nhật ký ngày ${iso(d.date)} (${d.shift})`, ngay: iso(d.date), giaTri: null, dat: ok, duongDan: linkPath('NHAT_KY', { id: d.id }) };
+  });
+  return { value: ratioBp(hit, diaries.length), records, masked: false, note: `Đúng hạn: xác nhận trong ${days} ngày kể từ ngày gửi.` };
+}
+
+/** TON_TAI_DONG_DUNG_HAN: trong các tồn tại hiện trường có hạn trong kỳ (không tính đã hủy), tỷ lệ phần vạn được đóng đến hết ngày hạn. */
+async function tonTaiDongDungHan(ctx: KpiContext): Promise<KpiResult> {
+  const issues = await ctx.scoped.siteIssue.findMany({ where: { projectId: ctx.projectId, dueDate: { gte: ctx.from, lte: ctx.to }, status: { not: 'HUY' } }, orderBy: { dueDate: 'asc' } });
+  let hit = 0;
+  const records = issues.map((i) => {
+    const ok = i.status === 'DONG' && i.closedAt !== null && vnDay(i.closedAt) <= iso(i.dueDate);
+    if (ok) hit += 1;
+    return { loai: 'TON_TAI', id: i.id, nhan: `Tồn tại ${i.number} — ${i.title}`, ngay: iso(i.dueDate), giaTri: null, dat: ok, duongDan: linkPath('TON_TAI', { id: i.id, projectId: i.projectId }) };
+  });
+  return { value: ratioBp(hit, issues.length), records, masked: false };
+}
+
+/**
+ * DE_TRINH_DUNG_HAN: các lượt trình đề trình và phiếu hỏi đáp có hạn trả lời trong kỳ (không tính đã hủy); tỷ lệ phần vạn được trả lời
+ * đến hết ngày hạn (đề trình: lượt có kết quả; hỏi đáp: lượt trả lời đầu tiên).
+ */
+async function deTrinhDungHan(ctx: KpiContext): Promise<KpiResult> {
+  const rounds = await ctx.scoped.submittalRound.findMany({ where: { projectId: ctx.projectId, dueDate: { gte: ctx.from, lte: ctx.to }, submittal: { status: { not: 'HUY' } } }, include: { submittal: { select: { number: true, title: true } } }, orderBy: { dueDate: 'asc' } });
+  const rfis = await ctx.scoped.rfi.findMany({ where: { projectId: ctx.projectId, dueDate: { gte: ctx.from, lte: ctx.to }, status: { not: 'HUY' } }, include: { entries: { where: { kind: 'TRA_LOI' }, orderBy: { createdAt: 'asc' }, take: 1 } }, orderBy: { dueDate: 'asc' } });
+  let hit = 0;
+  const records: KpiRecord[] = [];
+  for (const r of rounds) {
+    const ok = r.result !== null && r.respondedAt !== null && vnDay(r.respondedAt) <= iso(r.dueDate);
+    if (ok) hit += 1;
+    records.push({ loai: 'DE_TRINH', id: r.submittalId, nhan: `Đề trình ${r.submittal.number} lượt ${r.round} — ${r.submittal.title}`, ngay: iso(r.dueDate), giaTri: null, dat: ok, duongDan: linkPath('DE_TRINH', { id: r.submittalId, projectId: r.projectId }) });
+  }
+  for (const q of rfis) {
+    const answer = q.entries[0];
+    const ok = answer !== undefined && vnDay(answer.createdAt) <= iso(q.dueDate);
+    if (ok) hit += 1;
+    records.push({ loai: 'HOI_DAP', id: q.id, nhan: `Hỏi đáp ${q.number} — ${q.subject}`, ngay: iso(q.dueDate), giaTri: null, dat: ok, duongDan: linkPath('HOI_DAP', { id: q.id, projectId: q.projectId }) });
+  }
+  return { value: ratioBp(hit, records.length), records, masked: false };
+}
+
+/** SU_CO_AN_TOAN: số sự việc loại an toàn ghi trong nhật ký có ngày trong kỳ (không tính nhật ký nháp), kèm mức. */
+async function suCoAnToan(ctx: KpiContext): Promise<KpiResult> {
+  const incidents = await ctx.scoped.siteDiaryIncident.findMany({
+    where: { projectId: ctx.projectId, type: 'AN_TOAN', diary: { date: { gte: ctx.from, lte: ctx.to }, status: { not: 'NHAP' } } },
+    include: { diary: { select: { id: true, date: true } } },
+    orderBy: { sortOrder: 'asc' },
+  });
+  const bySeverity = { NHE: 0, TRUNG_BINH: 0, NANG: 0 } as Record<string, number>;
+  const records = incidents.map((i) => {
+    bySeverity[i.severity] = (bySeverity[i.severity] ?? 0) + 1;
+    return { loai: 'NHAT_KY', id: i.diary.id, nhan: `Sự việc an toàn mức ${i.severity}: ${i.description.slice(0, 120)}`, ngay: iso(i.diary.date), giaTri: null, duongDan: linkPath('NHAT_KY', { id: i.diary.id }) };
+  });
+  records.sort((a, b) => (a.ngay ?? '').localeCompare(b.ngay ?? ''));
+  return { value: BigInt(incidents.length), records, masked: false, note: `Theo mức: nhẹ ${bySeverity.NHE}, trung bình ${bySeverity.TRUNG_BINH}, nặng ${bySeverity.NANG}.` };
+}
+
+export const AUTO_KPIS: readonly AutoKpi[] = [
+  { code: 'THU_TIEN_KY', name: 'Tiền thực thu trong kỳ', unit: 'DONG', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'DONG_TIEN_XEM', coHam: true, compute: thuTienKy, description: 'Cộng các bút toán thu (không hủy) có ngày trong kỳ của hợp đồng nhận thầu, chỉ phần việc của 368 trong liên danh. Không lấy số đề nghị thanh toán.' },
+  { code: 'GIA_TRI_NGHIEM_THU_KY', name: 'Giá trị nghiệm thu trong kỳ', unit: 'DONG', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'DONG_TIEN_XEM', coHam: true, compute: giaTriNghiemThuKy, description: 'Cộng giá trị các biên bản nghiệm thu đạt đã ký có ngày nghiệm thu trong kỳ (theo đơn giá hợp đồng hiệu lực như bảng lũy kế nghiệm thu), phần 368.' },
+  { code: 'GIA_TRI_THANH_TOAN_CHOT_KY', name: 'Giá trị thanh toán chốt trong kỳ', unit: 'DONG', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'DONG_TIEN_XEM', coHam: false, description: 'Giá trị các kỳ thanh toán nhận thầu được chốt trong kỳ. Chưa có hàm tính (việc M18-1b).' },
+  { code: 'TIEN_DO_CHENH', name: 'Chênh lệch tiến độ', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: tienDoChenh, description: 'Phần trăm thực tế trừ phần trăm kế hoạch của bản tiến độ đang dùng tại ngày cuối kỳ (âm là chậm).' },
+  { code: 'CHI_PHI_THUC_HIEN', name: 'Thực hiện chi phí so dự toán', unit: 'PHAN_VAN', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: 'CHI_PHI_XEM', coHam: true, compute: chiPhiThucHien, description: 'Chi phí thực tế chia dự toán nội bộ đã duyệt tại ngày cuối kỳ, theo báo cáo chi phí.' },
+  { code: 'VUOT_DINH_MUC', name: 'Xuất vượt định mức mức 2', unit: 'SO_LUONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: false, description: 'Số phiếu xuất vượt định mức mức 2 trong kỳ và giá trị vượt. Chưa có hàm tính (việc M18-1b).' },
+  { code: 'NHAT_KY_DUNG_HAN', name: 'Nhật ký xác nhận đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: nhatKyDungHan, description: 'Số nhật ký (ngày trong kỳ, đã gửi) được xác nhận trong số ngày quy định kể từ ngày gửi, chia tổng số nhật ký đã gửi.' },
+  { code: 'TON_TAI_DONG_DUNG_HAN', name: 'Tồn tại đóng đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: tonTaiDongDungHan, description: 'Số tồn tại hiện trường có hạn trong kỳ được đóng đến hết ngày hạn, chia tổng số tồn tại có hạn trong kỳ (không tính đã hủy).' },
+  { code: 'DE_TRINH_DUNG_HAN', name: 'Đề trình, hỏi đáp trả lời đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: deTrinhDungHan, description: 'Số lượt đề trình và phiếu hỏi đáp có hạn trong kỳ được trả lời đến hết ngày hạn, chia tổng số (không tính đã hủy).' },
+  { code: 'SU_CO_AN_TOAN', name: 'Sự việc an toàn', unit: 'SO_LUONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: suCoAnToan, description: 'Đếm sự việc loại an toàn ghi trong nhật ký có ngày trong kỳ, kèm số theo mức.' },
+  { code: 'NO_QUA_HAN', name: 'Công nợ phải thu quá hạn', unit: 'DONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: 'DONG_TIEN_XEM', coHam: true, compute: noQuaHan, description: 'Công nợ phải thu quá hạn tại ngày cuối kỳ theo báo cáo công nợ, phần 368.' },
+];
+
+export const AUTO_KPI_BY_CODE = new Map(AUTO_KPIS.map((k) => [k.code, k]));

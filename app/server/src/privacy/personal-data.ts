@@ -303,6 +303,14 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ProductivityNorm.createdById',
   'ProductivityNorm.submittedById',
   'ProductivityNorm.approvedById',
+  // M18-1: người lập chỉ tiêu tay, mẫu, bộ chỉ tiêu; người chốt, duyệt, nhập giá trị tay, điều chỉnh — vết quản trị, giữ.
+  'KpiDefinition.createdById',
+  'KpiTemplate.createdById',
+  'KpiScorecard.createdById',
+  'KpiScorecard.closedById',
+  'KpiScorecard.approvedById',
+  'KpiScorecardLine.manualEnteredById',
+  'KpiScorecardLine.adjustedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
