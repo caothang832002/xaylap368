@@ -25,16 +25,84 @@ export function wholeMonthsBetween(from: Date, to: Date): number {
   return Math.max(0, months);
 }
 
+/** M19-3c: khoảng tạm nghỉ [fromDate, toDate) — toDate null = còn đang tạm nghỉ. */
+export interface PauseRange {
+  fromDate: Date;
+  toDate: Date | null;
+}
+
+/** M19-3c: một dòng lịch sử trạng thái (bảng EmployeeStatusHistory, chỉ thêm). */
+export interface StatusHistoryEntry {
+  status: string;
+  effectiveDate: Date;
+  createdAt?: Date;
+}
+
+/** Cách đọc lịch sử trạng thái kèm hồ sơ (Prisma include/select), đúng thứ tự để dựng khoảng tạm nghỉ. */
+export const STATUS_HISTORY_SELECT = {
+  select: { status: true, effectiveDate: true, createdAt: true },
+  orderBy: [{ effectiveDate: 'asc' as const }, { createdAt: 'asc' as const }],
+};
+
+/**
+ * M19-3c: khoảng TAM_NGHI dựng từ lịch sử trạng thái: mỗi dòng có hiệu lực từ ngày của nó đến ngày của dòng kế tiếp (không tính ngày đó).
+ * Cùng ngày có nhiều dòng thì dòng ghi sau cùng là trạng thái của ngày đó.
+ */
+export function pauseRangesFromHistory(rows: readonly StatusHistoryEntry[]): PauseRange[] {
+  const sorted = [...rows].sort((a, b) => a.effectiveDate.getTime() - b.effectiveDate.getTime() || (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
+  // Mỗi ngày một trạng thái: dòng ghi sau cùng của ngày đó.
+  const byDay = new Map<number, StatusHistoryEntry>();
+  for (const r of sorted) byDay.set(dayNo(r.effectiveDate), r);
+  const days = [...byDay.entries()].sort((x, y) => x[0] - y[0]);
+  const out: PauseRange[] = [];
+  days.forEach(([, r], i) => {
+    if (r.status !== 'TAM_NGHI') return;
+    const next = days[i + 1]?.[1].effectiveDate ?? null;
+    const last = out[out.length - 1];
+    // Hai dòng TAM_NGHI liền nhau (không có trạng thái khác xen giữa) gộp một khoảng.
+    if (last && last.toDate && dayNo(last.toDate) === dayNo(r.effectiveDate)) last.toDate = next;
+    else out.push({ fromDate: r.effectiveDate, toDate: next });
+  });
+  return out;
+}
+
+/** Số ngày tạm nghỉ nằm trong [from, to) (khoảng tạm nghỉ chồng nhau chỉ tính một lần). */
+export function pausedDaysWithin(pauses: readonly PauseRange[], from: Date, to: Date): number {
+  const start = dayNo(from);
+  const end = dayNo(to);
+  const days = new Set<number>();
+  for (const p of pauses) {
+    const a = Math.max(start, dayNo(p.fromDate));
+    const b = Math.min(end, p.toDate ? dayNo(p.toDate) : end);
+    for (let n = a; n < b; n += 1) days.add(n);
+  }
+  return days.size;
+}
+
 /**
  * Tổng kinh nghiệm (docs/52 mục 4.3) = số tháng trước khi vào 368 (nhập) + số tháng tròn từ ngày vào đến hôm nay (hoặc ngày nghỉ nếu đã
- * nghỉ). Đây là cách tính do phần mềm chọn, hiển thị rõ; không thay cách xét kinh nghiệm theo luật của PL-09.
- * Chưa trừ thời gian TAM_NGHI: hồ sơ chưa lưu lịch sử trạng thái (chỉ trạng thái hiện tại) — ghi ở hàng đợi việc.
+ * nghỉ) trừ thời gian TAM_NGHI. Đây là cách tính do phần mềm chọn, hiển thị rõ; không thay cách xét kinh nghiệm theo luật của PL-09.
+ * M19-3c — cách trừ (phiên tự động quyết): đếm số ngày tạm nghỉ trong khoảng ở 368 (lịch sử trạng thái), lùi ngày cuối đúng số ngày đó,
+ * rồi đếm tháng tròn từ ngày vào. Không có lịch sử (dữ liệu cũ) thì không trừ.
  */
-export function totalExperienceMonths(e: { priorExperienceMonths: number; joinDate: Date | null; leaveDate: Date | null }, at: Date): number {
+export function totalExperienceMonths(e: { priorExperienceMonths: number; joinDate: Date | null; leaveDate: Date | null; statusHistory?: readonly StatusHistoryEntry[] }, at: Date, pauses?: readonly PauseRange[]): number {
   const prior = Math.max(0, e.priorExperienceMonths);
   if (!e.joinDate) return prior;
   const end = e.leaveDate && e.leaveDate < at ? e.leaveDate : at;
-  return prior + wholeMonthsBetween(e.joinDate, end);
+  const ranges = pauses ?? pauseRangesFromHistory(e.statusHistory ?? []);
+  const paused = end > e.joinDate ? pausedDaysWithin(ranges, e.joinDate, end) : 0;
+  return prior + wholeMonthsBetween(e.joinDate, new Date(end.getTime() - paused * DAY_MS));
+}
+
+/** Câu giải thích cách tính tổng kinh nghiệm (hiện trên màn hình, API). */
+export const EXPERIENCE_RULE_TEXT =
+  'Số tháng trước khi vào 368 cộng số tháng tròn từ ngày vào đến hôm nay (hoặc ngày nghỉ), trừ thời gian tạm nghỉ theo lịch sử trạng thái (lùi ngày cuối đúng số ngày tạm nghỉ). Cách tính của phần mềm, không thay cách xét theo PL-09.';
+
+/** Ghi thêm một dòng lịch sử trạng thái (bảng chỉ thêm). */
+export async function appendStatusHistory(db: Db, input: { employeeId: string; status: string; effectiveDate: Date; userId: string | null; note?: string | null }): Promise<void> {
+  await (db as PrismaService).employeeStatusHistory.create({
+    data: { employeeId: input.employeeId, status: input.status as 'CHINH_THUC', effectiveDate: input.effectiveDate, createdById: input.userId, note: input.note ?? null },
+  });
 }
 
 export interface HistorySegment {
@@ -127,11 +195,12 @@ export function sameSegments(a: readonly { role: string | null; fromDate: Date; 
 export async function syncElapsedDispatchHistory(db: Db, at: Date): Promise<number> {
   const p = db as PrismaService;
   const due = await p.resourceAssignment.findMany({
-    where: { kind: 'NHAN_VIEN', employeeId: { not: null }, status: { in: [...HOLDING_STATUSES] }, toDate: { lt: at } },
+    // M19-3c: điều động về đơn vị (projectId trống) không sinh công trình đã làm.
+    where: { kind: 'NHAN_VIEN', employeeId: { not: null }, projectId: { not: null }, status: { in: [...HOLDING_STATUSES] }, toDate: { lt: at } },
     select: { employeeId: true, projectId: true },
   });
   const pairs = new Map<string, { employeeId: string; projectId: string }>();
-  for (const d of due) if (d.employeeId) pairs.set(`${d.employeeId}|${d.projectId}`, { employeeId: d.employeeId, projectId: d.projectId });
+  for (const d of due) if (d.employeeId && d.projectId) pairs.set(`${d.employeeId}|${d.projectId}`, { employeeId: d.employeeId, projectId: d.projectId });
   for (const pair of pairs.values()) await rebuildDispatchHistory(p, { ...pair, userId: null, at });
   return pairs.size;
 }
@@ -148,7 +217,7 @@ export async function pastProjectsOf(db: Db, employeeId: string): Promise<{ ten:
  */
 export async function keyPersonnelFacts<T extends { employeeId: string | null; personName: string; education: string | null; experienceMonths: number | null }>(db: Db, row: T, at: Date): Promise<T> {
   if (!row.employeeId) return row;
-  const e = await (db as PrismaService).employee.findUnique({ where: { id: row.employeeId }, select: { fullName: true, education: true, priorExperienceMonths: true, joinDate: true, leaveDate: true } });
+  const e = await (db as PrismaService).employee.findUnique({ where: { id: row.employeeId }, select: { fullName: true, education: true, priorExperienceMonths: true, joinDate: true, leaveDate: true, statusHistory: STATUS_HISTORY_SELECT } });
   if (!e) return row;
   return { ...row, personName: e.fullName, education: e.education ?? null, experienceMonths: totalExperienceMonths(e, at) } as T;
 }
@@ -160,7 +229,7 @@ export async function keyPersonnelFacts<T extends { employeeId: string | null; p
  */
 export async function syncKeyPersonnel(db: Db, input: { projectId: string; employeeId: string; keyRole: string; decisionNo: string | null; userId: string; at: Date }): Promise<string> {
   const p = db as PrismaService;
-  const e = await p.employee.findUniqueOrThrow({ where: { id: input.employeeId }, select: { fullName: true, education: true, major: true, priorExperienceMonths: true, joinDate: true, leaveDate: true } });
+  const e = await p.employee.findUniqueOrThrow({ where: { id: input.employeeId }, select: { fullName: true, education: true, major: true, priorExperienceMonths: true, joinDate: true, leaveDate: true, statusHistory: STATUS_HISTORY_SELECT } });
   const data = {
     personName: e.fullName,
     education: e.education ?? null,

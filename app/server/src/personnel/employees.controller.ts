@@ -22,7 +22,8 @@ import { today } from '../contracts/versioning.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { Education, EmployeeKind, EmployeeStatus, JobTitleGroup } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { totalExperienceMonths } from './employee-dispatch.js';
+import { appendStatusHistory, STATUS_HISTORY_SELECT, totalExperienceMonths } from './employee-dispatch.js';
+import { canSeeDecisionFiles } from './employee-files.js';
 import { NHAN_SU_SETTING_KEY, nhanSuConfig, nhanSuConfigFrom } from './hr-config.js';
 import { PRIVATE_FIELDS, privateAccess, privateView, type PrivateKey } from './hr-privacy.js';
 
@@ -55,6 +56,8 @@ const EmployeeInput = z.object({
   lyDoNghi: zText(40),
   trangThai: enumOf(EmployeeStatus).optional(),
   ghiChu: zText(2000),
+  // M19-3c: ngày trạng thái mới có hiệu lực (ghi vào lịch sử trạng thái). Mặc định: đã nghỉ — ngày nghỉ; lập mới — ngày vào; còn lại hôm nay.
+  ngayHieuLucTrangThai: zDate.optional(),
 });
 
 const PrivateInput = z.object({
@@ -111,6 +114,8 @@ const EMPLOYEE_INCLUDE = {
   manager: { select: { id: true, code: true, fullName: true } },
   user: { select: { id: true, username: true, active: true } },
   worker: { select: { id: true, code: true, fullName: true } },
+  // M19-3c: lịch sử trạng thái (chỉ thêm) — trừ thời gian TAM_NGHI khỏi tổng kinh nghiệm.
+  statusHistory: STATUS_HISTORY_SELECT,
 } satisfies Prisma.EmployeeInclude;
 
 type EmployeeRow = Prisma.EmployeeGetPayload<{ include: typeof EMPLOYEE_INCLUDE }>;
@@ -228,10 +233,15 @@ export class EmployeesController {
     if (await this.prisma.employee.findUnique({ where: { code: input.ma } })) throw new ConflictException(`Mã nhân viên ${input.ma} đã có.`);
     await this.checkRefs(input, null);
     const duplicates = await this.duplicatesOf(input.hoTen, input.ngaySinh ?? null, null);
+    const data = this.employeeData(input);
+    // M19-3c: dòng đầu của lịch sử trạng thái — chỉ ghi khi biết ngày (ngày ghi rõ, ngày vào; đã nghỉ: ngày nghỉ; tạm nghỉ: hôm nay). Thử việc,
+    // chính thức mà chưa có ngày vào thì chưa ghi (không ảnh hưởng cách trừ tạm nghỉ, và không chặn ghi lùi ngày lần đổi trạng thái đầu).
+    const effective = input.ngayHieuLucTrangThai ?? (data.status === 'DA_NGHI' ? (data.leaveDate ?? today()) : data.status === 'TAM_NGHI' ? today() : data.joinDate);
     const row = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.employee.create({ data: this.employeeData(input), include: EMPLOYEE_INCLUDE });
+      const created = await tx.employee.create({ data });
+      if (effective) await appendStatusHistory(tx, { employeeId: created.id, status: created.status, effectiveDate: effective, userId: me.userId, note: 'Lập hồ sơ.' });
       await writeAudit(tx, { entityType: 'Employee', entityId: created.id, action: 'TAO', projectId: null, userId: me.userId, after: input });
-      return created;
+      return tx.employee.findUniqueOrThrow({ where: { id: created.id }, include: EMPLOYEE_INCLUDE });
     });
     return { ...this.detail(row), canhBaoTrung: duplicates };
   }
@@ -247,7 +257,17 @@ export class EmployeesController {
     // Chuyển sang đã nghỉ mà chưa ghi ngày nghỉ thì lấy hôm nay. Không tự khóa tài khoản: nhắc quản trị (loại NHAN_SU).
     if (data.status === 'DA_NGHI' && !data.leaveDate) data.leaveDate = today();
     const duplicates = input.hoTen !== before.fullName || day(input.ngaySinh ?? null) !== day(before.birthDate) ? await this.duplicatesOf(input.hoTen, input.ngaySinh ?? null, id) : [];
+    // M19-3c: đổi trạng thái thì ghi thêm một dòng lịch sử (chỉ thêm, không trước ngày của dòng gần nhất).
+    const statusChanged = data.status !== before.status;
+    const effective = input.ngayHieuLucTrangThai ?? (data.status === 'DA_NGHI' ? (data.leaveDate ?? today()) : today());
+    if (statusChanged) {
+      const last = before.statusHistory[before.statusHistory.length - 1];
+      if (last && effective < last.effectiveDate) {
+        throw new BadRequestException(`Ngày hiệu lực của trạng thái mới không được trước ngày của trạng thái gần nhất (${day(last.effectiveDate)}); lịch sử trạng thái chỉ ghi thêm.`);
+      }
+    }
     const row = await this.prisma.$transaction(async (tx) => {
+      if (statusChanged) await appendStatusHistory(tx, { employeeId: id, status: data.status, effectiveDate: effective, userId: me.userId });
       const saved = await tx.employee.update({ where: { id }, data, include: EMPLOYEE_INCLUDE });
       await writeAudit(tx, { entityType: 'Employee', entityId: id, action: before.status !== saved.status ? `TRANG_THAI_${saved.status}` : 'SUA', projectId: null, userId: me.userId, before: this.summary(before), after: input });
       return saved;
@@ -367,7 +387,7 @@ export class EmployeesController {
   async download(@CurrentUser() me: UserContext, @Param('fileId') fileId: string): Promise<StreamableFile> {
     this.denyExternal(me);
     const row = zUuid.safeParse(fileId).success ? await this.prisma.employeeFile.findUnique({ where: { id: fileId }, include: { employee: { select: { userId: true } } } }) : null;
-    if (!row || !(this.canViewAll(me) || row.employee.userId === me.userId)) throw new NotFoundException('Không tìm thấy tệp.');
+    if (!row || !(this.canViewAll(me) || row.employee.userId === me.userId || (await this.canSeeAssignmentFile(me, row)))) throw new NotFoundException('Không tìm thấy tệp.');
     const content = await readFile(join(uploadDir(), row.storageKey));
     if (sha256(content) !== row.sha256) throw new ConflictException('Tệp trên máy chủ không khớp mã băm đã lưu.');
     return new StreamableFile(content, { type: row.mimeType, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(row.fileName)}` });
@@ -403,6 +423,13 @@ export class EmployeesController {
   private requireJobTitleEdit(me: UserContext): void {
     this.denyExternal(me);
     if (!can(me, 'NHAN_SU_HO_SO_SUA', null) && !can(me, 'NHAN_SU_CAU_HINH', null)) throw new ForbiddenException('Bạn không có quyền sửa danh mục chức danh.');
+  }
+
+  /** M19-3c: tệp quyết định điều động — người lập, sửa được điều động đó cũng tải được (canSeeDecisionFiles). */
+  private async canSeeAssignmentFile(me: UserContext, row: { assignmentId: string | null; employeeId: string }): Promise<boolean> {
+    if (!row.assignmentId) return false;
+    const a = await this.prisma.resourceAssignment.findUnique({ where: { id: row.assignmentId }, select: { projectId: true, employeeId: true } });
+    return !!a && a.employeeId === row.employeeId && (await canSeeDecisionFiles(this.prisma, me, a));
   }
 
   private canViewAll(me: UserContext): boolean {
@@ -496,6 +523,8 @@ export class EmployeesController {
       soThangKinhNghiemTruoc: r.priorExperienceMonths,
       // M19-3 (docs/52 mục 4.3): tổng kinh nghiệm — cách tính của phần mềm, không thay cách xét theo PL-09.
       tongKinhNghiemThang: totalExperienceMonths(r, today()),
+      // M19-3c: lịch sử trạng thái (chỉ thêm).
+      lichSuTrangThai: r.statusHistory.map((h) => ({ trangThai: h.status, tuNgay: day(h.effectiveDate), ghiLuc: h.createdAt.toISOString() })),
       lyDoNghi: r.leaveReason,
       ghiChu: r.note,
       taiKhoan: r.user ? { id: r.user.id, tenDangNhap: r.user.username, hoatDong: r.user.active } : null,
@@ -503,7 +532,11 @@ export class EmployeesController {
     };
   }
 
-  private fileView(r: { id: string; employeeId: string; fileGroup: string; fileName: string; mimeType: string; size: number; createdAt: Date }) {
-    return { id: r.id, nhanVienId: r.employeeId, nhom: r.fileGroup, tenTep: r.fileName, loaiTep: r.mimeType, kichThuoc: r.size, luc: r.createdAt.toISOString() };
+  private fileView(r: { id: string; employeeId: string; fileGroup: string; fileName: string; mimeType: string; size: number; createdAt: Date; assignmentId?: string | null; projectHistoryId?: string | null }) {
+    return {
+      id: r.id, nhanVienId: r.employeeId, nhom: r.fileGroup, tenTep: r.fileName, loaiTep: r.mimeType, kichThuoc: r.size, luc: r.createdAt.toISOString(),
+      // M19-3c: tệp quyết định điều động, minh chứng công trình đã làm.
+      dieuDongId: r.assignmentId ?? null, congTrinhId: r.projectHistoryId ?? null,
+    };
   }
 }

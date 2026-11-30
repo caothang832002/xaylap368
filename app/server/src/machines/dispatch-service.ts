@@ -15,8 +15,17 @@ export function targetIdOf(a: { kind: ResourceKind; machineId: string | null; cr
   return (a.kind === 'MAY' ? a.machineId : a.kind === 'TO_DOI' ? a.crewId : a.kind === 'NHAN_VIEN' ? a.employeeId : a.workerId) ?? '';
 }
 
+/**
+ * M19-3c (docs/52 mục 3.3): khóa nơi đến của điều động — mã dự án, hoặc `DON_VI:<mã đơn vị>` khi điều động nhân viên về đơn vị (trụ sở,
+ * phòng ban). Các hàm thuần (nơi đang ở, trùng lịch, sắp về – sắp đi) so khóa này như mã dự án: đơn vị không bao giờ trùng mã dự án.
+ */
+export const ORG_UNIT_KEY_PREFIX = 'DON_VI:';
+export const destinationKey = (a: { projectId: string | null; orgUnitId: string | null }) => a.projectId ?? `${ORG_UNIT_KEY_PREFIX}${a.orgUnitId ?? ''}`;
+/** Mã đơn vị nếu khóa nơi đến là đơn vị, không thì null. */
+export const orgUnitOfKey = (key: string) => (key.startsWith(ORG_UNIT_KEY_PREFIX) ? key.slice(ORG_UNIT_KEY_PREFIX.length) : null);
+
 export function toLike(a: AssignmentRow): AssignmentLike & { row: AssignmentRow } {
-  return { id: a.id, projectId: a.projectId, kind: a.kind, targetId: targetIdOf(a), fromDate: a.fromDate, toDate: a.toDate, status: a.status, timeShareBp: a.timeShareBp, row: a };
+  return { id: a.id, projectId: destinationKey(a), kind: a.kind, targetId: targetIdOf(a), fromDate: a.fromDate, toDate: a.toDate, status: a.status, timeShareBp: a.timeShareBp, row: a };
 }
 
 const columnOf = (kind: ResourceKind) => (kind === 'MAY' ? 'machineId' : kind === 'TO_DOI' ? 'crewId' : kind === 'NHAN_VIEN' ? 'employeeId' : 'workerId');

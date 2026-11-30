@@ -85,7 +85,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   // chức năng chung M8-3 (chỉ người dùng, nhân sự chủ chốt) nên xử lý thủ công; dữ liệu không gửi ra AI ngoài (src/personnel/hr-ai-guard.ts).
   {
     ma: 'NHAN_VIEN_HO_SO', chuThe: 'NHAN_VIEN', ten: 'Hồ sơ nhân viên (không riêng tư)',
-    truong: ['Employee.code', 'Employee.fullName', 'Employee.gender', 'Employee.birthDate', 'Employee.orgUnitId', 'Employee.jobTitleId', 'Employee.managerId', 'Employee.kind', 'Employee.education', 'Employee.major', 'Employee.priorExperienceMonths', 'Employee.joinDate', 'Employee.leaveDate', 'Employee.leaveReason', 'Employee.status', 'Employee.note', 'Employee.userId', 'EmployeeFile.fileName', 'EmployeeFile.fileGroup', 'Worker.employeeId'],
+    truong: ['Employee.code', 'Employee.fullName', 'Employee.gender', 'Employee.birthDate', 'Employee.orgUnitId', 'Employee.jobTitleId', 'Employee.managerId', 'Employee.kind', 'Employee.education', 'Employee.major', 'Employee.priorExperienceMonths', 'Employee.joinDate', 'Employee.leaveDate', 'Employee.leaveReason', 'Employee.status', 'Employee.note', 'Employee.userId', 'EmployeeFile.fileName', 'EmployeeFile.fileGroup', 'Worker.employeeId', 'EmployeeStatusHistory.status', 'EmployeeStatusHistory.effectiveDate'],
     mucDich: 'Quản lý lao động: đơn vị, chức danh, quản lý trực tiếp, quá trình làm việc; giao việc (M20), nhân sự chủ chốt và hồ sơ năng lực (M1, M17).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
     ghiChu: 'Người có NHAN_SU_HO_SO_XEM (toàn công ty) và chính nhân viên xem được. Tệp hồ sơ có thể có dữ liệu sức khỏe (giấy khám sức khỏe): mỗi lần tải ghi nhật ký truy cập. Nội dung thông báo xử lý dữ liệu cho người lao động: CHUA-DOI-CHIEU, 368 cung cấp.',
   },
@@ -310,6 +310,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M19-3: người nhập, người xác nhận công trình đã làm của nhân viên — vết thao tác, giữ.
   'EmployeeProjectHistory.createdById',
   'EmployeeProjectHistory.confirmedById',
+  // M19-3c: người ghi dòng lịch sử trạng thái nhân viên (bảng chỉ thêm) — vết thao tác, giữ.
+  'EmployeeStatusHistory.createdById',
   // M17-2: người lập, người phụ trách, người chuyển thành dự án của cơ hội dự thầu; người lập hồ sơ nộp (không sửa); người ghi, trả lời làm rõ — hồ sơ dự thầu của công ty, giữ.
   'BidOpportunity.createdById',
   'BidOpportunity.ownerId',

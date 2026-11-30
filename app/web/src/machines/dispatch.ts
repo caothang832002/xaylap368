@@ -10,9 +10,14 @@ export interface Assignment {
   loai: ResourceKind;
   doiTuongId: string;
   tenDoiTuong: string;
+  /** Khóa nơi đến: mã dự án, hoặc `DON_VI:<mã>` khi điều động nhân viên về đơn vị (M19-3c — dựng bởi withDestinationKey). */
   duAnId: string;
   maDuAn: string | null;
   tenDuAn: string | null;
+  /** M19-3c: điều động nhân viên về đơn vị (trụ sở, phòng ban) — dự án trống. */
+  donViId?: string | null;
+  maDonVi?: string | null;
+  tenDonVi?: string | null;
   tuNgay: string;
   denNgay: string | null;
   trangThai: AssignmentStatus;
@@ -34,6 +39,15 @@ export interface Movement {
   nhanTrangThai: string;
   duAnDen: { id: string | null; ma: string; ten: string | null } | null;
   ghiChu: string | null;
+}
+
+/**
+ * M19-3c: máy chủ trả `duAnId: null` cho điều động về đơn vị. Bảng điều phối dùng `duAnId` làm khóa màu và nhãn ô, nên đổi thành khóa
+ * `DON_VI:<mã>` và nhãn là mã đơn vị.
+ */
+export function withDestinationKey(a: Omit<Assignment, 'duAnId'> & { duAnId: string | null }): Assignment {
+  if (a.duAnId) return a as Assignment;
+  return { ...a, duAnId: `DON_VI:${a.donViId ?? ''}`, maDuAn: a.maDonVi ?? 'Đơn vị', tenDuAn: a.tenDonVi ?? null };
 }
 
 export const KIND_LABELS: Record<ResourceKind, string> = { MAY: 'Máy', TO_DOI: 'Tổ đội', CONG_NHAN: 'Công nhân', NHAN_VIEN: 'Nhân viên' };

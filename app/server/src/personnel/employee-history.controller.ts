@@ -3,8 +3,12 @@
 // - Nhập tay, sửa, xóa: NHAN_SU_HO_SO_SUA (toàn công ty), chỉ dòng nguồn NHAP_TAY. Dòng nguồn DIEU_DONG sinh từ điều động kết thúc,
 //   không sửa tay (sửa điều động thì sinh lại). Sửa dòng đã xác nhận thì bỏ xác nhận.
 // - Xác nhận: NANG_LUC_DANH_GIA (toàn công ty); người nhập dòng không tự xác nhận.
+// - M19-3c: minh chứng (tệp) của dòng công trình đã làm — NHAN_SU_HO_SO_SUA hoặc NANG_LUC_DANH_GIA (toàn công ty) đính, mọi nguồn dòng; lưu ở
+//   bảng tệp hồ sơ nhân viên (không thuộc dự án), tải qua `nhan-vien/tep/:fileId` (nhật ký truy cập HO_SO_NHAN_SU). Dòng nguồn điều động
+//   được sinh lại khi điều động đổi thì tệp vẫn ở hồ sơ, chỉ mất liên kết dòng (phiên tự động quyết).
 // Tổng kinh nghiệm: cách tính do phần mềm chọn (employee-dispatch.ts), không thay cách xét kinh nghiệm theo luật của PL-09.
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Patch, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -13,7 +17,8 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { WorkGrade } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { totalExperienceMonths } from './employee-dispatch.js';
+import { EXPERIENCE_RULE_TEXT, STATUS_HISTORY_SELECT, totalExperienceMonths } from './employee-dispatch.js';
+import { EMPLOYEE_FILE_MAX_BYTES, employeeFileView, EVIDENCE_FILE_GROUP, storeEmployeeFile, type EmployeeFileRow, type UploadedBlob } from './employee-files.js';
 
 const zText = (max: number) => z.string().trim().max(max).nullable().optional().transform((v) => (v ? v : null));
 
@@ -41,11 +46,12 @@ export class EmployeeHistoryController {
   async list(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const e = await this.visibleEmployee(me, id);
     const rows = await this.prisma.employeeProjectHistory.findMany({ where: { employeeId: e.id }, orderBy: [{ fromDate: 'desc' }, { createdAt: 'desc' }] });
+    const files = await this.prisma.employeeFile.findMany({ where: { employeeId: e.id, projectHistoryId: { not: null } }, orderBy: { createdAt: 'asc' } });
     return {
       nhanVienId: e.id,
       tongKinhNghiemThang: totalExperienceMonths(e, today()),
-      cachTinhKinhNghiem: 'Số tháng trước khi vào 368 cộng số tháng tròn từ ngày vào đến hôm nay (hoặc ngày nghỉ). Cách tính của phần mềm, không thay cách xét theo PL-09.',
-      congTrinh: rows.map((r) => this.view(r)),
+      cachTinhKinhNghiem: EXPERIENCE_RULE_TEXT,
+      congTrinh: rows.map((r) => this.view(r, files.filter((f) => f.projectHistoryId === r.id))),
     };
   }
 
@@ -105,6 +111,19 @@ export class EmployeeHistoryController {
     return this.view(after);
   }
 
+  /** M19-3c: đính minh chứng vào dòng công trình đã làm. */
+  @Post('cong-trinh-da-lam/:id/tep')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: EMPLOYEE_FILE_MAX_BYTES } }))
+  async uploadEvidence(@CurrentUser() me: UserContext, @Param('id') id: string, @UploadedFile() file: UploadedBlob | undefined) {
+    if (me.external || !(can(me, 'NHAN_SU_HO_SO_SUA', null) || can(me, 'NANG_LUC_DANH_GIA', null))) {
+      throw new ForbiddenException('Bạn không có quyền đính minh chứng công trình đã làm (cần NHAN_SU_HO_SO_SUA hoặc NANG_LUC_DANH_GIA).');
+    }
+    const row = zUuid.safeParse(id).success ? await this.prisma.employeeProjectHistory.findUnique({ where: { id } }) : null;
+    if (!row) throw new NotFoundException('Không tìm thấy công trình đã làm.');
+    const saved = await storeEmployeeFile(this.prisma, { employeeId: row.employeeId, fileGroup: EVIDENCE_FILE_GROUP, file, userId: me.userId, projectHistoryId: row.id });
+    return employeeFileView(saved);
+  }
+
   // ---------------------------------------------------------------- Nội bộ
 
   private requireEdit(me: UserContext): void {
@@ -113,7 +132,7 @@ export class EmployeeHistoryController {
 
   private async employeeOr404(id: string) {
     const e = zUuid.safeParse(id).success
-      ? await this.prisma.employee.findUnique({ where: { id }, select: { id: true, userId: true, priorExperienceMonths: true, joinDate: true, leaveDate: true } })
+      ? await this.prisma.employee.findUnique({ where: { id }, select: { id: true, userId: true, priorExperienceMonths: true, joinDate: true, leaveDate: true, statusHistory: STATUS_HISTORY_SELECT } })
       : null;
     if (!e) throw new NotFoundException('Không tìm thấy nhân viên.');
     return e;
@@ -150,8 +169,9 @@ export class EmployeeHistoryController {
     };
   }
 
-  private view(r: HistoryRow) {
+  private view(r: HistoryRow, files: readonly EmployeeFileRow[] = []) {
     return {
+      minhChung: files.map(employeeFileView),
       id: r.id, nhanVienId: r.employeeId, duAnId: r.projectId, tenCongTrinh: r.projectName, loaiCongTrinh: r.workTypeCode, cap: r.grade, vaiTro: r.role,
       tuNgay: day(r.fromDate), denNgay: day(r.toDate), chuDauTu: r.investorName, nguon: r.source, nhanNguon: r.source === 'DIEU_DONG' ? 'Từ điều động' : 'Nhập tay',
       daXacNhan: r.confirmedAt !== null, nguoiXacNhanId: r.confirmedById, xacNhanLuc: r.confirmedAt,

@@ -4194,7 +4194,11 @@ enum AssignmentStatus {
 /// hoặc DANG_O phủ ngày X (không lưu riêng "dự án hiện tại"). Đúng một trong machineId, crewId, workerId có giá trị, khớp kind (CHECK).
 model ResourceAssignment {
   id            String           @id @default(uuid()) @db.Uuid
-  projectId     String           @db.Uuid
+  /// Dự án đến. M19-3c (docs/52 mục 3.3): trống khi điều động NHAN_VIEN về đơn vị (orgUnitId) — đúng một trong hai (CHECK viết tay).
+  /// Hàng projectId trống chỉ người toàn công ty thấy qua lớp lọc; phòng nhân sự đọc điều động NHAN_VIEN không qua lớp lọc.
+  projectId     String?          @db.Uuid
+  /// M19-3c: nơi đến là đơn vị (trụ sở, phòng ban) thay cho dự án — chỉ điều động NHAN_VIEN. Cột mã, không khai báo quan hệ.
+  orgUnitId     String?          @db.Uuid
   kind          ResourceKind
   machineId     String?          @db.Uuid
   crewId        String?          @db.Uuid
@@ -4224,6 +4228,7 @@ model ResourceAssignment {
   @@index([crewId])
   @@index([workerId])
   @@index([employeeId])
+  @@index([orgUnitId])
 }
 
 // ---------------------------------------------------------------------------
@@ -5617,6 +5622,7 @@ model Employee {
   files       EmployeeFile[]
   laborContracts LaborContract[]
   projectHistory EmployeeProjectHistory[]
+  statusHistory  EmployeeStatusHistory[]
 
   @@index([orgUnitId])
   @@index([managerId])
@@ -5667,13 +5673,21 @@ model EmployeeFile {
   /// M19-2: tệp bản ký của hợp đồng lao động hoặc phụ lục (nhóm tệp HOP_DONG_LD). Trống với tệp hồ sơ thường.
   laborContractId  String? @db.Uuid
   laborAmendmentId String? @db.Uuid
+  /// M19-3c (docs/52 mục 3.3): tệp quyết định điều động (nhóm QUYET_DINH) — mã điều động NHAN_VIEN. Cột mã, không khai báo quan hệ
+  /// (ResourceAssignment thuộc lớp lọc dự án, không mở đường include từ bảng hồ sơ không lọc).
+  assignmentId     String? @db.Uuid
+  /// M19-3c: minh chứng của một dòng công trình đã làm.
+  projectHistoryId String? @db.Uuid
 
   employee       Employee                @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   laborContract  LaborContract?          @relation(fields: [laborContractId], references: [id], onDelete: SetNull)
   laborAmendment LaborContractAmendment? @relation(fields: [laborAmendmentId], references: [id], onDelete: SetNull)
+  projectHistory EmployeeProjectHistory? @relation(fields: [projectHistoryId], references: [id], onDelete: SetNull)
 
   @@index([employeeId])
   @@index([laborContractId])
+  @@index([assignmentId])
+  @@index([projectHistoryId])
 }
 
 enum WorkTaskPriority {
@@ -6449,9 +6463,27 @@ model EmployeeProjectHistory {
   updatedAt     DateTime              @updatedAt
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// M19-3c: tệp minh chứng.
+  files    EmployeeFile[]
 
   @@index([employeeId])
   @@index([projectId])
+}
+
+/// M19-3c (docs/52 mục 4.3): lịch sử trạng thái nhân viên — CHỈ THÊM (cơ sở dữ liệu chặn sửa, xóa). Mỗi dòng: từ ngày `effectiveDate`
+/// nhân viên ở trạng thái `status` cho đến dòng kế tiếp. Dùng để trừ thời gian TAM_NGHI khỏi tổng kinh nghiệm.
+model EmployeeStatusHistory {
+  id            String         @id @default(uuid()) @db.Uuid
+  employeeId    String         @db.Uuid
+  status        EmployeeStatus
+  effectiveDate DateTime       @db.Date
+  note          String?
+  createdById   String?        @db.Uuid
+  createdAt     DateTime       @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, effectiveDate])
 }
 
 // ---------------------------------------------------------------------------

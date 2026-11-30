@@ -13,7 +13,7 @@ import { Breadcrumb, Button, Card, CheckInput, DateInput, Dialog, EmptyState, No
 import { todayVietnam } from '../diary/model';
 import { formatDate } from '../format';
 import {
-  addDays, ASSIGNMENT_ACTION_LABELS, ASSIGNMENT_NEXT, assignmentsOn, isFree, KIND_LABELS, newAssignmentPayload, projectColors, segmentsOf, visibleDays, weekdayOf, weekStart,
+  addDays, ASSIGNMENT_ACTION_LABELS, ASSIGNMENT_NEXT, assignmentsOn, isFree, KIND_LABELS, newAssignmentPayload, projectColors, segmentsOf, visibleDays, weekdayOf, weekStart, withDestinationKey,
   type Assignment, type Movement, type ResourceKind,
 } from '../machines/dispatch';
 import { MACHINE_STATUS, type MachineBoard, type MachineRow } from '../machines/model';
@@ -62,7 +62,7 @@ export function DispatchPage() {
   const [onlyFree, setOnlyFree] = useState(false);
   const [dialog, setDialog] = useState<{ mode: 'new'; targetId: string; label: string; day: string } | { mode: 'edit'; assignment: Assignment } | null>(null);
 
-  const list = assignments.data?.dieuDong ?? [];
+  const list = useMemo(() => (assignments.data?.dieuDong ?? []).map(withDestinationKey), [assignments.data]);
   const colors = useMemo(() => projectColors([...list.map((a) => a.duAnId), ...(projects.data ?? []).map((p) => p.id)]), [list, projects.data]);
   const projectCode = (id: string) => (projects.data ?? []).find((p) => p.id === id)?.code ?? list.find((a) => a.duAnId === id)?.maDuAn ?? 'Dự án khác';
   const editable = (projectId: string | null) => (me.data ? canDo(me.data, 'DIEU_PHOI_SUA', projectId ?? 'BAT_KY') || (kind === 'TO_DOI' && canDo(me.data, 'NHAN_CONG_DANH_MUC_SUA', projectId ?? 'BAT_KY')) : false);
