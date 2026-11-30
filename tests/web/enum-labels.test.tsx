@@ -44,6 +44,8 @@ describe('GL-7 nhãn tiếng Việt cho danh mục', () => {
       'GuaranteeType', 'GuaranteeStatus', 'JvMemberRole', 'KeyRole', 'AcceptanceStatus', 'AcceptanceConclusion', 'AcceptanceSignRole',
       'SignatureForm', 'DiaryStatus', 'DiaryShift', 'IncidentType', 'IncidentSeverity', 'DiaryConfirmRole', 'PaymentStatus',
       'AdvanceRecoveryMethod', 'RetentionReleaseType', 'ApprovalStatus', 'StopOrderStatus',
+      // M19-1 (docs/52 mục 3.1): trình độ, nhóm chức danh, loại nhân viên.
+      'Education', 'JobTitleGroup', 'EmployeeKind',
     ];
     const gaps = Object.fromEntries(generic.map((n) => [n, missing(LABELS, n)]).filter(([, v]) => v.length > 0));
     expect(gaps).toEqual({});

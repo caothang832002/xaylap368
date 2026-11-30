@@ -92,6 +92,7 @@ import { OutputConfigController } from './output/output-config.controller.js';
 import { ProductivityNormsController } from './output/productivity-norms.controller.js';
 import { WorkTypesController } from './output/work-types.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
+import { EmployeesController } from './personnel/employees.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
 import { ProjectTemplatesController } from './projects/templates.controller.js';
@@ -131,6 +132,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AdvancesController,
     GuaranteesController,
     PersonnelController,
+    EmployeesController, // M19-1: hồ sơ nhân viên, chức danh, dữ liệu riêng tư, tệp hồ sơ, cấu hình nhanSu
     RemindersController,
     DiaryController,
     StopOrdersController,
