@@ -208,7 +208,7 @@ ${bang}
 <li>Làm theo quy định pháp luật hiện hành trước, mỗi yêu cầu pháp lý có mã riêng để tra ngược chức năng nào làm theo quy định nào. Quy trình, hạn mức duyệt, biểu mẫu riêng của 368 là phần cấu hình, chỉnh được khi 368 gửi tài liệu mà không phải viết lại phần mềm.</li>
 <li>Mỗi phần mới chỉ được đưa vào khi đã qua toàn bộ kiểm thử tự động; bản dùng thử tự cập nhật trong vòng 15 phút.</li>
 <li>Dữ liệu và hồ sơ đặt trên máy chủ của 368; AI chỉ đưa thông tin cho người có quyền xem, mọi con số AI trả lời đều phải khớp số liệu gốc.</li>
-<li>Học chức năng của các phần mềm trong nước và quốc tế (FastCons, 1Office, Cleeksy, phần mềm cầu đường Mỹ, Trung Quốc) để không thiếu tính năng, không sao chép giao diện hay nội dung của họ.</li>
+<li>Học chức năng của các phần mềm quản lý xây dựng hàng đầu trong nước và quốc tế để không thiếu tính năng, không sao chép giao diện hay nội dung của họ.</li>
 </ul>
 <p style="color:#5b6472">Bản này là ảnh chụp tại thời điểm lập. Số liệu mới nhất luôn ở đường dẫn tiến độ trực tiếp phía trên.</p>
 </body></html>`;
