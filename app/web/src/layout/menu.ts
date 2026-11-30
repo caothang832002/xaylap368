@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, Sun, TrendingUp } from 'lucide-react';
+import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, Sun, Target, TrendingUp } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
 import { BID_MENU_PERMISSIONS } from '../bidding/model';
@@ -9,6 +9,7 @@ import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
 import { MACHINE_MENU_PERMISSIONS } from '../machines/model';
+import { KPI_MENU_PERMISSIONS } from '../kpi/model';
 import { HAUL_MENU_PERMISSIONS, MIXING_MENU_PERMISSIONS } from '../mixing/model';
 import { STOCK_MENU_PERMISSIONS } from '../stock/model';
 
@@ -141,6 +142,9 @@ export const MENU: MenuGroup[] = [
       // M7-3: bảo hiểm, thiết bị – kiểm định, bảo hành của dự án đang chọn. Ai xem được dự án thì xem được; trên điện thoại mở từ nút "Thêm".
       { id: 'bao-hiem-bao-hanh', label: 'Bảo hiểm, bảo hành', icon: ShieldAlert, path: project('/bao-hiem-bao-hanh'), pages: ['bao-hiem-bao-hanh-du-an'], needsProject: true },
       { id: 'nhac-han', label: 'Nhắc hạn', icon: Bell, path: () => 'nhac-han', pages: ['nhac-han'], mobile: true },
+      // M18-2 (docs/51 mục M18.6): bộ chỉ tiêu dự án, đơn vị theo kỳ; mẫu, thư viện. Hiện với người có quyền chỉ tiêu; máy chủ tự lọc bộ
+      // theo phạm vi. Trên điện thoại mở từ nút "Thêm".
+      { id: 'chi-tieu', label: 'Chỉ tiêu', icon: Target, path: () => 'chi-tieu', pages: ['chi-tieu', 'bo-chi-tieu'], anyPermission: KPI_MENU_PERMISSIONS },
       // M8-5: người dùng, tài khoản ngoài, nhật ký truy cập. Hiện với người quản lý người dùng hoặc được xem nhật ký truy cập;
       // trên điện thoại mở từ nút "Thêm".
       { id: 'quan-tri', label: 'Quản trị', icon: Settings, path: () => 'quan-tri', pages: ['quan-tri'], anyPermission: ADMIN_MENU_PERMISSIONS },
