@@ -182,15 +182,15 @@ describe('GD-1: khung bố cục', () => {
   const labels = (me: Parameters<typeof visibleMenu>[0]) => visibleMenu(me).flatMap((g) => g.items.map((i) => i.label));
 
   it('thanh menu nhóm theo phân hệ và hiện đúng mục theo vai trò', () => {
-    expect(MENU.flatMap((g) => g.items.map((i) => i.label))).toEqual(['Hôm nay', 'Tổng quan', 'Dự án', 'Chờ tôi duyệt', 'Việc của tôi', 'Bảng việc', 'Việc định kỳ', 'Cấu hình giao việc', 'Nhật ký', 'Nghiệm thu', 'Chấm công', 'Máy thi công', 'Điều phối', 'Trạm trộn', 'Nhận vé giao', 'Chuyến xe', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Chi phí', 'Dòng tiền', 'Sổ bảo lãnh', 'Kết nối kế toán', 'Đấu thầu', 'Hồ sơ năng lực', 'Bảo hiểm, bảo hành', 'Nhắc hạn', 'Chỉ tiêu', 'Quản trị']);
-    expect(labels(admin)).toEqual(['Hôm nay', 'Tổng quan', 'Dự án', 'Chờ tôi duyệt', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn', 'Quản trị']);
+    expect(MENU.flatMap((g) => g.items.map((i) => i.label))).toEqual(['Hôm nay', 'Tổng quan', 'Dự án', 'Chờ tôi duyệt', 'Việc của tôi', 'Bảng việc', 'Việc định kỳ', 'Cấu hình giao việc', 'Nhật ký', 'Nghiệm thu', 'Chấm công', 'Máy thi công', 'Điều phối', 'Trạm trộn', 'Nhận vé giao', 'Chuyến xe', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ dự án', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Chi phí', 'Dòng tiền', 'Sổ bảo lãnh', 'Kết nối kế toán', 'Đấu thầu', 'Hồ sơ năng lực', 'Bảo hiểm, bảo hành', 'Nhắc hạn', 'Chỉ tiêu', 'Quản trị']);
+    expect(labels(admin)).toEqual(['Hôm nay', 'Tổng quan', 'Dự án', 'Chờ tôi duyệt', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ dự án', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn', 'Quản trị']);
     // Kỹ thuật hiện trường: không có Vật tư kho (M9-5: chỉ người có quyền về kho, đề xuất, đơn mua, công nợ nhà cung cấp), Thanh toán, Dòng tiền, Quản trị.
     // M10-2: mục Đề trình, tồn tại hiện với mọi người xem được dự án.
     // M11-5: mục Thay đổi hợp đồng hiện với mọi người có quyền xem dự án (DU_AN_XEM).
     // M14-3: mục Chờ tôi duyệt hiện với mọi tài khoản nội bộ.
-    expect(labels(engineer)).toEqual(['Hôm nay', 'Tổng quan', 'Dự án', 'Chờ tôi duyệt', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Đề trình, tồn tại', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn']);
+    expect(labels(engineer)).toEqual(['Hôm nay', 'Tổng quan', 'Dự án', 'Chờ tôi duyệt', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Đề trình, tồn tại', 'Hồ sơ dự án', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn']);
     // Kế toán: có Thanh toán, Dòng tiền; không có Quản trị.
-    expect(labels(accountant)).toEqual(['Hôm nay', 'Tổng quan', 'Dự án', 'Chờ tôi duyệt', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn']);
+    expect(labels(accountant)).toEqual(['Hôm nay', 'Tổng quan', 'Dự án', 'Chờ tôi duyệt', 'Nhật ký', 'Nghiệm thu', 'Tiến độ', 'Vật tư kho', 'Đề trình, tồn tại', 'Hồ sơ dự án', 'Hồ sơ hoàn thành', 'Hợp đồng', 'Thay đổi hợp đồng', 'Thanh toán', 'Dòng tiền', 'Sổ bảo lãnh', 'Bảo hiểm, bảo hành', 'Nhắc hạn']);
     // Chưa tải được thông tin người dùng: chỉ hiện mục không cần quyền riêng.
     expect(labels(null)).not.toContain('Quản trị');
     expect(roleText(engineer)).toBe('Kỹ thuật hiện trường');

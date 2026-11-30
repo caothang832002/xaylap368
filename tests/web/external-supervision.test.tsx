@@ -132,7 +132,7 @@ describe('M8-8: hàm thuần cho bên giám sát', () => {
       expect(externalPageAllowed(page, SUB), page).toBe(false);
     }
     // Trang lập, sửa, tiền, kho, quản trị và trang chưa từng khai báo: đóng với mọi tài khoản ngoài.
-    for (const page of ['lap-nhat-ky', 'dinh-chinh-nhat-ky', 'lap-nghiem-thu', 'sua-nghiem-thu', 'nhap-boq', 'thanh-toan-du-an', 'ky-thanh-toan', 'dong-tien-du-an', 'kho-du-an', 'phieu-kho', 'ho-so-du-an', 'bao-lanh', 'bao-hiem-bao-hanh-du-an', 'nhac-han', 'quan-tri', 'tong-quan', 'trang-them-sau-nay']) {
+    for (const page of ['lap-nhat-ky', 'dinh-chinh-nhat-ky', 'lap-nghiem-thu', 'sua-nghiem-thu', 'nhap-boq', 'thanh-toan-du-an', 'ky-thanh-toan', 'dong-tien-du-an', 'kho-du-an', 'phieu-kho', 'ho-so-du-an', 'kho-ho-so-du-an', 'bao-lanh', 'bao-hiem-bao-hanh-du-an', 'nhac-han', 'quan-tri', 'tong-quan', 'trang-them-sau-nay']) {
       for (const me of [TVGS, CDT, SUB]) expect(externalPageAllowed(page, me), page).toBe(false);
     }
 

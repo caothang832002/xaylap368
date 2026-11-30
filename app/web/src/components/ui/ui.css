@@ -1696,3 +1696,67 @@ span.ui-o-goi-y {
     align-items: start;
   }
 }
+
+/* M27-2: hồ sơ dự án — cây trái, danh sách phải. Dưới 900px không vẽ cây (trang tự ẩn), chỉ còn đường dẫn và danh sách. */
+@media (min-width: 901px) {
+  .ui-kho-ho-so {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    gap: var(--kc-4);
+    align-items: start;
+  }
+}
+
+.ui-kho-ho-so-cay {
+  min-width: 0;
+}
+
+.ui-cay-ho-so {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ui-cay-ho-so a {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-2);
+  min-height: var(--vung-bam);
+  padding-left: calc(var(--kc-2) + var(--cap, 0) * var(--kc-3));
+  overflow-wrap: anywhere;
+}
+
+.ui-cay-ho-so a[aria-current='page'] {
+  font-weight: 600;
+  color: var(--mau-chinh);
+}
+
+.ui-xem-truoc {
+  margin-top: var(--kc-3);
+  max-width: 100%;
+}
+
+.ui-xem-truoc-anh {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.ui-xem-truoc-pdf {
+  display: block;
+  width: 100%;
+  min-height: 24rem;
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+}
+
+.ui-mau-ho-so {
+  padding-left: calc(var(--cap, 0) * var(--kc-4));
+}
+
+@media (max-width: 900px) {
+  .ui-xem-truoc-pdf {
+    min-height: 16rem;
+  }
+}

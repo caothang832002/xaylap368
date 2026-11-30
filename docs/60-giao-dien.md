@@ -88,3 +88,4 @@ GD-2 quá lớn cho một lần chạy nên chia hai phần (theo `docs/02`, m�
 - **Điện thoại** (dưới 900px): ô đầu thanh dưới là "Hôm nay", thay "Dự án"; "Dự án" mở từ nút "Thêm". Người có quyền kho vẫn thấy "Kho". Tài khoản ngoài không có "Hôm nay", không có "Dự án" trên thanh dưới; "Dự án" vẫn ở menu đầy đủ.
 - **Nút làm nhanh**: lưới; dưới 900px là 2 cột. Thẻ việc trên Hôm nay dùng lớp `ui-the-gon`, `min-height: var(--vung-bam)` (44px).
 - Chưa chụp ảnh giao diện mới cho trang này (`scripts/chup-anh-giao-dien.cjs`).
+- **Cập nhật M27-2**: mục menu "Hồ sơ dự án" (nhóm Thi công, cần chọn dự án, ngay trước "Hồ sơ hoàn thành" — mục này giữ nguyên), đường dẫn `#/du-an/:id/kho-ho-so`, biểu tượng cây thư mục; không đặt lên thanh dưới điện thoại (mở từ "Thêm"); tài khoản ngoài chưa mở (M8-11). Quản trị có thêm thẻ "Hồ sơ mẫu" cho người có `HO_SO_MAU_SUA`.

@@ -26,6 +26,7 @@ import { DiaryDetailPage } from './pages/DiaryDetailPage';
 import { DiaryCorrectionPage, DiaryEditPage } from './pages/DiaryEditPage';
 import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { DossierProjectPage } from './pages/DossierPage';
+import { ProjectDossierPage } from './pages/ProjectDossierPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
@@ -219,6 +220,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}
       {route.page === 'hien-truong-du-an' && page && <FieldworkProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} external={external} />}
       {route.page === 'ho-so-du-an' && page && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
+      {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} />}
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}
       {route.page === 'cham-cong-du-an' && page && <TimesheetProjectPage projectId={route.id} tab={route.tab} />}
       {route.page === 'lap-cham-cong' && page && <TimesheetEditPage projectId={route.id} syncKey={route.key} />}

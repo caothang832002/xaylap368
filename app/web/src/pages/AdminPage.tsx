@@ -21,6 +21,7 @@ import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 import { CostConfigTab } from './AdminCostConfig';
 import { FundingDetailTab, ShiftConfigTab } from './AdminCatalogs';
+import { DossierTemplateTab } from './DossierTemplateTab';
 import { AiTab, PersonalDataTab } from './AdminPrivacyAi';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
@@ -556,6 +557,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'chi-phi' && <CostConfigTab />}
           {active === 'ca-lam-viec' && <ShiftConfigTab />}
           {active === 'nguon-von' && <FundingDetailTab />}
+          {active === 'ho-so-mau' && <DossierTemplateTab />}
         </>
       )}
     </section>

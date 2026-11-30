@@ -229,15 +229,12 @@ export class DossiersController {
     return { document, folder };
   }
 
-  private async viewDocument(scoped: ReturnType<PrismaService['forUser']>, document: DocumentRow) {
-    const ids = document.versions.map((version) => version.id);
-    const files = ids.length
-      ? await scoped.attachment.findMany({
-        where: { entityType: 'ProjectDocumentVersion', entityId: { in: ids } },
-        select: { id: true, entityId: true, fileName: true, sha256: true, size: true },
-      })
-      : [];
-    const fileOf = new Map(files.map((file) => [file.entityId, file]));
+  /** M27-2: danh sách cần tên người tải và loại tệp để hiện cột "người" và xem trước ảnh, PDF. */
+  private shapeDocument(
+    document: DocumentRow,
+    fileOf: Map<string, { id: string; fileName: string; mimeType: string; sha256: string; size: number }>,
+    names: Map<string, string>,
+  ) {
     return {
       id: document.id,
       ten: document.name,
@@ -256,12 +253,35 @@ export class DossiersController {
           id: version.id,
           so: version.versionNumber,
           ghiChu: version.changeNote,
-          tep: file ? { id: file.id, tenTep: file.fileName, sha256: file.sha256, kichThuoc: file.size } : null,
+          tep: file ? { id: file.id, tenTep: file.fileName, sha256: file.sha256, kichThuoc: file.size, loaiTep: file.mimeType } : null,
           nguoiTaiId: version.uploadedById,
+          nguoi: version.uploadedById ? (names.get(version.uploadedById) ?? null) : null,
           luc: version.createdAt,
         };
       }),
     };
+  }
+
+  private async viewDocuments(scoped: ReturnType<PrismaService['forUser']>, documents: DocumentRow[]) {
+    const ids = documents.flatMap((document) => document.versions.map((version) => version.id));
+    const files = ids.length
+      ? await scoped.attachment.findMany({
+        where: { entityType: 'ProjectDocumentVersion', entityId: { in: ids } },
+        select: { id: true, entityId: true, fileName: true, mimeType: true, sha256: true, size: true },
+      })
+      : [];
+    const fileOf = new Map(files.map((file) => [file.entityId, file]));
+    const uploaderIds = [...new Set(documents.flatMap((document) => document.versions.flatMap((version) => (version.uploadedById ? [version.uploadedById] : []))))];
+    const people = uploaderIds.length
+      ? await this.prisma.user.findMany({ where: { id: { in: uploaderIds } }, select: { id: true, fullName: true } })
+      : [];
+    const names = new Map(people.map((person) => [person.id, person.fullName]));
+    return documents.map((document) => this.shapeDocument(document, fileOf, names));
+  }
+
+  private async viewDocument(scoped: ReturnType<PrismaService['forUser']>, document: DocumentRow) {
+    const [view] = await this.viewDocuments(scoped, [document]);
+    return view!;
   }
 
   private assertCanUpload(me: UserContext, projectId: string, folder: DossierFolderRow): void {
@@ -312,7 +332,7 @@ export class DossiersController {
     const collected = folder.kind === 'TU_GOM' ? await collectFolder(scoped, me, projectId, folder) : [];
     return {
       thuMuc: viewFolder(folder, true),
-      taiLieu: await Promise.all(documents.map((document) => this.viewDocument(scoped, document))),
+      taiLieu: await this.viewDocuments(scoped, documents),
       tuGom: collected.map(publicCollected),
     };
   }
@@ -601,7 +621,7 @@ export class DossiersController {
         if (hit) collected.push({ thuMucId: folder.id, ...publicCollected(item) });
       }
     }
-    return { taiLieu: await Promise.all(matched.map((document) => this.viewDocument(scoped, document))), tuGom: collected };
+    return { taiLieu: await this.viewDocuments(scoped, matched), tuGom: collected };
   }
 
   @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)

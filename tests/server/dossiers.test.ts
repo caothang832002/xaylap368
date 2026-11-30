@@ -38,7 +38,7 @@ interface DocumentView {
   trangThai: string;
   lyDoHuy: string | null;
   thuMucId: string;
-  phienBan: { id: string; so: number; tep: { id: string; tenTep: string; sha256: string; kichThuoc: number } | null }[];
+  phienBan: { id: string; so: number; nguoi: string | null; tep: { id: string; tenTep: string; sha256: string; kichThuoc: number; loaiTep: string } | null }[];
 }
 
 interface TemplateNode {
@@ -202,6 +202,8 @@ describe.skipIf(!hasDatabase)('M27-1: hồ sơ dự án (PostgreSQL)', () => {
     expect(document.nhan).toEqual(['gp-gia-lap', 'ho-so']);
     expect(document.soVanBan).toBe('CV-M27/01');
     expect(document.phienBan).toHaveLength(1);
+    expect(document.phienBan[0]!.nguoi).toBe('Người dùng giả lập');
+    expect(document.phienBan[0]!.tep!.loaiTep).toBe('application/pdf');
     const firstHash = document.phienBan[0]!.tep!.sha256;
     expect(firstHash).toBe(sha256(firstBytes));
 

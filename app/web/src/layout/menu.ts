@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp } from 'lucide-react';
+import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
 import { BID_MENU_PERMISSIONS } from '../bidding/model';
@@ -110,6 +110,10 @@ export const MENU: MenuGroup[] = [
       // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường của dự án đang chọn. Ai xem được dự án thì xem được; trên điện
       // thoại mở từ nút "Thêm" (thanh dưới đã đủ năm mục).
       { id: 'hien-truong', label: 'Đề trình, tồn tại', icon: MessagesSquare, path: project('/hien-truong'), pages: ['hien-truong-du-an'], needsProject: true, externalRoles: EXTERNAL_SUPERVISION },
+      // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ theo cây thư mục của dự án đang chọn. Ai xem được dự án thì xem được.
+      // Mục "Hồ sơ hoàn thành" giữ nguyên. Không đặt lên thanh dưới (đã đủ năm mục) — mở từ nút "Thêm".
+      // Tài khoản ngoài chưa mở (M8-11). Ghi chú cho luồng A cập nhật docs/60 nằm ở GROK-BAO-CAO.md (Làn C không sửa docs/60).
+      { id: 'kho-ho-so', label: 'Hồ sơ dự án', icon: FolderTree, path: project('/kho-ho-so'), pages: ['kho-ho-so-du-an'], needsProject: true },
       // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ của dự án đang chọn. Ai xem được dự án thì xem được (không có đơn giá);
       // trên điện thoại mở từ nút "Thêm".
       { id: 'ho-so', label: 'Hồ sơ hoàn thành', icon: FolderCheck, path: project('/ho-so'), pages: ['ho-so-du-an'], needsProject: true },
@@ -219,6 +223,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'chi-phi-du-an':
     case 'hien-truong-du-an':
     case 'ho-so-du-an':
+    case 'kho-ho-so-du-an':
     case 'bao-hiem-bao-hanh-du-an':
     case 'tien-do-du-an':
     case 'ke-hoach-ky-du-an':

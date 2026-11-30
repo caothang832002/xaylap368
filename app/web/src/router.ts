@@ -52,6 +52,7 @@ export type Route =
   | { page: 'phieu-kho'; id: string }
   | { page: 'hien-truong-du-an'; id: string; tab: FieldworkTab; itemId: string | null }
   | { page: 'ho-so-du-an'; id: string; tab: DossierTab; itemId: string | null }
+  | { page: 'kho-ho-so-du-an'; id: string; folderId: string | null; documentId: string | null }
   | { page: 'bao-hiem-bao-hanh-du-an'; id: string; tab: DeadlineTab; itemId: string | null }
   | { page: 'cham-cong-du-an'; id: string; tab: TimesheetTab }
   | { page: 'lap-cham-cong'; id: string; key: string | null }
@@ -134,6 +135,14 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'hien-truong') return { page: 'hien-truong-du-an', id: parts[1], tab: isFieldworkTab(parts[3]) ? parts[3] : 'de-trinh', itemId: parts[4] ?? null };
   // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ theo dự án — thẻ rồi tới mục, lô, bản vẽ đang mở.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ho-so') return { page: 'ho-so-du-an', id: parts[1], tab: isDossierTab(parts[3]) ? parts[3] : 'hoan-thanh', itemId: parts[4] ?? null };
+  // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ dự án. Không dùng "ho-so" — đường dẫn đó là hồ sơ hoàn thành (M6).
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'kho-ho-so') {
+    if (parts[3] === 'tai-lieu' && parts[4]) return { page: 'kho-ho-so-du-an', id: parts[1], folderId: null, documentId: parts[4] };
+    if (parts[3] === 'thu-muc' && parts[4]) {
+      return { page: 'kho-ho-so-du-an', id: parts[1], folderId: parts[4], documentId: parts[5] === 'tai-lieu' && parts[6] ? parts[6] : null };
+    }
+    return { page: 'kho-ho-so-du-an', id: parts[1], folderId: null, documentId: null };
+  }
   // M7-3: bảo hiểm, thiết bị – kiểm định, bảo hành theo dự án — thẻ rồi tới hợp đồng bảo hiểm, thiết bị, đợt bảo hành đang mở.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'bao-hiem-bao-hanh') return { page: 'bao-hiem-bao-hanh-du-an', id: parts[1], tab: isDeadlineTab(parts[3]) ? parts[3] : 'bao-hiem', itemId: parts[4] ?? null };
   // M13-3: chấm công theo dự án — thẻ (thẻ chấm công, bảng công tháng, theo dòng công việc); lập thẻ (khóa nháp do máy sinh);
