@@ -48,7 +48,18 @@ export function tongHop(viec) {
 }
 
 function tenGon(t) {
-  const s = t.replace(/\(Làn [A-Z]\)\s*/g, '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
+  // Bỏ phần kỹ thuật cho người đọc không làm IT: ngoặc giải thích, tên bảng/biến (chữ hoa xen kẽ, CHU_HOA), chữ API.
+  const s = t
+    .replace(/\(Làn [A-Z]\)\s*/g, '')
+    .replace(/`[^`]*`/g, '')
+    .replace(/\([^()]*\)/g, '')
+    .replace(/\b[A-Za-z]*[a-z][A-Z][A-Za-z.]*\b|\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g, '')
+    .replace(/\bAPI\b/g, 'máy chủ')
+    .split(':')[0]
+    .replace(/\s+([,;.])/g, '$1')
+    .replace(/[,;\s—-]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return s.length > 110 ? s.slice(0, 107).trimEnd() + '…' : s;
 }
 
@@ -199,10 +210,6 @@ ${bang}
 <li>Dữ liệu và hồ sơ đặt trên máy chủ của 368; AI chỉ đưa thông tin cho người có quyền xem, mọi con số AI trả lời đều phải khớp số liệu gốc.</li>
 <li>Học chức năng của các phần mềm trong nước và quốc tế (FastCons, 1Office, Cleeksy, phần mềm cầu đường Mỹ, Trung Quốc) để không thiếu tính năng, không sao chép giao diện hay nội dung của họ.</li>
 </ul>
-<h2>4. Phần mới hoàn thành gần đây</h2>
-<ul>${ganDay(viec, 10)
-    .map((v) => `<li>${esc(v.nhanLuc)} — <b>${esc(cauHinh.phanHe.find((p) => p.ma === v.phanHe)?.ten ?? v.phanHe)}</b>: ${esc(tenGon(v.ten))}</li>`)
-    .join('')}</ul>
 <p style="color:#5b6472">Bản này là ảnh chụp tại thời điểm lập. Số liệu mới nhất luôn ở đường dẫn tiến độ trực tiếp phía trên.</p>
 </body></html>`;
 }
