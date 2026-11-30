@@ -5623,6 +5623,8 @@ model Employee {
   laborContracts LaborContract[]
   projectHistory EmployeeProjectHistory[]
   statusHistory  EmployeeStatusHistory[]
+  payrollLines   PayrollLine[]
+  salaryAdvances SalaryAdvance[]
 
   @@index([orgUnitId])
   @@index([managerId])
@@ -7021,4 +7023,190 @@ model AttendanceSummary {
 
   @@unique([periodId, round, employeeId])
   @@index([employeeId])
+}
+
+// ---------------------------------------------------------------------------
+// M19-5 (docs/52 mục 3.5, 4.6): bảng lương — thành phần lương (cấu hình), kỳ lương, dòng lương, giá trị từng thành phần, tạm ứng lương.
+// Tiền là số nguyên đồng (BigInt). Công là PHẦN VẠN (10.000 = 1 công). Thành phần theo luật (PL-59, PL-60) chỉ tính tự động khi quy tắc
+// PHAP_CHE_XAC_NHAN; chưa thì nguồn NHAP_TAY, có tham số thì hiện giá trị gợi ý (GOI_Y_CHUA_XAC_NHAN khi người lập bấm lấy gợi ý).
+// ---------------------------------------------------------------------------
+
+enum PayComponentKind {
+  THU_NHAP
+  KHAU_TRU
+  DONG_GOP_CONG_TY
+}
+
+enum PayCalcMethod {
+  CO_DINH_THEO_HD
+  THEO_CONG
+  THEO_GIO
+  NHAP_TAY
+  NHAP_TEP
+  CONG_THUC_NOI_BO
+  THEO_QUY_TAC_PHAP_LY
+}
+
+enum PayItemSource {
+  TINH
+  NHAP_TAY
+  GOI_Y_CHUA_XAC_NHAN
+  NHAP_TEP
+}
+
+enum PayrollStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  DA_CHOT
+  DA_CHI
+}
+
+enum SalaryAdvanceStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+  DA_TRU
+  HUY
+}
+
+/// Thành phần lương (cấu hình của 368, kế toán trưởng sửa). Cờ chịu thuế, tính vào lương đóng bảo hiểm do 368 nhập (PL-59, PL-60).
+model PayComponent {
+  id            String           @id @default(uuid()) @db.Uuid
+  code          String           @unique
+  name          String
+  kind          PayComponentKind
+  method        PayCalcMethod
+  /// CO_DINH_THEO_HD, THEO_CONG: khoản lấy từ hợp đồng — "LUONG" hoặc "PHU_CAP:<tên phụ cấp>". THEO_CONG để trống thì dùng `amount`.
+  contractItem  String?
+  /// THEO_CONG (không lấy từ hợp đồng): số tiền một tháng; THEO_GIO: đơn giá một giờ.
+  amount        BigInt?
+  /// THEO_GIO: loại giờ làm thêm của bảng công — THUONG, NGAY_NGHI, NGAY_LE, TONG.
+  hourKind      String?
+  /// CONG_THUC_NOI_BO: biểu thức an toàn (cộng, trừ, nhân, chia, min, max, mã thành phần tính trước).
+  expression    String?
+  /// THEO_QUY_TAC_PHAP_LY: mã quy tắc (PL-59-BAO-HIEM-BAT-BUOC, PL-60-THUE-TNCN) và phần (PL-59: khóa tỷ lệ trong tham số).
+  legalRuleCode String?
+  legalPart     String?
+  taxable       Boolean          @default(false)
+  insurable     Boolean          @default(false)
+  seq           Int
+  roundingMode  RoundingMode     @default(HALF_UP)
+  roundingUnit  BigInt           @default(1)
+  active        Boolean          @default(true)
+  note          String?
+  createdById   String?          @db.Uuid
+  updatedById   String?          @db.Uuid
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @default(now()) @updatedAt
+
+  items PayrollLineItem[]
+
+  @@index([seq])
+}
+
+/// Kỳ lương theo tháng và phạm vi ("CT" toàn công ty, "DV:<id>" một đơn vị). Lập từ bảng công tháng đã chốt.
+model PayrollPeriod {
+  id             String        @id @default(uuid()) @db.Uuid
+  month          DateTime      @db.Date
+  scopeKey       String
+  orgUnitId      String?       @db.Uuid
+  status         PayrollStatus @default(NHAP)
+  /// Bảng công tháng đã chốt đã dùng: [{ id, lan }].
+  attendanceRefs Json          @default("[]")
+  /// Công chuẩn của kỳ, phần vạn.
+  standardBp     Int
+  /// Số lần chốt (0 = chưa chốt lần nào).
+  round          Int           @default(0)
+  createdById    String?       @db.Uuid
+  submittedById  String?       @db.Uuid
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  closedById     String?       @db.Uuid
+  closedAt       DateTime?
+  unclosedById   String?       @db.Uuid
+  unclosedAt     DateTime?
+  uncloseReason  String?
+  note           String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @default(now()) @updatedAt
+
+  lines PayrollLine[]
+
+  @@unique([month, scopeKey])
+  @@index([status])
+}
+
+/// Dòng lương của một nhân viên trong kỳ: hợp đồng áp dụng (chụp từng đoạn), công dùng (chụp), tổng và thực lĩnh.
+model PayrollLine {
+  id                   String   @id @default(uuid()) @db.Uuid
+  periodId             String   @db.Uuid
+  employeeId           String   @db.Uuid
+  /// Đoạn hợp đồng trong tháng: [{ hopDongId, so, tu, den, luong, donViLuong, phuCap, luongDongBaoHiem, tinhBaoHiem, cong }].
+  contracts            Json
+  /// Công dùng (chụp từ bảng công đã chốt): { bangCongId, lan, congThucTe, nghiCoLuong, congKhongLuong, phutLamThem…, tamUng }.
+  work                 Json
+  payBp                Int
+  standardBp           Int
+  grossIncome          BigInt   @default(0)
+  totalDeduction       BigInt   @default(0)
+  advanceDeduction     BigInt   @default(0)
+  netPay               BigInt   @default(0)
+  employerContribution BigInt   @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @default(now()) @updatedAt
+
+  period   PayrollPeriod     @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  employee Employee          @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  items    PayrollLineItem[]
+
+  @@unique([periodId, employeeId])
+  @@index([employeeId])
+}
+
+/// Giá trị một thành phần trong dòng lương. amount null = còn trống (nhập tay chưa nhập).
+model PayrollLineItem {
+  id              String        @id @default(uuid()) @db.Uuid
+  lineId          String        @db.Uuid
+  componentId     String        @db.Uuid
+  amount          BigInt?
+  source          PayItemSource @default(TINH)
+  suggestedAmount BigInt?
+  ruleCode        String?
+  ruleVersion     Int?
+  editedById      String?       @db.Uuid
+  editedAt        DateTime?
+  editReason      String?
+
+  line      PayrollLine  @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  component PayComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
+
+  @@unique([lineId, componentId])
+  @@index([componentId])
+}
+
+/// Tạm ứng lương: duyệt qua M14 loại DE_NGHI_CHI; trừ vào kỳ lương của tháng deductMonth (gợi ý kỳ kế tiếp chưa chốt).
+model SalaryAdvance {
+  id               String              @id @default(uuid()) @db.Uuid
+  employeeId       String              @db.Uuid
+  date             DateTime            @db.Date
+  amount           BigInt
+  reason           String
+  status           SalaryAdvanceStatus @default(NHAP)
+  deductMonth      DateTime            @db.Date
+  deductedPeriodId String?             @db.Uuid
+  createdById      String?             @db.Uuid
+  submittedAt      DateTime?
+  decidedById      String?             @db.Uuid
+  decidedAt        DateTime?
+  decisionNote     String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @default(now()) @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, deductMonth])
+  @@index([status])
+  @@index([deductedPeriodId])
 }
