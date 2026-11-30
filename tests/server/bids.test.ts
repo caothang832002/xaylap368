@@ -113,7 +113,7 @@ describe.skipIf(!hasDatabase)('M17-2: cơ hội dự thầu qua API (PostgreSQL)
   let planning: TestUser; // phòng kế hoạch toàn công ty
   let board: TestUser; // ban giám đốc: duyệt quyết định tham gia, xem sổ bảo lãnh, hạn mức, chuyển dự án
   let contractsDept: TestUser; // phòng hợp đồng toàn công ty: xem, chuyển dự án; không lập cơ hội
-  let chief: TestUser; // chỉ huy trưởng: không có quyền đấu thầu
+  let chief: TestUser; // đội trưởng toàn công ty: không có quyền đấu thầu (không dùng chỉ huy trưởng toàn công ty — bài 6 của approvals.test.ts đếm mọi người giữ vai trò này)
   let inviterId: string;
   let bankId: string;
   let partnerB: string;
@@ -148,7 +148,7 @@ describe.skipIf(!hasDatabase)('M17-2: cơ hội dự thầu qua API (PostgreSQL)
     planning = await createUser(t.prisma, [{ role: 'PHONG_KE_HOACH', projectId: null }]);
     board = await createUser(t.prisma, [{ role: 'BAN_GIAM_DOC', projectId: null }]);
     contractsDept = await createUser(t.prisma, [{ role: 'PHONG_HOP_DONG', projectId: null }]);
-    chief = await createUser(t.prisma, [{ role: 'CHI_HUY_TRUONG', projectId: null }]);
+    chief = await createUser(t.prisma, [{ role: 'DOI_TRUONG', projectId: null }]);
     inviterId = (await t.prisma.partner.create({ data: { code: uniq('BMT'), name: 'Ban quản lý dự án giả lập M17-2', roles: ['CHU_DAU_TU'] } })).id;
     bankId = (await t.prisma.partner.create({ data: { code: uniq('NH'), name: 'Ngân hàng giả lập M17-2', roles: ['NGAN_HANG'] } })).id;
     partnerB = (await t.prisma.partner.create({ data: { code: uniq('LD'), name: 'Thành viên liên danh giả lập M17-2', roles: ['THANH_VIEN_LIEN_DANH'] } })).id;

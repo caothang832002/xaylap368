@@ -81,7 +81,7 @@ describe.skipIf(!hasDatabase)('M17-1b: gợi ý đưa vào kho và số liệu t
   beforeAll(async () => {
     t = await createTestApp();
     planning = await createUser(t.prisma, [{ role: 'PHONG_KE_HOACH', projectId: null }]);
-    author = await createUser(t.prisma, [{ role: 'CHI_HUY_TRUONG', projectId: null }]);
+    author = await createUser(t.prisma, [{ role: 'DOI_TRUONG', projectId: null }]);
     const investor = await t.prisma.partner.create({ data: { code: uniq('CDT'), name: 'Ban quản lý dự án giả lập M17-1b', roles: ['CHU_DAU_TU'] } });
     const self = await t.prisma.partner.create({ data: { code: uniq('368'), name: 'Pháp nhân 368 giả lập', roles: ['THANH_VIEN_LIEN_DANH'], isInternal: true } });
     const partner = await t.prisma.partner.create({ data: { code: uniq('LD'), name: 'Thành viên liên danh giả lập', roles: ['THANH_VIEN_LIEN_DANH'] } });

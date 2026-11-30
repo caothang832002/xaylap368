@@ -59,9 +59,12 @@ describe('GL-6: danh sách dài có phân trang và lọc', () => {
     expect(bodyRows(table)).toHaveLength(50);
     const pager = screen.getByRole('navigation', { name: 'Phân trang' });
     expect(pager).toHaveTextContent('1–50 trong 120');
-    fireEvent.click(within(pager).getByRole('button', { name: 'Trang sau' }));
-    fireEvent.click(within(pager).getByRole('button', { name: 'Trang sau' }));
-    expect(screen.getByRole('navigation', { name: 'Phân trang' })).toHaveTextContent('101–120 trong 120');
+    // Tìm lại thanh phân trang trước mỗi lần bấm: danh sách tổ đội tải xong có thể dựng lại thanh (bài từng chập chờn khi máy bận).
+    const nextPage = () => fireEvent.click(within(screen.getByRole('navigation', { name: 'Phân trang' })).getByRole('button', { name: 'Trang sau' }));
+    nextPage();
+    await waitFor(() => expect(screen.getByRole('navigation', { name: 'Phân trang' })).toHaveTextContent('51–100 trong 120'));
+    nextPage();
+    await waitFor(() => expect(screen.getByRole('navigation', { name: 'Phân trang' })).toHaveTextContent('101–120 trong 120'));
     expect(bodyRows(screen.getByRole('table', { name: 'Danh sách thẻ chấm công' }))).toHaveLength(20);
     expect(screen.getByText('Tổ giả lập 120')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'CHO_DUYET' } });

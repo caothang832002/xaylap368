@@ -115,12 +115,21 @@ function get(row: CellValue[], col: number | undefined): CellValue {
   return col === undefined ? null : (row[col] ?? null);
 }
 
+/**
+ * `quantityOnly` (M17-3b, BOQ mời thầu): chỉ đọc mã, nội dung, đơn vị, khối lượng — bỏ qua cột đơn giá, thành tiền (bảng khối lượng
+ * mời thầu thường để trống giá). Đơn giá trả về 0, không đối chiếu thành tiền.
+ */
+export interface ParseOptions {
+  quantityOnly?: boolean;
+}
+
 export function parseBoqRows(
   sheet: BoqSheet,
   headerRow: number,
   mapping: ColumnMapping,
   plugin: BoqReaderPlugin | null,
   rule: RoundingRule = DEFAULT_ROUNDING,
+  options: ParseOptions = {},
 ): ParsedBoq {
   const lines: ParsedBoqLine[] = [];
   const errors: BoqRowError[] = [];
@@ -135,8 +144,8 @@ export function parseBoqRows(
 
     const description = cellText(get(row, mapping.description));
     const rawQuantity = get(row, mapping.quantity);
-    const rawUnitPrice = get(row, mapping.unitPrice);
-    const rawAmount = get(row, mapping.amount);
+    const rawUnitPrice = options.quantityOnly ? null : get(row, mapping.unitPrice);
+    const rawAmount = options.quantityOnly ? null : get(row, mapping.amount);
     const norm = normalizeText(description);
 
     // Dòng đánh số cột "(1) (2) (3)…" ngay dưới tiêu đề.
@@ -161,7 +170,8 @@ export function parseBoqRows(
     if (quantity === null) rowErrors.push(`khối lượng "${rawQuantity ?? ''}" không phải số`);
     else if (quantity < 0n) rowErrors.push('khối lượng âm');
     let unitPrice: Money | null = null;
-    if (mapping.unitPrice === undefined) rowErrors.push('chưa ghép cột đơn giá');
+    if (options.quantityOnly) unitPrice = 0n;
+    else if (mapping.unitPrice === undefined) rowErrors.push('chưa ghép cột đơn giá');
     else {
       unitPrice = cellMoney(rawUnitPrice, rule);
       if (unitPrice === null) rowErrors.push(`đơn giá "${rawUnitPrice ?? ''}" không phải số`);
@@ -196,7 +206,7 @@ export function parseBoqRows(
     errors,
     computedTotal: sumMoney(lines.map((l) => l.amount)),
     fileTotal,
-    fileLinesTotal: mapping.amount === undefined ? null : sumMoney(fileAmounts),
+    fileLinesTotal: mapping.amount === undefined || options.quantityOnly ? null : sumMoney(fileAmounts),
     mismatchedRows: lines.filter((l) => l.mismatch).map((l) => l.sourceRow),
   };
 }
