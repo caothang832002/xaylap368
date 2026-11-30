@@ -22,6 +22,7 @@ import * as machines from '../../app/web/src/machines/model';
 import * as schedule from '../../app/web/src/schedule/model';
 import * as stock from '../../app/web/src/stock/model';
 import { ATTENDANCE_LABELS, MACHINE_STATUS_LABELS } from '../../app/web/src/timesheet/model';
+import * as work from '../../app/web/src/work/model';
 import { mockServer } from './helpers';
 
 // Bỏ CR để lời chú thích `//` vẫn bị cắt khi tệp xuống dòng kiểu CR LF (Windows).
@@ -97,6 +98,14 @@ describe('GL-7 nhãn tiếng Việt cho danh mục', () => {
       ['trạng thái phiếu kho', stock.VOUCHER_STATUS_LABELS, 'StockVoucherStatus'],
       ['đối tượng xuất kho', stock.ISSUE_TARGET_LABELS, 'StockIssueTarget'],
       ['cơ sở định mức', stock.NORM_BASIS_LABELS, 'StockNormBasis'],
+      ['trạng thái việc', work.TASK_STATUS_LABELS, 'WorkTaskStatus'],
+      ['mức ưu tiên việc', work.TASK_PRIORITY_LABELS, 'WorkTaskPriority'],
+      ['nguồn việc', work.TASK_SOURCE_LABELS, 'WorkTaskSource'],
+      ['cách tính tiến độ việc', work.PROGRESS_MODE_LABELS, 'WorkTaskProgressMode'],
+      ['vai trò người liên quan việc', work.MEMBER_ROLE_LABELS, 'WorkTaskMemberRole'],
+      ['loại sự kiện việc', work.EVENT_LABELS, 'WorkTaskEventKind'],
+      ['trạng thái gia hạn việc', work.EXTENSION_STATUS_LABELS, 'WorkTaskExtensionStatus'],
+      ['quy luật việc định kỳ', work.RECURRING_RULE_LABELS, 'RecurringRule'],
     ];
     const gaps = Object.fromEntries(pairs.map(([ten, map, n]) => [`${ten} (${n})`, missing(map, n)]).filter(([, v]) => v.length > 0));
     expect(gaps).toEqual({});

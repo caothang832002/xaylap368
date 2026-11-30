@@ -8,6 +8,7 @@ import { ActionButton, Badge, Field, Status, useLoad, Warnings, type CheckView }
 import { Breadcrumb, ButtonLink, Card, EmptyState, Kpi, KpiRow, PageHeader, Table, Tabs } from '../components/ui';
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { href } from '../router';
+import { AssignWorkButton } from '../work/AssignWorkButton';
 import { ContractMilestonesTab } from './ContractMilestones';
 import { ContractChangesTab } from './ChangeListPage';
 import { AdvanceCreateForm, GuaranteeCreateForm } from './CreateForms';
@@ -72,7 +73,7 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
         {(c) => (
           <>
             <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: 'Dự án của hợp đồng', href: href(`du-an/${c.projectId}`) }, { label: c.number }]} />
-            <PageHeader title={`Hợp đồng ${c.number}`} status={<Badge code={c.direction} tone="muted" />}>
+            <PageHeader title={`Hợp đồng ${c.number}`} status={<Badge code={c.direction} tone="muted" />} actions={<AssignWorkButton projectId={c.projectId} loai="HOP_DONG" ma={c.id} nhan={`Hợp đồng ${c.number}${c.title ? ` — ${c.title}` : ''}`} />}>
               {c.title && <p className="ui-chu-phu">{c.title}</p>}
             </PageHeader>
             <KpiRow>

@@ -203,8 +203,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     TodayController, // M26-1: trang Hôm nay — nguồn việc, nhắc hạn, nút làm nhanh, dự án gần đây, trang đầu
     KpiController, // M18-1: bộ chỉ tiêu KPI dự án và đơn vị — thư viện, mẫu, bộ, chốt kỳ, điều chỉnh, duyệt M14 loại KPI
     WorkRecurringController, // M20-2: mẫu định kỳ — đăng ký trước `cong-viec/:id`
-    WorkInboxController, // M20-2: Việc của tôi và tắt nhắc theo dõi
-    WorkTasksController, // M20-1: giao việc — dữ liệu và API, chưa có màn hình (M20-3)
+    WorkInboxController, // M20-2, M20-3: Việc của tôi, tắt nhắc theo dõi, tìm người (`cong-viec/nguoi` trước `cong-viec/:id`)
+    WorkTasksController, // M20-1: giao việc — dữ liệu và API
     OutputConfigController, // M21-1: cấu hình sanLuong
     WorkTypesController, // M21-1: danh mục loại công việc (cây), gắn dòng BOQ kèm hệ số quy đổi và gợi ý
     ProductivityNormsController, // M21-1: định mức hao phí nội bộ có hiệu lực, phiên bản, duyệt và nhập Excel

@@ -13,6 +13,7 @@ import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { externalSignProblem, loadProjectHeader, myPendingRole, optionalPart } from '../external/model';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
+import { AssignWorkButton } from '../work/AssignWorkButton';
 import { goTo } from './CreateForms';
 
 interface AttachmentRow {
@@ -208,7 +209,11 @@ function Detail({ r, reload, template, external }: { r: AcceptanceRecord; reload
         {r.version > 1 ? ` (phiên bản ${r.version})` : ''}
       </p>
       <div className="ui-khong-in">
-        <PageHeader title={`Biên bản nghiệm thu ${r.number}${r.version > 1 ? ` · phiên bản ${r.version}` : ''}`} status={<Badge code={r.status} />} />
+        <PageHeader
+          title={`Biên bản nghiệm thu ${r.number}${r.version > 1 ? ` · phiên bản ${r.version}` : ''}`}
+          status={<Badge code={r.status} />}
+          actions={<AssignWorkButton projectId={r.projectId} loai="BIEN_BAN_NGHIEM_THU" ma={r.id} nhan={`Biên bản nghiệm thu ${r.number}`} />}
+        />
       </div>
 
       <div className="ui-khong-in">

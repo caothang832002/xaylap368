@@ -1647,6 +1647,30 @@ span.ui-o-goi-y {
   gap: var(--kc-2);
 }
 
+/* M20-3: bảng việc theo cột trên máy tính — cuộn ngang trong khung, không đẩy cả trang. */
+.ui-bang-cot {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ui-bang-cot-hang {
+  display: flex;
+  gap: var(--kc-3);
+  width: max-content;
+  align-items: flex-start;
+}
+
+.ui-cot-viec {
+  width: 260px;
+  flex: none;
+}
+
+/* Nút trên thẻ việc luôn đủ 44px, kể cả khi bài kiểm thử không áp media 900px. */
+.ui-the-viec .ui-thanh .ui-nut {
+  min-height: var(--vung-bam);
+}
+
 .ui-luoi-lam-nhanh > .ui-nut {
   min-height: var(--vung-bam);
   white-space: normal;

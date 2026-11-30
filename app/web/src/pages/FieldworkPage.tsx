@@ -18,6 +18,7 @@ import {
   type SubmittalDraftForm, type SubmittalHeader,
 } from '../fieldwork/model';
 import { formatDate } from '../format';
+import { AssignWorkButton } from '../work/AssignWorkButton';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 
@@ -289,6 +290,7 @@ function SubmittalDetail({ id, projectId, onChange }: { id: string; projectId: s
             title={`Đề trình ${s.so} — ${s.tieuDe}`}
             actions={
               <>
+                <AssignWorkButton projectId={projectId} loai="DE_TRINH" ma={s.id} nhan={`Đề trình ${s.so} — ${s.tieuDe}`} />
                 <StatusBadge tone={SUBMITTAL_STATUS_TONE[s.trangThai] ?? 'nhap'}>{SUBMITTAL_STATUS_LABELS[s.trangThai] ?? s.trangThai}</StatusBadge> <a href={href(`du-an/${projectId}/hien-truong/de-trinh`)}>Đóng</a>
               </>
             }
@@ -512,6 +514,7 @@ function RfiDetail({ id, projectId, onChange }: { id: string; projectId: string;
             title={`Câu hỏi ${q.so} — ${q.tieuDe}`}
             actions={
               <>
+                <AssignWorkButton projectId={projectId} loai="HOI_DAP" ma={q.id} nhan={`Hỏi đáp ${q.so} — ${q.tieuDe}`} />
                 <StatusBadge tone={RFI_STATUS_TONE[q.trangThai] ?? 'nhap'}>{RFI_STATUS_LABELS[q.trangThai] ?? q.trangThai}</StatusBadge> <a href={href(`du-an/${projectId}/hien-truong/hoi-dap`)}>Đóng</a>
               </>
             }
@@ -699,6 +702,7 @@ function IssueDetail({ id, projectId, onChange }: { id: string; projectId: strin
             title={`Tồn tại ${i.so} — ${i.tieuDe}`}
             actions={
               <>
+                <AssignWorkButton projectId={projectId} loai="TON_TAI" ma={i.id} nhan={`Tồn tại ${i.so} — ${i.tieuDe}`} />
                 <StatusBadge tone={ISSUE_SEVERITY_TONE[i.mucDo] ?? 'nhap'}>{ISSUE_SEVERITY_LABELS[i.mucDo] ?? i.mucDo}</StatusBadge>{' '}
                 <StatusBadge tone={ISSUE_STATUS_TONE[i.trangThai] ?? 'nhap'}>{ISSUE_STATUS_LABELS[i.trangThai] ?? i.trangThai}</StatusBadge> <a href={href(`du-an/${projectId}/hien-truong/ton-tai`)}>Đóng</a>
               </>

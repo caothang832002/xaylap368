@@ -77,7 +77,14 @@ export type Route =
   | { page: 'gia-du-thau'; id: string }
   | { page: 'ho-so-nang-luc'; tab: CapabilityTab; id: string | null }
   | { page: 'quan-tri'; tab: AdminTab }
-  | { page: 'tai-khoan' };
+  | { page: 'tai-khoan' }
+  | { page: 'viec-cua-toi' }
+  | { page: 'giao-viec' }
+  | { page: 'chi-tiet-viec'; id: string }
+  | { page: 'bang-viec' }
+  | { page: 'viec-dinh-ky' }
+  | { page: 'mau-viec'; id: string }
+  | { page: 'cau-hinh-giao-viec' };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -150,6 +157,18 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
   // M26-2: trang Hôm nay của người nội bộ.
   if (parts[0] === 'hom-nay') return { page: 'hom-nay' };
+  // M20-3: việc của tôi, giao việc, bảng việc, mẫu định kỳ, cấu hình. Không cần chọn dự án.
+  if (parts[0] === 'cong-viec') {
+    const second = (parts[1] ?? '').split('?')[0];
+    const third = (parts[2] ?? '').split('?')[0];
+    if (!second) return { page: 'viec-cua-toi' };
+    if (second === 'giao') return { page: 'giao-viec' };
+    if (second === 'bang') return { page: 'bang-viec' };
+    if (second === 'cau-hinh') return { page: 'cau-hinh-giao-viec' };
+    if (second === 'dinh-ky' && third) return { page: 'mau-viec', id: third };
+    if (second === 'dinh-ky') return { page: 'viec-dinh-ky' };
+    return { page: 'chi-tiet-viec', id: second };
+  }
   // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
   if (parts[0] === 'tong-quan') return { page: 'tong-quan', tab: isOverviewTab(parts[1]) ? parts[1] : 'tien' };
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.

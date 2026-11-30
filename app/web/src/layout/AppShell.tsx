@@ -1,6 +1,6 @@
 // GD-1 (docs/60 mục 3): khung bố cục — thanh menu trái màu tối (thu gọn được), thanh trên (dự án đang làm, tìm dự án, chuông
 // nhắc hạn, người dùng và vai trò), thanh dưới và nút thêm nhanh trên điện thoại. Hiển thị theo bề rộng màn hình bằng CSS.
-import { Bell, ChevronsLeft, ChevronsRight, CircleUserRound, Ellipsis, LogOut, Plus, Search, X } from 'lucide-react';
+import { Bell, ChevronsLeft, ChevronsRight, CircleUserRound, ClipboardList, Ellipsis, LogOut, Plus, Search, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../api';
 import { canDo, type Me } from '../components/common';
@@ -44,6 +44,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [collapsed, setCollapsed] = useState(() => remembered(COLLAPSED_KEY) === '1');
   const [drawer, setDrawer] = useState(false);
   const [reminders, setReminders] = useState<number | null>(null);
+  const [workCount, setWorkCount] = useState<number | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [notFound, setNotFound] = useState(false);
@@ -64,6 +65,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
     if (!known || external) return;
     let cancelled = false;
     api.get<{ muc?: unknown[] }>('/nhac-han').then((board) => !cancelled && setReminders(Array.isArray(board?.muc) ? board.muc.length : null)).catch(() => undefined);
+    // M20-3: số trên biểu tượng Việc của tôi = quá hạn + đến hạn hôm nay (trường `so`), không phải số chuông nhắc hạn.
+    api.get<{ so?: number }>('/viec-cua-toi').then((board) => !cancelled && setWorkCount(typeof board?.so === 'number' ? board.so : null)).catch(() => undefined);
     // M14-3: số chứng từ đang chờ tôi duyệt cho mục menu "Chờ tôi duyệt" (máy chủ bản cũ không có thì không hiện số).
     api.get<{ tong?: number }>('/cho-toi-duyet').then((inbox) => !cancelled && setPendingApprovals(typeof inbox?.tong === 'number' ? inbox.tong : null)).catch(() => undefined);
     return () => {
@@ -217,10 +220,16 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
             )}
           </form>
           {!external && (
-            <a className="bo-cuc-chuong" href={href('nhac-han')} aria-label={reminders ? `Nhắc hạn: ${reminders} mục cần xem` : 'Nhắc hạn'}>
-              <Bell aria-hidden="true" />
-              {reminders ? <span className="bo-cuc-chuong-so">{reminders > 99 ? '99+' : reminders}</span> : null}
-            </a>
+            <div className="bo-cuc-bieu-tuong">
+              <a className="bo-cuc-chuong" href={href('cong-viec')} aria-label={workCount ? `Việc của tôi: ${workCount} việc quá hạn hoặc đến hạn hôm nay` : 'Việc của tôi'}>
+                <ClipboardList aria-hidden="true" />
+                {workCount ? <span className="bo-cuc-chuong-so">{workCount > 99 ? '99+' : workCount}</span> : null}
+              </a>
+              <a className="bo-cuc-chuong" href={href('nhac-han')} aria-label={reminders ? `Nhắc hạn: ${reminders} mục cần xem` : 'Nhắc hạn'}>
+                <Bell aria-hidden="true" />
+                {reminders ? <span className="bo-cuc-chuong-so">{reminders > 99 ? '99+' : reminders}</span> : null}
+              </a>
+            </div>
           )}
           <div className="bo-cuc-nguoi-dung">
             <span className="bo-cuc-nguoi-dung-chu">

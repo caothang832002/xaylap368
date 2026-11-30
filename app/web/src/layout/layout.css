@@ -303,6 +303,13 @@ a.bo-cuc-menu-muc:hover {
   white-space: nowrap;
 }
 
+.bo-cuc-bieu-tuong {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+}
+
 .bo-cuc-chuong {
   position: relative;
   display: inline-flex;
@@ -314,6 +321,10 @@ a.bo-cuc-menu-muc:hover {
   margin-left: auto;
   border-radius: 50%;
   color: var(--chu);
+}
+
+.bo-cuc-bieu-tuong .bo-cuc-chuong {
+  margin-left: 0;
 }
 
 .bo-cuc-chuong:hover {

@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, Truck, CalendarRange, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Settings, ShieldAlert, ShieldCheck, Sun, Target, TrendingUp } from 'lucide-react';
+import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
 import { BID_MENU_PERMISSIONS } from '../bidding/model';
@@ -68,6 +68,17 @@ export const MENU: MenuGroup[] = [
       // mở được (ai không có gì chờ thì danh sách trống); tài khoản ngoài không có. Trên điện thoại mở từ nút "Thêm".
       // M14-3b: trang Ủy quyền và Hạn mức duyệt là thẻ của cùng mục này.
       { id: 'cho-toi-duyet', label: 'Chờ tôi duyệt', icon: ListChecks, path: () => 'cho-toi-duyet', pages: ['cho-toi-duyet', 'uy-quyen', 'han-muc'], countKey: 'cho-toi-duyet' },
+    ],
+  },
+  {
+    // M20-3 (docs/53 mục 6, 10): không cần chọn dự án. Không đặt lên thanh dưới điện thoại — mở từ nút "Thêm"
+    // và từ biểu tượng "Việc của tôi" trên thanh trên. Quyền chỉ để ẩn mục; máy chủ vẫn từ chối.
+    title: 'Công việc',
+    items: [
+      { id: 'viec-cua-toi', label: 'Việc của tôi', icon: ClipboardList, path: () => 'cong-viec', pages: ['viec-cua-toi', 'giao-viec', 'chi-tiet-viec'], anyPermission: ['GIAO_VIEC'] },
+      { id: 'bang-viec', label: 'Bảng việc', icon: Columns3, path: () => 'cong-viec/bang', pages: ['bang-viec'], anyPermission: ['GIAO_VIEC'] },
+      { id: 'viec-dinh-ky', label: 'Việc định kỳ', icon: Repeat, path: () => 'cong-viec/dinh-ky', pages: ['viec-dinh-ky', 'mau-viec'], anyPermission: ['GIAO_VIEC'] },
+      { id: 'cau-hinh-giao-viec', label: 'Cấu hình giao việc', icon: SlidersHorizontal, path: () => 'cong-viec/cau-hinh', pages: ['cau-hinh-giao-viec'], anyPermission: ['GIAO_VIEC_XEM_TOAN_CONG_TY'] },
     ],
   },
   {

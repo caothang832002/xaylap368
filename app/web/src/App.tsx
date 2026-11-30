@@ -53,6 +53,12 @@ import { TimesheetCorrectionPage, TimesheetDetailPage, TimesheetEditPage, Timesh
 import { href, useRoute } from './router';
 import { projectOfRoute } from './layout/menu';
 import { TodayPage } from './pages/TodayPage';
+import { WorkAssignPage } from './pages/WorkAssignPage';
+import { WorkBoardPage } from './pages/WorkBoardPage';
+import { WorkConfigPage } from './pages/WorkConfigPage';
+import { WorkDetailPage } from './pages/WorkDetailPage';
+import { WorkInboxPage } from './pages/WorkInboxPage';
+import { WorkRecurringDetailPage, WorkRecurringPage } from './pages/WorkRecurringPage';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -244,6 +250,14 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'ho-so-nang-luc' && page && <CapabilityPage tab={route.tab} id={route.id} />}
       {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
+      {/* M20-3: việc của tôi, giao việc, chi tiết, bảng việc, mẫu định kỳ, cấu hình. Tài khoản ngoài bị chặn bởi `page`. */}
+      {route.page === 'viec-cua-toi' && page && <WorkInboxPage />}
+      {route.page === 'giao-viec' && page && <WorkAssignPage />}
+      {route.page === 'chi-tiet-viec' && page && <WorkDetailPage id={route.id} />}
+      {route.page === 'bang-viec' && page && <WorkBoardPage />}
+      {route.page === 'viec-dinh-ky' && page && <WorkRecurringPage />}
+      {route.page === 'mau-viec' && page && <WorkRecurringDetailPage id={route.id} />}
+      {route.page === 'cau-hinh-giao-viec' && page && <WorkConfigPage />}
     </AppShell>
   );
 }

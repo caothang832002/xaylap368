@@ -36,6 +36,7 @@ import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput,
 import { formatDate, formatMoney, formatRateBp, label } from '../format';
 import { parseMoneyInput } from '../payments/model';
 import { href } from '../router';
+import { AssignWorkButton } from '../work/AssignWorkButton';
 
 interface PartnerOption {
   id: string;
@@ -346,6 +347,7 @@ export function BidDetailPage({ id, now }: { id: string; now?: Date }) {
                 status={<StatusTag status={d.trangThai} />}
                 actions={
                   <div className="ui-thanh">
+                    <AssignWorkButton projectId={d.chuyenDuAn?.duAnId ?? null} loai="CO_HOI_DU_THAU" ma={d.id} nhan={`${d.ma} — ${d.tenGoiThau}`} />
                     {acts.sua && <Button variant="phu" onClick={() => setDialog('sua')}>Sửa</Button>}
                     {acts.trinh && <Button icon={<Send size={18} />} onClick={() => setDialog('trinh')}>Trình quyết định tham gia</Button>}
                     {acts.khongThamGia && <Button variant="phu" onClick={() => setDialog('khong-tham-gia')}>Không tham gia</Button>}

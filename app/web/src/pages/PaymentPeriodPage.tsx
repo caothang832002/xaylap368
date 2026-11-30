@@ -16,6 +16,7 @@ import {
   changeAmountRows, initialPeriodChangeForm, toPeriodChangePayload, type PeriodChangeChoices, type PeriodChangeForm,
 } from '../payments/model';
 import { href } from '../router';
+import { AssignWorkButton } from '../work/AssignWorkButton';
 import { goTo } from './CreateForms';
 
 const TABS: [string, string][] = [
@@ -61,9 +62,12 @@ function Detail({ p, tab, reload }: { p: PeriodDetail; tab: string; reload: () =
             </>
           }
           actions={
-            <ActionButton variant="phu" action={() => downloadFile(`/thanh-toan/ky/${p.id}/xuat-excel`, `thanh-toan-${number}-ky-${p.periodNo}.xlsx`)}>
-              <FileSpreadsheet size={18} aria-hidden="true" /> Xuất Excel
-            </ActionButton>
+            <>
+              <AssignWorkButton projectId={p.projectId} loai="KY_THANH_TOAN" ma={p.id} nhan={`Kỳ ${p.periodNo}`} />
+              <ActionButton variant="phu" action={() => downloadFile(`/thanh-toan/ky/${p.id}/xuat-excel`, `thanh-toan-${number}-ky-${p.periodNo}.xlsx`)}>
+                <FileSpreadsheet size={18} aria-hidden="true" /> Xuất Excel
+              </ActionButton>
+            </>
           }
         >
           <p className="ui-chu-phu">

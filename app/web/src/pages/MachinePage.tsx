@@ -23,6 +23,7 @@ import {
 } from '../machines/model';
 import { parseMoneyInput } from '../payments/model';
 import { href } from '../router';
+import { AssignWorkButton } from '../work/AssignWorkButton';
 import { parseHours } from '../timesheet/model';
 import { goTo } from './CreateForms';
 
@@ -380,11 +381,14 @@ export function MachineDetailPage({ id, tab }: { id: string; tab: MachineTab }) 
                 title={`${m.ma} — ${m.ten}`}
                 status={machineBadge(m.trangThai)}
                 actions={
-                  (can(me.data, 'MAY_BAO_HONG') || can(me.data, 'MAY_SUA_CHUA_XU_LY')) && m.trangThai !== 'NGUNG_DUNG' && m.trangThai !== 'DA_TRA' ? (
-                    <ButtonLink variant="phu" href={href(`may-thi-cong/bao-hong/${m.id}`)} icon={<Wrench aria-hidden="true" />}>
-                      Báo hỏng
-                    </ButtonLink>
-                  ) : undefined
+                  <div className="ui-thanh">
+                    <AssignWorkButton projectId={null} loai="MAY" ma={m.id} nhan={`${m.ma} — ${m.ten}`} />
+                    {(can(me.data, 'MAY_BAO_HONG') || can(me.data, 'MAY_SUA_CHUA_XU_LY')) && m.trangThai !== 'NGUNG_DUNG' && m.trangThai !== 'DA_TRA' && (
+                      <ButtonLink variant="phu" href={href(`may-thi-cong/bao-hong/${m.id}`)} icon={<Wrench aria-hidden="true" />}>
+                        Báo hỏng
+                      </ButtonLink>
+                    )}
+                  </div>
                 }
               >
                 <p className="ui-chu-phu">
