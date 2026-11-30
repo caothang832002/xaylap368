@@ -19,6 +19,11 @@ Lập 27/11/2026 sau khi khảo sát. Mục đích: không tự viết lại th�
 | Hỏi đáp bằng lời trên số liệu (DS-8) | Vanna | MIT, nhưng kho đã ngừng phát triển (lưu trữ 29/3/2026) | Không phụ thuộc; chỉ học cách làm: câu hỏi → truy vấn chỉ đọc qua lớp quyền của mình |
 | Excel | ExcelJS (đang dùng hay chưa: xem package.json) | MIT | |
 
+## Tìm hồ sơ theo nghĩa (M28-13, 30/11)
+- Ứng viên mô hình: **EmbeddingGemma 2** (Google DeepMind) — một mô hình đặt chữ, ảnh, âm thanh, video vào chung không gian véc-tơ, chạy tại chỗ. **Giấy phép CHƯA KIỂM**: có nguồn nói Apache-2.0, nhưng các bản Gemma trước dùng điều khoản riêng của Google — đọc đúng tệp giấy phép của bản dùng trước khi viết mã.
+- Chạy mô hình: ONNX Runtime (MIT). Lưu véc-tơ: pgvector (giấy phép PostgreSQL).
+- Tham khảo chức năng (không lấy mã khi chưa kiểm giấy phép): DigUp (digup.arahim.dev), Semantra.
+
 ## Phân tích camera công trường (DS-10) — đầu ghi Hikvision
 368 dùng đầu ghi Hikvision (anh Cao Thắng báo 27/11; còn thiếu mã máy và số camera). Ba đường lấy dữ liệu, dùng theo thứ tự từ dễ đến khó:
 
