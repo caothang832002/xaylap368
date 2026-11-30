@@ -7,12 +7,21 @@
 // - Chủ đầu tư của dự án và bên giao thầu của hợp đồng = bên mời thầu của cơ hội (bắt buộc có).
 // - Bên nhận thầu: liên danh dự kiến có thì là thành viên đứng đầu, không thì pháp nhân 368 (đối tác isInternal).
 // - Ngày ký hợp đồng nháp tạm lấy ngày quyết định trúng thầu (phiên bản còn NHAP, sửa khi ký thật).
-// - BOQ phiên bản gốc và dự toán nội bộ nháp lấy từ giá dự thầu phương án đã nộp: CẦN bảng giá dự thầu của việc M17-3 — việc M17-2b.
+// M17-2b (docs/51 mục 9.19; kiểm thử M17 số 3 phần BOQ, dự toán): BOQ phiên bản gốc NHÁP và dự toán nội bộ NHÁP (M12) lấy từ giá dự thầu
+// của bản nộp MỚI NHẤT (BidSubmission.estimateId). Bản nộp mới nhất không ghi giá dự thầu → không dựng BOQ, dự toán (trả lý do), dự án vẫn
+// tạo. Hợp đồng nháp có một phần "P1" (loại giá theo loại hợp đồng của cơ hội nếu khớp, không thì đơn giá cố định — sửa được ở M1).
+// Khoản mục của dự toán theo cấu hình `dauThau.khoanMucTheoLoai`; khoản mục thiếu trong danh mục thì từ chối cả lệnh (không tạo nửa chừng).
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { UserContext } from '../access/user-context.js';
 import { writeAudit } from '../common/audit.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { PriceType } from '../generated/prisma/enums.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { closingDay, jvPlanOf, splitJvValue, statusProblem } from './bid-calc.js';
+import { BID_SETTING_KEY, bidConfigOf, closingDay, jvPlanOf, splitJvValue, statusProblem } from './bid-calc.js';
+import { handoverPlan } from './bid-handover-calc.js';
+import { parseScaled } from './estimate-calc.js';
+import { FULL, totalsOf } from './estimates.controller.js';
 
 export interface ConvertOptions {
   maDuAn?: string;
@@ -70,13 +79,14 @@ export async function convertWinningBid(prisma: PrismaService, me: UserContext, 
         createdById: me.userId,
       },
     });
-    await tx.contractVersion.create({
+    const version = await tx.contractVersion.create({
       data: { projectId: project.id, contractId: contract.id, seq: 0, kind: 'GOC', number: contract.number, status: 'NHAP', signedDate: o.resultDate, effectiveDate: o.resultDate, value: o.winningPrice, createdById: me.userId, note: `Tạo từ cơ hội dự thầu ${o.code} (trúng thầu).` },
     });
     const split = splitJvValue(o.winningPrice, members);
     for (const [i, m] of split.entries()) {
       await tx.jvMember.create({ data: { projectId: project.id, contractId: contract.id, partnerId: m.doiTacId, role: m.vaiTro, value: m.giaTri, sortOrder: i } });
     }
+    const handover = await buildHandover(tx, me, o, project.id, contract.id, version.id);
     const linked = await tx.guarantee.updateMany({ where: { bidOpportunityId: o.id, projectId: null }, data: { projectId: project.id } });
     await tx.bidOpportunity.update({ where: { id: o.id }, data: { convertedProjectId: project.id, convertedAt: new Date(), convertedById: me.userId } });
     await writeAudit(tx, {
@@ -85,8 +95,71 @@ export async function convertWinningBid(prisma: PrismaService, me: UserContext, 
       action: 'CHUYEN_DU_AN',
       projectId: project.id,
       userId: me.userId,
-      after: { duAnId: project.id, maDuAn: project.code, goiThauId: pkg.id, hopDongId: contract.id, giaTrung: o.winningPrice, thanhVienLienDanh: split.length, baoLanhDuThauGanDuAn: linked.count },
+      after: { duAnId: project.id, maDuAn: project.code, goiThauId: pkg.id, hopDongId: contract.id, giaTrung: o.winningPrice, thanhVienLienDanh: split.length, baoLanhDuThauGanDuAn: linked.count, giaDuThauId: handover.giaDuThauId, boqSoDong: handover.boq?.soDong ?? 0, duToanId: handover.duToan?.id ?? null },
     });
-    return { daCoTruoc: false, duAn: { id: project.id, code: project.code, name: project.name }, hopDong: { id: contract.id, number: contract.number }, goiThauId: pkg.id };
+    return { daCoTruoc: false, duAn: { id: project.id, code: project.code, name: project.name }, hopDong: { id: contract.id, number: contract.number }, goiThauId: pkg.id, ...handover };
   });
+}
+
+/** BOQ phiên bản gốc nháp và dự toán nội bộ nháp từ giá dự thầu của bản nộp mới nhất (M17-2b). */
+async function buildHandover(tx: Prisma.TransactionClient, me: UserContext, o: { id: string; contractType: string | null; resultDate: Date | null; code: string }, projectId: string, contractId: string, versionId: string) {
+  const latest = await tx.bidSubmission.findFirst({ where: { opportunityId: o.id }, orderBy: [{ submittedAt: 'desc' }, { createdAt: 'desc' }] });
+  const none = (lyDo: string) => ({ giaDuThauId: latest?.estimateId ?? null, boq: null, duToan: null, lyDoKhongDung: lyDo });
+  if (!latest) return none('Cơ hội chưa có bản nộp.');
+  if (!latest.estimateId) return none('Bản nộp mới nhất không ghi giá dự thầu (phương án, phiên bản) nên chưa dựng BOQ, dự toán; lập ở M1, M12.');
+  const est = await tx.bidEstimate.findUnique({ where: { id: latest.estimateId }, include: FULL });
+  if (!est || !est.lines.length) return none('Giá dự thầu đã nộp không có dòng nào.');
+  const rates = { overheadBp: est.overheadBp, contingencyBp: est.contingencyBp, profitBp: est.profitBp, vatEnabled: est.vatEnabled, vatRateBp: est.vatRateBp };
+  const config = bidConfigOf((await tx.appSetting.findUnique({ where: { key: BID_SETTING_KEY } }))?.value);
+  const plan = handoverPlan(
+    est.lines.map((l) => ({ code: l.code, content: l.content, unit: l.unit, quantity: parseScaled(l.quantity.toFixed(4), 4)!, wbsName: l.wbsName })),
+    totalsOf(est),
+    rates,
+    config.khoanMucTheoLoai,
+  );
+  const codes = await tx.costCode.findMany({ where: { code: { in: plan.costCodesNeeded }, active: true }, select: { id: true, code: true } });
+  const codeId = new Map(codes.map((c) => [c.code, c.id]));
+  const missing = plan.costCodesNeeded.filter((c) => !codeId.has(c));
+  if (missing.length) throw new BadRequestException(`Danh mục khoản mục chi phí chưa có (hoặc đã ngừng dùng) mã ${missing.join(', ')} theo cấu hình đấu thầu "khoản mục theo loại chi phí". Thêm khoản mục hoặc sửa cấu hình rồi chuyển lại.`);
+
+  const priceType = (Object.values(PriceType) as string[]).includes(o.contractType ?? '') ? (o.contractType as PriceType) : PriceType.DON_GIA_CO_DINH;
+  const part = await tx.contractPart.create({ data: { projectId, contractId, code: 'P1', name: 'Phần chính (từ giá dự thầu)', priceType, sortOrder: 0 } });
+  const keys = plan.boq.map(() => randomUUID());
+  await tx.boqLine.createMany({
+    data: plan.boq.map((b, i) => ({
+      projectId,
+      contractId,
+      versionId,
+      partId: part.id,
+      lineKey: keys[i]!,
+      code: b.code,
+      description: b.description,
+      unit: b.unit,
+      quantity: est.lines[i]!.quantity,
+      unitPrice: b.unitPrice,
+      amount: b.amount,
+      isSubcontract: false,
+      section: b.section,
+      sortOrder: b.sortOrder,
+    })),
+  });
+  const budget = await tx.costBudget.create({
+    data: {
+      projectId,
+      version: 0,
+      status: 'NHAP',
+      effectiveDate: o.resultDate ?? new Date(),
+      note: `Tạo từ giá dự thầu ${o.code} — phương án ${est.option}, phiên bản ${est.version} (chi phí trực tiếp theo phân tích đơn giá).`,
+      createdById: me.userId,
+      lines: {
+        create: plan.budget.map((b, i) => ({ projectId, wbsNodeId: null, costCodeId: codeId.get(b.costCode)!, amount: b.amount, note: b.note, boqLineKey: keys[b.boqIndex]!, quantity: est.lines[b.boqIndex]!.quantity, sortOrder: i })),
+      },
+    },
+  });
+  return {
+    giaDuThauId: est.id,
+    boq: { phanId: part.id, soDong: plan.boq.length, tong: plan.boqTotal },
+    duToan: { id: budget.id, soDong: plan.budget.length, tong: plan.budgetTotal },
+    lyDoKhongDung: null,
+  };
 }

@@ -101,8 +101,8 @@ interface UploadedExcel {
 
 const DecideInput = z.object({ quyetDinh: z.enum(['DUYET', 'TRA_LAI']), yKien: zText(2000), thayCho: zUuid.nullable().optional() }).strict();
 
-const FULL = { lines: { include: { costs: { orderBy: { sortOrder: 'asc' } } }, orderBy: { sortOrder: 'asc' } }, prices: { orderBy: [{ kind: 'asc' }, { objectKey: 'asc' }] } } satisfies Prisma.BidEstimateInclude;
-type EstimateFull = Prisma.BidEstimateGetPayload<{ include: typeof FULL }>;
+export const FULL = { lines: { include: { costs: { orderBy: { sortOrder: 'asc' } } }, orderBy: { sortOrder: 'asc' } }, prices: { orderBy: [{ kind: 'asc' }, { objectKey: 'asc' }] } } satisfies Prisma.BidEstimateInclude;
+export type EstimateFull = Prisma.BidEstimateGetPayload<{ include: typeof FULL }>;
 
 export function estimateInputs(e: EstimateFull): { lines: LineInput[]; sheet: Map<string, bigint> } {
   return {
