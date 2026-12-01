@@ -5741,6 +5741,12 @@ enum WorkTaskProgressMode {
   NHAP_TAY
   THEO_VIEC_CON
   THEO_DANH_MUC
+  // M30-3 (docs/63 mục 4.2): năm cách mới. Ba giá trị cũ giữ nguyên công thức M20.
+  TU_NHAP
+  KHOI_LUONG
+  DANH_MUC_KIEM
+  VIEC_CON_TY_TRONG
+  THOI_GIAN
 }
 
 enum WorkTaskMemberRole {
@@ -5801,8 +5807,21 @@ model WorkTask {
   private             Boolean              @default(false)
   status              WorkTaskStatus
   progressMode        WorkTaskProgressMode @default(NHAP_TAY)
-  /// % hoàn thành, số nguyên 0–100. Không phải tiền.
+  /// % hoàn thành, số nguyên 0–100. Không phải tiền. Cách mới đồng bộ từ % hiệu lực (phần vạn làm tròn).
   progressPercent     Int                  @default(0)
+  /// Khối lượng phải làm (KHOI_LUONG), 4 chữ số lẻ. Không phải tiền.
+  plannedQty          Decimal?             @db.Decimal(20, 4)
+  qtyUnit             String?
+  /// Tỷ trọng trong việc cha khi việc cha chọn VIEC_CON_TY_TRONG. Mặc định 1.
+  weightInParent      Int                  @default(1)
+  /// Cột đọc nhanh, chỉ ghi khi thêm báo cáo hoặc lần chấm (docs/63 mục 3.2, 4.3).
+  reportedPercentBp   Int?
+  reportedAt          DateTime?
+  reportedExpectedOn  DateTime?            @db.Date
+  reportedDoneQty     Decimal?             @db.Decimal(20, 4)
+  assessedPercentBp   Int?
+  assessedAt          DateTime?
+  assessedExpectedOn  DateTime?            @db.Date
   acceptedAt          DateTime?
   reportedDoneAt      DateTime?
   /// Thời điểm báo xong của lần được duyệt — mốc tính số ngày trễ. Trống nếu tự hoàn thành không duyệt.
@@ -5836,7 +5855,9 @@ model WorkTask {
   extensions    WorkTaskExtension[]
   recurringTask RecurringTask?      @relation(fields: [recurringTaskId], references: [id])
   /// Nhãn gắn trên việc (M30-1).
-  labels        WorkTaskLabel[]
+  labels              WorkTaskLabel[]
+  progressReports     WorkTaskProgressReport[]
+  progressAssessments WorkTaskProgressAssessment[]
 
   @@unique([recurringTaskId, occurrenceOn])
   @@index([assigneeId, status])
@@ -5869,6 +5890,10 @@ model WorkTaskCheckItem {
   doneById   String?   @db.Uuid
   doneAt     DateTime?
   skipReason String?
+  /// Tỷ trọng trong DANH_MUC_KIEM. Mặc định 1.
+  weight     Int       @default(1)
+  /// Bỏ qua: không tính vào tử số cũng không vào mẫu số của DANH_MUC_KIEM.
+  skipped    Boolean   @default(false)
 
   task WorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
@@ -5939,6 +5964,48 @@ model WorkTaskExtension {
   task WorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([taskId, status])
+}
+
+// M30-3 (docs/63 mục 3.2, 4.2, 4.3, 4.10): báo cáo tiến độ và lần chấm chỉ thêm.
+// Không có projectId — lọc theo việc. reportedById / assessedById là dữ liệu cá nhân, giữ khi xóa chủ thể.
+// Không khai quan hệ Prisma sang User; khóa ngoại RESTRICT nằm ở migration (bảng chỉ thêm, không SET NULL).
+
+/// Một lần người thực hiện báo tiến độ. Không sửa, không xóa (trigger).
+model WorkTaskProgressReport {
+  id           String               @id @default(uuid()) @db.Uuid
+  taskId       String               @db.Uuid
+  reportedById String               @db.Uuid
+  at           DateTime             @default(now())
+  progressMode WorkTaskProgressMode
+  /// Phần vạn đã chụp lúc báo. 0..10000.
+  percentBp    Int
+  doneQty      Decimal?             @db.Decimal(20, 4)
+  expectedOn   DateTime?            @db.Date
+  note         String?
+
+  task        WorkTask                     @relation(fields: [taskId], references: [id])
+  assessments WorkTaskProgressAssessment[]
+
+  @@index([taskId, at])
+}
+
+/// Một lần người giao (hoặc người duyệt kết quả) chấm lại. Không sửa, không xóa. Không ghi đè báo cáo.
+model WorkTaskProgressAssessment {
+  id           String    @id @default(uuid()) @db.Uuid
+  taskId       String    @db.Uuid
+  reportId     String?   @db.Uuid
+  assessedById String    @db.Uuid
+  at           DateTime  @default(now())
+  /// Phần vạn người chấm nhập. 0..10000.
+  percentBp    Int
+  expectedOn   DateTime? @db.Date
+  comment      String?
+
+  task   WorkTask                @relation(fields: [taskId], references: [id])
+  report WorkTaskProgressReport? @relation(fields: [reportId], references: [id])
+
+  @@index([taskId, at])
+  @@index([reportId])
 }
 
 // M30-1 (docs/63 mục 3.1, 4.1, 5): nhãn việc. projectId tùy chọn nên miễn lọc phạm vi (SCOPE_EXEMPT_MODELS).

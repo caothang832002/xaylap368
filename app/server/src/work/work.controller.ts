@@ -2,7 +2,7 @@
 // WorkTask miễn lọc phạm vi (projectId tùy chọn, người ngoài dự án vẫn thấy việc của mình). Mọi danh sách lọc bằng canSeeTask.
 // Một thao tác của người dùng ghi đúng một sự kiện. Tự hoàn thành là tiến trình, không phải màn hình.
 import './work-source.js';
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -12,14 +12,20 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { WorkTaskStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { accessFacts, canSeeTask, commandsProject, isRelated, visibleTaskWhere, type AccessFacts, type TaskAccessRow } from './work-access.js';
-import { approvalWaitExceeded, lateWorkingDays, parseDue, pausedWorkingDays, shiftDue } from './work-calendar.js';
+import { approvalWaitExceeded, lateWorkingDays, parseDue, pausedWorkingDays, shiftDue, vnDate, type WorkCalendar } from './work-calendar.js';
+import {
+  computerPercentBp, decimalToScaled, effectiveOf, inForceExpectedOn, inclusiveWorkingDays, isForecastLate, isNewProgressMode, percentFromBp, progressAppendOnlyMessage, rejectProgressMode, scaledToText, type ModeFacts, type ProgressNode,
+} from './work-progress.js';
 import { GIAO_VIEC_SETTING_KEY, giaoViecConfig, giaoViecConfigFrom, type GiaoViecConfig } from './work-config.js';
 import { generatePeriodicReports } from './periodic-report-generate.js';
 import { generateRecurringTasks } from './work-generate.js';
 import { LINK_TYPES, presentLink } from './work-links.js';
 
 const PRIORITIES = ['THAP', 'BINH_THUONG', 'CAO', 'KHAN'] as const;
-const MODES = ['NHAP_TAY', 'THEO_VIEC_CON', 'THEO_DANH_MUC'] as const;
+const MODES = ['NHAP_TAY', 'THEO_VIEC_CON', 'THEO_DANH_MUC', 'TU_NHAP', 'KHOI_LUONG', 'DANH_MUC_KIEM', 'VIEC_CON_TY_TRONG', 'THOI_GIAN'] as const;
+const QTY_TEXT = /^(?:0|[1-9]\d*)(?:\.\d{1,4})?$/;
+const zQty = z.string().trim().regex(QTY_TEXT, 'Khối lượng phải là số không âm, tối đa 4 chữ số lẻ.');
+const zOptionalDay = z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có dạng YYYY-MM-DD.'), z.null()]).optional();
 const SOURCES = ['TAY', 'DINH_KY', 'BAO_CAO', 'DOI_TUONG'] as const;
 const DOING = ['DA_NHAN', 'DANG_LAM'] as const;
 const TRANSFERABLE = ['CHO_NHAN', 'DA_NHAN', 'DANG_LAM', 'TU_CHOI_NHAN'] as const;
@@ -35,7 +41,7 @@ const zDue = z.string().transform((value, ctx) => {
   }
   return due;
 });
-const CheckInput = z.object({ noiDung: zText(500, 'Phải ghi nội dung mục kiểm.') });
+const CheckInput = z.object({ noiDung: zText(500, 'Phải ghi nội dung mục kiểm.'), tyTrong: z.number().int().min(1).max(1_000_000).optional() });
 const LinkInput = z.object({
   loai: z.enum(LINK_TYPES),
   ma: z.string().trim().min(1).max(200),
@@ -54,6 +60,9 @@ const CreateInput = z.object({
   canDuyetKetQua: z.boolean().optional(),
   riengTu: z.boolean().optional(),
   cheDoTienDo: z.enum(MODES).optional(),
+  khoiLuongPhaiLam: zQty.optional(),
+  donViKhoiLuong: z.string().trim().min(1).max(40).optional(),
+  tyTrongViecCha: z.number().int().min(1).max(1_000_000).optional(),
   nguoiDuyetKetQuaId: zUuid.optional(),
   phoiHop: z.array(zUuid).max(30).optional(),
   theoDoi: z.array(zUuid).max(30).optional(),
@@ -68,6 +77,10 @@ const EditInput = z.object({
   uuTien: z.enum(PRIORITIES).optional(),
   riengTu: z.boolean().optional(),
   cheDoTienDo: z.enum(MODES).optional(),
+  khoiLuongPhaiLam: zQty.nullable().optional(),
+  donViKhoiLuong: z.string().trim().min(1).max(40).nullable().optional(),
+  tyTrongViecCha: z.number().int().min(1).max(1_000_000).optional(),
+  ngayBatDau: zDate.optional(),
   nguoiDuyetKetQuaId: zUuid.nullable().optional(),
   phoiHop: z.array(zUuid).max(30).optional(),
   theoDoi: z.array(zUuid).max(30).optional(),
@@ -76,7 +89,19 @@ const EditInput = z.object({
 });
 const ReasonInput = z.object({ lyDo: zText(2000, 'Phải ghi lý do.') });
 const ProgressInput = z.object({ phanTram: z.number().int().min(0).max(100).optional(), noiDung: zNote(2000) });
-const TickInput = z.object({ xong: z.boolean().optional() });
+const TickInput = z.object({ xong: z.boolean().optional(), boQua: z.boolean().optional(), lyDo: z.string().trim().max(500).optional() });
+const ProgressReportInput = z.object({
+  phanTramPhanVan: z.number().int().min(0).max(10000).optional(),
+  khoiLuongDaLam: zQty.optional(),
+  ngayDuKienXong: zOptionalDay,
+  ghiChu: zNote(2000),
+});
+const ProgressAssessInput = z.object({
+  baoCaoId: zUuid.optional(),
+  phanTramPhanVan: z.number().int().min(0).max(10000),
+  ngayDuKienXong: zOptionalDay,
+  nhanXet: zNote(2000),
+});
 const ExtendInput = z.object({ hanMoi: zDue, lyDo: zText(2000, 'Phải ghi lý do gia hạn.') });
 const DecideInput = z.object({ dongY: z.boolean(), lyDo: zNote(2000) });
 const ReportInput = z.object({
@@ -94,9 +119,52 @@ const ConfigInput = z.object({
   ngayChoDuyetKetQua: z.number().int().min(0).max(60),
   tuHoanThanh: z.boolean(),
   mocNhacNgay: z.number().int().min(0).max(60),
+  nhacBaoTienDoSauNgay: z.number().int().min(1).max(60).nullable().optional(),
   ngayLamViec: z.array(z.number().int().min(1).max(7)).min(1).max(7),
   ngayNghi: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày nghỉ phải có dạng YYYY-MM-DD.')).max(400),
 });
+
+const CHECK_PROGRESS = { select: { weight: true, done: true, skipped: true, skipReason: true } };
+const PROGRESS_TREE = {
+  checks: CHECK_PROGRESS,
+  children: {
+    orderBy: { number: 'asc' as const },
+    include: {
+      checks: CHECK_PROGRESS,
+      children: { orderBy: { number: 'asc' as const }, include: { checks: CHECK_PROGRESS } },
+    },
+  },
+};
+
+interface ProgressRow {
+  progressMode: string;
+  status: string;
+  progressPercent: number;
+  plannedQty: Prisma.Decimal | null;
+  reportedDoneQty: Prisma.Decimal | null;
+  weightInParent: number;
+  startDate: Date | null;
+  effectiveDueAt: Date;
+  reportedDoneAt: Date | null;
+  reportedPercentBp: number | null;
+  reportedAt: Date | null;
+  assessedPercentBp: number | null;
+  assessedAt: Date | null;
+  reportedExpectedOn: Date | null;
+  assessedExpectedOn: Date | null;
+  checks: { weight: number; done: boolean; skipped: boolean; skipReason: string | null }[];
+  children?: ProgressRow[];
+}
+
+function isoDay(value: Date | null | undefined): string | null {
+  return value ? value.toISOString().slice(0, 10) : null;
+}
+
+function qtyText(value: Prisma.Decimal | null | undefined): string | null {
+  if (value == null) return null;
+  const scaled = decimalToScaled(value.toFixed(4));
+  return scaled == null ? value.toString() : scaledToText(scaled);
+}
 
 const TASK_INCLUDE = {
   members: true,
@@ -252,6 +320,17 @@ export class WorkTasksController {
     assertLinks(input.lienKet ?? []);
     if (input.duAnId && !(await this.prisma.project.findUnique({ where: { id: input.duAnId }, select: { id: true } }))) throw new BadRequestException('Không tìm thấy dự án.');
     if (input.donViId && !(await this.prisma.orgUnit.findUnique({ where: { id: input.donViId }, select: { id: true } }))) throw new BadRequestException('Không tìm thấy đơn vị.');
+    const mode = input.cheDoTienDo ?? 'NHAP_TAY';
+    const plannedScaled = this.parsePlannedQty(input.khoiLuongPhaiLam);
+    const calendar = await this.progressCalendar();
+    const startIso = input.ngayBatDau ? input.ngayBatDau.toISOString().slice(0, 10) : null;
+    this.assertMode(mode, {
+      plannedScaled,
+      countableChecks: (input.danhMuc ?? []).length,
+      validChildren: 0,
+      startDate: startIso,
+      workingSpan: startIso ? inclusiveWorkingDays(startIso, vnDate(input.han.at), calendar) : 0,
+    });
     const config = await giaoViecConfig(this.prisma);
     const created = await this.prisma.$transaction(async (tx) => {
       let projectId = input.duAnId ?? null;
@@ -286,13 +365,16 @@ export class WorkTasksController {
           needsResultApproval: reception.needsResultApproval,
           private: input.riengTu ?? false,
           status: reception.status,
-          progressMode: input.cheDoTienDo ?? 'NHAP_TAY',
+          progressMode: mode,
+          plannedQty: plannedScaled == null ? null : scaledToText(plannedScaled),
+          qtyUnit: input.donViKhoiLuong ?? null,
+          weightInParent: input.tyTrongViecCha ?? 1,
           acceptedAt: reception.acceptedAt,
           source: input.nguon ?? 'TAY',
           reviewerId: input.nguoiDuyetKetQuaId ?? null,
           recurringTaskId: input.mauDinhKyId ?? null,
           members: { create: members },
-          checks: { create: (input.danhMuc ?? []).map((item, index) => ({ sortOrder: index, content: item.noiDung })) },
+          checks: { create: (input.danhMuc ?? []).map((item, index) => ({ sortOrder: index, content: item.noiDung, weight: item.tyTrong ?? 1 })) },
           links: { create: (input.lienKet ?? []).map((link) => ({ objectType: link.loai, objectId: link.ma, label: link.nhan })) },
         },
       });
@@ -325,7 +407,28 @@ export class WorkTasksController {
     if (input.lienKet) assertLinks(input.lienKet);
     if (input.danhMuc) {
       if (task.status !== 'CHO_NHAN' && task.status !== 'DA_NHAN') throw new BadRequestException('Chỉ thay danh mục kiểm khi việc còn chờ nhận hoặc đã nhận.');
-      if (task.checks.some((item) => item.done || item.skipReason)) throw new BadRequestException('Danh mục kiểm đã có mục xong, không thay cả danh sách.');
+      if (task.checks.some((item) => item.done || item.skipReason || item.skipped)) throw new BadRequestException('Danh mục kiểm đã có mục xong, không thay cả danh sách.');
+    }
+    const mode = input.cheDoTienDo ?? task.progressMode;
+    const plannedScaled = input.khoiLuongPhaiLam === undefined ? this.decimalScaled(task.plannedQty) : this.parsePlannedQty(input.khoiLuongPhaiLam);
+    const shouldCheckMode = input.cheDoTienDo !== undefined
+      || (mode === 'KHOI_LUONG' && input.khoiLuongPhaiLam !== undefined)
+      || (mode === 'DANH_MUC_KIEM' && input.danhMuc !== undefined)
+      || (mode === 'THOI_GIAN' && input.ngayBatDau !== undefined);
+    if (shouldCheckMode && isNewProgressMode(mode)) {
+      const calendar = await this.progressCalendar();
+      const startIso = input.ngayBatDau ? input.ngayBatDau.toISOString().slice(0, 10) : (task.startDate ? task.startDate.toISOString().slice(0, 10) : null);
+      const countableChecks = input.danhMuc ? input.danhMuc.length : task.checks.filter((item) => !item.skipped).length;
+      const children = mode === 'VIEC_CON_TY_TRONG'
+        ? await this.prisma.workTask.findMany({ where: { parentId: id }, select: { status: true } })
+        : [];
+      this.assertMode(mode, {
+        plannedScaled,
+        countableChecks,
+        validChildren: children.filter((child) => child.status !== 'HUY' && child.status !== 'TU_CHOI_NHAN').length,
+        startDate: startIso,
+        workingSpan: startIso ? inclusiveWorkingDays(startIso, vnDate(task.effectiveDueAt), calendar) : 0,
+      });
     }
     await this.prisma.$transaction(async (tx) => {
       if (replaceMembers) {
@@ -338,9 +441,8 @@ export class WorkTasksController {
       }
       if (input.danhMuc) {
         await tx.workTaskCheckItem.deleteMany({ where: { taskId: id } });
-        if (input.danhMuc.length) await tx.workTaskCheckItem.createMany({ data: input.danhMuc.map((item, index) => ({ taskId: id, sortOrder: index, content: item.noiDung })) });
+        if (input.danhMuc.length) await tx.workTaskCheckItem.createMany({ data: input.danhMuc.map((item, index) => ({ taskId: id, sortOrder: index, content: item.noiDung, weight: item.tyTrong ?? 1 })) });
       }
-      const mode = input.cheDoTienDo ?? task.progressMode;
       let progressPercent = task.progressPercent;
       if (mode === 'THEO_VIEC_CON') {
         const children = await tx.workTask.findMany({ where: { parentId: id }, select: { status: true } });
@@ -348,6 +450,13 @@ export class WorkTasksController {
       } else if (mode === 'THEO_DANH_MUC') {
         const items = input.danhMuc ? input.danhMuc.map(() => ({ done: false, skipReason: null })) : await tx.workTaskCheckItem.findMany({ where: { taskId: id }, select: { done: true, skipReason: true } });
         progressPercent = checklistPercent(items);
+      } else if (isNewProgressMode(mode) && input.cheDoTienDo !== undefined) {
+        const node = await this.loadProgressNode(tx, id);
+        node.mode = mode;
+        if (input.khoiLuongPhaiLam !== undefined) node.plannedQtyScaled = plannedScaled;
+        if (input.ngayBatDau) node.startDate = input.ngayBatDau.toISOString().slice(0, 10);
+        const calendar = await this.progressCalendar(tx);
+        progressPercent = percentFromBp(effectiveOf(node, calendar, vnDate(new Date())).bp);
       }
       await tx.workTask.update({
         where: { id },
@@ -358,6 +467,10 @@ export class WorkTasksController {
           private: input.riengTu ?? task.private,
           progressMode: mode,
           progressPercent,
+          plannedQty: input.khoiLuongPhaiLam === undefined ? undefined : plannedScaled == null ? null : scaledToText(plannedScaled),
+          qtyUnit: input.donViKhoiLuong === undefined ? undefined : input.donViKhoiLuong,
+          weightInParent: input.tyTrongViecCha,
+          startDate: input.ngayBatDau,
           reviewerId: input.nguoiDuyetKetQuaId === undefined ? task.reviewerId : input.nguoiDuyetKetQuaId,
         },
       });
@@ -404,6 +517,7 @@ export class WorkTasksController {
     const input = parseInput(ProgressInput, body ?? {});
     this.assertAssignee(task, me);
     this.assertOpenWork(task);
+    if (isNewProgressMode(task.progressMode)) throw new BadRequestException('Cách tính này báo bằng đường báo tiến độ.');
     if (task.progressMode === 'THEO_VIEC_CON' && input.phanTram !== undefined) throw new BadRequestException('Phần trăm đang tính theo việc con.');
     if (task.progressMode === 'THEO_DANH_MUC' && input.phanTram !== undefined) throw new BadRequestException('Phần trăm đang tính theo danh mục kiểm.');
     if (task.progressMode === 'NHAP_TAY' && input.phanTram === undefined) throw new BadRequestException('Phải nhập phần trăm.');
@@ -420,13 +534,23 @@ export class WorkTasksController {
     this.assertOpenWork(task);
     const item = task.checks.find((check) => check.id === itemId);
     if (!item) throw new NotFoundException('Không tìm thấy mục kiểm.');
-    const done = input.xong ?? true;
+    if (input.boQua && input.xong) throw new BadRequestException('Không vừa đánh dấu xong vừa bỏ qua.');
+    if (input.boQua && !input.lyDo) throw new BadRequestException('Phải ghi lý do bỏ qua.');
+    const done = input.boQua ? false : (input.xong ?? true);
     await this.prisma.$transaction(async (tx) => {
-      await tx.workTaskCheckItem.update({ where: { id: itemId }, data: { done, doneById: done ? me.userId : null, doneAt: done ? new Date() : null, skipReason: done ? null : item.skipReason } });
+      await tx.workTaskCheckItem.update({
+        where: { id: itemId },
+        data: input.boQua
+          ? { done: false, doneById: null, doneAt: null, skipReason: input.lyDo, skipped: true }
+          : { done, doneById: done ? me.userId : null, doneAt: done ? new Date() : null, skipReason: done ? null : item.skipReason, skipped: done ? false : item.skipped },
+      });
       const items = await tx.workTaskCheckItem.findMany({ where: { taskId: id }, select: { done: true, skipReason: true } });
       const status = task.status === 'DA_NHAN' ? 'DANG_LAM' : task.status;
       await this.mark(tx, id, task.status, { status, ...(task.progressMode === 'THEO_DANH_MUC' ? { progressPercent: checklistPercent(items) } : {}) });
-      await tx.workTaskEvent.create({ data: { taskId: id, kind: 'CAP_NHAT', actorId: me.userId, content: done ? `Xong mục: ${item.content}` : `Bỏ đánh dấu: ${item.content}` } });
+      const content = input.boQua ? `Bỏ qua mục: ${item.content}` : done ? `Xong mục: ${item.content}` : `Bỏ đánh dấu: ${item.content}`;
+      await tx.workTaskEvent.create({ data: { taskId: id, kind: 'CAP_NHAT', actorId: me.userId, content } });
+      if (task.progressMode === 'DANH_MUC_KIEM') await this.syncEffectivePercent(tx, id);
+      await this.refreshParent(tx, id);
     });
     return this.detail(me, id);
   }
@@ -508,7 +632,7 @@ export class WorkTasksController {
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
       for (const [itemId, reason] of skips) {
-        await tx.workTaskCheckItem.updateMany({ where: { id: itemId, taskId: id, done: false }, data: { skipReason: reason } });
+        await tx.workTaskCheckItem.updateMany({ where: { id: itemId, taskId: id, done: false }, data: { skipReason: reason, skipped: true } });
       }
       const data = task.needsResultApproval
         ? { status: 'CHO_DUYET_KET_QUA' as const, reportedDoneAt: now, resultText: input.ketQua ?? null, progressPercent: 100 }
@@ -614,6 +738,131 @@ export class WorkTasksController {
       await this.refreshParent(tx, id);
     });
     return this.detail(me, id);
+  }
+
+  @Post('cong-viec/:id/bao-tien-do')
+  async reportProgress(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const task = await this.actorTask(me, id);
+    const input = parseInput(ProgressReportInput, body ?? {});
+    this.assertAssignee(task, me);
+    this.assertOpenWork(task);
+    if (!isNewProgressMode(task.progressMode)) throw new BadRequestException('Cách tính này cập nhật bằng đường cập nhật cũ.');
+    const now = new Date();
+    const expected = this.dayOrNull(input.ngayDuKienXong);
+    await this.prisma.$transaction(async (tx) => {
+      const node = await this.loadProgressNode(tx, id);
+      const calendar = await this.progressCalendar(tx);
+      const today = vnDate(now);
+      let doneScaled: bigint | null = null;
+      if (task.progressMode === 'KHOI_LUONG') {
+        if (input.khoiLuongDaLam === undefined) throw new BadRequestException('Phải nhập khối lượng đã làm.');
+        doneScaled = decimalToScaled(input.khoiLuongDaLam);
+        if (doneScaled == null) throw new BadRequestException('Khối lượng phải là số không âm, tối đa 4 chữ số lẻ.');
+        node.doneQtyScaled = doneScaled;
+      }
+      let snapshot: number | null;
+      if (task.progressMode === 'TU_NHAP') {
+        if (input.phanTramPhanVan === undefined) throw new BadRequestException('Phải nhập phần trăm phần vạn.');
+        snapshot = input.phanTramPhanVan;
+      } else {
+        snapshot = computerPercentBp(node, calendar, today);
+      }
+      if (snapshot == null) throw new BadRequestException(this.modeBlockReason(node, calendar) ?? 'Chưa tính được tiến độ.');
+      const status = task.status === 'DA_NHAN' ? 'DANG_LAM' : task.status;
+      node.reportedPercentBp = snapshot;
+      node.reportedAt = now;
+      node.status = status;
+      const effective = effectiveOf(node, calendar, today);
+      await this.mark(tx, id, task.status, {
+        status,
+        progressPercent: percentFromBp(effective.bp),
+        reportedPercentBp: snapshot,
+        reportedAt: now,
+        reportedExpectedOn: expected,
+        reportedDoneQty: task.progressMode === 'KHOI_LUONG' && doneScaled != null ? scaledToText(doneScaled) : null,
+      });
+      await tx.workTaskProgressReport.create({
+        data: {
+          taskId: id,
+          reportedById: me.userId,
+          at: now,
+          progressMode: task.progressMode,
+          percentBp: snapshot,
+          doneQty: doneScaled == null ? null : scaledToText(doneScaled),
+          expectedOn: expected,
+          note: input.ghiChu || null,
+        },
+      });
+      await tx.workTaskEvent.create({ data: { taskId: id, kind: 'CAP_NHAT', actorId: me.userId, at: now, content: input.ghiChu || 'Cập nhật tiến độ.' } });
+      await this.refreshParent(tx, id);
+    });
+    return this.detail(me, id);
+  }
+
+  @Post('cong-viec/:id/cham-tien-do')
+  async assessProgress(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const task = await this.actorTask(me, id);
+    const input = parseInput(ProgressAssessInput, body ?? {});
+    if (task.status === 'HUY' || task.status === 'TU_CHOI_NHAN') throw new ConflictException('Không chấm được việc đã hủy hoặc đã từ chối nhận.');
+    if (task.assignerId === task.assigneeId) throw new ForbiddenException('Việc tự giao không có bước chấm.');
+    if (task.assigneeId === me.userId) throw new ForbiddenException('Người thực hiện không chấm việc của mình.');
+    if (me.userId !== task.assignerId && me.userId !== task.reviewerId) throw new ForbiddenException('Chỉ người giao hoặc người duyệt kết quả mới chấm tiến độ.');
+    const now = new Date();
+    const expected = this.dayOrNull(input.ngayDuKienXong);
+    await this.prisma.$transaction(async (tx) => {
+      if (input.baoCaoId) {
+        const report = await tx.workTaskProgressReport.findFirst({ where: { id: input.baoCaoId, taskId: id }, select: { id: true } });
+        if (!report) throw new BadRequestException('Báo cáo được chấm không thuộc việc này.');
+      }
+      const node = await this.loadProgressNode(tx, id);
+      node.assessedPercentBp = input.phanTramPhanVan;
+      node.assessedAt = now;
+      const calendar = await this.progressCalendar(tx);
+      const effective = effectiveOf(node, calendar, vnDate(now));
+      await tx.workTaskProgressAssessment.create({
+        data: {
+          taskId: id,
+          reportId: input.baoCaoId ?? null,
+          assessedById: me.userId,
+          at: now,
+          percentBp: input.phanTramPhanVan,
+          expectedOn: expected,
+          comment: input.nhanXet || null,
+        },
+      });
+      await tx.workTask.update({
+        where: { id },
+        data: {
+          assessedPercentBp: input.phanTramPhanVan,
+          assessedAt: now,
+          assessedExpectedOn: expected,
+          progressPercent: percentFromBp(effective.bp),
+        },
+      });
+      await tx.workTaskEvent.create({ data: { taskId: id, kind: 'CAP_NHAT', actorId: me.userId, at: now, content: input.nhanXet || 'Người giao chấm tiến độ.' } });
+      await this.refreshParent(tx, id);
+    });
+    return this.detail(me, id);
+  }
+
+  @Put('cong-viec/:id/bao-tien-do/:baoCaoId')
+  rejectReportPut(@CurrentUser() me: UserContext) {
+    this.rejectProgressEdit(me);
+  }
+
+  @Delete('cong-viec/:id/bao-tien-do/:baoCaoId')
+  rejectReportDelete(@CurrentUser() me: UserContext) {
+    this.rejectProgressEdit(me);
+  }
+
+  @Put('cong-viec/:id/cham-tien-do/:chamId')
+  rejectAssessPut(@CurrentUser() me: UserContext) {
+    this.rejectProgressEdit(me);
+  }
+
+  @Delete('cong-viec/:id/cham-tien-do/:chamId')
+  rejectAssessDelete(@CurrentUser() me: UserContext) {
+    this.rejectProgressEdit(me);
   }
 
   // ----------------------------------------------------------------
@@ -748,13 +997,101 @@ export class WorkTasksController {
     });
   }
 
-  private async refreshParent(tx: Tx, childId: string): Promise<void> {
+  private async refreshParent(tx: Tx, childId: string, depth = 0): Promise<void> {
+    if (depth >= 3) return;
     const child = await tx.workTask.findUnique({ where: { id: childId }, select: { parentId: true } });
     if (!child?.parentId) return;
     const parent = await tx.workTask.findUnique({ where: { id: child.parentId }, select: { id: true, progressMode: true, status: true } });
-    if (!parent || parent.progressMode !== 'THEO_VIEC_CON' || parent.status === 'HOAN_THANH' || parent.status === 'HUY') return;
-    const children = await tx.workTask.findMany({ where: { parentId: parent.id }, select: { status: true } });
-    await tx.workTask.update({ where: { id: parent.id }, data: { progressPercent: childPercent(children) } });
+    if (!parent || parent.status === 'HOAN_THANH' || parent.status === 'HUY') return;
+    if (parent.progressMode === 'THEO_VIEC_CON') {
+      const children = await tx.workTask.findMany({ where: { parentId: parent.id }, select: { status: true } });
+      await tx.workTask.update({ where: { id: parent.id }, data: { progressPercent: childPercent(children) } });
+      return;
+    }
+    if (parent.progressMode === 'VIEC_CON_TY_TRONG') {
+      await this.syncEffectivePercent(tx, parent.id);
+      await this.refreshParent(tx, parent.id, depth + 1);
+    }
+  }
+
+  private async syncEffectivePercent(tx: Tx, id: string): Promise<void> {
+    const node = await this.loadProgressNode(tx, id);
+    const calendar = await this.progressCalendar(tx);
+    const effective = effectiveOf(node, calendar, vnDate(new Date()));
+    await tx.workTask.update({ where: { id }, data: { progressPercent: percentFromBp(effective.bp) } });
+  }
+
+  private async progressCalendar(db: Tx | PrismaService = this.prisma): Promise<WorkCalendar> {
+    const config = await giaoViecConfig(db);
+    const holidays = await db.holiday.findMany({ select: { date: true } });
+    const off = holidays.map((row) => row.date.toISOString().slice(0, 10));
+    return { ngayLamViec: [...config.ngayLamViec], ngayNghi: [...new Set([...config.ngayNghi, ...off])] };
+  }
+
+  private async loadProgressNode(db: Tx | PrismaService, id: string): Promise<ProgressNode> {
+    const row = await db.workTask.findUniqueOrThrow({ where: { id }, include: PROGRESS_TREE });
+    return this.toProgressNode(row as ProgressRow);
+  }
+
+  private toProgressNode(row: ProgressRow): ProgressNode {
+    return {
+      mode: row.progressMode,
+      status: row.status,
+      progressPercent: row.progressPercent,
+      plannedQtyScaled: this.decimalScaled(row.plannedQty),
+      doneQtyScaled: this.decimalScaled(row.reportedDoneQty),
+      weight: row.weightInParent,
+      startDate: isoDay(row.startDate),
+      dueDate: vnDate(row.effectiveDueAt),
+      reportedDone: row.reportedDoneAt != null || row.status === 'CHO_DUYET_KET_QUA' || row.status === 'HOAN_THANH',
+      reportedPercentBp: row.reportedPercentBp,
+      reportedAt: row.reportedAt,
+      assessedPercentBp: row.assessedPercentBp,
+      assessedAt: row.assessedAt,
+      reportedExpectedOn: isoDay(row.reportedExpectedOn),
+      assessedExpectedOn: isoDay(row.assessedExpectedOn),
+      checks: row.checks.map((item) => ({ weight: item.weight, done: item.done, skipped: item.skipped, hasSkipReason: Boolean(item.skipReason) })),
+      children: (row.children ?? []).map((child) => this.toProgressNode(child)),
+    };
+  }
+
+  private decimalScaled(value: Prisma.Decimal | null): bigint | null {
+    if (value == null) return null;
+    return decimalToScaled(value.toFixed(4));
+  }
+
+  private parsePlannedQty(text: string | null | undefined): bigint | null {
+    if (text == null) return null;
+    const scaled = decimalToScaled(text);
+    if (scaled == null || scaled <= 0n) throw new BadRequestException('Khối lượng phải làm phải lớn hơn 0.');
+    return scaled;
+  }
+
+  private assertMode(mode: string, facts: ModeFacts): void {
+    const reason = rejectProgressMode(mode, facts);
+    if (reason) throw new BadRequestException(reason);
+  }
+
+  private dayOrNull(value: string | null | undefined): Date | null {
+    if (value == null) return null;
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new BadRequestException('Ngày không tồn tại.');
+    return date;
+  }
+
+  private rejectProgressEdit(me: UserContext): never {
+    this.requireUse(me);
+    throw new BadRequestException(progressAppendOnlyMessage());
+  }
+
+  private modeBlockReason(node: ProgressNode, calendar: WorkCalendar): string | null {
+    return rejectProgressMode(node.mode, {
+      plannedScaled: node.plannedQtyScaled,
+      countableChecks: node.checks.filter((item) => !item.skipped).length,
+      validChildren: node.children.filter((child) => child.status !== 'HUY' && child.status !== 'TU_CHOI_NHAN').length,
+      startDate: node.startDate,
+      workingSpan: node.startDate && node.dueDate ? inclusiveWorkingDays(node.startDate, node.dueDate, calendar) : 0,
+    });
   }
 
   private async detail(me: UserContext, id: string) {
@@ -765,6 +1102,18 @@ export class WorkTasksController {
     const person = (userId: string) => ({ id: userId, hoTen: names.get(userId) ?? '' });
     const pending = task.extensions[0] ?? null;
     const links = await Promise.all(task.links.map((link) => presentLink(this.prisma, me, link)));
+    const [reports, assessments, node, calendar] = await Promise.all([
+      this.prisma.workTaskProgressReport.findMany({ where: { taskId: task.id }, orderBy: [{ at: 'asc' }, { id: 'asc' }] }),
+      this.prisma.workTaskProgressAssessment.findMany({ where: { taskId: task.id }, orderBy: [{ at: 'asc' }, { id: 'asc' }] }),
+      this.loadProgressNode(this.prisma, task.id),
+      this.progressCalendar(),
+    ]);
+    const today = vnDate(new Date());
+    const computer = computerPercentBp(node, calendar, today);
+    const effective = effectiveOf(node, calendar, today);
+    const expectedOn = inForceExpectedOn(node);
+    const latestReport = reports.at(-1) ?? null;
+    const latestAssess = assessments.at(-1) ?? null;
     return {
       id: task.id,
       so: task.number,
@@ -784,6 +1133,21 @@ export class WorkTasksController {
       riengTu: task.private,
       phanTram: task.progressPercent,
       cheDoTienDo: task.progressMode,
+      khoiLuongPhaiLam: qtyText(task.plannedQty),
+      donViKhoiLuong: task.qtyUnit,
+      tyTrongViecCha: task.weightInParent,
+      tienDo: {
+        cachTinh: task.progressMode,
+        phanTramMayTinh: computer,
+        phanTramHieuLuc: effective.bp,
+        nguon: effective.source,
+        duKienTre: isForecastLate(expectedOn, task.effectiveDueAt),
+        ngayDuKienXong: expectedOn,
+        bao: latestReport ? { id: latestReport.id, phanTramPhanVan: latestReport.percentBp, luc: latestReport.at, ngayDuKienXong: isoDay(latestReport.expectedOn), ghiChu: latestReport.note, khoiLuongDaLam: qtyText(latestReport.doneQty) } : null,
+        cham: latestAssess ? { id: latestAssess.id, baoCaoId: latestAssess.reportId, phanTramPhanVan: latestAssess.percentBp, luc: latestAssess.at, ngayDuKienXong: isoDay(latestAssess.expectedOn), nhanXet: latestAssess.comment } : null,
+        lichSuBao: reports.map((row) => ({ id: row.id, phanTramPhanVan: row.percentBp, luc: row.at, ngayDuKienXong: isoDay(row.expectedOn), ghiChu: row.note, khoiLuongDaLam: qtyText(row.doneQty), cachTinh: row.progressMode })),
+        lichSuCham: assessments.map((row) => ({ id: row.id, baoCaoId: row.reportId, phanTramPhanVan: row.percentBp, luc: row.at, ngayDuKienXong: isoDay(row.expectedOn), nhanXet: row.comment })),
+      },
       lucNhan: task.acceptedAt,
       lucBaoXong: task.reportedDoneAt,
       lucHoanThanh: task.completedAt,
@@ -794,7 +1158,7 @@ export class WorkTasksController {
       nguon: task.source,
       nguoiDuyetKetQuaId: task.reviewerId,
       ketQua: task.resultText,
-      danhMuc: task.checks.map((item) => ({ id: item.id, thuTu: item.sortOrder, noiDung: item.content, xong: item.done, lyDoBoQua: item.skipReason })),
+      danhMuc: task.checks.map((item) => ({ id: item.id, thuTu: item.sortOrder, noiDung: item.content, xong: item.done, lyDoBoQua: item.skipReason, tyTrong: item.weight, boQua: item.skipped })),
       viecCon: task.children.map((child) => ({ id: child.id, so: child.number, tieuDe: child.title, trangThai: child.status, phanTram: child.progressPercent })),
       lienKet: links,
       suKien: task.events.map((event) => ({ id: event.id, loai: event.kind, nguoiId: event.actorId, luc: event.at, noiDung: event.content })),

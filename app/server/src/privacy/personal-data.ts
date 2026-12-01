@@ -135,6 +135,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Không gửi nội dung báo cáo ra AI ngoài ở bản này. ' + KEEP_DOCUMENT,
   },
+  // M30-3 (docs/63 mục 4.10; PL-17): người báo và người chấm tiến độ việc. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'TIEN_DO_VIEC', chuThe: 'NGUOI_DUNG', ten: 'Báo cáo tiến độ và lần chấm tiến độ việc',
+    truong: ['WorkTaskProgressReport.reportedById', 'WorkTaskProgressAssessment.assessedById'],
+    mucDich: 'Ghi ai báo tiến độ việc và ai chấm lại phần trăm, ngày dự kiến xong (M30).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Bảng chỉ thêm, không sửa, không xóa. ' + KEEP_DOCUMENT,
+  },
 ];
 
 /** Cột trỏ tới người dùng trên chứng từ, vết thao tác: GIỮ khi xử lý yêu cầu xóa, đếm để báo trong kết quả. */
@@ -397,6 +405,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M30-1: người tạo nhãn việc, người gắn nhãn — vết thao tác trên hồ sơ giao việc, giữ.
   'WorkLabel.createdById',
   'WorkTaskLabel.addedById',
+  // M30-3 (docs/63 mục 4.10): người báo tiến độ và người chấm — hồ sơ việc, chỉ thêm, giữ.
+  'WorkTaskProgressReport.reportedById',
+  'WorkTaskProgressAssessment.assessedById',
   // M21-1: người lập loại công việc, người gắn dòng BOQ, người lập/trình/duyệt định mức hao phí nội bộ — chứng từ quản trị, vết duyệt, giữ.
   'WorkType.createdById',
   'BoqLineWorkType.assignedById',

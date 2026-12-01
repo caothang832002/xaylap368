@@ -30,6 +30,11 @@ export const PROGRESS_MODE_LABELS: Record<string, string> = {
   NHAP_TAY: 'Nhập tay',
   THEO_VIEC_CON: 'Theo việc con',
   THEO_DANH_MUC: 'Theo danh mục kiểm',
+  TU_NHAP: 'Tự nhập',
+  KHOI_LUONG: 'Theo khối lượng',
+  DANH_MUC_KIEM: 'Theo danh mục kiểm',
+  VIEC_CON_TY_TRONG: 'Theo tỷ trọng việc con',
+  THOI_GIAN: 'Theo thời gian',
 };
 
 export const MEMBER_ROLE_LABELS: Record<string, string> = {
@@ -373,6 +378,8 @@ export interface GiaoViecConfig {
   ngayChoDuyetKetQua: number;
   tuHoanThanh: boolean;
   mocNhacNgay: number;
+  /** null = không nhắc khi chưa báo tiến độ. */
+  nhacBaoTienDoSauNgay: number | null;
   ngayLamViec: number[];
   ngayNghi: string[];
 }

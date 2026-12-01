@@ -17,6 +17,8 @@ export interface GiaoViecConfig extends WorkCalendar {
   tuHoanThanh: boolean;
   /** Mốc nhắc trước hạn, số ngày làm việc (M20-2). */
   mocNhacNgay: number;
+  /** M30-3 (docs/63 mục 4.3): việc đang làm chưa báo tiến độ quá bấy nhiêu ngày làm việc thì nhắc. null = không nhắc. */
+  nhacBaoTienDoSauNgay: number | null;
 }
 
 export const DEFAULT_GIAO_VIEC_CONFIG: GiaoViecConfig = {
@@ -26,6 +28,7 @@ export const DEFAULT_GIAO_VIEC_CONFIG: GiaoViecConfig = {
   ngayChoDuyetKetQua: 3,
   tuHoanThanh: true,
   mocNhacNgay: 1,
+  nhacBaoTienDoSauNgay: null,
   ngayLamViec: [1, 2, 3, 4, 5],
   ngayNghi: [],
 };
@@ -40,6 +43,12 @@ function intIn(value: unknown, min: number, max: number, fallback: number): numb
 
 function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
+}
+
+/** Thiếu, rỗng, null hoặc không phải số nguyên 1..60 thì không nhắc. */
+function reminderDays(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 60 ? value : null;
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -63,6 +72,7 @@ export function giaoViecConfigFrom(value: unknown): GiaoViecConfig {
     ngayChoDuyetKetQua: intIn(stored.ngayChoDuyetKetQua, 0, 60, base.ngayChoDuyetKetQua),
     tuHoanThanh: bool(stored.tuHoanThanh, base.tuHoanThanh),
     mocNhacNgay: intIn(stored.mocNhacNgay, 0, 60, base.mocNhacNgay),
+    nhacBaoTienDoSauNgay: reminderDays(stored.nhacBaoTienDoSauNgay),
     ngayLamViec: working.length > 0 ? working : [...base.ngayLamViec],
     ngayNghi: off,
   };

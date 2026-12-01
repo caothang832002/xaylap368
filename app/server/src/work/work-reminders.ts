@@ -4,8 +4,9 @@
 import type { UserContext } from '../access/user-context.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween, type ReminderLevel } from '../reminders/reminders.js';
-import { addCalendarDays, addCalendarWorkingDays, startOfVnDay, vnDate, workingDaysAfter, workingHoursElapsed } from './work-calendar.js';
+import { addCalendarDays, addCalendarWorkingDays, endOfVnDay, startOfVnDay, vnDate, workingDaysAfter, workingHoursElapsed } from './work-calendar.js';
 import { giaoViecConfig } from './work-config.js';
+import { inForceExpectedOn, isForecastLate } from './work-progress.js';
 import { occurrenceDates, type RecurringRuleName } from './work-recurrence.js';
 
 export const WORK_WATCH_PREF = 'nhacCongViec';
@@ -94,6 +95,23 @@ export async function workReminders(prisma: PrismaService, me: UserContext, at: 
   const items: WorkReminder[] = [];
   const overdue: OverdueDraft[] = [];
   const seenOverdue = new Set<string>();
+  const silenceAnchors = new Map<string, string>();
+  if (!me.external && config.nhacBaoTienDoSauNgay != null) {
+    const pending = tasks.filter((task) => task.status === 'DANG_LAM' && task.assigneeId === userId && task.reportedAt == null);
+    const started = pending.length === 0
+      ? []
+      : await prisma.workTaskEvent.findMany({
+        where: { taskId: { in: pending.map((task) => task.id) }, kind: 'BAT_DAU' },
+        orderBy: { at: 'asc' },
+        select: { taskId: true, at: true },
+      });
+    const firstStart = new Map<string, Date>();
+    for (const event of started) if (!firstStart.has(event.taskId)) firstStart.set(event.taskId, event.at);
+    for (const task of pending) {
+      const anchorAt = firstStart.get(task.id) ?? task.acceptedAt ?? task.createdAt;
+      silenceAnchors.set(task.id, vnDate(anchorAt));
+    }
+  }
   for (const task of tasks) {
     const asAssignee = task.assigneeId === userId;
     const asAssigner = task.assignerId === userId && task.assignerId !== task.assigneeId;
@@ -126,6 +144,28 @@ export async function workReminders(prisma: PrismaService, me: UserContext, at: 
     }
     if (task.status === 'HOAN_THANH' && task.completedAt && watching && remindersOn && vnDate(task.completedAt) === day) {
       items.push({ loai: 'CONG_VIEC', id: task.id, khoaId: `${task.id}:xong`, duAnId: task.projectId, moTa: `${label}: đã hoàn thành`, hetHan: task.completedAt, muc: levelMoc(0, at, task.completedAt) });
+    }
+    // M30-3 (docs/63 mục 4.3): dự kiến trễ — một khóa theo việc và ngày dự kiến, chỉ người giao.
+    if (!me.external && task.assignerId === userId) {
+      const expected = inForceExpectedOn({
+        reportedAt: task.reportedAt,
+        assessedAt: task.assessedAt,
+        reportedPercentBp: task.reportedPercentBp,
+        assessedPercentBp: task.assessedPercentBp,
+        reportedExpectedOn: task.reportedExpectedOn ? task.reportedExpectedOn.toISOString().slice(0, 10) : null,
+        assessedExpectedOn: task.assessedExpectedOn ? task.assessedExpectedOn.toISOString().slice(0, 10) : null,
+      });
+      if (isForecastLate(expected, task.effectiveDueAt) && expected) {
+        const hetHan = endOfVnDay(expected);
+        items.push({ loai: 'CONG_VIEC', id: task.id, khoaId: `${task.id}:du-kien-tre:${expected}`, duAnId: task.projectId, moTa: `${label}: dự kiến trễ`, hetHan, muc: { kind: 'MOC', moc: 0, daysLeft: daysBetween(at, hetHan) } });
+      }
+    }
+    // Chưa báo tiến độ: chỉ khi cấu hình đặt số ngày, việc đang làm, nhắc người thực hiện.
+    if (!me.external && config.nhacBaoTienDoSauNgay != null && task.status === 'DANG_LAM' && task.assigneeId === userId) {
+      const anchor = task.reportedAt ? vnDate(task.reportedAt) : silenceAnchors.get(task.id);
+      if (anchor && workingDaysAfter(anchor, day, config) > config.nhacBaoTienDoSauNgay) {
+        items.push({ loai: 'CONG_VIEC', id: task.id, khoaId: `${task.id}:chua-bao:${anchor}`, duAnId: task.projectId, moTa: `${label}: chưa báo tiến độ`, hetHan: task.effectiveDueAt, muc: { kind: 'MOC', moc: 0, daysLeft: daysBetween(at, task.effectiveDueAt) } });
+      }
     }
   }
   if (overdue.length > 5) items.push(summaryOf(overdue, day, at));
