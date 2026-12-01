@@ -1,8 +1,12 @@
 // M29-1 (docs/62 mục 4.1–4.3, 4.8): nhắn tin 1–1 và nhóm. Đọc chỉ theo thành viên.
 // M29-2: nhóm tự gom và cuộc trò chuyện gắn đối tượng — danh sách thành viên do chat-groups đồng bộ.
+// M29-3 (docs/62 mục 3.2, 4.2): tệp, ảnh thu nhỏ, vị trí, tìm bỏ dấu, tải tin theo trang.
 // seq cấp trong giao dịch sau khi khóa dòng cuộc trò chuyện. createdAt là giờ máy chủ — chứng cứ nội bộ CHUA-DOI-CHIEU (PL-16).
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { UserContext } from '../access/user-context.js';
+import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { loadUserContext } from '../auth/auth.guard.js';
 import { toAuditJson, writeAudit } from '../common/audit.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -10,8 +14,11 @@ import type { ChatNotifyLevel } from '../generated/prisma/enums.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { canViewChatObject } from './chat-object-access.js';
 import { applyLienLacPatch, lienLacConfig, lienLacJson, LIEN_LAC_SETTING_KEY, type LienLacConfig, type LienLacPatch } from './chat-config.js';
+import {
+  CHAT_FILE_TYPE, chatFileName, deviceMapLink, fileTooLarge, hasChatThumbnail, inspectChatFile, prepareChatThumbnail, removeStoredFile, storeChatBytes, WAREHOUSE_HINT,
+} from './chat-files.js';
 import { autoMembership, resyncAutoGroups } from './chat-groups.js';
-import { BODY_MAX, DEFAULT_NOTIFY_SCOPE, directKey, MAX_GROUP_MEMBERS, recallAllowed, RECALLED_LABEL, shouldPush, SNAPSHOT_MAX, type NotifyLevel } from './chat-rules.js';
+import { BODY_MAX, DEFAULT_NOTIFY_SCOPE, directKey, MAX_GROUP_MEMBERS, recallAllowed, RECALLED_LABEL, searchTextOf, shouldPush, SNAPSHOT_MAX, type NotifyLevel } from './chat-rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -28,12 +35,25 @@ type MessageRow = Prisma.ChatMessageGetPayload<{ include: typeof messageInclude 
 
 export interface SendInput {
   clientMessageId: string;
-  noiDung: string;
+  noiDung: string | null;
+  kind: 'VAN_BAN' | 'VI_TRI';
   traLoiId?: string;
   nhac: string[];
   nhacTatCa: boolean;
   soanLuc: Date | null;
   guiKhiMatMang: boolean;
+  viDo: string | null;
+  kinhDo: string | null;
+  doChinhXac: number | null;
+  nhan: string | null;
+}
+
+interface StoredFile {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  sha256: string;
 }
 
 function seesHistory(source: MemberRow['source'], config: LienLacConfig): boolean {
@@ -75,7 +95,35 @@ async function requireReadable(prisma: PrismaService, me: UserContext, conversat
   return { config, ...pair };
 }
 
-function presentMessage(message: MessageRow, names: Map<string, string>) {
+function presentFile(conversationId: string, file: StoredFile) {
+  const coThuNho = hasChatThumbnail(file.mimeType);
+  const duongDan = `/lien-lac/cuoc-tro-chuyen/${conversationId}/tep/${file.id}`;
+  return {
+    id: file.id,
+    tenTep: file.fileName,
+    loaiTep: file.mimeType,
+    kichThuoc: file.size,
+    sha256: file.sha256,
+    coThuNho,
+    duongDan,
+    thuNho: coThuNho ? `${duongDan}/thu-nho` : null,
+  };
+}
+
+function presentLocation(message: MessageRow) {
+  if (message.recalledAt || message.latitude == null || message.longitude == null) return null;
+  const viDo = message.latitude.toString();
+  const kinhDo = message.longitude.toString();
+  return {
+    viDo,
+    kinhDo,
+    doChinhXac: message.accuracyMeters,
+    nhan: message.locationLabel,
+    lienKet: deviceMapLink(viDo, kinhDo),
+  };
+}
+
+function presentMessage(message: MessageRow, names: Map<string, string>, files: StoredFile[]) {
   const recalled = Boolean(message.recalledAt);
   const quotedRecalled = Boolean(message.replyTo?.recalledAt);
   return {
@@ -91,6 +139,8 @@ function presentMessage(message: MessageRow, names: Map<string, string>) {
       : null,
     nhac: message.mentionUserIds,
     nhacTatCa: message.mentionAll,
+    viTri: presentLocation(message),
+    tep: recalled ? [] : files.map((file) => presentFile(message.conversationId, file)),
     taoLuc: message.createdAt,
     soanLuc: message.clientCreatedAt,
     guiKhiMatMang: message.queuedOffline,
@@ -98,9 +148,29 @@ function presentMessage(message: MessageRow, names: Map<string, string>) {
   };
 }
 
+async function filesFor(db: Db, rows: MessageRow[]): Promise<Map<string, StoredFile[]>> {
+  const grouped = new Map<string, StoredFile[]>();
+  const ids = rows.filter((row) => !row.recalledAt).map((row) => row.id);
+  if (!ids.length) return grouped;
+  const files = await db.attachment.findMany({
+    where: { entityType: CHAT_FILE_TYPE, entityId: { in: ids } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, entityId: true, fileName: true, mimeType: true, size: true, sha256: true },
+  });
+  for (const file of files) {
+    const list = grouped.get(file.entityId) ?? [];
+    list.push(file);
+    grouped.set(file.entityId, list);
+  }
+  return grouped;
+}
+
 async function presentMessages(db: Db, rows: MessageRow[]) {
-  const names = await nameMap(db, rows.map((row) => row.senderId));
-  return rows.map((row) => presentMessage(row, names));
+  const [names, files] = await Promise.all([
+    nameMap(db, rows.map((row) => row.senderId)),
+    filesFor(db, rows),
+  ]);
+  return rows.map((row) => presentMessage(row, names, files.get(row.id) ?? []));
 }
 
 async function presentById(db: Db, id: string) {
@@ -192,7 +262,7 @@ async function addSystemMessage(tx: Prisma.TransactionClient, conversationId: st
   await lockConversation(tx, conversationId);
   const seq = await nextSeq(tx, conversationId, at);
   // Giờ máy chủ của tin hệ thống: chứng cứ nội bộ CHUA-DOI-CHIEU (PL-16).
-  await tx.chatMessage.create({ data: { conversationId, seq, senderId, kind: 'HE_THONG', body, createdAt: at } });
+  await tx.chatMessage.create({ data: { conversationId, seq, senderId, kind: 'HE_THONG', body, searchText: searchTextOf([body]), createdAt: at } });
   await bumpRead(tx, conversationId, senderId, seq);
 }
 
@@ -575,18 +645,31 @@ export async function muteConversation(prisma: PrismaService, me: UserContext, c
 
 export async function listMessages(prisma: PrismaService, me: UserContext, conversationId: string, beforeSeq: number | null, limit: number) {
   const { conversation: _conversation, member } = await requireReadable(prisma, me, conversationId);
-  const rows = await prisma.chatMessage.findMany({
+  const fetched = await prisma.chatMessage.findMany({
     where: { ...visibleWhere(conversationId, member), ...(beforeSeq ? { seq: { lt: beforeSeq } } : {}) },
     orderBy: { seq: 'desc' },
-    take: limit,
+    take: limit + 1,
     include: messageInclude,
   });
+  const conTrang = fetched.length > limit;
+  const rows = conTrang ? fetched.slice(0, limit) : fetched;
   rows.reverse();
-  return { tin: await presentMessages(prisma, rows) };
+  return { tin: await presentMessages(prisma, rows), conTrang, truocSeq: conTrang ? rows[0]?.seq ?? null : null };
+}
+
+async function quoteSnapshot(tx: Prisma.TransactionClient, quoted: { id: string; body: string | null; locationLabel: string | null; kind: string }): Promise<string | null> {
+  let text = quoted.body ?? quoted.locationLabel;
+  if (!text && (quoted.kind === 'ANH' || quoted.kind === 'TEP')) {
+    const file = await tx.attachment.findFirst({ where: { entityType: CHAT_FILE_TYPE, entityId: quoted.id }, select: { fileName: true } });
+    text = file?.fileName ?? null;
+  }
+  return text ? text.slice(0, SNAPSHOT_MAX) : null;
 }
 
 export async function sendMessage(prisma: PrismaService, me: UserContext, conversationId: string, input: SendInput) {
-  if (input.noiDung.length > BODY_MAX) throw new BadRequestException('Nội dung tin vượt 4.000 ký tự.');
+  if (input.noiDung && input.noiDung.length > BODY_MAX) throw new BadRequestException('Nội dung tin vượt 4.000 ký tự.');
+  if (input.kind === 'VAN_BAN' && !input.noiDung?.trim()) throw new BadRequestException('Nội dung tin không được để trống.');
+  if (input.kind === 'VI_TRI' && (!input.viDo || !input.kinhDo)) throw new BadRequestException('Tin vị trí cần vĩ độ và kinh độ.');
   const config = await lienLacConfig(prisma);
   const mentionIds = [...new Set(input.nhac)];
   const messageId = await prisma.$transaction(async (tx) => {
@@ -621,10 +704,11 @@ export async function sendMessage(prisma: PrismaService, me: UserContext, conver
       if (!quoted || quoted.recalledAt) throw new BadRequestException('Tin được trích không ở trong cuộc trò chuyện này.');
       if (member.leftAt && quoted.createdAt > member.leftAt) throw new BadRequestException('Tin được trích không ở trong cuộc trò chuyện này.');
       replyToId = quoted.id;
-      replySnapshot = quoted.body ? quoted.body.slice(0, SNAPSHOT_MAX) : null;
+      replySnapshot = await quoteSnapshot(tx, quoted);
     }
     const now = new Date();
     const seq = await nextSeq(tx, conversationId, now);
+    const place = input.kind === 'VI_TRI';
     // Giờ máy chủ nhận tin: dùng để sắp xếp và làm căn cứ. Giá trị chứng cứ CHUA-DOI-CHIEU (PL-16).
     const created = await tx.chatMessage.create({
       data: {
@@ -632,12 +716,17 @@ export async function sendMessage(prisma: PrismaService, me: UserContext, conver
         seq,
         senderId: me.userId,
         clientMessageId: input.clientMessageId,
-        kind: 'VAN_BAN',
+        kind: input.kind,
         body: input.noiDung,
         replyToId,
         replySnapshot,
         mentionUserIds: mentionIds,
         mentionAll: input.nhacTatCa,
+        latitude: place ? input.viDo : null,
+        longitude: place ? input.kinhDo : null,
+        accuracyMeters: place ? input.doChinhXac : null,
+        locationLabel: place ? input.nhan : null,
+        searchText: searchTextOf(place ? [input.noiDung, input.nhan] : [input.noiDung]),
         clientCreatedAt: input.soanLuc,
         createdAt: now,
         queuedOffline: input.guiKhiMatMang,
@@ -652,6 +741,7 @@ export async function sendMessage(prisma: PrismaService, me: UserContext, conver
 
 export async function recallMessage(prisma: PrismaService, me: UserContext, conversationId: string, messageId: string) {
   const config = await lienLacConfig(prisma);
+  const removed: string[] = [];
   await prisma.$transaction(async (tx) => {
     await lockConversation(tx, conversationId);
     const { member } = readablePair(await loadConversation(tx, conversationId), me.userId, config);
@@ -663,6 +753,9 @@ export async function recallMessage(prisma: PrismaService, me: UserContext, conv
       if (decision.message.startsWith('Chỉ người gửi')) throw new ForbiddenException(decision.message);
       throw new BadRequestException(decision.message);
     }
+    const files = await tx.attachment.findMany({ where: { entityType: CHAT_FILE_TYPE, entityId: message.id }, select: { storageKey: true } });
+    if (files.length) await tx.attachment.deleteMany({ where: { entityType: CHAT_FILE_TYPE, entityId: message.id } });
+    removed.push(...files.map((file) => file.storageKey));
     const now = new Date();
     await tx.chatMessage.updateMany({ where: { replyToId: message.id }, data: { replySnapshot: null } });
     await tx.chatMessage.update({
@@ -670,6 +763,7 @@ export async function recallMessage(prisma: PrismaService, me: UserContext, conv
       data: {
         body: null,
         replySnapshot: null,
+        searchText: null,
         latitude: null,
         longitude: null,
         accuracyMeters: null,
@@ -679,6 +773,10 @@ export async function recallMessage(prisma: PrismaService, me: UserContext, conv
       },
     });
   }, TX);
+  for (const storageKey of removed) {
+    const still = await prisma.attachment.count({ where: { storageKey } });
+    if (still === 0) await removeStoredFile(storageKey);
+  }
   return presentById(prisma, messageId);
 }
 
@@ -703,11 +801,11 @@ export async function readers(prisma: PrismaService, me: UserContext, conversati
 }
 
 export async function searchMessages(prisma: PrismaService, me: UserContext, conversationId: string, q: string) {
-  const term = q.trim();
-  if (!term || term.length > 200) throw new BadRequestException('Từ tìm không hợp lệ.');
+  const term = searchTextOf([q]);
+  if (!term || q.trim().length > 200) throw new BadRequestException('Từ tìm không hợp lệ.');
   const { member } = await requireReadable(prisma, me, conversationId);
   const rows = await prisma.chatMessage.findMany({
-    where: { ...visibleWhere(conversationId, member), recalledAt: null, body: { contains: term, mode: 'insensitive' } },
+    where: { ...visibleWhere(conversationId, member), recalledAt: null, searchText: { contains: escapeLike(term) } },
     orderBy: { seq: 'desc' },
     take: 50,
     include: messageInclude,
@@ -716,9 +814,150 @@ export async function searchMessages(prisma: PrismaService, me: UserContext, con
   return { tin: await presentMessages(prisma, rows) };
 }
 
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
 export async function listFiles(prisma: PrismaService, me: UserContext, conversationId: string) {
-  await requireReadable(prisma, me, conversationId);
-  return { tep: [] as const };
+  const { member } = await requireReadable(prisma, me, conversationId);
+  const messages = await prisma.chatMessage.findMany({
+    where: { ...visibleWhere(conversationId, member), recalledAt: null, kind: { in: ['ANH', 'TEP'] } },
+    orderBy: { seq: 'desc' },
+    take: 500,
+    select: { id: true, seq: true, createdAt: true },
+  });
+  if (!messages.length) return { tep: [] };
+  const files = await prisma.attachment.findMany({
+    where: { entityType: CHAT_FILE_TYPE, entityId: { in: messages.map((row) => row.id) } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, entityId: true, fileName: true, mimeType: true, size: true, sha256: true },
+  });
+  const byMessage = new Map(messages.map((row) => [row.id, row]));
+  return {
+    tep: files.flatMap((file) => {
+      const message = byMessage.get(file.entityId);
+      if (!message) return [];
+      return [{ ...presentFile(conversationId, file), tinId: message.id, seq: message.seq, taoLuc: message.createdAt }];
+    }),
+  };
+}
+
+export interface ChatFilePayload {
+  buffer: Buffer;
+  mimeType: string;
+  fileName: string;
+}
+
+export async function readChatFile(prisma: PrismaService, me: UserContext, conversationId: string, fileId: string, thumbnail: boolean): Promise<ChatFilePayload> {
+  const { member } = await requireReadable(prisma, me, conversationId);
+  const file = await prisma.attachment.findFirst({ where: { id: fileId, entityType: CHAT_FILE_TYPE } });
+  if (!file) throw new NotFoundException('Không tìm thấy tệp.');
+  const message = await prisma.chatMessage.findFirst({
+    where: { id: file.entityId, ...visibleWhere(conversationId, member), recalledAt: null },
+    select: { id: true },
+  });
+  if (!message) throw new NotFoundException('Không tìm thấy tệp.');
+  let content: Buffer;
+  try {
+    content = await readFile(join(uploadDir(), file.storageKey));
+  } catch {
+    throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
+  }
+  if (sha256(content) !== file.sha256) throw new BadRequestException('Tệp đã bị thay đổi so với lúc tải lên (mã băm không khớp).');
+  if (!thumbnail) {
+    return { buffer: content, mimeType: file.mimeType, fileName: file.fileName };
+  }
+  if (!hasChatThumbnail(file.mimeType)) throw new BadRequestException('Tệp này không có ảnh thu nhỏ.');
+  const thumb = await prepareChatThumbnail(file.storageKey, content, file.mimeType);
+  return { buffer: thumb, mimeType: 'image/jpeg', fileName: file.fileName };
+}
+
+export async function sendChatFile(
+  prisma: PrismaService,
+  me: UserContext,
+  conversationId: string,
+  bytes: Buffer,
+  originalName: string,
+  input: { clientMessageId: string; noiDung: string | null; soanLuc: Date | null; guiKhiMatMang: boolean },
+) {
+  if (input.noiDung && input.noiDung.length > BODY_MAX) throw new BadRequestException('Nội dung tin vượt 4.000 ký tự.');
+  const config = await lienLacConfig(prisma);
+  const inspected = inspectChatFile(chatFileName(originalName), bytes);
+  if (!inspected.ok) throw new BadRequestException(inspected.message);
+  if (fileTooLarge(bytes.length, config.kichThuocTepToiDaMb)) {
+    throw new BadRequestException({ message: WAREHOUSE_HINT, goiY: 'KHO_HO_SO', tuCapQuyen: false });
+  }
+  const stored = await storeChatBytes(bytes);
+  try {
+    if (inspected.thumbnail) await prepareChatThumbnail(stored.storageKey, bytes, inspected.mimeType);
+  } catch (error) {
+    await removeStoredFile(stored.storageKey);
+    throw error;
+  }
+  let reused = false;
+  let messageId: string;
+  try {
+    messageId = await prisma.$transaction(async (tx) => {
+      await lockConversation(tx, conversationId);
+      const existing = await tx.chatMessage.findFirst({ where: { senderId: me.userId, clientMessageId: input.clientMessageId } });
+      const { conversation, member } = readablePair(await loadConversation(tx, conversationId), me.userId, config);
+      if (existing) {
+        if (existing.conversationId !== conversationId) throw new ConflictException('Mã tin này đã dùng ở cuộc trò chuyện khác.');
+        if (member.leftAt && existing.createdAt > member.leftAt) throw new ForbiddenException(NOT_IN_CONVERSATION);
+        reused = true;
+        return existing.id;
+      }
+      if (!config.batNhanTin) throw new BadRequestException(MODULE_OFF);
+      assertCurrent(member);
+      if (conversation.archivedAt) throw new BadRequestException('Nhóm đã lưu trữ, không gửi thêm được.');
+      if (conversation.kind === 'MOT_MOT') {
+        const peer = conversation.members.find((row) => row.userId !== me.userId);
+        const person = peer ? await tx.user.findUnique({ where: { id: peer.userId }, select: { active: true, external: true } }) : null;
+        if (!person?.active || person.external) throw new BadRequestException('Người nhận không còn dùng được tài khoản.');
+      }
+      let replyToId: string | null = null;
+      let replySnapshot: string | null = null;
+      const now = new Date();
+      const seq = await nextSeq(tx, conversationId, now);
+      const created = await tx.chatMessage.create({
+        data: {
+          conversationId,
+          seq,
+          senderId: me.userId,
+          clientMessageId: input.clientMessageId,
+          kind: inspected.kind,
+          body: input.noiDung,
+          replyToId,
+          replySnapshot,
+          searchText: searchTextOf([input.noiDung, inspected.fileName]),
+          clientCreatedAt: input.soanLuc,
+          createdAt: now,
+          queuedOffline: input.guiKhiMatMang,
+        },
+      });
+      await tx.attachment.create({
+        data: {
+          projectId: conversation.projectId,
+          entityType: CHAT_FILE_TYPE,
+          entityId: created.id,
+          fileName: inspected.fileName,
+          mimeType: inspected.mimeType,
+          size: bytes.length,
+          sha256: stored.sha256,
+          storageKey: stored.storageKey,
+          uploadedById: me.userId,
+        },
+      });
+      await bumpRead(tx, conversationId, me.userId, seq);
+      await createPushes(tx, conversation, created.id, me.userId, [], false, now);
+      return created.id;
+    }, TX);
+  } catch (error) {
+    await removeStoredFile(stored.storageKey);
+    throw error;
+  }
+  if (reused) await removeStoredFile(stored.storageKey);
+  return presentById(prisma, messageId);
 }
 
 export async function listUpdates(prisma: PrismaService, me: UserContext, conversationId: string, afterSeq: number) {

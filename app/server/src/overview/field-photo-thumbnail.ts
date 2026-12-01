@@ -124,6 +124,10 @@ function toJpeg(width: number, height: number, rgba: Uint8Array): Buffer {
   return Buffer.from(jpeg.encode({ data, width: size.width, height: size.height }, THUMB_QUALITY).data);
 }
 
+export function thumbnailStoragePath(storageKey: string): string {
+  return thumbPath(storageKey);
+}
+
 function thumbPath(storageKey: string): string {
   if (storageKey.includes('..') || storageKey.startsWith('/') || storageKey.startsWith('\\') || storageKey.includes('\\')) {
     throw new BadRequestException('Không tạo được ảnh thu nhỏ.');

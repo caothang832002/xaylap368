@@ -280,6 +280,8 @@ export class AttachmentsController {
     if (!entityType || !entityId || !zUuid.safeParse(entityId).success) {
       throw new BadRequestException('Cần chỉ rõ doiTuong và doiTuongId.');
     }
+    // M29-3 (docs/62 mục 4.8): tệp tin nhắn không đi qua đường dẫn này. Người có quyền dự án vẫn không đọc cuộc trò chuyện mình không tham gia.
+    if (entityType === 'ChatMessage') throw new NotFoundException('Không tìm thấy tệp.');
     const scoped = this.prisma.forUser(me);
     await this.assertExternalMay(me, scoped, entityType, entityId, 'read');
     await this.hideRestricted(me, entityType, entityId, null);
@@ -317,6 +319,8 @@ export class AttachmentsController {
       ? await this.prisma.forUser(me).attachment.findUnique({ where: { id } })
       : null;
     if (!attachment) throw new NotFoundException('Không tìm thấy tệp.');
+    // M29-3: tải tệp tin nhắn chỉ qua /lien-lac, sau khi kiểm thành viên.
+    if (attachment.entityType === 'ChatMessage') throw new NotFoundException('Không tìm thấy tệp.');
     await this.assertExternalMay(me, this.prisma.forUser(me), attachment.entityType, attachment.entityId, 'read');
     await this.hideRestricted(me, attachment.entityType, attachment.entityId, attachment.projectId);
     // M25-1: tệp Excel của bản báo cáo đã lưu kiểm đúng quyền cột nhạy cảm để người bị che giá không tải qua /tep/:id.
@@ -345,13 +349,13 @@ export class AttachmentsController {
     return cameraPhotoClass(row.entityType, kinds.get(row.entityId) ?? null);
   }
 
-  private async withoutHiddenCamera<T extends { projectId: string; entityType: string; entityId: string }>(me: UserContext, rows: T[]): Promise<T[]> {
+  private async withoutHiddenCamera<T extends { projectId: string | null; entityType: string; entityId: string }>(me: UserContext, rows: T[]): Promise<T[]> {
     const eventIds = [...new Set(rows.filter((row) => row.entityType === 'CameraEvent').map((row) => row.entityId))];
     const kinds = await lookupCameraKinds(this.prisma, eventIds);
     return rows.filter((row) => canReadFieldPhoto(me, row, cameraPhotoClass(row.entityType, row.entityType === 'CameraEvent' ? (kinds.get(row.entityId) ?? null) : null)));
   }
 
-  private async logCameraView(me: UserContext, attachment: { id: string; projectId: string }, cameraClass: ReturnType<typeof cameraPhotoClass>, path: string): Promise<void> {
+  private async logCameraView(me: UserContext, attachment: { id: string; projectId: string | null }, cameraClass: ReturnType<typeof cameraPhotoClass>, path: string): Promise<void> {
     if (cameraClass !== 'ANH_CAMERA') return;
     await this.accessLog.record({
       kind: 'XEM_NHAY_CAM',

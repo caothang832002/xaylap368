@@ -1211,7 +1211,9 @@ model LegalCheckResult {
 
 model Attachment {
   id           String   @id @default(uuid()) @db.Uuid
-  projectId    String   @db.Uuid
+  /// M29-3: tệp tin nhắn (entityType ChatMessage) không bắt buộc thuộc dự án — cuộc trò chuyện 1–1 không có dự án.
+  /// Đọc loại này chỉ qua src/chat theo thành viên. Đường dẫn /tep chung không trả tệp tin nhắn.
+  projectId    String?  @db.Uuid
   entityType   String
   entityId     String   @db.Uuid
   fileName     String
@@ -7375,11 +7377,13 @@ model ChatMessage {
   replySnapshot   String?
   mentionUserIds  String[]        @default([])
   mentionAll      Boolean         @default(false)
-  /// Vị trí (việc M29-3 gửi; cột có sẵn để thu hồi xóa được).
+  /// Vị trí (việc M29-3). Thu hồi thì xóa. Không gửi tọa độ cho dịch vụ bản đồ ngoài.
   latitude        Decimal?        @db.Decimal(9, 6)
   longitude       Decimal?        @db.Decimal(9, 6)
   accuracyMeters  Int?
   locationLabel   String?
+  /// Chữ đã bỏ dấu, viết thường (nội dung, nhãn vị trí, tên tệp) để tìm trong cuộc trò chuyện. Xóa khi thu hồi.
+  searchText      String?
   clientCreatedAt DateTime?
   /// Giờ máy chủ nhận tin.
   createdAt       DateTime        @default(now())

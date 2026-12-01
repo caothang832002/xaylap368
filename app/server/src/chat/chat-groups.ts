@@ -10,7 +10,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { CONSTRUCTION_PHASE_CODE } from '../projects/setup.js';
 import { knownRole, lienLacConfig, type LienLacConfig } from './chat-config.js';
 import { canViewChatObject, chatObjectFacts, isChatObjectType } from './chat-object-access.js';
-import { MAX_GROUP_MEMBERS } from './chat-rules.js';
+import { MAX_GROUP_MEMBERS, searchTextOf } from './chat-rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -82,7 +82,7 @@ async function postSystem(tx: Prisma.TransactionClient, conversationId: string, 
   if (!row) return;
   const seq = row.lastSeq + 1;
   await tx.chatConversation.update({ where: { id: conversationId }, data: { lastSeq: seq, lastMessageAt: at } });
-  await tx.chatMessage.create({ data: { conversationId, seq, senderId, kind: 'HE_THONG', body, createdAt: at } });
+  await tx.chatMessage.create({ data: { conversationId, seq, senderId, kind: 'HE_THONG', body, searchText: searchTextOf([body]), createdAt: at } });
   if (senderId) {
     await tx.chatMember.updateMany({ where: { conversationId, userId: senderId, leftAt: null, lastReadSeq: { lt: seq } }, data: { lastReadSeq: seq } });
   }

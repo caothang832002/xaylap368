@@ -4,6 +4,8 @@
 export const RECALLED_LABEL = 'Tin nhắn đã được thu hồi';
 export const SNAPSHOT_MAX = 200;
 export const BODY_MAX = 4000;
+/** docs/62 mục 4.5: tải tin cũ theo trang 30 tin. */
+export const MESSAGE_PAGE_SIZE = 30;
 /** Trần an toàn cho một nhóm tự lập. Không ghi trong đặc tả. */
 export const MAX_GROUP_MEMBERS = 200;
 export const DEFAULT_NOTIFY_SCOPE = 'MAC_DINH';
@@ -31,6 +33,54 @@ export function recallAllowed(message: RecallFact, actorId: string, now: Date, h
   if (message.senderId !== actorId) return { ok: false, message: 'Chỉ người gửi thu hồi được tin của mình.' };
   if (now.getTime() - message.createdAt.getTime() > hours * 60 * 60 * 1000) return { ok: false, message: 'Đã quá thời hạn thu hồi.' };
   return { ok: true };
+}
+
+/**
+ * Bỏ dấu tiếng Việt và viết thường để tìm trong cuộc trò chuyện (docs/62 mục 4.2).
+ * "đ" không phải dấu tổ hợp nên đổi riêng. Không gọi dịch vụ ngoài.
+ */
+export function foldVietnamese(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Ghép các phần chữ của một tin thành khóa tìm. Rỗng thì không lưu. */
+export function searchTextOf(parts: Array<string | null | undefined>): string | null {
+  const folded = foldVietnamese(parts.filter((part): part is string => Boolean(part && part.trim())).join('\n'));
+  return folded ? folded.slice(0, 4_500) : null;
+}
+
+/** Độ chính xác của vị trí là mét, làm tròn số nguyên gần nhất. */
+export function roundAccuracyMeters(value: number): number {
+  return Math.round(value);
+}
+
+/**
+ * Vĩ độ hoặc kinh độ thành chuỗi thập phân để lưu (tối đa 6 chữ số sau dấu phẩy).
+ * Chuỗi giữ đúng chữ số đã gửi. Số thực JSON được làm tròn về 6 chữ số nếu còn khớp.
+ * Ngoài khoảng thì không hợp lệ.
+ */
+export function coordinateText(value: unknown, limit: number): string | null {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value < -limit || value > limit) return null;
+    const text = value.toFixed(6).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace(/^-0$/, '0');
+    if (!/^-?\d+(\.\d{1,6})?$/.test(text)) return null;
+    const parsed = Number(text);
+    if (!Number.isFinite(parsed) || Math.abs(parsed - value) > 5e-7 || parsed < -limit || parsed > limit) return null;
+    return text;
+  }
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!/^-?\d+(\.\d{1,6})?$/.test(text)) return null;
+  const parsed = Number(text);
+  if (!Number.isFinite(parsed) || parsed < -limit || parsed > limit) return null;
+  return text;
 }
 
 /**

@@ -174,14 +174,14 @@ export class FieldPhotosController {
     if (ordered.some((row) => !row.mimeType.startsWith('image/'))) throw new BadRequestException('Chỉ nén được tệp ảnh.');
     const files: { row: StoredPhoto; content: Buffer }[] = [];
     for (const row of ordered) files.push({ row, content: await this.readChecked(row) });
-    const projectIds = [...new Set(ordered.map((row) => row.projectId))];
+    const projectIds = [...new Set(ordered.map((row) => row.projectId).filter((id): id is string => Boolean(id)))];
     const projects = await scoped.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true } });
     const codeOf = new Map(projects.map((project) => [project.id, project.code]));
     const zip = new JSZip();
     const used = new Map<string, Set<string>>();
     for (const file of files) {
       const day = vietnamDay(shotAt(file.row));
-      const folder = `${day}/${safePathPart(codeOf.get(file.row.projectId) ?? 'du-an')}`;
+      const folder = `${day}/${safePathPart((file.row.projectId ? codeOf.get(file.row.projectId) : undefined) ?? 'du-an')}`;
       const names = used.get(folder) ?? new Set<string>();
       used.set(folder, names);
       const source = sourceOfEntity(file.row.entityType);
@@ -220,7 +220,7 @@ export class FieldPhotosController {
     return [...new Set([...acceptances.map((row) => row.id), ...issues.map((row) => row.id), ...vouchers.map((row) => row.id), ...lines.map((row) => row.diaryId)])];
   }
 
-  private async keepReadable<T extends { id: string; projectId: string; entityType: string; entityId: string }>(
+  private async keepReadable<T extends { id: string; projectId: string | null; entityType: string; entityId: string }>(
     me: UserContext,
     scoped: ScopedPrisma,
     rows: T[],
@@ -262,7 +262,7 @@ export class FieldPhotosController {
   }
 
   /** Xem ảnh camera có người: ghi nhật ký trước khi trả byte. Ghi lỗi thì không trả ảnh. */
-  private async logCameraView(me: UserContext, row: { id: string; projectId: string }, cameraClass: CameraClass | null): Promise<void> {
+  private async logCameraView(me: UserContext, row: { id: string; projectId: string | null }, cameraClass: CameraClass | null): Promise<void> {
     if (cameraClass !== 'ANH_CAMERA') return;
     await this.accessLog.record({
       kind: 'XEM_NHAY_CAM',
@@ -283,7 +283,7 @@ export class FieldPhotosController {
     const issueIds = [...new Set(photos.filter((photo) => photo.entityType === 'SiteIssue' || photo.entityType === 'SiteIssueFix').map((photo) => photo.entityId))];
     const acceptanceIds = idsOf('AcceptanceRecord');
     const voucherIds = idsOf('StockVoucher');
-    const projectIds = [...new Set(photos.map((photo) => photo.projectId))];
+    const projectIds = [...new Set(photos.map((photo) => photo.projectId).filter((id): id is string => Boolean(id)))];
     const [diaries, issues, acceptances, vouchers, lines, projects] = await Promise.all([
       diaryIds.length ? scoped.siteDiary.findMany({ where: { id: { in: diaryIds } }, select: { id: true, date: true } }) : [],
       issueIds.length ? scoped.siteIssue.findMany({ where: { id: { in: issueIds } }, select: { id: true, number: true, wbsNodeId: true } }) : [],
@@ -322,7 +322,7 @@ export class FieldPhotosController {
     const view = (photo: ListRow) => {
       const source = sourceOfEntity(photo.entityType) ?? FIELD_PHOTO_SOURCE_KEYS[0];
       const cameraClass = classes.get(photo.id) ?? null;
-      const project = projectOf.get(photo.projectId);
+      const project = photo.projectId ? projectOf.get(photo.projectId) : undefined;
       const info = photo.entityType === 'SiteDiary'
         ? { date: diaryOf.get(photo.entityId)?.date ?? null }
         : photo.entityType === 'AcceptanceRecord'
@@ -349,7 +349,7 @@ export class FieldPhotosController {
         chungTu: {
           loai: source,
           id: photo.entityId,
-          duongDan: sourceDocumentPath(photo.entityType, photo.entityId, photo.projectId),
+          duongDan: photo.projectId ? sourceDocumentPath(photo.entityType, photo.entityId, photo.projectId) : null,
           nhan: sourceDocumentLabel(photo.entityType, { ...info, cameraClass }),
         },
         nhomCamera: cameraClass,

@@ -84,9 +84,9 @@ export async function lookupCameraKinds(db: object, ids: string[]): Promise<Map<
   return new Map(rows.map((row) => [row.id, row.kind]));
 }
 
-export function canReadFieldPhoto(ctx: UserContext, photo: { projectId: string }, cameraClass: CameraClass | null): boolean {
+export function canReadFieldPhoto(ctx: UserContext, photo: { projectId: string | null }, cameraClass: CameraClass | null): boolean {
   if (cameraClass === null) return true;
-  if (ctx.external) return false;
+  if (ctx.external || !photo.projectId) return false;
   if (cameraClass === 'TIEN_DO') return true;
   if ((PERMISSIONS as readonly string[]).includes(CAMERA_PHOTO_PERMISSION)) {
     return can(ctx, CAMERA_PHOTO_PERMISSION as Permission, photo.projectId);

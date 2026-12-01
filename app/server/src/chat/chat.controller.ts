@@ -1,5 +1,6 @@
 // M29-1 (docs/62 mục 4, 5): API nhắn tin. WebSocket và đẩy thật là việc sau. Tài khoản ngoài chưa được mở.
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -7,9 +8,11 @@ import { parseInput, zUuid } from '../common/validation.js';
 import type { ChatNotifyLevel } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CALL_PROVIDERS } from './chat-config.js';
+import { CHAT_UPLOAD_CEILING_BYTES } from './chat-files.js';
 import { openObjectConversation } from './chat-groups.js';
+import { coordinateText, MESSAGE_PAGE_SIZE, roundAccuracyMeters } from './chat-rules.js';
 import {
-  ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, listConversations, listFiles, listMessages, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, recallMessage, removeMember, renameGroup, searchMessages, sendMessage, setConfig, setNotifyPref, transferAdmin,
+  ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, listConversations, listFiles, listMessages, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, readChatFile, recallMessage, removeMember, renameGroup, searchMessages, sendChatFile, sendMessage, setConfig, setNotifyPref, transferAdmin,
 } from './chat.service.js';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -53,14 +56,49 @@ const ConfigInput = z.object({
   thongBaoXuLy: z.string().trim().min(1).max(8000).optional(),
 }).strict();
 
-const SendInput = z.object({
+const SendShared = {
   clientMessageId: zUuid,
-  noiDung: z.string().trim().min(1).max(4000),
   traLoiId: zUuid.optional(),
   nhac: z.array(zUuid).max(100).optional(),
   nhacTatCa: z.boolean().optional(),
   soanLuc: zInstant.optional(),
   guiKhiMatMang: z.boolean().optional(),
+};
+
+function zCoord(limit: number, label: string) {
+  return z.union([z.string(), z.number()]).transform((value, ctx) => {
+    const text = coordinateText(value, limit);
+    if (text == null) {
+      ctx.addIssue({ code: 'custom', message: `${label} không hợp lệ.` });
+      return z.NEVER;
+    }
+    return text;
+  });
+}
+
+const SendText = z.object({
+  ...SendShared,
+  loai: z.literal('VAN_BAN').optional(),
+  noiDung: z.string().trim().min(1).max(4000),
+}).strict();
+
+const SendPlace = z.object({
+  ...SendShared,
+  loai: z.literal('VI_TRI'),
+  noiDung: z.string().trim().max(4000).optional(),
+  viDo: zCoord(90, 'Vĩ độ'),
+  kinhDo: zCoord(180, 'Kinh độ'),
+  doChinhXac: z.number().finite().min(0).max(1_000_000).optional(),
+  nhan: z.string().trim().max(200).optional(),
+}).strict();
+
+const SendInput = z.union([SendPlace, SendText]);
+
+const FileFields = z.object({
+  clientMessageId: zUuid,
+  noiDung: z.string().trim().max(4000).optional(),
+  soanLuc: zInstant.optional(),
+  guiKhiMatMang: z.union([z.boolean(), z.enum(['true', 'false', '1', '0'])]).optional(),
 }).strict();
 
 const PrefInput = z.object({
@@ -223,7 +261,7 @@ export class ChatController {
   @Get('lien-lac/cuoc-tro-chuyen/:id/tin')
   messages(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('truocSeq') before?: string, @Query('gioiHan') limit?: string) {
     this.requireUse(me);
-    const parsedLimit = parseSeq(limit, 'Giới hạn', 100) ?? 100;
+    const parsedLimit = parseSeq(limit, 'Giới hạn', MESSAGE_PAGE_SIZE) ?? MESSAGE_PAGE_SIZE;
     if (parsedLimit < 1 || parsedLimit > 200) throw new BadRequestException('Giới hạn không hợp lệ.');
     return listMessages(this.prisma, me, parseInput(zUuid, id), parseSeq(before, 'Số thứ tự', null), parsedLimit);
   }
@@ -232,14 +270,33 @@ export class ChatController {
   send(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     this.requireUse(me);
     const input = parseInput(SendInput, body);
-    return sendMessage(this.prisma, me, parseInput(zUuid, id), {
+    const shared = {
       clientMessageId: input.clientMessageId,
-      noiDung: input.noiDung,
       traLoiId: input.traLoiId,
       nhac: input.nhac ?? [],
       nhacTatCa: input.nhacTatCa ?? false,
       soanLuc: input.soanLuc ?? null,
       guiKhiMatMang: input.guiKhiMatMang ?? false,
+    };
+    if (input.loai === 'VI_TRI') {
+      return sendMessage(this.prisma, me, parseInput(zUuid, id), {
+        ...shared,
+        kind: 'VI_TRI',
+        noiDung: input.noiDung?.trim() ? input.noiDung : null,
+        viDo: input.viDo,
+        kinhDo: input.kinhDo,
+        doChinhXac: input.doChinhXac == null ? null : roundAccuracyMeters(input.doChinhXac),
+        nhan: input.nhan?.trim() ? input.nhan : null,
+      });
+    }
+    return sendMessage(this.prisma, me, parseInput(zUuid, id), {
+      ...shared,
+      kind: 'VAN_BAN',
+      noiDung: input.noiDung,
+      viDo: null,
+      kinhDo: null,
+      doChinhXac: null,
+      nhan: null,
     });
   }
 
@@ -276,10 +333,49 @@ export class ChatController {
     return listFiles(this.prisma, me, parseInput(zUuid, id));
   }
 
+  @Post('lien-lac/cuoc-tro-chuyen/:id/tep')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: CHAT_UPLOAD_CEILING_BYTES } }))
+  sendFile(
+    @CurrentUser() me: UserContext,
+    @Param('id') id: string,
+    @UploadedFile() file: { buffer?: Buffer; originalname?: string } | undefined,
+    @Body() body: unknown,
+  ) {
+    this.requireUse(me);
+    if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
+    const input = parseInput(FileFields, body);
+    const flag = input.guiKhiMatMang;
+    return sendChatFile(this.prisma, me, parseInput(zUuid, id), file.buffer, file.originalname ?? 'tep', {
+      clientMessageId: input.clientMessageId,
+      noiDung: input.noiDung?.trim() ? input.noiDung : null,
+      soanLuc: input.soanLuc ?? null,
+      guiKhiMatMang: flag === true || flag === 'true' || flag === '1',
+    });
+  }
+
+  @Get('lien-lac/cuoc-tro-chuyen/:id/tep/:fileId/thu-nho')
+  thumbnail(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('fileId') fileId: string) {
+    return this.bytes(me, id, fileId, true);
+  }
+
+  @Get('lien-lac/cuoc-tro-chuyen/:id/tep/:fileId')
+  download(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('fileId') fileId: string) {
+    return this.bytes(me, id, fileId, false);
+  }
+
   @Get('lien-lac/cuoc-tro-chuyen/:id/cap-nhat')
   updates(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('sauSeq') after?: string) {
     this.requireUse(me);
     return listUpdates(this.prisma, me, parseInput(zUuid, id), parseSeq(after, 'Số thứ tự', 0) ?? 0);
+  }
+
+  private async bytes(me: UserContext, conversationId: string, fileId: string, thumbnail: boolean): Promise<StreamableFile> {
+    this.requireUse(me);
+    const payload = await readChatFile(this.prisma, me, parseInput(zUuid, conversationId), parseInput(zUuid, fileId), thumbnail);
+    return new StreamableFile(payload.buffer, {
+      type: payload.mimeType,
+      disposition: thumbnail ? 'inline' : `attachment; filename*=UTF-8''${encodeURIComponent(payload.fileName)}`,
+    });
   }
 
   private denyExternal(me: UserContext): void {
