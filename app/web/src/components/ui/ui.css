@@ -1787,3 +1787,57 @@ span.ui-o-goi-y {
   background: transparent;
   border: 1px solid var(--vien);
 }
+
+/* ------------------------------------------------------------ Chấm công văn phòng (M19-9, docs/52 mục 6.3) */
+/* Lưới tháng: hàng nhân viên, cột ngày. Ô từ thẻ công trường (M13) và từ đơn nghỉ khác màu, không sửa được; ngày nghỉ tuần, lễ nền nhạt.
+   Bảng tự cuộn ngang trong khung của nó (ui-bang-khung), cột họ tên dính bên trái. */
+.ui-luoi-cong th,
+.ui-luoi-cong td {
+  padding: 2px;
+  text-align: center;
+  min-width: 34px;
+}
+
+.ui-luoi-cong .ui-luoi-cong-ten {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 160px;
+  text-align: left;
+  background: var(--be-mat);
+}
+
+.ui-o-cong {
+  min-width: 32px;
+  min-height: 32px;
+  width: 100%;
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  color: var(--chu);
+  font-size: var(--co-chu-nho);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-o-cong-nghi-tuan {
+  background: var(--be-mat-phu);
+}
+
+.ui-o-cong-the {
+  background: var(--tin-nen);
+  color: var(--tin);
+}
+
+.ui-o-cong-nghi {
+  background: var(--cho-nen);
+  color: var(--cho);
+}
+
+/* Điện thoại: danh sách theo ngày, mỗi người một dòng chọn ký hiệu (vùng bấm 44px). */
+.ui-cham-ngay li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kc-2);
+  min-height: var(--vung-bam);
+}

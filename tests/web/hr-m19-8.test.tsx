@@ -89,7 +89,7 @@ describe('M19-8 đường dẫn và menu', () => {
   it('nhóm menu "Nhân sự" chỉ hiện với người có quyền nhân sự; mục cấu hình cần NHAN_SU_CAU_HINH', () => {
     const groupOf = (quyen: string[]) => visibleMenu(viewer(quyen)).find((g) => g.title === 'Nhân sự');
     expect(groupOf(['DU_AN_XEM'])).toBeUndefined();
-    expect(groupOf(['NHAN_SU_HO_SO_XEM'])?.items.map((i) => i.id)).toEqual(['nhan-su', 'hop-dong-lao-dong']);
+    expect(groupOf(['NHAN_SU_HO_SO_XEM'])?.items.map((i) => i.id)).toEqual(['nhan-su', 'hop-dong-lao-dong', 'cham-cong-vp', 'don-nghi']);
     expect(groupOf(['NHAN_SU_HO_SO_SUA', 'NHAN_SU_CAU_HINH'])?.items.map((i) => i.id)).toEqual(['nhan-su', 'hop-dong-lao-dong', 'cau-hinh-nhan-su']);
     // Tài khoản ngoài không thấy nhóm này.
     expect(visibleMenu({ ...viewer(['NHAN_SU_HO_SO_XEM']), taiKhoanNgoai: true }).some((g) => g.title === 'Nhân sự')).toBe(false);

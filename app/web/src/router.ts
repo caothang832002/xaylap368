@@ -94,7 +94,10 @@ export type Route =
   | { page: 'lap-nhan-vien' }
   | { page: 'sua-nhan-vien'; id: string }
   | { page: 'nhan-vien'; id: string; tab: EmployeeTab }
-  | { page: 'lap-hop-dong-ld'; id: string; fromId: string | null; editId: string | null };
+  | { page: 'lap-hop-dong-ld'; id: string; fromId: string | null; editId: string | null }
+  | { page: 'cham-cong-vp'; tab: 'luoi' | 'ngay-le' }
+  | { page: 'don-nghi'; tab: 'cho-duyet' | 'cua-toi' | 'tat-ca' }
+  | { page: 'cua-toi' };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -197,11 +200,16 @@ export function parseRoute(hash: string): Route {
     if (parts[1] === 'hop-dong') return { page: 'hop-dong-lao-dong' };
     if (parts[1] === 'cau-hinh') return { page: 'cau-hinh-nhan-su' };
     if (parts[1] === 'lap') return { page: 'lap-nhan-vien' };
+    // M19-9 (docs/52 mục 6.3, 6.4): chấm công văn phòng (lưới tháng; ngày lễ và phép năm), đơn nghỉ (chờ tôi duyệt, của tôi, tất cả).
+    if (parts[1] === 'cham-cong') return { page: 'cham-cong-vp', tab: parts[2] === 'ngay-le' ? 'ngay-le' : 'luoi' };
+    if (parts[1] === 'don-nghi') return { page: 'don-nghi', tab: parts[2] === 'cua-toi' || parts[2] === 'tat-ca' ? parts[2] : 'cho-duyet' };
     if (parts[2] === 'sua') return { page: 'sua-nhan-vien', id: parts[1] };
     if (parts[2] === 'hop-dong' && parts[3] === 'lap') return { page: 'lap-hop-dong-ld', id: parts[1], fromId: parts[4] ?? null, editId: null };
     if (parts[2] === 'hop-dong' && parts[3] === 'sua' && parts[4]) return { page: 'lap-hop-dong-ld', id: parts[1], fromId: null, editId: parts[4] };
     return { page: 'nhan-vien', id: parts[1], tab: isEmployeeTab(parts[2]) ? parts[2] : 'thong-tin' };
   }
+  // M19-9 (docs/52 mục 6.7): trang Của tôi của mọi người có hồ sơ nhân viên nối tài khoản.
+  if (parts[0] === 'cua-toi') return { page: 'cua-toi' };
   // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
   if (parts[0] === 'tong-quan') return { page: 'tong-quan', tab: isOverviewTab(parts[1]) ? parts[1] : 'tien' };
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.

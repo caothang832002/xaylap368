@@ -295,7 +295,16 @@ export class AttendanceController {
       where.employeeId = { in: mine.map((e) => e.id) };
     }
     const rows = await this.prisma.leaveRequest.findMany({ where, orderBy: [{ fromDate: 'desc' }, { createdAt: 'desc' }], take: 500 });
-    return rows.map((r) => this.leaveView(r));
+    // M19-9 (docs/52 mục 6.4): kèm mã, họ tên người nghỉ; đơn chờ duyệt kèm số phép còn lại của năm ngày bắt đầu (người được xem danh sách
+    // là chính người đó, quản lý trực tiếp hoặc người xem chấm công toàn công ty — đều được xem số phép khi duyệt).
+    const people = new Map((await this.prisma.employee.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.employeeId))] } }, select: { id: true, code: true, fullName: true } })).map((e) => [e.id, e]));
+    return Promise.all(
+      rows.map(async (r) => ({
+        ...this.leaveView(r),
+        nhanVien: { ma: people.get(r.employeeId)?.code ?? null, hoTen: people.get(r.employeeId)?.fullName ?? null },
+        phepConLai: r.status === 'CHO_DUYET' ? (await this.balanceView(this.prisma, r.employeeId, r.fromDate.getUTCFullYear())).conLai : null,
+      })),
+    );
   }
 
   @Get('don-nghi/:id')
@@ -550,6 +559,8 @@ export class AttendanceController {
         phutLamThemThuong: r.s.overtimeRegularMin,
         phutLamThemNgayNghi: r.s.overtimeRestDayMin,
         phutLamThemNgayLe: r.s.overtimeHolidayMin,
+        // M19-9 (docs/52 mục 6.3): ô từng ngày cho lưới tháng — ô từ thẻ M13, từ đơn nghỉ là chỉ đọc.
+        ngay: r.s.days.map((d) => ({ ngay: d.ngay, kyHieu: d.kyHieu, cong: bpText(d.cong), nguon: d.nguon, loaiNgay: dayType(d.ngay, cal), chiDoc: d.nguon === 'THE_CHAM_CONG' || d.nguon === 'DON_NGHI' })),
       })),
       thieu: {
         ngayChuaCham: raw.filter((r) => r.missing.length).map((r) => ({ nhanVienId: r.employeeId, hoTen: r.e.fullName, ngay: r.missing })),

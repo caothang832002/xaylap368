@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog } from 'lucide-react';
+import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
 import { BID_MENU_PERMISSIONS } from '../bidding/model';
@@ -68,6 +68,9 @@ export const MENU: MenuGroup[] = [
       // M14-3 (docs/51 mục M14.6): chứng từ đang chờ đúng tôi duyệt (kể cả duyệt thay theo ủy quyền), có số đếm. Mọi tài khoản nội bộ đều
       // mở được (ai không có gì chờ thì danh sách trống); tài khoản ngoài không có. Trên điện thoại mở từ nút "Thêm".
       // M14-3b: trang Ủy quyền và Hạn mức duyệt là thẻ của cùng mục này.
+      // M19-9 (docs/52 mục 6.7): công, phép, đơn nghỉ, phiếu lương, hợp đồng, chứng chỉ, đào tạo của chính mình — mọi tài khoản nội bộ
+      // (ai chưa nối hồ sơ nhân viên thì trang báo chưa nối). Trên điện thoại mở từ nút "Thêm".
+      { id: 'cua-toi', label: 'Của tôi', icon: UserRound, path: () => 'cua-toi', pages: ['cua-toi'] },
       { id: 'cho-toi-duyet', label: 'Chờ tôi duyệt', icon: ListChecks, path: () => 'cho-toi-duyet', pages: ['cho-toi-duyet', 'uy-quyen', 'han-muc'], countKey: 'cho-toi-duyet' },
     ],
   },
@@ -89,6 +92,10 @@ export const MENU: MenuGroup[] = [
     items: [
       { id: 'nhan-su', label: 'Nhân viên', icon: UsersRound, path: () => 'nhan-su', pages: ['nhan-su', 'nhan-vien', 'lap-nhan-vien', 'sua-nhan-vien'], anyPermission: HR_MENU_PERMISSIONS },
       { id: 'hop-dong-lao-dong', label: 'Hợp đồng lao động', icon: FileSignature, path: () => 'nhan-su/hop-dong', pages: ['hop-dong-lao-dong', 'lap-hop-dong-ld'], anyPermission: HR_MENU_PERMISSIONS },
+      // M19-9 (docs/52 mục 6.3, 6.4): chấm công văn phòng (người chấm toàn công ty, chỉ huy trưởng chấm ban chỉ huy dự án mình, người chốt,
+      // người xem hồ sơ); đơn nghỉ (người duyệt nghỉ, người chấm, người xem). Quản lý trực tiếp không có quyền riêng vào từ trang Của tôi.
+      { id: 'cham-cong-vp', label: 'Chấm công văn phòng', icon: CalendarCheck, path: () => 'nhan-su/cham-cong', pages: ['cham-cong-vp'], anyPermission: ['CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
+      { id: 'don-nghi', label: 'Đơn nghỉ', icon: CalendarOff, path: () => 'nhan-su/don-nghi', pages: ['don-nghi'], anyPermission: ['NGHI_PHEP_DUYET', 'CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
       { id: 'cau-hinh-nhan-su', label: 'Cấu hình nhân sự', icon: UserCog, path: () => 'nhan-su/cau-hinh', pages: ['cau-hinh-nhan-su'], anyPermission: ['NHAN_SU_CAU_HINH'] },
     ],
   },
