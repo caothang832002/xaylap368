@@ -67,6 +67,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'nang-luc/nhan-su', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'nang-luc/loc', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'nang-luc/loc/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  // M20-6 (docs/53 mục 4.8, PL-17): xuất kết quả KPI cá nhân. Xem bộ cá nhân của người khác ghi nhật ký ở kpi.controller.ts (xem bộ của mình không ghi).
+  { method: 'GET', path: 'chi-tieu/ca-nhan/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'nang-luc/loc/goi', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'none' },
   // M17-3b (docs/51 mục M17.4): Excel bảng giá dự thầu (đơn giá, phân tích, bảng giá phương án) và phần chênh giữa hai phương án.
   { method: 'GET', path: 'dau-thau/gia-du-thau/:id/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'none' },

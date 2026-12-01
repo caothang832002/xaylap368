@@ -8,8 +8,16 @@
 //   (Employee.orgUnitId), trưởng đơn vị, hoặc vai trò toàn công ty có KPI_XEM / KPI_LAP. KpiScorecard miễn lớp lọc (project-scope.ts).
 // - Che: chỉ tiêu tiền (THU_TIEN_KY, NO_QUA_HAN, GIA_TRI_NGHIEM_THU_KY, GIA_TRI_THANH_TOAN_CHOT_KY, CHI_PHI_THUC_HIEN; giá trị vượt của VUOT_DINH_MUC theo KHO_XEM_GIA) — người không có quyền xem tiền của phân hệ gốc thấy
 //   điểm nhưng giá trị là null.
-// - Không có quy tắc pháp lý nào ở đây (docs/51 mục M18.4). KPI cá nhân là M20-6.
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+// - Không có quy tắc pháp lý nào ở đây (docs/51 mục M18.4).
+// M20-6 (docs/53 mục 3.3, 4.6, 4.8, 4.9; kiểm thử M20 số 10, 13): bộ chỉ tiêu cá nhân (đối tượng CA_NHAN, hồ sơ nhân viên M19).
+// - Chỉ tiêu tự động của cá nhân ở kpi-personal.ts; chỉ tiêu dự án M18 dùng được trong bộ cá nhân làm "chỉ tiêu tập thể" (dòng ghi dự án).
+// - Xem bộ cá nhân: chính nhân viên, chuỗi quản lý (managerId), trưởng đơn vị (và đơn vị cha), người lập được, KPI_CA_NHAN_XEM_TOAN_BO.
+//   Người theo dự án nói chung (KPI_XEM) KHÔNG thấy. Xem bộ của người khác ghi AccessLog nhóm HO_SO_NHAN_SU (PL-17); xuất Excel khai ở
+//   sensitive-routes.ts. Lập, sửa, chốt bộ cá nhân: trưởng đơn vị hoặc người có KPI_LAP / KPI_CA_NHAN_CAU_HINH toàn công ty; không với bộ của mình.
+// - PL-63 (CHUA-DOI-CHIEU): quy chế đánh giá trống thì kết quả "chỉ để tham khảo"; không quy tắc nào chặn. Ba bước đánh giá, duyệt theo
+//   trưởng đơn vị, cảnh báo tỷ lệ phân bổ, gợi ý thưởng sang lương: việc M20-6b, M20-6c.
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
+import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { can, canAnywhere, inProjectSet, visibleProjects, type UserContext } from '../access/user-context.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
@@ -20,7 +28,9 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { userNames } from '../fieldwork/fieldwork-queries.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { XLSX_MIME } from '../cost/cost-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { gradeOf, gradeTableAt, gradeTableProblems, kpiCaNhanConfig, kpiCaNhanConfigFrom, KPI_CA_NHAN_SETTING_KEY, PERSONAL_KPI_BY_CODE, PERSONAL_KPIS, regulationNotice } from './kpi-personal.js';
 import { bandPoint, bandProblems, effectiveValue, formatPoint, periodProblem, totalPoint, weightProblems, type KpiBand, type KpiDirection } from './kpi-calc.js';
 import { AUTO_KPI_BY_CODE, AUTO_KPIS, type KpiRecord, type KpiResult } from './kpi-library.js';
 
@@ -28,21 +38,24 @@ const zInt = z.union([z.string().regex(/^-?\d{1,18}$/, 'Phải là số nguyên.
 const zText = (max: number) => z.string().trim().max(max).nullable().optional();
 const zReason = z.string().trim().min(1, 'Phải ghi lý do.').max(1000);
 const BandInput = z.object({ nguong: zInt, diem: z.union([z.string(), z.number()]).transform((v) => String(v)) });
-const LineInput = z.object({ maChiTieu: z.string().trim().min(1).max(60), mucTieu: zInt.nullable().optional(), trongSoPhanVan: z.number().int(), bac: z.array(BandInput).max(20) });
+const LineInput = z.object({ maChiTieu: z.string().trim().min(1).max(60), mucTieu: zInt.nullable().optional(), trongSoPhanVan: z.number().int(), bac: z.array(BandInput).max(20), duAnTapTheId: zUuid.nullable().optional() });
+const OBJECT_KINDS = ['DU_AN', 'DON_VI', 'CA_NHAN'] as const;
+const OBJECT_TEXT: Record<string, string> = { DU_AN: 'dự án', DON_VI: 'đơn vị', CA_NHAN: 'cá nhân' };
 const LinesInput = z.object({ dong: z.array(LineInput).max(40) });
 const DefinitionInput = z.object({
   ma: z.string().trim().regex(/^[A-Z0-9_]{2,60}$/, 'Mã chỉ tiêu viết hoa không dấu, dùng chữ số và gạch dưới.'),
   ten: z.string().trim().min(1).max(200),
   donVi: z.enum(['PHAN_VAN', 'DONG', 'SO_LUONG', 'NGAY']),
   chieuTot: z.enum(['CAO_TOT', 'THAP_TOT']),
-  apDung: z.array(z.enum(['DU_AN', 'DON_VI'])).min(1),
+  apDung: z.array(z.enum(OBJECT_KINDS)).min(1),
   moTa: zText(2000),
 });
-const TemplateInput = z.object({ ten: z.string().trim().min(1).max(200), doiTuong: z.enum(['DU_AN', 'DON_VI']), dong: z.array(LineInput).max(40), dangDung: z.boolean().optional() });
+const TemplateInput = z.object({ ten: z.string().trim().min(1).max(200), doiTuong: z.enum(OBJECT_KINDS), dong: z.array(LineInput).max(40), dangDung: z.boolean().optional(), chucDanhId: zUuid.nullable().optional() });
 const CreateInput = z.object({
-  doiTuong: z.enum(['DU_AN', 'DON_VI']),
+  doiTuong: z.enum(OBJECT_KINDS),
   duAnId: zUuid.nullable().optional(),
   donViId: zUuid.nullable().optional(),
+  nhanVienId: zUuid.nullable().optional(),
   loaiKy: z.enum(['THANG', 'QUY', 'NAM']),
   tuNgay: z.string(),
   denNgay: z.string(),
@@ -53,11 +66,27 @@ const ManualInput = z.object({ giaTri: zInt, minhChung: z.string().trim().min(1,
 const AdjustInput = z.object({ giaTri: zInt, lyDo: zReason });
 const DecideInput = z.object({ thayCho: zUuid.nullable().optional() });
 const ReturnInput = z.object({ lyDo: zReason, thayCho: zUuid.nullable().optional() });
+const BulkInput = z.object({ donViId: zUuid, gomDonViCon: z.boolean().optional(), loaiKy: z.enum(['THANG', 'QUY', 'NAM']), tuNgay: z.string(), denNgay: z.string(), mauId: zUuid.nullable().optional() });
+const zPointText = z.union([z.string(), z.number()]).transform((v) => String(v)).pipe(z.string().regex(/^\d{1,6}(?:\.\d{1,4})?$/, 'Điểm là số không âm, tối đa 4 chữ số lẻ.'));
+const zRegulation = z.object({ so: z.string().trim().min(1).max(200), ngayBanHanh: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), tepId: zUuid.nullable().optional() }).nullable().optional();
+const PersonalConfigInput = z.object({
+  ky: z.enum(['THANG', 'QUY', 'NAM']),
+  coTuDanhGia: z.boolean(),
+  hanBuoc: z.object({ tuDanhGia: z.number().int().min(0).max(90), quanLy: z.number().int().min(0).max(90), duyet: z.number().int().min(0).max(120) }),
+  tinhViecTuGiao: z.boolean(),
+  xepLoai: z.array(z.object({ hieuLucTu: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), muc: z.array(z.object({ ten: z.string().trim().min(1).max(60), tu: zPointText, den: zPointText })).min(1).max(20) })).max(20),
+  phanBo: z.array(z.object({ xepLoai: z.string().trim().min(1).max(60), toiDaPhanVan: z.number().int().min(0).max(10_000) })).max(20),
+  thuong: z.array(z.object({ xepLoai: z.string().trim().min(1).max(60), heSoPhanVan: z.number().int().min(0).max(1_000_000).nullable().optional(), soTien: z.string().regex(/^\d{1,15}$/).nullable().optional() })).max(20),
+  quyChe: z.object({ danhGia: zRegulation, thuong: zRegulation }),
+});
 
 type LineSpec = z.infer<typeof LineInput>;
 type Scorecard = Prisma.KpiScorecardGetPayload<{ include: { lines: true } }>;
 type Line = Scorecard['lines'][number];
 type Tx = Prisma.TransactionClient;
+type CardRef = { id: string; objectKind: string; projectId: string | null; orgUnitId: string | null; employeeId: string | null; fromDate: Date; toDate: Date };
+type LineRef = { kpiCode: string; groupProjectId: string | null };
+interface PersonalAccess { view: boolean; manage: boolean; self: boolean }
 
 interface KpiMeta {
   code: string;
@@ -100,10 +129,11 @@ export class KpiController {
     const manual = await this.prisma.kpiDefinition.findMany({ orderBy: { code: 'asc' } });
     return {
       chiTieu: [
-        ...AUTO_KPIS.map((k) => ({ ma: k.code, ten: k.name, donVi: k.unit, chieuTot: k.direction, apDung: k.appliesTo, nguon: 'TU_DONG', coHam: k.coHam, moTa: k.description, quyenXemTien: k.moneyPermission, dangDung: k.coHam })),
+        ...AUTO_KPIS.map((k) => ({ ma: k.code, ten: k.name, donVi: k.unit, chieuTot: k.direction, apDung: k.appliesTo, nguon: 'TU_DONG', coHam: k.coHam, moTa: k.description, quyenXemTien: k.moneyPermission, dangDung: k.coHam, tapTheChoCaNhan: k.appliesTo.includes('DU_AN') })),
+        ...PERSONAL_KPIS.map((k) => ({ ma: k.code, ten: k.name, donVi: k.unit, chieuTot: k.direction, apDung: ['CA_NHAN'], nguon: 'TU_DONG', coHam: true, moTa: k.description, quyenXemTien: null, dangDung: true, tapTheChoCaNhan: false })),
         ...manual.map((d) => ({ ma: d.code, ten: d.name, donVi: d.unit, chieuTot: d.direction, apDung: d.appliesTo, nguon: 'NHAP_TAY', coHam: false, moTa: d.description, quyenXemTien: null, dangDung: d.active })),
       ],
-      ghiChu: 'Chỉ tiêu tự động tính từ số liệu của phân hệ gốc, không có công thức người dùng tự viết. Chỉ tiêu nhập tay bắt buộc có minh chứng.',
+      ghiChu: 'Chỉ tiêu tự động tính từ số liệu của phân hệ gốc, không có công thức người dùng tự viết. Chỉ tiêu nhập tay bắt buộc có minh chứng. Chỉ tiêu của dự án dùng được trong bộ cá nhân làm chỉ tiêu tập thể (chọn dự án ở dòng).',
     };
   }
 
@@ -126,35 +156,38 @@ export class KpiController {
   async templates(@CurrentUser() me: UserContext) {
     this.requireAnyKpi(me);
     const rows = await this.prisma.kpiTemplate.findMany({ orderBy: { createdAt: 'asc' } });
-    return rows.map((r) => ({ id: r.id, ten: r.name, doiTuong: r.objectKind, dangDung: r.active, dong: r.lines }));
+    return rows.map((r) => ({ id: r.id, ten: r.name, doiTuong: r.objectKind, chucDanhId: r.jobTitleId, dangDung: r.active, dong: r.lines }));
   }
 
   @Post('chi-tieu/mau')
   async createTemplate(@CurrentUser() me: UserContext, @Body() body: unknown) {
-    requirePermission(me, 'KPI_LAP', null);
     const input = parseInput(TemplateInput, body);
-    await this.assertLines(input.dong, input.doiTuong, false);
+    this.requireTemplateEdit(me, input.doiTuong);
+    await this.assertLines(input.dong, input.doiTuong, false, true);
+    const jobTitleId = await this.templateJobTitle(input);
     const row = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.kpiTemplate.create({ data: { name: input.ten, objectKind: input.doiTuong, lines: this.linesJson(input.dong), active: input.dangDung ?? true, createdById: me.userId } });
+      const created = await tx.kpiTemplate.create({ data: { name: input.ten, objectKind: input.doiTuong, jobTitleId, lines: this.linesJson(input.dong), active: input.dangDung ?? true, createdById: me.userId } });
       await writeAudit(tx, { entityType: 'KpiTemplate', entityId: created.id, action: 'LAP', projectId: null, userId: me.userId, after: created });
       return created;
     });
-    return { id: row.id, ten: row.name, doiTuong: row.objectKind, dangDung: row.active, dong: row.lines };
+    return { id: row.id, ten: row.name, doiTuong: row.objectKind, chucDanhId: row.jobTitleId, dangDung: row.active, dong: row.lines };
   }
 
   @Put('chi-tieu/mau/:id')
   async updateTemplate(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
-    requirePermission(me, 'KPI_LAP', null);
     const before = await this.prisma.kpiTemplate.findUnique({ where: { id: parseInput(zUuid, id) } });
     if (!before) throw new NotFoundException('Không tìm thấy mẫu bộ chỉ tiêu.');
     const input = parseInput(TemplateInput, body);
-    await this.assertLines(input.dong, input.doiTuong, false);
+    this.requireTemplateEdit(me, before.objectKind);
+    this.requireTemplateEdit(me, input.doiTuong);
+    await this.assertLines(input.dong, input.doiTuong, false, true);
+    const jobTitleId = await this.templateJobTitle(input);
     const row = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.kpiTemplate.update({ where: { id: before.id }, data: { name: input.ten, objectKind: input.doiTuong, lines: this.linesJson(input.dong), active: input.dangDung ?? before.active } });
+      const updated = await tx.kpiTemplate.update({ where: { id: before.id }, data: { name: input.ten, objectKind: input.doiTuong, jobTitleId, lines: this.linesJson(input.dong), active: input.dangDung ?? before.active } });
       await writeAudit(tx, { entityType: 'KpiTemplate', entityId: before.id, action: 'SUA', projectId: null, userId: me.userId, before, after: updated });
       return updated;
     });
-    return { id: row.id, ten: row.name, doiTuong: row.objectKind, dangDung: row.active, dong: row.lines };
+    return { id: row.id, ten: row.name, doiTuong: row.objectKind, chucDanhId: row.jobTitleId, dangDung: row.active, dong: row.lines };
   }
 
   // ---------------------------------------------------------------- Bộ chỉ tiêu
@@ -162,7 +195,7 @@ export class KpiController {
   @Get('chi-tieu/bo')
   async list(@CurrentUser() me: UserContext, @Query('duAnId') duAnId?: string, @Query('donViId') donViId?: string, @Query('tuNgay') tuNgay?: string) {
     this.requireAnyKpi(me, true);
-    const where: Prisma.KpiScorecardWhereInput = {};
+    const where: Prisma.KpiScorecardWhereInput = { objectKind: { not: 'CA_NHAN' } }; // bộ cá nhân: GET chi-tieu/ca-nhan
     if (duAnId) where.projectId = parseInput(zUuid, duAnId);
     if (donViId) where.orgUnitId = parseInput(zUuid, donViId);
     if (tuNgay) where.toDate = { gte: parseInput(zDate, tuNgay) };
@@ -182,7 +215,20 @@ export class KpiController {
     const to = parseInput(zDate, input.denNgay);
     let projectId: string | null = null;
     let orgUnitId: string | null = null;
-    if (input.doiTuong === 'DU_AN') {
+    let employeeId: string | null = null;
+    let jobTitleId: string | null = null;
+    if (input.doiTuong !== 'CA_NHAN' && input.nhanVienId) throw new BadRequestException('Chỉ bộ chỉ tiêu cá nhân mới chọn nhân viên.');
+    if (input.doiTuong === 'CA_NHAN') {
+      if (!input.nhanVienId || input.duAnId || input.donViId) throw new BadRequestException('Bộ chỉ tiêu cá nhân phải chọn đúng một nhân viên (không chọn dự án, đơn vị).');
+      const employee = await this.prisma.employee.findUnique({ where: { id: input.nhanVienId }, select: { id: true, orgUnitId: true, jobTitleId: true } });
+      if (!employee) throw new NotFoundException('Không tìm thấy nhân viên.');
+      const access = await this.personalAccess(me, employee.id);
+      if (access.self) throw new ForbiddenException('Không tự lập bộ chỉ tiêu cá nhân của mình.');
+      if (!access.manage) throw new ForbiddenException('Chỉ trưởng đơn vị hoặc phòng nhân sự lập bộ chỉ tiêu cá nhân.');
+      employeeId = employee.id;
+      orgUnitId = employee.orgUnitId;
+      jobTitleId = employee.jobTitleId;
+    } else if (input.doiTuong === 'DU_AN') {
       if (!input.duAnId || input.donViId) throw new BadRequestException('Bộ chỉ tiêu dự án phải chọn đúng một dự án (không chọn đơn vị).');
       projectId = input.duAnId;
       if (!(await this.prisma.forUser(me).project.findUnique({ where: { id: projectId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy dự án.');
@@ -193,17 +239,25 @@ export class KpiController {
       if (!(await this.prisma.orgUnit.findUnique({ where: { id: orgUnitId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy đơn vị.');
       requirePermission(me, 'KPI_LAP', null);
     }
-    const dup = await this.prisma.kpiScorecard.findFirst({ where: { objectKind: input.doiTuong, projectId, orgUnitId, fromDate: from, toDate: to }, select: { id: true } });
+    const dup = await this.prisma.kpiScorecard.findFirst({ where: employeeId ? { objectKind: 'CA_NHAN', employeeId, fromDate: from, toDate: to } : { objectKind: input.doiTuong, projectId, orgUnitId, fromDate: from, toDate: to }, select: { id: true } });
     if (dup) throw new ConflictException('Đối tượng này đã có bộ chỉ tiêu cho kỳ này.');
     let lines: LineSpec[] = [];
+    let templateId: string | null = input.mauId ?? null;
     if (input.mauId) {
       const template = await this.prisma.kpiTemplate.findUnique({ where: { id: input.mauId } });
       if (!template || !template.active) throw new BadRequestException('Không tìm thấy mẫu bộ chỉ tiêu đang dùng.');
       if (template.objectKind !== input.doiTuong) throw new BadRequestException('Mẫu này dành cho đối tượng khác.');
       lines = this.linesFromJson(template.lines);
+    } else if (employeeId && jobTitleId) {
+      // Không chọn mẫu: lấy mẫu cá nhân đang dùng của chức danh nhân viên (nếu có).
+      const template = await this.prisma.kpiTemplate.findFirst({ where: { objectKind: 'CA_NHAN', jobTitleId, active: true }, orderBy: { createdAt: 'asc' } });
+      if (template) {
+        lines = this.linesFromJson(template.lines);
+        templateId = template.id;
+      }
     }
     const row = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.kpiScorecard.create({ data: { objectKind: input.doiTuong, projectId, orgUnitId, periodKind: input.loaiKy, fromDate: from, toDate: to, templateId: input.mauId ?? null, note: input.ghiChu || null, createdById: me.userId } });
+      const created = await tx.kpiScorecard.create({ data: { objectKind: input.doiTuong, projectId, orgUnitId, employeeId, periodKind: input.loaiKy, fromDate: from, toDate: to, templateId, note: input.ghiChu || null, createdById: me.userId } });
       if (lines.length) await tx.kpiScorecardLine.createMany({ data: lines.map((l, i) => this.lineData(created.id, l, i)) });
       await writeAudit(tx, { entityType: 'KpiScorecard', entityId: created.id, action: 'LAP', projectId, userId: me.userId, after: { ...created, soDong: lines.length } });
       return created;
@@ -240,7 +294,8 @@ export class KpiController {
 
   @Get('chi-tieu/bo/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
-    await this.viewable(me, id);
+    const card = await this.viewable(me, id);
+    await this.logPersonalView(me, card, 'chi-tieu/bo/:id');
     return this.detailView(me, id);
   }
 
@@ -248,7 +303,7 @@ export class KpiController {
   @Put('chi-tieu/bo/:id/dong')
   async putLines(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const card = await this.viewable(me, id);
-    requirePermission(me, 'KPI_LAP', card.projectId);
+    await this.requireManage(me, card);
     if (card.status !== 'NHAP' && card.status !== 'DANG_THEO_DOI') throw new ConflictException(`Bộ chỉ tiêu ${STATUS_TEXT[card.status]} nên không sửa dòng được.`);
     const { dong } = parseInput(LinesInput, body);
     await this.assertLines(dong, card.objectKind, card.status === 'DANG_THEO_DOI');
@@ -264,7 +319,7 @@ export class KpiController {
   @Post('chi-tieu/bo/:id/theo-doi')
   async track(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const card = await this.viewable(me, id);
-    requirePermission(me, 'KPI_LAP', card.projectId);
+    await this.requireManage(me, card);
     if (card.status !== 'NHAP') throw new ConflictException('Chỉ bộ chỉ tiêu nháp mới chuyển sang theo dõi được.');
     const problems = weightProblems(card.lines);
     if (problems.length) throw new BadRequestException({ message: 'Bộ chỉ tiêu chưa đủ điều kiện theo dõi.', chiTiet: problems });
@@ -276,7 +331,7 @@ export class KpiController {
   @Post('chi-tieu/bo/:id/dong/:lineId/nhap-tay')
   async enterManual(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('lineId') lineId: string, @Body() body: unknown) {
     const card = await this.viewable(me, id);
-    requirePermission(me, 'KPI_LAP', card.projectId);
+    await this.requireManage(me, card);
     if (card.status !== 'NHAP' && card.status !== 'DANG_THEO_DOI') throw new ConflictException('Chỉ nhập giá trị tay trước khi chốt kỳ.');
     const line = this.lineOr404(card, lineId);
     const meta = await this.meta(line.kpiCode);
@@ -297,7 +352,7 @@ export class KpiController {
   @Post('chi-tieu/bo/:id/chot')
   async close(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const card = await this.viewable(me, id);
-    requirePermission(me, 'KPI_LAP', card.projectId);
+    await this.requireManage(me, card);
     if (card.status !== 'DANG_THEO_DOI') throw new ConflictException('Chỉ chốt được bộ chỉ tiêu đang theo dõi.');
     const problems = weightProblems(card.lines);
     const metas = new Map<string, KpiMeta>();
@@ -313,7 +368,7 @@ export class KpiController {
     const now = new Date();
     const sys = snapshotContext(me);
     const computed = new Map<string, KpiResult | null>();
-    for (const l of card.lines) computed.set(l.id, metas.get(l.kpiCode)!.manual ? null : await this.compute(sys, card, l.kpiCode));
+    for (const l of card.lines) computed.set(l.id, metas.get(l.kpiCode)!.manual ? null : await this.compute(sys, card, l));
     const excluded = await this.excludedApprovers(card);
     await this.prisma.$transaction(async (tx) => {
       const changed = await tx.kpiScorecard.updateMany({ where: { id: card.id, status: 'DANG_THEO_DOI' }, data: { status: 'CHO_DUYET', closedById: me.userId, closedAt: now, returnReason: null } });
@@ -399,28 +454,244 @@ export class KpiController {
     return this.detailView(me, card.id);
   }
 
+  // ---------------------------------------------------------------- M20-6: bộ chỉ tiêu cá nhân
+
+  /** Danh sách bộ cá nhân người xem được (mục 4.8). Có bộ của người khác thì ghi nhật ký truy cập HO_SO_NHAN_SU. */
+  @Get('chi-tieu/ca-nhan')
+  async personalList(@CurrentUser() me: UserContext, @Query('donViId') donViId?: string, @Query('nhanVienId') nhanVienId?: string, @Query('tuNgay') tuNgay?: string) {
+    const visible = await this.visiblePersonal(me, { donViId, nhanVienId, tuNgay });
+    const others = visible.filter((v) => !v.self);
+    if (others.length) await this.prisma.accessLog.create({ data: { kind: 'XEM_NHAY_CAM', userId: me.userId, username: me.username, category: 'HO_SO_NHAN_SU', projectId: null, method: 'GET', path: 'chi-tieu/ca-nhan', detail: { soBoCuaNguoiKhac: others.length } } });
+    const config = await kpiCaNhanConfig(this.prisma);
+    const names = await this.subjectNames(visible.map((v) => v.card));
+    return {
+      quyChe: regulationNotice(config),
+      bo: visible.map(({ card }) => {
+        const total = card.totalScore === null ? null : BigInt(card.totalScore.mul(10_000).toFixed(0));
+        const locked = card.status === 'CHO_DUYET' || card.status === 'DA_DUYET';
+        return { ...this.header(card, names), tongDiem: locked && total !== null ? formatPoint(total) : null, xepLoai: locked ? gradeOf(gradeTableAt(config, iso(card.toDate)), total) : null };
+      }),
+    };
+  }
+
+  /** Xuất Excel kết quả KPI cá nhân người xem được (khai ở sensitive-routes.ts: luôn ghi nhật ký HO_SO_NHAN_SU). */
+  @Get('chi-tieu/ca-nhan/xuat-excel')
+  async personalExport(@CurrentUser() me: UserContext, @Query('donViId') donViId?: string, @Query('tuNgay') tuNgay?: string): Promise<StreamableFile> {
+    const visible = await this.visiblePersonal(me, { donViId, tuNgay });
+    const config = await kpiCaNhanConfig(this.prisma);
+    const names = await this.subjectNames(visible.map((v) => v.card));
+    const workbook = new ExcelJS.Workbook();
+    const ws = workbook.addWorksheet('KPI ca nhan');
+    ws.addRow(['Kết quả chỉ tiêu cá nhân']).font = { bold: true, size: 13 };
+    ws.addRow([regulationNotice(config).ghiChu]);
+    ws.addRow([]);
+    ws.addRow(['Nhân viên', 'Loại kỳ', 'Từ ngày', 'Đến ngày', 'Trạng thái', 'Tổng điểm (đã chốt)', 'Xếp loại']).font = { bold: true };
+    for (const { card } of visible) {
+      const total = card.totalScore === null ? null : BigInt(card.totalScore.mul(10_000).toFixed(0));
+      const locked = card.status === 'CHO_DUYET' || card.status === 'DA_DUYET';
+      ws.addRow([names.get(card.employeeId ?? '') ?? '', card.periodKind, iso(card.fromDate), iso(card.toDate), STATUS_TEXT[card.status] ?? card.status, locked && total !== null ? formatPoint(total) : '', (locked ? gradeOf(gradeTableAt(config, iso(card.toDate)), total) : null) ?? '']);
+    }
+    [30, 10, 12, 12, 14, 18, 14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    const content = Buffer.from(await workbook.xlsx.writeBuffer());
+    return new StreamableFile(content, { type: XLSX_MIME, disposition: 'attachment; filename="kpi-ca-nhan.xlsx"' });
+  }
+
+  /**
+   * Tạo bộ cá nhân cho cả đơn vị (mục 4.6): mỗi nhân viên đang làm (không DA_NGHI) một bộ theo mẫu của chức danh, không có thì theo mẫu chọn;
+   * bỏ qua (kèm lý do) người đã có bộ kỳ này, người không có mẫu, chính người lập. Một giao dịch.
+   */
+  @Post('chi-tieu/ca-nhan/tao-cho-don-vi')
+  async personalBulk(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    const input = parseInput(BulkInput, body);
+    const problem = periodProblem(input.loaiKy, input.tuNgay, input.denNgay);
+    if (problem) throw new BadRequestException(problem);
+    const from = parseInput(zDate, input.tuNgay);
+    const to = parseInput(zDate, input.denNgay);
+    if (!(await this.prisma.orgUnit.findUnique({ where: { id: input.donViId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy đơn vị.');
+    const unitIds = [input.donViId];
+    if (input.gomDonViCon) {
+      for (let i = 0; i < unitIds.length && i < 500; i += 1) {
+        for (const c of await this.prisma.orgUnit.findMany({ where: { parentId: unitIds[i] }, select: { id: true } })) unitIds.push(c.id);
+      }
+    }
+    let fallback: LineSpec[] | null = null;
+    if (input.mauId) {
+      const template = await this.prisma.kpiTemplate.findUnique({ where: { id: input.mauId } });
+      if (!template || !template.active || template.objectKind !== 'CA_NHAN') throw new BadRequestException('Không tìm thấy mẫu bộ chỉ tiêu cá nhân đang dùng.');
+      fallback = this.linesFromJson(template.lines);
+    }
+    const templates = await this.prisma.kpiTemplate.findMany({ where: { objectKind: 'CA_NHAN', active: true, jobTitleId: { not: null } }, orderBy: { createdAt: 'asc' } });
+    const byTitle = new Map<string, { id: string; lines: LineSpec[] }>();
+    for (const t of templates) if (t.jobTitleId && !byTitle.has(t.jobTitleId)) byTitle.set(t.jobTitleId, { id: t.id, lines: this.linesFromJson(t.lines) });
+    const employees = await this.prisma.employee.findMany({ where: { orgUnitId: { in: unitIds }, status: { not: 'DA_NGHI' } }, select: { id: true, code: true, fullName: true, orgUnitId: true, jobTitleId: true }, orderBy: { code: 'asc' } });
+    const created: { nhanVienId: string; hoTen: string; boId: string; mauId: string | null }[] = [];
+    const skipped: { nhanVienId: string; hoTen: string; lyDo: string }[] = [];
+    const plan: { employee: (typeof employees)[number]; lines: LineSpec[]; templateId: string | null }[] = [];
+    let anyManage = false;
+    for (const e of employees) {
+      const access = await this.personalAccess(me, e.id);
+      if (access.self) { skipped.push({ nhanVienId: e.id, hoTen: e.fullName, lyDo: 'Người lập không lập bộ của chính mình.' }); continue; }
+      if (!access.manage) { skipped.push({ nhanVienId: e.id, hoTen: e.fullName, lyDo: 'Bạn không phải trưởng đơn vị của nhân viên này.' }); continue; }
+      anyManage = true;
+      if (await this.prisma.kpiScorecard.findFirst({ where: { objectKind: 'CA_NHAN', employeeId: e.id, fromDate: from, toDate: to }, select: { id: true } })) { skipped.push({ nhanVienId: e.id, hoTen: e.fullName, lyDo: 'Đã có bộ chỉ tiêu kỳ này.' }); continue; }
+      const byJob = e.jobTitleId ? byTitle.get(e.jobTitleId) : undefined;
+      if (!byJob && !fallback) { skipped.push({ nhanVienId: e.id, hoTen: e.fullName, lyDo: 'Chức danh chưa có mẫu bộ chỉ tiêu cá nhân và chưa chọn mẫu chung.' }); continue; }
+      plan.push({ employee: e, lines: byJob ? byJob.lines : fallback!, templateId: byJob ? byJob.id : (input.mauId ?? null) });
+    }
+    if (!anyManage && employees.length) throw new ForbiddenException('Chỉ trưởng đơn vị hoặc phòng nhân sự lập bộ chỉ tiêu cá nhân.');
+    await this.prisma.$transaction(async (tx) => {
+      for (const p of plan) {
+        const card = await tx.kpiScorecard.create({ data: { objectKind: 'CA_NHAN', employeeId: p.employee.id, orgUnitId: p.employee.orgUnitId, periodKind: input.loaiKy, fromDate: from, toDate: to, templateId: p.templateId, createdById: me.userId } });
+        if (p.lines.length) await tx.kpiScorecardLine.createMany({ data: p.lines.map((l, i) => this.lineData(card.id, l, i)) });
+        created.push({ nhanVienId: p.employee.id, hoTen: p.employee.fullName, boId: card.id, mauId: p.templateId });
+      }
+      await writeAudit(tx, { entityType: 'OrgUnit', entityId: input.donViId, action: 'TAO_BO_KPI_CA_NHAN', projectId: null, userId: me.userId, after: { ky: `${input.tuNgay} – ${input.denNgay}`, soBo: created.length, boQua: skipped.length } });
+    });
+    return { taoMoi: created, boQua: skipped };
+  }
+
+  @Get('chi-tieu/ca-nhan/cau-hinh')
+  async personalConfig(@CurrentUser() me: UserContext) {
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng bộ chỉ tiêu.');
+    const config = await kpiCaNhanConfig(this.prisma);
+    return { ...config, quyCheThongBao: regulationNotice(config), coTheSua: can(me, 'KPI_CA_NHAN_CAU_HINH', null) };
+  }
+
+  /** Cấu hình kpiCaNhan (mục 3.3). Sửa bảng thưởng thì bảng thưởng về "chưa duyệt" (ban giám đốc duyệt qua M14 — việc sau). */
+  @Put('chi-tieu/ca-nhan/cau-hinh')
+  async savePersonalConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'KPI_CA_NHAN_CAU_HINH', null);
+    const input = parseInput(PersonalConfigInput, body);
+    const problems: string[] = [];
+    const days = new Set<string>();
+    for (const t of input.xepLoai) {
+      if (days.has(t.hieuLucTu)) problems.push(`Hai bảng xếp loại cùng hiệu lực từ ${t.hieuLucTu}.`);
+      days.add(t.hieuLucTu);
+      for (const p of gradeTableProblems(t)) problems.push(`Bảng hiệu lực từ ${t.hieuLucTu}: ${p}`);
+    }
+    for (const t of input.thuong) if ((t.heSoPhanVan ?? null) === null && (t.soTien ?? null) === null) problems.push(`Thưởng của xếp loại ${t.xepLoai}: phải ghi hệ số hoặc số tiền.`);
+    if (problems.length) throw new BadRequestException({ message: 'Cấu hình KPI cá nhân chưa hợp lệ.', chiTiet: problems });
+    const before = await kpiCaNhanConfig(this.prisma);
+    const thuongChanged = JSON.stringify(before.thuong) !== JSON.stringify(kpiCaNhanConfigFrom({ thuong: input.thuong }).thuong);
+    const stored = { ...input, thuongDaDuyet: thuongChanged ? false : before.thuongDaDuyet };
+    const normalized = kpiCaNhanConfigFrom(stored);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.appSetting.upsert({ where: { key: KPI_CA_NHAN_SETTING_KEY }, create: { key: KPI_CA_NHAN_SETTING_KEY, value: normalized as unknown as Prisma.InputJsonValue }, update: { value: normalized as unknown as Prisma.InputJsonValue } });
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: KPI_CA_NHAN_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: normalized });
+    });
+    return { ...normalized, quyCheThongBao: regulationNotice(normalized), coTheSua: true };
+  }
+
+  private async visiblePersonal(me: UserContext, filter: { donViId?: string; nhanVienId?: string; tuNgay?: string }) {
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng bộ chỉ tiêu.');
+    const where: Prisma.KpiScorecardWhereInput = { objectKind: 'CA_NHAN' };
+    if (filter.donViId) where.orgUnitId = parseInput(zUuid, filter.donViId);
+    if (filter.nhanVienId) where.employeeId = parseInput(zUuid, filter.nhanVienId);
+    if (filter.tuNgay) where.toDate = { gte: parseInput(zDate, filter.tuNgay) };
+    const rows = await this.prisma.kpiScorecard.findMany({ where, orderBy: [{ fromDate: 'desc' }, { createdAt: 'asc' }] });
+    const cache = new Map<string, PersonalAccess>();
+    const out: { card: (typeof rows)[number]; self: boolean }[] = [];
+    for (const r of rows) {
+      if (!r.employeeId) continue;
+      let access = cache.get(r.employeeId);
+      if (!access) {
+        access = await this.personalAccess(me, r.employeeId);
+        cache.set(r.employeeId, access);
+      }
+      if (access.view) out.push({ card: r, self: access.self });
+    }
+    return out;
+  }
+
   /** Bản ghi gốc của một dòng: bản chụp lúc chốt (nếu đã chốt) hoặc tính lúc xem; che số tiền theo quyền người xem. */
   @Get('chi-tieu/bo/:id/dong/:lineId/ban-ghi')
   async records(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('lineId') lineId: string) {
     const card = await this.viewable(me, id);
     const line = this.lineOr404(card, lineId);
+    await this.logPersonalView(me, card, 'chi-tieu/bo/:id/dong/:lineId/ban-ghi');
     const meta = await this.meta(line.kpiCode);
     if (!meta || meta.manual) return { maChiTieu: line.kpiCode, banGhi: [], ghiChu: meta?.manual ? 'Chỉ tiêu nhập tay: xem minh chứng ở dòng.' : null };
-    const sees = this.seesRecordValues(me, card, meta);
+    const scope = this.scopeOf(card, line);
+    const sees = this.seesRecordValues(me, scope, meta);
     if (line.computedAt) {
       const detail = (line.computedDetail ?? {}) as { banGhi?: KpiRecord[]; ghiChu?: string | null };
-      return { maChiTieu: line.kpiCode, tinhLuc: line.computedAt, banChup: true, banGhi: (detail.banGhi ?? []).map((r) => (sees ? r : { ...r, giaTri: null })), ghiChu: this.shownNote(me, card, meta, detail.ghiChu ?? null) };
+      return { maChiTieu: line.kpiCode, tinhLuc: line.computedAt, banChup: true, banGhi: (detail.banGhi ?? []).map((r) => (sees ? r : { ...r, giaTri: null })), ghiChu: this.shownNote(me, scope, meta, detail.ghiChu ?? null) };
     }
-    const result = await this.compute(me, card, line.kpiCode);
-    return { maChiTieu: line.kpiCode, tinhLuc: new Date(), banChup: false, banGhi: (result?.records ?? []).map((r) => (sees ? r : { ...r, giaTri: null })), ghiChu: this.shownNote(me, card, meta, result?.note ?? null) };
+    const result = await this.compute(me, card, line);
+    return { maChiTieu: line.kpiCode, tinhLuc: new Date(), banChup: false, banGhi: (result?.records ?? []).map((r) => (sees ? r : { ...r, giaTri: null })), ghiChu: this.shownNote(me, scope, meta, result?.note ?? null) };
   }
 
   // ---------------------------------------------------------------- Hàm dùng chung
 
+  /**
+   * Quyền với bộ cá nhân của một nhân viên (docs/53 mục 4.6, 4.8). Chuỗi quản lý theo Employee.managerId (mọi cấp trên); trưởng đơn vị của
+   * đơn vị nhân viên hoặc đơn vị cha. Người lập: trưởng đơn vị, hoặc KPI_LAP / KPI_CA_NHAN_CAU_HINH toàn công ty — không với bộ của chính mình.
+   */
+  private async personalAccess(me: UserContext, employeeId: string): Promise<PersonalAccess> {
+    const none = { view: false, manage: false, self: false };
+    if (me.external) return none;
+    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, userId: true, orgUnitId: true, managerId: true } });
+    if (!employee) return none;
+    const self = employee.userId === me.userId;
+    const mine = await this.prisma.employee.findUnique({ where: { userId: me.userId }, select: { id: true } });
+    let chain = false;
+    let head = false;
+    if (mine && !self) {
+      let cursor = employee.managerId;
+      for (let guard = 0; cursor && guard < 30 && !chain; guard += 1) {
+        if (cursor === mine.id) chain = true;
+        else cursor = (await this.prisma.employee.findUnique({ where: { id: cursor }, select: { managerId: true } }))?.managerId ?? null;
+      }
+      let unitId: string | null = employee.orgUnitId;
+      for (let guard = 0; unitId && guard < 30 && !head; guard += 1) {
+        const unit: { headEmployeeId: string | null; parentId: string | null } | null = await this.prisma.orgUnit.findUnique({ where: { id: unitId }, select: { headEmployeeId: true, parentId: true } });
+        if (unit?.headEmployeeId === mine.id) head = true;
+        else unitId = unit?.parentId ?? null;
+      }
+    }
+    const manage = !self && (head || can(me, 'KPI_LAP', null) || can(me, 'KPI_CA_NHAN_CAU_HINH', null));
+    const view = self || chain || head || manage || can(me, 'KPI_CA_NHAN_XEM_TOAN_BO', null);
+    return { view, manage, self };
+  }
+
+  /** Lập, sửa dòng, nhập tay, chốt: bộ dự án/đơn vị theo KPI_LAP như M18; bộ cá nhân theo personalAccess. */
+  private async requireManage(me: UserContext, card: { objectKind: string; projectId: string | null; employeeId: string | null }): Promise<void> {
+    if (card.objectKind !== 'CA_NHAN') {
+      requirePermission(me, 'KPI_LAP', card.projectId);
+      return;
+    }
+    const access = card.employeeId ? await this.personalAccess(me, card.employeeId) : { view: false, manage: false, self: false };
+    if (access.self) throw new ForbiddenException('Người được đánh giá không tự lập, sửa, chốt bộ chỉ tiêu của mình.');
+    if (!access.manage) throw new ForbiddenException('Chỉ trưởng đơn vị hoặc phòng nhân sự sửa bộ chỉ tiêu cá nhân.');
+  }
+
+  /** PL-17 (docs/53 mục 4.8): xem bộ cá nhân của người khác ghi nhật ký truy cập nhóm HO_SO_NHAN_SU. Xem bộ của mình không ghi. */
+  private async logPersonalView(me: UserContext, card: { id: string; objectKind: string; employeeId: string | null }, path: string): Promise<void> {
+    if (card.objectKind !== 'CA_NHAN') return;
+    const employee = card.employeeId ? await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { userId: true } }) : null;
+    if (employee?.userId === me.userId) return;
+    await this.prisma.accessLog.create({ data: { kind: 'XEM_NHAY_CAM', userId: me.userId, username: me.username, category: 'HO_SO_NHAN_SU', projectId: null, method: 'GET', path, detail: { boChiTieuId: card.id, nhanVienId: card.employeeId } } });
+  }
+
+  /** Mẫu cá nhân có thể gắn chức danh M19; mẫu dự án, đơn vị không có chức danh. */
+  private async templateJobTitle(input: { doiTuong: string; chucDanhId?: string | null }): Promise<string | null> {
+    if (!input.chucDanhId) return null;
+    if (input.doiTuong !== 'CA_NHAN') throw new BadRequestException('Chỉ mẫu bộ cá nhân mới gắn chức danh.');
+    if (!(await this.prisma.jobTitle.findUnique({ where: { id: input.chucDanhId }, select: { id: true } }))) throw new BadRequestException('Không tìm thấy chức danh.');
+    return input.chucDanhId;
+  }
+
   private requireAnyKpi(me: UserContext, viewOnly = false): void {
     if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng bộ chỉ tiêu.');
     if (viewOnly) return; // danh sách tự lọc theo phạm vi (gồm người thuộc đơn vị không có quyền KPI)
-    if (!canAnywhere(me, 'KPI_XEM') && !canAnywhere(me, 'KPI_LAP')) throw new ForbiddenException('Bạn không có quyền xem bộ chỉ tiêu (cần quyền KPI_XEM).');
+    // M20-6: phòng nhân sự (KPI_CA_NHAN_*) xem thư viện, mẫu để lập bộ cá nhân.
+    if (!canAnywhere(me, 'KPI_XEM') && !canAnywhere(me, 'KPI_LAP') && !can(me, 'KPI_CA_NHAN_XEM_TOAN_BO', null) && !can(me, 'KPI_CA_NHAN_CAU_HINH', null)) throw new ForbiddenException('Bạn không có quyền xem bộ chỉ tiêu (cần quyền KPI_XEM).');
+  }
+
+  /** Mẫu dự án, đơn vị: KPI_LAP như M18. Mẫu cá nhân: thêm phòng nhân sự (KPI_CA_NHAN_CAU_HINH). */
+  private requireTemplateEdit(me: UserContext, objectKind: string): void {
+    if (objectKind === 'CA_NHAN' && can(me, 'KPI_CA_NHAN_CAU_HINH', null)) return;
+    requirePermission(me, 'KPI_LAP', null);
   }
 
   private async myUnits(me: UserContext): Promise<Set<string>> {
@@ -434,6 +705,7 @@ export class KpiController {
 
   private canView(me: UserContext, card: { objectKind: string; projectId: string | null; orgUnitId: string | null }, units: Set<string>): boolean {
     if (me.external) return false;
+    if (card.objectKind === 'CA_NHAN') return false; // bộ cá nhân xét riêng bằng personalAccess (mục 4.8)
     if (card.objectKind === 'DU_AN') {
       if (!card.projectId || !inProjectSet(visibleProjects(me), card.projectId)) return false;
       return can(me, 'KPI_XEM', card.projectId) || can(me, 'KPI_LAP', card.projectId);
@@ -446,6 +718,10 @@ export class KpiController {
   private async viewable(me: UserContext, id: string): Promise<Scorecard> {
     const card = await this.prisma.kpiScorecard.findUnique({ where: { id: parseInput(zUuid, id) }, include: { lines: { orderBy: { sortOrder: 'asc' } } } });
     if (!card) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
+    if (card.objectKind === 'CA_NHAN') {
+      if (me.external || !card.employeeId || !(await this.personalAccess(me, card.employeeId)).view) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
+      return card;
+    }
     if (!this.canView(me, card, await this.myUnits(me))) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
     return card;
   }
@@ -457,6 +733,8 @@ export class KpiController {
   }
 
   private async meta(code: string): Promise<KpiMeta | null> {
+    const personal = PERSONAL_KPI_BY_CODE.get(code);
+    if (personal) return { code, name: personal.name, unit: personal.unit, direction: personal.direction, appliesTo: ['CA_NHAN'], manual: false, moneyPermission: null, coHam: true, description: personal.description };
     const auto = AUTO_KPI_BY_CODE.get(code);
     if (auto) return { code, name: auto.name, unit: auto.unit, direction: auto.direction, appliesTo: auto.appliesTo, manual: false, moneyPermission: auto.moneyPermission, coHam: auto.coHam, description: auto.description, recordValuePermission: auto.recordValuePermission, maskedNote: auto.maskedNote };
     const d = await this.prisma.kpiDefinition.findUnique({ where: { code } });
@@ -477,25 +755,46 @@ export class KpiController {
     return meta.maskedNote ?? null;
   }
 
-  private async compute(me: UserContext, card: { projectId: string | null; fromDate: Date; toDate: Date }, code: string): Promise<KpiResult | null> {
-    const auto = AUTO_KPI_BY_CODE.get(code);
-    if (!auto?.compute || !card.projectId) return null;
-    return auto.compute({ prisma: this.prisma, scoped: this.prisma.forUser(me), me, projectId: card.projectId, from: card.fromDate, to: card.toDate });
+  /** Dự án dùng để tính và che tiền của một dòng: dự án của chỉ tiêu tập thể (bộ cá nhân) hoặc dự án của bộ. */
+  private scopeOf(card: { projectId: string | null }, line: LineRef): { projectId: string | null } {
+    return { projectId: line.groupProjectId ?? card.projectId };
   }
 
-  private async assertLines(lines: LineSpec[], objectKind: string, requireWeights: boolean): Promise<void> {
+  private async compute(me: UserContext, card: CardRef, line: LineRef): Promise<KpiResult | null> {
+    const personal = PERSONAL_KPI_BY_CODE.get(line.kpiCode);
+    if (personal) {
+      if (card.objectKind !== 'CA_NHAN' || !card.employeeId) return null;
+      const employee = await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { id: true, userId: true } });
+      if (!employee) return null;
+      return personal.compute({ prisma: this.prisma, employee, from: card.fromDate, to: card.toDate, config: await kpiCaNhanConfig(this.prisma), now: new Date() });
+    }
+    const auto = AUTO_KPI_BY_CODE.get(line.kpiCode);
+    const projectId = this.scopeOf(card, line).projectId;
+    if (!auto?.compute || !projectId) return null;
+    return auto.compute({ prisma: this.prisma, scoped: this.prisma.forUser(me), me, projectId, from: card.fromDate, to: card.toDate });
+  }
+
+  private async assertLines(lines: LineSpec[], objectKind: string, requireWeights: boolean, forTemplate = false): Promise<void> {
     const problems: string[] = [];
     const seen = new Set<string>();
     for (const [i, l] of lines.entries()) {
       const at = `Dòng ${i + 1}`;
       const meta = await this.meta(l.maChiTieu);
+      // M20-6: chỉ tiêu dự án M18 trong bộ cá nhân = chỉ tiêu tập thể, phải chọn dự án ở từng bộ (mẫu không ghi dự án).
+      const collective = objectKind === 'CA_NHAN' && meta !== null && !meta.manual && meta.appliesTo.includes('DU_AN');
       if (!meta) problems.push(`${at}: không có chỉ tiêu mã ${l.maChiTieu} trong thư viện.`);
       else {
-        if (!meta.appliesTo.includes(objectKind)) problems.push(`${at}: chỉ tiêu ${meta.name} không áp cho đối tượng ${objectKind === 'DU_AN' ? 'dự án' : 'đơn vị'}.`);
+        if (collective) {
+          if (forTemplate) problems.push(`${at}: chỉ tiêu tập thể ${meta.name} chọn dự án khi lập bộ của từng người, không đưa vào mẫu.`);
+          else if (!l.duAnTapTheId) problems.push(`${at}: chỉ tiêu tập thể ${meta.name} phải chọn dự án.`);
+          else if (!(await this.prisma.project.findUnique({ where: { id: l.duAnTapTheId }, select: { id: true } }))) problems.push(`${at}: không tìm thấy dự án của chỉ tiêu tập thể.`);
+        } else if (!meta.appliesTo.includes(objectKind)) problems.push(`${at}: chỉ tiêu ${meta.name} không áp cho đối tượng ${OBJECT_TEXT[objectKind] ?? objectKind}.`);
         if (!meta.manual && !meta.coHam) problems.push(`${at}: chỉ tiêu ${meta.name} chưa có hàm tính nên chưa chọn được.`);
       }
-      if (seen.has(l.maChiTieu)) problems.push(`${at}: chỉ tiêu ${l.maChiTieu} bị lặp.`);
-      seen.add(l.maChiTieu);
+      if (l.duAnTapTheId && !collective) problems.push(`${at}: chỉ dòng chỉ tiêu tập thể trong bộ cá nhân mới chọn dự án.`);
+      const key = `${l.maChiTieu}:${l.duAnTapTheId ?? ''}`;
+      if (seen.has(key)) problems.push(`${at}: chỉ tiêu ${l.maChiTieu} bị lặp.`);
+      seen.add(key);
       for (const p of bandProblems(l.bac)) problems.push(`${at}: ${p}.`);
     }
     problems.push(...(requireWeights ? weightProblems(lines.map((l) => ({ weightBp: l.trongSoPhanVan }))) : lines.some((l) => l.trongSoPhanVan <= 0 || l.trongSoPhanVan > 10_000) ? ['Trọng số mỗi dòng phải từ 1 đến 10.000 phần vạn.'] : []));
@@ -503,23 +802,29 @@ export class KpiController {
   }
 
   private linesJson(lines: LineSpec[]) {
-    return lines.map((l) => ({ maChiTieu: l.maChiTieu, mucTieu: l.mucTieu === null || l.mucTieu === undefined ? null : l.mucTieu.toString(), trongSoPhanVan: l.trongSoPhanVan, bac: bandsJson(l.bac) }));
+    return lines.map((l) => ({ maChiTieu: l.maChiTieu, mucTieu: l.mucTieu === null || l.mucTieu === undefined ? null : l.mucTieu.toString(), trongSoPhanVan: l.trongSoPhanVan, bac: bandsJson(l.bac), duAnTapTheId: l.duAnTapTheId ?? null }));
   }
 
   private linesFromJson(json: Prisma.JsonValue): LineSpec[] {
     return (Array.isArray(json) ? json : []).map((raw) => {
-      const o = raw as { maChiTieu: string; mucTieu: string | null; trongSoPhanVan: number; bac: unknown };
-      return { maChiTieu: o.maChiTieu, mucTieu: o.mucTieu === null ? null : BigInt(o.mucTieu), trongSoPhanVan: o.trongSoPhanVan, bac: bandsOf(o.bac as Prisma.JsonValue) };
+      const o = raw as { maChiTieu: string; mucTieu: string | null; trongSoPhanVan: number; bac: unknown; duAnTapTheId?: string | null };
+      return { maChiTieu: o.maChiTieu, mucTieu: o.mucTieu === null ? null : BigInt(o.mucTieu), trongSoPhanVan: o.trongSoPhanVan, bac: bandsOf(o.bac as Prisma.JsonValue), duAnTapTheId: o.duAnTapTheId ?? null };
     });
   }
 
   private lineData(scorecardId: string, l: LineSpec, i: number) {
-    return { scorecardId, sortOrder: i, kpiCode: l.maChiTieu, target: l.mucTieu ?? null, weightBp: l.trongSoPhanVan, bands: bandsJson(l.bac) };
+    return { scorecardId, sortOrder: i, kpiCode: l.maChiTieu, target: l.mucTieu ?? null, weightBp: l.trongSoPhanVan, bands: bandsJson(l.bac), groupProjectId: l.duAnTapTheId ?? null };
   }
 
-  /** Người thuộc đối tượng được đánh giá: chỉ huy trưởng, giám đốc dự án của dự án; người thuộc đơn vị (gồm trưởng đơn vị). */
-  private async subjectMembers(card: { projectId: string | null; orgUnitId: string | null }): Promise<Set<string>> {
+  /** Người thuộc đối tượng được đánh giá: chỉ huy trưởng, giám đốc dự án của dự án; người thuộc đơn vị (gồm trưởng đơn vị); bộ cá nhân: chính nhân viên. */
+  private async subjectMembers(card: { objectKind: string; projectId: string | null; orgUnitId: string | null; employeeId: string | null }): Promise<Set<string>> {
     const ids = new Set<string>();
+    if (card.objectKind === 'CA_NHAN') {
+      const employee = card.employeeId ? await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { userId: true } }) : null;
+      if (employee?.userId) ids.add(employee.userId);
+      return ids;
+    }
+
     if (card.projectId) {
       for (const r of await this.prisma.roleAssignment.findMany({ where: { projectId: card.projectId, role: { in: ['CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN'] } }, select: { userId: true } })) ids.add(r.userId);
     }
@@ -539,7 +844,8 @@ export class KpiController {
   }
 
   private docInfo(card: Scorecard, creatorId: string | null, excluded: string[]): DocInfo {
-    return { projectId: card.projectId, contractId: null, amount: null, days: null, creatorId, title: `Bộ chỉ tiêu ${iso(card.fromDate)} – ${iso(card.toDate)}`, excludedApproverIds: excluded };
+    return { projectId: card.projectId, contractId: null, amount: null, days: null, creatorId, title: `Bộ chỉ tiêu${card.objectKind === 'CA_NHAN' ? ' cá nhân' : ''} ${iso(card.fromDate)} – ${iso(card.toDate)}`, excludedApproverIds: excluded };
+
   }
 
   private async transition(me: UserContext, card: Scorecard, action: string, data: Prisma.KpiScorecardUpdateManyMutationInput, also?: (tx: Tx) => Promise<unknown>) {
@@ -551,17 +857,23 @@ export class KpiController {
     });
   }
 
-  private async subjectNames(cards: { projectId: string | null; orgUnitId: string | null }[]) {
+  private async subjectNames(cards: { projectId: string | null; orgUnitId: string | null; employeeId?: string | null }[]) {
     const projectIds = [...new Set(cards.map((c) => c.projectId).filter((v): v is string => v !== null))];
     const unitIds = [...new Set(cards.map((c) => c.orgUnitId).filter((v): v is string => v !== null))];
+    const employeeIds = [...new Set(cards.map((c) => c.employeeId ?? null).filter((v): v is string => v !== null))];
     const projects = projectIds.length ? await this.prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true } }) : [];
     const units = unitIds.length ? await this.prisma.orgUnit.findMany({ where: { id: { in: unitIds } }, select: { id: true, code: true, name: true } }) : [];
-    return new Map<string, string>([...projects.map((p) => [p.id, `${p.code} — ${p.name}`] as const), ...units.map((u) => [u.id, `${u.code} — ${u.name}`] as const)]);
+    const employees = employeeIds.length ? await this.prisma.employee.findMany({ where: { id: { in: employeeIds } }, select: { id: true, code: true, fullName: true } }) : [];
+    return new Map<string, string>([
+      ...projects.map((p) => [p.id, `${p.code} — ${p.name}`] as const),
+      ...units.map((u) => [u.id, `${u.code} — ${u.name}`] as const),
+      ...employees.map((e) => [e.id, `${e.code} — ${e.fullName}`] as const),
+    ]);
   }
 
-  private header(r: { id: string; objectKind: string; projectId: string | null; orgUnitId: string | null; periodKind: string; fromDate: Date; toDate: Date; status: string; note: string | null; closedAt: Date | null; approvedAt: Date | null; returnReason: string | null }, names: Map<string, string>) {
+  private header(r: { id: string; objectKind: string; projectId: string | null; orgUnitId: string | null; employeeId?: string | null; periodKind: string; fromDate: Date; toDate: Date; status: string; note: string | null; closedAt: Date | null; approvedAt: Date | null; returnReason: string | null }, names: Map<string, string>) {
     return {
-      id: r.id, doiTuong: r.objectKind, duAnId: r.projectId, donViId: r.orgUnitId, tenDoiTuong: names.get(r.projectId ?? r.orgUnitId ?? '') ?? null,
+      id: r.id, doiTuong: r.objectKind, duAnId: r.projectId, donViId: r.orgUnitId, nhanVienId: r.employeeId ?? null, tenDoiTuong: names.get(r.employeeId ?? r.projectId ?? r.orgUnitId ?? '') ?? null,
       loaiKy: r.periodKind, tuNgay: iso(r.fromDate), denNgay: iso(r.toDate), trangThai: r.status, ghiChu: r.note, chotLuc: r.closedAt, duyetLuc: r.approvedAt, lyDoTraLai: r.returnReason,
     };
   }
@@ -574,21 +886,23 @@ export class KpiController {
     const now = new Date();
     const lines = [];
     const scored: { point: bigint | null; weightBp: number }[] = [];
+    const groupNames = await this.subjectNames(card.lines.filter((l) => l.groupProjectId).map((l) => ({ projectId: l.groupProjectId, orgUnitId: null })));
     for (const l of card.lines) {
       const meta = await this.meta(l.kpiCode);
-      const sees = meta ? this.seesMoney(me, card, meta) : true;
+      const scope = this.scopeOf(card, l);
+      const sees = meta ? this.seesMoney(me, scope, meta) : true;
       let computedValue = l.computedValue;
       let changedAfterClose: string | null = null;
       let note: string | null = null;
       if (meta && !meta.manual) {
         if (live) {
           // Tính bằng quyền đọc đầy đủ để chấm điểm (người không xem được tiền vẫn thấy điểm); giá trị tiền che ở bước hiển thị.
-          const result = await this.compute(snapshotContext(me), card, l.kpiCode);
+          const result = await this.compute(snapshotContext(me), card, l);
           computedValue = result ? result.value : null;
           note = result?.note ?? null;
         } else if (l.computedAt && sees) {
           // Số liệu gốc đổi sau khi chốt: hiện chú thích, không đổi kết quả đã chốt.
-          const current = await this.compute(snapshotContext(me), card, l.kpiCode);
+          const current = await this.compute(snapshotContext(me), card, l);
           if (current && current.value !== l.computedValue) changedAfterClose = `Số liệu gốc đã đổi sau khi chốt: hiện tính được ${current.value === null ? 'không có giá trị' : current.value.toString()}.`;
         }
       }
@@ -598,16 +912,31 @@ export class KpiController {
       const show = (v: bigint | null) => (sees && v !== null ? v.toString() : null);
       lines.push({
         id: l.id, thuTu: l.sortOrder + 1, maChiTieu: l.kpiCode, tenChiTieu: meta?.name ?? null, donVi: meta?.unit ?? null, chieuTot: meta?.direction ?? null, nguon: meta?.manual ? 'NHAP_TAY' : 'TU_DONG',
+        duAnTapTheId: l.groupProjectId, tenDuAnTapThe: l.groupProjectId ? (groupNames.get(l.groupProjectId) ?? null) : null,
         mucTieu: show(l.target), trongSoPhanVan: l.weightBp, bac: bandsOf(l.bands).map((b) => ({ nguong: sees ? b.nguong.toString() : null, diem: b.diem })),
         giaTri: show(value), giaTriMayTinh: show(computedValue), giaTriNhapTay: show(l.manualValue), minhChung: l.evidenceNote, tepMinhChungId: l.evidenceAttachmentId,
         nguoiNhapTay: l.manualEnteredById ? (people.get(l.manualEnteredById) ?? null) : null,
         giaTriDieuChinh: show(l.adjustedValue), lyDoDieuChinh: l.adjustReason, nguoiDieuChinh: l.adjustedById ? (people.get(l.adjustedById) ?? null) : null, dieuChinhLuc: l.adjustedAt,
-        biChe: !sees, diem: point === null ? null : formatPoint(point), tinhLuc: live ? now : l.computedAt, ghiChu: meta ? this.shownNote(me, card, meta, note) : note, chuThichSauChot: changedAfterClose,
+        biChe: !sees, diem: point === null ? null : formatPoint(point), tinhLuc: live ? now : l.computedAt, ghiChu: meta ? this.shownNote(me, scope, meta, note) : note, chuThichSauChot: changedAfterClose,
       });
     }
     const total = live ? totalPoint(scored) : card.totalScore === null ? null : BigInt(card.totalScore.mul(10_000).toFixed(0));
+    let personal: Record<string, unknown> = {};
+    if (card.objectKind === 'CA_NHAN') {
+      // M20-6 (mục 3.3, 4.6, 4.9): xếp loại theo bảng hiệu lực tại ngày cuối kỳ (trống thì chỉ có điểm); dải PL-63.
+      const config = await kpiCaNhanConfig(this.prisma);
+      const table = gradeTableAt(config, iso(card.toDate));
+      const employee = card.employeeId ? await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { id: true, code: true, fullName: true, orgUnitId: true, jobTitleId: true } }) : null;
+      personal = {
+        nhanVien: employee ? { id: employee.id, ma: employee.code, hoTen: employee.fullName, donViId: employee.orgUnitId, chucDanhId: employee.jobTitleId } : null,
+        xepLoai: gradeOf(table, total),
+        coBangXepLoai: table !== null,
+        quyChe: regulationNotice(config),
+      };
+    }
     return {
       ...this.header(card, names),
+      ...personal,
       nguoiLap: card.createdById ? (people.get(card.createdById) ?? null) : null, nguoiChot: card.closedById ? (people.get(card.closedById) ?? null) : null, nguoiDuyet: card.approvedById ? (people.get(card.approvedById) ?? null) : null,
       tongTrongSoPhanVan: card.lines.reduce((s, l) => s + l.weightBp, 0),
       tongDiem: total === null ? null : formatPoint(total),

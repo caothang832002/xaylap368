@@ -5645,6 +5645,8 @@ model Employee {
   certificates   EmployeeCertificate[]
   assessments    CompetencyAssessment[]
   trainings      TrainingAttendance[]
+  /// M20-6: bộ chỉ tiêu cá nhân.
+  kpiScorecards  KpiScorecard[]
 
   @@index([orgUnitId])
   @@index([managerId])
@@ -6298,6 +6300,8 @@ model PeriodPlanLine {
 enum KpiObjectKind {
   DU_AN
   DON_VI
+  /// M20-6 (docs/53 mục 3.3): bộ chỉ tiêu cá nhân của một nhân viên (hồ sơ M19).
+  CA_NHAN
 }
 
 enum KpiPeriodKind {
@@ -6337,6 +6341,8 @@ model KpiTemplate {
   createdById String?       @db.Uuid
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @default(now()) @updatedAt
+  /// M20-6: mẫu bộ cá nhân theo chức danh M19 (tùy chọn). Khóa ngoại nằm ở migration.
+  jobTitleId  String?       @db.Uuid
 }
 
 /// Bộ chỉ tiêu của một dự án hoặc một đơn vị trong một kỳ. projectId tùy chọn (bộ đơn vị) — miễn lớp lọc, bộ điều khiển tự lọc.
@@ -6359,13 +6365,17 @@ model KpiScorecard {
   approvedAt    DateTime?
   returnReason  String?
   totalScore    Decimal?           @db.Decimal(12, 4)
+  /// M20-6 (docs/53 mục 3.3): nhân viên được đánh giá (bộ CA_NHAN). orgUnitId của bộ cá nhân = đơn vị của nhân viên lúc lập.
+  employeeId    String?            @db.Uuid
 
-  project Project?          @relation(fields: [projectId], references: [id])
-  orgUnit OrgUnit?          @relation(fields: [orgUnitId], references: [id])
-  lines   KpiScorecardLine[]
+  project  Project?           @relation(fields: [projectId], references: [id])
+  orgUnit  OrgUnit?           @relation(fields: [orgUnitId], references: [id])
+  employee Employee?          @relation(fields: [employeeId], references: [id])
+  lines    KpiScorecardLine[]
 
   @@index([projectId, fromDate])
   @@index([orgUnitId, fromDate])
+  @@index([employeeId, fromDate])
 }
 
 /// Dòng bộ chỉ tiêu. Giá trị tính được chụp khi chốt kỳ (computedValue, computedDetail); điều chỉnh giữ nguyên số máy tính bên cạnh.
@@ -6390,6 +6400,8 @@ model KpiScorecardLine {
   adjustedById      String?   @db.Uuid
   adjustedAt        DateTime?
   score             Decimal?  @db.Decimal(12, 4)
+  /// M20-6 (docs/53 mục 3.3): chỉ tiêu tập thể gắn cho cá nhân — chỉ tiêu dự án M18 tính cho dự án này. Khóa ngoại ở migration.
+  groupProjectId    String?   @db.Uuid
 
   scorecard KpiScorecard @relation(fields: [scorecardId], references: [id], onDelete: Cascade)
 

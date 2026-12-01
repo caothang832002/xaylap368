@@ -262,7 +262,12 @@ describe('M19-11 màn hình', () => {
     expect(screen.getByText('Công nhân D giả lập')).toBeTruthy();
     const locked = within(screen.getByRole('group', { name: 'Học viên C giả lập' })).getByRole('button', { name: 'Có mặt' }) as HTMLButtonElement;
     expect(locked.disabled).toBe(true);
-    const tapA = within(screen.getByRole('group', { name: 'Học viên A giả lập' })).getByRole('button', { name: 'Vắng' });
+    // /toi và buổi tải song song: chờ nút bấm được (quyền sửa đã biết) rồi mới bấm, tránh bấm vào nút còn khóa.
+    const tapA = await waitFor(() => {
+      const button = within(screen.getByRole('group', { name: 'Học viên A giả lập' })).getByRole('button', { name: 'Vắng' }) as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
+      return button;
+    });
     expect(tapA.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(tapA);
     expect(await screen.findByText('Người học (3/4 có mặt)')).toBeTruthy();

@@ -13,7 +13,7 @@ export const isKpiTab = (v: string | undefined): v is KpiTab => KPI_TABS.some((t
 /** Hiện mục menu với người có một trong các quyền này; máy chủ vẫn tự lọc bộ chỉ tiêu theo phạm vi. */
 export const KPI_MENU_PERMISSIONS = ['KPI_XEM', 'KPI_LAP', 'KPI_DIEU_CHINH'];
 
-export type KpiUnit = 'PHAN_VAN' | 'DONG' | 'SO_LUONG' | 'NGAY';
+export type KpiUnit = 'PHAN_VAN' | 'DONG' | 'SO_LUONG' | 'NGAY' | 'DIEM';
 export type KpiStatus = 'NHAP' | 'DANG_THEO_DOI' | 'CHO_DUYET' | 'DA_DUYET';
 
 export interface KpiCardHeader {
@@ -113,7 +113,7 @@ export const STATUS_LABEL: Record<KpiStatus, { text: string; tone: Tone }> = {
   DA_DUYET: { text: 'Đã duyệt', tone: 'dat' },
 };
 export const PERIOD_LABEL: Record<KpiCardHeader['loaiKy'], string> = { THANG: 'Tháng', QUY: 'Quý', NAM: 'Năm' };
-export const UNIT_LABEL: Record<KpiUnit, string> = { PHAN_VAN: 'Tỷ lệ (%)', DONG: 'Đồng', SO_LUONG: 'Số lượng', NGAY: 'Ngày' };
+export const UNIT_LABEL: Record<KpiUnit, string> = { PHAN_VAN: 'Tỷ lệ (%)', DONG: 'Đồng', SO_LUONG: 'Số lượng', NGAY: 'Ngày', DIEM: 'Điểm' };
 export const DIRECTION_LABEL = { CAO_TOT: 'Cao là tốt', THAP_TOT: 'Thấp là tốt' } as const;
 
 const groupThousands = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -139,6 +139,12 @@ export function formatKpiValue(unit: KpiUnit | null, value: string | null): stri
   }
   if (unit === 'DONG') return `${formatInteger(value)} đồng`;
   if (unit === 'NGAY') return `${formatInteger(value)} ngày`;
+  if (unit === 'DIEM') {
+    // M20-6: điểm × 100 (DIEM_CHAT_LUONG_VIEC) → "4,25 điểm".
+    const n = BigInt(value);
+    const abs = n < 0n ? -n : n;
+    return `${n < 0n ? '−' : ''}${abs / 100n},${(abs % 100n).toString().padStart(2, '0')} điểm`;
+  }
   return formatInteger(value);
 }
 

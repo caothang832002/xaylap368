@@ -175,7 +175,7 @@ describe.skipIf(!hasDatabase)('M18-1: API bộ chỉ tiêu (PostgreSQL)', () => 
 
   it('kiểm thử M18 số 1, 2: THU_TIEN_KY lấy bút toán thu trong kỳ, chỉ phần 368; mỗi chỉ tiêu khớp số tính tay và bấm ra đúng bản ghi gốc', async () => {
     const lib = await get(board, '/chi-tieu/thu-vien');
-    expect(lib.chiTieu.filter((k: { nguon: string }) => k.nguon === 'TU_DONG')).toHaveLength(11);
+    expect(lib.chiTieu.filter((k: { nguon: string; apDung: string[] }) => k.nguon === 'TU_DONG' && k.apDung.includes('DU_AN'))).toHaveLength(11); // M20-6 thêm chỉ tiêu cá nhân
     // Chỉ tiêu nào cũng có hàm từ M18-1b (bài riêng tests/server/kpi-m18-1b.test.ts); không có bảng bậc mặc định.
     const card0 = await post(board, '/chi-tieu/bo', { doiTuong: 'DU_AN', duAnId: projectId, ...PERIOD, loaiKy: 'THANG' });
     await put(board, `/chi-tieu/bo/${card0.id}/dong`, { dong: [{ maChiTieu: 'THU_TIEN_KY', trongSoPhanVan: 10000, bac: [] }] }, 400); // không có bảng bậc mặc định
