@@ -146,7 +146,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   // M20-6 (docs/53 mục 4.9; PL-17): bộ chỉ tiêu cá nhân là dữ liệu về người lao động. Thời hạn lưu chờ pháp chế.
   {
     ma: 'NHAN_VIEN_KPI_CA_NHAN', chuThe: 'NHAN_VIEN', ten: 'Bộ chỉ tiêu KPI cá nhân và kết quả',
-    truong: ['KpiScorecard.employeeId', 'KpiScorecard.totalScore', 'KpiScorecardLine.manualValue', 'KpiScorecardLine.evidenceNote', 'KpiScorecardLine.adjustReason'],
+    truong: ['KpiScorecard.employeeId', 'KpiScorecard.totalScore', 'KpiScorecardLine.manualValue', 'KpiScorecardLine.evidenceNote', 'KpiScorecardLine.adjustReason', 'KpiPersonalReview.lineScores', 'KpiPersonalReview.comment'],
     mucDich: 'Đánh giá mức độ hoàn thành công việc của nhân viên theo kỳ (M20); chỉ để tham khảo khi chưa gắn quy chế đánh giá (PL-63).',
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Không gửi kết quả KPI cá nhân ra AI ngoài. Kết quả không tự động dẫn tới quyết định nhân sự. ' + KEEP_DOCUMENT,
@@ -428,6 +428,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'KpiScorecard.createdById',
   'KpiScorecard.closedById',
   'KpiScorecard.approvedById',
+  // M20-6b (docs/53 mục 3.3): người phòng nhân sự chỉ định đánh giá thay, người chỉ định (vết đánh giá, giữ).
+  'KpiScorecard.managerDelegateById',
   'KpiScorecardLine.manualEnteredById',
   'KpiScorecardLine.adjustedById',
   // M12-13 (docs/58 mục A.3): người lập, giao, đóng kế hoạch kỳ và người phụ trách dòng — chứng từ quản trị, giữ.

@@ -6314,6 +6314,12 @@ enum KpiPeriodKind {
   NAM
 }
 
+enum KpiReviewStep {
+  TU_DANH_GIA
+  QUAN_LY_DANH_GIA
+  DUYET
+}
+
 enum KpiScorecardStatus {
   NHAP
   DANG_THEO_DOI
@@ -6371,11 +6377,18 @@ model KpiScorecard {
   totalScore    Decimal?           @db.Decimal(12, 4)
   /// M20-6 (docs/53 mục 3.3): nhân viên được đánh giá (bộ CA_NHAN). orgUnitId của bộ cá nhân = đơn vị của nhân viên lúc lập.
   employeeId    String?            @db.Uuid
+  /// M20-6b (docs/53 mục 3.3, 4.6): vòng đánh giá cá nhân — tăng mỗi lần chốt kỳ; bước đánh giá ghi theo vòng.
+  reviewRound   Int                @default(0)
+  /// M20-6b: người được phòng nhân sự chỉ định đánh giá thay quản lý trực tiếp (có lý do). Khóa ngoại ở migration.
+  managerDelegateId     String?    @db.Uuid
+  managerDelegateReason String?
+  managerDelegateById   String?    @db.Uuid
 
   project  Project?           @relation(fields: [projectId], references: [id])
   orgUnit  OrgUnit?           @relation(fields: [orgUnitId], references: [id])
   employee Employee?          @relation(fields: [employeeId], references: [id])
   lines    KpiScorecardLine[]
+  reviews  KpiPersonalReview[]
 
   @@index([projectId, fromDate])
   @@index([orgUnitId, fromDate])
@@ -6383,6 +6396,26 @@ model KpiScorecard {
 }
 
 /// Dòng bộ chỉ tiêu. Giá trị tính được chụp khi chốt kỳ (computedValue, computedDetail); điều chỉnh giữ nguyên số máy tính bên cạnh.
+/// M20-6b (docs/53 mục 3.3): một bước đánh giá cá nhân. Chỉ thêm, không sửa, không xóa; mỗi vòng mỗi bước một bản ghi.
+model KpiPersonalReview {
+  id            String        @id @default(uuid()) @db.Uuid
+  scorecardId   String        @db.Uuid
+  round         Int
+  step          KpiReviewStep
+  reviewerId    String        @db.Uuid
+  /// Bước quản lý do người được chỉ định thay: lý do chỉ định (chụp lúc ghi).
+  onBehalfReason String?
+  /// Điểm từng dòng ở bước này: [{dongId, giaTri (chuỗi số nguyên, chỉ dòng nhập tay), diem, nhanXet}].
+  lineScores    Json          @default("[]")
+  comment       String?
+  totalScore    Decimal?      @db.Decimal(12, 4)
+  createdAt     DateTime      @default(now())
+
+  scorecard KpiScorecard @relation(fields: [scorecardId], references: [id], onDelete: Cascade)
+
+  @@unique([scorecardId, round, step])
+}
+
 model KpiScorecardLine {
   id                String    @id @default(uuid()) @db.Uuid
   scorecardId       String    @db.Uuid
