@@ -9,9 +9,13 @@
 // M19-7 (docs/52 mục 4.7): chứng chỉ sắp hết hạn (báo trước nhanSu.baoTruocHetHanChungChiNgay) và đã hết hạn của nhân viên đang làm —
 // nhắc chính nhân viên (có tài khoản), quản lý trực tiếp và phòng nhân sự (NHAN_SU_HO_SO_SUA toàn công ty). Nhắc chỉ huy trưởng, giám đốc
 // dự án theo chứng chỉ của nhân sự chủ chốt đã nối hồ sơ: việc M19-7b.
+// M19-7b (docs/52 mục 4.7): nhân sự chủ chốt (KeyPersonnel) đã nối hồ sơ nhân viên — nhắc loại CHUNG_CHI theo chứng chỉ hành nghề
+// (loại có cờ hanhNghe) ở hồ sơ, gửi chỉ huy trưởng và giám đốc dự án của dự án đó (vai trò theo dự án hoặc toàn công ty), thay cho
+// nhắc theo cột certExpiry của dòng KeyPersonnel. Dòng chưa nối vẫn nhắc theo certExpiry như cũ (reminder-center.service.ts).
+import type { Role } from '../generated/prisma/enums.js';
 import { can, type UserContext } from '../access/user-context.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { daysBetween } from '../reminders/reminders.js';
+import { daysBetween, reminderLevel, type ReminderLevel } from '../reminders/reminders.js';
 import { nhanSuConfig } from './hr-config.js';
 import { contractEnd, termsAt } from './labor-contract-calc.js';
 
@@ -116,4 +120,48 @@ export async function certificateReminders(prisma: PrismaService, me: UserContex
       ? { loai: 'NHAN_SU' as const, id: c.id, khoaId: `${c.id}:chung-chi`, duAnId: null, moTa: `${what} hết hạn ngày ${fmt(end)} — gia hạn hoặc thi lại`, hetHan: end, muc: { kind: 'MOC' as const, moc: cfg.baoTruocHetHanChungChiNgay, daysLeft: left } }
       : { loai: 'NHAN_SU' as const, id: c.id, khoaId: `${c.id}:chung-chi`, duAnId: null, moTa: `${what} đã hết hạn ngày ${fmt(end)}`, hetHan: end, muc: { kind: 'QUA_HAN' as const, daysLeft: left } };
   });
+}
+
+const KEY_CERT_RECIPIENT_ROLES: readonly Role[] = ['CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN'];
+
+/** M19-7b: chứng chỉ hành nghề ở hồ sơ của nhân sự chủ chốt đã nối — nhắc chỉ huy trưởng, giám đốc dự án của dự án đó. */
+export async function keyPersonnelCertificateReminders(prisma: PrismaService, me: UserContext, at: Date, thresholds: readonly number[]) {
+  if (me.external) return [];
+  const mine = me.roles.filter((r) => KEY_CERT_RECIPIENT_ROLES.includes(r.role));
+  if (!mine.length) return [];
+  const companyWide = mine.some((r) => r.projectId === null);
+  const projectIds = [...new Set(mine.map((r) => r.projectId).filter((v): v is string => Boolean(v)))];
+  const cfg = await nhanSuConfig(prisma);
+  const practiceTypes = cfg.loaiChungChi.filter((t) => t.hanhNghe).map((t) => t.ma);
+  if (!practiceTypes.length) return [];
+  const people = await prisma.keyPersonnel.findMany({
+    where: { employeeId: { not: null }, personalDataErasedAt: null, ...(companyWide ? {} : { projectId: { in: projectIds } }) },
+    select: { id: true, projectId: true, role: true, personName: true, employeeId: true },
+    take: MAX_ITEMS,
+  });
+  if (!people.length) return [];
+  const certs = await prisma.employeeCertificate.findMany({
+    where: { employeeId: { in: [...new Set(people.map((p) => p.employeeId!))] }, certType: { in: practiceTypes }, expiryDate: { not: null } },
+    select: { id: true, employeeId: true, certType: true, number: true, grade: true, expiryDate: true },
+  });
+  const out: { loai: 'CHUNG_CHI'; id: string; khoaId: string; duAnId: string; moTa: string; hetHan: Date; muc: NonNullable<ReminderLevel> }[] = [];
+  for (const p of people) {
+    // Nhiều chứng chỉ hành nghề: nhắc chứng chỉ còn hạn xa nhất (người đã gia hạn thì không nhắc chứng chỉ cũ).
+    const own = certs.filter((c) => c.employeeId === p.employeeId).sort((a, b) => b.expiryDate!.getTime() - a.expiryDate!.getTime());
+    const latest = own[0];
+    if (!latest) continue;
+    const muc = reminderLevel(latest.expiryDate!, at, thresholds);
+    if (!muc) continue;
+    const name = cfg.loaiChungChi.find((t) => t.ma === latest.certType)?.ten ?? latest.certType;
+    out.push({
+      loai: 'CHUNG_CHI',
+      id: p.id,
+      khoaId: `${p.id}:${latest.id}`,
+      duAnId: p.projectId,
+      moTa: `${name}${latest.grade ? ` hạng ${latest.grade}` : ''}${latest.number ? ` số ${latest.number}` : ''} của ${p.personName} (nhân sự chủ chốt, theo hồ sơ nhân viên)`,
+      hetHan: latest.expiryDate!,
+      muc,
+    });
+  }
+  return out;
 }

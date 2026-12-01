@@ -43,6 +43,8 @@ export interface NhanSuConfig {
   baoTruocHetHanChungChiNgay: number;
   /** M19-7 (docs/52 mục 4.7): đánh giá năng lực đạt từ cấp này trở lên bắt buộc có ít nhất một thực chứng (mặc định 3). */
   capCanThucChung: number;
+  /** M19-7b (docs/52 mục 3.7): loại khóa đào tạo. Bộ mặc định chỉ để chạy thử, 368 sửa. */
+  loaiKhoaDaoTao: CodeName[];
 }
 
 export interface CertificateType {
@@ -141,6 +143,14 @@ export const DEFAULT_NHAN_SU_CONFIG: NhanSuConfig = {
   ],
   baoTruocHetHanChungChiNgay: 60,
   capCanThucChung: 3,
+  // M19-7b: bộ mặc định để chạy thử (docs/52 mục 3.7), 368 sửa. Huấn luyện an toàn lao động theo luật là việc của DS-9 (PL-08).
+  loaiKhoaDaoTao: [
+    { ma: 'NOI_BO', ten: 'Nội bộ' },
+    { ma: 'BEN_NGOAI', ten: 'Bên ngoài' },
+    { ma: 'AN_TOAN_LAO_DONG', ten: 'An toàn lao động' },
+    { ma: 'CHUYEN_MON', ten: 'Chuyên môn' },
+    { ma: 'PHAN_MEM', ten: 'Phần mềm' },
+  ],
 };
 
 function certificateTypes(value: unknown): CertificateType[] {
@@ -250,6 +260,7 @@ export function nhanSuConfigFrom(value: unknown): NhanSuConfig {
     loaiChungChi: certificateTypes(stored.loaiChungChi),
     baoTruocHetHanChungChiNgay: days(stored.baoTruocHetHanChungChiNgay, DEFAULT_NHAN_SU_CONFIG.baoTruocHetHanChungChiNgay),
     capCanThucChung: typeof stored.capCanThucChung === 'number' && Number.isInteger(stored.capCanThucChung) && stored.capCanThucChung >= 1 && stored.capCanThucChung <= 10 ? stored.capCanThucChung : DEFAULT_NHAN_SU_CONFIG.capCanThucChung,
+    loaiKhoaDaoTao: codeNames(stored.loaiKhoaDaoTao, DEFAULT_NHAN_SU_CONFIG.loaiKhoaDaoTao),
   };
 }
 
