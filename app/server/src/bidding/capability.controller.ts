@@ -1,6 +1,6 @@
 // M17-1 (docs/51 mục M17.3, M17.4, M17.5; BID-04): kho hồ sơ năng lực — công trình đã làm có tệp minh chứng và cờ "được phép dùng cho hồ sơ
 // dự thầu", chứng chỉ năng lực doanh nghiệp (nhắc DAU_THAU ở trung tâm nhắc hạn: capability-reminders.ts), báo cáo tài chính năm, đọc nhân sự
-// chủ chốt (KeyPersonnel của M1 — tạm thời, tới khi có hồ sơ nhân sự DS-5) và máy thi công của 368 (M13), lọc theo tiêu chí, xuất Excel, tải
+// chủ chốt (KeyPersonnel của M1; dòng đã nối hồ sơ nhân viên đọc từ M19 — M19-7c) và máy thi công của 368 (M13), lọc theo tiêu chí, xuất Excel, tải
 // tệp gộp (zip). PL-42 (đề xuất, CHUA-DOI-CHIEU): chỉ lọc và tách "hết hạn, cần thay", không chặn gì.
 // - Kho là danh mục TOÀN CÔNG TY (không lọc phạm vi dự án — SCOPE_EXEMPT_MODELS). Xem: NANG_LUC_XEM ở bất kỳ phạm vi nào; báo cáo tài chính
 //   năm: NANG_LUC_XEM ở vai trò toàn công ty (docs/51 mục M17.5). Lập, sửa, cho phép dùng, tải tệp lên: NANG_LUC_SUA ở vai trò toàn công ty.
@@ -24,6 +24,8 @@ import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { XLSX_MIME } from '../cost/cost-queries.js';
 import { vietnamDayOf } from '../mixing/mixing-calc.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { employeeCapabilityFacts } from '../personnel/competency-read.js';
+import { nhanSuConfig } from '../personnel/hr-config.js';
 import {
   CAPABILITY_SETTING_KEY,
   CapabilityConfigInput,
@@ -590,12 +592,45 @@ export class CapabilityController {
     };
   }
 
+  /**
+   * Nhân sự chủ chốt cho kho năng lực. M19-7c (docs/52 mục 4.7): dòng đã nối hồ sơ nhân viên (`employeeId`) đọc từ M19 qua
+   * `employeeCapabilityFacts` — gộp theo nhân viên, chứng chỉ hành nghề lấy ở hồ sơ (loại có cờ hanhNghe trong nhanSu.loaiChungChi, bản hạn
+   * xa nhất; trống hạn = không hạn), kèm chức danh, trình độ, tổng kinh nghiệm, công trình đã làm đã xác nhận. Không đọc dữ liệu riêng tư,
+   * không đọc lương. Dòng chưa nối giữ cách cũ (gộp theo tên, cột chứng chỉ của KeyPersonnel).
+   */
   private async loadPersonnel(): Promise<PersonSummary[]> {
     const rows = await this.prisma.keyPersonnel.findMany({
       where: { personalDataErasedAt: null },
-      select: { id: true, projectId: true, personName: true, role: true, certField: true, certGrade: true, certExpiry: true },
+      select: { id: true, projectId: true, personName: true, role: true, certField: true, certGrade: true, certExpiry: true, employeeId: true },
     });
-    return groupPersonnel(rows);
+    const unlinked = groupPersonnel(rows.filter((r) => !r.employeeId));
+    const linkedRows = rows.filter((r): r is typeof r & { employeeId: string } => Boolean(r.employeeId));
+    if (!linkedRows.length) return unlinked;
+    const employeeIds = [...new Set(linkedRows.map((r) => r.employeeId))];
+    const cfg = await nhanSuConfig(this.prisma);
+    const practiceTypes = cfg.loaiChungChi.filter((t) => t.hanhNghe).map((t) => t.ma);
+    const [facts, practiceCerts] = await Promise.all([
+      employeeCapabilityFacts(this.prisma, employeeIds, new Date()),
+      this.prisma.employeeCertificate.findMany({ where: { employeeId: { in: employeeIds }, certType: { in: practiceTypes } }, select: { employeeId: true, field: true, grade: true, expiryDate: true } }),
+    ]);
+    const linked: PersonSummary[] = facts.map((f) => {
+      const mine = linkedRows.filter((r) => r.employeeId === f.nhanVienId);
+      const best = practiceCerts
+        .filter((c) => c.employeeId === f.nhanVienId)
+        .sort((a, b) => (b.expiryDate?.getTime() ?? Number.MAX_SAFE_INTEGER) - (a.expiryDate?.getTime() ?? Number.MAX_SAFE_INTEGER))[0];
+      return {
+        ten: f.hoTen,
+        soDuAn: new Set(mine.map((r) => r.projectId)).size,
+        vaiTro: [...new Set(mine.map((r) => r.role))].sort(),
+        linhVuc: best?.field ?? null,
+        hang: best?.grade ?? null,
+        hetHan: best?.expiryDate ?? null,
+        coChungChi: Boolean(best),
+        nhanVienId: f.nhanVienId,
+        hoSo: { ma: f.ma, chucDanh: f.chucDanh, trinhDo: f.trinhDo, chuyenNganh: f.chuyenNganh, kinhNghiemThang: f.kinhNghiemThang, chungChiConHan: f.chungChiConHan, congTrinhDaLam: f.congTrinhDaLam },
+      };
+    });
+    return [...unlinked, ...linked].sort((a, b) => a.ten.localeCompare(b.ten, 'vi'));
   }
 
   private async loadMachines() {
@@ -836,7 +871,7 @@ export class CapabilityController {
   }
 
   private personView(p: PersonSummary, at: Date) {
-    return { ten: p.ten, vaiTro: p.vaiTro, soDuAn: p.soDuAn, linhVuc: p.linhVuc, hang: p.hang, hetHan: day(p.hetHan), coChungChi: p.coChungChi, conHan: p.hetHan === null || p.hetHan.getTime() >= at.getTime() };
+    return { ten: p.ten, vaiTro: p.vaiTro, soDuAn: p.soDuAn, linhVuc: p.linhVuc, hang: p.hang, hetHan: day(p.hetHan), coChungChi: p.coChungChi, conHan: p.hetHan === null || p.hetHan.getTime() >= at.getTime(), nhanVienId: p.nhanVienId ?? null, hoSo: p.hoSo ?? null };
   }
 }
 

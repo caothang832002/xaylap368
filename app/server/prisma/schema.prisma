@@ -7682,6 +7682,7 @@ model TrainingSession {
   course      TrainingCourse       @relation(fields: [courseId], references: [id], onDelete: Restrict)
   planLine    TrainingPlanLine?    @relation(fields: [planLineId], references: [id], onDelete: SetNull)
   attendances TrainingAttendance[]
+  files       TrainingSessionFile[]
 
   @@index([courseId])
   @@index([planLineId])
@@ -7889,4 +7890,23 @@ model PeriodicReportFile {
   report PeriodicReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
 
   @@index([reportId])
+}
+
+/// M19-7c (docs/52 mục 3.7): tệp của buổi đào tạo — tài liệu, danh sách ký. Bảng riêng (không dùng Attachment chung) để tệp chỉ tải
+/// được qua đường dẫn đào tạo, kiểm quyền xem buổi. Nhóm tệp: TAI_LIEU, DANH_SACH_KY.
+model TrainingSessionFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  sessionId    String   @db.Uuid
+  fileGroup    String
+  fileName     String
+  mimeType     String
+  size         Int
+  sha256       String
+  storageKey   String
+  uploadedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  session TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }

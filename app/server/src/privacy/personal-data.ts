@@ -365,6 +365,7 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'TrainingCourse.createdById',
   'TrainingPlanLine.createdById',
   'TrainingSession.createdById',
+  'TrainingSessionFile.uploadedById',
   'TrainingAttendance.confirmedById',
   'PayrollLineItem.editedById',
   'SalaryAdvance.createdById',

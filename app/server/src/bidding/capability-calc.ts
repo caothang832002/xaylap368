@@ -166,6 +166,9 @@ export interface PersonSummary {
   hang: string | null;
   hetHan: Date | null;
   coChungChi: boolean;
+  /** M19-7c: dòng nhân sự chủ chốt đã nối hồ sơ nhân viên — đọc từ M19 (employeeCapabilityFacts); dòng chưa nối là null. */
+  nhanVienId?: string | null;
+  hoSo?: unknown;
 }
 
 /** Gộp nhân sự chủ chốt (M1, chỉ đọc) theo tên — bản tạm thời cho tới khi có hồ sơ nhân sự DS-5 (docs/52). */
