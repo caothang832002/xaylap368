@@ -7,6 +7,9 @@ import { addCalendarDays, isWorkingDay, vnDate, type WorkCalendar } from './work
 
 export const NEW_PROGRESS_MODES = ['TU_NHAP', 'KHOI_LUONG', 'DANH_MUC_KIEM', 'VIEC_CON_TY_TRONG', 'THOI_GIAN'] as const;
 
+/** Cách mới trước, cách cũ của M20 vẫn chọn được. */
+export const PROGRESS_MODE_ORDER = [...NEW_PROGRESS_MODES, 'NHAP_TAY', 'THEO_VIEC_CON', 'THEO_DANH_MUC'] as const;
+
 export type ProgressSource = 'BAO' | 'CHAM' | 'MAY_TINH';
 
 const APPEND_MESSAGE = 'Báo cáo tiến độ và lần chấm lại chỉ được thêm, không sửa, không xóa.';
@@ -228,6 +231,11 @@ export function isForecastLate(expectedOn: string | null, dueAt: Date): boolean 
   return expectedOn > vnDate(dueAt);
 }
 
+/** Lý do từng cách, để màn hình hiện cách dùng được và lý do cách còn lại. */
+export function modeChoiceList(facts: ModeFacts): { ma: string; lyDo: string | null }[] {
+  return PROGRESS_MODE_ORDER.map((ma) => ({ ma, lyDo: rejectProgressMode(ma, facts) }));
+}
+
 /** Lý do không chọn được cách tính. Cách cũ của M20 luôn chọn được. */
 export function rejectProgressMode(mode: string, facts: ModeFacts): string | null {
   if (mode === 'KHOI_LUONG' && (facts.plannedScaled == null || facts.plannedScaled <= 0n)) {
@@ -240,4 +248,68 @@ export function rejectProgressMode(mode: string, facts: ModeFacts): string | nul
     if (facts.workingSpan <= 0) return 'Khoảng từ ngày bắt đầu đến hạn không có ngày làm việc.';
   }
   return null;
+}
+
+/** Số trên thẻ Kanban: chấm sau báo thì lấy chấm, không thì lấy báo, chưa báo thì số máy tính của chính việc (không tải cây con). */
+export interface BoardProgressInput {
+  mode: string;
+  status: string;
+  progressPercent: number;
+  plannedQtyScaled: bigint | null;
+  doneQtyScaled: bigint | null;
+  startDate: string | null;
+  dueAt: Date;
+  reportedDoneAt: Date | null;
+  reportedPercentBp: number | null;
+  reportedAt: Date | null;
+  assessedPercentBp: number | null;
+  assessedAt: Date | null;
+  reportedExpectedOn: string | null;
+  assessedExpectedOn: string | null;
+  checks: readonly ProgressCheck[];
+}
+
+export function boardCardProgress(row: BoardProgressInput, calendar: WorkCalendar, today: string): { bp: number; source: ProgressSource; late: boolean } {
+  const assessWins = row.assessedAt != null && row.assessedPercentBp != null && (row.reportedAt == null || row.assessedAt.getTime() > row.reportedAt.getTime());
+  let bp: number;
+  let source: ProgressSource;
+  if (assessWins) {
+    bp = row.assessedPercentBp ?? 0;
+    source = 'CHAM';
+  } else if (row.reportedAt != null && row.reportedPercentBp != null) {
+    bp = row.reportedPercentBp;
+    source = 'BAO';
+  } else {
+    bp = boardMachineBp(row, calendar, today);
+    source = 'MAY_TINH';
+  }
+  const expected = inForceExpectedOn({
+    reportedAt: row.reportedAt,
+    assessedAt: row.assessedAt,
+    reportedPercentBp: row.reportedPercentBp,
+    assessedPercentBp: row.assessedPercentBp,
+    reportedExpectedOn: row.reportedExpectedOn,
+    assessedExpectedOn: row.assessedExpectedOn,
+  });
+  return { bp, source, late: isForecastLate(expected, row.dueAt) };
+}
+
+function boardMachineBp(row: BoardProgressInput, calendar: WorkCalendar, today: string): number {
+  const dueDate = vnDate(row.dueAt);
+  const reportedDone = row.reportedDoneAt != null || row.status === 'CHO_DUYET_KET_QUA' || row.status === 'HOAN_THANH';
+  const keepEntered = row.mode === 'TU_NHAP' || row.mode === 'NHAP_TAY';
+  if (!keepEntered && (row.status === 'CHO_DUYET_KET_QUA' || row.status === 'HOAN_THANH')) return 10000;
+  if (row.mode === 'THOI_GIAN') {
+    const live = timePercentBp(calendar, row.startDate, dueDate, today, reportedDone);
+    if (live != null) return live;
+  }
+  if (row.mode === 'KHOI_LUONG') {
+    const live = quantityPercentBp(row.doneQtyScaled ?? 0n, row.plannedQtyScaled ?? 0n);
+    if (live != null) return live;
+  }
+  if (row.mode === 'DANH_MUC_KIEM') {
+    const live = checklistPercentBp(row.checks);
+    if (live != null) return live;
+  }
+  return clampBp(row.progressPercent * 100);
 }

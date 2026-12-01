@@ -11,6 +11,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { accessFacts, canSeeTask, visibleTaskWhere, type AccessFacts } from './work-access.js';
 import { addCalendarDays, endOfVnDay, startOfVnDay, vnDate, weekday } from './work-calendar.js';
+import { giaoViecConfig } from './work-config.js';
+import { boardCardProgress, decimalToScaled, type ProgressSource } from './work-progress.js';
 import {
   BOARD_CARD_LIMIT,
   BOARD_COLUMNS,
@@ -119,6 +121,9 @@ interface Rich extends BoardCardSort {
   openChildren: number;
   labels: CardLabel[];
   progressPercent: number;
+  phanTramHieuLuc: number;
+  nguonTienDo: ProgressSource;
+  duKienTre: boolean;
   childDone: number;
   childTotal: number;
   checkDone: number;
@@ -150,6 +155,16 @@ function countCard(children: readonly { status: string }[], checks: readonly { d
   const child = childProgress(children);
   const list = checklistCounts(checks);
   return { childDone: child.xong, childTotal: child.tong, checkDone: list.xong, checkTotal: list.tong };
+}
+
+function isoDay(value: Date | null): string | null {
+  if (!value) return null;
+  return value.toISOString().slice(0, 10);
+}
+
+function scaledQty(value: { toFixed(digits: number): string } | null): bigint | null {
+  if (value == null) return null;
+  return decimalToScaled(value.toFixed(4));
 }
 
 function presentCardLabels(links: { label: { id: string; name: string; color: string; active: boolean } }[]): CardLabel[] {
@@ -232,9 +247,20 @@ export class WorkBoardController {
         needsResultApproval: true,
         statusBeforePause: true,
         progressPercent: true,
+        progressMode: true,
+        startDate: true,
+        plannedQty: true,
+        reportedDoneQty: true,
+        reportedDoneAt: true,
+        reportedPercentBp: true,
+        reportedAt: true,
+        reportedExpectedOn: true,
+        assessedPercentBp: true,
+        assessedAt: true,
+        assessedExpectedOn: true,
         members: { select: { userId: true } },
         children: { select: { status: true } },
-        checks: { select: { done: true } },
+        checks: { select: { done: true, weight: true, skipped: true, skipReason: true } },
         labels: { select: { label: { select: { id: true, name: true, color: true, active: true } } } },
       },
     });
@@ -257,28 +283,52 @@ export class WorkBoardController {
     const users = userIds.length ? await this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } }) : [];
     const names = new Map(users.map((user) => [user.id, user.fullName]));
     const now = new Date();
-    const rich: Rich[] = visible.map((task) => ({
-      id: task.id,
-      number: task.number,
-      title: task.title,
-      status: task.status,
-      priority: task.priority,
-      assigneeId: task.assigneeId,
-      assigneeName: names.get(task.assigneeId) ?? '',
-      assignerId: task.assignerId,
-      assignerName: names.get(task.assignerId) ?? '',
-      reviewerId: task.reviewerId,
-      projectId: task.projectId,
-      orgUnitId: task.orgUnitId,
-      effectiveDueAt: task.effectiveDueAt,
-      dueDateOnly: task.dueDateOnly,
-      needsResultApproval: task.needsResultApproval,
-      statusBeforePause: task.statusBeforePause,
-      openChildren: openChildCount(task.children),
-      labels: presentCardLabels(task.labels),
-      progressPercent: task.progressPercent,
-      ...countCard(task.children, task.checks),
-    }));
+    const calendar = await this.boardCalendar();
+    const today = vnDate(now);
+    const rich: Rich[] = visible.map((task) => {
+      const progress = boardCardProgress({
+        mode: task.progressMode,
+        status: task.status,
+        progressPercent: task.progressPercent,
+        plannedQtyScaled: scaledQty(task.plannedQty),
+        doneQtyScaled: scaledQty(task.reportedDoneQty),
+        startDate: isoDay(task.startDate),
+        dueAt: task.effectiveDueAt,
+        reportedDoneAt: task.reportedDoneAt,
+        reportedPercentBp: task.reportedPercentBp,
+        reportedAt: task.reportedAt,
+        assessedPercentBp: task.assessedPercentBp,
+        assessedAt: task.assessedAt,
+        reportedExpectedOn: isoDay(task.reportedExpectedOn),
+        assessedExpectedOn: isoDay(task.assessedExpectedOn),
+        checks: task.checks.map((item) => ({ weight: item.weight, done: item.done, skipped: item.skipped, hasSkipReason: Boolean(item.skipReason) })),
+      }, calendar, today);
+      return {
+        id: task.id,
+        number: task.number,
+        title: task.title,
+        status: task.status,
+        priority: task.priority,
+        assigneeId: task.assigneeId,
+        assigneeName: names.get(task.assigneeId) ?? '',
+        assignerId: task.assignerId,
+        assignerName: names.get(task.assignerId) ?? '',
+        reviewerId: task.reviewerId,
+        projectId: task.projectId,
+        orgUnitId: task.orgUnitId,
+        effectiveDueAt: task.effectiveDueAt,
+        dueDateOnly: task.dueDateOnly,
+        needsResultApproval: task.needsResultApproval,
+        statusBeforePause: task.statusBeforePause,
+        openChildren: openChildCount(task.children),
+        labels: presentCardLabels(task.labels),
+        progressPercent: task.progressPercent,
+        phanTramHieuLuc: progress.bp,
+        nguonTienDo: progress.source,
+        duKienTre: progress.late,
+        ...countCard(task.children, task.checks),
+      };
+    });
     const ordered = orderBoardTasks(rich, now, grouped);
     const { shown, hiddenByStatus, cat } = capCards(ordered);
     const cards = new Map(shown.map((row) => [row.id, this.card(row, me.userId, now)]));
@@ -471,6 +521,9 @@ export class WorkBoardController {
       donViId: row.orgUnitId,
       nhan: row.labels,
       phanTram: row.progressPercent,
+      phanTramHieuLuc: row.phanTramHieuLuc,
+      nguonTienDo: row.nguonTienDo,
+      duKienTre: row.duKienTre,
       viecCon: { xong: row.childDone, tong: row.childTotal },
       danhMuc: { xong: row.checkDone, tong: row.checkTotal },
       buocChuyen: boardSteps(
@@ -486,6 +539,13 @@ export class WorkBoardController {
         userId,
       ),
     };
+  }
+
+  private async boardCalendar() {
+    const config = await giaoViecConfig(this.prisma);
+    const holidays = await this.prisma.holiday.findMany({ select: { date: true } });
+    const off = holidays.map((row) => row.date.toISOString().slice(0, 10));
+    return { ngayLamViec: [...config.ngayLamViec], ngayNghi: [...new Set([...config.ngayNghi, ...off])] };
   }
 
   private rowsOf(ordered: Rich[], shownIds: Set<string>, cards: Map<string, ReturnType<WorkBoardController['card']>>, now: Date) {

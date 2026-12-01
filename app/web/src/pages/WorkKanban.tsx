@@ -33,6 +33,8 @@ import {
   type LabelCatalogItem,
 } from '../work/kanban';
 import { CARD_ACTION_LABELS, TASK_PRIORITY_LABELS, cardActions, priorityTone, statusTone, type CardAction, type MeView, type WorkDetail } from '../work/model';
+import { isNewProgressMode, percentTextFromBp, reportBody } from '../work/progress';
+import { ProgressReportFields } from '../work/WorkProgress';
 
 type ViewMode = 'bang' | 'danh-sach';
 type Note = { tone: 'cho' | 'loi'; text: string };
@@ -372,7 +374,7 @@ function TaskCard({
       )}
       {percent !== null && (
         <p>
-          <span className="ui-tien-trinh" style={barStyle}><span /></span>
+          <span className="ui-tien-trinh" style={barStyle} role="img" aria-label={source ? `Tiến độ ${percent}%, nguồn ${source}` : `Tiến độ ${percent}%`}><span /></span>
           {source && <span className="ui-chu-nho"> {source}</span>}
         </p>
       )}
@@ -545,6 +547,8 @@ function StepDialog({
   const [result, setResult] = useState('');
   const [note, setNote] = useState('');
   const [percent, setPercent] = useState('');
+  const [qty, setQty] = useState('');
+  const [expected, setExpected] = useState('');
   const [quality, setQuality] = useState('5');
   const [skips, setSkips] = useState<Record<string, string>>({});
   const [file, setFile] = useState<File | null>(null);
@@ -553,10 +557,21 @@ function StepDialog({
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   useEffect(() => {
-    if (detail.data && step === null) setPercent(String(detail.data.phanTram));
+    if (!detail.data || step !== null) return;
+    if (isNewProgressMode(detail.data.cheDoTienDo)) {
+      const reported = detail.data.tienDo?.bao;
+      const bp = reported?.phanTramPhanVan ?? detail.data.tienDo?.phanTramHieuLuc;
+      setPercent(detail.data.cheDoTienDo === 'TU_NHAP' && bp != null ? percentTextFromBp(bp) : '');
+      setQty(reported?.khoiLuongDaLam ?? '');
+      setExpected('');
+      setNote('');
+      return;
+    }
+    setPercent(String(detail.data.phanTram));
   }, [detail.data, step]);
 
-  const title = step ? (STEP_DIALOG_TITLE[step.ma] ?? 'Chuyển trạng thái') : 'Cập nhật';
+  const reporting = step === null && detail.data != null && isNewProgressMode(detail.data.cheDoTienDo);
+  const title = step ? (STEP_DIALOG_TITLE[step.ma] ?? 'Chuyển trạng thái') : reporting ? 'Cập nhật tiến độ' : 'Cập nhật';
   const openItems = (detail.data?.danhMuc ?? []).filter((item) => !item.xong && !item.lyDoBoQua);
 
   const send = async (path: string, body: unknown, attachment: File | null) => {
@@ -592,6 +607,19 @@ function StepDialog({
   const submit = () => {
     if (waiting || busy) return;
     if (step === null) {
+      if (detail.data && isNewProgressMode(detail.data.cheDoTienDo)) {
+        if (detail.data.cheDoTienDo !== 'TU_NHAP' && detail.data.cheDoTienDo !== 'KHOI_LUONG' && detail.data.tienDo?.phanTramMayTinh == null) {
+          setError('Chưa tính được tiến độ.');
+          return;
+        }
+        const built = reportBody({ mode: detail.data.cheDoTienDo, percentText: percent, qtyText: qty, expected, note });
+        if ('error' in built) {
+          setError(built.error);
+          return;
+        }
+        void send('bao-tien-do', built.body, null);
+        return;
+      }
       const manual = detail.data?.cheDoTienDo === 'NHAP_TAY';
       const body: { phanTram?: number; noiDung?: string } = {};
       if (manual) {
@@ -646,7 +674,23 @@ function StepDialog({
     <Dialog open title={title} onClose={onClose} footer={<FormActions><Button onClick={() => submit()} disabled={busy || waiting}>{busy ? 'Đang xử lý…' : 'Ghi'}</Button><Button variant="phu" onClick={onClose}>Hủy</Button></FormActions>}>
       {waiting && !detail.error && <p className="ui-chu-phu">Đang tải…</p>}
       {detail.error && <Notice tone="loi">{detail.error}</Notice>}
-      {step === null && detail.data && (
+      {reporting && detail.data && (
+        <ProgressReportFields
+          mode={detail.data.cheDoTienDo}
+          computerBp={detail.data.tienDo?.phanTramMayTinh ?? null}
+          plannedQty={detail.data.khoiLuongPhaiLam ?? null}
+          unit={detail.data.donViKhoiLuong ?? null}
+          percent={percent}
+          onPercent={setPercent}
+          qty={qty}
+          onQty={setQty}
+          expected={expected}
+          onExpected={setExpected}
+          note={note}
+          onNote={setNote}
+        />
+      )}
+      {step === null && detail.data && !isNewProgressMode(detail.data.cheDoTienDo) && (
         <>
           {detail.data.cheDoTienDo === 'NHAP_TAY' && <TextInput label="Phần trăm" type="number" min={0} max={100} value={percent} onChange={(event) => setPercent(event.target.value)} required />}
           <TextArea label="Nội dung" value={note} onChange={(event) => setNote(event.target.value)} />

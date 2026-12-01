@@ -313,6 +313,45 @@ export interface WorkInbox {
   loiNguon: { ma: string; ten: string; ghiChu: string }[];
 }
 
+export interface ProgressModeChoice {
+  ma: string;
+  lyDo: string | null;
+}
+
+export interface ProgressReportView {
+  id: string;
+  phanTramPhanVan: number;
+  luc: string;
+  ngayDuKienXong: string | null;
+  ghiChu: string | null;
+  khoiLuongDaLam: string | null;
+  cachTinh?: string;
+}
+
+export interface ProgressAssessView {
+  id: string;
+  baoCaoId: string | null;
+  phanTramPhanVan: number;
+  luc: string;
+  ngayDuKienXong: string | null;
+  nhanXet: string | null;
+}
+
+/** Khối tiến độ trên chi tiết việc. Thiếu thì màn hình vẫn mở được với việc cách cũ. */
+export interface TaskProgress {
+  cachTinh: string;
+  phanTramMayTinh: number | null;
+  phanTramHieuLuc: number;
+  nguon: string;
+  duKienTre: boolean;
+  ngayDuKienXong: string | null;
+  cach?: ProgressModeChoice[];
+  bao: Omit<ProgressReportView, 'cachTinh'> | null;
+  cham: ProgressAssessView | null;
+  lichSuBao: ProgressReportView[];
+  lichSuCham: ProgressAssessView[];
+}
+
 export interface WorkDetail {
   id: string;
   so: string;
@@ -332,13 +371,20 @@ export interface WorkDetail {
   riengTu: boolean;
   phanTram: number;
   cheDoTienDo: string;
+  khoiLuongPhaiLam?: string | null;
+  donViKhoiLuong?: string | null;
+  tyTrongViecCha?: number;
+  ngayBatDau?: string | null;
+  /** Số phút. Trống khi chưa nhập giờ ước tính. */
+  gioUocTinhPhut?: number | null;
+  tienDo?: TaskProgress;
   tuHoanThanh: boolean;
   soLanGiaHan: number;
   soLanTraLai: number;
   nguon: string;
   nguoiDuyetKetQuaId: string | null;
   ketQua: string | null;
-  danhMuc: { id: string; thuTu: number; noiDung: string; xong: boolean; lyDoBoQua: string | null }[];
+  danhMuc: { id: string; thuTu: number; noiDung: string; xong: boolean; lyDoBoQua: string | null; tyTrong?: number; boQua?: boolean }[];
   viecCon: { id: string; so: string; tieuDe: string; trangThai: string; phanTram: number }[];
   lienKet: { loai: string; nhan: string; moDuoc: boolean; ma?: string; duongDan?: string }[];
   suKien: { id: string; loai: string; nguoiId: string | null; luc: string; noiDung: string | null }[];

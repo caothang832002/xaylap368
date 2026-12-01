@@ -1107,6 +1107,21 @@ span.ui-o-goi-y {
   background: var(--mau-chinh);
 }
 
+/* M30-4: hai dòng báo và chấm cạnh nhau. Hẹp hơn 900px thì xếp dọc, không tràn 390px. */
+.ui-tien-do-doi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--kc-2);
+  width: 100%;
+  justify-self: stretch;
+}
+
+@media (max-width: 900px) {
+  .ui-tien-do-doi {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .ui-tien-do-loi .ui-tien-trinh > span {
   background: var(--loi);
 }

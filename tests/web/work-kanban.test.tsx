@@ -335,6 +335,7 @@ describe('M30-2 bảng việc', () => {
     expect(screen.getByText('+2')).toBeInTheDocument();
     expect(screen.queryByText('Ẩn')).toBeNull();
     expect(document.querySelector('.ui-tien-trinh')?.getAttribute('style') ?? '').toContain('40%');
+    expect(document.querySelector('.ui-tien-trinh')).toHaveAttribute('aria-label', 'Tiến độ 40%, nguồn báo');
   });
 
   it('bộ lọc trống thì không vẽ cột', async () => {

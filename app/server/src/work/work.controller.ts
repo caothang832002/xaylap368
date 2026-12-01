@@ -14,7 +14,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { accessFacts, canSeeTask, commandsProject, isRelated, visibleTaskWhere, type AccessFacts, type TaskAccessRow } from './work-access.js';
 import { approvalWaitExceeded, lateWorkingDays, parseDue, pausedWorkingDays, shiftDue, vnDate, type WorkCalendar } from './work-calendar.js';
 import {
-  computerPercentBp, decimalToScaled, effectiveOf, inForceExpectedOn, inclusiveWorkingDays, isForecastLate, isNewProgressMode, percentFromBp, progressAppendOnlyMessage, rejectProgressMode, scaledToText, type ModeFacts, type ProgressNode,
+  computerPercentBp, decimalToScaled, effectiveOf, inForceExpectedOn, inclusiveWorkingDays, isForecastLate, isNewProgressMode, modeChoiceList, percentFromBp, progressAppendOnlyMessage, rejectProgressMode, scaledToText, type ModeFacts, type ProgressNode,
 } from './work-progress.js';
 import { GIAO_VIEC_SETTING_KEY, giaoViecConfig, giaoViecConfigFrom, type GiaoViecConfig } from './work-config.js';
 import { generatePeriodicReports } from './periodic-report-generate.js';
@@ -80,6 +80,7 @@ const EditInput = z.object({
   khoiLuongPhaiLam: zQty.nullable().optional(),
   donViKhoiLuong: z.string().trim().min(1).max(40).nullable().optional(),
   tyTrongViecCha: z.number().int().min(1).max(1_000_000).optional(),
+  gioUocTinhPhut: z.number().int().min(1, 'Giờ ước tính phải lớn hơn 0.').max(1_000_000, 'Giờ ước tính quá lớn.').nullable().optional(),
   ngayBatDau: zDate.optional(),
   nguoiDuyetKetQuaId: zUuid.nullable().optional(),
   phoiHop: z.array(zUuid).max(30).optional(),
@@ -397,8 +398,17 @@ export class WorkTasksController {
     const input = parseInput(EditInput, body);
     if (Object.keys(input).length === 0) throw new BadRequestException('Chưa có thông tin cần sửa.');
     const task = await this.visible(me, id);
-    if (task.assignerId !== me.userId) throw new ForbiddenException('Chỉ người giao mới sửa thông tin việc.');
+    const onlyHours = input.gioUocTinhPhut !== undefined && Object.keys(input).every((key) => key === 'gioUocTinhPhut');
+    const assigneeHours = onlyHours && task.assigneeId === me.userId;
+    if (task.assignerId !== me.userId && !assigneeHours) throw new ForbiddenException('Chỉ người giao mới sửa thông tin việc.');
     if (task.status === 'HOAN_THANH' || task.status === 'HUY') throw new ConflictException('Không sửa được việc đã kết thúc.');
+    if (assigneeHours && task.assignerId !== me.userId) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.workTask.update({ where: { id }, data: { estimatedMinutes: input.gioUocTinhPhut } });
+        await tx.workTaskEvent.create({ data: { taskId: id, kind: 'SUA_THONG_TIN', actorId: me.userId, content: 'Sửa giờ ước tính.' } });
+      });
+      return this.detail(me, id);
+    }
     if (input.nguoiDuyetKetQuaId && input.nguoiDuyetKetQuaId === task.assigneeId) throw new BadRequestException('Người duyệt kết quả không được là người thực hiện.');
     if (input.nguoiDuyetKetQuaId) await this.assertPerson(input.nguoiDuyetKetQuaId, 'Người duyệt kết quả', true);
     const replaceMembers = input.phoiHop !== undefined || input.theoDoi !== undefined;
@@ -470,11 +480,13 @@ export class WorkTasksController {
           plannedQty: input.khoiLuongPhaiLam === undefined ? undefined : plannedScaled == null ? null : scaledToText(plannedScaled),
           qtyUnit: input.donViKhoiLuong === undefined ? undefined : input.donViKhoiLuong,
           weightInParent: input.tyTrongViecCha,
+          estimatedMinutes: input.gioUocTinhPhut === undefined ? undefined : input.gioUocTinhPhut,
           startDate: input.ngayBatDau,
           reviewerId: input.nguoiDuyetKetQuaId === undefined ? task.reviewerId : input.nguoiDuyetKetQuaId,
         },
       });
-      await tx.workTaskEvent.create({ data: { taskId: id, kind: 'SUA_THONG_TIN', actorId: me.userId, content: 'Sửa thông tin việc.' } });
+      const content = onlyHours ? 'Sửa giờ ước tính.' : 'Sửa thông tin việc.';
+      await tx.workTaskEvent.create({ data: { taskId: id, kind: 'SUA_THONG_TIN', actorId: me.userId, content } });
     });
     return this.detail(me, id);
   }
@@ -1136,6 +1148,8 @@ export class WorkTasksController {
       khoiLuongPhaiLam: qtyText(task.plannedQty),
       donViKhoiLuong: task.qtyUnit,
       tyTrongViecCha: task.weightInParent,
+      ngayBatDau: isoDay(task.startDate),
+      gioUocTinhPhut: task.estimatedMinutes,
       tienDo: {
         cachTinh: task.progressMode,
         phanTramMayTinh: computer,
@@ -1143,6 +1157,13 @@ export class WorkTasksController {
         nguon: effective.source,
         duKienTre: isForecastLate(expectedOn, task.effectiveDueAt),
         ngayDuKienXong: expectedOn,
+        cach: modeChoiceList({
+          plannedScaled: node.plannedQtyScaled,
+          countableChecks: node.checks.filter((item) => !item.skipped).length,
+          validChildren: node.children.filter((child) => child.status !== 'HUY' && child.status !== 'TU_CHOI_NHAN').length,
+          startDate: node.startDate,
+          workingSpan: node.startDate && node.dueDate ? inclusiveWorkingDays(node.startDate, node.dueDate, calendar) : 0,
+        }),
         bao: latestReport ? { id: latestReport.id, phanTramPhanVan: latestReport.percentBp, luc: latestReport.at, ngayDuKienXong: isoDay(latestReport.expectedOn), ghiChu: latestReport.note, khoiLuongDaLam: qtyText(latestReport.doneQty) } : null,
         cham: latestAssess ? { id: latestAssess.id, baoCaoId: latestAssess.reportId, phanTramPhanVan: latestAssess.percentBp, luc: latestAssess.at, ngayDuKienXong: isoDay(latestAssess.expectedOn), nhanXet: latestAssess.comment } : null,
         lichSuBao: reports.map((row) => ({ id: row.id, phanTramPhanVan: row.percentBp, luc: row.at, ngayDuKienXong: isoDay(row.expectedOn), ghiChu: row.note, khoiLuongDaLam: qtyText(row.doneQty), cachTinh: row.progressMode })),

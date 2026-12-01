@@ -5818,6 +5818,8 @@ model WorkTask {
   qtyUnit             String?
   /// Tỷ trọng trong việc cha khi việc cha chọn VIEC_CON_TY_TRONG. Mặc định 1.
   weightInParent      Int                  @default(1)
+  /// Giờ ước tính, số phút nguyên. Người giao hoặc người thực hiện nhập (docs/63 mục 3.1). Không phải tiền.
+  estimatedMinutes    Int?
   /// Cột đọc nhanh, chỉ ghi khi thêm báo cáo hoặc lần chấm (docs/63 mục 3.2, 4.3).
   reportedPercentBp   Int?
   reportedAt          DateTime?

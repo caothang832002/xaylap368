@@ -5,7 +5,9 @@ import { canDo, errorText, Status, useLoad } from '../components/common';
 import { Breadcrumb, Button, CheckInput, DateInput, Dialog, FormActions, FormSection, Notice, PageHeader, SelectInput, StatusBadge, TextArea, TextInput } from '../components/ui';
 import { formatDate } from '../format';
 import { href } from '../router';
-import { DETAIL_ACTION_LABELS, EVENT_LABELS, LINK_TYPE_LABELS, PROGRESS_MODE_LABELS, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, detailActions, priorityTone, statusTone, type DetailAction, type MeView, type WorkDetail } from '../work/model';
+import { DETAIL_ACTION_LABELS, EVENT_LABELS, LINK_TYPE_LABELS, TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, detailActions, priorityTone, statusTone, type DetailAction, type MeView, type WorkDetail } from '../work/model';
+import { isNewProgressMode } from '../work/progress';
+import { WorkProgress } from '../work/WorkProgress';
 import { PersonSearch } from '../work/PersonSearch';
 
 type DialogKind = 'tu-choi' | 'cap-nhat' | 'bao-xong' | 'gia-han' | 'duyet' | 'tra-lai' | 'gia-han-quyet' | 'tam-dung' | 'huy' | 'chuyen' | 'binh-luan';
@@ -67,7 +69,7 @@ function Detail({ me, data, files, reload }: { me: MeView | null; data: WorkDeta
       nguoiDuyetId: data.nguoiDuyetKetQuaId,
       coGiaHanCho: data.giaHanCho !== null,
       coQuyenGiao: allowed,
-    })
+    }).filter((action) => !(action === 'CAP_NHAT' && isNewProgressMode(data.cheDoTienDo)))
     : [];
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [reason, setReason] = useState('');
@@ -200,7 +202,6 @@ function Detail({ me, data, files, reload }: { me: MeView | null; data: WorkDeta
         <p>Người thực hiện: <strong>{data.nguoiThucHien.hoTen}</strong></p>
         <p>Hạn gốc: <strong>{formatDate(data.hanGoc)}</strong></p>
         <p>Hạn hiệu lực: <strong>{formatDate(data.hanHieuLuc)}</strong></p>
-        <p>Tiến độ: <strong>{data.phanTram}%</strong> · {PROGRESS_MODE_LABELS[data.cheDoTienDo] ?? data.cheDoTienDo}</p>
         <p>Ưu tiên: <StatusBadge tone={priorityTone(data.uuTien)}>{TASK_PRIORITY_LABELS[data.uuTien] ?? data.uuTien}</StatusBadge></p>
       </div>
       {data.moTa && <p>{data.moTa}</p>}
@@ -211,6 +212,8 @@ function Detail({ me, data, files, reload }: { me: MeView | null; data: WorkDeta
         </Notice>
       )}
       {data.viecChaId && <p><a href={href(`cong-viec/${data.viecChaId}`)}>Mở việc cha</a></p>}
+
+      <WorkProgress data={data} meId={me?.id ?? null} canAssign={allowed} onSaved={reload} />
 
       <FormSection title="Danh mục kiểm">
         {data.danhMuc.length === 0 && <p className="ui-chu-phu">Không có mục kiểm.</p>}

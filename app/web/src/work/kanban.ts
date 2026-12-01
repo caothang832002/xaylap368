@@ -100,7 +100,7 @@ export interface KanbanCard {
   nhan: KanbanLabel[];
   buocChuyen: KanbanMoves;
   phanTram?: number;
-  /** Phần vạn. Khi có thì ưu tiên hơn `phanTram` (M30-3 sẽ gửi). */
+  /** Phần vạn. Khi có thì ưu tiên hơn `phanTram`. Bảng việc gửi kèm nguồn (M30-4). */
   phanTramHieuLuc?: number;
   nguonTienDo?: string;
   duKienTre?: boolean;
