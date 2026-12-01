@@ -26,6 +26,7 @@ import { haulFuelReminders } from '../mixing/haul-trips.controller.js';
 import { bidReminders } from '../bidding/bid-reminders.js';
 import { capabilityReminders } from '../bidding/capability-reminders.js';
 import { workReminders } from '../work/work-reminders.js';
+import { meetingReminders } from '../work/meeting-reminders.js';
 import { hrReminders, keyPersonnelCertificateReminders } from '../personnel/hr-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
@@ -43,7 +44,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC', 'NHAN_SU'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC', 'NHAN_SU', 'CUOC_HOP'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -100,6 +101,8 @@ export class ReminderCenterService {
       ...(await bidReminders(this.prisma, me, at)),
       // M20-2 (docs/53 mục 4.4): việc sắp đến hạn, quá hạn, chưa nhận, chờ duyệt. Việc không gắn dự án có duAnId null.
       ...(await workReminders(this.prisma, me, at)),
+      // M30-8 (docs/63 mục 4.6): nhắc cuộc họp. Người từ chối không được nhắc. Cuộc họp không gắn dự án có duAnId null.
+      ...(await meetingReminders(this.prisma, me, at)),
       // M19-1 (docs/52 mục 4.1): nhân viên đã nghỉ còn tài khoản hoạt động (người có NGUOI_DUNG_QUAN_LY toàn công ty; không thuộc dự án).
       ...(await hrReminders(this.prisma, me, at)),
       // M19-7b (docs/52 mục 4.7): chứng chỉ hành nghề ở hồ sơ của nhân sự chủ chốt đã nối (chỉ huy trưởng, giám đốc dự án).

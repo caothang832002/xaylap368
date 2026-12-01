@@ -151,6 +151,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Không gửi kết quả KPI cá nhân ra AI ngoài. Kết quả không tự động dẫn tới quyết định nhân sự. ' + KEEP_DOCUMENT,
   },
+  // M30-8 (docs/63 mục 4.10, 10; PL-17): người dự cuộc họp. Người ngoài chỉ họ tên và đơn vị. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'CUOC_HOP_NGUOI_DU', chuThe: 'NGUOI_DUNG', ten: 'Người dự cuộc họp',
+    truong: ['MeetingAttendee.userId', 'MeetingAttendee.externalName', 'MeetingAttendee.externalOrg', 'MeetingAttendee.response', 'MeetingAttendee.responseReason', 'MeetingAttendee.attendance', 'MeetingAttendee.delegateName', 'MeetingSeriesAttendee.userId', 'MeetingSeriesAttendee.externalName', 'MeetingSeriesAttendee.externalOrg'],
+    mucDich: 'Ghi người được mời họp, phản hồi tham dự và việc có mặt, để điều hành cuộc họp và nhắc đúng người.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Người ngoài chỉ lưu họ tên và đơn vị, không lưu điện thoại hay thư. ' + KEEP_DOCUMENT,
+  },
 ];
 
 /** Cột trỏ tới người dùng trên chứng từ, vết thao tác: GIỮ khi xử lý yêu cầu xóa, đếm để báo trong kết quả. */
@@ -479,6 +487,15 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PeriodicReportRecipient.userId',
   'PeriodicReportComment.authorId',
   'PeriodicReportFile.uploadedById',
+  // M30-8 (docs/63 mục 3.4, 4.10; PL-17): chủ trì, thư ký, người tạo và người dự cuộc họp — chứng từ quản trị, giữ.
+  'Meeting.createdById',
+  'Meeting.chairId',
+  'Meeting.secretaryId',
+  'MeetingSeries.createdById',
+  'MeetingSeries.chairId',
+  'MeetingSeries.secretaryId',
+  'MeetingAttendee.userId',
+  'MeetingSeriesAttendee.userId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

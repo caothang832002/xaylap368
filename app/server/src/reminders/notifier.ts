@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ReminderCenterService } from './reminder-center.service.js';
 import { syncMaintenanceOrders } from '../machines/machine-service.js';
 import { syncElapsedDispatchHistory } from '../personnel/employee-dispatch.js';
+import { generateMeetingOccurrences } from '../work/meeting-series.js';
 
 /** Nội dung một lần nhắc gửi cho một người. */
 export interface ReminderMessage {
@@ -105,6 +106,8 @@ export class ReminderNotificationService {
     await syncMaintenanceOrders(this.prisma, at, null);
     // M19-3b (docs/52 mục 4.3): điều động nhân viên đã qua ngày kết thúc mà chưa bấm kết thúc vẫn sinh công trình đã làm.
     await syncElapsedDispatchHistory(this.prisma, at);
+    // M30-8 (docs/63 mục 4.6): sinh buổi họp còn thiếu trong 60 ngày trước khi nhắc. Không gửi lại thư mời.
+    await generateMeetingOccurrences(this.prisma, at);
     // M8-2: tài khoản ngoài không dùng trung tâm nhắc hạn nên không ghi thông báo cho họ.
     const users = await this.prisma.user.findMany({ where: { active: true, external: false }, select: { id: true } });
     let total = 0;

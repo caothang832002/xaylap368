@@ -8097,3 +8097,182 @@ model TrainingSessionFile {
 
   @@index([sessionId])
 }
+
+// ---------------------------------------------------------------------------
+// M30-8 (docs/63 mục 3.4, 4.6, 5): cuộc họp. Biên bản là M30-9 — không có ở đây.
+// projectId tùy chọn, miễn lớp lọc phạm vi. Người ngoài chỉ có họ tên và đơn vị.
+// ---------------------------------------------------------------------------
+
+enum MeetingPrivacy {
+  THUONG
+  HAN_CHE
+}
+
+enum MeetingStatus {
+  DU_KIEN
+  DA_HOP
+  HUY
+}
+
+enum MeetingResponse {
+  CHUA_TRA_LOI
+  THAM_DU
+  KHONG_THAM_DU
+  CHUA_CHAC
+}
+
+enum MeetingAttendance {
+  CO_MAT
+  VANG
+  UY_QUYEN
+}
+
+enum MeetingSeriesRule {
+  HANG_TUAN
+  HANG_THANG
+}
+
+/// Mẫu lặp. Buổi sinh ra đến 60 ngày, khóa (mẫu, ngày).
+model MeetingSeries {
+  id              String            @id @default(uuid()) @db.Uuid
+  rule            MeetingSeriesRule
+  /// 1 = thứ hai … 7 = chủ nhật. Bắt buộc với HANG_TUAN và với "thứ N của tháng".
+  weekday         Int?
+  /// Ngày trong tháng 1–31. Tháng ngắn lấy ngày cuối.
+  monthDay        Int?
+  /// Thứ N của tháng, 1–5. Bỏ tháng không có thứ đó.
+  monthOrdinal    Int?
+  startsOn        DateTime          @db.Date
+  endsOn          DateTime          @db.Date
+  /// Phút trong ngày giờ Việt Nam, 0–1439.
+  startMinute     Int
+  /// Thời lượng phút, 1–1440 (tối đa 24 giờ).
+  durationMinutes Int
+  title           String
+  /// Mã loại trong cấu hình cuocHop.loai.
+  kind            String
+  agenda          String?
+  chairId         String            @db.Uuid
+  secretaryId     String?           @db.Uuid
+  location        String?
+  online          Boolean           @default(false)
+  externalUrl     String?
+  projectId       String?           @db.Uuid
+  orgUnitId       String?           @db.Uuid
+  privacy         MeetingPrivacy    @default(THUONG)
+  createdById     String            @db.Uuid
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  attendees MeetingSeriesAttendee[]
+  links     MeetingSeriesLink[]
+  meetings  Meeting[]
+
+  @@index([startsOn])
+  @@index([chairId])
+  @@index([projectId])
+}
+
+/// Người dự mặc định của mẫu. userId hoặc họ tên người ngoài — không điện thoại, không thư.
+model MeetingSeriesAttendee {
+  id           String  @id @default(uuid()) @db.Uuid
+  seriesId     String  @db.Uuid
+  userId       String? @db.Uuid
+  externalName String?
+  externalOrg  String?
+  required     Boolean @default(true)
+
+  series MeetingSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  @@index([seriesId])
+  @@index([userId])
+}
+
+/// Đối tượng gắn của mẫu. Loại dùng hằng LINK_TYPES của WorkTaskLink.
+model MeetingSeriesLink {
+  id         String @id @default(uuid()) @db.Uuid
+  seriesId   String @db.Uuid
+  objectType String
+  objectId   String
+  label      String
+
+  series MeetingSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  @@index([seriesId])
+}
+
+/// Một cuộc họp hoặc một buổi sinh từ mẫu. Số HOP-0001 toàn công ty.
+model Meeting {
+  id           String         @id @default(uuid()) @db.Uuid
+  seq          Int            @unique
+  number       String         @unique
+  title        String
+  kind         String
+  agenda       String?
+  chairId      String         @db.Uuid
+  secretaryId  String?        @db.Uuid
+  startsAt     DateTime
+  endsAt       DateTime
+  location     String?
+  online       Boolean        @default(false)
+  externalUrl  String?
+  projectId    String?        @db.Uuid
+  orgUnitId    String?        @db.Uuid
+  privacy      MeetingPrivacy @default(THUONG)
+  status       MeetingStatus  @default(DU_KIEN)
+  cancelReason String?
+  seriesId     String?        @db.Uuid
+  occurrenceOn DateTime?      @db.Date
+  /// true: sửa riêng buổi này — mẫu không ghi đè.
+  detached     Boolean        @default(false)
+  heldAt       DateTime?
+  createdById  String         @db.Uuid
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  series    MeetingSeries?    @relation(fields: [seriesId], references: [id])
+  attendees MeetingAttendee[]
+  links     MeetingLink[]
+
+  @@unique([seriesId, occurrenceOn])
+  @@index([startsAt])
+  @@index([chairId])
+  @@index([projectId])
+  @@index([orgUnitId])
+  @@index([status])
+}
+
+/// Người dự. userId hoặc họ tên người ngoài — không điện thoại, không thư.
+model MeetingAttendee {
+  id             String             @id @default(uuid()) @db.Uuid
+  meetingId      String             @db.Uuid
+  userId         String?            @db.Uuid
+  externalName   String?
+  externalOrg    String?
+  required       Boolean            @default(true)
+  response       MeetingResponse    @default(CHUA_TRA_LOI)
+  responseReason String?
+  respondedAt    DateTime?
+  attendance     MeetingAttendance?
+  delegateName   String?
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, userId])
+  @@index([meetingId])
+  @@index([userId])
+}
+
+/// Đối tượng gắn của cuộc họp. Loại dùng hằng LINK_TYPES của WorkTaskLink.
+model MeetingLink {
+  id         String @id @default(uuid()) @db.Uuid
+  meetingId  String @db.Uuid
+  objectType String
+  objectId   String
+  label      String
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId])
+  @@index([objectType, objectId])
+}
