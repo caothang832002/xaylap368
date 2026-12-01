@@ -37,10 +37,16 @@ export type Condition =
   | { loai: 'TY_LE_HOP_DONG'; vuotPhanVan: number }
   | { loai: 'SO_NGAY'; vuot: number }
   | { loai: 'NGUON_VON'; thuoc: string[] }
-  | { loai: 'DON_VI'; thuoc: string[] };
+  | { loai: 'DON_VI'; thuoc: string[] }
+  | { loai: 'NHAN_VIEN_THUONG' };
+
+/** M20-6e: loại người duyệt của cấp — theo vai trò, hoặc trưởng đơn vị của nhân viên mà chứng từ nói về (KPI cá nhân). */
+export type ApproverKind = 'VAI_TRO' | 'TRUONG_DON_VI_NHAN_VIEN';
+export const isPersonLevel = (l: { nguoiDuyet?: ApproverKind }) => l.nguoiDuyet === 'TRUONG_DON_VI_NHAN_VIEN';
 
 export interface Level {
   cap: number;
+  nguoiDuyet?: ApproverKind;
   vaiTro: string[];
   phamVi: 'THEO_DU_AN' | 'TOAN_CONG_TY';
   cach: 'MOT_NGUOI' | 'TAT_CA';
@@ -120,6 +126,8 @@ export function conditionText(c: Condition): string {
       return `nguồn vốn ${c.thuoc.map((v) => label(v)).join(', ')}`;
     case 'DON_VI':
       return `thuộc ${c.thuoc.length} đơn vị đã chọn`;
+    case 'NHAN_VIEN_THUONG':
+      return 'bộ cá nhân của nhân viên thường (không là trưởng đơn vị, chỉ huy trưởng) có trưởng đơn vị';
   }
 }
 
@@ -131,6 +139,7 @@ export function tierConditionText(t: Pick<Tier, 'dieuKien'>): string {
 export function levelText(l: Level): string {
   const scope = l.phamVi === 'THEO_DU_AN' ? 'người có vai trò ở dự án của chứng từ' : 'người có vai trò toàn công ty';
   const mode = l.cach === 'TAT_CA' ? 'cần tất cả' : 'một người';
+  if (isPersonLevel(l)) return `Cấp ${l.cap}: trưởng đơn vị của nhân viên (đơn vị của nhân viên, không có thì đơn vị cha gần nhất; xác định lúc trình; nhắc sau ${l.soGioNhac} giờ)`;
   return `Cấp ${l.cap}: ${roleNames(l.vaiTro)} (${scope}, ${mode}, nhắc sau ${l.soGioNhac} giờ)`;
 }
 
@@ -146,6 +155,7 @@ export interface ConditionDraft {
 }
 
 export interface LevelDraft {
+  nguoiDuyet: ApproverKind;
   vaiTro: string[];
   phamVi: Level['phamVi'];
   cach: Level['cach'];
@@ -168,7 +178,7 @@ export interface PolicyDraft {
 const moneyShown = (v: string | null | undefined) => (v == null ? '' : formatMoney(v));
 
 export const emptyCondition = (): ConditionDraft => ({ loai: 'SO_TIEN', tu: '', den: '', phanTram: '', soNgay: '', thuoc: [] });
-export const emptyLevel = (): LevelDraft => ({ vaiTro: ['GIAM_DOC_DU_AN'], phamVi: 'THEO_DU_AN', cach: 'MOT_NGUOI', soGioNhac: '24' });
+export const emptyLevel = (): LevelDraft => ({ nguoiDuyet: 'VAI_TRO', vaiTro: ['GIAM_DOC_DU_AN'], phamVi: 'THEO_DU_AN', cach: 'MOT_NGUOI', soGioNhac: '24' });
 
 export function conditionDraft(c: Condition): ConditionDraft {
   const d = emptyCondition();
@@ -183,7 +193,7 @@ export function conditionDraft(c: Condition): ConditionDraft {
 /** Bảng đang áp dụng (hoặc mặc định) → bản nháp để lập phiên bản mới; bậc cuối luôn là "mọi trường hợp còn lại". */
 export function draftFromTiers(tiers: readonly Tier[], hieuLucTu: string, base?: Partial<Pick<PolicyVersion, 'soQuyetDinh' | 'canCu' | 'ghiChu'>>): PolicyDraft {
   const sorted = [...tiers].sort((a, b) => a.bac - b.bac);
-  const bac: TierDraft[] = sorted.map((t) => ({ dieuKien: t.dieuKien.map(conditionDraft), cap: [...t.cap].sort((a, b) => a.cap - b.cap).map((l) => ({ vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: String(l.soGioNhac) })) }));
+  const bac: TierDraft[] = sorted.map((t) => ({ dieuKien: t.dieuKien.map(conditionDraft), cap: [...t.cap].sort((a, b) => a.cap - b.cap).map((l) => ({ nguoiDuyet: l.nguoiDuyet ?? 'VAI_TRO', vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: String(l.soGioNhac) })) }));
   if (bac.length === 0 || bac.at(-1)!.dieuKien.length > 0) bac.push({ dieuKien: [], cap: [emptyLevel()] });
   return { hieuLucTu, soQuyetDinh: base?.soQuyetDinh ?? '', canCu: base?.canCu ?? '', ghiChu: base?.ghiChu ?? '', bac };
 }
@@ -214,6 +224,8 @@ function conditionPayload(d: ConditionDraft, where: string): Condition {
     case 'DON_VI':
       if (d.thuoc.length === 0) throw new Error(`${where}: phải chọn ít nhất một ${d.loai === 'NGUON_VON' ? 'nguồn vốn' : 'đơn vị'}.`);
       return { loai: d.loai, thuoc: [...d.thuoc] };
+    case 'NHAN_VIEN_THUONG':
+      return { loai: 'NHAN_VIEN_THUONG' };
   }
 }
 
@@ -229,6 +241,8 @@ export function policyPayload(d: PolicyDraft) {
     return {
       dieuKien: last ? [] : t.dieuKien.map((c) => conditionPayload(c, where)),
       cap: t.cap.map((l, j) => {
+        const soGioNhac = parseWhole(l.soGioNhac, `${where}, cấp ${j + 1}: số giờ chờ trước khi nhắc`, 1, 24 * 60);
+        if (l.nguoiDuyet === 'TRUONG_DON_VI_NHAN_VIEN') return { nguoiDuyet: l.nguoiDuyet, phamVi: l.phamVi, cach: l.cach, soGioNhac };
         if (l.vaiTro.length === 0) throw new Error(`${where}, cấp ${j + 1}: phải chọn ít nhất một vai trò.`);
         return { vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: parseWhole(l.soGioNhac, `${where}, cấp ${j + 1}: số giờ chờ trước khi nhắc`, 1, 24 * 60) };
       }),

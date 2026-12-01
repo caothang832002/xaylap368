@@ -40,6 +40,8 @@ export interface DocInfo {
   title: string | null;
   /** Người phân hệ gốc loại khỏi duyệt (ví dụ DE_NGHI_CHI: người ghi chi). */
   excludedApproverIds?: string[];
+  /** M20-6e: chứng từ nói về nhân viên này (KPI cá nhân) — dùng cho điều kiện NHAN_VIEN_THUONG và cấp TRUONG_DON_VI_NHAN_VIEN. */
+  employeeId?: string | null;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -104,7 +106,12 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   // M19-5: tạm ứng lương (không thuộc dự án) trình loại này — thêm kế toán trưởng (vai trò toàn công ty). Chưa phải quy chế của 368.
   DE_NGHI_CHI: oneLevel(['GIAM_DOC_DU_AN', 'KE_TOAN_TRUONG']),
   // M18-1 (docs/51 mục M18.4): duyệt kết quả bộ chỉ tiêu — mặc định ban giám đốc (toàn công ty). Người thuộc đối tượng được đánh giá bị loại.
-  KPI: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
+  // M20-6e (docs/53 mục 4.6): bậc 1 — bộ cá nhân của nhân viên thường (không là trưởng đơn vị, không là chỉ huy trưởng) có trưởng đơn vị:
+  // trưởng đơn vị của nhân viên duyệt. Bậc 2 giữ nguyên ban giám đốc cho bộ dự án, đơn vị, bộ của trưởng đơn vị, chỉ huy trưởng.
+  KPI: [
+    { bac: 1, dieuKien: [{ loai: 'NHAN_VIEN_THUONG' }], cap: [{ ...level(1, [], 'TOAN_CONG_TY'), nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' }] },
+    { bac: 2, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
+  ],
   // M19-5 (docs/52 mục 4.6): bảng lương — mặc định cấp 1 kế toán trưởng, cấp 2 ban giám đốc (toàn công ty). Bảng mặc định do phiên tự
   // động đặt, chưa phải quy chế của 368 (368 sửa ở bảng hạn mức).
   BANG_LUONG: [{ bac: 1, dieuKien: [], cap: [level(1, ['KE_TOAN_TRUONG'], 'TOAN_CONG_TY'), level(2, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
@@ -251,7 +258,7 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     quyenXemTien: null,
     docInfo: async (db, id) => {
       const r = await db.kpiScorecard.findUnique({ where: { id } });
-      return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.closedById ?? r.createdById, title: `Bộ chỉ tiêu ${r.fromDate.toISOString().slice(0, 10)} – ${r.toDate.toISOString().slice(0, 10)}` };
+      return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.closedById ?? r.createdById, title: `Bộ chỉ tiêu ${r.fromDate.toISOString().slice(0, 10)} – ${r.toDate.toISOString().slice(0, 10)}`, employeeId: r.objectKind === 'CA_NHAN' ? r.employeeId : null };
     },
   },
   // M19-5: chứng từ là kỳ lương (không thuộc dự án, không đưa số tiền vào bộ duyệt — lương từng người chỉ xem ở trang kỳ lương theo

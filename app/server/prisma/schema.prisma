@@ -4328,6 +4328,8 @@ model ApprovalPolicyLevel {
   scope             ApprovalLevelScope @default(THEO_DU_AN)
   mode              ApprovalLevelMode  @default(MOT_NGUOI)
   remindAfterHours  Int                @default(24)
+  /// M20-6e: loại người duyệt — VAI_TRO (theo vai trò, như trước) hoặc TRUONG_DON_VI_NHAN_VIEN (trưởng đơn vị của nhân viên, tìm lúc trình).
+  approverKind      String             @default("VAI_TRO")
 
   tier ApprovalPolicyTier @relation(fields: [tierId], references: [id], onDelete: Cascade)
 

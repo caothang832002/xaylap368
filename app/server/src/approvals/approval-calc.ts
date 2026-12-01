@@ -16,10 +16,20 @@ export type TierCondition =
   | { loai: 'TY_LE_HOP_DONG'; vuotPhanVan: number }
   | { loai: 'SO_NGAY'; vuot: number }
   | { loai: 'NGUON_VON'; thuoc: string[] }
-  | { loai: 'DON_VI'; thuoc: string[] };
+  | { loai: 'DON_VI'; thuoc: string[] }
+  // M20-6e (docs/53 mục 4.6): chứng từ của một nhân viên thường (không là trưởng đơn vị nào, không giữ vai trò chỉ huy trưởng) và tìm được
+  // trưởng đơn vị của nhân viên. Dùng cho bảng mặc định loại KPI: bộ cá nhân của nhân viên thường do trưởng đơn vị duyệt.
+  | { loai: 'NHAN_VIEN_THUONG' };
 
 export type LevelScope = 'THEO_DU_AN' | 'TOAN_CONG_TY';
 export type LevelMode = 'MOT_NGUOI' | 'TAT_CA';
+/**
+ * M20-6e (docs/53 mục 4.6): loại người duyệt của một cấp. VAI_TRO — người giữ vai trò ở phạm vi của cấp (như trước). TRUONG_DON_VI_NHAN_VIEN
+ * — trưởng đơn vị của nhân viên mà chứng từ nói về (đơn vị của nhân viên; không có trưởng thì đơn vị cha gần nhất; trưởng đã nghỉ việc, tài
+ * khoản khóa hoặc chính là nhân viên đó thì bỏ qua lên đơn vị cha). Người cụ thể được tìm và CHỤP vào phiên lúc trình (`nguoiCuThe`).
+ */
+export const APPROVER_KINDS = ['VAI_TRO', 'TRUONG_DON_VI_NHAN_VIEN'] as const;
+export type ApproverKind = (typeof APPROVER_KINDS)[number];
 
 /** Một cấp duyệt (cũng là dạng chụp trong phiên duyệt). */
 export interface LevelSpec {
@@ -28,6 +38,10 @@ export interface LevelSpec {
   phamVi: LevelScope;
   cach: LevelMode;
   soGioNhac: number;
+  /** Bỏ trống = VAI_TRO. */
+  nguoiDuyet?: ApproverKind;
+  /** Chỉ có trong phiên duyệt (chụp lúc trình) khi nguoiDuyet = TRUONG_DON_VI_NHAN_VIEN: người tìm được; rỗng = không tìm được. */
+  nguoiCuThe?: string[];
 }
 
 export interface TierSpec {
@@ -51,6 +65,8 @@ export interface DocValues {
   days: number | null;
   fundingSource: string | null;
   unitId: string | null;
+  /** M20-6e: chứng từ nói về một nhân viên thường có trưởng đơn vị (điều kiện NHAN_VIEN_THUONG). Bỏ trống = không phải. */
+  nhanVienThuong?: boolean;
 }
 
 const abs = (v: bigint) => (v < 0n ? -v : v);
@@ -74,6 +90,8 @@ export function conditionMatches(cond: TierCondition, v: DocValues): boolean {
       return v.fundingSource !== null && cond.thuoc.includes(v.fundingSource);
     case 'DON_VI':
       return v.unitId !== null && cond.thuoc.includes(v.unitId);
+    case 'NHAN_VIEN_THUONG':
+      return v.nhanVienThuong === true;
   }
 }
 
@@ -101,7 +119,7 @@ export function policyProblems(tiers: readonly TierSpec[]): string[] {
   });
   for (const t of sorted) {
     if (t.cap.length === 0) problems.push(`Bậc ${t.bac} phải có ít nhất một cấp duyệt.`);
-    for (const c of t.cap) if (c.vaiTro.length === 0) problems.push(`Bậc ${t.bac}, cấp ${c.cap}: phải chọn ít nhất một vai trò.`);
+    for (const c of t.cap) if (c.vaiTro.length === 0 && !isPersonLevel(c)) problems.push(`Bậc ${t.bac}, cấp ${c.cap}: phải chọn ít nhất một vai trò.`);
     for (const d of t.dieuKien) {
       if (d.loai === 'SO_TIEN' && d.tu != null && d.den != null && BigInt(d.tu) > BigInt(d.den)) problems.push(`Bậc ${t.bac}: số tiền "từ" lớn hơn "đến".`);
       if (d.loai === 'SO_TIEN' && d.tu == null && d.den == null) problems.push(`Bậc ${t.bac}: điều kiện số tiền phải có "từ" hoặc "đến".`);
@@ -121,12 +139,22 @@ export interface RoleAssignmentLite {
   projectId: string | null;
 }
 
-/** Người có vai trò của cấp ở phạm vi của cấp: THEO_DU_AN — vai trò gán ở đúng dự án của chứng từ hoặc toàn công ty; TOAN_CONG_TY — chỉ gán toàn công ty. */
-export function holdsLevel(level: Pick<LevelSpec, 'vaiTro' | 'phamVi'>, userId: string, projectId: string | null, roles: readonly RoleAssignmentLite[]): boolean {
+type HolderSpec = Pick<LevelSpec, 'vaiTro' | 'phamVi' | 'nguoiDuyet' | 'nguoiCuThe'>;
+
+/** M20-6e: cấp duyệt theo người cụ thể tìm lúc trình (trưởng đơn vị của nhân viên), không theo vai trò. */
+export const isPersonLevel = (level: Pick<LevelSpec, 'nguoiDuyet'>) => level.nguoiDuyet === 'TRUONG_DON_VI_NHAN_VIEN';
+
+/**
+ * Người có vai trò của cấp ở phạm vi của cấp: THEO_DU_AN — vai trò gán ở đúng dự án của chứng từ hoặc toàn công ty; TOAN_CONG_TY — chỉ gán toàn
+ * công ty. Cấp TRUONG_DON_VI_NHAN_VIEN (M20-6e): đúng người đã chụp lúc trình (tài khoản nội bộ đang hoạt động lúc trình), không xét vai trò.
+ */
+export function holdsLevel(level: HolderSpec, userId: string, projectId: string | null, roles: readonly RoleAssignmentLite[]): boolean {
+  if (isPersonLevel(level)) return (level.nguoiCuThe ?? []).includes(userId);
   return roles.some((r) => r.userId === userId && level.vaiTro.includes(r.role) && (r.projectId === null || (level.phamVi === 'THEO_DU_AN' && projectId !== null && r.projectId === projectId)));
 }
 
-export function levelHolders(level: Pick<LevelSpec, 'vaiTro' | 'phamVi'>, projectId: string | null, roles: readonly RoleAssignmentLite[]): string[] {
+export function levelHolders(level: HolderSpec, projectId: string | null, roles: readonly RoleAssignmentLite[]): string[] {
+  if (isPersonLevel(level)) return [...new Set(level.nguoiCuThe ?? [])];
   return [...new Set(roles.filter((r) => holdsLevel(level, r.userId, projectId, [r])).map((r) => r.userId))];
 }
 

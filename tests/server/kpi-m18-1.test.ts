@@ -59,7 +59,8 @@ describe('M18-1: hàm thuần bộ chỉ tiêu', () => {
       expect(ROLE_PERMISSIONS[role]).not.toContain('KPI_DIEU_CHINH');
     }
     expect(DOC_TYPES).toContain('KPI');
-    expect(DEFAULT_TIERS.KPI[0].cap[0]).toMatchObject({ vaiTro: ['BAN_GIAM_DOC'], phamVi: 'TOAN_CONG_TY' });
+    // M20-6e: bậc cuối (mọi trường hợp còn lại — bộ dự án, đơn vị) giữ ban giám đốc; bậc đầu dành cho bộ cá nhân của nhân viên thường.
+    expect(DEFAULT_TIERS.KPI.at(-1)!.cap[0]).toMatchObject({ vaiTro: ['BAN_GIAM_DOC'], phamVi: 'TOAN_CONG_TY' });
   });
 });
 

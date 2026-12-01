@@ -12,7 +12,7 @@ import { writeAudit } from '../common/audit.js';
 import { parseInput, zMoney, zUuid } from '../common/validation.js';
 import type { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { effectiveDelegationStatus } from './approval-calc.js';
+import { effectiveDelegationStatus, isPersonLevel } from './approval-calc.js';
 import { DOC_TYPE_DEFS, DOC_TYPES, defaultPolicyFor, type DocType } from './approval-doc-types.js';
 import { POLICY_INCLUDE, policySpecOf } from './approval-service.js';
 
@@ -65,10 +65,27 @@ export class DelegationsController {
 
   /** Vai trò có quyền duyệt (xuất hiện trong bảng hạn mức hiệu lực hoặc bảng mặc định) của các loại chứng từ. */
   private async approvalRoles(docTypes: readonly DocType[]): Promise<Set<Role>> {
+    return (await this.approvalLevels(docTypes)).roles;
+  }
+
+  /** Vai trò xuất hiện ở các cấp duyệt của các loại chứng từ, và có cấp "trưởng đơn vị của nhân viên" hay không (M20-6e). */
+  private async approvalLevels(docTypes: readonly DocType[]): Promise<{ roles: Set<Role>; personLevel: boolean }> {
     const types = docTypes.length ? docTypes : [...DOC_TYPES];
     const rows = await this.prisma.approvalPolicy.findMany({ where: { docType: { in: [...types] }, status: 'HIEU_LUC' }, include: POLICY_INCLUDE });
     const specs = [...rows.map((r) => policySpecOf(r as Parameters<typeof policySpecOf>[0])), ...(await Promise.all(types.map((t) => defaultPolicyFor(this.prisma, t))))];
-    return new Set(specs.flatMap((p) => p.bac.flatMap((t) => t.cap.flatMap((c) => c.vaiTro))));
+    const levels = specs.flatMap((p) => p.bac.flatMap((t) => t.cap));
+    return { roles: new Set(levels.flatMap((c) => c.vaiTro)), personLevel: levels.some(isPersonLevel) };
+  }
+
+  /**
+   * M20-6e: trưởng đơn vị (nhân viên chưa nghỉ việc đang là trưởng một đơn vị) tự có quyền duyệt ở cấp "trưởng đơn vị của nhân viên" nên ủy quyền
+   * được phần đó cho các loại chứng từ có cấp này, dù không giữ vai trò duyệt nào.
+   */
+  private async headDelegable(userId: string, docTypes: readonly DocType[]): Promise<boolean> {
+    if (!(await this.approvalLevels(docTypes)).personLevel) return false;
+    const employee = await this.prisma.employee.findUnique({ where: { userId }, select: { id: true, status: true } });
+    if (!employee || employee.status === 'DA_NGHI') return false;
+    return !!(await this.prisma.orgUnit.findFirst({ where: { headEmployeeId: employee.id }, select: { id: true } }));
   }
 
   /** Ủy quyền của tôi (tôi ủy quyền, tôi được ủy quyền); `tatCa=1` — người có UY_QUYEN_QUAN_LY xem tất cả. */
@@ -100,7 +117,7 @@ export class DelegationsController {
     if (onBehalf) {
       if (!can(me, 'UY_QUYEN_QUAN_LY', null)) throw new ForbiddenException('Lập ủy quyền hộ người khác cần quyền UY_QUYEN_QUAN_LY toàn công ty.');
       if (!input.vanBan) throw new BadRequestException('Lập ủy quyền hộ người khác phải ghi văn bản ủy quyền.');
-    } else if (!canAnywhere(me, 'UY_QUYEN_LAP')) {
+    } else if (!canAnywhere(me, 'UY_QUYEN_LAP') && !(await this.headDelegable(me.userId, input.loaiChungTu))) {
       throw new ForbiddenException('Bạn không có quyền lập ủy quyền (cần UY_QUYEN_LAP).');
     }
     const problems: string[] = [];
@@ -117,7 +134,7 @@ export class DelegationsController {
     // (người được ủy quyền không ủy quyền tiếp).
     const approvalRoles = await this.approvalRoles(input.loaiChungTu);
     const ownRoles = delegator.roles.filter((r) => approvalRoles.has(r.role) && (input.duAnIds.length === 0 || r.projectId === null || input.duAnIds.includes(r.projectId)));
-    if (ownRoles.length === 0) throw new ForbiddenException('Người ủy quyền không tự có vai trò duyệt các loại chứng từ, dự án này nên không ủy quyền được (người được ủy quyền không ủy quyền tiếp).');
+    if (ownRoles.length === 0 && !(await this.headDelegable(delegatorId, input.loaiChungTu))) throw new ForbiddenException('Người ủy quyền không tự có vai trò duyệt các loại chứng từ, dự án này nên không ủy quyền được (người được ủy quyền không ủy quyền tiếp).');
     const created = await this.prisma.$transaction(async (tx) => {
       const d = await tx.approvalDelegation.create({
         data: { delegatorId, delegateId: input.nguoiDuocUyQuyenId, docTypes: [...new Set(input.loaiChungTu)], projectIds: [...new Set(input.duAnIds)], maxAmount: input.tranSoTien ?? null, validFrom: input.tuLuc, validTo: input.denLuc, reason: input.lyDo, documentRef: input.vanBan ?? null, createdById: me.userId },

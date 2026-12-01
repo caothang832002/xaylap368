@@ -20,6 +20,7 @@ import { BadRequestException, Body, ConflictException, Controller, ForbiddenExce
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { can, canAnywhere, inProjectSet, visibleProjects, type UserContext } from '../access/user-context.js';
+import { isPersonLevel, type LevelSpec } from '../approvals/approval-calc.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -31,7 +32,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { XLSX_MIME } from '../cost/cost-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { gradeOf, gradeTableAt, gradeTableProblems, kpiCaNhanConfig, kpiCaNhanConfigFrom, KPI_CA_NHAN_SETTING_KEY, PERSONAL_KPI_BY_CODE, PERSONAL_KPIS, regulationNotice } from './kpi-personal.js';
-import { allocationWarnings, directManagerUserIdOf, managerStepBlocked, pendingStep, personalApprovalRouteOf, REVIEW_STEP_LABELS, stepDeadlines, type PersonalApprovalRoute, type ReviewStep } from './kpi-review.js';
+import { allocationWarnings, approvalWaitersOf, directManagerUserIdOf, managerStepBlocked, pendingStep, personalApprovalRouteOf, REVIEW_STEP_LABELS, stepDeadlines, type PersonalApprovalRoute, type ReviewStep } from './kpi-review.js';
 import { bandPoint, bandProblems, effectiveValue, formatPoint, periodProblem, totalPoint, weightProblems, type KpiBand, type KpiDirection } from './kpi-calc.js';
 import { AUTO_KPI_BY_CODE, AUTO_KPIS, type KpiRecord, type KpiResult } from './kpi-library.js';
 
@@ -376,7 +377,7 @@ export class KpiController {
     const computed = new Map<string, KpiResult | null>();
     for (const l of card.lines) computed.set(l.id, metas.get(l.kpiCode)!.manual ? null : await this.compute(sys, card, l));
     const excluded = await this.excludedApprovers(card);
-    const route = card.objectKind === 'CA_NHAN' ? await this.personalApprovalRoute(card) : null;
+    const approval = await this.approvalInfo(card, me.userId, excluded);
     await this.prisma.$transaction(async (tx) => {
       const changed = await tx.kpiScorecard.updateMany({ where: { id: card.id, status: 'DANG_THEO_DOI' }, data: { status: 'CHO_DUYET', closedById: me.userId, closedAt: now, returnReason: null, ...(card.objectKind === 'CA_NHAN' ? { reviewRound: { increment: 1 } } : {}) } });
       if (changed.count !== 1) throw new ConflictException('Bộ chỉ tiêu vừa được người khác xử lý. Hãy tải lại.');
@@ -394,8 +395,8 @@ export class KpiController {
         });
       }
       await tx.kpiScorecard.update({ where: { id: card.id }, data: { totalScore: formatPoint(totalPoint(scored)) } });
-      // M20-6b: bộ cá nhân duyệt theo trưởng đơn vị thì không mở phiên M14 (xem personalApprovalRoute).
-      if (!route || route.kind === 'M14') await startDocumentApproval(tx, this.prisma, me, 'KPI', card.id, this.docInfo(card, me.userId, excluded));
+      // M20-6e: mọi bộ (kể cả bộ cá nhân của nhân viên thường — cấp "trưởng đơn vị của nhân viên") mở phiên duyệt chung M14 khi chốt kỳ.
+      await startDocumentApproval(tx, this.prisma, me, 'KPI', card.id, approval.info, approval.submittedById);
       await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'CHOT_KY', projectId: card.projectId, userId: me.userId, before: { trangThai: card.status }, after: { trangThai: 'CHO_DUYET', tongDiem: formatPoint(totalPoint(scored)) } });
     });
     return this.detailView(me, card.id);
@@ -433,7 +434,7 @@ export class KpiController {
     const excluded = await this.excludedApprovers(card);
     if (card.objectKind === 'CA_NHAN') return this.approvePersonal(me, card, thayCho ?? null, nhanXet ?? null, excluded);
     await this.prisma.$transaction(async (tx) => {
-      const result = await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'DUYET', onBehalfOfId: thayCho ?? null, legacy: { info: this.docInfo(card, card.closedById, excluded), submittedById: card.closedById, submittedAt: card.closedAt } });
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'DUYET', onBehalfOfId: thayCho ?? null, legacy: await this.legacyApproval(card, excluded) });
       if (result.status !== 'DA_DUYET') {
         await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'DUYET_CAP', projectId: card.projectId, userId: me.userId, after: { phienDuyet: result.requestId, capDangCho: result.currentLevel } });
         return;
@@ -453,10 +454,10 @@ export class KpiController {
     if ((await this.subjectMembers(card)).has(me.userId)) throw new ForbiddenException('Người thuộc đối tượng được đánh giá không duyệt kết quả của mình.');
     const { lyDo, thayCho } = parseInput(ReturnInput, body);
     const excluded = await this.excludedApprovers(card);
-    const route = card.objectKind === 'CA_NHAN' ? await this.personalApprovalRoute(card) : null;
-    if (route?.kind === 'TRUONG_DON_VI' && route.userId !== me.userId) throw new ForbiddenException('Chỉ trưởng đơn vị của nhân viên trả lại được bộ chỉ tiêu cá nhân này.');
+    const legacy = await this.legacyApproval(card, excluded);
     await this.prisma.$transaction(async (tx) => {
-      if (!route || route.kind === 'M14') await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'TRA_LAI', comment: lyDo, onBehalfOfId: thayCho ?? null, legacy: { info: this.docInfo(card, card.closedById, excluded), submittedById: card.closedById, submittedAt: card.closedAt } });
+      // M20-6e: bộ cá nhân cũng trả lại qua phiên M14 (người trả lại phải là người duyệt được cấp đang chờ, hoặc người được ủy quyền).
+      await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'TRA_LAI', comment: lyDo, onBehalfOfId: thayCho ?? null, legacy });
       const changed = await tx.kpiScorecard.updateMany({ where: { id: card.id, status: 'CHO_DUYET' }, data: { status: 'DANG_THEO_DOI', returnReason: lyDo, totalScore: null, closedAt: null, closedById: null } });
       if (changed.count !== 1) throw new ConflictException('Bộ chỉ tiêu vừa được người khác xử lý. Hãy tải lại.');
       await tx.kpiScorecardLine.updateMany({ where: { scorecardId: card.id }, data: { computedValue: null, computedDetail: Prisma.DbNull, computedAt: null, adjustedValue: null, adjustReason: null, adjustedById: null, adjustedAt: null, score: null } });
@@ -539,11 +540,34 @@ export class KpiController {
   }
 
   /**
-   * Người duyệt bộ cá nhân: hàm chung `personalApprovalRouteOf` (kpi-review.ts, dùng cả cho nhắc quá hạn bước M20-6d). Bộ luồng M14 chưa có
-   * loại người duyệt "trưởng đơn vị của nhân viên" nên nhánh trưởng đơn vị kiểm ngay ở phân hệ KPI (ghi bước DUYET và nhật ký sửa đổi).
+   * Cách duyệt bộ cá nhân đang áp (M20-6e): có phiên M14 đang chờ thì đọc từ phiên (cấp "trưởng đơn vị của nhân viên" đã chụp người); chưa có
+   * phiên thì dự kiến theo bảng mặc định (`personalApprovalRouteOf`).
    */
-  private async personalApprovalRoute(card: { employeeId: string | null }): Promise<PersonalApprovalRoute> {
+  private async personalApprovalRoute(card: { id: string; employeeId: string | null }): Promise<PersonalApprovalRoute> {
+    const active = await this.prisma.approvalRequest.findFirst({ where: { docType: 'KPI', docId: card.id, status: 'DANG_DUYET' }, select: { levels: true } });
+    if (active) {
+      const person = ((active.levels ?? []) as unknown as LevelSpec[]).find((l) => isPersonLevel(l) && (l.nguoiCuThe ?? []).length > 0);
+      return person ? { kind: 'TRUONG_DON_VI', userId: person.nguoiCuThe![0]! } : { kind: 'M14' };
+    }
     return personalApprovalRouteOf(this.prisma, card.employeeId);
+  }
+
+  /**
+   * Thông tin chứng từ đưa cho bộ chung (M20-6e). Bộ cá nhân: người trình ghi trên phiên là chính nhân viên được đánh giá (docs/53 mục 4.6 —
+   * người được đánh giá không tự duyệt; người lập, chốt bộ thường là trưởng đơn vị, cũng là người duyệt mặc định nên không bị loại). Nhân viên
+   * không có tài khoản thì người trình là người thao tác. Bộ dự án, đơn vị: như M18-1 (người chốt là người lập).
+   */
+  private async approvalInfo(card: Scorecard, actorId: string | null, excluded: string[]): Promise<{ info: DocInfo; submittedById: string | null }> {
+    if (card.objectKind !== 'CA_NHAN') return { info: this.docInfo(card, actorId, excluded), submittedById: null };
+    const employee = card.employeeId ? await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { userId: true } }) : null;
+    const subjectUser = employee?.userId ?? null;
+    return { info: { ...this.docInfo(card, subjectUser, excluded), employeeId: card.employeeId }, submittedById: subjectUser };
+  }
+
+  /** Dựng phiên cho bộ đã chốt trước khi nối M14 (chưa có phiên) — người trình gốc theo `approvalInfo`. */
+  private async legacyApproval(card: Scorecard, excluded: string[]) {
+    const { info, submittedById } = await this.approvalInfo(card, card.closedById, excluded);
+    return { info, submittedById: submittedById ?? card.closedById, submittedAt: card.closedAt };
   }
 
   /** Bước 3 — duyệt bộ cá nhân: cần bước quản lý của vòng này; ghi bước DUYET (điểm tổng lúc duyệt). */
@@ -551,17 +575,16 @@ export class KpiController {
     if (!(await this.doneSteps(card)).has('QUAN_LY_DANH_GIA')) throw new ConflictException('Chưa có bước quản lý trực tiếp đánh giá; chưa duyệt được.');
     if (excluded.includes(me.userId)) throw new ForbiddenException('Người đã nhập giá trị hoặc đánh giá bộ này không duyệt bộ này.');
     const route = await this.personalApprovalRoute(card);
-    if (route.kind === 'TRUONG_DON_VI' && route.userId !== me.userId) throw new ForbiddenException('Chỉ trưởng đơn vị của nhân viên duyệt bộ chỉ tiêu cá nhân này.');
+    const legacy = await this.legacyApproval(card, excluded);
     const fresh = await this.prisma.kpiScorecard.findUniqueOrThrow({ where: { id: card.id }, select: { totalScore: true } });
     await this.prisma.$transaction(async (tx) => {
-      let requestId: string | null = null;
-      if (route.kind === 'M14') {
-        const result = await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'DUYET', onBehalfOfId: thayCho, legacy: { info: this.docInfo(card, card.closedById, excluded), submittedById: card.closedById, submittedAt: card.closedAt } });
-        requestId = result.requestId;
-        if (result.status !== 'DA_DUYET') {
-          await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'DUYET_CAP', projectId: null, userId: me.userId, after: { phienDuyet: result.requestId, capDangCho: result.currentLevel } });
-          return;
-        }
+      // M20-6e: luôn qua phiên M14 (ai duyệt được, ủy quyền, nhiều cấp do bảng hạn mức loại KPI quyết định). Bước DUYET của phân hệ KPI chỉ
+      // ghi khi phiên đã duyệt xong mọi cấp.
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'DUYET', onBehalfOfId: thayCho, legacy });
+      const requestId = result.requestId;
+      if (result.status !== 'DA_DUYET') {
+        await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'DUYET_CAP', projectId: null, userId: me.userId, after: { phienDuyet: result.requestId, capDangCho: result.currentLevel } });
+        return;
       }
       const changed = await tx.kpiScorecard.updateMany({ where: { id: card.id, status: 'CHO_DUYET' }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() } });
       if (changed.count !== 1) throw new ConflictException('Bộ chỉ tiêu vừa được người khác xử lý. Hãy tải lại.');
@@ -974,8 +997,11 @@ export class KpiController {
     if (card.objectKind === 'CA_NHAN') {
       // M20-6b: người được phòng nhân sự chỉ định đánh giá thay quản lý cũng xem được bộ này.
       const delegated = !me.external && card.managerDelegateId === me.userId;
-      if (me.external || !card.employeeId || (!delegated && !(await this.personalAccess(me, card.employeeId)).view)) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
-      return card;
+      if (me.external || !card.employeeId) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
+      if (delegated || (await this.personalAccess(me, card.employeeId)).view) return card;
+      // M20-6e: người đang được phiên M14 của bộ chờ duyệt (trưởng đơn vị của nhân viên, người được ủy quyền) xem được bộ để duyệt.
+      if (card.status === 'CHO_DUYET' && (await approvalWaitersOf(this.prisma, card)).includes(me.userId)) return card;
+      throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
     }
     if (!this.canView(me, card, await this.myUnits(me))) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
     return card;
