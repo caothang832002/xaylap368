@@ -70,7 +70,8 @@ export function linkPath(loai: string, ref: { id: string; projectId?: string | n
 
 /** Null khi người này không mở được đối tượng (kể cả đối tượng không tồn tại). */
 export async function openLink(prisma: PrismaService, me: UserContext, loai: string, id: string): Promise<string | null> {
-  if (linkPath(loai, { id }) === null && loai !== 'PHU_LUC') return null;
+  // Tồn tại, đệ trình, hỏi đáp, đơn mua, việc tiến độ và phụ lục cần mã dự án hoặc mã hợp đồng lấy từ bản ghi.
+  if (loai === 'NHAN_VIEN' || loai === 'KHAC') return null;
   if (!zUuid.safeParse(id).success) return null;
   const scoped = prisma.forUser(me);
   switch (loai) {

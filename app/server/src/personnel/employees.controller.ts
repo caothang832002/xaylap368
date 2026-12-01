@@ -16,6 +16,7 @@ import { AccessLogService } from '../access/access-log.service.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { onEmployeePlacementChanged } from '../chat/chat-groups.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
@@ -280,6 +281,9 @@ export class EmployeesController {
     });
     const warnings: string[] = [];
     if (row.status === 'DA_NGHI' && row.user?.active) warnings.push(`Tài khoản ${row.user.username} vẫn hoạt động: quản trị cần khóa tài khoản và gỡ vai trò (phần mềm không tự khóa).`);
+    if (before.orgUnitId !== row.orgUnitId || before.userId !== row.userId || before.status !== row.status) {
+      await onEmployeePlacementChanged(this.prisma, [before.orgUnitId, row.orgUnitId], me.userId);
+    }
     return { ...this.detail(row), canhBaoTrung: duplicates, canhBao: warnings };
   }
 
@@ -334,6 +338,7 @@ export class EmployeesController {
       await writeAudit(tx, { entityType: 'Employee', entityId: id, action: 'NOI_TAI_KHOAN', projectId: null, userId: me.userId, before: { taiKhoanId: employee.userId }, after: { taiKhoanId } });
       return saved;
     });
+    await onEmployeePlacementChanged(this.prisma, [employee.orgUnitId], me.userId);
     return this.detail(row);
   }
 

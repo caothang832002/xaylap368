@@ -7315,7 +7315,7 @@ model ChatConversation {
   /// Bắt buộc với DU_AN; tùy chọn với NHOM, DOI_TUONG. Không dùng để lọc quyền đọc.
   projectId          String?              @db.Uuid
   orgUnitId          String?              @db.Uuid
-  /// DOI_TUONG: loại và mã đối tượng (việc M29-2).
+  /// DOI_TUONG: loại và mã đối tượng. Một cuộc đang mở cho mỗi đối tượng (M29-2).
   objectType         String?
   objectId           String?
   /// Cho tài khoản ngoài tham gia. Mặc định không. Cờ dùng từ M29-9.

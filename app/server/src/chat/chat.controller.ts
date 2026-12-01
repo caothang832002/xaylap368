@@ -7,6 +7,7 @@ import { parseInput, zUuid } from '../common/validation.js';
 import type { ChatNotifyLevel } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CALL_PROVIDERS } from './chat-config.js';
+import { openObjectConversation } from './chat-groups.js';
 import {
   ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, listConversations, listFiles, listMessages, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, recallMessage, removeMember, renameGroup, searchMessages, sendMessage, setConfig, setNotifyPref, transferAdmin,
 } from './chat.service.js';
@@ -151,6 +152,15 @@ export class ChatController {
     this.requireCreate(me);
     const input = parseInput(z.object({ ten: z.string().trim().min(1).max(120), thanhVienIds: z.array(zUuid).max(199).optional() }).strict(), body);
     return createGroup(this.prisma, me, input.ten, input.thanhVienIds ?? []);
+  }
+
+  @Post('lien-lac/doi-tuong')
+  @HttpCode(200)
+  async objectChat(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    this.requireCreate(me);
+    const input = parseInput(z.object({ loai: z.string().trim().min(1).max(40), ma: zUuid, thanhVienIds: z.array(zUuid).max(199).optional() }).strict(), body);
+    const id = await openObjectConversation(this.prisma, me, input.loai, input.ma, input.thanhVienIds ?? []);
+    return getConversation(this.prisma, me, id);
   }
 
   @Get('lien-lac/cuoc-tro-chuyen/:id')

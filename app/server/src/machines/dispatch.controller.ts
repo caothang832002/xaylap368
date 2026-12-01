@@ -23,6 +23,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
+import { onRoleChanged } from '../chat/chat-groups.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { KeyRole } from '../generated/prisma/enums.js';
 import { nhanSuConfig } from '../personnel/hr-config.js';
@@ -303,6 +304,7 @@ export class DispatchController {
       await writeAudit(tx, { entityType: 'RoleAssignment', entityId: ra.id, action: 'TAO', projectId: row.projectId, userId: me.userId, after: { ...ra, tuDieuDong: row.id } });
       return ra;
     });
+    await onRoleChanged(this.prisma, created.userId, created.projectId, me.userId);
     return { id: created.id, taiKhoanId: created.userId, vaiTro: created.role, duAnId: created.projectId };
   }
 

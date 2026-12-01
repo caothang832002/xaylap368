@@ -11,6 +11,7 @@ import { hashPassword } from '../auth/password.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { Role } from '../generated/prisma/enums.js';
+import { evictLostObjectAccess, onRoleChanged, onUserAccessChanged } from '../chat/chat-groups.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const CreateUserInput = z.object({
@@ -93,6 +94,7 @@ export class UsersController {
       data: { userId: id, role: input.vaiTro, projectId: input.duAnId },
     });
     await this.accessLog.recordPermissionChange(me, 'GAN_VAI_TRO', user, { vaiTro: input.vaiTro }, input.duAnId);
+    await onRoleChanged(this.prisma, id, input.duAnId, me.userId);
     return assignment;
   }
 
@@ -104,6 +106,7 @@ export class UsersController {
     if (!assignment) throw new NotFoundException('Không tìm thấy vai trò cần gỡ.');
     await this.prisma.roleAssignment.delete({ where: { id: assignment.id } });
     await this.accessLog.recordPermissionChange(me, 'GO_VAI_TRO', user, { vaiTro: assignment.role }, assignment.projectId);
+    await onRoleChanged(this.prisma, id, assignment.projectId, me.userId);
     return { daGo: true };
   }
 
@@ -132,6 +135,7 @@ export class UsersController {
     if (!grant) throw new NotFoundException('Không tìm thấy quyền cần thu.');
     await this.prisma.permissionGrant.delete({ where: { id: grant.id } });
     await this.accessLog.recordPermissionChange(me, 'THU_QUYEN_RIENG', user, { quyen: grant.permission }, grant.projectId);
+    await evictLostObjectAccess(this.prisma, id, me.userId);
     return { daThu: true };
   }
 
@@ -144,6 +148,7 @@ export class UsersController {
     if (user.id === me.userId) throw new ForbiddenException('Không tự khóa tài khoản của chính mình.');
     await this.prisma.user.update({ where: { id }, data: { active: false } });
     await this.accessLog.recordPermissionChange(me, 'KHOA_TAI_KHOAN', user, { lyDo: input.lyDo });
+    await onUserAccessChanged(this.prisma, id, me.userId);
     return { id, hoatDong: false };
   }
 
@@ -153,6 +158,7 @@ export class UsersController {
     const user = await this.usableUserOr404(id);
     await this.prisma.user.update({ where: { id }, data: { active: true } });
     await this.accessLog.recordPermissionChange(me, 'MO_KHOA_TAI_KHOAN', user);
+    await onUserAccessChanged(this.prisma, id, me.userId);
     return { id, hoatDong: true };
   }
 

@@ -15,6 +15,7 @@ import { toAuditJson, writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { syncRemovedUser } from '../chat/chat-groups.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ERASED_USER_NAME, ERASURE_HANDLING_LABELS, KEY_PERSONNEL_ERASED_FIELDS, mayAnonymizeUser, PERSONAL_DATA_INVENTORY, PERSONAL_DATA_LEGAL_STATUS, splitReference, SUBJECT_KIND_LABELS, subjectLabel,
@@ -151,6 +152,8 @@ export class PersonalDataController {
     const user = await this.userOr404(input.chuTheId);
     if (user.id === me.userId) throw new ForbiddenException('Không tự xử lý yêu cầu xóa dữ liệu của chính mình; hãy để người khác có quyền thực hiện.');
     if (user.personalDataErasedAt) throw new ConflictException('Dữ liệu cá nhân của người này đã được xử lý xóa trước đó.');
+    const projectIds = [...new Set(user.roles.map((role) => role.projectId).filter((projectId): projectId is string => Boolean(projectId)))];
+    const employee = await this.prisma.employee.findUnique({ where: { userId: user.id }, select: { orgUnitId: true } });
     const documents = await this.countReferences(USER_DOCUMENT_REFERENCES, user.id);
     const appendOnly = await this.countReferences(USER_REFERENCES_APPEND_ONLY, user.id);
     const anonymize = mayAnonymizeUser(documents);
@@ -188,6 +191,7 @@ export class PersonalDataController {
     });
     // Nhật ký truy cập: ghi mã người dùng, không ghi lại họ tên vừa xử lý.
     await this.accessLog.recordPermissionChange(me, 'XOA_DU_LIEU_CA_NHAN', { id: user.id, username: anonymize ? subjectLabel('NGUOI_DUNG', user.id) : user.username }, { yeuCauId: outcome.yeuCauId, daAnDanhHoTen: anonymize });
+    await syncRemovedUser(this.prisma, { userId: user.id, projectIds, orgUnitId: employee?.orgUnitId ?? null, actorId: me.userId });
     return outcome;
   }
 

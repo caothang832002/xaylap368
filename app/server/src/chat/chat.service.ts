@@ -1,12 +1,16 @@
 // M29-1 (docs/62 mục 4.1–4.3, 4.8): nhắn tin 1–1 và nhóm. Đọc chỉ theo thành viên.
+// M29-2: nhóm tự gom và cuộc trò chuyện gắn đối tượng — danh sách thành viên do chat-groups đồng bộ.
 // seq cấp trong giao dịch sau khi khóa dòng cuộc trò chuyện. createdAt là giờ máy chủ — chứng cứ nội bộ CHUA-DOI-CHIEU (PL-16).
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { UserContext } from '../access/user-context.js';
+import { loadUserContext } from '../auth/auth.guard.js';
 import { toAuditJson, writeAudit } from '../common/audit.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { ChatNotifyLevel } from '../generated/prisma/enums.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { canViewChatObject } from './chat-object-access.js';
 import { applyLienLacPatch, lienLacConfig, lienLacJson, LIEN_LAC_SETTING_KEY, type LienLacConfig, type LienLacPatch } from './chat-config.js';
+import { autoMembership, resyncAutoGroups } from './chat-groups.js';
 import { BODY_MAX, DEFAULT_NOTIFY_SCOPE, directKey, MAX_GROUP_MEMBERS, recallAllowed, RECALLED_LABEL, shouldPush, SNAPSHOT_MAX, type NotifyLevel } from './chat-rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -121,6 +125,7 @@ async function toDetail(db: Db, me: UserContext, conversation: ConversationRow, 
     id: conversation.id,
     loai: conversation.kind,
     ten: conversation.kind === 'MOT_MOT' ? (peer ? names.get(peer.userId) ?? 'Người dùng' : 'Người dùng') : (conversation.name ?? 'Nhóm'),
+    ...conversationFacts(conversation),
     daLuuTru: Boolean(conversation.archivedAt),
     soThuTuCuoi,
     tinCuoiLuc,
@@ -219,6 +224,16 @@ function activeAdmins(conversation: ConversationRow): MemberRow[] {
   return conversation.members.filter((row) => !row.leftAt && row.role === 'QUAN_TRI_NHOM');
 }
 
+function conversationFacts(conversation: { kind: string; projectId: string | null; orgUnitId: string | null; objectType: string | null; objectId: string | null }) {
+  const nhan = conversation.kind === 'DU_AN' ? 'Dự án' : conversation.kind === 'DON_VI' ? 'Phòng' : conversation.kind === 'DOI_TUONG' ? 'Đối tượng' : null;
+  return {
+    nhan,
+    duAnId: conversation.projectId,
+    donViId: conversation.orgUnitId,
+    doiTuong: conversation.objectType && conversation.objectId ? { loai: conversation.objectType, ma: conversation.objectId } : null,
+  };
+}
+
 export async function getConfig(prisma: PrismaService): Promise<LienLacConfig> {
   return lienLacConfig(prisma);
 }
@@ -239,6 +254,7 @@ export async function setConfig(prisma: PrismaService, me: UserContext, patch: L
       data: { kind: 'DOI_QUYEN', userId: me.userId, username: me.username, detail: toAuditJson({ thaoTac: 'DOI_CAU_HINH_LIEN_LAC' }) },
     });
   });
+  if (JSON.stringify(before.nhomTuGom) !== JSON.stringify(after.nhomTuGom)) await resyncAutoGroups(prisma, me.userId);
   return after;
 }
 
@@ -304,6 +320,7 @@ export async function listConversations(prisma: PrismaService, me: UserContext) 
       id: row.conversationId,
       loai: row.conversation.kind,
       ten: row.conversation.kind === 'MOT_MOT' ? (peerId ? names.get(peerId) ?? 'Người dùng' : 'Người dùng') : (row.conversation.name ?? 'Nhóm'),
+      ...conversationFacts(row.conversation),
       daLuuTru: Boolean(row.conversation.archivedAt),
       tinCuoiLuc: row.leftAt ? (message?.createdAt ?? null) : row.conversation.lastMessageAt,
       soChuaDoc: row.leftAt ? 0 : Math.max(0, row.conversation.lastSeq - row.lastReadSeq),
@@ -414,6 +431,22 @@ export async function addMembers(prisma: PrismaService, me: UserContext, convers
   const ids = [...new Set(userIds)];
   if (ids.includes(me.userId)) throw new BadRequestException('Không thêm chính mình.');
   const names = await assertPeople(prisma, ids);
+  const preview = await loadConversation(prisma, conversationId);
+  const previewMember = preview ? memberOf(preview, me.userId) : null;
+  if (!preview || !previewMember) throw new ForbiddenException(NOT_IN_CONVERSATION);
+  assertCurrent(previewMember);
+  assertAdmin(previewMember);
+  if (preview.kind === 'MOT_MOT') throw new BadRequestException('Cuộc trò chuyện 1–1 không làm được việc này.');
+  if (preview.archivedAt) throw new BadRequestException('Nhóm đã lưu trữ.');
+  if (preview.kind === 'DOI_TUONG') {
+    if (!preview.objectType || !preview.objectId) throw new BadRequestException('Loại đối tượng không gắn được cuộc trò chuyện.');
+    for (const userId of ids) {
+      const viewer = await loadUserContext(prisma, userId);
+      if (!viewer || !(await canViewChatObject(prisma, viewer, preview.objectType, preview.objectId))) {
+        throw new BadRequestException('Chỉ mời được người xem được đối tượng này.');
+      }
+    }
+  }
   const actor = await prisma.user.findUnique({ where: { id: me.userId }, select: { fullName: true } });
   const now = new Date();
   await prisma.$transaction(async (tx) => {
@@ -423,22 +456,30 @@ export async function addMembers(prisma: PrismaService, me: UserContext, convers
     if (!conversation || !member) throw new ForbiddenException(NOT_IN_CONVERSATION);
     assertCurrent(member);
     assertAdmin(member);
-    assertManualGroup(conversation.kind);
+    if (conversation.kind === 'MOT_MOT') throw new BadRequestException('Cuộc trò chuyện 1–1 không làm được việc này.');
     if (conversation.archivedAt) throw new BadRequestException('Nhóm đã lưu trữ.');
     const joining = ids.filter((id) => !conversation.members.some((row) => row.userId === id && !row.leftAt));
     if (joining.length !== ids.length) throw new BadRequestException('Người này đã ở trong nhóm.');
     const active = conversation.members.filter((row) => !row.leftAt).length;
     if (active + joining.length > MAX_GROUP_MEMBERS) throw new BadRequestException(`Nhóm không quá ${MAX_GROUP_MEMBERS} người.`);
+    const auto = conversation.kind === 'DU_AN' || conversation.kind === 'DON_VI';
     for (const userId of joining) {
+      const placement = auto ? await autoMembership(tx, conversation, userId) : { source: 'TU_THEM' as const, role: 'THANH_VIEN' as const };
       const previous = conversation.members.find((row) => row.userId === userId);
       if (previous) {
-        await tx.chatMember.update({ where: { id: previous.id }, data: { leftAt: null, role: 'THANH_VIEN', source: 'TU_THEM', joinedAt: now } });
+        await tx.chatMember.update({ where: { id: previous.id }, data: { leftAt: null, role: placement.role, source: placement.source, joinedAt: now } });
       } else {
-        await tx.chatMember.create({ data: { conversationId, userId, role: 'THANH_VIEN', source: 'TU_THEM', joinedAt: now } });
+        await tx.chatMember.create({ data: { conversationId, userId, role: placement.role, source: placement.source, joinedAt: now } });
       }
     }
-    const added = joining.map((id) => names.get(id) ?? 'Người dùng').join(', ');
-    await addSystemMessage(tx, conversationId, me.userId, `${actor?.fullName ?? 'Người dùng'} đã thêm ${added} vào nhóm.`, now);
+    if (conversation.kind === 'DOI_TUONG') {
+      for (const userId of joining) {
+        await addSystemMessage(tx, conversationId, me.userId, `${names.get(userId) ?? 'Người dùng'} đã được thêm vào cuộc trò chuyện.`, now);
+      }
+    } else {
+      const added = joining.map((id) => names.get(id) ?? 'Người dùng').join(', ');
+      await addSystemMessage(tx, conversationId, me.userId, `${actor?.fullName ?? 'Người dùng'} đã thêm ${added} vào nhóm.`, now);
+    }
   }, TX);
   return reloadDetail(prisma, me, conversationId);
 }
@@ -452,12 +493,16 @@ export async function removeMember(prisma: PrismaService, me: UserContext, conve
     const actor = conversation ? memberOf(conversation, me.userId) : null;
     if (!conversation || !actor) throw new ForbiddenException(NOT_IN_CONVERSATION);
     assertCurrent(actor);
-    if (conversation.kind !== 'NHOM') throw new BadRequestException('Cuộc trò chuyện 1–1 không đưa người ra.');
+    if (conversation.kind === 'MOT_MOT') throw new BadRequestException('Cuộc trò chuyện 1–1 không đưa người ra.');
+    if (conversation.archivedAt) throw new BadRequestException('Nhóm đã lưu trữ.');
     const self = targetUserId === me.userId;
     const target = self ? actor : conversation.members.find((row) => row.userId === targetUserId && !row.leftAt);
     if (!target) throw new BadRequestException('Người này không còn trong nhóm.');
     if (self && target.source === 'TU_GOM') throw new BadRequestException('Thành viên được gom không tự rời được.');
     if (!self) assertAdmin(actor);
+    if ((conversation.kind === 'DU_AN' || conversation.kind === 'DON_VI') && target.source === 'TU_GOM') {
+      throw new BadRequestException('Danh sách tự gom do hệ thống quản lý.');
+    }
     const admins = activeAdmins(conversation);
     if (target.role === 'QUAN_TRI_NHOM' && admins.length <= 1) {
       throw new BadRequestException(self ? 'Hãy chuyển quyền quản trị trước khi rời nhóm.' : 'Hãy chuyển quyền quản trị trước khi đưa người này ra.');

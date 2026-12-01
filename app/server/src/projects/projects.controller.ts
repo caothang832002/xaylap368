@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { writeAudit } from '../common/audit.js';
 import { DEFAULT_FUNDING_DETAIL_CONFIG, FUNDING_DETAIL_NOTE, FUNDING_DETAIL_SETTING_KEY, FundingDetailConfigInput, fundingDetailConfigOf, resolveFunding, type FundingDetailConfig } from './funding-detail.js';
 import { seedMissingDossierFolders } from '../dossiers/folder-template.js';
+import { onProjectPhaseChanged } from '../chat/chat-groups.js';
 import { assertProjectClassifiers } from './setup-queries.js';
 
 export async function fundingDetailConfig(prisma: PrismaService): Promise<FundingDetailConfig> {
@@ -136,7 +137,9 @@ export class ProjectsController {
     await this.assertPartnersUsable(input);
     await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, current);
-    return this.prisma.forUser(me).project.update({ where: { id }, data: { ...projectData(input), ...funding } });
+    const updated = await this.prisma.forUser(me).project.update({ where: { id }, data: { ...projectData(input), ...funding } });
+    if (input.giaiDoan !== undefined) await onProjectPhaseChanged(this.prisma, id, me.userId);
+    return updated;
   }
 
   // ---------------------------------------------------------------- GL-2: danh mục nguồn vốn chi tiết
