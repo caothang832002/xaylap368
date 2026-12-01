@@ -147,7 +147,9 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
   if (info.projectId) {
     const project = await scoped.project.findUnique({ where: { id: info.projectId }, select: { id: true } });
     if (!project) throw new ForbiddenException('Bạn không có quyền với dữ liệu của dự án này.');
-  } else if (!me.roles.some((s) => s.projectId === null)) {
+  } else if (!info.employeeId && !me.roles.some((s) => s.projectId === null)) {
+    // Chứng từ nói về một nhân viên (M20-6e, KPI cá nhân — chỉ phân hệ gốc đưa employeeId, API trình chung không nhận) không qua kiểm này:
+    // quyền chốt kỳ do phân hệ KPI đã kiểm, trưởng đơn vị chỉ có vai trò ở dự án vẫn chốt được bộ của nhân viên mình như trước.
     throw new ForbiddenException('Chứng từ không thuộc dự án chỉ người có vai trò toàn công ty trình được.');
   }
   const at = today();
