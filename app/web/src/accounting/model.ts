@@ -33,7 +33,7 @@ export const statusText = (s: string) => OUTBOX_STATUS[s as OutboxStatus]?.text 
 export const statusTone = (s: string): Tone => OUTBOX_STATUS[s as OutboxStatus]?.tone ?? 'nhap';
 
 /** Nguồn chứng từ gốc (khớp `AccountingDocKind` ở máy chủ) dùng cho nhãn trạng thái kế toán. */
-export type AccountingSource = 'HOA_DON' | 'THU_CHI' | 'HOA_DON_NCC' | 'KY_THANH_TOAN' | 'CHI_NCC' | 'PHIEU_KHO' | 'CHI_PHI_GHI_TAY';
+export type AccountingSource = 'HOA_DON' | 'THU_CHI' | 'HOA_DON_NCC' | 'KY_THANH_TOAN' | 'CHI_NCC' | 'PHIEU_KHO' | 'CHI_PHI_GHI_TAY' | 'BANG_LUONG';
 
 export interface SourceStatus {
   loai: string;
@@ -69,7 +69,8 @@ export function sourceStatusLabel(s: SourceStatus | null | undefined): { text: s
 
 export interface OutboxRow {
   id: string;
-  duAnId: string;
+  /** null: chứng từ không thuộc dự án (BANG_LUONG — M19-6b). */
+  duAnId: string | null;
   loai: string;
   tenLoai: string;
   chungTuGocId: string;
@@ -142,7 +143,7 @@ export interface Exchange {
 export interface Mismatch {
   id: string;
   chungTuXuatId: string;
-  duAnId: string;
+  duAnId: string | null;
   khoaNghiepVu: string;
   maHienTai: string | null;
   maNhapVe: string;
@@ -222,7 +223,10 @@ export function monthEnded(key: string, today: string): boolean {
 }
 
 /** Đường dẫn trang chứng từ gốc của một bản ghi xuất (null khi phân hệ gốc chưa có trang riêng cho chứng từ đó). */
-export function sourcePath(loai: string, sourceId: string, projectId: string): string | null {
+export function sourcePath(loai: string, sourceId: string, projectId: string | null): string | null {
+  // Bảng lương (M19-6b) không thuộc dự án; màn hình kỳ lương là việc M19-10 — chưa có trang để mở.
+  if (loai === 'BANG_LUONG') return null;
+  if (!projectId && loai !== 'KY_THAU_PHU' && loai !== 'NHAP_KHO' && loai !== 'XUAT_KHO') return null;
   switch (loai) {
     case 'HOA_DON_RA':
       return `du-an/${projectId}/dong-tien/hoa-don`;

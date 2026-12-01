@@ -8,7 +8,7 @@
 // - Tài khoản kế toán mặc định theo loại chứng từ: kế toán trưởng nhập; phần mềm KHÔNG có giá trị mặc định (phụ thuộc chế độ kế toán 368
 //   áp dụng — docs/51 mục 7.2). Chưa nhập thì để trống, không coi là lỗi.
 
-export const SOURCE_TYPES = ['HOA_DON_RA', 'HOA_DON_VAO', 'THU', 'CHI', 'CHI_NCC', 'NHAP_KHO', 'XUAT_KHO', 'KY_THAU_PHU', 'CHI_PHI_GHI_TAY'] as const;
+export const SOURCE_TYPES = ['HOA_DON_RA', 'HOA_DON_VAO', 'THU', 'CHI', 'CHI_NCC', 'NHAP_KHO', 'XUAT_KHO', 'KY_THAU_PHU', 'CHI_PHI_GHI_TAY', 'BANG_LUONG'] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
 export const SOURCE_NAMES: Record<SourceType, string> = {
@@ -21,9 +21,10 @@ export const SOURCE_NAMES: Record<SourceType, string> = {
   XUAT_KHO: 'Phiếu xuất kho',
   KY_THAU_PHU: 'Kỳ thanh toán thầu phụ',
   CHI_PHI_GHI_TAY: 'Chi phí ghi tay',
+  BANG_LUONG: 'Bảng lương',
 };
 
-export const MAPPING_KINDS = ['DOI_TUONG', 'CONG_TRINH', 'KHOAN_MUC', 'VAT_TU', 'KHO', 'LOAI_CHUNG_TU'] as const;
+export const MAPPING_KINDS = ['DOI_TUONG', 'CONG_TRINH', 'KHOAN_MUC', 'VAT_TU', 'KHO', 'LOAI_CHUNG_TU', 'DON_VI', 'THANH_PHAN_LUONG'] as const;
 export type MappingKind = (typeof MAPPING_KINDS)[number];
 
 export const MAPPING_NAMES: Record<MappingKind, string> = {
@@ -33,6 +34,8 @@ export const MAPPING_NAMES: Record<MappingKind, string> = {
   VAT_TU: 'Vật tư',
   KHO: 'Kho',
   LOAI_CHUNG_TU: 'Loại chứng từ',
+  DON_VI: 'Đơn vị (bộ phận)',
+  THANH_PHAN_LUONG: 'Thành phần lương',
 };
 
 /** Tên dùng trong câu báo lỗi: "Đối tác X chưa có mã đối tượng bên kế toán". */
@@ -43,6 +46,8 @@ const MISSING_TEXT: Record<MappingKind, (name: string) => string> = {
   VAT_TU: (n) => `Vật tư "${n}" chưa có mã vật tư bên kế toán.`,
   KHO: (n) => `Kho "${n}" chưa có mã kho bên kế toán.`,
   LOAI_CHUNG_TU: (n) => `Loại chứng từ "${n}" chưa có mã loại chứng từ bên kế toán.`,
+  DON_VI: (n) => `Đơn vị "${n}" chưa có mã bộ phận bên kế toán.`,
+  THANH_PHAN_LUONG: (n) => `Thành phần lương "${n}" chưa có mã khoản lương bên kế toán.`,
 };
 
 export const ACTIVE_STATUSES = ['CHO_XUAT', 'LOI', 'DA_XUAT', 'DA_HACH_TOAN'] as const;

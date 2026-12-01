@@ -4430,6 +4430,10 @@ enum AccountingMappingKind {
   KHO
   /// Loại chứng từ xuất (AccountingSourceType) → mã loại chứng từ bên kế toán.
   LOAI_CHUNG_TU
+  /// M19-6b: đơn vị (OrgUnit) → mã bộ phận bên kế toán (phần lương phân bổ về đơn vị văn phòng).
+  DON_VI
+  /// M19-6b: thành phần lương (mã PayComponent) → mã khoản lương / tài khoản bên kế toán (kế toán trưởng nhập, không có mặc định).
+  THANH_PHAN_LUONG
 }
 
 enum AccountingSourceType {
@@ -4442,6 +4446,8 @@ enum AccountingSourceType {
   XUAT_KHO
   KY_THAU_PHU
   CHI_PHI_GHI_TAY
+  /// M19-6b (docs/52 mục 4.6): kỳ lương đã chốt — chứng từ không thuộc dự án (projectId null).
+  BANG_LUONG
 }
 
 enum AccountingOutboxStatus {
@@ -4476,7 +4482,9 @@ model AccountingMapping {
 /// thay đổi chỉ có một bản ghi. Nội dung chụp lúc sinh; mã ánh xạ và lỗi tính lại được khi chưa xuất ("kiểm lại").
 model AccountingOutbox {
   id                String                 @id @default(uuid()) @db.Uuid
-  projectId         String                 @db.Uuid
+  /// Dự án của chứng từ gốc; null với chứng từ không thuộc dự án (BANG_LUONG — M19-6b): lớp lọc phạm vi loại hàng null nên chỉ người
+  /// có phạm vi toàn công ty thấy.
+  projectId         String?                @db.Uuid
   sourceType        AccountingSourceType
   sourceId          String                 @db.Uuid
   revision          Int
@@ -4550,7 +4558,8 @@ model AccountingExchange {
 model AccountingRefMismatch {
   id           String             @id @default(uuid()) @db.Uuid
   outboxId     String             @db.Uuid
-  projectId    String             @db.Uuid
+  /// Theo dự án của chứng từ xuất; null với chứng từ không thuộc dự án (BANG_LUONG).
+  projectId    String?            @db.Uuid
   businessKey  String
   currentRef   String
   importedRef  String

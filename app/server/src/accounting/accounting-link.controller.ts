@@ -23,7 +23,7 @@ const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 
 export const ACCOUNTING_NOTE = 'Phần mềm không hạch toán: chỉ xuất chứng từ kèm mã đã ánh xạ để phần mềm kế toán của 368 (sổ chính thức) nhập.';
 
-const UUID_KINDS: readonly MappingKind[] = ['DOI_TUONG', 'CONG_TRINH', 'VAT_TU', 'KHO'];
+const UUID_KINDS: readonly MappingKind[] = ['DOI_TUONG', 'CONG_TRINH', 'VAT_TU', 'KHO', 'DON_VI'];
 const zCode = z.string().trim().min(1, 'Phải ghi mã bên kế toán.').max(100);
 const MappingInput = z
   .object({
@@ -91,14 +91,18 @@ export class AccountingLinkController {
   private async internalNames(rows: { kind: string; internalId: string }[]) {
     const ids = (kind: MappingKind) => [...new Set(rows.filter((r) => r.kind === kind).map((r) => r.internalId))];
     const uuids = (list: string[]) => list.filter((v) => zUuid.safeParse(v).success);
-    const [partners, projects, materials, warehouses, codes] = await Promise.all([
+    const [partners, projects, materials, warehouses, codes, units, components] = await Promise.all([
       this.prisma.partner.findMany({ where: { id: { in: uuids(ids('DOI_TUONG')) } }, select: { id: true, code: true, name: true } }),
       this.prisma.project.findMany({ where: { id: { in: uuids(ids('CONG_TRINH')) } }, select: { id: true, code: true, name: true } }),
       this.prisma.material.findMany({ where: { id: { in: uuids(ids('VAT_TU')) } }, select: { id: true, code: true, name: true } }),
       this.prisma.warehouse.findMany({ where: { id: { in: uuids(ids('KHO')) } }, select: { id: true, code: true, name: true } }),
       this.prisma.costCode.findMany({ where: { code: { in: ids('KHOAN_MUC') } }, select: { code: true, name: true } }),
+      this.prisma.orgUnit.findMany({ where: { id: { in: uuids(ids('DON_VI')) } }, select: { id: true, code: true, name: true } }),
+      this.prisma.payComponent.findMany({ where: { code: { in: ids('THANH_PHAN_LUONG') } }, select: { code: true, name: true } }),
     ]);
     const names = new Map<string, string>();
+    for (const x of units) names.set(`DON_VI:${x.id}`, `${x.code} – ${x.name}`);
+    for (const x of components) names.set(`THANH_PHAN_LUONG:${x.code}`, `${x.code} – ${x.name}`);
     for (const x of partners) names.set(`DOI_TUONG:${x.id}`, `${x.code} – ${x.name}`);
     for (const x of projects) names.set(`CONG_TRINH:${x.id}`, `${x.code} – ${x.name}`);
     for (const x of materials) names.set(`VAT_TU:${x.id}`, `${x.code} – ${x.name}`);
@@ -117,6 +121,8 @@ export class AccountingLinkController {
       : kind === 'VAT_TU' ? await this.prisma.material.findUnique({ where: { id: internalId }, select: { id: true } })
       : kind === 'KHO' ? await this.prisma.warehouse.findUnique({ where: { id: internalId }, select: { id: true } })
       : kind === 'KHOAN_MUC' ? await this.prisma.costCode.findUnique({ where: { code: internalId }, select: { id: true } })
+      : kind === 'DON_VI' ? await this.prisma.orgUnit.findUnique({ where: { id: internalId }, select: { id: true } })
+      : kind === 'THANH_PHAN_LUONG' ? await this.prisma.payComponent.findUnique({ where: { code: internalId }, select: { id: true } })
       : (SOURCE_TYPES as readonly string[]).includes(internalId) ? { id: internalId } : null;
     if (!found) throw new BadRequestException(`Không tìm thấy ${MAPPING_NAMES[kind].toLowerCase()} có mã nội bộ này.`);
   }
@@ -153,6 +159,8 @@ export class AccountingLinkController {
       : kind === 'VAT_TU' ? (await this.prisma.material.findMany({ where: match, select, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.id, ten: `${x.code} – ${x.name}` }))
       : kind === 'KHO' ? (await this.prisma.warehouse.findMany({ where: match, select, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.id, ten: `${x.code} – ${x.name}` }))
       : kind === 'KHOAN_MUC' ? (await this.prisma.costCode.findMany({ where: match, select: { code: true, name: true }, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.code, ten: `${x.code} – ${x.name}` }))
+      : kind === 'DON_VI' ? (await this.prisma.orgUnit.findMany({ where: match, select, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.id, ten: `${x.code} – ${x.name}` }))
+      : kind === 'THANH_PHAN_LUONG' ? (await this.prisma.payComponent.findMany({ where: match, select: { code: true, name: true }, orderBy: { code: 'asc' }, take })).map((x) => ({ maNoiBo: x.code, ten: `${x.code} – ${x.name}` }))
       : SOURCE_TYPES.filter((t) => !term || t.toLowerCase().includes(term.toLowerCase()) || SOURCE_NAMES[t].toLowerCase().includes(term.toLowerCase())).map((t) => ({ maNoiBo: t, ten: SOURCE_NAMES[t] }));
     const mapped = await this.prisma.accountingMapping.findMany({ where: { kind, internalId: { in: list.map((x) => x.maNoiBo) } }, orderBy: { effectiveFrom: 'asc' } });
     const codeOf = new Map<string, string>();
@@ -222,7 +230,7 @@ export class AccountingLinkController {
     ws.columns.forEach((c) => { c.width = 26; });
     const list = workbook.addWorksheet('Danh muc');
     list.addRow(['Loại (ghi mã hoặc tên)', 'Tên', 'Mã nội bộ ghi gì']).font = { bold: true };
-    const hint: Record<MappingKind, string> = { DOI_TUONG: 'Mã đối tác trong phần mềm', CONG_TRINH: 'Mã dự án', KHOAN_MUC: 'Mã khoản mục chi phí', VAT_TU: 'Mã vật tư', KHO: 'Mã kho', LOAI_CHUNG_TU: 'Mã loại chứng từ (bảng dưới)' };
+    const hint: Record<MappingKind, string> = { DOI_TUONG: 'Mã đối tác trong phần mềm', CONG_TRINH: 'Mã dự án', KHOAN_MUC: 'Mã khoản mục chi phí', VAT_TU: 'Mã vật tư', KHO: 'Mã kho', LOAI_CHUNG_TU: 'Mã loại chứng từ (bảng dưới)', DON_VI: 'Mã đơn vị (phòng, ban)', THANH_PHAN_LUONG: 'Mã thành phần lương' };
     for (const k of MAPPING_KINDS) list.addRow([k, MAPPING_NAMES[k], hint[k]]);
     list.addRow([]);
     list.addRow(['Mã loại chứng từ', 'Tên']).font = { bold: true };
@@ -236,12 +244,14 @@ export class AccountingLinkController {
   private async resolveImportCodes(lines: MappingFileLine[]) {
     const codes = (kind: MappingKind) => [...new Set(lines.filter((l) => l.kind === kind).map((l) => l.internalCode))];
     const select = { id: true, code: true, name: true } as const;
-    const [partners, projects, materials, warehouses, costCodes] = await Promise.all([
+    const [partners, projects, materials, warehouses, costCodes, units, components] = await Promise.all([
       this.prisma.partner.findMany({ where: { code: { in: codes('DOI_TUONG') } }, select }),
       this.prisma.project.findMany({ where: { code: { in: codes('CONG_TRINH') } }, select }),
       this.prisma.material.findMany({ where: { code: { in: codes('VAT_TU') } }, select }),
       this.prisma.warehouse.findMany({ where: { code: { in: codes('KHO') } }, select }),
       this.prisma.costCode.findMany({ where: { code: { in: codes('KHOAN_MUC') } }, select: { code: true, name: true } }),
+      this.prisma.orgUnit.findMany({ where: { code: { in: codes('DON_VI') } }, select }),
+      this.prisma.payComponent.findMany({ where: { code: { in: codes('THANH_PHAN_LUONG') } }, select: { code: true, name: true } }),
     ]);
     const found = new Map<string, { id: string; ten: string }>();
     const put = (kind: MappingKind, rows: { id?: string; code: string; name: string }[]) => rows.forEach((r) => found.set(`${kind}|${r.code}`, { id: r.id ?? r.code, ten: `${r.code} – ${r.name}` }));
@@ -250,6 +260,8 @@ export class AccountingLinkController {
     put('VAT_TU', materials);
     put('KHO', warehouses);
     put('KHOAN_MUC', costCodes);
+    put('DON_VI', units);
+    put('THANH_PHAN_LUONG', components);
     for (const t of SOURCE_TYPES) found.set(`LOAI_CHUNG_TU|${t}`, { id: t, ten: SOURCE_NAMES[t] });
     const errors: string[] = [];
     const resolved = lines.map((l) => {
