@@ -42,7 +42,7 @@ describe('M20-6: hàm thuần KPI cá nhân', () => {
     expect(regulationNotice(kpiCaNhanConfigFrom({ quyChe: { danhGia: { so: '01/QC-368', ngayBanHanh: '2026-01-05' } } }))).toMatchObject({ chiDeThamKhao: false, ghiChu: expect.stringContaining('01/QC-368') });
     expect(PERSONAL_DATA_INVENTORY.find((e) => e.ma === 'NHAN_VIEN_KPI_CA_NHAN')?.truong).toContain('KpiScorecard.employeeId');
     expect(SENSITIVE_ROUTES).toContainEqual(expect.objectContaining({ path: 'chi-tieu/ca-nhan/xuat-excel', category: 'HO_SO_NHAN_SU', kind: 'XUAT_NHAY_CAM' }));
-    expect(PERSONAL_KPIS.map((k) => k.code)).toEqual(['VIEC_HOAN_THANH_KY', 'VIEC_DUNG_HAN', 'VIEC_QUA_HAN_TON', 'DIEM_CHAT_LUONG_VIEC', 'BAO_CAO_DUNG_HAN']);
+    expect(PERSONAL_KPIS.map((k) => k.code)).toEqual(['VIEC_HOAN_THANH_KY', 'VIEC_DUNG_HAN', 'VIEC_QUA_HAN_TON', 'DIEM_CHAT_LUONG_VIEC', 'BAO_CAO_DUNG_HAN', 'NHAT_KY_DUNG_HAN_CA_NHAN', 'TON_TAI_DONG_DUNG_HAN_CA_NHAN', 'DE_TRINH_DUNG_HAN_CA_NHAN']); // M20-6d thêm ba chỉ tiêu M18 theo người
   });
 });
 

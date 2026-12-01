@@ -31,7 +31,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { XLSX_MIME } from '../cost/cost-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { gradeOf, gradeTableAt, gradeTableProblems, kpiCaNhanConfig, kpiCaNhanConfigFrom, KPI_CA_NHAN_SETTING_KEY, PERSONAL_KPI_BY_CODE, PERSONAL_KPIS, regulationNotice } from './kpi-personal.js';
-import { allocationWarnings, managerStepBlocked, pendingStep, REVIEW_STEP_LABELS, stepDeadlines, type ReviewStep } from './kpi-review.js';
+import { allocationWarnings, directManagerUserIdOf, managerStepBlocked, pendingStep, personalApprovalRouteOf, REVIEW_STEP_LABELS, stepDeadlines, type PersonalApprovalRoute, type ReviewStep } from './kpi-review.js';
 import { bandPoint, bandProblems, effectiveValue, formatPoint, periodProblem, totalPoint, weightProblems, type KpiBand, type KpiDirection } from './kpi-calc.js';
 import { AUTO_KPI_BY_CODE, AUTO_KPIS, type KpiRecord, type KpiResult } from './kpi-library.js';
 
@@ -535,34 +535,15 @@ export class KpiController {
   }
 
   private async directManagerUserId(card: { employeeId: string | null }): Promise<string | null> {
-    if (!card.employeeId) return null;
-    const employee = await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { managerId: true } });
-    if (!employee?.managerId) return null;
-    return (await this.prisma.employee.findUnique({ where: { id: employee.managerId }, select: { userId: true } }))?.userId ?? null;
+    return directManagerUserIdOf(this.prisma, card.employeeId);
   }
 
   /**
-   * Người duyệt bộ cá nhân (docs/53 mục 4.6): mặc định trưởng đơn vị của nhân viên (đơn vị nhân viên, không có trưởng thì đơn vị cha gần
-   * nhất). Nhân viên là trưởng một đơn vị hoặc là chỉ huy trưởng (vai trò ở dự án nào đó), hoặc không tìm được trưởng đơn vị: duyệt qua bộ
-   * luồng duyệt chung M14 loại KPI (bảng mặc định: ban giám đốc). Bộ luồng M14 chưa có loại người duyệt "trưởng đơn vị của nhân viên" nên
-   * nhánh trưởng đơn vị kiểm ngay ở phân hệ KPI (ghi bước DUYET và nhật ký sửa đổi).
+   * Người duyệt bộ cá nhân: hàm chung `personalApprovalRouteOf` (kpi-review.ts, dùng cả cho nhắc quá hạn bước M20-6d). Bộ luồng M14 chưa có
+   * loại người duyệt "trưởng đơn vị của nhân viên" nên nhánh trưởng đơn vị kiểm ngay ở phân hệ KPI (ghi bước DUYET và nhật ký sửa đổi).
    */
-  private async personalApprovalRoute(card: { employeeId: string | null }): Promise<{ kind: 'TRUONG_DON_VI'; userId: string } | { kind: 'M14' }> {
-    if (!card.employeeId) return { kind: 'M14' };
-    const employee = await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { id: true, userId: true, orgUnitId: true } });
-    if (!employee) return { kind: 'M14' };
-    if (await this.prisma.orgUnit.findFirst({ where: { headEmployeeId: employee.id }, select: { id: true } })) return { kind: 'M14' };
-    if (employee.userId && (await this.prisma.roleAssignment.findFirst({ where: { userId: employee.userId, role: 'CHI_HUY_TRUONG' }, select: { id: true } }))) return { kind: 'M14' };
-    let unitId: string | null = employee.orgUnitId;
-    for (let guard = 0; unitId && guard < 30; guard += 1) {
-      const unit: { headEmployeeId: string | null; parentId: string | null } | null = await this.prisma.orgUnit.findUnique({ where: { id: unitId }, select: { headEmployeeId: true, parentId: true } });
-      if (unit?.headEmployeeId && unit.headEmployeeId !== employee.id) {
-        const head = await this.prisma.employee.findUnique({ where: { id: unit.headEmployeeId }, select: { userId: true, status: true } });
-        if (head?.userId && head.status !== 'DA_NGHI') return { kind: 'TRUONG_DON_VI', userId: head.userId };
-      }
-      unitId = unit?.parentId ?? null;
-    }
-    return { kind: 'M14' };
+  private async personalApprovalRoute(card: { employeeId: string | null }): Promise<PersonalApprovalRoute> {
+    return personalApprovalRouteOf(this.prisma, card.employeeId);
   }
 
   /** Bước 3 — duyệt bộ cá nhân: cần bước quản lý của vòng này; ghi bước DUYET (điểm tổng lúc duyệt). */
@@ -713,6 +694,59 @@ export class KpiController {
     [30, 10, 12, 12, 14, 18, 14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
     const content = Buffer.from(await workbook.xlsx.writeBuffer());
     return new StreamableFile(content, { type: XLSX_MIME, disposition: 'attachment; filename="kpi-ca-nhan.xlsx"' });
+  }
+
+  /**
+   * M20-6d (docs/53 mục 4.6): bảng so sánh điểm cá nhân trong một đơn vị với điểm bộ của đơn vị, cùng kỳ (từ ngày – đến ngày). Chỉ so điểm đã
+   * chốt (chờ duyệt, đã duyệt). Bộ cá nhân theo quyền xem cá nhân (mục 4.8; xem bộ của người khác ghi nhật ký HO_SO_NHAN_SU); bộ đơn vị theo
+   * quyền xem bộ đơn vị của M18 — không xem được thì điểm đơn vị trống. Chênh lệch = điểm cá nhân − điểm đơn vị (phần vạn điểm, không làm tròn).
+   */
+  @Get('chi-tieu/ca-nhan/so-sanh')
+  async personalVsUnit(@CurrentUser() me: UserContext, @Query('donViId') donViId?: string, @Query('tuNgay') tuNgay?: string, @Query('denNgay') denNgay?: string) {
+    if (!donViId || !tuNgay || !denNgay) throw new BadRequestException('Cần chọn đơn vị, từ ngày và đến ngày của kỳ.');
+    const unitId = parseInput(zUuid, donViId);
+    const from = parseInput(zDate, tuNgay);
+    const to = parseInput(zDate, denNgay);
+    const sameKy = (c: { fromDate: Date; toDate: Date }) => c.fromDate.getTime() === from.getTime() && c.toDate.getTime() === to.getTime();
+    const visible = (await this.visiblePersonal(me, { donViId: unitId })).filter((v) => sameKy(v.card));
+    const others = visible.filter((v) => !v.self);
+    if (others.length) await this.prisma.accessLog.create({ data: { kind: 'XEM_NHAY_CAM', userId: me.userId, username: me.username, category: 'HO_SO_NHAN_SU', projectId: null, method: 'GET', path: 'chi-tieu/ca-nhan/so-sanh', detail: { donViId: unitId, soBoCuaNguoiKhac: others.length } } });
+    const scaledOf = (c: { status: string; totalScore: Prisma.Decimal | null }): bigint | null =>
+      (c.status === 'CHO_DUYET' || c.status === 'DA_DUYET') && c.totalScore !== null ? BigInt(c.totalScore.mul(10_000).toFixed(0)) : null;
+    const unitCards = await this.prisma.kpiScorecard.findMany({ where: { objectKind: 'DON_VI', orgUnitId: unitId, fromDate: from, toDate: to }, orderBy: { createdAt: 'asc' } });
+    const units = await this.myUnits(me);
+    const unitCard = unitCards.find((c) => this.canView(me, c, units)) ?? null;
+    const unitScore = unitCard ? scaledOf(unitCard) : null;
+    const config = await kpiCaNhanConfig(this.prisma);
+    const names = await this.subjectNames(visible.map((v) => v.card));
+    const unitNames = await this.subjectNames([{ projectId: null, orgUnitId: unitId }]);
+    const rows = visible.map(({ card }) => {
+      const score = scaledOf(card);
+      return {
+        boId: card.id,
+        nhanVienId: card.employeeId,
+        tenNhanVien: names.get(card.employeeId ?? '') ?? null,
+        trangThai: card.status,
+        tongDiem: score === null ? null : formatPoint(score),
+        xepLoai: gradeOf(gradeTableAt(config, iso(card.toDate)), score),
+        chenhLechVoiDonVi: score === null || unitScore === null ? null : formatPoint(score - unitScore),
+      };
+    });
+    rows.sort((a, b) => (a.tenNhanVien ?? '').localeCompare(b.tenNhanVien ?? '', 'vi') || (a.boId < b.boId ? -1 : 1));
+    return {
+      quyChe: regulationNotice(config),
+      donVi: {
+        id: unitId,
+        ten: unitNames.get(unitId) ?? null,
+        boId: unitCard?.id ?? null,
+        trangThai: unitCard?.status ?? null,
+        tongDiem: unitScore === null ? null : formatPoint(unitScore),
+        ghiChu: unitCard ? (unitScore === null ? 'Bộ chỉ tiêu của đơn vị chưa chốt kỳ nên chưa có điểm để so.' : null) : unitCards.length ? 'Bạn không có quyền xem bộ chỉ tiêu của đơn vị.' : 'Đơn vị chưa có bộ chỉ tiêu cho kỳ này.',
+      },
+      tuNgay: iso(from),
+      denNgay: iso(to),
+      dong: rows,
+    };
   }
 
   /**
