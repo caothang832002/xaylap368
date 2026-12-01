@@ -64,6 +64,9 @@ import { EmployeesPage, LaborContractsPage } from './pages/EmployeesPage';
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage';
 import { EmployeeEditPage, LaborContractEditPage } from './pages/EmployeeForms';
 import { HrConfigPage } from './pages/HrConfigPage';
+import { OfficeAttendancePage } from './pages/OfficeAttendancePage';
+import { LeavePage } from './pages/LeavePage';
+import { MyHrPage } from './pages/MyHrPage';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -272,6 +275,10 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'lap-nhan-vien' && page && <EmployeeEditPage id={null} />}
       {route.page === 'sua-nhan-vien' && page && <EmployeeEditPage key={route.id} id={route.id} />}
       {route.page === 'nhan-vien' && page && <EmployeeDetailPage id={route.id} tab={route.tab} />}
+      {/* M19-9: chấm công văn phòng, ngày lễ – phép năm, đơn nghỉ, trang Của tôi. */}
+      {route.page === 'cham-cong-vp' && page && <OfficeAttendancePage tab={route.tab} />}
+      {route.page === 'don-nghi' && page && <LeavePage tab={route.tab} />}
+      {route.page === 'cua-toi' && page && <MyHrPage />}
       {route.page === 'lap-hop-dong-ld' && page && <LaborContractEditPage key={`${route.id}:${route.fromId ?? ''}:${route.editId ?? ''}`} employeeId={route.id} fromId={route.fromId} editId={route.editId} />}
     </AppShell>
   );

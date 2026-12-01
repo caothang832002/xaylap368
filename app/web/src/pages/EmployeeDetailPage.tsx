@@ -31,6 +31,7 @@ import {
   type RuleEvaluation,
 } from '../hr/model';
 import { href } from '../router';
+import { SOURCE_LABELS, sumCells } from '../hr/attendance';
 
 type ContractRow = ContractSummary & { hieuLucHomNay: ContractTermsView | null };
 
@@ -455,7 +456,6 @@ function TrainingTab({ id }: { id: string }) {
 // ---------------------------------------------------------------- Chấm công (chỉ xem)
 
 interface AttendanceDay { ngay: string; kyHieu: string | null; cong: string; nguon: string; loaiNgay: string; phutLamThem: number }
-const SOURCE_LABELS: Record<string, string> = { THE_CHAM_CONG: 'Thẻ công trường', DON_NGHI: 'Đơn nghỉ', NHAP_TAY: 'Văn phòng', TRONG: '—' };
 
 function AttendanceTab({ id }: { id: string }) {
   const [month, setMonth] = useState(todayVn().slice(0, 7));
@@ -465,17 +465,16 @@ function AttendanceTab({ id }: { id: string }) {
       <TextInput label="Tháng" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
       <Status state={state}>
         {(g) => {
-          const total = g.ngay.reduce((sum, d) => sum + Math.round(Number(d.cong) * 10000), 0);
           return (
             <>
-              <p>Công chuẩn {g.congChuan} · đã có {String(total / 10000).replace('.', ',')} công</p>
-              <DataTable caption="Lưới chấm công tháng" rowKey={(d) => d.ngay} rows={g.ngay.filter((d) => d.nguon !== 'TRONG' || d.loaiNgay === 'LAM_VIEC')} columns={[
+              <p>Công chuẩn {g.congChuan} · đã có {sumCells(g.ngay)} công</p>
+              <DataTable caption="Lưới chấm công tháng" rowKey={(d) => d.ngay} rows={g.ngay.filter((d) => d.nguon !== 'TRONG' || d.loaiNgay === 'THUONG')} columns={[
                 { key: 'ngay', header: 'Ngày', render: (d) => formatDate(d.ngay) },
                 { key: 'kh', header: 'Ký hiệu', render: (d) => d.kyHieu ?? '—' },
-                { key: 'cong', header: 'Công', numeric: true, render: (d) => d.cong.replace('.', ',') },
+                { key: 'cong', header: 'Công', numeric: true, render: (d) => d.cong },
                 { key: 'ng', header: 'Nguồn', render: (d) => <StatusBadge tone={d.nguon === 'THE_CHAM_CONG' ? 'tin' : d.nguon === 'DON_NGHI' ? 'cho' : 'nhap'}>{SOURCE_LABELS[d.nguon] ?? d.nguon}</StatusBadge> },
               ]} />
-              <p className="ui-chu-phu ui-chu-nho">Chấm công, chốt bảng công ở màn hình Chấm công văn phòng (việc M19-9).</p>
+              <p className="ui-chu-phu ui-chu-nho">Chấm công, chốt bảng công ở màn hình Chấm công văn phòng.</p>
             </>
           );
         }}
