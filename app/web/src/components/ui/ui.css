@@ -1882,4 +1882,117 @@ span.ui-o-goi-y {
   .ui-phieu-in {
     break-after: page;
   }
+/* M30-2: bảng Kanban — cuộn ngang trong khung, cột khoảng 260px, điện thoại xếp dọc. Không thêm màu hex. */
+.ui-kanban-trang {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ui-kanban {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ui-kanban-hang {
+  display: flex;
+  width: max-content;
+  gap: var(--kc-3);
+  align-items: flex-start;
+}
+
+.ui-kanban-cot {
+  width: 260px;
+  flex: none;
+  max-width: 100%;
+  border: 2px solid var(--vien);
+  border-radius: var(--bo-goc);
+  padding: var(--kc-2);
+  background: var(--be-mat);
+}
+
+.ui-kanban-cot-tha {
+  border-color: var(--mau-chinh);
+}
+
+.ui-kanban-cot-mo {
+  opacity: 0.45;
+}
+
+.ui-kanban-cot-gap {
+  width: 8rem;
+}
+
+.ui-kanban-doc {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-3);
+}
+
+.ui-kanban-doc .ui-kanban-cot {
+  width: auto;
+  max-width: 100%;
+}
+
+.ui-kanban-dang-keo {
+  opacity: 0.6;
+}
+
+.ui-kanban-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--mau-chinh);
+  color: var(--menu-chu-noi);
+  font-size: var(--co-chu-nho);
+}
+
+.ui-kanban-han-qua {
+  color: var(--loi);
+}
+
+.ui-kanban-nhan {
+  display: inline-block;
+  margin: 0 var(--kc-1) var(--kc-1) 0;
+  padding: 0 var(--kc-2);
+  border-radius: var(--bo-goc);
+}
+
+.ui-kanban-nhan-ngung {
+  background: var(--nhap-nen);
+  color: var(--chu);
+}
+
+.ui-kanban-menu {
+  position: relative;
+}
+
+.ui-kanban-menu [role="menu"] {
+  position: absolute;
+  z-index: 5;
+  margin: 0;
+  padding: var(--kc-1);
+  list-style: none;
+  background: var(--be-mat);
+  border: 1px solid var(--vien);
+  min-width: 12rem;
+}
+
+.ui-kanban-muc-chon {
+  outline: 2px solid var(--mau-chinh);
+}
+
+.ui-kanban-trang .ui-nut {
+  white-space: normal;
+  min-height: var(--vung-bam);
+}
+
+.ui-kanban-doc .ui-gap-mo > summary {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

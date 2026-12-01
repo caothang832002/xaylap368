@@ -1,5 +1,5 @@
 // GD-1 (docs/60 mục 1, 3): Thẻ nội dung và Ô số liệu (KPI) ở đầu trang chi tiết.
-import type { HTMLAttributes, ReactNode } from 'react';
+import { useEffect, useRef, type HTMLAttributes, ReactNode } from 'react';
 
 export function Card({ title, actions, children, tone, className, ...rest }: { title?: string; actions?: ReactNode; children: ReactNode; tone?: 'loi' | 'cho' } & Omit<HTMLAttributes<HTMLElement>, 'title'>) {
   return (
@@ -51,9 +51,13 @@ export function PageHeader({ title, status, actions, children }: { title: string
 }
 
 /** GD-3: khối gập mở (ví dụ form "Lập … mới" đặt ngay trên danh sách). Đóng sẵn để trang danh sách gọn. */
-export function Collapsible({ title, children }: { title: string; children: ReactNode }) {
+export function Collapsible({ title, children, defaultOpen = false }: { title: string; children: ReactNode; defaultOpen?: boolean }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (defaultOpen && ref.current) ref.current.open = true;
+  }, [defaultOpen]);
   return (
-    <details className="ui-the ui-gap-mo">
+    <details ref={ref} className="ui-the ui-gap-mo">
       <summary>{title}</summary>
       {children}
     </details>

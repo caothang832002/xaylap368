@@ -20,6 +20,8 @@ import {
   SAVED_FILTER_LIMIT,
   boardSteps,
   capCards,
+  checklistCounts,
+  childProgress,
   compareBoardCards,
   openChildCount,
   orderBoardTasks,
@@ -116,6 +118,11 @@ interface Rich extends BoardCardSort {
   statusBeforePause: string | null;
   openChildren: number;
   labels: CardLabel[];
+  progressPercent: number;
+  childDone: number;
+  childTotal: number;
+  checkDone: number;
+  checkTotal: number;
 }
 
 interface LabelAccess {
@@ -137,6 +144,12 @@ function presentLabel(label: LabelRow) {
     dangDung: label.active,
     nguoiTaoId: label.createdById,
   };
+}
+
+function countCard(children: readonly { status: string }[], checks: readonly { done: boolean }[]) {
+  const child = childProgress(children);
+  const list = checklistCounts(checks);
+  return { childDone: child.xong, childTotal: child.tong, checkDone: list.xong, checkTotal: list.tong };
 }
 
 function presentCardLabels(links: { label: { id: string; name: string; color: string; active: boolean } }[]): CardLabel[] {
@@ -218,8 +231,10 @@ export class WorkBoardController {
         dueDateOnly: true,
         needsResultApproval: true,
         statusBeforePause: true,
+        progressPercent: true,
         members: { select: { userId: true } },
         children: { select: { status: true } },
+        checks: { select: { done: true } },
         labels: { select: { label: { select: { id: true, name: true, color: true, active: true } } } },
       },
     });
@@ -261,6 +276,8 @@ export class WorkBoardController {
       statusBeforePause: task.statusBeforePause,
       openChildren: openChildCount(task.children),
       labels: presentCardLabels(task.labels),
+      progressPercent: task.progressPercent,
+      ...countCard(task.children, task.checks),
     }));
     const ordered = orderBoardTasks(rich, now, grouped);
     const { shown, hiddenByStatus, cat } = capCards(ordered);
@@ -453,6 +470,9 @@ export class WorkBoardController {
       duAnId: row.projectId,
       donViId: row.orgUnitId,
       nhan: row.labels,
+      phanTram: row.progressPercent,
+      viecCon: { xong: row.childDone, tong: row.childTotal },
+      danhMuc: { xong: row.checkDone, tong: row.checkTotal },
       buocChuyen: boardSteps(
         {
           status: row.status,

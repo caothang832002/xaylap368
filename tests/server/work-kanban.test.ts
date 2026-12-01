@@ -5,7 +5,7 @@ import { PERMISSIONS, ROLE_PERMISSIONS } from '../../app/server/src/access/permi
 import { issueToken } from '../../app/server/src/auth/token.js';
 import type { Role } from '../../app/server/src/generated/prisma/enums.js';
 import { addCalendarDays, endOfVnDay, vnDate, weekday } from '../../app/server/src/work/work-calendar.js';
-import { BOARD_COLUMNS, boardSteps, capCards, compareBoardCards, orderBoardTasks, type BoardCardSort } from '../../app/server/src/work/work-board.js';
+import { BOARD_COLUMNS, boardSteps, capCards, checklistCounts, childProgress, compareBoardCards, orderBoardTasks, type BoardCardSort } from '../../app/server/src/work/work-board.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 const sortKey = (row: BoardCardSort) => `${row.priority}:${row.number}`;
@@ -19,6 +19,11 @@ describe('M30-1: quyền nhãn, bước và thứ tự thẻ', () => {
     for (const role of ['KY_THUAT_HIEN_TRUONG', 'PHONG_NHAN_SU', 'TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'] as const) {
       expect(ROLE_PERMISSIONS[role], role).not.toContain('VIEC_NHAN_SUA');
     }
+  });
+
+  it('việc con hủy không vào tổng; mục chưa đánh dấu không tính là xong', () => {
+    expect(childProgress([{ status: 'HOAN_THANH' }, { status: 'DANG_LAM' }, { status: 'HUY' }])).toEqual({ xong: 1, tong: 2 });
+    expect(checklistCounts([{ done: true }, { done: false }, { done: true }])).toEqual({ xong: 2, tong: 3 });
   });
 
   it('quá hạn đứng trước; cùng hạn thì KHAN trước THAP dù số việc nhỏ hơn', () => {

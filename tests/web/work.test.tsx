@@ -282,24 +282,34 @@ describe('M20-3 kiểm thử 15 phần việc', () => {
   });
 
   it('bảng việc trên điện thoại là danh sách, trên máy tính là cột', async () => {
+    const the = {
+      id: 'cv', so: 'CV-1', tieuDe: 'Đổ bê tông', trangThai: 'DANG_LAM', uuTien: 'BINH_THUONG',
+      nguoiThucHien: { id: ME, hoTen: 'Tôi giả lập' },
+      nguoiGiao: { id: OTHER, hoTen: 'Người giao' },
+      hanHieuLuc: '2026-06-20', hanChiNgay: true, quaHan: false,
+      duAnId: PROJECT, donViId: null, nhan: [],
+      buocChuyen: { buoc: [], chan: [] },
+      phanTram: 10, viecCon: { xong: 0, tong: 0 }, danhMuc: { xong: 0, tong: 0 },
+    };
     mockServer({
-      '/api/cong-viec': [listItem({ id: 'cv', trangThai: 'DANG_LAM', nguoiThucHienId: ME, tieuDe: 'Đổ bê tông' })],
-      '/api/cong-viec/nguoi': [{ id: ME, hoTen: 'Tôi giả lập', donViId: null, tenDonVi: null, capDuoi: false, cungDuAn: true }],
+      '/api/cong-viec/bang': { cat: false, thongBao: null, tong: 1, gioiHan: 300, anTheoCot: {}, cot: [{ trangThai: 'DANG_LAM', the: [the], an: 0 }], hang: null },
     });
     setToken('t');
     const { unmount } = render(<WorkBoardPage narrow />);
     expect(await screen.findByText(/Đổ bê tông/)).toBeInTheDocument();
     expect(document.querySelector('.ui-bang-cot')).toBeNull();
+    expect(document.querySelector('.ui-kanban-doc')).toBeTruthy();
     expect(document.querySelector('.ui-ds-the')).toBeTruthy();
     expect(screen.getAllByText('Tôi giả lập').length).toBeGreaterThan(0);
     unmount();
     render(<WorkBoardPage narrow={false} />);
     expect(await screen.findByText(/Đổ bê tông/)).toBeInTheDocument();
-    expect(document.querySelector('.ui-bang-cot')).toBeTruthy();
+    expect(document.querySelector('.ui-kanban')).toBeTruthy();
+    expect(document.querySelector('.ui-bang-cot')).toBeNull();
   });
 
   it('mã nguồn các trang việc không có bảng trần, nút trần, hay min-width quá 390px', () => {
-    const files = ['WorkInboxPage.tsx', 'WorkAssignPage.tsx', 'WorkDetailPage.tsx', 'WorkBoardPage.tsx', 'WorkRecurringPage.tsx', 'WorkConfigPage.tsx'];
+    const files = ['WorkInboxPage.tsx', 'WorkAssignPage.tsx', 'WorkDetailPage.tsx', 'WorkBoardPage.tsx', 'WorkKanban.tsx', 'WorkRecurringPage.tsx', 'WorkConfigPage.tsx'];
     for (const file of files) {
       const source = readFileSync(join(process.cwd(), 'app/web/src/pages', file), 'utf8');
       expect(source, file).not.toMatch(/<table[\s>]/);

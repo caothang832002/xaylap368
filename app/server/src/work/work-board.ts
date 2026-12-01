@@ -54,6 +54,17 @@ export function openChildCount(children: readonly { status: string }[]): number 
   return children.filter((child) => child.status !== 'HOAN_THANH' && child.status !== 'HUY').length;
 }
 
+/** Đã xong / tổng trên thẻ. Việc hủy không tính vào tổng. */
+export function childProgress(children: readonly { status: string }[]): { xong: number; tong: number } {
+  const counted = children.filter((child) => child.status !== 'HUY');
+  return { tong: counted.length, xong: counted.filter((child) => child.status === 'HOAN_THANH').length };
+}
+
+/** Mục kiểm đã đánh dấu xong / tổng mục. Mục bỏ qua không tính là xong. */
+export function checklistCounts(items: readonly { done: boolean }[]): { xong: number; tong: number } {
+  return { tong: items.length, xong: items.filter((item) => item.done).length };
+}
+
 /**
  * Bước người này được chuyển, và bước bị chặn kèm lý do.
  * Không có quyền làm thì không đưa vào `buoc` (người thực hiện không có duyệt kết quả).
