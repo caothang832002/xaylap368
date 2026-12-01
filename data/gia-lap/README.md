@@ -105,3 +105,10 @@ Một lệnh nạp cả hai bộ: bộ M1 trước, rồi bộ toàn chuỗi. M�
 - `du-an-mau/duong-be-tong-nhua.json`: mẫu đường bê tông nhựa, mã `MAU-DUONG-CAP-III`, lĩnh vực `GT_DUONG`. Tên "cấp III" chỉ để phân biệt mẫu; mặt cắt và hao phí không phải định mức đường cấp III của nhà nước.
 - Cả hai tệp tự soạn, ghi câu "Mẫu minh họa, không phải định mức hay tiến độ chuẩn". Không có đơn giá, tiền, đối tác, người hay tệp. Hao phí là số tròn tự đặt.
 - Cùng lệnh nạp ở trên. Mã đã có thì bỏ qua, không ghi đè. Mẫu mới được chuyển sang đang dùng.
+
+## Năng lực và đào tạo (`docs/52` mục 3.6, 3.7, việc M19-11)
+
+- `m19-nang-luc-dao-tao.json`: **viết tay**, kết quả cố định. 5 năng lực (đủ năm nhóm, mô tả từng cấp chỉ là ví dụ — 368 viết lại), 3 chức danh giả lập kèm yêu cầu nội bộ (năng lực, chứng chỉ, kinh nghiệm, công trình tương tự), 4 khóa đào tạo (2 khóa cấp chứng chỉ), 4 dòng kế hoạch năm, 5 nhân viên giả lập `GL-NS-xxx`, 2 chứng chỉ (một cố ý sắp hết hạn), 2 buổi: một buổi đã diễn ra có người đạt, không đạt, vắng; một buổi sắp tới chưa điểm danh.
+- **Số giả rõ ràng:** số chứng chỉ `GL-CC-xxxx`, tên người có chữ "Giả Lập", số tiền là số tròn tự đặt. Không có số căn cước, điện thoại, tài khoản (PL-17). Ngày dạng `HOM_NAY±n` tính theo ngày nạp.
+- Trường `tinhHuong` ghi các "chuyện để xem" (khoảng thiếu, chứng chỉ sắp hết hạn, kế hoạch – thực hiện).
+- Bài kiểm thử: `tests/server/fake-hr-training-data.test.ts` (đúng ràng buộc của API và cấu hình mặc định). **Lệnh nạp vào cơ sở dữ liệu qua API là việc M19-11b** (chưa có).

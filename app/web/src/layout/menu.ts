@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound } from 'lucide-react';
+import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -14,6 +14,7 @@ import { KPI_MENU_PERMISSIONS } from '../kpi/model';
 import { HAUL_MENU_PERMISSIONS, MIXING_MENU_PERMISSIONS } from '../mixing/model';
 import { STOCK_MENU_PERMISSIONS } from '../stock/model';
 import { HR_MENU_PERMISSIONS } from '../hr/model';
+import { TRAINING_MENU_PERMISSIONS } from '../hr/training';
 
 export interface MenuItem {
   id: string;
@@ -99,6 +100,9 @@ export const MENU: MenuGroup[] = [
       { id: 'don-nghi', label: 'Đơn nghỉ', icon: CalendarOff, path: () => 'nhan-su/don-nghi', pages: ['don-nghi'], anyPermission: ['NGHI_PHEP_DUYET', 'CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
       // M19-10 (docs/52 mục 6.5): bảng lương (kỳ lương, tạm ứng, thành phần) — người xem, lập, chốt lương toàn công ty.
       { id: 'bang-luong', label: 'Bảng lương', icon: Banknote, path: () => 'nhan-su/luong', pages: ['bang-luong', 'ky-luong', 'tam-ung-luong', 'thanh-phan-luong'], anyPermission: PAYROLL_MENU_PERMISSIONS },
+      // M19-11 (docs/52 mục 6.6): năng lực và đào tạo — người cấu hình, người đào tạo (gồm chỉ huy trưởng theo dự án), người xem hồ sơ,
+      // người đánh giá năng lực.
+      { id: 'nang-luc-dao-tao', label: 'Năng lực và đào tạo', icon: GraduationCap, path: () => 'nhan-su/nang-luc', pages: ['nang-luc-dao-tao', 'buoi-dao-tao'], anyPermission: TRAINING_MENU_PERMISSIONS },
       { id: 'cau-hinh-nhan-su', label: 'Cấu hình nhân sự', icon: UserCog, path: () => 'nhan-su/cau-hinh', pages: ['cau-hinh-nhan-su'], anyPermission: ['NHAN_SU_CAU_HINH'] },
     ],
   },

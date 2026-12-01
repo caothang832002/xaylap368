@@ -69,6 +69,8 @@ import { LeavePage } from './pages/LeavePage';
 import { MyHrPage } from './pages/MyHrPage';
 import { PayrollPeriodPage, PayrollPeriodsPage } from './pages/PayrollPage';
 import { PayComponentsPage, SalaryAdvancesPage } from './pages/PayrollSetupPage';
+import { TrainingPage } from './pages/TrainingPage';
+import { TrainingSessionPage } from './pages/TrainingSessionPage';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -286,6 +288,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'ky-luong' && page && <PayrollPeriodPage key={route.id} id={route.id} tab={route.tab} />}
       {route.page === 'tam-ung-luong' && page && <SalaryAdvancesPage />}
       {route.page === 'thanh-phan-luong' && page && <PayComponentsPage />}
+      {/* M19-11: năng lực và đào tạo — khung, yêu cầu chức danh, khoảng thiếu, khóa, kế hoạch năm, buổi; một buổi (điểm danh, kết quả). */}
+      {route.page === 'nang-luc-dao-tao' && page && <TrainingPage tab={route.tab} />}
+      {route.page === 'buoi-dao-tao' && page && <TrainingSessionPage key={route.id} id={route.id} />}
       {route.page === 'lap-hop-dong-ld' && page && <LaborContractEditPage key={`${route.id}:${route.fromId ?? ''}:${route.editId ?? ''}`} employeeId={route.id} fromId={route.fromId} editId={route.editId} />}
     </AppShell>
   );

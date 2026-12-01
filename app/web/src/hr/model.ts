@@ -173,6 +173,8 @@ export function hrRights(me: Me | null) {
     chamCong: me ? ['CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'].some((p) => (me.vaiTro ?? []).some((r) => r.quyen.includes(p))) : false,
     // M19-10: bảng lương (quyền toàn công ty).
     luong: has('LUONG_XEM') || has('LUONG_LAP') || has('LUONG_CHOT'),
+    // M19-11: năng lực và đào tạo (đào tạo theo dự án cũng tính — chỉ huy trưởng lập buổi tại dự án mình).
+    nangLuc: me ? !me.taiKhoanNgoai && ['DAO_TAO_SUA', 'NHAN_SU_CAU_HINH', 'NHAN_SU_HO_SO_XEM', 'NHAN_SU_HO_SO_SUA', 'NANG_LUC_DANH_GIA'].some((p) => (me.vaiTro ?? []).some((r) => r.quyen.includes(p))) : false,
     donNghi: me ? ['NGHI_PHEP_DUYET', 'CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'].some((p) => (me.vaiTro ?? []).some((r) => r.quyen.includes(p))) : false,
   };
 }
