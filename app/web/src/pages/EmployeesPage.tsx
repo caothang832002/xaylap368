@@ -40,6 +40,7 @@ export function hrTabs(active: string, rights: ReturnType<typeof hrRights>) {
         ...(rights.xemHopDong ? [{ id: 'hop-dong', label: 'Hợp đồng lao động', href: href('nhan-su/hop-dong') }] : []),
         ...(rights.chamCong ? [{ id: 'cham-cong', label: 'Chấm công văn phòng', href: href('nhan-su/cham-cong') }] : []),
         { id: 'don-nghi', label: 'Đơn nghỉ', href: href('nhan-su/don-nghi') },
+        ...(rights.luong ? [{ id: 'bang-luong', label: 'Bảng lương', href: href('nhan-su/luong') }] : []),
         ...(rights.cauHinh ? [{ id: 'cau-hinh', label: 'Cấu hình nhân sự', href: href('nhan-su/cau-hinh') }] : []),
       ]}
     />

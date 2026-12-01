@@ -1841,3 +1841,45 @@ span.ui-o-goi-y {
   gap: var(--kc-2);
   min-height: var(--vung-bam);
 }
+
+/* ------------------------------------------------------------ M19-10: bảng lương */
+/* Ô sửa được của bảng lương: nút phủ cả ô, chữ số canh phải, vùng bấm tối thiểu như ô thường. */
+.ui-o-sua {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--kc-1);
+  border: 1px dashed var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  color: var(--chu);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: pointer;
+}
+
+.ui-o-sua:hover,
+.ui-o-sua:focus-visible {
+  border-style: solid;
+  border-color: var(--mau-chinh);
+}
+
+.ui-tieu-de-nho {
+  margin: var(--kc-3) 0 var(--kc-1);
+  font-size: var(--co-chu-nho);
+  font-weight: 600;
+}
+
+/* Phiếu lương: mỗi nhân viên một trang khi in. */
+.ui-phieu-in + .ui-phieu-in {
+  margin-top: var(--kc-4);
+  padding-top: var(--kc-4);
+  border-top: 1px solid var(--vien);
+}
+
+@media print {
+  .ui-phieu-in {
+    break-after: page;
+  }
+}

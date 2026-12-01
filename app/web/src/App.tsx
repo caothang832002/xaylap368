@@ -67,6 +67,8 @@ import { HrConfigPage } from './pages/HrConfigPage';
 import { OfficeAttendancePage } from './pages/OfficeAttendancePage';
 import { LeavePage } from './pages/LeavePage';
 import { MyHrPage } from './pages/MyHrPage';
+import { PayrollPeriodPage, PayrollPeriodsPage } from './pages/PayrollPage';
+import { PayComponentsPage, SalaryAdvancesPage } from './pages/PayrollSetupPage';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -279,6 +281,11 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'cham-cong-vp' && page && <OfficeAttendancePage tab={route.tab} />}
       {route.page === 'don-nghi' && page && <LeavePage tab={route.tab} />}
       {route.page === 'cua-toi' && page && <MyHrPage />}
+      {/* M19-10: bảng lương — danh sách kỳ, một kỳ, tạm ứng lương, thành phần lương. */}
+      {route.page === 'bang-luong' && page && <PayrollPeriodsPage />}
+      {route.page === 'ky-luong' && page && <PayrollPeriodPage key={route.id} id={route.id} tab={route.tab} />}
+      {route.page === 'tam-ung-luong' && page && <SalaryAdvancesPage />}
+      {route.page === 'thanh-phan-luong' && page && <PayComponentsPage />}
       {route.page === 'lap-hop-dong-ld' && page && <LaborContractEditPage key={`${route.id}:${route.fromId ?? ''}:${route.editId ?? ''}`} employeeId={route.id} fromId={route.fromId} editId={route.editId} />}
     </AppShell>
   );

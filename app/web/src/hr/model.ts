@@ -171,6 +171,8 @@ export function hrRights(me: Me | null) {
     cauHinh: has('NHAN_SU_CAU_HINH'),
     // M19-9: chấm công văn phòng (gán theo dự án cũng tính — chỉ huy trưởng chấm ban chỉ huy dự án mình), đơn nghỉ.
     chamCong: me ? ['CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'].some((p) => (me.vaiTro ?? []).some((r) => r.quyen.includes(p))) : false,
+    // M19-10: bảng lương (quyền toàn công ty).
+    luong: has('LUONG_XEM') || has('LUONG_LAP') || has('LUONG_CHOT'),
     donNghi: me ? ['NGHI_PHEP_DUYET', 'CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'].some((p) => (me.vaiTro ?? []).some((r) => r.quyen.includes(p))) : false,
   };
 }
