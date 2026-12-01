@@ -15,8 +15,21 @@
 //   Người đạt không có hồ sơ nhân viên: chỉ ghi kết quả (chứng chỉ ghi ở hồ sơ công nhân nếu cần — việc tay).
 // - Tiền (kinh phí dự kiến, chi phí thực tế): số nguyên đồng.
 // - Huấn luyện an toàn lao động theo luật (PL-08, nhóm đối tượng, chu kỳ) KHÔNG đặt ở đây — DS-9/M23-6 dùng lại các bảng này.
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+// M19-7c (docs/52 mục 3.7, 4.9):
+// - Tệp của buổi (TAI_LIEU, DANH_SACH_KY) ở bảng riêng TrainingSessionFile, chỉ tải qua đường dẫn đào tạo sau khi kiểm quyền xem buổi;
+//   kiểm loại tệp theo chữ ký đầu tệp như nhắn tin M29-3. Danh sách ký của buổi đã có kết quả xác nhận thì không gỡ được (là căn cứ).
+// - Dòng kế hoạch đã có buổi: sửa được số người, quý, kinh phí, đối tượng, ghi chú; không đổi khóa, năm; hủy bằng trạng thái HUY (buổi
+//   cũ vẫn tính thực hiện); xóa hẳn chỉ khi chưa có buổi.
+// - Gợi ý người học: từ đối tượng của dòng kế hoạch — danh sách người, cộng người theo chức danh và/hoặc đơn vị (gồm đơn vị con; ghi cả hai
+//   thì lấy giao), bỏ người đã nghỉ việc. Quyết định của luồng A: đặc tả không nói rõ cách kết hợp chức danh với đơn vị.
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
+import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { chatFileName, inspectChatFile } from '../chat/chat-files.js';
 import { can, projectsWith, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
@@ -89,6 +102,11 @@ const ResultsInput = z
   .strict();
 
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+
+/** Nhóm tệp của buổi đào tạo (docs/52 mục 3.7). */
+export const TRAINING_FILE_GROUPS = ['TAI_LIEU', 'DANH_SACH_KY'] as const;
+export const TRAINING_FILE_MAX_BYTES = 20 * 1024 * 1024;
+const FileFields = z.object({ nhom: z.enum(TRAINING_FILE_GROUPS) }).strict();
 
 type SessionRow = Prisma.TrainingSessionGetPayload<{ include: { course: true } }>;
 
@@ -164,8 +182,10 @@ export class TrainingController {
     if (!before) throw new NotFoundException('Không tìm thấy dòng kế hoạch đào tạo.');
     const input = parseInput(PlanInput, body);
     await this.validatePlan(input);
-    if (input.nam !== before.year && (await this.prisma.trainingSession.findFirst({ where: { planLineId: before.id }, select: { id: true } }))) {
-      throw new ConflictException('Dòng kế hoạch đã có buổi thực hiện — không đổi năm được.');
+    if (input.nam !== before.year || input.khoaId !== before.courseId) {
+      if (await this.prisma.trainingSession.findFirst({ where: { planLineId: before.id }, select: { id: true } })) {
+        throw new ConflictException('Dòng kế hoạch đã có buổi thực hiện — không đổi năm hay khóa được (muốn bỏ thì chuyển trạng thái Hủy).');
+      }
     }
     const row = await this.prisma.$transaction(async (tx) => {
       const r = await tx.trainingPlanLine.update({ where: { id: before.id }, data: this.planData(input), include: { course: { select: { code: true, name: true } } } });
@@ -173,6 +193,21 @@ export class TrainingController {
       return r;
     });
     return this.planView(row);
+  }
+
+  /** M19-7c: xóa hẳn dòng kế hoạch chỉ khi chưa có buổi; đã có buổi thì hủy (trạng thái HUY) để giữ số thực hiện. */
+  @Delete('dao-tao/ke-hoach/:id')
+  async deletePlan(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCompany(me);
+    const before = zUuid.safeParse(id).success ? await this.prisma.trainingPlanLine.findUnique({ where: { id } }) : null;
+    if (!before) throw new NotFoundException('Không tìm thấy dòng kế hoạch đào tạo.');
+    const used = await this.prisma.trainingSession.count({ where: { planLineId: before.id } });
+    if (used) throw new ConflictException(`Dòng kế hoạch đã có ${used} buổi thực hiện — không xóa được, hãy chuyển trạng thái Hủy.`);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.trainingPlanLine.delete({ where: { id: before.id } });
+      await writeAudit(tx, { entityType: 'TrainingPlanLine', entityId: before.id, action: 'XOA', projectId: null, userId: me.userId, before });
+    });
+    return { id: before.id, daXoa: true };
   }
 
   /** Kế hoạch năm so với thực hiện theo quý (docs/52 mục 4.9). */
@@ -244,8 +279,10 @@ export class TrainingController {
       include: { employee: { select: { code: true, fullName: true } }, worker: { select: { code: true, fullName: true } } },
       orderBy: { createdAt: 'asc' },
     });
+    const files = await this.prisma.trainingSessionFile.findMany({ where: { sessionId: s.id }, orderBy: { createdAt: 'asc' } });
     return {
       ...this.sessionView(s),
+      tep: files.map((f) => this.fileView(f)),
       nguoiHoc: attendances.map((a) => ({
         id: a.id, nhanVienId: a.employeeId, congNhanId: a.workerId, ma: a.employee?.code ?? a.worker?.code ?? null, hoTen: a.employee?.fullName ?? a.worker?.fullName ?? null,
         coMat: a.present, ketQua: a.result, diem: a.score, chungChiId: a.certificateId, nguoiXacNhanId: a.confirmedById, xacNhanLuc: a.confirmedAt,
@@ -272,7 +309,94 @@ export class TrainingController {
     return this.sessionView(row);
   }
 
+  // ---------------------------------------------------------------- Tệp của buổi (M19-7c)
+
+  @Post('dao-tao/buoi/:id/tep')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: TRAINING_FILE_MAX_BYTES } }))
+  async uploadFile(@CurrentUser() me: UserContext, @Param('id') id: string, @UploadedFile() file: { buffer?: Buffer; originalname?: string } | undefined, @Body() body: unknown) {
+    const s = await this.editableSession(me, id);
+    if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
+    const input = parseInput(FileFields, body);
+    const fileName = chatFileName(file.originalname ?? 'tep');
+    const checked = inspectChatFile(fileName, file.buffer);
+    if (!checked.ok) throw new BadRequestException(checked.message);
+    const hash = sha256(file.buffer);
+    const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
+    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
+    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const f = await tx.trainingSessionFile.create({ data: { sessionId: s.id, fileGroup: input.nhom, fileName, mimeType: checked.mimeType, size: file.buffer!.length, sha256: hash, storageKey, uploadedById: me.userId } });
+      await writeAudit(tx, { entityType: 'TrainingSession', entityId: s.id, action: 'THEM_TEP', projectId: s.projectId, userId: me.userId, after: this.fileView(f) });
+      return f;
+    });
+    return this.fileView(row);
+  }
+
+  @Get('dao-tao/buoi/:id/tep/:tepId')
+  async downloadFile(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('tepId') tepId: string): Promise<StreamableFile> {
+    const s = await this.visibleSession(me, id);
+    const row = await this.fileOr404(s.id, tepId);
+    let content: Buffer;
+    try {
+      content = await readFile(join(uploadDir(), row.storageKey));
+    } catch {
+      throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
+    }
+    if (sha256(content) !== row.sha256) throw new ConflictException('Tệp trên máy chủ không khớp mã băm đã lưu.');
+    return new StreamableFile(content, { type: row.mimeType, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(row.fileName)}` });
+  }
+
+  @Delete('dao-tao/buoi/:id/tep/:tepId')
+  async removeFile(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('tepId') tepId: string) {
+    const s = await this.editableSession(me, id);
+    const row = await this.fileOr404(s.id, tepId);
+    if (row.fileGroup === 'DANH_SACH_KY' && (await this.prisma.trainingAttendance.findFirst({ where: { sessionId: s.id, confirmedAt: { not: null } }, select: { id: true } }))) {
+      throw new ConflictException('Buổi đã có kết quả xác nhận — danh sách ký là căn cứ, không gỡ được.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.trainingSessionFile.delete({ where: { id: row.id } });
+      await writeAudit(tx, { entityType: 'TrainingSession', entityId: s.id, action: 'GO_TEP', projectId: s.projectId, userId: me.userId, before: this.fileView(row) });
+    });
+    return { id: row.id, daGo: true };
+  }
+
   // ---------------------------------------------------------------- Người học, kết quả
+
+  /**
+   * M19-7c: gợi ý người học từ đối tượng của dòng kế hoạch (danh sách người, chức danh, đơn vị gồm đơn vị con). Chỉ gợi ý — người lập buổi
+   * vẫn chọn rồi gửi /nguoi-hoc. Bỏ người đã nghỉ việc; đánh dấu người đã có trong buổi.
+   */
+  @Get('dao-tao/buoi/:id/goi-y-nguoi-hoc')
+  async suggestLearners(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const s = await this.editableSession(me, id);
+    if (!s.planLineId) return { keHoachId: null, nguoiHoc: [], ghiChu: 'Buổi không gắn dòng kế hoạch — không có đối tượng để gợi ý.' };
+    const line = await this.prisma.trainingPlanLine.findUniqueOrThrow({ where: { id: s.planLineId } });
+    const listed = Array.isArray(line.targetEmployeeIds) ? (line.targetEmployeeIds as unknown[]).filter((x): x is string => typeof x === 'string') : [];
+    const or: Prisma.EmployeeWhereInput[] = [];
+    if (listed.length) or.push({ id: { in: listed } });
+    const units = new Set(line.targetOrgUnitId ? await this.unitWithChildren(line.targetOrgUnitId) : []);
+    // Ghi cả chức danh và đơn vị: người có chức danh đó TRONG đơn vị đó (giao); ghi một trong hai thì theo cái đã ghi. Danh sách người cộng thêm.
+    const group: Prisma.EmployeeWhereInput = { ...(line.targetJobTitleId ? { jobTitleId: line.targetJobTitleId } : {}), ...(units.size ? { orgUnitId: { in: [...units] } } : {}) };
+    if (Object.keys(group).length) or.push(group);
+    if (!or.length) return { keHoachId: line.id, nguoiHoc: [], ghiChu: 'Dòng kế hoạch chưa ghi đối tượng (danh sách người, chức danh hoặc đơn vị).' };
+    const [people, existing] = await Promise.all([
+      this.prisma.employee.findMany({ where: { OR: or, status: { not: 'DA_NGHI' } }, select: { id: true, code: true, fullName: true, orgUnitId: true, jobTitleId: true }, orderBy: { code: 'asc' }, take: 2000 }),
+      this.prisma.trainingAttendance.findMany({ where: { sessionId: s.id, employeeId: { not: null } }, select: { employeeId: true } }),
+    ]);
+    const have = new Set(existing.map((a) => a.employeeId));
+    return {
+      keHoachId: line.id,
+      nguoiHoc: people.map((p) => ({
+        nhanVienId: p.id, ma: p.code, hoTen: p.fullName, daCoTrongBuoi: have.has(p.id),
+        theo: [
+          ...(listed.includes(p.id) ? ['DANH_SACH'] : []),
+          ...(line.targetJobTitleId && p.jobTitleId === line.targetJobTitleId ? ['CHUC_DANH'] : []),
+          ...(units.has(p.orgUnitId) ? ['DON_VI'] : []),
+        ],
+      })),
+      ghiChu: null,
+    };
+  }
 
   @Post('dao-tao/buoi/:id/nguoi-hoc')
   async addLearners(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
@@ -435,6 +559,27 @@ export class TrainingController {
     const s = await this.visibleSession(me, id);
     this.requireSessionEdit(me, s.projectId);
     return s;
+  }
+
+  private async fileOr404(sessionId: string, fileId: string) {
+    const row = zUuid.safeParse(fileId).success ? await this.prisma.trainingSessionFile.findFirst({ where: { id: fileId, sessionId } }) : null;
+    if (!row) throw new NotFoundException('Không tìm thấy tệp.');
+    return row;
+  }
+
+  private async unitWithChildren(rootId: string): Promise<string[]> {
+    const units = await this.prisma.orgUnit.findMany({ select: { id: true, parentId: true } });
+    const out = new Set([rootId]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const u of units) if (u.parentId && out.has(u.parentId) && !out.has(u.id)) { out.add(u.id); grew = true; }
+    }
+    return [...out];
+  }
+
+  private fileView(f: { id: string; fileGroup: string; fileName: string; mimeType: string; size: number; sha256: string; createdAt: Date; uploadedById: string | null }) {
+    return { id: f.id, nhom: f.fileGroup, tenTep: f.fileName, loai: f.mimeType, kichThuoc: f.size, maBam: f.sha256, nguoiTai: f.uploadedById, taiLuc: f.createdAt };
   }
 
   private async validateCourse(input: z.infer<typeof CourseUpdate>) {
