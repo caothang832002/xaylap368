@@ -12,14 +12,15 @@ export interface CostCodeAdminRow {
   dangDung: boolean;
 }
 
-export type AutoSource = 'KHO_XUAT' | 'THAU_PHU' | 'HOA_DON_NCC' | 'CHAM_CONG' | 'CA_MAY' | 'TRAM_TRON';
+export type AutoSource = 'KHO_XUAT' | 'THAU_PHU' | 'HOA_DON_NCC' | 'CHAM_CONG' | 'CA_MAY' | 'TRAM_TRON' | 'BANG_LUONG';
 // M13-9: thêm nhân công và ca máy từ thẻ chấm công đã duyệt (docs/49 mục 4.9).
 export const AUTO_SOURCE_LABELS: Record<AutoSource, string> = {
   KHO_XUAT: 'Kho xuất', THAU_PHU: 'Thầu phụ (kỳ đã chốt)', HOA_DON_NCC: 'Hóa đơn hàng giao thẳng', CHAM_CONG: 'Nhân công (thẻ chấm công đã duyệt)', CA_MAY: 'Ca máy của máy 368 (thẻ chấm công đã duyệt)',
   TRAM_TRON: 'Vé giao trạm trộn đã nhận (giá chuyển nội bộ)', // M16-2
+  BANG_LUONG: 'Lương gián tiếp (kỳ lương đã chốt, phân bổ theo điều động)', // M19-6
 };
 /** Cấu hình lưu trước M13-9 chưa có hai nguồn mới: màn hình hiện mặc định của máy chủ. */
-const SOURCE_DEFAULTS: Partial<Record<AutoSource, string>> = { CHAM_CONG: 'NC', CA_MAY: 'MTC', TRAM_TRON: 'VL' };
+const SOURCE_DEFAULTS: Partial<Record<AutoSource, string>> = { CHAM_CONG: 'NC', CA_MAY: 'MTC', TRAM_TRON: 'VL', BANG_LUONG: 'CPC' };
 
 export interface CostConfig {
   khoanMucTheoNguon: Record<AutoSource, string>;
