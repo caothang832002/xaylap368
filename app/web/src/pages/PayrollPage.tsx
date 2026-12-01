@@ -344,7 +344,7 @@ function SheetTab({ p, canEdit, reload }: { p: PeriodDetail; canEdit: boolean; r
           </>
         );
         const editable = canEdit && !l.laCuaToi && l.tongThuNhap !== null;
-        return editable ? <button type="button" className="ui-o-sua" aria-label={label} onClick={() => setEdit({ line: l, comp: c, item: it })}>{body}</button> : <span aria-label={label}>{body}</span>;
+        return editable ? <Button variant="chu" className="ui-o-sua" aria-label={label} onClick={() => setEdit({ line: l, comp: c, item: it })}>{body}</Button> : <span aria-label={label}>{body}</span>;
       },
     })),
     { key: 'tn', header: 'Tổng thu nhập', numeric: true, render: (l) => moneyCell(l.tongThuNhap) },

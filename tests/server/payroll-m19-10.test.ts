@@ -86,7 +86,7 @@ describe.skipIf(!hasDatabase)('M19-10: xem trước thành phần, bảng tổng
     expect(file.status).toBe(200);
     expect(file.headers['content-disposition']).toMatch(/bang-luong-2034-07\.xlsx/);
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(file.body as Buffer);
+    await wb.xlsx.load(file.body as never);
     const sheet = wb.worksheets[0]!;
     const values: string[] = [];
     sheet.eachRow((row) => values.push((row.values as unknown[]).map((v) => String(v ?? '')).join('|')));
