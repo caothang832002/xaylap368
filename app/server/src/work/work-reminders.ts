@@ -3,6 +3,7 @@
 // Quá 5 việc quá hạn thì một tóm tắt, không kèm từng việc. Người theo dõi tắt nhắc thì bỏ phần của người theo dõi.
 import type { UserContext } from '../access/user-context.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { kpiReviewReminders } from '../kpi/kpi-review.js';
 import { daysBetween, type ReminderLevel } from '../reminders/reminders.js';
 import { addCalendarDays, addCalendarWorkingDays, endOfVnDay, startOfVnDay, vnDate, workingDaysAfter, workingHoursElapsed } from './work-calendar.js';
 import { giaoViecConfig } from './work-config.js';
@@ -176,6 +177,8 @@ export async function workReminders(prisma: PrismaService, me: UserContext, at: 
   }
   items.push(...(await stoppedTemplates(prisma, me, day, config)));
   items.push(...(await periodicReportReminders(prisma, me, at, day, config)));
+  // M20-6d (docs/53 mục 4.6): quá hạn bước đánh giá KPI cá nhân.
+  items.push(...(await kpiReviewReminders(prisma, me, at)));
   return items;
 }
 

@@ -7,6 +7,8 @@
 // - Cấu hình AppSetting `kpiCaNhan` (mục 3.3): không có bảng xếp loại, tỷ lệ phân bổ, bảng thưởng mặc định — trống là không dùng.
 //   Quy chế đánh giá (PL-63, CHUA-DOI-CHIEU) trống thì kết quả "chỉ để tham khảo". Không quy tắc nào chặn.
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { diaryConfirmDays } from '../reminders/reminder-center.service.js';
+import { linkPath } from '../work/work-links.js';
 import { endOfVnDay, lateWorkingDays, startOfVnDay, vnDate } from '../work/work-calendar.js';
 import { giaoViecConfig } from '../work/work-config.js';
 import { ratioBp, type KpiDirection } from './kpi-calc.js';
@@ -307,12 +309,81 @@ async function baoCaoDungHan(ctx: PersonalKpiContext): Promise<KpiResult> {
   return { value: ratioBp(hit, reports.length), records, masked: false, note: reports.length ? `${hit}/${reports.length} kỳ nộp đúng hạn.` : 'Chưa có kỳ báo cáo đến hạn trong kỳ.' };
 }
 
+// ---------------------------------------------------------------------------- M20-6d: chỉ tiêu M18 theo người
+
+const isoOf = (d: Date) => d.toISOString().slice(0, 10);
+const vnDayOf = (instant: Date) => new Date(instant.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+const DAY_MS = 86_400_000;
+
+/**
+ * NHAT_KY_DUNG_HAN_CA_NHAN (M20-6d, docs/53 mục 3.3): như NHAT_KY_DUNG_HAN của M18 nhưng chỉ nhật ký người này lập (authorId), mọi dự án.
+ * Trong các nhật ký có ngày trong kỳ đã gửi (không tính nháp): tỷ lệ phần vạn được xác nhận trong số ngày quy định (ngưỡng nhắc M2) từ ngày gửi.
+ */
+async function nhatKyDungHanCaNhan(ctx: PersonalKpiContext): Promise<KpiResult> {
+  if (!ctx.employee.userId) return noUser();
+  const days = await diaryConfirmDays(ctx.prisma);
+  const diaries = await ctx.prisma.siteDiary.findMany({ where: { authorId: ctx.employee.userId, date: { gte: ctx.from, lte: ctx.to }, submittedAt: { not: null }, status: { not: 'NHAP' } }, orderBy: [{ date: 'asc' }, { id: 'asc' }] });
+  let hit = 0;
+  const records: KpiRecord[] = diaries.map((d) => {
+    const submittedDay = Date.UTC(d.submittedAt!.getUTCFullYear(), d.submittedAt!.getUTCMonth(), d.submittedAt!.getUTCDate());
+    const dueEnd = submittedDay + days * DAY_MS + DAY_MS - 1;
+    const ok = d.status === 'DA_XAC_NHAN' && d.confirmedAt !== null && d.confirmedAt.getTime() <= dueEnd;
+    if (ok) hit += 1;
+    return { loai: 'NHAT_KY', id: d.id, nhan: `Nhật ký ngày ${isoOf(d.date)} (${d.shift})`, ngay: isoOf(d.date), giaTri: null, dat: ok, duongDan: linkPath('NHAT_KY', { id: d.id }) };
+  });
+  return { value: ratioBp(hit, diaries.length), records, masked: false, note: diaries.length ? `${hit}/${diaries.length} nhật ký người này lập được xác nhận trong ${days} ngày kể từ ngày gửi.` : 'Không có nhật ký người này lập (đã gửi) có ngày trong kỳ.' };
+}
+
+/**
+ * TON_TAI_DONG_DUNG_HAN_CA_NHAN (M20-6d): như TON_TAI_DONG_DUNG_HAN của M18 nhưng chỉ tồn tại người này mở (người lập, createdById), mọi dự án.
+ * Tồn tại có hạn trong kỳ (không tính đã hủy): tỷ lệ phần vạn được đóng đến hết ngày hạn (ngày Việt Nam).
+ */
+async function tonTaiDongDungHanCaNhan(ctx: PersonalKpiContext): Promise<KpiResult> {
+  if (!ctx.employee.userId) return noUser();
+  const issues = await ctx.prisma.siteIssue.findMany({ where: { createdById: ctx.employee.userId, dueDate: { gte: ctx.from, lte: ctx.to }, status: { not: 'HUY' } }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }] });
+  let hit = 0;
+  const records: KpiRecord[] = issues.map((i) => {
+    const ok = i.status === 'DONG' && i.closedAt !== null && vnDayOf(i.closedAt) <= isoOf(i.dueDate);
+    if (ok) hit += 1;
+    return { loai: 'TON_TAI', id: i.id, nhan: `Tồn tại ${i.number} — ${i.title}`, ngay: isoOf(i.dueDate), giaTri: null, dat: ok, duongDan: linkPath('TON_TAI', { id: i.id, projectId: i.projectId }) };
+  });
+  return { value: ratioBp(hit, issues.length), records, masked: false, note: issues.length ? `${hit}/${issues.length} tồn tại người này mở được đóng đúng hạn.` : 'Không có tồn tại người này mở có hạn trong kỳ.' };
+}
+
+/**
+ * DE_TRINH_DUNG_HAN_CA_NHAN (M20-6d): như DE_TRINH_DUNG_HAN của M18 nhưng chỉ lượt đề trình người này trình (submittedById) và phiếu hỏi đáp
+ * người này lập (createdById), mọi dự án. Có hạn trả lời trong kỳ (không tính đã hủy): tỷ lệ phần vạn được trả lời đến hết ngày hạn.
+ */
+async function deTrinhDungHanCaNhan(ctx: PersonalKpiContext): Promise<KpiResult> {
+  if (!ctx.employee.userId) return noUser();
+  const userId = ctx.employee.userId;
+  const rounds = await ctx.prisma.submittalRound.findMany({ where: { submittedById: userId, dueDate: { gte: ctx.from, lte: ctx.to }, submittal: { status: { not: 'HUY' } } }, include: { submittal: { select: { number: true, title: true } } }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }] });
+  const rfis = await ctx.prisma.rfi.findMany({ where: { createdById: userId, dueDate: { gte: ctx.from, lte: ctx.to }, status: { not: 'HUY' } }, include: { entries: { where: { kind: 'TRA_LOI' }, orderBy: { createdAt: 'asc' }, take: 1 } }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }] });
+  let hit = 0;
+  const records: KpiRecord[] = [];
+  for (const r of rounds) {
+    const ok = r.result !== null && r.respondedAt !== null && vnDayOf(r.respondedAt) <= isoOf(r.dueDate);
+    if (ok) hit += 1;
+    records.push({ loai: 'DE_TRINH', id: r.submittalId, nhan: `Đề trình ${r.submittal.number} lượt ${r.round} — ${r.submittal.title}`, ngay: isoOf(r.dueDate), giaTri: null, dat: ok, duongDan: linkPath('DE_TRINH', { id: r.submittalId, projectId: r.projectId }) });
+  }
+  for (const q of rfis) {
+    const answer = q.entries[0];
+    const ok = answer !== undefined && vnDayOf(answer.createdAt) <= isoOf(q.dueDate);
+    if (ok) hit += 1;
+    records.push({ loai: 'HOI_DAP', id: q.id, nhan: `Hỏi đáp ${q.number} — ${q.subject}`, ngay: isoOf(q.dueDate), giaTri: null, dat: ok, duongDan: linkPath('HOI_DAP', { id: q.id, projectId: q.projectId }) });
+  }
+  return { value: ratioBp(hit, records.length), records, masked: false, note: records.length ? `${hit}/${records.length} lượt đề trình, hỏi đáp người này lập được trả lời đúng hạn.` : 'Không có đề trình, hỏi đáp người này lập có hạn trong kỳ.' };
+}
+
 export const PERSONAL_KPIS: readonly PersonalKpi[] = [
   { code: 'VIEC_HOAN_THANH_KY', name: 'Việc hoàn thành trong kỳ', unit: 'SO_LUONG', direction: 'CAO_TOT', compute: viecHoanThanhKy, description: 'Đếm việc người này là người thực hiện chính, hoàn thành trong kỳ (theo ngày Việt Nam). Mặc định không tính việc tự giao cho mình.' },
   { code: 'VIEC_DUNG_HAN', name: 'Việc hoàn thành đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', compute: viecDungHan, description: 'Số việc hoàn thành trong kỳ có số ngày trễ ≤ 0 theo hạn hiệu lực, chia số việc hoàn thành trong kỳ. Kèm số theo hạn gốc để xem.' },
   { code: 'VIEC_QUA_HAN_TON', name: 'Việc quá hạn còn tồn cuối kỳ', unit: 'SO_LUONG', direction: 'THAP_TOT', compute: viecQuaHanTon, description: 'Đếm việc đang mở tại hết ngày cuối kỳ (chưa báo xong) mà đã quá hạn hiệu lực.' },
   { code: 'DIEM_CHAT_LUONG_VIEC', name: 'Điểm chất lượng việc', unit: 'DIEM', direction: 'CAO_TOT', compute: diemChatLuongViec, description: 'Trung bình điểm chất lượng 1–5 người giao chấm cho việc hoàn thành trong kỳ; bỏ việc tự hoàn thành. Giá trị là điểm × 100, làm tròn nửa lên.' },
   { code: 'BAO_CAO_DUNG_HAN', name: 'Báo cáo định kỳ nộp đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', compute: baoCaoDungHan, description: 'Số kỳ báo cáo định kỳ (người này lập) có hạn trong kỳ được nộp lần đầu đúng hạn, chia tổng số kỳ đã đến hạn.' },
+  { code: 'NHAT_KY_DUNG_HAN_CA_NHAN', name: 'Nhật ký tự lập được xác nhận đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', compute: nhatKyDungHanCaNhan, description: 'Như NHAT_KY_DUNG_HAN của dự án nhưng chỉ nhật ký người này lập (mọi dự án): số nhật ký (ngày trong kỳ, đã gửi) được xác nhận trong số ngày quy định kể từ ngày gửi, chia tổng số nhật ký đã gửi.' },
+  { code: 'TON_TAI_DONG_DUNG_HAN_CA_NHAN', name: 'Tồn tại tự mở được đóng đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', compute: tonTaiDongDungHanCaNhan, description: 'Như TON_TAI_DONG_DUNG_HAN của dự án nhưng chỉ tồn tại người này mở (mọi dự án): số tồn tại có hạn trong kỳ được đóng đến hết ngày hạn, chia tổng số (không tính đã hủy).' },
+  { code: 'DE_TRINH_DUNG_HAN_CA_NHAN', name: 'Đề trình, hỏi đáp tự lập được trả lời đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', compute: deTrinhDungHanCaNhan, description: 'Như DE_TRINH_DUNG_HAN của dự án nhưng chỉ lượt đề trình người này trình và phiếu hỏi đáp người này lập (mọi dự án): số được trả lời đến hết ngày hạn, chia tổng số có hạn trong kỳ (không tính đã hủy).' },
 ];
 
 export const PERSONAL_KPI_BY_CODE = new Map(PERSONAL_KPIS.map((k) => [k.code, k]));

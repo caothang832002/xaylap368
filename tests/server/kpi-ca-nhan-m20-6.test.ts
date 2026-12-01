@@ -42,7 +42,7 @@ describe('M20-6: hàm thuần KPI cá nhân', () => {
     expect(regulationNotice(kpiCaNhanConfigFrom({ quyChe: { danhGia: { so: '01/QC-368', ngayBanHanh: '2026-01-05' } } }))).toMatchObject({ chiDeThamKhao: false, ghiChu: expect.stringContaining('01/QC-368') });
     expect(PERSONAL_DATA_INVENTORY.find((e) => e.ma === 'NHAN_VIEN_KPI_CA_NHAN')?.truong).toContain('KpiScorecard.employeeId');
     expect(SENSITIVE_ROUTES).toContainEqual(expect.objectContaining({ path: 'chi-tieu/ca-nhan/xuat-excel', category: 'HO_SO_NHAN_SU', kind: 'XUAT_NHAY_CAM' }));
-    expect(PERSONAL_KPIS.map((k) => k.code)).toEqual(['VIEC_HOAN_THANH_KY', 'VIEC_DUNG_HAN', 'VIEC_QUA_HAN_TON', 'DIEM_CHAT_LUONG_VIEC', 'BAO_CAO_DUNG_HAN']);
+    expect(PERSONAL_KPIS.map((k) => k.code)).toEqual(['VIEC_HOAN_THANH_KY', 'VIEC_DUNG_HAN', 'VIEC_QUA_HAN_TON', 'DIEM_CHAT_LUONG_VIEC', 'BAO_CAO_DUNG_HAN', 'NHAT_KY_DUNG_HAN_CA_NHAN', 'TON_TAI_DONG_DUNG_HAN_CA_NHAN', 'DE_TRINH_DUNG_HAN_CA_NHAN']); // M20-6d thêm ba chỉ tiêu M18 theo người
   });
 });
 
@@ -156,7 +156,8 @@ describe.skipIf(!hasDatabase)('M20-6: API bộ chỉ tiêu cá nhân (PostgreSQL
 
   it('mẫu cá nhân theo chức danh; chỉ tiêu tập thể không đưa vào mẫu; tạo bộ cho cả đơn vị bỏ qua người đã nghỉ, chính người lập, người không có mẫu', async () => {
     const lib = await get(hr, '/chi-tieu/thu-vien');
-    expect(lib.chiTieu.filter((k: { apDung: string[] }) => k.apDung.includes('CA_NHAN')).map((k: { ma: string }) => k.ma)).toEqual(['VIEC_HOAN_THANH_KY', 'VIEC_DUNG_HAN', 'VIEC_QUA_HAN_TON', 'DIEM_CHAT_LUONG_VIEC', 'BAO_CAO_DUNG_HAN']);
+    // M20-6d: thêm ba chỉ tiêu M18 theo người; chỉ xét chỉ tiêu tự động (chỉ tiêu nhập tay do bài kiểm thử khác tạo có thể có trong cơ sở dữ liệu).
+    expect(lib.chiTieu.filter((k: { apDung: string[]; nguon: string }) => k.apDung.includes('CA_NHAN') && k.nguon === 'TU_DONG').map((k: { ma: string }) => k.ma)).toEqual(['VIEC_HOAN_THANH_KY', 'VIEC_DUNG_HAN', 'VIEC_QUA_HAN_TON', 'DIEM_CHAT_LUONG_VIEC', 'BAO_CAO_DUNG_HAN', 'NHAT_KY_DUNG_HAN_CA_NHAN', 'TON_TAI_DONG_DUNG_HAN_CA_NHAN', 'DE_TRINH_DUNG_HAN_CA_NHAN']);
     await post(hr, '/chi-tieu/mau', { ten: 'Mẫu sai', doiTuong: 'CA_NHAN', dong: [{ maChiTieu: 'SU_CO_AN_TOAN', trongSoPhanVan: 10000, bac: [band(0, '10')] }] }, 400);
     await post(board, '/chi-tieu/mau', { ten: 'Mẫu dự án có chức danh', doiTuong: 'DU_AN', chucDanhId: jobTitleId, dong: [] }, 400);
     await post(board, '/chi-tieu/mau', { ten: 'Mẫu dự án dùng chỉ tiêu cá nhân', doiTuong: 'DU_AN', dong: [{ maChiTieu: 'VIEC_DUNG_HAN', trongSoPhanVan: 10000, bac: [band(0, '10')] }] }, 400);
