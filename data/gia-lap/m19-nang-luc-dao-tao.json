@@ -1,0 +1,75 @@
+{
+  "moTa": "Bộ dữ liệu giả lập năng lực và đào tạo (docs/52 mục 3.6, 3.7; việc M19-11). Viết tay, kết quả cố định. Tên người, số tiền, số chứng chỉ đều là giả; mô tả cấp chỉ là ví dụ để chạy thử, 368 viết lại.",
+  "ghiChuSoGia": "Số chứng chỉ giả bắt đầu bằng GL-CC-; số tiền là số tròn tự đặt; không có số căn cước, điện thoại, tài khoản.",
+  "nangLuc": [
+    { "khoa": "doc-ban-ve", "ma": "GL-NL-DOC-BAN-VE", "ten": "Đọc và triển khai bản vẽ thi công (giả lập)", "nhom": "CHUYEN_MON", "soCap": 4, "moTaCap": ["Đọc được bản vẽ một hạng mục", "Bóc được khối lượng từ bản vẽ", "Phát hiện xung đột giữa các bản vẽ", "Hướng dẫn người khác, đề xuất sửa thiết kế"] },
+    { "khoa": "bien-phap", "ma": "GL-NL-BIEN-PHAP", "ten": "Lập biện pháp thi công (giả lập)", "nhom": "CHUYEN_MON", "soCap": 4, "moTaCap": ["Làm theo biện pháp có sẵn", "Lập biện pháp hạng mục đơn giản", "Lập biện pháp cầu, đường cấp II", "Thẩm tra biện pháp của người khác"] },
+    { "khoa": "quan-ly-cong-truong", "ma": "GL-NL-QL-CONG-TRUONG", "ten": "Quản lý công trường (giả lập)", "nhom": "QUAN_LY", "soCap": 4, "moTaCap": ["Điều phối một tổ đội", "Điều phối nhiều tổ đội trong ngày", "Lập kế hoạch tuần, tháng của công trường", "Chỉ huy công trường nhiều mũi thi công"] },
+    { "khoa": "an-toan", "ma": "GL-NL-AN-TOAN", "ten": "Nhận diện và kiểm soát nguy cơ an toàn (giả lập)", "nhom": "AN_TOAN", "soCap": 3, "moTaCap": ["Nhận biết nguy cơ thường gặp", "Lập phân tích rủi ro công việc", "Kiểm tra, dừng việc không an toàn"] },
+    { "khoa": "phan-mem-du-toan", "ma": "GL-NL-PM-DU-TOAN", "ten": "Dùng phần mềm dự toán (giả lập)", "nhom": "PHAN_MEM", "soCap": 3, "moTaCap": ["Nhập khối lượng theo mẫu", "Lập dự toán một hạng mục", "Lập và kiểm tra dự toán cả gói thầu"] }
+  ],
+  "chucDanh": [
+    { "khoa": "ky-su-hien-truong", "ma": "GL_KY_SU_HIEN_TRUONG", "ten": "Kỹ sư hiện trường (giả lập)", "nhom": "KY_THUAT" },
+    { "khoa": "chi-huy-truong", "ma": "GL_CHI_HUY_TRUONG", "ten": "Chỉ huy trưởng công trường (giả lập)", "nhom": "QUAN_LY" },
+    { "khoa": "ky-su-du-toan", "ma": "GL_KY_SU_DU_TOAN", "ten": "Kỹ sư dự toán (giả lập)", "nhom": "NGHIEP_VU" }
+  ],
+  "yeuCauChucDanh": [
+    { "chucDanh": "ky-su-hien-truong", "yeuCau": [
+      { "loai": "NANG_LUC", "nangLuc": "doc-ban-ve", "capToiThieu": 2 },
+      { "loai": "NANG_LUC", "nangLuc": "an-toan", "capToiThieu": 2 },
+      { "loai": "CHUNG_CHI", "loaiChungChi": "AN_TOAN" },
+      { "loai": "KINH_NGHIEM", "soThangToiThieu": 12 }
+    ] },
+    { "chucDanh": "chi-huy-truong", "yeuCau": [
+      { "loai": "NANG_LUC", "nangLuc": "quan-ly-cong-truong", "capToiThieu": 3 },
+      { "loai": "NANG_LUC", "nangLuc": "bien-phap", "capToiThieu": 3 },
+      { "loai": "CHUNG_CHI", "loaiChungChi": "HANH_NGHE_XD", "hangToiThieu": "II" },
+      { "loai": "KINH_NGHIEM", "soThangToiThieu": 60 },
+      { "loai": "CONG_TRINH", "capCongTrinh": "II", "soCongTrinhToiThieu": 2, "ghiChu": "Yêu cầu nội bộ giả lập; yêu cầu theo luật vẫn kiểm theo PL-09." }
+    ] },
+    { "chucDanh": "ky-su-du-toan", "yeuCau": [
+      { "loai": "NANG_LUC", "nangLuc": "phan-mem-du-toan", "capToiThieu": 2 },
+      { "loai": "NANG_LUC", "nangLuc": "doc-ban-ve", "capToiThieu": 2 }
+    ] }
+  ],
+  "khoaDaoTao": [
+    { "khoa": "an-toan-co-ban", "ma": "GL-KHOA-AT-CO-BAN", "ten": "An toàn công trường cơ bản (giả lập, nội bộ)", "loai": "NOI_BO", "thoiLuongGio": 8, "nangLuc": [{ "nangLuc": "an-toan", "cap": 2 }], "loaiChungChi": "AN_TOAN", "soThangHieuLuc": 24 },
+    { "khoa": "doc-ban-ve", "ma": "GL-KHOA-DOC-BAN-VE", "ten": "Đọc bản vẽ cầu, đường (giả lập)", "loai": "CHUYEN_MON", "thoiLuongGio": 16, "nangLuc": [{ "nangLuc": "doc-ban-ve", "cap": 2 }], "loaiChungChi": null, "soThangHieuLuc": null },
+    { "khoa": "bien-phap", "ma": "GL-KHOA-BIEN-PHAP", "ten": "Lập biện pháp thi công cầu (giả lập)", "loai": "CHUYEN_MON", "thoiLuongGio": 24, "nangLuc": [{ "nangLuc": "bien-phap", "cap": 3 }], "loaiChungChi": null, "soThangHieuLuc": null },
+    { "khoa": "du-toan", "ma": "GL-KHOA-PM-DU-TOAN", "ten": "Phần mềm dự toán (giả lập, bên ngoài)", "loai": "BEN_NGOAI", "thoiLuongGio": 12, "nangLuc": [{ "nangLuc": "phan-mem-du-toan", "cap": 2 }], "loaiChungChi": "TIN_HOC", "soThangHieuLuc": null }
+  ],
+  "keHoachNam": [
+    { "khoa": "an-toan-co-ban", "doiTuong": { "chucDanh": "ky-su-hien-truong" }, "soNguoiDuKien": 20, "quyDuKien": 1, "kinhPhiDuKien": "10000000", "trangThai": "DA_DUYET" },
+    { "khoa": "doc-ban-ve", "doiTuong": { "chucDanh": "ky-su-hien-truong" }, "soNguoiDuKien": 10, "quyDuKien": 2, "kinhPhiDuKien": "15000000", "trangThai": "DA_DUYET" },
+    { "khoa": "bien-phap", "doiTuong": { "chucDanh": "chi-huy-truong" }, "soNguoiDuKien": 5, "quyDuKien": 3, "kinhPhiDuKien": "20000000", "trangThai": "DU_KIEN" },
+    { "khoa": "du-toan", "doiTuong": { "chucDanh": "ky-su-du-toan" }, "soNguoiDuKien": 4, "quyDuKien": 4, "kinhPhiDuKien": "12000000", "trangThai": "DU_KIEN" }
+  ],
+  "nhanVien": [
+    { "khoa": "ks1", "ma": "GL-NS-001", "hoTen": "Nguyễn Văn Giả Lập Một", "chucDanh": "ky-su-hien-truong", "ngayVao": "2023-03-01", "soThangKinhNghiemTruoc": 6 },
+    { "khoa": "ks2", "ma": "GL-NS-002", "hoTen": "Trần Thị Giả Lập Hai", "chucDanh": "ky-su-hien-truong", "ngayVao": "2025-08-01", "soThangKinhNghiemTruoc": 0 },
+    { "khoa": "ks3", "ma": "GL-NS-003", "hoTen": "Lê Văn Giả Lập Ba", "chucDanh": "ky-su-hien-truong", "ngayVao": "2021-05-15", "soThangKinhNghiemTruoc": 24 },
+    { "khoa": "cht1", "ma": "GL-NS-004", "hoTen": "Phạm Văn Giả Lập Bốn", "chucDanh": "chi-huy-truong", "ngayVao": "2015-04-01", "soThangKinhNghiemTruoc": 36 },
+    { "khoa": "dt1", "ma": "GL-NS-005", "hoTen": "Hoàng Thị Giả Lập Năm", "chucDanh": "ky-su-du-toan", "ngayVao": "2022-10-01", "soThangKinhNghiemTruoc": 12 }
+  ],
+  "chungChi": [
+    { "nhanVien": "cht1", "loai": "HANH_NGHE_XD", "hang": "II", "linhVuc": "Giám sát, chỉ huy thi công cầu đường (giả lập)", "so": "GL-CC-0001", "noiCap": "Nơi cấp giả lập", "ngayCap": "2022-06-01", "ngayHetHan": "2032-06-01" },
+    { "nhanVien": "ks3", "loai": "AN_TOAN", "so": "GL-CC-0002", "noiCap": "Nơi cấp giả lập", "ngayCap": "HOM_NAY-700", "ngayHetHan": "HOM_NAY+30", "ghiChu": "Cố ý sắp hết hạn để thấy nhắc chứng chỉ." }
+  ],
+  "buoi": [
+    { "khoa": "an-toan-co-ban", "keHoach": 0, "ngay": "HOM_NAY-20", "tuGio": "08:00", "denGio": "17:00", "diaDiem": "Phòng họp văn phòng (giả lập)", "giangVien": "Giảng viên giả lập", "chiPhiThucTe": "4500000",
+      "nguoiHoc": [
+        { "nhanVien": "ks1", "coMat": true, "ketQua": "DAT", "diem": 85 },
+        { "nhanVien": "ks2", "coMat": true, "ketQua": "KHONG_DAT", "diem": 45 },
+        { "nhanVien": "ks3", "coMat": false, "ketQua": "CHUA_CO" }
+      ],
+      "ghiChu": "Người đạt sinh chứng chỉ an toàn 24 tháng và đánh giá năng lực an toàn cấp 2; người không đạt cần học lại." },
+    { "khoa": "doc-ban-ve", "keHoach": 1, "ngay": "HOM_NAY+14", "tuGio": "08:00", "denGio": "11:30", "diaDiem": "Phòng họp văn phòng (giả lập)", "giangVien": "Giảng viên giả lập", "chiPhiThucTe": "0",
+      "nguoiHoc": [{ "nhanVien": "ks2" }, { "nhanVien": "ks3" }],
+      "ghiChu": "Buổi sắp diễn ra: chưa điểm danh, chưa ghi kết quả." }
+  ],
+  "tinhHuong": [
+    "Khoảng thiếu: GL-NS-002 (không đạt khóa an toàn) thiếu năng lực đọc bản vẽ, an toàn và chứng chỉ an toàn; GL-NS-001 đạt khóa nên đủ phần an toàn; GL-NS-003 có chứng chỉ an toàn sắp hết hạn.",
+    "Kế hoạch – thực hiện: dòng an toàn cơ bản (dự kiến quý 1) có một buổi 2 người có mặt (một người vắng), kinh phí thực tế 4.500.000 / 10.000.000 đồng; số thực hiện tính vào quý của ngày buổi.",
+    "Chỉ huy trưởng giả lập đủ chứng chỉ hành nghề hạng II nhưng chưa có đánh giá năng lực và công trình đã xác nhận, nên vẫn hiện thiếu."
+  ]
+}

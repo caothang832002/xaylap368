@@ -19,6 +19,7 @@ import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 import { isTemplateTab, type TemplateTab } from './projects/template-model';
 import { isEmployeeTab, type EmployeeTab } from './hr/model';
 import { isPayrollTab, type PayrollTab } from './hr/payroll';
+import { isTrainingTab, type TrainingTab } from './hr/training';
 
 export type Route =
   | { page: 'du-an' }
@@ -102,7 +103,9 @@ export type Route =
   | { page: 'bang-luong' }
   | { page: 'ky-luong'; id: string; tab: PayrollTab }
   | { page: 'tam-ung-luong' }
-  | { page: 'thanh-phan-luong' };
+  | { page: 'thanh-phan-luong' }
+  | { page: 'nang-luc-dao-tao'; tab: TrainingTab }
+  | { page: 'buoi-dao-tao'; id: string };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -214,6 +217,9 @@ export function parseRoute(hash: string): Route {
       if (parts[2] === 'thanh-phan') return { page: 'thanh-phan-luong' };
       return { page: 'ky-luong', id: parts[2], tab: isPayrollTab(parts[3]) ? parts[3] : 'bang' };
     }
+    // M19-11 (docs/52 mục 6.6): năng lực và đào tạo — nhan-su/nang-luc/<thẻ>; một buổi đào tạo nhan-su/dao-tao/<mã>.
+    if (parts[1] === 'nang-luc') return { page: 'nang-luc-dao-tao', tab: isTrainingTab(parts[2]) ? parts[2] : 'khung' };
+    if (parts[1] === 'dao-tao') return parts[2] ? { page: 'buoi-dao-tao', id: parts[2] } : { page: 'nang-luc-dao-tao', tab: 'buoi' };
     if (parts[1] === 'don-nghi') return { page: 'don-nghi', tab: parts[2] === 'cua-toi' || parts[2] === 'tat-ca' ? parts[2] : 'cho-duyet' };
     if (parts[2] === 'sua') return { page: 'sua-nhan-vien', id: parts[1] };
     if (parts[2] === 'hop-dong' && parts[3] === 'lap') return { page: 'lap-hop-dong-ld', id: parts[1], fromId: parts[4] ?? null, editId: null };
