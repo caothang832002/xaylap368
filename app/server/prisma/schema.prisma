@@ -5592,7 +5592,9 @@ model JobTitle {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  employees Employee[]
+  employees    Employee[]
+  /// M19-7: yêu cầu nội bộ của 368 theo chức danh.
+  requirements JobTitleRequirement[]
 }
 
 /// Hồ sơ nhân viên M19 (docs/52 mục 3.1) — một người một hồ sơ. M20-1 lập bảng với đơn vị, managerId, userId; M19-1 thêm cột còn lại.
@@ -5636,6 +5638,8 @@ model Employee {
   statusHistory  EmployeeStatusHistory[]
   payrollLines   PayrollLine[]
   salaryAdvances SalaryAdvance[]
+  certificates   EmployeeCertificate[]
+  assessments    CompetencyAssessment[]
 
   @@index([orgUnitId])
   @@index([managerId])
@@ -7425,4 +7429,147 @@ model ChatPushIntent {
   @@unique([userId, messageId])
   @@index([userId, createdAt])
   @@index([conversationId])
+}
+
+// ---------------------------------------------------------------- M19-7 (docs/52 mục 3.6, 4.7): năng lực, chứng chỉ, thực chứng
+
+enum CompetencyGroup {
+  CHUYEN_MON
+  QUAN_LY
+  AN_TOAN
+  PHAN_MEM
+  KHAC
+}
+
+enum JobRequirementKind {
+  /// Năng lực cấp tối thiểu.
+  NANG_LUC
+  /// Chứng chỉ bắt buộc còn hạn (loại, hạng tối thiểu).
+  CHUNG_CHI
+  /// Số tháng kinh nghiệm tối thiểu.
+  KINH_NGHIEM
+  /// Số công trình tương tự tối thiểu (loại, cấp) — chỉ dòng công trình đã làm đã xác nhận.
+  CONG_TRINH
+}
+
+enum CertificateSource {
+  NHAP_TAY
+  /// Sinh từ khóa đào tạo đạt (việc M19-7b).
+  DAO_TAO
+}
+
+enum CompetencyEvidenceKind {
+  CONG_TRINH
+  CHUNG_CHI
+  DAO_TAO
+  TEP
+  GHI_CHU
+}
+
+/// Khung năng lực (cấu hình): mô tả từng cấp do 368 viết; phần mềm chỉ có ví dụ để chạy thử.
+model Competency {
+  id                String          @id @default(uuid()) @db.Uuid
+  code              String          @unique
+  name              String
+  group             CompetencyGroup
+  /// Số cấp (mặc định 4).
+  levels            Int             @default(4)
+  /// Mô tả từng cấp: ["cấp 1…", "cấp 2…", …].
+  levelDescriptions Json            @default("[]")
+  active            Boolean         @default(true)
+  createdById       String?         @db.Uuid
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  requirements JobTitleRequirement[]
+  assessments  CompetencyAssessment[]
+}
+
+/// Yêu cầu NỘI BỘ của 368 theo chức danh (yêu cầu theo luật cho chỉ huy trưởng vẫn ở quy tắc PL-09 của M1, không chép sang đây).
+model JobTitleRequirement {
+  id           String             @id @default(uuid()) @db.Uuid
+  jobTitleId   String             @db.Uuid
+  kind         JobRequirementKind
+  competencyId String?            @db.Uuid
+  minLevel     Int?
+  /// Mã loại chứng chỉ (cấu hình nhanSu.loaiChungChi).
+  certType     String?
+  minGrade     CapabilityGrade?
+  minMonths    Int?
+  /// Mã loại công trình (cùng danh mục của M17); trống = mọi loại.
+  workTypeCode String?
+  workGrade    WorkGrade?
+  minCount     Int?
+  note         String?
+  sortOrder    Int                @default(0)
+  createdAt    DateTime           @default(now())
+
+  jobTitle   JobTitle    @relation(fields: [jobTitleId], references: [id], onDelete: Cascade)
+  competency Competency? @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+
+  @@index([jobTitleId])
+  @@index([competencyId])
+}
+
+/// Chứng chỉ của nhân viên. Trạng thái (còn hạn, sắp hết hạn, hết hạn) tính khi đọc, không lưu.
+model EmployeeCertificate {
+  id          String            @id @default(uuid()) @db.Uuid
+  employeeId  String            @db.Uuid
+  /// Mã loại chứng chỉ (cấu hình nhanSu.loaiChungChi).
+  certType    String
+  field       String?
+  /// Hạng — chỉ với chứng chỉ hành nghề.
+  grade       CapabilityGrade?
+  /// Loại máy (M13) — chỉ với chứng chỉ vận hành máy.
+  machineType String?
+  number      String?
+  issuer      String?
+  issueDate   DateTime?         @db.Date
+  /// Trống = không hạn.
+  expiryDate  DateTime?         @db.Date
+  source      CertificateSource @default(NHAP_TAY)
+  /// Tệp bản chụp (EmployeeFile của cùng nhân viên).
+  fileId      String?           @db.Uuid
+  note        String?
+  createdById String?           @db.Uuid
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([expiryDate])
+}
+
+/// Đánh giá năng lực — chỉ thêm; đánh giá mới nhất (ngày, rồi thời điểm ghi) của mỗi năng lực là cấp hiện tại.
+model CompetencyAssessment {
+  id           String   @id @default(uuid()) @db.Uuid
+  employeeId   String   @db.Uuid
+  competencyId String   @db.Uuid
+  level        Int
+  assessedOn   DateTime @db.Date
+  /// Người đánh giá (User.id) — không phải chính nhân viên.
+  assessorId   String   @db.Uuid
+  note         String?
+  createdAt    DateTime @default(now())
+
+  employee   Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  competency Competency           @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  evidence   CompetencyEvidence[]
+
+  @@index([employeeId, competencyId, assessedOn])
+}
+
+/// Thực chứng của một đánh giá: CONG_TRINH → EmployeeProjectHistory, CHUNG_CHI → EmployeeCertificate, DAO_TAO → TrainingAttendance
+/// (việc M19-7b), TEP → EmployeeFile, GHI_CHU → chỉ ghi chú. `refId` phải thuộc đúng nhân viên được đánh giá.
+model CompetencyEvidence {
+  id           String                 @id @default(uuid()) @db.Uuid
+  assessmentId String                 @db.Uuid
+  kind         CompetencyEvidenceKind
+  refId        String?                @db.Uuid
+  note         String?
+
+  assessment CompetencyAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@index([assessmentId])
 }

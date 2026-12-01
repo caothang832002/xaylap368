@@ -100,6 +100,7 @@ import { AttendanceController } from './personnel/attendance.controller.js';
 import { PayrollController } from './payroll/payroll.controller.js';
 import { SalaryAdvancesController } from './payroll/salary-advances.controller.js';
 import { EmployeeHistoryController } from './personnel/employee-history.controller.js';
+import { CompetencyController } from './personnel/competency.controller.js';
 import { DossiersController } from './dossiers/dossiers.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
@@ -151,6 +152,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AttendanceController, // M19-4: chấm công văn phòng, ngày lễ, đơn nghỉ, phép năm, bảng công tháng hợp nhất (PL-52 cảnh báo)
     LaborContractsController, // M19-2: hợp đồng lao động, phụ lục, giá trị hiệu lực tại ngày, PL-57, PL-61 (cảnh báo)
     EmployeeHistoryController, // M19-3: công trình đã làm, tổng kinh nghiệm
+    CompetencyController, // M19-7: khung năng lực, yêu cầu chức danh, chứng chỉ, đánh giá, khoảng thiếu
     RemindersController,
     DiaryController,
     StopOrdersController,
