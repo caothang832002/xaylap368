@@ -24,6 +24,7 @@ import * as schedule from '../../app/web/src/schedule/model';
 import * as stock from '../../app/web/src/stock/model';
 import { ATTENDANCE_LABELS, MACHINE_STATUS_LABELS } from '../../app/web/src/timesheet/model';
 import * as work from '../../app/web/src/work/model';
+import * as periodicReports from '../../app/web/src/work/periodic-report-model';
 import { mockServer } from './helpers';
 
 // Bỏ CR để lời chú thích `//` vẫn bị cắt khi tệp xuống dòng kiểu CR LF (Windows).
@@ -111,6 +112,11 @@ describe('GL-7 nhãn tiếng Việt cho danh mục', () => {
       ['loại sự kiện việc', work.EVENT_LABELS, 'WorkTaskEventKind'],
       ['trạng thái gia hạn việc', work.EXTENSION_STATUS_LABELS, 'WorkTaskExtensionStatus'],
       ['quy luật việc định kỳ', work.RECURRING_RULE_LABELS, 'RecurringRule'],
+      ['đối tượng báo cáo định kỳ', periodicReports.REPORT_SUBJECT_LABELS, 'PeriodicReportSubject'],
+      ['chu kỳ báo cáo định kỳ', periodicReports.REPORT_CYCLE_LABELS, 'PeriodicReportCycle'],
+      ['loại phần báo cáo định kỳ', periodicReports.REPORT_SECTION_KIND_LABELS, 'ReportSectionKind'],
+      ['trạng thái báo cáo định kỳ', periodicReports.REPORT_STATUS_LABELS, 'PeriodicReportStatus'],
+      ['loại nhận xét báo cáo định kỳ', periodicReports.REPORT_COMMENT_KIND_LABELS, 'PeriodicReportCommentKind'],
     ];
     const gaps = Object.fromEntries(pairs.map(([ten, map, n]) => [`${ten} (${n})`, missing(map, n)]).filter(([, v]) => v.length > 0));
     expect(gaps).toEqual({});

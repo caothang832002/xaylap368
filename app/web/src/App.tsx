@@ -71,6 +71,9 @@ import { PayrollPeriodPage, PayrollPeriodsPage } from './pages/PayrollPage';
 import { PayComponentsPage, SalaryAdvancesPage } from './pages/PayrollSetupPage';
 import { TrainingPage } from './pages/TrainingPage';
 import { TrainingSessionPage } from './pages/TrainingSessionPage';
+import { PeriodicReportDetailPage } from './pages/PeriodicReportDetailPage';
+import { PeriodicReportListPage } from './pages/PeriodicReportListPage';
+import { PeriodicReportTemplatePage } from './pages/PeriodicReportTemplatePage';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -292,6 +295,10 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'nang-luc-dao-tao' && page && <TrainingPage tab={route.tab} />}
       {route.page === 'buoi-dao-tao' && page && <TrainingSessionPage key={route.id} id={route.id} />}
       {route.page === 'lap-hop-dong-ld' && page && <LaborContractEditPage key={`${route.id}:${route.fromId ?? ''}:${route.editId ?? ''}`} employeeId={route.id} fromId={route.fromId} editId={route.editId} />}
+      {/* M20-5: báo cáo định kỳ — của tôi, tôi nhận, toàn công ty, chi tiết/lập (lưu nháp offline), mẫu và xem trước. */}
+      {route.page === 'bao-cao-dinh-ky' && page && <PeriodicReportListPage tab={route.tab} />}
+      {route.page === 'chi-tiet-bao-cao-dinh-ky' && page && <PeriodicReportDetailPage id={route.id} />}
+      {route.page === 'mau-bao-cao-dinh-ky' && page && <PeriodicReportTemplatePage id={route.id} />}
     </AppShell>
   );
 }

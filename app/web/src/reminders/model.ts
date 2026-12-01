@@ -98,9 +98,10 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   if (loai === 'MOC_HOP_DONG') return `moc/${id}`;
   // M17-4: đấu thầu — hạn nộp mở cơ hội, hạn làm rõ mở danh sách cơ hội; chứng chỉ doanh nghiệp chờ màn hình Hồ sơ năng lực (M17-4c).
   if (loai === 'DAU_THAU') return bidReminderPath(id, khoa);
-  // M20-2: việc mở được cả khi không gắn dự án. Tóm tắt về Việc của tôi; mẫu định kỳ về đúng mẫu.
+  // M20-2, M20-5: việc và báo cáo định kỳ mở được cả khi không gắn dự án. Tóm tắt về Việc của tôi; mẫu định kỳ về đúng mẫu; báo cáo định kỳ về đúng kỳ báo cáo.
   if (loai === 'CONG_VIEC') {
     if (id === 'tom-tat' || khoa?.includes(':tom-tat:')) return 'viec-cua-toi';
+    if (khoa?.startsWith('bc:')) return `bao-cao-dinh-ky/${id}`;
     if (khoa?.includes(':mau:')) return `cong-viec/dinh-ky/${id}`;
     return `cong-viec/${id}`;
   }

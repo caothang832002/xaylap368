@@ -20,6 +20,7 @@ import { isTemplateTab, type TemplateTab } from './projects/template-model';
 import { isEmployeeTab, type EmployeeTab } from './hr/model';
 import { isPayrollTab, type PayrollTab } from './hr/payroll';
 import { isTrainingTab, type TrainingTab } from './hr/training';
+import { isPeriodicReportTab, type PeriodicReportTab } from './work/periodic-report-model';
 
 export type Route =
   | { page: 'du-an' }
@@ -105,7 +106,10 @@ export type Route =
   | { page: 'tam-ung-luong' }
   | { page: 'thanh-phan-luong' }
   | { page: 'nang-luc-dao-tao'; tab: TrainingTab }
-  | { page: 'buoi-dao-tao'; id: string };
+  | { page: 'buoi-dao-tao'; id: string }
+  | { page: 'bao-cao-dinh-ky'; tab: PeriodicReportTab }
+  | { page: 'chi-tiet-bao-cao-dinh-ky'; id: string }
+  | { page: 'mau-bao-cao-dinh-ky'; id: string | null };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -228,6 +232,19 @@ export function parseRoute(hash: string): Route {
   }
   // M19-9 (docs/52 mục 6.7): trang Của tôi của mọi người có hồ sơ nhân viên nối tài khoản.
   if (parts[0] === 'cua-toi') return { page: 'cua-toi' };
+  // M20-5 (docs/53 mục 6.2): báo cáo định kỳ — của tôi, tôi nhận, toàn công ty, mẫu báo cáo (lập/sửa/xem trước), chi tiết một kỳ.
+  if (parts[0] === 'bao-cao-dinh-ky') {
+    const second = (parts[1] ?? '').split('?')[0];
+    const third = (parts[2] ?? '').split('?')[0];
+    if (!second) return { page: 'bao-cao-dinh-ky', tab: 'cua-toi' };
+    if (second === 'mau') {
+      if (third === 'lap') return { page: 'mau-bao-cao-dinh-ky', id: null };
+      if (third) return { page: 'mau-bao-cao-dinh-ky', id: third };
+      return { page: 'bao-cao-dinh-ky', tab: 'mau' };
+    }
+    if (isPeriodicReportTab(second)) return { page: 'bao-cao-dinh-ky', tab: second };
+    return { page: 'chi-tiet-bao-cao-dinh-ky', id: second };
+  }
   // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
   if (parts[0] === 'tong-quan') return { page: 'tong-quan', tab: isOverviewTab(parts[1]) ? parts[1] : 'tien' };
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.
