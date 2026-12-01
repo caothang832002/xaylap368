@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { accessFacts, canSeeTask, commandsProject, isRelated, type AccessFacts, type TaskAccessRow } from './work-access.js';
 import { approvalWaitExceeded, lateWorkingDays, parseDue, pausedWorkingDays, shiftDue } from './work-calendar.js';
 import { GIAO_VIEC_SETTING_KEY, giaoViecConfig, giaoViecConfigFrom, type GiaoViecConfig } from './work-config.js';
+import { generatePeriodicReports } from './periodic-report-generate.js';
 import { generateRecurringTasks } from './work-generate.js';
 import { LINK_TYPES, presentLink } from './work-links.js';
 
@@ -205,9 +206,10 @@ export class WorkTasksController {
         if (changed) done += 1;
       }
     }
-    // Sinh việc định kỳ kể cả khi tắt tự hoàn thành. Việc mới không ở trạng thái chờ duyệt nên không bị đóng ngay.
+    // Sinh việc định kỳ và kỳ báo cáo định kỳ kể cả khi tắt tự hoàn thành. Việc mới không ở trạng thái chờ duyệt nên không bị đóng ngay.
     const generated = await generateRecurringTasks(this.prisma, now);
-    return { daXuLy: done, sinhMoi: generated.sinhMoi, boQua: generated.boQua };
+    const reports = await generatePeriodicReports(this.prisma, now);
+    return { daXuLy: done, sinhMoi: generated.sinhMoi, boQua: generated.boQua, baoCaoSinhMoi: reports.sinhMoi };
   }
 
   @Get('cong-viec')

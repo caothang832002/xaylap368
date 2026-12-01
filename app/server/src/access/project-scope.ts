@@ -207,6 +207,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
     'Mẫu việc định kỳ M20-2 (docs/53 mục 3.1): projectId tùy chọn. Người giao và người thực hiện phải thấy mẫu kể cả khi không có vai trò ở dự án. Bộ điều khiển src/work/work-recurring.controller.ts tự lọc theo người giao, người thực hiện và quyền VIEC_DINH_KY_SUA.',
   TrainingSession:
     'Buổi đào tạo M19-7b (docs/52 mục 3.7, 5): projectId tùy chọn (đào tạo tại công trường), buổi ở văn phòng không thuộc dự án. Lớp lọc chung loại hàng projectId null. Phòng nhân sự không có DU_AN_XEM mà vẫn lập, xem. Bộ điều khiển src/personnel/training.controller.ts kiểm DAO_TAO_SUA (toàn công ty, hoặc theo dự án với buổi của dự án đó) hoặc NHAN_SU_HO_SO_XEM toàn công ty.',
+  PeriodicReport:
+    'Báo cáo định kỳ M20-4 (docs/53 mục 3.4, 4.7): projectId tùy chọn (chỉ có với báo cáo đối tượng DU_AN; báo cáo CA_NHAN và DON_VI có projectId null). Người lập và người nhận được cấu hình phải thấy báo cáo; số liệu tiền trong phần tự động được che theo quyền xem tiền của từng người xem tại bộ điều khiển src/work/periodic-reports.controller.ts.',
   ChatConversation:
     'Nhắn tin M29-1 (docs/62 mục 3.1, 4.8): projectId tùy chọn và không phải cửa đọc. Cuộc trò chuyện 1–1 không thuộc dự án; nhóm có thể gắn dự án. Quyền đọc chỉ là thành viên — quản trị, ban giám đốc không đọc trộm cuộc trò chuyện mình không tham gia. Lớp lọc chung loại hàng projectId null và không diễn tả được thành viên ngoài dự án. Bộ điều khiển src/chat/chat.controller.ts tự kiểm thành viên.',
 };

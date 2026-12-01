@@ -127,6 +127,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
     mucDich: 'Lưu vết mỗi lần AI đề xuất và người duyệt (PL-18).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Văn bản tự do có thể chứa tên người. Chỉ gửi ra dịch vụ ngoài khi dự án bật cho phép (mặc định tắt).',
   },
+  // M20-4 (docs/53 mục 4.9; PL-17): báo cáo định kỳ cá nhân là dữ liệu về người lao động. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'BAO_CAO_DINH_KY_CA_NHAN', chuThe: 'NGUOI_DUNG', ten: 'Báo cáo định kỳ cá nhân và nhận xét',
+    truong: ['PeriodicReport.authorId', 'PeriodicReport.manualContent', 'PeriodicReport.nextPlanItems', 'PeriodicReport.returnReason', 'PeriodicReportComment.content'],
+    mucDich: 'Theo dõi kết quả công việc định kỳ của cá nhân, vướng mắc, kế hoạch kỳ sau và nhận xét của người nhận (M20).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Không gửi nội dung báo cáo ra AI ngoài ở bản này. ' + KEEP_DOCUMENT,
+  },
 ];
 
 /** Cột trỏ tới người dùng trên chứng từ, vết thao tác: GIỮ khi xử lý yêu cầu xóa, đếm để báo trong kết quả. */
@@ -435,6 +443,14 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ChatDataNoticeAck.userId',
   'ChatNotificationPref.userId',
   'ChatPushIntent.userId',
+  // M20-4 (docs/53 mục 3.4, 4.9; PL-17): mẫu và kỳ báo cáo định kỳ, người nhận, nhận xét, tệp đính kèm — chứng từ quản trị, giữ.
+  'ReportTemplate.createdById',
+  'PeriodicReport.authorId',
+  'PeriodicReport.viewedById',
+  'PeriodicReport.returnedById',
+  'PeriodicReportRecipient.userId',
+  'PeriodicReportComment.authorId',
+  'PeriodicReportFile.uploadedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

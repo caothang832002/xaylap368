@@ -135,7 +135,91 @@ export async function workReminders(prisma: PrismaService, me: UserContext, at: 
     }
   }
   items.push(...(await stoppedTemplates(prisma, me, day, config)));
+  items.push(...(await periodicReportReminders(prisma, me, at, day, config)));
   return items;
+}
+
+/** M20-4 (docs/53 mục 4.7): nhắc báo cáo định kỳ — đến hạn và quá hạn mỗi ngày cho người lập; chưa xem sau N ngày làm việc cho người nhận. */
+async function periodicReportReminders(
+  prisma: PrismaService,
+  me: UserContext,
+  at: Date,
+  day: string,
+  config: Awaited<ReturnType<typeof giaoViecConfig>>,
+): Promise<WorkReminder[]> {
+  if (me.external) return [];
+  const out: WorkReminder[] = [];
+  const userId = me.userId;
+
+  const pendingAuthor = await prisma.periodicReport.findMany({
+    where: { authorId: userId, status: { in: ['CHUA_LAP', 'NHAP', 'TRA_LAI'] } },
+    include: { template: { select: { name: true } } },
+    orderBy: { dueAt: 'asc' },
+    take: 200,
+  });
+  for (const report of pendingAuthor) {
+    const dueDay = vnDate(report.dueAt);
+    const label = `Báo cáo định kỳ "${report.template.name}" (${report.periodKey})`;
+    if (at.getTime() > report.dueAt.getTime() || day > dueDay) {
+      out.push({
+        loai: 'CONG_VIEC',
+        id: report.id,
+        khoaId: `bc:${report.id}:qua-han:${day}`,
+        duAnId: report.projectId,
+        moTa: `${label}: quá hạn nộp`,
+        hetHan: report.dueAt,
+        muc: { kind: 'QUA_HAN', daysLeft: daysBetween(at, report.dueAt) },
+      });
+    } else if (day === dueDay) {
+      out.push({
+        loai: 'CONG_VIEC',
+        id: report.id,
+        khoaId: `bc:${report.id}:den-han`,
+        duAnId: report.projectId,
+        moTa: `${label}: đến hạn nộp hôm nay`,
+        hetHan: report.dueAt,
+        muc: levelMoc(0, at, report.dueAt),
+      });
+    }
+  }
+
+  const waitingReview = await prisma.periodicReportRecipient.findMany({
+    where: {
+      userId,
+      viewedAt: null,
+      report: { status: 'DA_NOP', submittedAt: { not: null } },
+    },
+    include: {
+      report: {
+        select: {
+          id: true,
+          periodKey: true,
+          projectId: true,
+          submittedAt: true,
+          template: { select: { name: true, reviewWaitDays: true } },
+        },
+      },
+    },
+    take: 200,
+  });
+  for (const row of waitingReview) {
+    const report = row.report;
+    if (!report.submittedAt) continue;
+    const waitDays = report.template.reviewWaitDays ?? 3;
+    if (workingDaysAfter(vnDate(report.submittedAt), day, config) > waitDays) {
+      out.push({
+        loai: 'CONG_VIEC',
+        id: report.id,
+        khoaId: `bc:${report.id}:cho-xem`,
+        duAnId: report.projectId,
+        moTa: `Báo cáo định kỳ "${report.template.name}" (${report.periodKey}): đã nộp, chờ xem`,
+        hetHan: report.submittedAt,
+        muc: levelMoc(0, at, report.submittedAt),
+      });
+    }
+  }
+
+  return out;
 }
 
 async function stoppedTemplates(prisma: PrismaService, me: UserContext, day: string, config: Awaited<ReturnType<typeof giaoViecConfig>>): Promise<WorkReminder[]> {

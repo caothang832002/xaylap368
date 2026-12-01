@@ -5811,6 +5811,8 @@ model WorkTask {
   recurringTaskId     String?              @db.Uuid
   /// Ngày sinh của kỳ. Cùng mẫu và cùng ngày chỉ một việc.
   occurrenceOn        DateTime?            @db.Date
+  /// Kỳ báo cáo định kỳ sinh ra việc này từ kế hoạch kỳ sau (M20-4).
+  periodicReportId    String?              @db.Uuid
   source              WorkTaskSource       @default(TAY)
   /// Người duyệt kết quả được chỉ định. Trống = người giao. Không được là người thực hiện.
   reviewerId          String?              @db.Uuid
@@ -5838,6 +5840,7 @@ model WorkTask {
   @@index([projectId])
   @@index([parentId])
   @@index([orgUnitId])
+  @@index([periodicReportId])
   @@index([status])
 }
 
@@ -7710,4 +7713,180 @@ model TrainingAttendance {
   @@unique([sessionId, workerId])
   @@index([employeeId])
   @@index([workerId])
+}
+
+// ---------------------------------------------------------------------------
+// M20-4 (docs/53 mục 3.4, 4.7; PL-17): báo cáo định kỳ (mẫu, phần, kỳ báo cáo, người nhận, nhận xét, tệp).
+// PeriodicReport miễn lọc phạm vi dự án (projectId tùy chọn, chỉ có khi đối tượng DU_AN — xem SCOPE_EXEMPT_MODELS).
+// Khóa ngoại sang Project, OrgUnit, User nằm trong migration SQL.
+// ---------------------------------------------------------------------------
+
+enum PeriodicReportSubject {
+  CA_NHAN
+  DON_VI
+  DU_AN
+}
+
+enum PeriodicReportCycle {
+  TUAN
+  THANG
+  QUY
+}
+
+enum ReportSectionKind {
+  VIEC_TRONG_KY
+  CHI_TIEU
+  SO_LIEU_DU_AN
+  VIET_TAY
+  KE_HOACH_KY_SAU
+}
+
+enum PeriodicReportStatus {
+  CHUA_LAP
+  NHAP
+  DA_NOP
+  DA_XEM
+  TRA_LAI
+}
+
+enum PeriodicReportCommentKind {
+  NHAN_XET
+  TRA_LAI
+}
+
+/// Mẫu báo cáo định kỳ (cấu hình, theo đối tượng CA_NHAN / DON_VI / DU_AN và chu kỳ TUAN / THANG / QUY).
+model ReportTemplate {
+  id             String                @id @default(uuid()) @db.Uuid
+  code           String                @unique
+  name           String
+  subjectType    PeriodicReportSubject
+  cycle          PeriodicReportCycle
+  /// Ngày hạn trong chu kỳ: 1–7 (thứ) cho TUAN; 1–31 cho THANG và QUY (kẹp ngày cuối tháng).
+  dueDay         Int
+  /// Giờ hạn trong ngày theo giờ Việt Nam (HH:mm), ví dụ "17:00".
+  dueTime        String                @default("17:00")
+  /// Số ngày làm việc chờ người nhận xem trước khi nhắc (mặc định 3).
+  reviewWaitDays Int                   @default(3)
+  /// Điều kiện áp cho: chức danh, đơn vị, vai trò dự án, giai đoạn dự án, danh sách người/dự án.
+  appliesTo      Json                  @default("{}")
+  /// Cấu hình người nhận: QUAN_LY_TRUC_TIEP, TRUONG_DON_VI, GIAM_DOC_DU_AN, vai trò toàn công ty, danh sách người.
+  recipients     Json                  @default("{}")
+  enabled        Boolean               @default(true)
+  createdById    String                @db.Uuid
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  sections ReportTemplateSection[]
+  reports  PeriodicReport[]
+
+  @@index([subjectType, enabled])
+}
+
+/// Phần trong mẫu báo cáo định kỳ, sắp theo thứ tự.
+model ReportTemplateSection {
+  id         String            @id @default(uuid()) @db.Uuid
+  templateId String            @db.Uuid
+  sortOrder  Int
+  kind       ReportSectionKind
+  title      String
+  prompt     String?
+  required   Boolean           @default(false)
+  /// Cấu hình riêng theo loại phần: maChiTieu (CHI_TIEU), muc (SO_LIEU_DU_AN).
+  config     Json?
+
+  template ReportTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId, sortOrder])
+}
+
+/// Kỳ báo cáo định kỳ. Mỗi mẫu + đối tượng + kỳ đúng một bản (ràng buộc duy nhất).
+/// Không khai quan hệ Prisma sang Project (miễn lớp lọc phạm vi — xem SCOPE_EXEMPT_MODELS).
+model PeriodicReport {
+  id               String                @id @default(uuid()) @db.Uuid
+  templateId       String                @db.Uuid
+  periodKey        String
+  periodFrom       DateTime              @db.Date
+  periodTo         DateTime              @db.Date
+  subjectType      PeriodicReportSubject
+  /// User.id (CA_NHAN), OrgUnit.id (DON_VI), hoặc Project.id (DU_AN).
+  subjectId        String                @db.Uuid
+  projectId        String?               @db.Uuid
+  orgUnitId        String?               @db.Uuid
+  authorId         String                @db.Uuid
+  dueAt            DateTime
+  status           PeriodicReportStatus  @default(CHUA_LAP)
+  submittedAt      DateTime?
+  /// Thời điểm nộp lần đầu — giữ nguyên khi bị trả lại và nộp lại để tính trễ theo lần nộp đầu.
+  firstSubmittedAt DateTime?
+  late             Boolean               @default(false)
+  /// Bản chụp số liệu tự động lúc nộp (lưu giá trị thô chưa che; khi đọc sẽ che theo quyền người xem).
+  autoSnapshot     Json?
+  autoCalculatedAt DateTime?
+  /// Nội dung viết tay theo từng phần: map phanId -> chuỗi nội dung.
+  manualContent    Json                  @default("{}")
+  /// Danh sách dòng kế hoạch kỳ sau (tạo việc M20 nguồn BAO_CAO khi nộp).
+  nextPlanItems    Json                  @default("[]")
+  viewedById       String?               @db.Uuid
+  viewedAt         DateTime?
+  returnReason     String?
+  returnedById     String?               @db.Uuid
+  returnedAt       DateTime?
+  returnCount      Int                   @default(0)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  template   ReportTemplate            @relation(fields: [templateId], references: [id])
+  recipients PeriodicReportRecipient[]
+  comments   PeriodicReportComment[]
+  files      PeriodicReportFile[]
+
+  @@unique([templateId, subjectType, subjectId, periodFrom, periodTo])
+  @@index([authorId, status])
+  @@index([subjectType, orgUnitId, periodFrom, periodTo])
+  @@index([projectId])
+  @@index([dueAt])
+}
+
+/// Người nhận của một kỳ báo cáo định kỳ (giải từ cấu hình mẫu khi sinh kỳ).
+model PeriodicReportRecipient {
+  id       String    @id @default(uuid()) @db.Uuid
+  reportId String    @db.Uuid
+  userId   String    @db.Uuid
+  viewedAt DateTime?
+
+  report PeriodicReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, userId])
+  @@index([userId])
+}
+
+/// Nhận xét và lý do trả lại của một kỳ báo cáo định kỳ.
+model PeriodicReportComment {
+  id        String                    @id @default(uuid()) @db.Uuid
+  reportId  String                    @db.Uuid
+  authorId  String                    @db.Uuid
+  kind      PeriodicReportCommentKind @default(NHAN_XET)
+  content   String
+  createdAt DateTime                  @default(now())
+
+  report PeriodicReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, createdAt])
+}
+
+/// Tệp đính kèm của kỳ báo cáo định kỳ (dùng chung cho cả báo cáo cá nhân, đơn vị và dự án).
+model PeriodicReportFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  reportId     String   @db.Uuid
+  fileName     String
+  mimeType     String
+  size         Int
+  sha256       String
+  storageKey   String
+  uploadedById String   @db.Uuid
+  createdAt    DateTime @default(now())
+
+  report PeriodicReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
 }
