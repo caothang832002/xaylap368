@@ -18,11 +18,13 @@ import { loadSampleTemplates } from './sample-templates.js';
 import { COMPANY_PROGRESS_KEY, companyBudgetMs, loadCompanyStep, type CompanyProgress } from './fake-company-loader.js';
 import { loadLaborAndMachines } from './fake-labor-loader.js';
 import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
+import { loadHrTraining } from './fake-hr-training-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
 const DEFAULT_CHAIN_FILE = resolve(here, '../../../../data/gia-lap/chuoi-toan-trinh.json');
 const DEFAULT_COMPANY_FILE = resolve(here, '../../../../data/gia-lap/cong-ty-gia-lap.json');
+const DEFAULT_HR_FILE = resolve(here, '../../../../data/gia-lap/m19-nang-luc-dao-tao.json');
 
 
 async function main(): Promise<void> {
@@ -157,6 +159,26 @@ async function main(): Promise<void> {
       if (step.xong) console.log(step.daNapLanNay.length ? 'Đã nạp xong bộ công ty giả lập (20 dự án).' : 'Bộ công ty giả lập đã nạp đủ; bỏ qua.');
       else console.log(`Bộ công ty giả lập: lần này nạp ${step.daNapLanNay.length} phần, còn ${step.conLai.length} phần — lần cập nhật sau nạp tiếp.`);
       if (step.dangDo.length) console.log(`Cảnh báo: ${step.dangDo.length} phần dự án bị ngắt giữa chừng ở lần trước, không nạp lại: ${step.dangDo.join(', ')}.`);
+    }
+    // M19-11b: bộ nhân sự – năng lực – đào tạo (5 nhân viên GL-NS-xxx ở đơn vị có sẵn đầu tiên, hợp đồng, chấm công tháng trước đã chốt,
+    // kỳ lương nháp). Mã GL-NS-001 đã có thì bỏ qua. SEED_NHAN_SU=khong để tắt.
+    if (process.env.SEED_NHAN_SU !== 'khong') {
+      const hrData = JSON.parse(readFileSync(process.env.SEED_NHAN_SU_FILE ?? DEFAULT_HR_FILE, 'utf8'));
+      const unit = await prisma.orgUnit.findFirst({ where: { validTo: null }, orderBy: [{ createdAt: 'asc' }, { code: 'asc' }] });
+      if (!unit) {
+        console.log('Chưa có đơn vị nào; bỏ qua bộ nhân sự giả lập.');
+      } else {
+        const hr = await loadHrTraining(api, {
+          today: new Date(), donViId: unit.id, suffix: '', password, adminToken,
+          employeeExists: async (code) => (await prisma.employee.count({ where: { code } })) > 0,
+        }, hrData);
+        if (hr.boQua) console.log(`Nhân viên ${hrData.nhanVien[0].ma} đã có; bỏ qua bộ nhân sự giả lập.`);
+        else {
+          console.log(`Đã nạp bộ nhân sự giả lập vào đơn vị ${unit.name}: ${Object.keys(hr.nhanVien).length} nhân viên, ${hr.hopDongIds.length} hợp đồng lao động, ${hr.buoiIds.length} buổi đào tạo, ${hr.soNgayCong} ngày công tháng ${hr.thang}${hr.kyLuongId ? ', 1 kỳ lương nháp' : ''}.`);
+          for (const note of hr.ghiChu) console.log(`  ${note}`);
+          for (const [role, username] of Object.entries(hr.taiKhoan)) console.log(`  ${role.padEnd(20)} ${username}`);
+        }
+      }
     }
     // M26-5: hai mẫu giả lập cầu và đường. Mã đã có thì bỏ qua. Chạy cả khi tắt bộ công ty.
     const mau = await loadSampleTemplates(api, adminToken);

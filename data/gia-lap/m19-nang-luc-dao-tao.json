@@ -67,6 +67,33 @@
       "nguoiHoc": [{ "nhanVien": "ks2" }, { "nhanVien": "ks3" }],
       "ghiChu": "Buổi sắp diễn ra: chưa điểm danh, chưa ghi kết quả." }
   ],
+  "nguoiDung": [
+    { "tenDangNhap": "nhansu.m19.gialap", "hoTen": "Nhân sự giả lập M19", "vaiTro": "PHONG_NHAN_SU" },
+    { "tenDangNhap": "ketoan.m19.gialap", "hoTen": "Kế toán giả lập M19", "vaiTro": "KE_TOAN" },
+    { "tenDangNhap": "ktt.m19.gialap", "hoTen": "Kế toán trưởng giả lập M19", "vaiTro": "KE_TOAN_TRUONG" }
+  ],
+  "hopDongLaoDong": [
+    { "nhanVien": "ks1", "so": "GL-HDLD-001", "loai": "KHONG_XAC_DINH_THOI_HAN", "hieuLucTu": "2024-03-01", "luong": "15000000", "phuCap": [{ "thanhPhan": "Ăn trưa", "soTien": "730000" }] },
+    { "nhanVien": "ks2", "so": "GL-HDLD-002", "loai": "XAC_DINH_THOI_HAN", "hieuLucTu": "2025-08-01", "hieuLucDen": "2027-07-31", "luong": "11000000", "phuCap": [{ "thanhPhan": "Ăn trưa", "soTien": "730000" }] },
+    { "nhanVien": "ks3", "so": "GL-HDLD-003", "loai": "KHONG_XAC_DINH_THOI_HAN", "hieuLucTu": "2022-05-15", "luong": "18000000", "phuCap": [{ "thanhPhan": "Ăn trưa", "soTien": "730000" }] },
+    { "nhanVien": "cht1", "so": "GL-HDLD-004", "loai": "KHONG_XAC_DINH_THOI_HAN", "hieuLucTu": "2016-04-01", "luong": "30000000", "phuCap": [{ "thanhPhan": "Ăn trưa", "soTien": "730000" }, { "thanhPhan": "Trách nhiệm", "soTien": "3000000" }] },
+    { "nhanVien": "dt1", "so": "GL-HDLD-005", "loai": "KHONG_XAC_DINH_THOI_HAN", "hieuLucTu": "2023-10-01", "luong": "14000000", "phuCap": [{ "thanhPhan": "Ăn trưa", "soTien": "730000" }] }
+  ],
+  "chamCongVanPhong": {
+    "thang": "THANG_TRUOC",
+    "ghiChu": "Điền đủ ngày làm việc của tháng trước cho 5 nhân viên giả lập, rồi sửa vài ngày cho có làm thêm, nửa ngày; chốt bảng công của đơn vị có lý do.",
+    "ngoaiLe": [
+      { "nhanVien": "ks1", "ngayLamViecThu": 2, "kyHieu": "DI_LAM", "phutLamThem": 120 },
+      { "nhanVien": "ks2", "ngayLamViecThu": 5, "kyHieu": "NUA_NGAY" },
+      { "nhanVien": "cht1", "ngayLamViecThu": 8, "kyHieu": "CONG_TAC" }
+    ],
+    "lyDoChot": "Chốt bảng công giả lập (M19-11b): đơn vị còn người chưa chấm đủ là dữ liệu chạy thử."
+  },
+  "thanhPhanLuong": [
+    { "ma": "GL_LUONG_THEO_CONG", "ten": "Lương theo công (giả lập)", "loai": "THU_NHAP", "cachTinh": "THEO_CONG", "khoanHopDong": "LUONG", "chiuThue": true, "tinhBaoHiem": true, "thuTu": 9001 },
+    { "ma": "GL_PC_AN_TRUA", "ten": "Phụ cấp ăn trưa (giả lập)", "loai": "THU_NHAP", "cachTinh": "CO_DINH_THEO_HD", "khoanHopDong": "PHU_CAP:Ăn trưa", "thuTu": 9002 }
+  ],
+  "kyLuong": { "thang": "THANG_TRUOC", "ghiChu": "Kỳ lương nháp giả lập (M19-11b) — số giả rõ ràng, không trình, không chốt." },
   "tinhHuong": [
     "Khoảng thiếu: GL-NS-002 (không đạt khóa an toàn) thiếu năng lực đọc bản vẽ, an toàn và chứng chỉ an toàn; GL-NS-001 đạt khóa nên đủ phần an toàn; GL-NS-003 có chứng chỉ an toàn sắp hết hạn.",
     "Kế hoạch – thực hiện: dòng an toàn cơ bản (dự kiến quý 1) có một buổi 2 người có mặt (một người vắng), kinh phí thực tế 4.500.000 / 10.000.000 đồng; số thực hiện tính vào quý của ngày buổi.",
