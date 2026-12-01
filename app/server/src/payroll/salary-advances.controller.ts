@@ -50,6 +50,27 @@ export class SalaryAdvancesController {
     return rows.map((r) => this.view(me, r));
   }
 
+  /**
+   * M19-10 (docs/52 mục 6.5): chọn nhân viên khi lập tạm ứng lương — người lập lương (kế toán) không cần quyền xem hồ sơ nhân sự. Chỉ trả mã,
+   * họ tên của nhân viên chưa nghỉ việc (không lương, không dữ liệu riêng tư), bỏ chính người đang lập (không tạm ứng cho mình).
+   */
+  @Get('tam-ung-luong/nhan-vien')
+  async pickEmployees(@CurrentUser() me: UserContext, @Query() query: Record<string, string>) {
+    this.requireMaker(me);
+    const q = parseInput(z.object({ q: z.string().trim().max(100).optional() }), query ?? {});
+    const rows = await this.prisma.employee.findMany({
+      where: {
+        status: { not: 'DA_NGHI' },
+        // userId null (chưa nối tài khoản) vẫn phải hiện — NOT { userId } của SQL loại cả hàng null.
+        AND: [{ OR: [{ userId: null }, { userId: { not: me.userId } }] }, ...(q.q ? [{ OR: [{ fullName: { contains: q.q, mode: 'insensitive' as const } }, { code: { contains: q.q, mode: 'insensitive' as const } }] }] : [])],
+      },
+      select: { id: true, code: true, fullName: true },
+      orderBy: [{ code: 'asc' }],
+      take: 50,
+    });
+    return rows.map((r) => ({ id: r.id, ma: r.code, hoTen: r.fullName }));
+  }
+
   @Post('tam-ung-luong')
   async create(@CurrentUser() me: UserContext, @Body() body: unknown) {
     this.requireMaker(me);

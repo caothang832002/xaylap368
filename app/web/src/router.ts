@@ -18,6 +18,7 @@ import { isKpiTab, type KpiTab } from './kpi/model';
 import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 import { isTemplateTab, type TemplateTab } from './projects/template-model';
 import { isEmployeeTab, type EmployeeTab } from './hr/model';
+import { isPayrollTab, type PayrollTab } from './hr/payroll';
 
 export type Route =
   | { page: 'du-an' }
@@ -97,7 +98,11 @@ export type Route =
   | { page: 'lap-hop-dong-ld'; id: string; fromId: string | null; editId: string | null }
   | { page: 'cham-cong-vp'; tab: 'luoi' | 'ngay-le' }
   | { page: 'don-nghi'; tab: 'cho-duyet' | 'cua-toi' | 'tat-ca' }
-  | { page: 'cua-toi' };
+  | { page: 'cua-toi' }
+  | { page: 'bang-luong' }
+  | { page: 'ky-luong'; id: string; tab: PayrollTab }
+  | { page: 'tam-ung-luong' }
+  | { page: 'thanh-phan-luong' };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -202,6 +207,13 @@ export function parseRoute(hash: string): Route {
     if (parts[1] === 'lap') return { page: 'lap-nhan-vien' };
     // M19-9 (docs/52 mục 6.3, 6.4): chấm công văn phòng (lưới tháng; ngày lễ và phép năm), đơn nghỉ (chờ tôi duyệt, của tôi, tất cả).
     if (parts[1] === 'cham-cong') return { page: 'cham-cong-vp', tab: parts[2] === 'ngay-le' ? 'ngay-le' : 'luoi' };
+    // M19-10 (docs/52 mục 6.5): bảng lương — danh sách kỳ, tạm ứng lương, thành phần lương, một kỳ (năm thẻ).
+    if (parts[1] === 'luong') {
+      if (!parts[2]) return { page: 'bang-luong' };
+      if (parts[2] === 'tam-ung') return { page: 'tam-ung-luong' };
+      if (parts[2] === 'thanh-phan') return { page: 'thanh-phan-luong' };
+      return { page: 'ky-luong', id: parts[2], tab: isPayrollTab(parts[3]) ? parts[3] : 'bang' };
+    }
     if (parts[1] === 'don-nghi') return { page: 'don-nghi', tab: parts[2] === 'cua-toi' || parts[2] === 'tat-ca' ? parts[2] : 'cho-duyet' };
     if (parts[2] === 'sua') return { page: 'sua-nhan-vien', id: parts[1] };
     if (parts[2] === 'hop-dong' && parts[3] === 'lap') return { page: 'lap-hop-dong-ld', id: parts[1], fromId: parts[4] ?? null, editId: null };

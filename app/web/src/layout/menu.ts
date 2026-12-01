@@ -3,6 +3,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
+import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
 import { BID_MENU_PERMISSIONS } from '../bidding/model';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
@@ -96,6 +97,8 @@ export const MENU: MenuGroup[] = [
       // người xem hồ sơ); đơn nghỉ (người duyệt nghỉ, người chấm, người xem). Quản lý trực tiếp không có quyền riêng vào từ trang Của tôi.
       { id: 'cham-cong-vp', label: 'Chấm công văn phòng', icon: CalendarCheck, path: () => 'nhan-su/cham-cong', pages: ['cham-cong-vp'], anyPermission: ['CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
       { id: 'don-nghi', label: 'Đơn nghỉ', icon: CalendarOff, path: () => 'nhan-su/don-nghi', pages: ['don-nghi'], anyPermission: ['NGHI_PHEP_DUYET', 'CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
+      // M19-10 (docs/52 mục 6.5): bảng lương (kỳ lương, tạm ứng, thành phần) — người xem, lập, chốt lương toàn công ty.
+      { id: 'bang-luong', label: 'Bảng lương', icon: Banknote, path: () => 'nhan-su/luong', pages: ['bang-luong', 'ky-luong', 'tam-ung-luong', 'thanh-phan-luong'], anyPermission: PAYROLL_MENU_PERMISSIONS },
       { id: 'cau-hinh-nhan-su', label: 'Cấu hình nhân sự', icon: UserCog, path: () => 'nhan-su/cau-hinh', pages: ['cau-hinh-nhan-su'], anyPermission: ['NHAN_SU_CAU_HINH'] },
     ],
   },
