@@ -101,6 +101,10 @@ const ConfigInput = z.object({
   anhXaChucDanhVaiTro: z.array(z.object({ chucDanh: z.string(), vaiTro: z.string() })).max(100).optional(),
   // M19-4: ký hiệu công (công quy đổi phần vạn).
   kyHieuCong: z.array(z.object({ ma: z.string(), ten: z.string(), congPhanVan: z.number().int().min(0).max(10_000), tinhLuong: z.boolean(), truPhepNam: z.boolean(), loai: z.string() })).max(50).optional(),
+  // M19-7: loại chứng chỉ, báo trước hết hạn chứng chỉ, cấp bắt buộc thực chứng.
+  loaiChungChi: z.array(z.object({ ma: z.string(), ten: z.string(), hanhNghe: z.boolean(), vanHanhMay: z.boolean() })).max(50).optional(),
+  baoTruocHetHanChungChiNgay: z.number().int().min(0).max(365).optional(),
+  capCanThucChung: z.number().int().min(1).max(10).optional(),
 });
 
 interface UploadedBlob {

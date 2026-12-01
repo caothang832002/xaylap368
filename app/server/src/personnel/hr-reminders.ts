@@ -6,6 +6,9 @@
 // THU_VIEC (báo trước theo nhanSu.baoTruocHetThuViecNgay), nhân viên đang làm mà không có hợp đồng hiệu lực hôm nay.
 // "Còn chấm công" (docs/52 mục 4.2) cần chấm công văn phòng M19-4 — chưa xét ở đây.
 // Các nhắc NHAN_SU khác (chứng chỉ, đơn nghỉ, bảng công) thêm ở M19-4, M19-7.
+// M19-7 (docs/52 mục 4.7): chứng chỉ sắp hết hạn (báo trước nhanSu.baoTruocHetHanChungChiNgay) và đã hết hạn của nhân viên đang làm —
+// nhắc chính nhân viên (có tài khoản), quản lý trực tiếp và phòng nhân sự (NHAN_SU_HO_SO_SUA toàn công ty). Nhắc chỉ huy trưởng, giám đốc
+// dự án theo chứng chỉ của nhân sự chủ chốt đã nối hồ sơ: việc M19-7b.
 import { can, type UserContext } from '../access/user-context.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
@@ -17,7 +20,7 @@ const MAX_ITEMS = 500;
 type HrReminder = { loai: 'NHAN_SU'; id: string; khoaId: string; duAnId: string | null; moTa: string; hetHan: Date; muc: { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number } };
 
 export async function hrReminders(prisma: PrismaService, me: UserContext, at: Date): Promise<HrReminder[]> {
-  return [...(await accountReminders(prisma, me, at)), ...(await laborContractReminders(prisma, me, at))];
+  return [...(await accountReminders(prisma, me, at)), ...(await laborContractReminders(prisma, me, at)), ...(await certificateReminders(prisma, me, at))];
 }
 
 async function accountReminders(prisma: PrismaService, me: UserContext, at: Date): Promise<HrReminder[]> {
@@ -89,4 +92,28 @@ export async function laborContractReminders(prisma: PrismaService, me: UserCont
     out.push({ loai: 'NHAN_SU', id: e.id, khoaId: `${e.id}:khong-hop-dong`, duAnId: null, moTa: `${e.fullName} (${e.code}) đang làm việc nhưng không có hợp đồng lao động hiệu lực hôm nay`, hetHan: since, muc: { kind: 'QUA_HAN', daysLeft: Math.min(0, daysBetween(at, since)) } });
   }
   return out.slice(0, MAX_ITEMS);
+}
+
+/** M19-7: chứng chỉ sắp hết hạn, đã hết hạn (mỗi chứng chỉ một nhắc). */
+export async function certificateReminders(prisma: PrismaService, me: UserContext, at: Date): Promise<HrReminder[]> {
+  if (me.external) return [];
+  const cfg = await nhanSuConfig(prisma);
+  const hr = can(me, 'NHAN_SU_HO_SO_SUA', null);
+  const until = new Date(at.getTime() + cfg.baoTruocHetHanChungChiNgay * 86_400_000);
+  const scope = hr ? {} : { OR: [{ userId: me.userId }, { manager: { userId: me.userId } }] };
+  const rows = await prisma.employeeCertificate.findMany({
+    where: { expiryDate: { not: null, lte: until }, employee: { status: { in: ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'] }, ...scope } },
+    select: { id: true, certType: true, number: true, expiryDate: true, employee: { select: { code: true, fullName: true } } },
+    orderBy: { expiryDate: 'asc' },
+    take: MAX_ITEMS,
+  });
+  return rows.map((c) => {
+    const end = c.expiryDate!;
+    const left = daysBetween(at, end);
+    const name = cfg.loaiChungChi.find((t) => t.ma === c.certType)?.ten ?? c.certType;
+    const what = `${name}${c.number ? ` số ${c.number}` : ''} của ${c.employee.fullName} (${c.employee.code})`;
+    return left >= 0
+      ? { loai: 'NHAN_SU' as const, id: c.id, khoaId: `${c.id}:chung-chi`, duAnId: null, moTa: `${what} hết hạn ngày ${fmt(end)} — gia hạn hoặc thi lại`, hetHan: end, muc: { kind: 'MOC' as const, moc: cfg.baoTruocHetHanChungChiNgay, daysLeft: left } }
+      : { loai: 'NHAN_SU' as const, id: c.id, khoaId: `${c.id}:chung-chi`, duAnId: null, moTa: `${what} đã hết hạn ngày ${fmt(end)}`, hetHan: end, muc: { kind: 'QUA_HAN' as const, daysLeft: left } };
+  });
 }

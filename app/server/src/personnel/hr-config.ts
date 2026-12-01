@@ -37,6 +37,21 @@ export interface NhanSuConfig {
    * M19-4 (docs/52 mục 3.4): ký hiệu công. Bộ mặc định chỉ để chạy thử, 368 sửa. Công quy đổi ghi PHẦN VẠN (10.000 = 1 công).
    */
   kyHieuCong: AttendanceSymbol[];
+  /** M19-7 (docs/52 mục 3.6): loại chứng chỉ. Bộ mặc định chỉ để chạy thử, 368 sửa. */
+  loaiChungChi: CertificateType[];
+  /** M19-7 (docs/52 mục 3.4, 4.7): nhắc chứng chỉ sắp hết hạn trước số ngày này (mặc định 60). */
+  baoTruocHetHanChungChiNgay: number;
+  /** M19-7 (docs/52 mục 4.7): đánh giá năng lực đạt từ cấp này trở lên bắt buộc có ít nhất một thực chứng (mặc định 3). */
+  capCanThucChung: number;
+}
+
+export interface CertificateType {
+  ma: string;
+  ten: string;
+  /** Chứng chỉ hành nghề hoạt động xây dựng: có hạng (I, II, III). */
+  hanhNghe: boolean;
+  /** Chứng chỉ vận hành máy: ghi loại máy (M13). */
+  vanHanhMay: boolean;
 }
 
 export const ATTENDANCE_SYMBOL_KINDS = ['DI_LAM', 'NGHI_CO_LUONG', 'NGHI_KHONG_LUONG', 'CONG_TAC', 'LE'] as const;
@@ -115,7 +130,33 @@ export const DEFAULT_NHAN_SU_CONFIG: NhanSuConfig = {
     { ma: 'NGHI_KHONG_LUONG', ten: 'Nghỉ không lương', congPhanVan: 10_000, tinhLuong: false, truPhepNam: false, loai: 'NGHI_KHONG_LUONG' },
     { ma: 'NGHI_LE', ten: 'Nghỉ lễ', congPhanVan: 10_000, tinhLuong: true, truPhepNam: false, loai: 'LE' },
   ],
+  // M19-7: bộ mặc định để chạy thử (docs/52 mục 3.6), 368 sửa.
+  loaiChungChi: [
+    { ma: 'HANH_NGHE_XD', ten: 'Chứng chỉ hành nghề hoạt động xây dựng', hanhNghe: true, vanHanhMay: false },
+    { ma: 'AN_TOAN', ten: 'Chứng chỉ an toàn', hanhNghe: false, vanHanhMay: false },
+    { ma: 'VAN_HANH_MAY', ten: 'Chứng chỉ vận hành máy', hanhNghe: false, vanHanhMay: true },
+    { ma: 'NGOAI_NGU', ten: 'Ngoại ngữ', hanhNghe: false, vanHanhMay: false },
+    { ma: 'TIN_HOC', ten: 'Tin học', hanhNghe: false, vanHanhMay: false },
+    { ma: 'KHAC', ten: 'Khác', hanhNghe: false, vanHanhMay: false },
+  ],
+  baoTruocHetHanChungChiNgay: 60,
+  capCanThucChung: 3,
 };
+
+function certificateTypes(value: unknown): CertificateType[] {
+  const fallback = () => DEFAULT_NHAN_SU_CONFIG.loaiChungChi.map((x) => ({ ...x }));
+  if (!Array.isArray(value)) return fallback();
+  const seen = new Set<string>();
+  const out: CertificateType[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const { ma, ten, hanhNghe, vanHanhMay } = item as Record<string, unknown>;
+    if (typeof ma !== 'string' || !CODE.test(ma) || typeof ten !== 'string' || !ten.trim() || seen.has(ma)) continue;
+    seen.add(ma);
+    out.push({ ma, ten: ten.trim().slice(0, 200), hanhNghe: hanhNghe === true, vanHanhMay: vanHanhMay === true });
+  }
+  return out.length > 0 ? out : fallback();
+}
 
 const CODE = /^[A-Z0-9_]{1,40}$/;
 
@@ -206,6 +247,9 @@ export function nhanSuConfigFrom(value: unknown): NhanSuConfig {
     mauInHopDong: template,
     anhXaChucDanhVaiTro: titleRoles(stored.anhXaChucDanhVaiTro),
     kyHieuCong: attendanceSymbols(stored.kyHieuCong),
+    loaiChungChi: certificateTypes(stored.loaiChungChi),
+    baoTruocHetHanChungChiNgay: days(stored.baoTruocHetHanChungChiNgay, DEFAULT_NHAN_SU_CONFIG.baoTruocHetHanChungChiNgay),
+    capCanThucChung: typeof stored.capCanThucChung === 'number' && Number.isInteger(stored.capCanThucChung) && stored.capCanThucChung >= 1 && stored.capCanThucChung <= 10 ? stored.capCanThucChung : DEFAULT_NHAN_SU_CONFIG.capCanThucChung,
   };
 }
 

@@ -116,6 +116,13 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Tính lương theo công và hợp đồng, khấu trừ, tạm ứng lương; căn cứ chứng từ kế toán chi lương.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Chỉ người có LUONG_XEM (toàn công ty) và chính nhân viên thấy số tiền; xem kỳ lương ghi nhật ký truy cập nhóm HO_SO_NHAN_SU. Bảng lương đã chốt là chứng từ kế toán (PL-16): không xóa trong thời hạn lưu, ẩn danh hóa phần không bắt buộc — CHUA-DOI-CHIEU.',
   },
+  // M19-7 (docs/52 mục 3.6, 4.11; PL-17): chứng chỉ và đánh giá năng lực của nhân viên. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'NHAN_VIEN_NANG_LUC', chuThe: 'NHAN_VIEN', ten: 'Chứng chỉ, đánh giá năng lực và thực chứng của nhân viên',
+    truong: ['EmployeeCertificate.employeeId', 'EmployeeCertificate.certType', 'EmployeeCertificate.field', 'EmployeeCertificate.grade', 'EmployeeCertificate.machineType', 'EmployeeCertificate.number', 'EmployeeCertificate.issuer', 'EmployeeCertificate.issueDate', 'EmployeeCertificate.expiryDate', 'EmployeeCertificate.fileId', 'EmployeeCertificate.note', 'CompetencyAssessment.employeeId', 'CompetencyAssessment.level', 'CompetencyAssessment.assessedOn', 'CompetencyAssessment.assessorId', 'CompetencyAssessment.note', 'CompetencyEvidence.note'],
+    mucDich: 'Quản lý năng lực theo chức danh, nhắc hạn chứng chỉ, lập kế hoạch đào tạo; hồ sơ năng lực dự thầu (M17-1, chỉ chứng chỉ còn hạn).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Người có NHAN_SU_HO_SO_XEM, NANG_LUC_DANH_GIA (toàn công ty), quản lý trực tiếp và chính nhân viên xem được. Không gửi ra AI ngoài (src/personnel/hr-ai-guard.ts).',
+  },
   {
     ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
     mucDich: 'Lưu vết mỗi lần AI đề xuất và người duyệt (PL-18).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Văn bản tự do có thể chứa tên người. Chỉ gửi ra dịch vụ ngoài khi dự án bật cho phép (mặc định tắt).',
@@ -343,6 +350,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PayrollPeriod.closedById',
   'PayrollPeriod.unclosedById',
   'PayrollPeriod.paidById', // M19-6: người ghi nhận đã chi
+  // M19-7: người lập năng lực trong khung, người nhập chứng chỉ nhân viên — vết thao tác, giữ.
+  'Competency.createdById',
+  'EmployeeCertificate.createdById',
   'PayrollLineItem.editedById',
   'SalaryAdvance.createdById',
   'SalaryAdvance.decidedById',
