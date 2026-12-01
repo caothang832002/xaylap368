@@ -17,6 +17,7 @@ import { isOverviewTab, type OverviewTab } from './overview/tabs';
 import { isKpiTab, type KpiTab } from './kpi/model';
 import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 import { isTemplateTab, type TemplateTab } from './projects/template-model';
+import { isEmployeeTab, type EmployeeTab } from './hr/model';
 
 export type Route =
   | { page: 'du-an' }
@@ -86,7 +87,14 @@ export type Route =
   | { page: 'bang-viec' }
   | { page: 'viec-dinh-ky' }
   | { page: 'mau-viec'; id: string }
-  | { page: 'cau-hinh-giao-viec' };
+  | { page: 'cau-hinh-giao-viec' }
+  | { page: 'nhan-su' }
+  | { page: 'hop-dong-lao-dong' }
+  | { page: 'cau-hinh-nhan-su' }
+  | { page: 'lap-nhan-vien' }
+  | { page: 'sua-nhan-vien'; id: string }
+  | { page: 'nhan-vien'; id: string; tab: EmployeeTab }
+  | { page: 'lap-hop-dong-ld'; id: string; fromId: string | null; editId: string | null };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -180,6 +188,19 @@ export function parseRoute(hash: string): Route {
     if (second === 'dinh-ky' && third) return { page: 'mau-viec', id: third };
     if (second === 'dinh-ky') return { page: 'viec-dinh-ky' };
     return { page: 'chi-tiet-viec', id: second };
+  }
+  // M19-8 (docs/52 mục 6.1, 6.2, 6.8): nhân sự toàn công ty (không cần chọn dự án) — nhan-su (danh sách), nhan-su/hop-dong (hợp đồng
+  // lao động), nhan-su/cau-hinh, nhan-su/lap; một nhân viên nhan-su/<mã>[/<thẻ>], sửa nhan-su/<mã>/sua; lập hợp đồng
+  // nhan-su/<mã>/hop-dong/lap[/<hợp đồng cũ để điền sẵn>], sửa nháp nhan-su/<mã>/hop-dong/sua/<hợp đồng>.
+  if (parts[0] === 'nhan-su') {
+    if (!parts[1]) return { page: 'nhan-su' };
+    if (parts[1] === 'hop-dong') return { page: 'hop-dong-lao-dong' };
+    if (parts[1] === 'cau-hinh') return { page: 'cau-hinh-nhan-su' };
+    if (parts[1] === 'lap') return { page: 'lap-nhan-vien' };
+    if (parts[2] === 'sua') return { page: 'sua-nhan-vien', id: parts[1] };
+    if (parts[2] === 'hop-dong' && parts[3] === 'lap') return { page: 'lap-hop-dong-ld', id: parts[1], fromId: parts[4] ?? null, editId: null };
+    if (parts[2] === 'hop-dong' && parts[3] === 'sua' && parts[4]) return { page: 'lap-hop-dong-ld', id: parts[1], fromId: null, editId: parts[4] };
+    return { page: 'nhan-vien', id: parts[1], tab: isEmployeeTab(parts[2]) ? parts[2] : 'thong-tin' };
   }
   // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
   if (parts[0] === 'tong-quan') return { page: 'tong-quan', tab: isOverviewTab(parts[1]) ? parts[1] : 'tien' };

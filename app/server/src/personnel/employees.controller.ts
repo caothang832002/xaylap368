@@ -23,7 +23,10 @@ import { today } from '../contracts/versioning.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { Education, EmployeeKind, EmployeeStatus, JobTitleGroup } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { HOLDING_STATUSES } from '../machines/dispatch-calc.js';
+import { certificateStatus } from './competency-calc.js';
 import { appendStatusHistory, STATUS_HISTORY_SELECT, totalExperienceMonths } from './employee-dispatch.js';
+import { contractEnd, termsAt } from './labor-contract-calc.js';
 import { canSeeDecisionFiles } from './employee-files.js';
 import { NHAN_SU_SETTING_KEY, nhanSuConfig, nhanSuConfigFrom } from './hr-config.js';
 import { PRIVATE_FIELDS, privateAccess, privateView, type PrivateKey } from './hr-privacy.js';
@@ -86,6 +89,8 @@ const ListQuery = z.object({
   chucDanhId: zUuid.optional(),
   loai: enumOf(EmployeeKind).optional(),
   trangThai: enumOf(EmployeeStatus).optional(),
+  // M19-8: lọc người đang ở (điều động đã xác nhận, đang ở) một dự án hôm nay.
+  duAnId: zUuid.optional(),
 });
 
 const LinkUserInput = z.object({ taiKhoanId: zUuid.nullable() });
@@ -218,7 +223,50 @@ export class EmployeesController {
       ...(this.canViewAll(me) ? {} : { userId: me.userId }),
     };
     const rows = await this.prisma.employee.findMany({ where, include: EMPLOYEE_INCLUDE, orderBy: [{ fullName: 'asc' }, { code: 'asc' }], take: 2000 });
-    return rows.map((r) => this.summary(r));
+    const facts = await this.listFacts(rows.map((r) => r.id));
+    return rows
+      .map((r) => ({ ...this.summary(r), ...facts.get(r.id)! }))
+      .filter((r) => !q.duAnId || r.dangODuAn.some((p) => p.id === q.duAnId));
+  }
+
+  /**
+   * M19-8 (docs/52 mục 6.1): cột của danh sách nhân viên — đang ở dự án nào (điều động NHAN_VIEN đã xác nhận / đang ở phủ hôm nay),
+   * hợp đồng lao động hiệu lực hôm nay (đến ngày, kể cả phụ lục gia hạn; null = không thời hạn), số chứng chỉ sắp hết, đã hết hạn.
+   * Không có lương. Người chỉ xem được hồ sơ của mình thì chỉ nhận dòng của mình (lọc ở `where`).
+   */
+  private async listFacts(ids: string[]) {
+    const at = today();
+    const cfg = await nhanSuConfig(this.prisma);
+    const [assignments, contracts, certificates] = await Promise.all([
+      this.prisma.resourceAssignment.findMany({
+        where: { kind: 'NHAN_VIEN', employeeId: { in: ids }, projectId: { not: null }, status: { in: [...HOLDING_STATUSES] }, fromDate: { lte: at }, OR: [{ toDate: null }, { toDate: { gte: at } }] },
+        select: { employeeId: true, projectId: true },
+      }),
+      this.prisma.laborContract.findMany({ where: { employeeId: { in: ids }, status: 'HIEU_LUC' }, include: { amendments: true } }),
+      this.prisma.employeeCertificate.findMany({ where: { employeeId: { in: ids } }, select: { employeeId: true, expiryDate: true } }),
+    ]);
+    const projectIds = [...new Set(assignments.map((a) => a.projectId!))];
+    const projects = projectIds.length ? await this.prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true } }) : [];
+    const out = new Map(ids.map((id) => [id, { dangODuAn: [] as { id: string; ma: string; ten: string }[], coHopDongHieuLuc: false, hopDongDen: null as string | null, chungChiSapHet: 0, chungChiHetHan: 0 }]));
+    for (const a of assignments) {
+      const row = out.get(a.employeeId!);
+      const p = projects.find((x) => x.id === a.projectId);
+      if (row && p && !row.dangODuAn.some((x) => x.id === p.id)) row.dangODuAn.push({ id: p.id, ma: p.code, ten: p.name });
+    }
+    for (const c of contracts) {
+      const row = out.get(c.employeeId);
+      if (!row || !termsAt(c, c.amendments, at)) continue;
+      row.coHopDongHieuLuc = true;
+      row.hopDongDen = day(contractEnd(c, c.amendments));
+    }
+    for (const c of certificates) {
+      const row = out.get(c.employeeId);
+      if (!row) continue;
+      const status = certificateStatus(c.expiryDate, at, cfg.baoTruocHetHanChungChiNgay);
+      if (status === 'SAP_HET_HAN') row.chungChiSapHet += 1;
+      if (status === 'HET_HAN') row.chungChiHetHan += 1;
+    }
+    return out;
   }
 
   @Get('nhan-vien/cua-toi')
