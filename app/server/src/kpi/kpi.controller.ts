@@ -31,6 +31,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { XLSX_MIME } from '../cost/cost-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { gradeOf, gradeTableAt, gradeTableProblems, kpiCaNhanConfig, kpiCaNhanConfigFrom, KPI_CA_NHAN_SETTING_KEY, PERSONAL_KPI_BY_CODE, PERSONAL_KPIS, regulationNotice } from './kpi-personal.js';
+import { allocationWarnings, managerStepBlocked, pendingStep, REVIEW_STEP_LABELS, stepDeadlines, type ReviewStep } from './kpi-review.js';
 import { bandPoint, bandProblems, effectiveValue, formatPoint, periodProblem, totalPoint, weightProblems, type KpiBand, type KpiDirection } from './kpi-calc.js';
 import { AUTO_KPI_BY_CODE, AUTO_KPIS, type KpiRecord, type KpiResult } from './kpi-library.js';
 
@@ -64,7 +65,11 @@ const CreateInput = z.object({
 });
 const ManualInput = z.object({ giaTri: zInt, minhChung: z.string().trim().min(1, 'Chỉ tiêu nhập tay bắt buộc có minh chứng (ghi chú hoặc tệp).').max(2000), tepId: zUuid.nullable().optional() });
 const AdjustInput = z.object({ giaTri: zInt, lyDo: zReason });
-const DecideInput = z.object({ thayCho: zUuid.nullable().optional() });
+const DecideInput = z.object({ thayCho: zUuid.nullable().optional(), nhanXet: z.string().trim().max(2000).optional() });
+// M20-6b: một bước đánh giá cá nhân — giá trị chỉ cho dòng nhập tay; nhận xét từng dòng (định tính) và nhận xét chung.
+const StepLineInput = z.object({ dongId: zUuid, giaTri: zInt.nullable().optional(), nhanXet: z.string().trim().max(2000).optional() });
+const StepInput = z.object({ dong: z.array(StepLineInput).max(40).optional(), nhanXet: z.string().trim().max(4000).optional() });
+const DelegateInput = z.object({ nguoiId: zUuid, lyDo: zReason });
 const ReturnInput = z.object({ lyDo: zReason, thayCho: zUuid.nullable().optional() });
 const BulkInput = z.object({ donViId: zUuid, gomDonViCon: z.boolean().optional(), loaiKy: z.enum(['THANG', 'QUY', 'NAM']), tuNgay: z.string(), denNgay: z.string(), mauId: zUuid.nullable().optional() });
 const zPointText = z.union([z.string(), z.number()]).transform((v) => String(v)).pipe(z.string().regex(/^\d{1,6}(?:\.\d{1,4})?$/, 'Điểm là số không âm, tối đa 4 chữ số lẻ.'));
@@ -361,7 +366,8 @@ export class KpiController {
       if (!m) problems.push(`Dòng ${l.sortOrder + 1}: chỉ tiêu ${l.kpiCode} không còn trong thư viện.`);
       else {
         metas.set(l.kpiCode, m);
-        if (m.manual && l.manualValue === null) problems.push(`Dòng ${l.sortOrder + 1}: chỉ tiêu nhập tay ${m.name} chưa có giá trị.`);
+        // M20-6b: bộ cá nhân — dòng nhập tay do các bước đánh giá chấm sau khi chốt, không bắt buộc có giá trị lúc chốt.
+        if (m.manual && l.manualValue === null && card.objectKind !== 'CA_NHAN') problems.push(`Dòng ${l.sortOrder + 1}: chỉ tiêu nhập tay ${m.name} chưa có giá trị.`);
       }
     }
     if (problems.length) throw new BadRequestException({ message: 'Chưa chốt kỳ được.', chiTiet: problems });
@@ -370,8 +376,9 @@ export class KpiController {
     const computed = new Map<string, KpiResult | null>();
     for (const l of card.lines) computed.set(l.id, metas.get(l.kpiCode)!.manual ? null : await this.compute(sys, card, l));
     const excluded = await this.excludedApprovers(card);
+    const route = card.objectKind === 'CA_NHAN' ? await this.personalApprovalRoute(card) : null;
     await this.prisma.$transaction(async (tx) => {
-      const changed = await tx.kpiScorecard.updateMany({ where: { id: card.id, status: 'DANG_THEO_DOI' }, data: { status: 'CHO_DUYET', closedById: me.userId, closedAt: now, returnReason: null } });
+      const changed = await tx.kpiScorecard.updateMany({ where: { id: card.id, status: 'DANG_THEO_DOI' }, data: { status: 'CHO_DUYET', closedById: me.userId, closedAt: now, returnReason: null, ...(card.objectKind === 'CA_NHAN' ? { reviewRound: { increment: 1 } } : {}) } });
       if (changed.count !== 1) throw new ConflictException('Bộ chỉ tiêu vừa được người khác xử lý. Hãy tải lại.');
       const scored: { point: bigint | null; weightBp: number }[] = [];
       for (const l of card.lines) {
@@ -387,7 +394,8 @@ export class KpiController {
         });
       }
       await tx.kpiScorecard.update({ where: { id: card.id }, data: { totalScore: formatPoint(totalPoint(scored)) } });
-      await startDocumentApproval(tx, this.prisma, me, 'KPI', card.id, this.docInfo(card, me.userId, excluded));
+      // M20-6b: bộ cá nhân duyệt theo trưởng đơn vị thì không mở phiên M14 (xem personalApprovalRoute).
+      if (!route || route.kind === 'M14') await startDocumentApproval(tx, this.prisma, me, 'KPI', card.id, this.docInfo(card, me.userId, excluded));
       await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'CHOT_KY', projectId: card.projectId, userId: me.userId, before: { trangThai: card.status }, after: { trangThai: 'CHO_DUYET', tongDiem: formatPoint(totalPoint(scored)) } });
     });
     return this.detailView(me, card.id);
@@ -421,8 +429,9 @@ export class KpiController {
     const card = await this.viewable(me, id);
     if (card.status !== 'CHO_DUYET') throw new ConflictException(card.status === 'DA_DUYET' ? 'Bộ chỉ tiêu đã được duyệt.' : 'Bộ chỉ tiêu chưa chốt kỳ.');
     if ((await this.subjectMembers(card)).has(me.userId)) throw new ForbiddenException('Người thuộc đối tượng được đánh giá không duyệt kết quả của mình.');
-    const { thayCho } = parseInput(DecideInput, body ?? {});
+    const { thayCho, nhanXet } = parseInput(DecideInput, body ?? {});
     const excluded = await this.excludedApprovers(card);
+    if (card.objectKind === 'CA_NHAN') return this.approvePersonal(me, card, thayCho ?? null, nhanXet ?? null, excluded);
     await this.prisma.$transaction(async (tx) => {
       const result = await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'DUYET', onBehalfOfId: thayCho ?? null, legacy: { info: this.docInfo(card, card.closedById, excluded), submittedById: card.closedById, submittedAt: card.closedAt } });
       if (result.status !== 'DA_DUYET') {
@@ -444,14 +453,224 @@ export class KpiController {
     if ((await this.subjectMembers(card)).has(me.userId)) throw new ForbiddenException('Người thuộc đối tượng được đánh giá không duyệt kết quả của mình.');
     const { lyDo, thayCho } = parseInput(ReturnInput, body);
     const excluded = await this.excludedApprovers(card);
+    const route = card.objectKind === 'CA_NHAN' ? await this.personalApprovalRoute(card) : null;
+    if (route?.kind === 'TRUONG_DON_VI' && route.userId !== me.userId) throw new ForbiddenException('Chỉ trưởng đơn vị của nhân viên trả lại được bộ chỉ tiêu cá nhân này.');
     await this.prisma.$transaction(async (tx) => {
-      await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'TRA_LAI', comment: lyDo, onBehalfOfId: thayCho ?? null, legacy: { info: this.docInfo(card, card.closedById, excluded), submittedById: card.closedById, submittedAt: card.closedAt } });
+      if (!route || route.kind === 'M14') await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'TRA_LAI', comment: lyDo, onBehalfOfId: thayCho ?? null, legacy: { info: this.docInfo(card, card.closedById, excluded), submittedById: card.closedById, submittedAt: card.closedAt } });
       const changed = await tx.kpiScorecard.updateMany({ where: { id: card.id, status: 'CHO_DUYET' }, data: { status: 'DANG_THEO_DOI', returnReason: lyDo, totalScore: null, closedAt: null, closedById: null } });
       if (changed.count !== 1) throw new ConflictException('Bộ chỉ tiêu vừa được người khác xử lý. Hãy tải lại.');
       await tx.kpiScorecardLine.updateMany({ where: { scorecardId: card.id }, data: { computedValue: null, computedDetail: Prisma.DbNull, computedAt: null, adjustedValue: null, adjustReason: null, adjustedById: null, adjustedAt: null, score: null } });
       await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'TRA_LAI', projectId: card.projectId, userId: me.userId, before: { trangThai: card.status }, after: { trangThai: 'DANG_THEO_DOI', lyDo } });
     });
     return this.detailView(me, card.id);
+  }
+
+  // ---------------------------------------------------------------- M20-6b: ba bước đánh giá cá nhân
+
+  /** Bước 1 — nhân viên tự đánh giá (cấu hình `kpiCaNhan.coTuDanhGia`). Chỉ chính nhân viên, sau khi chốt kỳ, mỗi vòng một lần. */
+  @Post('chi-tieu/bo/:id/tu-danh-gia')
+  async selfReview(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const card = await this.personalCardUnderReview(me, id);
+    const config = await kpiCaNhanConfig(this.prisma);
+    if (!config.coTuDanhGia) throw new ConflictException('Cấu hình hiện không có bước tự đánh giá.');
+    const employee = await this.prisma.employee.findUnique({ where: { id: card.employeeId! }, select: { userId: true } });
+    if (!employee?.userId || employee.userId !== me.userId) throw new ForbiddenException('Chỉ nhân viên được đánh giá mới tự đánh giá.');
+    const done = await this.doneSteps(card);
+    if (done.has('QUAN_LY_DANH_GIA')) throw new ConflictException('Quản lý đã đánh giá vòng này; không tự đánh giá được nữa.');
+    await this.saveStep(me, card, 'TU_DANH_GIA', parseInput(StepInput, body ?? {}), null, false);
+    return this.detailView(me, card.id);
+  }
+
+  /** Phòng nhân sự chỉ định người đánh giá thay quản lý trực tiếp (quản lý vắng), bắt buộc lý do. */
+  @Post('chi-tieu/bo/:id/chi-dinh-quan-ly')
+  async delegateManager(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const card = await this.viewable(me, id);
+    if (card.objectKind !== 'CA_NHAN') throw new BadRequestException('Chỉ bộ chỉ tiêu cá nhân mới có bước quản lý đánh giá.');
+    requirePermission(me, 'KPI_CA_NHAN_CAU_HINH', null);
+    if (card.status !== 'NHAP' && card.status !== 'DANG_THEO_DOI' && card.status !== 'CHO_DUYET') throw new ConflictException('Bộ chỉ tiêu đã duyệt.');
+    if ((await this.doneSteps(card)).has('QUAN_LY_DANH_GIA')) throw new ConflictException('Bước quản lý của vòng này đã ghi.');
+    const input = parseInput(DelegateInput, body);
+    const members = await this.subjectMembers(card);
+    if (members.has(input.nguoiId) || members.has(me.userId)) throw new ForbiddenException('Không chỉ định chính người được đánh giá, và người được đánh giá không tự chỉ định.');
+    const person = await this.prisma.user.findUnique({ where: { id: input.nguoiId }, select: { id: true, active: true, external: true } });
+    if (!person || !person.active || person.external) throw new BadRequestException('Người được chỉ định phải là người dùng nội bộ đang hoạt động.');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.kpiScorecard.update({ where: { id: card.id }, data: { managerDelegateId: input.nguoiId, managerDelegateReason: input.lyDo, managerDelegateById: me.userId } });
+      await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'CHI_DINH_QUAN_LY', projectId: null, userId: me.userId, before: { nguoiChiDinh: card.managerDelegateId }, after: { nguoiChiDinh: input.nguoiId, lyDo: input.lyDo } });
+    });
+    return this.detailView(me, card.id);
+  }
+
+  /**
+   * Bước 2 — quản lý trực tiếp (hoặc người được chỉ định thay) chấm lại từng dòng nhập tay và dòng định tính. Chỉ tiêu tự động không sửa ở
+   * đây (điều chỉnh có lý do theo KPI_DIEU_CHINH). Giá trị bước này thành giá trị của bộ đưa lên duyệt; các bước vẫn giữ riêng.
+   */
+  @Post('chi-tieu/bo/:id/quan-ly-danh-gia')
+  async managerReview(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const card = await this.personalCardUnderReview(me, id);
+    if ((await this.subjectMembers(card)).has(me.userId)) throw new ForbiddenException('Người được đánh giá không ghi bước quản lý của mình.');
+    const manager = await this.directManagerUserId(card);
+    const delegated = card.managerDelegateId === me.userId;
+    if (manager !== me.userId && !delegated) throw new ForbiddenException('Chỉ quản lý trực tiếp hoặc người được phòng nhân sự chỉ định thay mới ghi bước quản lý.');
+    const done = await this.doneSteps(card);
+    if (done.has('QUAN_LY_DANH_GIA')) throw new ConflictException('Bước quản lý của vòng này đã ghi; các bước không sửa, không ghi đè.');
+    const config = await kpiCaNhanConfig(this.prisma);
+    const blocked = managerStepBlocked(config, iso(card.toDate), done.has('TU_DANH_GIA'), new Date());
+    if (blocked) throw new ConflictException(blocked);
+    await this.saveStep(me, card, 'QUAN_LY_DANH_GIA', parseInput(StepInput, body ?? {}), delegated && manager !== me.userId ? card.managerDelegateReason : null, true);
+    return this.detailView(me, card.id);
+  }
+
+  /** Bộ cá nhân đang ở bước đánh giá (đã chốt, chưa duyệt) mà người này xem được. */
+  private async personalCardUnderReview(me: UserContext, id: string): Promise<Scorecard> {
+    const card = await this.viewable(me, id);
+    if (card.objectKind !== 'CA_NHAN' || !card.employeeId) throw new BadRequestException('Chỉ bộ chỉ tiêu cá nhân mới có các bước đánh giá.');
+    if (card.status !== 'CHO_DUYET') throw new ConflictException(card.status === 'DA_DUYET' ? 'Bộ chỉ tiêu đã duyệt.' : 'Chỉ đánh giá sau khi chốt kỳ.');
+    return card;
+  }
+
+  private async doneSteps(card: { id: string; reviewRound: number }): Promise<Set<ReviewStep>> {
+    const rows = await this.prisma.kpiPersonalReview.findMany({ where: { scorecardId: card.id, round: card.reviewRound }, select: { step: true } });
+    return new Set(rows.map((r) => r.step as ReviewStep));
+  }
+
+  private async directManagerUserId(card: { employeeId: string | null }): Promise<string | null> {
+    if (!card.employeeId) return null;
+    const employee = await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { managerId: true } });
+    if (!employee?.managerId) return null;
+    return (await this.prisma.employee.findUnique({ where: { id: employee.managerId }, select: { userId: true } }))?.userId ?? null;
+  }
+
+  /**
+   * Người duyệt bộ cá nhân (docs/53 mục 4.6): mặc định trưởng đơn vị của nhân viên (đơn vị nhân viên, không có trưởng thì đơn vị cha gần
+   * nhất). Nhân viên là trưởng một đơn vị hoặc là chỉ huy trưởng (vai trò ở dự án nào đó), hoặc không tìm được trưởng đơn vị: duyệt qua bộ
+   * luồng duyệt chung M14 loại KPI (bảng mặc định: ban giám đốc). Bộ luồng M14 chưa có loại người duyệt "trưởng đơn vị của nhân viên" nên
+   * nhánh trưởng đơn vị kiểm ngay ở phân hệ KPI (ghi bước DUYET và nhật ký sửa đổi).
+   */
+  private async personalApprovalRoute(card: { employeeId: string | null }): Promise<{ kind: 'TRUONG_DON_VI'; userId: string } | { kind: 'M14' }> {
+    if (!card.employeeId) return { kind: 'M14' };
+    const employee = await this.prisma.employee.findUnique({ where: { id: card.employeeId }, select: { id: true, userId: true, orgUnitId: true } });
+    if (!employee) return { kind: 'M14' };
+    if (await this.prisma.orgUnit.findFirst({ where: { headEmployeeId: employee.id }, select: { id: true } })) return { kind: 'M14' };
+    if (employee.userId && (await this.prisma.roleAssignment.findFirst({ where: { userId: employee.userId, role: 'CHI_HUY_TRUONG' }, select: { id: true } }))) return { kind: 'M14' };
+    let unitId: string | null = employee.orgUnitId;
+    for (let guard = 0; unitId && guard < 30; guard += 1) {
+      const unit: { headEmployeeId: string | null; parentId: string | null } | null = await this.prisma.orgUnit.findUnique({ where: { id: unitId }, select: { headEmployeeId: true, parentId: true } });
+      if (unit?.headEmployeeId && unit.headEmployeeId !== employee.id) {
+        const head = await this.prisma.employee.findUnique({ where: { id: unit.headEmployeeId }, select: { userId: true, status: true } });
+        if (head?.userId && head.status !== 'DA_NGHI') return { kind: 'TRUONG_DON_VI', userId: head.userId };
+      }
+      unitId = unit?.parentId ?? null;
+    }
+    return { kind: 'M14' };
+  }
+
+  /** Bước 3 — duyệt bộ cá nhân: cần bước quản lý của vòng này; ghi bước DUYET (điểm tổng lúc duyệt). */
+  private async approvePersonal(me: UserContext, card: Scorecard, thayCho: string | null, nhanXet: string | null, excluded: string[]) {
+    if (!(await this.doneSteps(card)).has('QUAN_LY_DANH_GIA')) throw new ConflictException('Chưa có bước quản lý trực tiếp đánh giá; chưa duyệt được.');
+    if (excluded.includes(me.userId)) throw new ForbiddenException('Người đã nhập giá trị hoặc đánh giá bộ này không duyệt bộ này.');
+    const route = await this.personalApprovalRoute(card);
+    if (route.kind === 'TRUONG_DON_VI' && route.userId !== me.userId) throw new ForbiddenException('Chỉ trưởng đơn vị của nhân viên duyệt bộ chỉ tiêu cá nhân này.');
+    const fresh = await this.prisma.kpiScorecard.findUniqueOrThrow({ where: { id: card.id }, select: { totalScore: true } });
+    await this.prisma.$transaction(async (tx) => {
+      let requestId: string | null = null;
+      if (route.kind === 'M14') {
+        const result = await decideDocumentApproval(tx, this.prisma, me, 'KPI', card.id, { decision: 'DUYET', onBehalfOfId: thayCho, legacy: { info: this.docInfo(card, card.closedById, excluded), submittedById: card.closedById, submittedAt: card.closedAt } });
+        requestId = result.requestId;
+        if (result.status !== 'DA_DUYET') {
+          await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'DUYET_CAP', projectId: null, userId: me.userId, after: { phienDuyet: result.requestId, capDangCho: result.currentLevel } });
+          return;
+        }
+      }
+      const changed = await tx.kpiScorecard.updateMany({ where: { id: card.id, status: 'CHO_DUYET' }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date() } });
+      if (changed.count !== 1) throw new ConflictException('Bộ chỉ tiêu vừa được người khác xử lý. Hãy tải lại.');
+      await tx.kpiPersonalReview.create({ data: { scorecardId: card.id, round: card.reviewRound, step: 'DUYET', reviewerId: me.userId, comment: nhanXet, totalScore: fresh.totalScore } });
+      await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: 'DUYET', projectId: null, userId: me.userId, before: { trangThai: card.status }, after: { trangThai: 'DA_DUYET', cachDuyet: route.kind, phienDuyet: requestId } });
+    });
+    return this.detailView(me, card.id);
+  }
+
+  /**
+   * Ghi một bước: giá trị dòng nhập tay lấy theo bước này, thiếu thì theo bước trước của vòng, rồi theo giá trị đã nhập trước chốt; dòng tự
+   * động lấy số đã chụp (gồm điều chỉnh). Điểm dòng theo bậc, điểm tổng theo trọng số. Bước quản lý (`apply`) ghi giá trị vào bộ.
+   */
+  private async saveStep(me: UserContext, card: Scorecard, step: ReviewStep, input: z.infer<typeof StepInput>, onBehalfReason: string | null, apply: boolean): Promise<void> {
+    const given = new Map<string, z.infer<typeof StepLineInput>>();
+    for (const d of input.dong ?? []) {
+      if (given.has(d.dongId)) throw new BadRequestException('Một dòng chỉ ghi một lần trong bước.');
+      this.lineOr404(card, d.dongId);
+      given.set(d.dongId, d);
+    }
+    const previous = await this.prisma.kpiPersonalReview.findMany({ where: { scorecardId: card.id, round: card.reviewRound }, orderBy: { createdAt: 'asc' } });
+    const prevValue = new Map<string, string>();
+    for (const r of previous) for (const ls of (Array.isArray(r.lineScores) ? r.lineScores : []) as { dongId?: string; giaTri?: string | null }[]) if (ls.dongId && ls.giaTri != null) prevValue.set(ls.dongId, ls.giaTri);
+    const scored: { point: bigint | null; weightBp: number }[] = [];
+    const lineScores: { dongId: string; giaTri: string | null; diem: string | null; nhanXet: string | null }[] = [];
+    const updates: { id: string; manualValue: bigint | null; point: bigint | null }[] = [];
+    const problems: string[] = [];
+    for (const l of card.lines) {
+      const meta = await this.meta(l.kpiCode);
+      const g = given.get(l.id);
+      if (!meta) { scored.push({ point: null, weightBp: l.weightBp }); continue; }
+      if (!meta.manual && g?.giaTri != null) problems.push(`Dòng ${l.sortOrder + 1}: chỉ tiêu tự động không chấm tay (điều chỉnh có lý do theo quyền KPI_DIEU_CHINH).`);
+      let value: bigint | null;
+      if (meta.manual) {
+        value = g?.giaTri != null ? g.giaTri : prevValue.has(l.id) ? BigInt(prevValue.get(l.id)!) : l.manualValue;
+        if (value === null && step === 'QUAN_LY_DANH_GIA') problems.push(`Dòng ${l.sortOrder + 1}: chỉ tiêu nhập tay ${meta.name} chưa có giá trị.`);
+      } else {
+        value = effectiveValue({ adjustedValue: l.adjustedValue, manualValue: l.manualValue, computedValue: l.computedValue }, false);
+      }
+      const point = bandPoint(bandsOf(l.bands), meta.direction, value);
+      scored.push({ point, weightBp: l.weightBp });
+      lineScores.push({ dongId: l.id, giaTri: meta.manual && value !== null ? value.toString() : null, diem: point === null ? null : formatPoint(point), nhanXet: g?.nhanXet || null });
+      if (meta.manual) updates.push({ id: l.id, manualValue: value, point });
+    }
+    if (problems.length) throw new BadRequestException({ message: 'Chưa ghi được bước đánh giá.', chiTiet: problems });
+    const total = totalPoint(scored);
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.kpiPersonalReview.create({ data: { scorecardId: card.id, round: card.reviewRound, step, reviewerId: me.userId, onBehalfReason, lineScores: lineScores as unknown as Prisma.InputJsonValue, comment: input.nhanXet || null, totalScore: formatPoint(total) } });
+        if (apply) {
+          const now = new Date();
+          for (const u of updates) await tx.kpiScorecardLine.update({ where: { id: u.id }, data: { manualValue: u.manualValue, manualEnteredById: me.userId, manualEnteredAt: now, evidenceNote: input.nhanXet || REVIEW_STEP_LABELS[step], score: u.point === null ? null : formatPoint(u.point) } });
+          await tx.kpiScorecard.update({ where: { id: card.id }, data: { totalScore: formatPoint(total) } });
+        }
+        await writeAudit(tx, { entityType: 'KpiScorecard', entityId: card.id, action: step, projectId: null, userId: me.userId, after: { vong: card.reviewRound, diemTong: formatPoint(total), thayCho: onBehalfReason } });
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002') throw new ConflictException('Bước này của vòng đánh giá đã ghi; các bước không sửa, không ghi đè.');
+      throw e;
+    }
+  }
+
+  /** Phần đánh giá trong chi tiết bộ cá nhân: các bước (mọi vòng), người duyệt theo quy tắc, hạn bước, cảnh báo phân bổ cho người duyệt. */
+  private async personalReviewView(card: Scorecard, config: Awaited<ReturnType<typeof kpiCaNhanConfig>>) {
+    const reviews = await this.prisma.kpiPersonalReview.findMany({ where: { scorecardId: card.id }, orderBy: [{ round: 'asc' }, { createdAt: 'asc' }] });
+    const route = await this.personalApprovalRoute(card);
+    const managerId = await this.directManagerUserId(card);
+    const people = await userNames(this.prisma, [...reviews.map((r) => r.reviewerId), managerId, card.managerDelegateId, route.kind === 'TRUONG_DON_VI' ? route.userId : null]);
+    const done = new Set(reviews.filter((r) => r.round === card.reviewRound).map((r) => r.step as ReviewStep));
+    const deadlines = stepDeadlines(config, iso(card.toDate));
+    let warnings: string[] = [];
+    if (card.status === 'CHO_DUYET' && config.phanBo.length && card.orgUnitId) {
+      const table = gradeTableAt(config, iso(card.toDate));
+      const peers = await this.prisma.kpiScorecard.findMany({ where: { objectKind: 'CA_NHAN', orgUnitId: card.orgUnitId, fromDate: card.fromDate, toDate: card.toDate, status: { in: ['CHO_DUYET', 'DA_DUYET'] }, totalScore: { not: null } }, select: { totalScore: true } });
+      warnings = allocationWarnings(config.phanBo, peers.map((p) => gradeOf(table, BigInt(p.totalScore!.mul(10_000).toFixed(0)))));
+    }
+    return {
+      vongDanhGia: card.reviewRound,
+      buocDangCho: card.status === 'CHO_DUYET' ? pendingStep(config, done) : null,
+      hanBuoc: { TU_DANH_GIA: config.coTuDanhGia ? deadlines.TU_DANH_GIA : null, QUAN_LY_DANH_GIA: deadlines.QUAN_LY_DANH_GIA, DUYET: deadlines.DUYET },
+      quanLyTrucTiep: managerId ? { id: managerId, hoTen: people.get(managerId) ?? null } : null,
+      nguoiChiDinhThay: card.managerDelegateId ? { id: card.managerDelegateId, hoTen: people.get(card.managerDelegateId) ?? null, lyDo: card.managerDelegateReason } : null,
+      cachDuyet: route.kind,
+      nguoiDuyetTheoQuyTac: route.kind === 'TRUONG_DON_VI' ? { id: route.userId, hoTen: people.get(route.userId) ?? null } : null,
+      canhBaoPhanBo: warnings,
+      danhGia: reviews.map((r) => ({
+        id: r.id, vong: r.round, buoc: r.step, tenBuoc: REVIEW_STEP_LABELS[r.step as ReviewStep], nguoi: { id: r.reviewerId, hoTen: people.get(r.reviewerId) ?? null }, luc: r.createdAt,
+        thayChoLyDo: r.onBehalfReason, nhanXet: r.comment, diemTong: r.totalScore === null ? null : r.totalScore.toFixed(4), dong: r.lineScores,
+      })),
+    };
   }
 
   // ---------------------------------------------------------------- M20-6: bộ chỉ tiêu cá nhân
@@ -719,7 +938,9 @@ export class KpiController {
     const card = await this.prisma.kpiScorecard.findUnique({ where: { id: parseInput(zUuid, id) }, include: { lines: { orderBy: { sortOrder: 'asc' } } } });
     if (!card) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
     if (card.objectKind === 'CA_NHAN') {
-      if (me.external || !card.employeeId || !(await this.personalAccess(me, card.employeeId)).view) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
+      // M20-6b: người được phòng nhân sự chỉ định đánh giá thay quản lý cũng xem được bộ này.
+      const delegated = !me.external && card.managerDelegateId === me.userId;
+      if (me.external || !card.employeeId || (!delegated && !(await this.personalAccess(me, card.employeeId)).view)) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
       return card;
     }
     if (!this.canView(me, card, await this.myUnits(me))) throw new NotFoundException('Không tìm thấy bộ chỉ tiêu.');
@@ -932,6 +1153,7 @@ export class KpiController {
         xepLoai: gradeOf(table, total),
         coBangXepLoai: table !== null,
         quyChe: regulationNotice(config),
+        ...(await this.personalReviewView(card, config)),
       };
     }
     return {
