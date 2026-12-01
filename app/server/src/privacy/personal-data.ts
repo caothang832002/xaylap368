@@ -394,6 +394,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'WorkTaskCheckItem.doneById',
   'WorkTaskExtension.requestedById',
   'WorkTaskExtension.decidedById',
+  // M30-1: người tạo nhãn việc, người gắn nhãn — vết thao tác trên hồ sơ giao việc, giữ.
+  'WorkLabel.createdById',
+  'WorkTaskLabel.addedById',
   // M21-1: người lập loại công việc, người gắn dòng BOQ, người lập/trình/duyệt định mức hao phí nội bộ — chứng từ quản trị, vết duyệt, giữ.
   'WorkType.createdById',
   'BoqLineWorkType.assignedById',

@@ -41,6 +41,7 @@ export const EVENT_LABELS: Record<string, string> = {
   GIAO: 'Giao việc',
   NHAN: 'Nhận việc',
   TU_CHOI: 'Từ chối nhận',
+  BAT_DAU: 'Bắt đầu làm',
   CAP_NHAT: 'Cập nhật',
   XIN_GIA_HAN: 'Xin gia hạn',
   DUYET_GIA_HAN: 'Duyệt gia hạn',

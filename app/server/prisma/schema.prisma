@@ -5040,6 +5040,7 @@ model HaulTrip {
 // ---------------------------------------------------------------- M26-1 (docs/58 mục A.3, C.1): tùy chỉnh theo người
 // Không có projectId: đây là tùy chỉnh của người dùng, không thuộc phạm vi một dự án, nên không vào lớp lọc phạm vi.
 // Mã `trang-dau` lưu { trang }. Mã `du-an-gan-day` lưu { duAnIds }.
+// M30-1 (docs/63 mục 4.1): mã `viec-kanban` lưu { boLoc } — tối đa 10 bộ lọc có tên của bảng Kanban.
 // M12-10 sẽ lưu thứ tự cột của một bảng ở cùng bảng này, mã bảng (ví dụ `tien-do`), giá trị { cot: string[] }.
 // Trang đầu không lưu dưới dạng danh sách cột giả.
 
@@ -5751,6 +5752,7 @@ enum WorkTaskEventKind {
   GIAO
   NHAN
   TU_CHOI
+  BAT_DAU // M30-1 (docs/63 mục 3.1): người thực hiện bắt đầu làm, DA_NHAN → DANG_LAM
   CAP_NHAT
   XIN_GIA_HAN
   DUYET_GIA_HAN
@@ -5833,6 +5835,8 @@ model WorkTask {
   review        WorkTaskReview?
   extensions    WorkTaskExtension[]
   recurringTask RecurringTask?      @relation(fields: [recurringTaskId], references: [id])
+  /// Nhãn gắn trên việc (M30-1).
+  labels        WorkTaskLabel[]
 
   @@unique([recurringTaskId, occurrenceOn])
   @@index([assigneeId, status])
@@ -5936,6 +5940,55 @@ model WorkTaskExtension {
 
   @@index([taskId, status])
 }
+
+// M30-1 (docs/63 mục 3.1, 4.1, 5): nhãn việc. projectId tùy chọn nên miễn lọc phạm vi (SCOPE_EXEMPT_MODELS).
+// Không khai quan hệ Prisma sang User, OrgUnit, Project — khóa ngoại nằm ở migration.
+// Màu là một trong 8 mã dp-mau-0 … dp-mau-7 (theme.css), không phải mã màu tự do.
+
+enum WorkLabelScope {
+  CA_NHAN
+  DON_VI
+  DU_AN
+  CONG_TY
+}
+
+/// Nhãn việc. Ngừng dùng thì active = false, không xóa cứng.
+model WorkLabel {
+  id          String         @id @db.Uuid
+  name        String
+  /// Một trong dp-mau-0 … dp-mau-7.
+  color       String
+  scope       WorkLabelScope
+  orgUnitId   String?        @db.Uuid
+  projectId   String?        @db.Uuid
+  createdById String         @db.Uuid
+  active      Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  tasks WorkTaskLabel[]
+
+  @@index([createdById])
+  @@index([orgUnitId])
+  @@index([projectId])
+  @@index([scope])
+}
+
+/// Gắn một nhãn vào một việc. Khóa duy nhất việc + nhãn.
+model WorkTaskLabel {
+  id        String   @id @db.Uuid
+  taskId    String   @db.Uuid
+  labelId   String   @db.Uuid
+  addedById String   @db.Uuid
+  addedAt   DateTime @default(now())
+
+  task  WorkTask  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label WorkLabel @relation(fields: [labelId], references: [id])
+
+  @@unique([taskId, labelId])
+  @@index([labelId])
+}
+
 // M21-1 (docs/54 mục 3.1, 4.5): loại công việc, gắn dòng BOQ, định mức hao phí nội bộ
 // Định mức quản trị nội bộ của 368, không phải định mức dự toán của nhà nước (PL-51, CHUA-DOI-CHIEU).
 

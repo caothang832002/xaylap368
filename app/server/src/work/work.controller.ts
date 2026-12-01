@@ -4,14 +4,14 @@
 import './work-source.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
-import { can, canAnywhere, visibleProjects, type UserContext } from '../access/user-context.js';
+import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { WorkTaskStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { accessFacts, canSeeTask, commandsProject, isRelated, type AccessFacts, type TaskAccessRow } from './work-access.js';
+import { accessFacts, canSeeTask, commandsProject, isRelated, visibleTaskWhere, type AccessFacts, type TaskAccessRow } from './work-access.js';
 import { approvalWaitExceeded, lateWorkingDays, parseDue, pausedWorkingDays, shiftDue } from './work-calendar.js';
 import { GIAO_VIEC_SETTING_KEY, giaoViecConfig, giaoViecConfigFrom, type GiaoViecConfig } from './work-config.js';
 import { generatePeriodicReports } from './periodic-report-generate.js';
@@ -388,6 +388,16 @@ export class WorkTasksController {
     return this.detail(me, id);
   }
 
+  @Post('cong-viec/:id/bat-dau')
+  async start(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const task = await this.actorTask(me, id);
+    if (task.assigneeId !== me.userId) throw new ForbiddenException('Chỉ người thực hiện mới bắt đầu được việc.');
+    if (task.status === 'TAM_DUNG') throw new ConflictException('Việc đang tạm dừng.');
+    if (task.status !== 'DA_NHAN') throw new ConflictException('Chỉ bắt đầu được việc đã nhận.');
+    await this.change(id, 'DA_NHAN', { status: 'DANG_LAM' }, 'BAT_DAU', me.userId, 'Bắt đầu làm.');
+    return this.detail(me, id);
+  }
+
   @Post('cong-viec/:id/cap-nhat')
   async progress(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const task = await this.actorTask(me, id);
@@ -689,19 +699,7 @@ export class WorkTasksController {
   }
 
   private visibleWhere(me: UserContext, facts: AccessFacts): Prisma.WorkTaskWhereInput {
-    if (facts.companyWide) return {};
-    const or: Prisma.WorkTaskWhereInput[] = [
-      { assignerId: me.userId },
-      { assigneeId: me.userId },
-      { reviewerId: me.userId },
-      { members: { some: { userId: me.userId } } },
-    ];
-    const projects = visibleProjects(me);
-    if (projects === 'ALL') or.push({ private: false, projectId: { not: null } });
-    else if (projects.size > 0) or.push({ private: false, projectId: { in: [...projects] } });
-    if (facts.managedUserIds.length > 0) or.push({ private: false, assigneeId: { in: [...facts.managedUserIds] } });
-    if (facts.unitIds.length > 0) or.push({ private: false, orgUnitId: { in: [...facts.unitIds] } });
-    return { OR: or };
+    return visibleTaskWhere(me, facts);
   }
 
   private async load(id: string): Promise<TaskRow | null> {

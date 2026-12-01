@@ -1,5 +1,6 @@
 // M20-1 (docs/53 mục 4.8): ai được thấy một việc. Việc riêng tư không theo dự án, đơn vị hay chuỗi quản lý.
 import { can, inProjectSet, visibleProjects, type UserContext } from '../access/user-context.js';
+import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 export interface TaskAccessRow {
@@ -99,4 +100,21 @@ export function canSeeTask(task: TaskAccessRow, me: UserContext, facts: AccessFa
   if (facts.managedUserIds.includes(task.assigneeId)) return true;
   if (task.orgUnitId && facts.unitIds.includes(task.orgUnitId)) return true;
   return Boolean(task.projectId) && inProjectSet(visibleProjects(me), task.projectId);
+}
+
+/** Cùng nghĩa với canSeeTask, để danh sách không đếm việc riêng tư người xem không được thấy. */
+export function visibleTaskWhere(me: UserContext, facts: AccessFacts): Prisma.WorkTaskWhereInput {
+  if (facts.companyWide) return {};
+  const or: Prisma.WorkTaskWhereInput[] = [
+    { assignerId: me.userId },
+    { assigneeId: me.userId },
+    { reviewerId: me.userId },
+    { members: { some: { userId: me.userId } } },
+  ];
+  const projects = visibleProjects(me);
+  if (projects === 'ALL') or.push({ private: false, projectId: { not: null } });
+  else if (projects.size > 0) or.push({ private: false, projectId: { in: [...projects] } });
+  if (facts.managedUserIds.length > 0) or.push({ private: false, assigneeId: { in: [...facts.managedUserIds] } });
+  if (facts.unitIds.length > 0) or.push({ private: false, orgUnitId: { in: [...facts.unitIds] } });
+  return { OR: or };
 }
