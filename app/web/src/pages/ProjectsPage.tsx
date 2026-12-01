@@ -166,7 +166,12 @@ export function ProjectDetailPage({ id }: { id: string }) {
         )}
       </Status>
 
-      <h2>Hợp đồng</h2>
+      <div className="ui-thanh">
+        <h2>Hợp đồng</h2>
+        <ButtonLink href={href(`du-an/${id}/ghep-nhan-giao`)} variant="phu" small>
+          Ghép nhận – giao
+        </ButtonLink>
+      </div>
       <ContractCreateForm projectId={id} bidPackages={project.data?.bidPackages ?? []} contracts={contracts.data ?? []} onCreated={(c) => goTo(`hop-dong/${c.id}`)} />
       <Status state={contracts}>
         {(rows) => <DataTable caption="Hợp đồng của dự án" columns={contractColumns} rows={rows} rowKey={(c) => c.id} empty={{ title: 'Dự án chưa có hợp đồng.', hint: 'Lập hợp đồng nhận thầu trước, rồi nhập BOQ từ Excel.' }} />}

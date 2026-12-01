@@ -14,7 +14,7 @@ export interface Column<T> {
   render: (row: T, index: number) => ReactNode;
 }
 
-export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone }: {
+export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone, footer }: {
   columns: Column<T>[];
   rows: readonly T[];
   rowKey: (row: T, index: number) => string;
@@ -22,6 +22,8 @@ export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone }:
   caption?: string;
   empty?: { title: string; hint?: string; action?: ReactNode };
   rowTone?: (row: T) => 'loi' | 'cho' | undefined;
+  /** M25-5: dòng tổng cộng cuối bảng (tfoot); nhận từng cột để dựng ô tương ứng. */
+  footer?: (column: Column<T>, index: number) => ReactNode;
 }) {
   if (rows.length === 0 && empty) return <EmptyState title={empty.title} hint={empty.hint} action={empty.action} />;
   return (
@@ -51,6 +53,17 @@ export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone }:
             );
           })}
         </tbody>
+        {footer && rows.length > 0 && (
+          <tfoot>
+            <tr className="ui-dong-tong">
+              {columns.map((c, i) => (
+                <td key={c.key} className={c.numeric ? 'num' : undefined}>
+                  {footer(c, i)}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

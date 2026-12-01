@@ -74,6 +74,8 @@ import { TrainingSessionPage } from './pages/TrainingSessionPage';
 import { PeriodicReportDetailPage } from './pages/PeriodicReportDetailPage';
 import { PeriodicReportListPage } from './pages/PeriodicReportListPage';
 import { PeriodicReportTemplatePage } from './pages/PeriodicReportTemplatePage';
+import { ReportsPage } from './pages/ReportsPage';
+import { SubcontractMappingPage } from './pages/SubcontractMappingPage';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -203,6 +205,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'tao-tu-mau' && page && <CreateFromTemplatePage id={route.id} />}
       {!holdLanding && route.page === 'hom-nay' && page && <TodayPage />}
       {route.page === 'tong-quan' && page && <OverviewPage tab={route.tab} />}
+      {/* M25-5 (docs/58 mục B.7): mục menu Báo cáo dựng sẵn (tài khoản ngoài bị chặn bởi `page`). */}
+      {route.page === 'bao-cao' && page && <ReportsPage code={route.code} />}
       {route.page === 'anh-hien-truong' && page && <FieldPhotoPage />}
       {/* M8-7: tài khoản ngoài dùng trang dự án, trang hợp đồng rút gọn (chỉ gọi các đường dẫn máy chủ đã mở cho họ). */}
       {route.page === 'chi-tiet-du-an' && (!meKnown ? <Skeleton /> : external ? <ExternalProjectPage projectId={route.id} me={me} /> : <ProjectDetailPage id={route.id} />)}
@@ -216,6 +220,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'sua-nghiem-thu' && page && <AcceptanceEditPage id={route.id} />}
       {route.page === 'hop-dong' && (!meKnown ? <Skeleton /> : external ? <ExternalContractPage id={route.id} tab={route.tab} me={me} /> : <ContractPage id={route.id} tab={route.tab} />)}
       {route.page === 'nhap-boq' && page && <BoqImportPage id={route.id} />}
+      {route.page === 'ghep-nhan-giao' && page && <SubcontractMappingPage projectId={route.id} subcontractId={route.subcontractId} />}
       {route.page === 'thanh-toan-du-an' && page && <PaymentProjectPage projectId={route.id} contractId={route.contractId} />}
       {route.page === 'ky-thanh-toan' && page && <PaymentPeriodPage id={route.id} tab={route.tab} />}
       {/* M11-5: sổ thay đổi hợp đồng, lập thay đổi (form dùng được trên điện thoại), chi tiết một thay đổi. */}

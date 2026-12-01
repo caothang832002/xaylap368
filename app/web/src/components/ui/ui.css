@@ -1897,6 +1897,8 @@ span.ui-o-goi-y {
   .ui-phieu-in {
     break-after: page;
   }
+}
+
 /* M30-2: bảng Kanban — cuộn ngang trong khung, cột khoảng 260px, điện thoại xếp dọc. Không thêm màu hex. */
 .ui-kanban-trang {
   min-width: 0;
@@ -2010,4 +2012,122 @@ span.ui-o-goi-y {
 .ui-kanban-doc .ui-gap-mo > summary {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ M25-5: Báo cáo dựng sẵn và Ghép nhận – giao (docs/58 mục B.7) */
+.ui-dong-tong td {
+  font-weight: 700;
+  background: var(--be-mat-phu);
+  border-top: 2px solid var(--vien-dam);
+}
+
+.ui-bc-khung {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--kc-4);
+  align-items: start;
+}
+
+.ui-bc-nhom-ds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-1);
+  margin: var(--kc-3) 0;
+}
+
+.ui-bc-ds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-2);
+}
+
+.ui-bc-muc {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  padding: var(--kc-2) var(--kc-3);
+  border: 1px solid var(--vien);
+  background: var(--be-mat);
+  color: var(--chu);
+  font-weight: 500;
+}
+
+.ui-bc-muc-chon {
+  border-color: var(--mau-chinh);
+  background: var(--mau-chinh-nhat);
+  color: var(--mau-chinh);
+  font-weight: 700;
+}
+
+.ui-o-nguon {
+  min-height: 28px;
+  padding: 0 var(--kc-1);
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ui-bc-the-nhom {
+  margin-bottom: var(--kc-4);
+}
+
+.ui-bc-the-nhom > h3 {
+  margin: 0 0 var(--kc-2);
+  font-size: var(--co-chu);
+  color: var(--mau-chinh);
+}
+
+.ui-bc-the-luoi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--kc-3);
+}
+
+.ui-bc-o-hang {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--kc-2);
+  padding: var(--kc-1) 0;
+  border-bottom: 1px solid var(--vien);
+  min-width: 0;
+}
+
+.ui-bc-o-hang:last-child {
+  border-bottom: none;
+}
+
+.ui-bc-o-nhan {
+  color: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+  min-width: 0;
+}
+
+.ui-bc-o-gia-tri {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.ui-ghep-cot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-2);
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .ui-bc-khung {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-bc-muc {
+    min-height: var(--vung-bam);
+  }
 }

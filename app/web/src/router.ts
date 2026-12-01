@@ -29,6 +29,7 @@ export type Route =
   | { page: 'tao-tu-mau'; id: string }
   | { page: 'hom-nay' }
   | { page: 'tong-quan'; tab: OverviewTab }
+  | { page: 'bao-cao'; code: string | null }
   | { page: 'anh-hien-truong' }
   | { page: 'chi-tiet-du-an'; id: string }
   | { page: 'nhat-ky-du-an'; id: string; tab: string }
@@ -41,6 +42,7 @@ export type Route =
   | { page: 'sua-nghiem-thu'; id: string }
   | { page: 'hop-dong'; id: string; tab: string }
   | { page: 'nhap-boq'; id: string }
+  | { page: 'ghep-nhan-giao'; id: string; subcontractId: string | null }
   | { page: 'thanh-toan-du-an'; id: string; contractId: string | null }
   | { page: 'ky-thanh-toan'; id: string; tab: string }
   | { page: 'thay-doi-du-an'; id: string }
@@ -187,6 +189,10 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'tram-tron') return { page: 'tram-tron', tab: isMixingTab(parts[1]) ? parts[1] : 'hom-nay' };
   if (parts[0] === 'chuyen-xe') return { page: 'chuyen-xe', tab: isHaulTab(parts[1]) ? parts[1] : 'chuyen' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'nhan-ve') return { page: 'nhan-ve', id: parts[1] };
+  // M25-5 (docs/58 mục B.7): trang Ghép nhận – giao theo dự án (thuộc mục Hợp đồng).
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ghep-nhan-giao') {
+    return { page: 'ghep-nhan-giao', id: parts[1], subcontractId: parts[3] ?? null };
+  }
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
@@ -247,6 +253,8 @@ export function parseRoute(hash: string): Route {
   }
   // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
   if (parts[0] === 'tong-quan') return { page: 'tong-quan', tab: isOverviewTab(parts[1]) ? parts[1] : 'tien' };
+  // M25-5 (docs/58 mục B.7): danh mục báo cáo dựng sẵn (nhóm Chung, không bắt buộc chọn dự án).
+  if (parts[0] === 'bao-cao') return { page: 'bao-cao', code: parts[1] ? decodeURIComponent(parts[1]).toUpperCase() : null };
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.
   if (parts[0] === 'anh-hien-truong') return { page: 'anh-hien-truong' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };

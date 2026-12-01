@@ -13,6 +13,7 @@ import { ContractMilestonesTab } from './ContractMilestones';
 import { ContractChangesTab } from './ChangeListPage';
 import { AdvanceCreateForm, GuaranteeCreateForm } from './CreateForms';
 import { PaymentPeriods } from './PaymentListPage';
+import { ContractMappingWorkspace } from './SubcontractMappingPage';
 
 interface Contract {
   id: string;
@@ -57,6 +58,7 @@ const TABS: [string, string][] = [
   ['moc', 'Mốc'],
   ['lien-danh', 'Liên danh'],
   ['giao-thau', 'Giao thầu'],
+  ['ghep-nhan-giao', 'Ghép nhận – giao'],
   ['thanh-toan', 'Thanh toán'],
   ['tam-ung', 'Tạm ứng'],
   ['giu-lai', 'Tiền giữ lại'],
@@ -92,6 +94,14 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
             {tab === 'moc' && <ContractMilestonesTab contractId={c.id} projectId={c.projectId} />}
             {tab === 'lien-danh' && <JvTab c={c} />}
             {tab === 'giao-thau' && <SubcontractTab c={c} />}
+            {/* M25-5 (docs/58 mục B.7): trang Ghép nhận – giao trong mục Hợp đồng. */}
+            {tab === 'ghep-nhan-giao' && (
+              <ContractMappingWorkspace
+                projectId={c.projectId}
+                initialMainId={c.direction === 'NHAN_THAU' ? c.id : c.parentContract?.id ?? null}
+                initialSubId={c.direction === 'GIAO_THAU' ? c.id : c.subcontracts[0]?.id ?? null}
+              />
+            )}
             {tab === 'thanh-toan' && <PaymentPeriods contractId={c.id} projectId={c.projectId} />}
             {tab === 'tam-ung' && <AdvancesTab c={c} />}
             {tab === 'giu-lai' && <RetentionTab c={c} />}

@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
+import { Award, Banknote, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -74,6 +74,8 @@ export const MENU: MenuGroup[] = [
       // (ai chưa nối hồ sơ nhân viên thì trang báo chưa nối). Trên điện thoại mở từ nút "Thêm".
       { id: 'cua-toi', label: 'Của tôi', icon: UserRound, path: () => 'cua-toi', pages: ['cua-toi'] },
       { id: 'cho-toi-duyet', label: 'Chờ tôi duyệt', icon: ListChecks, path: () => 'cho-toi-duyet', pages: ['cho-toi-duyet', 'uy-quyen', 'han-muc'], countKey: 'cho-toi-duyet' },
+      // M25-5 (docs/58 mục B.7): báo cáo dựng sẵn theo danh mục (nhóm Chung, không bắt buộc chọn dự án; tài khoản ngoài không thấy).
+      { id: 'bao-cao', label: 'Báo cáo', icon: BarChart3, path: () => 'bao-cao', pages: ['bao-cao'] },
     ],
   },
   {
@@ -149,7 +151,7 @@ export const MENU: MenuGroup[] = [
   {
     title: 'Hợp đồng và tiền',
     items: [
-      { id: 'hop-dong', label: 'Hợp đồng', icon: FileText, path: project(''), pages: ['hop-dong', 'nhap-boq'], needsProject: true, externalRoles: EXTERNAL_ALL },
+      { id: 'hop-dong', label: 'Hợp đồng', icon: FileText, path: project(''), pages: ['hop-dong', 'nhap-boq', 'ghep-nhan-giao'], needsProject: true, externalRoles: EXTERNAL_ALL },
       // M11-5 (docs/47 mục 6.1): sổ thay đổi hợp đồng (phát sinh, điều chỉnh giá, gia hạn) của dự án đang chọn. Ai xem được dự án thì
       // xem được (DU_AN_XEM — mọi vai trò nội bộ đều có); giá trị của hợp đồng giao thầu che ở máy chủ. Trên điện thoại mở từ nút "Thêm".
       { id: 'thay-doi', label: 'Thay đổi hợp đồng', icon: FileDiff, path: project('/thay-doi'), pages: ['thay-doi-du-an', 'lap-thay-doi', 'thay-doi'], needsProject: true, anyPermission: ['DU_AN_XEM'] },
@@ -256,6 +258,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'ke-hoach-ky-du-an':
     case 'cham-cong-du-an':
     case 'lap-cham-cong':
+    case 'ghep-nhan-giao':
       return route.id;
     default:
       return null;
