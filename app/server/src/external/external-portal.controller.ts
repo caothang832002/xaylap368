@@ -7,12 +7,15 @@
 // - Đơn giá, thành tiền, số tổng: chỉ hiện khi dự án bật cờ "thầu phụ thấy đơn giá của chính hợp đồng mình" — che theo TỪNG HỢP
 //   ĐỒNG (src/access/redaction.ts), không theo dự án. Tắt cờ: thầu phụ vẫn thấy khối lượng, không thấy tiền.
 // Phạm vi mặc định do phiên tự động đặt, chờ 368 chốt (docs/46 mục "Ghi chú triển khai M8-6").
-import { Body, Controller, ForbiddenException, Get, NotFoundException, Param, Put } from '@nestjs/common';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Put, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
-import { EXTERNAL_FEATURES, EXTERNAL_ROLE_LABELS, ExternalAllowed, externalFeatureOn, featureFlagsOf, hasExternalRole, SUB_VISIBLE_PAYMENT_STATUSES, type ExternalFeature } from '../access/external-access.js';
+import { EXTERNAL_FEATURES, EXTERNAL_ROLE_LABELS, ExternalAllowed, externalFeatureOn, featureFlagsOf, hasExternalRole, ownerReportsEnabled, SUB_VISIBLE_PAYMENT_STATUSES, type ExternalFeature } from '../access/external-access.js';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
+import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -20,6 +23,9 @@ import { parseInput, zUuid } from '../common/validation.js';
 import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { suppliedVouchers } from '../payments/supplied-deductions.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { redactAutoSections, type AutoSectionsSnapshot } from '../work/periodic-report-metrics.js';
+
+const OwnerReportsSettingInput = z.object({ bat: z.boolean() });
 
 const SettingInput = z.object({
   thauPhuXemKyThanhToan: z.boolean(),
@@ -179,5 +185,175 @@ export class ExternalPortalController {
       trangThaiKyThayDuoc: [...SUB_VISIBLE_PAYMENT_STATUSES],
       ...(canSee ? {} : { daCheDonGia: true }),
     };
+  }
+
+  // ------------------------------------------------------------ M25-4: Cờ ownerReports & cổng báo cáo tuần cho Chủ đầu tư
+
+  @Get('du-an/:projectId/tai-khoan-ngoai/bao-cao-tuan')
+  async getOwnerReportsSetting(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    await this.projectOr404(projectId);
+    const bat = await ownerReportsEnabled(this.prisma, projectId);
+    return { projectId, bat };
+  }
+
+  /** M25-4 (docs/58 mục B.5, G.2): bật/tắt cờ `ownerReports` cho dự án (mặc định tắt). Ghi vết và nhật ký truy cập DOI_QUYEN. */
+  @Put('du-an/:projectId/tai-khoan-ngoai/bao-cao-tuan')
+  async putOwnerReportsSetting(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Body() body: unknown) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    await this.projectOr404(projectId);
+    const input = parseInput(OwnerReportsSettingInput, body);
+    const { before, after } = await this.prisma.$transaction(async (tx) => {
+      const prev = await tx.externalAccessSetting.findUnique({ where: { projectId }, select: { id: true, ownerReports: true } });
+      const row = await tx.externalAccessSetting.upsert({
+        where: { projectId },
+        create: { projectId, ownerReports: input.bat, updatedById: me.userId },
+        update: { ownerReports: input.bat, updatedById: me.userId },
+      });
+      await writeAudit(tx, {
+        entityType: 'ExternalAccessSetting',
+        entityId: row.id,
+        action: 'MO_BAO_CAO_CHU_DAU_TU',
+        projectId,
+        userId: me.userId,
+        before: { ownerReports: prev?.ownerReports ?? false },
+        after: { ownerReports: row.ownerReports },
+      });
+      return { before: prev?.ownerReports ?? false, after: row.ownerReports };
+    });
+    await this.accessLog.record({
+      kind: 'DOI_QUYEN',
+      userId: me.userId,
+      username: me.username,
+      projectId,
+      detail: { thaoTac: 'MO_BAO_CAO_CHU_DAU_TU', truoc: before, sau: after },
+    });
+    return { projectId, bat: after };
+  }
+
+  /** Danh sách báo cáo tuần đã gửi cho chủ đầu tư của dự án (chỉ khi cờ `ownerReports` đang bật). */
+  @ExternalAllowed('CHU_DAU_TU')
+  @Get('du-an/:projectId/chu-dau-tu/bao-cao-tuan')
+  async ownerWeeklyReports(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+    if (!me.external) {
+      throw new ForbiddenException('Đường dẫn này dành cho tài khoản chủ đầu tư. Người trong công ty xem ở mục Báo cáo định kỳ.');
+    }
+    if (!zUuid.safeParse(projectId).success || !hasExternalRole(me, projectId, 'CHU_DAU_TU')) {
+      throw new NotFoundException('Không tìm thấy dự án.');
+    }
+    if (!(await ownerReportsEnabled(this.prisma, projectId))) {
+      throw new ForbiddenException('Dự án chưa mở báo cáo tuần cho tài khoản chủ đầu tư.');
+    }
+    const rows = await this.prisma.periodicReport.findMany({
+      where: { projectId, subjectType: 'DU_AN', status: 'DA_GUI' },
+      include: { template: { select: { code: true, name: true, cycle: true } } },
+      orderBy: [{ periodFrom: 'desc' }, { sentAt: 'desc' }],
+      take: 200,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      duAnId: r.projectId,
+      maMau: r.template.code,
+      tenMau: r.template.name,
+      chuKy: r.template.cycle,
+      maKy: r.periodKey,
+      tuNgay: r.periodFrom.toISOString().slice(0, 10),
+      denNgay: r.periodTo.toISOString().slice(0, 10),
+      guiLuc: r.sentAt,
+      noiGui: r.sentTo,
+      kenhGui: r.sentChannel,
+      coTep: Boolean(r.sentFileId),
+      duongDanTai: r.sentFileId ? `/chu-dau-tu/bao-cao-tuan/${r.id}/tep` : null,
+    }));
+  }
+
+  /** Chi tiết một báo cáo tuần đã gửi cho chủ đầu tư (đã che toàn bộ tiền nội bộ và không trả nhận xét nội bộ). */
+  @ExternalAllowed('CHU_DAU_TU')
+  @Get('chu-dau-tu/bao-cao-tuan/:id')
+  async ownerWeeklyReportDetail(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const report = await this.loadSentReportForOwner(me, id);
+    const rawSnapshot =
+      report.autoSnapshot && typeof report.autoSnapshot === 'object' && !Array.isArray(report.autoSnapshot)
+        ? (report.autoSnapshot as unknown as AutoSectionsSnapshot)
+        : null;
+    const maskedSnapshot = redactAutoSections(rawSnapshot, me, report.projectId);
+    const manual =
+      report.manualContent && typeof report.manualContent === 'object' && !Array.isArray(report.manualContent)
+        ? (report.manualContent as Record<string, unknown>)
+        : {};
+    const sentFile = report.sentFileId ? report.files.find((f) => f.id === report.sentFileId) ?? null : null;
+
+    return {
+      id: report.id,
+      duAnId: report.projectId,
+      maMau: report.template.code,
+      tenMau: report.template.name,
+      chuKy: report.template.cycle,
+      maKy: report.periodKey,
+      tuNgay: report.periodFrom.toISOString().slice(0, 10),
+      denNgay: report.periodTo.toISOString().slice(0, 10),
+      guiLuc: report.sentAt,
+      noiGui: report.sentTo,
+      ghiChuGui: report.sentNote,
+      phan: report.template.sections.map((sec) => ({
+        id: sec.id,
+        thuTu: sec.sortOrder,
+        loai: sec.kind,
+        tieuDe: sec.title,
+        duLieuTuDong: maskedSnapshot?.phan[sec.id] ?? null,
+        noiDungVietTay: sec.kind === 'VIET_TAY' && typeof manual[sec.id] === 'string' ? manual[sec.id] : undefined,
+      })),
+      tepGui: sentFile
+        ? {
+            id: sentFile.id,
+            tenTep: sentFile.fileName,
+            loaiTep: sentFile.mimeType,
+            kichThuoc: sentFile.size,
+            sha256: sentFile.sha256,
+            duongDanTai: `/chu-dau-tu/bao-cao-tuan/${report.id}/tep`,
+          }
+        : null,
+    };
+  }
+
+  /** Tải tệp Excel chụp lúc gửi của báo cáo tuần (kiểm cờ ownerReports và SHA-256). */
+  @ExternalAllowed('CHU_DAU_TU')
+  @Get('chu-dau-tu/bao-cao-tuan/:id/tep')
+  async ownerWeeklyReportFile(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
+    const report = await this.loadSentReportForOwner(me, id);
+    const sentFile = report.sentFileId ? report.files.find((f) => f.id === report.sentFileId) ?? null : null;
+    if (!sentFile) throw new NotFoundException('Báo cáo này chưa có tệp chụp lúc gửi.');
+    const content = await readFile(join(uploadDir(), sentFile.storageKey));
+    if (sha256(content) !== sentFile.sha256) {
+      throw new BadRequestException('Tệp báo cáo đã bị thay đổi so với lúc gửi (mã băm không khớp).');
+    }
+    return new StreamableFile(content, {
+      type: sentFile.mimeType,
+      disposition: `attachment; filename*=UTF-8''${encodeURIComponent(sentFile.fileName)}`,
+    });
+  }
+
+  private async loadSentReportForOwner(me: UserContext, id: string) {
+    if (!me.external) {
+      throw new ForbiddenException('Đường dẫn này dành cho tài khoản chủ đầu tư.');
+    }
+    if (!zUuid.safeParse(id).success) throw new NotFoundException('Không tìm thấy báo cáo tuần.');
+    const report = await this.prisma.periodicReport.findUnique({
+      where: { id },
+      include: {
+        template: { include: { sections: { orderBy: { sortOrder: 'asc' } } } },
+        files: true,
+      },
+    });
+    if (!report || report.subjectType !== 'DU_AN' || !report.projectId || report.status !== 'DA_GUI') {
+      throw new NotFoundException('Không tìm thấy báo cáo tuần.');
+    }
+    if (!hasExternalRole(me, report.projectId, 'CHU_DAU_TU')) {
+      throw new NotFoundException('Không tìm thấy báo cáo tuần.');
+    }
+    if (!(await ownerReportsEnabled(this.prisma, report.projectId))) {
+      throw new ForbiddenException('Dự án chưa mở báo cáo tuần cho tài khoản chủ đầu tư.');
+    }
+    return report;
   }
 }

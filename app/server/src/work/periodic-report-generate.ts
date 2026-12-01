@@ -5,6 +5,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { vnDate } from './work-calendar.js';
 import { giaoViecConfig } from './work-config.js';
+import { ensureDefaultWeeklyProjectTemplate } from './periodic-report-default-templates.js';
 import {
   computeReportDueAt,
   periodForDate,
@@ -301,6 +302,7 @@ export async function generatePeriodicReports(
   now: Date,
   templateId?: string,
 ): Promise<GenerateReportsResult> {
+  await ensureDefaultWeeklyProjectTemplate(prisma);
   const calendar = await giaoViecConfig(prisma);
   const todayIso = vnDate(now);
 

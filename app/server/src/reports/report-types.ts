@@ -147,6 +147,8 @@ export interface ReportRunOutput {
   /** Dòng tổng cộng (chỉ các cột được phép xem và có coTong = true). */
   tong: Record<string, string | number | bigint | null>;
   ghiChu: string[];
+  /** M25-4: dữ liệu có cấu trúc theo từng khối của báo cáo tổng hợp (ví dụ TUAN_DU_AN), đã che theo quyền người xem. */
+  khoi?: Record<string, unknown>;
 }
 
 export interface ReportDefinition {

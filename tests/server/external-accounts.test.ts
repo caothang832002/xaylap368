@@ -55,6 +55,10 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET hop-dong/:id/thau-phu/thanh-toan': "'THAU_PHU'",
       'GET thau-phu/thanh-toan/:id': "'THAU_PHU'",
       'GET hop-dong/:id/thau-phu/cap-ho': "'THAU_PHU'",
+      // M25-4: cổng xem báo cáo tuần đã gửi cho chủ đầu tư (chỉ khi dự án bật cờ ownerReports, mặc định tắt).
+      'GET du-an/:projectId/chu-dau-tu/bao-cao-tuan': "'CHU_DAU_TU'",
+      'GET chu-dau-tu/bao-cao-tuan/:id': "'CHU_DAU_TU'",
+      'GET chu-dau-tu/bao-cao-tuan/:id/tep': "'CHU_DAU_TU'",
       'POST tep': '...BEN_GIAM_SAT',
       'GET tep': '...MOI_TAI_KHOAN_NGOAI',
       'GET tep/:id': '...MOI_TAI_KHOAN_NGOAI',

@@ -1,5 +1,7 @@
 // M20-4 (docs/53 mục 3.4, 4.7, 4.8): hàm đọc số liệu tự động cho báo cáo định kỳ từ phân hệ gốc (không công thức mới)
 // và lớp che theo quyền của NGƯỜI XEM (tiền thành null nếu người xem không có quyền xem tiền; việc riêng tư ẩn chi tiết).
+// M25-4 (docs/58 mục B.5): bổ sung loại phần `BAO_CAO_DUNG_SAN` trỏ tới báo cáo trong danh mục M25 với tham số kỳ.
+import { isPermission, type Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
 import { ratioBp } from '../kpi/kpi-calc.js';
@@ -7,6 +9,10 @@ import { AUTO_KPI_BY_CODE, type KpiContext, type KpiRecord } from '../kpi/kpi-li
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { findReport } from '../reports/catalog/index.js';
+import { redactWeeklyProjectBlocks, type WeeklyProjectBlocks } from '../reports/catalog/weekly-project-calc.js';
+import { WEEKLY_PROJECT_REPORT_CODE } from '../reports/catalog/weekly-project.report.js';
+import { REPORT_SETTING_KEY, reportConfigOf } from '../reports/report-config.js';
 import { linkPath } from './work-links.js';
 import {
   averageQuality,
@@ -19,6 +25,7 @@ import {
 import { giaoViecConfig } from './work-config.js';
 import {
   PROJECT_METRIC_CODES,
+  SUBMITTED_REPORT_STATUSES,
   type PeriodicReportSubjectName,
   type ProjectMetricCode,
   type ReportSectionKindName,
@@ -38,6 +45,8 @@ export interface ComputeAutoParams {
   orgUnitId: string | null;
   from: Date;
   to: Date;
+  periodKey?: string;
+  selectedPhotoIds?: readonly string[];
   sections: readonly SectionSpec[];
   calculatedAt: Date;
 }
@@ -115,7 +124,45 @@ export interface ProjectDataSectionData {
   muc: ProjectMetricItem[];
 }
 
-export type AutoSectionData = WorkSectionData | KpiSectionData | ProjectDataSectionData;
+export interface BuiltinReportSectionColumn {
+  ma: string;
+  ten: string;
+  kieu: string;
+  donVi?: string;
+  quyenXem?: Permission;
+  coTong?: boolean;
+  coNguon?: boolean;
+}
+
+export interface BuiltinReportSectionRow {
+  key: string;
+  nhom: string | null;
+  o: Record<string, string | number | null>;
+  nguon: Record<string, { dongKey: string; cot: string; duongDanApi: string }>;
+}
+
+/** M25-4 (docs/58 mục B.5): dữ liệu phần `BAO_CAO_DUNG_SAN` trỏ tới báo cáo trong danh mục M25. */
+export interface BuiltinReportSectionData {
+  loai: 'BAO_CAO_DUNG_SAN';
+  maBaoCao: string;
+  tenBaoCao: string;
+  nhom: string | null;
+  nhanThamSo: string;
+  cachTinh: string;
+  cot: BuiltinReportSectionColumn[];
+  dong: BuiltinReportSectionRow[];
+  tong: Record<string, string | number | null>;
+  daCheCot: boolean;
+  ghiChu: string[];
+  khoi?: Record<string, unknown> | null;
+  loi?: string | null;
+}
+
+export type AutoSectionData =
+  | WorkSectionData
+  | KpiSectionData
+  | ProjectDataSectionData
+  | BuiltinReportSectionData;
 
 export interface AutoSectionsSnapshot {
   tinhLuc: string;
@@ -296,7 +343,9 @@ async function computeWorkKpi(
       },
       select: { status: true, late: true },
     });
-    const hit = reports.filter((r) => (r.status === 'DA_NOP' || r.status === 'DA_XEM') && !r.late).length;
+    const hit = reports.filter(
+      (r) => (SUBMITTED_REPORT_STATUSES as readonly string[]).includes(r.status) && !r.late,
+    ).length;
     const val = ratioBp(hit, reports.length);
     return {
       ma: code,
@@ -663,6 +712,103 @@ async function computeProjectDataSection(
   return { loai: 'SO_LIEU_DU_AN', ghiChu: null, muc: out };
 }
 
+function jsonScalar(v: string | number | bigint | null | undefined): string | number | null {
+  if (v === undefined || v === null) return null;
+  return typeof v === 'bigint' ? v.toString() : v;
+}
+
+/** M25-4 (docs/58 mục B.5): chạy báo cáo dựng sẵn từ danh mục M25 theo tham số kỳ để chụp hoặc xem trước. */
+async function computeBuiltinReportSection(
+  prisma: PrismaService,
+  fullCtx: UserContext,
+  params: ComputeAutoParams,
+  section: SectionSpec,
+): Promise<BuiltinReportSectionData> {
+  const cfg = asRecord(section.config);
+  const reportCode = typeof cfg.maBaoCao === 'string' ? cfg.maBaoCao.trim().toUpperCase() : '';
+  const report = reportCode ? findReport(reportCode) : null;
+  if (!report) {
+    return {
+      loai: 'BAO_CAO_DUNG_SAN',
+      maBaoCao: reportCode || '(chưa chọn)',
+      tenBaoCao: section.title,
+      nhom: null,
+      nhanThamSo: '',
+      cachTinh: '',
+      cot: [],
+      dong: [],
+      tong: {},
+      daCheCot: false,
+      ghiChu: [],
+      khoi: null,
+      loi: reportCode ? `Báo cáo mã "${reportCode}" chưa được đăng ký trong danh mục.` : 'Phần chưa cấu hình mã báo cáo dựng sẵn (maBaoCao).',
+    };
+  }
+
+  const staticParams = asRecord(cfg.thamSoMacDinh as Prisma.JsonValue | null | undefined);
+  const runParams: Record<string, unknown> = {
+    ...staticParams,
+    tuNgay: iso(params.from),
+    denNgay: iso(params.to),
+    ...(params.periodKey ? { tuan: params.periodKey } : {}),
+    ...(params.projectId ? { projectId: params.projectId } : {}),
+    ...(params.selectedPhotoIds?.length ? { anhTieuBieuIds: [...params.selectedPhotoIds] } : {}),
+  };
+
+  try {
+    const settingRow = await prisma.appSetting.findUnique({ where: { key: REPORT_SETTING_KEY } });
+    const reportConfig = reportConfigOf(settingRow?.value);
+    const out = await report.chay(
+      { prisma, scoped: prisma.forUser(fullCtx), me: fullCtx, config: reportConfig },
+      runParams,
+    );
+    return {
+      loai: 'BAO_CAO_DUNG_SAN',
+      maBaoCao: out.maBaoCao,
+      tenBaoCao: out.tenBaoCao,
+      nhom: out.nhom,
+      nhanThamSo: out.nhanThamSo,
+      cachTinh: out.cachTinh,
+      cot: out.cot.map((c) => ({
+        ma: c.ma,
+        ten: c.ten,
+        kieu: c.kieu,
+        ...(c.donVi ? { donVi: c.donVi } : {}),
+        ...(c.quyenXem ? { quyenXem: c.quyenXem } : {}),
+        ...(c.coTong ? { coTong: c.coTong } : {}),
+        ...(c.coNguon ? { coNguon: c.coNguon } : {}),
+      })),
+      dong: out.dong.map((row) => {
+        const o: Record<string, string | number | null> = {};
+        for (const [k, v] of Object.entries(row.o)) o[k] = jsonScalar(v);
+        return { key: row.key, nhom: row.nhom, o, nguon: row.nguon };
+      }),
+      tong: Object.fromEntries(Object.entries(out.tong).map(([k, v]) => [k, jsonScalar(v)])),
+      daCheCot: out.daCheCot,
+      ghiChu: [...out.ghiChu],
+      khoi: out.khoi ? (JSON.parse(JSON.stringify(out.khoi)) as Record<string, unknown>) : null,
+      loi: null,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Không chạy được báo cáo dựng sẵn.';
+    return {
+      loai: 'BAO_CAO_DUNG_SAN',
+      maBaoCao: report.ma,
+      tenBaoCao: report.ten,
+      nhom: report.nhom,
+      nhanThamSo: '',
+      cachTinh: report.cachTinh,
+      cot: [],
+      dong: [],
+      tong: {},
+      daCheCot: false,
+      ghiChu: [],
+      khoi: null,
+      loi: message,
+    };
+  }
+}
+
 /** Tính toàn bộ phần tự động của một báo cáo (dữ liệu thô chưa che, dùng để chụp lúc nộp hoặc che theo người xem). */
 export async function computeAutoSections(
   prisma: PrismaService,
@@ -678,6 +824,8 @@ export async function computeAutoSections(
       phan[section.id] = await computeKpiSection(prisma, fullCtx, params, section);
     } else if (section.kind === 'SO_LIEU_DU_AN') {
       phan[section.id] = await computeProjectDataSection(prisma, fullCtx, params, section);
+    } else if (section.kind === 'BAO_CAO_DUNG_SAN') {
+      phan[section.id] = await computeBuiltinReportSection(prisma, fullCtx, params, section);
     }
   }
   return { tinhLuc: params.calculatedAt.toISOString(), phan };
@@ -757,7 +905,7 @@ export function redactAutoSections(
         loai: 'SO_LIEU_DU_AN',
         ghiChu: data.ghiChu,
         muc: (data.muc ?? []).map((m) => {
-          const moneyAllowed = !m.quyenXemTien || (Boolean(projectId) && can(viewer, m.quyenXemTien, projectId));
+          const moneyAllowed = !m.quyenXemTien || (!viewer.external && Boolean(projectId) && can(viewer, m.quyenXemTien, projectId));
           if (moneyAllowed) return { ...m, daChe: false };
           return {
             ...m,
@@ -766,6 +914,56 @@ export function redactAutoSections(
             chiTiet: m.chiTiet?.map((row) => ({ ...row, giaTri: null })),
           };
         }),
+      };
+      continue;
+    }
+
+    if (data.loai === 'BAO_CAO_DUNG_SAN') {
+      const hiddenCols = new Set<string>();
+      const visibleCols: BuiltinReportSectionColumn[] = [];
+      for (const col of data.cot ?? []) {
+        if (col.quyenXem && isPermission(col.quyenXem)) {
+          const allowed = !viewer.external && can(viewer, col.quyenXem, projectId);
+          if (!allowed) {
+            hiddenCols.add(col.ma);
+            continue;
+          }
+        }
+        visibleCols.push(col);
+      }
+
+      const nextDong: BuiltinReportSectionRow[] = (data.dong ?? []).map((row) => {
+        const nextO: Record<string, string | number | null> = {};
+        for (const [k, v] of Object.entries(row.o ?? {})) {
+          if (!hiddenCols.has(k)) nextO[k] = v;
+        }
+        const nextNguon: BuiltinReportSectionRow['nguon'] = {};
+        if (!viewer.external) {
+          for (const [k, v] of Object.entries(row.nguon ?? {})) {
+            if (!hiddenCols.has(k)) nextNguon[k] = v;
+          }
+        }
+        return { key: row.key, nhom: row.nhom, o: nextO, nguon: nextNguon };
+      });
+
+      const nextTong: Record<string, string | number | null> = {};
+      for (const [k, v] of Object.entries(data.tong ?? {})) {
+        if (!hiddenCols.has(k)) nextTong[k] = v;
+      }
+
+      let nextKhoi = data.khoi ?? null;
+      if (data.maBaoCao === WEEKLY_PROJECT_REPORT_CODE && nextKhoi && typeof nextKhoi === 'object') {
+        const canSeeStockPrice = !viewer.external && Boolean(projectId) && can(viewer, 'KHO_XEM_GIA', projectId);
+        nextKhoi = redactWeeklyProjectBlocks(nextKhoi as unknown as WeeklyProjectBlocks, canSeeStockPrice) as unknown as Record<string, unknown>;
+      }
+
+      phan[sectionId] = {
+        ...data,
+        cot: visibleCols,
+        dong: nextDong,
+        tong: nextTong,
+        daCheCot: data.daCheCot || hiddenCols.size > 0,
+        khoi: nextKhoi,
       };
     }
   }

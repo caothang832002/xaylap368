@@ -29,6 +29,7 @@ export const REPORT_SECTION_KIND_LABELS: Record<string, string> = {
   VIEC_TRONG_KY: 'Việc trong kỳ',
   CHI_TIEU: 'Chỉ tiêu',
   SO_LIEU_DU_AN: 'Số liệu dự án',
+  BAO_CAO_DUNG_SAN: 'Báo cáo dựng sẵn',
   VIET_TAY: 'Viết tay',
   KE_HOACH_KY_SAU: 'Kế hoạch kỳ sau',
 };
@@ -39,6 +40,8 @@ export const REPORT_STATUS_LABELS: Record<string, string> = {
   DA_NOP: 'Đã nộp',
   DA_XEM: 'Đã xem',
   TRA_LAI: 'Trả lại',
+  DA_DUYET_GUI: 'Đã duyệt để gửi',
+  DA_GUI: 'Đã gửi',
 };
 
 export const REPORT_COMMENT_KIND_LABELS: Record<string, string> = {
@@ -120,7 +123,7 @@ export function visibleReportTabs(me: Me | null): PeriodicReportTab[] {
 }
 
 export function reportStatusTone(status: string): Tone {
-  if (status === 'DA_XEM') return 'dat';
+  if (status === 'DA_XEM' || status === 'DA_DUYET_GUI' || status === 'DA_GUI') return 'dat';
   if (status === 'DA_NOP') return 'tin';
   if (status === 'TRA_LAI') return 'loi';
   if (status === 'NHAP') return 'cho';

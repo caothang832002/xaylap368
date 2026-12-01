@@ -116,7 +116,7 @@ describe('M25-1: hàm thuần khung báo cáo và Tồn kho trong kỳ', () => {
     const restricted = { ...DEFAULT_REPORT_CONFIG, hienTheoVaiTro: { [STOCK_PERIOD_REPORT_CODE]: ['KE_TOAN' as const] } };
     expect(allowedByRoleConfig(storekeeper, STOCK_PERIOD_REPORT_CODE, restricted, 'p1')).toBe(false);
     expect(allowedByRoleConfig(accountant, STOCK_PERIOD_REPORT_CODE, restricted, 'p1')).toBe(true);
-    expect(buildCatalogView(storekeeper, restricted).baoCao).toHaveLength(0);
+    expect(buildCatalogView(storekeeper, restricted).baoCao.map((r) => r.ma)).not.toContain(STOCK_PERIOD_REPORT_CODE);
     expect(buildCatalogView(accountant, restricted, { nhom: 'VAT_TU', tim: 'tồn kho' }).baoCao.map((r) => r.ma)).toEqual([
       STOCK_PERIOD_REPORT_CODE,
     ]);
@@ -591,7 +591,7 @@ describe.skipIf(!hasDatabase)('M25-1: báo cáo dựng sẵn và Tồn kho trong
       .expect(200);
     try {
       const skCatAfter = (await api(t.app, storekeeperA).get('/bao-cao/danh-muc').expect(200)).body;
-      expect(skCatAfter.baoCao).toEqual([]);
+      expect(skCatAfter.baoCao.map((b: { ma: string }) => b.ma)).not.toContain('TON_KHO_KY');
       await api(t.app, storekeeperA).get(`/bao-cao/TON_KHO_KY?khoId=${whA}&tuNgay=2026-09-01&denNgay=2026-09-15`).expect(403);
 
       // Kế toán vẫn chạy được, nhưng xuất Excel 2 dòng bị chặn vì vượt giới hạn 1 dòng

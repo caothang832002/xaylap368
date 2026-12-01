@@ -5,6 +5,7 @@ import type { UserContext } from '../../access/user-context.js';
 import { allowedByRoleConfig, type ReportConfig } from '../report-config.js';
 import { REPORT_GROUP_LABELS, REPORT_GROUPS, type ReportDefinition, type ReportGroupCode } from '../report-types.js';
 import { stockPeriodReport } from './stock-period.report.js';
+import { weeklyProjectReport } from './weekly-project.report.js';
 
 const REGISTRY: ReportDefinition[] = [];
 
@@ -83,5 +84,8 @@ export function buildCatalogView(
   };
 }
 
-// Đăng ký các báo cáo đã triển khai (M25-1: báo cáo số 5 — Tồn kho trong kỳ).
+// Đăng ký các báo cáo đã triển khai:
+// - M25-1: báo cáo số 5 — Tồn kho trong kỳ (TON_KHO_KY).
+// - M25-4: báo cáo số 1 — Báo cáo tuần của dự án (TUAN_DU_AN).
+registerReport(weeklyProjectReport);
 registerReport(stockPeriodReport);

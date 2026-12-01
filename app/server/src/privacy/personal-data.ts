@@ -471,6 +471,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PeriodicReport.authorId',
   'PeriodicReport.viewedById',
   'PeriodicReport.returnedById',
+  // M25-4 (docs/58 mục B.5; PL-17): người duyệt để gửi và người gửi báo cáo tuần.
+  'PeriodicReport.approvedForSendById',
+  'PeriodicReport.sentById',
   'PeriodicReportRecipient.userId',
   'PeriodicReportComment.authorId',
   'PeriodicReportFile.uploadedById',

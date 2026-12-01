@@ -9,11 +9,29 @@ export type PeriodicReportSubjectName = (typeof PERIODIC_REPORT_SUBJECTS)[number
 export const PERIODIC_REPORT_CYCLES = ['TUAN', 'THANG', 'QUY'] as const;
 export type PeriodicReportCycleName = (typeof PERIODIC_REPORT_CYCLES)[number];
 
-export const REPORT_SECTION_KINDS = ['VIEC_TRONG_KY', 'CHI_TIEU', 'SO_LIEU_DU_AN', 'VIET_TAY', 'KE_HOACH_KY_SAU'] as const;
+export const REPORT_SECTION_KINDS = [
+  'VIEC_TRONG_KY',
+  'CHI_TIEU',
+  'SO_LIEU_DU_AN',
+  'BAO_CAO_DUNG_SAN',
+  'VIET_TAY',
+  'KE_HOACH_KY_SAU',
+] as const;
 export type ReportSectionKindName = (typeof REPORT_SECTION_KINDS)[number];
 
-export const PERIODIC_REPORT_STATUSES = ['CHUA_LAP', 'NHAP', 'DA_NOP', 'DA_XEM', 'TRA_LAI'] as const;
+export const PERIODIC_REPORT_STATUSES = [
+  'CHUA_LAP',
+  'NHAP',
+  'DA_NOP',
+  'DA_XEM',
+  'TRA_LAI',
+  'DA_DUYET_GUI',
+  'DA_GUI',
+] as const;
 export type PeriodicReportStatusName = (typeof PERIODIC_REPORT_STATUSES)[number];
+
+/** Các trạng thái đã nộp (tính báo cáo đúng hạn, tham khảo đơn vị...). */
+export const SUBMITTED_REPORT_STATUSES = ['DA_NOP', 'DA_XEM', 'DA_DUYET_GUI', 'DA_GUI'] as const;
 
 export const RECIPIENT_RULES = ['QUAN_LY_TRUC_TIEP', 'TRUONG_DON_VI', 'GIAM_DOC_DU_AN'] as const;
 export type RecipientRuleName = (typeof RECIPIENT_RULES)[number];

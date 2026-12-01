@@ -1,6 +1,7 @@
 // M27-1 (docs/58 mục F.4): thư mục tự gom chỉ đọc. Không chép tệp — mỗi lần xem đọc lại từ phân hệ gốc
 // qua lớp lọc phạm vi, rồi kiểm thêm quyền của phân hệ đó (CHI_PHI_XEM với dự toán).
 // Báo cáo tuần đã gửi (M25) và an toàn (M23) chưa có bảng: hai cách gom đó trả danh sách rỗng cho đến khi có phân hệ.
+import { hasExternalRole, ownerReportsEnabled } from '../access/external-access.js';
 import type { UserContext } from '../access/user-context.js';
 import { can } from '../access/user-context.js';
 import { COMPLETION_ATTACHMENT } from '../completion/completion-queries.js';
@@ -153,6 +154,25 @@ async function collectCompletion(scoped: ScopedPrisma, projectId: string): Promi
   }));
 }
 
+/** M25-4 (docs/58 mục F.3, B.5): tự gom tệp báo cáo tuần đã gửi của dự án. Tài khoản ngoài chỉ thấy khi là Chủ đầu tư và dự án bật cờ ownerReports. */
+async function collectSentReports(scoped: ScopedPrisma, me: UserContext, projectId: string): Promise<CollectedItem[]> {
+  if (me.external) {
+    if (!hasExternalRole(me, projectId, 'CHU_DAU_TU')) return [];
+    if (!(await ownerReportsEnabled(scoped, projectId))) return [];
+  }
+  const files = await scoped.attachment.findMany({
+    where: { projectId, entityType: 'PeriodicReport' },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, entityId: true, fileName: true, sha256: true, size: true, storageKey: true },
+  });
+  return files.map((file) => ({
+    nguon: COLLECT_LABELS.BAO_CAO,
+    ten: file.fileName,
+    lienKet: me.external ? `chu-dau-tu/bao-cao-tuan/${file.entityId}` : `bao-cao-dinh-ky/${file.entityId}`,
+    tep: [{ id: file.id, tenTep: file.fileName, sha256: file.sha256, kichThuoc: file.size, storageKey: file.storageKey }],
+  }));
+}
+
 export async function collectFolder(scoped: ScopedPrisma, me: UserContext, projectId: string, folder: DossierFolderRow): Promise<CollectedItem[]> {
   if (folder.kind !== 'TU_GOM' || !folder.collectKind) return [];
   const kind = folder.collectKind as CollectKind;
@@ -176,8 +196,7 @@ export async function collectFolder(scoped: ScopedPrisma, me: UserContext, proje
     case 'THAY_DOI':
       return collectChanges(scoped, projectId);
     case 'BAO_CAO':
-      // M25 chưa có bảng báo cáo tuần đã gửi. Khi có, gom tại đây theo quyền của phân hệ báo cáo.
-      return [];
+      return collectSentReports(scoped, me, projectId);
     case 'AN_TOAN':
       // M23 chưa có bảng an toàn, môi trường. Khi có, gom tại đây theo quyền của phân hệ gốc.
       return [];

@@ -77,6 +77,16 @@ export function hasExternalRole(ctx: UserContext, projectId: string, role: Exter
   return Boolean(ctx.external) && ctx.roles.some((r) => r.role === role && r.projectId === projectId);
 }
 
+/** M25-4 (docs/58 mục B.5, G.2): kiểm tra cờ `ownerReports` của dự án (mặc định tắt). */
+export async function ownerReportsEnabled(
+  db: { externalAccessSetting: { findUnique(args: { where: { projectId: string }; select: { ownerReports: true } }): Promise<{ ownerReports: boolean } | null> } },
+  projectId: string | null | undefined,
+): Promise<boolean> {
+  if (!projectId) return false;
+  const row = await db.externalAccessSetting.findUnique({ where: { projectId }, select: { ownerReports: true } });
+  return row?.ownerReports === true;
+}
+
 /**
  * Cửa của một đường dẫn ở MỘT dự án: tài khoản ngoài phải có ở dự án đó ít nhất một vai trò trong `gates` mà cờ tương ứng
  * đang bật (`null` = vai trò đó được mở sẵn, không cần cờ). Vai trò ở dự án khác không tính. Tài khoản trong công ty: bỏ qua.

@@ -1576,6 +1576,8 @@ model ExternalAccessSetting {
   /// M27-1 (docs/58 mục F.5): mở hồ sơ dự án cho tài khoản ngoài. Mặc định tắt. Không thuộc năm cờ phần việc M8-6
   /// (những cờ đó sửa bằng quyền quản lý người dùng). Cờ này sửa ở hồ sơ, quyền HO_SO_DU_AN_QUAN_LY.
   externalFolders    Boolean  @default(false)
+  /// M25-4 (docs/58 mục B.5, G.2): mở báo cáo tuần đã gửi cho tài khoản chủ đầu tư. Mặc định tắt.
+  ownerReports       Boolean  @default(false)
   updatedById        String?  @db.Uuid
   updatedAt          DateTime @updatedAt
 }
@@ -7870,6 +7872,7 @@ enum ReportSectionKind {
   VIEC_TRONG_KY
   CHI_TIEU
   SO_LIEU_DU_AN
+  BAO_CAO_DUNG_SAN
   VIET_TAY
   KE_HOACH_KY_SAU
 }
@@ -7880,6 +7883,8 @@ enum PeriodicReportStatus {
   DA_NOP
   DA_XEM
   TRA_LAI
+  DA_DUYET_GUI
+  DA_GUI
 }
 
 enum PeriodicReportCommentKind {
@@ -7905,7 +7910,8 @@ model ReportTemplate {
   /// Cấu hình người nhận: QUAN_LY_TRUC_TIEP, TRUONG_DON_VI, GIAM_DOC_DU_AN, vai trò toàn công ty, danh sách người.
   recipients     Json                  @default("{}")
   enabled        Boolean               @default(true)
-  createdById    String                @db.Uuid
+  /// Trống với mẫu nạp sẵn của hệ thống (ví dụ mẫu "Báo cáo tuần của dự án" M25-4).
+  createdById    String?               @db.Uuid
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
 
@@ -7958,15 +7964,28 @@ model PeriodicReport {
   /// Nội dung viết tay theo từng phần: map phanId -> chuỗi nội dung.
   manualContent    Json                  @default("{}")
   /// Danh sách dòng kế hoạch kỳ sau (tạo việc M20 nguồn BAO_CAO khi nộp).
-  nextPlanItems    Json                  @default("[]")
-  viewedById       String?               @db.Uuid
-  viewedAt         DateTime?
-  returnReason     String?
-  returnedById     String?               @db.Uuid
-  returnedAt       DateTime?
-  returnCount      Int                   @default(0)
-  createdAt        DateTime              @default(now())
-  updatedAt        DateTime              @updatedAt
+  nextPlanItems       Json                  @default("[]")
+  /// M25-4 (docs/58 mục B.4 số 1): danh sách mã tệp ảnh nhật ký tiêu biểu trong tuần do người lập chọn.
+  selectedPhotoIds    Json                  @default("[]")
+  viewedById          String?               @db.Uuid
+  viewedAt            DateTime?
+  returnReason        String?
+  returnedById        String?               @db.Uuid
+  returnedAt          DateTime?
+  returnCount         Int                   @default(0)
+  /// M25-4 (docs/58 mục B.5): người nhận duyệt để gửi ra ngoài và thao tác Gửi (chụp tệp Excel lúc gửi).
+  approvedForSendById String?               @db.Uuid
+  approvedForSendAt   DateTime?
+  approvedForSendNote String?
+  sentById            String?               @db.Uuid
+  sentAt              DateTime?
+  sentTo              String?
+  sentChannel         String?
+  sentNote            String?
+  sentFileId          String?               @db.Uuid
+  sentAttachmentId    String?               @db.Uuid
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
 
   template   ReportTemplate            @relation(fields: [templateId], references: [id])
   recipients PeriodicReportRecipient[]
@@ -7977,6 +7996,7 @@ model PeriodicReport {
   @@index([authorId, status])
   @@index([subjectType, orgUnitId, periodFrom, periodTo])
   @@index([projectId])
+  @@index([projectId, status])
   @@index([dueAt])
 }
 

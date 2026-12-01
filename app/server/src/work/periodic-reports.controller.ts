@@ -1,4 +1,7 @@
 // M20-4 (docs/53 mục 3.4, 4.7, 4.8, 4.9, 5; kiểm thử 14): API báo cáo định kỳ.
+// M25-4 (docs/58 mục B.4 số 1, B.5; kiểm thử B.9 số 6; PL-71 CHUA-DOI-CHIEU):
+// - Nối M25: loại phần BAO_CAO_DUNG_SAN, mẫu mặc định "Báo cáo tuần của dự án" nạp ở trạng thái tắt,
+//   trạng thái DA_DUYET_GUI (đã duyệt để gửi) và DA_GUI (đã gửi kèm tệp Excel chụp lúc gửi).
 // - Đường dẫn gốc `bao-cao-dinh-ky` (tách hẳn `bao-cao` của M25). Không gắn @ExternalAllowed: tài khoản ngoài bị chặn.
 // - Số liệu tự động tính trực tiếp từ phân hệ gốc; nộp thì chụp bản thô và khi đọc luôn che tiền theo quyền của NGƯỜI XEM.
 // - Nộp sau hạn đánh dấu trễ; trả lại rồi nộp lại vẫn giữ thời điểm nộp lần đầu để tính trễ.
@@ -24,6 +27,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
+import { ownerReportsEnabled } from '../access/external-access.js';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -32,9 +36,11 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { OrgUnitType, Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { findReport } from '../reports/catalog/index.js';
 import { commandsProject } from './work-access.js';
 import { parseDue, vnDate } from './work-calendar.js';
 import { giaoViecConfig, type GiaoViecConfig } from './work-config.js';
+import { ensureDefaultWeeklyProjectTemplate } from './periodic-report-default-templates.js';
 import { generatePeriodicReports, parseAppliesTo, parseRecipients } from './periodic-report-generate.js';
 import {
   computeAutoSections,
@@ -53,10 +59,12 @@ import {
   PROJECT_METRIC_CODES,
   RECIPIENT_RULES,
   REPORT_SECTION_KINDS,
+  SUBMITTED_REPORT_STATUSES,
   type PeriodicReportCycleName,
   type PeriodicReportSubjectName,
   type ReportSectionKindName,
 } from './periodic-report-schedule.js';
+import { buildPeriodicReportSendExcel, SEND_EXCEL_MIME } from './periodic-report-send-excel.js';
 
 const ROLES = Object.values(Role) as [Role, ...Role[]];
 const ORG_TYPES = Object.values(OrgUnitType) as [OrgUnitType, ...OrgUnitType[]];
@@ -94,6 +102,8 @@ const SectionConfigInput = z
   .object({
     maChiTieu: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
     muc: z.array(z.enum(PROJECT_METRIC_CODES)).max(20).optional(),
+    maBaoCao: z.string().trim().min(1).max(60).optional(),
+    thamSoMacDinh: z.record(z.string(), z.unknown()).optional(),
   })
   .nullable()
   .optional();
@@ -176,10 +186,20 @@ const ManualContentInput = z.union([ManualEntryList, z.record(z.string(), z.stri
 const SaveDraftInput = z.object({
   noiDungVietTay: ManualContentInput,
   keHoachKySau: z.array(PlanItemInput).max(100).optional(),
+  anhTieuBieuIds: z.array(zUuid).max(50).optional(),
 });
 
 const ViewReportInput = z.object({
   nhanXet: z.string().trim().max(2000).optional(),
+});
+
+const ApproveSendInput = z.object({
+  nhanXet: z.string().trim().max(2000).optional(),
+});
+
+const SendReportInput = z.object({
+  noiGui: zText(300, 'Phải ghi nơi gửi (ví dụ: Chủ đầu tư, Tư vấn giám sát).'),
+  ghiChu: z.string().trim().max(2000).optional(),
 });
 
 const CommentReportInput = z.object({
@@ -290,6 +310,36 @@ function parseSnapshot(raw: Prisma.JsonValue | null | undefined): AutoSectionsSn
   return o as unknown as AutoSectionsSnapshot;
 }
 
+function normalizeSelectedPhotoIds(raw: Prisma.JsonValue | null | undefined): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((v): v is string => typeof v === 'string' && zUuid.safeParse(v).success);
+}
+
+function assertBuiltinReportSections(sections: readonly z.infer<typeof SectionInput>[]): void {
+  for (const sec of sections) {
+    if (sec.loai !== 'BAO_CAO_DUNG_SAN') continue;
+    const code = sec.cauHinh?.maBaoCao?.trim().toUpperCase();
+    if (!code) {
+      throw new BadRequestException(`Phần "${sec.tieuDe}" loại BAO_CAO_DUNG_SAN phải khai báo mã báo cáo (cauHinh.maBaoCao).`);
+    }
+    if (!findReport(code)) {
+      throw new BadRequestException(`Báo cáo mã "${code}" chưa được đăng ký trong danh mục báo cáo dựng sẵn.`);
+    }
+  }
+}
+
+/** Ngữ cảnh tài khoản ngoài tối giản dùng để che toàn bộ cột tiền/giá trị nội bộ khi chụp tệp Excel gửi ra ngoài. */
+function externalRedactionContext(actor: UserContext): UserContext {
+  return {
+    userId: actor.userId,
+    username: actor.username,
+    fullName: actor.fullName,
+    external: true,
+    roles: [],
+    grants: [],
+  };
+}
+
 @Controller('bao-cao-dinh-ky')
 export class PeriodicReportsController {
   constructor(private readonly prisma: PrismaService) {}
@@ -299,6 +349,7 @@ export class PeriodicReportsController {
   @Get('mau')
   async listTemplates(@CurrentUser() me: UserContext) {
     this.requireUse(me);
+    await ensureDefaultWeeklyProjectTemplate(this.prisma);
     const manageAll = can(me, 'BAO_CAO_MAU_SUA', null) || can(me, 'BAO_CAO_XEM_TAT_CA', null);
     const rows = await this.prisma.reportTemplate.findMany({
       where: manageAll ? undefined : { enabled: true },
@@ -317,6 +368,7 @@ export class PeriodicReportsController {
     }
     const input = parseInput(CreateTemplateInput, body);
     assertDueDayForCycle(input.chuKy, input.hanNgayTrongKy);
+    assertBuiltinReportSections(input.phan);
     const exists = await this.prisma.reportTemplate.findUnique({ where: { code: input.ma }, select: { id: true } });
     if (exists) throw new ConflictException(`Mã mẫu báo cáo "${input.ma}" đã tồn tại.`);
 
@@ -392,6 +444,7 @@ export class PeriodicReportsController {
     const nextCycle = (input.chuKy ?? existing.cycle) as PeriodicReportCycleName;
     const nextDueDay = input.hanNgayTrongKy ?? existing.dueDay;
     assertDueDayForCycle(nextCycle, nextDueDay);
+    if (input.phan) assertBuiltinReportSections(input.phan);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.reportTemplate.update({
@@ -515,6 +568,7 @@ export class PeriodicReportsController {
       orgUnitId,
       from,
       to,
+      periodKey: range.periodKey,
       sections: sectionSpecs,
       calculatedAt: now,
     });
@@ -582,6 +636,8 @@ export class PeriodicReportsController {
       traLai: presented.filter((r) => r.trangThai === 'TRA_LAI').length,
       daNop: presented.filter((r) => r.trangThai === 'DA_NOP').length,
       daXem: presented.filter((r) => r.trangThai === 'DA_XEM').length,
+      daDuyetGui: presented.filter((r) => r.trangThai === 'DA_DUYET_GUI').length,
+      daGui: presented.filter((r) => r.trangThai === 'DA_GUI').length,
       quaHanChuaNop: presented.filter((r) => r.quaHanChuaNop).length,
     };
     return { tongHop, baoCao: presented };
@@ -613,6 +669,8 @@ export class PeriodicReportsController {
       tong: presented.length,
       daNop: presented.filter((r) => r.trangThai === 'DA_NOP').length,
       daXem: presented.filter((r) => r.trangThai === 'DA_XEM').length,
+      daDuyetGui: presented.filter((r) => r.trangThai === 'DA_DUYET_GUI').length,
+      daGui: presented.filter((r) => r.trangThai === 'DA_GUI').length,
       chuaNop: chuaNop.length,
       traLai: presented.filter((r) => r.trangThai === 'TRA_LAI').length,
       nopTre: presented.filter((r) => r.nopTre).length,
@@ -649,7 +707,9 @@ export class PeriodicReportsController {
     return {
       tongHop: {
         tong: presented.length,
-        daNop: presented.filter((r) => r.trangThai === 'DA_NOP' || r.trangThai === 'DA_XEM').length,
+        daNop: presented.filter((r) => (SUBMITTED_REPORT_STATUSES as readonly string[]).includes(r.trangThai)).length,
+        daDuyetGui: presented.filter((r) => r.trangThai === 'DA_DUYET_GUI').length,
+        daGui: presented.filter((r) => r.trangThai === 'DA_GUI').length,
         chuaNop: chuaNop.length,
         nopTre: presented.filter((r) => r.nopTre).length,
         quaHanChuaNop: presented.filter((r) => r.quaHanChuaNop).length,
@@ -685,6 +745,7 @@ export class PeriodicReportsController {
         status: nextStatus,
         manualContent: merged.manual as Prisma.InputJsonValue,
         nextPlanItems: merged.plan as unknown as Prisma.InputJsonValue,
+        selectedPhotoIds: merged.selectedPhotoIds as unknown as Prisma.InputJsonValue,
       },
       include: REPORT_DETAIL_INCLUDE,
     });
@@ -728,6 +789,8 @@ export class PeriodicReportsController {
       orgUnitId: report.orgUnitId,
       from: report.periodFrom,
       to: report.periodTo,
+      periodKey: report.periodKey,
+      selectedPhotoIds: merged.selectedPhotoIds,
       sections: sectionSpecs,
       calculatedAt: now,
     });
@@ -838,8 +901,12 @@ export class PeriodicReportsController {
           autoCalculatedAt: now,
           manualContent: merged.manual as Prisma.InputJsonValue,
           nextPlanItems: updatedPlan as unknown as Prisma.InputJsonValue,
+          selectedPhotoIds: merged.selectedPhotoIds as unknown as Prisma.InputJsonValue,
           viewedById: null,
           viewedAt: null,
+          approvedForSendById: null,
+          approvedForSendAt: null,
+          approvedForSendNote: null,
         },
         include: REPORT_DETAIL_INCLUDE,
       });
@@ -905,6 +972,207 @@ export class PeriodicReportsController {
     return this.presentDetail(me, updated);
   }
 
+  /**
+   * M25-4 (docs/58 mục B.5, kiểm thử B.9 số 6): người nhận duyệt báo cáo để gửi ra ngoài (DA_DUYET_GUI).
+   * Người lập không tự duyệt báo cáo của chính mình; chỉ duyệt được khi báo cáo ở trạng thái DA_NOP hoặc DA_XEM.
+   */
+  @Post(':id/duyet-gui')
+  async approveForSend(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireUse(me);
+    const report = await this.loadReportOr404(id);
+    this.assertReviewer(report, me, 'Chỉ người nhận báo cáo mới duyệt để gửi được.');
+    if (report.status !== 'DA_NOP' && report.status !== 'DA_XEM') {
+      throw new ConflictException('Chỉ duyệt để gửi với báo cáo đã nộp hoặc đã xem.');
+    }
+    const input = parseInput(ApproveSendInput, body ?? {});
+    const now = new Date();
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.periodicReportRecipient.updateMany({
+        where: { reportId: report.id, userId: me.userId },
+        data: { viewedAt: now },
+      });
+      if (input.nhanXet) {
+        await tx.periodicReportComment.create({
+          data: { reportId: report.id, authorId: me.userId, kind: 'NHAN_XET', content: input.nhanXet },
+        });
+      }
+      const row = await tx.periodicReport.update({
+        where: { id: report.id },
+        data: {
+          status: 'DA_DUYET_GUI',
+          viewedById: report.viewedById ?? me.userId,
+          viewedAt: report.viewedAt ?? now,
+          approvedForSendById: me.userId,
+          approvedForSendAt: now,
+          approvedForSendNote: input.nhanXet ?? null,
+        },
+        include: REPORT_DETAIL_INCLUDE,
+      });
+      await writeAudit(tx, {
+        entityType: 'PeriodicReport',
+        entityId: report.id,
+        action: 'DUYET_GUI',
+        projectId: report.projectId,
+        userId: me.userId,
+        after: { maKy: report.periodKey, nhanXet: input.nhanXet ?? null },
+      });
+      return row;
+    });
+    return this.presentDetail(me, updated);
+  }
+
+  /**
+   * M25-4 (docs/58 mục B.5, kiểm thử B.9 số 6; PL-71 CHUA-DOI-CHIEU):
+   * Thao tác Gửi báo cáo (chỉ cho phép khi trạng thái là DA_DUYET_GUI — đã được người nhận duyệt để gửi).
+   * - Ghi người gửi, nơi gửi (chủ đầu tư, tư vấn giám sát…), kênh gửi (CONG_NGOAI nếu dự án bật ownerReports,
+   *   không thì NGOAI_PHAN_MEM — ghi nhận đã gửi ngoài phần mềm), chụp tệp Excel đã che toàn bộ tiền nội bộ.
+   * - Đồng thời tạo bản ghi Attachment (entityType = 'PeriodicReport') khi thuộc dự án để thư mục tự gom 12 Báo cáo (M27) tự gom.
+   */
+  @Post(':id/gui')
+  async sendReport(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireUse(me);
+    const report = await this.loadReportOr404(id);
+    const maySend =
+      report.authorId === me.userId ||
+      this.isRecipient(report, me.userId) ||
+      can(me, 'BAO_CAO_XEM_TAT_CA', null);
+    if (!maySend) {
+      throw new ForbiddenException('Bạn không có quyền gửi báo cáo này.');
+    }
+    if (report.status === 'DA_GUI') {
+      throw new ConflictException('Báo cáo này đã được gửi.');
+    }
+    if (report.status !== 'DA_DUYET_GUI') {
+      throw new ConflictException('Chỉ được gửi báo cáo sau khi người nhận đã duyệt để gửi.');
+    }
+
+    const input = parseInput(SendReportInput, body);
+    const now = new Date();
+    const ownerPortalOn = report.projectId ? await ownerReportsEnabled(this.prisma, report.projectId) : false;
+    const sentChannel: 'CONG_NGOAI' | 'NGOAI_PHAN_MEM' = ownerPortalOn ? 'CONG_NGOAI' : 'NGOAI_PHAN_MEM';
+
+    // Chuẩn bị tệp Excel chụp nguyên trạng lúc gửi — che toàn bộ cột tiền/giá trị nội bộ để an toàn khi gửi ra ngoài.
+    const rawSnapshot = parseSnapshot(report.autoSnapshot);
+    const redactedForSend = redactAutoSections(rawSnapshot, externalRedactionContext(me), report.projectId);
+    const manual = normalizeManualRecord(report.manualContent);
+    const plan = normalizePlanItems(report.nextPlanItems);
+
+    const userIds = [
+      report.authorId,
+      ...(report.approvedForSendById ? [report.approvedForSendById] : []),
+      me.userId,
+      ...plan.map((p) => p.nguoiThucHienId),
+    ];
+    const [users, labels] = await Promise.all([
+      this.prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, fullName: true } }),
+      this.subjectLabels([{ subjectType: report.subjectType, subjectId: report.subjectId }]),
+    ]);
+    const nameOf = new Map(users.map((u) => [u.id, u.fullName]));
+
+    const excelBuffer = await buildPeriodicReportSendExcel({
+      tenMau: report.template.name,
+      maMau: report.template.code,
+      maKy: report.periodKey,
+      tuNgay: iso(report.periodFrom),
+      denNgay: iso(report.periodTo),
+      tenDoiTuong: labels.get(`${report.subjectType}:${report.subjectId}`) ?? '',
+      nguoiLap: nameOf.get(report.authorId) ?? '',
+      nguoiDuyetGui: report.approvedForSendById ? (nameOf.get(report.approvedForSendById) ?? '') : '',
+      nguoiGui: nameOf.get(me.userId) ?? me.fullName,
+      noiGui: input.noiGui,
+      kenhGui: sentChannel,
+      ghiChuGui: input.ghiChu ?? null,
+      guiLuc: now,
+      sections: report.template.sections.map((sec) => ({
+        id: sec.id,
+        loai: sec.kind,
+        tieuDe: sec.title,
+        noiDungVietTay: sec.kind === 'VIET_TAY' ? (manual[sec.id] ?? '') : undefined,
+        keHoachKySau:
+          sec.kind === 'KE_HOACH_KY_SAU'
+            ? plan
+                .filter((p) => p.phanId === sec.id)
+                .map((p) => ({
+                  tieuDe: p.tieuDe,
+                  nguoiThucHien: nameOf.get(p.nguoiThucHienId) ?? '',
+                  han: p.han,
+                  moTa: p.moTa,
+                }))
+            : undefined,
+      })),
+      redactedSnapshot: redactedForSend,
+    });
+
+    const hash = sha256(excelBuffer);
+    const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
+    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
+    await writeFile(join(uploadDir(), storageKey), excelBuffer);
+    const fileName = `bao-cao-${report.template.code.toLowerCase()}-${report.periodKey}.xlsx`;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const savedFile = await tx.periodicReportFile.create({
+        data: {
+          reportId: report.id,
+          fileName,
+          mimeType: SEND_EXCEL_MIME,
+          size: excelBuffer.length,
+          sha256: hash,
+          storageKey,
+          uploadedById: me.userId,
+        },
+      });
+      let sentAttachmentId: string | null = null;
+      if (report.projectId) {
+        const attachment = await tx.attachment.create({
+          data: {
+            projectId: report.projectId,
+            entityType: 'PeriodicReport',
+            entityId: report.id,
+            fileName,
+            mimeType: SEND_EXCEL_MIME,
+            size: excelBuffer.length,
+            sha256: hash,
+            storageKey,
+            uploadedById: me.userId,
+          },
+        });
+        sentAttachmentId = attachment.id;
+      }
+      const row = await tx.periodicReport.update({
+        where: { id: report.id },
+        data: {
+          status: 'DA_GUI',
+          sentById: me.userId,
+          sentAt: now,
+          sentTo: input.noiGui,
+          sentChannel,
+          sentNote: input.ghiChu ?? null,
+          sentFileId: savedFile.id,
+          sentAttachmentId,
+        },
+        include: REPORT_DETAIL_INCLUDE,
+      });
+      await writeAudit(tx, {
+        entityType: 'PeriodicReport',
+        entityId: report.id,
+        action: 'GUI',
+        projectId: report.projectId,
+        userId: me.userId,
+        after: {
+          maKy: report.periodKey,
+          noiGui: input.noiGui,
+          kenhGui: sentChannel,
+          tepGuiId: savedFile.id,
+          sha256: hash,
+        },
+      });
+      return row;
+    });
+
+    return this.presentDetail(me, updated);
+  }
+
   @Post(':id/nhan-xet')
   async addComment(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     this.requireUse(me);
@@ -922,8 +1190,11 @@ export class PeriodicReportsController {
     this.requireUse(me);
     const report = await this.loadReportOr404(id);
     this.assertReviewer(report, me, 'Chỉ người nhận báo cáo mới trả lại được.');
-    if (report.status !== 'DA_NOP' && report.status !== 'DA_XEM') {
-      throw new ConflictException('Chỉ trả lại được báo cáo đã nộp hoặc đã xem.');
+    if (report.status === 'DA_GUI') {
+      throw new ConflictException('Báo cáo đã gửi ra ngoài, không trả lại được.');
+    }
+    if (report.status !== 'DA_NOP' && report.status !== 'DA_XEM' && report.status !== 'DA_DUYET_GUI') {
+      throw new ConflictException('Chỉ trả lại được báo cáo đã nộp, đã xem hoặc đã duyệt để gửi.');
     }
     const input = parseInput(ReturnReportInput, body);
     const now = new Date();
@@ -940,6 +1211,9 @@ export class PeriodicReportsController {
           returnedById: me.userId,
           returnedAt: now,
           returnCount: { increment: 1 },
+          approvedForSendById: null,
+          approvedForSendAt: null,
+          approvedForSendNote: null,
         },
         include: REPORT_DETAIL_INCLUDE,
       });
@@ -1054,7 +1328,7 @@ export class PeriodicReportsController {
   private async mergeDraftData(
     report: ReportWithDetail,
     input: z.infer<typeof SaveDraftInput>,
-  ): Promise<{ manual: Record<string, string>; plan: StoredPlanItem[] }> {
+  ): Promise<{ manual: Record<string, string>; plan: StoredPlanItem[]; selectedPhotoIds: string[] }> {
     const sectionsById = new Map(report.template.sections.map((s) => [s.id, s]));
     const manual = normalizeManualRecord(report.manualContent);
 
@@ -1114,7 +1388,31 @@ export class PeriodicReportsController {
       }
       plan = next;
     }
-    return { manual, plan };
+
+    let selectedPhotoIds = normalizeSelectedPhotoIds(report.selectedPhotoIds);
+    if (input.anhTieuBieuIds !== undefined) {
+      const uniqueIds = [...new Set(input.anhTieuBieuIds)];
+      if (uniqueIds.length > 0 && report.projectId) {
+        const validPhotos = await this.prisma.attachment.findMany({
+          where: {
+            id: { in: uniqueIds },
+            projectId: report.projectId,
+            entityType: 'SiteDiary',
+            mimeType: { startsWith: 'image/' },
+          },
+          select: { id: true },
+        });
+        const validSet = new Set(validPhotos.map((p) => p.id));
+        for (const pid of uniqueIds) {
+          if (!validSet.has(pid)) {
+            throw new BadRequestException('Ảnh tiêu biểu được chọn phải là ảnh đính kèm nhật ký thuộc đúng dự án này.');
+          }
+        }
+      }
+      selectedPhotoIds = uniqueIds;
+    }
+
+    return { manual, plan, selectedPhotoIds };
   }
 
   private taskReceptionFromReport(
@@ -1165,7 +1463,7 @@ export class PeriodicReportsController {
       where: {
         subjectType: 'CA_NHAN',
         orgUnitId: { in: unitIds },
-        status: { in: ['DA_NOP', 'DA_XEM'] },
+        status: { in: [...SUBMITTED_REPORT_STATUSES] },
         periodFrom: { lte: report.periodTo },
         periodTo: { gte: report.periodFrom },
       },
@@ -1252,6 +1550,10 @@ export class PeriodicReportsController {
         nopTre: r.late,
         quaHanChuaNop: editable && now.getTime() > r.dueAt.getTime(),
         xemLuc: r.viewedAt,
+        duyetGuiLuc: r.approvedForSendAt,
+        guiLuc: r.sentAt,
+        noiGui: r.sentTo,
+        kenhGui: r.sentChannel,
         soLanTraLai: r.returnCount,
         soNhanXet: r._count.comments,
       };
@@ -1260,6 +1562,7 @@ export class PeriodicReportsController {
 
   private async presentDetail(me: UserContext, report: ReportWithDetail) {
     const editable = EDITABLE_STATUSES.has(report.status);
+    const selectedPhotoIds = normalizeSelectedPhotoIds(report.selectedPhotoIds);
     let rawSnapshot: AutoSectionsSnapshot | null;
     if (editable) {
       const sectionSpecs: SectionSpec[] = report.template.sections.map((s) => ({
@@ -1275,6 +1578,8 @@ export class PeriodicReportsController {
         orgUnitId: report.orgUnitId,
         from: report.periodFrom,
         to: report.periodTo,
+        periodKey: report.periodKey,
+        selectedPhotoIds,
         sections: sectionSpecs,
         calculatedAt: new Date(),
       });
@@ -1290,14 +1595,17 @@ export class PeriodicReportsController {
       report.authorId,
       ...(report.viewedById ? [report.viewedById] : []),
       ...(report.returnedById ? [report.returnedById] : []),
+      ...(report.approvedForSendById ? [report.approvedForSendById] : []),
+      ...(report.sentById ? [report.sentById] : []),
       ...report.recipients.map((r) => r.userId),
       ...report.comments.map((c) => c.authorId),
       ...plan.map((p) => p.nguoiThucHienId),
     ];
-    const [users, labels, thamKhaoDonVi] = await Promise.all([
+    const [users, labels, thamKhaoDonVi, ownerPortalOn] = await Promise.all([
       this.prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, fullName: true } }),
       this.subjectLabels([{ subjectType: report.subjectType, subjectId: report.subjectId }]),
       this.unitReferenceBlock(report),
+      report.projectId ? ownerReportsEnabled(this.prisma, report.projectId) : Promise.resolve(false),
     ]);
     const nameOf = new Map(users.map((u) => [u.id, u.fullName]));
     const person = (uid: string | null) => (uid ? { id: uid, hoTen: nameOf.get(uid) ?? '' } : null);
@@ -1305,6 +1613,12 @@ export class PeriodicReportsController {
     const isAuthor = report.authorId === me.userId;
     const isReviewer = !isAuthor && (this.isRecipient(report, me.userId) || can(me, 'BAO_CAO_XEM_TAT_CA', null));
     const canReviewNow = isReviewer && (report.status === 'DA_NOP' || report.status === 'DA_XEM');
+    const canReturnNow = isReviewer && (report.status === 'DA_NOP' || report.status === 'DA_XEM' || report.status === 'DA_DUYET_GUI');
+    const canSendNow =
+      report.status === 'DA_DUYET_GUI' &&
+      (isAuthor || this.isRecipient(report, me.userId) || can(me, 'BAO_CAO_XEM_TAT_CA', null));
+
+    const sentFileRow = report.sentFileId ? report.files.find((f) => f.id === report.sentFileId) ?? null : null;
 
     return {
       id: report.id,
@@ -1328,8 +1642,30 @@ export class PeriodicReportsController {
       nopTre: report.late,
       tinhSoLieuLuc: maskedSnapshot?.tinhLuc ?? report.autoCalculatedAt?.toISOString() ?? null,
       daChupSoLieu: !editable && Boolean(report.autoSnapshot),
+      anhTieuBieuIds: selectedPhotoIds,
       nguoiXem: person(report.viewedById),
       xemLuc: report.viewedAt,
+      nguoiDuyetGui: person(report.approvedForSendById),
+      duyetGuiLuc: report.approvedForSendAt,
+      ghiChuDuyetGui: report.approvedForSendNote,
+      nguoiGui: person(report.sentById),
+      guiLuc: report.sentAt,
+      noiGui: report.sentTo,
+      kenhGui: report.sentChannel,
+      ghiChuGui: report.sentNote,
+      tepGui: sentFileRow
+        ? {
+            id: sentFileRow.id,
+            tepDinhKemId: report.sentAttachmentId,
+            tenTep: sentFileRow.fileName,
+            loaiTep: sentFileRow.mimeType,
+            kichThuoc: sentFileRow.size,
+            sha256: sentFileRow.sha256,
+            taiLuc: sentFileRow.createdAt,
+            duongDanTai: `/bao-cao-dinh-ky/${report.id}/tep/${sentFileRow.id}`,
+          }
+        : null,
+      coMoBaoCaoChoChuDauTu: ownerPortalOn,
       lyDoTraLai: report.returnReason,
       nguoiTraLai: person(report.returnedById),
       traLaiLuc: report.returnedAt,
@@ -1341,6 +1677,7 @@ export class PeriodicReportsController {
         tieuDe: sec.title,
         goiY: sec.prompt,
         batBuoc: sec.required,
+        cauHinh: sec.config,
         duLieuTuDong: maskedSnapshot?.phan[sec.id] ?? null,
         noiDungVietTay: sec.kind === 'VIET_TAY' ? (manual[sec.id] ?? '') : undefined,
         keHoachKySau:
@@ -1378,7 +1715,9 @@ export class PeriodicReportsController {
       coTheSua: isAuthor && editable,
       coTheNop: isAuthor && editable,
       coTheXem: canReviewNow,
-      coTheTraLai: canReviewNow,
+      coTheDuyetGui: canReviewNow,
+      coTheGui: canSendNow,
+      coTheTraLai: canReturnNow,
     };
   }
 
