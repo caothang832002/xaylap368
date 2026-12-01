@@ -17,8 +17,9 @@ export async function activeRequestFor(db: Db, docType: DocType, docId: string):
   return db.approvalRequest.findFirst({ where: { docType, docId, status: 'DANG_DUYET' }, select: { id: true } });
 }
 
-export async function startDocumentApproval(db: Db, prisma: PrismaService, me: UserContext, docType: DocType, docId: string, info: DocInfo) {
-  return submitApproval(db, prisma, me, { docType, docId, info });
+/** `submittedById` (M20-6e): người trình ghi trên phiên khi khác người thao tác — xem SubmitInput.submittedById. */
+export async function startDocumentApproval(db: Db, prisma: PrismaService, me: UserContext, docType: DocType, docId: string, info: DocInfo, submittedById?: string | null) {
+  return submitApproval(db, prisma, me, { docType, docId, info, submittedById });
 }
 
 export interface DocumentDecision {

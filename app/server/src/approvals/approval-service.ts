@@ -16,6 +16,7 @@ import {
   delegationProblem,
   excludedApprovers,
   holdsLevel,
+  isPersonLevel,
   levelDone,
   levelHolders,
   remainingApprovers,
@@ -30,6 +31,7 @@ import {
   type StepLite,
   type TierCondition,
 } from './approval-calc.js';
+import { subjectEmployeeOf } from './approval-people.js';
 import { DOC_TYPE_DEFS, defaultPolicyFor, type DocInfo, type DocType } from './approval-doc-types.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,9 +44,12 @@ export interface StoredValues {
   donVi: string | null;
   nguoiLapId: string | null;
   loaiTruNguoiDuyet: string[];
+  /** M20-6e: chứng từ nói về nhân viên này (KPI cá nhân) và kết quả điều kiện NHAN_VIEN_THUONG lúc trình. */
+  nhanVienId?: string;
+  nhanVienThuong?: boolean;
 }
 
-type PolicyRow = { id: string; version: number; effectiveFrom: Date; tiers: { seq: number; conditions: unknown; levels: { seq: number; roles: Role[]; scope: LevelSpec['phamVi']; mode: LevelSpec['cach']; remindAfterHours: number }[] }[] };
+type PolicyRow = { id: string; version: number; effectiveFrom: Date; tiers: { seq: number; conditions: unknown; levels: { seq: number; roles: Role[]; scope: LevelSpec['phamVi']; mode: LevelSpec['cach']; remindAfterHours: number; approverKind?: string }[] }[] };
 
 export function policySpecOf(p: PolicyRow): PolicySpec {
   return {
@@ -53,7 +58,7 @@ export function policySpecOf(p: PolicyRow): PolicySpec {
     hieuLucTu: p.effectiveFrom,
     bac: [...p.tiers]
       .sort((a, b) => a.seq - b.seq)
-      .map((t) => ({ bac: t.seq, dieuKien: (t.conditions ?? []) as TierCondition[], cap: [...t.levels].sort((a, b) => a.seq - b.seq).map((l) => ({ cap: l.seq, vaiTro: l.roles, phamVi: l.scope, cach: l.mode, soGioNhac: l.remindAfterHours })) })),
+      .map((t) => ({ bac: t.seq, dieuKien: (t.conditions ?? []) as TierCondition[], cap: [...t.levels].sort((a, b) => a.seq - b.seq).map((l) => ({ cap: l.seq, vaiTro: l.roles, phamVi: l.scope, cach: l.mode, soGioNhac: l.remindAfterHours, ...(l.approverKind === 'TRUONG_DON_VI_NHAN_VIEN' ? { nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' as const } : {}) })) })),
   };
 }
 
@@ -89,6 +94,7 @@ const storedValues = (v: DocValues, info: DocInfo): StoredValues => ({
   donVi: v.unitId,
   nguoiLapId: info.creatorId,
   loaiTruNguoiDuyet: info.excludedApproverIds ?? [],
+  ...(info.employeeId ? { nhanVienId: info.employeeId, nhanVienThuong: v.nhanVienThuong === true } : {}),
 });
 
 type RequestRow = {
@@ -118,6 +124,11 @@ export interface SubmitInput {
   info?: DocInfo;
   /** M14-2: chứng từ đã trình trước khi nối bộ chung (chưa có phiên duyệt) — dựng phiên với người trình, thời điểm trình gốc. */
   legacy?: { submittedById: string; submittedAt: Date | null };
+  /**
+   * M20-6e: người trình ghi trên phiên khi khác người thao tác. KPI cá nhân (docs/53 mục 4.6): người chốt kỳ thường là trưởng đơn vị — cũng là
+   * người duyệt mặc định — nên phiên ghi người trình là chính nhân viên được đánh giá (người này vốn đã bị loại khỏi duyệt).
+   */
+  submittedById?: string | null;
 }
 
 /**
@@ -136,15 +147,22 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
   if (info.projectId) {
     const project = await scoped.project.findUnique({ where: { id: info.projectId }, select: { id: true } });
     if (!project) throw new ForbiddenException('Bạn không có quyền với dữ liệu của dự án này.');
-  } else if (!me.roles.some((s) => s.projectId === null)) {
+  } else if (!info.employeeId && !me.roles.some((s) => s.projectId === null)) {
+    // Chứng từ nói về một nhân viên (M20-6e, KPI cá nhân — chỉ phân hệ gốc đưa employeeId, API trình chung không nhận) không qua kiểm này:
+    // quyền chốt kỳ do phân hệ KPI đã kiểm, trưởng đơn vị chỉ có vai trò ở dự án vẫn chốt được bộ của nhân viên mình như trước.
     throw new ForbiddenException('Chứng từ không thuộc dự án chỉ người có vai trò toàn công ty trình được.');
   }
   const at = today();
   const values = await docValuesFor(scoped, info, at);
+  // M20-6e: chứng từ nói về một nhân viên — tìm trưởng đơn vị (sơ đồ tổ chức, không lọc dự án) cho điều kiện NHAN_VIEN_THUONG và cấp
+  // TRUONG_DON_VI_NHAN_VIEN.
+  const subject = info.employeeId ? await subjectEmployeeOf(prisma, info.employeeId) : null;
+  if (subject) values.nhanVienThuong = !subject.isManagerial && subject.headUserId !== null;
   const policy = await policyAt(prisma, input.docType, at, values);
   const tier = selectTier(policy.bac, values);
   if (!tier) throw new ConflictException('Bảng hạn mức không có bậc nào áp được cho chứng từ này (bậc cuối phải là "mọi trường hợp còn lại").');
-  const levels = [...tier.cap].sort((a, b) => a.cap - b.cap);
+  // Cấp theo người cụ thể: chụp người tìm được lúc trình; phiên đang dở không đổi khi sơ đồ tổ chức đổi sau đó.
+  const levels = [...tier.cap].sort((a, b) => a.cap - b.cap).map((l) => (isPersonLevel(l) ? { ...l, nguoiCuThe: subject?.headUserId ? [subject.headUserId] : [] } : l));
   const existing = await db.approvalRequest.findMany({ where: { docType: input.docType, docId: input.docId }, select: { round: true, status: true }, orderBy: { round: 'desc' } });
   if (existing.some((e: { status: string }) => e.status === 'DANG_DUYET')) throw new ConflictException('Chứng từ đang trong luồng duyệt; không trình lại được.');
   const round = (existing[0]?.round ?? 0) + 1;
@@ -153,7 +171,7 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
     data: {
       docType: input.docType, docId: input.docId, round, projectId: info.projectId, contractId: info.contractId, title: info.title, amount: info.amount,
       values: storedValues(values, info), policyId: policy.id, policyVersion: policy.phienBan, tierSeq: tier.bac, levels: levels as unknown as object,
-      status: 'DANG_DUYET', currentLevel: levels[0]!.cap, levelStartedAt: input.legacy?.submittedAt ?? now, creatorId: info.creatorId, submittedById: input.legacy?.submittedById ?? me.userId, submittedAt: input.legacy?.submittedAt ?? now, submittedDate: at,
+      status: 'DANG_DUYET', currentLevel: levels[0]!.cap, levelStartedAt: input.legacy?.submittedAt ?? now, creatorId: info.creatorId, submittedById: input.legacy?.submittedById ?? input.submittedById ?? me.userId, submittedAt: input.legacy?.submittedAt ?? now, submittedDate: at,
     },
   })) as RequestRow;
   await writeAudit(db, { entityType: 'ApprovalRequest', entityId: created.id, action: 'TRINH', projectId: info.projectId, userId: me.userId, after: { loai: input.docType, chungTu: input.docId, lan: round, bangHanMuc: policy.id, phienBan: policy.phienBan, bac: tier.bac } });
@@ -161,7 +179,11 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
   const excluded = excludedOf(created);
   const canhBao = levels
     .filter((l) => levelHolders(l, info.projectId, roles).filter((u) => !excluded.has(u)).length === 0)
-    .map((l) => `Cấp ${l.cap} chưa có ai giữ vai trò ${l.vaiTro.join(', ')}${l.phamVi === 'THEO_DU_AN' ? ' ở dự án này' : ' toàn công ty'} (ngoài người lập, người trình) — cần gán vai trò hoặc ủy quyền.`);
+    .map((l) =>
+      isPersonLevel(l)
+        ? `Cấp ${l.cap} (trưởng đơn vị của nhân viên): không tìm được trưởng đơn vị đang làm việc ở đơn vị của nhân viên và các đơn vị cha (ngoài người lập, người trình) — cần sửa sơ đồ tổ chức hoặc bảng hạn mức, rồi trả lại và trình lại.`
+        : `Cấp ${l.cap} chưa có ai giữ vai trò ${l.vaiTro.join(', ')}${l.phamVi === 'THEO_DU_AN' ? ' ở dự án này' : ' toàn công ty'} (ngoài người lập, người trình) — cần gán vai trò hoặc ủy quyền.`,
+    );
   return { phien: created, canhBao };
 }
 
@@ -194,7 +216,11 @@ function chooseCapacity(r: RequestRow, level: LevelSpec, me: string, roles: read
     }
     // Người được ủy quyền KHÔNG ủy quyền tiếp: người ủy quyền phải tự giữ vai trò của cấp (không tính quyền nhận ủy quyền).
     if (!holdsLevel(level, a.principal, r.projectId, roles)) {
-      lastError = a.delegation ? 'Người ủy quyền không giữ vai trò duyệt cấp này.' : `Cấp ${level.cap} của chứng từ này thuộc bậc duyệt của: ${level.vaiTro.join(', ')}${level.phamVi === 'THEO_DU_AN' ? ' (ở dự án của chứng từ hoặc toàn công ty)' : ' (toàn công ty)'}. Bạn không thuộc bậc duyệt này.`;
+      lastError = isPersonLevel(level)
+        ? a.delegation
+          ? 'Người ủy quyền không phải trưởng đơn vị của nhân viên ở cấp này.'
+          : `Cấp ${level.cap} của chứng từ này do trưởng đơn vị của nhân viên duyệt (người được xác định lúc trình). Bạn không phải người đó.`
+        : a.delegation ? 'Người ủy quyền không giữ vai trò duyệt cấp này.' : `Cấp ${level.cap} của chứng từ này thuộc bậc duyệt của: ${level.vaiTro.join(', ')}${level.phamVi === 'THEO_DU_AN' ? ' (ở dự án của chứng từ hoặc toàn công ty)' : ' (toàn công ty)'}. Bạn không thuộc bậc duyệt này.`;
       continue;
     }
     const sod = sodProblem({ actor: me, principal: a.principal, level, steps, excluded });

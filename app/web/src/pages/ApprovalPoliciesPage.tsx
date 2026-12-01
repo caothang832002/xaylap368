@@ -14,6 +14,7 @@ import {
   emptyCondition,
   emptyLevel,
   FUNDING_SOURCES,
+  isPersonLevel,
   levelText,
   POLICY_STATUS,
   policyPayload,
@@ -87,6 +88,7 @@ function ConditionEditor({ c, where, onChange, onRemove }: { c: ConditionDraft; 
         <option value="TY_LE_HOP_DONG">Vượt tỷ lệ giá hợp đồng</option>
         <option value="SO_NGAY">Gia hạn trên số ngày</option>
         <option value="NGUON_VON">Nguồn vốn của dự án</option>
+        <option value="NHAN_VIEN_THUONG">Bộ cá nhân của nhân viên thường (KPI)</option>
       </SelectInput>
       {c.loai === 'SO_TIEN' && (
         <>
@@ -116,17 +118,25 @@ function LevelEditor({ l, where, onChange, onRemove }: { l: LevelDraft; where: s
   const set = (change: Partial<LevelDraft>) => onChange({ ...l, ...change });
   return (
     <div className="ui-luoi-o">
-      <FormSection title={`${where}: vai trò được duyệt`}>
-        {APPROVER_ROLES.map((r) => (
-          <CheckInput key={r} checked={l.vaiTro.includes(r)} onChange={() => set({ vaiTro: toggle(l.vaiTro, r) })}>
-            {ROLE_LABELS[r] ?? r}
-          </CheckInput>
-        ))}
-      </FormSection>
-      <SelectInput label={`${where}: phạm vi vai trò`} value={l.phamVi} onChange={(e) => set({ phamVi: e.target.value as LevelDraft['phamVi'] })}>
-        <option value="THEO_DU_AN">Người có vai trò ở dự án của chứng từ</option>
-        <option value="TOAN_CONG_TY">Người có vai trò toàn công ty</option>
+      <SelectInput label={`${where}: người duyệt`} value={l.nguoiDuyet} onChange={(e) => set({ nguoiDuyet: e.target.value as LevelDraft['nguoiDuyet'] })}>
+        <option value="VAI_TRO">Người giữ vai trò</option>
+        <option value="TRUONG_DON_VI_NHAN_VIEN">Trưởng đơn vị của nhân viên (bộ chỉ tiêu cá nhân)</option>
       </SelectInput>
+      {l.nguoiDuyet !== 'TRUONG_DON_VI_NHAN_VIEN' && (
+        <>
+          <FormSection title={`${where}: vai trò được duyệt`}>
+            {APPROVER_ROLES.map((r) => (
+              <CheckInput key={r} checked={l.vaiTro.includes(r)} onChange={() => set({ vaiTro: toggle(l.vaiTro, r) })}>
+                {ROLE_LABELS[r] ?? r}
+              </CheckInput>
+            ))}
+          </FormSection>
+          <SelectInput label={`${where}: phạm vi vai trò`} value={l.phamVi} onChange={(e) => set({ phamVi: e.target.value as LevelDraft['phamVi'] })}>
+            <option value="THEO_DU_AN">Người có vai trò ở dự án của chứng từ</option>
+            <option value="TOAN_CONG_TY">Người có vai trò toàn công ty</option>
+          </SelectInput>
+        </>
+      )}
       <SelectInput label={`${where}: cách duyệt`} value={l.cach} onChange={(e) => set({ cach: e.target.value as LevelDraft['cach'] })}>
         <option value="MOT_NGUOI">Một người duyệt là đủ</option>
         <option value="TAT_CA">Cần tất cả người giữ vai trò</option>
@@ -302,7 +312,7 @@ function PreviewCard({ type, projects, versions }: { type: PolicyType; projects:
             {result.cap.map((l) => (
               <li key={l.cap}>
                 {levelText(l)}
-                {l.nguoiDuyetDuoc === null ? null : l.nguoiDuyetDuoc.length ? <div className="ui-chu-nho">Người duyệt được: {l.nguoiDuyetDuoc.map((p) => p.hoTen ?? 'người dùng').join(', ')}</div> : <div className="ui-chu-loi ui-chu-nho">Chưa có ai giữ vai trò {roleNames(l.vaiTro)} ở dự án này.</div>}
+                {isPersonLevel(l) ? <div className="ui-chu-nho">Trưởng đơn vị của nhân viên — xác định lúc trình.</div> : l.nguoiDuyetDuoc === null ? null : l.nguoiDuyetDuoc.length ? <div className="ui-chu-nho">Người duyệt được: {l.nguoiDuyetDuoc.map((p) => p.hoTen ?? 'người dùng').join(', ')}</div> : <div className="ui-chu-loi ui-chu-nho">Chưa có ai giữ vai trò {roleNames(l.vaiTro)} ở dự án này.</div>}
               </li>
             ))}
           </ol>

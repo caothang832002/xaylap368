@@ -5,6 +5,8 @@
 // - Quản lý đánh giá trước khi nhân viên tự đánh giá: chỉ được khi đã quá hạn bước tự đánh giá (để nhân viên không chặn mãi được quy trình).
 // - Tỷ lệ phân bổ xếp loại (`kpiCaNhan.phanBo`) vượt khuyến nghị: chỉ cảnh báo người duyệt, không chặn.
 // - M20-6d: nhắc loại CONG_VIEC khi quá hạn bước đang chờ (người phải làm bước đó), mỗi ngày một khóa; không tự chuyển bước, không tự chấm.
+import { subjectEmployeeOf } from '../approvals/approval-people.js';
+import { activeRoleAssignments, waitingUsers } from '../approvals/approval-service.js';
 import type { UserContext } from '../access/user-context.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
@@ -83,26 +85,25 @@ export async function directManagerUserIdOf(db: PeopleDb, employeeId: string | n
 export type PersonalApprovalRoute = { kind: 'TRUONG_DON_VI'; userId: string } | { kind: 'M14' };
 
 /**
- * Người duyệt bộ cá nhân (docs/53 mục 4.6): mặc định trưởng đơn vị của nhân viên (đơn vị nhân viên, không có trưởng thì đơn vị cha gần
- * nhất). Nhân viên là trưởng một đơn vị hoặc là chỉ huy trưởng (vai trò ở dự án nào đó), hoặc không tìm được trưởng đơn vị: duyệt qua bộ
- * luồng duyệt chung M14 loại KPI (bảng mặc định: ban giám đốc).
+ * Người duyệt dự kiến của bộ cá nhân theo bảng mặc định loại KPI (docs/53 mục 4.6; M20-6e): nhân viên thường (không là trưởng đơn vị, không
+ * là chỉ huy trưởng) có trưởng đơn vị → trưởng đơn vị của nhân viên (đơn vị nhân viên, không có trưởng thì đơn vị cha gần nhất; trưởng đã nghỉ
+ * thì bỏ qua); còn lại → ban giám đốc qua bảng hạn mức. Việc duyệt thật luôn qua phiên M14 (cấp TRUONG_DON_VI_NHAN_VIEN chụp người lúc trình).
  */
 export async function personalApprovalRouteOf(db: PeopleDb, employeeId: string | null): Promise<PersonalApprovalRoute> {
-  if (!employeeId) return { kind: 'M14' };
-  const employee = await db.employee.findUnique({ where: { id: employeeId }, select: { id: true, userId: true, orgUnitId: true } });
-  if (!employee) return { kind: 'M14' };
-  if (await db.orgUnit.findFirst({ where: { headEmployeeId: employee.id }, select: { id: true } })) return { kind: 'M14' };
-  if (employee.userId && (await db.roleAssignment.findFirst({ where: { userId: employee.userId, role: 'CHI_HUY_TRUONG' }, select: { id: true } }))) return { kind: 'M14' };
-  let unitId: string | null = employee.orgUnitId;
-  for (let guard = 0; unitId && guard < 30; guard += 1) {
-    const unit: { headEmployeeId: string | null; parentId: string | null } | null = await db.orgUnit.findUnique({ where: { id: unitId }, select: { headEmployeeId: true, parentId: true } });
-    if (unit?.headEmployeeId && unit.headEmployeeId !== employee.id) {
-      const head = await db.employee.findUnique({ where: { id: unit.headEmployeeId }, select: { userId: true, status: true } });
-      if (head?.userId && head.status !== 'DA_NGHI') return { kind: 'TRUONG_DON_VI', userId: head.userId };
-    }
-    unitId = unit?.parentId ?? null;
+  const subject = await subjectEmployeeOf(db, employeeId);
+  if (subject.isManagerial || !subject.headUserId) return { kind: 'M14' };
+  return { kind: 'TRUONG_DON_VI', userId: subject.headUserId };
+}
+
+/** Người đang được chờ duyệt ở phiên M14 của bộ (trực tiếp và người được ủy quyền); chưa có phiên thì người duyệt dự kiến. */
+export async function approvalWaitersOf(prisma: PrismaService, card: { id: string; employeeId: string | null }): Promise<string[]> {
+  const request = await prisma.approvalRequest.findFirst({ where: { docType: 'KPI', docId: card.id, status: 'DANG_DUYET' }, include: { steps: true } });
+  if (!request) {
+    const route = await personalApprovalRouteOf(prisma, card.employeeId);
+    return route.kind === 'TRUONG_DON_VI' ? [route.userId] : [];
   }
-  return { kind: 'M14' };
+  const waiting = await waitingUsers(prisma, request as Parameters<typeof waitingUsers>[1], await activeRoleAssignments(prisma));
+  return [...new Set([...waiting.direct, ...waiting.delegates.map((d) => d.userId)])];
 }
 
 export interface KpiReviewReminder {
@@ -118,7 +119,8 @@ export interface KpiReviewReminder {
 /**
  * Nhắc quá hạn bước đánh giá KPI cá nhân cho người đang đăng nhập (docs/53 mục 4.6): bộ đã chốt (CHO_DUYET), bước đang chờ của vòng hiện
  * tại đã quá hạn (hết ngày cuối kỳ + số ngày cấu hình). Người nhận: tự đánh giá — chính nhân viên; quản lý — quản lý trực tiếp và người được
- * chỉ định thay; duyệt — trưởng đơn vị theo quy tắc (nhánh M14 do trung tâm "Chờ tôi duyệt" nhắc, không nhắc trùng ở đây).
+ * chỉ định thay; duyệt — người đang được chờ ở phiên M14 của bộ (trực tiếp hoặc được ủy quyền; M20-6e). Trung tâm nhắc CHO_DUYET của M14 không
+ * nhắc chứng từ không thuộc dự án nên không trùng.
  * Khóa chống trùng: bộ + vòng + bước + ngày (mỗi ngày tối đa một nhắc cho một bước). Chỉ nhắc: không tự chuyển bước, không tự chấm.
  */
 export async function kpiReviewReminders(prisma: PrismaService, me: UserContext, at: Date): Promise<KpiReviewReminder[]> {
@@ -149,8 +151,7 @@ export async function kpiReviewReminders(prisma: PrismaService, me: UserContext,
       const manager = await directManagerUserIdOf(prisma, card.employeeId);
       responsible = [manager, card.managerDelegateId].filter((v): v is string => !!v);
     } else {
-      const route = await personalApprovalRouteOf(prisma, card.employeeId);
-      responsible = route.kind === 'TRUONG_DON_VI' ? [route.userId] : [];
+      responsible = await approvalWaitersOf(prisma, card);
     }
     if (!responsible.includes(me.userId)) continue;
     const employee = await prisma.employee.findUnique({ where: { id: card.employeeId! }, select: { fullName: true, userId: true } });

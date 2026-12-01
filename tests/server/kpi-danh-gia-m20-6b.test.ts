@@ -97,7 +97,10 @@ describe.skipIf(!hasDatabase)('M20-6b: API ba bước đánh giá cá nhân (Pos
     await post(head, `/chi-tieu/bo/${ids.card}/theo-doi`);
     const closed = await post(head, `/chi-tieu/bo/${ids.card}/chot`); // dòng nhập tay chưa có giá trị vẫn chốt được ở bộ cá nhân
     expect(closed).toMatchObject({ trangThai: 'CHO_DUYET', vongDanhGia: 1, buocDangCho: 'TU_DANH_GIA', cachDuyet: 'TRUONG_DON_VI', nguoiDuyetTheoQuyTac: { id: head.id }, quanLyTrucTiep: { id: mid.id }, danhGia: [] });
-    expect(await t.prisma.approvalRequest.count({ where: { docType: 'KPI', docId: ids.card } })).toBe(0);
+    // M20-6e: bộ cá nhân của nhân viên thường cũng mở phiên M14 — cấp "trưởng đơn vị của nhân viên" chụp đúng trưởng đơn vị.
+    const session = await t.prisma.approvalRequest.findFirstOrThrow({ where: { docType: 'KPI', docId: ids.card } });
+    expect(session).toMatchObject({ status: 'DANG_DUYET', tierSeq: 1, submittedById: staff.id });
+    expect(session.levels).toEqual([expect.objectContaining({ cap: 1, nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN', nguoiCuThe: [head.id] })]);
 
     await post(head, `/chi-tieu/bo/${ids.card}/duyet`, {}, 409); // chưa có bước quản lý
     await post(peer, `/chi-tieu/bo/${ids.card}/tu-danh-gia`, {}, 404);
