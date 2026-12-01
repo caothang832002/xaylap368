@@ -233,6 +233,27 @@ export class TrainingController {
     };
   }
 
+  // ---------------------------------------------------------------- Đào tạo của một nhân viên
+
+  /**
+   * M19-8 (docs/52 mục 6.1, thẻ Đào tạo của chi tiết nhân viên): các buổi người này học, kết quả. Xem được: người xem hồ sơ toàn công ty,
+   * người đào tạo toàn công ty, chính nhân viên đó (docs/52 mục 4.10), quản lý trực tiếp. Người khác nhận "không tìm thấy".
+   */
+  @Get('nhan-vien/:id/dao-tao')
+  async ofEmployee(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.denyExternal(me);
+    const e = zUuid.safeParse(id).success ? await this.prisma.employee.findUnique({ where: { id }, select: { id: true, userId: true, managerId: true } }) : null;
+    if (!e) throw new NotFoundException('Không tìm thấy nhân viên.');
+    let allowed = this.companyViewer(me) || can(me, 'NHAN_SU_HO_SO_SUA', null) || (e.userId !== null && e.userId === me.userId);
+    if (!allowed && e.managerId) {
+      const manager = await this.prisma.employee.findUnique({ where: { id: e.managerId }, select: { userId: true } });
+      allowed = manager?.userId != null && manager.userId === me.userId;
+    }
+    if (!allowed) throw new NotFoundException('Không tìm thấy nhân viên.');
+    const rows = await this.prisma.trainingAttendance.findMany({ where: { employeeId: e.id }, include: { session: { include: { course: true } } }, orderBy: { session: { startAt: 'desc' } }, take: 500 });
+    return rows.map((r) => ({ id: r.id, buoi: this.sessionView(r.session), coMat: r.present, ketQua: r.result, diem: r.score, chungChiId: r.certificateId }));
+  }
+
   // ---------------------------------------------------------------- Buổi đào tạo
 
   @Get('dao-tao/buoi')

@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp } from 'lucide-react';
+import { Award, Banknote, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
 import { BID_MENU_PERMISSIONS } from '../bidding/model';
@@ -12,6 +12,7 @@ import { MACHINE_MENU_PERMISSIONS } from '../machines/model';
 import { KPI_MENU_PERMISSIONS } from '../kpi/model';
 import { HAUL_MENU_PERMISSIONS, MIXING_MENU_PERMISSIONS } from '../mixing/model';
 import { STOCK_MENU_PERMISSIONS } from '../stock/model';
+import { HR_MENU_PERMISSIONS } from '../hr/model';
 
 export interface MenuItem {
   id: string;
@@ -79,6 +80,16 @@ export const MENU: MenuGroup[] = [
       { id: 'bang-viec', label: 'Bảng việc', icon: Columns3, path: () => 'cong-viec/bang', pages: ['bang-viec'], anyPermission: ['GIAO_VIEC'] },
       { id: 'viec-dinh-ky', label: 'Việc định kỳ', icon: Repeat, path: () => 'cong-viec/dinh-ky', pages: ['viec-dinh-ky', 'mau-viec'], anyPermission: ['GIAO_VIEC'] },
       { id: 'cau-hinh-giao-viec', label: 'Cấu hình giao việc', icon: SlidersHorizontal, path: () => 'cong-viec/cau-hinh', pages: ['cau-hinh-giao-viec'], anyPermission: ['GIAO_VIEC_XEM_TOAN_CONG_TY'] },
+    ],
+  },
+  {
+    // M19-8 (docs/52 mục 6.1, 6.2, 6.8): nhóm Nhân sự — toàn công ty, không cần chọn dự án; hiện theo quyền (máy chủ vẫn quyết định:
+    // người không xem hồ sơ toàn công ty chỉ nhận hồ sơ của mình). Trên điện thoại mở từ nút "Thêm". Trang "Của tôi" là việc M19-9.
+    title: 'Nhân sự',
+    items: [
+      { id: 'nhan-su', label: 'Nhân viên', icon: UsersRound, path: () => 'nhan-su', pages: ['nhan-su', 'nhan-vien', 'lap-nhan-vien', 'sua-nhan-vien'], anyPermission: HR_MENU_PERMISSIONS },
+      { id: 'hop-dong-lao-dong', label: 'Hợp đồng lao động', icon: FileSignature, path: () => 'nhan-su/hop-dong', pages: ['hop-dong-lao-dong', 'lap-hop-dong-ld'], anyPermission: HR_MENU_PERMISSIONS },
+      { id: 'cau-hinh-nhan-su', label: 'Cấu hình nhân sự', icon: UserCog, path: () => 'nhan-su/cau-hinh', pages: ['cau-hinh-nhan-su'], anyPermission: ['NHAN_SU_CAU_HINH'] },
     ],
   },
   {

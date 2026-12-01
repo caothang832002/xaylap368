@@ -60,6 +60,10 @@ import { WorkConfigPage } from './pages/WorkConfigPage';
 import { WorkDetailPage } from './pages/WorkDetailPage';
 import { WorkInboxPage } from './pages/WorkInboxPage';
 import { WorkRecurringDetailPage, WorkRecurringPage } from './pages/WorkRecurringPage';
+import { EmployeesPage, LaborContractsPage } from './pages/EmployeesPage';
+import { EmployeeDetailPage } from './pages/EmployeeDetailPage';
+import { EmployeeEditPage, LaborContractEditPage } from './pages/EmployeeForms';
+import { HrConfigPage } from './pages/HrConfigPage';
 
 type ServerState = { kind: 'dang-kiem-tra' } | { kind: 'ok' } | { kind: 'loi'; message: string };
 
@@ -261,6 +265,14 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'viec-dinh-ky' && page && <WorkRecurringPage />}
       {route.page === 'mau-viec' && page && <WorkRecurringDetailPage id={route.id} />}
       {route.page === 'cau-hinh-giao-viec' && page && <WorkConfigPage />}
+      {/* M19-8: nhân sự — danh sách nhân viên, chi tiết bảy thẻ, lập/sửa hồ sơ, hợp đồng lao động, cấu hình nhân sự. */}
+      {route.page === 'nhan-su' && page && <EmployeesPage />}
+      {route.page === 'hop-dong-lao-dong' && page && <LaborContractsPage />}
+      {route.page === 'cau-hinh-nhan-su' && page && <HrConfigPage />}
+      {route.page === 'lap-nhan-vien' && page && <EmployeeEditPage id={null} />}
+      {route.page === 'sua-nhan-vien' && page && <EmployeeEditPage key={route.id} id={route.id} />}
+      {route.page === 'nhan-vien' && page && <EmployeeDetailPage id={route.id} tab={route.tab} />}
+      {route.page === 'lap-hop-dong-ld' && page && <LaborContractEditPage key={`${route.id}:${route.fromId ?? ''}:${route.editId ?? ''}`} employeeId={route.id} fromId={route.fromId} editId={route.editId} />}
     </AppShell>
   );
 }

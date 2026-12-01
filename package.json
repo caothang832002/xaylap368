@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "npm run build -w app/server && npm run build -w app/web",
-    "typecheck": "npm run typecheck -w app/server && npm run typecheck -w app/web && tsc -p tests/tsconfig.json",
+    "typecheck": "npm run typecheck -w app/server && npm run typecheck -w app/web && node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tests/tsconfig.json",
     "pretest": "npm run db:generate",
     "test": "vitest run",
     "test:watch": "vitest",
