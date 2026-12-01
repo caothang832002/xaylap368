@@ -188,8 +188,11 @@ export class DispatchController {
     if (orgUnitId && input.vaiTroChuChot) problems.push('Vai trò chủ chốt chỉ ghi cho điều động về dự án.');
     problems.push(...(await this.targetProblems(input.loai, target)));
     if (projectId) {
-      const projectDb = input.loai === 'NHAN_VIEN' && this.hrWide(me) ? this.prisma : this.prisma.forUser(me);
-      if (!(await projectDb.project.findUnique({ where: { id: projectId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy dự án.');
+      // Gọi riêng từng client (không gộp kiểu hợp) — kiểu hợp của hai client vượt độ sâu so sánh kiểu của TypeScript.
+      const found = input.loai === 'NHAN_VIEN' && this.hrWide(me)
+        ? await this.prisma.project.findUnique({ where: { id: projectId }, select: { id: true } })
+        : await this.prisma.forUser(me).project.findUnique({ where: { id: projectId }, select: { id: true } });
+      if (!found) throw new NotFoundException('Không tìm thấy dự án.');
     } else if (!(await this.prisma.orgUnit.findUnique({ where: { id: orgUnitId! }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy đơn vị.');
     if (problems.length) throw new BadRequestException({ message: 'Điều động chưa hợp lệ.', chiTiet: problems });
     const status = input.trangThai ?? 'KE_HOACH';

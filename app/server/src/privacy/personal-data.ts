@@ -118,8 +118,8 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   },
   // M19-7 (docs/52 mục 3.6, 4.11; PL-17): chứng chỉ và đánh giá năng lực của nhân viên. Thời hạn lưu chờ pháp chế.
   {
-    ma: 'NHAN_VIEN_NANG_LUC', chuThe: 'NHAN_VIEN', ten: 'Chứng chỉ, đánh giá năng lực và thực chứng của nhân viên',
-    truong: ['EmployeeCertificate.employeeId', 'EmployeeCertificate.certType', 'EmployeeCertificate.field', 'EmployeeCertificate.grade', 'EmployeeCertificate.machineType', 'EmployeeCertificate.number', 'EmployeeCertificate.issuer', 'EmployeeCertificate.issueDate', 'EmployeeCertificate.expiryDate', 'EmployeeCertificate.fileId', 'EmployeeCertificate.note', 'CompetencyAssessment.employeeId', 'CompetencyAssessment.level', 'CompetencyAssessment.assessedOn', 'CompetencyAssessment.assessorId', 'CompetencyAssessment.note', 'CompetencyEvidence.note'],
+    ma: 'NHAN_VIEN_NANG_LUC', chuThe: 'NHAN_VIEN', ten: 'Chứng chỉ, đánh giá năng lực, thực chứng và kết quả đào tạo của nhân viên',
+    truong: ['EmployeeCertificate.employeeId', 'EmployeeCertificate.certType', 'EmployeeCertificate.field', 'EmployeeCertificate.grade', 'EmployeeCertificate.machineType', 'EmployeeCertificate.number', 'EmployeeCertificate.issuer', 'EmployeeCertificate.issueDate', 'EmployeeCertificate.expiryDate', 'EmployeeCertificate.fileId', 'EmployeeCertificate.note', 'CompetencyAssessment.employeeId', 'CompetencyAssessment.level', 'CompetencyAssessment.assessedOn', 'CompetencyAssessment.assessorId', 'CompetencyAssessment.note', 'CompetencyEvidence.note', 'TrainingAttendance.employeeId', 'TrainingAttendance.result', 'TrainingAttendance.score'],
     mucDich: 'Quản lý năng lực theo chức danh, nhắc hạn chứng chỉ, lập kế hoạch đào tạo; hồ sơ năng lực dự thầu (M17-1, chỉ chứng chỉ còn hạn).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
     ghiChu: 'Người có NHAN_SU_HO_SO_XEM, NANG_LUC_DANH_GIA (toàn công ty), quản lý trực tiếp và chính nhân viên xem được. Không gửi ra AI ngoài (src/personnel/hr-ai-guard.ts).',
   },
@@ -353,6 +353,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M19-7: người lập năng lực trong khung, người nhập chứng chỉ nhân viên — vết thao tác, giữ.
   'Competency.createdById',
   'EmployeeCertificate.createdById',
+  // M19-7b: người lập khóa, dòng kế hoạch, buổi đào tạo; người xác nhận kết quả học — vết thao tác, giữ.
+  'TrainingCourse.createdById',
+  'TrainingPlanLine.createdById',
+  'TrainingSession.createdById',
+  'TrainingAttendance.confirmedById',
   'PayrollLineItem.editedById',
   'SalaryAdvance.createdById',
   'SalaryAdvance.decidedById',

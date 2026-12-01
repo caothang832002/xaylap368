@@ -106,6 +106,8 @@ const ConfigInput = z.object({
   loaiChungChi: z.array(z.object({ ma: z.string(), ten: z.string(), hanhNghe: z.boolean(), vanHanhMay: z.boolean() })).max(50).optional(),
   baoTruocHetHanChungChiNgay: z.number().int().min(0).max(365).optional(),
   capCanThucChung: z.number().int().min(1).max(10).optional(),
+  // M19-7b: loại khóa đào tạo.
+  loaiKhoaDaoTao: z.array(z.object({ ma: z.string(), ten: z.string() })).max(50).optional(),
 });
 
 interface UploadedBlob {

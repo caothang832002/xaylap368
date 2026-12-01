@@ -26,7 +26,7 @@ import { haulFuelReminders } from '../mixing/haul-trips.controller.js';
 import { bidReminders } from '../bidding/bid-reminders.js';
 import { capabilityReminders } from '../bidding/capability-reminders.js';
 import { workReminders } from '../work/work-reminders.js';
-import { hrReminders } from '../personnel/hr-reminders.js';
+import { hrReminders, keyPersonnelCertificateReminders } from '../personnel/hr-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -70,7 +70,8 @@ export class ReminderCenterService {
       include: { bank: { select: { name: true } } },
       orderBy: { expiryDate: 'asc' },
     });
-    const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null } }, orderBy: { certExpiry: 'asc' } });
+    // M19-7b: dòng đã nối hồ sơ nhân viên nhắc theo chứng chỉ ở hồ sơ (keyPersonnelCertificateReminders), không theo certExpiry.
+    const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null }, employeeId: null }, orderBy: { certExpiry: 'asc' } });
     const confirmDays = await diaryConfirmDays(this.prisma);
     const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
     // duAnId null: mục không thuộc dự án (TRAM_TRON — trạm trộn là danh mục toàn công ty, M16-1b).
@@ -101,6 +102,8 @@ export class ReminderCenterService {
       ...(await workReminders(this.prisma, me, at)),
       // M19-1 (docs/52 mục 4.1): nhân viên đã nghỉ còn tài khoản hoạt động (người có NGUOI_DUNG_QUAN_LY toàn công ty; không thuộc dự án).
       ...(await hrReminders(this.prisma, me, at)),
+      // M19-7b (docs/52 mục 4.7): chứng chỉ hành nghề ở hồ sơ của nhân sự chủ chốt đã nối (chỉ huy trưởng, giám đốc dự án).
+      ...(await keyPersonnelCertificateReminders(this.prisma, me, at, thresholds)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),

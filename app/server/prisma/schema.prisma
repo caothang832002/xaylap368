@@ -3699,7 +3699,8 @@ model Worker {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  employee Employee? @relation(fields: [employeeId], references: [id])
+  employee  Employee?            @relation(fields: [employeeId], references: [id])
+  trainings TrainingAttendance[]
 
   @@index([crewId])
   @@index([trade])
@@ -5640,6 +5641,7 @@ model Employee {
   salaryAdvances SalaryAdvance[]
   certificates   EmployeeCertificate[]
   assessments    CompetencyAssessment[]
+  trainings      TrainingAttendance[]
 
   @@index([orgUnitId])
   @@index([managerId])
@@ -7483,6 +7485,7 @@ model Competency {
 
   requirements JobTitleRequirement[]
   assessments  CompetencyAssessment[]
+  courses      TrainingCourseCompetency[]
 }
 
 /// Yêu cầu NỘI BỘ của 368 theo chức danh (yêu cầu theo luật cho chỉ huy trưởng vẫn ở quy tắc PL-09 của M1, không chép sang đây).
@@ -7572,4 +7575,135 @@ model CompetencyEvidence {
   assessment CompetencyAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
 
   @@index([assessmentId])
+}
+
+// ---------------------------------------------------------------------------
+// M19-7b (docs/52 mục 3.7, 4.9): đào tạo — khóa, kế hoạch năm, buổi, người học. Tiền: BigInt đồng.
+
+enum TrainingPlanStatus {
+  DU_KIEN
+  DA_DUYET
+  HUY
+}
+
+enum TrainingResult {
+  DAT
+  KHONG_DAT
+  CHUA_CO
+}
+
+model TrainingCourse {
+  id                 String   @id @default(uuid()) @db.Uuid
+  code               String   @unique
+  name               String
+  /// Mã loại khóa (cấu hình nhanSu.loaiKhoaDaoTao).
+  kind               String
+  /// Có cấp chứng chỉ khi đạt: loại chứng chỉ (nhanSu.loaiChungChi), loại máy (chứng chỉ vận hành), số tháng hiệu lực (trống = không hạn).
+  certType           String?
+  certMachineType    String?
+  certValidityMonths Int?
+  /// Thời lượng (giờ).
+  durationHours      Int?
+  active             Boolean  @default(true)
+  createdById        String?  @db.Uuid
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  competencies TrainingCourseCompetency[]
+  planLines    TrainingPlanLine[]
+  sessions     TrainingSession[]
+}
+
+/// Năng lực khóa bồi dưỡng và cấp đạt được khi hoàn thành.
+model TrainingCourseCompetency {
+  id           String @id @default(uuid()) @db.Uuid
+  courseId     String @db.Uuid
+  competencyId String @db.Uuid
+  level        Int
+
+  course     TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  competency Competency     @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+
+  @@unique([courseId, competencyId])
+  @@index([competencyId])
+}
+
+model TrainingPlanLine {
+  id                String             @id @default(uuid()) @db.Uuid
+  year              Int
+  courseId          String             @db.Uuid
+  /// Đối tượng: chức danh, đơn vị hoặc danh sách người (mã nhân viên) — có thể trống cả ba.
+  targetJobTitleId  String?            @db.Uuid
+  targetOrgUnitId   String?            @db.Uuid
+  targetEmployeeIds Json               @default("[]")
+  plannedCount      Int
+  /// Quý dự kiến 1–4.
+  plannedQuarter    Int
+  plannedBudget     BigInt             @default(0)
+  status            TrainingPlanStatus @default(DU_KIEN)
+  note              String?
+  createdById       String?            @db.Uuid
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  course   TrainingCourse    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  sessions TrainingSession[]
+
+  @@index([year, plannedQuarter])
+  @@index([courseId])
+}
+
+model TrainingSession {
+  id                   String   @id @default(uuid()) @db.Uuid
+  courseId             String   @db.Uuid
+  /// Dòng kế hoạch năm mà buổi này thực hiện (tùy chọn).
+  planLineId           String?  @db.Uuid
+  startAt              DateTime
+  endAt                DateTime
+  location             String?
+  /// Đào tạo tại công trường (tùy chọn). Chỉ huy trưởng có DAO_TAO_SUA theo dự án lập được buổi tại dự án mình.
+  projectId            String?  @db.Uuid
+  instructorEmployeeId String?  @db.Uuid
+  instructorName       String?
+  partnerId            String?  @db.Uuid
+  actualCost           BigInt   @default(0)
+  note                 String?
+  createdById          String?  @db.Uuid
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  course      TrainingCourse       @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  planLine    TrainingPlanLine?    @relation(fields: [planLineId], references: [id], onDelete: SetNull)
+  attendances TrainingAttendance[]
+
+  @@index([courseId])
+  @@index([planLineId])
+  @@index([projectId])
+  @@index([startAt])
+}
+
+/// Người học: đúng một trong nhân viên hoặc công nhân M13 (CHECK trong migration).
+model TrainingAttendance {
+  id            String         @id @default(uuid()) @db.Uuid
+  sessionId     String         @db.Uuid
+  employeeId    String?        @db.Uuid
+  workerId      String?        @db.Uuid
+  present       Boolean        @default(false)
+  result        TrainingResult @default(CHUA_CO)
+  /// Điểm 0–100 (tùy chọn).
+  score         Int?
+  /// Chứng chỉ sinh ra khi đạt (EmployeeCertificate nguồn DAO_TAO).
+  certificateId String?        @unique @db.Uuid
+  confirmedById String?        @db.Uuid
+  confirmedAt   DateTime?
+  createdAt     DateTime       @default(now())
+
+  session  TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  employee Employee?       @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  worker   Worker?         @relation(fields: [workerId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, employeeId])
+  @@unique([sessionId, workerId])
+  @@index([employeeId])
+  @@index([workerId])
 }

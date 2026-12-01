@@ -20,6 +20,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { equipmentEligibility } from '../deadlines/deadlines-calc.js';
 import { dispatchWarnings } from '../machines/dispatch-service.js';
 import { meterMismatch, operatorCertificateProblem, parseMeter } from '../machines/machine-calc.js';
+import { nhanSuConfig } from '../personnel/hr-config.js';
 import { machineConfig } from '../machines/machines.controller.js';
 import { laborConfig, shiftConfig } from './labor.controller.js';
 import { resolveShift, shiftCodeOf, shiftEndMinutes, shiftLabel, shiftWhere, type ShiftConfig } from './shift-config.js';
@@ -594,13 +595,24 @@ export class TimesheetsController {
     const [machines, inspections, operators, config, pl11, pl54] = await Promise.all([
       this.prisma.machine.findMany({ where: { id: { in: ids } } }),
       this.prisma.equipmentInspection.findMany({ where: { machineId: { in: ids } } }),
-      operatorIds.length ? this.prisma.worker.findMany({ where: { id: { in: operatorIds } }, select: { id: true, fullName: true, certificates: true } }) : [],
+      operatorIds.length ? this.prisma.worker.findMany({ where: { id: { in: operatorIds } }, select: { id: true, fullName: true, certificates: true, employeeId: true } }) : [],
       machineConfig(this.prisma),
       this.rules.findRule(PL11_MACHINE_RULE, { date: sheet.date, fundingSource: null }),
       this.rules.findRule(PL54_RULE, { date: sheet.date, fundingSource: null }),
     ]);
     const machineOf = new Map(machines.map((m) => [m.id, m]));
     const operatorOf = new Map(operators.map((o) => [o.id, o]));
+    // M19-7b (docs/52 mục 4.7; PL-54 CHUA-DOI-CHIEU, chỉ cảnh báo): công nhân đã nối hồ sơ nhân viên — đọc thêm chứng chỉ vận hành máy
+    // ở hồ sơ (EmployeeCertificate, loại có cờ vanHanhMay); chứng chỉ ghi ở Worker vẫn được đọc như trước.
+    const linked = operators.map((o) => o.employeeId).filter((v): v is string => Boolean(v));
+    const machineCertTypes = linked.length ? (await nhanSuConfig(this.prisma)).loaiChungChi.filter((t) => t.vanHanhMay).map((t) => t.ma) : [];
+    const profileCerts = linked.length && machineCertTypes.length
+      ? await this.prisma.employeeCertificate.findMany({ where: { employeeId: { in: linked }, certType: { in: machineCertTypes }, machineType: { not: null } }, select: { employeeId: true, machineType: true, number: true, expiryDate: true } })
+      : [];
+    const certificatesOf = (o: (typeof operators)[number]) => [
+      ...(Array.isArray(o.certificates) ? o.certificates : []),
+      ...profileCerts.filter((c) => c.employeeId === o.employeeId).map((c) => ({ loaiMay: c.machineType!, so: c.number, hetHan: c.expiryDate ? c.expiryDate.toISOString().slice(0, 10) : null })),
+    ];
     const canhBao: string[] = [];
     const checks: RuleCheck[] = [];
     const runOf = (id: string) => lines.filter((l) => l.machineId === id).reduce((s, l) => s + l.runMinutes, 0);
@@ -626,7 +638,7 @@ export class TimesheetsController {
       if (mismatch) canhBao.push(`Dòng máy ${i + 1} (${m.code}): ${mismatch}.`);
       if (l.operatorWorkerId && l.runMinutes > 0) {
         const op = operatorOf.get(l.operatorWorkerId);
-        const problem = op ? operatorCertificateProblem(op.certificates, m.machineType, sheet.date) : null;
+        const problem = op ? operatorCertificateProblem(certificatesOf(op), m.machineType, sheet.date) : null;
         if (op && problem) {
           const text = `${op.fullName} vận hành máy ${m.code}: ${problem} (PL-54, chỉ cảnh báo).`;
           canhBao.push(text);

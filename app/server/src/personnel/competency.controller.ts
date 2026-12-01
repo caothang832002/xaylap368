@@ -7,7 +7,9 @@
 // - Đánh giá: NANG_LUC_DANH_GIA (toàn công ty) hoặc quản lý trực tiếp (Employee.managerId) — người đánh giá KHÔNG tự đánh giá mình; đạt
 //   từ cấp nhanSu.capCanThucChung trở lên (mặc định 3) bắt buộc có ít nhất một thực chứng; thực chứng phải thuộc đúng nhân viên. Đánh
 //   giá chỉ thêm (sai thì ghi đánh giá mới).
-// - Thực chứng DAO_TAO (người học của buổi đào tạo) có từ việc M19-7b; ở việc này chưa nhận.
+// - Thực chứng DAO_TAO (M19-7b): người học của buổi đào tạo, thuộc đúng nhân viên (trực tiếp hoặc qua công nhân đã nối hồ sơ) và đã
+//   được xác nhận ĐẠT.
+// - Khoảng thiếu năng lực kèm khóa đào tạo bồi dưỡng năng lực đó đến đủ cấp (M19-7b, docs/52 mục 4.7).
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
@@ -118,8 +120,9 @@ export class CompetencyController {
     const input = parseInput(CompetencyUpdate, body);
     const maxUsed = await this.prisma.competencyAssessment.aggregate({ where: { competencyId: id }, _max: { level: true } });
     const maxReq = await this.prisma.jobTitleRequirement.aggregate({ where: { competencyId: id }, _max: { minLevel: true } });
-    const used = Math.max(maxUsed._max.level ?? 0, maxReq._max.minLevel ?? 0);
-    if (input.soCap < used) throw new ConflictException(`Không giảm số cấp xuống ${input.soCap}: đã có đánh giá hoặc yêu cầu ở cấp ${used}.`);
+    const maxCourse = await this.prisma.trainingCourseCompetency.aggregate({ where: { competencyId: id }, _max: { level: true } });
+    const used = Math.max(maxUsed._max.level ?? 0, maxReq._max.minLevel ?? 0, maxCourse._max.level ?? 0);
+    if (input.soCap < used) throw new ConflictException(`Không giảm số cấp xuống ${input.soCap}: đã có đánh giá, yêu cầu hoặc khóa đào tạo ở cấp ${used}.`);
     const row = await this.prisma.$transaction(async (tx) => {
       const c = await tx.competency.update({ where: { id }, data: { name: input.ten, group: input.nhom, levels: input.soCap, levelDescriptions: input.moTaCap.slice(0, input.soCap), ...(input.dangDung === undefined ? {} : { active: input.dangDung }) } });
       await writeAudit(tx, { entityType: 'Competency', entityId: id, action: 'SUA', projectId: null, userId: me.userId, before, after: c });
@@ -279,7 +282,16 @@ export class CompetencyController {
     if (!full.jobTitleId) return { nhanVienId: e.id, chucDanh: null, thieu: [], ghiChu: 'Nhân viên chưa có chức danh nên chưa có yêu cầu để so.' };
     const reqs = await this.requirementRows(full.jobTitleId, cfg);
     const profile = (await loadProfiles(this.prisma, [e.id], at)).get(e.id)!;
-    return { nhanVienId: e.id, chucDanh: full.jobTitle ? { id: full.jobTitle.id, ma: full.jobTitle.code, ten: full.jobTitle.name } : null, ngay: day(at), soYeuCau: reqs.length, thieu: competencyGaps(reqs, profile, at) };
+    const gaps = competencyGaps(reqs, profile, at);
+    // M19-7b: kèm khóa đào tạo đang dùng bồi dưỡng năng lực thiếu đến đủ cấp yêu cầu.
+    const wanted = gaps.filter((g) => g.nangLucId).map((g) => g.nangLucId!);
+    const links = wanted.length ? await this.prisma.trainingCourseCompetency.findMany({ where: { competencyId: { in: wanted }, course: { active: true } }, include: { course: { select: { id: true, code: true, name: true } } } }) : [];
+    const minLevelOf = new Map(reqs.filter((r) => r.kind === 'NANG_LUC' && r.competencyId).map((r) => [r.id, r.minLevel ?? 0]));
+    const thieu = gaps.map((g) => ({
+      ...g,
+      khoaDaoTao: g.nangLucId ? links.filter((l) => l.competencyId === g.nangLucId && l.level >= (minLevelOf.get(g.yeuCauId) ?? 0)).map((l) => ({ id: l.course.id, ma: l.course.code, ten: l.course.name, capDat: l.level })) : [],
+    }));
+    return { nhanVienId: e.id, chucDanh: full.jobTitle ? { id: full.jobTitle.id, ma: full.jobTitle.code, ten: full.jobTitle.name } : null, ngay: day(at), soYeuCau: reqs.length, thieu };
   }
 
   /** Bảng thiếu theo đơn vị, chức danh (để lập kế hoạch đào tạo): người đang làm có chức danh có yêu cầu. */
@@ -383,10 +395,6 @@ export class CompetencyController {
         if (!x.ghiChu) out.push(`${at}: ghi nội dung thực chứng.`);
         continue;
       }
-      if (x.loai === 'DAO_TAO') {
-        out.push(`${at}: thực chứng đào tạo có từ khi có buổi đào tạo (việc M19-7b) — chọn công trình, chứng chỉ, tệp hoặc ghi chú.`);
-        continue;
-      }
       if (!x.maThamChieu) {
         out.push(`${at}: chọn bản ghi làm thực chứng.`);
         continue;
@@ -394,6 +402,7 @@ export class CompetencyController {
       const found =
         x.loai === 'CONG_TRINH' ? await this.prisma.employeeProjectHistory.findFirst({ where: { id: x.maThamChieu, employeeId }, select: { id: true } })
         : x.loai === 'CHUNG_CHI' ? await this.prisma.employeeCertificate.findFirst({ where: { id: x.maThamChieu, employeeId }, select: { id: true } })
+        : x.loai === 'DAO_TAO' ? await this.prisma.trainingAttendance.findFirst({ where: { id: x.maThamChieu, result: 'DAT', confirmedAt: { not: null }, OR: [{ employeeId }, { worker: { employeeId } }] }, select: { id: true } })
         : await this.prisma.employeeFile.findFirst({ where: { id: x.maThamChieu, employeeId }, select: { id: true } });
       if (!found) out.push(`${at}: bản ghi không thuộc hồ sơ của nhân viên này.`);
     }
