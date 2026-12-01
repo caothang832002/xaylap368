@@ -83,15 +83,15 @@ export class AccountingExchangeController {
     const exchange = await scoped.$transaction(async (tx) => {
       const rows = await tx.accountingOutbox.findMany({ where, orderBy: [{ voucherDate: 'asc' }, { businessKey: 'asc' }] });
       if (rows.length === 0) throw new BadRequestException('Không có chứng từ nào để xuất (chỉ xuất chứng từ chờ xuất, đã xuất hoặc cần hủy).');
-      const projects = new Map((await tx.project.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.projectId))] } }, select: { id: true, code: true } })).map((p) => [p.id, p.code]));
+      const projects = new Map((await tx.project.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.projectId).filter((x): x is string => Boolean(x)))] } }, select: { id: true, code: true } })).map((p) => [p.id, p.code]));
       const vouchers = rows.filter((r) => r.status !== 'CAN_HUY');
       const cancels = rows.filter((r) => r.status === 'CAN_HUY');
       const day = today().toISOString().slice(0, 10);
       const file = await connector.exportVouchers({
         ngayXuat: day,
-        chungTu: vouchers.map((r) => voucherExportRow(r, projects.get(r.projectId) ?? null)),
+        chungTu: vouchers.map((r) => voucherExportRow(r, (r.projectId ? projects.get(r.projectId) : null) ?? null)),
         dong: vouchers.flatMap((r) => voucherExportLines(r)),
-        canHuy: cancels.map((r) => voucherExportRow(r, projects.get(r.projectId) ?? null)),
+        canHuy: cancels.map((r) => voucherExportRow(r, (r.projectId ? projects.get(r.projectId) : null) ?? null)),
       });
       const stored = await storeFile(file.content);
       const now = new Date();

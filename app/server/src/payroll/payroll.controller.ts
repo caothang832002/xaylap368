@@ -17,6 +17,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
+import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { assertPeriodsOpen, lockedPeriodProblem, monthText, parseMonth } from '../accounting/management-period.js';
 import { decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
 import { writeTableXlsx, type ExportColumn } from '../boq/excel.js';
@@ -49,6 +50,7 @@ import {
 } from './payroll-calc.js';
 import { LUONG_SETTING_KEY, luongConfig, luongConfigFrom, type LuongConfig } from './payroll-config.js';
 import { buildCostSplits, syncPayrollCost } from './payroll-cost.js';
+import { gapRows, laborGapParts } from './payroll-labor-gap.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -96,6 +98,7 @@ const ItemInput = z.object({
 const DecideInput = z.object({ yKien: zText(1000), thayCho: zUuid.nullable().optional() });
 const PaidInput = z.object({ ngay: zDate, chungTu: z.string().trim().min(1, 'Cần số chứng từ chi.').max(120) });
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(1000) });
+const GapQuery = z.object({ tuThang: zMonth, denThang: zMonth.optional(), duAnId: zUuid.optional() }).strict();
 const ListQuery = z.object({ thang: zMonth.optional(), trangThai: z.enum(['NHAP', 'CHO_DUYET', 'DA_DUYET', 'DA_CHOT', 'DA_CHI']).optional() });
 
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
@@ -382,7 +385,9 @@ export class PayrollController {
       // M19-6 (docs/52 mục 4.8): phân bổ chi phí theo điều động, ghi sổ chi phí M12 (cùng giao dịch).
       const splits = await buildCostSplits(tx, period.id);
       const entries = await syncPayrollCost(tx, period.id, me.userId);
-      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'CHOT', projectId: null, userId: me.userId, after: { trangThai: 'DA_CHOT', lan: period.round + 1, tamUngDaTru: ids.length, dongPhanBo: splits, butToanChiPhi: entries } });
+      // M19-6b (docs/52 mục 4.6): chứng từ xuất kế toán BANG_LUONG (M15) — khóa nghiệp vụ = kỳ + lần thay đổi; thiếu ánh xạ thì LOI, không chặn chốt.
+      const voucher = await syncAccountingDocument(tx as never, 'BANG_LUONG', period.id, me.userId);
+      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'CHOT', projectId: null, userId: me.userId, after: { trangThai: 'DA_CHOT', lan: period.round + 1, tamUngDaTru: ids.length, dongPhanBo: splits, butToanChiPhi: entries, chungTuKeToan: voucher.kind } });
     });
     return this.detail(me, period.id);
   }
@@ -404,7 +409,9 @@ export class PayrollController {
       // M19-6: bỏ phân bổ và đảo phần đã ghi sổ chi phí (bút toán đảo ngày hôm nay, sổ chỉ thêm).
       await tx.payrollCostSplit.deleteMany({ where: { periodId: period.id } });
       const reversed = await syncPayrollCost(tx, period.id, me.userId);
-      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'HUY_CHOT', projectId: null, userId: me.userId, before: { trangThai: 'DA_CHOT', lan: period.round }, after: { trangThai: 'NHAP', lyDo: input.lyDo, butToanDao: reversed } });
+      // M19-6b: chứng từ BANG_LUONG đã xuất → CAN_HUY (kế toán hủy bên mình); chưa xuất → DA_HUY. Chốt lại sinh bản mới.
+      const voucher = await syncAccountingDocument(tx as never, 'BANG_LUONG', period.id, me.userId);
+      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'HUY_CHOT', projectId: null, userId: me.userId, before: { trangThai: 'DA_CHOT', lan: period.round }, after: { trangThai: 'NHAP', lyDo: input.lyDo, butToanDao: reversed, chungTuKeToan: voucher.kind } });
     });
     return this.detail(me, period.id);
   }
@@ -465,6 +472,47 @@ export class PayrollController {
       theoNoi: [...groups.values()].map((g) => ({ duAnId: g.duAnId, donViId: g.donViId, ten: g.ten, soNguoi: g.soNguoi.size, soTien: g.soTien.toString(), ghiSoChiPhi: g.ghiSo.toString() })),
       theoNguoi: salary
         ? rows.map((r) => ({ nhanVienId: r.employeeId, ma: r.line.employee.code, hoTen: r.line.employee.fullName, duAnId: r.projectId, donViId: r.orgUnitId, ten: name(r), tyTrongPhanVan: r.shareBp, soTien: r.amount.toString(), coCongTheM13: r.timesheetWork }))
+        : null,
+    };
+  }
+
+  /**
+   * M19-6b (docs/52 mục 4.8): chênh lệch lương thực trả với chi phí nhân công nội bộ M13 theo dự án, tháng — chỉ xem. Ai xem được bảng
+   * lương thấy số gộp theo dự án; theo từng người chỉ khi có LUONG_XEM. Khoảng tối đa 24 tháng.
+   */
+  @Get('luong/chenh-lech-nhan-cong')
+  async laborGap(@CurrentUser() me: UserContext, @Query() query: Record<string, string>) {
+    this.requireViewer(me);
+    const q = parseInput(GapQuery, query);
+    const from = new Date(`${q.tuThang}-01T00:00:00.000Z`);
+    const to = new Date(`${q.denThang ?? q.tuThang}-01T00:00:00.000Z`);
+    if (to < from) throw new BadRequestException('Tháng kết thúc phải sau tháng bắt đầu.');
+    if ((to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth() >= 24) throw new BadRequestException('Chỉ xem tối đa 24 tháng một lần.');
+    const parts = await laborGapParts(this.prisma, from, to, q.duAnId ?? null);
+    const projectIds = [...new Set(parts.map((x) => x.duAnId).filter((x): x is string => Boolean(x)))];
+    const projects = projectIds.length ? await this.prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true } }) : [];
+    const projectName = (id: string | null) => {
+      if (!id) return 'Phần về đơn vị';
+      const pr = projects.find((x) => x.id === id);
+      return pr ? `${pr.code} – ${pr.name}` : id;
+    };
+    const rows = gapRows(parts);
+    const salary = this.seeSalary(me);
+    const people = salary && parts.length ? await this.prisma.employee.findMany({ where: { id: { in: [...new Set(parts.map((x) => x.nhanVienId))] } }, select: { id: true, code: true, fullName: true } }) : [];
+    const sum = (xs: bigint[]) => xs.reduce((a, b) => a + b, 0n).toString();
+    return {
+      ghiChu: 'Chỉ để xem: chi phí nhân công trong sổ chi phí dự án đã ghi theo đơn giá nội bộ của thẻ chấm công; lương thực trả của những người này không ghi thêm vào sổ (tránh tính hai lần).',
+      tuThang: q.tuThang,
+      denThang: q.denThang ?? q.tuThang,
+      dong: rows.map((r) => ({ thang: r.thang, duAnId: r.duAnId, ten: projectName(r.duAnId), soNguoi: r.soNguoi, luongThucTra: r.luongThucTra.toString(), chiPhiNoiBo: r.chiPhiNoiBo.toString(), chenhLech: r.chenhLech.toString() })),
+      tong: { luongThucTra: sum(rows.map((r) => r.luongThucTra)), chiPhiNoiBo: sum(rows.map((r) => r.chiPhiNoiBo)), chenhLech: sum(rows.map((r) => r.chenhLech)) },
+      theoNguoi: salary
+        ? parts
+            .sort((a, b) => (a.thang + (a.duAnId ?? '~') + a.nhanVienId < b.thang + (b.duAnId ?? '~') + b.nhanVienId ? -1 : 1))
+            .map((x) => {
+              const e = people.find((y) => y.id === x.nhanVienId);
+              return { thang: x.thang, duAnId: x.duAnId, ten: projectName(x.duAnId), nhanVienId: x.nhanVienId, ma: e?.code ?? null, hoTen: e?.fullName ?? null, luongThucTra: x.luong.toString(), chiPhiNoiBo: x.noiBo.toString(), chenhLech: (x.luong - x.noiBo).toString() };
+            })
         : null,
     };
   }

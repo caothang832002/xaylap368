@@ -124,7 +124,7 @@ export function exchangeSummary(x: Exchange): string {
   return `Nhập kết quả: ${parts.join(', ')}.`;
 }
 
-function MismatchCard({ code, onChanged }: { code: (id: string) => string; onChanged: () => void }) {
+function MismatchCard({ code, onChanged }: { code: (id: string | null) => string; onChanged: () => void }) {
   const list = useLoad(() => api.get<{ ghiChu: string; muc: Mismatch[] }>('/ke-toan/chenh-ma'), []);
   const [resolving, setResolving] = useState<Mismatch | null>(null);
   const rows = list.data?.muc ?? [];
@@ -381,6 +381,8 @@ const MAPPING_KIND_NAMES: Record<string, string> = {
   VAT_TU: 'Vật tư',
   KHO: 'Kho',
   LOAI_CHUNG_TU: 'Loại chứng từ',
+  DON_VI: 'Đơn vị (bộ phận)',
+  THANH_PHAN_LUONG: 'Thành phần lương',
 };
 
 /** Thêm ánh xạ (có sẵn mã nội bộ khi mở từ thẻ Lỗi) hoặc sửa mã bên kế toán của một dòng đang có. */

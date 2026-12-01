@@ -12,16 +12,22 @@
 // Việc M15-1b: CHI_NCC (chi trả nhà cung cấp M9-4 chưa hủy, kèm phân bổ vào hóa đơn), NHAP_KHO / XUAT_KHO (phiếu nhập, phiếu hoàn →
 // nhập; phiếu xuất → xuất; đã ghi sổ, của KHO CÔNG TRÌNH — có dự án), CHI_PHI_GHI_TAY (bút toán ghi tay của sổ chi phí M12, kể cả bút
 // toán đảo — sổ chỉ thêm nên bút toán đảo là chứng từ riêng, số âm).
+// Việc M19-6b (docs/52 mục 4.6): BANG_LUONG — kỳ lương DA_CHOT / DA_CHI. Khóa nghiệp vụ = kỳ + lần thay đổi (như mọi nguồn). Hủy chốt
+// thì chứng từ hết đủ điều kiện → đã xuất thì CAN_HUY, chưa xuất thì DA_HUY (bên kế toán chưa nhận gì); chốt lại sinh bản mới số lần thay
+// đổi + 1. Quyết định (ghi theo docs/02): chứng từ lương KHÔNG thuộc dự án nên AccountingOutbox.projectId = null; lớp lọc phạm vi loại
+// hàng null với người chỉ có vai trò theo dự án — chỉ người có phạm vi toàn công ty (kế toán công ty) thấy. Nội dung chỉ có số gộp theo
+// thành phần lương và theo nơi chịu chi phí (dự án / đơn vị, lấy từ PayrollCostSplit), không có tên, số tài khoản từng người.
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { ACCOUNT_SETTING_KEY, accountDefaultsOf, ACTIVE_STATUSES, businessKey, planSync, resolveMappings, type ActiveRecord, type MappingKind, type MappingRow, type OutboxStatus, type SourceType, type VoucherContent } from './accounting-calc.js';
 
 type Db = ScopedPrisma | PrismaService;
 /** Loại chứng từ gốc gọi đồng bộ (một chứng từ thu chi sinh THU hoặc CHI theo chiều). */
-export type AccountingDocKind = 'HOA_DON' | 'THU_CHI' | 'HOA_DON_NCC' | 'KY_THANH_TOAN' | 'CHI_NCC' | 'PHIEU_KHO' | 'CHI_PHI_GHI_TAY';
+export type AccountingDocKind = 'HOA_DON' | 'THU_CHI' | 'HOA_DON_NCC' | 'KY_THANH_TOAN' | 'CHI_NCC' | 'PHIEU_KHO' | 'CHI_PHI_GHI_TAY' | 'BANG_LUONG';
 
 export interface ExpectedVoucher {
   type: SourceType;
-  projectId: string;
+  /** null: chứng từ không thuộc dự án (BANG_LUONG). */
+  projectId: string | null;
   content: VoucherContent;
 }
 
@@ -309,6 +315,90 @@ async function manualCostExpected(p: PrismaService, id: string): Promise<{ proje
   };
 }
 
+async function payrollExpected(p: PrismaService, id: string): Promise<{ projectId: string | null; expected: ExpectedVoucher | null }> {
+  const period = await p.payrollPeriod.findUnique({ where: { id }, select: { id: true, month: true, orgUnitId: true, status: true, round: true } });
+  if (!period || (period.status !== 'DA_CHOT' && period.status !== 'DA_CHI')) return { projectId: null, expected: null };
+  const [lines, items, splits, unit] = await Promise.all([
+    p.payrollLine.findMany({ where: { periodId: id }, select: { grossIncome: true, totalDeduction: true, advanceDeduction: true, netPay: true, employerContribution: true } }),
+    p.payrollLineItem.findMany({ where: { line: { periodId: id }, amount: { not: null } }, select: { amount: true, component: { select: { id: true, code: true, name: true, kind: true, seq: true } } } }),
+    p.payrollCostSplit.findMany({ where: { periodId: id }, select: { projectId: true, orgUnitId: true, amount: true, timesheetWork: true } }),
+    period.orgUnitId ? p.orgUnit.findUnique({ where: { id: period.orgUnitId }, select: { code: true, name: true } }) : null,
+  ]);
+  const month = period.month.toISOString().slice(0, 7);
+  const lastDay = new Date(Date.UTC(period.month.getUTCFullYear(), period.month.getUTCMonth() + 1, 0));
+  const sum = (xs: bigint[]) => xs.reduce((a, b) => a + b, 0n);
+  // Theo thành phần lương (xếp theo thứ tự tính, rồi mã); khoản bằng 0 vẫn giữ để kế toán đối chiếu đủ thành phần.
+  const byComponent = new Map<string, { id: string; code: string; name: string; kind: string; seq: number; amount: bigint }>();
+  for (const it of items) {
+    const c = it.component;
+    const cur = byComponent.get(c.id) ?? { id: c.id, code: c.code, name: c.name, kind: c.kind, seq: c.seq, amount: 0n };
+    cur.amount += it.amount ?? 0n;
+    byComponent.set(c.id, cur);
+  }
+  const components = [...byComponent.values()].sort((a, b) => a.seq - b.seq || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+  // Theo nơi chịu chi phí (cộng các phần đã làm tròn của PayrollCostSplit — không làm tròn lại).
+  const byTarget = new Map<string, { projectId: string | null; orgUnitId: string | null; amount: bigint; sheet: bigint }>();
+  for (const s of splits) {
+    const key = s.projectId ? `DA:${s.projectId}` : `DV:${s.orgUnitId ?? ''}`;
+    const cur = byTarget.get(key) ?? { projectId: s.projectId, orgUnitId: s.projectId ? null : s.orgUnitId, amount: 0n, sheet: 0n };
+    cur.amount += s.amount;
+    if (s.timesheetWork) cur.sheet += s.amount;
+    byTarget.set(key, cur);
+  }
+  const targets = [...byTarget.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, t]) => t);
+  const projectIds = [...new Set(targets.map((t) => t.projectId).filter((x): x is string => Boolean(x)))];
+  const unitIds = [...new Set(targets.map((t) => t.orgUnitId).filter((x): x is string => Boolean(x)))];
+  const [projects, units] = await Promise.all([
+    projectIds.length ? p.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true } }) : [],
+    unitIds.length ? p.orgUnit.findMany({ where: { id: { in: unitIds } }, select: { id: true, code: true, name: true } }) : [],
+  ]);
+  const projectOf = new Map(projects.map((x) => [x.id, x]));
+  const unitOf = new Map(units.map((x) => [x.id, x]));
+  const refs: { loai: MappingKind; maNoiBo: string; ten: string }[] = [
+    ...components.map((c) => ({ loai: 'THANH_PHAN_LUONG' as MappingKind, maNoiBo: c.code, ten: `${c.code} – ${c.name}` })),
+    ...projectIds.map((pid) => ({ loai: 'CONG_TRINH' as MappingKind, maNoiBo: pid, ten: projectOf.has(pid) ? `${projectOf.get(pid)!.code} – ${projectOf.get(pid)!.name}` : pid })),
+    ...unitIds.map((uid) => ({ loai: 'DON_VI' as MappingKind, maNoiBo: uid, ten: unitOf.has(uid) ? `${unitOf.get(uid)!.code} – ${unitOf.get(uid)!.name}` : uid })),
+  ];
+  const gross = sum(lines.map((l) => l.grossIncome));
+  const employer = sum(lines.map((l) => l.employerContribution));
+  const scopeText = unit ? `đơn vị ${unit.code} – ${unit.name}` : 'toàn công ty';
+  return {
+    projectId: null,
+    expected: {
+      type: 'BANG_LUONG',
+      projectId: null,
+      content: {
+        loai: 'BANG_LUONG',
+        ngay: day(lastDay),
+        so: `BL-${month}${unit ? `-${unit.code}` : ''}`,
+        dienGiai: `Bảng lương tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}, ${scopeText}, chốt lần ${period.round}`,
+        kyLuong: { thang: month, donVi: unit ? { id: period.orgUnitId, ma: unit.code, ten: unit.name } : null, lanChot: period.round },
+        soNguoi: lines.length,
+        tongThuNhap: gross.toString(),
+        tongKhauTru: sum(lines.map((l) => l.totalDeduction)).toString(),
+        tongTruTamUng: sum(lines.map((l) => l.advanceDeduction)).toString(),
+        tongThucLinh: sum(lines.map((l) => l.netPay)).toString(),
+        tongCongTyDong: employer.toString(),
+        // Tổng chi phí lương của kỳ = thu nhập + phần công ty đóng (bằng tổng các phần phân bổ).
+        tong: (gross + employer).toString(),
+        thanhPhan: components.map((c) => ({ thanhPhanId: c.id, ma: c.code, ten: c.name, loai: c.kind, soTien: c.amount.toString() })),
+        phanBo: targets.map((t) => {
+          const pr = t.projectId ? projectOf.get(t.projectId) : null;
+          const un = t.orgUnitId ? unitOf.get(t.orgUnitId) : null;
+          return {
+            duAn: t.projectId ? { id: t.projectId, ma: pr?.code ?? null, ten: pr?.name ?? null } : null,
+            donVi: !t.projectId && t.orgUnitId ? { id: t.orgUnitId, ma: un?.code ?? null, ten: un?.name ?? null } : null,
+            soTien: t.amount.toString(),
+            // Phần của người có công từ thẻ chấm công M13 (sổ chi phí quản trị đã ghi theo đơn giá nội bộ; kế toán vẫn hạch toán lương thực trả).
+            trongDoCoTheChamCong: t.sheet.toString(),
+          };
+        }),
+        canAnhXa: refs,
+      },
+    },
+  };
+}
+
 /** Nội dung lẽ ra phải xuất của chứng từ gốc (null nếu chưa đủ điều kiện, đã hủy hoặc không phải loại xuất sang kế toán). */
 export async function expectedVoucher(db: Db, kind: AccountingDocKind, id: string) {
   const p = db as PrismaService;
@@ -327,11 +417,13 @@ export async function expectedVoucher(db: Db, kind: AccountingDocKind, id: strin
       return stockVoucherExpected(p, id);
     case 'CHI_PHI_GHI_TAY':
       return manualCostExpected(p, id);
+    case 'BANG_LUONG':
+      return payrollExpected(p, id);
   }
 }
 
 /** Nguồn có thể có bản ghi của một chứng từ gốc (thu chi: THU hoặc CHI; hóa đơn: chỉ bán ra). */
-export const SOURCES_OF: Record<AccountingDocKind, SourceType[]> = { HOA_DON: ['HOA_DON_RA'], THU_CHI: ['THU', 'CHI'], HOA_DON_NCC: ['HOA_DON_VAO'], KY_THANH_TOAN: ['KY_THAU_PHU'], CHI_NCC: ['CHI_NCC'], PHIEU_KHO: ['NHAP_KHO', 'XUAT_KHO'], CHI_PHI_GHI_TAY: ['CHI_PHI_GHI_TAY'] };
+export const SOURCES_OF: Record<AccountingDocKind, SourceType[]> = { HOA_DON: ['HOA_DON_RA'], THU_CHI: ['THU', 'CHI'], HOA_DON_NCC: ['HOA_DON_VAO'], KY_THANH_TOAN: ['KY_THAU_PHU'], CHI_NCC: ['CHI_NCC'], PHIEU_KHO: ['NHAP_KHO', 'XUAT_KHO'], CHI_PHI_GHI_TAY: ['CHI_PHI_GHI_TAY'], BANG_LUONG: ['BANG_LUONG'] };
 
 export async function loadMappingContext(db: Db) {
   const p = db as PrismaService;

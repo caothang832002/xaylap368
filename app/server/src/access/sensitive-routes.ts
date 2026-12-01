@@ -92,6 +92,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'bang-luong/:id/phieu-luong', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'bang-luong/:id/phan-bo', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   { method: 'GET', path: 'bang-luong/:id/chuyen-khoan/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  // M19-6b (docs/52 mục 4.8): chênh lệch lương thực trả với chi phí nhân công nội bộ M13 (theo người khi có LUONG_XEM).
+  { method: 'GET', path: 'luong/chenh-lech-nhan-cong', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */
