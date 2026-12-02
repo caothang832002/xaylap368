@@ -8670,3 +8670,55 @@ model CameraMachineSegment {
   @@index([projectId, fromAt])
   @@index([cameraId, fromAt])
 }
+
+// ---------------------------------------------------------------------------
+// M24-4 (docs/57 mục 3.3, 4.4): đối chiếu số camera với số hệ thống — chỉ cảnh báo, không sửa số liệu nguồn.
+// Không khai quan hệ Prisma; khóa ngoại nằm ở migration (giống CameraHourlyCount).
+// ---------------------------------------------------------------------------
+
+enum CameraReconKind {
+  XE_KHO
+  NGUOI_CHAM_CONG
+  MAY_CA_MAY
+}
+
+enum CameraReconStatus {
+  KHOP
+  CHO_XEM
+  DA_GIAI_THICH
+  BO_QUA
+}
+
+/// Một dòng đối chiếu theo dự án – ngày – loại – đối tượng (subjectKey: XE_KHO = TONG; NGUOI_CHAM_CONG = giờ HH:MM của khung;
+/// MAY_CA_MAY = mã máy). Số camera và số hệ thống là số nguyên (lượt xe, người, phút máy). Tính lại thì ghi đè số; dòng đã giải thích
+/// giữ lời giải thích và bật changedAfterExplain khi số đã đổi.
+model CameraReconciliation {
+  id                  String            @id @default(uuid()) @db.Uuid
+  projectId           String            @db.Uuid
+  day                 DateTime          @db.Date
+  kind                CameraReconKind
+  subjectKey          String
+  subjectLabel        String
+  cameraValue         Int
+  /// null = chưa có số liệu hệ thống (chưa có thẻ chấm công đã duyệt…).
+  systemValue         Int?
+  diffAbs             Int               @default(0)
+  /// Tỷ lệ lệch theo phần vạn, so với số lớn hơn trong hai số.
+  diffBp              Int               @default(0)
+  exceeded            Boolean           @default(false)
+  status              CameraReconStatus @default(KHOP)
+  /// Lý do máy tự ghi: CHUA_CO_SO_LIEU_HE_THONG, CAMERA_KHONG_PHU_HET, MAT_TIN_HIEU_QUA_NGUONG, NGUOI_BO_QUA.
+  autoReason          String?
+  explanation         String?
+  explainedById       String?           @db.Uuid
+  explainedAt         DateTime?
+  changedAfterExplain Boolean           @default(false)
+  /// Chi tiết: chứng từ nguồn, số theo cổng/giờ, khoảng mất tín hiệu.
+  details             Json              @default("{}")
+  computedAt          DateTime          @default(now())
+  createdAt           DateTime          @default(now())
+
+  @@unique([projectId, day, kind, subjectKey])
+  @@index([projectId, day])
+  @@index([status])
+}

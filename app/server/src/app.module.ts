@@ -119,6 +119,7 @@ import { CameraController } from './camera/camera.controller.js';
 import { SubcontractMappingsController } from './reports/subcontract-mappings.controller.js';
 import { CameraIngestController } from './camera/camera-ingest.controller.js';
 import { CameraJobsController, CameraJobsService } from './camera/camera-jobs.js';
+import { CameraReconcileController } from './camera/camera-reconcile.controller.js';
 import { CameraProgressController } from './camera/camera-progress.controller.js';
 import { ToolCatalogController } from './tools/tool-catalog.controller.js';
 import { ToolIssuesController } from './tools/tool-issues.controller.js';
@@ -249,6 +250,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CameraIngestController, // M24-2: cổng nhận sự kiện camera (ký HMAC, không dùng mã đăng nhập)
     CameraJobsController, // M24-2: chạy tiến trình mất tín hiệu và thời hạn lưu theo yêu cầu
     CameraProgressController, // M24-3: ảnh tiến độ camera, chọn ảnh vào nhật ký
+    CameraReconcileController, // M24-4: đối chiếu camera (xe – kho, người – chấm công, máy – ca máy)
     CameraController, // M24-1: camera — máy phân tích, camera, thời kỳ dự án, vùng, lịch chụp, cấu hình camera
     SubcontractMappingsController, // M25-3: bảng ghép nhận – giao (SubcontractLineMapping, gợi ý theo mã/tên, quyền GHEP_GIAO_NHAN_SUA)
     ToolCatalogController, // M31-10: công cụ dụng cụ — cấu hình congCu, danh mục loại, nhập đầu kỳ (tay/Excel), đang ở đâu, sổ biến động

@@ -5,7 +5,8 @@
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { Permission } from '../access/permissions.js';
-import { canAnywhere, inProjectSet, projectsWith, type ProjectSet, type UserContext } from '../access/user-context.js';
+import { can, canAnywhere, inProjectSet, projectsWith, type ProjectSet, type UserContext } from '../access/user-context.js';
+import { cameraIdleNote } from '../camera/camera-reconcile.js';
 import { registerAttachable } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
@@ -128,9 +129,12 @@ export async function rentalReminders(prisma: PrismaService, me: UserContext, at
     const idle = await idleOf(prisma, r as RentalRow, at);
     if (idle.soNgay >= config.soNgayMayThueNamKhong) {
       const cost = showMoney ? idleCost(r.unit as RentalUnit, r.unitPrice, idle.soNgay) : null;
+      // M24-4 (docs/57 mục 4.4): camera cũng thấy máy nằm không thì NỐI ghi chú vào chính cảnh báo này (không tạo cảnh báo thứ hai).
+      // Chỉ người có CAMERA_XEM của dự án mới thấy ghi chú, vì đó là số camera.
+      const cameraNote = can(me, 'CAMERA_XEM', r.projectId) ? await cameraIdleNote(prisma, r.machineId, idle.tuNgay!, at) : null;
       items.push({
         loai: 'MAY_THI_CONG', id: r.id, khoaId: `nam-khong:${r.id}:${iso(idle.tuNgay)}`, duAnId: r.projectId,
-        moTa: `Máy thuê nằm không: ${what} không có giờ chạy đã duyệt ${idle.soNgay} ngày làm việc liên tiếp (từ ${ddmmyyyy(idle.tuNgay!)})${cost !== null ? `, tiền thuê ước tính ${money(cost)} đồng` : ''}`,
+        moTa: `Máy thuê nằm không: ${what} không có giờ chạy đã duyệt ${idle.soNgay} ngày làm việc liên tiếp (từ ${ddmmyyyy(idle.tuNgay!)})${cost !== null ? `, tiền thuê ước tính ${money(cost)} đồng` : ''}${cameraNote ? `; ${cameraNote}` : ''}`,
         hetHan: idle.tuNgay!, muc: { kind: 'QUA_HAN', daysLeft: daysBetween(at, idle.tuNgay!) },
       });
     }
