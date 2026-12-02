@@ -2,9 +2,10 @@
 // theo điểm, xếp hạng trong kỳ và chuỗi xu hướng 6 kỳ. Mọi số đều do máy chủ tính; ở đây chỉ định dạng và sắp xếp để hiện.
 import type { Tone } from '../components/ui';
 
-export type KpiTab = 'bo' | 'mau' | 'thu-vien';
+export type KpiTab = 'bo' | 'ca-nhan' | 'mau' | 'thu-vien';
 export const KPI_TABS: { id: KpiTab; label: string }[] = [
   { id: 'bo', label: 'Bộ chỉ tiêu' },
+  { id: 'ca-nhan', label: 'Cá nhân' },
   { id: 'mau', label: 'Mẫu bộ chỉ tiêu' },
   { id: 'thu-vien', label: 'Thư viện chỉ tiêu' },
 ];
@@ -18,9 +19,10 @@ export type KpiStatus = 'NHAP' | 'DANG_THEO_DOI' | 'CHO_DUYET' | 'DA_DUYET';
 
 export interface KpiCardHeader {
   id: string;
-  doiTuong: 'DU_AN' | 'DON_VI';
+  doiTuong: 'DU_AN' | 'DON_VI' | 'CA_NHAN';
   duAnId: string | null;
   donViId: string | null;
+  nhanVienId?: string | null;
   tenDoiTuong: string | null;
   loaiKy: 'THANG' | 'QUY' | 'NAM';
   tuNgay: string;
@@ -58,7 +60,7 @@ export interface KpiLine {
   chuThichSauChot: string | null;
 }
 
-export interface KpiCardDetail extends KpiCardHeader {
+export interface KpiCardDetail extends KpiCardHeader, Partial<PersonalDetail> {
   nguoiLap: string | null;
   nguoiChot: string | null;
   nguoiDuyet: string | null;
@@ -90,7 +92,7 @@ export interface KpiLibraryItem {
   ten: string;
   donVi: KpiUnit;
   chieuTot: 'CAO_TOT' | 'THAP_TOT';
-  apDung: ('DU_AN' | 'DON_VI')[];
+  apDung: ('DU_AN' | 'DON_VI' | 'CA_NHAN')[];
   nguon: 'TU_DONG' | 'NHAP_TAY';
   coHam: boolean;
   moTa: string | null;
@@ -363,5 +365,89 @@ export function readDrafts(drafts: readonly KpiLineDraft[], unitOf: (code: strin
 export const draftWeightTotal = (drafts: readonly KpiLineDraft[]): number => drafts.reduce((s, d) => s + (parseWeightPercent(d.trongSo) ?? 0), 0);
 
 /** Chỉ tiêu chọn được cho đối tượng: áp cho đối tượng đó; tự động phải có hàm; nhập tay phải đang dùng. */
-export const selectableKpis = (library: readonly KpiLibraryItem[], objectKind: 'DU_AN' | 'DON_VI'): KpiLibraryItem[] =>
+export const selectableKpis = (library: readonly KpiLibraryItem[], objectKind: 'DU_AN' | 'DON_VI' | 'CA_NHAN'): KpiLibraryItem[] =>
   library.filter((k) => k.apDung.includes(objectKind) && (k.nguon === 'TU_DONG' ? k.coHam : k.dangDung));
+
+// ---------------------------------------------------------------- M20-7 (docs/53 mục 6.3): KPI cá nhân
+
+export type ReviewStep = 'TU_DANH_GIA' | 'QUAN_LY_DANH_GIA' | 'DUYET';
+export const REVIEW_STEPS: ReviewStep[] = ['TU_DANH_GIA', 'QUAN_LY_DANH_GIA', 'DUYET'];
+export const REVIEW_STEP_LABEL: Record<ReviewStep, string> = { TU_DANH_GIA: 'Tự đánh giá', QUAN_LY_DANH_GIA: 'Quản lý đánh giá', DUYET: 'Duyệt' };
+
+/** Dải PL-63 (CHUA-DOI-CHIEU) do máy chủ soạn: chưa gắn quy chế đánh giá thì kết quả chỉ để tham khảo. */
+export interface RegulationNotice { chiDeThamKhao: boolean; ghiChu: string }
+
+/** Một dòng bảng thẻ Cá nhân (GET /chi-tieu/ca-nhan). Điểm dạng "7.5000"; null là chưa có. */
+export interface PersonalRow extends KpiCardHeader {
+  laCuaToi: boolean;
+  xepLoai: string | null;
+  diemTuDanhGia: string | null;
+  diemQuanLy: string | null;
+  diemDuyet: string | null;
+  buocDangCho: ReviewStep | null;
+}
+export interface PersonalList { quyChe: RegulationNotice; bo: PersonalRow[] }
+
+/** So sánh cá nhân – tập thể (GET /chi-tieu/ca-nhan/so-sanh). */
+export interface PersonalCompare {
+  quyChe: RegulationNotice;
+  donVi: { id: string; ten: string | null; boId: string | null; trangThai: KpiStatus | null; tongDiem: string | null; ghiChu: string | null };
+  tuNgay: string;
+  denNgay: string;
+  dong: { boId: string; nhanVienId: string | null; tenNhanVien: string | null; trangThai: KpiStatus; tongDiem: string | null; xepLoai: string | null; chenhLechVoiDonVi: string | null }[];
+}
+
+export interface PersonalReview {
+  id: string;
+  vong: number;
+  buoc: ReviewStep;
+  tenBuoc: string;
+  nguoi: { id: string; hoTen: string | null };
+  luc: string;
+  thayChoLyDo: string | null;
+  nhanXet: string | null;
+  diemTong: string | null;
+  dong: { dongId: string; giaTri: string | null; diem: string | null; nhanXet: string | null }[];
+}
+
+/** Phần riêng của chi tiết bộ CA_NHAN (GET /chi-tieu/bo/:id). */
+export interface PersonalDetail {
+  nhanVien: { id: string; ma: string; hoTen: string; donViId: string | null; chucDanhId: string | null } | null;
+  xepLoai: string | null;
+  coBangXepLoai: boolean;
+  quyChe: RegulationNotice;
+  vongDanhGia: number;
+  buocDangCho: ReviewStep | null;
+  hanBuoc: Record<ReviewStep, string | null>;
+  quanLyTrucTiep: { id: string; hoTen: string | null } | null;
+  nguoiChiDinhThay: { id: string; hoTen: string | null; lyDo: string | null } | null;
+  cachDuyet: string;
+  nguoiDuyetTheoQuyTac: { id: string; hoTen: string | null } | null;
+  canhBaoPhanBo: string[];
+  danhGia: PersonalReview[];
+}
+
+/**
+ * Điểm từng dòng theo từng bước của vòng đánh giá hiện tại, để hiện cạnh nhau: dongId → bước → { điểm, nhận xét }. Bước làm lại trong cùng
+ * vòng (không có — máy chủ chỉ cho mỗi vòng một lần) thì lấy lần sau cùng.
+ */
+export function stepScoresByLine(reviews: readonly PersonalReview[], round: number): Map<string, Partial<Record<ReviewStep, { diem: string | null; nhanXet: string | null }>>> {
+  const out = new Map<string, Partial<Record<ReviewStep, { diem: string | null; nhanXet: string | null }>>>();
+  for (const r of reviews) {
+    if (r.vong !== round) continue;
+    for (const d of Array.isArray(r.dong) ? r.dong : []) {
+      const cur = out.get(d.dongId) ?? {};
+      cur[r.buoc] = { diem: d.diem, nhanXet: d.nhanXet };
+      out.set(d.dongId, cur);
+    }
+  }
+  return out;
+}
+
+/** Chênh lệch điểm "-1.2500" → "−1,25"; dương có dấu cộng. */
+export function formatPointDiff(diff: string | null): string {
+  if (diff === null || diff === undefined) return '—';
+  const negative = diff.startsWith('-');
+  const text = formatPointText(negative ? diff.slice(1) : diff);
+  return text === '0' ? '0' : `${negative ? '−' : '+'}${text}`;
+}
