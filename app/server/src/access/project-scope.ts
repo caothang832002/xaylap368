@@ -188,6 +188,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   CameraEvent: 'projectId', // M24-2
   CameraHourlyCount: 'projectId', // M24-3
   CameraMachineSegment: 'projectId', // M24-3
+  CameraReconciliation: 'projectId', // M24-4
   ToolLotBalance: 'projectId',
   ToolMovement: 'projectId',
   ToolIssueSlip: 'projectId',

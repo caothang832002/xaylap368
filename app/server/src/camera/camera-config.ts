@@ -34,6 +34,14 @@ export interface CameraConfig {
   anhMinhChungCanhDaiToiDa: number;
   loaiXeDuaVaoDoiChieu: (typeof CAMERA_VEHICLE_TYPES)[number][];
   lyDoGiaiThichDoiChieu: string[];
+  /** M24-4: số phút quanh mốc khung giờ để lấy số người lớn nhất (mục 3.1: 15 phút quanh mốc). */
+  cuaSoDemNguoiPhut: number;
+  /** M24-4: camera mất tín hiệu quá tỷ lệ này (phần vạn) của giờ làm việc thì đối chiếu ngày đó chuyển BO_QUA (mục 4.6: 25%). */
+  matTinHieuBoQuaBp: number;
+  /** M24-4: chứng từ nguồn đổi trong số ngày này thì tính lại đối chiếu (mục 3.3: 7 ngày). */
+  doiChieuTinhLaiNgay: number;
+  /** M24-4: giờ chạy đối chiếu hằng ngày, giờ Việt Nam (mục 4.4: 21:00). */
+  gioChayDoiChieu: string;
 }
 
 export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
@@ -63,6 +71,10 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
     'Máy làm ngoài vùng',
     'Khác',
   ],
+  cuaSoDemNguoiPhut: 15,
+  matTinHieuBoQuaBp: 2500,
+  doiChieuTinhLaiNgay: 7,
+  gioChayDoiChieu: '21:00',
 };
 
 export const CameraConfigInput = z.object({
@@ -97,6 +109,10 @@ export const CameraConfigInput = z.object({
     .min(1)
     .max(30)
     .refine((a) => new Set(a.map((x) => x.toLowerCase())).size === a.length, 'Các lý do không được trùng nhau.'),
+  cuaSoDemNguoiPhut: z.number().int().min(1).max(120).default(DEFAULT_CAMERA_CONFIG.cuaSoDemNguoiPhut),
+  matTinHieuBoQuaBp: zBp.default(DEFAULT_CAMERA_CONFIG.matTinHieuBoQuaBp),
+  doiChieuTinhLaiNgay: z.number().int().min(1).max(60).default(DEFAULT_CAMERA_CONFIG.doiChieuTinhLaiNgay),
+  gioChayDoiChieu: zClock.default(DEFAULT_CAMERA_CONFIG.gioChayDoiChieu),
 });
 
 export async function cameraConfig(prisma: Pick<PrismaService, 'appSetting'>): Promise<CameraConfig> {

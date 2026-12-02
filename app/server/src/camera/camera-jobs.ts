@@ -9,6 +9,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { aggregatePending } from './camera-aggregate.js';
 import { cameraConfig, type CameraConfig } from './camera-config.js';
+import { clockMinutes, reconcileDay, reconcileRecent } from './camera-reconcile.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000;
 const DAY_MS = 86_400_000;
@@ -134,8 +135,26 @@ export class CameraJobsService implements OnModuleInit, OnModuleDestroy {
     this.timers.push(
       setInterval(() => void checkCameraSignals(this.prisma, new Date()).catch((e) => this.logger.error(`Kiểm tín hiệu camera lỗi: ${String(e)}`)), 60_000),
       setInterval(() => void applyCameraRetention(this.prisma, new Date()).catch((e) => this.logger.error(`Xóa ảnh hết hạn lưu lỗi: ${String(e)}`)), 6 * 3_600_000),
+      // M24-4 (mục 4.4): đối chiếu chạy lúc `gioChayDoiChieu` (21:00) hằng ngày cho ngày đó; mỗi 6 giờ tính lại các ngày gần nhất
+      // (sự kiện trễ, chứng từ nguồn đổi trong `doiChieuTinhLaiNgay` ngày).
+      setInterval(() => void this.runDailyReconcile().catch((e) => this.logger.error(`Đối chiếu camera lỗi: ${String(e)}`)), 5 * 60_000),
+      setInterval(() => void reconcileRecent(this.prisma, new Date()).catch((e) => this.logger.error(`Tính lại đối chiếu camera lỗi: ${String(e)}`)), 6 * 3_600_000),
     );
     for (const t of this.timers) t.unref();
+  }
+
+  private lastReconcileDay = '';
+
+  /** Gọi mỗi 5 phút: tới giờ chạy đối chiếu mà hôm nay chưa chạy thì chạy cho ngày hôm nay (giờ Việt Nam). */
+  private async runDailyReconcile(): Promise<void> {
+    const now = new Date();
+    const cfg = await cameraConfig(this.prisma);
+    const local = new Date(now.getTime() + 7 * 3_600_000);
+    const today = local.toISOString().slice(0, 10);
+    const minute = local.getUTCHours() * 60 + local.getUTCMinutes();
+    if (this.lastReconcileDay === today || minute < clockMinutes(cfg.gioChayDoiChieu)) return;
+    this.lastReconcileDay = today;
+    await reconcileDay(this.prisma, new Date(`${today}T00:00:00.000Z`), cfg, now);
   }
 
   onModuleDestroy(): void {
@@ -155,6 +174,7 @@ export class CameraJobsController {
     const tinHieu = await checkCameraSignals(this.prisma, now);
     const luuTru = await applyCameraRetention(this.prisma, now);
     const tongHop = await aggregatePending(this.prisma, await cameraConfig(this.prisma));
-    return { tinHieu, luuTru, tongHop };
+    const doiChieu = await reconcileRecent(this.prisma, now);
+    return { tinHieu, luuTru, tongHop, doiChieu: { soDong: doiChieu.reduce((a, r) => a + r.soDong, 0) } };
   }
 }

@@ -469,6 +469,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'CameraProjectPeriod.createdById',
   'CameraZone.createdById',
   'CameraSnapshotSchedule.updatedById',
+  // M24-4 (docs/57 mục 3.3): người giải thích hoặc bỏ qua dòng đối chiếu camera — vết xử lý, giữ.
+  'CameraReconciliation.explainedById',
   // M31-10 (docs/64 mục 3.7, 4.8; PL-17): người lập danh mục, người giữ công cụ, người giao/nhận/ký nhận phiếu cấp phát – thu hồi,
   // người gửi/nhận điều chuyển, người thực hiện biến động và biên bản hỏng – mất — chứng từ bàn giao tài sản, giữ.
   'ToolType.createdById',

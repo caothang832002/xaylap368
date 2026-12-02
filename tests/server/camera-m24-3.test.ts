@@ -81,9 +81,13 @@ describe.skipIf(!hasDatabase)('M24-3: tổng hợp sự kiện camera qua cổng
     return deliver(signedRequest(analyzer.secret, analyzer.code, 'POST', '/api/camera-ingest/events', body, 'application/json', new Date(Date.now() + seq)));
   }
   async function sendPhoto(eventKey: string) {
-    await new Promise((resolve) => setTimeout(resolve, 80)); // giới hạn 20 yêu cầu/giây theo máy
-    seq += 1;
-    return deliver(signedRequest(analyzer.secret, analyzer.code, 'POST', '/api/camera-ingest/snapshots', FAKE_PNG, 'image/png', new Date(Date.now() + seq), { [HEADER_EVENT_KEY]: eventKey }));
+    // Giới hạn 20 yêu cầu/giây theo máy: máy bận (chạy cả bộ kiểm thử) có thể gặp 429, nên chờ rồi gửi lại tối đa 5 lần.
+    for (let attempt = 0; ; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 80 + attempt * 300));
+      seq += 1;
+      const res = await deliver(signedRequest(analyzer.secret, analyzer.code, 'POST', '/api/camera-ingest/snapshots', FAKE_PNG, 'image/png', new Date(Date.now() + seq), { [HEADER_EVENT_KEY]: eventKey }));
+      if (res.status !== 429 || attempt >= 5) return res;
+    }
   }
   const ev = (camera: { code: string }, over: Record<string, unknown>) => ({ eventKey: uniq('ev'), maCamera: camera.code, loai: 'DEM_NGUOI', batDau: new Date(Date.now() - HOUR).toISOString(), soLieu: { soNguoi: 4 }, doTinCayBp: 8000, ...over });
   const rowOf = (eventKey: string) => ctx.prisma.cameraEvent.findUniqueOrThrow({ where: { analyzerId_eventKey: { analyzerId: analyzer.id, eventKey } } });
