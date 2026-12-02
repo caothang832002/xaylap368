@@ -37,9 +37,11 @@ describe('M21-2: hàm thuần kế hoạch sản lượng', () => {
   });
 
   it('M21 số 1 (phần tính): giá trị dòng = khối lượng × đơn giá, làm tròn một lần theo quy tắc của hợp đồng', () => {
-    // 33,3333 × 180.333 = 6.010.993,9989 → làm tròn đến 1.000 đồng (nửa lên) = 6.011.000
+    // 33,3333 × 180.333 = 6.011.093,9889 → đến 1.000 đồng: nửa lên 6.011.000, cắt 6.011.000, lên 6.012.000
     expect(planLineAmount(qty('33.3333'), 180_333n, { mode: 'HALF_UP', unit: 1000n })).toBe(6_011_000n);
-    expect(planLineAmount(qty('33.3333'), 180_333n, { mode: 'DOWN', unit: 1000n })).toBe(6_010_000n);
+    expect(planLineAmount(qty('33.3333'), 180_333n, { mode: 'DOWN', unit: 1000n })).toBe(6_011_000n);
+    expect(planLineAmount(qty('33.3333'), 180_333n, { mode: 'UP', unit: 1000n })).toBe(6_012_000n);
+    expect(planLineAmount(qty('33.3333'), 180_333n, { mode: 'HALF_UP', unit: 1n })).toBe(6_011_094n);
     expect(planLineAmount(qty('2'), 2_500_000n, { mode: 'HALF_UP', unit: 1n })).toBe(5_000_000n);
   });
 
