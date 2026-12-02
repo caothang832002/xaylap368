@@ -450,6 +450,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M27-3: người cập nhật trạng thái theo bên và người sửa cấu hình bên được theo dõi — vết hồ sơ, giữ.
   'PartyStatus.updatedById',
   'ProjectPartySetting.updatedById',
+  // M24-1 (docs/57 mục 3.1): người lập máy phân tích, camera, thời kỳ, vùng và người đặt lịch chụp — vết cấu hình, giữ.
+  'CameraAnalyzer.createdById',
+  'Camera.createdById',
+  'CameraProjectPeriod.createdById',
+  'CameraZone.createdById',
+  'CameraSnapshotSchedule.updatedById',
   // M31-10 (docs/64 mục 3.7, 4.8; PL-17): người lập danh mục, người giữ công cụ, người giao/nhận/ký nhận phiếu cấp phát – thu hồi,
   // người gửi/nhận điều chuyển, người thực hiện biến động và biên bản hỏng – mất — chứng từ bàn giao tài sản, giữ.
   'ToolType.createdById',
