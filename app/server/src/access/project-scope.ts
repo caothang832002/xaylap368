@@ -172,6 +172,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   BoqLineWorkType: 'projectId',
   ProductivityNorm: 'projectId',
   ProductivityNormMachine: 'projectId',
+  // M21-2 (docs/54 mục 3.2): kế hoạch sản lượng và dòng thuộc dự án. Mục tiêu sản lượng công ty (CompanyOutputTarget) không có projectId.
+  OutputPlan: 'projectId',
+  OutputPlanLine: 'projectId',
   // M12-13 (docs/58 mục A.3): kế hoạch kỳ (tháng, tuần) và dòng thuộc dự án.
   PeriodPlan: 'projectId',
   PeriodPlanLine: 'projectId',

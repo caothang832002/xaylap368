@@ -51,6 +51,8 @@ function approvalHref(docType: string, docId: string, projectId: string | null):
       return projectId ? `du-an/${projectId}/chi-phi/du-toan` : 'cho-toi-duyet';
     case 'BASELINE_TIEN_DO':
       return projectId ? `du-an/${projectId}/tien-do` : 'cho-toi-duyet';
+    case 'KE_HOACH_SAN_LUONG': // M21-2: màn hình Sản lượng là việc M21-9; tạm về danh sách chờ duyệt.
+      return 'cho-toi-duyet';
     default:
       return 'cho-toi-duyet';
   }
