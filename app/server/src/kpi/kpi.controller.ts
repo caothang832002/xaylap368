@@ -490,6 +490,18 @@ export class KpiController {
     return this.detailView(me, card.id);
   }
 
+  /**
+   * M20-7b (docs/53 mục 6.3): danh sách tài khoản nội bộ đang hoạt động (chỉ mã và họ tên) để phòng nhân sự chọn người đánh giá thay.
+   * Chỉ người có KPI_CA_NHAN_CAU_HINH (người được gọi API chỉ định) mới gọi được.
+   */
+  @Get('chi-tieu/ca-nhan/nguoi-danh-gia-thay')
+  async delegateCandidates(@CurrentUser() me: UserContext) {
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng bộ chỉ tiêu.');
+    requirePermission(me, 'KPI_CA_NHAN_CAU_HINH', null);
+    const users = await this.prisma.user.findMany({ where: { active: true, external: false }, select: { id: true, fullName: true }, orderBy: { fullName: 'asc' } });
+    return users.map((u) => ({ id: u.id, hoTen: u.fullName }));
+  }
+
   /** Phòng nhân sự chỉ định người đánh giá thay quản lý trực tiếp (quản lý vắng), bắt buộc lý do. */
   @Post('chi-tieu/bo/:id/chi-dinh-quan-ly')
   async delegateManager(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {

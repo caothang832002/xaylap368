@@ -245,7 +245,7 @@ function CompareCard({ units, rows }: { units: UnitOption[]; rows: PersonalRow[]
 
 // ---------------------------------------------------------------- Chi tiết bộ cá nhân: ba bước đánh giá
 
-function StepDialog({ card, step, onClose, onDone }: { card: KpiCardDetail; step: ReviewStep; onClose: () => void; onDone: () => void }) {
+export function StepDialog({ card, step, onClose, onDone }: { card: KpiCardDetail; step: ReviewStep; onClose: () => void; onDone: () => void }) {
   const manual = card.dong.filter((l) => l.nguon === 'NHAP_TAY');
   const [values, setValues] = useState<Record<string, string>>({});
   const [lineNotes, setLineNotes] = useState<Record<string, string>>({});
@@ -301,13 +301,16 @@ function StepDialog({ card, step, onClose, onDone }: { card: KpiCardDetail; step
 }
 
 /** Khối đánh giá của bộ CA_NHAN: điểm từng bước cạnh nhau theo dòng, các lần đánh giá, cảnh báo phân bổ, nút bước đang chờ. */
-export function PersonalReviewPanel({ card, onReload }: { card: KpiCardDetail; onReload: () => void }) {
+export function PersonalReviewPanel({ card, me = null, onReload }: { card: KpiCardDetail; me?: Me | null; onReload: () => void }) {
   const [step, setStep] = useState<ReviewStep | null>(null);
+  const [delegating, setDelegating] = useState(false);
   if (card.doiTuong !== 'CA_NHAN') return null;
   const round = card.vongDanhGia ?? 0;
   const reviews = card.danhGia ?? [];
   const scores = stepScoresByLine(reviews, round);
   const current = reviews.filter((r) => r.vong === round);
+  // M20-7b (docs/53 mục 6.3): phòng nhân sự chỉ định người đánh giá thay khi bộ chưa duyệt và bước quản lý vòng này chưa ghi.
+  const canDelegate = me !== null && canDo(me, 'KPI_CA_NHAN_CAU_HINH', null) && card.trangThai !== 'DA_DUYET' && !current.some((r) => r.buoc === 'QUAN_LY_DANH_GIA');
   const columns: Column<KpiLine>[] = [
     { key: 'ct', header: 'Chỉ tiêu', wide: true, render: (l) => l.tenChiTieu ?? l.maChiTieu },
     { key: 'pm', header: 'Phần mềm', numeric: true, render: (l) => formatPointText(l.diem) },
@@ -342,6 +345,7 @@ export function PersonalReviewPanel({ card, onReload }: { card: KpiCardDetail; o
           {card.nhanVien ? `Nhân viên: ${card.nhanVien.hoTen} (${card.nhanVien.ma}). ` : ''}
           {card.quanLyTrucTiep ? `Quản lý trực tiếp: ${card.quanLyTrucTiep.hoTen ?? '—'}. ` : 'Chưa có quản lý trực tiếp. '}
           {card.nguoiChiDinhThay ? `Người đánh giá thay: ${card.nguoiChiDinhThay.hoTen ?? '—'} (${card.nguoiChiDinhThay.lyDo ?? ''}). ` : ''}
+          {canDelegate && <><Button small variant="phu" onClick={() => setDelegating(true)}>{card.nguoiChiDinhThay ? 'Đổi người đánh giá thay' : 'Chỉ định người đánh giá thay'}</Button>{' '}</>}
           {card.nguoiDuyetTheoQuyTac ? `Người duyệt: ${card.nguoiDuyetTheoQuyTac.hoTen ?? '—'}. ` : ''}
           Xếp loại: <strong>{card.xepLoai ?? (card.coBangXepLoai ? '—' : 'chưa có bảng xếp loại, chỉ có điểm')}</strong>.
         </p>
@@ -359,6 +363,16 @@ export function PersonalReviewPanel({ card, onReload }: { card: KpiCardDetail; o
           </ul>
         )}
       </Card>
+      {delegating && (
+        <DelegateDialog
+          card={card}
+          onClose={() => setDelegating(false)}
+          onDone={() => {
+            setDelegating(false);
+            onReload();
+          }}
+        />
+      )}
       {step && (
         <StepDialog
           card={card}
@@ -371,5 +385,54 @@ export function PersonalReviewPanel({ card, onReload }: { card: KpiCardDetail; o
         />
       )}
     </>
+  );
+}
+
+/** M20-7b: phòng nhân sự chọn người đánh giá thay quản lý trực tiếp (quản lý vắng), bắt buộc lý do. Máy chủ chặn chọn chính người được đánh giá. */
+function DelegateDialog({ card, onClose, onDone }: { card: KpiCardDetail; onClose: () => void; onDone: () => void }) {
+  const people = useLoad(() => api.get<{ id: string; hoTen: string }[]>('/chi-tieu/ca-nhan/nguoi-danh-gia-thay'), []);
+  const [nguoiId, setNguoiId] = useState(card.nguoiChiDinhThay?.id ?? '');
+  const [lyDo, setLyDo] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!nguoiId) return setError('Phải chọn người đánh giá thay.');
+    if (!lyDo.trim()) return setError('Phải ghi lý do (ví dụ: quản lý trực tiếp nghỉ dài ngày).');
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/chi-tieu/bo/${card.id}/chi-dinh-quan-ly`, { nguoiId, lyDo: lyDo.trim() });
+      onDone();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const excluded = new Set([card.quanLyTrucTiep?.id].filter(Boolean));
+  return (
+    <Dialog
+      open
+      title="Chỉ định người đánh giá thay"
+      onClose={onClose}
+      footer={
+        <>
+          {error && <Notice tone="loi">{error}</Notice>}
+          <Button variant="phu" onClick={onClose}>Hủy</Button>
+          <Button disabled={busy} onClick={() => void save()}>Chỉ định</Button>
+        </>
+      }
+    >
+      <p className="ui-chu-phu">Người được chỉ định ghi bước quản lý đánh giá thay quản lý trực tiếp{card.quanLyTrucTiep?.hoTen ? ` (${card.quanLyTrucTiep.hoTen})` : ''}; lần đánh giá ghi rõ là đánh giá thay kèm lý do.</p>
+      <Status state={people}>
+        {(list) => (
+          <SelectInput label="Người đánh giá thay" value={nguoiId} onChange={(e) => setNguoiId(e.target.value)}>
+            <option value="">Chọn người</option>
+            {list.filter((p) => !excluded.has(p.id)).map((p) => <option key={p.id} value={p.id}>{p.hoTen}</option>)}
+          </SelectInput>
+        )}
+      </Status>
+      <TextArea label="Lý do chỉ định" value={lyDo} onChange={(e) => setLyDo(e.target.value)} />
+    </Dialog>
   );
 }

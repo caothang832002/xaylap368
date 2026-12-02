@@ -2,12 +2,13 @@
 // theo điểm, xếp hạng trong kỳ và chuỗi xu hướng 6 kỳ. Mọi số đều do máy chủ tính; ở đây chỉ định dạng và sắp xếp để hiện.
 import type { Tone } from '../components/ui';
 
-export type KpiTab = 'bo' | 'ca-nhan' | 'mau' | 'thu-vien';
+export type KpiTab = 'bo' | 'ca-nhan' | 'mau' | 'thu-vien' | 'cau-hinh-ca-nhan';
 export const KPI_TABS: { id: KpiTab; label: string }[] = [
   { id: 'bo', label: 'Bộ chỉ tiêu' },
   { id: 'ca-nhan', label: 'Cá nhân' },
   { id: 'mau', label: 'Mẫu bộ chỉ tiêu' },
   { id: 'thu-vien', label: 'Thư viện chỉ tiêu' },
+  { id: 'cau-hinh-ca-nhan', label: 'Cấu hình KPI cá nhân' },
 ];
 export const isKpiTab = (v: string | undefined): v is KpiTab => KPI_TABS.some((t) => t.id === v);
 
@@ -450,4 +451,134 @@ export function formatPointDiff(diff: string | null): string {
   const negative = diff.startsWith('-');
   const text = formatPointText(negative ? diff.slice(1) : diff);
   return text === '0' ? '0' : `${negative ? '−' : '+'}${text}`;
+}
+
+// ---------------------------------------------------------------- M20-7b (docs/53 mục 6.3, 6.4, 6.5): khối "Của tôi", cấu hình kpiCaNhan
+
+/**
+ * Bộ cá nhân "kỳ này" của chính mình để hiện trên trang Của tôi: ưu tiên bộ đang chờ đánh giá (có bước đang chờ — việc cần làm), rồi bộ có
+ * kỳ chứa hôm nay, rồi bộ có ngày cuối kỳ gần nhất chưa duyệt. Không có bộ nào của mình thì null. Chỉ chọn để hiện; quyền do máy chủ lọc.
+ */
+export function pickCurrentPersonal(rows: readonly PersonalRow[], today: string): PersonalRow | null {
+  const mine = rows.filter((r) => r.laCuaToi);
+  if (!mine.length) return null;
+  const byEnd = [...mine].sort((a, b) => b.denNgay.localeCompare(a.denNgay) || a.id.localeCompare(b.id));
+  return (
+    byEnd.find((r) => r.trangThai === 'CHO_DUYET' && r.buocDangCho !== null) ??
+    byEnd.find((r) => r.tuNgay <= today && today <= r.denNgay) ??
+    byEnd.find((r) => r.trangThai !== 'DA_DUYET') ??
+    byEnd[0]!
+  );
+}
+
+export interface GradeLevel { ten: string; tu: string; den: string }
+export interface GradeTable { hieuLucTu: string; muc: GradeLevel[] }
+export interface RegulationRef { so: string; ngayBanHanh: string; tepId?: string | null }
+export interface BonusRow { xepLoai: string; heSoPhanVan: number | null; soTien: string | null }
+
+/** Cấu hình `kpiCaNhan` (GET/PUT /chi-tieu/ca-nhan/cau-hinh). */
+export interface PersonalConfig {
+  ky: 'THANG' | 'QUY' | 'NAM';
+  coTuDanhGia: boolean;
+  hanBuoc: { tuDanhGia: number; quanLy: number; duyet: number };
+  tinhViecTuGiao: boolean;
+  xepLoai: GradeTable[];
+  phanBo: { xepLoai: string; toiDaPhanVan: number }[];
+  thuong: BonusRow[];
+  thuongDaDuyet: boolean;
+  quyChe: { danhGia: RegulationRef | null; thuong: RegulationRef | null };
+  quyCheThongBao?: RegulationNotice;
+  coTheSua?: boolean;
+}
+
+export type BonusStatus = 'CHO_DUYET' | 'DA_DUYET' | 'TRA_LAI' | 'THAY_THE';
+export const BONUS_STATUS_LABEL: Record<BonusStatus, string> = { CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', TRA_LAI: 'Trả lại', THAY_THE: 'Đã thay bằng bảng mới' };
+
+/** Các lần trình bảng thưởng (GET /chi-tieu/ca-nhan/bang-thuong). */
+export interface BonusTables {
+  bangHienTai: BonusRow[];
+  daDuyet: boolean;
+  lanTrinh: { id: string; trangThai: BonusStatus; bang: BonusRow[]; laBangHienTai: boolean; ghiChu: string | null; nguoiTrinhId: string; trinhLuc: string; nguoiQuyetDinhId: string | null; quyetDinhLuc: string | null; lyDoTraLai: string | null }[];
+}
+
+const POINT_RE = /^\d{1,6}(?:\.\d{1,4})?$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Điểm "7.5" → số nguyên phần vạn điểm để so (không dùng số thực). */
+function pointScaled(point: string): bigint {
+  const [whole, frac = ''] = point.split('.');
+  return BigInt(whole!) * 10_000n + BigInt(frac.padEnd(4, '0').slice(0, 4));
+}
+
+/** Hệ số thưởng người nhập "1,5" → phần vạn 15000 (tối đa 4 chữ số lẻ); trống hoặc sai dạng thì null. */
+export function coefficientToBp(text: string): number | null {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d{1,3}(?:\.\d{1,4})?$/.test(t)) return null;
+  const [whole, frac = ''] = t.split('.');
+  return Number(whole) * 10_000 + Number(frac.padEnd(4, '0'));
+}
+
+/** Phần vạn 15000 → "1,5". */
+export function bpToCoefficient(bp: number | null): string {
+  if (bp === null || bp === undefined) return '';
+  const whole = Math.trunc(bp / 10_000);
+  const frac = String(bp % 10_000).padStart(4, '0').replace(/0+$/, '');
+  return frac ? `${whole},${frac}` : String(whole);
+}
+
+/** Tỷ lệ phần trăm người nhập "20" hoặc "12,5" → phần vạn (2000, 1250); ngoài 0–100% hoặc quá 2 chữ số lẻ thì null. */
+export function percentToBp(text: string): number | null {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(t)) return null;
+  const [whole, frac = ''] = t.split('.');
+  const bp = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
+  return bp <= 10_000 ? bp : null;
+}
+
+/**
+ * Lỗi của cấu hình trước khi gửi — cùng quy tắc máy chủ kiểm (gradeTableProblems ở app/server/src/kpi/kpi-personal.ts): mỗi bảng xếp loại
+ * một ngày hiệu lực riêng, mức không lặp tên, điểm từ ≤ điểm đến, các mức không chồng nhau; thưởng phải có hệ số hoặc số tiền. Máy chủ vẫn
+ * kiểm lại; ở đây chỉ để báo sớm.
+ */
+export function personalConfigProblems(cfg: Pick<PersonalConfig, 'xepLoai' | 'phanBo' | 'thuong'>): string[] {
+  const problems: string[] = [];
+  const days = new Set<string>();
+  for (const t of cfg.xepLoai) {
+    if (!DAY_RE.test(t.hieuLucTu)) { problems.push('Bảng xếp loại phải có ngày hiệu lực.'); continue; }
+    if (days.has(t.hieuLucTu)) problems.push(`Hai bảng xếp loại cùng hiệu lực từ ${t.hieuLucTu}.`);
+    days.add(t.hieuLucTu);
+    if (!t.muc.length) problems.push(`Bảng hiệu lực từ ${t.hieuLucTu}: chưa có mức nào.`);
+    const bad = t.muc.filter((m) => !m.ten.trim() || !POINT_RE.test(m.tu) || !POINT_RE.test(m.den));
+    if (bad.length) { problems.push(`Bảng hiệu lực từ ${t.hieuLucTu}: mức phải có tên và điểm từ – đến là số không âm, tối đa 4 chữ số lẻ.`); continue; }
+    const names = new Set<string>();
+    const ranges = t.muc.map((m) => ({ ten: m.ten.trim(), tu: pointScaled(m.tu), den: pointScaled(m.den) })).sort((a, b) => (a.tu < b.tu ? -1 : a.tu > b.tu ? 1 : 0));
+    for (const [i, m] of ranges.entries()) {
+      if (names.has(m.ten)) problems.push(`Bảng hiệu lực từ ${t.hieuLucTu}: Mức ${m.ten} bị lặp.`);
+      names.add(m.ten);
+      if (m.tu > m.den) problems.push(`Bảng hiệu lực từ ${t.hieuLucTu}: Mức ${m.ten}: điểm từ lớn hơn điểm đến.`);
+      const next = ranges[i + 1];
+      if (next && next.tu <= m.den) problems.push(`Bảng hiệu lực từ ${t.hieuLucTu}: Mức ${m.ten} và ${next.ten} chồng nhau.`);
+    }
+  }
+  for (const p of cfg.phanBo) if (!p.xepLoai.trim()) problems.push('Tỷ lệ phân bổ: mỗi dòng phải ghi xếp loại.');
+  for (const b of cfg.thuong) {
+    if (!b.xepLoai.trim()) problems.push('Bảng thưởng: mỗi dòng phải ghi xếp loại.');
+    else if (b.heSoPhanVan === null && b.soTien === null) problems.push(`Thưởng của xếp loại ${b.xepLoai}: phải ghi hệ số hoặc số tiền.`);
+  }
+  return problems;
+}
+
+/** Thân gửi PUT /chi-tieu/ca-nhan/cau-hinh: bỏ các trường chỉ đọc máy chủ trả kèm, cắt khoảng trắng tên, bỏ tệp quy chế trống. */
+export function personalConfigBody(cfg: PersonalConfig) {
+  const reg = (r: RegulationRef | null) => (r && r.so.trim() && r.ngayBanHanh ? { so: r.so.trim(), ngayBanHanh: r.ngayBanHanh, tepId: r.tepId ?? null } : null);
+  return {
+    ky: cfg.ky,
+    coTuDanhGia: cfg.coTuDanhGia,
+    hanBuoc: { ...cfg.hanBuoc },
+    tinhViecTuGiao: cfg.tinhViecTuGiao,
+    xepLoai: cfg.xepLoai.map((t) => ({ hieuLucTu: t.hieuLucTu, muc: t.muc.map((m) => ({ ten: m.ten.trim(), tu: m.tu, den: m.den })) })),
+    phanBo: cfg.phanBo.map((p) => ({ xepLoai: p.xepLoai.trim(), toiDaPhanVan: p.toiDaPhanVan })),
+    thuong: cfg.thuong.map((b) => ({ xepLoai: b.xepLoai.trim(), heSoPhanVan: b.heSoPhanVan, soTien: b.soTien })),
+    quyChe: { danhGia: reg(cfg.quyChe.danhGia), thuong: reg(cfg.quyChe.thuong) },
+  };
 }
