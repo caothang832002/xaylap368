@@ -261,6 +261,8 @@ model Project {
   contracts        Contract[]
   followers        ProjectFollower[]
   setupWaivers     ProjectSetupWaiver[]
+  /// M24-1: thời kỳ camera thuộc dự án.
+  cameraPeriods    CameraProjectPeriod[]
   /// M26-4: cây thư mục hồ sơ. M27-1: tài liệu, phiên bản tệp và thư mục tự gom.
   folders          ProjectFolder[]
   documents        ProjectDocument[]
@@ -8307,4 +8309,143 @@ model MeetingLink {
 
   @@index([meetingId])
   @@index([objectType, objectId])
+}
+
+// ---------------------------------------------------------------------------------------------
+// M24-1 (docs/57 mục 3.1): máy phân tích camera, camera, thời kỳ dự án, vùng, lịch chụp.
+// Không lưu địa chỉ IP, tài khoản, mật khẩu đầu ghi hay địa chỉ luồng.
+// ---------------------------------------------------------------------------------------------
+
+enum CameraAnalyzerStatus {
+  HOAT_DONG
+  MAT_KET_NOI
+  TAM_TAT
+  THU_HOI
+}
+
+enum CameraStatus {
+  HOAT_DONG
+  MAT_TIN_HIEU
+  TAM_TAT
+}
+
+enum CameraZoneKind {
+  VUNG_CAM
+  VUNG_LAM_VIEC
+  VUNG_MAY
+  VACH_CONG
+  VUNG_BO_QUA
+}
+
+enum CameraZoneStatus {
+  HIEN_HANH
+  DA_THAY
+  NGUNG
+}
+
+/// Máy phân tích đặt tại trụ sở. Danh mục toàn công ty. Bí mật chỉ hiện một lần; chỉ lưu mã băm SHA-256 và 8 ký tự đầu.
+model CameraAnalyzer {
+  id                String               @id @default(uuid()) @db.Uuid
+  code              String               @unique
+  name              String
+  location          String               @default("Trụ sở")
+  status            CameraAnalyzerStatus @default(HOAT_DONG)
+  keyHash           String
+  keyPrefix         String
+  keyRotatedAt      DateTime             @default(now())
+  lastHeartbeatAt   DateTime?
+  packageVersion    String?
+  /// Khả năng khai báo: { duongLayDuLieu: [...], loaiSuKien: [...], moHinh: [{ten, phienBan, giayPhep}] }.
+  capabilities      Json?
+  note              String?
+  createdById       String?              @db.Uuid
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @default(now()) @updatedAt
+  cameras           Camera[]
+
+  @@index([status])
+}
+
+/// Camera: danh mục toàn công ty; thuộc dự án theo thời kỳ (CameraProjectPeriod).
+model Camera {
+  id               String                  @id @default(uuid()) @db.Uuid
+  code             String                  @unique
+  name             String
+  analyzerId       String                  @db.Uuid
+  analyzer         CameraAnalyzer          @relation(fields: [analyzerId], references: [id])
+  /// Chỉ số kênh trên đầu ghi (không có địa chỉ luồng).
+  channelNo        Int
+  positionNote     String?
+  /// ANH_TIEN_DO, CONG_RA_VAO, DEM_NGUOI, MAY_THI_CONG, AN_TOAN.
+  purposes         String[]
+  sampleImageId    String?                 @db.Uuid
+  coversWholeSite  Boolean                 @default(false)
+  status           CameraStatus            @default(HOAT_DONG)
+  lastSignalAt     DateTime?
+  createdById      String?                 @db.Uuid
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @default(now()) @updatedAt
+  periods          CameraProjectPeriod[]
+  zones            CameraZone[]
+  schedule         CameraSnapshotSchedule?
+
+  @@index([analyzerId])
+  @@index([status])
+}
+
+/// Thời kỳ camera thuộc dự án. Hai thời kỳ của cùng camera không chồng nhau (máy chủ kiểm trong giao dịch có khóa dòng camera).
+model CameraProjectPeriod {
+  id          String    @id @default(uuid()) @db.Uuid
+  cameraId    String    @db.Uuid
+  camera      Camera    @relation(fields: [cameraId], references: [id])
+  projectId   String    @db.Uuid
+  project     Project   @relation(fields: [projectId], references: [id])
+  fromDate    DateTime  @db.Date
+  /// Trống = đang dùng.
+  toDate      DateTime? @db.Date
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+
+  @@index([cameraId, fromDate])
+  @@index([projectId])
+}
+
+/// Vùng có phiên bản. Sửa vùng = tạo dòng mới (version + 1), dòng cũ thành DA_THAY.
+model CameraZone {
+  id            String           @id @default(uuid()) @db.Uuid
+  /// Chung cho mọi phiên bản của một vùng.
+  zoneKey       String           @db.Uuid
+  version       Int              @default(1)
+  cameraId      String           @db.Uuid
+  camera        Camera           @relation(fields: [cameraId], references: [id])
+  name          String
+  kind          CameraZoneKind
+  /// Đa giác hoặc đoạn thẳng: [{x, y}] tọa độ chuẩn hóa 0–1 trên ảnh mẫu; vạch cổng kèm chiều vào.
+  geometry      Json
+  machineId     String?          @db.Uuid
+  machineType   String?
+  /// Loại xe được đếm ở vạch.
+  vehicleTypes  String[]
+  /// Khung giờ áp dụng, ví dụ ["06:00-18:00"]; rỗng = cả ngày.
+  activeWindows String[]
+  status        CameraZoneStatus @default(HIEN_HANH)
+  createdById   String?          @db.Uuid
+  createdAt     DateTime         @default(now())
+
+  @@unique([zoneKey, version])
+  @@index([cameraId, status])
+}
+
+/// Lịch chụp ảnh tiến độ của camera.
+model CameraSnapshotSchedule {
+  id               String   @id @default(uuid()) @db.Uuid
+  cameraId         String   @unique @db.Uuid
+  camera           Camera   @relation(fields: [cameraId], references: [id])
+  /// Giờ chụp "HH:MM" giờ Việt Nam.
+  times            String[]
+  /// Thứ trong tuần 1–7 (1 = thứ hai); rỗng = mọi ngày.
+  weekdays         Int[]
+  suggestToDiary   Boolean  @default(true)
+  updatedById      String?  @db.Uuid
+  updatedAt        DateTime @default(now()) @updatedAt
 }

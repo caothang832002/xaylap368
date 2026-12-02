@@ -171,6 +171,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SavedReportRun: 'projectId',
   // M31-10 (docs/64 mục 3.7): công cụ dụng cụ thuộc dự án (kho công ty có projectId = null — chỉ người vai trò toàn công ty đọc, ghi qua lớp lọc).
   ToolItem: 'projectId',
+  CameraProjectPeriod: 'projectId', // M24-1
   ToolLotBalance: 'projectId',
   ToolMovement: 'projectId',
   ToolIssueSlip: 'projectId',
@@ -239,6 +240,8 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   WorkType: ['boqLinks', 'productivityNorms'],
   // M18-1: bộ chỉ tiêu miễn lớp lọc (bộ đơn vị không có dự án); không include dự án qua bộ chỉ tiêu.
   KpiScorecard: ['project'],
+  // M24-1: camera là danh mục toàn công ty; thời kỳ thuộc dự án.
+  Camera: ['periods'],
 };
 
 const WHERE_OPERATIONS = new Set([

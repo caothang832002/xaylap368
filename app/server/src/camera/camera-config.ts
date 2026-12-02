@@ -1,0 +1,100 @@
+// M24-1 (docs/57 mục 3.1): cấu hình AppSetting khóa `camera`. Mọi ngưỡng, thời hạn là cấu hình, không viết cứng ở nơi dùng.
+// Tỷ lệ và độ tin cậy lưu phần vạn (6000 = 60%). Giá trị mặc định theo đặc tả, chờ 368 chốt.
+import { z } from 'zod';
+import type { PrismaService } from '../prisma/prisma.service.js';
+
+export const CAMERA_SETTING_KEY = 'camera';
+export const CAMERA_PURPOSES = ['ANH_TIEN_DO', 'CONG_RA_VAO', 'DEM_NGUOI', 'MAY_THI_CONG', 'AN_TOAN'] as const;
+export const CAMERA_VEHICLE_TYPES = ['XE_TAI_BEN', 'XE_BON_BE_TONG', 'XE_CON', 'XE_MAY', 'KHAC'] as const;
+export const CAMERA_SAFETY_EVENT_TYPES = ['KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO'] as const;
+export const DEFAULT_SNAPSHOT_TIMES = ['07:00', '11:00', '16:00'] as const;
+
+const zClock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Giờ phải có dạng HH:MM (00:00–23:59).');
+const zBp = z.number().int().min(0).max(10_000);
+const zVehicle = z.enum(CAMERA_VEHICLE_TYPES);
+
+export interface CameraConfig {
+  doTinCayToiThieuBp: Record<(typeof CAMERA_SAFETY_EVENT_TYPES)[number], number>;
+  cuaSoGopPhut: number;
+  gioLamViec: { tu: string; den: string };
+  khungGioDemNguoi: string[];
+  nguongLechXe: { luot: number; tyLeBp: number };
+  nguongLechNguoi: { nguoi: number; tyLeBp: number };
+  nguongLechGioMay: { phut: number; tyLeBp: number };
+  matNhipPhut: number;
+  matTinHieuGio: number;
+  nhanTreGio: number;
+  gioiHanYeuCauMoiGiay: number;
+  thoiHanLuu: { suKienThoNgay: number; anhCanhBaoChuaXacNhanNgay: number; anhTienDoThang: number };
+  guiNgayNguoiNgoaiGio: boolean;
+  anhMinhChungCanhDaiToiDa: number;
+  loaiXeDuaVaoDoiChieu: (typeof CAMERA_VEHICLE_TYPES)[number][];
+  lyDoGiaiThichDoiChieu: string[];
+}
+
+export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
+  doTinCayToiThieuBp: { KHONG_MU: 6000, KHONG_AO_PHAN_QUANG: 6000, VAO_VUNG_CAM: 6000, NGUOI_NGOAI_GIO: 6000 },
+  cuaSoGopPhut: 10,
+  gioLamViec: { tu: '06:00', den: '18:00' },
+  khungGioDemNguoi: ['08:30', '10:00', '14:30', '16:00'],
+  nguongLechXe: { luot: 2, tyLeBp: 2000 },
+  nguongLechNguoi: { nguoi: 5, tyLeBp: 2500 },
+  nguongLechGioMay: { phut: 60, tyLeBp: 2500 },
+  matNhipPhut: 10,
+  matTinHieuGio: 2,
+  nhanTreGio: 72,
+  gioiHanYeuCauMoiGiay: 20,
+  thoiHanLuu: { suKienThoNgay: 90, anhCanhBaoChuaXacNhanNgay: 30, anhTienDoThang: 12 },
+  guiNgayNguoiNgoaiGio: true,
+  anhMinhChungCanhDaiToiDa: 1280,
+  loaiXeDuaVaoDoiChieu: ['XE_TAI_BEN', 'XE_BON_BE_TONG'],
+  lyDoGiaiThichDoiChieu: [
+    'Xe không chở vật tư',
+    'Xe giao chưa lập phiếu',
+    'Camera bị che',
+    'Ngoài vùng camera',
+    'Người của thầu phụ chưa chấm công',
+    'Máy làm ngoài vùng',
+    'Khác',
+  ],
+};
+
+export const CameraConfigInput = z.object({
+  doTinCayToiThieuBp: z.object({
+    KHONG_MU: zBp,
+    KHONG_AO_PHAN_QUANG: zBp,
+    VAO_VUNG_CAM: zBp,
+    NGUOI_NGOAI_GIO: zBp,
+  }),
+  cuaSoGopPhut: z.number().int().min(1).max(240),
+  gioLamViec: z.object({ tu: zClock, den: zClock }).refine((v) => v.tu < v.den, 'Giờ bắt đầu làm việc phải trước giờ kết thúc.'),
+  khungGioDemNguoi: z.array(zClock).min(1).max(24).refine((a) => new Set(a).size === a.length, 'Các khung giờ không được trùng nhau.'),
+  nguongLechXe: z.object({ luot: z.number().int().min(0).max(1000), tyLeBp: zBp }),
+  nguongLechNguoi: z.object({ nguoi: z.number().int().min(0).max(10_000), tyLeBp: zBp }),
+  nguongLechGioMay: z.object({ phut: z.number().int().min(0).max(1440), tyLeBp: zBp }),
+  matNhipPhut: z.number().int().min(1).max(1440),
+  matTinHieuGio: z.number().int().min(1).max(72),
+  nhanTreGio: z.number().int().min(1).max(720),
+  gioiHanYeuCauMoiGiay: z.number().int().min(1).max(1000),
+  thoiHanLuu: z.object({
+    suKienThoNgay: z.number().int().min(1).max(3650),
+    anhCanhBaoChuaXacNhanNgay: z.number().int().min(1).max(3650),
+    anhTienDoThang: z.number().int().min(1).max(120),
+  }),
+  guiNgayNguoiNgoaiGio: z.boolean(),
+  anhMinhChungCanhDaiToiDa: z.number().int().min(320).max(4096),
+  loaiXeDuaVaoDoiChieu: z.array(zVehicle).min(1).refine((a) => new Set(a).size === a.length, 'Loại xe không được trùng nhau.'),
+  lyDoGiaiThichDoiChieu: z
+    .array(z.string().trim().min(1).max(200))
+    .min(1)
+    .max(30)
+    .refine((a) => new Set(a.map((x) => x.toLowerCase())).size === a.length, 'Các lý do không được trùng nhau.'),
+});
+
+export async function cameraConfig(prisma: Pick<PrismaService, 'appSetting'>): Promise<CameraConfig> {
+  const row = await prisma.appSetting.findUnique({ where: { key: CAMERA_SETTING_KEY } });
+  const base = structuredClone(DEFAULT_CAMERA_CONFIG);
+  if (!row || typeof row.value !== 'object' || row.value === null) return base;
+  const parsed = CameraConfigInput.safeParse({ ...base, ...(row.value as Record<string, unknown>) });
+  return parsed.success ? parsed.data : base;
+}
