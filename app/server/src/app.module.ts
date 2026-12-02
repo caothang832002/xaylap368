@@ -116,6 +116,8 @@ import { RemindersController } from './reminders/reminders.controller.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { CameraController } from './camera/camera.controller.js';
 import { SubcontractMappingsController } from './reports/subcontract-mappings.controller.js';
+import { CameraIngestController } from './camera/camera-ingest.controller.js';
+import { CameraJobsController, CameraJobsService } from './camera/camera-jobs.js';
 import { ToolCatalogController } from './tools/tool-catalog.controller.js';
 import { ToolIssuesController } from './tools/tool-issues.controller.js';
 import { ToolTransfersController } from './tools/tool-transfers.controller.js';
@@ -242,6 +244,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     WorkTypesController, // M21-1: danh mục loại công việc (cây), gắn dòng BOQ kèm hệ số quy đổi và gợi ý
     ProductivityNormsController, // M21-1: định mức hao phí nội bộ có hiệu lực, phiên bản, duyệt và nhập Excel
     ReportsController, // M25-1: khung danh mục báo cáo dựng sẵn, cấu hình baoCao, SavedReportRun và báo cáo tồn kho trong kỳ
+    CameraIngestController, // M24-2: cổng nhận sự kiện camera (ký HMAC, không dùng mã đăng nhập)
+    CameraJobsController, // M24-2: chạy tiến trình mất tín hiệu và thời hạn lưu theo yêu cầu
     CameraController, // M24-1: camera — máy phân tích, camera, thời kỳ dự án, vùng, lịch chụp, cấu hình camera
     SubcontractMappingsController, // M25-3: bảng ghép nhận – giao (SubcontractLineMapping, gợi ý theo mã/tên, quyền GHEP_GIAO_NHAN_SUA)
     ToolCatalogController, // M31-10: công cụ dụng cụ — cấu hình congCu, danh mục loại, nhập đầu kỳ (tay/Excel), đang ở đâu, sổ biến động
@@ -251,6 +255,7 @@ import { WbsController } from './wbs/wbs.controller.js';
   ],
   providers: [
     InitialAdminBootstrap,
+    CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
     LegalRulesService,
     ReminderCenterService,
     InAppNotifier,

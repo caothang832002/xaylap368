@@ -1,0 +1,19 @@
+{
+  "_ghiChu": "Dữ liệu GIẢ cho bộ giả lập camera (M24-2). Không có người thật, biển số thật, địa chỉ thật. 'truocPhut' là số phút trước thời điểm chạy; eventKey = tiền tố + 'khoa' nên chạy lại cùng kịch bản không tạo sự kiện trùng.",
+  "tienTo": "GIA-LAP-M24-A",
+  "maMayPhanTich": "MAY-GIA-LAP-01",
+  "suKien": [
+    { "khoa": "anh-tien-do-1", "maCamera": "CAM-GIA-LAP-01", "loai": "ANH_TIEN_DO", "truocPhut": 300, "soLieu": { "gioChup": "07:00" }, "anh": true },
+    { "khoa": "xe-vao-1", "maCamera": "CAM-GIA-LAP-02", "loai": "XE_QUA_VACH", "truocPhut": 240, "soLieu": { "chieu": "VAO", "loaiXe": "XE_TAI_BEN", "soLuong": 1 }, "doTinCayBp": 9100 },
+    { "khoa": "xe-ra-1", "maCamera": "CAM-GIA-LAP-02", "loai": "XE_QUA_VACH", "truocPhut": 200, "soLieu": { "chieu": "RA", "loaiXe": "XE_TAI_BEN", "soLuong": 1 }, "doTinCayBp": 8800 },
+    { "khoa": "dem-nguoi-1", "maCamera": "CAM-GIA-LAP-01", "loai": "DEM_NGUOI", "truocPhut": 180, "soLieu": { "soNguoi": 14 }, "doTinCayBp": 8500 },
+    { "khoa": "may-chay-1", "maCamera": "CAM-GIA-LAP-03", "loai": "MAY_HOAT_DONG", "truocPhut": 170, "keoDaiGiay": 1800, "soLieu": { "trangThai": "CHAY", "soGiay": 1800 }, "doTinCayBp": 8000 },
+    { "khoa": "khong-mu-1", "maCamera": "CAM-GIA-LAP-01", "loai": "KHONG_MU", "truocPhut": 150, "soLieu": { "soNguoi": 1 }, "doTinCayBp": 7600, "anh": true },
+    { "khoa": "khong-ao-1", "maCamera": "CAM-GIA-LAP-01", "loai": "KHONG_AO_PHAN_QUANG", "truocPhut": 140, "soLieu": { "soNguoi": 2 }, "doTinCayBp": 7200, "anh": true },
+    { "khoa": "vao-vung-cam-1", "maCamera": "CAM-GIA-LAP-01", "loai": "VAO_VUNG_CAM", "truocPhut": 120, "soLieu": { "soNguoi": 1 }, "doTinCayBp": 8300, "anh": true },
+    { "khoa": "ngoai-gio-1", "maCamera": "CAM-GIA-LAP-01", "loai": "NGUOI_NGOAI_GIO", "truocPhut": 90, "soLieu": { "soNguoi": 1 }, "doTinCayBp": 7900, "anh": true },
+    { "khoa": "mat-tin-hieu-1", "maCamera": "CAM-GIA-LAP-03", "loai": "MAT_TIN_HIEU", "truocPhut": 60, "soLieu": {} },
+    { "khoa": "co-tin-hieu-1", "maCamera": "CAM-GIA-LAP-03", "loai": "CO_TIN_HIEU_LAI", "truocPhut": 30, "soLieu": {} }
+  ],
+  "nhip": { "phienBanGoi": "gia-lap-0.1", "tai": { "cpuPct": 20, "gpuPct": 10, "diaPct": 35 }, "suKienDangCho": 0 }
+}

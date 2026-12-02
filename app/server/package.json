@@ -10,7 +10,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "seed:gia-lap": "node dist/seed/cli.js"
+    "seed:gia-lap": "node dist/seed/cli.js",
+    "camera:gia-lap": "node dist/camera/camera-simulator-cli.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.2",

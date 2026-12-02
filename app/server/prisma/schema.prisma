@@ -1232,6 +1232,8 @@ model Attachment {
   capturedAt   DateTime?
   latitude     Decimal? @db.Decimal(9, 6)
   longitude    Decimal? @db.Decimal(9, 6)
+  /// Nguồn chụp (docs/55 mục M22-6; M24-2 thêm CAMERA). Bản ghi cũ là TAI_LEN.
+  captureSource String  @default("TAI_LEN")
 
   @@index([entityType, entityId])
 }
@@ -8390,6 +8392,8 @@ model CameraAnalyzer {
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @default(now()) @updatedAt
   cameras           Camera[]
+  events            CameraEvent[]
+  heartbeat         CameraHeartbeat?
 
   @@index([status])
 }
@@ -8416,6 +8420,7 @@ model Camera {
   periods          CameraProjectPeriod[]
   zones            CameraZone[]
   schedule         CameraSnapshotSchedule?
+  events           CameraEvent[]
 
   @@index([analyzerId])
   @@index([status])
@@ -8476,4 +8481,122 @@ model CameraSnapshotSchedule {
   suggestToDiary   Boolean  @default(true)
   updatedById      String?  @db.Uuid
   updatedAt        DateTime @default(now()) @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// M24-2 (docs/57 mục 3.2, 4.1, 4.6, 4.7): sự kiện camera, nhịp máy phân tích, nhật ký tín hiệu, chống phát lại, nhật ký từ chối
+// ---------------------------------------------------------------------------
+
+enum CameraEventKind {
+  ANH_TIEN_DO
+  XE_QUA_VACH
+  DEM_NGUOI
+  MAY_HOAT_DONG
+  KHONG_MU
+  KHONG_AO_PHAN_QUANG
+  VAO_VUNG_CAM
+  NGUOI_NGOAI_GIO
+  MAT_TIN_HIEU
+  CO_TIN_HIEU_LAI
+}
+
+enum CameraEventSource {
+  ISAPI
+  MAY_PHAN_TICH
+  GIA_LAP
+}
+
+enum CameraEventStatus {
+  MOI
+  DA_TONG_HOP
+  DA_CHUYEN_M23
+  BO_QUA
+}
+
+/// Sự kiện do máy phân tích gửi. Không có trường danh tính, mã người hay đặc trưng khuôn mặt (kiểm bằng lược đồ chặt).
+/// Cột `kind` được src/overview/field-photos.ts đọc để phân loại ảnh (tiến độ hay ảnh có người).
+/// projectId gán theo thời kỳ camera tại thời điểm bắt đầu (không khai quan hệ Prisma sang Project; khóa ngoại ở migration).
+model CameraEvent {
+  id               String            @id @default(uuid()) @db.Uuid
+  eventKey         String
+  analyzerId       String            @db.Uuid
+  analyzer         CameraAnalyzer    @relation(fields: [analyzerId], references: [id])
+  cameraId         String            @db.Uuid
+  camera           Camera            @relation(fields: [cameraId], references: [id])
+  projectId        String?           @db.Uuid
+  kind             CameraEventKind
+  startedAt        DateTime
+  endedAt          DateTime
+  /// Giờ máy phân tích lúc gửi.
+  sentAt           DateTime
+  receivedAt       DateTime          @default(now())
+  zoneKey          String?           @db.Uuid
+  zoneVersion      Int?
+  /// Số liệu theo loại (lược đồ chặt ở src/camera/camera-event-schema.ts).
+  data             Json
+  confidenceBp     Int?
+  modelName        String?
+  modelVersion     String?
+  source           CameraEventSource
+  status           CameraEventStatus @default(MOI)
+  /// NGOAI_THOI_KY, DUOI_DO_TIN_CAY, GOP_VAO_SU_KIEN_TRUOC, TRONG_VUNG_BO_QUA (hai lý do sau do việc M24-3).
+  skipReason       String?
+  occurrenceCount  Int               @default(1)
+  /// Ảnh đã bị tiến trình thời hạn lưu xóa.
+  photosExpired    Boolean           @default(false)
+  createdAt        DateTime          @default(now())
+
+  @@unique([analyzerId, eventKey])
+  @@index([projectId, startedAt])
+  @@index([cameraId, startedAt])
+  @@index([kind, receivedAt])
+}
+
+/// Nhịp gần nhất của mỗi máy phân tích.
+model CameraHeartbeat {
+  analyzerId     String         @id @db.Uuid
+  analyzer       CameraAnalyzer @relation(fields: [analyzerId], references: [id])
+  at             DateTime
+  /// [{ maCamera, coTinHieu, fps }]
+  cameras        Json
+  /// { cpuPct, gpuPct, diskPct }
+  load           Json
+  pendingEvents  Int            @default(0)
+  packageVersion String?
+}
+
+/// Nhật ký đổi trạng thái máy phân tích hoặc camera (mất kết nối, mất tín hiệu, có lại).
+model CameraSignalLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  /// MAY_PHAN_TICH hoặc CAMERA.
+  subjectType String
+  subjectId   String   @db.Uuid
+  fromStatus  String
+  toStatus    String
+  /// Chuỗi nhắc cho trung tâm nhắc hạn (loại CAMERA) — hiển thị ở việc M24-7.
+  reminder    Boolean  @default(false)
+  note        String?
+  at          DateTime @default(now())
+
+  @@index([subjectType, subjectId, at])
+}
+
+/// Chữ ký đã dùng (chống phát lại trong 10 phút). Xóa dòng quá hạn khi có yêu cầu mới.
+model CameraIngestSignature {
+  signature  String   @id
+  analyzerId String   @db.Uuid
+  usedAt     DateTime @default(now())
+
+  @@index([usedAt])
+}
+
+/// Nhật ký kỹ thuật các lần từ chối (không ghi thân yêu cầu, không ghi địa chỉ IP).
+model CameraIngestRejection {
+  id         String   @id @default(uuid()) @db.Uuid
+  analyzerId String?  @db.Uuid
+  path       String
+  reason     String
+  at         DateTime @default(now())
+
+  @@index([at])
 }

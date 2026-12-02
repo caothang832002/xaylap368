@@ -1,0 +1,158 @@
+// M24-2 (docs/57 mục 4.6, 4.7; kiểm thử số 13, 14): hai tiến trình định kỳ — mất nhịp / mất tín hiệu và thời hạn lưu ảnh.
+// Chạy theo giờ trong tiến trình máy chủ (CameraJobsService) hoặc theo yêu cầu của quản trị camera (POST /camera/tien-trinh).
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Controller, ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit, Post } from '@nestjs/common';
+import { uploadDir } from '../attachments/attachments.controller.js';
+import { can, type UserContext } from '../access/user-context.js';
+import { CurrentUser } from '../auth/auth.guard.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { cameraConfig, type CameraConfig } from './camera-config.js';
+
+const VN_OFFSET_MS = 7 * 3_600_000;
+const DAY_MS = 86_400_000;
+const SAFETY_KINDS = ['KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO'] as const;
+
+function minutesOfClock(clock: string): number {
+  const [h, m] = clock.split(':').map(Number);
+  return h! * 60 + m!;
+}
+
+/** Số phút làm việc (theo giờ Việt Nam, giờ làm việc cấu hình) nằm trong khoảng [from, to]. Tối đa xét 14 ngày. */
+export function workingMinutesBetween(from: Date, to: Date, hours: { tu: string; den: string }): number {
+  if (to.getTime() <= from.getTime()) return 0;
+  const start = Math.max(from.getTime(), to.getTime() - 14 * DAY_MS);
+  let total = 0;
+  const firstDay = Math.floor((start + VN_OFFSET_MS) / DAY_MS);
+  const lastDay = Math.floor((to.getTime() + VN_OFFSET_MS) / DAY_MS);
+  for (let day = firstDay; day <= lastDay; day += 1) {
+    const dayStart = day * DAY_MS - VN_OFFSET_MS;
+    const winFrom = dayStart + minutesOfClock(hours.tu) * 60_000;
+    const winTo = dayStart + minutesOfClock(hours.den) * 60_000;
+    const overlap = Math.min(winTo, to.getTime()) - Math.max(winFrom, start);
+    if (overlap > 0) total += overlap / 60_000;
+  }
+  return total;
+}
+
+export function inWorkingHours(at: Date, hours: { tu: string; den: string }): boolean {
+  const minute = Math.floor(((at.getTime() + VN_OFFSET_MS) % DAY_MS) / 60_000);
+  return minute >= minutesOfClock(hours.tu) && minute < minutesOfClock(hours.den);
+}
+
+export interface SignalCheckResult {
+  mayMatKetNoi: number;
+  cameraMatTinHieu: number;
+}
+
+/** Mục 4.6: không có nhịp quá ngưỡng → máy MAT_KET_NOI; camera không có sự kiện, ảnh, nhịp quá ngưỡng trong giờ làm việc → MAT_TIN_HIEU. */
+export async function checkCameraSignals(prisma: PrismaService, now: Date, config?: CameraConfig): Promise<SignalCheckResult> {
+  const cfg = config ?? (await cameraConfig(prisma));
+  const result: SignalCheckResult = { mayMatKetNoi: 0, cameraMatTinHieu: 0 };
+  const analyzers = await prisma.cameraAnalyzer.findMany({ where: { status: 'HOAT_DONG', lastHeartbeatAt: { not: null } } });
+  for (const analyzer of analyzers) {
+    if (now.getTime() - analyzer.lastHeartbeatAt!.getTime() > cfg.matNhipPhut * 60_000) {
+      await prisma.cameraAnalyzer.update({ where: { id: analyzer.id }, data: { status: 'MAT_KET_NOI' } });
+      await prisma.cameraSignalLog.create({
+        data: { subjectType: 'MAY_PHAN_TICH', subjectId: analyzer.id, fromStatus: 'HOAT_DONG', toStatus: 'MAT_KET_NOI', reminder: true, note: `Không có nhịp quá ${cfg.matNhipPhut} phút`, at: now },
+      });
+      result.mayMatKetNoi += 1;
+    }
+  }
+  const cameras = await prisma.camera.findMany({ where: { status: 'HOAT_DONG', lastSignalAt: { not: null }, analyzer: { status: 'HOAT_DONG' } } });
+  for (const camera of cameras) {
+    const missed = workingMinutesBetween(camera.lastSignalAt!, now, cfg.gioLamViec);
+    if (inWorkingHours(now, cfg.gioLamViec) && missed > cfg.matTinHieuGio * 60) {
+      await prisma.camera.update({ where: { id: camera.id }, data: { status: 'MAT_TIN_HIEU' } });
+      await prisma.cameraSignalLog.create({
+        data: { subjectType: 'CAMERA', subjectId: camera.id, fromStatus: 'HOAT_DONG', toStatus: 'MAT_TIN_HIEU', reminder: true, note: `Không có sự kiện, ảnh hay nhịp quá ${cfg.matTinHieuGio} giờ làm việc`, at: now },
+      });
+      result.cameraMatTinHieu += 1;
+    }
+  }
+  return result;
+}
+
+export interface RetentionResult {
+  anhDaXoa: number;
+  tepDaXoa: number;
+  suKienDaXoa: number;
+}
+
+/**
+ * Mục 4.7: xóa ảnh minh chứng cảnh báo an toàn CHƯA chuyển sang quan sát (sau `anhCanhBaoChuaXacNhanNgay` ngày), ảnh tiến độ
+ * (sau `anhTienDoThang` tháng) và sự kiện thô đã tổng hợp quá `suKienThoNgay` ngày.
+ * Ảnh còn được bản ghi khác dùng chung tệp (nhật ký đã chọn ảnh) thì xóa bản ghi camera nhưng GIỮ tệp. Sự kiện còn lại với cờ photosExpired.
+ */
+export async function applyCameraRetention(prisma: PrismaService, now: Date, config?: CameraConfig): Promise<RetentionResult> {
+  const cfg = config ?? (await cameraConfig(prisma));
+  const result: RetentionResult = { anhDaXoa: 0, tepDaXoa: 0, suKienDaXoa: 0 };
+  const safetyBefore = new Date(now.getTime() - cfg.thoiHanLuu.anhCanhBaoChuaXacNhanNgay * DAY_MS);
+  const progressBefore = new Date(now.getTime());
+  progressBefore.setUTCMonth(progressBefore.getUTCMonth() - cfg.thoiHanLuu.anhTienDoThang);
+  const expired = await prisma.cameraEvent.findMany({
+    where: {
+      photosExpired: false,
+      OR: [
+        { kind: { in: [...SAFETY_KINDS] }, status: { not: 'DA_CHUYEN_M23' }, startedAt: { lt: safetyBefore } },
+        { kind: 'ANH_TIEN_DO', startedAt: { lt: progressBefore } },
+      ],
+    },
+    select: { id: true },
+  });
+  for (const event of expired) {
+    const photos = await prisma.attachment.findMany({ where: { entityType: 'CameraEvent', entityId: event.id } });
+    for (const photo of photos) {
+      const shared = await prisma.attachment.count({ where: { storageKey: photo.storageKey, id: { not: photo.id } } });
+      await prisma.attachment.delete({ where: { id: photo.id } });
+      result.anhDaXoa += 1;
+      if (shared === 0) {
+        await rm(join(uploadDir(), photo.storageKey), { force: true });
+        result.tepDaXoa += 1;
+      }
+    }
+    await prisma.cameraEvent.update({ where: { id: event.id }, data: { photosExpired: true } });
+  }
+  const rawBefore = new Date(now.getTime() - cfg.thoiHanLuu.suKienThoNgay * DAY_MS);
+  const gone = await prisma.cameraEvent.deleteMany({ where: { startedAt: { lt: rawBefore }, status: { in: ['DA_TONG_HOP', 'BO_QUA'] } } });
+  result.suKienDaXoa = gone.count;
+  await prisma.cameraIngestRejection.deleteMany({ where: { at: { lt: rawBefore } } });
+  return result;
+}
+
+@Injectable()
+export class CameraJobsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(CameraJobsService.name);
+  private timers: NodeJS.Timeout[] = [];
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  onModuleInit(): void {
+    // Không chạy hẹn giờ khi kiểm thử; kiểm thử gọi hàm trực tiếp.
+    if (process.env.VITEST || process.env.NODE_ENV === 'test') return;
+    this.timers.push(
+      setInterval(() => void checkCameraSignals(this.prisma, new Date()).catch((e) => this.logger.error(`Kiểm tín hiệu camera lỗi: ${String(e)}`)), 60_000),
+      setInterval(() => void applyCameraRetention(this.prisma, new Date()).catch((e) => this.logger.error(`Xóa ảnh hết hạn lưu lỗi: ${String(e)}`)), 6 * 3_600_000),
+    );
+    for (const t of this.timers) t.unref();
+  }
+
+  onModuleDestroy(): void {
+    for (const t of this.timers) clearInterval(t);
+  }
+}
+
+@Controller('camera/tien-trinh')
+export class CameraJobsController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Chạy ngay hai tiến trình (người cấu hình camera). */
+  @Post()
+  async run(@CurrentUser() me: UserContext) {
+    if (!can(me, 'CAMERA_CAU_HINH', null)) throw new ForbiddenException('Chỉ người cấu hình camera chạy được tiến trình này.');
+    const now = new Date();
+    const tinHieu = await checkCameraSignals(this.prisma, now);
+    const luuTru = await applyCameraRetention(this.prisma, now);
+    return { tinHieu, luuTru };
+  }
+}
