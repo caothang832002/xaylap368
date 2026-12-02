@@ -7568,8 +7568,9 @@ model ChatConversation {
   directKey          String?              @unique
   createdAt          DateTime             @default(now())
 
-  members  ChatMember[]
-  messages ChatMessage[]
+  members        ChatMember[]
+  messages       ChatMessage[]
+  realtimeEvents ChatRealtimeEvent[]
 
   @@index([projectId])
   @@index([orgUnitId])
@@ -7671,6 +7672,34 @@ model ChatPushIntent {
   @@unique([userId, messageId])
   @@index([userId, createdAt])
   @@index([conversationId])
+}
+
+/// M29-4 (docs/62 mục 4.4): sự kiện kênh thời gian thực. cursor do cơ sở dữ liệu cấp, tăng đơn điệu.
+/// Không có projectId — đọc theo thành viên. userId là người gây sự kiện (xóa hồ sơ là việc M29-11).
+enum ChatRealtimeKind {
+  TIN_MOI
+  THU_HOI
+  DA_XEM
+  THANH_VIEN
+  CUOC_GOI_DEN
+  CUOC_GOI_KET_THUC
+  GHI_AM_BAT_DAU
+  GHI_AM_DUNG
+}
+
+model ChatRealtimeEvent {
+  id             String           @id @default(uuid()) @db.Uuid
+  cursor         BigInt           @unique @default(autoincrement())
+  kind           ChatRealtimeKind
+  conversationId String           @db.Uuid
+  /// Người gây sự kiện. Trống với tin hệ thống không có người gửi.
+  userId         String?          @db.Uuid
+  payload        Json
+  createdAt      DateTime         @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, cursor])
 }
 
 // ---------------------------------------------------------------- M19-7 (docs/52 mục 3.6, 4.7): năng lực, chứng chỉ, thực chứng

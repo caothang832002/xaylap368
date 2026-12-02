@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { EXTERNAL_ALLOWED_KEY, externalMayCall, featureFlagsOf, isExternalRole, type ExternalRole } from '../access/external-access.js';
-import type { ExternalScope, UserContext } from '../access/user-context.js';
+import { canAnywhere, type ExternalScope, type UserContext } from '../access/user-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verifyToken } from './token.js';
 
@@ -73,6 +73,15 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (context.getType() === 'ws') {
+      const client = context.switchToWs().getClient<{ user?: UserContext }>();
+      const user = client?.user;
+      if (!user) throw new UnauthorizedException('Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.');
+      if (user.external) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
+      if (!canAnywhere(user, 'LIEN_LAC_DUNG')) throw new ForbiddenException('Bạn không có quyền nhắn tin.');
+      return true;
+    }
+
     const isPublic = this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),

@@ -35,6 +35,16 @@ export const ExternalAllowed = (...roles: ExternalRole[]) => SetMetadata(EXTERNA
 export const BEN_GIAM_SAT: ExternalRole[] = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU'];
 export const MOI_TAI_KHOAN_NGOAI: ExternalRole[] = [...EXTERNAL_ROLES];
 
+/**
+ * M29-4 (docs/62 mục 4.8): sự kiện WebSocket tài khoản ngoài được nhận. Trống đến M29-9.
+ * Đường HTTP `/lien-lac/*` vẫn đóng ở AuthGuard (không gắn @ExternalAllowed). Lớp này là bộ lọc dòng.
+ */
+export const EXTERNAL_CHAT_REALTIME_EVENTS: readonly string[] = [];
+
+export function externalChatRealtimeAllowed(kind: string): boolean {
+  return EXTERNAL_CHAT_REALTIME_EVENTS.includes(kind);
+}
+
 /** Tài khoản ngoài có được gọi đường dẫn mở cho `allowed` không. */
 export function externalMayCall(ctx: UserContext, allowed: readonly ExternalRole[] | undefined): boolean {
   if (!ctx.external) return true;

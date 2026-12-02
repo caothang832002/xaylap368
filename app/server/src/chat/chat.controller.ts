@@ -1,4 +1,4 @@
-// M29-1 (docs/62 mục 4, 5): API nhắn tin. WebSocket và đẩy thật là việc sau. Tài khoản ngoài chưa được mở.
+// M29-1 (docs/62 mục 4, 5): API nhắn tin. Kênh WebSocket là M29-4 (src/chat/chat.gateway.ts). Đẩy điện thoại là M29-5. Tài khoản ngoài chưa được mở.
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
@@ -10,9 +10,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CALL_PROVIDERS } from './chat-config.js';
 import { CHAT_UPLOAD_CEILING_BYTES } from './chat-files.js';
 import { openObjectConversation } from './chat-groups.js';
+import { parseChatCursor } from './chat-realtime.js';
 import { coordinateText, MESSAGE_PAGE_SIZE, roundAccuracyMeters } from './chat-rules.js';
 import {
-  ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, listConversations, listFiles, listMessages, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, readChatFile, recallMessage, removeMember, renameGroup, searchMessages, sendChatFile, sendMessage, setConfig, setNotifyPref, transferAdmin,
+  ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, listConversations, listFiles, listMessages, listRealtimeUpdates, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, readChatFile, recallMessage, removeMember, renameGroup, searchMessages, sendChatFile, sendMessage, setConfig, setNotifyPref, transferAdmin,
 } from './chat.service.js';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -175,6 +176,12 @@ export class ChatController {
   list(@CurrentUser() me: UserContext) {
     this.requireUse(me);
     return listConversations(this.prisma, me);
+  }
+
+  @Get('lien-lac/cap-nhat')
+  feed(@CurrentUser() me: UserContext, @Query('sau') after?: string) {
+    this.requireUse(me);
+    return listRealtimeUpdates(this.prisma, me, parseChatCursor(after));
   }
 
   @Post('lien-lac/mot-mot')

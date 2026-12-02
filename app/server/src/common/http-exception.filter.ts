@@ -8,6 +8,7 @@ import type { AuthedRequest } from '../auth/auth.guard.js';
 @Catch()
 export class HttpExceptionFilter extends BaseExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
+    if (host.getType() !== 'http') return;
     if (!(exception instanceof HttpException)) {
       super.catch(exception, host);
       return;

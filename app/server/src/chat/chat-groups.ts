@@ -9,6 +9,7 @@ import type { ChatMemberRole, ChatMemberSource, Role } from '../generated/prisma
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { CONSTRUCTION_PHASE_CODE } from '../projects/setup.js';
 import { knownRole, lienLacConfig, type LienLacConfig } from './chat-config.js';
+import { ghiSuKienLienLac, ghiThanhVien, phatSuKienLienLac } from './chat-realtime.js';
 import { canViewChatObject, chatObjectFacts, isChatObjectType } from './chat-object-access.js';
 import { MAX_GROUP_MEMBERS, searchTextOf } from './chat-rules.js';
 
@@ -82,9 +83,13 @@ async function postSystem(tx: Prisma.TransactionClient, conversationId: string, 
   if (!row) return;
   const seq = row.lastSeq + 1;
   await tx.chatConversation.update({ where: { id: conversationId }, data: { lastSeq: seq, lastMessageAt: at } });
-  await tx.chatMessage.create({ data: { conversationId, seq, senderId, kind: 'HE_THONG', body, searchText: searchTextOf([body]), createdAt: at } });
+  const created = await tx.chatMessage.create({ data: { conversationId, seq, senderId, kind: 'HE_THONG', body, searchText: searchTextOf([body]), createdAt: at } });
+  await ghiSuKienLienLac(tx, { kind: 'TIN_MOI', conversationId, userId: senderId, payload: { tinId: created.id }, at });
   if (senderId) {
-    await tx.chatMember.updateMany({ where: { conversationId, userId: senderId, leftAt: null, lastReadSeq: { lt: seq } }, data: { lastReadSeq: seq } });
+    const read = await tx.chatMember.updateMany({ where: { conversationId, userId: senderId, leftAt: null, lastReadSeq: { lt: seq } }, data: { lastReadSeq: seq } });
+    if (read.count > 0) {
+      await ghiSuKienLienLac(tx, { kind: 'DA_XEM', conversationId, userId: senderId, payload: { nguoiId: senderId, docDen: seq }, at });
+    }
   }
 }
 
@@ -131,11 +136,15 @@ async function applyDesired(
   for (const [userId, want] of desired) {
     const row = members.find((member) => member.userId === userId);
     if (row && !row.leftAt && row.source === 'TU_GOM') {
-      if (row.role !== want.role) await tx.chatMember.update({ where: { id: row.id }, data: { role: want.role } });
+      if (row.role !== want.role) {
+        await tx.chatMember.update({ where: { id: row.id }, data: { role: want.role } });
+        await ghiThanhVien(tx, conversationId, userId, want.role, 'TU_GOM', false, now);
+      }
       continue;
     }
     if (row && !row.leftAt && row.source === 'TU_THEM') {
       await tx.chatMember.update({ where: { id: row.id }, data: { source: 'TU_GOM', role: want.role } });
+      await ghiThanhVien(tx, conversationId, userId, want.role, 'TU_GOM', false, now);
       continue;
     }
     if (row) {
@@ -143,6 +152,7 @@ async function applyDesired(
     } else {
       await tx.chatMember.create({ data: { conversationId, userId, role: want.role, source: 'TU_GOM', joinedAt: now } });
     }
+    await ghiThanhVien(tx, conversationId, userId, want.role, 'TU_GOM', false, now);
     await postSystem(tx, conversationId, actorId, `${want.name} đã được thêm vào nhóm.`, now);
   }
   const leaving = members.filter((member) => !member.leftAt && member.source === 'TU_GOM' && !desired.has(member.userId));
@@ -151,6 +161,7 @@ async function applyDesired(
   const nameOf = new Map(names.map((row) => [row.id, row.fullName]));
   for (const member of leaving) {
     await tx.chatMember.update({ where: { id: member.id }, data: { leftAt: now } });
+    await ghiThanhVien(tx, conversationId, member.userId, member.role, member.source, true, now);
     await postSystem(tx, conversationId, actorId, `${nameOf.get(member.userId) ?? 'Người dùng'} đã được đưa ra khỏi nhóm.`, now);
   }
 }
@@ -182,6 +193,7 @@ async function writeAutoGroup(prisma: PrismaService, spec: AutoGroupSpec, actorI
             : {}),
         },
       });
+      for (const [userId, want] of desired) await ghiThanhVien(tx, created.id, userId, want.role, 'TU_GOM', false, now);
       await postSystem(tx, created.id, actorId, OPENED_GROUP, now);
       return;
     }
@@ -197,6 +209,7 @@ async function writeAutoGroup(prisma: PrismaService, spec: AutoGroupSpec, actorI
     }
     await applyDesired(tx, fresh.id, fresh.members, desired, actorId, now);
   }, TX);
+  phatSuKienLienLac(prisma);
 }
 
 export async function syncProjectGroup(prisma: PrismaService, projectId: string, actorId: string | null): Promise<void> {
@@ -330,7 +343,7 @@ async function activeInternalNames(db: Db, ids: string[]): Promise<Map<string, s
 export async function evictLostObjectAccess(prisma: PrismaService, userId: string, actorId: string | null): Promise<void> {
   const memberships = await prisma.chatMember.findMany({
     where: { userId, leftAt: null, conversation: { kind: 'DOI_TUONG', archivedAt: null } },
-    select: { id: true, conversationId: true, conversation: { select: { objectType: true, objectId: true } } },
+    select: { id: true, conversationId: true, role: true, source: true, conversation: { select: { objectType: true, objectId: true } } },
   });
   if (!memberships.length) return;
   const viewer = await loadUserContext(prisma, userId);
@@ -346,8 +359,10 @@ export async function evictLostObjectAccess(prisma: PrismaService, userId: strin
       const member = await tx.chatMember.findUnique({ where: { id: row.id }, select: { leftAt: true } });
       if (!member || member.leftAt) return;
       await tx.chatMember.update({ where: { id: row.id }, data: { leftAt: now } });
+      await ghiThanhVien(tx, row.conversationId, userId, row.role, row.source, true, now);
       await postSystem(tx, row.conversationId, actorId, `${name} không còn quyền xem đối tượng nên đã được đưa ra khỏi cuộc trò chuyện.`, now);
     }, TX);
+    phatSuKienLienLac(prisma);
   }
 }
 
@@ -390,6 +405,8 @@ export async function openObjectConversation(prisma: PrismaService, me: UserCont
           },
         },
       });
+      await ghiThanhVien(tx, created.id, me.userId, 'QUAN_TRI_NHOM', 'TU_THEM', false, now);
+      for (const id of invites) await ghiThanhVien(tx, created.id, id, 'THANH_VIEN', 'TU_THEM', false, now);
       await postSystem(tx, created.id, me.userId, 'Đã mở cuộc trò chuyện gắn đối tượng.', now);
       for (const id of invites) {
         await postSystem(tx, created.id, me.userId, `${names.get(id) ?? 'Người dùng'} đã được thêm vào cuộc trò chuyện.`, now);
@@ -417,9 +434,12 @@ export async function openObjectConversation(prisma: PrismaService, me: UserCont
         await tx.chatMember.create({ data: { conversationId: fresh.id, userId, role, source: 'TU_THEM', joinedAt: now } });
       }
       const label = userId === me.userId ? me.fullName : (names.get(userId) ?? 'Người dùng');
+      await ghiThanhVien(tx, fresh.id, userId, role, 'TU_THEM', false, now);
       await postSystem(tx, fresh.id, me.userId, `${label} đã được thêm vào cuộc trò chuyện.`, now);
     }
     return fresh.id;
   }, TX);
-  return once(run);
+  const id = await once(run);
+  phatSuKienLienLac(prisma);
+  return id;
 }

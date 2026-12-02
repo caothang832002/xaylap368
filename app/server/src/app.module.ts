@@ -19,6 +19,7 @@ import { InvoicesController } from './cashflow/invoices.controller.js';
 import { JvDistributionController } from './cashflow/jv-distribution.controller.js';
 import { ChangesController } from './changes/changes.controller.js';
 import { ChatController } from './chat/chat.controller.js';
+import { ChatGateway } from './chat/chat.gateway.js';
 import { MilestonesController } from './changes/milestones.controller.js';
 import { ScheduleController } from './schedule/schedule.controller.js';
 import { ScheduleBaselinesController } from './schedule/schedule-baselines.controller.js';
@@ -254,6 +255,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ChatController, // M29-1: nhắn tin nội bộ — dữ liệu và API
   ],
   providers: [
+    ChatGateway, // M29-4: kênh WebSocket nhắn tin
     InitialAdminBootstrap,
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
     LegalRulesService,

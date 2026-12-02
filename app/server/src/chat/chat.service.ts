@@ -1,16 +1,18 @@
 // M29-1 (docs/62 mục 4.1–4.3, 4.8): nhắn tin 1–1 và nhóm. Đọc chỉ theo thành viên.
 // M29-2: nhóm tự gom và cuộc trò chuyện gắn đối tượng — danh sách thành viên do chat-groups đồng bộ.
 // M29-3 (docs/62 mục 3.2, 4.2): tệp, ảnh thu nhỏ, vị trí, tìm bỏ dấu, tải tin theo trang.
+// M29-4 (docs/62 mục 4.4, 4.8): sự kiện thời gian thực ghi trong cùng giao dịch, đẩy sau khi commit.
 // seq cấp trong giao dịch sau khi khóa dòng cuộc trò chuyện. createdAt là giờ máy chủ — chứng cứ nội bộ CHUA-DOI-CHIEU (PL-16).
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { EXTERNAL_CHAT_REALTIME_EVENTS, externalChatRealtimeAllowed } from '../access/external-access.js';
 import type { UserContext } from '../access/user-context.js';
 import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { loadUserContext } from '../auth/auth.guard.js';
 import { toAuditJson, writeAudit } from '../common/audit.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { ChatNotifyLevel } from '../generated/prisma/enums.js';
+import type { ChatNotifyLevel, ChatRealtimeKind } from '../generated/prisma/enums.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { canViewChatObject } from './chat-object-access.js';
 import { applyLienLacPatch, lienLacConfig, lienLacJson, LIEN_LAC_SETTING_KEY, type LienLacConfig, type LienLacPatch } from './chat-config.js';
@@ -18,6 +20,7 @@ import {
   CHAT_FILE_TYPE, chatFileName, deviceMapLink, fileTooLarge, hasChatThumbnail, inspectChatFile, prepareChatThumbnail, removeStoredFile, storeChatBytes, WAREHOUSE_HINT,
 } from './chat-files.js';
 import { autoMembership, resyncAutoGroups } from './chat-groups.js';
+import { ganBoDocSuKien, ghiSuKienLienLac, ghiThanhVien, HOI_LAI_GIAY, phatSuKienLienLac, type SuKienKenh, type TrangCapNhat } from './chat-realtime.js';
 import { BODY_MAX, DEFAULT_NOTIFY_SCOPE, directKey, MAX_GROUP_MEMBERS, recallAllowed, RECALLED_LABEL, searchTextOf, shouldPush, SNAPSHOT_MAX, type NotifyLevel } from './chat-rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -254,16 +257,25 @@ async function nextSeq(tx: Prisma.TransactionClient, conversationId: string, at:
   return seq;
 }
 
-async function bumpRead(tx: Prisma.TransactionClient, conversationId: string, userId: string, seq: number): Promise<void> {
-  await tx.chatMember.updateMany({ where: { conversationId, userId, leftAt: null, lastReadSeq: { lt: seq } }, data: { lastReadSeq: seq } });
+async function bumpRead(tx: Prisma.TransactionClient, conversationId: string, userId: string, seq: number): Promise<boolean> {
+  const result = await tx.chatMember.updateMany({ where: { conversationId, userId, leftAt: null, lastReadSeq: { lt: seq } }, data: { lastReadSeq: seq } });
+  return result.count > 0;
 }
 
-async function addSystemMessage(tx: Prisma.TransactionClient, conversationId: string, senderId: string, body: string, at: Date): Promise<void> {
+async function noteNewMessage(tx: Prisma.TransactionClient, conversationId: string, userId: string, messageId: string, seq: number, at: Date): Promise<void> {
+  await ghiSuKienLienLac(tx, { kind: 'TIN_MOI', conversationId, userId, payload: { tinId: messageId }, at });
+  if (await bumpRead(tx, conversationId, userId, seq)) {
+    await ghiSuKienLienLac(tx, { kind: 'DA_XEM', conversationId, userId, payload: { nguoiId: userId, docDen: seq }, at });
+  }
+}
+
+async function addSystemMessage(tx: Prisma.TransactionClient, conversationId: string, senderId: string, body: string, at: Date): Promise<string> {
   await lockConversation(tx, conversationId);
   const seq = await nextSeq(tx, conversationId, at);
   // Giờ máy chủ của tin hệ thống: chứng cứ nội bộ CHUA-DOI-CHIEU (PL-16).
-  await tx.chatMessage.create({ data: { conversationId, seq, senderId, kind: 'HE_THONG', body, searchText: searchTextOf([body]), createdAt: at } });
-  await bumpRead(tx, conversationId, senderId, seq);
+  const created = await tx.chatMessage.create({ data: { conversationId, seq, senderId, kind: 'HE_THONG', body, searchText: searchTextOf([body]), createdAt: at } });
+  await noteNewMessage(tx, conversationId, senderId, created.id, seq, at);
+  return created.id;
 }
 
 function levelFor(userId: string, conversationId: string, prefs: { userId: string; scopeKey: string; level: ChatNotifyLevel }[]): NotifyLevel {
@@ -430,18 +442,22 @@ export async function openDirect(prisma: PrismaService, me: UserContext, peerId:
   const peer = await prisma.user.findUnique({ where: { id: peerId }, select: { id: true, active: true, external: true } });
   if (!peer || !peer.active || peer.external) throw new BadRequestException('Người nhận phải là người trong công ty đang dùng được.');
   try {
-    const id = await prisma.$transaction(async (tx) => {
+    const outcome = await prisma.$transaction(async (tx) => {
       const again = await tx.chatConversation.findUnique({ where: { directKey: key }, select: { id: true } });
-      if (again) return again.id;
+      if (again) return { id: again.id, fresh: false };
+      const at = new Date();
       const created = await tx.chatConversation.create({
         data: { kind: 'MOT_MOT', directKey: key, createdById: me.userId, members: { create: [
           { userId: me.userId, role: 'THANH_VIEN', source: 'TU_THEM' },
           { userId: peerId, role: 'THANH_VIEN', source: 'TU_THEM' },
         ] } },
       });
-      return created.id;
+      await ghiThanhVien(tx, created.id, me.userId, 'THANH_VIEN', 'TU_THEM', false, at);
+      await ghiThanhVien(tx, created.id, peerId, 'THANH_VIEN', 'TU_THEM', false, at);
+      return { id: created.id, fresh: true };
     }, TX);
-    return reloadDetail(prisma, me, id);
+    if (outcome.fresh) phatSuKienLienLac(prisma);
+    return reloadDetail(prisma, me, outcome.id);
   } catch (error) {
     if ((error as { code?: string }).code !== 'P2002') throw error;
     const raced = await prisma.chatConversation.findUnique({ where: { directKey: key }, include: conversationInclude });
@@ -471,9 +487,12 @@ export async function createGroup(prisma: PrismaService, me: UserContext, name: 
         ] },
       },
     });
+    await ghiThanhVien(tx, created.id, me.userId, 'QUAN_TRI_NHOM', 'TU_THEM', false, now);
+    for (const userId of ids) await ghiThanhVien(tx, created.id, userId, 'THANH_VIEN', 'TU_THEM', false, now);
     await addSystemMessage(tx, created.id, me.userId, `${meRow?.fullName ?? 'Người dùng'} đã tạo nhóm.`, now);
     return created.id;
   }, TX);
+  phatSuKienLienLac(prisma);
   return reloadDetail(prisma, me, id);
 }
 
@@ -492,6 +511,7 @@ export async function renameGroup(prisma: PrismaService, me: UserContext, conver
     await tx.chatConversation.update({ where: { id: conversationId }, data: { name } });
     await addSystemMessage(tx, conversationId, me.userId, `${meRow?.fullName ?? 'Người dùng'} đã đổi tên nhóm thành "${name}".`, now);
   }, TX);
+  phatSuKienLienLac(prisma);
   return reloadDetail(prisma, me, conversationId);
 }
 
@@ -541,6 +561,7 @@ export async function addMembers(prisma: PrismaService, me: UserContext, convers
       } else {
         await tx.chatMember.create({ data: { conversationId, userId, role: placement.role, source: placement.source, joinedAt: now } });
       }
+      await ghiThanhVien(tx, conversationId, userId, placement.role, placement.source, false, now);
     }
     if (conversation.kind === 'DOI_TUONG') {
       for (const userId of joining) {
@@ -551,6 +572,7 @@ export async function addMembers(prisma: PrismaService, me: UserContext, convers
       await addSystemMessage(tx, conversationId, me.userId, `${actor?.fullName ?? 'Người dùng'} đã thêm ${added} vào nhóm.`, now);
     }
   }, TX);
+  phatSuKienLienLac(prisma);
   return reloadDetail(prisma, me, conversationId);
 }
 
@@ -578,11 +600,13 @@ export async function removeMember(prisma: PrismaService, me: UserContext, conve
       throw new BadRequestException(self ? 'Hãy chuyển quyền quản trị trước khi rời nhóm.' : 'Hãy chuyển quyền quản trị trước khi đưa người này ra.');
     }
     await tx.chatMember.update({ where: { id: target.id }, data: { leftAt: now } });
+    await ghiThanhVien(tx, conversationId, targetUserId, target.role, target.source, true, now);
     const actorName = names.get(me.userId) ?? 'Người dùng';
     const targetName = names.get(targetUserId) ?? 'Người dùng';
     const text = self ? `${actorName} đã rời nhóm.` : `${actorName} đã đưa ${targetName} ra khỏi nhóm.`;
     await addSystemMessage(tx, conversationId, me.userId, text, now);
   }, TX);
+  phatSuKienLienLac(prisma);
   if (targetUserId === me.userId) return { daRoi: true };
   return reloadDetail(prisma, me, conversationId);
 }
@@ -602,11 +626,14 @@ export async function transferAdmin(prisma: PrismaService, me: UserContext, conv
     const target = conversation.members.find((row) => row.userId === targetUserId && !row.leftAt);
     if (!target) throw new BadRequestException('Người này không còn trong nhóm.');
     await tx.chatMember.update({ where: { id: target.id }, data: { role: 'QUAN_TRI_NHOM' } });
+    await ghiThanhVien(tx, conversationId, targetUserId, 'QUAN_TRI_NHOM', target.source, false, now);
     await tx.chatMember.update({ where: { id: actor.id }, data: { role: 'THANH_VIEN' } });
+    await ghiThanhVien(tx, conversationId, me.userId, 'THANH_VIEN', actor.source, false, now);
     const actorName = names.get(me.userId) ?? 'Người dùng';
     const targetName = names.get(targetUserId) ?? 'Người dùng';
     await addSystemMessage(tx, conversationId, me.userId, `${actorName} đã chuyển quyền quản trị cho ${targetName}.`, now);
   }, TX);
+  phatSuKienLienLac(prisma);
   return reloadDetail(prisma, me, conversationId);
 }
 
@@ -625,6 +652,7 @@ export async function archiveGroup(prisma: PrismaService, me: UserContext, conve
     await tx.chatConversation.update({ where: { id: conversationId }, data: { archivedAt: now } });
     await addSystemMessage(tx, conversationId, me.userId, `${actorName} đã lưu trữ nhóm.`, now);
   }, TX);
+  phatSuKienLienLac(prisma);
   return reloadDetail(prisma, me, conversationId);
 }
 
@@ -672,6 +700,7 @@ export async function sendMessage(prisma: PrismaService, me: UserContext, conver
   if (input.kind === 'VI_TRI' && (!input.viDo || !input.kinhDo)) throw new BadRequestException('Tin vị trí cần vĩ độ và kinh độ.');
   const config = await lienLacConfig(prisma);
   const mentionIds = [...new Set(input.nhac)];
+  let wrote = false;
   const messageId = await prisma.$transaction(async (tx) => {
     await lockConversation(tx, conversationId);
     const existing = await tx.chatMessage.findFirst({ where: { senderId: me.userId, clientMessageId: input.clientMessageId } });
@@ -732,10 +761,12 @@ export async function sendMessage(prisma: PrismaService, me: UserContext, conver
         queuedOffline: input.guiKhiMatMang,
       },
     });
-    await bumpRead(tx, conversationId, me.userId, seq);
+    await noteNewMessage(tx, conversationId, me.userId, created.id, seq, now);
     await createPushes(tx, conversation, created.id, me.userId, mentionIds, input.nhacTatCa, now);
+    wrote = true;
     return created.id;
   }, TX);
+  if (wrote) phatSuKienLienLac(prisma);
   return presentById(prisma, messageId);
 }
 
@@ -772,7 +803,9 @@ export async function recallMessage(prisma: PrismaService, me: UserContext, conv
         recalledById: me.userId,
       },
     });
+    await ghiSuKienLienLac(tx, { kind: 'THU_HOI', conversationId, userId: me.userId, payload: { tinId: message.id }, at: now });
   }, TX);
+  phatSuKienLienLac(prisma);
   for (const storageKey of removed) {
     const still = await prisma.attachment.count({ where: { storageKey } });
     if (still === 0) await removeStoredFile(storageKey);
@@ -785,7 +818,14 @@ export async function markRead(prisma: PrismaService, me: UserContext, conversat
   const max = await prisma.chatMessage.aggregate({ where: visibleWhere(conversationId, member), _max: { seq: true } });
   const maxSeq = max._max.seq ?? 0;
   if (seq > maxSeq) throw new BadRequestException('Số thứ tự vượt quá tin bạn xem được.');
-  await prisma.chatMember.updateMany({ where: { id: member.id, lastReadSeq: { lt: seq } }, data: { lastReadSeq: seq } });
+  const at = new Date();
+  const changed = await prisma.$transaction(async (tx) => {
+    const result = await tx.chatMember.updateMany({ where: { id: member.id, lastReadSeq: { lt: seq } }, data: { lastReadSeq: seq } });
+    if (result.count === 0) return false;
+    await ghiSuKienLienLac(tx, { kind: 'DA_XEM', conversationId, userId: me.userId, payload: { nguoiId: me.userId, docDen: seq }, at });
+    return true;
+  }, TX);
+  if (changed) phatSuKienLienLac(prisma);
   const fresh = await prisma.chatMember.findUnique({ where: { id: member.id }, select: { lastReadSeq: true } });
   return { docDen: fresh?.lastReadSeq ?? member.lastReadSeq };
 }
@@ -895,6 +935,7 @@ export async function sendChatFile(
     throw error;
   }
   let reused = false;
+  let wrote = false;
   let messageId: string;
   try {
     messageId = await prisma.$transaction(async (tx) => {
@@ -948,8 +989,9 @@ export async function sendChatFile(
           uploadedById: me.userId,
         },
       });
-      await bumpRead(tx, conversationId, me.userId, seq);
+      await noteNewMessage(tx, conversationId, me.userId, created.id, seq, now);
       await createPushes(tx, conversation, created.id, me.userId, [], false, now);
+      wrote = true;
       return created.id;
     }, TX);
   } catch (error) {
@@ -957,6 +999,7 @@ export async function sendChatFile(
     throw error;
   }
   if (reused) await removeStoredFile(stored.storageKey);
+  if (wrote) phatSuKienLienLac(prisma);
   return presentById(prisma, messageId);
 }
 
@@ -990,3 +1033,132 @@ export async function setNotifyPref(prisma: PrismaService, me: UserContext, inpu
   });
   return { muc: row.level, tu: row.quietFrom, den: row.quietTo, cuocTroChuyenId: input.cuocTroChuyenId, apDung: input.cuocTroChuyenId ? 'CUOC' as const : 'MAC_DINH' as const };
 }
+
+const REALTIME_PAGE = 200;
+
+function jsonRecord(value: Prisma.JsonValue): Record<string, Prisma.JsonValue | undefined> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value;
+}
+
+function jsonString(value: Prisma.JsonValue | undefined): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/** Đúng thành viên đọc được thì true. Cấm đọc (kể cả đã rời mà không xem lịch sử) thì false. */
+export async function mayReadConversation(prisma: PrismaService, me: UserContext, conversationId: string): Promise<boolean> {
+  try {
+    await requireReadable(prisma, me, conversationId);
+    return true;
+  } catch (error) {
+    if (error instanceof ForbiddenException) return false;
+    throw error;
+  }
+}
+
+type RealtimeRow = {
+  cursor: bigint;
+  kind: ChatRealtimeKind;
+  conversationId: string;
+  payload: Prisma.JsonValue;
+  createdAt: Date;
+};
+
+async function hydrateRealtime(db: Db, rows: RealtimeRow[]): Promise<SuKienKenh[]> {
+  const tinIds: string[] = [];
+  const nameIds: string[] = [];
+  const parsed = rows.map((row) => ({ row, payload: jsonRecord(row.payload) }));
+  for (const item of parsed) {
+    if (!item.payload) continue;
+    if (item.row.kind === 'TIN_MOI' || item.row.kind === 'THU_HOI') {
+      const tinId = jsonString(item.payload.tinId);
+      if (tinId) tinIds.push(tinId);
+    } else if (item.row.kind === 'DA_XEM' || item.row.kind === 'THANH_VIEN') {
+      const nguoiId = jsonString(item.payload.nguoiId);
+      if (nguoiId) nameIds.push(nguoiId);
+    }
+  }
+  const [messages, names] = await Promise.all([
+    tinIds.length ? db.chatMessage.findMany({ where: { id: { in: tinIds } }, include: messageInclude }) : Promise.resolve([]),
+    nameMap(db, nameIds),
+  ]);
+  const views = await presentMessages(db, messages);
+  const viewById = new Map(messages.map((message, index) => [message.id, views[index]]));
+  const thayDoi: SuKienKenh[] = [];
+  for (const item of parsed) {
+    const payload = item.payload;
+    if (!payload) continue;
+    const base = {
+      conTro: item.row.cursor.toString(),
+      loai: item.row.kind,
+      cuocTroChuyenId: item.row.conversationId,
+      luc: item.row.createdAt,
+    };
+    if (item.row.kind === 'TIN_MOI' || item.row.kind === 'THU_HOI') {
+      const tinId = jsonString(payload.tinId);
+      const tin = tinId ? viewById.get(tinId) : undefined;
+      if (!tin) continue;
+      thayDoi.push({ ...base, tin });
+    } else if (item.row.kind === 'DA_XEM') {
+      const nguoiId = jsonString(payload.nguoiId);
+      const docDen = payload.docDen;
+      if (!nguoiId || typeof docDen !== 'number' || !Number.isInteger(docDen)) continue;
+      thayDoi.push({ ...base, daXem: { nguoiId, hoTen: names.get(nguoiId) ?? 'Người dùng', docDen } });
+    } else if (item.row.kind === 'THANH_VIEN') {
+      const nguoiId = jsonString(payload.nguoiId);
+      const vaiTro = jsonString(payload.vaiTro);
+      const nguon = jsonString(payload.nguon);
+      if (!nguoiId || !vaiTro || !nguon || typeof payload.daRoi !== 'boolean') continue;
+      thayDoi.push({ ...base, thanhVien: { nguoiId, hoTen: names.get(nguoiId) ?? 'Người dùng', vaiTro, nguon, daRoi: payload.daRoi } });
+    } else if (item.row.kind === 'CUOC_GOI_DEN' || item.row.kind === 'CUOC_GOI_KET_THUC') {
+      const phienId = jsonString(payload.phienId);
+      if (!phienId || typeof payload.trangThai !== 'string') continue;
+      thayDoi.push({ ...base, cuocGoi: { phienId, trangThai: payload.trangThai } });
+    } else if (item.row.kind === 'GHI_AM_BAT_DAU' || item.row.kind === 'GHI_AM_DUNG') {
+      const phienId = jsonString(payload.phienId);
+      if (!phienId || typeof payload.bat !== 'boolean') continue;
+      thayDoi.push({ ...base, ghiAm: { phienId, bat: payload.bat } });
+    }
+  }
+  return thayDoi;
+}
+
+/** Mọi thay đổi sau con trỏ mà người này được xem. Lọc theo cuộc của chính họ, không quét cả sổ. */
+export async function listRealtimeUpdates(prisma: PrismaService, me: UserContext, after: bigint): Promise<TrangCapNhat> {
+  const empty = (cursor: bigint): TrangCapNhat => ({ conTro: cursor.toString(), hoiLaiGiay: HOI_LAI_GIAY, thayDoi: [], conTrang: false });
+  const allowedKinds = me.external
+    ? EXTERNAL_CHAT_REALTIME_EVENTS.filter((kind): kind is ChatRealtimeKind => externalChatRealtimeAllowed(kind))
+    : null;
+  if (allowedKinds && allowedKinds.length === 0) return empty(after);
+  const members = await prisma.chatMember.findMany({
+    where: { userId: me.userId },
+    select: { conversationId: true, leftAt: true, source: true },
+  });
+  const config = await lienLacConfig(prisma);
+  const fullAccess: string[] = [];
+  const historyLimited: { conversationId: string; leftAt: Date }[] = [];
+  for (const member of members) {
+    if (!member.leftAt) fullAccess.push(member.conversationId);
+    else if (seesHistory(member.source, config)) historyLimited.push({ conversationId: member.conversationId, leftAt: member.leftAt });
+  }
+  if (!fullAccess.length && !historyLimited.length) return empty(after);
+  const or: Prisma.ChatRealtimeEventWhereInput[] = [];
+  if (fullAccess.length) or.push({ conversationId: { in: fullAccess }, cursor: { gt: after } });
+  for (const limited of historyLimited) {
+    or.push({ conversationId: limited.conversationId, cursor: { gt: after }, createdAt: { lte: limited.leftAt } });
+  }
+  const rows = await prisma.chatRealtimeEvent.findMany({
+    where: { OR: or, ...(allowedKinds ? { kind: { in: allowedKinds } } : {}) },
+    orderBy: { cursor: 'asc' },
+    take: REALTIME_PAGE + 1,
+  });
+  const page = rows.slice(0, REALTIME_PAGE);
+  return {
+    conTro: page.length ? page[page.length - 1].cursor.toString() : after.toString(),
+    hoiLaiGiay: HOI_LAI_GIAY,
+    thayDoi: await hydrateRealtime(prisma, page),
+    conTrang: rows.length > REALTIME_PAGE,
+  };
+}
+
+ganBoDocSuKien(listRealtimeUpdates);
