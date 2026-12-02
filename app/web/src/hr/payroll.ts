@@ -7,7 +7,7 @@ import type { Tone } from '../components/ui';
 export type PeriodStatus = 'NHAP' | 'CHO_DUYET' | 'DA_DUYET' | 'DA_CHOT' | 'DA_CHI';
 export type ItemSource = 'TINH' | 'NHAP_TAY' | 'GOI_Y_CHUA_XAC_NHAN' | 'NHAP_TEP';
 export type ComponentKind = 'THU_NHAP' | 'KHAU_TRU' | 'DONG_GOP_CONG_TY';
-export type CalcMethod = 'CO_DINH_THEO_HD' | 'THEO_CONG' | 'THEO_GIO' | 'NHAP_TAY' | 'NHAP_TEP' | 'CONG_THUC_NOI_BO' | 'THEO_QUY_TAC_PHAP_LY';
+export type CalcMethod = 'CO_DINH_THEO_HD' | 'THEO_CONG' | 'THEO_GIO' | 'NHAP_TAY' | 'NHAP_TEP' | 'CONG_THUC_NOI_BO' | 'THEO_QUY_TAC_PHAP_LY' | 'KPI';
 export type AdvanceStatus = 'NHAP' | 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI' | 'DA_TRU' | 'HUY';
 
 export const PERIOD_STATUS_LABELS: Record<PeriodStatus, string> = { NHAP: 'Nháp', CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', DA_CHOT: 'Đã chốt', DA_CHI: 'Đã chi' };
@@ -22,6 +22,7 @@ export const METHOD_LABELS: Record<CalcMethod, string> = {
   NHAP_TEP: 'Nhập từ tệp',
   CONG_THUC_NOI_BO: 'Công thức nội bộ',
   THEO_QUY_TAC_PHAP_LY: 'Theo quy tắc pháp lý',
+  KPI: 'Thưởng theo KPI cá nhân',
 };
 export const HOUR_KIND_LABELS: Record<string, string> = { THUONG: 'Ngày thường', NGAY_NGHI: 'Ngày nghỉ', NGAY_LE: 'Ngày lễ', TONG: 'Tổng các loại' };
 export const ADVANCE_STATUS_LABELS: Record<AdvanceStatus, string> = { NHAP: 'Nháp', CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', TU_CHOI: 'Từ chối', DA_TRU: 'Đã trừ vào lương', HUY: 'Đã hủy' };
@@ -99,6 +100,9 @@ export interface PeriodDetail extends PeriodHead {
   thongBaoPhapLy: string | null;
   thanhPhan: PeriodComponent[];
   dong: PeriodLine[];
+  /** M20-6c: hiện nút "Lấy gợi ý thưởng từ KPI" (kỳ nháp, người lập lương, có thành phần KPI, bảng thưởng không trống). */
+  coGoiYThuongKpi?: boolean;
+  bangThuongKpiDaDuyet?: boolean;
   canhBaoDuyet?: string[];
   canhBao?: CheckItem[];
 }
