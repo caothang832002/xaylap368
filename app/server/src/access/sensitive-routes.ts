@@ -15,8 +15,8 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   ANH_CAMERA: 'Ảnh camera',
 };
 
-/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, kế hoạch kỳ, báo cáo dựng sẵn. */
-export type ProjectSource = 'projectId' | 'contract' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'periodPlan' | 'reportQuery' | 'savedReportRun' | 'none';
+/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, yêu cầu báo giá, báo giá, kế hoạch kỳ, báo cáo dựng sẵn. */
+export type ProjectSource = 'projectId' | 'contract' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'quotationRequest' | 'quotation' | 'periodPlan' | 'reportQuery' | 'savedReportRun' | 'none';
 
 export interface SensitiveRoute {
   method: 'GET' | 'POST';
@@ -98,6 +98,10 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'bang-luong/:id/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   // M19-6b (docs/52 mục 4.8): chênh lệch lương thực trả với chi phí nhân công nội bộ M13 (theo người khi có LUONG_XEM).
   { method: 'GET', path: 'luong/chenh-lech-nhan-cong', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  // M9-9 (docs/58 mục E.2, E.4): xem báo giá, bảng so sánh báo giá và xuất Excel bảng so sánh (có đơn giá; thủ kho bị che giá).
+  { method: 'GET', path: 'yeu-cau-bao-gia/:id/so-sanh/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'quotationRequest' },
+  { method: 'GET', path: 'yeu-cau-bao-gia/:id/so-sanh', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'quotationRequest' },
+  { method: 'GET', path: 'bao-gia/:id', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'quotation' },
 ];
 
 /** Đường dẫn xuất tệp KHÔNG coi là nhạy cảm, kèm lý do. */

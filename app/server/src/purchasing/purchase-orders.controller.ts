@@ -90,7 +90,7 @@ export class PurchaseOrdersController {
    */
   @Get('nha-cung-cap')
   async suppliers(@CurrentUser() me: UserContext) {
-    if (!(['DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM'] as const).some((p) => canAnywhere(me, p))) throw new ForbiddenException('Bạn không có quyền xem danh sách nhà cung cấp.');
+    if (!(['DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'BAO_GIA_LAP', 'BAO_GIA_CHON'] as const).some((p) => canAnywhere(me, p))) throw new ForbiddenException('Bạn không có quyền xem danh sách nhà cung cấp.');
     const rows = await this.prisma.partner.findMany({ where: { mergedIntoId: null, roles: { has: 'NHA_CUNG_CAP' } }, select: { id: true, code: true, name: true }, orderBy: { name: 'asc' }, take: 2000 });
     return rows.map((p) => ({ id: p.id, ma: p.code, ten: p.name }));
   }
@@ -166,8 +166,9 @@ export class PurchaseOrdersController {
     requirePermission(me, 'DON_MUA_LAP', order.projectId);
     // M14-2: trình vào bộ luồng duyệt chung trong cùng giao dịch (bậc theo tổng sau thuế — bảng hạn mức hoặc cấu hình mua hàng).
     await scoped.$transaction(async (tx) => {
+      const info = await this.orderDocInfo(order);
       await this.transitionIn(tx, me, order, ['NHAP'], 'TRINH', { status: 'CHO_DUYET', submittedAt: new Date(), decidedById: null, decidedAt: null, decisionNote: null });
-      await startDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, orderDocInfo(order));
+      await startDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, info);
     });
     return this.view(scoped, me, await orderOr404(scoped, id));
   }
@@ -184,7 +185,8 @@ export class PurchaseOrdersController {
     const input = parseInput(NoteInput, body ?? {});
     this.assertStatus(order, ['CHO_DUYET']);
     await scoped.$transaction(async (tx) => {
-      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'DUYET', comment: input.ghiChu || null, legacy: { info: orderDocInfo(order), submittedById: order.createdById, submittedAt: order.submittedAt } });
+      const info = await this.orderDocInfo(order);
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'DUYET', comment: input.ghiChu || null, legacy: { info, submittedById: order.createdById, submittedAt: order.submittedAt } });
       if (result.status === 'DA_DUYET') await this.transitionIn(tx, me, order, ['CHO_DUYET'], 'DUYET', { status: 'DA_DUYET', decidedById: me.userId, decidedAt: new Date(), decisionNote: input.ghiChu || null });
     });
     return this.view(scoped, me, await orderOr404(scoped, id));
@@ -199,7 +201,8 @@ export class PurchaseOrdersController {
     const { lyDo } = parseInput(ReasonInput, body);
     this.assertStatus(order, ['CHO_DUYET']);
     await scoped.$transaction(async (tx) => {
-      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'TRA_LAI', comment: lyDo, legacy: { info: orderDocInfo(order), submittedById: order.createdById, submittedAt: order.submittedAt } });
+      const info = await this.orderDocInfo(order);
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'TRA_LAI', comment: lyDo, legacy: { info, submittedById: order.createdById, submittedAt: order.submittedAt } });
       if (result.status === 'TRA_LAI') await this.transitionIn(tx, me, order, ['CHO_DUYET'], 'TRA_LAI', { status: 'NHAP', decidedById: me.userId, decidedAt: new Date(), decisionNote: lyDo });
     });
     return this.view(scoped, me, await orderOr404(scoped, id));
@@ -425,7 +428,7 @@ export class PurchaseOrdersController {
         return {
           id: l.id, vatTuId: l.materialId, maVatTu: m?.code ?? '', tenVatTu: m?.name ?? '', donVi: m?.unit ?? '',
           soLuong: formatQuantity(ordered), donGia: l.unitCost, thanhTien: l.lineTotal, giaoThang: l.directDelivery, daNhan: formatQuantity(got), conNhan: formatQuantity(ordered - got > 0n ? ordered - got : 0n),
-          dongDeXuatId: l.requisitionLineId, deXuatId: source?.requisition.id ?? null, soDeXuat: source?.requisition.number ?? null, ghiChu: l.note,
+          dongDeXuatId: l.requisitionLineId, deXuatId: source?.requisition.id ?? null, soDeXuat: source?.requisition.number ?? null, baoGiaId: l.quotationId, dongBaoGiaId: l.quotationLineId, ghiChu: l.note,
           goiYGia: deviation === null || !last ? null : { lechPhanVan: deviation, donGiaLanTruoc: last.unitCost, donMuaLanTruoc: last.order.number, ngayLanTruoc: last.order.date, noiDung: `Đơn giá ${deviation > 0 ? 'cao' : 'thấp'} hơn ${(Math.abs(deviation) / 100).toFixed(2).replace('.', ',')}% so với lần mua gần nhất (đơn ${last.order.number}). Gợi ý xem lại, không chặn.` },
         };
       }),
@@ -433,11 +436,16 @@ export class PurchaseOrdersController {
       bienBanGiaoNhan: deliveries.map((d) => ({ id: d.id, so: d.number, trangThai: d.status, ngay: d.date })),
     };
   }
-}
 
-/** M14-2: thông tin đơn mua đưa cho bộ luồng duyệt chung (số tiền so hạn mức là tổng sau thuế). */
-function orderDocInfo(o: Omit<OrderRow, 'lines'>): DocInfo {
-  return { projectId: o.projectId, contractId: null, amount: o.total, days: null, creatorId: o.createdById, title: `Đơn mua ${o.number}` };
+  /** M14-2 & M9-9 (docs/58 mục E.3): thông tin đơn mua đưa cho bộ duyệt chung — loại trừ người chọn báo giá khỏi người duyệt đơn mua. */
+  private async orderDocInfo(o: Omit<OrderRow, 'lines'>): Promise<DocInfo> {
+    let excludedApproverIds: string[] | undefined;
+    if (o.quotationAwardId) {
+      const award = await this.prisma.quotationAward.findUnique({ where: { id: o.quotationAwardId }, select: { chosenById: true } });
+      if (award?.chosenById) excludedApproverIds = [award.chosenById];
+    }
+    return { projectId: o.projectId, contractId: null, amount: o.total, days: null, creatorId: o.createdById, title: `Đơn mua ${o.number}`, ...(excludedApproverIds ? { excludedApproverIds } : {}) };
+  }
 }
 
 function headerView(o: Omit<OrderRow, 'lines'>, suppliers: Map<string, string>) {
@@ -445,6 +453,7 @@ function headerView(o: Omit<OrderRow, 'lines'>, suppliers: Map<string, string>) 
     id: o.id, projectId: o.projectId, so: o.number, trangThai: o.status, ngay: o.date, nhaCungCapId: o.supplierId, nhaCungCap: suppliers.get(o.supplierId) ?? '',
     thueSuatPhanVan: o.vatRateBp, tongTruocThue: o.subtotal, tienThue: o.vatAmount, tong: o.total,
     dieuKhoanThanhToan: o.paymentTerms, dieuKhoanGiaoHang: o.deliveryTerms, ngayGiaoDuKien: o.expectedDate, ghiChu: o.note,
+    baoGiaId: o.quotationId, quyetDinhChonId: o.quotationAwardId,
     nguoiLapId: o.createdById, lapLuc: o.createdAt, trinhLuc: o.submittedAt, nguoiQuyetDinhId: o.decidedById, quyetDinhLuc: o.decidedAt, ghiChuQuyetDinh: o.decisionNote,
     nguoiDongId: o.closedById, dongLuc: o.closedAt, lyDoDong: o.closeReason,
   };

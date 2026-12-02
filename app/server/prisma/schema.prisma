@@ -2233,14 +2233,19 @@ model PurchaseOrder {
   decidedById   String?             @db.Uuid
   decidedAt     DateTime?
   decisionNote  String?
-  closedById    String?             @db.Uuid
-  closedAt      DateTime?
-  closeReason   String?
+  closedById       String?             @db.Uuid
+  closedAt         DateTime?
+  closeReason      String?
+  /// M9-9 (docs/58 mục E.3): đơn mua nháp sinh từ quyết định chọn báo giá.
+  quotationId      String?             @db.Uuid
+  quotationAwardId String?             @db.Uuid
 
   lines PurchaseOrderLine[]
 
   @@unique([projectId, seq])
   @@index([supplierId])
+  @@index([quotationId])
+  @@index([quotationAwardId])
 }
 
 model PurchaseOrderLine {
@@ -2260,12 +2265,17 @@ model PurchaseOrderLine {
   /// M12-6 (docs/48 mục 4.5, 10): hàng giao thẳng công trình hoặc dịch vụ — không nhập kho; chi phí ghi khi hóa đơn được duyệt trả.
   /// Mặc định false (nhập kho) để không đổi hành vi của M9.
   directDelivery    Boolean @default(false)
+  /// M9-9 (docs/58 mục E.3, mục 10): liên kết báo giá và dòng báo giá đã chọn.
+  quotationId       String? @db.Uuid
+  quotationLineId   String? @db.Uuid
 
   order PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([requisitionLineId])
   @@index([projectId, materialId])
+  @@index([quotationId])
+  @@index([quotationLineId])
 }
 
 // ---------------------------------------------------------------- M9-4 (docs/45): hóa đơn nhà cung cấp, đối chiếu ba chiều, công nợ
@@ -8669,4 +8679,195 @@ model CameraMachineSegment {
 
   @@index([projectId, fromAt])
   @@index([cameraId, fromAt])
+}
+
+// ---------------------------------------------------------------- M9-9 (docs/58 mục E.2, E.3): yêu cầu báo giá, báo giá, so sánh, chọn → đơn mua nháp
+
+enum QuotationRequestStatus {
+  NHAP
+  DA_GUI
+  DONG_NHAN
+  DA_CHON
+  HUY
+}
+
+enum QuotationInviteChannel {
+  CONG_NHA_CUNG_CAP
+  NGOAI_PHAN_MEM
+}
+
+enum QuotationStatus {
+  HOP_LE
+  BI_LOAI
+}
+
+enum QuotationAwardMode {
+  CA_YEU_CAU
+  THEO_DONG
+}
+
+/// Yêu cầu báo giá (M9-9, docs/58 mục E.2): theo một dự án, hoặc cấp công ty (projectId = null — mua chung cho nhiều dự án, từng dòng mang projectId riêng).
+model QuotationRequest {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  projectId          String?                @db.Uuid
+  seq                Int
+  number             String
+  date               DateTime               @db.Date
+  /// Hạn nhận báo giá: sau thời điểm này không nhận báo giá mới hoặc bản gửi lại.
+  deadline           DateTime
+  deliveryLocation   String?
+  deliveryConditions String?
+  note               String?
+  status             QuotationRequestStatus @default(NHAP)
+  createdById        String?                @db.Uuid
+  createdAt          DateTime               @default(now())
+  sentAt             DateTime?
+  closedAt           DateTime?
+  cancelledById      String?                @db.Uuid
+  cancelledAt        DateTime?
+  cancelReason       String?
+
+  lines      QuotationRequestLine[]
+  invites    QuotationInvite[]
+  quotations Quotation[]
+  award      QuotationAward?
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+}
+
+/// Dòng yêu cầu báo giá: trỏ về dòng đề xuất vật tư đã duyệt (giữ truy vết đề xuất → báo giá → đơn mua).
+model QuotationRequestLine {
+  id                String    @id @default(uuid()) @db.Uuid
+  requestId         String    @db.Uuid
+  /// Dự án của dòng đề xuất gốc (luôn có kể cả khi yêu cầu báo giá là cấp công ty).
+  projectId         String    @db.Uuid
+  requisitionLineId String    @db.Uuid
+  materialId        String    @db.Uuid
+  quantity          Decimal   @db.Decimal(20, 4)
+  neededDate        DateTime? @db.Date
+  /// Đơn giá ước tính (đồng, tùy chọn) để tính giá trị ước tính so ngưỡng số báo giá tối thiểu.
+  estimatedUnitCost BigInt?
+  note              String?
+  sortOrder         Int       @default(0)
+
+  request QuotationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, requisitionLineId])
+  @@index([requestId])
+  @@index([projectId])
+  @@index([requisitionLineId])
+}
+
+/// Nhà cung cấp được mời báo giá (Partner có vai trò NHA_CUNG_CAP).
+model QuotationInvite {
+  id         String                 @id @default(uuid()) @db.Uuid
+  requestId  String                 @db.Uuid
+  projectId  String?                @db.Uuid
+  supplierId String                 @db.Uuid
+  channel    QuotationInviteChannel @default(NGOAI_PHAN_MEM)
+  sentAt     DateTime?
+  note       String?
+  createdAt  DateTime               @default(now())
+
+  request QuotationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, supplierId])
+  @@index([requestId])
+  @@index([supplierId])
+}
+
+/// Báo giá của nhà cung cấp: không sửa sau hạn; gửi lại trước hạn tạo bản mới (revision + 1), bản cũ giữ nguyên.
+model Quotation {
+  id               String          @id @default(uuid()) @db.Uuid
+  requestId        String          @db.Uuid
+  projectId        String?         @db.Uuid
+  supplierId       String          @db.Uuid
+  revision         Int             @default(1)
+  isLatest         Boolean         @default(true)
+  receivedAt       DateTime
+  validUntil       DateTime?       @db.Date
+  /// Thuế suất GTGT, phần vạn (10% = 1000); null = không tính thuế.
+  vatRateBp        Int?
+  paymentTerms     String?
+  /// Số ngày được nợ (dùng để tính điểm điều khoản thanh toán: nhiều hơn tốt hơn).
+  paymentDays      Int             @default(0)
+  /// Thời gian giao (số ngày, ngắn hơn tốt hơn).
+  deliveryDays     Int
+  subtotal         BigInt
+  vatAmount        BigInt
+  total            BigInt
+  note             String?
+  status           QuotationStatus @default(HOP_LE)
+  disqualifyReason String?
+  enteredById      String?         @db.Uuid
+  createdAt        DateTime        @default(now())
+
+  request QuotationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  lines   QuotationLine[]
+
+  @@unique([requestId, supplierId, revision])
+  @@index([requestId, isLatest])
+  @@index([supplierId])
+}
+
+/// Dòng báo giá ứng với một dòng yêu cầu báo giá.
+model QuotationLine {
+  id                String  @id @default(uuid()) @db.Uuid
+  quotationId       String  @db.Uuid
+  projectId         String  @db.Uuid
+  requestLineId     String  @db.Uuid
+  /// Đơn giá chưa thuế (đồng nguyên).
+  unitCost          BigInt
+  availableQuantity Decimal @db.Decimal(20, 4)
+  /// Thành tiền = availableQuantity × unitCost (làm tròn theo dòng).
+  lineTotal         BigInt
+  /// Vật tư thay thế đề xuất (ghi chú, không tự đổi vật tư).
+  substituteNote    String?
+  note              String?
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@unique([quotationId, requestLineId])
+  @@index([quotationId])
+  @@index([requestLineId])
+  @@index([projectId])
+}
+
+/// Quyết định chọn báo giá (theo cả yêu cầu hoặc theo từng dòng) → sinh đơn mua nháp.
+model QuotationAward {
+  id         String             @id @default(uuid()) @db.Uuid
+  requestId  String             @unique @db.Uuid
+  projectId  String?            @db.Uuid
+  mode       QuotationAwardMode
+  /// Bắt buộc khi không chọn giá thấp nhất hợp lệ của dòng hoặc số báo giá hợp lệ ít hơn yêu cầu tối thiểu.
+  reason     String?
+  warnings   Json?
+  chosenById String             @db.Uuid
+  chosenAt   DateTime           @default(now())
+
+  request    QuotationRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  selections QuotationAwardLine[]
+
+  @@index([projectId])
+  @@index([chosenById])
+}
+
+/// Dòng chọn báo giá → liên kết đơn mua nháp đã tạo.
+model QuotationAwardLine {
+  id              String  @id @default(uuid()) @db.Uuid
+  awardId         String  @db.Uuid
+  projectId       String  @db.Uuid
+  requestLineId   String  @db.Uuid
+  quotationId     String  @db.Uuid
+  quotationLineId String  @db.Uuid
+  quantity        Decimal @db.Decimal(20, 4)
+  purchaseOrderId String? @db.Uuid
+
+  award QuotationAward @relation(fields: [awardId], references: [id], onDelete: Cascade)
+
+  @@unique([awardId, requestLineId])
+  @@index([awardId])
+  @@index([purchaseOrderId])
+  @@index([projectId])
 }

@@ -230,6 +230,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PurchaseOrder.createdById',
   'PurchaseOrder.decidedById',
   'PurchaseOrder.closedById',
+  // M9-9 (docs/58 mục E.2): yêu cầu báo giá, báo giá, quyết định chọn là chứng từ mua sắm giữ vết.
+  'QuotationRequest.createdById',
+  'QuotationRequest.cancelledById',
+  'Quotation.enteredById',
+  'QuotationAward.chosenById',
   'SupplierInvoice.createdById',
   'SupplierInvoice.approvedById',
   'SupplierInvoice.cancelledById',

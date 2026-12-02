@@ -180,6 +180,9 @@ export const PERMISSIONS = [
   'CAMERA_DOI_CHIEU_XU_LY', // giải thích, bỏ qua dòng đối chiếu (dùng từ M24-4)
   // M25-3 (docs/58 mục B.5, B.6): lập, sửa, bỏ bảng ghép dòng BOQ giao thầu ↔ nhận thầu kèm hệ số quy đổi (mặc định phòng hợp đồng, giám đốc dự án).
   'GHEP_GIAO_NHAN_SUA',
+  // M9-9 (docs/58 mục E.4): yêu cầu báo giá, nhập báo giá hộ (mặc định phòng vật tư); chọn báo giá tạo đơn mua nháp (mặc định phòng vật tư, giám đốc dự án).
+  'BAO_GIA_LAP',
+  'BAO_GIA_CHON',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -250,7 +253,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   THU_KHO: ['DU_AN_XEM', 'CAMERA_XEM', 'CAMERA_DOI_CHIEU_XU_LY', 'KHO_XEM', 'KHO_NHAP_XUAT', 'MAY_BAO_HONG', 'CHUYEN_XE_GHI', 'GIAO_VIEC', 'CUOC_HOP_LAP', 'CONG_CU_XEM', 'CONG_CU_CAP_PHAT', 'LIEN_LAC_DUNG', 'LIEN_LAC_NHOM_TAO', 'LIEN_LAC_GOI'], // M13-1 (docs/49 mục 5): thủ kho báo hỏng máy, ghi nhiên liệu, số đồng hồ. M20-1: giao việc. M29-1: nhắn tin.
   // M9 (docs/45 mục 4): phòng vật tư quản lý danh mục, kho, giá; duyệt kiểm kê, điều chỉnh. Đơn mua: việc M9-3.
   // M31-10 (docs/64 mục 5): phòng vật tư xem công cụ, quản lý danh mục loại công cụ và cấu hình congCu.
-  PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET', 'KHO_DINH_MUC_SUA', 'DON_MUA_LAP', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'HO_SO_VAT_LIEU_SUA', 'THIET_BI_SUA', 'GIAO_VIEC', 'CUOC_HOP_LAP', 'HO_SO_DU_AN_SUA', 'CONG_CU_XEM', 'CONG_CU_DANH_MUC', 'LIEN_LAC_DUNG', 'LIEN_LAC_NHOM_TAO', 'LIEN_LAC_GOI'],
+  PHONG_VAT_TU: ['DU_AN_XEM', 'KHO_XEM', 'KHO_DANH_MUC_SUA', 'KHO_XEM_GIA', 'KHO_DIEU_CHINH_DUYET', 'KHO_DINH_MUC_SUA', 'DON_MUA_LAP', 'DON_MUA_XEM', 'BAO_GIA_LAP', 'BAO_GIA_CHON', 'CONG_NO_NCC_XEM', 'HO_SO_VAT_LIEU_SUA', 'THIET_BI_SUA', 'GIAO_VIEC', 'CUOC_HOP_LAP', 'HO_SO_DU_AN_SUA', 'CONG_CU_XEM', 'CONG_CU_DANH_MUC', 'LIEN_LAC_DUNG', 'LIEN_LAC_NHOM_TAO', 'LIEN_LAC_GOI'],
   // M4-2 (docs/43 mục 4): kế toán chốt kỳ, ghi giá trị được chấp nhận; hủy chốt là quyền riêng của kế toán trưởng.
   // M5 (docs/44 mục 4): kế toán lập hóa đơn, ghi thu chi, phân bổ; miễn nghĩa vụ lập hóa đơn là quyền riêng của kế toán trưởng.
   // M9-4 (docs/45 mục 4): kế toán nhập hóa đơn nhà cung cấp, ghi chi; duyệt trả là quyền của kế toán trưởng (mặc định, chờ 368 chốt).
@@ -282,6 +285,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'KHO_VUOT_DINH_MUC_DUYET', // M9-2 (docs/45 mục 3): giám đốc dự án duyệt xuất vượt định mức mức 2
     'VAT_TU_DE_XUAT_DUYET', // M9-3 (docs/45 mục 3): giám đốc dự án duyệt đề xuất vật tư
     'DON_MUA_XEM',
+    'BAO_GIA_CHON', // M9-9 (docs/58 mục E.4): giám đốc dự án chọn báo giá (người chọn không duyệt được đơn mua sinh ra)
     'CONG_NO_NCC_XEM', // M9-4: xem hóa đơn và công nợ nhà cung cấp của dự án
     // M10-1 (docs/46): giám đốc dự án ghi nhận trả lời đề trình, hỏi đáp; mở, kiểm tra và đóng tồn tại. Mặc định do phiên tự động đặt, chờ 368 chốt.
     'DE_TRINH_TRA_LOI',

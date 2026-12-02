@@ -176,7 +176,18 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     },
     docInfo: async (db, id) => {
       const r = await db.purchaseOrder.findUnique({ where: { id } });
-      return r && { projectId: r.projectId, contractId: null, amount: r.total, days: null, creatorId: r.createdById, title: `Đơn mua ${r.number}` };
+      if (!r) return null;
+      // M9-9 (docs/58 mục E.3): người chọn báo giá không duyệt được đơn mua sinh ra từ quyết định chọn đó.
+      const award = r.quotationAwardId ? await db.quotationAward.findUnique({ where: { id: r.quotationAwardId }, select: { chosenById: true } }) : null;
+      return {
+        projectId: r.projectId,
+        contractId: null,
+        amount: r.total,
+        days: null,
+        creatorId: r.createdById,
+        title: `Đơn mua ${r.number}`,
+        ...(award?.chosenById ? { excludedApproverIds: [award.chosenById] } : {}),
+      };
     },
   },
   HOA_DON_NCC_TRA: {

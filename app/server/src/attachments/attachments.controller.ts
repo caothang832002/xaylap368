@@ -154,6 +154,14 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'GIAO_VIEC',
     projectOf: async (s, id) => (await s.workTaskEvent.findUnique({ where: { id }, select: { task: { select: { projectId: true } } } }))?.task.projectId ?? null,
   },
+  // M9-9 (docs/58 mục E.2): tệp báo giá của nhà cung cấp (chỉ người có KHO_XEM_GIA / DON_MUA_XEM tải được).
+  Quotation: {
+    permission: 'BAO_GIA_LAP',
+    projectOf: async (s, id) => {
+      const q = await s.quotation.findUnique({ where: { id }, select: { projectId: true, lines: { select: { projectId: true }, take: 1 } } });
+      return q ? (q.projectId ?? q.lines[0]?.projectId ?? null) : null;
+    },
+  },
 };
 
 export function registerAttachable(
@@ -219,6 +227,15 @@ export class AttachmentsController {
         ? (await this.prisma.forUser(me).costBudget.findUnique({ where: { id: entityId }, select: { projectId: true } }))?.projectId ?? null
         : null);
       if (!project || !can(me, 'CHI_PHI_XEM', project)) throw new NotFoundException('Không tìm thấy tệp.');
+    }
+    if (entityType === 'Quotation') {
+      const q = zUuid.safeParse(entityId).success
+        ? await this.prisma.forUser(me).quotation.findUnique({ where: { id: entityId }, select: { projectId: true } })
+        : null;
+      const scopeProject = q ? q.projectId : projectId;
+      if (!q || (!can(me, 'KHO_XEM_GIA', scopeProject) && !can(me, 'DON_MUA_XEM', scopeProject))) {
+        throw new NotFoundException('Không tìm thấy tệp.');
+      }
     }
   }
 
