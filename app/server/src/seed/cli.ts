@@ -19,12 +19,14 @@ import { COMPANY_PROGRESS_KEY, companyBudgetMs, loadCompanyStep, type CompanyPro
 import { loadLaborAndMachines } from './fake-labor-loader.js';
 import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
 import { loadHrTraining } from './fake-hr-training-loader.js';
+import { loadWorkKpi } from './fake-work-kpi-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
 const DEFAULT_CHAIN_FILE = resolve(here, '../../../../data/gia-lap/chuoi-toan-trinh.json');
 const DEFAULT_COMPANY_FILE = resolve(here, '../../../../data/gia-lap/cong-ty-gia-lap.json');
 const DEFAULT_HR_FILE = resolve(here, '../../../../data/gia-lap/m19-nang-luc-dao-tao.json');
+const DEFAULT_WORK_FILE = resolve(here, '../../../../data/gia-lap/m20-giao-viec-kpi.json');
 
 
 async function main(): Promise<void> {
@@ -178,6 +180,21 @@ async function main(): Promise<void> {
           for (const note of hr.ghiChu) console.log(`  ${note}`);
           for (const [role, username] of Object.entries(hr.taiKhoan)) console.log(`  ${role.padEnd(20)} ${username}`);
         }
+      }
+    }
+    // M20-7c: giao việc – báo cáo định kỳ – KPI cá nhân cho 5 nhân viên GL-NS-xxx (cần bộ nhân sự M19). Nhân viên GL-NS-001 đã nối tài khoản
+    // thì bỏ qua. Cấu hình kpiCaNhan mẫu chỉ ghi khi cấu hình đang trống. SEED_GIAO_VIEC=khong để tắt.
+    if (process.env.SEED_GIAO_VIEC !== 'khong') {
+      const workData = JSON.parse(readFileSync(process.env.SEED_GIAO_VIEC_FILE ?? DEFAULT_WORK_FILE, 'utf8'));
+      const work = await loadWorkKpi(api, {
+        today: new Date(), duAnId: result.duAnId, suffix: '', password, adminToken, ghiCauHinh: true,
+        employeeByCode: (code) => prisma.employee.findUnique({ where: { code }, select: { id: true, userId: true } }),
+      }, workData);
+      if (work.boQua) console.log(`Bỏ qua bộ giao việc – KPI giả lập: ${work.lyDoBoQua}`);
+      else {
+        console.log(`Đã nạp bộ giao việc – KPI giả lập: ${Object.keys(work.viecIds).length} việc, ${Object.keys(work.boKpiIds).length} bộ chỉ tiêu cá nhân quý ${work.ky.tuNgay} – ${work.ky.denNgay}, ${work.baoCaoSinhMoi} kỳ báo cáo tháng (${work.baoCaoDaNopId ? '1 đã nộp' : 'chưa nộp'}).`);
+        console.log(work.cauHinh === 'DA_GHI' ? '  Đã ghi cấu hình KPI cá nhân mẫu (bảng xếp loại, phân bổ, thưởng chỉ là ví dụ; quy chế để trống).' : '  Cấu hình KPI cá nhân đã có; giữ nguyên.');
+        for (const [key, username] of Object.entries(work.taiKhoan)) console.log(`  ${key.padEnd(20)} ${username}`);
       }
     }
     // M26-5: hai mẫu giả lập cầu và đường. Mã đã có thì bỏ qua. Chạy cả khi tắt bộ công ty.

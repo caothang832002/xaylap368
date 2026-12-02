@@ -1,0 +1,70 @@
+{
+  "moTa": "Bộ giả lập M20 (việc M20-7c, docs/53 mục 6, 7): giao việc, báo cáo định kỳ, KPI cá nhân cho 5 nhân viên giả lập GL-NS-xxx của bộ M19. Viết tay, tên người và tài khoản đều giả; không có số tiền thật.",
+  "ghiChuCauHinh": "Bảng xếp loại, tỷ lệ phân bổ, bảng thưởng dưới đây CHỈ LÀ VÍ DỤ để chạy thử màn hình — không phải quy chế của 368. Quy chế đánh giá và quy chế thưởng để trống (PL-63: màn hình hiện dải 'chỉ để tham khảo'). Lệnh nạp chỉ ghi cấu hình khi cấu hình kpiCaNhan đang trống (chưa có bảng xếp loại, chưa có bảng thưởng).",
+  "nguoiDung": [
+    { "tenDangNhap": "nhansu.m20.gialap", "hoTen": "Nhân sự giả lập M20", "vaiTro": "PHONG_NHAN_SU" }
+  ],
+  "taiKhoanNhanVien": [
+    { "nhanVien": "GL-NS-001", "khoa": "ks1", "tenDangNhap": "gl-ns-001.m20.gialap", "vaiTro": "KY_THUAT_HIEN_TRUONG", "theoDuAn": true },
+    { "nhanVien": "GL-NS-002", "khoa": "ks2", "tenDangNhap": "gl-ns-002.m20.gialap", "vaiTro": "KY_THUAT_HIEN_TRUONG", "theoDuAn": true },
+    { "nhanVien": "GL-NS-003", "khoa": "ks3", "tenDangNhap": "gl-ns-003.m20.gialap", "vaiTro": "KY_THUAT_HIEN_TRUONG", "theoDuAn": true },
+    { "nhanVien": "GL-NS-004", "khoa": "cht1", "tenDangNhap": "gl-ns-004.m20.gialap", "vaiTro": "CHI_HUY_TRUONG", "theoDuAn": true },
+    { "nhanVien": "GL-NS-005", "khoa": "dt1", "tenDangNhap": "gl-ns-005.m20.gialap", "vaiTro": "PHONG_KE_HOACH", "theoDuAn": false }
+  ],
+  "cauHinhKpiCaNhan": {
+    "ky": "QUY",
+    "coTuDanhGia": true,
+    "hanBuoc": { "tuDanhGia": 5, "quanLy": 10, "duyet": 15 },
+    "tinhViecTuGiao": false,
+    "xepLoai": [
+      {
+        "hieuLucTu": "2026-01-01",
+        "muc": [
+          { "ten": "Xuất sắc (ví dụ)", "tu": "9", "den": "10" },
+          { "ten": "Tốt (ví dụ)", "tu": "7.5", "den": "8.9999" },
+          { "ten": "Đạt (ví dụ)", "tu": "5", "den": "7.4999" },
+          { "ten": "Chưa đạt (ví dụ)", "tu": "0", "den": "4.9999" }
+        ]
+      }
+    ],
+    "phanBo": [
+      { "xepLoai": "Xuất sắc (ví dụ)", "toiDaPhanVan": 1500 }
+    ],
+    "thuong": [
+      { "xepLoai": "Xuất sắc (ví dụ)", "heSoPhanVan": 15000 },
+      { "xepLoai": "Tốt (ví dụ)", "heSoPhanVan": 12000 },
+      { "xepLoai": "Đạt (ví dụ)", "heSoPhanVan": 10000 }
+    ],
+    "quyChe": { "danhGia": null, "thuong": null }
+  },
+  "mauKpi": {
+    "ten": "Bộ chỉ tiêu cá nhân giả lập M20 (ví dụ)",
+    "dong": [
+      { "maChiTieu": "VIEC_HOAN_THANH_KY", "trongSoPhanVan": 3000, "bac": [{ "nguong": "0", "diem": "0" }, { "nguong": "3", "diem": "6" }, { "nguong": "6", "diem": "10" }] },
+      { "maChiTieu": "VIEC_DUNG_HAN", "trongSoPhanVan": 3000, "bac": [{ "nguong": "0", "diem": "0" }, { "nguong": "8000", "diem": "8" }, { "nguong": "9500", "diem": "10" }] },
+      { "maChiTieu": "DIEM_CHAT_LUONG_VIEC", "trongSoPhanVan": 2000, "bac": [{ "nguong": "0", "diem": "0" }, { "nguong": "300", "diem": "6" }, { "nguong": "400", "diem": "10" }] },
+      { "maChiTieu": "BAO_CAO_DUNG_HAN", "trongSoPhanVan": 2000, "bac": [{ "nguong": "0", "diem": "0" }, { "nguong": "10000", "diem": "10" }] }
+    ]
+  },
+  "boKpi": ["ks1", "ks2", "ks3", "cht1", "dt1"],
+  "viec": [
+    { "khoa": "v1", "nguoiGiao": "cht1", "nguoiThucHien": "ks1", "tieuDe": "Kiểm tra cốt thép trụ T2 trước khi đổ bê tông (giả lập)", "han": "HOM_NAY+7", "uuTien": "CAO", "danhMuc": ["Đối chiếu bản vẽ", "Đo khoảng cách cốt đai", "Chụp ảnh hiện trường"], "buoc": "NHAN" },
+    { "khoa": "v2", "nguoiGiao": "cht1", "nguoiThucHien": "ks2", "tieuDe": "Lập biện pháp thi công mố M1 (giả lập)", "han": "HOM_NAY+5", "uuTien": "BINH_THUONG", "buoc": "CHO_NHAN" },
+    { "khoa": "v3", "nguoiGiao": "cht1", "nguoiThucHien": "ks3", "tieuDe": "Tổng hợp khối lượng đắp nền tuần này (giả lập)", "han": "HOM_NAY+3", "uuTien": "BINH_THUONG", "buoc": "HOAN_THANH", "ketQua": "Đã tổng hợp, gửi kèm bảng tính (giả lập).", "chatLuong": 4, "nhanXet": "Đúng hạn, số liệu khớp nhật ký." },
+    { "khoa": "v4", "nguoiGiao": "dt1", "nguoiThucHien": "ks1", "tieuDe": "Đo bóc khối lượng phát sinh rãnh thoát nước (giả lập)", "han": "HOM_NAY+10", "uuTien": "THAP", "buoc": "CHO_DUYET_KET_QUA", "ketQua": "Đã đo bóc, chờ phòng kế hoạch xem (giả lập)." }
+  ],
+  "baoCao": {
+    "ma": "GL-M20-BC-THANG",
+    "ten": "Báo cáo tháng cá nhân giả lập M20",
+    "chuKy": "THANG",
+    "hanNgayTrongKy": 28,
+    "hanGio": "17:00",
+    "nguoiLap": ["ks1", "ks2", "ks3", "cht1", "dt1"],
+    "phan": [
+      { "loai": "VIEC_TRONG_KY", "tieuDe": "Việc trong kỳ", "batBuoc": false },
+      { "loai": "VIET_TAY", "tieuDe": "Kết quả nổi bật", "goiY": "Ghi ngắn 3–5 ý.", "batBuoc": true },
+      { "loai": "KE_HOACH_KY_SAU", "tieuDe": "Kế hoạch tháng sau", "batBuoc": false }
+    ],
+    "nop": { "nguoiLap": "ks3", "vietTay": "Hoàn thành tổng hợp khối lượng đắp nền; phối hợp kiểm tra cốt thép trụ T2 (giả lập)." }
+  }
+}
