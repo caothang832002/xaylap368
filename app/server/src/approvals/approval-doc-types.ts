@@ -24,6 +24,7 @@ export const DOC_TYPES = [
   'DE_NGHI_CHI',
   'KPI',
   'BANG_LUONG',
+  'BANG_THUONG_KPI',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -115,6 +116,8 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   // M19-5 (docs/52 mục 4.6): bảng lương — mặc định cấp 1 kế toán trưởng, cấp 2 ban giám đốc (toàn công ty). Bảng mặc định do phiên tự
   // động đặt, chưa phải quy chế của 368 (368 sửa ở bảng hạn mức).
   BANG_LUONG: [{ bac: 1, dieuKien: [], cap: [level(1, ['KE_TOAN_TRUONG'], 'TOAN_CONG_TY'), level(2, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
+  // M20-6c (docs/53 mục 3.3): bảng thưởng KPI cá nhân (`kpiCaNhan.thuong`) — ban giám đốc duyệt (toàn công ty). Quy chế nội bộ 368.
+  BANG_THUONG_KPI: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -270,6 +273,17 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     docInfo: async (db, id) => {
       const r = await db.payrollPeriod.findUnique({ where: { id } });
       return r && { projectId: null, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Bảng lương tháng ${r.month.toISOString().slice(0, 7)}` };
+    },
+  },
+  // M20-6c: chứng từ là một lần trình bảng thưởng KPI (KpiBonusTable, toàn công ty, không có số tiền tổng). Trình, duyệt ở trang cấu hình
+  // KPI cá nhân (src/kpi).
+  BANG_THUONG_KPI: {
+    ten: 'Bảng thưởng KPI cá nhân',
+    soTien: 'KHONG',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.kpiBonusTable.findUnique({ where: { id } });
+      return r && { projectId: null, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Bảng thưởng KPI cá nhân trình ngày ${r.createdAt.toISOString().slice(0, 10)}` };
     },
   },
   // Tờ trình khác: không có bảng chứng từ riêng; số tiền, dự án, hợp đồng, số ngày do người trình nhập. Trình, duyệt qua API chung.

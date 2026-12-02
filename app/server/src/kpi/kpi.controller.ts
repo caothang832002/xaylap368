@@ -16,13 +16,18 @@
 //   sensitive-routes.ts. Lập, sửa, chốt bộ cá nhân: trưởng đơn vị hoặc người có KPI_LAP / KPI_CA_NHAN_CAU_HINH toàn công ty; không với bộ của mình.
 // - PL-63 (CHUA-DOI-CHIEU): quy chế đánh giá trống thì kết quả "chỉ để tham khảo"; không quy tắc nào chặn. Ba bước đánh giá, duyệt theo
 //   trưởng đơn vị, cảnh báo tỷ lệ phân bổ, gợi ý thưởng sang lương: việc M20-6b, M20-6c.
+// M20-6c (docs/53 mục 3.3, 4.6): bảng thưởng `kpiCaNhan.thuong` trình ban giám đốc duyệt qua M14 loại BANG_THUONG_KPI (bản chụp KpiBonusTable).
+// - Trình: người có KPI_CA_NHAN_CAU_HINH; bảng trống, bảng đang chờ duyệt, bảng đã duyệt thì không trình.
+// - Duyệt xong mà bảng trong cấu hình vẫn đúng bản chụp: `thuongDaDuyet` = true (lương nhận nguồn TINH thay cho GOI_Y_CHUA_XAC_NHAN).
+// - Sửa bảng thưởng ở cấu hình: bảng về "chưa duyệt"; bản đang chờ duyệt thành THAY_THE và phiên duyệt bị hủy.
+// - Quy chế nội bộ của 368, không phải quy tắc pháp lý; không chặn gì ở phân hệ lương.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { can, canAnywhere, inProjectSet, visibleProjects, type UserContext } from '../access/user-context.js';
 import { isPersonLevel, type LevelSpec } from '../approvals/approval-calc.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
-import { decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -75,6 +80,9 @@ const ReturnInput = z.object({ lyDo: zReason, thayCho: zUuid.nullable().optional
 const BulkInput = z.object({ donViId: zUuid, gomDonViCon: z.boolean().optional(), loaiKy: z.enum(['THANG', 'QUY', 'NAM']), tuNgay: z.string(), denNgay: z.string(), mauId: zUuid.nullable().optional() });
 const zPointText = z.union([z.string(), z.number()]).transform((v) => String(v)).pipe(z.string().regex(/^\d{1,6}(?:\.\d{1,4})?$/, 'Điểm là số không âm, tối đa 4 chữ số lẻ.'));
 const zRegulation = z.object({ so: z.string().trim().min(1).max(200), ngayBanHanh: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), tepId: zUuid.nullable().optional() }).nullable().optional();
+const BonusSubmitInput = z.object({ ghiChu: zText(1000) });
+const BonusDecideInput = z.object({ thayCho: zUuid.nullable().optional(), yKien: z.string().trim().max(2000).optional() });
+const BonusReturnInput = z.object({ lyDo: zReason, thayCho: zUuid.nullable().optional() });
 const PersonalConfigInput = z.object({
   ky: z.enum(['THANG', 'QUY', 'NAM']),
   coTuDanhGia: z.boolean(),
@@ -853,9 +861,106 @@ export class KpiController {
     const normalized = kpiCaNhanConfigFrom(stored);
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: KPI_CA_NHAN_SETTING_KEY }, create: { key: KPI_CA_NHAN_SETTING_KEY, value: normalized as unknown as Prisma.InputJsonValue }, update: { value: normalized as unknown as Prisma.InputJsonValue } });
+      // M20-6c: bảng thưởng đổi khi đang chờ duyệt — bản chờ duyệt không còn là bảng đang dùng: hủy phiên, đánh dấu THAY_THE.
+      if (thuongChanged) {
+        const pending = await tx.kpiBonusTable.findMany({ where: { status: 'CHO_DUYET' }, select: { id: true } });
+        for (const b of pending) {
+          await cancelDocumentApproval(tx, me, 'BANG_THUONG_KPI', b.id, 'Bảng thưởng đã được sửa ở cấu hình KPI cá nhân.');
+          await tx.kpiBonusTable.update({ where: { id: b.id }, data: { status: 'THAY_THE', decidedAt: new Date() } });
+        }
+      }
       await writeAudit(tx, { entityType: 'AppSetting', entityId: KPI_CA_NHAN_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: normalized });
     });
     return { ...normalized, quyCheThongBao: regulationNotice(normalized), coTheSua: true };
+  }
+
+  // ---------------------------------------------------------------- M20-6c: duyệt bảng thưởng KPI (M14 loại BANG_THUONG_KPI)
+
+  /** Các lần trình bảng thưởng (mới nhất trước) — người có KPI_CA_NHAN_CAU_HINH hoặc ban giám đốc (vai trò duyệt mặc định). */
+  @Get('chi-tieu/ca-nhan/bang-thuong')
+  async bonusTables(@CurrentUser() me: UserContext) {
+    this.requireBonusViewer(me);
+    const [rows, config] = await Promise.all([this.prisma.kpiBonusTable.findMany({ orderBy: { createdAt: 'desc' }, take: 50 }), kpiCaNhanConfig(this.prisma)]);
+    return { bangHienTai: config.thuong, daDuyet: config.thuongDaDuyet, lanTrinh: rows.map((r) => this.bonusView(r, config)) };
+  }
+
+  /** Trình bảng thưởng đang ở cấu hình (chụp lại) cho ban giám đốc duyệt. */
+  @Post('chi-tieu/ca-nhan/bang-thuong/trinh')
+  async submitBonusTable(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'KPI_CA_NHAN_CAU_HINH', null);
+    const input = parseInput(BonusSubmitInput, body ?? {});
+    const config = await kpiCaNhanConfig(this.prisma);
+    if (config.thuong.length === 0) throw new ConflictException('Bảng thưởng đang trống — chưa có gì để trình.');
+    if (config.thuongDaDuyet) throw new ConflictException('Bảng thưởng hiện tại đã được duyệt.');
+    const row = await this.prisma.$transaction(async (tx) => {
+      if (await tx.kpiBonusTable.findFirst({ where: { status: 'CHO_DUYET' }, select: { id: true } })) throw new ConflictException('Đang có một bảng thưởng chờ duyệt.');
+      const created = await tx.kpiBonusTable.create({ data: { content: config.thuong as unknown as Prisma.InputJsonValue, createdById: me.userId, note: input.ghiChu } });
+      await startDocumentApproval(tx, this.prisma, me, 'BANG_THUONG_KPI', created.id, this.bonusInfo(created));
+      await writeAudit(tx, { entityType: 'KpiBonusTable', entityId: created.id, action: 'TRINH', projectId: null, userId: me.userId, after: { bang: config.thuong } });
+      return created;
+    });
+    return this.bonusView(row, config);
+  }
+
+  @Post('chi-tieu/ca-nhan/bang-thuong/:id/duyet')
+  async approveBonusTable(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const input = parseInput(BonusDecideInput, body ?? {});
+    const row = await this.pendingBonus(id);
+    await this.prisma.$transaction(async (tx) => {
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'BANG_THUONG_KPI', row.id, { decision: 'DUYET', comment: input.yKien ?? null, onBehalfOfId: input.thayCho ?? null, legacy: { info: this.bonusInfo(row), submittedById: row.createdById, submittedAt: row.createdAt } });
+      if (result.status !== 'DA_DUYET') {
+        await writeAudit(tx, { entityType: 'KpiBonusTable', entityId: row.id, action: 'DUYET_CAP', projectId: null, userId: me.userId, after: { phienDuyet: result.requestId, capDangCho: result.currentLevel } });
+        return;
+      }
+      const changed = await tx.kpiBonusTable.updateMany({ where: { id: row.id, status: 'CHO_DUYET' }, data: { status: 'DA_DUYET', decidedById: me.userId, decidedAt: new Date() } });
+      if (changed.count !== 1) throw new ConflictException('Bảng thưởng vừa được người khác xử lý. Hãy tải lại.');
+      // Bảng trong cấu hình vẫn đúng bản chụp thì đánh dấu đã duyệt (sửa bảng khi chờ duyệt đã chuyển bản này sang THAY_THE).
+      const setting = await tx.appSetting.findUnique({ where: { key: KPI_CA_NHAN_SETTING_KEY } });
+      const current = kpiCaNhanConfigFrom(setting?.value);
+      const same = JSON.stringify(current.thuong) === JSON.stringify(kpiCaNhanConfigFrom({ thuong: row.content }).thuong);
+      if (same) {
+        const value = { ...current, thuongDaDuyet: true };
+        await tx.appSetting.update({ where: { key: KPI_CA_NHAN_SETTING_KEY }, data: { value: value as unknown as Prisma.InputJsonValue } });
+      }
+      await writeAudit(tx, { entityType: 'KpiBonusTable', entityId: row.id, action: 'DUYET', projectId: null, userId: me.userId, after: { trangThai: 'DA_DUYET', phienDuyet: result.requestId, apDung: same } });
+    });
+    return this.bonusTables(me);
+  }
+
+  @Post('chi-tieu/ca-nhan/bang-thuong/:id/tra-lai')
+  async returnBonusTable(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const input = parseInput(BonusReturnInput, body);
+    const row = await this.pendingBonus(id);
+    await this.prisma.$transaction(async (tx) => {
+      await decideDocumentApproval(tx, this.prisma, me, 'BANG_THUONG_KPI', row.id, { decision: 'TRA_LAI', comment: input.lyDo, onBehalfOfId: input.thayCho ?? null, legacy: { info: this.bonusInfo(row), submittedById: row.createdById, submittedAt: row.createdAt } });
+      const changed = await tx.kpiBonusTable.updateMany({ where: { id: row.id, status: 'CHO_DUYET' }, data: { status: 'TRA_LAI', decidedById: me.userId, decidedAt: new Date(), returnReason: input.lyDo } });
+      if (changed.count !== 1) throw new ConflictException('Bảng thưởng vừa được người khác xử lý. Hãy tải lại.');
+      await writeAudit(tx, { entityType: 'KpiBonusTable', entityId: row.id, action: 'TRA_LAI', projectId: null, userId: me.userId, after: { lyDo: input.lyDo } });
+    });
+    return this.bonusTables(me);
+  }
+
+  private async pendingBonus(id: string) {
+    const row = await this.prisma.kpiBonusTable.findUnique({ where: { id: parseInput(zUuid, id) } });
+    if (!row) throw new NotFoundException('Không tìm thấy lần trình bảng thưởng.');
+    if (row.status !== 'CHO_DUYET') throw new ConflictException('Bảng thưởng này không còn chờ duyệt.');
+    return row;
+  }
+
+  private bonusInfo(r: { createdById: string; createdAt: Date }): DocInfo {
+    return { projectId: null, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Bảng thưởng KPI cá nhân trình ngày ${r.createdAt.toISOString().slice(0, 10)}` };
+  }
+
+  private bonusView(r: { id: string; content: unknown; status: string; note: string | null; createdById: string; createdAt: Date; decidedById: string | null; decidedAt: Date | null; returnReason: string | null }, config: { thuong: unknown }) {
+    const content = kpiCaNhanConfigFrom({ thuong: r.content }).thuong;
+    return {
+      id: r.id, trangThai: r.status, bang: content, laBangHienTai: JSON.stringify(content) === JSON.stringify(config.thuong), ghiChu: r.note,
+      nguoiTrinhId: r.createdById, trinhLuc: r.createdAt, nguoiQuyetDinhId: r.decidedById, quyetDinhLuc: r.decidedAt, lyDoTraLai: r.returnReason,
+    };
+  }
+
+  private requireBonusViewer(me: UserContext): void {
+    if (me.external || !(can(me, 'KPI_CA_NHAN_CAU_HINH', null) || me.roles.some((r) => r.projectId === null && (r.role === 'BAN_GIAM_DOC' || r.role === 'QUAN_TRI')))) throw new ForbiddenException('Chỉ người cấu hình KPI cá nhân hoặc ban giám đốc xem được bảng thưởng.');
   }
 
   private async visiblePersonal(me: UserContext, filter: { donViId?: string; nhanVienId?: string; tuNgay?: string }) {

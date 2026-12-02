@@ -13,6 +13,8 @@
 //   (payroll-cost.ts). Chứng từ xuất kế toán BANG_LUONG và báo cáo chênh lệch với chi phí nhân công nội bộ là việc M19-6b.
 // - M19-6: phiếu lương (cả kỳ cho LUONG_XEM; của chính mình sau khi chốt), danh sách chuyển khoản (chỉ LUONG_CHOT, xuất nhạy cảm
 //   HO_SO_NHAN_SU — bố cục riêng của phần mềm, không phải mẫu ngân hàng nào), ghi nhận đã chi (DA_CHOT → DA_CHI, không nối ngân hàng).
+// - M20-6c (docs/53 mục 4.6): thành phần cách tính KPI nhận giá trị bằng "lấy gợi ý thưởng từ KPI" (payroll-kpi.ts); bảng thưởng KPI trống
+//   thì không có nút (cờ coGoiYThuongKpi) và API từ chối. Sửa khoản KPI bắt buộc lý do; bỏ sửa trả về giá trị gợi ý đã lấy.
 // - Hủy chốt: kế toán trưởng, có lý do, khi kỳ chưa chi (DA_CHI) và kỳ quản trị (M15-3) của tháng chưa khóa; kỳ về NHAP để sửa, trình lại.
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
@@ -50,6 +52,8 @@ import {
 } from './payroll-calc.js';
 import { LUONG_SETTING_KEY, luongConfig, luongConfigFrom, type LuongConfig } from './payroll-config.js';
 import { buildCostSplits, syncPayrollCost } from './payroll-cost.js';
+import { kpiBonusAmount } from './payroll-kpi.js';
+import { gradeOf, gradeTableAt, kpiCaNhanConfig } from '../kpi/kpi-personal.js';
 import { gapRows, laborGapParts } from './payroll-labor-gap.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -62,7 +66,7 @@ const ComponentInput = z.object({
   ma: z.string().trim().min(1).max(40),
   ten: z.string().trim().min(1, 'Cần tên thành phần.').max(200),
   loai: z.enum(['THU_NHAP', 'KHAU_TRU', 'DONG_GOP_CONG_TY']),
-  cachTinh: z.enum(['CO_DINH_THEO_HD', 'THEO_CONG', 'THEO_GIO', 'NHAP_TAY', 'NHAP_TEP', 'CONG_THUC_NOI_BO', 'THEO_QUY_TAC_PHAP_LY']),
+  cachTinh: z.enum(['CO_DINH_THEO_HD', 'THEO_CONG', 'THEO_GIO', 'NHAP_TAY', 'NHAP_TEP', 'CONG_THUC_NOI_BO', 'THEO_QUY_TAC_PHAP_LY', 'KPI']),
   khoanHopDong: zText(120),
   soTien: zMoney.nullable().optional(),
   loaiGio: z.enum(HOUR_KINDS as unknown as [string, ...string[]]).nullable().optional(),
@@ -109,6 +113,7 @@ const ItemInput = z.object({
   boSua: z.boolean().optional(),
   lyDo: zText(500),
 });
+const KpiBonusInput = z.object({ thanhPhanId: zUuid.nullable().optional() });
 const DecideInput = z.object({ yKien: zText(1000), thayCho: zUuid.nullable().optional() });
 const PaidInput = z.object({ ngay: zDate, chungTu: z.string().trim().min(1, 'Cần số chứng từ chi.').max(120) });
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(1000) });
@@ -362,7 +367,21 @@ export class PayrollController {
     if (!item) throw new NotFoundException('Không tìm thấy khoản trong dòng lương.');
     const input = parseInput(ItemInput, body);
     let data: Prisma.PayrollLineItemUpdateInput;
-    if (input.boSua) {
+    const component = await this.prisma.payComponent.findUniqueOrThrow({ where: { id: item.componentId } });
+    if (component.method === 'KPI') {
+      // M20-6c: bỏ sửa / lấy gợi ý → về giá trị gợi ý thưởng đã lấy từ KPI (nguồn theo bảng thưởng đã duyệt hay chưa); sửa số phải có lý do.
+      if (input.boSua || input.layGoiY) {
+        const approved = (await kpiCaNhanConfig(this.prisma)).thuongDaDuyet;
+        data = item.suggestedAmount === null
+          ? { amount: null, source: 'NHAP_TAY', editedById: null, editedAt: null, editReason: null }
+          : { amount: item.suggestedAmount, source: approved ? 'TINH' : 'GOI_Y_CHUA_XAC_NHAN', editedById: null, editedAt: null, editReason: null };
+      } else {
+        if (input.soTien === undefined) throw new BadRequestException('Cần số tiền, hoặc bỏ sửa.');
+        if (!input.lyDo) throw new BadRequestException('Sửa khoản thưởng theo KPI phải ghi lý do.');
+        if (input.soTien !== null && input.soTien < 0n) throw new BadRequestException('Số tiền không được âm.');
+        data = { amount: input.soTien, source: 'NHAP_TAY', editedById: me.userId, editedAt: new Date(), editReason: input.lyDo };
+      }
+    } else if (input.boSua) {
       data = { editedById: null, editedAt: null, editReason: null };
     } else if (input.layGoiY) {
       if (item.suggestedAmount === null) throw new ConflictException('Khoản này không có giá trị gợi ý (quy tắc chưa có tham số).');
@@ -371,7 +390,6 @@ export class PayrollController {
       if (input.soTien === undefined) throw new BadRequestException('Cần số tiền, hoặc lấy gợi ý, hoặc bỏ sửa.');
       if (item.source === 'TINH' && !item.editedAt && !input.lyDo) throw new BadRequestException('Ghi đè khoản tính tự động phải ghi lý do.');
       if (input.soTien !== null && input.soTien < 0n) throw new BadRequestException('Số tiền không được âm.');
-      const component = await this.prisma.payComponent.findUniqueOrThrow({ where: { id: item.componentId } });
       data = { amount: input.soTien, source: component.method === 'NHAP_TEP' ? 'NHAP_TEP' : 'NHAP_TAY', editedById: me.userId, editedAt: new Date(), editReason: input.lyDo };
     }
     await this.prisma.$transaction(async (tx) => {
@@ -381,6 +399,60 @@ export class PayrollController {
       await writeAudit(tx, { entityType: 'PayrollLine', entityId: line.id, action: input.boSua ? 'BO_SUA' : input.layGoiY ? 'LAY_GOI_Y' : 'SUA', projectId: null, userId: me.userId, after: { khoan: item.componentId, lyDo: input.lyDo } });
     });
     return this.detail(me, period.id);
+  }
+
+  /**
+   * M20-6c (docs/53 mục 4.6; kiểm thử M20 số 12 phần thưởng): "lấy gợi ý thưởng từ KPI" — ghi vào khoản thành phần cách tính KPI của từng
+   * dòng theo bảng `kpiCaNhan.thuong` và bộ KPI cá nhân đã duyệt (quy tắc chọn bộ, tính tiền, nguồn: payroll-kpi.ts). Chỉ kỳ nháp, người lập lương.
+   */
+  @Post('bang-luong/:id/lay-thuong-kpi')
+  async pullKpiBonus(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireMaker(me);
+    const period = await this.findPeriod(id);
+    if (period.status !== 'NHAP') throw new ConflictException('Chỉ lấy gợi ý thưởng cho kỳ lương đang nháp.');
+    const input = parseInput(KpiBonusInput, body ?? {});
+    const config = await kpiCaNhanConfig(this.prisma);
+    if (config.thuong.length === 0) throw new ConflictException('Bảng thưởng KPI cá nhân đang trống — không có gợi ý thưởng.');
+    const lines = await this.prisma.payrollLine.findMany({ where: { periodId: period.id }, include: { employee: { select: { userId: true, code: true, fullName: true } }, items: true }, orderBy: { employee: { code: 'asc' } } });
+    const used = new Set(lines.flatMap((l) => l.items.map((i) => i.componentId)));
+    const kpiComponents = await this.prisma.payComponent.findMany({ where: { method: 'KPI', id: { in: [...used] } }, orderBy: [{ seq: 'asc' }, { code: 'asc' }] });
+    const component = input.thanhPhanId ? kpiComponents.find((c) => c.id === input.thanhPhanId) : kpiComponents.length === 1 ? kpiComponents[0] : undefined;
+    if (input.thanhPhanId && !component) throw new BadRequestException('Thành phần đã chọn không phải thành phần thưởng theo KPI của kỳ lương này.');
+    if (!component) {
+      if (kpiComponents.length === 0) throw new ConflictException('Kỳ lương chưa có thành phần lương cách tính KPI. Thêm thành phần ở cấu hình rồi tính lại kỳ.');
+      throw new BadRequestException('Kỳ lương có nhiều thành phần thưởng theo KPI — chọn một thành phần.');
+    }
+    const end = monthEnd(period.month);
+    const cards = lines.length
+      ? await this.prisma.kpiScorecard.findMany({ where: { objectKind: 'CA_NHAN', status: 'DA_DUYET', employeeId: { in: lines.map((l) => l.employeeId) }, toDate: { lte: end } }, orderBy: [{ toDate: 'desc' }, { approvedAt: 'desc' }] })
+      : [];
+    const elsewhere = cards.length
+      ? new Set((await this.prisma.payrollLineItem.findMany({ where: { kpiScorecardId: { in: cards.map((c) => c.id) }, line: { periodId: { not: period.id } } }, select: { kpiScorecardId: true } })).map((r) => r.kpiScorecardId))
+      : new Set<string | null>();
+    const source = config.thuongDaDuyet ? 'TINH' : 'GOI_Y_CHUA_XAC_NHAN';
+    const rounding = { mode: component.roundingMode as RoundingMode, unit: component.roundingUnit };
+    const taken: { nhanVienId: string; ma: string; hoTen: string; boKpiId: string; xepLoai: string }[] = [];
+    const skipped: { nhanVienId: string; ma: string; hoTen: string; lyDo: string }[] = [];
+    await this.prisma.$transaction(async (tx) => {
+      for (const l of lines) {
+        const who = { nhanVienId: l.employeeId, ma: l.employee.code, hoTen: l.employee.fullName };
+        const item = l.items.find((i) => i.componentId === component.id);
+        if (!item) continue;
+        if (l.employee.userId && l.employee.userId === me.userId) { skipped.push({ ...who, lyDo: 'Dòng lương của chính bạn — người khác lấy gợi ý.' }); continue; }
+        if (item.editedAt) { skipped.push({ ...who, lyDo: 'Khoản đã sửa tay — giữ nguyên (bỏ sửa để lấy lại gợi ý).' }); continue; }
+        const card = cards.find((c) => c.employeeId === l.employeeId && !elsewhere.has(c.id));
+        if (!card) { skipped.push({ ...who, lyDo: 'Chưa có bộ KPI cá nhân đã duyệt kết thúc trước cuối tháng lương (hoặc bộ đã lấy vào kỳ lương khác).' }); continue; }
+        const grade = gradeOf(gradeTableAt(config, card.toDate.toISOString().slice(0, 10)), card.totalScore === null ? null : BigInt(card.totalScore.mul(10_000).toFixed(0)));
+        const outcome = kpiBonusAmount(config.thuong, grade, segmentsFromJson(l.contracts).at(-1) ?? null, rounding);
+        if ('problem' in outcome) { skipped.push({ ...who, lyDo: outcome.problem }); continue; }
+        await tx.payrollLineItem.update({ where: { id: item.id }, data: { amount: outcome.amount, suggestedAmount: outcome.amount, source, kpiScorecardId: card.id, editedById: null, editedAt: null, editReason: null } });
+        await this.recomputeLine(tx, l.id);
+        taken.push({ ...who, boKpiId: card.id, xepLoai: grade! });
+      }
+      // Vết không ghi số tiền.
+      await writeAudit(tx, { entityType: 'PayrollPeriod', entityId: period.id, action: 'LAY_THUONG_KPI', projectId: null, userId: me.userId, after: { thanhPhan: component.code, nguon: source, soDong: taken.length, boQua: skipped.length } });
+    });
+    return { ...(await this.detail(me, period.id)), layThuongKpi: { thanhPhanId: component.id, nguon: source, daLay: taken, boQua: skipped } };
   }
 
   /** Kiểm tra trước khi trình: chặn (thực lĩnh âm, có công mà không có hợp đồng) và cảnh báo. */
@@ -799,8 +871,8 @@ export class PayrollController {
     await this.saveLine(tx, line.id, components.map(componentDef), segmentsFromJson(line.contracts), line.work as WorkSnapshot, line.standardBp, line.items, rules, cfg);
   }
 
-  private async saveLine(tx: Db, lineId: string, defs: ComponentDef[], segments: ContractSegment[], work: WorkSnapshot, standardBp: number, prevItems: { componentId: string; amount: bigint | null; source: string; editedAt: Date | null }[], rules: Map<string, LegalRuleInput | null>, cfg: LuongConfig) {
-    const existing = new Map<string, ExistingItem>(prevItems.map((i) => [i.componentId, { amount: i.amount, source: i.source as ExistingItem['source'], edited: i.editedAt !== null }]));
+  private async saveLine(tx: Db, lineId: string, defs: ComponentDef[], segments: ContractSegment[], work: WorkSnapshot, standardBp: number, prevItems: { componentId: string; amount: bigint | null; source: string; editedAt: Date | null; suggestedAmount?: bigint | null }[], rules: Map<string, LegalRuleInput | null>, cfg: LuongConfig) {
+    const existing = new Map<string, ExistingItem>(prevItems.map((i) => [i.componentId, { amount: i.amount, source: i.source as ExistingItem['source'], edited: i.editedAt !== null, suggestedAmount: i.suggestedAmount ?? null }]));
     const input: WorkInput = { payBp: work.congTinhLuong, standardBp, overtime: work.phutLamThem, dependents: work.nguoiPhuThuoc };
     const items = computeLine(defs, segments, input, existing, rules, cfg);
     for (const it of items) {
@@ -859,9 +931,13 @@ export class PayrollController {
     const rules = await this.legalRules(monthEnd(p.month));
     const legalNotConfirmed = components.some((c) => c.method === 'THEO_QUY_TAC_PHAP_LY' && rules.get(c.legalRuleCode ?? '')?.legalStatus !== 'PHAP_CHE_XAC_NHAN');
     const salary = this.seeSalary(me);
+    const kpi = await kpiCaNhanConfig(this.prisma);
     return {
       ...this.periodHead(p),
       thongBaoPhapLy: legalNotConfirmed ? LEGAL_BANNER : null,
+      // M20-6c: nút "lấy gợi ý thưởng từ KPI" — kỳ nháp, người lập lương, có thành phần KPI, bảng thưởng không trống.
+      coGoiYThuongKpi: p.status === 'NHAP' && !me.external && can(me, 'LUONG_LAP', null) && kpi.thuong.length > 0 && components.some((c) => c.method === 'KPI'),
+      bangThuongKpiDaDuyet: kpi.thuongDaDuyet,
       bangCong: p.attendanceRefs,
       thanhPhan: components.map((c) => ({ id: c.id, ma: c.code, ten: c.name, loai: c.kind, cachTinh: c.method, maQuyTac: c.legalRuleCode })),
       dong: p.lines.map((l) => {
@@ -871,7 +947,7 @@ export class PayrollController {
           id: l.id, nhanVienId: l.employeeId, ma: l.employee.code, hoTen: l.employee.fullName, laCuaToi: l.employee.userId !== null && l.employee.userId === me.userId,
           congTinhLuong: l.payBp / FULL_BP, congChuan: l.standardBp / FULL_BP, cong: work,
           hopDong: own ? l.contracts : segmentsFromJson(l.contracts).map((s) => ({ hopDongId: s.hopDongId, so: s.so, tu: s.tu, den: s.den, cong: s.cong, luong: null, phuCap: null, luongDongBaoHiem: null })),
-          khoan: l.items.map((i) => ({ thanhPhanId: i.componentId, soTien: own ? money(i.amount) : null, nguon: i.source, goiY: own ? money(i.suggestedAmount) : null, maQuyTac: i.ruleCode, phienBanQuyTac: i.ruleVersion, daSuaTay: i.editedAt !== null, lyDoSua: i.editReason })),
+          khoan: l.items.map((i) => ({ thanhPhanId: i.componentId, soTien: own ? money(i.amount) : null, nguon: i.source, goiY: own ? money(i.suggestedAmount) : null, boKpiId: i.kpiScorecardId, maQuyTac: i.ruleCode, phienBanQuyTac: i.ruleVersion, daSuaTay: i.editedAt !== null, lyDoSua: i.editReason })),
           tongThuNhap: own ? money(l.grossIncome) : null,
           tongKhauTru: own ? money(l.totalDeduction) : null,
           truTamUng: own ? money(l.advanceDeduction) : null,

@@ -18,7 +18,7 @@ export const PAYROLL_LEGAL_RULES = [PL59_RULE_CODE, PL60_RULE_CODE] as const;
 export const LEGAL_BANNER = 'Các khoản bảo hiểm, thuế đang nhập tay hoặc theo gợi ý chưa được pháp chế xác nhận.';
 
 export type ComponentKind = 'THU_NHAP' | 'KHAU_TRU' | 'DONG_GOP_CONG_TY';
-export type CalcMethod = 'CO_DINH_THEO_HD' | 'THEO_CONG' | 'THEO_GIO' | 'NHAP_TAY' | 'NHAP_TEP' | 'CONG_THUC_NOI_BO' | 'THEO_QUY_TAC_PHAP_LY';
+export type CalcMethod = 'CO_DINH_THEO_HD' | 'THEO_CONG' | 'THEO_GIO' | 'NHAP_TAY' | 'NHAP_TEP' | 'CONG_THUC_NOI_BO' | 'THEO_QUY_TAC_PHAP_LY' | 'KPI';
 export type ItemSource = 'TINH' | 'NHAP_TAY' | 'GOI_Y_CHUA_XAC_NHAN' | 'NHAP_TEP';
 export type HourKind = 'THUONG' | 'NGAY_NGHI' | 'NGAY_LE' | 'TONG';
 export const HOUR_KINDS: readonly HourKind[] = ['THUONG', 'NGAY_NGHI', 'NGAY_LE', 'TONG'];
@@ -75,6 +75,9 @@ export function componentProblem(c: Omit<ComponentDef, 'id'>, earlierCodes: read
       if (!c.legalRuleCode || !(PAYROLL_LEGAL_RULES as readonly string[]).includes(c.legalRuleCode)) return `Cần mã quy tắc: ${PAYROLL_LEGAL_RULES.join(', ')}.`;
       if (c.legalRuleCode === PL59_RULE_CODE && !c.legalPart) return 'Thành phần theo PL-59 cần phần (khóa tỷ lệ trong tham số quy tắc, ví dụ NGUOI_LAO_DONG, CONG_TY).';
       if (c.legalRuleCode === PL60_RULE_CODE && c.kind !== 'KHAU_TRU') return 'Thuế thu nhập cá nhân (PL-60) phải là khoản khấu trừ.';
+      break;
+    case 'KPI':
+      if (c.kind !== 'THU_NHAP') return 'Thưởng theo KPI (cách tính KPI) phải là khoản thu nhập.';
       break;
     default:
       break;
@@ -273,6 +276,8 @@ export interface ExistingItem {
   source: ItemSource;
   /** Đã có người sửa tay (nhập số, lấy gợi ý): giữ nguyên khi tính lại. */
   edited: boolean;
+  /** M20-6c: gợi ý đã lưu (thành phần nguồn KPI giữ gợi ý thưởng đã lấy khi tính lại). */
+  suggestedAmount?: bigint | null;
 }
 
 export interface ItemResult {
@@ -358,6 +363,13 @@ export function computeLine(
       case 'NHAP_TEP':
         res.source = c.method === 'NHAP_TEP' ? 'NHAP_TEP' : 'NHAP_TAY';
         res.amount = prev?.amount ?? null;
+        break;
+      case 'KPI':
+        // M20-6c: giá trị do "lấy gợi ý thưởng từ KPI" ghi (nguồn GOI_Y_CHUA_XAC_NHAN hoặc TINH); tính lại giữ nguyên số, nguồn, gợi ý.
+        res.amount = prev?.amount ?? null;
+        res.source = prev && prev.amount !== null ? prev.source : 'NHAP_TAY';
+        res.suggestedAmount = prev?.suggestedAmount ?? null;
+        if (!prev || prev.amount === null) res.note = 'Chưa lấy gợi ý thưởng từ KPI.';
         break;
       case 'CONG_THUC_NOI_BO': {
         const env = new Map<string, Rational>(sorted.filter((x) => x.seq < c.seq || (x.seq === c.seq && x.code < c.code)).map((x) => [x.code, rat(values.get(x.code) ?? 0n)]));

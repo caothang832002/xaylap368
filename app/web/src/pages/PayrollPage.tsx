@@ -323,6 +323,20 @@ function SheetTab({ p, canEdit, reload }: { p: PeriodDetail; canEdit: boolean; r
     if (failed.length) setError(`Không lấy được gợi ý cho ${failed.length} dòng. ${failed.join(' ')}`);
     reload();
   };
+  // M20-6c (docs/53 mục 4.6): lấy gợi ý thưởng từ KPI cá nhân đã duyệt vào thành phần thưởng theo KPI (máy chủ chọn bộ, tính tiền, nguồn).
+  const pullKpi = async () => {
+    setBulk('Đang lấy gợi ý thưởng từ KPI…');
+    setError(null);
+    try {
+      const res = await api.post<{ layThuongKpi: { daLay: unknown[]; boQua: { hoTen: string; lyDo: string }[] } }>(`/bang-luong/${p.id}/lay-thuong-kpi`, {});
+      const skipped = res.layThuongKpi.boQua;
+      if (skipped.length) setError(`Đã lấy cho ${res.layThuongKpi.daLay.length} người; bỏ qua ${skipped.length}: ${skipped.map((x) => `${x.hoTen} — ${x.lyDo}`).join(' ')}`);
+    } catch (e) {
+      setError(errorText(e));
+    }
+    setBulk(null);
+    reload();
+  };
   const salaries = (f: (l: PeriodLine) => string | null) => sumMoney(p.dong.map(f));
   const columns: Column<PeriodLine>[] = [
     { key: 'nv', header: 'Nhân viên', wide: true, render: (l) => <><strong>{l.hoTen}</strong><div className="ui-chu-nho">{l.ma}{l.laCuaToi ? ' · dòng của bạn' : ''}</div></> },
@@ -353,7 +367,7 @@ function SheetTab({ p, canEdit, reload }: { p: PeriodDetail; canEdit: boolean; r
     { key: 'thuc', header: 'Thực lĩnh', numeric: true, render: (l) => (l.thucLinh === null ? moneyCell(null) : <strong>{formatMoney(l.thucLinh)}</strong>) },
     { key: 'cty', header: 'Công ty đóng', numeric: true, render: (l) => moneyCell(l.congTyDong) },
   ];
-  const suggestCols = canEdit ? p.thanhPhan.filter((c) => hasSuggestions(p.dong, c.id)) : [];
+  const suggestCols = canEdit ? p.thanhPhan.filter((c) => c.cachTinh !== 'KPI' && hasSuggestions(p.dong, c.id)) : [];
   return (
     <>
       <KpiRow>
@@ -370,6 +384,12 @@ function SheetTab({ p, canEdit, reload }: { p: PeriodDetail; canEdit: boolean; r
                 Lấy gợi ý cả cột {c.ten} ({suggestTargets(p.dong, c.id).length})
               </Button>
             ))}
+          </div>
+        )}
+        {p.coGoiYThuongKpi && (
+          <div className="ui-thanh" aria-label="Thưởng theo KPI">
+            <Button small variant="phu" disabled={bulk !== null} onClick={() => void pullKpi()}>Lấy gợi ý thưởng từ KPI</Button>
+            <span className="ui-chu-nho">{p.bangThuongKpiDaDuyet ? 'Bảng thưởng đã được ban giám đốc duyệt.' : 'Bảng thưởng chưa được duyệt — số lấy về là gợi ý chưa xác nhận.'} Quy chế nội bộ của 368.</span>
           </div>
         )}
         {bulk && <Notice passive>{bulk}</Notice>}

@@ -496,6 +496,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'MeetingSeries.secretaryId',
   'MeetingAttendee.userId',
   'MeetingSeriesAttendee.userId',
+  // M20-6c (docs/53 mục 3.3): người trình, người quyết định bảng thưởng KPI — chứng từ quản trị, giữ.
+  'KpiBonusTable.createdById',
+  'KpiBonusTable.decidedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

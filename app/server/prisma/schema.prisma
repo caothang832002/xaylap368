@@ -6357,6 +6357,31 @@ model KpiTemplate {
   jobTitleId  String?       @db.Uuid
 }
 
+enum KpiBonusTableStatus {
+  CHO_DUYET
+  DA_DUYET
+  TRA_LAI
+  THAY_THE
+}
+
+/// M20-6c (docs/53 mục 3.3, 4.6): một lần trình bảng thưởng KPI (`kpiCaNhan.thuong`) — chụp bảng lúc trình; ban giám đốc duyệt qua M14
+/// loại BANG_THUONG_KPI. Duyệt xong mà bảng trong cấu hình vẫn đúng bản chụp thì `kpiCaNhan.thuongDaDuyet` = true. Sửa bảng thưởng khi
+/// đang chờ duyệt thì bản chờ duyệt thành THAY_THE (phiên duyệt bị hủy). Quy chế nội bộ 368, không phải quy tắc pháp lý.
+model KpiBonusTable {
+  id           String              @id @default(uuid()) @db.Uuid
+  /// Bản chụp bảng thưởng: [{ xepLoai, heSoPhanVan, soTien }].
+  content      Json
+  status       KpiBonusTableStatus @default(CHO_DUYET)
+  note         String?
+  createdById  String              @db.Uuid
+  createdAt    DateTime            @default(now())
+  decidedById  String?             @db.Uuid
+  decidedAt    DateTime?
+  returnReason String?
+
+  @@index([status])
+}
+
 /// Bộ chỉ tiêu của một dự án hoặc một đơn vị trong một kỳ. projectId tùy chọn (bộ đơn vị) — miễn lớp lọc, bộ điều khiển tự lọc.
 model KpiScorecard {
   id            String             @id @default(uuid()) @db.Uuid
@@ -7238,6 +7263,8 @@ enum PayCalcMethod {
   NHAP_TEP
   CONG_THUC_NOI_BO
   THEO_QUY_TAC_PHAP_LY
+  /// M20-6c (docs/53 mục 4.6): thưởng theo KPI cá nhân — giá trị do người lập bấm "lấy gợi ý thưởng từ KPI" ở kỳ lương.
+  KPI
 }
 
 enum PayItemSource {
@@ -7378,12 +7405,15 @@ model PayrollLineItem {
   editedById      String?       @db.Uuid
   editedAt        DateTime?
   editReason      String?
+  /// M20-6c: bộ KPI cá nhân (đã duyệt) đã dùng để lấy gợi ý thưởng cho mục này — chống lấy một kỳ KPI vào hai kỳ lương. Cột mã, không quan hệ.
+  kpiScorecardId  String?       @db.Uuid
 
   line      PayrollLine  @relation(fields: [lineId], references: [id], onDelete: Cascade)
   component PayComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
 
   @@unique([lineId, componentId])
   @@index([componentId])
+  @@index([kpiScorecardId])
 }
 
 /// M19-6 (docs/52 mục 3.5, 4.8): phân bổ chi phí lương của một dòng khi chốt kỳ — theo điều động NHAN_VIEN đã xác nhận phủ tháng và tỷ lệ
