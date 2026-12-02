@@ -25,6 +25,16 @@ try {
   git fetch -q --prune origin 2>&1 | Out-Null
   git checkout -q -f main 2>&1 | Out-Null; git reset -q --hard origin/main; git clean -q -fd
 
+  # Kiểm chéo (docs/02 mục "Kiểm chéo", anh Cao Thắng đồng ý 03/12): kiểm tối đa 1 nhánh của làn kia trước.
+  . (Join-Path $PSScriptRoot 'kiem-cheo.ps1')
+  $goiAI = { param($tep)
+    $p = Start-Process -FilePath $agy -ArgumentList @('-p', '"Read the file .kiem-cheo-nhiem-vu.md in the current directory (Vietnamese) and carry out exactly what it says."', '--dangerously-skip-permissions') -WorkingDirectory $W -NoNewWindow -PassThru -RedirectStandardOutput "$Cfg\log\agy-kiem-cheo.txt" -RedirectStandardError "$Cfg\log\agy-kiem-cheo-loi.txt"
+    if (-not $p.WaitForExit(20 * 60 * 1000)) { Stop-Process -Id $p.Id -Force }
+  }
+  $daKiem = @(KiemCheo -Toi 'Antigravity' -Ban 'Grok' -TienToBan 'grok' -NhanLoiBan 'Grok' -BaoCaoBan 'GROK-BAO-CAO.md' -CoSoDuLieu 'xaylap368_agy_kt' -GoiAI $goiAI)[-1]
+  if ($daKiem -eq $true) { return }
+  git checkout -q -f main 2>&1 | Out-Null; git reset -q --hard origin/main; git clean -q -fd
+
   $hangDoi = Get-Content 'docs\01-hang-doi-viec.md' -Encoding UTF8
   # Số lần Claude đã ghi "Agy lần N không đạt" trong dòng của một việc.
   function SoLanKhongDat([string]$dongViec) { ([regex]::Matches($dongViec, 'Agy lần \d+ không đạt')).Count }
