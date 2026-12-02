@@ -695,12 +695,23 @@ export class KpiController {
     if (others.length) await this.prisma.accessLog.create({ data: { kind: 'XEM_NHAY_CAM', userId: me.userId, username: me.username, category: 'HO_SO_NHAN_SU', projectId: null, method: 'GET', path: 'chi-tieu/ca-nhan', detail: { soBoCuaNguoiKhac: others.length } } });
     const config = await kpiCaNhanConfig(this.prisma);
     const names = await this.subjectNames(visible.map((v) => v.card));
+    // M20-7 (docs/53 mục 6.3): điểm từng bước của vòng đánh giá hiện tại và bước đang chờ, để bảng thẻ Cá nhân hiện cạnh nhau.
+    const reviews = visible.length ? await this.prisma.kpiPersonalReview.findMany({ where: { scorecardId: { in: visible.map((v) => v.card.id) } }, select: { scorecardId: true, round: true, step: true, totalScore: true } }) : [];
     return {
       quyChe: regulationNotice(config),
-      bo: visible.map(({ card }) => {
+      bo: visible.map(({ card, self }) => {
         const total = card.totalScore === null ? null : BigInt(card.totalScore.mul(10_000).toFixed(0));
         const locked = card.status === 'CHO_DUYET' || card.status === 'DA_DUYET';
-        return { ...this.header(card, names), tongDiem: locked && total !== null ? formatPoint(total) : null, xepLoai: locked ? gradeOf(gradeTableAt(config, iso(card.toDate)), total) : null };
+        const mine = reviews.filter((r) => r.scorecardId === card.id && r.round === card.reviewRound);
+        const stepPoint = (step: ReviewStep) => {
+          const r = mine.find((x) => x.step === step);
+          return r?.totalScore ? formatPoint(BigInt(r.totalScore.mul(10_000).toFixed(0))) : null;
+        };
+        return {
+          ...this.header(card, names), laCuaToi: self, tongDiem: locked && total !== null ? formatPoint(total) : null, xepLoai: locked ? gradeOf(gradeTableAt(config, iso(card.toDate)), total) : null,
+          diemTuDanhGia: stepPoint('TU_DANH_GIA'), diemQuanLy: stepPoint('QUAN_LY_DANH_GIA'), diemDuyet: stepPoint('DUYET'),
+          buocDangCho: card.status === 'CHO_DUYET' ? pendingStep(config, new Set(mine.map((r) => r.step as ReviewStep))) : null,
+        };
       }),
     };
   }

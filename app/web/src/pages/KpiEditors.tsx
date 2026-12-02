@@ -27,7 +27,7 @@ import {
 } from '../kpi/model';
 import { href } from '../router';
 
-type ObjectKind = 'DU_AN' | 'DON_VI';
+type ObjectKind = 'DU_AN' | 'DON_VI' | 'CA_NHAN';
 
 const unitLookup = (library: readonly KpiLibraryItem[]) => (code: string): KpiUnit | null => library.find((k) => k.ma === code)?.donVi ?? null;
 

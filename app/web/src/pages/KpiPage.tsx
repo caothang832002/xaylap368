@@ -34,6 +34,7 @@ import {
 } from '../kpi/model';
 import { href } from '../router';
 import { DefinitionDialog, EditLinesDialog, TemplateDialog } from './KpiEditors';
+import { KpiPersonalTab, PersonalReviewPanel } from './KpiPersonal';
 
 interface ProjectOption {
   id: string;
@@ -433,7 +434,12 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn, onEditLi
   // Quyền chỉ để ẩn bớt nút; chưa tải được thông tin người dùng thì cứ hiện, máy chủ quyết định.
   const canLap = me === null || canDo(me, 'KPI_LAP', scope);
   const canAdjust = me === null || canDo(me, 'KPI_DIEU_CHINH', scope);
-  const history = useLoad(() => api.get<KpiCardHeader[]>(c.duAnId ? `/chi-tieu/bo?duAnId=${c.duAnId}` : `/chi-tieu/bo?donViId=${c.donViId ?? ''}`), [c.id]);
+  const personal = c.doiTuong === 'CA_NHAN';
+  // M20-7: xu hướng của bộ cá nhân lấy từ danh sách bộ cá nhân của cùng nhân viên.
+  const history = useLoad(
+    () => (personal ? api.get<{ bo: KpiCardHeader[] }>(`/chi-tieu/ca-nhan?nhanVienId=${c.nhanVienId ?? ''}`).then((r) => r.bo) : api.get<KpiCardHeader[]>(c.duAnId ? `/chi-tieu/bo?duAnId=${c.duAnId}` : `/chi-tieu/bo?donViId=${c.donViId ?? ''}`)),
+    [c.id],
+  );
   const points = trendSeries(Array.isArray(history.data) ? history.data : [], c);
   const live = c.trangThai === 'NHAP' || c.trangThai === 'DANG_THEO_DOI';
   // Dòng bị che mục tiêu, ngưỡng (không có quyền xem tiền): không sửa dòng trên màn hình để khỏi ghi đè số không thấy.
@@ -518,7 +524,7 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn, onEditLi
                 Chốt kỳ
               </ActionButton>
             )}
-            {c.trangThai === 'CHO_DUYET' && (
+            {c.trangThai === 'CHO_DUYET' && !personal && (
               <>
                 <ActionButton action={() => api.post(`/chi-tieu/bo/${c.id}/duyet`, {})} onDone={onReload}>
                   Duyệt
@@ -532,7 +538,7 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn, onEditLi
         }
       />
       <p className="ui-chu-phu">
-        <a href={href('chi-tieu/bo')}>← Bảng bộ chỉ tiêu</a> · Kỳ {c.tuNgay} – {c.denNgay}
+        <a href={href(personal ? 'chi-tieu/ca-nhan' : 'chi-tieu/bo')}>{personal ? '← Bộ chỉ tiêu cá nhân' : '← Bảng bộ chỉ tiêu'}</a> · Kỳ {c.tuNgay} – {c.denNgay}
         {c.nguoiLap ? ` · Người lập: ${c.nguoiLap}` : ''}
         {c.nguoiChot ? ` · Người chốt: ${c.nguoiChot}` : ''}
         {c.nguoiDuyet ? ` · Người duyệt: ${c.nguoiDuyet}` : ''}
@@ -548,6 +554,12 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn, onEditLi
         <Notice passive>{c.cachTinh}</Notice>
         <DataTable caption="Dòng chỉ tiêu" columns={columns} rows={c.dong} rowKey={(l) => l.id} empty={{ title: 'Bộ chưa có dòng chỉ tiêu nào.' }} />
       </Card>
+      {personal && <PersonalReviewPanel card={c} onReload={onReload} />}
+      {personal && c.trangThai === 'CHO_DUYET' && (
+        <p className="ui-chu-phu">
+          <Button small variant="phu" onClick={onReturn}>Trả lại</Button>
+        </p>
+      )}
       <Card title="Xu hướng 6 kỳ">
         <TrendChart points={points} />
       </Card>
@@ -689,6 +701,7 @@ export function KpiPage({ tab }: { tab: KpiTab }) {
       <PageHeader title="Chỉ tiêu" />
       <KpiTabs active={tab} />
       {tab === 'bo' && <KpiListTab me={me} />}
+      {tab === 'ca-nhan' && <KpiPersonalTab me={me} />}
       {tab === 'mau' && <KpiTemplatesTab me={me} />}
       {tab === 'thu-vien' && <KpiLibraryTab me={me} />}
     </section>

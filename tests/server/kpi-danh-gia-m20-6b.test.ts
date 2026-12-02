@@ -128,6 +128,8 @@ describe.skipIf(!hasDatabase)('M20-6b: API ba bước đánh giá cá nhân (Pos
       ['QUAN_LY_DANH_GIA', '7.5000', 'Quản lý trực tiếp nghỉ phép dài ngày'],
     ]);
     await post(mid, `/chi-tieu/bo/${ids.card}/quan-ly-danh-gia`, { dong: [{ dongId: manual, giaTri: 9 }] }, 409); // bước đã ghi
+    // M20-7 (docs/53 mục 6.3): bảng thẻ Cá nhân có điểm từng bước của vòng hiện tại và bước đang chờ.
+    expect((await get(staff, '/chi-tieu/ca-nhan')).bo).toEqual([expect.objectContaining({ id: ids.card, laCuaToi: true, diemTuDanhGia: '10.0000', diemQuanLy: '7.5000', diemDuyet: null, buocDangCho: 'DUYET' })]);
 
     // Tỷ lệ phân bổ vượt khuyến nghị: người duyệt thấy cảnh báo, vẫn duyệt được.
     await put(hr, '/chi-tieu/ca-nhan/cau-hinh', { ...baseConfig, xepLoai: [{ hieuLucTu: '2026-01-01', muc: [{ ten: 'Tốt', tu: '7', den: '10' }, { ten: 'Đạt', tu: '0', den: '6.9999' }] }], phanBo: [{ xepLoai: 'Tốt', toiDaPhanVan: 0 }] });
