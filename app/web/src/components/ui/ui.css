@@ -2131,3 +2131,20 @@ span.ui-o-goi-y {
     min-height: var(--vung-bam);
   }
 }
+
+/* M20-7b: một hàng nhiều ô nhập lặp lại (mức xếp loại, dòng thưởng); điện thoại tự xuống dòng, không tràn ngang. */
+.ui-hang-o {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--kc-2);
+}
+
+.ui-hang-o > * {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.ui-hang-o > button {
+  flex: 0 0 auto;
+}

@@ -35,6 +35,7 @@ import {
 import { href } from '../router';
 import { DefinitionDialog, EditLinesDialog, TemplateDialog } from './KpiEditors';
 import { KpiPersonalTab, PersonalReviewPanel } from './KpiPersonal';
+import { KpiPersonalConfigTab } from './KpiPersonalConfig';
 
 interface ProjectOption {
   id: string;
@@ -554,7 +555,7 @@ function CardBody({ card: c, me, onReload, onRecords, onEdit, onReturn, onEditLi
         <Notice passive>{c.cachTinh}</Notice>
         <DataTable caption="Dòng chỉ tiêu" columns={columns} rows={c.dong} rowKey={(l) => l.id} empty={{ title: 'Bộ chưa có dòng chỉ tiêu nào.' }} />
       </Card>
-      {personal && <PersonalReviewPanel card={c} onReload={onReload} />}
+      {personal && <PersonalReviewPanel card={c} me={me} onReload={onReload} />}
       {personal && c.trangThai === 'CHO_DUYET' && (
         <p className="ui-chu-phu">
           <Button small variant="phu" onClick={onReturn}>Trả lại</Button>
@@ -704,6 +705,7 @@ export function KpiPage({ tab }: { tab: KpiTab }) {
       {tab === 'ca-nhan' && <KpiPersonalTab me={me} />}
       {tab === 'mau' && <KpiTemplatesTab me={me} />}
       {tab === 'thu-vien' && <KpiLibraryTab me={me} />}
+      {tab === 'cau-hinh-ca-nhan' && <KpiPersonalConfigTab />}
     </section>
   );
 }

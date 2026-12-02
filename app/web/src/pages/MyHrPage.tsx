@@ -2,6 +2,7 @@
 // "Thêm"): công tháng này, phép còn lại, gửi đơn nghỉ, phiếu lương các kỳ đã chốt, hợp đồng, chứng chỉ sắp hết hạn, khóa đào tạo được giao.
 // Chỉ đọc dữ liệu của chính mình qua các đường dẫn máy chủ đã mở cho "chính mình" (không cần quyền thêm). Vùng bấm tối thiểu 44px; không
 // dùng bảng nhiều cột để không tràn ngang ở 390px.
+// M20-7b (docs/53 mục 6.4 số 4): khối "KPI kỳ này" — điểm tạm tính, bước đang chờ, nút tự đánh giá (máy chủ kiểm đúng người, đúng bước).
 import { Fragment, useState } from 'react';
 import { api } from '../api';
 import { errorText, Status, useLoad } from '../components/common';
@@ -9,7 +10,9 @@ import { Button, Card, CheckInput, Collapsible, DateInput, Kpi, KpiRow, Notice, 
 import { formatDate, formatMoney } from '../format';
 import { leaveProblems, leaveSymbols, sumCells, waitingForMe, type AttendanceSymbol, type LeaveBalanceView, type LeaveRow } from '../hr/attendance';
 import { CONTRACT_STATUS_LABELS, contractTone, HIDDEN_TEXT, SALARY_UNIT_LABELS, STATUS_LABELS, todayVn, TRAINING_RESULT_LABELS, type ContractSummary, type ContractTermsView, type EmployeeDetail } from '../hr/model';
+import { formatPointText, pickCurrentPersonal, REVIEW_STEP_LABEL, STATUS_LABEL, type KpiCardDetail, type PersonalList } from '../kpi/model';
 import { href } from '../router';
+import { RegulationBanner, StepDialog } from './KpiPersonal';
 import { LeaveTable } from './LeavePage';
 
 interface Payslip { kyId: string; thang: string; congTinhLuong: number; congChuan: number; khoan: { ma: string; ten: string; loai: string; soTien: string | null }[]; tongThuNhap: string; tongKhauTru: string; truTamUng: string; thucLinh: string }
@@ -57,6 +60,7 @@ function Mine({ e }: { e: EmployeeDetail }) {
         <Kpi label={`Phép còn lại ${year}`} value={balance.data ? balance.data.conLai : '…'} note={balance.data && !balance.data.daNhap ? 'Phòng nhân sự chưa nhập số phép' : undefined} />
         <Kpi label="Chứng chỉ sắp hết, đã hết" value={certs.data ? expiring.length : '…'} tone={expiring.length ? 'cho' : undefined} />
       </KpiRow>
+      <MyKpiCard employeeId={e.id} />
       {toApprove > 0 && <Notice tone="cho">Có {toApprove} đơn nghỉ đang chờ bạn duyệt. <a href={href('nhan-su/don-nghi')}>Mở danh sách chờ duyệt</a></Notice>}
 
       <Card title="Gửi đơn nghỉ">
@@ -126,6 +130,41 @@ function Mine({ e }: { e: EmployeeDetail }) {
       </Card>
       <p><a href={href(`nhan-su/${e.id}`)}>Xem đủ hồ sơ của tôi</a></p>
     </>
+  );
+}
+
+function MyKpiCard({ employeeId }: { employeeId: string }) {
+  const list = useLoad(() => api.get<PersonalList>(`/chi-tieu/ca-nhan?nhanVienId=${employeeId}`).catch(() => null), [employeeId]);
+  const current = list.data ? pickCurrentPersonal(list.data.bo, todayVn()) : null;
+  const detail = useLoad(() => (current ? api.get<KpiCardDetail>(`/chi-tieu/bo/${current.id}`) : Promise.resolve(null)), [current?.id ?? '']);
+  const [selfReview, setSelfReview] = useState(false);
+  if (list.loading || list.data === null) return null;
+  if (!current) return <Card title="KPI kỳ này"><p className="ui-chu-phu">Bạn chưa có bộ chỉ tiêu cá nhân nào.</p></Card>;
+  const d = detail.data;
+  const live = current.trangThai === 'NHAP' || current.trangThai === 'DANG_THEO_DOI';
+  const pending = d?.buocDangCho ?? current.buocDangCho;
+  return (
+    <Card title={`KPI kỳ này — ${formatDate(current.tuNgay)} – ${formatDate(current.denNgay)}`} actions={pending === 'TU_DANH_GIA' && d ? <Button small onClick={() => setSelfReview(true)}>Tự đánh giá</Button> : undefined}>
+      <RegulationBanner notice={list.data?.quyChe} />
+      <KpiRow>
+        <Kpi label={live ? 'Điểm tạm tính' : 'Tổng điểm'} value={d ? formatPointText(d.tongDiem) : '…'} />
+        <Kpi label="Bước đang chờ" value={pending ? REVIEW_STEP_LABEL[pending] : STATUS_LABEL[current.trangThai]?.text ?? current.trangThai} tone={pending === 'TU_DANH_GIA' ? 'cho' : undefined} note={pending && d?.hanBuoc?.[pending] ? `Hạn ${formatDate(d.hanBuoc[pending])}` : undefined} />
+        {(d?.xepLoai ?? current.xepLoai) && <Kpi label="Xếp loại" value={d?.xepLoai ?? current.xepLoai ?? '—'} />}
+      </KpiRow>
+      <p><a href={href(`chi-tieu/bo/${current.id}`)}>Xem bộ chỉ tiêu của tôi</a></p>
+      {selfReview && d && (
+        <StepDialog
+          card={d}
+          step="TU_DANH_GIA"
+          onClose={() => setSelfReview(false)}
+          onDone={() => {
+            setSelfReview(false);
+            list.reload();
+            detail.reload();
+          }}
+        />
+      )}
+    </Card>
   );
 }
 
