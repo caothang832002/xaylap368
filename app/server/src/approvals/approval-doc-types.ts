@@ -25,6 +25,7 @@ export const DOC_TYPES = [
   'KPI',
   'BANG_LUONG',
   'BANG_THUONG_KPI',
+  'KE_HOACH_SAN_LUONG',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -118,6 +119,8 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   BANG_LUONG: [{ bac: 1, dieuKien: [], cap: [level(1, ['KE_TOAN_TRUONG'], 'TOAN_CONG_TY'), level(2, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   // M20-6c (docs/53 mục 3.3): bảng thưởng KPI cá nhân (`kpiCaNhan.thuong`) — ban giám đốc duyệt (toàn công ty). Quy chế nội bộ 368.
   BANG_THUONG_KPI: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
+  // M21-2 (docs/54 mục 4.1): kế hoạch sản lượng dự án — người có SAN_LUONG_KE_HOACH_DUYET (giám đốc dự án, ban giám đốc; quản trị). Chưa phải quy chế của 368.
+  KE_HOACH_SAN_LUONG: oneLevel(rolesWithPermission('SAN_LUONG_KE_HOACH_DUYET')),
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -298,5 +301,14 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     },
   },
   // Tờ trình khác: không có bảng chứng từ riêng; số tiền, dự án, hợp đồng, số ngày do người trình nhập. Trình, duyệt qua API chung.
+  KE_HOACH_SAN_LUONG: {
+    ten: 'Kế hoạch sản lượng',
+    soTien: 'KHONG',
+    quyenXemTien: 'SAN_LUONG_XEM',
+    docInfo: async (db, id) => {
+      const r = await db.outputPlan.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: r.contractId, amount: null, days: null, creatorId: r.createdById, title: `Kế hoạch sản lượng năm ${r.year} phiên bản ${r.version}` };
+    },
+  },
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },
 };

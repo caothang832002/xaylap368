@@ -23,6 +23,7 @@ export const DOC_TYPE_NAMES: Record<string, string> = {
   KPI: 'Kết quả bộ chỉ tiêu',
   BANG_LUONG: 'Bảng lương',
   BANG_THUONG_KPI: 'Bảng thưởng KPI cá nhân',
+  KE_HOACH_SAN_LUONG: 'Kế hoạch sản lượng',
   KHAC: 'Tờ trình khác',
 };
 export const DOC_TYPE_CODES = Object.keys(DOC_TYPE_NAMES);

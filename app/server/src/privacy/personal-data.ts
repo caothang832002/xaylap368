@@ -435,6 +435,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ProductivityNorm.createdById',
   'ProductivityNorm.submittedById',
   'ProductivityNorm.approvedById',
+  // M21-2: người lập, trình, duyệt kế hoạch sản lượng và mục tiêu sản lượng công ty — chứng từ quản trị, vết duyệt, giữ.
+  'OutputPlan.createdById',
+  'OutputPlan.submittedById',
+  'OutputPlan.approvedById',
+  'CompanyOutputTarget.createdById',
+  'CompanyOutputTarget.approvedById',
   // M18-1: người lập chỉ tiêu tay, mẫu, bộ chỉ tiêu; người chốt, duyệt, nhập giá trị tay, điều chỉnh — vết quản trị, giữ.
   'KpiDefinition.createdById',
   'KpiTemplate.createdById',
