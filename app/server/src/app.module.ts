@@ -115,6 +115,7 @@ import { ReminderCenterService } from './reminders/reminder-center.service.js';
 import { RemindersController } from './reminders/reminders.controller.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { CameraController } from './camera/camera.controller.js';
+import { SubcontractMappingsController } from './reports/subcontract-mappings.controller.js';
 import { ToolCatalogController } from './tools/tool-catalog.controller.js';
 import { ToolIssuesController } from './tools/tool-issues.controller.js';
 import { ToolTransfersController } from './tools/tool-transfers.controller.js';
@@ -242,6 +243,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ProductivityNormsController, // M21-1: định mức hao phí nội bộ có hiệu lực, phiên bản, duyệt và nhập Excel
     ReportsController, // M25-1: khung danh mục báo cáo dựng sẵn, cấu hình baoCao, SavedReportRun và báo cáo tồn kho trong kỳ
     CameraController, // M24-1: camera — máy phân tích, camera, thời kỳ dự án, vùng, lịch chụp, cấu hình camera
+    SubcontractMappingsController, // M25-3: bảng ghép nhận – giao (SubcontractLineMapping, gợi ý theo mã/tên, quyền GHEP_GIAO_NHAN_SUA)
     ToolCatalogController, // M31-10: công cụ dụng cụ — cấu hình congCu, danh mục loại, nhập đầu kỳ (tay/Excel), đang ở đâu, sổ biến động
     ToolIssuesController, // M31-10: công cụ dụng cụ — phiếu cấp phát và thu hồi (ba cách ký nhận)
     ToolTransfersController, // M31-10: công cụ dụng cụ — phiếu điều chuyển hai bước (gửi – nhận, xử lý thiếu)

@@ -5,6 +5,7 @@ import type { UserContext } from '../../access/user-context.js';
 import { allowedByRoleConfig, type ReportConfig } from '../report-config.js';
 import { REPORT_GROUP_LABELS, REPORT_GROUPS, type ReportDefinition, type ReportGroupCode } from '../report-types.js';
 import { stockPeriodReport } from './stock-period.report.js';
+import { subcontractComparisonReport } from './subcontract-comparison.report.js';
 import { weeklyProjectReport } from './weekly-project.report.js';
 
 const REGISTRY: ReportDefinition[] = [];
@@ -86,6 +87,8 @@ export function buildCatalogView(
 
 // Đăng ký các báo cáo đã triển khai:
 // - M25-1: báo cáo số 5 — Tồn kho trong kỳ (TON_KHO_KY).
+// - M25-3: báo cáo số 3 — So sánh khối lượng giao – nhận (SO_SANH_GIAO_NHAN).
 // - M25-4: báo cáo số 1 — Báo cáo tuần của dự án (TUAN_DU_AN).
 registerReport(weeklyProjectReport);
+registerReport(subcontractComparisonReport);
 registerReport(stockPeriodReport);

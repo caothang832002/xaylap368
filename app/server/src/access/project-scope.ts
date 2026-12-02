@@ -169,6 +169,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   PeriodPlanLine: 'projectId',
   // M25-1 (docs/58 mục B.3): bản lưu báo cáo dựng sẵn (projectId null = toàn công ty / kho công ty).
   SavedReportRun: 'projectId',
+  // M25-3 (docs/58 mục B.5): bảng ghép dòng BOQ giao thầu ↔ nhận thầu thuộc dự án.
+  SubcontractLineMapping: 'projectId',
   // M31-10 (docs/64 mục 3.7): công cụ dụng cụ thuộc dự án (kho công ty có projectId = null — chỉ người vai trò toàn công ty đọc, ghi qua lớp lọc).
   ToolItem: 'projectId',
   CameraProjectPeriod: 'projectId', // M24-1

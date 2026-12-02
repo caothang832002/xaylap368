@@ -178,6 +178,8 @@ export const PERMISSIONS = [
   'CAMERA_XEM', // xem trạng thái camera, ảnh tiến độ, số đếm, đối chiếu của dự án
   'CAMERA_ANH_XEM', // mở ảnh minh chứng cảnh báo an toàn và ảnh có người (dùng từ M24-5). CHƯA cấp mặc định cho vai trò nào: src/overview/field-photos.ts và tests/server/field-photos.test.ts đang quy định ảnh có người chỉ quản trị hoặc quyền cấp riêng; đổi mặc định theo docs/57 mục 5 là việc M24-5 (dính dữ liệu riêng tư).
   'CAMERA_DOI_CHIEU_XU_LY', // giải thích, bỏ qua dòng đối chiếu (dùng từ M24-4)
+  // M25-3 (docs/58 mục B.5, B.6): lập, sửa, bỏ bảng ghép dòng BOQ giao thầu ↔ nhận thầu kèm hệ số quy đổi (mặc định phòng hợp đồng, giám đốc dự án).
+  'GHEP_GIAO_NHAN_SUA',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -213,6 +215,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // M21-1 (docs/54 mục 5): phòng hợp đồng xem sản lượng; sửa danh mục loại công việc, gắn dòng BOQ, định mức hao phí nội bộ.
     'SAN_LUONG_XEM',
     'NANG_SUAT_SUA',
+    // M25-3 (docs/58 mục B.5, B.6): phòng hợp đồng sửa bảng ghép nhận – giao.
+    'GHEP_GIAO_NHAN_SUA',
     // M29-1 (docs/62 mục 5): mọi vai trò nội bộ nhắn tin, tạo nhóm, gọi. Mặc định, chờ 368 chốt.
     'LIEN_LAC_DUNG',
     'LIEN_LAC_NHOM_TAO',
@@ -316,6 +320,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // M19-1 (docs/52 mục 5): xem hồ sơ nhân viên toàn công ty (khi gán toàn công ty); điều động về dự án mình (M19-3).
     'NHAN_SU_HO_SO_XEM',
     'DIEU_DONG_NHAN_VIEN',
+    // M25-3 (docs/58 mục B.5, B.6): giám đốc dự án sửa bảng ghép nhận – giao.
+    'GHEP_GIAO_NHAN_SUA',
     // M29-1 (docs/62 mục 5): giám đốc dự án nhắn tin và được bật ghi âm khi công ty cho phép.
     'LIEN_LAC_DUNG',
     'LIEN_LAC_NHOM_TAO',

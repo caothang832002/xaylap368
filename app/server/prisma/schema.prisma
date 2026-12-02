@@ -419,7 +419,10 @@ model Contract {
   advances            Advance[]
   retention           Retention?
   boqLineWorkTypes    BoqLineWorkType[]
-  productivityNorms   ProductivityNorm[]
+  productivityNorms         ProductivityNorm[]
+  /// M25-3 (docs/58 mục B.5): bảng ghép nhận – giao (theo hợp đồng giao thầu và theo hợp đồng nhận thầu).
+  subcontractMappingsAsSub  SubcontractLineMapping[] @relation("SubcontractLineMappingSub")
+  subcontractMappingsAsMain SubcontractLineMapping[] @relation("SubcontractLineMappingMain")
 
   @@unique([projectId, number])
   @@index([projectId])
@@ -6561,6 +6564,31 @@ model SavedReportRun {
   @@index([reportCode, createdAt])
   @@index([projectId, createdAt])
   @@index([createdById, createdAt])
+}
+
+/// M25-3 (docs/58 mục B.5): bảng ghép dòng BOQ giao thầu ↔ dòng BOQ nhận thầu kèm hệ số quy đổi khối lượng.
+/// Dùng cho báo cáo So sánh khối lượng giao – nhận (SO_SANH_GIAO_NHAN) và sau này cho sản lượng tự làm (M21).
+/// Mỗi dòng BOQ giao thầu trong một hợp đồng giao thầu chỉ ghép tới tối đa một dòng BOQ nhận thầu.
+model SubcontractLineMapping {
+  id                 String   @id @default(uuid()) @db.Uuid
+  projectId          String   @db.Uuid
+  subcontractId      String   @db.Uuid
+  subcontractLineKey String   @db.Uuid
+  mainContractId     String   @db.Uuid
+  mainLineKey        String   @db.Uuid
+  /// Hệ số quy đổi khối lượng (đơn vị giao thầu → đơn vị nhận thầu): KL quy đổi = KL giao thầu × hệ số. Mặc định 1.
+  conversionFactor   Decimal  @default(1) @db.Decimal(20, 4)
+  note               String?
+  confirmedById      String   @db.Uuid
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  subcontract  Contract @relation("SubcontractLineMappingSub", fields: [subcontractId], references: [id], onDelete: Cascade)
+  mainContract Contract @relation("SubcontractLineMappingMain", fields: [mainContractId], references: [id], onDelete: Cascade)
+
+  @@unique([subcontractId, subcontractLineKey])
+  @@index([projectId])
+  @@index([projectId, mainContractId, mainLineKey])
 }
 
 

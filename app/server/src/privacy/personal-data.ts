@@ -447,6 +447,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PeriodPlanLine.responsibleUserId',
   // M25-1 (docs/58 mục B.3): người lưu bản chạy báo cáo dựng sẵn — vết lưu đối chiếu, giữ.
   'SavedReportRun.createdById',
+  // M25-3 (docs/58 mục B.5): người xác nhận ghép dòng BOQ giao thầu ↔ nhận thầu — vết xác nhận, giữ.
+  'SubcontractLineMapping.confirmedById',
   // M27-3: người cập nhật trạng thái theo bên và người sửa cấu hình bên được theo dõi — vết hồ sơ, giữ.
   'PartyStatus.updatedById',
   'ProjectPartySetting.updatedById',
