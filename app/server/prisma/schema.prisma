@@ -8571,11 +8571,14 @@ model CameraEvent {
   /// NGOAI_THOI_KY, DUOI_DO_TIN_CAY, GOP_VAO_SU_KIEN_TRUOC, TRONG_VUNG_BO_QUA (hai lý do sau do việc M24-3).
   skipReason       String?
   occurrenceCount  Int               @default(1)
+  /// M24-3: sự kiện đã gộp vào sự kiện đầu (cùng camera, vùng, loại trong cửa sổ gộp); trống nếu là sự kiện đầu hoặc không gộp.
+  mergedIntoId     String?           @db.Uuid
   /// Ảnh đã bị tiến trình thời hạn lưu xóa.
   photosExpired    Boolean           @default(false)
   createdAt        DateTime          @default(now())
 
   @@unique([analyzerId, eventKey])
+  @@index([mergedIntoId])
   @@index([projectId, startedAt])
   @@index([cameraId, startedAt])
   @@index([kind, receivedAt])
@@ -8628,4 +8631,42 @@ model CameraIngestRejection {
   at         DateTime @default(now())
 
   @@index([at])
+}
+
+// ---------------------------------------------------------------------------
+// M24-3 (docs/57 mục 3.3, 4.2, 4.3): tổng hợp từ sự kiện thô. Dựng lại được từ sự kiện thô còn trong thời hạn lưu.
+// Không khai quan hệ Prisma; khóa ngoại nằm ở migration (giống CameraEvent.projectId).
+// ---------------------------------------------------------------------------
+
+/// Đếm theo giờ. metric: XE_VAO, XE_RA (theo loại xe), NGUOI_LON_NHAT, NGUOI_TRUNG_VI. hourStart là đầu giờ (UTC; mọi múi giờ Việt Nam chẵn giờ).
+model CameraHourlyCount {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  cameraId    String   @db.Uuid
+  zoneKey     String?  @db.Uuid
+  hourStart   DateTime
+  metric      String
+  vehicleType String?
+  value       Int
+  updatedAt   DateTime @default(now())
+
+  @@index([projectId, hourStart])
+  @@index([cameraId, hourStart])
+}
+
+/// Đoạn hoạt động máy: ghép các sự kiện liền nhau cùng trạng thái (khe hở không quá khePhutGhepDoan). state: CHAY, DUNG_YEN, KHONG_THAY.
+model CameraMachineSegment {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  cameraId    String   @db.Uuid
+  zoneKey     String?  @db.Uuid
+  machineId   String?  @db.Uuid
+  machineType String?
+  fromAt      DateTime
+  toAt        DateTime
+  state       String
+  updatedAt   DateTime @default(now())
+
+  @@index([projectId, fromAt])
+  @@index([cameraId, fromAt])
 }

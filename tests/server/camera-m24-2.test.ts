@@ -277,7 +277,7 @@ describe.skipIf(!hasDatabase)('M24-2: cổng nhận sự kiện qua HTTP', () =>
     const a = await ctx.prisma.cameraEvent.findFirstOrThrow({ where: { analyzerId: analyzer.id, eventKey: e.eventKey } });
     const b = await ctx.prisma.cameraEvent.findFirstOrThrow({ where: { analyzerId: analyzer.id, eventKey: outside.eventKey } });
     expect(a.projectId).toBe(projectB);
-    expect(a.status).toBe('MOI');
+    expect(a.status).toBe('DA_TONG_HOP'); // M24-3: đếm người được tổng hợp ngay khi nhận
     expect(b.projectId).toBeNull();
     expect(b.status).toBe('BO_QUA');
     expect(b.skipReason).toBe('NGOAI_THOI_KY');
@@ -416,7 +416,7 @@ describe.skipIf(!hasDatabase)('M24-2: cổng nhận sự kiện qua HTTP', () =>
     const days = (n: number) => new Date(Date.now() - n * 86_400_000);
     await ctx.prisma.cameraEvent.updateMany({ where: { analyzerId: m.id, eventKey: { in: [keys.old, keys.confirmed] } }, data: { startedAt: days(40), endedAt: days(40) } });
     await ctx.prisma.cameraEvent.updateMany({ where: { analyzerId: m.id, eventKey: keys.confirmed }, data: { status: 'DA_CHUYEN_M23' } });
-    await ctx.prisma.cameraEvent.updateMany({ where: { analyzerId: m.id, eventKey: { in: [keys.progress, keys.diary] } }, data: { startedAt: days(400), endedAt: days(400) } });
+    await ctx.prisma.cameraEvent.updateMany({ where: { analyzerId: m.id, eventKey: { in: [keys.progress, keys.diary] } }, data: { startedAt: days(400), endedAt: days(400), status: 'MOI' } }); // M24-3 tổng hợp ngay khi nhận; đưa về MOI để thử cả nhánh chưa tổng hợp
     const exists = async (key: string) => access(join(uploadDir(), photoOf[key]!.storageKey)).then(() => true, () => false);
 
     const result = await applyCameraRetention(ctx.prisma, new Date(), DEFAULT_CAMERA_CONFIG);

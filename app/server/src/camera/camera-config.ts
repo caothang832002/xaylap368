@@ -22,6 +22,10 @@ export interface CameraConfig {
   nguongLechNguoi: { nguoi: number; tyLeBp: number };
   nguongLechGioMay: { phut: number; tyLeBp: number };
   matNhipPhut: number;
+  /** M24-3: khe hở tối đa (phút) giữa hai sự kiện cùng trạng thái để ghép thành một đoạn hoạt động máy (mục 3.3). */
+  khePhutGhepDoan: number;
+  /** M24-3: ảnh chụp lệch giờ lịch không quá số phút này thì gắn nhãn "ảnh tiến độ" (mục 4.3). */
+  lechLichChupPhut: number;
   matTinHieuGio: number;
   nhanTreGio: number;
   gioiHanYeuCauMoiGiay: number;
@@ -41,6 +45,8 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
   nguongLechNguoi: { nguoi: 5, tyLeBp: 2500 },
   nguongLechGioMay: { phut: 60, tyLeBp: 2500 },
   matNhipPhut: 10,
+  khePhutGhepDoan: 5,
+  lechLichChupPhut: 15,
   matTinHieuGio: 2,
   nhanTreGio: 72,
   gioiHanYeuCauMoiGiay: 20,
@@ -73,6 +79,8 @@ export const CameraConfigInput = z.object({
   nguongLechNguoi: z.object({ nguoi: z.number().int().min(0).max(10_000), tyLeBp: zBp }),
   nguongLechGioMay: z.object({ phut: z.number().int().min(0).max(1440), tyLeBp: zBp }),
   matNhipPhut: z.number().int().min(1).max(1440),
+  khePhutGhepDoan: z.number().int().min(0).max(120),
+  lechLichChupPhut: z.number().int().min(0).max(120),
   matTinHieuGio: z.number().int().min(1).max(72),
   nhanTreGio: z.number().int().min(1).max(720),
   gioiHanYeuCauMoiGiay: z.number().int().min(1).max(1000),

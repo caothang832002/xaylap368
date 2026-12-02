@@ -1,17 +1,18 @@
 // M24-2 (docs/57 mục 4.1; kiểm thử số 1, 2, 3, 11): cổng NHẬN sự kiện từ máy phân tích — /api/camera-ingest/*.
 // Không dùng mã đăng nhập người dùng (@Public) mà ký HMAC-SHA256 từng yêu cầu; chống phát lại; giới hạn tần suất; lô tối đa 500 sự kiện;
 // lược đồ chặt; eventKey duy nhất; ảnh minh chứng kiểm định dạng thật. Phần mềm không nhận, không lưu video.
-// Chưa làm ở đây (việc M24-3): vùng bỏ qua, độ tin cậy tối thiểu, gộp cảnh báo, đếm theo giờ.
+// Sau khi lưu, tổng hợp (vùng bỏ qua, độ tin cậy tối thiểu, gộp cảnh báo, đếm theo giờ, đoạn máy) do camera-aggregate.ts (việc M24-3).
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { BadRequestException, Controller, ForbiddenException, Get, HttpException, NotFoundException, Post, Req, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Controller, ForbiddenException, Get, HttpException, Logger, NotFoundException, Post, Req, UnauthorizedException } from '@nestjs/common';
 import { Public } from '../auth/auth.guard.js';
 import { uploadDir } from '../attachments/attachments.controller.js';
 import type { CameraAnalyzer } from '../generated/prisma/client.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { vnDate } from '../work/work-calendar.js';
+import { aggregateEvents } from './camera-aggregate.js';
 import { cameraConfig, type CameraConfig } from './camera-config.js';
 import { EventBatchInput, HeartbeatInput, parseEvent } from './camera-event-schema.js';
 import { detectImage } from './camera-image.js';
@@ -46,6 +47,8 @@ function vnDay(at: Date): Date {
 @Controller('camera-ingest')
 @Public()
 export class CameraIngestController {
+  private readonly logger = new Logger(CameraIngestController.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   private async reject(analyzerId: string | null, path: string, reason: string, error: HttpException): Promise<never> {
@@ -234,6 +237,8 @@ export class CameraIngestController {
       };
     });
     const created = rows.length ? await this.prisma.cameraEvent.createMany({ data: rows, skipDuplicates: true }) : { count: 0 };
+    // Tổng hợp lỗi không làm mất sự kiện: sự kiện đã lưu còn MOI sẽ được tổng hợp ở lần chạy tiến trình sau (aggregatePending).
+    await aggregateEvents(this.prisma, config, rows.filter((r) => r.status === 'MOI').map((r) => r.id as string)).catch((error: unknown) => this.logger.error(`Tổng hợp sự kiện camera lỗi: ${String(error)}`));
     // Tín hiệu camera: sự kiện cuối cùng của mỗi camera quyết định trạng thái.
     const latest = new Map<string, Accepted>();
     for (const a of accepted) {

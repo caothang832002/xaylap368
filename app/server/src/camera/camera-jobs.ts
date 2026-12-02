@@ -7,6 +7,7 @@ import { uploadDir } from '../attachments/attachments.controller.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { aggregatePending } from './camera-aggregate.js';
 import { cameraConfig, type CameraConfig } from './camera-config.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000;
@@ -146,13 +147,14 @@ export class CameraJobsService implements OnModuleInit, OnModuleDestroy {
 export class CameraJobsController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Chạy ngay hai tiến trình (người cấu hình camera). */
+  /** Chạy ngay các tiến trình (người cấu hình camera): tín hiệu, thời hạn lưu, tổng hợp nốt sự kiện còn mới. */
   @Post()
   async run(@CurrentUser() me: UserContext) {
     if (!can(me, 'CAMERA_CAU_HINH', null)) throw new ForbiddenException('Chỉ người cấu hình camera chạy được tiến trình này.');
     const now = new Date();
     const tinHieu = await checkCameraSignals(this.prisma, now);
     const luuTru = await applyCameraRetention(this.prisma, now);
-    return { tinHieu, luuTru };
+    const tongHop = await aggregatePending(this.prisma, await cameraConfig(this.prisma));
+    return { tinHieu, luuTru, tongHop };
   }
 }
