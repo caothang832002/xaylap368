@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import { visibleMenu } from '../../app/web/src/layout/menu';
 import {
-  addGridRow, barChart, buildPlanGrid, gridToLines, monthTableRows, parseCell, rowLevel, sourceHref, type DailyReport, type OutputReport, type PlanDetail, type PlanLine,
+  addGridRow, barChart, buildPlanGrid, gridToLines, monthTableRows, parseCell, rowLevel, sourceHref, type DailyReport, type Level, type OutputReport, type PlanDetail, type PlanLine,
 } from '../../app/web/src/output/model';
 import { OutputProjectPage } from '../../app/web/src/pages/OutputPage';
 import { sourcePath } from '../../app/web/src/reminders/model';
@@ -21,7 +21,7 @@ const BOQ1 = '11111111-1111-4111-8111-111111111111';
 const BOQ2 = '22222222-2222-4222-8222-222222222222';
 const WBS1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
-const zero = { keHoach: '0', nhatKy: '0', nghiemThu: '0', thanhToan: '0', tyLeHoanThanhPhanVan: null };
+const zero: { keHoach: string; nhatKy: string; nghiemThu: string; thanhToan: string; tyLeHoanThanhPhanVan: number | null } = { keHoach: '0', nhatKy: '0', nghiemThu: '0', thanhToan: '0', tyLeHoanThanhPhanVan: null };
 function report(change: Partial<OutputReport> = {}): OutputReport {
   const thang = Array.from({ length: 12 }, (_, i) => ({ thang: i + 1, ...zero }));
   thang[0] = { thang: 1, keHoach: '1000000000', nhatKy: '800000000', nghiemThu: '500000000', thanhToan: '0', tyLeHoanThanhPhanVan: 8000 };
@@ -72,7 +72,7 @@ function daily(money: boolean): DailyReport {
   const row = {
     ngay: '2026-12-02', dongBoq: { lineKey: BOQ1, ma: 'B.01', noiDung: 'Đắp nền K95 giả lập', donVi: 'm3' }, donViChuan: 'm3', khoiLuong: '100.0000', gioCong: '30.0000', cong: '3.7500',
     gioMay: [{ loaiMay: 'MAY_DAO', gio: '5.0000' }], vatTu: [{ vatTuId: 'v1', ten: 'Đất đắp giả lập', soLuong: '10.0000' }], tongTien: money ? '8500000' : null, co: [] as DailyReport['dong'][number]['co'],
-    danhGia: evaluation(money), mucHaoPhi: 'DO' as const, mucDonGia: money ? ('XANH' as const) : null,
+    danhGia: evaluation(money), mucHaoPhi: 'DO' as Level | null, mucDonGia: money ? ('XANH' as Level) : null,
   };
   const flagged = { ...row, dongBoq: { ...row.dongBoq, lineKey: BOQ2, ma: 'B.02', noiDung: 'Rải cấp phối giả lập' }, co: ['THIEU_GIO' as const], mucHaoPhi: null, mucDonGia: null };
   const cum = (r: typeof row) => ({ ...r, luyKe: { tuNgay: '2026-11-20', soNgay: 5, khoiLuong: '400.0000', gioCong: '100.0000', tongTien: money ? '30000000' : null, co: [], danhGia: r.danhGia, mucHaoPhi: r.mucHaoPhi, mucDonGia: r.mucDonGia } });
