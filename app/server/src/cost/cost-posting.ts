@@ -62,6 +62,8 @@ export interface ExpectedEntry {
   amount: bigint;
   reference: string;
   description: string;
+  /** M21-5 (docs/54 mục 3.4, 10): dòng BOQ của dòng chứng từ nguồn — chỉ KHO_XUAT, CHAM_CONG, CA_MAY ghi. */
+  boqLineKey?: string | null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,6 +98,9 @@ async function stockVoucherEntries(db: Db, config: CostConfig, voucherId: string
   if (!issue || issue.kind !== 'PHIEU_XUAT' || issue.issueTarget === 'THAU_PHU') return { projectId: voucher.projectId, entries: [] };
   const materials = await materialInfo(db, voucher.lines.map((l) => l.materialId));
   const sign = voucher.kind === 'PHIEU_HOAN' ? -1n : 1n;
+  // M21-5: dòng BOQ của dòng phiếu; dòng phiếu hoàn không ghi thì lấy của dòng xuất gốc.
+  const sourceLineIds = voucher.lines.filter((l) => !l.boqLineKey && l.sourceLineId).map((l) => l.sourceLineId!);
+  const sourceBoq = new Map(sourceLineIds.length ? (await p.stockVoucherLine.findMany({ where: { id: { in: sourceLineIds } }, select: { id: true, boqLineKey: true } })).map((l) => [l.id, l.boqLineKey]) : []);
   // M13-9: phiếu xuất cho máy thi công — khoản mục theo cấu hình; máy có đơn giá "đã gồm nhiên liệu" thì dòng nhiên liệu không ghi tiền.
   const forMachine = issue.issueTarget === 'MAY_THI_CONG';
   let fuelIncludedMaterial: string | null = null;
@@ -111,6 +116,7 @@ async function stockVoucherEntries(db: Db, config: CostConfig, voucherId: string
       const m = materials.get(l.materialId);
       return {
         source: 'KHO_XUAT', sourceId: `${voucher.id}/${l.id}`, entryDate: voucher.date, wbsNodeId: issue.wbsNodeId, costCode: forMachine ? config.khoanMucXuatChoMay : materialCode(config, 'KHO_XUAT', m?.group), amount: sign * l.value!,
+        boqLineKey: l.boqLineKey ?? (l.sourceLineId ? sourceBoq.get(l.sourceLineId) ?? null : null),
         reference: voucher.number, description: `${voucher.kind === 'PHIEU_HOAN' ? 'Hoàn kho' : 'Xuất kho'} ${voucher.number}: ${m?.name ?? 'vật tư'}`.slice(0, 500),
       };
     });
@@ -271,6 +277,8 @@ export interface CostDifference {
   sourceId: string;
   wbsNodeId: string | null;
   costCodeId: string;
+  /** M21-5: dòng BOQ ghi kèm bút toán (bút toán đảo lấy của bút toán gốc). */
+  boqLineKey: string | null;
   /** Số ròng đang có trên sổ. */
   onLedger: bigint;
   /** Số ròng lẽ ra phải có theo chứng từ gốc. */
@@ -325,12 +333,12 @@ async function differences(db: Db, docs: readonly { kind: CostDocKind; id: strin
   const now = today();
   for (const [key, w] of wanted) {
     const onLedger = ledger.get(key)?.amount ?? 0n;
-    if (onLedger !== w.amount) diffs.push({ source: w.e.source, sourceId: w.e.sourceId, wbsNodeId: w.e.wbsNodeId, costCodeId: w.costCodeId, onLedger, expected: w.amount, entryDate: w.e.entryDate, reference: w.e.reference, description: w.e.description });
+    if (onLedger !== w.amount) diffs.push({ source: w.e.source, sourceId: w.e.sourceId, wbsNodeId: w.e.wbsNodeId, costCodeId: w.costCodeId, boqLineKey: w.e.boqLineKey ?? null, onLedger, expected: w.amount, entryDate: w.e.entryDate, reference: w.e.reference, description: w.e.description });
   }
   for (const [key, g] of ledger) {
     if (wanted.has(key) || g.amount === 0n) continue;
     // Phần đang có mà chứng từ không còn sinh: đảo, ngày hôm nay (không trước ngày bút toán gốc). Chứng từ, mô tả lấy lúc ghi.
-    diffs.push({ source: g.source, sourceId: g.sourceId, wbsNodeId: g.wbsNodeId, costCodeId: g.costCodeId, onLedger: g.amount, expected: 0n, entryDate: now > g.lastDate ? now : g.lastDate, reference: '', description: '' });
+    diffs.push({ source: g.source, sourceId: g.sourceId, wbsNodeId: g.wbsNodeId, costCodeId: g.costCodeId, boqLineKey: null, onLedger: g.amount, expected: 0n, entryDate: now > g.lastDate ? now : g.lastDate, reference: '', description: '' });
   }
   return { diffs, missingCodes: [...missing] };
 }
@@ -342,16 +350,18 @@ async function writeDifferences(db: Db, projectId: string, diffs: readonly CostD
   for (const d of diffs) {
     let reference = d.reference;
     let description = d.description;
+    let boqLineKey = d.boqLineKey;
     if (d.expected === 0n) {
       const original = await p.costEntry.findFirst({ where: { source: d.source, sourceId: d.sourceId, wbsNodeId: d.wbsNodeId, costCodeId: d.costCodeId, amount: { gt: 0n } }, orderBy: { createdAt: 'asc' } })
         ?? (await p.costEntry.findFirst({ where: { source: d.source, sourceId: d.sourceId }, orderBy: { createdAt: 'asc' } }));
       reference = original?.reference ?? '';
+      boqLineKey = original?.boqLineKey ?? null;
       description = `Đảo: ${original?.description ?? 'bút toán tự gom'} (chứng từ gốc không còn sinh chi phí — hủy chốt, hủy hoặc chưa ghi sổ)`.slice(0, 500);
     } else if (d.onLedger !== 0n) {
       description = `Ghi bù theo chứng từ gốc: ${d.description}`.slice(0, 500);
     }
     await p.costEntry.create({
-      data: { projectId, entryDate: d.entryDate, wbsNodeId: d.wbsNodeId, costCodeId: d.costCodeId, amount: d.expected - d.onLedger, source: d.source, sourceId: d.sourceId, reference: reference || null, description, createdById: userId },
+      data: { projectId, entryDate: d.entryDate, wbsNodeId: d.wbsNodeId, costCodeId: d.costCodeId, amount: d.expected - d.onLedger, source: d.source, sourceId: d.sourceId, reference: reference || null, description, createdById: userId, boqLineKey },
     });
     written += 1;
   }
@@ -390,7 +400,13 @@ export async function rebuildProjectLedger(db: Db, projectId: string, write: boo
   const p = db as PrismaService;
   const auto = await p.costEntry.aggregate({ where: { projectId, source: { in: [...AUTO_COST_SOURCES] } }, _sum: { amount: true }, _count: { _all: true } });
   const rebuiltTotal = expected.reduce((s, d) => s + d.entries.reduce((t, e) => t + e.amount, 0n), 0n);
-  return { diffs, missingCodes, written, ledgerTotal: auto._sum.amount ?? 0n, ledgerCount: auto._count._all, rebuiltTotal, documents: expected.length };
+  // M21-5 (docs/54 mục 10): kiểm cột dòng BOQ — bút toán trên sổ mang dòng BOQ khác với dòng chứng từ gốc (sổ chỉ thêm nên chỉ báo;
+  // dữ liệu cũ đã được điền ở migration M21-5).
+  const boqOf = new Map<string, string | null>();
+  for (const d of expected) for (const e of d.entries) if (e.boqLineKey !== undefined) boqOf.set(`${e.source}|${e.sourceId}`, e.boqLineKey ?? null);
+  const keyed = boqOf.size ? await p.costEntry.findMany({ where: { projectId, source: { in: ['KHO_XUAT', 'CHAM_CONG', 'CA_MAY'] } }, select: { source: true, sourceId: true, boqLineKey: true } }) : [];
+  const boqLineKeyMismatch = keyed.filter((r) => boqOf.has(`${r.source}|${r.sourceId}`) && boqOf.get(`${r.source}|${r.sourceId}`) !== r.boqLineKey).length;
+  return { diffs, missingCodes, written, ledgerTotal: auto._sum.amount ?? 0n, ledgerCount: auto._count._all, rebuiltTotal, documents: expected.length, boqLineKeyMismatch };
 }
 
 /** Tách mã chứng từ từ mã nguồn của bút toán tự gom; mã không đúng dạng (dữ liệu cũ, nhập tay) thì null. */

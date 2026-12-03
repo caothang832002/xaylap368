@@ -34,6 +34,7 @@ import { missingInspectionWarnings, pendingTestInspectionWarnings } from '../pur
 import { normCheck, type NormCheckResult } from './norm-queries.js';
 import { buildPosting, type PostingLine, type VoucherKind } from './stock-calc.js';
 import { canSeeStockPrice, loadBalances, loadVoucher, materialsById, scaled, stockWarehouse, voucherHeaderView, voucherOr404, voucherView, type WarehouseRow } from './stock-queries.js';
+import { onDailyCostSourceChanged } from '../output/daily-unit-cost.js';
 
 const KINDS = ['PHIEU_NHAP', 'PHIEU_XUAT', 'PHIEU_HOAN', 'DIEU_CHUYEN', 'KIEM_KE', 'DIEU_CHINH', 'TRA_NCC'] as const;
 /** Tiền tố số phiếu theo loại (đánh số riêng từng kho, từng loại; số đã cấp không dùng lại). */
@@ -395,6 +396,9 @@ export class StockVouchersController {
       }
       await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })), ...(inspectionWarnings.length ? { canhBaoKiemNhan: inspectionWarnings } : {}) } });
     });
+    // M21-5 (docs/54 mục 4.4): phiếu xuất/hoàn của kho công trình vừa ghi sổ → tính lại giá thành ngày của ngày chứng từ.
+    const posted = await this.prisma.stockVoucher.findUnique({ where: { id }, select: { projectId: true, date: true, kind: true } });
+    if (posted && (posted.kind === 'PHIEU_XUAT' || posted.kind === 'PHIEU_HOAN')) await onDailyCostSourceChanged(this.prisma, posted.projectId, [posted.date]);
     return this.result(scoped, me, id);
   }
 

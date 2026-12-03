@@ -166,6 +166,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M21-4 (docs/54 mục 3.3): dòng chốt hiệu quả tháng, cấu hình thuế của hợp đồng nhận thầu thuộc dự án.
   ProfitSnapshotLine: 'projectId',
   ContractRevenueSetting: 'projectId',
+  // M21-5 (docs/54 mục 3.4): bảng giá thành ngày thuộc dự án.
+  DailyUnitCost: 'projectId',
   // M26-3 (docs/58 mục C.2): người theo dõi và bước khởi tạo đánh dấu không áp dụng thuộc dự án.
   ProjectFollower: 'projectId',
   ProjectSetupWaiver: 'projectId',
