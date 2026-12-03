@@ -279,6 +279,27 @@ export function hasApprovedNorm(list: readonly Pick<NormView, 'loaiCongViecId' |
   return list.some((n) => n.loaiCongViecId === workTypeId && n.trangThai === 'DA_DUYET');
 }
 
+/** Dòng BOQ đã có phiên bản định mức ghi đè được duyệt: phiên bản mới là bản điều chỉnh, phải ghi lý do (docs/54 mục 4.5). */
+export function hasApprovedBoqNorm(list: readonly Pick<NormView, 'dongBoqKey' | 'trangThai'>[], boqLineKey: string): boolean {
+  return list.some((n) => n.dongBoqKey === boqLineKey && n.trangThai === 'DA_DUYET');
+}
+
+/** Dòng BOQ đang có phiên bản nháp hoặc chờ duyệt: máy chủ không cho lập thêm, giao diện báo trước. */
+export function hasOpenBoqNorm(list: readonly Pick<NormView, 'dongBoqKey' | 'trangThai'>[], boqLineKey: string): boolean {
+  return list.some((n) => n.dongBoqKey === boqLineKey && (n.trangThai === 'NHAP' || n.trangThai === 'CHO_DUYET'));
+}
+
+/**
+ * M21-10c (docs/54 mục 3.1, 4.5): thân gửi máy chủ của form định mức ghi đè theo dòng BOQ của hợp đồng. Tạo mới có `dongBoqKey`
+ * (không có `loaiCongViecId` — máy chủ tự lấy loại công việc đã gắn của dòng); sửa nháp dùng chung thân với định mức theo loại công việc.
+ */
+export function boqNormPayload(d: NormDraft, boqLineKey: string, opts: { creating: boolean; needsReason: boolean }): { body: Record<string, unknown> | null; errors: string[] } {
+  const base = normPayload(d, { creating: false, needsReason: opts.needsReason });
+  const errors = [...(opts.creating && !boqLineKey ? ['Phải chọn dòng BOQ.'] : []), ...base.errors];
+  if (errors.length || !base.body) return { body: null, errors };
+  return { body: opts.creating ? { dongBoqKey: boqLineKey, ...base.body } : base.body, errors };
+}
+
 export interface NormImportResult {
   trangTinh: string;
   soDongDoc: number;
