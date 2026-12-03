@@ -2518,6 +2518,26 @@ span.ui-o-goi-y {
   .ui-tin-mo-thong-tin {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* M29-7: danh sách và khung trò chuyện mỗi cái một màn hình. Ô soạn dính đáy. */
+  .ui-tin-dien-thoai.ui-tin-dang-xem-cuoc .ui-tin-cot-ds {
+    display: none;
+  }
+
+  .ui-tin-dien-thoai:not(.ui-tin-dang-xem-cuoc) .ui-tin-khung {
+    display: none;
+  }
+
+  .ui-tin-dien-thoai .ui-tin-soan {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--be-mat);
+  }
+
+  .ui-tin-dien-thoai .ui-tin-nut .ui-nut {
+    min-height: 44px;
+  }
 }
 
 /* M21-8b: hàng "nhu cầu" của bảng điều phối (theo tuần) — tuần thiếu tô đỏ. */

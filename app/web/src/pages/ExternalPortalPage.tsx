@@ -8,7 +8,7 @@
 // GD-2 (docs/60): dùng bộ thành phần chung.
 import { useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
-import { ActionButton, Status, useLoad, type Me } from '../components/common';
+import { ActionButton, Status, canDo, useLoad, type Me } from '../components/common';
 import { Button, ButtonLink, Card, DataTable, FormActions, Notice, PageHeader, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import {
   contractTabsFor, DEDUCTION_LABELS, EXTERNAL_CONTRACT_TAB_LABELS, externalRolesOf, ISSUE_STATUS_LABELS, loadGated, passwordProblem,
@@ -16,6 +16,7 @@ import {
 } from '../external/model';
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { href } from '../router';
+import { ChatNotifications } from './ChatNotifications';
 
 const HIDDEN = 'Không hiển thị';
 const money = (value: string | null | undefined) => (value === null || value === undefined ? HIDDEN : formatMoney(value));
@@ -401,6 +402,7 @@ export function AccountPage({ me }: { me: (Me & { hoTen?: string; tenDangNhap?: 
         {done && <Notice tone="dat">Đã đổi mật khẩu. Lần đăng nhập sau hãy dùng mật khẩu mới.</Notice>}
         <p className="ui-chu-phu">Phiên đang mở ở máy khác vẫn dùng được đến khi hết hạn. Nếu nghi lộ mật khẩu, hãy báo quản trị khóa tài khoản.</p>
       </Card>
+      {me && canDo(me, 'LIEN_LAC_DUNG', 'BAT_KY') ? <ChatNotifications /> : null}
     </section>
   );
 }

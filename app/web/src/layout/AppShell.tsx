@@ -8,7 +8,7 @@ import { unreadTotal } from '../chat/model';
 import { canDo, type Me } from '../components/common';
 import { href, type Route } from '../router';
 import { BrandLockup } from './Brand';
-import { projectOfRoute, roleText, visibleMenu, type MenuItem } from './menu';
+import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } from './menu';
 import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 
 interface ProjectOption {
@@ -286,9 +286,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
         </a>
       )}
       <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai ui-khong-in" aria-label="Chức năng chính trên điện thoại">
-        {items
-          .filter((i) => i.mobile && !i.soon)
-          .map((item) => {
+        {mobileBarItems(items).map((item) => {
             const Icon = item.icon;
             return (
               <a key={item.id} href={link(item)} className={isActive(item) ? 'active' : undefined} aria-current={isActive(item) ? 'page' : undefined}>

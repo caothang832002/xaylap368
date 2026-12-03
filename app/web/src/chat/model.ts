@@ -177,6 +177,19 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+/** Tin từ hàng đợi: hiện giờ soạn và giờ gửi khi lệch hơn 5 phút (docs/62 mục 4.2). */
+export function queuedClockLabel(composedAt: string | null | undefined, sentAt: string | null | undefined): string | null {
+  if (!composedAt || !sentAt) return null;
+  const composed = new Date(composedAt).getTime();
+  const sent = new Date(sentAt).getTime();
+  if (!Number.isFinite(composed) || !Number.isFinite(sent) || Math.abs(sent - composed) <= 5 * 60_000) return null;
+  const clock = (iso: string) => {
+    const date = new Date(iso);
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+  return `soạn lúc ${clock(composedAt)}, gửi lúc ${clock(sentAt)}`;
+}
+
 /** Giờ trong ngày nếu cùng ngày với `now`, không thì ngày/tháng. */
 export function chatWhen(iso: string | null | undefined, now = new Date()): string {
   if (!iso) return '';

@@ -4,20 +4,13 @@
 // - Xung đột (máy chủ đã có nhật ký khác cho cùng ngày, ca, người lập): GIỮ CẢ HAI BẢN, đánh dấu để người lập chọn.
 // - Mất mạng giữa chừng: giữ nguyên trong hàng đợi, lần sau gửi tiếp từ bước dang dở.
 // Nháp gắn với người lập (nguoiLapId): dùng chung điện thoại thì không gửi nhầm nháp của người khác.
+// M29-7: kho localStorage và IndexedDB nằm ở offline/store.ts để tin nhắn dùng chung. Hành vi hàng đợi này không đổi.
 import { api, ApiError } from '../api';
+import { browserPhotoStore, defaultStore, memoryPhotoStore, type KeyValueStore, type PhotoStore } from '../offline/store';
 import { toPayload, type DiaryContent, type Shift } from './model';
 
-export interface KeyValueStore {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
-export interface PhotoStore {
-  put(key: string, blob: Blob): Promise<void>;
-  get(key: string): Promise<Blob | null>;
-  remove(key: string): Promise<void>;
-}
+export type { KeyValueStore, PhotoStore };
+export { browserPhotoStore, defaultStore, memoryPhotoStore };
 
 export interface DraftPhoto {
   khoa: string;
@@ -62,77 +55,6 @@ export type SyncOutcome =
   | { khoaDongBo: string; ketQua: 'LOI'; thongBao: string };
 
 const STORAGE_KEY = 'xaylap368.nhat-ky-nhap';
-
-function memoryStore(): KeyValueStore {
-  const map = new Map<string, string>();
-  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v), removeItem: (k) => void map.delete(k) };
-}
-
-/** Dùng localStorage khi có; trình duyệt chặn thì giữ tạm trong bộ nhớ của phiên. */
-export function defaultStore(): KeyValueStore {
-  const fallback = memoryStore();
-  return {
-    getItem: (k) => {
-      try {
-        return localStorage.getItem(k);
-      } catch {
-        return fallback.getItem(k);
-      }
-    },
-    setItem: (k, v) => {
-      try {
-        localStorage.setItem(k, v);
-      } catch {
-        fallback.setItem(k, v);
-      }
-    },
-    removeItem: (k) => {
-      try {
-        localStorage.removeItem(k);
-      } catch {
-        fallback.removeItem(k);
-      }
-    },
-  };
-}
-
-export function memoryPhotoStore(): PhotoStore {
-  const map = new Map<string, Blob>();
-  return {
-    put: async (k, b) => void map.set(k, b),
-    get: async (k) => map.get(k) ?? null,
-    remove: async (k) => void map.delete(k),
-  };
-}
-
-/** Ảnh lưu trong IndexedDB của trình duyệt (chứa được tệp lớn); không có IndexedDB thì giữ trong bộ nhớ của phiên. */
-export function browserPhotoStore(): PhotoStore {
-  if (typeof indexedDB === 'undefined') return memoryPhotoStore();
-  const open = () =>
-    new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('xaylap368-nhat-ky', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('anh');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error('Không mở được kho ảnh trong máy.'));
-    });
-  const run = async <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>) => {
-    const db = await open();
-    try {
-      return await new Promise<T>((resolve, reject) => {
-        const request = work(db.transaction('anh', mode).objectStore('anh'));
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error ?? new Error('Không đọc ghi được kho ảnh trong máy.'));
-      });
-    } finally {
-      db.close();
-    }
-  };
-  return {
-    put: async (k, b) => void (await run('readwrite', (s) => s.put(b, k))),
-    get: async (k) => ((await run<Blob | undefined>('readonly', (s) => s.get(k) as IDBRequest<Blob | undefined>)) ?? null),
-    remove: async (k) => void (await run('readwrite', (s) => s.delete(k))),
-  };
-}
 
 export class DiaryQueue {
   private listeners = new Set<() => void>();

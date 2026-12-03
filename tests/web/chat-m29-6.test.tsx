@@ -199,12 +199,12 @@ describe('M29-6: hàm thuần', () => {
 });
 
 describe('M29-6: menu và đường dẫn', () => {
-  it('mục Tin nhắn đứng đầu nhóm Văn phòng, sau Thi công, có số chưa đọc, cần quyền dùng, không lên thanh dưới', () => {
+  it('mục Tin nhắn đứng đầu nhóm Văn phòng, sau Thi công, có số chưa đọc, cần quyền dùng, có trên thanh dưới điện thoại', () => {
     const titles = MENU.map((group) => group.title);
     expect(titles[titles.indexOf('Văn phòng') - 1]).toBe('Thi công');
     const group = MENU.find((item) => item.title === 'Văn phòng');
-    expect(group?.items[0]).toMatchObject({ id: 'tin-nhan', label: 'Tin nhắn', countKey: 'tin-nhan', anyPermission: ['LIEN_LAC_DUNG'], pages: ['tin-nhan'] });
-    expect(group?.items[0]?.mobile).toBeUndefined();
+    expect(group?.items[0]).toMatchObject({ id: 'tin-nhan', label: 'Tin nhắn', countKey: 'tin-nhan', anyPermission: ['LIEN_LAC_DUNG'], pages: ['tin-nhan'], mobile: true, mobileLabel: 'Tin nhắn' });
+    expect(group?.items[0]?.mobile).toBe(true);
     expect(group?.items[0]?.externalRoles).toBeUndefined();
     expect(group?.items[0]?.path(null)).toBe('tin-nhan');
     expect(visibleMenu(ME).flatMap((item) => item.items.map((entry) => entry.label))).toContain('Tin nhắn');

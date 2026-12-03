@@ -1,8 +1,10 @@
 // M29-6 (docs/62 mục 6 số 1): màn Tin nhắn trên máy tính — danh sách, khung trò chuyện, ô soạn, menu tin, cột thông tin.
-// Điện thoại, hàng đợi mất mạng, thanh dưới và trang thông báo cá nhân là M29-7. Gắn căn cứ là M29-8. Màn gọi là M29-9/M29-10.
+// M29-7 (docs/62 mục 4.5, mục 6 số 2 và số 7): điện thoại toàn màn hình, hàng đợi mất mạng, nén ảnh, 50 tin gần đây.
+// Gắn căn cứ là M29-8. Màn gọi là M29-9/M29-10. Thanh dưới và Thông báo trên trang tài khoản nằm ở menu và ChatNotifications.
 import { BellOff, Clock, MapPin, Phone, Video } from 'lucide-react';
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { api, downloadFile, getToken } from '../api';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { api, ApiError, downloadFile, getToken } from '../api';
+import { compressChatImage, DEFAULT_LONG_EDGE, DEFAULT_QUALITY_PERCENT, isCompressibleImage, keepsOriginal, type ImageSource } from '../chat/image';
 import { chatSocketUrl, LIVE_POLL_MS, liveSocketAvailable, parseLiveFrame, type LiveSeen } from '../chat/live';
 import {
   CHAT_FILE_ACCEPT,
@@ -32,17 +34,21 @@ import {
   objectLabel,
   parseCoordinate,
   previewText,
+  queuedClockLabel,
   type ChatDetail,
   type ChatFile,
   type ChatListItem,
   type ChatMessage,
   type MentionChoice,
 } from '../chat/model';
+import { chatQueue, type ChatQueued } from '../chat/queue';
 import { notifyUnreadChange } from '../chat/unread';
+import { useChatOutbox } from '../chat/use-outbox';
 import { canDo, errorText, useLoad, type Me } from '../components/common';
-import { Button, ButtonLink, Dialog, EmptyState, Notice, SelectInput, Skeleton, StatusBadge, TextArea, TextInput } from '../components/ui';
+import { Button, ButtonLink, CheckInput, Dialog, EmptyState, Notice, SelectInput, Skeleton, StatusBadge, TextArea, TextInput } from '../components/ui';
 import { VoiceButton, appendSpoken } from '../diary/voice';
 import { href, useRoute } from '../router';
+import { useNarrow } from '../schedule/useNarrow';
 
 interface ChatUser extends Me {
   id: string;
@@ -72,6 +78,7 @@ interface ChatSettings {
   nhaCungCapGoi?: string;
   nguongNhacTatCa?: number;
   kichThuocTepToiDaMb?: number;
+  nenAnh?: { canhDai?: number; chatLuong?: number };
 }
 
 type NotifyLevel = (typeof NOTIFY_LEVELS)[number]['id'];
@@ -99,11 +106,37 @@ function isDetail(value: unknown): value is ChatDetail {
   return typeof row.id === 'string' && Array.isArray(row.thanhVien) && row.cuaToi != null;
 }
 
+function isChatMessage(value: unknown): value is ChatMessage {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Partial<ChatMessage>;
+  return typeof row.id === 'string' && typeof row.seq === 'number' && typeof row.taoLuc === 'string' && Array.isArray(row.tep);
+}
+
+function isListItem(value: unknown): value is ChatListItem {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Partial<ChatListItem>;
+  return typeof row.id === 'string' && typeof row.ten === 'string' && typeof row.soChuaDoc === 'number';
+}
+
+/** Mất mạng hoặc hết phiên thì giữ tin trong máy. Máy chủ từ chối (4xx khác 401) thì không xếp hàng. */
+function shouldHoldSend(error: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  if (!(error instanceof ApiError)) return true;
+  return error.status === 401;
+}
+
+/** 403/404 là từ chối thật, không thay bằng bản nhớ trong máy. */
+function cacheableFailure(error: unknown): boolean {
+  if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return false;
+  if (!(error instanceof ApiError)) return true;
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 function isLevel(value: unknown): value is NotifyLevel {
   return value === 'TAT_CA' || value === 'CHI_NHAC_TEN' || value === 'TAT';
 }
 
-function ChatPhoto({ path, name }: { path: string; name: string }) {
+function ChatPhotoImage({ path, name }: { path: string; name: string }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -128,10 +161,19 @@ function ChatPhoto({ path, name }: { path: string; name: string }) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [path]);
+  if (failed) return <p>không tải được ảnh</p>;
+  if (!src) return null;
+  return <img className="ui-tin-anh" src={src} alt={name} />;
+}
+
+function ChatPhoto({ path, fullPath, name }: { path: string; fullPath: string; name: string }) {
+  const [open, setOpen] = useState(false);
   return (
     <figure>
-      {failed ? <p>không tải được ảnh</p> : src ? <img className="ui-tin-anh" src={src} alt={name} /> : null}
+      <ChatPhotoImage path={path} name={name} />
       <figcaption>{name}</figcaption>
+      <Button variant="chu" small aria-label={`Xem ảnh gốc ${name}`} onClick={() => setOpen(true)}>Xem ảnh gốc</Button>
+      {open ? <ChatPhotoImage path={fullPath} name={name} /> : null}
     </figure>
   );
 }
@@ -142,6 +184,8 @@ export function ChatPage() {
   const me = useLoad(() => api.get<ChatUser>('/toi'), []);
   const list = useLoad(() => api.get<{ cuoc?: ChatListItem[] }>('/lien-lac/cuoc-tro-chuyen'), []);
   const meId = me.data?.id ?? null;
+  const narrow = useNarrow();
+  const outbox = useChatOutbox(meId);
   const listReload = useRef(list.reload);
   listReload.current = list.reload;
 
@@ -188,6 +232,9 @@ export function ChatPage() {
   const [lonError, setLonError] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [placeError, setPlaceError] = useState<string | null>(null);
+  const [sendOriginal, setSendOriginal] = useState(false);
+  const [pressed, setPressed] = useState<ChatMessage | null>(null);
+  const [cachedList, setCachedList] = useState<ChatListItem[] | null>(null);
 
   const readRef = useRef(0);
   const seqRef = useRef(0);
@@ -197,6 +244,8 @@ export function ChatPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const pressTimer = useRef<number | null>(null);
+  const threadFailure = useRef<unknown>(null);
   const acceptRef = useRef<(rows: ChatMessage[]) => void>(() => undefined);
   const liveRef = useRef<{
     conversationId: string | null;
@@ -252,6 +301,7 @@ export function ChatPage() {
     readRef.current = 0;
     seqRef.current = 0;
     stick.current = true;
+    threadFailure.current = null;
     if (!conversationId) return;
     let cancelled = false;
     setThreadLoading(true);
@@ -273,6 +323,7 @@ export function ChatPage() {
       })
       .catch((e: unknown) => {
         if (!cancelled) {
+          threadFailure.current = e;
           setThreadError(errorText(e));
           setThreadLoading(false);
         }
@@ -286,6 +337,51 @@ export function ChatPage() {
       cancelled = true;
     };
   }, [conversationId]);
+
+  useEffect(() => {
+    if (!meId || !conversationId || !detail || detail.id !== conversationId || threadLoading || threadError) return;
+    void chatQueue.remember(meId, conversationId, messages, detail);
+  }, [meId, conversationId, detail, messages, threadLoading, threadError]);
+
+  useEffect(() => {
+    if (!meId || !conversationId || !threadError || threadLoading || !cacheableFailure(threadFailure.current)) return;
+    let cancelled = false;
+    void Promise.all([chatQueue.recall(meId, conversationId), chatQueue.recallDetail(meId, conversationId)]).then(([cached, detailCached]) => {
+      if (cancelled) return;
+      const rows = cached.filter(isChatMessage);
+      const cachedDetail = isDetail(detailCached) ? detailCached : null;
+      if (!rows.length && !cachedDetail) return;
+      if (cachedDetail) setDetail(cachedDetail);
+      if (rows.length) {
+        readRef.current = cachedDetail?.cuaToi.docDen ?? 0;
+        seqRef.current = rows.at(-1)?.seq ?? 0;
+        setMessages(rows);
+      }
+      setThreadError(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [meId, conversationId, threadError, threadLoading]);
+
+  useEffect(() => {
+    if (!meId || !Array.isArray(list.data?.cuoc)) return;
+    void chatQueue.rememberList(meId, list.data.cuoc);
+    setCachedList(null);
+  }, [meId, list.data]);
+
+  useEffect(() => {
+    if (!meId || !list.error || navigator.onLine !== false) return;
+    let cancelled = false;
+    void chatQueue.recallList(meId).then((rows) => {
+      if (cancelled) return;
+      const parsed = rows.filter(isListItem);
+      setCachedList(parsed.length ? parsed : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [meId, list.error]);
 
   useEffect(() => {
     if (!conversationId || !detail || detail.id !== conversationId || messages.length === 0) return;
@@ -454,7 +550,10 @@ export function ChatPage() {
     };
   }, [showInfo, manage, addQuery]);
 
-  const rows = filterByName(Array.isArray(list.data?.cuoc) ? list.data.cuoc : [], query);
+  const serverRows = Array.isArray(list.data?.cuoc) ? list.data.cuoc : null;
+  const conversations = serverRows ?? (list.error && navigator.onLine === false ? cachedList ?? [] : []);
+  const rows = filterByName(conversations, query);
+  const queuedHere = conversationId ? outbox.items.filter((item) => item.conversationId === conversationId) : [];
   const threshold = config?.nguongNhacTatCa ?? 20;
   const allowAll = detail != null && allowMentionAll(detail.cuaToi.vaiTro, activeMembers(detail.thanhVien).length, threshold);
   const mentionNames = detail ? activeMembers(detail.thanhVien).filter((member) => member.id !== meId).map((member) => member.hoTen) : [];
@@ -482,16 +581,50 @@ export function ChatPage() {
     });
   };
 
+  const queueText = async (input: { clientMessageId: string; text: string; soanLuc: string; nhac: string[]; nhacTatCa: boolean; traLoiId: string | null }) => {
+    if (!conversationId || !meId) return;
+    await chatQueue.enqueue({
+      clientMessageId: input.clientMessageId,
+      ownerId: meId,
+      conversationId,
+      kind: 'VAN_BAN',
+      noiDung: input.text,
+      traLoiId: input.traLoiId,
+      nhac: input.nhac,
+      nhacTatCa: input.nhacTatCa,
+      viDo: null,
+      kinhDo: null,
+      doChinhXac: null,
+      nhan: null,
+      tepKhoa: null,
+      tenTep: null,
+      loaiTep: null,
+      banSao: input.text,
+      soanLuc: input.soanLuc,
+    });
+  };
+
   const sendText = async () => {
     if (!conversationId || !detail || !meId || closed || pending) return;
     const text = draft.trim();
     if (!text) return;
     const mentioned = mentionsIn(text, detail.thanhVien, meId, allowAll);
     const sentReply = reply;
-    const body: Record<string, unknown> = { clientMessageId: clientId(), noiDung: text, soanLuc: new Date().toISOString() };
+    const clientMessageId = clientId();
+    const soanLuc = new Date().toISOString();
+    const body: Record<string, unknown> = { clientMessageId, noiDung: text, soanLuc };
     if (mentioned.ids.length) body.nhac = mentioned.ids;
     if (mentioned.all) body.nhacTatCa = true;
     if (sentReply) body.traLoiId = sentReply.id;
+    const queued = { clientMessageId, text, soanLuc, nhac: mentioned.ids, nhacTatCa: mentioned.all, traLoiId: sentReply?.id ?? null };
+    if (navigator.onLine === false) {
+      await queueText(queued);
+      setDraft('');
+      setCursor(0);
+      setReply(null);
+      setComposeError(null);
+      return;
+    }
     setPending(text);
     setDraft('');
     setCursor(0);
@@ -503,9 +636,14 @@ export function ChatPage() {
       listReload.current();
       notifyUnreadChange();
     } catch (e) {
-      setComposeError(errorText(e));
-      setDraft((current) => (current.trim() ? current : text));
-      setReply(sentReply);
+      if (shouldHoldSend(e)) {
+        await queueText(queued);
+        setComposeError(null);
+      } else {
+        setComposeError(errorText(e));
+        setDraft((current) => (current.trim() ? current : text));
+        setReply(sentReply);
+      }
     } finally {
       setPending(null);
     }
@@ -522,7 +660,39 @@ export function ChatPage() {
     void sendText();
   };
 
-  const sendFile = async (listFiles: FileList | null) => {
+  const prepareBlob = async (file: File, source: ImageSource): Promise<Blob> => {
+    if (keepsOriginal(source, sendOriginal) || !isCompressibleImage(file)) return file;
+    return compressChatImage(file, {
+      longEdge: config?.nenAnh?.canhDai ?? DEFAULT_LONG_EDGE,
+      qualityPercent: config?.nenAnh?.chatLuong ?? DEFAULT_QUALITY_PERCENT,
+    });
+  };
+
+  const queueFile = async (file: File, blob: Blob, clientMessageId: string, soanLuc: string, caption: string) => {
+    if (!conversationId || !meId) return;
+    await chatQueue.enqueue({
+      clientMessageId,
+      ownerId: meId,
+      conversationId,
+      kind: 'TEP',
+      noiDung: caption || null,
+      traLoiId: null,
+      nhac: [],
+      nhacTatCa: false,
+      viDo: null,
+      kinhDo: null,
+      doChinhXac: null,
+      nhan: null,
+      tepKhoa: clientMessageId,
+      tenTep: file.name,
+      loaiTep: blob.type || file.type || null,
+      banSao: caption || file.name,
+      soanLuc,
+      blob,
+    });
+  };
+
+  const sendFile = async (listFiles: FileList | null, source: ImageSource) => {
     const file = listFiles?.[0];
     if (!file || !conversationId || closed || pending) return;
     const maxMb = config?.kichThuocTepToiDaMb ?? 25;
@@ -531,10 +701,24 @@ export function ChatPage() {
       return;
     }
     const caption = draft.trim();
+    const clientMessageId = clientId();
+    const soanLuc = new Date().toISOString();
+    const blob = await prepareBlob(file, source);
+    if (navigator.onLine === false) {
+      if (!meId) {
+        setComposeError('Chưa tải được người đang đăng nhập.');
+        return;
+      }
+      await queueFile(file, blob, clientMessageId, soanLuc, caption);
+      setComposeError(null);
+      if (caption) setDraft('');
+      return;
+    }
     const form = new FormData();
-    form.set('tep', file);
-    form.set('clientMessageId', clientId());
-    form.set('soanLuc', new Date().toISOString());
+    if (blob === file) form.set('tep', file);
+    else form.set('tep', blob, file.name);
+    form.set('clientMessageId', clientMessageId);
+    form.set('soanLuc', soanLuc);
     if (caption) form.set('noiDung', caption);
     setPending(file.name);
     setComposeError(null);
@@ -545,8 +729,13 @@ export function ChatPage() {
       listReload.current();
       notifyUnreadChange();
     } catch (e) {
-      setComposeError(errorText(e));
-      if (caption) setDraft((current) => (current.trim() ? current : caption));
+      if (shouldHoldSend(e)) {
+        await queueFile(file, blob, clientMessageId, soanLuc, caption);
+        setComposeError(null);
+      } else {
+        setComposeError(errorText(e));
+        if (caption) setDraft((current) => (current.trim() ? current : caption));
+      }
     } finally {
       setPending(null);
     }
@@ -559,16 +748,46 @@ export function ChatPage() {
     setLatError(viDo ? null : 'Vĩ độ không hợp lệ.');
     setLonError(kinhDo ? null : 'Kinh độ không hợp lệ.');
     if (!viDo || !kinhDo) return;
-    const body: Record<string, unknown> = {
-      loai: 'VI_TRI',
-      clientMessageId: clientId(),
-      viDo,
-      kinhDo,
-      soanLuc: new Date().toISOString(),
+    const clientMessageId = clientId();
+    const soanLuc = new Date().toISOString();
+    const nhan = placeLabel.trim() || null;
+    const doChinhXac = accuracy != null && Number.isFinite(accuracy) ? accuracy : null;
+    const body: Record<string, unknown> = { loai: 'VI_TRI', clientMessageId, viDo, kinhDo, soanLuc };
+    if (nhan) body.nhan = nhan;
+    if (doChinhXac != null) body.doChinhXac = doChinhXac;
+    const hold = async () => {
+      if (!meId) return;
+      await chatQueue.enqueue({
+        clientMessageId,
+        ownerId: meId,
+        conversationId,
+        kind: 'VI_TRI',
+        noiDung: null,
+        traLoiId: null,
+        nhac: [],
+        nhacTatCa: false,
+        viDo,
+        kinhDo,
+        doChinhXac,
+        nhan,
+        tepKhoa: null,
+        tenTep: null,
+        loaiTep: null,
+        banSao: nhan || 'Vị trí',
+        soanLuc,
+      });
     };
-    if (placeLabel.trim()) body.nhan = placeLabel.trim();
-    if (accuracy != null && Number.isFinite(accuracy)) body.doChinhXac = accuracy;
-    setPending(placeLabel.trim() || 'Vị trí');
+    if (navigator.onLine === false) {
+      await hold();
+      setDialog(null);
+      setPlaceError(null);
+      setLat('');
+      setLon('');
+      setPlaceLabel('');
+      setAccuracy(null);
+      return;
+    }
+    setPending(nhan || 'Vị trí');
     setPlaceError(null);
     try {
       const tin = await api.post<ChatMessage>(`/lien-lac/cuoc-tro-chuyen/${conversationId}/tin`, body);
@@ -581,7 +800,16 @@ export function ChatPage() {
       listReload.current();
       notifyUnreadChange();
     } catch (e) {
-      setPlaceError(errorText(e));
+      if (shouldHoldSend(e)) {
+        await hold();
+        setDialog(null);
+        setLat('');
+        setLon('');
+        setPlaceLabel('');
+        setAccuracy(null);
+      } else {
+        setPlaceError(errorText(e));
+      }
     } finally {
       setPending(null);
     }
@@ -770,9 +998,54 @@ export function ChatPage() {
   };
 
   const memberIds = new Set(detail?.thanhVien.filter((member) => !member.daRoi).map((member) => member.id) ?? []);
+  const pageClass = ['ui-tin-trang', narrow ? 'ui-tin-dien-thoai' : '', narrow && conversationId ? 'ui-tin-dang-xem-cuoc' : ''].filter(Boolean).join(' ');
+
+  const cancelPress = () => {
+    if (pressTimer.current != null) {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  };
+  const armPress = (message: ChatMessage) => {
+    if (!narrow) return;
+    cancelPress();
+    pressTimer.current = window.setTimeout(() => setPressed(message), 500);
+  };
+  const openPressed = (event: ReactMouseEvent<HTMLElement>, message: ChatMessage) => {
+    if (!narrow) return;
+    event.preventDefault();
+    cancelPress();
+    setPressed(message);
+  };
+
+  const copyQueued = async (item: ChatQueued) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no-clipboard');
+      await navigator.clipboard.writeText(item.banSao);
+      setCopiedId(item.clientMessageId);
+    } catch {
+      setComposeError('Trình duyệt không cho chép.');
+    }
+  };
+
+  const messageActions = (message: ChatMessage) => {
+    const mine = message.nguoiGui?.id === meId;
+    const system = message.loai === 'HE_THONG';
+    const recalled = message.daThuHoi;
+    const close = () => setPressed(null);
+    return (
+      <>
+        {!system && !recalled ? <Button variant="chu" small onClick={() => { close(); setReply({ id: message.id, trichDan: message.noiDung ?? message.tep[0]?.tenTep ?? message.viTri?.nhan ?? '' }); }}>Trả lời</Button> : null}
+        <Button variant="chu" small onClick={() => { close(); void copyMessage(message); }}>Sao chép</Button>
+        {mine && !system && !recalled ? <Button variant="chu" small onClick={() => { close(); setRecallId(message.id); }}>Thu hồi</Button> : null}
+        {!system && !recalled ? <Button variant="chu" small onClick={() => { close(); setDialog('evidence'); }}>Gắn làm căn cứ</Button> : null}
+        <Button variant="chu" small onClick={() => { close(); openReaders(message.id); }}>Xem ai đã xem</Button>
+      </>
+    );
+  };
 
   return (
-    <div className="ui-tin-trang">
+    <div className={pageClass}>
       <header className="ui-tin-dau">
         <h1>Tin nhắn</h1>
         <div className="ui-tin-nut">
@@ -788,10 +1061,11 @@ export function ChatPage() {
       ) : null}
       {me.error ? <Notice tone="loi">{me.error}</Notice> : null}
       {composeError ? <Notice tone="loi">{composeError}</Notice> : null}
+      {outbox.offline ? <Notice tone="cho">Đang mất mạng — tin sẽ tự gửi khi có sóng</Notice> : null}
       <div className={showInfo ? 'ui-tin ui-tin-mo-thong-tin' : 'ui-tin'}>
-        <section className="ui-tin-cot" aria-label="Danh sách cuộc trò chuyện">
+        <section className="ui-tin-cot ui-tin-cot-ds" aria-label="Danh sách cuộc trò chuyện">
           <TextInput label="Tìm theo tên" value={query} onChange={(event) => setQuery(event.target.value)} />
-          {list.error ? <Notice tone="loi">{list.error}</Notice> : null}
+          {list.error && conversations.length === 0 ? <Notice tone="loi">{list.error}</Notice> : null}
           {list.loading && !list.data ? <Skeleton quiet /> : null}
           {list.data && rows.length === 0 ? <EmptyState title={query.trim() ? 'Không có cuộc trò chuyện khớp.' : 'Chưa có cuộc trò chuyện.'} /> : null}
           <ul className="ui-tin-danh-sach" aria-label="Cuộc trò chuyện">
@@ -825,6 +1099,7 @@ export function ChatPage() {
             <>
               <header className="ui-tin-dau-cuoc">
                 <div>
+                  {narrow ? <ButtonLink variant="phu" href={href('tin-nhan')}>Danh sách</ButtonLink> : null}
                   <h2>{detail.ten}</h2>
                   <p className="ui-chu-phu">{activeMembers(detail.thanhVien).length} người</p>
                 </div>
@@ -845,12 +1120,12 @@ export function ChatPage() {
                       const system = message.loai === 'HE_THONG';
                       const recalled = message.daThuHoi;
                       return (
-                        <article key={message.id} className={system ? 'ui-tin-he-thong' : mine ? 'ui-tin-bong ui-tin-bong-toi' : 'ui-tin-bong'} aria-label={`Tin ${message.seq}`}>
+                        <article key={message.id} className={system ? 'ui-tin-he-thong' : mine ? 'ui-tin-bong ui-tin-bong-toi' : 'ui-tin-bong'} aria-label={`Tin ${message.seq}`} onPointerDown={() => armPress(message)} onPointerUp={cancelPress} onPointerCancel={cancelPress} onPointerLeave={cancelPress} onContextMenu={(event) => openPressed(event, message)}>
                           {!mine && !system && detail.loai !== 'MOT_MOT' && message.nguoiGui ? <p className="ui-chu-phu">{message.nguoiGui.hoTen}</p> : null}
                           {message.traLoi ? <blockquote className="ui-tin-trich">{message.traLoi.an || !message.traLoi.trichDan ? 'Tin được trích đã thu hồi' : message.traLoi.trichDan}</blockquote> : null}
                           {recalled ? <p>{message.nhan ?? RECALLED_TEXT}</p> : message.noiDung ? <p>{message.noiDung}</p> : null}
                           {!recalled && (message.tep ?? []).map((file) => isImageFile(file) ? (
-                            <ChatPhoto key={file.id} path={file.thuNho ?? file.duongDan} name={file.tenTep} />
+                            <ChatPhoto key={file.id} path={file.thuNho ?? file.duongDan} fullPath={file.duongDan} name={file.tenTep} />
                           ) : (
                             <div key={file.id}>
                               <span>{file.tenTep}</span>
@@ -866,19 +1141,31 @@ export function ChatPage() {
                               <a href={message.viTri.lienKet || `geo:${message.viTri.viDo},${message.viTri.kinhDo}`}>Mở trên bản đồ của máy</a>
                             </div>
                           ) : null}
-                          <p className="ui-chu-phu">{chatWhen(message.taoLuc)}{copiedId === message.id ? ' · Đã chép' : ''}</p>
+                          <p className="ui-chu-phu">{chatWhen(message.taoLuc)}{queuedClockLabel(message.soanLuc, message.taoLuc) ? ` · ${queuedClockLabel(message.soanLuc, message.taoLuc)}` : ''}{copiedId === message.id ? ' · Đã chép' : ''}</p>
                           {seenByOther && latestOwn?.id === message.id ? <p>Đã xem</p> : null}
-                          <div className="ui-tin-nut">
-                            {!system && !recalled ? <Button variant="chu" small onClick={() => setReply({ id: message.id, trichDan: message.noiDung ?? message.tep[0]?.tenTep ?? message.viTri?.nhan ?? '' })}>Trả lời</Button> : null}
-                            <Button variant="chu" small onClick={() => void copyMessage(message)}>Sao chép</Button>
-                            {mine && !system && !recalled ? <Button variant="chu" small onClick={() => setRecallId(message.id)}>Thu hồi</Button> : null}
-                            {!system && !recalled ? <Button variant="chu" small onClick={() => setDialog('evidence')}>Gắn làm căn cứ</Button> : null}
-                            <Button variant="chu" small onClick={() => openReaders(message.id)}>Xem ai đã xem</Button>
-                          </div>
+                          {!narrow ? <div className="ui-tin-nut">{messageActions(message)}</div> : null}
                         </article>
                       );
                     })}
                   </section>
+                ))}
+                {queuedHere.map((item) => (
+                  <article key={item.clientMessageId} className="ui-tin-bong ui-tin-bong-toi" aria-label={item.trangThai === 'KHONG_GUI_DUOC' ? 'Tin không gửi được' : 'Tin chờ gửi'}>
+                    <p>{item.banSao}</p>
+                    {item.trangThai === 'CHO_GUI' ? (
+                      <p><Clock aria-hidden="true" /> chờ gửi</p>
+                    ) : (
+                      <>
+                        <p>không gửi được</p>
+                        {item.loi ? <p>{item.loi}</p> : null}
+                        <div className="ui-tin-nut">
+                          <Button variant="chu" small onClick={() => void chatQueue.remove(item.clientMessageId)}>Xóa</Button>
+                          <Button variant="chu" small onClick={() => void copyQueued(item)}>Sao chép</Button>
+                        </div>
+                      </>
+                    )}
+                    {copiedId === item.clientMessageId ? <p>Đã chép</p> : null}
+                  </article>
                 ))}
                 {pending ? (
                   <article className="ui-tin-bong ui-tin-bong-toi" aria-label="Tin đang gửi">
@@ -906,6 +1193,7 @@ export function ChatPage() {
                     </ul>
                   ) : null}
                   <TextArea id="tin-soan" label="Soạn tin" rows={3} maxLength={4000} value={draft} placeholder="Nhập tin nhắn. Gõ @ để nhắc tên." onChange={(event) => rememberCaret(event.target)} onKeyDown={onComposeKey} onClick={(event) => setCursor(event.currentTarget.selectionStart ?? draft.length)} />
+                  <CheckInput checked={sendOriginal} onChange={(event) => setSendOriginal(event.target.checked)}>Gửi ảnh gốc</CheckInput>
                   <div className="ui-tin-nut">
                     <Button variant="phu" onClick={() => fileRef.current?.click()} disabled={pending != null}>Tệp</Button>
                     <Button variant="phu" onClick={() => imageRef.current?.click()} disabled={pending != null}>Ảnh</Button>
@@ -914,9 +1202,9 @@ export function ChatPage() {
                     <VoiceButton label="Đọc bằng giọng nói" onText={(spoken) => setDraft((current) => appendSpoken(current, spoken))} />
                     <Button onClick={() => void sendText()} disabled={pending != null || !draft.trim()}>Gửi</Button>
                   </div>
-                  <input ref={fileRef} className="ui-an" type="file" aria-label="Chọn tệp" accept={CHAT_FILE_ACCEPT} onChange={(event: ChangeEvent<HTMLInputElement>) => { void sendFile(event.target.files); event.target.value = ''; }} />
-                  <input ref={imageRef} className="ui-an" type="file" aria-label="Chọn ảnh" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={(event: ChangeEvent<HTMLInputElement>) => { void sendFile(event.target.files); event.target.value = ''; }} />
-                  <input ref={cameraRef} className="ui-an" type="file" aria-label="Chụp ảnh" accept="image/*" capture="environment" onChange={(event: ChangeEvent<HTMLInputElement>) => { void sendFile(event.target.files); event.target.value = ''; }} />
+                  <input ref={fileRef} className="ui-an" type="file" aria-label="Chọn tệp" accept={CHAT_FILE_ACCEPT} onChange={(event: ChangeEvent<HTMLInputElement>) => { void sendFile(event.target.files, 'tep'); event.target.value = ''; }} />
+                  <input ref={imageRef} className="ui-an" type="file" aria-label="Chọn ảnh" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={(event: ChangeEvent<HTMLInputElement>) => { void sendFile(event.target.files, 'thu-vien'); event.target.value = ''; }} />
+                  <input ref={cameraRef} className="ui-an" type="file" aria-label="Chụp ảnh" accept="image/*" capture="environment" onChange={(event: ChangeEvent<HTMLInputElement>) => { void sendFile(event.target.files, 'may-anh'); event.target.value = ''; }} />
                 </div>
               )}
             </>
@@ -1032,6 +1320,9 @@ export function ChatPage() {
         </>
       }>
         <p>Đưa {removeTarget?.hoTen} ra khỏi nhóm?</p>
+      </Dialog>
+      <Dialog open={pressed != null} title="Thao tác với tin" onClose={() => setPressed(null)}>
+        {pressed ? <div className="ui-tin-nut">{messageActions(pressed)}</div> : null}
       </Dialog>
       <Dialog open={callKind != null} title={callKind === 'video' ? 'Gọi video' : 'Gọi thoại'} onClose={() => setCallKind(null)}>
         <Notice tone="cho" passive>{callMessage()}</Notice>

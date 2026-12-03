@@ -157,10 +157,11 @@ export const MENU: MenuGroup[] = [
   },
   {
     // M29-6 (docs/62 mục 6 số 1): nhóm "Văn phòng" của M28, mục Tin nhắn đặt đầu nhóm.
-    // Thanh dưới điện thoại là việc M29-7. Ghi chú docs/60 do luồng A cập nhật.
+    // M29-7: Tin nhắn lên thanh dưới. Khi quá năm mục thì bỏ Nhắc hạn trước (chuông trên thanh trên vẫn còn).
+    // Ghi chú docs/60 do luồng A cập nhật (Làn C không sửa docs/60).
     title: 'Văn phòng',
     items: [
-      { id: 'tin-nhan', label: 'Tin nhắn', icon: MessageCircle, path: () => 'tin-nhan', pages: ['tin-nhan'], anyPermission: [...CHAT_MENU_PERMISSIONS], countKey: 'tin-nhan' },
+      { id: 'tin-nhan', label: 'Tin nhắn', icon: MessageCircle, path: () => 'tin-nhan', pages: ['tin-nhan'], anyPermission: [...CHAT_MENU_PERMISSIONS], countKey: 'tin-nhan', mobile: true, mobileLabel: 'Tin nhắn' },
     ],
   },
   {
@@ -210,6 +211,24 @@ export const MENU: MenuGroup[] = [
     ],
   },
 ];
+
+/** Thanh dưới điện thoại giữ tối đa năm mục (docs/62 mục 6, docs/58 C.5). */
+const MOBILE_BAR_LIMIT = 5;
+const MOBILE_DROP_FIRST = ['nhac-han', 'nghiem-thu', 'vat-tu-kho'] as const;
+
+/**
+ * Mục hiện trên thanh dưới. Chỉ bỏ bớt khi nhiều hơn năm mục: Nhắc hạn trước (chuông ở thanh trên),
+ * rồi Nghiệm thu, rồi Kho. Không bỏ Hôm nay, Tin nhắn, Nhật ký.
+ */
+export function mobileBarItems(items: MenuItem[]): MenuItem[] {
+  const mobile = items.filter((item) => item.mobile && !item.soon);
+  const drop = new Set<string>();
+  for (const id of MOBILE_DROP_FIRST) {
+    if (mobile.length - drop.size <= MOBILE_BAR_LIMIT) break;
+    if (mobile.some((item) => item.id === id)) drop.add(id);
+  }
+  return mobile.filter((item) => !drop.has(item.id));
+}
 
 /** Các nhóm và mục người dùng được thấy. Chưa tải được thông tin người dùng thì chỉ hiện mục không cần quyền riêng. */
 export function visibleMenu(me: Me | null): MenuGroup[] {
