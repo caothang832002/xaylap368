@@ -33,6 +33,8 @@ export interface ResourcePlanQuery {
   today: Date;
   source: ResourceSource;
   referenceSetCode?: string | null;
+  /** M21-8b: số tuần chia tuần (bảng điều phối M13 dùng đúng tầm nhìn của bảng); không ghi thì theo cấu hình soTuanChiaTuanHuyDong. */
+  weeks?: number;
 }
 
 interface PlanLine {
@@ -51,7 +53,7 @@ export async function buildResourcePlan(prisma: PrismaService, scoped: ScopedPri
   const cfg = await outputConfig(prisma);
   const labor = laborConfigOf((await prisma.appSetting.findUnique({ where: { key: LABOR_SETTING_KEY } }))?.value);
   const { calendar } = await projectCalendar(prisma, scoped, projectId);
-  const { months, weeks } = horizonPeriods(q.today, cfg.tamNhinHuyDongThang, cfg.soTuanChiaTuanHuyDong);
+  const { months, weeks } = horizonPeriods(q.today, cfg.tamNhinHuyDongThang, q.weeks ?? cfg.soTuanChiaTuanHuyDong);
 
   // ---- Kế hoạch đã duyệt (phiên bản đã duyệt mới nhất của mỗi hợp đồng × năm) trong các tháng cần xét.
   const monthKeys = new Map<string, Period>();

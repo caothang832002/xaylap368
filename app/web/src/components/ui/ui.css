@@ -2389,3 +2389,19 @@ span.ui-o-goi-y {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* M21-8b: hàng "nhu cầu" của bảng điều phối (theo tuần) — tuần thiếu tô đỏ. */
+.ui-dp-nhu-cau th,
+.ui-dp-nhu-cau td {
+  padding: var(--kc-1) var(--kc-2) !important;
+  font-size: 12px;
+  color: var(--chu-phu);
+  background: var(--be-mat);
+  text-align: left;
+}
+
+.ui-dp-nhu-cau td.ui-dp-thieu {
+  color: var(--loi);
+  background: var(--loi-nen);
+  font-weight: 600;
+}

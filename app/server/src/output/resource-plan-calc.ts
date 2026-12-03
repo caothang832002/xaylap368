@@ -151,3 +151,69 @@ export function suggestedRequisition(demand: bigint, onHand: bigint, pending: bi
   const q = demand - (onHand > 0n ? onHand : 0n) - pending;
   return q > 0n ? q : 0n;
 }
+
+// ---------------------------------------------------------------- M21-8b: hàng "nhu cầu" của bảng điều phối M13
+
+/** Nhu cầu và khả năng đáp ứng của MỘT dự án trong MỘT tuần (đọc từ kế hoạch huy động của dự án đó). */
+export interface ProjectWeekDemand {
+  projectId: string;
+  weekStart: string;
+  /** Nhu cầu công và số công có thể (phần vạn). */
+  workdays: bigint;
+  capacityWorkdays: bigint;
+  /** Giờ máy theo loại máy: nhu cầu và có thể (phần vạn). */
+  machineHours: ReadonlyMap<string, bigint>;
+  capacityMachineHours: ReadonlyMap<string, bigint>;
+}
+
+export interface BoardDemandCell {
+  weekStart: string;
+  demand: bigint;
+  capacity: bigint;
+  /** Tổng phần thiếu của từng dự án (máy, người ở dự án này không bù cho dự án khác) — luôn ≥ 0. */
+  shortage: bigint;
+  shortByProject: { projectId: string; shortage: bigint }[];
+}
+
+/**
+ * M21-8b (docs/54 mục 4.9 gạch cuối): gộp nhu cầu của các dự án thành hàng "nhu cầu" của bảng điều phối theo tuần, cho từng loại máy và
+ * cho nhân công (tổ đội, công nhân — bản này gộp, chưa tách nghề). Phần thiếu tính RIÊNG từng dự án rồi cộng: một dự án thừa máy không
+ * bù cho dự án khác đang thiếu (muốn bù thì phải điều động — đúng việc của bảng điều phối). Loại máy chỉ có khả năng mà không có nhu cầu
+ * thì không lên hàng nhu cầu.
+ */
+export function boardDemand(rows: readonly ProjectWeekDemand[], weekStarts: readonly string[]): { machines: Map<string, BoardDemandCell[]>; labor: BoardDemandCell[] } {
+  const empty = (w: string): BoardDemandCell => ({ weekStart: w, demand: 0n, capacity: 0n, shortage: 0n, shortByProject: [] });
+  const add = (cell: BoardDemandCell, projectId: string, need: bigint, can: bigint) => {
+    cell.demand += need;
+    cell.capacity += can;
+    if (need > can) {
+      cell.shortage += need - can;
+      cell.shortByProject.push({ projectId, shortage: need - can });
+    }
+  };
+  const labor = weekStarts.map(empty);
+  const machines = new Map<string, BoardDemandCell[]>();
+  const index = new Map(weekStarts.map((w, i) => [w, i]));
+  for (const r of rows) {
+    const i = index.get(r.weekStart);
+    if (i === undefined) continue;
+    if (r.workdays > 0n) add(labor[i]!, r.projectId, r.workdays, r.capacityWorkdays);
+    for (const [type, need] of r.machineHours) {
+      if (need <= 0n) continue;
+      if (!machines.has(type)) machines.set(type, weekStarts.map(empty));
+      add(machines.get(type)![i]!, r.projectId, need, r.capacityMachineHours.get(type) ?? 0n);
+    }
+  }
+  // Khả năng của dự án có máy loại đó nhưng tuần đó không có nhu cầu: vẫn cộng vào "có thể" để phòng thiết bị thấy máy đang rảnh ở đâu.
+  for (const r of rows) {
+    const i = index.get(r.weekStart);
+    if (i === undefined) continue;
+    if (r.workdays <= 0n) labor[i]!.capacity += r.capacityWorkdays;
+    for (const [type, can] of r.capacityMachineHours) {
+      const cells = machines.get(type);
+      if (cells && (r.machineHours.get(type) ?? 0n) <= 0n) cells[i]!.capacity += can;
+    }
+  }
+  for (const cells of [labor, ...machines.values()]) for (const c of cells) c.shortByProject.sort((a, b) => (a.shortage > b.shortage ? -1 : a.shortage < b.shortage ? 1 : a.projectId.localeCompare(b.projectId)));
+  return { machines, labor };
+}

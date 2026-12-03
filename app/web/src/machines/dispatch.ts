@@ -128,3 +128,35 @@ export function newAssignmentPayload(v: { loai: ResourceKind; doiTuongId: string
   const key = v.loai === 'MAY' ? 'mayId' : v.loai === 'TO_DOI' ? 'toDoiId' : v.loai === 'NHAN_VIEN' ? 'nhanVienId' : 'congNhanId';
   return { loai: v.loai, [key]: v.doiTuongId, duAnId: v.duAnId, tuNgay: v.tuNgay, denNgay: v.denNgay || null, trangThai: v.xacNhan ? 'XAC_NHAN' : 'KE_HOACH', ghiChu: v.ghiChu || null, ...(v.chiPhi ? { chiPhiVanChuyen: v.chiPhi } : {}) };
 }
+
+// ---------------------------------------------------------------- M21-8b: hàng "nhu cầu" (docs/54 mục 4.9 gạch cuối)
+
+export interface DemandCell {
+  tuNgay: string;
+  nhuCau: string;
+  coThe: string;
+  thieu: string;
+  coThieu: boolean;
+  thieuTheoDuAn: { duAnId: string; maDuAn: string | null; thieu: string }[];
+}
+export interface BoardDemand {
+  tuNgay: string;
+  soTuan: number;
+  tuan: string[];
+  nhan: string;
+  duAnDaTinh: { id: string; ma: string; ten: string }[];
+  vuotGioiHan: boolean;
+  may: { loaiMay: string; donVi: 'GIO'; tuan: DemandCell[] }[];
+  nhanCong: { donVi: 'CONG'; tuan: DemandCell[] };
+}
+
+/** Chữ của một ô nhu cầu tuần: "Cần 40 giờ · có 32 · thiếu 8 (DA-01 8)". Số do máy chủ tính; giao diện chỉ định dạng. */
+export function demandCellText(c: DemandCell, unit: string, fmt: (v: string) => string): string {
+  const base = `Cần ${fmt(c.nhuCau)} ${unit} · có ${fmt(c.coThe)}`;
+  if (!c.coThieu) return base;
+  const where = c.thieuTheoDuAn.map((p) => `${p.maDuAn ?? 'dự án khác'} ${fmt(p.thieu)}`).join(', ');
+  return `${base} · thiếu ${fmt(c.thieu)}${where ? ` (${where})` : ''}`;
+}
+
+/** Ô nhu cầu có số (không phải tuần trống: không cần, không có). */
+export const demandCellHasData = (c: DemandCell) => c.coThieu || c.nhuCau !== c.coThe || !/^0(\.0+)?$/.test(c.nhuCau);
