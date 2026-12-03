@@ -28,7 +28,7 @@ import { capabilityReminders } from '../bidding/capability-reminders.js';
 import { workReminders } from '../work/work-reminders.js';
 import { meetingReminders } from '../work/meeting-reminders.js';
 import { hrReminders, keyPersonnelCertificateReminders } from '../personnel/hr-reminders.js';
-import { dailyCostReminders, outputReminders } from '../output/output-reminders.js';
+import { dailyCostReminders, lossReminders, outputReminders } from '../output/output-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -88,6 +88,8 @@ export class ReminderCenterService {
       ...(await outputReminders(this.prisma, me, at)),
       // M21-5 (docs/54 mục 4.4): lệch giá thành ngày (đỏ, hoặc vàng liên tiếp) — một dòng một ngày một nhắc; không có tiền với người không có CHI_PHI_XEM.
       ...(await dailyCostReminders(this.prisma, me, at)),
+      // M21-7 (docs/54 mục 4.8): hao hụt thi công vượt cho phép theo tháng (chỉ huy trưởng, phòng vật tư); kiểm kê kho thiếu vượt cho phép (phòng vật tư, kế toán).
+      ...(await lossReminders(this.prisma, me, at)),
       // M13-2 (docs/49 mục 6.7): thẻ chấm công chưa duyệt quá số ngày cấu hình (người có CHAM_CONG_DUYET).
       ...(await timesheetReminders(this.prisma, me, at)),
       // M13-5 (docs/49 mục 6.7): bảo dưỡng đến hạn, sắp đến hạn, lệnh sửa chữa tồn, tiêu hao nhiên liệu bất thường.

@@ -9338,3 +9338,42 @@ model ProductivityReferenceExcludedDay {
 
   @@unique([setId, date])
 }
+
+// ---------------------------------------------------------------- M21-7: hao hụt vật tư (docs/54 mục 3.6, 4.8)
+
+/// M21-7 (docs/54 mục 3.6): hao hụt cho phép theo vật tư HOẶC nhóm vật tư (Material.group), có hiệu lực từ ngày — cấu hình toàn công ty
+/// (SAN_LUONG_CAU_HINH). Không sửa dòng cũ: muốn đổi thì thêm dòng mới hiệu lực từ ngày mới. Không đổi ngưỡng chặn xuất vượt định mức M9.
+model MaterialLossAllowance {
+  id               String   @id @default(uuid()) @db.Uuid
+  /// Đúng một trong hai: vật tư hoặc nhóm vật tư (CHECK ở migration).
+  materialId       String?  @db.Uuid
+  materialGroup    String?
+  /// Tỷ lệ hao hụt cho phép, phần vạn.
+  allowanceBp      Int
+  /// "Định mức M9 đã gồm hao hụt" — mặc định có (không cộng thêm vào lượng được phép).
+  normIncludesLoss Boolean  @default(true)
+  effectiveFrom    DateTime @db.Date
+  note             String?
+  createdById      String?  @db.Uuid
+  createdAt        DateTime @default(now())
+
+  @@index([materialId])
+  @@index([materialGroup])
+}
+
+/// M21-7 (docs/54 mục 4.8): kiểm kê hiện trường — vật tư đã xuất còn nằm ở hiện trường chưa dùng, theo hạng mục (null = chung cả dự án).
+/// Chỉ thêm, không sửa; đếm lại thì ghi lần kiểm kê mới (lần gần nhất có hiệu lực). Không ghi bút toán sổ kho.
+model SiteMaterialCount {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  wbsNodeId   String?  @db.Uuid
+  materialId  String   @db.Uuid
+  date        DateTime @db.Date
+  /// Lượng còn ở hiện trường, 4 chữ số lẻ, không âm.
+  quantity    Decimal  @db.Decimal(20, 4)
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, materialId, date])
+}
