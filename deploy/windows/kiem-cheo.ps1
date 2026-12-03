@@ -59,12 +59,17 @@ function KiemCheo {
   Ghi "Kiem cheo: $Toi kiem nhanh $nhanh"
 
   # 2. Đưa nhánh lên trên main mới nhất; xung đột thì để luồng A (Claude) xử lý.
+  # Kho riêng của làn chưa đặt tên người ghi nên git rebase báo lỗi "Please tell me who you are" (sửa 03/12).
+  git config user.name "Kiem cheo ($Toi)"; git config user.email 'kiem-cheo@xaylap368.invalid'
   git fetch -q origin "+refs/heads/${nhanh}:refs/remotes/origin/$nhanh" 2>&1 | Out-Null
   git checkout -q -f -B kiem-cheo "origin/$nhanh" 2>&1 | Out-Null
-  git rebase -q origin/main 2>&1 | Add-Content $chiTiet
-  if ($LASTEXITCODE -ne 0) {
+  $raRebase = @(git rebase -q origin/main 2>&1)
+  $okRebase = ($LASTEXITCODE -eq 0)
+  $raRebase | Add-Content $chiTiet
+  if (-not $okRebase) {
     git rebase --abort 2>&1 | Out-Null
-    Ghi "Kiem cheo ${ma}: xung dot voi main, de Claude kiem."
+    $dau = ($raRebase | Where-Object { "$_".Trim() } | Select-Object -First 1)
+    Ghi "Kiem cheo ${ma}: khong dua len main duoc ($dau), de Claude kiem."
     git checkout -q -f main 2>&1 | Out-Null; git reset -q --hard origin/main
     return $false
   }
