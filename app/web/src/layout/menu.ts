@@ -135,6 +135,9 @@ export const MENU: MenuGroup[] = [
       // M16-4: chuyến xe, bảng kê xe thuê, địa điểm – tuyến, nhiên liệu (người ghi hoặc xác nhận chuyến xe). Trên điện thoại mở từ "Thêm".
       { id: 'chuyen-xe', label: 'Chuyến xe', icon: RouteIcon, path: () => 'chuyen-xe', pages: ['chuyen-xe'], anyPermission: HAUL_MENU_PERMISSIONS },
       { id: 'tien-do', label: 'Tiến độ', icon: ChartGantt, path: project('/tien-do'), pages: ['tien-do-du-an', 'ke-hoach-ky-du-an', 'nhap-tien-do'], needsProject: true },
+      // M21-9 (docs/54 mục 6.1): sản lượng của dự án đang chọn — kế hoạch – thực hiện, kế hoạch, giá thành ngày. Ai xem được dự án thì
+      // xem được (giá trị đồng che ở máy chủ theo SAN_LUONG_XEM, tiền giá thành theo CHI_PHI_XEM). Trên điện thoại mở từ nút "Thêm".
+      { id: 'san-luong', label: 'Sản lượng', icon: BarChart3, path: project('/san-luong'), pages: ['san-luong-du-an'], needsProject: true },
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).
       { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho' },
