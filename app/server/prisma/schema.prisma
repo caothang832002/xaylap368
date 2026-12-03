@@ -7733,8 +7733,43 @@ model ChatPushIntent {
   messageId      String         @db.Uuid
   reason         ChatPushReason
   createdAt      DateTime       @default(now())
+  /// Đã xử lý: đã gửi, hoặc bỏ vì đang mở cuộc, giờ yên lặng, tắt tiếng, hay không còn đăng ký.
+  sentAt         DateTime?
 
   @@unique([userId, messageId])
+  @@index([userId, createdAt])
+  @@index([conversationId])
+  @@index([sentAt, createdAt])
+}
+
+/// M29-5 (docs/62 mục 3.5): đăng ký nhận đẩy của một trình duyệt. Thu hồi khi người dùng gỡ hoặc dịch vụ đẩy báo hết hiệu lực.
+model PushSubscription {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  /// Địa chỉ nhận của trình duyệt. Một địa chỉ chỉ thuộc một người.
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  /// Nhãn thiết bị. Người dùng tự đặt; không đặt thì lấy theo trình duyệt.
+  label      String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([userId])
+}
+
+/// M29-5: một thông báo đã gửi tới một thiết bị. Chữ lưu ở đây là chữ đã đưa cho dịch vụ đẩy (mặc định không có nội dung tin, PL-45).
+model ChatPushDelivery {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  conversationId String   @db.Uuid
+  subscriptionId String   @db.Uuid
+  title          String
+  body           String
+  messageCount   Int
+  createdAt      DateTime @default(now())
+
   @@index([userId, createdAt])
   @@index([conversationId])
 }

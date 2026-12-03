@@ -284,6 +284,7 @@ function levelFor(userId: string, conversationId: string, prefs: { userId: strin
     ?? 'TAT_CA';
 }
 
+// M29-5 gửi các ý định này sau (gộp 30 giây, giờ yên lặng, đang mở cuộc). Lọc ở đây giữ nguyên.
 async function createPushes(tx: Prisma.TransactionClient, conversation: ConversationRow, messageId: string, senderId: string, mentionIds: string[], mentionAll: boolean, at: Date): Promise<void> {
   const recipients = conversation.members.filter((row) => !row.leftAt && row.userId !== senderId);
   if (!recipients.length) return;

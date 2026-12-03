@@ -147,8 +147,28 @@ export function moKenh(ws: WebSocket & { user?: UserContext }, user: UserContext
   kenhTheoSocket.set(ws, { ws, user, cursor: 0n, live: false, generation: 0, chain: Promise.resolve() });
 }
 
+/** Cuộc người dùng đang mở trên kênh này. M29-5 không đẩy khi còn dòng này, kể cả tin nhắc tên. */
+const dangMoTheoSocket = new Map<WebSocket, { userId: string; conversationId: string }>();
+
+export function ghiDangMo(ws: WebSocket, userId: string, conversationId: string): void {
+  if (!kenhTheoSocket.has(ws)) return;
+  dangMoTheoSocket.set(ws, { userId, conversationId });
+}
+
+export function xoaDangMo(ws: WebSocket): void {
+  dangMoTheoSocket.delete(ws);
+}
+
+export function nguoiDangMoCuoc(userId: string, conversationId: string): boolean {
+  for (const row of dangMoTheoSocket.values()) {
+    if (row.userId === userId && row.conversationId === conversationId) return true;
+  }
+  return false;
+}
+
 export function dongKenh(ws: WebSocket): void {
   kenhTheoSocket.delete(ws);
+  dangMoTheoSocket.delete(ws);
 }
 
 function enqueue(row: Kenh, job: () => Promise<void>): void {

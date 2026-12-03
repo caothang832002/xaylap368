@@ -164,6 +164,9 @@ export class PersonalDataController {
     const outcome = await this.prisma.$transaction(async (tx) => {
       const roles = await tx.roleAssignment.deleteMany({ where: { userId: user.id } });
       const grants = await tx.permissionGrant.deleteMany({ where: { userId: user.id } });
+      // M29-5 (docs/62 mục 4.9): đăng ký đẩy và lần đã gửi xóa hết. Không thêm nhóm vào kết quả — câu kết quả hiện tại đã khóa bởi bài kiểm thử M8-3.
+      await tx.chatPushDelivery.deleteMany({ where: { userId: user.id } });
+      await tx.pushSubscription.deleteMany({ where: { userId: user.id } });
       const notices = await tx.reminderNotification.deleteMany({ where: { userId: user.id } });
       const preferences = await tx.userTablePreference.deleteMany({ where: { userId: user.id } });
       const followers = await tx.projectFollower.deleteMany({ where: { userId: user.id } });

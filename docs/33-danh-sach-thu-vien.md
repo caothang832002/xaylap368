@@ -17,5 +17,15 @@ Mỗi dòng: thư viện, đúng phiên bản đã cài, giấy phép đã đọ
 | @nestjs/platform-ws | 12.6.2 | MIT | tệp `node_modules/@nestjs/platform-ws/LICENSE` (Copyright (c) 2017-present Kamil Mysliwiec) | Gắn kênh WebSocket vào máy chủ HTTP của NestJS | M29-4 |
 | ws | 8.23.0 | MIT | tệp `node_modules/ws/LICENSE` (Copyright (c) 2011 Einar Otto Stangvik; Copyright (c) 2013 Arnout Kazemier and contributors; Copyright (c) 2016 Luigi Pinca and contributors) | Thư viện WebSocket mà `@nestjs/platform-ws` dùng, và máy khách trong bài kiểm thử | M29-4 |
 | @types/ws | 8.18.2 | MIT | tệp `node_modules/@types/ws/LICENSE` (Copyright (c) Microsoft Corporation) | Kiểu TypeScript cho `ws` (gói `ws` 8.23.0 không kèm tệp khai báo) | M29-4 |
+| web-push | 4.0.0 | MPL-2.0 | tệp `node_modules/web-push/LICENSE` (Copyright 2015 Marco Castelluccio) | Gửi thông báo đẩy Web Push (M29-5). Khóa riêng chỉ ở biến môi trường | M29-5 |
+| asn1.js (đi kèm web-push) | 5.4.1 | MIT | tệp `node_modules/asn1.js/LICENSE` (Copyright (c) 2017 Fedor Indutny) | Phụ thuộc gián tiếp | M29-5 |
+| http_ece (đi kèm web-push) | 1.2.1 | MIT | gói npm không có tệp LICENSE; `package.json` ghi MIT; LICENSE gốc trên kho `encrypted-content-encoding` là MIT, Copyright (c) 2015 Martin Thomson | Phụ thuộc gián tiếp (mã hóa nội dung đẩy) | M29-5 |
+| https-proxy-agent (đi kèm web-push) | 9.1.0 | MIT | tệp `node_modules/https-proxy-agent/LICENSE` (Copyright (c) 2013 Nathan Rajlich) | Phụ thuộc gián tiếp | M29-5 |
+| agent-base (đi kèm) | 9.0.0 | MIT | tệp `node_modules/agent-base/LICENSE` (Copyright (c) 2013 Nathan Rajlich) | Phụ thuộc gián tiếp | M29-5 |
+| proxy-agent-negotiate (đi kèm) | 1.1.0 | MIT | gói không có tệp LICENSE; `package.json` ghi MIT; cùng kho proxy-agents với https-proxy-agent | Phụ thuộc gián tiếp | M29-5 |
+| jws (đi kèm web-push) | 4.0.1 | MIT | tệp `node_modules/jws/LICENSE` (Copyright (c) 2013 Brian J. Brennan) | Phụ thuộc gián tiếp (ký VAPID) | M29-5 |
+| jwa (đi kèm) | 2.0.1 | MIT | tệp `node_modules/jwa/LICENSE` (Copyright (c) 2013 Brian J. Brennan) | Phụ thuộc gián tiếp | M29-5 |
+| ecdsa-sig-formatter (đi kèm) | 1.0.11 | Apache-2.0 | tệp `node_modules/ecdsa-sig-formatter/LICENSE` (Copyright 2015 D2L Corporation) | Phụ thuộc gián tiếp | M29-5 |
+| buffer-equal-constant-time (đi kèm) | 1.0.1 | BSD-3-Clause | gói không có tệp LICENSE riêng; `package.json` ghi BSD-3-Clause; README mục Legal ghi BSD 3-clause, © 2013 GoInstant Inc. | Phụ thuộc gián tiếp | M29-5 |
 
 Ghi chú: các thư viện có từ trước (ExcelJS, JSZip, NestJS, Prisma, zod…) được thêm trước khi có tệp này, xem `package.json`.

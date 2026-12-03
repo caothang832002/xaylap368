@@ -1,5 +1,5 @@
 // M29-1 (docs/62 mục 4.2, 4.3, 4.5): quy tắc thuần của nhắn tin.
-// Giờ yên lặng, đang mở cuộc trò chuyện và gửi đẩy thật là việc M29-5 — hàm dưới đây chưa xét giờ yên lặng.
+// Giờ yên lặng, đang mở cuộc trò chuyện và gửi đẩy thật nằm ở chat-push.ts (M29-5). Hàm shouldPush giữ nguyên chữ ký.
 
 export const RECALLED_LABEL = 'Tin nhắn đã được thu hồi';
 export const SNAPSHOT_MAX = 200;

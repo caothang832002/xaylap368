@@ -20,6 +20,7 @@ import { JvDistributionController } from './cashflow/jv-distribution.controller.
 import { ChangesController } from './changes/changes.controller.js';
 import { ChatController } from './chat/chat.controller.js';
 import { ChatGateway } from './chat/chat.gateway.js';
+import { ChatPushJobsService } from './chat/chat-push-jobs.js';
 import { MilestonesController } from './changes/milestones.controller.js';
 import { ScheduleController } from './schedule/schedule.controller.js';
 import { ScheduleBaselinesController } from './schedule/schedule-baselines.controller.js';
@@ -278,6 +279,7 @@ import { WbsController } from './wbs/wbs.controller.js';
   ],
   providers: [
     ChatGateway, // M29-4: kênh WebSocket nhắn tin
+    ChatPushJobsService, // M29-5: gửi thông báo đẩy (tắt khi chạy bài kiểm thử)
     InitialAdminBootstrap,
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
     DailyUnitCostJobsService, // M21-5: tính giá thành ngày theo giờ cấu hình

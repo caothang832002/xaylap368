@@ -159,6 +159,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Người ngoài chỉ lưu họ tên và đơn vị, không lưu điện thoại hay thư. ' + KEEP_DOCUMENT,
   },
+  // M29-5 (docs/62 mục 3.5, 4.9; PL-17, PL-45): đăng ký nhận đẩy. Nội dung thông báo mặc định không chứa chữ của tin.
+  {
+    ma: 'DANG_KY_DAY', chuThe: 'NGUOI_DUNG', ten: 'Đăng ký nhận thông báo đẩy và lần đã gửi',
+    truong: ['PushSubscription.userId', 'PushSubscription.endpoint', 'PushSubscription.label', 'ChatPushDelivery.userId', 'ChatPushDelivery.title', 'ChatPushDelivery.body'],
+    mucDich: 'Gửi thông báo đẩy tới trình duyệt người dùng đã đăng ký, và ghi lại chữ đã gửi cho dịch vụ đẩy.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
+    ghiChu: 'Khóa của trình duyệt không đưa vào bảng kê chữ. Mặc định thông báo không chứa nội dung tin (PL-45). Xóa theo yêu cầu thì xóa hết đăng ký và lần đã gửi.',
+  },
 ];
 
 /** Cột trỏ tới người dùng trên chứng từ, vết thao tác: GIỮ khi xử lý yêu cầu xóa, đếm để báo trong kết quả. */
@@ -537,7 +545,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
-export const USER_REFERENCES_DELETED: readonly string[] = ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId'];
+export const USER_REFERENCES_DELETED: readonly string[] = [
+  'RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId',
+  // M29-5: đăng ký đẩy và lần đã gửi xóa hết khi có yêu cầu (docs/62 mục 4.9).
+  'PushSubscription.userId', 'ChatPushDelivery.userId',
+];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */
 export const USER_REFERENCES_APPEND_ONLY: readonly string[] = ['AccessLog.userId', 'PersonalDataRequest.handledById'];

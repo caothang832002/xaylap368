@@ -13,7 +13,7 @@ import { loadUserContext } from '../auth/auth.guard.js';
 import { verifyToken } from '../auth/token.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NOT_IN_CONVERSATION, mayReadConversation } from './chat.service.js';
-import { HOI_LAI_GIAY, dongKenh, guiKenh, moKenh, parseChatCursor, theoDoiKenh } from './chat-realtime.js';
+import { HOI_LAI_GIAY, dongKenh, ghiDangMo, guiKenh, moKenh, parseChatCursor, theoDoiKenh, xoaDangMo } from './chat-realtime.js';
 
 const FRAME_MAX = 8 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -157,7 +157,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         loi(client, 400, 'Khung tin không hợp lệ.');
         return;
       }
+      ghiDangMo(client, user.userId, id);
       guiKenh(client, { loai: 'MO_CUOC', cuocTroChuyenId: id });
+      return;
+    }
+    if (kind === 'DONG_CUOC') {
+      xoaDangMo(client);
+      guiKenh(client, { loai: 'DONG_CUOC' });
       return;
     }
     loi(client, 400, 'Loại khung tin không hợp lệ.');

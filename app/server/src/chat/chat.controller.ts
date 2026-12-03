@@ -1,5 +1,5 @@
 // M29-1 (docs/62 mục 4, 5): API nhắn tin. Kênh WebSocket là M29-4 (src/chat/chat.gateway.ts). Đẩy điện thoại là M29-5. Tài khoản ngoài chưa được mở.
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
@@ -11,6 +11,7 @@ import { CALL_PROVIDERS } from './chat-config.js';
 import { CHAT_UPLOAD_CEILING_BYTES } from './chat-files.js';
 import { openObjectConversation } from './chat-groups.js';
 import { parseChatCursor } from './chat-realtime.js';
+import { listPushSubscriptions, registerPush, revokePush, vapidPublicConfig } from './chat-push-send.js';
 import { coordinateText, MESSAGE_PAGE_SIZE, roundAccuracyMeters } from './chat-rules.js';
 import {
   ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, listConversations, listFiles, listMessages, listRealtimeUpdates, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, readChatFile, recallMessage, removeMember, renameGroup, searchMessages, sendChatFile, sendMessage, setConfig, setNotifyPref, transferAdmin,
@@ -102,6 +103,14 @@ const FileFields = z.object({
   guiKhiMatMang: z.union([z.boolean(), z.enum(['true', 'false', '1', '0'])]).optional(),
 }).strict();
 
+const B64URL = /^[A-Za-z0-9_-]+$/;
+const RegisterPushInput = z.object({
+  diaChi: z.string().trim().min(1).max(2000),
+  khoaP256dh: z.string().regex(B64URL).min(16).max(200),
+  khoaXacThuc: z.string().regex(B64URL).min(8).max(200),
+  nhan: z.string().trim().min(1).max(80).optional(),
+}).strict();
+
 const PrefInput = z.object({
   muc: z.enum(['TAT_CA', 'CHI_NHAC_TEN', 'TAT']),
   cuocTroChuyenId: zUuid.optional(),
@@ -170,6 +179,34 @@ export class ChatController {
       tu: input.tu ?? null,
       den: input.den ?? null,
     });
+  }
+
+  @Get('lien-lac/khoa-day')
+  pushKey(@CurrentUser() me: UserContext) {
+    this.requireUse(me);
+    return vapidPublicConfig();
+  }
+
+  @Get('lien-lac/dang-ky-day')
+  pushList(@CurrentUser() me: UserContext) {
+    this.requireUse(me);
+    return listPushSubscriptions(this.prisma, me.userId);
+  }
+
+  @Post('lien-lac/dang-ky-day')
+  @HttpCode(200)
+  pushRegister(@CurrentUser() me: UserContext, @Body() body: unknown, @Headers('user-agent') userAgent?: string | string[]) {
+    this.requireUse(me);
+    const input = parseInput(RegisterPushInput, body);
+    const agent = Array.isArray(userAgent) ? userAgent[0] : userAgent;
+    return registerPush(this.prisma, me.userId, input, agent);
+  }
+
+  @Delete('lien-lac/dang-ky-day/:id')
+  @HttpCode(200)
+  pushRevoke(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireUse(me);
+    return revokePush(this.prisma, me.userId, parseInput(zUuid, id));
   }
 
   @Get('lien-lac/cuoc-tro-chuyen')

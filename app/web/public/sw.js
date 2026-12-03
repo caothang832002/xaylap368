@@ -1,8 +1,10 @@
 // M2-3 (docs/41 mục 3, "Ghi offline"): service worker tối giản để MỞ ĐƯỢC ỨNG DỤNG khi mất mạng.
+// M29-5 (docs/62 mục 4.5): iPhone chỉ nhận đẩy khi trang đã được thêm vào Màn hình chính. Giao diện hướng dẫn là việc M29-7.
+// PL-45: máy chủ mặc định không đưa nội dung tin vào thông báo. Service worker chỉ hiện chữ máy chủ đã gửi, không tải nội dung tin.
 // - Chỉ giữ vỏ ứng dụng (trang, mã, kiểu dáng). KHÔNG giữ và không can thiệp lệnh gọi /api: dữ liệu nghiệp vụ luôn
 //   đi thẳng máy chủ; nháp nhật ký do ứng dụng tự lưu trong máy và tự gửi khi có mạng.
 // - Trang: ưu tiên mạng (để nhận bản mới), mất mạng thì dùng bản đã giữ. Tệp tĩnh có mã băm trong tên: dùng bản đã giữ.
-const CACHE = 'xaylap368-vo-ung-dung-v1';
+const CACHE = 'xaylap368-vo-ung-dung-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -54,5 +56,35 @@ self.addEventListener('fetch', (event) => {
           return response;
         }),
     ),
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let title = 'Tin nhắn';
+  let body = 'Có tin nhắn mới';
+  let tag = 'tin-moi';
+  try {
+    const data = event.data ? event.data.json() : null;
+    if (data && typeof data === 'object') {
+      if (typeof data.tieuDe === 'string' && data.tieuDe.trim()) title = data.tieuDe;
+      if (typeof data.noiDung === 'string' && data.noiDung.trim()) body = data.noiDung;
+      if (typeof data.cuocTroChuyenId === 'string' && data.cuocTroChuyenId) tag = `tin-${data.cuocTroChuyenId}`;
+    }
+  } catch {
+    // Giữ chữ mặc định khi dữ liệu không phải JSON.
+  }
+  event.waitUntil(self.registration.showNotification(title, { body, tag }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const origin = self.location.origin;
+      for (const client of clients) {
+        if (client.url.startsWith(origin) && 'focus' in client) return client.focus();
+      }
+      return self.clients.openWindow('/');
+    }),
   );
 });
