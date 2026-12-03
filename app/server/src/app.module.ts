@@ -69,6 +69,8 @@ import { PaymentWorkflowController } from './payments/payment-workflow.controlle
 import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
 import { QuotationsController } from './purchasing/quotations.controller.js';
+import { InspectionsController } from './purchasing/inspections.controller.js';
+import { SupplierEvaluationsController } from './purchasing/supplier-evaluations.controller.js';
 import { RequisitionsController } from './purchasing/requisitions.controller.js';
 import { SupplierInvoicesController } from './purchasing/supplier-invoices.controller.js';
 import { DeliveryNotesController } from './purchasing/delivery-notes.controller.js';
@@ -192,6 +194,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     DeliveryNotesController,
     PurchaseOrdersController,
     QuotationsController, // M9-9: yêu cầu báo giá, báo giá, so sánh, chọn → đơn mua nháp, cấu hình muaSam
+    InspectionsController, // M9-10: biên bản kiểm nhận hàng về trên phiếu nhập nháp và lập phiếu trả nhà cung cấp (TRA_NCC)
+    SupplierEvaluationsController, // M9-10: đánh giá nhà cung cấp và 5 chỉ số tự động
     OverviewController,
     FieldPhotosController,
     MixingController,

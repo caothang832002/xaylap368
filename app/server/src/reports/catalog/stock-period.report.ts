@@ -38,6 +38,7 @@ const VOUCHER_KIND_LABELS: Record<VoucherKind, string> = {
   DIEU_CHUYEN: 'Phiếu điều chuyển',
   KIEM_KE: 'Phiếu kiểm kê',
   DIEU_CHINH: 'Phiếu điều chỉnh',
+  TRA_NCC: 'Phiếu trả lại nhà cung cấp',
 };
 
 const PARAMS: readonly ReportParamDef[] = [

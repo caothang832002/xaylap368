@@ -69,7 +69,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   },
   {
     ma: 'TEN_TRONG_CHUNG_TU', chuThe: 'NGUOI_KHAC', ten: 'Tên người ghi tự do trong chứng từ',
-    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName'],
+    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName', 'ReceiptInspection.supplierRepName', 'ReceiptInspection.supervisorName'],
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
   },
   {
@@ -235,6 +235,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'QuotationRequest.cancelledById',
   'Quotation.enteredById',
   'QuotationAward.chosenById',
+  // M9-10 (docs/58 mục E.2): biên bản kiểm nhận và đánh giá nhà cung cấp là chứng từ mua sắm giữ vết.
+  'ReceiptInspection.createdById',
+  'SupplierEvaluation.evaluatedById',
   'SupplierInvoice.createdById',
   'SupplierInvoice.approvedById',
   'SupplierInvoice.cancelledById',

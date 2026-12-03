@@ -82,6 +82,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   QuotationLine: 'projectId',
   QuotationAward: 'projectId',
   QuotationAwardLine: 'projectId',
+  // M9-10 (docs/58 mục E.2): biên bản kiểm nhận thuộc dự án của kho (kho công ty projectId = null — chỉ người vai trò toàn công ty đọc, ghi).
+  ReceiptInspection: 'projectId',
+  ReceiptInspectionLine: 'projectId',
   SupplierInvoice: 'projectId',
   SupplierInvoiceLine: 'projectId',
   // M12-6b: biên bản giao nhận hàng giao thẳng.
@@ -235,6 +238,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
     'Cuộc họp M30-8 (docs/63 mục 3.4, 4.6): projectId tùy chọn. Người dự, chủ trì và thư ký phải thấy cuộc họp kể cả khi không có vai trò ở dự án; cuộc họp không gắn dự án có projectId null. Lớp lọc chung loại hàng projectId null và không diễn tả được người dự ngoài dự án. Bộ điều khiển src/work/meetings.controller.ts tự lọc.',
   MeetingSeries:
     'Mẫu họp M30-8 (docs/63 mục 3.4, 4.6): projectId tùy chọn. Người tạo, chủ trì và thư ký phải thấy mẫu kể cả khi không có vai trò ở dự án; mẫu không gắn dự án có projectId null. Lớp lọc chung loại hàng projectId null. Bộ điều khiển src/work/meetings.controller.ts tự lọc.',
+  SupplierEvaluation:
+    'Đánh giá nhà cung cấp M9-10 (docs/58 mục E.2, E.3): nhà cung cấp là danh mục toàn công ty, đánh giá có thể lập ở cấp công ty (projectId null) hoặc gắn một dự án/đơn mua đã đóng; điểm đánh giá gần nhất được dùng khi so sánh báo giá giữa các dự án. Lớp lọc chung loại hàng projectId null. Bộ điều khiển src/purchasing/supplier-evaluations.controller.ts và bảng so sánh báo giá tự kiểm quyền và phạm vi dự án.',
 };
 
 /**

@@ -41,6 +41,7 @@ import {
   type QuotationRequestRow,
   type QuotationRow,
 } from './quotation-queries.js';
+import { latestSupplierRatings } from './supplier-evaluations.controller.js';
 
 const zPositiveQuantity = z
   .union([z.string(), z.number()])
@@ -1037,9 +1038,10 @@ export class QuotationsController {
     const config = await procurementConfig(this.prisma);
     const latest = req.quotations.filter((q) => q.isLatest);
     const supplierIds = [...new Set([...req.invites.map((i) => i.supplierId), ...latest.map((q) => q.supplierId)])];
-    const [suppliers, materials] = await Promise.all([
+    const [suppliers, materials, supplierRatings] = await Promise.all([
       supplierNamesMap(this.prisma, supplierIds),
       materialsById(scoped, req.lines.map((l) => l.materialId)),
+      latestSupplierRatings(this.prisma, supplierIds),
     ]);
     const comparison = compareQuotations({
       requestLines: req.lines.map((l) => ({ id: l.id, materialId: l.materialId, quantity: scaled(l.quantity), estimatedUnitCost: l.estimatedUnitCost })),
@@ -1067,6 +1069,7 @@ export class QuotationsController {
         })),
       })),
       config,
+      supplierRatings,
     });
     return { comparison, suppliers, materials };
   }

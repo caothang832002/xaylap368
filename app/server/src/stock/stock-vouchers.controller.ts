@@ -29,13 +29,15 @@ import { syncCostDocument } from '../cost/cost-posting.js';
 import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { purchasingConfig, receiptProblems } from '../purchasing/purchasing-queries.js';
+import { procurementConfig } from '../purchasing/quotation-queries.js';
+import { missingInspectionWarnings, pendingTestInspectionWarnings } from '../purchasing/inspection-calc.js';
 import { normCheck, type NormCheckResult } from './norm-queries.js';
 import { buildPosting, type PostingLine, type VoucherKind } from './stock-calc.js';
 import { canSeeStockPrice, loadBalances, loadVoucher, materialsById, scaled, stockWarehouse, voucherHeaderView, voucherOr404, voucherView, type WarehouseRow } from './stock-queries.js';
 
-const KINDS = ['PHIEU_NHAP', 'PHIEU_XUAT', 'PHIEU_HOAN', 'DIEU_CHUYEN', 'KIEM_KE', 'DIEU_CHINH'] as const;
+const KINDS = ['PHIEU_NHAP', 'PHIEU_XUAT', 'PHIEU_HOAN', 'DIEU_CHUYEN', 'KIEM_KE', 'DIEU_CHINH', 'TRA_NCC'] as const;
 /** Tiền tố số phiếu theo loại (đánh số riêng từng kho, từng loại; số đã cấp không dùng lại). */
-export const NUMBER_PREFIX: Record<VoucherKind, string> = { PHIEU_NHAP: 'PN', PHIEU_XUAT: 'PX', PHIEU_HOAN: 'PH', DIEU_CHUYEN: 'DC', KIEM_KE: 'KK', DIEU_CHINH: 'DCH' };
+export const NUMBER_PREFIX: Record<VoucherKind, string> = { PHIEU_NHAP: 'PN', PHIEU_XUAT: 'PX', PHIEU_HOAN: 'PH', DIEU_CHUYEN: 'DC', KIEM_KE: 'KK', DIEU_CHINH: 'DCH', TRA_NCC: 'TNCC' };
 /** Loại phiếu phải do người khác duyệt ghi sổ. */
 const NEEDS_APPROVAL: readonly VoucherKind[] = ['KIEM_KE', 'DIEU_CHINH'];
 
@@ -66,6 +68,8 @@ const VoucherInput = z.object({
   khoNhanId: zUuid.nullable().optional(),
   nhaCungCapId: zUuid.nullable().optional(),
   donMuaId: zUuid.nullable().optional(),
+  /** M9-10 (docs/58 mục E.2): biên bản kiểm nhận gốc cho phiếu trả lại nhà cung cấp (TRA_NCC). */
+  kiemNhanId: zUuid.nullable().optional(),
   soChungTu: z.string().trim().max(200).nullable().optional(),
   doiTuongXuat: z.enum(['HANG_MUC', 'TO_DOI', 'THAU_PHU', 'MAY_THI_CONG']).nullable().optional(),
   hangMucId: zUuid.nullable().optional(),
@@ -89,7 +93,7 @@ type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 type ExistingLine = { id: string; materialId: string; unitCost: bigint | null };
 
 interface Prepared {
-  header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | 'MAY_THI_CONG' | null; wbsNodeId: string | null; crewName: string | null; crewId: string | null; machineId: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; reason: string | null; note: string | null };
+  header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | 'MAY_THI_CONG' | null; wbsNodeId: string | null; crewName: string | null; crewId: string | null; machineId: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; inspectionId: string | null; reason: string | null; note: string | null };
   lines: { materialId: string; quantity: string; documentQuantity: string | null; unitCost: bigint | null; lotNumber: string | null; boqLineKey: string | null; sourceLineId: string | null; purchaseOrderLineId: string | null; workOrderId: string | null; note: string | null; sortOrder: number }[];
 }
 
@@ -131,7 +135,7 @@ export class StockVouchersController {
     const warehouse = await stockWarehouse(scoped, me, id, 'KHO_NHAP_XUAT');
     if (!warehouse.active) throw new ConflictException('Kho đã ngừng dùng, không lập phiếu mới được.');
     const input = parseInput(VoucherInput, body);
-    const prepared = await this.prepare(scoped, me, warehouse, input, []);
+    const prepared = await this.prepare(scoped, me, warehouse, input, [], null);
     const created = await scoped.$transaction(async (tx) => {
       // Khóa dòng kho để hai người lập cùng lúc không trùng số phiếu.
       await tx.$queryRaw`SELECT id FROM "Warehouse" WHERE id = ${warehouse.id}::uuid FOR UPDATE`;
@@ -158,7 +162,42 @@ export class StockVouchersController {
     const warehouse = await stockWarehouse(scoped, me, voucher.warehouseId, 'KHO_NHAP_XUAT');
     assertDraft(voucher);
     const input = parseInput(UpdateInput, body);
-    const prepared = await this.prepare(scoped, me, warehouse, { ...input, loai: voucher.kind }, voucher.lines);
+    // M9-10 (docs/58 mục E.3): phiếu nhập đã có biên bản kiểm nhận → thủ kho không nhập số lượng khác số lượng đạt trên biên bản.
+    const existingInspection = voucher.kind === 'PHIEU_NHAP'
+      ? await scoped.receiptInspection.findUnique({ where: { voucherId: id }, include: { lines: true } })
+      : null;
+    if (existingInspection) {
+      const inspByVoucherLine = new Map(existingInspection.lines.map((l) => [l.voucherLineId, l]));
+      const sameLineCount = input.dong.length === voucher.lines.length;
+      const allMatchInspection = sameLineCount && input.dong.every((d) => {
+        if (!d.id) return false;
+        const origLine = voucher.lines.find((vl) => vl.id === d.id);
+        const inspLine = inspByVoucherLine.get(d.id);
+        if (!origLine || !inspLine) return false;
+        if (d.vatTuId && d.vatTuId !== origLine.materialId) return false;
+        return d.soLuong === scaled(inspLine.acceptedQuantity);
+      });
+      if (!allMatchInspection) {
+        throw new ConflictException(
+          'Phiếu nhập đã có biên bản kiểm nhận: không thể thay đổi dòng hoặc nhập số lượng khác số lượng đạt của biên bản kiểm nhận. Hãy sửa biên bản kiểm nhận trước.',
+        );
+      }
+      const prepared = await this.prepare(scoped, me, warehouse, { ...input, loai: voucher.kind }, voucher.lines, id, true);
+      await scoped.$transaction(async (tx) => {
+        await tx.stockVoucher.update({ where: { id }, data: { ...prepared.header } });
+        for (let i = 0; i < input.dong.length; i += 1) {
+          const lineId = input.dong[i]!.id!;
+          const p = prepared.lines[i]!;
+          await tx.stockVoucherLine.update({
+            where: { id: lineId },
+            data: { unitCost: p.unitCost, lotNumber: p.lotNumber, note: p.note },
+          });
+        }
+        await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'SUA', projectId: voucher.projectId, userId: me.userId, before: { ngay: voucher.date, soDong: voucher.lines.length }, after: { ngay: prepared.header.date, soDong: prepared.lines.length } });
+      });
+      return this.result(scoped, me, id);
+    }
+    const prepared = await this.prepare(scoped, me, warehouse, { ...input, loai: voucher.kind }, voucher.lines, id);
     await scoped.$transaction(async (tx) => {
       await tx.stockVoucherLine.deleteMany({ where: { voucherId: id } });
       await tx.stockVoucher.update({ where: { id }, data: { ...prepared.header, overNormApprovedById: null, overNormApprovedAt: null, overNormNote: null, lines: { create: prepared.lines.map((l) => ({ ...l, projectId: warehouse.projectId })) } } });
@@ -174,7 +213,7 @@ export class StockVouchersController {
     const voucher = await voucherOr404(scoped, id);
     requirePermission(me, 'KHO_XEM_GIA', voucher.projectId);
     assertDraft(voucher);
-    if (voucher.kind === 'PHIEU_XUAT' || voucher.kind === 'DIEU_CHUYEN' || voucher.kind === 'PHIEU_HOAN') throw new BadRequestException('Phiếu xuất, hoàn, điều chuyển tính theo giá trên sổ, không ghi đơn giá.');
+    if (voucher.kind === 'PHIEU_XUAT' || voucher.kind === 'DIEU_CHUYEN' || voucher.kind === 'PHIEU_HOAN' || voucher.kind === 'TRA_NCC') throw new BadRequestException('Phiếu xuất, hoàn, điều chuyển và trả nhà cung cấp không ghi đơn giá riêng.');
     if (voucher.purchaseOrderId) throw new BadRequestException('Phiếu nhập theo đơn mua lấy đơn giá của đơn mua, không ghi đơn giá riêng.');
     const input = parseInput(PriceInput, body);
     const ids = new Set(voucher.lines.map((l) => l.id));
@@ -192,7 +231,15 @@ export class StockVouchersController {
     const voucher = await voucherOr404(scoped, id);
     requirePermission(me, 'KHO_NHAP_XUAT', voucher.projectId);
     assertDraft(voucher);
+    const linkedInspection = voucher.kind === 'PHIEU_NHAP'
+      ? await scoped.receiptInspection.findUnique({ where: { voucherId: id }, select: { id: true } })
+      : null;
+    if (linkedInspection) {
+      const returnCount = await scoped.stockVoucher.count({ where: { kind: 'TRA_NCC', inspectionId: linkedInspection.id } });
+      if (returnCount > 0) throw new ConflictException('Phiếu nhập đã có chứng từ trả lại nhà cung cấp (TRA_NCC) liên kết biên bản kiểm nhận. Hãy xóa phiếu trả trước.');
+    }
     await scoped.$transaction(async (tx) => {
+      if (linkedInspection) await tx.receiptInspection.delete({ where: { id: linkedInspection.id } });
       await tx.stockVoucher.delete({ where: { id } });
       await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'XOA_NHAP', projectId: voucher.projectId, userId: me.userId, before: { soPhieu: voucher.number, loai: voucher.kind, soDong: voucher.lines.length } });
     });
@@ -213,6 +260,7 @@ export class StockVouchersController {
     }
     const target = voucher.toWarehouseId ? await stockWarehouse(scoped, me, voucher.toWarehouseId, 'KHO_NHAP_XUAT') : null;
     const config = await purchasingConfig(this.prisma);
+    const procConfig = await procurementConfig(this.prisma);
     await scoped.$transaction(async (tx) => {
       const db = tx as unknown as ScopedPrisma;
       const warehouseIds = [warehouse.id, ...(target ? [target.id] : [])].sort();
@@ -224,14 +272,87 @@ export class StockVouchersController {
       await assertPeriodsOpen(tx, [fresh.date], 'ghi sổ');
       const materials = await materialsById(db, fresh.lines.map((l) => l.materialId));
       const sources = await this.returnSources(db, fresh.lines.map((l) => l.sourceLineId).filter((v): v is string => Boolean(v)));
-      const lines: PostingLine[] = fresh.lines.map((l) => ({
-        id: l.id, materialId: l.materialId, materialName: materials.get(l.materialId)?.name ?? 'Vật tư', quantity: scaled(l.quantity), unitCost: l.unitCost,
-        source: l.sourceLineId ? (sources.get(l.sourceLineId) ?? null) : null,
-      }));
-      // M9-3: phiếu nhập theo đơn mua — khóa dòng đơn mua rồi kiểm lũy kế nhận không vượt số đặt.
+
+      // M9-10 (docs/58 mục E.2, E.3, E.6 số 5): kiểm nhận trên phiếu nhập nháp — số lượng ghi sổ = số lượng đạt trên biên bản.
+      const inspection = fresh.kind === 'PHIEU_NHAP'
+        ? await tx.receiptInspection.findUnique({ where: { voucherId: fresh.id }, include: { lines: { orderBy: { sortOrder: 'asc' } } } })
+        : null;
+      const inspByVoucherLine = new Map((inspection?.lines ?? []).map((l) => [l.voucherLineId, l]));
+      let inspectionWarnings: string[] = [];
+
+      if (fresh.kind === 'PHIEU_NHAP') {
+        if (inspection) {
+          if (fresh.lines.some((l) => !inspByVoucherLine.has(l.id))) {
+            throw new ConflictException('Biên bản kiểm nhận chưa khớp đủ các dòng của phiếu nhập. Hãy cập nhật biên bản kiểm nhận trước khi ghi sổ.');
+          }
+          const totalAccepted = fresh.lines.reduce((acc, l) => acc + scaled(inspByVoucherLine.get(l.id)!.acceptedQuantity), 0n);
+          if (totalAccepted <= 0n) {
+            throw new ConflictException('Biên bản kiểm nhận có kết quả KHÔNG ĐẠT (số lượng đạt bằng 0 ở mọi dòng), không ghi sổ nhập kho. Hãy lập phiếu trả lại nhà cung cấp (TRA_NCC).');
+          }
+          // Đồng bộ chắc chắn số lượng dòng phiếu nhập = số lượng đạt của biên bản kiểm nhận.
+          for (const l of fresh.lines) {
+            const il = inspByVoucherLine.get(l.id)!;
+            const accepted = scaled(il.acceptedQuantity);
+            const delivered = scaled(il.deliveredQuantity);
+            if (scaled(l.quantity) !== accepted || scaled(l.documentQuantity) !== delivered) {
+              await tx.stockVoucherLine.update({
+                where: { id: l.id },
+                data: { quantity: formatQuantity(accepted), documentQuantity: formatQuantity(delivered) },
+              });
+            }
+          }
+          inspectionWarnings = pendingTestInspectionWarnings(
+            inspection.lines.map((il) => {
+              const m = materials.get(il.materialId);
+              return {
+                materialName: m?.name ?? 'Vật tư',
+                materialCode: m?.code ?? '',
+                qualityStatus: il.qualityStatus,
+                acceptedQuantity: scaled(il.acceptedQuantity),
+                inspectionNumber: inspection.number,
+              };
+            }),
+          );
+        } else {
+          // Chưa có biên bản kiểm nhận: cảnh báo (không chặn) nếu có vật tư thuộc diện hợp quy PL-06 hoặc nhóm cấu hình.
+          inspectionWarnings = missingInspectionWarnings(
+            procConfig.kiemNhanBatBuoc,
+            fresh.lines
+              .map((l) => materials.get(l.materialId))
+              .filter((m): m is NonNullable<typeof m> => Boolean(m)),
+          );
+        }
+      }
+
+      // M9-10: chứng từ trả lại nhà cung cấp (TRA_NCC) — kiểm tra biên bản kiểm nhận và tổng số trả không vượt số không đạt.
+      if (fresh.kind === 'TRA_NCC') {
+        if (!fresh.inspectionId) throw new ConflictException('Phiếu trả lại nhà cung cấp phải liên kết với một biên bản kiểm nhận.');
+        const retInsp = await tx.receiptInspection.findUnique({ where: { id: fresh.inspectionId }, include: { lines: true } });
+        if (!retInsp) throw new ConflictException('Không tìm thấy biên bản kiểm nhận của phiếu trả lại nhà cung cấp.');
+        const retProblems = await this.supplierReturnProblems(db, retInsp, fresh.lines.map((l) => ({ sourceLineId: l.sourceLineId, quantity: scaled(l.quantity) })), fresh.id);
+        if (retProblems.length) throw new ConflictException({ message: 'Chưa xác nhận được phiếu trả lại nhà cung cấp.', chiTiet: retProblems });
+      }
+
+      const lines: PostingLine[] = fresh.lines.map((l) => {
+        const effectiveQty = inspection ? scaled(inspByVoucherLine.get(l.id)!.acceptedQuantity) : scaled(l.quantity);
+        return {
+          id: l.id, materialId: l.materialId, materialName: materials.get(l.materialId)?.name ?? 'Vật tư', quantity: effectiveQty, unitCost: l.unitCost,
+          source: l.sourceLineId ? (sources.get(l.sourceLineId) ?? null) : null,
+        };
+      });
+      // M9-3: phiếu nhập theo đơn mua — khóa dòng đơn mua rồi kiểm lũy kế nhận (theo số lượng đạt nếu có kiểm nhận) không vượt số đặt.
       if (fresh.kind === 'PHIEU_NHAP' && fresh.purchaseOrderId) {
         await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${fresh.purchaseOrderId}::uuid FOR UPDATE`;
-        const receiving = await receiptProblems(db, config, fresh, (l) => materials.get(l.materialId)?.name ?? 'Vật tư');
+        const effectiveVoucher = inspection
+          ? {
+              purchaseOrderId: fresh.purchaseOrderId,
+              lines: fresh.lines.map((l) => ({
+                purchaseOrderLineId: l.purchaseOrderLineId,
+                quantity: inspByVoucherLine.get(l.id)!.acceptedQuantity,
+              })),
+            }
+          : fresh;
+        const receiving = await receiptProblems(db, config, effectiveVoucher, (l) => materials.get(l.materialId)?.name ?? 'Vật tư');
         if (receiving.length) throw new ConflictException({ message: 'Chưa ghi sổ được phiếu nhập theo đơn mua.', chiTiet: receiving });
       }
       // M9-2: đối chiếu định mức tại ngày chứng từ. Mức 2 chưa được duyệt thì không ghi sổ.
@@ -244,7 +365,7 @@ export class StockVouchersController {
         }
       }
       const balances = await loadBalances(db, [warehouse.id], lines.map((l) => l.materialId));
-      const posting = buildPosting(fresh.kind, warehouse.id, target?.id ?? null, lines, balances);
+      const posting = buildPosting(fresh.kind, warehouse.id, target?.id ?? null, lines, balances, { hasInspection: Boolean(inspection) });
       if (posting.problems.length) throw new ConflictException({ message: 'Chưa ghi sổ được phiếu này.', chiTiet: posting.problems });
 
       const nextSeq = new Map<string, number>();
@@ -258,18 +379,21 @@ export class StockVouchersController {
       for (const [lineId, r] of posting.lines) await tx.stockVoucherLine.update({ where: { id: lineId }, data: { value: r.value, bookQuantity: formatQuantity(r.bookQuantity) } });
       for (const r of normResults) await tx.stockVoucherLine.update({ where: { id: r.lineId }, data: { normLevel: r.level, normAllowed: formatQuantity(r.allowed), normCumulative: formatQuantity(r.cumulative) } });
       await tx.stockVoucher.update({ where: { id }, data: { status: 'DA_GHI_SO', postedById: me.userId, postedAt: new Date() } });
-      // M9-4 (docs/45 bài kiểm thử 6): phiếu xuất cấp hộ thầu phụ (hoặc phiếu hoàn của nó) vừa ghi sổ thì cập nhật khoản khấu
-      // trừ vật tư cấp hộ ở kỳ thanh toán còn nháp của hợp đồng giao thầu đó.
-      const supplied = fresh.kind === 'PHIEU_XUAT' ? fresh : fresh.kind === 'PHIEU_HOAN' && fresh.sourceVoucherId ? await tx.stockVoucher.findUnique({ where: { id: fresh.sourceVoucherId }, select: { issueTarget: true, subcontractId: true } }) : null;
-      if (supplied?.issueTarget === 'THAU_PHU' && supplied.subcontractId) await syncDraftPeriodsOfSubcontract(db, supplied.subcontractId, me.userId);
-      // M12-6 (docs/48 mục 4.5): phiếu xuất, phiếu hoàn của kho công trình ghi vào sổ chi phí dự án trong cùng giao dịch
-      // (cấp hộ thầu phụ không ghi — xem cost-posting.ts).
-      if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await syncCostDocument(db, 'PHIEU_KHO', id, me.userId);
-      // M13-5 (docs/49 mục 4.5): phiếu xuất cho máy thi công (hoặc phiếu hoàn của nó) tạo lần đổ nhiên liệu nguồn KHO trong cùng giao dịch.
-      if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await recordFuelFromVoucher(tx, id, me.userId);
-      // M15-1b (docs/51 mục M15.4): phiếu nhập, hoàn, xuất của kho công trình vừa ghi sổ vào hộp thư đi kế toán trong cùng giao dịch.
-      if (fresh.projectId) await syncAccountingDocument(db, 'PHIEU_KHO', id, me.userId);
-      await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })) } });
+      // M9-10: TRA_NCC chỉ là chứng từ giao trả hàng không đạt (chưa từng vào kho) — không ghi sổ chi phí, nhiên liệu, khấu trừ hay kế toán.
+      if (fresh.kind !== 'TRA_NCC') {
+        // M9-4 (docs/45 bài kiểm thử 6): phiếu xuất cấp hộ thầu phụ (hoặc phiếu hoàn của nó) vừa ghi sổ thì cập nhật khoản khấu
+        // trừ vật tư cấp hộ ở kỳ thanh toán còn nháp của hợp đồng giao thầu đó.
+        const supplied = fresh.kind === 'PHIEU_XUAT' ? fresh : fresh.kind === 'PHIEU_HOAN' && fresh.sourceVoucherId ? await tx.stockVoucher.findUnique({ where: { id: fresh.sourceVoucherId }, select: { issueTarget: true, subcontractId: true } }) : null;
+        if (supplied?.issueTarget === 'THAU_PHU' && supplied.subcontractId) await syncDraftPeriodsOfSubcontract(db, supplied.subcontractId, me.userId);
+        // M12-6 (docs/48 mục 4.5): phiếu xuất, phiếu hoàn của kho công trình ghi vào sổ chi phí dự án trong cùng giao dịch
+        // (cấp hộ thầu phụ không ghi — xem cost-posting.ts).
+        if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await syncCostDocument(db, 'PHIEU_KHO', id, me.userId);
+        // M13-5 (docs/49 mục 4.5): phiếu xuất cho máy thi công (hoặc phiếu hoàn của nó) tạo lần đổ nhiên liệu nguồn KHO trong cùng giao dịch.
+        if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await recordFuelFromVoucher(tx, id, me.userId);
+        // M15-1b (docs/51 mục M15.4): phiếu nhập, hoàn, xuất của kho công trình vừa ghi sổ vào hộp thư đi kế toán trong cùng giao dịch.
+        if (fresh.projectId) await syncAccountingDocument(db, 'PHIEU_KHO', id, me.userId);
+      }
+      await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })), ...(inspectionWarnings.length ? { canhBaoKiemNhan: inspectionWarnings } : {}) } });
     });
     return this.result(scoped, me, id);
   }
@@ -305,20 +429,153 @@ export class StockVouchersController {
     return (await normCheck(scoped, voucher.projectId, voucher.date, voucher.lines.map((l) => ({ id: l.id, materialId: l.materialId, materialName: materials.get(l.materialId)?.name ?? 'Vật tư', boqLineKey: l.boqLineKey, quantity: scaled(l.quantity) })))).results;
   }
 
-  /** Phiếu kèm đối chiếu định mức: phiếu xuất nháp tính theo số liệu hiện tại (để biết trước khi ghi sổ); phiếu đã ghi sổ xem mức lưu trên dòng. */
+  /** Phiếu kèm đối chiếu định mức, thông tin kiểm nhận và cảnh báo chất lượng (M9-10, PL-06). */
   private async result(scoped: ScopedPrisma, me: UserContext, id: string) {
     const voucher = await voucherOr404(scoped, id);
     const view = await voucherView(scoped, voucher, canSeeStockPrice(me, voucher.projectId));
-    if (voucher.kind !== 'PHIEU_XUAT' || voucher.status !== 'NHAP') return view;
-    const check = await this.normPreview(scoped, voucher);
-    return {
-      ...view,
-      dinhMuc: {
-        canhBao: check.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level, noiDung: r.message })),
-        canDuyet: check.some((r) => r.level === 2),
-        daDuyet: Boolean(voucher.overNormApprovedById),
+    if (voucher.kind === 'PHIEU_NHAP') {
+      const inspection = await scoped.receiptInspection.findUnique({
+        where: { voucherId: voucher.id },
+        include: { lines: { orderBy: { sortOrder: 'asc' } } },
+      });
+      const materials = await materialsById(scoped, voucher.lines.map((l) => l.materialId));
+      let canhBaoKiemNhan: string[] = [];
+      if (inspection) {
+        // Nếu dòng CHUA_KIEM đã gắn hồ sơ vật liệu có kết quả thí nghiệm DAT thì không còn cảnh báo chờ thí nghiệm.
+        const dossierIds = inspection.lines.map((l) => l.materialDossierId).filter((v): v is string => Boolean(v));
+        const dossiers = dossierIds.length
+          ? new Map((await scoped.materialDossier.findMany({ where: { id: { in: dossierIds }, cancelledAt: null }, select: { id: true, testResult: true } })).map((d) => [d.id, d.testResult]))
+          : new Map<string, string | null>();
+        canhBaoKiemNhan = pendingTestInspectionWarnings(
+          inspection.lines
+            .filter((il) => !(il.materialDossierId && dossiers.get(il.materialDossierId) === 'DAT'))
+            .map((il) => {
+              const m = materials.get(il.materialId);
+              return {
+                materialName: m?.name ?? 'Vật tư',
+                materialCode: m?.code ?? '',
+                qualityStatus: il.qualityStatus,
+                acceptedQuantity: scaled(il.acceptedQuantity),
+                inspectionNumber: inspection.number,
+              };
+            }),
+        );
+      } else {
+        const procConfig = await procurementConfig(this.prisma);
+        canhBaoKiemNhan = missingInspectionWarnings(
+          procConfig.kiemNhanBatBuoc,
+          voucher.lines.map((l) => materials.get(l.materialId)).filter((m): m is NonNullable<typeof m> => Boolean(m)),
+        );
+      }
+      return {
+        ...view,
+        kiemNhan: inspection
+          ? { id: inspection.id, so: inspection.number, ketQuaChung: inspection.overallResult, ngayGio: inspection.inspectedAt }
+          : null,
+        canhBaoKiemNhan,
+      };
+    }
+    if (voucher.kind === 'PHIEU_XUAT') {
+      const canhBaoChatLuong = voucher.projectId ? await this.pendingQualityWarningsForIssue(scoped, voucher.projectId, voucher.lines.map((l) => l.materialId)) : [];
+      if (voucher.status !== 'NHAP') {
+        return canhBaoChatLuong.length ? { ...view, canhBaoChatLuong } : view;
+      }
+      const check = await this.normPreview(scoped, voucher);
+      return {
+        ...view,
+        dinhMuc: {
+          canhBao: check.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level, noiDung: r.message })),
+          canDuyet: check.some((r) => r.level === 2),
+          daDuyet: Boolean(voucher.overNormApprovedById),
+        },
+        canhBaoChatLuong,
+      };
+    }
+    return view;
+  }
+
+  /** M9-10 (PL-06): cảnh báo khi phiếu xuất dùng vật tư đang có lô nhập kho ở trạng thái CHUA_KIEM (chờ thí nghiệm). */
+  private async pendingQualityWarningsForIssue(scoped: ScopedPrisma, projectId: string, materialIds: readonly string[]): Promise<string[]> {
+    const unique = [...new Set(materialIds)];
+    if (!unique.length) return [];
+    const pendingLines = await scoped.receiptInspectionLine.findMany({
+      where: {
+        projectId,
+        materialId: { in: unique },
+        qualityStatus: 'CHUA_KIEM',
+        acceptedQuantity: { gt: 0 },
       },
-    };
+      include: { inspection: { select: { number: true, voucherId: true } } },
+    });
+    if (!pendingLines.length) return [];
+    const voucherIds = [...new Set(pendingLines.map((l) => l.inspection.voucherId))];
+    const postedVouchers = new Set(
+      (await scoped.stockVoucher.findMany({ where: { id: { in: voucherIds }, status: 'DA_GHI_SO' }, select: { id: true } })).map((v) => v.id),
+    );
+    const activePending = pendingLines.filter((l) => postedVouchers.has(l.inspection.voucherId));
+    if (!activePending.length) return [];
+    const dossierIds = activePending.map((l) => l.materialDossierId).filter((v): v is string => Boolean(v));
+    const passedDossiers = new Set(
+      dossierIds.length
+        ? (await scoped.materialDossier.findMany({ where: { id: { in: dossierIds }, cancelledAt: null, testResult: 'DAT' }, select: { id: true } })).map((d) => d.id)
+        : [],
+    );
+    const unresolved = activePending.filter((l) => !l.materialDossierId || !passedDossiers.has(l.materialDossierId));
+    if (!unresolved.length) return [];
+    const materials = await materialsById(scoped, unresolved.map((l) => l.materialId));
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const l of unresolved) {
+      const key = `${l.materialId}:${l.inspection.number}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const m = materials.get(l.materialId);
+      out.push(`Vật tư "${m?.name ?? 'Vật tư'}" (${m?.code ?? ''}) có lô nhập đang chờ thí nghiệm (CHUA_KIEM) theo biên bản kiểm nhận ${l.inspection.number} (PL-06).`);
+    }
+    return out;
+  }
+
+  /** M9-10: kiểm tra số lượng trả lại nhà cung cấp (TRA_NCC) không vượt phần không đạt trên biên bản kiểm nhận. */
+  private async supplierReturnProblems(
+    db: ScopedPrisma,
+    inspection: { id: string; lines: readonly { voucherLineId: string; materialId: string; rejectedQuantity: { toFixed(d: number): string } }[] },
+    lines: readonly { sourceLineId: string | null; quantity: bigint }[],
+    excludeVoucherId: string | null,
+  ): Promise<string[]> {
+    const byVoucherLine = new Map(inspection.lines.map((l) => [l.voucherLineId, l]));
+    const others = await db.stockVoucherLine.findMany({
+      where: {
+        voucher: { kind: 'TRA_NCC', inspectionId: inspection.id, ...(excludeVoucherId ? { id: { not: excludeVoucherId } } : {}) },
+      },
+      select: { sourceLineId: true, quantity: true },
+    });
+    const alreadyReturned = new Map<string, bigint>();
+    for (const o of others) {
+      if (o.sourceLineId) alreadyReturned.set(o.sourceLineId, (alreadyReturned.get(o.sourceLineId) ?? 0n) + scaled(o.quantity));
+    }
+    const materials = await materialsById(db, inspection.lines.map((l) => l.materialId));
+    const adding = new Map<string, bigint>();
+    const problems: string[] = [];
+    lines.forEach((l, i) => {
+      if (!l.sourceLineId || !byVoucherLine.has(l.sourceLineId)) {
+        problems.push(`Dòng ${i + 1}: phải chỉ ra dòng phiếu nhập thuộc biên bản kiểm nhận (dongGocId).`);
+        return;
+      }
+      adding.set(l.sourceLineId, (adding.get(l.sourceLineId) ?? 0n) + l.quantity);
+    });
+    for (const [sourceLineId, qty] of adding) {
+      const il = byVoucherLine.get(sourceLineId)!;
+      const rejected = scaled(il.rejectedQuantity);
+      const prev = alreadyReturned.get(sourceLineId) ?? 0n;
+      const left = rejected - prev > 0n ? rejected - prev : 0n;
+      const name = materials.get(il.materialId)?.name ?? 'Vật tư';
+      if (rejected <= 0n) {
+        problems.push(`${name}: dòng này không có số lượng không đạt trên biên bản kiểm nhận.`);
+      } else if (qty > left) {
+        problems.push(`${name}: số lượng trả (${formatQuantity(qty)}) vượt phần không đạt còn lại (${formatQuantity(left)}; không đạt ${formatQuantity(rejected)}, đã lập trả ${formatQuantity(prev)}).`);
+      }
+    }
+    return problems;
   }
 
   /** Dòng phiếu xuất gốc của phiếu hoàn: số đã xuất, giá trị đã xuất và phần đã hoàn (theo các phiếu hoàn đã ghi sổ). */
@@ -339,21 +596,57 @@ export class StockVouchersController {
   }
 
   /** Kiểm tra phần đầu và các dòng theo loại phiếu; trả dữ liệu sẵn sàng ghi. Không đụng tới sổ (tồn chỉ kiểm lúc ghi sổ). */
-  private async prepare(scoped: ScopedPrisma, me: UserContext, warehouse: WarehouseRow, input: VoucherBody, existing: readonly ExistingLine[]): Promise<Prepared> {
+  private async prepare(
+    scoped: ScopedPrisma,
+    me: UserContext,
+    warehouse: WarehouseRow,
+    input: VoucherBody,
+    existing: readonly ExistingLine[],
+    excludeVoucherId: string | null = null,
+    allowZeroAccepted = false,
+  ): Promise<Prepared> {
     const kind = input.loai;
     const problems: string[] = [];
-    const header: Prepared['header'] = { date: input.ngay, toWarehouseId: null, partnerId: null, documentRef: null, issueTarget: null, wbsNodeId: null, crewName: null, crewId: null, machineId: null, subcontractId: null, sourceVoucherId: null, purchaseOrderId: null, reason: input.lyDo || null, note: input.ghiChu || null };
+    const header: Prepared['header'] = { date: input.ngay, toWarehouseId: null, partnerId: null, documentRef: null, issueTarget: null, wbsNodeId: null, crewName: null, crewId: null, machineId: null, subcontractId: null, sourceVoucherId: null, purchaseOrderId: null, inspectionId: null, reason: input.lyDo || null, note: input.ghiChu || null };
     const showPrice = canSeeStockPrice(me, warehouse.projectId);
     const pricedKinds: readonly VoucherKind[] = ['PHIEU_NHAP', 'KIEM_KE', 'DIEU_CHINH'];
     if (input.dong.some((d) => d.donGia !== undefined && d.donGia !== null)) {
       if (!showPrice) throw new ForbiddenException('Bạn không có quyền ghi đơn giá (cần quyền KHO_XEM_GIA). Hãy lập phiếu không có giá; người có quyền sẽ ghi giá.');
-      if (!pricedKinds.includes(kind)) throw new BadRequestException('Phiếu xuất, hoàn, điều chuyển tính theo giá trên sổ, không ghi đơn giá.');
+      if (!pricedKinds.includes(kind)) throw new BadRequestException('Phiếu xuất, hoàn, điều chuyển và trả nhà cung cấp không ghi đơn giá.');
     }
 
     if (kind === 'PHIEU_NHAP') {
       if (input.nhaCungCapId && !(await this.prisma.partner.findUnique({ where: { id: input.nhaCungCapId }, select: { id: true } }))) problems.push('Không tìm thấy nhà cung cấp.');
       header.partnerId = input.nhaCungCapId ?? null;
       header.documentRef = input.soChungTu || null;
+    }
+    // M9-10 (docs/58 mục E.2): chứng từ trả lại nhà cung cấp (TRA_NCC) liên kết biên bản kiểm nhận và đơn mua, không ghi sổ kho.
+    let inspectionReturnLines = new Map<string, { materialId: string; unitCost: bigint | null; purchaseOrderLineId: string | null }>();
+    let returnInspection: { id: string; lines: { voucherLineId: string; materialId: string; rejectedQuantity: { toFixed(d: number): string } }[] } | null = null;
+    if (kind === 'TRA_NCC') {
+      const insp = input.kiemNhanId
+        ? await scoped.receiptInspection.findUnique({ where: { id: input.kiemNhanId }, include: { lines: true } })
+        : null;
+      if (!insp || insp.warehouseId !== warehouse.id) {
+        problems.push('Phiếu trả lại nhà cung cấp (TRA_NCC) phải chỉ ra biên bản kiểm nhận thuộc kho này (kiemNhanId).');
+      } else {
+        returnInspection = insp;
+        header.inspectionId = insp.id;
+        header.sourceVoucherId = insp.voucherId;
+        header.purchaseOrderId = insp.purchaseOrderId;
+        header.partnerId = insp.supplierId;
+        header.documentRef = input.soChungTu || insp.number;
+        const origVoucher = await loadVoucher(scoped, insp.voucherId);
+        const origLines = new Map((origVoucher?.lines ?? []).map((l) => [l.id, l]));
+        for (const il of insp.lines) {
+          const orig = origLines.get(il.voucherLineId);
+          inspectionReturnLines.set(il.voucherLineId, {
+            materialId: il.materialId,
+            unitCost: orig?.unitCost ?? null,
+            purchaseOrderLineId: orig?.purchaseOrderLineId ?? null,
+          });
+        }
+      }
     }
     // M9-3: nhập theo đơn mua đã duyệt của dự án của kho.
     let orderLines = new Map<string, { materialId: string; unitCost: bigint }>();
@@ -366,10 +659,10 @@ export class StockVouchersController {
         orderLines = new Map(order.lines.map((l) => [l.id, { materialId: l.materialId, unitCost: l.unitCost }]));
         if (input.dong.some((d) => d.donGia !== undefined && d.donGia !== null)) problems.push('Phiếu nhập theo đơn mua lấy đơn giá của đơn mua, không ghi đơn giá riêng.');
       }
-    } else if (input.dong.some((d) => d.dongDonMuaId)) {
+    } else if (kind !== 'TRA_NCC' && input.dong.some((d) => d.dongDonMuaId)) {
       problems.push('Dòng theo đơn mua chỉ dùng cho phiếu nhập có chọn đơn mua.');
     }
-    const byOrder = Boolean(header.purchaseOrderId);
+    const byOrder = kind === 'PHIEU_NHAP' && Boolean(header.purchaseOrderId);
     if (kind === 'PHIEU_XUAT') {
       header.issueTarget = input.doiTuongXuat ?? null;
       if (!header.issueTarget) problems.push('Phiếu xuất phải ghi xuất cho hạng mục, tổ đội hay thầu phụ.');
@@ -429,7 +722,15 @@ export class StockVouchersController {
     }
 
     const oldById = new Map(existing.map((l) => [l.id, l]));
-    const wanted = input.dong.map((d) => (kind === 'PHIEU_HOAN' ? (sourceLines.get(d.dongGocId ?? '')?.materialId ?? null) : byOrder ? (orderLines.get(d.dongDonMuaId ?? '')?.materialId ?? null) : (d.vatTuId ?? null)));
+    const wanted = input.dong.map((d) =>
+      kind === 'PHIEU_HOAN'
+        ? (sourceLines.get(d.dongGocId ?? '')?.materialId ?? null)
+        : kind === 'TRA_NCC'
+          ? (inspectionReturnLines.get(d.dongGocId ?? '')?.materialId ?? null)
+          : byOrder
+            ? (orderLines.get(d.dongDonMuaId ?? '')?.materialId ?? null)
+            : (d.vatTuId ?? null),
+    );
     const materials = await materialsById(scoped, wanted.filter((v): v is string => Boolean(v)));
     const boqKeys = [...new Set(input.dong.map((d) => d.dongBoqKey).filter((v): v is string => Boolean(v)))];
     const knownBoq = new Set(boqKeys.length && warehouse.projectId ? (await scoped.boqLine.findMany({ where: { projectId: warehouse.projectId, lineKey: { in: boqKeys } }, select: { lineKey: true }, distinct: ['lineKey'] })).map((b) => b.lineKey) : []);
@@ -443,11 +744,13 @@ export class StockVouchersController {
       const materialId = wanted[i];
       const material = materialId ? materials.get(materialId) : undefined;
       if (kind === 'PHIEU_HOAN' && !materialId) return void problems.push(`${at}: phải chỉ ra dòng của phiếu xuất gốc (dongGocId).`);
+      if (kind === 'TRA_NCC' && !materialId) return void problems.push(`${at}: phải chỉ ra dòng phiếu nhập thuộc biên bản kiểm nhận (dongGocId).`);
       if (byOrder && !materialId) return void problems.push(`${at}: phải chỉ ra dòng của đơn mua (dongDonMuaId).`);
       if (!material) return void problems.push(`${at}: không tìm thấy vật tư.`);
       if (!material.active && !existing.some((l) => l.materialId === material.id)) return void problems.push(`${at}: vật tư "${material.name}" đã ngừng dùng.`);
-      if (kind === 'KIEM_KE' ? d.soLuong < 0n : kind === 'DIEU_CHINH' ? d.soLuong === 0n : d.soLuong <= 0n) {
-        return void problems.push(`${at}: ${kind === 'KIEM_KE' ? 'số kiểm kê không được âm' : kind === 'DIEU_CHINH' ? 'số lượng điều chỉnh phải khác 0' : 'số lượng phải lớn hơn 0'}.`);
+      const zeroOk = kind === 'KIEM_KE' || (kind === 'PHIEU_NHAP' && allowZeroAccepted);
+      if (zeroOk ? d.soLuong < 0n : kind === 'DIEU_CHINH' ? d.soLuong === 0n : d.soLuong <= 0n) {
+        return void problems.push(`${at}: ${zeroOk ? 'số lượng không được âm' : kind === 'DIEU_CHINH' ? 'số lượng điều chỉnh phải khác 0' : 'số lượng phải lớn hơn 0'}.`);
       }
       if (d.soLuongChungTu != null && d.soLuongChungTu < 0n) return void problems.push(`${at}: số lượng theo chứng từ không được âm.`);
       if (d.lenhSuaChuaId) {
@@ -459,12 +762,26 @@ export class StockVouchersController {
       if (d.dongBoqKey && (kind !== 'PHIEU_XUAT' || !knownBoq.has(d.dongBoqKey))) return void problems.push(`${at}: ${kind !== 'PHIEU_XUAT' ? 'chỉ phiếu xuất mới gắn dòng BOQ' : 'không tìm thấy dòng BOQ trong dự án của kho'}.`);
       // Người không có quyền xem giá: giữ đơn giá đã có của dòng cũ (cùng vật tư), không xóa mất giá người khác đã ghi.
       const old = d.id ? oldById.get(d.id) : undefined;
-      const unitCost = byOrder ? orderLines.get(d.dongDonMuaId!)!.unitCost : !pricedKinds.includes(kind) ? null : showPrice ? (d.donGia ?? null) : old && old.materialId === material.id ? old.unitCost : null;
+      const retInfo = kind === 'TRA_NCC' ? inspectionReturnLines.get(d.dongGocId ?? '') : undefined;
+      const unitCost = kind === 'TRA_NCC'
+        ? (retInfo?.unitCost ?? null)
+        : byOrder
+          ? orderLines.get(d.dongDonMuaId!)!.unitCost
+          : !pricedKinds.includes(kind)
+            ? null
+            : showPrice
+              ? (d.donGia ?? null)
+              : old && old.materialId === material.id
+                ? old.unitCost
+                : null;
       lines.push({
         materialId: material.id, quantity: formatQuantity(d.soLuong), documentQuantity: kind === 'PHIEU_NHAP' && d.soLuongChungTu != null ? formatQuantity(d.soLuongChungTu) : null, unitCost,
-        lotNumber: d.soLo || null, boqLineKey: d.dongBoqKey ?? null, sourceLineId: kind === 'PHIEU_HOAN' ? (d.dongGocId ?? null) : null, purchaseOrderLineId: byOrder ? d.dongDonMuaId! : null, workOrderId: kind === 'PHIEU_XUAT' && header.issueTarget === 'MAY_THI_CONG' ? (d.lenhSuaChuaId ?? null) : null, note: d.ghiChu || null, sortOrder: i,
+        lotNumber: d.soLo || null, boqLineKey: d.dongBoqKey ?? null, sourceLineId: kind === 'PHIEU_HOAN' || kind === 'TRA_NCC' ? (d.dongGocId ?? null) : null, purchaseOrderLineId: kind === 'TRA_NCC' ? (retInfo?.purchaseOrderLineId ?? null) : byOrder ? d.dongDonMuaId! : null, workOrderId: kind === 'PHIEU_XUAT' && header.issueTarget === 'MAY_THI_CONG' ? (d.lenhSuaChuaId ?? null) : null, note: d.ghiChu || null, sortOrder: i,
       });
     });
+    if (kind === 'TRA_NCC' && returnInspection) {
+      problems.push(...(await this.supplierReturnProblems(scoped, returnInspection, input.dong.map((d) => ({ sourceLineId: d.dongGocId ?? null, quantity: d.soLuong })), excludeVoucherId)));
+    }
     if (kind === 'KIEM_KE' && new Set(lines.map((l) => l.materialId)).size !== lines.length) problems.push('Phiếu kiểm kê: mỗi vật tư chỉ ghi một dòng.');
     if (problems.length) throw new BadRequestException({ message: 'Phiếu chưa hợp lệ.', chiTiet: problems });
     return { header, lines };

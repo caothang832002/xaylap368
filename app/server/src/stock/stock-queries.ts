@@ -46,6 +46,7 @@ export interface MaterialInfo {
   unit: string;
   group: string | null;
   active: boolean;
+  conformityRequired: boolean;
 }
 
 export async function materialsById(db: ScopedPrisma, ids: readonly string[]): Promise<Map<string, MaterialInfo>> {
@@ -110,6 +111,7 @@ export function voucherHeaderView(v: Omit<VoucherWithLines, 'lines'>) {
     khoNhanId: v.toWarehouseId,
     nhaCungCapId: v.partnerId,
     donMuaId: v.purchaseOrderId,
+    kiemNhanId: v.inspectionId,
     soChungTu: v.documentRef,
     doiTuongXuat: v.issueTarget,
     hangMucId: v.wbsNodeId,

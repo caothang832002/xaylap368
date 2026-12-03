@@ -6,7 +6,7 @@
 //   Xuất hết tồn thì lấy hết giá trị tồn, nên sổ không bao giờ còn lẻ vài đồng khi số lượng đã về 0.
 import { formatQuantity, lineAmount, roundMoney, QUANTITY_SCALE } from '../money/money.js';
 
-export type VoucherKind = 'PHIEU_NHAP' | 'PHIEU_XUAT' | 'PHIEU_HOAN' | 'DIEU_CHUYEN' | 'KIEM_KE' | 'DIEU_CHINH';
+export type VoucherKind = 'PHIEU_NHAP' | 'PHIEU_XUAT' | 'PHIEU_HOAN' | 'DIEU_CHUYEN' | 'KIEM_KE' | 'DIEU_CHINH' | 'TRA_NCC';
 
 export interface Balance {
   quantity: bigint;
@@ -71,7 +71,14 @@ export interface PostingResult {
  * hai dòng cùng vật tư trong một phiếu dùng số dư đã cập nhật của dòng trước.
  * Có vấn đề (âm kho, thiếu giá, hoàn quá số đã xuất…) thì trả `problems` và phiếu không được ghi sổ.
  */
-export function buildPosting(kind: VoucherKind, warehouseId: string, toWarehouseId: string | null, lines: readonly PostingLine[], balances: ReadonlyMap<string, Balance>): PostingResult {
+export function buildPosting(
+  kind: VoucherKind,
+  warehouseId: string,
+  toWarehouseId: string | null,
+  lines: readonly PostingLine[],
+  balances: ReadonlyMap<string, Balance>,
+  options?: { hasInspection?: boolean },
+): PostingResult {
   const live = new Map(balances);
   const entries: PostingEntry[] = [];
   const lineResults = new Map<string, { value: bigint; bookQuantity: bigint }>();
@@ -104,18 +111,28 @@ export function buildPosting(kind: VoucherKind, warehouseId: string, toWarehouse
   for (const line of lines) {
     const book = live.get(stockKey(warehouseId, line.materialId)) ?? ZERO;
     let value: bigint | null = 0n;
-    if (kind !== 'KIEM_KE' && kind !== 'DIEU_CHINH' && line.quantity <= 0n) {
+    const allowZeroAccepted = kind === 'PHIEU_NHAP' && Boolean(options?.hasInspection) && line.quantity === 0n;
+    if (!allowZeroAccepted && kind !== 'KIEM_KE' && kind !== 'DIEU_CHINH' && line.quantity <= 0n) {
       problems.push(`${line.materialName}: số lượng phải lớn hơn 0.`);
       continue;
     }
     switch (kind) {
       case 'PHIEU_NHAP':
+        if (allowZeroAccepted) {
+          // M9-10 (docs/58 mục E.3): dòng không đạt 100% trên biên bản kiểm nhận không vào sổ kho.
+          value = 0n;
+          break;
+        }
         if (line.unitCost === null) {
           problems.push(`${line.materialName}: phiếu nhập chưa có đơn giá (người có quyền xem giá ghi giá trước khi ghi sổ).`);
           continue;
         }
         value = lineAmount(line.quantity, line.unitCost);
         move(warehouseId, line, line.quantity, value);
+        break;
+      case 'TRA_NCC':
+        // M9-10 (docs/58 mục E.2): chứng từ trả lại nhà cung cấp phần không đạt khi kiểm nhận — không ghi bút toán nhập/xuất sổ kho.
+        value = line.unitCost !== null ? lineAmount(line.quantity, line.unitCost) : 0n;
         break;
       case 'PHIEU_XUAT':
         value = takeOut(line, line.quantity, book);

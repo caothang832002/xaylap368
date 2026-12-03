@@ -109,17 +109,31 @@ async function collectSubmittals(scoped: ScopedPrisma, projectId: string): Promi
 }
 
 async function collectMaterials(scoped: ScopedPrisma, projectId: string): Promise<CollectedItem[]> {
-  const rows = await scoped.materialDossier.findMany({
-    where: { projectId, cancelledAt: null },
-    select: { id: true, number: true, lotNumber: true },
-    orderBy: { seq: 'asc' },
-  });
+  const [rows, inspections] = await Promise.all([
+    scoped.materialDossier.findMany({
+      where: { projectId, cancelledAt: null },
+      select: { id: true, number: true, lotNumber: true },
+      orderBy: { seq: 'asc' },
+    }),
+    // M9-10 (docs/58 mục F.3 thư mục 09): tự gom ảnh, phiếu giao đính kèm biên bản kiểm nhận.
+    scoped.receiptInspection.findMany({
+      where: { projectId },
+      select: { id: true, number: true, voucherId: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
   const ids = rows.map((row) => row.id);
-  const byType = await Promise.all(Object.values(MATERIAL_DOC_ATTACHMENT).map(async (entityType) => [entityType, await filesOf(scoped, entityType, ids)] as const));
+  const [byType, inspectionFiles] = await Promise.all([
+    Promise.all(Object.values(MATERIAL_DOC_ATTACHMENT).map(async (entityType) => [entityType, await filesOf(scoped, entityType, ids)] as const)),
+    filesOf(scoped, 'ReceiptInspection', inspections.map((i) => i.id)),
+  ]);
   const items: CollectedItem[] = [];
   for (const row of rows) {
     const files = byType.flatMap(([, grouped]) => grouped.get(row.id) ?? []);
     items.push(...withFiles(COLLECT_LABELS.VAT_LIEU, `${row.number} lô ${row.lotNumber}`, `du-an/${projectId}/ho-so-vat-lieu`, files));
+  }
+  for (const insp of inspections) {
+    items.push(...withFiles(COLLECT_LABELS.VAT_LIEU, `Kiểm nhận ${insp.number}`, `phieu-kho/${insp.voucherId}`, inspectionFiles.get(insp.id)));
   }
   return items;
 }

@@ -29,12 +29,27 @@ export async function lotDocCounts(scoped: ScopedPrisma, lotIds: string[]): Prom
 export async function lotViews(scoped: ScopedPrisma, rows: LotRow[]) {
   const config = await materialDocConfig(scoped);
   const ids = <T>(values: (T | null)[]) => [...new Set(values.filter((v): v is T => v !== null))];
-  const [materials, partners, vouchers, records, counts] = await Promise.all([
+  const [materials, partners, vouchers, records, counts, pendingInspections] = await Promise.all([
     scoped.material.findMany({ where: { id: { in: ids(rows.map((r) => r.materialId)) } }, select: { id: true, code: true, name: true, unit: true, conformityRequired: true } }),
     scoped.partner.findMany({ where: { id: { in: ids(rows.map((r) => r.supplierId)) } }, select: { id: true, name: true } }),
     scoped.stockVoucher.findMany({ where: { id: { in: ids(rows.map((r) => r.stockVoucherId)) } }, select: { id: true, number: true, date: true } }),
     scoped.acceptanceRecord.findMany({ where: { id: { in: ids(rows.flatMap((r) => r.acceptanceRecordIds)) } }, select: { id: true, number: true, version: true, status: true } }),
     lotDocCounts(scoped, rows.map((r) => r.id)),
+    // M9-10 (docs/58 mục E.3; PL-06): dòng kiểm nhận đang CHUA_KIEM (chờ thí nghiệm) gắn với lô vật liệu hoặc phiếu nhập của lô.
+    rows.length
+      ? scoped.receiptInspectionLine.findMany({
+          where: {
+            qualityStatus: 'CHUA_KIEM',
+            OR: [
+              { materialDossierId: { in: rows.map((r) => r.id) } },
+              ...(ids(rows.map((r) => r.stockVoucherId)).length
+                ? [{ inspection: { voucherId: { in: ids(rows.map((r) => r.stockVoucherId)) } } }]
+                : []),
+            ],
+          },
+          select: { materialDossierId: true, materialId: true, inspection: { select: { number: true, voucherId: true } } },
+        })
+      : [],
   ]);
   const materialOf = new Map(materials.map((m) => [m.id, m]));
   const partnerOf = new Map(partners.map((p) => [p.id, p.name]));
@@ -44,6 +59,18 @@ export async function lotViews(scoped: ScopedPrisma, rows: LotRow[]) {
     const material = materialOf.get(r.materialId);
     const status = lotStatus(config, material?.conformityRequired ?? false, counts.get(r.id) ?? {});
     const voucher = r.stockVoucherId ? voucherOf.get(r.stockVoucherId) : undefined;
+    const pendingMatch =
+      !r.cancelledAt && r.testResult !== 'DAT'
+        ? pendingInspections.find(
+            (pi) =>
+              pi.materialDossierId === r.id ||
+              (r.stockVoucherId !== null && pi.inspection.voucherId === r.stockVoucherId && pi.materialId === r.materialId),
+          )
+        : undefined;
+    const baseWarnings = r.cancelledAt ? [] : lotWarnings({ number: r.number, lotNumber: r.lotNumber, materialName: material?.name ?? 'vật tư', testResult: r.testResult }, status.thieu);
+    const pendingWarning = pendingMatch
+      ? [`Vật liệu "${material?.name ?? 'vật tư'}" lô ${r.lotNumber} (${r.number}) đang ở trạng thái CHUA_KIEM (chờ thí nghiệm) theo biên bản kiểm nhận ${pendingMatch.inspection.number} (PL-06).`]
+      : [];
     return {
       id: r.id, projectId: r.projectId, so: r.number,
       vatTu: material ? { id: material.id, ma: material.code, ten: material.name, donVi: material.unit, thuocDienHopQuy: material.conformityRequired } : null,
@@ -55,17 +82,73 @@ export async function lotViews(scoped: ScopedPrisma, rows: LotRow[]) {
       daHuy: Boolean(r.cancelledAt), lyDoHuy: r.cancelReason, lapLuc: r.createdAt,
       trangThaiDoiChieu: config.trangThaiDoiChieu,
       ...status,
-      canhBao: r.cancelledAt ? [] : lotWarnings({ number: r.number, lotNumber: r.lotNumber, materialName: material?.name ?? 'vật tư', testResult: r.testResult }, status.thieu),
+      canhBao: [...baseWarnings, ...pendingWarning],
     };
   });
 }
 
 /**
  * PL-06: cảnh báo ở biên bản nghiệm thu về các lô vật liệu gắn với biên bản — vật tư thuộc diện hợp quy thiếu chứng nhận,
- * thiếu chứng từ bắt buộc, kết quả thí nghiệm không đạt. Chỉ cảnh báo, KHÔNG chặn ký biên bản.
+ * thiếu chứng từ bắt buộc, kết quả thí nghiệm không đạt, hoặc dòng kiểm nhận chất lượng CHUA_KIEM (chờ thí nghiệm, M9-10).
+ * Chỉ cảnh báo, KHÔNG chặn ký biên bản.
  */
-export async function materialWarningsForRecord(scoped: ScopedPrisma, record: { id: string; projectId: string }): Promise<string[]> {
+export async function materialWarningsForRecord(
+  scoped: ScopedPrisma,
+  record: { id: string; projectId: string; lines?: readonly { boqLineKey: string }[] },
+): Promise<string[]> {
   const lots = await scoped.materialDossier.findMany({ where: { projectId: record.projectId, cancelledAt: null, acceptanceRecordIds: { has: record.id } }, orderBy: { seq: 'asc' } });
-  if (!lots.length) return [];
-  return (await lotViews(scoped, lots)).flatMap((l) => l.canhBao);
+  const warnings = lots.length ? (await lotViews(scoped, lots)).flatMap((l) => l.canhBao) : [];
+
+  // M9-10 (docs/58 mục E.3; PL-06): vật tư đã xuất kho cho các dòng BOQ của biên bản nghiệm thu mà có lô nhập kho đang CHUA_KIEM (chờ thí nghiệm).
+  const boqKeys = [...new Set((record.lines ?? []).map((l) => l.boqLineKey))];
+  if (!boqKeys.length) return warnings;
+  const issuedLines = await scoped.stockVoucherLine.findMany({
+    where: {
+      projectId: record.projectId,
+      boqLineKey: { in: boqKeys },
+      voucher: { kind: 'PHIEU_XUAT', status: 'DA_GHI_SO' },
+    },
+    select: { materialId: true },
+  });
+  const issuedMaterialIds = [...new Set(issuedLines.map((l) => l.materialId))];
+  if (!issuedMaterialIds.length) return warnings;
+
+  const pendingLines = await scoped.receiptInspectionLine.findMany({
+    where: {
+      projectId: record.projectId,
+      materialId: { in: issuedMaterialIds },
+      qualityStatus: 'CHUA_KIEM',
+      acceptedQuantity: { gt: 0 },
+    },
+    include: { inspection: { select: { number: true, voucherId: true } } },
+  });
+  if (!pendingLines.length) return warnings;
+  const postedVoucherIds = new Set(
+    (await scoped.stockVoucher.findMany({ where: { id: { in: [...new Set(pendingLines.map((l) => l.inspection.voucherId))] }, status: 'DA_GHI_SO' }, select: { id: true } })).map((v) => v.id),
+  );
+  const postedPending = pendingLines.filter((l) => postedVoucherIds.has(l.inspection.voucherId));
+  if (!postedPending.length) return warnings;
+
+  const dossierIds = postedPending.map((l) => l.materialDossierId).filter((v): v is string => Boolean(v));
+  const passedDossiers = new Set(
+    dossierIds.length
+      ? (await scoped.materialDossier.findMany({ where: { id: { in: dossierIds }, cancelledAt: null, testResult: 'DAT' }, select: { id: true } })).map((d) => d.id)
+      : [],
+  );
+  const unresolved = postedPending.filter((l) => !l.materialDossierId || !passedDossiers.has(l.materialDossierId));
+  if (!unresolved.length) return warnings;
+
+  const mats = new Map(
+    (await scoped.material.findMany({ where: { id: { in: [...new Set(unresolved.map((l) => l.materialId))] } }, select: { id: true, code: true, name: true } })).map((m) => [m.id, m]),
+  );
+  const seen = new Set<string>(warnings);
+  for (const l of unresolved) {
+    const m = mats.get(l.materialId);
+    const msg = `Vật tư "${m?.name ?? 'vật tư'}" (${m?.code ?? ''}) đã xuất dùng cho hạng mục nghiệm thu nhưng lô nhập theo biên bản kiểm nhận ${l.inspection.number} đang ở trạng thái CHUA_KIEM (chờ thí nghiệm, PL-06).`;
+    if (!seen.has(msg)) {
+      seen.add(msg);
+      warnings.push(msg);
+    }
+  }
+  return warnings;
 }

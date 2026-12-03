@@ -1987,6 +1987,8 @@ enum StockVoucherKind {
   DIEU_CHUYEN
   KIEM_KE
   DIEU_CHINH
+  /// M9-10 (docs/58 mục E.2): chứng từ trả lại nhà cung cấp phần không đạt khi kiểm nhận — không ghi bút toán sổ kho.
+  TRA_NCC
 }
 
 enum StockVoucherStatus {
@@ -2036,6 +2038,8 @@ model StockVoucher {
   postedAt        DateTime?
   /// M9-3: phiếu nhập theo đơn mua.
   purchaseOrderId      String?   @db.Uuid
+  /// M9-10 (docs/58 mục E.2): phiếu trả lại nhà cung cấp (TRA_NCC) liên kết biên bản kiểm nhận.
+  inspectionId         String?   @db.Uuid
   /// M9-2: phiếu xuất vượt định mức mức 2 — người duyệt cho xuất (docs/45 mục 3).
   overNormApprovedById String?   @db.Uuid
   overNormApprovedAt   DateTime?
@@ -2046,6 +2050,7 @@ model StockVoucher {
   @@unique([warehouseId, kind, seq])
   @@index([warehouseId, date])
   @@index([sourceVoucherId])
+  @@index([inspectionId])
 }
 
 model StockVoucherLine {
@@ -9013,4 +9018,118 @@ model CameraReconciliation {
   @@unique([projectId, day, kind, subjectKey])
   @@index([projectId, day])
   @@index([status])
+}
+
+// ---------------------------------------------------------------- M9-10 (docs/58 mục E.2, E.3): biên bản kiểm nhận và đánh giá nhà cung cấp
+
+enum InspectionOverallResult {
+  DAT
+  DAT_MOT_PHAN
+  KHONG_DAT
+}
+
+enum InspectionRejectReason {
+  SAI_QUY_CACH
+  HU_HONG
+  THIEU_CHUNG_TU
+  KHAC
+}
+
+enum InspectionQualityStatus {
+  DAT
+  KHONG_DAT
+  /// Chờ thí nghiệm: vẫn ghi sổ được kèm cảnh báo và cảnh báo khi xuất dùng cho nghiệm thu (PL-06).
+  CHUA_KIEM
+}
+
+enum SupplierEvaluationScope {
+  THEO_KY
+  THEO_DON_MUA
+}
+
+/// Biên bản kiểm nhận hàng về (M9-10, docs/58 mục E.2): lập trên phiếu nhập kho ở trạng thái nháp.
+model ReceiptInspection {
+  id                String                  @id @default(uuid()) @db.Uuid
+  projectId         String?                 @db.Uuid
+  warehouseId       String                  @db.Uuid
+  voucherId         String                  @unique @db.Uuid
+  purchaseOrderId   String?                 @db.Uuid
+  supplierId        String?                 @db.Uuid
+  seq               Int
+  number            String
+  inspectedAt       DateTime
+  location          String?
+  /// Thành phần kiểm nhận trong công ty (danh sách mã người dùng).
+  internalMemberIds String[]                @db.Uuid
+  /// Đại diện nhà cung cấp (ghi tên).
+  supplierRepName   String?
+  /// Tư vấn giám sát (ghi tên).
+  supervisorName    String?
+  overallResult     InspectionOverallResult
+  note              String?
+  createdById       String?                 @db.Uuid
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  lines ReceiptInspectionLine[]
+
+  @@unique([warehouseId, seq])
+  @@index([projectId])
+  @@index([purchaseOrderId])
+  @@index([supplierId])
+}
+
+/// Dòng biên bản kiểm nhận ứng với một dòng phiếu nhập kho.
+model ReceiptInspectionLine {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  projectId          String?                 @db.Uuid
+  inspectionId       String                  @db.Uuid
+  voucherLineId      String                  @unique @db.Uuid
+  materialId         String                  @db.Uuid
+  /// Số lượng theo phiếu giao của nhà cung cấp.
+  deliveredQuantity  Decimal                 @db.Decimal(20, 4)
+  /// Số lượng đạt (vào sổ kho khi ghi sổ phiếu nhập).
+  acceptedQuantity   Decimal                 @db.Decimal(20, 4)
+  /// Số lượng không đạt (không vào kho; trả lại qua phiếu TRA_NCC; đơn mua còn mở phần này).
+  rejectedQuantity   Decimal                 @db.Decimal(20, 4)
+  rejectReason       InspectionRejectReason?
+  rejectNote         String?
+  packagingCondition String?
+  qualityStatus      InspectionQualityStatus @default(DAT)
+  /// Liên kết hồ sơ vật liệu M6 (MaterialDossier, chứng chỉ, thí nghiệm — PL-06).
+  materialDossierId  String?                 @db.Uuid
+  note               String?
+  sortOrder          Int                     @default(0)
+
+  inspection ReceiptInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@index([inspectionId])
+  @@index([projectId, materialId])
+  @@index([materialDossierId])
+}
+
+/// Đánh giá nhà cung cấp (M9-10, docs/58 mục E.2): theo kỳ (quý mặc định) hoặc theo đơn mua đã đóng.
+/// Các chỉ số tự động (giao đúng hạn, kiểm nhận, đối chiếu 3 chiều, báo giá, độ lệch giá) không lưu mà tính khi xem.
+model SupplierEvaluation {
+  id                      String                  @id @default(uuid()) @db.Uuid
+  supplierId              String                  @db.Uuid
+  /// Dự án gắn với đánh giá (tùy chọn; cấp công ty = null).
+  projectId               String?                 @db.Uuid
+  scope                   SupplierEvaluationScope
+  /// Kỳ đánh giá (ví dụ "2026-Q4") khi đánh giá theo kỳ.
+  periodLabel             String?
+  /// Đơn mua đã đóng khi đánh giá theo đơn mua.
+  purchaseOrderId         String?                 @db.Uuid
+  /// Điểm từng tiêu chí nhập tay (1–5) theo cấu hình `muaSam.tieuChiDanhGiaNcc`: [{ ma, ten, diem }].
+  scores                  Json
+  /// Điểm trung bình × 1.000 (số nguyên 1.000..5.000, tránh số thực).
+  averageScoreThousandths Int
+  comment                 String?
+  evaluatedById           String                  @db.Uuid
+  evaluatedAt             DateTime                @default(now())
+  createdAt               DateTime                @default(now())
+
+  @@index([supplierId, evaluatedAt])
+  @@index([purchaseOrderId])
+  @@index([projectId])
 }
