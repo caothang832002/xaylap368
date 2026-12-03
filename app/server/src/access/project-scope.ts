@@ -168,6 +168,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ContractRevenueSetting: 'projectId',
   // M21-5 (docs/54 mục 3.4): bảng giá thành ngày thuộc dự án.
   DailyUnitCost: 'projectId',
+  // M22-2 (docs/55 mục 3.1): dự báo chụp hằng tuần thuộc dự án.
+  ForecastSnapshot: 'projectId',
   // M21-7 (docs/54 mục 4.8): kiểm kê hiện trường thuộc dự án. Hao hụt cho phép (MaterialLossAllowance) là cấu hình toàn công ty, không có projectId.
   SiteMaterialCount: 'projectId',
   // M21-8 (docs/54 mục 3.7): ghi chú điều phối của kế hoạch huy động thuộc dự án.

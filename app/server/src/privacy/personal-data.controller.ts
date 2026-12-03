@@ -169,6 +169,8 @@ export class PersonalDataController {
       await tx.pushSubscription.deleteMany({ where: { userId: user.id } });
       // M22-1: trạng thái người xem ở trung tâm điều hành.
       await tx.attentionItemState.deleteMany({ where: { userId: user.id } });
+      await tx.dailyBrief.deleteMany({ where: { userId: user.id } });
+      await tx.dailyBriefSubscription.deleteMany({ where: { userId: user.id } });
       const notices = await tx.reminderNotification.deleteMany({ where: { userId: user.id } });
       const preferences = await tx.userTablePreference.deleteMany({ where: { userId: user.id } });
       const followers = await tx.projectFollower.deleteMany({ where: { userId: user.id } });
