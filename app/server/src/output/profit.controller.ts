@@ -11,7 +11,7 @@
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
 import { monthEnded, monthText, parseMonth } from '../accounting/management-period.js';
-import { can, type UserContext } from '../access/user-context.js';
+import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeTableXlsx } from '../boq/excel.js';
 import { writeAudit } from '../common/audit.js';
@@ -76,7 +76,7 @@ function sumFigures(list: readonly MonthFigures[]): FigureTotals {
 /**
  * Báo cáo hiệu quả kinh doanh của một dự án trong năm (bảng hạng mục cả năm hoặc `month`). Đã che theo `vis` — API và Excel dùng chung.
  */
-export async function buildProfitReport(prisma: PrismaService, scoped: ScopedPrisma, projectId: string, year: number, month: number | null, vis: ProfitVisibility) {
+export async function buildProfitReport(prisma: PrismaService, scoped: ScopedPrisma, projectId: string, year: number, month: number | null, vis: ProfitVisibility, opts: { onlyTotals?: boolean } = {}) {
   const config = await outputConfig(prisma);
   const basis: RevenueBasis = config.coSoDoanhThu;
   const toIso = `${year}-12-31`;
@@ -101,7 +101,8 @@ export async function buildProfitReport(prisma: PrismaService, scoped: ScopedPri
     const cost = costOf(fig);
     const byCode = new Map<string, Money>();
     for (const c of fig.cells) if (c.costCodeId) byCode.set(c.costCodeId, (byCode.get(c.costCodeId) ?? 0n) + c.amount);
-    const completeness = vis.money ? await costDataCompleteness(prisma, scoped, projectId, key) : null;
+    // M21-11: danh sách dự án chỉ cần số lũy kế — bỏ phần kiểm đủ dữ liệu chi phí từng tháng (số lũy kế không phụ thuộc phần này).
+    const completeness = vis.money && !opts.onlyTotals ? await costDataCompleteness(prisma, scoped, projectId, key) : null;
     const showProfit = vis.cost && completeness !== null && completeness.du;
     const p = profitOf(fig.revenue, cost);
     const snap = snapshotOf.get(key);
@@ -198,6 +199,46 @@ const pct = (bp: number | null) => (bp === null ? null : bp / 100);
 @Controller()
 export class ProfitController {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * M21-11 (docs/54 mục 6.2, 4.10): danh sách dự án cho mục menu Hiệu quả — mỗi dự án người xem có HIEU_QUA_XEM một dòng: doanh thu, chi phí,
+   * lãi gộp, tỷ suất lũy kế từ đầu dự án đến hết năm `nam`, dự báo lãi cuối (hai cột), trạng thái chốt tháng gần nhất. Mỗi dòng đi qua CÙNG
+   * hàm `buildProfitReport` với màn hình một dự án (cùng lớp che). Dòng tổng các dự án chỉ trả cho vai trò toàn công ty (mục 4.10).
+   */
+  @Get('hieu-qua')
+  async list(@CurrentUser() me: UserContext, @Query('nam') nam?: string) {
+    if (!canAnywhere(me, 'HIEU_QUA_XEM')) throw new ForbiddenException('Bạn không có quyền xem hiệu quả kinh doanh (cần quyền HIEU_QUA_XEM).');
+    const scoped = this.prisma.forUser(me);
+    const { year } = this.parseQuery(nam, undefined);
+    const projects = (await scoped.project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } })).filter((p) => can(me, 'HIEU_QUA_XEM', p.id));
+    const rows = await Promise.all(projects.map(async (p) => {
+      const vis = await profitVisibility(scoped, me, p.id);
+      const report = await buildProfitReport(this.prisma, scoped, p.id, year, null, vis, { onlyTotals: true });
+      const last = await scoped.profitSnapshot.findFirst({ where: { projectId: p.id }, orderBy: { month: 'desc' }, select: { month: true, status: true } });
+      const f = report.duBaoCuoi;
+      return {
+        duAnId: p.id,
+        ma: p.code,
+        ten: p.name,
+        ...report.luyKeTuDauDuAn,
+        duocXemChiPhi: vis.cost,
+        duBaoLaiCuoi: f && vis.cost ? { theoDuToanNoiBo: f.theoDuToanNoiBo.laiDuKien, theoDuBaoM12: f.theoDuBaoM12.laiDuKien } : null,
+        chotGanNhat: last ? { thang: iso(last.month).slice(0, 7), trangThai: last.status } : null,
+        soCanhBao: report.canhBao.length,
+      };
+    }));
+    // Dòng tổng: chỉ vai trò toàn công ty; cộng cột chỉ khi mọi dòng đều xem được cột đó (không cộng lẫn số bị che).
+    const sumOf = (pick: (r: (typeof rows)[number]) => Money | null): Money | null => (rows.every((r) => pick(r) !== null) ? rows.reduce((s, r) => s + (pick(r) ?? 0n), 0n) : null);
+    const tong = can(me, 'HIEU_QUA_XEM', null) && rows.length
+      ? (() => {
+        const doanhThu = sumOf((r) => r.doanhThu);
+        const chiPhi = sumOf((r) => r.chiPhi);
+        const p = doanhThu !== null && chiPhi !== null ? profitOf(doanhThu, chiPhi) : null;
+        return { doanhThu, chiPhi, laiGop: p?.laiGop ?? null, tySuatLaiGopPhanVan: p?.tySuatLaiGopPhanVan ?? null };
+      })()
+      : null;
+    return { nam: year, nhan: MANAGEMENT_FIGURES_LABEL, duAn: rows, tong };
+  }
 
   /** Hiệu quả kinh doanh của dự án theo năm (`nam`, mặc định năm nay); bảng hạng mục cả năm hoặc tháng `thang`. */
   @Get('du-an/:projectId/hieu-qua')

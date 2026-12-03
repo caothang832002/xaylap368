@@ -52,6 +52,7 @@ import { ScheduleImportPage } from './pages/ScheduleImportPage';
 import { ScheduleProjectPage } from './pages/SchedulePage';
 import { CostProjectPage } from './pages/CostPage';
 import { OutputProjectPage } from './pages/OutputPage';
+import { ProfitListPage, ProfitProjectPage } from './pages/ProfitPage';
 import { ProductivityCatalogPage } from './pages/ProductivityCatalogPage';
 import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
 import { TimesheetCorrectionPage, TimesheetDetailPage, TimesheetEditPage, TimesheetProjectPage } from './pages/TimesheetPage';
@@ -240,6 +241,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'chi-phi-du-an' && page && <CostProjectPage projectId={route.id} tab={route.tab} />}
       {/* M21-9: sản lượng dự án — kế hoạch – thực hiện, kế hoạch, giá thành ngày. */}
       {route.page === 'san-luong-du-an' && page && <OutputProjectPage projectId={route.id} tab={route.tab} />}
+      {/* M21-11: hiệu quả kinh doanh — danh sách dự án, một dự án (chốt tháng, cấu hình thuế hợp đồng). */}
+      {route.page === 'hieu-qua' && page && <ProfitListPage />}
+      {route.page === 'hieu-qua-du-an' && page && <ProfitProjectPage projectId={route.id} />}
       {route.page === 'dong-tien-du-an' && page && <CashflowProjectPage projectId={route.id} tab={route.tab} contractId={route.contractId} />}
       {route.page === 'kho-du-an' && page && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}
