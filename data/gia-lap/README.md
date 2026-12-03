@@ -121,3 +121,16 @@ Một lệnh nạp cả hai bộ: bộ M1 trước, rồi bộ toàn chuỗi. M�
 - **Cấu hình `kpiCaNhan` mẫu**: bảng xếp loại, tỷ lệ phân bổ, bảng thưởng (chỉ hệ số, không có số tiền) **đều ghi "(ví dụ)" — không phải quy chế của 368**; quy chế đánh giá và thưởng để trống nên màn hình hiện dải "chỉ để tham khảo" (PL-63). Lệnh nạp **chỉ ghi khi cấu hình đang trống** (chưa có bảng xếp loại và bảng thưởng), không đè cấu hình người chạy thử đã đặt. Bảng thưởng ghi vào ở trạng thái chưa duyệt.
 - **Báo cáo định kỳ**: mẫu `GL-M20-BC-THANG` (cá nhân, tháng, hạn ngày 28 lúc 17:00, người nhận là phòng nhân sự; phần việc trong kỳ, phần viết tay bắt buộc, kế hoạch tháng sau), chạy tiến trình tạo kỳ tháng này cho 5 người; một người lập và nộp.
 - Chạy trong `npm run seed:gia-lap -w app/server` sau bộ M19 (tắt bằng `SEED_GIAO_VIEC=khong`). Nhân viên `GL-NS-001` đã nối tài khoản thì bỏ qua cả bộ; chưa có nhân viên `GL-NS-xxx` thì bỏ qua và ghi lý do. Lệnh nạp: `app/server/src/seed/fake-work-kpi-loader.ts`. Bài kiểm thử nạp: `tests/server/fake-work-kpi-load.test.ts`.
+
+## Sản lượng và hiệu quả kinh doanh (`docs/54` mục 6.5, 10, việc M21-11c)
+
+Tệp `m21-san-luong-hieu-qua.json`, nạp **qua API** bằng đúng vai trò từng bước, cho dự án giả lập của bộ M1 và hợp đồng nhận thầu của nó. **Mọi con số chỉ là ví dụ** — không phải định mức, kế hoạch, mục tiêu, tỷ lệ hao hụt hay thuế suất của 368.
+
+- **Tài khoản giả lập M21**: phòng kế hoạch, hai người ban giám đốc (toàn công ty); chỉ huy trưởng, giám đốc dự án, kế toán trưởng (theo dự án giả lập).
+- **Loại công việc**: 3 loại (`GL-DAP-K95`, `GL-CPDD-L1`, `GL-BT-MO`) dưới các nhóm khung có sẵn; chỉ huy trưởng gắn ba dòng BOQ `DAP_D1`, `CPDD_D1`, `BT_MO_M1` của bộ toàn chuỗi (chỉ dòng chưa gắn).
+- **Định mức hao phí nội bộ**: một phiên bản cho mỗi loại (giờ công, giờ máy theo loại máy có trong danh mục mặc định), phòng kế hoạch lập và trình, ban giám đốc duyệt.
+- **Kế hoạch sản lượng năm nạp** (giờ Việt Nam): 11 dòng tháng 9–12 theo dòng BOQ, giá trị do phần mềm tự tính theo đơn giá hợp đồng; chỉ huy trưởng lập, giám đốc dự án duyệt. Dự án đã có kế hoạch năm đó thì giữ nguyên.
+- **Mục tiêu sản lượng công ty năm**: ban giám đốc (1) lập, (2) duyệt; năm đó đã có mục tiêu năm thì giữ nguyên.
+- **Hao hụt cho phép**: nhóm vật tư "Xi măng" (nhóm của bộ toàn chuỗi); nhóm đã có dòng thì giữ nguyên.
+- **Thuế hợp đồng**: đơn giá đã gồm thuế, thuế suất ví dụ do kế toán trưởng nhập; hợp đồng đã có thuế suất thì giữ nguyên.
+- Chạy trong `npm run seed:gia-lap -w app/server` (cần bộ toàn chuỗi; tắt bằng `SEED_SAN_LUONG=khong`). Loại công việc `GL-DAP-K95` đã có thì bỏ qua cả bộ. Lệnh nạp: `app/server/src/seed/fake-output-loader.ts`. Bài kiểm thử nạp: `tests/server/fake-output-load.test.ts`.

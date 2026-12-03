@@ -20,6 +20,7 @@ import { loadLaborAndMachines } from './fake-labor-loader.js';
 import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
 import { loadHrTraining } from './fake-hr-training-loader.js';
 import { loadWorkKpi } from './fake-work-kpi-loader.js';
+import { loadOutputData } from './fake-output-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
@@ -27,6 +28,7 @@ const DEFAULT_CHAIN_FILE = resolve(here, '../../../../data/gia-lap/chuoi-toan-tr
 const DEFAULT_COMPANY_FILE = resolve(here, '../../../../data/gia-lap/cong-ty-gia-lap.json');
 const DEFAULT_HR_FILE = resolve(here, '../../../../data/gia-lap/m19-nang-luc-dao-tao.json');
 const DEFAULT_WORK_FILE = resolve(here, '../../../../data/gia-lap/m20-giao-viec-kpi.json');
+const DEFAULT_OUTPUT_FILE = resolve(here, '../../../../data/gia-lap/m21-san-luong-hieu-qua.json');
 
 
 async function main(): Promise<void> {
@@ -195,6 +197,29 @@ async function main(): Promise<void> {
         console.log(`Đã nạp bộ giao việc – KPI giả lập: ${Object.keys(work.viecIds).length} việc, ${Object.keys(work.boKpiIds).length} bộ chỉ tiêu cá nhân quý ${work.ky.tuNgay} – ${work.ky.denNgay}, ${work.baoCaoSinhMoi} kỳ báo cáo tháng (${work.baoCaoDaNopId ? '1 đã nộp' : 'chưa nộp'}).`);
         console.log(work.cauHinh === 'DA_GHI' ? '  Đã ghi cấu hình KPI cá nhân mẫu (bảng xếp loại, phân bổ, thưởng chỉ là ví dụ; quy chế để trống).' : '  Cấu hình KPI cá nhân đã có; giữ nguyên.');
         for (const [key, username] of Object.entries(work.taiKhoan)) console.log(`  ${key.padEnd(20)} ${username}`);
+      }
+    }
+    // M21-11c: sản lượng – hiệu quả (loại công việc, gắn dòng BOQ, định mức hao phí đã duyệt, kế hoạch sản lượng năm nay đã duyệt, mục tiêu
+    // công ty, hao hụt cho phép, thuế hợp đồng) cho dự án giả lập — cần bộ toàn chuỗi (khóa dòng BOQ). Loại công việc đầu tiên của bộ đã có
+    // thì bỏ qua; phần người chạy thử đã tự lập thì giữ nguyên. SEED_SAN_LUONG=khong để tắt.
+    if (process.env.SEED_SAN_LUONG !== 'khong' && chainData) {
+      const outputData = JSON.parse(readFileSync(process.env.SEED_SAN_LUONG_FILE ?? DEFAULT_OUTPUT_FILE, 'utf8'));
+      const contractId = result.hopDongNhanThauId;
+      const boq = (await api.call('GET', `/hop-dong/${contractId}/boq`, {}, adminToken)) as { dong: { lineKey: string; code: string | null; description: string }[] };
+      const lineKeyOf = (key: string) => {
+        const spec = chainData.dongBoq[key];
+        const found = spec && boq.dong.find((l) => l.code === spec.maHieu && l.description.includes(spec.chua));
+        if (!found) throw new Error(`Không tìm thấy dòng BOQ "${key}" của bộ giả lập trong hợp đồng.`);
+        return found.lineKey;
+      };
+      const out = await loadOutputData(api, { today: new Date(), duAnId: result.duAnId, hopDongId: contractId, lineKeyOf, suffix: '', password, adminToken }, outputData);
+      if (out.boQua) console.log(`Bỏ qua bộ sản lượng – hiệu quả giả lập: ${out.lyDoBoQua}`);
+      else {
+        console.log(`Đã nạp bộ sản lượng – hiệu quả giả lập (năm ${out.nam}): ${Object.keys(out.loaiCongViecIds).length} loại công việc, ${out.dongBoqDaGan} dòng BOQ đã gắn, ${out.dinhMucIds.length} định mức hao phí đã duyệt.`);
+        console.log(out.keHoach.trangThai === 'DA_NAP' ? `  Kế hoạch sản lượng: ${out.keHoach.soDong} dòng, trạng thái ${out.keHoach.trangThaiDuyet}.` : '  Dự án đã có kế hoạch sản lượng năm này; giữ nguyên.');
+        console.log(out.mucTieu.trangThai === 'DA_NAP' ? '  Mục tiêu sản lượng công ty năm: đã duyệt (ví dụ).' : '  Đã có mục tiêu sản lượng công ty năm này; giữ nguyên.');
+        console.log(`  Hao hụt cho phép: ghi ${out.haoHut.daGhi} nhóm, giữ nguyên ${out.haoHut.daCo} nhóm đã có. Thuế hợp đồng: ${out.thue === 'DA_NAP' ? 'đã nhập (ví dụ)' : 'đã có, giữ nguyên'}.`);
+        for (const [key, username] of Object.entries(out.taiKhoan)) console.log(`  ${key.padEnd(20)} ${username}`);
       }
     }
     // M26-5: hai mẫu giả lập cầu và đường. Mã đã có thì bỏ qua. Chạy cả khi tắt bộ công ty.
