@@ -448,6 +448,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ProfitSnapshot.lockedById',
   'ProfitSnapshot.cancelledById',
   'ContractRevenueSetting.updatedById',
+  // M21-6: người lập, trình, duyệt, ngừng dùng bộ số liệu tham khảo — vết duyệt, giữ (bộ không gắn tên công nhân, PL-17).
+  'ProductivityReferenceSet.createdById',
+  'ProductivityReferenceSet.submittedById',
+  'ProductivityReferenceSet.approvedById',
+  'ProductivityReferenceSet.stoppedById',
   // M18-1: người lập chỉ tiêu tay, mẫu, bộ chỉ tiêu; người chốt, duyệt, nhập giá trị tay, điều chỉnh — vết quản trị, giữ.
   'KpiDefinition.createdById',
   'KpiTemplate.createdById',

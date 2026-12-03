@@ -9225,3 +9225,81 @@ model DailyUnitCost {
   @@unique([projectId, date, boqLineKey])
   @@index([projectId, boqLineKey, date])
 }
+
+// ---------------------------------------------------------------- M21-6 (docs/54 mục 3.5, 4.7): bộ số liệu tham khảo
+
+enum ProductivityReferenceStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  NGUNG_DUNG
+}
+
+/// Bộ số liệu năng suất thực tế của một loại công việc trong một hạng mục đã kết thúc — đề xuất từ ngày có số liệu đầy đủ, người lập loại
+/// ngày bất thường có lý do, người khác duyệt. Bộ đã duyệt không sửa; sai thì ngừng dùng và lập bộ mới. Không gắn tên người (PL-17).
+model ProductivityReferenceSet {
+  id                String                      @id @default(uuid()) @db.Uuid
+  code              String                      @unique
+  workTypeId        String                      @db.Uuid
+  /// Dự án nguồn (thư viện dùng chung toàn công ty nên không lọc theo phạm vi dự án).
+  sourceProjectId   String                      @db.Uuid
+  wbsNodeId         String?                     @db.Uuid
+  fromDate          DateTime                    @db.Date
+  toDate            DateTime                    @db.Date
+  /// Tháng giá của đơn giá trực tiếp: tháng giữa của khoảng số liệu (ngày 1 của tháng).
+  priceMonth        DateTime                    @db.Date
+  status            ProductivityReferenceStatus @default(NHAP)
+  conditions        String?
+  /// Có tổ thầu phụ chấm công trên các dòng của bộ (số liệu có tổ thầu phụ).
+  hasSubcontractCrew Boolean                    @default(false)
+  createdById       String?                     @db.Uuid
+  submittedById     String?                     @db.Uuid
+  submittedAt       DateTime?
+  approvedById      String?                     @db.Uuid
+  approvedAt        DateTime?
+  returnReason      String?
+  stoppedById       String?                     @db.Uuid
+  stoppedAt         DateTime?
+  stopReason        String?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+
+  values       ProductivityReferenceValue[]
+  excludedDays ProductivityReferenceExcludedDay[]
+
+  @@index([workTypeId, status])
+  @@index([sourceProjectId, wbsNodeId])
+}
+
+model ProductivityReferenceValue {
+  id               String   @id @default(uuid()) @db.Uuid
+  setId            String   @db.Uuid
+  /// GIO_CONG_TREN_DV, GIO_MAY_TREN_DV (+ loại máy), VAT_TU_TREN_DV (+ vật tư), DON_GIA_TRUC_TIEP (đồng/đv chuẩn, kèm tháng giá).
+  kind             String
+  machineType      String?
+  materialId       String?  @db.Uuid
+  /// Hao phí 6 chữ số lẻ (trống với DON_GIA_TRUC_TIEP).
+  rate             Decimal? @db.Decimal(20, 6)
+  /// Đơn giá trực tiếp (đồng trên một đơn vị chuẩn) — chỉ DON_GIA_TRUC_TIEP.
+  amount           BigInt?
+  /// Tổng khối lượng (đơn vị chuẩn) làm căn cứ.
+  basisQuantity    Decimal  @db.Decimal(20, 4)
+  daysWithData     Int
+  daysExcluded     Int
+  sortOrder        Int      @default(0)
+
+  set ProductivityReferenceSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+
+  @@index([setId])
+}
+
+model ProductivityReferenceExcludedDay {
+  id     String   @id @default(uuid()) @db.Uuid
+  setId  String   @db.Uuid
+  date   DateTime @db.Date
+  reason String
+
+  set ProductivityReferenceSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+
+  @@unique([setId, date])
+}

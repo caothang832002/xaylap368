@@ -2,6 +2,7 @@
 // kèm hệ số quy đổi và gợi ý từ dự án khác, định mức hao phí nội bộ (giờ công, giờ máy theo loại máy) có hiệu lực, phiên bản,
 // duyệt (IAM-02) và nhập Excel; quyền mới SAN_LUONG_*, HIEU_QUA_*, NANG_SUAT_*; cấu hình sanLuong.
 // Toàn bộ dữ liệu trong tệp kiểm thử này là dữ liệu giả lập.
+import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PERMISSIONS, ROLE_PERMISSIONS } from '../../app/server/src/access/permissions.js';
@@ -455,6 +456,13 @@ describe.skipIf(!hasDatabase)('M21-1: API danh mục loại công việc, gắn 
 
     // IAM-02: quản trị (có cả NANG_SUAT_SUA và NANG_SUAT_DUYET) lập và trình bản 2 (nguồn BO_THAM_KHAO) KHÔNG được tự duyệt
     await post(admin, '/dinh-muc-hao-phi', { loaiCongViecId: wt.id, tuNgay: '2026-05-01', haoPhiNhanCong: '0.75' }, 400); // thiếu lý do điều chỉnh
+    // M21-6: mã bộ số liệu tham khảo phải là bộ đã duyệt.
+    const refBody = { loaiCongViecId: wt.id, tuNgay: '2026-05-01', haoPhiNhanCong: '0.75', nguon: 'BO_THAM_KHAO', maBoThamKhao: 'BTK-2026-01', lyDo: 'Cập nhật theo bộ số liệu tham khảo dự án trước' };
+    await post(admin, '/dinh-muc-hao-phi', refBody, 400); // chưa có bộ
+    await t.prisma.productivityReferenceSet.upsert({
+      where: { code: 'BTK-2026-01' }, update: { status: 'DA_DUYET' },
+      create: { code: 'BTK-2026-01', workTypeId: wt.id, sourceProjectId: randomUUID(), fromDate: new Date('2025-03-01'), toDate: new Date('2025-06-30'), priceMonth: new Date('2025-04-01'), status: 'DA_DUYET' },
+    });
     const v2 = await post(admin, '/dinh-muc-hao-phi', {
       loaiCongViecId: wt.id,
       tuNgay: '2026-05-01',
