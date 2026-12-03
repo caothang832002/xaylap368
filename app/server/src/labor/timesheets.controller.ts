@@ -28,6 +28,7 @@ import { syncMaintenanceOrders } from '../machines/machine-service.js';
 import { syncTimesheetCost } from '../cost/cost-posting.js';
 import { hasAnyLimit, overtimeBreaches, overtimeLimitsOf, PL52_NO_THRESHOLD, PL52_RULE_CODE, sheetProblems, workdays } from './timesheet-calc.js';
 import { assertPeriodsOpen } from '../accounting/management-period.js';
+import { onDailyCostSourceChanged } from '../output/daily-unit-cost.js';
 
 const PL11_MACHINE_RULE = 'PL-11-KIEM-DINH-MAY';
 const PL54_RULE = 'PL-54-CHUNG-CHI-VAN-HANH';
@@ -512,6 +513,9 @@ export class TimesheetsController {
     // M13-5 (docs/49 mục 4.6): số đồng hồ mới của máy trên thẻ có thể làm kế hoạch bảo dưỡng theo giờ máy đến hạn.
     const machineIds = [...new Set((sheet.machineLines ?? []).map((l) => l.machineId))];
     if (machineIds.length) await syncMaintenanceOrders(this.prisma, todayVietnam(), me.userId, machineIds);
+    // M21-5 (docs/54 mục 4.4): thẻ được duyệt (kể cả đính chính — thẻ cũ hết hiệu lực) → tính lại giá thành ngày của các ngày liên quan.
+    const replaced = sheet.correctsTimesheetId ? await this.prisma.timesheet.findUnique({ where: { id: sheet.correctsTimesheetId }, select: { date: true } }) : null;
+    await onDailyCostSourceChanged(this.prisma, sheet.projectId, [sheet.date, replaced?.date]);
     return approved;
   }
 

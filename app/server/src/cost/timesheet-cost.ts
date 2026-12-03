@@ -33,6 +33,8 @@ export interface TimesheetExpectedEntry {
   amount: bigint;
   reference: string;
   description: string;
+  /** M21-5: dòng BOQ của dòng phân bổ / dòng giờ máy. */
+  boqLineKey: string | null;
 }
 
 /** Một dòng có giờ mà chưa có đơn giá hiệu lực tại ngày thẻ (không ghi bút toán). */
@@ -113,7 +115,7 @@ export async function timesheetEntries(db: Db, config: CostConfig, timesheetId: 
       const amount = laborEntryAmount(l.regularMinutes, l.overtimeMinutes, factor, minutesPerWorkday, found.rate.amount);
       if (amount === 0n) continue;
       entries.push({
-        source, sourceId: `${sheet.id}/${l.id}`, entryDate: sheet.date, wbsNodeId: l.wbsNodeId, costCode: config.khoanMucTheoNguon.CHAM_CONG, amount, reference,
+        source, sourceId: `${sheet.id}/${l.id}`, entryDate: sheet.date, wbsNodeId: l.wbsNodeId, costCode: config.khoanMucTheoNguon.CHAM_CONG, amount, reference, boqLineKey: l.boqLineKey,
         description: `Nhân công ${w.code} ${w.fullName}${l.description ? ` — ${l.description}` : ''}`.slice(0, 500),
       });
     }
@@ -143,7 +145,7 @@ export async function timesheetEntries(db: Db, config: CostConfig, timesheetId: 
     const amount = rate.unit === 'CA' ? machineShiftAmount(l.runMinutes, runOnSheet.get(m.id) ?? 0, rate.amount) : machineHourAmount(l.runMinutes, l.idleMinutes, idleRatio, rate.amount);
     if (amount === 0n) continue;
     entries.push({
-      source, sourceId: `${sheet.id}/${l.id}`, entryDate: sheet.date, wbsNodeId: l.wbsNodeId, costCode: config.khoanMucTheoNguon.CA_MAY, amount, reference,
+      source, sourceId: `${sheet.id}/${l.id}`, entryDate: sheet.date, wbsNodeId: l.wbsNodeId, costCode: config.khoanMucTheoNguon.CA_MAY, amount, reference, boqLineKey: l.boqLineKey,
       description: `Ca máy ${m.code} ${m.name}${l.description ? ` — ${l.description}` : ''}`.slice(0, 500),
     });
   }

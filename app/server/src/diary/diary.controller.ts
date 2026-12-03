@@ -21,6 +21,7 @@ import { headcountGap, suggestFromTimesheets } from './diary-timesheet.js';
 import { shiftConfig } from '../labor/labor.controller.js';
 import { legacyCode, resolveShift, shiftCodeOf, shiftLabel, shiftWhere } from '../labor/shift-config.js';
 import { DEFAULT_REQUIRED_FIELDS, DIARY_FIELDS, DIARY_TEMPLATE_STATUS, isDiaryField, missingRequiredFields } from './diary-template.js';
+import { onDailyCostSourceChanged } from '../output/daily-unit-cost.js';
 
 /** Khối lượng, số lượng: chuỗi thập phân (không nhận số thực), không âm, lưu Decimal 4 chữ số lẻ như BOQ. */
 const zQuantity = z.string().transform((value, ctx) => {
@@ -367,6 +368,11 @@ export class DiaryController {
       await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: decision, projectId: diary.projectId, userId: me.userId, before: { status: diary.status }, after: { status, vaiTro: role, yKien: comment } });
       return updated;
     });
+    // M21-5 (docs/54 mục 4.4): nhật ký được xác nhận (kể cả bản đính chính — thay bản cũ) → tính lại giá thành ngày của các ngày liên quan.
+    if (status === 'DA_XAC_NHAN') {
+      const replaced = after.correctsDiaryId ? await this.prisma.siteDiary.findUnique({ where: { id: after.correctsDiaryId }, select: { date: true } }) : null;
+      await onDailyCostSourceChanged(this.prisma, diary.projectId, [after.date, replaced?.date]);
+    }
     return { ...after, canhBao: await diaryWarnings(scoped, after) };
   }
 

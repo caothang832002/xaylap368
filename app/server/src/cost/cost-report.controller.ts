@@ -109,7 +109,9 @@ export class CostReportController {
       : await rebuildProjectLedger(scoped, projectId, false, me.userId);
     const showSub = can(me, 'XEM_DON_GIA_GIAO_THAU', projectId);
     return {
-      khop: result.diffs.length === 0 && result.missingCodes.length === 0, soChungTu: result.documents, soButToanTuGom: result.ledgerCount,
+      // M21-5: thêm kiểm cột dòng BOQ của bút toán KHO_XUAT, CHAM_CONG, CA_MAY so với dòng chứng từ gốc.
+      khop: result.diffs.length === 0 && result.missingCodes.length === 0 && result.boqLineKeyMismatch === 0, soChungTu: result.documents, soButToanTuGom: result.ledgerCount,
+      soButToanLechDongBoq: result.boqLineKeyMismatch,
       tongSoTuGom: showSub ? result.ledgerTotal : null, tongDungLai: showSub ? result.rebuiltTotal : null, soButToanGhiBu: result.written,
       khoanMucThieu: result.missingCodes,
       chenhLech: result.diffs.map((d) => ({ nguon: d.source, maNguon: d.sourceId, hangMucId: d.wbsNodeId, khoanMucId: d.costCodeId, trenSo: d.source === 'THAU_PHU' && !showSub ? null : d.onLedger, dungLai: d.source === 'THAU_PHU' && !showSub ? null : d.expected })),

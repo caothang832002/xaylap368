@@ -3600,10 +3600,13 @@ model CostEntry {
   reversesId  String?         @unique @db.Uuid
   createdById String?         @db.Uuid
   createdAt   DateTime        @default(now())
+  /// M21-5 (docs/54 mục 3.4, 10): dòng BOQ của dòng chứng từ nguồn (KHO_XUAT, CHAM_CONG, CA_MAY) — để tính giá thành theo ngày.
+  boqLineKey  String?         @db.Uuid
 
   @@index([projectId, entryDate])
   @@index([projectId, costCodeId])
   @@index([source, sourceId])
+  @@index([projectId, boqLineKey, entryDate])
 }
 
 // ---------------------------------------------------------------- M12-6b (docs/48 mục 10, 17): biên bản giao nhận hàng giao thẳng
@@ -9179,4 +9182,46 @@ model SupplierEvaluation {
   @@index([supplierId, evaluatedAt])
   @@index([purchaseOrderId])
   @@index([projectId])
+}
+
+// ---------------------------------------------------------------- M21-5 (docs/54 mục 3.4, 4.4): giá thành theo ngày
+
+/// Bảng tính sẵn, dựng lại được từ nguồn: một dòng cho mỗi dự án × ngày × dòng BOQ có hoạt động (khối lượng nhật ký đã xác nhận,
+/// giờ công – giờ máy trên thẻ chấm công đã duyệt, vật tư xuất ròng, bút toán sổ chi phí M12 của ba nguồn tự làm).
+model DailyUnitCost {
+  id               String   @id @default(uuid()) @db.Uuid
+  projectId        String   @db.Uuid
+  date             DateTime @db.Date
+  boqLineKey       String   @db.Uuid
+  contractId       String?  @db.Uuid
+  wbsNodeId        String?  @db.Uuid
+  workTypeId       String?  @db.Uuid
+  /// Khối lượng ngày theo đơn vị dòng BOQ (nhật ký đã xác nhận), 4 chữ số lẻ.
+  quantity         Decimal  @db.Decimal(20, 4)
+  /// Khối lượng quy đổi đơn vị chuẩn của loại công việc (hệ số M21-1); chưa gắn loại công việc thì bằng `quantity`.
+  standardQuantity Decimal  @db.Decimal(20, 4)
+  /// Phút công (thường + làm thêm) trên thẻ chấm công đã duyệt gắn dòng này.
+  laborMinutes     Int
+  /// Số công = phút ÷ số phút một công của thẻ, 4 chữ số lẻ.
+  workdays         Decimal  @db.Decimal(20, 4)
+  /// [{ loaiMay, phut }] — phút chạy máy theo loại máy.
+  machineMinutes   Json
+  /// [{ vatTuId, soLuong }] — vật tư xuất ròng (xuất trừ hoàn), 4 chữ số lẻ, không tính cấp hộ thầu phụ.
+  materials        Json
+  /// Tiền từ bút toán sổ chi phí M12 cùng ngày cùng dòng (số nguyên đồng).
+  laborAmount      BigInt
+  machineAmount    BigInt
+  materialAmount   BigInt
+  /// THIEU_KHOI_LUONG, THIEU_GIO, DUOI_KHOI_LUONG_TOI_THIEU.
+  flags            String[]
+  /// Kết quả so định mức hao phí, định mức vật tư M9, dự toán theo dòng M12 (xem output/daily-unit-cost-calc.ts).
+  evaluation       Json
+  /// Mức lệch hao phí (XANH, VANG, DO) — trống khi không đánh giá.
+  consumptionLevel String?
+  /// Mức lệch đơn giá trực tiếp so dự toán — trống khi không đánh giá.
+  costLevel        String?
+  computedAt       DateTime @default(now())
+
+  @@unique([projectId, date, boqLineKey])
+  @@index([projectId, boqLineKey, date])
 }
