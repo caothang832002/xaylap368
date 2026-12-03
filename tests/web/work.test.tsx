@@ -151,8 +151,14 @@ describe('M20-3 menu, đường dẫn, thanh trên', () => {
       duAnId: PROJECT,
       viecChaId: TASK,
       lienKet: { loai: 'TON_TAI', ma: TASK, nhan: 'Tồn tại 1' },
+      tieuDe: null,
+      han: null,
+      dieuHanh: null,
     });
-    expect(assignPreset('#/cong-viec/giao?loai=KHONG_RO&ma=abc&nhan=Loại lạ')).toEqual({ duAnId: null, viecChaId: null, lienKet: null });
+    expect(assignPreset('#/cong-viec/giao?loai=KHONG_RO&ma=abc&nhan=Loại lạ')).toEqual({ duAnId: null, viecChaId: null, lienKet: null, tieuDe: null, han: null, dieuHanh: null });
+    // M22-1 (docs/55 mục 4.1): điền sẵn từ trung tâm điều hành; hạn sai dạng, khóa lạ thì bỏ.
+    expect(assignPreset('#/cong-viec/giao?tieuDe=Gia hạn bảo lãnh&han=2026-12-20&dieuHanh=BAO_LANH:abc')).toMatchObject({ tieuDe: 'Gia hạn bảo lãnh', han: '2026-12-20', dieuHanh: 'BAO_LANH:abc' });
+    expect(assignPreset('#/cong-viec/giao?han=20/12/2026&dieuHanh=<script>')).toMatchObject({ han: null, dieuHanh: null });
   });
 
   it('biểu tượng thanh trên lấy số quá hạn cộng đến hạn hôm nay', async () => {
@@ -265,6 +271,30 @@ describe('M20-3 kiểm thử 15 phần việc', () => {
     expect(body.nguoiThucHienId).toBe(OTHER);
     fireEvent.change(screen.getByLabelText('Dự án'), { target: { value: '' } });
     expect(screen.getByText('Việc không gắn dự án thì chưa đính kèm tệp được.')).toBeInTheDocument();
+  });
+
+  it('M22-1 kiểm thử M22 số 2: giao việc từ trung tâm điều hành — form điền sẵn, chưa bấm gửi thì không tạo việc; gửi xong ghi "đã giao việc"', async () => {
+    window.location.hash = `#/cong-viec/giao?duAnId=${PROJECT}&tieuDe=${encodeURIComponent('Giao phòng hợp đồng gia hạn bảo hiểm: BH-01')}&han=2026-12-20&dieuHanh=BAO_HIEM:${TASK}`;
+    const server = mockServer({
+      '/api/toi': viewer(),
+      '/api/du-an': [{ id: PROJECT, code: 'DA-1', name: 'Cầu giả lập' }],
+      '/api/don-vi': [],
+      '/api/cong-viec/nguoi': [{ id: OTHER, hoTen: 'Nguyễn An', donViId: null, tenDonVi: 'Đội 1', capDuoi: true, cungDuAn: true }],
+      'POST /api/cong-viec': detail({ id: TASK, trangThai: 'CHO_NHAN' }),
+      'PUT /api/dieu-hanh/viec-can-xu-ly/trang-thai': { khoa: `BAO_HIEM:${TASK}`, trangThai: 'DA_GIAO_VIEC', viecId: TASK },
+    });
+    setToken('t');
+    render(<WorkAssignPage />);
+    expect(await screen.findByDisplayValue('Giao phòng hợp đồng gia hạn bảo hiểm: BH-01')).toBeInTheDocument();
+    expect(screen.getByLabelText('Hạn')).toHaveValue('2026-12-20');
+    fireEvent.click(await screen.findByRole('button', { name: 'Làm' }));
+    expect(server.calls.some((call) => call.method !== 'GET')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Giao việc' }));
+    await waitFor(() => expect(server.calls.some((call) => call.method === 'PUT' && call.url === '/api/dieu-hanh/viec-can-xu-ly/trang-thai')).toBe(true));
+    const posted = JSON.parse(String(server.calls.find((call) => call.method === 'POST' && call.url === '/api/cong-viec')?.body)) as { tieuDe: string; han: string; duAnId: string };
+    expect(posted).toMatchObject({ tieuDe: 'Giao phòng hợp đồng gia hạn bảo hiểm: BH-01', han: '2026-12-20', duAnId: PROJECT });
+    const marked = JSON.parse(String(server.calls.find((call) => call.method === 'PUT')?.body));
+    expect(marked).toEqual({ khoa: `BAO_HIEM:${TASK}`, trangThai: 'DA_GIAO_VIEC', viecId: TASK });
   });
 
   it('chi tiết việc: nút theo quyền, liên kết không mở được chỉ còn nhãn, lưới ô một cột', async () => {

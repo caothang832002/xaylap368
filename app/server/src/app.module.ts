@@ -125,6 +125,7 @@ import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminde
 import { NotificationsController } from './reminders/notifications.controller.js';
 import { ReminderCenterService } from './reminders/reminder-center.service.js';
 import { RemindersController } from './reminders/reminders.controller.js';
+import { CommandCenterController } from './command/command.controller.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { CameraController } from './camera/camera.controller.js';
 import { SubcontractMappingsController } from './reports/subcontract-mappings.controller.js';
@@ -178,6 +179,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CompetencyController, // M19-7: khung năng lực, yêu cầu chức danh, chứng chỉ, đánh giá, khoảng thiếu
     TrainingController, // M19-7b: khóa, kế hoạch năm, buổi, người học, kết quả sinh chứng chỉ và đánh giá
     RemindersController,
+    CommandCenterController, // M22-1: trung tâm điều hành — việc cần xử lý, trạng thái người xem, cấu hình troLyAi
     DiaryController,
     StopOrdersController,
     AiController,

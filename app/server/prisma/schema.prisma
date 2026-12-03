@@ -80,6 +80,7 @@ model User {
   setupWaivers     ProjectSetupWaiver[]
   /// M20-1: hồ sơ nhân viên tối thiểu (M19-1 bổ sung cột còn lại). Một người một hồ sơ.
   employee         Employee?
+  attentionItemStates AttentionItemState[]
 }
 
 /// M8-2 (docs/46 mục M8): loại dòng nhật ký truy cập.
@@ -9440,4 +9441,40 @@ model ResourcePlanNote {
   updatedAt    DateTime               @updatedAt
 
   @@index([projectId, periodStart])
+}
+
+// ---------------------------------------------------------------------------
+// M22-1 (docs/55 mục 3.1): trung tâm điều hành. Việc cần xử lý KHÔNG lưu — tính khi xem từ các nguồn.
+// Chỉ lưu trạng thái của từng người xem với từng việc (khóa việc = loại + mã bản ghi nguồn).
+// ---------------------------------------------------------------------------
+
+enum AttentionItemStatus {
+  DA_XEM
+  TAM_AN
+  DA_GIAO_VIEC
+}
+
+enum AttentionLevel {
+  DO
+  VANG
+}
+
+model AttentionItemState {
+  id          String              @id @default(uuid()) @db.Uuid
+  userId      String              @db.Uuid
+  /// Khóa việc: "<loại>:<mã bản ghi nguồn>".
+  itemKey     String
+  /// Mức của việc lúc người xem đánh dấu — mức nặng lên thì việc ẩn tạm hiện lại.
+  level       AttentionLevel
+  status      AttentionItemStatus
+  /// Ẩn tạm đến ngày này (TAM_AN).
+  hiddenUntil DateTime?           @db.Date
+  /// Việc M20 đã giao từ việc này (DA_GIAO_VIEC).
+  workTaskId  String?             @db.Uuid
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemKey])
 }

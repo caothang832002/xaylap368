@@ -557,6 +557,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId',
   // M29-5: đăng ký đẩy và lần đã gửi xóa hết khi có yêu cầu (docs/62 mục 4.9).
   'PushSubscription.userId', 'ChatPushDelivery.userId',
+  // M22-1 (docs/55 mục 3.1): trạng thái của người xem với việc cần xử lý ở trung tâm điều hành (đã xem, ẩn tạm, đã giao) — xóa hết.
+  'AttentionItemState.userId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */

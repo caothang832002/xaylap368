@@ -19,12 +19,12 @@ export function WorkAssignPage() {
   const preset = assignPreset(window.location.hash);
   const [evidencePrefill] = useState(() => readEvidencePrefill('CONG_VIEC', preset.duAnId));
   const projects = useLoad(() => api.get<ProjectOption[]>('/du-an').catch(() => [] as ProjectOption[]), []);
-  const [title, setTitle] = useState(preset.lienKet ? preset.lienKet.nhan : (evidencePrefill?.tieuDe ?? ''));
+  const [title, setTitle] = useState(preset.tieuDe ?? (preset.lienKet ? preset.lienKet.nhan : (evidencePrefill?.tieuDe ?? '')));
   const [description, setDescription] = useState(evidencePrefill?.noiDung ?? '');
   const [assignee, setAssignee] = useState<WorkPerson | null>(null);
   const [helpers, setHelpers] = useState<WorkPerson[]>([]);
   const [watchers, setWatchers] = useState<WorkPerson[]>([]);
-  const [due, setDue] = useState('');
+  const [due, setDue] = useState(preset.han ?? '');
   const [priority, setPriority] = useState('BINH_THUONG');
   const [projectId, setProjectId] = useState(preset.duAnId ?? evidencePrefill?.duAnId ?? '');
   const [lines, setLines] = useState<string[]>(['']);
@@ -91,6 +91,10 @@ export function WorkAssignPage() {
         canDuyetKetQua: self ? false : undefined,
       });
       setCreatedId(created.id);
+      // M22-1 (docs/55 mục 4.1): việc giao từ trung tâm điều hành — ghi "đã giao việc" kèm mã việc. Việc đã tạo; lỗi ghi trạng thái không chặn.
+      if (preset.dieuHanh) {
+        await api.put('/dieu-hanh/viec-can-xu-ly/trang-thai', { khoa: preset.dieuHanh, trangThai: 'DA_GIAO_VIEC', viecId: created.id }).catch(() => undefined);
+      }
       const event = [...created.suKien].reverse().find((row) => row.loai === 'GIAO');
       if (projectId && event && files.length > 0) {
         try {
