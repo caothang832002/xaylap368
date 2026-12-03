@@ -2741,3 +2741,53 @@ a.ui-viec-han-ten:hover {
     transition: none;
   }
 }
+
+/* M21-9: màn hình Sản lượng — ô nhập lưới kế hoạch (hạng mục × tháng) và thẻ gọn giá thành ngày trên điện thoại. */
+.ui-o-luoi {
+  width: 6.5em;
+  min-height: 36px;
+  padding: 2px var(--kc-1);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  color: inherit;
+}
+
+.ui-sl-the-ds {
+  display: grid;
+  gap: var(--kc-2);
+}
+
+.ui-sl-the {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--kc-2);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--vien);
+  border-left-width: 6px;
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  cursor: pointer;
+}
+
+.ui-sl-the-dat {
+  border-left-color: var(--dat);
+  background: var(--dat-nen);
+}
+
+.ui-sl-the-cho {
+  border-left-color: var(--cho);
+  background: var(--cho-nen);
+}
+
+.ui-sl-the-loi {
+  border-left-color: var(--loi);
+  background: var(--loi-nen);
+}

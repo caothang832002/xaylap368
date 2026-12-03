@@ -334,6 +334,8 @@ describe('M30-4 khối Tiến độ', () => {
     render(<WorkBoardPage narrow />);
     fireEvent.click(await screen.findByRole('button', { name: 'Cập nhật' }));
     expect(await screen.findByRole('heading', { name: 'Cập nhật tiến độ' })).toBeInTheDocument();
+    // Chờ hộp thoại điền sẵn phần trăm từ chi tiết công việc xong rồi mới gõ (tránh bị ghi đè khi máy chạy kiểm thử chậm).
+    await waitFor(() => expect((screen.getByLabelText('Phần trăm') as HTMLInputElement).value).not.toBe(''));
     fireEvent.change(screen.getByLabelText('Phần trăm'), { target: { value: '70' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ghi' }));
     await waitFor(() => expect(server.calls.some((call) => call.method === 'POST' && call.url === `/api/cong-viec/${TASK}/bao-tien-do`)).toBe(true));

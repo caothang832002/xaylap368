@@ -120,6 +120,9 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   if (loai === 'TIEN_DO') return `du-an/${duAnId}/tien-do/viec/${id}`;
   // M12-6: mã của dòng nhắc chi phí là mã dự án; trang chi phí làm ở việc M12-7.
   if (loai === 'CHI_PHI') return `du-an/${duAnId}/chi-phi`;
+  // M21-9: sản lượng tháng dưới kế hoạch mở thẻ Kế hoạch – thực hiện; lệch giá thành ngày (khóa <dự án>:<ngày>:<dòng BOQ>) mở thẻ Giá thành
+  // ngày; hao hụt (màn hình ở M21-10) tạm mở thẻ đầu.
+  if (loai === 'SAN_LUONG') return `du-an/${duAnId}/san-luong/${/:\d{4}-\d{2}-\d{2}:/.test(khoa ?? '') ? 'gia-thanh-ngay' : 'ke-hoach-thuc-hien'}`;
   if (loai === 'DE_TRINH') return `du-an/${duAnId}/hien-truong/de-trinh/${id}`;
   if (loai === 'HOI_DAP') return `du-an/${duAnId}/hien-truong/hoi-dap/${id}`;
   if (loai === 'TON_TAI') return `du-an/${duAnId}/hien-truong/ton-tai/${id}`;
