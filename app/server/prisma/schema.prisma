@@ -9377,3 +9377,34 @@ model SiteMaterialCount {
 
   @@index([projectId, materialId, date])
 }
+
+enum ResourcePlanNoteStatus {
+  MO
+  DA_XU_LY
+}
+
+/// M21-8 (docs/54 mục 3.7): ghi chú điều phối của kế hoạch huy động nguồn lực (nhu cầu không lưu — tính khi xem).
+/// Đối tượng: nghề/tổng công (NHAN_CONG), loại máy (MAY), vật tư (VAT_TU) hoặc chung (CHUNG). Đã xử lý thì có thể kèm liên kết đến
+/// điều động M13 (DIEU_DONG) hoặc đề xuất vật tư M9 (DE_XUAT_VAT_TU) đã tạo.
+model ResourcePlanNote {
+  id           String                 @id @default(uuid()) @db.Uuid
+  projectId    String                 @db.Uuid
+  /// THANG hoặc TUAN; periodStart là ngày đầu tháng hoặc thứ Hai đầu tuần.
+  periodKind   String
+  periodStart  DateTime               @db.Date
+  subjectKind  String
+  /// Nghề hoặc loại máy (chữ); vật tư dùng materialId.
+  subjectText  String?
+  materialId   String?                @db.Uuid
+  content      String
+  status       ResourcePlanNoteStatus @default(MO)
+  linkKind     String?
+  linkId       String?                @db.Uuid
+  createdById  String?                @db.Uuid
+  resolvedById String?                @db.Uuid
+  resolvedAt   DateTime?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@index([projectId, periodStart])
+}

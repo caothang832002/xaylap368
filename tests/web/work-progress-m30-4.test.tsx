@@ -281,11 +281,16 @@ describe('M30-4 khối Tiến độ', () => {
     const boss = openDetail(task, viewer(OTHER));
     expect(await screen.findByRole('option', { name: 'Theo tỷ trọng việc con' })).toBeDisabled();
     expect(screen.getByText(/Theo tỷ trọng việc con: Chưa có việc con\./)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Khối lượng phải làm'), { target: { value: '3' } });
-    fireEvent.change(screen.getByLabelText('Đơn vị khối lượng'), { target: { value: 'm3' } });
-    expect(screen.getByRole('option', { name: 'Theo khối lượng' })).toBeEnabled();
-    fireEvent.change(screen.getByLabelText('Ngày bắt đầu'), { target: { value: '2026-03-02' } });
-    expect(screen.getByRole('option', { name: 'Theo thời gian' })).toBeEnabled();
+    // Khi máy chạy nặng, khối có thể nạp xong sau lần gõ đầu và đặt lại ô nhập: gõ lại trong waitFor cho đến khi lựa chọn được bật.
+    await waitFor(() => {
+      fireEvent.change(screen.getByLabelText('Khối lượng phải làm'), { target: { value: '3' } });
+      fireEvent.change(screen.getByLabelText('Đơn vị khối lượng'), { target: { value: 'm3' } });
+      expect(screen.getByRole('option', { name: 'Theo khối lượng' })).toBeEnabled();
+    });
+    await waitFor(() => {
+      fireEvent.change(screen.getByLabelText('Ngày bắt đầu'), { target: { value: '2026-03-02' } });
+      expect(screen.getByRole('option', { name: 'Theo thời gian' })).toBeEnabled();
+    });
     fireEvent.change(screen.getByLabelText('Cách tính'), { target: { value: 'KHOI_LUONG' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu cách tính' }));
     await waitFor(() => expect(boss.server.calls.some((call) => call.method === 'PUT')).toBe(true));
