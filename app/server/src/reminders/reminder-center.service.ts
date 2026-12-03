@@ -29,7 +29,7 @@ import { workReminders } from '../work/work-reminders.js';
 import { meetingReminders } from '../work/meeting-reminders.js';
 import { hrReminders, keyPersonnelCertificateReminders } from '../personnel/hr-reminders.js';
 import { cameraReminders } from '../camera/camera-reminders.js';
-import { dailyCostReminders, outputReminders } from '../output/output-reminders.js';
+import { dailyCostReminders, lossReminders, outputReminders } from '../output/output-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -91,6 +91,8 @@ export class ReminderCenterService {
       ...(await dailyCostReminders(this.prisma, me, at)),
       // M24-7 (docs/57 mục 4.6, 6.4): máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày.
       ...(await cameraReminders(this.prisma, me, at)),
+      // M21-7 (docs/54 mục 4.8): hao hụt thi công vượt cho phép theo tháng (chỉ huy trưởng, phòng vật tư); kiểm kê kho thiếu vượt cho phép (phòng vật tư, kế toán).
+      ...(await lossReminders(this.prisma, me, at)),
       // M13-2 (docs/49 mục 6.7): thẻ chấm công chưa duyệt quá số ngày cấu hình (người có CHAM_CONG_DUYET).
       ...(await timesheetReminders(this.prisma, me, at)),
       // M13-5 (docs/49 mục 6.7): bảo dưỡng đến hạn, sắp đến hạn, lệnh sửa chữa tồn, tiêu hao nhiên liệu bất thường.

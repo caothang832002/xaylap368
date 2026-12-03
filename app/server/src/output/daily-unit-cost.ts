@@ -16,6 +16,7 @@
 // Bảng là bảng tính sẵn: tính lại theo giờ cấu hình, theo sự kiện (nhật ký xác nhận, thẻ duyệt, phiếu xuất ghi sổ), và có lệnh dựng lại;
 // dựng lại phải ra đúng bảng đang có (kiểm thử 9).
 // Chưa có ở bản này: dòng theo hạng mục khi nguồn không gắn dòng BOQ (không quy được khối lượng về một đơn vị).
+import { allowanceFor } from './material-loss-calc.js';
 import { Logger } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { costConfigOf, COST_SETTING_KEY, effectiveBudgetAt } from '../cost/cost-calc.js';
@@ -123,6 +124,15 @@ export async function normResolver(db: Db, projectId: string, infos: ReadonlyMap
   const directCodes = new Set([cfg.khoanMucTheoNguon.KHO_XUAT, cfg.khoanMucTheoNguon.CHAM_CONG, cfg.khoanMucTheoNguon.CA_MAY, cfg.khoanMucXuatChoMay, ...Object.values(cfg.khoanMucTheoNhomVatTu)].map((c) => c.toUpperCase()));
   const directIds = new Set(codes.filter((c) => directCodes.has(c.code.toUpperCase())).map((c) => c.id));
   const materialCache = new Map<string, Map<string, { rate: bigint }>>();
+  // M21-7 (docs/54 mục 3.6, 4.4): hao hụt cho phép có cờ "định mức M9 CHƯA gồm hao hụt" thì định mức so sánh cộng thêm tỷ lệ cho phép.
+  const allowances = await P(db).materialLossAllowance.findMany({ orderBy: { createdAt: 'asc' } });
+  const groupOf = new Map<string, string | null>();
+  const withLoss = async (materialId: string, rate: bigint, at: Date) => {
+    if (!allowances.length) return rate;
+    if (!groupOf.has(materialId)) groupOf.set(materialId, (await P(db).material.findUnique({ where: { id: materialId }, select: { group: true } }))?.group ?? null);
+    const a = allowanceFor(allowances, { id: materialId, group: groupOf.get(materialId) ?? null }, at);
+    return a && !a.normIncludesLoss ? rate + roundMoney(rate * BigInt(a.allowanceBp), 10_000n) : rate;
+  };
   return async (key, date) => {
     const info = infos.get(key);
     const at = day(date);
@@ -136,7 +146,7 @@ export async function normResolver(db: Db, projectId: string, infos: ReadonlyMap
         norms = (await normsAt(db as ScopedPrisma, info.contractId, at)).norms;
         materialCache.set(cacheKey, norms);
       }
-      for (const [k, n] of norms) if (k.startsWith(`${key}:`)) materials.set(k.slice(key.length + 1), n.rate);
+      for (const [k, n] of norms) if (k.startsWith(`${key}:`)) materials.set(k.slice(key.length + 1), await withLoss(k.slice(key.length + 1), n.rate, at));
     }
     const budget = effectiveBudgetAt(budgets, at);
     let budgetUnitCost: Money | null = null;
