@@ -5,6 +5,7 @@
 // - Nhật ký truy cập: tra theo người, thời gian, loại, nhóm dữ liệu, dự án (máy chủ lọc và phân trang); chỉ xem, không sửa xóa.
 // M8-9 (PL-17, PL-18): thêm hai thẻ Dữ liệu cá nhân và AI (AdminPrivacyAi.tsx); bảng người dùng hiện "Đã xử lý xóa dữ liệu" — tài
 //   khoản đó khóa vĩnh viễn nên không còn nút gán vai trò, đặt lại mật khẩu, mở khóa, gia hạn.
+// M21-11b: thẻ Sản lượng (AdminOutputConfig.tsx) — cấu hình sanLuong, hao hụt cho phép (SAN_LUONG_CAU_HINH).
 // M12-7c: thẻ Chi phí, lịch (AdminCostConfig.tsx) — khoản mục, cấu hình chi phí, lịch làm việc (CHI_PHI_CAU_HINH).
 // Giao diện không tự quyết quyền: mọi thao tác do máy chủ kiểm và từ chối; thẻ chỉ ẩn bớt cho gọn.
 // GD-2 (docs/60): dùng bộ thành phần chung, không viết kiểu dáng rời.
@@ -20,6 +21,7 @@ import { formatDate } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 import { CostConfigTab } from './AdminCostConfig';
+import { OutputConfigTab } from './AdminOutputConfig';
 import { FundingDetailTab, ShiftConfigTab } from './AdminCatalogs';
 import { DossierTemplateTab } from './DossierTemplateTab';
 import { AiTab, PersonalDataTab } from './AdminPrivacyAi';
@@ -555,6 +557,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'du-lieu-ca-nhan' && <PersonalDataTab />}
           {active === 'ai' && <AiTab me={me.data} />}
           {active === 'chi-phi' && <CostConfigTab />}
+          {active === 'san-luong' && <OutputConfigTab />}
           {active === 'ca-lam-viec' && <ShiftConfigTab />}
           {active === 'nguon-von' && <FundingDetailTab />}
           {active === 'ho-so-mau' && <DossierTemplateTab />}

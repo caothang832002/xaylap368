@@ -6,6 +6,7 @@
 // M12-7d (docs/48 mục 10): bảng "Tiến độ và chi phí theo từng dự án" — % tiến độ thực tế, kế hoạch, chênh lệch (bản tiến độ đang dùng) và %
 // thực hiện chi phí (chỉ người được xem chi phí); không có dòng toàn công ty vì tỷ lệ của các dự án không cộng được.
 // Giao diện KHÔNG tự tính: mọi số, kể cả số toàn công ty, là số máy chủ trả về. Số người xem không được xem hiện "không được xem".
+// M21-11b (docs/54 mục 6.4): phần sản lượng tháng / kế hoạch, lãi gộp lũy kế và khối sản lượng công ty năm (OverviewOutput.tsx).
 // M18-2b (docs/51 mục M18.6): ô "Chỉ tiêu kỳ này" theo dự án (tổng điểm bộ chỉ tiêu có kỳ chứa hôm nay; chỉ người có quyền chỉ tiêu thấy).
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, FileText, Flag, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
@@ -20,6 +21,7 @@ import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
 import { FieldPhotoBrowser } from './FieldPhotoPage';
 import { KpiCurrentPanel } from './KpiEditors';
+import { OverviewOutputPanel } from './OverviewOutput';
 import { ConstructionSupplement, MaterialsPanel, MoneySupplement } from './OverviewSupplement';
 
 const HIDDEN = <span className="ui-chu-phu">không được xem</span>;
@@ -65,6 +67,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
         <Status state={overview}>{(o) => (
           <>
             <OverviewView o={o} />
+            <OverviewOutputPanel phase={phase} />
             <Status state={supplement}>{(extra) => (extra ? <MoneySupplement data={extra} /> : null)}</Status>
           </>
         )}</Status>

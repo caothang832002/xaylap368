@@ -5,7 +5,7 @@ import { isPermission, type Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
 import { ratioBp } from '../kpi/kpi-calc.js';
-import { AUTO_KPI_BY_CODE, type KpiContext, type KpiRecord } from '../kpi/kpi-library.js';
+import { AUTO_KPI_BY_CODE, type KpiContext, type KpiMoneyPermission, type KpiRecord } from '../kpi/kpi-library.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -88,7 +88,7 @@ export interface KpiSectionItem {
   donVi: string | null;
   giaTri: string | null;
   daChe: boolean;
-  quyenXemTien: 'DONG_TIEN_XEM' | 'CHI_PHI_XEM' | null;
+  quyenXemTien: KpiMoneyPermission | null;
   quyenGiaTriBanGhi?: 'KHO_XEM_GIA' | null;
   ghiChu: string | null;
   ghiChuChe?: string | null;
