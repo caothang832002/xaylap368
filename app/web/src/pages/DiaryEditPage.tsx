@@ -36,6 +36,7 @@ import {
   type WbsNode,
   type WorkLineDraft,
 } from '../diary/model';
+import { CameraTodayPhotos } from '../camera/TodayPhotos';
 import { diaryQueue, type DiaryDraft, type DiaryQueue, type DraftPhoto } from '../diary/queue';
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import { formatDate, label } from '../format';
@@ -578,6 +579,9 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
           </ul>
         )}
       </Section>
+
+      {/* M24-6: ảnh camera theo lịch của ngày đang lập — gợi ý, người lập tự chọn; không có quyền hoặc không có ảnh thì không hiện. */}
+      <CameraTodayPhotos projectId={projectId} day={draft.ngay} diaryId={draft.nhatKyId} />
 
       {message && <Notice tone={message.tone === 'error' ? 'loi' : 'dat'}>{message.text}</Notice>}
       <FormActions>
