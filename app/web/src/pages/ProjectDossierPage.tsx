@@ -4,6 +4,7 @@
 import { Folder, FolderSync, Upload } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { api, downloadFile, getToken } from '../api';
+import { EvidenceBanner, readEvidencePrefill, type EvidencePrefill } from '../chat/evidence-prefill';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
 import { Breadcrumb, Button, Card, DataTable, DateInput, Dialog, EmptyState, Field, Notice, PageHeader, SelectInput, Skeleton, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
 import {
@@ -70,8 +71,8 @@ function appendText(form: FormData, key: string, value: string) {
   if (text) form.append(key, text);
 }
 
-function UploadDialog({ projectId, folderId, onClose, onDone }: { projectId: string; folderId: string; onClose: () => void; onDone: () => void }) {
-  const [form, setForm] = useState({ ten: '', soVanBan: '', ngayVanBan: '', noiBanHanh: '', chieu: '', nhan: '', moTa: '', ghiChu: '' });
+function UploadDialog({ projectId, folderId, prefill, onClose, onDone }: { projectId: string; folderId: string; prefill: EvidencePrefill | null; onClose: () => void; onDone: () => void }) {
+  const [form, setForm] = useState({ ten: prefill?.tieuDe ?? '', soVanBan: '', ngayVanBan: '', noiBanHanh: '', chieu: '', nhan: '', moTa: prefill?.noiDung ?? '', ghiChu: '' });
   const [file, setFile] = useState<File | null>(null);
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }));
   return (
@@ -106,6 +107,7 @@ function UploadDialog({ projectId, folderId, onClose, onDone }: { projectId: str
         </ActionButton>
       )}
     >
+      <EvidenceBanner prefill={prefill} />
       <div className="ui-luoi-o">
         <Field label="Tệp" hint="Tối đa 50 MB. Ảnh và PDF xem trước được.">
           <input type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
@@ -371,6 +373,7 @@ export function ProjectDossierPage({ projectId, folderId, documentId }: { projec
   const tree = useLoad(() => api.get<DossierFolder[]>(`/du-an/${projectId}/ho-so/thu-muc`), [projectId]);
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState('');
+  const [evidencePrefill] = useState(() => readEvidencePrefill('TAI_LIEU_KHO', projectId));
   const [uploadOpen, setUploadOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const listing = useLoad((): Promise<FolderContent> => {
@@ -524,7 +527,8 @@ export function ProjectDossierPage({ projectId, folderId, documentId }: { projec
         )}
       </form>
       {body}
-      {uploadOpen && folderId && <UploadDialog projectId={projectId} folderId={folderId} onClose={() => setUploadOpen(false)} onDone={reload} />}
+      {evidencePrefill ? <EvidenceBanner prefill={evidencePrefill} /> : null}
+      {uploadOpen && folderId && <UploadDialog projectId={projectId} folderId={folderId} prefill={evidencePrefill} onClose={() => setUploadOpen(false)} onDone={reload} />}
       {folderOpen && (
         <NewFolderDialog
           projectId={projectId}

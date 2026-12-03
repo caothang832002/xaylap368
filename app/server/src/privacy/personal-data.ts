@@ -525,6 +525,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ChatPushIntent.userId',
   // M29-4: người gây sự kiện kênh thời gian thực. Xóa theo yêu cầu là việc M29-11.
   'ChatRealtimeEvent.userId',
+  // M29-8 (docs/62 mục 3.3, 4.6; PL-17): người gắn tin làm căn cứ. Bản ghi chỉ thêm. Xóa theo yêu cầu là việc M29-11.
+  'ChatEvidenceLink.linkedById',
   // M20-4 (docs/53 mục 3.4, 4.9; PL-17): mẫu và kỳ báo cáo định kỳ, người nhận, nhận xét, tệp đính kèm — chứng từ quản trị, giữ.
   'ReportTemplate.createdById',
   'PeriodicReport.authorId',

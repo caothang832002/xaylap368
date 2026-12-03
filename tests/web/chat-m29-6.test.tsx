@@ -309,8 +309,9 @@ describe('M29-6: màn hình', () => {
 
     const before = calls.filter((call) => call.method === 'POST').length;
     fireEvent.click(within(screen.getByRole('article', { name: 'Tin 2' })).getByRole('button', { name: 'Gắn làm căn cứ' }));
-    expect(await screen.findByRole('dialog', { name: 'Gắn làm căn cứ' })).toHaveTextContent('không gửi gì lên máy chủ');
+    expect(await screen.findByRole('dialog', { name: 'Gắn làm căn cứ' })).toHaveTextContent('Chọn loại đối tượng');
     expect(calls.filter((call) => call.method === 'POST').length).toBe(before);
+    expect(calls.some((call) => call.url.includes('/can-cu'))).toBe(false);
   });
 
   it('hiện chờ gửi khi máy chủ chưa trả lời', async () => {

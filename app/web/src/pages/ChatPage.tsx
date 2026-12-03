@@ -4,6 +4,7 @@
 import { BellOff, Clock, MapPin, Phone, Video } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { api, ApiError, downloadFile, getToken } from '../api';
+import { EvidenceDialog } from '../chat/EvidenceDialog';
 import { compressChatImage, DEFAULT_LONG_EDGE, DEFAULT_QUALITY_PERCENT, isCompressibleImage, keepsOriginal, type ImageSource } from '../chat/image';
 import { chatSocketUrl, LIVE_POLL_MS, liveSocketAvailable, parseLiveFrame, type LiveSeen } from '../chat/live';
 import {
@@ -234,6 +235,7 @@ export function ChatPage() {
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [sendOriginal, setSendOriginal] = useState(false);
   const [pressed, setPressed] = useState<ChatMessage | null>(null);
+  const [evidenceAnchor, setEvidenceAnchor] = useState<ChatMessage | null>(null);
   const [cachedList, setCachedList] = useState<ChatListItem[] | null>(null);
 
   const readRef = useRef(0);
@@ -1038,7 +1040,7 @@ export function ChatPage() {
         {!system && !recalled ? <Button variant="chu" small onClick={() => { close(); setReply({ id: message.id, trichDan: message.noiDung ?? message.tep[0]?.tenTep ?? message.viTri?.nhan ?? '' }); }}>Trả lời</Button> : null}
         <Button variant="chu" small onClick={() => { close(); void copyMessage(message); }}>Sao chép</Button>
         {mine && !system && !recalled ? <Button variant="chu" small onClick={() => { close(); setRecallId(message.id); }}>Thu hồi</Button> : null}
-        {!system && !recalled ? <Button variant="chu" small onClick={() => { close(); setDialog('evidence'); }}>Gắn làm căn cứ</Button> : null}
+        {!system && !recalled ? <Button variant="chu" small onClick={() => { close(); setEvidenceAnchor(message); setDialog('evidence'); }}>Gắn làm căn cứ</Button> : null}
         <Button variant="chu" small onClick={() => { close(); openReaders(message.id); }}>Xem ai đã xem</Button>
       </>
     );
@@ -1301,9 +1303,15 @@ export function ChatPage() {
       }>
         <p>Thu hồi tin này? Người trong cuộc sẽ thấy dòng thu hồi. Máy chủ quyết định còn trong thời gian thu hồi hay không.</p>
       </Dialog>
-      <Dialog open={dialog === 'evidence'} title="Gắn làm căn cứ" onClose={() => setDialog(null)}>
-        <p>Việc gắn tin làm căn cứ nằm ở bước sau. Màn hình này chưa có đường dẫn máy chủ và không gửi gì lên máy chủ.</p>
-      </Dialog>
+      <EvidenceDialog
+        open={dialog === 'evidence'}
+        conversationId={conversationId}
+        anchor={evidenceAnchor}
+        messages={messages}
+        projectId={detail?.duAnId ?? null}
+        onClose={() => { setDialog(null); setEvidenceAnchor(null); }}
+        onLinked={(tin) => { acceptMessages([tin]); setDialog(null); setEvidenceAnchor(null); }}
+      />
       <Dialog open={readersFor != null} title="Ai đã xem" onClose={() => setReadersFor(null)}>
         {readersError ? <Notice tone="loi">{readersError}</Notice> : null}
         {readers && readers.length === 0 ? <p>Chưa có ai xem tin này.</p> : null}

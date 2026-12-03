@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { ActionButton, errorText, Field, Status, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, FormActions, Notice, PageHeader, SelectInput, StatusBadge, TextArea, TextInput as UiTextInput } from '../components/ui';
+import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { cachedGet } from '../diary/cache';
 import {
   contentFromDiary,
@@ -482,9 +483,16 @@ export function DiaryEditPage({ projectId, syncKey, queue = diaryQueue }: { proj
 }
 
 function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; syncKey: string; owner: MeInfo; queue: DiaryQueue }) {
+  const [evidencePrefill] = useState(() => {
+    const saved = queue.get(syncKey);
+    if (saved && saved.nguoiLapId === owner.id) return null;
+    return readEvidencePrefill('NHAT_KY', projectId);
+  });
   const [draft, setDraft] = useState<DiaryDraft>(() => {
     const saved = queue.get(syncKey);
-    return saved && saved.nguoiLapId === owner.id ? saved : newDraft(projectId, syncKey, owner.id);
+    const base = saved && saved.nguoiLapId === owner.id ? saved : newDraft(projectId, syncKey, owner.id);
+    if (!evidencePrefill) return base;
+    return { ...base, daGhiNoiDung: true, noiDung: { ...base.noiDung, ghiChu: evidencePrefill.noiDung } };
   });
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(() => (draft.trangThai === 'LOI' && draft.loi ? { tone: 'error', text: draft.loi } : null));
   const [busy, setBusy] = useState(false);
@@ -552,6 +560,7 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
       <p role="status" className={online ? 'ui-chu-phu ui-chu-nho' : 'ui-thong-bao ui-thong-bao-cho'}>
         {online ? 'Đang có mạng. Nháp vẫn được lưu trong máy sau mỗi thay đổi.' : 'Đang mất mạng. Nháp và ảnh lưu trong máy, sẽ tự gửi khi có mạng.'}
       </p>
+      <EvidenceBanner prefill={evidencePrefill} />
       <DiaryEditor projectId={projectId} value={{ ngay: draft.ngay, ca: draft.ca, noiDung: draft.noiDung }} onChange={(v) => update({ ngay: v.ngay, ca: v.ca, noiDung: v.noiDung })} lockDay={draft.nhatKyId !== null} />
 
       <Section title="Ảnh hiện trường">

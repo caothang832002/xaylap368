@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DateInput, EmptyState, Field, FormActions, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui';
+import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { basisOptions, KIND_LABELS, ORIGIN_LABELS, sourceKey, toHeaderPayload, toLinesPayload, todayInput, emptyLine, type BasisEvents, type BoqOption, type ChangeKind, type OpenLeads } from '../changes/model';
 import { changeQueue, type ChangeQueue } from '../changes/queue';
 import { cachedGet } from '../diary/cache';
@@ -73,7 +74,8 @@ function CreateForm({ projectId, queue, contracts, presetContract, presetSource 
   const [contractId, setContractId] = useState(() => contracts.find((c) => c.id === presetContract)?.id ?? contracts.find((c) => c.direction === 'NHAN_THAU')?.id ?? contracts[0].id);
   // Đầu mối là lệnh dừng thì thường dẫn tới gia hạn; còn lại mặc định là phát sinh.
   const [kind, setKind] = useState<ChangeKind>(presetSource?.startsWith('LENH_DUNG:') ? 'GIA_HAN' : 'PHAT_SINH');
-  const [form, setForm] = useState({ tieuDe: '', moTa: '', nguonGoc: 'DIEU_KIEN_HIEN_TRUONG', ngaySuViec: todayInput() });
+  const [evidencePrefill] = useState(() => readEvidencePrefill('THAY_DOI_HOP_DONG', projectId));
+  const [form, setForm] = useState({ tieuDe: evidencePrefill?.tieuDe ?? '', moTa: evidencePrefill?.noiDung ?? '', nguonGoc: 'DIEU_KIEN_HIEN_TRUONG', ngaySuViec: todayInput() });
   const [sources, setSources] = useState<string[]>(presetSource ? [presetSource] : []);
   const [lines, setLines] = useState<QuickLine[]>([]);
   const [photos, setPhotos] = useState<File[]>([]);
@@ -149,6 +151,7 @@ function CreateForm({ projectId, queue, contracts, presetContract, presetSource 
 
   return (
     <form onSubmit={(e) => e.preventDefault()} aria-label="Lập thay đổi hợp đồng">
+      <EvidenceBanner prefill={evidencePrefill} />
       <Card title="Thông tin">
         <div className="ui-luoi-o">
           <SelectInput label="Hợp đồng" required value={contractId} onChange={(e) => setContractId(e.target.value)}>

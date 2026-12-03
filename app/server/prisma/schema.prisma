@@ -7698,10 +7698,43 @@ model ChatMessage {
   conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   replyTo      ChatMessage?     @relation("ChatReply", fields: [replyToId], references: [id], onDelete: SetNull)
   replies      ChatMessage[]    @relation("ChatReply")
+  evidenceLinks ChatEvidenceLink[]
 
   @@unique([conversationId, seq])
   @@unique([senderId, clientMessageId])
   @@index([conversationId, createdAt])
+}
+
+/// M29-8 (docs/62 mục 3.3): đối tượng được gắn tin nhắn làm căn cứ.
+enum ChatEvidenceTarget {
+  NHAT_KY
+  TON_TAI
+  HOI_DAP
+  DE_TRINH
+  THAY_DOI_HOP_DONG
+  CONG_VIEC
+  TAI_LIEU_KHO
+}
+
+/// Bản ghi căn cứ chỉ thêm (docs/62 mục 3.3, 4.6). Không có projectId: không phải cửa đọc theo dự án.
+/// Không quan hệ Prisma sang bảng thuộc dự án. Người gắn là mã, không khóa ngoại User (xóa dữ liệu cá nhân là M29-11).
+model ChatEvidenceLink {
+  id           String             @id @default(uuid()) @db.Uuid
+  messageId    String             @db.Uuid
+  targetType   ChatEvidenceTarget
+  targetId     String             @db.Uuid
+  /// Bản chụp bất biến của tin (JSON). Mã băm SHA-256 của chuỗi JSON khóa sắp xếp.
+  snapshot     Json
+  snapshotHash String
+  linkedById   String             @db.Uuid
+  linkedAt     DateTime           @default(now())
+  note         String?
+
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
+
+  @@unique([messageId, targetType, targetId])
+  @@index([targetType, targetId])
+  @@index([messageId])
 }
 
 /// Đã đọc thông báo xử lý dữ liệu lần đầu mở phân hệ. Nội dung pháp lý CHUA-DOI-CHIEU.

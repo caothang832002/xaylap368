@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
+import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { loadProjectHeader } from '../external/model';
 import {
@@ -253,10 +254,12 @@ function SubmittalFields({ form, set, projectId, edit = false }: { form: Submitt
 }
 
 function SubmittalCreateForm({ projectId }: { projectId: string }) {
-  const [form, setForm] = useState<SubmittalDraftForm>(EMPTY_SUBMITTAL_FORM);
+  const [prefill] = useState(() => readEvidencePrefill('DE_TRINH', projectId));
+  const [form, setForm] = useState<SubmittalDraftForm>(prefill ? { ...EMPTY_SUBMITTAL_FORM, tieuDe: prefill.tieuDe } : EMPTY_SUBMITTAL_FORM);
   return (
-    <Collapsible title="Lập đề trình">
+    <Collapsible title="Lập đề trình" defaultOpen={Boolean(prefill)}>
       <form onSubmit={(e) => e.preventDefault()}>
+        <EvidenceBanner prefill={prefill} />
         <SubmittalFields form={form} set={(change) => setForm((f) => ({ ...f, ...change }))} projectId={projectId} />
         <div className="ui-thanh">
           <ActionButton action={async () => api.post<{ id: string }>(`/du-an/${projectId}/de-trinh`, toSubmittalPayload(form))} onDone={(created) => goTo(`du-an/${projectId}/hien-truong/de-trinh/${(created as { id: string }).id}`)}>
@@ -472,12 +475,14 @@ export function RfisTab({ projectId, itemId }: { projectId: string; itemId: stri
 }
 
 function RfiCreateForm({ projectId }: { projectId: string }) {
-  const [form, setForm] = useState<RfiForm>(EMPTY_RFI_FORM);
+  const [prefill] = useState(() => readEvidencePrefill('HOI_DAP', projectId));
+  const [form, setForm] = useState<RfiForm>(prefill ? { ...EMPTY_RFI_FORM, tieuDe: prefill.tieuDe, cauHoi: prefill.noiDung } : EMPTY_RFI_FORM);
   const set = (change: Partial<RfiForm>) => setForm((f) => ({ ...f, ...change }));
   const nodes = useWbsOptions(projectId);
   return (
-    <Collapsible title="Lập câu hỏi kỹ thuật">
+    <Collapsible title="Lập câu hỏi kỹ thuật" defaultOpen={Boolean(prefill)}>
       <form onSubmit={(e) => e.preventDefault()}>
+        <EvidenceBanner prefill={prefill} />
         <div className="ui-luoi-o">
           <TextInput label="Tiêu đề câu hỏi" value={form.tieuDe} onChange={(e) => set({ tieuDe: e.target.value })} />
           <TextArea label="Nội dung câu hỏi" value={form.cauHoi} onChange={(e) => set({ cauHoi: e.target.value })} />
@@ -700,10 +705,12 @@ function IssueFields({ form, set, projectId, edit = false }: { form: IssueForm; 
 }
 
 function IssueCreateForm({ projectId }: { projectId: string }) {
-  const [form, setForm] = useState<IssueForm>(EMPTY_ISSUE_FORM);
+  const [prefill] = useState(() => readEvidencePrefill('TON_TAI', projectId));
+  const [form, setForm] = useState<IssueForm>(prefill ? { ...EMPTY_ISSUE_FORM, tieuDe: prefill.tieuDe, moTa: prefill.noiDung } : EMPTY_ISSUE_FORM);
   return (
-    <Collapsible title="Mở tồn tại">
+    <Collapsible title="Mở tồn tại" defaultOpen={Boolean(prefill)}>
       <form onSubmit={(e) => e.preventDefault()}>
+        <EvidenceBanner prefill={prefill} />
         <IssueFields form={form} set={(change) => setForm((f) => ({ ...f, ...change }))} projectId={projectId} />
         <div className="ui-thanh">
           <ActionButton action={async () => api.post<{ id: string }>(`/du-an/${projectId}/ton-tai`, toIssuePayload(form))} onDone={(created) => goTo(`du-an/${projectId}/hien-truong/ton-tai/${(created as { id: string }).id}`)}>

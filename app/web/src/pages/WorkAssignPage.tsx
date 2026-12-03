@@ -5,6 +5,7 @@ import { api } from '../api';
 import { errorText, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, CheckInput, DateInput, FormActions, FormSection, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui';
 import { href } from '../router';
+import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { TASK_PRIORITY_LABELS, assignPreset, type WorkDetail, type WorkPerson } from '../work/model';
 import { PersonSearch } from '../work/PersonSearch';
 
@@ -16,15 +17,16 @@ interface ProjectOption {
 
 export function WorkAssignPage() {
   const preset = assignPreset(window.location.hash);
+  const [evidencePrefill] = useState(() => readEvidencePrefill('CONG_VIEC', preset.duAnId));
   const projects = useLoad(() => api.get<ProjectOption[]>('/du-an').catch(() => [] as ProjectOption[]), []);
-  const [title, setTitle] = useState(preset.lienKet ? preset.lienKet.nhan : '');
-  const [description, setDescription] = useState('');
+  const [title, setTitle] = useState(preset.lienKet ? preset.lienKet.nhan : (evidencePrefill?.tieuDe ?? ''));
+  const [description, setDescription] = useState(evidencePrefill?.noiDung ?? '');
   const [assignee, setAssignee] = useState<WorkPerson | null>(null);
   const [helpers, setHelpers] = useState<WorkPerson[]>([]);
   const [watchers, setWatchers] = useState<WorkPerson[]>([]);
   const [due, setDue] = useState('');
   const [priority, setPriority] = useState('BINH_THUONG');
-  const [projectId, setProjectId] = useState(preset.duAnId ?? '');
+  const [projectId, setProjectId] = useState(preset.duAnId ?? evidencePrefill?.duAnId ?? '');
   const [lines, setLines] = useState<string[]>(['']);
   const [files, setFiles] = useState<File[]>([]);
   const [priv, setPriv] = useState(false);
@@ -116,6 +118,7 @@ export function WorkAssignPage() {
     <section>
       <Breadcrumb items={[{ label: 'Việc của tôi', href: href('cong-viec') }, { label: 'Giao việc' }]} />
       <PageHeader title="Giao việc" />
+      <EvidenceBanner prefill={evidencePrefill} />
       {preset.lienKet && <Notice passive title="Gắn với đối tượng">{preset.lienKet.nhan}</Notice>}
       {preset.viecChaId && (
         <Notice passive>

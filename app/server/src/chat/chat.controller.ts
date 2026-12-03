@@ -11,6 +11,8 @@ import { CALL_PROVIDERS } from './chat-config.js';
 import { CHAT_UPLOAD_CEILING_BYTES } from './chat-files.js';
 import { openObjectConversation } from './chat-groups.js';
 import { parseChatCursor } from './chat-realtime.js';
+import { linkEvidence, listEvidenceTargets, prefillEvidence, previewEvidence } from './chat-evidence.js';
+import { EVIDENCE_TARGETS } from './chat-evidence-snapshot.js';
 import { listPushSubscriptions, registerPush, revokePush, vapidPublicConfig } from './chat-push-send.js';
 import { coordinateText, MESSAGE_PAGE_SIZE, roundAccuracyMeters } from './chat-rules.js';
 import {
@@ -125,6 +127,12 @@ function parseSeq(value: string | undefined, label: string, fallback: number | n
   const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed < 0 || parsed > 1_000_000_000) throw new BadRequestException(`${label} không hợp lệ.`);
   return parsed;
+}
+
+function parseIdList(value: string | undefined): string[] {
+  const ids = (value ?? '').split(',').map((item) => item.trim()).filter(Boolean);
+  if (ids.length < 1 || ids.length > 20) throw new BadRequestException('Chỉ gắn từ 1 đến 20 tin một lần.');
+  return ids.map((id) => parseInput(zUuid, id));
 }
 
 @Controller()
@@ -411,6 +419,48 @@ export class ChatController {
   updates(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('sauSeq') after?: string) {
     this.requireUse(me);
     return listUpdates(this.prisma, me, parseInput(zUuid, id), parseSeq(after, 'Số thứ tự', 0) ?? 0);
+  }
+
+  @Get('lien-lac/cuoc-tro-chuyen/:id/can-cu/doi-tuong')
+  evidenceTargets(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('loai') loai?: string, @Query('tim') tim?: string) {
+    this.requireUse(me);
+    return listEvidenceTargets(this.prisma, me, parseInput(zUuid, id), loai ?? '', (tim ?? '').trim());
+  }
+
+  @Get('lien-lac/cuoc-tro-chuyen/:id/can-cu/xem-truoc')
+  evidencePreview(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('tinIds') tinIds?: string) {
+    this.requireUse(me);
+    return previewEvidence(this.prisma, me, parseInput(zUuid, id), parseIdList(tinIds));
+  }
+
+  @Get('lien-lac/cuoc-tro-chuyen/:id/can-cu/lap-moi')
+  evidencePrefill(
+    @CurrentUser() me: UserContext,
+    @Param('id') id: string,
+    @Query('loai') loai?: string,
+    @Query('tinIds') tinIds?: string,
+    @Query('duAnId') duAnId?: string,
+  ) {
+    this.requireUse(me);
+    return prefillEvidence(this.prisma, me, parseInput(zUuid, id), loai ?? '', parseIdList(tinIds), duAnId ? parseInput(zUuid, duAnId) : null);
+  }
+
+  @Post('lien-lac/cuoc-tro-chuyen/:id/can-cu')
+  @HttpCode(201)
+  evidenceLink(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireUse(me);
+    const input = parseInput(z.object({
+      tinIds: z.array(zUuid).min(1).max(20),
+      loai: z.enum(EVIDENCE_TARGETS),
+      doiTuongId: zUuid,
+      ghiChu: z.string().trim().max(1000).optional(),
+    }).strict(), body);
+    return linkEvidence(this.prisma, me, parseInput(zUuid, id), {
+      tinIds: input.tinIds,
+      loai: input.loai,
+      doiTuongId: input.doiTuongId,
+      ghiChu: input.ghiChu?.trim() ? input.ghiChu.trim() : null,
+    });
   }
 
   private async bytes(me: UserContext, conversationId: string, fileId: string, thumbnail: boolean): Promise<StreamableFile> {
