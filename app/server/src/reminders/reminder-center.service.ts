@@ -65,7 +65,9 @@ export class ReminderCenterService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Bảng nhắc hạn của một người tại ngày `at`; lọc theo dự án, theo loại (nhiều loại cách nhau dấu phẩy). */
-  async board(me: UserContext, at: Date, duAnId?: string, loai?: string) {
+  // M22-1 (docs/55 mục 4.1): trung tâm điều hành gọi với `giuSoTien` để xếp hạng theo số tiền còn phải thu, phải trả
+  // (chỉ có ở mục THANH_TOAN — vốn chỉ hiện với người có DONG_TIEN_XEM ở dự án đó). API nhắc hạn không trả trường này.
+  async board(me: UserContext, at: Date, duAnId?: string, loai?: string, opts: { giuSoTien?: boolean } = {}) {
     const thresholds = await reminderThresholds(this.prisma);
     const scoped = this.prisma.forUser(me);
     const guarantees = await scoped.guarantee.findMany({
@@ -78,7 +80,7 @@ export class ReminderCenterService {
     const confirmDays = await diaryConfirmDays(this.prisma);
     const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
     // duAnId null: mục không thuộc dự án (TRAM_TRON — trạm trộn là danh mục toàn công ty, M16-1b).
-    const all: { loai: ReminderKind; id: string; khoaId?: string; duAnId: string | null; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [
+    const all: { loai: ReminderKind; id: string; khoaId?: string; duAnId: string | null; moTa: string; hetHan: Date; muc: ReminderLevel; soTien?: bigint }[] = [
       // M11-3 (docs/47 mục 4.6, 4.7): hạn thông báo và chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt.
       ...(await changeReminders(this.prisma, me, at, thresholds)),
       // M12-3 (docs/48 mục 4.3): công việc chậm và công việc có nguy cơ trễ mốc hợp đồng của các bản tiến độ đang dùng.
@@ -152,7 +154,7 @@ export class ReminderCenterService {
       .filter((i): i is typeof i & { muc: NonNullable<ReminderLevel> } => i.muc !== null)
       .filter((i) => (!duAnId || i.duAnId === duAnId) && (kinds.length === 0 || kinds.includes(i.loai)))
       // Mỗi mục chỉ ra một dòng ở một thời điểm; `khoa` giống nhau khi cùng mục, cùng mốc (TC: không nhắc trùng trong cùng mốc).
-      .map(({ khoaId, ...i }) => ({ ...i, khoa: reminderKey(i.loai, khoaId ?? i.id, i.muc) }));
+      .map(({ khoaId, soTien, ...i }) => ({ ...i, ...(opts.giuSoTien && soTien !== undefined ? { soTien } : {}), khoa: reminderKey(i.loai, khoaId ?? i.id, i.muc) }));
     items.sort((a, b) => a.hetHan.getTime() - b.hetHan.getTime());
     const theoLoai: Partial<Record<ReminderKind, { quaHan: number; sapDenHan: number }>> = {};
     for (const i of items) {
@@ -173,14 +175,14 @@ export class ReminderCenterService {
     const out = outputContextFor(me);
     const inScope = allowed === 'ALL' ? {} : { projectId: { in: [...allowed] } };
     const money = (v: bigint) => v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    const items: { loai: 'THANH_TOAN' | 'HOA_DON'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel }[] = [];
+    const items: { loai: 'THANH_TOAN' | 'HOA_DON'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel; soTien?: bigint }[] = [];
     const contracts = await scoped.contract.findMany({ where: { ...inScope, OR: [{ paymentPeriods: { some: { status: { notIn: ['NHAP', 'HUY'] } } } }, { id: { in: (await scoped.invoice.findMany({ where: { ...inScope, cancelledAt: null }, select: { contractId: true }, distinct: ['contractId'] })).map((i) => i.contractId) } }] } });
     for (const contract of contracts) {
       if (!inProjectSet(allowed, contract.projectId) || !canSeeContractPriceTotals(out, contract)) continue;
       const debt = await contractDebt(scoped, this.prisma, contract, config, at);
       for (const k of debt.khoan) {
         if (k.conLai <= 0n || !k.hanThanhToan) continue;
-        items.push({ loai: 'THANH_TOAN', id: k.id, duAnId: contract.projectId, moTa: `${debt.loaiCongNo === 'PHAI_THU' ? 'Còn phải thu' : 'Còn phải trả'} ${money(k.conLai)} đồng — hợp đồng ${contract.number}, ${k.nhan}`, hetHan: k.hanThanhToan, muc: reminderLevel(k.hanThanhToan, at, config.nhacTruocNgay) });
+        items.push({ loai: 'THANH_TOAN', id: k.id, duAnId: contract.projectId, moTa: `${debt.loaiCongNo === 'PHAI_THU' ? 'Còn phải thu' : 'Còn phải trả'} ${money(k.conLai)} đồng — hợp đồng ${contract.number}, ${k.nhan}`, hetHan: k.hanThanhToan, muc: reminderLevel(k.hanThanhToan, at, config.nhacTruocNgay), soTien: k.conLai });
       }
     }
     const obligations = await scoped.invoiceObligation.findMany({ where: { ...inScope, status: 'CHO_LAP', supersededAt: null, dueDate: { not: null } } });

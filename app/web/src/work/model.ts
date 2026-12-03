@@ -249,6 +249,10 @@ export interface AssignPreset {
   duAnId: string | null;
   viecChaId: string | null;
   lienKet: { loai: string; ma: string; nhan: string } | null;
+  /** M22-1 (docs/55 mục 4.1): điền sẵn từ trung tâm điều hành — tiêu đề, hạn (YYYY-MM-DD), khóa việc cần xử lý. */
+  tieuDe: string | null;
+  han: string | null;
+  dieuHanh: string | null;
 }
 
 /** Tham số trên địa chỉ `#/cong-viec/giao?...`. Loại lạ hoặc mã không phải UUID thì bỏ, không gửi lên máy chủ. */
@@ -264,6 +268,9 @@ export function assignPreset(hash: string): AssignPreset {
     duAnId: duAnId && UUID.test(duAnId) ? duAnId : null,
     viecChaId: viecChaId && UUID.test(viecChaId) ? viecChaId : null,
     lienKet: known && UUID.test(ma) && nhan ? { loai, ma, nhan } : null,
+    tieuDe: (params.get('tieuDe') ?? '').trim().slice(0, 300) || null,
+    han: /^\d{4}-\d{2}-\d{2}$/.test(params.get('han') ?? '') ? params.get('han') : null,
+    dieuHanh: /^[A-Z_]+:[^\s]{1,190}$/.test(params.get('dieuHanh') ?? '') ? params.get('dieuHanh') : null,
   };
 }
 
