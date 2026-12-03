@@ -1,10 +1,28 @@
-// GD-1 (docs/60 mục 1): Nhãn trạng thái, Thông báo, Ô trống (empty state), Khung tải (skeleton).
+// GD-1, GD-5 (docs/60 mục 1, 15): Nhãn trạng thái viên thuốc, Thông báo, Ô trống (empty state), Khung tải (skeleton).
 import type { ReactNode } from 'react';
+import { label } from '../../format';
 import type { Tone } from './Card';
+import { statusTone, type StatusDomain } from './status';
 
-/** Nhãn trạng thái: xanh lá (đạt, hiệu lực), vàng (sắp hạn, chờ), đỏ (quá hạn, lỗi), xám (nháp, hủy), xanh dương (thông tin). */
-export function StatusBadge({ tone = 'nhap', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`ui-nhan ui-nhan-${tone}`}>{children}</span>;
+/**
+ * Nhãn trạng thái dạng viên thuốc màu nhạt chữ đậm:
+ * xanh lá (đạt, hiệu lực), cam (sắp hạn, chờ), đỏ (quá hạn, lỗi), xám (nháp, hủy), tím – xanh dương (đang làm, thông tin).
+ * Có thể truyền trực tiếp `tone`, hoặc truyền `status` để tự tra màu trong bảng STATUS_TONES dùng chung cho mọi phân hệ.
+ */
+export function StatusBadge({
+  tone,
+  status,
+  domain,
+  children,
+}: {
+  tone?: Tone;
+  status?: string | null;
+  domain?: StatusDomain;
+  children?: ReactNode;
+}) {
+  const resolvedTone = tone ?? statusTone(status, domain);
+  const content = children ?? (status ? label(status) : '—');
+  return <span className={`ui-nhan ui-nhan-${resolvedTone}`}>{content}</span>;
 }
 
 /**

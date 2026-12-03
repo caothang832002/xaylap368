@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../api';
 import { label } from '../format';
-import { Button, Notice, Skeleton, StatusBadge, type ButtonVariant, type Tone } from './ui';
+import { Button, Notice, Skeleton, StatusBadge, statusTone, type ButtonVariant, type Tone } from './ui';
 
 // GD-3 (docs/60): ô có nhãn của các màn hình cũ nay là thành phần Field của bộ thành phần chung.
 export { Field } from './ui';
@@ -47,18 +47,10 @@ export function Status<T>({ state, children }: { state: Loaded<T>; children: (da
 }
 
 export function Badge({ code, tone }: { code: string | null | undefined; tone?: 'ok' | 'warn' | 'bad' | 'muted' }) {
-  const auto =
-    tone ??
-    (code === 'HIEU_LUC' || code === 'DAT' || code === 'DA_XAC_NHAN' || code === 'DA_DUYET' || code === 'DA_CHO_THI_CONG_LAI' || code === 'DA_KY'
-      ? 'ok'
-      : code === 'HUY' || code === 'KHONG_DAT' || code === 'CHAN' || code === 'HET_HAN' || code === 'TU_CHOI' || code === 'DUNG_THI_CONG' || code === 'DANG_DUNG'
-        ? 'bad'
-        : code === 'CANH_BAO' || code === 'CHO_KY' || code === 'CHO_DUYET' || code === 'CHO_XAC_NHAN' || code === 'DANG_XEM_XET' || code === 'CHUA_XAC_DINH' || code === 'DAT_CO_DIEU_KIEN'
-          ? 'warn'
-          : 'muted');
-  // GD-2 (docs/60 mục 2): nhãn trạng thái của bộ thành phần chung — xanh lá, vàng, đỏ, xám.
-  const tones: Record<typeof auto, Tone> = { ok: 'dat', warn: 'cho', bad: 'loi', muted: 'nhap' };
-  return <StatusBadge tone={tones[auto]}>{label(code)}</StatusBadge>;
+  // GD-2, GD-5 (docs/60 mục 2, 15): dùng chung một bảng ánh xạ trạng thái → màu ngữ nghĩa cho mọi phân hệ.
+  const legacy: Record<'ok' | 'warn' | 'bad' | 'muted', Tone> = { ok: 'dat', warn: 'cho', bad: 'loi', muted: 'nhap' };
+  const resolved = tone ? legacy[tone] : statusTone(code, code === 'DANG_DUNG' ? 'lenhDung' : undefined);
+  return <StatusBadge tone={resolved}>{label(code)}</StatusBadge>;
 }
 
 export interface CheckView {
