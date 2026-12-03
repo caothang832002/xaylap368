@@ -1,4 +1,4 @@
-// M21-9 (docs/54 mục 6.1, ba thẻ đầu): kiểu dữ liệu, tên thẻ và hàm thuần của màn hình SẢN LƯỢNG dự án.
+// M21-9, M21-10 (docs/54 mục 6.1): kiểu dữ liệu, tên thẻ và hàm thuần của màn hình SẢN LƯỢNG dự án.
 // Giao diện không tự tính tiền: giá trị kế hoạch, thực hiện theo ba thước đo, % hoàn thành, giá thành ngày, mức lệch đều do máy chủ trả
 // (M21-2, M21-3, M21-5). Số tiền người không được xem là null → hiện "không được xem". Ở đây chỉ có:
 // - chuyển dữ liệu dòng kế hoạch thành lưới hạng mục/dòng BOQ × tháng và ngược lại (để gửi lại máy chủ, máy chủ tự tính giá trị);
@@ -10,6 +10,9 @@ export const OUTPUT_TABS = [
   ['ke-hoach-thuc-hien', 'Kế hoạch – thực hiện'],
   ['ke-hoach', 'Kế hoạch'],
   ['gia-thanh-ngay', 'Giá thành ngày'],
+  ['nang-suat', 'Năng suất'],
+  ['hao-hut', 'Hao hụt'],
+  ['huy-dong', 'Huy động nguồn lực'],
 ] as const;
 export type OutputTab = (typeof OUTPUT_TABS)[number][0];
 export const isOutputTab = (value: string | undefined): value is OutputTab => OUTPUT_TABS.some(([code]) => code === value);
@@ -357,4 +360,160 @@ export function consumptionPoints(days: readonly DailyRow[]): { points: { ngay: 
     dinhMucTiLe: norm === null || max === 0 ? null : norm / max,
     max,
   };
+}
+
+// ---------------------------------------------------------------- M21-10: Năng suất (GET du-an/:id/nang-suat)
+
+export interface WorkTypeRef {
+  id: string;
+  ma: string | null;
+  ten: string | null;
+  donViChuan: string | null;
+}
+export interface ProductivityReport {
+  tuNgay: string;
+  denNgay: string;
+  ghiChu: string;
+  theoLoaiCongViec: {
+    loaiCongViec: WorkTypeRef;
+    soNgay: number;
+    khoiLuongChuan: string;
+    cong: string;
+    donViTrenCong: string | null;
+    gioCongTrenDv: string | null;
+    may: { loaiMay: string; gioChay: string; donViTrenGioMay: string | null; gioMayTrenDv: string | null; tyLeGioChoPhanVan: number | null }[];
+    dinhMuc: { phienBan: number; gioCongTrenDv: string; may: { loaiMay: string; donVi: string; haoPhi: string }[] } | null;
+    boThamKhao: { ma: string; gioCongTrenDv: string | null; soNgay: number }[];
+  }[];
+  theoTo: { to: { id: string; ma: string | null; ten: string | null; loai: string | null }; loaiCongViec: WorkTypeRef; soNgay: number; khoiLuongChuan: string; cong: string; donViTrenCong: string | null; gioCongTrenDv: string | null }[];
+  khongTachDuocTheoTo: number;
+  theoMay: { may: { id: string; ma: string | null; ten: string | null; loaiMay: string }; loaiCongViec: WorkTypeRef; soNgay: number; khoiLuongChuan: string; gioChay: string; donViTrenGioMay: string | null; tyLeGioChoPhanVan: number | null }[];
+}
+export interface ReferenceSetView {
+  id: string;
+  ma: string;
+  loaiCongViecId: string;
+  hangMucId: string | null;
+  tuNgay: string;
+  denNgay: string;
+  trangThai: 'NHAP' | 'CHO_DUYET' | 'DA_DUYET' | 'NGUNG_DUNG';
+  dieuKien: string | null;
+  nhanToThauPhu: string | null;
+  giaTri: { loai: string; loaiMay: string | null; vatTuId: string | null; haoPhi: string | null; donGia: string | null; soNgayCoSoLieu: number; soNgayBiLoai: number }[];
+}
+export const REFERENCE_STATUS_LABELS: Record<ReferenceSetView['trangThai'], string> = { NHAP: 'Nháp', CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', NGUNG_DUNG: 'Ngừng dùng' };
+export const REFERENCE_STATUS_TONES: Record<ReferenceSetView['trangThai'], Tone> = { NHAP: 'nhap', CHO_DUYET: 'cho', DA_DUYET: 'dat', NGUNG_DUNG: 'loi' };
+
+/** Lệch của thực tế so với định mức (hao phí trên đơn vị, chuỗi số 6 chữ số lẻ) theo phần vạn; null khi thiếu một trong hai hoặc định mức = 0. */
+export function normDeviationBp(actual: string | null, norm: string | null): number | null {
+  const scale = (v: string) => {
+    const [i, f = ''] = v.split('.');
+    return BigInt(`${i}${f.padEnd(6, '0').slice(0, 6)}`);
+  };
+  if (actual === null || norm === null || !/^\d+(\.\d+)?$/.test(actual) || !/^\d+(\.\d+)?$/.test(norm)) return null;
+  const n = scale(norm);
+  if (n === 0n) return null;
+  return Number(((scale(actual) - n) * 10_000n) / n);
+}
+
+// ---------------------------------------------------------------- M21-10: Hao hụt (GET du-an/:id/hao-hut)
+
+export type LossLevel = 'XANH' | 'VANG' | 'DO' | null;
+export interface LossRowView {
+  hangMucId: string | null;
+  hangMuc: string | null;
+  vatTuId: string;
+  maVatTu: string | null;
+  vatTu: string | null;
+  donVi: string | null;
+  coDinhMuc: boolean;
+  duocPhep: string | null;
+  daXuatRong: string;
+  tonHienTruong: string | null;
+  ngayKiemKeHienTruong: string | null;
+  ghiChuTon: string | null;
+  haoHut: string | null;
+  tyLePhanVan: number | null;
+  muc: LossLevel;
+  choPhep: number | null;
+  ghiChu: string | null;
+  giaTriXuatRong: string | null;
+  giaTriHaoHut: string | null;
+}
+export interface LossReport {
+  tuNgay: string;
+  denNgay: string;
+  hangMucId: string | null;
+  nhan: string;
+  duocXemGiaTri: boolean;
+  thiCong: LossRowView[];
+  tongTheoVatTu: LossRowView[];
+  kho: { khoId: string; kho: string | null; vatTuId: string; maVatTu: string | null; vatTu: string | null; donVi: string | null; tonSo: string; chenhLech: string; tyLePhanVan: number | null; vuotChoPhep: boolean; phieuKiemKeIds: string[]; giaTriChenhLech: string | null }[];
+}
+
+/** Tháng (YYYY-MM) → khoảng ngày lọc của thẻ Hao hụt. */
+export function monthPeriod(month: string): { tuNgay: string; denNgay: string } {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return monthRange(y, m);
+}
+
+// ---------------------------------------------------------------- M21-10: Huy động nguồn lực (GET du-an/:id/huy-dong)
+
+export type ResourceSource = 'NOI_BO' | 'THUC_TE_30' | 'BO_THAM_KHAO';
+export const RESOURCE_SOURCE_LABELS: [ResourceSource, string][] = [
+  ['NOI_BO', 'Định mức hao phí nội bộ'],
+  ['THUC_TE_30', 'Thực tế 30 ngày gần nhất'],
+  ['BO_THAM_KHAO', 'Bộ số liệu tham khảo'],
+];
+export interface ResourcePeriod {
+  loaiKy: 'THANG' | 'TUAN';
+  tuNgay: string;
+  denNgay: string;
+  nhanCong: { nhuCauCong: string; coTheCong: string; chenhCong: string; thieu: boolean };
+  may: { loaiMay: string; nhuCauGio: string; coTheGio: string; chenhGio: string; thieu: boolean }[];
+  vatTu: { vatTuId: string; maVatTu: string | null; vatTu: string | null; donVi: string | null; nhuCau: string }[];
+}
+export interface ResourceNote {
+  id: string;
+  loaiKy: 'THANG' | 'TUAN';
+  tuNgay: string;
+  doiTuong: 'NHAN_CONG' | 'MAY' | 'VAT_TU' | 'CHUNG';
+  doiTuongChu: string | null;
+  noiDung: string;
+  trangThai: string;
+  ngayGhi: string;
+}
+export interface ResourcePlanReport {
+  ngay: string;
+  nguon: ResourceSource;
+  nhan: string;
+  keHoachDangDung: { keHoachId: string; hopDongId: string; nam: number; phienBan: number }[];
+  ky: ResourcePeriod[];
+  keHoachVatTuThang: { thang: string; dong: { vatTuId: string; maVatTu: string | null; vatTu: string | null; donVi: string | null; nhuCau: string; tonKhoDuAn: string; deXuatDangCho: string; deNghiThem: string }[] }[];
+  dongThieuHaoPhiNhanCong: { dongBoqKey: string; maHieu: string | null; noiDung: string | null }[];
+  keHoachChuaCoKhoiLuong: number;
+  boThamKhao: string | null;
+  ghiChuDieuPhoi: ResourceNote[];
+  duocGhiChu: boolean;
+  duocLapDeXuat: boolean;
+}
+export interface RequisitionDraft {
+  ghiChu: string;
+  dong: { vatTuId: string; soLuong: string; ngayCan: string; ghiChu: string }[];
+}
+
+/** Các loại máy xuất hiện trong tầm nhìn (hàng của lưới), theo thứ tự chữ. */
+export function machineTypesOf(periods: readonly ResourcePeriod[]): string[] {
+  return [...new Set(periods.flatMap((p) => p.may.map((m) => m.loaiMay)))].sort((a, b) => a.localeCompare(b));
+}
+/** Vật tư chính của lưới: các vật tư có nhu cầu trong tầm nhìn (mã, tên, đơn vị). */
+export function materialsOf(periods: readonly ResourcePeriod[]): { vatTuId: string; nhan: string; donVi: string | null }[] {
+  const seen = new Map<string, { vatTuId: string; nhan: string; donVi: string | null }>();
+  for (const p of periods) for (const v of p.vatTu) if (!seen.has(v.vatTuId)) seen.set(v.vatTuId, { vatTuId: v.vatTuId, nhan: `${v.maVatTu ?? ''} ${v.vatTu ?? ''}`.trim(), donVi: v.donVi });
+  return [...seen.values()].sort((a, b) => a.nhan.localeCompare(b.nhan, 'vi'));
+}
+/** Nhãn cột kỳ: "Th 12/2026" hoặc "Tuần 07/12". */
+export function periodLabel(p: Pick<ResourcePeriod, 'loaiKy' | 'tuNgay'>): string {
+  const [y, m, d] = p.tuNgay.split('-');
+  return p.loaiKy === 'THANG' ? `Th ${m}/${y}` : `Tuần ${d}/${m}`;
 }
