@@ -28,6 +28,7 @@ import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { DossierProjectPage } from './pages/DossierPage';
 import { ProjectDossierPage } from './pages/ProjectDossierPage';
 import { CameraProjectPage } from './pages/CameraPage';
+import { ChatPage } from './pages/ChatPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
@@ -275,6 +276,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'ho-so-nang-luc' && page && <CapabilityPage tab={route.tab} id={route.id} />}
       {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
+      {/* M29-6: tin nhắn trên máy tính. Tài khoản ngoài bị chặn bởi `page` (chưa mở đến M29-9). */}
+      {route.page === 'tin-nhan' && page && <ChatPage />}
       {/* M20-3: việc của tôi, giao việc, chi tiết, bảng việc, mẫu định kỳ, cấu hình. Tài khoản ngoài bị chặn bởi `page`. */}
       {route.page === 'viec-cua-toi' && page && <WorkInboxPage />}
       {route.page === 'giao-viec' && page && <WorkAssignPage />}

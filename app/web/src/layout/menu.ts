@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
+import { Award, Banknote, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -10,6 +10,7 @@ import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
 import { CAMERA_MENU_PERMISSIONS } from '../camera/model';
+import { CHAT_MENU_PERMISSIONS } from '../chat/model';
 import { MACHINE_MENU_PERMISSIONS } from '../machines/model';
 import { KPI_MENU_PERMISSIONS } from '../kpi/model';
 import { HAUL_MENU_PERMISSIONS, MIXING_MENU_PERMISSIONS } from '../mixing/model';
@@ -40,8 +41,8 @@ export interface MenuItem {
   mobile?: boolean;
   /** Tên ngắn ở thanh dưới của điện thoại (mặc định dùng `label`). */
   mobileLabel?: string;
-  /** M14-3: mục có số đếm bên cạnh (khung bố cục lấy số từ máy chủ theo khóa này). */
-  countKey?: 'cho-toi-duyet';
+  /** M14-3, M29-6: mục có số đếm bên cạnh (khung bố cục lấy số từ máy chủ theo khóa này). */
+  countKey?: 'cho-toi-duyet' | 'tin-nhan';
 }
 
 export interface MenuGroup {
@@ -149,6 +150,14 @@ export const MENU: MenuGroup[] = [
       // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ của dự án đang chọn. Ai xem được dự án thì xem được (không có đơn giá);
       // trên điện thoại mở từ nút "Thêm".
       { id: 'ho-so', label: 'Hồ sơ hoàn thành', icon: FolderCheck, path: project('/ho-so'), pages: ['ho-so-du-an'], needsProject: true },
+    ],
+  },
+  {
+    // M29-6 (docs/62 mục 6 số 1): nhóm "Văn phòng" của M28, mục Tin nhắn đặt đầu nhóm.
+    // Thanh dưới điện thoại là việc M29-7. Ghi chú docs/60 do luồng A cập nhật.
+    title: 'Văn phòng',
+    items: [
+      { id: 'tin-nhan', label: 'Tin nhắn', icon: MessageCircle, path: () => 'tin-nhan', pages: ['tin-nhan'], anyPermission: [...CHAT_MENU_PERMISSIONS], countKey: 'tin-nhan' },
     ],
   },
   {

@@ -2196,3 +2196,190 @@ span.ui-o-goi-y {
   justify-content: space-between;
   gap: var(--kc-2);
 }
+
+/* M29-6: màn Tin nhắn trên máy tính. Ba cột khi mở thông tin; dưới 900px xếp một cột. */
+.ui-tin-trang {
+  display: grid;
+  gap: var(--kc-3);
+  min-width: 0;
+}
+
+.ui-tin {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: var(--kc-3);
+  min-width: 0;
+  align-items: start;
+}
+
+.ui-tin-mo-thong-tin {
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) minmax(220px, 300px);
+}
+
+.ui-tin-cot,
+.ui-tin-khung,
+.ui-tin-luong,
+.ui-tin-dong,
+.ui-tin-bong {
+  min-width: 0;
+}
+
+.ui-tin-cot {
+  display: grid;
+  gap: var(--kc-2);
+  align-content: start;
+}
+
+.ui-tin-dau,
+.ui-tin-dau-cuoc,
+.ui-tin-nut,
+.ui-tin-dong-ten {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-2);
+}
+
+.ui-tin-dau,
+.ui-tin-dau-cuoc {
+  justify-content: space-between;
+}
+
+.ui-tin-khung {
+  display: grid;
+  grid-template-rows: auto minmax(240px, 55vh) auto;
+  gap: var(--kc-2);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  background: var(--be-mat);
+  padding: var(--kc-3);
+}
+
+.ui-tin-danh-sach,
+.ui-tin-thanh-vien,
+.ui-tin-goi-y,
+.ui-tin-tep {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--kc-2);
+}
+
+.ui-tin-dong {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--kc-2);
+  padding: var(--kc-2);
+  border-radius: var(--bo-goc);
+  color: var(--chu);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.ui-tin-dong[aria-current='page'] {
+  background: var(--mau-chinh-nhat);
+  color: var(--chu);
+  font-weight: 600;
+}
+
+.ui-tin-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mau-chinh-nhat);
+  color: var(--chu);
+  font-weight: 600;
+}
+
+.ui-tin-dong-than {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-tin-ten {
+  overflow-wrap: anywhere;
+}
+
+.ui-tin-xem-truoc,
+.ui-tin-ngay,
+.ui-tin-he-thong {
+  color: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+}
+
+.ui-tin-xem-truoc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-tin-chua-doc {
+  background: var(--mau-nhan);
+  color: var(--chu-tren-nhan);
+  border-radius: 999px;
+  min-width: 1.25rem;
+  padding: 0 6px;
+  text-align: center;
+  font-size: var(--co-chu-nho);
+  font-weight: 600;
+}
+
+.ui-tin-luong {
+  overflow: auto;
+  display: grid;
+  gap: var(--kc-2);
+  align-content: start;
+}
+
+.ui-tin-ngay,
+.ui-tin-he-thong {
+  text-align: center;
+  justify-self: center;
+}
+
+.ui-tin-bong {
+  max-width: min(100%, 36rem);
+  justify-self: start;
+  background: var(--be-mat-phu);
+  border-radius: var(--bo-goc);
+  padding: var(--kc-2);
+  display: grid;
+  gap: var(--kc-1);
+  overflow-wrap: anywhere;
+}
+
+.ui-tin-bong-toi {
+  justify-self: end;
+  background: var(--mau-chinh-nhat);
+  color: var(--chu);
+}
+
+.ui-tin-trich {
+  margin: 0;
+  padding-left: var(--kc-2);
+  border-left: 3px solid var(--vien);
+  color: var(--chu-phu);
+}
+
+.ui-tin-anh {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--bo-goc);
+}
+
+.ui-tin-soan,
+.ui-tin-vi-tri {
+  display: grid;
+  gap: var(--kc-2);
+}
+
+@media (max-width: 900px) {
+  .ui-tin,
+  .ui-tin-mo-thong-tin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

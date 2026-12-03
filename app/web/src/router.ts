@@ -113,7 +113,8 @@ export type Route =
   | { page: 'buoi-dao-tao'; id: string }
   | { page: 'bao-cao-dinh-ky'; tab: PeriodicReportTab }
   | { page: 'chi-tiet-bao-cao-dinh-ky'; id: string }
-  | { page: 'mau-bao-cao-dinh-ky'; id: string | null };
+  | { page: 'mau-bao-cao-dinh-ky'; id: string | null }
+  | { page: 'tin-nhan'; id: string | null };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -287,6 +288,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an-mau' && parts[1] && parts[2] === 'tao') return { page: 'tao-tu-mau', id: parts[1] };
   if (parts[0] === 'du-an-mau' && parts[1]) return { page: 'chi-tiet-du-an-mau', id: parts[1], tab: isTemplateTab(parts[2]) ? parts[2] : 'cay' };
   if (parts[0] === 'du-an-mau') return { page: 'du-an-mau' };
+  // M29-6: tin nhắn trên máy tính — danh sách hoặc một cuộc.
+  if (parts[0] === 'tin-nhan') return { page: 'tin-nhan', id: parts[1] ?? null };
   return { page: 'du-an' };
 }
 

@@ -3,6 +3,8 @@
 import { Bell, ChevronsLeft, ChevronsRight, CircleUserRound, ClipboardList, Ellipsis, LogOut, Plus, Search, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../api';
+import { onUnreadChange } from '../chat/unread';
+import { unreadTotal } from '../chat/model';
 import { canDo, type Me } from '../components/common';
 import { href, type Route } from '../router';
 import { BrandLockup } from './Brand';
@@ -46,6 +48,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [reminders, setReminders] = useState<number | null>(null);
   const [workCount, setWorkCount] = useState<number | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
+  const [unreadChat, setUnreadChat] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [notFound, setNotFound] = useState(false);
 
@@ -73,7 +76,27 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
       cancelled = true;
     };
   }, [known, external]);
-  const countOf = (item: MenuItem) => (item.countKey === 'cho-toi-duyet' ? pendingApprovals : null);
+  // M29-6: số tin chưa đọc trên mục Tin nhắn. Chỉ hỏi khi người trong công ty có quyền nhắn. Lỗi thì bỏ số, menu vẫn hiện.
+  const canChat = known && !external && me !== null && canDo(me, 'LIEN_LAC_DUNG', 'BAT_KY');
+  useEffect(() => {
+    if (!canChat) return;
+    let cancelled = false;
+    const load = () => {
+      api
+        .get<{ cuoc?: { soChuaDoc?: number | null }[] }>('/lien-lac/cuoc-tro-chuyen')
+        .then((body) => {
+          if (!cancelled) setUnreadChat(unreadTotal(Array.isArray(body?.cuoc) ? body.cuoc : []));
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const stop = onUnreadChange(load);
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [canChat, route.page]);
+  const countOf = (item: MenuItem) => (item.countKey === 'cho-toi-duyet' ? pendingApprovals : item.countKey === 'tin-nhan' ? unreadChat : null);
 
   // Dự án đang làm: theo trang đang mở nếu địa chỉ có mã dự án; không thì giữ lựa chọn trước; chưa có thì lấy dự án đầu tiên.
   const routeProject = projectOfRoute(route);
@@ -125,7 +148,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
                       <Icon aria-hidden="true" />
                       <span className="bo-cuc-menu-chu">{item.label}</span>
                       {countOf(item) ? (
-                        <span className="bo-cuc-menu-so" aria-label={`${countOf(item)} mục`}>
+                        <span className="bo-cuc-menu-so" aria-label={item.countKey === 'tin-nhan' ? `${countOf(item)} tin chưa đọc` : `${countOf(item)} mục`}>
                           {countOf(item)! > 99 ? '99+' : countOf(item)}
                         </span>
                       ) : null}
