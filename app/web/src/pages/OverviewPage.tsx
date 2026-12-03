@@ -15,12 +15,14 @@ import { api } from '../api';
 import { Status, useLoad } from '../components/common';
 import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
+import { buildMonthlyCashTrend } from '../overview/dashboard-v2';
 import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
 import { FieldPhotoBrowser } from './FieldPhotoPage';
 import { KpiCurrentPanel } from './KpiEditors';
+import { OverviewDashboardV2 } from './OverviewDashboardV2';
 import { OverviewOutputPanel } from './OverviewOutput';
 import { ConstructionSupplement, MaterialsPanel, MoneySupplement } from './OverviewSupplement';
 
@@ -66,7 +68,15 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
       {tab === 'tien' && (
         <Status state={overview}>{(o) => (
           <>
-            <OverviewView o={o} />
+            <OverviewView o={o} supplement={supplement.data} />
+            <OverviewDashboardV2
+              overview={o}
+              supplement={supplement.data}
+              supplementLoading={supplement.loading}
+              phases={phases}
+              activePhase={phase}
+              onSelectPhase={setPhase}
+            />
             <OverviewOutputPanel phase={phase} />
             <Status state={supplement}>{(extra) => (extra ? <MoneySupplement data={extra} /> : null)}</Status>
           </>
@@ -81,9 +91,11 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
   );
 }
 
-function OverviewView({ o }: { o: Overview }) {
+function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSupplement | null }) {
   const t = o.tong;
   const note = (key: OverviewKey, fallback?: ReactNode) => hiddenNote(t, key) ?? fallback;
+  const singleProject = o.duAn.length === 1 ? o.duAn[0]!.duAnId : null;
+  const cashInTrend = buildMonthlyCashTrend(supplement?.dongTien?.thucTe, 'thu');
   const money: Column<OverviewProject>[] = [
     { key: 'du-an', header: 'Dự án', wide: true, render: (p) => <ProjectName p={p} /> },
     { key: 'gia-tri', header: 'Giá trị hợp đồng phần 368', numeric: true, render: (p) => <Cell p={p} k="giaTriHopDong368" /> },
@@ -130,14 +142,14 @@ function OverviewView({ o }: { o: Overview }) {
       </p>
       <Card title="Toàn công ty">
         <KpiRow>
-          <Kpi label="Giá trị hợp đồng phần 368" value={dong(t.giaTriHopDong368)} tone="tin" note="hợp đồng nhận thầu, theo phiên bản đang hiệu lực" icon={<FileText />} />
-          <Kpi label="Đã nghiệm thu" value={dong(t.daNghiemThu368)} note={note('daNghiemThu368', 'biên bản đã ký')} icon={<ClipboardCheck />} />
-          <Kpi label="Đã xuất hóa đơn" value={dong(t.daXuatHoaDon368)} note={note('daXuatHoaDon368', 'hóa đơn còn hiệu lực, gồm thuế')} icon={<ReceiptText />} />
-          <Kpi label="Đã thu" value={dong(t.daThu368)} tone="dat" note={note('daThu368', `còn phải thu ${dong(t.conPhaiThu368)}`)} icon={<Banknote />} />
-          <Kpi label="Phải thu đã quá hạn" value={dong(t.phaiThuQuaHan368)} tone={t.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} />
-          <Kpi label="Phải trả thầu phụ đã quá hạn" value={dong(t.phaiTraQuaHan)} tone={t.phaiTraQuaHan === '0' ? 'dat' : 'cho'} note={note('phaiTraQuaHan', `còn phải trả ${dong(t.conPhaiTra)}`)} icon={<HandCoins />} />
-          <Kpi label="Tạm ứng đã nhận chưa thu hồi" value={dong(t.tamUngNhanChuaThuHoi368)} tone="nhap" note="chủ đầu tư còn trừ dần vào các kỳ thanh toán" icon={<Wallet />} />
-          <Kpi label="Tạm ứng cho thầu phụ chưa thu hồi" value={dong(t.tamUngGiaoChuaThuHoi)} tone="nhap" note={note('tamUngGiaoChuaThuHoi')} icon={<Wallet />} />
+          <Kpi label="Giá trị hợp đồng phần 368" value={dong(t.giaTriHopDong368)} tone="tin" note="hợp đồng nhận thầu, theo phiên bản đang hiệu lực" icon={<FileText />} href={href(singleProject ? sourcePath('giaTriHopDong368', singleProject) : 'du-an')} />
+          <Kpi label="Đã nghiệm thu" value={dong(t.daNghiemThu368)} note={note('daNghiemThu368', 'biên bản đã ký')} icon={<ClipboardCheck />} href={href(singleProject ? sourcePath('daNghiemThu368', singleProject) : 'du-an')} />
+          <Kpi label="Đã xuất hóa đơn" value={dong(t.daXuatHoaDon368)} note={note('daXuatHoaDon368', 'hóa đơn còn hiệu lực, gồm thuế')} icon={<ReceiptText />} href={href(singleProject ? sourcePath('daXuatHoaDon368', singleProject) : 'du-an')} />
+          <Kpi label="Đã thu" value={dong(t.daThu368)} tone="dat" trend={cashInTrend} note={note('daThu368', `còn phải thu ${dong(t.conPhaiThu368)}`)} icon={<Banknote />} href={href(singleProject ? sourcePath('daThu368', singleProject) : 'du-an')} />
+          <Kpi label="Phải thu đã quá hạn" value={dong(t.phaiThuQuaHan368)} tone={t.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} href={href(singleProject ? sourcePath('phaiThuQuaHan368', singleProject) : 'nhac-han')} />
+          <Kpi label="Phải trả thầu phụ đã quá hạn" value={dong(t.phaiTraQuaHan)} tone={t.phaiTraQuaHan === '0' ? 'dat' : 'cho'} note={note('phaiTraQuaHan', `còn phải trả ${dong(t.conPhaiTra)}`)} icon={<HandCoins />} href={href(singleProject ? sourcePath('phaiTraQuaHan', singleProject) : 'nhac-han')} />
+          <Kpi label="Tạm ứng đã nhận chưa thu hồi" value={dong(t.tamUngNhanChuaThuHoi368)} tone="nhap" note="chủ đầu tư còn trừ dần vào các kỳ thanh toán" icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngNhanChuaThuHoi368', singleProject) : 'du-an')} />
+          <Kpi label="Tạm ứng cho thầu phụ chưa thu hồi" value={dong(t.tamUngGiaoChuaThuHoi)} tone="nhap" note={note('tamUngGiaoChuaThuHoi')} icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngGiaoChuaThuHoi', singleProject) : 'du-an')} />
           <Kpi
             label="Bảo lãnh sắp hết hạn"
             value={t.baoLanhSapHetHan}
@@ -149,9 +161,9 @@ function OverviewView({ o }: { o: Overview }) {
             }
             icon={<ShieldAlert />}
           />
-          <Kpi label="Xuất vật tư vượt định mức" value={t.vuotDinhMucCanhBao + t.vuotDinhMucCanDuyet} tone={t.vuotDinhMucCanDuyet > 0 ? 'loi' : t.vuotDinhMucCanhBao > 0 ? 'cho' : 'dat'} note={note('vuotDinhMucCanDuyet', `trong đó ${t.vuotDinhMucCanDuyet} vượt ngưỡng cần duyệt`)} icon={<Scale />} />
-          <Kpi label="Phát sinh chờ chấp thuận" value={dong(t.phatSinhChoChapThuan)} tone={t.soPhatSinhChoChapThuan > 0 ? 'cho' : 'dat'} note={`${t.soPhatSinhChoChapThuan} thay đổi đã trình, chưa có quyết định · giá trị đề nghị, chưa được thanh toán`} icon={<FilePlus2 />} />
-          <Kpi label="Gia hạn chờ chấp thuận" value={t.giaHanChoChapThuan} tone={t.giaHanChoChapThuan > 0 ? 'cho' : 'dat'} note={`tổng ${t.soNgayGiaHanChoChapThuan} ngày đề nghị · chưa chấp thuận thì ngày mốc chưa đổi`} icon={<CalendarClock />} />
+          <Kpi label="Xuất vật tư vượt định mức" value={t.vuotDinhMucCanhBao + t.vuotDinhMucCanDuyet} tone={t.vuotDinhMucCanDuyet > 0 ? 'loi' : t.vuotDinhMucCanhBao > 0 ? 'cho' : 'dat'} note={note('vuotDinhMucCanDuyet', `trong đó ${t.vuotDinhMucCanDuyet} vượt ngưỡng cần duyệt`)} icon={<Scale />} href={href(singleProject ? sourcePath('vuotDinhMucCanDuyet', singleProject) : 'tong-quan/vat-tu')} />
+          <Kpi label="Phát sinh chờ chấp thuận" value={dong(t.phatSinhChoChapThuan)} tone={t.soPhatSinhChoChapThuan > 0 ? 'cho' : 'dat'} note={`${t.soPhatSinhChoChapThuan} thay đổi đã trình, chưa có quyết định · giá trị đề nghị, chưa được thanh toán`} icon={<FilePlus2 />} href={href(singleProject ? sourcePath('phatSinhChoChapThuan', singleProject) : 'du-an')} />
+          <Kpi label="Gia hạn chờ chấp thuận" value={t.giaHanChoChapThuan} tone={t.giaHanChoChapThuan > 0 ? 'cho' : 'dat'} note={`tổng ${t.soNgayGiaHanChoChapThuan} ngày đề nghị · chưa chấp thuận thì ngày mốc chưa đổi`} icon={<CalendarClock />} href={href(singleProject ? sourcePath('giaHanChoChapThuan', singleProject) : 'du-an')} />
           <Kpi
             label="Mốc hợp đồng quá hạn"
             value={t.mocQuaHan}
@@ -163,7 +175,7 @@ function OverviewView({ o }: { o: Overview }) {
             }
             icon={<Flag />}
           />
-          <Kpi label="Nhật ký chưa xác nhận" value={t.nhatKyChoXacNhan} tone={t.nhatKyQuaHanXacNhan > 0 ? 'cho' : 'dat'} note={`trong đó ${t.nhatKyQuaHanXacNhan} đã gửi quá ${o.nhatKyChoXacNhanNgay} ngày`} icon={<BookOpenCheck />} />
+          <Kpi label="Nhật ký chưa xác nhận" value={t.nhatKyChoXacNhan} tone={t.nhatKyQuaHanXacNhan > 0 ? 'cho' : 'dat'} note={`trong đó ${t.nhatKyQuaHanXacNhan} đã gửi quá ${o.nhatKyChoXacNhanNgay} ngày`} icon={<BookOpenCheck />} href={href(singleProject ? sourcePath('nhatKyChoXacNhan', singleProject) : 'tong-quan/thi-cong')} />
         </KpiRow>
       </Card>
 

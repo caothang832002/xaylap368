@@ -188,8 +188,15 @@ describe('TQ-5: thẻ Tiền', () => {
     expect(screen.getByRole('link', { name: 'Thầu phụ giả lập' })).toHaveAttribute('href', '#/du-an/p1/dong-tien/cong-no');
     expect(screen.getByText('Nhà cung cấp hai dự án').closest('a')).toBeNull();
     expect(screen.getByText('Phải trả').parentElement).toHaveTextContent('không được xem');
-    // M18-2b: ô Chỉ tiêu kỳ này tự tải riêng (/chi-tieu/ky-nay), không phải số tổng quan.
-    await waitFor(() => expect(server.calls.map((call) => call.url).filter((u) => u !== '/api/chi-tieu/ky-nay').sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7', '/api/tong-quan/san-luong'])); // M21-11b: phần sản lượng tải riêng
+    // M18-2b, M21-11b và GD-7: ô Chỉ tiêu kỳ này và các biểu đồ Tổng quan 2.0 gọi API đọc toàn công ty sẵn có, không cộng lẻ từng dự án.
+    const auxReads = (u: string) =>
+      u === '/api/chi-tieu/ky-nay' ||
+      u === '/api/dau-thau/co-hoi' ||
+      u === '/api/du-an' ||
+      u === '/api/cong-no' ||
+      u === '/api/nhac-han' ||
+      u.startsWith('/api/san-luong/cong-ty?');
+    await waitFor(() => expect(server.calls.map((call) => call.url).filter((u) => !auxReads(u)).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7', '/api/tong-quan/san-luong']));
   });
 
   it('không có quyền dòng tiền thì không vẽ biểu đồ 0', async () => {

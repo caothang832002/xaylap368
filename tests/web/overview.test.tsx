@@ -89,7 +89,15 @@ describe('TQ-1: màn hình tổng quan', () => {
     expect(kpi('Xuất vật tư vượt định mức')).toHaveTextContent('1');
     expect(kpi('Nhật ký chưa xác nhận')).toHaveTextContent('trong đó 1 đã gửi quá 3 ngày');
     expect(screen.getByText(/Số liệu tại ngày 27\/11\/2026, gồm 2 dự án bạn được xem/)).toBeInTheDocument();
-    await waitFor(() => expect(server.calls.map((c) => c.url).filter((u) => u !== '/api/chi-tieu/ky-nay').sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7', '/api/tong-quan/san-luong'])); // M21-11b: thêm phần sản lượng. Không gọi lẻ từng phân hệ để tự cộng
+    // M18-2b, M21-11b và GD-7: các khối phụ của Tổng quan 2.0 chỉ gọi API đọc toàn công ty có sẵn, không gọi lẻ theo từng dự án để tự cộng.
+    const auxReads = (u: string) =>
+      u === '/api/chi-tieu/ky-nay' ||
+      u === '/api/dau-thau/co-hoi' ||
+      u === '/api/du-an' ||
+      u === '/api/cong-no' ||
+      u === '/api/nhac-han' ||
+      u.startsWith('/api/san-luong/cong-ty?');
+    await waitFor(() => expect(server.calls.map((c) => c.url).filter((u) => !auxReads(u)).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/bo-sung?soNgay=7', '/api/tong-quan/san-luong'])); // không gọi lẻ từng phân hệ để tự cộng
   });
 
   it('bấm vào số nào của một dự án ra danh sách gốc số đó; số 0 không là đường dẫn', async () => {

@@ -1,0 +1,366 @@
+// GD-7 (docs/60 mục 15; docs/46 TQ-1; docs/58 mục D): các khối biểu đồ và theo dõi 2.0 của Tổng quan lãnh đạo —
+// phễu cơ hội dự thầu → nộp → trúng → ký, đường giá trị thực hiện và tiền thu theo tháng, vành khuyên dự án theo trạng
+// thái, cột ngang công nợ theo chủ đầu tư, bảng dự án cập nhật gần đây, danh sách việc sắp đến hạn.
+// Chỉ dùng API đọc đã có, không đổi cách tính số, tôn trọng che trường theo quyền.
+import { useState } from 'react';
+import { ApiError, api } from '../api';
+import type { BidSummary } from '../bidding/model';
+import { useLoad } from '../components/common';
+import {
+  AreaLineChart,
+  ButtonLink,
+  Card,
+  DataTable,
+  DonutChart,
+  DueTaskList,
+  FunnelChart,
+  HorizontalBarChart,
+  StatusBadge,
+  type Column,
+} from '../components/ui';
+import { formatDate, formatMoney, formatRateBp } from '../format';
+import {
+  buildBidFunnelStages,
+  buildDueTaskItems,
+  buildInvestorDebtBars,
+  buildMonthlyTrendChart,
+  buildProjectStatusDonut,
+  buildRecentProjects,
+  type CompanyDebtReport,
+  type CompanyOutputPlanReport,
+  type PhaseCatalogItem,
+  type ProjectListItem,
+  type RecentProjectRow,
+} from '../overview/dashboard-v2';
+import type { Overview } from '../overview/model';
+import type { OverviewSupplement } from '../overview/supplement-view';
+import type { Board as ReminderBoard } from '../reminders/model';
+import { href } from '../router';
+
+type AuxResult<T> = { kind: 'ok'; data: T } | { kind: 'forbidden' } | { kind: 'unavailable' };
+
+async function loadOptional<T>(path: string): Promise<AuxResult<T>> {
+  try {
+    return { kind: 'ok', data: await api.get<T>(path) };
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 403) return { kind: 'forbidden' };
+    return { kind: 'unavailable' };
+  }
+}
+
+const dong = (value: string) => `${formatMoney(value)} đ`;
+
+export interface OverviewDashboardV2Props {
+  overview: Overview;
+  supplement: OverviewSupplement | null;
+  supplementLoading: boolean;
+  phases: readonly PhaseCatalogItem[];
+  activePhase: string;
+  onSelectPhase?: (phaseCode: string) => void;
+}
+
+export function OverviewDashboardV2({
+  overview,
+  supplement,
+  supplementLoading,
+  phases,
+  activePhase,
+  onSelectPhase,
+}: OverviewDashboardV2Props) {
+  const year = Number(overview.ngay.slice(0, 4)) || new Date().getUTCFullYear();
+  const bidsState = useLoad(() => loadOptional<BidSummary[]>('/dau-thau/co-hoi'), []);
+  const projectsState = useLoad(() => loadOptional<ProjectListItem[]>('/du-an'), []);
+  const debtState = useLoad(() => loadOptional<CompanyDebtReport>('/cong-no'), []);
+  const remindersState = useLoad(() => loadOptional<ReminderBoard>('/nhac-han'), []);
+  const outputPlanState = useLoad(() => loadOptional<CompanyOutputPlanReport>(`/san-luong/cong-ty?nam=${year}`), [year]);
+
+  // Đánh dấu cục bộ khi lãnh đạo rà soát việc sắp đến hạn trong phiên (chỉ đọc, không gọi API ghi).
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const checkedSet = new Set(checkedIds);
+  const toggleTask = (id: string, completed: boolean) => {
+    setCheckedIds((prev) => (completed ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((item) => item !== id)));
+  };
+
+  const allowedProjectIds = activePhase ? new Set(overview.duAn.map((p) => p.duAnId)) : null;
+  const singleProjectId = overview.duAn.length === 1 ? overview.duAn[0]!.duAnId : null;
+
+  const projectList = projectsState.data?.kind === 'ok' && Array.isArray(projectsState.data.data) ? projectsState.data.data : null;
+  const bids = bidsState.data?.kind === 'ok' && Array.isArray(bidsState.data.data) ? bidsState.data.data : [];
+  const debt = debtState.data?.kind === 'ok' ? debtState.data.data : null;
+  const reminderBoard = remindersState.data?.kind === 'ok' ? remindersState.data.data : null;
+  const outputPlan = outputPlanState.data?.kind === 'ok' ? outputPlanState.data.data : null;
+
+  const funnelStages = buildBidFunnelStages(bids);
+  const monthlyChart = buildMonthlyTrendChart(supplement, outputPlan, singleProjectId);
+  const donut = buildProjectStatusDonut(overview.duAn, projectList, phases);
+  const investorDebtBars = buildInvestorDebtBars(debt, allowedProjectIds);
+  const recentProjects = buildRecentProjects(overview.duAn, projectList, supplement?.nhatKy.duAn, phases);
+  const dueTasks = buildDueTaskItems(reminderBoard, overview.duAn, allowedProjectIds, checkedSet);
+
+  const recentColumns: Column<RecentProjectRow>[] = [
+    {
+      key: 'du-an',
+      header: 'Dự án',
+      wide: true,
+      render: (r) => (
+        <>
+          <a href={href(`du-an/${r.duAnId}`)}>{r.ma}</a> — {r.ten}
+          {r.chuDauTu && <div className="ui-chu-phu ui-chu-nho">{r.chuDauTu}</div>}
+        </>
+      ),
+    },
+    {
+      key: 'trang-thai',
+      header: 'Trạng thái',
+      render: (r) => (
+        <>
+          <StatusBadge tone={r.giaiDoanTone}>{r.giaiDoanTen}</StatusBadge>
+          {r.canChuY && r.giaiDoanMa && (
+            <>
+              {' '}
+              <StatusBadge tone="cho">Cần chú ý</StatusBadge>
+            </>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'gia-tri',
+      header: 'Giá trị HĐ 368',
+      numeric: true,
+      render: (r) => <a href={href(`du-an/${r.duAnId}`)}>{dong(r.giaTriHopDong368)}</a>,
+    },
+    {
+      key: 'tien-do',
+      header: 'Tiến độ',
+      numeric: true,
+      render: (r) =>
+        r.tienDoThucTePhanVan === null ? (
+          <span className="ui-chu-phu">chưa có</span>
+        ) : (
+          <a href={href(`du-an/${r.duAnId}/tien-do`)}>{formatRateBp(r.tienDoThucTePhanVan)}</a>
+        ),
+    },
+    {
+      key: 'nhat-ky',
+      header: 'Nhật ký gần nhất',
+      render: (r) =>
+        r.nhatKyNgay && r.nhatKyNhan ? (
+          <a href={href(`du-an/${r.duAnId}/nhat-ky/lich`)}>
+            {formatDate(r.nhatKyNgay)}{' '}
+            <StatusBadge tone={r.nhatKyTone}>{r.nhatKyNhan}</StatusBadge>
+          </a>
+        ) : (
+          <span className="ui-chu-phu">Chưa có trong kỳ</span>
+        ),
+    },
+  ];
+
+  const todayIso = overview.ngay.slice(0, 10);
+
+  return (
+    <div className="ui-tq-20" aria-label="Biểu đồ và theo dõi tổng quan lãnh đạo">
+      {/* Hàng 1: Đường giá trị thực hiện & tiền thu theo tháng + Vành khuyên dự án theo trạng thái */}
+      <div className="ui-tq-luoi-chinh">
+        <Card
+          title="Giá trị thực hiện và tiền thu theo tháng"
+          actions={
+            <ButtonLink href={href('tong-quan/thi-cong')} variant="chu" small>
+              Xem thi công
+            </ButtonLink>
+          }
+        >
+          {supplementLoading && !supplement ? (
+            <AreaLineChart title="Giá trị thực hiện và tiền thu theo tháng" categories={[]} series={[]} loading />
+          ) : supplement && supplement.dongTien === null ? (
+            <p className="ui-chu-phu">không được xem</p>
+          ) : monthlyChart ? (
+            <>
+              <div className="ui-tq-tom-tat">
+                {monthlyChart.currentMonthOutput !== null && (
+                  <span>
+                    Sản lượng thực hiện tháng {monthlyChart.currentMonthLabel}: <strong>{dong(monthlyChart.currentMonthOutput)}</strong>
+                  </span>
+                )}
+                {monthlyChart.currentMonthAccepted !== null && (
+                  <span>
+                    Nghiệm thu tháng {monthlyChart.currentMonthLabel}: <strong>{dong(monthlyChart.currentMonthAccepted)}</strong>
+                  </span>
+                )}
+              </div>
+              <AreaLineChart
+                title="Giá trị thực hiện và tiền thu theo tháng"
+                categories={monthlyChart.categories}
+                series={monthlyChart.series}
+                valueFormat="money"
+                empty={{
+                  title: 'Chưa có số liệu dòng tiền theo tháng.',
+                  hint: 'Số liệu lấy từ sổ thu chi 12 tháng gần nhất và kế hoạch sản lượng đã duyệt.',
+                }}
+              />
+              <p className="ui-chu-phu ui-chu-nho">
+                Tiền thu – chi lấy từ dòng tiền thực tế 12 tháng; kế hoạch sản lượng theo tháng từ tổng hợp kế hoạch sản lượng 368 đã duyệt. Bấm điểm để mở nguồn.
+              </p>
+            </>
+          ) : (
+            <AreaLineChart
+              title="Giá trị thực hiện và tiền thu theo tháng"
+              categories={[]}
+              series={[]}
+              empty={{
+                title: 'Chưa có dữ liệu dòng tiền theo tháng.',
+                hint: 'Cần có bút toán thu chi hoặc kế hoạch sản lượng được duyệt.',
+              }}
+            />
+          )}
+        </Card>
+
+        <Card
+          title="Dự án theo trạng thái"
+          actions={
+            <ButtonLink href={href('du-an')} variant="chu" small>
+              Mở danh sách dự án
+            </ButtonLink>
+          }
+        >
+          <DonutChart
+            title="Dự án theo trạng thái"
+            centerLabel="Tổng dự án"
+            unit="dự án"
+            segments={donut.segments}
+            loading={projectsState.loading && overview.duAn.length === 0}
+            onSelect={
+              donut.mode === 'giai-doan' && onSelectPhase
+                ? (seg) => {
+                    if (seg.key !== 'CHUA_PHAN_LOAI') onSelectPhase(seg.key);
+                  }
+                : undefined
+            }
+            empty={{
+              title: 'Chưa có dự án nào.',
+              hint: 'Các dự án bạn được xem sẽ hiện cơ cấu theo giai đoạn hoặc tình trạng ở đây.',
+            }}
+          />
+          <p className="ui-chu-phu ui-chu-nho">
+            {donut.mode === 'giai-doan'
+              ? 'Phân theo giai đoạn dự án đang cấu hình. Bấm một nhóm để lọc hoặc mở danh sách dự án.'
+              : 'Phân theo tình trạng theo dõi của các dự án bạn được xem. Bấm một nhóm để mở danh sách gốc.'}
+          </p>
+        </Card>
+      </div>
+
+      {/* Hàng 2: Phễu cơ hội dự thầu → nộp → trúng → ký + Cột ngang công nợ theo chủ đầu tư */}
+      <div className="ui-tq-luoi-2">
+        <Card
+          title="Phễu cơ hội dự thầu"
+          actions={
+            <ButtonLink href={href('dau-thau')} variant="chu" small>
+              Mở đấu thầu
+            </ButtonLink>
+          }
+        >
+          {bidsState.loading && !bidsState.data ? (
+            <FunnelChart title="Phễu cơ hội dự thầu" stages={[]} unit="gói" loading />
+          ) : bidsState.data?.kind === 'forbidden' ? (
+            <p className="ui-chu-phu">không được xem</p>
+          ) : (
+            <>
+              <FunnelChart
+                title="Phễu cơ hội dự thầu"
+                stages={funnelStages}
+                unit="gói"
+                empty={{
+                  title: 'Chưa có cơ hội dự thầu nào.',
+                  hint: 'Các cơ hội từ theo dõi → nộp hồ sơ → trúng thầu → chuyển dự án sẽ hiện ở đây.',
+                }}
+              />
+              <p className="ui-chu-phu ui-chu-nho">
+                Tổng hợp tích lũy theo danh sách cơ hội dự thầu (bỏ gói hủy). Bước cuối là gói trúng đã chuyển sang dự án để ký hợp đồng.
+              </p>
+            </>
+          )}
+        </Card>
+
+        <Card
+          title="Công nợ phải thu theo chủ đầu tư"
+          actions={
+            <ButtonLink href={href('du-an')} variant="chu" small>
+              Xem theo dự án
+            </ButtonLink>
+          }
+        >
+          {debtState.loading && !debtState.data ? (
+            <HorizontalBarChart title="Công nợ phải thu theo chủ đầu tư" items={[]} loading />
+          ) : debtState.data?.kind === 'forbidden' ? (
+            <p className="ui-chu-phu">không được xem</p>
+          ) : (
+            <>
+              <HorizontalBarChart
+                title="Công nợ phải thu theo chủ đầu tư"
+                items={investorDebtBars}
+                valueFormat="money"
+                empty={{
+                  title: 'Chưa có công nợ phải thu còn lại.',
+                  hint: 'Chỉ tính phần việc của 368 trên các hợp đồng nhận thầu bạn được xem dòng tiền.',
+                }}
+              />
+              <p className="ui-chu-phu ui-chu-nho">
+                Phần của 368 theo báo cáo công nợ; thanh đỏ là chủ đầu tư có khoản quá hạn thanh toán. Bấm thanh để mở sổ công nợ.
+              </p>
+            </>
+          )}
+        </Card>
+      </div>
+
+      {/* Hàng 3: Bảng dự án cập nhật gần đây + Danh sách việc sắp đến hạn */}
+      <div className="ui-tq-luoi-chinh">
+        <Card
+          title="Dự án cập nhật gần đây"
+          actions={
+            <ButtonLink href={href('du-an')} variant="chu" small>
+              Tất cả dự án
+            </ButtonLink>
+          }
+        >
+          <DataTable
+            caption="Dự án cập nhật gần đây"
+            columns={recentColumns}
+            rows={recentProjects}
+            rowKey={(r) => r.duAnId}
+            rowTone={(r) => (r.canChuY ? 'cho' : undefined)}
+            empty={{
+              title: 'Chưa có dự án nào được giao cho bạn.',
+              hint: 'Dự án có nhật ký thi công hoặc cập nhật mới nhất sẽ hiển thị ở đầu bảng.',
+            }}
+          />
+        </Card>
+
+        <Card
+          title="Việc sắp đến hạn"
+          actions={
+            <ButtonLink href={href('nhac-han')} variant="chu" small>
+              Trung tâm nhắc hạn
+            </ButtonLink>
+          }
+        >
+          <DueTaskList
+            items={dueTasks}
+            today={todayIso}
+            loading={remindersState.loading && !remindersState.data}
+            onToggle={toggleTask}
+            ariaLabel="Việc sắp đến hạn trên tổng quan"
+            empty={{
+              title: 'Không có việc nào sắp đến hạn.',
+              hint: 'Các hạn bảo lãnh, thanh toán, hóa đơn, nhật ký, nghiệm thu và mốc hợp đồng sẽ tự hiện ở đây.',
+            }}
+          />
+          {dueTasks.length > 0 && (
+            <p className="ui-chu-phu ui-chu-nho">
+              Ô đánh dấu dùng để rà soát trong phiên làm việc này, không thay đổi trạng thái chứng từ gốc. Bấm tên việc để mở phiếu gốc.
+            </p>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

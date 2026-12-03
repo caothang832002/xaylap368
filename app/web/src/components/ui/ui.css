@@ -3126,3 +3126,57 @@ button.ui-bieu-do-vanh-muc:hover,
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------ GD-7: bố cục Tổng quan lãnh đạo 2.0 */
+.ui-tq-20 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-4);
+  margin-bottom: var(--kc-5);
+}
+
+.ui-tq-luoi-2,
+.ui-tq-luoi-chinh {
+  display: grid;
+  gap: var(--kc-4);
+  align-items: start;
+}
+
+.ui-tq-luoi-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ui-tq-luoi-chinh {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.ui-tq-luoi-2 > .ui-the,
+.ui-tq-luoi-chinh > .ui-the {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.ui-tq-tom-tat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-2) var(--kc-4);
+  margin: 0 0 var(--kc-3);
+  padding: var(--kc-2) var(--kc-3);
+  background: var(--be-mat-phu);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  font-size: var(--co-chu-nho);
+  color: var(--chu-phu);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-tq-tom-tat strong {
+  color: var(--chu);
+}
+
+@media (max-width: 960px) {
+  .ui-tq-luoi-2,
+  .ui-tq-luoi-chinh {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,5 +1,6 @@
 // TQ-5 (docs/58 mục D.5): phần bổ sung của Tổng quan — ô số mới, chuỗi giá trị, biểu đồ dòng tiền,
 // lưới nhật ký, tiến độ, dự án cần chú ý, và thẻ vật tư. Mọi số lấy từ máy chủ, không tính lại.
+import { AlertTriangle, ClipboardCheck, Clock, FilePlus2, Percent, TrendingUp, Wallet } from 'lucide-react';
 import { type CSSProperties, type ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
@@ -33,17 +34,18 @@ export function MoneySupplement({ data }: { data: OverviewSupplement }) {
     <>
       <Card title="Số liệu bổ sung">
         <KpiRow>
-          <Kpi label="Phát sinh" value={dong(o.phatSinh)} note="đã chấp thuận và đang chờ, hợp đồng nhận thầu" />
-          <Kpi label="Sản lượng thực hiện tháng" value={dong(o.sanLuongThucHienThang)} note="nhật ký đã xác nhận trong tháng" />
-          <Kpi label="Sản lượng nghiệm thu tháng" value={<MoneyText value={o.sanLuongNghiemThuThang} />} note="phần 368, trong tháng đang xem" />
+          <Kpi label="Phát sinh" value={dong(o.phatSinh)} note="đã chấp thuận và đang chờ, hợp đồng nhận thầu" icon={<FilePlus2 />} href={href('du-an')} />
+          <Kpi label="Sản lượng thực hiện tháng" value={dong(o.sanLuongThucHienThang)} note="nhật ký đã xác nhận trong tháng" icon={<TrendingUp />} href={href('tong-quan/thi-cong')} />
+          <Kpi label="Sản lượng nghiệm thu tháng" value={<MoneyText value={o.sanLuongNghiemThuThang} />} note="phần 368, trong tháng đang xem" icon={<ClipboardCheck />} href={href('du-an')} />
           <Kpi
             label="Tỷ lệ đề nghị / sản lượng"
             value={ratio.nhan ?? (ratio.tyLePhanVan === null ? '—' : formatRateBp(ratio.tyLePhanVan))}
             tone={ratio.nhan ? 'nhap' : undefined}
             note={data.tyLeDeNghi.yNghia}
+            icon={<Percent />}
           />
-          <Kpi label="Dự án chậm tiến độ" value={o.soDuAnChamTienDo} tone={o.soDuAnChamTienDo > 0 ? 'loi' : 'dat'} note="có việc chậm mức đỏ trên bản tiến độ đang dùng" />
-          <Kpi label="Dự án có rủi ro" value={o.soDuAnRuiRo} tone={o.soDuAnRuiRo > 0 ? 'cho' : 'dat'} note="điểm chú ý lớn hơn 0" />
+          <Kpi label="Dự án chậm tiến độ" value={o.soDuAnChamTienDo} tone={o.soDuAnChamTienDo > 0 ? 'loi' : 'dat'} note="có việc chậm mức đỏ trên bản tiến độ đang dùng" icon={<Clock />} href={href('tong-quan/thi-cong')} />
+          <Kpi label="Dự án có rủi ro" value={o.soDuAnRuiRo} tone={o.soDuAnRuiRo > 0 ? 'cho' : 'dat'} note="điểm chú ý lớn hơn 0" icon={<AlertTriangle />} href={href('tong-quan/thi-cong')} />
         </KpiRow>
         <p className="ui-chu-phu ui-chu-nho">Thước đo sản lượng: {data.tyLeDeNghi.thuocDo}. {data.tyLeDeNghi.yNghia}</p>
       </Card>
@@ -55,6 +57,8 @@ export function MoneySupplement({ data }: { data: OverviewSupplement }) {
             value={profit.laiGop === null ? (profit.chuaGom > 0 ? <span className="ui-chu-phu">chưa đủ dữ liệu chi phí</span> : HIDDEN) : dong(profit.laiGop)}
             tone={profit.laiGop === null ? 'nhap' : profit.laiGop.startsWith('-') ? 'loi' : 'dat'}
             note={profit.ghiChu ?? 'chỉ cộng dự án đủ dữ liệu chi phí'}
+            icon={<Wallet />}
+            href={href('hieu-qua')}
           />
         </KpiRow>
         <DataTable
