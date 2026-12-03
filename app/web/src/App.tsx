@@ -52,6 +52,7 @@ import { ScheduleImportPage } from './pages/ScheduleImportPage';
 import { ScheduleProjectPage } from './pages/SchedulePage';
 import { CostProjectPage } from './pages/CostPage';
 import { OutputProjectPage } from './pages/OutputPage';
+import { ProductivityCatalogPage } from './pages/ProductivityCatalogPage';
 import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
 import { TimesheetCorrectionPage, TimesheetDetailPage, TimesheetEditPage, TimesheetProjectPage } from './pages/TimesheetPage';
 import { href, useRoute } from './router';
@@ -277,6 +278,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'gia-du-thau' && page && <BidEstimatePage id={route.id} />}
       {/* M17-4c: hồ sơ năng lực — công trình đã làm, chứng chỉ doanh nghiệp, nhân sự, thiết bị, tài chính năm, lọc theo tiêu chí. */}
       {route.page === 'ho-so-nang-luc' && page && <CapabilityPage tab={route.tab} id={route.id} />}
+      {/* M21-10b: năng suất – danh mục toàn công ty. */}
+      {route.page === 'nang-suat-danh-muc' && page && <ProductivityCatalogPage tab={route.tab} id={route.id} />}
       {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
       {/* M29-6: tin nhắn trên máy tính. Tài khoản ngoài bị chặn bởi `page` (chưa mở đến M29-9). */}
