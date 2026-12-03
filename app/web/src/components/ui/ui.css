@@ -2148,3 +2148,51 @@ span.ui-o-goi-y {
 .ui-hang-o > button {
   flex: 0 0 auto;
 }
+
+/* ------------------------------------------------------------ M9-11: so sánh báo giá, kiểm nhận trên điện thoại (docs/58 mục E.5) */
+/* Ô giá thấp nhất trên bảng so sánh báo giá: tô xanh bằng biến của theme.css. */
+.ui-bang td.ui-o-gia-thap-nhat {
+  background: var(--dat-nen);
+  color: var(--dat);
+  font-weight: 600;
+}
+
+.ui-so-sanh-o {
+  display: grid;
+  gap: var(--kc-1);
+  min-width: 148px;
+}
+
+.ui-so-sanh-chon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kc-1);
+  min-height: 32px;
+  font-size: var(--co-chu-nho);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-so-sanh-chon input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+}
+
+.ui-the-kiem-nhan {
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  background: var(--be-mat-phu);
+  padding: var(--kc-3);
+  display: grid;
+  gap: var(--kc-2);
+}
+
+.ui-the-kiem-nhan-dau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kc-2);
+}

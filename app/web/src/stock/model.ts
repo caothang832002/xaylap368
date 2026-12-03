@@ -12,9 +12,11 @@ export const STOCK_TABS = [
   ['phieu', 'Nhập, xuất', ['KHO_XEM']],
   ['de-xuat', 'Đề xuất', ['KHO_XEM', 'VAT_TU_DE_XUAT', 'VAT_TU_DE_XUAT_DUYET', 'DON_MUA_XEM']],
   ['dinh-muc', 'Định mức', ['KHO_XEM']],
+  ['bao-gia', 'Báo giá', ['BAO_GIA_LAP', 'BAO_GIA_CHON', 'DON_MUA_XEM', 'KHO_XEM_GIA', 'KHO_XEM']],
   ['don-mua', 'Đơn mua', ['DON_MUA_XEM']],
   ['hoa-don', 'Đối chiếu ba chiều', ['CONG_NO_NCC_XEM']],
   ['cong-no', 'Công nợ nhà cung cấp', ['CONG_NO_NCC_XEM']],
+  ['nha-cung-cap', 'Nhà cung cấp', ['NCC_DANH_GIA', 'BAO_GIA_LAP', 'BAO_GIA_CHON', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'KHO_XEM_GIA', 'KHO_XEM', 'KIEM_NHAN_LAP']],
 ] as const;
 export type StockTab = (typeof STOCK_TABS)[number][0];
 export const isStockTab = (value: string | undefined): value is StockTab => STOCK_TABS.some(([code]) => code === value);
@@ -121,6 +123,12 @@ export interface Voucher extends VoucherHeader {
   dong: VoucherLine[];
   /** Chỉ có ở phiếu xuất còn nháp: đối chiếu định mức theo số liệu hiện tại. */
   dinhMuc?: { canhBao: { dongId: string; muc: number; noiDung: string | null }[]; canDuyet: boolean; daDuyet: boolean };
+  /** M9-10: tóm tắt biên bản kiểm nhận gắn với phiếu nhập (null nếu chưa lập). */
+  kiemNhan?: { id: string; so: string; ketQuaChung: 'DAT' | 'DAT_MOT_PHAN' | 'KHONG_DAT'; ngayGio: string } | null;
+  /** M9-10 (PL-06): cảnh báo thiếu biên bản kiểm nhận hoặc chất lượng chờ thí nghiệm (CHUA_KIEM). */
+  canhBaoKiemNhan?: string[];
+  /** M9-10 (PL-06): cảnh báo khi phiếu xuất dùng vật tư đang ở trạng thái chờ thí nghiệm. */
+  canhBaoChatLuong?: string[];
 }
 
 export interface AwaitingOrder {

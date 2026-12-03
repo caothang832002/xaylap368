@@ -56,7 +56,10 @@ import {
 import { goTo } from './CreateForms';
 import { BoqContractSelect, BoqLineSelect, RequisitionLineLinks, useBoqChoices } from './StockBoq';
 import { OrderCreateForm, OtherVoucherFormCard, ReturnFormCard, SupplierInvoiceCreateForm, SupplierPayments } from './StockForms';
+import { ReceiptInspectionSection } from './StockInspection';
 import { CompanySupplierDebt, FreeReceiptFormCard, InvoiceAttachments, NormEditor, NormSettingForm, OrderEditForm, PurchasingConfigCard, RequisitionApproveForm, RequisitionEditForm, StockLedger, SuppliedMaterials, VoucherEditForm, VoucherPriceForm, VoucherTrace } from './StockMore';
+import { QuotationsTab } from './StockQuotations';
+import { SuppliersTab } from './StockSuppliers';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
 const HIDDEN_PRICE = 'không có quyền xem giá';
@@ -82,9 +85,11 @@ export function StockProjectPage({ projectId, tab, itemId }: { projectId: string
       {tab === 'phieu' && <VouchersTab projectId={projectId} warehouseId={itemId} />}
       {tab === 'de-xuat' && <RequisitionsTab projectId={projectId} requisitionId={itemId} />}
       {tab === 'dinh-muc' && <NormsTab projectId={projectId} contractId={itemId} />}
+      {tab === 'bao-gia' && <QuotationsTab projectId={projectId} requestId={itemId} />}
       {tab === 'don-mua' && <OrdersTab projectId={projectId} orderId={itemId} />}
       {tab === 'hoa-don' && <SupplierInvoicesTab projectId={projectId} invoiceId={itemId} />}
       {tab === 'cong-no' && <SupplierDebtTab projectId={projectId} />}
+      {tab === 'nha-cung-cap' && <SuppliersTab projectId={projectId} supplierId={itemId} />}
     </section>
   );
 }
@@ -593,6 +598,17 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
         </Table>
         {v.daCheGia && <p className="ui-chu-phu ui-chu-nho">Đơn giá và giá trị chỉ hiện với người được cấp quyền xem giá kho.</p>}
       </Card>
+
+      {v.loai === 'PHIEU_NHAP' && <ReceiptInspectionSection v={v} reload={reload} />}
+      {v.loai === 'PHIEU_XUAT' && v.canhBaoChatLuong && v.canhBaoChatLuong.length > 0 && (
+        <Notice passive tone="cho" title="Cảnh báo vật tư chờ thí nghiệm (PL-06)">
+          <ul className="ui-ds-gon">
+            {v.canhBaoChatLuong.map((w, idx) => (
+              <li key={idx}>{w}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
 
       {draft && canWrite && <VoucherEditForm key={`sua-${v.dong.map((d) => d.id).join()}`} v={v} onDone={reload} />}
       {canPriceVoucher(v) && !v.daCheGia && canSeePrice && <VoucherPriceForm key={`gia-${v.dong.map((d) => `${d.id}${d.donGia}`).join()}`} v={v} onDone={reload} />}

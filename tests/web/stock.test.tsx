@@ -123,10 +123,10 @@ describe('M9-5: hàm thuần của màn hình kho', () => {
 
   it('thẻ theo quyền, mức vượt định mức, nhãn tuổi nợ, đường dẫn và mục menu Vật tư kho (có ở thanh dưới điện thoại)', () => {
     const tabs = (me: Parameters<typeof visibleStockTabs>[0]) => visibleStockTabs(me, 'p1').map(([code]) => code);
-    expect(tabs(KEEPER)).toEqual(['ton-kho', 'phieu', 'de-xuat', 'dinh-muc']);
-    expect(tabs(ACCOUNTANT)).toEqual(['ton-kho', 'phieu', 'de-xuat', 'dinh-muc', 'don-mua', 'hoa-don', 'cong-no']);
+    expect(tabs(KEEPER)).toEqual(['ton-kho', 'phieu', 'de-xuat', 'dinh-muc', 'bao-gia', 'nha-cung-cap']);
+    expect(tabs(ACCOUNTANT)).toEqual(['ton-kho', 'phieu', 'de-xuat', 'dinh-muc', 'bao-gia', 'don-mua', 'hoa-don', 'cong-no', 'nha-cung-cap']);
     expect(tabs(ENGINEER)).toEqual([]);
-    expect(tabs(null)).toHaveLength(7); // chưa tải được thông tin người dùng: hiện đủ, máy chủ từ chối nếu thiếu quyền
+    expect(tabs(null)).toHaveLength(9); // chưa tải được thông tin người dùng: hiện đủ, máy chủ từ chối nếu thiếu quyền
     expect(visibleStockTabs(KEEPER, 'p2')).toEqual([]); // quyền ở dự án khác không tính
     expect([0, 1, 2, null].map(normTone)).toEqual(['dat', 'cho', 'loi', 'dat']);
     expect(['CHUA_CO_HAN', 'CHUA_DEN_HAN', '0-30', '16-45', 'TREN_90'].map(supplierAgingLabel)).toEqual(['Chưa có hạn', 'Chưa đến hạn', 'Quá hạn 0–30 ngày', 'Quá hạn 16–45 ngày', 'Quá hạn trên 90 ngày']);
@@ -166,7 +166,7 @@ describe('M9-5: tồn kho và nhập, xuất', () => {
     render(<StockProjectPage projectId="p1" tab="ton-kho" itemId={null} />);
     expect(await screen.findByRole('heading', { name: 'Vật tư, kho — Cầu giả lập' })).toBeInTheDocument();
     const tabs = screen.getByRole('navigation', { name: 'Các phần của vật tư, kho' });
-    await waitFor(() => expect(within(tabs).getAllByRole('link').map((a) => a.textContent)).toEqual(['Tồn kho', 'Nhập, xuất', 'Đề xuất', 'Định mức', 'Đơn mua', 'Đối chiếu ba chiều', 'Công nợ nhà cung cấp']));
+    await waitFor(() => expect(within(tabs).getAllByRole('link').map((a) => a.textContent)).toEqual(['Tồn kho', 'Nhập, xuất', 'Đề xuất', 'Định mức', 'Báo giá', 'Đơn mua', 'Đối chiếu ba chiều', 'Công nợ nhà cung cấp', 'Nhà cung cấp']));
     expect(within(tabs).getByRole('link', { name: 'Đơn mua' })).toHaveAttribute('href', '#/du-an/p1/kho/don-mua');
     const table = await screen.findByRole('table', { name: 'Tồn kho Kho công trình giả lập' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Mã vật tư', 'Tên vật tư', 'Đơn vị', 'Tồn', 'Giá bình quân (đồng)', 'Giá trị tồn (đồng)']);
