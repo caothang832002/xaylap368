@@ -1,6 +1,39 @@
-// GD-1, GD-5 (docs/60 mục 1, 15): bộ thành phần giao diện dùng chung. Từ sau GD-2, mọi màn hình mới phải dùng các thành phần này.
+// GD-1, GD-5, GD-6 (docs/60 mục 1, 15): bộ thành phần giao diện dùng chung. Từ sau GD-2, mọi màn hình mới phải dùng các thành phần này.
 export { AVATAR_PALETTE_SIZE, Avatar, avatarColorIndex, personInitials, type AvatarProps, type AvatarSize } from './Avatar';
 export { Button, ButtonLink, type ButtonVariant } from './Button';
+export {
+  AreaLineChart,
+  CHART_PALETTE_SIZE,
+  ChartFrame,
+  DonutChart,
+  FunnelChart,
+  HorizontalBarChart,
+  chartColorVar,
+  formatChartValue,
+  formatCompactMoney,
+  formatFullMoney,
+  formatPercentShare,
+  niceAxisScale,
+  toBigIntValue,
+  toChartNumber,
+  truncateChartLabel,
+  type AreaLineChartProps,
+  type AreaLinePoint,
+  type AreaLinePointSelect,
+  type AreaLineSeries,
+  type ChartColor,
+  type ChartEmptyConfig,
+  type ChartFrameProps,
+  type ChartLegendItem,
+  type ChartValue,
+  type ChartValueFormat,
+  type DonutChartProps,
+  type DonutSegment,
+  type FunnelChartProps,
+  type FunnelStage,
+  type HorizontalBarChartProps,
+  type HorizontalBarItem,
+} from './charts';
 export {
   Card,
   Collapsible,

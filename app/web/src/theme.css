@@ -103,6 +103,16 @@
   --av-7-nen: #ede9fe;
   --av-7-chu: #6d28d9;
 
+  /* GD-6 (docs/60 mục 15): tám màu biểu đồ đạt tương phản WCAG AA (≥ 4,5:1) trên nền thẻ sáng (--be-mat). */
+  --bd-mau-0: #4f46e5;
+  --bd-mau-1: #157347;
+  --bd-mau-2: #b45309;
+  --bd-mau-3: #0369a1;
+  --bd-mau-4: #b91c1c;
+  --bd-mau-5: #7c3aed;
+  --bd-mau-6: #0f766e;
+  --bd-mau-7: #475569;
+
   /* Tên biến cũ của các màn hình M1–M4 (styles.css): trỏ sang biến mới để màn hình cũ đổi theo ngay. */
   --bg: var(--nen);
   --surface: var(--be-mat);
@@ -196,4 +206,14 @@
   --av-6-chu: #fecdd3;
   --av-7-nen: #3b0764;
   --av-7-chu: #ddd6fe;
+
+  /* GD-6: tám màu biểu đồ đạt tương phản WCAG AA (≥ 4,5:1) trên nền thẻ tối (--be-mat). */
+  --bd-mau-0: #818cf8;
+  --bd-mau-1: #4ade80;
+  --bd-mau-2: #fbbf24;
+  --bd-mau-3: #38bdf8;
+  --bd-mau-4: #f87171;
+  --bd-mau-5: #c084fc;
+  --bd-mau-6: #2dd4bf;
+  --bd-mau-7: #94a3b8;
 }
