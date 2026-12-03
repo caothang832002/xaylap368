@@ -7,17 +7,19 @@
 //   trả lại – hủy; người lập, người trình không tự duyệt (IAM-02). Bản đã duyệt không sửa, đổi = bản mới có hiệu lực từ ngày mới.
 // - Thư viện bộ số liệu tham khảo: lọc loại công việc, trạng thái; chi tiết bộ (số liệu, ngày có số liệu, ngày bị loại có lý do, điều kiện
 //   thi công); sửa bộ nháp, trình, duyệt, trả lại, ngừng dùng. Đơn giá trực tiếp là null với người không có CHI_PHI_XEM (máy chủ che).
-// Định mức ghi đè theo dòng BOQ của hợp đồng (phạm vi DONG_BOQ) chỉ hiện để xem ở thẻ Gắn dòng BOQ; lập, nhập Excel loại này là việc sau.
+// - M21-10c (docs/54 mục 3.1, 4.5; docs/60 mục 18): định mức ghi đè theo dòng BOQ của hợp đồng (phạm vi DONG_BOQ) trong thẻ Gắn dòng BOQ —
+//   lập, sửa nháp, trình – duyệt – trả lại – hủy, nhập Excel theo mã dòng BOQ (đọc thử rồi ghi); dùng API hop-dong/:id/dinh-muc-hao-phi đã có.
+//   Định mức riêng dòng BOQ được dùng trước định mức theo loại công việc. Người lập, người trình không tự duyệt (IAM-02).
 // Giao diện theo docs/60, chỉ dùng bộ thành phần components/ui. Đây là định mức quản trị nội bộ của 368, không phải định mức nhà nước (PL-51).
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
-import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
+import { ActionButton, canDo, Status, useLoad, type Loaded, type Me } from '../components/common';
 import {
   Breadcrumb, Button, Card, CheckInput, Collapsible, DataTable, DateInput, Dialog, FormActions, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput, type Column,
 } from '../components/ui';
 import { formatDate, formatMoney, formatQuantity } from '../format';
 import {
-  applySuggestions, assignableWorkTypes, boqSavePayload, CATALOG_TABS, daysWithDataOf, excludedDaysPayload, hasApprovedNorm, initialBoqEdits, isOwnSubmission, laborRateOf,
+  applySuggestions, assignableWorkTypes, boqNormPayload, boqSavePayload, CATALOG_TABS, daysWithDataOf, excludedDaysPayload, hasApprovedBoqNorm, hasApprovedNorm, hasOpenBoqNorm, initialBoqEdits, isOwnSubmission, laborRateOf,
   MACHINE_UNIT_LABELS, NORM_SOURCE_LABELS, NORM_STATUS_LABELS, NORM_STATUS_TONES, normDraftFrom, normPayload, parentOptions, rateToInput, REFERENCE_KIND_LABELS,
   WORK_TYPE_STATUS_LABELS, workTypeIndentLabel,
   type BoqEdit, type BoqLinkList, type CatalogTab, type NormDraft, type NormImportResult, type NormView, type ReferenceSetDetail, type ReferenceSetFull, type WorkTypeRow,
@@ -130,7 +132,7 @@ function WorkTypesTab({ me }: { me: MeWithId | null }) {
 
 function BoqLinkEditor({ contractId, projectId, me, types }: { contractId: string; projectId: string; me: MeWithId | null; types: WorkTypeRow[] }) {
   const state = useLoad(() => api.get<BoqLinkList>(`/hop-dong/${contractId}/boq-loai-cong-viec`), [contractId]);
-  const norms = useLoad(() => api.get<{ phienBan: NormView[] }>(`/hop-dong/${contractId}/dinh-muc-hao-phi`).catch(() => ({ phienBan: [] as NormView[] })), [contractId]);
+  const norms = useLoad(() => api.get<{ phienBan: NormView[] }>(`/hop-dong/${contractId}/dinh-muc-hao-phi`), [contractId]);
   const [edits, setEdits] = useState<Record<string, BoqEdit> | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -197,10 +199,8 @@ function BoqLinkEditor({ contractId, projectId, me, types }: { contractId: strin
             {errors.length > 0 && <Notice tone="loi">{errors.join(' ')}</Notice>}
             <p className="ui-chu-phu">Một dòng BOQ một loại công việc. Hệ số quy đổi: số đơn vị chuẩn của loại công việc trên một đơn vị của dòng BOQ (mặc định 1). Gợi ý lấy theo mã, tên trùng với dòng đã gắn ở hợp đồng khác — chỉ là gợi ý, người gắn xác nhận.</p>
             <DataTable caption="Dòng BOQ và loại công việc" columns={cols} rows={list.dong} rowKey={(r) => r.dongBoqKey} empty={{ title: 'Hợp đồng chưa có dòng BOQ.' }} />
-            <Collapsible title="Định mức ghi đè theo dòng BOQ của hợp đồng (chỉ xem)">
-              <Status state={norms}>
-                {(n) => <NormTable caption="Định mức ghi đè theo dòng BOQ" rows={n.phienBan} boqLabel={(key) => list.dong.find((d) => d.dongBoqKey === key)?.maDong ?? '—'} />}
-              </Status>
+            <Collapsible title="Định mức ghi đè theo dòng BOQ của hợp đồng">
+              <BoqNormsSection contractId={contractId} versionId={list.phienBanId} lines={list.dong} me={me} canEdit={canEdit} state={norms} types={types} />
             </Collapsible>
           </>
         );
@@ -250,14 +250,23 @@ function NormTable({ caption, rows, onOpen, boqLabel }: { caption: string; rows:
   return <DataTable caption={caption} columns={cols} rows={rows} rowKey={(n) => n.id} empty={{ title: 'Chưa có phiên bản định mức nào.' }} />;
 }
 
-function NormForm({ types, sets, list, editing, onSaved, onClose }: { types: WorkTypeRow[]; sets: ReferenceSetFull[]; list: NormView[]; editing: NormView | null; onSaved: (n: NormView) => void; onClose: () => void }) {
+/** Đích của form định mức: theo loại công việc toàn công ty, hoặc ghi đè theo dòng BOQ của một hợp đồng (M21-10c). */
+type NormTarget = { kind: 'LOAI_CONG_VIEC' } | { kind: 'DONG_BOQ'; contractId: string; lines: BoqLinkList['dong'] };
+type BoqLine = BoqLinkList['dong'][number];
+const boqLineLabel = (l: BoqLine) => `${l.maDong ?? '(không mã)'} — ${l.noiDung}${l.donViDong ? ` (${l.donViDong})` : ''}`;
+
+function NormForm({ types, sets, list, editing, onSaved, onClose, target = { kind: 'LOAI_CONG_VIEC' } }: { types: WorkTypeRow[]; sets: ReferenceSetFull[]; list: NormView[]; editing: NormView | null; onSaved: (n: NormView) => void; onClose: () => void; target?: NormTarget }) {
   const machineConfig = useLoad(() => api.get<{ danhMucLoaiMay: string[] }>('/cau-hinh-may-thi-cong').catch(() => ({ danhMucLoaiMay: [] as string[] })), []);
   const [d, setD] = useState<NormDraft>(
     editing ? normDraftFrom(editing) : { loaiCongViecId: '', tuNgay: todayIso(), haoPhiNhanCong: '', may: [], nguon: 'NHAP_TAY', maBoThamKhao: '', lyDo: '', ghiChu: '' },
   );
+  const [boqLineKey, setBoqLineKey] = useState(editing?.dongBoqKey ?? '');
   const [errors, setErrors] = useState<string[]>([]);
-  const workTypeId = editing?.loaiCongViecId ?? d.loaiCongViecId;
-  const needsReason = workTypeId ? hasApprovedNorm(list.filter((n) => n.id !== editing?.id), workTypeId) : false;
+  const isBoq = target.kind === 'DONG_BOQ';
+  const line = isBoq ? (target.lines.find((l) => l.dongBoqKey === boqLineKey) ?? null) : null;
+  const others = list.filter((n) => n.id !== editing?.id);
+  const workTypeId = isBoq ? (editing?.loaiCongViecId ?? line?.daGan?.loaiCongViecId ?? '') : (editing?.loaiCongViecId ?? d.loaiCongViecId);
+  const needsReason = isBoq ? (boqLineKey ? hasApprovedBoqNorm(others, boqLineKey) : false) : (workTypeId ? hasApprovedNorm(others, workTypeId) : false);
   const approvedSets = sets.filter((s) => s.trangThai === 'DA_DUYET' && s.loaiCongViecId === workTypeId);
   const machineTypes = machineConfig.data?.danhMucLoaiMay ?? [];
   const setMachine = (i: number, patch: Partial<NormDraft['may'][number]>) => setD({ ...d, may: d.may.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
@@ -269,14 +278,30 @@ function NormForm({ types, sets, list, editing, onSaved, onClose }: { types: Wor
     setD({ ...d, maBoThamKhao: code, haoPhiNhanCong: labor ? rateToInput(labor) : d.haoPhiNhanCong, may: machines.length ? machines : d.may });
   };
   const submit = () => {
-    const { body, errors: errs } = normPayload(d, { creating: !editing, needsReason });
+    const { body, errors: errs } = isBoq ? boqNormPayload(d, boqLineKey, { creating: !editing, needsReason }) : normPayload(d, { creating: !editing, needsReason });
     setErrors(errs);
     if (!body) return Promise.reject(new Error('Định mức chưa hợp lệ; xem các dòng báo lỗi.'));
-    return editing ? api.put<NormView>(`/dinh-muc-hao-phi/${editing.id}`, body) : api.post<NormView>('/dinh-muc-hao-phi', body);
+    if (editing) return api.put<NormView>(`/dinh-muc-hao-phi/${editing.id}`, body);
+    return target.kind === 'DONG_BOQ' ? api.post<NormView>(`/hop-dong/${target.contractId}/dinh-muc-hao-phi`, body) : api.post<NormView>('/dinh-muc-hao-phi', body);
   };
+  const editingLabel = editing && isBoq ? (target.lines.find((l) => l.dongBoqKey === editing.dongBoqKey)?.maDong ?? 'dòng BOQ') : (editing?.maLoaiCongViec ?? '');
+  const title = editing
+    ? `Sửa nháp định mức ${editingLabel} — phiên bản ${editing.phienBan}`
+    : isBoq ? 'Lập định mức ghi đè cho dòng BOQ' : 'Lập phiên bản định mức hao phí';
   return (
-    <Dialog open title={editing ? `Sửa nháp định mức ${editing.maLoaiCongViec ?? ''} — phiên bản ${editing.phienBan}` : 'Lập phiên bản định mức hao phí'} onClose={onClose}>
-      {!editing && (
+    <Dialog open title={title} onClose={onClose}>
+      {isBoq && !editing && (
+        <SelectInput label="Dòng BOQ" required value={boqLineKey} onChange={(e) => { setBoqLineKey(e.target.value); setD({ ...d, maBoThamKhao: '' }); }}>
+          <option value="">— chọn —</option>
+          {target.lines.map((l) => <option key={l.dongBoqKey} value={l.dongBoqKey} disabled={hasOpenBoqNorm(list, l.dongBoqKey)}>{`${boqLineLabel(l)}${hasOpenBoqNorm(list, l.dongBoqKey) ? ' — đang có bản nháp/chờ duyệt' : ''}`}</option>)}
+        </SelectInput>
+      )}
+      {isBoq && line && (
+        line.daGan
+          ? <p className="ui-chu-phu">{`Loại công việc đã gắn: ${line.daGan.maLoaiCongViec} ${line.daGan.tenLoaiCongViec} — hao phí ghi trên một ${line.daGan.donViChuan ?? 'đơn vị chuẩn'} (hệ số quy đổi ${formatQuantity(line.daGan.heSoQuyDoi)}).`}</p>
+          : <Notice tone="cho">Dòng BOQ này chưa gắn loại công việc: vẫn lập được định mức ghi đè, nhưng nên gắn loại công việc trước để quy đổi về đơn vị chuẩn và lấy được bộ số liệu tham khảo.</Notice>
+      )}
+      {!isBoq && !editing && (
         <SelectInput label="Loại công việc" required value={d.loaiCongViecId} onChange={(e) => setD({ ...d, loaiCongViecId: e.target.value, maBoThamKhao: '' })}>
           <option value="">— chọn —</option>
           {assignableWorkTypes(types).map((t) => <option key={t.id} value={t.id}>{`${t.ma} ${t.ten} (${t.donViChuan ?? ''})`}</option>)}
@@ -288,7 +313,7 @@ function NormForm({ types, sets, list, editing, onSaved, onClose }: { types: Wor
         <option value="BO_THAM_KHAO">Lấy từ bộ số liệu tham khảo đã duyệt</option>
       </SelectInput>
       {d.nguon === 'BO_THAM_KHAO' && (
-        <SelectInput label="Bộ số liệu tham khảo" value={d.maBoThamKhao} onChange={(e) => useSet(e.target.value)} hint={approvedSets.length ? 'Chọn bộ sẽ điền sẵn giờ công/đv và giờ máy/đv của bộ; vẫn sửa được.' : 'Loại công việc này chưa có bộ đã duyệt.'}>
+        <SelectInput label="Bộ số liệu tham khảo" value={d.maBoThamKhao} onChange={(e) => useSet(e.target.value)} hint={approvedSets.length ? 'Chọn bộ sẽ điền sẵn giờ công/đv và giờ máy/đv của bộ; vẫn sửa được.' : (isBoq && !workTypeId ? 'Dòng BOQ chưa gắn loại công việc nên chưa có bộ để chọn.' : 'Loại công việc này chưa có bộ đã duyệt.')}>
           <option value="">— chọn —</option>
           {approvedSets.map((s) => <option key={s.id} value={s.ma}>{`${s.ma} (${formatDate(s.tuNgay)} – ${formatDate(s.denNgay)}, ${daysWithDataOf(s)} ngày)`}</option>)}
         </SelectInput>
@@ -323,31 +348,47 @@ function NormForm({ types, sets, list, editing, onSaved, onClose }: { types: Wor
   );
 }
 
-function NormImportDialog({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+/** Đích nhập Excel: theo loại công việc toàn công ty (mặc định) hoặc ghi đè theo mã dòng BOQ của một hợp đồng (M21-10c). */
+type ImportTarget = { kind: 'LOAI_CONG_VIEC' } | { kind: 'DONG_BOQ'; contractId: string; versionId: string | null };
+
+function NormImportDialog({ onDone, onClose, target = { kind: 'LOAI_CONG_VIEC' } }: { onDone: () => void; onClose: () => void; target?: ImportTarget }) {
+  const isBoq = target.kind === 'DONG_BOQ';
   const [file, setFile] = useState<File | null>(null);
   const [opts, setOpts] = useState({ ngayHieuLuc: todayIso(), lyDo: '' });
   const [result, setResult] = useState<NormImportResult | null>(null);
   const run = async (write: boolean) => {
     const form = new FormData();
     form.append('tep', file!);
-    const q = new URLSearchParams({ ngayHieuLuc: opts.ngayHieuLuc, ...(opts.lyDo.trim() ? { lyDo: opts.lyDo.trim() } : {}), ...(write ? { ghi: '1' } : {}) });
-    const r = await api.upload<NormImportResult>(`/dinh-muc-hao-phi/nhap-excel?${q.toString()}`, form);
+    const q = new URLSearchParams({
+      ngayHieuLuc: opts.ngayHieuLuc,
+      ...(opts.lyDo.trim() ? { lyDo: opts.lyDo.trim() } : {}),
+      ...(target.kind === 'DONG_BOQ' && target.versionId ? { phienBanId: target.versionId } : {}),
+      ...(write ? { ghi: '1' } : {}),
+    });
+    const base = target.kind === 'DONG_BOQ' ? `/hop-dong/${target.contractId}/dinh-muc-hao-phi/nhap-excel` : '/dinh-muc-hao-phi/nhap-excel';
+    const r = await api.upload<NormImportResult>(`${base}?${q.toString()}`, form);
     setResult(r);
     if (r.daGhi) onDone();
     return r;
   };
   return (
-    <Dialog open title="Nhập định mức hao phí từ Excel" onClose={onClose}>
-      <p className="ui-chu-phu">
-        Dùng <a href="#" onClick={(e) => { e.preventDefault(); void downloadFile('/tep-mau-dinh-muc-hao-phi', 'mau-dinh-muc-hao-phi-loai-cong-viec.xlsx'); }}>tệp mẫu</a>: mỗi dòng một mã loại công việc (nhiều loại máy thì nhiều dòng cùng mã). Mỗi loại công việc thành một phiên bản nháp, chưa có hiệu lực cho tới khi được duyệt.
-      </p>
+    <Dialog open title={isBoq ? 'Nhập định mức ghi đè theo dòng BOQ từ Excel' : 'Nhập định mức hao phí từ Excel'} onClose={onClose}>
+      {isBoq ? (
+        <p className="ui-chu-phu">
+          Dùng <a href="#" onClick={(e) => { e.preventDefault(); void downloadFile('/tep-mau-dinh-muc-hao-phi?phamVi=DONG_BOQ', 'mau-dinh-muc-hao-phi-boq.xlsx'); }}>tệp mẫu</a>: mỗi dòng một mã dòng BOQ của hợp đồng này (nhiều loại máy thì nhiều dòng cùng mã). Mỗi dòng BOQ thành một phiên bản nháp, chưa có hiệu lực cho tới khi được duyệt.
+        </p>
+      ) : (
+        <p className="ui-chu-phu">
+          Dùng <a href="#" onClick={(e) => { e.preventDefault(); void downloadFile('/tep-mau-dinh-muc-hao-phi', 'mau-dinh-muc-hao-phi-loai-cong-viec.xlsx'); }}>tệp mẫu</a>: mỗi dòng một mã loại công việc (nhiều loại máy thì nhiều dòng cùng mã). Mỗi loại công việc thành một phiên bản nháp, chưa có hiệu lực cho tới khi được duyệt.
+        </p>
+      )}
       <TextInput label="Tệp Excel định mức" type="file" accept=".xlsx" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); }} />
       <DateInput label="Ngày hiệu lực khi tệp không ghi" value={opts.ngayHieuLuc} onChange={(e) => { setOpts({ ...opts, ngayHieuLuc: e.target.value }); setResult(null); }} />
-      <TextInput label="Lý do điều chỉnh (bắt buộc với loại đã có bản duyệt)" value={opts.lyDo} onChange={(e) => { setOpts({ ...opts, lyDo: e.target.value }); setResult(null); }} />
+      <TextInput label={isBoq ? 'Lý do điều chỉnh (bắt buộc với dòng đã có bản duyệt)' : 'Lý do điều chỉnh (bắt buộc với loại đã có bản duyệt)'} value={opts.lyDo} onChange={(e) => { setOpts({ ...opts, lyDo: e.target.value }); setResult(null); }} />
       {result && (
         <Notice tone={result.loi.length ? 'loi' : 'dat'}>
           {result.daGhi ? `Đã tạo ${result.daTaoIds.length} phiên bản nháp. ` : 'Đọc thử: '}
-          {result.soDinhMuc} loại công việc hợp lệ từ {result.soDongDoc} dòng ở trang "{result.trangTinh}".
+          {result.soDinhMuc} {isBoq ? 'dòng BOQ' : 'loại công việc'} hợp lệ từ {result.soDongDoc} dòng ở trang "{result.trangTinh}".
           {result.loi.length > 0 && <span> {result.loi.slice(0, 10).join(' ')}{result.loi.length > 10 ? ` (còn ${result.loi.length - 10} lỗi)` : ''}</span>}
         </Notice>
       )}
@@ -360,14 +401,14 @@ function NormImportDialog({ onDone, onClose }: { onDone: () => void; onClose: ()
   );
 }
 
-function NormDetail({ norm, me, onChanged, onEdit }: { norm: NormView; me: MeWithId | null; onChanged: (n: NormView) => void; onEdit: () => void }) {
+function NormDetail({ norm, me, onChanged, onEdit, heading }: { norm: NormView; me: MeWithId | null; onChanged: (n: NormView) => void; onEdit: () => void; heading?: string }) {
   const [dialog, setDialog] = useState<'tra-lai' | 'huy' | null>(null);
   const canEdit = me === null || canDo(me, 'NANG_SUAT_SUA', norm.duAnId);
   const canApprove = me === null || canDo(me, 'NANG_SUAT_DUYET', norm.duAnId);
   const own = isOwnSubmission(norm, me?.id ?? null);
   return (
     <Card>
-      <h3>{`${norm.maLoaiCongViec ?? ''} ${norm.tenLoaiCongViec ?? ''} — phiên bản ${norm.phienBan}`}</h3>
+      <h3>{`${heading ?? `${norm.maLoaiCongViec ?? ''} ${norm.tenLoaiCongViec ?? ''}`} — phiên bản ${norm.phienBan}`}</h3>
       <p>
         <StatusBadge tone={NORM_STATUS_TONES[norm.trangThai]}>{NORM_STATUS_LABELS[norm.trangThai]}</StatusBadge>
         {` Hiệu lực từ ${formatDate(norm.tuNgay)} · giờ công/đv ${formatQuantity(norm.haoPhiNhanCong)}`}
@@ -402,6 +443,50 @@ function NormDetail({ norm, me, onChanged, onEdit }: { norm: NormView; me: MeWit
       {dialog === 'tra-lai' && <ReasonDialog title="Trả lại định mức" label="Lý do trả lại" onSubmit={(lyDo) => api.post<NormView>(`/dinh-muc-hao-phi/${norm.id}/tra-lai`, { lyDo }).then(onChanged)} onClose={() => setDialog(null)} />}
       {dialog === 'huy' && <ReasonDialog title="Hủy phiên bản định mức" label="Lý do hủy" onSubmit={(lyDo) => api.post<NormView>(`/dinh-muc-hao-phi/${norm.id}/huy`, { lyDo }).then(onChanged)} onClose={() => setDialog(null)} />}
     </Card>
+  );
+}
+
+/**
+ * M21-10c: định mức ghi đè theo dòng BOQ của hợp đồng (docs/54 mục 3.1, 4.5) — bảng phiên bản, chi tiết với trình – duyệt – trả lại – hủy,
+ * lập tay hoặc từ bộ tham khảo đã duyệt của loại công việc đã gắn, nhập Excel theo mã dòng BOQ. Quyền theo dự án của hợp đồng.
+ */
+function BoqNormsSection({ contractId, versionId, lines, me, canEdit, state, types }: {
+  contractId: string; versionId: string | null; lines: BoqLine[]; me: MeWithId | null; canEdit: boolean; state: Loaded<{ phienBan: NormView[] }>; types: WorkTypeRow[];
+}) {
+  const sets = useLoad(() => api.get<ReferenceSetFull[]>('/bo-tham-khao?trangThai=DA_DUYET').catch(() => [] as ReferenceSetFull[]), []);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [form, setForm] = useState<{ editing: NormView | null } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const labelOf = (key: string | null) => lines.find((l) => l.dongBoqKey === key)?.maDong ?? '—';
+  return (
+    <>
+      <p className="ui-chu-phu">Định mức riêng cho một dòng BOQ của hợp đồng này, được dùng trước định mức theo loại công việc. Bản đã duyệt không sửa; thay đổi là phiên bản mới có hiệu lực từ ngày mới. Người lập không tự duyệt.</p>
+      {canEdit && (
+        <FormActions>
+          <Button onClick={() => setForm({ editing: null })}>Lập định mức ghi đè</Button>
+          <Button variant="phu" onClick={() => setImporting(true)}>Nhập Excel theo mã dòng BOQ</Button>
+        </FormActions>
+      )}
+      <Status state={state}>
+        {(n) => {
+          const open = n.phienBan.find((x) => x.id === openId) ?? null;
+          const openLine = open ? lines.find((l) => l.dongBoqKey === open.dongBoqKey) : undefined;
+          return (
+            <>
+              <NormTable caption="Định mức ghi đè theo dòng BOQ" rows={n.phienBan} boqLabel={labelOf} onOpen={(x) => setOpenId(x.id)} />
+              {open && <NormDetail norm={open} me={me} heading={`Dòng ${openLine ? boqLineLabel(openLine) : labelOf(open.dongBoqKey)}`} onChanged={() => state.reload()} onEdit={() => setForm({ editing: open })} />}
+              {form && (
+                <NormForm
+                  types={types} sets={sets.data ?? []} list={n.phienBan} editing={form.editing} target={{ kind: 'DONG_BOQ', contractId, lines }}
+                  onSaved={(x) => { setOpenId(x.id); state.reload(); }} onClose={() => setForm(null)}
+                />
+              )}
+            </>
+          );
+        }}
+      </Status>
+      {importing && <NormImportDialog target={{ kind: 'DONG_BOQ', contractId, versionId }} onDone={state.reload} onClose={() => setImporting(false)} />}
+    </>
   );
 }
 
