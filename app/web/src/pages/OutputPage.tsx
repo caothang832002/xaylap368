@@ -595,12 +595,12 @@ function DailyTab({ projectId }: { projectId: string }) {
                   {r.dong.map((d) => {
                     const lv = rowLevel(d);
                     return (
-                      <button type="button" key={d.dongBoq.lineKey} className={`ui-sl-the ui-sl-the-${levelTone(lv) ?? 'nhap'}`} onClick={() => setOpen(d)} aria-label={`${name(d)}: ${lv ? LEVEL_LABELS[lv] : d.co.length ? 'thiếu số liệu' : 'chưa so được'}`}>
+                      <Button variant="phu" key={d.dongBoq.lineKey} className={`ui-sl-the ui-sl-the-${levelTone(lv) ?? 'nhap'}`} onClick={() => setOpen(d)} aria-label={`${name(d)}: ${lv ? LEVEL_LABELS[lv] : d.co.length ? 'thiếu số liệu' : 'chưa so được'}`}>
                         <strong>{name(d) || 'Dòng BOQ'}</strong>
                         <span>{formatQuantity(d.khoiLuong)} {d.dongBoq.donVi ?? ''} · {formatQuantity(d.danhGia.nhanCong.thucTe)} giờ công/{unit(d)}</span>
                         <span>{d.co.length ? d.co.map((c) => FLAG_LABELS[c]).join(', ') : lv ? LEVEL_LABELS[lv] : 'Chưa có định mức để so'}</span>
                         {r.duocXemTien && d.danhGia.donGia.thucTe !== null && <span>Đơn giá {formatMoney(d.danhGia.donGia.thucTe)} đ/{unit(d)}</span>}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
