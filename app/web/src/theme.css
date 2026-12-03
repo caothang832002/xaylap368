@@ -1,41 +1,48 @@
-/* GD-1 (docs/60 mục 1, 2): bộ biến thiết kế dùng chung. Mọi màn hình dùng biến ở đây, không viết màu, cỡ chữ rời rạc.
-   Các cặp chữ/nền dưới đây được bài kiểm thử tests/web/ui.test.tsx soát tương phản WCAG AA (≥ 4,5:1). */
+/* GD-1, GD-4 (docs/60 mục 1, 2, 15): bộ biến thiết kế dùng chung (Phong cách 2.0). Mọi màn hình dùng biến ở đây, không viết
+   màu, cỡ chữ rời rạc. Các cặp chữ/nền dưới đây được tests/web/ui.test.tsx và tests/web/ui-gd4.test.tsx soát tương phản
+   WCAG AA (≥ 4,5:1). */
 :root {
-  /* Nhận diện: xanh đậm tin cậy, cam công trường dùng tiết kiệm. */
-  --mau-chinh: #0b3d91;
-  --mau-chinh-dam: #082c6b;
-  --mau-chinh-nhat: #e8eef9;
+  /* Nhận diện 2.0: màu nhấn chính tím – xanh dương; màu nhấn phụ cam dùng tiết kiệm. */
+  --mau-chinh: #4f46e5;
+  --mau-chinh-dam: #4338ca;
+  --mau-chinh-nhat: #eef0ff;
+  --mau-chinh-sang: #6366f1;
+  --chu-tren-chinh: #ffffff;
   --mau-nhan: #f59e0b;
   --mau-nhan-nhat: #fef3c7;
-  --chu-tren-nhan: #111827;
+  --chu-tren-nhan: #0f172a;
 
-  /* Nền và chữ. */
-  --nen: #f4f6f9;
+  /* Nền xám tím rất nhạt, bề mặt thẻ trắng và chữ gần đen. */
+  --nen: #f4f5fb;
   --be-mat: #ffffff;
-  --be-mat-phu: #f9fafb;
-  --chu: #111827;
-  --chu-phu: #5b6472;
-  --vien: #e2e7ee;
-  --vien-dam: #c9d1dc;
+  --be-mat-phu: #f8f9fd;
+  --chu: #0f172a;
+  --chu-phu: #4b5568;
+  --vien: #e4e7f2;
+  --vien-dam: #cbd2e6;
 
-  /* Thanh menu trái (tối). */
-  --menu-nen: #0a2540;
-  --menu-nen-noi: #12365b;
-  --menu-chu: #c7d2e3;
+  /* Thanh menu trái: xanh đen đậm, mục đang chọn là khối tím bo tròn chữ trắng. */
+  --menu-nen: #0f172a;
+  --menu-nen-noi: #1e293b;
+  --menu-vien: #1e293b;
+  --menu-chu: #cbd5e1;
   --menu-chu-noi: #ffffff;
-  --menu-tieu-de: #9fb0c8;
+  --menu-tieu-de: #94a3b8;
+  --menu-chon-nen: #5b4ee6;
+  --menu-chon-chu: #ffffff;
 
-  /* Trạng thái: xanh lá (đạt, hiệu lực), vàng (sắp hạn, chờ), đỏ (quá hạn, lỗi), xám (nháp, hủy). */
-  --dat: #166534;
+  /* Màu ngữ nghĩa cố định: xanh lá (tốt/đúng hạn), cam (cần chú ý), đỏ (trễ/vượt), xám (chưa bắt đầu). */
+  --dat: #157347;
   --dat-nen: #dcfce7;
-  --cho: #92400e;
-  --cho-nen: #fef3c7;
+  --cho: #9a3412;
+  --cho-nen: #ffedd5;
   --loi: #b91c1c;
   --loi-nen: #fee2e2;
+  --chu-tren-loi: #ffffff;
   --nhap: #374151;
-  --nhap-nen: #e5e7eb;
-  --tin: #0b3d91;
-  --tin-nen: #e8eef9;
+  --nhap-nen: #eceef5;
+  --tin: #4338ca;
+  --tin-nen: #eef0ff;
 
   /* Chữ. */
   --phong: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -46,21 +53,26 @@
   --co-tieu-de-2: 18px;
   --co-so-lieu: 22px;
 
-  /* Khoảng cách, bo góc, bóng đổ. */
+  /* Khoảng cách, bo góc (thẻ 16px), bóng mềm (docs/60 mục 15). */
   --kc-1: 4px;
   --kc-2: 8px;
   --kc-3: 12px;
   --kc-4: 16px;
   --kc-5: 24px;
   --kc-6: 32px;
-  --bo-goc: 8px;
-  --bo-goc-lon: 12px;
-  --bong-nhe: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
-  --bong-noi: 0 8px 24px rgba(16, 24, 40, 0.16);
+  --the-dem: 20px;
+  --khung-dem: 28px;
+  --bo-goc: 10px;
+  --bo-goc-lon: 16px;
+  --bo-goc-menu: 12px;
+  --bong-nhe: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+  --bong-vua: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(15, 23, 42, 0.08);
+  --bong-noi: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
+  --bong-menu-chon: 0 4px 14px rgba(79, 70, 229, 0.32);
   --vung-bam: 44px;
   --menu-rong: 248px;
   --menu-rong-thu: 68px;
-  --thanh-tren-cao: 60px;
+  --thanh-tren-cao: 64px;
   --thanh-duoi-cao: 62px;
 
   /* M13-8b: tám màu nhạt phân biệt dự án trên bảng điều phối. */
@@ -80,7 +92,7 @@
   --muted: var(--chu-phu);
   --line: var(--vien);
   --accent: var(--mau-chinh);
-  --accent-text: #ffffff;
+  --accent-text: var(--chu-tren-chinh);
   --ok: var(--dat);
   --ok-bg: var(--dat-nen);
   --warn: var(--cho);
@@ -95,10 +107,57 @@
   background: var(--nen);
 }
 
-/* Điện thoại: chữ thân 16px (docs/60 mục 2). */
+/* Điện thoại: chữ thân 16px (docs/60 mục 2), khoảng đệm thẻ gọn hơn trên màn hẹp. */
 @media (max-width: 720px) {
   :root {
     --co-chu: 16px;
     --co-chu-nho: 14px;
+    --the-dem: 16px;
+    --khung-dem: 16px;
   }
+}
+
+/* GD-4 (docs/60 mục 15): bộ biến nền cho chế độ tối tùy chọn (mặc định là chế độ sáng ở :root). */
+[data-theme='toi'] {
+  --mau-chinh: #818cf8;
+  --mau-chinh-dam: #6366f1;
+  --mau-chinh-nhat: #1e1b4b;
+  --mau-chinh-sang: #a5b4fc;
+  --chu-tren-chinh: #0f172a;
+  --mau-nhan: #f59e0b;
+  --mau-nhan-nhat: #451a03;
+  --chu-tren-nhan: #0f172a;
+
+  --nen: #0b1120;
+  --be-mat: #111827;
+  --be-mat-phu: #1e293b;
+  --chu: #f1f5f9;
+  --chu-phu: #94a3b8;
+  --vien: #263248;
+  --vien-dam: #3b4a66;
+
+  --menu-nen: #090f1d;
+  --menu-nen-noi: #1a2438;
+  --menu-vien: #1a2438;
+  --menu-chu: #cbd5e1;
+  --menu-chu-noi: #ffffff;
+  --menu-tieu-de: #94a3b8;
+  --menu-chon-nen: #4f46e5;
+  --menu-chon-chu: #ffffff;
+
+  --dat: #4ade80;
+  --dat-nen: #052e16;
+  --cho: #fdba74;
+  --cho-nen: #431407;
+  --loi: #f87171;
+  --loi-nen: #450a0a;
+  --chu-tren-loi: #0f172a;
+  --nhap: #cbd5e1;
+  --nhap-nen: #1f2937;
+  --tin: #a5b4fc;
+  --tin-nen: #1e1b4b;
+
+  --bong-nhe: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --bong-vua: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.4);
+  --bong-noi: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
 }

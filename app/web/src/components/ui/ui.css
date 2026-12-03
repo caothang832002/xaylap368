@@ -55,7 +55,7 @@ a {
 
 .ui-nut-chinh {
   background: var(--mau-chinh);
-  color: #ffffff;
+  color: var(--chu-tren-chinh);
 }
 
 .ui-nut-chinh:hover:not(:disabled) {
@@ -75,7 +75,7 @@ a {
 
 .ui-nut-nguy-hiem {
   background: var(--loi);
-  color: #ffffff;
+  color: var(--chu-tren-loi);
 }
 
 .ui-nut-chu {
@@ -195,13 +195,14 @@ a {
 }
 
 /* ------------------------------------------------------------ Thẻ, ô số liệu, đầu trang */
+/* GD-4 (docs/60 mục 15): thẻ bo góc 16px (--bo-goc-lon), bóng mềm, khoảng thở rộng, tiêu đề thẻ đậm. */
 .ui-the {
   background: var(--be-mat);
   border: 1px solid var(--vien);
   border-radius: var(--bo-goc-lon);
   box-shadow: var(--bong-nhe);
-  padding: var(--kc-4);
-  margin-bottom: var(--kc-4);
+  padding: var(--the-dem);
+  margin-bottom: var(--kc-5);
 }
 
 .ui-the-loi {
@@ -218,12 +219,15 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: var(--kc-2);
-  margin-bottom: var(--kc-3);
+  margin-bottom: var(--kc-4);
 }
 
 .ui-the-dau h2 {
   margin: 0;
   font-size: var(--co-tieu-de-2);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--chu);
 }
 
 .ui-the-nut {
@@ -234,8 +238,8 @@ a {
 .ui-hang-so-lieu {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: var(--kc-3);
-  margin-bottom: var(--kc-4);
+  gap: var(--kc-4);
+  margin-bottom: var(--kc-5);
 }
 
 .ui-so-lieu {
@@ -244,7 +248,7 @@ a {
   border-left: 4px solid var(--mau-chinh);
   border-radius: var(--bo-goc-lon);
   box-shadow: var(--bong-nhe);
-  padding: var(--kc-3) var(--kc-4);
+  padding: var(--kc-4) var(--the-dem);
   min-width: 0;
   container-type: inline-size;
 }
@@ -299,12 +303,14 @@ a {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--kc-3);
-  margin-bottom: var(--kc-4);
+  margin-bottom: var(--kc-5);
 }
 
 .ui-dau-trang h1 {
   margin: 0;
   font-size: var(--co-tieu-de-1);
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.3;
 }
 
@@ -333,7 +339,7 @@ a {
 
 .ui-bang th,
 .ui-bang td {
-  padding: 10px var(--kc-3);
+  padding: 12px var(--kc-4);
   border-bottom: 1px solid var(--vien);
   text-align: left;
   vertical-align: top;
@@ -520,7 +526,7 @@ a {
   gap: var(--kc-1);
   overflow-x: auto;
   border-bottom: 1px solid var(--vien);
-  margin-bottom: var(--kc-4);
+  margin-bottom: var(--kc-5);
 }
 
 .ui-the-chon a {
@@ -541,7 +547,7 @@ a {
 
 .ui-the-chon a.active {
   color: var(--mau-chinh);
-  border-bottom-color: var(--mau-nhan);
+  border-bottom-color: var(--mau-chinh);
 }
 
 .ui-vi-tri ol {
@@ -580,7 +586,7 @@ a {
   align-items: center;
   justify-content: center;
   padding: var(--kc-4);
-  background: rgba(10, 37, 64, 0.55);
+  background: rgba(15, 23, 42, 0.55);
 }
 
 .ui-hop-thoai {
@@ -722,10 +728,10 @@ span.ui-o-goi-y {
 /* Danh sách thẻ (mỗi mục một thẻ) và danh sách gọn trong thẻ. */
 .ui-ds-the {
   list-style: none;
-  margin: 0 0 var(--kc-4);
+  margin: 0 0 var(--kc-5);
   padding: 0;
   display: grid;
-  gap: var(--kc-3);
+  gap: var(--kc-4);
 }
 
 .ui-ds-the > .ui-the {

@@ -50,13 +50,13 @@ afterEach(() => {
 });
 
 describe('GD-1: biến thiết kế', () => {
-  it('màu chính xanh đậm, màu nhấn cam; mọi cặp chữ/nền đạt tương phản WCAG AA (≥ 4,5:1)', () => {
-    expect(token('mau-chinh').toLowerCase()).toBe('#0b3d91');
+  it('màu chính tím – xanh dương (GD-4, docs/60 mục 15), màu nhấn cam; mọi cặp chữ/nền đạt tương phản WCAG AA (≥ 4,5:1)', () => {
+    expect(token('mau-chinh').toLowerCase()).toBe('#4f46e5');
     expect(token('mau-nhan').toLowerCase()).toBe('#f59e0b');
     const pairs: [string, string][] = [
       ['chu', 'nen'], ['chu', 'be-mat'], ['chu-phu', 'be-mat'], ['chu-phu', 'nen'], ['chu-phu', 'be-mat-phu'], ['mau-chinh', 'be-mat'], ['mau-chinh', 'mau-chinh-nhat'], ['mau-chinh', 'nen'],
       ['chu-tren-nhan', 'mau-nhan'], ['dat', 'dat-nen'], ['cho', 'cho-nen'], ['loi', 'loi-nen'], ['loi', 'be-mat'], ['nhap', 'nhap-nen'], ['tin', 'tin-nen'],
-      ['menu-chu', 'menu-nen'], ['menu-chu-noi', 'menu-nen-noi'], ['menu-tieu-de', 'menu-nen'], ['menu-chu', 'menu-nen-noi'],
+      ['menu-chu', 'menu-nen'], ['menu-chu-noi', 'menu-nen-noi'], ['menu-tieu-de', 'menu-nen'], ['menu-chu', 'menu-nen-noi'], ['menu-chon-chu', 'menu-chon-nen'],
     ];
     for (const [text, background] of pairs) expect(contrast(token(text), token(background)), `${text} trên ${background}`).toBeGreaterThanOrEqual(4.5);
     expect(contrast('#ffffff', token('mau-chinh'))).toBeGreaterThanOrEqual(4.5); // chữ trắng trên nút chính
