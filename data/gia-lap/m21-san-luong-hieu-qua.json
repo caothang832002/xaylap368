@@ -1,0 +1,48 @@
+{
+  "moTa": "Bộ giả lập M21 (việc M21-11c, docs/54 mục 6.5, 10): loại công việc, gắn dòng BOQ, định mức hao phí nội bộ đã duyệt, kế hoạch sản lượng đã duyệt, mục tiêu sản lượng công ty, hao hụt cho phép, cấu hình thuế hợp đồng — cho dự án giả lập của bộ M1 và hợp đồng nhận thầu của nó. Viết tay; tên người, tài khoản đều giả.",
+  "ghiChuViDu": "MỌI CON SỐ DƯỚI ĐÂY CHỈ LÀ VÍ DỤ để chạy thử màn hình Sản lượng, Hiệu quả, tổng quan lãnh đạo — không phải định mức, kế hoạch, mục tiêu, tỷ lệ hao hụt hay thuế suất của 368. Danh mục loại công việc thật và định mức hao phí nội bộ do phòng kỹ thuật, phòng kế hoạch 368 nhập (docs/54 mục 3.1, mục 9 điểm 5).",
+  "nguoiDung": [
+    { "khoa": "keHoach", "tenDangNhap": "phongkehoach.m21.gialap", "hoTen": "Phòng kế hoạch giả lập M21", "vaiTro": "PHONG_KE_HOACH", "theoDuAn": false },
+    { "khoa": "bgd1", "tenDangNhap": "bgd1.m21.gialap", "hoTen": "Ban giám đốc giả lập M21 (1)", "vaiTro": "BAN_GIAM_DOC", "theoDuAn": false },
+    { "khoa": "bgd2", "tenDangNhap": "bgd2.m21.gialap", "hoTen": "Ban giám đốc giả lập M21 (2)", "vaiTro": "BAN_GIAM_DOC", "theoDuAn": false },
+    { "khoa": "chiHuy", "tenDangNhap": "chihuytruong.m21.gialap", "hoTen": "Chỉ huy trưởng giả lập M21", "vaiTro": "CHI_HUY_TRUONG", "theoDuAn": true },
+    { "khoa": "giamDocDuAn", "tenDangNhap": "giamdocduan.m21.gialap", "hoTen": "Giám đốc dự án giả lập M21", "vaiTro": "GIAM_DOC_DU_AN", "theoDuAn": true },
+    { "khoa": "keToanTruong", "tenDangNhap": "ketoantruong.m21.gialap", "hoTen": "Kế toán trưởng giả lập M21", "vaiTro": "KE_TOAN_TRUONG", "theoDuAn": true }
+  ],
+  "loaiCongViec": [
+    { "khoa": "dap", "ma": "GL-DAP-K95", "ten": "Đắp nền đường K95 (giả lập)", "nhom": "NEN_DUONG", "donViChuan": "m3" },
+    { "khoa": "cpdd", "ma": "GL-CPDD-L1", "ten": "Móng cấp phối đá dăm loại I (giả lập)", "nhom": "MAT_DUONG", "donViChuan": "m3" },
+    { "khoa": "btmo", "ma": "GL-BT-MO", "ten": "Bê tông thân mố (giả lập)", "nhom": "CAU_MO_TRU", "donViChuan": "m3" }
+  ],
+  "ganBoq": [
+    { "dong": "DAP_D1", "loai": "dap" },
+    { "dong": "CPDD_D1", "loai": "cpdd" },
+    { "dong": "BT_MO_M1", "loai": "btmo" }
+  ],
+  "dinhMuc": [
+    { "loai": "dap", "tuNgay": "2026-01-01", "haoPhiNhanCong": "0.08", "may": [{ "loaiMay": "Máy lu", "donVi": "GIO_MAY", "haoPhi": "0.012" }, { "loaiMay": "Ô tô tự đổ", "donVi": "GIO_MAY", "haoPhi": "0.02" }], "ghiChu": "Hao phí ví dụ (giả lập), không phải định mức của 368." },
+    { "loai": "cpdd", "tuNgay": "2026-01-01", "haoPhiNhanCong": "0.15", "may": [{ "loaiMay": "Máy lu", "donVi": "GIO_MAY", "haoPhi": "0.025" }], "ghiChu": "Hao phí ví dụ (giả lập), không phải định mức của 368." },
+    { "loai": "btmo", "tuNgay": "2026-01-01", "haoPhiNhanCong": "2.4", "may": [{ "loaiMay": "Cần cẩu", "donVi": "GIO_MAY", "haoPhi": "0.3" }], "ghiChu": "Hao phí ví dụ (giả lập), không phải định mức của 368." }
+  ],
+  "keHoachSanLuong": {
+    "ghiChu": "Kế hoạch sản lượng ví dụ (giả lập) theo dòng BOQ; giá trị do phần mềm tự tính theo đơn giá hợp đồng.",
+    "dong": [
+      { "thang": 9, "dong": "DAP_D1", "khoiLuong": "1500" },
+      { "thang": 10, "dong": "DAP_D1", "khoiLuong": "1600" },
+      { "thang": 11, "dong": "DAP_D1", "khoiLuong": "1600" },
+      { "thang": 12, "dong": "DAP_D1", "khoiLuong": "1550" },
+      { "thang": 10, "dong": "CPDD_D1", "khoiLuong": "300" },
+      { "thang": 11, "dong": "CPDD_D1", "khoiLuong": "400" },
+      { "thang": 12, "dong": "CPDD_D1", "khoiLuong": "425" },
+      { "thang": 9, "dong": "BT_MO_M1", "khoiLuong": "30" },
+      { "thang": 10, "dong": "BT_MO_M1", "khoiLuong": "40" },
+      { "thang": 11, "dong": "BT_MO_M1", "khoiLuong": "40" },
+      { "thang": 12, "dong": "BT_MO_M1", "khoiLuong": "42" }
+    ]
+  },
+  "mucTieuCongTy": { "giaTri": "50000000000", "ghiChu": "Mục tiêu sản lượng năm ví dụ (giả lập), không phải mục tiêu của 368." },
+  "haoHutChoPhep": [
+    { "nhomVatTu": "Xi măng", "tyLeChoPhepPhanVan": 150, "dinhMucDaGomHaoHut": true, "hieuLucTu": "2026-01-01", "ghiChu": "Tỷ lệ ví dụ (giả lập), không phải quy định hao hụt của 368." }
+  ],
+  "cauHinhThue": { "donGiaGomThue": true, "thueSuatPhanVan": 1000, "ghiChu": "Thuế suất ví dụ cho hợp đồng giả lập; hợp đồng thật do kế toán nhập theo hợp đồng." }
+}
