@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gauge, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
+import { Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -183,6 +183,9 @@ export const MENU: MenuGroup[] = [
       // M12-7 (docs/48 mục 6.4): dự toán – thực tế, sổ chi phí, dự toán nội bộ của dự án đang chọn. Chỉ hiện với người xem được chi phí
       // (CHI_PHI_XEM — chỉ huy trưởng mặc định không có); trên điện thoại mở từ nút "Thêm".
       { id: 'chi-phi', label: 'Chi phí', icon: Coins, path: project('/chi-phi'), pages: ['chi-phi-du-an'], needsProject: true, anyPermission: ['CHI_PHI_XEM'] },
+      // M21-11 (docs/54 mục 6.2): hiệu quả kinh doanh — danh sách dự án (không cần chọn dự án), bấm vào một dự án. Chỉ người có
+      // HIEU_QUA_XEM (giám đốc dự án, kế toán trưởng, ban giám đốc); chỉ huy trưởng, kế toán không thấy. Trên điện thoại mở từ nút "Thêm".
+      { id: 'hieu-qua', label: 'Hiệu quả', icon: Percent, path: () => 'hieu-qua', pages: ['hieu-qua', 'hieu-qua-du-an'], anyPermission: ['HIEU_QUA_XEM'] },
       { id: 'dong-tien', label: 'Dòng tiền', icon: TrendingUp, path: project('/dong-tien'), pages: ['dong-tien-du-an'], needsProject: true, anyPermission: ['DONG_TIEN_XEM'] },
       { id: 'bao-lanh', label: 'Sổ bảo lãnh', icon: ShieldCheck, path: () => 'bao-lanh', pages: ['bao-lanh'] },
       // M15-4 (docs/51 mục M15.6): kết nối kế toán toàn công ty — hộp thư đi chứng từ, lỗi ánh xạ, ánh xạ, giao tiếp, kỳ quản trị, đối chiếu
@@ -288,6 +291,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'lap-thay-doi':
     case 'kho-du-an':
     case 'chi-phi-du-an':
+    case 'hieu-qua-du-an':
     case 'hien-truong-du-an':
     case 'camera-du-an':
     case 'ho-so-du-an':
