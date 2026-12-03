@@ -1,4 +1,4 @@
-// M21-9 (docs/54 mục 6.1, ba thẻ đầu): màn hình SẢN LƯỢNG của dự án.
+// M21-9 (docs/54 mục 6.1, ba thẻ đầu): màn hình SẢN LƯỢNG của dự án. Ba thẻ sau (Năng suất, Hao hụt, Huy động nguồn lực) là M21-10, ở OutputMore.tsx.
 // - Kế hoạch – thực hiện: chọn năm, hợp đồng, phiên bản kế hoạch đang so, thước đo chính; ô số liệu; bảng tháng × (kế hoạch, nhật ký,
 //   nghiệm thu, thanh toán, %) có dòng cộng quý; biểu đồ cột SVG tự vẽ (như Gantt M12); bảng theo hạng mục; bấm ô ra bản ghi gốc; xuất Excel.
 // - Kế hoạch: các phiên bản; lưới hạng mục/dòng BOQ × tháng (ô nhập khối lượng, dòng không có BOQ nhập giá trị); khởi tạo từ tiến độ, nhập
@@ -24,6 +24,7 @@ import {
 } from '../output/model';
 import { href } from '../router';
 import { useNarrow } from '../schedule/useNarrow';
+import { LossTab, ProductivityTab, ResourceTab } from './OutputMore';
 
 interface ContractOption {
   id: string;
@@ -637,6 +638,10 @@ export function OutputProjectPage({ projectId, tab }: { projectId: string; tab: 
         {tab === 'ke-hoach-thuc-hien' && <ActualTab projectId={projectId} />}
         {tab === 'ke-hoach' && <PlanTab projectId={projectId} meId={me.data?.id ?? null} />}
         {tab === 'gia-thanh-ngay' && <DailyTab projectId={projectId} />}
+        {/* M21-10: ba thẻ sau ở OutputMore.tsx. */}
+        {tab === 'nang-suat' && <ProductivityTab projectId={projectId} />}
+        {tab === 'hao-hut' && <LossTab projectId={projectId} />}
+        {tab === 'huy-dong' && <ResourceTab projectId={projectId} />}
       </Card>
     </>
   );

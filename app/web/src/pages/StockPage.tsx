@@ -695,16 +695,17 @@ export function RequisitionsTab({ projectId, requisitionId }: { projectId: strin
   );
 }
 
-function RequisitionCreateForm({ projectId }: { projectId: string }) {
+/** M21-10: `initial` điền sẵn form (ví dụ từ kế hoạch huy động M21) — chỉ điền, KHÔNG tạo đề xuất cho tới khi người lập bấm lưu. */
+export function RequisitionCreateForm({ projectId, initial, onCreated }: { projectId: string; initial?: RequisitionForm; onCreated?: (id: string) => void }) {
   const materials = useLoad(() => api.get<Material[]>('/vat-tu'), []);
-  const [form, setForm] = useState<RequisitionForm>(EMPTY_REQUISITION_FORM);
+  const [form, setForm] = useState<RequisitionForm>(initial ?? EMPTY_REQUISITION_FORM);
   // M9-8: hạng mục và dòng BOQ của từng dòng — có dòng BOQ thì máy chủ mới so đề xuất với nhu cầu theo định mức.
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]), [projectId]);
   const boq = useBoqChoices(projectId, form.ngay);
   const set = (change: Partial<RequisitionForm>) => setForm((f) => ({ ...f, ...change }));
   const setLine = (i: number, change: Partial<RequisitionForm['dong'][number]>) => set({ dong: form.dong.map((d, j) => (j === i ? { ...d, ...change } : d)) });
   return (
-    <Collapsible title="Lập đề xuất vật tư">
+    <Collapsible title="Lập đề xuất vật tư" defaultOpen={Boolean(initial)}>
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="ui-luoi-o">
           <DateInput label="Ngày đề xuất" value={form.ngay} onChange={(e) => set({ ngay: e.target.value })} />
@@ -734,7 +735,7 @@ function RequisitionCreateForm({ projectId }: { projectId: string }) {
           </Button>
         </div>
         <div className="ui-thanh">
-          <ActionButton action={async () => api.post<{ id: string }>(`/du-an/${projectId}/de-xuat-vat-tu`, toRequisitionPayload(form))} onDone={(created) => goTo(`du-an/${projectId}/kho/de-xuat/${(created as { id: string }).id}`)}>
+          <ActionButton action={async () => api.post<{ id: string }>(`/du-an/${projectId}/de-xuat-vat-tu`, toRequisitionPayload(form))} onDone={(created) => { const id = (created as { id: string }).id; onCreated?.(id); goTo(`du-an/${projectId}/kho/de-xuat/${id}`); }}>
             Lưu nháp đề xuất
           </ActionButton>
         </div>
