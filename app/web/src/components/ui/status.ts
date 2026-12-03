@@ -37,6 +37,9 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DA_NHAN: 'dat',
   DA_GIAO: 'dat',
   DA_XEM: 'dat',
+  // M22-1: trạng thái người xem ở trung tâm điều hành.
+  DA_GIAO_VIEC: 'dat',
+  TAM_AN: 'tin',
   DA_HACH_TOAN: 'dat',
   DA_XU_LY: 'dat',
   DA_THU_HOI: 'dat',
