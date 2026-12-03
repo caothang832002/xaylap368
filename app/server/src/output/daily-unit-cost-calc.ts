@@ -9,7 +9,7 @@
 // - Mức lệch (phần vạn) = (thực tế − định mức) ÷ định mức, làm tròn một lần nửa lên; vàng/đỏ theo ngưỡng cấu hình `sanLuong`.
 // - Ngày có cờ thiếu số liệu, ngày khối lượng dưới ngưỡng tối thiểu: KHÔNG đánh giá lệch (mức trống), vẫn hiện số thực tế.
 // - Định mức hao phí máy ghi theo CA thì chưa so với giờ máy (không có số giờ một ca chung) — hiện định mức kèm ghi chú.
-// - Hao hụt cho phép (cờ "định mức M9 chưa gồm hao hụt") là việc M21-7; ở bản này so thẳng với định mức M9.
+// - Hao hụt cho phép (M21-7): khi cờ "định mức M9 chưa gồm hao hụt", định mức vật tư truyền vào đây đã cộng tỷ lệ cho phép (normResolver).
 import { QUANTITY_SCALE, RATE_SCALE, roundMoney, type Money } from '../money/money.js';
 import { formatNormRate, NORM_SCALE } from '../stock/norm-calc.js';
 
