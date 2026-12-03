@@ -853,6 +853,11 @@ export class ProductivityNormsController {
     const problems: string[] = [];
     if (input.nguon === 'BO_THAM_KHAO' && !input.maBoThamKhao?.trim()) {
       problems.push('Nguồn từ bộ số liệu tham khảo phải ghi mã bộ số liệu (maBoThamKhao).');
+    } else if (input.nguon === 'BO_THAM_KHAO') {
+      // M21-6 (docs/54 mục 3.1, 4.5): chỉ lấy từ bộ số liệu tham khảo ĐÃ DUYỆT (bộ ngừng dùng, nháp, chờ duyệt không dùng được).
+      const set = await this.prisma.productivityReferenceSet.findUnique({ where: { code: input.maBoThamKhao!.trim() }, select: { status: true } });
+      if (!set) problems.push(`Không tìm thấy bộ số liệu tham khảo mã "${input.maBoThamKhao!.trim()}".`);
+      else if (set.status !== 'DA_DUYET') problems.push(`Bộ số liệu tham khảo "${input.maBoThamKhao!.trim()}" chưa được duyệt hoặc đã ngừng dùng.`);
     }
     const allowedMachines = await this.allowedMachineMap();
     const seen = new Set<string>();

@@ -99,6 +99,7 @@ import { MeetingsController } from './work/meetings.controller.js';
 import { KpiController } from './kpi/kpi.controller.js';
 import { OutputConfigController } from './output/output-config.controller.js';
 import { DailyUnitCostController, DailyUnitCostJobsService } from './output/daily-unit-cost.controller.js';
+import { ProductivityReferenceController } from './output/productivity-reference.controller.js';
 import { ProductivityNormsController } from './output/productivity-norms.controller.js';
 import { OutputPlansController } from './output/output-plans.controller.js';
 import { OutputActualController } from './output/output-actual.controller.js';
@@ -256,6 +257,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     PeriodicReportsController, // M20-4: báo cáo định kỳ — mẫu, tạo kỳ, lập, nộp chụp số liệu, xem, nhận xét, trả lại, kế hoạch kỳ sau thành việc, tổng hợp đơn vị
     OutputConfigController, // M21-1: cấu hình sanLuong
     DailyUnitCostController, // M21-5: giá thành theo ngày, dựng lại
+    ProductivityReferenceController, // M21-6: năng suất thực tế, bộ số liệu tham khảo, tra cứu cho M17-3
     WorkTypesController, // M21-1: danh mục loại công việc (cây), gắn dòng BOQ kèm hệ số quy đổi và gợi ý
     ProductivityNormsController, // M21-1: định mức hao phí nội bộ có hiệu lực, phiên bản, duyệt và nhập Excel
     OutputPlansController, // M21-2: kế hoạch sản lượng dự án (phiên bản, duyệt M14), mục tiêu sản lượng công ty
