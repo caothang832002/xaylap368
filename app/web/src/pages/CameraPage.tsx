@@ -219,9 +219,9 @@ export function ProgressTab({ projectId }: { projectId: string }) {
                     <ul className="cam-luoi">
                       {g.anh.map((p) => (
                         <li key={p.suKienId}>
-                          <button type="button" className="cam-nut-anh" aria-label={`Mở lớn ảnh ${p.tenCamera ?? p.maCamera ?? 'camera'} lúc ${clockText(p.luc)}`} onClick={() => setOpen(p)}>
+                          <Button variant="chu" className="cam-nut-anh" aria-label={`Mở lớn ảnh ${p.tenCamera ?? p.maCamera ?? 'camera'} lúc ${clockText(p.luc)}`} onClick={() => setOpen(p)}>
                             <AuthImage attachmentId={p.anhId} alt={`${p.tenCamera ?? p.maCamera ?? 'Camera'} lúc ${clockText(p.luc)}`} />
-                          </button>
+                          </Button>
                           <span className="ui-chu-nho">
                             {p.tenCamera ?? p.maCamera ?? 'Camera'} · {clockText(p.luc)}
                           </span>
