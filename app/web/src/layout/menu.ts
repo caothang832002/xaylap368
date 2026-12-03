@@ -1,12 +1,13 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
+import { Award, Banknote, Gauge, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
 import { BID_MENU_PERMISSIONS } from '../bidding/model';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
+import { CATALOG_MENU_PERMISSIONS } from '../output/catalog-model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
 import { CAMERA_MENU_PERMISSIONS } from '../camera/model';
@@ -138,6 +139,9 @@ export const MENU: MenuGroup[] = [
       // M21-9 (docs/54 mục 6.1): sản lượng của dự án đang chọn — kế hoạch – thực hiện, kế hoạch, giá thành ngày. Ai xem được dự án thì
       // xem được (giá trị đồng che ở máy chủ theo SAN_LUONG_XEM, tiền giá thành theo CHI_PHI_XEM). Trên điện thoại mở từ nút "Thêm".
       { id: 'san-luong', label: 'Sản lượng', icon: BarChart3, path: project('/san-luong'), pages: ['san-luong-du-an'], needsProject: true },
+      // M21-10b (docs/54 mục 6.3): năng suất – danh mục toàn công ty (loại công việc, gắn dòng BOQ, định mức hao phí nội bộ, thư viện bộ số
+      // liệu tham khảo); không cần chọn dự án; hiện với người có NANG_SUAT_SUA hoặc NANG_SUAT_DUYET; trên điện thoại mở từ nút "Thêm".
+      { id: 'nang-suat-danh-muc', label: 'Năng suất – danh mục', icon: Gauge, path: () => 'nang-suat', pages: ['nang-suat-danh-muc'], anyPermission: CATALOG_MENU_PERMISSIONS },
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).
       { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho' },

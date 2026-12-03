@@ -8,6 +8,7 @@ import { isCashflowTab, type CashflowTab } from './cashflow/model';
 import { isChangeTab, type ChangeTab } from './changes/model';
 import { isCostTab, type CostTab } from './cost/model';
 import { isOutputTab, type OutputTab } from './output/model';
+import { isCatalogTab, type CatalogTab } from './output/catalog-model';
 import { isDeadlineTab, type DeadlineTab } from './deadlines/model';
 import { isDossierTab, type DossierTab } from './dossier/model';
 import { isCameraTab, isReconKind, type CameraTab, type ReconKind } from './camera/model';
@@ -89,6 +90,7 @@ export type Route =
   | { page: 'gia-du-thau'; id: string }
   | { page: 'ho-so-nang-luc'; tab: CapabilityTab; id: string | null }
   | { page: 'quan-tri'; tab: AdminTab }
+  | { page: 'nang-suat-danh-muc'; tab: CatalogTab; id: string | null }
   | { page: 'tai-khoan' }
   | { page: 'viec-cua-toi' }
   | { page: 'giao-viec' }
@@ -286,6 +288,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'ke-toan') return { page: 'ke-toan', tab: isAccountingTab(parts[1]) ? parts[1] : 'hop-thu-di' };
   // M8-7: tài khoản của tôi (tự đổi mật khẩu).
   if (parts[0] === 'tai-khoan') return { page: 'tai-khoan' };
+  // M21-10b: năng suất – danh mục toàn công ty — nang-suat/<thẻ>[/<mã bộ số liệu tham khảo cần mở>].
+  if (parts[0] === 'nang-suat') return { page: 'nang-suat-danh-muc', tab: isCatalogTab(parts[1]) ? parts[1] : 'loai-cong-viec', id: isCatalogTab(parts[1]) ? (parts[2] ?? null) : null };
   // M8-5: quản trị — người dùng, tài khoản ngoài, nhật ký truy cập.
   if (parts[0] === 'quan-tri') return { page: 'quan-tri', tab: isAdminTab(parts[1]) ? parts[1] : 'nguoi-dung' };
   // M26-5: dự án mẫu — danh sách, chi tiết (cây, khối lượng, hồ sơ), tạo dự án theo bước.
