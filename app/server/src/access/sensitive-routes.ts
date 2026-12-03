@@ -59,6 +59,9 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'du-an/:projectId/chi-phi/bao-cao/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
   // M21-3 (docs/54 mục 4.10): báo cáo kế hoạch – thực hiện sản lượng theo đơn giá nhận thầu.
   { method: 'GET', path: 'du-an/:projectId/san-luong/thuc-hien/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
+  // M21-4 (docs/54 mục 4.10): báo cáo hiệu quả kinh doanh (doanh thu, chi phí, lãi) và tệp xuất của nó.
+  { method: 'GET', path: 'du-an/:projectId/hieu-qua', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
+  { method: 'GET', path: 'du-an/:projectId/hieu-qua/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
   // M13-3 (docs/49 mục 6.1): bảng công tháng có họ tên công nhân, ngày công, giờ làm thêm theo người (không có tiền).
   { method: 'GET', path: 'du-an/:projectId/cham-cong/bang-cong/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'projectId' },
   // M8-3 (PL-17): xuất dữ liệu cá nhân của một chủ thể theo yêu cầu.

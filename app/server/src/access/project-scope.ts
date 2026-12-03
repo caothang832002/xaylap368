@@ -163,6 +163,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   AccountingRefMismatch: 'projectId',
   // TQ-3 (docs/58 mục D.2): chốt tháng đủ dữ liệu chi phí. Việc M21-4 sẽ bổ sung dòng.
   ProfitSnapshot: 'projectId',
+  // M21-4 (docs/54 mục 3.3): dòng chốt hiệu quả tháng, cấu hình thuế của hợp đồng nhận thầu thuộc dự án.
+  ProfitSnapshotLine: 'projectId',
+  ContractRevenueSetting: 'projectId',
   // M26-3 (docs/58 mục C.2): người theo dõi và bước khởi tạo đánh dấu không áp dụng thuộc dự án.
   ProjectFollower: 'projectId',
   ProjectSetupWaiver: 'projectId',

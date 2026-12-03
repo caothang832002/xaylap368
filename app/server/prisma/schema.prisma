@@ -4613,16 +4613,63 @@ enum ProfitSnapshotStatus {
 
 /// Một tháng của dự án đã được coi là đủ dữ liệu chi phí. Đóng tháng (DA_CHOT) thì hiện lãi dù còn khoản mục chưa có bút toán.
 /// Không có dự toán đã duyệt thì vẫn chưa đủ, kể cả khi có dòng này.
+/// M21-4 (docs/54 mục 3.3, 4.3): thêm số chụp khi chốt, người chốt, hủy chốt có lý do. Dòng TQ-3 cũ (không có số) vẫn đọc được:
+/// báo cáo hiệu quả coi bản chốt không có số chụp là "chốt chưa có số" và tính trực tiếp.
 model ProfitSnapshot {
-  id        String               @id @default(uuid()) @db.Uuid
-  projectId String               @db.Uuid
+  id                 String               @id @default(uuid()) @db.Uuid
+  projectId          String               @db.Uuid
   /// Ngày đầu tháng.
-  month     DateTime             @db.Date
-  status    ProfitSnapshotStatus
-  createdAt DateTime             @default(now())
+  month              DateTime             @db.Date
+  status             ProfitSnapshotStatus
+  /// Cơ sở doanh thu dùng khi chốt (NGHIEM_THU, THANH_TOAN_CHOT, NHAT_KY_XAC_NHAN). Null với dòng TQ-3 cũ.
+  revenueBasis       String?
+  /// Doanh thu phần 368 trong tháng (sau tách thuế nếu có), chi phí sổ M12, sản lượng theo nhật ký — số chụp.
+  revenueAmount      BigInt?
+  costAmount         BigInt?
+  outputDiaryAmount  BigInt?
+  /// Có hợp đồng nào chưa tách thuế GTGT khi chốt.
+  vatNotSplit        Boolean?
+  lockedById         String?              @db.Uuid
+  lockedAt           DateTime?
+  cancelledById      String?              @db.Uuid
+  cancelledAt        DateTime?
+  cancelReason       String?
+  createdAt          DateTime             @default(now())
+
+  lines ProfitSnapshotLine[]
 
   @@unique([projectId, month])
   @@index([projectId, status])
+}
+
+/// M21-4: dòng chốt — hạng mục (trống = chung toàn dự án) × khoản mục chi phí (trống = dòng doanh thu).
+model ProfitSnapshotLine {
+  id               String         @id @default(uuid()) @db.Uuid
+  projectId        String         @db.Uuid
+  snapshotId       String         @db.Uuid
+  snapshot         ProfitSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  wbsNodeId        String?        @db.Uuid
+  costCodeId       String?        @db.Uuid
+  /// Số trong tháng (đồng).
+  amount           BigInt
+  /// Lũy kế từ đầu dự án đến cuối tháng (đồng).
+  cumulativeAmount BigInt
+
+  @@index([snapshotId])
+}
+
+/// M21-4 (docs/54 mục 3.3): cấu hình thuế của hợp đồng nhận thầu cho hiệu quả kinh doanh. Thuế suất KHÔNG có mặc định (kế toán nhập).
+model ContractRevenueSetting {
+  id               String   @id @default(uuid()) @db.Uuid
+  projectId        String   @db.Uuid
+  contractId       String   @unique @db.Uuid
+  /// Đơn giá hợp đồng đã gồm thuế GTGT chưa; null = theo cờ thuế của kỳ thanh toán M4 gần nhất (không cộng thuế = đã gồm thuế).
+  priceIncludesVat Boolean?
+  /// Thuế suất để tách (phần vạn); null = chưa nhập, báo cáo ghi "chưa tách thuế GTGT".
+  vatRateBp        Int?
+  updatedById      String?  @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 // ---------------------------------------------------------------- M15-3 (docs/51 mục M15.3, M15.4; FIN-03): kỳ quản trị và đối chiếu công nợ
