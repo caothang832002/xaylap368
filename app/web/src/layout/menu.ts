@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
+import { Award, Banknote, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -9,6 +9,7 @@ import { BID_MENU_PERMISSIONS } from '../bidding/model';
 import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
+import { CAMERA_MENU_PERMISSIONS } from '../camera/model';
 import { MACHINE_MENU_PERMISSIONS } from '../machines/model';
 import { KPI_MENU_PERMISSIONS } from '../kpi/model';
 import { HAUL_MENU_PERMISSIONS, MIXING_MENU_PERMISSIONS } from '../mixing/model';
@@ -139,6 +140,8 @@ export const MENU: MenuGroup[] = [
       // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường của dự án đang chọn. Ai xem được dự án thì xem được; trên điện
       // thoại mở từ nút "Thêm" (thanh dưới đã đủ năm mục).
       { id: 'hien-truong', label: 'Đề trình, tồn tại', icon: MessagesSquare, path: project('/hien-truong'), pages: ['hien-truong-du-an'], needsProject: true, externalRoles: EXTERNAL_SUPERVISION },
+      // M24-6 (docs/57 mục 6.1): camera của dự án đang chọn — người có CAMERA_XEM; không đặt lên thanh dưới điện thoại (mở từ "Thêm"); tài khoản ngoài không thấy.
+      { id: 'camera', label: 'Camera', icon: Camera, path: project('/camera'), pages: ['camera-du-an'], needsProject: true, anyPermission: CAMERA_MENU_PERMISSIONS },
       // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ theo cây thư mục của dự án đang chọn. Ai xem được dự án thì xem được.
       // Mục "Hồ sơ hoàn thành" giữ nguyên. Không đặt lên thanh dưới (đã đủ năm mục) — mở từ nút "Thêm".
       // Tài khoản ngoài chưa mở (M8-11). Ghi chú cho luồng A cập nhật docs/60 nằm ở GROK-BAO-CAO.md (Làn C không sửa docs/60).
@@ -251,6 +254,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'kho-du-an':
     case 'chi-phi-du-an':
     case 'hien-truong-du-an':
+    case 'camera-du-an':
     case 'ho-so-du-an':
     case 'kho-ho-so-du-an':
     case 'bao-hiem-bao-hanh-du-an':

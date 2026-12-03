@@ -1,0 +1,103 @@
+/* M24-6 (docs/57 mục 6): màn hình Camera. Chỉ dùng biến của theme.css; không viết kiểu rời rạc ngoài phần riêng của camera. */
+.cam-anh {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--bo-goc);
+  background: var(--be-mat-phu);
+}
+.cam-anh-nho {
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: var(--bo-goc);
+  background: var(--be-mat-phu);
+}
+.cam-khung-anh {
+  display: inline-block;
+  min-width: 96px;
+  min-height: 54px;
+  background: var(--be-mat-phu);
+  border-radius: var(--bo-goc);
+}
+.cam-luoi {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--kc-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cam-luoi > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-1);
+}
+.cam-luoi button.cam-nut-anh {
+  padding: 0;
+  border: 1px solid var(--vien);
+  background: var(--be-mat);
+  border-radius: var(--bo-goc);
+  cursor: pointer;
+  min-height: var(--vung-bam);
+}
+.cam-ngay {
+  margin: var(--kc-4) 0 var(--kc-2);
+  font-size: var(--co-chu);
+  font-weight: 600;
+}
+.cam-hang-loc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-3) var(--kc-4);
+  align-items: flex-end;
+  margin-bottom: var(--kc-3);
+}
+.cam-bieu-do {
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+}
+.cam-bieu-do .cam-cot-vao {
+  fill: var(--tin);
+}
+.cam-bieu-do .cam-cot-ra {
+  fill: var(--cho);
+}
+.cam-bieu-do text {
+  font-size: 9px;
+  fill: var(--chu-phu);
+}
+.cam-chu-giai {
+  display: flex;
+  gap: var(--kc-4);
+  font-size: var(--co-chu-nho);
+  color: var(--chu-phu);
+}
+.cam-thanh-thoi-gian {
+  width: 100%;
+}
+.cam-dieu-khien {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-2) var(--kc-3);
+  align-items: flex-end;
+  margin-top: var(--kc-3);
+}
+.cam-the-nho {
+  display: flex;
+  gap: var(--kc-3);
+  align-items: center;
+}
+@media (max-width: 720px) {
+  /* Trình chiếu toàn màn hình trên điện thoại. */
+  .ui-hop-thoai:has(.cam-trinh-chieu) {
+    width: 100%;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .cam-luoi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
