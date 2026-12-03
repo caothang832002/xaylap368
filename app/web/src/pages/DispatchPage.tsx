@@ -5,16 +5,18 @@
 //   không thêm thư viện lịch.
 // - Điện thoại: danh sách theo máy (tổ), mỗi hàng một dòng thời gian gọn (các đoạn điều động).
 // Giao diện không tự quyết trùng lịch, quyền hay nơi đang ở: đều do máy chủ (M13-8).
+// - M21-8b (docs/54 mục 4.9 gạch cuối): dưới tên mỗi loại máy (và đầu bảng tổ đội) có hàng "nhu cầu" theo tuần, đọc từ kế hoạch huy
+//   động của M21 (`GET /dieu-phoi/nhu-cau`); tuần thiếu tô đỏ kèm dự án thiếu. Máy chủ chưa trả hoặc từ chối thì không có hàng này.
 import { CalendarRange, Plus, TriangleAlert, Wrench } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { api } from '../api';
 import { ActionButton, canDo, errorText, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, Card, CheckInput, DateInput, Dialog, EmptyState, Notice, PageHeader, SelectInput, Skeleton, StatusBadge, Table, TextInput } from '../components/ui';
 import { todayVietnam } from '../diary/model';
-import { formatDate } from '../format';
+import { formatDate, formatQuantity } from '../format';
 import {
-  addDays, ASSIGNMENT_ACTION_LABELS, ASSIGNMENT_NEXT, assignmentsOn, isFree, KIND_LABELS, newAssignmentPayload, projectColors, segmentsOf, visibleDays, weekdayOf, weekStart, withDestinationKey,
-  type Assignment, type Movement, type ResourceKind,
+  addDays, ASSIGNMENT_ACTION_LABELS, ASSIGNMENT_NEXT, assignmentsOn, demandCellHasData, demandCellText, isFree, KIND_LABELS, newAssignmentPayload, projectColors, segmentsOf, visibleDays, weekdayOf, weekStart, withDestinationKey,
+  type Assignment, type BoardDemand, type DemandCell, type Movement, type ResourceKind,
 } from '../machines/dispatch';
 import { MACHINE_STATUS, type MachineBoard, type MachineRow } from '../machines/model';
 import { parseMoneyInput } from '../payments/model';
@@ -60,6 +62,10 @@ export function DispatchPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [projectFilter, setProjectFilter] = useState('');
   const [onlyFree, setOnlyFree] = useState(false);
+  const demand = useLoad(
+    () => (ready ? api.get<BoardDemand>(`/dieu-phoi/nhu-cau?tuNgay=${start}&soTuan=${span}${projectFilter ? `&duAnId=${projectFilter}` : ''}`).catch(() => null) : Promise.resolve(null)),
+    [ready, start, span, projectFilter],
+  );
   const [dialog, setDialog] = useState<{ mode: 'new'; targetId: string; label: string; day: string } | { mode: 'edit'; assignment: Assignment } | null>(null);
 
   const list = useMemo(() => (assignments.data?.dieuDong ?? []).map(withDestinationKey), [assignments.data]);
@@ -88,6 +94,13 @@ export function DispatchPage() {
   const groups = [...new Set(rows.map((r) => r.group))];
   const types = [...new Set((machines.data ?? []).map((m) => m.loaiMay))].sort();
   const today = todayVietnam();
+  const demandOf = new Map((demand.data?.may ?? []).map((m) => [m.loaiMay, m.tuan]));
+  const laborDemand = demand.data && demand.data.nhanCong.tuan.some(demandCellHasData) ? demand.data.nhanCong.tuan : null;
+  // Loại máy có nhu cầu nhưng không có nhóm nào trên bảng (chưa có máy loại đó, hoặc đang lọc): báo riêng dưới bảng.
+  const orphanDemand = kind === 'MAY' ? (demand.data?.may ?? []).filter((m) => !groups.includes(m.loaiMay) && (!typeFilter || m.loaiMay === typeFilter) && m.tuan.some(demandCellHasData)) : [];
+  const shortWeeks = demand.data
+    ? (kind === 'MAY' ? demand.data.may.flatMap((m) => m.tuan.filter((c) => c.coThieu).map((c) => ({ label: m.loaiMay, unit: 'giờ', c }))) : demand.data.nhanCong.tuan.filter((c) => c.coThieu).map((c) => ({ label: 'Nhân công', unit: 'công', c })))
+    : [];
 
   return (
     <section>
@@ -159,6 +172,11 @@ export function DispatchPage() {
                         ))}
                       </tr>
                     </thead>
+                    {kind === 'TO_DOI' && laborDemand && (
+                      <tbody>
+                        <DemandRow label="Nhu cầu nhân công" unit="công" cells={laborDemand} weeks={span} />
+                      </tbody>
+                    )}
                     {groups.map((g) => (
                       <tbody key={g}>
                         {kind === 'MAY' && (
@@ -168,6 +186,7 @@ export function DispatchPage() {
                             </th>
                           </tr>
                         )}
+                        {kind === 'MAY' && demandOf.get(g)?.some(demandCellHasData) && <DemandRow label={`Nhu cầu ${g}`} unit="giờ" cells={demandOf.get(g)!} weeks={span} />}
                         {rows
                           .filter((r) => r.group === g)
                           .map((r) => (
@@ -212,6 +231,21 @@ export function DispatchPage() {
                     ))}
                   </Table>
                 </div>
+                {orphanDemand.length > 0 && (
+                  <Notice tone="cho" title="Loại máy có nhu cầu nhưng không có máy trên bảng" passive>
+                    {orphanDemand.map((m) => `${m.loaiMay}: ${m.tuan.filter(demandCellHasData).map((c) => `tuần ${formatDate(c.tuNgay)} ${demandCellText(c, 'giờ', formatQuantity)}`).join('; ')}`).join('. ')}
+                  </Notice>
+                )}
+                {shortWeeks.length > 0 && (
+                  <ul className="ui-ds-gon bo-cuc-chi-dien-thoai" aria-label="Tuần thiếu nguồn lực">
+                    {shortWeeks.map((w) => (
+                      <li key={`${w.label}-${w.c.tuNgay}`}>
+                        <StatusBadge tone="loi">Thiếu</StatusBadge> Tuần {formatDate(w.c.tuNgay)} · {w.label}: {demandCellText(w.c, w.unit, formatQuantity)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {demand.data && (demand.data.may.length > 0 || laborDemand) && <p className="ui-chu-phu ui-chu-nho">{demand.data.nhan}{demand.data.vuotGioiHan ? ' Nhiều dự án quá, chỉ tính một phần — lọc theo dự án để xem đủ.' : ''}</p>}
                 <ul className="ui-ds-the bo-cuc-chi-dien-thoai" aria-label="Điều động theo máy, tổ">
                   {rows.map((r) => {
                     const segs = segmentsOf(list, r.id, days);
@@ -275,6 +309,22 @@ export function DispatchPage() {
         />
       )}
     </section>
+  );
+}
+
+/** Hàng "nhu cầu" theo tuần (mỗi ô phủ 7 ngày): cần – có – thiếu do máy chủ tính; tuần thiếu tô đỏ. */
+function DemandRow({ label, unit, cells, weeks }: { label: string; unit: string; cells: DemandCell[]; weeks: number }) {
+  return (
+    <tr className="ui-dp-nhu-cau">
+      <th scope="row" className="ui-dp-ten">
+        {label} ({unit})
+      </th>
+      {cells.slice(0, weeks).map((c) => (
+        <td key={c.tuNgay} colSpan={7} className={c.coThieu ? 'ui-dp-thieu' : undefined} aria-label={`${label} tuần ${formatDate(c.tuNgay)}: ${demandCellText(c, unit, formatQuantity)}`}>
+          {demandCellHasData(c) ? demandCellText(c, unit, formatQuantity) : '—'}
+        </td>
+      ))}
+    </tr>
   );
 }
 
