@@ -240,7 +240,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}
       {route.page === 'hien-truong-du-an' && page && <FieldworkProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} external={external} />}
       {/* M24-6: camera của dự án — Tổng quan, Ảnh tiến độ (tài khoản ngoài không xem). */}
-      {route.page === 'camera-du-an' && page && <CameraProjectPage projectId={route.id} tab={route.tab} />}
+      {route.page === 'camera-du-an' && page && <CameraProjectPage projectId={route.id} tab={route.tab} sub={route.sub} />}
       {route.page === 'ho-so-du-an' && page && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} />}
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}

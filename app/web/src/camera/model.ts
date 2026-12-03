@@ -6,6 +6,9 @@ import type { Tone } from '../components/ui';
 export const CAMERA_TABS = [
   ['tong-quan', 'Tổng quan'],
   ['anh-tien-do', 'Ảnh tiến độ'],
+  // M24-7 (docs/57 mục 6.1): thẻ Đối chiếu; thẻ Cảnh báo an toàn chờ phần máy chủ M24-5 nên mới hiện khung.
+  ['doi-chieu', 'Đối chiếu'],
+  ['canh-bao-an-toan', 'Cảnh báo an toàn'],
 ] as const;
 export type CameraTab = (typeof CAMERA_TABS)[number][0];
 export const isCameraTab = (value: string | undefined): value is CameraTab => CAMERA_TABS.some(([code]) => code === value);
@@ -175,4 +178,74 @@ export function nextFrame(index: number, total: number): number | null {
 export function frameDelayMs(speed: number): number {
   const s = Math.min(10, Math.max(1, Math.round(speed)));
   return Math.round(1000 / s);
+}
+
+// ----- M24-7: Đối chiếu (docs/57 mục 4.4, 6.1). Giao diện không tự tính lệch hay trạng thái: máy chủ trả sẵn.
+
+export type ReconKind = 'XE_KHO' | 'NGUOI_CHAM_CONG' | 'MAY_CA_MAY';
+export type ReconStatus = 'KHOP' | 'CHO_XEM' | 'DA_GIAI_THICH' | 'BO_QUA';
+export const RECON_KINDS: [ReconKind, string][] = [
+  ['XE_KHO', 'Xe – Kho'],
+  ['NGUOI_CHAM_CONG', 'Người – Chấm công'],
+  ['MAY_CA_MAY', 'Máy – Ca máy'],
+];
+export const isReconKind = (value: string | undefined): value is ReconKind => RECON_KINDS.some(([code]) => code === value);
+export const RECON_STATUS_LABELS: Record<string, string> = { KHOP: 'Khớp', CHO_XEM: 'Chờ xem', DA_GIAI_THICH: 'Đã giải thích', BO_QUA: 'Bỏ qua' };
+export const RECON_STATUS_TONE: Record<string, Tone> = { KHOP: 'dat', CHO_XEM: 'cho', DA_GIAI_THICH: 'nhap', BO_QUA: 'nhap' };
+/** Đơn vị của số đối chiếu: xe và người đếm theo lượt/người, máy tính theo phút (máy chủ ghi `donVi` trong chi tiết). */
+export const RECON_UNIT: Record<ReconKind, string> = { XE_KHO: 'lượt xe', NGUOI_CHAM_CONG: 'người', MAY_CA_MAY: 'phút' };
+
+export interface ReconRow {
+  id: string;
+  duAnId: string;
+  ngay: string;
+  loai: ReconKind;
+  doiTuong: string;
+  tenDoiTuong: string | null;
+  soCamera: number;
+  soHeThong: number | null;
+  chuaCoSoLieuHeThong: boolean;
+  lech: number | null;
+  tyLeLechPhanVan: number | null;
+  vuotNguong: boolean;
+  trangThai: ReconStatus;
+  lyDoTuDong: string | null;
+  lyDoGiaiThich: string | null;
+  soDaDoiSauGiaiThich: boolean;
+  nhan: string;
+  chiTiet: Record<string, unknown> | null;
+  tinhLuc: string;
+}
+export interface ReconList {
+  duAnId: string;
+  nhan: string;
+  doiChieu: ReconRow[];
+  tongKet: { khop: number; choXem: number; daGiaiThich: number; boQua: number };
+}
+
+/** Tỷ lệ lệch (phần vạn) thành chữ phần trăm có một chữ số thập phân; không có thì gạch ngang. */
+export function percentText(bp: number | null): string {
+  if (bp === null || bp === undefined) return '—';
+  return `${(bp / 100).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 1 })}%`;
+}
+/** Số nguyên có dấu cách nghìn kiểu Việt Nam; null (chưa có số liệu hệ thống) hiện gạch ngang. */
+export function countText(value: number | null): string {
+  return value === null || value === undefined ? '—' : value.toLocaleString('vi-VN');
+}
+export const reconStatusText = (status: string): string => RECON_STATUS_LABELS[status] ?? status;
+
+/** Chữ giải thích trạng thái một dòng: lý do tự động (chưa có số liệu, camera không phủ hết...) hoặc lý do người kiểm đã ghi. */
+export function reconReason(row: Pick<ReconRow, 'trangThai' | 'lyDoTuDong' | 'lyDoGiaiThich'>): string | null {
+  if (row.trangThai === 'DA_GIAI_THICH') return row.lyDoGiaiThich;
+  return row.lyDoTuDong;
+}
+
+/** Khoảng mất tín hiệu và giờ trong chi tiết đối chiếu (máy chủ ghi dưới `matTinHieu`, `theoGio`): đọc an toàn, thiếu thì rỗng. */
+export function reconHours(details: Record<string, unknown> | null): { gio: string; soLuot: number }[] {
+  const raw = details?.theoGio;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((x) => {
+    const o = x as { gio?: unknown; soLuot?: unknown };
+    return typeof o.gio === 'string' && typeof o.soLuot === 'number' ? [{ gio: o.gio, soLuot: o.soLuot }] : [];
+  });
 }

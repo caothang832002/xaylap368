@@ -9,7 +9,7 @@ import { isChangeTab, type ChangeTab } from './changes/model';
 import { isCostTab, type CostTab } from './cost/model';
 import { isDeadlineTab, type DeadlineTab } from './deadlines/model';
 import { isDossierTab, type DossierTab } from './dossier/model';
-import { isCameraTab, type CameraTab } from './camera/model';
+import { isCameraTab, isReconKind, type CameraTab, type ReconKind } from './camera/model';
 import { isFieldworkTab, type FieldworkTab } from './fieldwork/model';
 import { isStockTab, type StockTab } from './stock/model';
 import { isMachineSection, isMachineTab, type MachineSection, type MachineTab } from './machines/model';
@@ -58,7 +58,7 @@ export type Route =
   | { page: 'kho-du-an'; id: string; tab: StockTab; itemId: string | null }
   | { page: 'phieu-kho'; id: string }
   | { page: 'hien-truong-du-an'; id: string; tab: FieldworkTab; itemId: string | null }
-  | { page: 'camera-du-an'; id: string; tab: CameraTab }
+  | { page: 'camera-du-an'; id: string; tab: CameraTab; sub?: ReconKind }
   | { page: 'ho-so-du-an'; id: string; tab: DossierTab; itemId: string | null }
   | { page: 'kho-ho-so-du-an'; id: string; folderId: string | null; documentId: string | null }
   | { page: 'bao-hiem-bao-hanh-du-an'; id: string; tab: DeadlineTab; itemId: string | null }
@@ -161,7 +161,7 @@ export function parseRoute(hash: string): Route {
   // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường theo dự án — thẻ rồi tới phiếu đang mở.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'hien-truong') return { page: 'hien-truong-du-an', id: parts[1], tab: isFieldworkTab(parts[3]) ? parts[3] : 'de-trinh', itemId: parts[4] ?? null };
   // M24-6: camera theo dự án — thẻ Tổng quan, Ảnh tiến độ (thẻ Đối chiếu, Cảnh báo an toàn là việc M24-7).
-  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'camera') return { page: 'camera-du-an', id: parts[1], tab: isCameraTab(parts[3]) ? parts[3] : 'tong-quan' };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'camera') return { page: 'camera-du-an', id: parts[1], tab: isCameraTab(parts[3]) ? parts[3] : 'tong-quan', ...(isCameraTab(parts[3]) && parts[3] === 'doi-chieu' && isReconKind(parts[4]) ? { sub: parts[4] } : {}) };
   // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ theo dự án — thẻ rồi tới mục, lô, bản vẽ đang mở.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ho-so') return { page: 'ho-so-du-an', id: parts[1], tab: isDossierTab(parts[3]) ? parts[3] : 'hoan-thanh', itemId: parts[4] ?? null };
   // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ dự án. Không dùng "ho-so" — đường dẫn đó là hồ sơ hoàn thành (M6).

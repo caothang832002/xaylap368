@@ -25,7 +25,9 @@ export type ReminderKind =
   // M19-1 (docs/52 mục 4.1, 6.9): nhân viên đã nghỉ còn tài khoản hoạt động — không thuộc dự án; mở trang Quản trị để khóa tài khoản.
   | 'NHAN_SU'
   // M21-3 (docs/54 mục 4.2): sản lượng tháng theo nhật ký dưới ngưỡng kế hoạch. Màn hình nguồn (Sản lượng): việc M21-9.
-  | 'SAN_LUONG';
+  | 'SAN_LUONG'
+  // M24-7 (docs/57 mục 6.4): máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày. Màn hình nguồn: Camera của dự án.
+  | 'CAMERA';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -76,6 +78,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
   CONG_VIEC: 'Công việc', // M20-2: nhắc việc; màn hình M20-3
   SAN_LUONG: 'Sản lượng', // M21-3: sản lượng tháng dưới kế hoạch; màn hình M21-9
+  CAMERA: 'Camera', // M24-7: máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày
   NHAN_SU: 'Nhân sự', // M19-1: nhân viên đã nghỉ còn tài khoản; M19-2 thêm hợp đồng lao động, thử việc
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
@@ -109,6 +112,8 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
     return `cong-viec/${id}`;
   }
   if (loai === 'NHAN_SU') return 'quan-tri/nguoi-dung';
+  // M24-7: camera mất tín hiệu và đối chiếu mở thẻ tương ứng của dự án; máy phân tích (không thuộc dự án) chưa có màn hình quản trị (M24-8).
+  if (loai === 'CAMERA') return duAnId ? `du-an/${duAnId}/camera/${khoa?.includes('doi-chieu:') ? 'doi-chieu' : 'tong-quan'}` : null;
   if (!duAnId) return null;
   if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
   // M12-4: việc chậm, việc có nguy cơ trễ mốc hợp đồng — mở chi tiết công việc (mã của dòng nhắc là mã công việc; trang tự dò bản tiến độ).
