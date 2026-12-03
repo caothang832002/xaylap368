@@ -23,7 +23,9 @@ export type ReminderKind =
   // M20-2 (docs/53 mục 4.4): nhắc việc. Việc không gắn dự án vẫn mở được. Màn hình nguồn: việc M20-3.
   | 'CONG_VIEC'
   // M19-1 (docs/52 mục 4.1, 6.9): nhân viên đã nghỉ còn tài khoản hoạt động — không thuộc dự án; mở trang Quản trị để khóa tài khoản.
-  | 'NHAN_SU';
+  | 'NHAN_SU'
+  // M21-3 (docs/54 mục 4.2): sản lượng tháng theo nhật ký dưới ngưỡng kế hoạch. Màn hình nguồn (Sản lượng): việc M21-9.
+  | 'SAN_LUONG';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -73,6 +75,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   DAU_THAU: 'Đấu thầu', // M17-1, M17-2: chứng chỉ năng lực doanh nghiệp, hạn nộp thầu, hạn làm rõ (không thuộc dự án); màn hình M17-4
   MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
   CONG_VIEC: 'Công việc', // M20-2: nhắc việc; màn hình M20-3
+  SAN_LUONG: 'Sản lượng', // M21-3: sản lượng tháng dưới kế hoạch; màn hình M21-9
   NHAN_SU: 'Nhân sự', // M19-1: nhân viên đã nghỉ còn tài khoản; M19-2 thêm hợp đồng lao động, thử việc
 };
 export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
