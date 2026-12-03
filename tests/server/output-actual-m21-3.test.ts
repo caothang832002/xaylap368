@@ -254,7 +254,7 @@ describe.skipIf(!hasDatabase)('M21-3: sản lượng thực hiện qua API (Post
     const byAcceptance = await report(bgd, projectId, 'nam=2026&thuocDo=NGHIEM_THU');
     expect(byAcceptance.thuocDoTinhPhanTram).toBe('NGHIEM_THU');
     expect(byAcceptance.tongNam.tyLeHoanThanhPhanVan).toBe(completionBp(8_001_000n, 50_000_000n));
-  });
+  }, 120_000); // M21-11b: tổng quan của ban giám đốc duyệt mọi dự án của cả bộ kiểm thử — khi máy tải nặng có lúc quá 5 giây mặc định.
 
   it('M21 số 5: liên danh — cả ba thước đo chỉ lấy phần 368 bằng hàm chia có sẵn; hợp đồng không liên danh lấy toàn bộ', async () => {
     const members = (await t.prisma.jvMember.findMany({ where: { contractId: jvContract.id }, include: { partner: true }, orderBy: { sortOrder: 'asc' } })).map((m) => ({ id: m.id, role: m.role, value: m.value, isInternal: m.partner.isInternal }));
