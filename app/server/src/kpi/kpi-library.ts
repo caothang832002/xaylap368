@@ -5,6 +5,7 @@
 // - Số của 368 chỉ tính phần việc của 368 trong liên danh (CON-02), cùng hàm chia phần với tổng quan lãnh đạo (ownShare).
 // - Chỉ tiêu tự động áp cho đối tượng DU_AN. Bộ của đơn vị dùng chỉ tiêu nhập tay (bản này chưa gom số liệu theo đơn vị).
 // - M18-1b: thêm GIA_TRI_THANH_TOAN_CHOT_KY (M4) và VUOT_DINH_MUC (M9-2); mọi chỉ tiêu tự động đều có hàm tính.
+// - M21-11b (docs/54 mục 10): thêm SAN_LUONG_KY, HOAN_THANH_KE_HOACH_SAN_LUONG, TY_SUAT_LAI_GOP, HAO_HUT_VUOT (hàm ở kpi-output.ts).
 import { can, type UserContext } from '../access/user-context.js';
 import { periodValueOf } from '../cashflow/cashflow-queries.js';
 import { ownShare } from '../cashflow/debt-calc.js';
@@ -17,6 +18,7 @@ import { diaryConfirmDays } from '../reminders/reminder-center.service.js';
 import { scaled } from '../stock/stock-queries.js';
 import { linkPath } from '../work/work-links.js';
 import { ratioBp, type KpiDirection, type KpiUnit } from './kpi-calc.js';
+import { haoHutVuot, hoanThanhKeHoachSanLuong, sanLuongKy, tySuatLaiGop } from './kpi-output.js';
 
 export interface KpiRecord {
   loai: string;
@@ -48,6 +50,9 @@ export interface KpiContext {
   to: Date;
 }
 
+/** Quyền xem tiền của phân hệ gốc. M21-11b: thêm SAN_LUONG_XEM (giá trị sản lượng) và HIEU_QUA_XEM (lãi gộp). */
+export type KpiMoneyPermission = 'DONG_TIEN_XEM' | 'CHI_PHI_XEM' | 'SAN_LUONG_XEM' | 'HIEU_QUA_XEM';
+
 export interface AutoKpi {
   code: string;
   name: string;
@@ -56,7 +61,7 @@ export interface AutoKpi {
   appliesTo: readonly ('DU_AN' | 'DON_VI')[];
   description: string;
   /** Quyền xem tiền của phân hệ gốc (chỉ tiêu tiền). */
-  moneyPermission: 'DONG_TIEN_XEM' | 'CHI_PHI_XEM' | null;
+  moneyPermission: KpiMoneyPermission | null;
   coHam: boolean;
   compute?: (ctx: KpiContext) => Promise<KpiResult>;
   /**
@@ -314,6 +319,11 @@ export const AUTO_KPIS: readonly AutoKpi[] = [
   { code: 'DE_TRINH_DUNG_HAN', name: 'Đề trình, hỏi đáp trả lời đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: deTrinhDungHan, description: 'Số lượt đề trình và phiếu hỏi đáp có hạn trong kỳ được trả lời đến hết ngày hạn, chia tổng số (không tính đã hủy).' },
   { code: 'SU_CO_AN_TOAN', name: 'Sự việc an toàn', unit: 'SO_LUONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: suCoAnToan, description: 'Đếm sự việc loại an toàn ghi trong nhật ký có ngày trong kỳ, kèm số theo mức.' },
   { code: 'NO_QUA_HAN', name: 'Công nợ phải thu quá hạn', unit: 'DONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: 'DONG_TIEN_XEM', coHam: true, compute: noQuaHan, description: 'Công nợ phải thu quá hạn tại ngày cuối kỳ theo báo cáo công nợ, phần 368.' },
+  // M21-11b (docs/54 mục 10): chỉ tiêu đọc số của M21.
+  { code: 'SAN_LUONG_KY', name: 'Sản lượng trong kỳ (theo nhật ký)', unit: 'DONG', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'SAN_LUONG_XEM', coHam: true, compute: sanLuongKy, description: 'Cộng khối lượng các dòng nhật ký đã xác nhận có ngày trong kỳ nhân đơn giá phiên bản hợp đồng nhận thầu hiệu lực tại ngày nhật ký, phần của 368 (như màn hình Sản lượng).' },
+  { code: 'HOAN_THANH_KE_HOACH_SAN_LUONG', name: 'Hoàn thành kế hoạch sản lượng', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: hoanThanhKeHoachSanLuong, description: 'Sản lượng thực hiện (thước đo cấu hình, mặc định theo nhật ký) chia kế hoạch sản lượng đã duyệt của các tháng trong kỳ, phần của 368.' },
+  { code: 'TY_SUAT_LAI_GOP', name: 'Tỷ suất lãi gộp', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'HIEU_QUA_XEM', coHam: true, compute: tySuatLaiGop, description: 'Lãi gộp chia doanh thu phần 368 của các tháng trong kỳ (tháng đã chốt lấy bản chốt), như màn hình Hiệu quả. Số quản trị, không phải số kế toán.' },
+  { code: 'HAO_HUT_VUOT', name: 'Vật tư vượt hao hụt cho phép', unit: 'SO_LUONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: haoHutVuot, description: 'Đếm vật tư có tỷ lệ hao hụt thi công trong kỳ vượt hao hụt cho phép (chưa cấu hình thì vượt ngưỡng mức 2 của định mức kho), như bảng Hao hụt.' },
 ];
 
 export const AUTO_KPI_BY_CODE = new Map(AUTO_KPIS.map((k) => [k.code, k]));

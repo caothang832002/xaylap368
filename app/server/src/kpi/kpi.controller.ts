@@ -39,7 +39,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { gradeOf, gradeTableAt, gradeTableProblems, kpiCaNhanConfig, kpiCaNhanConfigFrom, KPI_CA_NHAN_SETTING_KEY, PERSONAL_KPI_BY_CODE, PERSONAL_KPIS, regulationNotice } from './kpi-personal.js';
 import { allocationWarnings, approvalWaitersOf, directManagerUserIdOf, managerStepBlocked, pendingStep, personalApprovalRouteOf, REVIEW_STEP_LABELS, stepDeadlines, type PersonalApprovalRoute, type ReviewStep } from './kpi-review.js';
 import { bandPoint, bandProblems, effectiveValue, formatPoint, periodProblem, totalPoint, weightProblems, type KpiBand, type KpiDirection } from './kpi-calc.js';
-import { AUTO_KPI_BY_CODE, AUTO_KPIS, type KpiRecord, type KpiResult } from './kpi-library.js';
+import { AUTO_KPI_BY_CODE, AUTO_KPIS, type KpiMoneyPermission, type KpiRecord, type KpiResult } from './kpi-library.js';
 
 const zInt = z.union([z.string().regex(/^-?\d{1,18}$/, 'Phải là số nguyên.'), z.number().int()]).transform((v) => BigInt(v));
 const zText = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -109,7 +109,7 @@ interface KpiMeta {
   direction: KpiDirection;
   appliesTo: readonly string[];
   manual: boolean;
-  moneyPermission: 'DONG_TIEN_XEM' | 'CHI_PHI_XEM' | null;
+  moneyPermission: KpiMoneyPermission | null;
   coHam: boolean;
   description: string | null;
   /** M18-1b: quyền xem số tiền từng bản ghi và ghi chú (giá trị chỉ tiêu vẫn hiện), ví dụ giá trị vượt định mức cần KHO_XEM_GIA. */

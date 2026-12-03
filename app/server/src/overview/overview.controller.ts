@@ -35,22 +35,12 @@ import { activeScheduleProgress } from '../cost/progress-cost.js';
 import { buildOverviewMaterials } from './overview-materials.js';
 import { buildOverviewSupplement } from './overview-supplement.js';
 import { phaseCodeWhere } from '../projects/setup-queries.js';
+import { mapLimited } from './overview-concurrency.js';
+import { buildOverviewOutput } from './overview-output.js';
 
 const OVERVIEW_CONCURRENCY = 4;
-
-/** Chạy `fn` cho từng phần tử, tối đa `limit` việc cùng lúc; kết quả theo đúng thứ tự đầu vào. */
-export async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return out;
-}
+// GL-6b: hàm chạy song song có giới hạn (chuyển sang overview-concurrency.ts ở M21-11b để phần sản lượng dùng chung).
+export { mapLimited };
 
 interface Settings {
   at: Date;
@@ -96,6 +86,12 @@ export class OverviewController {
   @Get('tong-quan/vat-tu')
   materials(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('giaiDoan') giaiDoan?: string) {
     return buildOverviewMaterials(this.prisma, me, { ngay, giaiDoan });
+  }
+
+  /** M21-11b (docs/54 mục 6.4): sản lượng tháng / kế hoạch tháng, lãi gộp lũy kế của từng dự án; khối sản lượng công ty năm. */
+  @Get('tong-quan/san-luong')
+  output(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('giaiDoan') giaiDoan?: string) {
+    return buildOverviewOutput(this.prisma, me, { ngay, giaiDoan });
   }
 
   /** M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt). */
