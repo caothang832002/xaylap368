@@ -464,6 +464,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M21-7: người thêm hao hụt cho phép, người ghi kiểm kê hiện trường — vết quản trị, chứng từ kiểm kê, giữ.
   'MaterialLossAllowance.createdById',
   'SiteMaterialCount.createdById',
+  // M21-8: người ghi, người xử lý ghi chú điều phối — vết điều hành, giữ.
+  'ResourcePlanNote.createdById',
+  'ResourcePlanNote.resolvedById',
   // M18-1: người lập chỉ tiêu tay, mẫu, bộ chỉ tiêu; người chốt, duyệt, nhập giá trị tay, điều chỉnh — vết quản trị, giữ.
   'KpiDefinition.createdById',
   'KpiTemplate.createdById',

@@ -170,6 +170,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   DailyUnitCost: 'projectId',
   // M21-7 (docs/54 mục 4.8): kiểm kê hiện trường thuộc dự án. Hao hụt cho phép (MaterialLossAllowance) là cấu hình toàn công ty, không có projectId.
   SiteMaterialCount: 'projectId',
+  // M21-8 (docs/54 mục 3.7): ghi chú điều phối của kế hoạch huy động thuộc dự án.
+  ResourcePlanNote: 'projectId',
   // M26-3 (docs/58 mục C.2): người theo dõi và bước khởi tạo đánh dấu không áp dụng thuộc dự án.
   ProjectFollower: 'projectId',
   ProjectSetupWaiver: 'projectId',

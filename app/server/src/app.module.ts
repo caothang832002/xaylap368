@@ -101,6 +101,7 @@ import { KpiController } from './kpi/kpi.controller.js';
 import { OutputConfigController } from './output/output-config.controller.js';
 import { DailyUnitCostController, DailyUnitCostJobsService } from './output/daily-unit-cost.controller.js';
 import { MaterialLossController } from './output/material-loss.controller.js';
+import { ResourcePlanController } from './output/resource-plan.controller.js';
 import { ProductivityReferenceController } from './output/productivity-reference.controller.js';
 import { ProductivityNormsController } from './output/productivity-norms.controller.js';
 import { OutputPlansController } from './output/output-plans.controller.js';
@@ -259,6 +260,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     PeriodicReportsController, // M20-4: báo cáo định kỳ — mẫu, tạo kỳ, lập, nộp chụp số liệu, xem, nhận xét, trả lại, kế hoạch kỳ sau thành việc, tổng hợp đơn vị
     OutputConfigController, // M21-1: cấu hình sanLuong
     DailyUnitCostController, // M21-5: giá thành theo ngày, dựng lại
+    ResourcePlanController, // M21-8: kế hoạch huy động nguồn lực (nhu cầu, khả năng đáp ứng, vật tư tháng), ghi chú điều phối
     MaterialLossController, // M21-7: hao hụt cho phép, kiểm kê hiện trường, bảng hao hụt thi công và hao hụt kho
     ProductivityReferenceController, // M21-6: năng suất thực tế, bộ số liệu tham khảo, tra cứu cho M17-3
     WorkTypesController, // M21-1: danh mục loại công việc (cây), gắn dòng BOQ kèm hệ số quy đổi và gợi ý
