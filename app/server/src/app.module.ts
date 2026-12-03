@@ -98,6 +98,7 @@ import { KpiController } from './kpi/kpi.controller.js';
 import { OutputConfigController } from './output/output-config.controller.js';
 import { ProductivityNormsController } from './output/productivity-norms.controller.js';
 import { OutputPlansController } from './output/output-plans.controller.js';
+import { OutputActualController } from './output/output-actual.controller.js';
 import { WorkTypesController } from './output/work-types.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { EmployeesController } from './personnel/employees.controller.js';
@@ -250,6 +251,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     WorkTypesController, // M21-1: danh mục loại công việc (cây), gắn dòng BOQ kèm hệ số quy đổi và gợi ý
     ProductivityNormsController, // M21-1: định mức hao phí nội bộ có hiệu lực, phiên bản, duyệt và nhập Excel
     OutputPlansController, // M21-2: kế hoạch sản lượng dự án (phiên bản, duyệt M14), mục tiêu sản lượng công ty
+    OutputActualController, // M21-3: sản lượng thực hiện ba thước đo, phần 368, báo cáo kế hoạch – thực hiện, xuất Excel
     ReportsController, // M25-1: khung danh mục báo cáo dựng sẵn, cấu hình baoCao, SavedReportRun và báo cáo tồn kho trong kỳ
     CameraIngestController, // M24-2: cổng nhận sự kiện camera (ký HMAC, không dùng mã đăng nhập)
     CameraJobsController, // M24-2: chạy tiến trình mất tín hiệu và thời hạn lưu theo yêu cầu

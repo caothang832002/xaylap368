@@ -28,6 +28,7 @@ import { capabilityReminders } from '../bidding/capability-reminders.js';
 import { workReminders } from '../work/work-reminders.js';
 import { meetingReminders } from '../work/meeting-reminders.js';
 import { hrReminders, keyPersonnelCertificateReminders } from '../personnel/hr-reminders.js';
+import { outputReminders } from '../output/output-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -44,7 +45,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC', 'NHAN_SU', 'CUOC_HOP', 'CAMERA'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC', 'NHAN_SU', 'CUOC_HOP', 'CAMERA', 'SAN_LUONG'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -83,6 +84,8 @@ export class ReminderCenterService {
       ...(await scheduleReminders(this.prisma, me, at, thresholds)),
       // M12-6 (docs/48 mục 4.6): ô hạng mục × khoản mục sắp vượt, vượt dự toán (người có CHI_PHI_XEM).
       ...(await costReminders(this.prisma, me, at)),
+      // M21-3 (docs/54 mục 4.2): sản lượng tháng theo nhật ký dưới ngưỡng kế hoạch (giám đốc dự án, chỉ huy trưởng; một lần mỗi tháng mỗi dự án).
+      ...(await outputReminders(this.prisma, me, at)),
       // M13-2 (docs/49 mục 6.7): thẻ chấm công chưa duyệt quá số ngày cấu hình (người có CHAM_CONG_DUYET).
       ...(await timesheetReminders(this.prisma, me, at)),
       // M13-5 (docs/49 mục 6.7): bảo dưỡng đến hạn, sắp đến hạn, lệnh sửa chữa tồn, tiêu hao nhiên liệu bất thường.
