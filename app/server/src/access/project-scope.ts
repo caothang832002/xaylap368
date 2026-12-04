@@ -215,6 +215,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
 export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
+  AssistantConversation:
+    'Phiên hỏi đáp của trợ lý (M22-4): projectId chỉ là dự án đang chọn lúc hỏi. Bộ điều khiển src/assistant/assistant.controller.ts chỉ đọc phiên của chính người hỏi; quản trị AI (AI_QUAN_TRI toàn công ty) xem vết. Số liệu trong câu trả lời đã lọc theo quyền người hỏi lúc hỏi.',
+  AssistantTerm:
+    'Từ điển nghiệp vụ của trợ lý (M22-4): danh mục toàn công ty, projectId chỉ là bí danh dự án. Chỉ AI_QUAN_TRI toàn công ty đọc, sửa (src/assistant/assistant.controller.ts); trợ lý chỉ dùng bí danh trỏ vào dự án trong phạm vi người hỏi (kế hoạch ngoài phạm vi bị bỏ).',
   ReferenceProject:
     'Công trình đã làm của kho hồ sơ năng lực (M17-1): danh mục toàn công ty, projectId chỉ là liên kết tùy chọn tới dự án trong phần mềm. Phòng kế hoạch không có DU_AN_XEM mà vẫn lập, lọc kho. Bộ điều khiển src/bidding/capability.controller.ts kiểm quyền NANG_LUC_XEM / NANG_LUC_SUA.',
   AccessLog: 'Nhật ký truy cập (M8-2): hệ thống ghi; chỉ người có quyền NHAT_KY_TRUY_CAP_XEM toàn công ty đọc (src/access/access-log.controller.ts).',
