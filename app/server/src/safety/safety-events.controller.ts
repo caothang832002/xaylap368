@@ -15,10 +15,16 @@
 //   API nào khác, không có công cụ trợ lý M22 nào đọc bảng này (PL-17).
 // - Gợi ý sự việc an toàn cho nhật ký M2 cùng ngày (người lập nhật ký chấp nhận mới vào; không tự ghi).
 // - Quan sát từ nguồn ngoài (SafetyObservation): CHO_XAC_NHAN không vào chỉ số, không sinh tồn tại; xác nhận mới sinh; BAO_SAI giữ lại.
+// - M23-5b (docs/56 mục 4.5, 4.8; kiểm thử M23 số 13): tài khoản ngoài. Thầu phụ (SU_CO_BAO, @ExternalAllowed THAU_PHU) báo nhanh sự cố,
+//   suýt xảy ra của dự án mình (chỉ các trường báo nhanh; đối tác tự gắn là đối tác của tài khoản) và xem sự cố mình báo hoặc gắn đối tác
+//   mình. Tư vấn giám sát xem sự cố của dự án khi ExternalAccessSetting.supervisorSafety bật (mặc định tắt). Cả hai chỉ nhận bản rút gọn
+//   (externalOut): không người liên quan, lời khai, điều tra, nghĩa vụ, ghi chú; tên người báo luôn ẩn (trừ chính người báo) — PL-17.
+//   Lọc dòng ở src/access/external-access.ts (safetyEventCondition).
 // Mọi truy vấn dữ liệu dự án đi qua lớp lọc phạm vi (forUser).
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
+import { ExternalAllowed, externalGateOpen } from '../access/external-access.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { lockEvidence } from '../attachments/field-evidence.js';
@@ -66,6 +72,18 @@ const EventCreate = z.object({
   moTa: z.string().trim().min(1, 'Ghi một dòng mô tả sự việc.').max(2000),
   anTen: z.boolean().optional(),
   ...Optional,
+}).strict();
+/** M23-5b: tài khoản ngoài (thầu phụ) chỉ gửi các trường báo nhanh; tham chiếu nội bộ (hạng mục, giấy phép, máy…) do người phụ trách bổ sung. */
+const ExternalEventCreate = z.object({
+  khoaDongBo: z.string().min(8).max(100),
+  loai: z.enum(EVENT_KINDS),
+  moTa: z.string().trim().min(1, 'Ghi một dòng mô tả sự việc.').max(2000),
+  anTen: z.boolean().optional(),
+  mucDo: Optional.mucDo,
+  thoiDiemXayRa: Optional.thoiDiemXayRa,
+  viTri: Optional.viTri,
+  viDo: Optional.viDo,
+  kinhDo: Optional.kinhDo,
 }).strict();
 const EventUpdate = z.object({ loai: z.enum(EVENT_KINDS).optional(), moTa: z.string().trim().min(1).max(2000).optional(), ...Optional }).strict();
 
@@ -157,11 +175,13 @@ export class SafetyEventsController {
 
   // ---------------------------------------------------------------- Báo, xem
 
+  @ExternalAllowed('THAU_PHU', 'TU_VAN_GIAM_SAT')
   @Get('du-an/:projectId/an-toan/su-co')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('loai') kind?: string) {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
-    requirePermission(me, 'AN_TOAN_XEM', projectId);
+    if (me.external) this.externalGate(me, projectId);
+    else requirePermission(me, 'AN_TOAN_XEM', projectId);
     const rows = await scoped.safetyEvent.findMany({
       where: {
         projectId,
@@ -172,29 +192,37 @@ export class SafetyEventsController {
       orderBy: { seq: 'desc' },
       take: 1000,
     });
-    return rows.map((r) => this.headerOut(r, me));
+    return rows.map((r) => (me.external ? this.externalOut(r, me) : this.headerOut(r, me)));
   }
 
+  @ExternalAllowed('THAU_PHU', 'TU_VAN_GIAM_SAT')
   @Get('an-toan/su-co/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
     const r = await this.eventOr404(scoped, id);
+    if (me.external) {
+      this.externalGate(me, r.projectId);
+      return this.externalOut(r, me);
+    }
     if (!can(me, 'AN_TOAN_XEM', r.projectId) && r.reporterId !== me.userId) throw new ForbiddenException('Bạn không có quyền xem sự cố này.');
     return this.view(scoped, r, me);
   }
 
   /** Báo nhanh: loại, mô tả một dòng, ảnh (tải lên sau, entityType "SafetyEvent"). Còn lại người phụ trách bổ sung. */
+  @ExternalAllowed('THAU_PHU')
   @Post('du-an/:projectId/an-toan/su-co')
   async create(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
     requirePermission(me, 'SU_CO_BAO', projectId);
-    const input = parseInput(EventCreate, body);
+    if (me.external) this.externalGate(me, projectId, true);
+    const input: z.infer<typeof EventCreate> = me.external ? parseInput(ExternalEventCreate, body) : parseInput(EventCreate, body);
     const resent = await this.findBySyncKey(scoped, me, projectId, input.khoaDongBo);
     if (resent) return resent;
     const config = await safetyConfig(this.prisma);
     if (input.anTen && !config.choPhepAnTenNguoiBao) throw new BadRequestException('Cấu hình an toàn không cho phép báo ẩn tên.');
-    const refs = await this.refData(scoped, projectId, input);
+    // Thầu phụ: sự cố tự gắn đối tác của tài khoản (để thầu phụ xem lại được và người phụ trách biết đơn vị).
+    const refs = { ...(await this.refData(scoped, projectId, input)), ...(me.external ? { partnerId: me.partnerId ?? null } : {}) };
     const severity: EventSeverity = input.mucDo ?? 'NHE';
     const occurredAt = input.thoiDiemXayRa ?? new Date();
     if (occurredAt.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException('Thời điểm xảy ra không được ở tương lai.');
@@ -202,7 +230,9 @@ export class SafetyEventsController {
     try {
       row = await scoped.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId}::uuid FOR UPDATE`;
-        const seq = ((await tx.safetyEvent.aggregate({ where: { projectId }, _max: { seq: true } }))._max.seq ?? 0) + 1;
+        // Số tiếp theo đếm trên MỌI sự cố của dự án (truy vấn thuần: lọc dòng của tài khoản ngoài không được làm lệch số).
+        const [{ m }] = await tx.$queryRaw<{ m: number | null }[]>`SELECT MAX("seq") AS m FROM "SafetyEvent" WHERE "projectId" = ${projectId}::uuid`;
+        const seq = (m ?? 0) + 1;
         const r = await tx.safetyEvent.create({
           data: {
             projectId, seq, number: numberOfEvent(seq), kind: input.loai, severity, occurredAt, description: input.moTa, reporterId: me.userId,
@@ -223,6 +253,7 @@ export class SafetyEventsController {
       }
       throw error;
     }
+    if (me.external) return this.externalOut(await this.eventOr404(scoped, row.id), me);
     return this.view(scoped, await this.eventOr404(scoped, row.id), me);
   }
 
@@ -705,6 +736,30 @@ export class SafetyEventsController {
     };
   }
 
+  /**
+   * M23-5b: cửa cho tài khoản ngoài ở MỘT dự án. Thầu phụ: mở sẵn (lọc dòng chỉ còn sự cố của mình). Tư vấn giám sát: chỉ khi dự án bật
+   * cờ `tuVanGiamSatXemAnToan`, và không báo được. Chủ đầu tư: đóng.
+   */
+  private externalGate(me: UserContext, projectId: string, report = false) {
+    const gates = report ? { THAU_PHU: null } : { THAU_PHU: null, TU_VAN_GIAM_SAT: 'tuVanGiamSatXemAnToan' as const };
+    if (!externalGateOpen(me, projectId, gates)) throw new ForbiddenException('Dự án chưa mở phần sự cố an toàn cho tài khoản này.');
+  }
+
+  /** M23-5b: bản rút gọn cho tài khoản ngoài — không người liên quan, lời khai, điều tra, nghĩa vụ, ghi chú; tên người báo ẩn (PL-17). */
+  private externalOut(r: EventRow, me: UserContext) {
+    const injured = r.persons.some((p) => p.role === 'NGUOI_BI_NAN');
+    return {
+      id: r.id, duAnId: r.projectId, so: r.number, loai: r.kind, tenLoai: EVENT_KIND_LABELS[r.kind], mucDo: r.severity, tenMucDo: EVENT_SEVERITY_LABELS[r.severity],
+      thoiDiemXayRa: r.occurredAt, thoiDiemBao: r.reportedAt, viTri: r.location, hangMucId: r.wbsNodeId, moTa: r.description, trangThai: r.status,
+      nguoiBaoId: r.reporterId === me.userId ? r.reporterId : null,
+      laNguoiBao: r.reporterId === me.userId,
+      coNguoiBiThuong: injured,
+      thongTinHanChe: injured ? { noiDung: RESTRICTED_INJURY_TEXT, xemDuoc: false } : null,
+      dongLuc: r.closedAt,
+      banRutGon: true,
+    };
+  }
+
   private async view(scoped: ScopedPrisma, r: EventRow, me: UserContext) {
     const canSensitive = can(me, 'SU_CO_NHAY_CAM_XEM', r.projectId);
     const canHandle = can(me, 'SU_CO_XU_LY', r.projectId);
@@ -809,7 +864,8 @@ export class SafetyEventsController {
     const existing = await this.prisma.safetyEvent.findUnique({ where: { syncKey }, select: { id: true, reporterId: true, projectId: true } });
     if (!existing) return null;
     if (existing.reporterId !== me.userId || existing.projectId !== projectId) throw new ConflictException('Khóa đồng bộ đã được dùng cho một sự cố khác.');
-    return { ...(await this.view(scoped, await this.eventOr404(scoped, existing.id), me)), daCo: true };
+    const ev = await this.eventOr404(scoped, existing.id);
+    return { ...(me.external ? this.externalOut(ev, me) : await this.view(scoped, ev, me)), daCo: true };
   }
 
   private observationOut(o: SafetyObservation) {

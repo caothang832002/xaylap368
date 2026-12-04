@@ -1622,6 +1622,8 @@ model ExternalAccessSetting {
   externalFolders    Boolean  @default(false)
   /// M25-4 (docs/58 mục B.5, G.2): mở báo cáo tuần đã gửi cho tài khoản chủ đầu tư. Mặc định tắt.
   ownerReports       Boolean  @default(false)
+  /// M23-5b (docs/56 mục 4.8): tư vấn giám sát xem sự cố an toàn của dự án (không chi tiết nhạy cảm, tên người báo ẩn). Mặc định tắt.
+  supervisorSafety   Boolean  @default(false)
   updatedById        String?  @db.Uuid
   updatedAt          DateTime @updatedAt
 }

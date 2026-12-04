@@ -92,6 +92,7 @@ export const LINK_TYPE_LABELS: Record<string, string> = {
   NHAN_VIEN: 'Nhân viên',
   CO_HOI_DU_THAU: 'Cơ hội dự thầu',
   SU_CO_AN_TOAN: 'Sự cố an toàn', // M23-5
+  GIAY_PHEP_LAM_VIEC: 'Giấy phép làm việc', // M23-5b
   KHAC: 'Khác',
 };
 

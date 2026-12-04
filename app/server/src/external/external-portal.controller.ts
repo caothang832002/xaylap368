@@ -33,6 +33,8 @@ const SettingInput = z.object({
   thauPhuXemTonTai: z.boolean(),
   thauPhuXemDonGia: z.boolean(),
   tuVanGiamSatXemHopDong: z.boolean(),
+  // M23-5b: cờ mới, không bắt buộc gửi (màn hình cũ không có thì giữ nguyên).
+  tuVanGiamSatXemAnToan: z.boolean().optional(),
 });
 
 const sumText = (values: (string | undefined)[]) => values.reduce((a, v) => a + BigInt(v ?? '0'), 0n);
