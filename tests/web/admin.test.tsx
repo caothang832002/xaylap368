@@ -90,9 +90,9 @@ describe('M8-5: hàm thuần và menu của màn hình Quản trị', () => {
     expect(visibleMenu({ taiKhoanNgoai: true })).toEqual([]);
     // Dù máy chủ có trả nhầm quyền quản lý người dùng, tài khoản ngoài vẫn không thấy Quản trị ở menu.
     expect(visibleMenu({ taiKhoanNgoai: true, vaiTro: [{ vaiTro: 'THAU_PHU', duAnId: 'p1', quyen: ['NGUOI_DUNG_QUAN_LY', 'DONG_TIEN_XEM', 'KHO_XEM'] }] }).flatMap((g) => g.items.map((i) => i.label))).toEqual(['Dự án', 'Hợp đồng']);
-    // Mọi mục không khai báo vai trò ngoài đều ẩn với tài khoản ngoài (M21-10b thêm "nang-suat-danh-muc", M22-3 thêm "dieu-hanh").
+    // Mọi mục không khai báo vai trò ngoài đều ẩn với tài khoản ngoài (M21-10b thêm "nang-suat-danh-muc", M22-3 thêm "dieu-hanh", M23-8 thêm "an-toan-hien-truong").
     const closed = MENU.flatMap((g) => g.items).filter((i) => !i.externalRoles).map((i) => i.id);
-    expect(closed).toEqual(['hom-nay', 'dieu-hanh', 'tong-quan', 'cua-toi', 'cho-toi-duyet', 'bao-cao', 'viec-cua-toi', 'bang-viec', 'viec-dinh-ky', 'bao-cao-dinh-ky', 'cau-hinh-giao-viec', 'nhan-su', 'hop-dong-lao-dong', 'cham-cong-vp', 'don-nghi', 'bang-luong', 'nang-luc-dao-tao', 'cau-hinh-nhan-su', 'cham-cong', 'may-thi-cong', 'dieu-phoi', 'tram-tron', 'nhan-ve', 'chuyen-xe', 'tien-do', 'san-luong', 'nang-suat-danh-muc', 'vat-tu-kho', 'camera', 'kho-ho-so', 'ho-so', 'tin-nhan', 'thay-doi', 'thanh-toan', 'chi-phi', 'hieu-qua', 'dong-tien', 'bao-lanh', 'ke-toan', 'dau-thau', 'ho-so-nang-luc', 'bao-hiem-bao-hanh', 'nhac-han', 'chi-tieu', 'quan-tri']);
+    expect(closed).toEqual(['hom-nay', 'dieu-hanh', 'tong-quan', 'cua-toi', 'cho-toi-duyet', 'bao-cao', 'viec-cua-toi', 'bang-viec', 'viec-dinh-ky', 'bao-cao-dinh-ky', 'cau-hinh-giao-viec', 'nhan-su', 'hop-dong-lao-dong', 'cham-cong-vp', 'don-nghi', 'bang-luong', 'nang-luc-dao-tao', 'cau-hinh-nhan-su', 'cham-cong', 'an-toan-hien-truong', 'may-thi-cong', 'dieu-phoi', 'tram-tron', 'nhan-ve', 'chuyen-xe', 'tien-do', 'san-luong', 'nang-suat-danh-muc', 'vat-tu-kho', 'camera', 'kho-ho-so', 'ho-so', 'tin-nhan', 'thay-doi', 'thanh-toan', 'chi-phi', 'hieu-qua', 'dong-tien', 'bao-lanh', 'ke-toan', 'dau-thau', 'ho-so-nang-luc', 'bao-hiem-bao-hanh', 'nhac-han', 'chi-tieu', 'quan-tri']);
   });
 
   it('tham số tra nhật ký bỏ ô trống; phạm vi vai trò; giờ Việt Nam; tóm tắt chi tiết không lộ tham số thô', () => {
