@@ -119,6 +119,8 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   }
   if (loai === 'NHAN_SU') return 'quan-tri/nguoi-dung';
   // M24-7: camera mất tín hiệu và đối chiếu mở thẻ tương ứng của dự án; máy phân tích (không thuộc dự án) chưa có màn hình quản trị (M24-8).
+  // M24-7b: nhắc "tỷ lệ báo sai cao" (khóa bao-sai:, chỉ người cấu hình camera nhận) mở Quản trị → Camera (phần Độ chính xác).
+  if (loai === 'CAMERA' && khoa?.includes(':bao-sai:')) return 'quan-tri/camera';
   if (loai === 'CAMERA') return duAnId ? `du-an/${duAnId}/camera/${khoa?.includes('doi-chieu:') ? 'doi-chieu' : 'tong-quan'}` : null;
   if (!duAnId) return null;
   // M28-5: chưa có thẻ Bản vẽ riêng (M28-11) nên mở Hồ sơ hoàn thành của dự án, nơi có danh mục bản vẽ của M6-3.

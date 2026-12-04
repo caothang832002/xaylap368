@@ -31,7 +31,6 @@ const LIST = (rows: ReconRow[]): ReconList => ({
 });
 const ROWS = [row('r1'), row('r2', { ngay: '2026-11-30', soCamera: 10, soHeThong: 10, lech: 0, tyLeLechPhanVan: 0, vuotNguong: false, trangThai: 'KHOP' }), row('r3', { ngay: '2026-11-29', soHeThong: null, chuaCoSoLieuHeThong: true, lech: null, tyLeLechPhanVan: null, vuotNguong: false, trangThai: 'BO_QUA', lyDoTuDong: 'Chưa có số liệu hệ thống' })];
 const REASONS = { lyDoGiaiThichDoiChieu: ['Xe không chở vật tư', 'Camera bị che', 'Khác'] };
-const FILES = { '/api/camera/tong-quan': { kpi: { cameraHoatDong: 0, cameraTong: 0, matTinHieu: 0, canhBaoChoXacNhan: 4, doiChieuChoXem: 1 }, camera: [], demXeTheoGio: [], duAnId: 'p1', ngay: '2026-12-03' } };
 const routes = (extra: Record<string, unknown> = {}) => ({ '/api/toi': CHIEF, '/api/du-an/p1': { code: 'DA-GL-01', name: 'Cầu vượt giả lập' }, '/api/camera/doi-chieu': LIST(ROWS), '/api/camera/cau-hinh': REASONS, ...extra });
 
 beforeEach(() => {
@@ -68,6 +67,8 @@ describe('M24-7: hàm thuần, đường dẫn, loại nhắc', () => {
     expect(sourcePath('CAMERA', 'c1', 'p1', 'CAMERA:camera:c1:QUA_HAN')).toBe('du-an/p1/camera/tong-quan');
     expect(sourcePath('CAMERA', 'p1', 'p1', 'CAMERA:doi-chieu:p1:QUA_HAN')).toBe('du-an/p1/camera/doi-chieu');
     expect(sourcePath('CAMERA', 'm1', null, 'CAMERA:may:m1:QUA_HAN')).toBeNull();
+    // M24-7b: nhắc tỷ lệ báo sai cao mở Quản trị → Camera.
+    expect(sourcePath('CAMERA', 'c1', null, 'CAMERA:bao-sai:c1:KHONG_MU:mo-hinh 1.0:QUA_HAN')).toBe('quan-tri/camera');
   });
 });
 
@@ -178,12 +179,4 @@ describe('M24-7: thẻ Đối chiếu', () => {
   });
 });
 
-describe('M24-7: thẻ Cảnh báo an toàn (khung, chờ M24-5)', () => {
-  it('nói rõ chưa dùng được, hiện số cảnh báo đang chờ do máy chủ đếm, không có nút xác nhận hay báo sai', async () => {
-    mockServer({ ...routes(), ...FILES });
-    render(<CameraProjectPage projectId="p1" tab="canh-bao-an-toan" />);
-    expect(await screen.findByText(/chưa dùng được/)).toBeInTheDocument();
-    expect(await screen.findByText(/Số cảnh báo camera đang chờ xác nhận/)).toHaveTextContent('đang chờ xác nhận: 4');
-    expect(screen.queryByRole('button', { name: /Xác nhận|Báo sai/ })).toBeNull();
-  });
-});
+// Thẻ Cảnh báo an toàn: khung cũ đã thay bằng màn hình thật ở M24-7b (tests/web/camera-safety-m24-7b.test.tsx).

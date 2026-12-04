@@ -6,7 +6,7 @@ import type { Tone } from '../components/ui';
 export const CAMERA_TABS = [
   ['tong-quan', 'Tổng quan'],
   ['anh-tien-do', 'Ảnh tiến độ'],
-  // M24-7 (docs/57 mục 6.1): thẻ Đối chiếu; thẻ Cảnh báo an toàn chờ phần máy chủ M24-5 nên mới hiện khung.
+  // M24-7 (docs/57 mục 6.1): thẻ Đối chiếu; M24-7b: thẻ Cảnh báo an toàn (hàng chờ xác nhận, camera/SafetyAlertsTab.tsx).
   ['doi-chieu', 'Đối chiếu'],
   ['canh-bao-an-toan', 'Cảnh báo an toàn'],
 ] as const;
@@ -248,4 +248,65 @@ export function reconHours(details: Record<string, unknown> | null): { gio: stri
     const o = x as { gio?: unknown; soLuot?: unknown };
     return typeof o.gio === 'string' && typeof o.soLuot === 'number' ? [{ gio: o.gio, soLuot: o.soLuot }] : [];
   });
+}
+
+// ----- Cảnh báo an toàn (M24-7b, docs/57 mục 4.5, 6.1; kiểm thử M24 số 10, 12)
+// Máy chủ quyết định ai thấy mã ảnh (CAMERA_ANH_XEM) và ai được xác nhận (SU_CO_XU_LY); giao diện chỉ hiện theo cờ máy chủ trả.
+
+export const SAFETY_STATUS_LABELS: Record<string, string> = { CHO_XAC_NHAN: 'Chờ xác nhận', XAC_NHAN: 'Đã xác nhận', BAO_SAI: 'Báo sai' };
+export const SAFETY_STATUS_TONE: Record<string, Tone> = { CHO_XAC_NHAN: 'cho', XAC_NHAN: 'dat', BAO_SAI: 'nhap' };
+export const SAFETY_OUTCOME_LABELS: Record<string, string> = {
+  TAO_TON_TAI: 'Đã tạo tồn tại an toàn',
+  SU_CO_SUYT_XAY_RA: 'Đã ghi sự cố suýt xảy ra',
+  CHI_GHI_NHAN: 'Chỉ ghi nhận',
+};
+/** Nhãn ngắn của loại vùng cho dòng cảnh báo (nhãn đầy đủ ở admin-model.ts dùng cho Quản trị). */
+const ZONE_SHORT: Record<string, string> = { VUNG_CAM: 'Vùng cấm', VUNG_LAM_VIEC: 'Vùng làm việc', VUNG_BO_QUA: 'Vùng bỏ qua', VACH_CONG: 'Vạch cổng', VUNG_MAY: 'Chỗ máy đứng' };
+
+export interface SafetyAlert {
+  id: string;
+  loai: string;
+  tenLoai: string;
+  thoiDiem: string;
+  trangThai: string;
+  ketQua: string | null;
+  tonTaiId: string | null;
+  suCoId: string | null;
+  doTinCayPhanVan: number | null;
+  camera: { id: string; ma: string; ten: string } | null;
+  vung: { ten: string; loai: string } | null;
+  soLanPhatHien: number;
+  soNguoi: number | null;
+  moHinh: string | null;
+  coAnh: boolean;
+  anh: { id: string; tenTep: string }[];
+  xacNhanLuc: string | null;
+  ghiChu: string | null;
+  laDeXuatCuaMay: boolean;
+}
+export interface SafetyAlertList {
+  duAnId: string;
+  duocXemAnh: boolean;
+  duocXacNhan: boolean;
+  ghiChu: string[];
+  dong: SafetyAlert[];
+}
+export interface SafetyAlertStats {
+  soNgay: number;
+  theoLoai: { loai: string; tenLoai: string; choXacNhan: number; xacNhan: number; baoSai: number; tyLeBaoSaiBp: number | null }[];
+}
+
+/** Độ tin cậy phần vạn → "87%" (làm tròn xuống cho khỏi nói quá); không có thì "—". */
+export function confidenceText(bp: number | null): string {
+  return bp === null ? '—' : `${Math.floor(bp / 100)}%`;
+}
+/** Dòng mô tả nơi phát hiện: "Camera X · Vùng cấm Mép hố móng". */
+export function alertPlace(a: Pick<SafetyAlert, 'camera' | 'vung'>): string {
+  const cam = a.camera ? `${a.camera.ten} (${a.camera.ma})` : 'Camera không rõ';
+  const zone = a.vung ? ` · ${ZONE_SHORT[a.vung.loai] ?? a.vung.loai} ${a.vung.ten}` : '';
+  return `${cam}${zone}`;
+}
+/** Tiêu đề tồn tại gợi ý khi xác nhận (người xác nhận sửa được). Không có danh tính người. */
+export function suggestedIssueTitle(a: Pick<SafetyAlert, 'tenLoai' | 'camera' | 'vung'>): string {
+  return `Khắc phục: ${a.tenLoai}${a.vung ? ` tại ${a.vung.ten}` : a.camera ? ` (${a.camera.ten})` : ''}`.slice(0, 300);
 }

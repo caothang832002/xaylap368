@@ -208,20 +208,3 @@ function DetailDialog({ row, canHandle, onClose, onChanged }: { row: ReconRow; c
     </Dialog>
   );
 }
-
-// ---------------------------------------------------------------- Cảnh báo an toàn (khung)
-
-/**
- * Khung thẻ Cảnh báo an toàn. Hàng chờ xác nhận, ảnh minh chứng và ba nút xác nhận/báo sai cần phần máy chủ M24-5 (quyền CAMERA_ANH_XEM,
- * nhật ký truy cập ảnh, quan sát an toàn M23) nên CHƯA có ở đây; chỉ hiện số cảnh báo đang chờ do máy chủ đếm.
- */
-export function SafetyTabFrame({ waiting }: { waiting: number | null }) {
-  return (
-    <>
-      <Notice tone="cho">
-        Thẻ này chưa dùng được: việc xác nhận hoặc báo sai cảnh báo an toàn và xem ảnh minh chứng chờ phần máy chủ M24-5 (có kiểm soát quyền xem ảnh có người). Phần mềm chưa tự tạo tồn tại hay sự cố từ camera.
-      </Notice>
-      {waiting !== null && <p role="status">Số cảnh báo camera đang chờ xác nhận: <strong>{waiting}</strong></p>}
-    </>
-  );
-}
