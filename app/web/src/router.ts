@@ -20,6 +20,7 @@ import { isOverviewTab, type OverviewTab } from './overview/tabs';
 import { isKpiTab, type KpiTab } from './kpi/model';
 import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 import { isSafetyFieldTab, type SafetyFieldTab } from './safety/model';
+import { isSafetyTab, type SafetyTab } from './safety/desk-model';
 import { isTemplateTab, type TemplateTab } from './projects/template-model';
 import { isEmployeeTab, type EmployeeTab } from './hr/model';
 import { isPayrollTab, type PayrollTab } from './hr/payroll';
@@ -73,6 +74,7 @@ export type Route =
   | { page: 'bao-hiem-bao-hanh-du-an'; id: string; tab: DeadlineTab; itemId: string | null }
   | { page: 'cham-cong-du-an'; id: string; tab: TimesheetTab }
   | { page: 'an-toan-hien-truong'; id: string; tab: SafetyFieldTab }
+  | { page: 'an-toan'; id: string; tab: SafetyTab }
   | { page: 'lap-cham-cong'; id: string; key: string | null }
   | { page: 'cham-cong'; id: string }
   | { page: 'dinh-chinh-cham-cong'; id: string }
@@ -194,6 +196,8 @@ export function parseRoute(hash: string): Route {
   // M7-3: bảo hiểm, thiết bị – kiểm định, bảo hành theo dự án — thẻ rồi tới hợp đồng bảo hiểm, thiết bị, đợt bảo hành đang mở.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'bao-hiem-bao-hanh') return { page: 'bao-hiem-bao-hanh-du-an', id: parts[1], tab: isDeadlineTab(parts[3]) ? parts[3] : 'bao-hiem', itemId: parts[4] ?? null };
   // M23-8: an toàn trên điện thoại — du-an/<id>/an-toan-hien-truong/<thẻ> (họp đầu ca, báo sự cố, phiếu kiểm tra, giấy phép, quét thẻ).
+  // M23-9: trang An toàn của dự án trên máy tính — du-an/<id>/an-toan/<thẻ> (tổng quan, họp đầu ca, kiểm tra, môi trường, tài liệu).
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'an-toan') return { page: 'an-toan', id: parts[1], tab: isSafetyTab(parts[3]) ? parts[3] : 'tong-quan' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'an-toan-hien-truong') return { page: 'an-toan-hien-truong', id: parts[1], tab: isSafetyFieldTab(parts[3]) ? parts[3] : 'hop-dau-ca' };
   // M13-3: chấm công theo dự án — thẻ (thẻ chấm công, bảng công tháng, theo dòng công việc); lập thẻ (khóa nháp do máy sinh);
   // chi tiết một thẻ và đính chính thẻ đã duyệt.

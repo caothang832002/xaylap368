@@ -3390,3 +3390,20 @@ button.ui-bieu-do-vanh-muc:hover,
   max-height: 320px;
   border-radius: var(--bo-goc);
 }
+
+/* M23-9 (docs/56 mục 6.1): lịch tuần họp đầu ca — mỗi ngày một thẻ, tự xuống dòng theo bề ngang. */
+.ui-lich-tuan {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--kc-3);
+}
+.ui-ma-tran-rui-ro {
+  border-collapse: collapse;
+}
+.ui-ma-tran-rui-ro th,
+.ui-ma-tran-rui-ro td {
+  border: 1px solid var(--vien);
+  padding: var(--kc-1) var(--kc-2);
+  text-align: center;
+  min-width: 44px;
+}

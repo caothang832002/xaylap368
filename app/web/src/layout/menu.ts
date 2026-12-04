@@ -126,6 +126,8 @@ export const MENU: MenuGroup[] = [
       // M13-3 (docs/49 mục 6.1): chấm công của dự án đang chọn — người lập, duyệt, xem chấm công thấy; trên điện thoại mở từ nút
       // "Thêm" (đội trưởng có nút thêm nhanh mở thẻ chấm công).
       { id: 'cham-cong', label: 'Chấm công', icon: ClipboardClock, path: project('/cham-cong'), pages: ['cham-cong-du-an', 'lap-cham-cong', 'cham-cong', 'dinh-chinh-cham-cong'], needsProject: true, anyPermission: ['CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM'] },
+      // M23-9 (docs/56 mục 6.1): trang An toàn của dự án (tổng quan, họp đầu ca, kiểm tra, môi trường, tài liệu) — người xem an toàn của dự án.
+      { id: 'an-toan', label: 'An toàn', icon: ShieldCheck, path: project('/an-toan'), pages: ['an-toan'], needsProject: true, anyPermission: ['AN_TOAN_XEM'] },
       // M23-8 (docs/56 mục 6.2): an toàn trên điện thoại (họp đầu ca, báo sự cố, phiếu kiểm tra, giấy phép, quét thẻ) — người lập họp,
       // báo sự cố, kiểm tra hoặc xem an toàn. Mục menu "An toàn" đầy đủ trên máy tính là việc M23-9. Trên điện thoại mở từ "Thêm".
       { id: 'an-toan-hien-truong', label: 'An toàn hiện trường', icon: HardHat, path: project('/an-toan-hien-truong'), pages: ['an-toan-hien-truong'], needsProject: true, anyPermission: ['HOP_AN_TOAN_LAP', 'SU_CO_BAO', 'KIEM_TRA_AN_TOAN_LAP', 'AN_TOAN_XEM'] },
@@ -291,6 +293,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'nhat-ky-du-an':
     case 'lap-nhat-ky':
     case 'an-toan-hien-truong':
+    case 'an-toan':
     case 'nghiem-thu-du-an':
     case 'lap-nghiem-thu':
     case 'thanh-toan-du-an':

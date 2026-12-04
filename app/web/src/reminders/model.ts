@@ -2,6 +2,7 @@
 // Giao diện không tự tính hạn hay mốc: mức nhắc, số ngày, bảng đếm theo loại đều do máy chủ trả.
 import { bidReminderPath } from '../bidding/model';
 import { machineReminderPath } from '../machines/model';
+import { safetyReminderPath } from '../safety/desk-model';
 
 export type ReminderKind =
   | 'BAO_LANH' | 'CHUNG_CHI' | 'BAO_HIEM' | 'KIEM_DINH' | 'BAO_HANH' | 'SUA_CHUA_BAO_HANH' | 'NHAT_KY' | 'TON_TAI_NGHIEM_THU' | 'DE_TRINH' | 'HOI_DAP' | 'TON_TAI' | 'THANH_TOAN' | 'HOA_DON'
@@ -82,7 +83,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
   CONG_VIEC: 'Công việc', // M20-2: nhắc việc; màn hình M20-3
   SAN_LUONG: 'Sản lượng', // M21-3: sản lượng tháng dưới kế hoạch; màn hình M21-9
-  AN_TOAN: 'An toàn', // M23-1: tài liệu an toàn bắt buộc chưa duyệt; M23-2…M23-6 thêm nguồn
+  AN_TOAN: 'An toàn', // M23-1: tài liệu an toàn bắt buộc chưa duyệt; M23-2…M23-6 thêm nguồn; M23-9 mở trang An toàn
   BAN_VE: 'Bản vẽ', // M28-5: chưa xác nhận đã xem bản vẽ mới duyệt; màn hình M28-11
   CAMERA: 'Camera', // M24-7: máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày
   NHAN_SU: 'Nhân sự', // M19-1: nhân viên đã nghỉ còn tài khoản; M19-2 thêm hợp đồng lao động, thử việc
@@ -124,6 +125,8 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   if (loai === 'CAMERA') return duAnId ? `du-an/${duAnId}/camera/${khoa?.includes('doi-chieu:') ? 'doi-chieu' : 'tong-quan'}` : null;
   if (!duAnId) return null;
   // M28-5: chưa có thẻ Bản vẽ riêng (M28-11) nên mở Hồ sơ hoàn thành của dự án, nơi có danh mục bản vẽ của M6-3.
+  // M23-9: an toàn mở thẻ tương ứng của trang An toàn theo khóa nhắc (safety/desk-model.ts).
+  if (loai === 'AN_TOAN') return safetyReminderPath(duAnId, khoa);
   if (loai === 'BAN_VE') return `du-an/${duAnId}/ho-so-hoan-thanh`;
   if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
   // M12-4: việc chậm, việc có nguy cơ trễ mốc hợp đồng — mở chi tiết công việc (mã của dòng nhắc là mã công việc; trang tự dò bản tiến độ).
