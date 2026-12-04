@@ -176,15 +176,16 @@ export async function normComparison(db: ScopedPrisma, contract: { id: string; p
 /**
  * M9-3 (STK-04): nhu cầu cả hợp đồng theo cặp dòng BOQ – vật tư tại ngày `at` (định mức × khối lượng hợp đồng), cho các dòng BOQ
  * của dự án. Cặp chưa có định mức thì không có trong kết quả.
+ * M12-8 (docs/58 mục A.4.1): `plannedQuantities` (dòng BOQ → khối lượng × 10.000) thay khối lượng hợp đồng bằng khối lượng kế hoạch của
+ * công việc tiến độ — cùng hàm, chỉ đổi khối lượng đầu vào; dòng không có trong bảng này thì không tính.
  */
-export async function normDemand(db: ScopedPrisma, projectId: string, at: Date, lineKeys: readonly string[]): Promise<Map<string, bigint>> {
+export async function normDemand(db: ScopedPrisma, projectId: string, at: Date, lineKeys: readonly string[], plannedQuantities?: ReadonlyMap<string, bigint>): Promise<Map<string, bigint>> {
   const demand = new Map<string, bigint>();
   if (!lineKeys.length) return demand;
   const owners = await db.boqLine.findMany({ where: { projectId, lineKey: { in: [...lineKeys] } }, select: { lineKey: true, contractId: true }, distinct: ['lineKey'] });
   for (const contractId of new Set(owners.map((o) => o.contractId))) {
-    const quantities = new Map((await contractQuantities(db, contractId, at)).lines.map((l) => [l.lineKey, l.quantity]));
-    for (const [key, norm] of (await normsAt(db, contractId, at)).norms) {
-      const quantity = quantities.get(norm.lineKey);
+    const quantities = plannedQuantities ?? new Map((await contractQuantities(db, contractId, at)).lines.map((l) => [l.lineKey, l.quantity]));
+    for (const [key, norm] of (await normsAt(db, contractId, at)).norms) {      const quantity = quantities.get(norm.lineKey);
       if (quantity !== undefined) demand.set(key, compareRow({ lineKey: norm.lineKey, materialId: norm.materialId, rate: norm.rate, contractQuantity: quantity, doneQuantity: 0n, issued: 0n }, 'KHOI_LUONG_HOP_DONG', DEFAULT_NORM_THRESHOLDS).demand);
     }
   }
