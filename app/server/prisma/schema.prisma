@@ -9657,7 +9657,6 @@ model MaterialAlias {
   @@index([materialId])
 }
 
-<<<<<<< HEAD
 // ---------------------------------------------------------------- M23-1 (docs/56 mục 3.1, 3.2, 3.3): nền an toàn lao động
 // Mọi yêu cầu pháp lý về an toàn ở đây là CHUA-DOI-CHIEU. Danh mục là cấu hình toàn công ty; tài liệu an toàn thuộc dự án.
 
@@ -9786,7 +9785,8 @@ model HazardousWorkType {
   createdById             String?  @db.Uuid
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
-=======
+}
+
 // ---------------------------------------------------------------- M22-4 (docs/55 mục 3.2, 4.3): trợ lý hỏi đáp
 
 /// Phiên hỏi đáp của một người. Không qua lớp lọc dự án: chỉ đọc theo userId của chính người hỏi (quản trị AI xem vết).
@@ -9860,5 +9860,4 @@ model AssistantTerm {
   confirmedAt   DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
->>>>>>> viec-M22-4
 }

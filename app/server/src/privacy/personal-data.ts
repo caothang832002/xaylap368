@@ -564,7 +564,6 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M20-6c (docs/53 mục 3.3): người trình, người quyết định bảng thưởng KPI — chứng từ quản trị, giữ.
   'KpiBonusTable.createdById',
   'KpiBonusTable.decidedById',
-<<<<<<< HEAD
   // M23-1 (docs/56 mục 3.1, 3.2, 3.3): tài khoản của người phụ trách an toàn (nhân sự chủ chốt — căn cứ PL-08), người lập, duyệt tài liệu an
   // toàn, người ghi nhận chấp thuận bên ngoài, người lập danh mục an toàn — chứng từ và vết, giữ.
   'KeyPersonnel.userId',
@@ -574,11 +573,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SafetyTopic.createdById',
   'Hazard.createdById',
   'HazardousWorkType.createdById',
-=======
   // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
   'AssistantTerm.createdById',
   'AssistantTerm.confirmedById',
->>>>>>> viec-M22-4
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
