@@ -10078,3 +10078,97 @@ model JhaTemplate {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
+
+// ---------------------------------------------------------------------------
+// M23-3b (docs/56 mục 3.3, 4.3): giấy phép làm việc (GP-0001) — cấp, từ chối, tạm dừng theo lệnh dừng (PL-08), mở lại có lý do,
+// gia hạn bằng bản ghi riêng (không sửa giờ gốc), hết hạn tự động, kiểm khi cấp chỉ cảnh báo (PL-67, PL-54, PL-11, PL-08, PL-68).
+
+enum WorkPermitStatus {
+  NHAP
+  CHO_CAP
+  DA_CAP
+  TAM_DUNG
+  DONG
+  HET_HAN
+  TU_CHOI
+  HUY
+}
+
+model WorkPermit {
+  id                  String           @id @default(uuid()) @db.Uuid
+  projectId           String           @db.Uuid
+  seq                 Int
+  number              String
+  /// Loại việc nguy hiểm (HazardousWorkType.id).
+  workTypeId          String           @db.Uuid
+  /// Phân tích rủi ro (JobHazardAnalysis.id) — bắt buộc đã duyệt khi loại việc cần và cấu hình anToan bật.
+  jhaId               String?          @db.Uuid
+  location            String
+  wbsNodeId           String?          @db.Uuid
+  /// Hiệu lực gốc (không sửa khi gia hạn — gia hạn ghi WorkPermitExtension).
+  validFrom           DateTime
+  validTo             DateTime
+  crewId              String?          @db.Uuid
+  partnerId           String?          @db.Uuid
+  /// Người làm: công nhân (Worker.id) và nhân viên (Employee.id).
+  workerIds           String[]         @default([]) @db.Uuid
+  employeeIds         String[]         @default([]) @db.Uuid
+  supervisorUserId    String?          @db.Uuid
+  /// Thiết bị công trường (Equipment.id) dùng trong việc.
+  equipmentIds        String[]         @default([]) @db.Uuid
+  /// Máy thi công: [{ mayId, nguoiVanHanhId? }] (Machine.id, Worker.id).
+  machines            Json             @default("[]")
+  /// Kết quả danh mục kiểm trước khi làm: [{ muc, ketQua: DAT|KHONG_DAT|KHONG_AP_DUNG, ghiChu?, anhIds? }].
+  preChecks           Json             @default("[]")
+  note                String?
+  status              WorkPermitStatus @default(NHAP)
+  createdById         String           @db.Uuid
+  submittedAt         DateTime?
+  issuedById          String?          @db.Uuid
+  issuedAt            DateTime?
+  /// Bản chụp các cảnh báo tại thời điểm cấp và lý do "Đã xem cảnh báo, vẫn cấp".
+  issueChecks         Json?
+  issueOverrideReason String?
+  rejectedById        String?          @db.Uuid
+  rejectedAt          DateTime?
+  rejectReason        String?
+  pausedById          String?          @db.Uuid
+  pausedAt            DateTime?
+  pauseReason         String?
+  /// Lệnh dừng đã xét cho giấy phép này (đang hiệu lực lúc cấp hoặc đã làm giấy phép tạm dừng) — lệnh mới mới làm tạm dừng.
+  handledStopOrderIds String[]         @default([]) @db.Uuid
+  reopenedById        String?          @db.Uuid
+  reopenedAt          DateTime?
+  reopenReason        String?
+  closedById          String?          @db.Uuid
+  closedAt            DateTime?
+  closeNote           String?
+  siteSafeConfirmed   Boolean          @default(false)
+  expiredAt           DateTime?
+  cancelledAt         DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  extensions WorkPermitExtension[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+  @@index([status, validTo])
+  @@index([jhaId])
+}
+
+/// Gia hạn giấy phép: giờ mới, lý do, người duyệt. Chỉ thêm; giờ gốc trên giấy phép giữ nguyên.
+model WorkPermitExtension {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  permitId     String   @db.Uuid
+  previousTo   DateTime
+  newTo        DateTime
+  reason       String
+  approvedById String   @db.Uuid
+  createdAt    DateTime @default(now())
+
+  permit WorkPermit @relation(fields: [permitId], references: [id], onDelete: Cascade)
+
+  @@index([permitId])
+}

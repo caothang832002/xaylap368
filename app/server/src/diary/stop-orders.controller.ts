@@ -10,6 +10,7 @@ import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { pausePermitsForStopOrders } from '../safety/safety-permit-jobs.js';
 import { stoppedWbs } from './diary-queries.js';
 
 const zText = z.string().trim().min(1);
@@ -75,6 +76,8 @@ export class StopOrdersController {
         data: { projectId, wbsNodeId: input.hangMucId ?? null, reason: input.lyDo, resumeConditions: input.dieuKienThiCongLai || null, issuedById: me.userId },
       });
       await writeAudit(tx, { entityType: 'StopWorkOrder', entityId: order.id, action: 'TAO', projectId, userId: me.userId, after: order });
+      // M23-3b (docs/56 mục 4.3, PL-08): lệnh dừng mới phủ hạng mục → giấy phép làm việc đang cấp chuyển TAM_DUNG.
+      await pausePermitsForStopOrders(tx, projectId, me.userId);
       return order;
     });
   }

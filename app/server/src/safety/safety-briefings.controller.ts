@@ -55,6 +55,9 @@ const Content = {
   thoiTiet: zText(200),
   ghiChu: zText(2000),
   coPhoBienNoiQuy: z.boolean().optional(),
+  /** M23-3b (docs/56 mục 3.2): phân tích rủi ro, giấy phép liên quan (để nhắc biện pháp của việc hôm nay) — kiểm tồn tại trong dự án. */
+  phanTichIds: uniqueIds('Phân tích rủi ro').optional(),
+  giayPhepIds: uniqueIds('Giấy phép').optional(),
   nguoiDu: z.array(Attendee).max(500),
 };
 const zSyncKey = z.string().min(8).max(100);
@@ -354,6 +357,10 @@ export class SafetyBriefingsController {
       throw new BadRequestException('Có chủ đề họp không có trong thư viện (hoặc đã ngừng dùng).');
     }
     if (!(await this.prisma.user.findUnique({ where: { id: leaderId }, select: { id: true } }))) throw new BadRequestException('Người chủ trì không tồn tại.');
+    const jhaIds = input.phanTichIds ?? [];
+    const permitIds = input.giayPhepIds ?? [];
+    if (jhaIds.length && (await scoped.jobHazardAnalysis.count({ where: { id: { in: jhaIds }, projectId } })) !== jhaIds.length) throw new BadRequestException('Có phân tích rủi ro không thuộc dự án.');
+    if (permitIds.length && (await scoped.workPermit.count({ where: { id: { in: permitIds }, projectId } })) !== permitIds.length) throw new BadRequestException('Có giấy phép làm việc không thuộc dự án.');
 
     const rows = input.nguoiDu;
     const errors: string[] = [];
@@ -382,7 +389,7 @@ export class SafetyBriefingsController {
 
     return {
       header: {
-        wbsNodeId: input.hangMucId ?? null, crewIds, leaderUserId: leaderId, startTime: input.gioBatDau ?? null, durationMinutes: input.thoiLuongPhut ?? 0, topicIds,
+        wbsNodeId: input.hangMucId ?? null, crewIds, leaderUserId: leaderId, startTime: input.gioBatDau ?? null, durationMinutes: input.thoiLuongPhut ?? 0, topicIds, jhaIds, permitIds,
         extraContent: input.noiDungThem || null, weather: input.thoiTiet || null, note: input.ghiChu || null, inductionGiven: input.coPhoBienNoiQuy ?? false,
       },
       attendees: rows.map((r, i) => ({
@@ -437,7 +444,7 @@ export class SafetyBriefingsController {
       hangMucId: b.wbsNodeId, toDoiIds: b.crewIds, nguoiChuTriId: b.leaderUserId, nguoiChuTri: userOf.get(b.leaderUserId) ?? null,
       gioBatDau: b.startTime, thoiLuongPhut: b.durationMinutes,
       chuDe: b.topicIds.map((t) => ({ id: t, ma: topicOf.get(t)?.code ?? null, tieuDe: topicOf.get(t)?.title ?? null })),
-      noiDungThem: b.extraContent, thoiTiet: b.weather, ghiChu: b.note, coPhoBienNoiQuy: b.inductionGiven, khoaDongBo: b.syncKey, nguoiLapId: b.createdById,
+      phanTichIds: b.jhaIds, giayPhepIds: b.permitIds, noiDungThem: b.extraContent, thoiTiet: b.weather, ghiChu: b.note, coPhoBienNoiQuy: b.inductionGiven, khoaDongBo: b.syncKey, nguoiLapId: b.createdById,
       dinhChinhChoId: b.correctsBriefingId, lyDoDinhChinh: b.correctionReason, dinhChinhBoi: corrections.map((c) => ({ id: c.id, so: c.number, trangThai: c.status, lyDo: c.correctionReason })),
       nguoiDu: b.attendees.map((a) => ({
         id: a.id,

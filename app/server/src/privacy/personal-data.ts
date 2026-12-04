@@ -73,7 +73,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
   },
   {
-    ma: 'CONG_NHAN', chuThe: 'NGUOI_KHAC', ten: 'Danh sách công nhân để chấm công (M13)', truong: ['Worker.fullName', 'Worker.certificates', 'Worker.startDate', 'Worker.endDate', 'TimesheetWorker.attendance', 'TimesheetWorker.timeIn', 'TimesheetWorker.timeOut', 'Timesheet.latitude', 'Timesheet.longitude'],
+    ma: 'CONG_NHAN', chuThe: 'NGUOI_KHAC', ten: 'Danh sách công nhân để chấm công (M13)', truong: ['Worker.fullName', 'Worker.certificates', 'Worker.startDate', 'Worker.endDate', 'TimesheetWorker.attendance', 'TimesheetWorker.timeIn', 'TimesheetWorker.timeOut', 'Timesheet.latitude', 'Timesheet.longitude', 'WorkPermit.workerIds' /* M23-3b: người làm theo giấy phép */],
     mucDich: 'Chấm công theo tổ (có mặt, giờ vào ra; tọa độ lúc lập thẻ chỉ khi người lập cho phép), tính chi phí nhân công nội bộ, kiểm chứng chỉ vận hành máy (PL-54). Chỉ dữ liệu tối thiểu: không có số căn cước, số tài khoản, số điện thoại.',
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Công nhân không có tài khoản nên không tra tự động theo chủ thể được. Nội dung thông báo cho người lao động về việc xử lý dữ liệu: CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
   },
@@ -592,6 +592,15 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'JobHazardAnalysis.approvedById',
   'JobHazardAnalysis.returnedById',
   'JhaTemplate.createdById',
+  // M23-3b (docs/56 mục 3.3): người đề nghị, giám sát tại chỗ, cấp, từ chối, tạm dừng, mở lại, đóng, duyệt gia hạn giấy phép — chứng từ an toàn, giữ.
+  'WorkPermit.createdById',
+  'WorkPermit.supervisorUserId',
+  'WorkPermit.issuedById',
+  'WorkPermit.rejectedById',
+  'WorkPermit.pausedById',
+  'WorkPermit.reopenedById',
+  'WorkPermit.closedById',
+  'WorkPermitExtension.approvedById',
   // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
   'AssistantTerm.createdById',
   'AssistantTerm.confirmedById',

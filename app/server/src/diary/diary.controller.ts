@@ -13,6 +13,7 @@ import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { today } from '../contracts/versioning.js';
 import { AiItemStatus, DiaryConfirmRole, DiaryStatus, IncidentSeverity, IncidentType } from '../generated/prisma/enums.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
+import { pausePermitsForStopOrders } from '../safety/safety-permit-jobs.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { parseChainage } from '../wbs/chainage.js';
 import { CONFIRM_ROLE_LABELS, CONFIRM_ROLE_OF_SYSTEM_ROLE, cumulativeRows, DEFAULT_CONFIRM_ROLES, requiresStopOrder, statusAfterDecisions, type ConfirmRole } from './diary-progress.js';
@@ -556,6 +557,8 @@ export class DiaryController {
       await writeAudit(tx, { entityType: 'StopWorkOrder', entityId: order.id, action: 'TAO_TU_NHAT_KY', projectId: diary.projectId, userId: me.userId, after: order });
       created.push(order);
     }
+    // M23-3b (docs/56 mục 4.3, PL-08): lệnh dừng mới phủ hạng mục → giấy phép làm việc đang cấp chuyển TAM_DUNG.
+    if (created.length) await pausePermitsForStopOrders(tx, diary.projectId, me.userId);
     return created;
   }
 

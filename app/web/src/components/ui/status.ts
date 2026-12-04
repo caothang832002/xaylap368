@@ -56,6 +56,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DA_CHAP_NHAN: 'dat',
   DU: 'dat',
   DONG: 'dat',
+  DA_CAP: 'dat', // M23-3b: giấy phép làm việc đã cấp
   DONG_Y: 'dat',
   CHAP_THUAN: 'dat',
   CHAP_THUAN_MOT_PHAN: 'dat',
@@ -121,6 +122,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   SAP_DEN_HAN: 'cho',
   DEN_HAN: 'cho',
   TAM_DUNG: 'cho',
+  CHO_CAP: 'cho', // M23-3b: giấy phép làm việc chờ cấp
   TAM_NGHI: 'cho',
   TAM_TAT: 'cho',
   THU_VIEC: 'cho',

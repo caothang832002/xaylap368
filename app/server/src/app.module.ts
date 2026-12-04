@@ -113,6 +113,8 @@ import { PersonnelController } from './personnel/personnel.controller.js';
 import { SafetyBaseController } from './safety/safety-base.controller.js';
 import { SafetyBriefingsController } from './safety/safety-briefings.controller.js';
 import { SafetyJhaController } from './safety/safety-jha.controller.js';
+import { SafetyPermitJobsService } from './safety/safety-permit-jobs.js';
+import { SafetyPermitsController } from './safety/safety-permits.controller.js';
 import { EmployeesController } from './personnel/employees.controller.js';
 import { LaborContractsController } from './personnel/labor-contracts.controller.js';
 import { AttendanceController } from './personnel/attendance.controller.js';
@@ -179,6 +181,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AdvancesController,
     GuaranteesController,
     PersonnelController,
+    SafetyPermitsController, // M23-3b: giấy phép làm việc — cấp/từ chối/tạm dừng/mở lại/gia hạn/đóng, hết hạn tự động, kiểm khi cấp chỉ cảnh báo
     SafetyJhaController, // M23-3: phân tích rủi ro công việc — ma trận cấu hình, bước, mẫu dùng lại, duyệt theo mức rủi ro còn lại, phiên bản
     SafetyBriefingsController, // M23-2: họp an toàn đầu ca — khóa đồng bộ, người dự bốn loại chủ thể, đính chính, điền sẵn, cảnh báo chưa họp
     SafetyBaseController, // M23-1: nền an toàn — cấu hình anToan, thư viện chủ đề, mối nguy, loại việc nguy hiểm, tài liệu an toàn
@@ -304,6 +307,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ChatGateway, // M29-4: kênh WebSocket nhắn tin
     ChatPushJobsService, // M29-5: gửi thông báo đẩy (tắt khi chạy bài kiểm thử)
     InitialAdminBootstrap,
+    SafetyPermitJobsService, // M23-3b: mỗi 15 phút — giấy phép quá giờ → HET_HAN, lệnh dừng mới → TAM_DUNG
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
     DailyUnitCostJobsService, // M21-5: tính giá thành ngày theo giờ cấu hình
     ForecastService, // M22-2: dự báo tiến độ, chi phí và chụp hằng tuần

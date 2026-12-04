@@ -173,6 +173,20 @@ export const INITIAL_RULES: InitialRule[] = [
     note: `${NOTE} Căn cứ ghi theo docs/10 (PL-11). Ngày hiệu lực là mốc tạm.`,
   },
   {
+    // M23-3b (docs/56 mục 4.3, 4.9; PL-08 trong docs/10): kiểm khi cấp giấy phép làm việc — người làm chưa được phổ biến nội quy dự án,
+    // hạng mục đang có lệnh dừng thi công. Căn cứ ghi theo docs/10 (GPT đề xuất, chưa đối chiếu bản gốc). Chỉ cảnh báo, không bật CHAN.
+    code: 'PL-08-AN-TOAN-CONG-TRUONG',
+    description: 'An toàn công trường: người làm phải được phổ biến nội quy, không cấp phép làm việc ở hạng mục đang có lệnh dừng thi công (cảnh báo khi cấp giấy phép).',
+    basisDocument: 'NĐ 207/2026',
+    basisArticle: 'Điều 15',
+    basisClause: 'Khoản 2, điểm b khoản 3, khoản 18',
+    basisAppendix: 'Phụ lục III',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    params: {},
+    note: `${NOTE} Căn cứ ghi theo docs/10 (PL-08). Ngày hiệu lực là mốc tạm.`,
+  },
+  {
     // M13-4 (docs/49 mục 4.2, 4.12; đề xuất PL-54): người vận hành máy không có chứng chỉ cho loại máy hoặc chứng chỉ hết hạn.
     // Phần mềm không tự kết luận loại máy nào cần chứng chỉ gì; chỉ so với chứng chỉ đã ghi ở hồ sơ công nhân. Chỉ cảnh báo.
     code: 'PL-54-CHUNG-CHI-VAN-HANH',

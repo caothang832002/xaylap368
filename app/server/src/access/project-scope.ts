@@ -223,6 +223,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M23-3 (docs/56 mục 3.3, 4.8): phân tích rủi ro công việc và các bước thuộc dự án (mẫu JhaTemplate là cấu hình toàn công ty).
   JobHazardAnalysis: 'projectId',
   JhaStep: 'projectId',
+  // M23-3b (docs/56 mục 3.3, 4.8): giấy phép làm việc và gia hạn thuộc dự án.
+  WorkPermit: 'projectId',
+  WorkPermitExtension: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
