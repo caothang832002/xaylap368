@@ -227,6 +227,10 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DIEU_DI: 'tin',
   UY_QUYEN: 'tin',
   DA_DOI_CHIEU: 'tin',
+  // M29-9: trạng thái cuộc gọi (CallStatus). DA_KET_THUC, TU_CHOI, LOI đã có ở trên.
+  DANG_GOI_CHUONG: 'cho',
+  DANG_DIEN_RA: 'tin',
+  NHO: 'loi',
 };
 
 /** Tra màu ngữ nghĩa cho một mã trạng thái từ bảng dùng chung. Không có trong bảng thì trả về `fallback` (mặc định xám). */

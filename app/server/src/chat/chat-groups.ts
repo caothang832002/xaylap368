@@ -77,7 +77,7 @@ async function lockConversation(tx: Prisma.TransactionClient, id: string): Promi
   await tx.$queryRaw`SELECT id FROM "ChatConversation" WHERE id = ${id}::uuid FOR UPDATE`;
 }
 
-async function postSystem(tx: Prisma.TransactionClient, conversationId: string, senderId: string | null, body: string, at: Date): Promise<void> {
+export async function postSystem(tx: Prisma.TransactionClient, conversationId: string, senderId: string | null, body: string, at: Date): Promise<void> {
   await lockConversation(tx, conversationId);
   const row = await tx.chatConversation.findUnique({ where: { id: conversationId }, select: { lastSeq: true } });
   if (!row) return;

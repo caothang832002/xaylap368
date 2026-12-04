@@ -27,6 +27,20 @@ import { redactAutoSections, type AutoSectionsSnapshot } from '../work/periodic-
 
 const OwnerReportsSettingInput = z.object({ bat: z.boolean() });
 
+const ChatSettingInput = z.object({
+  nhanTin: z.boolean(),
+  nhanTinRieng: z.boolean(),
+  goi: z.boolean(),
+}).strict();
+
+function chatFlags(row: { externalChat: boolean; externalDirectChat: boolean; externalCalls: boolean } | null) {
+  return {
+    nhanTin: row?.externalChat === true,
+    nhanTinRieng: row?.externalDirectChat === true,
+    goi: row?.externalCalls === true,
+  };
+}
+
 const SettingInput = z.object({
   thauPhuXemKyThanhToan: z.boolean(),
   thauPhuXemVatTuCapHo: z.boolean(),
@@ -71,6 +85,43 @@ export class ExternalPortalController {
     // Mở thêm hay đóng bớt phần việc của tài khoản ngoài là thay đổi quyền: vào nhật ký truy cập (M8-2).
     await this.accessLog.record({ kind: 'DOI_QUYEN', userId: me.userId, username: me.username, projectId, detail: { thaoTac: 'SUA_PHAM_VI_TAI_KHOAN_NGOAI', truoc: featureFlagsOf(before), sau: featureFlagsOf(after) } });
     return this.settingView(after);
+  }
+
+  @Get('du-an/:projectId/tai-khoan-ngoai/lien-lac')
+  async getChatSetting(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    await this.projectOr404(projectId);
+    return chatFlags(await this.prisma.externalAccessSetting.findUnique({ where: { projectId } }));
+  }
+
+  /** Bật nhắn tin, nhắn riêng, gọi cho tài khoản ngoài của một dự án. Không thuộc năm cờ phần việc M8-6. */
+  @Put('du-an/:projectId/tai-khoan-ngoai/lien-lac')
+  async putChatSetting(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Body() body: unknown) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    await this.projectOr404(projectId);
+    const input = parseInput(ChatSettingInput, body);
+    const data = {
+      externalChat: input.nhanTin,
+      externalDirectChat: input.nhanTinRieng,
+      externalCalls: input.goi,
+      updatedById: me.userId,
+    };
+    const { before, after } = await this.prisma.$transaction(async (tx) => {
+      const before = await tx.externalAccessSetting.findUnique({ where: { projectId } });
+      const after = before
+        ? await tx.externalAccessSetting.update({ where: { projectId }, data })
+        : await tx.externalAccessSetting.create({ data: { projectId, ...data } });
+      await writeAudit(tx, {
+        entityType: 'ExternalAccessSetting', entityId: after.id, action: before ? 'SUA' : 'TAO', projectId, userId: me.userId,
+        before: chatFlags(before), after: chatFlags(after),
+      });
+      return { before, after };
+    });
+    await this.accessLog.record({
+      kind: 'DOI_QUYEN', userId: me.userId, username: me.username, projectId,
+      detail: { thaoTac: 'SUA_LIEN_LAC_TAI_KHOAN_NGOAI', truoc: chatFlags(before), sau: chatFlags(after) },
+    });
+    return chatFlags(after);
   }
 
   private settingView(row: Parameters<typeof featureFlagsOf>[0]) {

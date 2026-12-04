@@ -11,7 +11,7 @@
 
 import { SetMetadata } from '@nestjs/common';
 import type { Role } from '../generated/prisma/enums.js';
-import type { ExternalFeatureFlags, ExternalScope, UserContext } from './user-context.js';
+import type { ExternalChatFlags, ExternalFeatureFlags, ExternalScope, UserContext } from './user-context.js';
 
 export const EXTERNAL_ROLES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'] as const satisfies readonly Role[];
 export type ExternalRole = (typeof EXTERNAL_ROLES)[number];
@@ -36,13 +36,69 @@ export const BEN_GIAM_SAT: ExternalRole[] = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU'];
 export const MOI_TAI_KHOAN_NGOAI: ExternalRole[] = [...EXTERNAL_ROLES];
 
 /**
- * M29-4 (docs/62 mục 4.8): sự kiện WebSocket tài khoản ngoài được nhận. Trống đến M29-9.
- * Đường HTTP `/lien-lac/*` vẫn đóng ở AuthGuard (không gắn @ExternalAllowed). Lớp này là bộ lọc dòng.
+ * M29-9 (docs/62 mục 4.8): sự kiện kênh mà tài khoản ngoài được nhận khi dự án bật nhắn tin.
+ * Đường HTTP `/lien-lac/*` không gắn @ExternalAllowed. AuthGuard chỉ mở khi cờ của dự án đang bật.
+ * Cờ tắt thì danh sách này không được dùng: cổng và kênh vẫn đóng.
  */
-export const EXTERNAL_CHAT_REALTIME_EVENTS: readonly string[] = [];
+export const EXTERNAL_CHAT_REALTIME_EVENTS: readonly string[] = [
+  'TIN_MOI',
+  'THU_HOI',
+  'DA_XEM',
+  'THANH_VIEN',
+  'CUOC_GOI_DEN',
+  'CUOC_GOI_KET_THUC',
+  'GHI_AM_BAT_DAU',
+  'GHI_AM_DUNG',
+];
 
 export function externalChatRealtimeAllowed(kind: string): boolean {
   return EXTERNAL_CHAT_REALTIME_EVENTS.includes(kind);
+}
+
+export interface ExternalConversationGate {
+  kind: string;
+  projectId: string | null;
+  allowExternal: boolean;
+}
+
+function chatProjectIds(me: UserContext, flag: keyof ExternalChatFlags): string[] {
+  if (!me.external) return [];
+  const chat = me.externalScope?.chat;
+  if (!chat) return [];
+  const ids: string[] = [];
+  for (const role of me.roles) {
+    if (!role.projectId || !isExternalRole(role.role)) continue;
+    if (chat[role.projectId]?.[flag] === true && !ids.includes(role.projectId)) ids.push(role.projectId);
+  }
+  return ids;
+}
+
+/** Có ít nhất một dự án mà tài khoản ngoài được nhắn tin. */
+export function externalChatEnabled(me: UserContext): boolean {
+  return chatProjectIds(me, 'nhanTin').length > 0;
+}
+
+/** Có ít nhất một dự án cho phép nhắn riêng với người trong công ty. */
+export function externalDirectChatEnabled(me: UserContext): boolean {
+  return chatProjectIds(me, 'nhanTinRieng').length > 0;
+}
+
+/** Cuộc trò chuyện tài khoản ngoài được đọc: nhóm hoặc đối tượng đã bật cờ, đúng dự án, hoặc 1–1 khi được nhắn riêng. */
+export function externalMayReadConversation(me: UserContext, conversation: ExternalConversationGate): boolean {
+  if (!me.external) return true;
+  if (conversation.kind === 'MOT_MOT') return externalDirectChatEnabled(me);
+  if (conversation.kind !== 'NHOM' && conversation.kind !== 'DOI_TUONG') return false;
+  if (!conversation.allowExternal || !conversation.projectId) return false;
+  return chatProjectIds(me, 'nhanTin').includes(conversation.projectId);
+}
+
+/** Gọi chỉ trong cuộc đã được đọc, và dự án đó bật cờ gọi. 1–1 cần thêm cờ gọi ở một dự án của họ. */
+export function externalMayCallInConversation(me: UserContext, conversation: ExternalConversationGate): boolean {
+  if (!me.external) return true;
+  if (!externalMayReadConversation(me, conversation)) return false;
+  if (conversation.kind === 'MOT_MOT') return chatProjectIds(me, 'goi').length > 0;
+  if (!conversation.projectId) return false;
+  return chatProjectIds(me, 'goi').includes(conversation.projectId);
 }
 
 /** Tài khoản ngoài có được gọi đường dẫn mở cho `allowed` không. */

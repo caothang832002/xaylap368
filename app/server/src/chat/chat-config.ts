@@ -46,6 +46,10 @@ export interface LienLacConfig {
   nguongNhacTatCa: number;
   /** Nội dung pháp lý CHUA-DOI-CHIEU. Bản mặc định chỉ liệt kê việc xử lý dữ liệu. */
   thongBaoXuLy: string;
+  /** M29-9: số phút mã vào phòng còn hiệu lực. Mặc định 10. */
+  thoiHanMaVaoPhongPhut: number;
+  /** Tên viết tắt gửi nhà cung cấp gọi. Trống thì dùng mã ngẫu nhiên. Không phải họ tên. */
+  tenVietTat: string | null;
 }
 
 export const DEFAULT_DATA_NOTICE =
@@ -74,6 +78,8 @@ export const DEFAULT_LIEN_LAC: LienLacConfig = {
   xemTinTruocKhiRoi: { nhom: true, tuGom: false },
   nguongNhacTatCa: 20,
   thongBaoXuLy: DEFAULT_DATA_NOTICE,
+  thoiHanMaVaoPhongPhut: 10,
+  tenVietTat: null,
 };
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -177,6 +183,8 @@ export function lienLacConfigFrom(value: unknown): LienLacConfig {
     },
     nguongNhacTatCa: intIn(stored.nguongNhacTatCa, 1, 10_000, base.nguongNhacTatCa),
     thongBaoXuLy: notice,
+    thoiHanMaVaoPhongPhut: intIn(stored.thoiHanMaVaoPhongPhut, 1, 60, base.thoiHanMaVaoPhongPhut),
+    tenVietTat: typeof stored.tenVietTat === 'string' && stored.tenVietTat.trim() ? stored.tenVietTat.trim().slice(0, 20) : null,
   };
 }
 
@@ -198,6 +206,8 @@ export interface LienLacPatch {
   xemTinTruocKhiRoi?: Partial<LienLacConfig['xemTinTruocKhiRoi']>;
   nguongNhacTatCa?: number;
   thongBaoXuLy?: string;
+  thoiHanMaVaoPhongPhut?: number;
+  tenVietTat?: string | null;
 }
 
 /** Ghép phần gửi lên vào cấu hình hiện tại. Từ chối nhà cung cấp ngoài khi thiếu văn bản, và vai trò ngoài. */
@@ -223,6 +233,8 @@ export function applyLienLacPatch(current: LienLacConfig, patch: LienLacPatch): 
     ...(patch.choPhepGhi !== undefined ? { choPhepGhi: patch.choPhepGhi } : {}),
     ...(patch.nguongNhacTatCa !== undefined ? { nguongNhacTatCa: patch.nguongNhacTatCa } : {}),
     ...(patch.thongBaoXuLy !== undefined ? { thongBaoXuLy: patch.thongBaoXuLy } : {}),
+    ...(patch.thoiHanMaVaoPhongPhut !== undefined ? { thoiHanMaVaoPhongPhut: patch.thoiHanMaVaoPhongPhut } : {}),
+    ...(patch.tenVietTat !== undefined ? { tenVietTat: patch.tenVietTat?.trim() ? patch.tenVietTat.trim().slice(0, 20) : null } : {}),
     ...(patch.vanBanDongY !== undefined ? { vanBanDongY: patch.vanBanDongY } : {}),
     thoiHanLuu: { ...current.thoiHanLuu, ...patch.thoiHanLuu },
     nenAnh: { ...current.nenAnh, ...patch.nenAnh },

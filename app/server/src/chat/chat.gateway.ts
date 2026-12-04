@@ -1,6 +1,6 @@
 // M29-4 (docs/62 mục 4.4, 4.8): kênh WebSocket /api/lien-lac/kenh.
 // Xác thực bằng cùng mã đăng nhập: tiêu đề Authorization Bearer, hoặc ?ma= khi trình duyệt không đặt được tiêu đề.
-// Không ghi nhật ký mã trên query. Tài khoản ngoài bị đóng ở tay bắt (4403) và lần nữa ở bộ lọc dòng (danh sách sự kiện trống đến M29-9).
+// Không ghi nhật ký mã trên query. Tài khoản ngoài chỉ vào khi dự án bật nhắn tin (M29-9); tắt thì đóng 4403.
 // Đường hầm Cloudflare: tài liệu nhà cung cấp nói là có WebSocket, chưa thử trên máy thật.
 // Khi kênh đứt, máy khách hỏi GET /lien-lac/cap-nhat mỗi 15 giây, rồi THEO_DOI từ con trỏ vừa nhận.
 import { Injectable } from '@nestjs/common';
@@ -8,6 +8,7 @@ import type { OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websocket
 import { WebSocketGateway } from '@nestjs/websockets';
 import type { IncomingMessage } from 'node:http';
 import { WebSocket, type RawData } from 'ws';
+import { externalChatEnabled } from '../access/external-access.js';
 import { canAnywhere, type UserContext } from '../access/user-context.js';
 import { loadUserContext } from '../auth/auth.guard.js';
 import { verifyToken } from '../auth/token.js';
@@ -87,10 +88,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         return;
       }
       if (user.external) {
-        client.close(4403, TAI_KHOAN_NGOAI);
-        return;
-      }
-      if (!canAnywhere(user, 'LIEN_LAC_DUNG')) {
+        if (!externalChatEnabled(user)) {
+          client.close(4403, TAI_KHOAN_NGOAI);
+          return;
+        }
+      } else if (!canAnywhere(user, 'LIEN_LAC_DUNG')) {
         client.close(4403, KHONG_CO_QUYEN);
         return;
       }

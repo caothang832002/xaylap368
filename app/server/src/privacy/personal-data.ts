@@ -195,6 +195,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
     ghiChu: 'Khóa của trình duyệt không đưa vào bảng kê chữ. Mặc định thông báo không chứa nội dung tin (PL-45). Xóa theo yêu cầu thì xóa hết đăng ký và lần đã gửi.',
   },
+  // M29-9 (docs/62 mục 11; PL-17): người bắt đầu cuộc gọi và người được mời. Xóa theo yêu cầu là việc M29-11.
+  {
+    ma: 'CUOC_GOI_THANH_VIEN', chuThe: 'NGUOI_DUNG', ten: 'Người bắt đầu cuộc gọi và người được mời',
+    truong: ['CallSession.startedById', 'CallParticipant.userId'],
+    mucDich: 'Ghi ai bắt đầu cuộc gọi nội bộ và ai được mời, để biết cuộc nhỡ và cuộc đã diễn ra (M29).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Xóa nội dung theo yêu cầu là việc M29-11. ' + KEEP_DOCUMENT,
+  },
 ];
 
 /** Cột trỏ tới người dùng trên chứng từ, vết thao tác: GIỮ khi xử lý yêu cầu xóa, đếm để báo trong kết quả. */
@@ -565,6 +573,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ChatRealtimeEvent.userId',
   // M29-8 (docs/62 mục 3.3, 4.6; PL-17): người gắn tin làm căn cứ. Bản ghi chỉ thêm. Xóa theo yêu cầu là việc M29-11.
   'ChatEvidenceLink.linkedById',
+  // M29-9 (docs/62 mục 11; PL-17): người bắt đầu cuộc gọi và người được mời. Xóa theo yêu cầu là việc M29-11.
+  'CallSession.startedById',
+  'CallParticipant.userId',
   // M20-4 (docs/53 mục 3.4, 4.9; PL-17): mẫu và kỳ báo cáo định kỳ, người nhận, nhận xét, tệp đính kèm — chứng từ quản trị, giữ.
   'ReportTemplate.createdById',
   'PeriodicReport.authorId',

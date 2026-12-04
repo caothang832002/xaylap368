@@ -1,0 +1,79 @@
+// M29-9 (docs/62 mục 4.7, 8): nhà cung cấp LiveKit. Khóa chỉ ở biến môi trường.
+// Không có khóa hoặc địa chỉ máy chủ thì không gọi ra mạng: phiên vẫn lưu ở máy mình.
+import { AccessToken, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
+import { randomOpaque } from './call-rules.js';
+import { PUBLISH_AND_SUBSCRIBE, type CallProvider, type JoinTokenInput, type RoomInput } from './call-provider.js';
+
+const MISSING_KEY = 'Chưa cấu hình khóa máy chủ gọi.';
+
+interface LiveKitCreds {
+  host: string;
+  key: string;
+  secret: string;
+}
+
+export class LiveKitCallProvider implements CallProvider {
+  constructor(private readonly host: string | null) {}
+
+  private creds(): LiveKitCreds | null {
+    const key = process.env.LIVEKIT_API_KEY?.trim() ?? '';
+    const secret = process.env.LIVEKIT_API_SECRET?.trim() ?? '';
+    const host = this.host?.trim() ?? '';
+    if (!key || !secret || !host) return null;
+    return { host, key, secret };
+  }
+
+  private keys(): { key: string; secret: string } | null {
+    const key = process.env.LIVEKIT_API_KEY?.trim() ?? '';
+    const secret = process.env.LIVEKIT_API_SECRET?.trim() ?? '';
+    if (!key || !secret) return null;
+    return { key, secret };
+  }
+
+  async createRoom(input: RoomInput): Promise<void> {
+    const creds = this.creds();
+    if (!creds) return;
+    const client = new RoomServiceClient(creds.host, creds.key, creds.secret);
+    await client.createRoom({ name: input.phong, emptyTimeout: 10 * 60, maxParticipants: input.soNguoiToiDa });
+  }
+
+  async issueJoinToken(input: JoinTokenInput): Promise<{ ma: string; hetHanLuc: Date; quyen: typeof PUBLISH_AND_SUBSCRIBE }> {
+    const keys = this.keys();
+    if (!keys) throw new Error(MISSING_KEY);
+    const token = new AccessToken(keys.key, keys.secret, {
+      identity: input.danhTinh,
+      name: input.tenHienThi,
+      ttl: input.ttlSeconds,
+    });
+    token.addGrant({ roomJoin: true, room: input.phong, canPublish: true, canSubscribe: true });
+    const ma = await token.toJwt();
+    return { ma, hetHanLuc: new Date(input.nowMs + input.ttlSeconds * 1000), quyen: PUBLISH_AND_SUBSCRIBE };
+  }
+
+  async endRoom(phong: string): Promise<void> {
+    const creds = this.creds();
+    if (!creds) return;
+    const client = new RoomServiceClient(creds.host, creds.key, creds.secret);
+    await client.deleteRoom(phong);
+  }
+
+  async startRecording(_phong: string): Promise<{ ma: string }> {
+    if (!this.keys()) throw new Error(MISSING_KEY);
+    return { ma: randomOpaque('ghi') };
+  }
+
+  async stopRecording(_ma: string): Promise<void> {
+    return undefined;
+  }
+
+  async verifyWebhook(raw: Buffer, authorization: string | undefined): Promise<boolean> {
+    const keys = this.keys();
+    if (!keys || !authorization) return false;
+    try {
+      await new WebhookReceiver(keys.key, keys.secret).receive(raw.toString('utf8'), authorization);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}

@@ -1,9 +1,11 @@
-// M29-1 (docs/62 mục 4, 5): API nhắn tin. Kênh WebSocket là M29-4 (src/chat/chat.gateway.ts). Đẩy điện thoại là M29-5. Tài khoản ngoài chưa được mở.
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+// M29-1 (docs/62 mục 4, 5): API nhắn tin. Kênh WebSocket là M29-4. Đẩy điện thoại là M29-5.
+// M29-9: tài khoản ngoài vào /lien-lac khi dự án bật cờ nhắn tin. Không gắn @ExternalAllowed.
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, Param, Post, Put, Query, Req, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
+import { externalChatEnabled } from '../access/external-access.js';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
-import { CurrentUser } from '../auth/auth.guard.js';
+import { CurrentUser, Public } from '../auth/auth.guard.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import type { ChatNotifyLevel } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -15,6 +17,9 @@ import { linkEvidence, listEvidenceTargets, prefillEvidence, previewEvidence } f
 import { EVIDENCE_TARGETS } from './chat-evidence-snapshot.js';
 import { listPushSubscriptions, registerPush, revokePush, vapidPublicConfig } from './chat-push-send.js';
 import { coordinateText, MESSAGE_PAGE_SIZE, roundAccuracyMeters } from './chat-rules.js';
+import {
+  answerCall, declineCall, endCall, getCall, handleCallWebhook, issueCallToken, joinCall, leaveCall, setScreenShare, startCall, startQuickMeeting,
+} from './call.service.js';
 import {
   ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, listConversations, listFiles, listMessages, listRealtimeUpdates, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, readChatFile, recallMessage, removeMember, renameGroup, searchMessages, sendChatFile, sendMessage, setConfig, setNotifyPref, transferAdmin,
 } from './chat.service.js';
@@ -45,6 +50,8 @@ const ConfigInput = z.object({
   nenAnh: z.object({ canhDai: z.number().int().min(100).max(8000).optional(), chatLuong: z.number().int().min(1).max(100).optional() }).strict().optional(),
   anNoiDungDay: z.boolean().optional(),
   nhaCungCapGoi: z.enum(CALL_PROVIDERS).optional(),
+  thoiHanMaVaoPhongPhut: z.number().int().min(1).max(60).optional(),
+  tenVietTat: z.string().trim().max(20).nullable().optional(),
   diaChiMayChu: z.string().trim().max(300).nullable().optional(),
   soNguoiToiDaVideo: z.number().int().min(1).max(100).optional(),
   soNguoiToiDaThoai: z.number().int().min(1).max(200).optional(),
@@ -141,6 +148,7 @@ export class ChatController {
 
   @Get('lien-lac/cau-hinh')
   getSettings(@CurrentUser() me: UserContext) {
+    this.denyExternal(me);
     this.requireUse(me);
     return getConfig(this.prisma);
   }
@@ -191,12 +199,14 @@ export class ChatController {
 
   @Get('lien-lac/khoa-day')
   pushKey(@CurrentUser() me: UserContext) {
+    this.denyExternal(me);
     this.requireUse(me);
     return vapidPublicConfig();
   }
 
   @Get('lien-lac/dang-ky-day')
   pushList(@CurrentUser() me: UserContext) {
+    this.denyExternal(me);
     this.requireUse(me);
     return listPushSubscriptions(this.prisma, me.userId);
   }
@@ -204,6 +214,7 @@ export class ChatController {
   @Post('lien-lac/dang-ky-day')
   @HttpCode(200)
   pushRegister(@CurrentUser() me: UserContext, @Body() body: unknown, @Headers('user-agent') userAgent?: string | string[]) {
+    this.denyExternal(me);
     this.requireUse(me);
     const input = parseInput(RegisterPushInput, body);
     const agent = Array.isArray(userAgent) ? userAgent[0] : userAgent;
@@ -213,6 +224,7 @@ export class ChatController {
   @Delete('lien-lac/dang-ky-day/:id')
   @HttpCode(200)
   pushRevoke(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.denyExternal(me);
     this.requireUse(me);
     return revokePush(this.prisma, me.userId, parseInput(zUuid, id));
   }
@@ -240,8 +252,12 @@ export class ChatController {
   @Post('lien-lac/nhom')
   group(@CurrentUser() me: UserContext, @Body() body: unknown) {
     this.requireCreate(me);
-    const input = parseInput(z.object({ ten: z.string().trim().min(1).max(120), thanhVienIds: z.array(zUuid).max(199).optional() }).strict(), body);
-    return createGroup(this.prisma, me, input.ten, input.thanhVienIds ?? []);
+    const input = parseInput(z.object({
+      ten: z.string().trim().min(1).max(120),
+      thanhVienIds: z.array(zUuid).max(199).optional(),
+      duAnId: zUuid.optional(),
+    }).strict(), body);
+    return createGroup(this.prisma, me, input.ten, input.thanhVienIds ?? [], input.duAnId ?? null);
   }
 
   @Post('lien-lac/doi-tuong')
@@ -423,12 +439,14 @@ export class ChatController {
 
   @Get('lien-lac/cuoc-tro-chuyen/:id/can-cu/doi-tuong')
   evidenceTargets(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('loai') loai?: string, @Query('tim') tim?: string) {
+    this.denyExternal(me);
     this.requireUse(me);
     return listEvidenceTargets(this.prisma, me, parseInput(zUuid, id), loai ?? '', (tim ?? '').trim());
   }
 
   @Get('lien-lac/cuoc-tro-chuyen/:id/can-cu/xem-truoc')
   evidencePreview(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('tinIds') tinIds?: string) {
+    this.denyExternal(me);
     this.requireUse(me);
     return previewEvidence(this.prisma, me, parseInput(zUuid, id), parseIdList(tinIds));
   }
@@ -441,6 +459,7 @@ export class ChatController {
     @Query('tinIds') tinIds?: string,
     @Query('duAnId') duAnId?: string,
   ) {
+    this.denyExternal(me);
     this.requireUse(me);
     return prefillEvidence(this.prisma, me, parseInput(zUuid, id), loai ?? '', parseIdList(tinIds), duAnId ? parseInput(zUuid, duAnId) : null);
   }
@@ -448,6 +467,7 @@ export class ChatController {
   @Post('lien-lac/cuoc-tro-chuyen/:id/can-cu')
   @HttpCode(201)
   evidenceLink(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.denyExternal(me);
     this.requireUse(me);
     const input = parseInput(z.object({
       tinIds: z.array(zUuid).min(1).max(20),
@@ -461,6 +481,91 @@ export class ChatController {
       doiTuongId: input.doiTuongId,
       ghiChu: input.ghiChu?.trim() ? input.ghiChu.trim() : null,
     });
+  }
+
+  @Post('lien-lac/cuoc-tro-chuyen/:id/goi')
+  @HttpCode(200)
+  call(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireCall(me);
+    const input = parseInput(z.object({ loai: z.enum(['THOAI', 'VIDEO']) }).strict(), body);
+    return startCall(this.prisma, me, parseInput(zUuid, id), input.loai);
+  }
+
+  @Get('lien-lac/cuoc-goi/:id')
+  callOne(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    return getCall(this.prisma, me, parseInput(zUuid, id));
+  }
+
+  @Post('lien-lac/cuoc-goi/:id/nghe')
+  @HttpCode(200)
+  answer(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    return answerCall(this.prisma, me, parseInput(zUuid, id));
+  }
+
+  @Post('lien-lac/cuoc-goi/:id/tu-choi')
+  @HttpCode(200)
+  decline(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    return declineCall(this.prisma, me, parseInput(zUuid, id));
+  }
+
+  @Post('lien-lac/cuoc-goi/:id/vao')
+  @HttpCode(200)
+  join(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    return joinCall(this.prisma, me, parseInput(zUuid, id));
+  }
+
+  @Post('lien-lac/cuoc-goi/:id/roi')
+  @HttpCode(200)
+  leave(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    return leaveCall(this.prisma, me, parseInput(zUuid, id));
+  }
+
+  @Post('lien-lac/cuoc-goi/:id/ket-thuc')
+  @HttpCode(200)
+  finish(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    return endCall(this.prisma, me, parseInput(zUuid, id));
+  }
+
+  @Post('lien-lac/cuoc-goi/:id/ma-vao-phong')
+  @HttpCode(200)
+  joinToken(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    return issueCallToken(this.prisma, me, parseInput(zUuid, id));
+  }
+
+  @Post('lien-lac/cuoc-goi/:id/chia-se-man-hinh')
+  @HttpCode(200)
+  screen(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireCall(me);
+    const input = parseInput(z.object({ bat: z.boolean() }).strict(), body);
+    return setScreenShare(this.prisma, me, parseInput(zUuid, id), input.bat);
+  }
+
+  @Post('lien-lac/hop-nhanh')
+  @HttpCode(200)
+  quick(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    this.denyExternal(me);
+    this.requireCall(me);
+    const input = parseInput(z.object({
+      loai: z.string().trim().min(1).max(40),
+      ma: zUuid,
+      loaiGoi: z.enum(['THOAI', 'VIDEO']).optional(),
+    }).strict(), body);
+    return startQuickMeeting(this.prisma, me, input.loai, input.ma, input.loaiGoi ?? 'THOAI');
+  }
+
+  /** Nhà cung cấp không có mã đăng nhập. Chữ ký kiểm trên đúng byte thân yêu cầu. */
+  @Public()
+  @Post('lien-lac/goi/webhook')
+  @HttpCode(200)
+  webhook(@Req() req: { rawBody?: Buffer; header(name: string): string | undefined }) {
+    return handleCallWebhook(this.prisma, req.rawBody, req.header('x-goi-chu-ky') ?? req.header('authorize'));
   }
 
   private async bytes(me: UserContext, conversationId: string, fileId: string, thumbnail: boolean): Promise<StreamableFile> {
@@ -477,8 +582,21 @@ export class ChatController {
   }
 
   private requireUse(me: UserContext): void {
-    this.denyExternal(me);
+    if (me.external) {
+      if (!externalChatEnabled(me)) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
+      return;
+    }
     if (!canAnywhere(me, 'LIEN_LAC_DUNG')) throw new ForbiddenException('Bạn không có quyền nhắn tin.');
+  }
+
+  private requireCall(me: UserContext): void {
+    if (me.external) {
+      if (!externalChatEnabled(me)) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
+      return;
+    }
+    if (!canAnywhere(me, 'LIEN_LAC_DUNG') || !canAnywhere(me, 'LIEN_LAC_GOI')) {
+      throw new ForbiddenException('Bạn không có quyền gọi.');
+    }
   }
 
   private requireCreate(me: UserContext): void {

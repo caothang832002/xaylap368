@@ -22,10 +22,13 @@ describe('M29-4: con trỏ và danh sách sự kiện ngoài', () => {
     expect(() => parseChatCursor('1'.repeat(19))).toThrow(/Con trỏ/);
   });
 
-  it('tài khoản ngoài chưa được sự kiện nào — cờ externalChat là việc M29-9', () => {
-    expect(EXTERNAL_CHAT_REALTIME_EVENTS).toEqual([]);
-    expect(externalChatRealtimeAllowed('TIN_MOI')).toBe(false);
-    expect(externalChatRealtimeAllowed('CUOC_GOI_DEN')).toBe(false);
+  it('tài khoản ngoài nhận sự kiện cuộc trò chuyện và cuộc gọi khi dự án bật nhắn tin', () => {
+    expect(EXTERNAL_CHAT_REALTIME_EVENTS).toEqual([
+      'TIN_MOI', 'THU_HOI', 'DA_XEM', 'THANH_VIEN', 'CUOC_GOI_DEN', 'CUOC_GOI_KET_THUC', 'GHI_AM_BAT_DAU', 'GHI_AM_DUNG',
+    ]);
+    expect(externalChatRealtimeAllowed('TIN_MOI')).toBe(true);
+    expect(externalChatRealtimeAllowed('CUOC_GOI_DEN')).toBe(true);
+    expect(externalChatRealtimeAllowed('KHAC')).toBe(false);
     expect(HOI_LAI_GIAY).toBe(15);
   });
 });

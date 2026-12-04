@@ -9,7 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { EXTERNAL_ALLOWED_KEY, externalMayCall, featureFlagsOf, isExternalRole, type ExternalRole } from '../access/external-access.js';
+import { EXTERNAL_ALLOWED_KEY, externalChatEnabled, externalMayCall, featureFlagsOf, isExternalRole, type ExternalRole } from '../access/external-access.js';
 import { canAnywhere, type ExternalScope, type UserContext } from '../access/user-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verifyToken } from './token.js';
@@ -20,6 +20,8 @@ export const Public = () => SetMetadata(PUBLIC_KEY, true);
 export interface AuthedRequest {
   headers: Record<string, string | string[] | undefined>;
   user?: UserContext;
+  originalUrl?: string;
+  url?: string;
 }
 
 /** Lấy ngữ cảnh quyền của người dùng đang gọi (đã được AuthGuard nạp). */
@@ -56,13 +58,30 @@ export async function loadUserContext(prisma: PrismaService, userId: string): Pr
 async function loadExternalScope(prisma: PrismaService, roles: { role: string; projectId: string | null }[], partnerId: string | null): Promise<ExternalScope> {
   const invited = roles.filter((r): r is { role: string; projectId: string } => r.projectId !== null && isExternalRole(r.role));
   const projectIds = [...new Set(invited.map((r) => r.projectId))];
-  if (!projectIds.length) return { features: {}, ownContracts: [] };
+  if (!projectIds.length) return { features: {}, ownContracts: [], chat: {} };
   const settings = await prisma.externalAccessSetting.findMany({ where: { projectId: { in: projectIds } } });
   const subProjects = [...new Set(invited.filter((r) => r.role === 'THAU_PHU').map((r) => r.projectId))];
   const ownContracts = partnerId && subProjects.length
     ? await prisma.contract.findMany({ where: { projectId: { in: subProjects }, direction: 'GIAO_THAU', partyBId: partnerId }, select: { id: true, projectId: true } })
     : [];
-  return { features: Object.fromEntries(settings.map((s) => [s.projectId, featureFlagsOf(s)])), ownContracts };
+  return {
+    features: Object.fromEntries(settings.map((s) => [s.projectId, featureFlagsOf(s)])),
+    ownContracts,
+    chat: Object.fromEntries(settings.map((s) => [s.projectId, {
+      nhanTin: s.externalChat === true,
+      nhanTinRieng: s.externalDirectChat === true,
+      goi: s.externalCalls === true,
+    }])),
+  };
+}
+
+function requestPath(request: { originalUrl?: string; url?: string }): string {
+  return (request.originalUrl ?? request.url ?? '').split('?')[0];
+}
+
+/** Đường liên lạc, không gồm đường cấu hình tài khoản ngoài (`.../tai-khoan-ngoai/lien-lac`). */
+function isLienLacPath(path: string): boolean {
+  return path === '/api/lien-lac' || path.startsWith('/api/lien-lac/');
 }
 
 @Injectable()
@@ -77,8 +96,9 @@ export class AuthGuard implements CanActivate {
       const client = context.switchToWs().getClient<{ user?: UserContext }>();
       const user = client?.user;
       if (!user) throw new UnauthorizedException('Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.');
-      if (user.external) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
-      if (!canAnywhere(user, 'LIEN_LAC_DUNG')) throw new ForbiddenException('Bạn không có quyền nhắn tin.');
+      if (user.external) {
+        if (!externalChatEnabled(user)) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
+      } else if (!canAnywhere(user, 'LIEN_LAC_DUNG')) throw new ForbiddenException('Bạn không có quyền nhắn tin.');
       return true;
     }
 
@@ -99,7 +119,9 @@ export class AuthGuard implements CanActivate {
     // M8-2 (docs/46 mục M8): tài khoản ngoài bị chặn mọi đường dẫn, trừ đường dẫn mở đích danh cho vai trò của họ.
     if (user.external) {
       const allowed = this.reflector.getAllAndOverride<ExternalRole[] | undefined>(EXTERNAL_ALLOWED_KEY, [context.getHandler(), context.getClass()]);
-      if (!externalMayCall(user, allowed)) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
+      const path = requestPath(request);
+      const openedByFlag = isLienLacPath(path) && externalChatEnabled(user);
+      if (!openedByFlag && !externalMayCall(user, allowed)) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
     }
     request.user = user;
     return true;

@@ -1617,6 +1617,11 @@ model ExternalAccessSetting {
   subOwnPrices       Boolean  @default(false)
   /// Tư vấn giám sát xem hợp đồng nhận thầu và BOQ của nó.
   supervisorContract Boolean  @default(false)
+  /// M29-9 (docs/62 mục 4.8): nhắn tin, nhắn riêng và gọi cho tài khoản ngoài của dự án này. Mặc định tắt.
+  /// Không thuộc năm cờ phần việc M8-6. Sửa ở đường dẫn liên lạc của tài khoản ngoài, quyền NGUOI_DUNG_QUAN_LY.
+  externalChat       Boolean  @default(false)
+  externalDirectChat Boolean  @default(false)
+  externalCalls      Boolean  @default(false)
   /// M27-1 (docs/58 mục F.5): mở hồ sơ dự án cho tài khoản ngoài. Mặc định tắt. Không thuộc năm cờ phần việc M8-6
   /// (những cờ đó sửa bằng quyền quản lý người dùng). Cờ này sửa ở hồ sơ, quyền HO_SO_DU_AN_QUAN_LY.
   externalFolders    Boolean  @default(false)
@@ -7713,7 +7718,7 @@ model ChatConversation {
   /// DOI_TUONG: loại và mã đối tượng. Một cuộc đang mở cho mỗi đối tượng (M29-2).
   objectType         String?
   objectId           String?
-  /// Cho tài khoản ngoài tham gia. Mặc định không. Cờ dùng từ M29-9.
+  /// Cho tài khoản ngoài tham gia. Mặc định không. Bật khi mời người ngoài (M29-9).
   allowExternal      Boolean              @default(false)
   createdById        String?              @db.Uuid
   archivedAt         DateTime?
@@ -7726,6 +7731,7 @@ model ChatConversation {
   members        ChatMember[]
   messages       ChatMessage[]
   realtimeEvents ChatRealtimeEvent[]
+  callSessions   CallSession[]
 
   @@index([projectId])
   @@index([orgUnitId])
@@ -7923,6 +7929,90 @@ model ChatRealtimeEvent {
   conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, cursor])
+}
+
+// ---------------------------------------------------------------- M29-9 (docs/62 mục 3.4, 4.7): cuộc gọi
+// Không có projectId. Đọc theo thành viên cuộc trò chuyện (cùng cách với tin nhắn).
+// Không quan hệ Prisma sang User hay sang bảng thuộc dự án. Khóa ngoại người gọi nằm ở migration.
+
+enum CallMediaKind {
+  THOAI
+  VIDEO
+}
+
+enum CallProviderCode {
+  GIA_LAP
+  LIVEKIT_TU_DAT
+  LIVEKIT_CLOUD
+}
+
+enum CallStatus {
+  DANG_GOI_CHUONG
+  DANG_DIEN_RA
+  DA_KET_THUC
+  NHO
+  TU_CHOI
+  LOI
+}
+
+/// Một cuộc gọi trong một cuộc trò chuyện. Tên phòng là mã ngẫu nhiên, không phải tên người hay dự án.
+model CallSession {
+  id             String           @id @default(uuid()) @db.Uuid
+  conversationId String           @db.Uuid
+  /// Họp nhanh từ đối tượng thì có. Không khóa ngoại (đối tượng thuộc nhiều bảng).
+  objectType     String?
+  objectId       String?          @db.Uuid
+  kind           CallMediaKind
+  providerCode   CallProviderCode
+  /// Tên phòng gửi nhà cung cấp. Duy nhất, sinh ngẫu nhiên.
+  providerRoom   String           @unique
+  startedById    String           @db.Uuid
+  startedAt      DateTime         @default(now())
+  endedAt        DateTime?
+  status         CallStatus
+  /// Chia sẻ màn hình. Máy khách chỉ bật trên máy tính — việc M29-10.
+  screenShare    Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+
+  conversation ChatConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  participants CallParticipant[]
+  providerEvents CallProviderEvent[]
+
+  @@index([conversationId, status])
+  @@index([startedById])
+  @@index([objectType, objectId])
+}
+
+/// Một lần một người được mời hoặc vào phòng. Vào lại sau khi rời là một dòng mới.
+model CallParticipant {
+  id               String    @id @default(uuid()) @db.Uuid
+  sessionId        String    @db.Uuid
+  userId           String    @db.Uuid
+  invitedAt        DateTime  @default(now())
+  joinedAt         DateTime?
+  leftAt           DateTime?
+  declinedAt       DateTime?
+  /// Mã danh tính gửi nhà cung cấp. Không phải họ tên.
+  providerIdentity String
+
+  session CallSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, userId])
+  @@index([userId])
+}
+
+/// Sự kiện nhà cung cấp chỉ thêm. Không có mã người dùng.
+model CallProviderEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  sessionId      String   @db.Uuid
+  kind           String
+  payload        Json
+  signatureValid Boolean
+  receivedAt     DateTime @default(now())
+
+  session CallSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId, receivedAt])
 }
 
 // ---------------------------------------------------------------- M19-7 (docs/52 mục 3.6, 4.7): năng lực, chứng chỉ, thực chứng

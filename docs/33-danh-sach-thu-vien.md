@@ -29,5 +29,9 @@ Mỗi dòng: thư viện, đúng phiên bản đã cài, giấy phép đã đọ
 | buffer-equal-constant-time (đi kèm) | 1.0.1 | BSD-3-Clause | gói không có tệp LICENSE riêng; `package.json` ghi BSD-3-Clause; README mục Legal ghi BSD 3-clause, © 2013 GoInstant Inc. | Phụ thuộc gián tiếp | M29-5 |
 | PaddleOCR (chỉ trong `tools/ocr-doc-phieu`, Python, không vào gói Node) | 3.8.0 | Apache-2.0 | tệp `LICENSE` trong gói wheel `paddleocr-3.8.0` (Apache License 2.0), mục License của METADATA | Đọc chữ phiếu giao hàng, phiếu cân, hóa đơn ở tiến trình tách rời trong mạng nội bộ. **Chưa đối chiếu**: giấy phép tệp mô hình tiếng Việt tải về và phụ thuộc gián tiếp (paddlex, opencv…) — kiểm trước khi triển khai (CHUA-DOI-CHIEU). Mô hình SenOCR-Vi (docs/32) chưa kiểm được giấy phép nên không dùng | M22-8 |
 | PaddlePaddle (đi kèm, cùng gói OCR) | 3.3.1 | Apache-2.0 | tệp `LICENSE` trong gói wheel `paddlepaddle-3.3.1` (METADATA ghi Apache Software License) | Phụ thuộc chạy của PaddleOCR | M22-8 |
+| livekit-server-sdk | 2.20.1 | Apache-2.0 | tệp `node_modules/livekit-server-sdk/LICENSE` (Apache License 2.0) | Cấp mã vào phòng và kiểm chữ ký webhook cuộc gọi. Khóa chỉ ở biến môi trường. Không triển khai máy chủ LiveKit | M29-9 |
+| @livekit/protocol (đi kèm livekit-server-sdk) | 1.54.1 | Apache-2.0 | tệp `node_modules/@livekit/protocol/LICENSE` (Apache License 2.0) | Phụ thuộc trực tiếp | M29-9 |
+| @bufbuild/protobuf (đi kèm livekit-server-sdk) | 1.10.1 | Apache-2.0 AND BSD-3-Clause | gói không có tệp LICENSE riêng; `package.json` ghi `(Apache-2.0 AND BSD-3-Clause)` | Phụ thuộc trực tiếp | M29-9 |
+| jose (đi kèm livekit-server-sdk) | 5.10.0 | MIT | tệp `node_modules/jose/LICENSE.md` (Copyright (c) 2018 Filip Skokan) | Phụ thuộc trực tiếp (ký mã vào phòng) | M29-9 |
 
 Ghi chú: các thư viện có từ trước (ExcelJS, JSZip, NestJS, Prisma, zod…) được thêm trước khi có tệp này, xem `package.json`.

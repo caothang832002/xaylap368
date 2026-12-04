@@ -1,8 +1,10 @@
 // M29-2 (docs/62 mục 4.1): cuộc trò chuyện gắn đối tượng dùng quyền xem của phân hệ gốc.
-// NHAN_VIEN và KHAC không mở được. Tài khoản ngoài chưa được vào (việc M29-9).
+// NHAN_VIEN và KHAC không mở được. Tài khoản ngoài không được đồng bộ vào cuộc gắn đối tượng:
+// họ chỉ vào nhóm đã mời khi dự án bật nhắn tin (M29-9).
 import type { UserContext } from '../access/user-context.js';
 import { externalFoldersEnabled, folderIsVisible, foldersOf } from '../dossiers/visibility.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { accessFacts, canSeeTask, type TaskAccessRow } from '../work/work-access.js';
 import { LINK_TYPES, openLink } from '../work/work-links.js';
 
 const NOT_OPENABLE = new Set<string>(['NHAN_VIEN', 'KHAC']);
@@ -11,6 +13,7 @@ export const CHAT_OBJECT_TYPES = [
   ...LINK_TYPES.filter((loai) => !NOT_OPENABLE.has(loai)),
   'TAI_LIEU_KHO',
   'VAN_BAN_DEN',
+  'CONG_VIEC',
 ] as const;
 
 export type ChatObjectType = (typeof CHAT_OBJECT_TYPES)[number];
@@ -33,6 +36,7 @@ const OBJECT_LABEL: Record<string, string> = {
   GIAY_PHEP_LAM_VIEC: 'Giấy phép làm việc', // M23-5b
   TAI_LIEU_KHO: 'Tài liệu hồ sơ',
   VAN_BAN_DEN: 'Văn bản đến',
+  CONG_VIEC: 'Việc',
 };
 
 export function isChatObjectType(loai: string): loai is ChatObjectType {
@@ -107,6 +111,10 @@ async function lookupObject(prisma: PrismaService, loai: string, id: string): Pr
       const row = await prisma.bidOpportunity.findUnique({ where: { id }, select: { code: true, packageName: true } });
       return row ? { title: `${row.code} ${row.packageName}`, projectId: null } : null;
     }
+    case 'CONG_VIEC': {
+      const row = await prisma.workTask.findUnique({ where: { id }, select: { title: true, projectId: true } });
+      return row ? { title: row.title, projectId: row.projectId } : null;
+    }
     case 'TAI_LIEU_KHO':
     case 'VAN_BAN_DEN': {
       const row = await prisma.projectDocument.findUnique({ where: { id }, select: { name: true, projectId: true } });
@@ -137,8 +145,30 @@ async function documentVisible(prisma: PrismaService, me: UserContext, documentI
 }
 
 /** Người này có xem được đối tượng theo phân hệ gốc hay không. Không phân biệt "không có" và "không được xem". */
+async function canSeeWorkTask(prisma: PrismaService, me: UserContext, id: string): Promise<boolean> {
+  const row = await prisma.workTask.findUnique({
+    where: { id },
+    select: {
+      assignerId: true, assigneeId: true, reviewerId: true, projectId: true, orgUnitId: true, private: true,
+      members: { select: { userId: true } },
+    },
+  });
+  if (!row) return false;
+  const task: TaskAccessRow = {
+    assignerId: row.assignerId,
+    assigneeId: row.assigneeId,
+    reviewerId: row.reviewerId,
+    projectId: row.projectId,
+    orgUnitId: row.orgUnitId,
+    private: row.private,
+    memberUserIds: row.members.map((member) => member.userId),
+  };
+  return canSeeTask(task, me, await accessFacts(prisma, me));
+}
+
 export async function canViewChatObject(prisma: PrismaService, me: UserContext, loai: string, id: string): Promise<boolean> {
   if (!isChatObjectType(loai) || me.external) return false;
+  if (loai === 'CONG_VIEC') return canSeeWorkTask(prisma, me, id);
   if (loai === 'TAI_LIEU_KHO' || loai === 'VAN_BAN_DEN') return documentVisible(prisma, me, id, loai === 'VAN_BAN_DEN');
   return (await openLink(prisma, me, loai, id)) !== null;
 }

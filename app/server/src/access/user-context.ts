@@ -39,11 +39,20 @@ export interface ExternalFeatureFlags {
   tuVanGiamSatXemAnToan: boolean;
 }
 
+/** M29-9 (docs/62 mục 4.8): nhắn tin và gọi của tài khoản ngoài, bật theo từng dự án. Thiếu = tắt. */
+export interface ExternalChatFlags {
+  nhanTin: boolean;
+  nhanTinRieng: boolean;
+  goi: boolean;
+}
+
 export interface ExternalScope {
   /** Cờ theo mã dự án. Dự án không có ở đây = tắt hết. */
   features: Readonly<Record<string, ExternalFeatureFlags>>;
   /** Hợp đồng GIAO THẦU mà bên nhận là đối tác của tài khoản thầu phụ, ở các dự án tài khoản được mời làm thầu phụ. */
   ownContracts: readonly { id: string; projectId: string }[];
+  /** M29-9. Không có = tắt hết. Tách khỏi năm cờ phần việc M8-6. */
+  chat?: Readonly<Record<string, ExternalChatFlags>>;
 }
 
 /** Tập dự án: 'ALL' (mọi dự án) hoặc danh sách mã dự án. */
