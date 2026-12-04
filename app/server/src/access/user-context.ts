@@ -35,6 +35,8 @@ export interface ExternalFeatureFlags {
   thauPhuXemTonTai: boolean;
   thauPhuXemDonGia: boolean;
   tuVanGiamSatXemHopDong: boolean;
+  /** M23-5b (docs/56 mục 4.8): tư vấn giám sát xem sự cố an toàn của dự án (không chi tiết nhạy cảm). */
+  tuVanGiamSatXemAnToan: boolean;
 }
 
 export interface ExternalScope {

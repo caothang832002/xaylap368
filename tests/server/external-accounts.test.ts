@@ -103,6 +103,11 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET du-an/:projectId/ho-so/tim': '...MOI_TAI_KHOAN_NGOAI',
       'POST du-an/:projectId/ho-so/tai-lieu': '...MOI_TAI_KHOAN_NGOAI',
       'POST du-an/:projectId/ho-so/tai-lieu/:documentId/phien-ban': '...MOI_TAI_KHOAN_NGOAI',
+      // M23-5b: thầu phụ báo và xem sự cố của mình; tư vấn giám sát xem khi dự án bật cờ `tuVanGiamSatXemAnToan` (mặc định tắt).
+      // Bản rút gọn: không chi tiết nhạy cảm, tên người báo ẩn. Các đường dẫn khác của an toàn vẫn đóng.
+      'GET du-an/:projectId/an-toan/su-co': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",
+      'GET an-toan/su-co/:id': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",
+      'POST du-an/:projectId/an-toan/su-co': "'THAU_PHU'",
     });
   });
 

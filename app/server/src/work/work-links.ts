@@ -21,6 +21,8 @@ export const LINK_TYPES = [
   'CO_HOI_DU_THAU',
   // M23-5 (docs/53, docs/56 mục 3.5): việc khắc phục không ở hiện trường gắn với sự cố an toàn.
   'SU_CO_AN_TOAN',
+  // M23-5b (docs/53, docs/56 mục 10): việc gắn với giấy phép làm việc của M23-3b.
+  'GIAY_PHEP_LAM_VIEC',
   'KHAC',
 ] as const;
 
@@ -67,6 +69,8 @@ export function linkPath(loai: string, ref: { id: string; projectId?: string | n
       return `dau-thau/co-hoi/${ref.id}`;
     case 'SU_CO_AN_TOAN':
       return ref.projectId ? `du-an/${ref.projectId}/an-toan/su-co/${ref.id}` : null;
+    case 'GIAY_PHEP_LAM_VIEC':
+      return ref.projectId ? `du-an/${ref.projectId}/an-toan/giay-phep/${ref.id}` : null;
     default:
       return null;
   }
@@ -131,6 +135,11 @@ export async function openLink(prisma: PrismaService, me: UserContext, loai: str
     }
     case 'SU_CO_AN_TOAN': {
       const row = await scoped.safetyEvent.findUnique({ where: { id }, select: { projectId: true } });
+      if (!row || !can(me, 'AN_TOAN_XEM', row.projectId)) return null;
+      return linkPath(loai, { id, projectId: row.projectId });
+    }
+    case 'GIAY_PHEP_LAM_VIEC': {
+      const row = await scoped.workPermit.findUnique({ where: { id }, select: { projectId: true } });
       if (!row || !can(me, 'AN_TOAN_XEM', row.projectId)) return null;
       return linkPath(loai, { id, projectId: row.projectId });
     }

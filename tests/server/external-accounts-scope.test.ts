@@ -203,7 +203,7 @@ describe.skipIf(!hasDatabase)('M8-6: phần việc mở thêm theo dự án cho 
   it('mặc định tắt hết: thầu phụ chưa xem được kỳ thanh toán, cấp hộ, tồn tại, đơn giá; tư vấn giám sát chưa xem được hợp đồng, BOQ', async () => {
     const setting = await get(admin, `/du-an/${projectId}/tai-khoan-ngoai/pham-vi`);
     expect(setting).toMatchObject(EXTERNAL_FEATURES_OFF);
-    expect(setting.danhMuc).toHaveLength(5);
+    expect(setting.danhMuc).toHaveLength(6); // M23-5b: thêm cờ tư vấn giám sát xem sự cố an toàn.
     expect(setting.danhMuc.every((d: { dangBat: boolean }) => d.dangBat === false)).toBe(true);
 
     await get(subA, `/hop-dong/${contractA.id}/thau-phu/thanh-toan`, 403);

@@ -29,6 +29,8 @@ const OBJECT_LABEL: Record<string, string> = {
   CONG_VIEC_TIEN_DO: 'Công việc tiến độ',
   MAY: 'Máy',
   CO_HOI_DU_THAU: 'Cơ hội dự thầu',
+  SU_CO_AN_TOAN: 'Sự cố an toàn', // M23-5
+  GIAY_PHEP_LAM_VIEC: 'Giấy phép làm việc', // M23-5b
   TAI_LIEU_KHO: 'Tài liệu hồ sơ',
   VAN_BAN_DEN: 'Văn bản đến',
 };

@@ -75,7 +75,8 @@ describe('M23-5: hàm thuần của sự cố', () => {
       if (/safetyEventSensitive|SafetyEventSensitive/.test(readFileSync(new URL(entry, root), 'utf8'))) users.push(entry.replaceAll('\\', '/'));
     }
     // project-scope: khai báo lọc phạm vi; personal-data: bảng kê dữ liệu cá nhân (chỉ tên cột, đếm số dòng theo người ghi — không đọc nội dung).
-    expect(users.sort()).toEqual(['access/project-scope.ts', 'privacy/personal-data.ts', 'safety/safety-events.controller.ts']);
+    // external-access (M23-5b): chỉ khai báo đóng bảng này với tài khoản ngoài.
+    expect(users.sort()).toEqual(['access/external-access.ts', 'access/project-scope.ts', 'privacy/personal-data.ts', 'safety/safety-events.controller.ts']);
   });
 });
 
