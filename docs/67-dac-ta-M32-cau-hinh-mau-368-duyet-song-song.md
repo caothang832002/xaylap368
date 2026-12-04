@@ -215,7 +215,7 @@ Thứ tự gợi ý: M32-1 → M32-2; M32-3 → M32-4; M32-5 cần M32-1, M32-3;
 
 Gợi ý làn (luồng B không tự gắn nhãn): M32-1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14 dính duyệt tiền, phân quyền, pháp lý hoặc số tiền → **Claude**; M32-6, M32-13 chỉ màn hình, máy chủ đã kiểm → có thể Làn C hoặc D.
 
-## 9. Điểm cần 368 xác nhận (câu hỏi gửi 368)
+## 9. Điểm cần 368 xác nhận (câu hỏi gửi 368) — 368 đã trả lời 04/12/2026, xem mục 11
 1. **QC-06** còn thiếu: là quy trình gì, gửi bổ sung.
 2. **Biểu mẫu từng quy trình**: giấy đề nghị thanh toán; phiếu nhận vật tư; biên bản nghiệm thu khối lượng tổ đội; bảng giá trị hoàn thành; hợp đồng giao khoán mẫu; tờ trình chọn nhà cung cấp (để làm bản in và việc kiểm cho đúng).
 3. **Hạn mức của Phó giám đốc và Giám đốc**: chứng từ trên mức nào thì phải lên Giám đốc; PGĐ thường trực có hạn mức trần không. Mẫu hiện không có bước Giám đốc.
@@ -241,3 +241,21 @@ Gợi ý làn (luồng B không tự gắn nhãn): M32-1, 2, 3, 4, 5, 7, 8, 9, 1
 - `docs/51` M17: `BidOpportunity` thêm kế hoạch năm của gói dự kiến trúng — M32-11.
 - `docs/43` M4, `docs/44` M5: cảnh báo PL-80 khi trình kỳ nhận thầu, lập hóa đơn ra — M32-7.
 - `docs/10`: thêm đề xuất PL-80 (đã thêm trong việc DS-15).
+
+## 11. Trả lời của 368 ngày 04/12/2026 — THAY THẾ các chỗ tương ứng ở mục 3–9
+
+Nguồn: `docs/66` mục "Trả lời của 368 ngày 04/12/2026". Khi mục này khác các mục trên, **làm theo mục này**.
+
+1. **Bỏ thuế vãng lai.** Không làm mục 3.4 (tỉnh, `provinceCode`, `danhMucTinh`, `tinhTruSo`), mục 4.4, cảnh báo ở màn hình mục 6 điểm 9, kiểm thử mục 7 điểm 12, việc kiểm `THUE_VANG_LAI`, mã liên kết `THUE_VANG_LAI`. Không thêm quy tắc PL-80. Việc **M32-7 đã bỏ** khỏi hàng đợi. Nhánh PTC của QC-04 còn: giá trị, nội dung hóa đơn, giá trị trừ tạm ứng, xuất hóa đơn.
+2. **Đội = `DOI_TRUONG`** (vai trò đã có), gán theo đội thi công. 368 không có chức chỉ huy trưởng: mẫu 368 không dùng `CHI_HUY_TRUONG` ở luồng duyệt.
+3. **Bậc "đội tự quyết" = ghi nhận ngay, kiểm sau** (thay mục 4.3 điểm 4 và bậc 1 của `DON_MUA`, `DE_NGHI_CHI`): bảng hạn mức thêm kiểu bậc `TU_QUYET` (không có cấp duyệt). Chứng từ thuộc bậc này do đội trưởng lập được **ghi nhận ngay** (phiên `DA_DUYET` với một bước "Tự quyết theo hạn mức" ghi người lập, không phải người duyệt), đồng thời **gửi thông báo "báo cáo"** tới PTH và PGĐ khu vực của dự án (không cần họ bấm gì). Khoản đó vào đề nghị hoàn ứng của đội; đề nghị hoàn ứng đi luồng duyệt thường, người duyệt thấy danh sách khoản tự quyết kèm chứng từ. Chỉ người có vai trò `DOI_TRUONG` của dự án được dùng bậc `TU_QUYET`; người khác lập chứng từ cùng số tiền thì đi bậc kế tiếp. Không áp bậc `TU_QUYET` cho bất kỳ loại chứng từ nào khác ngoài `DON_MUA`, `DE_NGHI_CHI`. Kiểm thử bắt buộc: đúng ngưỡng 10.000.000 / 5.000.000 thì tự quyết, 10.000.001 thì lên BĐH; người không phải đội trưởng không tự quyết được; thông báo tới đúng PTH, PGĐ khu vực.
+4. **Ngưỡng tính cả thuế và tính cả mức** (thay mục 4.3 điểm 3): `DON_MUA` bậc 1 `den = 10.000.000`, bậc 2 `den = 20.000.000`; `DE_NGHI_CHI` bậc 1 `den = 5.000.000`; số so là **giá trị gồm thuế GTGT**. Đề nghị chi trên 5 triệu đồng đi thẳng khuôn đầy đủ (giữ như mục 4.3).
+5. **Bước cuối = PGĐ thường trực HOẶC Giám đốc** (thay "PGĐ TT" ở mọi dòng mục 4.3): cấp thường, `roles = [PHO_GIAM_DOC_THUONG_TRUC, BAN_GIAM_DOC]`, `MOT_NGUOI` — một trong hai người duyệt là đủ. 368 chưa có hạn mức riêng cho PGĐ, Giám đốc; không thêm bậc theo số tiền.
+6. **Phòng Tổng hợp** làm kỹ thuật, kế hoạch, mua bán vật tư thiết bị, hồ sơ đấu thầu (mọi việc trừ tài chính và nhân sự): quyền mặc định `PHONG_TONG_HOP` (mục 4.2 điểm 7) = hợp quyền của `PHONG_HOP_DONG`, `PHONG_VAT_TU`, `KY_THUAT`, `KE_HOACH`, và quyền hồ sơ đấu thầu (M17), nếu các vai trò đó có trong `permissions.ts` (vai trò nào không có thì bỏ qua và ghi chú). **Phòng Tài chính** = `KE_TOAN_TRUONG`, `KE_TOAN` cộng quyền nhân sự (M20) — chỉ ở mẫu 368, không đổi quyền gốc của các vai trò.
+7. **Khu vực**: một PGĐ khu vực miền Nam, một PGĐ khu vực miền Bắc (gán `PHO_GIAM_DOC_KHU_VUC` theo khu vực); PGĐ thường trực là thủ trưởng cơ quan. **Sửa cây tổ chức mẫu (mục 3.3)**: đội 01–05 thuộc BĐH **miền Nam**, đội 06–10 thuộc BĐH **miền Bắc** (theo sơ đồ QC-01). Không ghi tên người vào tệp mẫu.
+8. **BHQT = bảo hành quyết toán**: tỷ lệ chủ đầu tư tạm giữ theo từng hợp đồng. Cột tỷ lệ "BHQT" của báo cáo tổng hợp lấy từ **tỷ lệ giữ lại của hợp đồng nhận thầu** (`Retention` của hợp đồng M1; nhiều hợp đồng trong một dự án có tỷ lệ khác nhau thì hiện "nhiều mức" và liên kết từng hợp đồng). Không nhập tay.
+9. **Báo cáo tổng hợp sản xuất kinh doanh năm** (thay mục 4.5 điểm 1): mọi cột tiền là **giá trị sau thuế** (gồm thuế GTGT); dở dang = sản lượng tích lũy − doanh thu tích lũy (định nghĩa đã được 368 xác nhận, bỏ chữ "phiên tự động đặt"); **bỏ cột "khấu trừ khác"**; sản lượng lấy theo **nhật ký đã xác nhận nội bộ** (đặt `sanLuong` của M21 trong mẫu 368 theo cách tính từ nhật ký đã xác nhận).
+10. **QC-06 = phần mềm kế toán** của 368, không phải quy trình. Không thêm luồng duyệt. Kết nối kế toán theo đặc tả hiện có; tên phần mềm kế toán còn chờ 368.
+11. **Chọn nhà cung cấp**: 368 không có tờ trình, chỉ báo cáo trong nhóm Zalo. Mẫu 368 **không bắt buộc** tờ trình hay so sánh báo giá trước khi lập đơn mua; đơn mua có ô "Căn cứ chọn nhà cung cấp" (chữ tự do, không bắt buộc) và đính kèm ảnh chụp trao đổi nếu có.
+12. **Câu hỏi còn mở** (thay mục 9): tên phần mềm kế toán; biểu mẫu từng quy trình (368 sẽ gửi); đề xuất vật tư chưa có giá ai duyệt (mẫu giữ BĐH); quy ước mã công trình đầy đủ; bảng đơn trọng thép; danh sách nhóm vật tư kỹ thuật.
+

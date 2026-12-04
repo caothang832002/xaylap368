@@ -47,3 +47,17 @@ Luồng: Đội → BĐH → PTH → **(PGĐ khu vực ∥ PTC)** → PGĐ thư�
 5. **Báo cáo theo đúng mẫu 368** (mục 7) dựng từ số liệu phần mềm, xuất Excel cùng bố cục; mã công trình theo quy ước của 368 là cấu hình.
 6. **Thép quy đổi mét dài → tấn theo đơn trọng** trong danh mục vật tư và tồn kho.
 7. Còn thiếu để làm tiếp: QC-06, biểu mẫu từng quy trình (giấy đề nghị thanh toán, phiếu nhận vật tư, biên bản nghiệm thu khối lượng tổ đội, bảng giá trị hoàn thành, hợp đồng giao khoán mẫu), hạn mức của PGĐ và Giám đốc, ý nghĩa cột phần trăm "BHQT".
+
+## Trả lời của 368 ngày 04/12/2026 (chủ dự án chuyển lại)
+
+1. **QC-06** không phải quy trình: đó là phần mềm kế toán 368 đang dùng. Phần mềm này kết nối, không thay thế (tên phần mềm kế toán: chưa có).
+2. **Biểu mẫu**: 368 sẽ gửi. Một số bước không có mẫu: chọn nhà cung cấp chỉ báo cáo trên nhóm Zalo để lựa chọn, không có tờ trình.
+3. **Hạn mức Phó giám đốc, Giám đốc**: 368 không quy định. Tạm thời bước cuối do **Phó giám đốc thường trực hoặc Giám đốc** duyệt, một trong hai người là đủ.
+4. **Phân công**: một Phó giám đốc thường trực, đồng thời là thủ trưởng cơ quan (khối văn phòng chính); một Phó giám đốc phụ trách khu vực miền Nam; một Phó giám đốc phụ trách khu vực miền Bắc. **Phòng Tổng hợp** làm kỹ thuật, kế hoạch, mua bán vật tư thiết bị, hồ sơ đấu thầu: mọi việc trừ tài chính và nhân sự. **Phòng Tài chính** làm tài chính và nhân sự. Tên người không ghi vào kho, nhập khi tạo tài khoản.
+5. **Đội tự quyết**: vật tư nhỏ lẻ, khoản chi nhỏ thì **đội trưởng tự quyết mua và chi tiền**, sau đó báo cáo Phòng Tổng hợp và Phó giám đốc, rồi hoàn ứng. Đội trưởng là chức cao nhất ở đội; 368 **không có chức chỉ huy trưởng**.
+6. **Hạn mức tính cả thuế**; "dưới 10 triệu" là **tính cả 10 triệu** (đến 10.000.000 đồng).
+7. **BHQT = bảo hành quyết toán**: phần trăm chủ đầu tư tạm giữ trong các đợt thanh toán, quy định riêng trong từng hợp đồng.
+8. **Báo cáo tổng hợp**: mọi số là giá trị **sau thuế**; dở dang = sản lượng − doanh thu; **không có khoản khấu trừ khác**.
+9. **Sản lượng** trong báo cáo lấy theo **nhật ký đã xác nhận nội bộ**.
+10. **Thuế vãng lai**: không cần phần mềm quan tâm, phòng kế toán hạch toán nội bộ trong khoảng 5–7 ngày.
+
