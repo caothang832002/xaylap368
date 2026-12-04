@@ -17,6 +17,7 @@ import {
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { href } from '../router';
 import { ChatNotifications } from './ChatNotifications';
+import { MorningBriefToggle } from '../command/MorningBrief';
 
 const HIDDEN = 'Không hiển thị';
 const money = (value: string | null | undefined) => (value === null || value === undefined ? HIDDEN : formatMoney(value));
@@ -376,6 +377,8 @@ export function AccountPage({ me }: { me: (Me & { hoTen?: string; tenDangNhap?: 
           <dd>{me?.tenDangNhap ?? '—'}</dd>
         </dl>
       </Card>
+      {/* M22-3 (docs/55 mục 6.6): bật/tắt nhận bản tin sáng — chỉ người trong công ty được nhận. */}
+      {me && !me.taiKhoanNgoai && <MorningBriefToggle />}
       <Card title="Đổi mật khẩu">
         <form onSubmit={(e) => e.preventDefault()}>
           <div className="ui-luoi-o">

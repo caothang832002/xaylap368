@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -68,6 +68,9 @@ export const MENU: MenuGroup[] = [
       // (Làn C không sửa docs/60). Tài khoản ngoài không thấy mục này.
       { id: 'hom-nay', label: 'Hôm nay', icon: Sun, path: () => 'hom-nay', pages: ['hom-nay'], mobile: true },
       // TQ-1: tổng quan lãnh đạo — ai cũng mở được, mỗi người chỉ thấy số của dự án và phần việc mình được xem (máy chủ lọc).
+      // M22-3 (docs/55 mục 6.1): trung tâm điều hành — ngay trên Tổng quan, chỉ hiện với DIEU_HANH_XEM (máy chủ vẫn quyết); tài khoản ngoài
+      // không thấy. Trên điện thoại mở từ nút "Thêm".
+      { id: 'dieu-hanh', label: 'Điều hành', icon: Radar, path: () => 'dieu-hanh', pages: ['dieu-hanh'], anyPermission: ['DIEU_HANH_XEM'] },
       { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'tong-quan', pages: ['tong-quan'] },
       { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an', 'du-an-mau', 'chi-tiet-du-an-mau', 'tao-tu-mau'], externalRoles: EXTERNAL_ALL },
       // M14-3 (docs/51 mục M14.6): chứng từ đang chờ đúng tôi duyệt (kể cả duyệt thay theo ủy quyền), có số đếm. Mọi tài khoản nội bộ đều

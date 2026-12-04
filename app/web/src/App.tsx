@@ -59,6 +59,7 @@ import { TimesheetCorrectionPage, TimesheetDetailPage, TimesheetEditPage, Timesh
 import { href, useRoute } from './router';
 import { projectOfRoute } from './layout/menu';
 import { TodayPage } from './pages/TodayPage';
+import { CommandCenterPage } from './pages/CommandCenterPage';
 import { WorkAssignPage } from './pages/WorkAssignPage';
 import { WorkBoardPage } from './pages/WorkBoardPage';
 import { WorkConfigPage } from './pages/WorkConfigPage';
@@ -210,6 +211,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'tao-tu-mau' && page && <CreateFromTemplatePage id={route.id} />}
       {!holdLanding && route.page === 'hom-nay' && page && <TodayPage />}
       {route.page === 'tong-quan' && page && <OverviewPage tab={route.tab} />}
+      {/* M22-3 (docs/55 mục 6.1): trung tâm điều hành (tài khoản ngoài bị chặn bởi `page`). */}
+      {route.page === 'dieu-hanh' && page && <CommandCenterPage />}
       {/* M25-5 (docs/58 mục B.7): mục menu Báo cáo dựng sẵn (tài khoản ngoài bị chặn bởi `page`). */}
       {route.page === 'bao-cao' && page && <ReportsPage code={route.code} />}
       {route.page === 'anh-hien-truong' && page && <FieldPhotoPage />}
