@@ -83,7 +83,7 @@ Cập nhật 27/11/2026 (việc TQ-2): kịch bản dưới đây chạy đượ
 **Phần của kịch bản ban đầu chưa trình diễn được** (chưa làm hoặc mới có chỗ cắm):
 - AI đọc phiếu cân để lập phiếu nhập nháp — hiện thủ kho chụp ảnh phiếu cân đính kèm, số lượng nhập tay theo đơn mua.
 - AI soát chéo hồ sơ thanh toán — chưa có.
-- Giám đốc hỏi bằng câu thường và nhận câu trả lời kèm chứng từ — chưa có (đặc tả ở việc DS-8); hiện dùng màn hình Tổng quan.
+- (Đã bổ sung ở việc M22-5) Giám đốc hỏi bằng câu thường: đăng nhập `bgd.gialap`, bấm biểu tượng **Hỏi trợ lý** ở thanh trên (máy tính mở ngăn bên phải, điện thoại mở trang Trợ lý) hoặc nút "Hỏi trợ lý" ở **Điều hành**; bấm câu gợi ý "Còn bao nhiêu tiền chưa thu, bao nhiêu quá hạn?" hoặc nói bằng giọng. Câu trả lời có bảng số liệu, nguồn bấm ra đúng chứng từ, nhãn "Trả lời theo mẫu câu, không gửi ra ngoài", nút Đúng/Sai. Đăng nhập `cht.gialap` hỏi cùng câu: phần tiền ghi "không được xem". Hỏi câu ngoài phạm vi (ví dụ "thời tiết mai thế nào"): trợ lý nói chưa trả lời được bằng số liệu trong phần mềm và gợi ý câu gần nhất, không đoán. Quản trị xem vết và câu bị đánh dấu sai ở **Quản trị → Trợ lý AI**. Chưa nối mô hình ngôn ngữ nào: trả lời theo mẫu câu.
 - (Đã bổ sung ở việc M9-8) Lập đề xuất vật tư và phiếu xuất kho trên màn hình nay chọn được dòng BOQ ở từng dòng, nên được đối chiếu định mức ngay khi trình diễn; bỏ trống dòng BOQ thì không đối chiếu.
 - Nhật ký bằng giọng nói: có nút đọc dùng tính năng của trình duyệt và bộ tách câu theo quy tắc; chưa nối dịch vụ AI nào.
 

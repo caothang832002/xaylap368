@@ -1,0 +1,106 @@
+/* M22-5 (docs/55 mục 6.2): trợ lý hỏi đáp — ngăn bên phải (máy tính) và trang riêng (điện thoại). Chỉ dùng biến của theme.css. */
+.tro-ly {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-3);
+  min-width: 0;
+}
+.tro-ly-goi-y {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-2);
+}
+.tro-ly-cac-luot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-4);
+}
+.tro-ly-luot {
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  padding: var(--kc-3);
+  min-width: 0;
+}
+.tro-ly-hoi {
+  margin: 0 0 var(--kc-2);
+  color: var(--chu-phu);
+}
+.tro-ly-chu {
+  white-space: pre-line;
+  margin: 0 0 var(--kc-2);
+}
+.tro-ly-bang {
+  margin-top: var(--kc-3);
+  min-width: 0;
+}
+.tro-ly-bang h4 {
+  margin: 0 0 var(--kc-1);
+  font-size: var(--co-chu);
+}
+.tro-ly-nguon ul {
+  margin: var(--kc-1) 0 0;
+  padding-left: var(--kc-5);
+}
+.tro-ly-nha-cung-cap {
+  margin: var(--kc-2) 0;
+}
+.tro-ly-danh-gia,
+.tro-ly-nut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-2);
+}
+.tro-ly-o-hoi {
+  position: sticky;
+  bottom: 0;
+  background: var(--be-mat-phu);
+  padding-top: var(--kc-2);
+}
+.tro-ly-lich-su {
+  border-top: 1px solid var(--vien);
+  padding-top: var(--kc-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-3);
+}
+
+/* Ngăn bên phải của khung (chỉ máy tính; điện thoại dùng trang #/tro-ly). */
+.tro-ly-ngan {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(480px, 100vw);
+  z-index: 60;
+  background: var(--be-mat-phu);
+  border-left: 1px solid var(--vien);
+  box-shadow: var(--bong-noi);
+  display: flex;
+  flex-direction: column;
+}
+.tro-ly-ngan-dau {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kc-2);
+  padding: var(--kc-3) var(--kc-4);
+  border-bottom: 1px solid var(--vien);
+  background: var(--be-mat);
+}
+.tro-ly-ngan-dau h2 {
+  margin: 0;
+  font-size: var(--co-tieu-de-2);
+}
+.tro-ly-ngan-than {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--kc-4);
+}
+@media (max-width: 900px) {
+  .tro-ly-ngan {
+    width: 100vw;
+  }
+}

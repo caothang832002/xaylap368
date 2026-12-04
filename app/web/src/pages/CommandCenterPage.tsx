@@ -1,6 +1,6 @@
 // M22-3 (docs/55 mục 6.1, 4.1, 4.2, 4.8): màn hình ĐIỀU HÀNH — mục menu "Điều hành" (nhóm Chung, ngay trên Tổng quan; chỉ hiện với
 // DIEU_HANH_XEM).
-// - Đầu trang: lọc dự án, nút "Hỏi trợ lý" (trợ lý chưa có — nút mờ "Sắp có").
+// - Đầu trang: lọc dự án, nút "Hỏi trợ lý" (M22-5: máy tính mở ngăn trợ lý bên phải kèm dự án đang lọc; điện thoại sang trang #/tro-ly).
 // - Ô số liệu: việc đỏ, việc vàng, mốc nguy cơ trễ, ô chi phí nguy cơ vượt (null = không được xem dự báo chi phí).
 // - Danh sách việc cần xử lý (thẻ gọn): mức, tiêu đề, dự án, lý do do mẫu sinh, số chính đã che, đề xuất hành động; nút Mở (bản ghi gốc),
 //   Giao việc (chỉ MỞ form giao việc M20 điền sẵn — không tạo việc), Đã xem, Ẩn đến ngày. Quy tắc xếp hạng do máy chủ trả, ghi rõ.
@@ -8,7 +8,7 @@
 //   (theo CHI_PHI_XEM — máy chủ trả null), đường xu hướng 8 tuần (SVG của bộ thành phần). Nhãn "dự báo tham khảo, tính theo quy tắc".
 // - Điện thoại (≤ 900px): chỉ danh sách việc và hai số dự báo; bảng dự báo và xu hướng ẩn (lớp bo-cuc-chi-may-tinh), không tràn ngang ở 390px.
 // Mọi con số do máy chủ tính và che. Nút chỉ ẩn bớt; máy chủ vẫn quyết. Dùng bộ thành phần components/ui.
-import { CalendarX2, CircleAlert, MessageCircleQuestion, TrendingUp, TriangleAlert } from 'lucide-react';
+import { CalendarX2, CircleAlert, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
@@ -23,6 +23,7 @@ import {
 } from '../command/model';
 import { sourcePath } from '../reminders/model';
 import { href } from '../router';
+import { AssistantButton } from '../assistant/AssistantShell';
 
 interface ProjectOption {
   id: string;
@@ -264,7 +265,7 @@ export function CommandCenterPage() {
               <option value="">Tất cả dự án của tôi</option>
               {projectList.map((p) => <option key={p.id} value={p.id}>{p.code} – {p.name}</option>)}
             </SelectInput>
-            <Button variant="phu" icon={<MessageCircleQuestion />} disabled title="Trợ lý hỏi đáp sắp có">Hỏi trợ lý (sắp có)</Button>
+            <AssistantButton projectId={duAnId || null} />
           </>
         }
       />

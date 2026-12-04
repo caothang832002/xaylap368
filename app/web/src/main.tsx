@@ -12,6 +12,7 @@ import './styles.css';
 import './components/ui/ui.css';
 import './layout/layout.css';
 import './camera/camera.css';
+import './assistant/assistant.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Không tìm thấy phần tử #root.');
