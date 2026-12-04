@@ -1,5 +1,5 @@
 // GD-1 (docs/60 mục 3): khung bố cục — thanh menu trái màu tối (thu gọn được), thanh trên (dự án đang làm, tìm dự án, chuông
-// nhắc hạn, người dùng và vai trò), thanh dưới và nút thêm nhanh trên điện thoại. Hiển thị theo bề rộng màn hình bằng CSS.
+// nhắc hạn, người dùng và vai trò; M22-5: nút trợ lý và ngăn trợ lý bên phải), thanh dưới và nút thêm nhanh trên điện thoại. Hiển thị theo bề rộng màn hình bằng CSS.
 import { Bell, ChevronsLeft, ChevronsRight, CircleUserRound, ClipboardList, Ellipsis, LogOut, Plus, Search, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../api';
@@ -10,6 +10,7 @@ import { href, type Route } from '../router';
 import { BrandLockup } from './Brand';
 import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } from './menu';
 import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
+import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
 
 interface ProjectOption {
   id: string;
@@ -244,6 +245,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           </form>
           {!external && (
             <div className="bo-cuc-bieu-tuong">
+              {/* M22-5 (docs/55 mục 6.2): trợ lý — máy tính mở ngăn bên phải, điện thoại sang trang #/tro-ly. */}
+              {canUseAssistant(me) && <AssistantTopbarLink className="bo-cuc-chuong" />}
               <a className="bo-cuc-chuong" href={href('cong-viec')} aria-label={workCount ? `Việc của tôi: ${workCount} việc quá hạn hoặc đến hạn hôm nay` : 'Việc của tôi'}>
                 <ClipboardList aria-hidden="true" />
                 {workCount ? <span className="bo-cuc-chuong-so">{workCount > 99 ? '99+' : workCount}</span> : null}
@@ -285,6 +288,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           <Plus aria-hidden="true" />
         </a>
       )}
+      {canUseAssistant(me) && <AssistantDrawer />}
       <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai ui-khong-in" aria-label="Chức năng chính trên điện thoại">
         {mobileBarItems(items).map((item) => {
             const Icon = item.icon;

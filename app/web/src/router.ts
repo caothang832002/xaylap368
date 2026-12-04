@@ -32,6 +32,7 @@ export type Route =
   | { page: 'tao-tu-mau'; id: string }
   | { page: 'hom-nay' }
   | { page: 'dieu-hanh' }
+  | { page: 'tro-ly' }
   | { page: 'tong-quan'; tab: OverviewTab }
   | { page: 'bao-cao'; code: string | null }
   | { page: 'anh-hien-truong' }
@@ -217,6 +218,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'hom-nay') return { page: 'hom-nay' };
   // M22-3 (docs/55 mục 6.1): trung tâm điều hành (việc cần xử lý, dự báo, xu hướng). Không cần chọn dự án.
   if (parts[0] === 'dieu-hanh') return { page: 'dieu-hanh' };
+  // M22-5 (docs/55 mục 6.2): trang Trợ lý (điện thoại; máy tính mở ngăn bên phải). Không cần chọn dự án.
+  if (parts[0] === 'tro-ly') return { page: 'tro-ly' };
   // M20-3: việc của tôi, giao việc, bảng việc, mẫu định kỳ, cấu hình. Không cần chọn dự án.
   if (parts[0] === 'cong-viec') {
     const second = (parts[1] ?? '').split('?')[0];

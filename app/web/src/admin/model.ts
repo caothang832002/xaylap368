@@ -5,10 +5,11 @@ import { canDo, type Me } from '../components/common';
 // M8-9 (docs/46 mục M8, ghi chú M8-3; PL-17, PL-18): thêm hai thẻ "Dữ liệu cá nhân" và "AI".
 // M12-7c (docs/48 mục 6.5): thêm thẻ "Chi phí, lịch" (khoản mục, cấu hình chi phí, lịch làm việc) cho người có CHI_PHI_CAU_HINH.
 // GL-2b (docs/59 mục 2–3): thẻ "Ca làm việc" (MAY_CAU_HINH) và "Nguồn vốn chi tiết" (DU_AN_SUA).
+// M22-5 (docs/55 mục 6.5): thẻ "Trợ lý AI" cho người có AI_QUAN_TRI.
 // M21-11b (docs/54 mục 6.5): thẻ "Sản lượng" (cấu hình sanLuong, hao hụt cho phép) cho người có SAN_LUONG_CAU_HINH.
-export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von', 'ho-so-mau', 'san-luong'] as const;
+export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von', 'ho-so-mau', 'san-luong', 'tro-ly'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
-export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết', 'ho-so-mau': 'Hồ sơ mẫu', 'san-luong': 'Sản lượng' };
+export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết', 'ho-so-mau': 'Hồ sơ mẫu', 'san-luong': 'Sản lượng', 'tro-ly': 'Trợ lý AI' };
 /** Quyền cần có (toàn công ty) để mở từng thẻ. */
 export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'nguoi-dung': 'NGUOI_DUNG_QUAN_LY',
@@ -22,8 +23,10 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   // M27-2 (docs/58 mục F.5, F.6 số 3): sửa cây mẫu hồ sơ dự án — mặc định chỉ quản trị (HO_SO_MAU_SUA).
   'ho-so-mau': 'HO_SO_MAU_SUA',
   'san-luong': 'SAN_LUONG_CAU_HINH',
+  // M22-5 (docs/55 mục 5, 6.5): câu hỏi mẫu, thứ tự ưu tiên việc, cấu hình troLyAi, từ điển, vết hỏi đáp — AI_QUAN_TRI (mặc định quản trị).
+  'tro-ly': 'AI_QUAN_TRI',
 };
-export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH', 'HO_SO_MAU_SUA', 'SAN_LUONG_CAU_HINH'];
+export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH', 'HO_SO_MAU_SUA', 'SAN_LUONG_CAU_HINH', 'AI_QUAN_TRI'];
 
 export function isAdminTab(value: string | undefined): value is AdminTab {
   return (ADMIN_TABS as readonly string[]).includes(value ?? '');
