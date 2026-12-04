@@ -531,6 +531,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'CameraProjectPeriod.createdById',
   'CameraZone.createdById',
   'CameraSnapshotSchedule.updatedById',
+  // M24-8 (docs/57 mục 4.9): người cập nhật hồ sơ pháp lý camera của dự án (PL-44, PL-70) — vết cấu hình, giữ.
+  'CameraProjectLegal.updatedById',
   // M24-4 (docs/57 mục 3.3): người giải thích hoặc bỏ qua dòng đối chiếu camera — vết xử lý, giữ.
   'CameraReconciliation.explainedById',
   // M31-10 (docs/64 mục 3.7, 4.8; PL-17): người lập danh mục, người giữ công cụ, người giao/nhận/ký nhận phiếu cấp phát – thu hồi,

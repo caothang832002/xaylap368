@@ -26,6 +26,7 @@ import { FundingDetailTab, ShiftConfigTab } from './AdminCatalogs';
 import { DossierTemplateTab } from './DossierTemplateTab';
 import { AiTab, PersonalDataTab } from './AdminPrivacyAi';
 import { AssistantAdminTab } from '../assistant/AssistantAdmin';
+import { CameraAdminTab } from '../camera/CameraAdmin';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
 
@@ -563,6 +564,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'nguon-von' && <FundingDetailTab />}
           {active === 'ho-so-mau' && <DossierTemplateTab />}
           {active === 'tro-ly' && <AssistantAdminTab />}
+          {active === 'camera' && <CameraAdminTab />}
         </>
       )}
     </section>
