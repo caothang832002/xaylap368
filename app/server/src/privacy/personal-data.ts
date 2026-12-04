@@ -86,6 +86,15 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ghiChu: 'Công nhân, khách không có tài khoản nên không tra tự động theo chủ thể được. Nội dung thông báo cho người lao động về việc xử lý dữ liệu (ký trên máy, ảnh): CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
   },
   {
+    // M23-5 (docs/56 mục 3.5, 4.8, 4.9 PL-17): người liên quan sự cố (công nhân, nhân viên, người ngoài — không số giấy tờ), lời khai, chi tiết
+    // thương tích tách bảng riêng (chỉ SU_CO_NHAY_CAM_XEM đọc, có nhật ký truy cập, không gửi vào AI), tọa độ nơi xảy ra.
+    ma: 'SU_CO_NGUOI_LIEN_QUAN', chuThe: 'NGUOI_KHAC', ten: 'Người liên quan sự cố, tai nạn an toàn và chi tiết thương tích',
+    truong: ['SafetyEventPerson.workerId', 'SafetyEventPerson.employeeId', 'SafetyEventPerson.outsiderName', 'SafetyEventPerson.outsiderOrg', 'SafetyEventPerson.statement', 'SafetyEventSensitive.injury', 'SafetyEventSensitive.treatmentPlace', 'SafetyEventSensitive.daysOff', 'SafetyEventSensitive.note', 'SafetyEvent.latitude', 'SafetyEvent.longitude'],
+    mucDich: 'Ghi nhận, điều tra sự cố và tai nạn lao động, giao khắc phục, tính chỉ số an toàn nội bộ (chỉ số chỉ dùng số đếm, không lộ từng người).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Chi tiết thương tích là dữ liệu nhạy cảm: bảng riêng, chỉ người có quyền đọc, mỗi lần đọc ghi nhật ký truy cập, không bao giờ gửi vào lớp AI hay trợ lý. Nội dung thông báo cho người lao động: CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
+  },
+  {
     ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude', 'Attachment.locationAccuracyM', 'Attachment.capturedById', 'Attachment.deviceId', 'Attachment.stampText'],
     mucDich: 'Chứng minh ảnh chụp tại công trường, đúng thời điểm.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Ảnh có thể có hình người. ' + KEEP_DOCUMENT,
   },
@@ -613,6 +622,22 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SafetyInspection.inspectorId',
   'WasteRecord.createdById',
   'EnvironmentalMeasurement.createdById',
+  // M23-5 (docs/56 mục 3.5, 3.8): người báo, tiếp nhận, hủy, đóng sự cố; người dùng là người liên quan; người ghi chi tiết nhạy cảm; tổ điều
+  // tra (người lập, gửi, duyệt, trả lại); người ghi nghĩa vụ đã làm; người giao khắc phục; người ghi chú; người xác nhận quan sát — chứng từ an toàn, giữ.
+  'SafetyEvent.reporterId',
+  'SafetyEvent.receivedById',
+  'SafetyEvent.cancelledById',
+  'SafetyEvent.closedById',
+  'SafetyEventPerson.userId',
+  'SafetyEventSensitive.updatedById',
+  'SafetyInvestigation.createdById',
+  'SafetyInvestigation.submittedById',
+  'SafetyInvestigation.approvedById',
+  'SafetyInvestigation.returnedById',
+  'SafetyEventObligation.doneById',
+  'SafetyEventAction.createdById',
+  'SafetyEventNote.authorId',
+  'SafetyObservation.confirmedById',
   // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
   'AssistantTerm.createdById',
   'AssistantTerm.confirmedById',

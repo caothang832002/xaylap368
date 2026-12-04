@@ -4,7 +4,7 @@
 // M23-3b thêm nguồn giấy phép quá giờ chưa đóng. M23-4 thêm lượt kiểm tra quá hạn (người được giao — người dùng hoặc vai trò; kế hoạch
 // chưa giao ai thì người có KIEM_TRA_AN_TOAN_LAP) và tồn tại nghiêm trọng sinh từ kiểm tra còn mở (người phụ trách an toàn của dự án,
 // chỉ huy trưởng — "báo ngay", gợi ý lập lệnh dừng, không tự lập). Các nguồn khác của mục 3.7 (lượt kiểm tra quá hạn, thẻ an toàn sắp hết hạn, sự cố chưa tiếp nhận, nghĩa vụ báo
-// cáo) thêm ở M23-2…M23-6 vào hàm này.
+// cáo) thêm ở M23-2…M23-6 vào hàm này. M23-5 thêm sự cố chưa tiếp nhận quá 24 giờ và nghĩa vụ báo cáo sắp hạn/quá hạn (người có SU_CO_XU_LY).
 import { can, type UserContext } from '../access/user-context.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { safetyConfig, type SafetyConfig } from './safety-config.js';
@@ -85,5 +85,27 @@ export async function safetyReminders(prisma: PrismaService, me: UserContext, at
       items.push({ loai: 'AN_TOAN', id: i.id, khoaId: `kiem-tra-nghiem-trong:${i.id}`, duAnId: i.projectId, moTa: `Kiểm tra an toàn có mục nghiêm trọng không đạt — tồn tại ${i.number}: ${i.title}. Cân nhắc lập lệnh dừng.`, hetHan: i.dueDate, muc: { kind: 'QUA_HAN', daysLeft } });
     }
   }
+  // M23-5 (docs/56 mục 3.7): sự cố chưa tiếp nhận quá 24 giờ — người có SU_CO_XU_LY của dự án.
+  const pending = await scoped.safetyEvent.findMany({ where: { status: 'MOI', reportedAt: { lt: new Date(at.getTime() - 24 * 3600_000) } }, select: { id: true, projectId: true, number: true, reportedAt: true } });
+  for (const e of pending) {
+    if (!can(me, 'SU_CO_XU_LY', e.projectId)) continue;
+    items.push({ loai: 'AN_TOAN', id: e.id, khoaId: `su-co-chua-tiep-nhan:${e.id}`, duAnId: e.projectId, moTa: `Sự cố ${e.number} đã báo quá 24 giờ mà chưa tiếp nhận`, hetHan: new Date(e.reportedAt.getTime() + 24 * 3600_000), muc: { kind: 'QUA_HAN', daysLeft: 0 } });
+  }
+  // M23-5: nghĩa vụ báo cáo chưa làm, còn dưới 24 giờ hoặc đã quá hạn (chỉ khi pháp chế đã nhập tham số PL-69 — không có tham số thì không có dòng).
+  const obligations = await scoped.safetyEventObligation.findMany({ where: { doneAt: null, dueAt: { not: null, lt: new Date(at.getTime() + 24 * 3600_000) } }, select: { id: true, projectId: true, name: true, dueAt: true, eventId: true } });
+  if (obligations.length) {
+    const events = await scoped.safetyEvent.findMany({ where: { id: { in: [...new Set(obligations.map((o) => o.eventId))] }, status: { notIn: ['HUY'] } }, select: { id: true, number: true } });
+    const numberOf = new Map(events.map((e) => [e.id, e.number]));
+    for (const o of obligations) {
+      if (!numberOf.has(o.eventId) || !can(me, 'SU_CO_XU_LY', o.projectId)) continue;
+      const due = o.dueAt as Date;
+      const daysLeft = Math.round((vnDayOf(due).getTime() - today.getTime()) / 86_400_000);
+      items.push({ loai: 'AN_TOAN', id: o.id, khoaId: `nghia-vu-bao-cao:${o.id}`, duAnId: o.projectId, moTa: `Sự cố ${numberOf.get(o.eventId)}: nghĩa vụ "${o.name}" ${due < at ? 'đã quá hạn' : 'sắp đến hạn'} mà chưa ghi đã làm`, hetHan: due, muc: { kind: 'QUA_HAN', daysLeft } });
+    }
+  }
   return items;
+}
+
+function vnDayOf(at: Date): Date {
+  return new Date(`${new Date(at.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10)}T00:00:00.000Z`);
 }

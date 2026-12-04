@@ -355,6 +355,12 @@ export const EVIDENCE_OWNERS: Record<string, StateReader> = {
     if (!row) return null;
     return row.status === 'DA_GUI' ? 'KHOA' : 'NHAP';
   },
+  // M23-5: ảnh sự cố khóa khi sự cố đã đóng hoặc hủy.
+  SafetyEvent: async (p, id) => {
+    const row = await p.safetyEvent.findUnique({ where: { id }, select: { status: true } });
+    if (!row) return null;
+    return row.status === 'DONG' || row.status === 'HUY' ? 'KHOA' : row.status === 'MOI' ? 'NHAP' : 'DANG_XU_LY';
+  },
   StockVoucher: async (p, id) => {
     const row = await p.stockVoucher.findUnique({ where: { id }, select: { status: true } });
     if (!row) return null;

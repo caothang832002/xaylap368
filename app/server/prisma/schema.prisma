@@ -1508,6 +1508,8 @@ model StopWorkOrder {
   resumeEvidence   String?
   resumedById      String?         @db.Uuid
   resumedAt        DateTime?
+  /// M23-5 (docs/56 mục 3.5): lệnh dừng lập từ sự cố an toàn (SafetyEvent.id). Luật cho thi công lại giữ như M2.
+  safetyEventId    String?         @db.Uuid
 
   @@index([projectId, status])
 }
@@ -2629,6 +2631,10 @@ model SiteIssue {
 /// M23-4: nguồn sinh tồn tại tự động. M23-5, M31-3 thêm giá trị khác.
 enum SiteIssueSourceType {
   KIEM_TRA_AN_TOAN
+  /// M23-5: hành động khắc phục sinh từ sự cố (sourceId = SafetyEventAction.id).
+  SU_CO_AN_TOAN
+  /// M23-5: xác nhận quan sát từ nguồn ngoài (sourceId = SafetyObservation.id).
+  CAMERA
 }
 
 // ---------------------------------------------------------------- M27-3 (docs/58 mục F.3, F.4): trạng thái theo từng bên
@@ -10407,4 +10413,262 @@ model EnvironmentalMeasurement {
   createdAt   DateTime @default(now())
 
   @@index([projectId, date])
+}
+
+// ---------------------------------------------------------------- M23-5 (docs/56 mục 3.5, 3.8, 4.5, 4.8): sự cố, tai nạn, suýt xảy ra
+
+enum SafetyEventKind {
+  SUYT_XAY_RA
+  SO_CUU
+  TAI_NAN_LAO_DONG
+  SU_CO_THIET_BI
+  SU_CO_MOI_TRUONG
+  CHAY_NO
+  SU_CO_CONG_TRINH
+  GIAO_THONG_KHU_VUC_THI_CONG
+  KHAC
+}
+
+/// Mức độ nội bộ (nhãn cấu hình) — không phải phân loại theo quy định.
+enum SafetyEventSeverity {
+  NHE
+  TRUNG_BINH
+  NGHIEM_TRONG
+  RAT_NGHIEM_TRONG
+}
+
+enum SafetyEventStatus {
+  MOI
+  DA_TIEP_NHAN
+  DANG_DIEU_TRA
+  CHO_DUYET_KET_LUAN
+  DONG
+  HUY
+}
+
+/// Sự cố, tai nạn, suýt xảy ra (SC-0001). Báo nhanh chỉ cần loại, mô tả một dòng (ảnh là Attachment "SafetyEvent").
+/// `regulatoryClass` chỉ chọn từ danh mục pháp chế nhập (tham số quy tắc PL-69) — phần mềm không tự phân loại.
+/// `hideReporter`: người không có SU_CO_XU_LY nhận reporterId = null. Chi tiết thương tích ở bảng riêng SafetyEventSensitive.
+model SafetyEvent {
+  id                    String              @id @default(uuid()) @db.Uuid
+  projectId             String              @db.Uuid
+  seq                   Int
+  number                String
+  kind                  SafetyEventKind
+  severity              SafetyEventSeverity @default(NHE)
+  regulatoryClass       String?
+  occurredAt            DateTime
+  reportedAt            DateTime            @default(now())
+  location              String?
+  latitude              Decimal?            @db.Decimal(10, 7)
+  longitude             Decimal?            @db.Decimal(10, 7)
+  wbsNodeId             String?             @db.Uuid
+  crewId                String?             @db.Uuid
+  partnerId             String?             @db.Uuid
+  description           String
+  machineId             String?             @db.Uuid
+  equipmentId           String?             @db.Uuid
+  permitId              String?             @db.Uuid
+  jhaId                 String?             @db.Uuid
+  reporterId            String              @db.Uuid
+  hideReporter          Boolean             @default(false)
+  syncKey               String              @unique
+  status                SafetyEventStatus   @default(MOI)
+  /// Có cần điều tra không (quyết khi tiếp nhận; mặc định theo loại và mức — docs/56 mục 4.5).
+  investigationRequired Boolean?
+  receivedById          String?             @db.Uuid
+  receivedAt            DateTime?
+  receiveNote           String?
+  cancelledById         String?             @db.Uuid
+  cancelledAt           DateTime?
+  cancelReason          String?
+  closedById            String?             @db.Uuid
+  closedAt              DateTime?
+  closeNote             String?
+  /// Đóng khi còn điều kiện chưa đủ (chưa có kết luận, nghĩa vụ, hành động mở) — lý do bắt buộc, ghi vết.
+  closeOverrideReason   String?
+  /// Đã gửi thông báo ngay (TAI_NAN_LAO_DONG hoặc từ mức cấu hình).
+  urgentNotifiedAt      DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  persons     SafetyEventPerson[]
+  obligations SafetyEventObligation[]
+  actions     SafetyEventAction[]
+  notes       SafetyEventNote[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+  @@index([projectId, occurredAt])
+  @@index([permitId])
+}
+
+enum SafetyEventPersonRole {
+  NGUOI_BI_NAN
+  NGUOI_CHUNG_KIEN
+  NGUOI_SO_CUU
+  KHAC
+}
+
+/// Người liên quan: đúng một trong công nhân / nhân viên / người dùng / người ngoài (họ tên + đơn vị, không số giấy tờ — PL-17).
+model SafetyEventPerson {
+  id           String                @id @default(uuid()) @db.Uuid
+  projectId    String                @db.Uuid
+  eventId      String                @db.Uuid
+  workerId     String?               @db.Uuid
+  employeeId   String?               @db.Uuid
+  userId       String?               @db.Uuid
+  outsiderName String?
+  outsiderOrg  String?
+  role         SafetyEventPersonRole
+  statement    String?
+  createdAt    DateTime              @default(now())
+
+  event SafetyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([projectId])
+}
+
+/// Chi tiết nhạy cảm (PL-17): tách bảng, không có quan hệ Prisma với SafetyEvent để không ai "include" nhầm.
+/// Chỉ người có SU_CO_NHAY_CAM_XEM đọc, mỗi lần đọc ghi AccessLog nhóm SU_CO_AN_TOAN; KHÔNG BAO GIỜ gửi vào lớp AI, trợ lý M22.
+model SafetyEventSensitive {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      String   @db.Uuid
+  eventId        String   @db.Uuid
+  personId       String   @unique @db.Uuid
+  injury         String?
+  treatmentPlace String?
+  /// Số ngày nghỉ việc (dùng cho chỉ số; hàm chỉ số chỉ trả số đếm).
+  daysOff        Int?
+  note           String?
+  updatedById    String   @db.Uuid
+  updatedAt      DateTime @updatedAt
+
+  @@index([eventId])
+}
+
+enum SafetyInvestigationStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  TRA_LAI
+}
+
+/// Điều tra sự cố (một sự cố một bản). Nguyên nhân gốc tối đa 5 tầng "vì sao". Mẫu biên bản nhà nước: chỗ cắm CHUA-DOI-CHIEU (tệp đính kèm).
+model SafetyInvestigation {
+  id               String                    @id @default(uuid()) @db.Uuid
+  projectId        String                    @db.Uuid
+  eventId          String                    @unique @db.Uuid
+  teamUserIds      String[]                  @default([]) @db.Uuid
+  teamNames        String?
+  fromDate         DateTime?                 @db.Date
+  toDate           DateTime?                 @db.Date
+  narrative        String?
+  directCause      String?
+  rootCauses       String[]                  @default([])
+  factors          String[]                  @default([])
+  conclusion       String?
+  status           SafetyInvestigationStatus @default(NHAP)
+  createdById      String                    @db.Uuid
+  submittedById    String?                   @db.Uuid
+  submittedAt      DateTime?
+  approvedById     String?                   @db.Uuid
+  approvedAt       DateTime?
+  returnedById     String?                   @db.Uuid
+  returnReason     String?
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+}
+
+/// Nghĩa vụ báo cáo sinh từ tham số quy tắc PL-69 khi pháp chế đã nhập (trống thì không có dòng nào). Phần mềm chỉ nhắc, không gửi thay.
+model SafetyEventObligation {
+  id          String    @id @default(uuid()) @db.Uuid
+  projectId   String    @db.Uuid
+  eventId     String    @db.Uuid
+  name        String
+  authority   String?
+  dueAt       DateTime?
+  doneAt      DateTime?
+  doneById    String?   @db.Uuid
+  doneNote    String?
+  createdAt   DateTime  @default(now())
+
+  event SafetyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+/// Hành động khắc phục tại hiện trường: tồn tại (SiteIssue sourceType SU_CO_AN_TOAN, sourceId = dòng này). Việc không ở hiện trường
+/// là WorkTask M20 gắn liên kết loại SU_CO_AN_TOAN (không lưu ở đây).
+model SafetyEventAction {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  eventId     String   @db.Uuid
+  siteIssueId String   @unique @db.Uuid
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  event SafetyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+/// Ghi chú bổ sung có thời điểm (sự cố đã đóng không sửa, chỉ thêm ghi chú).
+model SafetyEventNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  eventId   String   @db.Uuid
+  text      String
+  authorId  String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  event SafetyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+enum SafetyObservationSource {
+  CAMERA
+  KHAC
+}
+
+enum SafetyObservationStatus {
+  CHO_XAC_NHAN
+  XAC_NHAN
+  BAO_SAI
+}
+
+enum SafetyObservationOutcome {
+  TAO_TON_TAI
+  SU_CO_SUYT_XAY_RA
+  CHI_GHI_NHAN
+}
+
+/// Quan sát từ nguồn ngoài (chỗ nối cho DS-10 camera). Kết quả máy chỉ là đề xuất: chưa xác nhận thì không vào chỉ số,
+/// không thành tồn tại hay sự cố. BAO_SAI giữ lại để thống kê độ chính xác.
+model SafetyObservation {
+  id               String                    @id @default(uuid()) @db.Uuid
+  projectId        String                    @db.Uuid
+  source           SafetyObservationSource
+  /// Khóa do nguồn gửi (chống ghi trùng khi gửi lại), duy nhất theo nguồn.
+  externalKey      String?
+  kind             String
+  observedAt       DateTime
+  location         String?
+  cameraRef        String?
+  /// Độ tin cậy, phần vạn.
+  confidence       Int?
+  photoAttachmentId String?                  @db.Uuid
+  status           SafetyObservationStatus   @default(CHO_XAC_NHAN)
+  confirmedById    String?                   @db.Uuid
+  confirmedAt      DateTime?
+  outcome          SafetyObservationOutcome?
+  siteIssueId      String?                   @db.Uuid
+  safetyEventId    String?                   @db.Uuid
+  note             String?
+  createdAt        DateTime                  @default(now())
+
+  @@unique([source, externalKey])
+  @@index([projectId, status])
 }

@@ -90,6 +90,11 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'KIEM_TRA_AN_TOAN_LAP',
     projectOf: async (s, id) => (await s.safetyInspection.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M23-5 (docs/56 mục 3.5): ảnh có dấu của sự cố (người báo, người xử lý).
+  SafetyEvent: {
+    permission: ['SU_CO_BAO', 'SU_CO_XU_LY'],
+    projectOf: async (s, id) => (await s.safetyEvent.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   KeyPersonnel: {
     permission: 'NHAN_SU_SUA',
     projectOf: async (s, id) => (await s.keyPersonnel.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,

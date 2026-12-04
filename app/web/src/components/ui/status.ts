@@ -97,6 +97,10 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   CHO_DUYET: 'cho',
   CHO_DUYET_KET_QUA: 'cho',
   CHO_XAC_NHAN: 'cho',
+  // M23-5: sự cố đã tiếp nhận, đang điều tra, chờ duyệt kết luận — cần chú ý.
+  DA_TIEP_NHAN: 'cho',
+  DANG_DIEU_TRA: 'cho',
+  CHO_DUYET_KET_LUAN: 'cho',
   CHO_KIEM: 'cho', // M22-7: lần đọc phiếu chờ người kiểm
   CHO_TRA_LOI: 'cho',
   CHO_LAP: 'cho',
@@ -139,6 +143,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
 
   // Đỏ (loi): trễ, vượt, quá hạn, hết hạn, lỗi, không đạt, từ chối, trả lại, chặn, dừng, hỏng, mất, trượt.
   KHONG_DAT: 'loi',
+  BAO_SAI: 'nhap', // M23-5: quan sát nguồn ngoài bị báo sai (chỉ lưu để thống kê)
   CHAN: 'loi',
   HET_HAN: 'loi',
   TU_CHOI: 'loi',

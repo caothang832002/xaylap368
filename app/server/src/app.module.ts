@@ -112,6 +112,7 @@ import { WorkTypesController } from './output/work-types.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { SafetyBaseController } from './safety/safety-base.controller.js';
 import { SafetyBriefingsController } from './safety/safety-briefings.controller.js';
+import { SafetyEventsController } from './safety/safety-events.controller.js';
 import { SafetyInspectionsController } from './safety/safety-inspections.controller.js';
 import { SafetyJhaController } from './safety/safety-jha.controller.js';
 import { SafetyPermitJobsService } from './safety/safety-permit-jobs.js';
@@ -182,6 +183,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AdvancesController,
     GuaranteesController,
     PersonnelController,
+    SafetyEventsController, // M23-5: sự cố, tai nạn, suýt xảy ra — báo nhanh, báo ngay, bảng nhạy cảm (PL-17), điều tra, nghĩa vụ theo tham số, lệnh dừng, quan sát nguồn ngoài
     SafetyInspectionsController, // M23-4: kiểm tra an toàn, vệ sinh môi trường — mẫu có phiên bản, kế hoạch và lượt, phiếu, tỷ lệ đạt, sinh tồn tại, chất thải, quan trắc
     SafetyPermitsController, // M23-3b: giấy phép làm việc — cấp/từ chối/tạm dừng/mở lại/gia hạn/đóng, hết hạn tự động, kiểm khi cấp chỉ cảnh báo
     SafetyJhaController, // M23-3: phân tích rủi ro công việc — ma trận cấu hình, bước, mẫu dùng lại, duyệt theo mức rủi ro còn lại, phiên bản
