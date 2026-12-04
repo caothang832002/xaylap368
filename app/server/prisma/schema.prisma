@@ -2614,11 +2614,21 @@ model SiteIssue {
   closedById      String?           @db.Uuid
   closedAt        DateTime?
   cancelReason    String?
+  /// M23-4 (docs/56 mục 4.4): nguồn sinh tự động (null = mở tay). sourceId là mã dòng kết quả của phiếu kiểm tra;
+  /// cặp (sourceType, sourceId) duy nhất để gửi lại phiếu không sinh trùng.
+  sourceType      SiteIssueSourceType?
+  sourceId        String?           @db.Uuid
   createdById     String?           @db.Uuid
   createdAt       DateTime          @default(now())
 
   @@unique([projectId, seq])
+  @@unique([sourceType, sourceId])
   @@index([projectId, status])
+}
+
+/// M23-4: nguồn sinh tồn tại tự động. M23-5, M31-3 thêm giá trị khác.
+enum SiteIssueSourceType {
+  KIEM_TRA_AN_TOAN
 }
 
 // ---------------------------------------------------------------- M27-3 (docs/58 mục F.3, F.4): trạng thái theo từng bên
@@ -10191,4 +10201,210 @@ model WorkPermitExtension {
   permit WorkPermit @relation(fields: [permitId], references: [id], onDelete: Cascade)
 
   @@index([permitId])
+}
+
+// ---------------------------------------------------------------- M23-4 (docs/56 mục 3.4, 4.4): kiểm tra an toàn và vệ sinh môi trường
+
+enum ChecklistGroup {
+  AN_TOAN
+  VE_SINH_MOI_TRUONG
+  PCCC
+  THIET_BI
+  DIEN
+  GIAN_GIAO
+  TRUOC_KHI_LAM
+}
+
+enum InspectionFrequency {
+  HANG_NGAY
+  HANG_TUAN
+  HANG_THANG
+  DOT_XUAT
+}
+
+enum ChecklistTemplateStatus {
+  NHAP
+  HIEU_LUC
+  NGUNG
+}
+
+enum ChecklistAppliesTo {
+  MOI_DU_AN
+  DANH_SACH_DU_AN
+  LOAI_MAY
+}
+
+/// Mẫu danh mục kiểm tra (cấu hình toàn công ty, có phiên bản). Sửa mẫu đang hiệu lực = phiên bản mới; phiếu cũ giữ phiên bản đã dùng.
+model ChecklistTemplate {
+  id          String                  @id @default(uuid()) @db.Uuid
+  code        String
+  version     Int
+  previousId  String?                 @db.Uuid
+  name        String
+  group       ChecklistGroup
+  frequency   InspectionFrequency
+  appliesTo   ChecklistAppliesTo      @default(MOI_DU_AN)
+  projectIds  String[]                @default([]) @db.Uuid
+  /// Loại máy (Machine.machineType) khi áp cho một loại máy — kiểm tra máy trước ca.
+  machineType String?
+  status      ChecklistTemplateStatus @default(NHAP)
+  createdById String                  @db.Uuid
+  activatedAt DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  items ChecklistItem[]
+
+  @@unique([code, version])
+  @@index([status])
+}
+
+/// Mục kiểm tra của một phiên bản mẫu.
+model ChecklistItem {
+  id            String            @id @default(uuid()) @db.Uuid
+  templateId    String            @db.Uuid
+  sortOrder     Int
+  subgroup      String?
+  content       String
+  /// Mức độ khi không đạt (dùng lại mức của tồn tại hiện trường).
+  severity      SiteIssueSeverity
+  photoRequired Boolean           @default(true)
+  /// Mã yêu cầu pháp lý tham chiếu, chỉ để tra ngược.
+  legalCode     String?
+
+  template ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+}
+
+enum InspectionScheduleStatus {
+  HOAT_DONG
+  TAM_DUNG
+  KET_THUC
+}
+
+/// Kế hoạch kiểm tra định kỳ của dự án; lượt đến hạn tính từ ngày bắt đầu theo tần suất (safety-inspection-calc.ts).
+model InspectionSchedule {
+  id             String                   @id @default(uuid()) @db.Uuid
+  projectId      String                   @db.Uuid
+  /// Mã mẫu (phiếu dùng phiên bản đang hiệu lực của mã này lúc lập).
+  templateCode   String
+  frequency      InspectionFrequency
+  startDate      DateTime                 @db.Date
+  endDate        DateTime?                @db.Date
+  assigneeUserId String?                  @db.Uuid
+  assigneeRole   Role?
+  status         InspectionScheduleStatus @default(HOAT_DONG)
+  note           String?
+  createdById    String                   @db.Uuid
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  @@index([projectId, status])
+}
+
+enum SafetyInspectionStatus {
+  NHAP
+  DA_GUI
+}
+
+enum InspectionResultValue {
+  DAT
+  KHONG_DAT
+  KHONG_AP_DUNG
+}
+
+/// Phiếu kiểm tra an toàn, vệ sinh môi trường (số KT-0001 theo dự án). Đã gửi thì không sửa; ghi bổ sung bằng phiếu mới.
+model SafetyInspection {
+  id                String                 @id @default(uuid()) @db.Uuid
+  projectId         String                 @db.Uuid
+  seq               Int
+  number            String
+  templateId        String                 @db.Uuid
+  templateVersion   Int
+  group             ChecklistGroup
+  scheduleId        String?                @db.Uuid
+  /// Ngày của lượt kế hoạch mà phiếu này đáp ứng.
+  roundDate         DateTime?              @db.Date
+  inspectedAt       DateTime
+  inspectorId       String                 @db.Uuid
+  coInspectorUserIds String[]              @default([]) @db.Uuid
+  coInspectorNames  String?
+  area              String?
+  wbsNodeId         String?                @db.Uuid
+  machineId         String?                @db.Uuid
+  equipmentId       String?                @db.Uuid
+  note              String?
+  /// Tỷ lệ đạt (phần vạn) = DAT ÷ (tổng − KHONG_AP_DUNG), làm tròn nửa lên; chốt khi gửi.
+  passRate          Int?
+  status            SafetyInspectionStatus @default(NHAP)
+  syncKey           String                 @unique
+  submittedAt       DateTime?
+  createdById       String                 @db.Uuid
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  results SafetyInspectionResult[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+  @@index([scheduleId, roundDate])
+}
+
+/// Kết quả từng mục của phiếu kiểm tra.
+model SafetyInspectionResult {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  projectId            String                 @db.Uuid
+  inspectionId         String                 @db.Uuid
+  itemId               String                 @db.Uuid
+  sortOrder            Int
+  result               InspectionResultValue?
+  note                 String?
+  /// Ảnh (Attachment của phiếu, entityType "SafetyInspection").
+  photoIds             String[]               @default([]) @db.Uuid
+  responsibleName      String?
+  responsiblePartnerId String?                @db.Uuid
+  siteIssueId          String?                @unique @db.Uuid
+
+  inspection SafetyInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@unique([inspectionId, itemId])
+  @@index([projectId])
+}
+
+/// Ghi chất thải: chỉ ghi nhận số liệu, phần mềm không tự kết luận đúng sai. Loại chất thải theo cấu hình anToan (CHUA-DOI-CHIEU).
+model WasteRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  date        DateTime @db.Date
+  wasteType   String
+  quantity    Decimal  @db.Decimal(20, 4)
+  unit        String
+  destination String?
+  partnerId   String?  @db.Uuid
+  docNumber   String?
+  note        String?
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, date])
+}
+
+/// Quan trắc môi trường: ngưỡng nhập tay từ hồ sơ môi trường của dự án (trống = không so). Vượt ngưỡng chỉ cảnh báo.
+model EnvironmentalMeasurement {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  date        DateTime @db.Date
+  location    String
+  parameter   String
+  value       Decimal  @db.Decimal(20, 4)
+  unit        String
+  threshold   Decimal? @db.Decimal(20, 4)
+  exceeded    Boolean  @default(false)
+  partnerId   String?  @db.Uuid
+  note        String?
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, date])
 }

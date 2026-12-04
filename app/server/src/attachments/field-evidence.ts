@@ -349,6 +349,12 @@ export const EVIDENCE_OWNERS: Record<string, StateReader> = {
     if (!row) return null;
     return row.status === 'DA_KY' ? 'KHOA' : row.status === 'NHAP' ? 'NHAP' : 'DANG_XU_LY';
   },
+  // M23-4: phiếu kiểm tra an toàn đã gửi thì ảnh là chứng cứ đã khóa.
+  SafetyInspection: async (p, id) => {
+    const row = await p.safetyInspection.findUnique({ where: { id }, select: { status: true } });
+    if (!row) return null;
+    return row.status === 'DA_GUI' ? 'KHOA' : 'NHAP';
+  },
   StockVoucher: async (p, id) => {
     const row = await p.stockVoucher.findUnique({ where: { id }, select: { status: true } });
     if (!row) return null;

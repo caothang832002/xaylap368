@@ -226,6 +226,13 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M23-3b (docs/56 mục 3.3, 4.8): giấy phép làm việc và gia hạn thuộc dự án.
   WorkPermit: 'projectId',
   WorkPermitExtension: 'projectId',
+  // M23-4 (docs/56 mục 3.4, 4.8): kế hoạch kiểm tra, phiếu kiểm tra và kết quả, chất thải, quan trắc thuộc dự án
+  // (mẫu ChecklistTemplate là cấu hình toàn công ty).
+  InspectionSchedule: 'projectId',
+  SafetyInspection: 'projectId',
+  SafetyInspectionResult: 'projectId',
+  WasteRecord: 'projectId',
+  EnvironmentalMeasurement: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
