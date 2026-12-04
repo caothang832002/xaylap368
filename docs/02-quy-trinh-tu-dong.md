@@ -21,6 +21,12 @@ Luồng B không cần chạy `npm ci` hay kiểm thử. Trước khi soạn, lu
 
 Mỗi việc con luồng B thêm vào hàng đợi phải đủ nhỏ cho luồng A làm xong trong một lần (dữ liệu và API một việc, màn hình một việc). Mỗi việc ghi rõ cột Đặc tả (tệp và mục) và trạng thái `CHO`. Mỗi lần chạy luồng B làm tối đa 2 việc DS. Gộp thẳng vào `main` một commit cho mỗi việc, tiêu đề `Việc DS-<số>: <nội dung>`.
 
+## Luồng A2 — Claude Opus thứ hai (từ 04/12/2026, chủ dự án đồng ý)
+
+- Chạy mỗi giờ phút 27, làm **cùng loại việc với luồng A** (việc không phải `DS-`, không có chữ làn C, D, S). Không kiểm nhánh `grok/*`, `agy/*` (việc đó của luồng A).
+- Khi nhận việc, luồng A2 ghi chữ **`luồng A2`** ở đầu cột Ghi chú. Luồng A chỉ dừng khi có việc DANG-LAM của chính mình (không có chữ `luồng A2`); luồng A2 chỉ dừng khi có việc DANG-LAM có chữ `luồng A2`. Hai luồng không đụng vào việc đang làm của nhau.
+- Cả hai luồng chỉ nhận việc mà các việc ghi sau chữ "Cần" đã XONG. Luồng A2 ưu tiên việc khác phân hệ với việc luồng A đang làm. Đẩy trạng thái DANG-LAM bị từ chối mà việc đã bị luồng khác nhận thì chọn việc kế tiếp.
+
 ## Làn C — Grok Build trên máy Windows của chủ dự án (từ 29/11)
 - Grok chạy mỗi giờ (phút 12) bằng `deploy/windows/grok-lan-c.ps1`, nhận việc **đầu tiên có chữ `(Làn C)` trong cột Việc và trạng thái `CHO`**, làm trên nhánh `grok/<mã>` (lần làm lại thứ k: `grok/<mã>-l<k>`), đẩy nhánh đó lên. **Grok không bao giờ đẩy lên `main`, không sửa `docs/01`.** Còn nhánh `grok/*` nào chưa xử lý thì Grok chưa nhận việc mới. **Máy chủ của Claude không xóa được nhánh trên GitHub** (proxy chặn), nên đầu mỗi lượt máy Windows tự xóa nhánh Grok đã được xử lý: việc đã `XONG`, hoặc lần làm đó đã có ghi chú `Grok lần N không đạt` (chủ dự án đồng ý 29/11). Luồng A không cần xóa nhánh; không xóa được thì bỏ qua, không báo lỗi.
 - **Luồng A không tự làm việc có `(Làn C)`** (bỏ qua như việc `DS-`), trừ khi việc đó đã ghi "Grok lần 2 không đạt" — khi đó luồng A xóa chữ `(Làn C)` và làm như việc thường.
