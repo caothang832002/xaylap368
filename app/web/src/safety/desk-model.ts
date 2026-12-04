@@ -2,13 +2,15 @@
 // Giao diện không tự quyết cảnh báo, quyền hay phạm vi: máy chủ lọc theo dự án, tổ đội và quyền (kiểm thử M23 số 13); ở đây chỉ
 // dựng đường dẫn, gom số liệu để hiển thị. Thẻ Rủi ro – Giấy phép, Sự cố, Huấn luyện – Thẻ là việc M23-10.
 
-/** Các thẻ của trang An toàn (M23-9). M23-10 thêm 'rui-ro', 'su-co', 'huan-luyen'. */
-export const SAFETY_TABS = ['tong-quan', 'hop-dau-ca', 'kiem-tra', 'moi-truong', 'tai-lieu'] as const;
+/** Các thẻ của trang An toàn (M23-9; M23-10 thêm 'rui-ro', 'su-co'; thẻ Huấn luyện – Thẻ ở M23-10b). */
+export const SAFETY_TABS = ['tong-quan', 'hop-dau-ca', 'rui-ro', 'kiem-tra', 'su-co', 'moi-truong', 'tai-lieu'] as const;
 export type SafetyTab = (typeof SAFETY_TABS)[number];
 export const SAFETY_TAB_LABELS: Record<SafetyTab, string> = {
   'tong-quan': 'Tổng quan',
   'hop-dau-ca': 'Họp đầu ca',
+  'rui-ro': 'Rủi ro – Giấy phép',
   'kiem-tra': 'Kiểm tra',
+  'su-co': 'Sự cố',
   'moi-truong': 'Môi trường',
   'tai-lieu': 'Tài liệu',
 };
@@ -157,14 +159,15 @@ export function monthLabel(thang: string): string {
 
 /**
  * Trang nguồn của một dòng nhắc loại An toàn (trung tâm nhắc hạn, docs/56 mục 6.4), theo khóa nhắc máy chủ đặt:
- * tài liệu → thẻ Tài liệu; lượt kiểm tra, kiểm tra nghiêm trọng → thẻ Kiểm tra; giấy phép quá giờ → Giấy phép trên màn hình hiện trường
- * (thẻ Rủi ro – Giấy phép làm ở M23-10); còn lại (sự cố, nghĩa vụ báo cáo, thẻ an toàn, huấn luyện lại) → Tổng quan.
+ * tài liệu → thẻ Tài liệu; lượt kiểm tra, kiểm tra nghiêm trọng → thẻ Kiểm tra; giấy phép quá giờ → thẻ Rủi ro – Giấy phép (M23-10);
+ * sự cố chưa tiếp nhận, nghĩa vụ báo cáo → thẻ Sự cố (M23-10); còn lại (thẻ an toàn, huấn luyện lại) → Tổng quan.
  */
 export function safetyReminderPath(duAnId: string, khoa?: string): string {
   const prefix = (khoa ?? '').split(':')[0];
   if (prefix === 'tai-lieu') return `du-an/${duAnId}/an-toan/tai-lieu`;
   if (prefix === 'luot-kiem-tra' || prefix === 'kiem-tra-nghiem-trong') return `du-an/${duAnId}/an-toan/kiem-tra`;
-  if (prefix === 'giay-phep-het-han') return `du-an/${duAnId}/an-toan-hien-truong/giay-phep`;
+  if (prefix === 'giay-phep-het-han') return `du-an/${duAnId}/an-toan/rui-ro`;
+  if (prefix === 'su-co-chua-tiep-nhan' || prefix === 'nghia-vu-bao-cao') return `du-an/${duAnId}/an-toan/su-co`;
   return `du-an/${duAnId}/an-toan/tong-quan`;
 }
 
@@ -184,4 +187,58 @@ export const RISK_TONE: Record<string, 'dat' | 'tin' | 'cho' | 'loi'> = { THAP: 
 /** Dòng chữ nhiều dòng → danh sách (bỏ dòng trống). */
 export function linesOf(text: string): string[] {
   return text.split('\n').map((s) => s.trim()).filter(Boolean);
+}
+
+// ------------------------------------------------------------ M23-10 (docs/56 mục 6.1): Rủi ro – Giấy phép, Sự cố
+
+export const JHA_STATUS_LABELS: Record<string, string> = { NHAP: 'Nháp', CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', TRA_LAI: 'Trả lại', HET_HIEU_LUC: 'Hết hiệu lực' };
+export const PERMIT_STATUS_TEXT: Record<string, string> = {
+  NHAP: 'Nháp', CHO_CAP: 'Chờ cấp', DA_CAP: 'Đang hiệu lực', TAM_DUNG: 'Tạm dừng', DONG: 'Đã đóng', HET_HAN: 'Quá giờ chưa đóng', TU_CHOI: 'Từ chối', HUY: 'Hủy',
+};
+export const EVENT_STATUS_LABELS: Record<string, string> = {
+  MOI: 'Mới báo', DA_TIEP_NHAN: 'Đã tiếp nhận', DANG_DIEU_TRA: 'Đang điều tra', CHO_DUYET_KET_LUAN: 'Chờ duyệt kết luận', DONG: 'Đã đóng', HUY: 'Hủy',
+};
+export const EVENT_PERSON_ROLE_LABELS: Record<string, string> = { NGUOI_BI_NAN: 'Người bị nạn', NGUOI_CHUNG_KIEN: 'Người chứng kiến', NGUOI_SO_CUU: 'Người sơ cứu', KHAC: 'Khác' };
+export const FACTOR_LABELS: Record<string, string> = { CON_NGUOI: 'Con người', THIET_BI: 'Thiết bị', BIEN_PHAP: 'Biện pháp', MOI_TRUONG: 'Môi trường', QUAN_LY: 'Quản lý' };
+
+/** Giấy phép: đang hiệu lực (và tạm dừng, quá giờ chưa đóng) đặt trên cùng, giờ hết hiệu lực gần nhất trước; còn lại theo số mới nhất. */
+export function sortPermits<T extends { so: string; trangThai: string; hieuLucDen: string | null }>(rows: readonly T[]): T[] {
+  const rank = (s: string) => (s === 'DA_CAP' ? 0 : s === 'HET_HAN' ? 1 : s === 'TAM_DUNG' ? 2 : s === 'CHO_CAP' ? 3 : 4);
+  return [...rows].sort((a, b) => rank(a.trangThai) - rank(b.trangThai) || (rank(a.trangThai) <= 2 ? (a.hieuLucDen ?? '').localeCompare(b.hieuLucDen ?? '') : b.so.localeCompare(a.so)));
+}
+
+/** Một bước của lưới phân tích rủi ro khi soạn (giao diện). Điểm, mức tính lại khi máy chủ lưu; ở đây chỉ để tô ô ma trận. */
+export interface JhaStepDraft {
+  buoc: string;
+  moiNguyIds: string[];
+  moiNguyKhac: string;
+  khaNangTruoc: number;
+  hauQuaTruoc: number;
+  bienPhap: string;
+  khaNangSau: number | null;
+  hauQuaSau: number | null;
+  nguoiChiuTrachNhiem: string;
+}
+export const emptyJhaStep = (): JhaStepDraft => ({ buoc: '', moiNguyIds: [], moiNguyKhac: '', khaNangTruoc: 1, hauQuaTruoc: 1, bienPhap: '', khaNangSau: null, hauQuaSau: null, nguoiChiuTrachNhiem: '' });
+
+/** Thân gửi máy chủ của lưới bước: bỏ bước trống, biện pháp mỗi dòng một mục. */
+export function jhaStepsBody(steps: readonly JhaStepDraft[]) {
+  return steps
+    .filter((s) => s.buoc.trim())
+    .map((s) => ({
+      buoc: s.buoc.trim(), moiNguyIds: s.moiNguyIds, moiNguyKhac: s.moiNguyKhac.trim() || null, khaNangTruoc: s.khaNangTruoc, hauQuaTruoc: s.hauQuaTruoc,
+      bienPhap: linesOf(s.bienPhap), khaNangSau: s.khaNangSau, hauQuaSau: s.hauQuaSau, nguoiChiuTrachNhiem: s.nguoiChiuTrachNhiem.trim() || null,
+    }));
+}
+
+/** Ô ma trận của một cặp bậc: điểm và mức (null khi chưa chấm). */
+export function cellOf(likelihood: number | null, consequence: number | null, nguong: { THAP: number; TRUNG_BINH: number; CAO: number }) {
+  if (!likelihood || !consequence) return null;
+  const diem = likelihood * consequence;
+  return { diem, muc: riskLevelOf(diem, nguong) };
+}
+
+/** Giờ địa phương trong ô datetime-local ("2026-12-05T07:00") → ISO có múi giờ Việt Nam (máy chủ cần có offset). */
+export function localToIso(value: string): string {
+  return value ? `${value}:00+07:00` : '';
 }

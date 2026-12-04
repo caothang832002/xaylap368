@@ -75,8 +75,11 @@ describe('M23-9: hàm thuần, đường dẫn, menu', () => {
     expect(safetyReminderPath('p1', 'tai-lieu:p1:NOI_QUY')).toBe('du-an/p1/an-toan/tai-lieu');
     expect(safetyReminderPath('p1', 'luot-kiem-tra:s1:2026-12-01')).toBe('du-an/p1/an-toan/kiem-tra');
     expect(safetyReminderPath('p1', 'kiem-tra-nghiem-trong:i1')).toBe('du-an/p1/an-toan/kiem-tra');
-    expect(safetyReminderPath('p1', 'giay-phep-het-han:g1')).toBe('du-an/p1/an-toan-hien-truong/giay-phep');
-    expect(safetyReminderPath('p1', 'su-co-chua-tiep-nhan:e1')).toBe('du-an/p1/an-toan/tong-quan');
+    // M23-10: giấy phép quá giờ và sự cố mở thẻ riêng của trang An toàn.
+    expect(safetyReminderPath('p1', 'giay-phep-het-han:g1')).toBe('du-an/p1/an-toan/rui-ro');
+    expect(safetyReminderPath('p1', 'su-co-chua-tiep-nhan:e1')).toBe('du-an/p1/an-toan/su-co');
+    expect(safetyReminderPath('p1', 'nghia-vu-bao-cao:o1')).toBe('du-an/p1/an-toan/su-co');
+    expect(safetyReminderPath('p1', 'the-an-toan:p1:w1:THE')).toBe('du-an/p1/an-toan/tong-quan');
     expect(sourcePath('AN_TOAN', 'x', 'p1', 'luot-kiem-tra:s1:2026-12-01')).toBe('du-an/p1/an-toan/kiem-tra');
     expect(sourcePath('AN_TOAN', 'x', null, 'tai-lieu:p1:X')).toBeNull();
   });

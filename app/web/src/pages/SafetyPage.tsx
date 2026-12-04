@@ -1,5 +1,5 @@
 // M23-9 (docs/56 mục 6.1, 6.4; kiểm thử M23 số 13 phần giao diện): trang An toàn của dự án trên máy tính — thẻ Tổng quan, Họp đầu ca,
-// Kiểm tra, Môi trường, Tài liệu. Thẻ Rủi ro – Giấy phép, Sự cố, Huấn luyện – Thẻ là việc M23-10.
+// Kiểm tra, Môi trường, Tài liệu. M23-10 thêm thẻ Rủi ro – Giấy phép, Sự cố (SafetyRiskEvents.tsx); Huấn luyện – Thẻ ở M23-10b.
 // - Phạm vi và che do máy chủ quyết (lớp lọc dự án, đội trưởng chỉ thấy tổ mình, tài khoản ngoài theo cờ): trang chỉ hiển thị điều máy chủ trả,
 //   máy chủ từ chối thì hiện lý do. Nút lập chỉ hiện khi có quyền, máy chủ vẫn kiểm lại.
 // - Mọi quy tắc pháp lý của M23 chỉ CANH_BAO, CHUA-DOI-CHIEU: cảnh báo đầu trang là cảnh báo, không chặn.
@@ -13,6 +13,7 @@ import {
 } from '../components/ui';
 import { formatDate } from '../format';
 import { href } from '../router';
+import { EventsTab, RiskPermitTab } from './SafetyRiskEvents';
 import { remainingText, vnToday, EVENT_KIND_OPTIONS } from '../safety/model';
 import {
   addDays, basisPointsText, CHECKLIST_GROUP_LABELS, CONFIRM_METHOD_LABELS, crewsNotBriefed, FREQUENCY_LABELS, isSafetyTab, monthLabel, monthsBackStart, ROUND_STATUS_LABELS,
@@ -40,6 +41,8 @@ export function SafetyPage({ projectId, tab }: { projectId: string; tab: SafetyT
       <Tabs label="Các phần của An toàn" active={active} items={SAFETY_TABS.map((t) => ({ id: t, label: SAFETY_TAB_LABELS[t], href: href(`du-an/${projectId}/an-toan/${t}`) }))} />
       {active === 'tong-quan' && <OverviewTab projectId={projectId} />}
       {active === 'hop-dau-ca' && <BriefingsTab projectId={projectId} />}
+      {active === 'rui-ro' && <RiskPermitTab projectId={projectId} can={can} />}
+      {active === 'su-co' && <EventsTab projectId={projectId} can={can} />}
       {active === 'kiem-tra' && <InspectionsTab projectId={projectId} canCreate={can('KIEM_TRA_AN_TOAN_LAP')} />}
       {active === 'moi-truong' && <EnvironmentTab projectId={projectId} canCreate={can('KIEM_TRA_AN_TOAN_LAP')} />}
       {active === 'tai-lieu' && <DocumentsTab projectId={projectId} canEdit={can('AN_TOAN_TAI_LIEU_SUA')} />}
@@ -606,5 +609,20 @@ function DocumentDialog({ projectId, onClose, onDone }: { projectId: string; onC
       </SelectInput>
       <TextInput label="Tên tài liệu" required value={ten} onChange={(e) => setTen(e.target.value)} />
     </Dialog>
+  );
+}
+
+// ------------------------------------------------------------ Ô trên trang tổng quan dự án (M23-10, docs/56 mục 6.4)
+
+/** Ô "Số ngày không tai nạn" và tồn tại an toàn quá hạn trên trang tổng quan dự án — chỉ hiện với người xem an toàn của dự án. */
+export function ProjectSafetyKpis({ projectId }: { projectId: string }) {
+  const metrics = useLoad(() => api.get<Metrics>(`/du-an/${projectId}/an-toan/chi-so`), [projectId]);
+  if (!metrics.data) return null;
+  const m = metrics.data;
+  return (
+    <>
+      <Kpi label="Số ngày không tai nạn" value={m.ngayKhongTaiNan.soNgay ?? '—'} note="tai nạn mất ngày công" tone={m.ngayKhongTaiNan.coTaiNan ? 'cho' : 'dat'} href={href(`du-an/${projectId}/an-toan/tong-quan`)} />
+      <Kpi label="Tồn tại an toàn quá hạn" value={m.tonTaiQuaHan.tong} tone={m.tonTaiQuaHan.tong ? 'loi' : 'dat'} href={href(`du-an/${projectId}/an-toan/kiem-tra`)} />
+    </>
   );
 }
