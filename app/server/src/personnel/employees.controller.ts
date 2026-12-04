@@ -260,7 +260,7 @@ export class EmployeesController {
       row.hopDongDen = day(contractEnd(c, c.amendments));
     }
     for (const c of certificates) {
-      const row = out.get(c.employeeId);
+      const row = c.employeeId ? out.get(c.employeeId) : undefined;
       if (!row) continue;
       const status = certificateStatus(c.expiryDate, at, cfg.baoTruocHetHanChungChiNgay);
       if (status === 'SAP_HET_HAN') row.chungChiSapHet += 1;

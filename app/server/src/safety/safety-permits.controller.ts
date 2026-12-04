@@ -399,19 +399,21 @@ export class SafetyPermitsController {
     ]);
     const workerOf = new Map(workers.map((w) => [w.id, w]));
     const employeeIdsAll = [...new Set([...p.employeeIds, ...workers.map((w) => w.employeeId).filter((v): v is string => Boolean(v))])];
-    const certs = employeeIdsAll.length
-      ? await this.prisma.employeeCertificate.findMany({ where: { employeeId: { in: employeeIdsAll } }, select: { employeeId: true, certType: true, machineType: true, number: true, expiryDate: true } })
+    // M23-6: chứng chỉ, thẻ ghi theo công nhân (không có hồ sơ nhân viên) cũng tính.
+    const workerIdsAll = workers.map((w) => w.id);
+    const certs = employeeIdsAll.length || workerIdsAll.length
+      ? await this.prisma.employeeCertificate.findMany({ where: { OR: [{ employeeId: { in: employeeIdsAll } }, { workerId: { in: workerIdsAll } }] }, select: { employeeId: true, workerId: true, certType: true, machineType: true, number: true, expiryDate: true } })
       : [];
-    const certsOf = (employeeId: string | null) => (employeeId ? certs.filter((c) => c.employeeId === employeeId) : []);
+    const certsOf = (employeeId: string | null, workerId: string | null = null) => certs.filter((c) => (employeeId !== null && c.employeeId === employeeId) || (workerId !== null && c.workerId === workerId));
 
     // PL-67: chứng chỉ, thẻ, huấn luyện loại việc yêu cầu (đề xuất, CHUA-DOI-CHIEU). Loại việc không yêu cầu loại nào thì không xét.
     if (workType.requiredCertTypes.length) {
       const people = [
-        ...p.workerIds.map((id) => ({ ten: workerOf.get(id)?.fullName ?? 'Công nhân', employeeId: workerOf.get(id)?.employeeId ?? null, chiTiet: { congNhanId: id } })),
-        ...employees.map((e) => ({ ten: e.fullName, employeeId: e.id, chiTiet: { nhanVienId: e.id } })),
+        ...p.workerIds.map((id) => ({ ten: workerOf.get(id)?.fullName ?? 'Công nhân', employeeId: workerOf.get(id)?.employeeId ?? null, workerId: id as string | null, chiTiet: { congNhanId: id } })),
+        ...employees.map((e) => ({ ten: e.fullName, employeeId: e.id, workerId: null, chiTiet: { nhanVienId: e.id } })),
       ];
       for (const person of people) {
-        const problems = certificateProblems(workType.requiredCertTypes, certsOf(person.employeeId), endDay);
+        const problems = certificateProblems(workType.requiredCertTypes, certsOf(person.employeeId, person.workerId), endDay);
         if (problems.length) {
           const text = `${person.ten}: ${problems.join('; ')} (PL-67, chỉ cảnh báo).`;
           warn('PL-67', text);
@@ -427,7 +429,7 @@ export class SafetyPermitsController {
       if (!m || !op) continue;
       const all = [
         ...(Array.isArray(op.certificates) ? op.certificates : []),
-        ...certsOf(op.employeeId).filter((c) => c.machineType).map((c) => ({ loaiMay: c.machineType!, so: c.number, hetHan: c.expiryDate ? c.expiryDate.toISOString().slice(0, 10) : null })),
+        ...certsOf(op.employeeId, op.id).filter((c) => c.machineType).map((c) => ({ loaiMay: c.machineType!, so: c.number, hetHan: c.expiryDate ? c.expiryDate.toISOString().slice(0, 10) : null })),
       ];
       const problem = operatorCertificateProblem(all, m.machineType, endDay);
       const details = { mayId: m.id, congNhanId: op.id };

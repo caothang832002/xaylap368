@@ -141,7 +141,7 @@ describe.skipIf(!hasDatabase)('M19-7b: khóa, kế hoạch, buổi, người h�
     await expect(t.prisma.trainingAttendance.create({ data: { sessionId } })).rejects.toThrow();
   });
 
-  it('kiểm thử M19 số 16: người xác nhận khác người học; vắng mặt không đạt; người đạt có hồ sơ sinh chứng chỉ đúng hạn và đánh giá năng lực có thực chứng DAO_TAO; công nhân thầu phụ chỉ ghi kết quả', async () => {
+  it('kiểm thử M19 số 16: người xác nhận khác người học; vắng mặt không đạt; người đạt có hồ sơ sinh chứng chỉ đúng hạn và đánh giá năng lực có thực chứng DAO_TAO; công nhân thầu phụ (không hồ sơ nhân viên) nhận chứng chỉ theo công nhân từ M23-6, không có đánh giá năng lực', async () => {
     const detail = (await api(t.app, hr).get(`/dao-tao/buoi/${sessionId}`).expect(200)).body;
     const rowOf = (pred: (x: { nhanVienId: string | null; congNhanId: string | null }) => boolean) => detail.nguoiHoc.find(pred).id as string;
     const aRow = rowOf((x) => x.nhanVienId === empA);
@@ -160,8 +160,10 @@ describe.skipIf(!hasDatabase)('M19-7b: khóa, kế hoạch, buổi, người h�
     ] });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     const expectedExpiry = iso(addMonths(vnDay(sessionStart), 24));
-    expect(ok.body).toMatchObject({ soChungChiSinhRa: 1, soDanhGiaSinhRa: 1, ngayBuoi: iso(vnDay(sessionStart)), hanChungChi: expectedExpiry });
-    expect(ok.body.ghiChu).toEqual(['Người học không có hồ sơ nhân viên: chỉ ghi kết quả, không sinh chứng chỉ, đánh giá năng lực.']);
+    // M23-6 (docs/56 mục 3.6, 10): công nhân thầu phụ đạt cũng nhận chứng chỉ (chủ thể là công nhân), không có đánh giá năng lực.
+    expect(ok.body).toMatchObject({ soChungChiSinhRa: 2, soDanhGiaSinhRa: 1, ngayBuoi: iso(vnDay(sessionStart)), hanChungChi: expectedExpiry });
+    expect(ok.body.ghiChu).toEqual(['Công nhân không có hồ sơ nhân viên: chứng chỉ ghi theo công nhân, không có đánh giá năng lực.']);
+    expect(await t.prisma.employeeCertificate.findFirst({ where: { workerId: subWorker }, select: { employeeId: true, source: true } })).toEqual({ employeeId: null, source: 'DAO_TAO' });
 
     const certs = (await api(t.app, hr).get(`/nhan-vien/${empA}/chung-chi`).expect(200)).body;
     expect(certs).toEqual([expect.objectContaining({ loai: 'VAN_HANH_MAY', loaiMay: 'Máy lu', nguon: 'DAO_TAO', ngayCap: iso(vnDay(sessionStart)), ngayHetHan: expectedExpiry, trangThai: 'CON_HAN' })]);

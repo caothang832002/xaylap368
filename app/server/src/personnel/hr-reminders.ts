@@ -106,7 +106,7 @@ export async function certificateReminders(prisma: PrismaService, me: UserContex
   const until = new Date(at.getTime() + cfg.baoTruocHetHanChungChiNgay * 86_400_000);
   const scope = hr ? {} : { OR: [{ userId: me.userId }, { manager: { userId: me.userId } }] };
   const rows = await prisma.employeeCertificate.findMany({
-    where: { expiryDate: { not: null, lte: until }, employee: { status: { in: ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'] }, ...scope } },
+    where: { expiryDate: { not: null, lte: until }, employeeId: { not: null }, employee: { status: { in: ['THU_VIEC', 'CHINH_THUC', 'TAM_NGHI'] }, ...scope } },
     select: { id: true, certType: true, number: true, expiryDate: true, employee: { select: { code: true, fullName: true } } },
     orderBy: { expiryDate: 'asc' },
     take: MAX_ITEMS,
@@ -115,7 +115,7 @@ export async function certificateReminders(prisma: PrismaService, me: UserContex
     const end = c.expiryDate!;
     const left = daysBetween(at, end);
     const name = cfg.loaiChungChi.find((t) => t.ma === c.certType)?.ten ?? c.certType;
-    const what = `${name}${c.number ? ` số ${c.number}` : ''} của ${c.employee.fullName} (${c.employee.code})`;
+    const what = `${name}${c.number ? ` số ${c.number}` : ''} của ${c.employee?.fullName ?? ''} (${c.employee?.code ?? ''})`;
     return left >= 0
       ? { loai: 'NHAN_SU' as const, id: c.id, khoaId: `${c.id}:chung-chi`, duAnId: null, moTa: `${what} hết hạn ngày ${fmt(end)} — gia hạn hoặc thi lại`, hetHan: end, muc: { kind: 'MOC' as const, moc: cfg.baoTruocHetHanChungChiNgay, daysLeft: left } }
       : { loai: 'NHAN_SU' as const, id: c.id, khoaId: `${c.id}:chung-chi`, duAnId: null, moTa: `${what} đã hết hạn ngày ${fmt(end)}`, hetHan: end, muc: { kind: 'QUA_HAN' as const, daysLeft: left } };

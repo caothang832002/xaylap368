@@ -95,6 +95,15 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ghiChu: 'Chi tiết thương tích là dữ liệu nhạy cảm: bảng riêng, chỉ người có quyền đọc, mỗi lần đọc ghi nhật ký truy cập, không bao giờ gửi vào lớp AI hay trợ lý. Nội dung thông báo cho người lao động: CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
   },
   {
+    // M23-6 (docs/56 mục 3.6, 4.9 PL-17): hồ sơ an toàn người lao động (nhóm đối tượng huấn luyện — KHÔNG có trường sức khỏe), thẻ, chứng
+    // chỉ an toàn của công nhân (kể cả công nhân thầu phụ) và mã QR ngẫu nhiên của thẻ (không chứa họ tên, số giấy tờ).
+    ma: 'AN_TOAN_HUAN_LUYEN_THE', chuThe: 'NGUOI_KHAC', ten: 'Hồ sơ huấn luyện an toàn, thẻ an toàn và mã QR của công nhân',
+    truong: ['WorkerSafetyProfile.workerId', 'WorkerSafetyProfile.employeeId', 'WorkerSafetyProfile.groupId', 'WorkerSafetyProfile.note', 'EmployeeCertificate.workerId', 'EmployeeCertificate.qrToken'],
+    mucDich: 'Biết người lao động đã được huấn luyện, còn thẻ an toàn hay chưa để cảnh báo khi cấp giấy phép làm việc và kiểm nhanh ở công trường.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Quét QR cần đăng nhập và chỉ hiện với người xem được dự án nơi người lao động đang được điều động. Thu hồi thẻ = đổi mã. Nội dung thông báo cho người lao động: CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
+  },
+  {
     ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude', 'Attachment.locationAccuracyM', 'Attachment.capturedById', 'Attachment.deviceId', 'Attachment.stampText'],
     mucDich: 'Chứng minh ảnh chụp tại công trường, đúng thời điểm.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Ảnh có thể có hình người. ' + KEEP_DOCUMENT,
   },
@@ -437,6 +446,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M19-7: người lập năng lực trong khung, người nhập chứng chỉ nhân viên — vết thao tác, giữ.
   'Competency.createdById',
   'EmployeeCertificate.createdById',
+  // M23-6: người lập nhóm đối tượng, yêu cầu huấn luyện; người sửa hồ sơ an toàn người lao động — vết thao tác, giữ.
+  'SafetyTrainingGroup.createdById',
+  'SafetyTrainingRequirement.createdById',
+  'WorkerSafetyProfile.updatedById',
   // M19-7b: người lập khóa, dòng kế hoạch, buổi đào tạo; người xác nhận kết quả học — vết thao tác, giữ.
   'TrainingCourse.createdById',
   'TrainingPlanLine.createdById',
