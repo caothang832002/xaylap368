@@ -39,13 +39,41 @@ export interface DiaryProposal {
   khongTach: string[];
 }
 
+// M22-4 (docs/55 mục 4.3): chỗ cắm mô hình ngôn ngữ cho trợ lý hỏi đáp — mở rộng AiProvider thêm planTools, writeAnswer.
+/** Một mục của danh mục công cụ gửi cho nhà cung cấp: chỉ mô tả, KHÔNG dữ liệu. */
+export interface AssistantToolSpec {
+  ma: string;
+  moTa: string;
+  thamSo: string[];
+}
+
+export interface AssistantPlanContext {
+  /** Ngày hôm nay theo giờ Việt Nam (YYYY-MM-DD). */
+  homNay: string;
+  /** Dự án nhà cung cấp được nhắc tới trong kế hoạch (chỉ mã, mã dự án, tên — đã lọc theo phạm vi và cờ gửi ra ngoài). */
+  duAn: readonly { id: string; ma: string; ten: string }[];
+}
+
+/** Kế hoạch gọi công cụ do nhà cung cấp lập (chưa tin: máy chủ kiểm lại công cụ, quyền, phạm vi trước khi chạy). */
+export interface AssistantToolCallPlan {
+  congCu: string;
+  thamSo: Record<string, unknown>;
+}
+
 export interface AiProvider {
   readonly code: string;
   readonly name: string;
   /** true = có gửi dữ liệu ra dịch vụ ngoài hệ thống của 368. */
   readonly external: boolean;
   proposeDiary(text: string, context: DiaryProposalContext): Promise<DiaryProposal>;
+  /** M22-4: lập kế hoạch gọi công cụ từ câu hỏi (trợ lý). */
+  planTools?(question: string, toolCatalog: readonly AssistantToolSpec[], context: AssistantPlanContext): Promise<AssistantToolCallPlan[]>;
+  /** M22-4: viết câu trả lời CHỈ từ kết quả công cụ (máy chủ kiểm số sau đó — TC-PL-015). */
+  writeAnswer?(question: string, toolResults: readonly unknown[]): Promise<string>;
 }
+
+/** Nhà cung cấp dùng được cho trợ lý: có đủ planTools và writeAnswer. */
+export type AssistantProvider = Pick<AiProvider, 'code' | 'name' | 'external'> & Required<Pick<AiProvider, 'planTools' | 'writeAnswer'>>;
 
 // ---------------------------------------------------------------- Bản mặc định: quy tắc đơn giản, không gọi ra ngoài
 
@@ -183,4 +211,23 @@ export function resolveAiProvider(projectAllowsExternal: boolean, options: { coD
 
 export function registeredExternalProviders(): AiProvider[] {
   return [...externalProviders.values()];
+}
+
+// ---------------------------------------------------------------- M22-4: nhà cung cấp cho trợ lý hỏi đáp
+
+const assistantProviders = new Map<string, AssistantProvider>();
+
+/**
+ * Quản trị đăng ký nhà cung cấp mô hình ngôn ngữ cho trợ lý: chạy TẠI CHỖ (`external: false`, máy chủ của 368) hoặc NGOÀI
+ * (`external: true`). Kho mã không đăng ký sẵn nhà cung cấp nào và không chứa khóa dịch vụ; mặc định trợ lý chạy bằng MAU_CAU.
+ * Trả về hàm gỡ đăng ký.
+ */
+export function registerAssistantProvider(provider: AssistantProvider): () => void {
+  if (provider.code === 'MAU_CAU') throw new Error('Mã MAU_CAU dành cho nhà cung cấp mặc định.');
+  assistantProviders.set(provider.code, provider);
+  return () => void assistantProviders.delete(provider.code);
+}
+
+export function registeredAssistantProviders(): AssistantProvider[] {
+  return [...assistantProviders.values()];
 }

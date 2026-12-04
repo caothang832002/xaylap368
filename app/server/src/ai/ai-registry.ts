@@ -53,6 +53,34 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     nguoiQuyetDinh: 'Người kiểm (thủ kho, phòng vật tư, kế toán) sửa từng trường, chọn vật tư, đơn mua rồi mới tạo phiếu nháp; thủ kho xác nhận số lượng thực nhận; ghi sổ, duyệt trả vẫn theo luồng M9.',
     luuVet: 'Bảng DocumentExtraction (văn bản đọc, trường trích) và AiProposal: đầu ra AI gốc, các trường người kiểm đã sửa, người kiểm, nhà cung cấp đọc, có gửi ra dịch vụ ngoài không.',
   },
+  // M22-4 (docs/55 mục 4.7): trợ lý hỏi đáp và hai dự báo theo quy tắc (không phải học máy — vẫn đăng ký để minh bạch).
+  {
+    ma: 'TRO_LY_HOI_DAP',
+    ten: 'Trợ lý hỏi đáp trên số liệu của phần mềm',
+    phanHe: 'M22 — Trợ lý',
+    mucDich: 'Lãnh đạo hỏi bằng câu thường; phần mềm chọn công cụ đọc số liệu chỉ đọc, chạy theo quyền của chính người hỏi, trả lời kèm bảng số liệu và nguồn. Không có nguồn thì không trả lời bằng số.',
+    duLieuDauVao: 'Câu hỏi của người dùng (có thể có tên người); kết quả công cụ đọc số liệu đã che theo quyền. Nhà cung cấp mặc định MAU_CAU chạy trong máy chủ; nhà cung cấp ngoài chỉ khi cấu hình công ty và mọi dự án liên quan đều cho phép, dữ liệu cá nhân đã lọc.',
+    nguoiQuyetDinh: 'Câu trả lời chỉ để tham khảo, không ghi sổ, không duyệt, không gửi gì; người hỏi tự mở nguồn để kiểm và đánh dấu đúng/sai; quản trị AI xem các câu bị đánh dấu sai để sửa câu hỏi mẫu, từ điển.',
+    luuVet: 'Bảng AssistantTurn (câu hỏi, nhà cung cấp, kế hoạch gọi công cụ, kết quả đã che, câu trả lời, nguồn, kết quả kiểm số, đánh giá) và AiProposal (chức năng TRO_LY_HOI_DAP).',
+  },
+  {
+    ma: 'DU_BAO_TIEN_DO',
+    ten: 'Dự báo tiến độ theo quy tắc',
+    phanHe: 'M22 — Điều hành',
+    mucDich: 'Dự báo ngày kết thúc công việc, mốc hợp đồng theo năng suất các ngày làm việc gần nhất (quy tắc ghi rõ trên màn hình, không học máy) để cảnh báo sớm nguy cơ trễ.',
+    duLieuDauVao: 'Khối lượng nhật ký đã xác nhận, kế hoạch tiến độ, lịch làm việc, mốc hợp đồng sau gia hạn đã chấp thuận. Không có dữ liệu cá nhân.',
+    nguoiQuyetDinh: 'Chỉ là cảnh báo tham khảo; lãnh đạo, chỉ huy trưởng quyết định biện pháp. Không tự đổi tiến độ hay hợp đồng.',
+    luuVet: 'Bảng ForecastSnapshot (chụp mỗi thứ Hai, đầu vào chính dạng JSON).',
+  },
+  {
+    ma: 'DU_BAO_CHI_PHI',
+    ten: 'Dự báo chi phí theo quy tắc',
+    phanHe: 'M22 — Điều hành',
+    mucDich: 'Dự báo chi phí từng ô hạng mục × khoản mục (số lớn hơn của dự báo M12 và dự báo theo đơn giá thực tế 30 ngày) để cảnh báo nguy cơ vượt dự toán.',
+    duLieuDauVao: 'Dự toán đã duyệt, chi phí thực tế và cam kết, khối lượng còn lại, sổ chi phí 30 ngày gần nhất. Không có dữ liệu cá nhân.',
+    nguoiQuyetDinh: 'Chỉ là cảnh báo tham khảo cho người có quyền xem chi phí; không tự đổi dự toán.',
+    luuVet: 'Bảng ForecastSnapshot (chụp mỗi thứ Hai, đầu vào chính dạng JSON).',
+  },
 ];
 
 /**

@@ -128,6 +128,8 @@ import { ReminderCenterService } from './reminders/reminder-center.service.js';
 import { RemindersController } from './reminders/reminders.controller.js';
 import { CommandCenterController } from './command/command.controller.js';
 import { ForecastController } from './command/forecast.controller.js';
+import { AssistantController } from './assistant/assistant.controller.js';
+import { AssistantService } from './assistant/assistant.service.js';
 import { CommandJobsService, DailyBriefService, ForecastService } from './command/forecast.service.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { CameraController } from './camera/camera.controller.js';
@@ -187,6 +189,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     DocumentExtractionController, // M22-7: đọc phiếu giao hàng, phiếu cân, hóa đơn (AI chỉ đề xuất)
     CommandCenterController, // M22-1: trung tâm điều hành — việc cần xử lý, trạng thái người xem, cấu hình troLyAi
     ForecastController, // M22-2: dự báo tiến độ, chi phí; chụp hằng tuần; bản tin sáng
+    AssistantController, // M22-4: trợ lý hỏi đáp — công cụ đọc số liệu, kế hoạch, kiểm số, vết
     DiaryController,
     StopOrdersController,
     AiController,
@@ -297,6 +300,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
     DailyUnitCostJobsService, // M21-5: tính giá thành ngày theo giờ cấu hình
     ForecastService, // M22-2: dự báo tiến độ, chi phí và chụp hằng tuần
+    AssistantService, // M22-4: luồng một lượt hỏi đáp của trợ lý
     DailyBriefService, // M22-2: bản tin sáng (gửi qua lớp gửi nhắc M7-2)
     CommandJobsService, // M22-2: hẹn giờ chụp dự báo thứ Hai và bản tin sáng (tắt khi kiểm thử)
     LegalRulesService,

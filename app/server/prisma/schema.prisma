@@ -84,6 +84,7 @@ model User {
   employee         Employee?
   attentionItemStates AttentionItemState[]
   dailyBriefs         DailyBrief[]
+  assistantConversations AssistantConversation[]
   dailyBriefSubscription DailyBriefSubscription?
 }
 
@@ -1505,7 +1506,8 @@ enum AiItemStatus {
 /// Không sửa output sau khi tạo.
 model AiProposal {
   id            String    @id @default(uuid()) @db.Uuid
-  projectId     String    @db.Uuid
+  /// M22-4: trống với lượt hỏi đáp của trợ lý không gắn một dự án (câu hỏi chạm nhiều dự án hoặc toàn công ty).
+  projectId     String?   @db.Uuid
   /// Chức năng AI, ví dụ NHAT_KY_TACH_LOI_NOI.
   feature       String
   providerCode  String
@@ -9655,6 +9657,7 @@ model MaterialAlias {
   @@index([materialId])
 }
 
+<<<<<<< HEAD
 // ---------------------------------------------------------------- M23-1 (docs/56 mục 3.1, 3.2, 3.3): nền an toàn lao động
 // Mọi yêu cầu pháp lý về an toàn ở đây là CHUA-DOI-CHIEU. Danh mục là cấu hình toàn công ty; tài liệu an toàn thuộc dự án.
 
@@ -9783,4 +9786,79 @@ model HazardousWorkType {
   createdById             String?  @db.Uuid
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
+=======
+// ---------------------------------------------------------------- M22-4 (docs/55 mục 3.2, 4.3): trợ lý hỏi đáp
+
+/// Phiên hỏi đáp của một người. Không qua lớp lọc dự án: chỉ đọc theo userId của chính người hỏi (quản trị AI xem vết).
+model AssistantConversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  /// Dự án đang chọn lúc hỏi (tùy chọn).
+  projectId String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns AssistantTurn[]
+
+  @@index([userId, createdAt])
+}
+
+/// Một lượt hỏi đáp: câu hỏi, nhà cung cấp, kế hoạch gọi công cụ, kết quả công cụ đã che, câu trả lời, nguồn, kết quả kiểm số, đánh giá.
+model AssistantTurn {
+  id             String    @id @default(uuid()) @db.Uuid
+  conversationId String    @db.Uuid
+  question       String
+  providerCode   String
+  /// Lượt này có gửi dữ liệu ra nhà cung cấp ngoài không (PL-17, PL-45).
+  external       Boolean   @default(false)
+  /// { chay: [...], bo: [{ congCu, thamSo, lyDo }] }
+  plan           Json
+  /// Kết quả công cụ đã che theo quyền người hỏi.
+  toolResults    Json
+  answer         String
+  sources        Json
+  /// Kết quả kiểm số (TC-PL-015).
+  numberCheck    Json
+  /// Đã thay câu trả lời của nhà cung cấp bằng câu do mẫu sinh vì có số không có nguồn.
+  replaced       Boolean   @default(false)
+  /// false = không gọi được công cụ nào ("chưa trả lời được").
+  answered       Boolean   @default(true)
+  /// DUNG hoặc SAI do người hỏi đánh dấu.
+  rating         String?
+  ratingNote     String?
+  ratedAt        DateTime?
+  aiProposalId   String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+
+  conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([rating, createdAt])
+}
+
+/// Câu hỏi mẫu do quản trị AI sửa (bảng trống = dùng bộ mặc định trong mã).
+model AssistantSampleQuestion {
+  id        String   @id @default(uuid()) @db.Uuid
+  question  String
+  toolCode  String
+  keywords  String[]
+  sortOrder Int
+  createdAt DateTime @default(now())
+}
+
+/// Từ điển nghiệp vụ: thuật ngữ, từ đồng nghĩa, cách nói tắt trỏ tới công cụ hoặc dự án. Chưa xác nhận thì trợ lý không dùng.
+model AssistantTerm {
+  id            String    @id @default(uuid()) @db.Uuid
+  term          String    @unique
+  synonyms      String[]
+  meaning       String?
+  toolCode      String?
+  /// Bí danh dự án (tên tắt dự án, tên tắt chủ đầu tư…).
+  projectId     String?   @db.Uuid
+  createdById   String    @db.Uuid
+  confirmedById String?   @db.Uuid
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+>>>>>>> viec-M22-4
 }

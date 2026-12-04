@@ -127,6 +127,12 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
     mucDich: 'Lưu vết mỗi lần AI đề xuất và người duyệt (PL-18).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Văn bản tự do có thể chứa tên người. Chỉ gửi ra dịch vụ ngoài khi dự án bật cho phép (mặc định tắt).',
   },
+  // M22-4 (docs/55 mục 4.10; PL-17, PL-45): câu hỏi của người dùng cho trợ lý là dữ liệu cá nhân. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'TRO_LY_HOI_DAP', chuThe: 'NGUOI_DUNG', ten: 'Câu hỏi cho trợ lý hỏi đáp, đánh giá đúng/sai và ghi chú', truong: ['AssistantConversation.userId', 'AssistantTurn.question', 'AssistantTurn.ratingNote'],
+    mucDich: 'Trả lời câu hỏi bằng số liệu trong phần mềm, lưu vết AI (PL-18), sửa câu hỏi mẫu từ câu bị đánh dấu sai (M22-4).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
+    ghiChu: 'Xóa hết phiên hỏi đáp của người đó khi có yêu cầu. Câu hỏi chỉ gửi ra nhà cung cấp ngoài khi cấu hình công ty và mọi dự án liên quan đều cho phép (mặc định tắt), sau khi lọc số điện thoại, số căn cước, thư điện tử.',
+  },
   // M22-7 (docs/55 mục 4.6, 4.10; PL-17): chữ đọc từ phiếu giao hàng, phiếu cân có thể có tên người giao, biển số xe. Thời hạn lưu chờ pháp chế.
   {
     ma: 'PHIEU_GIAO_HANG_DOC_AI', chuThe: 'NGUOI_KHAC', ten: 'Chữ đọc từ ảnh phiếu giao hàng, phiếu cân, hóa đơn (tên người giao, biển số xe)', truong: ['DocumentExtraction.rawText', 'DocumentExtraction.fields', 'DocumentExtraction.blocks', 'DocumentExtraction.createdById'],
@@ -558,6 +564,7 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M20-6c (docs/53 mục 3.3): người trình, người quyết định bảng thưởng KPI — chứng từ quản trị, giữ.
   'KpiBonusTable.createdById',
   'KpiBonusTable.decidedById',
+<<<<<<< HEAD
   // M23-1 (docs/56 mục 3.1, 3.2, 3.3): tài khoản của người phụ trách an toàn (nhân sự chủ chốt — căn cứ PL-08), người lập, duyệt tài liệu an
   // toàn, người ghi nhận chấp thuận bên ngoài, người lập danh mục an toàn — chứng từ và vết, giữ.
   'KeyPersonnel.userId',
@@ -567,6 +574,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SafetyTopic.createdById',
   'Hazard.createdById',
   'HazardousWorkType.createdById',
+=======
+  // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
+  'AssistantTerm.createdById',
+  'AssistantTerm.confirmedById',
+>>>>>>> viec-M22-4
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
@@ -578,6 +590,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'AttentionItemState.userId',
   // M22-2 (docs/55 mục 3.1, 4.4): bản tin sáng và lựa chọn nhận bản tin của người đó — xóa hết.
   'DailyBrief.userId', 'DailyBriefSubscription.userId',
+  // M22-4 (docs/55 mục 3.2): phiên hỏi đáp của trợ lý (lượt xóa theo phiên) — xóa hết.
+  'AssistantConversation.userId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */
