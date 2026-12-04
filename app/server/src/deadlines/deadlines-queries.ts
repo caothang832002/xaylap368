@@ -1,6 +1,6 @@
 // M7-1 (docs/46 mục M7): truy vấn dùng chung của bảo hiểm, kiểm định, bảo hành — cấu hình, mục nhắc hạn, điều kiện PL-19.
 import { ConflictException } from '@nestjs/common';
-import type { UserContext } from '../access/user-context.js';
+import { inProjectSet, visibleProjects, type UserContext } from '../access/user-context.js';
 import { dueLevel } from '../fieldwork/fieldwork-calc.js';
 import { fieldworkConfig } from '../fieldwork/fieldwork-queries.js';
 import type { LegalRulesService } from '../legal/legal-rules.service.js';
@@ -93,6 +93,43 @@ export async function deadlineReminders(prisma: PrismaService, me: UserContext, 
   for (const r of records) {
     if (superseded.has(r.id)) continue;
     push('TON_TAI_NGHIEM_THU', r.id, r.projectId, `Tồn tại của biên bản nghiệm thu ${r.number} chưa ghi nhận sửa xong: ${(r.defects ?? '').slice(0, 200)}`, r.defectsDueDate!, dueLevel(r.defectsDueDate!, at, fieldwork.nhacTruocNgay));
+  }
+  return items;
+}
+
+/**
+ * M23-7 (docs/56 mục 3.7, 10; docs/46 M7): người phụ trách an toàn của dự án (KeyPersonnel PHU_TRACH_AN_TOAN có tài khoản, còn hiệu lực
+ * hôm nay) cũng nhận nhắc KIEM_DINH của dự án đó. Người có vai trò ở dự án đã nhận qua lớp lọc phạm vi; hàm này chỉ thêm dự án mà người
+ * đó là người phụ trách an toàn nhưng KHÔNG có trong phạm vi xem (chỉ dòng kiểm định thiết bị, máy của đúng dự án đó, cùng mốc nhắc).
+ */
+export async function safetyOfficerInspectionReminders(prisma: PrismaService, me: UserContext, at: Date, thresholds: readonly number[]): Promise<DeadlineReminder[]> {
+  if (me.external) return [];
+  const visible = visibleProjects(me);
+  if (visible === 'ALL') return [];
+  const day = new Date(`${new Date(at.getTime() + 7 * 3_600_000).toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const officers = await prisma.keyPersonnel.findMany({ where: { role: 'PHU_TRACH_AN_TOAN', userId: me.userId }, select: { projectId: true, fromDate: true, toDate: true } });
+  const ids = [...new Set(officers.filter((o) => (!o.fromDate || o.fromDate <= day) && (!o.toDate || o.toDate >= day)).map((o) => o.projectId))].filter((id) => !inProjectSet(visible, id));
+  if (!ids.length) return [];
+  const items: DeadlineReminder[] = [];
+  const equipment = await prisma.equipment.findMany({ where: { projectId: { in: ids }, status: 'DANG_DUNG', requiresInspection: true }, include: { inspections: true } });
+  for (const e of equipment) {
+    for (const i of latestInspections(e.inspections)) {
+      if (i.result !== 'DAT') continue;
+      const muc = reminderLevel(i.expiryDate, at, thresholds);
+      if (!muc) continue;
+      const suffix = muc.kind === 'QUA_HAN' ? ' — đã hết hạn, thiết bị không đủ điều kiện sử dụng' : '';
+      items.push({ loai: 'KIEM_DINH', id: i.id, duAnId: e.projectId, moTa: `Kiểm định ${i.inspectionType} của thiết bị ${e.code} – ${e.name}${suffix}`, hetHan: i.expiryDate, muc });
+    }
+  }
+  const machines = await prisma.machine.findMany({ where: { requiresInspection: true, status: { notIn: ['NGUNG_DUNG', 'DA_TRA'] }, inspections: { some: { projectId: { in: ids } } } }, include: { inspections: true } });
+  for (const m of machines) {
+    for (const i of latestInspections(m.inspections)) {
+      if (i.result !== 'DAT' || !i.projectId || !ids.includes(i.projectId)) continue;
+      const muc = reminderLevel(i.expiryDate, at, thresholds);
+      if (!muc) continue;
+      const suffix = muc.kind === 'QUA_HAN' ? ' — đã hết hạn, máy không đủ điều kiện sử dụng' : '';
+      items.push({ loai: 'KIEM_DINH', id: i.id, duAnId: i.projectId, moTa: `Kiểm định ${i.inspectionType} của máy ${m.code} – ${m.name}${suffix}`, hetHan: i.expiryDate, muc });
+    }
   }
   return items;
 }

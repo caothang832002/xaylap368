@@ -15,7 +15,8 @@ export const isKpiTab = (v: string | undefined): v is KpiTab => KPI_TABS.some((t
 /** Hiện mục menu với người có một trong các quyền này; máy chủ vẫn tự lọc bộ chỉ tiêu theo phạm vi. */
 export const KPI_MENU_PERMISSIONS = ['KPI_XEM', 'KPI_LAP', 'KPI_DIEU_CHINH'];
 
-export type KpiUnit = 'PHAN_VAN' | 'DONG' | 'SO_LUONG' | 'NGAY' | 'DIEM';
+// M23-7: HE_SO — số hai chữ số lẻ lưu × 100 (tỷ lệ tần suất tai nạn nội bộ AT_TAN_SUAT).
+export type KpiUnit = 'PHAN_VAN' | 'DONG' | 'SO_LUONG' | 'NGAY' | 'DIEM' | 'HE_SO';
 export type KpiStatus = 'NHAP' | 'DANG_THEO_DOI' | 'CHO_DUYET' | 'DA_DUYET';
 
 export interface KpiCardHeader {
@@ -116,7 +117,7 @@ export const STATUS_LABEL: Record<KpiStatus, { text: string; tone: Tone }> = {
   DA_DUYET: { text: 'Đã duyệt', tone: 'dat' },
 };
 export const PERIOD_LABEL: Record<KpiCardHeader['loaiKy'], string> = { THANG: 'Tháng', QUY: 'Quý', NAM: 'Năm' };
-export const UNIT_LABEL: Record<KpiUnit, string> = { PHAN_VAN: 'Tỷ lệ (%)', DONG: 'Đồng', SO_LUONG: 'Số lượng', NGAY: 'Ngày', DIEM: 'Điểm' };
+export const UNIT_LABEL: Record<KpiUnit, string> = { PHAN_VAN: 'Tỷ lệ (%)', DONG: 'Đồng', SO_LUONG: 'Số lượng', NGAY: 'Ngày', DIEM: 'Điểm', HE_SO: 'Hệ số' };
 export const DIRECTION_LABEL = { CAO_TOT: 'Cao là tốt', THAP_TOT: 'Thấp là tốt' } as const;
 
 const groupThousands = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -142,6 +143,12 @@ export function formatKpiValue(unit: KpiUnit | null, value: string | null): stri
   }
   if (unit === 'DONG') return `${formatInteger(value)} đồng`;
   if (unit === 'NGAY') return `${formatInteger(value)} ngày`;
+  if (unit === 'HE_SO') {
+    // M23-7: hệ số × 100 → "1,23".
+    const n = BigInt(value);
+    const abs = n < 0n ? -n : n;
+    return `${n < 0n ? '−' : ''}${groupThousands((abs / 100n).toString())},${(abs % 100n).toString().padStart(2, '0')}`;
+  }
   if (unit === 'DIEM') {
     // M20-6: điểm × 100 (DIEM_CHAT_LUONG_VIEC) → "4,25 điểm".
     const n = BigInt(value);
@@ -247,8 +254,8 @@ export function periodRange(kind: KpiCardHeader['loaiKy'], month: string): { tuN
 /** Giá trị nhập (có thể có dấu chấm ngăn nghìn, dấu trừ) → chuỗi số nguyên; sai → null. Tỷ lệ nhập theo phần trăm → phần vạn. */
 export function parseKpiInput(unit: KpiUnit | null, text: string): string | null {
   const t = text.trim().replace(/\s/g, '').replace('−', '-');
-  if (unit === 'PHAN_VAN') {
-    const m = /^(-?)(\d{1,7})(?:[,.](\d{1,2}))?%?$/.exec(t);
+  if (unit === 'PHAN_VAN' || unit === 'HE_SO') {
+    const m = (unit === 'HE_SO' ? /^(-?)(\d{1,9})(?:,(\d{1,2}))?$/ : /^(-?)(\d{1,7})(?:[,.](\d{1,2}))?%?$/).exec(t);
     if (!m) return null;
     const bp = BigInt(m[2]!) * 100n + BigInt((m[3] ?? '').padEnd(2, '0') || '0');
     return `${m[1] && bp !== 0n ? '-' : ''}${bp}`;
@@ -309,7 +316,7 @@ export function parsePointInput(text: string): string | null {
 /** Giá trị máy chủ (số nguyên dạng chuỗi) → chữ để điền sẵn vào ô nhập: phần vạn → "92,5"; số khác giữ nguyên. */
 export function valueToInput(unit: KpiUnit | null, value: string | null): string {
   if (value === null || value === undefined) return '';
-  if (unit !== 'PHAN_VAN' || !/^-?\d+$/.test(value)) return value;
+  if ((unit !== 'PHAN_VAN' && unit !== 'HE_SO') || !/^-?\d+$/.test(value)) return value;
   const n = BigInt(value);
   const abs = n < 0n ? -n : n;
   const frac = (abs % 100n).toString().padStart(2, '0').replace(/0+$/, '');

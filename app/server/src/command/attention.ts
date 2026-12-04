@@ -22,6 +22,8 @@ export const DEFAULT_PRIORITY: readonly ReminderKind[] = [
   'BAO_LANH',
   'THAY_DOI',
   'CHI_PHI',
+  // M23-7 (docs/56 mục 4.7): sự cố chưa tiếp nhận, giấy phép quá giờ, tồn tại an toàn nghiêm trọng quá hạn — sau tiền và mốc hợp đồng.
+  'AN_TOAN',
   'TIEN_DO',
   'CHO_DUYET',
   'SAN_LUONG',
@@ -207,6 +209,26 @@ export const SUGGESTIONS: Record<ReminderKind, string> = {
   BAN_VE: 'Nhắc người nhận mở bản vẽ mới duyệt và bấm Đã xem',
 };
 
+/**
+ * M23-7 (docs/56 mục 4.7; docs/55 mục 4.1): nguồn "việc cần xử lý" của an toàn. Trong các nhắc AN_TOAN chỉ ba loại thành việc ở trung
+ * tâm điều hành — sự cố chưa tiếp nhận quá 24 giờ, giấy phép làm việc quá giờ chưa đóng, tồn tại an toàn nghiêm trọng đã quá hạn sửa —
+ * mỗi loại có đề xuất hành động riêng. Các nhắc an toàn khác (thẻ sắp hết hạn, lượt kiểm tra…) vẫn ở trung tâm nhắc hạn.
+ */
+export const SAFETY_ATTENTION_SOURCES: readonly { tienTo: string; chiKhiQuaHan: boolean; deXuat: string }[] = [
+  { tienTo: 'su-co-chua-tiep-nhan:', chiKhiQuaHan: false, deXuat: 'Giao cán bộ an toàn tiếp nhận, phân loại sự cố ngay' },
+  { tienTo: 'giay-phep-het-han:', chiKhiQuaHan: false, deXuat: 'Nhắc người cấp giấy phép đóng hoặc gia hạn giấy phép làm việc' },
+  { tienTo: 'kiem-tra-nghiem-trong:', chiKhiQuaHan: true, deXuat: 'Giao chỉ huy trưởng khắc phục tồn tại an toàn nghiêm trọng; cân nhắc lập lệnh dừng' },
+];
+
+/** Nguồn an toàn của một nhắc AN_TOAN (theo khóa nhắc `AN_TOAN:<tiền tố><mã>:...`); null khi nhắc đó không thành việc cần xử lý. */
+export function safetyAttentionSource(r: Pick<ReminderLike, 'loai' | 'khoa' | 'muc'>): (typeof SAFETY_ATTENTION_SOURCES)[number] | null {
+  if (r.loai !== 'AN_TOAN') return null;
+  const source = SAFETY_ATTENTION_SOURCES.find((s) => r.khoa.startsWith(`AN_TOAN:${s.tienTo}`));
+  if (!source) return null;
+  if (source.chiKhiQuaHan && r.muc.daysLeft >= 0) return null;
+  return source;
+}
+
 export function attentionKey(loai: string, sourceId: string): string {
   return `${loai}:${sourceId}`;
 }
@@ -229,6 +251,7 @@ function reasonOf(r: ReminderLike): string {
 export function buildAttentionItems(reminders: readonly ReminderLike[], canSeeMoney: (duAnId: string | null) => boolean): AttentionItem[] {
   const groups = new Map<string, ReminderLike[]>();
   for (const r of reminders) {
+    if (r.loai === 'AN_TOAN' && !safetyAttentionSource(r)) continue; // M23-7
     const key = attentionKey(r.loai, r.id);
     const list = groups.get(key);
     if (list) list.push(r);
@@ -251,7 +274,7 @@ export function buildAttentionItems(reminders: readonly ReminderLike[], canSeeMo
       soNgayQuaHan: Math.max(0, -worst.muc.daysLeft),
       soNgayConLai: worst.muc.daysLeft,
       soTien: money,
-      deXuat: SUGGESTIONS[worst.loai],
+      deXuat: safetyAttentionSource(worst)?.deXuat ?? SUGGESTIONS[worst.loai],
       soCanhBao: list.length,
       khoaNhac: worst.khoa,
     });

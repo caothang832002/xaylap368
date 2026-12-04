@@ -48,7 +48,7 @@ describe('M18-1: hàm thuần bộ chỉ tiêu', () => {
   });
 
   it('thư viện đủ 11 chỉ tiêu của đặc tả M18 và 4 chỉ tiêu của M21 (M21-11b), đều có hàm (M18-1b); quyền và loại duyệt KPI mặc định ban giám đốc', () => {
-    expect(AUTO_KPIS.map((k) => k.code)).toEqual(['THU_TIEN_KY', 'GIA_TRI_NGHIEM_THU_KY', 'GIA_TRI_THANH_TOAN_CHOT_KY', 'TIEN_DO_CHENH', 'CHI_PHI_THUC_HIEN', 'VUOT_DINH_MUC', 'NHAT_KY_DUNG_HAN', 'TON_TAI_DONG_DUNG_HAN', 'DE_TRINH_DUNG_HAN', 'SU_CO_AN_TOAN', 'NO_QUA_HAN', 'SAN_LUONG_KY', 'HOAN_THANH_KE_HOACH_SAN_LUONG', 'TY_SUAT_LAI_GOP', 'HAO_HUT_VUOT']);
+    expect(AUTO_KPIS.map((k) => k.code)).toEqual(['THU_TIEN_KY', 'GIA_TRI_NGHIEM_THU_KY', 'GIA_TRI_THANH_TOAN_CHOT_KY', 'TIEN_DO_CHENH', 'CHI_PHI_THUC_HIEN', 'VUOT_DINH_MUC', 'NHAT_KY_DUNG_HAN', 'TON_TAI_DONG_DUNG_HAN', 'DE_TRINH_DUNG_HAN', 'SU_CO_AN_TOAN', 'NO_QUA_HAN', 'SAN_LUONG_KY', 'HOAN_THANH_KE_HOACH_SAN_LUONG', 'TY_SUAT_LAI_GOP', 'HAO_HUT_VUOT', 'AT_GIO_CONG', 'AT_NGAY_KHONG_TAI_NAN', 'AT_TAN_SUAT', 'AT_TY_LE_HOP', 'AT_KIEM_TRA_DUNG_HAN', 'AT_TON_TAI_QUA_HAN']);
     expect(AUTO_KPIS.filter((k) => !k.coHam).map((k) => k.code)).toEqual([]);
     expect(AUTO_KPIS.filter((k) => k.moneyPermission).map((k) => k.code)).toEqual(['THU_TIEN_KY', 'GIA_TRI_NGHIEM_THU_KY', 'GIA_TRI_THANH_TOAN_CHOT_KY', 'CHI_PHI_THUC_HIEN', 'NO_QUA_HAN', 'SAN_LUONG_KY', 'TY_SUAT_LAI_GOP']);
     expect(ROLE_PERMISSIONS.BAN_GIAM_DOC).toEqual(expect.arrayContaining(['KPI_XEM', 'KPI_LAP', 'KPI_DIEU_CHINH']));
@@ -176,7 +176,7 @@ describe.skipIf(!hasDatabase)('M18-1: API bộ chỉ tiêu (PostgreSQL)', () => 
 
   it('kiểm thử M18 số 1, 2: THU_TIEN_KY lấy bút toán thu trong kỳ, chỉ phần 368; mỗi chỉ tiêu khớp số tính tay và bấm ra đúng bản ghi gốc', async () => {
     const lib = await get(board, '/chi-tieu/thu-vien');
-    expect(lib.chiTieu.filter((k: { nguon: string; apDung: string[] }) => k.nguon === 'TU_DONG' && k.apDung.includes('DU_AN'))).toHaveLength(15); // M20-6 thêm chỉ tiêu cá nhân; M21-11b thêm 4 chỉ tiêu của M21
+    expect(lib.chiTieu.filter((k: { nguon: string; apDung: string[] }) => k.nguon === 'TU_DONG' && k.apDung.includes('DU_AN'))).toHaveLength(21); // M20-6 thêm chỉ tiêu cá nhân; M21-11b thêm 4 chỉ tiêu của M21; M23-7 thêm 6 chỉ tiêu an toàn AT_*
     // Chỉ tiêu nào cũng có hàm từ M18-1b (bài riêng tests/server/kpi-m18-1b.test.ts); không có bảng bậc mặc định.
     const card0 = await post(board, '/chi-tieu/bo', { doiTuong: 'DU_AN', duAnId: projectId, ...PERIOD, loaiKy: 'THANG' });
     await put(board, `/chi-tieu/bo/${card0.id}/dong`, { dong: [{ maChiTieu: 'THU_TIEN_KY', trongSoPhanVan: 10000, bac: [] }] }, 400); // không có bảng bậc mặc định

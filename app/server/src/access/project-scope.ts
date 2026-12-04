@@ -244,6 +244,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SafetyEventAction: 'projectId',
   SafetyEventNote: 'projectId',
   SafetyObservation: 'projectId',
+  // M23-7 (docs/56 mục 4.7): giờ công nhập tay theo tháng cho chỉ số an toàn thuộc dự án.
+  SafetyManhourEntry: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

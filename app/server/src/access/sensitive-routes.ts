@@ -71,6 +71,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'tong-quan/san-luong', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'none' },
   // M13-3 (docs/49 mục 6.1): bảng công tháng có họ tên công nhân, ngày công, giờ làm thêm theo người (không có tiền).
   { method: 'GET', path: 'du-an/:projectId/cham-cong/bang-cong/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'projectId' },
+  // M23-7 (docs/56 mục 4.7): bảng số liệu an toàn theo kỳ có số tai nạn lao động mất ngày công theo tháng (không có chi tiết người) — ghi nhật ký truy cập khi xuất.
+  { method: 'GET', path: 'du-an/:projectId/an-toan/chi-so/xuat-excel', kind: 'XUAT_NHAY_CAM', category: 'SU_CO_AN_TOAN', project: 'projectId' },
   // M8-3 (PL-17): xuất dữ liệu cá nhân của một chủ thể theo yêu cầu.
   { method: 'POST', path: 'du-lieu-ca-nhan/xuat', kind: 'XUAT_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   // M8-9: danh sách chủ thể (họ tên người dùng, nhân sự chủ chốt mọi dự án) để chọn khi xử lý yêu cầu.

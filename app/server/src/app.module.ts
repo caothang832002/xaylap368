@@ -111,6 +111,7 @@ import { ProfitController } from './output/profit.controller.js';
 import { WorkTypesController } from './output/work-types.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { SafetyBaseController } from './safety/safety-base.controller.js';
+import { SafetyMetricsController } from './safety/safety-metrics.controller.js';
 import { SafetyBriefingsController } from './safety/safety-briefings.controller.js';
 import { SafetyEventsController } from './safety/safety-events.controller.js';
 import { SafetyTrainingController } from './safety/safety-training.controller.js';
@@ -186,6 +187,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AdvancesController,
     GuaranteesController,
     PersonnelController,
+    SafetyMetricsController, // M23-7: chỉ số an toàn — giờ công, ngày không tai nạn, tần suất nội bộ, tỷ lệ họp, kiểm tra đúng hạn, xuất Excel theo kỳ, giờ công nhập tay
     SafetyTrainingController, // M23-6: huấn luyện an toàn và thẻ — nhóm đối tượng (trống), yêu cầu, hồ sơ, thẻ công nhân, QR, đủ điều kiện theo ngày
     SafetyEventsController, // M23-5: sự cố, tai nạn, suýt xảy ra — báo nhanh, báo ngay, bảng nhạy cảm (PL-17), điều tra, nghĩa vụ theo tham số, lệnh dừng, quan sát nguồn ngoài
     SafetyInspectionsController, // M23-4: kiểm tra an toàn, vệ sinh môi trường — mẫu có phiên bản, kế hoạch và lượt, phiếu, tỷ lệ đạt, sinh tồn tại, chất thải, quan trắc

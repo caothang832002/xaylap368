@@ -76,7 +76,8 @@ describe('M23-5: hàm thuần của sự cố', () => {
     }
     // project-scope: khai báo lọc phạm vi; personal-data: bảng kê dữ liệu cá nhân (chỉ tên cột, đếm số dòng theo người ghi — không đọc nội dung).
     // external-access (M23-5b): chỉ khai báo đóng bảng này với tài khoản ngoài.
-    expect(users.sort()).toEqual(['access/external-access.ts', 'access/project-scope.ts', 'privacy/personal-data.ts', 'safety/safety-events.controller.ts']);
+    // M23-7 (docs/56 mục 4.7): hàm chỉ số đọc phía máy chủ CHỈ mã sự cố có số ngày nghỉ > 0 và chỉ trả số đếm (tests/server/safety-m23-7.test.ts).
+    expect(users.sort()).toEqual(['access/external-access.ts', 'access/project-scope.ts', 'privacy/personal-data.ts', 'safety/safety-events.controller.ts', 'safety/safety-metrics.ts']);
   });
 });
 
