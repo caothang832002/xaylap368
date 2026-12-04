@@ -126,6 +126,8 @@ import { NotificationsController } from './reminders/notifications.controller.js
 import { ReminderCenterService } from './reminders/reminder-center.service.js';
 import { RemindersController } from './reminders/reminders.controller.js';
 import { CommandCenterController } from './command/command.controller.js';
+import { ForecastController } from './command/forecast.controller.js';
+import { CommandJobsService, DailyBriefService, ForecastService } from './command/forecast.service.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { CameraController } from './camera/camera.controller.js';
 import { SubcontractMappingsController } from './reports/subcontract-mappings.controller.js';
@@ -180,6 +182,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     TrainingController, // M19-7b: khóa, kế hoạch năm, buổi, người học, kết quả sinh chứng chỉ và đánh giá
     RemindersController,
     CommandCenterController, // M22-1: trung tâm điều hành — việc cần xử lý, trạng thái người xem, cấu hình troLyAi
+    ForecastController, // M22-2: dự báo tiến độ, chi phí; chụp hằng tuần; bản tin sáng
     DiaryController,
     StopOrdersController,
     AiController,
@@ -289,6 +292,9 @@ import { WbsController } from './wbs/wbs.controller.js';
     InitialAdminBootstrap,
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
     DailyUnitCostJobsService, // M21-5: tính giá thành ngày theo giờ cấu hình
+    ForecastService, // M22-2: dự báo tiến độ, chi phí và chụp hằng tuần
+    DailyBriefService, // M22-2: bản tin sáng (gửi qua lớp gửi nhắc M7-2)
+    CommandJobsService, // M22-2: hẹn giờ chụp dự báo thứ Hai và bản tin sáng (tắt khi kiểm thử)
     LegalRulesService,
     ReminderCenterService,
     InAppNotifier,

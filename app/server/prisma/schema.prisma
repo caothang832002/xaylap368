@@ -81,6 +81,8 @@ model User {
   /// M20-1: hồ sơ nhân viên tối thiểu (M19-1 bổ sung cột còn lại). Một người một hồ sơ.
   employee         Employee?
   attentionItemStates AttentionItemState[]
+  dailyBriefs         DailyBrief[]
+  dailyBriefSubscription DailyBriefSubscription?
 }
 
 /// M8-2 (docs/46 mục M8): loại dòng nhật ký truy cập.
@@ -9477,4 +9479,62 @@ model AttentionItemState {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, itemKey])
+}
+
+// ---------------------------------------------------------------- M22-2 (docs/55 mục 3.1, 4.2, 4.4): dự báo chụp hằng tuần, bản tin sáng
+
+enum ForecastKind {
+  TIEN_DO
+  CHI_PHI
+}
+
+/// Dự báo chụp mỗi thứ Hai (dự báo trong ngày không lưu) — để xem dự báo đổi thế nào qua các tuần và đánh giá độ đúng về sau.
+model ForecastSnapshot {
+  id             String       @id @default(uuid()) @db.Uuid
+  projectId      String       @db.Uuid
+  kind           ForecastKind
+  /// CONG_VIEC, MOC_HOP_DONG (tiến độ) hoặc O_CHI_PHI (ô hạng mục × khoản mục).
+  subjectType    String
+  /// Mã công việc, mã mốc hợp đồng, hoặc "<mã hạng mục|CHUNG>:<mã khoản mục>".
+  subjectKey     String
+  subjectName    String
+  snapshotDate   DateTime     @db.Date
+  /// Ngày kết thúc dự báo (tiến độ).
+  forecastDate   DateTime?    @db.Date
+  /// Dự báo chi phí đã chọn (số nguyên đồng).
+  forecastAmount BigInt?
+  /// DO, VANG hoặc trống.
+  level          String?
+  /// Ô chi phí có phần thầu phụ: chỉ người có XEM_DON_GIA_GIAO_THAU thấy số.
+  hasSubcontract Boolean      @default(false)
+  /// Đầu vào chính của dự báo lúc chụp.
+  inputs         Json
+  createdAt      DateTime     @default(now())
+
+  @@unique([projectId, kind, subjectKey, snapshotDate])
+  @@index([projectId, snapshotDate])
+}
+
+/// Bản tin sáng của một người (một bản mỗi ngày). Không có projectId: nội dung đã lọc theo quyền của chính người nhận lúc tạo.
+model DailyBrief {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  briefDate DateTime  @db.Date
+  /// { viec: [...], doiMuc: [...], homQua: [...] }
+  content   Json
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, briefDate])
+}
+
+/// Người bật nhận bản tin sáng (mặc định không nhận).
+model DailyBriefSubscription {
+  userId    String   @id @db.Uuid
+  enabled   Boolean
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

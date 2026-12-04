@@ -9,7 +9,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
-import { canAnywhere, inProjectSet, projectsWith, type UserContext } from '../access/user-context.js';
+import { canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -17,8 +17,8 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReminderCenterService } from '../reminders/reminder-center.service.js';
+import { attentionItemsFor } from './attention-queries.js';
 import {
-  buildAttentionItems,
   DEFAULT_TRO_LY_AI_CONFIG,
   isHidden,
   KIND_LABELS,
@@ -28,7 +28,6 @@ import {
   TroLyAiConfigInput,
   troLyAiConfig,
   type AttentionItem,
-  type ReminderLike,
   type ViewerState,
 } from './attention.js';
 
@@ -73,12 +72,8 @@ export class CommandCenterController {
     private readonly accessLog: AccessLogService,
   ) {}
 
-  private async items(me: UserContext, at: Date, duAnId?: string): Promise<AttentionItem[]> {
-    const allowed = projectsWith(me, 'DIEU_HANH_XEM');
-    const board = await this.center.board(me, at, duAnId, undefined, { giuSoTien: true });
-    const money = projectsWith(me, 'DONG_TIEN_XEM');
-    const visible = (board.muc as ReminderLike[]).filter((r) => r.duAnId === null || inProjectSet(allowed, r.duAnId));
-    return buildAttentionItems(visible, (projectId) => projectId !== null && inProjectSet(money, projectId));
+  private items(me: UserContext, at: Date, duAnId?: string): Promise<AttentionItem[]> {
+    return attentionItemsFor(this.center, me, at, duAnId);
   }
 
   private async requireOpen(me: UserContext) {

@@ -559,6 +559,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'PushSubscription.userId', 'ChatPushDelivery.userId',
   // M22-1 (docs/55 mục 3.1): trạng thái của người xem với việc cần xử lý ở trung tâm điều hành (đã xem, ẩn tạm, đã giao) — xóa hết.
   'AttentionItemState.userId',
+  // M22-2 (docs/55 mục 3.1, 4.4): bản tin sáng và lựa chọn nhận bản tin của người đó — xóa hết.
+  'DailyBrief.userId', 'DailyBriefSubscription.userId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */
