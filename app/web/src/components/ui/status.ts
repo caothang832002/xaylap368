@@ -24,6 +24,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DAT: 'dat',
   DA_XAC_NHAN: 'dat',
   DA_DUYET: 'dat',
+  DA_GHI: 'dat', // M23-2: buổi họp an toàn đầu ca đã ghi
   DA_TAO_NHAP: 'dat', // M22-7: lần đọc phiếu đã tạo phiếu nhập nháp / hóa đơn
   DA_CHO_THI_CONG_LAI: 'dat',
   DA_KY: 'dat',

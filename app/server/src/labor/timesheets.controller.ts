@@ -29,6 +29,7 @@ import { syncTimesheetCost } from '../cost/cost-posting.js';
 import { hasAnyLimit, overtimeBreaches, overtimeLimitsOf, PL52_NO_THRESHOLD, PL52_RULE_CODE, sheetProblems, workdays } from './timesheet-calc.js';
 import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { onDailyCostSourceChanged } from '../output/daily-unit-cost.js';
+import { briefingWarningsForTimesheet } from '../safety/safety-briefing-calc.js';
 
 const PL11_MACHINE_RULE = 'PL-11-KIEM-DINH-MAY';
 const PL54_RULE = 'PL-54-CHUNG-CHI-VAN-HANH';
@@ -583,6 +584,8 @@ export class TimesheetsController {
         { crew: crew ? `${crew.code} – ${crew.name}` : null, workers: new Map(workers.map((w) => [w.id, w.fullName])), machines: new Map(machines.map((m) => [m.id, m.code])) },
       )),
     );
+    // M23-2 (docs/56 mục 4.1, mục 10): có mặt mà chưa dự họp an toàn đầu ca; người mới chưa phổ biến nội quy dự án — chỉ cảnh báo.
+    out.push(...(await briefingWarningsForTimesheet(this.prisma, { projectId: sheet.projectId, date: sheet.date, workerIds }, new Map(workers.map((w) => [w.id, w.fullName])))));
     return out;
   }
 

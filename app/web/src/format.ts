@@ -52,6 +52,7 @@ export const LABELS: Record<string, string> = {
   CHUA_XAC_DINH: 'Chưa xác định',
   DANG_XEM_XET: 'Đang xem xét',
   DA_XAC_NHAN: 'Đã xác nhận',
+  DA_GHI: 'Đã ghi', // M23-2: buổi họp an toàn đầu ca
   DAU_TU_CONG: 'Đầu tư công',
   PPP: 'Đối tác công tư (PPP)',
   TU_NHAN: 'Tư nhân',

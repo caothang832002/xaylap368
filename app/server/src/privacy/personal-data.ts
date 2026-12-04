@@ -78,6 +78,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Công nhân không có tài khoản nên không tra tự động theo chủ thể được. Nội dung thông báo cho người lao động về việc xử lý dữ liệu: CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
   },
   {
+    // M23-2 (docs/56 mục 3.2, 4.9 PL-17): người dự họp an toàn đầu ca. Khách chỉ họ tên và đơn vị — KHÔNG lưu số giấy tờ.
+    ma: 'HOP_AN_TOAN_NGUOI_DU', chuThe: 'NGUOI_KHAC', ten: 'Người dự họp an toàn đầu ca (công nhân, nhân viên, khách) và ảnh chữ ký',
+    truong: ['SafetyBriefingAttendee.workerId', 'SafetyBriefingAttendee.employeeId', 'SafetyBriefingAttendee.guestName', 'SafetyBriefingAttendee.guestOrg', 'SafetyBriefingAttendee.confirmMethod', 'SafetyBriefingAttendee.signatureAttachmentId', 'SafetyBriefingAttendee.leftEarly'],
+    mucDich: 'Chứng minh người lao động, khách vào công trường đã được nhắc an toàn trước ca, đã phổ biến nội quy. Ảnh chữ ký chỉ dùng cho buổi họp.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Công nhân, khách không có tài khoản nên không tra tự động theo chủ thể được. Nội dung thông báo cho người lao động về việc xử lý dữ liệu (ký trên máy, ảnh): CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
+  },
+  {
     ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude'],
     mucDich: 'Chứng minh ảnh chụp tại công trường, đúng thời điểm.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Ảnh có thể có hình người. ' + KEEP_DOCUMENT,
   },
@@ -575,6 +583,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SafetyTopic.createdById',
   'Hazard.createdById',
   'HazardousWorkType.createdById',
+  // M23-2 (docs/56 mục 3.2): người lập, người chủ trì buổi họp đầu ca, người dùng dự họp — chứng từ an toàn, giữ.
+  'SafetyBriefing.createdById',
+  'SafetyBriefing.leaderUserId',
+  'SafetyBriefingAttendee.userId',
   // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
   'AssistantTerm.createdById',
   'AssistantTerm.confirmedById',

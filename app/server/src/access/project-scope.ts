@@ -217,6 +217,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M23-1 (docs/56 mục 3.1, 4.8): tài liệu an toàn và ghi nhận chấp thuận bên ngoài thuộc dự án.
   SafetyDocument: 'projectId',
   SafetyDocumentAcceptance: 'projectId',
+  // M23-2 (docs/56 mục 3.2, 4.8): buổi họp an toàn đầu ca và người dự thuộc dự án.
+  SafetyBriefing: 'projectId',
+  SafetyBriefingAttendee: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

@@ -61,6 +61,11 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'AN_TOAN_TAI_LIEU_SUA',
     projectOf: async (s, id) => (await s.safetyDocument.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M23-2 (docs/56 mục 3.2): ảnh buổi họp đầu ca, ảnh danh sách ký giấy, ảnh chữ ký người dự (chỉ dùng cho buổi họp — PL-17).
+  SafetyBriefing: {
+    permission: 'HOP_AN_TOAN_LAP',
+    projectOf: async (s, id) => (await s.safetyBriefing.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   KeyPersonnel: {
     permission: 'NHAN_SU_SUA',
     projectOf: async (s, id) => (await s.keyPersonnel.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,

@@ -9898,3 +9898,94 @@ model AssistantTerm {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
+
+// ---------------------------------------------------------------------------
+// M23-2 (docs/56 mục 3.2, 4.1): họp an toàn đầu ca. Buổi đã ghi không sửa đè — đính chính là bản ghi mới trỏ về bản cũ.
+// syncKey do máy khách sinh, chống ghi trùng khi gửi lại (như SiteDiary, Timesheet).
+
+enum SafetyBriefingStatus {
+  NHAP
+  DA_GHI
+}
+
+/// Cách xác nhận người dự: người chủ trì đánh dấu, người dự ký bằng ngón tay trên điện thoại, chụp danh sách ký giấy (gắn cả buổi).
+enum BriefingConfirmMethod {
+  DANH_DAU
+  KY_TREN_MAY
+  ANH_DANH_SACH
+}
+
+/// Buổi họp an toàn đầu ca (số HAT-0001 theo dự án).
+model SafetyBriefing {
+  id                 String               @id @default(uuid()) @db.Uuid
+  projectId          String               @db.Uuid
+  seq                Int
+  number             String
+  date               DateTime             @db.Date
+  shift              DiaryShift
+  /// Mã ca theo danh mục cấu hình `caLamViec` (như Timesheet.shiftCode).
+  shiftCode          String?
+  /// Khu vực hoặc hạng mục (tùy chọn).
+  wbsNodeId          String?              @db.Uuid
+  /// Các tổ đội dự họp (Crew.id).
+  crewIds            String[]             @default([]) @db.Uuid
+  /// Người chủ trì (tài khoản người dùng).
+  leaderUserId       String               @db.Uuid
+  /// Giờ bắt đầu dạng "HH:MM" (tùy chọn).
+  startTime          String?
+  durationMinutes    Int                  @default(0)
+  /// Chủ đề họp (SafetyTopic.id).
+  topicIds           String[]             @default([]) @db.Uuid
+  extraContent       String?
+  /// Phân tích rủi ro, giấy phép liên quan (M23-3 — tùy chọn, kiểm tồn tại khi có bảng).
+  jhaIds             String[]             @default([]) @db.Uuid
+  permitIds          String[]             @default([]) @db.Uuid
+  weather            String?
+  note               String?
+  /// Buổi này có phổ biến nội quy công trường cho người mới (người dự được tính là đã phổ biến nội quy dự án).
+  inductionGiven     Boolean              @default(false)
+  syncKey            String               @unique
+  status             SafetyBriefingStatus @default(NHAP)
+  recordedAt         DateTime?
+  /// Đính chính: bản này thay cho buổi đã ghi nào (bản cũ giữ nguyên).
+  correctsBriefingId String?              @db.Uuid
+  correctionReason   String?
+  /// Thời điểm bản đính chính của buổi này được ghi — từ đó buổi này không còn hiệu lực.
+  supersededAt       DateTime?
+  createdById        String               @db.Uuid
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  attendees SafetyBriefingAttendee[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, date])
+  @@index([correctsBriefingId])
+}
+
+/// Người dự họp: đúng một trong công nhân, nhân viên, người dùng, khách (họ tên + đơn vị, KHÔNG có số giấy tờ — PL-17). CHECK viết tay.
+model SafetyBriefingAttendee {
+  id                    String                @id @default(uuid()) @db.Uuid
+  projectId             String                @db.Uuid
+  briefingId            String                @db.Uuid
+  workerId              String?               @db.Uuid
+  employeeId            String?               @db.Uuid
+  userId                String?               @db.Uuid
+  guestName             String?
+  guestOrg              String?
+  confirmMethod         BriefingConfirmMethod @default(DANH_DAU)
+  /// Ảnh chữ ký (Attachment entityType SafetyBriefing của chính buổi họp) — chỉ dùng cho buổi họp.
+  signatureAttachmentId String?               @db.Uuid
+  leftEarly             Boolean               @default(false)
+  note                  String?
+  sortOrder             Int                   @default(0)
+
+  briefing SafetyBriefing @relation(fields: [briefingId], references: [id], onDelete: Cascade)
+
+  @@unique([briefingId, workerId])
+  @@unique([briefingId, employeeId])
+  @@unique([briefingId, userId])
+  @@index([workerId])
+  @@index([employeeId])
+  @@index([userId])
+}

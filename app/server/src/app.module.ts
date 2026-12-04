@@ -111,6 +111,7 @@ import { ProfitController } from './output/profit.controller.js';
 import { WorkTypesController } from './output/work-types.controller.js';
 import { PersonnelController } from './personnel/personnel.controller.js';
 import { SafetyBaseController } from './safety/safety-base.controller.js';
+import { SafetyBriefingsController } from './safety/safety-briefings.controller.js';
 import { EmployeesController } from './personnel/employees.controller.js';
 import { LaborContractsController } from './personnel/labor-contracts.controller.js';
 import { AttendanceController } from './personnel/attendance.controller.js';
@@ -177,6 +178,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AdvancesController,
     GuaranteesController,
     PersonnelController,
+    SafetyBriefingsController, // M23-2: họp an toàn đầu ca — khóa đồng bộ, người dự bốn loại chủ thể, đính chính, điền sẵn, cảnh báo chưa họp
     SafetyBaseController, // M23-1: nền an toàn — cấu hình anToan, thư viện chủ đề, mối nguy, loại việc nguy hiểm, tài liệu an toàn
     EmployeesController, // M19-1: hồ sơ nhân viên, chức danh, dữ liệu riêng tư, tệp hồ sơ, cấu hình nhanSu
     PayrollController, // M19-5: thành phần lương, kỳ lương, tính theo công, PL-59/PL-60 chỉ gợi ý, duyệt M14 BANG_LUONG, chốt, hủy chốt
