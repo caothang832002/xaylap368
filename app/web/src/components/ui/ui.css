@@ -3253,3 +3253,16 @@ button.ui-bieu-do-vanh-muc:hover,
     min-height: 44px;
   }
 }
+
+/* GD-8 (docs/60 mục 15): trang Hôm nay — vòng chữ viết tắt cạnh dự án, dòng phụ xếp ngang. */
+.ui-hom-nay-phu {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-2);
+}
+
+.ui-the-gon.ui-hom-nay-du-an {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-2);
+}

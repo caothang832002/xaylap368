@@ -5,7 +5,7 @@ import { ClipboardCheck, FileText, Landmark, NotebookPen, Users, Wallet } from '
 import { api } from '../api';
 import { ApprovalInboxTile } from '../approvals/ApprovalInboxTile';
 import { Badge, Status, canDo, useLoad, Warnings, type CheckView, type Me } from '../components/common';
-import { Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, PageHeader, type Column } from '../components/ui';
+import { Avatar, Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, PageHeader, type Column } from '../components/ui';
 import { SaveProjectAsTemplate } from './ProjectTemplatePage';
 import { formatDate, formatMoney, label } from '../format';
 import { UpcomingMovesCard } from './DispatchPage';
@@ -22,6 +22,8 @@ interface Project {
   fundingSource: string | null;
   workGrade: string | null;
   investor?: { name: string } | null;
+  /** M26-3: mã giai đoạn trong cấu hình khởi tạo dự án (có thể không có). */
+  phaseCode?: string | null;
 }
 
 export function ProjectsPage() {
@@ -30,7 +32,14 @@ export function ProjectsPage() {
   const canOpenTemplates = Boolean(me.data && (canDo(me.data, 'DU_AN_MAU_SUA', 'BAT_KY') || canDo(me.data, 'DU_AN_SUA', 'BAT_KY')));
   const columns: Column<Project>[] = [
     { key: 'ma', header: 'Mã', render: (p) => <a href={href(`du-an/${p.id}`)}>{p.code}</a> },
-    { key: 'ten', header: 'Tên dự án', wide: true, render: (p) => p.name },
+    // GD-8: vòng chữ viết tắt màu ổn định theo dự án; nhãn viên thuốc cho giai đoạn khi có.
+    { key: 'ten', header: 'Tên dự án', wide: true, render: (p) => (
+        <>
+          <Avatar name={p.name} seed={p.id} size="sm" decorative /> {p.name}
+        </>
+      ),
+    },
+    { key: 'gd', header: 'Giai đoạn', render: (p) => (p.phaseCode ? <Badge code={p.phaseCode} /> : '—') },
     { key: 'cdt', header: 'Chủ đầu tư', render: (p) => p.investor?.name ?? '—' },
     { key: 'von', header: 'Nguồn vốn', render: (p) => label(p.fundingSource) },
     // GL-7: mã danh mục hiện nhãn tiếng Việt (DAC_BIET → "Đặc biệt").
@@ -44,7 +53,13 @@ export function ProjectsPage() {
       <ProjectCreateForm onCreated={(p) => goTo(`du-an/${p.id}`)} />
       <Status state={state}>
         {(projects) => (
+          <>
+            <KpiRow>
+              <Kpi label="Tổng số dự án" value={projects.length} tone="tin" icon={<Landmark />} />
+              <Kpi label="Chủ đầu tư" value={new Set(projects.map((p) => p.investor?.name).filter(Boolean)).size} tone="dat" icon={<Users />} note="Số chủ đầu tư khác nhau" />
+            </KpiRow>
           <DataTable caption="Danh sách dự án" columns={columns} rows={projects} rowKey={(p) => p.id} empty={{ title: 'Bạn chưa được giao dự án nào.', hint: 'Dự án hiện ở đây khi quản trị giao cho bạn, hoặc khi bạn lập dự án mới.' }} />
+          </>
         )}
       </Status>
     </section>

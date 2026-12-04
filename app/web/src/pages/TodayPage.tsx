@@ -1,9 +1,10 @@
 // M26-2 (docs/58 mục C.5 số 1, nội dung C.1): trang Hôm nay.
 // Thẻ danh sách gọn, vùng bấm 44px, nút làm nhanh là lưới 2 cột trên điện thoại (ui.css).
 import { useState } from 'react';
+import { AlarmClock, BellRing, CalendarClock, ClipboardList } from 'lucide-react';
 import { api } from '../api';
 import { errorText, Status, useLoad } from '../components/common';
-import { Button, ButtonLink, Card, EmptyState, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge } from '../components/ui';
+import { Avatar, Button, ButtonLink, Card, EmptyState, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge } from '../components/ui';
 import { formatDate } from '../format';
 import { href } from '../router';
 import { useWorkingProject } from '../layout/working-project';
@@ -67,8 +68,11 @@ function TaskCard({ item }: { item: TodayTask }) {
           <strong>{item.tieuDe}</strong>
           <StatusBadge tone={urgencyTone(item.mucGap)}>{URGENCY_LABELS[item.mucGap] ?? item.mucGap}</StatusBadge>
         </span>
-        <span className="ui-chu-phu ui-chu-nho">
-          {item.tenNguon} · {GROUP_LABELS[item.nhom] ?? item.nhom} · {item.tenDuAn ?? 'Không thuộc dự án'} · {due}
+        <span className="ui-chu-phu ui-chu-nho ui-hom-nay-phu">
+          {item.tenDuAn && <Avatar name={item.tenDuAn} size="sm" decorative />}
+          <span>
+            {item.tenNguon} · {GROUP_LABELS[item.nhom] ?? item.nhom} · {item.tenDuAn ?? 'Không thuộc dự án'} · {due}
+          </span>
         </span>
       </a>
     </li>
@@ -94,10 +98,11 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
           return (
             <>
               <KpiRow>
-                <Kpi label="Quá hạn" value={data.kpi.quaHan} tone={data.kpi.quaHan > 0 ? 'loi' : 'dat'} />
-                <Kpi label="Đến hạn hôm nay" value={data.kpi.denHanHomNay} tone={data.kpi.denHanHomNay > 0 ? 'cho' : 'dat'} />
-                <Kpi label="Chờ tôi xử lý" value={data.kpi.choToiXuLy} tone={data.kpi.choToiXuLy > 0 ? 'tin' : 'dat'} />
-                <Kpi label="Nhắc hạn chưa đọc" value={data.kpi.nhacHanChuaDoc} tone={data.kpi.nhacHanChuaDoc > 0 ? 'cho' : 'dat'} />
+                {/* GD-8: thẻ chỉ số 2.0 có biểu tượng tròn; bấm mở danh sách gốc (lọc nhóm việc hoặc sổ nhắc hạn). */}
+                <Kpi label="Quá hạn" value={data.kpi.quaHan} tone={data.kpi.quaHan > 0 ? 'loi' : 'dat'} icon={<AlarmClock />} onClick={() => setGroup('TAT_CA')} ariaLabel={`Quá hạn: ${data.kpi.quaHan}. Xem tất cả việc`} />
+                <Kpi label="Đến hạn hôm nay" value={data.kpi.denHanHomNay} tone={data.kpi.denHanHomNay > 0 ? 'cho' : 'dat'} icon={<CalendarClock />} onClick={() => setGroup('TAT_CA')} ariaLabel={`Đến hạn hôm nay: ${data.kpi.denHanHomNay}. Xem tất cả việc`} />
+                <Kpi label="Chờ tôi xử lý" value={data.kpi.choToiXuLy} tone={data.kpi.choToiXuLy > 0 ? 'tin' : 'dat'} icon={<ClipboardList />} onClick={() => setGroup('TOI_DUYET')} ariaLabel={`Chờ tôi xử lý: ${data.kpi.choToiXuLy}. Xem nhóm Tôi duyệt`} />
+                <Kpi label="Nhắc hạn chưa đọc" value={data.kpi.nhacHanChuaDoc} tone={data.kpi.nhacHanChuaDoc > 0 ? 'cho' : 'dat'} icon={<BellRing />} href={href('nhac-han')} ariaLabel={`Nhắc hạn chưa đọc: ${data.kpi.nhacHanChuaDoc}. Mở sổ nhắc hạn`} />
               </KpiRow>
               {data.loiNguon.map((failure) => (
                 <Notice key={failure.ma} tone="cho" passive>
@@ -188,7 +193,8 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
                   <ul className="ui-ds-the" aria-label="Dự án gần đây">
                     {data.duAnGanDay.map((project) => (
                       <li key={project.id}>
-                        <a className="ui-the ui-the-gon" href={href(`du-an/${project.id}`)}>
+                        <a className="ui-the ui-the-gon ui-hom-nay-du-an" href={href(`du-an/${project.id}`)}>
+                          <Avatar name={project.ten} seed={project.id} size="sm" decorative />
                           <strong>
                             {project.ma} — {project.ten}
                           </strong>
