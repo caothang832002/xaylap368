@@ -101,3 +101,21 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* M24-8: Quản trị → Camera — khung vẽ vùng trên ảnh mẫu (lớp SVG 1000 × 1000 phủ lên ảnh, tọa độ chuẩn hóa 0–1). */
+.cam-qt-muc { flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.camz-khung { position: relative; width: 100%; max-width: 960px; aspect-ratio: 16 / 9; background: var(--ui-nen-phu, #eef1f4); border-radius: 8px; overflow: hidden; }
+.camz-anh { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.camz-trong { display: flex; align-items: center; justify-content: center; color: var(--ui-chu-phu, #5b6573); font-size: 0.9rem; }
+.camz-lop { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: manipulation; }
+.camz-lop polygon, .camz-lop polyline { stroke-width: 4; vector-effect: non-scaling-stroke; fill-opacity: 0.2; }
+.camz-lop line { stroke-width: 4; vector-effect: non-scaling-stroke; }
+.camz-dang-ve polygon, .camz-dang-ve polyline, polygon.camz-dang-ve, polyline.camz-dang-ve { stroke-dasharray: 8 6; }
+.camz-diem { fill: #fff; stroke: #1d2733; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.camz-cam { stroke: #c62828; fill: #c62828; }
+.camz-lam-viec { stroke: #1565c0; fill: #1565c0; }
+.camz-may { stroke: #ef6c00; fill: #ef6c00; }
+.camz-vach { stroke: #2e7d32; fill: #2e7d32; }
+.camz-bo-qua { stroke: #616161; fill: #616161; }
+.camz-mui-ten { stroke: #2e7d32; }
+#camz-mui-ten path { fill: #2e7d32; }
