@@ -56,6 +56,11 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'BAO_LANH_SUA',
     projectOf: async (s, id) => (await s.guarantee.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M23-1 (docs/56 mục 3.1): tệp của tài liệu an toàn (và văn bản chấp thuận của bên ngoài).
+  SafetyDocument: {
+    permission: 'AN_TOAN_TAI_LIEU_SUA',
+    projectOf: async (s, id) => (await s.safetyDocument.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   KeyPersonnel: {
     permission: 'NHAN_SU_SUA',
     projectOf: async (s, id) => (await s.keyPersonnel.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,

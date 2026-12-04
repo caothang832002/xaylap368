@@ -27,7 +27,9 @@ export type ReminderKind =
   // M21-3 (docs/54 mục 4.2): sản lượng tháng theo nhật ký dưới ngưỡng kế hoạch. Màn hình nguồn (Sản lượng): việc M21-9.
   | 'SAN_LUONG'
   // M24-7 (docs/57 mục 6.4): máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày. Màn hình nguồn: Camera của dự án.
-  | 'CAMERA';
+  | 'CAMERA'
+  // M23-1 (docs/56 mục 3.7): an toàn lao động (khung) — tài liệu an toàn bắt buộc chưa có bản duyệt. Màn hình nguồn (An toàn): việc M23-9.
+  | 'AN_TOAN';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -78,6 +80,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   MAY_THI_CONG: 'Máy thi công', // M13-5: bảo dưỡng, lệnh sửa chữa, tiêu hao nhiên liệu; M13-6: máy thuê; màn hình M13-7
   CONG_VIEC: 'Công việc', // M20-2: nhắc việc; màn hình M20-3
   SAN_LUONG: 'Sản lượng', // M21-3: sản lượng tháng dưới kế hoạch; màn hình M21-9
+  AN_TOAN: 'An toàn', // M23-1: tài liệu an toàn bắt buộc chưa duyệt; M23-2…M23-6 thêm nguồn
   CAMERA: 'Camera', // M24-7: máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày
   NHAN_SU: 'Nhân sự', // M19-1: nhân viên đã nghỉ còn tài khoản; M19-2 thêm hợp đồng lao động, thử việc
 };

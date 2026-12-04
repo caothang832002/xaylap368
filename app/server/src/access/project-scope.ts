@@ -211,6 +211,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ToolIssueSlip: 'projectId',
   ToolIssueSlipLine: 'projectId',
   ToolIncidentReport: 'projectId',
+  // M23-1 (docs/56 mục 3.1, 4.8): tài liệu an toàn và ghi nhận chấp thuận bên ngoài thuộc dự án.
+  SafetyDocument: 'projectId',
+  SafetyDocumentAcceptance: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

@@ -2,7 +2,7 @@
 // Phần mềm chỉ đề xuất cảnh báo (lưu kèm mã, phiên bản quy tắc); kết luận DAT/KHONG_DAT do người có trách nhiệm
 // (quyền NHAN_SU_DANH_GIA) ghi, người lập hồ sơ không tự kết luận.
 // M19-3: dòng có employeeId (nối từ điều động nhân viên) đọc dữ liệu từ hồ sơ; dòng chưa nối đọc cột chữ cũ.
-import { Body, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -33,7 +33,11 @@ const PersonnelInput = z.object({
   hangNangLucDanhGia: zGrade.nullable().optional(),
   hangYeuCau: zGrade.nullable().optional(),
   nguoiTrongHoSoDuThau: z.string().nullable().optional(),
-});
+  // M23-1 (docs/56 mục 3.1): tài khoản của người này (nhận nhắc, duyệt) và khoảng ngày phụ trách (theo ca, mũi thi công).
+  taiKhoanId: zUuid.nullable().optional(),
+  tuNgay: zDate.nullable().optional(),
+  denNgay: zDate.nullable().optional(),
+}).refine((v) => !v.tuNgay || !v.denNgay || v.tuNgay <= v.denNgay, { message: 'Ngày bắt đầu phụ trách phải trước hoặc bằng ngày kết thúc.', path: ['denNgay'] });
 
 const AssessInput = z.object({ ketLuan: z.enum(['DAT', 'KHONG_DAT']), chungCu: z.string().min(1, 'Cần ghi chứng cứ đánh giá.') });
 
@@ -53,6 +57,10 @@ function data(input: z.infer<typeof PersonnelInput>) {
     assessedGrade: input.hangNangLucDanhGia ?? null,
     requiredGrade: input.hangYeuCau ?? null,
     bidPersonName: input.nguoiTrongHoSoDuThau ?? null,
+    // Không gửi thì giữ nguyên (màn hình cũ không có ba trường này).
+    userId: input.taiKhoanId,
+    fromDate: input.tuNgay,
+    toDate: input.denNgay,
   };
 }
 
@@ -79,6 +87,7 @@ export class PersonnelController {
     await this.ensureProject(scoped, projectId);
     requirePermission(me, 'NHAN_SU_SUA', projectId);
     const input = parseInput(PersonnelInput, body);
+    await this.checkAccount(input.taiKhoanId);
     return scoped.$transaction(async (tx) => {
       const person = await tx.keyPersonnel.create({ data: { ...data(input), projectId, createdById: me.userId } });
       const checks = await this.evaluate(tx as unknown as ScopedPrisma, person);
@@ -94,6 +103,10 @@ export class PersonnelController {
     const before = await this.personOr404(scoped, id);
     requirePermission(me, 'NHAN_SU_SUA', before.projectId);
     const input = parseInput(PersonnelInput, body);
+    await this.checkAccount(input.taiKhoanId);
+    const from = input.tuNgay === undefined ? before.fromDate : input.tuNgay;
+    const to = input.denNgay === undefined ? before.toDate : input.denNgay;
+    if (from && to && from > to) throw new BadRequestException('Ngày bắt đầu phụ trách phải trước hoặc bằng ngày kết thúc.');
     return scoped.$transaction(async (tx) => {
       // Dữ liệu đổi thì kết luận cũ không còn giá trị: đưa về chờ đánh giá.
       const after = await tx.keyPersonnel.update({ where: { id }, data: { ...data(input), assessment: 'CHO_DANH_GIA', assessorId: null, assessedAt: null } });
@@ -129,6 +142,13 @@ export class PersonnelController {
     const rule = await this.rules.findRule(PL09_CODE, { date: now, fundingSource: project?.fundingSource ?? null, workType: project?.workType ?? null });
     // M19-3 (docs/52 mục 4.3): dòng đã nối hồ sơ nhân viên thì PL-09, PL-43 đọc họ tên, trình độ, kinh nghiệm từ hồ sơ.
     return checkKeyPersonnel(rule, await keyPersonnelFacts(this.prisma, p, now), now);
+  }
+
+  /** M23-1: tài khoản gắn phải tồn tại. */
+  private async checkAccount(userId: string | null | undefined) {
+    if (!userId) return;
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) throw new BadRequestException('Không tìm thấy tài khoản người dùng.');
   }
 
   private async ensureProject(scoped: ScopedPrisma, projectId: string) {

@@ -273,6 +273,7 @@ export const ROLE_LABELS: Record<string, string> = {
   TRAM_TRUONG: 'Trưởng trạm trộn',
   PHONG_KE_HOACH: 'Phòng kế hoạch – đấu thầu',
   PHONG_NHAN_SU: 'Phòng nhân sự', // M19-1 (docs/52 mục 5)
+  CAN_BO_AN_TOAN: 'Cán bộ an toàn', // M23-1 (docs/56 mục 5)
 };
 
 export function roleText(me: Me | null): string {
