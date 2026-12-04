@@ -69,7 +69,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   },
   {
     ma: 'TEN_TRONG_CHUNG_TU', chuThe: 'NGUOI_KHAC', ten: 'Tên người ghi tự do trong chứng từ',
-    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName', 'ReceiptInspection.supplierRepName', 'ReceiptInspection.supervisorName'],
+    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName', 'ReceiptInspection.supplierRepName', 'ReceiptInspection.supervisorName', 'JhaStep.responsible'],
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
   },
   {
@@ -587,6 +587,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SafetyBriefing.createdById',
   'SafetyBriefing.leaderUserId',
   'SafetyBriefingAttendee.userId',
+  // M23-3 (docs/56 mục 3.3): người lập, duyệt, trả lại phân tích rủi ro; người lưu mẫu — chứng từ an toàn, giữ.
+  'JobHazardAnalysis.createdById',
+  'JobHazardAnalysis.approvedById',
+  'JobHazardAnalysis.returnedById',
+  'JhaTemplate.createdById',
   // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
   'AssistantTerm.createdById',
   'AssistantTerm.confirmedById',

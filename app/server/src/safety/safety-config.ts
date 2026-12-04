@@ -4,6 +4,7 @@
 // Không có tham số pháp lý nào ở đây: nhóm đối tượng huấn luyện, chu kỳ, danh mục nghiêm ngặt, thời hạn khai báo nằm ở tham số
 // quy tắc PL-67, PL-68, PL-69 (để trống, pháp chế nhập).
 import { z } from 'zod';
+import { Role } from '../generated/prisma/enums.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 export const SAFETY_SETTING_KEY = 'anToan';
@@ -51,6 +52,8 @@ export const SafetyConfigInput = z
     }),
     /** Mức rủi ro còn lại từ mức này trở lên cần người duyệt cấp cao hơn (M23-3). */
     mucCanDuyetCapCao: z.enum(RISK_LEVELS),
+    /** M23-3 (docs/56 mục 4.2): vai trò được duyệt phân tích có rủi ro còn lại từ mức trên — luồng duyệt nội bộ, 368 sửa. */
+    vaiTroDuyetCapCao: z.array(z.enum(Object.values(Role) as [Role, ...Role[]])).min(1, 'Cần ít nhất một vai trò duyệt cấp cao.').max(20),
     /** Thời hạn tối đa một giấy phép làm việc (giờ) khi loại việc không đặt riêng. */
     thoiHanGiayPhepGio: z.number().int().min(1).max(168),
     /** Giấy phép cần phân tích rủi ro đã duyệt (quy trình nội bộ, 368 tắt được). */
@@ -93,6 +96,7 @@ export const DEFAULT_SAFETY_CONFIG: SafetyConfig = {
     nguong: { THAP: 4, TRUNG_BINH: 9, CAO: 16 },
   },
   mucCanDuyetCapCao: 'CAO',
+  vaiTroDuyetCapCao: ['GIAM_DOC_DU_AN'],
   thoiHanGiayPhepGio: 12,
   giayPhepCanPhanTichDaDuyet: true,
   hanSuaTonTaiNgay: { NHE: 7, TRUNG_BINH: 3, NGHIEM_TRONG: 1 },

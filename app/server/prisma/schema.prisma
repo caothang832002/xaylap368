@@ -9989,3 +9989,92 @@ model SafetyBriefingAttendee {
   @@index([employeeId])
   @@index([userId])
 }
+
+// ---------------------------------------------------------------------------
+// M23-3 (docs/56 mục 3.3, 4.2): phân tích rủi ro công việc (PTR-0001) có phiên bản, bước công việc chấm điểm theo ma trận `anToan`
+// (công cụ nội bộ, không phải quy định), mẫu dùng lại cấp công ty. Giấy phép làm việc: việc M23-3b.
+
+enum JhaStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  TRA_LAI
+  HET_HIEU_LUC
+}
+
+/// Phân tích rủi ro công việc. Sửa bản đã duyệt = phiên bản mới (cùng seq, number), duyệt lại; bản cũ giữ nguyên.
+model JobHazardAnalysis {
+  id            String    @id @default(uuid()) @db.Uuid
+  projectId     String    @db.Uuid
+  seq           Int
+  number        String
+  version       Int       @default(1)
+  previousId    String?   @db.Uuid
+  /// Loại việc nguy hiểm (HazardousWorkType.id).
+  workTypeId    String    @db.Uuid
+  wbsNodeId     String?   @db.Uuid
+  description   String
+  fromDate      DateTime  @db.Date
+  toDate        DateTime  @db.Date
+  /// Tổ đội hoặc thầu phụ thực hiện (tùy chọn).
+  crewId        String?   @db.Uuid
+  partnerId     String?   @db.Uuid
+  /// Lập từ mẫu (JhaTemplate.id).
+  templateId    String?   @db.Uuid
+  status        JhaStatus @default(NHAP)
+  /// Mức rủi ro còn lại cao nhất chốt lúc gửi duyệt và có cần người duyệt cấp cao hơn không (theo cấu hình lúc gửi).
+  residualLevel String?
+  needsSenior   Boolean   @default(false)
+  createdById   String    @db.Uuid
+  submittedAt   DateTime?
+  approvedById  String?   @db.Uuid
+  approvedAt    DateTime?
+  returnedById  String?   @db.Uuid
+  returnedAt    DateTime?
+  returnReason  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  steps JhaStep[]
+
+  @@unique([projectId, seq, version])
+  @@index([projectId, status])
+  @@index([workTypeId])
+}
+
+/// Bước công việc: mối nguy, điểm trước và sau biện pháp (bậc tính từ 1 theo ma trận), biện pháp kiểm soát, người chịu trách nhiệm.
+model JhaStep {
+  id                String   @id @default(uuid()) @db.Uuid
+  projectId         String   @db.Uuid
+  jhaId             String   @db.Uuid
+  sortOrder         Int      @default(0)
+  step              String
+  hazardIds         String[] @default([]) @db.Uuid
+  hazardText        String?
+  likelihoodBefore  Int
+  consequenceBefore Int
+  controls          String[] @default([])
+  likelihoodAfter   Int?
+  consequenceAfter  Int?
+  responsible       String?
+
+  jha JobHazardAnalysis @relation(fields: [jhaId], references: [id], onDelete: Cascade)
+
+  @@index([jhaId])
+}
+
+/// Mẫu phân tích rủi ro dùng lại (cấu hình toàn công ty): các bước chép sang khi lập phân tích mới.
+model JhaTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  workTypeId  String?  @db.Uuid
+  description String?
+  /// [{ buoc, moiNguyIds, moiNguyKhac, khaNangTruoc, hauQuaTruoc, bienPhap, khaNangSau, hauQuaSau, nguoiChiuTrachNhiem }]
+  steps       Json     @default("[]")
+  sourceJhaId String?  @db.Uuid
+  active      Boolean  @default(true)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

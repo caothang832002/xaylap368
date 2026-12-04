@@ -220,6 +220,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M23-2 (docs/56 mục 3.2, 4.8): buổi họp an toàn đầu ca và người dự thuộc dự án.
   SafetyBriefing: 'projectId',
   SafetyBriefingAttendee: 'projectId',
+  // M23-3 (docs/56 mục 3.3, 4.8): phân tích rủi ro công việc và các bước thuộc dự án (mẫu JhaTemplate là cấu hình toàn công ty).
+  JobHazardAnalysis: 'projectId',
+  JhaStep: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
