@@ -19,6 +19,7 @@ import { resolveShift, shiftCodeOf, shiftLabel, shiftWhere } from '../labor/shif
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { attendedWorkerIds, briefingCounts, inductedWorkerIds, subjectCount, vnDate } from './safety-briefing-calc.js';
 import { ATTENDEE_CONFIRM_METHODS, safetyConfig } from './safety-config.js';
+import { recordInductionFromBriefing } from './safety-induction.js';
 
 const zText = (max: number) => z.string().trim().max(max).nullable().optional();
 const zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Giờ bắt đầu phải có dạng HH:MM.');
@@ -233,6 +234,7 @@ export class SafetyBriefingsController {
         await writeAudit(tx, { entityType: 'SafetyBriefing', entityId: row.id, action: input.ghiLuon ? 'TAO_VA_GHI' : 'TAO', projectId, userId: me.userId, after: row });
         return row;
       });
+      await recordInductionFromBriefing(this.prisma, created);
       return { ...(await this.view(scoped, me, created)), daCo: false };
     } catch (error) {
       // Hai lần gửi cùng khóa chạy song song: lần sau vấp khóa duy nhất → trả buổi đã có.
@@ -276,6 +278,8 @@ export class SafetyBriefingsController {
       await writeAudit(tx, { entityType: 'SafetyBriefing', entityId: id, action: 'GHI', projectId: before.projectId, userId: me.userId, before: { trangThai: before.status }, after: { trangThai: 'DA_GHI' } });
       return row;
     });
+    // M23-6b: buổi có cờ phổ biến nội quy → ghi buổi đào tạo của khóa phổ biến nội quy dự án cho người dự.
+    await recordInductionFromBriefing(this.prisma, after);
     return this.view(scoped, me, after);
   }
 
@@ -310,6 +314,7 @@ export class SafetyBriefingsController {
         await writeAudit(tx, { entityType: 'SafetyBriefing', entityId: row.id, action: 'DINH_CHINH', projectId: old.projectId, userId: me.userId, before: old, after: { ...row, lyDo: input.lyDo } });
         return row;
       });
+      await recordInductionFromBriefing(this.prisma, created);
       return { ...(await this.view(scoped, me, created)), daCo: false };
     } catch (error) {
       const again = await this.findBySyncKey(scoped, me, old.projectId, input.khoaDongBo);
