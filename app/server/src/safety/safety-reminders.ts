@@ -1,12 +1,17 @@
 // M23-1 (docs/56 mục 3.7): nhắc hạn loại AN_TOAN — khung. Ở việc này chỉ có một nguồn: tài liệu an toàn bắt buộc chưa có bản đã duyệt
 // (chỉ khi 368 đã đánh dấu loại bắt buộc trong cấu hình `anToan`; mặc định chưa loại nào bắt buộc nên không có dòng nào).
 // Người nhận: người có AN_TOAN_TAI_LIEU_SUA của dự án (lập, duyệt được tài liệu). Tài khoản ngoài không nhận.
-// M23-3b thêm nguồn giấy phép quá giờ chưa đóng. Các nguồn khác của mục 3.7 (lượt kiểm tra quá hạn, thẻ an toàn sắp hết hạn, sự cố chưa tiếp nhận, nghĩa vụ báo
+// M23-3b thêm nguồn giấy phép quá giờ chưa đóng. M23-4 thêm lượt kiểm tra quá hạn (người được giao — người dùng hoặc vai trò; kế hoạch
+// chưa giao ai thì người có KIEM_TRA_AN_TOAN_LAP) và tồn tại nghiêm trọng sinh từ kiểm tra còn mở (người phụ trách an toàn của dự án,
+// chỉ huy trưởng — "báo ngay", gợi ý lập lệnh dừng, không tự lập). Các nguồn khác của mục 3.7 (lượt kiểm tra quá hạn, thẻ an toàn sắp hết hạn, sự cố chưa tiếp nhận, nghĩa vụ báo
 // cáo) thêm ở M23-2…M23-6 vào hàm này.
 import { can, type UserContext } from '../access/user-context.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { safetyConfig, type SafetyConfig } from './safety-config.js';
+import { overdueRounds } from './safety-inspection-calc.js';
+import { hasRoleAt } from './safety-jha-calc.js';
 import { expirePermits } from './safety-permit-jobs.js';
+import { keyPersonActiveOn } from './safety-config.js';
 
 export interface SafetyReminderItem {
   loai: 'AN_TOAN';
@@ -47,6 +52,38 @@ export async function safetyReminders(prisma: PrismaService, me: UserContext, at
   for (const p of expired) {
     if (!can(me, 'GIAY_PHEP_CAP', p.projectId) && p.supervisorUserId !== me.userId) continue;
     items.push({ loai: 'AN_TOAN', id: p.id, khoaId: `giay-phep-het-han:${p.id}`, duAnId: p.projectId, moTa: `Giấy phép làm việc ${p.number} (${p.location}) đã quá giờ hiệu lực mà chưa đóng`, hetHan: p.expiredAt ?? at, muc: { kind: 'QUA_HAN', daysLeft: 0 } });
+  }
+  // M23-4 (docs/56 mục 3.4, 3.7): lượt kiểm tra quá hạn chưa có phiếu đã gửi.
+  const today = new Date(`${new Date(at.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const schedules = await scoped.inspectionSchedule.findMany({ where: { status: 'HOAT_DONG', startDate: { lte: today } } });
+  const mine = schedules.filter((s) =>
+    s.assigneeUserId ? s.assigneeUserId === me.userId : s.assigneeRole ? hasRoleAt(me, [s.assigneeRole], s.projectId) : can(me, 'KIEM_TRA_AN_TOAN_LAP', s.projectId));
+  if (mine.length) {
+    const done = await scoped.safetyInspection.findMany({ where: { scheduleId: { in: mine.map((s) => s.id) }, status: 'DA_GUI', roundDate: { not: null } }, select: { scheduleId: true, roundDate: true } });
+    const doneOf = new Map<string, Set<string>>();
+    for (const d of done) {
+      const set = doneOf.get(d.scheduleId as string) ?? new Set<string>();
+      set.add((d.roundDate as Date).toISOString().slice(0, 10));
+      doneOf.set(d.scheduleId as string, set);
+    }
+    for (const s of mine) {
+      for (const r of overdueRounds(s, doneOf.get(s.id) ?? new Set(), today)) {
+        const day = r.ngay.toISOString().slice(0, 10);
+        const daysLeft = Math.round((r.han.getTime() - today.getTime()) / 86_400_000);
+        items.push({ loai: 'AN_TOAN', id: s.id, khoaId: `luot-kiem-tra:${s.id}:${day}`, duAnId: s.projectId, moTa: `Lượt kiểm tra theo mẫu ${s.templateCode} ngày ${day.split('-').reverse().join('/')} đã quá hạn mà chưa có phiếu`, hetHan: r.han, muc: { kind: 'QUA_HAN', daysLeft } });
+      }
+    }
+  }
+  // M23-4 (docs/56 mục 4.4): mục nghiêm trọng không đạt → tồn tại nghiêm trọng còn mở: báo người phụ trách an toàn và chỉ huy trưởng.
+  const serious = await scoped.siteIssue.findMany({ where: { sourceType: 'KIEM_TRA_AN_TOAN', severity: 'NGHIEM_TRONG', status: 'MO' }, select: { id: true, projectId: true, number: true, title: true, dueDate: true } });
+  if (serious.length) {
+    const officers = await scoped.keyPersonnel.findMany({ where: { projectId: { in: [...new Set(serious.map((i) => i.projectId))] }, role: 'PHU_TRACH_AN_TOAN', userId: me.userId }, select: { projectId: true, fromDate: true, toDate: true } });
+    const officerOf = new Set(officers.filter((o) => keyPersonActiveOn(o, today)).map((o) => o.projectId));
+    for (const i of serious) {
+      if (!officerOf.has(i.projectId) && !hasRoleAt(me, ['CHI_HUY_TRUONG'], i.projectId)) continue;
+      const daysLeft = Math.round((i.dueDate.getTime() - today.getTime()) / 86_400_000);
+      items.push({ loai: 'AN_TOAN', id: i.id, khoaId: `kiem-tra-nghiem-trong:${i.id}`, duAnId: i.projectId, moTa: `Kiểm tra an toàn có mục nghiêm trọng không đạt — tồn tại ${i.number}: ${i.title}. Cân nhắc lập lệnh dừng.`, hetHan: i.dueDate, muc: { kind: 'QUA_HAN', daysLeft } });
+    }
   }
   return items;
 }

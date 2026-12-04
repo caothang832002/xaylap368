@@ -604,6 +604,16 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'WorkPermit.reopenedById',
   'WorkPermit.closedById',
   'WorkPermitExtension.approvedById',
+  // M23-4 (docs/56 mục 3.4): người lập mẫu kiểm tra, kế hoạch, người được giao, người kiểm tra, người cùng kiểm tra, người ghi chất thải,
+  // quan trắc — chứng từ an toàn, giữ.
+  'ChecklistTemplate.createdById',
+  'InspectionSchedule.createdById',
+  'InspectionSchedule.assigneeUserId',
+  'SafetyInspection.createdById',
+  'SafetyInspection.inspectorId',
+  'SafetyInspection.coInspectorUserIds',
+  'WasteRecord.createdById',
+  'EnvironmentalMeasurement.createdById',
   // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
   'AssistantTerm.createdById',
   'AssistantTerm.confirmedById',

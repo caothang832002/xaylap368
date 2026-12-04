@@ -84,6 +84,11 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'HOP_AN_TOAN_LAP',
     projectOf: async (s, id) => (await s.safetyBriefing.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M23-4 (docs/56 mục 3.4): ảnh có dấu của phiếu kiểm tra an toàn (ảnh từng mục không đạt).
+  SafetyInspection: {
+    permission: 'KIEM_TRA_AN_TOAN_LAP',
+    projectOf: async (s, id) => (await s.safetyInspection.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   KeyPersonnel: {
     permission: 'NHAN_SU_SUA',
     projectOf: async (s, id) => (await s.keyPersonnel.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,

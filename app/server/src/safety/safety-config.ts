@@ -31,6 +31,8 @@ const zLabel = z.string().trim().min(1, 'Nhãn không được để trống.').
 const zDays = z.number().int().min(0).max(365);
 
 const DocTypeInput = z.object({ ma: zCode, ten: z.string().trim().min(1).max(200), batBuoc: z.boolean() });
+/** Mục danh mục đơn giản (mã, tên, đơn vị gợi ý) — M23-4. */
+const CatalogInput = z.object({ ma: zCode, ten: z.string().trim().min(1).max(200), donVi: z.string().trim().min(1).max(30) });
 
 export const SafetyConfigInput = z
   .object({
@@ -72,6 +74,10 @@ export const SafetyConfigInput = z
     ngheCanTheAnToan: z.array(z.string().trim().min(1).max(100)).max(200),
     /** Loại tài liệu an toàn; danh sách và cờ bắt buộc là CHUA-DOI-CHIEU (ví dụ để chạy thử, 368 sửa). */
     loaiTaiLieu: z.array(DocTypeInput).min(1).max(50),
+    /** M23-4 (docs/56 mục 3.4): loại chất thải — danh sách thật CHUA-DOI-CHIEU (ví dụ để chạy thử, 368 sửa). */
+    loaiChatThai: z.array(CatalogInput).min(1).max(50),
+    /** M23-4: thông số quan trắc môi trường và đơn vị gợi ý — không có ngưỡng ở đây (ngưỡng nhập tay theo hồ sơ môi trường dự án). */
+    thongSoQuanTrac: z.array(CatalogInput).min(1).max(50),
   })
   .superRefine((v, ctx) => {
     const n = v.maTranRuiRo.nhanKhaNang.length * v.maTranRuiRo.nhanHauQua.length;
@@ -81,6 +87,10 @@ export const SafetyConfigInput = z
     }
     const codes = v.loaiTaiLieu.map((t) => t.ma);
     if (new Set(codes).size !== codes.length) ctx.addIssue({ code: 'custom', path: ['loaiTaiLieu'], message: 'Mã loại tài liệu không được trùng nhau.' });
+    for (const key of ['loaiChatThai', 'thongSoQuanTrac'] as const) {
+      const ma = v[key].map((t) => t.ma);
+      if (new Set(ma).size !== ma.length) ctx.addIssue({ code: 'custom', path: [key], message: 'Mã trong danh mục không được trùng nhau.' });
+    }
     if (new Set(v.ngheCanTheAnToan).size !== v.ngheCanTheAnToan.length) ctx.addIssue({ code: 'custom', path: ['ngheCanTheAnToan'], message: 'Nghề không được trùng nhau.' });
   });
 export type SafetyConfig = z.infer<typeof SafetyConfigInput>;
@@ -114,6 +124,20 @@ export const DEFAULT_SAFETY_CONFIG: SafetyConfig = {
     { ma: 'PHONG_CHAY', ten: 'Phương án phòng cháy', batBuoc: false },
     { ma: 'BAO_VE_MOI_TRUONG', ten: 'Kế hoạch bảo vệ môi trường', batBuoc: false },
     { ma: 'MAT_BANG_AN_TOAN', ten: 'Sơ đồ mặt bằng an toàn', batBuoc: false },
+  ],
+  // CHUA-DOI-CHIEU (M23-4): ví dụ để chạy thử; phân loại chất thải thật theo văn bản gốc do pháp chế, 368 nhập.
+  loaiChatThai: [
+    { ma: 'RAN_THONG_THUONG', ten: 'Chất thải rắn thông thường', donVi: 'tấn' },
+    { ma: 'DAT_DA_THAI', ten: 'Đất đá thải', donVi: 'm3' },
+    { ma: 'NGUY_HAI_DAU_NHOT', ten: 'Chất thải nguy hại (dầu nhớt thải, giẻ dầu)', donVi: 'kg' },
+    { ma: 'NUOC_THAI', ten: 'Nước thải', donVi: 'm3' },
+  ],
+  // M23-4: thông số quan trắc (không kèm ngưỡng — ngưỡng nhập tay theo hồ sơ môi trường của từng dự án).
+  thongSoQuanTrac: [
+    { ma: 'BUI', ten: 'Bụi', donVi: 'mg/m3' },
+    { ma: 'TIENG_ON', ten: 'Tiếng ồn', donVi: 'dBA' },
+    { ma: 'DO_RUNG', ten: 'Độ rung', donVi: 'dB' },
+    { ma: 'NUOC', ten: 'Chất lượng nước', donVi: 'mg/l' },
   ],
 };
 
