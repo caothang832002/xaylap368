@@ -12,6 +12,7 @@ import { Card, DataTable, Kpi, KpiRow, PageHeader, SelectInput, StatusBadge, typ
 import { formatDate } from '../format';
 import { boardQuery, KIND_ORDER, kindLabel, kindOption, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
 import { href } from '../router';
+import { MorningBriefCard } from '../command/MorningBrief';
 
 interface ProjectOption {
   id: string;
@@ -106,6 +107,8 @@ export function RemindersPage() {
   return (
     <section>
       <PageHeader title="Nhắc hạn" />
+      {/* M22-3 (docs/55 mục 6.6): bản tin sáng — chỉ hiện với người được nhận. */}
+      <MorningBriefCard />
       <NewNotifications projectName={projectName} />
       <Card>
         <div className="ui-luoi-o">

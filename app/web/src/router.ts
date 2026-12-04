@@ -31,6 +31,7 @@ export type Route =
   | { page: 'chi-tiet-du-an-mau'; id: string; tab: TemplateTab }
   | { page: 'tao-tu-mau'; id: string }
   | { page: 'hom-nay' }
+  | { page: 'dieu-hanh' }
   | { page: 'tong-quan'; tab: OverviewTab }
   | { page: 'bao-cao'; code: string | null }
   | { page: 'anh-hien-truong' }
@@ -214,6 +215,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
   // M26-2: trang Hôm nay của người nội bộ.
   if (parts[0] === 'hom-nay') return { page: 'hom-nay' };
+  // M22-3 (docs/55 mục 6.1): trung tâm điều hành (việc cần xử lý, dự báo, xu hướng). Không cần chọn dự án.
+  if (parts[0] === 'dieu-hanh') return { page: 'dieu-hanh' };
   // M20-3: việc của tôi, giao việc, bảng việc, mẫu định kỳ, cấu hình. Không cần chọn dự án.
   if (parts[0] === 'cong-viec') {
     const second = (parts[1] ?? '').split('?')[0];
