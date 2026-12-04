@@ -171,6 +171,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   CAMERA: 'Camera công trường',
   SAN_LUONG: 'Sản lượng',
   AN_TOAN: 'An toàn lao động', // M23-1
+  BAN_VE: 'Bản vẽ',
 };
 
 /** Đề xuất hành động cố định theo loại (docs/55 mục 4.1) — không do AI viết. */
@@ -203,6 +204,7 @@ export const SUGGESTIONS: Record<ReminderKind, string> = {
   CAMERA: 'Giao phòng thiết bị kiểm tra camera',
   SAN_LUONG: 'Giao giám đốc dự án rà soát sản lượng tháng',
   AN_TOAN: 'Giao cán bộ an toàn lập và trình duyệt tài liệu an toàn', // M23-1
+  BAN_VE: 'Nhắc người nhận mở bản vẽ mới duyệt và bấm Đã xem',
 };
 
 export function attentionKey(loai: string, sourceId: string): string {

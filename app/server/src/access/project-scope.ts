@@ -106,6 +106,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   MaterialDossier: 'projectId',
   Drawing: 'projectId',
   DrawingRevision: 'projectId',
+  // M28-5 (docs/61 mục 3.6): người theo dõi bản vẽ và xác nhận đã xem phiên bản mới.
+  DrawingWatcher: 'projectId',
+  DrawingRevisionAck: 'projectId',
   // M7 (docs/46): bảo hiểm, thiết bị và kiểm định, bảo hành.
   InsurancePolicy: 'projectId',
   Equipment: 'projectId',

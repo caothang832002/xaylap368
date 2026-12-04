@@ -29,7 +29,9 @@ export type ReminderKind =
   // M24-7 (docs/57 mục 6.4): máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày. Màn hình nguồn: Camera của dự án.
   | 'CAMERA'
   // M23-1 (docs/56 mục 3.7): an toàn lao động (khung) — tài liệu an toàn bắt buộc chưa có bản duyệt. Màn hình nguồn (An toàn): việc M23-9.
-  | 'AN_TOAN';
+  | 'AN_TOAN'
+  // M28-5 (docs/61 mục 4.6): phiên bản bản vẽ mới duyệt còn người chưa xác nhận đã xem. Màn hình nguồn (thẻ Bản vẽ): việc M28-11.
+  | 'BAN_VE';
 
 export type Level = { kind: 'QUA_HAN'; daysLeft: number } | { kind: 'MOC'; moc: number; daysLeft: number };
 
@@ -81,6 +83,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   CONG_VIEC: 'Công việc', // M20-2: nhắc việc; màn hình M20-3
   SAN_LUONG: 'Sản lượng', // M21-3: sản lượng tháng dưới kế hoạch; màn hình M21-9
   AN_TOAN: 'An toàn', // M23-1: tài liệu an toàn bắt buộc chưa duyệt; M23-2…M23-6 thêm nguồn
+  BAN_VE: 'Bản vẽ', // M28-5: chưa xác nhận đã xem bản vẽ mới duyệt; màn hình M28-11
   CAMERA: 'Camera', // M24-7: máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày
   NHAN_SU: 'Nhân sự', // M19-1: nhân viên đã nghỉ còn tài khoản; M19-2 thêm hợp đồng lao động, thử việc
 };
@@ -118,6 +121,8 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
   // M24-7: camera mất tín hiệu và đối chiếu mở thẻ tương ứng của dự án; máy phân tích (không thuộc dự án) chưa có màn hình quản trị (M24-8).
   if (loai === 'CAMERA') return duAnId ? `du-an/${duAnId}/camera/${khoa?.includes('doi-chieu:') ? 'doi-chieu' : 'tong-quan'}` : null;
   if (!duAnId) return null;
+  // M28-5: chưa có thẻ Bản vẽ riêng (M28-11) nên mở Hồ sơ hoàn thành của dự án, nơi có danh mục bản vẽ của M6-3.
+  if (loai === 'BAN_VE') return `du-an/${duAnId}/ho-so-hoan-thanh`;
   if (loai === 'CHUNG_CHI') return `du-an/${duAnId}`;
   // M12-4: việc chậm, việc có nguy cơ trễ mốc hợp đồng — mở chi tiết công việc (mã của dòng nhắc là mã công việc; trang tự dò bản tiến độ).
   if (loai === 'TIEN_DO') return `du-an/${duAnId}/tien-do/viec/${id}`;

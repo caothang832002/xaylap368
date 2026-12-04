@@ -94,6 +94,57 @@ export function currentRevisions<T extends RevisionState>(revisions: readonly T[
   return { thiCong: approved.find((r) => r.kind !== 'HOAN_CONG') ?? null, hoanCong: approved.find((r) => r.kind === 'HOAN_CONG') ?? null };
 }
 
+// ------------------------------------------------------------ Bản vẽ số (M28-5, docs/61 mục 3.6)
+
+export type DrawingUseStatus = 'NHAP' | 'DANG_THI_CONG' | 'BI_THAY_THE' | 'HOAN_CONG' | 'HUY';
+
+/**
+ * Trạng thái sử dụng của từng phiên bản — SUY RA từ phiên bản, không lưu cột (tránh hai nguồn sự thật):
+ * - nháp = NHAP, hủy = HUY;
+ * - bản thiết kế hoặc điều chỉnh đã duyệt mới nhất = DANG_THI_CONG; các bản đã duyệt cũ hơn = BI_THAY_THE (kèm bản thay = bản đang thi công);
+ * - bản hoàn công đã duyệt mới nhất = HOAN_CONG; bản hoàn công đã duyệt cũ hơn = BI_THAY_THE (bản thay = bản hoàn công mới nhất).
+ */
+export function drawingUseStatus<T extends RevisionState>(revisions: readonly T[]): Map<string, { trangThai: DrawingUseStatus; thayBoiId: string | null }> {
+  const current = currentRevisions(revisions);
+  const out = new Map<string, { trangThai: DrawingUseStatus; thayBoiId: string | null }>();
+  for (const r of revisions) {
+    if (r.status === 'NHAP') out.set(r.id, { trangThai: 'NHAP', thayBoiId: null });
+    else if (r.status === 'HUY') out.set(r.id, { trangThai: 'HUY', thayBoiId: null });
+    else if (r.kind === 'HOAN_CONG') out.set(r.id, current.hoanCong?.id === r.id ? { trangThai: 'HOAN_CONG', thayBoiId: null } : { trangThai: 'BI_THAY_THE', thayBoiId: current.hoanCong?.id ?? null });
+    else out.set(r.id, current.thiCong?.id === r.id ? { trangThai: 'DANG_THI_CONG', thayBoiId: null } : { trangThai: 'BI_THAY_THE', thayBoiId: current.thiCong?.id ?? null });
+  }
+  return out;
+}
+
+/** Cấu hình `banVe` (AppSetting): vai trò nhận thông báo mặc định và số ngày chưa xác nhận thì vào nhắc hạn. */
+export const DRAWING_SETTING_KEY = 'banVe';
+export const DRAWING_DEFAULT_RECIPIENT_ROLES = ['CHI_HUY_TRUONG', 'KY_THUAT_HIEN_TRUONG', 'GIAM_DOC_DU_AN'] as const;
+export type DrawingRecipientRole = (typeof DRAWING_DEFAULT_RECIPIENT_ROLES)[number] | 'PHONG_VAT_TU' | 'THU_KHO' | 'DOI_TRUONG';
+export const DRAWING_RECIPIENT_ROLE_CHOICES = ['CHI_HUY_TRUONG', 'KY_THUAT_HIEN_TRUONG', 'GIAM_DOC_DU_AN', 'PHONG_VAT_TU', 'THU_KHO', 'DOI_TRUONG'] as const;
+export const DEFAULT_DRAWING_ACK_DAYS = 2;
+
+export interface DrawingConfig {
+  nguoiNhanMacDinh: DrawingRecipientRole[];
+  soNgayNhacChuaXacNhan: number;
+}
+
+export const DEFAULT_DRAWING_CONFIG: DrawingConfig = { nguoiNhanMacDinh: [...DRAWING_DEFAULT_RECIPIENT_ROLES], soNgayNhacChuaXacNhan: DEFAULT_DRAWING_ACK_DAYS };
+
+export function drawingConfigFrom(value: unknown): DrawingConfig {
+  const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const roles = Array.isArray(v.nguoiNhanMacDinh) ? DRAWING_RECIPIENT_ROLE_CHOICES.filter((r) => (v.nguoiNhanMacDinh as unknown[]).includes(r)) : null;
+  const days = typeof v.soNgayNhacChuaXacNhan === 'number' && Number.isInteger(v.soNgayNhacChuaXacNhan) && v.soNgayNhacChuaXacNhan >= 1 && v.soNgayNhacChuaXacNhan <= 60 ? v.soNgayNhacChuaXacNhan : DEFAULT_DRAWING_ACK_DAYS;
+  return { nguoiNhanMacDinh: roles ?? [...DRAWING_DEFAULT_RECIPIENT_ROLES], soNgayNhacChuaXacNhan: days };
+}
+
+/** Khóa phạm vi theo dõi: một bản vẽ, một hạng mục hoặc cả dự án. */
+export const watchScopeKey = (scope: { bangVe: string } | { hangMuc: string } | 'DU_AN'): string => (scope === 'DU_AN' ? 'P' : 'bangVe' in scope ? `D:${scope.bangVe}` : `H:${scope.hangMuc}`);
+
+/** Loại tệp xem trực tuyến được (PDF bằng trình xem PDF, ảnh bằng thẻ ảnh). DWG, DXF và loại khác chỉ tải về (docs/61 mục 4.6, docs/32). */
+export const ONLINE_VIEW_MIME = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+export const canViewOnline = (mimeType: string): boolean => (ONLINE_VIEW_MIME as readonly string[]).includes(mimeType.toLowerCase());
+export const isDwgLike = (fileName: string): boolean => /\.(dwg|dxf)$/i.test(fileName);
+
 /** Bản điều chỉnh chỉ lập được khi bản vẽ đã có bản thiết kế được duyệt (điều chỉnh là điều chỉnh của một bản đã duyệt). */
 export function canAddRevision(kind: DrawingKind, revisions: readonly RevisionState[]): boolean {
   return kind !== 'DIEU_CHINH' || revisions.some((r) => r.kind === 'THIET_KE' && r.status === 'DA_DUYET');
