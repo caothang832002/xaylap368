@@ -34,6 +34,7 @@ import { CostReportController } from './cost/cost-report.controller.js';
 import { CompletionController } from './completion/completion.controller.js';
 import { CompletionExportController } from './completion/completion-export.controller.js';
 import { DrawingsController } from './completion/drawings.controller.js';
+import { DrawingTrackingController } from './completion/drawing-tracking.controller.js';
 import { MaterialDossiersController } from './completion/material-dossiers.controller.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { ResponseInterceptor } from './common/response.interceptor.js';
@@ -226,6 +227,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     CompletionController,
     CompletionExportController,
     MaterialDossiersController,
+    // M28-5: đường dẫn cố định (ban-ve/can-xac-nhan) phải đăng ký TRƯỚC ban-ve/:id của DrawingsController.
+    DrawingTrackingController,
     DrawingsController,
     InsuranceController,
     EquipmentController,

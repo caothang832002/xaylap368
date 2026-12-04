@@ -13,7 +13,8 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { historyOf, projectOr404, ReasonInput, userNames, zOptionalText, zText } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { DRAWING_ATTACHMENT } from './completion-queries.js';
-import { canAddRevision, currentRevisions, DRAWING_KINDS, selfApprovalBlocked } from './records-calc.js';
+import { drawingConfig, drawingRecipients, recordRevisionNotices, USE_STATUS_LABELS } from './drawing-tracking.js';
+import { canAddRevision, currentRevisions, DRAWING_KINDS, drawingUseStatus, selfApprovalBlocked } from './records-calc.js';
 
 const DrawingInput = z.object({ soHieu: zText(100, 'Phải ghi số hiệu bản vẽ.'), ten: zText(300, 'Phải ghi tên bản vẽ.'), boMon: zOptionalText(100), hangMucId: zUuid.nullable().optional() });
 const RevisionInput = z.object({ kyHieu: zText(50, 'Phải ghi ký hiệu phiên bản.'), loai: z.enum(DRAWING_KINDS), noiDungThayDoi: zOptionalText(2000) });
@@ -129,9 +130,18 @@ export class DrawingsController {
     if (selfApprovalBlocked(row.kind, row.createdById, me.userId)) throw new ForbiddenException('Người lập bản điều chỉnh, bản hoàn công không tự ghi nhận duyệt cho bản của mình (PL-07, IAM-02). Cần người khác có quyền ghi nhận.');
     const input = parseInput(ApproveInput, body);
     if ((await scoped.attachment.count({ where: { entityType: DRAWING_ATTACHMENT, entityId: id } })) === 0) throw new BadRequestException('Phải đính kèm tệp bản vẽ trước khi ghi nhận duyệt.');
+    // M28-5 (docs/61 mục 4.6): duyệt phiên bản làm bản đã duyệt trước đó thành BI_THAY_THE (suy ra) thì báo người theo dõi và ghi dòng chờ xác nhận.
+    const siblings = await scoped.drawingRevision.findMany({ where: { drawingId: row.drawingId }, select: { id: true, seq: true, kind: true, status: true, label: true } });
+    const before = drawingUseStatus(siblings);
+    const after = drawingUseStatus(siblings.map((r) => (r.id === id ? { ...r, status: 'DA_DUYET' as const } : r)));
+    const replaced = siblings.filter((r) => r.id !== id && ['DANG_THI_CONG', 'HOAN_CONG'].includes(before.get(r.id)?.trangThai ?? '') && after.get(r.id)?.trangThai === 'BI_THAY_THE');
+    const drawing = await scoped.drawing.findUniqueOrThrow({ where: { id: row.drawingId }, select: { id: true, projectId: true, number: true, wbsNodeId: true } });
+    const config = await drawingConfig(this.prisma);
+    const recipientIds = replaced.length ? await drawingRecipients(this.prisma, drawing, config) : [];
     await scoped.$transaction(async (tx) => {
       const changed = await tx.drawingRevision.updateMany({ where: { id, status: 'NHAP' }, data: { status: 'DA_DUYET', approverName: input.nguoiDuyet, approvalRef: input.vanBanDuyet, approvedDate: input.ngayDuyet, recordedById: me.userId, recordedAt: new Date() } });
       if (changed.count !== 1) throw new ConflictException('Phiên bản vừa được người khác thay đổi. Hãy tải lại.');
+      if (replaced.length) await recordRevisionNotices(tx as never, { projectId: row.projectId, drawing, revision: { id, label: row.label }, replacedLabels: replaced.map((r) => r.label), recipientIds, actorId: me.userId, config, at: new Date() });
       await writeAudit(tx, { entityType: 'Drawing', entityId: row.drawingId, action: 'DUYET_PHIEN_BAN', projectId: row.projectId, userId: me.userId, after: { phienBanId: id, ghiChu: `${row.label}: ${input.nguoiDuyet}, ${input.vanBanDuyet}` } });
     });
     return this.view(scoped, me, await drawingOr404(scoped, row.drawingId));
@@ -171,6 +181,8 @@ export class DrawingsController {
     const files = await scoped.attachment.groupBy({ by: ['entityId'], where: { entityType: DRAWING_ATTACHMENT, entityId: { in: row.revisions.map((r) => r.id) } }, _count: { _all: true } });
     const fileCount = new Map(files.map((f) => [f.entityId, f._count._all]));
     const current = currentRevisions(row.revisions);
+    const useStatus = drawingUseStatus(row.revisions);
+    const byId = new Map(row.revisions.map((r) => [r.id, r]));
     return {
       ...headerView(row),
       nguoiLap: name(row.createdById),
@@ -178,6 +190,9 @@ export class DrawingsController {
         ...revisionView(r),
         nguoiLap: name(r.createdById), nguoiGhiNhanDuyet: name(r.recordedById), ghiNhanLuc: r.recordedAt, soTep: fileCount.get(r.id) ?? 0,
         laBanHienHanh: current.thiCong?.id === r.id, laBanHoanCongHienHanh: current.hoanCong?.id === r.id,
+        // M28-5: trạng thái sử dụng SUY RA (không lưu cột) và phiên bản thay thế khi bị thay.
+        trangThaiSuDung: useStatus.get(r.id)!.trangThai, nhanTrangThaiSuDung: USE_STATUS_LABELS[useStatus.get(r.id)!.trangThai],
+        thayBoi: useStatus.get(r.id)!.thayBoiId ? { id: useStatus.get(r.id)!.thayBoiId, kyHieu: byId.get(useStatus.get(r.id)!.thayBoiId!)?.label ?? null, ngayDuyet: byId.get(useStatus.get(r.id)!.thayBoiId!)?.approvedDate ?? null } : null,
         // Người đang xem có bị cấm tự ghi nhận duyệt bản này không — để màn hình báo trước, máy chủ vẫn kiểm tra lại khi ghi nhận.
         nguoiLapKhongTuDuyet: r.status === 'NHAP' && selfApprovalBlocked(r.kind, r.createdById, me.userId),
       })),

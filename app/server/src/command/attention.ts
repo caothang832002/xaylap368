@@ -170,6 +170,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   CUOC_HOP: 'Cuộc họp',
   CAMERA: 'Camera công trường',
   SAN_LUONG: 'Sản lượng',
+  BAN_VE: 'Bản vẽ',
 };
 
 /** Đề xuất hành động cố định theo loại (docs/55 mục 4.1) — không do AI viết. */
@@ -201,6 +202,7 @@ export const SUGGESTIONS: Record<ReminderKind, string> = {
   CUOC_HOP: 'Mở cuộc họp',
   CAMERA: 'Giao phòng thiết bị kiểm tra camera',
   SAN_LUONG: 'Giao giám đốc dự án rà soát sản lượng tháng',
+  BAN_VE: 'Nhắc người nhận mở bản vẽ mới duyệt và bấm Đã xem',
 };
 
 export function attentionKey(loai: string, sourceId: string): string {

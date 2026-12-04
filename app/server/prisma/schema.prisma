@@ -2806,6 +2806,43 @@ model DrawingRevision {
   @@index([projectId, status])
 }
 
+/// M28-5 (docs/61 mục 3.6): nguồn của một dòng theo dõi bản vẽ.
+enum DrawingWatcherSource {
+  TU_THEO_DOI
+  MAC_DINH_VAI_TRO
+  DA_TAI_BAN_CU
+}
+
+/// M28-5 (docs/61 mục 3.6): người theo dõi bản vẽ — theo một bản vẽ, một hạng mục (WBS) hoặc cả dự án.
+/// `scopeKey`: `D:<mã bản vẽ>`, `H:<mã hạng mục>` hoặc `P` (cả dự án); duy nhất theo người dùng. Không có quan hệ Prisma để lớp lọc phạm vi không bị lách.
+model DrawingWatcher {
+  id        String               @id @default(uuid()) @db.Uuid
+  projectId String               @db.Uuid
+  userId    String               @db.Uuid
+  scopeKey  String
+  drawingId String?              @db.Uuid
+  wbsNodeId String?              @db.Uuid
+  source    DrawingWatcherSource
+  createdAt DateTime             @default(now())
+
+  @@unique([userId, scopeKey])
+  @@index([projectId, scopeKey])
+}
+
+/// M28-5 (docs/61 mục 3.6): xác nhận "đã xem phiên bản mới". Dòng sinh khi duyệt một phiên bản làm bản cũ bị thay thế; chỉ thêm và đóng (ackedAt).
+model DrawingRevisionAck {
+  id         String    @id @default(uuid()) @db.Uuid
+  projectId  String    @db.Uuid
+  drawingId  String    @db.Uuid
+  revisionId String    @db.Uuid
+  userId     String    @db.Uuid
+  notifiedAt DateTime  @default(now())
+  ackedAt    DateTime?
+
+  @@unique([revisionId, userId])
+  @@index([projectId, ackedAt])
+}
+
 // ---------------------------------------------------------------- M7: bảo hiểm, kiểm định thiết bị, bảo hành (docs/46 mục M7)
 
 /// PL-12: bên có nghĩa vụ mua bảo hiểm (ghi rõ cho từng hợp đồng bảo hiểm).
