@@ -22,6 +22,7 @@ import { shiftConfig } from '../labor/labor.controller.js';
 import { legacyCode, resolveShift, shiftCodeOf, shiftLabel, shiftWhere } from '../labor/shift-config.js';
 import { DEFAULT_REQUIRED_FIELDS, DIARY_FIELDS, DIARY_TEMPLATE_STATUS, isDiaryField, missingRequiredFields } from './diary-template.js';
 import { onDailyCostSourceChanged } from '../output/daily-unit-cost.js';
+import { lockEvidence, recordPhotoTrustChecks } from '../attachments/field-evidence.js';
 
 /** Khối lượng, số lượng: chuỗi thập phân (không nhận số thực), không âm, lưu Decimal 4 chữ số lẻ như BOQ. */
 const zQuantity = z.string().transform((value, ctx) => {
@@ -324,6 +325,8 @@ export class DiaryController {
       const after = await tx.siteDiary.update({ where: { id }, data: { status: 'CHO_XAC_NHAN', submittedAt: new Date(), round: { increment: 1 } }, include: DETAIL });
       await this.recordAiReview(tx, after, me);
       const lenhDungMoi = await this.issueStopOrders(tx, after, me);
+      // M22-6 (PL-16, chỉ cảnh báo): độ tin cậy ảnh của nhật ký ghi vào kết quả kiểm tra pháp lý khi gửi xác nhận.
+      await recordPhotoTrustChecks(tx, { projectId: before.projectId, entityType: 'SiteDiary', entityId: id }, me.userId);
       await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: 'GUI_XAC_NHAN', projectId: before.projectId, userId: me.userId, before: { status: before.status }, after: { status: after.status, round: after.round } });
       return { ...after, lenhDungMoi };
     });
@@ -365,6 +368,8 @@ export class DiaryController {
     const after = await scoped.$transaction(async (tx) => {
       await tx.siteDiaryConfirmation.create({ data: { projectId: diary.projectId, diaryId: id, round: diary.round, userId: me.userId, role, decision, comment } });
       const updated = await tx.siteDiary.update({ where: { id }, data: { status, confirmedAt: status === 'DA_XAC_NHAN' ? new Date() : null }, include: DETAIL });
+      // M22-6: nhật ký đã xác nhận → khóa chứng cứ ảnh, tệp của nhật ký.
+      if (status === 'DA_XAC_NHAN') await lockEvidence(tx, 'SiteDiary', id);
       await writeAudit(tx, { entityType: 'SiteDiary', entityId: id, action: decision, projectId: diary.projectId, userId: me.userId, before: { status: diary.status }, after: { status, vaiTro: role, yKien: comment } });
       return updated;
     });

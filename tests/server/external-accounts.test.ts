@@ -63,6 +63,7 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET tep': '...MOI_TAI_KHOAN_NGOAI',
       'GET tep/:id': '...MOI_TAI_KHOAN_NGOAI',
       'GET tep/:id/kiem-tra': '...MOI_TAI_KHOAN_NGOAI',
+      'GET tep/:id/ban-xem': '...MOI_TAI_KHOAN_NGOAI', // M22-6: bản in dấu, cùng kiểm tra như tải tệp.
       // TQ-4: thư viện ảnh hiện trường. Tài khoản ngoài chỉ nhận ảnh của chứng từ họ được xem (lọc trong controller).
       'GET anh-hien-truong': '...MOI_TAI_KHOAN_NGOAI',
       'GET anh-hien-truong/:id/thu-nho': '...MOI_TAI_KHOAN_NGOAI',

@@ -35,6 +35,10 @@ const projectFields = {
   nhom: z.string().regex(/^[A-Z0-9_]{1,40}$/, 'Mã nhóm không hợp lệ.').nullable().optional(),
   linhVuc: z.string().regex(/^[A-Z0-9_]{1,40}$/, 'Mã lĩnh vực không hợp lệ.').nullable().optional(),
   giaiDoan: z.string().regex(/^[A-Z0-9_]{1,40}$/, 'Mã giai đoạn không hợp lệ.').nullable().optional(),
+  /** M22-6 (docs/55 mục 3.3): tâm công trường (chuỗi thập phân) và bán kính chấp nhận (m). Tọa độ trống = không kiểm vị trí ảnh. */
+  viDoCongTruong: z.string().regex(/^-?\d{1,2}(\.\d{1,6})?$/, 'Vĩ độ công trường không hợp lệ.').nullable().optional(),
+  kinhDoCongTruong: z.string().regex(/^-?\d{1,3}(\.\d{1,6})?$/, 'Kinh độ công trường không hợp lệ.').nullable().optional(),
+  banKinhCongTruongM: z.number().int().min(50, 'Bán kính công trường tối thiểu 50 m.').max(500_000).optional(),
 };
 
 const CreateProjectInput = z.object({ ma: z.string().min(1).max(50), ...projectFields });
@@ -63,6 +67,9 @@ function projectData(input: z.infer<typeof UpdateProjectInput>) {
     groupCode: input.nhom,
     fieldCode: input.linhVuc,
     phaseCode: input.giaiDoan,
+    siteLatitude: input.viDoCongTruong,
+    siteLongitude: input.kinhDoCongTruong,
+    siteRadiusM: input.banKinhCongTruongM,
   };
 }
 

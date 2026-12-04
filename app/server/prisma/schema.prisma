@@ -255,6 +255,10 @@ model Project {
   supervisorId           String?        @db.Uuid
   investmentDecisionDate DateTime?      @db.Date
   createdAt              DateTime       @default(now())
+  /// M22-6 (docs/55 mục 3.3): tâm công trường và bán kính chấp nhận (m) để cảnh báo ảnh chụp ngoài công trường. Tọa độ trống = không kiểm vị trí.
+  siteLatitude           Decimal?       @db.Decimal(9, 6)
+  siteLongitude          Decimal?       @db.Decimal(9, 6)
+  siteRadiusM            Int            @default(2000)
 
   investor   Partner? @relation("ProjectInvestor", fields: [investorId], references: [id])
   pmu        Partner? @relation("ProjectPmu", fields: [pmuId], references: [id])
@@ -1246,6 +1250,22 @@ model Attachment {
   longitude    Decimal? @db.Decimal(9, 6)
   /// Nguồn chụp (docs/55 mục M22-6; M24-2 thêm CAMERA). Bản ghi cũ là TAI_LEN.
   captureSource String  @default("TAI_LEN")
+  /// M22-6 (docs/55 mục 3.3, 4.5): ảnh hiện trường có dấu. Giờ máy chủ nhận, lệch giờ điện thoại lúc gửi (giây, dương = điện thoại nhanh),
+  /// chụp khi mất mạng gửi sau, độ chính xác vị trí (m), người chụp (mặc định người tải), mã thiết bị do ứng dụng tự sinh (không phải mã phần cứng).
+  receivedAt        DateTime  @default(now())
+  clockSkewSeconds  Int?
+  queuedOffline     Boolean   @default(false)
+  locationAccuracyM Int?
+  capturedById      String?   @db.Uuid
+  deviceId          String?
+  /// Bản sao đã in dấu chữ (bản xem, không còn siêu dữ liệu của tệp gốc) và nội dung dấu. Tệp gốc giữ nguyên để giữ mã băm.
+  stampedStorageKey String?
+  stampText         String?
+  /// Khóa chứng cứ: bản ghi chủ đã xác nhận, ký, ghi sổ → không xóa được, chỉ đánh dấu "không dùng" có lý do (vẫn giữ tệp).
+  evidenceLocked    Boolean   @default(false)
+  unusedAt          DateTime?
+  unusedReason      String?
+  unusedById        String?   @db.Uuid
 
   @@index([entityType, entityId])
 }

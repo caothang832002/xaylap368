@@ -276,4 +276,16 @@ export const INITIAL_RULES: InitialRule[] = [
     note: 'Đề xuất PL-69 (docs/56 mục 4.9; Issue #39), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập kèm căn cứ; mẫu biên bản, báo cáo là chỗ cắm. Ngày hiệu lực là mốc tạm.',
     legalStatus: 'CHUA_DOI_CHIEU',
   },
+  {
+    // M22-6 (docs/55 mục 4.5, 4.10; PL-16): độ tin cậy ảnh hiện trường (ảnh không chụp trong ứng dụng, giờ điện thoại lệch, gửi muộn, ngoài công
+    // trường, không có vị trí). Ghi khi chứng từ chủ được trình, xác nhận. Ngưỡng nằm ở cấu hình `anhHienTruong`, không ở quy tắc. Luôn CANH_BAO.
+    code: 'PL-16-ANH-HIEN-TRUONG',
+    description: 'Ảnh hiện trường làm chứng cứ điện tử nội bộ: toàn vẹn (mã băm, khóa) và độ tin cậy (nguồn chụp, giờ, vị trí). Dấu thời gian do phần mềm ghi, không phải dấu thời gian của tổ chức cung cấp dịch vụ chứng thực (cảnh báo, không chặn).',
+    basisDocument: 'Luật Giao dịch điện tử và văn bản hướng dẫn về lưu trữ, giá trị chứng cứ của thông điệp dữ liệu — chưa xác định điều khoản',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    params: {},
+    note: 'PL-16 (docs/55 mục 4.10), CHUA-DOI-CHIEU. Giá trị pháp lý của ảnh khi tranh chấp chờ pháp chế 368; phần mềm chỉ bảo đảm toàn vẹn và cảnh báo. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
 ];

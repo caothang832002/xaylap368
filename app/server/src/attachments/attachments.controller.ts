@@ -1,17 +1,20 @@
 // Tệp đính kèm (hợp đồng ký, phụ lục, thư bảo lãnh…), có mã băm SHA-256 để kiểm toàn vẹn (docs/40 mục 3).
 // Tệp lưu ở thư mục UPLOAD_DIR (mặc định ./uploads); bản ghi đi qua lớp lọc phạm vi dự án.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   BadRequestException,
   Body,
+  ConflictException,
   ForbiddenException,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
   Post,
+  Put,
   Query,
   StreamableFile,
   UploadedFile,
@@ -32,6 +35,21 @@ import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import {
+  ANH_HIEN_TRUONG_SETTING_KEY,
+  AnhHienTruongConfigInput,
+  anhHienTruongConfig,
+  CLIENT_CAPTURE_SOURCES,
+  clockSkewSeconds,
+  DEFAULT_ANH_HIEN_TRUONG_CONFIG,
+  EVIDENCE_OWNERS,
+  ownerState,
+  photoTrustWarnings,
+  stampImage,
+  stampLines,
+  syncEvidenceLock,
+  TIMESTAMP_NOTE,
+} from './field-evidence.js';
 
 export const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -190,7 +208,18 @@ const UploadFields = z.object({
   thoiDiemChup: z.iso.datetime({ offset: true, error: 'Thời điểm chụp phải có dạng ISO 8601.' }).optional(),
   viDo: z.string().regex(/^-?\d{1,2}(\.\d{1,6})?$/, 'Vĩ độ không hợp lệ.').optional(),
   kinhDo: z.string().regex(/^-?\d{1,3}(\.\d{1,6})?$/, 'Kinh độ không hợp lệ.').optional(),
+  // M22-6 (docs/55 mục 3.3, 4.5): ảnh hiện trường có dấu. Trường gửi dạng chuỗi (biểu mẫu nhiều phần).
+  nguonAnh: z.enum(CLIENT_CAPTURE_SOURCES, { error: 'Nguồn ảnh không hợp lệ.' }).optional(),
+  /** Mã băm SHA-256 điện thoại tính trước khi lưu vào hàng đợi. Bắt buộc với ảnh chụp trong ứng dụng. */
+  maBamThietBi: z.string().regex(/^[0-9a-f]{64}$/i, 'Mã băm của thiết bị không hợp lệ.').optional(),
+  /** Giờ điện thoại lúc gửi — để đo lệch giờ so với máy chủ. */
+  gioThietBiGui: z.iso.datetime({ offset: true, error: 'Giờ thiết bị phải có dạng ISO 8601.' }).optional(),
+  guiSauMatMang: z.enum(['true', 'false']).optional(),
+  doChinhXacViTri: z.string().regex(/^\d{1,6}(\.\d+)?$/, 'Độ chính xác vị trí không hợp lệ.').optional(),
+  maThietBi: z.string().regex(/^[A-Za-z0-9-]{8,64}$/, 'Mã thiết bị không hợp lệ.').optional(),
 });
+
+const UnusedInput = z.object({ lyDo: z.string().trim().min(3, 'Cần ghi lý do (ít nhất 3 ký tự).').max(500) });
 
 interface UploadedBlob {
   buffer: Buffer;
@@ -266,12 +295,35 @@ export class AttachmentsController {
     if (!allowed.some((p) => can(me, p, projectId))) requirePermission(me, allowed[0], projectId);
 
     const hash = sha256(file.buffer);
+    // M22-6 (docs/55 mục 4.5): máy chủ tính lại mã băm; khác mã băm điện thoại gửi thì từ chối (tệp đã bị đổi trên đường truyền).
+    const source = fields.nguonAnh ?? 'TAI_LEN';
+    if (source === 'UNG_DUNG' && !fields.maBamThietBi) {
+      throw new BadRequestException('Ảnh chụp trong ứng dụng phải kèm mã băm do điện thoại tính (maBamThietBi).');
+    }
+    if (fields.maBamThietBi && fields.maBamThietBi.toLowerCase() !== hash) {
+      throw new BadRequestException('Mã băm điện thoại gửi khác mã băm máy chủ tính — tệp đã bị thay đổi, không nhận.');
+    }
+    const receivedAt = new Date();
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
     const dir = join(uploadDir(), hash.slice(0, 2));
     await mkdir(dir, { recursive: true });
     await writeFile(join(uploadDir(), storageKey), file.buffer);
 
     const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    const mimeType = file.mimetype || 'application/octet-stream';
+    const capturedAt = fields.thoiDiemChup ? new Date(fields.thoiDiemChup) : null;
+    // Bản in dấu (chỉ với ảnh): nội dung theo mẫu cấu hình; bản sao in chữ lên góc ảnh, tệp gốc giữ nguyên.
+    let stampText: string | null = null;
+    let stampedStorageKey: string | null = null;
+    if (mimeType.startsWith('image/')) {
+      const cfg = await anhHienTruongConfig(this.prisma);
+      const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { name: true } });
+      stampText = stampLines(
+        { projectName: project?.name ?? null, capturedAt, receivedAt, latitude: fields.viDo ?? null, longitude: fields.kinhDo ?? null, capturedByName: me.fullName, sha256: hash },
+        cfg.mauDau,
+      ).join('\n');
+      if (cfg.inDauBanXem) stampedStorageKey = await this.writeStamped(file.buffer, stampText);
+    }
     return scoped.$transaction(async (tx) => {
       const attachment = await tx.attachment.create({
         data: {
@@ -279,14 +331,23 @@ export class AttachmentsController {
           entityType: fields.doiTuong,
           entityId: fields.doiTuongId,
           fileName,
-          mimeType: file.mimetype || 'application/octet-stream',
+          mimeType,
           size: file.size,
           sha256: hash,
           storageKey,
           uploadedById: me.userId,
-          capturedAt: fields.thoiDiemChup ? new Date(fields.thoiDiemChup) : null,
+          capturedAt,
           latitude: fields.viDo ?? null,
           longitude: fields.kinhDo ?? null,
+          captureSource: source,
+          receivedAt,
+          clockSkewSeconds: clockSkewSeconds(fields.gioThietBiGui ? new Date(fields.gioThietBiGui) : null, receivedAt),
+          queuedOffline: fields.guiSauMatMang === 'true',
+          locationAccuracyM: fields.doChinhXacViTri ? Math.round(Number(fields.doChinhXacViTri)) : null,
+          capturedById: me.userId,
+          deviceId: fields.maThietBi ?? null,
+          stampText,
+          stampedStorageKey,
         },
       });
       await writeAudit(tx, {
@@ -295,10 +356,19 @@ export class AttachmentsController {
         action: 'DINH_KEM_TEP',
         projectId,
         userId: me.userId,
-        after: { tep: fileName, sha256: hash, kichThuoc: file.size },
+        after: { tep: fileName, sha256: hash, kichThuoc: file.size, nguonAnh: source },
       });
       return attachment;
     });
+  }
+
+  private async writeStamped(original: Buffer, text: string): Promise<string | null> {
+    const stamped = stampImage(original, text);
+    if (!stamped) return null;
+    const key = `dau/${randomUUID()}.jpg`;
+    await mkdir(join(uploadDir(), 'dau'), { recursive: true });
+    await writeFile(join(uploadDir(), key), stamped);
+    return key;
   }
 
   @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
@@ -312,17 +382,167 @@ export class AttachmentsController {
     const scoped = this.prisma.forUser(me);
     await this.assertExternalMay(me, scoped, entityType, entityId, 'read');
     await this.hideRestricted(me, entityType, entityId, null);
+    // M22-6: chứng từ đã xác nhận, ký, ghi sổ thì khóa chứng cứ trước khi trả danh sách.
+    if (EVIDENCE_OWNERS[entityType]) await syncEvidenceLock(this.prisma, entityType, entityId);
     const rows = await scoped.attachment.findMany({ where: { entityType, entityId }, orderBy: { createdAt: 'desc' } });
-    return this.withoutHiddenCamera(me, rows);
+    const visible = await this.withoutHiddenCamera(me, rows);
+    // Độ tin cậy ảnh (chỉ cảnh báo, không chặn) và ghi chú dấu thời gian (PL-16).
+    const cfg = await anhHienTruongConfig(this.prisma);
+    const projectIds = [...new Set(visible.map((row) => row.projectId).filter((id): id is string => Boolean(id)))];
+    const sites = new Map(
+      (await this.prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, siteLatitude: true, siteLongitude: true, siteRadiusM: true } }))
+        .map((p) => [p.id, p]),
+    );
+    return visible.map((row) => ({
+      ...row,
+      coBanInDau: Boolean(row.stampedStorageKey),
+      canhBao: photoTrustWarnings(row, row.projectId ? (sites.get(row.projectId) ?? null) : null, cfg),
+      ...(row.mimeType.startsWith('image/') ? { ghiChuDauThoiGian: TIMESTAMP_NOTE } : {}),
+    }));
+  }
+
+  /**
+   * M22-6: bản xem có in dấu. Ảnh cũ chưa có bản in dấu thì tạo lúc xem lần đầu (nội dung theo mẫu cấu hình hiện hành).
+   * Không đọc được ảnh (định dạng khác JPEG/PNG) thì trả tệp gốc.
+   */
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @Get('tep/:id/ban-xem')
+  async stampedView(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
+    const { attachment, content, cameraClass } = await this.load(me, id);
+    await this.assertIntact(me, attachment, content, `/api/tep/${attachment.id}/ban-xem`);
+    await this.logCameraView(me, attachment, cameraClass, `/api/tep/${attachment.id}/ban-xem`);
+    let key = attachment.stampedStorageKey;
+    const cfg = await anhHienTruongConfig(this.prisma);
+    if (!key && attachment.mimeType.startsWith('image/') && cfg.inDauBanXem) {
+      const [project, author] = await Promise.all([
+        attachment.projectId ? this.prisma.project.findUnique({ where: { id: attachment.projectId }, select: { name: true } }) : null,
+        attachment.capturedById ?? attachment.uploadedById
+          ? this.prisma.user.findUnique({ where: { id: (attachment.capturedById ?? attachment.uploadedById)! }, select: { fullName: true } })
+          : null,
+      ]);
+      const text = attachment.stampText ?? stampLines(
+        { projectName: project?.name ?? null, capturedAt: attachment.capturedAt, receivedAt: attachment.receivedAt, latitude: attachment.latitude, longitude: attachment.longitude, capturedByName: author?.fullName ?? null, sha256: attachment.sha256 },
+        cfg.mauDau,
+      ).join('\n');
+      key = await this.writeStamped(content, text);
+      if (key) await this.prisma.attachment.update({ where: { id: attachment.id }, data: { stampedStorageKey: key, stampText: text } });
+    }
+    if (key) {
+      try {
+        const stamped = await readFile(join(uploadDir(), key));
+        return new StreamableFile(stamped, { type: 'image/jpeg', disposition: `inline; filename*=UTF-8''${encodeURIComponent(`dau-${attachment.fileName}`)}.jpg` });
+      } catch {
+        // Bản in dấu mất thì trả tệp gốc (đã kiểm toàn vẹn ở trên).
+      }
+    }
+    return new StreamableFile(content, { type: attachment.mimeType, disposition: `inline; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}` });
+  }
+
+  /**
+   * M22-6 (docs/55 mục 4.5): xóa ảnh CHỈ khi chứng từ chủ còn nháp và ảnh chưa khóa chứng cứ. Không có API sửa hay thay tệp.
+   * Chỉ áp cho chứng từ có ảnh hiện trường (EVIDENCE_OWNERS); tệp loại khác không xóa qua đường dẫn này.
+   */
+  @Delete('tep/:id')
+  async remove(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const attachment = await this.evidenceTarget(me, id);
+    const state = await ownerState(this.prisma, attachment.entityType, attachment.entityId);
+    if (attachment.evidenceLocked || state === 'KHOA') {
+      if (!attachment.evidenceLocked) await syncEvidenceLock(this.prisma, attachment.entityType, attachment.entityId);
+      throw new ConflictException('Ảnh là chứng cứ của chứng từ đã xác nhận, ký hoặc ghi sổ — không xóa được. Chỉ đánh dấu "không dùng" kèm lý do.');
+    }
+    if (state !== 'NHAP') throw new ConflictException('Chỉ xóa được ảnh khi chứng từ còn nháp.');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.attachment.delete({ where: { id: attachment.id } });
+      await writeAudit(tx, {
+        entityType: attachment.entityType,
+        entityId: attachment.entityId,
+        action: 'XOA_TEP',
+        projectId: attachment.projectId,
+        userId: me.userId,
+        before: { tep: attachment.fileName, sha256: attachment.sha256 },
+      });
+    });
+    // Tệp gốc có thể dùng chung mã băm với bản ghi khác nên chỉ xóa khi không còn bản ghi nào trỏ tới.
+    if (!(await this.prisma.attachment.count({ where: { storageKey: attachment.storageKey } }))) {
+      await rm(join(uploadDir(), attachment.storageKey), { force: true });
+    }
+    if (attachment.stampedStorageKey) await rm(join(uploadDir(), attachment.stampedStorageKey), { force: true });
+    return { daXoa: true };
+  }
+
+  /** M22-6: đánh dấu ảnh "không dùng" kèm lý do — vẫn giữ tệp và mã băm (dùng khi chứng cứ đã khóa). */
+  @Post('tep/:id/khong-dung')
+  async markUnused(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const input = parseInput(UnusedInput, body);
+    const attachment = await this.evidenceTarget(me, id);
+    if (attachment.unusedAt) throw new ConflictException('Ảnh đã được đánh dấu không dùng.');
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.attachment.update({ where: { id: attachment.id }, data: { unusedAt: new Date(), unusedReason: input.lyDo, unusedById: me.userId } });
+      await writeAudit(tx, {
+        entityType: attachment.entityType,
+        entityId: attachment.entityId,
+        action: 'TEP_KHONG_DUNG',
+        projectId: attachment.projectId,
+        userId: me.userId,
+        after: { tep: attachment.fileName, lyDo: input.lyDo },
+      });
+      return updated;
+    });
+  }
+
+  /** Cấu hình `anhHienTruong` (docs/55 mục 3.3): người nội bộ xem được; sửa cần AI_QUAN_TRI toàn công ty. */
+  @Get('cau-hinh/anh-hien-truong')
+  async getEvidenceConfig() {
+    return { ...(await anhHienTruongConfig(this.prisma)), macDinh: DEFAULT_ANH_HIEN_TRUONG_CONFIG, ghiChuDauThoiGian: TIMESTAMP_NOTE };
+  }
+
+  @Put('cau-hinh/anh-hien-truong')
+  async putEvidenceConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'AI_QUAN_TRI', null);
+    const before = await anhHienTruongConfig(this.prisma);
+    const value = parseInput(AnhHienTruongConfigInput, body);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.appSetting.upsert({ where: { key: ANH_HIEN_TRUONG_SETTING_KEY }, create: { key: ANH_HIEN_TRUONG_SETTING_KEY, value }, update: { value } });
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: ANH_HIEN_TRUONG_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
+    });
+    return value;
+  }
+
+  /** Ảnh của chứng từ có ảnh hiện trường, người xem được và có quyền đính kèm vào chứng từ đó. */
+  private async evidenceTarget(me: UserContext, id: string) {
+    const attachment = zUuid.safeParse(id).success ? await this.prisma.forUser(me).attachment.findUnique({ where: { id } }) : null;
+    if (!attachment || attachment.entityType === 'ChatMessage') throw new NotFoundException('Không tìm thấy tệp.');
+    if (!EVIDENCE_OWNERS[attachment.entityType] || !ATTACHABLE[attachment.entityType]) {
+      throw new BadRequestException('Tệp của mục này không xóa hay đánh dấu được qua đường dẫn này.');
+    }
+    const target = ATTACHABLE[attachment.entityType];
+    const allowed = Array.isArray(target.permission) ? (target.permission as readonly Permission[]) : [target.permission as Permission];
+    if (!allowed.some((p) => can(me, p, attachment.projectId))) requirePermission(me, allowed[0], attachment.projectId);
+    return attachment;
+  }
+
+  /** Kiểm toàn vẹn khi tải: lệch mã băm thì ghi nhật ký truy cập rồi báo lỗi (docs/55 mục 4.5). */
+  private async assertIntact(me: UserContext, attachment: { id: string; projectId: string | null; sha256: string }, content: Buffer, path: string): Promise<void> {
+    const actual = sha256(content);
+    if (actual === attachment.sha256) return;
+    await this.accessLog.record({
+      kind: 'XEM_NHAY_CAM',
+      userId: me.userId,
+      username: me.username,
+      category: 'ANH_HIEN_TRUONG',
+      projectId: attachment.projectId,
+      method: 'GET',
+      path,
+      detail: { loai: 'LOI_TOAN_VEN', anhId: attachment.id, maBamLuu: attachment.sha256, maBamHienTai: actual, pl: 'PL-16' },
+    });
+    throw new BadRequestException('Tệp đã bị thay đổi so với lúc tải lên (mã băm không khớp).');
   }
 
   @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
   @Get('tep/:id')
   async download(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
     const { attachment, content, cameraClass } = await this.load(me, id);
-    if (sha256(content) !== attachment.sha256) {
-      throw new BadRequestException('Tệp đã bị thay đổi so với lúc tải lên (mã băm không khớp).');
-    }
+    await this.assertIntact(me, attachment, content, `/api/tep/${attachment.id}`);
     // TQ-4 / M24 (PL-17): mở ảnh camera có người thì ghi nhật ký trước khi trả byte.
     await this.logCameraView(me, attachment, cameraClass, `/api/tep/${attachment.id}`);
     return new StreamableFile(content, {
