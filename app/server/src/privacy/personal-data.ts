@@ -127,6 +127,11 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ma: 'VAN_BAN_GUI_AI', chuThe: 'NGUOI_KHAC', ten: 'Lời nói, ghi chú đưa cho AI tách và bản AI đề xuất', truong: ['AiProposal.inputText', 'AiProposal.requestedById', 'AiProposal.reviewedById'],
     mucDich: 'Lưu vết mỗi lần AI đề xuất và người duyệt (PL-18).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Văn bản tự do có thể chứa tên người. Chỉ gửi ra dịch vụ ngoài khi dự án bật cho phép (mặc định tắt).',
   },
+  // M22-7 (docs/55 mục 4.6, 4.10; PL-17): chữ đọc từ phiếu giao hàng, phiếu cân có thể có tên người giao, biển số xe. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'PHIEU_GIAO_HANG_DOC_AI', chuThe: 'NGUOI_KHAC', ten: 'Chữ đọc từ ảnh phiếu giao hàng, phiếu cân, hóa đơn (tên người giao, biển số xe)', truong: ['DocumentExtraction.rawText', 'DocumentExtraction.fields', 'DocumentExtraction.blocks', 'DocumentExtraction.createdById'],
+    mucDich: 'Đọc phiếu bằng ảnh để điền sẵn phiếu nhập kho, hóa đơn nhà cung cấp; người kiểm rồi mới tạo nháp (M22-7).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Dịch vụ đọc chữ chạy trong mạng nội bộ; dịch vụ ngoài chỉ khi dự án bật cho phép (mặc định tắt). Ảnh gốc là tệp đính kèm có mã băm.',
+  },
   // M20-4 (docs/53 mục 4.9; PL-17): báo cáo định kỳ cá nhân là dữ liệu về người lao động. Thời hạn lưu chờ pháp chế.
   {
     ma: 'BAO_CAO_DINH_KY_CA_NHAN', chuThe: 'NGUOI_DUNG', ten: 'Báo cáo định kỳ cá nhân và nhận xét',
@@ -214,6 +219,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'AiProposal.reviewedById',
   'ProjectAiSetting.updatedById',
   'AiFunctionRegistration.updatedById',
+  // M22-7 (docs/55 mục 3.4): người gửi phiếu để đọc và người tạo bí danh vật tư — chứng từ, giữ.
+  'DocumentExtraction.createdById',
+  'MaterialAlias.createdById',
   'ExternalAccessSetting.updatedById',
   'AcceptanceRequest.requestedById',
   'AcceptanceRecord.defectsFixedById',

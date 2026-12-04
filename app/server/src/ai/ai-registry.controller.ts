@@ -3,7 +3,7 @@
 //   toàn công ty (mặc định: quản trị, pháp chế — chờ 368 chốt). Thiếu người giám sát, chưa đánh giá rủi ro thì CHỈ NHẮC, không chặn.
 // - Nhật ký AI của dự án: mỗi lần AI đề xuất và người duyệt (đọc từ bảng AiProposal, qua lớp lọc phạm vi dự án).
 // Tài khoản ngoài bị chặn từ cổng (không có @ExternalAllowed).
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can } from '../access/user-context.js';
 import type { UserContext } from '../access/user-context.js';
@@ -51,6 +51,7 @@ export class AiRegistryController {
           mucRuiRo: level,
           tenMucRuiRo: AI_RISK_LABELS[level] ?? level,
           ghiChuRuiRo: r?.riskNote ?? null,
+          dangBat: r?.enabled ?? true,
           nguoiGiamSat: supervisor ? { id: supervisor.id, hoTen: supervisor.fullName, dangHoatDong: supervisor.active } : null,
           capNhatLuc: r?.updatedAt ?? null,
           canhBao: [...registrationGaps(r), ...(supervisor && !supervisor.active ? ['Người giám sát đã bị khóa tài khoản: cần ghi người khác.'] : [])],
@@ -76,6 +77,25 @@ export class AiRegistryController {
       const before = await tx.aiFunctionRegistration.findUnique({ where: { code } });
       const after = before ? await tx.aiFunctionRegistration.update({ where: { code }, data }) : await tx.aiFunctionRegistration.create({ data: { ...data, code } });
       await writeAudit(tx, { entityType: 'AiFunctionRegistration', entityId: after.id, action: before ? 'SUA' : 'TAO', projectId: null, userId: me.userId, before, after });
+    });
+    return (await this.list(me)).chucNang.find((f) => f.ma === code);
+  }
+
+  /**
+   * M22-7 (docs/55 mục 4.7): người giám sát (hoặc người có quyền sửa sổ) bật, tắt từng chức năng AI. Tắt thì nút tương ứng ẩn và API từ chối.
+   * Mỗi lần đổi đều ghi vết.
+   */
+  @Put('ai/so-dang-ky/:ma/dang-bat')
+  async setEnabled(@CurrentUser() me: UserContext, @Param('ma') code: string, @Body() body: unknown) {
+    if (!findAiFunction(code)) throw new NotFoundException('Không có chức năng AI này trong phần mềm.');
+    const input = parseInput(z.object({ dangBat: z.boolean() }).strict(), body);
+    const before = await this.prisma.aiFunctionRegistration.findUnique({ where: { code } });
+    if (!can(me, 'AI_SO_DANG_KY_SUA', null) && !(before?.supervisorId && before.supervisorId === me.userId)) {
+      throw new ForbiddenException('Chỉ người giám sát chức năng hoặc người có quyền sửa sổ đăng ký AI mới bật, tắt được.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const after = before ? await tx.aiFunctionRegistration.update({ where: { code }, data: { enabled: input.dangBat, updatedById: me.userId } }) : await tx.aiFunctionRegistration.create({ data: { code, enabled: input.dangBat, updatedById: me.userId } });
+      await writeAudit(tx, { entityType: 'AiFunctionRegistration', entityId: after.id, action: input.dangBat ? 'BAT' : 'TAT', projectId: null, userId: me.userId, before, after });
     });
     return (await this.list(me)).chucNang.find((f) => f.ma === code);
   }

@@ -134,3 +134,8 @@ Tệp `m21-san-luong-hieu-qua.json`, nạp **qua API** bằng đúng vai trò t�
 - **Hao hụt cho phép**: nhóm vật tư "Xi măng" (nhóm của bộ toàn chuỗi); nhóm đã có dòng thì giữ nguyên.
 - **Thuế hợp đồng**: đơn giá đã gồm thuế, thuế suất ví dụ do kế toán trưởng nhập; hợp đồng đã có thuế suất thì giữ nguyên.
 - Chạy trong `npm run seed:gia-lap -w app/server` (cần bộ toàn chuỗi; tắt bằng `SEED_SAN_LUONG=khong`). Loại công việc `GL-DAP-K95` đã có thì bỏ qua cả bộ. Lệnh nạp: `app/server/src/seed/fake-output-loader.ts`. Bài kiểm thử nạp: `tests/server/fake-output-load.test.ts`.
+
+## M22-7: văn bản mẫu cho việc đọc phiếu (`docs/55` mục 4.6)
+
+- `m22-van-ban-phieu-mau.json`: ba văn bản mẫu tự soạn (phiếu giao hàng, phiếu cân, hóa đơn) thay cho kết quả đọc chữ từ ảnh. Dùng với bộ đọc giả lập (`docPhieu.dichVuOcr` = `gia-lap`): tải tệp văn bản (text/plain) lên như tải ảnh phiếu.
+- Bố cục chỉ để thử bộ trích trường theo cấu hình, **không phải mẫu thật** của nhà cung cấp nào. Chỗ `{{...}}` do bài kiểm thử hoặc người trình diễn thay bằng dữ liệu của bản chạy thử.

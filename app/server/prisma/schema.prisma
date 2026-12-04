@@ -1536,6 +1536,8 @@ model AiFunctionRegistration {
   riskNote     String?
   /// Người giám sát chức năng (người trong công ty).
   supervisorId String?  @db.Uuid
+  /// M22-7 (docs/55 mục 4.7): người giám sát tắt được từng chức năng; tắt thì nút tương ứng ẩn, API từ chối. Mặc định bật.
+  enabled      Boolean  @default(true)
   updatedById  String?  @db.Uuid
   updatedAt    DateTime @updatedAt
 }
@@ -9537,4 +9539,110 @@ model DailyBriefSubscription {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// M22-7 (docs/55 mục 3.4, 4.6; PL-10, PL-17, PL-18, PL-41): đọc phiếu giao hàng, phiếu cân, hóa đơn bằng ảnh.
+// AI CHỈ ĐỀ XUẤT: kết quả đọc là bản nháp chờ người kiểm; tạo phiếu nhập nháp hoặc hóa đơn nhà cung cấp theo luồng M9, không ghi sổ.
+// ---------------------------------------------------------------------------
+
+enum DocumentExtractionKind {
+  PHIEU_GIAO
+  PHIEU_CAN
+  HOA_DON
+  CHUA_RO
+}
+
+enum DocumentExtractionStatus {
+  DANG_DOC
+  CHO_KIEM
+  DA_TAO_NHAP
+  BO_QUA
+  LOI
+}
+
+enum DocumentMatchMethod {
+  MA
+  TEN_GAN_DUNG
+  BI_DANH
+  NGUOI_CHON
+}
+
+/// Một lần đọc chứng từ. Tệp nguồn là Attachment (entityType DocumentExtraction), một hoặc nhiều trang.
+model DocumentExtraction {
+  id              String                   @id @default(uuid()) @db.Uuid
+  projectId       String                   @db.Uuid
+  createdById     String                   @db.Uuid
+  kind            DocumentExtractionKind   @default(CHUA_RO)
+  status          DocumentExtractionStatus @default(DANG_DOC)
+  /// Nhà cung cấp đọc (mã) và có gửi ra dịch vụ ngoài không (PL-17).
+  providerCode    String
+  external        Boolean                  @default(false)
+  pageCount       Int
+  /// Văn bản thô đọc được (có thể chứa tên người giao hàng, biển số xe).
+  rawText         String                   @default("")
+  /// Các trường trích: { truong: { giaTri, doTinCay } } — độ tin cậy phần vạn (0–10000).
+  fields          Json?
+  /// Cảnh báo (không chặn): trùng, vượt đơn mua, lệch đơn giá, lệch tổng, phiếu cân.
+  warnings        Json?
+  /// Khối chữ có tọa độ để khoanh vùng trên ảnh ở màn hình kiểm.
+  blocks          Json?
+  supplierId      String?                  @db.Uuid
+  purchaseOrderId String?                  @db.Uuid
+  warehouseId     String?                  @db.Uuid
+  errorMessage    String?
+  /// Phiếu nhập nháp hoặc hóa đơn nhà cung cấp đã tạo từ lần đọc này (truy vết nguồn tạo DOC_PHIEU).
+  voucherId       String?                  @db.Uuid
+  invoiceId       String?                  @db.Uuid
+  /// Dòng AiProposal ghi vết lần đọc.
+  proposalId      String?                  @db.Uuid
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  lines DocumentExtractionLine[]
+
+  @@index([projectId, status, createdAt])
+  @@index([supplierId])
+}
+
+model DocumentExtractionLine {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  projectId           String                  @db.Uuid
+  extractionId        String                  @db.Uuid
+  sortOrder           Int                     @default(0)
+  /// Tên hàng như in trên phiếu.
+  name                String
+  unit                String?
+  quantity            Decimal?                @db.Decimal(20, 4)
+  unitPrice           BigInt?
+  amount              BigInt?
+  /// Độ tin cậy từng ô (phần vạn): { ten, donVi, soLuong, donGia, thanhTien }.
+  confidence          Json
+  materialId          String?                 @db.Uuid
+  matchMethod         DocumentMatchMethod?
+  purchaseOrderLineId String?                 @db.Uuid
+  /// Quy đổi đơn vị: 1 đơn vị trên phiếu = conversionFactor đơn vị chính của vật tư (null = cùng đơn vị hoặc chưa chọn).
+  conversionFactor    Decimal?                @db.Decimal(20, 4)
+  /// Số lượng thực nhận do thủ kho xác nhận (mặc định điền số trên phiếu).
+  receivedQuantity    Decimal?                @db.Decimal(20, 4)
+
+  extraction DocumentExtraction @relation(fields: [extractionId], references: [id], onDelete: Cascade)
+
+  @@index([extractionId])
+}
+
+/// Bí danh vật tư: tên như nhà cung cấp hay in trên phiếu. Chỉ thêm khi người kiểm chọn vật tư cho một dòng.
+model MaterialAlias {
+  id          String   @id @default(uuid()) @db.Uuid
+  materialId  String   @db.Uuid
+  alias       String
+  /// Tên đã chuẩn hóa (bỏ dấu, khoảng trắng, chữ thường) để so khớp.
+  normalized  String
+  /// null = dùng cho mọi nhà cung cấp.
+  partnerId   String?  @db.Uuid
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([normalized])
+  @@index([materialId])
 }

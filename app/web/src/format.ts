@@ -109,6 +109,10 @@ export const LABELS: Record<string, string> = {
   UP: 'Làm tròn lên',
   // M2: nhật ký thi công
   CHO_XAC_NHAN: 'Chờ xác nhận',
+  // M22-7: lần đọc phiếu
+  DANG_DOC: 'Đang đọc',
+  CHO_KIEM: 'Chờ kiểm',
+  DA_TAO_NHAP: 'Đã tạo nháp',
   CA_NGAY: 'Ca ngày',
   CA_DEM: 'Ca đêm',
   // GL-2b: mã ca của danh mục mặc định (tên thật lấy từ cấu hình khi có).

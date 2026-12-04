@@ -24,6 +24,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DAT: 'dat',
   DA_XAC_NHAN: 'dat',
   DA_DUYET: 'dat',
+  DA_TAO_NHAP: 'dat', // M22-7: lần đọc phiếu đã tạo phiếu nhập nháp / hóa đơn
   DA_CHO_THI_CONG_LAI: 'dat',
   DA_KY: 'dat',
   DA_CHOT: 'dat',
@@ -94,6 +95,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   CHO_DUYET: 'cho',
   CHO_DUYET_KET_QUA: 'cho',
   CHO_XAC_NHAN: 'cho',
+  CHO_KIEM: 'cho', // M22-7: lần đọc phiếu chờ người kiểm
   CHO_TRA_LOI: 'cho',
   CHO_LAP: 'cho',
   CHO_DANH_GIA: 'cho',
@@ -194,6 +196,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
 
   // Tím – xanh dương (tin): thông tin, đang thực hiện, đang theo dõi, đã gửi, đã nộp, đã xuất, mới, kế hoạch.
   DANG_LAM: 'tin',
+  DANG_DOC: 'tin', // M22-7: lần đọc phiếu đang đọc chữ
   DANG_THI_CONG: 'tin',
   DANG_LAP: 'tin',
   DANG_THEO_DOI: 'tin',
