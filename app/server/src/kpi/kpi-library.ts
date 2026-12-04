@@ -6,6 +6,8 @@
 // - Chỉ tiêu tự động áp cho đối tượng DU_AN. Bộ của đơn vị dùng chỉ tiêu nhập tay (bản này chưa gom số liệu theo đơn vị).
 // - M18-1b: thêm GIA_TRI_THANH_TOAN_CHOT_KY (M4) và VUOT_DINH_MUC (M9-2); mọi chỉ tiêu tự động đều có hàm tính.
 // - M21-11b (docs/54 mục 10): thêm SAN_LUONG_KY, HOAN_THANH_KE_HOACH_SAN_LUONG, TY_SUAT_LAI_GOP, HAO_HUT_VUOT (hàm ở kpi-output.ts).
+// - M23-7 (docs/56 mục 4.7; docs/51 M18): sáu chỉ tiêu an toàn AT_* đọc hàm của src/safety/safety-metrics.ts (chỉ số nội bộ; không trả số
+//   ngày nghỉ của ai — PL-17). Chỉ số "tại một ngày" (ngày không tai nạn, tồn tại quá hạn) tính ở cuối kỳ, không quá hôm nay.
 import { can, type UserContext } from '../access/user-context.js';
 import { periodValueOf } from '../cashflow/cashflow-queries.js';
 import { ownShare } from '../cashflow/debt-calc.js';
@@ -19,6 +21,9 @@ import { scaled } from '../stock/stock-queries.js';
 import { linkPath } from '../work/work-links.js';
 import { ratioBp, type KpiDirection, type KpiUnit } from './kpi-calc.js';
 import { haoHutVuot, hoanThanhKeHoachSanLuong, sanLuongKy, tySuatLaiGop } from './kpi-output.js';
+import { safetyConfig } from '../safety/safety-config.js';
+import { asOfDay, briefingRateOf, daysWithoutAccidentOf, frequencyOf, inspectionOnTimeOf, manhoursOf, overdueSafetyIssuesOf } from '../safety/safety-metrics.js';
+import { vnIsoDay } from '../safety/safety-metrics-calc.js';
 
 export interface KpiRecord {
   loai: string;
@@ -307,6 +312,46 @@ async function suCoAnToan(ctx: KpiContext): Promise<KpiResult> {
   return { value: BigInt(incidents.length), records, masked: false, note: `Theo mức: nhẹ ${bySeverity.NHE}, trung bình ${bySeverity.TRUNG_BINH}, nặng ${bySeverity.NANG}.` };
 }
 
+// ---------------------------------------------------------------- M23-7: chỉ tiêu an toàn (docs/56 mục 4.7)
+
+const vnTodayDate = () => new Date(`${vnIsoDay(new Date())}T00:00:00.000Z`);
+
+/** AT_GIO_CONG: tổng giờ công (giờ, làm tròn nửa lên) của thẻ chấm công đã duyệt trong kỳ; tháng chưa có thẻ thì giờ nhập tay. */
+async function atGioCong(ctx: KpiContext): Promise<KpiResult> {
+  const h = await manhoursOf(ctx.scoped, ctx.projectId, ctx.from, ctx.to);
+  const note = h.thangBoQuaNhapTay.length ? `Bỏ qua giờ nhập tay của tháng ${h.thangBoQuaNhapTay.join(', ')} vì đã có thẻ chấm công đã duyệt.` : undefined;
+  return { value: BigInt(h.gio), records: h.records, masked: false, ...(note ? { note } : {}) };
+}
+
+async function atNgayKhongTaiNan(ctx: KpiContext): Promise<KpiResult> {
+  const r = await daysWithoutAccidentOf(ctx.scoped, ctx.projectId, asOfDay(ctx.to, vnTodayDate()));
+  const note = r.soNgay === null ? 'Chưa có tai nạn mất ngày công và chưa biết ngày bắt đầu dự án (mốc khởi công hoặc ngày ký hợp đồng nhận thầu).' : `Tính từ ngày ${r.tinhTu}${r.coTaiNan ? ' (tai nạn mất ngày công gần nhất)' : ' (ngày bắt đầu dự án)'}.`;
+  return { value: r.soNgay === null ? null : BigInt(r.soNgay), records: r.records, masked: false, note };
+}
+
+async function atTanSuat(ctx: KpiContext): Promise<KpiResult> {
+  const config = await safetyConfig(ctx.prisma);
+  const r = await frequencyOf(ctx.scoped, ctx.projectId, ctx.from, ctx.to, config.heSoTanSuatGio);
+  const note = r.value === null ? 'Chưa có giờ công trong kỳ nên chưa tính được.' : `${r.soTaiNan} tai nạn mất ngày công × ${config.heSoTanSuatGio} ÷ giờ công.`;
+  return { value: r.value, records: r.records, masked: false, note };
+}
+
+async function atTyLeHop(ctx: KpiContext): Promise<KpiResult> {
+  const names = async (ids: string[]) => new Map((ids.length ? await ctx.prisma.crew.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map((c) => [c.id, c.name]));
+  const r = await briefingRateOf(ctx.scoped, names, ctx.projectId, ctx.from, ctx.to);
+  return { value: ratioBp(r.hit, r.total), records: r.records, masked: false };
+}
+
+async function atKiemTraDungHan(ctx: KpiContext): Promise<KpiResult> {
+  const r = await inspectionOnTimeOf(ctx.scoped, ctx.projectId, ctx.from, ctx.to, vnTodayDate());
+  return { value: ratioBp(r.hit, r.total), records: r.records, masked: false };
+}
+
+async function atTonTaiQuaHan(ctx: KpiContext): Promise<KpiResult> {
+  const r = await overdueSafetyIssuesOf(ctx.scoped, ctx.projectId, asOfDay(ctx.to, vnTodayDate()));
+  return { value: BigInt(r.tong), records: r.records, masked: false, note: `Trong đó nghiêm trọng: ${r.nghiemTrong}.` };
+}
+
 export const AUTO_KPIS: readonly AutoKpi[] = [
   { code: 'THU_TIEN_KY', name: 'Tiền thực thu trong kỳ', unit: 'DONG', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'DONG_TIEN_XEM', coHam: true, compute: thuTienKy, description: 'Cộng các bút toán thu (không hủy) có ngày trong kỳ của hợp đồng nhận thầu, chỉ phần việc của 368 trong liên danh. Không lấy số đề nghị thanh toán.' },
   { code: 'GIA_TRI_NGHIEM_THU_KY', name: 'Giá trị nghiệm thu trong kỳ', unit: 'DONG', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'DONG_TIEN_XEM', coHam: true, compute: giaTriNghiemThuKy, description: 'Cộng giá trị các biên bản nghiệm thu đạt đã ký có ngày nghiệm thu trong kỳ (theo đơn giá hợp đồng hiệu lực như bảng lũy kế nghiệm thu), phần 368.' },
@@ -324,6 +369,13 @@ export const AUTO_KPIS: readonly AutoKpi[] = [
   { code: 'HOAN_THANH_KE_HOACH_SAN_LUONG', name: 'Hoàn thành kế hoạch sản lượng', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: hoanThanhKeHoachSanLuong, description: 'Sản lượng thực hiện (thước đo cấu hình, mặc định theo nhật ký) chia kế hoạch sản lượng đã duyệt của các tháng trong kỳ, phần của 368.' },
   { code: 'TY_SUAT_LAI_GOP', name: 'Tỷ suất lãi gộp', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: 'HIEU_QUA_XEM', coHam: true, compute: tySuatLaiGop, description: 'Lãi gộp chia doanh thu phần 368 của các tháng trong kỳ (tháng đã chốt lấy bản chốt), như màn hình Hiệu quả. Số quản trị, không phải số kế toán.' },
   { code: 'HAO_HUT_VUOT', name: 'Vật tư vượt hao hụt cho phép', unit: 'SO_LUONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: haoHutVuot, description: 'Đếm vật tư có tỷ lệ hao hụt thi công trong kỳ vượt hao hụt cho phép (chưa cấu hình thì vượt ngưỡng mức 2 của định mức kho), như bảng Hao hụt.' },
+  // M23-7 (docs/56 mục 4.7): chỉ số an toàn nội bộ.
+  { code: 'AT_GIO_CONG', name: 'Giờ công (an toàn)', unit: 'SO_LUONG', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: atGioCong, description: 'Tổng giờ thường và làm thêm của thẻ chấm công đã duyệt trong kỳ (giờ, làm tròn nửa lên); tháng chưa có thẻ đã duyệt thì lấy giờ công nhập tay của tháng. Mẫu số của tỷ lệ tần suất.' },
+  { code: 'AT_NGAY_KHONG_TAI_NAN', name: 'Số ngày không có tai nạn mất ngày công', unit: 'NGAY', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: atNgayKhongTaiNan, description: 'Số ngày lịch từ tai nạn lao động gần nhất có số ngày nghỉ > 0 (chưa có thì từ ngày bắt đầu dự án) đến cuối kỳ (không quá hôm nay). Tai nạn không có ngày nghỉ không đặt lại.' },
+  { code: 'AT_TAN_SUAT', name: 'Tỷ lệ tần suất tai nạn (nội bộ)', unit: 'HE_SO', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: atTanSuat, description: 'Số tai nạn lao động có ngày nghỉ > 0 trong kỳ × hệ số cấu hình an toàn ÷ tổng giờ công; hai chữ số lẻ, chỉ để so sánh nội bộ (không phải chỉ số theo quy định).' },
+  { code: 'AT_TY_LE_HOP', name: 'Tỷ lệ họp an toàn đầu ca', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: atTyLeHop, description: 'Số ngày – tổ có buổi họp đầu ca đã ghi chia số ngày – tổ có thẻ chấm công đã duyệt trong kỳ.' },
+  { code: 'AT_KIEM_TRA_DUNG_HAN', name: 'Kiểm tra an toàn đúng hạn', unit: 'PHAN_VAN', direction: 'CAO_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: atKiemTraDungHan, description: 'Số lượt kiểm tra theo kế hoạch có hạn trong kỳ (đã qua hạn) được gửi phiếu đến hết ngày hạn, chia tổng số lượt đó.' },
+  { code: 'AT_TON_TAI_QUA_HAN', name: 'Tồn tại an toàn quá hạn', unit: 'SO_LUONG', direction: 'THAP_TOT', appliesTo: ['DU_AN'], moneyPermission: null, coHam: true, compute: atTonTaiQuaHan, description: 'Số tồn tại loại an toàn, môi trường (không hủy) quá hạn sửa mà chưa ghi đã sửa tại cuối kỳ (không quá hôm nay).' },
 ];
 
 export const AUTO_KPI_BY_CODE = new Map(AUTO_KPIS.map((k) => [k.code, k]));

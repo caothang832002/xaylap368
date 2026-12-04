@@ -10798,6 +10798,25 @@ model SafetyObservation {
 
 // ---------------------------------------------------------------- M23-6: huấn luyện an toàn và thẻ (docs/56 mục 3.6, 4.6)
 
+// ---------------------------------------------------------------- M23-7: chỉ số an toàn (docs/56 mục 4.7)
+
+/// Giờ công nhập tay theo tháng cho chỉ số an toàn — chỉ dùng cho tháng của dự án CHƯA có thẻ chấm công đã duyệt (M13); tháng đã có thẻ
+/// thì chỉ số lấy từ thẻ, dòng nhập tay bị bỏ qua (màn hình ghi rõ). Số nguyên giờ, không có tiền.
+model SafetyManhourEntry {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  /// Ngày đầu tháng (UTC 00:00).
+  month       DateTime @db.Date
+  hours       Int
+  note        String?
+  createdById String   @db.Uuid
+  updatedById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([projectId, month])
+}
+
 /// Nhóm đối tượng huấn luyện an toàn, vệ sinh lao động. Danh mục ĐỂ TRỐNG — pháp chế nhập theo văn bản gốc (PL-67, CHUA-DOI-CHIEU);
 /// dữ liệu giả lập chỉ có nhóm ghi rõ "giả lập".
 model SafetyTrainingGroup {

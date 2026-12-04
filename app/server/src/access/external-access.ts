@@ -288,6 +288,8 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
     case 'SafetyEventAction':
     case 'SafetyEventNote':
     case 'SafetyObservation':
+    // M23-7: giờ công nhập tay của chỉ số an toàn là số nội bộ.
+    case 'SafetyManhourEntry':
       return { id: KHONG_KHOP };
     case 'SafetyEvent':
       return safetyEventCondition(ctx);

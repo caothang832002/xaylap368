@@ -673,6 +673,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SafetyEventAction.createdById',
   'SafetyEventNote.authorId',
   'SafetyObservation.confirmedById',
+  // M23-7: người nhập, sửa giờ công tay của chỉ số an toàn — chứng từ an toàn, giữ.
+  'SafetyManhourEntry.createdById',
+  'SafetyManhourEntry.updatedById',
   // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
   'AssistantTerm.createdById',
   'AssistantTerm.confirmedById',

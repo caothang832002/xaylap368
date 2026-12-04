@@ -10,7 +10,7 @@ import { inProjectSet, projectsWith, type UserContext } from '../access/user-con
 import { cashflowConfig, contractDebt } from '../cashflow/debt-queries.js';
 import { changeReminders } from '../changes/changes-reminders.js';
 import { reminderKey } from '../deadlines/deadlines-calc.js';
-import { deadlineReminders } from '../deadlines/deadlines-queries.js';
+import { deadlineReminders, safetyOfficerInspectionReminders } from '../deadlines/deadlines-queries.js';
 import { confirmationDueDate, DEFAULT_DIARY_CONFIRM_DAYS, DIARY_CONFIRM_SETTING_KEY } from '../diary/diary-progress.js';
 import { fieldworkReminders } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -127,6 +127,8 @@ export class ReminderCenterService {
       ...(await keyPersonnelCertificateReminders(this.prisma, me, at, thresholds)),
       // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
       ...(await deadlineReminders(this.prisma, me, at, thresholds)),
+      // M23-7 (docs/56 mục 3.7): người phụ trách an toàn nhận nhắc kiểm định của dự án mình phụ trách (kể cả khi không có vai trò ở dự án).
+      ...(await safetyOfficerInspectionReminders(this.prisma, me, at, thresholds)),
       ...(await this.cashflowItems(me, at)),
       // M10-1 (docs/46): đề trình, hỏi đáp chờ trả lời và tồn tại chưa sửa đến gần hoặc quá hạn.
       ...(await fieldworkReminders(this.prisma, me, at)),

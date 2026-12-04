@@ -5,7 +5,8 @@
 // - Không có bảng bậc mặc định của phần mềm: người lập nhập.
 
 export type KpiDirection = 'CAO_TOT' | 'THAP_TOT';
-export type KpiUnit = 'PHAN_VAN' | 'DONG' | 'SO_LUONG' | 'NGAY';
+// M23-7: HE_SO — số hai chữ số lẻ lưu × 100 (tỷ lệ tần suất tai nạn nội bộ AT_TAN_SUAT).
+export type KpiUnit = 'PHAN_VAN' | 'DONG' | 'SO_LUONG' | 'NGAY' | 'HE_SO';
 export type KpiPeriodKind = 'THANG' | 'QUY' | 'NAM';
 
 export const WEIGHT_TOTAL_BP = 10_000;
