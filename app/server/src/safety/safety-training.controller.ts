@@ -8,19 +8,28 @@
 // - Trang tra QR: chỉ người đã đăng nhập; chỉ hiện khi người quét có quyền xem dự án nơi người lao động đang được điều động hôm nay
 //   (hoặc phòng an toàn cấp công ty). Người ngoài dự án quét: "không tìm thấy" (không lộ có hay không).
 // - Đủ điều kiện theo ngày cho một loại việc (safety-training-calc.ts).
-// Phần còn lại (khóa phổ biến nội quy tự tạo theo dự án và sinh TrainingAttendance từ cờ buổi họp, nhắc thẻ sắp hết hạn và huấn luyện lại,
-// gợi ý kế hoạch đào tạo năm, chuyển chứng chỉ vận hành máy của Worker.certificates về bảng chung) ở việc M23-6b.
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+// M23-6b: khóa phổ biến nội quy theo dự án (safety-induction.ts — buổi họp có cờ sinh TrainingAttendance), gợi ý kế hoạch đào tạo năm cho
+// người đến chu kỳ huấn luyện lại, bản quét thẻ (Attachment entityType EmployeeCertificate, chỉ đọc, ghi qua đây — đường dẫn /tep chung không
+// trả loại này). Nhắc thẻ sắp hết hạn và huấn luyện lại ở safety-training-reminders.ts.
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
+import { uploadDir } from '../attachments/attachments.controller.js';
+import { chatFileName, inspectChatFile } from '../chat/chat-files.js';
 import { nhanSuConfig } from '../personnel/hr-config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { inductedWorkerIds } from './safety-briefing-calc.js';
 import { NO_REGULATION_TEXT, PL67_CODE } from './safety-config.js';
+import { ensureInductionCourse } from './safety-induction.js';
+import { retrainingSuggestions } from './safety-training-reminders.js';
 import { certificateValidOn, eligibility, newQrToken, type TrainingPersonLite, type TrainingRequirementLite } from './safety-training-calc.js';
 
 const zText = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -55,6 +64,11 @@ const WorkerCardInput = z.object({
   ngayHetHan: zDate.nullable().optional(),
   ghiChu: zText(2000),
 }).strict().refine((v) => !v.ngayCap || !v.ngayHetHan || v.ngayCap <= v.ngayHetHan, { message: 'Ngày hết hạn phải sau ngày cấp.', path: ['ngayHetHan'] });
+
+/** Bản quét thẻ: ảnh hoặc PDF, tối đa 10 MB. */
+const CARD_SCAN_MAX_BYTES = 10 * 1024 * 1024;
+const CARD_SCAN_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+export const CARD_SCAN_ENTITY = 'EmployeeCertificate';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 function vnToday(at: Date = new Date()): Date {
@@ -162,11 +176,13 @@ export class SafetyTrainingController {
     const [certs, cfg] = await Promise.all([this.certsOf(person), nhanSuConfig(this.prisma)]);
     const label = (code: string) => cfg.loaiChungChi.find((t) => t.ma === code)?.ten ?? code;
     const result = await this.eligibilityOf(person, day, null, label);
+    const scans = certs.length ? await this.prisma.attachment.findMany({ where: { entityType: CARD_SCAN_ENTITY, entityId: { in: certs.map((c) => c.id) } }, select: { entityId: true } }) : [];
+    const scanned = new Set(scans.map((a) => a.entityId));
     return {
       congNhanId: person.workerId, nhanVienId: person.employeeId, hoTen: person.fullName, nhomId: person.groupId, nghe: person.trade,
       chungChi: certs.map((c) => ({
         id: c.id, loai: c.certType, tenLoai: label(c.certType), so: c.number, noiCap: c.issuer, ngayCap: iso(c.issueDate), ngayHetHan: iso(c.expiryDate),
-        conHan: certificateValidOn(c, day), nguon: c.source, chuThe: c.workerId ? 'CONG_NHAN' : 'NHAN_VIEN', coMaQr: Boolean(c.qrToken),
+        conHan: certificateValidOn(c, day), nguon: c.source, chuThe: c.workerId ? 'CONG_NHAN' : 'NHAN_VIEN', coMaQr: Boolean(c.qrToken), coAnhThe: scanned.has(c.id),
       })),
       duDieuKien: { ngay: iso(day), ...result, ghiChu: result.trangThai === 'CHUA_CO_YEU_CAU' ? 'Chưa có yêu cầu huấn luyện áp cho người này. ' + NO_REGULATION_TEXT : null },
     };
@@ -252,6 +268,7 @@ export class SafetyTrainingController {
     const label = (code: string) => cfg.loaiChungChi.find((t) => t.ma === code)?.ten ?? code;
     const inductedOf = new Map(inducted);
     const workTypes = await this.prisma.hazardousWorkType.findMany({ where: { active: true }, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+    const scan = await this.latestScan(c.id);
     const eligible: { ma: string; ten: string }[] = [];
     let anyRequirement = false;
     for (const w of workTypes) {
@@ -262,12 +279,98 @@ export class SafetyTrainingController {
     return {
       hoTen: person.fullName,
       to: crew?.name ?? null,
-      anhThe: null,
+      anhThe: scan ? `an-toan/chung-chi/${c.id}/anh-the` : null,
       the: { loai: c.certType, tenLoai: label(c.certType), so: c.number, ngayHetHan: iso(c.expiryDate), conHan: certificateValidOn(c, today) },
       duAn: projects.map((p) => ({ duAnId: p.id, ma: p.code, ten: p.name, daPhoBienNoiQuy: inductedOf.get(p.id) ?? null })),
       loaiViecDuDieuKien: eligible,
       ghiChu: anyRequirement ? null : `Chưa có yêu cầu huấn luyện theo loại việc. ${NO_REGULATION_TEXT}`,
     };
+  }
+
+  /** M23-6b: đính kèm bản quét thẻ, chứng chỉ (thẻ do đơn vị huấn luyện bên ngoài cấp). Ảnh JPEG/PNG/WebP hoặc PDF. Gửi lại thì bản mới thay bản cũ khi xem. */
+  @Post('an-toan/chung-chi/:id/anh-the')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: CARD_SCAN_MAX_BYTES } }))
+  async uploadScan(@CurrentUser() me: UserContext, @Param('id') id: string, @UploadedFile() file: { buffer?: Buffer; originalname?: string } | undefined) {
+    this.requireEdit(me);
+    const c = zUuid.safeParse(id).success ? await this.prisma.employeeCertificate.findUnique({ where: { id }, select: { id: true } }) : null;
+    if (!c) throw new NotFoundException('Không tìm thấy chứng chỉ.');
+    if (!file?.buffer?.length) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
+    const fileName = chatFileName(file.originalname ?? 'the');
+    const checked = inspectChatFile(fileName, file.buffer);
+    if (!checked.ok) throw new BadRequestException(checked.message);
+    if (!CARD_SCAN_TYPES.includes(checked.mimeType)) throw new BadRequestException('Bản quét thẻ phải là ảnh (JPEG, PNG, WebP) hoặc PDF.');
+    const hash = createHash('sha256').update(file.buffer).digest('hex');
+    const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
+    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
+    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    const a = await this.prisma.$transaction(async (tx) => {
+      const a = await tx.attachment.create({ data: { projectId: null, entityType: CARD_SCAN_ENTITY, entityId: id, fileName, mimeType: checked.mimeType, size: file.buffer!.length, sha256: hash, storageKey, uploadedById: me.userId } });
+      await writeAudit(tx, { entityType: 'EmployeeCertificate', entityId: id, action: 'THEM_ANH_THE', projectId: null, userId: me.userId, after: { tepId: a.id, tenTep: fileName } });
+      return a;
+    });
+    return { chungChiId: id, tepId: a.id, tenTep: a.fileName, loai: a.mimeType, duongDan: `an-toan/chung-chi/${id}/anh-the` };
+  }
+
+  /** Xem bản quét thẻ mới nhất: người xem huấn luyện an toàn. */
+  @Get('an-toan/chung-chi/:id/anh-the')
+  async downloadScan(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
+    this.requireView(me);
+    const a = zUuid.safeParse(id).success ? await this.latestScan(id) : null;
+    if (!a) throw new NotFoundException('Chứng chỉ chưa có bản quét thẻ.');
+    let content: Buffer;
+    try {
+      content = await readFile(join(uploadDir(), a.storageKey));
+    } catch {
+      throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
+    }
+    if (createHash('sha256').update(content).digest('hex') !== a.sha256) throw new ConflictException('Tệp trên máy chủ không khớp mã băm đã lưu.');
+    return new StreamableFile(content, { type: a.mimeType, disposition: `inline; filename*=UTF-8''${encodeURIComponent(a.fileName)}` });
+  }
+
+  // ---------------------------------------------------------------- Phổ biến nội quy theo dự án, gợi ý kế hoạch đào tạo năm (M23-6b)
+
+  /** Khóa phổ biến nội quy công trường của dự án (null khi chưa tạo). */
+  @Get('du-an/:projectId/an-toan/khoa-pho-bien-noi-quy')
+  async inductionCourse(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+    await this.visibleProject(me, projectId);
+    if (!can(me, 'AN_TOAN_XEM', projectId) && !can(me, 'HUAN_LUYEN_AT_SUA', projectId)) throw new ForbiddenException('Bạn không có quyền xem huấn luyện an toàn của dự án (cần quyền AN_TOAN_XEM).');
+    const course = await this.prisma.trainingCourse.findUnique({ where: { projectId } });
+    if (!course) return { khoa: null, soBuoi: 0, soNguoiDaPhoBien: 0 };
+    const [sessions, people] = await Promise.all([
+      this.prisma.trainingSession.count({ where: { courseId: course.id } }),
+      this.prisma.trainingAttendance.findMany({ where: { present: true, session: { courseId: course.id } }, distinct: ['workerId', 'employeeId'], select: { workerId: true, employeeId: true } }),
+    ]);
+    return { khoa: { id: course.id, ma: course.code, ten: course.name, loai: course.kind }, soBuoi: sessions, soNguoiDaPhoBien: people.length };
+  }
+
+  /** Tạo khóa phổ biến nội quy cho dự án (đã có thì trả khóa đã có). Người phụ trách huấn luyện hoặc người lập họp đầu ca của dự án. */
+  @Post('du-an/:projectId/an-toan/khoa-pho-bien-noi-quy')
+  async createInductionCourse(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+    await this.visibleProject(me, projectId);
+    if (me.external || (!can(me, 'HUAN_LUYEN_AT_SUA', projectId) && !can(me, 'HOP_AN_TOAN_LAP', projectId))) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền HUAN_LUYEN_AT_SUA hoặc HOP_AN_TOAN_LAP).');
+    }
+    const { course, created } = await this.prisma.$transaction(async (tx) => {
+      const r = await ensureInductionCourse(tx, projectId, me.userId);
+      if (r.created) await writeAudit(tx, { entityType: 'TrainingCourse', entityId: r.course.id, action: 'TAO', projectId, userId: me.userId, after: r.course });
+      return r;
+    });
+    return { khoa: { id: course.id, ma: course.code, ten: course.name, loai: course.kind }, moiTao: created };
+  }
+
+  /**
+   * Gợi ý kế hoạch đào tạo năm (M19) từ chu kỳ huấn luyện lại (docs/56 mục 4.6): theo yêu cầu, người sẽ đến chu kỳ trong năm, khóa, quý dự kiến.
+   * Chỉ gợi ý — người lập kế hoạch tự thêm dòng. Chưa có yêu cầu có chu kỳ → danh sách trống, ghi "chưa có quy định được nhập".
+   */
+  @Get('dao-tao/ke-hoach/goi-y-huan-luyen-lai')
+  async retrainingPlan(@CurrentUser() me: UserContext, @Query('nam') nam?: string) {
+    if (me.external || (!canAnywhere(me, 'DAO_TAO_SUA') && !canAnywhere(me, 'HUAN_LUYEN_AT_SUA'))) throw new ForbiddenException('Bạn không có quyền lập kế hoạch đào tạo (cần quyền DAO_TAO_SUA).');
+    const now = new Date();
+    const year = nam === undefined ? Number(vnToday(now).toISOString().slice(0, 4)) : Number(nam);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new BadRequestException('Năm không hợp lệ.');
+    const lines = await retrainingSuggestions(this.prisma, year, now);
+    const anyCycle = lines.length > 0 || (await this.prisma.safetyTrainingRequirement.count({ where: { active: true, retrainMonths: { not: null } } })) > 0;
+    return { nam: year, dong: lines, ghiChu: anyCycle ? null : `Chưa có yêu cầu huấn luyện có chu kỳ. ${NO_REGULATION_TEXT}`, maQuyTac: PL67_CODE, trangThaiPhapLy: 'CHUA-DOI-CHIEU' };
   }
 
   /** Đủ điều kiện của một người cho một loại việc tại ngày (docs/56 mục 4.6). Chỉ cảnh báo, không chặn. */
@@ -288,6 +391,15 @@ export class SafetyTrainingController {
   }
 
   // ---------------------------------------------------------------- Nội bộ
+
+  private latestScan(certificateId: string) {
+    return this.prisma.attachment.findFirst({ where: { entityType: CARD_SCAN_ENTITY, entityId: certificateId }, orderBy: { createdAt: 'desc' } });
+  }
+
+  private async visibleProject(me: UserContext, projectId: string) {
+    const p = zUuid.safeParse(projectId).success ? await this.prisma.forUser(me).project.findUnique({ where: { id: projectId }, select: { id: true } }) : null;
+    if (!p) throw new NotFoundException('Không tìm thấy dự án.');
+  }
 
   private requireView(me: UserContext) {
     if (me.external) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');

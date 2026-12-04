@@ -54,6 +54,12 @@ import {
 
 export const MAX_BYTES = 50 * 1024 * 1024;
 
+/**
+ * Tệp chỉ đọc qua bộ điều khiển riêng, không qua /tep chung: tin nhắn (M29-3, kiểm thành viên) và bản quét thẻ an toàn của người lao động
+ * (M23-6b, EmployeeCertificate — dữ liệu cá nhân PL-17, đọc qua an-toan/chung-chi/:id/anh-the).
+ */
+const PRIVATE_FILE_OWNERS = new Set(['ChatMessage', 'EmployeeCertificate']);
+
 export function uploadDir(): string {
   return resolve(process.env.UPLOAD_DIR ?? 'uploads');
 }
@@ -400,7 +406,7 @@ export class AttachmentsController {
       throw new BadRequestException('Cần chỉ rõ doiTuong và doiTuongId.');
     }
     // M29-3 (docs/62 mục 4.8): tệp tin nhắn không đi qua đường dẫn này. Người có quyền dự án vẫn không đọc cuộc trò chuyện mình không tham gia.
-    if (entityType === 'ChatMessage') throw new NotFoundException('Không tìm thấy tệp.');
+    if (PRIVATE_FILE_OWNERS.has(entityType)) throw new NotFoundException('Không tìm thấy tệp.');
     const scoped = this.prisma.forUser(me);
     await this.assertExternalMay(me, scoped, entityType, entityId, 'read');
     await this.hideRestricted(me, entityType, entityId, null);
@@ -544,7 +550,7 @@ export class AttachmentsController {
   /** Ảnh của chứng từ có ảnh hiện trường, người xem được và có quyền đính kèm vào chứng từ đó. */
   private async evidenceTarget(me: UserContext, id: string) {
     const attachment = zUuid.safeParse(id).success ? await this.prisma.forUser(me).attachment.findUnique({ where: { id } }) : null;
-    if (!attachment || attachment.entityType === 'ChatMessage') throw new NotFoundException('Không tìm thấy tệp.');
+    if (!attachment || PRIVATE_FILE_OWNERS.has(attachment.entityType)) throw new NotFoundException('Không tìm thấy tệp.');
     if (!EVIDENCE_OWNERS[attachment.entityType] || !ATTACHABLE[attachment.entityType]) {
       throw new BadRequestException('Tệp của mục này không xóa hay đánh dấu được qua đường dẫn này.');
     }
@@ -600,7 +606,7 @@ export class AttachmentsController {
       : null;
     if (!attachment) throw new NotFoundException('Không tìm thấy tệp.');
     // M29-3: tải tệp tin nhắn chỉ qua /lien-lac, sau khi kiểm thành viên.
-    if (attachment.entityType === 'ChatMessage') throw new NotFoundException('Không tìm thấy tệp.');
+    if (PRIVATE_FILE_OWNERS.has(attachment.entityType)) throw new NotFoundException('Không tìm thấy tệp.');
     await this.assertExternalMay(me, this.prisma.forUser(me), attachment.entityType, attachment.entityId, 'read');
     await this.hideRestricted(me, attachment.entityType, attachment.entityId, attachment.projectId);
     // M25-1: tệp Excel của bản báo cáo đã lưu kiểm đúng quyền cột nhạy cảm để người bị che giá không tải qua /tep/:id.

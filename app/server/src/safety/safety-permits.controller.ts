@@ -392,7 +392,7 @@ export class SafetyPermitsController {
     const machineLines = machinesOf(p);
     const operatorIds = machineLines.map((m) => m.nguoiVanHanhId).filter((v): v is string => Boolean(v));
     const [workers, employees, machines, equipment] = await Promise.all([
-      this.prisma.worker.findMany({ where: { id: { in: [...new Set([...p.workerIds, ...operatorIds])] } }, select: { id: true, fullName: true, employeeId: true, certificates: true } }),
+      this.prisma.worker.findMany({ where: { id: { in: [...new Set([...p.workerIds, ...operatorIds])] } }, select: { id: true, fullName: true, employeeId: true } }),
       p.employeeIds.length ? this.prisma.employee.findMany({ where: { id: { in: p.employeeIds } }, select: { id: true, fullName: true } }) : [],
       machineLines.length ? this.prisma.machine.findMany({ where: { id: { in: machineLines.map((m) => m.mayId) } }, select: { id: true, code: true, name: true, machineType: true, requiresInspection: true } }) : [],
       p.equipmentIds.length ? scoped.equipment.findMany({ where: { id: { in: p.equipmentIds } }, select: { id: true, code: true, name: true, requiresInspection: true } }) : [],
@@ -427,10 +427,8 @@ export class SafetyPermitsController {
       const m = machines.find((x) => x.id === line.mayId);
       const op = line.nguoiVanHanhId ? workerOf.get(line.nguoiVanHanhId) : undefined;
       if (!m || !op) continue;
-      const all = [
-        ...(Array.isArray(op.certificates) ? op.certificates : []),
-        ...certsOf(op.employeeId, op.id).filter((c) => c.machineType).map((c) => ({ loaiMay: c.machineType!, so: c.number, hetHan: c.expiryDate ? c.expiryDate.toISOString().slice(0, 10) : null })),
-      ];
+      // M23-6b: một nguồn — bảng chứng chỉ chung (theo công nhân và hồ sơ nhân viên đã nối); Worker.certificates đã chuyển về đây.
+      const all = certsOf(op.employeeId, op.id).filter((c) => c.machineType).map((c) => ({ loaiMay: c.machineType!, so: c.number, hetHan: c.expiryDate ? c.expiryDate.toISOString().slice(0, 10) : null }));
       const problem = operatorCertificateProblem(all, m.machineType, endDay);
       const details = { mayId: m.id, congNhanId: op.id };
       if (problem) {

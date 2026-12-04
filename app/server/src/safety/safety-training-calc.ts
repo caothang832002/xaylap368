@@ -57,10 +57,33 @@ export function certificateValidOn(c: CertificateLite, day: Date): boolean {
 
 /** Đến chu kỳ huấn luyện lại: ngày cấp + số tháng ≤ ngày xét. Chu kỳ trống hoặc chưa có ngày cấp thì không nhắc. */
 export function dueForRetraining(issueDate: Date | null, months: number | null, day: Date): boolean {
-  if (!issueDate || !months || months <= 0) return false;
+  const due = retrainDueDate(issueDate, months);
+  return due !== null && dayKey(due) <= dayKey(day);
+}
+
+/** M23-6b: ngày đến chu kỳ huấn luyện lại = ngày cấp + số tháng; trống khi không có chu kỳ hoặc ngày cấp. */
+export function retrainDueDate(issueDate: Date | null, months: number | null): Date | null {
+  if (!issueDate || !months || months <= 0) return null;
   const due = new Date(issueDate.getTime());
   due.setUTCMonth(due.getUTCMonth() + months);
-  return dayKey(due) <= dayKey(day);
+  return due;
+}
+
+/**
+ * M23-6b (docs/56 mục 3.7): thẻ, chứng chỉ an toàn cần nhắc — lấy chứng chỉ có hạn xa nhất của từng loại; hết hạn trong vòng `days` ngày tới
+ * (hoặc đã hết hạn) thì nhắc. Có một chứng chỉ cùng loại không hạn thì không nhắc. Trả { loai, hetHan, conNgay } (conNgay âm = đã quá).
+ */
+export function expiringCertificates(certs: readonly CertificateLite[], types: ReadonlySet<string>, day: Date, days: number): { loai: string; hetHan: Date; conNgay: number }[] {
+  const out: { loai: string; hetHan: Date; conNgay: number }[] = [];
+  const today = Date.parse(`${dayKey(day)}T00:00:00.000Z`);
+  for (const type of types) {
+    const same = certs.filter((c) => c.certType === type);
+    if (!same.length || same.some((c) => !c.expiryDate)) continue;
+    const last = same.map((c) => c.expiryDate!).sort((a, b) => b.getTime() - a.getTime())[0];
+    const left = Math.round((Date.parse(`${dayKey(last)}T00:00:00.000Z`) - today) / 86_400_000);
+    if (left <= days) out.push({ loai: type, hetHan: last, conNgay: left });
+  }
+  return out;
 }
 
 export function eligibility(

@@ -3811,8 +3811,8 @@ model Worker {
   /// Bậc thợ (tùy chọn).
   grade        Int?
   kind         WorkerKind
-  /// Chứng chỉ vận hành máy: [{ loaiMay, so, hetHan }] — dữ liệu nhập, phần mềm không tự suy (PL-54).
-  certificates Json       @default("[]")
+  // M23-6b (docs/56 mục 10; docs/49): chứng chỉ vận hành máy không còn lưu ở đây — đã chuyển về EmployeeCertificate (workerId, machineType)
+  // để PL-54 và PL-67 đọc một nguồn.
   startDate    DateTime?  @db.Date
   endDate      DateTime?  @db.Date
   active       Boolean    @default(true)
@@ -8196,6 +8196,8 @@ model TrainingCourse {
   certValidityMonths Int?
   /// Thời lượng (giờ).
   durationHours      Int?
+  /// M23-6b (docs/56 mục 3.6): khóa "phổ biến nội quy công trường" của một dự án (mỗi dự án một khóa, tạo tự động).
+  projectId          String?  @unique @db.Uuid
   active             Boolean  @default(true)
   createdById        String?  @db.Uuid
   createdAt          DateTime @default(now())
@@ -8260,6 +8262,8 @@ model TrainingSession {
   partnerId            String?  @db.Uuid
   actualCost           BigInt   @default(0)
   note                 String?
+  /// M23-6b: buổi phổ biến nội quy sinh từ buổi họp đầu ca có cờ phổ biến nội quy (mỗi buổi họp một buổi đào tạo).
+  safetyBriefingId     String?  @unique @db.Uuid
   createdById          String?  @db.Uuid
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt

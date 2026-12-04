@@ -170,7 +170,9 @@ describe.skipIf(!hasDatabase)('M13-4: máy thi công qua API (PostgreSQL)', () =
     const fine = await call('post', equipmentDept, '/may', machineBody({ ten: 'Máy lu giả lập', loaiMay: 'Máy lu', canKiemDinh: false }), 201);
     const crew = await t.prisma.crew.create({ data: { code: uniq('TO'), name: 'Tổ máy giả lập', kind: 'CUA_368', costMode: 'THEO_CONG' } });
     const noCert = await t.prisma.worker.create({ data: { code: uniq('CN'), fullName: 'Lái máy chưa chứng chỉ giả lập', trade: 'Lái máy', kind: 'BIEN_CHE', crewId: crew.id } });
-    const certified = await t.prisma.worker.create({ data: { code: uniq('CN'), fullName: 'Lái máy có chứng chỉ giả lập', trade: 'Lái máy', kind: 'BIEN_CHE', crewId: crew.id, certificates: [{ loaiMay: 'Máy lu', so: 'CC-GL-01', hetHan: '2030-01-01' }] } });
+    const certified = await t.prisma.worker.create({ data: { code: uniq('CN'), fullName: 'Lái máy có chứng chỉ giả lập', trade: 'Lái máy', kind: 'BIEN_CHE', crewId: crew.id } });
+    // M23-6b: chứng chỉ vận hành máy ở bảng chứng chỉ chung (chủ thể công nhân).
+    await t.prisma.employeeCertificate.create({ data: { workerId: certified.id, certType: 'VAN_HANH_MAY', machineType: 'Máy lu', number: 'CC-GL-01', expiryDate: new Date('2030-01-01T00:00:00.000Z') } });
     const people = [noCert.id, certified.id].map((id) => ({ congNhanId: id, coMat: 'CO_MAT', phutThuong: 480 }));
     const labor = [noCert.id, certified.id].map((id) => ({ congNhanId: id, hangMucId: wbsId, phutThuong: 480 }));
     const body = {

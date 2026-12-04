@@ -20,7 +20,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { equipmentEligibility } from '../deadlines/deadlines-calc.js';
 import { dispatchWarnings } from '../machines/dispatch-service.js';
 import { meterMismatch, operatorCertificateProblem, parseMeter } from '../machines/machine-calc.js';
-import { nhanSuConfig } from '../personnel/hr-config.js';
+import { operatorCertificates } from '../machines/operator-certificates.js';
 import { machineConfig } from '../machines/machines.controller.js';
 import { laborConfig, shiftConfig } from './labor.controller.js';
 import { resolveShift, shiftCodeOf, shiftEndMinutes, shiftLabel, shiftWhere, type ShiftConfig } from './shift-config.js';
@@ -602,24 +602,17 @@ export class TimesheetsController {
     const [machines, inspections, operators, config, pl11, pl54] = await Promise.all([
       this.prisma.machine.findMany({ where: { id: { in: ids } } }),
       this.prisma.equipmentInspection.findMany({ where: { machineId: { in: ids } } }),
-      operatorIds.length ? this.prisma.worker.findMany({ where: { id: { in: operatorIds } }, select: { id: true, fullName: true, certificates: true, employeeId: true } }) : [],
+      operatorIds.length ? this.prisma.worker.findMany({ where: { id: { in: operatorIds } }, select: { id: true, fullName: true, employeeId: true } }) : [],
       machineConfig(this.prisma),
       this.rules.findRule(PL11_MACHINE_RULE, { date: sheet.date, fundingSource: null }),
       this.rules.findRule(PL54_RULE, { date: sheet.date, fundingSource: null }),
     ]);
     const machineOf = new Map(machines.map((m) => [m.id, m]));
     const operatorOf = new Map(operators.map((o) => [o.id, o]));
-    // M19-7b (docs/52 mục 4.7; PL-54 CHUA-DOI-CHIEU, chỉ cảnh báo): công nhân đã nối hồ sơ nhân viên — đọc thêm chứng chỉ vận hành máy
-    // ở hồ sơ (EmployeeCertificate, loại có cờ vanHanhMay); chứng chỉ ghi ở Worker vẫn được đọc như trước.
-    const linked = operators.map((o) => o.employeeId).filter((v): v is string => Boolean(v));
-    const machineCertTypes = linked.length ? (await nhanSuConfig(this.prisma)).loaiChungChi.filter((t) => t.vanHanhMay).map((t) => t.ma) : [];
-    const profileCerts = linked.length && machineCertTypes.length
-      ? await this.prisma.employeeCertificate.findMany({ where: { employeeId: { in: linked }, certType: { in: machineCertTypes }, machineType: { not: null } }, select: { employeeId: true, machineType: true, number: true, expiryDate: true } })
-      : [];
-    const certificatesOf = (o: (typeof operators)[number]) => [
-      ...(Array.isArray(o.certificates) ? o.certificates : []),
-      ...profileCerts.filter((c) => c.employeeId === o.employeeId).map((c) => ({ loaiMay: c.machineType!, so: c.number, hetHan: c.expiryDate ? c.expiryDate.toISOString().slice(0, 10) : null })),
-    ];
+    // PL-54 (CHUA-DOI-CHIEU, chỉ cảnh báo): chứng chỉ vận hành máy đọc một nguồn — bảng chứng chỉ chung (theo công nhân và hồ sơ nhân viên
+    // đã nối). M23-6b chuyển dữ liệu cũ ở Worker.certificates về bảng này.
+    const operatorCerts = await operatorCertificates(this.prisma, operators);
+    const certificatesOf = (o: (typeof operators)[number]) => operatorCerts.get(o.id) ?? [];
     const canhBao: string[] = [];
     const checks: RuleCheck[] = [];
     const runOf = (id: string) => lines.filter((l) => l.machineId === id).reduce((s, l) => s + l.runMinutes, 0);
@@ -653,7 +646,27 @@ export class TimesheetsController {
         } else if (op) checks.push(checkResult(PL54_RULE, pl54, false, `${op.fullName} có chứng chỉ vận hành loại máy ${m.machineType}.`, { mayId: m.id, congNhanId: op.id }));
       }
     });
+    canhBao.push(...(await this.preShiftCheckWarnings(sheet, ids, machineOf)));
     return { canhBao, checks };
+  }
+
+  /**
+   * M23-6b (docs/56 mục 10; docs/49): máy trên thẻ có phiếu kiểm tra an toàn (gắn máy, đã gửi) cùng ngày, cùng dự án mà có mục không đạt
+   * → cảnh báo trên thẻ, không chặn duyệt.
+   */
+  private async preShiftCheckWarnings(sheet: SheetRow, machineIds: readonly string[], machineOf: ReadonlyMap<string, { code: string; name: string }>): Promise<string[]> {
+    if (!machineIds.length) return [];
+    // Ngày thẻ theo giờ Việt Nam: [00:00, 24:00) +07.
+    const from = new Date(sheet.date.getTime() - 7 * 3600_000);
+    const to = new Date(from.getTime() + 24 * 3600_000);
+    const failed = await this.prisma.safetyInspection.findMany({
+      where: { projectId: sheet.projectId, machineId: { in: [...machineIds] }, status: 'DA_GUI', inspectedAt: { gte: from, lt: to }, results: { some: { result: 'KHONG_DAT' } } },
+      select: { machineId: true, number: true }, orderBy: { inspectedAt: 'asc' },
+    });
+    return failed.map((i) => {
+      const m = machineOf.get(i.machineId!);
+      return `Máy ${m ? `${m.code} – ${m.name}` : ''}: phiếu kiểm tra ${i.number} cùng ngày có mục không đạt (kiểm tra trước ca — chỉ cảnh báo).`;
+    });
   }
 
   private async view(scoped: ScopedPrisma, me: UserContext, sheet: SheetRow) {

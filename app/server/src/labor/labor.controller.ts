@@ -13,6 +13,7 @@ import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
+import { nhanSuConfig } from '../personnel/hr-config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DEFAULT_SHIFT_CONFIG, SHIFT_LEGAL_NOTE, SHIFT_SETTING_KEY, ShiftConfigInput, shiftConfigOf, type ShiftConfig } from './shift-config.js';
 import { DEFAULT_LABOR_CONFIG, defaultCostMode, LABOR_SETTING_KEY, LaborConfigInput, laborConfigOf, laborRateAt, type LaborConfig, type RateRow } from './labor-calc.js';
@@ -305,11 +306,12 @@ export class LaborController {
       const created = await this.prisma.$transaction(async (tx) => {
         const row = await tx.worker.create({
           data: {
-            code: input.ma, fullName: input.hoTen, crewId: input.toDoiId ?? null, trade: input.nghe, grade: input.bac ?? null, kind: input.loai, certificates: certificatesOf(input.chungChi),
+            code: input.ma, fullName: input.hoTen, crewId: input.toDoiId ?? null, trade: input.nghe, grade: input.bac ?? null, kind: input.loai,
             startDate: input.ngayVao ?? null, endDate: input.ngayNghi ?? null, active: !input.ngayNghi || input.ngayNghi.getTime() > today().getTime(), note: input.ghiChu || null, createdById: me.userId,
           },
         });
-        await writeAudit(tx, { entityType: 'Worker', entityId: row.id, action: 'TAO', projectId: null, userId: me.userId, after: row });
+        const chungChi = await replaceMachineCertificates(tx, row.id, input.chungChi ?? [], me.userId);
+        await writeAudit(tx, { entityType: 'Worker', entityId: row.id, action: 'TAO', projectId: null, userId: me.userId, after: { ...row, chungChi } });
         return row;
       });
       return (await this.workerViews(me, [created]))[0];
@@ -334,11 +336,12 @@ export class LaborController {
         where: { id },
         data: {
           fullName: input.hoTen, crewId, trade: input.nghe, grade: input.bac === undefined ? undefined : input.bac, kind: input.loai,
-          certificates: input.chungChi === undefined ? undefined : certificatesOf(input.chungChi), startDate, endDate,
+          startDate, endDate,
           note: input.ghiChu === undefined ? undefined : input.ghiChu || null, active: input.dangDung,
         },
       });
-      await writeAudit(tx, { entityType: 'Worker', entityId: id, action: 'SUA', projectId: null, userId: me.userId, before, after: row });
+      const chungChi = input.chungChi === undefined ? undefined : await replaceMachineCertificates(tx, id, input.chungChi, me.userId);
+      await writeAudit(tx, { entityType: 'Worker', entityId: id, action: 'SUA', projectId: null, userId: me.userId, before, after: { ...row, ...(chungChi ? { chungChi } : {}) } });
       return row;
     });
     return (await this.workerViews(me, [after]))[0];
@@ -370,9 +373,11 @@ export class LaborController {
   private async workerViews(me: UserContext, rows: readonly WorkerRow[]) {
     const showRates = canAnywhere(me, 'DON_GIA_NOI_BO_XEM');
     const crewIds = [...new Set(rows.map((r) => r.crewId).filter((x): x is string => Boolean(x)))];
-    const [crews, rates] = await Promise.all([
+    const [crews, rates, certs] = await Promise.all([
       crewIds.length ? this.prisma.crew.findMany({ where: { id: { in: crewIds } }, select: { id: true, code: true, name: true } }) : [],
       showRates && rows.length ? this.prisma.laborRate.findMany({ where: { OR: [{ workerId: { in: rows.map((r) => r.id) } }, { trade: { in: [...new Set(rows.map((r) => r.trade))] } }] }, orderBy: { createdAt: 'asc' } }) : [],
+      // M23-6b: chứng chỉ vận hành máy ghi theo công nhân ở bảng chứng chỉ chung.
+      rows.length ? this.prisma.employeeCertificate.findMany({ where: { workerId: { in: rows.map((r) => r.id) }, machineType: { not: null } }, orderBy: { createdAt: 'asc' }, select: { workerId: true, machineType: true, number: true, expiryDate: true } }) : [],
     ]);
     const crewOf = new Map(crews.map((c) => [c.id, c]));
     const at = today();
@@ -380,7 +385,7 @@ export class LaborController {
       const found = showRates ? laborRateAt(rates as RateRow[], r, at) : null;
       return {
         id: r.id, ma: r.code, hoTen: r.fullName, toDoiId: r.crewId, maToDoi: r.crewId ? (crewOf.get(r.crewId)?.code ?? null) : null, tenToDoi: r.crewId ? (crewOf.get(r.crewId)?.name ?? null) : null,
-        nghe: r.trade, bac: r.grade, loai: r.kind, chungChi: Array.isArray(r.certificates) ? r.certificates : [], ngayVao: iso(r.startDate), ngayNghi: iso(r.endDate), dangDung: r.active,
+        nghe: r.trade, bac: r.grade, loai: r.kind, chungChi: certs.filter((c) => c.workerId === r.id).map((c) => ({ loaiMay: c.machineType!, so: c.number, hetHan: iso(c.expiryDate) })), ngayVao: iso(r.startDate), ngayNghi: iso(r.endDate), dangDung: r.active,
         coHoSoNhanSu: r.employeeId !== null, ghiChu: r.note,
         duocXemDonGia: showRates, donGiaCongHienHanh: found ? found.rate.amount : null, nguonDonGia: found ? found.source : null,
       };
@@ -458,6 +463,24 @@ export class LaborController {
   }
 }
 
-function certificatesOf(list: readonly { loaiMay: string; so?: string | null; hetHan?: string | null }[] | undefined) {
-  return (list ?? []).map((c) => ({ loaiMay: c.loaiMay, so: c.so || null, hetHan: c.hetHan || null }));
+/**
+ * M23-6b (docs/56 mục 10; docs/49): chứng chỉ vận hành máy nhập ở danh mục công nhân lưu vào bảng chứng chỉ chung (chủ thể công nhân) để
+ * PL-54 và PL-67 đọc một nguồn. Thay toàn bộ dòng nhập tay có loại máy của công nhân (không đụng thẻ đã cấp mã QR, chứng chỉ sinh từ đào tạo
+ * hay chứng chỉ ở hồ sơ nhân viên). Mã loại: loại đầu tiên có cờ vận hành máy trong cấu hình nhân sự.
+ */
+async function replaceMachineCertificates(
+  tx: Pick<PrismaService, 'employeeCertificate' | 'appSetting'>,
+  workerId: string,
+  list: readonly { loaiMay: string; so?: string | null; hetHan?: string | null }[],
+  userId: string,
+) {
+  const certType = (await nhanSuConfig(tx)).loaiChungChi.find((t) => t.vanHanhMay)?.ma ?? 'VAN_HANH_MAY';
+  await tx.employeeCertificate.deleteMany({ where: { workerId, machineType: { not: null }, source: 'NHAP_TAY', qrToken: null } });
+  const out = list.map((c) => ({ loaiMay: c.loaiMay, so: c.so || null, hetHan: c.hetHan || null }));
+  for (const c of out) {
+    await tx.employeeCertificate.create({
+      data: { workerId, certType, machineType: c.loaiMay, number: c.so, expiryDate: c.hetHan ? new Date(`${c.hetHan}T00:00:00.000Z`) : null, source: 'NHAP_TAY', createdById: userId },
+    });
+  }
+  return out;
 }

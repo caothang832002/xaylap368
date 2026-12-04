@@ -36,7 +36,9 @@ describe.skipIf(!hasDatabase)('M13-7: số liệu màn hình máy thi công (Pos
   const machine = async (extra: object = {}) => call('post', equipmentDept, '/may', { ma: uniq('MBANG'), ten: 'Máy lu giả lập (M13-7)', loaiMay: 'Máy lu', soHuu: 'CUA_368', cachDo: 'GIO_MAY', ...extra }, 201);
   const approvedSheet = async (machineId: string, date: string, runMinutes: number, idleMinutes: number) => {
     const crew = await t.prisma.crew.create({ data: { code: uniq('TO'), name: 'Tổ máy giả lập (M13-7)', kind: 'CUA_368', costMode: 'THEO_CONG' } });
-    const worker = await t.prisma.worker.create({ data: { code: uniq('CN'), fullName: 'Lái máy giả lập (M13-7)', trade: 'Lái máy', kind: 'BIEN_CHE', crewId: crew.id, certificates: [{ loaiMay: 'Máy lu' }] } });
+    const worker = await t.prisma.worker.create({ data: { code: uniq('CN'), fullName: 'Lái máy giả lập (M13-7)', trade: 'Lái máy', kind: 'BIEN_CHE', crewId: crew.id } });
+    // M23-6b: chứng chỉ vận hành máy ở bảng chứng chỉ chung (chủ thể công nhân).
+    await t.prisma.employeeCertificate.create({ data: { workerId: worker.id, certType: 'VAN_HANH_MAY', machineType: 'Máy lu' } });
     const sheet = await call('post', engineer, `/du-an/${projectId}/cham-cong`, {
       khoaDongBo: uniq('khoa'), ngay: date, ca: 'CA_NGAY', toDoiId: crew.id,
       congNhan: [{ congNhanId: worker.id, coMat: 'CO_MAT', phutThuong: 480 }], phanBo: [{ congNhanId: worker.id, hangMucId: wbsId, phutThuong: 480 }],

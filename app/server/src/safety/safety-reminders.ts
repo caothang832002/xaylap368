@@ -1,5 +1,6 @@
 // M23-1 (docs/56 mục 3.7): nhắc hạn loại AN_TOAN — khung. Ở việc này chỉ có một nguồn: tài liệu an toàn bắt buộc chưa có bản đã duyệt
 // (chỉ khi 368 đã đánh dấu loại bắt buộc trong cấu hình `anToan`; mặc định chưa loại nào bắt buộc nên không có dòng nào).
+// M23-6b thêm thẻ, chứng chỉ an toàn sắp hết hạn và người đến chu kỳ huấn luyện lại (safety-training-reminders.ts).
 // Người nhận: người có AN_TOAN_TAI_LIEU_SUA của dự án (lập, duyệt được tài liệu). Tài khoản ngoài không nhận.
 // M23-3b thêm nguồn giấy phép quá giờ chưa đóng. M23-4 thêm lượt kiểm tra quá hạn (người được giao — người dùng hoặc vai trò; kế hoạch
 // chưa giao ai thì người có KIEM_TRA_AN_TOAN_LAP) và tồn tại nghiêm trọng sinh từ kiểm tra còn mở (người phụ trách an toàn của dự án,
@@ -12,6 +13,7 @@ import { overdueRounds } from './safety-inspection-calc.js';
 import { hasRoleAt } from './safety-jha-calc.js';
 import { expirePermits } from './safety-permit-jobs.js';
 import { keyPersonActiveOn } from './safety-config.js';
+import { trainingReminders } from './safety-training-reminders.js';
 
 export interface SafetyReminderItem {
   loai: 'AN_TOAN';
@@ -28,7 +30,8 @@ export async function safetyReminders(prisma: PrismaService, me: UserContext, at
   if (me.external) return [];
   const scoped = prisma.forUser(me);
   const items: SafetyReminderItem[] = [];
-  const required = (config ?? (await safetyConfig(prisma))).loaiTaiLieu.filter((t) => t.batBuoc);
+  const cfg = config ?? (await safetyConfig(prisma));
+  const required = cfg.loaiTaiLieu.filter((t) => t.batBuoc);
   if (required.length) {
     const projects = (await scoped.project.findMany({ select: { id: true, code: true } })).filter((p) => can(me, 'AN_TOAN_TAI_LIEU_SUA', p.id));
     const approved = projects.length
@@ -103,6 +106,8 @@ export async function safetyReminders(prisma: PrismaService, me: UserContext, at
       items.push({ loai: 'AN_TOAN', id: o.id, khoaId: `nghia-vu-bao-cao:${o.id}`, duAnId: o.projectId, moTa: `Sự cố ${numberOf.get(o.eventId)}: nghĩa vụ "${o.name}" ${due < at ? 'đã quá hạn' : 'sắp đến hạn'} mà chưa ghi đã làm`, hetHan: due, muc: { kind: 'QUA_HAN', daysLeft } });
     }
   }
+  // M23-6b (docs/56 mục 3.7): thẻ, chứng chỉ an toàn sắp hết hạn của người đang được điều động; người đến chu kỳ huấn luyện lại.
+  items.push(...(await trainingReminders(prisma, me, at, cfg)));
   return items;
 }
 
