@@ -302,4 +302,18 @@ export const INITIAL_RULES: InitialRule[] = [
     note: 'PL-16 (docs/55 mục 4.10), CHUA-DOI-CHIEU. Giá trị pháp lý của ảnh khi tranh chấp chờ pháp chế 368; phần mềm chỉ bảo đảm toàn vẹn và cảnh báo. Ngày hiệu lực là mốc tạm.',
     legalStatus: 'CHUA_DOI_CHIEU',
   },
+  {
+    // M24-5 (docs/57 mục 4.9; đề xuất PL-70, liên quan PL-17, PL-44): giám sát bằng camera tại nơi làm việc. Phần mềm chỉ có chỗ ghi ngày
+    // thông báo, quy chế, biển báo theo dự án (CameraProjectLegal, M24-8); thiếu thì cảnh báo vàng trên cấu hình camera, KHÔNG chặn bật camera.
+    // Nội dung bắt buộc của thông báo, quy chế ĐỂ TRỐNG cho đến khi pháp chế 368 nhập kèm căn cứ. Luôn CANH_BAO.
+    code: 'PL-70-GIAM-SAT-CAMERA',
+    description: 'Giám sát bằng camera tại nơi làm việc: thông báo cho người lao động, nội quy hoặc quy chế về giám sát, biển báo khu vực có camera, mục đích và giới hạn sử dụng hình ảnh (cảnh báo, không chặn).',
+    basisDocument: 'Bộ luật Lao động, Luật Bảo vệ dữ liệu cá nhân và văn bản hướng dẫn hiện hành — chưa xác định điều khoản',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    // noiDungThongBao: [chữ]; noiDungQuyChe: [chữ]; yeuCauBienBao: chữ.
+    params: { noiDungThongBao: null, noiDungQuyChe: null, yeuCauBienBao: null },
+    note: 'Đề xuất PL-70 (docs/57 mục 4.9), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập kèm căn cứ; chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
 ];

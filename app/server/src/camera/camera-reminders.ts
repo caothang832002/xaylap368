@@ -3,11 +3,15 @@
 //  - Camera mất tín hiệu (MAT_TIN_HIEU) đang dùng ở dự án: người cấu hình camera và người có CAMERA_XEM của dự án đó.
 //  - Đối chiếu chờ xem quá N ngày (mặc định 3, `camera.doiChieuChoXemNgay` chưa có trong cấu hình nên dùng hằng số ghi rõ): người có
 //    CAMERA_DOI_CHIEU_XU_LY của dự án; một dòng nhắc cho mỗi dự án (không nhắc từng dòng đối chiếu).
-// "Tỷ lệ báo sai cao" cần thống kê độ chính xác của M24-5, chưa có nên chưa nhắc.
+//  - M24-5 (mục 4.5): tỷ lệ báo sai cao — camera × loại cảnh báo × mô hình có tỷ lệ báo sai vượt ngưỡng cấu hình `camera.baoSaiCao`
+//    (mặc định > 50% với ≥ 20 lượt đã xử lý trong 30 ngày): người cấu hình camera xem lại vùng, ngưỡng hoặc tắt loại cảnh báo đó cho camera.
+//    Phần mềm KHÔNG tự tắt.
 // Nhắc không chứa ảnh hay số đo cá nhân; số đối chiếu chỉ là số đếm tham khảo. Tài khoản ngoài không nhận nhắc camera.
 import { can, type UserContext } from '../access/user-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
+import { cameraConfig } from './camera-config.js';
+import { falseAlarmGroups, isHighFalseAlarm, SAFETY_KIND_LABELS } from './camera-safety.js';
 
 /** Đối chiếu ở trạng thái CHO_XEM quá số ngày này thì nhắc (docs/57 mục 6.4: "quá 3 ngày"). */
 export const RECON_WAIT_DAYS = 3;
@@ -64,6 +68,20 @@ export async function cameraReminders(prisma: PrismaService, me: UserContext, at
   for (const [projectId, v] of byProject) {
     const due = new Date(v.oldest.getTime() + RECON_WAIT_DAYS * DAY_MS);
     items.push({ loai: 'CAMERA', id: projectId, khoaId: `doi-chieu:${projectId}`, duAnId: projectId, moTa: `${v.count} dòng đối chiếu camera chờ xem quá ${RECON_WAIT_DAYS} ngày (cũ nhất ngày ${dayText(v.oldest)}); số camera chỉ để tham khảo`, hetHan: due, muc: { kind: 'QUA_HAN', daysLeft: daysBetween(at, due) } });
+  }
+  // 4. Tỷ lệ báo sai cao — chỉ người cấu hình camera (không thuộc dự án: camera là danh mục toàn công ty).
+  if (admin) {
+    const config = await cameraConfig(prisma);
+    for (const g of await falseAlarmGroups(prisma, config.baoSaiCao.soNgay, at)) {
+      if (!isHighFalseAlarm(g.soXacNhan, g.soBaoSai, config.baoSaiCao)) continue;
+      const pct = Math.floor((g.tyLeBaoSaiBp ?? 0) / 100);
+      const label = SAFETY_KIND_LABELS[g.loai as keyof typeof SAFETY_KIND_LABELS] ?? g.loai;
+      items.push({
+        loai: 'CAMERA', id: g.cameraId, khoaId: `bao-sai:${g.cameraId}:${g.loai}:${g.moHinh}`, duAnId: null,
+        moTa: `Camera ${g.cameraCode}: cảnh báo "${label}" (mô hình ${g.moHinh}) bị báo sai ${pct}% trong ${g.soXacNhan + g.soBaoSai} lượt đã xử lý ${config.baoSaiCao.soNgay} ngày qua — xem lại vùng, ngưỡng hoặc tắt loại cảnh báo này cho camera (phần mềm không tự tắt)`,
+        hetHan: at, muc: { kind: 'QUA_HAN', daysLeft: 0 },
+      });
+    }
   }
   return items;
 }

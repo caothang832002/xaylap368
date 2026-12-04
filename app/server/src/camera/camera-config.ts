@@ -42,6 +42,15 @@ export interface CameraConfig {
   doiChieuTinhLaiNgay: number;
   /** M24-4: giờ chạy đối chiếu hằng ngày, giờ Việt Nam (mục 4.4: 21:00). */
   gioChayDoiChieu: string;
+  /** M24-5 (mục 4.5): gửi thông báo ngay khi có người vào vùng cấm (cùng người nhận với người ngoài giờ). */
+  guiNgayVaoVungCam: boolean;
+  /**
+   * M24-5 (mục 3.1, 4.5): người nhận thông báo ngay — mã vai trò gán theo dự án; `PHU_TRACH_AN_TOAN` nghĩa là người phụ trách an toàn
+   * (nhân sự chủ chốt PHU_TRACH_AN_TOAN còn hiệu lực và cán bộ an toàn của dự án). Mặc định: chỉ huy trưởng và người phụ trách an toàn.
+   */
+  nguoiNhanThongBaoNgay: string[];
+  /** M24-5 (mục 4.5): tỷ lệ báo sai > tyLeBp với ≥ toiThieuLuot lượt đã xử lý trong soNgay ngày → nhắc quản trị (không tự tắt). */
+  baoSaiCao: { tyLeBp: number; toiThieuLuot: number; soNgay: number };
 }
 
 export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
@@ -75,6 +84,9 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
   matTinHieuBoQuaBp: 2500,
   doiChieuTinhLaiNgay: 7,
   gioChayDoiChieu: '21:00',
+  guiNgayVaoVungCam: true,
+  nguoiNhanThongBaoNgay: ['CHI_HUY_TRUONG', 'PHU_TRACH_AN_TOAN'],
+  baoSaiCao: { tyLeBp: 5000, toiThieuLuot: 20, soNgay: 30 },
 };
 
 export const CameraConfigInput = z.object({
@@ -113,6 +125,15 @@ export const CameraConfigInput = z.object({
   matTinHieuBoQuaBp: zBp.default(DEFAULT_CAMERA_CONFIG.matTinHieuBoQuaBp),
   doiChieuTinhLaiNgay: z.number().int().min(1).max(60).default(DEFAULT_CAMERA_CONFIG.doiChieuTinhLaiNgay),
   gioChayDoiChieu: zClock.default(DEFAULT_CAMERA_CONFIG.gioChayDoiChieu),
+  guiNgayVaoVungCam: z.boolean().default(DEFAULT_CAMERA_CONFIG.guiNgayVaoVungCam),
+  nguoiNhanThongBaoNgay: z
+    .array(z.string().trim().regex(/^[A-Z_]{2,40}$/, 'Mã người nhận không hợp lệ.'))
+    .max(10)
+    .refine((a) => new Set(a).size === a.length, 'Người nhận không được trùng nhau.')
+    .default(DEFAULT_CAMERA_CONFIG.nguoiNhanThongBaoNgay),
+  baoSaiCao: z
+    .object({ tyLeBp: zBp, toiThieuLuot: z.number().int().min(1).max(10_000), soNgay: z.number().int().min(1).max(365) })
+    .default(DEFAULT_CAMERA_CONFIG.baoSaiCao),
 });
 
 export async function cameraConfig(prisma: Pick<PrismaService, 'appSetting'>): Promise<CameraConfig> {

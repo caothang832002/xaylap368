@@ -81,6 +81,54 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     nguoiQuyetDinh: 'Chỉ là cảnh báo tham khảo cho người có quyền xem chi phí; không tự đổi dự toán.',
     luuVet: 'Bảng ForecastSnapshot (chụp mỗi thứ Hai, đầu vào chính dạng JSON).',
   },
+  // M24-5 (docs/57 mục 4.9; PL-18, PL-46 — CHUA-DOI-CHIEU): năm chức năng nhận dạng của máy phân tích camera. Mô hình, phiên bản, giấy phép
+  // lấy từ khai báo của máy phân tích; tỷ lệ báo sai đo được tính từ quan sát M23 (src/camera/camera-safety.ts, cameraAiMeasurements).
+  // Mức rủi ro do pháp chế 368 chọn ở phần tự khai.
+  {
+    ma: 'CAMERA_DEM_XE',
+    ten: 'Đếm xe qua vạch cổng bằng camera',
+    phanHe: 'M24 — Camera công trường',
+    mucDich: 'Đếm lượt xe vào/ra theo loại xe để đối chiếu với phiếu nhập kho và vé giao (số camera chỉ để tham khảo).',
+    duLieuDauVao: 'Ảnh hoặc luồng phụ của camera công trường xử lý NGAY TRÊN MÁY PHÂN TÍCH đặt tại trụ sở 368; phần mềm chỉ nhận sự kiện (loại, giờ, vùng, số đếm, độ tin cậy) và ảnh minh chứng cắt nhỏ. Không nhận diện khuôn mặt, không gắn người với danh tính.',
+    nguoiQuyetDinh: 'Thủ kho, chỉ huy trưởng xem dòng đối chiếu lệch và giải thích; phần mềm không sửa phiếu kho, không kết luận gian lận.',
+    luuVet: 'Bảng CameraEvent (sự kiện thô có thời hạn lưu), CameraHourlyCount, CameraReconciliation (người giải thích, thời điểm).',
+  },
+  {
+    ma: 'CAMERA_DEM_NGUOI',
+    ten: 'Đếm người theo vùng bằng camera (kể cả xét người ngoài giờ)',
+    phanHe: 'M24 — Camera công trường',
+    mucDich: 'Đếm số người trong vùng làm việc theo khung giờ để đối chiếu chấm công; máy chủ xét người có mặt ngoài giờ làm việc để cảnh báo an toàn.',
+    duLieuDauVao: 'Ảnh hoặc luồng phụ của camera công trường xử lý NGAY TRÊN MÁY PHÂN TÍCH đặt tại trụ sở 368; phần mềm chỉ nhận sự kiện (loại, giờ, vùng, số đếm, độ tin cậy) và ảnh minh chứng cắt nhỏ. Không nhận diện khuôn mặt, không gắn người với danh tính.',
+    nguoiQuyetDinh: 'Chỉ huy trưởng xem đối chiếu; cảnh báo người ngoài giờ là đề xuất chờ người phụ trách an toàn xác nhận hoặc báo sai.',
+    luuVet: 'Bảng CameraEvent, CameraHourlyCount, CameraReconciliation; SafetyObservation (người xác nhận, kết quả).',
+  },
+  {
+    ma: 'CAMERA_TRANG_THAI_MAY',
+    ten: 'Nhận trạng thái máy thi công (chạy, đứng yên) bằng camera',
+    phanHe: 'M24 — Camera công trường',
+    mucDich: 'Ghép đoạn máy chạy/đứng yên theo vùng để đối chiếu giờ máy trên thẻ chấm công (số camera chỉ để tham khảo).',
+    duLieuDauVao: 'Ảnh hoặc luồng phụ của camera công trường xử lý NGAY TRÊN MÁY PHÂN TÍCH đặt tại trụ sở 368; phần mềm chỉ nhận sự kiện (loại, giờ, vùng, số đếm, độ tin cậy) và ảnh minh chứng cắt nhỏ. Không nhận diện khuôn mặt, không gắn người với danh tính.',
+    nguoiQuyetDinh: 'Chỉ huy trưởng, phòng thiết bị xem dòng đối chiếu lệch và giải thích; phần mềm không sửa ca máy.',
+    luuVet: 'Bảng CameraEvent, CameraMachineSegment, CameraReconciliation.',
+  },
+  {
+    ma: 'CAMERA_THIEU_MU_AO',
+    ten: 'Phát hiện người thiếu mũ bảo hộ hoặc áo phản quang',
+    phanHe: 'M24 — Camera công trường',
+    mucDich: 'Cảnh báo sớm vi phạm trang bị bảo hộ để người phụ trách an toàn kiểm tra; không thay thế kiểm tra hiện trường.',
+    duLieuDauVao: 'Ảnh hoặc luồng phụ của camera công trường xử lý NGAY TRÊN MÁY PHÂN TÍCH đặt tại trụ sở 368; phần mềm chỉ nhận sự kiện (loại, giờ, vùng, số đếm, độ tin cậy) và ảnh minh chứng cắt nhỏ. Không nhận diện khuôn mặt, không gắn người với danh tính.',
+    nguoiQuyetDinh: 'Cán bộ an toàn, chỉ huy trưởng xác nhận (tạo tồn tại, ghi suýt xảy ra, hoặc chỉ ghi nhận) hoặc báo sai; chưa xác nhận thì không vào chỉ số, không sinh tồn tại.',
+    luuVet: 'Bảng CameraEvent và SafetyObservation (khóa nguồn là mã sự kiện, người xác nhận, kết quả, thời điểm); nhật ký truy cập mỗi lần mở ảnh minh chứng.',
+  },
+  {
+    ma: 'CAMERA_VAO_VUNG_CAM',
+    ten: 'Phát hiện người vào vùng cấm',
+    phanHe: 'M24 — Camera công trường',
+    mucDich: 'Cảnh báo người vào vùng cấm vẽ trên ảnh camera, gửi thông báo ngay tới người nhận cấu hình.',
+    duLieuDauVao: 'Ảnh hoặc luồng phụ của camera công trường xử lý NGAY TRÊN MÁY PHÂN TÍCH đặt tại trụ sở 368; phần mềm chỉ nhận sự kiện (loại, giờ, vùng, số đếm, độ tin cậy) và ảnh minh chứng cắt nhỏ. Không nhận diện khuôn mặt, không gắn người với danh tính.',
+    nguoiQuyetDinh: 'Cán bộ an toàn, chỉ huy trưởng xác nhận hoặc báo sai; thông báo chỉ có camera, vùng, giờ, số người.',
+    luuVet: 'Bảng CameraEvent, SafetyObservation, ReminderNotification (thông báo ngay); nhật ký truy cập ảnh minh chứng.',
+  },
 ];
 
 /**

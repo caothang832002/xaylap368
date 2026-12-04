@@ -61,9 +61,11 @@ describe('TQ-4: hàm thuần của thư viện ảnh', () => {
 
   it('ảnh camera: tiến độ theo quyền xem dự án, ảnh người theo quyền riêng hoặc quản trị, tài khoản ngoài không thấy', () => {
     const project = 'p1';
-    const chief = ctx([{ role: 'CHI_HUY_TRUONG', projectId: project }]);
-    const granted = ctx([{ role: 'CHI_HUY_TRUONG', projectId: project }], [{ projectId: project, permission: 'CAMERA_ANH_XEM' }]);
-    const wrongGrant = ctx([{ role: 'CHI_HUY_TRUONG', projectId: project }], [{ projectId: 'p2', permission: 'CAMERA_ANH_XEM' }]);
+    // M24-5: chỉ huy trưởng có CAMERA_ANH_XEM mặc định (docs/57 mục 5); kỹ thuật hiện trường thì không.
+    const chief = ctx([{ role: 'KY_THUAT_HIEN_TRUONG', projectId: project }]);
+    const granted = ctx([{ role: 'KY_THUAT_HIEN_TRUONG', projectId: project }], [{ projectId: project, permission: 'CAMERA_ANH_XEM' }]);
+    const wrongGrant = ctx([{ role: 'KY_THUAT_HIEN_TRUONG', projectId: project }], [{ projectId: 'p2', permission: 'CAMERA_ANH_XEM' }]);
+    const realChief = ctx([{ role: 'CHI_HUY_TRUONG', projectId: project }]);
     const admin = ctx([{ role: 'QUAN_TRI', projectId: null }]);
     const adminProject = ctx([{ role: 'QUAN_TRI', projectId: project }]);
     const adminOther = ctx([{ role: 'QUAN_TRI', projectId: 'p2' }]);
@@ -84,6 +86,7 @@ describe('TQ-4: hàm thuần của thư viện ảnh', () => {
     expect(canReadFieldPhoto(outsider, photo, 'TIEN_DO')).toBe(false);
     expect(canReadFieldPhoto(outsider, photo, 'ANH_CAMERA')).toBe(false);
     expect(canReadFieldPhoto(chief, photo, null)).toBe(true);
+    expect(canReadFieldPhoto(realChief, photo, 'ANH_CAMERA')).toBe(true);
   });
 
   it('gói nén tối đa 200 ảnh và đường dẫn chứng từ', () => {
@@ -117,6 +120,7 @@ describe.skipIf(!hasDatabase)('TQ-4: thư viện ảnh hiện trường (Postgre
   let projectA: string;
   let projectB: string;
   let chief: TestUser;
+  let engineer: TestUser;
   let granted: TestUser;
   let admin: TestUser;
   let outsider: TestUser;
@@ -147,6 +151,8 @@ describe.skipIf(!hasDatabase)('TQ-4: thư viện ảnh hiện trường (Postgre
     projectA = await createProject(t.prisma, 'Dự án giả lập ảnh hiện trường');
     projectB = await createProject(t.prisma, 'Dự án khác giả lập ảnh hiện trường');
     chief = await createUser(t.prisma, [{ role: 'CHI_HUY_TRUONG', projectId: projectA }]);
+    // M24-5: người không có CAMERA_ANH_XEM mặc định (kỹ thuật hiện trường) để kiểm ảnh camera bị ẩn.
+    engineer = await createUser(t.prisma, [{ role: 'KY_THUAT_HIEN_TRUONG', projectId: projectA }]);
     granted = await createUser(t.prisma, [{ role: 'CHI_HUY_TRUONG', projectId: projectA }], [{ projectId: projectA, permission: 'CAMERA_ANH_XEM' }]);
     admin = await createUser(t.prisma, [{ role: 'QUAN_TRI', projectId: null }]);
     outsider = await createUser(t.prisma, [{ role: 'TU_VAN_GIAM_SAT', projectId: projectA }]);
@@ -206,14 +212,15 @@ describe.skipIf(!hasDatabase)('TQ-4: thư viện ảnh hiện trường (Postgre
     const chiefIds = idsOf(await pageOf(chief, `?duAnId=${projectA}`));
     expect(chiefIds).toContain(diaryPhotoId);
     expect(chiefIds).toContain(progressId);
-    expect(chiefIds).not.toContain(cameraId);
+    expect(chiefIds).toContain(cameraId); // M24-5: chỉ huy trưởng có CAMERA_ANH_XEM mặc định
     expect(chiefIds).not.toContain(otherPhotoId);
     expect(chiefIds).toContain(wideId);
-    const hidden = await api(t.app, chief).get(`/anh-hien-truong/${cameraId}/anh`).expect(404);
+    expect(idsOf(await pageOf(engineer, `?duAnId=${projectA}`))).not.toContain(cameraId);
+    const hidden = await api(t.app, engineer).get(`/anh-hien-truong/${cameraId}/anh`).expect(404);
     expect(hidden.body.message).toBe('Không tìm thấy ảnh.');
     expect(idsOf(await pageOf(granted, `?duAnId=${projectA}`))).toContain(cameraId);
     expect(idsOf(await pageOf(admin, `?duAnId=${projectA}`))).toContain(cameraId);
-    await api(t.app, chief).get(`/tep/${cameraId}`).expect(404);
+    await api(t.app, engineer).get(`/tep/${cameraId}`).expect(404);
     const before = await t.prisma.accessLog.count({ where: { userId: granted.id, category: 'ANH_CAMERA', kind: 'XEM_NHAY_CAM' } });
     await api(t.app, granted).get(`/tep/${cameraId}`).expect(200);
     const logs = await t.prisma.accessLog.findMany({ where: { userId: granted.id, category: 'ANH_CAMERA', kind: 'XEM_NHAY_CAM' }, orderBy: { at: 'asc' } });
@@ -238,7 +245,7 @@ describe.skipIf(!hasDatabase)('TQ-4: thư viện ảnh hiện trường (Postgre
   it('D.6 số 5: tải nén ghi một dòng nhật ký; yêu cầu hỏng không ghi', async () => {
     const before = await t.prisma.accessLog.count({ where: { userId: chief.id, category: 'ANH_HIEN_TRUONG' } });
     await api(t.app, chief).post('/anh-hien-truong/tai-nen', { anhIds: [otherPhotoId] }).expect(404);
-    await api(t.app, chief).post('/anh-hien-truong/tai-nen', { anhIds: [cameraId] }).expect(404);
+    await api(t.app, engineer).post('/anh-hien-truong/tai-nen', { anhIds: [cameraId] }).expect(404);
     await api(t.app, chief).post('/anh-hien-truong/tai-nen', { anhIds: [] }).expect(400);
     const tooMany = Array.from({ length: 201 }, () => randomUUID());
     const rejected = await api(t.app, chief).post('/anh-hien-truong/tai-nen', { anhIds: tooMany }).expect(400);

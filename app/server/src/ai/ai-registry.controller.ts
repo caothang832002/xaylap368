@@ -12,6 +12,8 @@ import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { cameraConfig } from '../camera/camera-config.js';
+import { cameraAiMeasurements } from '../camera/camera-safety.js';
 import { registeredExternalProviders } from './ai-provider.js';
 import { AI_FUNCTIONS, AI_REGISTRY_LEGAL_STATUS, AI_RISK_LABELS, AI_RISK_LEVELS, findAiFunction, registrationGaps, type AiRiskLevel } from './ai-registry.js';
 
@@ -35,6 +37,8 @@ export class AiRegistryController {
     // quản lý người dùng. Chỉ mã và họ tên; người không được sửa thì nhận danh sách rỗng.
     const editable = can(me, 'AI_SO_DANG_KY_SUA', null);
     const candidates = editable ? await this.prisma.user.findMany({ where: { active: true, external: false }, select: { id: true, fullName: true }, orderBy: { fullName: 'asc' } }) : [];
+    // M24-5 (docs/57 mục 4.9; PL-18): chức năng camera kèm mô hình – phiên bản – giấy phép khai báo và tỷ lệ báo sai đo được.
+    const camera = await cameraAiMeasurements(this.prisma, await cameraConfig(this.prisma), new Date());
     return {
       trangThaiDoiChieu: AI_REGISTRY_LEGAL_STATUS,
       ghiChu: 'Mức rủi ro là tự đánh giá nội bộ của 368, không phải kết luận phân loại theo quy định pháp luật về AI.',
@@ -54,6 +58,7 @@ export class AiRegistryController {
           dangBat: r?.enabled ?? true,
           nguoiGiamSat: supervisor ? { id: supervisor.id, hoTen: supervisor.fullName, dangHoatDong: supervisor.active } : null,
           capNhatLuc: r?.updatedAt ?? null,
+          ...(camera.has(f.ma) ? { soLieuDo: camera.get(f.ma) } : {}),
           canhBao: [...registrationGaps(r), ...(supervisor && !supervisor.active ? ['Người giám sát đã bị khóa tài khoản: cần ghi người khác.'] : [])],
         };
       }),

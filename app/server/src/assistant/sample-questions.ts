@@ -30,6 +30,8 @@ export const DEFAULT_SAMPLE_QUESTIONS: readonly SampleQuestion[] = [
   { cauHoi: 'Thay đổi hợp đồng nào đang chờ chấp thuận?', congCu: 'THAY_DOI_CHO_CHAP_THUAN', tuKhoa: ['thay đổi hợp đồng', 'phát sinh', 'gia hạn', 'chờ chấp thuận'] },
   { cauHoi: 'Việc quá hạn của đơn vị?', congCu: 'VIEC_QUA_HAN', tuKhoa: ['việc quá hạn', 'việc được giao', 'giao việc', 'công việc quá hạn'] },
   { cauHoi: 'Hôm nay cần xử lý việc gì?', congCu: 'VIEC_CAN_XU_LY', tuKhoa: ['cần xử lý', 'việc cần làm', 'cần làm gì'] },
+  // M24-5: chỉ số đếm và đối chiếu camera; không có câu hỏi nào đọc ảnh camera.
+  { cauHoi: 'Đối chiếu camera có dòng nào lệch, chờ xem?', congCu: 'DOI_CHIEU_CAMERA', tuKhoa: ['camera', 'đối chiếu camera', 'số camera'] },
 ];
 
 export const SampleQuestionsInput = z

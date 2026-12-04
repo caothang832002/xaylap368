@@ -27,9 +27,9 @@ describe('M24-8: hàm thuần', () => {
       { ...base, kind: 'VAO_VUNG_CAM', confidenceBp: 8000, modelName: null, modelVersion: null },
     ]);
     expect(rows).toEqual([
-      { cameraId: 'c1', loai: 'KHONG_MU', moHinh: 'mo-hinh-gia-lap 1.0', soCanhBao: 2, soLanPhatHien: 4, doTinCayTrungBinhBp: 7250, daChuyenM23: 1, soBaoSai: null, tyLeBaoSaiBp: null },
-      { cameraId: 'c1', loai: 'KHONG_MU', moHinh: 'mo-hinh-gia-lap 2.0', soCanhBao: 1, soLanPhatHien: 1, doTinCayTrungBinhBp: null, daChuyenM23: 0, soBaoSai: null, tyLeBaoSaiBp: null },
-      { cameraId: 'c1', loai: 'VAO_VUNG_CAM', moHinh: 'Không khai báo mô hình', soCanhBao: 1, soLanPhatHien: 1, doTinCayTrungBinhBp: 8000, daChuyenM23: 0, soBaoSai: null, tyLeBaoSaiBp: null },
+      { cameraId: 'c1', loai: 'KHONG_MU', moHinh: 'mo-hinh-gia-lap 1.0', soCanhBao: 2, soLanPhatHien: 4, doTinCayTrungBinhBp: 7250, daChuyenM23: 1, soXacNhan: 0, soBaoSai: 0, tyLeBaoSaiBp: null },
+      { cameraId: 'c1', loai: 'KHONG_MU', moHinh: 'mo-hinh-gia-lap 2.0', soCanhBao: 1, soLanPhatHien: 1, doTinCayTrungBinhBp: null, daChuyenM23: 0, soXacNhan: 0, soBaoSai: 0, tyLeBaoSaiBp: null },
+      { cameraId: 'c1', loai: 'VAO_VUNG_CAM', moHinh: 'Không khai báo mô hình', soCanhBao: 1, soLanPhatHien: 1, doTinCayTrungBinhBp: 8000, daChuyenM23: 0, soXacNhan: 0, soBaoSai: 0, tyLeBaoSaiBp: null },
     ]);
     expect(modelLabel('m', null)).toBe('m');
   });
@@ -135,7 +135,7 @@ describe.skipIf(!hasDatabase)('M24-8: API Quản trị → Camera (PostgreSQL)',
     const res = await api(ctx.app, admin).get('/camera/do-chinh-xac?tuNgay=2026-12-01&denNgay=2026-12-01');
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const row = res.body.dong.find((r: { cameraId: string; loai: string }) => r.cameraId === cameraId && r.loai === 'VAO_VUNG_CAM');
-    expect(row).toMatchObject({ cameraTen: 'Camera cổng giả lập M24-8', moHinh: 'mo-hinh-gia-lap 1.0', soCanhBao: 1, soLanPhatHien: 2, doTinCayTrungBinhBp: 8000, soBaoSai: null, tyLeBaoSaiBp: null });
+    expect(row).toMatchObject({ cameraTen: 'Camera cổng giả lập M24-8', moHinh: 'mo-hinh-gia-lap 1.0', soCanhBao: 1, soLanPhatHien: 2, doTinCayTrungBinhBp: 8000, soXacNhan: 0, soBaoSai: 0, tyLeBaoSaiBp: null });
     expect(res.body.ghiChu.join(' ')).toMatch(/M24-5/);
     const all = (await api(ctx.app, admin).get('/camera/do-chinh-xac')).body.dong.find((r: { cameraId: string; loai: string }) => r.cameraId === cameraId && r.loai === 'VAO_VUNG_CAM');
     expect(all).toMatchObject({ soCanhBao: 2, doTinCayTrungBinhBp: 7000 });

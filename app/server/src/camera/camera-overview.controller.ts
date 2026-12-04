@@ -90,10 +90,13 @@ export class CameraOverviewController {
       });
     }
 
-    const [canhBaoChoXacNhan, doiChieuChoXem] = await Promise.all([
+    // M24-5: cảnh báo chờ xác nhận = sự kiện đầu chưa chuyển (còn MOI) + quan sát camera đang chờ ở M23.
+    const [canhBaoChuaChuyen, quanSatCho, doiChieuChoXem] = await Promise.all([
       scoped.cameraEvent.count({ where: { projectId: q.duAnId, kind: { in: [...SAFETY_KINDS] }, status: 'MOI', mergedIntoId: null } }),
+      scoped.safetyObservation.count({ where: { projectId: q.duAnId, source: 'CAMERA', status: 'CHO_XAC_NHAN' } }),
       scoped.cameraReconciliation.count({ where: { projectId: q.duAnId, status: 'CHO_XEM' } }),
     ]);
+    const canhBaoChoXacNhan = canhBaoChuaChuyen + quanSatCho;
 
     // Đếm xe theo giờ (giờ Việt Nam) của ngày xem; cộng mọi camera và mọi loại xe của dự án.
     const counts = await scoped.cameraHourlyCount.findMany({

@@ -13,6 +13,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { vnDate } from '../work/work-calendar.js';
 import { aggregateEvents } from './camera-aggregate.js';
+import { linkObservationPhoto } from './camera-safety.js';
 import { cameraConfig, type CameraConfig } from './camera-config.js';
 import { EventBatchInput, HeartbeatInput, parseEvent } from './camera-event-schema.js';
 import { detectImage } from './camera-image.js';
@@ -296,6 +297,8 @@ export class CameraIngestController {
       },
     });
     await this.prisma.camera.update({ where: { id: event.cameraId }, data: { lastSignalAt: now } });
+    // M24-5: ảnh đến sau khi cảnh báo đã chuyển sang quan sát M23 → gắn vào quan sát nếu quan sát chưa có ảnh.
+    await linkObservationPhoto(this.prisma, event, attachment.id);
     return { id: attachment.id, sha256, daCo: false };
   }
 

@@ -1,7 +1,7 @@
 // TQ-4 (docs/58 mục D.3, D.4, D.6 số 5): thư viện ảnh hiện trường.
 // Ảnh camera theo M24: tiến độ xem cùng quyền xem dự án; ảnh có người (ANH_CAMERA) cần quyền CAMERA_ANH_XEM.
-// M24-1 chưa thêm mã quyền đó vào ma trận — không thêm ở đây (D.4: không quyền mới). Khi mã đã có trong PERMISSIONS thì dùng can().
-// Trước đó: chỉ quản trị (toàn công ty hoặc đúng dự án) hoặc quyền cấp riêng CAMERA_ANH_XEM. Tài khoản ngoài không xem ảnh camera.
+// M24-5 (docs/57 mục 5): mặc định cán bộ an toàn, chỉ huy trưởng, giám đốc dự án, ban giám đốc; quản trị; hoặc quyền cấp riêng.
+// Tài khoản ngoài không xem ảnh camera.
 import type { Permission } from '../access/permissions.js';
 import { PERMISSIONS } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';

@@ -107,6 +107,15 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude', 'Attachment.locationAccuracyM', 'Attachment.capturedById', 'Attachment.deviceId', 'Attachment.stampText'],
     mucDich: 'Chứng minh ảnh chụp tại công trường, đúng thời điểm.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Ảnh có thể có hình người. ' + KEEP_DOCUMENT,
   },
+  // M24-5 (docs/57 mục 4.7, 4.9; PL-17, PL-44 — CHUA-DOI-CHIEU): ảnh camera. Không nhận diện khuôn mặt, không gắn người với danh tính
+  // (lược đồ sự kiện không có trường danh tính) nên không tra được theo chủ thể: xử lý thủ công.
+  {
+    ma: 'ANH_CAMERA', chuThe: 'NGUOI_KHAC', ten: 'Ảnh camera công trường (ảnh minh chứng cảnh báo an toàn, ảnh có người) và số đếm người',
+    truong: ['Attachment.captureSource', 'CameraEvent.data', 'CameraEvent.photosExpired', 'SafetyObservation.photoAttachmentId'],
+    mucDich: 'Cảnh báo an toàn (thiếu mũ, áo phản quang, vào vùng cấm, người ngoài giờ) chờ người phụ trách xác nhận; đếm người đối chiếu chấm công; ảnh tiến độ toàn cảnh.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Thời hạn xóa tự động theo cấu hình `camera.thoiHanLuu` (mặc định chờ 368 xác nhận ở docs/57 mục 10): ảnh cảnh báo chưa xác nhận hoặc báo sai, ảnh tiến độ, sự kiện thô; ảnh đã khóa chứng cứ hoặc của cảnh báo đã xác nhận giữ theo bản ghi được tạo. Chỉ người có CAMERA_ANH_XEM mở ảnh minh chứng, mỗi lần mở ghi nhật ký truy cập nhóm ANH_CAMERA; không gửi vào lớp AI hay trợ lý. Hồ sơ đánh giá tác động (PL-44) và thông báo người lao động (PL-70) ghi theo dự án.',
+  },
   // M19-1 (docs/52 mục 4.11; PL-17): hồ sơ nhân viên. Thời hạn lưu chờ pháp chế. Xuất, xóa theo chủ thể "nhân viên" chưa có ở
   // chức năng chung M8-3 (chỉ người dùng, nhân sự chủ chốt) nên xử lý thủ công; dữ liệu không gửi ra AI ngoài (src/personnel/hr-ai-guard.ts).
   {

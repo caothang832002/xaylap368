@@ -3,7 +3,7 @@
 //   POST /tep với doiTuong CameraLegalDpia / CameraLegalRegulation (đối tượng = mã dòng hồ sơ). Thiếu hồ sơ chỉ cảnh báo vàng, không chặn.
 // - Ảnh mẫu để vẽ vùng: POST /camera/camera/:id/anh-mau-moi-nhat lấy ảnh tiến độ gần nhất của camera (ảnh toàn cảnh, không phải ảnh
 //   minh chứng có người).
-// - Độ chính xác: GET /camera/do-chinh-xac — camera × loại cảnh báo × mô hình; số báo sai chờ việc M24-5.
+// - Độ chính xác: GET /camera/do-chinh-xac — camera × loại cảnh báo × mô hình; số xác nhận, báo sai từ quan sát M23 (M24-5).
 // Mọi đường cần CAMERA_CAU_HINH toàn công ty (mặc định quản trị).
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -15,6 +15,8 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import type { CameraProjectLegal } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { accuracyRows, CAMERA_SAFETY_KINDS, legalWarnings, type LegalState } from './camera-admin.js';
+import { cameraConfig } from './camera-config.js';
+import { isHighFalseAlarm, observationStatusByEvent } from './camera-safety.js';
 
 const LegalInput = z
   .object({
@@ -30,7 +32,7 @@ const zDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có dạng YY
 const day = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
 const vnToday = (): string => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
-const NOT_YET_FALSE_POSITIVE = 'Chưa có số báo sai: cần việc M24-5 (xác nhận – báo sai cảnh báo an toàn). Bảng hiện số cảnh báo, số lần phát hiện và độ tin cậy trung bình.';
+const FALSE_POSITIVE_NOTE = 'Số xác nhận, báo sai lấy từ hàng chờ quan sát an toàn M23 (M24-5); tỷ lệ báo sai chỉ tính trên các cảnh báo đã được người phụ trách xử lý, cảnh báo còn chờ không tính.';
 
 @Controller()
 export class CameraAdminController {
@@ -118,17 +120,20 @@ export class CameraAdminController {
     };
     const events = await this.prisma.cameraEvent.findMany({
       where: { kind: { in: [...CAMERA_SAFETY_KINDS] }, mergedIntoId: null, ...(from || to ? { startedAt } : {}) },
-      select: { cameraId: true, kind: true, modelName: true, modelVersion: true, confidenceBp: true, status: true, occurrenceCount: true },
+      select: { id: true, cameraId: true, kind: true, modelName: true, modelVersion: true, confidenceBp: true, status: true, occurrenceCount: true },
       take: 200_000,
     });
-    const rows = accuracyRows(events);
+    const observed = await observationStatusByEvent(this.prisma, events.filter((e) => e.status === 'DA_CHUYEN_M23').map((e) => e.id));
+    const config = await cameraConfig(this.prisma);
+    const rows = accuracyRows(events.map((e) => ({ ...e, observationStatus: observed.get(e.id) ?? null })));
     const cameras = rows.length ? await this.prisma.camera.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.cameraId))] } }, select: { id: true, code: true, name: true } }) : [];
     const byId = new Map(cameras.map((c) => [c.id, c]));
     return {
       tuNgay: from,
       denNgay: to,
-      dong: rows.map((r) => ({ ...r, cameraMa: byId.get(r.cameraId)?.code ?? null, cameraTen: byId.get(r.cameraId)?.name ?? null })),
-      ghiChu: [NOT_YET_FALSE_POSITIVE, 'Cảnh báo gộp (cùng camera, vùng, loại trong cửa sổ gộp) tính là một; sự kiện bị bỏ qua (ngoài thời kỳ, dưới độ tin cậy, trong vùng bỏ qua) không tính.'],
+      dong: rows.map((r) => ({ ...r, baoSaiCao: isHighFalseAlarm(r.soXacNhan, r.soBaoSai, config.baoSaiCao), cameraMa: byId.get(r.cameraId)?.code ?? null, cameraTen: byId.get(r.cameraId)?.name ?? null })),
+      nguongBaoSaiCao: config.baoSaiCao,
+      ghiChu: [FALSE_POSITIVE_NOTE, 'Cảnh báo gộp (cùng camera, vùng, loại trong cửa sổ gộp) tính là một; sự kiện bị bỏ qua (ngoài thời kỳ, dưới độ tin cậy, trong vùng bỏ qua) không tính.'],
     };
   }
 

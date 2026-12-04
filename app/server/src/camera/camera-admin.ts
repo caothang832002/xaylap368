@@ -1,8 +1,8 @@
 // M24-8 (docs/57 mục 4.5, 4.9, 6.2; PL-17, PL-18, PL-44, PL-70 — CHUA-DOI-CHIEU): hàm thuần cho màn hình Quản trị → Camera.
 // - Cảnh báo pháp lý theo dự án: thiếu hồ sơ đánh giá tác động (PL-44), thiếu thông báo người lao động, quy chế, biển báo (PL-70).
 //   Mọi cảnh báo mức CANH_BAO (vàng), KHÔNG chặn bật camera; quy tắc pháp lý của M24 không có mức CHAN.
-// - Độ chính xác: bảng theo camera × loại cảnh báo × mô hình. Số báo sai cần việc M24-5 (xác nhận – báo sai); khi chưa có thì
-//   tỷ lệ báo sai là null kèm lời ghi rõ, không đặt ra số.
+// - Độ chính xác: bảng theo camera × loại cảnh báo × mô hình. M24-5: số xác nhận, báo sai lấy từ quan sát an toàn M23 của sự kiện đầu;
+//   tỷ lệ báo sai = báo sai / (xác nhận + báo sai), chưa có lượt nào được xử lý thì null (không đặt ra số).
 
 export const CAMERA_SAFETY_KINDS = ['KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO'] as const;
 
@@ -42,6 +42,8 @@ export interface AccuracyEvent {
   confidenceBp: number | null;
   status: string;
   occurrenceCount: number;
+  /** M24-5: trạng thái quan sát M23 của sự kiện (CHO_XAC_NHAN, XAC_NHAN, BAO_SAI) hoặc null khi chưa chuyển. */
+  observationStatus?: string | null;
 }
 
 export interface AccuracyRow {
@@ -52,8 +54,10 @@ export interface AccuracyRow {
   soLanPhatHien: number;
   doTinCayTrungBinhBp: number | null;
   daChuyenM23: number;
-  /** Cần M24-5: chưa có cách đánh dấu báo sai nên null. */
-  soBaoSai: number | null;
+  /** M24-5: số cảnh báo người phụ trách đã xác nhận / báo sai ở M23. */
+  soXacNhan: number;
+  soBaoSai: number;
+  /** Báo sai / (xác nhận + báo sai), phần vạn, làm tròn xuống; chưa có lượt nào được xử lý thì null. */
   tyLeBaoSaiBp: number | null;
 }
 
@@ -68,18 +72,23 @@ export function accuracyRows(events: readonly AccuracyEvent[]): AccuracyRow[] {
     const key = `${e.cameraId}|${e.kind}|${moHinh}`;
     let g = groups.get(key);
     if (!g) {
-      g = { cameraId: e.cameraId, loai: e.kind, moHinh, soCanhBao: 0, soLanPhatHien: 0, doTinCayTrungBinhBp: null, daChuyenM23: 0, soBaoSai: null, tyLeBaoSaiBp: null, sumConf: 0, nConf: 0 };
+      g = { cameraId: e.cameraId, loai: e.kind, moHinh, soCanhBao: 0, soLanPhatHien: 0, doTinCayTrungBinhBp: null, daChuyenM23: 0, soXacNhan: 0, soBaoSai: 0, tyLeBaoSaiBp: null, sumConf: 0, nConf: 0 };
       groups.set(key, g);
     }
     g.soCanhBao++;
     g.soLanPhatHien += Math.max(1, e.occurrenceCount);
     if (e.status === 'DA_CHUYEN_M23') g.daChuyenM23++;
+    if (e.observationStatus === 'XAC_NHAN') g.soXacNhan++;
+    if (e.observationStatus === 'BAO_SAI') g.soBaoSai++;
     if (e.confidenceBp !== null) {
       g.sumConf += e.confidenceBp;
       g.nConf++;
     }
   }
   return [...groups.values()]
-    .map(({ sumConf, nConf, ...g }) => ({ ...g, doTinCayTrungBinhBp: nConf ? Math.floor(sumConf / nConf) : null }))
+    .map(({ sumConf, nConf, ...g }) => {
+      const decided = g.soXacNhan + g.soBaoSai;
+      return { ...g, doTinCayTrungBinhBp: nConf ? Math.floor(sumConf / nConf) : null, tyLeBaoSaiBp: decided ? Math.floor((g.soBaoSai * 10_000) / decided) : null };
+    })
     .sort((a, b) => a.cameraId.localeCompare(b.cameraId) || a.loai.localeCompare(b.loai) || a.moHinh.localeCompare(b.moHinh));
 }

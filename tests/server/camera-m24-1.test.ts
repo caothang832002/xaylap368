@@ -16,9 +16,10 @@ describe('M24-1: quyền camera, khóa API, cấu hình mặc định, loại nh
     const has = (role: keyof typeof ROLE_PERMISSIONS, p: string) => (ROLE_PERMISSIONS[role] as readonly string[]).includes(p);
     expect(has('QUAN_TRI', 'CAMERA_CAU_HINH')).toBe(true);
     for (const role of ['CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN', 'BAN_GIAM_DOC', 'KY_THUAT_HIEN_TRUONG', 'THU_KHO', 'PHONG_THIET_BI'] as const) expect(has(role, 'CAMERA_XEM')).toBe(true);
-    // CAMERA_ANH_XEM: chưa cấp mặc định cho vai trò nào (field-photos.ts: ảnh có người chỉ quản trị hoặc quyền cấp riêng) — chờ M24-5.
+    // CAMERA_ANH_XEM: M24-5 cấp mặc định theo docs/57 mục 5 (cán bộ an toàn, chỉ huy trưởng, giám đốc dự án, ban giám đốc); vai trò khác không có.
+    const photoRoles = ['QUAN_TRI', 'CAN_BO_AN_TOAN', 'CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN', 'BAN_GIAM_DOC'];
     for (const role of Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]) {
-      if (role !== 'QUAN_TRI') expect(has(role, 'CAMERA_ANH_XEM')).toBe(false);
+      expect(has(role, 'CAMERA_ANH_XEM'), role).toBe(photoRoles.includes(role));
     }
     for (const role of ['CHI_HUY_TRUONG', 'THU_KHO', 'PHONG_THIET_BI'] as const) expect(has(role, 'CAMERA_DOI_CHIEU_XU_LY')).toBe(true);
     // Chỉ quản trị cấu hình; tài khoản ngoài và thợ không thấy gì.

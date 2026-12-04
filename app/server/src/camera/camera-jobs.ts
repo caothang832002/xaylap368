@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { aggregatePending } from './camera-aggregate.js';
 import { cameraConfig, type CameraConfig } from './camera-config.js';
 import { clockMinutes, reconcileDay, reconcileRecent } from './camera-reconcile.js';
+import { observationStatusByEvent, transferSafetyEvents } from './camera-safety.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000;
 const DAY_MS = 86_400_000;
@@ -82,8 +83,11 @@ export interface RetentionResult {
 }
 
 /**
- * Mục 4.7: xóa ảnh minh chứng cảnh báo an toàn CHƯA chuyển sang quan sát (sau `anhCanhBaoChuaXacNhanNgay` ngày), ảnh tiến độ
+ * Mục 4.7: xóa ảnh minh chứng cảnh báo an toàn chưa xác nhận hoặc báo sai (sau `anhCanhBaoChuaXacNhanNgay` ngày), ảnh tiến độ
  * (sau `anhTienDoThang` tháng) và sự kiện thô đã tổng hợp quá `suKienThoNgay` ngày.
+ * M24-5: ảnh của nhóm cảnh báo (sự kiện đầu và sự kiện đã gộp vào nó) mà quan sát M23 đã XÁC NHẬN thì giữ (thời hạn theo bản ghi được tạo,
+ * M8); quan sát còn chờ hoặc báo sai thì hết hạn như cảnh báo chưa xác nhận. Nhóm đã chuyển trước khi có M24-5 (không có quan sát) thì giữ.
+ * Ảnh đã khóa chứng cứ không bao giờ bị xóa ở đây.
  * Ảnh còn được bản ghi khác dùng chung tệp (nhật ký đã chọn ảnh) thì xóa bản ghi camera nhưng GIỮ tệp. Sự kiện còn lại với cờ photosExpired.
  */
 export async function applyCameraRetention(prisma: PrismaService, now: Date, config?: CameraConfig): Promise<RetentionResult> {
@@ -92,20 +96,38 @@ export async function applyCameraRetention(prisma: PrismaService, now: Date, con
   const safetyBefore = new Date(now.getTime() - cfg.thoiHanLuu.anhCanhBaoChuaXacNhanNgay * DAY_MS);
   const progressBefore = new Date(now.getTime());
   progressBefore.setUTCMonth(progressBefore.getUTCMonth() - cfg.thoiHanLuu.anhTienDoThang);
-  const expired = await prisma.cameraEvent.findMany({
+  const candidates = await prisma.cameraEvent.findMany({
     where: {
       photosExpired: false,
       OR: [
-        { kind: { in: [...SAFETY_KINDS] }, status: { not: 'DA_CHUYEN_M23' }, startedAt: { lt: safetyBefore } },
+        { kind: { in: [...SAFETY_KINDS] }, startedAt: { lt: safetyBefore } },
         { kind: 'ANH_TIEN_DO', startedAt: { lt: progressBefore } },
       ],
     },
-    select: { id: true },
+    select: { id: true, kind: true, status: true, mergedIntoId: true },
   });
+  // Nhóm cảnh báo: sự kiện tự nó hoặc sự kiện đầu nó đã gộp vào đã chuyển M23 và quan sát chưa bị báo sai / chưa còn chờ thì giữ.
+  const groupIds = [...new Set(candidates.filter((e) => e.kind !== 'ANH_TIEN_DO').flatMap((e) => (e.mergedIntoId ? [e.id, e.mergedIntoId] : [e.id])))];
+  const groupRows = groupIds.length ? await prisma.cameraEvent.findMany({ where: { id: { in: groupIds } }, select: { id: true, status: true } }) : [];
+  const statusOf = new Map(groupRows.map((p) => [p.id, p.status as string]));
+  const observed = await observationStatusByEvent(prisma, groupIds);
+  const kept = (id: string) => {
+    if (statusOf.get(id) !== 'DA_CHUYEN_M23') return false;
+    const o = observed.get(id);
+    return o === undefined || o === 'XAC_NHAN';
+  };
+  const keep = (e: { id: string; mergedIntoId: string | null }) => kept(e.id) || (e.mergedIntoId !== null && kept(e.mergedIntoId));
+  const expired = candidates.filter((e) => e.kind === 'ANH_TIEN_DO' || !keep(e));
   for (const event of expired) {
     const photos = await prisma.attachment.findMany({ where: { entityType: 'CameraEvent', entityId: event.id } });
+    let locked = 0;
     for (const photo of photos) {
+      if (photo.evidenceLocked) {
+        locked += 1;
+        continue;
+      }
       const shared = await prisma.attachment.count({ where: { storageKey: photo.storageKey, id: { not: photo.id } } });
+      await prisma.safetyObservation.updateMany({ where: { photoAttachmentId: photo.id }, data: { photoAttachmentId: null } });
       await prisma.attachment.delete({ where: { id: photo.id } });
       result.anhDaXoa += 1;
       if (shared === 0) {
@@ -113,7 +135,7 @@ export async function applyCameraRetention(prisma: PrismaService, now: Date, con
         result.tepDaXoa += 1;
       }
     }
-    await prisma.cameraEvent.update({ where: { id: event.id }, data: { photosExpired: true } });
+    if (locked === 0) await prisma.cameraEvent.update({ where: { id: event.id }, data: { photosExpired: true } });
   }
   const rawBefore = new Date(now.getTime() - cfg.thoiHanLuu.suKienThoNgay * DAY_MS);
   const gone = await prisma.cameraEvent.deleteMany({ where: { startedAt: { lt: rawBefore }, status: { in: ['DA_TONG_HOP', 'BO_QUA'] } } });
@@ -134,6 +156,8 @@ export class CameraJobsService implements OnModuleInit, OnModuleDestroy {
     if (process.env.VITEST || process.env.NODE_ENV === 'test') return;
     this.timers.push(
       setInterval(() => void checkCameraSignals(this.prisma, new Date()).catch((e) => this.logger.error(`Kiểm tín hiệu camera lỗi: ${String(e)}`)), 60_000),
+      // M24-5 (mục 4.5): mỗi phút chuyển cảnh báo an toàn đã tổng hợp sang M23 và gửi thông báo ngay (người ngoài giờ, vùng cấm).
+      setInterval(() => void this.runTransfer().catch((e) => this.logger.error(`Chuyển cảnh báo an toàn camera lỗi: ${String(e)}`)), 60_000),
       setInterval(() => void applyCameraRetention(this.prisma, new Date()).catch((e) => this.logger.error(`Xóa ảnh hết hạn lưu lỗi: ${String(e)}`)), 6 * 3_600_000),
       // M24-4 (mục 4.4): đối chiếu chạy lúc `gioChayDoiChieu` (21:00) hằng ngày cho ngày đó; mỗi 6 giờ tính lại các ngày gần nhất
       // (sự kiện trễ, chứng từ nguồn đổi trong `doiChieuTinhLaiNgay` ngày).
@@ -144,6 +168,10 @@ export class CameraJobsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private lastReconcileDay = '';
+
+  private async runTransfer(): Promise<void> {
+    await transferSafetyEvents(this.prisma, await cameraConfig(this.prisma), new Date());
+  }
 
   /** Gọi mỗi 5 phút: tới giờ chạy đối chiếu mà hôm nay chưa chạy thì chạy cho ngày hôm nay (giờ Việt Nam). */
   private async runDailyReconcile(): Promise<void> {
@@ -175,6 +203,7 @@ export class CameraJobsController {
     const luuTru = await applyCameraRetention(this.prisma, now);
     const tongHop = await aggregatePending(this.prisma, await cameraConfig(this.prisma));
     const doiChieu = await reconcileRecent(this.prisma, now);
+    // Chuyển cảnh báo an toàn sang M23 (M24-5) chạy riêng mỗi phút ở CameraJobsService, không chạy ở đây.
     return { tinHieu, luuTru, tongHop, doiChieu: { soDong: doiChieu.reduce((a, r) => a + r.soDong, 0) } };
   }
 }
