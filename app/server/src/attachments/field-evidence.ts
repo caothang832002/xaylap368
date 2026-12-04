@@ -145,6 +145,16 @@ export function photoTrustWarnings(photo: PhotoTrustInput, site: ProjectSite | n
   return out;
 }
 
+/** M22-6b: khoảng cách (m) từ ảnh tới tâm công trường; dự án chưa có tọa độ hoặc ảnh không có vị trí thì null. */
+export function siteDistanceM(photo: Pick<PhotoTrustInput, 'latitude' | 'longitude'>, site: ProjectSite | null): number | null {
+  const siteLat = num(site?.siteLatitude);
+  const siteLon = num(site?.siteLongitude);
+  const lat = num(photo.latitude);
+  const lon = num(photo.longitude);
+  if (siteLat === null || siteLon === null || lat === null || lon === null) return null;
+  return distanceMeters(siteLat, siteLon, lat, lon);
+}
+
 // ------------------------------------------------------------------ Nội dung dấu
 
 /** Giờ Việt Nam dạng dd/MM/yyyy HH:mm:ss. */

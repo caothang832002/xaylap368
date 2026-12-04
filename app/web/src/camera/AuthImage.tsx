@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { getToken } from '../api';
 
-export function AuthImage({ attachmentId, alt, className }: { attachmentId: string; alt: string; className?: string }) {
+/** `variant`: 'ban-xem' lấy bản in dấu của ảnh hiện trường (M22-6b), mặc định lấy tệp gốc. */
+export function AuthImage({ attachmentId, alt, className, variant }: { attachmentId: string; alt: string; className?: string; variant?: 'ban-xem' }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -12,7 +13,7 @@ export function AuthImage({ attachmentId, alt, className }: { attachmentId: stri
     setUrl(null);
     setFailed(false);
     const token = getToken();
-    fetch(`/api/tep/${attachmentId}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    fetch(`/api/tep/${attachmentId}${variant ? `/${variant}` : ''}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       .then(async (response) => {
         if (!response.ok) throw new Error('Không tải được ảnh.');
         return response.blob();
@@ -30,7 +31,7 @@ export function AuthImage({ attachmentId, alt, className }: { attachmentId: stri
       cancelled = true;
       if (created && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(created);
     };
-  }, [attachmentId]);
+  }, [attachmentId, variant]);
   if (failed) return <span className="ui-chu-phu ui-chu-nho">Không tải được ảnh.</span>;
   if (!url) return <span className="cam-khung-anh" role="img" aria-label={`Đang tải ảnh: ${alt}`} />;
   return <img src={url} alt={alt} className={className ?? 'cam-anh'} />;

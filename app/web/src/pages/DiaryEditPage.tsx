@@ -2,9 +2,11 @@
 // lưu nháp trong máy khi mất mạng và tự gửi khi có mạng. Cũng dùng để lập bản đính chính nhật ký đã xác nhận.
 // PL-01: trường bắt buộc theo mẫu của dự án do máy chủ kiểm khi gửi xác nhận; form chỉ nhắc trước cho đỡ gửi hụt.
 // Nhật ký không có đơn giá; dòng BOQ ở đây chỉ lấy mã, nội dung, đơn vị.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CaptureButtons, resolveSource, SourceTag, vnDateTime } from '../evidence/EvidencePhotos';
+import { captureMeta, currentPosition, type CaptureSource } from '../evidence/photo';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { ActionButton, errorText, Field, Status, useLoad } from '../components/common';
+import { ActionButton, errorText, Status, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, FormActions, Notice, PageHeader, SelectInput, StatusBadge, TextArea, TextInput as UiTextInput } from '../components/ui';
 import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { cachedGet } from '../diary/cache';
@@ -432,24 +434,6 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
 }
 
 /** Tọa độ nơi chụp nếu thiết bị cho phép (chờ tối đa 5 giây), dạng chuỗi 6 chữ số lẻ. */
-function currentPosition(): Promise<{ viDo: string; kinhDo: string } | null> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), 5000);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        clearTimeout(timer);
-        resolve({ viDo: position.coords.latitude.toFixed(6), kinhDo: position.coords.longitude.toFixed(6) });
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(null);
-      },
-      { timeout: 5000, maximumAge: 60_000 },
-    );
-  });
-}
-
 function newDraft(projectId: string, syncKey: string, ownerId: string): DiaryDraft {
   return {
     khoaDongBo: syncKey,
@@ -497,7 +481,6 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(() => (draft.trangThai === 'LOI' && draft.loi ? { tone: 'error', text: draft.loi } : null));
   const [busy, setBusy] = useState(false);
   const online = useOnline();
-  const fileInput = useRef<HTMLInputElement>(null);
 
   /** Mọi thay đổi đều lưu ngay vào máy; nháp đang sửa không tự gửi cho tới khi bấm lưu. */
   const update = (change: Partial<DiaryDraft>) => {
@@ -542,17 +525,21 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
     }
   };
 
-  const addPhotos = async (files: FileList | null) => {
-    if (!files?.length) return;
+  // M22-6b: ghi giờ chụp, tọa độ, độ chính xác, mã thiết bị và tính mã băm trên điện thoại TRƯỚC khi lưu vào hàng đợi.
+  const addPhotos = async (files: File[], source: CaptureSource | 'CHON') => {
+    if (!files.length) return;
     const position = await currentPosition();
     const added: DraftPhoto[] = [];
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       const khoa = `${syncKey}/${newSyncKey()}`;
+      const meta = await captureMeta(file, resolveSource(file, source), position);
       await queue.photos.put(khoa, file);
-      added.push({ khoa, ten: file.name || 'anh.jpg', thoiDiemChup: new Date(file.lastModified || Date.now()).toISOString(), viDo: position?.viDo ?? null, kinhDo: position?.kinhDo ?? null, daGui: false });
+      added.push({
+        khoa, ten: file.name || 'anh.jpg', thoiDiemChup: meta.thoiDiemChup, viDo: meta.viDo, kinhDo: meta.kinhDo, daGui: false,
+        nguonAnh: meta.nguonAnh, maBamThietBi: meta.maBamThietBi, doChinhXacViTri: meta.doChinhXacViTri, maThietBi: meta.maThietBi, choMang: meta.chupKhiMatMang,
+      });
     }
     update({ anh: [...draft.anh, ...added] });
-    if (fileInput.current) fileInput.current.value = '';
   };
 
   return (
@@ -564,14 +551,14 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
       <DiaryEditor projectId={projectId} value={{ ngay: draft.ngay, ca: draft.ca, noiDung: draft.noiDung }} onChange={(v) => update({ ngay: v.ngay, ca: v.ca, noiDung: v.noiDung })} lockDay={draft.nhatKyId !== null} />
 
       <Section title="Ảnh hiện trường">
-        <Field label="Chụp hoặc chọn ảnh">
-          <input ref={fileInput} type="file" accept="image/*" capture="environment" multiple onChange={(e) => void addPhotos(e.target.files)} />
-        </Field>
+        <CaptureButtons onPicked={(files, source) => void addPhotos(files, source)} />
         {draft.anh.length > 0 && (
           <ul className="ui-ds-gon" aria-label="Ảnh trong nháp">
             {draft.anh.map((p) => (
               <li key={p.khoa}>
-                {p.ten} {p.viDo ? `· có tọa độ` : ''} {p.daGui ? '· đã gửi' : '· lưu trong máy'}{' '}
+                {p.ten} {p.nguonAnh && <SourceTag source={p.nguonAnh} />} {p.thoiDiemChup ? `· chụp ${vnDateTime(p.thoiDiemChup)}` : ''} {p.viDo ? '· có tọa độ' : '· không có vị trí'}
+                {p.maBamThietBi ? ` · mã băm ${p.maBamThietBi.slice(0, 8)}` : ''}{' '}
+                {p.daGui ? '· đã gửi' : p.choMang ? '· chờ có mạng để gửi (giữ giờ chụp gốc)' : '· lưu trong máy'}{' '}
                 {!p.daGui && (
                   <Button
                     variant="chu" small

@@ -222,13 +222,16 @@ describe('M13-7: lệnh sửa chữa, báo hỏng', () => {
     fireEvent.change(screen.getByLabelText('Mô tả hỏng hóc'), { target: { value: 'Rò dầu thủy lực giả lập' } });
     const photo = new File(['anh'], 'hong.jpg', { type: 'image/jpeg' });
     fireEvent.change(screen.getByLabelText('Chụp hoặc chọn ảnh'), { target: { files: [photo] } });
-    expect(screen.getByRole('list', { name: 'Ảnh sẽ gửi' })).toHaveTextContent('hong.jpg');
+    // M22-6b: tính mã băm, giờ chụp trên máy trước khi đưa vào danh sách gửi.
+    expect(await screen.findByRole('list', { name: 'Ảnh sẽ gửi' })).toHaveTextContent('hong.jpg');
     fireEvent.click(screen.getByRole('button', { name: 'Gửi báo hỏng' }));
     await waitFor(() => expect(window.location.hash).toBe('#/lenh-sua-chua/o7'));
     const [report, upload] = writes(s);
     expect(bodyOf(report)).toEqual({ mayId: 'm1', duAnId: 'p1', moTa: 'Rò dầu thủy lực giả lập', mucDo: 'DUNG_MAY' });
     const form = upload.body as FormData;
     expect([upload.url, form.get('doiTuong'), form.get('doiTuongId'), (form.get('tep') as File).name]).toEqual(['/api/tep', 'WorkOrder', 'o7', 'hong.jpg']);
+    expect(form.get('maBamThietBi')).toMatch(/^[0-9a-f]{64}$/);
+    expect(form.get('thoiDiemChup')).toBeTruthy();
   });
 
   it('chi tiết lệnh: dòng thời gian, phụ tùng; người xử lý ghi xong phải nhập kết quả và số đồng hồ; người không có quyền xử lý không thấy nút', async () => {
