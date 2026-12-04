@@ -6,6 +6,8 @@
 import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { Boxes, ClipboardList, HandCoins, PackageCheck, ReceiptText, Scale, TriangleAlert, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
+import { issueDefaultsFromTask, requisitionLinesFromTask, type TaskPrefill } from '../schedule/cost-center-model';
+import { TaskPrefillNotice, useTaskPrefill, type FoundTaskPrefill } from '../schedule/task-prefill';
 import { AccountingStatusBadge } from '../accounting/AccountingStatus';
 import { api, downloadFile } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
@@ -221,6 +223,8 @@ function CatalogForms({ projectId, reload }: { projectId: string; reload: () => 
 
 export function VouchersTab({ projectId, warehouseId }: { projectId: string; warehouseId: string | null }) {
   const warehouses = useLoad(() => api.get<Warehouse[]>(`/kho?projectId=${projectId}`), [projectId]);
+  // M12-9b: "Lập nhanh" phiếu xuất, phiếu hoàn từ công việc tiến độ.
+  const taskPrefill = useTaskPrefill(['PHIEU_XUAT', 'PHIEU_HOAN'], projectId);
   const selected = warehouses.data?.find((w) => w.id === warehouseId) ?? warehouses.data?.[0] ?? null;
   return (
     <Status state={warehouses}>
@@ -240,7 +244,7 @@ export function VouchersTab({ projectId, warehouseId }: { projectId: string; war
                 </select>
               </Field>
             </div>
-            <WarehouseVouchers key={selected.id} projectId={projectId} warehouse={selected} />
+            <WarehouseVouchers key={selected.id} projectId={projectId} warehouse={selected} taskPrefill={taskPrefill} />
           </>
         )
       }
@@ -248,14 +252,16 @@ export function VouchersTab({ projectId, warehouseId }: { projectId: string; war
   );
 }
 
-function WarehouseVouchers({ projectId, warehouse }: { projectId: string; warehouse: Warehouse }) {
+function WarehouseVouchers({ projectId, warehouse, taskPrefill = null }: { projectId: string; warehouse: Warehouse; taskPrefill?: FoundTaskPrefill | null }) {
   const vouchers = useLoad(() => api.get<VoucherHeader[]>(`/kho/${warehouse.id}/phieu`), [warehouse.id]);
   const canWrite = usePermission('KHO_NHAP_XUAT', projectId);
   const me = useLoad(() => api.get<Me>('/toi'), []);
   // Bảng cấp hộ có giá trị xuất kho: chỉ hiện với người đã biết chắc là được xem giá kho (thủ kho không thấy mục này).
   const canSeePrice = me.data ? canDo(me.data, 'KHO_XEM_GIA', projectId) : false;
   // GL-6: lọc loại phiếu, trạng thái ngay trên danh sách đã tải (máy chủ trả tối đa 1000 phiếu mới nhất) và phân trang.
-  const [kind, setKind] = useState('');
+  // Phiếu hoàn lập theo một phiếu xuất đã ghi sổ (mở phiếu xuất → "Lập phiếu hoàn kho"): lọc sẵn danh sách về phiếu xuất.
+  const returning = taskPrefill?.ma === 'PHIEU_HOAN';
+  const [kind, setKind] = useState(returning ? 'PHIEU_XUAT' : '');
   const [status, setStatus] = useState('');
   const columns: Column<VoucherHeader>[] = [
     { key: 'so', header: 'Số phiếu', render: (v) => <a href={href(`phieu-kho/${v.id}`)}>{v.soPhieu}</a> },
@@ -267,11 +273,12 @@ function WarehouseVouchers({ projectId, warehouse }: { projectId: string; wareho
   ];
   return (
     <>
+      {returning && <TaskPrefillNotice prefill={taskPrefill} extra="Phiếu hoàn lập theo phiếu xuất đã ghi sổ: danh sách dưới đây đã lọc sẵn phiếu xuất, mở phiếu xuất của hạng mục này rồi bấm lập phiếu hoàn." />}
       {canWrite && (
         <>
           <ReceiptForm warehouse={warehouse} />
           <FreeReceiptFormCard projectId={projectId} warehouse={warehouse} />
-          <IssueFormCard projectId={projectId} warehouse={warehouse} />
+          <IssueFormCard projectId={projectId} warehouse={warehouse} taskPrefill={taskPrefill?.ma === 'PHIEU_XUAT' ? taskPrefill : null} />
           <OtherVoucherFormCard projectId={projectId} warehouse={warehouse} />
         </>
       )}
@@ -381,17 +388,19 @@ function ReceiptForm({ warehouse }: { warehouse: Warehouse }) {
 }
 
 /** Xuất kho cho hạng mục, tổ đội hoặc thầu phụ (cấp hộ). */
-function IssueFormCard({ projectId, warehouse }: { projectId: string; warehouse: Warehouse }) {
+function IssueFormCard({ projectId, warehouse, taskPrefill = null }: { projectId: string; warehouse: Warehouse; taskPrefill?: TaskPrefill | null }) {
   const stock = useLoad(() => api.get<{ dong: StockRow[] }>(`/kho/${warehouse.id}/ton`), [warehouse.id]);
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`), [projectId]);
-  const [form, setForm] = useState<IssueForm>(EMPTY_ISSUE_FORM);
+  // M12-9b: mở từ "Lập nhanh" của công việc thì xuất cho hạng mục của công việc, mỗi dòng BOQ một dòng vật tư (chưa chọn vật tư).
+  const [form, setForm] = useState<IssueForm>(() => (taskPrefill ? { ...EMPTY_ISSUE_FORM, ...issueDefaultsFromTask(taskPrefill) } : EMPTY_ISSUE_FORM));
   // M9-8: dòng BOQ theo phiên bản hợp đồng có hiệu lực tại ngày xuất — có dòng BOQ thì máy chủ mới đối chiếu định mức khi ghi sổ.
-  const boq = useBoqChoices(projectId, form.ngay);
+  const boq = useBoqChoices(projectId, form.ngay, taskPrefill?.hopDongId);
   const set = (change: Partial<IssueForm>) => setForm((f) => ({ ...f, ...change }));
   const setLine = (i: number, change: Partial<IssueForm['dong'][number]>) => set({ dong: form.dong.map((d, j) => (j === i ? { ...d, ...change } : d)) });
   const available = (stock.data?.dong ?? []).filter((r) => !/^0+(\.0+)?$/.test(r.soLuong));
   return (
-    <Collapsible title="Xuất kho">
+    <Collapsible title="Xuất kho" defaultOpen={Boolean(taskPrefill)}>
+      <TaskPrefillNotice prefill={taskPrefill} />
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="ui-luoi-o">
           <DateInput label="Ngày xuất kho" value={form.ngay} onChange={(e) => set({ ngay: e.target.value })} />
@@ -623,6 +632,8 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
 export function RequisitionsTab({ projectId, requisitionId }: { projectId: string; requisitionId: string | null }) {
   const list = useLoad(() => api.get<RequisitionHeader[]>(`/du-an/${projectId}/de-xuat-vat-tu`), [projectId]);
   const canCreate = usePermission('VAT_TU_DE_XUAT', projectId);
+  // M12-9b: "Lập nhanh" đề xuất vật tư từ công việc tiến độ (chỉ khi lập mới, không khi đang mở một đề xuất).
+  const taskPrefill = useTaskPrefill('DE_XUAT_VAT_TU', projectId, !requisitionId);
   const columns: Column<RequisitionHeader>[] = [
     { key: 'so', header: 'Số đề xuất', render: (r) => <a href={href(`du-an/${projectId}/kho/de-xuat/${r.id}`)}>{r.so}</a> },
     { key: 'ngay', header: 'Ngày', render: (r) => formatDate(r.ngay) },
@@ -633,7 +644,9 @@ export function RequisitionsTab({ projectId, requisitionId }: { projectId: strin
   return (
     <>
       {requisitionId && <RequisitionDetail key={requisitionId} id={requisitionId} projectId={projectId} onChange={list.reload} />}
-      {canCreate && !requisitionId && <RequisitionCreateForm projectId={projectId} />}
+      {canCreate && !requisitionId && (
+        <RequisitionCreateForm projectId={projectId} initial={taskPrefill ? { ...EMPTY_REQUISITION_FORM, dong: requisitionLinesFromTask(taskPrefill) } : undefined} taskPrefill={taskPrefill} />
+      )}
       <Status state={list}>
         {(rows) => (
           <DataTable
@@ -651,16 +664,17 @@ export function RequisitionsTab({ projectId, requisitionId }: { projectId: strin
 }
 
 /** M21-10: `initial` điền sẵn form (ví dụ từ kế hoạch huy động M21) — chỉ điền, KHÔNG tạo đề xuất cho tới khi người lập bấm lưu. */
-export function RequisitionCreateForm({ projectId, initial, onCreated }: { projectId: string; initial?: RequisitionForm; onCreated?: (id: string) => void }) {
+export function RequisitionCreateForm({ projectId, initial, onCreated, taskPrefill = null }: { projectId: string; initial?: RequisitionForm; onCreated?: (id: string) => void; taskPrefill?: TaskPrefill | null }) {
   const materials = useLoad(() => api.get<Material[]>('/vat-tu'), []);
   const [form, setForm] = useState<RequisitionForm>(initial ?? EMPTY_REQUISITION_FORM);
   // M9-8: hạng mục và dòng BOQ của từng dòng — có dòng BOQ thì máy chủ mới so đề xuất với nhu cầu theo định mức.
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]), [projectId]);
-  const boq = useBoqChoices(projectId, form.ngay);
+  const boq = useBoqChoices(projectId, form.ngay, taskPrefill?.hopDongId);
   const set = (change: Partial<RequisitionForm>) => setForm((f) => ({ ...f, ...change }));
   const setLine = (i: number, change: Partial<RequisitionForm['dong'][number]>) => set({ dong: form.dong.map((d, j) => (j === i ? { ...d, ...change } : d)) });
   return (
     <Collapsible title="Lập đề xuất vật tư" defaultOpen={Boolean(initial)}>
+      <TaskPrefillNotice prefill={taskPrefill} />
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="ui-luoi-o">
           <DateInput label="Ngày đề xuất" value={form.ngay} onChange={(e) => set({ ngay: e.target.value })} />

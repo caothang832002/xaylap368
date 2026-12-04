@@ -221,7 +221,13 @@ export async function taskCostCenter(prisma: PrismaService, scoped: ScopedPrisma
       ])
     : [[], 0];
 
-  const prefill = { duAnId: projectId, hangMucId: task.wbsNodeId, dongBoqKey: keys.length === 1 ? keys[0]! : null, dongBoqKeys: keys, congViecTienDoId: task.id };
+  // M12-9b: thêm hợp đồng của các dòng BOQ (form nhật ký, kho chọn đúng hợp đồng để hiện dòng BOQ) và tên công việc (nhãn liên kết
+  // khi giao việc). Dòng BOQ thuộc nhiều hợp đồng thì lấy hợp đồng của bản tiến độ, không đoán.
+  const lineContracts = [...new Set(keys.map((k) => infos.get(k)?.contractId).filter((v): v is string => Boolean(v)))];
+  const prefill = {
+    duAnId: projectId, hangMucId: task.wbsNodeId, dongBoqKey: keys.length === 1 ? keys[0]! : null, dongBoqKeys: keys, congViecTienDoId: task.id,
+    hopDongId: lineContracts.length === 1 ? lineContracts[0]! : (schedule.contractId ?? null), tenCongViec: task.wbsCode ? `${task.wbsCode} ${task.name}` : task.name,
+  };
   return {
     congViec: {
       id: task.id, taskKey: task.taskKey, ma: task.wbsCode, ten: task.name, loai: task.kind, batDau: iso(task.plannedStart), ketThuc: iso(task.plannedEnd),

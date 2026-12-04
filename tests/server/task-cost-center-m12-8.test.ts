@@ -56,7 +56,7 @@ interface CostCenter {
   thongKeNgay: { tuNgay: string | null; denNgay: string | null; catBot: boolean; ghiChu: string | null; ngay: Cell[] } | null;
   chiPhi: { theoDongBoq: CostBlock | null; theoHangMuc: CostBlock | null } | null;
   nhatKy: { tong: number; dong: { id: string; trangThai: string }[] };
-  lapNhanh: { ma: string; dienSan: { duAnId: string; hangMucId: string | null; dongBoqKey: string | null; dongBoqKeys: string[]; congViecTienDoId: string } }[];
+  lapNhanh: { ma: string; dienSan: { duAnId: string; hangMucId: string | null; dongBoqKey: string | null; dongBoqKeys: string[]; congViecTienDoId: string; hopDongId?: string | null; tenCongViec?: string } }[];
 }
 
 describe.skipIf(!hasDatabase)('M12-8: công việc – trung tâm chi phí (PostgreSQL)', () => {
@@ -285,7 +285,10 @@ describe.skipIf(!hasDatabase)('M12-8: công việc – trung tâm chi phí (Post
     expect(codes).toContain('NHAT_KY'); // kỹ thuật hiện trường có NHAT_KY_LAP
     expect(codes).toContain('THE_CHAM_CONG');
     expect(codes).not.toContain('THU_CHI');
-    expect(view.lapNhanh[0]!.dienSan).toEqual({ duAnId: projectId, hangMucId: wbsNodeId, dongBoqKey: null, dongBoqKeys: [bt, plain].sort(), congViecTienDoId: taskId });
+    expect(view.lapNhanh[0]!.dienSan).toMatchObject({ duAnId: projectId, hangMucId: wbsNodeId, dongBoqKey: null, dongBoqKeys: [bt, plain].sort(), congViecTienDoId: taskId });
+    // M12-9b: hợp đồng của các dòng BOQ (để form gốc hiện đúng dòng BOQ) và tên công việc (nhãn liên kết khi giao việc).
+    expect(view.lapNhanh[0]!.dienSan.hopDongId).toBe(contract.id);
+    expect(view.lapNhanh[0]!.dienSan.tenCongViec).toContain('Đổ bê tông bệ trụ T1');
     // Kế toán không lập nhật ký nên không có nút nhật ký.
     const accountant = await createUser(t.prisma, [{ role: 'KE_TOAN', projectId }]);
     expect((await center(accountant, taskId)).lapNhanh.map((a) => a.ma)).not.toContain('NHAT_KY');

@@ -26,6 +26,8 @@ import {
 } from '../timesheet/model';
 import { timesheetQueue, type TimesheetDraft, type TimesheetDraftStatus, type TimesheetQueue, type TimesheetSyncOutcome } from '../timesheet/queue';
 import { goTo } from './CreateForms';
+import { allocationDefaultsFromTask, type TaskPrefill } from '../schedule/cost-center-model';
+import { TaskPrefillNotice, useTaskPrefill } from '../schedule/task-prefill';
 import { UpcomingMovesCard } from './DispatchPage';
 import { useOnline } from './DiaryEditPage';
 
@@ -392,11 +394,14 @@ function newDraft(projectId: string, syncKey: string, ownerId: string): Timeshee
 export function TimesheetEditPage({ projectId, syncKey, queue = timesheetQueue }: { projectId: string; syncKey: string | null; queue?: TimesheetQueue }) {
   const me = useMeCached();
   const key = useMemo(() => syncKey ?? newSyncKey(), [syncKey]);
+  // M12-9b: "Lập nhanh" thẻ chấm công từ công việc tiến độ — chỉ khi lập thẻ mới (đường dẫn chưa có khóa nháp).
+  const taskPrefill = useTaskPrefill('THE_CHAM_CONG', projectId, syncKey === null);
   return (
     <section>
       <Breadcrumb items={[{ label: 'Chấm công', href: href(`du-an/${projectId}/cham-cong`) }, { label: 'Lập thẻ chấm công' }]} />
       <PageHeader title="Thẻ chấm công" />
-      <Status state={me}>{(user) => <SheetForm key={key} initial={() => queue.get(key) ?? newDraft(projectId, key, user.id ?? '')} owner={user} queue={queue} />}</Status>
+      <TaskPrefillNotice prefill={taskPrefill} what="Dòng phân bổ, máy, khối lượng thêm mới được chọn sẵn hạng mục, dòng BOQ và công việc; bạn vẫn sửa hoặc bỏ được." />
+      <Status state={me}>{(user) => <SheetForm key={key} initial={() => queue.get(key) ?? newDraft(projectId, key, user.id ?? '')} owner={user} queue={queue} taskPrefill={taskPrefill} />}</Status>
     </section>
   );
 }
@@ -429,7 +434,7 @@ export function TimesheetCorrectionPage({ id, queue = timesheetQueue }: { id: st
   );
 }
 
-function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; owner: MeInfo; queue: TimesheetQueue }) {
+function SheetForm({ initial, owner, queue, taskPrefill = null }: { initial: () => TimesheetDraft; owner: MeInfo; queue: TimesheetQueue; taskPrefill?: TaskPrefill | null }) {
   const shifts = useShifts();
   const [draft, setDraft] = useState<TimesheetDraft>(() => {
     const d = initial();
@@ -452,7 +457,10 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
   const workers = useLoad(() => (draft.toDoiId ? cachedGet<WorkerOption[]>(`/cong-nhan?toDoiId=${draft.toDoiId}`) : Promise.resolve([] as WorkerOption[])), [draft.toDoiId]);
   const wbs = useLoad(() => cachedGet<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]), [projectId]);
   const contracts = useLoad(() => cachedGet<ContractOption[]>(`/du-an/${projectId}/hop-dong`).catch(() => [] as ContractOption[]), [projectId]);
-  const contractId = defaultBoqContract(contracts.data ?? [])?.id ?? '';
+  const contractList = contracts.data ?? [];
+  // M12-9b: hợp đồng của dòng BOQ công việc (nếu có trong dự án) để ô dòng BOQ hiện đúng dòng đã chọn sẵn.
+  const contractId = (taskPrefill?.hopDongId && contractList.some((c) => c.id === taskPrefill.hopDongId) ? taskPrefill.hopDongId : defaultBoqContract(contractList)?.id) ?? '';
+  const taskDefaults = taskPrefill ? allocationDefaultsFromTask(taskPrefill) : null;
   const boq = useLoad(() => (contractId ? cachedGet<{ dong: BoqLineOption[] }>(`/hop-dong/${contractId}/boq?ngay=${draft.ngay}`).catch(() => ({ dong: [] as BoqLineOption[] })) : Promise.resolve({ dong: [] as BoqLineOption[] })), [contractId, draft.ngay]);
   const wbsOptions = flattenWbs(wbs.data ?? []);
   const boqOptions = uniqueBoqLines(boq.data?.dong ?? []);
@@ -473,7 +481,11 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
   // Chọn tổ (thẻ mới, chưa có công nhân): điền sẵn công nhân đang làm của tổ, mặc định có mặt và đủ một công.
   useEffect(() => {
     if (locked || !workers.data || draft.noiDung.congNhan.length > 0 || !draft.toDoiId) return;
-    if (workers.data.length) setContent({ congNhan: workers.data.map((w) => workerEntryOf(w, perDay)) });
+    if (!workers.data.length) return;
+    const congNhan = workers.data.map((w) => workerEntryOf(w, perDay));
+    // M12-9b: mở từ công việc tiến độ thì có sẵn một dòng phân bổ cả tổ cho công việc đó (chưa có dòng nào mới thêm).
+    const phanBo = taskDefaults && draft.noiDung.phanBo.length === 0 ? [{ ...newAllocation({ ...draft.noiDung, congNhan }), ...taskDefaults }] : draft.noiDung.phanBo;
+    setContent({ congNhan, phanBo });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workers.data]);
 
@@ -611,6 +623,14 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
               </SelectInput>
               <TextInput label="Mô tả" value={r.moTa} onChange={(e) => setRow(i, { moTa: e.target.value })} />
             </div>
+            {r.congViecTienDoId && (
+              <p className="ui-chu-phu ui-chu-nho">
+                Gắn công việc tiến độ{taskPrefill && r.congViecTienDoId === taskPrefill.congViecTienDoId && taskPrefill.tenCongViec ? `: ${taskPrefill.tenCongViec}` : ''}.{' '}
+                <Button variant="chu" small onClick={() => setRow(i, { congViecTienDoId: '' })}>
+                  Bỏ gắn công việc dòng {i + 1}
+                </Button>
+              </p>
+            )}
             <div className="ui-cham-cong-gio">
               <HourStepper label="Giờ thường mỗi người" value={r.phutThuong} onChange={(v) => setRow(i, { phutThuong: v })} />
               <HourStepper label="Giờ làm thêm mỗi người" value={r.phutLamThem} onChange={(v) => setRow(i, { phutLamThem: v })} />
@@ -629,7 +649,7 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
             </Button>
           </fieldset>
         ))}
-        <Button variant="phu" icon={<Plus aria-hidden="true" />} onClick={() => setContent({ phanBo: [...draft.noiDung.phanBo, newAllocation(draft.noiDung)] })} disabled={draft.noiDung.congNhan.length === 0}>
+        <Button variant="phu" icon={<Plus aria-hidden="true" />} onClick={() => setContent({ phanBo: [...draft.noiDung.phanBo, { ...newAllocation(draft.noiDung), ...(taskDefaults ?? {}) }] })} disabled={draft.noiDung.congNhan.length === 0}>
           Thêm dòng phân bổ
         </Button>
         {balance.length > 0 && (
@@ -727,7 +747,7 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
             </fieldset>
           );
         })}
-        <Button variant="phu" icon={<Plus aria-hidden="true" />} onClick={() => setContent({ may: [...machineRows, emptyMachineLine()] })}>
+        <Button variant="phu" icon={<Plus aria-hidden="true" />} onClick={() => setContent({ may: [...machineRows, { ...emptyMachineLine(), ...(taskDefaults ?? {}) }] })}>
           Thêm máy
         </Button>
       </FormSection>
@@ -768,7 +788,7 @@ function SheetForm({ initial, owner, queue }: { initial: () => TimesheetDraft; o
             </Button>
           </fieldset>
         ))}
-        <Button variant="phu" icon={<Plus aria-hidden="true" />} onClick={() => setContent({ khoiLuong: [...draft.noiDung.khoiLuong, emptyQuantity()] })}>
+        <Button variant="phu" icon={<Plus aria-hidden="true" />} onClick={() => setContent({ khoiLuong: [...draft.noiDung.khoiLuong, { ...emptyQuantity(), ...(taskDefaults ? { hangMucId: taskDefaults.hangMucId, dongBoqKey: taskDefaults.dongBoqKey } : {}) }] })}>
           Thêm khối lượng
         </Button>
       </FormSection>

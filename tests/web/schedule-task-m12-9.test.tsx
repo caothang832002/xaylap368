@@ -113,7 +113,7 @@ describe('M12-9: đường dẫn, thẻ, nút lập nhanh (hàm thuần)', () =>
     expect(quickActionPath('DE_XUAT_VAT_TU', 'p1')).toBe('du-an/p1/kho/de-xuat');
     expect(quickActionPath('PHIEU_XUAT', 'p1')).toBe('du-an/p1/kho/phieu');
     expect(quickActionPath('PHIEU_HOAN', 'p1')).toBe('du-an/p1/kho/phieu');
-    expect(quickActionPath('GIAO_VIEC', 'p1')).toBe('cong-viec/giao');
+    expect(quickActionPath('GIAO_VIEC', 'p1')).toBe('cong-viec/giao?duAnId=p1'); // M12-9b: kèm dự án
     expect(quickActionPath('THE_CHAM_CONG', 'p1')).toBe('du-an/p1/cham-cong/lap');
     for (const code of ['NHAT_KY', 'DE_XUAT_VAT_TU', 'PHIEU_XUAT', 'GIAO_VIEC', 'THE_CHAM_CONG'] as const) expect(parseRoute(`#/${quickActionPath(code, 'p1')}`).page).not.toBe('du-an');
 
