@@ -1,11 +1,12 @@
 // M24-6 (docs/57 mục 6.1, 6.3; kiểm thử M24 số 6 phần giao diện): màn hình Camera của dự án — thẻ Tổng quan và thẻ Ảnh tiến độ.
 // Giao diện KHÔNG tự tính: số KPI, số xe theo giờ, ảnh nào đúng mốc giờ đều do máy chủ trả về. Camera không nhận diện khuôn mặt;
 // ảnh tiến độ là ảnh toàn cảnh, chỉ để tham khảo. Nút đưa ảnh vào nhật ký chỉ đưa ảnh người dùng TỰ CHỌN vào nhật ký nháp (không tự gắn).
-// PL-17, PL-70 (dữ liệu cá nhân, giám sát bằng camera): ảnh có người không đi qua màn hình này; chỉ ảnh tiến độ toàn cảnh. Thẻ Đối chiếu (M24-7) ở camera/ReconcileTab.tsx; thẻ Cảnh báo an toàn mới có khung, chờ M24-5. Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+// PL-17, PL-70 (dữ liệu cá nhân, giám sát bằng camera): ảnh có người không đi qua màn hình này; chỉ ảnh tiến độ toàn cảnh. Thẻ Đối chiếu (M24-7) ở camera/ReconcileTab.tsx; thẻ Cảnh báo an toàn (M24-7b) ở camera/SafetyAlertsTab.tsx — ảnh minh chứng có người chỉ người có CAMERA_ANH_XEM. Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { AuthImage } from '../camera/AuthImage';
-import { ReconcileTab, SafetyTabFrame } from '../camera/ReconcileTab';
+import { ReconcileTab } from '../camera/ReconcileTab';
+import { SafetyAlertsTab } from '../camera/SafetyAlertsTab';
 import {
   addDays, CAMERA_STATUS_LABELS, CAMERA_STATUS_TONE, CAMERA_TABS, clockText, dateClockText, dayText, daysBetween, frameDelayMs, groupByDay, hourBars, MAX_RANGE_DAYS, nextFrame, purposeText, slideFrames, SPEEDS, vnDate,
   type CameraOverview, type CameraRow, type ProgressPhoto, type ProgressRange, type CameraTab, type ReconKind,
@@ -29,15 +30,9 @@ export function CameraProjectPage({ projectId, tab, sub }: { projectId: string; 
       {tab === 'tong-quan' && <OverviewTab projectId={projectId} />}
       {tab === 'anh-tien-do' && <ProgressTab projectId={projectId} />}
       {tab === 'doi-chieu' && <ReconcileTab projectId={projectId} kind={sub ?? 'XE_KHO'} />}
-      {tab === 'canh-bao-an-toan' && <SafetyTab projectId={projectId} />}
+      {tab === 'canh-bao-an-toan' && <SafetyAlertsTab projectId={projectId} />}
     </section>
   );
-}
-
-/** Thẻ Cảnh báo an toàn: mới có khung (xem SafetyTabFrame); số đang chờ lấy từ máy chủ. */
-function SafetyTab({ projectId }: { projectId: string }) {
-  const data = useLoad(() => api.get<CameraOverview>(`/camera/tong-quan?duAnId=${projectId}&ngay=${vnDate()}`).then((o) => o.kpi.canhBaoChoXacNhan).catch(() => null), [projectId]);
-  return <SafetyTabFrame waiting={data.data ?? null} />;
 }
 
 // ---------------------------------------------------------------- Tổng quan
