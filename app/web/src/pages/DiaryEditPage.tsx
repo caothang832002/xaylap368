@@ -9,6 +9,8 @@ import { api } from '../api';
 import { ActionButton, errorText, Status, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, FormActions, Notice, PageHeader, SelectInput, StatusBadge, TextArea, TextInput as UiTextInput } from '../components/ui';
 import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
+import { prefillLinks } from '../schedule/cost-center-model';
+import { TaskPrefillNotice, useTaskPrefill } from '../schedule/task-prefill';
 import { cachedGet } from '../diary/cache';
 import {
   contentFromDiary,
@@ -467,6 +469,12 @@ export function DiaryEditPage({ projectId, syncKey, queue = diaryQueue }: { proj
 }
 
 function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; syncKey: string; owner: MeInfo; queue: DiaryQueue }) {
+  // M12-9b: mở từ nút "Lập nhanh" của công việc tiến độ — chỉ điền cho nháp mới, không đè nháp đã lưu trong máy.
+  const [hasSaved] = useState(() => {
+    const saved = queue.get(syncKey);
+    return Boolean(saved && saved.nguoiLapId === owner.id);
+  });
+  const taskPrefill = useTaskPrefill('NHAT_KY', projectId, !hasSaved);
   const [evidencePrefill] = useState(() => {
     const saved = queue.get(syncKey);
     if (saved && saved.nguoiLapId === owner.id) return null;
@@ -474,7 +482,13 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
   });
   const [draft, setDraft] = useState<DiaryDraft>(() => {
     const saved = queue.get(syncKey);
-    const base = saved && saved.nguoiLapId === owner.id ? saved : newDraft(projectId, syncKey, owner.id);
+    let base = saved && saved.nguoiLapId === owner.id ? saved : newDraft(projectId, syncKey, owner.id);
+    if (taskPrefill && !hasSaved) {
+      // Hợp đồng của dòng BOQ (máy chủ gửi kèm) để ô dòng BOQ hiện đúng; không có hợp đồng thì chỉ chọn sẵn hạng mục.
+      const contractId = taskPrefill.hopDongId ?? '';
+      const congViec = prefillLinks(taskPrefill).map((l) => ({ ...emptyWorkLine(), hangMucId: l.hangMucId, dongBoqKey: contractId ? l.dongBoqKey : '' }));
+      base = { ...base, noiDung: { ...base.noiDung, hopDongId: contractId, congViec } };
+    }
     if (!evidencePrefill) return base;
     return { ...base, daGhiNoiDung: true, noiDung: { ...base.noiDung, ghiChu: evidencePrefill.noiDung } };
   });
@@ -548,6 +562,7 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
         {online ? 'Đang có mạng. Nháp vẫn được lưu trong máy sau mỗi thay đổi.' : 'Đang mất mạng. Nháp và ảnh lưu trong máy, sẽ tự gửi khi có mạng.'}
       </p>
       <EvidenceBanner prefill={evidencePrefill} />
+      <TaskPrefillNotice prefill={taskPrefill} />
       <DiaryEditor projectId={projectId} value={{ ngay: draft.ngay, ca: draft.ca, noiDung: draft.noiDung }} onChange={(v) => update({ ngay: v.ngay, ca: v.ca, noiDung: v.noiDung })} lockDay={draft.nhatKyId !== null} />
 
       <Section title="Ảnh hiện trường">

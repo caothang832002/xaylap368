@@ -111,6 +111,10 @@ export interface TaskPrefill {
   dongBoqKey: string | null;
   dongBoqKeys: string[];
   congViecTienDoId: string;
+  /** M12-9b: hợp đồng của các dòng BOQ (máy chủ cũ có thể chưa gửi) — form gốc chọn hợp đồng này để hiện đúng dòng BOQ. */
+  hopDongId?: string | null;
+  /** M12-9b: "mã tên" công việc, làm nhãn liên kết khi giao việc. */
+  tenCongViec?: string | null;
 }
 
 export interface CostCenter {
@@ -173,7 +177,8 @@ export function quickActionPath(
     case "PHIEU_HOAN":
       return `du-an/${projectId}/kho/phieu`;
     case "GIAO_VIEC":
-      return "cong-viec/giao";
+      // M12-9b: kèm dự án để trang giao việc đọc đúng phần điền sẵn (giao việc không nằm trong đường dẫn dự án).
+      return `cong-viec/giao?duAnId=${encodeURIComponent(projectId)}`;
     case "THE_CHAM_CONG":
       return `du-an/${projectId}/cham-cong/lap`;
   }
@@ -202,26 +207,85 @@ export function saveTaskPrefill(
   }
 }
 
-/** Đọc (và xóa) phần điền sẵn cho đúng loại form và đúng dự án; khác dự án hoặc khác form thì không dùng. */
-export function takeTaskPrefill(
+const defaultStorage = (): Pick<Storage, "getItem" | "removeItem"> | null => {
+  try {
+    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+};
+
+/** Chỉ đọc (không xóa) phần điền sẵn cho đúng loại form và đúng dự án; khác dự án, khác form, hỏng dữ liệu thì không dùng. */
+export function peekTaskPrefill(
   code: QuickActionCode,
   projectId: string,
-  storage: Pick<
-    Storage,
-    "getItem" | "removeItem"
-  > | null = typeof sessionStorage === "undefined" ? null : sessionStorage,
+  storage: Pick<Storage, "getItem"> | null = defaultStorage(),
 ): TaskPrefill | null {
   try {
     const raw = storage?.getItem(TASK_PREFILL_KEY);
     if (!raw) return null;
     const value = JSON.parse(raw) as TaskPrefill & { ma?: string };
-    if (value.ma !== code || value.duAnId !== projectId) return null;
-    storage?.removeItem(TASK_PREFILL_KEY);
+    if (!value || value.ma !== code || value.duAnId !== projectId || typeof value.congViecTienDoId !== "string") return null;
     const { ma: _ma, ...prefill } = value;
-    return prefill;
+    return { ...prefill, dongBoqKeys: Array.isArray(prefill.dongBoqKeys) ? prefill.dongBoqKeys.filter((k) => typeof k === "string") : [] };
   } catch {
     return null;
   }
+}
+
+/** Xóa phần điền sẵn (đã dùng một lần). Trình duyệt chặn bộ nhớ phiên thì bỏ qua. */
+export function clearTaskPrefill(storage: Pick<Storage, "removeItem"> | null = defaultStorage()): void {
+  try {
+    storage?.removeItem(TASK_PREFILL_KEY);
+  } catch {
+    // bỏ qua
+  }
+}
+
+/** Đọc (và xóa) phần điền sẵn cho đúng loại form và đúng dự án; khác dự án hoặc khác form thì không dùng. */
+export function takeTaskPrefill(
+  code: QuickActionCode,
+  projectId: string,
+  storage: Pick<Storage, "getItem" | "removeItem"> | null = defaultStorage(),
+): TaskPrefill | null {
+  const prefill = peekTaskPrefill(code, projectId, storage);
+  if (prefill) clearTaskPrefill(storage);
+  return prefill;
+}
+
+// ---- M12-9b (docs/58 mục A.4.1 "Lập nhanh từ công việc"): form của phân hệ gốc dựng giá trị ban đầu từ phần điền sẵn.
+// Chỉ chọn sẵn hạng mục, dòng BOQ, công việc; không điền số lượng, giờ, tiền. Người dùng vẫn sửa, bỏ được mọi ô.
+
+/** Cặp hạng mục – dòng BOQ cần điền: mỗi dòng BOQ của công việc một dòng; công việc chưa gắn dòng BOQ thì một dòng chỉ có hạng mục. */
+export function prefillLinks(prefill: TaskPrefill): { hangMucId: string; dongBoqKey: string }[] {
+  const wbs = prefill.hangMucId ?? "";
+  if (prefill.dongBoqKeys.length) return prefill.dongBoqKeys.map((dongBoqKey) => ({ hangMucId: wbs, dongBoqKey }));
+  return [{ hangMucId: wbs, dongBoqKey: prefill.dongBoqKey ?? "" }];
+}
+
+/** Đề xuất vật tư (M9-3): mỗi dòng BOQ một dòng vật tư trống (chưa chọn vật tư, chưa ghi số lượng — dòng trống không gửi đi). */
+export function requisitionLinesFromTask(prefill: TaskPrefill): { vatTuId: string; soLuong: string; ngayCan: string; hangMucId: string | null; dongBoqKey: string | null }[] {
+  return prefillLinks(prefill).map((l) => ({ vatTuId: "", soLuong: "", ngayCan: "", hangMucId: l.hangMucId || null, dongBoqKey: l.dongBoqKey || null }));
+}
+
+/** Phiếu xuất (M9): xuất cho hạng mục của công việc (nếu có), mỗi dòng BOQ một dòng vật tư trống. */
+export function issueDefaultsFromTask(prefill: TaskPrefill): { doiTuong: "" | "HANG_MUC"; hangMucId: string; dong: { vatTuId: string; soLuong: string; dongBoqKey: string }[] } {
+  return {
+    doiTuong: prefill.hangMucId ? "HANG_MUC" : "",
+    hangMucId: prefill.hangMucId ?? "",
+    dong: prefillLinks(prefill).map((l) => ({ vatTuId: "", soLuong: "", dongBoqKey: l.dongBoqKey })),
+  };
+}
+
+/** Liên kết việc giao (M20) tới công việc tiến độ: loại `CONG_VIEC_TIEN_DO`, nhãn là tên công việc. */
+export function workLinkFromTask(prefill: TaskPrefill): { loai: "CONG_VIEC_TIEN_DO"; ma: string; nhan: string } {
+  return { loai: "CONG_VIEC_TIEN_DO", ma: prefill.congViecTienDoId, nhan: prefill.tenCongViec?.trim() || "Công việc tiến độ" };
+}
+
+/** Thẻ chấm công (M13): phần chọn sẵn của dòng phân bổ — một dòng BOQ thì chọn luôn dòng đó; nhiều dòng thì chỉ hạng mục và công việc. */
+export function allocationDefaultsFromTask(prefill: TaskPrefill): { hangMucId: string; dongBoqKey: string; congViecTienDoId: string } {
+  const single = prefill.dongBoqKeys.length === 1 ? prefill.dongBoqKeys[0]! : (prefill.dongBoqKey ?? "");
+  return { hangMucId: prefill.hangMucId ?? "", dongBoqKey: single, congViecTienDoId: prefill.congViecTienDoId };
 }
 
 /** % vượt lớn nhất của một ngày (nhân công, máy, vật tư; phần vạn) và mức tô màu theo đánh giá M21-5. */

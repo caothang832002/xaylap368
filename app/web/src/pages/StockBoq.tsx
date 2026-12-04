@@ -31,9 +31,10 @@ export interface BoqChoices {
  * Dòng BOQ để chọn: của một hợp đồng trong dự án (mặc định hợp đồng nhận thầu đầu tiên), theo phiên bản có hiệu lực tại ngày chứng
  * từ — đúng phiên bản máy chủ dùng khi đối chiếu. Bảng đối chiếu định mức chỉ để hiện dòng nhắc; không tải được thì thôi, không chặn.
  */
-export function useBoqChoices(projectId: string | null, date: string): BoqChoices {
+export function useBoqChoices(projectId: string | null, date: string, initialContractId?: string | null): BoqChoices {
   const contracts = useLoad(() => (projectId ? api.get<BoqContract[]>(`/du-an/${projectId}/hop-dong`) : Promise.resolve([] as BoqContract[])), [projectId]);
-  const [picked, setPicked] = useState('');
+  // M12-9b: mở từ "Lập nhanh" của công việc thì chọn sẵn hợp đồng của dòng BOQ công việc (không có trong dự án thì về mặc định).
+  const [picked, setPicked] = useState(initialContractId ?? '');
   const list = contracts.data ?? [];
   const contractId = (list.some((c) => c.id === picked) ? picked : defaultBoqContract(list)?.id) ?? '';
   const query = date ? `?ngay=${date}` : '';

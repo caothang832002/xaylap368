@@ -8,6 +8,8 @@ import { href } from '../router';
 import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { TASK_PRIORITY_LABELS, assignPreset, type WorkDetail, type WorkPerson } from '../work/model';
 import { PersonSearch } from '../work/PersonSearch';
+import { workLinkFromTask } from '../schedule/cost-center-model';
+import { TaskPrefillNotice, useTaskPrefill } from '../schedule/task-prefill';
 
 interface ProjectOption {
   id: string;
@@ -16,7 +18,10 @@ interface ProjectOption {
 }
 
 export function WorkAssignPage() {
-  const preset = assignPreset(window.location.hash);
+  const parsed = assignPreset(window.location.hash);
+  // M12-9b: "Giao việc" từ nút Lập nhanh của công việc tiến độ — gắn liên kết CONG_VIEC_TIEN_DO (không đè liên kết có sẵn trên đường dẫn).
+  const taskPrefill = useTaskPrefill('GIAO_VIEC', parsed.duAnId, !parsed.lienKet);
+  const preset = taskPrefill && !parsed.lienKet ? { ...parsed, lienKet: workLinkFromTask(taskPrefill) } : parsed;
   const [evidencePrefill] = useState(() => readEvidencePrefill('CONG_VIEC', preset.duAnId));
   const projects = useLoad(() => api.get<ProjectOption[]>('/du-an').catch(() => [] as ProjectOption[]), []);
   const [title, setTitle] = useState(preset.tieuDe ?? (preset.lienKet ? preset.lienKet.nhan : (evidencePrefill?.tieuDe ?? '')));
@@ -123,7 +128,7 @@ export function WorkAssignPage() {
       <Breadcrumb items={[{ label: 'Việc của tôi', href: href('cong-viec') }, { label: 'Giao việc' }]} />
       <PageHeader title="Giao việc" />
       <EvidenceBanner prefill={evidencePrefill} />
-      {preset.lienKet && <Notice passive title="Gắn với đối tượng">{preset.lienKet.nhan}</Notice>}
+      {taskPrefill ? <TaskPrefillNotice prefill={taskPrefill} what="Việc giao sẽ gắn với công việc tiến độ này; tiêu đề, người làm, hạn bạn vẫn sửa được." /> : preset.lienKet && <Notice passive title="Gắn với đối tượng">{preset.lienKet.nhan}</Notice>}
       {preset.viecChaId && (
         <Notice passive>
           Đây là việc con. <a href={href(`cong-viec/${preset.viecChaId}`)}>Mở việc cha</a>
