@@ -233,7 +233,8 @@ describe('M12-4b: thêm, sửa, xóa công việc', () => {
 
   it('bài 12: người chỉ xem không có nút thêm, sửa, xóa công việc, không có khối sửa phụ thuộc, sửa dòng khối lượng; bản lưu trữ cũng vậy', async () => {
     mockServer(routes(KEEPER));
-    const first = render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" />);
+    // M12-9: dòng khối lượng nằm ở thẻ Khối lượng của trang chi tiết công việc.
+    const first = render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" taskTab="khoi-luong" />);
     await screen.findByRole('table', { name: 'Dòng khối lượng gắn với công việc' });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Sửa công việc' })).toBeNull());
     expect(screen.queryByRole('button', { name: 'Xóa công việc' })).toBeNull();
@@ -242,7 +243,7 @@ describe('M12-4b: thêm, sửa, xóa công việc', () => {
     first.unmount();
 
     mockServer(routes(DIRECTOR, { '/api/du-an/p1/tien-do': [row({ trangThai: 'LUU_TRU' })] }));
-    const second = render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" />);
+    const second = render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" taskTab="khoi-luong" />);
     await screen.findByRole('table', { name: 'Dòng khối lượng gắn với công việc' });
     expect(screen.queryByRole('button', { name: 'Sửa công việc' })).toBeNull();
     expect(screen.queryByText('Sửa phụ thuộc')).toBeNull();
@@ -299,7 +300,7 @@ describe('M12-4b: phụ thuộc và dòng khối lượng', () => {
 
   it('gắn dòng BOQ: mở sẵn dòng đang gắn, thêm dòng, bỏ trống khối lượng thì máy chủ lấy khối lượng hợp đồng; dòng lặp báo ngay; không có đơn giá nào', async () => {
     const server = mockServer(routes(CHIEF, { 'PUT /api/cong-viec-tien-do/t2/khoi-luong': {} }));
-    render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" />);
+    render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" taskTab="khoi-luong" />);
     const first = await screen.findByRole('group', { name: 'Dòng khối lượng 1' });
     await within(first).findByRole('option', { name: 'BOQ-02 — Cốt thép cọc khoan nhồi (giả lập)' });
     expect(within(first).getByLabelText('Dòng BOQ 1')).toHaveValue('k1');
@@ -327,7 +328,7 @@ describe('M12-4b: phụ thuộc và dòng khối lượng', () => {
 
   it('bản tiến độ chưa gắn hợp đồng: không có khối sửa dòng khối lượng, có lời giải thích; ô mốc hợp đồng cũng không hiện', async () => {
     mockServer(routes(CHIEF, { '/api/tien-do/s1': detail({ hopDongId: null }) }));
-    render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" />);
+    render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" taskTab="khoi-luong" />);
     expect(await screen.findByText('Bản tiến độ chưa gắn hợp đồng nên chưa gắn được dòng BOQ.')).toBeInTheDocument();
     expect(screen.queryByText('Sửa dòng khối lượng gắn')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sửa công việc' }));

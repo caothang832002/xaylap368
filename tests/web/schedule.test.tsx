@@ -403,7 +403,7 @@ describe('M12-4: điện thoại (dưới 900px)', () => {
 describe('M12-4: chi tiết công việc', () => {
   it('việc theo khối lượng: thông tin, cảnh báo, phụ thuộc, dòng khối lượng với % máy chủ trả, liên kết sang nhật ký; không có ô ghi % tay', async () => {
     mockServer(routes(CHIEF));
-    render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" />);
+    const first = render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" />);
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('1.1 Cọc khoan nhồi trụ T1 (giả lập) Quá ngày');
     for (const [label, value] of [['% thực tế', '55%'], ['% kế hoạch', '100%'], ['Chênh lệch', '−45 điểm %'], ['Dự kiến kết thúc', '04/12/2026']]) {
       expect(kpi(label)).toHaveTextContent(value);
@@ -416,7 +416,12 @@ describe('M12-4: chi tiết công việc', () => {
     expect(after).toHaveTextContent('1.2 Mố M1 (giả lập) — FS (xong rồi mới bắt đầu, trễ 2 ngày làm việc) Bị vi phạm theo kế hoạch');
     expect(within(after).getByRole('link')).toHaveAttribute('href', '#/du-an/p1/tien-do/s1/viec/t3');
     expect(screen.queryByRole('list', { name: 'Việc trước' })).toBeNull();
-    const table = screen.getByRole('table', { name: 'Dòng khối lượng gắn với công việc' });
+    expect(screen.queryByText('% thực tế nhập tay')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Tiến độ' })).toHaveAttribute('href', '#/du-an/p1/tien-do/s1');
+    first.unmount();
+    // M12-9: dòng khối lượng nằm ở thẻ Khối lượng.
+    render(<ScheduleProjectPage projectId="p1" scheduleId="s1" taskId="t2" taskTab="khoi-luong" />);
+    const table = await screen.findByRole('table', { name: 'Dòng khối lượng gắn với công việc' });
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('BOQ-01Bê tông cọc khoan nhồi D1200 (giả lập)m340022055%—');
     expect(screen.getByText(/Chỉ nhật ký đã xác nhận được tính/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Mở nhật ký thi công của dự án' })).toHaveAttribute('href', '#/du-an/p1/nhat-ky');

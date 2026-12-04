@@ -22,6 +22,7 @@ import { BaselineEditDialog, ProjectCalendar, ScheduleManage, TaskDialog } from 
 import { ScheduleGantt } from './ScheduleGantt';
 import { PeriodPlanTab } from './SchedulePeriodPlans';
 import { ScheduleTaskView } from './ScheduleTask';
+import type { TaskTab } from '../schedule/cost-center-model';
 
 interface ContractOption {
   id: string;
@@ -264,7 +265,7 @@ function TreeList({ rows, link }: { rows: ProgressTask[]; link: (taskId: string)
 }
 
 /** Một bản tiến độ: đầu trang, ô số liệu, cây và Gantt, baseline. */
-function ScheduleBoard({ projectId, rows, schedule, taskId, me, reloadList }: { projectId: string; rows: ScheduleRow[]; schedule: ScheduleRow; taskId: string | null; me: (Me & { id?: string }) | null; reloadList: () => void }) {
+function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadList }: { projectId: string; rows: ScheduleRow[]; schedule: ScheduleRow; taskId: string | null; taskTab?: TaskTab; me: (Me & { id?: string }) | null; reloadList: () => void }) {
   const [baselineId, setBaselineId] = useState('');
   const [at, setAt] = useState('');
   const [scale, setScale] = useState<GanttScale>('tuan');
@@ -295,7 +296,7 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, me, reloadList }: { 
   if (taskId) {
     return (
       <Status state={progress}>
-        {(p) => <Status state={detail}>{(d) => <ScheduleTaskView key={taskId} projectId={projectId} detail={d} progress={p} taskId={taskId} canEdit={canEdit && editable} onChanged={reload} />}</Status>}
+        {(p) => <Status state={detail}>{(d) => <ScheduleTaskView key={taskId} projectId={projectId} detail={d} progress={p} taskId={taskId} tab={taskTab} canEdit={canEdit && editable} onChanged={reload} />}</Status>}
       </Status>
     );
   }
@@ -469,12 +470,14 @@ export function ScheduleProjectPage({
   projectId,
   scheduleId,
   taskId,
+  taskTab,
   tab = 'tien-do',
   planId = null,
 }: {
   projectId: string;
   scheduleId: string | null;
   taskId: string | null;
+  taskTab?: TaskTab;
   tab?: 'tien-do' | 'ke-hoach-ky';
   planId?: string | null;
 }) {
@@ -531,7 +534,7 @@ export function ScheduleProjectPage({
                 <Status state={chosen}>
                   {(schedule) => schedule && (
                     <>
-                      <ScheduleBoard key={schedule.id} projectId={projectId} rows={all} schedule={schedule} taskId={taskId} me={me.data} reloadList={list.reload} />
+                      <ScheduleBoard key={schedule.id} projectId={projectId} rows={all} schedule={schedule} taskId={taskId} taskTab={taskTab} me={me.data} reloadList={list.reload} />
                       {canEdit && !taskId && (
                         <Collapsible title="Lập bản tiến độ mới">
                           <CreateSchedule

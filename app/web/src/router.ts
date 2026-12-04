@@ -24,6 +24,7 @@ import { isEmployeeTab, type EmployeeTab } from './hr/model';
 import { isPayrollTab, type PayrollTab } from './hr/payroll';
 import { isTrainingTab, type TrainingTab } from './hr/training';
 import { isPeriodicReportTab, type PeriodicReportTab } from './work/periodic-report-model';
+import { isTaskTab, type TaskTab } from './schedule/cost-center-model';
 
 export type Route =
   | { page: 'du-an' }
@@ -54,7 +55,7 @@ export type Route =
   | { page: 'lap-thay-doi'; id: string; presetKind: string | null; presetId: string | null }
   | { page: 'thay-doi'; id: string; tab: ChangeTab }
   | { page: 'moc'; id: string }
-  | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null }
+  | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null; taskTab?: TaskTab }
   | { page: 'ke-hoach-ky-du-an'; id: string; planId: string | null }
   | { page: 'nhap-tien-do'; id: string }
   | { page: 'chi-phi-du-an'; id: string; tab: CostTab }
@@ -155,8 +156,10 @@ export function parseRoute(hash: string): Route {
   // M12-14: thẻ Kế hoạch kỳ trong mục Tiến độ: du-an/<dự án>/tien-do/ke-hoach-ky[/<mã kế hoạch kỳ>].
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'tien-do') {
     if (parts[3] === 'ke-hoach-ky') return { page: 'ke-hoach-ky-du-an', id: parts[1], planId: parts[4] ?? null };
-    if (parts[3] === 'viec') return { page: 'tien-do-du-an', id: parts[1], scheduleId: null, taskId: parts[4] ?? null };
-    return { page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3] ?? null, taskId: parts[4] === 'viec' && parts[5] ? parts[5] : null };
+    // M12-9: thẻ của trang chi tiết công việc ở cuối đường dẫn (.../viec/<công việc>/<thẻ>); không có hoặc sai thì là thẻ Thông tin.
+    const withTab = (r: Extract<Route, { page: 'tien-do-du-an' }>, tab: string | undefined): Route => (isTaskTab(tab) && r.taskId ? { ...r, taskTab: tab } : r);
+    if (parts[3] === 'viec') return withTab({ page: 'tien-do-du-an', id: parts[1], scheduleId: null, taskId: parts[4] ?? null }, parts[5]);
+    return withTab({ page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3] ?? null, taskId: parts[4] === 'viec' && parts[5] ? parts[5] : null }, parts[6]);
   }
   if (parts[0] === 'tien-do' && parts[1] && parts[2] === 'nhap-tep') return { page: 'nhap-tien-do', id: parts[1] };
   // M12-7: chi phí của dự án — du-an/<dự án>/chi-phi[/<thẻ>] (dòng nhắc loại CHI_PHI mở thẻ đầu).
