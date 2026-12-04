@@ -1,0 +1,3 @@
+# M22-8: ghim đúng phiên bản đã đọc giấy phép (xem docs/33). Chưa chạy thử với mô hình thật trong phiên tự động.
+paddleocr==3.8.0
+paddlepaddle==3.3.1

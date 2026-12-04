@@ -20,7 +20,7 @@ Ký hiệu: **[AI]** là việc phần mềm làm thay, người chỉ xác nh�
 |---|---|---|
 | Sáng | Xem đề xuất từ công trường | Xếp theo mức gấp; hiện định mức, đã nhập, đã xuất, tồn, nhà cung cấp và giá kỳ trước (M9) |
 | Sáng | Lập đơn mua | Luồng duyệt và hạn mức theo quy chế 368 (cấu hình, chờ QC-02) |
-| Khi hàng về | Chụp phiếu giao, phiếu cân | **[AI]** đọc phiếu, lập nháp phiếu nhập, ghép với đơn mua; thủ kho xác nhận số thực nhận (M9) |
+| Khi hàng về | Chụp phiếu giao, phiếu cân (Vật tư kho → thẻ Đọc phiếu: "Chụp phiếu để đọc" từng trang, hoặc "Tải ảnh/PDF phiếu") | **[AI]** đọc phiếu, tô màu ô theo độ tin cậy (xanh, vàng, đỏ) và khoanh vùng chữ trên ảnh, ghép nhà cung cấp, đơn mua, vật tư; người kiểm sửa, tích "thủ kho đã xác nhận số thực nhận" rồi mới tạo **phiếu nhập nháp** (chưa ghi sổ; cảnh báo trùng, lệch chỉ nhắc, không chặn) (M9, M22-8) |
 | Khi có hóa đơn | Tải tệp hóa đơn điện tử | **[Tự động]** đối chiếu ba chiều đơn mua – phiếu nhập – hóa đơn; lệch ngoài dung sai thì giữ lại, chưa cho đề nghị chi (M9) |
 | Cuối ngày | Xuất, hoàn vật tư | Tồn kho công trường cập nhật ngay; cảnh báo hai mức khi gần và khi vượt định mức |
 

@@ -126,7 +126,7 @@ describe('M9-5: hàm thuần của màn hình kho', () => {
     expect(tabs(KEEPER)).toEqual(['ton-kho', 'phieu', 'de-xuat', 'dinh-muc', 'bao-gia', 'nha-cung-cap']);
     expect(tabs(ACCOUNTANT)).toEqual(['ton-kho', 'phieu', 'de-xuat', 'dinh-muc', 'bao-gia', 'don-mua', 'hoa-don', 'cong-no', 'nha-cung-cap']);
     expect(tabs(ENGINEER)).toEqual([]);
-    expect(tabs(null)).toHaveLength(9); // chưa tải được thông tin người dùng: hiện đủ, máy chủ từ chối nếu thiếu quyền
+    expect(tabs(null)).toHaveLength(10); // chưa tải được thông tin người dùng: hiện đủ, máy chủ từ chối nếu thiếu quyền
     expect(visibleStockTabs(KEEPER, 'p2')).toEqual([]); // quyền ở dự án khác không tính
     expect([0, 1, 2, null].map(normTone)).toEqual(['dat', 'cho', 'loi', 'dat']);
     expect(['CHUA_CO_HAN', 'CHUA_DEN_HAN', '0-30', '16-45', 'TREN_90'].map(supplierAgingLabel)).toEqual(['Chưa có hạn', 'Chưa đến hạn', 'Quá hạn 0–30 ngày', 'Quá hạn 16–45 ngày', 'Quá hạn trên 90 ngày']);

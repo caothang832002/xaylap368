@@ -59,6 +59,7 @@ import { OrderCreateForm, OtherVoucherFormCard, ReturnFormCard, SupplierInvoiceC
 import { ReceiptInspectionSection } from './StockInspection';
 import { CompanySupplierDebt, FreeReceiptFormCard, InvoiceAttachments, NormEditor, NormSettingForm, OrderEditForm, PurchasingConfigCard, RequisitionApproveForm, RequisitionEditForm, StockLedger, SuppliedMaterials, VoucherEditForm, VoucherPriceForm, VoucherTrace } from './StockMore';
 import { QuotationsTab } from './StockQuotations';
+import { DocReaderTab } from './StockDocReader';
 import { SuppliersTab } from './StockSuppliers';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
@@ -89,6 +90,7 @@ export function StockProjectPage({ projectId, tab, itemId }: { projectId: string
       {tab === 'don-mua' && <OrdersTab projectId={projectId} orderId={itemId} />}
       {tab === 'hoa-don' && <SupplierInvoicesTab projectId={projectId} invoiceId={itemId} />}
       {tab === 'cong-no' && <SupplierDebtTab projectId={projectId} />}
+      {tab === 'doc-phieu' && <DocReaderTab projectId={projectId} extractionId={itemId} />}
       {tab === 'nha-cung-cap' && <SuppliersTab projectId={projectId} supplierId={itemId} />}
     </section>
   );

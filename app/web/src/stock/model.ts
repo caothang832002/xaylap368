@@ -16,6 +16,7 @@ export const STOCK_TABS = [
   ['don-mua', 'Đơn mua', ['DON_MUA_XEM']],
   ['hoa-don', 'Đối chiếu ba chiều', ['CONG_NO_NCC_XEM']],
   ['cong-no', 'Công nợ nhà cung cấp', ['CONG_NO_NCC_XEM']],
+  ['doc-phieu', 'Đọc phiếu', ['DOC_PHIEU']],
   ['nha-cung-cap', 'Nhà cung cấp', ['NCC_DANH_GIA', 'BAO_GIA_LAP', 'BAO_GIA_CHON', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'KHO_XEM_GIA', 'KHO_XEM', 'KIEM_NHAN_LAP']],
 ] as const;
 export type StockTab = (typeof STOCK_TABS)[number][0];

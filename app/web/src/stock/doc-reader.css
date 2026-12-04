@@ -1,0 +1,87 @@
+/* M22-8 (docs/55 mục 6.3): màn hình Đọc phiếu. Chỉ dùng biến của theme.css. Máy tính: ảnh bên trái, trường bên phải; điện thoại: xếp dọc. */
+.dp-kiem {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--kc-4);
+  align-items: start;
+}
+.dp-kiem-anh {
+  position: sticky;
+  top: var(--kc-3);
+}
+.dp-trang {
+  position: relative;
+  margin: 0 0 var(--kc-3);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  overflow: hidden;
+  background: var(--be-mat-phu);
+}
+.dp-trang-phong {
+  overflow: auto;
+  max-height: 80vh;
+}
+.dp-trang-phong .dp-anh-goi {
+  width: 200%;
+}
+.dp-anh-goi {
+  position: relative;
+  width: 100%;
+}
+.dp-anh-goi img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.dp-khung {
+  position: absolute;
+  border: 2px solid var(--dat);
+  border-radius: 2px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.dp-khung.dp-vang { border-color: var(--mau-nhan); }
+.dp-khung.dp-do { border-color: var(--loi); }
+.dp-khung.dp-chon { box-shadow: 0 0 0 3px var(--mau-chinh-nhat); }
+/* Ô tô màu theo độ tin cậy của khối chữ máy đọc được. */
+.dp-o.dp-xanh input, .dp-o.dp-xanh select { background: var(--dat-nen); }
+.dp-o.dp-vang input, .dp-o.dp-vang select { background: var(--mau-nhan-nhat); }
+.dp-o.dp-do input, .dp-o.dp-do select { background: var(--loi-nen); }
+.dp-chu-tin {
+  font-size: var(--co-chu-nho);
+  color: var(--chu-phu);
+}
+.dp-dong {
+  display: grid;
+  gap: var(--kc-3);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  padding: var(--kc-3);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+}
+.dp-dong h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--co-chu);
+}
+.dp-ds-dong {
+  display: grid;
+  gap: var(--kc-3);
+  list-style: none;
+  margin: 0 0 var(--kc-3);
+  padding: 0;
+}
+.dp-tai-ds {
+  margin: 0;
+  padding-left: var(--kc-5);
+}
+@media (max-width: 899px) {
+  .dp-kiem { grid-template-columns: minmax(0, 1fr); }
+  .dp-kiem-anh { position: static; }
+  .dp-kiem-anh .dp-trang:not(.dp-trang-phong) { max-height: 220px; }
+  .dp-kiem-anh .dp-trang:not(.dp-trang-phong) .dp-anh-goi { max-height: 220px; overflow: hidden; }
+  .dp-dong { grid-template-columns: minmax(0, 1fr); }
+  .dp-nut-co-dinh { position: sticky; bottom: 0; background: var(--be-mat); padding: var(--kc-3) 0; z-index: 1; }
+  .dp-nut-co-dinh .ui-nut { min-height: var(--vung-bam); }
+}

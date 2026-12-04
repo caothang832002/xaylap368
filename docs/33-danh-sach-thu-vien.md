@@ -27,5 +27,7 @@ Mỗi dòng: thư viện, đúng phiên bản đã cài, giấy phép đã đọ
 | jwa (đi kèm) | 2.0.1 | MIT | tệp `node_modules/jwa/LICENSE` (Copyright (c) 2013 Brian J. Brennan) | Phụ thuộc gián tiếp | M29-5 |
 | ecdsa-sig-formatter (đi kèm) | 1.0.11 | Apache-2.0 | tệp `node_modules/ecdsa-sig-formatter/LICENSE` (Copyright 2015 D2L Corporation) | Phụ thuộc gián tiếp | M29-5 |
 | buffer-equal-constant-time (đi kèm) | 1.0.1 | BSD-3-Clause | gói không có tệp LICENSE riêng; `package.json` ghi BSD-3-Clause; README mục Legal ghi BSD 3-clause, © 2013 GoInstant Inc. | Phụ thuộc gián tiếp | M29-5 |
+| PaddleOCR (chỉ trong `tools/ocr-doc-phieu`, Python, không vào gói Node) | 3.8.0 | Apache-2.0 | tệp `LICENSE` trong gói wheel `paddleocr-3.8.0` (Apache License 2.0), mục License của METADATA | Đọc chữ phiếu giao hàng, phiếu cân, hóa đơn ở tiến trình tách rời trong mạng nội bộ. **Chưa đối chiếu**: giấy phép tệp mô hình tiếng Việt tải về và phụ thuộc gián tiếp (paddlex, opencv…) — kiểm trước khi triển khai (CHUA-DOI-CHIEU). Mô hình SenOCR-Vi (docs/32) chưa kiểm được giấy phép nên không dùng | M22-8 |
+| PaddlePaddle (đi kèm, cùng gói OCR) | 3.3.1 | Apache-2.0 | tệp `LICENSE` trong gói wheel `paddlepaddle-3.3.1` (METADATA ghi Apache Software License) | Phụ thuộc chạy của PaddleOCR | M22-8 |
 
 Ghi chú: các thư viện có từ trước (ExcelJS, JSZip, NestJS, Prisma, zod…) được thêm trước khi có tệp này, xem `package.json`.
