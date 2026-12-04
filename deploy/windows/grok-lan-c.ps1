@@ -85,7 +85,7 @@ try {
   $loiNhac = @"
 Bạn là LÀN C (Grok) của dự án phần mềm quản trị Công ty Cổ phần Xây lắp 368, thư mục hiện tại là kho mã. Không có người trực, không hỏi lại.
 Làm DUY NHẤT việc $viec trong docs/01-hang-doi-viec.md. Trước khi viết mã, đọc CLAUDE.md, docs/02-quy-trinh-tu-dong.md (ràng buộc kỹ thuật, ràng buộc nội dung, mục "Làn C"), docs/60-giao-dien.md và đặc tả ghi ở cột Đặc tả của việc đó; đọc mã đang có để dùng lại bảng, quyền, bộ thành phần giao diện, không làm trùng.
-Bắt buộc: viết bài kiểm thử cho phần mới; chạy "npm run typecheck" và "npm test" (cơ sở dữ liệu kiểm thử đã đặt sẵn trong biến DATABASE_URL) cho đến khi đạt hết; tiếng Việt cho chữ trên giao diện, tên biến tiếng Anh; tiền là số nguyên đồng.
+Bắt buộc: viết bài kiểm thử cho phần mới; chạy "npm run typecheck" và "npm test -- --maxWorkers=2" (máy chỉ đủ bộ nhớ cho 2 luồng kiểm thử; cơ sở dữ liệu kiểm thử đã đặt sẵn trong biến DATABASE_URL) cho đến khi đạt hết; tiếng Việt cho chữ trên giao diện, tên biến tiếng Anh; tiền là số nguyên đồng.
 Cấm: sửa deploy/, .github/, docs/01-hang-doi-viec.md, các tệp đặc tả docs/40–62; chạy git commit, git push, đổi nhánh; xóa tệp ngoài thư mục kho; đưa dữ liệu thật hay mật khẩu vào kho; bật quy tắc pháp lý CHAN.
 $loiTruoc
 Xong thì ghi tóm tắt ngắn bằng tiếng Việt vào tệp GROK-BAO-CAO.md ở gốc kho: đã làm gì, bài kiểm thử nào, kết quả typecheck và test.

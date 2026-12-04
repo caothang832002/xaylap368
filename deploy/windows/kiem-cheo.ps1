@@ -91,7 +91,20 @@ function KiemCheo {
     $env:AUTH_SECRET = 'chi-dung-cho-kiem-thu'
     Push-Location 'app\server'; & $npm run db:deploy *>> $chiTiet; $okDb = ($LASTEXITCODE -eq 0); Pop-Location
     & $npm run typecheck *>> $chiTiet; $okTc = ($LASTEXITCODE -eq 0)
-    & $npm test *>> $chiTiet; $okTest = ($LASTEXITCODE -eq 0)
+    # 04/12: hai làn chạy kiểm thử cùng lúc trên một PostgreSQL làm máy hết bộ nhớ ("out of memory"), mọi bài đều trượt oan.
+    # Nay: chờ tới lượt (khóa chung cho cả hai làn), chạy 2 luồng kiểm thử; nếu vẫn hết bộ nhớ thì không tính là không đạt.
+    $khoa = "$Cfg\kiem-thu-chung.lock"
+    for ($w = 0; $w -lt 90 -and (Test-Path $khoa) -and ((Get-Date) - (Get-Item $khoa).LastWriteTime).TotalMinutes -lt 90; $w++) { Start-Sleep -Seconds 30 }
+    Set-Content -Path $khoa -Value "$Toi $(Get-Date -Format s)"
+    try {
+      $raTest = @(& $npm test -- --maxWorkers=2 2>&1); $okTest = ($LASTEXITCODE -eq 0)
+    } finally { Remove-Item $khoa -ErrorAction SilentlyContinue }
+    $raTest | Add-Content $chiTiet
+    if ($okDb -and $okTc -and -not $okTest -and (@($raTest | Where-Object { "$_" -match 'out of memory|Timeout waiting for worker' }).Count -gt 0)) {
+      Ghi "Kiem cheo ${ma}: may het bo nho khi chay kiem thu, khong tinh la khong dat, de luot sau kiem lai."
+      git checkout -q -f main 2>&1 | Out-Null; git reset -q --hard origin/main
+      return $true
+    }
     if (-not ($okDb -and $okTc -and $okTest)) {
       $ketQua = 'KHONG-DAT'
       $lyDo = (@(if (-not $okDb) { 'tạo bảng lỗi' }; if (-not $okTc) { 'typecheck lỗi' }; if (-not $okTest) { 'có bài kiểm thử không qua' }) -join ', ') + ' khi chạy trên nhánh đã đưa lên main mới nhất'
