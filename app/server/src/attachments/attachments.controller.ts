@@ -45,6 +45,7 @@ import {
   EVIDENCE_OWNERS,
   ownerState,
   photoTrustWarnings,
+  siteDistanceM,
   stampImage,
   stampLines,
   syncEvidenceLock,
@@ -393,8 +394,19 @@ export class AttachmentsController {
       (await this.prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, siteLatitude: true, siteLongitude: true, siteRadiusM: true } }))
         .map((p) => [p.id, p]),
     );
+    // M22-6b (docs/55 mục 6.4): "Thông tin ảnh" cần tên người chụp và khoảng cách tới tâm công trường; nút Xóa chỉ hiện
+    // khi chứng từ chủ còn nháp và ảnh chưa khóa (máy chủ vẫn kiểm lại ở DELETE /tep/:id).
+    const authorIds = [...new Set(visible.map((row) => row.capturedById ?? row.uploadedById).filter((id): id is string => Boolean(id)))];
+    const authors = new Map(
+      (authorIds.length ? await this.prisma.user.findMany({ where: { id: { in: authorIds } }, select: { id: true, fullName: true } }) : [])
+        .map((u) => [u.id, u.fullName]),
+    );
+    const state = EVIDENCE_OWNERS[entityType] ? await ownerState(this.prisma, entityType, entityId) : null;
     return visible.map((row) => ({
       ...row,
+      nguoiChup: authors.get(row.capturedById ?? row.uploadedById ?? '') ?? null,
+      khoangCachCongTruongM: siteDistanceM(row, row.projectId ? (sites.get(row.projectId) ?? null) : null),
+      coTheXoa: state === 'NHAP' && !row.evidenceLocked,
       coBanInDau: Boolean(row.stampedStorageKey),
       canhBao: photoTrustWarnings(row, row.projectId ? (sites.get(row.projectId) ?? null) : null, cfg),
       ...(row.mimeType.startsWith('image/') ? { ghiChuDauThoiGian: TIMESTAMP_NOTE } : {}),

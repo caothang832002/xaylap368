@@ -9,6 +9,8 @@
 //   giờ máy) cho người có DON_GIA_NOI_BO_XEM.
 // Giao diện KHÔNG tự quyết trạng thái, đến hạn, tiêu hao, nằm không, che tiền hay quyền: đều do máy chủ. Nút chỉ ẩn bớt theo quyền.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+import { EvidencePhotos, resolveSource } from '../evidence/EvidencePhotos';
+import { captureMeta, currentPosition, evidenceForm, type CaptureMeta } from '../evidence/photo';
 import { Camera, Plus, Wrench } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
@@ -1251,6 +1253,8 @@ function OrderCard({ order: o, withStatus }: { order: WorkOrderRow; withStatus?:
 interface PhotoItem {
   key: string;
   file: File;
+  /** M22-6b: giờ chụp, tọa độ, mã băm tính trên điện thoại ngay lúc chụp. */
+  meta: CaptureMeta | null;
 }
 
 /** Báo hỏng trên điện thoại: chọn máy, dự án nơi máy đang ở, mô tả, mức độ, chụp ảnh (cùng kiểu ô chụp ảnh của nhật ký). */
@@ -1283,10 +1287,7 @@ export function ReportBreakdown({ me, presetMachineId }: { me: MeInfo | null; pr
       const created = await api.post<WorkOrderDetail>('/lenh-sua-chua', { mayId: machineId, duAnId: projectId || null, moTa: description, mucDo: severity });
       const failed: string[] = [];
       for (const p of photos) {
-        const form = new FormData();
-        form.append('tep', p.file);
-        form.append('doiTuong', 'WorkOrder');
-        form.append('doiTuongId', created.id);
+        const form = evidenceForm(p.file, p.file.name || 'anh.jpg', { doiTuong: 'WorkOrder', doiTuongId: created.id }, p.meta);
         try {
           await api.upload('/tep', form);
         } catch {
@@ -1343,8 +1344,16 @@ export function ReportBreakdown({ me, presetMachineId }: { me: MeInfo | null; pr
             multiple
             onChange={(e) => {
               const files = Array.from(e.target.files ?? []);
-              setPhotos((list) => [...list, ...files.map((file, i) => ({ key: `${Date.now()}-${i}-${file.name}`, file }))]);
               if (fileInput.current) fileInput.current.value = '';
+              void (async () => {
+                // Ô này mở máy ảnh (capture) nên coi là chụp trong ứng dụng; máy tính chọn tệp thì là tải lên.
+                const position = await currentPosition();
+                const added: PhotoItem[] = [];
+                for (const [i, file] of files.entries()) {
+                  added.push({ key: `${Date.now()}-${i}-${file.name}`, file, meta: await captureMeta(file, resolveSource(file, 'CHON') === 'TAI_LEN' ? 'TAI_LEN' : 'UNG_DUNG', position) });
+                }
+                setPhotos((list) => [...list, ...added]);
+              })();
             }}
           />
         </Field>
@@ -1369,12 +1378,6 @@ export function ReportBreakdown({ me, presetMachineId }: { me: MeInfo | null; pr
       </FormActions>
     </form>
   );
-}
-
-interface AttachmentRow {
-  id: string;
-  fileName: string;
-  createdAt: string;
 }
 
 export function WorkOrderDetailPage({ id }: { id: string }) {
@@ -1499,53 +1502,11 @@ function TransitionPanel({ order: o, onDone }: { order: WorkOrderDetail; onDone:
   );
 }
 
+// M22-6b: ảnh báo hỏng máy, biên bản sửa chữa — thành phần ảnh có dấu (PDF biên bản vẫn tải lên được).
 function OrderAttachments({ orderId, canAdd }: { orderId: string; canAdd: boolean }) {
-  const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=WorkOrder&doiTuongId=${orderId}`), [orderId]);
-  const [file, setFile] = useState<File | null>(null);
   return (
     <Card title="Ảnh, biên bản">
-      {canAdd && (
-        <div className="ui-thanh">
-          <Field label="Chụp hoặc chọn tệp">
-            <input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </Field>
-          <ActionButton
-            variant="phu"
-            action={() => {
-              if (!file) return Promise.reject(new Error('Chưa chọn tệp.'));
-              const form = new FormData();
-              form.append('tep', file);
-              form.append('doiTuong', 'WorkOrder');
-              form.append('doiTuongId', orderId);
-              return api.upload('/tep', form);
-            }}
-            onDone={() => {
-              setFile(null);
-              files.reload();
-            }}
-          >
-            Đính kèm
-          </ActionButton>
-        </div>
-      )}
-      <Status state={files}>
-        {(rows) =>
-          rows.length === 0 ? (
-            <p className="ui-chu-phu">Chưa có ảnh, biên bản.</p>
-          ) : (
-            <ul className="ui-ds-gon" aria-label="Tệp của lệnh">
-              {rows.map((f) => (
-                <li key={f.id}>
-                  <Button variant="chu" small onClick={() => void downloadFile(`/tep/${f.id}`, f.fileName)}>
-                    {f.fileName}
-                  </Button>{' '}
-                  <span className="ui-chu-phu ui-chu-nho">{formatDate(f.createdAt)}</span>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Status>
+      <EvidencePhotos title="Tệp của lệnh" doiTuong="WorkOrder" doiTuongId={orderId} canAdd={canAdd} allowFiles emptyText="Chưa có ảnh, biên bản." />
     </Card>
   );
 }

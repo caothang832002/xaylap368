@@ -139,7 +139,7 @@ describe('Nhật ký offline (docs/41 mục 6, bài 9)', () => {
     fireEvent.change(within(row).getByLabelText('Mô tả công việc'), { target: { value: 'Đổ bê tông bệ trụ T1' } });
     fireEvent.change(within(row).getByLabelText('Khối lượng'), { target: { value: '12,5' } });
     fireEvent.change(within(row).getByLabelText('Đơn vị'), { target: { value: 'm3' } });
-    fireEvent.change(screen.getByLabelText('Chụp hoặc chọn ảnh'), { target: { files: [new File(['anh'], 'be-tru.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.change(screen.getByLabelText('Chụp ảnh'), { target: { files: [new File(['anh'], 'be-tru.jpg', { type: 'image/jpeg' })] } });
     expect(await screen.findByText(/be-tru\.jpg/)).toBeInTheDocument();
 
     // Mỗi thay đổi đã nằm trong máy trước khi bấm lưu.

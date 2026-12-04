@@ -12,7 +12,11 @@ import './styles.css';
 import './components/ui/ui.css';
 import './layout/layout.css';
 import './camera/camera.css';
+<<<<<<< HEAD
 import './stock/doc-reader.css';
+=======
+import './evidence/evidence.css';
+>>>>>>> viec-M22-6b
 import './assistant/assistant.css';
 
 const root = document.getElementById('root');

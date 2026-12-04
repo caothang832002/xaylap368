@@ -12,6 +12,7 @@ import { UpcomingMovesCard } from './DispatchPage';
 import { href } from '../router';
 import { ContractCreateForm, goTo, PersonnelCreateForm, ProjectCreateForm } from './CreateForms';
 import { ProjectSetupCard } from './ProjectSetupCard';
+import { SiteLocationCard } from '../evidence/SiteLocationCard';
 
 interface Project {
   id: string;
@@ -55,6 +56,10 @@ interface ProjectDetail extends Project {
   pmu: { name: string } | null;
   supervisor: { name: string } | null;
   bidPackages: { id: string; code: string; name: string; hsmtIssuedDate: string | null; bidClosingDate: string | null }[];
+  /** M22-6: tâm và bán kính công trường để kiểm vị trí ảnh hiện trường. */
+  siteLatitude?: string | null;
+  siteLongitude?: string | null;
+  siteRadiusM?: number | null;
 }
 
 interface ContractRow {
@@ -147,6 +152,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
                 <dd>{report.data ? `${formatMoney(report.data.tongGiaTri368)} đồng` : '…'}</dd>
               </dl>
             </Card>
+            {/* M22-6b: ô tọa độ và bán kính công trường (docs/55 mục 6.4). */}
+            <SiteLocationCard projectId={id} site={p} canEdit={Boolean(me.data && canDo(me.data, 'DU_AN_SUA', id))} onSaved={project.reload} />
 
             {saveOpen && <SaveProjectAsTemplate projectId={id} projectCode={p.code} projectName={p.name} onClose={() => setSaveOpen(false)} />}
             <Card title="Gói thầu">

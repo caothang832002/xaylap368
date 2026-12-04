@@ -266,8 +266,8 @@ describe('M9-5: tồn kho và nhập, xuất', () => {
     expect(container.textContent).toMatch(/không có quyền xem giá/);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Duyệt cho xuất vượt định mức' })).toBeNull()); // thủ kho không có quyền duyệt
     expect(screen.getByRole('button', { name: 'Ghi sổ' })).toBeInTheDocument();
-    // Trên điện thoại ô chọn tệp mở máy ảnh để chụp phiếu cân.
-    expect(screen.getByLabelText(/Chụp ảnh hoặc chọn tệp/)).toHaveAttribute('capture', 'environment');
+    // Trên điện thoại nút "Chụp ảnh" mở máy ảnh để chụp phiếu cân (M22-6b).
+    expect(await screen.findByLabelText('Chụp ảnh')).toHaveAttribute('capture', 'environment');
     unmount();
 
     const server = mockServer({ '/api/toi': DIRECTOR, '/api/phieu-kho/px1': ISSUE_DRAFT, '/api/tep*': [], 'POST /api/phieu-kho/px1/duyet-vuot-dinh-muc': { ...ISSUE_DRAFT, dinhMuc: { ...ISSUE_DRAFT.dinhMuc!, daDuyet: true } } });
@@ -294,10 +294,7 @@ describe('M9-5: tồn kho và nhập, xuất', () => {
     expect(screen.queryByRole('button', { name: 'Ghi sổ' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Xóa nháp' })).toBeNull();
     expect(await screen.findByText('Chưa có ảnh, tệp nào.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
-    expect(await screen.findByText('Chưa chụp ảnh hoặc chọn tệp.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Chụp ảnh hoặc chọn tệp/), { target: { files: [new File(['x'], 'phieu-can.jpg', { type: 'image/jpeg' })] } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
+    fireEvent.change(screen.getByLabelText('Chọn ảnh có sẵn'), { target: { files: [new File(['x'], 'phieu-can.jpg', { type: 'image/jpeg' })] } });
     expect(await screen.findByRole('button', { name: 'phieu-can.jpg' })).toBeInTheDocument();
     const upload = server.calls.find((c) => c.method === 'POST' && c.url === '/api/tep')!;
     expect((upload.body as FormData).get('doiTuong')).toBe('StockVoucher');

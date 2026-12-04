@@ -317,7 +317,7 @@ describe('M10-2: tồn tại hiện trường', () => {
     render(<IssuesTab projectId="p1" itemId="t1" />);
     expect(await screen.findByText('Chưa sửa, quá hạn 3 ngày')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Báo đã sửa' })).toBeNull());
-    expect(screen.queryByLabelText('Chụp hoặc chọn ảnh sau sửa')).toBeNull();
+    expect(within(screen.getByRole('group', { name: 'Ảnh sau sửa (1)' })).queryByLabelText('Chụp ảnh')).toBeNull();
     expect(screen.queryByText('Mở tồn tại')).toBeNull();
   });
 
@@ -327,15 +327,15 @@ describe('M10-2: tồn tại hiện trường', () => {
     expect(await screen.findByText('Đã bị trả lại 1 lần vì sửa chưa đạt')).toBeInTheDocument();
     expect(screen.getByText(/Lý do lần gần nhất: Bề mặt còn lệch màu/)).toBeInTheDocument();
     const after = screen.getByRole('group', { name: 'Ảnh sau sửa (1)' });
-    const input = within(after).getByLabelText('Chụp hoặc chọn ảnh sau sửa') as HTMLInputElement;
+    // M22-6b: nút "Chụp ảnh" mở máy ảnh; chọn xong gửi ngay kèm mã băm tính trên máy và nguồn UNG_DUNG.
+    const input = within(after).getByLabelText('Chụp ảnh') as HTMLInputElement;
     expect(input).toHaveAttribute('accept', 'image/*');
     expect(input).toHaveAttribute('capture', 'environment'); // mở máy ảnh trên điện thoại
-    fireEvent.click(within(after).getByRole('button', { name: 'Tải lên' }));
-    expect(await within(after).findByText('Chưa chọn tệp.')).toBeInTheDocument();
     fireEvent.change(input, { target: { files: [new File(['ảnh giả lập'], 'sau-sua.jpg', { type: 'image/jpeg' })] } });
-    fireEvent.click(within(after).getByRole('button', { name: 'Tải lên' }));
     await waitFor(() => expect(sent(server, 'POST').some((c) => c.url === '/api/tep')).toBe(true));
     const upload = sent(server, 'POST').find((c) => c.url === '/api/tep')!.body as FormData;
+    expect(upload.get('nguonAnh')).toBe('UNG_DUNG');
+    expect(upload.get('maBamThietBi')).toMatch(/^[0-9a-f]{64}$/);
     expect(upload.get('doiTuong')).toBe('SiteIssueFix');
     expect(upload.get('doiTuongId')).toBe('t1');
     fireEvent.change(screen.getByLabelText('Ghi chú đã sửa'), { target: { value: 'Đã mài lại' } });

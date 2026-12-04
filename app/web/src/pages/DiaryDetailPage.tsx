@@ -2,6 +2,7 @@
 // Người lập không tự xác nhận (IAM-02): giao diện ẩn nút, máy chủ vẫn là nơi quyết định. Nhật ký không có đơn giá.
 // Bản in: bố cục dựng theo cấu hình của dự án, CHUA-DOI-CHIEU với mẫu nhà nước — không khẳng định là đúng mẫu.
 // GD-3 (docs/60 mục 3): đầu trang có trạng thái và ô số liệu; nội dung trong thẻ; bảng, nút, thông báo của bộ thành phần chung.
+import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { ListChecks, Printer, Send, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
@@ -15,16 +16,6 @@ import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 import type { MeInfo } from './DiaryEditPage';
-
-interface AttachmentRow {
-  id: string;
-  fileName: string;
-  size: number;
-  sha256: string;
-  capturedAt: string | null;
-  latitude: string | null;
-  longitude: string | null;
-}
 
 /** Nhãn nguồn gốc của dòng do AI đề xuất (PL-18). */
 function AiTag({ status }: { status: string | null | undefined }) {
@@ -66,7 +57,7 @@ function Detail({ d, reload, queue, external }: { d: DiaryDetail; reload: () => 
     const load = api.get<{ dong: { lineKey: string; code: string | null }[] }>(`/hop-dong/${d.contractId}/boq?ngay=${d.date.slice(0, 10)}`);
     return external ? optionalPart(load, { dong: [] }) : load;
   }, [d.contractId, d.date, external]);
-  const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=SiteDiary&doiTuongId=${d.id}`), [d.id]);
+  const mayManagePhotos = usePermission('NHAT_KY_LAP', d.projectId) && !external;
   const mayConfirm = usePermission('NHAT_KY_XAC_NHAN', d.projectId);
   // Tài khoản ngoài chỉ xác nhận khi lần gửi này còn chờ ý kiến của đúng vai trò mình (máy chủ trả danh sách còn thiếu).
   const pendingRole = external ? myPendingRole(me.data ?? null, d.projectId, d.conThieuXacNhan) : null;
@@ -257,26 +248,8 @@ function Detail({ d, reload, queue, external }: { d: DiaryDetail; reload: () => 
       </Card>
 
       <Card title="Ảnh, tệp kèm theo">
-      <Status state={files}>
-        {(rows) =>
-          rows.length === 0 ? (
-            <p className="ui-chu-phu">Không có ảnh, tệp.</p>
-          ) : (
-            <ul className="ui-ds-gon" aria-label="Ảnh, tệp kèm theo">
-              {rows.map((f) => (
-                <li key={f.id}>
-                  <Button variant="chu" small onClick={() => void downloadFile(`/tep/${f.id}`, f.fileName)}>
-                    {f.fileName}
-                  </Button>{' '}
-                  <span className="ui-chu-phu ui-chu-nho">
-                    {f.capturedAt ? `chụp ${dateTime(f.capturedAt)}` : ''} {f.latitude && f.longitude ? `· tọa độ ${f.latitude}, ${f.longitude}` : ''} · mã băm {f.sha256.slice(0, 12)}…
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Status>
+        {/* M22-6b: bản in dấu, nguồn ảnh, cảnh báo độ tin cậy, thông tin ảnh. Thêm ảnh ở màn hình lập (có hàng đợi khi mất mạng). */}
+        <EvidencePhotos title="Ảnh, tệp kèm theo" doiTuong="SiteDiary" doiTuongId={d.id} canAdd={false} canManage={mayManagePhotos} emptyText="Không có ảnh, tệp." />
       </Card>
 
       <Card title="Xác nhận">

@@ -3,6 +3,7 @@
 // Giao diện KHÔNG tự quyết quá hạn, quyền hay luồng: cờ quá hạn, "được trình lại", "người mở không tự đóng" (IAM-02) là của máy
 // chủ; nút chỉ ẩn bớt theo quyền cho gọn, máy chủ vẫn là nơi từ chối. Trình lại là thêm vòng mới, các vòng cũ hiện nguyên.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { ClipboardList, MessageCircleQuestion, TriangleAlert, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
@@ -66,7 +67,15 @@ interface AttachmentRow {
 }
 
 /** Tệp, ảnh của một đối tượng: ai xem được thì tải về được; người có quyền thì đính kèm. `photo`: mở máy ảnh trên điện thoại. */
-export function Files({ title, entityType, entityId, canAdd, addLabel, photo = false, onChange }: { title: string; entityType: string; entityId: string; canAdd: boolean; addLabel: string; photo?: boolean; onChange?: () => void }) {
+export function Files(props: { title: string; entityType: string; entityId: string; canAdd: boolean; addLabel: string; photo?: boolean; onChange?: () => void }) {
+  // M22-6b: ảnh hiện trường (tồn tại, ảnh sau sửa) dùng thành phần ảnh có dấu — chụp trong ứng dụng, mã băm, cảnh báo.
+  if (props.photo) {
+    return <EvidencePhotos title={props.title} doiTuong={props.entityType} doiTuongId={props.entityId} canAdd={props.canAdd} emptyText="Chưa có ảnh." onChange={props.onChange} />;
+  }
+  return <PlainFiles {...props} />;
+}
+
+function PlainFiles({ title, entityType, entityId, canAdd, addLabel, photo = false, onChange }: { title: string; entityType: string; entityId: string; canAdd: boolean; addLabel: string; photo?: boolean; onChange?: () => void }) {
   const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=${entityType}&doiTuongId=${entityId}`), [entityType, entityId]);
   const [file, setFile] = useState<File | null>(null);
   const [round, setRound] = useState(0);

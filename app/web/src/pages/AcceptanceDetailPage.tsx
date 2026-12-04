@@ -3,6 +3,7 @@
 // PL-16: phần mềm chỉ ghi nhận hình thức ký và tệp, không khẳng định giá trị pháp lý.
 // Bản in: bố cục theo cấu hình (acceptance/model.ts), CHUA-DOI-CHIEU với mẫu nhà nước — không khẳng định là đúng mẫu.
 // GD-3 (docs/60 mục 3): đầu trang, thông báo, bảng, ô nhập, nút của bộ thành phần chung; phần in giữ bố cục theo cấu hình.
+import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
@@ -15,13 +16,6 @@ import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
 import { AssignWorkButton } from '../work/AssignWorkButton';
 import { goTo } from './CreateForms';
-
-interface AttachmentRow {
-  id: string;
-  fileName: string;
-  size: number;
-  sha256: string;
-}
 
 // M8-8 `external`: tài khoản ngoài của bên giám sát — tên dự án lấy từ danh sách dự án được mời; số hợp đồng là phần phụ (bị từ
 // chối thì bỏ trống); không gọi cấu hình ký; ký hoặc trả lại bằng màn ký riêng, bắt buộc kèm tệp đã ký (PL-16).
@@ -43,7 +37,9 @@ function Detail({ r, reload, template, external }: { r: AcceptanceRecord; reload
   }, [r.contractId, external]);
   // Cây hạng mục: mở cho bên giám sát (chỉ đọc) từ M8-8.
   const wbs = useLoad(() => optionalPart(api.get<WbsNode[]>(`/du-an/${r.projectId}/hang-muc`), [] as WbsNode[]), [r.projectId]);
-  const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=AcceptanceRecord&doiTuongId=${r.id}`), [r.id]);
+  // M22-6b: ảnh, tệp của biên bản dùng thành phần ảnh có dấu; đổi khóa để tải lại sau khi ký kèm tệp.
+  const [filesKey, setFilesKey] = useState(0);
+  const files = { reload: () => setFilesKey((k) => k + 1) };
   const mayWrite = usePermission('NGHIEM_THU_LAP', r.projectId);
   const canWrite = mayWrite && !external;
   const isAuthor = me.data?.id === r.authorId;
@@ -265,24 +261,16 @@ function Detail({ r, reload, template, external }: { r: AcceptanceRecord; reload
 
       <div className="ui-khong-in">
         <Card title="Tệp đính kèm">
-        <Status state={files}>
-          {(list) =>
-            list.length === 0 ? (
-              <p className="ui-chu-phu">Chưa có tệp.</p>
-            ) : (
-              <ul className="ui-ds-gon" aria-label="Tệp đính kèm">
-                {list.map((f) => (
-                  <li key={f.id}>
-                    <Button variant="chu" small onClick={() => void downloadFile(`/tep/${f.id}`, f.fileName)}>
-                      {f.fileName}
-                    </Button>{' '}
-                    <span className="ui-chu-phu ui-chu-nho">mã băm {f.sha256.slice(0, 12)}…</span>
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </Status>
+          <EvidencePhotos
+            key={filesKey}
+            title="Tệp đính kèm"
+            doiTuong="AcceptanceRecord"
+            doiTuongId={r.id}
+            canAdd={canWrite && r.status === 'NHAP'}
+            canManage={canWrite}
+            allowFiles
+            emptyText="Chưa có tệp."
+          />
         </Card>
 
         {r.signatures.length > 0 && (

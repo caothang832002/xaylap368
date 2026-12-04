@@ -7,6 +7,7 @@
 // M29-7: kho localStorage và IndexedDB nằm ở offline/store.ts để tin nhắn dùng chung. Hành vi hàng đợi này không đổi.
 import { api, ApiError } from '../api';
 import { browserPhotoStore, defaultStore, memoryPhotoStore, type KeyValueStore, type PhotoStore } from '../offline/store';
+import { evidenceForm, type CaptureMeta, type CaptureSource } from '../evidence/photo';
 import { toPayload, type DiaryContent, type Shift } from './model';
 
 export type { KeyValueStore, PhotoStore };
@@ -15,10 +16,43 @@ export { browserPhotoStore, defaultStore, memoryPhotoStore };
 export interface DraftPhoto {
   khoa: string;
   ten: string;
+  /** Giờ điện thoại lúc chụp — gửi muộn vẫn giữ giờ gốc này (M22-6b). */
   thoiDiemChup: string | null;
   viDo: string | null;
   kinhDo: string | null;
   daGui: boolean;
+  // M22-6b (docs/55 mục 4.5): ghi lúc chụp, trước khi lưu vào hàng đợi. Nháp cũ không có các trường này thì gửi như tải lên.
+  nguonAnh?: CaptureSource;
+  maBamThietBi?: string | null;
+  doChinhXacViTri?: string | null;
+  maThietBi?: string;
+  /** Chụp lúc mất mạng, hoặc đã thử gửi mà chưa có mạng: gửi kèm cờ "gửi sau khi mất mạng". */
+  choMang?: boolean;
+}
+
+/** Biểu mẫu gửi ảnh trong hàng đợi: ảnh có thông tin chụp thì gửi đủ mã băm, nguồn, giờ gốc, cờ gửi sau. */
+export function draftPhotoForm(blob: Blob, photo: DraftPhoto, diaryId: string, sentAt: Date = new Date()): FormData {
+  const target = { doiTuong: 'SiteDiary', doiTuongId: diaryId };
+  if (!photo.nguonAnh || !photo.maThietBi) {
+    const form = evidenceForm(blob, photo.ten, target, null);
+    if (photo.thoiDiemChup) form.append('thoiDiemChup', photo.thoiDiemChup);
+    if (photo.viDo && photo.kinhDo) {
+      form.append('viDo', photo.viDo);
+      form.append('kinhDo', photo.kinhDo);
+    }
+    return form;
+  }
+  const meta: CaptureMeta = {
+    nguonAnh: photo.nguonAnh,
+    maBamThietBi: photo.maBamThietBi ?? null,
+    thoiDiemChup: photo.thoiDiemChup ?? sentAt.toISOString(),
+    viDo: photo.viDo,
+    kinhDo: photo.kinhDo,
+    doChinhXacViTri: photo.doChinhXacViTri ?? null,
+    maThietBi: photo.maThietBi,
+    chupKhiMatMang: Boolean(photo.choMang),
+  };
+  return evidenceForm(blob, photo.ten, target, meta, { sentAt, queued: photo.choMang });
 }
 
 /**
@@ -187,18 +221,7 @@ export class DiaryQueue {
 
       for (const photo of draft.anh.filter((p) => !p.daGui)) {
         const blob = await this.photos.get(photo.khoa);
-        if (blob) {
-          const form = new FormData();
-          form.append('tep', blob, photo.ten);
-          form.append('doiTuong', 'SiteDiary');
-          form.append('doiTuongId', diaryId);
-          if (photo.thoiDiemChup) form.append('thoiDiemChup', photo.thoiDiemChup);
-          if (photo.viDo && photo.kinhDo) {
-            form.append('viDo', photo.viDo);
-            form.append('kinhDo', photo.kinhDo);
-          }
-          await api.upload('/tep', form);
-        }
+        if (blob) await api.upload('/tep', draftPhotoForm(blob, photo, diaryId));
         const sent = (this.get(key)?.anh ?? draft.anh).map((p) => (p.khoa === photo.khoa ? { ...p, daGui: true } : p));
         draft = this.patch(key, { anh: sent }) ?? draft;
       }
@@ -216,6 +239,9 @@ export class DiaryQueue {
     } catch (error) {
       if (!(error instanceof ApiError)) {
         // Không kết nối được (hoặc máy chủ trả lời không đọc được): giữ nguyên trong hàng đợi, lần sau gửi tiếp.
+        // M22-6b: ảnh chưa gửi được đánh dấu chờ mạng để máy chủ xét "gửi muộn" theo giờ chụp gốc.
+        const current = this.get(key);
+        if (current?.anh.some((p) => !p.daGui && !p.choMang)) this.patch(key, { anh: current.anh.map((p) => (p.daGui ? p : { ...p, choMang: true })) });
         return { khoaDongBo: key, ketQua: 'CHO_MANG' };
       }
       // Hết phiên đăng nhập: giữ nguyên, đăng nhập lại rồi gửi tiếp.

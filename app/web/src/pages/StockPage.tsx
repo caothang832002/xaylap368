@@ -3,6 +3,7 @@
 // Giao diện KHÔNG tự tính tồn, giá, định mức, công nợ và không tự đối chiếu: mọi số là số máy chủ trả về. Quyền và che giá do máy
 // chủ quyết định (thủ kho, chỉ huy trưởng không nhận được giá: màn hình chỉ ẩn cột theo cờ của máy chủ).
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { Boxes, ClipboardList, HandCoins, PackageCheck, ReceiptText, Scale, TriangleAlert, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
 import { AccountingStatusBadge } from '../accounting/AccountingStatus';
@@ -459,12 +460,6 @@ function IssueFormCard({ projectId, warehouse }: { projectId: string; warehouse:
 
 // ---------------------------------------------------------------- Một phiếu kho
 
-interface AttachmentRow {
-  id: string;
-  fileName: string;
-  createdAt: string;
-}
-
 /** Một phiếu kho: xem dòng, chụp ảnh phiếu cân, ghi sổ, duyệt xuất vượt định mức. */
 export function StockVoucherPage({ id }: { id: string }) {
   const voucher = useLoad(() => api.get<Voucher>(`/phieu-kho/${id}`), [id]);
@@ -481,8 +476,6 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
   const canApproveAdjust = usePermission('KHO_DIEU_CHINH_DUYET', projectId);
   const canApproveNorm = usePermission('KHO_VUOT_DINH_MUC_DUYET', projectId);
   const canSeePrice = usePermission('KHO_XEM_GIA', projectId);
-  const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=StockVoucher&doiTuongId=${v.id}`), [v.id]);
-  const [file, setFile] = useState<File | null>(null);
   const draft = v.trangThai === 'NHAP';
   const needsOtherApprover = v.loai === 'KIEM_KE' || v.loai === 'DIEU_CHINH';
   const canPost = draft && (needsOtherApprover ? canApproveAdjust : canWrite);
@@ -618,48 +611,8 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
       {(v.loai === 'PHIEU_XUAT' || v.loai === 'PHIEU_HOAN' || v.loai === 'PHIEU_NHAP') && <VoucherTrace v={v} />}
 
       <Card title="Ảnh phiếu cân, biên bản giao nhận">
-        {canWrite && projectId && (
-          <div className="ui-thanh">
-            <Field label="Chụp ảnh hoặc chọn tệp" hint="Trên điện thoại, bấm để mở máy ảnh.">
-              <input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            </Field>
-            <ActionButton
-              variant="phu"
-              action={() => {
-                if (!file) return Promise.reject(new Error('Chưa chụp ảnh hoặc chọn tệp.'));
-                const form = new FormData();
-                form.append('tep', file);
-                form.append('doiTuong', 'StockVoucher');
-                form.append('doiTuongId', v.id);
-                return api.upload('/tep', form);
-              }}
-              onDone={() => {
-                setFile(null);
-                files.reload();
-              }}
-            >
-              Tải lên
-            </ActionButton>
-          </div>
-        )}
-        <Status state={files}>
-          {(rows) =>
-            rows.length === 0 ? (
-              <p className="ui-chu-phu">Chưa có ảnh, tệp nào.</p>
-            ) : (
-              <ul className="ui-ds-gon" aria-label="Ảnh, tệp của phiếu">
-                {rows.map((f) => (
-                  <li key={f.id}>
-                    <Button variant="chu" small onClick={() => void downloadFile(`/tep/${f.id}`, f.fileName)}>
-                      {f.fileName}
-                    </Button>{' '}
-                    <span className="ui-chu-phu ui-chu-nho">{formatDate(f.createdAt)}</span>
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </Status>
+        {/* M22-6b: ảnh có dấu — chụp trong ứng dụng, mã băm tính trên điện thoại; xóa khi nháp, khóa khi ghi sổ. */}
+        <EvidencePhotos title="Ảnh, tệp của phiếu" doiTuong="StockVoucher" doiTuongId={v.id} canAdd={canWrite && Boolean(projectId)} allowFiles emptyText="Chưa có ảnh, tệp nào." />
       </Card>
     </>
   );
