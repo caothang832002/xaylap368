@@ -86,7 +86,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ghiChu: 'Công nhân, khách không có tài khoản nên không tra tự động theo chủ thể được. Nội dung thông báo cho người lao động về việc xử lý dữ liệu (ký trên máy, ảnh): CHUA-DOI-CHIEU, chờ pháp chế 368. ' + KEEP_DOCUMENT,
   },
   {
-    ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude'],
+    ma: 'ANH_HIEN_TRUONG', chuThe: 'NGUOI_KHAC', ten: 'Ảnh, tệp hiện trường kèm thời điểm và tọa độ chụp', truong: ['Attachment.uploadedById', 'Attachment.capturedAt', 'Attachment.latitude', 'Attachment.longitude', 'Attachment.locationAccuracyM', 'Attachment.capturedById', 'Attachment.deviceId', 'Attachment.stampText'],
     mucDich: 'Chứng minh ảnh chụp tại công trường, đúng thời điểm.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: 'Ảnh có thể có hình người. ' + KEEP_DOCUMENT,
   },
   // M19-1 (docs/52 mục 4.11; PL-17): hồ sơ nhân viên. Thời hạn lưu chờ pháp chế. Xuất, xóa theo chủ thể "nhân viên" chưa có ở
@@ -224,6 +224,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'LegalRule.createdById',
   'LegalCheckResult.checkedById',
   'Attachment.uploadedById',
+  // M22-6: người chụp ảnh có dấu, người đánh dấu ảnh không dùng — chứng cứ, giữ.
+  'Attachment.capturedById',
+  'Attachment.unusedById',
   'SiteDiary.authorId',
   'SiteDiaryTemplate.updatedById',
   'SiteDiaryConfirmation.userId',
