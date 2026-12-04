@@ -356,10 +356,11 @@ export class CompetencyController {
     throw new NotFoundException('Không tìm thấy nhân viên.');
   }
 
-  private async certificateOr404(id: string): Promise<CertificateRow> {
+  private async certificateOr404(id: string): Promise<CertificateRow & { employeeId: string }> {
     const c = zUuid.safeParse(id).success ? await this.prisma.employeeCertificate.findUnique({ where: { id } }) : null;
-    if (!c) throw new NotFoundException('Không tìm thấy chứng chỉ.');
-    return c;
+    // M23-6: thẻ của công nhân (không có hồ sơ nhân viên) quản lý ở phần an toàn (src/safety/safety-training.controller.ts).
+    if (!c || !c.employeeId) throw new NotFoundException('Không tìm thấy chứng chỉ.');
+    return c as CertificateRow & { employeeId: string };
   }
 
   private async validateCertificate(employeeId: string, input: z.infer<typeof CertificateInput>, cfg: NhanSuConfig) {

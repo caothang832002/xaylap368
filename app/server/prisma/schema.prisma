@@ -3825,6 +3825,8 @@ model Worker {
 
   employee  Employee?            @relation(fields: [employeeId], references: [id])
   trainings TrainingAttendance[]
+  /// M23-6: chứng chỉ, thẻ an toàn của công nhân (bảng chứng chỉ chung của M19).
+  issuedCertificates EmployeeCertificate[]
 
   @@index([crewId])
   @@index([trade])
@@ -8097,9 +8099,15 @@ model JobTitleRequirement {
 }
 
 /// Chứng chỉ của nhân viên. Trạng thái (còn hạn, sắp hết hạn, hết hạn) tính khi đọc, không lưu.
+/// M23-6 (docs/56 mục 3.6): chủ thể là nhân viên HOẶC công nhân (đúng một trong employeeId, workerId — CHECK trong migration);
+/// công nhân thầu phụ không có hồ sơ nhân viên vẫn có thẻ an toàn.
 model EmployeeCertificate {
   id          String            @id @default(uuid()) @db.Uuid
-  employeeId  String            @db.Uuid
+  employeeId  String?           @db.Uuid
+  /// M23-6: công nhân (M13) khi chủ thể không phải nhân viên.
+  workerId    String?           @db.Uuid
+  /// M23-6: mã QR ngẫu nhiên của thẻ an toàn — không chứa họ tên hay số giấy tờ. Thu hồi thẻ = đổi mã (mã cũ hết dùng).
+  qrToken     String?           @unique
   /// Mã loại chứng chỉ (cấu hình nhanSu.loaiChungChi).
   certType    String
   field       String?
@@ -8120,9 +8128,11 @@ model EmployeeCertificate {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  worker   Worker?   @relation(fields: [workerId], references: [id], onDelete: Cascade)
 
   @@index([employeeId])
+  @@index([workerId])
   @@index([expiryDate])
 }
 
@@ -10780,4 +10790,65 @@ model SafetyObservation {
 
   @@unique([source, externalKey])
   @@index([projectId, status])
+}
+
+// ---------------------------------------------------------------- M23-6: huấn luyện an toàn và thẻ (docs/56 mục 3.6, 4.6)
+
+/// Nhóm đối tượng huấn luyện an toàn, vệ sinh lao động. Danh mục ĐỂ TRỐNG — pháp chế nhập theo văn bản gốc (PL-67, CHUA-DOI-CHIEU);
+/// dữ liệu giả lập chỉ có nhóm ghi rõ "giả lập".
+model SafetyTrainingGroup {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  note        String?
+  active      Boolean  @default(true)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requirements SafetyTrainingRequirement[]
+  profiles     WorkerSafetyProfile[]
+}
+
+/// Yêu cầu huấn luyện (cấu hình): áp cho nhóm đối tượng / nghề / chức danh / loại việc nguy hiểm (trống = mọi người), loại chứng chỉ
+/// hoặc thẻ phải có còn hạn, khóa huấn luyện (M19), chu kỳ huấn luyện lại (tháng, trống = không nhắc), mã quy tắc (đề xuất PL-67).
+model SafetyTrainingRequirement {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String
+  groupId       String?  @db.Uuid
+  /// Nghề (danh mục nghề của chamCong, so với Worker.trade).
+  trade         String?
+  jobTitleId    String?  @db.Uuid
+  workTypeId    String?  @db.Uuid
+  courseId      String?  @db.Uuid
+  /// Loại chứng chỉ hoặc thẻ (nhanSu.loaiChungChi) phải có còn hạn.
+  certType      String
+  retrainMonths Int?
+  ruleCode      String   @default("PL-67")
+  active        Boolean  @default(true)
+  note          String?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  group SafetyTrainingGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@index([groupId])
+  @@index([workTypeId])
+}
+
+/// Hồ sơ an toàn của người lao động: đúng một trong công nhân hoặc nhân viên (CHECK). KHÔNG có trường sức khỏe (PL-17).
+model WorkerSafetyProfile {
+  id          String   @id @default(uuid()) @db.Uuid
+  workerId    String?  @unique @db.Uuid
+  employeeId  String?  @unique @db.Uuid
+  groupId     String?  @db.Uuid
+  note        String?
+  updatedById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  group SafetyTrainingGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@index([groupId])
 }

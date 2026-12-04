@@ -500,7 +500,18 @@ export class TrainingController {
         if (x.ketQua !== 'DAT') continue;
         const employeeId = a.employeeId ?? a.worker?.employeeId ?? null;
         if (!employeeId) {
-          notes.push('Người học không có hồ sơ nhân viên: chỉ ghi kết quả, không sinh chứng chỉ, đánh giá năng lực.');
+          // M23-6 (docs/56 mục 3.6): công nhân không có hồ sơ nhân viên (kể cả công nhân thầu phụ) vẫn nhận chứng chỉ, thẻ — chủ thể là công nhân.
+          // Đánh giá năng lực chỉ có ở hồ sơ nhân viên.
+          if (a.workerId && course.certType && certTypeKnown) {
+            const cert = await tx.employeeCertificate.create({
+              data: { workerId: a.workerId, certType: course.certType, machineType: course.certMachineType, issuer: `Khóa đào tạo ${course.code}`, issueDate: sessionDay, expiryDate: expiry, source: 'DAO_TAO', note: `Sinh từ buổi đào tạo ngày ${day(sessionDay)}.`, createdById: me.userId },
+            });
+            await tx.trainingAttendance.update({ where: { id: a.id }, data: { certificateId: cert.id } });
+            certificates += 1;
+            notes.push('Công nhân không có hồ sơ nhân viên: chứng chỉ ghi theo công nhân, không có đánh giá năng lực.');
+          } else {
+            notes.push('Người học không có hồ sơ nhân viên: chỉ ghi kết quả, không sinh chứng chỉ, đánh giá năng lực.');
+          }
           continue;
         }
         const history = await tx.competencyAssessment.findMany({ where: { employeeId, assessedOn: { lte: sessionDay } }, select: { competencyId: true, level: true, assessedOn: true, createdAt: true } });
