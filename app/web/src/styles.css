@@ -92,12 +92,3 @@ td {
     display: none !important;
   }
 }
-
-/* M22-6b: ảnh hiện trường có dấu (bản in dấu, cảnh báo, thông tin ảnh). Không tràn ngang ở 390px. */
-.anh-chung-cu { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--vien, #e5e7eb); }
-.anh-chung-cu-anh { display: block; max-width: 100%; max-height: 320px; height: auto; border-radius: 6px; }
-.anh-khong-dung { opacity: 0.5; }
-.ui-canh-bao-anh { margin: 0; padding-left: 0; list-style: none; }
-.ui-ds-thong-tin { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 2px 8px; margin: 4px 0; font-size: 0.875rem; }
-.ui-ds-thong-tin dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) { .ui-ds-thong-tin { grid-template-columns: minmax(0, 1fr); } .ui-ds-thong-tin dt { font-weight: 600; } }
