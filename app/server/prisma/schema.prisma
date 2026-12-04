@@ -8713,6 +8713,23 @@ model CameraZone {
   @@index([cameraId, status])
 }
 
+/// M24-8 (docs/57 mục 4.9; PL-44, PL-70 — CHUA-DOI-CHIEU): hồ sơ pháp lý camera theo dự án — ngày hồ sơ đánh giá tác động xử lý dữ liệu
+/// cá nhân, ngày thông báo người lao động, quy chế giám sát, đã có biển báo. Tệp đính kèm: Attachment loại CameraLegalDpia, CameraLegalRegulation.
+/// Thiếu thì màn hình cấu hình chỉ cảnh báo vàng, KHÔNG chặn bật camera.
+model CameraProjectLegal {
+  id                 String    @id @default(uuid()) @db.Uuid
+  projectId          String    @unique @db.Uuid
+  dpiaDate           DateTime? @db.Date
+  workerNoticeDate   DateTime? @db.Date
+  regulationRef      String?
+  signageConfirmed   Boolean   @default(false)
+  signageConfirmedAt DateTime?
+  note               String?
+  updatedById        String?   @db.Uuid
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @default(now()) @updatedAt
+}
+
 /// Lịch chụp ảnh tiến độ của camera.
 model CameraSnapshotSchedule {
   id               String   @id @default(uuid()) @db.Uuid

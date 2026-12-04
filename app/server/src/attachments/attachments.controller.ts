@@ -75,6 +75,17 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     permission: 'BAO_LANH_SUA',
     projectOf: async (s, id) => (await s.guarantee.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
+  // M24-8 (docs/57 mục 4.9; PL-44, PL-70 — CHUA-DOI-CHIEU): hồ sơ đánh giá tác động xử lý dữ liệu cá nhân và quy chế giám sát bằng camera
+  // của một dự án (đối tượng = dòng CameraProjectLegal). Chỉ người cấu hình camera đính kèm.
+  ...Object.fromEntries(
+    ['CameraLegalDpia', 'CameraLegalRegulation'].map((entityType) => [
+      entityType,
+      {
+        permission: 'CAMERA_CAU_HINH' as Permission,
+        projectOf: async (s: ScopedPrisma, id: string) => (await s.cameraProjectLegal.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+      },
+    ]),
+  ),
   // M23-1 (docs/56 mục 3.1): tệp của tài liệu an toàn (và văn bản chấp thuận của bên ngoài).
   SafetyDocument: {
     permission: 'AN_TOAN_TAI_LIEU_SUA',
