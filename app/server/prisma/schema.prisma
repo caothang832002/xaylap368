@@ -49,6 +49,8 @@ enum Role {
   PHONG_KE_HOACH
   /// M19-1 (docs/52 mục 5): phòng tổ chức – hành chính, nhân sự — hồ sơ nhân viên, dữ liệu riêng tư, hợp đồng lao động.
   PHONG_NHAN_SU
+  /// M23-1 (docs/56 mục 5): cán bộ an toàn — gán theo dự án hoặc toàn công ty (phòng an toàn).
+  CAN_BO_AN_TOAN
 }
 
 model User {
@@ -917,9 +919,15 @@ model KeyPersonnel {
   personalDataErasedAt DateTime?
   /// M19-3 (docs/52 mục 4.3): dòng đã nối hồ sơ nhân viên — PL-09, PL-43 đọc trình độ, kinh nghiệm từ hồ sơ; cột chữ cũ giữ cho dòng chưa nối.
   employeeId         String?          @db.Uuid
+  /// M23-1 (docs/56 mục 3.1; docs/40): tài khoản của người này (người phụ trách an toàn nhận nhắc, duyệt). Tùy chọn.
+  userId             String?          @db.Uuid
+  /// M23-1: khoảng ngày giữ vị trí (theo ca, theo mũi thi công). Trống = không giới hạn phía đó.
+  fromDate           DateTime?        @db.Date
+  toDate             DateTime?        @db.Date
 
   @@index([projectId])
   @@index([employeeId])
+  @@index([userId])
 }
 
 /// PL-13: quy định được chọn cho hợp đồng (sau khi người có quyền xác nhận).
@@ -9645,4 +9653,153 @@ model MaterialAlias {
 
   @@index([normalized])
   @@index([materialId])
+}
+
+// ---------------------------------------------------------------------------
+// M23-1 (docs/56 mục 3.1, 3.2, 3.3, 5): an toàn lao động — nền. Mọi yêu cầu pháp lý về an toàn ở đây CHUA-DOI-CHIEU.
+// ---------------------------------------------------------------------------
+
+enum SafetyDocumentStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  HET_HIEU_LUC
+}
+
+/// Bên ngoài chấp thuận tài liệu an toàn (ghi nhận kèm tệp, như chữ ký bên ngoài của M3).
+enum SafetyExternalParty {
+  TU_VAN_GIAM_SAT
+  CHU_DAU_TU
+  KHAC
+}
+
+/// Nhóm mối nguy (docs/56 mục 3.3).
+enum HazardGroup {
+  NGA_CAO
+  VAT_ROI
+  SUT_LO
+  DIEN
+  MAY_MOC
+  GIAO_THONG
+  CHAY_NO
+  DUOI_NUOC
+  HOA_CHAT
+  BUI_ON
+  KHAC
+}
+
+/// Tài liệu an toàn của dự án (số ATD-0001). Nội dung, trạng thái, tệp nằm ở phiên bản; sửa bản đã duyệt = phiên bản mới, giữ bản cũ.
+model SafetyDocument {
+  id           String                  @id @default(uuid()) @db.Uuid
+  projectId    String                  @db.Uuid
+  seq          Int
+  number       String
+  /// Mã loại tài liệu trong cấu hình anToan.loaiTaiLieu (danh sách loại và cờ bắt buộc CHUA-DOI-CHIEU, 368 sửa).
+  docType      String
+  title        String
+  /// Hạng mục áp dụng (WBS), tùy chọn.
+  wbsNodeId    String?                 @db.Uuid
+  createdById  String?                 @db.Uuid
+  createdAt    DateTime                @default(now())
+  versions     SafetyDocumentVersion[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, docType])
+}
+
+model SafetyDocumentVersion {
+  id           String               @id @default(uuid()) @db.Uuid
+  projectId    String               @db.Uuid
+  documentId   String               @db.Uuid
+  document     SafetyDocument       @relation(fields: [documentId], references: [id])
+  version      Int
+  status       SafetyDocumentStatus @default(NHAP)
+  /// Tóm tắt nội dung hoặc thay đổi so với phiên bản trước.
+  summary      String?
+  createdById  String?              @db.Uuid
+  createdAt    DateTime             @default(now())
+  submittedById String?             @db.Uuid
+  submittedAt  DateTime?
+  approvedById String?              @db.Uuid
+  approvedAt   DateTime?
+  /// Thời điểm hết hiệu lực (có phiên bản mới được duyệt, hoặc người có quyền đánh dấu).
+  expiredAt    DateTime?
+  externalApprovals SafetyDocumentExternalApproval[]
+
+  @@unique([documentId, version])
+  @@index([projectId, status])
+}
+
+/// Ghi nhận bên ngoài (tư vấn giám sát, chủ đầu tư) đã chấp thuận một phiên bản; văn bản chấp thuận đính kèm vào dòng này.
+model SafetyDocumentExternalApproval {
+  id           String                @id @default(uuid()) @db.Uuid
+  projectId    String                @db.Uuid
+  versionId    String                @db.Uuid
+  version      SafetyDocumentVersion @relation(fields: [versionId], references: [id])
+  party        SafetyExternalParty
+  /// Tên đơn vị hoặc người ký phía bên ngoài (chữ, không ghi số giấy tờ).
+  partyName    String?
+  approvedOn   DateTime              @db.Date
+  reference    String?
+  note         String?
+  recordedById String                @db.Uuid
+  recordedAt   DateTime              @default(now())
+
+  @@index([versionId])
+  @@index([projectId])
+}
+
+/// Thư viện chủ đề họp an toàn đầu ca (cấu hình toàn công ty).
+model SafetyTopic {
+  id                String   @id @default(uuid()) @db.Uuid
+  code              String   @unique
+  title             String
+  /// Nội dung nhắc (vài dòng, 368 viết).
+  content           String
+  hazardIds         String[] @db.Uuid
+  workTypeIds       String[] @db.Uuid
+  active            Boolean  @default(true)
+  createdById       String?  @db.Uuid
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+/// Thư viện mối nguy (cấu hình toàn công ty).
+model Hazard {
+  id                 String      @id @default(uuid()) @db.Uuid
+  code               String      @unique
+  name               String
+  group              HazardGroup
+  /// Biện pháp gợi ý (danh sách dòng chữ).
+  suggestedControls  String[]
+  active             Boolean     @default(true)
+  createdById        String?     @db.Uuid
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+}
+
+/// Loại việc nguy hiểm (cấu hình toàn công ty). Danh sách thật do 368 xác nhận.
+model HazardousWorkType {
+  id                      String   @id @default(uuid()) @db.Uuid
+  code                    String   @unique
+  name                    String
+  requiresJha             Boolean  @default(true)
+  requiresPermit          Boolean  @default(true)
+  /// Vai trò được cấp giấy phép (mặc định cán bộ an toàn, chỉ huy trưởng).
+  permitIssuerRoles       Role[]
+  /// Thời hạn tối đa một giấy phép (giờ); trống = theo anToan.giayPhep.thoiHanToiDaGio.
+  maxPermitHours          Int?
+  /// Mẫu danh mục kiểm trước khi làm (ChecklistTemplate của M23-4; chưa có bảng nên chỉ lưu mã).
+  checklistTemplateId     String?  @db.Uuid
+  /// Mã loại chứng chỉ (nhanSu.loaiChungChi của M19) người làm phải có.
+  requiredCertTypes       String[]
+  requiresValidInspection Boolean  @default(true)
+  /// PL-68 (CHUA-DOI-CHIEU): thuộc danh mục công việc có yêu cầu nghiêm ngặt theo luật — cờ do pháp chế đặt, phần mềm không tự suy.
+  strictByLaw             Boolean  @default(false)
+  strictByLawSetById      String?  @db.Uuid
+  strictByLawSetAt        DateTime?
+  active                  Boolean  @default(true)
+  createdById             String?  @db.Uuid
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 }

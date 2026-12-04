@@ -29,6 +29,7 @@ export const DEFAULT_PRIORITY: readonly ReminderKind[] = [
   'NHAT_KY',
   'TON_TAI_NGHIEM_THU',
   'TON_TAI',
+  'AN_TOAN', // M23-1
   'DE_TRINH',
   'HOI_DAP',
   'KIEM_DINH',
@@ -170,6 +171,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   CUOC_HOP: 'Cuộc họp',
   CAMERA: 'Camera công trường',
   SAN_LUONG: 'Sản lượng',
+  AN_TOAN: 'An toàn lao động', // M23-1 (docs/56 mục 3.7)
 };
 
 /** Đề xuất hành động cố định theo loại (docs/55 mục 4.1) — không do AI viết. */
@@ -201,6 +203,7 @@ export const SUGGESTIONS: Record<ReminderKind, string> = {
   CUOC_HOP: 'Mở cuộc họp',
   CAMERA: 'Giao phòng thiết bị kiểm tra camera',
   SAN_LUONG: 'Giao giám đốc dự án rà soát sản lượng tháng',
+  AN_TOAN: 'Giao cán bộ an toàn hoàn thiện hồ sơ an toàn',
 };
 
 export function attentionKey(loai: string, sourceId: string): string {

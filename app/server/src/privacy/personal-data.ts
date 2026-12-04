@@ -69,7 +69,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   },
   {
     ma: 'TEN_TRONG_CHUNG_TU', chuThe: 'NGUOI_KHAC', ten: 'Tên người ghi tự do trong chứng từ',
-    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName', 'ReceiptInspection.supplierRepName', 'ReceiptInspection.supervisorName'],
+    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName', 'ReceiptInspection.supplierRepName', 'ReceiptInspection.supervisorName', 'SafetyDocumentExternalApproval.partyName'],
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
   },
   {
@@ -503,6 +503,18 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'CameraProjectPeriod.createdById',
   'CameraZone.createdById',
   'CameraSnapshotSchedule.updatedById',
+  // M23-1 (docs/56 mục 3.1, 3.3, 4.8): tài khoản của người phụ trách an toàn (nhân sự chủ chốt), người lập – gửi – duyệt tài liệu an toàn,
+  // người ghi nhận chấp thuận bên ngoài, người lập thư viện chủ đề, mối nguy, loại việc nguy hiểm, người đặt cờ PL-68 — hồ sơ an toàn, giữ.
+  'KeyPersonnel.userId',
+  'SafetyDocument.createdById',
+  'SafetyDocumentVersion.createdById',
+  'SafetyDocumentVersion.submittedById',
+  'SafetyDocumentVersion.approvedById',
+  'SafetyDocumentExternalApproval.recordedById',
+  'SafetyTopic.createdById',
+  'Hazard.createdById',
+  'HazardousWorkType.createdById',
+  'HazardousWorkType.strictByLawSetById',
   // M24-4 (docs/57 mục 3.3): người giải thích hoặc bỏ qua dòng đối chiếu camera — vết xử lý, giữ.
   'CameraReconciliation.explainedById',
   // M31-10 (docs/64 mục 3.7, 4.8; PL-17): người lập danh mục, người giữ công cụ, người giao/nhận/ký nhận phiếu cấp phát – thu hồi,

@@ -237,4 +237,39 @@ export const INITIAL_RULES: InitialRule[] = [
     note: 'Đề xuất PL-60 (docs/52 mục 4.11), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập kèm căn cứ; chỉ gợi ý, không tự tính tiền. Ngày hiệu lực là mốc tạm.',
     legalStatus: 'CHUA_DOI_CHIEU',
   },
+  // M23-1 (docs/56 mục 4.9; đề xuất PL-67, PL-68, PL-69 trong docs/10, Issue #39): an toàn, vệ sinh lao động. Tham số ĐỂ TRỐNG (không đặt
+  // theo trí nhớ); trống thì không cảnh báo, không tính hạn. Luôn CANH_BAO, không quy tắc nào của M23 ở CHAN.
+  {
+    code: 'PL-67-HUAN-LUYEN-AN-TOAN',
+    description: 'Huấn luyện an toàn, vệ sinh lao động: nhóm đối tượng, nội dung, thời gian, chu kỳ huấn luyện lại, thẻ an toàn và giấy chứng nhận huấn luyện (cảnh báo khi cấp giấy phép, nhắc hạn; không chặn).',
+    basisDocument: 'Luật An toàn, vệ sinh lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    // nhomDoiTuong: [{ ma, ten }]; thoiGianHuanLuyenGioTheoNhom, chuKyHuanLuyenLaiThangTheoNhom: { "<mã nhóm>": số }; loaiThe: [mã loại chứng chỉ].
+    params: { nhomDoiTuong: null, thoiGianHuanLuyenGioTheoNhom: null, chuKyHuanLuyenLaiThangTheoNhom: null, loaiThe: null },
+    note: 'Đề xuất PL-67 (docs/56 mục 4.9), CHUA-DOI-CHIEU. Tham số trống cho đến khi pháp chế 368 nhập kèm căn cứ; chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
+  {
+    code: 'PL-68-CONG-VIEC-NGHIEM-NGAT',
+    description: 'Danh mục công việc, máy, thiết bị, vật tư có yêu cầu nghiêm ngặt về an toàn, vệ sinh lao động và điều kiện người làm các công việc đó (cờ trên loại việc nguy hiểm do pháp chế đặt; cảnh báo, không chặn).',
+    basisDocument: 'Luật An toàn, vệ sinh lao động và văn bản ban hành danh mục hiện hành — chưa xác định số hiệu',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    // danhMucCongViec, danhMucThietBi: [chữ]; dieuKienNguoiLam: [mã loại chứng chỉ].
+    params: { danhMucCongViec: null, danhMucThietBi: null, dieuKienNguoiLam: null },
+    note: 'Đề xuất PL-68 (docs/56 mục 4.9), CHUA-DOI-CHIEU. Phần mềm không tự suy công việc nào thuộc danh mục; tham số trống cho đến khi pháp chế 368 nhập. Chỉ cảnh báo. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
+  {
+    code: 'PL-69-KHAI-BAO-TAI-NAN',
+    description: 'Khai báo, điều tra, thống kê, báo cáo tai nạn lao động và sự cố kỹ thuật gây mất an toàn lao động; báo cáo định kỳ công tác an toàn, vệ sinh lao động (nhắc hạn theo tham số; trống thì không tính hạn).',
+    basisDocument: 'Luật An toàn, vệ sinh lao động và văn bản hướng dẫn hiện hành — chưa xác định điều khoản',
+    effectiveFrom: '2026-01-01',
+    fundingSources: [],
+    // phanLoai: [{ ma, ten }]; thoiHanKhaiBaoGioTheoPhanLoai: { "<mã>": số giờ }; baoCaoDinhKy: [{ ky: "THANG"|"QUY"|"NAM", hanNgay }].
+    params: { phanLoai: null, thoiHanKhaiBaoGioTheoPhanLoai: null, baoCaoDinhKy: null },
+    note: 'Đề xuất PL-69 (docs/56 mục 4.9; liên quan PL-36), CHUA-DOI-CHIEU. Thời hạn để trống, mẫu là chỗ cắm; chỉ nhắc khi pháp chế 368 đã nhập. Ngày hiệu lực là mốc tạm.',
+    legalStatus: 'CHUA_DOI_CHIEU',
+  },
 ];

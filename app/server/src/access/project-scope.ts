@@ -201,6 +201,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SubcontractLineMapping: 'projectId',
   // M31-10 (docs/64 mục 3.7): công cụ dụng cụ thuộc dự án (kho công ty có projectId = null — chỉ người vai trò toàn công ty đọc, ghi qua lớp lọc).
   ToolItem: 'projectId',
+  // M23-1 (docs/56 mục 3.1, 4.8): tài liệu an toàn, phiên bản và ghi nhận chấp thuận bên ngoài thuộc dự án.
+  SafetyDocument: 'projectId',
+  SafetyDocumentVersion: 'projectId',
+  SafetyDocumentExternalApproval: 'projectId',
   CameraProjectPeriod: 'projectId', // M24-1
   CameraEvent: 'projectId', // M24-2
   CameraHourlyCount: 'projectId', // M24-3
