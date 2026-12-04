@@ -28,6 +28,11 @@ export interface CallProvider {
   startRecording(phong: string): Promise<{ ma: string }>;
   stopRecording(ma: string): Promise<void>;
   verifyWebhook(raw: Buffer, authorization: string | undefined): Promise<boolean>;
+  /**
+   * M29-10: kiểm tra nối được máy chủ gọi hay không.
+   * `thieu-dia-chi` và `thieu-khoa` phải trả về mà không mở mạng.
+   */
+  ping(): Promise<'on' | 'thieu-dia-chi' | 'thieu-khoa'>;
 }
 
 export const PUBLISH_AND_SUBSCRIBE: CallMediaGrant = { roomJoin: true, canPublish: true, canSubscribe: true };

@@ -3266,3 +3266,69 @@ button.ui-bieu-do-vanh-muc:hover,
   align-items: center;
   gap: var(--kc-2);
 }
+
+/* M29-10 (docs/62 mục 6 số 4): lớp gọi nằm trên hộp thoại thường. */
+.ui-goi-lop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--kc-4);
+  background: var(--chu);
+}
+
+.ui-goi-khung {
+  width: min(100%, 52rem);
+  display: grid;
+  gap: var(--kc-3);
+  background: var(--be-mat);
+  color: var(--chu);
+  border-radius: var(--bo-goc);
+  padding: var(--kc-4);
+}
+
+.ui-goi-luoi {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--kc-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-goi-luoi li {
+  display: grid;
+  justify-items: center;
+  gap: var(--kc-1);
+  text-align: center;
+}
+
+.ui-goi-vong {
+  box-shadow: 0 0 0 4px var(--dat);
+}
+
+.ui-goi-ghi {
+  color: var(--loi);
+  font-weight: 700;
+}
+
+.ui-goi-cham {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: var(--kc-1);
+  border-radius: 999px;
+  background: var(--loi);
+  vertical-align: middle;
+}
+
+.ui-goi-thanh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-2);
+  padding: var(--kc-2) var(--kc-3);
+  background: var(--cho-nen);
+  color: var(--chu);
+}

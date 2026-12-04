@@ -4,6 +4,7 @@
 import { BellOff, Clock, MapPin, Phone, Video } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { api, ApiError, downloadFile, getToken } from '../api';
+import { CALL_EVENT, callsConfigured, needsJoinBar, type CallView } from '../chat/call-model';
 import { EvidenceDialog } from '../chat/EvidenceDialog';
 import { compressChatImage, DEFAULT_LONG_EDGE, DEFAULT_QUALITY_PERCENT, isCompressibleImage, keepsOriginal, type ImageSource } from '../chat/image';
 import { chatSocketUrl, LIVE_POLL_MS, liveSocketAvailable, parseLiveFrame, type LiveSeen } from '../chat/live';
@@ -214,6 +215,8 @@ export function ChatPage() {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [callKind, setCallKind] = useState<CallKind>(null);
+  const [callNote, setCallNote] = useState<string | null>(null);
+  const [roomCalls, setRoomCalls] = useState<CallView[]>([]);
   const [recallId, setRecallId] = useState<string | null>(null);
   const [readersFor, setReadersFor] = useState<string | null>(null);
   const [readers, setReaders] = useState<ReaderRow[] | null>(null);
@@ -289,6 +292,27 @@ export function ChatPage() {
     api.get<{ noiDung?: string; daDoc?: boolean }>('/lien-lac/thong-bao-xu-ly').then((body) => {
       if (typeof body?.noiDung === 'string') setProcessing({ noiDung: body.noiDung, daDoc: body.daDoc === true });
     }).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let stop = false;
+    const load = () => {
+      api.get<CallView[]>('/lien-lac/cuoc-goi-cua-toi')
+        .then((rows) => {
+          if (!stop) setRoomCalls(Array.isArray(rows) ? rows : []);
+        })
+        .catch(() => {
+          if (!stop) setRoomCalls([]);
+        });
+    };
+    load();
+    const timer = window.setInterval(load, LIVE_POLL_MS);
+    window.addEventListener(CALL_EVENT, load);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+      window.removeEventListener(CALL_EVENT, load);
+    };
   }, []);
 
   useEffect(() => {
@@ -995,8 +1019,34 @@ export function ChatPage() {
 
   const callMessage = () => {
     if (!me.data || !canDo(me.data, 'LIEN_LAC_GOI', 'BAT_KY')) return 'Bạn không có quyền gọi.';
-    if (!config || config.batGoi !== true || !config.nhaCungCapGoi || config.nhaCungCapGoi === 'TAT') return 'Chưa cấu hình máy chủ gọi.';
+    if (!callsConfigured(config)) return 'Chưa cấu hình máy chủ gọi.';
     return 'Màn hình gọi là bước sau. Chưa kết nối máy chủ gọi.';
+  };
+
+  const beginCall = async (kind: 'THOAI' | 'VIDEO') => {
+    const label = kind === 'VIDEO' ? 'video' : 'thoai';
+    if (!detail || !me.data || !canDo(me.data, 'LIEN_LAC_GOI', 'BAT_KY') || !callsConfigured(config)) {
+      setCallNote(null);
+      setCallKind(label);
+      return;
+    }
+    try {
+      const session = await api.post<CallView>(`/lien-lac/cuoc-tro-chuyen/${detail.id}/goi`, { loai: kind });
+      window.dispatchEvent(new CustomEvent(CALL_EVENT, { detail: session }));
+    } catch (e) {
+      setCallNote(errorText(e));
+      setCallKind(label);
+    }
+  };
+
+  const joinListed = async (call: CallView) => {
+    try {
+      const session = await api.post<CallView>(`/lien-lac/cuoc-goi/${call.id}/vao`);
+      window.dispatchEvent(new CustomEvent(CALL_EVENT, { detail: session }));
+    } catch (e) {
+      setCallNote(errorText(e));
+      setCallKind('thoai');
+    }
   };
 
   const memberIds = new Set(detail?.thanhVien.filter((member) => !member.daRoi).map((member) => member.id) ?? []);
@@ -1106,11 +1156,17 @@ export function ChatPage() {
                   <p className="ui-chu-phu">{activeMembers(detail.thanhVien).length} người</p>
                 </div>
                 <div className="ui-tin-nut">
-                  <Button variant="phu" icon={<Phone aria-hidden="true" />} onClick={() => setCallKind('thoai')}>Gọi thoại</Button>
-                  <Button variant="phu" icon={<Video aria-hidden="true" />} onClick={() => setCallKind('video')}>Gọi video</Button>
+                  <Button variant="phu" icon={<Phone aria-hidden="true" />} onClick={() => void beginCall('THOAI')}>Gọi thoại</Button>
+                  <Button variant="phu" icon={<Video aria-hidden="true" />} onClick={() => void beginCall('VIDEO')}>Gọi video</Button>
                   <Button variant="phu" aria-pressed={showInfo} onClick={() => setShowInfo((open) => !open)}>Thông tin</Button>
                 </div>
               </header>
+              {meId ? roomCalls.filter((call) => call.cuocTroChuyenId === detail.id && needsJoinBar(call, meId)).map((call) => (
+                <div key={call.id} className="ui-goi-thanh" role="status">
+                  <span>Đang có cuộc gọi — Tham gia</span>
+                  <Button onClick={() => void joinListed(call)}>Tham gia</Button>
+                </div>
+              )) : null}
               <div className="ui-tin-luong" ref={scroller} aria-label="Tin nhắn trong cuộc">
                 {hasOlder && beforeSeq != null ? <Button variant="phu" onClick={() => void loadOlder()} disabled={loadingOlder}>Xem tin cũ hơn</Button> : null}
                 {messages.length === 0 && !threadLoading ? <EmptyState title="Chưa có tin nhắn." /> : null}
@@ -1332,8 +1388,8 @@ export function ChatPage() {
       <Dialog open={pressed != null} title="Thao tác với tin" onClose={() => setPressed(null)}>
         {pressed ? <div className="ui-tin-nut">{messageActions(pressed)}</div> : null}
       </Dialog>
-      <Dialog open={callKind != null} title={callKind === 'video' ? 'Gọi video' : 'Gọi thoại'} onClose={() => setCallKind(null)}>
-        <Notice tone="cho" passive>{callMessage()}</Notice>
+      <Dialog open={callKind != null} title={callKind === 'video' ? 'Gọi video' : 'Gọi thoại'} onClose={() => { setCallKind(null); setCallNote(null); }}>
+        <Notice tone="cho" passive>{callNote ?? callMessage()}</Notice>
       </Dialog>
     </div>
   );

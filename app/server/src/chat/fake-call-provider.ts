@@ -31,4 +31,8 @@ export class FakeCallProvider implements CallProvider {
   async verifyWebhook(raw: Buffer, authorization: string | undefined): Promise<boolean> {
     return verifyFakeWebhook(raw, authorization);
   }
+
+  async ping(): Promise<'on'> {
+    return 'on';
+  }
 }

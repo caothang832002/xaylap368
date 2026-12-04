@@ -27,6 +27,7 @@ import { DossierTemplateTab } from './DossierTemplateTab';
 import { AiTab, PersonalDataTab } from './AdminPrivacyAi';
 import { AssistantAdminTab } from '../assistant/AssistantAdmin';
 import { CameraAdminTab } from '../camera/CameraAdmin';
+import { LienLacAdmin } from './LienLacAdmin';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
 
@@ -565,6 +566,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'ho-so-mau' && <DossierTemplateTab />}
           {active === 'tro-ly' && <AssistantAdminTab />}
           {active === 'camera' && <CameraAdminTab />}
+          {active === 'lien-lac' && <LienLacAdmin />}
         </>
       )}
     </section>

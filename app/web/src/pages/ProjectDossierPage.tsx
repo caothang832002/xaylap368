@@ -5,6 +5,7 @@ import { Folder, FolderSync, Upload } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { api, downloadFile, getToken } from '../api';
 import { EvidenceBanner, readEvidencePrefill, type EvidencePrefill } from '../chat/evidence-prefill';
+import { ObjectChatActions } from '../chat/ObjectChatActions';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
 import { Breadcrumb, Button, Card, DataTable, DateInput, Dialog, EmptyState, Field, Notice, PageHeader, SelectInput, Skeleton, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
 import {
@@ -325,6 +326,7 @@ function DocumentDetail({ projectId, documentId, readOnly, onBack }: { projectId
                   </ActionButton>
                 )}
                 {canManage && document.trangThai !== 'HUY' && <Button variant="nguy-hiem" onClick={() => setCancelOpen(true)}>Hủy tài liệu</Button>}
+                <ObjectChatActions loai={document.chieu === 'DEN' ? 'VAN_BAN_DEN' : 'TAI_LIEU_KHO'} ma={document.id} />
               </span>
             )}
           >

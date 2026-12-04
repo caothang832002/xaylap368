@@ -28,6 +28,7 @@ import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { DossierProjectPage } from './pages/DossierPage';
 import { ProjectDossierPage } from './pages/ProjectDossierPage';
 import { CameraProjectPage } from './pages/CameraPage';
+import { CallHost } from './chat/CallHost';
 import { ChatPage } from './pages/ChatPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
@@ -200,6 +201,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
         setLoggedIn(false);
       }}
     >
+      <CallHost />
       {(holdLanding || waiting) && <Skeleton />}
       {blocked && (
         <Notice tone="tin" passive title="Phần này không mở cho tài khoản của bạn">

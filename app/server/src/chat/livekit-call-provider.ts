@@ -76,4 +76,15 @@ export class LiveKitCallProvider implements CallProvider {
       return false;
     }
   }
+
+  /** Thiếu địa chỉ hoặc khóa thì dừng trước khi tạo máy khách — không gọi listRooms. */
+  async ping(): Promise<'on' | 'thieu-dia-chi' | 'thieu-khoa'> {
+    const host = this.host?.trim() ?? '';
+    if (!host) return 'thieu-dia-chi';
+    const keys = this.keys();
+    if (!keys) return 'thieu-khoa';
+    const client = new RoomServiceClient(host, keys.key, keys.secret);
+    await client.listRooms();
+    return 'on';
+  }
 }

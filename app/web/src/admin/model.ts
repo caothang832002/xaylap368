@@ -8,9 +8,9 @@ import { canDo, type Me } from '../components/common';
 // M22-5 (docs/55 mục 6.5): thẻ "Trợ lý AI" cho người có AI_QUAN_TRI.
 // M24-8 (docs/57 mục 6.2): thẻ "Camera" cho người có CAMERA_CAU_HINH.
 // M21-11b (docs/54 mục 6.5): thẻ "Sản lượng" (cấu hình sanLuong, hao hụt cho phép) cho người có SAN_LUONG_CAU_HINH.
-export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von', 'ho-so-mau', 'san-luong', 'tro-ly', 'camera'] as const;
+export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von', 'ho-so-mau', 'san-luong', 'tro-ly', 'camera', 'lien-lac'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
-export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết', 'ho-so-mau': 'Hồ sơ mẫu', 'san-luong': 'Sản lượng', 'tro-ly': 'Trợ lý AI', camera: 'Camera' };
+export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết', 'ho-so-mau': 'Hồ sơ mẫu', 'san-luong': 'Sản lượng', 'tro-ly': 'Trợ lý AI', camera: 'Camera', 'lien-lac': 'Liên lạc' };
 /** Quyền cần có (toàn công ty) để mở từng thẻ. */
 export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'nguoi-dung': 'NGUOI_DUNG_QUAN_LY',
@@ -28,8 +28,10 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'tro-ly': 'AI_QUAN_TRI',
   // M24-8 (docs/57 mục 5, 6.2): máy phân tích, camera, vùng, lịch chụp, ngưỡng, pháp lý dự án, độ chính xác — CAMERA_CAU_HINH (mặc định quản trị).
   camera: 'CAMERA_CAU_HINH',
+  // M29-10 (docs/62 mục 6 số 6): cấu hình liên lạc — toàn công ty.
+  'lien-lac': 'LIEN_LAC_CAU_HINH',
 };
-export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH', 'HO_SO_MAU_SUA', 'SAN_LUONG_CAU_HINH', 'AI_QUAN_TRI', 'CAMERA_CAU_HINH'];
+export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH', 'HO_SO_MAU_SUA', 'SAN_LUONG_CAU_HINH', 'AI_QUAN_TRI', 'CAMERA_CAU_HINH', 'LIEN_LAC_CAU_HINH'];
 
 export function isAdminTab(value: string | undefined): value is AdminTab {
   return (ADMIN_TABS as readonly string[]).includes(value ?? '');

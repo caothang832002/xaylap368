@@ -18,10 +18,10 @@ import { EVIDENCE_TARGETS } from './chat-evidence-snapshot.js';
 import { listPushSubscriptions, registerPush, revokePush, vapidPublicConfig } from './chat-push-send.js';
 import { coordinateText, MESSAGE_PAGE_SIZE, roundAccuracyMeters } from './chat-rules.js';
 import {
-  answerCall, declineCall, endCall, getCall, handleCallWebhook, issueCallToken, joinCall, leaveCall, setScreenShare, startCall, startQuickMeeting,
+  answerCall, checkCallConnection, declineCall, endCall, getCall, handleCallWebhook, issueCallToken, joinCall, leaveCall, listMyCalls, setScreenShare, startCall, startQuickMeeting,
 } from './call.service.js';
 import {
-  ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, listConversations, listFiles, listMessages, listRealtimeUpdates, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, readChatFile, recallMessage, removeMember, renameGroup, searchMessages, sendChatFile, sendMessage, setConfig, setNotifyPref, transferAdmin,
+  ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, lienLacStats, listConversations, listFiles, listMessages, listRealtimeUpdates, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, readChatFile, recallMessage, removeMember, renameGroup, searchMessages, sendChatFile, sendMessage, setConfig, setNotifyPref, transferAdmin,
 } from './chat.service.js';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -158,6 +158,21 @@ export class ChatController {
     this.denyExternal(me);
     if (!can(me, 'LIEN_LAC_CAU_HINH', null)) throw new ForbiddenException('Bạn không có quyền cấu hình liên lạc.');
     return setConfig(this.prisma, me, parseInput(ConfigInput, body));
+  }
+
+  @Post('lien-lac/cau-hinh/kiem-tra-ket-noi')
+  @HttpCode(200)
+  checkConnection(@CurrentUser() me: UserContext) {
+    this.denyExternal(me);
+    if (!can(me, 'LIEN_LAC_CAU_HINH', null)) throw new ForbiddenException('Bạn không có quyền cấu hình liên lạc.');
+    return checkCallConnection(this.prisma);
+  }
+
+  @Get('lien-lac/so-lieu')
+  stats(@CurrentUser() me: UserContext) {
+    this.denyExternal(me);
+    if (!can(me, 'LIEN_LAC_CAU_HINH', null)) throw new ForbiddenException('Bạn không có quyền cấu hình liên lạc.');
+    return lienLacStats(this.prisma);
   }
 
   @Get('lien-lac/thong-bao-xu-ly')
@@ -491,6 +506,12 @@ export class ChatController {
     return startCall(this.prisma, me, parseInput(zUuid, id), input.loai);
   }
 
+  @Get('lien-lac/cuoc-goi-cua-toi')
+  myCalls(@CurrentUser() me: UserContext) {
+    this.requireCall(me);
+    return listMyCalls(this.prisma, me);
+  }
+
   @Get('lien-lac/cuoc-goi/:id')
   callOne(@CurrentUser() me: UserContext, @Param('id') id: string) {
     this.requireCall(me);
@@ -556,8 +577,9 @@ export class ChatController {
       loai: z.string().trim().min(1).max(40),
       ma: zUuid,
       loaiGoi: z.enum(['THOAI', 'VIDEO']).optional(),
+      thanhVienIds: z.array(zUuid).max(199).optional(),
     }).strict(), body);
-    return startQuickMeeting(this.prisma, me, input.loai, input.ma, input.loaiGoi ?? 'THOAI');
+    return startQuickMeeting(this.prisma, me, input.loai, input.ma, input.loaiGoi ?? 'THOAI', input.thanhVienIds ?? []);
   }
 
   /** Nhà cung cấp không có mã đăng nhập. Chữ ký kiểm trên đúng byte thân yêu cầu. */

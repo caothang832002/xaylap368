@@ -9,6 +9,7 @@ import { DETAIL_ACTION_LABELS, EVENT_LABELS, LINK_TYPE_LABELS, TASK_PRIORITY_LAB
 import { isNewProgressMode } from '../work/progress';
 import { WorkProgress } from '../work/WorkProgress';
 import { PersonSearch } from '../work/PersonSearch';
+import { ObjectChatActions } from '../chat/ObjectChatActions';
 
 type DialogKind = 'tu-choi' | 'cap-nhat' | 'bao-xong' | 'gia-han' | 'duyet' | 'tra-lai' | 'gia-han-quyet' | 'tam-dung' | 'huy' | 'chuyen' | 'binh-luan';
 
@@ -193,6 +194,7 @@ function Detail({ me, data, files, reload }: { me: MeView | null; data: WorkDeta
                 {DETAIL_ACTION_LABELS[action]}
               </Button>
             ))}
+            <ObjectChatActions loai="CONG_VIEC" ma={data.id} />
           </div>
         }
       />

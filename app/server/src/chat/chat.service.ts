@@ -392,6 +392,22 @@ export async function getConfig(prisma: PrismaService): Promise<LienLacConfig> {
   return lienLacConfig(prisma);
 }
 
+/** M29-10 (docs/62 mục 4.8, mục 6 số 6): số đếm và dung lượng. Không trả nội dung tin. */
+export async function lienLacStats(prisma: PrismaService) {
+  const [soCuocTroChuyen, soTin, files, soCuocGoi] = await Promise.all([
+    prisma.chatConversation.count(),
+    prisma.chatMessage.count(),
+    prisma.attachment.aggregate({ where: { entityType: CHAT_FILE_TYPE }, _sum: { size: true } }),
+    prisma.callSession.count(),
+  ]);
+  return {
+    soCuocTroChuyen,
+    soTin,
+    dungLuongTep: files._sum.size ?? 0,
+    soCuocGoi,
+  };
+}
+
 export async function setConfig(prisma: PrismaService, me: UserContext, patch: LienLacPatch): Promise<LienLacConfig> {
   const before = await lienLacConfig(prisma);
   const applied = applyLienLacPatch(before, patch);

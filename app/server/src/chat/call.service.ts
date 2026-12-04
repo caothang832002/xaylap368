@@ -57,9 +57,23 @@ function capOf(config: LienLacConfig, kind: CallMediaKind): number {
   return kind === 'VIDEO' ? config.soNguoiToiDaVideo : config.soNguoiToiDaThoai;
 }
 
-function present(session: SessionRow) {
+/** Tên chỉ để người trong cuộc xem. Mã phòng và danh tính nhà cung cấp vẫn là mã ngẫu nhiên. */
+async function presentCall(db: Db, session: SessionRow) {
+  const userIds = [...new Set([session.startedById, ...session.participants.map((row) => row.userId)])];
+  const [users, conversation] = await Promise.all([
+    userIds.length ? db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } }) : Promise.resolve([]),
+    db.chatConversation.findUnique({ where: { id: session.conversationId }, select: { kind: true, name: true } }),
+  ]);
+  const names = new Map(users.map((row) => [row.id, row.fullName]));
+  const tenNguoiGoi = names.get(session.startedById) ?? '';
+  const others = session.participants
+    .filter((row) => row.userId !== session.startedById)
+    .map((row) => names.get(row.userId))
+    .filter((name): name is string => Boolean(name));
+  const tenCuoc = conversation?.kind === 'MOT_MOT' ? (others.join(', ') || tenNguoiGoi) : (conversation?.name?.trim() || tenNguoiGoi);
   return {
     id: session.id,
+    cuocTroChuyenId: session.conversationId,
     trangThai: session.status,
     loai: session.kind,
     nhaCungCap: session.providerCode,
@@ -70,8 +84,12 @@ function present(session: SessionRow) {
     canhBaoNhaCungCapNgoai: session.providerCode === 'LIVEKIT_CLOUD',
     canhBao: session.providerCode === 'LIVEKIT_CLOUD' ? 'Cuộc gọi đang đi qua máy chủ của nhà cung cấp bên ngoài' : null,
     cheDoGiaLap: session.providerCode === 'GIA_LAP',
+    nguoiGoiId: session.startedById,
+    tenNguoiGoi,
+    tenCuoc,
     nguoi: session.participants.map((row) => ({
       id: row.userId,
+      hoTen: names.get(row.userId) ?? '',
       moiLuc: row.invitedAt,
       vaoLuc: row.joinedAt,
       roiLuc: row.leftAt,
@@ -251,7 +269,7 @@ export async function getCall(prisma: PrismaService, me: UserContext, sessionId:
   if (changed) phatSuKienLienLac(prisma);
   const session = await loadSession(prisma, sessionId);
   await currentConversation(prisma, me, session.conversationId);
-  return present(session);
+  return presentCall(prisma, session);
 }
 
 async function withSession(
@@ -404,7 +422,7 @@ export async function issueCallToken(prisma: PrismaService, me: UserContext, ses
       nowMs,
     });
     const fresh = await loadSession(prisma, sessionId);
-    return { ...present(fresh), maVaoPhong: issued.ma, hetHanLuc: issued.hetHanLuc, danhTinhNhaCungCap: identity };
+    return { ...(await presentCall(prisma, fresh)), maVaoPhong: issued.ma, hetHanLuc: issued.hetHanLuc, danhTinhNhaCungCap: identity };
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (message.includes('khóa máy chủ gọi')) throw new BadRequestException(message);
@@ -447,24 +465,116 @@ export async function handleCallWebhook(prisma: PrismaService, raw: Buffer | und
   return { nhan: true };
 }
 
-async function relatedUserIds(prisma: PrismaService, loai: string, objectId: string, meId: string): Promise<string[]> {
-  if (loai !== 'CONG_VIEC') return [];
-  const task = await prisma.workTask.findUnique({
-    where: { id: objectId },
-    select: { assignerId: true, assigneeId: true, reviewerId: true, members: { select: { userId: true } } },
-  });
-  if (!task) return [];
-  const ids = [...new Set([task.assignerId, task.assigneeId, task.reviewerId, ...task.members.map((row) => row.userId)]
-    .filter((id): id is string => Boolean(id) && id !== meId))];
-  if (!ids.length) return [];
-  const active = await prisma.user.findMany({ where: { id: { in: ids }, active: true, external: false }, select: { id: true } });
+async function keepInternal(prisma: PrismaService, ids: Array<string | null | undefined>, meId: string): Promise<string[]> {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id) && id !== meId))];
+  if (!unique.length) return [];
+  const active = await prisma.user.findMany({ where: { id: { in: unique }, active: true, external: false }, select: { id: true } });
   return active.map((row) => row.id);
 }
 
-export async function startQuickMeeting(prisma: PrismaService, me: UserContext, loai: string, objectId: string, kind: MediaKind) {
+/** Người liên quan của đối tượng, trừ người đang gọi. Máy chủ vẫn từ chối người không xem được đối tượng. */
+async function relatedUserIds(prisma: PrismaService, loai: string, objectId: string, meId: string): Promise<string[]> {
+  if (loai === 'CONG_VIEC') {
+    const task = await prisma.workTask.findUnique({
+      where: { id: objectId },
+      select: { assignerId: true, assigneeId: true, reviewerId: true, members: { select: { userId: true } } },
+    });
+    if (!task) return [];
+    return keepInternal(prisma, [task.assignerId, task.assigneeId, task.reviewerId, ...task.members.map((row) => row.userId)], meId);
+  }
+  if (loai === 'TON_TAI') {
+    const row = await prisma.siteIssue.findUnique({ where: { id: objectId }, select: { createdById: true, fixedById: true, closedById: true } });
+    if (!row) return [];
+    return keepInternal(prisma, [row.createdById, row.fixedById, row.closedById], meId);
+  }
+  if (loai === 'HOI_DAP') {
+    const row = await prisma.rfi.findUnique({
+      where: { id: objectId },
+      select: { createdById: true, closedById: true, entries: { select: { createdById: true } } },
+    });
+    if (!row) return [];
+    return keepInternal(prisma, [row.createdById, row.closedById, ...row.entries.map((entry) => entry.createdById)], meId);
+  }
+  if (loai === 'DE_TRINH') {
+    const row = await prisma.submittal.findUnique({
+      where: { id: objectId },
+      select: { createdById: true, rounds: { select: { submittedById: true, respondedById: true } } },
+    });
+    if (!row) return [];
+    return keepInternal(prisma, [row.createdById, ...row.rounds.flatMap((round) => [round.submittedById, round.respondedById])], meId);
+  }
+  if (loai === 'TAI_LIEU_KHO' || loai === 'VAN_BAN_DEN') {
+    const row = await prisma.projectDocument.findUnique({
+      where: { id: objectId },
+      select: { createdById: true, versions: { select: { uploadedById: true } } },
+    });
+    if (!row) return [];
+    return keepInternal(prisma, [row.createdById, ...row.versions.map((version) => version.uploadedById)], meId);
+  }
+  return [];
+}
+
+export async function startQuickMeeting(
+  prisma: PrismaService,
+  me: UserContext,
+  loai: string,
+  objectId: string,
+  kind: MediaKind,
+  extraIds: string[] = [],
+) {
   if (me.external) throw new ForbiddenException('Tài khoản ngoài không được dùng chức năng này.');
   if (!canAnywhere(me, 'LIEN_LAC_GOI')) throw new ForbiddenException(NO_CALL_RIGHT);
-  const invites = await relatedUserIds(prisma, loai, objectId, me.userId);
+  const related = await relatedUserIds(prisma, loai, objectId, me.userId);
+  const invites = [...new Set([...related, ...extraIds.filter((id) => id && id !== me.userId)])];
   const conversationId = await openObjectConversation(prisma, me, loai, objectId, invites);
   return startCall(prisma, me, conversationId, kind, { objectType: loai, objectId });
+}
+
+/** Cuộc gọi còn mở của các cuộc trò chuyện mình còn là thành viên. Người đã từ chối không thấy lại. */
+export async function listMyCalls(prisma: PrismaService, me: UserContext) {
+  const now = new Date();
+  const changed = await prisma.$transaction(async (tx) => sweepMissed(tx, now));
+  if (changed) phatSuKienLienLac(prisma);
+  const rows = await prisma.callSession.findMany({
+    where: {
+      status: { in: ACTIVE },
+      conversation: { members: { some: { userId: me.userId, leftAt: null } } },
+    },
+    include: sessionInclude,
+    orderBy: { startedAt: 'desc' },
+  });
+  const visible = [];
+  for (const session of rows) {
+    if (session.participants.some((row) => row.userId === me.userId && row.declinedAt)) continue;
+    try {
+      await currentConversation(prisma, me, session.conversationId);
+    } catch (error) {
+      if (error instanceof ForbiddenException) continue;
+      throw error;
+    }
+    visible.push(await presentCall(prisma, session));
+  }
+  return visible;
+}
+
+const UNCONFIGURED_DOCS = 'Chưa cấu hình máy chủ gọi — xem docs/62 mục 8';
+const SIMULATED = 'Chế độ giả lập — không nối ra ngoài.';
+const CONNECTED = 'Đã nối được máy chủ gọi.';
+const CONNECT_FAILED = 'Không nối được máy chủ gọi.';
+const MISSING_HOST = 'Chưa có địa chỉ máy chủ gọi.';
+const MISSING_KEY = 'Chưa cấu hình khóa máy chủ gọi.';
+
+/** Không ném lỗi ra ngoài. Thiếu địa chỉ hoặc khóa thì không mở mạng. */
+export async function checkCallConnection(prisma: PrismaService): Promise<{ ketNoi: boolean; thongDiep: string }> {
+  const config = await lienLacConfig(prisma);
+  if (!config.batGoi || config.nhaCungCapGoi === 'TAT') return { ketNoi: false, thongDiep: UNCONFIGURED_DOCS };
+  if (config.nhaCungCapGoi === 'GIA_LAP') return { ketNoi: true, thongDiep: SIMULATED };
+  try {
+    const result = await providerFor(config.nhaCungCapGoi, config.diaChiMayChu).ping();
+    if (result === 'on') return { ketNoi: true, thongDiep: CONNECTED };
+    if (result === 'thieu-khoa') return { ketNoi: false, thongDiep: MISSING_KEY };
+    return { ketNoi: false, thongDiep: MISSING_HOST };
+  } catch {
+    return { ketNoi: false, thongDiep: CONNECT_FAILED };
+  }
 }

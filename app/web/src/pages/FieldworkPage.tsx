@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
+import { ObjectChatActions } from '../chat/ObjectChatActions';
 import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { loadProjectHeader } from '../external/model';
@@ -321,6 +322,7 @@ function SubmittalDetail({ id, projectId, onChange, onPartyChange }: { id: strin
             actions={
               <>
                 <AssignWorkButton projectId={projectId} loai="DE_TRINH" ma={s.id} nhan={`Đề trình ${s.so} — ${s.tieuDe}`} />
+                <ObjectChatActions loai="DE_TRINH" ma={s.id} />
                 <StatusBadge tone={SUBMITTAL_STATUS_TONE[s.trangThai] ?? 'nhap'}>{SUBMITTAL_STATUS_LABELS[s.trangThai] ?? s.trangThai}</StatusBadge> <a href={href(`du-an/${projectId}/hien-truong/de-trinh`)}>Đóng</a>
               </>
             }
@@ -548,6 +550,7 @@ function RfiDetail({ id, projectId, onChange }: { id: string; projectId: string;
             actions={
               <>
                 <AssignWorkButton projectId={projectId} loai="HOI_DAP" ma={q.id} nhan={`Hỏi đáp ${q.so} — ${q.tieuDe}`} />
+                <ObjectChatActions loai="HOI_DAP" ma={q.id} />
                 <StatusBadge tone={RFI_STATUS_TONE[q.trangThai] ?? 'nhap'}>{RFI_STATUS_LABELS[q.trangThai] ?? q.trangThai}</StatusBadge> <a href={href(`du-an/${projectId}/hien-truong/hoi-dap`)}>Đóng</a>
               </>
             }
@@ -755,6 +758,7 @@ function IssueDetail({ id, projectId, onChange, onPartyChange }: { id: string; p
             actions={
               <>
                 <AssignWorkButton projectId={projectId} loai="TON_TAI" ma={i.id} nhan={`Tồn tại ${i.so} — ${i.tieuDe}`} />
+                <ObjectChatActions loai="TON_TAI" ma={i.id} />
                 <StatusBadge tone={ISSUE_SEVERITY_TONE[i.mucDo] ?? 'nhap'}>{ISSUE_SEVERITY_LABELS[i.mucDo] ?? i.mucDo}</StatusBadge>{' '}
                 <StatusBadge tone={ISSUE_STATUS_TONE[i.trangThai] ?? 'nhap'}>{ISSUE_STATUS_LABELS[i.trangThai] ?? i.trangThai}</StatusBadge> <a href={href(`du-an/${projectId}/hien-truong/ton-tai`)}>Đóng</a>
               </>
