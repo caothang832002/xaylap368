@@ -21,13 +21,13 @@ const dayStart = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMont
 
 /**
  * Người nhận thông báo của một bản vẽ: người theo dõi bản vẽ, hạng mục, cả dự án (kể cả người đã tải bản cũ — nguồn DA_TAI_BAN_CU)
- * cộng người giữ vai trò mặc định trong dự án (cấu hình `banVe.nguoiNhanMacDinh`). Chỉ tài khoản nội bộ đang hoạt động còn xem được dự án.
+ * cộng người được gán vai trò mặc định TRONG dự án này (vai trò toàn công ty không tự thành người nhận; cấu hình `banVe.nguoiNhanMacDinh`). Chỉ tài khoản nội bộ đang hoạt động còn xem được dự án.
  */
 export async function drawingRecipients(prisma: PrismaService, drawing: { id: string; projectId: string; wbsNodeId: string | null }, config: DrawingConfig): Promise<string[]> {
   const scopeKeys = ['P', `D:${drawing.id}`, ...(drawing.wbsNodeId ? [`H:${drawing.wbsNodeId}`] : [])];
   const [watchers, assigned] = await Promise.all([
     prisma.drawingWatcher.findMany({ where: { projectId: drawing.projectId, scopeKey: { in: scopeKeys } }, select: { userId: true } }),
-    prisma.roleAssignment.findMany({ where: { role: { in: config.nguoiNhanMacDinh }, OR: [{ projectId: drawing.projectId }, { projectId: null }] }, select: { userId: true } }),
+    prisma.roleAssignment.findMany({ where: { role: { in: config.nguoiNhanMacDinh }, projectId: drawing.projectId }, select: { userId: true } }),
   ]);
   const ids = [...new Set([...watchers, ...assigned].map((x) => x.userId))];
   if (!ids.length) return [];

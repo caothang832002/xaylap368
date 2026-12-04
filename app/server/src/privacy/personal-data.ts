@@ -48,7 +48,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     ghiChu: 'Mật khẩu chỉ lưu dạng băm và luôn bị hủy khi xóa. Họ tên, tên đăng nhập được ẩn danh nếu người này chưa lập, duyệt, ký chứng từ nào; nếu đã có thì giữ để chứng từ còn truy được người thực hiện.',
   },
   {
-    ma: 'PHAN_QUYEN', chuThe: 'NGUOI_DUNG', ten: 'Vai trò, quyền được cấp, thông báo nhắc hạn, người theo dõi dự án', truong: ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId'],
+    ma: 'PHAN_QUYEN', chuThe: 'NGUOI_DUNG', ten: 'Vai trò, quyền được cấp, thông báo nhắc hạn, người theo dõi dự án', truong: ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId', 'DrawingWatcher.userId'],
     mucDich: 'Phân quyền theo dự án; gửi nhắc hạn trong ứng dụng; lưu trang đầu và dự án gần đây của từng người; ghi người nhận nhắc tóm tắt dự án (không phải quyền xem).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA', ghiChu: 'Xóa hẳn khi xử lý yêu cầu xóa; việc gỡ quyền vẫn có dòng trong nhật ký truy cập.',
   },
   {
@@ -277,6 +277,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'CompletionItem.createdById',
   'MaterialDossier.createdById',
   'Drawing.createdById',
+  // M28-5: ai đã bấm "Đã xem" phiên bản bản vẽ mới là vết kiểm soát thay đổi thiết kế, giữ.
+  'DrawingRevisionAck.userId',
   'DrawingRevision.recordedById',
   'DrawingRevision.createdById',
   'InsurancePolicy.createdById',
@@ -563,6 +565,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
 export const USER_REFERENCES_DELETED: readonly string[] = [
   'RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId',
+  // M28-5 (docs/61 mục 3.6): bản vẽ nào mình theo dõi là lựa chọn cá nhân nên xóa khi có yêu cầu.
+  'DrawingWatcher.userId',
   // M29-5: đăng ký đẩy và lần đã gửi xóa hết khi có yêu cầu (docs/62 mục 4.9).
   'PushSubscription.userId', 'ChatPushDelivery.userId',
   // M22-1 (docs/55 mục 3.1): trạng thái của người xem với việc cần xử lý ở trung tâm điều hành (đã xem, ẩn tạm, đã giao) — xóa hết.

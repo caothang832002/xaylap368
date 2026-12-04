@@ -108,7 +108,7 @@ export class DrawingTrackingController {
     const config = await drawingConfig(this.prisma);
     const [rows, assigned] = await Promise.all([
       scoped.drawingWatcher.findMany({ where: { projectId }, orderBy: { createdAt: 'asc' }, take: 5000 }),
-      this.prisma.roleAssignment.findMany({ where: { role: { in: config.nguoiNhanMacDinh }, OR: [{ projectId }, { projectId: null }], user: { active: true, external: false } }, select: { userId: true, role: true } }),
+      this.prisma.roleAssignment.findMany({ where: { role: { in: config.nguoiNhanMacDinh }, projectId, user: { active: true, external: false } }, select: { userId: true, role: true } }),
     ]);
     const names = await userNames(this.prisma, [...rows.map((r) => r.userId), ...assigned.map((a) => a.userId)]);
     return {
