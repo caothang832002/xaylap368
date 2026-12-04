@@ -3,13 +3,17 @@
 // - % của công việc và của từng dòng do máy chủ trả; chỉ nhật ký ĐÃ XÁC NHẬN được tính (docs/48 mục 4.2).
 // - Ghi % tay chỉ có ở việc lấy % bằng cách nhập tay; mỗi lần ghi lưu một dòng lịch sử, không sửa, không xóa.
 // - Mốc hợp đồng là của M11 (PL-27, CHUA-DOI-CHIEU): ở đây chỉ hiện ngày hiện hành và cảnh báo nguy cơ trễ.
+// M12-9 (docs/58 mục A.6 số 2): trang có thẻ — Thông tin, Khối lượng, Dự trù, Thống kê theo ngày, Chi phí (chỉ khi có CHI_PHI_XEM), Nhật ký —
+// và dải nút "Lập nhanh" (điền sẵn dự án – hạng mục – dòng BOQ). Thẻ nằm trong đường dẫn: .../viec/<công việc>/<thẻ>.
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, errorText, Status, useLoad } from '../components/common';
-import { Button, Card, Collapsible, DataTable, DateInput, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
+import { Button, Card, Collapsible, DataTable, DateInput, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import { formatDate, formatQuantity, formatRateBp } from '../format';
 import { href } from '../router';
 import { DependencyEditor, QuantityEditor, TaskDialog } from './ScheduleEdit';
+import { CostTab, DailyTab, DiaryTab, EstimateTab, QuickActions } from './ScheduleTaskCost';
+import { visibleTaskTabs, type CostCenter, type TaskTab } from '../schedule/cost-center-model';
 import {
   delayLabel, delayTone, DEPENDENCY_LABELS, KIND_LABELS, MODE_LABELS, modesOf, toManualPercentPayload, toModePayload, varianceText,
   type DependencyView, type ManualPercentRow, type Progress, type ProgressMode, type QuantityLine, type ScheduleDetail,
@@ -129,8 +133,9 @@ const QUANTITY_COLUMNS: Column<QuantityLine>[] = [
   { key: 'khong-phan-dinh', header: 'Chưa phân định được', numeric: true, render: (q) => (/^0(\.0+)?$/.test(q.khongPhanDinh) ? '—' : formatQuantity(q.khongPhanDinh)) },
 ];
 
-export function ScheduleTaskView({ projectId, detail, progress, taskId, canEdit, onChanged }: { projectId: string; detail: ScheduleDetail; progress: Progress; taskId: string; canEdit: boolean; onChanged: () => void }) {
+export function ScheduleTaskView({ projectId, detail, progress, taskId, tab = 'thong-tin', canEdit, onChanged }: { projectId: string; detail: ScheduleDetail; progress: Progress; taskId: string; tab?: TaskTab; canEdit: boolean; onChanged: () => void }) {
   const task = progress.congViec.find((t) => t.id === taskId);
+  const center = useLoad(() => api.get<CostCenter>(`/cong-viec-tien-do/${taskId}/trung-tam-chi-phi`), [taskId]);
   const [mode, setMode] = useState<ProgressMode | ''>('');
   const [dialog, setDialog] = useState<'SUA' | 'THEM_CON' | null>(null);
   const full = detail.congViec.find((t) => t.id === taskId);
@@ -193,6 +198,10 @@ export function ScheduleTaskView({ projectId, detail, progress, taskId, canEdit,
         <Kpi label="Chênh lệch" value={`${varianceText(task.chenhLechPhanVan)} điểm %`} tone={delayTone(task) ?? 'dat'} note={delay ?? 'không chậm'} />
         <Kpi label="Dự kiến kết thúc" value={task.duKienKetThuc ? formatDate(task.duKienKetThuc) : '—'} tone="nhap" note="chỉ để tham khảo" />
       </KpiRow>
+      {center.data && <QuickActions projectId={projectId} view={center.data} />}
+      <Tabs label="Thẻ của công việc" active={tab} items={visibleTaskTabs(center.data ? center.data.duocXemChiPhi : null).map(([id, label]) => ({ id, label, href: `${link(task.id)}/${id}` }))} />
+      {tab === 'thong-tin' && (
+        <>
       {task.canhBao.length > 0 && (
         <ul className="ui-canh-bao" aria-label="Cảnh báo của công việc">
           {task.canhBao.map((w) => (
@@ -261,9 +270,17 @@ export function ScheduleTaskView({ projectId, detail, progress, taskId, canEdit,
       </Card>
 
       <Dependencies detail={detail} taskId={task.id} link={link} canEdit={canEdit} onChanged={onChanged} />
+      {task.cachTinh === 'NHAP_TAY' && <ManualPercent taskId={task.id} canEdit={canEdit} onChanged={onChanged} />}
+        </>
+      )}
 
-      {/* Việc nhập tay chưa gắn dòng BOQ nào thì không hiện thẻ này (không có gì để xem). */}
-      {task.loai === 'CONG_VIEC' && (task.cachTinh === 'THEO_KHOI_LUONG' || task.khoiLuong.length > 0) && (
+      {/* M12-9: thẻ Khối lượng. Mốc, việc tóm tắt không gắn dòng BOQ. */}
+      {tab === 'khoi-luong' && task.loai !== 'CONG_VIEC' && (
+        <Notice tone="tin" passive>
+          Chỉ công việc (không phải mốc, việc tóm tắt) mới gắn dòng khối lượng.
+        </Notice>
+      )}
+      {tab === 'khoi-luong' && task.loai === 'CONG_VIEC' && (
         <Card title="Dòng khối lượng gắn" actions={<a href={href(`du-an/${projectId}/nhat-ky`)}>Mở nhật ký thi công của dự án</a>}>
           <DataTable
             columns={QUANTITY_COLUMNS}
@@ -276,14 +293,32 @@ export function ScheduleTaskView({ projectId, detail, progress, taskId, canEdit,
           {/* M12-4b: gắn dòng BOQ và khối lượng kế hoạch ngay trên màn hình (bản tiến độ phải gắn hợp đồng). */}
           {canEdit && full && detail.hopDongId && (
             <Collapsible title="Sửa dòng khối lượng gắn">
-              <QuantityEditor detail={detail} task={full} onChanged={onChanged} />
+              <QuantityEditor
+                detail={detail}
+                task={full}
+                onChanged={() => {
+                  onChanged();
+                  center.reload();
+                }}
+              />
             </Collapsible>
           )}
           {canEdit && !detail.hopDongId && <p className="ui-chu-phu ui-chu-nho">Bản tiến độ chưa gắn hợp đồng nên chưa gắn được dòng BOQ.</p>}
         </Card>
       )}
 
-      {task.cachTinh === 'NHAP_TAY' && <ManualPercent taskId={task.id} canEdit={canEdit} onChanged={onChanged} />}
+      {tab !== 'thong-tin' && tab !== 'khoi-luong' && (
+        <Status state={center}>
+          {(view) => (
+            <>
+              {tab === 'du-tru' && <EstimateTab view={view} />}
+              {tab === 'thong-ke' && <DailyTab view={view} />}
+              {tab === 'chi-phi' && <CostTab view={view} />}
+              {tab === 'nhat-ky' && <DiaryTab projectId={projectId} view={view} />}
+            </>
+          )}
+        </Status>
+      )}
       {dialog && full && (
         <TaskDialog
           detail={detail}

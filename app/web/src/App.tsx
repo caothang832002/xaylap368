@@ -242,7 +242,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'thay-doi' && page && <ChangeDetailPage id={route.id} tab={route.tab} />}
       {route.page === 'moc' && page && <MilestoneRedirect id={route.id} />}
       {/* M12-4, M12-14: tiến độ thi công của dự án (cây công việc, Gantt, chi tiết công việc, baseline, kế hoạch kỳ) và nhập tiến độ từ tệp. */}
-      {route.page === 'tien-do-du-an' && page && <ScheduleProjectPage projectId={route.id} scheduleId={route.scheduleId} taskId={route.taskId} />}
+      {route.page === 'tien-do-du-an' && page && <ScheduleProjectPage projectId={route.id} scheduleId={route.scheduleId} taskId={route.taskId} taskTab={route.taskTab} />}
       {route.page === 'ke-hoach-ky-du-an' && page && <ScheduleProjectPage projectId={route.id} scheduleId={null} taskId={null} tab="ke-hoach-ky" planId={route.planId} />}
       {route.page === 'nhap-tien-do' && page && <ScheduleImportPage id={route.id} />}
       {/* M12-7: chi phí dự án — dự toán – thực tế, sổ chi phí, dự toán. */}
