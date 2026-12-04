@@ -141,6 +141,7 @@ import { ToolIssuesController } from './tools/tool-issues.controller.js';
 import { ToolTransfersController } from './tools/tool-transfers.controller.js';
 import { NormsController } from './stock/norms.controller.js';
 import { StockVouchersController } from './stock/stock-vouchers.controller.js';
+import { DocumentExtractionController } from './ai/document.controller.js';
 import { WarehousesController } from './stock/warehouses.controller.js';
 import { SubcontractsController } from './subcontracts/subcontracts.controller.js';
 import { ExternalPortalController } from './external/external-portal.controller.js';
@@ -181,6 +182,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CompetencyController, // M19-7: khung năng lực, yêu cầu chức danh, chứng chỉ, đánh giá, khoảng thiếu
     TrainingController, // M19-7b: khóa, kế hoạch năm, buổi, người học, kết quả sinh chứng chỉ và đánh giá
     RemindersController,
+    DocumentExtractionController, // M22-7: đọc phiếu giao hàng, phiếu cân, hóa đơn (AI chỉ đề xuất)
     CommandCenterController, // M22-1: trung tâm điều hành — việc cần xử lý, trạng thái người xem, cấu hình troLyAi
     ForecastController, // M22-2: dự báo tiến độ, chi phí; chụp hằng tuần; bản tin sáng
     DiaryController,

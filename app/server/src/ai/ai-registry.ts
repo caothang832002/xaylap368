@@ -26,6 +26,33 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     nguoiQuyetDinh: 'Người lập nhật ký chấp nhận hoặc sửa TỪNG dòng có nhãn "AI đề xuất"; còn dòng chưa duyệt thì không gửi xác nhận được (TC-PL-015). Sau đó nhật ký vẫn phải được người có thẩm quyền xác nhận.',
     luuVet: 'Bảng AiProposal: văn bản đầu vào, bản AI đề xuất, bản người lập đã duyệt, người yêu cầu, người duyệt, thời điểm, có gửi ra dịch vụ ngoài không.',
   },
+  {
+    ma: 'DOC_PHIEU_GIAO',
+    ten: 'Đọc phiếu giao hàng bằng ảnh',
+    phanHe: 'M22 — Đọc phiếu',
+    mucDich: 'Đọc ảnh hoặc PDF phiếu giao hàng để điền sẵn phiếu nhập kho hoặc hóa đơn nhà cung cấp nháp, ghép với đơn mua và vật tư; chỉ là đề xuất.',
+    duLieuDauVao: 'Ảnh hoặc PDF phiếu do người dùng gửi (có thể có tên người giao hàng, biển số xe); danh mục nhà cung cấp, vật tư, đơn mua đã duyệt của dự án.',
+    nguoiQuyetDinh: 'Người kiểm (thủ kho, phòng vật tư, kế toán) sửa từng trường, chọn vật tư, đơn mua rồi mới tạo phiếu nháp; thủ kho xác nhận số lượng thực nhận; ghi sổ, duyệt trả vẫn theo luồng M9.',
+    luuVet: 'Bảng DocumentExtraction (văn bản đọc, trường trích) và AiProposal: đầu ra AI gốc, các trường người kiểm đã sửa, người kiểm, nhà cung cấp đọc, có gửi ra dịch vụ ngoài không.',
+  },
+  {
+    ma: 'DOC_PHIEU_CAN',
+    ten: 'Đọc phiếu cân bằng ảnh',
+    phanHe: 'M22 — Đọc phiếu',
+    mucDich: 'Đọc ảnh hoặc PDF phiếu cân để điền sẵn phiếu nhập kho hoặc hóa đơn nhà cung cấp nháp, ghép với đơn mua và vật tư; chỉ là đề xuất.',
+    duLieuDauVao: 'Ảnh hoặc PDF phiếu do người dùng gửi (có thể có tên người giao hàng, biển số xe); danh mục nhà cung cấp, vật tư, đơn mua đã duyệt của dự án.',
+    nguoiQuyetDinh: 'Người kiểm (thủ kho, phòng vật tư, kế toán) sửa từng trường, chọn vật tư, đơn mua rồi mới tạo phiếu nháp; thủ kho xác nhận số lượng thực nhận; ghi sổ, duyệt trả vẫn theo luồng M9.',
+    luuVet: 'Bảng DocumentExtraction (văn bản đọc, trường trích) và AiProposal: đầu ra AI gốc, các trường người kiểm đã sửa, người kiểm, nhà cung cấp đọc, có gửi ra dịch vụ ngoài không.',
+  },
+  {
+    ma: 'DOC_HOA_DON',
+    ten: 'Đọc hóa đơn bằng ảnh',
+    phanHe: 'M22 — Đọc phiếu',
+    mucDich: 'Đọc ảnh hoặc PDF hóa đơn để điền sẵn phiếu nhập kho hoặc hóa đơn nhà cung cấp nháp, ghép với đơn mua và vật tư; chỉ là đề xuất.',
+    duLieuDauVao: 'Ảnh hoặc PDF phiếu do người dùng gửi (có thể có tên người giao hàng, biển số xe); danh mục nhà cung cấp, vật tư, đơn mua đã duyệt của dự án.',
+    nguoiQuyetDinh: 'Người kiểm (thủ kho, phòng vật tư, kế toán) sửa từng trường, chọn vật tư, đơn mua rồi mới tạo phiếu nháp; thủ kho xác nhận số lượng thực nhận; ghi sổ, duyệt trả vẫn theo luồng M9.',
+    luuVet: 'Bảng DocumentExtraction (văn bản đọc, trường trích) và AiProposal: đầu ra AI gốc, các trường người kiểm đã sửa, người kiểm, nhà cung cấp đọc, có gửi ra dịch vụ ngoài không.',
+  },
 ];
 
 /**

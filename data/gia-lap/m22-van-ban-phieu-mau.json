@@ -1,0 +1,49 @@
+{
+  "ghiChu": "M22-7: văn bản mẫu TỰ SOẠN (giả lập) thay cho kết quả đọc chữ từ ảnh phiếu giao hàng, phiếu cân, hóa đơn. Không phải bản sao của mẫu thật của nhà cung cấp nào; bố cục chỉ để thử bộ trích trường theo cấu hình `docPhieu` (docs/55 mục 4.6). Tên công ty, người, biển số, mã số thuế đều giả (mã số thuế giả bắt đầu bằng 00). Mỗi phần tử là một dòng chữ như bộ đọc trả về; tiền tố `[60%] ` đặt độ tin cậy của dòng (mặc định 95%); các cột của bảng ngăn bằng dấu |. Chỗ có {{...}} do bài kiểm thử hoặc người trình diễn thay bằng dữ liệu thật của bản chạy thử.",
+  "mau": {
+    "phieuGiao": [
+      "CÔNG TY TNHH {{tenNhaCungCap}}",
+      "Mã số thuế: {{maSoThue}}",
+      "PHIẾU GIAO HÀNG",
+      "Số phiếu: {{soPhieu}}",
+      "Ngày 05 tháng 12 năm 2026",
+      "Theo đơn mua: {{soDonMua}}",
+      "Người giao hàng: Nguyễn Văn Giả",
+      "Biển số xe: 29C-123.45",
+      "STT | Tên hàng | Đơn vị | Số lượng | Đơn giá | Thành tiền",
+      "1 | {{tenXiMang}} | tấn | {{slXiMang}} | {{giaXiMang}} | {{tienXiMang}}",
+      "2 | {{tenCat}} | m3 | {{slCat}} | {{giaCat}} | {{tienCat}}",
+      "Cộng tiền hàng: {{congTienHang}}",
+      "Thuế GTGT (10%): {{thue}}",
+      "Tổng cộng thanh toán: {{tongTien}}",
+      "Người nhận hàng ký tên"
+    ],
+    "phieuCan": [
+      "TRẠM CÂN GIẢ LẬP SỐ 2",
+      "PHIẾU CÂN XE",
+      "Số phiếu cân: {{soPhieu}}",
+      "Ngày: 06/12/2026",
+      "Biển số xe: 30A-678.90",
+      "Nhà cung cấp: CÔNG TY TNHH {{tenNhaCungCap}}",
+      "Khối lượng cả bì: {{caBi}}",
+      "Trọng lượng bì: {{bi}}",
+      "Khối lượng hàng: {{hang}}"
+    ],
+    "hoaDon": [
+      "HÓA ĐƠN BÁN HÀNG",
+      "Ký hiệu: GL26E",
+      "Số hóa đơn: {{soHoaDon}}",
+      "Ngày 07 tháng 12 năm 2026",
+      "Đơn vị bán: CÔNG TY TNHH {{tenNhaCungCap}}",
+      "Mã số thuế: {{maSoThue}}",
+      "Mã số thuế người mua: 0099000368",
+      "Theo đơn mua: {{soDonMua}}",
+      "STT | Tên hàng hóa | ĐVT | Số lượng | Đơn giá | Thành tiền",
+      "1 | {{tenXiMang}} | tấn | {{slXiMang}} | {{giaXiMang}} | {{tienXiMang}}",
+      "2 | {{tenCat}} | m3 | {{slCat}} | {{giaCat}} | {{tienCat}}",
+      "Cộng tiền hàng: {{congTienHang}}",
+      "Thuế GTGT (10%): {{thue}}",
+      "Tổng cộng thanh toán: {{tongTien}}"
+    ]
+  }
+}
