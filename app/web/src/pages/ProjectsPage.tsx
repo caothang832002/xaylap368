@@ -13,6 +13,7 @@ import { href } from '../router';
 import { ContractCreateForm, goTo, PersonnelCreateForm, ProjectCreateForm } from './CreateForms';
 import { ProjectSetupCard } from './ProjectSetupCard';
 import { SiteLocationCard } from '../evidence/SiteLocationCard';
+import { ProjectSafetyKpis } from './SafetyPage';
 
 interface Project {
   id: string;
@@ -144,6 +145,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
               <Kpi label="Hợp đồng" value={contracts.data ? contracts.data.length : '…'} tone="tin" icon={<FileText />} />
               <Kpi label="Gói thầu" value={p.bidPackages.length} tone="nhap" icon={<Landmark />} />
               <Kpi label="Nhân sự chủ chốt" value={people.data ? people.data.length : '…'} tone={people.data?.some((m) => m.canhBao.length > 0) ? 'cho' : 'dat'} note={people.data?.some((m) => m.canhBao.length > 0) ? 'có cảnh báo cần xem' : undefined} icon={<Users />} />
+              {/* M23-10 (docs/56 mục 6.4): ô số ngày không tai nạn, tồn tại an toàn quá hạn — người xem an toàn của dự án. */}
+              {me.data && canDo(me.data, 'AN_TOAN_XEM', id) && <ProjectSafetyKpis projectId={id} />}
             </KpiRow>
             {/* M13-8b: máy, tổ, người sắp về – sắp đi trong 14 ngày (khối tự ẩn khi không xem được). */}
             <UpcomingMovesCard projectId={id} />
