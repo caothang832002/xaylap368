@@ -21,6 +21,7 @@ import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
 import { loadHrTraining } from './fake-hr-training-loader.js';
 import { loadWorkKpi } from './fake-work-kpi-loader.js';
 import { loadOutputData } from './fake-output-loader.js';
+import { fetchSender, loadCameraWeek } from './fake-camera-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
@@ -29,6 +30,7 @@ const DEFAULT_COMPANY_FILE = resolve(here, '../../../../data/gia-lap/cong-ty-gia
 const DEFAULT_HR_FILE = resolve(here, '../../../../data/gia-lap/m19-nang-luc-dao-tao.json');
 const DEFAULT_WORK_FILE = resolve(here, '../../../../data/gia-lap/m20-giao-viec-kpi.json');
 const DEFAULT_OUTPUT_FILE = resolve(here, '../../../../data/gia-lap/m21-san-luong-hieu-qua.json');
+const DEFAULT_CAMERA_FILE = resolve(here, '../../../../data/gia-lap/m24-camera-tuan.json');
 
 
 async function main(): Promise<void> {
@@ -220,6 +222,19 @@ async function main(): Promise<void> {
         console.log(out.mucTieu.trangThai === 'DA_NAP' ? '  Mục tiêu sản lượng công ty năm: đã duyệt (ví dụ).' : '  Đã có mục tiêu sản lượng công ty năm này; giữ nguyên.');
         console.log(`  Hao hụt cho phép: ghi ${out.haoHut.daGhi} nhóm, giữ nguyên ${out.haoHut.daCo} nhóm đã có. Thuế hợp đồng: ${out.thue === 'DA_NAP' ? 'đã nhập (ví dụ)' : 'đã có, giữ nguyên'}.`);
         for (const [key, username] of Object.entries(out.taiKhoan)) console.log(`  ${key.padEnd(20)} ${username}`);
+      }
+    }
+    // M24-8b: camera giả lập cho dự án giả lập — máy phân tích, bốn camera, vùng, lịch chụp, hồ sơ pháp lý dở dang (cảnh báo vàng) và kịch
+    // bản sự kiện một tuần gửi qua cổng nhận có ký như máy thật. Máy phân tích MAY-GIA-LAP-01 đã có thì bỏ qua. SEED_CAMERA=khong để tắt.
+    if (process.env.SEED_CAMERA !== 'khong') {
+      const cameraData = JSON.parse(readFileSync(process.env.SEED_CAMERA_FILE ?? DEFAULT_CAMERA_FILE, 'utf8'));
+      const cam = await loadCameraWeek(api, { now: new Date(), duAnId: result.duAnId, adminToken, suffix: '', send: fetchSender(`http://127.0.0.1:${address.port}`), tamNangNhanTre: true }, cameraData);
+      if (cam.boQua) console.log(`Bỏ qua bộ camera giả lập: ${cam.lyDoBoQua}`);
+      else {
+        console.log(`Đã nạp bộ camera giả lập: ${Object.keys(cam.cameraIds).length} camera, ${Object.keys(cam.vung).length} vùng, ${cam.ngay.length} ngày sự kiện (${cam.suKienNhanMoi} sự kiện, ${cam.anhNhan} ảnh), ${cam.doiChieu} dòng đối chiếu.`);
+        if (cam.nhanTreGio) console.log(`  Đã tạm nâng "nhận trễ" từ ${cam.nhanTreGio.truoc} lên ${cam.nhanTreGio.trongLucNap} giờ trong lúc nạp và trả lại như cũ.`);
+        if (cam.loi.length) console.log(`  ${cam.loi.length} sự kiện bị cổng nhận từ chối (xem lý do): ${cam.loi.slice(0, 5).map((l) => `${l.eventKey}: ${l.loi}`).join('; ')}`);
+        console.log('  Bí mật của máy phân tích giả lập không in ra; muốn chạy bộ giả lập dòng lệnh thì đổi khóa ở Quản trị → Camera.');
       }
     }
     // M26-5: hai mẫu giả lập cầu và đường. Mã đã có thì bỏ qua. Chạy cả khi tắt bộ công ty.
