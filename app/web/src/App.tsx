@@ -31,6 +31,7 @@ import { CameraProjectPage } from './pages/CameraPage';
 import { CallHost } from './chat/CallHost';
 import { ChatPage } from './pages/ChatPage';
 import { SafetyFieldPage } from './pages/SafetyFieldPage';
+import { SafetyPage } from './pages/SafetyPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
@@ -264,6 +265,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}
       {route.page === 'cham-cong-du-an' && page && <TimesheetProjectPage projectId={route.id} tab={route.tab} />}
       {route.page === 'an-toan-hien-truong' && page && <SafetyFieldPage projectId={route.id} tab={route.tab} />}
+      {/* M23-9: trang An toàn của dự án trên máy tính. */}
+      {route.page === 'an-toan' && page && <SafetyPage projectId={route.id} tab={route.tab} />}
       {route.page === 'lap-cham-cong' && page && <TimesheetEditPage projectId={route.id} syncKey={route.key} />}
       {route.page === 'cham-cong' && page && <TimesheetDetailPage id={route.id} />}
       {route.page === 'dinh-chinh-cham-cong' && page && <TimesheetCorrectionPage id={route.id} />}
