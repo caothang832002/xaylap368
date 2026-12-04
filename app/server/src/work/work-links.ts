@@ -19,6 +19,8 @@ export const LINK_TYPES = [
   'MAY',
   'NHAN_VIEN',
   'CO_HOI_DU_THAU',
+  // M23-5 (docs/53, docs/56 mục 3.5): việc khắc phục không ở hiện trường gắn với sự cố an toàn.
+  'SU_CO_AN_TOAN',
   'KHAC',
 ] as const;
 
@@ -63,6 +65,8 @@ export function linkPath(loai: string, ref: { id: string; projectId?: string | n
       return `may/${ref.id}`;
     case 'CO_HOI_DU_THAU':
       return `dau-thau/co-hoi/${ref.id}`;
+    case 'SU_CO_AN_TOAN':
+      return ref.projectId ? `du-an/${ref.projectId}/an-toan/su-co/${ref.id}` : null;
     default:
       return null;
   }
@@ -124,6 +128,11 @@ export async function openLink(prisma: PrismaService, me: UserContext, loai: str
       const row = await prisma.machine.findUnique({ where: { id }, select: { id: true } });
       const allowed = canAnywhere(me, 'MAY_SUA') || canAnywhere(me, 'MAY_BAO_HONG') || canAnywhere(me, 'MAY_SUA_CHUA_XU_LY') || canAnywhere(me, 'DU_AN_XEM');
       return row && allowed ? linkPath(loai, { id }) : null;
+    }
+    case 'SU_CO_AN_TOAN': {
+      const row = await scoped.safetyEvent.findUnique({ where: { id }, select: { projectId: true } });
+      if (!row || !can(me, 'AN_TOAN_XEM', row.projectId)) return null;
+      return linkPath(loai, { id, projectId: row.projectId });
     }
     case 'CO_HOI_DU_THAU': {
       if (!canAnywhere(me, 'DAU_THAU_XEM')) return null;

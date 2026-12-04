@@ -233,6 +233,16 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SafetyInspectionResult: 'projectId',
   WasteRecord: 'projectId',
   EnvironmentalMeasurement: 'projectId',
+  // M23-5 (docs/56 mục 3.5, 3.8, 4.8): sự cố và mọi bảng con (kể cả chi tiết nhạy cảm — lọc phạm vi trước, quyền SU_CO_NHAY_CAM_XEM sau),
+  // quan sát từ nguồn ngoài thuộc dự án.
+  SafetyEvent: 'projectId',
+  SafetyEventPerson: 'projectId',
+  SafetyEventSensitive: 'projectId',
+  SafetyInvestigation: 'projectId',
+  SafetyEventObligation: 'projectId',
+  SafetyEventAction: 'projectId',
+  SafetyEventNote: 'projectId',
+  SafetyObservation: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
