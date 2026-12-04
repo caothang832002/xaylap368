@@ -4,8 +4,8 @@
 // - Câu hỏi mẫu: sửa cả bộ (PUT /tro-ly/quan-tri/cau-hoi-mau), "Quay về bộ mặc định" = gửi mảng rỗng.
 // - Từ điển nghiệp vụ: thêm, xác nhận, xóa; mục chưa xác nhận thì trợ lý không dùng.
 // - Vết hỏi đáp của mọi người và lọc câu bị đánh dấu sai (GET /tro-ly/quan-tri/vet).
-// - Sổ đăng ký chức năng AI (đã có sáu chức năng bổ sung của M22) xem ở thẻ "AI"; cấu hình đọc phiếu `docPhieu` sửa ở màn hình đọc phiếu
-//   (M22-8); khóa `anhHienTruong` có khi làm M22-6.
+// - Sổ đăng ký chức năng AI (đã có sáu chức năng bổ sung của M22) xem ở thẻ "AI".
+// - M22-5b: cấu hình đọc phiếu `docPhieu`, ảnh hiện trường `anhHienTruong` và tỷ lệ đọc đúng theo nhà cung cấp (AiConfigCards.tsx).
 // Giao diện chỉ ẩn bớt; máy chủ kiểm quyền và kiểm dữ liệu (thông báo lỗi tiếng Việt của máy chủ hiện nguyên văn).
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -13,6 +13,7 @@ import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Button, Card, CheckInput, DataTable, Dialog, FormActions, Notice, Pagination, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
 import { formatDate } from '../format';
+import { AccuracyCard, DocPhieuConfigCard, PhotoConfigCard } from './AiConfigCards';
 import { KIND_ORDER, kindLabel } from '../reminders/model';
 import { moveItem, parseKeywords, providerLabel, sampleErrors, type AdminSamples, type AdminTrace, type AdminTraceTurn, type AssistantTerm, type SampleQuestion, type ToolSpec, type TroLyAiConfig } from './model';
 
@@ -244,6 +245,9 @@ export function AssistantAdminTab() {
       <SampleCard />
       <TermCard />
       <TraceCard />
+      <DocPhieuConfigCard />
+      <PhotoConfigCard />
+      <AccuracyCard />
     </>
   );
 }

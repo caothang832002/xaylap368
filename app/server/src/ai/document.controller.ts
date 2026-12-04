@@ -28,6 +28,7 @@ import { SupplierInvoicesController } from '../purchasing/supplier-invoices.cont
 import { StockVouchersController } from '../stock/stock-vouchers.controller.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { findAiFunction } from './ai-registry.js';
+import { accuracyBy, type AccuracyInput } from './document-accuracy.js';
 import { DEFAULT_DOC_PHIEU_CONFIG, DOC_PHIEU_SETTING_KEY, DocPhieuConfigInput, extractDocument, mergeDocPhieuConfig, normalizeName, parseVnDate, parseVnMoney, parseVnQuantity, type DocPhieuConfig, type DocumentKind, type ExtractionResult } from './document-extract.js';
 import {
   buildWarnings, conversionFor, matchMaterial, matchSupplier, mulQuantity, pickOrder, pickOrderLine, toScaled,
@@ -246,6 +247,49 @@ export class DocumentExtractionController {
       id: r.id, loai: r.kind, trangThai: r.status, soTrang: r.pageCount, soDong: r._count.lines, nhaCungCapId: r.supplierId, nhaCungCap: r.supplierId ? names.get(r.supplierId) ?? null : null,
       soChungTu: ((r.fields as StoredFields | null)?.soChungTu?.giaTri) ?? null, soCanhBao: Array.isArray(r.warnings) ? r.warnings.length : 0, loi: r.errorMessage, taoLuc: r.createdAt, nguoiTaoId: r.createdById,
     }));
+  }
+
+  /**
+   * M22-5b (docs/55 mục 4.6 "Vết", 6.5): tỷ lệ đọc đúng theo nhà cung cấp đọc (dịch vụ OCR) và theo nhà cung cấp hàng, cho thẻ
+   * Quản trị → Trợ lý AI. Chỉ AI_QUAN_TRI toàn công ty. Cách đo ở document-accuracy.ts. Lọc theo ngày đọc (giờ Việt Nam), tùy chọn.
+   */
+  @Get('doc-phieu/quan-tri/ty-le-doc-dung')
+  async accuracy(@CurrentUser() me: UserContext, @Query('tuNgay') tuNgay?: string, @Query('denNgay') denNgay?: string) {
+    requirePermission(me, 'AI_QUAN_TRI', null);
+    const zDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có dạng YYYY-MM-DD.');
+    const from = tuNgay ? parseInput(zDay, tuNgay) : null;
+    const to = denNgay ? parseInput(zDay, denNgay) : null;
+    if (from && to && from > to) throw new BadRequestException('Từ ngày phải trước hoặc bằng đến ngày.');
+    const createdAt = {
+      ...(from ? { gte: new Date(`${from}T00:00:00+07:00`) } : {}),
+      ...(to ? { lt: new Date(new Date(`${to}T00:00:00+07:00`).getTime() + 86_400_000) } : {}),
+    };
+    const proposals = await this.prisma.aiProposal.findMany({
+      where: { feature: { in: [...DOC_FEATURES] }, ...(from || to ? { createdAt } : {}) },
+      select: { id: true, providerCode: true, external: true, output: true, reviewed: true },
+    });
+    const extractions = proposals.length
+      ? await this.prisma.documentExtraction.findMany({ where: { proposalId: { in: proposals.map((p) => p.id) } }, select: { proposalId: true, supplierId: true, status: true } })
+      : [];
+    const byProposal = new Map(extractions.map((e) => [e.proposalId, e]));
+    const rows: AccuracyInput[] = proposals.map((p) => {
+      const e = byProposal.get(p.id);
+      return { providerCode: p.providerCode, external: p.external, supplierId: e?.supplierId ?? null, status: e?.status ?? null, output: p.output, reviewed: p.reviewed };
+    });
+    const names = await this.partnerNames(rows.map((r) => r.supplierId));
+    const theoNhaCungCapDoc = accuracyBy(rows, (r) => `${r.providerCode}|${r.external ? 1 : 0}`).map((g) => {
+      const [ma, ext] = String(g.ma).split('|');
+      return { ...g, ma: ma ?? '', goiRaNgoai: ext === '1' };
+    });
+    const theoNhaCungCapHang = accuracyBy(rows, (r) => r.supplierId).map((g) => ({ ...g, ten: g.ma ? names.get(g.ma) ?? null : null }));
+    return {
+      tuNgay: from,
+      denNgay: to,
+      theoNhaCungCapDoc,
+      theoNhaCungCapHang,
+      cachTinh:
+        'Chỉ tính lần đọc đã được người kiểm tạo phiếu nhập nháp hoặc hóa đơn. Ô kiểm là mỗi trường đầu phiếu, ghép nhà cung cấp, ghép đơn mua và mỗi ô của dòng hàng mà AI đọc ra hoặc người kiểm điền; ô người kiểm phải sửa tính là sai. Tỷ lệ đúng = ô không phải sửa / ô kiểm.',
+    };
   }
 
   @Get('doc-phieu/:id')
