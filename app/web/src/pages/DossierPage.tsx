@@ -16,10 +16,12 @@ import {
   type ApproveForm, type DossierItem, type DossierItemDetail, type DossierTab, type DossierTree, type Drawing, type DrawingForm, type DrawingHeader, type ItemForm, type Lot, type LotDetail, type LotForm, type Revision, type RevisionForm,
   type StatusForm,
 } from '../dossier/model';
+import type { Catalog, Watchers } from '../dossier/drawing-catalog';
 import type { HistoryRow } from '../fieldwork/model';
 import { formatDate } from '../format';
 import { href } from '../router';
 import { goTo } from './CreateForms';
+import { DrawingCatalogView, FollowControl, NewDrawingNotice, RevisionCompare, RevisionFiles, UnacknowledgedCard, WatchersCard } from './DrawingCatalog';
 import { Files, options, ReasonAction, useAccess, useWbsOptions, WbsSelect } from './FieldworkPage';
 
 const dateTime = (value: string | null) => (value ? `${formatDate(value)} ${new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '—');
@@ -570,10 +572,22 @@ function LotEditForm({ lot, onDone }: { lot: LotDetail; onDone: () => void }) {
 
 // ---------------------------------------------------------------- Bản vẽ (PL-07)
 
+/** Người theo dõi của dự án (chỉ người có quyền lập hoặc ghi nhận duyệt bản vẽ xem được) và mã người đang dùng; lỗi thì coi như chưa biết. */
+function useWatchers(projectId: string, enabled: boolean) {
+  const me = useLoad(() => api.get<{ id?: string }>('/toi'), []);
+  const watchers = useLoad(() => (enabled ? api.get<Watchers>(`/du-an/${projectId}/ban-ve/theo-doi`) : Promise.resolve(null)), [projectId, enabled]);
+  return { watchers: watchers.data, myId: me.data?.id ?? null, reload: watchers.reload };
+}
+
 export function DrawingsTab({ projectId, itemId }: { projectId: string; itemId: string | null }) {
   const list = useLoad(() => api.get<DrawingHeader[]>(`/du-an/${projectId}/ban-ve`), [projectId]);
   const access = useAccess(projectId);
   const canEdit = access.can('BAN_VE_SUA');
+  const canApprove = access.can('BAN_VE_DUYET');
+  const [ackKey, setAckKey] = useState(0);
+  // M28-11: danh mục theo hạng mục từ máy chủ; không tải được (tài khoản ngoài, lỗi) thì quay về bảng phẳng như M6-3.
+  const catalog = useLoad(() => api.get<Catalog>(`/du-an/${projectId}/ban-ve/danh-muc`), [projectId, ackKey]);
+  const { watchers, myId, reload: reloadWatchers } = useWatchers(projectId, canEdit || canApprove);
   const columns: Column<DrawingHeader>[] = [
     { key: 'so-hieu', header: 'Số hiệu', render: (r) => <a href={href(`du-an/${projectId}/ho-so/ban-ve/${r.id}`)}>{r.soHieu}</a> },
     { key: 'ten', header: 'Bản vẽ', wide: true, render: (r) => r.ten },
@@ -582,9 +596,11 @@ export function DrawingsTab({ projectId, itemId }: { projectId: string; itemId: 
     { key: 'hoan-cong', header: 'Hoàn công', render: (r) => (r.banHoanCong ? <StatusBadge tone="dat">{r.banHoanCong.kyHieu}</StatusBadge> : '—') },
     { key: 'cho-duyet', header: 'Chờ ghi nhận duyệt', render: (r) => (r.soBanChoDuyet ? <StatusBadge tone="cho">{r.soBanChoDuyet} bản</StatusBadge> : '—') },
   ];
+  const acked = () => setAckKey((k) => k + 1);
   return (
     <>
-      {itemId && <DrawingDetail key={itemId} id={itemId} projectId={projectId} onChange={list.reload} />}
+      {itemId && <DrawingDetail key={itemId} id={itemId} projectId={projectId} onChange={() => { list.reload(); acked(); }} />}
+      {!itemId && <NewDrawingNotice projectId={projectId} reloadKey={ackKey} onDone={acked} />}
       {!itemId && canEdit && <DrawingCreateForm projectId={projectId} />}
       <Status state={list}>
         {(rows) => (
@@ -597,17 +613,23 @@ export function DrawingsTab({ projectId, itemId }: { projectId: string; itemId: 
                 <Kpi label="Đã có bản hoàn công" value={rows.filter((r) => r.banHoanCong).length} tone="tin" />
               </KpiRow>
             )}
-            <DataTable
-              caption="Bản vẽ của công trình"
-              columns={columns}
-              rows={rows}
-              rowKey={(r) => r.id}
-              rowTone={(r) => (!r.banHienHanh ? 'loi' : r.soBanChoDuyet ? 'cho' : undefined)}
-              empty={{ title: 'Chưa có bản vẽ nào.', hint: 'Lập bản vẽ theo số hiệu, thêm phiên bản thiết kế kèm tệp, rồi ghi nhận duyệt theo văn bản duyệt.' }}
-            />
+            {!itemId && catalog.data ? (
+              <DrawingCatalogView projectId={projectId} catalog={catalog.data} canWatch watchers={watchers} myId={myId} onWatchChange={reloadWatchers} />
+            ) : (
+              <DataTable
+                caption="Bản vẽ của công trình"
+                columns={columns}
+                rows={rows}
+                rowKey={(r) => r.id}
+                rowTone={(r) => (!r.banHienHanh ? 'loi' : r.soBanChoDuyet ? 'cho' : undefined)}
+                empty={{ title: 'Chưa có bản vẽ nào.', hint: 'Lập bản vẽ theo số hiệu, thêm phiên bản thiết kế kèm tệp, rồi ghi nhận duyệt theo văn bản duyệt.' }}
+              />
+            )}
           </>
         )}
       </Status>
+      {!itemId && watchers && <WatchersCard watchers={watchers} />}
+      {!itemId && canApprove && <UnacknowledgedCard projectId={projectId} reloadKey={ackKey} />}
     </>
   );
 }
@@ -647,6 +669,7 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
   const access = useAccess(projectId);
   const canEdit = access.can('BAN_VE_SUA');
   const canApprove = access.can('BAN_VE_DUYET');
+  const { watchers, myId, reload: reloadWatchers } = useWatchers(projectId, canEdit || canApprove);
   const done = () => {
     detail.reload();
     onChange();
@@ -670,12 +693,14 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
               Phiên bản chưa được ghi nhận duyệt không phải bản hiện hành. Thi công theo bản hiện hành: {currentText(d.banHienHanh, 'chưa có bản nào được duyệt')}.
             </Notice>
           )}
+          <FollowControl projectId={projectId} scope={{ phamVi: 'BAN_VE', banVeId: d.id }} label="bản vẽ này" watchers={watchers} myId={myId} onDone={reloadWatchers} />
           {d.phienBan.length === 0 && <p className="ui-chu-phu">Chưa có phiên bản nào. Thêm phiên bản thiết kế kèm tệp bản vẽ.</p>}
           <div className="ui-ds-the">
             {d.phienBan.map((r) => (
               <RevisionCard key={r.id} rev={r} canEdit={canEdit} canApprove={canApprove} isMine={access.isMe(r.nguoiLapId)} onDone={done} />
             ))}
           </div>
+          <RevisionCompare revisions={d.phienBan.map((r) => ({ id: r.id, thuTu: r.thuTu, kyHieu: r.kyHieu, trangThai: r.trangThai }))} />
           {canEdit && (
             <>
               <RevisionCreateForm drawingId={d.id} onDone={done} />
@@ -716,6 +741,7 @@ function RevisionCard({ rev, canEdit, canApprove, isMine, onDone }: { rev: Revis
       )}
       {rev.trangThai === 'HUY' && <Notice passive>Phiên bản đã hủy. Lý do: {rev.lyDoHuy ?? '—'}</Notice>}
       <Files title={`Tệp bản vẽ của ${name} (${rev.soTep})`} entityType="DrawingRevision" entityId={rev.id} canAdd={canEdit && rev.trangThai === 'NHAP'} addLabel={`Chọn tệp bản vẽ của ${name}`} onChange={onDone} />
+      {rev.soTep > 0 && <RevisionFiles revisionId={rev.id} label={rev.kyHieu} approved={rev.trangThai === 'DA_DUYET'} canAck onAck={onDone} />}
       {rev.trangThai === 'DA_DUYET' && <p className="ui-chu-phu ui-chu-nho">Bản đã duyệt giữ nguyên: không sửa, không thêm tệp. Cần thay đổi thì lập phiên bản mới.</p>}
       {rev.trangThai === 'NHAP' && canApprove && (
         rev.nguoiLapKhongTuDuyet ? (

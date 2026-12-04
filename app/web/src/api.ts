@@ -131,3 +131,20 @@ export async function fetchHealth(fetchImpl: typeof fetch = fetch): Promise<Heal
   }
   return (await response.json()) as HealthStatus;
 }
+
+/** Lấy nội dung một tệp (có mã thông báo) để hiện trong trang; trả thêm giá trị một tiêu đề (ví dụ cờ "đã bị thay thế"). */
+export async function fetchFileBlob(path: string, headerName?: string): Promise<{ blob: Blob; header: string | null }> {
+  const token = getToken();
+  const response = await fetch(`/api${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) {
+    const text = await response.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    throw new ApiError(response.status, messageOf(response.status, data), data);
+  }
+  return { blob: await response.blob(), header: headerName ? response.headers.get(headerName) : null };
+}

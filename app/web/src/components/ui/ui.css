@@ -3180,3 +3180,76 @@ button.ui-bieu-do-vanh-muc:hover,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* M28-11 (docs/61 mục 6 số 3): màn hình Bản vẽ số — nhãn bị thay thế gạch ngang, khung xem, chữ "ĐÃ BỊ THAY THẾ", hai phiên bản cạnh nhau. */
+.ui-gach-ngang {
+  text-decoration: line-through;
+}
+
+.ui-tieu-de-phu {
+  margin: var(--kc-3) 0 var(--kc-2);
+  font-size: 1em;
+  color: var(--chu-phu, inherit);
+}
+
+.ui-ban-ve-xem {
+  position: relative;
+  margin-top: var(--kc-2);
+  border: 1px solid var(--vien, currentColor);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.ui-ban-ve-xem iframe {
+  display: block;
+  width: 100%;
+  height: 70vh;
+  min-height: 320px;
+  border: 0;
+}
+
+.ui-ban-ve-xem img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.ui-ban-ve-dau {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-20deg);
+  font-size: clamp(1.5rem, 8vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--loi);
+  opacity: 0.45;
+  pointer-events: none;
+  text-align: center;
+}
+
+.ui-ban-ve-so-sanh {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--kc-4);
+  max-height: 80vh;
+  overflow: auto;
+  margin-top: var(--kc-3);
+}
+
+@media (max-width: 720px) {
+  .ui-ban-ve-so-sanh {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Điện thoại: nút trong màn hình bản vẽ cao tối thiểu 44px (docs/60 mục 3). */
+@media (max-width: 720px) {
+  .ui-ban-ve-nut .ui-nut,
+  .ui-ban-ve-tep .ui-nut,
+  .ui-thong-bao .ui-nut {
+    min-height: 44px;
+  }
+}
