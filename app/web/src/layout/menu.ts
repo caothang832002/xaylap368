@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -181,6 +181,8 @@ export const MENU: MenuGroup[] = [
     // Ghi chú docs/60 do luồng A cập nhật (Làn C không sửa docs/60).
     title: 'Văn phòng',
     items: [
+      // M28-9 (docs/61 mục 6 số 1): kho hồ sơ công ty, đơn vị — người có quyền xem kho; máy chủ lọc ba lớp quyền. Mở từ nút "Thêm" trên điện thoại.
+      { id: 'kho-ho-so-cong-ty', label: 'Kho hồ sơ', icon: Archive, path: () => 'kho-ho-so', pages: ['kho-ho-so'], anyPermission: ['KHO_HO_SO_XEM'] },
       { id: 'tin-nhan', label: 'Tin nhắn', icon: MessageCircle, path: () => 'tin-nhan', pages: ['tin-nhan'], anyPermission: [...CHAT_MENU_PERMISSIONS], countKey: 'tin-nhan', mobile: true, mobileLabel: 'Tin nhắn' },
     ],
   },

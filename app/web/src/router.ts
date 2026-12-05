@@ -72,6 +72,8 @@ export type Route =
   | { page: 'camera-du-an'; id: string; tab: CameraTab; sub?: ReconKind }
   | { page: 'ho-so-du-an'; id: string; tab: DossierTab; itemId: string | null }
   | { page: 'kho-ho-so-du-an'; id: string; folderId: string | null; documentId: string | null }
+  // M28-9 (docs/61 mục 6 số 1, 6): kho hồ sơ toàn công ty. pham null = chưa chọn (trang tự chọn phạm vi mặc định); den-han = Đến hạn lưu trữ.
+  | { page: 'kho-ho-so'; pham: 'cong-ty' | 'don-vi' | 'den-han' | null; donViId: string | null; folderId: string | null; documentId: string | null }
   | { page: 'bao-hiem-bao-hanh-du-an'; id: string; tab: DeadlineTab; itemId: string | null }
   | { page: 'cham-cong-du-an'; id: string; tab: TimesheetTab }
   | { page: 'an-toan-hien-truong'; id: string; tab: SafetyFieldTab }
@@ -200,6 +202,16 @@ export function parseRoute(hash: string): Route {
       return { page: 'kho-ho-so-du-an', id: parts[1], folderId: parts[4], documentId: parts[5] === 'tai-lieu' && parts[6] ? parts[6] : null };
     }
     return { page: 'kho-ho-so-du-an', id: parts[1], folderId: null, documentId: null };
+  }
+  // M28-9: kho hồ sơ công ty, đơn vị — kho-ho-so[/cong-ty|/don-vi/<đơn vị>][/thu-muc/<thư mục>][/tai-lieu/<tài liệu>]; kho-ho-so/den-han.
+  if (parts[0] === 'kho-ho-so') {
+    if (parts[1] === 'den-han') return { page: 'kho-ho-so', pham: 'den-han', donViId: null, folderId: null, documentId: null };
+    const pham = parts[1] === 'cong-ty' ? 'cong-ty' : parts[1] === 'don-vi' && parts[2] ? 'don-vi' : null;
+    const rest = pham === 'don-vi' ? parts.slice(3) : parts.slice(2);
+    const folderId = rest[0] === 'thu-muc' && rest[1] ? rest[1] : null;
+    const tail = folderId ? rest.slice(2) : rest;
+    const documentId = tail[0] === 'tai-lieu' && tail[1] ? tail[1] : null;
+    return { page: 'kho-ho-so', pham, donViId: pham === 'don-vi' ? (parts[2] ?? null) : null, folderId, documentId };
   }
   // M7-3: bảo hiểm, thiết bị – kiểm định, bảo hành theo dự án — thẻ rồi tới hợp đồng bảo hiểm, thiết bị, đợt bảo hành đang mở.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'bao-hiem-bao-hanh') return { page: 'bao-hiem-bao-hanh-du-an', id: parts[1], tab: isDeadlineTab(parts[3]) ? parts[3] : 'bao-hiem', itemId: parts[4] ?? null };

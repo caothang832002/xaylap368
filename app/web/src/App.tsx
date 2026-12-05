@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
 import { isBareLanding, landingPath } from './today/model';
 import { AdminPage } from './pages/AdminPage';
+import { DocStorePage } from './pages/DocStorePage';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
 import { AccountingPage } from './pages/AccountingPage';
 import { BidDetailPage, BidListPage } from './pages/BidsPage';
@@ -267,6 +268,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {/* M24-6: camera của dự án — Tổng quan, Ảnh tiến độ (tài khoản ngoài không xem). */}
       {route.page === 'camera-du-an' && page && <CameraProjectPage projectId={route.id} tab={route.tab} sub={route.sub} />}
       {route.page === 'ho-so-du-an' && page && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
+      {/* M28-9: kho hồ sơ công ty, đơn vị (tài khoản ngoài không dùng; họ chỉ mở tài liệu được chia sẻ). */}
+      {route.page === 'kho-ho-so' && page && <DocStorePage pham={route.pham} donViId={route.donViId} folderId={route.folderId} documentId={route.documentId} />}
       {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} external={external} />}
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}
       {route.page === 'cham-cong-du-an' && page && <TimesheetProjectPage projectId={route.id} tab={route.tab} />}
