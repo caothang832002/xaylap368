@@ -1,0 +1,44 @@
+{
+  "moTa": "Bộ dữ liệu GIẢ LẬP an toàn lao động — phần huấn luyện và thẻ (docs/56 mục 3.6, 6.1; việc M23-10b). Viết tay, kết quả cố định. Nạp cho công nhân giả lập GL-CN-01..06 của bộ toàn chuỗi (phần nhân công – máy). Nhóm đối tượng, yêu cầu huấn luyện, loại việc chỉ là VÍ DỤ để chạy thử, KHÔNG phải danh mục theo quy định (CHUA-DOI-CHIEU — pháp chế nhập danh mục thật).",
+  "ghiChuSoGia": "Số thẻ giả bắt đầu bằng GL-THE-; không có số căn cước, điện thoại, tài khoản, không có dữ liệu sức khỏe. Ngày dạng HOM_NAY+n tính theo ngày nạp.",
+  "nguoiDung": { "tenDangNhap": "gl-can-bo-an-toan", "hoTen": "Cán bộ an toàn (giả lập)", "vaiTro": "CAN_BO_AN_TOAN" },
+  "nhomDoiTuong": [
+    { "khoa": "A", "ma": "GL-NHOM-THU-A", "ten": "Nhóm thử A (giả lập)", "ghiChu": "Giả lập để chạy thử — không phải nhóm theo quy định." },
+    { "khoa": "B", "ma": "GL-NHOM-THU-B", "ten": "Nhóm thử B (giả lập)", "ghiChu": "Giả lập để chạy thử — không phải nhóm theo quy định." }
+  ],
+  "loaiViecNguyHiem": [
+    { "khoa": "TREN_CAO", "ma": "GL-LV-TREN-CAO", "ten": "Làm việc trên cao (giả lập)", "loaiChungChiYeuCau": ["KHAC"] }
+  ],
+  "chuDe": [
+    { "khoa": "NOI_QUY", "ma": "GL-CD-NOI-QUY", "tieuDe": "Nội quy công trường (giả lập)", "noiDung": "Lối đi an toàn, khu vực cấm vào, đội mũ và mặc áo phản quang, báo ngay khi thấy nguy hiểm. Nội dung giả lập để chạy thử." }
+  ],
+  "yeuCauHuanLuyen": [
+    { "ten": "Thẻ an toàn cho nhóm thử A (giả lập)", "nhom": "A", "loaiChungChi": "AN_TOAN", "chuKyThang": 12, "ghiChu": "Ví dụ giả lập, chưa đối chiếu quy định." },
+    { "ten": "Huấn luyện làm việc trên cao (giả lập)", "loaiViec": "TREN_CAO", "loaiChungChi": "KHAC", "ghiChu": "Ví dụ giả lập, chưa đối chiếu quy định." }
+  ],
+  "hoSo": [
+    { "congNhan": "GL-CN-01", "nhom": "A" },
+    { "congNhan": "GL-CN-02", "nhom": "A" },
+    { "congNhan": "GL-CN-03", "nhom": "A" },
+    { "congNhan": "GL-CN-04", "nhom": "A" },
+    { "congNhan": "GL-CN-05", "nhom": "B" },
+    { "congNhan": "GL-CN-06", "nhom": "B" }
+  ],
+  "the": [
+    { "congNhan": "GL-CN-01", "loaiChungChi": "AN_TOAN", "so": "GL-THE-0001", "noiCap": "Đơn vị huấn luyện giả lập", "ngayCap": "HOM_NAY-300", "ngayHetHan": "HOM_NAY+400", "maQr": true },
+    { "congNhan": "GL-CN-02", "loaiChungChi": "AN_TOAN", "so": "GL-THE-0002", "noiCap": "Đơn vị huấn luyện giả lập", "ngayCap": "HOM_NAY-353", "ngayHetHan": "HOM_NAY+12", "maQr": true, "ghiChu": "Sắp hết hạn (cố ý, để thấy lọc Sắp hết hạn)." },
+    { "congNhan": "GL-CN-04", "loaiChungChi": "AN_TOAN", "so": "GL-THE-0004", "noiCap": "Đơn vị huấn luyện giả lập", "ngayCap": "HOM_NAY-100", "ngayHetHan": "HOM_NAY+600", "maQr": true },
+    { "congNhan": "GL-CN-04", "loaiChungChi": "KHAC", "so": "GL-THE-0005", "noiCap": "Đơn vị huấn luyện giả lập", "ngayCap": "HOM_NAY-100", "ngayHetHan": "HOM_NAY+265", "ghiChu": "Huấn luyện làm việc trên cao (giả lập)." }
+  ],
+  "hopDauCa": {
+    "khoaDongBo": "gl-m23-hop-pho-bien-1",
+    "ngay": "HOM_NAY-2",
+    "ca": "CA_NGAY",
+    "gioBatDau": "07:00",
+    "thoiLuongPhut": 20,
+    "chuDe": ["NOI_QUY"],
+    "coPhoBienNoiQuy": true,
+    "nguoiDu": ["GL-CN-01", "GL-CN-02", "GL-CN-04"],
+    "ghiChu": "Công nhân GL-CN-03 (thiếu thẻ) và tổ khoán GL-CN-05, 06 cố ý chưa được phổ biến nội quy, để thấy lọc Thiếu."
+  }
+}

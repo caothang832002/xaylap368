@@ -3,7 +3,7 @@
 // dựng đường dẫn, gom số liệu để hiển thị. Thẻ Rủi ro – Giấy phép, Sự cố, Huấn luyện – Thẻ là việc M23-10.
 
 /** Các thẻ của trang An toàn (M23-9; M23-10 thêm 'rui-ro', 'su-co'; thẻ Huấn luyện – Thẻ ở M23-10b). */
-export const SAFETY_TABS = ['tong-quan', 'hop-dau-ca', 'rui-ro', 'kiem-tra', 'su-co', 'moi-truong', 'tai-lieu'] as const;
+export const SAFETY_TABS = ['tong-quan', 'hop-dau-ca', 'rui-ro', 'kiem-tra', 'su-co', 'huan-luyen', 'moi-truong', 'tai-lieu'] as const;
 export type SafetyTab = (typeof SAFETY_TABS)[number];
 export const SAFETY_TAB_LABELS: Record<SafetyTab, string> = {
   'tong-quan': 'Tổng quan',
@@ -11,6 +11,7 @@ export const SAFETY_TAB_LABELS: Record<SafetyTab, string> = {
   'rui-ro': 'Rủi ro – Giấy phép',
   'kiem-tra': 'Kiểm tra',
   'su-co': 'Sự cố',
+  'huan-luyen': 'Huấn luyện – Thẻ',
   'moi-truong': 'Môi trường',
   'tai-lieu': 'Tài liệu',
 };
@@ -241,4 +242,27 @@ export function cellOf(likelihood: number | null, consequence: number | null, ng
 /** Giờ địa phương trong ô datetime-local ("2026-12-05T07:00") → ISO có múi giờ Việt Nam (máy chủ cần có offset). */
 export function localToIso(value: string): string {
   return value ? `${value}:00+07:00` : '';
+}
+
+// ------------------------------------------------------------ M23-10b: thẻ Huấn luyện – Thẻ
+
+export type EligibilityState = 'DU' | 'THIEU' | 'CHUA_CO_YEU_CAU';
+export const ELIGIBILITY_TEXT: Record<EligibilityState, string> = { DU: 'Đủ', THIEU: 'Chưa đủ', CHUA_CO_YEU_CAU: 'Chưa có yêu cầu' };
+export const ELIGIBILITY_TONE: Record<EligibilityState, 'dat' | 'loi' | 'nhap'> = { DU: 'dat', THIEU: 'loi', CHUA_CO_YEU_CAU: 'nhap' };
+export const TRAINING_FILTERS = [
+  { id: '', label: 'Tất cả' },
+  { id: 'thieu', label: 'Thiếu' },
+  { id: 'sap-het-han', label: 'Sắp hết hạn' },
+] as const;
+
+/** Chữ cột "Thẻ còn hạn đến". */
+export function cardValidText(row: { theConHanDen: string | null; theKhongThoiHan: boolean }, fmt: (iso: string) => string): string {
+  if (row.theKhongThoiHan) return 'Không thời hạn';
+  return row.theConHanDen ? fmt(row.theConHanDen) : 'Chưa có thẻ còn hạn';
+}
+
+/** Chữ "còn N ngày" / "đã quá N ngày" của thẻ sắp hết hạn. */
+export function daysLeftText(conNgay: number): string {
+  if (conNgay < 0) return `đã quá ${-conNgay} ngày`;
+  return conNgay === 0 ? 'hết hạn hôm nay' : `còn ${conNgay} ngày`;
 }

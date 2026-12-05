@@ -149,3 +149,12 @@ Tệp `m21-san-luong-hieu-qua.json`, nạp **qua API** bằng đúng vai trò t�
 - Cổng nhận chỉ nhận sự kiện trễ tối đa `camera.nhanTreGio` giờ (mặc định 72); lệnh nạp **tạm nâng** đủ cho cả tuần rồi **trả lại giá trị cũ** (in ra màn hình). Sau khi gửi, lệnh nạp chạy đối chiếu từng ngày và lấy ảnh tiến độ gần nhất làm ảnh mẫu để vẽ vùng.
 - **Hồ sơ pháp lý dự án cố ý dở dang**: có ngày thông báo người lao động, chưa có hồ sơ đánh giá tác động (PL-44), quy chế, biển báo (PL-70) — để thấy cảnh báo vàng ở Quản trị → Camera → Pháp lý dự án. Không chặn camera, không bật quy tắc nào.
 - Bí mật của máy phân tích giả lập chỉ dùng trong lần nạp, không in ra; muốn gửi thêm sự kiện bằng bộ giả lập dòng lệnh (`npm run camera:gia-lap -w app/server`, kịch bản ngắn sẵn có dùng đúng mã máy và camera này) thì đổi khóa ở Quản trị → Camera để lấy bí mật mới. Bài kiểm thử: `tests/server/fake-camera-load.test.ts`.
+
+## An toàn — huấn luyện và thẻ (`docs/56` mục 3.6, 6.1, việc M23-10b)
+
+- `m23-an-toan.json`: viết tay, kết quả cố định. Nạp **qua API** cùng lệnh `npm run seed:gia-lap -w app/server` (tắt bằng `SEED_AN_TOAN=khong`), cho công nhân giả lập `GL-CN-01`…`06` của bộ toàn chuỗi (phần nhân công – máy, cần nạp trước). Tài khoản `gl-can-bo-an-toan` đã có thì bỏ qua cả bộ; chưa có công nhân giả lập thì bỏ qua, không tạo gì.
+- **Tài khoản** cán bộ an toàn giả lập (toàn công ty).
+- **Nhóm đối tượng "Nhóm thử A/B (giả lập)"**, loại việc "Làm việc trên cao (giả lập)", chủ đề nội quy, hai **yêu cầu huấn luyện ví dụ** (thẻ an toàn cho nhóm A, chứng chỉ cho việc trên cao). Đây **không phải** danh mục theo quy định (`CHUA-DOI-CHIEU` — pháp chế nhập danh mục thật); quy tắc PL-67 vẫn chỉ cảnh báo.
+- **Thẻ an toàn** số giả `GL-THE-xxxx`, ba thẻ có mã QR (mã ngẫu nhiên, không chứa họ tên); thẻ của `GL-CN-02` **còn 12 ngày** (cố ý, để thấy lọc "Sắp hết hạn").
+- **Một buổi họp đầu ca** hai ngày trước có phổ biến nội quy cho `GL-CN-01`, `02`, `04`. `GL-CN-03` (nhóm A, chưa có thẻ) và tổ khoán `GL-CN-05`, `06` cố ý **chưa phổ biến nội quy** — xem An toàn → Huấn luyện – Thẻ, lọc "Thiếu".
+- Không có số căn cước, điện thoại, tài khoản, không có dữ liệu sức khỏe (PL-17).
