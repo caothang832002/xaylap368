@@ -95,6 +95,9 @@ export type Route =
   | { page: 'vao-so-van-thu' }
   | { page: 'soan-van-thu'; replyTo: string | null }
   | { page: 'muc-van-thu'; id: string }
+  // M28-12 (docs/61 mục 6 số 4): tìm hồ sơ — câu hỏi trong đường dẫn (ô tìm nhanh dẫn tới); mở một kết quả đúng trang.
+  | { page: 'tim-ho-so'; q: string | null }
+  | { page: 'mo-ho-so'; id: string; trang: number | null }
   | { page: 'nhac-han' }
   | { page: 'cho-toi-duyet' }
   | { page: 'uy-quyen' }
@@ -320,6 +323,25 @@ export function parseRoute(hash: string): Route {
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.
   if (parts[0] === 'anh-hien-truong') return { page: 'anh-hien-truong' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };
+  // M28-12: tim-ho-so[/hoi/<câu hỏi>], tim-ho-so/mo/<tài liệu>[/trang/<số>].
+  if (parts[0] === 'tim-ho-so') {
+    // "Mở tài liệu thay thế" trong chi tiết: tim-ho-so/mo/tai-lieu/<tài liệu>.
+    if (parts[1] === 'mo' && parts[2] === 'tai-lieu' && parts[3]) return { page: 'mo-ho-so', id: parts[3], trang: null };
+    if (parts[1] === 'mo' && parts[2]) {
+      const n = parts[3] === 'trang' ? Number(parts[4]) : NaN;
+      return { page: 'mo-ho-so', id: parts[2], trang: Number.isInteger(n) && n > 0 ? n : null };
+    }
+    if (parts[1] === 'hoi' && parts[2]) {
+      let q: string;
+      try {
+        q = decodeURIComponent(parts.slice(2).join('/'));
+      } catch {
+        q = parts.slice(2).join('/');
+      }
+      return { page: 'tim-ho-so', q };
+    }
+    return { page: 'tim-ho-so', q: null };
+  }
   // M28-10 (docs/61 mục 6 số 2): văn thư — van-thu[/<thẻ>], van-thu/vao-so, van-thu/soan[/tra-loi/<mã mục đến>], van-thu/muc/<mã>.
   if (parts[0] === 'van-thu') {
     if (parts[1] === 'vao-so') return { page: 'vao-so-van-thu' };

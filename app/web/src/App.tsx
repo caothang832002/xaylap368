@@ -3,6 +3,7 @@ import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './
 import { isBareLanding, landingPath } from './today/model';
 import { AdminPage } from './pages/AdminPage';
 import { DocStorePage } from './pages/DocStorePage';
+import { DocOpenPage, DocSearchPage } from './pages/DocSearchPage';
 import { CorrespondenceDraftPage, CorrespondenceEntryPage, CorrespondencePage, CorrespondenceRegisterPage } from './pages/CorrespondencePage';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
 import { AccountingPage } from './pages/AccountingPage';
@@ -295,6 +296,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'vao-so-van-thu' && page && <CorrespondenceRegisterPage />}
       {route.page === 'soan-van-thu' && page && <CorrespondenceDraftPage replyTo={route.replyTo} />}
       {route.page === 'muc-van-thu' && page && <CorrespondenceEntryPage id={route.id} />}
+      {route.page === 'tim-ho-so' && page && <DocSearchPage q={route.q} />}
+      {route.page === 'mo-ho-so' && page && <DocOpenPage id={route.id} trang={route.trang} />}
       {route.page === 'bao-hiem-bao-hanh-du-an' && page && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'nhac-han' && page && <RemindersPage />}
       {route.page === 'cho-toi-duyet' && page && <ApprovalInboxPage />}

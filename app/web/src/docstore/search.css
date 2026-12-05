@@ -1,0 +1,67 @@
+/* M28-12 (docs/61 mục 6 số 4): màn hình Tìm hồ sơ — thẻ bộ lọc đã hiểu, chữ tô trong trích đoạn, danh sách kết quả. */
+.th-the-loc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-2);
+  list-style: none;
+  padding: 0;
+  margin: var(--kc-2) 0;
+}
+
+.th-the-loc li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kc-1);
+  padding: 2px 4px 2px 12px;
+  border-radius: 999px;
+  background: var(--tin-nen);
+  color: var(--tin);
+  font-size: var(--co-chu-nho);
+  font-weight: 600;
+}
+
+.th-the-loc button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font: inherit;
+}
+
+.th-the-loc button:hover,
+.th-the-loc button:focus-visible {
+  background: var(--tin);
+  color: var(--nen);
+}
+
+.th-ket-qua {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--kc-3);
+}
+
+.th-ket-qua > li {
+  border-bottom: 1px solid var(--vien);
+  padding-bottom: var(--kc-3);
+}
+
+.th-ket-qua h3 {
+  margin: 0 0 var(--kc-1);
+  font-size: var(--co-chu);
+}
+
+.th-trich-doan {
+  margin: var(--kc-1) 0;
+  line-height: 1.5;
+}
+
+.th-trich-doan mark {
+  background: var(--mau-nhan-nhat);
+  color: inherit;
+  font-weight: 700;
+  padding: 0 1px;
+}

@@ -16,12 +16,13 @@ import { href } from '../router';
 
 const BASE = '/kho-ho-so/tai-lieu';
 
-function PreviewFrame({ documentId, version }: { documentId: string; version: StoreVersion }) {
+function PreviewFrame({ documentId, version, initialPage = 1 }: { documentId: string; version: StoreVersion; initialPage?: number }) {
   const file = version.tep;
   const kind = file ? previewKindOf(file.loaiTep, file.tenTep) : null;
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
+  // M28-12: "Mở đúng trang" từ Tìm hồ sơ đặt sẵn trang chứa đoạn khớp.
+  const [page, setPage] = useState(initialPage);
   useEffect(() => {
     if (!file || !kind) return;
     let cancelled = false;
@@ -389,7 +390,7 @@ function History({ documentId }: { documentId: string }) {
   return <Status state={rows}>{(list) => <DataTable caption="Lịch sử tài liệu" columns={columns} rows={list} rowKey={(row) => `${row.luc}:${row.hanhDong}`} empty={{ title: 'Chưa có lịch sử.' }} />}</Status>;
 }
 
-export function DocStoreDetail({ documentId, backPath, config }: { documentId: string; backPath: string; config: StoreConfig | null }) {
+export function DocStoreDetail({ documentId, backPath, config, initialPage }: { documentId: string; backPath: string; config: StoreConfig | null; initialPage?: number | null }) {
   const detail = useLoad(() => api.get<StoreDocument>(`${BASE}/${documentId}`), [documentId]);
   const canEdit = usePermission('KHO_HO_SO_SUA', 'BAT_KY');
   const canIssue = usePermission('KHO_HO_SO_BAN_HANH', 'BAT_KY');
@@ -481,7 +482,7 @@ export function DocStoreDetail({ documentId, backPath, config }: { documentId: s
             {current?.tep && (
               <Card title={`Xem trực tuyến — phiên bản ${current.so}`}>
                 <p className="ui-chu-phu">{current.tep.tenTep}</p>
-                <PreviewFrame documentId={document.id} version={current} />
+                <PreviewFrame key={current.id} documentId={document.id} version={current} initialPage={picked === null && initialPage ? initialPage : 1} />
               </Card>
             )}
             {(type?.canOcr !== false) && <ScanDraft document={document} canEdit={canEdit && alive} locked={locked} onApplied={detail.reload} />}
