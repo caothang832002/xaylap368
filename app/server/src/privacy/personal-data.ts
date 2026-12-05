@@ -208,7 +208,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   // M30-8 (docs/63 mục 4.10, 10; PL-17): người dự cuộc họp. Người ngoài chỉ họ tên và đơn vị. Thời hạn lưu chờ pháp chế.
   {
     ma: 'CUOC_HOP_NGUOI_DU', chuThe: 'NGUOI_DUNG', ten: 'Người dự cuộc họp',
-    truong: ['MeetingAttendee.userId', 'MeetingAttendee.externalName', 'MeetingAttendee.externalOrg', 'MeetingAttendee.response', 'MeetingAttendee.responseReason', 'MeetingAttendee.attendance', 'MeetingAttendee.delegateName', 'MeetingSeriesAttendee.userId', 'MeetingSeriesAttendee.externalName', 'MeetingSeriesAttendee.externalOrg'],
+    truong: ['MeetingAttendee.userId', 'MeetingAttendee.externalName', 'MeetingAttendee.externalOrg', 'MeetingAttendee.response', 'MeetingAttendee.responseReason', 'MeetingAttendee.attendance', 'MeetingAttendee.delegateName', 'MeetingSeriesAttendee.userId', 'MeetingSeriesAttendee.externalName', 'MeetingSeriesAttendee.externalOrg', 'MeetingAction.externalAssigneeName'],
     mucDich: 'Ghi người được mời họp, phản hồi tham dự và việc có mặt, để điều hành cuộc họp và nhắc đúng người.',
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Người ngoài chỉ lưu họ tên và đơn vị, không lưu điện thoại hay thư. ' + KEEP_DOCUMENT,
@@ -670,6 +670,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'MeetingSeries.secretaryId',
   'MeetingAttendee.userId',
   'MeetingSeriesAttendee.userId',
+  // M30-9 (docs/63 mục 3.4, 4.10; PL-17): người soạn, người phát hành, người được chỉ định phát hành biên bản và người thực hiện dòng kết luận — chứng từ quản trị, giữ.
+  'MeetingMinutes.authorId',
+  'MeetingMinutes.publishedById',
+  'Meeting.minutesPublisherId',
+  'MeetingAction.assigneeId',
   // M20-6c (docs/53 mục 3.3): người trình, người quyết định bảng thưởng KPI — chứng từ quản trị, giữ.
   'KpiBonusTable.createdById',
   'KpiBonusTable.decidedById',

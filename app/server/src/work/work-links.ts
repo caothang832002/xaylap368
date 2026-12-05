@@ -2,6 +2,7 @@
 // Người không xem được đối tượng chỉ nhận nhãn, không nhận mã hay đường dẫn.
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { zUuid } from '../common/validation.js';
+import { canSeeMeeting, usesMeetings, viewerUnitId } from './meeting-access.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 
 export const LINK_TYPES = [
@@ -23,6 +24,8 @@ export const LINK_TYPES = [
   'SU_CO_AN_TOAN',
   // M23-5b (docs/53, docs/56 mục 10): việc gắn với giấy phép làm việc của M23-3b.
   'GIAY_PHEP_LAM_VIEC',
+  // M30-9 (docs/63 mục 4.6): việc sinh từ dòng kết luận biên bản họp trỏ về cuộc họp.
+  'CUOC_HOP',
   'KHAC',
 ] as const;
 
@@ -71,6 +74,8 @@ export function linkPath(loai: string, ref: { id: string; projectId?: string | n
       return ref.projectId ? `du-an/${ref.projectId}/an-toan/su-co/${ref.id}` : null;
     case 'GIAY_PHEP_LAM_VIEC':
       return ref.projectId ? `du-an/${ref.projectId}/an-toan/giay-phep/${ref.id}` : null;
+    case 'CUOC_HOP':
+      return `cuoc-hop/${ref.id}`;
     default:
       return null;
   }
@@ -142,6 +147,13 @@ export async function openLink(prisma: PrismaService, me: UserContext, loai: str
       const row = await scoped.workPermit.findUnique({ where: { id }, select: { projectId: true } });
       if (!row || !can(me, 'AN_TOAN_XEM', row.projectId)) return null;
       return linkPath(loai, { id, projectId: row.projectId });
+    }
+    case 'CUOC_HOP': {
+      // Cuộc họp HAN_CHE: người không dự chỉ thấy nhãn, không mở được.
+      if (!usesMeetings(me)) return null;
+      const row = await prisma.meeting.findUnique({ where: { id }, include: { attendees: { select: { userId: true } } } });
+      if (!row || !canSeeMeeting(row, me, await viewerUnitId(prisma, me))) return null;
+      return linkPath(loai, { id });
     }
     case 'CO_HOI_DU_THAU': {
       if (!canAnywhere(me, 'DAU_THAU_XEM')) return null;

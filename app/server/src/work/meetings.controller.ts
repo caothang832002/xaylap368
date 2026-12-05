@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { EXTERNAL_LINK_NOTE, externalJoin, inJoinWindow, JOIN_WINDOW_MESSAGE } from './meeting-call.js';
 import { CUOC_HOP_SETTING_KEY, cuocHopConfig, cuocHopConfigFrom, type CuocHopConfig } from './meeting-config.js';
 import { meetingConflictWarnings, projectAccessWarnings, type PersonWarning } from './meeting-conflicts.js';
+import { canSeeMeeting } from './meeting-access.js';
 import { notifyMeetingUsers } from './meeting-notify.js';
 import {
   allocateMeetingSeq, applySeriesToOpenOccurrences, generateMeetingOccurrences, isoDay, meetingClock, meetingNumber, seriesSpecError, utcDay, type SeriesDateSpec,
@@ -679,13 +680,7 @@ export class MeetingsController {
   }
 
   private canSee(row: MeetingRow, me: UserContext, orgUnitId: string | null): boolean {
-    if (me.external) return false;
-    if (can(me, 'CUOC_HOP_XEM_TOAN_CONG_TY', null)) return true;
-    if (row.chairId === me.userId || row.secretaryId === me.userId || row.createdById === me.userId) return true;
-    if (row.attendees.some((item) => item.userId === me.userId)) return true;
-    if (row.privacy === 'HAN_CHE') return false;
-    if (row.projectId && can(me, 'DU_AN_XEM', row.projectId)) return true;
-    return Boolean(row.orgUnitId && orgUnitId && row.orgUnitId === orgUnitId);
+    return canSeeMeeting(row, me, orgUnitId);
   }
 
   private mayJoin(row: MeetingRow, userId: string): boolean {

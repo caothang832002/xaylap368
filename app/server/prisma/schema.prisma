@@ -6251,6 +6251,7 @@ enum WorkTaskSource {
   DINH_KY
   BAO_CAO
   DOI_TUONG
+  CUOC_HOP // M30-9 (docs/63 mục 4.6): sinh từ dòng kết luận của biên bản họp đã phát hành
 }
 
 enum WorkTaskProgressMode {
@@ -9030,6 +9031,8 @@ model Meeting {
   /// true: sửa riêng buổi này — mẫu không ghi đè.
   detached     Boolean        @default(false)
   heldAt       DateTime?
+  /// M30-9: người được chủ trì chỉ định phát hành biên bản. Trống = chỉ chủ trì.
+  minutesPublisherId String?  @db.Uuid
   createdById  String         @db.Uuid
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
@@ -9037,6 +9040,7 @@ model Meeting {
   series    MeetingSeries?    @relation(fields: [seriesId], references: [id])
   attendees MeetingAttendee[]
   links     MeetingLink[]
+  minutes   MeetingMinutes[]
 
   @@unique([seriesId, occurrenceOn])
   @@index([startsAt])
@@ -9079,6 +9083,61 @@ model MeetingLink {
 
   @@index([meetingId])
   @@index([objectType, objectId])
+}
+
+// ---------------------------------------------------------------------------
+// M30-9 (docs/63 mục 3.4, 4.6): biên bản họp có phiên bản và dòng kết luận – giao việc.
+// Bản đã phát hành không sửa (trigger chặn); sửa = phiên bản mới. Dòng giữ workTaskId qua các phiên bản.
+// ---------------------------------------------------------------------------
+
+enum MeetingMinutesStatus {
+  NHAP
+  DA_PHAT_HANH
+}
+
+model MeetingMinutes {
+  id            String               @id @default(uuid()) @db.Uuid
+  meetingId     String               @db.Uuid
+  version       Int
+  status        MeetingMinutesStatus @default(NHAP)
+  agendaText    String?
+  opinions      String?
+  conclusions   String?
+  authorId      String               @db.Uuid
+  publishedById String?              @db.Uuid
+  publishedAt   DateTime?
+  /// Có phiên bản mới phát hành thay thế.
+  supersededAt  DateTime?
+  /// Tài liệu kho M28 lưu bản in (khi có). M30-9 chưa sinh bản in PDF.
+  storedDocumentId String?           @db.Uuid
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  meeting Meeting         @relation(fields: [meetingId], references: [id])
+  actions MeetingAction[]
+
+  @@unique([meetingId, version])
+  @@index([status])
+}
+
+/// Dòng kết luận – giao việc. Người ngoài chỉ ghi tên, không sinh việc. projectId mặc định theo cuộc họp.
+model MeetingAction {
+  id                   String           @id @default(uuid()) @db.Uuid
+  minutesId            String           @db.Uuid
+  sortOrder            Int
+  content              String
+  assigneeId           String?          @db.Uuid
+  externalAssigneeName String?
+  dueOn                DateTime?        @db.Date
+  priority             WorkTaskPriority @default(BINH_THUONG)
+  projectId            String?          @db.Uuid
+  /// Việc M20 đã sinh khi phát hành. Chép sang phiên bản sau để không sinh trùng.
+  workTaskId           String?          @db.Uuid
+
+  minutes MeetingMinutes @relation(fields: [minutesId], references: [id], onDelete: Cascade)
+
+  @@index([minutesId])
+  @@index([workTaskId])
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -35,7 +35,7 @@ function checklistTexts(value: Prisma.JsonValue): string[] {
   return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 50);
 }
 
-async function assignerContext(tx: Tx, userId: string): Promise<UserContext | null> {
+export async function assignerContext(tx: Tx, userId: string): Promise<UserContext | null> {
   const user = await tx.user.findUnique({ where: { id: userId }, include: { roles: true, grants: true } });
   if (!user || !user.active || user.external) return null;
   return {

@@ -24,6 +24,7 @@ export const TASK_SOURCE_LABELS: Record<string, string> = {
   DINH_KY: 'Định kỳ',
   BAO_CAO: 'Báo cáo',
   DOI_TUONG: 'Từ đối tượng',
+  CUOC_HOP: 'Từ cuộc họp', // M30-9
 };
 
 export const PROGRESS_MODE_LABELS: Record<string, string> = {
@@ -93,6 +94,7 @@ export const LINK_TYPE_LABELS: Record<string, string> = {
   CO_HOI_DU_THAU: 'Cơ hội dự thầu',
   SU_CO_AN_TOAN: 'Sự cố an toàn', // M23-5
   GIAY_PHEP_LAM_VIEC: 'Giấy phép làm việc', // M23-5b
+  CUOC_HOP: 'Cuộc họp', // M30-9
   KHAC: 'Khác',
 };
 
