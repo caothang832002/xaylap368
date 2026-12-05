@@ -66,7 +66,7 @@ ALTER TABLE "WorkTaskTransferLine" ADD CONSTRAINT "WorkTaskTransferLine_taskId_f
 ALTER TABLE "WorkTaskTransferLine" ADD CONSTRAINT "WorkTaskTransferLine_recurringTaskId_fkey" FOREIGN KEY ("recurringTaskId") REFERENCES "RecurringTask"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "WorkTaskTransferLine" ADD CONSTRAINT "WorkTaskTransferLine_fromUserId_fkey" FOREIGN KEY ("fromUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "WorkTaskTransferLine" ADD CONSTRAINT "WorkTaskTransferLine_toUserId_fkey" FOREIGN KEY ("toUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "WorkTaskTransferLine" ADD CONSTRAINT "WorkTaskTransferLine_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "WorkTaskEvent"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- eventId không khai khóa ngoại: WorkTaskEvent chặn TRUNCATE bằng trigger, khóa ngoại sẽ đổi lỗi đó thành lỗi khóa ngoại.
 
 -- Lô không sửa, không xóa (docs/63 mục 3.3, 4.5).
 CREATE FUNCTION "work_task_transfer_chi_them"() RETURNS trigger AS $$
