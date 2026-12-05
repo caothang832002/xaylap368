@@ -6488,6 +6488,8 @@ model WorkTask {
   pausedAt            DateTime?
   statusBeforePause   WorkTaskStatus?
   resultText          String?
+  /// M30-13 (docs/63 mục 3.6; PL-18): đề xuất AI "giao việc bằng giọng nói" mà người giao đã xem lại rồi bấm "Giao việc". Không có khóa ngoại (AiProposal là vết, không xóa).
+  aiProposalId        String?              @db.Uuid
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
@@ -6513,6 +6515,7 @@ model WorkTask {
   @@index([orgUnitId])
   @@index([periodicReportId])
   @@index([status])
+  @@index([aiProposalId])
 }
 
 model WorkTaskMember {

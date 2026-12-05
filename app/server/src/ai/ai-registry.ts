@@ -91,6 +91,16 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     nguoiQuyetDinh: 'Kết quả chỉ là danh sách tệp, trang để người hỏi mở; người hỏi đánh dấu đúng hoặc không đúng. AI không quyết định ai được xem gì.',
     luuVet: 'Bảng DocumentSearchLog (làm ở M28-7): câu hỏi, bộ lọc, nhà cung cấp, danh sách mã tài liệu đã trả, đánh giá.',
   },
+  // M30-13 (docs/63 mục 3.6, 4.9, 4.10; PL-17, PL-18 — CHUA-DOI-CHIEU): giao việc bằng giọng nói. Mức rủi ro do pháp chế 368 ghi (để trống).
+  {
+    ma: 'GIAO_VIEC_GIONG_NOI',
+    ten: 'Giao việc bằng giọng nói (điền sẵn hộp thoại Giao việc)',
+    phanHe: 'M30 — Giao việc',
+    mucDich: 'Từ câu nói (đã thành chữ) hoặc câu gõ của người giao, điền sẵn tiêu đề, người thực hiện, hạn, ưu tiên, dự án, người phối hợp, danh mục kiểm của hộp thoại Giao việc; chỗ mơ hồ để trống cho người giao chọn.',
+    duLieuDauVao: 'Câu nói đã thành chữ (có tên người; không lưu âm thanh ở máy chủ); danh sách người người nói được giao việc và dự án người nói xem được — chỉ dùng trong máy chủ. Nhà cung cấp ngoài (mặc định tắt) chỉ nhận câu nói, không nhận danh sách người dùng.',
+    nguoiQuyetDinh: 'Chính người giao việc xem lại, sửa từng ô có nhãn "AI điền" rồi bấm "Giao việc"; trợ lý và bộ soạn KHÔNG BAO GIỜ tự tạo việc. Máy chủ kiểm quyền, kiểm dữ liệu như giao tay.',
+    luuVet: 'Bảng AiProposal (chức năng GIAO_VIEC_GIONG_NOI): câu nói, nhà cung cấp, có gửi ra ngoài không, bản nháp từng trường kèm độ chắc chắn và chỗ mơ hồ; khi giao: các trường người giao đã sửa (giá trị AI → giá trị người) và mã việc; đóng không giao: "bỏ qua". WorkTask.aiProposalId.',
+  },
   // M22-4 (docs/55 mục 4.7): trợ lý hỏi đáp và hai dự báo theo quy tắc (không phải học máy — vẫn đăng ký để minh bạch).
   {
     ma: 'TRO_LY_HOI_DAP',

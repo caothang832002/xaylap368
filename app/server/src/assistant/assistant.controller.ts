@@ -4,7 +4,10 @@
 // - Tài khoản ngoài: lớp chặn M8-2 chặn mọi đường dẫn này (không thêm đường dẫn cho tài khoản ngoài); dịch vụ còn chặn lần nữa.
 import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import type { UserContext } from '../access/user-context.js';
+import { canAnywhere, type UserContext } from '../access/user-context.js';
+import { aiFunctionEnabled } from '../ai/document.controller.js';
+import { isAssignIntent, VOICE_TASK_FEATURE } from '../work/voice-task.js';
+import { draftTaskProposal } from '../work/voice-task.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -69,6 +72,24 @@ export class AssistantController {
   @Post('tro-ly/hoi')
   async ask(@CurrentUser() me: UserContext, @Body() body: unknown) {
     const input = parseInput(AskInput, body);
+    // M30-13 (docs/63 mục 4.9, docs/55 — "ý định soạn"): câu lệnh giao việc → soạn bản nháp để MỞ hộp thoại Giao việc điền sẵn.
+    // Trợ lý không bao giờ tạo việc; người dùng xem lại và bấm "Giao việc". Không có quyền giao việc thì xử lý như câu hỏi thường.
+    if (isAssignIntent(input.cauHoi)) {
+      await this.assistant.assertOpen(me);
+      if (!me.external && canAnywhere(me, 'GIAO_VIEC') && (await aiFunctionEnabled(this.prisma, VOICE_TASK_FEATURE))) {
+        const draft = await draftTaskProposal(this.prisma, me, { cauNoi: input.cauHoi, duAnId: input.duAnId ?? null, nguon: 'TRO_LY' });
+        const unclear = draft.banNhap.moHo.length;
+        return {
+          yDinh: 'SOAN_GIAO_VIEC' as const,
+          cauHoi: draft.cauNoi,
+          traLoi: `Đã soạn sẵn hộp thoại Giao việc từ câu của bạn${unclear ? `; còn ${unclear} chỗ chưa rõ cần bạn chọn` : ''}. Trợ lý không tự giao việc — mở hộp thoại, kiểm tra các ô "AI điền" rồi bấm "Giao việc".`,
+          deXuatId: draft.deXuatId,
+          banNhap: draft.banNhap,
+          nhaCungCap: draft.nhaCungCap,
+          duongDan: `cong-viec/giao?deXuat=${draft.deXuatId}`,
+        };
+      }
+    }
     return this.assistant.ask(me, input);
   }
 

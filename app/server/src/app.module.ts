@@ -101,6 +101,7 @@ import { WorkRecurringController } from './work/work-recurring.controller.js';
 import { PeriodicReportsController } from './work/periodic-reports.controller.js';
 import { WorkBoardController } from './work/work-board.controller.js';
 import { WorkTasksController } from './work/work.controller.js';
+import { VoiceTaskController } from './work/voice-task.controller.js';
 import { WorkloadController } from './work/workload.controller.js';
 import { WorkTransferController } from './work/work-transfer.controller.js';
 import { MeetingsController } from './work/meetings.controller.js';
@@ -318,6 +319,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     WorkBoardController, // M30-1: bảng Kanban, nhãn, bước chuyển (`cong-viec/bang`, `cong-viec/nhan` trước `cong-viec/:id`)
     WorkloadController, // M30-5: khối lượng việc (`cong-viec/khoi-luong` trước `cong-viec/:id`)
     WorkTransferController, // M30-6: chuyển giao hàng loạt (`cong-viec/chuyen-giao` trước `cong-viec/:id`)
+    VoiceTaskController, // M30-13: giao việc bằng giọng nói (`cong-viec/soan-tu-loi-noi` trước `cong-viec/:id`)
     WorkTasksController, // M20-1: giao việc — dữ liệu và API
     MeetingsController, // M30-8: cuộc họp — dữ liệu và API
     MeetingMinutesController, // M30-9: biên bản họp, giao việc từ biên bản

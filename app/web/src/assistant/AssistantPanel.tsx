@@ -6,13 +6,17 @@
 //   nhãn nhà cung cấp ("Trả lời theo mẫu câu, không gửi ra ngoài" hoặc tên nhà cung cấp), nút Đúng/Sai (PUT /tro-ly/luot/:id/danh-gia;
 //   câu "Sai" vào danh sách quản trị xem để sửa câu mẫu, từ điển). Câu trả lời bị thay vì có số không có nguồn (TC-PL-015) ghi rõ.
 // - Lịch sử: của CHÍNH người hỏi (GET /tro-ly/lich-su). Không gửi được thì báo lỗi tiếng Việt của máy chủ.
+// - M30-13 (docs/63 mục 4.9): câu lệnh "giao việc" → máy chủ trả bản nháp (yDinh SOAN_GIAO_VIEC); thẻ có nút mở hộp thoại Giao việc
+//   điền sẵn. Trợ lý không tự giao việc.
 // Giao diện không tự trả lời, không tính số: mọi số do máy chủ đọc qua lớp lọc phạm vi và che trường của người hỏi.
 import { Bot, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { errorText, Status, useLoad } from '../components/common';
-import { Button, DataTable, EmptyState, Notice, StatusBadge, TextArea, type Column } from '../components/ui';
+import { Button, ButtonLink, DataTable, EmptyState, Notice, StatusBadge, TextArea, type Column } from '../components/ui';
 import { VoiceButton } from '../diary/voice';
+import { href } from '../router';
+import { isAssignIntentTurn, type AssignIntentTurn } from '../work/voice-task';
 import {
   allSources, cellText, chronological, hasHiddenCells, providerLabel, sourceHref, type AssistantTurnView, type Rating, type SampleQuestion, type ToolCell,
   type ToolResult,
@@ -116,11 +120,30 @@ export function AnswerCard({ turn, onRated, onAsk }: { turn: AssistantTurnView; 
   );
 }
 
+/** Thẻ "ý định soạn" giao việc: chỉ mở hộp thoại Giao việc đã điền sẵn; người dùng kiểm tra rồi tự bấm "Giao việc". */
+export function AssignDraftCard({ turn }: { turn: AssignIntentTurn }) {
+  const d = turn.banNhap;
+  return (
+    <article className="tro-ly-luot" aria-label={`Giao việc: ${turn.cauHoi}`}>
+      <p className="tro-ly-hoi"><strong>Hỏi:</strong> {turn.cauHoi}</p>
+      <div className="tro-ly-tra-loi">
+        <p className="tro-ly-chu">{turn.traLoi}</p>
+        <ul className="ui-chu-phu">
+          <li>Việc: {d.tieuDe.giaTri ?? 'chưa rõ'}</li>
+          <li>Người thực hiện: {d.nguoiThucHien.giaTri?.hoTen ?? 'chưa rõ'}</li>
+          <li>Hạn: {d.han.giaTri ? d.han.giaTri.split('-').reverse().join('/') : 'chưa rõ'}</li>
+        </ul>
+        <ButtonLink href={href(turn.duongDan)}>Mở hộp thoại Giao việc</ButtonLink>
+      </div>
+    </article>
+  );
+}
+
 /** Nội dung trợ lý: ô hỏi, gợi ý, các lượt của phiên này; bấm "Lịch sử" xem các câu đã hỏi trước. */
 export function AssistantPanel({ projectId }: { projectId?: string | null }) {
   const samples = useLoad(() => api.get<{ cauHoi: SampleQuestion[] }>('/tro-ly/cau-hoi-mau'), []);
   const [question, setQuestion] = useState('');
-  const [turns, setTurns] = useState<AssistantTurnView[]>([]);
+  const [turns, setTurns] = useState<(AssistantTurnView | AssignIntentTurn)[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -143,8 +166,8 @@ export function AssistantPanel({ projectId }: { projectId?: string | null }) {
       const body: Record<string, string> = { cauHoi: q };
       if (sessionId) body.phienId = sessionId;
       if (projectId) body.duAnId = projectId;
-      const turn = await api.post<AssistantTurnView>('/tro-ly/hoi', body);
-      setSessionId(turn.phienId);
+      const turn = await api.post<AssistantTurnView | AssignIntentTurn>('/tro-ly/hoi', body);
+      if (!isAssignIntentTurn(turn)) setSessionId(turn.phienId);
       setTurns((list) => [...list, turn]);
       setQuestion('');
     } catch (e) {
@@ -159,7 +182,7 @@ export function AssistantPanel({ projectId }: { projectId?: string | null }) {
     void ask(question);
   };
 
-  const replace = (t: AssistantTurnView) => setTurns((list) => list.map((x) => (x.luotId === t.luotId ? t : x)));
+  const replace = (t: AssistantTurnView) => setTurns((list) => list.map((x) => (!isAssignIntentTurn(x) && x.luotId === t.luotId ? t : x)));
 
   // Trợ lý bị tắt, thiếu quyền, tài khoản ngoài: máy chủ từ chối câu hỏi mẫu → hiện đúng lời báo của máy chủ, không hiện ô hỏi.
   if (samples.error) return <Notice tone="cho">{samples.error}</Notice>;
@@ -186,9 +209,7 @@ export function AssistantPanel({ projectId }: { projectId?: string | null }) {
         </Status>
       )}
       <div className="tro-ly-cac-luot" aria-live="polite">
-        {turns.map((t) => (
-          <AnswerCard key={t.luotId} turn={t} onRated={replace} onAsk={(q) => void ask(q)} />
-        ))}
+        {turns.map((t) => (isAssignIntentTurn(t) ? <AssignDraftCard key={t.deXuatId} turn={t} /> : <AnswerCard key={t.luotId} turn={t} onRated={replace} onAsk={(q) => void ask(q)} />))}
         <div ref={endRef} />
       </div>
       <form className="tro-ly-o-hoi" onSubmit={submit}>

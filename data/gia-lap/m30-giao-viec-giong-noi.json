@@ -1,0 +1,375 @@
+{
+  "_ghiChu": "M30-13 (docs/63 mục 7 số 14): 20 câu giao việc tự soạn, dữ liệu GIẢ LẬP (tên người, dự án không có thật). Hôm nay cố định thứ Tư 02/12/2026; lịch làm việc thứ Hai–thứ Sáu. Người: Lê Văn Hùng và Phạm Quốc Hùng trùng tên Hùng (mơ hồ); không có ai tên Long.",
+  "homNay": "2026-12-02",
+  "lich": {
+    "ngayLamViec": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "ngayNghi": []
+  },
+  "nguoi": [
+    {
+      "id": "00000000-0000-4000-8000-000000000301",
+      "hoTen": "Nguyễn Văn Nam",
+      "capDuoi": true,
+      "cungDuAn": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000302",
+      "hoTen": "Trần Thị Lan",
+      "capDuoi": false,
+      "cungDuAn": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000303",
+      "hoTen": "Lê Văn Hùng",
+      "capDuoi": false,
+      "cungDuAn": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000304",
+      "hoTen": "Phạm Quốc Hùng",
+      "capDuoi": false,
+      "cungDuAn": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000305",
+      "hoTen": "Đỗ Thị Hoa",
+      "capDuoi": false,
+      "cungDuAn": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000306",
+      "hoTen": "Vũ Minh Tuấn",
+      "capDuoi": true,
+      "cungDuAn": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000307",
+      "hoTen": "Hoàng Thị Mai",
+      "capDuoi": false,
+      "cungDuAn": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000308",
+      "hoTen": "Bùi Văn Hưng",
+      "capDuoi": false,
+      "cungDuAn": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000309",
+      "hoTen": "Ngô Đức Minh",
+      "capDuoi": false,
+      "cungDuAn": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000310",
+      "hoTen": "Đặng Phương Thảo",
+      "capDuoi": false,
+      "cungDuAn": false
+    }
+  ],
+  "duAn": [
+    {
+      "id": "00000000-0000-4000-8000-000000000401",
+      "ma": "CT-001",
+      "ten": "Cầu Sông Xanh"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000402",
+      "ma": "CT-002",
+      "ten": "Trường học Hòa Bình"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000403",
+      "ma": "CT-003",
+      "ten": "Đường liên xã Tân Lập"
+    }
+  ],
+  "cau": [
+    {
+      "cau": "Giao anh Nam lập báo cáo tuần trước thứ sáu, gấp",
+      "mongDoi": {
+        "tieuDe": "Lập báo cáo tuần",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000301",
+        "han": "2026-12-04",
+        "uuTien": "KHAN",
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Nhờ chị Lan kiểm tra hồ sơ thanh toán dự án Cầu Sông Xanh ngày mai",
+      "mongDoi": {
+        "tieuDe": "Kiểm tra hồ sơ thanh toán",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000302",
+        "han": "2026-12-03",
+        "uuTien": null,
+        "duAn": "00000000-0000-4000-8000-000000000401",
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Phân công Tuấn đổ bê tông móng M1 trong 3 ngày",
+      "mongDoi": {
+        "tieuDe": "Đổ bê tông móng M1",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000306",
+        "han": "2026-12-07",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Yêu cầu anh Minh làm báo cáo an toàn tuần sau, quan trọng",
+      "mongDoi": {
+        "tieuDe": "Báo cáo an toàn",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000309",
+        "han": "2026-12-11",
+        "uuTien": "CAO",
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao cho Thảo rà soát hợp đồng thầu phụ, phối hợp với chị Hoa, hạn 15/12",
+      "mongDoi": {
+        "tieuDe": "Rà soát hợp đồng thầu phụ",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000310",
+        "han": "2026-12-15",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": [
+          "00000000-0000-4000-8000-000000000305"
+        ],
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao anh Nam chuẩn bị hồ sơ nghiệm thu gồm: biên bản, ảnh hiện trường và bản vẽ hoàn công, trước 20/12",
+      "mongDoi": {
+        "tieuDe": "Chuẩn bị hồ sơ nghiệm thu",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000301",
+        "han": "2026-12-20",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": [
+          "Biên bản",
+          "Ảnh hiện trường",
+          "Bản vẽ hoàn công"
+        ],
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao anh Hùng kiểm tra cốp pha hôm nay",
+      "mongDoi": {
+        "tieuDe": "Kiểm tra cốp pha",
+        "nguoiThucHien": null,
+        "han": "2026-12-02",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": [
+          "nguoiThucHien"
+        ]
+      }
+    },
+    {
+      "cau": "Nhờ anh Long đo đạc mặt bằng ngày kia",
+      "mongDoi": {
+        "tieuDe": "Đo đạc mặt bằng",
+        "nguoiThucHien": null,
+        "han": "2026-12-04",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": [
+          "nguoiThucHien"
+        ]
+      }
+    },
+    {
+      "cau": "Giao chị Mai tổng hợp khối lượng cuối tháng",
+      "mongDoi": {
+        "tieuDe": "Tổng hợp khối lượng",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000307",
+        "han": "2026-12-31",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao Lan gửi công văn cho chủ đầu tư thứ hai tuần sau",
+      "mongDoi": {
+        "tieuDe": "Gửi công văn cho chủ đầu tư",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000302",
+        "han": "2026-12-07",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao anh Tuấn lắp dựng giàn giáo công trình Trường học Hòa Bình trước 10/12, khẩn",
+      "mongDoi": {
+        "tieuDe": "Lắp dựng giàn giáo",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000306",
+        "han": "2026-12-10",
+        "uuTien": "KHAN",
+        "duAn": "00000000-0000-4000-8000-000000000402",
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao anh Nam kiểm tra thép CT-003 ngày 9 tháng 12",
+      "mongDoi": {
+        "tieuDe": "Kiểm tra thép",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000301",
+        "han": "2026-12-09",
+        "uuTien": null,
+        "duAn": "00000000-0000-4000-8000-000000000403",
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao chị Hoa làm hồ sơ dự thầu, hạn chót sắp tới",
+      "mongDoi": {
+        "tieuDe": "Hồ sơ dự thầu",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000305",
+        "han": null,
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": [
+          "han"
+        ]
+      }
+    },
+    {
+      "cau": "Nhờ Minh cập nhật tiến độ dự án Đường liên xã Tân Lập trong tuần, cùng với Thảo",
+      "mongDoi": {
+        "tieuDe": "Cập nhật tiến độ",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000309",
+        "han": "2026-12-04",
+        "uuTien": null,
+        "duAn": "00000000-0000-4000-8000-000000000403",
+        "phoiHop": [
+          "00000000-0000-4000-8000-000000000310"
+        ],
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao anh Nam xử lý kiến nghị của tư vấn giám sát sáng mai",
+      "mongDoi": {
+        "tieuDe": "Xử lý kiến nghị của tư vấn giám sát",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000301",
+        "han": "2026-12-03",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao chị Lan đối chiếu công nợ nhà cung cấp trong 5 ngày, ưu tiên",
+      "mongDoi": {
+        "tieuDe": "Đối chiếu công nợ nhà cung cấp",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000302",
+        "han": "2026-12-09",
+        "uuTien": "CAO",
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao anh Hưng sửa máy trộn bê tông ngày 3/1",
+      "mongDoi": {
+        "tieuDe": "Sửa máy trộn bê tông",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000308",
+        "han": "2027-01-03",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Phân công anh Tuấn dọn vệ sinh công trường hôm nay, phối hợp cùng anh Minh và chị Lan",
+      "mongDoi": {
+        "tieuDe": "Dọn vệ sinh công trường",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000306",
+        "han": "2026-12-02",
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": [
+          "00000000-0000-4000-8000-000000000309",
+          "00000000-0000-4000-8000-000000000302"
+        ],
+        "danhMuc": null,
+        "moHo": []
+      }
+    },
+    {
+      "cau": "Giao lập kế hoạch tiến độ tháng 12",
+      "mongDoi": {
+        "tieuDe": "Lập kế hoạch tiến độ tháng 12",
+        "nguoiThucHien": null,
+        "han": null,
+        "uuTien": null,
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": [
+          "nguoiThucHien",
+          "han"
+        ]
+      }
+    },
+    {
+      "cau": "Nhờ em Thảo gọi điện cho nhà cung cấp xi măng chiều nay, gấp",
+      "mongDoi": {
+        "tieuDe": "Gọi điện cho nhà cung cấp xi măng",
+        "nguoiThucHien": "00000000-0000-4000-8000-000000000310",
+        "han": "2026-12-02",
+        "uuTien": "KHAN",
+        "duAn": null,
+        "phoiHop": null,
+        "danhMuc": null,
+        "moHo": []
+      }
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 // M20-3 (docs/53 mục 6.1): giao việc — trang riêng để dùng được trên điện thoại rộng 390px.
 // Việc không gắn dự án thì không đính kèm tệp (tệp bắt buộc thuộc một dự án).
-import { useEffect, useState } from 'react';
+// M30-13 (docs/63 mục 4.9, 6.8): giao bằng lời nói — nói (micro của trình duyệt) hoặc gõ một câu, máy chủ soạn bản nháp điền sẵn
+// các ô; ô do AI điền có viền nét đứt và nhãn "AI điền"; chỗ mơ hồ hiện dưới ô kèm danh sách chọn. Chỉ khi người giao bấm "Giao việc"
+// mới tạo việc (kèm aiDeXuatId). Rời trang mà không giao → bản nháp ghi "bỏ qua". Trợ lý mở trang này bằng `?deXuat=<mã>`.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { errorText, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, CheckInput, DateInput, FormActions, FormSection, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui';
@@ -12,6 +15,8 @@ import { workLinkFromTask } from '../schedule/cost-center-model';
 import { TaskPrefillNotice, useTaskPrefill } from '../schedule/task-prefill';
 import { OverloadDialog } from '../work/OverloadDialog';
 import { levelHintText, minutesFromHours, overloadFromError, type LevelHint, type OverloadWarning } from '../work/workload';
+import { appendSpoken, VoiceButton } from '../diary/voice';
+import { AI_FILLED_LABEL, applyDraft, asWorkPerson, draftIdFromHash, type DraftFieldName, type DraftResponse, type TaskDraft, type VoiceConfig } from '../work/voice-task';
 
 interface ProjectOption {
   id: string;
@@ -46,6 +51,66 @@ export function WorkAssignPage() {
   const [overload, setOverload] = useState<OverloadWarning[] | null>(null);
   const [levelHint, setLevelHint] = useState<LevelHint | null>(null);
   const estimate = minutesFromHours(hours);
+  // M30-13: giao bằng lời nói.
+  const voiceConfig = useLoad(() => api.get<VoiceConfig>('/cau-hinh/giao-viec-giong-noi').catch(() => null), []);
+  const [spoken, setSpoken] = useState('');
+  const [drafting, setDrafting] = useState(false);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [aiFields, setAiFields] = useState<DraftFieldName[]>([]);
+  const [unclear, setUnclear] = useState<TaskDraft['moHo']>([]);
+  const pendingDraft = useRef<string | null>(null);
+  const dismiss = (id: string | null) => {
+    if (id) void api.post(`/cong-viec/soan-tu-loi-noi/${id}/bo-qua`, {}).catch(() => undefined);
+  };
+  const touch = (name: DraftFieldName) => setAiFields((rows) => rows.filter((row) => row !== name));
+  const applyResponse = (res: DraftResponse) => {
+    if (pendingDraft.current && pendingDraft.current !== res.deXuatId) dismiss(pendingDraft.current);
+    pendingDraft.current = res.deXuatId;
+    setDraftId(res.deXuatId);
+    const applied = applyDraft(res.banNhap);
+    if (applied.title !== null) setTitle(applied.title);
+    if (applied.assignee) setAssignee(applied.assignee);
+    if (applied.due !== null) setDue(applied.due);
+    if (applied.priority !== null) setPriority(applied.priority);
+    if (applied.projectId !== null) setProjectId(applied.projectId);
+    if (applied.helpers) setHelpers(applied.helpers.filter((p) => p.id !== applied.assignee?.id));
+    if (applied.lines) setLines(applied.lines);
+    setAiFields(applied.aiFields);
+    setUnclear(res.banNhap.moHo);
+  };
+  useEffect(() => {
+    const fromAssistant = draftIdFromHash(window.location.hash);
+    if (fromAssistant) {
+      api.get<DraftResponse & { daXemLai: boolean }>(`/cong-viec/soan-tu-loi-noi/${fromAssistant}`)
+        .then((res) => {
+          if (res.daXemLai) setError('Bản nháp giao việc này đã được dùng hoặc đã bỏ qua.');
+          else {
+            setSpoken(res.cauNoi);
+            applyResponse(res);
+          }
+        })
+        .catch((e) => setError(errorText(e)));
+    }
+    return () => dismiss(pendingDraft.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const fillFromSpeech = async () => {
+    if (spoken.trim().length < 2) {
+      setError('Nói hoặc gõ câu giao việc trước.');
+      return;
+    }
+    setError(null);
+    setDrafting(true);
+    try {
+      applyResponse(await api.post<DraftResponse>('/cong-viec/soan-tu-loi-noi', { cauNoi: spoken.trim(), duAnId: projectId || undefined }));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setDrafting(false);
+    }
+  };
+  const isAi = (name: DraftFieldName) => aiFields.includes(name);
+  const unclearOf = (name: DraftFieldName) => unclear.filter((row) => row.truong === name);
   useEffect(() => {
     setLevelHint(null);
     if (!assignee || !due || me.data?.id === assignee.id || estimate === undefined) return;
@@ -61,6 +126,8 @@ export function WorkAssignPage() {
   const exclude = [assignee?.id, ...helpers.map((p) => p.id), ...watchers.map((p) => p.id)].filter((id): id is string => Boolean(id));
   const pick = (person: WorkPerson, role: 'lam' | 'phoi' | 'theo') => {
     if (role === 'lam') {
+      touch('nguoiThucHien');
+      setUnclear((rows) => rows.filter((row) => row.truong !== 'nguoiThucHien'));
       setAssignee(person);
       setHelpers((rows) => rows.filter((row) => row.id !== person.id));
       setWatchers((rows) => rows.filter((row) => row.id !== person.id));
@@ -68,6 +135,7 @@ export function WorkAssignPage() {
     }
     if (assignee?.id === person.id) return;
     if (role === 'phoi') {
+      touch('phoiHop');
       setWatchers((rows) => rows.filter((row) => row.id !== person.id));
       setHelpers((rows) => (rows.some((row) => row.id === person.id) ? rows : [...rows, person]));
     } else {
@@ -118,7 +186,9 @@ export function WorkAssignPage() {
         canDuyetKetQua: self ? false : undefined,
         gioUocTinhPhut: estimate ?? undefined,
         xacNhanQuaTai: xacNhanQuaTai || undefined,
+        aiDeXuatId: draftId ?? undefined,
       });
+      pendingDraft.current = null;
       setOverload(null);
       setCreatedId(created.id);
       // M22-1 (docs/55 mục 4.1): việc giao từ trung tâm điều hành — ghi "đã giao việc" kèm mã việc. Việc đã tạo; lỗi ghi trạng thái không chặn.
@@ -166,26 +236,55 @@ export function WorkAssignPage() {
       )}
       {error && <Notice tone="loi">{error}{createdId && <> <a href={href(`cong-viec/${createdId}`)}>Mở việc đã giao</a></>}</Notice>}
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        {voiceConfig.data?.khaDung && (
+          <FormSection title="Giao bằng lời nói">
+            <div className="ui-dong-lap">
+              <TextArea
+                label="Câu giao việc"
+                value={spoken}
+                onChange={(e) => setSpoken(e.target.value)}
+                hint='Ví dụ: "Giao anh Nam lập báo cáo tuần trước thứ sáu, gấp". Phần mềm chỉ điền sẵn các ô, anh/chị kiểm tra rồi bấm "Giao việc".'
+              />
+              <div className="ui-thanh">
+                {voiceConfig.data.batNutMicro && <VoiceButton label="Nói" onText={(text) => setSpoken((current) => appendSpoken(current, text))} />}
+                <Button type="button" variant="phu" disabled={drafting} onClick={() => void fillFromSpeech()}>{drafting ? 'Đang điền…' : 'Điền sẵn từ câu nói'}</Button>
+              </div>
+              {voiceConfig.data.batNutMicro && <p className="ui-chu-phu">{voiceConfig.data.ghiChuNhanDang}</p>}
+            </div>
+          </FormSection>
+        )}
         <FormSection title="Nội dung">
-          <TextInput label="Tiêu đề" value={title} onChange={(e) => setTitle(e.target.value)} required />
+          <AiMark on={isAi('tieuDe')} unclear={unclearOf('tieuDe')}>
+            <TextInput label="Tiêu đề" value={title} onChange={(e) => { touch('tieuDe'); setTitle(e.target.value); }} required />
+          </AiMark>
           <TextArea label="Mô tả" value={description} onChange={(e) => setDescription(e.target.value)} />
-          <DateInput label="Hạn" value={due} onChange={(e) => setDue(e.target.value)} required />
+          <AiMark on={isAi('han')} unclear={unclearOf('han')}>
+            <DateInput label="Hạn" value={due} onChange={(e) => { touch('han'); setDue(e.target.value); }} required />
+          </AiMark>
           <TextInput label="Giờ ước tính" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} hint="Số giờ làm (ví dụ 4 hoặc 1,5); để trống nếu chưa ước tính." error={estimate === undefined ? 'Phải là số giờ lớn hơn 0.' : undefined} />
-          <SelectInput label="Mức ưu tiên" value={priority} onChange={(e) => setPriority(e.target.value)}>
-            {Object.entries(TASK_PRIORITY_LABELS).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
-          </SelectInput>
-          <SelectInput label="Dự án" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <AiMark on={isAi('uuTien')}>
+            <SelectInput label="Mức ưu tiên" value={priority} onChange={(e) => { touch('uuTien'); setPriority(e.target.value); }}>
+              {Object.entries(TASK_PRIORITY_LABELS).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
+            </SelectInput>
+          </AiMark>
+          <AiMark on={isAi('duAn')} unclear={unclearOf('duAn')}>
+          <SelectInput label="Dự án" value={projectId} onChange={(e) => { touch('duAn'); setProjectId(e.target.value); }}>
             <option value="">Không gắn dự án</option>
             {preset.duAnId && !(projects.data ?? []).some((p) => p.id === preset.duAnId) && <option value={preset.duAnId}>Dự án đã gắn</option>}
             {(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
           </SelectInput>
+          </AiMark>
           <CheckInput checked={priv} onChange={(e) => setPriv(e.target.checked)}>Việc riêng tư</CheckInput>
         </FormSection>
         <FormSection title="Người">
           <div className="ui-dong-lap">
-            <p>Người thực hiện: <strong>{assignee?.hoTen ?? 'Chưa chọn'}</strong></p>
+            <AiMark on={isAi('nguoiThucHien')} unclear={unclearOf('nguoiThucHien')} onChoose={(person) => pick(asWorkPerson(person), 'lam')}>
+              <p>Người thực hiện: <strong>{assignee?.hoTen ?? 'Chưa chọn'}</strong></p>
+            </AiMark>
             {hintText && <Notice tone={hintText.tone} passive>{hintText.text}</Notice>}
-            <Chosen title="Phối hợp" rows={helpers} onRemove={(id) => setHelpers((rows) => rows.filter((row) => row.id !== id))} />
+            <AiMark on={isAi('phoiHop')} unclear={unclearOf('phoiHop')} onChoose={(person) => pick(asWorkPerson(person), 'phoi')}>
+              <Chosen title="Phối hợp" rows={helpers} onRemove={(id) => { touch('phoiHop'); setHelpers((rows) => rows.filter((row) => row.id !== id)); }} />
+            </AiMark>
             <Chosen title="Theo dõi" rows={watchers} onRemove={(id) => setWatchers((rows) => rows.filter((row) => row.id !== id))} />
             <PersonSearch
               duAnId={projectId || null}
@@ -200,9 +299,10 @@ export function WorkAssignPage() {
         </FormSection>
         <FormSection title="Danh mục kiểm và tệp">
           <div className="ui-dong-lap">
+            {isAi('danhMuc') && <p className="gv-ai-nhan">{AI_FILLED_LABEL}</p>}
             {lines.map((line, index) => (
               <div className="ui-thanh" key={index}>
-                <TextInput label={`Mục kiểm ${index + 1}`} value={line} onChange={(e) => setLines(lines.map((row, i) => (i === index ? e.target.value : row)))} />
+                <TextInput label={`Mục kiểm ${index + 1}`} value={line} onChange={(e) => { touch('danhMuc'); setLines(lines.map((row, i) => (i === index ? e.target.value : row))); }} />
                 {lines.length > 1 && <Button type="button" variant="chu" onClick={() => setLines(lines.filter((_, i) => i !== index))}>Bỏ</Button>}
               </div>
             ))}
@@ -224,6 +324,30 @@ export function WorkAssignPage() {
       </form>
       <OverloadDialog warnings={overload} busy={busy} onConfirm={() => void submit(true)} onClose={() => setOverload(null)} />
     </section>
+  );
+}
+
+/** Ô do AI điền: viền nét đứt và nhãn "AI điền — kiểm tra lại"; chỗ mơ hồ hiện ngay dưới ô (kèm danh sách chọn người nếu có). */
+function AiMark({ on, unclear = [], onChoose, children }: { on: boolean; unclear?: TaskDraft['moHo']; onChoose?: (person: { id: string; hoTen: string }) => void; children: ReactNode }) {
+  return (
+    <div className={on ? 'gv-ai-dien' : undefined}>
+      {children}
+      {on && <p className="gv-ai-nhan">{AI_FILLED_LABEL}</p>}
+      {unclear.map((row, index) => (
+        <Notice key={index} tone="cho" passive>
+          {row.ghiChu}
+          {row.luaChon && onChoose && (
+            <span className="ui-thanh">
+              {row.luaChon.map((person) => (
+                <Button key={person.id} type="button" small variant="phu" onClick={() => onChoose(person)}>
+                  Chọn {person.hoTen}{person.tenDonVi ? ` (${person.tenDonVi})` : ''}
+                </Button>
+              ))}
+            </span>
+          )}
+        </Notice>
+      ))}
+    </div>
   );
 }
 

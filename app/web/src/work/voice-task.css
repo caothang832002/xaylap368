@@ -1,0 +1,15 @@
+/* M30-13 (docs/63 mục 6.8): ô do AI điền trong hộp thoại Giao việc — viền nét đứt kèm nhãn chữ (không chỉ dựa vào màu).
+   Chỉ dùng biến màu của theme.css. */
+.gv-ai-dien {
+  border: 2px dashed var(--mau-chinh);
+  border-radius: var(--bo-goc);
+  padding: 6px 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.gv-ai-nhan {
+  margin: 4px 0 0;
+  color: var(--tin);
+  font-size: var(--co-chu-nho);
+  font-weight: 600;
+}

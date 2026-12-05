@@ -231,3 +231,36 @@ export function registerAssistantProvider(provider: AssistantProvider): () => vo
 export function registeredAssistantProviders(): AssistantProvider[] {
   return [...assistantProviders.values()];
 }
+
+// ---------------------------------------------------------------- M30-13: nhà cung cấp soạn bản nháp giao việc từ câu nói
+
+/** Bản nháp thô — nhà cung cấp chỉ trả TÊN người, tên dự án như trong câu; máy chủ tự ghép (src/work/voice-task.ts resolveRawDraft). */
+export interface TaskDraftRaw {
+  tieuDe?: string | null;
+  tenNguoiThucHien?: string | null;
+  han?: string | null;
+  uuTien?: 'KHAN' | 'CAO' | null;
+  tenDuAn?: string | null;
+  tenPhoiHop?: string[] | null;
+  danhMuc?: string[] | null;
+}
+
+/**
+ * docs/63 mục 4.9: nhà cung cấp mô hình ngôn ngữ (tại chỗ hoặc ngoài) cho "giao việc bằng giọng nói". CHỈ nhận câu nói và ngày hôm
+ * nay — KHÔNG nhận danh sách người dùng, dự án. Bản ngoài chỉ được gọi khi cấu hình `troLyAi.choPhepNhaCungCapNgoai` bật (mặc định tắt).
+ */
+export type TaskDraftProvider = Pick<AiProvider, 'code' | 'name' | 'external'> & {
+  draftTask(text: string, context: { homNay: string }): Promise<TaskDraftRaw>;
+};
+
+const taskDraftProviders = new Map<string, TaskDraftProvider>();
+
+export function registerTaskDraftProvider(provider: TaskDraftProvider): () => void {
+  if (provider.code === 'MAU_CAU') throw new Error('Mã MAU_CAU dành cho nhà cung cấp mặc định.');
+  taskDraftProviders.set(provider.code, provider);
+  return () => void taskDraftProviders.delete(provider.code);
+}
+
+export function registeredTaskDraftProviders(): TaskDraftProvider[] {
+  return [...taskDraftProviders.values()];
+}

@@ -197,6 +197,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Lô chỉ thêm, không sửa, không xóa. Lý do "nghỉ phép" không ghi loại nghỉ. ' + KEEP_DOCUMENT,
   },
+  // M30-13 (docs/63 mục 4.9, 4.10; PL-17): câu nói giao việc (đã thành chữ) và bản nháp AI. Thời hạn lưu chờ pháp chế (M8-3).
+  {
+    ma: 'GIAO_VIEC_GIONG_NOI', chuThe: 'NGUOI_DUNG', ten: 'Câu nói giao việc và bản nháp AI điền sẵn (AiProposal chức năng GIAO_VIEC_GIONG_NOI)',
+    truong: ['AiProposal.inputText', 'AiProposal.output', 'AiProposal.reviewed', 'AiProposal.requestedById', 'WorkTask.aiProposalId'],
+    mucDich: 'Lưu vết đề xuất AI điền sẵn hộp thoại Giao việc và phần người giao đã sửa (PL-18).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Không lưu âm thanh ở máy chủ. Nhận dạng giọng nói của trình duyệt có thể gửi âm thanh tới máy chủ của hãng trình duyệt — màn hình ghi rõ cạnh nút micro; cấu hình giaoViecGiongNoi.batNutMicro để tắt. Nhà cung cấp AI ngoài mặc định tắt và không nhận danh sách người dùng.',
+  },
   // M20-6 (docs/53 mục 4.9; PL-17): bộ chỉ tiêu cá nhân là dữ liệu về người lao động. Thời hạn lưu chờ pháp chế.
   {
     ma: 'NHAN_VIEN_KPI_CA_NHAN', chuThe: 'NHAN_VIEN', ten: 'Bộ chỉ tiêu KPI cá nhân và kết quả',

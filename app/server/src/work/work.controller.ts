@@ -22,6 +22,8 @@ import { generateRecurringTasks } from './work-generate.js';
 import { LINK_TYPES, presentLink } from './work-links.js';
 import { syncCorrespondenceOnTaskDone } from '../correspondence/routing-sync.js';
 import { OVERLOAD_EVENT_NOTE, OVERLOAD_MESSAGE, taskAssignWarning } from './workload.controller.js';
+import { VOICE_TASK_FEATURE, editedFields } from './voice-task.js';
+import type { StoredVoiceOutput } from './voice-task.controller.js';
 
 const PRIORITIES = ['THAP', 'BINH_THUONG', 'CAO', 'KHAN'] as const;
 const MODES = ['NHAP_TAY', 'THEO_VIEC_CON', 'THEO_DANH_MUC', 'TU_NHAP', 'KHOI_LUONG', 'DANH_MUC_KIEM', 'VIEC_CON_TY_TRONG', 'THOI_GIAN'] as const;
@@ -75,6 +77,8 @@ const CreateInput = z.object({
   // M30-5 (docs/63 mục 3.1, 4.4): giờ ước tính (phút) và xác nhận giao khi người nhận quá tải.
   gioUocTinhPhut: z.number().int().min(1, 'Giờ ước tính phải lớn hơn 0.').max(1_000_000, 'Giờ ước tính quá lớn.').optional(),
   xacNhanQuaTai: z.boolean().optional(),
+  // M30-13 (docs/63 mục 3.6, 4.9): bản nháp "giao việc bằng giọng nói" người giao đã xem lại.
+  aiDeXuatId: zUuid.optional(),
 });
 const EditInput = z.object({
   tieuDe: zText(300, 'Phải ghi tiêu đề việc.').optional(),
@@ -341,6 +345,14 @@ export class WorkTasksController {
     // có xacNhanQuaTai. Không chặn. Tự giao cho mình thì không cảnh báo. Ngưỡng trống (mặc định) thì không bao giờ cảnh báo.
     const overload = input.nguoiThucHienId === me.userId ? null : await taskAssignWarning(this.prisma, input.nguoiThucHienId, { estimatedMinutes: input.gioUocTinhPhut ?? null, startDay: startIso, dueAt: input.han.at });
     if (overload && input.xacNhanQuaTai !== true) throw new ConflictException({ message: OVERLOAD_MESSAGE, canhBao: overload, canXacNhanQuaTai: true });
+    // M30-13 (docs/63 mục 4.9; PL-18): việc giao từ bản nháp AI — đề xuất phải là của chính người giao, chưa dùng, đúng chức năng.
+    let voice: StoredVoiceOutput | null = null;
+    if (input.aiDeXuatId) {
+      const proposal = await this.prisma.aiProposal.findUnique({ where: { id: input.aiDeXuatId } });
+      if (!proposal || proposal.feature !== VOICE_TASK_FEATURE || proposal.requestedById !== me.userId) throw new BadRequestException('Không tìm thấy bản nháp giao việc của bạn.');
+      if (proposal.reviewedAt) throw new ConflictException('Bản nháp giao việc này đã được dùng hoặc đã bỏ qua.');
+      voice = proposal.output as unknown as StoredVoiceOutput;
+    }
     const config = await giaoViecConfig(this.prisma);
     const created = await this.prisma.$transaction(async (tx) => {
       let projectId = input.duAnId ?? null;
@@ -384,6 +396,7 @@ export class WorkTasksController {
           source: input.nguon ?? 'TAY',
           reviewerId: input.nguoiDuyetKetQuaId ?? null,
           recurringTaskId: input.mauDinhKyId ?? null,
+          aiProposalId: input.aiDeXuatId ?? null,
           members: { create: members },
           checks: { create: (input.danhMuc ?? []).map((item, index) => ({ sortOrder: index, content: item.noiDung, weight: item.tyTrong ?? 1 })) },
           links: { create: (input.lienKet ?? []).map((link) => ({ objectType: link.loai, objectId: link.ma, label: link.nhan })) },
@@ -393,6 +406,23 @@ export class WorkTasksController {
         data: { taskId: task.id, kind: 'GIAO', actorId: me.userId, content: overload ? `${reception.note ? `${reception.note} ` : ''}${OVERLOAD_EVENT_NOTE}` : reception.note, after: { trangThai: reception.status, ...(overload ? { quaTai: true } : {}) } },
       });
       if (task.parentId) await this.refreshParent(tx, task.id);
+      if (input.aiDeXuatId && voice) {
+        // Ghi vào AiProposal.reviewed trường nào người giao đã sửa (giá trị AI → giá trị người). Gửi hai lần → lần sau bị từ chối.
+        const edits = editedFields(voice.banNhap, {
+          tieuDe: input.tieuDe,
+          nguoiThucHienId: input.nguoiThucHienId,
+          han: vnDate(input.han.at),
+          uuTien: input.uuTien ?? 'BINH_THUONG',
+          duAnId: input.duAnId ?? null,
+          phoiHop: input.phoiHop ?? [],
+          danhMuc: (input.danhMuc ?? []).map((item) => item.noiDung),
+        });
+        const marked = await tx.aiProposal.updateMany({
+          where: { id: input.aiDeXuatId, reviewedAt: null },
+          data: { reviewed: { ketQua: 'GIAO_VIEC', viecId: task.id, soViec: task.number, ...edits } as unknown as Prisma.InputJsonValue, reviewedById: me.userId, reviewedAt: new Date() },
+        });
+        if (marked.count !== 1) throw new ConflictException('Bản nháp giao việc này đã được dùng hoặc đã bỏ qua.');
+      }
       return task.id;
     });
     return this.detail(me, created);
@@ -1196,6 +1226,7 @@ export class WorkTasksController {
       soLanGiaHan: task.extensionCount,
       soLanTraLai: task.returnCount,
       nguon: task.source,
+      aiDeXuatId: task.aiProposalId,
       nguoiDuyetKetQuaId: task.reviewerId,
       ketQua: task.resultText,
       danhMuc: task.checks.map((item) => ({ id: item.id, thuTu: item.sortOrder, noiDung: item.content, xong: item.done, lyDoBoQua: item.skipReason, tyTrong: item.weight, boQua: item.skipped })),
