@@ -36,6 +36,9 @@ export interface DocLine {
   id: string; thuTu: number; tenHang: string; donVi: string | null; soLuong: string | null; donGia: string | null; thanhTien: string | null;
   doTinCay: { ten: DocCell | null; donVi: DocCell | null; soLuong: DocCell | null; donGia: DocCell | null; thanhTien: DocCell | null };
   khoi: number | null; vatTuId: string | null; cachGhep: string | null; dongDonMuaId: string | null; heSoQuyDoi: string | null; soLuongThucNhan: string | null;
+  // M22-9b: chỉ có ở lần đọc phiếu đề nghị vật tư (máy chủ M22-9 trả thêm).
+  ngayCan?: string | null; hangMucId?: string | null; dongBoqKey?: string | null; hangMucTrenPhieu?: string | null; ghiChu?: string | null;
+  doTinCayThem?: { ngayCan: DocCell | null; hangMuc: DocCell | null; ghiChu: DocCell | null };
 }
 export interface DocWarning { ma: string; noiDung: string; dong?: number | null }
 export interface DocBlock { khoi: number; trang: number; chu: string; doTinCay: number; mau: ConfidenceColor; khung: { x: number; y: number; w: number; h: number } | null }
@@ -45,9 +48,16 @@ export interface DocDetail {
   truong: Record<string, DocField | undefined>; cacMaSoThue: string[]; dong: DocLine[]; nhaCungCapId: string | null; nhaCungCap: string | null;
   donMuaId: string | null; donMua: { id: string; so: string } | null; khoId: string | null; canhBao: DocWarning[]; luuY: string[];
   nguong: { vang: number; do: number }; khoiChu: DocBlock[]; vanBanTho: string | null; loi: string | null; phieuNhapId: string | null; hoaDonId: string | null; taoLuc: string;
+  /** M22-9b: đề xuất vật tư nháp đã tạo từ lần đọc phiếu đề nghị. */
+  deXuatId?: string | null;
 }
 
 export const confidencePercent = (basisPoints: number): string => `${Math.round(basisPoints / 100)}%`;
+
+export type DocLineKey =
+  | 'vatTuId' | 'dongDonMuaId' | 'tenHang' | 'donVi' | 'soLuong' | 'donGia' | 'thanhTien' | 'heSoQuyDoi' | 'soLuongThucNhan'
+  // M22-9b: các cột của đề xuất vật tư.
+  | 'ngayCan' | 'hangMucId' | 'dongBoqKey' | 'ghiChu';
 
 /** Ô nhập đang sửa: chỉ giữ giá trị người kiểm đã gõ khác giá trị máy chủ trả. */
 export interface DocEdits {
@@ -56,17 +66,59 @@ export interface DocEdits {
   donMuaId?: string | null;
   khoId?: string | null;
   truong: Record<string, string>;
-  dong: Record<string, Partial<Record<'vatTuId' | 'dongDonMuaId' | 'tenHang' | 'donVi' | 'soLuong' | 'donGia' | 'thanhTien' | 'heSoQuyDoi' | 'soLuongThucNhan', string | null>>>;
+  dong: Record<string, Partial<Record<DocLineKey, string | null>>>;
 }
 export const emptyDocEdits = (): DocEdits => ({ truong: {}, dong: {} });
 
-const lineOriginal = (line: DocLine, key: keyof DocEdits['dong'][string]): string | null => {
-  const map: Record<string, string | null> = {
+const lineOriginal = (line: DocLine, key: DocLineKey): string | null => {
+  const map: Record<DocLineKey, string | null | undefined> = {
     vatTuId: line.vatTuId, dongDonMuaId: line.dongDonMuaId, tenHang: line.tenHang, donVi: line.donVi, soLuong: line.soLuong, donGia: line.donGia,
     thanhTien: line.thanhTien, heSoQuyDoi: line.heSoQuyDoi, soLuongThucNhan: line.soLuongThucNhan,
+    ngayCan: line.ngayCan, hangMucId: line.hangMucId, dongBoqKey: line.dongBoqKey, ghiChu: line.ghiChu,
   };
   return map[key] ?? null;
 };
+
+export const REQUISITION_KIND: DocKind = 'DE_NGHI_VAT_TU';
+
+/**
+ * M22-9b (docs/58 mục H): ô độ tin cậy ứng với một cột người kiểm sửa ở phiếu đề nghị. Máy chủ chỉ coi ô đỏ là "đã chọn lại" khi
+ * nhận được giá trị của cột đó (kể cả giá trị trùng với máy đọc), nên ô đỏ người kiểm đã đụng tới luôn được gửi.
+ */
+export function requisitionCellOf(line: DocLine, key: DocLineKey): DocCell | null {
+  if (key === 'vatTuId' || key === 'tenHang') return line.doTinCay.ten;
+  if (key === 'soLuong') return line.doTinCay.soLuong;
+  if (key === 'donVi') return line.doTinCay.donVi;
+  if (key === 'ngayCan') return line.doTinCayThem?.ngayCan ?? null;
+  if (key === 'hangMucId') return line.doTinCayThem?.hangMuc ?? null;
+  if (key === 'ghiChu') return line.doTinCayThem?.ghiChu ?? null;
+  return null;
+}
+
+/**
+ * M22-9b: các ô ĐỎ của phiếu đề nghị người kiểm chưa chọn lại — cùng bốn ô máy chủ kiểm khi tạo đề xuất (tên vật tư, số lượng, ngày cần,
+ * hạng mục). Chỉ để nhắc trước khi bấm; máy chủ vẫn kiểm lại và từ chối nếu còn ô đỏ.
+ */
+export function unresolvedRedCells(detail: DocDetail, edits: DocEdits): string[] {
+  if (detail.loai !== REQUISITION_KIND) return [];
+  const out: string[] = [];
+  for (const l of detail.dong) {
+    const e = edits.dong[l.id] ?? {};
+    const red = (cell: DocCell | null | undefined) => cell?.mau === 'DO';
+    if (red(l.doTinCay.ten) && e.vatTuId === undefined && e.tenHang === undefined) out.push(`Dòng ${l.thuTu}: tên vật tư đọc kém — hãy chọn lại vật tư.`);
+    if (red(l.doTinCay.soLuong) && e.soLuong === undefined) out.push(`Dòng ${l.thuTu}: số lượng đọc kém — hãy kiểm và nhập lại số lượng.`);
+    if (red(l.doTinCayThem?.ngayCan) && e.ngayCan === undefined) out.push(`Dòng ${l.thuTu}: ngày cần đọc kém — hãy nhập lại.`);
+    if (red(l.doTinCayThem?.hangMuc) && e.hangMucId === undefined) out.push(`Dòng ${l.thuTu}: hạng mục đọc kém — hãy chọn lại hạng mục.`);
+  }
+  return out;
+}
+
+/** M22-9b: lần đọc phiếu đề nghị mở trong thẻ Đề xuất, đường dẫn `du-an/<mã>/kho/de-xuat/doc-<lần đọc>`. */
+export const REQUISITION_SCAN_PREFIX = 'doc-';
+export const requisitionScanPath = (projectId: string, extractionId: string) => `du-an/${projectId}/kho/de-xuat/${REQUISITION_SCAN_PREFIX}${extractionId}`;
+export const requisitionScanId = (itemId: string | null): string | null => (itemId?.startsWith(REQUISITION_SCAN_PREFIX) ? itemId.slice(REQUISITION_SCAN_PREFIX.length) || null : null);
+/** Đường dẫn mở một lần đọc: phiếu đề nghị về thẻ Đề xuất, các loại khác về thẻ Đọc phiếu. */
+export const docReviewPath = (projectId: string, kind: DocKind, extractionId: string) => (kind === REQUISITION_KIND ? requisitionScanPath(projectId, extractionId) : `du-an/${projectId}/kho/doc-phieu/${extractionId}`);
 
 /** Nội dung gửi PUT /doc-phieu/:id. Trả null khi người kiểm chưa sửa gì. Máy chủ kiểm lại mọi giá trị. */
 export function toReviewPayload(detail: DocDetail, edits: DocEdits): Record<string, unknown> | null {
@@ -86,10 +138,12 @@ export function toReviewPayload(detail: DocDetail, edits: DocEdits): Record<stri
     const e = edits.dong[line.id];
     if (!e) continue;
     const changed: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(e) as [keyof DocEdits['dong'][string], string | null | undefined][]) {
+    for (const [key, value] of Object.entries(e) as [DocLineKey, string | null | undefined][]) {
       if (value === undefined) continue;
       const normalized = value === null ? null : value.trim() === '' ? null : value.trim();
-      if (normalized !== lineOriginal(line, key)) changed[key] = normalized;
+      // M22-9b: ô đỏ của phiếu đề nghị người kiểm đã chọn lại thì gửi cả khi trùng giá trị máy đọc (máy chủ mới bỏ màu đỏ).
+      const reconfirmed = detail.loai === REQUISITION_KIND && requisitionCellOf(line, key)?.mau === 'DO';
+      if (normalized !== lineOriginal(line, key) || reconfirmed) changed[key] = normalized;
     }
     if (Object.keys(changed).length) dong.push({ id: line.id, ...changed });
   }
@@ -105,7 +159,10 @@ export function needsAttention(detail: DocDetail): { do: number; vang: number } 
     else if (color === 'VANG') counts.vang += 1;
   };
   for (const f of Object.values(detail.truong)) note(f?.mau);
-  for (const l of detail.dong) for (const c of Object.values(l.doTinCay)) note(c?.mau);
+  for (const l of detail.dong) {
+    for (const c of Object.values(l.doTinCay)) note(c?.mau);
+    for (const c of Object.values(l.doTinCayThem ?? {})) note(c?.mau);
+  }
   return counts;
 }
 
