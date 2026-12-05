@@ -62,7 +62,8 @@ import { OrderCreateForm, OtherVoucherFormCard, ReturnFormCard, SupplierInvoiceC
 import { ReceiptInspectionSection } from './StockInspection';
 import { CompanySupplierDebt, FreeReceiptFormCard, InvoiceAttachments, NormEditor, NormSettingForm, OrderEditForm, PurchasingConfigCard, RequisitionApproveForm, RequisitionEditForm, StockLedger, SuppliedMaterials, VoucherEditForm, VoucherPriceForm, VoucherTrace } from './StockMore';
 import { QuotationsTab } from './StockQuotations';
-import { DocReaderTab } from './StockDocReader';
+import { DocReaderTab, RequisitionScanPanel, RequisitionScanReview } from './StockDocReader';
+import { requisitionScanId } from '../stock/doc-reader';
 import { SuppliersTab } from './StockSuppliers';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
@@ -629,11 +630,14 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
 
 // ---------------------------------------------------------------- Đề xuất vật tư và duyệt
 
-export function RequisitionsTab({ projectId, requisitionId }: { projectId: string; requisitionId: string | null }) {
+export function RequisitionsTab({ projectId, requisitionId: itemId }: { projectId: string; requisitionId: string | null }) {
+  // M22-9b: `de-xuat/doc-<lần đọc>` mở màn hình kiểm phiếu đề nghị vật tư đã chụp.
+  const scanId = requisitionScanId(itemId);
+  const requisitionId = scanId ? null : itemId;
   const list = useLoad(() => api.get<RequisitionHeader[]>(`/du-an/${projectId}/de-xuat-vat-tu`), [projectId]);
   const canCreate = usePermission('VAT_TU_DE_XUAT', projectId);
   // M12-9b: "Lập nhanh" đề xuất vật tư từ công việc tiến độ (chỉ khi lập mới, không khi đang mở một đề xuất).
-  const taskPrefill = useTaskPrefill('DE_XUAT_VAT_TU', projectId, !requisitionId);
+  const taskPrefill = useTaskPrefill('DE_XUAT_VAT_TU', projectId, !requisitionId && !scanId);
   const columns: Column<RequisitionHeader>[] = [
     { key: 'so', header: 'Số đề xuất', render: (r) => <a href={href(`du-an/${projectId}/kho/de-xuat/${r.id}`)}>{r.so}</a> },
     { key: 'ngay', header: 'Ngày', render: (r) => formatDate(r.ngay) },
@@ -641,9 +645,11 @@ export function RequisitionsTab({ projectId, requisitionId }: { projectId: strin
     { key: 'ghi-chu', header: 'Ghi chú', wide: true, render: (r) => r.ghiChu ?? '—' },
     { key: 'dong', header: 'Số dòng', numeric: true, render: (r) => r.soDong ?? '—' },
   ];
+  if (scanId) return <RequisitionScanReview key={scanId} projectId={projectId} id={scanId} />;
   return (
     <>
       {requisitionId && <RequisitionDetail key={requisitionId} id={requisitionId} projectId={projectId} onChange={list.reload} />}
+      {!requisitionId && <RequisitionScanPanel projectId={projectId} />}
       {canCreate && !requisitionId && (
         <RequisitionCreateForm projectId={projectId} initial={taskPrefill ? { ...EMPTY_REQUISITION_FORM, dong: requisitionLinesFromTask(taskPrefill) } : undefined} taskPrefill={taskPrefill} />
       )}
