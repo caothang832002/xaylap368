@@ -422,6 +422,8 @@ model Contract {
   regimeConfirmedAt       DateTime?
   createdById             String?           @db.Uuid
   createdAt               DateTime          @default(now())
+  /// M28-2d (docs/61 mục 3.2, 4.4; PL-73): ngày kết thúc/thanh lý hợp đồng — mốc KET_THUC_HOP_DONG của thời hạn lưu hồ sơ. Trống = chưa kết thúc.
+  endedAt                 DateTime?         @db.Date
 
   project             Project              @relation(fields: [projectId], references: [id])
   bidPackage          BidPackage?          @relation(fields: [bidPackageId], references: [id])
@@ -443,6 +445,8 @@ model Contract {
   /// M25-3 (docs/58 mục B.5): bảng ghép nhận – giao (theo hợp đồng giao thầu và theo hợp đồng nhận thầu).
   subcontractMappingsAsSub  SubcontractLineMapping[] @relation("SubcontractLineMappingSub")
   subcontractMappingsAsMain SubcontractLineMapping[] @relation("SubcontractLineMappingMain")
+  /// M28-2d: tài liệu kho hồ sơ gắn với hợp đồng (mốc thời hạn lưu KET_THUC_HOP_DONG).
+  documents                 ProjectDocument[]
 
   @@unique([projectId, number])
   @@index([projectId])
@@ -5621,6 +5625,8 @@ model ProjectDocument {
   paperLocation    String?
   /// M28-2 (docs/61 mục 4.3): tài liệu mới thay thế tài liệu này (tài liệu này chuyển THAY_THE, vẫn xem được).
   replacedById     String?              @db.Uuid
+  /// M28-2d (docs/61 mục 4.4): hợp đồng cùng dự án mà tài liệu thuộc về (tùy chọn) — mốc KET_THUC_HOP_DONG.
+  contractId       String?              @db.Uuid
   createdById    String?               @db.Uuid
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
@@ -5628,6 +5634,7 @@ model ProjectDocument {
   project  Project?                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
   orgUnit  OrgUnit?                 @relation(fields: [orgUnitId], references: [id])
   folder   ProjectFolder            @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  contract Contract?                @relation(fields: [contractId], references: [id], onDelete: SetNull)
   versions ProjectDocumentVersion[]
   accessGrants DocumentAccessGrant[]
 
@@ -5635,6 +5642,7 @@ model ProjectDocument {
   @@index([projectId, status])
   @@index([scope, orgUnitId])
   @@index([folderId])
+  @@index([contractId])
 }
 
 /// Một phiên bản tệp. Phiên bản đã tải không sửa byte. Thêm phiên bản chỉ khi tài liệu còn HIEN_HANH.

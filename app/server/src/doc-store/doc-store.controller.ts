@@ -41,7 +41,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { UploadedBlob } from '../dossiers/store-file.js';
 import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
-import { checkStoreFile, computeRetentionUntil, markDueDocuments, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
+import { checkStoreFile, computeRetentionUntil, markDueDocuments, retentionAnchors, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import { buildStoreZip } from './store-zip.js';
 import {
   documentVisibility,
@@ -902,7 +902,8 @@ export class DocStoreController {
     if (missing.length) throw new BadRequestException({ statusCode: 400, message: `Thiếu thông tin bắt buộc của loại "${type.ten}": ${missing.join(', ')}.`, thieu: missing });
     const now = new Date();
     const group = (await retentionGroups(this.prisma)).find((item) => item.ma === (document.retentionGroup ?? type.nhomThoiHan));
-    const retentionUntil = computeRetentionUntil(group, { documentDate: document.documentDate, issuedAt: now });
+    // M28-2d: mốc KET_THUC_DU_AN, KET_THUC_HOP_DONG đã xảy ra trước khi ban hành thì tính ngay.
+    const retentionUntil = computeRetentionUntil(group, { documentDate: document.documentDate, issuedAt: now, ...(await retentionAnchors(this.prisma, document)) });
     await this.prisma.$transaction(async (tx) => {
       const r = await tx.projectDocument.updateMany({
         where: { id: document.id, issuedAt: null, status: 'HIEN_HANH' },

@@ -51,7 +51,7 @@ import {
 import { confidentialityWhere, grantedFolderIds, loadDocAccess } from '../doc-store/access.js';
 import type { UploadedBlob } from './store-file.js';
 import { readArchiveIndex, type ArchiveIndex, type ContentKind } from '../doc-store/file-check.js';
-import { checkStoreFile, storeOnce, visibleDuplicates, type StoredBlob } from '../doc-store/lifecycle.js';
+import { checkStoreFile, recomputeDocumentRetention, storeOnce, visibleDuplicates, type StoredBlob } from '../doc-store/lifecycle.js';
 
 /** Giới hạn cứng của bộ nhận tệp; giới hạn thật theo cấu hình khoHoSo.kichThuocToiDaMb (M28-2c). */
 const STORE_UPLOAD_LIMIT = 2048 * 1024 * 1024;
@@ -101,6 +101,8 @@ const UploadInput = z.object({
   xuLyTrung: z.enum(['TAI_LIEU_MOI', 'PHIEN_BAN']).optional(),
   taiLieuTrungId: zUuid.optional(),
   lyDoTrung: z.string().trim().max(1000).optional(),
+  // M28-2d (docs/61 mục 4.4): hợp đồng cùng dự án mà tài liệu thuộc về — mốc thời hạn lưu KET_THUC_HOP_DONG. Tài khoản ngoài không gắn.
+  hopDongId: zUuid.optional(),
 });
 
 const VersionInput = z.object({ ghiChu: z.string().trim().max(1000).optional() });
@@ -113,6 +115,7 @@ const PatchDocumentInput = z.object({
   noiBanHanh: z.string().trim().max(300).nullable().optional(),
   chieu: directionEnum.nullable().optional(),
   nhan: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
+  hopDongId: zUuid.nullable().optional(),
 });
 
 const CancelInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do hủy.').max(1000) });
@@ -131,6 +134,7 @@ interface DocumentRow {
   labels: string[];
   status: ProjectDocumentStatus;
   cancelReason: string | null;
+  contractId?: string | null;
   versions: { id: string; versionNumber: number; changeNote: string | null; uploadedById: string | null; createdAt: Date }[];
 }
 
@@ -258,6 +262,7 @@ export class DossiersController {
     document: DocumentRow,
     fileOf: Map<string, { id: string; fileName: string; mimeType: string; sha256: string; size: number }>,
     names: Map<string, string>,
+    external: boolean,
   ) {
     return {
       id: document.id,
@@ -271,6 +276,8 @@ export class DossiersController {
       trangThai: document.status,
       lyDoHuy: document.cancelReason,
       thuMucId: document.folderId,
+      // M28-2d: hợp đồng gắn với tài liệu (mốc thời hạn lưu KET_THUC_HOP_DONG) — tài khoản ngoài không nhận.
+      hopDongId: external ? null : (document.contractId ?? null),
       phienBan: document.versions.map((version) => {
         const file = fileOf.get(version.id);
         return {
@@ -286,7 +293,7 @@ export class DossiersController {
     };
   }
 
-  private async viewDocuments(scoped: ReturnType<PrismaService['forUser']>, documents: DocumentRow[]) {
+  private async viewDocuments(scoped: ReturnType<PrismaService['forUser']>, me: UserContext, documents: DocumentRow[]) {
     const ids = documents.flatMap((document) => document.versions.map((version) => version.id));
     const files = ids.length
       ? await scoped.attachment.findMany({
@@ -300,12 +307,23 @@ export class DossiersController {
       ? await this.prisma.user.findMany({ where: { id: { in: uploaderIds } }, select: { id: true, fullName: true } })
       : [];
     const names = new Map(people.map((person) => [person.id, person.fullName]));
-    return documents.map((document) => this.shapeDocument(document, fileOf, names));
+    return documents.map((document) => this.shapeDocument(document, fileOf, names, me.external === true));
   }
 
-  private async viewDocument(scoped: ReturnType<PrismaService['forUser']>, document: DocumentRow) {
-    const [view] = await this.viewDocuments(scoped, [document]);
+  private async viewDocument(scoped: ReturnType<PrismaService['forUser']>, me: UserContext, document: DocumentRow) {
+    const [view] = await this.viewDocuments(scoped, me, [document]);
     return view!;
+  }
+
+  /**
+   * M28-2d (docs/61 mục 4.4): hợp đồng gắn với tài liệu phải cùng dự án và người dùng xem được (lớp lọc phạm vi). Tài khoản ngoài không gắn
+   * hợp đồng (bỏ qua giá trị gửi lên). `null` = bỏ gắn.
+   */
+  private async contractOf(scoped: ReturnType<PrismaService['forUser']>, me: UserContext, projectId: string, contractId: string | null | undefined): Promise<string | null> {
+    if (!contractId || me.external) return null;
+    const contract = await scoped.contract.findUnique({ where: { id: contractId }, select: { id: true, projectId: true } });
+    if (!contract || contract.projectId !== projectId) throw new BadRequestException('Hợp đồng không thuộc dự án này.');
+    return contract.id;
   }
 
   private assertCanUpload(me: UserContext, projectId: string, folder: DossierFolderRow): void {
@@ -340,7 +358,7 @@ export class DossiersController {
     const collected = folder.kind === 'TU_GOM' ? await collectFolder(scoped, me, projectId, folder) : [];
     return {
       thuMuc: viewFolder(folder, true),
-      taiLieu: await this.viewDocuments(scoped, documents),
+      taiLieu: await this.viewDocuments(scoped, me, documents),
       tuGom: collected.map(publicCollected),
     };
   }
@@ -490,6 +508,7 @@ export class DossiersController {
     if (input.xuLyTrung === 'TAI_LIEU_MOI' && duplicates.length && !input.lyDoTrung) {
       throw new BadRequestException('Phải ghi lý do khi vẫn lưu tệp trùng thành tài liệu mới.');
     }
+    const contractId = await this.contractOf(scoped, me, projectId, input.hopDongId);
     const stored = await storeOnce(this.prisma, file!, checked.hash);
     const archive = await readArchiveIndex(stored.fileName, checked.kind, file!.buffer);
     const labels = labelsOf(input.nhan);
@@ -510,20 +529,21 @@ export class DossiersController {
           confidentiality: me.external ? 'BINH_THUONG' : (input.doMat ?? folder.defaultConfidentiality ?? 'BINH_THUONG'),
           summary: input.trichYeu ?? null,
           signerName: input.nguoiKy ?? null,
+          contractId,
         },
       });
       await this.createVersionRow(tx, me, projectId, document.id, 1, input.ghiChu ?? null, stored, archive);
       await writeAudit(tx, {
         entityType: 'ProjectDocument', entityId: document.id, action: 'TAI_LEN', projectId, userId: me.userId,
         after: {
-          ten: input.ten, sha256: stored.hash, thuMucId: folder.id, dungLaiTep: stored.reused,
+          ten: input.ten, sha256: stored.hash, thuMucId: folder.id, dungLaiTep: stored.reused, hopDongId: contractId,
           ...(duplicates.length ? { trungVoi: duplicates.map((item) => item.taiLieuId), lyDoTrung: input.lyDoTrung } : {}),
         },
       });
       return document.id;
     });
     const { document } = await this.documentOr404(scoped, me, projectId, id, externalOpen, folders);
-    return this.viewDocument(scoped, document);
+    return this.viewDocument(scoped, me, document);
   }
 
   /** Dòng phiên bản + tệp đính kèm + mục lục ZIP (M28-2c: như kho công ty, tệp vật lý dùng chung theo mã băm). */
@@ -568,7 +588,7 @@ export class DossiersController {
       });
     });
     const again = await this.documentOr404(scoped, me, projectId, document.id, externalOpen, folders);
-    return this.viewDocument(scoped, again.document);
+    return this.viewDocument(scoped, me, again.document);
   }
 
   @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: STORE_UPLOAD_LIMIT } }))
@@ -598,7 +618,7 @@ export class DossiersController {
     const { scoped, externalOpen } = await this.open(me, projectId);
     const folders = await foldersOf(scoped, projectId);
     const { document } = await this.documentOr404(scoped, me, projectId, documentId, externalOpen, folders);
-    return this.viewDocument(scoped, document);
+    return this.viewDocument(scoped, me, document);
   }
 
   @Patch('du-an/:projectId/ho-so/tai-lieu/:documentId')
@@ -619,13 +639,17 @@ export class DossiersController {
       issuedBy: input.noiBanHanh,
       direction: input.chieu,
       labels: input.nhan ? [...new Set(input.nhan)] : undefined,
+      contractId: input.hopDongId === undefined ? undefined : await this.contractOf(scoped, me, projectId, input.hopDongId),
     };
+    const contractChanged = data.contractId !== undefined && data.contractId !== (document.contractId ?? null);
     await scoped.$transaction(async (tx) => {
       await tx.projectDocument.update({ where: { id: document.id }, data });
-      await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: 'SUA', projectId, userId: me.userId, after: data });
+      await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: 'SUA', projectId, userId: me.userId, before: contractChanged ? { hopDongId: document.contractId ?? null } : undefined, after: data });
     });
+    // M28-2d: tài liệu đã ban hành (loại không khóa) đổi hợp đồng gắn → tính lại hạn lưu theo mốc KET_THUC_HOP_DONG của hợp đồng mới.
+    if (contractChanged) await recomputeDocumentRetention(this.prisma, document.id);
     const again = await this.documentOr404(scoped, me, projectId, document.id, externalOpen, folders);
-    return this.viewDocument(scoped, again.document);
+    return this.viewDocument(scoped, me, again.document);
   }
 
   @Post('du-an/:projectId/ho-so/tai-lieu/:documentId/thay-the')
@@ -640,7 +664,7 @@ export class DossiersController {
       await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: 'THAY_THE', projectId, userId: me.userId, after: { trangThai: 'THAY_THE' } });
     });
     const again = await this.documentOr404(scoped, me, projectId, document.id, externalOpen, folders);
-    return this.viewDocument(scoped, again.document);
+    return this.viewDocument(scoped, me, again.document);
   }
 
   @Post('du-an/:projectId/ho-so/tai-lieu/:documentId/huy')
@@ -660,7 +684,7 @@ export class DossiersController {
       await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: 'HUY', projectId, userId: me.userId, after: { lyDo: input.lyDo } });
     });
     const again = await this.documentOr404(scoped, me, projectId, document.id, externalOpen, folders);
-    return this.viewDocument(scoped, again.document);
+    return this.viewDocument(scoped, me, again.document);
   }
 
   @ExternalAllowed(...BEN_THI_CONG_NGOAI)
@@ -691,7 +715,7 @@ export class DossiersController {
         if (hit) collected.push({ thuMucId: folder.id, ...publicCollected(item) });
       }
     }
-    return { taiLieu: await this.viewDocuments(scoped, matched), tuGom: collected };
+    return { taiLieu: await this.viewDocuments(scoped, me, matched), tuGom: collected };
   }
 
   @ExternalAllowed(...BEN_THI_CONG_NGOAI)
