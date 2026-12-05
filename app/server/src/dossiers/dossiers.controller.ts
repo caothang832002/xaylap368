@@ -2,6 +2,7 @@
 // Màn hình là việc M27-2. Trạng thái các bên là việc M27-3.
 import {
   BadRequestException,
+  ConflictException,
   Body,
   Controller,
   ForbiddenException,
@@ -22,7 +23,6 @@ import { AccessLogService } from '../access/access-log.service.js';
 import { ExternalAllowed, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import { PERMISSIONS } from '../access/permissions.js';
 import type { UserContext } from '../access/user-context.js';
-import { MAX_BYTES } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -49,7 +49,12 @@ import {
   type DossierFolderRow,
 } from './visibility.js';
 import { confidentialityWhere, grantedFolderIds, loadDocAccess } from '../doc-store/access.js';
-import { storeUpload, type UploadedBlob } from './store-file.js';
+import type { UploadedBlob } from './store-file.js';
+import { readArchiveIndex, type ArchiveIndex, type ContentKind } from '../doc-store/file-check.js';
+import { checkStoreFile, storeOnce, visibleDuplicates, type StoredBlob } from '../doc-store/lifecycle.js';
+
+/** Giới hạn cứng của bộ nhận tệp; giới hạn thật theo cấu hình khoHoSo.kichThuocToiDaMb (M28-2c). */
+const STORE_UPLOAD_LIMIT = 2048 * 1024 * 1024;
 import { docTypes } from '../doc-store/config.js';
 import { buildDossierZip } from './zip.js';
 
@@ -92,6 +97,10 @@ const UploadInput = z.object({
   doMat: z.enum(['BINH_THUONG', 'HAN_CHE', 'MAT']).optional(),
   trichYeu: z.string().trim().max(2000).optional(),
   nguoiKy: z.string().trim().max(200).optional(),
+  // M28-2c (docs/61 mục 4.2): cách xử lý khi tệp trùng tài liệu người tải xem được.
+  xuLyTrung: z.enum(['TAI_LIEU_MOI', 'PHIEN_BAN']).optional(),
+  taiLieuTrungId: zUuid.optional(),
+  lyDoTrung: z.string().trim().max(1000).optional(),
 });
 
 const VersionInput = z.object({ ghiChu: z.string().trim().max(1000).optional() });
@@ -308,10 +317,6 @@ export class DossiersController {
     requirePermission(me, 'HO_SO_DU_AN_SUA', projectId);
   }
 
-  private async store(file: UploadedBlob | undefined) {
-    return storeUpload(file);
-  }
-
   @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('du-an/:projectId/ho-so/thu-muc')
   async tree(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
@@ -449,7 +454,13 @@ export class DossiersController {
     return { bat: input.bat };
   }
 
-  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
+  /**
+   * Tải lên (M27-1; M28-2c áp quy tắc kho docs/61 mục 4.2): kiểm đuôi, chữ ký đầu tệp, kích thước theo cấu hình khoHoSo; tính SHA-256;
+   * tệp trùng ở tài liệu người tải xem được → 409 kèm chỗ đã có; người tải chọn `xuLyTrung`: TAI_LIEU_MOI (bắt buộc `lyDoTrung`) hoặc
+   * PHIEN_BAN (`taiLieuTrungId`, chỉ tài liệu cùng dự án — tài liệu ở kho khác thêm phiên bản qua /kho-ho-so/tai-lieu/:id/phien-ban).
+   * Tài khoản ngoài không nhận thông báo trùng (không để lộ tài liệu khác của dự án); tệp vật lý vẫn lưu một lần. ZIP: đọc mục lục.
+   */
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: STORE_UPLOAD_LIMIT } }))
   @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Post('du-an/:projectId/ho-so/tai-lieu')
   async upload(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @UploadedFile() file: UploadedBlob | undefined, @Body() body: unknown) {
@@ -458,7 +469,29 @@ export class DossiersController {
     const folders = await foldersOf(scoped, projectId);
     const folder = await this.folderOr404(me, projectId, input.thuMucId, externalOpen, folders);
     this.assertCanUpload(me, projectId, folder);
-    const stored = await this.store(file);
+    const checked = await checkStoreFile(this.prisma, file);
+    const duplicates = me.external ? [] : await visibleDuplicates(this.prisma, me, await loadDocAccess(this.prisma, me), checked.hash);
+    if (duplicates.length && !input.xuLyTrung) {
+      throw new ConflictException({
+        statusCode: 409,
+        message: `Tệp này đã có ở: ${duplicates.map((item) => `${item.thuMuc ?? ''} / ${item.ten}`).join('; ')}`,
+        trung: duplicates,
+        luaChon: ['MO_TAI_LIEU_DA_CO', 'PHIEN_BAN', 'TAI_LIEU_MOI'],
+      });
+    }
+    if (input.xuLyTrung === 'PHIEN_BAN') {
+      const target = duplicates.find((item) => item.taiLieuId === input.taiLieuTrungId);
+      if (!input.taiLieuTrungId || !target) throw new BadRequestException('Chọn tài liệu đã có tệp trùng để thêm phiên bản.');
+      if (target.phamVi !== 'DU_AN') throw new BadRequestException('Tài liệu trùng nằm ở kho công ty hoặc đơn vị — thêm phiên bản tại kho hồ sơ.');
+      const owner = await this.prisma.projectDocument.findUnique({ where: { id: target.taiLieuId }, select: { projectId: true } });
+      if (owner?.projectId !== projectId) throw new BadRequestException('Tài liệu trùng thuộc dự án khác — thêm phiên bản tại hồ sơ của dự án đó.');
+      return this.appendVersion(scoped, me, projectId, target.taiLieuId, file!, checked, input.ghiChu ?? 'Thêm làm phiên bản từ tệp trùng', externalOpen, folders);
+    }
+    if (input.xuLyTrung === 'TAI_LIEU_MOI' && duplicates.length && !input.lyDoTrung) {
+      throw new BadRequestException('Phải ghi lý do khi vẫn lưu tệp trùng thành tài liệu mới.');
+    }
+    const stored = await storeOnce(this.prisma, file!, checked.hash);
+    const archive = await readArchiveIndex(stored.fileName, checked.kind, file!.buffer);
     const labels = labelsOf(input.nhan);
     const id = await scoped.$transaction(async (tx) => {
       const document = await tx.projectDocument.create({
@@ -479,23 +512,66 @@ export class DossiersController {
           signerName: input.nguoiKy ?? null,
         },
       });
-      const version = await tx.projectDocumentVersion.create({
-        data: { projectId, documentId: document.id, versionNumber: 1, changeNote: input.ghiChu ?? null, uploadedById: me.userId },
-      });
-      await tx.attachment.create({
-        data: {
-          projectId, entityType: 'ProjectDocumentVersion', entityId: version.id, fileName: stored.fileName,
-          mimeType: stored.mimeType, size: stored.size, sha256: stored.hash, storageKey: stored.storageKey, uploadedById: me.userId,
+      await this.createVersionRow(tx, me, projectId, document.id, 1, input.ghiChu ?? null, stored, archive);
+      await writeAudit(tx, {
+        entityType: 'ProjectDocument', entityId: document.id, action: 'TAI_LEN', projectId, userId: me.userId,
+        after: {
+          ten: input.ten, sha256: stored.hash, thuMucId: folder.id, dungLaiTep: stored.reused,
+          ...(duplicates.length ? { trungVoi: duplicates.map((item) => item.taiLieuId), lyDoTrung: input.lyDoTrung } : {}),
         },
       });
-      await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: 'TAI_LEN', projectId, userId: me.userId, after: { ten: input.ten, sha256: stored.hash, thuMucId: folder.id } });
       return document.id;
     });
     const { document } = await this.documentOr404(scoped, me, projectId, id, externalOpen, folders);
     return this.viewDocument(scoped, document);
   }
 
-  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
+  /** Dòng phiên bản + tệp đính kèm + mục lục ZIP (M28-2c: như kho công ty, tệp vật lý dùng chung theo mã băm). */
+  private async createVersionRow(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- giao dịch của client có lọc phạm vi dự án (kiểu mở rộng của Prisma)
+    tx: any, me: UserContext, projectId: string, documentId: string, versionNumber: number, note: string | null,
+    stored: StoredBlob, archive: ArchiveIndex | null,
+  ) {
+    const version = await tx.projectDocumentVersion.create({
+      data: { projectId, documentId, versionNumber, changeNote: note, uploadedById: me.userId, archiveIndex: archive?.status ?? null },
+    });
+    await tx.attachment.create({
+      data: {
+        projectId, entityType: 'ProjectDocumentVersion', entityId: version.id, fileName: stored.fileName,
+        mimeType: stored.mimeType, size: stored.size, sha256: stored.hash, storageKey: stored.storageKey, uploadedById: me.userId,
+      },
+    });
+    if (archive?.entries.length) {
+      await tx.archiveEntry.createMany({ data: archive.entries.map((entry) => ({ versionId: version.id, path: entry.path, size: entry.size })) });
+    }
+    return version;
+  }
+
+  private async appendVersion(
+    scoped: ReturnType<PrismaService['forUser']>, me: UserContext, projectId: string, documentId: string, file: UploadedBlob,
+    checked: { hash: string; kind: ContentKind }, note: string | null, externalOpen: boolean, folders: DossierFolderRow[],
+  ) {
+    const { document, folder } = await this.documentOr404(scoped, me, projectId, documentId, externalOpen, folders);
+    this.assertCanUpload(me, projectId, folder);
+    if (document.status !== 'HIEN_HANH') throw new BadRequestException('Tài liệu không còn hiệu lực, không thêm phiên bản.');
+    if (await this.isLocked(document)) throw new BadRequestException(LOCKED_MESSAGE);
+    const stored = await storeOnce(this.prisma, file, checked.hash);
+    const archive = await readArchiveIndex(stored.fileName, checked.kind, file.buffer);
+    await scoped.$transaction(async (tx) => {
+      const current = await tx.projectDocument.findUnique({ where: { id: document.id }, select: { status: true } });
+      if (current?.status !== 'HIEN_HANH') throw new BadRequestException('Tài liệu không còn hiệu lực, không thêm phiên bản.');
+      const last = await tx.projectDocumentVersion.aggregate({ where: { documentId: document.id }, _max: { versionNumber: true } });
+      const version = await this.createVersionRow(tx, me, projectId, document.id, (last._max.versionNumber ?? 0) + 1, note, stored, archive);
+      await writeAudit(tx, {
+        entityType: 'ProjectDocument', entityId: document.id, action: 'THEM_PHIEN_BAN', projectId, userId: me.userId,
+        after: { so: version.versionNumber, sha256: stored.hash, dungLaiTep: stored.reused },
+      });
+    });
+    const again = await this.documentOr404(scoped, me, projectId, document.id, externalOpen, folders);
+    return this.viewDocument(scoped, again.document);
+  }
+
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: STORE_UPLOAD_LIMIT } }))
   @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Post('du-an/:projectId/ho-so/tai-lieu/:documentId/phien-ban')
   async addVersion(
@@ -512,24 +588,8 @@ export class DossiersController {
     this.assertCanUpload(me, projectId, folder);
     if (document.status !== 'HIEN_HANH') throw new BadRequestException('Tài liệu không còn hiệu lực, không thêm phiên bản.');
     if (await this.isLocked(document)) throw new BadRequestException(LOCKED_MESSAGE);
-    const stored = await this.store(file);
-    await scoped.$transaction(async (tx) => {
-      const current = await tx.projectDocument.findUnique({ where: { id: document.id }, select: { status: true } });
-      if (current?.status !== 'HIEN_HANH') throw new BadRequestException('Tài liệu không còn hiệu lực, không thêm phiên bản.');
-      const last = await tx.projectDocumentVersion.aggregate({ where: { documentId: document.id }, _max: { versionNumber: true } });
-      const version = await tx.projectDocumentVersion.create({
-        data: { projectId, documentId: document.id, versionNumber: (last._max.versionNumber ?? 0) + 1, changeNote: input.ghiChu ?? null, uploadedById: me.userId },
-      });
-      await tx.attachment.create({
-        data: {
-          projectId, entityType: 'ProjectDocumentVersion', entityId: version.id, fileName: stored.fileName,
-          mimeType: stored.mimeType, size: stored.size, sha256: stored.hash, storageKey: stored.storageKey, uploadedById: me.userId,
-        },
-      });
-      await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: 'THEM_PHIEN_BAN', projectId, userId: me.userId, after: { so: version.versionNumber, sha256: stored.hash } });
-    });
-    const again = await this.documentOr404(scoped, me, projectId, document.id, externalOpen, folders);
-    return this.viewDocument(scoped, again.document);
+    const checked = await checkStoreFile(this.prisma, file);
+    return this.appendVersion(scoped, me, projectId, documentId, file!, checked, input.ghiChu ?? null, externalOpen, folders);
   }
 
   @ExternalAllowed(...BEN_THI_CONG_NGOAI)

@@ -4,7 +4,7 @@
 // M8-11: tài khoản ngoài mở được trang này (nút "Hồ sơ dự án" ở trang dự án rút gọn).
 import { Folder, FolderSync, Upload } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { api, downloadFile, getToken } from '../api';
+import { api, ApiError, downloadFile, getToken } from '../api';
 import { EvidenceBanner, readEvidencePrefill, type EvidencePrefill } from '../chat/evidence-prefill';
 import { ObjectChatActions } from '../chat/ObjectChatActions';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
@@ -77,6 +77,9 @@ function appendText(form: FormData, key: string, value: string) {
 function UploadDialog({ projectId, folderId, prefill, onClose, onDone }: { projectId: string; folderId: string; prefill: EvidencePrefill | null; onClose: () => void; onDone: () => void }) {
   const [form, setForm] = useState({ ten: prefill?.tieuDe ?? '', soVanBan: '', ngayVanBan: '', noiBanHanh: '', chieu: '', nhan: '', moTa: prefill?.noiDung ?? '', ghiChu: '' });
   const [file, setFile] = useState<File | null>(null);
+  // M28-2c (docs/61 mục 4.2): tệp trùng tài liệu đã có mà người tải xem được → hiện chỗ đã có, cho vẫn lưu thành tài liệu mới có lý do.
+  const [duplicate, setDuplicate] = useState<string | null>(null);
+  const [lyDoTrung, setLyDoTrung] = useState('');
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }));
   return (
     <Dialog
@@ -88,6 +91,7 @@ function UploadDialog({ projectId, folderId, prefill, onClose, onDone }: { proje
           action={async () => {
             if (!file) throw new Error('Chưa chọn tệp.');
             if (!form.ten.trim()) throw new Error('Cần tên tài liệu.');
+            if (duplicate && !lyDoTrung.trim()) throw new Error('Ghi lý do vẫn lưu tệp trùng thành tài liệu mới.');
             const body = new FormData();
             body.append('tep', file);
             body.append('thuMucId', folderId);
@@ -99,22 +103,46 @@ function UploadDialog({ projectId, folderId, prefill, onClose, onDone }: { proje
             appendText(body, 'nhan', form.nhan);
             appendText(body, 'moTa', form.moTa);
             appendText(body, 'ghiChu', form.ghiChu);
-            return api.upload(`/du-an/${projectId}/ho-so/tai-lieu`, body);
+            if (duplicate) {
+              body.append('xuLyTrung', 'TAI_LIEU_MOI');
+              body.append('lyDoTrung', lyDoTrung.trim());
+            }
+            try {
+              return await api.upload(`/du-an/${projectId}/ho-so/tai-lieu`, body);
+            } catch (error) {
+              if (error instanceof ApiError && error.status === 409) {
+                setDuplicate(error.message);
+                throw new Error(`${error.message}. Đóng hộp này để mở tài liệu đã có, hoặc ghi lý do rồi bấm "Vẫn lưu thành tài liệu mới".`);
+              }
+              throw error;
+            }
           }}
           onDone={() => {
             onDone();
             onClose();
           }}
         >
-          Tải lên
+          {duplicate ? 'Vẫn lưu thành tài liệu mới' : 'Tải lên'}
         </ActionButton>
       )}
     >
       <EvidenceBanner prefill={prefill} />
       <div className="ui-luoi-o">
-        <Field label="Tệp" hint="Tối đa 50 MB. Ảnh và PDF xem trước được.">
-          <input type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        <Field label="Tệp" hint="Loại tệp và dung lượng tối đa theo cấu hình kho hồ sơ. Ảnh và PDF xem trước được.">
+          <input
+            type="file"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setDuplicate(null);
+            }}
+          />
         </Field>
+        {duplicate && (
+          <>
+            <Notice tone="cho">{duplicate}</Notice>
+            <TextArea label="Lý do vẫn lưu thành tài liệu mới" required value={lyDoTrung} onChange={(event) => setLyDoTrung(event.target.value)} />
+          </>
+        )}
         <TextInput label="Tên tài liệu" required value={form.ten} onChange={set('ten')} />
         <TextInput label="Số văn bản" value={form.soVanBan} onChange={set('soVanBan')} />
         <DateInput label="Ngày văn bản" value={form.ngayVanBan} onChange={set('ngayVanBan')} />

@@ -235,6 +235,11 @@ export async function documentVisibility(prisma: PrismaService, me: UserContext,
   return { visible: true, download: strict > 0 };
 }
 
+/** Tài liệu người dùng ĐƯỢC TẢI trong tập thư mục (bỏ đường chỉ định mức XEM) — dùng cho gói nén (M28-2c). */
+export function downloadableDocumentsWhere(access: DocAccess, folders: readonly StoreFolderRow[], externalOpen = false): Prisma.ProjectDocumentWhereInput {
+  return visibleDocumentsWhere({ ...access, grantedDocuments: onlyDownload(access.grantedDocuments), grantedFolders: onlyDownload(access.grantedFolders) }, folders, externalOpen);
+}
+
 function onlyDownload(map: ReadonlyMap<string, 'XEM' | 'XEM_TAI'>): Map<string, 'XEM' | 'XEM_TAI'> {
   return new Map([...map].filter(([, level]) => level === 'XEM_TAI'));
 }

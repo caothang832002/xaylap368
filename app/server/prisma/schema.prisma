@@ -266,6 +266,9 @@ model Project {
   siteLatitude           Decimal?       @db.Decimal(9, 6)
   siteLongitude          Decimal?       @db.Decimal(9, 6)
   siteRadiusM            Int            @default(2000)
+  /// M28-2c (docs/61 mục 4.4): ngày dự án kết thúc — ghi khi giai đoạn chuyển sang một mã trong `khoHoSo.giaiDoanKetThuc`
+  /// (mặc định DA_DONG), xóa khi chuyển ra. Là mốc KET_THUC_DU_AN của thời hạn lưu hồ sơ.
+  endedAt                DateTime?      @db.Date
 
   investor   Partner? @relation("ProjectInvestor", fields: [investorId], references: [id])
   pmu        Partner? @relation("ProjectPmu", fields: [pmuId], references: [id])

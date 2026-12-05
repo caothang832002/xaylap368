@@ -10,6 +10,9 @@ import { defaultDossierNodes } from '../../app/server/src/dossiers/folder-templa
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 import { createContractViaApi, createPartner } from './helpers/fixtures.js';
 
+/** M28-2c: nhánh dự án kiểm chữ ký đầu tệp và chống trùng — nội dung PDF thật, mỗi lần một nội dung khác. */
+const pdf = (text: string) => Buffer.from(`%PDF-1.4\n${text}-${uniq('x')}`);
+
 const TEMPLATE_KEY = 'hoSoDuAn.cayMau';
 
 interface FolderView {
@@ -168,7 +171,7 @@ describe.skipIf(!hasDatabase)('M27-1: hồ sơ dự án (PostgreSQL)', () => {
     const names = both.tuGom.flatMap((item) => item.tep.map((file) => file.tenTep));
     expect(names).toEqual(expect.arrayContaining([publicFileName, internalFileName]));
 
-    const refused = await api(t.app, director).upload('/du-an/' + projectId + '/ho-so/tai-lieu', Buffer.from('khong-duoc'), 'cam.pdf', { thuMucId: costFolder.id, ten: 'Cấm tải vào tự gom' });
+    const refused = await api(t.app, director).upload('/du-an/' + projectId + '/ho-so/tai-lieu', pdf('khong-duoc'), 'cam.pdf', { thuMucId: costFolder.id, ten: 'Cấm tải vào tự gom' });
     expect(refused.status).toBe(400);
     expect(refused.body.message).toBe('Thư mục tự gom chỉ để xem, không tải tệp vào đây.');
     const child = await api(t.app, director).post(`/du-an/${projectId}/ho-so/thu-muc`, { ten: 'Con của tự gom', chaId: costFolder.id });
@@ -179,7 +182,7 @@ describe.skipIf(!hasDatabase)('M27-1: hồ sơ dự án (PostgreSQL)', () => {
     expect(keeperTree.some((folder) => folder.maMau === '01')).toBe(true);
     expect(keeperTree.some((folder) => folder.maMau === '04')).toBe(false);
     const legal = await folderByCode(director, projectId, '01');
-    const keeperUpload = await api(t.app, keeper).upload(`/du-an/${projectId}/ho-so/tai-lieu`, Buffer.from('thu-kho'), 'thu-kho.pdf', { thuMucId: legal.id, ten: 'Thủ kho không được tải' });
+    const keeperUpload = await api(t.app, keeper).upload(`/du-an/${projectId}/ho-so/tai-lieu`, pdf('thu-kho'), 'thu-kho.pdf', { thuMucId: legal.id, ten: 'Thủ kho không được tải' });
     expect(keeperUpload.status).toBe(403);
 
     await api(t.app, director).put(`/du-an/${projectId}/ho-so/mo-cho-ngoai`, { bat: true }).expect(200);
@@ -193,7 +196,7 @@ describe.skipIf(!hasDatabase)('M27-1: hồ sơ dự án (PostgreSQL)', () => {
 
   it('F.8 số 3: phiên bản mới giữ bản cũ và mã băm; không có API thay tệp; hủy bắt buộc lý do, tệp còn', async () => {
     const legal = await folderByCode(director, projectId, '01');
-    const firstBytes = Buffer.from('phien-ban-1-gia-lap');
+    const firstBytes = pdf('phien-ban-1-gia-lap');
     const created = await api(t.app, director).upload(`/du-an/${projectId}/ho-so/tai-lieu`, firstBytes, 'giay-phep-v1.pdf', {
       thuMucId: legal.id, ten: 'Giấy phép giả lập', soVanBan: 'CV-M27/01', nhan: 'gp-gia-lap, ho-so',
     });
@@ -207,7 +210,7 @@ describe.skipIf(!hasDatabase)('M27-1: hồ sơ dự án (PostgreSQL)', () => {
     const firstHash = document.phienBan[0]!.tep!.sha256;
     expect(firstHash).toBe(sha256(firstBytes));
 
-    const second = await api(t.app, director).upload(`/du-an/${projectId}/ho-so/tai-lieu/${document.id}/phien-ban`, Buffer.from('phien-ban-2-gia-lap'), 'giay-phep-v2.pdf', { ghiChu: 'Bản thay nội dung' });
+    const second = await api(t.app, director).upload(`/du-an/${projectId}/ho-so/tai-lieu/${document.id}/phien-ban`, pdf('phien-ban-2-gia-lap'), 'giay-phep-v2.pdf', { ghiChu: 'Bản thay nội dung' });
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     const versions = (second.body as DocumentView).phienBan;
     expect(versions.map((version) => version.so)).toEqual([1, 2]);
@@ -230,7 +233,7 @@ describe.skipIf(!hasDatabase)('M27-1: hồ sơ dự án (PostgreSQL)', () => {
     await api(t.app, chief).post(`/du-an/${projectId}/ho-so/tai-lieu/${document.id}/huy`, { lyDo: 'Chỉ huy trưởng không được hủy' }).expect(403);
     const replaced = await api(t.app, director).post(`/du-an/${projectId}/ho-so/tai-lieu/${document.id}/thay-the`).expect(201);
     expect(replaced.body.trangThai).toBe('THAY_THE');
-    const frozen = await api(t.app, director).upload(`/du-an/${projectId}/ho-so/tai-lieu/${document.id}/phien-ban`, Buffer.from('phien-ban-3'), 'v3.pdf');
+    const frozen = await api(t.app, director).upload(`/du-an/${projectId}/ho-so/tai-lieu/${document.id}/phien-ban`, pdf('phien-ban-3'), 'v3.pdf');
     expect(frozen.status).toBe(400);
     expect(frozen.body.message).toMatch(/không thêm phiên bản/);
 
@@ -278,7 +281,7 @@ describe.skipIf(!hasDatabase)('M27-1: hồ sơ dự án (PostgreSQL)', () => {
     expect(Object.keys(outsidePack.files).some((name) => name.includes(internalFileName))).toBe(false);
 
     const child = await api(t.app, director).post(`/du-an/${projectId}/ho-so/thu-muc`, { ten: 'Công văn con', chaId: legal.id }).expect(201);
-    await api(t.app, director).upload(`/du-an/${projectId}/ho-so/tai-lieu`, Buffer.from('thu-con'), 'cong-van-con.pdf', { thuMucId: child.body.id as string, ten: 'Công văn con giả lập' }).expect(201);
+    await api(t.app, director).upload(`/du-an/${projectId}/ho-so/tai-lieu`, pdf('thu-con'), 'cong-van-con.pdf', { thuMucId: child.body.id as string, ten: 'Công văn con giả lập' }).expect(201);
     const nested = await download(director, `/du-an/${projectId}/ho-so/thu-muc/${legal.id}/goi`);
     const nestedPack = await JSZip.loadAsync(nested.body as Buffer);
     expect(Object.keys(nestedPack.files).some((name) => name.includes('Pháp lý dự án và giấy phép') && name.includes('Công văn con') && name.endsWith('cong-van-con.pdf'))).toBe(true);
@@ -311,12 +314,12 @@ describe.skipIf(!hasDatabase)('M27-1: hồ sơ dự án (PostgreSQL)', () => {
     const opened = await treeOf(guest, id);
     expect(opened.map((folder) => folder.maMau)).toEqual(['01']);
 
-    const blocked = await api(t.app, guest).upload(`/du-an/${id}/ho-so/tai-lieu`, Buffer.from('ngoai'), 'ngoai.pdf', { thuMucId: legal.id, ten: 'Tệp ngoài' });
+    const blocked = await api(t.app, guest).upload(`/du-an/${id}/ho-so/tai-lieu`, pdf('ngoai'), 'ngoai.pdf', { thuMucId: legal.id, ten: 'Tệp ngoài' });
     expect(blocked.status).toBe(403);
     expect(blocked.body.message).toBe('Thư mục này không cho tài khoản ngoài tải tệp lên.');
 
     await api(t.app, admin).patch(`/du-an/${id}/ho-so/thu-muc/${legal.id}`, { ngoaiDuocTaiLen: true }).expect(200);
-    const uploaded = await api(t.app, guest).upload(`/du-an/${id}/ho-so/tai-lieu`, Buffer.from('ngoai-duoc'), 'ngoai.pdf', { thuMucId: legal.id, ten: 'Tệp ngoài được phép' });
+    const uploaded = await api(t.app, guest).upload(`/du-an/${id}/ho-so/tai-lieu`, pdf('ngoai-duoc'), 'ngoai.pdf', { thuMucId: legal.id, ten: 'Tệp ngoài được phép' });
     expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(201);
     expect(uploaded.body.ten).toBe('Tệp ngoài được phép');
 

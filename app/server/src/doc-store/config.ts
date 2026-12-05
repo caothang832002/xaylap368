@@ -217,6 +217,8 @@ export interface StoreGeneralConfig {
   /** Đơn vị đã bật kho riêng (mã OrgUnit). Bật qua POST /kho-ho-so/don-vi/:id/bat. */
   donViBat: string[];
   chiaSeToiDaNgay: number;
+  /** M28-2c (docs/61 mục 4.4): mã giai đoạn dự án (danh mục khoiTaoDuAn) coi là "đã kết thúc" — mốc KET_THUC_DU_AN. */
+  giaiDoanKetThuc: string[];
 }
 
 const ROLE_VALUES = Object.values(Role) as [Role, ...Role[]];
@@ -227,6 +229,7 @@ const GeneralInput = z.object({
   matMacDinhXem: z.array(z.enum(ROLE_VALUES)).max(20).default(['BAN_GIAM_DOC']),
   donViBat: z.array(z.string().uuid()).max(500).default([]),
   chiaSeToiDaNgay: z.number().int().min(1).max(365).default(30),
+  giaiDoanKetThuc: z.array(z.string().regex(/^[A-Z0-9_]{1,40}$/, 'Mã giai đoạn không hợp lệ.')).max(20).default(['DA_DONG']),
 });
 
 export function defaultGeneralConfig(): StoreGeneralConfig {
@@ -236,6 +239,7 @@ export function defaultGeneralConfig(): StoreGeneralConfig {
     matMacDinhXem: ['BAN_GIAM_DOC'],
     donViBat: [],
     chiaSeToiDaNgay: 30,
+    giaiDoanKetThuc: ['DA_DONG'],
   };
 }
 

@@ -3,7 +3,8 @@
 // phạm vi CONG_TY, DON_VI; chỉ định người xem; số tài liệu mật theo thư mục cho quản trị.
 // Nhánh dự án (DU_AN) vẫn đi qua API hồ sơ dự án của M27 (src/dossiers); xem chi tiết, tải tệp, chỉ định ở đây dùng được cho mọi phạm vi.
 // M28-2: kiểm loại tệp theo chữ ký đầu tệp, chống trùng, lưu một lần, mục lục ZIP, ban hành – khóa – thay thế, sửa sau ban hành,
-// giữ hồ sơ, đến hạn lưu trữ (file-check.ts, lifecycle.ts). M28-2b: đề nghị hủy, hủy tệp (disposal.controller.ts). Chưa có: văn thư (M28-3, M28-4);
+// giữ hồ sơ, đến hạn lưu trữ (file-check.ts, lifecycle.ts). M28-2b: đề nghị hủy, hủy tệp (disposal.controller.ts). M28-2c: gói nén thư mục
+// kho công ty, đơn vị (store-zip.ts); nhánh dự án M27 dùng chung kiểm tệp, chống trùng, lưu một lần; mốc kết thúc dự án (lifecycle.ts). Chưa có: văn thư (M28-3, M28-4);
 // trích chữ (M28-6); chia sẻ ra ngoài và nhật ký truy cập theo độ mật (M28-8). Tài khoản ngoài không dùng được đường dẫn nào ở đây.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -39,10 +40,12 @@ import type { DocStoreScope } from '../generated/prisma/enums.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { UploadedBlob } from '../dossiers/store-file.js';
-import { assertAllowedFile, readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
-import { computeRetentionUntil, decodeFileName, markDueDocuments, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
+import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
+import { checkStoreFile, computeRetentionUntil, markDueDocuments, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
+import { buildStoreZip } from './store-zip.js';
 import {
   documentVisibility,
+  downloadableDocumentsWhere,
   foldersOfScope,
   loadDocAccess,
   visibleDocumentsWhere,
@@ -672,10 +675,7 @@ export class DocStoreController {
 
   /** Kiểm tệp theo cấu hình kho (đuôi, chữ ký đầu tệp, kích thước) và tính mã băm. */
   private async checkedFile(file: UploadedBlob | undefined): Promise<{ hash: string; kind: ContentKind }> {
-    if (!file?.buffer?.length) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
-    const config = await generalConfig(this.prisma);
-    const kind = assertAllowedFile(decodeFileName(file), file.buffer, config);
-    return { hash: sha256(file.buffer), kind };
+    return checkStoreFile(this.prisma, file);
   }
 
   private async createVersionRow(
@@ -844,6 +844,35 @@ export class DocStoreController {
     return new StreamableFile(bytes, {
       type: file.mimeType,
       disposition: `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+    });
+  }
+
+  /**
+   * Gói nén một thư mục kho công ty, đơn vị (M28-2c, docs/61 mục 4.1, 4.10): thư mục con người xuất thấy, chỉ tài liệu người xuất
+   * được tải. Gói có tài liệu HAN_CHE hoặc MAT → ghi AccessLog XUAT_NHAY_CAM nhóm HO_SO_MAT kèm mã tài liệu trước khi trả byte.
+   * Nhánh dự án dùng gói của M27 (du-an/:projectId/ho-so/thu-muc/:folderId/goi).
+   */
+  @Get('kho-ho-so/thu-muc/:folderId/goi')
+  async zip(@CurrentUser() me: UserContext, @Param('folderId') folderId: string): Promise<StreamableFile> {
+    const { folder, folders, visible, access } = await this.folderContext(me, folderId);
+    const root = visible.find((item) => item.id === folder.id)!;
+    const built = await buildStoreZip(this.prisma, root, visible, downloadableDocumentsWhere(access, folders));
+    const path = `/api/kho-ho-so/thu-muc/${folder.id}/goi`;
+    if (built.confidentialIds.length) {
+      await this.prisma.accessLog.create({
+        data: {
+          kind: 'XUAT_NHAY_CAM', userId: me.userId, username: me.username, category: 'HO_SO_MAT', projectId: null, method: 'GET', path,
+          detail: { thuMucId: folder.id, ten: folder.name, phamVi: folder.scope, taiLieuIds: built.confidentialIds },
+        },
+      });
+    }
+    await writeAudit(this.prisma, {
+      entityType: 'ProjectFolder', entityId: folder.id, action: 'XUAT_GOI', projectId: null, userId: me.userId,
+      after: { phamVi: folder.scope, soDong: built.rows.length, soTaiLieuHanCheMat: built.confidentialIds.length },
+    });
+    return new StreamableFile(built.buffer, {
+      type: 'application/zip',
+      disposition: `attachment; filename*=UTF-8''${encodeURIComponent('kho-ho-so.zip')}`,
     });
   }
 
