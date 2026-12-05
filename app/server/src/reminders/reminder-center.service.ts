@@ -31,6 +31,7 @@ import { hrReminders, keyPersonnelCertificateReminders } from '../personnel/hr-r
 import { cameraReminders } from '../camera/camera-reminders.js';
 import { safetyReminders } from '../safety/safety-reminders.js';
 import { drawingReminders } from '../completion/drawing-tracking.js';
+import { docStoreReminders } from '../doc-store/lifecycle.js';
 import { dailyCostReminders, lossReminders, outputReminders } from '../output/output-reminders.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
@@ -48,7 +49,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC', 'NHAN_SU', 'CUOC_HOP', 'CAMERA', 'SAN_LUONG', 'AN_TOAN', 'BAN_VE'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC', 'NHAN_SU', 'CUOC_HOP', 'CAMERA', 'SAN_LUONG', 'AN_TOAN', 'BAN_VE', 'KHO_HO_SO'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -91,6 +92,8 @@ export class ReminderCenterService {
       ...(await costReminders(this.prisma, me, at)),
       // M28-5 (docs/61 mục 4.6): phiên bản bản vẽ mới duyệt còn người chưa xác nhận đã xem quá số ngày cấu hình (giám đốc dự án).
       ...(await drawingReminders(this.prisma, me, at)),
+      // M28-2b (docs/61 mục 4.11): tài liệu kho hồ sơ đến hạn lưu trữ chờ xem xét (người quản lý kho của phạm vi) — một dòng một phạm vi.
+      ...(await docStoreReminders(this.prisma, me, at)),
       // M21-3 (docs/54 mục 4.2): sản lượng tháng theo nhật ký dưới ngưỡng kế hoạch (giám đốc dự án, chỉ huy trưởng; một lần mỗi tháng mỗi dự án).
       ...(await outputReminders(this.prisma, me, at)),
       // M21-5 (docs/54 mục 4.4): lệch giá thành ngày (đỏ, hoặc vàng liên tiếp) — một dòng một ngày một nhắc; không có tiền với người không có CHI_PHI_XEM.
