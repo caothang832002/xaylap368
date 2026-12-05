@@ -1629,6 +1629,9 @@ model ExternalAccessSetting {
   ownerReports       Boolean  @default(false)
   /// M23-5b (docs/56 mục 4.8): tư vấn giám sát xem sự cố an toàn của dự án (không chi tiết nhạy cảm, tên người báo ẩn). Mặc định tắt.
   supervisorSafety   Boolean  @default(false)
+  /// M12-12 (docs/58 mục A.3, A.4.4): chủ đầu tư / tư vấn giám sát xem tiến độ đang dùng của hợp đồng nhận thầu, chỉ đọc, không tiền. Mặc định tắt.
+  ownerSchedule      Boolean  @default(false)
+  supervisorSchedule Boolean  @default(false)
   updatedById        String?  @db.Uuid
   updatedAt          DateTime @updatedAt
 }

@@ -157,3 +157,61 @@ export function externalSignProblem(form: { hinhThuc: string; coTep: boolean }):
   if (!form.coTep) return 'Cần đính kèm tệp biên bản đã ký (bản ký điện tử hoặc bản giấy quét).';
   return null;
 }
+
+// ------------------------------------------------------------ M12-12: tiến độ chỉ đọc cho bên giám sát
+
+/** GET du-an/:id/tien-do/chia-se (docs/58 mục A.4.4): không tiền, không dòng BOQ, không lịch sử chỉnh. */
+export interface SharedScheduleTask {
+  id: string;
+  ma: string;
+  ten: string;
+  chaId: string | null;
+  cap: number;
+  loai: 'TOM_TAT' | 'CONG_VIEC' | 'MOC';
+  batDau: string;
+  ketThuc: string;
+  thoiLuongNgay: number;
+  baselineBatDau: string | null;
+  baselineKetThuc: string | null;
+  lechBatDauNgay: number | null;
+  lechKetThucNgay: number | null;
+  tyLeThucTePhanVan: number;
+  tyLeKeHoachPhanVan: number;
+  chenhLechPhanVan: number;
+  mucCham: 'VANG' | 'DO' | null;
+  quaHan: boolean;
+  batDauThucTe: string | null;
+  ketThucThucTe: string | null;
+}
+
+export interface SharedSchedule {
+  id: string;
+  ten: string;
+  soHopDong: string | null;
+  ngay: string;
+  moTaKieuSo: string;
+  baseline: { so: number; ten: string; ngayChup: string } | null;
+  tongHop: { tyLeThucTePhanVan: number; tyLeKeHoachPhanVan: number; chenhLechPhanVan: number; soViecCham: number };
+  congViec: SharedScheduleTask[];
+  moc: { id: string; ten: string; ngay: string; daDat: boolean }[];
+  ghiChu: string;
+}
+
+export interface SharedSchedules {
+  duAnId: string;
+  ngay: string;
+  banTienDo: SharedSchedule[];
+  chiDoc: true;
+}
+
+/** Tên công việc thụt theo cấp của cây (cấp 1 không thụt). */
+export function indentedName(task: Pick<SharedScheduleTask, 'cap' | 'ten'>): string {
+  return `${'   '.repeat(Math.max(0, task.cap - 1))}${task.ten}`;
+}
+
+/** Lời ngắn cho mức chậm, cùng ngưỡng máy chủ đã tính. */
+export function delayLabel(task: Pick<SharedScheduleTask, 'mucCham' | 'quaHan'>): string | null {
+  if (task.mucCham === 'DO') return task.quaHan ? 'Quá hạn' : 'Chậm nhiều';
+  if (task.mucCham === 'VANG') return 'Chậm';
+  return null;
+}

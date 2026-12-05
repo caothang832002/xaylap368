@@ -108,6 +108,9 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET du-an/:projectId/an-toan/su-co': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",
       'GET an-toan/su-co/:id': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",
       'POST du-an/:projectId/an-toan/su-co': "'THAU_PHU'",
+      // M12-12 (docs/58 mục A.4.4): tiến độ chỉ đọc khi dự án bật `chuDauTuXemTienDo` / `tuVanGiamSatXemTienDo` (mặc định tắt).
+      // Không tiền, không dòng BOQ, không lịch sử chỉnh. Các đường dẫn tiến độ khác vẫn đóng.
+      'GET du-an/:projectId/tien-do/chia-se': "'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",
     });
   });
 

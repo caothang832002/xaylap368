@@ -41,6 +41,8 @@ const OPEN: [string, RegExp][] = [
   ['GET', /^\/api\/du-an\/[^/]+\/trang-thai-ben(\?.*)?$/],
   ['GET', /^\/api\/(de-trinh|hoi-dap|ton-tai)\/[^/]+\/trang-thai-ben$/],
   ['POST', /^\/api\/(de-trinh|hoi-dap|ton-tai)\/[^/]+\/trang-thai-ben$/],
+  // M12-12: tiến độ chỉ đọc khi dự án bật cờ chia sẻ.
+  ['GET', /^\/api\/du-an\/[^/]+\/tien-do\/chia-se$/],
 ];
 const closedCalls = (calls: { method: string; url: string }[]) => calls.filter((c) => !OPEN.some(([m, re]) => m === c.method && re.test(c.url))).map((c) => `${c.method} ${c.url}`);
 

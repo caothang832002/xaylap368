@@ -113,7 +113,7 @@ export function externalMayCall(ctx: UserContext, allowed: readonly ExternalRole
 export type ExternalFeature = keyof ExternalFeatureFlags;
 
 /** Mọi cờ, kèm vai trò ngoài được hưởng và lời giải thích để màn hình cấu hình hiển thị. Mặc định TẮT hết. */
-export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: ExternalRole; ten: string; cot: 'subPayments' | 'subSupplied' | 'subSiteIssues' | 'subOwnPrices' | 'supervisorContract' | 'supervisorSafety' }[] = [
+export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: ExternalRole; ten: string; cot: 'subPayments' | 'subSupplied' | 'subSiteIssues' | 'subOwnPrices' | 'supervisorContract' | 'supervisorSafety' | 'ownerSchedule' | 'supervisorSchedule' }[] = [
   { ma: 'thauPhuXemKyThanhToan', vaiTro: 'THAU_PHU', cot: 'subPayments', ten: 'Thầu phụ xem kỳ thanh toán đã duyệt của hợp đồng mình' },
   { ma: 'thauPhuXemVatTuCapHo', vaiTro: 'THAU_PHU', cot: 'subSupplied', ten: 'Thầu phụ xem vật tư cấp hộ của hợp đồng mình' },
   { ma: 'thauPhuXemTonTai', vaiTro: 'THAU_PHU', cot: 'subSiteIssues', ten: 'Thầu phụ xem tồn tại hiện trường giao cho mình' },
@@ -121,9 +121,12 @@ export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: External
   { ma: 'tuVanGiamSatXemHopDong', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorContract', ten: 'Tư vấn giám sát xem hợp đồng nhận thầu và BOQ' },
   // M23-5b (docs/56 mục 4.8): không có chi tiết nhạy cảm, tên người báo ẩn.
   { ma: 'tuVanGiamSatXemAnToan', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorSafety', ten: 'Tư vấn giám sát xem sự cố an toàn (không chi tiết thương tích, không tên người báo)' },
+  // M12-12 (docs/58 mục A.3, A.4.4): tiến độ chỉ đọc của hợp đồng nhận thầu — không tiền, không dòng BOQ, không lịch sử chỉnh.
+  { ma: 'chuDauTuXemTienDo', vaiTro: 'CHU_DAU_TU', cot: 'ownerSchedule', ten: 'Chủ đầu tư xem tiến độ đang dùng của hợp đồng nhận thầu (chỉ %, không tiền)' },
+  { ma: 'tuVanGiamSatXemTienDo', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorSchedule', ten: 'Tư vấn giám sát xem tiến độ đang dùng của hợp đồng nhận thầu (chỉ %, không tiền)' },
 ];
 
-export const EXTERNAL_FEATURES_OFF: ExternalFeatureFlags = { thauPhuXemKyThanhToan: false, thauPhuXemVatTuCapHo: false, thauPhuXemTonTai: false, thauPhuXemDonGia: false, tuVanGiamSatXemHopDong: false, tuVanGiamSatXemAnToan: false };
+export const EXTERNAL_FEATURES_OFF: ExternalFeatureFlags = { thauPhuXemKyThanhToan: false, thauPhuXemVatTuCapHo: false, thauPhuXemTonTai: false, thauPhuXemDonGia: false, tuVanGiamSatXemHopDong: false, tuVanGiamSatXemAnToan: false, chuDauTuXemTienDo: false, tuVanGiamSatXemTienDo: false };
 
 type SettingRow = Partial<Record<(typeof EXTERNAL_FEATURES)[number]['cot'], boolean>>;
 

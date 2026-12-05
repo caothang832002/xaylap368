@@ -26,6 +26,7 @@ import { ScheduleController } from './schedule/schedule.controller.js';
 import { ScheduleBaselinesController } from './schedule/schedule-baselines.controller.js';
 import { ScheduleImportController } from './schedule/schedule-import.controller.js';
 import { ScheduleProgressController } from './schedule/schedule-progress.controller.js';
+import { ScheduleShareController } from './schedule/schedule-share.controller.js';
 import { TaskCostCenterController } from './schedule/task-cost-center.controller.js';
 import { ScheduleChangesController } from './schedule/schedule-changes.controller.js';
 import { PeriodPlansController } from './schedule/period-plans.controller.js';
@@ -265,6 +266,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ScheduleBaselinesController,
     ScheduleImportController,
     ScheduleProgressController,
+    ScheduleShareController,
     TaskCostCenterController,
     ScheduleChangesController, // M12-10: kéo thả qua API có lý do và cảnh báo, lịch sử chỉnh ngày kế hoạch, tùy chỉnh cột bảng
     PeriodPlansController, // M12-13: kế hoạch kỳ (tháng, tuần), chia theo ngày làm việc dùng chung với M21, so thực hiện, tự đóng, xuất Excel
