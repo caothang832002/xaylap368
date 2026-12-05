@@ -1,0 +1,321 @@
+// M28-7 (docs/61 mục 4.8, 4.9; PL-17 — CHUA-DOI-CHIEU): tìm toàn văn trong kho hồ sơ (mọi phạm vi: công ty, đơn vị, dự án).
+// - PostgreSQL có sẵn, không thêm máy tìm kiếm riêng. Chữ theo trang đã có cột tsvector (cấu hình `simple`) trên chữ đã bỏ dấu
+//   (FileTextPage, M28-6); mô tả tài liệu bỏ dấu ngay trong câu truy vấn bằng hàm `xl_vn_fold` (migration M28-7) — gõ có dấu hay
+//   không dấu đều ra như nhau.
+// - Tìm trên: chữ theo trang (phiên bản mới nhất), tên tài liệu, số văn bản, trích yếu, mô tả, nơi ban hành, người ký, nhãn, tên tệp,
+//   tên tệp trong ZIP, tên thư mục.
+// - Xếp hạng: khớp số văn bản trước, rồi tên – trích yếu, rồi phần còn lại và chữ trong trang (ts_rank có trọng số).
+// - LỌC QUYỀN TRƯỚC, KHÔNG LỌC SAU: tập tài liệu đưa vào câu truy vấn xếp hạng là tập do `visibleDocumentsWhere` (ba lớp quyền, mục 4.9)
+//   sinh cho chính người tìm; đếm, phân trang, trích đoạn đều tính trên tập đó. Không có "có N tài liệu bạn không được xem".
+// - Thư mục tự gom (văn bản đến, nhân sự…) không phải tài liệu kho nên không nằm trong kết quả này (nội dung tự gom tìm ở phân hệ gốc).
+import { Prisma } from '../../generated/prisma/client.js';
+import { visibleProjects, type UserContext } from '../../access/user-context.js';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import { loadDocAccess, visibleDocumentsWhere, type DocAccess, type StoreFolderRow } from '../access.js';
+import { docTypes, generalConfig } from '../config.js';
+import { searchDictionary } from './dictionary.js';
+import { foldAligned, foldText, foldTokens, type ParsedFilters, type SearchCatalog } from './query-parser.js';
+
+export const MAX_PAGE_SIZE = 50;
+export const NOT_FOUND_MESSAGE = 'Không tìm thấy hồ sơ phù hợp trong phạm vi anh/chị được xem. Thử bỏ bớt điều kiện (loại, thời gian, hạng mục) hoặc từ khóa.';
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const SNIPPET_RADIUS = 90;
+
+export interface SearchHit {
+  taiLieuId: string;
+  ten: string;
+  phamVi: string;
+  duAn: { id: string; ma: string; ten: string } | null;
+  thuMuc: { id: string; ten: string };
+  loai: string | null;
+  doMat: string;
+  trangThai: string;
+  soVanBan: string | null;
+  ngayVanBan: Date | null;
+  trichYeu: string | null;
+  /** Tệp (phiên bản mới nhất) và số trang chứa đoạn khớp; trang trống khi chỉ khớp phần mô tả. */
+  tep: { id: string; tenTep: string; phienBanId: string } | null;
+  trang: number | null;
+  /** Nơi khớp tốt nhất: SO_VAN_BAN, TEN_TRICH_YEU, NOI_DUNG (chữ trong trang), MO_TA (tên tệp, thư mục, nhãn…), BO_LOC (không có từ khóa). */
+  khop: 'SO_VAN_BAN' | 'TEN_TRICH_YEU' | 'NOI_DUNG' | 'MO_TA' | 'BO_LOC';
+  /** Trích đoạn chữ GỐC (có dấu) và các đoạn cần tô [đầu, cuối) tính theo vị trí trong `chu`. */
+  trichDoan: { chu: string; toSang: [number, number][] } | null;
+}
+
+export interface SearchPage {
+  tong: number;
+  trang: number;
+  soDong: number;
+  ketQua: SearchHit[];
+}
+
+// ---------------------------------------------------------------- tập thư mục, tập tài liệu được xem
+
+/** Mọi thư mục kho mà tài liệu trong đó CÓ THỂ được người này xem: công ty, đơn vị đã bật, dự án được xem, và chỗ được chỉ định. */
+async function candidateFolders(prisma: PrismaService, access: DocAccess): Promise<StoreFolderRow[]> {
+  const config = await generalConfig(prisma);
+  const projects = visibleProjects(access.me);
+  const grantedProjectIds = new Set<string>();
+  const docIds = [...access.grantedDocuments.keys()];
+  const folderIds = [...access.grantedFolders.keys()];
+  if (docIds.length || folderIds.length) {
+    const [docs, folders] = await Promise.all([
+      docIds.length ? prisma.projectDocument.findMany({ where: { id: { in: docIds } }, select: { projectId: true } }) : [],
+      folderIds.length ? prisma.projectFolder.findMany({ where: { id: { in: folderIds } }, select: { projectId: true } }) : [],
+    ]);
+    for (const row of [...docs, ...folders]) if (row.projectId) grantedProjectIds.add(row.projectId);
+  }
+  const projectWhere: Prisma.ProjectFolderWhereInput = projects === 'ALL'
+    ? { scope: 'DU_AN' }
+    : { scope: 'DU_AN', projectId: { in: [...new Set([...projects, ...grantedProjectIds])] } };
+  return prisma.projectFolder.findMany({
+    where: { OR: [{ scope: 'CONG_TY' }, { scope: 'DON_VI', orgUnitId: { in: config.donViBat } }, projectWhere] },
+  });
+}
+
+function vnDayStart(isoDate: string): Date {
+  return new Date(Date.parse(`${isoDate}T00:00:00.000Z`) - VN_OFFSET_MS);
+}
+
+/** Điều kiện có cấu trúc (loại, dự án, đơn vị, chiều, thời gian). Thời gian: ngày văn bản; chưa có ngày văn bản thì ngày tải lên (giờ VN). */
+function structuredWhere(filters: ParsedFilters): Prisma.ProjectDocumentWhereInput[] {
+  const and: Prisma.ProjectDocumentWhereInput[] = [];
+  if (filters.loai) and.push({ docTypeCode: filters.loai.ma });
+  if (filters.duAn) and.push({ projectId: filters.duAn.id });
+  if (filters.donVi) and.push({ orgUnitId: filters.donVi.id });
+  if (filters.chieu) and.push({ direction: filters.chieu });
+  if (filters.tuNgay || filters.denNgay) {
+    const from = filters.tuNgay ?? '1900-01-01';
+    const to = filters.denNgay ?? '2200-12-31';
+    const nextDay = new Date(Date.parse(`${to}T00:00:00.000Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    and.push({
+      OR: [
+        { documentDate: { gte: new Date(`${from}T00:00:00.000Z`), lte: new Date(`${to}T00:00:00.000Z`) } },
+        { documentDate: null, createdAt: { gte: vnDayStart(from), lt: vnDayStart(nextDay) } },
+      ],
+    });
+  }
+  return and;
+}
+
+// ---------------------------------------------------------------- câu truy vấn chữ
+
+/** Biểu thức tsquery (cấu hình simple) từ từ khóa và hạng mục. Từ chỉ gồm [a-z0-9] nên không cần thoát ký tự. */
+export function buildTsQuery(filters: Pick<ParsedFilters, 'tuKhoa' | 'hangMuc'>): { all: string; any: string; tokens: string[] } {
+  const groups: string[][] = [];
+  for (const keyword of filters.tuKhoa) {
+    const tokens = foldTokens(keyword);
+    if (tokens.length) groups.push(tokens);
+  }
+  if (filters.hangMuc) {
+    const tokens = foldTokens(filters.hangMuc.ten);
+    if (tokens.length) groups.push(tokens);
+  }
+  const tokens = [...new Set(groups.flat())];
+  return {
+    all: groups.map((group) => (group.length > 1 ? `(${group.join(' <-> ')})` : group[0]!)).join(' & '),
+    any: tokens.join(' | '),
+    tokens,
+  };
+}
+
+interface RankedRow {
+  id: string;
+  attachmentId: string | null;
+  pageNumber: number | null;
+  tier: number;
+  pageHit: boolean;
+  total: bigint;
+}
+
+async function rankDocuments(
+  prisma: PrismaService,
+  ids: string[],
+  filters: ParsedFilters,
+  limit: number,
+  offset: number,
+): Promise<RankedRow[]> {
+  const query = buildTsQuery(filters);
+  const sender = filters.noiGui ? foldText(filters.noiGui.ten) : '';
+  return prisma.$queryRaw<RankedRow[]>`
+    WITH docs AS (
+      SELECT d."id", d."documentDate", d."createdAt", lv."id" AS "versionId",
+        setweight(to_tsvector('simple', xl_search_text(d."documentNumber")), 'A') AS "vNum",
+        setweight(to_tsvector('simple', xl_search_text(concat_ws(' ', d."name", d."summary"))), 'B') AS "vTitle",
+        setweight(to_tsvector('simple', xl_search_text(concat_ws(' ', d."description", d."issuedBy", d."signerName",
+          array_to_string(d."labels", ' '), f."name", files."names", arch."paths"))), 'C') AS "vMeta"
+      FROM "ProjectDocument" d
+      JOIN "ProjectFolder" f ON f."id" = d."folderId"
+      LEFT JOIN LATERAL (
+        SELECT v."id" FROM "ProjectDocumentVersion" v WHERE v."documentId" = d."id" ORDER BY v."versionNumber" DESC LIMIT 1
+      ) lv ON true
+      LEFT JOIN LATERAL (
+        SELECT string_agg(a."fileName", ' ') AS "names" FROM "Attachment" a
+        WHERE a."entityType" = 'ProjectDocumentVersion' AND a."entityId" = lv."id"
+      ) files ON true
+      LEFT JOIN LATERAL (SELECT string_agg(e."path", ' ') AS "paths" FROM "ArchiveEntry" e WHERE e."versionId" = lv."id") arch ON true
+      WHERE d."id" = ANY(${ids}::uuid[])
+        AND (${sender}::text = '' OR xl_vn_fold(d."issuedBy") LIKE '%' || ${sender}::text || '%')
+    ),
+    hits AS (
+      SELECT docs."id", docs."documentDate", docs."createdAt", p."attachmentId", p."pageNumber", p."searchVector" AS "vPage",
+        docs."vNum", docs."vTitle",
+        docs."vNum" || docs."vTitle" || docs."vMeta" || coalesce(setweight(p."searchVector", 'D'), ''::tsvector) AS "vAll"
+      FROM docs
+      LEFT JOIN "Attachment" a ON a."entityType" = 'ProjectDocumentVersion' AND a."entityId" = docs."versionId"
+      LEFT JOIN "FileTextPage" p ON p."attachmentId" = a."id"
+    ),
+    scored AS (
+      SELECT DISTINCT ON (h."id") h."id", h."attachmentId", h."pageNumber", h."documentDate", h."createdAt",
+        CASE WHEN ${query.any}::text = '' THEN 0
+             WHEN h."vNum" @@ to_tsquery('simple', ${query.any}::text) THEN 3
+             WHEN h."vTitle" @@ to_tsquery('simple', ${query.any}::text) THEN 2 ELSE 1 END AS "tier",
+        CASE WHEN ${query.all}::text = '' THEN 0 ELSE ts_rank(h."vAll", to_tsquery('simple', ${query.all}::text)) END AS "rank",
+        (${query.any}::text <> '' AND h."vPage" IS NOT NULL AND h."vPage" @@ to_tsquery('simple', ${query.any}::text)) AS "pageHit",
+        CASE WHEN ${query.any}::text = '' OR h."vPage" IS NULL THEN 0 ELSE ts_rank(h."vPage", to_tsquery('simple', ${query.any}::text)) END AS "pageRank"
+      FROM hits h
+      WHERE ${query.all}::text = '' OR h."vAll" @@ to_tsquery('simple', ${query.all}::text)
+      ORDER BY h."id", "pageHit" DESC, "pageRank" DESC, h."pageNumber" ASC NULLS LAST
+    )
+    SELECT s."id", s."attachmentId", s."pageNumber", s."tier", s."pageHit", count(*) OVER () AS "total"
+    FROM scored s
+    ORDER BY s."tier" DESC, s."rank" DESC, s."documentDate" DESC NULLS LAST, s."createdAt" DESC, s."id"
+    LIMIT ${limit} OFFSET ${offset}
+  `;
+}
+
+// ---------------------------------------------------------------- trích đoạn
+
+/** Trích đoạn quanh chỗ khớp đầu tiên, giữ chữ gốc có dấu; vị trí tô tính trên chữ đã bỏ dấu cùng độ dài. */
+export function snippetOf(text: string, tokens: readonly string[], radius = SNIPPET_RADIUS): { chu: string; toSang: [number, number][] } | null {
+  const original = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (!original) return null;
+  const folded = foldAligned(original);
+  const marks: [number, number][] = [];
+  for (const token of tokens) {
+    const re = new RegExp(`(?<![a-z0-9])${token}(?![a-z0-9])`, 'g');
+    for (const match of folded.matchAll(re)) marks.push([match.index!, match.index! + token.length]);
+  }
+  marks.sort((a, b) => a[0] - b[0]);
+  const first = marks[0]?.[0] ?? 0;
+  let start = Math.max(0, first - radius);
+  let end = Math.min(original.length, (marks[0]?.[1] ?? 0) + radius * 2);
+  if (start > 0) {
+    const space = original.indexOf(' ', start);
+    if (space !== -1 && space < first) start = space + 1;
+  }
+  if (end < original.length) {
+    const space = original.lastIndexOf(' ', end);
+    if (space > (marks[0]?.[1] ?? start)) end = space;
+  }
+  const prefix = start > 0 ? '…' : '';
+  const suffix = end < original.length ? '…' : '';
+  const chu = `${prefix}${original.slice(start, end)}${suffix}`;
+  const toSang = marks
+    .filter(([a, b]) => a >= start && b <= end)
+    .map(([a, b]) => [a - start + prefix.length, b - start + prefix.length] as [number, number]);
+  return { chu, toSang };
+}
+
+// ---------------------------------------------------------------- tìm
+
+export async function searchDocuments(
+  prisma: PrismaService,
+  me: UserContext,
+  filters: ParsedFilters,
+  page = 1,
+  pageSize = 20,
+  access?: DocAccess,
+): Promise<SearchPage> {
+  const size = Math.min(Math.max(1, pageSize), MAX_PAGE_SIZE);
+  const current = Math.max(1, page);
+  const ctx = access ?? await loadDocAccess(prisma, me);
+  const folders = await candidateFolders(prisma, ctx);
+  // Ba lớp quyền (mục 4.9) và bộ lọc có cấu trúc: CHỈ tập này đi vào câu truy vấn xếp hạng.
+  const visible = await prisma.projectDocument.findMany({
+    where: { AND: [visibleDocumentsWhere(ctx, folders), ...structuredWhere(filters)] },
+    select: { id: true },
+  });
+  const empty: SearchPage = { tong: 0, trang: current, soDong: size, ketQua: [] };
+  if (visible.length === 0) return empty;
+  const ranked = await rankDocuments(prisma, visible.map((row) => row.id), filters, size, (current - 1) * size);
+  if (ranked.length === 0) return empty;
+  const total = Number(ranked[0]!.total);
+
+  const docs = await prisma.projectDocument.findMany({
+    where: { id: { in: ranked.map((row) => row.id) } },
+    include: { folder: { select: { id: true, name: true } }, project: { select: { id: true, code: true, name: true } }, versions: { orderBy: { versionNumber: 'desc' }, take: 1 } },
+  });
+  const byId = new Map(docs.map((doc) => [doc.id, doc]));
+  const versionIds = docs.flatMap((doc) => doc.versions.map((version) => version.id));
+  const files = versionIds.length
+    ? await prisma.attachment.findMany({ where: { entityType: 'ProjectDocumentVersion', entityId: { in: versionIds } }, select: { id: true, entityId: true, fileName: true } })
+    : [];
+  const fileOf = new Map(files.map((file) => [file.entityId, file]));
+  const pageKeys = ranked.filter((row) => row.pageHit && row.attachmentId && row.pageNumber != null);
+  const pages = pageKeys.length
+    ? await prisma.fileTextPage.findMany({
+      where: { OR: pageKeys.map((row) => ({ attachmentId: row.attachmentId!, pageNumber: row.pageNumber! })) },
+      select: { attachmentId: true, pageNumber: true, text: true },
+    })
+    : [];
+  const pageText = new Map(pages.map((row) => [`${row.attachmentId}:${row.pageNumber}`, row.text]));
+  const { tokens } = buildTsQuery(filters);
+
+  const ketQua: SearchHit[] = [];
+  for (const row of ranked) {
+    const doc = byId.get(row.id);
+    if (!doc) continue;
+    const version = doc.versions[0];
+    const file = version ? fileOf.get(version.id) : undefined;
+    const pageHit = row.pageHit && row.pageNumber != null;
+    const text = pageHit ? pageText.get(`${row.attachmentId}:${row.pageNumber}`) ?? '' : [doc.summary, doc.name, doc.description].filter(Boolean).join(' — ');
+    const khop: SearchHit['khop'] = tokens.length === 0 ? 'BO_LOC' : row.tier === 3 ? 'SO_VAN_BAN' : row.tier === 2 ? 'TEN_TRICH_YEU' : pageHit ? 'NOI_DUNG' : 'MO_TA';
+    ketQua.push({
+      taiLieuId: doc.id,
+      ten: doc.name,
+      phamVi: doc.scope,
+      duAn: doc.project ? { id: doc.project.id, ma: doc.project.code, ten: doc.project.name } : null,
+      thuMuc: { id: doc.folder.id, ten: doc.folder.name },
+      loai: doc.docTypeCode,
+      doMat: doc.confidentiality,
+      trangThai: doc.status,
+      soVanBan: doc.documentNumber,
+      ngayVanBan: doc.documentDate,
+      trichYeu: doc.summary,
+      tep: file && version ? { id: file.id, tenTep: file.fileName, phienBanId: version.id } : null,
+      trang: pageHit ? row.pageNumber : null,
+      khop,
+      trichDoan: snippetOf(text, tokens),
+    });
+  }
+  return { tong: total, trang: current, soDong: size, ketQua };
+}
+
+// ---------------------------------------------------------------- danh mục cho bộ phân tích
+
+/**
+ * Danh mục tên đưa cho bộ phân tích câu hỏi: loại hồ sơ, từ điển tìm, dự án NGƯỜI HỎI ĐƯỢC XEM (lớp lọc phạm vi dự án), hạng mục của
+ * các dự án đó, đơn vị, nơi gửi (đối tác). Không có mã tài liệu, không có nội dung tài liệu (docs/61 mục 4.8 "AI không quyết quyền").
+ */
+export async function buildCatalog(prisma: PrismaService, me: UserContext): Promise<SearchCatalog> {
+  const [types, dictionary, projects, units, partners] = await Promise.all([
+    docTypes(prisma),
+    searchDictionary(prisma),
+    prisma.forUser(me).project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }),
+    prisma.orgUnit.findMany({ where: { validTo: null }, select: { id: true, name: true } }),
+    prisma.partner.findMany({ where: { mergedIntoId: null, isInternal: false }, select: { id: true, name: true }, take: 5000 }),
+  ]);
+  const nodes = projects.length
+    ? await prisma.wbsNode.findMany({ where: { projectId: { in: projects.map((project) => project.id) } }, select: { id: true, projectId: true, name: true }, take: 20_000 })
+    : [];
+  return {
+    loaiHoSo: types.map((type) => ({ ma: type.ma, ten: type.ten, tuKhoa: type.tuKhoa })),
+    duAn: projects.map((project) => ({ id: project.id, ma: project.code, ten: project.name })),
+    hangMuc: nodes.map((node) => ({ id: node.id, duAnId: node.projectId, ten: node.name })),
+    donVi: units.map((unit) => ({ id: unit.id, ten: unit.name })),
+    noiGui: partners.map((partner) => ({ id: partner.id, ten: partner.name })),
+    tuDien: dictionary,
+  };
+}

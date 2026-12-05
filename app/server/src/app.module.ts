@@ -141,6 +141,7 @@ import { CompetencyController } from './personnel/competency.controller.js';
 import { TrainingController } from './personnel/training.controller.js';
 import { DossiersController } from './dossiers/dossiers.controller.js';
 import { DocStoreController } from './doc-store/doc-store.controller.js';
+import { DocSearchController } from './doc-store/search/search.controller.js';
 import { CorrespondenceController } from './correspondence/correspondence.controller.js';
 import { CorrespondenceProcessingController } from './correspondence/processing.controller.js';
 import { DocDisposalController } from './doc-store/disposal.controller.js';
@@ -198,6 +199,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CorrespondenceProcessingController, // M28-4: chuyển xử lý văn bản đến (sinh việc M20), trình duyệt văn bản đi M14 (VAN_BAN_DI)
     TextExtractController, // M28-6: trích chữ, nhận dạng chữ, bản nháp thông tin của tài liệu kho
     DocShareController, // M28-8: chia sẻ tài liệu kho có hạn cho tài khoản ngoài, nhật ký mở
+    DocSearchController, // M28-7: tìm hồ sơ — tìm toàn văn có/không dấu, tìm bằng lời (MAU_CAU), lọc quyền trong câu truy vấn, nhật ký tìm
     DocStoreController, // M28-1: kho hồ sơ toàn công ty — phạm vi, cây mẫu, ba lớp quyền xem, chỉ định người xem
     OrgUnitsController,
     PartnersController,

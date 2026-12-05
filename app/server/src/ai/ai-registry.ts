@@ -86,10 +86,10 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     ma: 'KHO_HO_SO_TIM_BANG_LOI',
     ten: 'Tìm hồ sơ bằng câu hỏi thường (phân tích câu hỏi thành bộ lọc)',
     phanHe: 'M28 — Kho hồ sơ',
-    mucDich: 'Người dùng hỏi bằng lời; phần mềm tách thành bộ lọc (loại hồ sơ, hạng mục, thời gian, từ khóa) rồi tìm trong phạm vi quyền của chính người hỏi. Chức năng này làm ở việc M28-7; đăng ký trước để sổ đăng ký AI đầy đủ.',
+    mucDich: 'Người dùng hỏi bằng lời; phần mềm tách thành bộ lọc (loại hồ sơ, hạng mục, thời gian, từ khóa) rồi tìm trong phạm vi quyền của chính người hỏi. Nhà cung cấp mặc định MAU_CAU chạy trong máy chủ (quy tắc, không học máy), không gửi ra ngoài.',
     duLieuDauVao: 'Câu hỏi của người dùng; danh mục tên loại hồ sơ, hạng mục, đơn vị trong phạm vi người hỏi được xem. Không có đường cho bộ phân tích đọc tài liệu theo mã.',
     nguoiQuyetDinh: 'Kết quả chỉ là danh sách tệp, trang để người hỏi mở; người hỏi đánh dấu đúng hoặc không đúng. AI không quyết định ai được xem gì.',
-    luuVet: 'Bảng DocumentSearchLog (làm ở M28-7): câu hỏi, bộ lọc, nhà cung cấp, danh sách mã tài liệu đã trả, đánh giá.',
+    luuVet: 'Bảng DocumentSearchLog: câu hỏi, danh mục tên đã đưa cho bộ phân tích, bộ lọc, nhà cung cấp, danh sách mã tài liệu đã trả, đánh giá.',
   },
   // M30-13 (docs/63 mục 3.6, 4.9, 4.10; PL-17, PL-18 — CHUA-DOI-CHIEU): giao việc bằng giọng nói. Mức rủi ro do pháp chế 368 ghi (để trống).
   {
