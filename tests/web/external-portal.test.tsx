@@ -74,10 +74,11 @@ describe('M8-7: trang dự án rút gọn', () => {
     expect(row).toHaveTextContent('Chưa sửa');
     expect(row).toHaveTextContent('05/12/2026');
     expect(row).toHaveClass('ui-dong-cho');
-    expect(within(issues).queryByRole('button')).toBeNull(); // chỉ xem
+    // M8-11: tồn tại đang mở có nút "Báo đã sửa" (bài riêng ở supplier-portal.test.tsx).
+    expect(within(issues).getByRole('button', { name: 'Báo đã sửa TT-0001' })).toBeInTheDocument();
     // Thầu phụ không có lối sang nhật ký, nghiệm thu, đề trình.
     expect(screen.queryByRole('link', { name: 'Nhật ký thi công' })).toBeNull();
-    expect(calls.map((c) => c.url).sort()).toEqual(['/api/du-an', '/api/du-an/p1/hop-dong', '/api/du-an/p1/ton-tai']);
+    expect(calls.map((c) => c.url).sort()).toEqual(['/api/du-an', '/api/du-an/p1/ho-so/thu-muc', '/api/du-an/p1/hop-dong', '/api/du-an/p1/ton-tai']);
   });
 
   it('dự án chưa mở phần nào thì hiện lời báo của máy chủ dạng ghi chú, không báo lỗi đỏ', async () => {
@@ -274,7 +275,7 @@ describe('M12-12: tiến độ chỉ đọc trên trang dự án rút gọn', ()
     expect(screen.getByText(/Baseline so với thực tế/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ẩn tiến độ' }));
     expect(screen.queryByRole('table', { name: 'Tiến độ chỉ xem' })).toBeNull();
-    expect(calls.map((c) => c.url).sort()).toEqual(['/api/du-an', '/api/du-an/p1/hop-dong', '/api/du-an/p1/tien-do/chia-se']);
+    expect(calls.map((c) => c.url).sort()).toEqual(['/api/du-an', '/api/du-an/p1/ho-so/thu-muc', '/api/du-an/p1/hop-dong', '/api/du-an/p1/tien-do/chia-se']);
   });
 
   it('dự án chưa bật cờ (máy chủ 403): không có nút "Tiến độ"; thầu phụ không gọi đường dẫn tiến độ', async () => {

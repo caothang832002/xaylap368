@@ -27,6 +27,8 @@ import { DiaryCorrectionPage, DiaryEditPage } from './pages/DiaryEditPage';
 import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { DossierProjectPage } from './pages/DossierPage';
 import { ProjectDossierPage } from './pages/ProjectDossierPage';
+import { SupplierOrdersPage, SupplierQuotesPage } from './pages/SupplierPortalPage';
+import { isSupplierOnly } from './external/supplier';
 import { CameraProjectPage } from './pages/CameraPage';
 import { CallHost } from './chat/CallHost';
 import { ChatPage } from './pages/ChatPage';
@@ -146,6 +148,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   useEffect(() => {
     if (!loggedIn || !meKnown) return;
     if (external || !isBareLanding(window.location.hash)) {
+      // M8-11: nhà cung cấp (chỉ có vai trò này) vào thẳng trang Báo giá.
+      if (external && isSupplierOnly(me) && isBareLanding(window.location.hash)) window.location.hash = href('nha-cung-cap/bao-gia');
       setLandingSettled(true);
       return;
     }
@@ -168,7 +172,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
     return () => {
       cancelled = true;
     };
-  }, [loggedIn, meKnown, external]);
+  }, [loggedIn, meKnown, external, me]);
 
   // M26-1: dự án vừa mở đưa lên "Dự án gần đây" của trang Hôm nay. Lỗi thì bỏ qua, trang dự án vẫn dùng được.
   const openedProject = projectOfRoute(route);
@@ -261,7 +265,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {/* M24-6: camera của dự án — Tổng quan, Ảnh tiến độ (tài khoản ngoài không xem). */}
       {route.page === 'camera-du-an' && page && <CameraProjectPage projectId={route.id} tab={route.tab} sub={route.sub} />}
       {route.page === 'ho-so-du-an' && page && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
-      {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} />}
+      {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} external={external} />}
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}
       {route.page === 'cham-cong-du-an' && page && <TimesheetProjectPage projectId={route.id} tab={route.tab} />}
       {route.page === 'an-toan-hien-truong' && page && <SafetyFieldPage projectId={route.id} tab={route.tab} />}
@@ -299,6 +303,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'nang-suat-danh-muc' && page && <ProductivityCatalogPage tab={route.tab} id={route.id} />}
       {route.page === 'quan-tri' && page && <AdminPage tab={route.tab} />}
       {route.page === 'tai-khoan' && <AccountPage me={me} />}
+      {/* M8-11 (docs/58 mục G.3): trang rút gọn của nhà cung cấp. */}
+      {route.page === 'bao-gia-ncc' && page && <SupplierQuotesPage tab={route.tab} id={route.id} />}
+      {route.page === 'don-mua-ncc' && page && <SupplierOrdersPage id={route.id} />}
       {/* M29-6: tin nhắn trên máy tính. Tài khoản ngoài bị chặn bởi `page` (chưa mở đến M29-9). */}
       {route.page === 'tin-nhan' && page && <ChatPage />}
       {/* M20-3: việc của tôi, giao việc, chi tiết, bảng việc, mẫu định kỳ, cấu hình. Tài khoản ngoài bị chặn bởi `page`. */}

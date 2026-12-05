@@ -6,11 +6,14 @@
 // Chỉ gọi các đường dẫn máy chủ đã mở cho tài khoản ngoài. Phần nào dự án chưa mở (máy chủ trả 403) thì hiện lời báo của máy
 // chủ, không coi là lỗi. Tiền, đơn giá: máy chủ che thế nào hiện thế ấy; giao diện không tự tính.
 // GD-2 (docs/60): dùng bộ thành phần chung.
+// M8-11 (docs/58 mục G.3): thầu phụ có nút "Báo đã sửa" ở tồn tại giao cho đơn vị mình; bên giám sát, thầu phụ có nút "Hồ sơ dự án"
+// khi dự án mở hồ sơ cho tài khoản ngoài.
 // M12-12 (docs/58 mục A.4.4, A.6 số 4): bên giám sát có nút "Tiến độ" khi dự án bật cờ chia sẻ — bảng cây chỉ xem, không cột tiền.
 import { useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, Status, canDo, useLoad, type Me } from '../components/common';
-import { Button, ButtonLink, Card, DataTable, FormActions, Notice, PageHeader, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
+import { Button, ButtonLink, Card, DataTable, Dialog, FormActions, Notice, PageHeader, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
+import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import {
   contractTabsFor, DEDUCTION_LABELS, delayLabel, EXTERNAL_CONTRACT_TAB_LABELS, externalRolesOf, indentedName, ISSUE_STATUS_LABELS, loadGated, passwordProblem,
   type BoqView, type ContractRow, type ExternalContractTab, type Gated, type IssueRow, type SharedSchedule, type SharedScheduleTask, type SharedSchedules, type SubPeriodDetail, type SubPeriodRow, type SuppliedView,
@@ -105,6 +108,43 @@ function SharedScheduleSection({ projectId }: { projectId: string }) {
   );
 }
 
+// ------------------------------------------------------------ M8-11: hồ sơ dự án, báo đã sửa
+
+/** Nút "Hồ sơ dự án" chỉ hiện khi dự án đã mở hồ sơ cho tài khoản ngoài (cờ `externalFolders`; máy chủ trả 403 thì không hiện). */
+function DossierLink({ projectId }: { projectId: string }) {
+  const state = useLoad(() => loadGated<unknown[]>(`/du-an/${projectId}/ho-so/thu-muc`), [projectId]);
+  const result = state.data;
+  if (!result || result.closed !== undefined) return null;
+  return (
+    <Card title="Hồ sơ dự án">
+      <p className="ui-chu-phu">Các thư mục hồ sơ dự án mở cho vai trò của bạn. Thư mục khác không hiện.</p>
+      <div className="ui-nut-cuoi">
+        <ButtonLink variant="phu" href={href(`du-an/${projectId}/kho-ho-so`)}>
+          Hồ sơ dự án
+        </ButtonLink>
+      </div>
+    </Card>
+  );
+}
+
+function ReportFixedDialog({ issue, onClose, onDone }: { issue: IssueRow; onClose: () => void; onDone: () => void }) {
+  const [note, setNote] = useState('');
+  return (
+    <Dialog open title={`Báo đã sửa ${issue.so}`} onClose={onClose}>
+      <p>
+        <strong>{issue.tieuDe}</strong> — {issue.viTri}
+      </p>
+      <EvidencePhotos title="Ảnh sau sửa" doiTuong="SiteIssueFix" doiTuongId={issue.id} canAdd canManage={false} emptyText="Chưa có ảnh sau sửa. Hãy chụp hoặc chọn ít nhất một ảnh." />
+      <TextArea label="Ghi chú (không bắt buộc)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <FormActions>
+        <ActionButton action={() => api.post(`/thau-phu/ton-tai/${issue.id}/bao-da-sua`, { ghiChu: note.trim() || null })} onDone={onDone}>
+          Gửi báo đã sửa
+        </ActionButton>
+      </FormActions>
+    </Dialog>
+  );
+}
+
 // ------------------------------------------------------------ Trang dự án
 
 const ISSUE_COLUMNS: Column<IssueRow>[] = [
@@ -122,6 +162,24 @@ export function ExternalProjectPage({ projectId, me }: { projectId: string; me: 
   const roles = externalRolesOf(me, projectId);
   const isSub = roles.includes('THAU_PHU');
   const supervises = roles.includes('TU_VAN_GIAM_SAT') || roles.includes('CHU_DAU_TU');
+  // M8-11 (docs/58 mục G.3): thầu phụ tự báo "đã sửa" tồn tại giao cho đơn vị mình (máy chủ kiểm đối tác, cờ, ảnh sau sửa).
+  const [fixing, setFixing] = useState<IssueRow | null>(null);
+  const [round, setRound] = useState(0);
+  const issueColumns: Column<IssueRow>[] = [
+    ...ISSUE_COLUMNS,
+    {
+      key: 'baoDaSua',
+      header: 'Thao tác',
+      render: (i) =>
+        i.trangThai === 'MO' ? (
+          <Button variant="phu" small onClick={() => setFixing(i)} aria-label={`Báo đã sửa ${i.so}`}>
+            Báo đã sửa
+          </Button>
+        ) : (
+          ''
+        ),
+    },
+  ];
   const contractColumns: Column<ContractRow>[] = [
     { key: 'so', header: 'Số hợp đồng', render: (c) => <a href={href(`hop-dong/${c.id}`)}>{c.number}</a> },
     { key: 'loai', header: 'Loại', render: (c) => label(c.direction) },
@@ -150,6 +208,7 @@ export function ExternalProjectPage({ projectId, me }: { projectId: string; me: 
           <SharedScheduleSection projectId={projectId} />
         </Card>
       )}
+      {(supervises || isSub) && <DossierLink projectId={projectId} />}
       <Card title="Hợp đồng">
         <GatedSection<ContractRow[]> path={`/du-an/${projectId}/hop-dong`}>
           {(rows) => <DataTable caption="Hợp đồng được xem" columns={contractColumns} rows={rows} rowKey={(c) => c.id} empty={{ title: 'Chưa có hợp đồng nào mở cho tài khoản của bạn.', hint: 'Hợp đồng hiện ở đây sau khi có hiệu lực.' }} />}
@@ -157,16 +216,17 @@ export function ExternalProjectPage({ projectId, me }: { projectId: string; me: 
       </Card>
       {isSub && (
         <Card title="Tồn tại hiện trường giao cho đơn vị tôi">
-          <GatedSection<IssueRow[]> path={`/du-an/${projectId}/ton-tai`}>
+          <GatedSection<IssueRow[]> key={round} path={`/du-an/${projectId}/ton-tai`}>
             {(rows) => (
               <>
-                <p className="ui-chu-phu">Chỉ xem. Sửa xong hãy báo chỉ huy trưởng công trường để ghi nhận và kiểm tra đóng tồn tại.</p>
-                <DataTable caption="Tồn tại giao cho đơn vị tôi" columns={ISSUE_COLUMNS} rows={rows} rowKey={(i) => i.id} rowTone={(i) => (i.trangThai === 'MO' ? 'cho' : undefined)} empty={{ title: 'Không có tồn tại nào đang giao cho đơn vị của bạn.' }} />
+                <p className="ui-chu-phu">Sửa xong, bấm "Báo đã sửa" và gửi kèm ảnh sau sửa. Người của công ty sẽ kiểm tra rồi đóng hoặc trả lại; đơn vị bạn không tự đóng được tồn tại.</p>
+                <DataTable caption="Tồn tại giao cho đơn vị tôi" columns={issueColumns} rows={rows} rowKey={(i) => i.id} rowTone={(i) => (i.trangThai === 'MO' ? 'cho' : undefined)} empty={{ title: 'Không có tồn tại nào đang giao cho đơn vị của bạn.' }} />
               </>
             )}
           </GatedSection>
         </Card>
       )}
+      {fixing && <ReportFixedDialog key={`${fixing.id}-${round}`} issue={fixing} onClose={() => setFixing(null)} onDone={() => { setFixing(null); setRound(round + 1); }} />}
     </section>
   );
 }

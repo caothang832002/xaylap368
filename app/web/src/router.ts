@@ -27,6 +27,7 @@ import { isPayrollTab, type PayrollTab } from './hr/payroll';
 import { isTrainingTab, type TrainingTab } from './hr/training';
 import { isPeriodicReportTab, type PeriodicReportTab } from './work/periodic-report-model';
 import { isTaskTab, type TaskTab } from './schedule/cost-center-model';
+import { isQuoteTab, type QuoteTab } from './external/supplier';
 
 export type Route =
   | { page: 'du-an' }
@@ -101,6 +102,9 @@ export type Route =
   | { page: 'quan-tri'; tab: AdminTab }
   | { page: 'nang-suat-danh-muc'; tab: CatalogTab; id: string | null }
   | { page: 'tai-khoan' }
+  // M8-11: trang rút gọn của nhà cung cấp.
+  | { page: 'bao-gia-ncc'; tab: QuoteTab; id: string | null }
+  | { page: 'don-mua-ncc'; id: string | null }
   | { page: 'viec-cua-toi' }
   | { page: 'giao-viec' }
   | { page: 'chi-tiet-viec'; id: string }
@@ -312,6 +316,12 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'ke-toan') return { page: 'ke-toan', tab: isAccountingTab(parts[1]) ? parts[1] : 'hop-thu-di' };
   // M8-7: tài khoản của tôi (tự đổi mật khẩu).
   if (parts[0] === 'tai-khoan') return { page: 'tai-khoan' };
+  // M8-11 (docs/58 mục G.3): nhà cung cấp — nha-cung-cap/bao-gia[/<nhóm>], nha-cung-cap/bao-gia/yeu-cau/<mã>, nha-cung-cap/don-mua[/<mã>].
+  if (parts[0] === 'nha-cung-cap' && parts[1] === 'bao-gia') {
+    if (parts[2] === 'yeu-cau' && parts[3]) return { page: 'bao-gia-ncc', tab: 'con-han', id: parts[3] };
+    return { page: 'bao-gia-ncc', tab: isQuoteTab(parts[2]) ? parts[2] : 'con-han', id: null };
+  }
+  if (parts[0] === 'nha-cung-cap' && parts[1] === 'don-mua') return { page: 'don-mua-ncc', id: parts[2] ?? null };
   // M21-10b: năng suất – danh mục toàn công ty — nang-suat/<thẻ>[/<mã bộ số liệu tham khảo cần mở>].
   if (parts[0] === 'nang-suat') return { page: 'nang-suat-danh-muc', tab: isCatalogTab(parts[1]) ? parts[1] : 'loai-cong-viec', id: isCatalogTab(parts[1]) ? (parts[2] ?? null) : null };
   // M8-5: quản trị — người dùng, tài khoản ngoài, nhật ký truy cập.
