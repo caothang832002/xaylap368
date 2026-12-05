@@ -59,9 +59,13 @@ try {
   # Việc đầu tiên trong hàng đợi có nhãn (Làn C) và trạng thái CHO, chưa quá 2 lần không đạt.
   $dem = @{}; if (Test-Path $boQua) { Get-Content $boQua | ForEach-Object { $p = $_ -split '\s+'; if ($p.Count -ge 2) { $dem[$p[0]] = [int]$p[1] } } }
   $viec = $null
+  # Bỏ qua việc mà các việc ghi sau chữ "Cần"/"sau" ở cột Ghi chú chưa XONG (05/12: cho phép giao trước việc phụ thuộc).
+  $trangThai = @{}; foreach ($d in $hangDoi) { $c = $d -split '\|'; if ($c.Count -ge 7 -and $c[1].Trim() -match '^[A-Z0-9]+-[0-9a-z]+$') { $trangThai[$c[1].Trim()] = $c[4].Trim() } }
+  $chuaXong = { param($dong) $c = $dong -split '\|'; if ($c.Count -lt 7) { return @() }; $m = [regex]::Match($c[6], '(Cần|sau)\s+([^.;]*)'); if (-not $m.Success) { return @() }; @([regex]::Matches($m.Groups[2].Value, '[A-Z]+[0-9]*-[0-9]+[a-z]?') | ForEach-Object { $_.Value } | Where-Object { $trangThai.ContainsKey($_) -and $trangThai[$_] -notmatch '^XONG' }) }
   foreach ($d in $hangDoi) {
     if ($d -match '^\| *([A-Z0-9]+-[0-9a-z]+) *\|(.*)\(Làn C\)(.*)\| *CHO *\|') {
-      $ma = $Matches[1]; if (-not $dem.ContainsKey($ma) -or $dem[$ma] -lt 2) { $viec = $ma; $dong = $d; break }
+      $ma = $Matches[1]; $doi = @(& $chuaXong $d); if ($doi.Count) { Ghi "Viec $ma con cho: $($doi -join ', ')"; continue }
+      if (-not $dem.ContainsKey($ma) -or $dem[$ma] -lt 2) { $viec = $ma; $dong = $d; break }
     }
   }
   if (-not $viec) { Ghi 'Lan C het viec.'; return }
