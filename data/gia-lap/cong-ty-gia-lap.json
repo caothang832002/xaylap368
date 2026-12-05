@@ -230,7 +230,8 @@
     {"tenDangNhap":"doitruong.3.gialap","hoTen":"Thái Minh Mai","maNhanVien":"GLC-NV-099","vaiTro":"DOI_TRUONG","toanCongTy":false,"duAn":["GLC-NA-03"]},
     {"tenDangNhap":"tvgs.na01.gialap","hoTen":"Tư vấn giám sát giả lập Vega","maNhanVien":null,"vaiTro":"TU_VAN_GIAM_SAT","toanCongTy":false,"duAn":["GLC-NA-01"],"taiKhoanNgoai":true,"doiTac":"tv01"},
     {"tenDangNhap":"cdt.na01.gialap","hoTen":"Đại diện chủ đầu tư giả lập","maNhanVien":null,"vaiTro":"CHU_DAU_TU","toanCongTy":false,"duAn":["GLC-NA-01"],"taiKhoanNgoai":true,"doiTac":"cdt01","chiXem":true},
-    {"tenDangNhap":"thauphu.na01.gialap","hoTen":"Chỉ huy thầu phụ giả lập","maNhanVien":null,"vaiTro":"THAU_PHU","toanCongTy":false,"duAn":["GLC-NA-01"],"taiKhoanNgoai":true,"doiTac":"tp01"}
+    {"tenDangNhap":"thauphu.na01.gialap","hoTen":"Chỉ huy thầu phụ giả lập","maNhanVien":null,"vaiTro":"THAU_PHU","toanCongTy":false,"duAn":["GLC-NA-01"],"taiKhoanNgoai":true,"doiTac":"tp01"},
+    {"tenDangNhap":"nhacungcap.na01.gialap","hoTen":"Nhân viên kinh doanh nhà cung cấp giả lập","maNhanVien":null,"vaiTro":"NHA_CUNG_CAP","toanCongTy":false,"duAn":["GLC-NA-01"],"taiKhoanNgoai":true,"doiTac":"ncc01"}
   ],
   "toDoi": [
     {"ma":"GLC-TO-01","ten":"Tổ bê tông số 1","loai":"CUA_368","cheDoChiPhi":"THEO_CONG","doiTac":null,"toTruongNhanVien":"GLC-NV-097","ngheChinh":"BE_TONG"},

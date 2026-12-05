@@ -381,6 +381,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   TU_VAN_GIAM_SAT: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI', 'NGHIEM_THU_KY'],
   CHU_DAU_TU: ['DU_AN_XEM', 'NHAT_KY_XAC_NHAN', 'DE_TRINH_TRA_LOI', 'NGHIEM_THU_KY'],
   THAU_PHU: [/* M23-1 (docs/56 mục 5) */ 'SU_CO_BAO', 'DU_AN_XEM'],
+  // M8-10 (docs/58 mục G.2): nhà cung cấp chỉ thấy danh sách dự án được mời; phần việc của họ nằm ở cổng nhà cung cấp (kiểm đối tác, không theo quyền).
+  NHA_CUNG_CAP: ['DU_AN_XEM'],
   KY_THUAT_HIEN_TRUONG: [/* M23-1 (docs/56 mục 5) */ 'AN_TOAN_XEM', 'SU_CO_BAO', 'HOP_AN_TOAN_LAP', 'PHAN_TICH_RUI_RO_LAP', 'KIEM_TRA_AN_TOAN_LAP', 'DU_AN_XEM', 'CAMERA_XEM', 'NHAT_KY_LAP', 'NGHIEM_THU_LAP', 'KIEM_NHAN_LAP', 'DE_TRINH_LAP', 'TON_TAI_MO', 'TON_TAI_SUA', 'HO_SO_HOAN_THANH_SUA', 'HO_SO_VAT_LIEU_SUA', 'BAN_VE_SUA', 'THIET_BI_SUA', 'CHAM_CONG_LAP', 'MAY_BAO_HONG', 'TRAM_TRON_NHAN', 'CHUYEN_XE_GHI', 'GIAO_VIEC', 'CUOC_HOP_LAP', 'HO_SO_DU_AN_SUA', 'LIEN_LAC_DUNG', 'LIEN_LAC_NHOM_TAO', 'LIEN_LAC_GOI'], // M13-1: lập thẻ chấm công, báo hỏng máy. M20-1: giao việc. M27-1: tải hồ sơ dự án. M29-1: nhắn tin. M9-10: lập biên bản kiểm nhận.
   // M13-1 (docs/49 mục 5): đội trưởng chỉ lập thẻ chấm công (tổ mình), báo hỏng máy; KHÔNG xem đơn giá. Gán theo dự án.
   // M31-10 (docs/64 mục 5): đội trưởng xem công cụ của tổ mình (CONG_CU_XEM).

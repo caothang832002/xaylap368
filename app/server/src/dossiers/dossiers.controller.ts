@@ -22,7 +22,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
-import { ExternalAllowed, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
+import { ExternalAllowed, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import { PERMISSIONS } from '../access/permissions.js';
 import type { UserContext } from '../access/user-context.js';
 import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
@@ -309,7 +309,7 @@ export class DossiersController {
     };
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('du-an/:projectId/ho-so/thu-muc')
   async tree(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
     const { scoped, externalOpen } = await this.open(me, projectId);
@@ -318,7 +318,7 @@ export class DossiersController {
     return visible.map((folder) => viewFolder(folder, folder.parentId != null && ids.has(folder.parentId)));
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('du-an/:projectId/ho-so/thu-muc/:folderId')
   async folder(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Param('folderId') folderId: string) {
     const { scoped, externalOpen } = await this.open(me, projectId);
@@ -447,7 +447,7 @@ export class DossiersController {
   }
 
   @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Post('du-an/:projectId/ho-so/tai-lieu')
   async upload(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @UploadedFile() file: UploadedBlob | undefined, @Body() body: unknown) {
     const { scoped, externalOpen } = await this.open(me, projectId);
@@ -489,7 +489,7 @@ export class DossiersController {
   }
 
   @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Post('du-an/:projectId/ho-so/tai-lieu/:documentId/phien-ban')
   async addVersion(
     @CurrentUser() me: UserContext,
@@ -524,7 +524,7 @@ export class DossiersController {
     return this.viewDocument(scoped, again.document);
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('du-an/:projectId/ho-so/tai-lieu/:documentId')
   async getDocument(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Param('documentId') documentId: string) {
     const { scoped, externalOpen } = await this.open(me, projectId);
@@ -593,7 +593,7 @@ export class DossiersController {
     return this.viewDocument(scoped, again.document);
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('du-an/:projectId/ho-so/tim')
   async search(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('q') qRaw?: string) {
     const q = qRaw?.trim() ?? '';
@@ -624,7 +624,7 @@ export class DossiersController {
     return { taiLieu: await this.viewDocuments(scoped, matched), tuGom: collected };
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('du-an/:projectId/ho-so/thu-muc/:folderId/goi')
   async zip(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Param('folderId') folderId: string): Promise<StreamableFile> {
     const { scoped, externalOpen } = await this.open(me, projectId);

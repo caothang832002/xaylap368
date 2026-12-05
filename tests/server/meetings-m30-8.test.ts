@@ -15,7 +15,7 @@ import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type 
 const SECRET_TITLE = 'BI-MAT-HOP-HAN-CHE-9981';
 const SECRET_PLACE = 'DIA-DIEM-BI-MAT-9981';
 const SECRET_LEAVE = 'LOAI-NGHI-BI-MAT-9981';
-const EXTERNAL_ROLES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'] as const;
+const EXTERNAL_ROLES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU', 'NHA_CUNG_CAP'] as const; // M8-10: thêm nhà cung cấp.
 
 function modelBlock(source: string, name: string): string {
   return source.match(new RegExp(`model ${name} \\{[\\s\\S]*?\\n\\}`))?.[0] ?? '';

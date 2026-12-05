@@ -162,6 +162,8 @@ import { DocumentExtractionController } from './ai/document.controller.js';
 import { WarehousesController } from './stock/warehouses.controller.js';
 import { SubcontractsController } from './subcontracts/subcontracts.controller.js';
 import { ExternalPortalController } from './external/external-portal.controller.js';
+import { SupplierPortalController } from './external/supplier-portal.controller.js';
+import { DeliveryPlansController } from './purchasing/delivery-plans.controller.js';
 import { UsersController } from './users/users.controller.js';
 import { WbsController } from './wbs/wbs.controller.js';
 
@@ -172,6 +174,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AuthController,
     UsersController,
     ExternalPortalController,
+    SupplierPortalController, // M8-10: cổng nhà cung cấp — báo giá, đơn mua, lịch giao, kiểm nhận, hóa đơn khi bật cờ
     ProjectsController,
     ProjectSetupController, // M26-3: bước khởi tạo dự án, danh mục nhóm – lĩnh vực – giai đoạn, người theo dõi
     ProjectTemplatesController, // M26-4: dự án mẫu — lưu theo phần, xem trước, tạo dự án từ mẫu
@@ -234,6 +237,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SupplierInvoicesController,
     DeliveryNotesController,
     PurchaseOrdersController,
+    DeliveryPlansController, // M8-10: phòng vật tư xử lý lịch giao nhà cung cấp đề xuất
     QuotationsController, // M9-9: yêu cầu báo giá, báo giá, so sánh, chọn → đơn mua nháp, cấu hình muaSam
     InspectionsController, // M9-10: biên bản kiểm nhận hàng về trên phiếu nhập nháp và lập phiếu trả nhà cung cấp (TRA_NCC)
     SupplierEvaluationsController, // M9-10: đánh giá nhà cung cấp và 5 chỉ số tự động

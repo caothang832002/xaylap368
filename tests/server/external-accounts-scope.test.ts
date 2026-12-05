@@ -61,9 +61,10 @@ describe('M8-6: cờ mở thêm theo dự án cho tài khoản ngoài (hàm thu�
     expect(externalRowCondition(tvgsCtx(), 'SiteIssue')).toEqual({ OR: [{ projectId: 'p1' }] });
     // Tài khoản trong công ty: không thu hẹp.
     expect(externalRowCondition({ ...subCtx({}), external: false }, 'PaymentPeriod')).toBeNull();
-    // Ảnh tồn tại: thầu phụ được lấy (kèm điều kiện chính tồn tại đó thấy được); vẫn không đính kèm được gì.
+    // Ảnh tồn tại: thầu phụ được lấy (kèm điều kiện chính tồn tại đó thấy được). M8-10: chỉ đính kèm được ảnh sau sửa (SiteIssueFix).
     expect(externalAttachmentAllowed(subCtx({}), 'SiteIssue', 'read')).toBe(true);
-    expect(externalAttachmentAllowed(subCtx({}), 'SiteIssueFix', 'write')).toBe(false);
+    expect(externalAttachmentAllowed(subCtx({}), 'SiteIssue', 'write')).toBe(false);
+    expect(externalAttachmentAllowed(subCtx({}), 'SiteIssueFix', 'write')).toBe(true);
     expect(externalAttachmentAllowed(subCtx({}), 'PaymentPeriod', 'read')).toBe(false);
   });
 
@@ -203,7 +204,7 @@ describe.skipIf(!hasDatabase)('M8-6: phần việc mở thêm theo dự án cho 
   it('mặc định tắt hết: thầu phụ chưa xem được kỳ thanh toán, cấp hộ, tồn tại, đơn giá; tư vấn giám sát chưa xem được hợp đồng, BOQ', async () => {
     const setting = await get(admin, `/du-an/${projectId}/tai-khoan-ngoai/pham-vi`);
     expect(setting).toMatchObject(EXTERNAL_FEATURES_OFF);
-    expect(setting.danhMuc).toHaveLength(8); // M23-5b: cờ xem sự cố an toàn; M12-12: hai cờ xem tiến độ.
+    expect(setting.danhMuc).toHaveLength(11); // M23-5b: cờ xem sự cố an toàn; M12-12: hai cờ xem tiến độ; M8-10: báo cáo tuần, hồ sơ dự án, công nợ nhà cung cấp.
     expect(setting.danhMuc.every((d: { dangBat: boolean }) => d.dangBat === false)).toBe(true);
 
     await get(subA, `/hop-dong/${contractA.id}/thau-phu/thanh-toan`, 403);
@@ -373,8 +374,11 @@ describe.skipIf(!hasDatabase)('M8-6: phần việc mở thêm theo dự án cho 
     expect((await get(subA, `/tep?doiTuong=SiteIssue&doiTuongId=${issueA}`)).map((f: { id: string }) => f.id)).toEqual([photoA]);
     await get(subA, `/tep/${photoB}`, 404);
     await get(subA, `/tep?doiTuong=SiteIssue&doiTuongId=${issueB}`, 404);
-    // Chỉ xem: không đính kèm, không báo đã sửa, không đóng, không mở tồn tại mới.
-    await photo(subA, 'SiteIssueFix', issueA).expect(403);
+    // Không đính kèm ảnh tồn tại, không dùng nút "đã sửa" nội bộ, không đóng, không mở tồn tại mới. M8-10: ảnh sau sửa của tồn tại giao cho
+    // mình thì đính kèm được (để tự báo đã sửa ở đường dẫn thau-phu/ton-tai/:id/bao-da-sua); của đối tác khác thì không.
+    await photo(subA, 'SiteIssue', issueA).expect(403);
+    await photo(subA, 'SiteIssueFix', issueA).expect(201);
+    await photo(subA, 'SiteIssueFix', issueB).expect(404);
     await post(subA, `/ton-tai/${issueA}/da-sua`, { ghiChu: 'x' }, 403);
     await post(subA, `/ton-tai/${issueA}/dong`, { ghiChu: 'x' }, 403);
     await post(subA, `/du-an/${projectId}/ton-tai`, {}, 403);

@@ -336,6 +336,8 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   tk('tvgs.na01', null, 'TU_VAN_GIAM_SAT', { hoTen: 'Tư vấn giám sát giả lập Vega', taiKhoanNgoai: true, doiTac: tuVan[0], duAn: ['GLC-NA-01'] });
   tk('cdt.na01', null, 'CHU_DAU_TU', { hoTen: 'Đại diện chủ đầu tư giả lập', taiKhoanNgoai: true, doiTac: chuDauTuCua(DU_AN.find((d) => d.ma === 'GLC-NA-01')), duAn: ['GLC-NA-01'], chiXem: true });
   tk('thauphu.na01', null, 'THAU_PHU', { hoTen: 'Chỉ huy thầu phụ giả lập', taiKhoanNgoai: true, doiTac: thauPhu[0], duAn: ['GLC-NA-01'] });
+  // M8-10 (docs/58 mục G.2): tài khoản nhà cung cấp — cổng báo giá, đơn mua của đúng đối tác mình.
+  tk('nhacungcap.na01', null, 'NHA_CUNG_CAP', { hoTen: 'Nhân viên kinh doanh nhà cung cấp giả lập', taiKhoanNgoai: true, doiTac: nhaCungCap[0], duAn: ['GLC-NA-01'] });
 
   // ---- tổ đội (25) và công nhân (250–350)
   const toDoi = [];

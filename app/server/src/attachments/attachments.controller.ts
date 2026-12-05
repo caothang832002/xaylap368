@@ -23,7 +23,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
-import { ExternalAllowed, externalAttachmentAllowed, BEN_GIAM_SAT, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
+import { ExternalAllowed, externalAttachmentAllowed, externalFeatureOn, BEN_GIAM_SAT, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { documentFileVisible } from '../dossiers/visibility.js';
@@ -306,7 +306,8 @@ export class AttachmentsController {
     }
   }
 
-  @ExternalAllowed(...BEN_GIAM_SAT)
+  // M8-10: thầu phụ chỉ đính kèm được ảnh sau sửa của tồn tại giao cho mình (EXTERNAL_ATTACHMENT_WRITE.THAU_PHU).
+  @ExternalAllowed(...BEN_GIAM_SAT, 'THAU_PHU')
   @Post('tep')
   @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
   async upload(@CurrentUser() me: UserContext, @UploadedFile() file: UploadedBlob | undefined, @Body() body: unknown) {
@@ -320,7 +321,13 @@ export class AttachmentsController {
     if (!projectId) throw new NotFoundException('Không tìm thấy đối tượng cần đính kèm.');
     // Nhiều quyền: có một trong các quyền là đủ; không có quyền nào thì báo thiếu quyền đầu tiên.
     const allowed = Array.isArray(target.permission) ? (target.permission as readonly Permission[]) : [target.permission as Permission];
-    if (!allowed.some((p) => can(me, p, projectId))) requirePermission(me, allowed[0], projectId);
+    if (me.external && fields.doiTuong === 'SiteIssueFix' && me.roles.some((r) => r.role === 'THAU_PHU' && r.projectId === projectId)) {
+      // M8-10 (docs/58 mục G.2): thầu phụ không có quyền TON_TAI_SUA. Lớp lọc dòng đã chỉ cho thấy tồn tại giao cho đối tác mình ở dự án
+      // bật cờ; ở đây còn buộc tồn tại đang mở và cờ đang bật đúng dự án đó.
+      const issue = await scoped.siteIssue.findUnique({ where: { id: fields.doiTuongId }, select: { status: true, responsiblePartnerId: true } });
+      if (!issue || !me.partnerId || issue.responsiblePartnerId !== me.partnerId || !externalFeatureOn(me, projectId, 'thauPhuXemTonTai')) throw new NotFoundException('Không tìm thấy đối tượng cần đính kèm.');
+      if (issue.status !== 'MO') throw new ConflictException('Chỉ đính kèm ảnh sau sửa khi tồn tại đang mở.');
+    } else if (!allowed.some((p) => can(me, p, projectId))) requirePermission(me, allowed[0], projectId);
 
     const hash = sha256(file.buffer);
     // M22-6 (docs/55 mục 4.5): máy chủ tính lại mã băm; khác mã băm điện thoại gửi thì từ chối (tệp đã bị đổi trên đường truyền).
@@ -399,7 +406,7 @@ export class AttachmentsController {
     return key;
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('tep')
   async list(@CurrentUser() me: UserContext, @Query('doiTuong') entityType?: string, @Query('doiTuongId') entityId?: string) {
     if (!entityType || !entityId || !zUuid.safeParse(entityId).success) {
@@ -444,7 +451,7 @@ export class AttachmentsController {
    * M22-6: bản xem có in dấu. Ảnh cũ chưa có bản in dấu thì tạo lúc xem lần đầu (nội dung theo mẫu cấu hình hiện hành).
    * Không đọc được ảnh (định dạng khác JPEG/PNG) thì trả tệp gốc.
    */
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('tep/:id/ban-xem')
   async stampedView(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
     const { attachment, content, cameraClass } = await this.load(me, id);
@@ -577,7 +584,7 @@ export class AttachmentsController {
     throw new BadRequestException('Tệp đã bị thay đổi so với lúc tải lên (mã băm không khớp).');
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('tep/:id')
   async download(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
     const { attachment, content, cameraClass } = await this.load(me, id);
@@ -591,7 +598,7 @@ export class AttachmentsController {
   }
 
   /** Kiểm toàn vẹn: tính lại mã băm và so với mã lưu lúc tải lên. */
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('tep/:id/kiem-tra')
   async verify(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const { attachment, content, cameraClass } = await this.load(me, id);

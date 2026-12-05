@@ -86,10 +86,11 @@ export class UsersController {
     // M8-2: vai trò ngoài chỉ gán cho tài khoản ngoài và luôn theo một dự án; tài khoản ngoài không nhận vai trò trong công ty.
     const externalRole = isExternalRole(input.vaiTro);
     if (externalRole !== user.external) {
-      throw new BadRequestException(user.external ? 'Tài khoản ngoài chỉ nhận vai trò tư vấn giám sát, chủ đầu tư hoặc thầu phụ.' : 'Vai trò này chỉ dành cho tài khoản ngoài. Hãy mời tài khoản ngoài riêng.');
+      throw new BadRequestException(user.external ? 'Tài khoản ngoài chỉ nhận vai trò tư vấn giám sát, chủ đầu tư, thầu phụ hoặc nhà cung cấp.' : 'Vai trò này chỉ dành cho tài khoản ngoài. Hãy mời tài khoản ngoài riêng.');
     }
     if (externalRole && !input.duAnId) throw new BadRequestException('Vai trò của tài khoản ngoài phải gắn với một dự án cụ thể.');
     if (input.vaiTro === 'THAU_PHU' && !user.partnerId) throw new BadRequestException('Tài khoản thầu phụ phải gắn với đối tác là thầu phụ đó.');
+    if (input.vaiTro === 'NHA_CUNG_CAP') await this.ensureSupplierPartner(user.partnerId);
     const assignment = await this.prisma.roleAssignment.create({
       data: { userId: id, role: input.vaiTro, projectId: input.duAnId },
     });
@@ -180,7 +181,7 @@ export class UsersController {
   @Get('tai-khoan-ngoai/vai-tro')
   externalRoles(@CurrentUser() me: UserContext) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
-    return EXTERNAL_ROLES.map((ma) => ({ ma, ten: EXTERNAL_ROLE_LABELS[ma], canDoiTac: ma === 'THAU_PHU' }));
+    return EXTERNAL_ROLES.map((ma) => ({ ma, ten: EXTERNAL_ROLE_LABELS[ma], canDoiTac: ma === 'THAU_PHU' || ma === 'NHA_CUNG_CAP' }));
   }
 
   @Get('tai-khoan-ngoai')
@@ -206,6 +207,8 @@ export class UsersController {
     await this.ensureUsernameFree(input.tenDangNhap);
     await this.ensureProject(input.duAnId);
     if (input.vaiTro === 'THAU_PHU' && !input.doiTacId) throw new BadRequestException('Tài khoản thầu phụ phải gắn với đối tác là thầu phụ đó.');
+    // M8-10 (docs/58 mục G.2; kiểm thử G.4 số 7): nhà cung cấp bắt buộc gắn đối tác có vai trò nhà cung cấp.
+    if (input.vaiTro === 'NHA_CUNG_CAP') await this.ensureSupplierPartner(input.doiTacId ?? null);
     if (input.doiTacId) await this.ensurePartner(input.doiTacId);
     this.assertFutureExpiry(input.hetHan);
     const user = await this.prisma.user.create({
@@ -235,6 +238,9 @@ export class UsersController {
     if (input.doiTacId) await this.ensurePartner(input.doiTacId);
     if (input.doiTacId === null && (await this.prisma.roleAssignment.count({ where: { userId: id, role: 'THAU_PHU' } })) > 0) {
       throw new BadRequestException('Tài khoản thầu phụ phải gắn với đối tác là thầu phụ đó.');
+    }
+    if (input.doiTacId !== undefined && (await this.prisma.roleAssignment.count({ where: { userId: id, role: 'NHA_CUNG_CAP' } })) > 0) {
+      await this.ensureSupplierPartner(input.doiTacId);
     }
     const after = await this.prisma.user.update({
       where: { id },
@@ -278,6 +284,14 @@ export class UsersController {
   private async ensureProject(id: string) {
     const project = await this.prisma.project.findUnique({ where: { id }, select: { id: true } });
     if (!project) throw new NotFoundException('Không tìm thấy dự án.');
+  }
+
+  /** M8-10: đối tác của tài khoản nhà cung cấp phải có và phải mang vai trò NHA_CUNG_CAP. */
+  private async ensureSupplierPartner(id: string | null) {
+    if (!id) throw new BadRequestException('Tài khoản nhà cung cấp phải gắn với đối tác là nhà cung cấp đó.');
+    const partner = await this.prisma.partner.findUnique({ where: { id }, select: { roles: true } });
+    if (!partner) throw new NotFoundException('Không tìm thấy đối tác.');
+    if (!partner.roles.includes('NHA_CUNG_CAP')) throw new BadRequestException('Đối tác gắn với tài khoản nhà cung cấp phải có vai trò nhà cung cấp.');
   }
 
   private async ensurePartner(id: string) {

@@ -58,6 +58,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DONG: 'dat',
   DA_CAP: 'dat', // M23-3b: giấy phép làm việc đã cấp
   DONG_Y: 'dat',
+  CHAP_NHAN: 'dat', // M8-10: đợt giao nhà cung cấp đề xuất đã được phòng vật tư chấp nhận
   CHAP_THUAN: 'dat',
   CHAP_THUAN_MOT_PHAN: 'dat',
   CHAP_THUAN_CO_Y_KIEN: 'dat',

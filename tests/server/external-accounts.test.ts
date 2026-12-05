@@ -59,16 +59,17 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET du-an/:projectId/chu-dau-tu/bao-cao-tuan': "'CHU_DAU_TU'",
       'GET chu-dau-tu/bao-cao-tuan/:id': "'CHU_DAU_TU'",
       'GET chu-dau-tu/bao-cao-tuan/:id/tep': "'CHU_DAU_TU'",
-      'POST tep': '...BEN_GIAM_SAT',
-      'GET tep': '...MOI_TAI_KHOAN_NGOAI',
-      'GET tep/:id': '...MOI_TAI_KHOAN_NGOAI',
-      'GET tep/:id/kiem-tra': '...MOI_TAI_KHOAN_NGOAI',
-      'GET tep/:id/ban-xem': '...MOI_TAI_KHOAN_NGOAI', // M22-6: bản in dấu, cùng kiểm tra như tải tệp.
+      // M8-10: thầu phụ đính kèm được ảnh sau sửa của tồn tại giao cho mình (chỉ loại SiteIssueFix, kiểm ở attachments.controller).
+      'POST tep': "...BEN_GIAM_SAT, 'THAU_PHU'",
+      'GET tep': '...BEN_THI_CONG_NGOAI',
+      'GET tep/:id': '...BEN_THI_CONG_NGOAI',
+      'GET tep/:id/kiem-tra': '...BEN_THI_CONG_NGOAI',
+      'GET tep/:id/ban-xem': '...BEN_THI_CONG_NGOAI', // M22-6: bản in dấu, cùng kiểm tra như tải tệp.
       // TQ-4: thư viện ảnh hiện trường. Tài khoản ngoài chỉ nhận ảnh của chứng từ họ được xem (lọc trong controller).
-      'GET anh-hien-truong': '...MOI_TAI_KHOAN_NGOAI',
-      'GET anh-hien-truong/:id/thu-nho': '...MOI_TAI_KHOAN_NGOAI',
-      'GET anh-hien-truong/:id/anh': '...MOI_TAI_KHOAN_NGOAI',
-      'POST anh-hien-truong/tai-nen': '...MOI_TAI_KHOAN_NGOAI',
+      'GET anh-hien-truong': '...BEN_THI_CONG_NGOAI',
+      'GET anh-hien-truong/:id/thu-nho': '...BEN_THI_CONG_NGOAI',
+      'GET anh-hien-truong/:id/anh': '...BEN_THI_CONG_NGOAI',
+      'POST anh-hien-truong/tai-nen': '...BEN_THI_CONG_NGOAI',
       'POST nghiem-thu/bien-ban/:id/ky': '...BEN_GIAM_SAT',
       'POST nghiem-thu/bien-ban/:id/tra-lai': '...BEN_GIAM_SAT',
       'GET du-an/:projectId/nhat-ky': '...BEN_GIAM_SAT',
@@ -84,8 +85,8 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET hoi-dap/:id': '...BEN_GIAM_SAT',
       'POST hoi-dap/:id/tra-loi': '...BEN_GIAM_SAT',
       // M8-6: thầu phụ vào được khi dự án bật cờ `thauPhuXemTonTai`, chỉ thấy tồn tại giao cho đối tác mình.
-      'GET du-an/:projectId/ton-tai': '...MOI_TAI_KHOAN_NGOAI',
-      'GET ton-tai/:id': '...MOI_TAI_KHOAN_NGOAI',
+      'GET du-an/:projectId/ton-tai': '...BEN_THI_CONG_NGOAI',
+      'GET ton-tai/:id': '...BEN_THI_CONG_NGOAI',
       // M27-3: bên giám sát đọc và cập nhật trạng thái của bên mình. Thầu phụ không mở (việc M8-10).
       'GET ton-tai/:id/trang-thai-ben': '...BEN_GIAM_SAT',
       'POST ton-tai/:id/trang-thai-ben': '...BEN_GIAM_SAT',
@@ -96,13 +97,13 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       // M27-4: danh sách trạng thái hiện tại theo loại. Cùng cửa bên giám sát; thầu phụ không mở.
       'GET du-an/:projectId/trang-thai-ben': '...BEN_GIAM_SAT',
       // M27-1: hồ sơ dự án — xem cây, thư mục, tài liệu, tìm, gói nén và tải tệp khi dự án mở cờ.
-      'GET du-an/:projectId/ho-so/thu-muc': '...MOI_TAI_KHOAN_NGOAI',
-      'GET du-an/:projectId/ho-so/thu-muc/:folderId': '...MOI_TAI_KHOAN_NGOAI',
-      'GET du-an/:projectId/ho-so/thu-muc/:folderId/goi': '...MOI_TAI_KHOAN_NGOAI',
-      'GET du-an/:projectId/ho-so/tai-lieu/:documentId': '...MOI_TAI_KHOAN_NGOAI',
-      'GET du-an/:projectId/ho-so/tim': '...MOI_TAI_KHOAN_NGOAI',
-      'POST du-an/:projectId/ho-so/tai-lieu': '...MOI_TAI_KHOAN_NGOAI',
-      'POST du-an/:projectId/ho-so/tai-lieu/:documentId/phien-ban': '...MOI_TAI_KHOAN_NGOAI',
+      'GET du-an/:projectId/ho-so/thu-muc': '...BEN_THI_CONG_NGOAI',
+      'GET du-an/:projectId/ho-so/thu-muc/:folderId': '...BEN_THI_CONG_NGOAI',
+      'GET du-an/:projectId/ho-so/thu-muc/:folderId/goi': '...BEN_THI_CONG_NGOAI',
+      'GET du-an/:projectId/ho-so/tai-lieu/:documentId': '...BEN_THI_CONG_NGOAI',
+      'GET du-an/:projectId/ho-so/tim': '...BEN_THI_CONG_NGOAI',
+      'POST du-an/:projectId/ho-so/tai-lieu': '...BEN_THI_CONG_NGOAI',
+      'POST du-an/:projectId/ho-so/tai-lieu/:documentId/phien-ban': '...BEN_THI_CONG_NGOAI',
       // M23-5b: thầu phụ báo và xem sự cố của mình; tư vấn giám sát xem khi dự án bật cờ `tuVanGiamSatXemAnToan` (mặc định tắt).
       // Bản rút gọn: không chi tiết nhạy cảm, tên người báo ẩn. Các đường dẫn khác của an toàn vẫn đóng.
       'GET du-an/:projectId/an-toan/su-co': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",
@@ -111,6 +112,18 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       // M12-12 (docs/58 mục A.4.4): tiến độ chỉ đọc khi dự án bật `chuDauTuXemTienDo` / `tuVanGiamSatXemTienDo` (mặc định tắt).
       // Không tiền, không dòng BOQ, không lịch sử chỉnh. Các đường dẫn tiến độ khác vẫn đóng.
       'GET du-an/:projectId/tien-do/chia-se': "'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",
+      // M8-10 (docs/58 mục G.2): thầu phụ tự báo đã sửa tồn tại giao cho đối tác mình (cờ `thauPhuXemTonTai`); không đóng được.
+      'POST thau-phu/ton-tai/:id/bao-da-sua': "'THAU_PHU'",
+      // M8-10: cổng nhà cung cấp — chỉ đúng các đường dẫn này. Nhà cung cấp KHÔNG được hưởng các đường dẫn BEN_THI_CONG_NGOAI ở trên;
+      // chỉ bốn đường dẫn chung (toi, trang-dau, doi-mat-khau, du-an) mở cho MOI_TAI_KHOAN_NGOAI.
+      'GET nha-cung-cap/yeu-cau-bao-gia': "'NHA_CUNG_CAP'",
+      'GET nha-cung-cap/yeu-cau-bao-gia/:id': "'NHA_CUNG_CAP'",
+      'POST nha-cung-cap/yeu-cau-bao-gia/:id/bao-gia': "'NHA_CUNG_CAP'",
+      'GET nha-cung-cap/don-mua': "'NHA_CUNG_CAP'",
+      'GET nha-cung-cap/don-mua/:id': "'NHA_CUNG_CAP'",
+      'POST nha-cung-cap/don-mua/:id/xac-nhan': "'NHA_CUNG_CAP'",
+      'POST nha-cung-cap/don-mua/:id/lich-giao': "'NHA_CUNG_CAP'",
+      'GET nha-cung-cap/don-mua/:id/hoa-don': "'NHA_CUNG_CAP'",
     });
   });
 
@@ -268,7 +281,9 @@ describe.skipIf(!hasDatabase)('M8-2: tài khoản ngoài (PostgreSQL)', () => {
       await api(t.app, user).post(`/du-an/${projectId}/nhat-ky`, {}).expect(403);
       await api(t.app, user).post(`/du-an/${projectId}/de-trinh`, {}).expect(403);
     }
-    await api(t.app, sub).post('/tep', {}).expect(403);
+    // M8-10: POST /tep mở cho thầu phụ (chỉ ảnh sau sửa tồn tại của mình — bài tests/server/supplier-portal-m8-10.test.ts).
+    // Thiếu tệp thì báo thiếu tệp, không còn bị chặn ở cổng.
+    await api(t.app, sub).post('/tep', {}).expect(400);
     // Thầu phụ không vào phần của bên giám sát.
     await api(t.app, sub).get(`/du-an/${projectId}/nhat-ky`).expect(403);
     await api(t.app, sub).get(`/du-an/${projectId}/nghiem-thu/bien-ban`).expect(403);

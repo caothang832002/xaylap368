@@ -117,7 +117,7 @@ const InviteManyInput = z.object({
   nhaCungCap: z.array(InviteItemInput).min(1, 'Phải chọn ít nhất một nhà cung cấp.').max(100),
 });
 
-const QuotationInput = z.object({
+export const QuotationInput = z.object({
   nhaCungCapId: zUuid,
   ngayNhan: zReceivedAt.optional(),
   hieuLucDen: zDate.nullable().optional(),
@@ -445,73 +445,8 @@ export class QuotationsController {
       throw new BadRequestException('Nhà cung cấp này không nằm trong danh sách được mời của yêu cầu báo giá.');
     }
 
+    const created = await recordQuotation(scoped, req, input.nhaCungCapId, input, receivedAt, me.userId);
     const reqLineMap = new Map(req.lines.map((l) => [l.id, l]));
-    const seen = new Set<string>();
-    const problems: string[] = [];
-    for (let i = 0; i < input.dong.length; i++) {
-      const d = input.dong[i]!;
-      if (!reqLineMap.has(d.dongYeuCauId)) problems.push(`Dòng ${i + 1}: không thuộc yêu cầu báo giá này.`);
-      if (seen.has(d.dongYeuCauId)) problems.push(`Dòng ${i + 1}: trùng dòng yêu cầu báo giá.`);
-      seen.add(d.dongYeuCauId);
-    }
-    if (problems.length) throw new BadRequestException({ message: 'Báo giá chưa hợp lệ.', chiTiet: problems });
-
-    const vatRateBp = input.thueSuatPhanVan ?? null;
-    const totals = orderTotals(input.dong.map((d) => ({ quantity: d.soLuongCungCap, unitCost: d.donGia })), vatRateBp);
-
-    const created = await scoped.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "QuotationRequest" WHERE id = ${id}::uuid FOR UPDATE`;
-      const fresh = await tx.quotationRequest.findUnique({ where: { id }, select: { status: true, deadline: true } });
-      if (!fresh || fresh.status !== 'DA_GUI') throw new ConflictException('Yêu cầu báo giá không còn mở nhận báo giá.');
-      if (isQuotationLate(fresh.deadline, receivedAt, new Date())) {
-        throw new ConflictException('Đã quá hạn nhận báo giá; không nhận báo giá hoặc bản gửi lại sau hạn.');
-      }
-      const prevMax = (await tx.quotation.aggregate({ where: { requestId: id, supplierId: input.nhaCungCapId }, _max: { revision: true } }))._max.revision ?? 0;
-      if (prevMax > 0) {
-        await tx.quotation.updateMany({ where: { requestId: id, supplierId: input.nhaCungCapId, isLatest: true }, data: { isLatest: false } });
-      }
-      const q = await tx.quotation.create({
-        data: {
-          requestId: id,
-          projectId: req.projectId,
-          supplierId: input.nhaCungCapId,
-          revision: prevMax + 1,
-          isLatest: true,
-          receivedAt,
-          validUntil: input.hieuLucDen ?? null,
-          vatRateBp,
-          paymentTerms: input.dieuKhoanThanhToan || null,
-          paymentDays: input.soNgayNo ?? 0,
-          deliveryDays: input.thoiGianGiaoNgay,
-          subtotal: totals.subtotal,
-          vatAmount: totals.vatAmount,
-          total: totals.total,
-          note: input.ghiChu || null,
-          enteredById: me.userId,
-          lines: {
-            create: input.dong.map((d, i) => ({
-              projectId: reqLineMap.get(d.dongYeuCauId)!.projectId,
-              requestLineId: d.dongYeuCauId,
-              unitCost: d.donGia,
-              availableQuantity: formatQuantity(d.soLuongCungCap),
-              lineTotal: totals.lineTotals[i]!,
-              substituteNote: d.vatTuThayThe || null,
-              note: d.ghiChu || null,
-            })),
-          },
-        },
-        include: { lines: true },
-      });
-      await writeAudit(tx, {
-        entityType: 'Quotation',
-        entityId: q.id,
-        action: prevMax > 0 ? 'GUI_LAI_BAO_GIA' : 'NHAP_BAO_GIA',
-        projectId: req.projectId,
-        userId: me.userId,
-        after: { yeuCauId: id, nhaCungCapId: input.nhaCungCapId, phienBan: q.revision, soDong: input.dong.length },
-      });
-      return q;
-    });
 
     const suppliers = await supplierNamesMap(this.prisma, [created.supplierId]);
     const materials = await materialsById(scoped, req.lines.map((l) => l.materialId));
@@ -1342,4 +1277,87 @@ function formatComparison(
       };
     }),
   };
+}
+
+/**
+ * Ghi một báo giá (bản mới hoặc bản gửi lại) — dùng chung cho phòng vật tư nhập hộ và nhà cung cấp tự gửi trên cổng (M8-10).
+ * Người gọi đã kiểm quyền, yêu cầu đang DA_GUI, nhà cung cấp được mời. Trong giao dịch kiểm lại trạng thái và hạn (khóa dòng yêu cầu).
+ */
+export async function recordQuotation(
+  db: ScopedPrisma,
+  req: QuotationRequestRow,
+  supplierId: string,
+  input: Omit<z.infer<typeof QuotationInput>, 'nhaCungCapId' | 'ngayNhan'>,
+  receivedAt: Date,
+  userId: string,
+) {
+  const id = req.id;
+  const reqLineMap = new Map(req.lines.map((l) => [l.id, l]));
+  const seen = new Set<string>();
+  const problems: string[] = [];
+  for (let i = 0; i < input.dong.length; i++) {
+    const d = input.dong[i]!;
+    if (!reqLineMap.has(d.dongYeuCauId)) problems.push(`Dòng ${i + 1}: không thuộc yêu cầu báo giá này.`);
+    if (seen.has(d.dongYeuCauId)) problems.push(`Dòng ${i + 1}: trùng dòng yêu cầu báo giá.`);
+    seen.add(d.dongYeuCauId);
+  }
+  if (problems.length) throw new BadRequestException({ message: 'Báo giá chưa hợp lệ.', chiTiet: problems });
+
+  const vatRateBp = input.thueSuatPhanVan ?? null;
+  const totals = orderTotals(input.dong.map((d) => ({ quantity: d.soLuongCungCap, unitCost: d.donGia })), vatRateBp);
+
+  const created = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "QuotationRequest" WHERE id = ${id}::uuid FOR UPDATE`;
+    const fresh = await tx.quotationRequest.findUnique({ where: { id }, select: { status: true, deadline: true } });
+    if (!fresh || fresh.status !== 'DA_GUI') throw new ConflictException('Yêu cầu báo giá không còn mở nhận báo giá.');
+    if (isQuotationLate(fresh.deadline, receivedAt, new Date())) {
+      throw new ConflictException('Đã quá hạn nhận báo giá; không nhận báo giá hoặc bản gửi lại sau hạn.');
+    }
+    const prevMax = (await tx.quotation.aggregate({ where: { requestId: id, supplierId: supplierId }, _max: { revision: true } }))._max.revision ?? 0;
+    if (prevMax > 0) {
+      await tx.quotation.updateMany({ where: { requestId: id, supplierId: supplierId, isLatest: true }, data: { isLatest: false } });
+    }
+    const q = await tx.quotation.create({
+      data: {
+        requestId: id,
+        projectId: req.projectId,
+        supplierId: supplierId,
+        revision: prevMax + 1,
+        isLatest: true,
+        receivedAt,
+        validUntil: input.hieuLucDen ?? null,
+        vatRateBp,
+        paymentTerms: input.dieuKhoanThanhToan || null,
+        paymentDays: input.soNgayNo ?? 0,
+        deliveryDays: input.thoiGianGiaoNgay,
+        subtotal: totals.subtotal,
+        vatAmount: totals.vatAmount,
+        total: totals.total,
+        note: input.ghiChu || null,
+        enteredById: userId,
+        lines: {
+          create: input.dong.map((d, i) => ({
+            projectId: reqLineMap.get(d.dongYeuCauId)!.projectId,
+            requestLineId: d.dongYeuCauId,
+            unitCost: d.donGia,
+            availableQuantity: formatQuantity(d.soLuongCungCap),
+            lineTotal: totals.lineTotals[i]!,
+            substituteNote: d.vatTuThayThe || null,
+            note: d.ghiChu || null,
+          })),
+        },
+      },
+      include: { lines: true },
+    });
+    await writeAudit(tx, {
+      entityType: 'Quotation',
+      entityId: q.id,
+      action: prevMax > 0 ? 'GUI_LAI_BAO_GIA' : 'NHAP_BAO_GIA',
+      projectId: req.projectId,
+      userId: userId,
+      after: { yeuCauId: id, nhaCungCapId: supplierId, phienBan: q.revision, soDong: input.dong.length },
+    });
+    return q;
+  });
+  return created;
 }
