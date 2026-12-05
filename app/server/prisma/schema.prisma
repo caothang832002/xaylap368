@@ -5586,6 +5586,7 @@ model ProjectFolder {
   children  ProjectFolder[]   @relation("ProjectFolderTree")
   documents ProjectDocument[]
   accessGrants DocumentAccessGrant[]
+  shares       DocumentShare[]
 
   @@unique([projectId, templateCode])
   @@index([projectId])
@@ -5702,6 +5703,7 @@ model ProjectDocument {
   contract Contract?                @relation(fields: [contractId], references: [id], onDelete: SetNull)
   versions ProjectDocumentVersion[]
   accessGrants DocumentAccessGrant[]
+  shares       DocumentShare[]
 
   @@index([projectId, folderId])
   @@index([projectId, status])
@@ -5808,6 +5810,32 @@ model DocumentAccessGrant {
   revokedAt   DateTime?
   revokedById String?        @db.Uuid
   createdAt   DateTime       @default(now())
+
+  document ProjectDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  folder   ProjectFolder?   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([documentId])
+  @@index([folderId])
+}
+
+// ---------------------------------------------------------------- M28-8 (docs/61 mục 3.9, 4.9, 4.10): chia sẻ tài liệu kho cho tài khoản ngoài
+// Không có liên kết công khai: chia sẻ cho đúng một tài khoản ngoài (User.external = true), hạn bắt buộc (tối đa khoHoSo.chiaSeToiDaNgay).
+// Không có projectId: chỉ đọc qua src/doc-store/share.controller.ts sau khi đã kiểm quyền (GUARDED_RELATIONS chặn include lồng).
+model DocumentShare {
+  id           String    @id @default(uuid()) @db.Uuid
+  documentId   String?   @db.Uuid
+  folderId     String?   @db.Uuid
+  userId       String    @db.Uuid
+  canDownload  Boolean   @default(false)
+  reason       String
+  expiresAt    DateTime
+  sharedById   String    @db.Uuid
+  revokedAt    DateTime?
+  revokedById  String?   @db.Uuid
+  openCount    Int       @default(0)
+  lastOpenedAt DateTime?
+  createdAt    DateTime  @default(now())
 
   document ProjectDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
   folder   ProjectFolder?   @relation(fields: [folderId], references: [id], onDelete: Cascade)

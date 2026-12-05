@@ -104,6 +104,11 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET du-an/:projectId/ho-so/tim': '...BEN_THI_CONG_NGOAI',
       'POST du-an/:projectId/ho-so/tai-lieu': '...BEN_THI_CONG_NGOAI',
       'POST du-an/:projectId/ho-so/tai-lieu/:documentId/phien-ban': '...BEN_THI_CONG_NGOAI',
+      // M28-8 (docs/61 mục 3.9, 4.9): tài liệu kho được chia sẻ có hạn cho CHÍNH tài khoản ngoài đó (DocumentShare); mọi đường dẫn khác của kho,
+      // sổ văn thư, tìm hồ sơ vẫn đóng.
+      'GET kho-ho-so/duoc-chia-se': '...BEN_THI_CONG_NGOAI',
+      'GET kho-ho-so/duoc-chia-se/:shareId': '...BEN_THI_CONG_NGOAI',
+      'GET kho-ho-so/duoc-chia-se/:shareId/phien-ban/:versionId/tep': '...BEN_THI_CONG_NGOAI',
       // M23-5b: thầu phụ báo và xem sự cố của mình; tư vấn giám sát xem khi dự án bật cờ `tuVanGiamSatXemAnToan` (mặc định tắt).
       // Bản rút gọn: không chi tiết nhạy cảm, tên người báo ẩn. Các đường dẫn khác của an toàn vẫn đóng.
       'GET du-an/:projectId/an-toan/su-co': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",

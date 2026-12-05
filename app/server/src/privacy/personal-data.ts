@@ -245,6 +245,28 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA_NEU_KHONG_GAN_CHUNG_TU',
     ghiChu: 'Thời hạn lưu đặt được theo loại cuộc trò chuyện ở cấu hình Liên lạc; để trống là giữ (PL-76). Xuất theo yêu cầu chỉ gồm tin người đó GỬI, không có tin của người khác. Xóa theo yêu cầu: nội dung, vị trí, tệp của tin đã gửi được thay bằng "Tin nhắn của người dùng đã xóa"; tin đã gắn căn cứ được giữ (PL-17, PL-16) và báo trong kết quả.',
   },
+  // M28-8 (docs/61 mục 4.11; PL-17, PL-44, PL-45 — CHUA-DOI-CHIEU): kho hồ sơ và văn thư.
+  {
+    ma: 'KHO_HO_SO_NGUOI_XEM', chuThe: 'NGUOI_DUNG', ten: 'Danh sách chỉ định người xem và chia sẻ tài liệu cho tài khoản ngoài',
+    truong: ['DocumentAccessGrant.userId', 'DocumentAccessGrant.reason', 'DocumentShare.userId', 'DocumentShare.reason', 'DocumentShare.openCount', 'DocumentShare.lastOpenedAt'],
+    mucDich: 'Biết ai được xem tài liệu hạn chế, mật; ai bên ngoài được chia sẻ tài liệu nào, đến khi nào, đã mở bao nhiêu lần.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Là vết kiểm soát việc đưa hồ sơ ra ngoài và mở quyền xem hồ sơ mật; giữ cả sau khi thu hồi, hết hạn. ' + KEEP_DOCUMENT,
+  },
+  {
+    ma: 'VAN_THU_NOI_GUI_CA_NHAN', chuThe: 'NGUOI_KHAC', ten: 'Nơi gửi, người ký, nơi nhận là cá nhân trên sổ văn thư',
+    truong: ['Correspondence.senderName', 'Correspondence.signerName', 'Correspondence.recipients'],
+    mucDich: 'Đăng ký văn bản đến – đi (sổ văn thư); có thể là tên cá nhân gửi đơn, thư cho công ty.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Là nội dung sổ đăng ký văn bản (PL-72 CHUA-DOI-CHIEU): không tự xóa, ghi lý do giữ lại (PL-17). Không tra tự động theo chủ thể được vì là chữ tự do.',
+  },
+  {
+    ma: 'KHO_HO_SO_CHU_TRONG_VAN_BAN', chuThe: 'NGUOI_KHAC', ten: 'Chữ trong tài liệu kho hồ sơ (trích yếu, người ký; chữ nhận dạng từ bản quét khi có M28-6)',
+    truong: ['ProjectDocument.summary', 'ProjectDocument.signerName'],
+    mucDich: 'Mô tả và tìm hồ sơ; chữ trong văn bản có thể chứa họ tên, số điện thoại, số căn cước của người được nêu trong văn bản.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Là nội dung hồ sơ: KHÔNG tự xóa khi có yêu cầu xóa dữ liệu cá nhân, ghi lý do giữ lại theo PL-17 (docs/61 mục 4.11). Hủy tài liệu theo thời hạn lưu qua đề nghị hủy M28-2b. Bảng chữ nhận dạng (M28-6) và nhật ký tìm hồ sơ (M28-7, xóa được theo người) thêm vào bảng kê khi các việc đó xong.',
+  },
   // M29-11 (docs/62 mục 4.9; PL-75): bản ghi âm, ghi hình cuộc gọi — tệp ở kho hồ sơ M28, độ mật HAN_CHE.
   {
     ma: 'GHI_AM_CUOC_GOI', chuThe: 'NGUOI_DUNG', ten: 'Bản ghi âm, ghi hình cuộc gọi',
@@ -540,6 +562,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'DocumentAccessGrant.userId',
   'DocumentAccessGrant.grantedById',
   'DocumentAccessGrant.revokedById',
+  // M28-8 (docs/61 mục 3.9, 4.10): tài khoản ngoài được chia sẻ, người chia sẻ, người thu hồi — vết kho hồ sơ (ai đã đưa tài liệu ra ngoài), giữ.
+  'DocumentShare.userId',
+  'DocumentShare.sharedById',
+  'DocumentShare.revokedById',
   // M28-2b (docs/61 mục 4.4): người lập đề nghị hủy tài liệu, người hủy tệp — vết kho hồ sơ, giữ.
   'DocumentDisposalRequest.createdById',
   'DocumentDisposalRequest.destroyedById',

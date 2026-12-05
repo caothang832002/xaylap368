@@ -57,6 +57,7 @@ import { checkStoreFile, recomputeDocumentRetention, storeOnce, visibleDuplicate
 const STORE_UPLOAD_LIMIT = 2048 * 1024 * 1024;
 import { docTypes } from '../doc-store/config.js';
 import { buildDossierZip } from './zip.js';
+import { logConfidentialDocument } from '../doc-store/access-log.js';
 
 const FOLDER_MISSING = 'Không tìm thấy thư mục.';
 const DOCUMENT_MISSING = 'Không tìm thấy tài liệu.';
@@ -618,6 +619,8 @@ export class DossiersController {
     const { scoped, externalOpen } = await this.open(me, projectId);
     const folders = await foldersOf(scoped, projectId);
     const { document } = await this.documentOr404(scoped, me, projectId, documentId, externalOpen, folders);
+    // M28-8 (docs/61 mục 4.10): xem tài liệu HAN_CHE/MAT của nhánh dự án ghi nhật ký truy cập.
+    await logConfidentialDocument(this.prisma, me, document, { kind: 'XEM_NHAY_CAM', path: `/api/du-an/${projectId}/ho-so/tai-lieu/${document.id}`, action: 'XEM_CHI_TIET' });
     return this.viewDocument(scoped, me, document);
   }
 
@@ -738,9 +741,17 @@ export class DossiersController {
         detail: { thuMucId: folder.id, ten: folder.name },
       });
     }
+    // M28-8 (docs/61 mục 4.10): gói có tài liệu HAN_CHE/MAT → thêm dòng nhóm HO_SO_MAT kèm mã tài liệu.
+    if (built.confidentialIds.length) {
+      await this.accessLog.record({
+        kind: 'XUAT_NHAY_CAM', userId: me.userId, username: me.username, category: 'HO_SO_MAT', projectId, method: 'GET',
+        path: `/api/du-an/${projectId}/ho-so/thu-muc/${folder.id}/goi`,
+        detail: { thuMucId: folder.id, ten: folder.name, phamVi: 'DU_AN', taiLieuIds: built.confidentialIds },
+      });
+    }
     await writeAudit(this.prisma, {
       entityType: 'ProjectFolder', entityId: folder.id, action: 'XUAT_GOI', projectId, userId: me.userId,
-      after: { soDong: built.rows.length, nhayCam: built.sensitive },
+      after: { soDong: built.rows.length, nhayCam: built.sensitive, soTaiLieuHanCheMat: built.confidentialIds.length },
     });
     return new StreamableFile(built.buffer, {
       type: 'application/zip',

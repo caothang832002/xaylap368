@@ -24,6 +24,8 @@ export interface DossierZip {
   buffer: Buffer;
   sensitive: boolean;
   rows: ZipRow[];
+  /** M28-8 (docs/61 mục 4.10): mã tài liệu độ mật HAN_CHE hoặc MAT có trong gói — bộ điều khiển ghi AccessLog nhóm HO_SO_MAT. */
+  confidentialIds: string[];
 }
 
 export function descendantIds(folders: readonly DossierFolderRow[], rootId: string): Set<string> {
@@ -147,5 +149,6 @@ export async function buildDossierZip(
   const lines = ['STT\tĐường dẫn\tTên tệp\tNguồn\tSHA-256', ...rows.map((row) => [row.stt, row.duongDan, row.tenTep, row.nguon, row.sha256].join('\t'))];
   zip.file('MUC-LUC.txt', `${lines.join('\n')}\n`);
   const buffer = await zip.generateAsync({ type: 'nodebuffer' });
-  return { buffer, sensitive: subtreeIsSensitive(subtree), rows };
+  const confidentialIds = documents.filter((document) => document.confidentiality !== 'BINH_THUONG').map((document) => document.id);
+  return { buffer, sensitive: subtreeIsSensitive(subtree), rows, confidentialIds };
 }
