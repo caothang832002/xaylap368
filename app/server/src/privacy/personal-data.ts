@@ -275,6 +275,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
     ghiChu: 'Là nội dung hồ sơ: KHÔNG tự xóa khi có yêu cầu xóa dữ liệu cá nhân, ghi lý do giữ lại theo PL-17 (docs/61 mục 4.11). Hủy tài liệu theo thời hạn lưu qua đề nghị hủy M28-2b. Bảng chữ nhận dạng (M28-6) và nhật ký tìm hồ sơ (M28-7, xóa được theo người) thêm vào bảng kê khi các việc đó xong.',
   },
+  // M28-7 (docs/61 mục 3.8, 4.11; PL-17 — CHUA-DOI-CHIEU): nhật ký tìm hồ sơ.
+  {
+    ma: 'KHO_HO_SO_NHAT_KY_TIM', chuThe: 'NGUOI_DUNG', ten: 'Nhật ký tìm hồ sơ (câu hỏi, bộ lọc, tài liệu đã trả, đánh giá đúng/không đúng)',
+    truong: ['DocumentSearchLog.userId', 'DocumentSearchLog.query', 'DocumentSearchLog.filters', 'DocumentSearchLog.results', 'DocumentSearchLog.feedback'],
+    mucDich: 'Soát việc tìm hồ sơ (ai tìm gì, được trả tài liệu nào) và cải thiện bộ phân tích câu hỏi bằng đánh giá của người tìm.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
+    ghiChu: 'Xóa hết nhật ký tìm của người đó khi xử lý yêu cầu xóa (docs/61 mục 4.11). Câu hỏi là chữ tự do, có thể có tên người khác.',
+  },
   // M29-11 (docs/62 mục 4.9; PL-75): bản ghi âm, ghi hình cuộc gọi — tệp ở kho hồ sơ M28, độ mật HAN_CHE.
   {
     ma: 'GHI_AM_CUOC_GOI', chuThe: 'NGUOI_DUNG', ten: 'Bản ghi âm, ghi hình cuộc gọi',
@@ -797,6 +805,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'AssistantConversation.userId',
   // M30-11 (docs/63 mục 4.10): đường dẫn lịch riêng — xóa hết.
   'CalendarFeedToken.userId',
+  // M28-7 (docs/61 mục 4.11): nhật ký tìm hồ sơ của người đó xóa được.
+  'DocumentSearchLog.userId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */

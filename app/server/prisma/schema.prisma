@@ -1332,6 +1332,29 @@ model TextExtractionJob {
 }
 
 /// Chữ theo trang của một tệp. `textFolded` là chữ đã bỏ dấu tiếng Việt, thường hóa; `searchVector` sinh tự động từ đó (tìm không dấu — M28-7).
+/// M28-7 (docs/61 mục 3.8): nhật ký tìm hồ sơ — chỉ thêm (chỉ ghi thêm đánh giá đúng/không đúng của chính người tìm).
+/// Xóa theo yêu cầu xóa dữ liệu cá nhân của người tìm (M8-3).
+model DocumentSearchLog {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  /// Câu hỏi hoặc từ khóa người tìm gõ.
+  query       String
+  /// Bộ lọc đã phân tích (loại, dự án, hạng mục, đơn vị, chiều, thời gian, nơi gửi, từ khóa).
+  filters     Json
+  /// MAU_CAU hoặc mã nhà cung cấp tại chỗ; trống = tìm thường (không phân tích câu).
+  provider    String?
+  /// Danh mục tên đã đưa cho bộ phân tích (chỉ trong phạm vi người hỏi được xem) — để soát "AI không quyết quyền".
+  parserInput Json?
+  resultCount Int
+  /// Mã tài liệu và trang đã trả (tối đa 50).
+  results     Json
+  feedback    Boolean?
+  feedbackAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
 model FileTextPage {
   id           String   @id @default(uuid()) @db.Uuid
   attachmentId String   @db.Uuid

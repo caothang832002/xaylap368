@@ -46,6 +46,7 @@ import { checkStoreFile, computeRetentionUntil, markDueDocuments, retentionAncho
 import { buildStoreZip } from './store-zip.js';
 import { DEFAULT_TRICH_CHU_CONFIG, trichChuConfig } from './text-extract/config.js';
 import { logConfidentialDocument } from './access-log.js';
+import { defaultSearchDictionary, searchDictionary } from './search/dictionary.js';
 import { collectCorrespondence, storeFolderCorrespondenceWhere } from '../correspondence/collect.js';
 import {
   documentVisibility,
@@ -277,6 +278,7 @@ export class DocStoreController {
       thoiHanLuu: await retentionGroups(this.prisma),
       chung: await generalConfig(this.prisma),
       trichChu: await trichChuConfig(this.prisma),
+      tuDienTim: await searchDictionary(this.prisma),
       macDinh: {
         cayMauCongTy: defaultCompanyNodes(),
         cayMauDonVi: defaultUnitNodes(),
@@ -284,6 +286,7 @@ export class DocStoreController {
         thoiHanLuu: defaultRetentionGroups(),
         chung: defaultGeneralConfig(),
         trichChu: DEFAULT_TRICH_CHU_CONFIG,
+        tuDienTim: defaultSearchDictionary(),
       },
       phapLy: { thoiHanLuu: 'CHUA-DOI-CHIEU', nhacBiMatNhaNuoc: STATE_SECRET_NOTICE, nhacKySo: SIGNATURE_NOTICE },
     };
