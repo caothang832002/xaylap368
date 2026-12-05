@@ -1,6 +1,6 @@
 // M20-3 (docs/53 mục 6.1): giao việc — trang riêng để dùng được trên điện thoại rộng 390px.
 // Việc không gắn dự án thì không đính kèm tệp (tệp bắt buộc thuộc một dự án).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { errorText, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, CheckInput, DateInput, FormActions, FormSection, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui';
@@ -10,6 +10,8 @@ import { TASK_PRIORITY_LABELS, assignPreset, type WorkDetail, type WorkPerson } 
 import { PersonSearch } from '../work/PersonSearch';
 import { workLinkFromTask } from '../schedule/cost-center-model';
 import { TaskPrefillNotice, useTaskPrefill } from '../schedule/task-prefill';
+import { OverloadDialog } from '../work/OverloadDialog';
+import { levelHintText, minutesFromHours, overloadFromError, type LevelHint, type OverloadWarning } from '../work/workload';
 
 interface ProjectOption {
   id: string;
@@ -39,6 +41,22 @@ export function WorkAssignPage() {
   const [error, setError] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const me = useLoad(() => api.get<{ id: string }>('/toi'), []);
+  // M30-7 (docs/63 mục 4.4, 6.3): giờ ước tính, mức tải của người nhận (chỉ mức, không có danh sách việc), hộp thoại cảnh báo quá tải.
+  const [hours, setHours] = useState('');
+  const [overload, setOverload] = useState<OverloadWarning[] | null>(null);
+  const [levelHint, setLevelHint] = useState<LevelHint | null>(null);
+  const estimate = minutesFromHours(hours);
+  useEffect(() => {
+    setLevelHint(null);
+    if (!assignee || !due || me.data?.id === assignee.id || estimate === undefined) return;
+    let cancelled = false;
+    const params = new URLSearchParams({ nguoiId: assignee.id, han: due, ...(estimate ? { gioUocTinhPhut: String(estimate) } : {}) });
+    api.get<LevelHint>(`/cong-viec/khoi-luong/muc-tai?${params.toString()}`).then((hint) => !cancelled && setLevelHint(hint)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [assignee, due, estimate, me.data?.id]);
+  const hintText = levelHintText(levelHint);
 
   const exclude = [assignee?.id, ...helpers.map((p) => p.id), ...watchers.map((p) => p.id)].filter((id): id is string => Boolean(id));
   const pick = (person: WorkPerson, role: 'lam' | 'phoi' | 'theo') => {
@@ -58,8 +76,12 @@ export function WorkAssignPage() {
     }
   };
 
-  const submit = async () => {
+  const submit = async (xacNhanQuaTai = false) => {
     setError(null);
+    if (estimate === undefined) {
+      setError('Giờ ước tính phải là số giờ lớn hơn 0 (ví dụ 2 hoặc 1,5).');
+      return;
+    }
     if (!title.trim()) {
       setError('Phải ghi tiêu đề.');
       return;
@@ -94,7 +116,10 @@ export function WorkAssignPage() {
         lienKet: preset.lienKet ? [preset.lienKet] : undefined,
         nguon: preset.lienKet ? 'DOI_TUONG' : undefined,
         canDuyetKetQua: self ? false : undefined,
+        gioUocTinhPhut: estimate ?? undefined,
+        xacNhanQuaTai: xacNhanQuaTai || undefined,
       });
+      setOverload(null);
       setCreatedId(created.id);
       // M22-1 (docs/55 mục 4.1): việc giao từ trung tâm điều hành — ghi "đã giao việc" kèm mã việc. Việc đã tạo; lỗi ghi trạng thái không chặn.
       if (preset.dieuHanh) {
@@ -117,7 +142,12 @@ export function WorkAssignPage() {
       }
       window.location.hash = href(`cong-viec/${created.id}`);
     } catch (e) {
-      setError(errorText(e));
+      const warnings = overloadFromError(e);
+      if (warnings) setOverload(warnings);
+      else {
+        setOverload(null);
+        setError(errorText(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -140,6 +170,7 @@ export function WorkAssignPage() {
           <TextInput label="Tiêu đề" value={title} onChange={(e) => setTitle(e.target.value)} required />
           <TextArea label="Mô tả" value={description} onChange={(e) => setDescription(e.target.value)} />
           <DateInput label="Hạn" value={due} onChange={(e) => setDue(e.target.value)} required />
+          <TextInput label="Giờ ước tính" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} hint="Số giờ làm (ví dụ 4 hoặc 1,5); để trống nếu chưa ước tính." error={estimate === undefined ? 'Phải là số giờ lớn hơn 0.' : undefined} />
           <SelectInput label="Mức ưu tiên" value={priority} onChange={(e) => setPriority(e.target.value)}>
             {Object.entries(TASK_PRIORITY_LABELS).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
           </SelectInput>
@@ -153,6 +184,7 @@ export function WorkAssignPage() {
         <FormSection title="Người">
           <div className="ui-dong-lap">
             <p>Người thực hiện: <strong>{assignee?.hoTen ?? 'Chưa chọn'}</strong></p>
+            {hintText && <Notice tone={hintText.tone} passive>{hintText.text}</Notice>}
             <Chosen title="Phối hợp" rows={helpers} onRemove={(id) => setHelpers((rows) => rows.filter((row) => row.id !== id))} />
             <Chosen title="Theo dõi" rows={watchers} onRemove={(id) => setWatchers((rows) => rows.filter((row) => row.id !== id))} />
             <PersonSearch
@@ -190,6 +222,7 @@ export function WorkAssignPage() {
           <ButtonLink variant="phu" href={href('cong-viec')}>Quay lại</ButtonLink>
         </FormActions>
       </form>
+      <OverloadDialog warnings={overload} busy={busy} onConfirm={() => void submit(true)} onClose={() => setOverload(null)} />
     </section>
   );
 }

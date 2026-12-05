@@ -9,6 +9,8 @@ import { DETAIL_ACTION_LABELS, EVENT_LABELS, LINK_TYPE_LABELS, TASK_PRIORITY_LAB
 import { isNewProgressMode } from '../work/progress';
 import { WorkProgress } from '../work/WorkProgress';
 import { PersonSearch } from '../work/PersonSearch';
+import { OverloadDialog } from '../work/OverloadDialog';
+import { overloadFromError, type OverloadWarning } from '../work/workload';
 import { ObjectChatActions } from '../chat/ObjectChatActions';
 
 type DialogKind = 'tu-choi' | 'cap-nhat' | 'bao-xong' | 'gia-han' | 'duyet' | 'tra-lai' | 'gia-han-quyet' | 'tam-dung' | 'huy' | 'chuyen' | 'binh-luan';
@@ -83,6 +85,8 @@ function Detail({ me, data, files, reload }: { me: MeView | null; data: WorkDeta
   const [skips, setSkips] = useState<Record<string, string>>({});
   const [nextPerson, setNextPerson] = useState<string | null>(null);
   const [commentFiles, setCommentFiles] = useState<File[]>([]);
+  // M30-7 (docs/63 mục 4.4): chuyển người cho người đang quá tải — máy chủ trả 409 kèm cảnh báo; xác nhận thì gửi lại xacNhanQuaTai.
+  const [overload, setOverload] = useState<OverloadWarning[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const openItems = data.danhMuc.filter((item) => !item.xong && !item.lyDoBoQua);
@@ -159,7 +163,7 @@ function Detail({ me, data, files, reload }: { me: MeView | null; data: WorkDeta
         setError('Phải chọn người nhận.');
         return;
       }
-      return run(() => api.post(`/cong-viec/${data.id}/chuyen-nguoi`, { nguoiThucHienId: nextPerson }));
+      return reassign(false);
     }
     if (dialog === 'binh-luan') {
       return run(async () => {
@@ -178,6 +182,29 @@ function Detail({ me, data, files, reload }: { me: MeView | null; data: WorkDeta
     }
     const path = dialog === 'tu-choi' ? 'tu-choi' : dialog === 'tra-lai' ? 'tra-lai' : dialog === 'tam-dung' ? 'tam-dung' : 'huy';
     return run(() => api.post(`/cong-viec/${data.id}/${path}`, { lyDo: reason }));
+  };
+
+  const reassign = async (xacNhanQuaTai: boolean) => {
+    if (!nextPerson) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/cong-viec/${data.id}/chuyen-nguoi`, { nguoiThucHienId: nextPerson, ...(xacNhanQuaTai ? { xacNhanQuaTai: true } : {}) });
+      setDialog(null);
+      setOverload(null);
+      reload();
+    } catch (e) {
+      const warnings = overloadFromError(e);
+      if (warnings) {
+        setDialog(null);
+        setOverload(warnings);
+      } else {
+        setOverload(null);
+        setError(errorText(e));
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
   const tick = (mucId: string, xong: boolean) => run(() => api.post(`/cong-viec/${data.id}/muc/${mucId}`, { xong }));
@@ -323,6 +350,7 @@ function Detail({ me, data, files, reload }: { me: MeView | null; data: WorkDeta
         {dialog === 'binh-luan' && !data.duAnId && <p className="ui-chu-phu">Việc không gắn dự án thì chưa đính kèm tệp được.</p>}
         {error && dialog && <Notice tone="loi">{error}</Notice>}
       </Dialog>
+      <OverloadDialog warnings={overload} busy={busy} onConfirm={() => void reassign(true)} onClose={() => setOverload(null)} />
     </>
   );
 }

@@ -116,6 +116,9 @@ export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | nul
     if (id === 'tom-tat' || khoa?.includes(':tom-tat:')) return 'viec-cua-toi';
     if (khoa?.startsWith('bc:')) return `bao-cao-dinh-ky/${id}`;
     if (khoa?.includes(':mau:')) return `cong-viec/dinh-ky/${id}`;
+    // M30-7: nhắc chuyển giao (M30-6, khóa `cg:`) — lô tạm thời đến ngày trả lại mở chi tiết lô (nút "Trả lại"); đơn nghỉ dài ngày và
+    // nhân viên đã nghỉ mở màn hình chuyển giao điền sẵn người nguồn.
+    if (khoa?.includes(':cg:')) return khoa.includes(':tra-lai:') ? `cong-viec/chuyen-giao/${id}` : `cong-viec/chuyen-giao/lap?nguon=${id}`;
     return `cong-viec/${id}`;
   }
   if (loai === 'NHAN_SU') return 'quan-tri/nguoi-dung';

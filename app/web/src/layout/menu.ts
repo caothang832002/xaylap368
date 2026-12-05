@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, GraduationCap, HardHat } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -96,6 +96,9 @@ export const MENU: MenuGroup[] = [
     items: [
       { id: 'viec-cua-toi', label: 'Việc của tôi', icon: ClipboardList, path: () => 'cong-viec', pages: ['viec-cua-toi', 'giao-viec', 'chi-tiet-viec'], anyPermission: ['GIAO_VIEC'] },
       { id: 'bang-viec', label: 'Bảng việc', icon: Columns3, path: () => 'cong-viec/bang', pages: ['bang-viec'], anyPermission: ['GIAO_VIEC'] },
+      // M30-7 (docs/63 mục 6.3, 6.4): khối lượng việc (người × ngày) và chuyển giao việc hàng loạt. Ai xem được ai do máy chủ quyết định.
+      { id: 'khoi-luong-viec', label: 'Khối lượng việc', icon: Scale, path: () => 'cong-viec/khoi-luong', pages: ['khoi-luong-viec'], anyPermission: ['GIAO_VIEC'] },
+      { id: 'chuyen-giao-viec', label: 'Chuyển giao việc', icon: ArrowRightLeft, path: () => 'cong-viec/chuyen-giao', pages: ['chuyen-giao-viec'], anyPermission: ['GIAO_VIEC'] },
       { id: 'viec-dinh-ky', label: 'Việc định kỳ', icon: Repeat, path: () => 'cong-viec/dinh-ky', pages: ['viec-dinh-ky', 'mau-viec'], anyPermission: ['GIAO_VIEC'] },
       // M20-5 (docs/53 mục 6.2): báo cáo định kỳ trong nhóm Công việc, không cần chọn dự án; tài khoản ngoài bị chặn.
       { id: 'bao-cao-dinh-ky', label: 'Báo cáo định kỳ', icon: FileSpreadsheet, path: () => 'bao-cao-dinh-ky', pages: ['bao-cao-dinh-ky', 'chi-tiet-bao-cao-dinh-ky', 'mau-bao-cao-dinh-ky'], anyPermission: ['GIAO_VIEC'] },

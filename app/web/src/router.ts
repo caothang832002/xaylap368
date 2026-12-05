@@ -112,6 +112,8 @@ export type Route =
   | { page: 'viec-dinh-ky' }
   | { page: 'mau-viec'; id: string }
   | { page: 'cau-hinh-giao-viec' }
+  | { page: 'khoi-luong-viec' }
+  | { page: 'chuyen-giao-viec'; id: string | null; lap: boolean }
   | { page: 'nhan-su' }
   | { page: 'hop-dong-lao-dong' }
   | { page: 'cau-hinh-nhan-su' }
@@ -245,6 +247,10 @@ export function parseRoute(hash: string): Route {
     if (second === 'giao') return { page: 'giao-viec' };
     if (second === 'bang') return { page: 'bang-viec' };
     if (second === 'cau-hinh') return { page: 'cau-hinh-giao-viec' };
+    // M30-7 (docs/63 mục 6.3, 6.4): khối lượng việc; chuyển giao việc — danh sách lô, lập lô (lap?nguon=<người>), chi tiết lô.
+    if (second === 'khoi-luong') return { page: 'khoi-luong-viec' };
+    if (second === 'chuyen-giao' && third === 'lap') return { page: 'chuyen-giao-viec', id: null, lap: true };
+    if (second === 'chuyen-giao') return { page: 'chuyen-giao-viec', id: third || null, lap: false };
     if (second === 'dinh-ky' && third) return { page: 'mau-viec', id: third };
     if (second === 'dinh-ky') return { page: 'viec-dinh-ky' };
     return { page: 'chi-tiet-viec', id: second };
