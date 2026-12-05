@@ -22,6 +22,7 @@ import { loadHrTraining } from './fake-hr-training-loader.js';
 import { loadWorkKpi } from './fake-work-kpi-loader.js';
 import { loadOutputData } from './fake-output-loader.js';
 import { fetchSender, loadCameraWeek } from './fake-camera-loader.js';
+import { loadSafetyTraining } from './fake-safety-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
@@ -31,6 +32,7 @@ const DEFAULT_HR_FILE = resolve(here, '../../../../data/gia-lap/m19-nang-luc-dao
 const DEFAULT_WORK_FILE = resolve(here, '../../../../data/gia-lap/m20-giao-viec-kpi.json');
 const DEFAULT_OUTPUT_FILE = resolve(here, '../../../../data/gia-lap/m21-san-luong-hieu-qua.json');
 const DEFAULT_CAMERA_FILE = resolve(here, '../../../../data/gia-lap/m24-camera-tuan.json');
+const DEFAULT_SAFETY_FILE = resolve(here, '../../../../data/gia-lap/m23-an-toan.json');
 
 
 async function main(): Promise<void> {
@@ -235,6 +237,22 @@ async function main(): Promise<void> {
         if (cam.nhanTreGio) console.log(`  Đã tạm nâng "nhận trễ" từ ${cam.nhanTreGio.truoc} lên ${cam.nhanTreGio.trongLucNap} giờ trong lúc nạp và trả lại như cũ.`);
         if (cam.loi.length) console.log(`  ${cam.loi.length} sự kiện bị cổng nhận từ chối (xem lý do): ${cam.loi.slice(0, 5).map((l) => `${l.eventKey}: ${l.loi}`).join('; ')}`);
         console.log('  Bí mật của máy phân tích giả lập không in ra; muốn chạy bộ giả lập dòng lệnh thì đổi khóa ở Quản trị → Camera.');
+      }
+    }
+    // M23-10b: an toàn — huấn luyện và thẻ cho công nhân giả lập GL-CN-xx của bộ toàn chuỗi (nhóm thử A/B, yêu cầu ví dụ CHUA-DOI-CHIEU,
+    // thẻ có mã QR, một thẻ sắp hết hạn, buổi họp đầu ca có phổ biến nội quy). Tài khoản cán bộ an toàn giả lập đã có thì bỏ qua.
+    // SEED_AN_TOAN=khong để tắt.
+    if (process.env.SEED_AN_TOAN !== 'khong') {
+      const safetyData = JSON.parse(readFileSync(process.env.SEED_AN_TOAN_FILE ?? DEFAULT_SAFETY_FILE, 'utf8'));
+      const safety = await loadSafetyTraining(api, {
+        today: new Date(), duAnId: result.duAnId, suffix: '', password, adminToken,
+        workerByCode: (code) => prisma.worker.findUnique({ where: { code }, select: { id: true } }),
+      }, safetyData);
+      if (safety.boQua) console.log(`Bỏ qua bộ an toàn giả lập: ${safety.lyDoBoQua}`);
+      else {
+        console.log(`Đã nạp bộ an toàn giả lập (huấn luyện – thẻ): ${Object.keys(safety.nhom).length} nhóm thử, ${safety.yeuCauIds.length} yêu cầu ví dụ, ${Object.keys(safety.theIds).length} thẻ (${safety.soMaQr} có mã QR), 1 buổi họp có phổ biến nội quy.`);
+        if (safety.congNhanThieu.length) console.log(`  Đang thiếu (xem An toàn → Huấn luyện – Thẻ, lọc Thiếu): ${safety.congNhanThieu.join(', ')}.`);
+        for (const [role, username] of Object.entries(safety.taiKhoan)) console.log(`  ${role.padEnd(20)} ${username}`);
       }
     }
     // M26-5: hai mẫu giả lập cầu và đường. Mã đã có thì bỏ qua. Chạy cả khi tắt bộ công ty.

@@ -35,3 +35,4 @@ Mỗi dòng: thư viện, đúng phiên bản đã cài, giấy phép đã đọ
 | jose (đi kèm livekit-server-sdk) | 5.10.0 | MIT | tệp `node_modules/jose/LICENSE.md` (Copyright (c) 2018 Filip Skokan) | Phụ thuộc trực tiếp (ký mã vào phòng) | M29-9 |
 
 Ghi chú: các thư viện có từ trước (ExcelJS, JSZip, NestJS, Prisma, zod…) được thêm trước khi có tệp này, xem `package.json`.
+| qrcode-generator | 2.0.4 | MIT | gói npm **không có tệp LICENSE riêng**; `package.json` ghi MIT; đầu tệp `dist/qrcode.mjs` và `dist/qrcode.d.ts` ghi "Copyright (c) 2009 Kazuhiko Arase — Licensed under the MIT license". Không có phụ thuộc. ("QR Code" là nhãn hiệu của DENSO WAVE — không dùng làm tên sản phẩm) | Vẽ mã QR trên thẻ an toàn để in (chỉ ở giao diện, mã hóa chuỗi mã thẻ ngẫu nhiên) | M23-10b |

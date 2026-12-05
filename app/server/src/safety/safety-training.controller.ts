@@ -11,6 +11,8 @@
 // M23-6b: khóa phổ biến nội quy theo dự án (safety-induction.ts — buổi họp có cờ sinh TrainingAttendance), gợi ý kế hoạch đào tạo năm cho
 // người đến chu kỳ huấn luyện lại, bản quét thẻ (Attachment entityType EmployeeCertificate, chỉ đọc, ghi qua đây — đường dẫn /tep chung không
 // trả loại này). Nhắc thẻ sắp hết hạn và huấn luyện lại ở safety-training-reminders.ts.
+// M23-10b: bảng người đang ở dự án × trạng thái huấn luyện (safety-training-roster.ts), lọc "thiếu" / "sắp hết hạn"; đội trưởng chỉ thấy tổ
+// mình là tổ trưởng. Dữ liệu in thẻ an toàn có QR (mã QR chỉ là chuỗi ngẫu nhiên, không chứa họ tên) cho người có HUAN_LUYEN_AT_SUA.
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -26,10 +28,12 @@ import { uploadDir } from '../attachments/attachments.controller.js';
 import { chatFileName, inspectChatFile } from '../chat/chat-files.js';
 import { nhanSuConfig } from '../personnel/hr-config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { inductedWorkerIds } from './safety-briefing-calc.js';
-import { NO_REGULATION_TEXT, PL67_CODE } from './safety-config.js';
+import { inductedWorkerIds, SITE_INDUCTION_COURSE_KINDS } from './safety-briefing-calc.js';
+import { NO_REGULATION_TEXT, PL67_CODE, safetyConfig } from './safety-config.js';
 import { ensureInductionCourse } from './safety-induction.js';
-import { retrainingSuggestions } from './safety-training-reminders.js';
+import { deployedPeople, peopleWithCerts, retrainingSuggestions } from './safety-training-reminders.js';
+import { matchesFilter, ROSTER_FILTERS, rosterRow, type RosterFilter } from './safety-training-roster.js';
+import { ROLE_PERMISSIONS } from '../access/permissions.js';
 import { certificateValidOn, eligibility, newQrToken, type TrainingPersonLite, type TrainingRequirementLite } from './safety-training-calc.js';
 
 const zText = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -390,7 +394,130 @@ export class SafetyTrainingController {
     };
   }
 
+  // ---------------------------------------------------------------- Bảng huấn luyện – thẻ của dự án, in thẻ (M23-10b)
+
+  /**
+   * Người đang ở dự án tại ngày xem × trạng thái huấn luyện (docs/56 mục 6.1 thẻ Huấn luyện – Thẻ). `loc` = thieu | sap-het-han.
+   * Tính một lần cho cả danh sách, không gọi từng người. Chỉ cảnh báo (PL-67, CHUA-DOI-CHIEU).
+   */
+  @Get('du-an/:projectId/an-toan/huan-luyen')
+  async roster(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('ngay') ngay?: string, @Query('loc') loc?: string) {
+    await this.visibleProject(me, projectId);
+    if (me.external || (!can(me, 'AN_TOAN_XEM', projectId) && !can(me, 'HUAN_LUYEN_AT_SUA', projectId))) {
+      throw new ForbiddenException('Bạn không có quyền xem huấn luyện an toàn của dự án (cần quyền AN_TOAN_XEM).');
+    }
+    if (loc !== undefined && loc !== '' && !(ROSTER_FILTERS as readonly string[]).includes(loc)) throw new BadRequestException('Bộ lọc chỉ nhận "thieu" hoặc "sap-het-han".');
+    const filter = (loc || null) as RosterFilter | null;
+    const day = ngay ? parseInput(zDate, ngay) : vnToday();
+    const deployed = (await deployedPeople(this.prisma, [projectId], day)).get(projectId)!;
+    const { people: all, certsOf } = await peopleWithCerts(this.prisma, [...deployed.workerIds], [...deployed.employeeIds]);
+    const ledCrews = this.crewLeaderOnly(me, projectId)
+      ? new Set((await this.prisma.crew.findMany({ where: { leaderUserId: me.userId }, select: { id: true } })).map((c) => c.id))
+      : null;
+    const people = ledCrews ? all.filter((p) => p.crewId !== null && ledCrews.has(p.crewId)) : all;
+    const [requirements, qrTypes, workTypes, cfg, safety, inducted] = await Promise.all([
+      this.prisma.safetyTrainingRequirement.findMany({ where: { active: true } }),
+      this.prisma.employeeCertificate.findMany({ where: { qrToken: { not: null } }, distinct: ['certType'], select: { certType: true } }),
+      this.prisma.hazardousWorkType.findMany({ where: { active: true }, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }),
+      nhanSuConfig(this.prisma),
+      safetyConfig(this.prisma),
+      this.inductedPeople(projectId, people.map((p) => p.workerId).filter((v): v is string => Boolean(v)), people.map((p) => p.employeeId).filter((v): v is string => Boolean(v))),
+    ]);
+    const crewIds = [...new Set(people.map((p) => p.crewId).filter((v): v is string => Boolean(v)))];
+    const groupIds = [...new Set(people.map((p) => p.groupId).filter((v): v is string => Boolean(v)))];
+    const [crews, groups] = await Promise.all([
+      crewIds.length ? this.prisma.crew.findMany({ where: { id: { in: crewIds } }, select: { id: true, code: true, name: true } }) : [],
+      groupIds.length ? this.prisma.safetyTrainingGroup.findMany({ where: { id: { in: groupIds } }, select: { id: true, code: true, name: true } }) : [],
+    ]);
+    const label = (code: string) => cfg.loaiChungChi.find((t) => t.ma === code)?.ten ?? code;
+    const safetyTypes = new Set([...requirements.map((r) => r.certType), ...qrTypes.map((c) => c.certType)]);
+    const rows = people
+      .map((person) => rosterRow({
+        person, certs: certsOf(person), requirements, workTypeIds: workTypes.map((w) => w.id), safetyTypes,
+        inducted: (person.workerId !== null && inducted.workers.has(person.workerId)) || (person.employeeId !== null && inducted.employees.has(person.employeeId)),
+        day, warnDays: safety.soNgayBaoTruocTheHetHan, label,
+      }))
+      .sort((a, b) => a.hoTen.localeCompare(b.hoTen, 'vi'));
+    const hasRequirement = requirements.length > 0;
+    return {
+      duAnId: projectId,
+      ngay: iso(day),
+      loc: filter,
+      chiToMinh: ledCrews !== null,
+      soNgayBaoTruoc: safety.soNgayBaoTruocTheHetHan,
+      loaiViec: workTypes.map((w) => ({ id: w.id, ma: w.code, ten: w.name })),
+      toDoi: crews.map((c) => ({ id: c.id, ma: c.code, ten: c.name })),
+      nhom: groups.map((g) => ({ id: g.id, ma: g.code, ten: g.name })),
+      tong: rows.length,
+      soThieu: rows.filter((r) => matchesFilter(r, 'thieu')).length,
+      soSapHetHan: rows.filter((r) => matchesFilter(r, 'sap-het-han')).length,
+      coYeuCau: hasRequirement,
+      ghiChu: hasRequirement ? null : `Chưa có yêu cầu huấn luyện nào. ${NO_REGULATION_TEXT}`,
+      maQuyTac: PL67_CODE,
+      chiCanhBao: true,
+      nguoi: rows.filter((r) => matchesFilter(r, filter)),
+    };
+  }
+
+  /**
+   * Dữ liệu in thẻ an toàn (khổ thẻ, in bằng trình duyệt): họ tên, tổ, loại thẻ, số, hạn và mã QR. Mã QR chỉ là chuỗi ngẫu nhiên — họ tên in
+   * bằng chữ trên thẻ, không nằm trong QR. Thẻ chưa có mã thì cấp mã trước (POST an-toan/chung-chi/:id/qr).
+   */
+  @Get('an-toan/chung-chi/:id/in-the')
+  async printCard(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireEdit(me);
+    const c = zUuid.safeParse(id).success ? await this.prisma.employeeCertificate.findUnique({ where: { id } }) : null;
+    if (!c) throw new NotFoundException('Không tìm thấy chứng chỉ.');
+    if (!c.qrToken) throw new ConflictException('Thẻ chưa có mã QR. Bấm "Cấp mã QR" trước khi in.');
+    const person = await this.personOf(c.workerId ? { congNhanId: c.workerId } : { nhanVienId: c.employeeId! });
+    const [cfg, crew, scan] = await Promise.all([
+      nhanSuConfig(this.prisma),
+      person.crewId ? this.prisma.crew.findUnique({ where: { id: person.crewId }, select: { name: true } }) : null,
+      this.latestScan(c.id),
+    ]);
+    await writeAudit(this.prisma, { entityType: 'EmployeeCertificate', entityId: c.id, action: 'IN_THE', projectId: null, userId: me.userId, after: { inThe: true } });
+    return {
+      chungChiId: c.id,
+      hoTen: person.fullName,
+      to: crew?.name ?? null,
+      loai: c.certType,
+      tenLoai: cfg.loaiChungChi.find((t) => t.ma === c.certType)?.ten ?? c.certType,
+      so: c.number,
+      ngayCap: iso(c.issueDate),
+      ngayHetHan: iso(c.expiryDate),
+      conHan: certificateValidOn(c, vnToday()),
+      maQr: c.qrToken,
+      anhThe: scan && scan.mimeType.startsWith('image/') ? `an-toan/chung-chi/${c.id}/anh-the` : null,
+    };
+  }
+
   // ---------------------------------------------------------------- Nội bộ
+
+  /**
+   * Quyền xem huấn luyện ở dự án này CHỈ đến từ vai trò đội trưởng (không có vai trò khác hay quyền cấp riêng nào cho AN_TOAN_XEM,
+   * HUAN_LUYEN_AT_SUA) → chỉ thấy người của tổ mình là tổ trưởng (docs/56 mục 4.8).
+   */
+  private crewLeaderOnly(me: UserContext, projectId: string): boolean {
+    const perms = ['AN_TOAN_XEM', 'HUAN_LUYEN_AT_SUA'] as const;
+    const viaOther = me.roles.some((r) => (r.projectId === null || r.projectId === projectId) && r.role !== 'DOI_TRUONG' && perms.some((p) => ROLE_PERMISSIONS[r.role].includes(p)))
+      || me.grants.some((g) => g.projectId === projectId && (perms as readonly string[]).includes(g.permission));
+    return !viaOther;
+  }
+
+  /** Công nhân, nhân viên đã được phổ biến nội quy dự án: dự buổi họp đã ghi có cờ phổ biến, hoặc có mặt ở buổi của khóa phổ biến nội quy dự án. */
+  private async inductedPeople(projectId: string, workerIds: string[], employeeIds: string[]) {
+    const [workers, viaBriefing, viaTraining] = await Promise.all([
+      inductedWorkerIds(this.prisma, projectId, workerIds),
+      employeeIds.length
+        ? this.prisma.safetyBriefingAttendee.findMany({ where: { projectId, employeeId: { in: employeeIds }, briefing: { inductionGiven: true, status: 'DA_GHI', supersededAt: null } }, select: { employeeId: true } })
+        : [],
+      employeeIds.length
+        ? this.prisma.trainingAttendance.findMany({ where: { employeeId: { in: employeeIds }, present: true, session: { projectId, course: { kind: { in: [...SITE_INDUCTION_COURSE_KINDS] } } } }, select: { employeeId: true } })
+        : [],
+    ]);
+    return { workers, employees: new Set([...viaBriefing, ...viaTraining].map((r) => r.employeeId!)) };
+  }
+
 
   private latestScan(certificateId: string) {
     return this.prisma.attachment.findFirst({ where: { entityType: CARD_SCAN_ENTITY, entityId: certificateId }, orderBy: { createdAt: 'desc' } });

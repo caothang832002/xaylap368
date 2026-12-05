@@ -14,14 +14,17 @@ import { keyPersonActiveOn, type SafetyConfig } from './safety-config.js';
 import { applicableRequirements, eligibility, expiringCertificates, retrainDueDate, type TrainingPersonLite, type TrainingRequirementLite } from './safety-training-calc.js';
 import type { SafetyReminderItem } from './safety-reminders.js';
 
-interface PersonRow extends TrainingPersonLite {
+export interface PersonRow extends TrainingPersonLite {
   key: string;
   workerId: string | null;
   employeeId: string | null;
   fullName: string;
+  crewId: string | null;
 }
 
-interface CertRow {
+export interface CertRow {
+  id: string;
+  number: string | null;
   workerId: string | null;
   employeeId: string | null;
   certType: string;
@@ -55,30 +58,30 @@ export async function deployedPeople(prisma: PrismaService, projectIds: readonly
  * Hồ sơ người (nghề, chức danh, nhóm đối tượng) và chứng chỉ của họ. Công nhân đã nối hồ sơ nhân viên gộp làm một người (khóa = công nhân);
  * nhân viên đã có công nhân nối thì không lặp lại.
  */
-async function peopleWithCerts(prisma: PrismaService, workerIds: readonly string[], employeeIds: readonly string[]) {
+export async function peopleWithCerts(prisma: PrismaService, workerIds: readonly string[], employeeIds: readonly string[]) {
   const workers = workerIds.length
-    ? await prisma.worker.findMany({ where: { id: { in: [...workerIds] } }, select: { id: true, fullName: true, trade: true, employeeId: true, employee: { select: { jobTitleId: true } } } })
+    ? await prisma.worker.findMany({ where: { id: { in: [...workerIds] } }, select: { id: true, fullName: true, trade: true, crewId: true, employeeId: true, employee: { select: { jobTitleId: true } } } })
     : [];
   const linked = new Set(workers.map((w) => w.employeeId).filter((v): v is string => Boolean(v)));
   const restEmployees = employeeIds.filter((e) => !linked.has(e));
   const [employees, linkedWorkers] = await Promise.all([
     restEmployees.length ? prisma.employee.findMany({ where: { id: { in: restEmployees } }, select: { id: true, fullName: true, jobTitleId: true } }) : [],
-    restEmployees.length ? prisma.worker.findMany({ where: { employeeId: { in: restEmployees } }, select: { id: true, employeeId: true, trade: true } }) : [],
+    restEmployees.length ? prisma.worker.findMany({ where: { employeeId: { in: restEmployees } }, select: { id: true, employeeId: true, trade: true, crewId: true } }) : [],
   ]);
   const allWorkerIds = [...workers.map((w) => w.id), ...linkedWorkers.map((w) => w.id)];
   const allEmployeeIds = [...linked, ...employees.map((e) => e.id)];
   const or = [...(allWorkerIds.length ? [{ workerId: { in: allWorkerIds } }] : []), ...(allEmployeeIds.length ? [{ employeeId: { in: allEmployeeIds } }] : [])];
   const [profiles, certs] = await Promise.all([
     or.length ? prisma.workerSafetyProfile.findMany({ where: { OR: or }, select: { workerId: true, employeeId: true, groupId: true } }) : [],
-    or.length ? prisma.employeeCertificate.findMany({ where: { OR: or }, select: { workerId: true, employeeId: true, certType: true, issueDate: true, expiryDate: true, qrToken: true } }) : [],
+    or.length ? prisma.employeeCertificate.findMany({ where: { OR: or }, select: { id: true, number: true, workerId: true, employeeId: true, certType: true, issueDate: true, expiryDate: true, qrToken: true } }) : [],
   ]);
   const groupOf = (workerId: string | null, employeeId: string | null) =>
     (profiles.find((p) => workerId && p.workerId === workerId) ?? profiles.find((p) => employeeId && p.employeeId === employeeId))?.groupId ?? null;
   const people: PersonRow[] = [
-    ...workers.map((w) => ({ key: `cn:${w.id}`, workerId: w.id, employeeId: w.employeeId, fullName: w.fullName, trade: w.trade, jobTitleId: w.employee?.jobTitleId ?? null, groupId: groupOf(w.id, w.employeeId) })),
+    ...workers.map((w) => ({ key: `cn:${w.id}`, workerId: w.id, employeeId: w.employeeId, fullName: w.fullName, crewId: w.crewId, trade: w.trade, jobTitleId: w.employee?.jobTitleId ?? null, groupId: groupOf(w.id, w.employeeId) })),
     ...employees.map((e) => {
       const w = linkedWorkers.find((x) => x.employeeId === e.id);
-      return { key: `nv:${e.id}`, workerId: w?.id ?? null, employeeId: e.id, fullName: e.fullName, trade: w?.trade ?? null, jobTitleId: e.jobTitleId, groupId: groupOf(w?.id ?? null, e.id) };
+      return { key: `nv:${e.id}`, workerId: w?.id ?? null, employeeId: e.id, fullName: e.fullName, crewId: w?.crewId ?? null, trade: w?.trade ?? null, jobTitleId: e.jobTitleId, groupId: groupOf(w?.id ?? null, e.id) };
     }),
   ];
   const certsOf = (p: PersonRow): CertRow[] => certs.filter((c) => (p.workerId !== null && c.workerId === p.workerId) || (p.employeeId !== null && c.employeeId === p.employeeId));
