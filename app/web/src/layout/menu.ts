@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -189,6 +189,8 @@ export const MENU: MenuGroup[] = [
       { id: 'kho-ho-so-cong-ty', label: 'Kho hồ sơ', icon: Archive, path: () => 'kho-ho-so', pages: ['kho-ho-so'], anyPermission: ['KHO_HO_SO_XEM'] },
       // M28-10 (docs/61 mục 6 số 2): văn thư — sổ đến, sổ đi, nội bộ, việc của tôi; người giữ sổ, soạn hoặc chỉ đạo văn bản. Trên điện thoại mở từ "Thêm".
       { id: 'van-thu', label: 'Văn thư', icon: FileText, path: () => 'van-thu', pages: ['van-thu', 'vao-so-van-thu', 'soan-van-thu', 'muc-van-thu'], anyPermission: CORRESPONDENCE_MENU_PERMISSIONS },
+      // M28-12 (docs/61 mục 6 số 4): tìm hồ sơ — máy chủ cho người có KHO_HO_SO_XEM hoặc DU_AN_XEM và lọc quyền ngay trong câu truy vấn.
+      { id: 'tim-ho-so', label: 'Tìm hồ sơ', icon: FileSearch, path: () => 'tim-ho-so', pages: ['tim-ho-so', 'mo-ho-so'], anyPermission: ['KHO_HO_SO_XEM', 'DU_AN_XEM'] },
     ],
   },
   {

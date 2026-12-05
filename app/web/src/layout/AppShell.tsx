@@ -6,6 +6,7 @@ import { api } from '../api';
 import { onUnreadChange } from '../chat/unread';
 import { unreadTotal } from '../chat/model';
 import { canDo, type Me } from '../components/common';
+import { searchPath } from '../docstore/search-model';
 import { href, type Route } from '../router';
 import { BrandLockup } from './Brand';
 import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } from './menu';
@@ -116,6 +117,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   // M13-3 (docs/49 mục 6.1): người có vai trò đội trưởng — nút thêm nhanh mở thẻ chấm công thay cho nhật ký.
   const quickTimesheet = me !== null && projectId !== null && (me.vaiTro ?? []).some((r) => r.vaiTro === 'DOI_TRUONG') && canDo(me, 'CHAM_CONG_LAP', projectId);
 
+  const canSearchDocs = me !== null && !external && (canDo(me, 'KHO_HO_SO_XEM', 'BAT_KY') || canDo(me, 'DU_AN_XEM', 'BAT_KY'));
   const search = (e: FormEvent) => {
     e.preventDefault();
     const text = query.trim().toLowerCase();
@@ -240,6 +242,13 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
             {notFound && (
               <span className="bo-cuc-tim-khong-thay" role="status">
                 Không tìm thấy dự án.
+                {/* M28-12 (docs/61 mục 6 số 4): ô tìm nhanh dẫn tới Tìm hồ sơ (máy chủ lọc quyền). */}
+                {canSearchDocs && query.trim() && (
+                  <>
+                    {' '}
+                    <a href={href(searchPath(query))} onClick={() => setNotFound(false)}>Tìm trong hồ sơ</a>
+                  </>
+                )}
               </span>
             )}
           </form>

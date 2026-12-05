@@ -29,6 +29,7 @@ import { AssistantAdminTab } from '../assistant/AssistantAdmin';
 import { CameraAdminTab } from '../camera/CameraAdmin';
 import { LienLacAdmin } from './LienLacAdmin';
 import { SafetyConfigTab } from './SafetyConfigTab';
+import { DocStoreAdminTab } from './DocStoreAdmin';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
 
@@ -569,6 +570,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'camera' && <CameraAdminTab />}
           {active === 'lien-lac' && <LienLacAdmin />}
           {active === 'an-toan' && <SafetyConfigTab />}
+          {active === 'kho-ho-so' && <DocStoreAdminTab />}
         </>
       )}
     </section>
