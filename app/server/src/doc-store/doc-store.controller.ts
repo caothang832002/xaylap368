@@ -44,11 +44,8 @@ import type { UploadedBlob } from '../dossiers/store-file.js';
 import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
 import { checkStoreFile, computeRetentionUntil, markDueDocuments, retentionAnchors, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import { buildStoreZip } from './store-zip.js';
-<<<<<<< HEAD
 import { DEFAULT_TRICH_CHU_CONFIG, trichChuConfig } from './text-extract/config.js';
-=======
 import { logConfidentialDocument } from './access-log.js';
->>>>>>> viec-M28-8
 import { collectCorrespondence, storeFolderCorrespondenceWhere } from '../correspondence/collect.js';
 import {
   documentVisibility,

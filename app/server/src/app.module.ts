@@ -195,11 +195,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     DocDisposalController, // M28-2b: đề nghị hủy tài liệu đến hạn lưu trữ (M14 HUY_TAI_LIEU), hủy tệp có biên bản
     CorrespondenceController, // M28-3: văn thư — sổ, vào sổ đến, dự thảo và phát hành văn bản đi (cấp số có khóa dòng sổ), hủy giữ số
     CorrespondenceProcessingController, // M28-4: chuyển xử lý văn bản đến (sinh việc M20), trình duyệt văn bản đi M14 (VAN_BAN_DI)
-<<<<<<< HEAD
     TextExtractController, // M28-6: trích chữ, nhận dạng chữ, bản nháp thông tin của tài liệu kho
-=======
     DocShareController, // M28-8: chia sẻ tài liệu kho có hạn cho tài khoản ngoài, nhật ký mở
->>>>>>> viec-M28-8
     DocStoreController, // M28-1: kho hồ sơ toàn công ty — phạm vi, cây mẫu, ba lớp quyền xem, chỉ định người xem
     OrgUnitsController,
     PartnersController,
