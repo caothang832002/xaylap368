@@ -63,6 +63,34 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     nguoiQuyetDinh: 'Người kiểm (người lập đề xuất) chọn lại từng ô đọc kém (ô đỏ), chọn vật tư, hạng mục rồi mới tạo đề xuất NHÁP; gửi và duyệt đề xuất vẫn theo luồng M9-3/M14.',
     luuVet: 'Bảng DocumentExtraction (văn bản đọc, dòng trích) và AiProposal: đầu ra AI gốc, các ô người kiểm đã sửa, người kiểm, nhà cung cấp đọc, có gửi ra dịch vụ ngoài không.',
   },
+  // M28-6 (docs/61 mục 4.7; PL-17, PL-18 — CHUA-DOI-CHIEU): trích chữ, nhận dạng chữ và trích thông tin tài liệu kho hồ sơ. Không gửi ra ngoài.
+  {
+    ma: 'KHO_HO_SO_NHAN_DANG_CHU',
+    ten: 'Nhận dạng chữ (OCR) bản quét, ảnh trong kho hồ sơ',
+    phanHe: 'M28 — Kho hồ sơ',
+    mucDich: 'Đọc chữ tiếng Việt trong bản quét (PDF không có lớp chữ) và ảnh tài liệu của kho hồ sơ để tìm được theo nội dung; chữ chỉ để tìm và điền sẵn bản nháp, không thay hồ sơ gốc.',
+    duLieuDauVao: 'Tệp ảnh hoặc PDF quét do người dùng tải lên kho hồ sơ (có thể có họ tên, số điện thoại, số căn cước in trên văn bản); không kèm thông tin người dùng, dự án. Chỉ gửi tới tiến trình OCR tách rời trong mạng của 368, không bao giờ ra dịch vụ ngoài.',
+    nguoiQuyetDinh: 'Không có quyết định tự động: chữ nhận dạng chỉ phục vụ tìm kiếm; người dùng luôn mở được tệp gốc để đối chiếu. Chữ chỉ tìm thấy với người có quyền xem tài liệu (ba lớp quyền của kho).',
+    luuVet: 'Bảng TextExtractionJob (trạng thái, số lần thử, nhà cung cấp, external luôn false), FileTextPage (chữ theo trang, độ tin cậy) và AiProposal (chức năng KHO_HO_SO_NHAN_DANG_CHU: tệp, số trang, độ tin cậy trung bình).',
+  },
+  {
+    ma: 'KHO_HO_SO_TRICH_THONG_TIN',
+    ten: 'Trích số, ngày, trích yếu của tài liệu kho hồ sơ thành bản nháp',
+    phanHe: 'M28 — Kho hồ sơ',
+    mucDich: 'Từ chữ trang đầu của tài liệu, đề xuất số, ký hiệu, ngày, nơi ban hành, trích yếu, người ký, loại hồ sơ theo quy tắc cấu hình (không học máy) để điền sẵn; chỉ là bản nháp.',
+    duLieuDauVao: 'Chữ trang đầu của tệp tài liệu (có thể có họ tên người ký, nơi nhận); mẫu nhận dạng và từ khóa loại hồ sơ trong cấu hình.',
+    nguoiQuyetDinh: 'Người kiểm chấp nhận hoặc sửa TỪNG trường; chưa kiểm thì tài liệu giữ trường trống, phần mềm không tự điền vào bản ghi chính thức (TC-PL-015).',
+    luuVet: 'Bảng AiProposal (chức năng KHO_HO_SO_TRICH_THONG_TIN): chữ trang đầu, bản nháp từng trường kèm độ tin cậy và câu gốc, bản người kiểm đã duyệt (reviewed), người kiểm, thời điểm; external luôn false.',
+  },
+  {
+    ma: 'KHO_HO_SO_TIM_BANG_LOI',
+    ten: 'Tìm hồ sơ bằng câu hỏi thường (phân tích câu hỏi thành bộ lọc)',
+    phanHe: 'M28 — Kho hồ sơ',
+    mucDich: 'Người dùng hỏi bằng lời; phần mềm tách thành bộ lọc (loại hồ sơ, hạng mục, thời gian, từ khóa) rồi tìm trong phạm vi quyền của chính người hỏi. Chức năng này làm ở việc M28-7; đăng ký trước để sổ đăng ký AI đầy đủ.',
+    duLieuDauVao: 'Câu hỏi của người dùng; danh mục tên loại hồ sơ, hạng mục, đơn vị trong phạm vi người hỏi được xem. Không có đường cho bộ phân tích đọc tài liệu theo mã.',
+    nguoiQuyetDinh: 'Kết quả chỉ là danh sách tệp, trang để người hỏi mở; người hỏi đánh dấu đúng hoặc không đúng. AI không quyết định ai được xem gì.',
+    luuVet: 'Bảng DocumentSearchLog (làm ở M28-7): câu hỏi, bộ lọc, nhà cung cấp, danh sách mã tài liệu đã trả, đánh giá.',
+  },
   // M22-4 (docs/55 mục 4.7): trợ lý hỏi đáp và hai dự báo theo quy tắc (không phải học máy — vẫn đăng ký để minh bạch).
   {
     ma: 'TRO_LY_HOI_DAP',

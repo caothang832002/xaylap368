@@ -317,6 +317,9 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
 export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   // M15-2: nhật ký giao tiếp kế toán là của toàn công ty; chênh mã trong đó thuộc dự án.
   AccountingExchange: ['mismatches'],
+  // M28-6: việc trích chữ và chữ theo trang thuộc về tệp đính kèm (tệp có thể thuộc dự án).
+  TextExtractionJob: ['attachment'],
+  FileTextPage: ['attachment'],
   RoleAssignment: ['project'],
   PermissionGrant: ['project'],
   // M13-4: máy là danh mục toàn công ty; kiểm định và giờ máy trên thẻ thuộc dự án.

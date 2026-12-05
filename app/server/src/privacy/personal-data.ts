@@ -301,6 +301,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'StopWorkOrder.resumedById',
   'AiProposal.requestedById',
   'AiProposal.reviewedById',
+  // M28-6: người yêu cầu xếp lại việc trích chữ — vết xử lý, giữ.
+  'TextExtractionJob.requestedById',
   'ProjectAiSetting.updatedById',
   'AiFunctionRegistration.updatedById',
   // M22-7 (docs/55 mục 3.4): người gửi phiếu để đọc và người tạo bí danh vật tư — chứng từ, giữ.

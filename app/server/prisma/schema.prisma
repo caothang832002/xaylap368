@@ -1281,9 +1281,74 @@ model Attachment {
   unusedReason      String?
   unusedById        String?   @db.Uuid
 
+  textJobs  TextExtractionJob[]
+  textPages FileTextPage[]
+
   @@index([entityType, entityId])
   /// M28-2: tìm trùng theo mã băm, lưu tệp một lần.
   @@index([sha256])
+}
+
+// ---------------------------------------------------------------------------
+// M28-6 (docs/61 mục 3.7, 4.7; PL-17, PL-18 — CHUA-DOI-CHIEU): trích chữ và nhận dạng chữ cho tệp của kho hồ sơ
+// ---------------------------------------------------------------------------
+
+enum TextExtractionMethod {
+  LOP_CHU_PDF
+  WORD
+  EXCEL
+  OCR
+}
+
+enum TextExtractionStatus {
+  CHO
+  DANG_CHAY
+  XONG
+  LOI
+}
+
+/// Hàng đợi trích chữ: một dòng cho mỗi lần trích của một tệp. `external` luôn false ở bản này (không gửi tài liệu kho ra dịch vụ ngoài).
+model TextExtractionJob {
+  id            String               @id @default(uuid()) @db.Uuid
+  attachmentId  String               @db.Uuid
+  method        TextExtractionMethod
+  status        TextExtractionStatus @default(CHO)
+  attempts      Int                  @default(0)
+  error         String?
+  providerCode  String?
+  external      Boolean              @default(false)
+  pageCount     Int?
+  /// Tệp lớn chờ khung giờ chạy hàng đợi lớn: không chạy trước thời điểm này.
+  runAfter      DateTime?
+  requestedById String?              @db.Uuid
+  createdAt     DateTime             @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAfter])
+  @@index([attachmentId])
+}
+
+/// Chữ theo trang của một tệp. `textFolded` là chữ đã bỏ dấu tiếng Việt, thường hóa; `searchVector` sinh tự động từ đó (tìm không dấu — M28-7).
+model FileTextPage {
+  id           String   @id @default(uuid()) @db.Uuid
+  attachmentId String   @db.Uuid
+  pageNumber   Int
+  text         String
+  textFolded   String
+  /// 0–10000, chỉ với OCR.
+  confidence   Int?
+  /// Khối chữ có tọa độ (OCR), để khoanh vùng khi mở đúng trang.
+  blocks       Json?
+  searchVector Unsupported("tsvector")?
+  createdAt    DateTime @default(now())
+
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+
+  @@unique([attachmentId, pageNumber])
+  @@index([searchVector], type: Gin)
 }
 
 // ---------------------------------------------------------------------------

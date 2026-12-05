@@ -332,6 +332,8 @@ export class DocDisposalController {
       await tx.documentDisposalRequest.update({ where: { id: row.id }, data: { minutesAttachmentId: minutes.id } });
       const moved = await tx.projectDocument.updateMany({ where: { id: { in: ids }, disposalStatus: 'DE_NGHI_HUY', legalHold: false }, data: { disposalStatus: 'DA_HUY_TEP' } });
       if (moved.count !== ids.length) throw new ConflictException('Có tài liệu vừa đổi trạng thái — tải lại.');
+      // M28-6: tài liệu đã hủy tệp thì chữ trích từ tệp cũng bỏ (không còn tìm thấy nội dung của tệp đã hủy); dòng việc trích chữ giữ làm vết.
+      if (files.length) await tx.fileTextPage.deleteMany({ where: { attachmentId: { in: files.map((f) => f.id) } } });
       // Tệp vật lý còn chỗ khác trỏ tới? (sau khi các tài liệu của đề nghị đã chuyển DA_HUY_TEP trong cùng giao dịch)
       const keys = [...new Set(files.map((f) => f.storageKey))];
       const removableKeys: string[] = [];

@@ -7,6 +7,7 @@ import { PERMISSIONS } from '../access/permissions.js';
 import { parseInput } from '../common/validation.js';
 import { Role } from '../generated/prisma/enums.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { acceptedTrichChu, TEXT_EXTRACT_KEY } from './text-extract/config.js';
 
 export const COMPANY_TEMPLATE_KEY = 'khoHoSo.cayMauCongTy';
 export const UNIT_TEMPLATE_KEY = 'khoHoSo.cayMauDonVi';
@@ -296,6 +297,8 @@ export const CONFIG_PARTS = {
   'loai-ho-so': DOC_TYPES_KEY,
   'thoi-han-luu': RETENTION_KEY,
   chung: GENERAL_KEY,
+  // M28-6 (docs/61 mục 3.7): trích chữ và nhận dạng chữ.
+  'trich-chu': TEXT_EXTRACT_KEY,
 } as const;
 export type ConfigPart = keyof typeof CONFIG_PARTS;
 
@@ -333,5 +336,7 @@ export async function acceptedConfig(part: ConfigPart, value: unknown, db: Setti
       assertGeneral(body);
       return body as unknown as Prisma.InputJsonValue;
     }
+    case 'trich-chu':
+      return acceptedTrichChu(value);
   }
 }

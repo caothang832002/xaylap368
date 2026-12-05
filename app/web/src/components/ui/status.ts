@@ -239,6 +239,9 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DA_HUY_TEP: 'nhap',
   CHUA: 'nhap',
   DANG_XU_LY: 'cho',
+  // M28-6: việc trích chữ (TextExtractionStatus). XONG, LOI đã có ở trên.
+  CHO: 'cho',
+  DANG_CHAY: 'cho',
   // M29-11: trạng thái ghi âm – ghi hình cuộc gọi (CallRecordingStatus). DANG_XU_LY, LOI đã có ở trên.
   DANG_GHI: 'loi',
   DA_LUU: 'dat',

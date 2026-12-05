@@ -43,6 +43,7 @@ import type { UploadedBlob } from '../dossiers/store-file.js';
 import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
 import { checkStoreFile, computeRetentionUntil, markDueDocuments, retentionAnchors, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import { buildStoreZip } from './store-zip.js';
+import { DEFAULT_TRICH_CHU_CONFIG, trichChuConfig } from './text-extract/config.js';
 import { collectCorrespondence, storeFolderCorrespondenceWhere } from '../correspondence/collect.js';
 import {
   documentVisibility,
@@ -273,12 +274,14 @@ export class DocStoreController {
       loaiHoSo: await docTypes(this.prisma),
       thoiHanLuu: await retentionGroups(this.prisma),
       chung: await generalConfig(this.prisma),
+      trichChu: await trichChuConfig(this.prisma),
       macDinh: {
         cayMauCongTy: defaultCompanyNodes(),
         cayMauDonVi: defaultUnitNodes(),
         loaiHoSo: defaultDocTypes(),
         thoiHanLuu: defaultRetentionGroups(),
         chung: defaultGeneralConfig(),
+        trichChu: DEFAULT_TRICH_CHU_CONFIG,
       },
       phapLy: { thoiHanLuu: 'CHUA-DOI-CHIEU', nhacBiMatNhaNuoc: STATE_SECRET_NOTICE, nhacKySo: SIGNATURE_NOTICE },
     };
