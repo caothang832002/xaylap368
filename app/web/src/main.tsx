@@ -17,6 +17,7 @@ import './work/workload.css';
 import './work/voice-task.css';
 import './evidence/evidence.css';
 import './assistant/assistant.css';
+import './correspondence/correspondence.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Không tìm thấy phần tử #root.');

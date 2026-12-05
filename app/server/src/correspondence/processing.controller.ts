@@ -7,6 +7,8 @@
 // - Người nhận việc xem được tệp văn bản dù không có quyền thư mục (src/correspondence/routing-access.ts).
 // - Văn bản đi, nội bộ: NHAP → trình duyệt M14 loại VAN_BAN_DI (không có điều kiện tiền) → DA_DUYET; trả lại → NHAP; rút trình → NHAP.
 //   Cấp số khi phát hành (correspondence.controller.ts).
+// - M28-10 (docs/61 mục 6 số 2): "Việc của tôi" — văn bản đến còn mở đang chờ tôi cho ý kiến (chưa chuyển tiếp) hoặc xử lý chính, phối
+//   hợp (việc M20 chưa xong).
 // Luồng duyệt mặc định do phần mềm đặt, chờ 368 chốt. Không có quy tắc CHAN.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
@@ -26,6 +28,8 @@ import { viewEntry } from './correspondence.controller.js';
 const ENTRY_MISSING = 'Không tìm thấy mục sổ.';
 const OPEN_INCOMING: readonly CorrespondenceStatus[] = ['MOI_VAO_SO', 'CHO_Y_KIEN', 'DANG_XU_LY'];
 const TASK_ROLES: ReadonlySet<CorrespondenceRoutingRole> = new Set(['XU_LY_CHINH', 'PHOI_HOP']);
+/** Việc M20 đã khép (không còn chờ người nhận xử lý). */
+const TASK_CLOSED = new Set(['HOAN_THANH', 'HUY', 'TU_CHOI_NHAN']);
 
 const RecipientInput = z.object({
   nguoiId: zUuid.optional(),
@@ -113,6 +117,64 @@ export class CorrespondenceProcessingController {
       throw new BadRequestException(`Đơn vị "${unit.name}" chưa có trưởng đơn vị dùng được phần mềm — chọn người nhận cụ thể.`);
     }
     return { receiverId: head.user.id, orgUnitId: unit.id, name: unit.name };
+  }
+
+  // ---------------------------------------------------------------- việc của tôi (M28-10)
+
+  /**
+   * Văn bản đến còn mở đang chờ tôi: được chuyển "cho ý kiến" mà tôi chưa chuyển tiếp (chưa ghi ý kiến, giao xử lý), hoặc được giao xử lý
+   * chính, phối hợp mà việc M20 chưa xong. "Để biết" không tính. Sắp theo hạn (không hạn xếp cuối).
+   */
+  @Get('van-thu/viec-cua-toi')
+  async myItems(@CurrentUser() me: UserContext) {
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng sổ văn thư.');
+    const routed = await this.prisma.correspondenceRouting.findMany({
+      where: { receiverId: me.userId, role: { not: 'DE_BIET' }, correspondence: { direction: 'DEN', status: { in: [...OPEN_INCOMING] } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 2000,
+    });
+    if (!routed.length) return [];
+    const entryIds = [...new Set(routed.map((row) => row.correspondenceId))];
+    const taskIds = routed.flatMap((row) => (row.workTaskId ? [row.workTaskId] : []));
+    const [entries, mine, tasks] = await Promise.all([
+      this.prisma.correspondence.findMany({ where: { id: { in: entryIds } } }),
+      this.prisma.correspondenceRouting.findMany({ where: { correspondenceId: { in: entryIds }, fromUserId: me.userId }, select: { correspondenceId: true, createdAt: true } }),
+      taskIds.length ? this.prisma.workTask.findMany({ where: { id: { in: taskIds } }, select: { id: true, number: true, status: true } }) : [],
+    ]);
+    const taskOf = new Map(tasks.map((task) => [task.id, task]));
+    const pending = routed.filter((row) => {
+      if (row.role === 'CHO_Y_KIEN') return !mine.some((item) => item.correspondenceId === row.correspondenceId && item.createdAt >= row.createdAt);
+      const task = row.workTaskId ? taskOf.get(row.workTaskId) : undefined;
+      return Boolean(task && !TASK_CLOSED.has(task.status));
+    });
+    const sights = await entrySights(this.prisma, me, entries);
+    const books = new Map((await this.prisma.correspondenceBook.findMany({ where: { id: { in: [...new Set(entries.map((row) => row.bookId))] } } })).map((book) => [book.id, book]));
+    const senders = new Map((await this.prisma.user.findMany({ where: { id: { in: [...new Set(pending.map((row) => row.fromUserId))] } }, select: { id: true, fullName: true } })).map((user) => [user.id, user.fullName]));
+    const out = [];
+    for (const entry of entries) {
+      const sight = sights.get(entry.id);
+      const mineHere = pending.filter((row) => row.correspondenceId === entry.id);
+      if (!sight || !mineHere.length) continue;
+      const due = day(entry.dueDate);
+      out.push({
+        muc: viewEntry(entry, sight, books.get(entry.bookId)),
+        viecCuaToi: mineHere.map((row) => {
+          const task = row.workTaskId ? taskOf.get(row.workTaskId) : undefined;
+          return {
+            chuyenXuLyId: row.id,
+            vaiTro: row.role,
+            nguoiChuyen: senders.get(row.fromUserId) ?? null,
+            yKienChiDao: sight.level === 'DAY_DU' ? row.instruction : null,
+            han: day(row.dueDate) ?? due,
+            viec: task ? { id: task.id, so: task.number, trangThai: task.status } : null,
+            luc: row.createdAt,
+          };
+        }),
+        han: due,
+      });
+    }
+    out.sort((a, b) => (a.han ?? '9999-12-31').localeCompare(b.han ?? '9999-12-31'));
+    return out;
   }
 
   // ---------------------------------------------------------------- chuyển xử lý văn bản đến
