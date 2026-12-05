@@ -257,6 +257,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
 export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
   DocumentDisposalRequest:
     'Đề nghị hủy tài liệu kho hồ sơ M28-2b (docs/61 mục 4.4): projectId chỉ có khi mọi tài liệu thuộc một dự án; đề nghị của kho công ty, đơn vị có projectId null. Lớp lọc chung loại hàng projectId null. Bộ điều khiển src/doc-store/disposal.controller.ts tự kiểm KHO_HO_SO_QUAN_LY (dự án: KHO_HO_SO_QUAN_LY hoặc HO_SO_DU_AN_QUAN_LY ở dự án đó) và quyền xem từng tài liệu.',
+  CorrespondenceBook:
+    'Sổ văn thư M28-3 (docs/61 mục 3.4, 4.9): projectId chỉ có với sổ của dự án; sổ công ty, đơn vị có projectId null. Lớp lọc chung loại hàng projectId null. Bộ điều khiển src/correspondence/correspondence.controller.ts tự kiểm VAN_THU_SO (sổ công ty, đơn vị: vai trò toàn công ty; sổ dự án: ở dự án đó).',
+  Correspondence:
+    'Mục sổ văn thư M28-3 (docs/61 mục 3.4, 4.9): projectId tùy chọn (văn bản của công ty, đơn vị không thuộc dự án). Quyền xem mục sổ = xem được tài liệu kho của mục (ba lớp quyền src/doc-store/access.ts) hoặc là văn thư phụ trách sổ (mục MAT chỉ thấy số, ngày), người lập. Bộ điều khiển src/correspondence/correspondence.controller.ts tự lọc.',
   AssistantConversation:
     'Phiên hỏi đáp của trợ lý (M22-4): projectId chỉ là dự án đang chọn lúc hỏi. Bộ điều khiển src/assistant/assistant.controller.ts chỉ đọc phiên của chính người hỏi; quản trị AI (AI_QUAN_TRI toàn công ty) xem vết. Số liệu trong câu trả lời đã lọc theo quyền người hỏi lúc hỏi.',
   AssistantTerm:

@@ -6,7 +6,7 @@ import JSZip from 'jszip';
 import type { UserContext } from '../access/user-context.js';
 import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { safeFileName, safePathPart, uniqueName } from '../completion/records-calc.js';
-import type { ScopedPrisma } from '../prisma/prisma.service.js';
+import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { SENSITIVE_COLLECT_KINDS, type CollectKind } from './folder-template.js';
 import { collectFolder, type CollectedItem } from './collect.js';
@@ -83,6 +83,7 @@ export async function putFile(zip: JSZip, itemPath: string, file: CollectedItem[
 export async function buildDossierZip(
   scoped: ScopedPrisma, me: UserContext, projectId: string, root: DossierFolderRow, visible: readonly DossierFolderRow[],
   confidential: Prisma.ProjectDocumentWhereInput = { confidentiality: 'BINH_THUONG' },
+  raw?: PrismaService,
 ): Promise<DossierZip> {
   const ids = descendantIds(visible, root.id);
   const subtree = visible.filter((folder) => ids.has(folder.id));
@@ -127,7 +128,7 @@ export async function buildDossierZip(
   for (const folder of subtree) {
     if (folder.kind !== 'TU_GOM') continue;
     const dir = folderPath(folder, byId, root.id);
-    const items = await collectFolder(scoped, me, projectId, folder);
+    const items = await collectFolder(scoped, me, projectId, folder, raw);
     for (const item of items) {
       if (!item.tep.length) {
         rows.push({

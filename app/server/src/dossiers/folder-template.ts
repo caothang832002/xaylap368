@@ -24,6 +24,8 @@ export const COLLECT_KINDS = [
   'BAO_CAO',
   'AN_TOAN',
   'HO_SO_HOAN_THANH',
+  // M28-3 (docs/61 mục 4.5, 10): thư mục 15 gom mục sổ văn thư (đến, đi, nội bộ) của dự án.
+  'VAN_THU',
 ] as const;
 export type CollectKind = (typeof COLLECT_KINDS)[number];
 
@@ -43,6 +45,7 @@ export const COLLECT_LABELS: Record<CollectKind, string> = {
   BAO_CAO: 'Báo cáo',
   AN_TOAN: 'An toàn, môi trường',
   HO_SO_HOAN_THANH: 'Hồ sơ hoàn thành',
+  VAN_THU: 'Văn thư đến – đi',
 };
 
 export interface DossierTemplateNode {
@@ -92,7 +95,7 @@ export function defaultDossierNodes(): DossierTemplateNode[] {
     row('12', 'Báo cáo', 'BAO_CAO'),
     row('13', 'An toàn, môi trường', 'AN_TOAN'),
     row('14', 'Hồ sơ hoàn thành', 'HO_SO_HOAN_THANH'),
-    row('15', 'Thư từ, công văn đi – đến', null),
+    row('15', 'Thư từ, công văn đi – đến', 'VAN_THU'), // M28-3: tự gom sổ văn thư của dự án
   ];
 }
 

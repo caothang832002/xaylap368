@@ -355,7 +355,7 @@ export class DossiersController {
       include: { versions: { orderBy: { versionNumber: 'asc' } } },
       orderBy: { name: 'asc' },
     });
-    const collected = folder.kind === 'TU_GOM' ? await collectFolder(scoped, me, projectId, folder) : [];
+    const collected = folder.kind === 'TU_GOM' ? await collectFolder(scoped, me, projectId, folder, this.prisma) : [];
     return {
       thuMuc: viewFolder(folder, true),
       taiLieu: await this.viewDocuments(scoped, me, documents),
@@ -710,7 +710,7 @@ export class DossiersController {
     const collected = [];
     for (const folder of visible) {
       if (folder.kind !== 'TU_GOM') continue;
-      for (const item of await collectFolder(scoped, me, projectId, folder)) {
+      for (const item of await collectFolder(scoped, me, projectId, folder, this.prisma)) {
         const hit = item.ten.toLowerCase().includes(needle) || item.tep.some((file) => file.tenTep.toLowerCase().includes(needle));
         if (hit) collected.push({ thuMucId: folder.id, ...publicCollected(item) });
       }
@@ -725,7 +725,7 @@ export class DossiersController {
     const folders = await foldersOf(scoped, projectId);
     const folder = await this.folderOr404(me, projectId, folderId, externalOpen, folders);
     const visible = visibleFolders(me, projectId, folders, externalOpen);
-    const built = await buildDossierZip(scoped, me, projectId, folder, visible, await this.confidential(me, folders));
+    const built = await buildDossierZip(scoped, me, projectId, folder, visible, await this.confidential(me, folders), this.prisma);
     if (built.sensitive) {
       await this.accessLog.record({
         kind: 'XUAT_NHAY_CAM',

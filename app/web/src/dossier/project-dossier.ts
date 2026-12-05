@@ -81,6 +81,7 @@ export const COLLECT_LABELS: Record<string, string> = {
   BAO_CAO: 'Báo cáo',
   AN_TOAN: 'An toàn, môi trường',
   HO_SO_HOAN_THANH: 'Hồ sơ hoàn thành',
+  VAN_THU: 'Văn thư đến – đi', // M28-3
 };
 
 export const EXTERNAL_ROLE_OPTIONS = [
