@@ -232,6 +232,13 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DANG_GOI_CHUONG: 'cho',
   DANG_DIEN_RA: 'tin',
   NHO: 'loi',
+  // M28-1 (docs/61 mục 3.3): trạng thái hủy theo thời hạn lưu (DocDisposalStatus) và trích chữ (DocTextStatus) của kho hồ sơ.
+  // DEN_HAN, XONG, LOI, KHONG_AP_DUNG đã có ở trên.
+  KHONG: 'nhap',
+  DE_NGHI_HUY: 'cho',
+  DA_HUY_TEP: 'nhap',
+  CHUA: 'nhap',
+  DANG_XU_LY: 'cho',
 };
 
 /** Tra màu ngữ nghĩa cho một mã trạng thái từ bảng dùng chung. Không có trong bảng thì trả về `fallback` (mặc định xám). */
