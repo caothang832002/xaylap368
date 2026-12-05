@@ -236,6 +236,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // (mẫu ChecklistTemplate là cấu hình toàn công ty).
   InspectionSchedule: 'projectId',
   SafetyInspection: 'projectId',
+  QualityPlan: 'projectId', // M31-1 (docs/64 mục 3.1)
+  QualityPlanItem: 'projectId', // M31-1
   SafetyInspectionResult: 'projectId',
   WasteRecord: 'projectId',
   EnvironmentalMeasurement: 'projectId',
@@ -315,6 +317,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
  * bị chặn, vì Prisma không áp phần mở rộng cho truy vấn lồng nhau.
  */
 export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
+  // M31-1 (docs/64 mục 3.1): dòng mẫu kế hoạch chất lượng là cấu hình toàn công ty; mục kế hoạch đã áp thuộc dự án.
+  QualityPlanTemplateLine: ['planItems'],
   // M15-2: nhật ký giao tiếp kế toán là của toàn công ty; chênh mã trong đó thuộc dự án.
   AccountingExchange: ['mismatches'],
   // M28-6: việc trích chữ và chữ theo trang thuộc về tệp đính kèm (tệp có thể thuộc dự án).
