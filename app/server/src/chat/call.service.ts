@@ -8,8 +8,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { CallMediaKind, CallProviderCode, CallStatus } from '../generated/prisma/enums.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { FakeCallProvider } from './fake-call-provider.js';
-import { LiveKitCallProvider } from './livekit-call-provider.js';
-import type { CallProvider } from './call-provider.js';
+import { closeActiveRecording, finalizeRecordings, providerFor } from './call-recording-store.js';
 import {
   DEFAULT_JOIN_TTL_MINUTES, missedRing, providerDisplayName, randomOpaque, RING_TIMEOUT_MS, sanitizeProviderName,
 } from './call-rules.js';
@@ -32,13 +31,13 @@ const NO_CALL_RIGHT = 'Bạn không có quyền gọi.';
 const FULL = 'Cuộc gọi đã đủ số người.';
 const BAD_SIGNATURE = 'Chữ ký cuộc gọi không hợp lệ.';
 
-const sessionInclude = { participants: { orderBy: { invitedAt: 'asc' as const } } } satisfies Prisma.CallSessionInclude;
-type SessionRow = Prisma.CallSessionGetPayload<{ include: typeof sessionInclude }>;
+const sessionInclude = {
+  participants: { orderBy: { invitedAt: 'asc' as const } },
+  // M29-11: lần ghi đang chạy — người vào sau thấy cờ "đang ghi" ngay trong phản hồi vào phòng.
+  recordings: { where: { status: 'DANG_GHI' as const }, take: 1 },
+} satisfies Prisma.CallSessionInclude;
+export type SessionRow = Prisma.CallSessionGetPayload<{ include: typeof sessionInclude }>;
 
-function providerFor(code: CallProviderCode, host: string | null): CallProvider {
-  if (code === 'GIA_LAP') return new FakeCallProvider();
-  return new LiveKitCallProvider(host);
-}
 
 function assertCallsOn(config: LienLacConfig): CallProviderCode {
   if (!config.batGoi || config.nhaCungCapGoi === 'TAT') throw new BadRequestException(UNCONFIGURED);
@@ -65,6 +64,7 @@ async function presentCall(db: Db, session: SessionRow) {
     db.chatConversation.findUnique({ where: { id: session.conversationId }, select: { kind: true, name: true } }),
   ]);
   const names = new Map(users.map((row) => [row.id, row.fullName]));
+  const recording = session.recordings.find((row) => row.status === 'DANG_GHI') ?? null;
   const tenNguoiGoi = names.get(session.startedById) ?? '';
   const others = session.participants
     .filter((row) => row.userId !== session.startedById)
@@ -84,6 +84,14 @@ async function presentCall(db: Db, session: SessionRow) {
     canhBaoNhaCungCapNgoai: session.providerCode === 'LIVEKIT_CLOUD',
     canhBao: session.providerCode === 'LIVEKIT_CLOUD' ? 'Cuộc gọi đang đi qua máy chủ của nhà cung cấp bên ngoài' : null,
     cheDoGiaLap: session.providerCode === 'GIA_LAP',
+    dangGhi: recording !== null,
+    ghiAm: recording ? {
+      id: recording.id,
+      loai: recording.kind,
+      batLuc: recording.startedAt,
+      nguoiBatId: recording.startedById,
+      thongBao: 'Cuộc gọi đang được ghi',
+    } : null,
     nguoiGoiId: session.startedById,
     tenNguoiGoi,
     tenCuoc,
@@ -103,7 +111,7 @@ async function lockConversation(tx: Prisma.TransactionClient, id: string): Promi
   await tx.$queryRaw`SELECT id FROM "ChatConversation" WHERE id = ${id}::uuid FOR UPDATE`;
 }
 
-async function lockSession(tx: Prisma.TransactionClient, id: string): Promise<void> {
+export async function lockSession(tx: Prisma.TransactionClient, id: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "CallSession" WHERE id = ${id}::uuid FOR UPDATE`;
 }
 
@@ -115,14 +123,14 @@ async function forbiddenLabels(db: Db, conversation: { projectId: string | null;
   return [...users.map((row) => row.fullName), project?.name, project?.code, conversation.name].filter((item): item is string => Boolean(item));
 }
 
-async function currentConversation(db: Db, me: UserContext, conversationId: string) {
+export async function currentConversation(db: Db, me: UserContext, conversationId: string) {
   const conversation = await db.chatConversation.findUnique({ where: { id: conversationId }, include: { members: true } });
   const member = conversation?.members.find((row) => row.userId === me.userId && !row.leftAt) ?? null;
   if (!conversation || !member || !externalMayReadConversation(me, conversation)) throw new ForbiddenException(NOT_IN_CONVERSATION);
   return conversation;
 }
 
-async function loadSession(db: Db, id: string): Promise<SessionRow> {
+export async function loadSession(db: Db, id: string): Promise<SessionRow> {
   const session = await db.callSession.findUnique({ where: { id }, include: sessionInclude });
   if (!session) throw new NotFoundException('Không tìm thấy cuộc gọi.');
   return session;
@@ -132,7 +140,7 @@ function openVisit(session: SessionRow, userId: string) {
   return session.participants.find((row) => row.userId === userId && !row.leftAt && !row.declinedAt) ?? null;
 }
 
-function inRoom(session: SessionRow): number {
+export function inRoom(session: SessionRow): number {
   return session.participants.filter((row) => row.joinedAt && !row.leftAt).length;
 }
 
@@ -173,6 +181,8 @@ async function finishSession(
     data: { status, endedAt: at },
   });
   if (updated.count !== 1) return false;
+  // M29-11: kết thúc cuộc gọi thì dừng ghi (tin hệ thống "đã dừng ghi"). Lưu tệp sau giao dịch (finalizeRecordings).
+  await closeActiveRecording(tx, session.id, at, actorId);
   if (systemText) await postChatSystemMessage(tx, session.conversationId, actorId, systemText, at);
   await ghiSuKienCuocGoi(tx, {
     kind: 'CUOC_GOI_KET_THUC', conversationId: session.conversationId, userId: actorId, phienId: session.id, trangThai: status, at,
@@ -383,7 +393,10 @@ export async function endCall(prisma: PrismaService, me: UserContext, sessionId:
     return null;
   });
   phatSuKienLienLac(prisma);
-  if (room) await endProviderRoom(room.code, config.diaChiMayChu, room.phong);
+  if (room) {
+    await finalizeRecordings(prisma, sessionId);
+    await endProviderRoom(room.code, config.diaChiMayChu, room.phong);
+  }
   return getCall(prisma, me, sessionId);
 }
 
@@ -461,7 +474,10 @@ export async function handleCallWebhook(prisma: PrismaService, raw: Buffer | und
     });
     if (suKien === 'ket_thuc_phong') ended = await finishSession(tx, session, 'DA_KET_THUC', now, session.startedById, null);
   });
-  if (ended) phatSuKienLienLac(prisma);
+  if (ended) {
+    phatSuKienLienLac(prisma);
+    await finalizeRecordings(prisma, found.id);
+  }
   return { nhan: true };
 }
 

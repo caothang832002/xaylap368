@@ -16,6 +16,7 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { syncRemovedUser } from '../chat/chat-groups.js';
+import { removeStoredFile } from '../chat/chat-files.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ERASED_USER_NAME, ERASURE_HANDLING_LABELS, KEY_PERSONNEL_ERASED_FIELDS, mayAnonymizeUser, PERSONAL_DATA_INVENTORY, PERSONAL_DATA_LEGAL_STATUS, splitReference, SUBJECT_KIND_LABELS, subjectLabel,
@@ -28,6 +29,10 @@ const SubjectInput = z.object({
   canCu: z.string().trim().min(5, 'Cần ghi căn cứ: văn bản hoặc thư yêu cầu của chủ thể dữ liệu (số, ngày).').max(500),
 });
 type Subject = z.infer<typeof SubjectInput>;
+
+/** M29-11 (docs/62 mục 4.9): nội dung thay vào tin đã gửi khi xóa theo yêu cầu. */
+export const ERASED_MESSAGE_TEXT = 'Tin nhắn của người dùng đã xóa';
+const EVIDENCE_KEEP_REASON = 'Tin đã gắn làm căn cứ cho hồ sơ (PL-17, PL-16): giữ nguyên nội dung, có lý do.';
 
 const KEEP_REASON = 'Chứng từ, hồ sơ công trình hoặc vết kiểm soát phải lưu: giữ nguyên, chỉ đánh dấu (căn cứ cụ thể chờ pháp chế 368 xác nhận).';
 
@@ -144,7 +149,42 @@ export class PersonalDataController {
         { nhom: 'NHAT_KY_TRUY_CAP', noiDung: { soDong: appendOnly.find((r) => r.bang === 'AccessLog')?.soDong ?? 0, gan200DongMoiNhat: logins.map((l) => ({ luc: l.at, loai: l.kind, nhom: l.category, duongDan: l.path })) } },
         // Chứng từ người này lập, duyệt, ký: chỉ trả SỐ LƯỢNG theo bảng. Nội dung chứng từ là hồ sơ của công trình, không phải dữ liệu riêng của chủ thể.
         { nhom: 'VET_VA_CHUNG_TU', noiDung: { thamChieu: documents.filter((r) => r.soDong > 0) } },
+        // M29-11 (docs/62 mục 4.9): tin người này GỬI và danh sách cuộc gọi. Không xuất tin của người khác.
+        { nhom: 'LIEN_LAC', noiDung: await this.exportChat(id) },
       ],
+    };
+  }
+
+  private async exportChat(userId: string) {
+    const sent = await this.prisma.chatMessage.findMany({
+      where: { senderId: userId, kind: { not: 'HE_THONG' } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, conversationId: true, kind: true, body: true, latitude: true, longitude: true, locationLabel: true, createdAt: true, recalledAt: true },
+    });
+    const files = sent.length
+      ? await this.prisma.attachment.findMany({ where: { entityType: 'ChatMessage', entityId: { in: sent.map((m) => m.id) } }, select: { entityId: true, fileName: true } })
+      : [];
+    const visits = await this.prisma.callParticipant.findMany({
+      where: { userId },
+      select: { joinedAt: true, declinedAt: true, session: { select: { id: true, kind: true, status: true, startedAt: true, endedAt: true, startedById: true, conversationId: true } } },
+      orderBy: { invitedAt: 'asc' },
+    });
+    const calls = new Map<string, { id: string; loai: string; trangThai: string; batDau: Date; ketThuc: Date | null; laNguoiGoi: boolean; daVao: boolean; daTuChoi: boolean; cuocTroChuyenId: string }>();
+    for (const visit of visits) {
+      const row = visit.session;
+      const prev = calls.get(row.id);
+      calls.set(row.id, {
+        id: row.id, loai: row.kind, trangThai: row.status, batDau: row.startedAt, ketThuc: row.endedAt, laNguoiGoi: row.startedById === userId,
+        daVao: (prev?.daVao ?? false) || visit.joinedAt !== null, daTuChoi: (prev?.daTuChoi ?? false) || visit.declinedAt !== null, cuocTroChuyenId: row.conversationId,
+      });
+    }
+    return {
+      tinDaGui: sent.map((m) => ({
+        cuocTroChuyenId: m.conversationId, loai: m.kind, luc: m.createdAt, daThuHoi: m.recalledAt !== null, noiDung: m.body,
+        viTri: m.latitude !== null && m.longitude !== null ? { viDo: m.latitude.toString(), kinhDo: m.longitude.toString(), nhan: m.locationLabel } : null,
+        tep: files.filter((f) => f.entityId === m.id).map((f) => f.fileName),
+      })),
+      cuocGoi: [...calls.values()],
     };
   }
 
@@ -160,6 +200,15 @@ export class PersonalDataController {
     const retained = [...documents, ...appendOnly].filter((r) => r.soDong > 0).map((r) => ({ ...r, lyDo: KEEP_REASON }));
     // Mật khẩu: thay bằng băm của chuỗi ngẫu nhiên bỏ đi — không ai đăng nhập lại được bằng tài khoản này.
     const deadPassword = await hashPassword(randomBytes(32).toString('hex'));
+    // M29-11 (docs/62 mục 4.9): tin đã gửi được thay nội dung, trừ tin đã gắn căn cứ (giữ có lý do).
+    const sentWhere = { senderId: user.id, kind: { not: 'HE_THONG' as const }, recalledAt: null };
+    const chatTargets = (await this.prisma.chatMessage.findMany({
+      where: { ...sentWhere, evidenceLocked: false, evidenceLinks: { none: {} } }, select: { id: true },
+    })).map((m) => m.id);
+    const chatKept = await this.prisma.chatMessage.count({ where: { ...sentWhere, OR: [{ evidenceLocked: true }, { evidenceLinks: { some: {} } }] } });
+    const chatFiles = chatTargets.length
+      ? await this.prisma.attachment.findMany({ where: { entityType: 'ChatMessage', entityId: { in: chatTargets } }, select: { storageKey: true } })
+      : [];
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       const roles = await tx.roleAssignment.deleteMany({ where: { userId: user.id } });
@@ -167,6 +216,15 @@ export class PersonalDataController {
       // M29-5 (docs/62 mục 4.9): đăng ký đẩy và lần đã gửi xóa hết. Không thêm nhóm vào kết quả — câu kết quả hiện tại đã khóa bởi bài kiểm thử M8-3.
       await tx.chatPushDelivery.deleteMany({ where: { userId: user.id } });
       await tx.pushSubscription.deleteMany({ where: { userId: user.id } });
+      if (chatTargets.length) {
+        await tx.attachment.deleteMany({ where: { entityType: 'ChatMessage', entityId: { in: chatTargets } } });
+        await tx.chatMessage.updateMany({
+          where: { id: { in: chatTargets }, evidenceLocked: false, evidenceLinks: { none: {} } },
+          data: { kind: 'VAN_BAN', body: ERASED_MESSAGE_TEXT, searchText: null, latitude: null, longitude: null, accuracyMeters: null, locationLabel: null, replySnapshot: null, mentionUserIds: [], mentionAll: false },
+        });
+        // Trích dẫn tin của người này trong tin người khác: bỏ bản chụp nội dung.
+        await tx.chatMessage.updateMany({ where: { replyToId: { in: chatTargets } }, data: { replySnapshot: null } });
+      }
       // M22-1: trạng thái người xem ở trung tâm điều hành.
       await tx.attentionItemState.deleteMany({ where: { userId: user.id } });
       await tx.dailyBrief.deleteMany({ where: { userId: user.id } });
@@ -192,7 +250,10 @@ export class PersonalDataController {
         giuLai: [
           ...(anonymize ? [] : [{ bang: 'User', truong: 'fullName, username', soDong: 1, lyDo: 'Người này đã lập, duyệt hoặc ký chứng từ đang được giữ: giữ họ tên, tên đăng nhập để chứng từ còn truy được người thực hiện.' }]),
           ...retained,
+          ...(chatKept > 0 ? [{ bang: 'ChatMessage', truong: 'body, tệp của tin đã gắn căn cứ', soDong: chatKept, lyDo: EVIDENCE_KEEP_REASON }] : []),
         ],
+        // M29-11: không gộp vào daXoa (câu kết quả của nhóm cũ đã khóa bởi bài kiểm thử M8-3).
+        lienLac: { soTinDaThayNoiDung: chatTargets.length, soTinGiuLaiCanCu: chatKept, dangKyDayDaXoa: true },
       };
       const row = await tx.personalDataRequest.create({ data: { kind: 'XOA', subjectType: 'NGUOI_DUNG', subjectId: user.id, basis: input.canCu, handledById: me.userId, result: toAuditJson(result) ?? {} } });
       await writeAudit(tx, { entityType: 'PersonalDataRequest', entityId: row.id, action: 'XOA_DU_LIEU_CA_NHAN', projectId: null, userId: me.userId, after: { loaiChuThe: 'NGUOI_DUNG', chuTheId: user.id, canCu: input.canCu, daAnDanhHoTen: anonymize, soBangGiuLai: result.giuLai.length } });
@@ -201,6 +262,10 @@ export class PersonalDataController {
     // Nhật ký truy cập: ghi mã người dùng, không ghi lại họ tên vừa xử lý.
     await this.accessLog.recordPermissionChange(me, 'XOA_DU_LIEU_CA_NHAN', { id: user.id, username: anonymize ? subjectLabel('NGUOI_DUNG', user.id) : user.username }, { yeuCauId: outcome.yeuCauId, daAnDanhHoTen: anonymize });
     await syncRemovedUser(this.prisma, { userId: user.id, projectIds, orgUnitId: employee?.orgUnitId ?? null, actorId: me.userId });
+    for (const key of new Set(chatFiles.map((f) => f.storageKey))) {
+      if (await this.prisma.attachment.count({ where: { storageKey: key } })) continue;
+      await removeStoredFile(key);
+    }
     return outcome;
   }
 

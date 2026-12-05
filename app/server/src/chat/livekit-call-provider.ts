@@ -1,8 +1,8 @@
 // M29-9 (docs/62 mục 4.7, 8): nhà cung cấp LiveKit. Khóa chỉ ở biến môi trường.
 // Không có khóa hoặc địa chỉ máy chủ thì không gọi ra mạng: phiên vẫn lưu ở máy mình.
-import { AccessToken, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
+import { AccessToken, EgressClient, EncodedFileOutput, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
 import { randomOpaque } from './call-rules.js';
-import { PUBLISH_AND_SUBSCRIBE, type CallProvider, type JoinTokenInput, type RoomInput } from './call-provider.js';
+import { PUBLISH_AND_SUBSCRIBE, type CallProvider, type JoinTokenInput, type RecordingKind, type RecordingOutput, type RoomInput } from './call-provider.js';
 
 const MISSING_KEY = 'Chưa cấu hình khóa máy chủ gọi.';
 
@@ -57,13 +57,25 @@ export class LiveKitCallProvider implements CallProvider {
     await client.deleteRoom(phong);
   }
 
-  async startRecording(_phong: string): Promise<{ ma: string }> {
-    if (!this.keys()) throw new Error(MISSING_KEY);
-    return { ma: randomOpaque('ghi') };
+  /**
+   * M29-11: ghi qua LiveKit Egress (Apache-2.0). Tệp ghi ra thư mục của máy Egress, tên tệp là mã ngẫu nhiên
+   * (không có tên người, dự án). Lấy tệp về máy chủ phần mềm là phần hạ tầng (docs/62 mục 8) — chưa làm.
+   */
+  async startRecording(phong: string, loai: RecordingKind = 'AM_THANH'): Promise<{ ma: string }> {
+    const creds = this.creds();
+    if (!creds) throw new Error(MISSING_KEY);
+    const client = new EgressClient(creds.host, creds.key, creds.secret);
+    const audioOnly = loai === 'AM_THANH';
+    const output = new EncodedFileOutput({ filepath: `${randomOpaque('ghi')}.${audioOnly ? 'ogg' : 'mp4'}` });
+    const info = await client.startRoomCompositeEgress(phong, output, { audioOnly });
+    return { ma: info.egressId };
   }
 
-  async stopRecording(_ma: string): Promise<void> {
-    return undefined;
+  async stopRecording(ma: string): Promise<RecordingOutput | null> {
+    const creds = this.creds();
+    if (!creds) return null;
+    await new EgressClient(creds.host, creds.key, creds.secret).stopEgress(ma);
+    return null;
   }
 
   async verifyWebhook(raw: Buffer, authorization: string | undefined): Promise<boolean> {

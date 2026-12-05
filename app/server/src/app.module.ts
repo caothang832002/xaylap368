@@ -21,6 +21,7 @@ import { ChangesController } from './changes/changes.controller.js';
 import { ChatController } from './chat/chat.controller.js';
 import { ChatGateway } from './chat/chat.gateway.js';
 import { ChatPushJobsService } from './chat/chat-push-jobs.js';
+import { ChatRetentionJobsService } from './chat/chat-retention.js';
 import { MilestonesController } from './changes/milestones.controller.js';
 import { ScheduleController } from './schedule/schedule.controller.js';
 import { ScheduleBaselinesController } from './schedule/schedule-baselines.controller.js';
@@ -334,6 +335,7 @@ import { WbsController } from './wbs/wbs.controller.js';
   providers: [
     ChatGateway, // M29-4: kênh WebSocket nhắn tin
     ChatPushJobsService, // M29-5: gửi thông báo đẩy (tắt khi chạy bài kiểm thử)
+    ChatRetentionJobsService, // M29-11: xóa tin quá thời hạn lưu mỗi ngày (tắt khi chạy bài kiểm thử)
     InitialAdminBootstrap,
     SafetyPermitJobsService, // M23-3b: mỗi 15 phút — giấy phép quá giờ → HET_HAN, lệnh dừng mới → TAM_DUNG
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu

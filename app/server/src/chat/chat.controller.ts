@@ -3,6 +3,7 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, Param, Post, Put, Query, Req, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
+import { AccessLogService } from '../access/access-log.service.js';
 import { externalChatEnabled } from '../access/external-access.js';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser, Public } from '../auth/auth.guard.js';
@@ -20,6 +21,7 @@ import { coordinateText, MESSAGE_PAGE_SIZE, roundAccuracyMeters } from './chat-r
 import {
   answerCall, checkCallConnection, declineCall, endCall, getCall, handleCallWebhook, issueCallToken, joinCall, leaveCall, listMyCalls, setScreenShare, startCall, startQuickMeeting,
 } from './call.service.js';
+import { listRecordings, startRecording, stopRecording } from './call-recording.js';
 import {
   ackNotice, addMembers, archiveGroup, createGroup, directory, getConfig, getConversation, getNotice, getNotifyPref, lienLacStats, listConversations, listFiles, listMessages, listRealtimeUpdates, listUpdates, markRead, muteConversation, openDirect, pinConversation, readers, readChatFile, recallMessage, removeMember, renameGroup, searchMessages, sendChatFile, sendMessage, setConfig, setNotifyPref, transferAdmin,
 } from './chat.service.js';
@@ -144,7 +146,10 @@ function parseIdList(value: string | undefined): string[] {
 
 @Controller()
 export class ChatController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessLog: AccessLogService,
+  ) {}
 
   @Get('lien-lac/cau-hinh')
   getSettings(@CurrentUser() me: UserContext) {
@@ -566,6 +571,35 @@ export class ChatController {
     this.requireCall(me);
     const input = parseInput(z.object({ bat: z.boolean() }).strict(), body);
     return setScreenShare(this.prisma, me, parseInput(zUuid, id), input.bat);
+  }
+
+  /** M29-11: bật ghi âm (AM_THANH) hoặc ghi hình (HINH_VA_TIENG). Báo mọi người trước khi gửi lệnh ghi. */
+  @Post('lien-lac/cuoc-goi/:id/ghi')
+  @HttpCode(200)
+  record(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireCall(me);
+    const input = parseInput(z.object({ loai: z.enum(['AM_THANH', 'HINH_VA_TIENG']).optional() }).strict(), body ?? {});
+    return startRecording(this.prisma, me, parseInput(zUuid, id), input.loai ?? 'AM_THANH');
+  }
+
+  @Post('lien-lac/cuoc-goi/:id/dung-ghi')
+  @HttpCode(200)
+  stopRecord(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    return stopRecording(this.prisma, me, parseInput(zUuid, id));
+  }
+
+  /** M29-11: các lần ghi của cuộc gọi. Mỗi lượt xem ghi nhật ký truy cập (nhóm GHI_AM_CUOC_GOI). */
+  @Get('lien-lac/cuoc-goi/:id/ban-ghi')
+  async recordings(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    this.requireCall(me);
+    const sessionId = parseInput(zUuid, id);
+    const rows = await listRecordings(this.prisma, me, sessionId);
+    await this.accessLog.record({
+      kind: 'XEM_NHAY_CAM', userId: me.userId, username: me.username, category: 'GHI_AM_CUOC_GOI', projectId: null,
+      method: 'GET', path: `lien-lac/cuoc-goi/${sessionId}/ban-ghi`, detail: { phienId: sessionId, soBanGhi: rows.length },
+    });
+    return rows;
   }
 
   @Post('lien-lac/hop-nhanh')

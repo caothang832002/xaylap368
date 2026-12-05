@@ -227,7 +227,23 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     truong: ['CallSession.startedById', 'CallParticipant.userId'],
     mucDich: 'Ghi ai bắt đầu cuộc gọi nội bộ và ai được mời, để biết cuộc nhỡ và cuộc đã diễn ra (M29).',
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
-    ghiChu: 'Xóa nội dung theo yêu cầu là việc M29-11. ' + KEEP_DOCUMENT,
+    ghiChu: 'Xuất theo yêu cầu gồm danh sách cuộc gọi của người đó (M29-11). ' + KEEP_DOCUMENT,
+  },
+  // M29-11 (docs/62 mục 4.9; PL-17, PL-16): tin nhắn, tệp, vị trí trong tin, mốc đã xem. Thời hạn lưu theo lienLac.thoiHanLuu (để trống = giữ).
+  {
+    ma: 'LIEN_LAC_TIN_NHAN', chuThe: 'NGUOI_DUNG', ten: 'Tin nhắn đã gửi, tệp và vị trí trong tin, mốc đã xem',
+    truong: ['ChatMessage.senderId', 'ChatMessage.body', 'ChatMessage.latitude', 'ChatMessage.longitude', 'ChatMessage.locationLabel', 'ChatMessage.searchText', 'ChatMember.userId', 'ChatMember.lastReadSeq', 'Attachment.fileName'],
+    mucDich: 'Trao đổi nội bộ giữa người dùng (M29); tệp gửi kèm tin (Attachment loại ChatMessage); mốc đã xem để hiện "đã xem".',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA_NEU_KHONG_GAN_CHUNG_TU',
+    ghiChu: 'Thời hạn lưu đặt được theo loại cuộc trò chuyện ở cấu hình Liên lạc; để trống là giữ (PL-76). Xuất theo yêu cầu chỉ gồm tin người đó GỬI, không có tin của người khác. Xóa theo yêu cầu: nội dung, vị trí, tệp của tin đã gửi được thay bằng "Tin nhắn của người dùng đã xóa"; tin đã gắn căn cứ được giữ (PL-17, PL-16) và báo trong kết quả.',
+  },
+  // M29-11 (docs/62 mục 4.9; PL-75): bản ghi âm, ghi hình cuộc gọi — tệp ở kho hồ sơ M28, độ mật HAN_CHE.
+  {
+    ma: 'GHI_AM_CUOC_GOI', chuThe: 'NGUOI_DUNG', ten: 'Bản ghi âm, ghi hình cuộc gọi',
+    truong: ['CallRecording.startedById', 'CallRecording.stoppedById', 'CallRecording.presentUserIds', 'CallRecording.documentId'],
+    mucDich: 'Lưu lại nội dung cuộc gọi, cuộc họp khi công ty cho phép ghi và mọi người đã được báo trước khi ghi.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
+    ghiChu: 'Thời hạn lưu theo nhóm thời hạn của kho hồ sơ (mặc định trống = giữ). Tệp có giọng nói, hình ảnh của mọi người có mặt, không tách theo từng người được: xóa theo yêu cầu xử lý thủ công ở kho hồ sơ (đề nghị hủy). Người có mặt được chỉ định xem. Pháp lý ghi âm, ghi hình (PL-75) CHUA-DOI-CHIEU.',
   },
 ];
 
@@ -608,7 +624,7 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ToolIncidentReport.confirmedById',
   'ToolIncidentReport.holderUserId',
   // M29-1 (docs/62 mục 3.1, 3.2; PL-17): người tạo cuộc trò chuyện, thành viên, người gửi và người thu hồi.
-  // Xóa nội dung tin theo yêu cầu là việc M29-11. Hiện đếm là tham chiếu giữ: đã nhắn tin thì không ẩn danh họ tên.
+  // M29-11: xóa theo yêu cầu thay NỘI DUNG tin đã gửi (trừ tin đã gắn căn cứ); dòng tin vẫn giữ nên họ tên không ẩn danh.
   'ChatConversation.createdById',
   'ChatMember.userId',
   'ChatMessage.senderId',
@@ -623,6 +639,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M29-9 (docs/62 mục 11; PL-17): người bắt đầu cuộc gọi và người được mời. Xóa theo yêu cầu là việc M29-11.
   'CallSession.startedById',
   'CallParticipant.userId',
+  // M29-11 (docs/62 mục 3.4, 4.9; PL-75): người bật, người dừng ghi âm – ghi hình — vết của bản ghi đang lưu ở kho, giữ.
+  'CallRecording.startedById',
+  'CallRecording.stoppedById',
   // M20-4 (docs/53 mục 3.4, 4.9; PL-17): mẫu và kỳ báo cáo định kỳ, người nhận, nhận xét, tệp đính kèm — chứng từ quản trị, giữ.
   'ReportTemplate.createdById',
   'PeriodicReport.authorId',
