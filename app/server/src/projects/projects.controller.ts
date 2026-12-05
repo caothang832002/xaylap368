@@ -12,6 +12,7 @@ import { writeAudit } from '../common/audit.js';
 import { DEFAULT_FUNDING_DETAIL_CONFIG, FUNDING_DETAIL_NOTE, FUNDING_DETAIL_SETTING_KEY, FundingDetailConfigInput, fundingDetailConfigOf, resolveFunding, type FundingDetailConfig } from './funding-detail.js';
 import { seedMissingDossierFolders } from '../dossiers/folder-template.js';
 import { onProjectPhaseChanged } from '../chat/chat-groups.js';
+import { syncProjectEnd } from '../doc-store/lifecycle.js';
 import { assertProjectClassifiers } from './setup-queries.js';
 
 export async function fundingDetailConfig(prisma: PrismaService): Promise<FundingDetailConfig> {
@@ -129,11 +130,15 @@ export class ProjectsController {
     await this.assertPartnersUsable(input);
     await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, null);
-    return this.prisma.forUser(me).$transaction(async (tx) => {
-      const project = await tx.project.create({ data: { code: input.ma, ...projectData(input), ...funding, name: input.ten } });
-      await seedMissingDossierFolders(tx as never, project.id, me.userId);
-      return project;
+    const project = await this.prisma.forUser(me).$transaction(async (tx) => {
+      const created = await tx.project.create({ data: { code: input.ma, ...projectData(input), ...funding, name: input.ten } });
+      await seedMissingDossierFolders(tx as never, created.id, me.userId);
+      return created;
     });
+    // M28-2c: dự án tạo thẳng ở giai đoạn kết thúc (nhập dự án cũ) cũng có mốc kết thúc.
+    if (!project.phaseCode) return project;
+    const end = await syncProjectEnd(this.prisma, project.id, me.userId);
+    return { ...project, endedAt: end.endedAt };
   }
 
   @Patch('du-an/:id')
@@ -145,7 +150,12 @@ export class ProjectsController {
     await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, current);
     const updated = await this.prisma.forUser(me).project.update({ where: { id }, data: { ...projectData(input), ...funding } });
-    if (input.giaiDoan !== undefined) await onProjectPhaseChanged(this.prisma, id, me.userId);
+    if (input.giaiDoan !== undefined) {
+      await onProjectPhaseChanged(this.prisma, id, me.userId);
+      // M28-2c (docs/61 mục 4.4): mốc kết thúc dự án cho thời hạn lưu hồ sơ.
+      const end = await syncProjectEnd(this.prisma, id, me.userId);
+      if (end.changed) return { ...updated, endedAt: end.endedAt };
+    }
     return updated;
   }
 

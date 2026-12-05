@@ -237,7 +237,7 @@ describe.skipIf(!hasDatabase)('M28-1: kho hồ sơ — phạm vi và quyền ba 
   it('docs/61 mục 4.9: nhánh dự án (M27) cũng áp lớp độ mật — tài liệu HAN_CHE ẩn với người trong dự án không có quyền', async () => {
     const tree = (await api(t.app, member).get(`/du-an/${projectId}/ho-so/thu-muc`)).body as { id: string; maMau: string | null }[];
     const legal = tree.find((folder) => folder.maMau === '01')!;
-    const up = await api(t.app, member).upload(`/du-an/${projectId}/ho-so/tai-lieu`, Buffer.from(`ho-so-du-an-han-che-${uniq('x')}`), 'giay-phep-gia-lap.pdf', {
+    const up = await api(t.app, member).upload(`/du-an/${projectId}/ho-so/tai-lieu`, Buffer.from(`%PDF-1.4\nho-so-du-an-han-che-${uniq('x')}`), 'giay-phep-gia-lap.pdf', {
       thuMucId: legal.id, ten: 'Giấy phép giả lập (hạn chế)', doMat: 'HAN_CHE',
     });
     expect(up.status, JSON.stringify(up.body)).toBe(201);

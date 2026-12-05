@@ -213,6 +213,36 @@ describe('màn hình Hồ sơ dự án', () => {
     await waitFor(() => expect(s.calls.some((call) => call.url.endsWith('/thu-muc/f1/goi'))).toBe(true));
   });
 
+  it('M28-2c (docs/61 mục 4.2): tệp trùng báo chỗ đã có; vẫn lưu thành tài liệu mới phải ghi lý do', async () => {
+    let attempts = 0;
+    const s = server({
+      'POST /api/du-an/p1/ho-so/tai-lieu': () => {
+        attempts += 1;
+        return attempts === 1
+          ? { status: 409, body: { statusCode: 409, message: 'Tệp này đã có ở: Hợp đồng / Phụ lục hợp đồng giả lập', trung: [{ taiLieuId: 'd1' }] } }
+          : { status: 201, body: { id: 'd-moi' } };
+      },
+    });
+    render(<ProjectDossierPage projectId="p1" folderId="f1" documentId={null} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lên' }));
+    const upload = await screen.findByRole('dialog', { name: 'Tải tài liệu lên' });
+    fireEvent.change(within(upload).getByLabelText(/^Tệp/), { target: { files: [new File(['giả lập'], 'phu-luc.pdf', { type: 'application/pdf' })] } });
+    fireEvent.change(within(upload).getByLabelText('Tên tài liệu'), { target: { value: 'Bản sao giả lập' } });
+    fireEvent.click(within(upload).getByRole('button', { name: 'Tải lên' }));
+    expect(await within(upload).findByRole('alert')).toBeTruthy();
+    expect(within(upload).getAllByText(/Tệp này đã có ở: Hợp đồng \/ Phụ lục hợp đồng giả lập/).length).toBeGreaterThan(0);
+    const keep = within(upload).getByRole('button', { name: 'Vẫn lưu thành tài liệu mới' });
+    fireEvent.click(keep);
+    expect(await within(upload).findByText('Ghi lý do vẫn lưu tệp trùng thành tài liệu mới.')).toBeTruthy();
+    expect(attempts).toBe(1);
+    fireEvent.change(within(upload).getByLabelText(/Lý do vẫn lưu thành tài liệu mới/), { target: { value: 'Lưu bản tra cứu (giả lập)' } });
+    fireEvent.click(keep);
+    await waitFor(() => expect(attempts).toBe(2));
+    const body = s.calls.filter((call) => call.method === 'POST' && call.url.endsWith('/ho-so/tai-lieu')).at(-1)!.body as FormData;
+    expect(body.get('xuLyTrung')).toBe('TAI_LIEU_MOI');
+    expect(body.get('lyDoTrung')).toBe('Lưu bản tra cứu (giả lập)');
+  });
+
   it('bổ sung từ mẫu gửi đúng đường dẫn sau khi xác nhận', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const s = server();

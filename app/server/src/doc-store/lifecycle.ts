@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { can, type UserContext } from '../access/user-context.js';
 import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { writeAudit } from '../common/audit.js';
@@ -12,7 +12,8 @@ import type { UploadedBlob } from '../dossiers/store-file.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
 import { documentVisibility, type DocAccess } from './access.js';
-import type { RetentionGroupDef } from './config.js';
+import { generalConfig, retentionGroups, type RetentionGroupDef } from './config.js';
+import { assertAllowedFile, type ContentKind } from './file-check.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -57,6 +58,17 @@ export async function storeOnce(db: Db, file: UploadedBlob, hash: string): Promi
   await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
   await writeFile(join(uploadDir(), storageKey), file.buffer);
   return { hash, storageKey, fileName, mimeType, size: file.size, reused: false };
+}
+
+/**
+ * Kiểm tệp tải vào kho theo cấu hình khoHoSo (đuôi, chữ ký đầu tệp, kích thước — docs/61 mục 4.2) và tính SHA-256.
+ * Dùng chung cho kho công ty, đơn vị (M28-2) và nhánh dự án M27 (M28-2c).
+ */
+export async function checkStoreFile(db: Db, file: UploadedBlob | undefined): Promise<{ hash: string; kind: ContentKind }> {
+  if (!file?.buffer?.length) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
+  const config = await generalConfig(db);
+  const kind = assertAllowedFile(decodeFileName(file), file.buffer, config);
+  return { hash: sha256(file.buffer), kind };
 }
 
 export interface DuplicatePlace {
@@ -129,8 +141,8 @@ function addYears(date: Date, years: number): Date {
 /**
  * Hạn lưu (docs/61 mục 4.4): mốc tính của nhóm + số năm. Nhóm không có, chưa có số năm, hoặc VINH_VIEN → trống (không bao giờ đến hạn).
  * Mốc NGAY_VAN_BAN: ngày văn bản (không có thì ngày ban hành). KET_THUC_NAM: 31/12 của năm văn bản (hoặc năm ban hành).
- * KET_THUC_DU_AN, KET_THUC_HOP_DONG: mốc chưa xảy ra → trống (dự án, hợp đồng chưa có ngày kết thúc ghi nhận trong kho — tính lại
- * khi có, việc sau).
+ * KET_THUC_DU_AN: ngày dự án kết thúc (`Project.endedAt`, M28-2c); chưa kết thúc → trống, tính lại khi dự án kết thúc (syncProjectEnd).
+ * KET_THUC_HOP_DONG: tài liệu chưa gắn hợp đồng và phần mềm chưa có ngày kết thúc hợp đồng → luôn trống (việc M28-2d).
  */
 export function computeRetentionUntil(
   group: RetentionGroupDef | undefined,
@@ -216,6 +228,72 @@ export async function docStoreReminders(db: Db, me: UserContext, at: Date): Prom
     });
   }
   return out;
+}
+
+// ------------------------------------------------------------------ M28-2c: mốc kết thúc dự án
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/** Ngày Việt Nam (UTC+7) của một thời điểm, dạng Date 00:00 UTC (cột @db.Date). */
+export function vietnamDate(instant: Date): Date {
+  return new Date(`${new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10)}T00:00:00.000Z`);
+}
+
+export interface ProjectEndSync {
+  /** Ngày kết thúc sau khi đồng bộ (null = dự án chưa kết thúc). */
+  endedAt: Date | null;
+  changed: boolean;
+  /** Số tài liệu được tính lại hạn lưu. */
+  recomputed: number;
+}
+
+/**
+ * Đồng bộ mốc kết thúc dự án theo giai đoạn (docs/61 mục 4.4, M28-2c): giai đoạn thuộc `khoHoSo.giaiDoanKetThuc` (mặc định DA_DONG)
+ * → ghi `endedAt` = ngày hôm nay (giờ Việt Nam) nếu chưa có; chuyển ra giai đoạn khác → xóa `endedAt` (dự án mở lại).
+ * Sau đó tính lại hạn lưu của mọi tài liệu đã ban hành thuộc dự án có nhóm thời hạn mốc KET_THUC_DU_AN. Tài liệu đang DEN_HAN mà hạn
+ * mới trống hoặc chưa tới thì về KHONG; tài liệu đã trong đề nghị hủy hoặc đã hủy tệp giữ nguyên trạng thái. Không xóa gì.
+ */
+export async function syncProjectEnd(db: Db, projectId: string, actorId: string | null, now = new Date()): Promise<ProjectEndSync> {
+  const project: { id: string; phaseCode: string | null; endedAt: Date | null } | null = await db.project.findUnique({ where: { id: projectId }, select: { id: true, phaseCode: true, endedAt: true } });
+  if (!project) return { endedAt: null, changed: false, recomputed: 0 };
+  const config = await generalConfig(db);
+  const ended = project.phaseCode != null && config.giaiDoanKetThuc.includes(project.phaseCode);
+  const endedAt = ended ? (project.endedAt ?? vietnamDate(now)) : null;
+  const changed = (endedAt?.getTime() ?? null) !== (project.endedAt?.getTime() ?? null);
+  if (changed) {
+    await db.project.update({ where: { id: project.id }, data: { endedAt } });
+    await writeAudit(db, {
+      entityType: 'Project', entityId: project.id, action: endedAt ? 'KET_THUC_DU_AN' : 'MO_LAI_DU_AN', projectId: project.id, userId: actorId,
+      before: { ketThucLuc: project.endedAt }, after: { ketThucLuc: endedAt, giaiDoan: project.phaseCode },
+    });
+  }
+  const recomputed = await recomputeProjectRetention(db, project.id, endedAt, now);
+  return { endedAt, changed, recomputed };
+}
+
+/** Tính lại hạn lưu các tài liệu đã ban hành của dự án có nhóm mốc KET_THUC_DU_AN (xem syncProjectEnd). */
+export async function recomputeProjectRetention(db: Db, projectId: string, endedAt: Date | null, now = new Date()): Promise<number> {
+  const groups = (await retentionGroups(db)).filter((group) => group.mocTinh === 'KET_THUC_DU_AN');
+  if (!groups.length) return 0;
+  const byCode = new Map(groups.map((group) => [group.ma, group]));
+  const rows: { id: string; retentionGroup: string | null; retentionUntil: Date | null; disposalStatus: string; documentDate: Date | null; issuedAt: Date | null }[] = await db.projectDocument.findMany({
+    where: { scope: 'DU_AN', projectId, issuedAt: { not: null }, retentionGroup: { in: [...byCode.keys()] } },
+    select: { id: true, retentionGroup: true, retentionUntil: true, disposalStatus: true, documentDate: true, issuedAt: true },
+  });
+  const today = vietnamDate(now);
+  let count = 0;
+  for (const row of rows) {
+    const until = computeRetentionUntil(byCode.get(row.retentionGroup ?? ''), { documentDate: row.documentDate, issuedAt: row.issuedAt, projectEndedAt: endedAt });
+    const backToKeep = row.disposalStatus === 'DEN_HAN' && (!until || until >= today);
+    if ((until?.getTime() ?? null) === (row.retentionUntil?.getTime() ?? null) && !backToKeep) continue;
+    await db.projectDocument.update({ where: { id: row.id }, data: { retentionUntil: until, ...(backToKeep ? { disposalStatus: 'KHONG' } : {}) } });
+    await writeAudit(db, {
+      entityType: 'ProjectDocument', entityId: row.id, action: 'TINH_LAI_HAN_LUU', projectId, userId: null,
+      before: { hanLuu: row.retentionUntil, trangThaiHuy: row.disposalStatus }, after: { hanLuu: until, ...(backToKeep ? { trangThaiHuy: 'KHONG' } : {}), mocKetThucDuAn: endedAt },
+    });
+    count++;
+  }
+  return count;
 }
 
 export const RETENTION_JOB_INTERVAL_MS = 24 * 60 * 60_000;

@@ -26,7 +26,7 @@ export interface DossierZip {
   rows: ZipRow[];
 }
 
-function descendantIds(folders: readonly DossierFolderRow[], rootId: string): Set<string> {
+export function descendantIds(folders: readonly DossierFolderRow[], rootId: string): Set<string> {
   const children = new Map<string, string[]>();
   for (const folder of folders) {
     if (!folder.parentId) continue;
@@ -44,7 +44,7 @@ function descendantIds(folders: readonly DossierFolderRow[], rootId: string): Se
   return ids;
 }
 
-function folderPath(folder: DossierFolderRow, byId: ReadonlyMap<string, DossierFolderRow>, rootId: string): string {
+export function folderPath(folder: DossierFolderRow, byId: ReadonlyMap<string, DossierFolderRow>, rootId: string): string {
   const parts: string[] = [];
   const seen = new Set<string>();
   let current: DossierFolderRow | undefined = folder;
@@ -61,7 +61,7 @@ export function subtreeIsSensitive(folders: readonly DossierFolderRow[]): boolea
   return folders.some((folder) => folder.requiredPermission === 'CHI_PHI_XEM' || (folder.collectKind != null && SENSITIVE_COLLECT_KINDS.includes(folder.collectKind as CollectKind)));
 }
 
-async function putFile(zip: JSZip, itemPath: string, file: CollectedItem['tep'][number], rows: ZipRow[], nguon: string, used: Set<string>): Promise<void> {
+export async function putFile(zip: JSZip, itemPath: string, file: CollectedItem['tep'][number], rows: ZipRow[], nguon: string, used: Set<string>): Promise<void> {
   let content: Buffer;
   try {
     content = await readFile(join(uploadDir(), file.storageKey));

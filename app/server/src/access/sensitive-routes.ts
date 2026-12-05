@@ -3,7 +3,7 @@
 // nhạy cảm thì thêm một dòng ở đây. Bài kiểm thử tests/server/access-log.test.ts soát mọi đường dẫn xuất tệp ("xuat-excel",
 // gói tệp) đều đã được phân loại ở đây hoặc ở NON_SENSITIVE_EXPORTS (có lý do).
 
-export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI';
+export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI' | 'HO_SO_MAT';
 
 export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   DON_GIA: 'Đơn giá, giá trị',
@@ -18,6 +18,9 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   SU_CO_AN_TOAN: 'Chi tiết nhạy cảm sự cố an toàn',
   // M29-11 (docs/62 mục 4.9; PL-75): xem danh sách bản ghi âm, ghi hình cuộc gọi. Ghi ở src/chat/chat.controller.ts.
   GHI_AM_CUOC_GOI: 'Ghi âm, ghi hình cuộc gọi',
+  // M28-2c (docs/61 mục 4.10): gói tệp kho công ty, đơn vị có tài liệu độ mật nội bộ HAN_CHE hoặc MAT. Ghi ở
+  // src/doc-store/doc-store.controller.ts (phụ thuộc độ mật từng tài liệu, không theo đường dẫn). Xem, tải từng tài liệu: M28-8.
+  HO_SO_MAT: 'Hồ sơ hạn chế, mật',
 };
 
 /** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, yêu cầu báo giá, báo giá, kế hoạch kỳ, báo cáo dựng sẵn. */
@@ -132,6 +135,7 @@ export const NON_SENSITIVE_EXPORTS: Readonly<Record<string, string>> = {
   'du-an/:projectId/ho-so-hoan-thanh/muc-luc/xuat-excel': 'Mục lục hồ sơ hoàn thành: tên mục và tên tệp, không có đơn giá, công nợ, hồ sơ nhân sự.',
   'tien-do/:id/xuat-excel': 'M12-2 (docs/48 mục 4.8): bảng tiến độ chỉ có tên việc, ngày, phụ thuộc, mã dòng BOQ, mã hạng mục — không có đơn giá, giá trị, công nợ, hồ sơ nhân sự.',
   'du-an/:projectId/ho-so/thu-muc/:folderId/goi': 'M27-1 (docs/58 mục F.4): gói hồ sơ chỉ nhạy cảm khi cây xuất có hợp đồng, dự toán, thay đổi hoặc quyền CHI_PHI_XEM. Bộ điều khiển ghi XUAT_NHAY_CAM nhóm DON_GIA trước khi trả byte trong trường hợp đó; thư mục thường không ghi.',
+  'kho-ho-so/thu-muc/:folderId/goi': 'M28-2c (docs/61 mục 4.10): gói kho công ty, đơn vị chỉ nhạy cảm khi có tài liệu độ mật HAN_CHE hoặc MAT. Bộ điều khiển ghi XUAT_NHAY_CAM nhóm HO_SO_MAT (kèm mã tài liệu) trước khi trả byte trong trường hợp đó; gói toàn tài liệu thường không ghi.',
 };
 
 /** Bỏ dấu / đầu và tiền tố api/ của đường dẫn Express (ví dụ "/api/hop-dong/:id/boq"). */

@@ -61,7 +61,10 @@ const ReturnInput = z.object({ lyDo: z.string().trim().min(1, 'Trả lại phả
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(1000) });
 const DestroyInput = z.object({ ghiChu: z.string().trim().max(1000).optional() });
 
-type DocumentLite = { id: string; name: string; scope: 'CONG_TY' | 'DON_VI' | 'DU_AN'; projectId: string | null; orgUnitId: string | null; status: string; issuedAt: Date | null; legalHold: boolean; disposalStatus: string; retentionUntil: Date | null };
+type DocumentLite = { id: string; name: string; scope: 'CONG_TY' | 'DON_VI' | 'DU_AN'; projectId: string | null; orgUnitId: string | null; status: string; issuedAt: Date | null; legalHold: boolean; disposalStatus: string; retentionUntil: Date | null;
+  /** M28-2c: ngày dự án kết thúc (Project.endedAt) — chỉ có nghĩa với phạm vi DU_AN. */
+  projectEndedAt?: Date | null;
+};
 
 /**
  * Lý do một tài liệu KHÔNG được đưa vào đề nghị hủy (docs/61 mục 4.4); null = được.
@@ -72,8 +75,8 @@ export function disposalProblem(document: DocumentLite): string | null {
   if (document.disposalStatus === 'DE_NGHI_HUY') return 'đang nằm trong một đề nghị hủy khác';
   if (document.disposalStatus === 'DA_HUY_TEP') return 'tệp đã hủy';
   if (document.disposalStatus !== 'DEN_HAN') return 'chưa đến hạn lưu trữ';
-  // Mục 4.4 gạch cuối: tài liệu đã ban hành của dự án chưa kết thúc. Phần mềm chưa có mốc kết thúc dự án → luôn loại trừ (việc M28-2c).
-  if (document.scope === 'DU_AN' && document.issuedAt) return 'tài liệu đã ban hành của dự án chưa kết thúc';
+  // Mục 4.4 gạch cuối: tài liệu đã ban hành của dự án chưa kết thúc (M28-2c: kết thúc = Project.endedAt có giá trị).
+  if (document.scope === 'DU_AN' && document.issuedAt && !document.projectEndedAt) return 'tài liệu đã ban hành của dự án chưa kết thúc';
   return null;
 }
 
@@ -185,10 +188,14 @@ export class DocDisposalController {
       if (!(await documentVisibility(this.prisma, me, id, access)).visible) throw new NotFoundException('Không tìm thấy tài liệu.');
       const row = await this.prisma.projectDocument.findUnique({
         where: { id },
-        select: { id: true, name: true, scope: true, projectId: true, orgUnitId: true, status: true, issuedAt: true, legalHold: true, disposalStatus: true, retentionUntil: true },
+        select: {
+          id: true, name: true, scope: true, projectId: true, orgUnitId: true, status: true, issuedAt: true, legalHold: true, disposalStatus: true, retentionUntil: true,
+          project: { select: { endedAt: true } },
+        },
       });
       if (!row) throw new NotFoundException('Không tìm thấy tài liệu.');
-      documents.push(row);
+      const { project, ...rest } = row;
+      documents.push({ ...rest, projectEndedAt: project?.endedAt ?? null });
     }
     const first = documents[0]!;
     if (documents.some((d) => d.scope !== first.scope || d.projectId !== first.projectId || d.orgUnitId !== first.orgUnitId)) {
