@@ -1,0 +1,149 @@
+/* M30-7 (docs/63 mục 6.3): lưới người × ngày của Khối lượng việc. Chỉ dùng biến màu của theme.css.
+   Lưới cuộn ngang trong khung riêng, trang không tràn ngang. Màu kèm chữ/ký hiệu trong title và chú giải để không chỉ dựa vào màu. */
+.kl-khung {
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+}
+.kl-luoi {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) repeat(var(--kl-so-ngay), minmax(28px, 1fr)) minmax(90px, auto);
+  min-width: max-content;
+  font-size: var(--co-chu-nho);
+}
+.kl-luoi > * {
+  padding: 4px;
+  border-bottom: 1px solid var(--vien);
+}
+.kl-dau {
+  color: var(--chu-phu);
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.kl-dau-ten {
+  text-align: left;
+}
+.kl-ten {
+  display: flex;
+  align-items: center;
+}
+.kl-ten button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--mau-chinh);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: var(--vung-bam, 44px);
+}
+.kl-ten button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.kl-o {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 44px;
+}
+.kl-cot {
+  display: block;
+  width: 70%;
+  min-height: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--ok);
+}
+.kl-o-trong .kl-cot {
+  background: transparent;
+}
+.kl-o-binh-thuong .kl-cot {
+  background: var(--ok);
+}
+.kl-o-gan-nguong .kl-cot {
+  background: var(--warn);
+}
+.kl-o-qua-tai .kl-cot {
+  background: var(--bad);
+}
+.kl-o-nghi {
+  background: var(--nen);
+}
+.kl-o-nghi-co-viec {
+  background: var(--nen);
+}
+.kl-o-nghi-co-viec .kl-cot {
+  background: var(--chu-phu);
+}
+.kl-so {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kl-chu-giai {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-2) var(--kc-4);
+  font-size: var(--co-chu-nho);
+  color: var(--chu-phu);
+  margin: var(--kc-2) 0;
+}
+.kl-chu-giai span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: middle;
+  background: var(--kl-mau);
+}
+/* Điện thoại: mỗi người một thẻ, dải 14 ô nhỏ. */
+.kl-dai {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 2px;
+  height: 32px;
+  align-items: end;
+  margin-top: var(--kc-2);
+}
+.kl-dai .kl-o {
+  height: 32px;
+}
+.kl-dai .kl-cot {
+  width: 100%;
+}
+.kl-bieu-do {
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+  display: block;
+}
+.kl-bieu-do .kl-truc {
+  stroke: var(--vien);
+}
+.kl-bieu-do .kl-nguong {
+  stroke: var(--bad);
+  stroke-dasharray: 4 3;
+}
+.kl-bieu-do text {
+  fill: var(--chu-phu);
+  font-size: 10px;
+}
+.kl-bieu-do .kl-cot-svg-binh-thuong {
+  fill: var(--ok);
+}
+.kl-bieu-do .kl-cot-svg-gan-nguong {
+  fill: var(--warn);
+}
+.kl-bieu-do .kl-cot-svg-qua-tai {
+  fill: var(--bad);
+}
+.kl-bieu-do .kl-cot-svg-nghi-co-viec {
+  fill: var(--chu-phu);
+}
+.kl-bieu-do .kl-nen-nghi {
+  fill: var(--nen);
+}

@@ -126,7 +126,7 @@ describe('M20-3 quy tắc nút và đúng hạn', () => {
 describe('M20-3 menu, đường dẫn, thanh trên', () => {
   it('nhóm Công việc không nằm thanh dưới; cấu hình chỉ người xem toàn công ty', () => {
     const group = MENU.find((item) => item.title === 'Công việc');
-    expect(group?.items.map((item) => item.label)).toEqual(['Việc của tôi', 'Bảng việc', 'Việc định kỳ', 'Báo cáo định kỳ', 'Cấu hình giao việc']);
+    expect(group?.items.map((item) => item.label)).toEqual(['Việc của tôi', 'Bảng việc', 'Khối lượng việc', 'Chuyển giao việc', 'Việc định kỳ', 'Báo cáo định kỳ', 'Cấu hình giao việc']);
     expect(group?.items.every((item) => !item.mobile)).toBe(true);
     expect(group?.items.find((item) => item.label === 'Việc của tôi')?.anyPermission).toEqual(['GIAO_VIEC']);
     expect(group?.items.find((item) => item.label === 'Cấu hình giao việc')?.anyPermission).toEqual(['GIAO_VIEC_XEM_TOAN_CONG_TY']);

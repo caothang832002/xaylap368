@@ -13,6 +13,7 @@ import './components/ui/ui.css';
 import './layout/layout.css';
 import './camera/camera.css';
 import './stock/doc-reader.css';
+import './work/workload.css';
 import './evidence/evidence.css';
 import './assistant/assistant.css';
 

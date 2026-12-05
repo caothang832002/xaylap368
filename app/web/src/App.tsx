@@ -69,6 +69,8 @@ import { AssistantPage } from './assistant/AssistantShell';
 import { WorkAssignPage } from './pages/WorkAssignPage';
 import { WorkBoardPage } from './pages/WorkBoardPage';
 import { WorkConfigPage } from './pages/WorkConfigPage';
+import { WorkloadPage } from './pages/WorkloadPage';
+import { WorkTransferPage } from './pages/WorkTransferPage';
 import { WorkDetailPage } from './pages/WorkDetailPage';
 import { WorkInboxPage } from './pages/WorkInboxPage';
 import { WorkRecurringDetailPage, WorkRecurringPage } from './pages/WorkRecurringPage';
@@ -316,6 +318,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'viec-dinh-ky' && page && <WorkRecurringPage />}
       {route.page === 'mau-viec' && page && <WorkRecurringDetailPage id={route.id} />}
       {route.page === 'cau-hinh-giao-viec' && page && <WorkConfigPage />}
+      {/* M30-7: khối lượng việc, chuyển giao việc hàng loạt. */}
+      {route.page === 'khoi-luong-viec' && page && <WorkloadPage />}
+      {route.page === 'chuyen-giao-viec' && page && <WorkTransferPage key={`${route.id ?? ''}-${route.lap}`} id={route.id} lap={route.lap} />}
       {/* M19-8: nhân sự — danh sách nhân viên, chi tiết bảy thẻ, lập/sửa hồ sơ, hợp đồng lao động, cấu hình nhân sự. */}
       {route.page === 'nhan-su' && page && <EmployeesPage />}
       {route.page === 'hop-dong-lao-dong' && page && <LaborContractsPage />}
