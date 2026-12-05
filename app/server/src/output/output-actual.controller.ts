@@ -43,6 +43,8 @@ export interface OutputReportInput {
   measure?: ActualMeasure | null;
   /** Bảng hạng mục chỉ lấy một tháng (trống = cả năm). */
   month?: number | null;
+  /** M25-2: bảng hạng mục lấy từ tháng này đến `month` (lũy kế năm đến hết tháng của báo cáo SAN_LUONG_THANG); trống = chỉ `month`. */
+  fromMonth?: number | null;
 }
 
 interface ValueRow {
@@ -62,7 +64,7 @@ function chosenPlan(approved: readonly PlanRow[], version: number | null | undef
 }
 
 /** Các hợp đồng nhận thầu của dự án đưa vào báo cáo (một hợp đồng nếu có chọn). */
-async function mainContractsOf(scoped: ScopedPrisma, projectId: string, contractId: string | null | undefined): Promise<MainContract[]> {
+export async function mainContractsOf(scoped: ScopedPrisma, projectId: string, contractId: string | null | undefined): Promise<MainContract[]> {
   if (contractId) {
     const c = await getContractOr404(scoped, contractId);
     if (c.projectId !== projectId) throw new BadRequestException('Hợp đồng không thuộc dự án này.');
@@ -113,7 +115,8 @@ export async function buildOutputReport(prisma: PrismaService, scoped: ScopedPri
   const contractViews: { id: string; so: string; coLienDanh: boolean; dangSoVoi: { id: string; phienBan: number; ngayHieuLuc: Date; nhan: string } | null }[] = [];
   let diaryUnlinked = 0;
   let diaryUnpriced = 0;
-  const tableFrom = input.month ? `${input.year}-${String(input.month).padStart(2, '0')}-01` : yearStart;
+  const firstMonth = input.month ? Math.min(input.fromMonth ?? input.month, input.month) : 1;
+  const tableFrom = input.month ? `${input.year}-${String(firstMonth).padStart(2, '0')}-01` : yearStart;
   const tableTo = input.month ? lastIsoOfMonth(input.year, input.month) : yearEnd;
 
   for (const contract of contracts) {
@@ -140,7 +143,7 @@ export async function buildOutputReport(prisma: PrismaService, scoped: ScopedPri
     for (const l of planLines) {
       if (plan && l.planId === plan.id) {
         planMonth.set(l.month, (planMonth.get(l.month) ?? 0n) + l.amount);
-        if (!input.month || l.month === input.month) {
+        if (!input.month || (l.month >= firstMonth && l.month <= input.month)) {
           const wk = l.wbsNodeId ?? '';
           planWbs.set(wk, (planWbs.get(wk) ?? 0n) + l.amount);
           if (l.boqLineKey) planBoq.set(`${wk}|${l.boqLineKey}`, (planBoq.get(`${wk}|${l.boqLineKey}`) ?? 0n) + l.amount);
