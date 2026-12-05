@@ -20,7 +20,7 @@ export interface UserContext {
   roles: RoleScope[];
   /** Quyền cấp riêng theo dự án. */
   grants: { projectId: string; permission: string }[];
-  /** M8-2: tài khoản ngoài (tư vấn giám sát, chủ đầu tư, thầu phụ). Không khai báo = tài khoản trong công ty. */
+  /** M8-2: tài khoản ngoài (tư vấn giám sát, chủ đầu tư, thầu phụ; M8-10: nhà cung cấp). Không khai báo = tài khoản trong công ty. */
   external?: boolean;
   /** M8-2: đối tác mà tài khoản ngoài đại diện (thầu phụ: chỉ thấy hợp đồng giao thầu của đối tác này). */
   partnerId?: string | null;
@@ -40,6 +40,10 @@ export interface ExternalFeatureFlags {
   /** M12-12 (docs/58 mục A.4.4): chủ đầu tư, tư vấn giám sát xem tiến độ chỉ đọc của hợp đồng nhận thầu. */
   chuDauTuXemTienDo: boolean;
   tuVanGiamSatXemTienDo: boolean;
+  /** M8-10 (docs/58 mục G.2): ba cờ còn lại của năm cờ mới — báo cáo tuần cho chủ đầu tư, hồ sơ dự án cho ngoài, công nợ cho nhà cung cấp. */
+  chuDauTuXemBaoCaoTuan: boolean;
+  moHoSoDuAnChoNgoai: boolean;
+  nhaCungCapXemCongNo: boolean;
 }
 
 /** M29-9 (docs/62 mục 4.8): nhắn tin và gọi của tài khoản ngoài, bật theo từng dự án. Thiếu = tắt. */

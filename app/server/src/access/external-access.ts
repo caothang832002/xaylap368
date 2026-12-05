@@ -13,13 +13,15 @@ import { SetMetadata } from '@nestjs/common';
 import type { Role } from '../generated/prisma/enums.js';
 import type { ExternalChatFlags, ExternalFeatureFlags, ExternalScope, UserContext } from './user-context.js';
 
-export const EXTERNAL_ROLES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'] as const satisfies readonly Role[];
+// M8-10 (docs/58 mục G.2): thêm nhà cung cấp. Nhà cung cấp KHÔNG được hưởng các đường dẫn mở cho ba bên thi công (BEN_THI_CONG_NGOAI).
+export const EXTERNAL_ROLES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU', 'NHA_CUNG_CAP'] as const satisfies readonly Role[];
 export type ExternalRole = (typeof EXTERNAL_ROLES)[number];
 
 export const EXTERNAL_ROLE_LABELS: Record<ExternalRole, string> = {
   TU_VAN_GIAM_SAT: 'Tư vấn giám sát',
   CHU_DAU_TU: 'Chủ đầu tư',
   THAU_PHU: 'Thầu phụ',
+  NHA_CUNG_CAP: 'Nhà cung cấp',
 };
 
 export function isExternalRole(role: string): role is ExternalRole {
@@ -33,6 +35,9 @@ export const ExternalAllowed = (...roles: ExternalRole[]) => SetMetadata(EXTERNA
 
 /** Hai bên giám sát, nghiệm thu phía chủ đầu tư. */
 export const BEN_GIAM_SAT: ExternalRole[] = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU'];
+/** Ba bên ngoài của công trường (tư vấn giám sát, chủ đầu tư, thầu phụ). Không gồm nhà cung cấp (M8-10). */
+export const BEN_THI_CONG_NGOAI: ExternalRole[] = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'];
+/** Mọi tài khoản ngoài, kể cả nhà cung cấp: chỉ dùng cho đường dẫn chung (thông tin mình, đổi mật khẩu, danh sách dự án, trang đầu). */
 export const MOI_TAI_KHOAN_NGOAI: ExternalRole[] = [...EXTERNAL_ROLES];
 
 /**
@@ -113,7 +118,9 @@ export function externalMayCall(ctx: UserContext, allowed: readonly ExternalRole
 export type ExternalFeature = keyof ExternalFeatureFlags;
 
 /** Mọi cờ, kèm vai trò ngoài được hưởng và lời giải thích để màn hình cấu hình hiển thị. Mặc định TẮT hết. */
-export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: ExternalRole; ten: string; cot: 'subPayments' | 'subSupplied' | 'subSiteIssues' | 'subOwnPrices' | 'supervisorContract' | 'supervisorSafety' | 'ownerSchedule' | 'supervisorSchedule' }[] = [
+type FeatureColumn = 'subPayments' | 'subSupplied' | 'subSiteIssues' | 'subOwnPrices' | 'supervisorContract' | 'supervisorSafety' | 'ownerSchedule' | 'supervisorSchedule' | 'ownerReports' | 'externalFolders' | 'supplierPayables';
+/** `MOI_TAI_KHOAN_NGOAI`: cờ áp cho mọi tài khoản ngoài của dự án (hồ sơ dự án — còn xét vai trò được xem của từng thư mục). */
+export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: ExternalRole | 'MOI_TAI_KHOAN_NGOAI'; ten: string; cot: FeatureColumn }[] = [
   { ma: 'thauPhuXemKyThanhToan', vaiTro: 'THAU_PHU', cot: 'subPayments', ten: 'Thầu phụ xem kỳ thanh toán đã duyệt của hợp đồng mình' },
   { ma: 'thauPhuXemVatTuCapHo', vaiTro: 'THAU_PHU', cot: 'subSupplied', ten: 'Thầu phụ xem vật tư cấp hộ của hợp đồng mình' },
   { ma: 'thauPhuXemTonTai', vaiTro: 'THAU_PHU', cot: 'subSiteIssues', ten: 'Thầu phụ xem tồn tại hiện trường giao cho mình' },
@@ -124,9 +131,14 @@ export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: External
   // M12-12 (docs/58 mục A.3, A.4.4): tiến độ chỉ đọc của hợp đồng nhận thầu — không tiền, không dòng BOQ, không lịch sử chỉnh.
   { ma: 'chuDauTuXemTienDo', vaiTro: 'CHU_DAU_TU', cot: 'ownerSchedule', ten: 'Chủ đầu tư xem tiến độ đang dùng của hợp đồng nhận thầu (chỉ %, không tiền)' },
   { ma: 'tuVanGiamSatXemTienDo', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorSchedule', ten: 'Tư vấn giám sát xem tiến độ đang dùng của hợp đồng nhận thầu (chỉ %, không tiền)' },
+  // M8-10 (docs/58 mục G.2): màn hình đặt cờ có đủ năm cờ mới (ownerSchedule, supervisorSchedule ở trên; ownerReports, externalFolders,
+  // supplierPayables dưới đây). Hai cờ ownerReports, externalFolders vẫn sửa được ở đường dẫn riêng của M25-4, M27-1.
+  { ma: 'chuDauTuXemBaoCaoTuan', vaiTro: 'CHU_DAU_TU', cot: 'ownerReports', ten: 'Chủ đầu tư xem báo cáo tuần đã gửi (đã che tiền nội bộ)' },
+  { ma: 'moHoSoDuAnChoNgoai', vaiTro: 'MOI_TAI_KHOAN_NGOAI', cot: 'externalFolders', ten: 'Tài khoản ngoài xem hồ sơ dự án (chỉ thư mục mở cho vai trò của mình)' },
+  { ma: 'nhaCungCapXemCongNo', vaiTro: 'NHA_CUNG_CAP', cot: 'supplierPayables', ten: 'Nhà cung cấp xem hóa đơn của mình, đã trả, còn phải trả' },
 ];
 
-export const EXTERNAL_FEATURES_OFF: ExternalFeatureFlags = { thauPhuXemKyThanhToan: false, thauPhuXemVatTuCapHo: false, thauPhuXemTonTai: false, thauPhuXemDonGia: false, tuVanGiamSatXemHopDong: false, tuVanGiamSatXemAnToan: false, chuDauTuXemTienDo: false, tuVanGiamSatXemTienDo: false };
+export const EXTERNAL_FEATURES_OFF: ExternalFeatureFlags = { thauPhuXemKyThanhToan: false, thauPhuXemVatTuCapHo: false, thauPhuXemTonTai: false, thauPhuXemDonGia: false, tuVanGiamSatXemHopDong: false, tuVanGiamSatXemAnToan: false, chuDauTuXemTienDo: false, tuVanGiamSatXemTienDo: false, chuDauTuXemBaoCaoTuan: false, moHoSoDuAnChoNgoai: false, nhaCungCapXemCongNo: false };
 
 type SettingRow = Partial<Record<(typeof EXTERNAL_FEATURES)[number]['cot'], boolean>>;
 
@@ -197,7 +209,8 @@ type Where = Record<string, unknown>;
  *   project-scope.ts (cần tra hợp đồng).
  */
 function contractCondition(ctx: UserContext): Where {
-  const perProject = ctx.roles.filter((r) => r.projectId !== null && isExternalRole(r.role)).map((r) =>
+  // M8-10: nhà cung cấp không thấy hợp đồng nào (đơn mua của mình đọc ở cổng nhà cung cấp).
+  const perProject = ctx.roles.filter((r) => r.projectId !== null && isExternalRole(r.role) && r.role !== 'NHA_CUNG_CAP').map((r) =>
     r.role === 'THAU_PHU'
       ? { projectId: r.projectId, direction: 'GIAO_THAU', partyBId: ctx.partnerId ?? KHONG_KHOP }
       : { projectId: r.projectId, direction: 'NHAN_THAU' },
@@ -209,6 +222,7 @@ function siteIssueCondition(ctx: UserContext): Where {
   const perProject: Where[] = [];
   for (const r of ctx.roles) {
     if (r.projectId === null || !isExternalRole(r.role)) continue;
+    if (r.role === 'NHA_CUNG_CAP') continue; // M8-10: nhà cung cấp không thấy tồn tại hiện trường.
     if (r.role !== 'THAU_PHU') perProject.push({ projectId: r.projectId });
     else if (ctx.partnerId && externalFeatureOn(ctx, r.projectId, 'thauPhuXemTonTai')) perProject.push({ projectId: r.projectId, responsiblePartnerId: ctx.partnerId });
   }
@@ -293,6 +307,25 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
     case 'SafetyObservation':
     // M23-7: giờ công nhập tay của chỉ số an toàn là số nội bộ.
     case 'SafetyManhourEntry':
+    // M8-10 (docs/58 mục G.2): mua sắm đóng ở lớp lọc dòng. Nhà cung cấp đọc phần của mình ở src/external/supplier-portal.controller.ts
+    // sau khi đã kiểm đối tác, dự án được mời và cờ; không bao giờ đi qua đường dẫn mua sắm nội bộ.
+    case 'MaterialRequisition':
+    case 'MaterialRequisitionLine':
+    case 'QuotationRequest':
+    case 'QuotationRequestLine':
+    case 'QuotationInvite':
+    case 'Quotation':
+    case 'QuotationLine':
+    case 'QuotationAward':
+    case 'QuotationAwardLine':
+    case 'PurchaseOrder':
+    case 'PurchaseOrderLine':
+    case 'PurchaseOrderDeliveryPlan':
+    case 'PurchaseOrderDeliveryPlanLine':
+    case 'ReceiptInspection':
+    case 'ReceiptInspectionLine':
+    case 'SupplierInvoice':
+    case 'SupplierInvoiceLine':
       return { id: KHONG_KHOP };
     case 'SafetyEvent':
       return safetyEventCondition(ctx);
@@ -315,13 +348,17 @@ export const EXTERNAL_ATTACHMENT_READ: Readonly<Record<ExternalRole, readonly st
   // M8-6: ảnh tồn tại và ảnh sau sửa — chỉ lấy được khi chính tồn tại đó thầu phụ thấy được (giao cho mình, dự án đã bật cờ).
   // M27-1: tệp phiên bản hồ sơ. Thư mục có cho vai trò này hay không kiểm ở attachments.controller (documentFileVisible).
   THAU_PHU: ['Contract', 'ContractVersion', 'SiteIssue', 'SiteIssueFix', 'ProjectDocumentVersion'],
+  // M8-10: nhà cung cấp không lấy tệp qua đường dẫn tệp chung (đường dẫn đó không mở cho họ).
+  NHA_CUNG_CAP: [],
 };
 
 /** Loại đối tượng mà tài khoản ngoài được ĐÍNH KÈM tệp: văn bản trả lời đề trình, hỏi đáp; bản đã ký của biên bản nghiệm thu. */
 export const EXTERNAL_ATTACHMENT_WRITE: Readonly<Record<ExternalRole, readonly string[]>> = {
   TU_VAN_GIAM_SAT: ['AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi'],
   CHU_DAU_TU: ['AcceptanceRecord', 'Submittal', 'SubmittalRound', 'Rfi'],
-  THAU_PHU: [],
+  // M8-10 (docs/58 mục G.2): ảnh sau sửa khi thầu phụ tự báo đã sửa tồn tại giao cho mình.
+  THAU_PHU: ['SiteIssueFix'],
+  NHA_CUNG_CAP: [],
 };
 
 export function externalAttachmentAllowed(ctx: UserContext, entityType: string, mode: 'read' | 'write'): boolean {

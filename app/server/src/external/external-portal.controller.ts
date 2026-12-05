@@ -52,6 +52,10 @@ const SettingInput = z.object({
   // M12-12: hai cờ chia sẻ tiến độ, không bắt buộc gửi (không gửi thì giữ nguyên).
   chuDauTuXemTienDo: z.boolean().optional(),
   tuVanGiamSatXemTienDo: z.boolean().optional(),
+  // M8-10 (docs/58 mục G.2): ba cờ còn lại trong năm cờ mới, không bắt buộc gửi.
+  chuDauTuXemBaoCaoTuan: z.boolean().optional(),
+  moHoSoDuAnChoNgoai: z.boolean().optional(),
+  nhaCungCapXemCongNo: z.boolean().optional(),
 });
 
 const sumText = (values: (string | undefined)[]) => values.reduce((a, v) => a + BigInt(v ?? '0'), 0n);
@@ -129,7 +133,7 @@ export class ExternalPortalController {
 
   private settingView(row: Parameters<typeof featureFlagsOf>[0]) {
     const flags = featureFlagsOf(row);
-    return { ...flags, danhMuc: EXTERNAL_FEATURES.map((f) => ({ ma: f.ma, ten: f.ten, vaiTro: f.vaiTro, tenVaiTro: EXTERNAL_ROLE_LABELS[f.vaiTro], dangBat: flags[f.ma] })) };
+    return { ...flags, danhMuc: EXTERNAL_FEATURES.map((f) => ({ ma: f.ma, ten: f.ten, vaiTro: f.vaiTro, tenVaiTro: f.vaiTro === 'MOI_TAI_KHOAN_NGOAI' ? 'Mọi tài khoản ngoài' : EXTERNAL_ROLE_LABELS[f.vaiTro], dangBat: flags[f.ma] })) };
   }
 
   private async projectOr404(projectId: string): Promise<void> {

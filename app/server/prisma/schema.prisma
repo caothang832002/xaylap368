@@ -51,6 +51,8 @@ enum Role {
   PHONG_NHAN_SU
   /// M23-1 (docs/56 mục 5): cán bộ an toàn — gán theo dự án (người phụ trách an toàn ở công trường) hoặc toàn công ty (phòng an toàn).
   CAN_BO_AN_TOAN
+  /// M8-10 (docs/58 mục G.2): tài khoản ngoài của nhà cung cấp — mời theo một dự án, bắt buộc gắn đối tác vai trò NHA_CUNG_CAP.
+  NHA_CUNG_CAP
 }
 
 model User {
@@ -1632,6 +1634,8 @@ model ExternalAccessSetting {
   /// M12-12 (docs/58 mục A.3, A.4.4): chủ đầu tư / tư vấn giám sát xem tiến độ đang dùng của hợp đồng nhận thầu, chỉ đọc, không tiền. Mặc định tắt.
   ownerSchedule      Boolean  @default(false)
   supervisorSchedule Boolean  @default(false)
+  /// M8-10 (docs/58 mục G.2): nhà cung cấp xem hóa đơn của mình (khớp / bị giữ), đã trả, còn phải trả. Mặc định tắt.
+  supplierPayables   Boolean  @default(false)
   updatedById        String?  @db.Uuid
   updatedAt          DateTime @updatedAt
 }
@@ -2291,8 +2295,13 @@ model PurchaseOrder {
   /// M9-9 (docs/58 mục E.3): đơn mua nháp sinh từ quyết định chọn báo giá.
   quotationId      String?             @db.Uuid
   quotationAwardId String?             @db.Uuid
+  /// M8-10 (docs/58 mục G.2): nhà cung cấp xác nhận đơn trên cổng (một lần). Không đổi trạng thái đơn.
+  supplierConfirmedAt   DateTime?
+  supplierConfirmedById String?        @db.Uuid
+  supplierConfirmNote   String?
 
-  lines PurchaseOrderLine[]
+  lines         PurchaseOrderLine[]
+  deliveryPlans PurchaseOrderDeliveryPlan[]
 
   @@unique([projectId, seq])
   @@index([supplierId])
@@ -10911,4 +10920,49 @@ model WorkerSafetyProfile {
   group SafetyTrainingGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
 
   @@index([groupId])
+}
+
+// ---------------------------------------------------------------- M8-10: lịch giao do nhà cung cấp đề xuất (docs/58 mục G.2)
+
+enum DeliveryPlanStatus {
+  /// Nhà cung cấp vừa đề xuất, phòng vật tư chưa xử lý. Ngày giao dự kiến của đơn chưa đổi.
+  DE_XUAT
+  /// Phòng vật tư chấp nhận: ngày giao dự kiến của đơn = ngày muộn nhất trong các đợt đã chấp nhận.
+  CHAP_NHAN
+  TU_CHOI
+}
+
+/// Một đợt giao do nhà cung cấp đề xuất cho đơn mua đã duyệt. Không sửa: đề xuất lại thì tạo đợt mới.
+model PurchaseOrderDeliveryPlan {
+  id           String             @id @default(uuid()) @db.Uuid
+  projectId    String             @db.Uuid
+  orderId      String             @db.Uuid
+  seq          Int
+  date         DateTime           @db.Date
+  status       DeliveryPlanStatus @default(DE_XUAT)
+  note         String?
+  proposedById String?            @db.Uuid
+  proposedAt   DateTime           @default(now())
+  decidedById  String?            @db.Uuid
+  decidedAt    DateTime?
+  decisionNote String?
+
+  order PurchaseOrder                 @relation(fields: [orderId], references: [id])
+  lines PurchaseOrderDeliveryPlanLine[]
+
+  @@unique([orderId, seq])
+  @@index([projectId])
+}
+
+model PurchaseOrderDeliveryPlanLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  planId      String  @db.Uuid
+  projectId   String  @db.Uuid
+  orderLineId String  @db.Uuid
+  quantity    Decimal @db.Decimal(20, 4)
+
+  plan PurchaseOrderDeliveryPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, orderLineId])
+  @@index([orderLineId])
 }

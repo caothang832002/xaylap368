@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, StreamableFile } from '@nestjs/common';
 import JSZip from 'jszip';
 import { z } from 'zod';
-import { ExternalAllowed, externalAttachmentAllowed, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
+import { ExternalAllowed, externalAttachmentAllowed, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import { AccessLogService } from '../access/access-log.service.js';
 import type { UserContext } from '../access/user-context.js';
 import { sha256, uploadDir } from '../attachments/attachments.controller.js';
@@ -93,7 +93,7 @@ export class FieldPhotosController {
     private readonly accessLog: AccessLogService,
   ) {}
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('anh-hien-truong')
   async list(@CurrentUser() me: UserContext, @Query() query: Record<string, unknown>) {
     const parsed = parseInput(ListQuery, cleanQuery(query));
@@ -135,7 +135,7 @@ export class FieldPhotosController {
     return { soNgay: parsed.soNgay, truoc, trangSau: paged.trangSau, ghiChu: FIELD_PHOTO_NOTE, ngay: await this.decorate(scoped, paged.groups, classes) };
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('anh-hien-truong/:id/thu-nho')
   async thumbnail(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
     const { row } = await this.loadPhoto(me, id);
@@ -144,7 +144,7 @@ export class FieldPhotosController {
     return new StreamableFile(thumb, { type: 'image/jpeg', disposition: 'inline' });
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('anh-hien-truong/:id/anh')
   async image(@CurrentUser() me: UserContext, @Param('id') id: string): Promise<StreamableFile> {
     const { row, cameraClass } = await this.loadPhoto(me, id);
@@ -157,7 +157,7 @@ export class FieldPhotosController {
   }
 
   @HttpCode(200)
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Post('anh-hien-truong/tai-nen')
   async zip(@CurrentUser() me: UserContext, @Body() body: unknown): Promise<StreamableFile> {
     const normalized = normalizeZipIds(body);

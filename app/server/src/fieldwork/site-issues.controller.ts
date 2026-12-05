@@ -4,7 +4,7 @@
 //   cấu hình (cau-hinh/hien-truong), không viết cứng.
 // - Ảnh: đính kèm qua API tệp, đối tượng "SiteIssue" (ảnh tồn tại) và "SiteIssueFix" (ảnh sau sửa), cùng mã tồn tại.
 // - Tồn tại chưa sửa đến gần hoặc quá hạn vào bảng nhắc hạn.
-import { ExternalAllowed, externalGateOpen, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
+import { ExternalAllowed, externalGateOpen, hasExternalRole, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
@@ -48,7 +48,7 @@ export class SiteIssuesController {
   constructor(private readonly prisma: PrismaService) {}
 
   // M8-6: thầu phụ xem tồn tại giao cho đối tác mình khi dự án bật cờ `thauPhuXemTonTai` (lọc dòng ở src/access/external-access.ts).
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('du-an/:projectId/ton-tai')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
@@ -59,7 +59,7 @@ export class SiteIssuesController {
     return rows.map((r) => ({ ...headerView(r), ...dueView(r.dueDate, r.status === 'MO', at) }));
   }
 
-  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @ExternalAllowed(...BEN_THI_CONG_NGOAI)
   @Get('ton-tai/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('ngay') ngay?: string) {
     const scoped = this.prisma.forUser(me);
@@ -109,14 +109,38 @@ export class SiteIssuesController {
     requirePermission(me, 'TON_TAI_SUA', row.projectId);
     if (row.status !== 'MO') throw new ConflictException('Chỉ báo đã sửa được với tồn tại đang mở.');
     const { ghiChu } = parseInput(NoteInput, body ?? {});
-    const config = await fieldworkConfig(this.prisma);
-    if (config.batBuocAnhSauSua) {
-      // Ảnh sau sửa của LẦN sửa này: tải lên sau lần bị trả lại gần nhất (nếu có).
-      const since = row.reopenCount > 0 ? ((await scoped.auditLog.findFirst({ where: { entityType: 'SiteIssue', entityId: id, action: 'TRA_LAI' }, orderBy: { at: 'desc' }, select: { at: true } }))?.at ?? null) : null;
-      const photos = await scoped.attachment.count({ where: { entityType: ISSUE_FIX_PHOTO, entityId: id, ...(since ? { createdAt: { gt: since } } : {}) } });
-      if (photos === 0) throw new BadRequestException('Phải đính kèm ít nhất một ảnh sau sửa rồi mới báo đã sửa được.');
-    }
+    await this.assertFixPhotos(scoped, row);
     await this.transition(scoped, me, row, 'DA_SUA', { status: 'DA_SUA', fixNote: ghiChu || null, fixedById: me.userId, fixedAt: new Date() }, ghiChu);
+    return this.view(scoped, me, await issueOr404(scoped, id), today());
+  }
+
+  /**
+   * M8-10 (docs/58 mục F.4, G.2; kiểm thử G.4 số 5): thầu phụ tự báo "đã sửa" tồn tại giao cho ĐỐI TÁC MÌNH, khi dự án bật cờ
+   * `thauPhuXemTonTai`. Lớp lọc dòng đã thu hẹp về tồn tại giao cho đối tác mình (tồn tại của đối tác khác: 404). Cùng luật ảnh sau sửa
+   * như người trong công ty. Cột "nhà thầu" của trạng thái theo bên (nếu dự án theo dõi) chuyển `DANG_XEM` để người trong công ty xác
+   * nhận. Thầu phụ không đóng, không trả lại được (các đường dẫn đó không mở cho tài khoản ngoài).
+   */
+  @ExternalAllowed('THAU_PHU')
+  @Post('thau-phu/ton-tai/:id/bao-da-sua')
+  async subcontractorFixed(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    if (!me.external) throw new ForbiddenException('Đường dẫn này dành cho tài khoản thầu phụ. Người trong công ty dùng nút "Đã sửa" ở màn hình tồn tại.');
+    const scoped = this.prisma.forUser(me);
+    const row = await issueOr404(scoped, id);
+    if (!hasExternalRole(me, row.projectId, 'THAU_PHU') || !me.partnerId || row.responsiblePartnerId !== me.partnerId) throw new NotFoundException('Không tìm thấy tồn tại.');
+    if (!externalGateOpen(me, row.projectId, { THAU_PHU: 'thauPhuXemTonTai' })) throw new ForbiddenException('Dự án chưa mở phần tồn tại hiện trường cho tài khoản thầu phụ.');
+    if (row.status !== 'MO') throw new ConflictException('Chỉ báo đã sửa được với tồn tại đang mở.');
+    const { ghiChu } = parseInput(NoteInput, body ?? {});
+    await this.assertFixPhotos(scoped, row);
+    await scoped.$transaction(async (tx) => {
+      const changed = await tx.siteIssue.updateMany({ where: { id: row.id, status: 'MO' }, data: { status: 'DA_SUA', fixNote: ghiChu || null, fixedById: me.userId, fixedAt: new Date() } });
+      if (changed.count !== 1) throw new ConflictException('Tồn tại vừa được người khác thay đổi. Hãy tải lại.');
+      await writeAudit(tx, { entityType: 'SiteIssue', entityId: row.id, action: 'THAU_PHU_BAO_DA_SUA', projectId: row.projectId, userId: me.userId, before: { trangThai: row.status }, after: { trangThai: 'DA_SUA', ghiChu: ghiChu || null } });
+    });
+    // Trạng thái theo bên chỉ thêm dòng (M27-3). Chỉ khi dự án đang theo dõi cột nhà thầu cho tồn tại này.
+    const nhaThau = await this.prisma.partyStatus.findMany({ where: { objectType: 'TON_TAI', objectId: row.id, party: 'NHA_THAU' }, orderBy: { seq: 'desc' }, take: 1 });
+    if (nhaThau[0]) {
+      await this.prisma.partyStatus.create({ data: { projectId: row.projectId, objectType: 'TON_TAI', objectId: row.id, party: 'NHA_THAU', status: 'DANG_XEM', seq: nhaThau[0].seq + 1, note: 'Thầu phụ báo đã sửa, chờ người trong công ty xác nhận.', updatedById: me.userId } });
+    }
     return this.view(scoped, me, await issueOr404(scoped, id), today());
   }
 
@@ -182,6 +206,15 @@ export class SiteIssuesController {
   private async assertInput(scoped: ScopedPrisma, projectId: string, input: z.infer<typeof IssueInput>): Promise<void> {
     const problems = await linkProblems(scoped, this.prisma, projectId, { wbsNodeId: input.hangMucId, partnerId: input.doiTacChiuTrachNhiemId });
     if (problems.length) throw new BadRequestException({ message: 'Tồn tại chưa hợp lệ.', chiTiet: problems });
+  }
+
+  /** Mặc định phải có ảnh sau sửa của LẦN sửa này (cấu hình): tải lên sau lần bị trả lại gần nhất (nếu có). */
+  private async assertFixPhotos(scoped: ScopedPrisma, row: IssueRow): Promise<void> {
+    const config = await fieldworkConfig(this.prisma);
+    if (!config.batBuocAnhSauSua) return;
+    const since = row.reopenCount > 0 ? ((await scoped.auditLog.findFirst({ where: { entityType: 'SiteIssue', entityId: row.id, action: 'TRA_LAI' }, orderBy: { at: 'desc' }, select: { at: true } }))?.at ?? null) : null;
+    const photos = await scoped.attachment.count({ where: { entityType: ISSUE_FIX_PHOTO, entityId: row.id, ...(since ? { createdAt: { gt: since } } : {}) } });
+    if (photos === 0) throw new BadRequestException('Phải đính kèm ít nhất một ảnh sau sửa rồi mới báo đã sửa được.');
   }
 
   private async transition(scoped: ScopedPrisma, me: UserContext, row: IssueRow, action: string, data: Record<string, unknown>, note?: string | null): Promise<void> {

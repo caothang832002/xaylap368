@@ -45,7 +45,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   {
     ma: 'TAI_KHOAN', chuThe: 'NGUOI_DUNG', ten: 'Tài khoản đăng nhập', truong: ['User.username', 'User.fullName', 'User.passwordHash'],
     mucDich: 'Đăng nhập; ghi nhận ai lập, duyệt, ký từng chứng từ.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA_NEU_KHONG_GAN_CHUNG_TU',
-    ghiChu: 'Mật khẩu chỉ lưu dạng băm và luôn bị hủy khi xóa. Họ tên, tên đăng nhập được ẩn danh nếu người này chưa lập, duyệt, ký chứng từ nào; nếu đã có thì giữ để chứng từ còn truy được người thực hiện.',
+    ghiChu: 'Mật khẩu chỉ lưu dạng băm và luôn bị hủy khi xóa. Họ tên, tên đăng nhập được ẩn danh nếu người này chưa lập, duyệt, ký chứng từ nào; nếu đã có thì giữ để chứng từ còn truy được người thực hiện. M8-10 (docs/58 mục G.2): gồm cả họ tên người của nhà cung cấp có tài khoản trên cổng nhà cung cấp; phần mềm không lưu điện thoại, số căn cước của họ.',
   },
   {
     ma: 'PHAN_QUYEN', chuThe: 'NGUOI_DUNG', ten: 'Vai trò, quyền được cấp, thông báo nhắc hạn, người theo dõi dự án', truong: ['RoleAssignment.userId', 'PermissionGrant.userId', 'ReminderNotification.userId', 'UserTablePreference.userId', 'ProjectFollower.userId', 'DrawingWatcher.userId'],
@@ -298,6 +298,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PurchaseOrder.createdById',
   'PurchaseOrder.decidedById',
   'PurchaseOrder.closedById',
+  // M8-10: nhà cung cấp xác nhận đơn, đề xuất lịch giao; phòng vật tư xử lý lịch giao.
+  'PurchaseOrder.supplierConfirmedById',
+  'PurchaseOrderDeliveryPlan.proposedById',
+  'PurchaseOrderDeliveryPlan.decidedById',
   // M9-9 (docs/58 mục E.2): yêu cầu báo giá, báo giá, quyết định chọn là chứng từ mua sắm giữ vết.
   'QuotationRequest.createdById',
   'QuotationRequest.cancelledById',

@@ -74,6 +74,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   MaterialRequisitionLine: 'projectId',
   PurchaseOrder: 'projectId',
   PurchaseOrderLine: 'projectId',
+  // M8-10 (docs/58 mục G.2): lịch giao do nhà cung cấp đề xuất.
+  PurchaseOrderDeliveryPlan: 'projectId',
+  PurchaseOrderDeliveryPlanLine: 'projectId',
   // M9-9 (docs/58 mục E.2): yêu cầu báo giá, báo giá, chọn (cấp công ty projectId = null — chỉ người vai trò toàn công ty đọc, ghi).
   QuotationRequest: 'projectId',
   QuotationRequestLine: 'projectId',
