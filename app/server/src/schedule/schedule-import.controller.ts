@@ -121,6 +121,15 @@ export class ScheduleImportController {
         if (t.existing) {
           if (progressModeAllowed(t.kind, t.existing.progressMode)) mode = t.existing.progressMode;
           if (t.dropQuantities) await tx.scheduleTaskQuantity.deleteMany({ where: { taskId: t.existing.id } });
+          // M12-10 (docs/58 mục A.3): nhập lại tệp đổi ngày kế hoạch của việc đã có → một dòng lịch sử chỉnh cho mỗi việc.
+          if (t.kind !== 'TOM_TAT' && (t.existing.plannedStart.getTime() !== t.start.getTime() || t.existing.plannedEnd.getTime() !== t.end.getTime())) {
+            await tx.scheduleTaskChange.create({
+              data: {
+                projectId: schedule.projectId, scheduleId: schedule.id, taskKey: t.existing.taskKey, taskName: t.source.name, kind: 'NHAP_TEP', startBefore: t.existing.plannedStart, endBefore: t.existing.plannedEnd,
+                startAfter: t.start, endAfter: t.end, reason: `Nhập tệp "${fileName}"`, warnings: [], changedById: me.userId,
+              },
+            });
+          }
           await tx.scheduleTask.update({
             where: { id: t.existing.id },
             data: {

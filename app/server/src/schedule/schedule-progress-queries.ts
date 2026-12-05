@@ -3,17 +3,22 @@
 // - Khối lượng thực hiện lấy bằng đúng hàm "nhật ký đã xác nhận" của M2 (diary-queries.ts) — không có quy tắc tính thứ hai.
 // - Ngày hiện hành của mốc hợp đồng lấy bằng hàm của M11 (milestone-queries.ts); liên quan PL-27, không thêm quy tắc pháp lý.
 // - Mọi thứ ở đây chỉ để HIỆN và NHẮC: không chặn nhật ký, không dời lịch, không ghi gì vào cơ sở dữ liệu.
-import { NotFoundException } from '@nestjs/common';
+// M12-10 (docs/58 mục A.4.2; kiểm thử A.7 số 3, 4): thêm cột số ngày đã qua, khối lượng cần đạt đến ngày xem, chênh lệch khối lượng,
+// số ngày đạt, chênh lệch ngày, thành tiền kế hoạch – thực tế – còn lại (che như BOQ: chỉ khi có người xem và người đó xem được đơn
+// giá hợp đồng; không thì `null`), và ba kiểu so (hiện tại – thực tế, hiện tại – baseline, baseline – thực tế).
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
 import { milestoneRows } from '../changes/milestone-queries.js';
 import { zUuid } from '../common/validation.js';
 import { confirmedWorkLines } from '../diary/diary-queries.js';
-import { formatQuantity, parseQuantity } from '../money/money.js';
+import { effectiveVersionAt } from '../contracts/versioning.js';
+import { formatQuantity, lineAmount, parseQuantity, roundingRuleOf, type Money } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { daysBetween, reminderLevel, type ReminderLevel } from '../reminders/reminders.js';
 import { outline, taskDuration } from './schedule-calc.js';
 import {
-  actualDatesFromDiary, actualDependencyViolated, allocateDiaryLines, computeProgress, forecastEnd, FULL_BP, manualPercentAt, quantityPercentBp, weightedPercentBp, type ProgressTask,
+  actualDatesFromDiary, actualDependencyViolated, allocateDiaryLines, computeProgress, forecastEnd, FULL_BP, manualPercentAt, quantityPercentBp, scheduleColumns, weightedPercentBp, type ProgressTask,
 } from './schedule-progress.js';
 import { baselineView, currentBoq, projectCalendar } from './schedule-queries.js';
 import { userNames } from '../fieldwork/fieldwork-queries.js';
@@ -23,11 +28,27 @@ const scaled = (value: { toString(): string }) => parseQuantity(value.toString()
 const percentText = (bp: number) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 1).replace('.', ',')}%`;
 const vnDate = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse().join('/');
 
+/** M12-10 (docs/58 mục A.4.2): ba kiểu so. */
+export const COMPARE_KINDS = ['HIEN_TAI_THUC_TE', 'HIEN_TAI_BASELINE', 'BASELINE_THUC_TE'] as const;
+export type CompareKind = (typeof COMPARE_KINDS)[number];
+export const COMPARE_KIND_LABELS: Record<CompareKind, string> = {
+  HIEN_TAI_THUC_TE: 'Kế hoạch hiện tại so với thực tế',
+  HIEN_TAI_BASELINE: 'Kế hoạch hiện tại so với baseline',
+  BASELINE_THUC_TE: 'Baseline so với thực tế',
+};
+
+export interface ProgressOptions {
+  /** Kiểu so; không gửi thì: có baseline (được chọn hoặc đã duyệt mới nhất) → baseline – thực tế, không thì hiện tại – thực tế. */
+  kieuSo?: CompareKind;
+  /** Người xem — để tính cột tiền theo quyền xem đơn giá. Không có thì cột tiền luôn `null`. */
+  me?: UserContext;
+}
+
 /**
  * Tình hình thực hiện tại ngày `at`. `baselineId`: baseline đem ra so (phải thuộc bản tiến độ); không gửi thì lấy baseline ĐÃ
  * DUYỆT mới nhất; chưa có baseline đã duyệt thì so với ngày kế hoạch hiện tại. Kết quả luôn nói rõ đang so với gì.
  */
-export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPrisma, schedule: ScheduleRow, at: Date, baselineId?: string) {
+export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPrisma, schedule: ScheduleRow, at: Date, baselineId?: string, options: ProgressOptions = {}) {
   const [{ calendar, config, view: lich }, tasks, dependencies, baselines, boq] = await Promise.all([
     projectCalendar(prisma, scoped, schedule.projectId),
     scoped.scheduleTask.findMany({ where: { scheduleId: schedule.id }, include: { quantities: true, manualLogs: { select: { percentBp: true, recordedDate: true, createdAt: true } } } }),
@@ -40,6 +61,11 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
     baseline = (zUuid.safeParse(baselineId).success && baselines.find((b) => b.id === baselineId)) || null;
     if (!baseline) throw new NotFoundException('Không tìm thấy baseline của bản tiến độ này.');
   }
+  const kieuSo: CompareKind = options.kieuSo ?? (baseline ? 'BASELINE_THUC_TE' : 'HIEN_TAI_THUC_TE');
+  if (kieuSo !== 'HIEN_TAI_THUC_TE' && !baseline) throw new BadRequestException('Bản tiến độ chưa có baseline đã duyệt nên chưa so với baseline được. Hãy chọn baseline hoặc so kế hoạch hiện tại với thực tế.');
+  if (kieuSo === 'HIEN_TAI_THUC_TE') baseline = null;
+  // Kiểu 1, 2: % kế hoạch theo ngày kế hoạch hiện tại; kiểu 3: theo ngày của baseline.
+  const planFromBaseline = kieuSo === 'BASELINE_THUC_TE';
   const baselineLines = baseline ? new Map((await scoped.scheduleBaselineTask.findMany({ where: { baselineId: baseline.id } })).map((l) => [l.taskKey, l])) : new Map();
   const names = await userNames(prisma, baseline ? [baseline.capturedById, baseline.approvedById] : []);
 
@@ -53,8 +79,8 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
 
   const prepared = tasks.map((t) => {
     const base = baselineLines.get(t.taskKey) as { plannedStart: Date; plannedEnd: Date } | undefined;
-    const start = base?.plannedStart ?? t.plannedStart;
-    const end = base?.plannedEnd ?? t.plannedEnd;
+    const start = (planFromBaseline ? base?.plannedStart : undefined) ?? t.plannedStart;
+    const end = (planFromBaseline ? base?.plannedEnd : undefined) ?? t.plannedEnd;
     const perLine = allocation.byTask.get(t.id);
     const planned = t.quantities.reduce((sum, q) => sum + scaled(q.plannedQuantity), 0n);
     const entries = [...(perLine?.values() ?? [])].flat();
@@ -66,6 +92,7 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
   const results = computeProgress(calendar, prepared.map((p) => p.progress), at, thresholds);
   const byId = new Map(prepared.map((p) => [p.task.id, p]));
   const canhBao: string[] = [];
+  const money = await moneyColumns(scoped, schedule, at, options.me, prepared.map((p) => ({ id: p.task.id, parentId: p.task.parentId, lines: p.task.quantities.map((q) => ({ lineKey: q.boqLineKey, planned: scaled(q.plannedQuantity), done: (p.perLine?.get(q.boqLineKey) ?? []).reduce((sum, e) => sum + e.quantity, 0n) })) })));
 
   const rows = outline(tasks).map(({ task: t, level, number }) => {
     const p = byId.get(t.id)!;
@@ -95,11 +122,19 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
     const nguyCoTre = Boolean(m && !m.daDat && r.actualBp < FULL_BP && finish > m.ngayHienHanh);
     if (m && nguyCoTre) warnings.push(`Có nguy cơ trễ mốc hợp đồng "${m.ten}": ${duKien && duKien > t.plannedEnd ? 'dự kiến' : 'kế hoạch'} kết thúc ${vnDate(finish)}, sau ngày hiện hành của mốc ${vnDate(m.ngayHienHanh)}.`);
     for (const w of warnings) canhBao.push(`${t.name}: ${w}`);
+    const hasLines = t.kind !== 'TOM_TAT' && t.quantities.length > 0;
+    const col = scheduleColumns(calendar, { kind: t.kind, start: p.progress.start, end: p.progress.end, duration: p.progress.duration, actualBp: r.actualBp, plannedBp: r.plannedBp, planned: hasLines ? p.progress.planned : null, done: hasLines ? p.progress.done : null }, at);
+    const amount = money.byTask.get(t.id) ?? null;
     return {
       id: t.id, taskKey: t.taskKey, ma: t.wbsCode ?? number, ten: t.name, chaId: t.parentId, cap: level, loai: t.kind, gang: t.critical, hangMucId: t.wbsNodeId,
       batDau: t.plannedStart, ketThuc: t.plannedEnd, thoiLuongNgay: taskDuration(calendar, t),
       baselineBatDau: p.base?.plannedStart ?? null, baselineKetThuc: p.base?.plannedEnd ?? null, coTrongBaseline: baseline ? Boolean(p.base) : null,
-      lechKetThucNgay: p.base ? daysBetween(p.base.plannedEnd, t.plannedEnd) : null,
+      lechKetThucNgay: p.base ? daysBetween(p.base.plannedEnd, t.plannedEnd) : null, lechBatDauNgay: p.base ? daysBetween(p.base.plannedStart, t.plannedStart) : null,
+      // M12-10: cột mới tại ngày xem (theo ngày kế hoạch đang so).
+      soNgayDaQua: col.soNgayDaQua, soNgayDat: col.soNgayDat, chenhLechNgay: col.chenhLechNgay,
+      khoiLuongKeHoach: hasLines ? formatQuantity(p.progress.planned) : null, khoiLuongCanDat: col.khoiLuongCanDat === null ? null : formatQuantity(col.khoiLuongCanDat),
+      khoiLuongThucTe: hasLines ? formatQuantity(p.progress.done) : null, chenhLechKhoiLuong: col.chenhLechKhoiLuong === null ? null : formatQuantity(col.chenhLechKhoiLuong),
+      thanhTienKeHoach: amount?.keHoach ?? null, thanhTienThucTe: amount?.thucTe ?? null, thanhTienConLai: amount ? amount.keHoach - amount.thucTe : null,
       cachTinh: t.progressMode, tyLeThucTePhanVan: r.actualBp, tyLeKeHoachPhanVan: r.plannedBp, chenhLechPhanVan: r.varianceBp, mucCham: r.level, quaHan: r.overdue,
       duKienKetThuc: duKien, batDauThucTe: t.actualStart ?? fromDiary.start, ketThucThucTe: t.actualEnd ?? fromDiary.end, ngayThucTeTuNhatKy: !t.actualStart && fromDiary.start !== null,
       mocHopDong: m ? { id: m.id, ma: m.ma, ten: m.ten, ngayHienHanh: m.ngayHienHanh, soNgayDaGiaHan: m.soNgayDaGiaHan, daDat: m.daDat, nguyCoTre } : null,
@@ -122,14 +157,76 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
   return {
     id: schedule.id, duAnId: schedule.projectId, hopDongId: schedule.contractId, ten: schedule.name, trangThai: schedule.status, ngay: at, lich,
     soVoi: baseline ? { loai: 'BASELINE' as const, baseline: baselineView(baseline, names) } : { loai: 'KE_HOACH_HIEN_TAI' as const, baseline: null },
+    kieuSo, moTaKieuSo: `${COMPARE_KIND_LABELS[kieuSo]}${baseline ? ` (${baseline.name})` : ''}`, xemDuocTien: money.visible,
     nguong: { chamVangDiem: thresholds.vangDiem, chamDoDiem: thresholds.doDiem },
     tongHop: {
       tyLeThucTePhanVan: total('actualBp'), tyLeKeHoachPhanVan: total('plannedBp'), chenhLechPhanVan: total('actualBp') - total('plannedBp'),
+      thanhTienKeHoach: money.total?.keHoach ?? null, thanhTienThucTe: money.total?.thucTe ?? null, thanhTienConLai: money.total ? money.total.keHoach - money.total.thucTe : null,
       soViecCham: leaves.filter((r) => r.mucCham).length, soViecChamDo: leaves.filter((r) => r.mucCham === 'DO').length, soMocNguyCoTre: rows.filter((r) => r.mocHopDong?.nguyCoTre).length,
     },
     congViec: rows, phuThuocViPham, canhBao: [...new Set(canhBao)],
     ghiChu: '% kế hoạch tính tuyến tính theo ngày làm việc (số ngày làm việc đã qua ÷ thời lượng). % thực tế theo khối lượng chỉ tính nhật ký đã xác nhận.',
   };
+}
+
+type AmountPair = { keHoach: Money; thucTe: Money };
+
+/**
+ * M12-10: thành tiền kế hoạch, thực tế của từng việc = khối lượng × đơn giá hợp đồng của phiên bản HIỆU LỰC tại ngày xem, làm
+ * tròn từng dòng theo quy tắc làm tròn của hợp đồng (lineAmount) rồi cộng. Việc tóm tắt = tổng các việc con có dòng khối lượng.
+ * Che như BOQ: không có người xem, không xem được đơn giá (giao thầu thiếu XEM_DON_GIA_GIAO_THAU), chưa có phiên bản hiệu lực,
+ * hoặc một dòng không có trong phiên bản đó → `null` (không đoán số).
+ */
+async function moneyColumns(scoped: ScopedPrisma, schedule: ScheduleRow, at: Date, me: UserContext | undefined, tasks: { id: string; parentId: string | null; lines: { lineKey: string; planned: bigint; done: bigint }[] }[]) {
+  const none = { visible: false, byTask: new Map<string, AmountPair | null>(), total: null as AmountPair | null };
+  if (!me || !schedule.contractId) return none;
+  const contract = await scoped.contract.findUnique({ where: { id: schedule.contractId }, select: { id: true, direction: true, projectId: true, roundingMode: true, roundingUnit: true } });
+  if (!contract || !canSeeContractPriceTotals(outputContextFor(me), contract)) return none;
+  const version = await effectiveVersionAt(scoped, contract.id, at);
+  const keys = [...new Set(tasks.flatMap((t) => t.lines.map((l) => l.lineKey)))];
+  const prices = new Map(version && keys.length ? (await scoped.boqLine.findMany({ where: { versionId: version.id, lineKey: { in: keys } }, select: { lineKey: true, unitPrice: true } })).map((l) => [l.lineKey, l.unitPrice]) : []);
+  const rule = roundingRuleOf(contract);
+  const own = new Map<string, AmountPair | null | undefined>();
+  for (const t of tasks) {
+    if (!t.lines.length) continue;
+    let pair: AmountPair | null = { keHoach: 0n, thucTe: 0n };
+    for (const l of t.lines) {
+      const price = prices.get(l.lineKey);
+      if (price === undefined) { pair = null; break; }
+      pair.keHoach += lineAmount(l.planned, price, rule);
+      pair.thucTe += lineAmount(l.done, price, rule);
+    }
+    own.set(t.id, pair);
+  }
+  const children = new Map<string, string[]>();
+  const ids = new Set(tasks.map((t) => t.id));
+  for (const t of tasks) if (t.parentId && ids.has(t.parentId)) children.set(t.parentId, [...(children.get(t.parentId) ?? []), t.id]);
+  const byTask = new Map<string, AmountPair | null>();
+  const visiting = new Set<string>();
+  // undefined = việc không có dòng khối lượng nào (kể cả việc con): không có cột tiền.
+  const sum = (id: string): AmountPair | null | undefined => {
+    if (byTask.has(id)) return byTask.get(id);
+    const kids = visiting.has(id) ? [] : (children.get(id) ?? []);
+    visiting.add(id);
+    let value: AmountPair | null | undefined = own.get(id);
+    for (const k of kids) {
+      const v = sum(k);
+      if (v === undefined) continue;
+      if (v === null || value === null) value = null;
+      else value = { keHoach: (value?.keHoach ?? 0n) + v.keHoach, thucTe: (value?.thucTe ?? 0n) + v.thucTe };
+    }
+    visiting.delete(id);
+    if (value !== undefined) byTask.set(id, value);
+    return value;
+  };
+  let total: AmountPair | null | undefined;
+  for (const t of tasks) {
+    const v = sum(t.id);
+    if (t.parentId && ids.has(t.parentId)) continue;
+    if (v === undefined) continue;
+    total = v === null || total === null ? null : { keHoach: (total?.keHoach ?? 0n) + v.keHoach, thucTe: (total?.thucTe ?? 0n) + v.thucTe };
+  }
+  return { visible: true, byTask, total: total ?? null };
 }
 
 export interface ScheduleReminder {

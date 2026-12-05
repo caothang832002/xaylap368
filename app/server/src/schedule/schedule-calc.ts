@@ -52,6 +52,28 @@ export const PeriodPlanConfigInput = z.object({
   tuDongSauNgay: z.number().int().min(1).max(90).default(7),
 });
 
+/**
+ * M12-10 (docs/58 mục A.4.2, A.6 số 1): mã cột của bảng tiến độ (mã bảng `tien-do`). Màn hình hiện theo thứ tự người dùng chọn;
+ * cột tiền chỉ có số khi người xem được đơn giá (máy chủ trả `null`).
+ */
+export const SCHEDULE_TABLE_CODE = 'tien-do';
+export const SCHEDULE_COLUMNS = [
+  'ma', 'ten', 'batDau', 'ketThuc', 'thoiLuong', 'baselineBatDau', 'baselineKetThuc', 'lechBatDau', 'lechKetThuc',
+  'tyLeKeHoach', 'tyLeThucTe', 'chenhLech', 'soNgayDaQua', 'khoiLuongKeHoach', 'khoiLuongCanDat', 'khoiLuongThucTe', 'chenhLechKhoiLuong',
+  'soNgayDat', 'chenhLechNgay', 'thanhTienKeHoach', 'thanhTienThucTe', 'thanhTienConLai', 'duKienKetThuc', 'mocHopDong',
+] as const;
+export type ScheduleColumn = (typeof SCHEDULE_COLUMNS)[number];
+/** Cột mặc định khi người dùng chưa chọn (cấu hình `tienDo.cotMacDinh` ghi đè được). */
+export const DEFAULT_SCHEDULE_COLUMNS: readonly ScheduleColumn[] = ['ma', 'ten', 'batDau', 'ketThuc', 'thoiLuong', 'tyLeKeHoach', 'tyLeThucTe', 'chenhLech', 'khoiLuongCanDat', 'chenhLechKhoiLuong', 'chenhLechNgay'];
+
+/** M12-10 (docs/58 mục A.3): kéo thả thanh Gantt — bật/tắt (mặc định bật), buộc lý do khi bản tiến độ đang dùng (mặc định có). */
+export const DragConfigInput = z.object({
+  bat: z.boolean().default(true),
+  buocLyDoKhiDangDung: z.boolean().default(true),
+});
+export type DragConfig = z.infer<typeof DragConfigInput>;
+export const DEFAULT_DRAG_CONFIG: DragConfig = { bat: true, buocLyDoKhiDangDung: true };
+
 export const ScheduleConfigInput = z
   .object({
     /** Ngày làm việc trong tuần: 0 = Chủ nhật, 1 = thứ Hai … 6 = thứ Bảy. */
@@ -66,9 +88,12 @@ export const ScheduleConfigInput = z
     nguongChamDoDiem: z.number().int().min(1).max(100),
     /** Cấu hình kế hoạch kỳ (M12-13, tùy chọn khi gửi cấu hình cũ). */
     keHoachKy: PeriodPlanConfigInput.optional(),
+    /** M12-10: cột mặc định của bảng tiến độ và cấu hình kéo thả (tùy chọn khi gửi cấu hình cũ). */
+    cotMacDinh: z.array(z.enum(SCHEDULE_COLUMNS)).min(1).max(SCHEDULE_COLUMNS.length).transform((cols) => [...new Set(cols)]).optional(),
+    keoTha: DragConfigInput.optional(),
   })
   .refine((c) => c.nguongChamDoDiem >= c.nguongChamVangDiem, { message: 'Ngưỡng đỏ không được nhỏ hơn ngưỡng vàng.', path: ['nguongChamDoDiem'] });
-export type ScheduleConfig = Omit<z.infer<typeof ScheduleConfigInput>, 'keHoachKy'> & { keHoachKy: PeriodPlanConfig };
+export type ScheduleConfig = Omit<z.infer<typeof ScheduleConfigInput>, 'keHoachKy' | 'cotMacDinh' | 'keoTha'> & { keHoachKy: PeriodPlanConfig; cotMacDinh: ScheduleColumn[]; keoTha: DragConfig };
 
 export const DEFAULT_SCHEDULE_CONFIG: ScheduleConfig = {
   ngayLamViec: [1, 2, 3, 4, 5, 6],
@@ -76,6 +101,8 @@ export const DEFAULT_SCHEDULE_CONFIG: ScheduleConfig = {
   nguongChamVangDiem: 10,
   nguongChamDoDiem: 20,
   keHoachKy: DEFAULT_PERIOD_PLAN_CONFIG,
+  cotMacDinh: [...DEFAULT_SCHEDULE_COLUMNS],
+  keoTha: DEFAULT_DRAG_CONFIG,
 };
 
 /** Đọc cấu hình đã lưu; thiếu hoặc hỏng thì dùng mặc định. */
@@ -87,9 +114,13 @@ export function scheduleConfigOf(stored: unknown): ScheduleConfig {
     : rawPeriod && typeof rawPeriod === 'object'
       ? { ...DEFAULT_PERIOD_PLAN_CONFIG, ...(rawPeriod as Record<string, unknown>) }
       : rawPeriod;
-  const parsed = ScheduleConfigInput.safeParse({ ...DEFAULT_SCHEDULE_CONFIG, ...obj, keHoachKy: mergedPeriod });
+  const rawDrag = 'keoTha' in obj ? obj.keoTha : undefined;
+  const mergedDrag = rawDrag && typeof rawDrag === 'object' ? { ...DEFAULT_DRAG_CONFIG, ...(rawDrag as Record<string, unknown>) } : rawDrag === undefined ? DEFAULT_DRAG_CONFIG : rawDrag;
+  const parsed = ScheduleConfigInput.safeParse({ ...DEFAULT_SCHEDULE_CONFIG, ...obj, keHoachKy: mergedPeriod, keoTha: mergedDrag });
   if (!parsed.success) return DEFAULT_SCHEDULE_CONFIG;
-  return { ...parsed.data, keHoachKy: parsed.data.keHoachKy ?? DEFAULT_PERIOD_PLAN_CONFIG };
+  return {
+    ...parsed.data, keHoachKy: parsed.data.keHoachKy ?? DEFAULT_PERIOD_PLAN_CONFIG, cotMacDinh: parsed.data.cotMacDinh ?? [...DEFAULT_SCHEDULE_COLUMNS], keoTha: parsed.data.keoTha ?? DEFAULT_DRAG_CONFIG,
+  };
 }
 
 export interface WorkCalendar {
@@ -288,4 +319,19 @@ export function progressModeAllowed(kind: TaskKind, mode: ProgressMode): boolean
 /** Tên mặc định của baseline theo số thứ tự (Baseline 0 là kế hoạch gốc). */
 export function baselineName(seq: number): string {
   return `Baseline ${seq}`;
+}
+
+/**
+ * M12-10 (docs/58 mục A.4.3): ngày thả làm tròn về ngày làm việc GẦN NHẤT theo lịch; cách đều hai phía thì lấy ngày sau.
+ * Ngày đã là ngày làm việc thì giữ nguyên.
+ */
+export function nearestWorkday(calendar: WorkCalendar, date: Date): Date {
+  if (isWorkday(calendar, date)) return date;
+  for (let d = 1; d <= MAX_SHIFT_SCAN_DAYS; d += 1) {
+    const after = new Date(date.getTime() + d * DAY_MS);
+    if (isWorkday(calendar, after)) return after;
+    const before = new Date(date.getTime() - d * DAY_MS);
+    if (isWorkday(calendar, before)) return before;
+  }
+  return date;
 }

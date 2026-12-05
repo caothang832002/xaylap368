@@ -212,3 +212,43 @@ export function computeProgress(calendar: WorkCalendar, tasks: readonly Progress
 export function actualDependencyViolated(kind: DependencyKind, predecessorActualBp: number, successorActualBp: number): boolean {
   return kind === 'FS' && successorActualBp > 0 && predecessorActualBp < FULL_BP;
 }
+
+// ---------------------------------------------------------------- M12-10: cột mới của bảng tiến độ (docs/58 mục A.4.2)
+
+export interface ColumnInput {
+  kind: TaskKind;
+  /** Ngày kế hoạch đang so (cùng ngày dùng tính % kế hoạch). */
+  start: Date;
+  end: Date;
+  /** Thời lượng theo ngày đang so (ngày làm việc). */
+  duration: number;
+  actualBp: number;
+  plannedBp: number;
+  /** Σ khối lượng kế hoạch và Σ khối lượng nhật ký đã xác nhận (×10.000); `null` khi việc không có dòng khối lượng. */
+  planned: bigint | null;
+  done: bigint | null;
+}
+
+export interface ColumnResult {
+  soNgayDaQua: number;
+  khoiLuongCanDat: bigint | null;
+  chenhLechKhoiLuong: bigint | null;
+  soNgayDat: number;
+  chenhLechNgay: number;
+}
+
+/**
+ * Cột tại ngày xem X (docs/58 mục A.4.2), tính từ đúng % kế hoạch và % thực tế của M12-3 (không công thức thứ hai):
+ * - số ngày đã qua = số ngày làm việc từ bắt đầu đến X (0 nếu chưa bắt đầu, tối đa bằng thời lượng);
+ * - khối lượng cần đạt = khối lượng kế hoạch × % kế hoạch tại X, làm tròn 4 chữ số (nửa lên) — khối lượng lưu ×10.000 nên
+ *   phép chia cho 10.000 phần vạn là làm tròn một lần;
+ * - chênh lệch khối lượng = thực tế − cần đạt;
+ * - số ngày đạt = % thực tế × thời lượng, làm tròn xuống; chênh lệch ngày = số ngày đạt − số ngày đã qua (âm = chậm).
+ */
+export function scheduleColumns(calendar: WorkCalendar, input: ColumnInput, at: Date): ColumnResult {
+  const soNgayDaQua = at < input.start ? 0 : Math.min(workdaysBetween(calendar, input.start, at), input.duration);
+  const khoiLuongCanDat = input.planned === null ? null : (input.planned * BigInt(input.plannedBp) + BigInt(FULL_BP / 2)) / BigInt(FULL_BP);
+  const chenhLechKhoiLuong = khoiLuongCanDat === null || input.done === null ? null : input.done - khoiLuongCanDat;
+  const soNgayDat = Math.floor((input.actualBp * input.duration) / FULL_BP);
+  return { soNgayDaQua, khoiLuongCanDat, chenhLechKhoiLuong, soNgayDat, chenhLechNgay: soNgayDat - soNgayDaQua };
+}

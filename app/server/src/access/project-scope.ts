@@ -138,6 +138,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ScheduleBaselineTask: 'projectId',
   ScheduleSetting: 'projectId',
   ScheduleImport: 'projectId',
+  // M12-10: lịch sử chỉnh ngày kế hoạch.
+  ScheduleTaskChange: 'projectId',
   // M12-5 (docs/48): dự toán nội bộ và sổ chi phí. Khoản mục chi phí (CostCode) dùng chung toàn công ty, không có projectId.
   CostBudget: 'projectId',
   CostBudgetLine: 'projectId',
