@@ -127,6 +127,8 @@ export const PERMISSIONS = [
   'VIEC_DINH_KY_SUA',
   // M30-1 (docs/63 mục 5): tạo, sửa, ngừng nhãn phạm vi đơn vị, dự án, công ty. Nhãn cá nhân ai có GIAO_VIEC cũng tạo được.
   'VIEC_NHAN_SUA',
+  // M30-5 (docs/63 mục 5): cấu hình `khoiLuongViec` (ngưỡng quá tải, giờ mặc định). Quản trị, phòng nhân sự.
+  'KHOI_LUONG_VIEC_CAU_HINH',
   'BAO_CAO_MAU_SUA',
   'BAO_CAO_XEM_TAT_CA',
   'KPI_CA_NHAN_XEM_TOAN_BO',
@@ -257,6 +259,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'CHAM_CONG_VP_LAP',
     'CHAM_CONG_VP_DUYET',
     'NGHI_PHEP_DUYET',
+    'KHOI_LUONG_VIEC_CAU_HINH', // M30-5 (docs/63 mục 5): cấu hình khoiLuongViec
     'LUONG_XEM',
     'NANG_LUC_DANH_GIA',
     'DAO_TAO_SUA',
