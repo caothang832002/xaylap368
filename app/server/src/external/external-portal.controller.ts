@@ -49,6 +49,9 @@ const SettingInput = z.object({
   tuVanGiamSatXemHopDong: z.boolean(),
   // M23-5b: cờ mới, không bắt buộc gửi (màn hình cũ không có thì giữ nguyên).
   tuVanGiamSatXemAnToan: z.boolean().optional(),
+  // M12-12: hai cờ chia sẻ tiến độ, không bắt buộc gửi (không gửi thì giữ nguyên).
+  chuDauTuXemTienDo: z.boolean().optional(),
+  tuVanGiamSatXemTienDo: z.boolean().optional(),
 });
 
 const sumText = (values: (string | undefined)[]) => values.reduce((a, v) => a + BigInt(v ?? '0'), 0n);

@@ -6,7 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/web/src/App';
 import { setToken } from '../../app/web/src/api';
-import { contractTabsFor, externalRolesOf, passwordProblem } from '../../app/web/src/external/model';
+import { contractTabsFor, delayLabel, externalRolesOf, indentedName, passwordProblem } from '../../app/web/src/external/model';
 import { AppShell } from '../../app/web/src/layout/AppShell';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from '../../app/web/src/pages/ExternalPortalPage';
 import { parseRoute } from '../../app/web/src/router';
@@ -228,5 +228,65 @@ describe('M8-7: khung ứng dụng và trang tài khoản', () => {
     expect(await screen.findByText(/Đã đổi mật khẩu/)).toBeInTheDocument();
     expect(JSON.parse(String(calls.at(-1)!.body))).toEqual({ matKhauCu: 'mat-khau-cu-gl', matKhauMoi: 'mat-khau-moi-gl' });
     expect(field('Mật khẩu mới').value).toBe('');
+  });
+});
+
+// ------------------------------------------------------------ M12-12 (docs/58 mục A.4.4, A.6 số 4): tiến độ chỉ đọc
+const SHARED_TASK = (over: object) => ({
+  id: 'cv1', ma: '1', ten: 'Kết cấu phần dưới', chaId: null, cap: 1, loai: 'TOM_TAT', batDau: '2026-11-02T00:00:00.000Z', ketThuc: '2026-11-28T00:00:00.000Z', thoiLuongNgay: 23,
+  baselineBatDau: '2026-11-02T00:00:00.000Z', baselineKetThuc: '2026-11-28T00:00:00.000Z', lechBatDauNgay: 0, lechKetThucNgay: 0, tyLeThucTePhanVan: 3000, tyLeKeHoachPhanVan: 2000, chenhLechPhanVan: 1000,
+  mucCham: null, quaHan: false, batDauThucTe: null, ketThucThucTe: null, ...over,
+});
+const SHARED = {
+  duAnId: 'p1', ngay: '2026-11-07T00:00:00.000Z', chiDoc: true,
+  banTienDo: [{
+    id: 's1', ten: 'Tiến độ thi công giả lập', soHopDong: 'HĐ-GL-01', ngay: '2026-11-07T00:00:00.000Z', moTaKieuSo: 'Baseline so với thực tế (Baseline 0)', baseline: { so: 0, ten: 'Baseline 0', ngayChup: '2026-10-30T00:00:00.000Z' },
+    tongHop: { tyLeThucTePhanVan: 3000, tyLeKeHoachPhanVan: 2000, chenhLechPhanVan: 1000, soViecCham: 1 },
+    congViec: [SHARED_TASK({}), SHARED_TASK({ id: 'cv2', ma: '1.1', ten: 'Bê tông mố M1', chaId: 'cv1', cap: 2, loai: 'CONG_VIEC', lechKetThucNgay: 2, tyLeThucTePhanVan: 2000, tyLeKeHoachPhanVan: 4545, chenhLechPhanVan: -2545, mucCham: 'DO' }), SHARED_TASK({ id: 'cv3', ma: '2', ten: 'Xong mố M1', loai: 'MOC', ketThuc: '2026-11-14T00:00:00.000Z' })],
+    moc: [{ id: 'cv3', ten: 'Xong mố M1', ngay: '2026-11-14T00:00:00.000Z', daDat: false }],
+    ghiChu: '% kế hoạch tính tuyến tính theo ngày làm việc.',
+  }],
+};
+
+describe('M12-12: tiến độ chỉ đọc trên trang dự án rút gọn', () => {
+  it('hàm thuần: tên thụt theo cấp; lời chậm theo mức máy chủ đã tính', () => {
+    expect(indentedName({ cap: 1, ten: 'A' })).toBe('A');
+    expect(indentedName({ cap: 3, ten: 'B' })).toBe(`${'\u00a0'.repeat(6)}B`);
+    expect(delayLabel({ mucCham: null, quaHan: false })).toBeNull();
+    expect(delayLabel({ mucCham: 'VANG', quaHan: false })).toBe('Chậm');
+    expect(delayLabel({ mucCham: 'DO', quaHan: true })).toBe('Quá hạn');
+  });
+
+  it('dự án bật cờ: tư vấn giám sát có nút "Tiến độ", bấm ra bảng cây chỉ xem, không có cột tiền, khối lượng', async () => {
+    const { calls } = mockServer({ '/api/du-an': PROJECTS, '/api/du-an/p1/hop-dong': [MAIN], '/api/du-an/p1/tien-do/chia-se': SHARED });
+    render(<ExternalProjectPage projectId="p1" me={TVGS} />);
+    const button = await screen.findByRole('button', { name: 'Tiến độ' });
+    expect(screen.queryByRole('table', { name: 'Tiến độ chỉ xem' })).toBeNull();
+    fireEvent.click(button);
+    const table = await screen.findByRole('table', { name: 'Tiến độ chỉ xem' });
+    const row = within(table).getByText(/Bê tông mố M1/).closest('tr')!;
+    expect(row).toHaveTextContent('45,45%');
+    expect(row).toHaveTextContent('20%');
+    expect(row).toHaveTextContent('Chậm nhiều');
+    expect(table).not.toHaveTextContent(/Thành tiền|Khối lượng|Đơn giá/);
+    expect(within(table).queryByRole('button')).toBeNull();
+    expect(screen.getByText(/Mốc: Xong mố M1 \(14\/11\/2026\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Baseline so với thực tế/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn tiến độ' }));
+    expect(screen.queryByRole('table', { name: 'Tiến độ chỉ xem' })).toBeNull();
+    expect(calls.map((c) => c.url).sort()).toEqual(['/api/du-an', '/api/du-an/p1/hop-dong', '/api/du-an/p1/tien-do/chia-se']);
+  });
+
+  it('dự án chưa bật cờ (máy chủ 403): không có nút "Tiến độ"; thầu phụ không gọi đường dẫn tiến độ', async () => {
+    mockServer({ '/api/du-an': PROJECTS, '/api/du-an/p1/hop-dong': [MAIN], '/api/du-an/p1/tien-do/chia-se': closed('Dự án chưa mở tiến độ cho tài khoản của bạn.') });
+    render(<ExternalProjectPage projectId="p1" me={TVGS} />);
+    expect(await screen.findByRole('table', { name: 'Hợp đồng được xem' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Nhật ký thi công' })).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Tiến độ' })).toBeNull();
+    expect(screen.queryByText('Dự án chưa mở tiến độ cho tài khoản của bạn.')).toBeNull();
+    const sub = mockServer({ '/api/du-an': PROJECTS, '/api/du-an/p1/hop-dong': [CONTRACT], '/api/du-an/p1/ton-tai': ISSUES });
+    render(<ExternalProjectPage projectId="p1" me={SUB} />);
+    await screen.findByRole('table', { name: 'Tồn tại giao cho đơn vị tôi' });
+    expect(sub.calls.some((c) => c.url.includes('tien-do'))).toBe(false);
   });
 });

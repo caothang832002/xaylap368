@@ -6,13 +6,14 @@
 // Chỉ gọi các đường dẫn máy chủ đã mở cho tài khoản ngoài. Phần nào dự án chưa mở (máy chủ trả 403) thì hiện lời báo của máy
 // chủ, không coi là lỗi. Tiền, đơn giá: máy chủ che thế nào hiện thế ấy; giao diện không tự tính.
 // GD-2 (docs/60): dùng bộ thành phần chung.
+// M12-12 (docs/58 mục A.4.4, A.6 số 4): bên giám sát có nút "Tiến độ" khi dự án bật cờ chia sẻ — bảng cây chỉ xem, không cột tiền.
 import { useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, Status, canDo, useLoad, type Me } from '../components/common';
 import { Button, ButtonLink, Card, DataTable, FormActions, Notice, PageHeader, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import {
-  contractTabsFor, DEDUCTION_LABELS, EXTERNAL_CONTRACT_TAB_LABELS, externalRolesOf, ISSUE_STATUS_LABELS, loadGated, passwordProblem,
-  type BoqView, type ContractRow, type ExternalContractTab, type Gated, type IssueRow, type SubPeriodDetail, type SubPeriodRow, type SuppliedView,
+  contractTabsFor, DEDUCTION_LABELS, delayLabel, EXTERNAL_CONTRACT_TAB_LABELS, externalRolesOf, indentedName, ISSUE_STATUS_LABELS, loadGated, passwordProblem,
+  type BoqView, type ContractRow, type ExternalContractTab, type Gated, type IssueRow, type SharedSchedule, type SharedScheduleTask, type SharedSchedules, type SubPeriodDetail, type SubPeriodRow, type SuppliedView,
 } from '../external/model';
 import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '../format';
 import { href } from '../router';
@@ -43,6 +44,65 @@ function GatedSection<T>({ path, children }: { path: string; children: (data: T)
 function PriceNote({ hidden }: { hidden?: boolean }) {
   if (!hidden) return null;
   return <p className="ui-chu-phu">Đơn giá và số tiền chưa được mở cho tài khoản của bạn ở dự án này nên không hiển thị.</p>;
+}
+
+// ------------------------------------------------------------ M12-12: tiến độ chỉ đọc
+
+const SHARED_TASK_COLUMNS: Column<SharedScheduleTask>[] = [
+  { key: 'ma', header: 'Mã', render: (t) => t.ma },
+  { key: 'ten', header: 'Công việc', wide: true, render: (t) => (t.loai === 'TOM_TAT' ? <strong>{indentedName(t)}</strong> : indentedName(t)) },
+  { key: 'batDau', header: 'Bắt đầu', render: (t) => formatDate(t.batDau) },
+  { key: 'ketThuc', header: 'Kết thúc', render: (t) => formatDate(t.ketThuc) },
+  { key: 'baseline', header: 'Kết thúc theo baseline', render: (t) => (t.baselineKetThuc ? formatDate(t.baselineKetThuc) : '—') },
+  { key: 'lech', header: 'Lệch (ngày)', numeric: true, render: (t) => (t.lechKetThucNgay === null ? '—' : String(t.lechKetThucNgay)) },
+  { key: 'keHoach', header: '% kế hoạch', numeric: true, render: (t) => formatRateBp(t.tyLeKeHoachPhanVan) },
+  { key: 'thucTe', header: '% thực tế', numeric: true, render: (t) => formatRateBp(t.tyLeThucTePhanVan) },
+  { key: 'chenhLech', header: 'Chênh lệch', numeric: true, render: (t) => formatRateBp(t.chenhLechPhanVan) },
+  { key: 'mucCham', header: 'Tình trạng', render: (t) => { const text = delayLabel(t); return text ? <StatusBadge tone={t.mucCham === 'DO' ? 'loi' : 'cho'}>{text}</StatusBadge> : ''; } },
+];
+
+function SharedScheduleCard({ schedule }: { schedule: SharedSchedule }) {
+  return (
+    <Card title={`${schedule.ten}${schedule.soHopDong ? ` – hợp đồng ${schedule.soHopDong}` : ''}`}>
+      <p className="ui-chu-phu">
+        Chỉ xem, tại ngày {formatDate(schedule.ngay)}. {schedule.moTaKieuSo}
+        {schedule.baseline ? ` (chụp ngày ${formatDate(schedule.baseline.ngayChup)})` : ''}. Thực tế {formatRateBp(schedule.tongHop.tyLeThucTePhanVan)}, kế hoạch{' '}
+        {formatRateBp(schedule.tongHop.tyLeKeHoachPhanVan)}.
+      </p>
+      <DataTable caption="Tiến độ chỉ xem" columns={SHARED_TASK_COLUMNS} rows={schedule.congViec} rowKey={(t) => t.id} rowTone={(t) => (t.mucCham ? 'cho' : undefined)} empty={{ title: 'Bản tiến độ chưa có công việc.' }} />
+      {schedule.moc.length > 0 && (
+        <p className="ui-chu-phu">
+          Mốc: {schedule.moc.map((m) => `${m.ten} (${formatDate(m.ngay)}${m.daDat ? ', đã đạt' : ''})`).join('; ')}.
+        </p>
+      )}
+      <p className="ui-chu-phu">{schedule.ghiChu}</p>
+    </Card>
+  );
+}
+
+/** Nút "Tiến độ" chỉ hiện khi dự án đã mở tiến độ cho tài khoản này (máy chủ trả 403 thì không hiện gì). */
+function SharedScheduleSection({ projectId }: { projectId: string }) {
+  const [open, setOpen] = useState(false);
+  const state = useLoad(() => loadGated<SharedSchedules>(`/du-an/${projectId}/tien-do/chia-se`), [projectId]);
+  const result = state.data;
+  if (!result || result.closed !== undefined) return null;
+  return (
+    <>
+      <div className="ui-nut-cuoi">
+        <Button variant="phu" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'Ẩn tiến độ' : 'Tiến độ'}
+        </Button>
+      </div>
+      {open &&
+        (result.data.banTienDo.length ? (
+          result.data.banTienDo.map((s) => <SharedScheduleCard key={s.id} schedule={s} />)
+        ) : (
+          <Notice tone="tin" passive>
+            Dự án chưa có bản tiến độ đang dùng của hợp đồng nhận thầu.
+          </Notice>
+        ))}
+    </>
+  );
 }
 
 // ------------------------------------------------------------ Trang dự án
@@ -87,6 +147,7 @@ export function ExternalProjectPage({ projectId, me }: { projectId: string; me: 
               Đề trình, hỏi đáp, tồn tại
             </ButtonLink>
           </div>
+          <SharedScheduleSection projectId={projectId} />
         </Card>
       )}
       <Card title="Hợp đồng">

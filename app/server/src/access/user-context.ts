@@ -37,6 +37,9 @@ export interface ExternalFeatureFlags {
   tuVanGiamSatXemHopDong: boolean;
   /** M23-5b (docs/56 mục 4.8): tư vấn giám sát xem sự cố an toàn của dự án (không chi tiết nhạy cảm). */
   tuVanGiamSatXemAnToan: boolean;
+  /** M12-12 (docs/58 mục A.4.4): chủ đầu tư, tư vấn giám sát xem tiến độ chỉ đọc của hợp đồng nhận thầu. */
+  chuDauTuXemTienDo: boolean;
+  tuVanGiamSatXemTienDo: boolean;
 }
 
 /** M29-9 (docs/62 mục 4.8): nhắn tin và gọi của tài khoản ngoài, bật theo từng dự án. Thiếu = tắt. */
