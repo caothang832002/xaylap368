@@ -13,8 +13,8 @@ import type { MilestoneBoard } from '../changes/model';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatQuantity } from '../format';
 import {
-  addHoliday, DEPENDENCY_LABELS, EMPTY_TASK_FORM, parentOptions, quantityRows, taskToForm, toBaselineEditPayload, toDependencyPayload, toQuantitiesPayload, toTaskPayload, weekdaysText,
-  type BaselineView, type CalendarView, type DependencyView, type QuantityRow, type ScheduleDetail, type ScheduleRow, type ScheduleTaskView, type TaskForm,
+  addHoliday, datesChanged, DEPENDENCY_LABELS, EMPTY_TASK_FORM, parentOptions, quantityRows, taskToForm, toBaselineEditPayload, toDependencyPayload, toQuantitiesPayload, toTaskPayload, weekdaysText,
+  type BaselineView, type CalendarView, type ChangeWarning, type DependencyView, type QuantityRow, type ScheduleDetail, type ScheduleRow, type ScheduleTaskView, type TaskForm,
 } from '../schedule/model';
 
 interface BoqLine {
@@ -64,9 +64,35 @@ export function TaskDialog({ detail, task, parentId, onClose, onSaved }: { detai
   const [form, setForm] = useState<TaskForm>(() => (task ? taskToForm(task) : { ...EMPTY_TASK_FORM, chaId: parentId ?? '' }));
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${detail.duAnId}/hang-muc`).catch(() => [] as WbsNode[]), [detail.duAnId]);
   const milestones = useLoad(() => (detail.hopDongId ? api.get<MilestoneBoard>(`/hop-dong/${detail.hopDongId}/moc`).then((b) => b.moc).catch(() => []) : Promise.resolve([])), [detail.hopDongId]);
-  const save = useSave(onSaved);
+  // M12-11 (docs/58 mục A.3, A.4.3): đổi ngày kế hoạch bằng form (cách sửa ngày trên điện thoại, nơi không có Gantt) — ô lý do, bản
+  // đang dùng bắt buộc (máy chủ kiểm theo cấu hình); máy chủ ghi lịch sử chỉnh và trả cảnh báo lúc lưu, hộp thoại hiện lại rồi mới đóng.
+  const [reason, setReason] = useState('');
+  const [savedWarnings, setSavedWarnings] = useState<ChangeWarning[] | null>(null);
+  const save = useSave(() => {});
   const summary = task?.loai === 'TOM_TAT';
   const set = (change: Partial<TaskForm>) => setForm((old) => ({ ...old, ...change }));
+  const changingDates = Boolean(task && !summary && datesChanged(task, form));
+  const reasonRequired = detail.trangThai === 'DANG_DUNG';
+
+  if (savedWarnings) {
+    return (
+      <Dialog
+        open
+        title="Đã lưu công việc"
+        onClose={onSaved}
+        footer={<Button onClick={onSaved}>Đã xem</Button>}
+      >
+        <Notice passive tone="cho">
+          Đã lưu ngày kế hoạch mới và ghi vào lịch sử chỉnh. Phần mềm không tự dời việc khác; các điểm cần xem lại:
+        </Notice>
+        <ul className="ui-canh-bao" aria-label="Cảnh báo khi đổi ngày">
+          {savedWarnings.map((w) => (
+            <li key={w.noiDung}>{w.noiDung}</li>
+          ))}
+        </ul>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
@@ -82,7 +108,14 @@ export function TaskDialog({ detail, task, parentId, onClose, onSaved }: { detai
           onSave={() =>
             save.run(async () => {
               const payload = toTaskPayload(form, summary);
-              return task ? api.put(`/cong-viec-tien-do/${task.id}`, payload) : api.post(`/tien-do/${detail.id}/cong-viec`, payload);
+              if (!task) {
+                await api.post(`/tien-do/${detail.id}/cong-viec`, payload);
+                onSaved();
+                return;
+              }
+              const result = await api.put<{ canhBaoDoiNgay?: ChangeWarning[] }>(`/cong-viec-tien-do/${task.id}`, { ...payload, ...(changingDates && reason.trim() ? { lyDo: reason.trim() } : {}) });
+              if (result?.canhBaoDoiNgay?.length) setSavedWarnings(result.canhBaoDoiNgay);
+              else onSaved();
             })
           }
         />
@@ -111,6 +144,15 @@ export function TaskDialog({ detail, task, parentId, onClose, onSaved }: { detai
           </SelectInput>
           <DateInput label={form.loai === 'MOC' ? 'Ngày của mốc' : 'Bắt đầu kế hoạch'} required value={form.batDau} onChange={(e) => set({ batDau: e.target.value })} />
           {form.loai !== 'MOC' && <DateInput label="Kết thúc kế hoạch" required value={form.ketThuc} onChange={(e) => set({ ketThuc: e.target.value })} />}
+          {changingDates && (
+            <TextArea
+              label="Lý do đổi ngày kế hoạch"
+              required={reasonRequired}
+              hint={reasonRequired ? 'Bản tiến độ đang dùng: bắt buộc ghi lý do. Lý do được lưu vào lịch sử chỉnh.' : 'Lý do được lưu vào lịch sử chỉnh.'}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
         </>
       )}
       <SelectInput label="Hạng mục của dự án" value={form.hangMucId} onChange={(e) => set({ hangMucId: e.target.value })}>

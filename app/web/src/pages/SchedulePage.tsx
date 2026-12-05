@@ -4,8 +4,10 @@
 //   không tự tính, không tự dời lịch.
 // - Nguy cơ trễ mốc hợp đồng lấy từ M11 (liên quan PL-27, CHUA-DOI-CHIEU): chỉ là cảnh báo, không chặn gì.
 // - Tiến độ không có số tiền (docs/48 mục 4.8). Nút chỉ ẩn bớt theo quyền; máy chủ vẫn là nơi quyết định.
+// M12-11 (docs/58 mục A.4.2, A.4.3, A.6 số 1): nút "Cột" (chọn, sắp cột theo người), ô chọn kiểu so, các cột mới do máy chủ tính,
+// kéo thả thanh Gantt có hộp xác nhận và lý do, thẻ Lịch sử chỉnh. Cột tiền chỉ hiện khi máy chủ báo người xem được đơn giá.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
-import { CalendarCheck, Camera, ChevronDown, ChevronRight, FileSpreadsheet, FileUp, Flag, Gauge, ListPlus, TriangleAlert } from 'lucide-react';
+import { CalendarCheck, Camera, Columns3, ChevronDown, ChevronRight, FileSpreadsheet, FileUp, Flag, Gauge, ListPlus, TriangleAlert } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { api, downloadFile } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
@@ -14,12 +16,14 @@ import { Breadcrumb, Button, ButtonLink, Card, Collapsible, DataTable, DateInput
 import { formatDate, formatRateBp } from '../format';
 import { href } from '../router';
 import {
-  baselineOption, comparedText, defaultSchedule, delayLabel, delayTone, SCALE_LABELS, scheduleOption, STATUS_LABELS, STATUS_TONE, toBaselinePayload, varianceText, visibleTasks,
-  type BaselineView, type GanttScale, type Progress, type ProgressTask, type ScheduleDetail, type ScheduleRow,
+  baselineOption, COMPARE_KIND_LABELS, COMPARE_KINDS, comparedText, defaultSchedule, delayLabel, delayTone, dragDates, SCALE_LABELS, SCHEDULE_COLUMN_LABELS, SCHEDULE_TABLE_CODE, scheduleOption, shownColumns, STATUS_LABELS, STATUS_TONE,
+  toBaselinePayload, varianceText, visibleTasks,
+  type BaselineView, type ColumnPreference, type CompareKind, type DragBox, type DragMode, type GanttScale, type Progress, type ProgressTask, type ScheduleColumn, type ScheduleDetail, type ScheduleRow,
 } from '../schedule/model';
+import { ChangeHistory, ColumnChooser, DragConfirm, NUMERIC_COLUMNS, scheduleCell } from './ScheduleBoardExtras';
 import { useNarrow } from '../schedule/useNarrow';
 import { BaselineEditDialog, ProjectCalendar, ScheduleManage, TaskDialog } from './ScheduleEdit';
-import { ScheduleGantt } from './ScheduleGantt';
+import { ScheduleGantt, type GanttDrag } from './ScheduleGantt';
 import { PeriodPlanTab } from './SchedulePeriodPlans';
 import { ScheduleTaskView } from './ScheduleTask';
 import type { TaskTab } from '../schedule/cost-center-model';
@@ -191,51 +195,49 @@ function Baselines({ detail, canEdit, canApprove, myId, onChanged }: { detail: S
   );
 }
 
-/** Máy tính: bảng cây bên trái, Gantt bên phải; hai bên cùng chiều cao dòng nên thẳng hàng. */
-function TreeAndGantt({ progress, rows, collapsed, toggle, scale, link }: { progress: Progress; rows: ProgressTask[]; collapsed: ReadonlySet<string>; toggle: (id: string) => void; scale: GanttScale; link: (taskId: string) => string }) {
+/** Máy tính: bảng cây bên trái (cột theo người dùng chọn), Gantt bên phải; hai bên cùng chiều cao dòng nên thẳng hàng. */
+function TreeAndGantt({ progress, rows, columns, collapsed, toggle, scale, link, drag }: { progress: Progress; rows: ProgressTask[]; columns: ScheduleColumn[]; collapsed: ReadonlySet<string>; toggle: (id: string) => void; scale: GanttScale; link: (taskId: string) => string; drag?: GanttDrag }) {
   const parents = new Set(progress.congViec.map((t) => t.chaId).filter(Boolean));
   return (
     <div className="ui-gantt">
       <Table className="ui-gantt-bang" aria-label="Cây công việc">
         <thead>
           <tr>
-            <th scope="col">Mã</th>
-            <th scope="col">Công việc</th>
-            <th scope="col" className="num">Kế hoạch %</th>
-            <th scope="col" className="num">Thực tế %</th>
-            <th scope="col">Chênh (điểm %)</th>
-            <th scope="col">Ngày kế hoạch</th>
-            <th scope="col">Ngày baseline</th>
+            {columns.map((c) => (
+              <th key={c} scope="col" className={NUMERIC_COLUMNS.has(c) ? 'num' : undefined}>
+                {SCHEDULE_COLUMN_LABELS[c]}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((t) => (
             <tr key={t.id} className={delayTone(t) ? `ui-dong-${delayTone(t)}` : undefined}>
-              <td>{t.ma}</td>
-              <td className="ui-gantt-ten" style={levelStyle(t.cap)}>
-                {parents.has(t.id) ? (
-                  <Button variant="chu" small className="ui-gantt-mo" aria-expanded={!collapsed.has(t.id)} aria-label={`${collapsed.has(t.id) ? 'Mở' : 'Thu gọn'} ${t.ten}`} onClick={() => toggle(t.id)}>
-                    {collapsed.has(t.id) ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
-                  </Button>
+              {columns.map((c) =>
+                c === 'ten' ? (
+                  <td key={c} className="ui-gantt-ten" style={levelStyle(t.cap)}>
+                    {parents.has(t.id) ? (
+                      <Button variant="chu" small className="ui-gantt-mo" aria-expanded={!collapsed.has(t.id)} aria-label={`${collapsed.has(t.id) ? 'Mở' : 'Thu gọn'} ${t.ten}`} onClick={() => toggle(t.id)}>
+                        {collapsed.has(t.id) ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                      </Button>
+                    ) : (
+                      <span className="ui-gantt-mo" aria-hidden="true" />
+                    )}
+                    <a href={link(t.id)} title={t.ten} className={t.loai === 'TOM_TAT' ? 'ui-gantt-tom-tat' : undefined}>
+                      {t.ten}
+                    </a>
+                  </td>
                 ) : (
-                  <span className="ui-gantt-mo" aria-hidden="true" />
-                )}
-                <a href={link(t.id)} title={t.ten} className={t.loai === 'TOM_TAT' ? 'ui-gantt-tom-tat' : undefined}>
-                  {t.ten}
-                </a>
-              </td>
-              <td className="num">{formatRateBp(t.tyLeKeHoachPhanVan)}</td>
-              <td className="num">{formatRateBp(t.tyLeThucTePhanVan)}</td>
-              <td>
-                <span className={delayTone(t) === 'loi' ? 'ui-chu-loi' : undefined}>{varianceText(t.chenhLechPhanVan)}</span> <DelayBadge task={t} />
-              </td>
-              <td>{t.loai === 'MOC' ? formatDate(t.batDau) : `${formatDate(t.batDau)} – ${formatDate(t.ketThuc)}`}</td>
-              <td>{t.baselineBatDau && t.baselineKetThuc ? (t.loai === 'MOC' ? formatDate(t.baselineBatDau) : `${formatDate(t.baselineBatDau)} – ${formatDate(t.baselineKetThuc)}`) : '—'}</td>
+                  <td key={c} className={NUMERIC_COLUMNS.has(c) ? 'num' : undefined}>
+                    {scheduleCell(c, t)}
+                  </td>
+                ),
+              )}
             </tr>
           ))}
         </tbody>
       </Table>
-      <ScheduleGantt tasks={rows} at={progress.ngay} scale={scale} link={link} />
+      <ScheduleGantt tasks={rows} at={progress.ngay} scale={scale} link={link} drag={drag} />
     </div>
   );
 }
@@ -265,8 +267,16 @@ function TreeList({ rows, link }: { rows: ProgressTask[]; link: (taskId: string)
 }
 
 /** Một bản tiến độ: đầu trang, ô số liệu, cây và Gantt, baseline. */
-function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadList }: { projectId: string; rows: ScheduleRow[]; schedule: ScheduleRow; taskId: string | null; taskTab?: TaskTab; me: (Me & { id?: string }) | null; reloadList: () => void }) {
+function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, boardTab, me, reloadList }: { projectId: string; rows: ScheduleRow[]; schedule: ScheduleRow; taskId: string | null; taskTab?: TaskTab; boardTab?: 'lich-su-chinh'; me: (Me & { id?: string }) | null; reloadList: () => void }) {
   const [baselineId, setBaselineId] = useState('');
+  const [compareKind, setCompareKind] = useState<CompareKind | ''>('');
+  const [choosingColumns, setChoosingColumns] = useState(false);
+  const [pending, setPending] = useState<{ box: DragBox; dates: { batDau: string; ketThuc?: string } } | null>(null);
+  const [dragError, setDragError] = useState<string | null>(null);
+  // Cột theo người (M12-10 `UserTablePreference`); chưa đọc được thì dùng cột mặc định ở máy.
+  const columnPref = useLoad(() => api.get<ColumnPreference>(`/tuy-chinh-bang/${SCHEDULE_TABLE_CODE}`).catch(() => null), []);
+  // Cấu hình kéo thả (bật/tắt); không đọc được thì để máy chủ quyết định khi thả.
+  const scheduleConfig = useLoad(() => api.get<{ keoTha?: { bat?: boolean } }>('/cau-hinh-tien-do').catch(() => null), []);
   const [at, setAt] = useState('');
   const [scale, setScale] = useState<GanttScale>('tuan');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -276,7 +286,7 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadL
   const canEdit = usePermission('TIEN_DO_SUA', projectId);
   const canApprove = usePermission('TIEN_DO_DUYET', projectId);
   const detail = useLoad(() => api.get<ScheduleDetail>(`/tien-do/${schedule.id}`), [schedule.id]);
-  const query = [baselineId ? `baselineId=${baselineId}` : '', at ? `ngay=${at}` : ''].filter(Boolean).join('&');
+  const query = [baselineId ? `baselineId=${baselineId}` : '', at ? `ngay=${at}` : '', compareKind ? `kieuSo=${compareKind}` : ''].filter(Boolean).join('&');
   const progress = useLoad(() => api.get<Progress>(`/tien-do/${schedule.id}/tinh-hinh${query ? `?${query}` : ''}`), [schedule.id, query]);
   const editable = schedule.trangThai !== 'LUU_TRU';
   const link = (id: string) => href(taskPath(projectId, schedule.id, id));
@@ -285,6 +295,22 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadL
     progress.reload();
     reloadList();
   };
+  const dragOn = canEdit && editable && scheduleConfig.data?.keoTha?.bat !== false && !narrow;
+  const drag: GanttDrag | undefined = dragOn
+    ? {
+        canDrag: (t) => t.loai !== 'TOM_TAT',
+        onDrop: (t: ProgressTask, mode: DragMode, days: number) => {
+          const dates = dragDates(t, mode, days);
+          if (!dates) return;
+          setDragError(null);
+          // Bước xem trước: máy chủ làm tròn ngày làm việc và tính cảnh báo, chưa ghi gì.
+          api
+            .post<DragBox>(`/cong-viec-tien-do/${t.id}/keo-tha`, { ...dates, xemTruoc: true })
+            .then((box) => setPending({ box, dates }))
+            .catch((e) => setDragError(errorText(e)));
+        },
+      }
+    : undefined;
   const toggle = (id: string) =>
     setCollapsed((old) => {
       const next = new Set(old);
@@ -316,6 +342,11 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadL
             {canEdit && editable && (
               <Button variant="phu" icon={<ListPlus />} onClick={() => setAdding(true)}>
                 Thêm công việc
+              </Button>
+            )}
+            {!narrow && (
+              <Button variant="phu" icon={<Columns3 />} onClick={() => setChoosingColumns(true)}>
+                Cột
               </Button>
             )}
             <ActionButton variant="phu" action={() => downloadFile(`/tien-do/${schedule.id}/xuat-excel`, `tien-do-${schedule.id.slice(0, 8)}.xlsx`)}>
@@ -353,6 +384,14 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadL
             </option>
           ))}
         </SelectInput>
+        <SelectInput label="Kiểu so" value={compareKind} onChange={(e) => setCompareKind(e.target.value as CompareKind | '')}>
+          <option value="">Mặc định (có baseline thì baseline so với thực tế)</option>
+          {COMPARE_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {COMPARE_KIND_LABELS[k]}
+            </option>
+          ))}
+        </SelectInput>
         <DateInput label="Xem tại ngày (trống là hôm nay)" value={at} onChange={(e) => setAt(e.target.value)} />
         {!narrow && (
           <SelectInput label="Tỷ lệ Gantt" value={scale} onChange={(e) => setScale(e.target.value as GanttScale)}>
@@ -365,9 +404,22 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadL
         )}
       </div>
 
+      <Tabs
+        label="Phần của bản tiến độ"
+        active={boardTab ?? 'bang'}
+        items={[
+          { id: 'bang', label: 'Bảng và Gantt', href: href(`du-an/${projectId}/tien-do/${schedule.id}`) },
+          { id: 'lich-su-chinh', label: 'Lịch sử chỉnh', href: href(`du-an/${projectId}/tien-do/${schedule.id}/lich-su-chinh`) },
+        ]}
+      />
+
+      {boardTab === 'lich-su-chinh' ? (
+        <ChangeHistory scheduleId={schedule.id} />
+      ) : (
       <Status state={progress}>
         {(p) => {
           const shown = visibleTasks(p.congViec, collapsed);
+          const columns = shownColumns(columnPref.data?.cot, Boolean(p.xemDuocTien));
           const total = p.tongHop;
           return (
             <>
@@ -378,6 +430,7 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadL
                 <Kpi label="Mốc hợp đồng nguy cơ trễ" value={total.soMocNguyCoTre} tone={total.soMocNguyCoTre ? 'loi' : 'dat'} note={total.soMocNguyCoTre ? 'theo ngày hiện hành của mốc' : 'không có'} icon={<Flag />} />
               </KpiRow>
               <Notice passive tone="tin">
+                {p.moTaKieuSo ? `Kiểu so: ${p.moTaKieuSo}. ` : ''}
                 {comparedText(p)} {p.ghiChu} Ngưỡng chậm: vàng từ {p.nguong.chamVangDiem} điểm %, đỏ từ {p.nguong.chamDoDiem} điểm % hoặc quá ngày kết thúc kế hoạch.
               </Notice>
               {p.canhBao.length > 0 && (
@@ -398,12 +451,43 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, me, reloadL
               ) : narrow ? (
                 <TreeList rows={shown} link={link} />
               ) : (
-                <TreeAndGantt progress={p} rows={shown} collapsed={collapsed} toggle={toggle} scale={scale} link={link} />
+                <>
+                  {dragOn && <p className="ui-chu-phu ui-chu-nho">Kéo thân thanh trên Gantt để dời công việc, kéo mép phải để đổi ngày kết thúc; thả ra sẽ có hộp xác nhận, chưa lưu gì.</p>}
+                  {dragError && (
+                    <Notice tone="loi" passive>
+                      {dragError}
+                    </Notice>
+                  )}
+                  <TreeAndGantt progress={p} rows={shown} columns={columns} collapsed={collapsed} toggle={toggle} scale={scale} link={link} drag={drag} />
+                </>
               )}
             </>
           );
         }}
       </Status>
+      )}
+      {choosingColumns && (
+        <ColumnChooser
+          pref={columnPref.data ?? null}
+          canSeeMoney={Boolean(progress.data?.xemDuocTien)}
+          onClose={() => setChoosingColumns(false)}
+          onSaved={() => {
+            setChoosingColumns(false);
+            columnPref.reload();
+          }}
+        />
+      )}
+      {pending && (
+        <DragConfirm
+          box={pending.box}
+          dates={pending.dates}
+          onClose={() => setPending(null)}
+          onSaved={() => {
+            setPending(null);
+            reload();
+          }}
+        />
+      )}
 
       <Status state={detail}>{(d) => <Baselines detail={d} canEdit={canEdit && editable} canApprove={canApprove} myId={me?.id ?? null} onChanged={reload} />}</Status>
       {/* M12-4b: ngày nghỉ riêng của dự án; đổi tên, lưu trữ, xóa bản tiến độ. */}
@@ -471,6 +555,7 @@ export function ScheduleProjectPage({
   scheduleId,
   taskId,
   taskTab,
+  boardTab,
   tab = 'tien-do',
   planId = null,
 }: {
@@ -478,6 +563,7 @@ export function ScheduleProjectPage({
   scheduleId: string | null;
   taskId: string | null;
   taskTab?: TaskTab;
+  boardTab?: 'lich-su-chinh';
   tab?: 'tien-do' | 'ke-hoach-ky';
   planId?: string | null;
 }) {
@@ -534,7 +620,7 @@ export function ScheduleProjectPage({
                 <Status state={chosen}>
                   {(schedule) => schedule && (
                     <>
-                      <ScheduleBoard key={schedule.id} projectId={projectId} rows={all} schedule={schedule} taskId={taskId} taskTab={taskTab} me={me.data} reloadList={list.reload} />
+                      <ScheduleBoard key={schedule.id} projectId={projectId} rows={all} schedule={schedule} taskId={taskId} taskTab={taskTab} boardTab={boardTab} me={me.data} reloadList={list.reload} />
                       {canEdit && !taskId && (
                         <Collapsible title="Lập bản tiến độ mới">
                           <CreateSchedule
