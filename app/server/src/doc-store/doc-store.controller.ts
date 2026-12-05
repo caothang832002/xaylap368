@@ -5,7 +5,8 @@
 // M28-2: kiểm loại tệp theo chữ ký đầu tệp, chống trùng, lưu một lần, mục lục ZIP, ban hành – khóa – thay thế, sửa sau ban hành,
 // giữ hồ sơ, đến hạn lưu trữ (file-check.ts, lifecycle.ts). M28-2b: đề nghị hủy, hủy tệp (disposal.controller.ts). M28-2c: gói nén thư mục
 // kho công ty, đơn vị (store-zip.ts); nhánh dự án M27 dùng chung kiểm tệp, chống trùng, lưu một lần; mốc kết thúc dự án (lifecycle.ts). Chưa có: văn thư (M28-3, M28-4);
-// trích chữ (M28-6); chia sẻ ra ngoài và nhật ký truy cập theo độ mật (M28-8). Tài khoản ngoài không dùng được đường dẫn nào ở đây.
+// trích chữ (M28-6). M28-8: xem chi tiết, xem trực tuyến, tải tài liệu HAN_CHE/MAT ghi AccessLog HO_SO_MAT (access-log.ts); chia sẻ ra
+// ngoài ở share.controller.ts. Tài khoản ngoài không dùng được đường dẫn nào ở đây (chỉ đường dẫn kho-ho-so/duoc-chia-se của share.controller).
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -43,6 +44,7 @@ import type { UploadedBlob } from '../dossiers/store-file.js';
 import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
 import { checkStoreFile, computeRetentionUntil, markDueDocuments, retentionAnchors, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import { buildStoreZip } from './store-zip.js';
+import { logConfidentialDocument } from './access-log.js';
 import { collectCorrespondence, storeFolderCorrespondenceWhere } from '../correspondence/collect.js';
 import {
   documentVisibility,
@@ -772,6 +774,8 @@ export class DocStoreController {
   @Get('kho-ho-so/tai-lieu/:documentId')
   async getDocument(@CurrentUser() me: UserContext, @Param('documentId') documentId: string) {
     const { document, download } = await this.documentOr404(me, documentId);
+    // M28-8 (docs/61 mục 4.10): xem tài liệu HAN_CHE/MAT ghi nhật ký truy cập.
+    await logConfidentialDocument(this.prisma, me, document, { kind: 'XEM_NHAY_CAM', path: `/api/kho-ho-so/tai-lieu/${document.id}`, action: 'XEM_CHI_TIET' });
     const [view] = await this.viewDocuments([document]);
     return { ...view!, duocTai: download };
   }
@@ -831,9 +835,17 @@ export class DocStoreController {
     return view!;
   }
 
-  /** Tải tệp một phiên bản. Mọi phạm vi. Chỉ định mức XEM không tải được. Mã băm lệch → lỗi toàn vẹn. */
+  /**
+   * Tải tệp một phiên bản. Mọi phạm vi. Chỉ định mức XEM không tải được. Mã băm lệch → lỗi toàn vẹn.
+   * M28-8: `?xem=1` trả tệp để xem trực tuyến (inline). Tài liệu HAN_CHE/MAT: xem ghi XEM_NHAY_CAM, tải ghi XUAT_NHAY_CAM nhóm HO_SO_MAT.
+   */
   @Get('kho-ho-so/tai-lieu/:documentId/phien-ban/:versionId/tep')
-  async downloadVersion(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Param('versionId') versionId: string): Promise<StreamableFile> {
+  async downloadVersion(
+    @CurrentUser() me: UserContext,
+    @Param('documentId') documentId: string,
+    @Param('versionId') versionId: string,
+    @Query('xem') xem?: string,
+  ): Promise<StreamableFile> {
     const { document, download } = await this.documentOr404(me, documentId);
     uuidOr404(versionId, 'Không tìm thấy tệp.');
     const version = document.versions.find((item) => item.id === versionId);
@@ -854,9 +866,14 @@ export class DocStoreController {
       });
       throw new InternalServerErrorException('Tệp lưu trữ không khớp mã băm (lỗi toàn vẹn) — báo quản trị.');
     }
+    const inline = xem === '1' || xem === 'true';
+    await logConfidentialDocument(this.prisma, me, document, {
+      kind: inline ? 'XEM_NHAY_CAM' : 'XUAT_NHAY_CAM', path: `/api/kho-ho-so/tai-lieu/${document.id}/phien-ban/${version.id}/tep`,
+      versionId: version.id, action: inline ? 'XEM_TRUC_TUYEN' : 'TAI_TEP',
+    });
     return new StreamableFile(bytes, {
       type: file.mimeType,
-      disposition: `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+      disposition: `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
     });
   }
 

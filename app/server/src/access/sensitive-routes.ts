@@ -3,7 +3,7 @@
 // nhạy cảm thì thêm một dòng ở đây. Bài kiểm thử tests/server/access-log.test.ts soát mọi đường dẫn xuất tệp ("xuat-excel",
 // gói tệp) đều đã được phân loại ở đây hoặc ở NON_SENSITIVE_EXPORTS (có lý do).
 
-export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI' | 'HO_SO_MAT';
+export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI' | 'HO_SO_MAT' | 'HO_SO_CHIA_SE_NGOAI';
 
 export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   DON_GIA: 'Đơn giá, giá trị',
@@ -19,8 +19,11 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   // M29-11 (docs/62 mục 4.9; PL-75): xem danh sách bản ghi âm, ghi hình cuộc gọi. Ghi ở src/chat/chat.controller.ts.
   GHI_AM_CUOC_GOI: 'Ghi âm, ghi hình cuộc gọi',
   // M28-2c (docs/61 mục 4.10): gói tệp kho công ty, đơn vị có tài liệu độ mật nội bộ HAN_CHE hoặc MAT. Ghi ở
-  // src/doc-store/doc-store.controller.ts (phụ thuộc độ mật từng tài liệu, không theo đường dẫn). Xem, tải từng tài liệu: M28-8.
+  // src/doc-store/doc-store.controller.ts (phụ thuộc độ mật từng tài liệu, không theo đường dẫn). M28-8: xem, tải từng tài liệu HAN_CHE/MAT
+  // (kho, hồ sơ dự án M27, đường dẫn tệp chung) và gói hồ sơ dự án có tài liệu HAN_CHE/MAT — ghi bằng src/doc-store/access-log.ts.
   HO_SO_MAT: 'Hồ sơ hạn chế, mật',
+  // M28-8 (docs/61 mục 4.10): tài khoản ngoài mở, tải tài liệu được chia sẻ (DocumentShare). Ghi ở src/doc-store/share.controller.ts.
+  HO_SO_CHIA_SE_NGOAI: 'Hồ sơ chia sẻ cho tài khoản ngoài',
 };
 
 /** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, yêu cầu báo giá, báo giá, kế hoạch kỳ, báo cáo dựng sẵn. */

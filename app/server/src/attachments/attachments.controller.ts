@@ -27,6 +27,7 @@ import { ExternalAllowed, externalAttachmentAllowed, externalFeatureOn, BEN_GIAM
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { documentFileVisible } from '../doc-store/access.js';
+import { logConfidentialVersion } from '../doc-store/access-log.js';
 import { cameraPhotoClass, canReadFieldPhoto, lookupCameraKinds } from '../overview/field-photos.js';
 import { REPORT_SETTING_KEY, reportConfigOf } from '../reports/report-config.js';
 import { canAccessSavedReportRun } from '../reports/reports.controller.js';
@@ -458,6 +459,9 @@ export class AttachmentsController {
     const { attachment, content, cameraClass } = await this.load(me, id);
     await this.assertIntact(me, attachment, content, `/api/tep/${attachment.id}/ban-xem`);
     await this.logCameraView(me, attachment, cameraClass, `/api/tep/${attachment.id}/ban-xem`);
+    if (attachment.entityType === 'ProjectDocumentVersion') {
+      await logConfidentialVersion(this.prisma, me, attachment.entityId, { kind: 'XEM_NHAY_CAM', path: `/api/tep/${attachment.id}/ban-xem`, action: 'XEM_TRUC_TUYEN' });
+    }
     let key = attachment.stampedStorageKey;
     const cfg = await anhHienTruongConfig(this.prisma);
     if (!key && attachment.mimeType.startsWith('image/') && cfg.inDauBanXem) {
@@ -592,6 +596,10 @@ export class AttachmentsController {
     await this.assertIntact(me, attachment, content, `/api/tep/${attachment.id}`);
     // TQ-4 / M24 (PL-17): mở ảnh camera có người thì ghi nhật ký trước khi trả byte.
     await this.logCameraView(me, attachment, cameraClass, `/api/tep/${attachment.id}`);
+    // M28-8 (docs/61 mục 4.10): tệp phiên bản tài liệu HAN_CHE/MAT tải qua đường dẫn chung cũng ghi nhật ký.
+    if (attachment.entityType === 'ProjectDocumentVersion') {
+      await logConfidentialVersion(this.prisma, me, attachment.entityId, { kind: 'XUAT_NHAY_CAM', path: `/api/tep/${attachment.id}`, action: 'TAI_TEP' });
+    }
     return new StreamableFile(content, {
       type: attachment.mimeType,
       disposition: `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`,
