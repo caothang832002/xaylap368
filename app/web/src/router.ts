@@ -121,6 +121,10 @@ export type Route =
   | { page: 'cau-hinh-giao-viec' }
   | { page: 'khoi-luong-viec' }
   | { page: 'chuyen-giao-viec'; id: string | null; lap: boolean }
+  | { page: 'cuoc-hop' }
+  | { page: 'lap-cuoc-hop' }
+  | { page: 'sua-cuoc-hop'; id: string }
+  | { page: 'chi-tiet-cuoc-hop'; id: string }
   | { page: 'nhan-su' }
   | { page: 'hop-dong-lao-dong' }
   | { page: 'cau-hinh-nhan-su' }
@@ -362,6 +366,15 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an-mau') return { page: 'du-an-mau' };
   // M29-6: tin nhắn trên máy tính — danh sách hoặc một cuộc.
   if (parts[0] === 'tin-nhan') return { page: 'tin-nhan', id: parts[1] ?? null };
+  // M30-10 (docs/63 mục 6.6): cuộc họp — danh sách, lập, sửa, chi tiết. Query (duAnId) nằm trên hash, không thuộc route.
+  if ((parts[0] ?? '').split('?')[0] === 'cuoc-hop') {
+    const second = parts[1]?.split('?')[0];
+    const third = parts[2]?.split('?')[0];
+    if (!second) return { page: 'cuoc-hop' };
+    if (second === 'lap') return { page: 'lap-cuoc-hop' };
+    if (third === 'sua') return { page: 'sua-cuoc-hop', id: second };
+    return { page: 'chi-tiet-cuoc-hop', id: second };
+  }
   return { page: 'du-an' };
 }
 

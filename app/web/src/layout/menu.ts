@@ -100,6 +100,8 @@ export const MENU: MenuGroup[] = [
       // M30-7 (docs/63 mục 6.3, 6.4): khối lượng việc (người × ngày) và chuyển giao việc hàng loạt. Ai xem được ai do máy chủ quyết định.
       { id: 'khoi-luong-viec', label: 'Khối lượng việc', icon: Scale, path: () => 'cong-viec/khoi-luong', pages: ['khoi-luong-viec'], anyPermission: ['GIAO_VIEC'] },
       { id: 'chuyen-giao-viec', label: 'Chuyển giao việc', icon: ArrowRightLeft, path: () => 'cong-viec/chuyen-giao', pages: ['chuyen-giao-viec'], anyPermission: ['GIAO_VIEC'] },
+      // M30-10 (docs/63 mục 6.6): cuộc họp trong nhóm Công việc. Tài khoản ngoài không thấy (không khai báo externalRoles).
+      { id: 'cuoc-hop', label: 'Cuộc họp', icon: CalendarRange, path: () => 'cuoc-hop', pages: ['cuoc-hop', 'lap-cuoc-hop', 'sua-cuoc-hop', 'chi-tiet-cuoc-hop'], anyPermission: ['CUOC_HOP_LAP', 'CUOC_HOP_XEM_TOAN_CONG_TY'] },
       { id: 'viec-dinh-ky', label: 'Việc định kỳ', icon: Repeat, path: () => 'cong-viec/dinh-ky', pages: ['viec-dinh-ky', 'mau-viec'], anyPermission: ['GIAO_VIEC'] },
       // M20-5 (docs/53 mục 6.2): báo cáo định kỳ trong nhóm Công việc, không cần chọn dự án; tài khoản ngoài bị chặn.
       { id: 'bao-cao-dinh-ky', label: 'Báo cáo định kỳ', icon: FileSpreadsheet, path: () => 'bao-cao-dinh-ky', pages: ['bao-cao-dinh-ky', 'chi-tiet-bao-cao-dinh-ky', 'mau-bao-cao-dinh-ky'], anyPermission: ['GIAO_VIEC'] },

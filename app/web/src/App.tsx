@@ -73,6 +73,9 @@ import { WorkBoardPage } from './pages/WorkBoardPage';
 import { WorkConfigPage } from './pages/WorkConfigPage';
 import { WorkloadPage } from './pages/WorkloadPage';
 import { WorkTransferPage } from './pages/WorkTransferPage';
+import { MeetingDetailPage } from './pages/MeetingDetailPage';
+import { MeetingFormPage } from './pages/MeetingFormPage';
+import { MeetingListPage } from './pages/MeetingListPage';
 import { WorkDetailPage } from './pages/WorkDetailPage';
 import { WorkInboxPage } from './pages/WorkInboxPage';
 import { WorkRecurringDetailPage, WorkRecurringPage } from './pages/WorkRecurringPage';
@@ -329,6 +332,11 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {/* M30-7: khối lượng việc, chuyển giao việc hàng loạt. */}
       {route.page === 'khoi-luong-viec' && page && <WorkloadPage />}
       {route.page === 'chuyen-giao-viec' && page && <WorkTransferPage key={`${route.id ?? ''}-${route.lap}`} id={route.id} lap={route.lap} />}
+      {/* M30-10: cuộc họp. Tài khoản ngoài bị chặn bởi `page`. */}
+      {route.page === 'cuoc-hop' && page && <MeetingListPage />}
+      {route.page === 'lap-cuoc-hop' && page && <MeetingFormPage id={null} />}
+      {route.page === 'sua-cuoc-hop' && page && <MeetingFormPage key={route.id} id={route.id} />}
+      {route.page === 'chi-tiet-cuoc-hop' && page && <MeetingDetailPage key={route.id} id={route.id} />}
       {/* M19-8: nhân sự — danh sách nhân viên, chi tiết bảy thẻ, lập/sửa hồ sơ, hợp đồng lao động, cấu hình nhân sự. */}
       {route.page === 'nhan-su' && page && <EmployeesPage />}
       {route.page === 'hop-dong-lao-dong' && page && <LaborContractsPage />}

@@ -11,6 +11,7 @@ import { formatDate, formatMoney, label } from '../format';
 import { UpcomingMovesCard } from './DispatchPage';
 import { href } from '../router';
 import { ContractCreateForm, goTo, PersonnelCreateForm, ProjectCreateForm } from './CreateForms';
+import { ProjectMeetingsCard } from './MeetingBlocks';
 import { ProjectSetupCard } from './ProjectSetupCard';
 import { SiteLocationCard } from '../evidence/SiteLocationCard';
 import { ProjectSafetyKpis } from './SafetyPage';
@@ -140,6 +141,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
               }
             />
             <ProjectSetupCard projectId={id} />
+            <ProjectMeetingsCard projectId={id} />
             <KpiRow>
               <Kpi label="Giá trị của 368" value={report.data ? `${formatMoney(report.data.tongGiaTri368)} đ` : '…'} note="chỉ tính phần việc của 368" icon={<Wallet />} />
               <Kpi label="Hợp đồng" value={contracts.data ? contracts.data.length : '…'} tone="tin" icon={<FileText />} />

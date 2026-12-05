@@ -8,6 +8,7 @@ import { Avatar, Button, ButtonLink, Card, EmptyState, Kpi, KpiRow, Notice, Page
 import { formatDate } from '../format';
 import { href } from '../router';
 import { useWorkingProject } from '../layout/working-project';
+import { TodayMeetings } from './MeetingBlocks';
 import {
   GROUP_LABELS,
   HOME_PAGE_LABELS,
@@ -89,6 +90,7 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
   return (
     <section>
       <PageHeader title="Hôm nay">Việc đến hạn, đang chờ bạn và kế hoạch tuần của dự án bạn có vai trò.</PageHeader>
+      <TodayMeetings />
       <HomePreference />
       <Status state={board}>
         {(data) => {
