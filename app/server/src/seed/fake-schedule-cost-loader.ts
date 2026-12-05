@@ -102,7 +102,8 @@ export async function loadScheduleAndCost(api: ApiClient, ctx: ScheduleCostSeedC
   // Kế hoạch hiện tại lệch baseline: lùi ngày kết thúc một công việc (baseline đã duyệt giữ nguyên).
   if (td.doiSauBaseline) {
     const t = (td.congViec as Json[]).find((x) => x.khoa === td.doiSauBaseline.khoa);
-    await call(tokens.siteManager, 'PUT', `/cong-viec-tien-do/${taskIds[t.khoa]}`, { ten: t.ten, batDau: t.batDau, ketThuc: td.doiSauBaseline.ketThuc });
+    // M12-11: bản đang dùng đổi ngày bằng form phải có lý do (ghi vào lịch sử chỉnh).
+    await call(tokens.siteManager, 'PUT', `/cong-viec-tien-do/${taskIds[t.khoa]}`, { ten: t.ten, batDau: t.batDau, ketThuc: td.doiSauBaseline.ketThuc, lyDo: td.doiSauBaseline.ghiChu ?? 'Điều chỉnh sau baseline (dữ liệu giả lập)' });
   }
 
   // 3. Dự toán nội bộ: phòng hợp đồng lập, ghi dòng, trình; giám đốc dự án duyệt.

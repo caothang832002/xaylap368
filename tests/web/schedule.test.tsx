@@ -212,12 +212,13 @@ describe('M12-4: màn hình Tiến độ trên máy tính', () => {
 
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(4);
-    expect(rows[1]).toHaveTextContent('1.1Cọc khoan nhồi trụ T1 (giả lập)100%55%−45 Quá ngày02/11/2026 – 14/11/202602/11/2026 – 14/11/2026');
+    // M12-11: cột theo tùy chỉnh của người dùng; chưa đọc được tùy chỉnh thì dùng cột mặc định (Mã, Công việc, Bắt đầu, Kết thúc, Thời lượng, %, chênh…).
+    expect(rows[1]).toHaveTextContent('1.1Cọc khoan nhồi trụ T1 (giả lập)02/11/202614/11/202612100%55%−45 Quá ngày');
     expect(rows[1]).toHaveClass('ui-dong-loi');
     expect(rows[2]).toHaveClass('ui-dong-cho');
     expect(rows[2]).toHaveTextContent('36,67%20%−16,67 Chậm');
-    // Mốc: một ngày; không có trong baseline đang so thì cột baseline để trống.
-    expect(rows[3]).toHaveTextContent('2Bàn giao mặt bằng đợt 2 (giả lập)0%0%0 01/12/2026—');
+    // Mốc: một ngày (không có ngày kết thúc, thời lượng).
+    expect(rows[3]).toHaveTextContent('2Bàn giao mặt bằng đợt 2 (giả lập)01/12/2026——0%0%0');
     expect(rows[3].className).toBe('');
     expect(within(rows[1]).getByRole('link', { name: 'Cọc khoan nhồi trụ T1 (giả lập)' })).toHaveAttribute('href', '#/du-an/p1/tien-do/s1/viec/t2');
 

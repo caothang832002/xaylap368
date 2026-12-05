@@ -266,10 +266,15 @@ export class ScheduleController {
     assertScheduleEditable(schedule);
     const input = parseInput(TaskInput, body);
     const data = await this.taskData(scoped, schedule, input, before);
-    // M12-10 (docs/58 mục A.3): đổi ngày kế hoạch bằng form ghi một dòng lịch sử chỉnh kèm cảnh báo lúc lưu. Lý do chưa bắt buộc ở
-    // đường dẫn này (form cũ chưa có ô lý do) — màn hình M12-11 thêm ô lý do cho bản đang dùng.
+    // M12-10 (docs/58 mục A.3): đổi ngày kế hoạch bằng form ghi một dòng lịch sử chỉnh kèm cảnh báo lúc lưu.
+    // M12-11 (docs/58 mục A.3, A.4.3): màn hình đã có ô lý do, nên bản ĐANG_DUNG phải có lý do khi đổi ngày bằng form (cùng cấu hình
+    // `tienDo.keoTha.buocLyDoKhiDangDung` với kéo thả). Bản nháp không bắt buộc.
     const datesChanged = data.kind !== 'TOM_TAT' && (data.plannedStart.getTime() !== before.plannedStart.getTime() || data.plannedEnd.getTime() !== before.plannedEnd.getTime());
-    const warnings = datesChanged ? await dateChangeWarnings(scoped, (await projectCalendar(this.prisma, scoped, schedule.projectId)).calendar, schedule, { id: before.id, name: data.name, kind: data.kind, milestoneId: data.milestoneId }, data.plannedStart, data.plannedEnd, today()) : [];
+    const project = datesChanged ? await projectCalendar(this.prisma, scoped, schedule.projectId) : null;
+    if (project && schedule.status === 'DANG_DUNG' && project.config.keoTha.buocLyDoKhiDangDung && !input.lyDo) {
+      throw new BadRequestException('Bản tiến độ đang dùng: phải ghi lý do khi đổi ngày kế hoạch.');
+    }
+    const warnings = project ? await dateChangeWarnings(scoped, project.calendar, schedule, { id: before.id, name: data.name, kind: data.kind, milestoneId: data.milestoneId }, data.plannedStart, data.plannedEnd, today()) : [];
     await scoped.$transaction(async (tx) => {
       const after = await tx.scheduleTask.update({ where: { id: taskId }, data: { ...data, sortOrder: input.thuTu ?? before.sortOrder } });
       await normalizeTree(tx, schedule.id);
@@ -283,7 +288,8 @@ export class ScheduleController {
       }
       await writeAudit(tx, { entityType: 'ScheduleTask', entityId: taskId, action: 'SUA', projectId: schedule.projectId, userId: me.userId, before, after });
     });
-    return this.taskView(scoped, schedule, taskId);
+    // M12-11: trả kèm cảnh báo lúc lưu (phụ thuộc, trễ mốc, ngoài thời hạn) để form báo lại — chỉ báo, không chặn.
+    return { ...(await this.taskView(scoped, schedule, taskId)), canhBaoDoiNgay: warnings };
   }
 
   /** Xóa công việc chưa có việc con. Phụ thuộc, dòng khối lượng của việc bị xóa theo; baseline đã chụp giữ nguyên. */

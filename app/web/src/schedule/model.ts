@@ -125,6 +125,19 @@ export interface ProgressTask {
   mocHopDong: { id: string; ma: string | null; ten: string; ngayHienHanh: string; soNgayDaGiaHan: number; daDat: boolean; nguyCoTre: boolean } | null;
   khoiLuong: QuantityLine[];
   canhBao: string[];
+  // M12-10 (docs/58 mục A.4.2): cột mới tại ngày xem — máy chủ tính, màn hình chỉ hiện (thiếu thì hiện "—").
+  lechBatDauNgay?: number | null;
+  soNgayDaQua?: number;
+  soNgayDat?: number;
+  chenhLechNgay?: number;
+  khoiLuongKeHoach?: string | null;
+  khoiLuongCanDat?: string | null;
+  khoiLuongThucTe?: string | null;
+  chenhLechKhoiLuong?: string | null;
+  /** Tiền: `null` khi người xem không xem được đơn giá (che như BOQ). */
+  thanhTienKeHoach?: string | number | null;
+  thanhTienThucTe?: string | number | null;
+  thanhTienConLai?: string | number | null;
 }
 
 export interface Progress {
@@ -135,6 +148,10 @@ export interface Progress {
   trangThai: ScheduleStatus;
   ngay: string;
   soVoi: { loai: 'BASELINE'; baseline: BaselineView } | { loai: 'KE_HOACH_HIEN_TAI'; baseline: null };
+  /** M12-10: kiểu so đang dùng và câu mô tả (gồm tên baseline); có xem được cột tiền không. */
+  kieuSo?: CompareKind;
+  moTaKieuSo?: string;
+  xemDuocTien?: boolean;
   nguong: { chamVangDiem: number; chamDoDiem: number };
   tongHop: { tyLeThucTePhanVan: number; tyLeKeHoachPhanVan: number; chenhLechPhanVan: number; soViecCham: number; soViecChamDo: number; soMocNguyCoTre: number };
   congViec: ProgressTask[];
@@ -565,3 +582,169 @@ export function toBaselineEditPayload(form: { ten: string; lyDo: string; thayDoi
   return { ten: form.ten.trim(), lyDo: form.lyDo.trim(), thayDoiCanCuId: form.thayDoiCanCuId || null };
 }
 
+
+// ---------------------------------------------------------------- M12-11: cột tùy chỉnh, kiểu so, kéo thả, lịch sử chỉnh (docs/58 mục A.4.2, A.4.3, A.6 số 1)
+// Mọi số trong cột do máy chủ tính (M12-10). Kéo thả ở đây chỉ đổi số điểm ảnh ra số ngày lịch; máy chủ làm tròn về ngày làm việc,
+// tính cảnh báo (phụ thuộc, trễ mốc hợp đồng M11 — PL-27, CHUA-DOI-CHIEU), và chỉ ghi khi người dùng bấm Lưu trong hộp xác nhận.
+
+export const COMPARE_KINDS = ['HIEN_TAI_THUC_TE', 'HIEN_TAI_BASELINE', 'BASELINE_THUC_TE'] as const;
+export type CompareKind = (typeof COMPARE_KINDS)[number];
+export const COMPARE_KIND_LABELS: Record<CompareKind, string> = {
+  HIEN_TAI_THUC_TE: 'Kế hoạch hiện tại so với thực tế',
+  HIEN_TAI_BASELINE: 'Kế hoạch hiện tại so với baseline',
+  BASELINE_THUC_TE: 'Baseline so với thực tế',
+};
+
+/** Mã cột của bảng tiến độ — trùng với danh sách của máy chủ (`SCHEDULE_COLUMNS`, mã bảng `tien-do`). */
+export const SCHEDULE_TABLE_CODE = 'tien-do';
+export const SCHEDULE_COLUMN_LABELS = {
+  ma: 'Mã',
+  ten: 'Công việc',
+  batDau: 'Bắt đầu',
+  ketThuc: 'Kết thúc',
+  thoiLuong: 'Thời lượng (ngày)',
+  baselineBatDau: 'Bắt đầu baseline',
+  baselineKetThuc: 'Kết thúc baseline',
+  lechBatDau: 'Lệch bắt đầu (ngày)',
+  lechKetThuc: 'Lệch kết thúc (ngày)',
+  tyLeKeHoach: 'Kế hoạch %',
+  tyLeThucTe: 'Thực tế %',
+  chenhLech: 'Chênh (điểm %)',
+  soNgayDaQua: 'Số ngày đã qua',
+  khoiLuongKeHoach: 'KL kế hoạch',
+  khoiLuongCanDat: 'KL cần đạt đến ngày xem',
+  khoiLuongThucTe: 'KL thực tế',
+  chenhLechKhoiLuong: 'Chênh lệch KL',
+  soNgayDat: 'Số ngày đạt theo KL',
+  chenhLechNgay: 'Chênh lệch ngày',
+  thanhTienKeHoach: 'Thành tiền kế hoạch',
+  thanhTienThucTe: 'Thành tiền thực tế',
+  thanhTienConLai: 'Thành tiền còn lại',
+  duKienKetThuc: 'Dự kiến kết thúc',
+  mocHopDong: 'Mốc hợp đồng',
+} as const;
+export type ScheduleColumn = keyof typeof SCHEDULE_COLUMN_LABELS;
+export const SCHEDULE_COLUMNS = Object.keys(SCHEDULE_COLUMN_LABELS) as ScheduleColumn[];
+/** Cột tiền: chỉ hiện khi máy chủ báo người xem được đơn giá (`xemDuocTien`). */
+export const MONEY_COLUMNS: readonly ScheduleColumn[] = ['thanhTienKeHoach', 'thanhTienThucTe', 'thanhTienConLai'];
+/** Dùng khi chưa đọc được tùy chỉnh cột (máy chủ trả cột mặc định của cấu hình `tienDo.cotMacDinh`). */
+export const FALLBACK_COLUMNS: readonly ScheduleColumn[] = ['ma', 'ten', 'batDau', 'ketThuc', 'thoiLuong', 'tyLeKeHoach', 'tyLeThucTe', 'chenhLech', 'khoiLuongCanDat', 'chenhLechKhoiLuong', 'chenhLechNgay'];
+
+export interface ColumnPreference {
+  maBang: string;
+  cot: string[];
+  macDinh: boolean;
+  cotMacDinh: string[];
+  cotCoThe: string[];
+}
+
+const isColumn = (c: string): c is ScheduleColumn => Object.prototype.hasOwnProperty.call(SCHEDULE_COLUMN_LABELS, c);
+
+/** Cột sẽ hiện: theo thứ tự người dùng chọn, bỏ mã lạ; "Công việc" luôn có (chỗ mở/thu gọn cây); cột tiền bỏ khi không xem được. */
+export function shownColumns(chosen: readonly string[] | null | undefined, canSeeMoney: boolean): ScheduleColumn[] {
+  const base = (chosen && chosen.length ? chosen : FALLBACK_COLUMNS).filter(isColumn);
+  const cols = [...new Set(base.includes('ten') ? base : ['ten' as ScheduleColumn, ...base])];
+  return cols.filter((c) => canSeeMoney || !MONEY_COLUMNS.includes(c));
+}
+
+/** Đưa cột ở vị trí `index` lên (-1) hoặc xuống (+1); ra ngoài danh sách thì giữ nguyên. */
+export function moveColumn<T>(cols: readonly T[], index: number, step: -1 | 1): T[] {
+  const target = index + step;
+  if (index < 0 || index >= cols.length || target < 0 || target >= cols.length) return [...cols];
+  const next = [...cols];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
+/** Danh sách gửi khi lưu cột: giữ thứ tự đang sắp, chỉ các cột được đánh dấu; phải còn ít nhất một cột ngoài "Công việc". */
+export function toColumnsPayload(order: readonly ScheduleColumn[], checked: ReadonlySet<string>): { cot: ScheduleColumn[] } {
+  const cot = order.filter((c) => c === 'ten' || checked.has(c));
+  if (cot.length < 2) throw new Error('Chọn ít nhất một cột ngoài cột Công việc.');
+  return { cot };
+}
+
+/** Số ngày có dấu: "+2", "−3", "0"; thiếu thì "—". */
+export function signedDays(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  return value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0';
+}
+
+export type DragMode = 'move' | 'end';
+const isoDay = (iso: string) => iso.slice(0, 10);
+const shiftDay = (iso: string, days: number) => isoOf(dayNumber(iso) + days);
+
+/** Số ngày lịch ứng với quãng kéo theo tỷ lệ Gantt (làm tròn đến ngày gần nhất). */
+export function dragDays(dx: number, scale: GanttScale): number {
+  const days = Math.round(dx / SCALE_PX[scale]);
+  return Object.is(days, -0) ? 0 : days;
+}
+
+/**
+ * Ngày mới khi thả: dời cả thanh (`move`) thì dời cả hai ngày; kéo mép phải (`end`) thì chỉ đổi ngày kết thúc, không trước ngày bắt
+ * đầu. Mốc chỉ dời được. Việc tóm tắt không kéo được (trả `null`). Máy chủ còn làm tròn về ngày làm việc.
+ */
+export function dragDates(task: Pick<ProgressTask, 'loai' | 'batDau' | 'ketThuc'>, mode: DragMode, days: number): { batDau: string; ketThuc?: string } | null {
+  if (task.loai === 'TOM_TAT' || days === 0) return null;
+  if (task.loai === 'MOC') return mode === 'move' ? { batDau: shiftDay(task.batDau, days) } : null;
+  if (mode === 'move') return { batDau: shiftDay(task.batDau, days), ketThuc: shiftDay(task.ketThuc, days) };
+  const end = shiftDay(task.ketThuc, days);
+  return { batDau: isoDay(task.batDau), ketThuc: end < isoDay(task.batDau) ? isoDay(task.batDau) : end };
+}
+
+export interface ChangeWarning {
+  loai: 'PHU_THUOC' | 'TRE_MOC' | 'NGOAI_THOI_HAN';
+  noiDung: string;
+  doiTuongId: string | null;
+}
+
+/** Hộp xác nhận kéo thả máy chủ trả (`POST /cong-viec-tien-do/:id/keo-tha`). */
+export interface DragBox {
+  congViecId: string;
+  taskKey: string;
+  ten: string;
+  loai: TaskKind;
+  daLamTronNgayLamViec: boolean;
+  canLyDo: boolean;
+  cu: { batDau: string; ketThuc: string; thoiLuongNgay: number };
+  moi: { batDau: string; ketThuc: string; thoiLuongNgay: number };
+  canhBao: ChangeWarning[];
+  xemTruoc: boolean;
+  daLuu: boolean;
+  lichSuId: string | null;
+}
+
+export interface ScheduleChangeRow {
+  id: string;
+  taskKey: string;
+  tenCongViec: string;
+  kieu: 'KEO_THA' | 'SUA_FORM' | 'NHAP_TEP';
+  cu: { batDau: string; ketThuc: string; thoiLuongNgay: number | null };
+  moi: { batDau: string; ketThuc: string; thoiLuongNgay: number | null };
+  lyDo: string | null;
+  canhBao: ChangeWarning[];
+  nguoiChinhId: string | null;
+  nguoiChinh: string | null;
+  luc: string;
+}
+
+export const CHANGE_KIND_LABELS: Record<ScheduleChangeRow['kieu'], string> = { KEO_THA: 'Kéo thả trên Gantt', SUA_FORM: 'Sửa bằng form', NHAP_TEP: 'Nhập tệp' };
+
+/** "02/11/2026 – 14/11/2026 (12 ngày)"; mốc chỉ một ngày. */
+export function rangeText(r: { batDau: string; ketThuc: string; thoiLuongNgay?: number | null }, kind?: TaskKind): string {
+  const dates = kind === 'MOC' || isoDay(r.batDau) === isoDay(r.ketThuc) ? formatDate(r.batDau) : `${formatDate(r.batDau)} – ${formatDate(r.ketThuc)}`;
+  return r.thoiLuongNgay === null || r.thoiLuongNgay === undefined || kind === 'MOC' ? dates : `${dates} (${r.thoiLuongNgay} ngày làm việc)`;
+}
+
+/** Nội dung gửi khi lưu kéo thả; bản cần lý do mà chưa ghi thì báo ngay (máy chủ vẫn kiểm lại). */
+export function toDragPayload(dates: { batDau: string; ketThuc?: string }, lyDo: string, required: boolean) {
+  const reason = lyDo.trim();
+  if (required && !reason) throw new Error('Bản tiến độ đang dùng: phải ghi lý do khi đổi ngày kế hoạch.');
+  return { ...dates, ...(reason ? { lyDo: reason } : {}) };
+}
+
+/** Ngày kế hoạch trong form khác ngày đang có (mốc chỉ so ngày bắt đầu). */
+export function datesChanged(task: Pick<ScheduleTaskView, 'loai' | 'batDau' | 'ketThuc'>, form: Pick<TaskForm, 'loai' | 'batDau' | 'ketThuc'>): boolean {
+  if (task.loai === 'TOM_TAT') return false;
+  if (form.batDau !== isoDay(task.batDau)) return true;
+  return form.loai !== 'MOC' && form.ketThuc !== isoDay(task.ketThuc);
+}

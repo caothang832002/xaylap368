@@ -1153,6 +1153,53 @@ span.ui-o-goi-y {
   fill: var(--chu-phu);
 }
 
+/* M12-11: hộp chọn và sắp xếp cột của bảng tiến độ. */
+.ui-danh-sach-cot {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--kc-1);
+}
+
+.ui-danh-sach-cot li {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-1);
+  border-bottom: 1px solid var(--vien);
+}
+
+.ui-danh-sach-cot .ui-o-chon {
+  flex: 1;
+  min-width: 0;
+}
+
+/* M12-11: kéo thả thanh Gantt — con trỏ đổi hình, mép phải để đổi ngày kết thúc, bóng thanh mờ khi kéo. */
+.ui-gantt-keo {
+  cursor: grab;
+}
+
+.ui-gantt-keo:active {
+  cursor: grabbing;
+}
+
+.ui-gantt-mep {
+  fill: transparent;
+  cursor: ew-resize;
+}
+
+.ui-gantt-keo:hover .ui-gantt-mep {
+  fill: var(--mau-chinh);
+}
+
+.ui-gantt-bong {
+  fill: var(--mau-chinh);
+  opacity: 0.35;
+  stroke: var(--mau-chinh);
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
 .ui-gantt-moc {
   fill: var(--mau-nhan);
   stroke: var(--chu);
