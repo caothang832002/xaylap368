@@ -25,6 +25,7 @@ export const DOC_TYPE_NAMES: Record<string, string> = {
   BANG_THUONG_KPI: 'Bảng thưởng KPI cá nhân',
   KE_HOACH_SAN_LUONG: 'Kế hoạch sản lượng',
   HUY_TAI_LIEU: 'Hủy tài liệu hết hạn lưu trữ',
+  VAN_BAN_DI: 'Văn bản đi, nội bộ', // M28-4
   KHAC: 'Tờ trình khác',
 };
 export const DOC_TYPE_CODES = Object.keys(DOC_TYPE_NAMES);

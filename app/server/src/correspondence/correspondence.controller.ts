@@ -2,7 +2,8 @@
 // - Sổ: mỗi năm một dòng cùng mã; bộ sổ mặc định (công ty: đến, công văn đi, quyết định; dự án: đến, đi) theo cấu hình `vanThu`.
 // - Văn bản đến: văn thư "vào sổ" → cấp số đến ngay trong giao dịch, trạng thái MOI_VAO_SO, hạn xử lý mặc định theo độ khẩn (ngày làm việc).
 // - Văn bản đi, nội bộ: lập NHAP không có số; chỉ cấp số khi phát hành (không cấp trước để tránh số bỏ trống). Trình duyệt M14 (VAN_BAN_DI),
-//   chuyển xử lý, ý kiến chỉ đạo, ban hành – khóa tài liệu khi phát hành là việc M28-4; ở đây phát hành nhận mục đã DA_DUYET.
+//   chuyển xử lý, ý kiến chỉ đạo: M28-4 (processing.controller.ts). Phát hành nhận mục đã DA_DUYET, ban hành – khóa tài liệu kho gắn với mục
+//   (M28-4, issue-document.ts).
 // - Hủy mục giữ số, ghi lý do. Liên kết trả lời hai chiều (đi/nội bộ ↔ đến).
 // - Tệp nằm ở kho hồ sơ: mục sổ trỏ tài liệu (`taiLieuId`) người lập xem được; mục lấy độ mật của tài liệu.
 // - Mẫu số, ký hiệu, độ khẩn, hạn xử lý là cấu hình do phần mềm đặt, chờ 368 xác nhận. Không có quy tắc CHAN.
@@ -24,6 +25,7 @@ import { workloadCalendar } from '../work/workload.js';
 import { draftsInBook, entrySights, managesBook, seesBook, type EntrySight } from './access.js';
 import { assertVanThu, defaultVanThuConfig, NumberPattern, VAN_THU_KEY, vanThuConfig, VanThuInput, type DefaultBookDef } from './config.js';
 import { addWorkingDays, issueNumber } from './numbering.js';
+import { issueLinkedDocument } from './issue-document.js';
 
 const BOOK_MISSING = 'Không tìm thấy sổ.';
 const ENTRY_MISSING = 'Không tìm thấy mục sổ.';
@@ -121,6 +123,8 @@ const EntryUpdateInput = z.object({
 });
 const IssueInput = z.object({
   ngayPhatHanh: zDate.optional(),
+  /** M28-4: bản đã ký (tài liệu kho) thay cho dự thảo đang gắn với mục. */
+  taiLieuId: zUuid.optional(),
   cachGui: code.optional(),
   noiNhan: z.array(RecipientInput).max(100).optional(),
 });
@@ -161,7 +165,7 @@ function viewBook(book: BookRow) {
   };
 }
 
-function viewEntry(entry: EntryRow, sight: EntrySight, book: BookRow | undefined) {
+export function viewEntry(entry: EntryRow, sight: EntrySight, book: BookRow | undefined) {
   const base = {
     id: entry.id,
     soId: entry.bookId,
@@ -539,7 +543,11 @@ export class CorrespondenceController {
     if (issuedDay > today) throw new BadRequestException('Ngày phát hành không được sau hôm nay.');
     const channel = input.cachGui !== undefined ? await this.checkChannel(input.cachGui) : entry.channel;
     const recipients = input.noiNhan !== undefined ? await this.recipientsChecked(input.noiNhan) : undefined;
+    const signed = input.taiLieuId ? await this.checkDocument(me, input.taiLieuId, entry.id) : null;
+    const documentId = signed?.id ?? entry.documentId;
     const codeText = await this.projectCode(book.projectId);
+    const issuer = (await vanThuConfig(this.prisma)).noiBanHanh;
+    const now = new Date();
     const updated = await this.prisma.$transaction(async (tx) => {
       // Khóa mục: hai người bấm phát hành cùng lúc thì chỉ một người cấp số.
       const locked = await tx.$queryRaw<{ status: CorrespondenceStatus }[]>`SELECT "status" FROM "Correspondence" WHERE "id" = ${entry.id}::uuid FOR UPDATE`;
@@ -549,12 +557,23 @@ export class CorrespondenceController {
         where: { id: entry.id },
         data: {
           bookId: issued.bookId, number: issued.number, reference: issued.reference, issuedDate: new Date(`${issuedDay}T00:00:00.000Z`),
-          status: 'DA_PHAT_HANH', channel, ...(recipients !== undefined ? { recipients } : {}), numberedById: me.userId, numberedAt: new Date(),
+          status: 'DA_PHAT_HANH', channel, ...(recipients !== undefined ? { recipients } : {}), numberedById: me.userId, numberedAt: now,
+          ...(signed ? { documentId: signed.id, confidentiality: signed.confidentiality } : {}),
         },
       });
+      if (signed && entry.documentId && entry.documentId !== signed.id) {
+        await tx.projectDocument.updateMany({ where: { id: entry.documentId, correspondenceId: entry.id }, data: { correspondenceId: null } });
+      }
+      if (signed) await tx.projectDocument.update({ where: { id: signed.id }, data: { correspondenceId: entry.id } });
+      // M28-4 (docs/61 mục 4.3, 4.5): tài liệu ban hành và khóa khi phát hành.
+      const banHanh = documentId
+        ? await issueLinkedDocument(tx, documentId, {
+          reference: issued.reference, issuedDay, documentDate: entry.documentDate, summary: entry.summary, signerName: entry.signerName, docTypeCode: entry.docTypeCode, issuer,
+        }, me.userId, now)
+        : null;
       await writeAudit(tx, {
         entityType: 'Correspondence', entityId: entry.id, action: 'PHAT_HANH', projectId: entry.projectId, userId: me.userId,
-        after: { soId: issued.bookId, nam: issued.year, so: issued.number, kyHieu: issued.reference },
+        after: { soId: issued.bookId, nam: issued.year, so: issued.number, kyHieu: issued.reference, taiLieuId: documentId ?? null, banHanhTaiLieu: banHanh?.banHanh ?? false },
       });
       return row;
     }, NUMBER_TX);

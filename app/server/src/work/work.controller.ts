@@ -20,6 +20,7 @@ import { GIAO_VIEC_SETTING_KEY, giaoViecConfig, giaoViecConfigFrom, type GiaoVie
 import { generatePeriodicReports } from './periodic-report-generate.js';
 import { generateRecurringTasks } from './work-generate.js';
 import { LINK_TYPES, presentLink } from './work-links.js';
+import { syncCorrespondenceOnTaskDone } from '../correspondence/routing-sync.js';
 import { OVERLOAD_EVENT_NOTE, OVERLOAD_MESSAGE, taskAssignWarning } from './workload.controller.js';
 
 const PRIORITIES = ['THAP', 'BINH_THUONG', 'CAO', 'KHAN'] as const;
@@ -662,6 +663,8 @@ export class WorkTasksController {
         : { status: 'HOAN_THANH' as const, reportedDoneAt: now, approvedReportAt: now, completedAt: now, resultText: input.ketQua ?? null, progressPercent: 100 };
       await this.mark(tx, id, [...DOING], data);
       await tx.workTaskEvent.create({ data: { taskId: id, kind: 'BAO_XONG', actorId: me.userId, content: input.ketQua || 'Báo xong.', after: { trangThai: data.status } } });
+      // M28-4: việc xử lý chính văn bản đến xong (không cần duyệt) → mục sổ DA_XU_LY.
+      if (data.status === 'HOAN_THANH') await syncCorrespondenceOnTaskDone(tx, id, me.userId);
       await this.refreshParent(tx, id);
     });
     return this.detail(me, id);
@@ -682,6 +685,8 @@ export class WorkTasksController {
         data: { taskId: id, reviewerId: me.userId, quality: input.chatLuong, lateDays, extensionCount: task.extensionCount, returnCount: task.returnCount, comment: input.nhanXet || null },
       });
       await tx.workTaskEvent.create({ data: { taskId: id, kind: 'DUYET_KET_QUA', actorId: me.userId, content: input.nhanXet || `Đánh giá ${input.chatLuong}/5.`, after: { chatLuong: input.chatLuong, soNgayTre: lateDays } } });
+      // M28-4 (docs/61 mục 4.5): việc xử lý chính văn bản đến được duyệt xong → mục sổ DA_XU_LY.
+      await syncCorrespondenceOnTaskDone(tx, id, me.userId);
       await this.refreshParent(tx, id);
     });
     return this.detail(me, id);

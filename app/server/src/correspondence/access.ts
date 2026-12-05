@@ -1,8 +1,8 @@
 // M28-3 (docs/61 mục 4.9 "Quyền với sổ văn thư"; PL-72 CHUA-DOI-CHIEU): ai xem được mục sổ, ai giữ sổ.
 // - Văn thư phụ trách sổ (`VAN_THU_SO`): sổ công ty, đơn vị cần vai trò toàn công ty; sổ dự án cần quyền ở dự án đó. Văn thư thấy mọi mục
 //   của sổ mình phụ trách, trừ mục MAT chỉ thấy số, ngày, "văn bản mật" (giữ liên tục sổ) — trừ khi xem được tài liệu của mục.
-// - Người khác: xem mục khi xem được tài liệu kho của mục (ba lớp quyền src/doc-store/access.ts) hoặc là người lập mục.
-//   Người trong CorrespondenceRouting (chuyển xử lý) là việc M28-4.
+// - Người khác: xem mục khi xem được tài liệu kho của mục (ba lớp quyền src/doc-store/access.ts), là người lập mục, hoặc là người trong
+//   CorrespondenceRouting (M28-4: người chuyển, người nhận, người làm việc M20 sinh ra — src/correspondence/routing-access.ts).
 // - Tài khoản ngoài không dùng sổ văn thư.
 // Tệp của mục là tệp của tài liệu kho: chỉ tải khi quyền tài liệu cho tải (documentVisibility.download).
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
@@ -68,7 +68,7 @@ export async function entrySights(prisma: PrismaService, me: UserContext, rows: 
       doc = cached ?? await documentVisibility(prisma, me, row.documentId, ctx);
       docSight.set(row.documentId, doc);
     }
-    if (doc.visible || row.createdById === me.userId) {
+    if (doc.visible || row.createdById === me.userId || ctx.routedEntryIds.has(row.id)) {
       out.set(row.id, { level: 'DAY_DU', download: doc.download });
       continue;
     }

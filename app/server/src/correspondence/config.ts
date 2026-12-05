@@ -35,6 +35,8 @@ export interface VanThuConfig {
   cachNhanGui: ChannelDef[];
   soCongTy: DefaultBookDef[];
   soDuAn: DefaultBookDef[];
+  /** M28-4: nơi ban hành ghi vào tài liệu kho khi phát hành văn bản đi, nội bộ (trường mô tả còn trống). */
+  noiBanHanh: string;
 }
 
 const code = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'Mã chỉ gồm chữ, số, gạch, tối đa 40 ký tự.');
@@ -59,6 +61,7 @@ export const VanThuInput = z.object({
   cachNhanGui: z.array(z.object({ ma: code, ten: z.string().trim().min(1).max(100) })).min(1).max(30),
   soCongTy: z.array(BookDefInput).max(50),
   soDuAn: z.array(BookDefInput).max(20),
+  noiBanHanh: z.string().trim().min(1).max(300).default('Công ty Cổ phần Xây lắp 368'),
 });
 
 export function defaultVanThuConfig(): VanThuConfig {
@@ -86,6 +89,7 @@ export function defaultVanThuConfig(): VanThuConfig {
       { ma: 'DEN', ten: 'Sổ văn bản đến', chieu: 'DEN', mauSo: '{so}', loaiVanBan: [] },
       { ma: 'DI', ten: 'Sổ văn bản đi', chieu: 'DI', mauSo: '{so}/{nam}/{ma}', loaiVanBan: [] },
     ],
+    noiBanHanh: 'Công ty Cổ phần Xây lắp 368',
   };
 }
 

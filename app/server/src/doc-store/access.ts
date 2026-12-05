@@ -14,6 +14,7 @@ import { canAnywhere, projectsWith, visibleProjects, type ProjectSet, type UserC
 import { externalFoldersEnabled, folderIsVisible, permissionAllows, type DossierFolderRow } from '../dossiers/visibility.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { generalConfig } from './config.js';
+import { routedAccessOf } from '../correspondence/routing-access.js';
 
 export interface StoreFolderRow extends DossierFolderRow {
   scope: DocStoreScope;
@@ -34,6 +35,8 @@ export interface DocAccess {
   mat: ProjectSet;
   grantedDocuments: ReadonlyMap<string, 'XEM' | 'XEM_TAI'>;
   grantedFolders: ReadonlyMap<string, 'XEM' | 'XEM_TAI'>;
+  /** M28-4: mục sổ văn thư người dùng có mặt trong chuyển xử lý (người chuyển, người nhận, người làm việc M20 sinh ra). */
+  routedEntryIds: ReadonlySet<string>;
 }
 
 const EMPTY: ReadonlySet<string> = new Set<string>();
@@ -56,14 +59,15 @@ function upgrade(map: Map<string, 'XEM' | 'XEM_TAI'>, key: string, level: 'XEM' 
 export async function loadDocAccess(prisma: PrismaService | Prisma.TransactionClient, me: UserContext, now = new Date()): Promise<DocAccess> {
   const config = await generalConfig(prisma);
   const external = me.external === true;
-  const [employees, grants] = external
-    ? [[], []]
+  const [employees, grants, routed] = external
+    ? [[], [], { entryIds: new Set<string>(), documentIds: new Set<string>() }]
     : await Promise.all([
       prisma.employee.findMany({ where: { userId: me.userId }, select: { orgUnitId: true } }),
       prisma.documentAccessGrant.findMany({
         where: { userId: me.userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
         select: { documentId: true, folderId: true, level: true },
       }),
+      routedAccessOf(prisma, me.userId),
     ]);
   const grantedDocuments = new Map<string, 'XEM' | 'XEM_TAI'>();
   const grantedFolders = new Map<string, 'XEM' | 'XEM_TAI'>();
@@ -71,6 +75,9 @@ export async function loadDocAccess(prisma: PrismaService | Prisma.TransactionCl
     if (grant.documentId) upgrade(grantedDocuments, grant.documentId, grant.level);
     if (grant.folderId) upgrade(grantedFolders, grant.folderId, grant.level);
   }
+  // M28-4 (docs/61 mục 5): người nhận chuyển xử lý, người nhận việc M20 từ văn bản đến xem và tải được tệp văn bản đó, dù không có quyền
+  // thư mục — như một chỉ định đúng tài liệu đó (cả khi việc đã xong).
+  for (const documentId of routed.documentIds) upgrade(grantedDocuments, documentId, 'XEM_TAI');
   const xem = projectsWith(me, 'KHO_HO_SO_XEM');
   return {
     me,
@@ -82,6 +89,7 @@ export async function loadDocAccess(prisma: PrismaService | Prisma.TransactionCl
     mat: external ? new Set<string>() : rolesProjectSet(me, new Set(config.matMacDinhXem)),
     grantedDocuments,
     grantedFolders,
+    routedEntryIds: routed.entryIds,
   };
 }
 
