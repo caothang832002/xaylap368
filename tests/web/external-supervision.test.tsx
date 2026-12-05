@@ -138,9 +138,11 @@ describe('M8-8: hàm thuần cho bên giám sát', () => {
       expect(externalPageAllowed(page, SUB), page).toBe(false);
     }
     // Trang lập, sửa, tiền, kho, quản trị và trang chưa từng khai báo: đóng với mọi tài khoản ngoài.
-    for (const page of ['lap-nhat-ky', 'dinh-chinh-nhat-ky', 'lap-nghiem-thu', 'sua-nghiem-thu', 'nhap-boq', 'thanh-toan-du-an', 'ky-thanh-toan', 'dong-tien-du-an', 'kho-du-an', 'phieu-kho', 'ho-so-du-an', 'kho-ho-so-du-an', 'bao-lanh', 'bao-hiem-bao-hanh-du-an', 'nhac-han', 'quan-tri', 'tong-quan', 'trang-them-sau-nay']) {
+    for (const page of ['lap-nhat-ky', 'dinh-chinh-nhat-ky', 'lap-nghiem-thu', 'sua-nghiem-thu', 'nhap-boq', 'thanh-toan-du-an', 'ky-thanh-toan', 'dong-tien-du-an', 'kho-du-an', 'phieu-kho', 'ho-so-du-an', 'bao-lanh', 'bao-hiem-bao-hanh-du-an', 'nhac-han', 'quan-tri', 'tong-quan', 'trang-them-sau-nay']) {
       for (const me of [TVGS, CDT, SUB]) expect(externalPageAllowed(page, me), page).toBe(false);
     }
+    // M8-11 (docs/58 mục G.3): hồ sơ dự án mở cho bên giám sát và thầu phụ (máy chủ còn xét cờ và thư mục theo vai trò).
+    for (const me of [TVGS, CDT, SUB]) expect(externalPageAllowed('kho-ho-so-du-an', me)).toBe(true);
 
     expect(myPendingRole(TVGS, 'p1', ['CHI_HUY_TRUONG', 'TU_VAN_GIAM_SAT'])).toBe('TU_VAN_GIAM_SAT');
     expect(myPendingRole(TVGS, 'p1', ['CHU_DAU_TU'])).toBeNull(); // không ký, xác nhận thay bên khác

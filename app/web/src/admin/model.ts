@@ -46,7 +46,8 @@ export function visibleAdminTabs(me: Me | null): AdminTab[] {
 }
 
 /** Vai trò ngoài: chỉ gán qua "Mời tài khoản ngoài", không có trong ô chọn vai trò của người trong công ty. */
-export const EXTERNAL_ROLE_CODES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU'];
+// M8-11: thêm nhà cung cấp (M8-10) — trước đây vai trò này lọt vào ô chọn vai trò của người trong công ty.
+export const EXTERNAL_ROLE_CODES = ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU', 'NHA_CUNG_CAP'];
 
 export interface RoleRow {
   id: string;

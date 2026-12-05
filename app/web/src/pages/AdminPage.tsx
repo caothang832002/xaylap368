@@ -277,7 +277,7 @@ function InviteForm({ projects, onDone }: { projects: readonly ProjectOption[]; 
   const needsPartner = roleList.find((r) => r.ma === form.vaiTro)?.canDoiTac ?? false;
   return (
     <Collapsible title="Mời tài khoản ngoài">
-      <p className="ui-chu-phu">Tài khoản ngoài chỉ vào được MỘT dự án với một vai trò, và chỉ thấy đúng phần việc được mở cho vai trò đó. Thầu phụ chỉ thấy hợp đồng giao thầu của chính đối tác được gắn.</p>
+      <p className="ui-chu-phu">Tài khoản ngoài chỉ vào được MỘT dự án với một vai trò, và chỉ thấy đúng phần việc được mở cho vai trò đó. Thầu phụ chỉ thấy hợp đồng giao thầu của chính đối tác được gắn; nhà cung cấp chỉ thấy yêu cầu báo giá, đơn mua của chính đối tác được gắn.</p>
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="ui-luoi-o">
           <TextInput label="Tên đăng nhập" required autoComplete="off" value={form.tenDangNhap} onChange={(e) => setForm({ ...form, tenDangNhap: e.target.value })} />
@@ -295,7 +295,7 @@ function InviteForm({ projects, onDone }: { projects: readonly ProjectOption[]; 
             <option value="">— Chọn dự án —</option>
             <ProjectOptions projects={projects} />
           </SelectInput>
-          <SelectInput label="Đối tác đại diện" required={needsPartner} value={form.doiTacId} onChange={(e) => setForm({ ...form, doiTacId: e.target.value })} hint={needsPartner ? 'Bắt buộc với thầu phụ.' : 'Không bắt buộc.'}>
+          <SelectInput label="Đối tác đại diện" required={needsPartner} value={form.doiTacId} onChange={(e) => setForm({ ...form, doiTacId: e.target.value })} hint={needsPartner ? 'Bắt buộc với thầu phụ và nhà cung cấp.' : 'Không bắt buộc.'}>
             <option value="">— Không gắn đối tác —</option>
             {partnerList.map((p) => (
               <option key={p.id} value={p.id}>

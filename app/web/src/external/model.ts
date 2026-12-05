@@ -114,8 +114,17 @@ export function isSupervisor(me: Me | null, projectId?: string | null): boolean 
 const EXTERNAL_PAGES_ALL = ['du-an', 'chi-tiet-du-an', 'hop-dong', 'tai-khoan'];
 const EXTERNAL_PAGES_SUPERVISION = ['nhat-ky-du-an', 'nhat-ky', 'nghiem-thu-du-an', 'nghiem-thu', 'hien-truong-du-an'];
 
+// M8-11 (docs/58 mục G.3): hồ sơ dự án — máy chủ mở cho bên giám sát và thầu phụ khi dự án bật cờ `externalFolders` (thư mục
+// theo vai trò); nhà cung cấp chỉ có hai trang của mình.
+const EXTERNAL_PAGES_FIELD = ['kho-ho-so-du-an'];
+const FIELD_ROLES = [...SUPERVISION_ROLES, 'THAU_PHU'];
+const EXTERNAL_PAGES_SUPPLIER = ['bao-gia-ncc', 'don-mua-ncc'];
+
 export function externalPageAllowed(page: string, me: Me | null): boolean {
   if (EXTERNAL_PAGES_ALL.includes(page)) return true;
+  const roles = externalRolesOf(me);
+  if (EXTERNAL_PAGES_FIELD.includes(page)) return roles.some((r) => FIELD_ROLES.includes(r));
+  if (EXTERNAL_PAGES_SUPPLIER.includes(page)) return roles.includes('NHA_CUNG_CAP');
   return EXTERNAL_PAGES_SUPERVISION.includes(page) && isSupervisor(me);
 }
 

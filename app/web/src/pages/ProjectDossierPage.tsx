@@ -1,6 +1,7 @@
 // M27-2 (docs/58 mục F.6 số 1): Hồ sơ dự án — cây thư mục, danh sách tài liệu, tải lên, phiên bản, xem trước, tải gói.
 // Điện thoại: đường dẫn phía trên và danh sách bên dưới, không vẽ cây. Thư mục tự gom chỉ xem.
 // Quyền chỉ để ẩn nút; máy chủ vẫn từ chối. Không sửa docs/60 (Làn C).
+// M8-11: tài khoản ngoài mở được trang này (nút "Hồ sơ dự án" ở trang dự án rút gọn).
 import { Folder, FolderSync, Upload } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { api, downloadFile, getToken } from '../api';
@@ -12,6 +13,7 @@ import {
   childFolders, DIRECTION_LABELS, documentDateText, documentPerson, documentVersionText, DOCUMENT_STATUS_LABELS, fileSizeText, folderAncestors, folderPath, isAutoFolder, latestPreview, orderedFolders, previewKind,
   type CollectedItem, type DossierDocument, type DossierFile, type DossierFolder, type DossierVersion,
 } from '../dossier/project-dossier';
+import { loadProjectHeader } from '../external/model';
 import { formatDate } from '../format';
 import { href } from '../router';
 import { useNarrow } from '../schedule/useNarrow';
@@ -369,9 +371,11 @@ function DocumentDetail({ projectId, documentId, readOnly, onBack }: { projectId
   );
 }
 
-export function ProjectDossierPage({ projectId, folderId, documentId }: { projectId: string; folderId: string | null; documentId: string | null }) {
+// M8-11 (docs/58 mục G.3): `external` — tài khoản ngoài (bên giám sát, thầu phụ) xem hồ sơ dự án khi dự án bật cờ; tên dự án lấy từ
+// danh sách dự án được mời (đường dẫn chi tiết dự án không mở cho họ). Nút tải lên, thư mục mới vẫn theo quyền như cũ.
+export function ProjectDossierPage({ projectId, folderId, documentId, external = false }: { projectId: string; folderId: string | null; documentId: string | null; external?: boolean }) {
   const narrow = useNarrow();
-  const project = useLoad(() => api.get<ProjectHead>(`/du-an/${projectId}`), [projectId]);
+  const project = useLoad((): Promise<ProjectHead> => loadProjectHeader(projectId, external), [projectId, external]);
   const tree = useLoad(() => api.get<DossierFolder[]>(`/du-an/${projectId}/ho-so/thu-muc`), [projectId]);
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState('');

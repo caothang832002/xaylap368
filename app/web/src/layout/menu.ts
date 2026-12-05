@@ -36,6 +36,8 @@ export interface MenuItem {
    * mặc định, giống máy chủ: mục mới thêm sau này tự ẩn với tài khoản ngoài cho đến khi có người chủ động mở).
    */
   externalRoles?: string[];
+  /** M8-11: mục chỉ dành cho tài khoản ngoài (trang rút gọn của nhà cung cấp) — người trong công ty không thấy. */
+  externalOnly?: boolean;
   /** Phân hệ chưa có màn hình: hiện mờ kèm nhãn "Sắp có", không bấm được. */
   soon?: boolean;
   /** Có ở thanh dưới của điện thoại. */
@@ -73,6 +75,9 @@ export const MENU: MenuGroup[] = [
       { id: 'dieu-hanh', label: 'Điều hành', icon: Radar, path: () => 'dieu-hanh', pages: ['dieu-hanh'], anyPermission: ['DIEU_HANH_XEM'] },
       { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'tong-quan', pages: ['tong-quan'] },
       { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an', 'du-an-mau', 'chi-tiet-du-an-mau', 'tao-tu-mau'], externalRoles: EXTERNAL_ALL },
+      // M8-11 (docs/58 mục G.3): trang rút gọn của nhà cung cấp — chỉ tài khoản ngoài vai trò NHA_CUNG_CAP thấy.
+      { id: 'bao-gia-ncc', label: 'Báo giá', icon: FileSpreadsheet, path: () => 'nha-cung-cap/bao-gia', pages: ['bao-gia-ncc'], mobile: true, externalRoles: ['NHA_CUNG_CAP'], externalOnly: true },
+      { id: 'don-mua-ncc', label: 'Đơn mua', icon: Truck, path: () => 'nha-cung-cap/don-mua', pages: ['don-mua-ncc'], mobile: true, externalRoles: ['NHA_CUNG_CAP'], externalOnly: true },
       // M14-3 (docs/51 mục M14.6): chứng từ đang chờ đúng tôi duyệt (kể cả duyệt thay theo ủy quyền), có số đếm. Mọi tài khoản nội bộ đều
       // mở được (ai không có gì chờ thì danh sách trống); tài khoản ngoài không có. Trên điện thoại mở từ nút "Thêm".
       // M14-3b: trang Ủy quyền và Hạn mức duyệt là thẻ của cùng mục này.
@@ -251,7 +256,7 @@ export function visibleMenu(me: Me | null): MenuGroup[] {
     const mine = new Set((me.vaiTro ?? []).map((r) => r.vaiTro));
     return MENU.map((g) => ({ ...g, items: g.items.filter((i) => i.externalRoles?.some((r) => mine.has(r))) })).filter((g) => g.items.length > 0);
   }
-  return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, 'BAT_KY')))) })).filter((g) => g.items.length > 0);
+  return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.externalOnly && (!i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, 'BAT_KY'))))) })).filter((g) => g.items.length > 0);
 }
 
 /** Tên vai trò để hiện cạnh tên người dùng. */
