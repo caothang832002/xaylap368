@@ -1,0 +1,39 @@
+/* M28-10 (docs/61 mục 6 số 2): ô điền sẵn từ bản quét — vàng: giá trị bản nháp cần đối chiếu; đỏ: bắt buộc còn trống hoặc độ tin cậy thấp. */
+.vt-o-vang input,
+.vt-o-vang textarea,
+.vt-o-vang select {
+  background: var(--mau-nhan-nhat);
+  border-color: var(--mau-nhan);
+}
+
+.vt-o-do input,
+.vt-o-do textarea,
+.vt-o-do select {
+  background: var(--loi-nen);
+  border-color: var(--loi);
+}
+
+.vt-qua-han {
+  color: var(--loi);
+  font-weight: 600;
+}
+
+.vt-xem-tep {
+  width: 100%;
+  min-height: 70vh;
+  border: 1px solid var(--vien, #d4d4d8);
+  border-radius: 8px;
+}
+
+.vt-xem-anh {
+  max-width: 100%;
+  height: auto;
+}
+
+.vt-dong-thoi-gian {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}

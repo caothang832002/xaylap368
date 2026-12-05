@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
 import { isBareLanding, landingPath } from './today/model';
 import { AdminPage } from './pages/AdminPage';
+import { CorrespondenceDraftPage, CorrespondenceEntryPage, CorrespondencePage, CorrespondenceRegisterPage } from './pages/CorrespondencePage';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
 import { AccountingPage } from './pages/AccountingPage';
 import { BidDetailPage, BidListPage } from './pages/BidsPage';
@@ -287,6 +288,10 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'chuyen-xe' && page && <HaulPage tab={route.tab} />}
       {route.page === 'nhan-ve' && page && <SiteTicketsPage projectId={route.id} />}
       {route.page === 'bao-lanh' && page && <GuaranteeBookPage />}
+      {route.page === 'van-thu' && page && <CorrespondencePage tab={route.tab} />}
+      {route.page === 'vao-so-van-thu' && page && <CorrespondenceRegisterPage />}
+      {route.page === 'soan-van-thu' && page && <CorrespondenceDraftPage replyTo={route.replyTo} />}
+      {route.page === 'muc-van-thu' && page && <CorrespondenceEntryPage id={route.id} />}
       {route.page === 'bao-hiem-bao-hanh-du-an' && page && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'nhac-han' && page && <RemindersPage />}
       {route.page === 'cho-toi-duyet' && page && <ApprovalInboxPage />}

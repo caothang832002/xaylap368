@@ -6,6 +6,7 @@
 //   (M28-4, issue-document.ts).
 // - Hủy mục giữ số, ghi lý do. Liên kết trả lời hai chiều (đi/nội bộ ↔ đến).
 // - Tệp nằm ở kho hồ sơ: mục sổ trỏ tài liệu (`taiLieuId`) người lập xem được; mục lấy độ mật của tài liệu.
+// - M28-10 (docs/61 mục 6 số 2): bảng sổ có cột người xử lý chính, lọc văn bản đến quá hạn (`quaHan=true`).
 // - Mẫu số, ký hiệu, độ khẩn, hạn xử lý là cấu hình do phần mềm đặt, chờ 368 xác nhận. Không có quy tắc CHAN.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -138,6 +139,8 @@ const EntryQuery = z.object({
   trangThai: z.enum(['MOI_VAO_SO', 'CHO_Y_KIEN', 'DANG_XU_LY', 'DA_XU_LY', 'LUU_THAM_KHAO', 'NHAP', 'CHO_DUYET', 'DA_DUYET', 'DA_PHAT_HANH', 'HUY']).optional(),
   nam: z.coerce.number().int().min(2000).max(2100).optional(),
   q: z.string().trim().max(200).optional(),
+  /** M28-10: chỉ văn bản đến còn mở đã quá hạn xử lý. */
+  quaHan: z.enum(['true', 'false']).optional(),
   trang: z.coerce.number().int().min(1).max(10_000).default(1),
   coTrang: z.coerce.number().int().min(1).max(200).default(50),
 });
@@ -614,6 +617,9 @@ export class CorrespondenceController {
     if (input.donViId) and.push({ orgUnitId: input.donViId });
     if (input.chieu) and.push({ direction: input.chieu });
     if (input.trangThai) and.push({ status: input.trangThai });
+    if (input.quaHan === 'true') {
+      and.push({ direction: 'DEN', status: { in: [...INCOMING_OPEN] }, dueDate: { lt: new Date(`${vnDate(new Date())}T00:00:00.000Z`) } });
+    }
     if (input.q) {
       const needle = input.q;
       and.push({
@@ -640,12 +646,38 @@ export class CorrespondenceController {
     const bookIds = [...new Set(seen.map((row) => row.bookId))];
     const books = new Map((await this.prisma.correspondenceBook.findMany({ where: { id: { in: bookIds } } })).map((book) => [book.id, book]));
     const start = (input.trang - 1) * input.coTrang;
+    const page = seen.slice(start, start + input.coTrang);
+    const leads = await this.mainHandlers(page.filter((row) => row.direction === 'DEN' && sights.get(row.id)!.level === 'DAY_DU').map((row) => row.id));
     return {
       tong: seen.length,
       trang: input.trang,
       coTrang: input.coTrang,
-      muc: seen.slice(start, start + input.coTrang).map((row) => viewEntry(row, sights.get(row.id)!, books.get(row.bookId))),
+      muc: page.map((row) => ({ ...viewEntry(row, sights.get(row.id)!, books.get(row.bookId)), nguoiXuLyChinh: leads.get(row.id) ?? null })),
     };
+  }
+
+  /** M28-10: người (hoặc đơn vị) xử lý chính được giao gần nhất của từng văn bản đến — cột "Người xử lý chính" của bảng sổ. */
+  private async mainHandlers(entryIds: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    if (!entryIds.length) return out;
+    const rows = await this.prisma.correspondenceRouting.findMany({
+      where: { correspondenceId: { in: entryIds }, role: 'XU_LY_CHINH' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { correspondenceId: true, toUserId: true, toOrgUnitId: true, receiverId: true },
+    });
+    const userIds = [...new Set(rows.map((row) => row.toUserId ?? row.receiverId))];
+    const unitIds = [...new Set(rows.flatMap((row) => (row.toOrgUnitId ? [row.toOrgUnitId] : [])))];
+    const [users, units] = await Promise.all([
+      this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } }),
+      unitIds.length ? this.prisma.orgUnit.findMany({ where: { id: { in: unitIds } }, select: { id: true, name: true } }) : [],
+    ]);
+    const userName = new Map(users.map((user) => [user.id, user.fullName]));
+    const unitName = new Map(units.map((unit) => [unit.id, unit.name]));
+    for (const row of rows) {
+      const name = row.toOrgUnitId ? unitName.get(row.toOrgUnitId) : userName.get(row.toUserId ?? row.receiverId);
+      if (name) out.set(row.correspondenceId, name);
+    }
+    return out;
   }
 
   @Get('van-thu/muc/:entryId')

@@ -28,6 +28,7 @@ import { isTrainingTab, type TrainingTab } from './hr/training';
 import { isPeriodicReportTab, type PeriodicReportTab } from './work/periodic-report-model';
 import { isTaskTab, type TaskTab } from './schedule/cost-center-model';
 import { isQuoteTab, type QuoteTab } from './external/supplier';
+import { isCorrespondenceTab, type CorrespondenceTab } from './correspondence/model';
 
 export type Route =
   | { page: 'du-an' }
@@ -88,6 +89,10 @@ export type Route =
   | { page: 'chuyen-xe'; tab: HaulTab }
   | { page: 'nhan-ve'; id: string }
   | { page: 'bao-lanh' }
+  | { page: 'van-thu'; tab: CorrespondenceTab }
+  | { page: 'vao-so-van-thu' }
+  | { page: 'soan-van-thu'; replyTo: string | null }
+  | { page: 'muc-van-thu'; id: string }
   | { page: 'nhac-han' }
   | { page: 'cho-toi-duyet' }
   | { page: 'uy-quyen' }
@@ -303,6 +308,13 @@ export function parseRoute(hash: string): Route {
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.
   if (parts[0] === 'anh-hien-truong') return { page: 'anh-hien-truong' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };
+  // M28-10 (docs/61 mục 6 số 2): văn thư — van-thu[/<thẻ>], van-thu/vao-so, van-thu/soan[/tra-loi/<mã mục đến>], van-thu/muc/<mã>.
+  if (parts[0] === 'van-thu') {
+    if (parts[1] === 'vao-so') return { page: 'vao-so-van-thu' };
+    if (parts[1] === 'soan') return { page: 'soan-van-thu', replyTo: parts[2] === 'tra-loi' && parts[3] ? parts[3] : null };
+    if (parts[1] === 'muc' && parts[2]) return { page: 'muc-van-thu', id: parts[2] };
+    return { page: 'van-thu', tab: isCorrespondenceTab(parts[1]) ? parts[1] : 'den' };
+  }
   if (parts[0] === 'nhac-han') return { page: 'nhac-han' };
   // M14-3: hộp Chờ tôi duyệt.
   if (parts[0] === 'cho-toi-duyet') return { page: 'cho-toi-duyet' };

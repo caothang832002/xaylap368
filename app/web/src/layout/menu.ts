@@ -18,6 +18,7 @@ import { HAUL_MENU_PERMISSIONS, MIXING_MENU_PERMISSIONS } from '../mixing/model'
 import { STOCK_MENU_PERMISSIONS } from '../stock/model';
 import { HR_MENU_PERMISSIONS } from '../hr/model';
 import { TRAINING_MENU_PERMISSIONS } from '../hr/training';
+import { CORRESPONDENCE_MENU_PERMISSIONS } from '../correspondence/model';
 
 export interface MenuItem {
   id: string;
@@ -182,6 +183,8 @@ export const MENU: MenuGroup[] = [
     title: 'Văn phòng',
     items: [
       { id: 'tin-nhan', label: 'Tin nhắn', icon: MessageCircle, path: () => 'tin-nhan', pages: ['tin-nhan'], anyPermission: [...CHAT_MENU_PERMISSIONS], countKey: 'tin-nhan', mobile: true, mobileLabel: 'Tin nhắn' },
+      // M28-10 (docs/61 mục 6 số 2): văn thư — sổ đến, sổ đi, nội bộ, việc của tôi; người giữ sổ, soạn hoặc chỉ đạo văn bản. Trên điện thoại mở từ "Thêm".
+      { id: 'van-thu', label: 'Văn thư', icon: FileText, path: () => 'van-thu', pages: ['van-thu', 'vao-so-van-thu', 'soan-van-thu', 'muc-van-thu'], anyPermission: CORRESPONDENCE_MENU_PERMISSIONS },
     ],
   },
   {
