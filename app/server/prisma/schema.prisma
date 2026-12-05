@@ -53,6 +53,8 @@ enum Role {
   CAN_BO_AN_TOAN
   /// M8-10 (docs/58 mục G.2): tài khoản ngoài của nhà cung cấp — mời theo một dự án, bắt buộc gắn đối tác vai trò NHA_CUNG_CAP.
   NHA_CUNG_CAP
+  /// M28-1 (docs/61 mục 5): văn thư — kho hồ sơ, sổ văn bản. Gán toàn công ty hoặc theo dự án. Không có quyền xem tiền, không xem tài liệu HAN_CHE.
+  VAN_THU
 }
 
 model User {
@@ -181,6 +183,9 @@ model OrgUnit {
   headEmployee Employee?  @relation("OrgUnitHead", fields: [headEmployeeId], references: [id])
   employees    Employee[]
   kpiScorecards KpiScorecard[]
+  /// M28-1 (docs/61 mục 3.1): thư mục, tài liệu kho hồ sơ phạm vi đơn vị.
+  docFolders   ProjectFolder[]
+  docDocuments ProjectDocument[]
 }
 
 enum PartnerRole {
@@ -5471,10 +5476,16 @@ model ProjectTemplate {
   @@index([fieldCode])
 }
 
-/// Thư mục hồ sơ của một dự án. M26-4 chỉ tạo cây khi tạo dự án từ mẫu; M27-1 thêm tài liệu.
+/// Thư mục hồ sơ. M26-4 chỉ tạo cây khi tạo dự án từ mẫu; M27-1 thêm tài liệu.
+/// M28-1 (docs/61 mục 3.1): kho hồ sơ toàn công ty dùng chính bảng này — phạm vi CONG_TY, DON_VI, DU_AN.
+/// Ràng buộc CHECK: DU_AN có projectId, không orgUnitId; DON_VI có orgUnitId, không projectId; CONG_TY không có cả hai.
+/// Mã mẫu duy nhất theo phạm vi: dự án (@@unique dưới), công ty và đơn vị (chỉ mục duy nhất có điều kiện trong migration).
 model ProjectFolder {
   id                 String            @id @default(uuid()) @db.Uuid
-  projectId          String            @db.Uuid
+  /// Trống khi phạm vi CONG_TY, DON_VI (M28-1).
+  projectId          String?           @db.Uuid
+  scope              DocStoreScope     @default(DU_AN)
+  orgUnitId          String?           @db.Uuid
   /// Mã trong mẫu, để tạo lại đúng cây. Trống với thư mục lập tay sau này (M27).
   templateCode       String?
   name               String
@@ -5488,17 +5499,24 @@ model ProjectFolder {
   requiredPermission String?
   /// M27-1 (docs/58 mục F.5): tài khoản ngoài được tải tệp lên thư mục thường này. Thư mục tự gom luôn tắt.
   externalUpload     Boolean           @default(false)
+  /// M28-1 (docs/61 mục 3.1): loại hồ sơ, độ mật mặc định khi tải vào; vai trò được tải vào (trống = mọi người có quyền sửa kho của phạm vi).
+  defaultDocType         String?
+  defaultConfidentiality DocConfidentiality?
+  uploadRoles            String[]       @default([])
   createdById        String?           @db.Uuid
   createdAt          DateTime          @default(now())
 
-  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project?          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  orgUnit   OrgUnit?          @relation(fields: [orgUnitId], references: [id])
   parent    ProjectFolder?    @relation("ProjectFolderTree", fields: [parentId], references: [id], onDelete: Cascade)
   children  ProjectFolder[]   @relation("ProjectFolderTree")
   documents ProjectDocument[]
+  accessGrants DocumentAccessGrant[]
 
   @@unique([projectId, templateCode])
   @@index([projectId])
   @@index([projectId, parentId])
+  @@index([scope, orgUnitId])
 }
 
 // ---------------------------------------------------------------- M27-1 (docs/58 mục F): hồ sơ dự án
@@ -5516,10 +5534,51 @@ enum ProjectDocumentStatus {
   HUY
 }
 
+/// M28-1 (docs/61 mục 3.1): phạm vi của thư mục, tài liệu kho hồ sơ.
+enum DocStoreScope {
+  CONG_TY
+  DON_VI
+  DU_AN
+}
+
+/// M28-1 (docs/61 mục 3.2): độ mật NỘI BỘ của 368 — không phải độ mật bí mật nhà nước (PL-74).
+enum DocConfidentiality {
+  BINH_THUONG
+  HAN_CHE
+  MAT
+}
+
+/// M28-1 (docs/61 mục 3.3): trạng thái hủy theo thời hạn lưu (luồng đến hạn, đề nghị, hủy tệp là việc M28-2).
+enum DocDisposalStatus {
+  KHONG
+  DEN_HAN
+  DE_NGHI_HUY
+  DA_HUY_TEP
+}
+
+/// M28-1 (docs/61 mục 3.3): trạng thái trích chữ (việc M28-6).
+enum DocTextStatus {
+  CHUA
+  DANG_XU_LY
+  XONG
+  LOI
+  KHONG_AP_DUNG
+}
+
+/// M28-1 (docs/61 mục 3.3): mức chỉ định người xem.
+enum DocAccessLevel {
+  XEM
+  XEM_TAI
+}
+
 /// Tài liệu trong một thư mục hồ sơ. Hủy và thay thế giữ tệp. Không quan hệ sang User (vết, giữ khi xóa dữ liệu cá nhân).
+/// M28-1 (docs/61 mục 3.1, 3.3): phạm vi, độ mật nội bộ và các trường kho hồ sơ. CHECK phạm vi như ProjectFolder.
 model ProjectDocument {
   id             String                @id @default(uuid()) @db.Uuid
-  projectId      String                @db.Uuid
+  /// Trống khi phạm vi CONG_TY, DON_VI (M28-1).
+  projectId      String?               @db.Uuid
+  scope          DocStoreScope         @default(DU_AN)
+  orgUnitId      String?               @db.Uuid
   folderId       String                @db.Uuid
   name           String
   description    String?
@@ -5532,33 +5591,85 @@ model ProjectDocument {
   cancelReason   String?
   cancelledAt    DateTime?
   cancelledById  String?               @db.Uuid
+  /// M28-1 (docs/61 mục 3.2, 3.3): mã loại hồ sơ (cấu hình khoHoSo.loaiHoSo), độ mật nội bộ, trích yếu, người ký.
+  docTypeCode     String?
+  confidentiality DocConfidentiality    @default(BINH_THUONG)
+  summary         String?
+  signerName      String?
+  /// Ban hành – khóa (luồng ban hành là việc M28-2).
+  issuedAt        DateTime?
+  issuedById      String?               @db.Uuid
+  /// Nhóm thời hạn lưu (khoHoSo.thoiHanLuu); hạn lưu trống = không bao giờ đến hạn (PL-73 chưa đối chiếu).
+  retentionGroup  String?
+  retentionUntil  DateTime?             @db.Date
+  /// Giữ hồ sơ (tranh chấp, thanh tra) — chặn đề nghị hủy.
+  legalHold       Boolean               @default(false)
+  legalHoldReason String?
+  legalHoldById   String?               @db.Uuid
+  legalHoldAt     DateTime?
+  disposalStatus  DocDisposalStatus     @default(KHONG)
+  textStatus      DocTextStatus         @default(CHUA)
+  /// Mục sổ văn thư (việc M28-3). Chưa có khóa ngoại cho tới khi có bảng sổ.
+  correspondenceId String?              @db.Uuid
+  /// PL-02: có bản giấy gốc và nơi giữ bản giấy (tủ, hộp — chữ tự do).
+  hasPaperOriginal Boolean              @default(false)
+  paperLocation    String?
   createdById    String?               @db.Uuid
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
 
-  project  Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project  Project?                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  orgUnit  OrgUnit?                 @relation(fields: [orgUnitId], references: [id])
   folder   ProjectFolder            @relation(fields: [folderId], references: [id], onDelete: Cascade)
   versions ProjectDocumentVersion[]
+  accessGrants DocumentAccessGrant[]
 
   @@index([projectId, folderId])
   @@index([projectId, status])
+  @@index([scope, orgUnitId])
+  @@index([folderId])
 }
 
 /// Một phiên bản tệp. Phiên bản đã tải không sửa byte. Thêm phiên bản chỉ khi tài liệu còn HIEN_HANH.
 model ProjectDocumentVersion {
   id            String   @id @default(uuid()) @db.Uuid
-  projectId     String   @db.Uuid
+  /// Trống với tài liệu phạm vi CONG_TY, DON_VI (M28-1).
+  projectId     String?  @db.Uuid
   documentId    String   @db.Uuid
   versionNumber Int
   changeNote    String?
   uploadedById  String?  @db.Uuid
   createdAt     DateTime @default(now())
 
-  project  Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project  Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@unique([documentId, versionNumber])
   @@index([projectId])
+}
+
+/// M28-1 (docs/61 mục 3.3, 4.9): chỉ định người xem một tài liệu hoặc một thư mục (cả thư mục con) — dùng cho HAN_CHE, MAT và kho đơn vị.
+/// Đúng một trong documentId, folderId (CHECK). Không có projectId: chỉ đọc, ghi qua src/doc-store (kiểm KHO_HO_SO_QUAN_LY).
+/// Không quan hệ sang User (vết, giữ khi xóa dữ liệu cá nhân).
+model DocumentAccessGrant {
+  id          String         @id @default(uuid()) @db.Uuid
+  documentId  String?        @db.Uuid
+  folderId    String?        @db.Uuid
+  userId      String         @db.Uuid
+  level       DocAccessLevel @default(XEM)
+  reason      String
+  grantedById String?        @db.Uuid
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  revokedById String?        @db.Uuid
+  createdAt   DateTime       @default(now())
+
+  document ProjectDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  folder   ProjectFolder?   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([documentId])
+  @@index([folderId])
 }
 
 // ---------------------------------------------------------------- M17-2 (docs/51 mục M17.3, M17.4; BID-01, BID-03)

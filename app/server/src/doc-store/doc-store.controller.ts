@@ -1,0 +1,816 @@
+// M28-1 (docs/61 mục 3.1–3.3, 4.1, 4.9, 5): kho hồ sơ toàn công ty — dữ liệu và quyền.
+// Cấu hình (cây mẫu công ty, đơn vị, loại hồ sơ, thời hạn lưu, cấu hình chung); bật kho công ty, đơn vị; thư mục và tài liệu
+// phạm vi CONG_TY, DON_VI; chỉ định người xem; số tài liệu mật theo thư mục cho quản trị.
+// Nhánh dự án (DU_AN) vẫn đi qua API hồ sơ dự án của M27 (src/dossiers); xem chi tiết, tải tệp, chỉ định ở đây dùng được cho mọi phạm vi.
+// Chưa có ở việc này: kiểm loại tệp theo chữ ký đầu tệp, chống trùng, ban hành – khóa, thời hạn lưu (M28-2); văn thư (M28-3, M28-4);
+// trích chữ (M28-6); chia sẻ ra ngoài và nhật ký truy cập theo độ mật (M28-8). Tài khoản ngoài không dùng được đường dẫn nào ở đây.
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  InternalServerErrorException,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { PERMISSIONS } from '../access/permissions.js';
+import { can, canAnywhere, type UserContext } from '../access/user-context.js';
+import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { CurrentUser } from '../auth/auth.guard.js';
+import { writeAudit } from '../common/audit.js';
+import { requirePermission } from '../common/guards.js';
+import { parseInput, zDate, zUuid } from '../common/validation.js';
+import type { DocStoreScope } from '../generated/prisma/enums.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { storeUpload, type UploadedBlob } from '../dossiers/store-file.js';
+import {
+  documentVisibility,
+  foldersOfScope,
+  loadDocAccess,
+  visibleDocumentsWhere,
+  visibleStoreFolders,
+  type DocAccess,
+  type StoreFolderRow,
+} from './access.js';
+import {
+  acceptedConfig,
+  companyTemplate,
+  CONFIG_PARTS,
+  defaultCompanyNodes,
+  defaultDocTypes,
+  defaultGeneralConfig,
+  defaultRetentionGroups,
+  defaultUnitNodes,
+  docTypes,
+  GENERAL_KEY,
+  generalConfig,
+  parentsFirst,
+  retentionGroups,
+  unitTemplate,
+  type ConfigPart,
+  type StoreTemplateNode,
+} from './config.js';
+
+const FOLDER_MISSING = 'Không tìm thấy thư mục.';
+const DOCUMENT_MISSING = 'Không tìm thấy tài liệu.';
+const UNIT_KINDS = new Set(['PHONG', 'CHI_NHANH']);
+/** PL-74 (CHUA-DOI-CHIEU): dòng nhắc cố định ở màn hình tải lên (docs/61 mục 4.12). */
+export const STATE_SECRET_NOTICE = 'Không tải tài liệu thuộc bí mật nhà nước lên phần mềm. Độ mật ở đây là phân loại nội bộ của công ty.';
+/** PL-16 (CHUA-DOI-CHIEU): phần mềm chưa kiểm chữ ký số. */
+export const SIGNATURE_NOTICE = 'Ban hành trong phần mềm khác với văn bản đã ký số có giá trị pháp lý — phần mềm chưa kiểm chữ ký số.';
+
+const confidentialityEnum = z.enum(['BINH_THUONG', 'HAN_CHE', 'MAT']);
+const codeRule = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'Mã không hợp lệ.');
+
+const ScopeQuery = z.object({
+  phamVi: z.enum(['CONG_TY', 'DON_VI']),
+  donViId: zUuid.optional(),
+});
+
+const CreateFolderInput = z.object({
+  phamVi: z.enum(['CONG_TY', 'DON_VI']),
+  donViId: zUuid.optional(),
+  ten: z.string().trim().min(1).max(200),
+  chaId: zUuid.nullable().optional(),
+  thuTu: z.number().int().min(0).max(100_000).optional(),
+});
+
+const PatchFolderInput = z.object({
+  ten: z.string().trim().min(1).max(200).optional(),
+  chaId: zUuid.nullable().optional(),
+  thuTu: z.number().int().min(0).max(100_000).optional(),
+  quyenXem: z.string().trim().min(1).max(80).nullable().optional(),
+  loaiMacDinh: codeRule.nullable().optional(),
+  doMatMacDinh: confidentialityEnum.nullable().optional(),
+  vaiTroTaiLen: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+});
+
+const UploadInput = z.object({
+  thuMucId: zUuid,
+  ten: z.string().trim().min(1).max(300),
+  loai: codeRule.optional(),
+  doMat: confidentialityEnum.optional(),
+  moTa: z.string().trim().max(2000).optional(),
+  trichYeu: z.string().trim().max(2000).optional(),
+  nguoiKy: z.string().trim().max(200).optional(),
+  soVanBan: z.string().trim().max(100).optional(),
+  ngayVanBan: zDate.optional(),
+  noiBanHanh: z.string().trim().max(300).optional(),
+  chieu: z.enum(['DEN', 'DI', 'NOI_BO']).optional(),
+  nhan: z.string().max(2000).optional(),
+  coBanGiay: z.enum(['true', 'false']).optional(),
+  noiGiuBanGiay: z.string().trim().max(300).optional(),
+  ghiChu: z.string().trim().max(1000).optional(),
+});
+
+const PatchDocumentInput = z.object({
+  ten: z.string().trim().min(1).max(300).optional(),
+  loai: codeRule.nullable().optional(),
+  doMat: confidentialityEnum.optional(),
+  moTa: z.string().trim().max(2000).nullable().optional(),
+  trichYeu: z.string().trim().max(2000).nullable().optional(),
+  nguoiKy: z.string().trim().max(200).nullable().optional(),
+  soVanBan: z.string().trim().max(100).nullable().optional(),
+  ngayVanBan: zDate.nullable().optional(),
+  noiBanHanh: z.string().trim().max(300).nullable().optional(),
+  nhan: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
+  coBanGiay: z.boolean().optional(),
+  noiGiuBanGiay: z.string().trim().max(300).nullable().optional(),
+});
+
+const GrantInput = z
+  .object({
+    taiLieuId: zUuid.optional(),
+    thuMucId: zUuid.optional(),
+    nguoiDungId: zUuid,
+    quyen: z.enum(['XEM', 'XEM_TAI']).default('XEM'),
+    lyDo: z.string().trim().min(1, 'Phải ghi lý do chỉ định.').max(1000),
+    hetHan: z.coerce.date().optional(),
+  })
+  .refine((v) => Boolean(v.taiLieuId) !== Boolean(v.thuMucId), 'Chỉ định cho đúng một tài liệu hoặc một thư mục.');
+
+const RevokeInput = z.object({ lyDo: z.string().trim().max(1000).optional() });
+
+function uuidOr404(id: string, message: string): void {
+  if (!zUuid.safeParse(id).success) throw new NotFoundException(message);
+}
+
+function blankToUndefined(body: unknown): unknown {
+  if (!body || typeof body !== 'object') return body;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+    if (typeof value === 'string') {
+      if (value.trim()) out[key] = value.trim();
+    } else if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
+function labelsOf(raw: string | undefined): string[] {
+  if (!raw?.trim()) return [];
+  const parts = [...new Set(raw.split(',').map((item) => item.trim()).filter(Boolean))];
+  if (parts.length > 20) throw new BadRequestException('Tối đa 20 nhãn.');
+  if (parts.some((item) => item.length > 50)) throw new BadRequestException('Mỗi nhãn tối đa 50 ký tự.');
+  return parts;
+}
+
+function viewFolder(folder: StoreFolderRow & { defaultDocType?: string | null; defaultConfidentiality?: string | null; uploadRoles?: string[] }, parentShown: boolean) {
+  return {
+    id: folder.id,
+    phamVi: folder.scope,
+    duAnId: folder.projectId,
+    donViId: folder.orgUnitId,
+    maMau: folder.templateCode,
+    ten: folder.name,
+    chaId: parentShown ? folder.parentId : null,
+    thuTu: folder.sortOrder,
+    loai: folder.kind,
+    tuGom: folder.collectKind,
+    quyenXem: folder.requiredPermission,
+    loaiMacDinh: folder.defaultDocType ?? null,
+    doMatMacDinh: folder.defaultConfidentiality ?? null,
+    vaiTroTaiLen: folder.uploadRoles ?? [],
+    chiDoc: folder.kind === 'TU_GOM',
+  };
+}
+
+type DocumentRow = Prisma.ProjectDocumentGetPayload<{ include: { versions: true } }>;
+
+/** Thêm vào cây công ty hoặc một đơn vị những mã mẫu chưa có. Không đổi thư mục đã có (docs/61 mục 4.1). */
+async function seedStoreFolders(
+  tx: Prisma.TransactionClient,
+  scope: 'CONG_TY' | 'DON_VI',
+  orgUnitId: string | null,
+  nodes: readonly StoreTemplateNode[],
+  userId: string,
+): Promise<string[]> {
+  const existing = await tx.projectFolder.findMany({
+    where: scope === 'CONG_TY' ? { scope } : { scope, orgUnitId },
+    select: { id: true, templateCode: true },
+  });
+  const ids = new Map<string, string>();
+  for (const folder of existing) if (folder.templateCode) ids.set(folder.templateCode, folder.id);
+  const added: string[] = [];
+  for (const node of parentsFirst(nodes)) {
+    if (ids.has(node.ma)) continue;
+    const id = randomUUID();
+    await tx.projectFolder.create({
+      data: {
+        id,
+        scope,
+        projectId: null,
+        orgUnitId,
+        templateCode: node.ma,
+        name: node.ten,
+        parentId: node.maCha ? ids.get(node.maCha) ?? null : null,
+        sortOrder: node.thuTu,
+        kind: node.tuGom ? 'TU_GOM' : 'THUONG',
+        collectKind: node.tuGom,
+        externalRoles: [],
+        requiredPermission: node.quyenXem,
+        externalUpload: false,
+        defaultDocType: node.loaiMacDinh,
+        defaultConfidentiality: node.doMatMacDinh,
+        createdById: userId,
+      },
+    });
+    ids.set(node.ma, id);
+    added.push(node.ma);
+  }
+  return added;
+}
+
+@Controller()
+export class DocStoreController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // ---------------------------------------------------------------- cấu hình
+
+  @Get('cau-hinh/kho-ho-so')
+  async getConfig(@CurrentUser() me: UserContext) {
+    if (!canAnywhere(me, 'KHO_HO_SO_XEM')) throw new ForbiddenException('Bạn không có quyền xem kho hồ sơ (cần quyền KHO_HO_SO_XEM).');
+    return {
+      cayMauCongTy: await companyTemplate(this.prisma),
+      cayMauDonVi: await unitTemplate(this.prisma),
+      loaiHoSo: await docTypes(this.prisma),
+      thoiHanLuu: await retentionGroups(this.prisma),
+      chung: await generalConfig(this.prisma),
+      macDinh: {
+        cayMauCongTy: defaultCompanyNodes(),
+        cayMauDonVi: defaultUnitNodes(),
+        loaiHoSo: defaultDocTypes(),
+        thoiHanLuu: defaultRetentionGroups(),
+        chung: defaultGeneralConfig(),
+      },
+      phapLy: { thoiHanLuu: 'CHUA-DOI-CHIEU', nhacBiMatNhaNuoc: STATE_SECRET_NOTICE, nhacKySo: SIGNATURE_NOTICE },
+    };
+  }
+
+  @Put('cau-hinh/kho-ho-so/:phan')
+  async putConfig(@CurrentUser() me: UserContext, @Param('phan') phan: string, @Body() body: unknown) {
+    requirePermission(me, 'KHO_HO_SO_CAU_HINH', null);
+    if (!(phan in CONFIG_PARTS)) throw new NotFoundException('Không có phần cấu hình này.');
+    const key = CONFIG_PARTS[phan as ConfigPart];
+    let value = await acceptedConfig(phan as ConfigPart, body, this.prisma);
+    if (phan === 'chung') {
+      // Danh sách đơn vị đã bật chỉ đổi qua đường bật kho đơn vị (có sinh cây); giữ nguyên ở đây.
+      const current = await generalConfig(this.prisma);
+      value = { ...(value as Record<string, unknown>), donViBat: current.donViBat } as Prisma.InputJsonValue;
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.appSetting.findUnique({ where: { key } });
+      await tx.appSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: key, action: 'SUA', projectId: null, userId: me.userId, before: before?.value ?? null, after: value });
+    });
+    return { khoa: key, giaTri: value };
+  }
+
+  // ---------------------------------------------------------------- bật kho
+
+  @Post('kho-ho-so/cong-ty/bo-sung-tu-mau')
+  async seedCompany(@CurrentUser() me: UserContext) {
+    requirePermission(me, 'KHO_HO_SO_QUAN_LY', null);
+    const nodes = await companyTemplate(this.prisma);
+    const added = await this.prisma.$transaction(async (tx) => {
+      const codes = await seedStoreFolders(tx, 'CONG_TY', null, nodes, me.userId);
+      await writeAudit(tx, { entityType: 'ProjectFolder', entityId: 'CONG_TY', action: 'BO_SUNG_KHO_HO_SO_MAU', projectId: null, userId: me.userId, after: { ma: codes } });
+      return codes;
+    });
+    return { them: added.length, ma: added };
+  }
+
+  @Post('kho-ho-so/don-vi/:orgUnitId/bat')
+  async enableUnit(@CurrentUser() me: UserContext, @Param('orgUnitId') orgUnitId: string) {
+    requirePermission(me, 'KHO_HO_SO_QUAN_LY', null);
+    uuidOr404(orgUnitId, 'Không tìm thấy đơn vị.');
+    const unit = await this.prisma.orgUnit.findUnique({ where: { id: orgUnitId }, select: { id: true, type: true, name: true } });
+    if (!unit) throw new NotFoundException('Không tìm thấy đơn vị.');
+    if (!UNIT_KINDS.has(unit.type)) throw new BadRequestException('Chỉ bật kho riêng cho phòng ban, chi nhánh.');
+    const nodes = await unitTemplate(this.prisma);
+    const added = await this.prisma.$transaction(async (tx) => {
+      const config = await generalConfig(tx);
+      if (!config.donViBat.includes(unit.id)) {
+        const value = { ...config, donViBat: [...config.donViBat, unit.id] } as unknown as Prisma.InputJsonValue;
+        await tx.appSetting.upsert({ where: { key: GENERAL_KEY }, create: { key: GENERAL_KEY, value }, update: { value } });
+      }
+      const codes = await seedStoreFolders(tx, 'DON_VI', unit.id, nodes, me.userId);
+      await writeAudit(tx, { entityType: 'OrgUnit', entityId: unit.id, action: 'BAT_KHO_HO_SO', projectId: null, userId: me.userId, after: { ma: codes } });
+      return codes;
+    });
+    return { donViId: unit.id, them: added.length, ma: added };
+  }
+
+  // ---------------------------------------------------------------- phạm vi, cây
+
+  /** Các phạm vi người dùng mở được: công ty, đơn vị đã bật kho, dự án được xem (docs/61 mục 6 số 1 — chọn phạm vi). */
+  @Get('kho-ho-so/pham-vi')
+  async scopes(@CurrentUser() me: UserContext) {
+    const access = await loadDocAccess(this.prisma, me);
+    const config = await generalConfig(this.prisma);
+    const grantedUnits = await this.grantedUnitIds(access);
+    const unitIds = config.donViBat.filter((id) => access.allUnits || access.memberUnitIds.has(id) || grantedUnits.has(id));
+    const units = unitIds.length
+      ? await this.prisma.orgUnit.findMany({ where: { id: { in: unitIds } }, select: { id: true, code: true, name: true }, orderBy: { name: 'asc' } })
+      : [];
+    const projects = await this.prisma.forUser(me).project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+    const companyGranted = access.company || (await this.hasCompanyGrant(access));
+    return {
+      congTy: companyGranted,
+      donVi: units.map((unit) => ({ id: unit.id, ma: unit.code, ten: unit.name })),
+      duAn: projects.map((project) => ({ id: project.id, ma: project.code, ten: project.name })),
+    };
+  }
+
+  private async grantedTargets(access: DocAccess) {
+    const docIds = [...access.grantedDocuments.keys()];
+    const folderIds = [...access.grantedFolders.keys()];
+    const [docs, folders] = await Promise.all([
+      docIds.length ? this.prisma.projectDocument.findMany({ where: { id: { in: docIds } }, select: { scope: true, orgUnitId: true, folderId: true } }) : [],
+      folderIds.length ? this.prisma.projectFolder.findMany({ where: { id: { in: folderIds } }, select: { scope: true, orgUnitId: true } }) : [],
+    ]);
+    return { docs, folders };
+  }
+
+  private async grantedUnitIds(access: DocAccess): Promise<Set<string>> {
+    const { docs, folders } = await this.grantedTargets(access);
+    return new Set([...docs, ...folders].flatMap((row) => (row.scope === 'DON_VI' && row.orgUnitId ? [row.orgUnitId] : [])));
+  }
+
+  private async hasCompanyGrant(access: DocAccess): Promise<boolean> {
+    const { docs, folders } = await this.grantedTargets(access);
+    return [...docs, ...folders].some((row) => row.scope === 'CONG_TY');
+  }
+
+  private async scopeFolders(me: UserContext, phamVi: 'CONG_TY' | 'DON_VI', donViId: string | undefined) {
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng kho hồ sơ công ty.');
+    if (phamVi === 'DON_VI') {
+      if (!donViId) throw new BadRequestException('Cần mã đơn vị (donViId).');
+      const config = await generalConfig(this.prisma);
+      if (!config.donViBat.includes(donViId)) throw new NotFoundException('Đơn vị chưa bật kho hồ sơ.');
+    }
+    const scope: DocStoreScope = phamVi;
+    return { scope, folders: await foldersOfScope(this.prisma, scope, { orgUnitId: donViId ?? null }) };
+  }
+
+  /** Thư mục chứa tài liệu được chỉ định riêng (để hiện đường đi tới tài liệu đó). */
+  private async grantedDocFolders(access: DocAccess): Promise<Set<string>> {
+    const { docs } = await this.grantedTargets(access);
+    return new Set(docs.map((row) => row.folderId));
+  }
+
+  @Get('kho-ho-so/thu-muc')
+  async tree(@CurrentUser() me: UserContext, @Query() query: unknown) {
+    const input = parseInput(ScopeQuery, query);
+    const { folders } = await this.scopeFolders(me, input.phamVi, input.donViId);
+    const access = await loadDocAccess(this.prisma, me);
+    const visible = visibleStoreFolders(access, folders, await this.grantedDocFolders(access));
+    if (visible.length === 0 && !this.scopePasses(access, input.phamVi, input.donViId)) {
+      throw new ForbiddenException('Bạn không có quyền xem kho hồ sơ phạm vi này.');
+    }
+    const ids = new Set(visible.map((folder) => folder.id));
+    return visible.map((folder) => viewFolder(folder, folder.parentId != null && ids.has(folder.parentId)));
+  }
+
+  private scopePasses(access: DocAccess, phamVi: 'CONG_TY' | 'DON_VI', donViId: string | undefined): boolean {
+    if (phamVi === 'CONG_TY') return access.company;
+    return Boolean(donViId) && (access.allUnits || access.memberUnitIds.has(donViId!));
+  }
+
+  /** Thư mục (mọi phạm vi trừ dự án — nhánh dự án dùng API M27) người dùng thấy được, kèm cây của phạm vi đó. */
+  private async folderContext(me: UserContext, folderId: string) {
+    uuidOr404(folderId, FOLDER_MISSING);
+    if (me.external) throw new NotFoundException(FOLDER_MISSING);
+    const row = await this.prisma.projectFolder.findUnique({ where: { id: folderId } });
+    if (!row || row.scope === 'DU_AN') throw new NotFoundException(FOLDER_MISSING);
+    if (row.scope === 'DON_VI' && !(await generalConfig(this.prisma)).donViBat.includes(row.orgUnitId ?? '')) throw new NotFoundException(FOLDER_MISSING);
+    const folders = await foldersOfScope(this.prisma, row.scope, row);
+    const access = await loadDocAccess(this.prisma, me);
+    const visible = visibleStoreFolders(access, folders, await this.grantedDocFolders(access));
+    const folder = visible.find((item) => item.id === row.id);
+    if (!folder) throw new NotFoundException(FOLDER_MISSING);
+    return { folder: row, folders, visible, access };
+  }
+
+  @Get('kho-ho-so/thu-muc/:folderId')
+  async folder(@CurrentUser() me: UserContext, @Param('folderId') folderId: string) {
+    const { folder, folders, access } = await this.folderContext(me, folderId);
+    const documents = await this.prisma.projectDocument.findMany({
+      where: { folderId: folder.id, AND: [visibleDocumentsWhere(access, folders)] },
+      include: { versions: { orderBy: { versionNumber: 'asc' } } },
+      orderBy: { name: 'asc' },
+    });
+    return {
+      thuMuc: viewFolder(folder, true),
+      taiLieu: await this.viewDocuments(documents),
+      // Nội dung tự gom của cây công ty (văn bản đến – đi, nhân sự, đấu thầu, máy, an toàn, lưu trữ) có từ việc M28-3 trở đi.
+      tuGom: [],
+    };
+  }
+
+  /** Quyền sửa (tải lên, thư mục mới) ở phạm vi công ty, đơn vị (docs/61 mục 5). */
+  private assertCanEditScope(access: DocAccess, scope: DocStoreScope, orgUnitId: string | null): void {
+    const me = access.me;
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không sửa kho hồ sơ công ty.');
+    if (!canAnywhere(me, 'KHO_HO_SO_SUA')) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_SUA).');
+    if (scope === 'DON_VI' && !can(me, 'KHO_HO_SO_SUA', null) && !(orgUnitId && access.memberUnitIds.has(orgUnitId))) {
+      throw new ForbiddenException('Chỉ thành viên đơn vị sửa được kho của đơn vị.');
+    }
+  }
+
+  private assertUploadRole(me: UserContext, folder: { uploadRoles: string[]; kind: string }): void {
+    if (folder.kind === 'TU_GOM') throw new BadRequestException('Thư mục tự gom chỉ để xem, không tải tệp vào đây.');
+    if (folder.uploadRoles.length && !me.roles.some((role) => folder.uploadRoles.includes(role.role))) {
+      throw new ForbiddenException('Vai trò của bạn không được tải tệp vào thư mục này.');
+    }
+  }
+
+  @Post('kho-ho-so/thu-muc')
+  async createFolder(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    const input = parseInput(CreateFolderInput, body);
+    const { scope, folders } = await this.scopeFolders(me, input.phamVi, input.donViId);
+    const access = await loadDocAccess(this.prisma, me);
+    const orgUnitId = scope === 'DON_VI' ? input.donViId! : null;
+    this.assertCanEditScope(access, scope, orgUnitId);
+    let parentId: string | null = null;
+    if (input.chaId) {
+      const visible = visibleStoreFolders(access, folders);
+      const parent = visible.find((folder) => folder.id === input.chaId);
+      if (!parent) throw new NotFoundException(FOLDER_MISSING);
+      if (parent.kind === 'TU_GOM') throw new BadRequestException('Không tạo thư mục con trong thư mục tự gom.');
+      parentId = parent.id;
+    } else {
+      // Thư mục gốc mới của phạm vi chỉ người quản lý kho tạo.
+      requirePermission(me, 'KHO_HO_SO_QUAN_LY', null);
+    }
+    const created = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.projectFolder.create({
+        data: {
+          scope, projectId: null, orgUnitId, templateCode: null, name: input.ten, parentId, sortOrder: input.thuTu ?? 0,
+          kind: 'THUONG', collectKind: null, externalRoles: [], requiredPermission: null, externalUpload: false, createdById: me.userId,
+        },
+      });
+      await writeAudit(tx, { entityType: 'ProjectFolder', entityId: row.id, action: 'TAO', projectId: null, userId: me.userId, after: { phamVi: scope, donViId: orgUnitId, ten: row.name, chaId: parentId } });
+      return row;
+    });
+    return viewFolder(created, parentId != null);
+  }
+
+  @Patch('kho-ho-so/thu-muc/:folderId')
+  async patchFolder(@CurrentUser() me: UserContext, @Param('folderId') folderId: string, @Body() body: unknown) {
+    requirePermission(me, 'KHO_HO_SO_QUAN_LY', null);
+    const input = parseInput(PatchFolderInput, body);
+    if (input.quyenXem && !(PERMISSIONS as readonly string[]).includes(input.quyenXem)) {
+      throw new BadRequestException(`Quyền xem "${input.quyenXem}" không có trong hệ thống.`);
+    }
+    const { folder, folders } = await this.folderContext(me, folderId);
+    let parentId = folder.parentId;
+    if (input.chaId !== undefined) {
+      if (input.chaId === null && folder.parentId !== null && folder.templateCode === null) {
+        parentId = null;
+      } else if (input.chaId) {
+        const parent = folders.find((item) => item.id === input.chaId);
+        if (!parent) throw new NotFoundException(FOLDER_MISSING);
+        if (parent.kind === 'TU_GOM') throw new BadRequestException('Không đưa thư mục vào thư mục tự gom.');
+        const byId = new Map(folders.map((item) => [item.id, item]));
+        let current: StoreFolderRow | undefined = parent;
+        while (current) {
+          if (current.id === folder.id) throw new BadRequestException('Không chuyển thư mục vào chính nó hoặc thư mục con của nó.');
+          current = current.parentId ? byId.get(current.parentId) : undefined;
+        }
+        parentId = parent.id;
+      } else if (folder.parentId === null) {
+        parentId = null;
+      }
+      // Thư mục gốc của phạm vi (có mã mẫu, không cha) không chuyển đi (docs/61 mục 4.1).
+      if (folder.parentId === null && folder.templateCode && parentId !== null) throw new BadRequestException('Thư mục gốc của kho không chuyển được.');
+    }
+    const data = {
+      name: input.ten,
+      parentId,
+      sortOrder: input.thuTu,
+      requiredPermission: input.quyenXem,
+      defaultDocType: input.loaiMacDinh,
+      defaultConfidentiality: input.doMatMacDinh,
+      uploadRoles: input.vaiTroTaiLen ? [...new Set(input.vaiTroTaiLen)] : undefined,
+    };
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.projectFolder.update({ where: { id: folder.id }, data });
+      await writeAudit(tx, { entityType: 'ProjectFolder', entityId: folder.id, action: 'SUA', projectId: null, userId: me.userId, before: viewFolder(folder, true), after: data });
+      return row;
+    });
+    return viewFolder(updated, true);
+  }
+
+  // ---------------------------------------------------------------- tài liệu
+
+  private async viewDocuments(documents: DocumentRow[]) {
+    const ids = documents.flatMap((document) => document.versions.map((version) => version.id));
+    const files = ids.length
+      ? await this.prisma.attachment.findMany({
+        where: { entityType: 'ProjectDocumentVersion', entityId: { in: ids } },
+        select: { id: true, entityId: true, fileName: true, mimeType: true, sha256: true, size: true },
+      })
+      : [];
+    const fileOf = new Map(files.map((file) => [file.entityId, file]));
+    const people = [...new Set(documents.flatMap((document) => document.versions.flatMap((version) => (version.uploadedById ? [version.uploadedById] : []))))];
+    const names = new Map(
+      (people.length ? await this.prisma.user.findMany({ where: { id: { in: people } }, select: { id: true, fullName: true } }) : []).map((user) => [user.id, user.fullName]),
+    );
+    return documents.map((document) => ({
+      id: document.id,
+      phamVi: document.scope,
+      duAnId: document.projectId,
+      donViId: document.orgUnitId,
+      thuMucId: document.folderId,
+      ten: document.name,
+      loai: document.docTypeCode,
+      doMat: document.confidentiality,
+      moTa: document.description,
+      trichYeu: document.summary,
+      nguoiKy: document.signerName,
+      soVanBan: document.documentNumber,
+      ngayVanBan: document.documentDate,
+      noiBanHanh: document.issuedBy,
+      chieu: document.direction,
+      nhan: document.labels,
+      trangThai: document.status,
+      banHanhLuc: document.issuedAt,
+      nhomThoiHan: document.retentionGroup,
+      hanLuu: document.retentionUntil,
+      giuHoSo: document.legalHold,
+      trangThaiHuy: document.disposalStatus,
+      trangThaiChu: document.textStatus,
+      coBanGiay: document.hasPaperOriginal,
+      noiGiuBanGiay: document.paperLocation,
+      nguoiTaoId: document.createdById,
+      phienBan: document.versions.map((version) => {
+        const file = fileOf.get(version.id);
+        return {
+          id: version.id,
+          so: version.versionNumber,
+          ghiChu: version.changeNote,
+          tep: file ? { id: file.id, tenTep: file.fileName, sha256: file.sha256, kichThuoc: file.size, loaiTep: file.mimeType } : null,
+          nguoi: version.uploadedById ? (names.get(version.uploadedById) ?? null) : null,
+          luc: version.createdAt,
+        };
+      }),
+    }));
+  }
+
+  private async documentOr404(me: UserContext, documentId: string) {
+    uuidOr404(documentId, DOCUMENT_MISSING);
+    const access = await loadDocAccess(this.prisma, me);
+    const seen = await documentVisibility(this.prisma, me, documentId, access);
+    if (!seen.visible) throw new NotFoundException(DOCUMENT_MISSING);
+    const document = await this.prisma.projectDocument.findUnique({ where: { id: documentId }, include: { versions: { orderBy: { versionNumber: 'asc' } } } });
+    if (!document) throw new NotFoundException(DOCUMENT_MISSING);
+    return { document, access, download: seen.download };
+  }
+
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
+  @Post('kho-ho-so/tai-lieu')
+  async upload(@CurrentUser() me: UserContext, @UploadedFile() file: UploadedBlob | undefined, @Body() body: unknown) {
+    const input = parseInput(UploadInput, blankToUndefined(body));
+    const { folder, access } = await this.folderContext(me, input.thuMucId);
+    const scope = folder.scope as 'CONG_TY' | 'DON_VI';
+    this.assertCanEditScope(access, scope, folder.orgUnitId);
+    this.assertUploadRole(me, folder);
+    const types = await docTypes(this.prisma);
+    const typeCode = input.loai ?? folder.defaultDocType ?? null;
+    const type = typeCode ? types.find((item) => item.ma === typeCode) : undefined;
+    if (typeCode && !type) throw new BadRequestException(`Loại hồ sơ "${typeCode}" không có trong cấu hình.`);
+    const confidentiality = input.doMat ?? folder.defaultConfidentiality ?? type?.doMatMacDinh ?? 'BINH_THUONG';
+    const stored = await storeUpload(file);
+    const labels = labelsOf(input.nhan);
+    const id = await this.prisma.$transaction(async (tx) => {
+      const document = await tx.projectDocument.create({
+        data: {
+          scope, projectId: null, orgUnitId: folder.orgUnitId, folderId: folder.id, name: input.ten, description: input.moTa ?? null,
+          documentNumber: input.soVanBan ?? null, documentDate: input.ngayVanBan ?? null, issuedBy: input.noiBanHanh ?? null,
+          direction: input.chieu ?? null, labels, createdById: me.userId, docTypeCode: typeCode, confidentiality,
+          summary: input.trichYeu ?? null, signerName: input.nguoiKy ?? null, retentionGroup: type?.nhomThoiHan ?? null,
+          hasPaperOriginal: input.coBanGiay === 'true', paperLocation: input.noiGiuBanGiay ?? null,
+          textStatus: type && !type.canOcr ? 'KHONG_AP_DUNG' : 'CHUA',
+        },
+      });
+      const version = await tx.projectDocumentVersion.create({
+        data: { projectId: null, documentId: document.id, versionNumber: 1, changeNote: input.ghiChu ?? null, uploadedById: me.userId },
+      });
+      await tx.attachment.create({
+        data: {
+          projectId: null, entityType: 'ProjectDocumentVersion', entityId: version.id, fileName: stored.fileName,
+          mimeType: stored.mimeType, size: stored.size, sha256: stored.hash, storageKey: stored.storageKey, uploadedById: me.userId,
+        },
+      });
+      await writeAudit(tx, {
+        entityType: 'ProjectDocument', entityId: document.id, action: 'TAI_LEN', projectId: null, userId: me.userId,
+        after: { phamVi: scope, ten: input.ten, sha256: stored.hash, thuMucId: folder.id, doMat: confidentiality },
+      });
+      return document.id;
+    });
+    const { document } = await this.documentOr404(me, id);
+    const [view] = await this.viewDocuments([document]);
+    return view!;
+  }
+
+  @Get('kho-ho-so/tai-lieu/:documentId')
+  async getDocument(@CurrentUser() me: UserContext, @Param('documentId') documentId: string) {
+    const { document, download } = await this.documentOr404(me, documentId);
+    const [view] = await this.viewDocuments([document]);
+    return { ...view!, duocTai: download };
+  }
+
+  /** Quyền sửa mô tả của một tài liệu theo phạm vi (dự án: HO_SO_DU_AN_SUA của M27). */
+  private assertCanEditDocument(access: DocAccess, document: { scope: DocStoreScope; projectId: string | null; orgUnitId: string | null }): void {
+    if (document.scope === 'DU_AN') {
+      requirePermission(access.me, 'HO_SO_DU_AN_SUA', document.projectId);
+      return;
+    }
+    this.assertCanEditScope(access, document.scope, document.orgUnitId);
+  }
+
+  private canManage(me: UserContext, document: { scope: DocStoreScope; projectId: string | null }): boolean {
+    if (document.scope === 'DU_AN') return can(me, 'KHO_HO_SO_QUAN_LY', document.projectId) || can(me, 'HO_SO_DU_AN_QUAN_LY', document.projectId);
+    return can(me, 'KHO_HO_SO_QUAN_LY', null);
+  }
+
+  @Patch('kho-ho-so/tai-lieu/:documentId')
+  async patchDocument(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Body() body: unknown) {
+    const input = parseInput(PatchDocumentInput, body);
+    const { document, access } = await this.documentOr404(me, documentId);
+    this.assertCanEditDocument(access, document);
+    if (document.status === 'HUY') throw new BadRequestException('Tài liệu đã hủy, không sửa.');
+    // Sửa mô tả sau ban hành có lý do và lịch sử là việc M28-2.
+    if (document.issuedAt) throw new BadRequestException('Tài liệu đã ban hành, không sửa mô tả ở đây.');
+    if (input.doMat && input.doMat !== document.confidentiality && document.createdById !== me.userId && !this.canManage(me, document)) {
+      throw new ForbiddenException('Chỉ người tạo hoặc người quản lý kho đổi được độ mật.');
+    }
+    if (input.loai) {
+      const types = await docTypes(this.prisma);
+      if (!types.some((item) => item.ma === input.loai)) throw new BadRequestException(`Loại hồ sơ "${input.loai}" không có trong cấu hình.`);
+    }
+    const data: Prisma.ProjectDocumentUpdateInput = {
+      name: input.ten,
+      docTypeCode: input.loai,
+      confidentiality: input.doMat,
+      description: input.moTa,
+      summary: input.trichYeu,
+      signerName: input.nguoiKy,
+      documentNumber: input.soVanBan,
+      documentDate: input.ngayVanBan,
+      issuedBy: input.noiBanHanh,
+      labels: input.nhan ? [...new Set(input.nhan)] : undefined,
+      hasPaperOriginal: input.coBanGiay,
+      paperLocation: input.noiGiuBanGiay,
+    };
+    await this.prisma.$transaction(async (tx) => {
+      await tx.projectDocument.update({ where: { id: document.id }, data });
+      await writeAudit(tx, {
+        entityType: 'ProjectDocument', entityId: document.id, action: 'SUA', projectId: document.projectId, userId: me.userId,
+        before: { doMat: document.confidentiality, loai: document.docTypeCode }, after: input,
+      });
+    });
+    const again = await this.documentOr404(me, document.id);
+    const [view] = await this.viewDocuments([again.document]);
+    return view!;
+  }
+
+  /** Tải tệp một phiên bản. Mọi phạm vi. Chỉ định mức XEM không tải được. Mã băm lệch → lỗi toàn vẹn. */
+  @Get('kho-ho-so/tai-lieu/:documentId/phien-ban/:versionId/tep')
+  async downloadVersion(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Param('versionId') versionId: string): Promise<StreamableFile> {
+    const { document, download } = await this.documentOr404(me, documentId);
+    uuidOr404(versionId, 'Không tìm thấy tệp.');
+    const version = document.versions.find((item) => item.id === versionId);
+    if (!version) throw new NotFoundException('Không tìm thấy tệp.');
+    if (!download) throw new ForbiddenException('Bạn chỉ được chỉ định xem, không được tải tệp này.');
+    const file = await this.prisma.attachment.findFirst({ where: { entityType: 'ProjectDocumentVersion', entityId: version.id } });
+    if (!file) throw new NotFoundException('Không tìm thấy tệp.');
+    const bytes = await readFile(join(uploadDir(), file.storageKey));
+    if (sha256(bytes) !== file.sha256) throw new InternalServerErrorException('Tệp lưu trữ không khớp mã băm (lỗi toàn vẹn) — báo quản trị.');
+    return new StreamableFile(bytes, {
+      type: file.mimeType,
+      disposition: `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+    });
+  }
+
+  // ---------------------------------------------------------------- chỉ định người xem
+
+  private async targetOf(me: UserContext, input: { taiLieuId?: string; thuMucId?: string }) {
+    if (input.taiLieuId) {
+      const { document } = await this.documentOr404(me, input.taiLieuId);
+      return { kind: 'document' as const, scope: document.scope, projectId: document.projectId, confidentiality: document.confidentiality, id: document.id };
+    }
+    const row = await this.prisma.projectFolder.findUnique({ where: { id: input.thuMucId! } });
+    if (!row) throw new NotFoundException(FOLDER_MISSING);
+    if (row.scope === 'DU_AN') {
+      if (!row.projectId || !can(me, 'DU_AN_XEM', row.projectId)) throw new NotFoundException(FOLDER_MISSING);
+    } else {
+      await this.folderContext(me, row.id);
+    }
+    return { kind: 'folder' as const, scope: row.scope, projectId: row.projectId, confidentiality: null, id: row.id };
+  }
+
+  @Post('kho-ho-so/chi-dinh')
+  async grant(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    const input = parseInput(GrantInput, body);
+    const target = await this.targetOf(me, input);
+    if (!this.canManage(me, target)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_QUAN_LY).');
+    if (input.nguoiDungId === me.userId) throw new BadRequestException('Không tự chỉ định cho chính mình.');
+    if (input.hetHan && input.hetHan.getTime() <= Date.now()) throw new BadRequestException('Hạn chỉ định phải sau thời điểm hiện tại.');
+    const grantee = await this.prisma.user.findUnique({ where: { id: input.nguoiDungId }, select: { id: true, active: true, external: true } });
+    if (!grantee || !grantee.active) throw new NotFoundException('Không tìm thấy người dùng.');
+    // Tài khoản ngoài chỉ qua chia sẻ có hạn (M28-8), không qua chỉ định.
+    if (grantee.external) throw new BadRequestException('Tài khoản ngoài không chỉ định được — dùng chia sẻ có hạn.');
+    const row = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.documentAccessGrant.create({
+        data: {
+          documentId: target.kind === 'document' ? target.id : null,
+          folderId: target.kind === 'folder' ? target.id : null,
+          userId: grantee.id, level: input.quyen, reason: input.lyDo, grantedById: me.userId, expiresAt: input.hetHan ?? null,
+        },
+      });
+      await writeAudit(tx, {
+        entityType: 'DocumentAccessGrant', entityId: created.id, action: 'CHI_DINH_XEM', projectId: target.projectId, userId: me.userId,
+        after: { taiLieuId: created.documentId, thuMucId: created.folderId, nguoiDungId: grantee.id, quyen: input.quyen, lyDo: input.lyDo, hetHan: input.hetHan ?? null },
+      });
+      return created;
+    });
+    return this.viewGrant(row);
+  }
+
+  private viewGrant(row: { id: string; documentId: string | null; folderId: string | null; userId: string; level: string; reason: string; grantedById: string | null; expiresAt: Date | null; revokedAt: Date | null; createdAt: Date }) {
+    return {
+      id: row.id, taiLieuId: row.documentId, thuMucId: row.folderId, nguoiDungId: row.userId, quyen: row.level, lyDo: row.reason,
+      nguoiCapId: row.grantedById, hetHan: row.expiresAt, thuHoiLuc: row.revokedAt, luc: row.createdAt,
+      conHieuLuc: !row.revokedAt && (!row.expiresAt || row.expiresAt.getTime() > Date.now()),
+    };
+  }
+
+  @Get('kho-ho-so/chi-dinh')
+  async grants(@CurrentUser() me: UserContext, @Query('taiLieuId') taiLieuId?: string, @Query('thuMucId') thuMucId?: string) {
+    if (Boolean(taiLieuId) === Boolean(thuMucId)) throw new BadRequestException('Cần đúng một trong taiLieuId, thuMucId.');
+    if (taiLieuId) uuidOr404(taiLieuId, DOCUMENT_MISSING);
+    if (thuMucId) uuidOr404(thuMucId, FOLDER_MISSING);
+    const target = await this.targetOf(me, { taiLieuId, thuMucId });
+    if (!this.canManage(me, target)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_QUAN_LY).');
+    const rows = await this.prisma.documentAccessGrant.findMany({
+      where: target.kind === 'document' ? { documentId: target.id } : { folderId: target.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    const names = new Map(
+      (await this.prisma.user.findMany({ where: { id: { in: rows.map((row) => row.userId) } }, select: { id: true, fullName: true } })).map((user) => [user.id, user.fullName]),
+    );
+    return rows.map((row) => ({ ...this.viewGrant(row), nguoiDung: names.get(row.userId) ?? null }));
+  }
+
+  @Post('kho-ho-so/chi-dinh/:grantId/thu-hoi')
+  async revoke(@CurrentUser() me: UserContext, @Param('grantId') grantId: string, @Body() body: unknown) {
+    uuidOr404(grantId, 'Không tìm thấy chỉ định.');
+    const input = parseInput(RevokeInput, body ?? {});
+    const row = await this.prisma.documentAccessGrant.findUnique({ where: { id: grantId } });
+    if (!row) throw new NotFoundException('Không tìm thấy chỉ định.');
+    const target = await this.targetOf(me, { taiLieuId: row.documentId ?? undefined, thuMucId: row.folderId ?? undefined }).catch(() => null);
+    if (!target) throw new NotFoundException('Không tìm thấy chỉ định.');
+    if (!this.canManage(me, target)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_QUAN_LY).');
+    if (row.revokedAt) throw new BadRequestException('Chỉ định đã thu hồi.');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.documentAccessGrant.update({ where: { id: row.id }, data: { revokedAt: new Date(), revokedById: me.userId } });
+      await writeAudit(tx, { entityType: 'DocumentAccessGrant', entityId: row.id, action: 'THU_HOI_CHI_DINH', projectId: target.projectId, userId: me.userId, after: { lyDo: input.lyDo ?? null } });
+      return result;
+    });
+    return this.viewGrant(updated);
+  }
+
+  // ---------------------------------------------------------------- quản trị
+
+  /** Số tài liệu MAT theo thư mục — không tên, không mã tài liệu (docs/61 mục 4.9, 6 số 5). */
+  @Get('kho-ho-so/quan-tri/tai-lieu-mat')
+  async secretCounts(@CurrentUser() me: UserContext) {
+    if (!can(me, 'KHO_HO_SO_QUAN_LY', null) && !can(me, 'KHO_HO_SO_CAU_HINH', null)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_QUAN_LY).');
+    }
+    const groups = await this.prisma.projectDocument.groupBy({ by: ['folderId'], where: { confidentiality: 'MAT', scope: { in: ['CONG_TY', 'DON_VI'] } }, _count: { _all: true } });
+    const folders = groups.length
+      ? await this.prisma.projectFolder.findMany({ where: { id: { in: groups.map((group) => group.folderId) } }, select: { id: true, name: true, scope: true, orgUnitId: true } })
+      : [];
+    const byId = new Map(folders.map((folder) => [folder.id, folder]));
+    return groups.map((group) => {
+      const folder = byId.get(group.folderId);
+      return { thuMucId: group.folderId, thuMuc: folder?.name ?? null, phamVi: folder?.scope ?? null, donViId: folder?.orgUnitId ?? null, soTaiLieuMat: group._count._all };
+    });
+  }
+}

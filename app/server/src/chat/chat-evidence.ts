@@ -9,6 +9,7 @@ import { can, inProjectSet, projectsWith, type ProjectSet, type UserContext } fr
 import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { requirePermission } from '../common/guards.js';
 import { writeAudit } from '../common/audit.js';
+import { confidentialityWhere, loadDocAccess } from '../doc-store/access.js';
 import { folderIsVisible, type DossierFolderRow } from '../dossiers/visibility.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -345,12 +346,18 @@ async function resolveTarget(
       attachType: 'WorkTaskEvent', attachId: '', auditType: 'WorkTask', auditId: task.id, timeline: 'event',
     };
   }
-  const document = await tx.projectDocument.findUnique({ where: { id: targetId } });
-  if (!document || !sameProject(conversationProjectId, document.projectId)) throw new NotFoundException(HIDDEN);
+  const found = await tx.projectDocument.findUnique({ where: { id: targetId } });
+  // M28-1: chỉ tài liệu nhánh dự án gắn được làm căn cứ; độ mật nội bộ kiểm như kho hồ sơ (docs/61 mục 4.9).
+  if (!found || found.projectId === null || !sameProject(conversationProjectId, found.projectId)) throw new NotFoundException(HIDDEN);
+  const document = { ...found, projectId: found.projectId };
   const folders = await tx.projectFolder.findMany({ where: { projectId: document.projectId } });
   const byId = new Map(folders.map((folder) => [folder.id, folder as DossierFolderRow]));
   const folder = byId.get(document.folderId);
   if (!folder || !folderIsVisible(me, document.projectId, folder, byId, false)) throw new NotFoundException(HIDDEN);
+  if (document.confidentiality !== 'BINH_THUONG') {
+    const allowed = await tx.projectDocument.count({ where: { AND: [{ id: document.id }, confidentialityWhere(await loadDocAccess(tx, me))] } });
+    if (!allowed) throw new NotFoundException(HIDDEN);
+  }
   if (folder.kind === 'TU_GOM') throw new BadRequestException('Thư mục tự gom chỉ để xem, không tải tệp vào đây.');
   requirePermission(me, 'HO_SO_DU_AN_SUA', document.projectId);
   if (document.status !== 'HIEN_HANH') throw new ConflictException('Tài liệu không còn hiện hành, không gắn căn cứ được.');
@@ -447,18 +454,22 @@ async function listTasks(prisma: PrismaService, me: UserContext, conversationPro
 async function listDocuments(prisma: PrismaService, me: UserContext, conversationProjectId: string | null, term: string): Promise<EvidenceListItem[]> {
   const clause = projectClause(conversationProjectId, projectsWith(me, 'HO_SO_DU_AN_SUA'));
   if (!clause.ok) return [];
-  const rows = await prisma.projectDocument.findMany({
-    where: { status: 'HIEN_HANH', ...clause.where },
+  const access = await loadDocAccess(prisma, me);
+  const found = await prisma.projectDocument.findMany({
+    // M28-1: chỉ nhánh dự án của kho hồ sơ; lớp độ mật nội bộ như docs/61 mục 4.9.
+    where: { status: 'HIEN_HANH', scope: 'DU_AN', ...clause.where, AND: [confidentialityWhere(access)] },
     orderBy: { updatedAt: 'desc' },
     take: 200,
     select: { id: true, name: true, documentNumber: true, projectId: true, folderId: true },
   });
+  const rows = found.flatMap((row) => (row.projectId ? [{ ...row, projectId: row.projectId }] : []));
   const projectIds = [...new Set(rows.map((row) => row.projectId))];
   const folders = projectIds.length
     ? await prisma.projectFolder.findMany({ where: { projectId: { in: projectIds } } })
     : [];
   const byProject = new Map<string, DossierFolderRow[]>();
   for (const folder of folders) {
+    if (!folder.projectId) continue;
     const list = byProject.get(folder.projectId) ?? [];
     list.push(folder as DossierFolderRow);
     byProject.set(folder.projectId, list);

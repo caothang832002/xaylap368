@@ -500,6 +500,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ProjectDocument.createdById',
   'ProjectDocument.cancelledById',
   'ProjectDocumentVersion.uploadedById',
+  // M28-1 (docs/61 mục 3.3, 4.10): người ban hành, người đặt giữ hồ sơ; người được chỉ định xem, người cấp, người thu hồi chỉ định — vết kho hồ sơ, giữ.
+  'ProjectDocument.issuedById',
+  'ProjectDocument.legalHoldById',
+  'DocumentAccessGrant.userId',
+  'DocumentAccessGrant.grantedById',
+  'DocumentAccessGrant.revokedById',
   // M20-1: tài khoản gắn với nhân viên (chuỗi quản lý); người phối hợp, người đánh dấu mục kiểm, người xin và người duyệt gia hạn — hồ sơ giao việc, giữ.
   'Employee.userId',
   'WorkTaskMember.userId',

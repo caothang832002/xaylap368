@@ -7,6 +7,7 @@ import type { UserContext } from '../access/user-context.js';
 import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { safeFileName, safePathPart, uniqueName } from '../completion/records-calc.js';
 import type { ScopedPrisma } from '../prisma/prisma.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { SENSITIVE_COLLECT_KINDS, type CollectKind } from './folder-template.js';
 import { collectFolder, type CollectedItem } from './collect.js';
 import type { DossierFolderRow } from './visibility.js';
@@ -78,7 +79,11 @@ async function putFile(zip: JSZip, itemPath: string, file: CollectedItem['tep'][
   rows.push({ stt: rows.length + 1, duongDan: path, tenTep: name, nguon, sha256: file.sha256 });
 }
 
-export async function buildDossierZip(scoped: ScopedPrisma, me: UserContext, projectId: string, root: DossierFolderRow, visible: readonly DossierFolderRow[]): Promise<DossierZip> {
+/** `confidential`: điều kiện lớp độ mật nội bộ (M28-1, docs/61 mục 4.9) — tài liệu không xem được thì không vào gói. */
+export async function buildDossierZip(
+  scoped: ScopedPrisma, me: UserContext, projectId: string, root: DossierFolderRow, visible: readonly DossierFolderRow[],
+  confidential: Prisma.ProjectDocumentWhereInput = { confidentiality: 'BINH_THUONG' },
+): Promise<DossierZip> {
   const ids = descendantIds(visible, root.id);
   const subtree = visible.filter((folder) => ids.has(folder.id));
   const byId = new Map(subtree.map((folder) => [folder.id, folder]));
@@ -94,7 +99,7 @@ export async function buildDossierZip(scoped: ScopedPrisma, me: UserContext, pro
   const normalIds = subtree.filter((folder) => folder.kind === 'THUONG').map((folder) => folder.id);
   const documents = normalIds.length
     ? await scoped.projectDocument.findMany({
-      where: { projectId, folderId: { in: normalIds } },
+      where: { projectId, folderId: { in: normalIds }, AND: [confidential] },
       include: { versions: { orderBy: { versionNumber: 'asc' } } },
       orderBy: { name: 'asc' },
     })
