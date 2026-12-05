@@ -142,7 +142,8 @@ function addYears(date: Date, years: number): Date {
  * Hạn lưu (docs/61 mục 4.4): mốc tính của nhóm + số năm. Nhóm không có, chưa có số năm, hoặc VINH_VIEN → trống (không bao giờ đến hạn).
  * Mốc NGAY_VAN_BAN: ngày văn bản (không có thì ngày ban hành). KET_THUC_NAM: 31/12 của năm văn bản (hoặc năm ban hành).
  * KET_THUC_DU_AN: ngày dự án kết thúc (`Project.endedAt`, M28-2c); chưa kết thúc → trống, tính lại khi dự án kết thúc (syncProjectEnd).
- * KET_THUC_HOP_DONG: tài liệu chưa gắn hợp đồng và phần mềm chưa có ngày kết thúc hợp đồng → luôn trống (việc M28-2d).
+ * KET_THUC_HOP_DONG: ngày kết thúc/thanh lý của hợp đồng gắn với tài liệu (`Contract.endedAt`, M28-2d); tài liệu chưa gắn hợp đồng
+ * hoặc hợp đồng chưa kết thúc → trống, tính lại khi ghi hoặc xóa ngày kết thúc (syncContractEnd).
  */
 export function computeRetentionUntil(
   group: RetentionGroupDef | undefined,
@@ -273,27 +274,91 @@ export async function syncProjectEnd(db: Db, projectId: string, actorId: string 
 
 /** Tính lại hạn lưu các tài liệu đã ban hành của dự án có nhóm mốc KET_THUC_DU_AN (xem syncProjectEnd). */
 export async function recomputeProjectRetention(db: Db, projectId: string, endedAt: Date | null, now = new Date()): Promise<number> {
-  const groups = (await retentionGroups(db)).filter((group) => group.mocTinh === 'KET_THUC_DU_AN');
+  return recomputeRetention(db, 'KET_THUC_DU_AN', { scope: 'DU_AN', projectId }, { projectEndedAt: endedAt }, { mocKetThucDuAn: endedAt }, now);
+}
+
+type RetentionRow = { id: string; projectId: string | null; retentionGroup: string | null; retentionUntil: Date | null; disposalStatus: string; documentDate: Date | null; issuedAt: Date | null };
+
+/**
+ * Phần chung của tính lại hạn lưu theo một mốc (M28-2c, M28-2d): chỉ tài liệu đã ban hành có nhóm mốc `moc`. Hạn mới trống hoặc chưa tới
+ * mà tài liệu đang DEN_HAN thì về KHONG; đề nghị hủy, đã hủy tệp giữ nguyên trạng thái. Mỗi tài liệu đổi một dòng nhật ký TINH_LAI_HAN_LUU.
+ */
+async function recomputeRetention(
+  db: Db, moc: 'KET_THUC_DU_AN' | 'KET_THUC_HOP_DONG', where: Record<string, unknown>,
+  anchors: { projectEndedAt?: Date | null; contractEndedAt?: Date | null }, auditNote: Record<string, unknown>, now: Date,
+): Promise<number> {
+  const groups = (await retentionGroups(db)).filter((group) => group.mocTinh === moc);
   if (!groups.length) return 0;
   const byCode = new Map(groups.map((group) => [group.ma, group]));
-  const rows: { id: string; retentionGroup: string | null; retentionUntil: Date | null; disposalStatus: string; documentDate: Date | null; issuedAt: Date | null }[] = await db.projectDocument.findMany({
-    where: { scope: 'DU_AN', projectId, issuedAt: { not: null }, retentionGroup: { in: [...byCode.keys()] } },
-    select: { id: true, retentionGroup: true, retentionUntil: true, disposalStatus: true, documentDate: true, issuedAt: true },
+  const rows: RetentionRow[] = await db.projectDocument.findMany({
+    where: { ...where, issuedAt: { not: null }, retentionGroup: { in: [...byCode.keys()] } },
+    select: { id: true, projectId: true, retentionGroup: true, retentionUntil: true, disposalStatus: true, documentDate: true, issuedAt: true },
   });
   const today = vietnamDate(now);
   let count = 0;
   for (const row of rows) {
-    const until = computeRetentionUntil(byCode.get(row.retentionGroup ?? ''), { documentDate: row.documentDate, issuedAt: row.issuedAt, projectEndedAt: endedAt });
-    const backToKeep = row.disposalStatus === 'DEN_HAN' && (!until || until >= today);
-    if ((until?.getTime() ?? null) === (row.retentionUntil?.getTime() ?? null) && !backToKeep) continue;
-    await db.projectDocument.update({ where: { id: row.id }, data: { retentionUntil: until, ...(backToKeep ? { disposalStatus: 'KHONG' } : {}) } });
-    await writeAudit(db, {
-      entityType: 'ProjectDocument', entityId: row.id, action: 'TINH_LAI_HAN_LUU', projectId, userId: null,
-      before: { hanLuu: row.retentionUntil, trangThaiHuy: row.disposalStatus }, after: { hanLuu: until, ...(backToKeep ? { trangThaiHuy: 'KHONG' } : {}), mocKetThucDuAn: endedAt },
-    });
-    count++;
+    const until = computeRetentionUntil(byCode.get(row.retentionGroup ?? ''), { documentDate: row.documentDate, issuedAt: row.issuedAt, ...anchors });
+    if (await applyRetention(db, row, until, today, auditNote)) count++;
   }
   return count;
+}
+
+async function applyRetention(db: Db, row: RetentionRow, until: Date | null, today: Date, auditNote: Record<string, unknown>): Promise<boolean> {
+  const backToKeep = row.disposalStatus === 'DEN_HAN' && (!until || until >= today);
+  if ((until?.getTime() ?? null) === (row.retentionUntil?.getTime() ?? null) && !backToKeep) return false;
+  await db.projectDocument.update({ where: { id: row.id }, data: { retentionUntil: until, ...(backToKeep ? { disposalStatus: 'KHONG' } : {}) } });
+  await writeAudit(db, {
+    entityType: 'ProjectDocument', entityId: row.id, action: 'TINH_LAI_HAN_LUU', projectId: row.projectId, userId: null,
+    before: { hanLuu: row.retentionUntil, trangThaiHuy: row.disposalStatus }, after: { hanLuu: until, ...(backToKeep ? { trangThaiHuy: 'KHONG' } : {}), ...auditNote },
+  });
+  return true;
+}
+
+// ------------------------------------------------------------------ M28-2d: mốc kết thúc hợp đồng
+
+/** Mốc của một tài liệu (ngày kết thúc dự án, ngày kết thúc hợp đồng gắn với tài liệu) — dùng khi ban hành và khi đổi hợp đồng gắn. */
+export async function retentionAnchors(db: Db, document: { projectId: string | null; contractId: string | null }): Promise<{ projectEndedAt: Date | null; contractEndedAt: Date | null }> {
+  const project: { endedAt: Date | null } | null = document.projectId ? await db.project.findUnique({ where: { id: document.projectId }, select: { endedAt: true } }) : null;
+  const contract: { endedAt: Date | null } | null = document.contractId ? await db.contract.findUnique({ where: { id: document.contractId }, select: { endedAt: true } }) : null;
+  return { projectEndedAt: project?.endedAt ?? null, contractEndedAt: contract?.endedAt ?? null };
+}
+
+/** Tính lại hạn lưu của một tài liệu đã ban hành (M28-2d: sau khi đổi hợp đồng gắn). Chưa ban hành thì không làm gì. */
+export async function recomputeDocumentRetention(db: Db, documentId: string, now = new Date()): Promise<boolean> {
+  const row: (RetentionRow & { contractId: string | null }) | null = await db.projectDocument.findUnique({
+    where: { id: documentId },
+    select: { id: true, projectId: true, contractId: true, retentionGroup: true, retentionUntil: true, disposalStatus: true, documentDate: true, issuedAt: true },
+  });
+  if (!row?.issuedAt) return false;
+  const group = (await retentionGroups(db)).find((item) => item.ma === row.retentionGroup);
+  const until = computeRetentionUntil(group, { documentDate: row.documentDate, issuedAt: row.issuedAt, ...(await retentionAnchors(db, row)) });
+  return applyRetention(db, row, until, vietnamDate(now), { hopDongId: row.contractId });
+}
+
+export interface ContractEndSync {
+  endedAt: Date | null;
+  changed: boolean;
+  recomputed: number;
+}
+
+/**
+ * Ghi hoặc xóa ngày kết thúc/thanh lý hợp đồng (docs/61 mục 4.4, M28-2d; PL-73 CHUA-DOI-CHIEU) rồi tính lại hạn lưu mọi tài liệu đã
+ * ban hành gắn với hợp đồng có nhóm mốc KET_THUC_HOP_DONG — cùng cách syncProjectEnd. Xóa ngày (hợp đồng chưa kết thúc) → hạn trống.
+ * Không xóa gì; người gọi đã kiểm quyền HOP_DONG_SUA.
+ */
+export async function syncContractEnd(db: Db, contractId: string, endedAt: Date | null, actorId: string | null, reason: string | null, now = new Date()): Promise<ContractEndSync> {
+  const contract: { id: string; projectId: string; endedAt: Date | null } | null = await db.contract.findUnique({ where: { id: contractId }, select: { id: true, projectId: true, endedAt: true } });
+  if (!contract) return { endedAt: null, changed: false, recomputed: 0 };
+  const changed = (endedAt?.getTime() ?? null) !== (contract.endedAt?.getTime() ?? null);
+  if (changed) {
+    await db.contract.update({ where: { id: contract.id }, data: { endedAt } });
+    await writeAudit(db, {
+      entityType: 'Contract', entityId: contract.id, action: endedAt ? 'KET_THUC_HOP_DONG' : 'BO_KET_THUC_HOP_DONG', projectId: contract.projectId, userId: actorId,
+      before: { ketThucLuc: contract.endedAt }, after: { ketThucLuc: endedAt, lyDo: reason },
+    });
+  }
+  const recomputed = await recomputeRetention(db, 'KET_THUC_HOP_DONG', { contractId: contract.id }, { contractEndedAt: endedAt }, { mocKetThucHopDong: endedAt }, now);
+  return { endedAt, changed, recomputed };
 }
 
 export const RETENTION_JOB_INTERVAL_MS = 24 * 60 * 60_000;

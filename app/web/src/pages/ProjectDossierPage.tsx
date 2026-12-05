@@ -69,13 +69,24 @@ function FilePreview({ file }: { file: DossierFile }) {
   return <iframe className="ui-xem-truoc-pdf" title={`Xem trước ${file.tenTep}`} src={url} />;
 }
 
+interface ContractOption {
+  id: string;
+  number: string;
+  title: string | null;
+}
+
 function appendText(form: FormData, key: string, value: string) {
   const text = value.trim();
   if (text) form.append(key, text);
 }
 
-function UploadDialog({ projectId, folderId, prefill, onClose, onDone }: { projectId: string; folderId: string; prefill: EvidencePrefill | null; onClose: () => void; onDone: () => void }) {
-  const [form, setForm] = useState({ ten: prefill?.tieuDe ?? '', soVanBan: '', ngayVanBan: '', noiBanHanh: '', chieu: '', nhan: '', moTa: prefill?.noiDung ?? '', ghiChu: '' });
+function UploadDialog({ projectId, folderId, prefill, external = false, onClose, onDone }: { projectId: string; folderId: string; prefill: EvidencePrefill | null; external?: boolean; onClose: () => void; onDone: () => void }) {
+  const [form, setForm] = useState({ ten: prefill?.tieuDe ?? '', soVanBan: '', ngayVanBan: '', noiBanHanh: '', chieu: '', nhan: '', moTa: prefill?.noiDung ?? '', ghiChu: '', hopDongId: '' });
+  // M28-2d (docs/61 mục 4.4): gắn tài liệu với hợp đồng của dự án — mốc thời hạn lưu "kết thúc hợp đồng". Tài khoản ngoài không có ô này.
+  const contracts = useLoad(
+    () => (external ? Promise.resolve([] as ContractOption[]) : api.get<ContractOption[]>(`/du-an/${projectId}/hop-dong`).catch(() => [] as ContractOption[])),
+    [projectId, external],
+  );
   const [file, setFile] = useState<File | null>(null);
   // M28-2c (docs/61 mục 4.2): tệp trùng tài liệu đã có mà người tải xem được → hiện chỗ đã có, cho vẫn lưu thành tài liệu mới có lý do.
   const [duplicate, setDuplicate] = useState<string | null>(null);
@@ -103,6 +114,7 @@ function UploadDialog({ projectId, folderId, prefill, onClose, onDone }: { proje
             appendText(body, 'nhan', form.nhan);
             appendText(body, 'moTa', form.moTa);
             appendText(body, 'ghiChu', form.ghiChu);
+            appendText(body, 'hopDongId', form.hopDongId);
             if (duplicate) {
               body.append('xuLyTrung', 'TAI_LIEU_MOI');
               body.append('lyDoTrung', lyDoTrung.trim());
@@ -152,6 +164,12 @@ function UploadDialog({ projectId, folderId, prefill, onClose, onDone }: { proje
           {Object.entries(DIRECTION_LABELS).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
         </SelectInput>
         <TextInput label="Nhãn" hint="Nhiều nhãn cách nhau bằng dấu phẩy." value={form.nhan} onChange={set('nhan')} />
+        {!external && (contracts.data?.length ?? 0) > 0 && (
+          <SelectInput label="Hợp đồng" hint="Tài liệu thuộc hợp đồng nào (tính thời hạn lưu theo ngày kết thúc hợp đồng)." value={form.hopDongId} onChange={set('hopDongId')}>
+            <option value="">Không gắn hợp đồng</option>
+            {contracts.data!.map((item) => <option key={item.id} value={item.id}>{item.number}{item.title ? ` — ${item.title}` : ''}</option>)}
+          </SelectInput>
+        )}
         <TextArea label="Mô tả" value={form.moTa} onChange={set('moTa')} />
         <TextArea label="Ghi chú phiên bản" value={form.ghiChu} onChange={set('ghiChu')} />
       </div>
@@ -562,7 +580,7 @@ export function ProjectDossierPage({ projectId, folderId, documentId, external =
       </form>
       {body}
       {evidencePrefill ? <EvidenceBanner prefill={evidencePrefill} /> : null}
-      {uploadOpen && folderId && <UploadDialog projectId={projectId} folderId={folderId} prefill={evidencePrefill} onClose={() => setUploadOpen(false)} onDone={reload} />}
+      {uploadOpen && folderId && <UploadDialog projectId={projectId} folderId={folderId} prefill={evidencePrefill} external={external} onClose={() => setUploadOpen(false)} onDone={reload} />}
       {folderOpen && (
         <NewFolderDialog
           projectId={projectId}

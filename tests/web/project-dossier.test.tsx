@@ -243,6 +243,29 @@ describe('màn hình Hồ sơ dự án', () => {
     expect(body.get('lyDoTrung')).toBe('Lưu bản tra cứu (giả lập)');
   });
 
+  it('M28-2d (docs/61 mục 4.4): ô Hợp đồng ở form tải lên gửi hopDongId; tài khoản ngoài không có ô này', async () => {
+    const s = server({ '/api/du-an/p1/hop-dong': [{ id: 'hd1', number: 'HĐ-GL-01', title: 'Thi công cầu giả lập' }] });
+    const { unmount } = render(<ProjectDossierPage projectId="p1" folderId="f1" documentId={null} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lên' }));
+    const upload = await screen.findByRole('dialog', { name: 'Tải tài liệu lên' });
+    const select = await within(upload).findByLabelText(/^Hợp đồng/);
+    fireEvent.change(select, { target: { value: 'hd1' } });
+    fireEvent.change(within(upload).getByLabelText(/^Tệp/), { target: { files: [new File(['giả lập'], 'hop-dong.pdf', { type: 'application/pdf' })] } });
+    fireEvent.change(within(upload).getByLabelText('Tên tài liệu'), { target: { value: 'Hợp đồng giả lập' } });
+    fireEvent.click(within(upload).getByRole('button', { name: 'Tải lên' }));
+    await waitFor(() => expect(s.calls.some((call) => call.method === 'POST' && call.url.endsWith('/ho-so/tai-lieu'))).toBe(true));
+    const body = s.calls.filter((call) => call.method === 'POST' && call.url.endsWith('/ho-so/tai-lieu')).at(-1)!.body as FormData;
+    expect(body.get('hopDongId')).toBe('hd1');
+    unmount();
+
+    const outside = server({ '/api/du-an/p1/hop-dong': [{ id: 'hd1', number: 'HĐ-GL-01', title: null }] });
+    render(<ProjectDossierPage projectId="p1" folderId="f1" documentId={null} external />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lên' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tải tài liệu lên' });
+    expect(within(dialog).queryByLabelText(/^Hợp đồng/)).toBeNull();
+    expect(outside.calls.some((call) => call.url.endsWith('/hop-dong'))).toBe(false);
+  });
+
   it('bổ sung từ mẫu gửi đúng đường dẫn sau khi xác nhận', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const s = server();

@@ -51,6 +51,12 @@ const UpdateInput = z.object({
   lamTron: RoundingInput.optional(),
 });
 
+// M28-2d (docs/61 mục 4.4; PL-73 CHUA-DOI-CHIEU): ngày kết thúc/thanh lý hợp đồng — mốc thời hạn lưu nhóm KET_THUC_HOP_DONG. null = bỏ ngày.
+const EndInput = z.object({
+  ngayKetThuc: zDate.nullable(),
+  lyDo: z.string().trim().max(1000).optional(),
+});
+
 export async function getContractOr404(scoped: ScopedPrisma, id: string) {
   const contract = zUuid.safeParse(id).success ? await scoped.contract.findUnique({ where: { id } }) : null;
   if (!contract) throw new NotFoundException('Không tìm thấy hợp đồng.');
@@ -231,6 +237,23 @@ export class ContractsController {
       await writeAudit(tx, { entityType: 'Contract', entityId: id, action: 'SUA', projectId: before.projectId, userId: me.userId, before, after });
       return after;
     });
+  }
+
+  /**
+   * Ghi hoặc xóa ngày kết thúc/thanh lý hợp đồng (M28-2d, docs/61 mục 4.4; PL-73 CHUA-DOI-CHIEU). Cần HOP_DONG_SUA; ghi vết.
+   * Sau đó tính lại hạn lưu các tài liệu kho hồ sơ đã ban hành gắn với hợp đồng có nhóm mốc KET_THUC_HOP_DONG (không xóa tài liệu nào).
+   */
+  @Post('hop-dong/:id/ket-thuc')
+  async setEnd(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const contract = await getContractOr404(scoped, id);
+    requirePermission(me, 'HOP_DONG_SUA', contract.projectId);
+    const input = parseInput(EndInput, body);
+    if (input.ngayKetThuc && input.ngayKetThuc < contract.signedDate) throw new BadRequestException('Ngày kết thúc không được trước ngày ký hợp đồng.');
+    // Nạp muộn: doc-store/lifecycle kéo theo AttachmentsController; nạp sớm ở đây tạo vòng nạp mô-đun làm Nest không giải được phụ thuộc.
+    const { syncContractEnd } = await import('../doc-store/lifecycle.js');
+    const sync = await this.prisma.$transaction((tx) => syncContractEnd(tx, contract.id, input.ngayKetThuc, me.userId, input.lyDo ?? null));
+    return { hopDongId: contract.id, ngayKetThuc: sync.endedAt, daDoi: sync.changed, soTaiLieuTinhLai: sync.recomputed };
   }
 
   @Post('hop-dong/:id/phan')

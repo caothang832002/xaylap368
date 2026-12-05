@@ -30,6 +30,8 @@ interface Contract {
   roundingMode: string;
   roundingUnit: string;
   regimeStatus: string;
+  /** M28-2d: ngày kết thúc/thanh lý hợp đồng (mốc thời hạn lưu hồ sơ). */
+  endedAt?: string | null;
   partyA: { name: string };
   partyB: { name: string };
   parentContract: { id: string; number: string } | null;
@@ -85,7 +87,7 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
               <Kpi label="Quy định áp dụng" value={<Badge code={c.regimeStatus} />} tone={c.regimeStatus === 'DA_XAC_NHAN' ? 'dat' : 'cho'} />
             </KpiRow>
             <Tabs label="Các phần của hợp đồng" active={tab} items={TABS.map(([key, text]) => ({ id: key, label: text, href: href(`hop-dong/${id}/${key}`) }))} />
-            {tab === 'thong-tin' && <GeneralTab c={c} />}
+            {tab === 'thong-tin' && <GeneralTab c={c} onChange={contract.reload} />}
             {tab === 'boq' && <BoqTab c={c} />}
             {tab === 'phien-ban' && <VersionsTab c={c} onChange={contract.reload} />}
             {/* M11-5 (docs/47 mục 6.3): thay đổi của hợp đồng và tạo phụ lục nháp từ thay đổi đã chấp thuận. */}
@@ -115,7 +117,7 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
   );
 }
 
-function GeneralTab({ c }: { c: Contract }) {
+function GeneralTab({ c, onChange }: { c: Contract; onChange?: () => void }) {
   const regime = useLoad(
     () =>
       api.get<{
@@ -159,7 +161,10 @@ function GeneralTab({ c }: { c: Contract }) {
         <dd>{c.parentContract ? <a href={href(`hop-dong/${c.parentContract.id}`)}>{c.parentContract.number}</a> : '—'}</dd>
         <dt>Điều khoản thanh toán</dt>
         <dd className="ui-giu-dong">{c.paymentTerms ?? '—'}</dd>
+        <dt>Kết thúc / thanh lý</dt>
+        <dd>{c.endedAt ? formatDate(c.endedAt) : 'Chưa kết thúc'}</dd>
       </dl>
+      <ContractEndForm c={c} onChange={onChange} />
       </Card>
 
       <Card title="Quy định áp dụng (PL-13)">
@@ -219,6 +224,34 @@ interface BoqLine {
   daCheDonGia?: boolean;
   section: string | null;
   part: { code: string; name: string; priceType: string };
+}
+
+/**
+ * M28-2d (docs/61 mục 4.4; PL-73 CHUA-DOI-CHIEU): ghi hoặc xóa ngày kết thúc/thanh lý hợp đồng. Máy chủ kiểm quyền sửa hợp đồng, ghi vết
+ * và tính lại hạn lưu hồ sơ gắn với hợp đồng (nhóm thời hạn mốc "kết thúc hợp đồng").
+ */
+export function ContractEndForm({ c, onChange }: { c: Pick<Contract, 'id' | 'endedAt'>; onChange?: () => void }) {
+  const [day, setDay] = useState(c.endedAt ? c.endedAt.slice(0, 10) : '');
+  const [result, setResult] = useState<string | null>(null);
+  return (
+    <div className="ui-thanh ui-thanh-khung">
+      <Field label="Ngày kết thúc / thanh lý">
+        <input type="date" value={day} onChange={(event) => setDay(event.target.value)} />
+      </Field>
+      <ActionButton
+        variant="phu"
+        action={async () => {
+          const r = await api.post<{ soTaiLieuTinhLai: number }>(`/hop-dong/${c.id}/ket-thuc`, { ngayKetThuc: day || null });
+          setResult(`Đã lưu. Tính lại hạn lưu ${r.soTaiLieuTinhLai} tài liệu hồ sơ.`);
+          return r;
+        }}
+        onDone={onChange}
+      >
+        {day ? 'Lưu ngày kết thúc' : 'Bỏ ngày kết thúc'}
+      </ActionButton>
+      {result && <p className="ui-chu-phu" role="status">{result}</p>}
+    </div>
+  );
 }
 
 function BoqTab({ c }: { c: Contract }) {
