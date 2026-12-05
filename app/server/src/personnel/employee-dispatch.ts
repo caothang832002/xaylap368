@@ -5,6 +5,7 @@ import { writeAudit } from '../common/audit.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { DAY_MS, dayNo, HOLDING_STATUSES } from '../machines/dispatch-calc.js';
 import type { TitleRoleMapping } from './hr-config.js';
+import { revokeFeedsOfEmployee } from '../work/calendar-feed.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -103,6 +104,8 @@ export async function appendStatusHistory(db: Db, input: { employeeId: string; s
   await (db as PrismaService).employeeStatusHistory.create({
     data: { employeeId: input.employeeId, status: input.status as 'CHINH_THUC', effectiveDate: input.effectiveDate, createdById: input.userId, note: input.note ?? null },
   });
+  // M30-11 (docs/63 mục 4.8; PL-17): nghỉ việc thì tự thu hồi đường dẫn lịch riêng.
+  if (input.status === 'DA_NGHI') await revokeFeedsOfEmployee(db as PrismaService, input.employeeId);
 }
 
 export interface HistorySegment {

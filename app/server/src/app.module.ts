@@ -105,6 +105,7 @@ import { WorkloadController } from './work/workload.controller.js';
 import { WorkTransferController } from './work/work-transfer.controller.js';
 import { MeetingsController } from './work/meetings.controller.js';
 import { MeetingMinutesController } from './work/meeting-minutes.controller.js';
+import { CalendarController } from './work/calendar.controller.js';
 import { KpiController } from './kpi/kpi.controller.js';
 import { OutputConfigController } from './output/output-config.controller.js';
 import { DailyUnitCostController, DailyUnitCostJobsService } from './output/daily-unit-cost.controller.js';
@@ -313,6 +314,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     WorkTasksController, // M20-1: giao việc — dữ liệu và API
     MeetingsController, // M30-8: cuộc họp — dữ liệu và API
     MeetingMinutesController, // M30-9: biên bản họp, giao việc từ biên bản
+    CalendarController, // M30-11: lịch, đường dẫn lịch iCalendar
     PeriodicReportsController, // M20-4: báo cáo định kỳ — mẫu, tạo kỳ, lập, nộp chụp số liệu, xem, nhận xét, trả lại, kế hoạch kỳ sau thành việc, tổng hợp đơn vị
     OutputConfigController, // M21-1: cấu hình sanLuong
     DailyUnitCostController, // M21-5: giá thành theo ngày, dựng lại
