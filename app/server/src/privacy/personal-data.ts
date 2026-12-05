@@ -514,6 +514,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'DocumentAccessGrant.userId',
   'DocumentAccessGrant.grantedById',
   'DocumentAccessGrant.revokedById',
+  // M28-2b (docs/61 mục 4.4): người lập đề nghị hủy tài liệu, người hủy tệp — vết kho hồ sơ, giữ.
+  'DocumentDisposalRequest.createdById',
+  'DocumentDisposalRequest.destroyedById',
   // M20-1: tài khoản gắn với nhân viên (chuỗi quản lý); người phối hợp, người đánh dấu mục kiểm, người xin và người duyệt gia hạn — hồ sơ giao việc, giữ.
   'Employee.userId',
   'WorkTaskMember.userId',

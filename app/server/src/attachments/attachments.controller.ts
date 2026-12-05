@@ -58,7 +58,8 @@ export const MAX_BYTES = 50 * 1024 * 1024;
  * Tệp chỉ đọc qua bộ điều khiển riêng, không qua /tep chung: tin nhắn (M29-3, kiểm thành viên) và bản quét thẻ an toàn của người lao động
  * (M23-6b, EmployeeCertificate — dữ liệu cá nhân PL-17, đọc qua an-toan/chung-chi/:id/anh-the).
  */
-const PRIVATE_FILE_OWNERS = new Set(['ChatMessage', 'EmployeeCertificate']);
+// M28-2b: biên bản hủy tài liệu kho hồ sơ chỉ tải qua src/doc-store (người quản lý kho).
+const PRIVATE_FILE_OWNERS = new Set(['ChatMessage', 'EmployeeCertificate', 'DocumentDisposalRequest']);
 
 export function uploadDir(): string {
   return resolve(process.env.UPLOAD_DIR ?? 'uploads');

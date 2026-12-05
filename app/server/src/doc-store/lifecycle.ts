@@ -5,11 +5,12 @@ import { randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import type { UserContext } from '../access/user-context.js';
+import { can, type UserContext } from '../access/user-context.js';
 import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { writeAudit } from '../common/audit.js';
 import type { UploadedBlob } from '../dossiers/store-file.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { daysBetween } from '../reminders/reminders.js';
 import { documentVisibility, type DocAccess } from './access.js';
 import type { RetentionGroupDef } from './config.js';
 
@@ -170,6 +171,51 @@ export async function markDueDocuments(db: Db, now: Date): Promise<string[]> {
     done.push(row.id);
   }
   return done;
+}
+
+/** Quyền quản lý kho theo phạm vi (docs/61 mục 5): dự án — KHO_HO_SO_QUAN_LY hoặc HO_SO_DU_AN_QUAN_LY ở dự án; công ty, đơn vị — toàn công ty. */
+export function canManageScope(me: UserContext, target: { scope: string; projectId: string | null }): boolean {
+  if (me.external) return false;
+  if (target.scope === 'DU_AN') return can(me, 'KHO_HO_SO_QUAN_LY', target.projectId) || can(me, 'HO_SO_DU_AN_QUAN_LY', target.projectId);
+  return can(me, 'KHO_HO_SO_QUAN_LY', null);
+}
+
+export interface DocStoreReminderItem {
+  loai: 'KHO_HO_SO';
+  id: string;
+  khoaId: string;
+  duAnId: string | null;
+  moTa: string;
+  hetHan: Date;
+  muc: { kind: 'QUA_HAN'; daysLeft: number };
+}
+
+const SCOPE_TEXT: Record<string, string> = { CONG_TY: 'kho công ty', DON_VI: 'kho đơn vị', DU_AN: 'hồ sơ dự án' };
+
+/**
+ * Nhắc M7-2 "đến hạn lưu trữ" (docs/61 mục 4.11, M28-2b): một dòng cho mỗi phạm vi (công ty / một đơn vị / một dự án) có tài liệu DEN_HAN,
+ * chỉ người quản lý kho của phạm vi đó. Không nêu tên tài liệu (tài liệu MAT không lộ tên qua nhắc). Khóa nhắc đổi khi số tài liệu đổi.
+ */
+export async function docStoreReminders(db: Db, me: UserContext, at: Date): Promise<DocStoreReminderItem[]> {
+  if (me.external) return [];
+  const groups: { scope: string; orgUnitId: string | null; projectId: string | null; _count: { _all: number }; _min: { retentionUntil: Date | null } }[] = await db.projectDocument.groupBy({
+    by: ['scope', 'orgUnitId', 'projectId'],
+    where: { disposalStatus: 'DEN_HAN', legalHold: false },
+    _count: { _all: true },
+    _min: { retentionUntil: true },
+  });
+  const out: DocStoreReminderItem[] = [];
+  for (const g of groups) {
+    if (!canManageScope(me, g)) continue;
+    const key = g.projectId ?? g.orgUnitId ?? 'cong-ty';
+    const due = g._min.retentionUntil ?? at;
+    out.push({
+      loai: 'KHO_HO_SO', id: key, khoaId: `den-han:${g.scope}:${key}:${g._count._all}`, duAnId: g.projectId,
+      moTa: `${g._count._all} tài liệu ${SCOPE_TEXT[g.scope] ?? 'kho hồ sơ'} đến hạn lưu trữ, chờ xem xét (giữ lại, giữ hồ sơ hoặc đề nghị hủy)`,
+      hetHan: due, muc: { kind: 'QUA_HAN', daysLeft: Math.min(0, daysBetween(at, due)) },
+    });
+  }
+  return out;
 }
 
 export const RETENTION_JOB_INTERVAL_MS = 24 * 60 * 60_000;

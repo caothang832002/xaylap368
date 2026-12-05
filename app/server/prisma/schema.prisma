@@ -5669,6 +5669,54 @@ model ArchiveEntry {
   @@index([versionId])
 }
 
+/// M28-2b (docs/61 mục 4.4; PL-73 CHUA-DOI-CHIEU): đề nghị hủy nhiều tài liệu đến hạn lưu trữ — duyệt qua M14 loại HUY_TAI_LIEU.
+/// Mọi tài liệu cùng một phạm vi (và cùng dự án khi DU_AN). Hủy tệp chỉ sau DA_DUYET, kèm biên bản hủy (Attachment entityType
+/// DocumentDisposalRequest — bắt buộc). Không quan hệ sang User (vết).
+model DocumentDisposalRequest {
+  id              String                @id @default(uuid()) @db.Uuid
+  number          String                @unique
+  scope           DocStoreScope
+  projectId       String?               @db.Uuid
+  orgUnitId       String?               @db.Uuid
+  reason          String
+  status          DocDisposalReqStatus  @default(CHO_DUYET)
+  createdById     String                @db.Uuid
+  createdAt       DateTime              @default(now())
+  approvedAt      DateTime?
+  returnReason    String?
+  cancelReason    String?
+  minutesAttachmentId String?           @db.Uuid
+  destroyedAt     DateTime?
+  destroyedById   String?               @db.Uuid
+  updatedAt       DateTime              @updatedAt
+
+  items DocumentDisposalItem[]
+
+  @@index([status])
+  @@index([projectId])
+}
+
+/// M28-2b: một tài liệu trong đề nghị hủy. Tệp đã xóa vật lý hay còn (vì chỗ khác còn trỏ tới) ghi ở `fileRemoved`.
+model DocumentDisposalItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  requestId   String   @db.Uuid
+  documentId  String   @db.Uuid
+  fileRemoved Boolean?
+
+  request DocumentDisposalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, documentId])
+  @@index([documentId])
+}
+
+enum DocDisposalReqStatus {
+  CHO_DUYET
+  DA_DUYET
+  TRA_LAI
+  HUY
+  DA_HUY_TEP
+}
+
 /// M28-1 (docs/61 mục 3.3, 4.9): chỉ định người xem một tài liệu hoặc một thư mục (cả thư mục con) — dùng cho HAN_CHE, MAT và kho đơn vị.
 /// Đúng một trong documentId, folderId (CHECK). Không có projectId: chỉ đọc, ghi qua src/doc-store (kiểm KHO_HO_SO_QUAN_LY).
 /// Không quan hệ sang User (vết, giữ khi xóa dữ liệu cá nhân).

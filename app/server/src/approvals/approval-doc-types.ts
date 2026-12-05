@@ -26,6 +26,7 @@ export const DOC_TYPES = [
   'BANG_LUONG',
   'BANG_THUONG_KPI',
   'KE_HOACH_SAN_LUONG',
+  'HUY_TAI_LIEU',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -121,6 +122,13 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   BANG_THUONG_KPI: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   // M21-2 (docs/54 mục 4.1): kế hoạch sản lượng dự án — người có SAN_LUONG_KE_HOACH_DUYET (giám đốc dự án, ban giám đốc; quản trị). Chưa phải quy chế của 368.
   KE_HOACH_SAN_LUONG: oneLevel(rolesWithPermission('SAN_LUONG_KE_HOACH_DUYET')),
+  // M28-2b (docs/61 mục 4.4): đề nghị hủy tài liệu kho hồ sơ đến hạn lưu trữ — "trưởng đơn vị giữ hồ sơ → ban giám đốc" (chờ 368 chốt).
+  // Bậc 1: người lập đề nghị là nhân viên thường có trưởng đơn vị → cấp 1 trưởng đơn vị của người lập, cấp 2 ban giám đốc. Bậc 2 (người lập
+  // là trưởng đơn vị, chỉ huy trưởng, hoặc chưa có hồ sơ nhân viên): ban giám đốc. Không có điều kiện tiền. Chưa phải quy chế của 368.
+  HUY_TAI_LIEU: [
+    { bac: 1, dieuKien: [{ loai: 'NHAN_VIEN_THUONG' }], cap: [{ ...level(1, [], 'TOAN_CONG_TY'), nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' }, level(2, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
+    { bac: 2, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
+  ],
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -308,6 +316,17 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     docInfo: async (db, id) => {
       const r = await db.outputPlan.findUnique({ where: { id } });
       return r && { projectId: r.projectId, contractId: r.contractId, amount: null, days: null, creatorId: r.createdById, title: `Kế hoạch sản lượng năm ${r.year} phiên bản ${r.version}` };
+    },
+  },
+  // M28-2b: chứng từ là đề nghị hủy tài liệu kho hồ sơ (không có số tiền). Trình, duyệt ở trang đề nghị hủy (src/doc-store/disposal.controller.ts).
+  // Người lập gửi kèm hồ sơ nhân viên của mình (employeeId) để tìm trưởng đơn vị theo sơ đồ tổ chức.
+  HUY_TAI_LIEU: {
+    ten: 'Hủy tài liệu hết hạn lưu trữ',
+    soTien: 'KHONG',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.documentDisposalRequest.findUnique({ where: { id }, include: { _count: { select: { items: true } } } });
+      return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Đề nghị hủy tài liệu ${r.number} (${r._count.items} tài liệu)` };
     },
   },
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },

@@ -3,7 +3,7 @@
 // phạm vi CONG_TY, DON_VI; chỉ định người xem; số tài liệu mật theo thư mục cho quản trị.
 // Nhánh dự án (DU_AN) vẫn đi qua API hồ sơ dự án của M27 (src/dossiers); xem chi tiết, tải tệp, chỉ định ở đây dùng được cho mọi phạm vi.
 // M28-2: kiểm loại tệp theo chữ ký đầu tệp, chống trùng, lưu một lần, mục lục ZIP, ban hành – khóa – thay thế, sửa sau ban hành,
-// giữ hồ sơ, đến hạn lưu trữ (file-check.ts, lifecycle.ts). Chưa có: đề nghị hủy, hủy tệp (M28-2b); văn thư (M28-3, M28-4);
+// giữ hồ sơ, đến hạn lưu trữ (file-check.ts, lifecycle.ts). M28-2b: đề nghị hủy, hủy tệp (disposal.controller.ts). Chưa có: văn thư (M28-3, M28-4);
 // trích chữ (M28-6); chia sẻ ra ngoài và nhật ký truy cập theo độ mật (M28-8). Tài khoản ngoài không dùng được đường dẫn nào ở đây.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
