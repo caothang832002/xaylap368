@@ -124,6 +124,9 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'POST nha-cung-cap/don-mua/:id/xac-nhan': "'NHA_CUNG_CAP'",
       'POST nha-cung-cap/don-mua/:id/lich-giao': "'NHA_CUNG_CAP'",
       'GET nha-cung-cap/don-mua/:id/hoa-don': "'NHA_CUNG_CAP'",
+      // M8-10b (docs/58 mục G.3): nhà cung cấp đính kèm và tải lại tệp báo giá của chính mình; đường dẫn tệp chung /tep vẫn đóng.
+      'POST nha-cung-cap/bao-gia/:id/tep': "'NHA_CUNG_CAP'",
+      'GET nha-cung-cap/bao-gia/:id/tep/:tepId': "'NHA_CUNG_CAP'",
     });
   });
 

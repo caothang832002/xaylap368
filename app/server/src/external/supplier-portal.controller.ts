@@ -7,11 +7,31 @@
 //   dung sai đối chiếu nội bộ, ghi chú nội bộ.
 // - Hóa đơn – công nợ của mình chỉ khi dự án bật cờ `supplierPayables` (mặc định tắt).
 // - Lịch giao đề xuất KHÔNG đổi ngày giao dự kiến của đơn; chỉ khi phòng vật tư chấp nhận (purchasing/delivery-plans.controller.ts).
+// - M8-10b (docs/58 mục G.3, E.2): nhà cung cấp đính kèm tệp vào báo giá của chính mình (Attachment `Quotation`) và tải lại tệp mình đã gửi.
+//   Không qua đường dẫn tệp chung `/tep` (vẫn đóng với nhà cung cấp); phòng vật tư tải tệp như cũ qua `/tep/:id`.
 // Phạm vi mặc định do phiên tự động đặt, chờ 368 chốt (docs/58 mục 9 điểm 11).
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  Get,
+  NotFoundException,
+  Param,
+  Post,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { ExternalAllowed, externalFeatureOn } from '../access/external-access.js';
 import type { UserContext } from '../access/user-context.js';
+import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
@@ -48,6 +68,20 @@ const MATCH_ISSUE_TEXT: Record<string, string> = {
   VUOT_SO_LUONG_DAT: 'Số lượng trên hóa đơn vượt số đặt mua',
   LECH_GIA: 'Đơn giá trên hóa đơn khác đơn giá đơn mua',
 };
+
+/**
+ * M8-10b: loại tệp nhà cung cấp được đính kèm vào báo giá (theo đuôi tệp) và số tệp tối đa mỗi lần gửi báo giá.
+ * Giá trị mặc định do phiên tự động đặt (docs/58 không nêu), chờ 368 chốt.
+ */
+export const SUPPLIER_QUOTATION_FILE_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.xls', '.xlsx', '.doc', '.docx'] as const;
+export const SUPPLIER_QUOTATION_MAX_FILES = 20;
+
+interface UploadedBlob {
+  buffer: Buffer;
+  originalname: string;
+  mimetype: string;
+  size: number;
+}
 
 interface SupplierScope {
   partnerId: string;
@@ -133,6 +167,7 @@ export class SupplierPortalController {
     const projectNames = await this.projectNames([req.projectId]);
     // Chỉ báo giá của CHÍNH đối tác mình (mọi lần gửi). Không có báo giá, tên hay số lượng nhà cung cấp khác.
     const own = req.quotations.filter((q) => q.supplierId === scope.partnerId).sort((a, b) => b.revision - a.revision);
+    const files = await this.quotationFiles(own.map((q) => q.id));
     return {
       id: req.id, so: req.number, ngay: req.date, hanNhan: req.deadline, duAnId: req.projectId, tenDuAn: req.projectId ? (projectNames.get(req.projectId) ?? null) : null,
       noiGiao: req.deliveryLocation, dieuKienGiao: req.deliveryConditions,
@@ -144,8 +179,90 @@ export class SupplierPortalController {
         trangThai: q.status, lyDoLoai: q.disqualifyReason,
         tienTruocThue: q.subtotal, tienThue: q.vatAmount, tongTien: q.total,
         dong: q.lines.map((l) => ({ dongYeuCauId: l.requestLineId, donGia: l.unitCost, soLuongCungCap: formatQuantity(scaled(l.availableQuantity)), thanhTien: l.lineTotal, vatTuThayThe: l.substituteNote, ghiChu: l.note })),
+        tep: files.get(q.id) ?? [],
       })),
     };
+  }
+
+  // ------------------------------------------------------------ Tệp báo giá (M8-10b)
+
+  /**
+   * Đính kèm tệp vào báo giá của CHÍNH đối tác mình. Chỉ bản mới nhất, khi yêu cầu còn nhận báo giá và chưa quá hạn
+   * (báo giá không sửa sau hạn — docs/58 mục E.2). Không có đường dẫn xóa hay thay tệp: tệp đã gửi giữ nguyên như bản báo giá cũ.
+   */
+  @ExternalAllowed('NHA_CUNG_CAP')
+  @Post('nha-cung-cap/bao-gia/:id/tep')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
+  async uploadQuotationFile(@CurrentUser() me: UserContext, @Param('id') id: string, @UploadedFile() file: UploadedBlob | undefined) {
+    const scope = supplierScopeOf(me);
+    const { quotation, request } = await this.ownQuotation(scope, id);
+    if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
+    const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    const ext = extname(fileName).toLowerCase();
+    if (!(SUPPLIER_QUOTATION_FILE_EXTENSIONS as readonly string[]).includes(ext)) {
+      throw new BadRequestException(`Chỉ nhận tệp ${SUPPLIER_QUOTATION_FILE_EXTENSIONS.join(', ')}.`);
+    }
+    if (request.status !== 'DA_GUI') throw new ConflictException('Yêu cầu báo giá này không còn nhận báo giá; không đính kèm thêm tệp được.');
+    const now = new Date();
+    if (isQuotationLate(request.deadline, now, now)) throw new ConflictException('Đã quá hạn nhận báo giá; không đính kèm thêm tệp được.');
+    if (!quotation.isLatest) throw new ConflictException('Chỉ đính kèm tệp vào lần gửi báo giá mới nhất; lần gửi cũ giữ nguyên.');
+    if ((await this.prisma.attachment.count({ where: { entityType: 'Quotation', entityId: quotation.id } })) >= SUPPLIER_QUOTATION_MAX_FILES) {
+      throw new ConflictException(`Mỗi lần gửi báo giá đính kèm tối đa ${SUPPLIER_QUOTATION_MAX_FILES} tệp.`);
+    }
+    // Dự án của tệp: như đường dẫn tệp chung (attachments.controller.ts, ATTACHABLE.Quotation) để phòng vật tư tải được như cũ.
+    const projectId = quotation.projectId ?? request.projectId ?? request.lines[0]?.projectId ?? null;
+    const hash = sha256(file.buffer);
+    const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
+    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
+    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    const mimeType = file.mimetype || 'application/octet-stream';
+    const row = await this.prisma.$transaction(async (tx) => {
+      const attachment = await tx.attachment.create({
+        data: { projectId, entityType: 'Quotation', entityId: quotation.id, fileName, mimeType, size: file.size, sha256: hash, storageKey, uploadedById: me.userId, capturedById: me.userId, receivedAt: now },
+      });
+      await writeAudit(tx, { entityType: 'Quotation', entityId: quotation.id, action: 'DINH_KEM_TEP', projectId, userId: me.userId, after: { tep: fileName, sha256: hash, kichThuoc: file.size, nguoiGui: 'NHA_CUNG_CAP' } });
+      return attachment;
+    });
+    return fileView(row);
+  }
+
+  /** Tải lại tệp mình đã gửi kèm báo giá (mọi lần gửi của mình, kể cả sau hạn). Tệp của nhà cung cấp khác: 404 như không có. */
+  @ExternalAllowed('NHA_CUNG_CAP')
+  @Get('nha-cung-cap/bao-gia/:id/tep/:tepId')
+  async downloadQuotationFile(@CurrentUser() me: UserContext, @Param('id') id: string, @Param('tepId') fileId: string): Promise<StreamableFile> {
+    const scope = supplierScopeOf(me);
+    const { quotation } = await this.ownQuotation(scope, id);
+    const row = zUuid.safeParse(fileId).success ? await this.prisma.attachment.findUnique({ where: { id: fileId } }) : null;
+    if (!row || row.entityType !== 'Quotation' || row.entityId !== quotation.id) throw new NotFoundException('Không tìm thấy tệp.');
+    let content: Buffer;
+    try {
+      content = await readFile(join(uploadDir(), row.storageKey));
+    } catch {
+      throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
+    }
+    if (sha256(content) !== row.sha256) throw new BadRequestException('Tệp đã bị thay đổi so với lúc tải lên (mã băm không khớp).');
+    return new StreamableFile(content, { type: row.mimeType, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(row.fileName)}` });
+  }
+
+  /** Báo giá thuộc đối tác của tài khoản, trên yêu cầu báo giá tài khoản được mở. Sai bất kỳ điều nào: 404 như không có. */
+  private async ownQuotation(scope: SupplierScope, id: string) {
+    const quotation = zUuid.safeParse(id).success
+      ? await this.prisma.quotation.findUnique({ where: { id }, select: { id: true, requestId: true, supplierId: true, projectId: true, isLatest: true } })
+      : null;
+    if (!quotation || quotation.supplierId !== scope.partnerId) throw new NotFoundException('Không tìm thấy báo giá.');
+    const request = await this.requestFor(scope, quotation.requestId).catch(() => {
+      throw new NotFoundException('Không tìm thấy báo giá.');
+    });
+    return { quotation, request };
+  }
+
+  private async quotationFiles(quotationIds: readonly string[]) {
+    const rows = quotationIds.length
+      ? await this.prisma.attachment.findMany({ where: { entityType: 'Quotation', entityId: { in: [...quotationIds] } }, orderBy: { createdAt: 'asc' } })
+      : [];
+    const out = new Map<string, ReturnType<typeof fileView>[]>();
+    for (const r of rows) out.set(r.entityId, [...(out.get(r.entityId) ?? []), fileView(r)]);
+    return out;
   }
 
   // ------------------------------------------------------------ Đơn mua
@@ -310,6 +427,11 @@ export class SupplierPortalController {
     const rows = unique.length ? await this.prisma.project.findMany({ where: { id: { in: unique } }, select: { id: true, name: true } }) : [];
     return new Map(rows.map((p) => [p.id, p.name]));
   }
+}
+
+/** Thông tin tệp trả cho nhà cung cấp: không có đường dẫn lưu trữ, không người tải nội bộ. */
+function fileView(r: { id: string; fileName: string; mimeType: string; size: number; sha256: string; createdAt: Date }) {
+  return { id: r.id, tenTep: r.fileName, loai: r.mimeType, kichThuoc: r.size, maBam: r.sha256, taiLuc: r.createdAt };
 }
 
 function matchIssueCodes(matchResult: unknown): string[] {
