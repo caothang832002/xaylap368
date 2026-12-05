@@ -18,11 +18,11 @@ import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { today } from '../contracts/versioning.js';
 import { XLSX_MIME } from '../cost/cost-queries.js';
 import { projectOr404 } from '../fieldwork/fieldwork-queries.js';
-import type { Money } from '../money/money.js';
+import { formatQuantity, type Money } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import {
-  ACTUAL_MEASURES, addValues, completionBp, cumulativeByMeasure, cutoffMonth, groupedByMeasure, lastIsoOfMonth, monthlyByMeasure, zeroValues,
-  type ActualMeasure, type MeasureValues, type OutputFact,
+  ACTUAL_MEASURES, addValues, completionBp, cumulativeByMeasure, cutoffMonth, groupedByMeasure, groupedQuantityByMeasure, lastIsoOfMonth, monthlyByMeasure, zeroValues,
+  type ActualMeasure, type MeasureQuantities, type MeasureValues, type OutputFact,
 } from './output-actual-calc.js';
 import { boqWbsOf, contractShare, loadContractFacts, type MainContract } from './output-actual-queries.js';
 import { outputConfig } from './output-config.js';
@@ -93,7 +93,7 @@ export async function buildOutputReport(prisma: PrismaService, scoped: ScopedPri
   const months = new Map<number, ValueRow>();
   for (let m = 1; m <= 12; m += 1) months.set(m, toRow(0n, zeroValues()));
   const cumulative = toRow(0n, zeroValues());
-  const byWbs = new Map<string, { plan: Money; values: MeasureValues; boq: Map<string, { plan: Money; values: MeasureValues }> }>();
+  const byWbs = new Map<string, { plan: Money; values: MeasureValues; boq: Map<string, { plan: Money; values: MeasureValues; qty: MeasureQuantities }> }>();
   const wbsRow = (wbsId: string) => {
     let row = byWbs.get(wbsId);
     if (!row) {
@@ -106,12 +106,12 @@ export async function buildOutputReport(prisma: PrismaService, scoped: ScopedPri
     const w = wbsRow(wbsId);
     let row = w.boq.get(key);
     if (!row) {
-      row = { plan: 0n, values: zeroValues() };
+      row = { plan: 0n, values: zeroValues(), qty: { NHAT_KY: 0n, NGHIEM_THU: 0n, THANH_TOAN_CHOT: 0n } };
       w.boq.set(key, row);
     }
     return row;
   };
-  const boqInfo = new Map<string, { ma: string | null; noiDung: string }>();
+  const boqInfo = new Map<string, { ma: string | null; noiDung: string; donVi: string | null }>();
   const contractViews: { id: string; so: string; coLienDanh: boolean; dangSoVoi: { id: string; phienBan: number; ngayHieuLuc: Date; nhan: string } | null }[] = [];
   let diaryUnlinked = 0;
   let diaryUnpriced = 0;
@@ -175,12 +175,18 @@ export async function buildOutputReport(prisma: PrismaService, scoped: ScopedPri
       const [wk, bk] = key.split('|') as [string, string];
       addValues(boqRow(wk, bk).values, values);
     }
+    // M25-2b: khối lượng theo dòng BOQ (cùng khóa, cùng khoảng ngày; không chia liên danh — chỉ tiền mới chia).
+    for (const [key, qty] of groupedQuantityByMeasure(loaded.facts.filter((f) => f.boqLineKey), tableFrom, tableTo, (f: OutputFact) => `${f.wbsNodeId ?? ''}|${f.boqLineKey}`)) {
+      const [wk, bk] = key.split('|') as [string, string];
+      const q = boqRow(wk, bk).qty;
+      for (const m of ACTUAL_MEASURES) q[m] += qty[m];
+    }
     for (const [wk, amount] of planWbs) wbsRow(wk).plan += share(amount);
     for (const [key, amount] of planBoq) {
       const [wk, bk] = key.split('|') as [string, string];
       boqRow(wk, bk).plan += share(amount);
     }
-    for (const [k, info] of await boqWbsOf(scoped, contract.id)) boqInfo.set(k, { ma: info.ma, noiDung: info.noiDung });
+    for (const [k, info] of await boqWbsOf(scoped, contract.id)) boqInfo.set(k, { ma: info.ma, noiDung: info.noiDung, donVi: info.donVi });
   }
 
   const thang = [...months.entries()].map(([m, r]) => ({ thang: m, ...r, tyLeHoanThanhPhanVan: completionBp(pick(r, measure), r.keHoach) }));
@@ -205,7 +211,12 @@ export async function buildOutputReport(prisma: PrismaService, scoped: ScopedPri
         ...r,
         tyLeHoanThanhPhanVan: completionBp(pick(r, measure), r.keHoach),
         dongBoq: [...row.boq.entries()]
-          .map(([bk, b]) => ({ dongBoqKey: bk, ma: boqInfo.get(bk)?.ma ?? null, noiDung: boqInfo.get(bk)?.noiDung ?? null, ...toRow(b.plan, b.values) }))
+          .map(([bk, b]) => ({
+            dongBoqKey: bk, ma: boqInfo.get(bk)?.ma ?? null, noiDung: boqInfo.get(bk)?.noiDung ?? null, ...toRow(b.plan, b.values),
+            // M25-2b: khối lượng theo ba thước đo (chuỗi 4 chữ số lẻ), đơn vị của dòng BOQ.
+            donVi: boqInfo.get(bk)?.donVi ?? null,
+            khoiLuongNhatKy: formatQuantity(b.qty.NHAT_KY), khoiLuongNghiemThu: formatQuantity(b.qty.NGHIEM_THU), khoiLuongThanhToan: formatQuantity(b.qty.THANH_TOAN_CHOT),
+          }))
           .sort((a, b) => (a.ma ?? '').localeCompare(b.ma ?? '', 'vi')),
       };
     })

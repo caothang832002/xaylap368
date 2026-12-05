@@ -10,11 +10,13 @@
 //   hợp M4 (thực hiện theo dòng + phát sinh + điều chỉnh giá M11), tức TRƯỚC thu hồi tạm ứng, giữ lại và khấu trừ. Không dùng "giá trị
 //   được chấp nhận" kế toán ghi vì số đó là số đề nghị sau thu hồi, giữ lại (luồng A chọn, ghi ở đây). Hủy chốt → kỳ về DUOC_CHAP_NHAN →
 //   tự ra khỏi thước đo.
+// - M25-2b: mỗi dữ kiện mang thêm khối lượng của chính dòng gốc (nhật ký: khối lượng dòng; nghiệm thu: khối lượng dòng sự kiện;
+//   thanh toán: khối lượng dòng kỳ, dòng theo tỷ lệ % không có khối lượng). Mọi số tiền giữ nguyên.
 // - Thuế: cả ba thước đo theo đơn giá hợp đồng như M3, M4; không tách thuế (việc M21-4).
 import { ownShare } from '../cashflow/debt-calc.js';
 import { jvMembersOf } from '../cashflow/debt-queries.js';
 import { today } from '../contracts/versioning.js';
-import { lineAmount, roundingRuleOf, type Money } from '../money/money.js';
+import { lineAmount, parseQuantity, roundingRuleOf, type Money } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { loadSummaries, type ContractForSummary } from '../payments/payment-summary-queries.js';
 import { scaled } from '../purchasing/purchasing-queries.js';
@@ -37,13 +39,13 @@ export interface ContractFacts {
 }
 
 /** Hạng mục của từng dòng BOQ của hợp đồng: theo phiên bản mới nhất có dòng đó (không tính phiên bản hủy). */
-export async function boqWbsOf(scoped: ScopedPrisma, contractId: string): Promise<Map<string, { wbsNodeId: string | null; ma: string | null; noiDung: string }>> {
+export async function boqWbsOf(scoped: ScopedPrisma, contractId: string): Promise<Map<string, { wbsNodeId: string | null; ma: string | null; noiDung: string; donVi: string | null }>> {
   const lines = await scoped.boqLine.findMany({
     where: { version: { contractId, status: { not: 'HUY' } } },
-    select: { lineKey: true, wbsNodeId: true, code: true, description: true, version: { select: { seq: true } } },
+    select: { lineKey: true, wbsNodeId: true, code: true, description: true, unit: true, version: { select: { seq: true } } },
   });
   lines.sort((a, b) => a.version.seq - b.version.seq);
-  return new Map(lines.map((l) => [l.lineKey, { wbsNodeId: l.wbsNodeId, ma: l.code, noiDung: l.description }]));
+  return new Map(lines.map((l) => [l.lineKey, { wbsNodeId: l.wbsNodeId, ma: l.code, noiDung: l.description, donVi: l.unit }]));
 }
 
 /** Hàm lấy phần 368 của một số tiền theo hợp đồng nhận thầu (hàm chia liên danh có sẵn, như TQ-1, M18 THU_TIEN_KY). */
@@ -89,7 +91,7 @@ export async function loadContractFacts(scoped: ScopedPrisma, contract: MainCont
       diaryUnpriced.push(date);
       continue;
     }
-    facts.push({ measure: 'NHAT_KY', contractId: contract.id, date, sourceId: l.diary.id, wbsNodeId: l.wbsNodeId ?? price.wbsNodeId ?? wbsOf.get(l.boqLineKey)?.wbsNodeId ?? null, boqLineKey: l.boqLineKey, amount: lineAmount(scaled(l.quantity), price.unitPrice, rule) });
+    facts.push({ measure: 'NHAT_KY', contractId: contract.id, date, sourceId: l.diary.id, wbsNodeId: l.wbsNodeId ?? price.wbsNodeId ?? wbsOf.get(l.boqLineKey)?.wbsNodeId ?? null, boqLineKey: l.boqLineKey, amount: lineAmount(scaled(l.quantity), price.unitPrice, rule), quantity: scaled(l.quantity) });
   }
 
   // ---- Nghiệm thu: sự kiện còn hiệu lực theo ngày nghiệm thu.
@@ -101,16 +103,16 @@ export async function loadContractFacts(scoped: ScopedPrisma, contract: MainCont
     let placed = 0n;
     for (const line of eventLines(e.lines)) {
       placed += line.amount;
-      facts.push({ measure: 'NGHIEM_THU', contractId: contract.id, date, sourceId: e.recordId, wbsNodeId: wbsOf.get(line.lineKey)?.wbsNodeId ?? null, boqLineKey: line.lineKey, amount: line.amount });
+      facts.push({ measure: 'NGHIEM_THU', contractId: contract.id, date, sourceId: e.recordId, wbsNodeId: wbsOf.get(line.lineKey)?.wbsNodeId ?? null, boqLineKey: line.lineKey, amount: line.amount, quantity: line.quantity });
     }
     // Phần không chia được theo dòng (nếu có) vào "chung" để tổng luôn bằng đúng giá trị sự kiện.
-    if (e.amount !== placed) facts.push({ measure: 'NGHIEM_THU', contractId: contract.id, date, sourceId: e.recordId, wbsNodeId: null, boqLineKey: null, amount: e.amount - placed });
+    if (e.amount !== placed) facts.push({ measure: 'NGHIEM_THU', contractId: contract.id, date, sourceId: e.recordId, wbsNodeId: null, boqLineKey: null, amount: e.amount - placed, quantity: null });
   }
 
   // ---- Thanh toán: kỳ đã chốt, theo ngày chốt (giờ Việt Nam).
   const periods = await scoped.paymentPeriod.findMany({
     where: { contractId: contract.id, status: 'DA_CHOT', lockedAt: { not: null } },
-    select: { id: true, periodNo: true, lockedAt: true, lines: { select: { boqLineKey: true, amount: true } } },
+    select: { id: true, periodNo: true, lockedAt: true, lines: { select: { boqLineKey: true, amount: true, basis: true, quantity: true } } },
     orderBy: { periodNo: 'asc' },
   });
   const fromIso = from ? iso(from) : null;
@@ -128,25 +130,27 @@ export async function loadContractFacts(scoped: ScopedPrisma, contract: MainCont
       let placed = 0n;
       for (const l of p.lines) {
         placed += l.amount;
-        facts.push({ measure: 'THANH_TOAN_CHOT', contractId: contract.id, date, sourceId: p.id, wbsNodeId: wbsOf.get(l.boqLineKey)?.wbsNodeId ?? null, boqLineKey: l.boqLineKey, amount: l.amount });
+        facts.push({ measure: 'THANH_TOAN_CHOT', contractId: contract.id, date, sourceId: p.id, wbsNodeId: wbsOf.get(l.boqLineKey)?.wbsNodeId ?? null, boqLineKey: l.boqLineKey, amount: l.amount, quantity: l.basis === 'TY_LE' ? null : scaled(l.quantity) });
       }
       // Phát sinh, điều chỉnh giá của kỳ (M11) không gắn dòng BOQ: vào "chung".
-      if (value !== placed) facts.push({ measure: 'THANH_TOAN_CHOT', contractId: contract.id, date, sourceId: p.id, wbsNodeId: null, boqLineKey: null, amount: value - placed });
+      if (value !== placed) facts.push({ measure: 'THANH_TOAN_CHOT', contractId: contract.id, date, sourceId: p.id, wbsNodeId: null, boqLineKey: null, amount: value - placed, quantity: null });
     }
   }
   return { facts, diaryUnlinked, diaryUnpriced, labels };
 }
 
 /** Dòng của sự kiện nghiệm thu (JSON lưu khi ký): tiền có thể là chuỗi hoặc số. */
-function eventLines(value: unknown): { lineKey: string; amount: Money }[] {
+function eventLines(value: unknown): { lineKey: string; amount: Money; quantity: bigint | null }[] {
   if (!Array.isArray(value)) return [];
-  const out: { lineKey: string; amount: Money }[] = [];
+  const out: { lineKey: string; amount: Money; quantity: bigint | null }[] = [];
   for (const raw of value) {
     if (!raw || typeof raw !== 'object') continue;
-    const r = raw as { lineKey?: unknown; amount?: unknown };
+    const r = raw as { lineKey?: unknown; amount?: unknown; quantity?: unknown };
     if (typeof r.lineKey !== 'string') continue;
+    // M25-2b: khối lượng dòng sự kiện lưu dạng chuỗi "12.3400" khi ký (formatQuantity); không đọc được thì không có khối lượng.
+    const quantity = typeof r.quantity === 'string' || typeof r.quantity === 'number' ? parseQuantity(String(r.quantity)) : null;
     try {
-      out.push({ lineKey: r.lineKey, amount: BigInt(typeof r.amount === 'number' || typeof r.amount === 'string' || typeof r.amount === 'bigint' ? r.amount : 0) });
+      out.push({ lineKey: r.lineKey, quantity, amount: BigInt(typeof r.amount === 'number' || typeof r.amount === 'string' || typeof r.amount === 'bigint' ? r.amount : 0) });
     } catch {
       // Số không đọc được: bỏ qua dòng, phần chênh vào "chung" ở bên gọi.
     }

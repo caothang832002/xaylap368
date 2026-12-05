@@ -20,6 +20,12 @@ export interface OutputFact {
   wbsNodeId: string | null;
   boqLineKey: string | null;
   amount: Money;
+  /**
+   * M25-2b: khối lượng (× 10.000, như parseQuantity) của chính dòng đã cho ra `amount` — dòng nhật ký, dòng sự kiện nghiệm thu, dòng kỳ
+   * thanh toán theo khối lượng. null khi không có khối lượng: phần "chung" (phát sinh, điều chỉnh giá, phần chênh không chia được theo
+   * dòng) và dòng thanh toán theo tỷ lệ % (TY_LE). Khối lượng KHÔNG chia liên danh (là khối lượng thực của dòng BOQ; chỉ tiền mới chia).
+   */
+  quantity: bigint | null;
 }
 
 export type MeasureValues = Record<ActualMeasure, Money>;
@@ -85,6 +91,25 @@ export function groupedByMeasure(facts: readonly OutputFact[], fromIso: string, 
   }
   for (const row of raw.values()) for (const m of ACTUAL_MEASURES) row[m] = share(row[m]);
   return raw;
+}
+
+/** Khối lượng theo ba thước đo (× 10.000). */
+export type MeasureQuantities = Record<ActualMeasure, bigint>;
+
+/**
+ * M25-2b (docs/58 mục B.4 số 2): cộng KHỐI LƯỢNG của dữ kiện theo khóa trong khoảng ngày [fromIso, toIso]. Chỉ cộng dữ kiện có khối
+ * lượng; không chia liên danh. Bên gọi chỉ dùng cho khóa dòng BOQ (hạng mục gồm nhiều đơn vị khác nhau nên không cộng khối lượng).
+ */
+export function groupedQuantityByMeasure(facts: readonly OutputFact[], fromIso: string, toIso: string, keyOf: (f: OutputFact) => string): Map<string, MeasureQuantities> {
+  const out = new Map<string, MeasureQuantities>();
+  for (const f of facts) {
+    if (f.quantity === null || f.date < fromIso || f.date > toIso) continue;
+    const key = keyOf(f);
+    const row = out.get(key) ?? { NHAT_KY: 0n, NGHIEM_THU: 0n, THANH_TOAN_CHOT: 0n };
+    row[f.measure] += f.quantity;
+    out.set(key, row);
+  }
+  return out;
 }
 
 export function addValues(into: MeasureValues, add: MeasureValues): MeasureValues {

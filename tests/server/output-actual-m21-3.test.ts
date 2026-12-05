@@ -17,7 +17,7 @@ const qty = (text: string) => parseQuantity(text)!;
 const big = (v: unknown) => BigInt(v as string);
 
 describe('M21-3: hàm thuần sản lượng thực hiện', () => {
-  const fact = (measure: OutputFact['measure'], date: string, amount: bigint, contractId = 'c1'): OutputFact => ({ measure, contractId, date, sourceId: `s-${date}`, wbsNodeId: null, boqLineKey: null, amount });
+  const fact = (measure: OutputFact['measure'], date: string, amount: bigint, contractId = 'c1'): OutputFact => ({ measure, contractId, date, sourceId: `s-${date}`, wbsNodeId: null, boqLineKey: null, amount, quantity: null });
 
   it('% hoàn thành theo phần vạn làm tròn một lần nửa lên; kế hoạch 0 thì không có %; ngưỡng nhắc', () => {
     expect(completionBp(1n, 3n)).toBe(3333);
