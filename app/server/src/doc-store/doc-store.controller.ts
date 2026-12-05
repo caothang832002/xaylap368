@@ -2,13 +2,15 @@
 // Cấu hình (cây mẫu công ty, đơn vị, loại hồ sơ, thời hạn lưu, cấu hình chung); bật kho công ty, đơn vị; thư mục và tài liệu
 // phạm vi CONG_TY, DON_VI; chỉ định người xem; số tài liệu mật theo thư mục cho quản trị.
 // Nhánh dự án (DU_AN) vẫn đi qua API hồ sơ dự án của M27 (src/dossiers); xem chi tiết, tải tệp, chỉ định ở đây dùng được cho mọi phạm vi.
-// Chưa có ở việc này: kiểm loại tệp theo chữ ký đầu tệp, chống trùng, ban hành – khóa, thời hạn lưu (M28-2); văn thư (M28-3, M28-4);
+// M28-2: kiểm loại tệp theo chữ ký đầu tệp, chống trùng, lưu một lần, mục lục ZIP, ban hành – khóa – thay thế, sửa sau ban hành,
+// giữ hồ sơ, đến hạn lưu trữ (file-check.ts, lifecycle.ts). Chưa có: đề nghị hủy, hủy tệp (M28-2b); văn thư (M28-3, M28-4);
 // trích chữ (M28-6); chia sẻ ra ngoài và nhật ký truy cập theo độ mật (M28-8). Tài khoản ngoài không dùng được đường dẫn nào ở đây.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -28,7 +30,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { PERMISSIONS } from '../access/permissions.js';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
-import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256, uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -36,7 +38,9 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import type { DocStoreScope } from '../generated/prisma/enums.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { storeUpload, type UploadedBlob } from '../dossiers/store-file.js';
+import type { UploadedBlob } from '../dossiers/store-file.js';
+import { assertAllowedFile, readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
+import { computeRetentionUntil, decodeFileName, markDueDocuments, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import {
   documentVisibility,
   foldersOfScope,
@@ -115,7 +119,19 @@ const UploadInput = z.object({
   coBanGiay: z.enum(['true', 'false']).optional(),
   noiGiuBanGiay: z.string().trim().max(300).optional(),
   ghiChu: z.string().trim().max(1000).optional(),
+  /** M28-2: cách xử lý khi tệp trùng tài liệu người tải xem được. */
+  xuLyTrung: z.enum(['TAI_LIEU_MOI', 'PHIEN_BAN']).optional(),
+  taiLieuTrungId: zUuid.optional(),
+  lyDoTrung: z.string().trim().max(1000).optional(),
 });
+
+const VersionInput = z.object({ ghiChu: z.string().trim().max(1000).optional() });
+
+/** Giới hạn cứng của bộ nhận tệp; giới hạn thật theo cấu hình khoHoSo.kichThuocToiDaMb (tối đa 2048 MB). */
+const STORE_UPLOAD_LIMIT = 2048 * 1024 * 1024;
+
+const ReplaceInput = z.object({ taiLieuMoiId: zUuid, lyDo: z.string().trim().max(1000).optional() });
+const LegalHoldInput = z.object({ giu: z.boolean(), lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(1000) });
 
 const PatchDocumentInput = z.object({
   ten: z.string().trim().min(1).max(300).optional(),
@@ -130,6 +146,10 @@ const PatchDocumentInput = z.object({
   nhan: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
   coBanGiay: z.boolean().optional(),
   noiGiuBanGiay: z.string().trim().max(300).nullable().optional(),
+});
+
+const CorrectInput = PatchDocumentInput.omit({ doMat: true, nhan: true }).extend({
+  lyDo: z.string().trim().min(1, 'Phải ghi lý do sửa sau ban hành.').max(1000),
 });
 
 const GrantInput = z
@@ -556,6 +576,7 @@ export class DocStoreController {
       trangThaiChu: document.textStatus,
       coBanGiay: document.hasPaperOriginal,
       noiGiuBanGiay: document.paperLocation,
+      thayTheBoi: document.replacedById,
       nguoiTaoId: document.createdById,
       phienBan: document.versions.map((version) => {
         const file = fileOf.get(version.id);
@@ -563,6 +584,7 @@ export class DocStoreController {
           id: version.id,
           so: version.versionNumber,
           ghiChu: version.changeNote,
+          mucLucNen: version.archiveIndex,
           tep: file ? { id: file.id, tenTep: file.fileName, sha256: file.sha256, kichThuoc: file.size, loaiTep: file.mimeType } : null,
           nguoi: version.uploadedById ? (names.get(version.uploadedById) ?? null) : null,
           luc: version.createdAt,
@@ -581,7 +603,12 @@ export class DocStoreController {
     return { document, access, download: seen.download };
   }
 
-  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: MAX_BYTES } }))
+  /**
+   * Tải lên (docs/61 mục 4.2, M28-2): kiểm đuôi, chữ ký đầu tệp, kích thước theo cấu hình; tính SHA-256; trùng ở tài liệu người tải
+   * xem được → 409 kèm chỗ đã có, người tải chọn `xuLyTrung`: TAI_LIEU_MOI (bắt buộc `lyDoTrung`) hoặc PHIEN_BAN (`taiLieuTrungId`).
+   * Trùng ở chỗ người tải không xem được → lưu bình thường, không báo. Tệp vật lý lưu một lần. ZIP: đọc mục lục.
+   */
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: STORE_UPLOAD_LIMIT } }))
   @Post('kho-ho-so/tai-lieu')
   async upload(@CurrentUser() me: UserContext, @UploadedFile() file: UploadedBlob | undefined, @Body() body: unknown) {
     const input = parseInput(UploadInput, blankToUndefined(body));
@@ -594,7 +621,27 @@ export class DocStoreController {
     const type = typeCode ? types.find((item) => item.ma === typeCode) : undefined;
     if (typeCode && !type) throw new BadRequestException(`Loại hồ sơ "${typeCode}" không có trong cấu hình.`);
     const confidentiality = input.doMat ?? folder.defaultConfidentiality ?? type?.doMatMacDinh ?? 'BINH_THUONG';
-    const stored = await storeUpload(file);
+    const checked = await this.checkedFile(file);
+    const duplicates = await visibleDuplicates(this.prisma, me, access, checked.hash);
+    if (duplicates.length && !input.xuLyTrung) {
+      throw new ConflictException({
+        statusCode: 409,
+        message: `Tệp này đã có ở: ${duplicates.map((item) => `${item.thuMuc ?? ''} / ${item.ten}`).join('; ')}`,
+        trung: duplicates,
+        luaChon: ['MO_TAI_LIEU_DA_CO', 'PHIEN_BAN', 'TAI_LIEU_MOI'],
+      });
+    }
+    if (input.xuLyTrung === 'PHIEN_BAN') {
+      if (!input.taiLieuTrungId || !duplicates.some((item) => item.taiLieuId === input.taiLieuTrungId)) {
+        throw new BadRequestException('Chọn tài liệu đã có tệp trùng để thêm phiên bản.');
+      }
+      return this.addVersionFrom(me, input.taiLieuTrungId, file!, checked, input.ghiChu ?? 'Thêm làm phiên bản từ tệp trùng');
+    }
+    if (input.xuLyTrung === 'TAI_LIEU_MOI' && duplicates.length && !input.lyDoTrung) {
+      throw new BadRequestException('Phải ghi lý do khi vẫn lưu tệp trùng thành tài liệu mới.');
+    }
+    const stored = await storeOnce(this.prisma, file!, checked.hash);
+    const archive = await readArchiveIndex(stored.fileName, checked.kind, file!.buffer);
     const labels = labelsOf(input.nhan);
     const id = await this.prisma.$transaction(async (tx) => {
       const document = await tx.projectDocument.create({
@@ -607,24 +654,106 @@ export class DocStoreController {
           textStatus: type && !type.canOcr ? 'KHONG_AP_DUNG' : 'CHUA',
         },
       });
-      const version = await tx.projectDocumentVersion.create({
-        data: { projectId: null, documentId: document.id, versionNumber: 1, changeNote: input.ghiChu ?? null, uploadedById: me.userId },
-      });
-      await tx.attachment.create({
-        data: {
-          projectId: null, entityType: 'ProjectDocumentVersion', entityId: version.id, fileName: stored.fileName,
-          mimeType: stored.mimeType, size: stored.size, sha256: stored.hash, storageKey: stored.storageKey, uploadedById: me.userId,
-        },
-      });
+      await this.createVersionRow(tx, me, document.id, null, 1, input.ghiChu ?? null, stored, archive);
       await writeAudit(tx, {
         entityType: 'ProjectDocument', entityId: document.id, action: 'TAI_LEN', projectId: null, userId: me.userId,
-        after: { phamVi: scope, ten: input.ten, sha256: stored.hash, thuMucId: folder.id, doMat: confidentiality },
+        after: {
+          phamVi: scope, ten: input.ten, sha256: stored.hash, thuMucId: folder.id, doMat: confidentiality, dungLaiTep: stored.reused,
+          ...(duplicates.length ? { trungVoi: duplicates.map((item) => item.taiLieuId), lyDoTrung: input.lyDoTrung } : {}),
+        },
       });
       return document.id;
     });
     const { document } = await this.documentOr404(me, id);
     const [view] = await this.viewDocuments([document]);
+    const sameInfo = await sameInfoDocuments(this.prisma, me, access, document, document.id);
+    return { ...view!, canhBao: sameInfo.length ? { trungThongTin: sameInfo, thongBao: 'Có tài liệu cùng loại, số, ngày, nơi ban hành trong phạm vi này.' } : null };
+  }
+
+  /** Kiểm tệp theo cấu hình kho (đuôi, chữ ký đầu tệp, kích thước) và tính mã băm. */
+  private async checkedFile(file: UploadedBlob | undefined): Promise<{ hash: string; kind: ContentKind }> {
+    if (!file?.buffer?.length) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
+    const config = await generalConfig(this.prisma);
+    const kind = assertAllowedFile(decodeFileName(file), file.buffer, config);
+    return { hash: sha256(file.buffer), kind };
+  }
+
+  private async createVersionRow(
+    tx: Prisma.TransactionClient,
+    me: UserContext,
+    documentId: string,
+    projectId: string | null,
+    versionNumber: number,
+    note: string | null,
+    stored: StoredBlob,
+    archive: ArchiveIndex | null,
+  ) {
+    const version = await tx.projectDocumentVersion.create({
+      data: { projectId, documentId, versionNumber, changeNote: note, uploadedById: me.userId, archiveIndex: archive?.status ?? null },
+    });
+    await tx.attachment.create({
+      data: {
+        projectId, entityType: 'ProjectDocumentVersion', entityId: version.id, fileName: stored.fileName,
+        mimeType: stored.mimeType, size: stored.size, sha256: stored.hash, storageKey: stored.storageKey, uploadedById: me.userId,
+      },
+    });
+    if (archive?.entries.length) {
+      await tx.archiveEntry.createMany({ data: archive.entries.map((entry) => ({ versionId: version.id, path: entry.path, size: entry.size })) });
+    }
+    return version;
+  }
+
+  /** Loại hồ sơ có khóa khi ban hành và tài liệu đã ban hành → khóa (docs/61 mục 4.3). Loại không còn trong cấu hình: coi như có khóa. */
+  private async isLocked(document: { issuedAt: Date | null; docTypeCode: string | null }): Promise<boolean> {
+    if (!document.issuedAt) return false;
+    const type = document.docTypeCode ? (await docTypes(this.prisma)).find((item) => item.ma === document.docTypeCode) : undefined;
+    return type ? type.khoaKhiBanHanh : true;
+  }
+
+  private async addVersionFrom(me: UserContext, documentId: string, file: UploadedBlob, checked: { hash: string; kind: ContentKind }, note: string | null) {
+    const { document, access } = await this.documentOr404(me, documentId);
+    this.assertCanEditDocument(access, document);
+    if (document.status !== 'HIEN_HANH') throw new BadRequestException('Chỉ thêm phiên bản cho tài liệu đang hiện hành.');
+    if (await this.isLocked(document)) throw new BadRequestException('Tài liệu đã ban hành và khóa — không thêm phiên bản. Muốn thay thì lập tài liệu mới và đánh dấu thay thế.');
+    const stored = await storeOnce(this.prisma, file, checked.hash);
+    const archive = await readArchiveIndex(stored.fileName, checked.kind, file.buffer);
+    await this.prisma.$transaction(async (tx) => {
+      const last = await tx.projectDocumentVersion.aggregate({ where: { documentId: document.id }, _max: { versionNumber: true } });
+      const version = await this.createVersionRow(tx, me, document.id, document.projectId, (last._max.versionNumber ?? 0) + 1, note, stored, archive);
+      await tx.projectDocument.update({ where: { id: document.id }, data: { updatedAt: new Date() } });
+      await writeAudit(tx, {
+        entityType: 'ProjectDocument', entityId: document.id, action: 'THEM_PHIEN_BAN', projectId: document.projectId, userId: me.userId,
+        after: { phienBanId: version.id, so: version.versionNumber, sha256: stored.hash, dungLaiTep: stored.reused },
+      });
+    });
+    const again = await this.documentOr404(me, document.id);
+    const [view] = await this.viewDocuments([again.document]);
     return view!;
+  }
+
+  /** Thêm phiên bản (mọi phạm vi; dự án: HO_SO_DU_AN_SUA). Không thêm khi tài liệu đã ban hành và loại có khóa. */
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: STORE_UPLOAD_LIMIT } }))
+  @Post('kho-ho-so/tai-lieu/:documentId/phien-ban')
+  async addVersion(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @UploadedFile() file: UploadedBlob | undefined, @Body() body: unknown) {
+    const input = parseInput(VersionInput, blankToUndefined(body ?? {}));
+    await this.documentOr404(me, documentId);
+    const checked = await this.checkedFile(file);
+    return this.addVersionFrom(me, documentId, file!, checked, input.ghiChu ?? null);
+  }
+
+  /** Mục lục tệp nén của một phiên bản (docs/61 mục 3.3). */
+  @Get('kho-ho-so/tai-lieu/:documentId/phien-ban/:versionId/muc-luc')
+  async archiveEntries(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Param('versionId') versionId: string) {
+    const { document } = await this.documentOr404(me, documentId);
+    uuidOr404(versionId, 'Không tìm thấy tệp.');
+    const version = document.versions.find((item) => item.id === versionId);
+    if (!version) throw new NotFoundException('Không tìm thấy tệp.');
+    const rows = await this.prisma.archiveEntry.findMany({ where: { versionId }, orderBy: { path: 'asc' } });
+    return {
+      trangThai: version.archiveIndex,
+      thongBao: version.archiveIndex === 'KHONG_DOC_DUOC' ? 'Không đọc được mục lục (gói hỏng, có mật khẩu, hoặc RAR, 7z chỉ lưu).' : null,
+      tep: rows.map((row) => ({ duongDan: row.path, kichThuoc: row.size })),
+    };
   }
 
   @Get('kho-ho-so/tai-lieu/:documentId')
@@ -654,8 +783,8 @@ export class DocStoreController {
     const { document, access } = await this.documentOr404(me, documentId);
     this.assertCanEditDocument(access, document);
     if (document.status === 'HUY') throw new BadRequestException('Tài liệu đã hủy, không sửa.');
-    // Sửa mô tả sau ban hành có lý do và lịch sử là việc M28-2.
-    if (document.issuedAt) throw new BadRequestException('Tài liệu đã ban hành, không sửa mô tả ở đây.');
+    // Sau ban hành, loại có khóa: chỉ sửa qua "sửa sau ban hành" (KHO_HO_SO_QUAN_LY, có lý do, có lịch sử) — docs/61 mục 4.3.
+    if (await this.isLocked(document)) throw new BadRequestException('Tài liệu đã ban hành và khóa — sửa mô tả cần quyền quản lý kho, có lý do (sửa sau ban hành).');
     if (input.doMat && input.doMat !== document.confidentiality && document.createdById !== me.userId && !this.canManage(me, document)) {
       throw new ForbiddenException('Chỉ người tạo hoặc người quản lý kho đổi được độ mật.');
     }
@@ -699,12 +828,185 @@ export class DocStoreController {
     if (!download) throw new ForbiddenException('Bạn chỉ được chỉ định xem, không được tải tệp này.');
     const file = await this.prisma.attachment.findFirst({ where: { entityType: 'ProjectDocumentVersion', entityId: version.id } });
     if (!file) throw new NotFoundException('Không tìm thấy tệp.');
-    const bytes = await readFile(join(uploadDir(), file.storageKey));
-    if (sha256(bytes) !== file.sha256) throw new InternalServerErrorException('Tệp lưu trữ không khớp mã băm (lỗi toàn vẹn) — báo quản trị.');
+    if (document.disposalStatus === 'DA_HUY_TEP') throw new BadRequestException('Tệp đã hủy theo biên bản; chỉ còn bản ghi và mã băm.');
+    const bytes = await readFile(join(uploadDir(), file.storageKey)).catch(() => null);
+    if (!bytes || sha256(bytes) !== file.sha256) {
+      // Lỗi toàn vẹn (docs/61 mục 4.3, như M22-6): ghi nhật ký truy cập rồi báo lỗi, không trả tệp.
+      await this.prisma.accessLog.create({
+        data: {
+          kind: 'XEM_NHAY_CAM', userId: me.userId, username: me.username, category: 'LOI_TOAN_VEN', projectId: document.projectId, method: 'GET',
+          path: `/api/kho-ho-so/tai-lieu/${document.id}/phien-ban/${version.id}/tep`,
+          detail: { taiLieuId: document.id, phienBanId: version.id, sha256: file.sha256, loi: bytes ? 'LECH_MA_BAM' : 'MAT_TEP' },
+        },
+      });
+      throw new InternalServerErrorException('Tệp lưu trữ không khớp mã băm (lỗi toàn vẹn) — báo quản trị.');
+    }
     return new StreamableFile(bytes, {
       type: file.mimeType,
       disposition: `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
     });
+  }
+
+  // ---------------------------------------------------------------- vòng đời: ban hành, thay thế, sửa sau ban hành, giữ hồ sơ, đến hạn (M28-2)
+
+  private canIssue(me: UserContext, document: { projectId: string | null }): boolean {
+    return can(me, 'KHO_HO_SO_BAN_HANH', document.projectId ?? null);
+  }
+
+  /**
+   * Ban hành (docs/61 mục 4.3, PL-16 CHUA-DOI-CHIEU): kiểm trường mô tả bắt buộc của loại, ghi issuedAt, tính hạn lưu theo nhóm.
+   * Loại có khóa: sau đó không thêm phiên bản, không sửa mô tả (trừ sửa sau ban hành), không hủy. Ban hành trong phần mềm khác ký số.
+   */
+  @Post('kho-ho-so/tai-lieu/:documentId/ban-hanh')
+  async issue(@CurrentUser() me: UserContext, @Param('documentId') documentId: string) {
+    const { document } = await this.documentOr404(me, documentId);
+    if (!this.canIssue(me, document)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_BAN_HANH).');
+    if (document.status !== 'HIEN_HANH') throw new BadRequestException('Chỉ ban hành tài liệu đang hiện hành.');
+    if (document.issuedAt) throw new BadRequestException('Tài liệu đã ban hành.');
+    const types = await docTypes(this.prisma);
+    const type = document.docTypeCode ? types.find((item) => item.ma === document.docTypeCode) : undefined;
+    if (!type) throw new BadRequestException('Chọn loại hồ sơ trước khi ban hành.');
+    const values: Record<(typeof type.truongBatBuoc)[number], unknown> = {
+      soVanBan: document.documentNumber, ngayVanBan: document.documentDate, noiBanHanh: document.issuedBy, trichYeu: document.summary, nguoiKy: document.signerName,
+    };
+    const missing = type.truongBatBuoc.filter((field) => values[field] === null || values[field] === undefined || values[field] === '');
+    if (missing.length) throw new BadRequestException({ statusCode: 400, message: `Thiếu thông tin bắt buộc của loại "${type.ten}": ${missing.join(', ')}.`, thieu: missing });
+    const now = new Date();
+    const group = (await retentionGroups(this.prisma)).find((item) => item.ma === (document.retentionGroup ?? type.nhomThoiHan));
+    const retentionUntil = computeRetentionUntil(group, { documentDate: document.documentDate, issuedAt: now });
+    await this.prisma.$transaction(async (tx) => {
+      const r = await tx.projectDocument.updateMany({
+        where: { id: document.id, issuedAt: null, status: 'HIEN_HANH' },
+        data: { issuedAt: now, issuedById: me.userId, retentionGroup: group?.ma ?? document.retentionGroup, retentionUntil },
+      });
+      if (!r.count) throw new ConflictException('Tài liệu vừa được ban hành hoặc đổi trạng thái — tải lại.');
+      await writeAudit(tx, {
+        entityType: 'ProjectDocument', entityId: document.id, action: 'BAN_HANH', projectId: document.projectId, userId: me.userId,
+        after: { banHanhLuc: now, khoa: type.khoaKhiBanHanh, nhomThoiHan: group?.ma ?? null, hanLuu: retentionUntil },
+      });
+    });
+    const again = await this.documentOr404(me, document.id);
+    const [view] = await this.viewDocuments([again.document]);
+    return { ...view!, khoa: type.khoaKhiBanHanh, ghiChuKySo: SIGNATURE_NOTICE };
+  }
+
+  /** Đánh dấu tài liệu mới thay thế tài liệu này (docs/61 mục 4.3): cũ chuyển THAY_THE, vẫn xem được, có nhãn trỏ sang tài liệu mới. */
+  @Post('kho-ho-so/tai-lieu/:documentId/thay-the')
+  async replace(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Body() body: unknown) {
+    const input = parseInput(ReplaceInput, body);
+    const { document, access } = await this.documentOr404(me, documentId);
+    if (document.issuedAt ? !this.canIssue(me, document) : false) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_BAN_HANH).');
+    if (!document.issuedAt) this.assertCanEditDocument(access, document);
+    if (document.status !== 'HIEN_HANH') throw new BadRequestException('Chỉ tài liệu đang hiện hành mới đánh dấu đã thay thế.');
+    if (input.taiLieuMoiId === document.id) throw new BadRequestException('Tài liệu không thay thế chính nó.');
+    const { document: newer } = await this.documentOr404(me, input.taiLieuMoiId);
+    if (newer.status !== 'HIEN_HANH') throw new BadRequestException('Tài liệu thay thế phải đang hiện hành.');
+    if (newer.scope !== document.scope || newer.projectId !== document.projectId || newer.orgUnitId !== document.orgUnitId) {
+      throw new BadRequestException('Tài liệu thay thế phải cùng phạm vi.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.projectDocument.update({ where: { id: document.id }, data: { status: 'THAY_THE', replacedById: newer.id } });
+      await writeAudit(tx, {
+        entityType: 'ProjectDocument', entityId: document.id, action: 'THAY_THE', projectId: document.projectId, userId: me.userId,
+        after: { trangThai: 'THAY_THE', thayTheBoi: newer.id, lyDo: input.lyDo ?? null },
+      });
+    });
+    const again = await this.documentOr404(me, document.id);
+    const [view] = await this.viewDocuments([again.document]);
+    return view!;
+  }
+
+  /** Sửa lỗi mô tả sau ban hành (docs/61 mục 4.3): chỉ KHO_HO_SO_QUAN_LY, bắt buộc lý do, ghi giá trị cũ – mới. Tệp không bao giờ đổi. */
+  @Post('kho-ho-so/tai-lieu/:documentId/sua-sau-ban-hanh')
+  async correctAfterIssue(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Body() body: unknown) {
+    const input = parseInput(CorrectInput, body);
+    const { document } = await this.documentOr404(me, documentId);
+    if (!document.issuedAt) throw new BadRequestException('Tài liệu chưa ban hành — sửa mô tả bình thường.');
+    if (!this.canManage(me, document)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_QUAN_LY).');
+    if (input.loai) {
+      const types = await docTypes(this.prisma);
+      if (!types.some((item) => item.ma === input.loai)) throw new BadRequestException(`Loại hồ sơ "${input.loai}" không có trong cấu hình.`);
+    }
+    const fields: [keyof typeof input, keyof typeof document][] = [
+      ['ten', 'name'], ['loai', 'docTypeCode'], ['moTa', 'description'], ['trichYeu', 'summary'], ['nguoiKy', 'signerName'],
+      ['soVanBan', 'documentNumber'], ['ngayVanBan', 'documentDate'], ['noiBanHanh', 'issuedBy'], ['coBanGiay', 'hasPaperOriginal'], ['noiGiuBanGiay', 'paperLocation'],
+    ];
+    const norm = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : (v ?? null));
+    const before: Record<string, unknown> = {};
+    const after: Record<string, unknown> = {};
+    const data: Record<string, unknown> = {};
+    for (const [key, column] of fields) {
+      if (input[key] === undefined) continue;
+      if (norm(input[key]) === norm(document[column])) continue;
+      before[key] = norm(document[column]);
+      after[key] = norm(input[key]);
+      data[column] = input[key];
+    }
+    if (!Object.keys(data).length) throw new BadRequestException('Không có thông tin nào thay đổi.');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.projectDocument.update({ where: { id: document.id }, data: data as Prisma.ProjectDocumentUpdateInput });
+      await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: 'SUA_SAU_BAN_HANH', projectId: document.projectId, userId: me.userId, before, after: { ...after, lyDo: input.lyDo } });
+    });
+    const again = await this.documentOr404(me, document.id);
+    const [view] = await this.viewDocuments([again.document]);
+    return view!;
+  }
+
+  /** Lịch sử của tài liệu (tải lên, phiên bản, ban hành, sửa sau ban hành có giá trị cũ – mới, thay thế, giữ hồ sơ, đến hạn). */
+  @Get('kho-ho-so/tai-lieu/:documentId/lich-su')
+  async history(@CurrentUser() me: UserContext, @Param('documentId') documentId: string) {
+    const { document } = await this.documentOr404(me, documentId);
+    const rows = await this.prisma.auditLog.findMany({ where: { entityType: 'ProjectDocument', entityId: document.id }, orderBy: { at: 'asc' }, take: 500 });
+    const people = [...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : [])))];
+    const names = new Map((people.length ? await this.prisma.user.findMany({ where: { id: { in: people } }, select: { id: true, fullName: true } }) : []).map((u) => [u.id, u.fullName]));
+    return rows.map((row) => ({ hanhDong: row.action, luc: row.at, nguoi: row.userId ? (names.get(row.userId) ?? null) : null, truoc: row.before, sau: row.after }));
+  }
+
+  /** Đặt hoặc gỡ giữ hồ sơ (docs/61 mục 4.4): KHO_HO_SO_QUAN_LY, có lý do. Đang giữ thì không đến hạn, không đề nghị hủy được. */
+  @Post('kho-ho-so/tai-lieu/:documentId/giu-ho-so')
+  async legalHold(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Body() body: unknown) {
+    const input = parseInput(LegalHoldInput, body);
+    const { document } = await this.documentOr404(me, documentId);
+    if (!this.canManage(me, document)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_QUAN_LY).');
+    if (document.legalHold === input.giu) throw new BadRequestException(input.giu ? 'Tài liệu đang được giữ.' : 'Tài liệu không ở trạng thái giữ.');
+    if (input.giu && document.disposalStatus === 'DA_HUY_TEP') throw new BadRequestException('Tệp đã hủy.');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.projectDocument.update({
+        where: { id: document.id },
+        data: input.giu
+          ? { legalHold: true, legalHoldReason: input.lyDo, legalHoldById: me.userId, legalHoldAt: new Date(), ...(document.disposalStatus === 'DEN_HAN' ? { disposalStatus: 'KHONG' as const } : {}) }
+          : { legalHold: false, legalHoldReason: null, legalHoldById: null, legalHoldAt: null },
+      });
+      await writeAudit(tx, {
+        entityType: 'ProjectDocument', entityId: document.id, action: input.giu ? 'GIU_HO_SO' : 'GO_GIU_HO_SO', projectId: document.projectId, userId: me.userId,
+        before: { giuHoSo: document.legalHold, trangThaiHuy: document.disposalStatus }, after: { giuHoSo: input.giu, lyDo: input.lyDo },
+      });
+    });
+    const again = await this.documentOr404(me, document.id);
+    const [view] = await this.viewDocuments([again.document]);
+    return view!;
+  }
+
+  /** Danh sách "Đến hạn xem xét" (docs/61 mục 4.4): chạy đánh dấu đến hạn rồi trả tài liệu DEN_HAN người hỏi quản lý được. Không xóa gì. */
+  @Get('kho-ho-so/den-han')
+  async due(@CurrentUser() me: UserContext) {
+    if (!canAnywhere(me, 'KHO_HO_SO_QUAN_LY') && !canAnywhere(me, 'HO_SO_DU_AN_QUAN_LY')) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_QUAN_LY).');
+    }
+    await markDueDocuments(this.prisma, new Date());
+    const rows = await this.prisma.projectDocument.findMany({
+      where: { disposalStatus: 'DEN_HAN', legalHold: false },
+      include: { versions: { orderBy: { versionNumber: 'asc' } } },
+      orderBy: { retentionUntil: 'asc' },
+      take: 500,
+    });
+    const access = await loadDocAccess(this.prisma, me);
+    const mine: DocumentRow[] = [];
+    for (const row of rows) {
+      if (!this.canManage(me, row)) continue;
+      if ((await documentVisibility(this.prisma, me, row.id, access)).visible) mine.push(row);
+    }
+    return this.viewDocuments(mine);
   }
 
   // ---------------------------------------------------------------- chỉ định người xem

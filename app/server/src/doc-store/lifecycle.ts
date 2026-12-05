@@ -1,0 +1,194 @@
+// M28-2 (docs/61 mục 3.3, 4.2–4.4): vòng đời tài liệu kho hồ sơ — lưu tệp một lần theo mã băm, tìm trùng (chỉ báo chỗ người tải
+// xem được), thời hạn lưu (PL-73, PL-16 — CHUA-DOI-CHIEU: nhóm chưa có số năm thì không bao giờ đến hạn) và tiến trình đến hạn
+// hằng ngày (KHÔNG BAO GIỜ tự xóa). Đề nghị hủy qua M14, hủy tệp có biên bản là việc M28-2b.
+import { randomUUID } from 'node:crypto';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import type { UserContext } from '../access/user-context.js';
+import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { writeAudit } from '../common/audit.js';
+import type { UploadedBlob } from '../dossiers/store-file.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { documentVisibility, type DocAccess } from './access.js';
+import type { RetentionGroupDef } from './config.js';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any;
+
+export interface StoredBlob {
+  hash: string;
+  storageKey: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  /** true = dùng lại tệp vật lý đã có cùng mã băm (không ghi thêm). */
+  reused: boolean;
+}
+
+export function decodeFileName(file: UploadedBlob): string {
+  return Buffer.from(file.originalname, 'latin1').toString('utf8');
+}
+
+/**
+ * Lưu tệp một lần (docs/61 mục 3.3): đã có tệp vật lý của kho cùng mã băm, còn nguyên trên đĩa và đúng mã băm → trỏ cùng storageKey.
+ * Mỗi lần tải vẫn là một dòng Attachment riêng (người tải, thời điểm riêng).
+ */
+export async function storeOnce(db: Db, file: UploadedBlob, hash: string): Promise<StoredBlob> {
+  const fileName = decodeFileName(file);
+  const mimeType = file.mimetype || 'application/octet-stream';
+  const candidates: { storageKey: string }[] = await db.attachment.findMany({
+    where: { sha256: hash, entityType: 'ProjectDocumentVersion' },
+    select: { storageKey: true },
+    distinct: ['storageKey'],
+    take: 5,
+  });
+  for (const candidate of candidates) {
+    const path = join(uploadDir(), candidate.storageKey);
+    try {
+      await access(path);
+      if (sha256(await readFile(path)) === hash) return { hash, storageKey: candidate.storageKey, fileName, mimeType, size: file.size, reused: true };
+    } catch {
+      // tệp cũ mất hoặc hỏng — ghi bản mới
+    }
+  }
+  const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
+  await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
+  await writeFile(join(uploadDir(), storageKey), file.buffer);
+  return { hash, storageKey, fileName, mimeType, size: file.size, reused: false };
+}
+
+export interface DuplicatePlace {
+  taiLieuId: string;
+  ten: string;
+  thuMucId: string;
+  thuMuc: string | null;
+  phamVi: string;
+  phienBan: number;
+}
+
+/**
+ * Tài liệu có tệp cùng mã băm mà NGƯỜI TẢI XEM ĐƯỢC (docs/61 mục 4.2). Tài liệu người tải không xem được bị bỏ qua hoàn toàn —
+ * không để lộ tài liệu khác qua thông báo trùng.
+ */
+export async function visibleDuplicates(db: Db, me: UserContext, docAccess: DocAccess, hash: string): Promise<DuplicatePlace[]> {
+  const files: { entityId: string }[] = await db.attachment.findMany({ where: { sha256: hash, entityType: 'ProjectDocumentVersion' }, select: { entityId: true }, take: 200 });
+  if (!files.length) return [];
+  const versions: { id: string; documentId: string; versionNumber: number }[] = await db.projectDocumentVersion.findMany({
+    where: { id: { in: files.map((f) => f.entityId) } },
+    select: { id: true, documentId: true, versionNumber: true },
+  });
+  const byDocument = new Map<string, number>();
+  for (const version of versions) byDocument.set(version.documentId, Math.max(byDocument.get(version.documentId) ?? 0, version.versionNumber));
+  const out: DuplicatePlace[] = [];
+  for (const [documentId, versionNumber] of byDocument) {
+    const seen = await documentVisibility(db, me, documentId, docAccess);
+    if (!seen.visible) continue;
+    const document = await db.projectDocument.findUnique({ where: { id: documentId }, select: { id: true, name: true, folderId: true, scope: true, status: true, folder: { select: { name: true } } } });
+    if (!document || document.status === 'HUY') continue;
+    out.push({ taiLieuId: document.id, ten: document.name, thuMucId: document.folderId, thuMuc: document.folder?.name ?? null, phamVi: document.scope, phienBan: versionNumber });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+/** Trùng theo thông tin (docs/61 mục 4.2): cùng loại, số văn bản, ngày văn bản, nơi ban hành trong cùng phạm vi — chỉ cảnh báo. */
+export async function sameInfoDocuments(
+  db: Db,
+  me: UserContext,
+  docAccess: DocAccess,
+  info: { scope: string; orgUnitId: string | null; projectId: string | null; docTypeCode: string | null; documentNumber: string | null; documentDate: Date | null; issuedBy: string | null },
+  exceptId?: string,
+): Promise<{ taiLieuId: string; ten: string }[]> {
+  if (!info.docTypeCode || !info.documentNumber || !info.documentDate || !info.issuedBy) return [];
+  const rows: { id: string; name: string }[] = await db.projectDocument.findMany({
+    where: {
+      scope: info.scope, orgUnitId: info.orgUnitId, projectId: info.projectId, docTypeCode: info.docTypeCode,
+      documentNumber: { equals: info.documentNumber, mode: 'insensitive' }, documentDate: info.documentDate,
+      issuedBy: { equals: info.issuedBy, mode: 'insensitive' }, status: { not: 'HUY' }, ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
+    select: { id: true, name: true },
+    take: 20,
+  });
+  const out: { taiLieuId: string; ten: string }[] = [];
+  for (const row of rows) if ((await documentVisibility(db, me, row.id, docAccess)).visible) out.push({ taiLieuId: row.id, ten: row.name });
+  return out;
+}
+
+// ------------------------------------------------------------------ thời hạn lưu
+
+/** Ngày (UTC, 00:00) cộng năm; 29/02 rơi năm không nhuận thành 28/02. */
+function addYears(date: Date, years: number): Date {
+  const y = date.getUTCFullYear() + years;
+  const m = date.getUTCMonth();
+  const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(date.getUTCDate(), lastDay)));
+}
+
+/**
+ * Hạn lưu (docs/61 mục 4.4): mốc tính của nhóm + số năm. Nhóm không có, chưa có số năm, hoặc VINH_VIEN → trống (không bao giờ đến hạn).
+ * Mốc NGAY_VAN_BAN: ngày văn bản (không có thì ngày ban hành). KET_THUC_NAM: 31/12 của năm văn bản (hoặc năm ban hành).
+ * KET_THUC_DU_AN, KET_THUC_HOP_DONG: mốc chưa xảy ra → trống (dự án, hợp đồng chưa có ngày kết thúc ghi nhận trong kho — tính lại
+ * khi có, việc sau).
+ */
+export function computeRetentionUntil(
+  group: RetentionGroupDef | undefined,
+  anchors: { documentDate: Date | null; issuedAt: Date | null; projectEndedAt?: Date | null; contractEndedAt?: Date | null },
+): Date | null {
+  if (!group || group.vinhVien || !group.soNam) return null;
+  const base = anchors.documentDate ?? anchors.issuedAt;
+  switch (group.mocTinh) {
+    case 'NGAY_VAN_BAN':
+      return base ? addYears(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate())), group.soNam) : null;
+    case 'KET_THUC_NAM':
+      return base ? new Date(Date.UTC(base.getUTCFullYear() + group.soNam, 11, 31)) : null;
+    case 'KET_THUC_DU_AN':
+      return anchors.projectEndedAt ? addYears(anchors.projectEndedAt, group.soNam) : null;
+    case 'KET_THUC_HOP_DONG':
+      return anchors.contractEndedAt ? addYears(anchors.contractEndedAt, group.soNam) : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Tiến trình hằng ngày (docs/61 mục 4.4): tài liệu qua hạn lưu, không giữ hồ sơ, chưa hủy → DEN_HAN để người có KHO_HO_SO_QUAN_LY
+ * xem xét. KHÔNG xóa tệp, không xóa bản ghi. Trả mã các tài liệu vừa chuyển.
+ */
+export async function markDueDocuments(db: Db, now: Date): Promise<string[]> {
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const rows: { id: string; projectId: string | null }[] = await db.projectDocument.findMany({
+    where: { retentionUntil: { not: null, lt: today }, legalHold: false, disposalStatus: 'KHONG', status: { not: 'HUY' } },
+    select: { id: true, projectId: true },
+    take: 5000,
+  });
+  const done: string[] = [];
+  for (const row of rows) {
+    const r = await db.projectDocument.updateMany({ where: { id: row.id, disposalStatus: 'KHONG', legalHold: false }, data: { disposalStatus: 'DEN_HAN' } });
+    if (!r.count) continue;
+    await writeAudit(db, { entityType: 'ProjectDocument', entityId: row.id, action: 'DEN_HAN_LUU_TRU', projectId: row.projectId, userId: null, after: { trangThaiHuy: 'DEN_HAN' } });
+    done.push(row.id);
+  }
+  return done;
+}
+
+export const RETENTION_JOB_INTERVAL_MS = 24 * 60 * 60_000;
+
+@Injectable()
+export class DocRetentionJobsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(DocRetentionJobsService.name);
+  private timer?: NodeJS.Timeout;
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  onModuleInit(): void {
+    // Không chạy hẹn giờ khi kiểm thử; kiểm thử gọi hàm trực tiếp.
+    if (process.env.VITEST || process.env.NODE_ENV === 'test') return;
+    this.timer = setInterval(() => void markDueDocuments(this.prisma, new Date()).catch((e) => this.logger.error(`Kho hồ sơ — đến hạn lưu trữ lỗi: ${String(e)}`)), RETENTION_JOB_INTERVAL_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+}
