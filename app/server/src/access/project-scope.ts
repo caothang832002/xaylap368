@@ -326,6 +326,8 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   OrgUnit: ['docFolders', 'docDocuments'],
   // M28-1 (docs/61 mục 3.3): chỉ định người xem không có projectId; tài liệu, thư mục được chỉ định có thể thuộc dự án.
   DocumentAccessGrant: ['document', 'folder'],
+  // M28-2: mục lục tệp nén không có projectId — chỉ đọc qua src/doc-store sau khi đã kiểm quyền xem tài liệu.
+  ArchiveEntry: ['version'],
   // M24-1: camera là danh mục toàn công ty; thời kỳ thuộc dự án.
   Camera: ['periods', 'events'],
   CameraAnalyzer: ['events'],

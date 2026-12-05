@@ -727,6 +727,7 @@ export const USER_REFERENCES_APPEND_ONLY: readonly string[] = ['AccessLog.userId
 /** Cột có tên giống mã người dùng nhưng không phải. */
 export const NOT_USER_REFERENCES: Readonly<Record<string, string>> = {
   'Invoice.replacedById': 'Mã hóa đơn thay thế, không phải người dùng.',
+  'ProjectDocument.replacedById': 'Mã tài liệu kho hồ sơ thay thế (M28-2), không phải người dùng.',
   'WeighTicket.usedById': 'Mã vé giao hoặc chuyến xe đã gắn phiếu cân (M16-2), không phải người dùng.',
   'PeriodPlan.supersededById': 'Mã phiên bản kế hoạch kỳ thay thế (M12-13), không phải người dùng.',
 };

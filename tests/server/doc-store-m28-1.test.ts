@@ -45,7 +45,7 @@ describe.skipIf(!hasDatabase)('M28-1: kho hồ sơ — phạm vi và quyền ba 
   };
 
   const upload = async (user: TestUser, folderId: string, name: string, fields: Record<string, string> = {}, status = 201) => {
-    const res = await api(t.app, user).upload('/kho-ho-so/tai-lieu', Buffer.from(`noi-dung-gia-lap-${name}-${uniq('x')}`), `${name}.pdf`, { thuMucId: folderId, ten: name, ...fields });
+    const res = await api(t.app, user).upload('/kho-ho-so/tai-lieu', Buffer.from(`%PDF-1.4\nnoi-dung-gia-lap-${name}-${uniq('x')}`), `${name}.pdf`, { thuMucId: folderId, ten: name, ...fields });
     expect(res.status, JSON.stringify(res.body)).toBe(status);
     return res.body as DocView;
   };

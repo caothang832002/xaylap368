@@ -1275,6 +1275,8 @@ model Attachment {
   unusedById        String?   @db.Uuid
 
   @@index([entityType, entityId])
+  /// M28-2: tìm trùng theo mã băm, lưu tệp một lần.
+  @@index([sha256])
 }
 
 // ---------------------------------------------------------------------------
@@ -5614,6 +5616,8 @@ model ProjectDocument {
   /// PL-02: có bản giấy gốc và nơi giữ bản giấy (tủ, hộp — chữ tự do).
   hasPaperOriginal Boolean              @default(false)
   paperLocation    String?
+  /// M28-2 (docs/61 mục 4.3): tài liệu mới thay thế tài liệu này (tài liệu này chuyển THAY_THE, vẫn xem được).
+  replacedById     String?              @db.Uuid
   createdById    String?               @db.Uuid
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
@@ -5640,12 +5644,29 @@ model ProjectDocumentVersion {
   changeNote    String?
   uploadedById  String?  @db.Uuid
   createdAt     DateTime @default(now())
+  /// M28-2 (docs/61 mục 3.3, 4.2): mục lục tệp nén — DA_DOC (có dòng ArchiveEntry), KHONG_DOC_DUOC (gói hỏng, có mật khẩu,
+  /// RAR, 7z chỉ lưu). Trống = không phải tệp nén.
+  archiveIndex  String?
 
   project  Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  archiveEntries ArchiveEntry[]
 
   @@unique([documentId, versionNumber])
   @@index([projectId])
+}
+
+/// M28-2 (docs/61 mục 3.3, 4.2): mục lục một tệp ZIP của kho — chỉ đọc mục lục bằng jszip, không giải nén ra kho.
+model ArchiveEntry {
+  id        String   @id @default(uuid()) @db.Uuid
+  versionId String   @db.Uuid
+  path      String
+  size      Int
+  createdAt DateTime @default(now())
+
+  version ProjectDocumentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId])
 }
 
 /// M28-1 (docs/61 mục 3.3, 4.9): chỉ định người xem một tài liệu hoặc một thư mục (cả thư mục con) — dùng cho HAN_CHE, MAT và kho đơn vị.

@@ -123,6 +123,7 @@ import { SafetyTrainingController } from './safety/safety-training.controller.js
 import { SafetyInspectionsController } from './safety/safety-inspections.controller.js';
 import { SafetyJhaController } from './safety/safety-jha.controller.js';
 import { SafetyPermitJobsService } from './safety/safety-permit-jobs.js';
+import { DocRetentionJobsService } from './doc-store/lifecycle.js';
 import { SafetyPermitsController } from './safety/safety-permits.controller.js';
 import { EmployeesController } from './personnel/employees.controller.js';
 import { LaborContractsController } from './personnel/labor-contracts.controller.js';
@@ -335,6 +336,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ChatGateway, // M29-4: kênh WebSocket nhắn tin
     ChatPushJobsService, // M29-5: gửi thông báo đẩy (tắt khi chạy bài kiểm thử)
     InitialAdminBootstrap,
+    DocRetentionJobsService, // M28-2: hằng ngày — tài liệu kho qua hạn lưu → DEN_HAN (không bao giờ tự xóa)
     SafetyPermitJobsService, // M23-3b: mỗi 15 phút — giấy phép quá giờ → HET_HAN, lệnh dừng mới → TAM_DUNG
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
     DailyUnitCostJobsService, // M21-5: tính giá thành ngày theo giờ cấu hình

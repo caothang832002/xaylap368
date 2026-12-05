@@ -50,6 +50,7 @@ import {
 } from './visibility.js';
 import { confidentialityWhere, grantedFolderIds, loadDocAccess } from '../doc-store/access.js';
 import { storeUpload, type UploadedBlob } from './store-file.js';
+import { docTypes } from '../doc-store/config.js';
 import { buildDossierZip } from './zip.js';
 
 const FOLDER_MISSING = 'Không tìm thấy thư mục.';
@@ -172,12 +173,22 @@ function publicCollected(item: CollectedItem) {
   };
 }
 
+/** M28-2 (docs/61 mục 4.3): tài liệu đã ban hành, loại có khóa — không thêm phiên bản, không sửa mô tả, không hủy ở nhánh dự án. */
+const LOCKED_MESSAGE = 'Tài liệu đã ban hành và khóa — không thêm phiên bản, không sửa, không hủy. Muốn thay thì lập tài liệu mới và đánh dấu thay thế.';
+
 @Controller()
 export class DossiersController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accessLog: AccessLogService,
   ) {}
+
+  /** M28-2: tài liệu đã ban hành mà loại có khóa (loại không còn trong cấu hình: coi như có khóa). */
+  private async isLocked(document: { issuedAt: Date | null; docTypeCode: string | null }): Promise<boolean> {
+    if (!document.issuedAt) return false;
+    const type = document.docTypeCode ? (await docTypes(this.prisma)).find((item) => item.ma === document.docTypeCode) : undefined;
+    return type ? type.khoaKhiBanHanh : true;
+  }
 
   /** M28-1 (docs/61 mục 4.9): lớp 3 — độ mật nội bộ. Lớp 1, 2 (phạm vi dự án, quyền thư mục) kiểm theo cách của M27. */
   private async confidential(me: UserContext, folders: readonly DossierFolderRow[]) {
@@ -500,6 +511,7 @@ export class DossiersController {
     const { document, folder } = await this.documentOr404(scoped, me, projectId, documentId, externalOpen, folders);
     this.assertCanUpload(me, projectId, folder);
     if (document.status !== 'HIEN_HANH') throw new BadRequestException('Tài liệu không còn hiệu lực, không thêm phiên bản.');
+    if (await this.isLocked(document)) throw new BadRequestException(LOCKED_MESSAGE);
     const stored = await this.store(file);
     await scoped.$transaction(async (tx) => {
       const current = await tx.projectDocument.findUnique({ where: { id: document.id }, select: { status: true } });
@@ -538,6 +550,7 @@ export class DossiersController {
     const { document, folder } = await this.documentOr404(scoped, me, projectId, documentId, externalOpen, folders);
     if (!permissionAllows(me, projectId, folder.requiredPermission)) throw new NotFoundException(DOCUMENT_MISSING);
     if (document.status === 'HUY') throw new BadRequestException('Tài liệu đã hủy, không sửa.');
+    if (await this.isLocked(document)) throw new BadRequestException(LOCKED_MESSAGE);
     const data = {
       name: input.ten,
       description: input.moTa,
@@ -578,6 +591,7 @@ export class DossiersController {
     const folders = await foldersOf(scoped, projectId);
     const { document } = await this.documentOr404(scoped, me, projectId, documentId, externalOpen, folders);
     if (document.status === 'HUY') throw new BadRequestException('Tài liệu đã hủy.');
+    if (await this.isLocked(document)) throw new BadRequestException(LOCKED_MESSAGE);
     await scoped.$transaction(async (tx) => {
       await tx.projectDocument.update({
         where: { id: document.id },
