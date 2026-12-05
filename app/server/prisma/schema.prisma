@@ -5744,6 +5744,110 @@ model DocumentAccessGrant {
   @@index([folderId])
 }
 
+// ---------------------------------------------------------------- M28-3 (docs/61 mục 3.4, 3.5, 4.5; PL-72 CHUA-DOI-CHIEU): văn thư — sổ và mục sổ
+// Sổ và mục sổ có projectId tùy chọn (sổ công ty, đơn vị không có dự án): miễn lớp lọc chung, bộ điều khiển src/correspondence tự kiểm quyền.
+// Không khai quan hệ sang Project, OrgUnit, ProjectDocument, Contract, Partner (như DocumentDisposalRequest) để include không kéo dữ liệu dự án.
+
+/// M28-3: trạng thái mục sổ. Sổ đến: MOI_VAO_SO → CHO_Y_KIEN → DANG_XU_LY → DA_XU_LY (hoặc LUU_THAM_KHAO).
+/// Sổ đi, nội bộ: NHAP → CHO_DUYET → DA_DUYET → DA_PHAT_HANH. HUY giữ số (không dùng lại).
+enum CorrespondenceStatus {
+  MOI_VAO_SO
+  CHO_Y_KIEN
+  DANG_XU_LY
+  DA_XU_LY
+  LUU_THAM_KHAO
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  DA_PHAT_HANH
+  HUY
+}
+
+/// M28-3: sổ văn thư của MỘT năm. Các năm của cùng một sổ có cùng `code`; sổ năm mới tự sinh khi cấp số đầu tiên của năm (số bắt đầu lại từ 1 —
+/// chờ 368 xác nhận, docs/61 mục 9 số 5). Số hiện tại chỉ tăng trong giao dịch có khóa dòng sổ (SELECT … FOR UPDATE).
+model CorrespondenceBook {
+  id            String            @id @default(uuid()) @db.Uuid
+  code          String
+  year          Int
+  name          String
+  direction     DocumentDirection
+  scope         DocStoreScope
+  projectId     String?           @db.Uuid
+  orgUnitId     String?           @db.Uuid
+  /// Mẫu số và ký hiệu, ví dụ "{so}/{nam}/CV-368" (cấu hình, chờ 368 xác nhận; thể thức là PL-72 CHUA-DOI-CHIEU).
+  numberPattern String
+  currentNumber Int               @default(0)
+  /// Loại văn bản áp dụng (mã loại hồ sơ khoHoSo.loaiHoSo); trống = mọi loại.
+  docTypeCodes  String[]          @default([])
+  active        Boolean           @default(true)
+  createdById   String?           @db.Uuid
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  entries Correspondence[]
+
+  @@unique([code, year])
+  @@index([scope, projectId])
+}
+
+/// M28-3: một mục sổ (văn bản đến, đi, nội bộ). Tệp nằm ở kho hồ sơ (`documentId` trỏ ProjectDocument), mục sổ không chứa tệp.
+/// Số duy nhất trong sổ – năm; hủy giữ số. Văn bản đi, nội bộ chỉ có số khi phát hành.
+model Correspondence {
+  id                String               @id @default(uuid()) @db.Uuid
+  bookId            String               @db.Uuid
+  scope             DocStoreScope
+  projectId         String?              @db.Uuid
+  orgUnitId         String?              @db.Uuid
+  direction         DocumentDirection
+  number            Int?
+  /// Số, ký hiệu đầy đủ theo mẫu của sổ (có khi đã cấp số).
+  reference         String?
+  /// Sổ đến: số, ký hiệu do nơi gửi đặt trên văn bản.
+  originalReference String?
+  docTypeCode       String?
+  documentDate      DateTime?            @db.Date
+  receivedDate      DateTime?            @db.Date
+  issuedDate        DateTime?            @db.Date
+  senderPartnerId   String?              @db.Uuid
+  senderName        String?
+  /// Nơi nhận (sổ đi, nội bộ): [{ loai: DOI_TAC | DON_VI | KHAC, id?, ten }].
+  recipients        Json                 @default("[]")
+  summary           String
+  signerName        String?
+  confidentiality   DocConfidentiality   @default(BINH_THUONG)
+  /// Mã độ khẩn (cấu hình vanThu.doKhan).
+  urgency           String
+  pageCount         Int?
+  copyCount         Int?
+  /// Cách nhận/gửi (cấu hình vanThu.cachNhanGui).
+  channel           String?
+  contractId        String?              @db.Uuid
+  dueDate           DateTime?            @db.Date
+  status            CorrespondenceStatus
+  documentId        String?              @db.Uuid
+  /// Mục này trả lời cho mục nào (sổ đi/nội bộ ↔ sổ đến). Chiều ngược lấy qua `replies`.
+  replyToId         String?              @db.Uuid
+  resultNote        String?
+  createdById       String               @db.Uuid
+  numberedById      String?              @db.Uuid
+  numberedAt        DateTime?
+  cancelReason      String?
+  cancelledAt       DateTime?
+  cancelledById     String?              @db.Uuid
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  book    CorrespondenceBook @relation(fields: [bookId], references: [id])
+  replyTo Correspondence?    @relation("CorrespondenceReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies Correspondence[]   @relation("CorrespondenceReply")
+
+  @@unique([bookId, number])
+  @@index([projectId])
+  @@index([documentId])
+  @@index([replyToId])
+  @@index([bookId, status])
+}
+
 // ---------------------------------------------------------------- M17-2 (docs/51 mục M17.3, M17.4; BID-01, BID-03)
 // Cơ hội dự thầu là dữ liệu TOÀN CÔNG TY (chưa thuộc dự án): không có cột projectId, không khai quan hệ sang Project, Partner (như kho năng
 // lực M17-1) để include không kéo theo dữ liệu thuộc dự án. Dự án tạo khi trúng ghi ở `convertedProjectId` (duy nhất: một cơ hội một dự án).

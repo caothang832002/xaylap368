@@ -43,6 +43,7 @@ import type { UploadedBlob } from '../dossiers/store-file.js';
 import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
 import { checkStoreFile, computeRetentionUntil, markDueDocuments, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import { buildStoreZip } from './store-zip.js';
+import { collectCorrespondence, storeFolderCorrespondenceWhere } from '../correspondence/collect.js';
 import {
   documentVisibility,
   downloadableDocumentsWhere,
@@ -439,9 +440,21 @@ export class DocStoreController {
     return {
       thuMuc: viewFolder(folder, true),
       taiLieu: await this.viewDocuments(documents),
-      // Nội dung tự gom của cây công ty (văn bản đến – đi, nhân sự, đấu thầu, máy, an toàn, lưu trữ) có từ việc M28-3 trở đi.
-      tuGom: [],
+      // M28-3: thư mục văn bản đến / đi / nội bộ gom mục sổ văn thư cùng phạm vi (lọc theo quyền xem mục sổ). Nhân sự, đấu thầu, máy,
+      // an toàn, lưu trữ dự án chưa có nội dung tự gom.
+      tuGom: await this.collected(me, folder),
     };
+  }
+
+  private async collected(me: UserContext, folder: { kind: string; scope: string; orgUnitId: string | null; collectKind: string | null }) {
+    if (folder.kind !== 'TU_GOM') return [];
+    const where = storeFolderCorrespondenceWhere(folder);
+    if (!where) return [];
+    // Không trả khóa lưu tệp ra ngoài (như M27): tải tệp qua đường dẫn tài liệu kho.
+    return (await collectCorrespondence(this.prisma, me, where)).map((item) => ({
+      nguon: item.nguon, ten: item.ten, lienKet: item.lienKet,
+      tep: item.tep.map((file) => ({ id: file.id, tenTep: file.tenTep, sha256: file.sha256, kichThuoc: file.kichThuoc })),
+    }));
   }
 
   /** Quyền sửa (tải lên, thư mục mới) ở phạm vi công ty, đơn vị (docs/61 mục 5). */

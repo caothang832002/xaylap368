@@ -242,6 +242,11 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   // M29-11: trạng thái ghi âm – ghi hình cuộc gọi (CallRecordingStatus). DANG_XU_LY, LOI đã có ở trên.
   DANG_GHI: 'loi',
   DA_LUU: 'dat',
+  // M28-3 (docs/61 mục 3.4): trạng thái mục sổ văn thư (CorrespondenceStatus). DANG_XU_LY, DA_XU_LY, NHAP, CHO_DUYET, DA_DUYET, HUY đã có ở trên.
+  MOI_VAO_SO: 'tin',
+  CHO_Y_KIEN: 'cho',
+  LUU_THAM_KHAO: 'nhap',
+  DA_PHAT_HANH: 'dat',
 };
 
 /** Tra màu ngữ nghĩa cho một mã trạng thái từ bảng dùng chung. Không có trong bảng thì trả về `fallback` (mặc định xám). */

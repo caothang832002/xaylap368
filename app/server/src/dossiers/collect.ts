@@ -6,7 +6,8 @@ import type { UserContext } from '../access/user-context.js';
 import { can } from '../access/user-context.js';
 import { COMPLETION_ATTACHMENT } from '../completion/completion-queries.js';
 import { MATERIAL_DOC_ATTACHMENT } from '../completion/records-calc.js';
-import type { ScopedPrisma } from '../prisma/prisma.service.js';
+import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
+import { collectCorrespondence } from '../correspondence/collect.js';
 import { COLLECT_LABELS, type CollectKind } from './folder-template.js';
 import type { DossierFolderRow } from './visibility.js';
 
@@ -187,7 +188,11 @@ async function collectSentReports(scoped: ScopedPrisma, me: UserContext, project
   }));
 }
 
-export async function collectFolder(scoped: ScopedPrisma, me: UserContext, projectId: string, folder: DossierFolderRow): Promise<CollectedItem[]> {
+/**
+ * `raw`: client không lọc — cần cho mục sổ văn thư (M28-3), vì quyền xem mục sổ đi theo quyền tài liệu kho (src/correspondence/access.ts).
+ * Không truyền thì thư mục văn thư trống.
+ */
+export async function collectFolder(scoped: ScopedPrisma, me: UserContext, projectId: string, folder: DossierFolderRow, raw?: PrismaService): Promise<CollectedItem[]> {
   if (folder.kind !== 'TU_GOM' || !folder.collectKind) return [];
   const kind = folder.collectKind as CollectKind;
   switch (kind) {
@@ -216,6 +221,9 @@ export async function collectFolder(scoped: ScopedPrisma, me: UserContext, proje
       return [];
     case 'HO_SO_HOAN_THANH':
       return collectCompletion(scoped, projectId);
+    case 'VAN_THU':
+      // M28-3 (docs/61 mục 4.5): văn bản đến đã vào sổ, văn bản đi – nội bộ đã phát hành của dự án. Tài khoản ngoài không thấy sổ văn thư.
+      return raw ? collectCorrespondence(raw, me, { projectId }) : [];
     default:
       return [];
   }
