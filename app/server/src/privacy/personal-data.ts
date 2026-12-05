@@ -356,6 +356,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'Schedule.activatedById',
   'ScheduleTask.createdById',
   'ScheduleTaskManualProgress.recordedById',
+  // M12-10: người chỉnh ngày kế hoạch (kéo thả, sửa form, nhập tệp) — vết chỉnh tiến độ, giữ.
+  'ScheduleTaskChange.changedById',
   'ScheduleBaseline.capturedById',
   'ScheduleBaseline.approvedById',
   'ScheduleSetting.updatedById',

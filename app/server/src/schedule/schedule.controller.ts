@@ -20,6 +20,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import {
   createsCycle, defaultProgressMode, DEPENDENCY_KINDS, descendantIds, HolidayList, PROGRESS_MODES, progressModeAllowed, SCHEDULE_SETTING_KEY, ScheduleConfigInput,
 } from './schedule-calc.js';
+import { dateChangeWarnings } from './schedule-changes.js';
 import { currentBoq, normalizeTree, projectCalendar, scheduleConfig, scheduleOr404, scheduleTaskOr404, scheduleView } from './schedule-queries.js';
 
 const zName = (message: string) => z.string().trim().min(1, message).max(300);
@@ -44,6 +45,8 @@ const TaskInput = z.object({
   batDauThucTe: zDate.nullable().optional(),
   ketThucThucTe: zDate.nullable().optional(),
   mocHopDongId: zUuid.nullable().optional(),
+  /** M12-10: lý do đổi ngày kế hoạch khi sửa bằng form (ghi vào lịch sử chỉnh). */
+  lyDo: z.string().trim().max(1000).optional(),
 });
 type TaskInputValue = z.infer<typeof TaskInput>;
 
@@ -86,7 +89,7 @@ export class ScheduleController {
     requirePermission(me, 'CHI_PHI_CAU_HINH', null);
     const before = await scheduleConfig(this.prisma);
     const parsed = parseInput(ScheduleConfigInput, body);
-    const value = { ...parsed, keHoachKy: parsed.keHoachKy ?? before.keHoachKy };
+    const value = { ...parsed, keHoachKy: parsed.keHoachKy ?? before.keHoachKy, cotMacDinh: parsed.cotMacDinh ?? before.cotMacDinh, keoTha: parsed.keoTha ?? before.keoTha };
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: SCHEDULE_SETTING_KEY }, create: { key: SCHEDULE_SETTING_KEY, value }, update: { value } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: SCHEDULE_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
@@ -263,9 +266,21 @@ export class ScheduleController {
     assertScheduleEditable(schedule);
     const input = parseInput(TaskInput, body);
     const data = await this.taskData(scoped, schedule, input, before);
+    // M12-10 (docs/58 mục A.3): đổi ngày kế hoạch bằng form ghi một dòng lịch sử chỉnh kèm cảnh báo lúc lưu. Lý do chưa bắt buộc ở
+    // đường dẫn này (form cũ chưa có ô lý do) — màn hình M12-11 thêm ô lý do cho bản đang dùng.
+    const datesChanged = data.kind !== 'TOM_TAT' && (data.plannedStart.getTime() !== before.plannedStart.getTime() || data.plannedEnd.getTime() !== before.plannedEnd.getTime());
+    const warnings = datesChanged ? await dateChangeWarnings(scoped, (await projectCalendar(this.prisma, scoped, schedule.projectId)).calendar, schedule, { id: before.id, name: data.name, kind: data.kind, milestoneId: data.milestoneId }, data.plannedStart, data.plannedEnd, today()) : [];
     await scoped.$transaction(async (tx) => {
       const after = await tx.scheduleTask.update({ where: { id: taskId }, data: { ...data, sortOrder: input.thuTu ?? before.sortOrder } });
       await normalizeTree(tx, schedule.id);
+      if (datesChanged) {
+        await tx.scheduleTaskChange.create({
+          data: {
+            projectId: schedule.projectId, scheduleId: schedule.id, taskKey: before.taskKey, taskName: data.name, kind: 'SUA_FORM', startBefore: before.plannedStart, endBefore: before.plannedEnd,
+            startAfter: data.plannedStart, endAfter: data.plannedEnd, reason: input.lyDo || null, warnings: warnings as unknown as object[], changedById: me.userId,
+          },
+        });
+      }
       await writeAudit(tx, { entityType: 'ScheduleTask', entityId: taskId, action: 'SUA', projectId: schedule.projectId, userId: me.userId, before, after });
     });
     return this.taskView(scoped, schedule, taskId);

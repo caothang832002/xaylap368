@@ -226,7 +226,8 @@ describe.skipIf(!hasDatabase)('M12-3: tình hình tiến độ qua API (PostgreS
     expect((await progress('2026-11-10', '', engineer)).congViec).toHaveLength(6);
     await api(t.app, outsider).get(`/tien-do/${scheduleId}/tinh-hinh`).expect(404);
     await api(t.app, chief).get(`/tien-do/${scheduleId}/tinh-hinh?ngay=10-11-2026`).expect(400);
-    expect(JSON.stringify(at10)).not.toMatch(/donGia|thanhTien|2500000/);
+    // M12-10 thêm cột thành tiền (che như BOQ); đơn giá vẫn không trả về, và khi không có người xem (nhắc hạn) thì không có tiền.
+    expect(JSON.stringify(at10)).not.toMatch(/donGia|2500000"/);
   });
 
   it('một dòng BOQ gắn hai công việc: nhật ký chia theo hạng mục; phần không phân định được có cảnh báo; phụ thuộc FS bị vi phạm theo thực tế chỉ cảnh báo', async () => {

@@ -3399,6 +3399,7 @@ model Schedule {
   dependencies ScheduleDependency[]
   baselines    ScheduleBaseline[]
   imports      ScheduleImport[]
+  taskChanges  ScheduleTaskChange[]
 
   @@index([projectId])
   @@index([contractId])
@@ -3464,6 +3465,39 @@ model ScheduleTaskQuantity {
   @@unique([taskId, boqLineKey])
   @@index([projectId])
   @@index([boqLineKey])
+}
+
+/// M12-10 (docs/58 mục A.3): cách đổi ngày kế hoạch của một công việc.
+enum ScheduleTaskChangeKind {
+  KEO_THA
+  SUA_FORM
+  NHAP_TEP
+}
+
+/// M12-10 (docs/58 mục A.3, A.4.3): lịch sử chỉnh ngày kế hoạch — CHỈ THÊM (cơ sở dữ liệu chặn sửa). Theo `taskKey` để còn
+/// đọc được khi công việc bị xóa; chỉ mất khi xóa cả bản tiến độ nháp.
+model ScheduleTaskChange {
+  id          String                 @id @default(uuid()) @db.Uuid
+  projectId   String                 @db.Uuid
+  scheduleId  String                 @db.Uuid
+  taskKey     String                 @db.Uuid
+  /// Tên công việc lúc chỉnh (để đọc lịch sử khi công việc đã đổi tên hoặc bị xóa).
+  taskName    String
+  kind        ScheduleTaskChangeKind
+  startBefore DateTime               @db.Date
+  endBefore   DateTime               @db.Date
+  startAfter  DateTime               @db.Date
+  endAfter    DateTime               @db.Date
+  reason      String?
+  /// Cảnh báo lúc lưu: phụ thuộc bị vi phạm, mốc hợp đồng có nguy cơ trễ, ngày ngoài thời hạn hợp đồng (danh sách câu).
+  warnings    Json
+  changedById String?                @db.Uuid
+  createdAt   DateTime               @default(now())
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([scheduleId, createdAt])
+  @@index([projectId])
 }
 
 /// Lịch sử % thực tế nhập tay (docs/48 mục 4.2): chỉ thêm.
@@ -5221,7 +5255,7 @@ model HaulTrip {
 model UserTablePreference {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @db.Uuid
-  /// Mã tùy chỉnh: `trang-dau`, `du-an-gan-day`, hoặc mã bảng (M12-10).
+  /// Mã tùy chỉnh: `trang-dau`, `du-an-gan-day`, hoặc `bang:<mã bảng>` cho cột của bảng (M12-10, ví dụ `bang:tien-do`).
   code      String
   value     Json
   updatedAt DateTime @updatedAt
