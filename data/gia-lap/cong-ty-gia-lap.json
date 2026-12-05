@@ -196,6 +196,7 @@
     {"tenDangNhap":"kehoach.dauthau.gialap","hoTen":"Vũ Thị Hoa","maNhanVien":"GLC-NV-007","vaiTro":"PHONG_KE_HOACH","toanCongTy":true,"duAn":[]},
     {"tenDangNhap":"nhansu.tp.gialap","hoTen":"Lê Tiến Mạnh","maNhanVien":"GLC-NV-026","vaiTro":"PHONG_NHAN_SU","toanCongTy":true,"duAn":[]},
     {"tenDangNhap":"antoan.tb.gialap","hoTen":"Trần Công Tùng","maNhanVien":"GLC-NV-030","vaiTro":"CAN_BO_AN_TOAN","toanCongTy":true,"duAn":[]},
+    {"tenDangNhap":"vanthu.gialap","hoTen":"Dương Minh Trang","maNhanVien":"GLC-NV-028","vaiTro":"VAN_THU","toanCongTy":true,"duAn":[]},
     {"tenDangNhap":"gdda.cum1.gialap","hoTen":"Lý Ngọc Tài","maNhanVien":"GLC-NV-031","vaiTro":"GIAM_DOC_DU_AN","toanCongTy":false,"duAn":["GLC-NA-01","GLC-NA-02","GLC-NA-03","GLC-NA-04","GLC-NA-05"]},
     {"tenDangNhap":"gdda.cum2.gialap","hoTen":"Bùi Đức Bình","maNhanVien":"GLC-NV-032","vaiTro":"GIAM_DOC_DU_AN","toanCongTy":false,"duAn":["GLC-HT-01","GLC-HT-02","GLC-QB-01","GLC-QT-01"]},
     {"tenDangNhap":"gdda.cum3.gialap","hoTen":"Kiều Duy Khánh","maNhanVien":"GLC-NV-033","vaiTro":"GIAM_DOC_DU_AN","toanCongTy":false,"duAn":["GLC-TH-01","GLC-TH-02","GLC-NB-01","GLC-HN-01","GLC-HP-01","GLC-QN-01","GLC-BG-01"]},

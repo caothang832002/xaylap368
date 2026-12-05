@@ -26,7 +26,7 @@ import { AccessLogService } from '../access/access-log.service.js';
 import { ExternalAllowed, externalAttachmentAllowed, externalFeatureOn, BEN_GIAM_SAT, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
-import { documentFileVisible } from '../dossiers/visibility.js';
+import { documentFileVisible } from '../doc-store/access.js';
 import { cameraPhotoClass, canReadFieldPhoto, lookupCameraKinds } from '../overview/field-photos.js';
 import { REPORT_SETTING_KEY, reportConfigOf } from '../reports/report-config.js';
 import { canAccessSavedReportRun } from '../reports/reports.controller.js';
@@ -275,7 +275,7 @@ export class AttachmentsController {
     // M27-1: không đăng ký ProjectDocumentVersion vào ATTACHABLE (POST /tep không được thay byte phiên bản).
     // Tải tệp vẫn phải tôn trọng quyền thư mục.
     if (entityType === 'ProjectDocumentVersion') {
-      const ok = zUuid.safeParse(entityId).success && await documentFileVisible(scoped, me, entityId);
+      const ok = zUuid.safeParse(entityId).success && await documentFileVisible(this.prisma, me, entityId);
       if (!ok) throw new NotFoundException(mode === 'read' ? 'Không tìm thấy tệp.' : 'Không tìm thấy đối tượng cần đính kèm.');
       return;
     }
@@ -286,7 +286,7 @@ export class AttachmentsController {
   /** M27-1: tệp hồ sơ và tệp dự toán không lộ qua đường dẫn tệp chung khi thư mục hoặc quyền phân hệ gốc không cho xem. */
   private async hideRestricted(me: UserContext, entityType: string, entityId: string, projectId: string | null): Promise<void> {
     if (entityType === 'ProjectDocumentVersion') {
-      const ok = zUuid.safeParse(entityId).success && await documentFileVisible(this.prisma.forUser(me), me, entityId);
+      const ok = zUuid.safeParse(entityId).success && await documentFileVisible(this.prisma, me, entityId);
       if (!ok) throw new NotFoundException('Không tìm thấy tệp.');
     }
     if (entityType === 'CostBudget') {

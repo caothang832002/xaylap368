@@ -91,6 +91,7 @@ const ROLE_NAMES: Record<string, string> = {
   PHONG_KE_HOACH: 'Phòng kế hoạch – đấu thầu',
   PHONG_NHAN_SU: 'Phòng nhân sự', // M19-1 (docs/52 mục 5)
   CAN_BO_AN_TOAN: 'Cán bộ an toàn', // M23-1 (docs/56 mục 5)
+  VAN_THU: 'Văn thư', // M28-1 (docs/61 mục 5)
 };
 
 export function roleNames(roles: readonly string[]): string {

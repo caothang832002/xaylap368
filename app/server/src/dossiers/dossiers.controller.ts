@@ -1,8 +1,5 @@
 // M27-1 (docs/58 mục F): hồ sơ dự án — cây mẫu, thư mục, tài liệu có phiên bản, tìm, tự gom, gói nén.
 // Màn hình là việc M27-2. Trạng thái các bên là việc M27-3.
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Body,
@@ -25,7 +22,7 @@ import { AccessLogService } from '../access/access-log.service.js';
 import { ExternalAllowed, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import { PERMISSIONS } from '../access/permissions.js';
 import type { UserContext } from '../access/user-context.js';
-import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { MAX_BYTES } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -51,6 +48,8 @@ import {
   visibleFolders,
   type DossierFolderRow,
 } from './visibility.js';
+import { confidentialityWhere, grantedFolderIds, loadDocAccess } from '../doc-store/access.js';
+import { storeUpload, type UploadedBlob } from './store-file.js';
 import { buildDossierZip } from './zip.js';
 
 const FOLDER_MISSING = 'Không tìm thấy thư mục.';
@@ -87,6 +86,11 @@ const UploadInput = z.object({
   chieu: directionEnum.optional(),
   nhan: z.string().max(2000).optional(),
   ghiChu: z.string().trim().max(1000).optional(),
+  // M28-1 (docs/61 mục 3.2, 3.3): loại hồ sơ và độ mật nội bộ. Trống = mặc định của thư mục, rồi BINH_THUONG.
+  loai: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).optional(),
+  doMat: z.enum(['BINH_THUONG', 'HAN_CHE', 'MAT']).optional(),
+  trichYeu: z.string().trim().max(2000).optional(),
+  nguoiKy: z.string().trim().max(200).optional(),
 });
 
 const VersionInput = z.object({ ghiChu: z.string().trim().max(1000).optional() });
@@ -104,12 +108,6 @@ const PatchDocumentInput = z.object({
 const CancelInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do hủy.').max(1000) });
 const OpenExternalInput = z.object({ bat: z.boolean() });
 
-interface UploadedBlob {
-  buffer: Buffer;
-  originalname: string;
-  mimetype: string;
-  size: number;
-}
 
 interface DocumentRow {
   id: string;
@@ -181,6 +179,12 @@ export class DossiersController {
     private readonly accessLog: AccessLogService,
   ) {}
 
+  /** M28-1 (docs/61 mục 4.9): lớp 3 — độ mật nội bộ. Lớp 1, 2 (phạm vi dự án, quyền thư mục) kiểm theo cách của M27. */
+  private async confidential(me: UserContext, folders: readonly DossierFolderRow[]) {
+    const access = await loadDocAccess(this.prisma, me);
+    return confidentialityWhere(access, grantedFolderIds(access, folders));
+  }
+
   @Get('cau-hinh/ho-so-du-an/cay-mau')
   async getTemplate() {
     return { nut: await dossierTemplateNodes(this.prisma), macDinh: defaultDossierNodes() };
@@ -219,7 +223,7 @@ export class DossiersController {
   private async documentOr404(scoped: ReturnType<PrismaService['forUser']>, me: UserContext, projectId: string, documentId: string, externalOpen: boolean, folders: DossierFolderRow[]) {
     uuidOr404(documentId, DOCUMENT_MISSING);
     const document = await scoped.projectDocument.findFirst({
-      where: { id: documentId, projectId },
+      where: { id: documentId, projectId, AND: [await this.confidential(me, folders)] },
       include: { versions: { orderBy: { versionNumber: 'asc' } } },
     });
     if (!document) throw new NotFoundException(DOCUMENT_MISSING);
@@ -293,20 +297,8 @@ export class DossiersController {
     requirePermission(me, 'HO_SO_DU_AN_SUA', projectId);
   }
 
-  private async store(file: UploadedBlob | undefined): Promise<{ hash: string; storageKey: string; fileName: string; mimeType: string; size: number }> {
-    if (!file?.buffer?.length) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
-    if (file.size > MAX_BYTES) throw new BadRequestException('Tệp vượt quá 50 MB.');
-    const hash = sha256(file.buffer);
-    const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
-    return {
-      hash,
-      storageKey,
-      fileName: Buffer.from(file.originalname, 'latin1').toString('utf8'),
-      mimeType: file.mimetype || 'application/octet-stream',
-      size: file.size,
-    };
+  private async store(file: UploadedBlob | undefined) {
+    return storeUpload(file);
   }
 
   @ExternalAllowed(...BEN_THI_CONG_NGOAI)
@@ -325,7 +317,7 @@ export class DossiersController {
     const folders = await foldersOf(scoped, projectId);
     const folder = await this.folderOr404(me, projectId, folderId, externalOpen, folders);
     const documents = await scoped.projectDocument.findMany({
-      where: { projectId, folderId: folder.id },
+      where: { projectId, folderId: folder.id, AND: [await this.confidential(me, folders)] },
       include: { versions: { orderBy: { versionNumber: 'asc' } } },
       orderBy: { name: 'asc' },
     });
@@ -470,6 +462,10 @@ export class DossiersController {
           direction: input.chieu ?? null,
           labels,
           createdById: me.userId,
+          docTypeCode: input.loai ?? folder.defaultDocType ?? null,
+          confidentiality: me.external ? 'BINH_THUONG' : (input.doMat ?? folder.defaultConfidentiality ?? 'BINH_THUONG'),
+          summary: input.trichYeu ?? null,
+          signerName: input.nguoiKy ?? null,
         },
       });
       const version = await tx.projectDocumentVersion.create({
@@ -605,7 +601,7 @@ export class DossiersController {
     const folderIds = new Set(visible.map((folder) => folder.id));
     const needle = q.toLowerCase();
     const documents = await scoped.projectDocument.findMany({
-      where: { projectId, folderId: { in: [...folderIds] } },
+      where: { projectId, folderId: { in: [...folderIds] }, AND: [await this.confidential(me, folders)] },
       include: { versions: { orderBy: { versionNumber: 'asc' } } },
       orderBy: { name: 'asc' },
     });
@@ -631,7 +627,7 @@ export class DossiersController {
     const folders = await foldersOf(scoped, projectId);
     const folder = await this.folderOr404(me, projectId, folderId, externalOpen, folders);
     const visible = visibleFolders(me, projectId, folders, externalOpen);
-    const built = await buildDossierZip(scoped, me, projectId, folder, visible);
+    const built = await buildDossierZip(scoped, me, projectId, folder, visible, await this.confidential(me, folders));
     if (built.sensitive) {
       await this.accessLog.record({
         kind: 'XUAT_NHAY_CAM',

@@ -316,6 +316,7 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   tk('kehoach.dauthau', tim('Kỹ sư kế hoạch'), 'PHONG_KE_HOACH', { toanCongTy: true }); // M17-1 (docs/51 mục M17.5): phòng kế hoạch – đấu thầu
   tk('nhansu.tp', tim('Trưởng phòng tổ chức – hành chính'), 'PHONG_NHAN_SU', { toanCongTy: true }); // M19-1 (docs/52 mục 5): phòng nhân sự
   tk('antoan.tb', tim('Trưởng ban an toàn'), 'CAN_BO_AN_TOAN', { toanCongTy: true }); // M23-1 (docs/56 mục 5): cán bộ an toàn cấp công ty
+  tk('vanthu', tim('Văn thư'), 'VAN_THU', { toanCongTy: true }); // M28-1 (docs/61 mục 5): văn thư công ty
   gdda.forEach((nv, i) => tk(`gdda.cum${i + 1}`, nv, 'GIAM_DOC_DU_AN', { duAn: nv.duAn }));
   const daCoTk = new Set();
   const duAnThiCong = DU_AN.filter((d) => d.giaiDoan === 'DANG_THI_CONG');

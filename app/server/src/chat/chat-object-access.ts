@@ -2,7 +2,7 @@
 // NHAN_VIEN và KHAC không mở được. Tài khoản ngoài không được đồng bộ vào cuộc gắn đối tượng:
 // họ chỉ vào nhóm đã mời khi dự án bật nhắn tin (M29-9).
 import type { UserContext } from '../access/user-context.js';
-import { externalFoldersEnabled, folderIsVisible, foldersOf } from '../dossiers/visibility.js';
+import { canViewDocument } from '../doc-store/access.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { accessFacts, canSeeTask, type TaskAccessRow } from '../work/work-access.js';
 import { LINK_TYPES, openLink } from '../work/work-links.js';
@@ -132,16 +132,11 @@ export async function chatObjectFacts(prisma: PrismaService, loai: string, id: s
 }
 
 async function documentVisible(prisma: PrismaService, me: UserContext, documentId: string, incomingOnly: boolean): Promise<boolean> {
-  const scoped = prisma.forUser(me);
-  const doc = await scoped.projectDocument.findUnique({ where: { id: documentId }, select: { projectId: true, folderId: true, direction: true } });
+  const doc = await prisma.projectDocument.findUnique({ where: { id: documentId }, select: { direction: true } });
   if (!doc) return false;
   if (incomingOnly && doc.direction !== 'DEN') return false;
-  const folders = await foldersOf(scoped, doc.projectId);
-  const byId = new Map(folders.map((folder) => [folder.id, folder]));
-  const folder = byId.get(doc.folderId);
-  if (!folder) return false;
-  const open = me.external ? await externalFoldersEnabled(scoped, doc.projectId) : true;
-  return folderIsVisible(me, doc.projectId, folder, byId, open);
+  // M28-1 (docs/61 mục 4.9): đủ ba lớp phạm vi – thư mục – độ mật nội bộ, mọi phạm vi kho hồ sơ.
+  return canViewDocument(prisma, me, documentId);
 }
 
 /** Người này có xem được đối tượng theo phân hệ gốc hay không. Không phân biệt "không có" và "không được xem". */
