@@ -48,7 +48,7 @@ export async function reportUserIds(prisma: PrismaService, viewerUserId: string)
   return userIds;
 }
 
-async function descendantIds(prisma: PrismaService, roots: readonly string[]): Promise<string[]> {
+export async function descendantIds(prisma: PrismaService, roots: readonly string[]): Promise<string[]> {
   if (roots.length === 0) return [];
   const units = await prisma.orgUnit.findMany({ select: { id: true, parentId: true } });
   const children = new Map<string, string[]>();

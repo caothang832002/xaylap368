@@ -10976,3 +10976,84 @@ model PurchaseOrderDeliveryPlanLine {
   @@unique([planId, orderLineId])
   @@index([orderLineId])
 }
+
+// ---------------------------------------------------------------------------
+// M30-6 (docs/63 mục 3.3, 4.5, 4.10; PL-17): chuyển giao hàng loạt việc của một người. Lô và dòng CHỈ THÊM (trigger chặn sửa, xóa).
+// "Trả lại" là một lô mới tham chiếu lô cũ (revertsBatchId). Không khai quan hệ Prisma sang User, WorkTask, RecurringTask,
+// LeaveRequest, Employee — khóa ngoại nằm ở migration. Bảng không có projectId (lọc theo người tại bộ điều khiển).
+// ---------------------------------------------------------------------------
+
+enum WorkTaskTransferReason {
+  NGHI_PHEP
+  NGHI_VIEC
+  DIEU_DONG
+  KHAC
+}
+
+enum WorkTaskTransferResult {
+  DA_CHUYEN
+  BO_QUA
+}
+
+/// Loại dòng: người thực hiện chính, người phối hợp, người theo dõi của một việc; hoặc mẫu việc định kỳ.
+enum WorkTaskTransferLineKind {
+  THUC_HIEN
+  PHOI_HOP
+  THEO_DOI
+  MAU_DINH_KY
+}
+
+model WorkTaskTransferBatch {
+  id             String                 @id @default(uuid()) @db.Uuid
+  seq            Int                    @unique
+  number         String                 @unique
+  /// Người có việc được chuyển đi. Lô trả lại: người nhận lại việc (= người nguồn của lô cũ).
+  sourceUserId   String                 @db.Uuid
+  reason         WorkTaskTransferReason
+  note           String?
+  /// Tạm thời (nghỉ phép): có ngày dự kiến trả lại; đến ngày đó nhắc người làm lô, không tự chuyển lại.
+  temporary      Boolean                @default(false)
+  returnOn       DateTime?              @db.Date
+  /// Người thực hiện lô.
+  actorId        String                 @db.Uuid
+  createdAt      DateTime               @default(now())
+  /// Đơn nghỉ liên quan (M19, tùy chọn).
+  leaveRequestId String?                @db.Uuid
+  /// Nhân viên đã nghỉ liên quan (M19, tùy chọn).
+  employeeId     String?                @db.Uuid
+  /// Lô trả lại: lô cũ được trả.
+  revertsBatchId String?                @db.Uuid
+
+  lines   WorkTaskTransferLine[]
+  reverts WorkTaskTransferBatch?  @relation("WorkTaskTransferRevert", fields: [revertsBatchId], references: [id])
+  revertedBy WorkTaskTransferBatch[] @relation("WorkTaskTransferRevert")
+
+  @@index([sourceUserId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([revertsBatchId])
+  @@index([temporary, returnOn])
+}
+
+model WorkTaskTransferLine {
+  id              String                   @id @default(uuid()) @db.Uuid
+  batchId         String                   @db.Uuid
+  kind            WorkTaskTransferLineKind
+  /// Việc (THUC_HIEN, PHOI_HOP, THEO_DOI) hoặc mẫu việc định kỳ (MAU_DINH_KY) — đúng một trong hai.
+  taskId          String?                  @db.Uuid
+  recurringTaskId String?                  @db.Uuid
+  fromUserId      String                   @db.Uuid
+  toUserId        String                   @db.Uuid
+  result          WorkTaskTransferResult
+  /// Lý do bỏ qua (bắt buộc khi BO_QUA).
+  skipReason      String?
+  /// Sự kiện CHUYEN_NGUOI đã sinh (dòng việc DA_CHUYEN).
+  eventId         String?                  @db.Uuid
+  /// Trạng thái việc sau khi chuyển (CHO_NHAN hoặc DA_NHAN).
+  statusAfter     WorkTaskStatus?
+
+  batch WorkTaskTransferBatch @relation(fields: [batchId], references: [id])
+
+  @@index([batchId])
+  @@index([taskId])
+  @@index([recurringTaskId])
+}

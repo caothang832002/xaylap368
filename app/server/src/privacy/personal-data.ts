@@ -189,6 +189,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Bảng chỉ thêm, không sửa, không xóa. ' + KEEP_DOCUMENT,
   },
+  // M30-6 (docs/63 mục 4.10; PL-17): lô chuyển giao việc — ai có việc bị chuyển, ai làm lô, ai nhận. Thời hạn lưu chờ pháp chế.
+  {
+    ma: 'CHUYEN_GIAO_VIEC', chuThe: 'NGUOI_DUNG', ten: 'Lô chuyển giao việc hàng loạt',
+    truong: ['WorkTaskTransferBatch.sourceUserId', 'WorkTaskTransferBatch.actorId', 'WorkTaskTransferBatch.reason', 'WorkTaskTransferBatch.note', 'WorkTaskTransferBatch.leaveRequestId', 'WorkTaskTransferBatch.employeeId', 'WorkTaskTransferLine.fromUserId', 'WorkTaskTransferLine.toUserId'],
+    mucDich: 'Ghi việc của một người được chuyển cho ai, vì sao (nghỉ phép, nghỉ việc, điều động), ai làm lô (M30).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Lô chỉ thêm, không sửa, không xóa. Lý do "nghỉ phép" không ghi loại nghỉ. ' + KEEP_DOCUMENT,
+  },
   // M20-6 (docs/53 mục 4.9; PL-17): bộ chỉ tiêu cá nhân là dữ liệu về người lao động. Thời hạn lưu chờ pháp chế.
   {
     ma: 'NHAN_VIEN_KPI_CA_NHAN', chuThe: 'NHAN_VIEN', ten: 'Bộ chỉ tiêu KPI cá nhân và kết quả',
@@ -512,6 +520,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M30-3 (docs/63 mục 4.10): người báo tiến độ và người chấm — hồ sơ việc, chỉ thêm, giữ.
   'WorkTaskProgressReport.reportedById',
   'WorkTaskProgressAssessment.assessedById',
+  // M30-6 (docs/63 mục 4.10): người có việc bị chuyển, người làm lô, người cũ, người mới — hồ sơ giao việc, chỉ thêm, giữ.
+  'WorkTaskTransferBatch.sourceUserId',
+  'WorkTaskTransferBatch.actorId',
+  'WorkTaskTransferLine.fromUserId',
+  'WorkTaskTransferLine.toUserId',
   // M21-1: người lập loại công việc, người gắn dòng BOQ, người lập/trình/duyệt định mức hao phí nội bộ — chứng từ quản trị, vết duyệt, giữ.
   'WorkType.createdById',
   'BoqLineWorkType.assignedById',

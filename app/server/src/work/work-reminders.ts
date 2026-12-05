@@ -9,6 +9,7 @@ import { addCalendarDays, addCalendarWorkingDays, endOfVnDay, startOfVnDay, vnDa
 import { giaoViecConfig } from './work-config.js';
 import { inForceExpectedOn, isForecastLate } from './work-progress.js';
 import { occurrenceDates, type RecurringRuleName } from './work-recurrence.js';
+import { transferReminders } from './work-transfer.js';
 
 export const WORK_WATCH_PREF = 'nhacCongViec';
 
@@ -179,6 +180,8 @@ export async function workReminders(prisma: PrismaService, me: UserContext, at: 
   items.push(...(await periodicReportReminders(prisma, me, at, day, config)));
   // M20-6d (docs/53 mục 4.6): quá hạn bước đánh giá KPI cá nhân.
   items.push(...(await kpiReviewReminders(prisma, me, at)));
+  // M30-6 (docs/63 mục 4.5): lô tạm thời đến ngày trả lại, đơn nghỉ dài ngày, nhân viên đã nghỉ còn việc — chỉ nhắc, không tự chuyển.
+  items.push(...(await transferReminders(prisma, me, at)));
   return items;
 }
 
