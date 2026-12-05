@@ -213,6 +213,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Người ngoài chỉ lưu họ tên và đơn vị, không lưu điện thoại hay thư. ' + KEEP_DOCUMENT,
   },
+  // M30-11 (docs/63 mục 3.5, 4.8, 4.10; PL-17, PL-45): đường dẫn lịch riêng. Chỉ lưu mã băm; không lưu địa chỉ IP người đọc.
+  {
+    ma: 'DUONG_DAN_LICH', chuThe: 'NGUOI_DUNG', ten: 'Đường dẫn lịch riêng (iCalendar)',
+    truong: ['CalendarFeedToken.userId', 'CalendarFeedToken.tokenHash', 'CalendarFeedToken.lastReadAt', 'CalendarFeedToken.readCount'],
+    mucDich: 'Cho người dùng tự đồng bộ lịch họp, hạn việc của mình sang lịch Google, Outlook khi công ty bật (mặc định tắt).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
+    ghiChu: 'Mã bí mật gốc không lưu, chỉ mã băm SHA-256. Khi bật, tiêu đề họp và hạn việc đi ra máy chủ của Google, Microsoft (PL-45). Nhân viên nghỉ việc thì tự thu hồi.',
+  },
   // M29-5 (docs/62 mục 3.5, 4.9; PL-17, PL-45): đăng ký nhận đẩy. Nội dung thông báo mặc định không chứa chữ của tin.
   {
     ma: 'DANG_KY_DAY', chuThe: 'NGUOI_DUNG', ten: 'Đăng ký nhận thông báo đẩy và lần đã gửi',
@@ -751,6 +759,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'DailyBrief.userId', 'DailyBriefSubscription.userId',
   // M22-4 (docs/55 mục 3.2): phiên hỏi đáp của trợ lý (lượt xóa theo phiên) — xóa hết.
   'AssistantConversation.userId',
+  // M30-11 (docs/63 mục 4.10): đường dẫn lịch riêng — xóa hết.
+  'CalendarFeedToken.userId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */

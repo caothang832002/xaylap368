@@ -9141,6 +9141,39 @@ model MeetingAction {
 }
 
 // ---------------------------------------------------------------------------------------------
+// M30-11 (docs/63 mục 3.5, 4.8; PL-17, PL-45 — CHUA-DOI-CHIEU): đường dẫn lịch riêng (iCalendar).
+// Không lưu mã bí mật gốc, chỉ mã băm SHA-256. Mỗi người tối đa một đường dẫn còn hiệu lực (chỉ mục riêng phần trong migration).
+// Không lưu địa chỉ IP người đọc.
+// ---------------------------------------------------------------------------------------------
+
+enum CalendarFeedDetail {
+  DAY_DU
+  CHI_BAN
+}
+
+model CalendarFeedToken {
+  id              String             @id @default(uuid()) @db.Uuid
+  userId          String             @db.Uuid
+  /// SHA-256 (hex) của mã bí mật 32 byte. Mã gốc chỉ hiện một lần lúc tạo.
+  tokenHash       String             @unique
+  includeMeetings Boolean            @default(true)
+  includeTasks    Boolean            @default(true)
+  includeLeave    Boolean            @default(true)
+  detail          CalendarFeedDetail @default(DAY_DU)
+  createdAt       DateTime           @default(now())
+  revokedAt       DateTime?
+  /// TU_THU_HOI, TAO_MOI, QUAN_TRI, NGHI_VIEC. Người thu hồi ghi ở AuditLog.
+  revokedReason   String?
+  lastReadAt      DateTime?
+  readCount       Int                @default(0)
+  /// Giới hạn 60 lần đọc mỗi giờ: cửa sổ cố định một giờ.
+  rateWindowStart DateTime?
+  rateWindowCount Int                @default(0)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------------------------
 // M24-1 (docs/57 mục 3.1): máy phân tích camera, camera, thời kỳ dự án, vùng, lịch chụp.
 // Không lưu địa chỉ IP, tài khoản, mật khẩu đầu ghi hay địa chỉ luồng.
 // ---------------------------------------------------------------------------------------------
