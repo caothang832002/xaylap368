@@ -95,6 +95,9 @@ export const LINK_TYPE_LABELS: Record<string, string> = {
   SU_CO_AN_TOAN: 'Sự cố an toàn', // M23-5
   GIAY_PHEP_LAM_VIEC: 'Giấy phép làm việc', // M23-5b
   CUOC_HOP: 'Cuộc họp', // M30-9
+  VAN_BAN_DEN: 'Văn bản đến', // M28-4
+  VAN_BAN_DI: 'Văn bản đi', // M28-4
+  TAI_LIEU_KHO: 'Tài liệu kho hồ sơ', // M28-4
   KHAC: 'Khác',
 };
 

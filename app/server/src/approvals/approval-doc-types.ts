@@ -27,6 +27,7 @@ export const DOC_TYPES = [
   'BANG_THUONG_KPI',
   'KE_HOACH_SAN_LUONG',
   'HUY_TAI_LIEU',
+  'VAN_BAN_DI',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -126,6 +127,13 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   // Bậc 1: người lập đề nghị là nhân viên thường có trưởng đơn vị → cấp 1 trưởng đơn vị của người lập, cấp 2 ban giám đốc. Bậc 2 (người lập
   // là trưởng đơn vị, chỉ huy trưởng, hoặc chưa có hồ sơ nhân viên): ban giám đốc. Không có điều kiện tiền. Chưa phải quy chế của 368.
   HUY_TAI_LIEU: [
+    { bac: 1, dieuKien: [{ loai: 'NHAN_VIEN_THUONG' }], cap: [{ ...level(1, [], 'TOAN_CONG_TY'), nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' }, level(2, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
+    { bac: 2, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
+  ],
+  // M28-4 (docs/61 mục 4.5): văn bản đi, nội bộ — "trưởng đơn vị người soạn → người ký". Bậc 1: người soạn là nhân viên thường có trưởng đơn
+  // vị → cấp 1 trưởng đơn vị của người soạn, cấp 2 ban giám đốc (người ký). Bậc 2 (người soạn là trưởng đơn vị, chỉ huy trưởng, chưa có hồ sơ
+  // nhân viên): ban giám đốc. Không có điều kiện tiền. Người ký theo loại văn bản: 368 sửa ở bảng hạn mức. Chưa phải quy chế của 368.
+  VAN_BAN_DI: [
     { bac: 1, dieuKien: [{ loai: 'NHAN_VIEN_THUONG' }], cap: [{ ...level(1, [], 'TOAN_CONG_TY'), nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' }, level(2, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
     { bac: 2, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
   ],
@@ -327,6 +335,17 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     docInfo: async (db, id) => {
       const r = await db.documentDisposalRequest.findUnique({ where: { id }, include: { _count: { select: { items: true } } } });
       return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Đề nghị hủy tài liệu ${r.number} (${r._count.items} tài liệu)` };
+    },
+  },
+  // M28-4: văn bản đi, nội bộ của sổ văn thư (không có số tiền). Trình, duyệt ở trang mục sổ (src/correspondence/approval.controller.ts).
+  // Văn bản mật: tiêu đề phiên duyệt không chứa trích yếu.
+  VAN_BAN_DI: {
+    ten: 'Văn bản đi, nội bộ',
+    soTien: 'KHONG',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.correspondence.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: r.contractId, amount: null, days: null, creatorId: r.createdById, title: r.confidentiality === 'BINH_THUONG' ? `Văn bản đi: ${r.summary}`.slice(0, 300) : 'Văn bản đi (văn bản mật)' };
     },
   },
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },

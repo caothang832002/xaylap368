@@ -5848,12 +5848,46 @@ model Correspondence {
   book    CorrespondenceBook @relation(fields: [bookId], references: [id])
   replyTo Correspondence?    @relation("CorrespondenceReply", fields: [replyToId], references: [id], onDelete: SetNull)
   replies Correspondence[]   @relation("CorrespondenceReply")
+  routings CorrespondenceRouting[]
 
   @@unique([bookId, number])
   @@index([projectId])
   @@index([documentId])
   @@index([replyToId])
   @@index([bookId, status])
+}
+
+/// M28-4 (docs/61 mục 3.4, 4.5): vai trò của người nhận trong một lần chuyển xử lý văn bản đến.
+enum CorrespondenceRoutingRole {
+  CHO_Y_KIEN
+  XU_LY_CHINH
+  PHOI_HOP
+  DE_BIET
+}
+
+/// M28-4: chuyển xử lý văn bản đến — CHỈ THÊM (trigger chặn sửa, xóa; riêng `seenAt` hệ thống ghi khi người nhận mở mục sổ).
+/// Người nhận là một người (`toUserId`) hoặc một đơn vị (`toOrgUnitId` — trưởng đơn vị nhận rồi giao tiếp); `receiverId` là người nhận thực tế
+/// lúc chuyển. XU_LY_CHINH, PHOI_HOP sinh việc M20 (`workTaskId`, liên kết VAN_BAN_DEN). Không khai quan hệ sang WorkTask (mã việc lưu thẳng).
+model CorrespondenceRouting {
+  id               String                    @id @default(uuid()) @db.Uuid
+  correspondenceId String                    @db.Uuid
+  fromUserId       String                    @db.Uuid
+  toUserId         String?                   @db.Uuid
+  toOrgUnitId      String?                   @db.Uuid
+  receiverId       String                    @db.Uuid
+  role             CorrespondenceRoutingRole
+  /// Ý kiến chỉ đạo.
+  instruction      String?
+  dueDate          DateTime?                 @db.Date
+  workTaskId       String?                   @db.Uuid
+  seenAt           DateTime?
+  createdAt        DateTime                  @default(now())
+
+  correspondence Correspondence @relation(fields: [correspondenceId], references: [id])
+
+  @@index([correspondenceId])
+  @@index([receiverId])
+  @@index([workTaskId])
 }
 
 // ---------------------------------------------------------------- M17-2 (docs/51 mục M17.3, M17.4; BID-01, BID-03)

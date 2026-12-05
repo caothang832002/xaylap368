@@ -4,6 +4,8 @@ import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { zUuid } from '../common/validation.js';
 import { canSeeMeeting, usesMeetings, viewerUnitId } from './meeting-access.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
+import { entrySights } from '../correspondence/access.js';
+import { documentVisibility } from '../doc-store/access.js';
 
 export const LINK_TYPES = [
   'HOP_DONG',
@@ -26,6 +28,10 @@ export const LINK_TYPES = [
   'GIAY_PHEP_LAM_VIEC',
   // M30-9 (docs/63 mục 4.6): việc sinh từ dòng kết luận biên bản họp trỏ về cuộc họp.
   'CUOC_HOP',
+  // M28-4 (docs/61 mục 4.5, mục 10): việc sinh từ chuyển xử lý văn bản đến; văn bản đi, nội bộ; tài liệu kho hồ sơ.
+  'VAN_BAN_DEN',
+  'VAN_BAN_DI',
+  'TAI_LIEU_KHO',
   'KHAC',
 ] as const;
 
@@ -76,6 +82,11 @@ export function linkPath(loai: string, ref: { id: string; projectId?: string | n
       return ref.projectId ? `du-an/${ref.projectId}/an-toan/giay-phep/${ref.id}` : null;
     case 'CUOC_HOP':
       return `cuoc-hop/${ref.id}`;
+    case 'VAN_BAN_DEN':
+    case 'VAN_BAN_DI':
+      return `van-thu/muc/${ref.id}`;
+    case 'TAI_LIEU_KHO':
+      return `kho-ho-so/tai-lieu/${ref.id}`;
     default:
       return null;
   }
@@ -154,6 +165,19 @@ export async function openLink(prisma: PrismaService, me: UserContext, loai: str
       const row = await prisma.meeting.findUnique({ where: { id }, include: { attendees: { select: { userId: true } } } });
       if (!row || !canSeeMeeting(row, me, await viewerUnitId(prisma, me))) return null;
       return linkPath(loai, { id });
+    }
+    case 'VAN_BAN_DEN':
+    case 'VAN_BAN_DI': {
+      // Mục sổ: người xem được mục (kể cả mức che "văn bản mật") mới mở được; đúng chiều (đến ↔ đi, nội bộ).
+      if (me.external) return null;
+      const row = await prisma.correspondence.findUnique({ where: { id }, select: { id: true, bookId: true, scope: true, projectId: true, orgUnitId: true, confidentiality: true, documentId: true, createdById: true, direction: true } });
+      if (!row || (loai === 'VAN_BAN_DEN') !== (row.direction === 'DEN')) return null;
+      const sight = (await entrySights(prisma, me, [row])).get(row.id);
+      return sight ? linkPath(loai, { id }) : null;
+    }
+    case 'TAI_LIEU_KHO': {
+      const seen = await documentVisibility(prisma, me, id);
+      return seen.visible ? linkPath(loai, { id }) : null;
     }
     case 'CO_HOI_DU_THAU': {
       if (!canAnywhere(me, 'DAU_THAU_XEM')) return null;

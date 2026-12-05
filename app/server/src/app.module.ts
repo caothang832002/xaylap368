@@ -139,6 +139,7 @@ import { TrainingController } from './personnel/training.controller.js';
 import { DossiersController } from './dossiers/dossiers.controller.js';
 import { DocStoreController } from './doc-store/doc-store.controller.js';
 import { CorrespondenceController } from './correspondence/correspondence.controller.js';
+import { CorrespondenceProcessingController } from './correspondence/processing.controller.js';
 import { DocDisposalController } from './doc-store/disposal.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
@@ -190,6 +191,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     DossiersController, // M27-1: hồ sơ dự án — cây mẫu, tài liệu có phiên bản, tự gom, gói nén
     DocDisposalController, // M28-2b: đề nghị hủy tài liệu đến hạn lưu trữ (M14 HUY_TAI_LIEU), hủy tệp có biên bản
     CorrespondenceController, // M28-3: văn thư — sổ, vào sổ đến, dự thảo và phát hành văn bản đi (cấp số có khóa dòng sổ), hủy giữ số
+    CorrespondenceProcessingController, // M28-4: chuyển xử lý văn bản đến (sinh việc M20), trình duyệt văn bản đi M14 (VAN_BAN_DI)
     DocStoreController, // M28-1: kho hồ sơ toàn công ty — phạm vi, cây mẫu, ba lớp quyền xem, chỉ định người xem
     OrgUnitsController,
     PartnersController,
