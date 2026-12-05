@@ -39,7 +39,8 @@ describe.skipIf(!hasDatabase)('M23-10b: nạp bộ an toàn giả lập qua API'
   const suffix = `_${uniq('T').slice(2).toUpperCase().replace(/[^A-Z0-9]/g, '')}`;
   const run = (s = suffix, duAnId = projectId) =>
     loadSafetyTraining(client, {
-      today: new Date(), duAnId, suffix: s, password, adminToken,
+      // Mốc HOM_NAY±n theo ngày lịch Việt Nam (máy chủ tính "còn ngày" theo giờ Việt Nam): từ 0h đến 7h giờ Việt Nam ngày UTC còn là hôm trước.
+      today: new Date(Date.now() + 7 * 3_600_000), duAnId, suffix: s, password, adminToken,
       workerByCode: (code) => t.prisma.worker.findUnique({ where: { code }, select: { id: true } }),
     }, spec);
 
