@@ -100,6 +100,7 @@ import { WorkRecurringController } from './work/work-recurring.controller.js';
 import { PeriodicReportsController } from './work/periodic-reports.controller.js';
 import { WorkBoardController } from './work/work-board.controller.js';
 import { WorkTasksController } from './work/work.controller.js';
+import { WorkloadController } from './work/workload.controller.js';
 import { MeetingsController } from './work/meetings.controller.js';
 import { KpiController } from './kpi/kpi.controller.js';
 import { OutputConfigController } from './output/output-config.controller.js';
@@ -297,6 +298,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     WorkRecurringController, // M20-2: mẫu định kỳ — đăng ký trước `cong-viec/:id`
     WorkInboxController, // M20-2, M20-3: Việc của tôi, tắt nhắc theo dõi, tìm người (`cong-viec/nguoi` trước `cong-viec/:id`)
     WorkBoardController, // M30-1: bảng Kanban, nhãn, bước chuyển (`cong-viec/bang`, `cong-viec/nhan` trước `cong-viec/:id`)
+    WorkloadController, // M30-5: khối lượng việc (`cong-viec/khoi-luong` trước `cong-viec/:id`)
     WorkTasksController, // M20-1: giao việc — dữ liệu và API
     MeetingsController, // M30-8: cuộc họp — dữ liệu và API
     PeriodicReportsController, // M20-4: báo cáo định kỳ — mẫu, tạo kỳ, lập, nộp chụp số liệu, xem, nhận xét, trả lại, kế hoạch kỳ sau thành việc, tổng hợp đơn vị

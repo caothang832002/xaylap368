@@ -54,6 +54,9 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'du-an/:projectId/cong-no-nha-cung-cap', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'projectId' },
   { method: 'GET', path: 'cong-no-nha-cung-cap', kind: 'XEM_NHAY_CAM', category: 'CONG_NO', project: 'none' },
   { method: 'GET', path: 'du-an/:projectId/nhan-su', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'projectId' },
+  // M30-5 (docs/63 mục 4.10, PL-17): khối lượng việc của người khác (tải từng ngày, việc góp tải). Của chính mình xem ở `cong-viec/khoi-luong/cua-toi`, không ghi.
+  { method: 'GET', path: 'cong-viec/khoi-luong', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
+  { method: 'GET', path: 'cong-viec/khoi-luong/nguoi/:userId', kind: 'XEM_NHAY_CAM', category: 'HO_SO_NHAN_SU', project: 'none' },
   // M12-5 (docs/48 mục 4.8): xem dự toán nội bộ và sổ chi phí của dự án (số tiền chỉ trả cho người có quyền).
   { method: 'GET', path: 'du-an/:projectId/chi-phi/du-toan', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },
   { method: 'GET', path: 'du-an/:projectId/chi-phi/so', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'projectId' },

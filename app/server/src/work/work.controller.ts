@@ -20,6 +20,7 @@ import { GIAO_VIEC_SETTING_KEY, giaoViecConfig, giaoViecConfigFrom, type GiaoVie
 import { generatePeriodicReports } from './periodic-report-generate.js';
 import { generateRecurringTasks } from './work-generate.js';
 import { LINK_TYPES, presentLink } from './work-links.js';
+import { OVERLOAD_EVENT_NOTE, OVERLOAD_MESSAGE, taskAssignWarning } from './workload.controller.js';
 
 const PRIORITIES = ['THAP', 'BINH_THUONG', 'CAO', 'KHAN'] as const;
 const MODES = ['NHAP_TAY', 'THEO_VIEC_CON', 'THEO_DANH_MUC', 'TU_NHAP', 'KHOI_LUONG', 'DANH_MUC_KIEM', 'VIEC_CON_TY_TRONG', 'THOI_GIAN'] as const;
@@ -70,6 +71,9 @@ const CreateInput = z.object({
   lienKet: z.array(LinkInput).max(20).optional(),
   nguon: z.enum(SOURCES).optional(),
   mauDinhKyId: zUuid.optional(),
+  // M30-5 (docs/63 mục 3.1, 4.4): giờ ước tính (phút) và xác nhận giao khi người nhận quá tải.
+  gioUocTinhPhut: z.number().int().min(1, 'Giờ ước tính phải lớn hơn 0.').max(1_000_000, 'Giờ ước tính quá lớn.').optional(),
+  xacNhanQuaTai: z.boolean().optional(),
 });
 const EditInput = z.object({
   tieuDe: zText(300, 'Phải ghi tiêu đề việc.').optional(),
@@ -110,7 +114,7 @@ const ReportInput = z.object({
   boQua: z.array(z.object({ mucId: zUuid, lyDo: zText(500, 'Phải ghi lý do bỏ qua.') })).max(50).optional(),
 });
 const ReviewInput = z.object({ chatLuong: z.number().int().min(1).max(5), nhanXet: zNote(2000) });
-const TransferInput = z.object({ nguoiThucHienId: zUuid });
+const TransferInput = z.object({ nguoiThucHienId: zUuid, xacNhanQuaTai: z.boolean().optional() });
 const CommentInput = z.object({ noiDung: zText(5000, 'Phải ghi nội dung.') });
 const RunInput = z.object({ luc: z.string().optional() });
 const ConfigInput = z.object({
@@ -332,6 +336,10 @@ export class WorkTasksController {
       startDate: startIso,
       workingSpan: startIso ? inclusiveWorkingDays(startIso, vnDate(input.han.at), calendar) : 0,
     });
+    // M30-5 (docs/63 mục 4.4): người nhận quá tải sau khi thêm việc này → trả cảnh báo (chỉ mức tải, ngày vượt), chỉ tạo khi gửi lại
+    // có xacNhanQuaTai. Không chặn. Tự giao cho mình thì không cảnh báo. Ngưỡng trống (mặc định) thì không bao giờ cảnh báo.
+    const overload = input.nguoiThucHienId === me.userId ? null : await taskAssignWarning(this.prisma, input.nguoiThucHienId, { estimatedMinutes: input.gioUocTinhPhut ?? null, startDay: startIso, dueAt: input.han.at });
+    if (overload && input.xacNhanQuaTai !== true) throw new ConflictException({ message: OVERLOAD_MESSAGE, canhBao: overload, canXacNhanQuaTai: true });
     const config = await giaoViecConfig(this.prisma);
     const created = await this.prisma.$transaction(async (tx) => {
       let projectId = input.duAnId ?? null;
@@ -370,6 +378,7 @@ export class WorkTasksController {
           plannedQty: plannedScaled == null ? null : scaledToText(plannedScaled),
           qtyUnit: input.donViKhoiLuong ?? null,
           weightInParent: input.tyTrongViecCha ?? 1,
+          estimatedMinutes: input.gioUocTinhPhut ?? null,
           acceptedAt: reception.acceptedAt,
           source: input.nguon ?? 'TAY',
           reviewerId: input.nguoiDuyetKetQuaId ?? null,
@@ -379,7 +388,9 @@ export class WorkTasksController {
           links: { create: (input.lienKet ?? []).map((link) => ({ objectType: link.loai, objectId: link.ma, label: link.nhan })) },
         },
       });
-      await tx.workTaskEvent.create({ data: { taskId: task.id, kind: 'GIAO', actorId: me.userId, content: reception.note, after: { trangThai: reception.status } } });
+      await tx.workTaskEvent.create({
+        data: { taskId: task.id, kind: 'GIAO', actorId: me.userId, content: overload ? `${reception.note ? `${reception.note} ` : ''}${OVERLOAD_EVENT_NOTE}` : reception.note, after: { trangThai: reception.status, ...(overload ? { quaTai: true } : {}) } },
+      });
       if (task.parentId) await this.refreshParent(tx, task.id);
       return task.id;
     });
@@ -697,6 +708,9 @@ export class WorkTasksController {
     if (input.nguoiThucHienId === task.assigneeId) throw new BadRequestException('Người thực hiện mới phải khác người hiện tại.');
     if (task.extensions.length > 0) throw new ConflictException('Đang có đề nghị gia hạn chờ duyệt.');
     await this.assertPerson(input.nguoiThucHienId, 'Người thực hiện', true);
+    // M30-5: cảnh báo quá tải người nhận mới như khi tạo việc.
+    const overload = input.nguoiThucHienId === me.userId ? null : await taskAssignWarning(this.prisma, input.nguoiThucHienId, { existingTaskId: id });
+    if (overload && input.xacNhanQuaTai !== true) throw new ConflictException({ message: OVERLOAD_MESSAGE, canhBao: overload, canXacNhanQuaTai: true });
     const assigner = task.assignerId === me.userId ? me : await this.userContext(task.assignerId);
     const config = await giaoViecConfig(this.prisma);
     await this.prisma.$transaction(async (tx) => {
@@ -709,7 +723,7 @@ export class WorkTasksController {
         needsResultApproval: task.assignerId === input.nguoiThucHienId ? false : reception.needsResultApproval,
         reviewerId,
       });
-      await tx.workTaskEvent.create({ data: { taskId: id, kind: 'CHUYEN_NGUOI', actorId: me.userId, content: 'Chuyển người thực hiện.', before: { nguoiThucHienId: task.assigneeId }, after: { nguoiThucHienId: input.nguoiThucHienId, trangThai: reception.status } } });
+      await tx.workTaskEvent.create({ data: { taskId: id, kind: 'CHUYEN_NGUOI', actorId: me.userId, content: overload ? `Chuyển người thực hiện. ${OVERLOAD_EVENT_NOTE}` : 'Chuyển người thực hiện.', before: { nguoiThucHienId: task.assigneeId }, after: { nguoiThucHienId: input.nguoiThucHienId, trangThai: reception.status, ...(overload ? { quaTai: true } : {}) } } });
     });
     return this.detail(me, id);
   }
