@@ -1,0 +1,308 @@
+// M28-9 (docs/61 mục 6 số 1, 6): hàm thuần của màn hình Kho hồ sơ toàn công ty — phạm vi, đường dẫn, lọc, nhãn.
+// Máy chủ quyết định quyền xem, tải, ban hành; ở đây chỉ xếp cây, nhãn và bộ lọc để giao diện không tự tính quyền.
+// Độ mật là phân loại NỘI BỘ của công ty, không phải bí mật nhà nước (PL-74, CHUA-DOI-CHIEU).
+import { formatDate } from '../format';
+
+export type StorePham = 'cong-ty' | 'don-vi';
+
+export interface StoreScopes {
+  congTy: boolean;
+  donVi: { id: string; ma: string; ten: string }[];
+  duAn: { id: string; ma: string; ten: string }[];
+}
+
+export interface StoreFolder {
+  id: string;
+  phamVi: string;
+  donViId: string | null;
+  maMau: string | null;
+  ten: string;
+  chaId: string | null;
+  thuTu: number;
+  loai: string;
+  tuGom: string | null;
+  quyenXem: string | null;
+  loaiMacDinh: string | null;
+  doMatMacDinh: string | null;
+  vaiTroTaiLen: string[];
+  chiDoc: boolean;
+}
+
+export interface StoreFile {
+  id: string;
+  tenTep: string;
+  sha256: string;
+  kichThuoc: number;
+  loaiTep?: string | null;
+}
+
+export interface StoreVersion {
+  id: string;
+  so: number;
+  ghiChu: string | null;
+  mucLucNen?: string | null;
+  tep: StoreFile | null;
+  nguoi: string | null;
+  luc: string;
+}
+
+export interface StoreDocument {
+  id: string;
+  phamVi: string;
+  donViId?: string | null;
+  thuMucId: string;
+  ten: string;
+  loai: string | null;
+  doMat: string;
+  moTa: string | null;
+  trichYeu: string | null;
+  nguoiKy: string | null;
+  soVanBan: string | null;
+  ngayVanBan: string | null;
+  noiBanHanh: string | null;
+  chieu: string | null;
+  nhan: string[];
+  trangThai: string;
+  banHanhLuc: string | null;
+  nhomThoiHan: string | null;
+  hanLuu: string | null;
+  giuHoSo: boolean;
+  trangThaiHuy: string;
+  trangThaiChu: string;
+  coBanGiay: boolean;
+  noiGiuBanGiay: string | null;
+  thayTheBoi: string | null;
+  phienBan: StoreVersion[];
+  duocTai?: boolean;
+  canhBao?: { trungThongTin: unknown[]; thongBao: string } | null;
+}
+
+export interface StoreFolderContent {
+  thuMuc: StoreFolder;
+  taiLieu: StoreDocument[];
+  tuGom: { nguon: string; ten: string; lienKet: string | null; tep: StoreFile[] }[];
+}
+
+export interface StoreDocType {
+  ma: string;
+  ten: string;
+  doMatMacDinh: string;
+  canOcr: boolean;
+  truongBatBuoc: string[];
+  khoaKhiBanHanh: boolean;
+}
+
+export interface StoreConfig {
+  loaiHoSo: StoreDocType[];
+  phapLy: { nhacBiMatNhaNuoc: string; nhacKySo: string };
+}
+
+export const CONFIDENTIALITY_LABELS: Record<string, string> = {
+  BINH_THUONG: 'Bình thường',
+  HAN_CHE: 'Hạn chế',
+  MAT: 'Mật (nội bộ)',
+};
+
+export function confidentialityTone(code: string): 'dat' | 'cho' | 'loi' {
+  if (code === 'MAT') return 'loi';
+  if (code === 'HAN_CHE') return 'cho';
+  return 'dat';
+}
+
+export const ISSUE_STATE_LABELS = { DA: 'Đã ban hành', CHUA: 'Chưa ban hành' } as const;
+
+export function issueStateText(document: Pick<StoreDocument, 'banHanhLuc'>): string {
+  return document.banHanhLuc ? ISSUE_STATE_LABELS.DA : ISSUE_STATE_LABELS.CHUA;
+}
+
+export const STATUS_LABELS: Record<string, string> = {
+  HIEN_HANH: 'Hiện hành',
+  THAY_THE: 'Đã thay thế',
+  HUY: 'Đã hủy',
+};
+
+export const DISPOSAL_LABELS: Record<string, string> = {
+  KHONG: '—',
+  DEN_HAN: 'Đến hạn xem xét',
+  DE_NGHI_HUY: 'Đã đề nghị hủy',
+  DA_HUY_TEP: 'Đã hủy tệp',
+};
+
+/** Nhãn nhận dạng chữ (docs/61 mục 6 số 1). Loại hồ sơ không cần nhận dạng thì không hiện nhãn. */
+export function textStatusLabel(code: string | null | undefined): string | null {
+  switch (code) {
+    case 'CHUA': return 'Chưa nhận dạng chữ';
+    case 'DANG_XU_LY': return 'Đang nhận dạng';
+    case 'XONG': return 'Đã nhận dạng';
+    case 'LOI': return 'Nhận dạng chữ lỗi';
+    default: return null;
+  }
+}
+
+export const DRAFT_FIELD_LABELS: Record<string, string> = {
+  soVanBan: 'Số',
+  kyHieu: 'Ký hiệu',
+  ngayVanBan: 'Ngày',
+  noiBanHanh: 'Nơi ban hành',
+  trichYeu: 'Trích yếu',
+  nguoiKy: 'Người ký',
+};
+
+/** Đường dẫn trang kho: `kho-ho-so/cong-ty[/thu-muc/<thư mục>[/tai-lieu/<tài liệu>]]` hoặc `kho-ho-so/don-vi/<đơn vị>/…`. */
+export function storePath(pham: StorePham, donViId: string | null, folderId?: string | null, documentId?: string | null): string {
+  const base = pham === 'don-vi' && donViId ? `kho-ho-so/don-vi/${donViId}` : 'kho-ho-so/cong-ty';
+  if (folderId && documentId) return `${base}/thu-muc/${folderId}/tai-lieu/${documentId}`;
+  if (documentId) return `${base}/tai-lieu/${documentId}`;
+  if (folderId) return `${base}/thu-muc/${folderId}`;
+  return base;
+}
+
+export const DUE_PATH = 'kho-ho-so/den-han';
+
+/** Giá trị ô chọn phạm vi: `cong-ty`, `don-vi:<mã>` hoặc `du-an:<mã>`. */
+export function scopeValue(pham: StorePham, donViId: string | null): string {
+  return pham === 'don-vi' && donViId ? `don-vi:${donViId}` : 'cong-ty';
+}
+
+/** Từ giá trị ô chọn phạm vi ra đường dẫn đích. Dự án đi thẳng sang nhánh dự án của kho (M27). */
+export function scopeTarget(value: string): string {
+  if (value.startsWith('du-an:')) return `du-an/${value.slice(6)}/kho-ho-so`;
+  if (value.startsWith('don-vi:')) return storePath('don-vi', value.slice(7));
+  return storePath('cong-ty', null);
+}
+
+/** Phạm vi mặc định khi mở `kho-ho-so` không kèm phạm vi: công ty nếu có, không thì đơn vị đầu tiên. */
+export function defaultScope(scopes: StoreScopes): { pham: StorePham; donViId: string | null } | null {
+  if (scopes.congTy) return { pham: 'cong-ty', donViId: null };
+  const first = scopes.donVi[0];
+  return first ? { pham: 'don-vi', donViId: first.id } : null;
+}
+
+function byOrder(a: StoreFolder, b: StoreFolder): number {
+  return a.thuTu - b.thuTu || a.ten.localeCompare(b.ten, 'vi');
+}
+
+export function orderedStoreFolders(folders: readonly StoreFolder[]): (StoreFolder & { cap: number })[] {
+  const ids = new Set(folders.map((folder) => folder.id));
+  const byParent = new Map<string | null, StoreFolder[]>();
+  for (const folder of folders) {
+    const parent = folder.chaId && ids.has(folder.chaId) ? folder.chaId : null;
+    byParent.set(parent, [...(byParent.get(parent) ?? []), folder]);
+  }
+  for (const list of byParent.values()) list.sort(byOrder);
+  const out: (StoreFolder & { cap: number })[] = [];
+  const walk = (parent: string | null, cap: number) => {
+    for (const folder of byParent.get(parent) ?? []) {
+      out.push({ ...folder, cap });
+      walk(folder.id, cap + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
+export function storeChildren(folders: readonly StoreFolder[], parentId: string | null): StoreFolder[] {
+  return folders.filter((folder) => folder.chaId === parentId).sort(byOrder);
+}
+
+export function storeAncestors(folders: readonly StoreFolder[], folderId: string | null): StoreFolder[] {
+  if (!folderId) return [];
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const chain: StoreFolder[] = [];
+  const seen = new Set<string>();
+  let current = byId.get(folderId);
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    chain.unshift(current);
+    current = current.chaId ? byId.get(current.chaId) : undefined;
+  }
+  return chain;
+}
+
+export function latestStoreVersion(document: Pick<StoreDocument, 'phienBan'>): StoreVersion | null {
+  return document.phienBan.reduce<StoreVersion | null>((best, version) => (!best || version.so > best.so ? version : best), null);
+}
+
+export function previewKindOf(mime: string | null | undefined, fileName: string): 'anh' | 'pdf' | null {
+  const type = (mime ?? '').toLowerCase();
+  const name = fileName.toLowerCase();
+  if (type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)$/.test(name)) return 'anh';
+  if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
+  return null;
+}
+
+/** Phiên bản mới nhất xem trực tuyến được (PDF, ảnh); không có thì phiên bản mới nhất có tệp. */
+export function previewVersion(document: Pick<StoreDocument, 'phienBan'>): StoreVersion | null {
+  const versions = [...document.phienBan].sort((a, b) => b.so - a.so);
+  return versions.find((v) => v.tep && previewKindOf(v.tep.loaiTep, v.tep.tenTep)) ?? versions.find((v) => v.tep) ?? null;
+}
+
+export function storeDateText(document: StoreDocument): string {
+  if (document.ngayVanBan) return formatDate(document.ngayVanBan);
+  const latest = latestStoreVersion(document);
+  if (!latest?.luc) return '—';
+  const at = new Date(latest.luc);
+  if (Number.isNaN(at.getTime())) return '—';
+  return formatDate(new Date(at.getTime() + 7 * 60 * 60 * 1000).toISOString());
+}
+
+export function fileSizeLabel(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+export interface StoreFilter {
+  loai: string;
+  doMat: string;
+  trangThai: string;
+  nhan: string;
+}
+
+export const EMPTY_FILTER: StoreFilter = { loai: '', doMat: '', trangThai: '', nhan: '' };
+
+/** Lọc tại chỗ danh sách một thư mục (máy chủ đã lọc quyền xem trước, ở đây chỉ thu hẹp). */
+export function filterDocuments(rows: readonly StoreDocument[], filter: StoreFilter): StoreDocument[] {
+  const label = filter.nhan.trim().toLowerCase();
+  return rows.filter((row) => {
+    if (filter.loai && row.loai !== filter.loai) return false;
+    if (filter.doMat && row.doMat !== filter.doMat) return false;
+    if (filter.trangThai === 'CHUA_BAN_HANH' && row.banHanhLuc) return false;
+    if (filter.trangThai === 'DA_BAN_HANH' && !row.banHanhLuc) return false;
+    if (filter.trangThai && !['CHUA_BAN_HANH', 'DA_BAN_HANH'].includes(filter.trangThai) && row.trangThai !== filter.trangThai) return false;
+    if (label && !row.nhan.some((item) => item.toLowerCase().includes(label))) return false;
+    return true;
+  });
+}
+
+export interface DraftField {
+  giaTri: string;
+  doTinCay: number;
+  cauGoc: string;
+}
+
+export interface DraftOutput {
+  truong?: Record<string, DraftField>;
+  loaiDoan?: DraftField | null;
+}
+
+/** Ô tô màu theo độ tin cậy 0–10000 (cùng ngưỡng với màn hình Đọc phiếu: dưới 60% đỏ, dưới 85% vàng). */
+export function confidenceTone(value: number): 'dat' | 'cho' | 'loi' {
+  if (value < 6000) return 'loi';
+  if (value < 8500) return 'cho';
+  return 'dat';
+}
+
+export function confidencePercent(value: number): string {
+  return `${Math.round(value / 100)}%`;
+}
+
+/** Trường của bản nháp có thể áp vào mô tả tài liệu bằng API sửa (số và ký hiệu gộp làm một giá trị cho "Số văn bản"). */
+export const DRAFT_TO_DOCUMENT_FIELD: Record<string, 'soVanBan' | 'ngayVanBan' | 'noiBanHanh' | 'trichYeu' | 'nguoiKy'> = {
+  soVanBan: 'soVanBan',
+  ngayVanBan: 'ngayVanBan',
+  noiBanHanh: 'noiBanHanh',
+  trichYeu: 'trichYeu',
+  nguoiKy: 'nguoiKy',
+};
