@@ -7,7 +7,6 @@ import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { ensureDefaultMilestone } from '../changes/milestone-queries.js';
-import { syncContractEnd } from '../doc-store/lifecycle.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
@@ -251,6 +250,8 @@ export class ContractsController {
     requirePermission(me, 'HOP_DONG_SUA', contract.projectId);
     const input = parseInput(EndInput, body);
     if (input.ngayKetThuc && input.ngayKetThuc < contract.signedDate) throw new BadRequestException('Ngày kết thúc không được trước ngày ký hợp đồng.');
+    // Nạp muộn: doc-store/lifecycle kéo theo AttachmentsController; nạp sớm ở đây tạo vòng nạp mô-đun làm Nest không giải được phụ thuộc.
+    const { syncContractEnd } = await import('../doc-store/lifecycle.js');
     const sync = await this.prisma.$transaction((tx) => syncContractEnd(tx, contract.id, input.ngayKetThuc, me.userId, input.lyDo ?? null));
     return { hopDongId: contract.id, ngayKetThuc: sync.endedAt, daDoi: sync.changed, soTaiLieuTinhLai: sync.recomputed };
   }
