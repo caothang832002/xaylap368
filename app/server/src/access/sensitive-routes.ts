@@ -3,7 +3,7 @@
 // nhạy cảm thì thêm một dòng ở đây. Bài kiểm thử tests/server/access-log.test.ts soát mọi đường dẫn xuất tệp ("xuat-excel",
 // gói tệp) đều đã được phân loại ở đây hoặc ở NON_SENSITIVE_EXPORTS (có lý do).
 
-export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN';
+export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI';
 
 export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   DON_GIA: 'Đơn giá, giá trị',
@@ -16,6 +16,8 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   // M23-5 (docs/56 mục 3.5, 4.8; PL-17): chi tiết thương tích, nơi điều trị, số ngày nghỉ của người liên quan sự cố. Ghi ở controller
   // (src/safety/safety-events.controller.ts), không khai báo đường dẫn ở SENSITIVE_ROUTES.
   SU_CO_AN_TOAN: 'Chi tiết nhạy cảm sự cố an toàn',
+  // M29-11 (docs/62 mục 4.9; PL-75): xem danh sách bản ghi âm, ghi hình cuộc gọi. Ghi ở src/chat/chat.controller.ts.
+  GHI_AM_CUOC_GOI: 'Ghi âm, ghi hình cuộc gọi',
 };
 
 /** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, yêu cầu báo giá, báo giá, kế hoạch kỳ, báo cáo dựng sẵn. */

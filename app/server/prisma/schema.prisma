@@ -8205,6 +8205,7 @@ model CallSession {
   conversation ChatConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   participants CallParticipant[]
   providerEvents CallProviderEvent[]
+  recordings   CallRecording[]
 
   @@index([conversationId, status])
   @@index([startedById])
@@ -8241,6 +8242,48 @@ model CallProviderEvent {
   session CallSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
 
   @@index([sessionId, receivedAt])
+}
+
+// ---------------------------------------------------------------- M29-11 (docs/62 mục 3.4, 4.9; PL-75 CHUA-DOI-CHIEU): ghi âm, ghi hình
+
+enum CallRecordingKind {
+  AM_THANH
+  HINH_VA_TIENG
+}
+
+enum CallRecordingStatus {
+  DANG_GHI
+  DANG_XU_LY
+  DA_LUU
+  LOI
+}
+
+/// Một lần ghi trong một cuộc gọi. Ghi chỉ chạy phía máy chủ qua nhà cung cấp; báo mọi người TRƯỚC khi gửi lệnh ghi.
+/// Bản ghi lưu thành tài liệu kho M28 (độ mật HAN_CHE, chỉ định người có mặt). Không quan hệ Prisma sang User hay tài liệu kho.
+model CallRecording {
+  id                  String              @id @default(uuid()) @db.Uuid
+  sessionId           String              @db.Uuid
+  kind                CallRecordingKind
+  status              CallRecordingStatus
+  startedById         String              @db.Uuid
+  startedAt           DateTime            @default(now())
+  stoppedById         String?             @db.Uuid
+  stoppedAt           DateTime?
+  /// Mã lần ghi phía nhà cung cấp (Egress). Trống cho tới khi nhà cung cấp nhận lệnh.
+  providerRecordingId String?
+  /// Tài liệu kho hồ sơ (ProjectDocument) khi đã lưu.
+  documentId          String?             @db.Uuid
+  durationSeconds     Int?
+  sha256              String?
+  /// Người có mặt trong lúc ghi (suy từ CallParticipant khi dừng).
+  presentUserIds      String[]            @default([])
+  errorNote           String?
+  createdAt           DateTime            @default(now())
+
+  session CallSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, status])
+  @@index([startedById])
 }
 
 // ---------------------------------------------------------------- M19-7 (docs/52 mục 3.6, 4.7): năng lực, chứng chỉ, thực chứng

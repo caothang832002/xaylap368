@@ -8,6 +8,14 @@ export interface JoinTokenInput {
   nowMs: number;
 }
 
+export type RecordingKind = 'AM_THANH' | 'HINH_VA_TIENG';
+
+export interface RecordingOutput {
+  tep: Buffer;
+  tenTep: string;
+  loaiTep: string;
+}
+
 export interface RoomInput {
   phong: string;
   soNguoiToiDa: number;
@@ -24,9 +32,13 @@ export interface CallProvider {
   createRoom(input: RoomInput): Promise<void>;
   issueJoinToken(input: JoinTokenInput): Promise<{ ma: string; hetHanLuc: Date; quyen: CallMediaGrant }>;
   endRoom(phong: string): Promise<void>;
-  /** Chưa lưu tệp. Việc lưu bản ghi là M29-11. */
-  startRecording(phong: string): Promise<{ ma: string }>;
-  stopRecording(ma: string): Promise<void>;
+  /** M29-11: chỉ gọi SAU khi đã báo mọi người trong cuộc (tin hệ thống, sự kiện). */
+  startRecording(phong: string, loai?: RecordingKind): Promise<{ ma: string }>;
+  /**
+   * M29-11: dừng ghi. Trả tệp ngay khi nhà cung cấp có sẵn (bộ giả lập); `null` khi tệp tới sau
+   * (LiveKit Egress ghi ra kho của máy chủ gọi — lấy tệp về là phần hạ tầng, docs/62 mục 8).
+   */
+  stopRecording(ma: string, loai?: RecordingKind): Promise<RecordingOutput | null>;
   verifyWebhook(raw: Buffer, authorization: string | undefined): Promise<boolean>;
   /**
    * M29-10: kiểm tra nối được máy chủ gọi hay không.
