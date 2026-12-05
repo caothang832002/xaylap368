@@ -1,5 +1,5 @@
 {
-  "ghiChu": "M22-7: văn bản mẫu TỰ SOẠN (giả lập) thay cho kết quả đọc chữ từ ảnh phiếu giao hàng, phiếu cân, hóa đơn. Không phải bản sao của mẫu thật của nhà cung cấp nào; bố cục chỉ để thử bộ trích trường theo cấu hình `docPhieu` (docs/55 mục 4.6). Tên công ty, người, biển số, mã số thuế đều giả (mã số thuế giả bắt đầu bằng 00). Mỗi phần tử là một dòng chữ như bộ đọc trả về; tiền tố `[60%] ` đặt độ tin cậy của dòng (mặc định 95%); các cột của bảng ngăn bằng dấu |. Chỗ có {{...}} do bài kiểm thử hoặc người trình diễn thay bằng dữ liệu thật của bản chạy thử.",
+  "ghiChu": "M22-7: văn bản mẫu TỰ SOẠN (giả lập) thay cho kết quả đọc chữ từ ảnh phiếu giao hàng, phiếu cân, hóa đơn. Không phải bản sao của mẫu thật của nhà cung cấp nào; bố cục chỉ để thử bộ trích trường theo cấu hình `docPhieu` (docs/55 mục 4.6). Tên công ty, người, biển số, mã số thuế đều giả (mã số thuế giả bắt đầu bằng 00). Mỗi phần tử là một dòng chữ như bộ đọc trả về; tiền tố `[60%] ` đặt độ tin cậy của dòng (mặc định 95%); các cột của bảng ngăn bằng dấu |. Chỗ có {{...}} do bài kiểm thử hoặc người trình diễn thay bằng dữ liệu thật của bản chạy thử. M22-9: thêm mẫu `deNghiVatTu` — phiếu đề nghị cấp vật tư của công trường (tự soạn, họ tên người đề nghị là tên giả; bộ trích không lấy họ tên, chữ ký).",
   "mau": {
     "phieuGiao": [
       "CÔNG TY TNHH {{tenNhaCungCap}}",
@@ -44,6 +44,17 @@
       "Cộng tiền hàng: {{congTienHang}}",
       "Thuế GTGT (10%): {{thue}}",
       "Tổng cộng thanh toán: {{tongTien}}"
+    ],
+    "deNghiVatTu": [
+      "BAN CHỈ HUY CÔNG TRƯỜNG {{tenCongTruong}}",
+      "PHIẾU ĐỀ NGHỊ CẤP VẬT TƯ",
+      "Số phiếu: {{soPhieu}}",
+      "Ngày 05 tháng 12 năm 2026",
+      "STT | Tên vật tư | ĐVT | Số lượng | Ngày cần | Hạng mục / vị trí | Ghi chú",
+      "1 | {{tenVatTu1}} | {{donVi1}} | {{sl1}} | {{ngayCan1}} | {{hangMuc1}} | {{ghiChu1}}",
+      "2 | {{tenVatTu2}} | {{donVi2}} | {{sl2}} | {{ngayCan2}} | {{hangMuc2}} | {{ghiChu2}}",
+      "Người đề nghị: Trần Văn Giả",
+      "(ký, ghi rõ họ tên)"
     ]
   }
 }

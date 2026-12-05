@@ -9803,6 +9803,8 @@ enum DocumentExtractionKind {
   PHIEU_CAN
   HOA_DON
   CHUA_RO
+  /// M22-9 (docs/58 mục H): phiếu đề nghị mua/cấp vật tư bằng giấy của công trường → đề xuất vật tư nháp (M9-3).
+  DE_NGHI_VAT_TU
 }
 
 enum DocumentExtractionStatus {
@@ -9846,6 +9848,8 @@ model DocumentExtraction {
   /// Phiếu nhập nháp hoặc hóa đơn nhà cung cấp đã tạo từ lần đọc này (truy vết nguồn tạo DOC_PHIEU).
   voucherId       String?                  @db.Uuid
   invoiceId       String?                  @db.Uuid
+  /// M22-9: đề xuất vật tư nháp đã tạo từ lần đọc phiếu đề nghị.
+  requisitionId   String?                  @db.Uuid
   /// Dòng AiProposal ghi vết lần đọc.
   proposalId      String?                  @db.Uuid
   createdAt       DateTime                 @default(now())
@@ -9877,6 +9881,12 @@ model DocumentExtractionLine {
   conversionFactor    Decimal?                @db.Decimal(20, 4)
   /// Số lượng thực nhận do thủ kho xác nhận (mặc định điền số trên phiếu).
   receivedQuantity    Decimal?                @db.Decimal(20, 4)
+  /// M22-9 (phiếu đề nghị vật tư): ngày cần, hạng mục gợi ý (ghép mã/tên WBS gần đúng), dòng BOQ gợi ý, chữ hạng mục/vị trí và ghi chú như trên phiếu.
+  neededDate          DateTime?               @db.Date
+  wbsNodeId           String?                 @db.Uuid
+  boqLineKey          String?                 @db.Uuid
+  locationText        String?
+  note                String?
 
   extraction DocumentExtraction @relation(fields: [extractionId], references: [id], onDelete: Cascade)
 

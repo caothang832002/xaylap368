@@ -16,7 +16,8 @@ import {
 } from '../stock/doc-reader';
 import type { Material, PurchaseOrderHeader, Supplier, Warehouse } from '../stock/model';
 
-const KIND_CODES = Object.keys(DOC_KIND_LABELS) as DocKind[];
+// M22-9: phiếu đề nghị vật tư đọc ở thẻ Đề xuất (nút "Chụp phiếu đề nghị"), không chọn ở màn hình Đọc phiếu giao hàng – hóa đơn.
+const KIND_CODES = (Object.keys(DOC_KIND_LABELS) as DocKind[]).filter((k) => k !== 'DE_NGHI_VAT_TU');
 
 export function DocReaderTab({ projectId, extractionId }: { projectId: string; extractionId: string | null }) {
   if (extractionId) return <ReviewScreen projectId={projectId} id={extractionId} />;

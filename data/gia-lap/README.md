@@ -137,7 +137,7 @@ Tệp `m21-san-luong-hieu-qua.json`, nạp **qua API** bằng đúng vai trò t�
 
 ## M22-7: văn bản mẫu cho việc đọc phiếu (`docs/55` mục 4.6)
 
-- `m22-van-ban-phieu-mau.json`: ba văn bản mẫu tự soạn (phiếu giao hàng, phiếu cân, hóa đơn) thay cho kết quả đọc chữ từ ảnh. Dùng với bộ đọc giả lập (`docPhieu.dichVuOcr` = `gia-lap`): tải tệp văn bản (text/plain) lên như tải ảnh phiếu.
+- `m22-van-ban-phieu-mau.json`: bốn văn bản mẫu tự soạn (phiếu giao hàng, phiếu cân, hóa đơn; M22-9: phiếu đề nghị cấp vật tư) thay cho kết quả đọc chữ từ ảnh. Dùng với bộ đọc giả lập (`docPhieu.dichVuOcr` = `gia-lap`): tải tệp văn bản (text/plain) lên như tải ảnh phiếu.
 - Bố cục chỉ để thử bộ trích trường theo cấu hình, **không phải mẫu thật** của nhà cung cấp nào. Chỗ `{{...}}` do bài kiểm thử hoặc người trình diễn thay bằng dữ liệu của bản chạy thử.
 
 ## Camera công trường (`docs/57` mục 6.2, 7 số 15, việc M24-8b)

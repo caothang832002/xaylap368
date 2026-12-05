@@ -8,6 +8,10 @@
 //   người có KHO_XEM_GIA. Tài khoản ngoài bị chặn từ cổng. Vết: AiProposal (đầu ra AI gốc, bản người kiểm đã sửa trong `reviewed`).
 // - Phần nhập TỆP DỮ LIỆU hóa đơn điện tử chờ văn bản gốc (PL-66, Issue #37): chưa làm, không tự đặt cấu trúc theo trí nhớ.
 //   Trên màn hình phải ghi "chưa tra cứu hóa đơn với cơ quan thuế".
+// - M22-9 (docs/58 mục H): loại DE_NGHI_VAT_TU — phiếu đề nghị mua/cấp vật tư bằng giấy → ĐỀ XUẤT VẬT TƯ NHÁP (M9-3), tạo qua đúng hàm
+//   của M9-3 (quyền VAT_TU_DE_XUAT, người lập là người kiểm). Không trình, không duyệt. Ô đọc kém (đỏ) phải được người kiểm chọn lại.
+//   Cảnh báo không chặn: thiếu định mức, vượt được phép dùng (cùng cách M9-3 STK-04), trùng ảnh. Đọc phiếu đề nghị cần DOC_PHIEU hoặc
+//   VAT_TU_DE_XUAT (chỉ huy trưởng lập đề xuất). Chức năng AI riêng DOC_DE_NGHI_VAT_TU trong sổ đăng ký AI.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -23,28 +27,34 @@ import { parseInput, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { formatQuantity, parseQuantity, QUANTITY_SCALE, roundMoney } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
-import { receivedByOrderLine } from '../purchasing/purchasing-queries.js';
+import { receivedByOrderLine, requestedByNormKey } from '../purchasing/purchasing-queries.js';
+import { RequisitionsController } from '../purchasing/requisitions.controller.js';
+import { normDemand } from '../stock/norm-queries.js';
 import { SupplierInvoicesController } from '../purchasing/supplier-invoices.controller.js';
 import { StockVouchersController } from '../stock/stock-vouchers.controller.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { findAiFunction } from './ai-registry.js';
 import { accuracyBy, type AccuracyInput } from './document-accuracy.js';
-import { DEFAULT_DOC_PHIEU_CONFIG, DOC_PHIEU_SETTING_KEY, DocPhieuConfigInput, extractDocument, mergeDocPhieuConfig, normalizeName, parseVnDate, parseVnMoney, parseVnQuantity, type DocPhieuConfig, type DocumentKind, type ExtractionResult } from './document-extract.js';
+import { DEFAULT_DOC_PHIEU_CONFIG, DOC_PHIEU_SETTING_KEY, DocPhieuConfigInput, extractDocument, extractRequisition, mergeDocPhieuConfig, normalizeName, parseVnDate, parseVnMoney, parseVnQuantity, type DocPhieuConfig, type DocumentKind, type ExtractionResult } from './document-extract.js';
 import {
-  buildWarnings, conversionFor, matchMaterial, matchSupplier, mulQuantity, pickOrder, pickOrderLine, toScaled,
-  type AliasLite, type DocWarning, type MaterialLite, type OrderLite, type PartnerLite, type WarningLine,
+  buildWarnings, conversionFor, matchMaterial, matchSupplier, matchWbs, mulQuantity, pickOrder, pickOrderLine, requisitionWarnings, toScaled,
+  type AliasLite, type DocWarning, type MaterialLite, type OrderLite, type PartnerLite, type RequisitionWarningLine, type WarningLine,
 } from './document-match.js';
 import { resolveDocumentReader, type DocumentReader, type OcrBlock } from './document-reader.js';
 
 /** Chức năng AI theo loại chứng từ (sổ đăng ký AI, docs/55 mục 4.7). Chưa rõ loại thì ghi theo phiếu giao. */
-export const DOC_FEATURE_OF: Record<DocumentKind, 'DOC_PHIEU_GIAO' | 'DOC_PHIEU_CAN' | 'DOC_HOA_DON'> = {
+export const DOC_FEATURE_OF: Record<DocumentKind, 'DOC_PHIEU_GIAO' | 'DOC_PHIEU_CAN' | 'DOC_HOA_DON' | 'DOC_DE_NGHI_VAT_TU'> = {
   PHIEU_GIAO: 'DOC_PHIEU_GIAO',
   PHIEU_CAN: 'DOC_PHIEU_CAN',
   HOA_DON: 'DOC_HOA_DON',
   CHUA_RO: 'DOC_PHIEU_GIAO',
+  DE_NGHI_VAT_TU: 'DOC_DE_NGHI_VAT_TU',
 };
+/** M22-9: chức năng AI đọc phiếu đề nghị vật tư. */
+export const REQUISITION_FEATURE = 'DOC_DE_NGHI_VAT_TU';
+const REQ_KIND = 'DE_NGHI_VAT_TU' as const;
 const DOC_FEATURES = ['DOC_PHIEU_GIAO', 'DOC_PHIEU_CAN', 'DOC_HOA_DON'] as const;
-const KINDS = ['PHIEU_GIAO', 'PHIEU_CAN', 'HOA_DON', 'CHUA_RO'] as const;
+const KINDS = ['PHIEU_GIAO', 'PHIEU_CAN', 'HOA_DON', 'CHUA_RO', 'DE_NGHI_VAT_TU'] as const;
 const STATUSES = ['DANG_DOC', 'CHO_KIEM', 'DA_TAO_NHAP', 'BO_QUA', 'LOI'] as const;
 const MIME_OK = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const NOT_CHECKED_TAX = 'Chưa tra cứu hóa đơn với cơ quan thuế (chức năng này chưa làm ở bản này).';
@@ -75,6 +85,11 @@ const ReviewInput = z
             thanhTien: z.string().trim().max(40).nullable().optional(),
             heSoQuyDoi: z.string().trim().max(40).nullable().optional(),
             soLuongThucNhan: z.string().trim().max(40).nullable().optional(),
+            // M22-9 (phiếu đề nghị vật tư): ngày cần, hạng mục, dòng BOQ, ghi chú của dòng.
+            ngayCan: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày cần phải có dạng YYYY-MM-DD.').nullable().optional(),
+            hangMucId: zUuid.nullable().optional(),
+            dongBoqKey: zUuid.nullable().optional(),
+            ghiChu: z.string().trim().max(500).nullable().optional(),
           })
           .strict(),
       )
@@ -95,6 +110,13 @@ const CreateInvoiceInput = z
     so: z.string().trim().max(50).optional(),
     kyHieu: z.string().trim().max(50).optional(),
     ngay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có dạng YYYY-MM-DD.').optional(),
+  })
+  .strict();
+const CreateRequisitionInput = z
+  .object({
+    ngay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có dạng YYYY-MM-DD.').optional(),
+    ghiChu: z.string().trim().max(1000).nullable().optional(),
+    giaiTrinh: z.string().trim().max(1000).nullable().optional(),
   })
   .strict();
 const SkipInput = z.object({ lyDo: z.string().trim().max(500).nullable().optional() }).strict();
@@ -139,10 +161,12 @@ export class DocumentExtractionController {
   /** Tạo phiếu nhập nháp và hóa đơn đi qua ĐÚNG hàm của M9 (kiểm quyền, kho, đơn mua, trùng số): dùng lại, không viết lại. */
   private readonly stockVouchers: StockVouchersController;
   private readonly invoices: SupplierInvoicesController;
+  private readonly requisitions: RequisitionsController;
 
   constructor(private readonly prisma: PrismaService) {
     this.stockVouchers = new StockVouchersController(prisma);
     this.invoices = new SupplierInvoicesController(prisma);
+    this.requisitions = new RequisitionsController(prisma);
   }
 
   // ---------------------------------------------------------------- Cấu hình
@@ -167,15 +191,17 @@ export class DocumentExtractionController {
 
   /** Nút "Đọc phiếu" hiện hay ẩn: cần dịch vụ OCR đã cấu hình và ít nhất một chức năng đọc phiếu đang bật trong sổ AI. */
   @Get('du-an/:projectId/doc-phieu/kha-dung')
-  async available(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
+  async available(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('loai') loai?: string) {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
-    requirePermission(me, 'DOC_PHIEU', projectId);
+    // M22-9: `?loai=DE_NGHI_VAT_TU` — nút "Chụp phiếu đề nghị" chỉ xét chức năng DOC_DE_NGHI_VAT_TU.
+    const requisition = loai === REQ_KIND;
+    requireReadPermission(me, projectId, requisition ? REQ_KIND : null);
     const config = await docPhieuConfig(this.prisma);
-    const enabled = await Promise.all(DOC_FEATURES.map((f) => aiFunctionEnabled(this.prisma, f)));
+    const enabled = await Promise.all((requisition ? [REQUISITION_FEATURE] : DOC_FEATURES).map((f) => aiFunctionEnabled(this.prisma, f)));
     const reasons: string[] = [];
     if (!config.dichVuOcr) reasons.push('Chưa cấu hình dịch vụ đọc chữ (OCR) nên chưa đọc phiếu được; chỉ đính kèm ảnh như hiện nay.');
-    if (!enabled.some(Boolean)) reasons.push('Chức năng đọc phiếu đã bị người giám sát tắt trong sổ đăng ký AI.');
+    if (!enabled.some(Boolean)) reasons.push(requisition ? 'Chức năng đọc phiếu đề nghị vật tư đã bị người giám sát tắt trong sổ đăng ký AI.' : 'Chức năng đọc phiếu đã bị người giám sát tắt trong sổ đăng ký AI.');
     return { khaDung: reasons.length === 0, lyDo: reasons, soTrangToiDa: config.soTrangToiDa, kichThuocToiDaMB: config.kichThuocToiDaMB, ghiChu: [NOT_CHECKED_TAX] };
   }
 
@@ -186,11 +212,14 @@ export class DocumentExtractionController {
   async create(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @UploadedFiles() files: UploadedBlob[] | undefined, @Body() body: Record<string, string> | undefined) {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
-    requirePermission(me, 'DOC_PHIEU', projectId);
+    const hint = KINDS.includes(body?.loai as DocumentKind) ? (body!.loai as DocumentKind) : null;
+    requireReadPermission(me, projectId, hint);
     const config = await docPhieuConfig(this.prisma);
     const reader = resolveDocumentReader(config);
     if (!reader) throw new ConflictException('Chưa cấu hình dịch vụ đọc chữ (OCR) nên chưa đọc phiếu được. Hãy đính kèm ảnh vào chứng từ như hiện nay, hoặc nhờ quản trị cấu hình `docPhieu`.');
-    if (!(await Promise.all(DOC_FEATURES.map((f) => aiFunctionEnabled(this.prisma, f)))).some(Boolean)) {
+    if (hint === REQ_KIND) {
+      if (!(await aiFunctionEnabled(this.prisma, REQUISITION_FEATURE))) throw new ConflictException('Chức năng đọc phiếu đề nghị vật tư đã bị người giám sát tắt trong sổ đăng ký AI.');
+    } else if (!(await Promise.all(DOC_FEATURES.map((f) => aiFunctionEnabled(this.prisma, f)))).some(Boolean)) {
       throw new ConflictException('Chức năng đọc phiếu đã bị người giám sát tắt trong sổ đăng ký AI.');
     }
     // TC-PL-016: dịch vụ đọc nằm ngoài hệ thống của 368 → dự án phải bật cho phép gửi dữ liệu ra ngoài. Chặn TRƯỚC khi gọi.
@@ -207,7 +236,6 @@ export class DocumentExtractionController {
       if (!ok) throw new BadRequestException('Chỉ nhận ảnh (JPEG, PNG, WebP) hoặc PDF.');
     }
 
-    const hint = KINDS.includes(body?.loai as DocumentKind) ? (body!.loai as DocumentKind) : null;
     const created = await scoped.$transaction(async (tx) => {
       const row = await tx.documentExtraction.create({ data: { projectId, createdById: me.userId, providerCode: reader.code, external: reader.external, pageCount: pages.length, ...(hint ? { kind: hint } : {}) } });
       for (const f of pages) await this.storeFile(tx, projectId, 'DocumentExtraction', row.id, f, me.userId);
@@ -232,12 +260,13 @@ export class DocumentExtractionController {
   }
 
   @Get('du-an/:projectId/doc-phieu')
-  async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string) {
+  async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('loai') loai?: string) {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
-    requirePermission(me, 'DOC_PHIEU', projectId);
+    const kind = KINDS.includes(loai as DocumentKind) ? (loai as DocumentKind) : null;
+    requireReadPermission(me, projectId, kind);
     const rows = await scoped.documentExtraction.findMany({
-      where: { projectId, ...(STATUSES.includes(status as (typeof STATUSES)[number]) ? { status: status as (typeof STATUSES)[number] } : {}) },
+      where: { projectId, ...(kind ? { kind } : {}), ...(STATUSES.includes(status as (typeof STATUSES)[number]) ? { status: status as (typeof STATUSES)[number] } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 500,
       include: { _count: { select: { lines: true } } },
@@ -296,7 +325,7 @@ export class DocumentExtractionController {
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
     const row = await this.extractionOr404(scoped, id);
-    requirePermission(me, 'DOC_PHIEU', row.projectId);
+    requireReadPermission(me, row.projectId, row.kind);
     return this.detailView(scoped, me, id);
   }
 
@@ -306,7 +335,7 @@ export class DocumentExtractionController {
   async review(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const row = await this.extractionOr404(scoped, id);
-    requirePermission(me, 'DOC_PHIEU', row.projectId);
+    requireReadPermission(me, row.projectId, row.kind);
     if (row.status !== 'CHO_KIEM') throw new ConflictException('Chỉ sửa được lần đọc đang chờ kiểm.');
     const input = parseInput(ReviewInput, body);
     const canPrice = can(me, 'KHO_XEM_GIA', row.projectId);
@@ -350,6 +379,12 @@ export class DocumentExtractionController {
     const newAliases: { materialId: string; alias: string; normalized: string; partnerId: string | null }[] = [];
     const edits = new Map((input.dong ?? []).map((d) => [d.id, d]));
     for (const e of edits.values()) if (!currentLines.some((l) => l.id === e.id)) problems.push(`Không tìm thấy dòng ${e.id} của lần đọc.`);
+    const isRequisition = (input.loai ?? row.kind) === REQ_KIND;
+    const reqDate = fields.ngay ? new Date(`${fields.ngay.giaTri}T00:00:00.000Z`) : today();
+    const wbsIds = [...new Set([...edits.values()].map((e) => e.hangMucId).filter((v): v is string => Boolean(v)))];
+    const wbsOk = new Set(wbsIds.length ? (await scoped.wbsNode.findMany({ where: { projectId: row.projectId, id: { in: wbsIds } }, select: { id: true } })).map((n) => n.id) : []);
+    const boqKeys = [...new Set([...edits.values()].map((e) => e.dongBoqKey).filter((v): v is string => Boolean(v)))];
+    const boqOk = new Set(boqKeys.length ? (await scoped.boqLine.findMany({ where: { projectId: row.projectId, lineKey: { in: boqKeys } }, select: { lineKey: true }, distinct: ['lineKey'] })).map((b) => b.lineKey) : []);
     const taken = new Set<string>();
     for (const l of currentLines) {
       const e = edits.get(l.id);
@@ -381,6 +416,28 @@ export class DocumentExtractionController {
         if (e.soLuongThucNhan && !q) problems.push(`${at}: số lượng thực nhận "${e.soLuongThucNhan}" không hợp lệ.`);
         data.receivedQuantity = q ? q.value : null;
       }
+      // M22-9: ngày cần, hạng mục, dòng BOQ, ghi chú (phiếu đề nghị vật tư); người kiểm điền/chọn lại thì ô không còn đỏ.
+      if (e?.ngayCan !== undefined) {
+        if (e.ngayCan && !parseVnDate(e.ngayCan.split('-').reverse().join('/'))) problems.push(`${at}: ngày cần "${e.ngayCan}" không hợp lệ.`);
+        data.neededDate = e.ngayCan ? new Date(`${e.ngayCan}T00:00:00.000Z`) : null;
+        conf.ngayCan = 10_000;
+      }
+      if (e?.hangMucId !== undefined) {
+        if (e.hangMucId && !wbsOk.has(e.hangMucId)) problems.push(`${at}: không tìm thấy hạng mục trong dự án.`);
+        data.wbsNodeId = e.hangMucId;
+        conf.hangMuc = 10_000;
+      }
+      if (e?.dongBoqKey !== undefined) {
+        if (e.dongBoqKey && !boqOk.has(e.dongBoqKey)) problems.push(`${at}: không tìm thấy dòng BOQ trong dự án.`);
+        data.boqLineKey = e.dongBoqKey;
+      }
+      if (e?.ghiChu !== undefined) {
+        data.note = e.ghiChu || null;
+        conf.ghiChu = 10_000;
+      }
+      if (isRequisition && e?.vatTuId) conf.ten = 10_000;
+      if (isRequisition && e?.tenHang) conf.ten = 10_000;
+      if (isRequisition && e?.donVi !== undefined) conf.donVi = 10_000;
       let materialId = l.materialId;
       if (e && e.vatTuId !== undefined) {
         if (e.vatTuId === null) {
@@ -421,6 +478,11 @@ export class DocumentExtractionController {
         data.purchaseOrderLineId = ol?.id ?? null;
         if (ol) taken.add(ol.id);
       } else if (l.purchaseOrderLineId) taken.add(l.purchaseOrderLineId);
+      // M22-9: đổi vật tư hoặc hạng mục mà người kiểm không tự chọn dòng BOQ → gợi ý lại dòng BOQ duy nhất có định mức.
+      if (isRequisition && e && e.dongBoqKey === undefined && (e.vatTuId !== undefined || e.hangMucId !== undefined)) {
+        const wbsId = e.hangMucId !== undefined ? e.hangMucId : l.wbsNodeId;
+        data.boqLineKey = materialId && wbsId ? await this.singleNormLine(scoped, row.projectId, wbsId, materialId, reqDate) : null;
+      }
       if (Object.keys(data).length) updates.set(l.id, { ...data, confidence: conf as Prisma.InputJsonValue });
     }
     if (problems.length) throw new BadRequestException({ message: 'Dữ liệu kiểm chưa hợp lệ.', chiTiet: problems });
@@ -545,11 +607,67 @@ export class DocumentExtractionController {
     return { lanDoc: await this.detailView(scoped, me, id), hoaDonId: invoice.id };
   }
 
+  /**
+   * M22-9 (docs/58 mục H): tạo ĐỀ XUẤT VẬT TƯ NHÁP từ lần đọc phiếu đề nghị — qua đúng hàm lập đề xuất của M9-3 (quyền VAT_TU_DE_XUAT,
+   * kiểm vật tư, hạng mục, dòng BOQ, ngày cần). Người lập là người kiểm. KHÔNG gửi, KHÔNG duyệt. Ô đọc kém (đỏ) chưa được chọn lại thì
+   * không tạo. Số lượng quy về đơn vị chính của vật tư (hệ số quy đổi).
+   */
+  @Post('doc-phieu/:id/tao-de-xuat')
+  async createRequisition(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const row = await this.extractionOr404(scoped, id);
+    requireReadPermission(me, row.projectId, row.kind);
+    const input = parseInput(CreateRequisitionInput, body ?? {});
+    if (row.kind !== REQ_KIND) throw new ConflictException('Chỉ tạo đề xuất vật tư từ lần đọc phiếu đề nghị vật tư.');
+    if (row.status !== 'CHO_KIEM') throw new ConflictException('Chỉ tạo đề xuất từ lần đọc đang chờ kiểm.');
+    const config = await docPhieuConfig(this.prisma);
+    const ctx = await this.loadContext(scoped, row.projectId, config);
+    const lines = await scoped.documentExtractionLine.findMany({ where: { extractionId: id }, orderBy: { sortOrder: 'asc' } });
+    const fields = (row.fields as StoredFields | null) ?? {};
+    const problems: string[] = [];
+    if (!lines.length) problems.push('Lần đọc chưa có dòng vật tư nào.');
+    const red = (conf: Record<string, number | null>, key: string) => typeof conf[key] === 'number' && conf[key]! > 0 && conf[key]! < config.nguongDo;
+    const dong = lines.map((l, i) => {
+      const at = `Dòng ${i + 1}`;
+      const conf = l.confidence as Record<string, number | null>;
+      const material = ctx.materials.find((m) => m.id === l.materialId);
+      const qty = asScaled(l.quantity);
+      const factor = asScaled(l.conversionFactor);
+      if (!material) problems.push(`${at}: chưa chọn vật tư.`);
+      else if (red(conf, 'ten')) problems.push(`${at}: tên vật tư đọc kém (ô đỏ) — hãy chọn lại vật tư.`);
+      if (!qty || qty <= 0n) problems.push(`${at}: chưa có số lượng.`);
+      else if (red(conf, 'soLuong')) problems.push(`${at}: số lượng đọc kém (ô đỏ) — hãy kiểm và nhập lại số lượng.`);
+      if (red(conf, 'ngayCan')) problems.push(`${at}: ngày cần đọc kém (ô đỏ) — hãy nhập lại.`);
+      if (red(conf, 'hangMuc')) problems.push(`${at}: hạng mục đọc kém (ô đỏ) — hãy chọn lại hạng mục.`);
+      if (material && factor === null) problems.push(`${at}: đơn vị trên phiếu (${l.unit ?? '?'}) khác đơn vị chính của vật tư (${material.unit}) — hãy chọn hệ số quy đổi.`);
+      if (!material || !qty || qty <= 0n || factor === null) return null;
+      return {
+        vatTuId: material.id,
+        soLuong: formatQuantity(mulQuantity(qty, factor)),
+        ngayCan: l.neededDate ? day(l.neededDate) : null,
+        hangMucId: l.wbsNodeId,
+        dongBoqKey: l.boqLineKey,
+        ghiChu: [l.locationText, l.note].filter(Boolean).join(' — ').slice(0, 500) || null,
+      };
+    });
+    if (problems.length) throw new BadRequestException({ message: 'Chưa đủ thông tin để tạo đề xuất vật tư.', chiTiet: problems });
+    const payload = {
+      ngay: input.ngay ?? fields.ngay?.giaTri ?? day(today()),
+      ghiChu: [input.ghiChu, `Tạo từ lần đọc phiếu đề nghị ${row.id}${fields.soChungTu ? ` (số ${fields.soChungTu.giaTri})` : ''} — AI đề xuất, người kiểm đã xác nhận.`].filter(Boolean).join(' ').slice(0, 1000),
+      ...(input.giaiTrinh ? { giaiTrinh: input.giaiTrinh } : {}),
+      dong,
+    };
+    // Lập theo đúng luồng M9-3: đề xuất ở trạng thái NHAP, chưa gửi, chưa duyệt.
+    const requisition = (await this.requisitions.create(me, row.projectId, payload)) as { id: string };
+    await this.finishDraft(scoped, me, row, { requisitionId: requisition.id, entityType: 'MaterialRequisition', entityId: requisition.id, loaiNhap: 'DE_NGHI_VAT_TU', lines });
+    return { lanDoc: await this.detailView(scoped, me, id), deXuatId: requisition.id };
+  }
+
   @Post('doc-phieu/:id/bo-qua')
   async skip(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const row = await this.extractionOr404(scoped, id);
-    requirePermission(me, 'DOC_PHIEU', row.projectId);
+    requireReadPermission(me, row.projectId, row.kind);
     const input = parseInput(SkipInput, body ?? {});
     if (row.status !== 'CHO_KIEM' && row.status !== 'LOI') throw new ConflictException('Chỉ bỏ qua được lần đọc đang chờ kiểm hoặc bị lỗi.');
     await scoped.$transaction(async (tx) => {
@@ -641,6 +759,7 @@ export class DocumentExtractionController {
   private async analyze(scoped: ScopedPrisma, me: UserContext, id: string, projectId: string, config: DocPhieuConfig, reader: DocumentReader, hint: DocumentKind | null, blocks: OcrBlock[], rawText: string) {
     const extracted: ExtractionResult = extractDocument(blocks, config);
     const kind = hint && hint !== 'CHUA_RO' ? hint : extracted.loai;
+    if (kind === REQ_KIND) return this.analyzeRequisition(scoped, me, id, projectId, config, reader, blocks, rawText);
     const feature = DOC_FEATURE_OF[kind];
     if (!(await aiFunctionEnabled(this.prisma, feature))) {
       throw new Error(`Chức năng "${findAiFunction(feature)?.ten ?? feature}" đã bị người giám sát tắt trong sổ đăng ký AI.`);
@@ -687,6 +806,7 @@ export class DocumentExtractionController {
   /** Tính lại cảnh báo từ dữ liệu hiện tại (sau khi đọc và sau mỗi lần người kiểm sửa). */
   private async refreshWarnings(scoped: ScopedPrisma, id: string, config: DocPhieuConfig): Promise<void> {
     const row = (await scoped.documentExtraction.findUnique({ where: { id } }))!;
+    if (row.kind === REQ_KIND) return this.refreshRequisitionWarnings(scoped, row, config);
     const ctx = await this.loadContext(scoped, row.projectId, config);
     const lines = await scoped.documentExtractionLine.findMany({ where: { extractionId: id }, orderBy: { sortOrder: 'asc' } });
     const fields = (row.fields as StoredFields | null) ?? {};
@@ -734,7 +854,7 @@ export class DocumentExtractionController {
   }
 
   /** Sau khi tạo phiếu nháp hoặc hóa đơn: ảnh gốc làm chứng cứ đính kèm, ghi người kiểm đã sửa gì vào AiProposal.reviewed, đổi trạng thái. */
-  private async finishDraft(scoped: ScopedPrisma, me: UserContext, row: ExtractionRow, target: { voucherId?: string; invoiceId?: string; warehouseId?: string; entityType: 'StockVoucher' | 'SupplierInvoice'; entityId: string; loaiNhap: 'PHIEU_NHAP' | 'HOA_DON'; lines: LineRow[] }) {
+  private async finishDraft(scoped: ScopedPrisma, me: UserContext, row: ExtractionRow, target: { voucherId?: string; invoiceId?: string; requisitionId?: string; warehouseId?: string; entityType: 'StockVoucher' | 'SupplierInvoice' | 'MaterialRequisition'; entityId: string; loaiNhap: 'PHIEU_NHAP' | 'HOA_DON' | 'DE_NGHI_VAT_TU'; lines: LineRow[] }) {
     const proposal = row.proposalId ? await scoped.aiProposal.findUnique({ where: { id: row.proposalId } }) : null;
     const current = (await scoped.documentExtraction.findUnique({ where: { id: row.id } }))!;
     const currentLines = await scoped.documentExtractionLine.findMany({ where: { extractionId: row.id }, orderBy: { sortOrder: 'asc' } });
@@ -745,10 +865,101 @@ export class DocumentExtractionController {
       for (const a of attachments) {
         await tx.attachment.create({ data: { projectId: a.projectId, entityType: target.entityType, entityId: target.entityId, fileName: a.fileName, mimeType: a.mimeType, size: a.size, sha256: a.sha256, storageKey: a.storageKey, uploadedById: me.userId } });
       }
-      await tx.documentExtraction.update({ where: { id: row.id }, data: { status: 'DA_TAO_NHAP', voucherId: target.voucherId ?? null, invoiceId: target.invoiceId ?? null, ...(target.warehouseId ? { warehouseId: target.warehouseId } : {}) } });
+      await tx.documentExtraction.update({ where: { id: row.id }, data: { status: 'DA_TAO_NHAP', voucherId: target.voucherId ?? null, invoiceId: target.invoiceId ?? null, requisitionId: target.requisitionId ?? null, ...(target.warehouseId ? { warehouseId: target.warehouseId } : {}) } });
       if (proposal) await tx.aiProposal.update({ where: { id: proposal.id }, data: { reviewed: { loaiNhap: target.loaiNhap, tao: { loai: target.entityType, id: target.entityId }, cacTruongDaSua: edits } as unknown as Prisma.InputJsonValue, reviewedById: me.userId, reviewedAt: new Date() } });
-      await writeAudit(tx, { entityType: 'DocumentExtraction', entityId: row.id, action: target.loaiNhap === 'PHIEU_NHAP' ? 'TAO_PHIEU_NHAP_NHAP' : 'TAO_HOA_DON', projectId: row.projectId, userId: me.userId, after: { [target.entityType]: target.entityId, soTruongDaSua: edits.length } });
+      await writeAudit(tx, { entityType: 'DocumentExtraction', entityId: row.id, action: target.loaiNhap === 'PHIEU_NHAP' ? 'TAO_PHIEU_NHAP_NHAP' : target.loaiNhap === 'HOA_DON' ? 'TAO_HOA_DON' : 'TAO_DE_XUAT_NHAP', projectId: row.projectId, userId: me.userId, after: { [target.entityType]: target.entityId, soTruongDaSua: edits.length } });
     });
+  }
+
+  /**
+   * M22-9: phân tích phiếu đề nghị vật tư — trích bảng vật tư, ghép vật tư (mã, bí danh chung, tên gần đúng), gợi ý hạng mục và dòng BOQ
+   * (dòng BOQ duy nhất của hạng mục có định mức cho vật tư), quy đổi đơn vị; ghi vết AiProposal; chuyển sang CHO_KIEM.
+   */
+  private async analyzeRequisition(scoped: ScopedPrisma, me: UserContext, id: string, projectId: string, config: DocPhieuConfig, reader: DocumentReader, blocks: OcrBlock[], rawText: string) {
+    if (!(await aiFunctionEnabled(this.prisma, REQUISITION_FEATURE))) throw new Error(`Chức năng "${findAiFunction(REQUISITION_FEATURE)?.ten ?? REQUISITION_FEATURE}" đã bị người giám sát tắt trong sổ đăng ký AI.`);
+    const extracted = extractRequisition(blocks, config);
+    const ctx = await this.loadContext(scoped, projectId, config);
+    const wbs = await scoped.wbsNode.findMany({ where: { projectId }, select: { id: true, code: true, name: true } });
+    const date = extracted.truong.ngay ? new Date(`${extracted.truong.ngay.giaTri}T00:00:00.000Z`) : today();
+    const lineData: Prisma.DocumentExtractionLineCreateManyInput[] = [];
+    for (const [i, l] of extracted.dong.entries()) {
+      const material = matchMaterial(l.tenHang, ctx.materials, ctx.aliases, null, config);
+      const materialRow = material ? ctx.materials.find((m) => m.id === material.materialId)! : null;
+      const conversion = materialRow ? conversionFor(l.donVi, materialRow, config) : { factor: null, canNguoiChon: false };
+      const node = matchWbs(l.hangMuc, wbs, config);
+      const boqLineKey = node && material ? await this.singleNormLine(scoped, projectId, node.wbsNodeId, material.materialId, date) : null;
+      lineData.push({
+        projectId, extractionId: id, sortOrder: i, name: l.tenHang, unit: l.donVi, quantity: l.soLuong,
+        confidence: { ...l.doTinCay, khoi: l.khoi } as Prisma.InputJsonValue,
+        materialId: material?.materialId ?? null, matchMethod: material?.cach ?? null, conversionFactor: conversion.factor,
+        neededDate: l.ngayCan ? new Date(`${l.ngayCan}T00:00:00.000Z`) : null, wbsNodeId: node?.wbsNodeId ?? null, boqLineKey, locationText: l.hangMuc, note: l.ghiChu,
+      });
+    }
+    const fields: StoredFields = { cacMaSoThue: [] };
+    if (extracted.truong.soChungTu) fields.soChungTu = { ...extracted.truong.soChungTu };
+    if (extracted.truong.ngay) fields.ngay = { ...extracted.truong.ngay };
+    const proposal = await scoped.aiProposal.create({
+      data: {
+        projectId, feature: REQUISITION_FEATURE, providerCode: reader.code, external: reader.external, requestedById: me.userId, inputText: rawText.slice(0, 20_000),
+        output: {
+          loai: REQ_KIND, truong: fields,
+          dong: lineData.map((d, i) => ({ thuTu: i + 1, tenHang: d.name, donVi: d.unit, soLuong: d.quantity, vatTuId: d.materialId, cachGhep: d.matchMethod, heSoQuyDoi: d.conversionFactor, ngayCan: d.neededDate ? day(new Date(d.neededDate)) : null, hangMucId: d.wbsNodeId, dongBoqKey: d.boqLineKey, ghiChu: d.note })),
+          ghep: { nhaCungCapId: null, donMuaId: null }, dongKhongDoc: extracted.dongKhongDoc,
+        } as unknown as Prisma.InputJsonValue,
+      },
+    });
+    await scoped.$transaction(async (tx) => {
+      await tx.documentExtractionLine.createMany({ data: lineData });
+      await tx.documentExtraction.update({ where: { id }, data: { kind: REQ_KIND, status: 'CHO_KIEM', rawText, fields: fields as Prisma.InputJsonValue, blocks: blocks as unknown as Prisma.InputJsonValue, proposalId: proposal.id } });
+      await writeAudit(tx, { entityType: 'DocumentExtraction', entityId: id, action: 'AI_DOC', projectId, userId: me.userId, after: { chucNang: REQUISITION_FEATURE, nhaCungCapDoc: reader.code, goiRaNgoai: reader.external, loai: REQ_KIND, soDong: lineData.length } });
+    });
+    await this.refreshWarnings(scoped, id, config);
+  }
+
+  /** Dòng BOQ DUY NHẤT của hạng mục có định mức cho vật tư tại ngày (để gợi ý gắn dòng BOQ); không có hoặc nhiều dòng thì null. */
+  private async singleNormLine(scoped: ScopedPrisma, projectId: string, wbsNodeId: string, materialId: string, at: Date): Promise<string | null> {
+    const keys = (await scoped.boqLine.findMany({ where: { projectId, wbsNodeId }, select: { lineKey: true }, distinct: ['lineKey'] })).map((b) => b.lineKey);
+    const demand = await normDemand(scoped, projectId, at, keys);
+    const hits = keys.filter((k) => demand.has(`${k}:${materialId}`));
+    return hits.length === 1 ? hits[0]! : null;
+  }
+
+  /** M22-9: cảnh báo của phiếu đề nghị — chưa ghép, khác đơn vị, thiếu định mức, vượt được phép dùng, trùng ảnh. Không chặn. */
+  private async refreshRequisitionWarnings(scoped: ScopedPrisma, row: ExtractionRow, config: DocPhieuConfig): Promise<void> {
+    const ctx = await this.loadContext(scoped, row.projectId, config);
+    const lines = await scoped.documentExtractionLine.findMany({ where: { extractionId: row.id }, orderBy: { sortOrder: 'asc' } });
+    const fields = (row.fields as StoredFields | null) ?? {};
+    const at = fields.ngay ? new Date(`${fields.ngay.giaTri}T00:00:00.000Z`) : today();
+    const wbsIds = [...new Set(lines.map((l) => l.wbsNodeId).filter((v): v is string => Boolean(v)))];
+    const wbs = new Map((wbsIds.length ? await scoped.wbsNode.findMany({ where: { id: { in: wbsIds } }, select: { id: true, code: true, name: true } }) : []).map((n) => [n.id, n]));
+    const wbsLines = wbsIds.length ? await scoped.boqLine.findMany({ where: { projectId: row.projectId, wbsNodeId: { in: wbsIds } }, select: { lineKey: true, wbsNodeId: true }, distinct: ['lineKey'] }) : [];
+    const keys = [...new Set([...lines.map((l) => l.boqLineKey).filter((v): v is string => Boolean(v)), ...wbsLines.map((b) => b.lineKey)])];
+    const demand = await normDemand(scoped, row.projectId, at, keys);
+    const requested = await requestedByNormKey(scoped, row.projectId, keys);
+    const warningLines: RequisitionWarningLine[] = lines.map((l) => {
+      const material = ctx.materials.find((m) => m.id === l.materialId) ?? null;
+      const qty = asScaled(l.quantity);
+      const factor = asScaled(l.conversionFactor);
+      const node = l.wbsNodeId ? wbs.get(l.wbsNodeId) : undefined;
+      return {
+        tenHang: l.name, materialId: l.materialId, materialName: material?.name ?? null, wbsNodeId: l.wbsNodeId, wbsName: node ? [node.code, node.name].filter(Boolean).join(' ') : null, boqLineKey: l.boqLineKey,
+        mainQuantity: qty !== null && factor !== null ? mulQuantity(qty, factor) : null,
+        normCandidates: l.materialId ? wbsLines.filter((b) => b.wbsNodeId === l.wbsNodeId && demand.has(`${b.lineKey}:${l.materialId}`)).length : 0,
+      };
+    });
+    const warnings: DocWarning[] = [];
+    lines.forEach((l, i) => {
+      const material = ctx.materials.find((m) => m.id === l.materialId);
+      if (!l.materialId) warnings.push({ ma: 'CHUA_GHEP', muc: 'CANH_BAO', noiDung: `Dòng ${i + 1} (${l.name}): chưa ghép được vật tư — hãy chọn vật tư.`, dong: i + 1 });
+      else if (material && asScaled(l.conversionFactor) === null) warnings.push({ ma: 'KHAC_DON_VI', muc: 'CANH_BAO', noiDung: `Dòng ${i + 1} (${l.name}): đơn vị trên phiếu (${l.unit ?? '?'}) khác đơn vị chính của vật tư (${material.unit}) — hãy chọn hệ số quy đổi.`, dong: i + 1 });
+    });
+    warnings.push(...requisitionWarnings(warningLines, demand, requested));
+    const files = await scoped.attachment.findMany({ where: { entityType: 'DocumentExtraction', entityId: row.id }, select: { sha256: true } });
+    const sameHash = files.length ? await scoped.attachment.findMany({ where: { entityType: 'DocumentExtraction', entityId: { not: row.id }, sha256: { in: files.map((f) => f.sha256) } }, select: { entityId: true } }) : [];
+    const sameIds = [...new Set(sameHash.map((x) => x.entityId))];
+    const live = sameIds.length ? await scoped.documentExtraction.findMany({ where: { id: { in: sameIds }, status: { not: 'BO_QUA' } }, select: { id: true } }) : [];
+    if (live.length) warnings.push({ ma: 'TRUNG_MA_BAM_ANH', muc: 'CANH_BAO', noiDung: `Ảnh phiếu này đã được gửi đọc trước đó (${live.map((x) => `lần đọc ${x.id.slice(0, 8)}`).join(', ')}).` });
+    await scoped.documentExtraction.update({ where: { id: row.id }, data: { warnings: warnings as unknown as Prisma.InputJsonValue } });
   }
 
   /** Các trường người kiểm đã sửa so với bản AI đề xuất gốc: trường nào, giá trị AI, giá trị người. */
@@ -768,7 +979,10 @@ export class DocumentExtractionController {
     for (const l of lines) {
       const a = aiLines.find((x) => x.thuTu === l.sortOrder + 1);
       if (!a) continue;
-      const now: Record<string, unknown> = { tenHang: l.name, donVi: l.unit, soLuong: l.quantity?.toFixed(4) ?? null, donGia: l.unitPrice?.toString() ?? null, thanhTien: l.amount?.toString() ?? null, vatTuId: l.materialId, dongDonMuaId: l.purchaseOrderLineId, heSoQuyDoi: l.conversionFactor?.toFixed(4) ?? null };
+      const now: Record<string, unknown> =
+        row.kind === REQ_KIND
+          ? { tenHang: l.name, donVi: l.unit, soLuong: l.quantity?.toFixed(4) ?? null, vatTuId: l.materialId, heSoQuyDoi: l.conversionFactor?.toFixed(4) ?? null, ngayCan: l.neededDate ? day(l.neededDate) : null, hangMucId: l.wbsNodeId, dongBoqKey: l.boqLineKey, ghiChu: l.note }
+          : { tenHang: l.name, donVi: l.unit, soLuong: l.quantity?.toFixed(4) ?? null, donGia: l.unitPrice?.toString() ?? null, thanhTien: l.amount?.toString() ?? null, vatTuId: l.materialId, dongDonMuaId: l.purchaseOrderLineId, heSoQuyDoi: l.conversionFactor?.toFixed(4) ?? null };
       for (const [key, value] of Object.entries(now)) {
         const before = (a as unknown as Record<string, unknown>)[key] ?? null;
         const same = key === 'soLuong' || key === 'heSoQuyDoi' ? (before === null ? value === null : value !== null && parseQuantity(String(before)) === parseQuantity(String(value))) : before === value;
@@ -816,6 +1030,10 @@ export class DocumentExtractionController {
           doTinCay: { ten: cell(conf, 'ten'), donVi: cell(conf, 'donVi'), soLuong: cell(conf, 'soLuong'), donGia: canPrice ? cell(conf, 'donGia') : null, thanhTien: canPrice ? cell(conf, 'thanhTien') : null },
           khoi: typeof conf.khoi === 'number' ? conf.khoi : null,
           vatTuId: l.materialId, cachGhep: l.matchMethod, dongDonMuaId: l.purchaseOrderLineId, heSoQuyDoi: l.conversionFactor?.toFixed(4) ?? null, soLuongThucNhan: l.receivedQuantity?.toFixed(4) ?? null,
+          // M22-9 (phiếu đề nghị vật tư).
+          ...(row.kind === REQ_KIND
+            ? { ngayCan: l.neededDate ? day(l.neededDate) : null, hangMucId: l.wbsNodeId, dongBoqKey: l.boqLineKey, hangMucTrenPhieu: l.locationText, ghiChu: l.note, doTinCayThem: { ngayCan: cell(conf, 'ngayCan'), hangMuc: cell(conf, 'hangMuc'), ghiChu: cell(conf, 'ghiChu') } }
+            : {}),
         };
       }),
       nhaCungCapId: row.supplierId,
@@ -831,9 +1049,19 @@ export class DocumentExtractionController {
       loi: row.errorMessage,
       phieuNhapId: row.voucherId,
       hoaDonId: row.invoiceId,
+      deXuatId: row.requisitionId,
       vetAiId: row.proposalId,
       taoLuc: row.createdAt,
       nguoiTaoId: row.createdById,
     };
   }
+}
+
+/**
+ * Quyền đọc phiếu: DOC_PHIEU (thủ kho, phòng vật tư, kế toán). M22-9: phiếu đề nghị vật tư còn cho người lập đề xuất (VAT_TU_DE_XUAT —
+ * mặc định chỉ huy trưởng) vì "người lập là người kiểm" (docs/58 mục H).
+ */
+function requireReadPermission(me: UserContext, projectId: string, kind: DocumentKind | null): void {
+  if (kind === REQ_KIND && can(me, 'VAT_TU_DE_XUAT', projectId)) return;
+  requirePermission(me, 'DOC_PHIEU', projectId);
 }

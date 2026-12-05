@@ -146,7 +146,7 @@ export function pickOrderLine(order: OrderLite, materialId: string, taken: Reado
 
 // ---------------------------------------------------------------- Cảnh báo
 
-export type WarningCode = 'TRUNG_SO_PHIEU' | 'TRUNG_MA_BAM_ANH' | 'VUOT_DON_MUA' | 'LECH_DON_GIA' | 'LECH_TONG_TIEN' | 'KHAC_NHA_CUNG_CAP' | 'PHIEU_CAN_LECH' | 'KHAC_DON_VI' | 'CHUA_GHEP';
+export type WarningCode = 'TRUNG_SO_PHIEU' | 'TRUNG_MA_BAM_ANH' | 'VUOT_DON_MUA' | 'LECH_DON_GIA' | 'LECH_TONG_TIEN' | 'KHAC_NHA_CUNG_CAP' | 'PHIEU_CAN_LECH' | 'KHAC_DON_VI' | 'CHUA_GHEP' | 'THIEU_DINH_MUC' | 'VUOT_DUOC_PHEP_DUNG';
 
 export interface DocWarning {
   ma: WarningCode;
@@ -252,3 +252,72 @@ export function buildWarnings(input: WarningInput, config: DocPhieuConfig): DocW
 
 export const toScaled = (text: string | null): bigint | null => (text === null ? null : parseQuantity(text));
 export const lineKey = (line: ExtractedLine): string => normalizeName(line.tenHang);
+
+// ---------------------------------------------------------------- M22-9: phiếu đề nghị vật tư
+
+export interface WbsLite {
+  id: string;
+  code: string | null;
+  name: string;
+}
+
+/**
+ * M22-9 (docs/58 mục H): GỢI Ý hạng mục cho chữ "hạng mục / vị trí" trên phiếu đề nghị: mã hạng mục có trong chữ (đúng một) → MA; không thì
+ * tên gần đúng (độ giống ≥ `deNghiVatTu.nguongGhepHangMuc`, hơn ứng viên thứ hai ít nhất `chenhGhepTen`) → TEN_GAN_DUNG. Chỉ là gợi ý,
+ * người kiểm chọn lại được.
+ */
+export function matchWbs(text: string | null, nodes: readonly WbsLite[], config: DocPhieuConfig): { wbsNodeId: string; cach: 'MA' | 'TEN_GAN_DUNG' } | null {
+  const norm = normalizeName(text ?? '');
+  if (!norm) return null;
+  const padded = ` ${norm} `;
+  const byCode = nodes.filter((n) => n.code && normalizeName(n.code).length >= 2 && padded.includes(` ${normalizeName(n.code)} `));
+  if (byCode.length === 1) return { wbsNodeId: byCode[0]!.id, cach: 'MA' };
+  const scored = nodes.map((n) => ({ n, score: similarity(text ?? '', n.name) })).sort((x, y) => y.score - x.score);
+  const [best, second] = scored;
+  if (!best || best.score < config.deNghiVatTu.nguongGhepHangMuc) return null;
+  if (second && best.score - second.score < config.chenhGhepTen) return null;
+  return { wbsNodeId: best.n.id, cach: 'TEN_GAN_DUNG' };
+}
+
+export interface RequisitionWarningLine {
+  tenHang: string;
+  materialId: string | null;
+  materialName: string | null;
+  wbsNodeId: string | null;
+  wbsName: string | null;
+  boqLineKey: string | null;
+  /** Số lượng đã quy ra đơn vị chính của vật tư (× 10.000); null khi chưa quy đổi được. */
+  mainQuantity: bigint | null;
+  /** Số dòng BOQ của hạng mục có định mức cho vật tư này (khi chưa gắn dòng BOQ). */
+  normCandidates: number;
+}
+
+/**
+ * M22-9: cảnh báo KHÔNG CHẶN của phiếu đề nghị (docs/58 mục H, cùng cách tính với M9-3 STK-04):
+ * - THIEU_DINH_MUC: vật tư không có định mức cho dòng BOQ đã gắn, hoặc cho dòng BOQ nào của hạng mục gắn;
+ * - VUOT_DUOC_PHEP_DUNG: lũy kế đã đề xuất (đề xuất khác chờ duyệt, đã duyệt) + các dòng trước của phiếu này + dòng này > nhu cầu theo định mức.
+ * `demand` và `requested` theo khóa normKey (dòng BOQ:vật tư), như M9-3.
+ */
+export function requisitionWarnings(lines: readonly RequisitionWarningLine[], demand: ReadonlyMap<string, bigint>, requested: ReadonlyMap<string, bigint>): DocWarning[] {
+  const out: DocWarning[] = [];
+  const running = new Map(requested);
+  lines.forEach((l, i) => {
+    const at = `Dòng ${i + 1} (${l.tenHang})`;
+    if (!l.materialId) return;
+    if (l.boqLineKey) {
+      const key = `${l.boqLineKey}:${l.materialId}`;
+      const need = demand.get(key);
+      if (need === undefined) {
+        out.push({ ma: 'THIEU_DINH_MUC', muc: 'CANH_BAO', noiDung: `${at}: vật tư${l.materialName ? ` ${l.materialName}` : ''} chưa có định mức cho dòng BOQ đã gắn.`, dong: i + 1 });
+        return;
+      }
+      if (l.mainQuantity === null) return;
+      const total = (running.get(key) ?? 0n) + l.mainQuantity;
+      running.set(key, total);
+      if (total > need) out.push({ ma: 'VUOT_DUOC_PHEP_DUNG', muc: 'CANH_BAO', noiDung: `${at}: lũy kế đề xuất ${formatQuantity(total)} vượt được phép dùng theo định mức ${formatQuantity(need)}.`, dong: i + 1 });
+    } else if (l.wbsNodeId && l.normCandidates === 0) {
+      out.push({ ma: 'THIEU_DINH_MUC', muc: 'CANH_BAO', noiDung: `${at}: vật tư không có định mức cho dòng BOQ nào của hạng mục${l.wbsName ? ` ${l.wbsName}` : ''}.`, dong: i + 1 });
+    }
+  });
+  return out;
+}

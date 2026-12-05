@@ -53,6 +53,16 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     nguoiQuyetDinh: 'Người kiểm (thủ kho, phòng vật tư, kế toán) sửa từng trường, chọn vật tư, đơn mua rồi mới tạo phiếu nháp; thủ kho xác nhận số lượng thực nhận; ghi sổ, duyệt trả vẫn theo luồng M9.',
     luuVet: 'Bảng DocumentExtraction (văn bản đọc, trường trích) và AiProposal: đầu ra AI gốc, các trường người kiểm đã sửa, người kiểm, nhà cung cấp đọc, có gửi ra dịch vụ ngoài không.',
   },
+  // M22-9 (docs/58 mục H; PL-17, PL-18 — CHUA-DOI-CHIEU).
+  {
+    ma: 'DOC_DE_NGHI_VAT_TU',
+    ten: 'Đọc phiếu đề nghị vật tư bằng giấy',
+    phanHe: 'M22 — Đọc phiếu',
+    mucDich: 'Đọc ảnh hoặc PDF phiếu đề nghị mua/cấp vật tư (viết tay hoặc in) của công trường để điền sẵn đề xuất vật tư NHÁP (M9-3): ghép vật tư, gợi ý hạng mục, cảnh báo thiếu định mức và vượt được phép dùng; chỉ là đề xuất.',
+    duLieuDauVao: 'Ảnh hoặc PDF phiếu do người dùng gửi (có thể có họ tên, chữ ký người đề nghị — không trích ra trường nào, chỉ còn trong ảnh gốc); danh mục vật tư, bí danh, hạng mục, định mức của dự án.',
+    nguoiQuyetDinh: 'Người kiểm (người lập đề xuất) chọn lại từng ô đọc kém (ô đỏ), chọn vật tư, hạng mục rồi mới tạo đề xuất NHÁP; gửi và duyệt đề xuất vẫn theo luồng M9-3/M14.',
+    luuVet: 'Bảng DocumentExtraction (văn bản đọc, dòng trích) và AiProposal: đầu ra AI gốc, các ô người kiểm đã sửa, người kiểm, nhà cung cấp đọc, có gửi ra dịch vụ ngoài không.',
+  },
   // M22-4 (docs/55 mục 4.7): trợ lý hỏi đáp và hai dự báo theo quy tắc (không phải học máy — vẫn đăng ký để minh bạch).
   {
     ma: 'TRO_LY_HOI_DAP',

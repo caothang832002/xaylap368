@@ -10,7 +10,7 @@ import { formatQuantity, parseQuantity } from '../money/money.js';
 import { UNKNOWN_CONFIDENCE, type OcrBlock } from './document-reader.js';
 
 export const DOC_PHIEU_SETTING_KEY = 'docPhieu';
-export type DocumentKind = 'PHIEU_GIAO' | 'PHIEU_CAN' | 'HOA_DON' | 'CHUA_RO';
+export type DocumentKind = 'PHIEU_GIAO' | 'PHIEU_CAN' | 'HOA_DON' | 'CHUA_RO' | 'DE_NGHI_VAT_TU';
 
 const zWords = z.array(z.string().trim().min(1).max(80)).min(1).max(40);
 
@@ -73,6 +73,18 @@ export const DocPhieuConfigInput = z
     /** Độ giống tên tối thiểu (phần vạn) để ghép tên gần đúng, và chênh tối thiểu so với ứng viên thứ hai. */
     nguongGhepTen: z.number().int().min(5000).max(10_000),
     chenhGhepTen: z.number().int().min(0).max(5000),
+    /**
+     * M22-9 (docs/58 mục H): phiếu đề nghị mua/cấp vật tư bằng giấy của công trường. Từ khóa nhận loại phiếu và tiêu đề cột là cấu hình
+     * (mẫu phiếu của từng công trường khác nhau); KHÔNG có cột người đề nghị, chữ ký (dữ liệu cá nhân chỉ còn trong ảnh gốc — PL-17).
+     */
+    deNghiVatTu: z
+      .object({
+        tuKhoaLoai: zWords,
+        tieuDeCot: z.object({ tenVatTu: zWords, donVi: zWords, soLuong: zWords, ngayCan: zWords, hangMuc: zWords, ghiChu: zWords }).strict(),
+        /** Độ giống tên tối thiểu (phần vạn) để gợi ý hạng mục theo tên gần đúng. */
+        nguongGhepHangMuc: z.number().int().min(5000).max(10_000),
+      })
+      .strict(),
   })
   .strict()
   .refine((c) => c.nguongDo <= c.nguongVang, { message: 'Ngưỡng đỏ không được lớn hơn ngưỡng vàng.', path: ['nguongDo'] });
@@ -126,6 +138,18 @@ export const DEFAULT_DOC_PHIEU_CONFIG: DocPhieuConfig = {
   dungSaiCanKg: 0,
   nguongGhepTen: 7500,
   chenhGhepTen: 1000,
+  deNghiVatTu: {
+    tuKhoaLoai: ['phieu de nghi vat tu', 'de nghi cap vat tu', 'de nghi mua vat tu', 'phieu de nghi cap', 'phieu de nghi mua'],
+    tieuDeCot: {
+      tenVatTu: ['ten vat tu', 'ten vat tu hang hoa', 'ten hang', 'vat tu'],
+      donVi: ['don vi', 'dvt', 'dvt.'],
+      soLuong: ['so luong', 'sl', 'khoi luong'],
+      ngayCan: ['ngay can', 'ngay can co', 'thoi gian can', 'can ngay'],
+      hangMuc: ['hang muc', 'vi tri', 'vi tri su dung', 'hang muc su dung'],
+      ghiChu: ['ghi chu'],
+    },
+    nguongGhepHangMuc: 7000,
+  },
 };
 
 /** Đọc cấu hình đã lưu; thiếu trường thì dùng mặc định cho trường đó, bản hỏng thì dùng mặc định. */
@@ -136,9 +160,16 @@ export function mergeDocPhieuConfig(stored: unknown): DocPhieuConfig {
     ...s,
     tieuDeCot: { ...DEFAULT_DOC_PHIEU_CONFIG.tieuDeCot, ...((s.tieuDeCot as object | undefined) ?? {}) },
     tuKhoa: { ...DEFAULT_DOC_PHIEU_CONFIG.tuKhoa, ...((s.tuKhoa as object | undefined) ?? {}) },
+    deNghiVatTu: mergeRequisitionConfig(s.deNghiVatTu),
   };
   const parsed = DocPhieuConfigInput.safeParse(merged);
   return parsed.success ? parsed.data : DEFAULT_DOC_PHIEU_CONFIG;
+}
+
+function mergeRequisitionConfig(stored: unknown): DocPhieuConfig['deNghiVatTu'] {
+  const d = DEFAULT_DOC_PHIEU_CONFIG.deNghiVatTu;
+  const s = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>;
+  return { ...d, ...s, tieuDeCot: { ...d.tieuDeCot, ...((s.tieuDeCot as object | undefined) ?? {}) } } as DocPhieuConfig['deNghiVatTu'];
 }
 
 // ---------------------------------------------------------------- Chuẩn hóa chữ
@@ -305,6 +336,8 @@ function weightKg(text: string): string | null {
 
 export function detectKind(rows: readonly Row[], config: DocPhieuConfig): DocumentKind {
   const groups: [DocumentKind, RegExp][] = [
+    // M22-9: phiếu đề nghị vật tư xét trước (tiêu đề "phiếu đề nghị cấp vật tư" không lẫn với phiếu giao, phiếu cân, hóa đơn).
+    ['DE_NGHI_VAT_TU', phrase(config.deNghiVatTu.tuKhoaLoai)],
     ['PHIEU_CAN', phrase(config.tuKhoa.loaiPhieuCan)],
     ['HOA_DON', phrase(config.tuKhoa.loaiHoaDon)],
     ['PHIEU_GIAO', phrase(config.tuKhoa.loaiPhieuGiao)],
@@ -472,6 +505,140 @@ export function extractDocument(blocks: readonly OcrBlock[], config: DocPhieuCon
       const words = slot === 'canCaBiKg' ? config.tuKhoa.canCaBi : slot === 'canHangKg' ? config.tuKhoa.canHang : config.tuKhoa.canBi;
       const kg = weightKg(valueAfter(row, words) ?? '');
       if (kg !== null) t[slot] = field(row, kg);
+    }
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------- M22-9: phiếu đề nghị vật tư
+
+export interface RequisitionLineExtract {
+  tenHang: string;
+  donVi: string | null;
+  soLuong: string | null;
+  /** YYYY-MM-DD. */
+  ngayCan: string | null;
+  /** Chữ hạng mục / vị trí như trên phiếu (để gợi ý hạng mục). */
+  hangMuc: string | null;
+  ghiChu: string | null;
+  doTinCay: { ten: number; donVi: number; soLuong: number; ngayCan: number; hangMuc: number; ghiChu: number };
+  khoi: number | null;
+}
+
+export interface RequisitionExtraction {
+  loai: 'DE_NGHI_VAT_TU';
+  truong: { soChungTu?: ExtractedField; ngay?: ExtractedField };
+  dong: RequisitionLineExtract[];
+  dongKhongDoc: string[];
+}
+
+/**
+ * M22-9 (docs/58 mục H; PL-17, PL-18 — CHUA-DOI-CHIEU): trích phiếu đề nghị mua/cấp vật tư. Chỉ lấy số phiếu, ngày phiếu và bảng vật tư
+ * theo tiêu đề cột cấu hình (`docPhieu.deNghiVatTu`). KHÔNG trích người đề nghị, người duyệt, chữ ký (dữ liệu cá nhân chỉ còn trong ảnh).
+ * Ngày cần viết tắt "dd/mm" lấy năm của ngày phiếu. Chữ viết tay có độ tin cậy OCR thấp nên ô tự tô đỏ theo ngưỡng cấu hình.
+ */
+export function extractRequisition(blocks: readonly OcrBlock[], config: DocPhieuConfig): RequisitionExtraction {
+  const rows = toRows(blocks);
+  const cfg = config.deNghiVatTu;
+  const result: RequisitionExtraction = { loai: 'DE_NGHI_VAT_TU', truong: {}, dong: [], dongKhongDoc: [] };
+  const field = (row: Row, giaTri: string, percent = 100): ExtractedField => ({ giaTri, doTinCay: scale(row.confidence, percent), khoi: row.index });
+  const keys = Object.keys(cfg.tieuDeCot) as (keyof DocPhieuConfig['deNghiVatTu']['tieuDeCot'])[];
+  // Tiêu đề dài khớp trước ("ten vat tu" trước "vat tu"); mỗi ô chỉ gán cho MỘT cột.
+  const columnRe = keys.map((key) => [key, phrase(cfg.tieuDeCot[key])] as const);
+  let tableStart = -1;
+  let tableEnd = rows.length;
+  let columns: Partial<Record<(typeof keys)[number], number>> = {};
+  let headerCells = 0;
+  for (const row of rows) {
+    const cells = splitCells(row.text);
+    if (cells.length < 3) continue;
+    const mapping: Partial<Record<(typeof keys)[number], number>> = {};
+    cells.forEach((cell, i) => {
+      const f = fold(cell);
+      for (const [key, re] of columnRe) {
+        if (mapping[key] === undefined && re.test(f)) {
+          mapping[key] = i;
+          break;
+        }
+      }
+    });
+    if (mapping.tenVatTu !== undefined && mapping.soLuong !== undefined) {
+      tableStart = row.index;
+      columns = mapping;
+      headerCells = cells.length;
+      break;
+    }
+  }
+  const inTable = (row: Row) => tableStart >= 0 && row.index >= tableStart && row.index < tableEnd;
+  if (tableStart >= 0) {
+    const stop = phrase(config.tuKhoa.ketThucBang);
+    for (let i = tableStart + 1; i < rows.length; i++) {
+      const row = rows[i]!;
+      // Hết bảng: dòng bắt đầu bằng từ khóa kết thúc, hoặc dòng không còn chia cột (chân phiếu: người đề nghị, chữ ký — không đưa vào
+      // "dòng không đọc được" để họ tên không lọt ra ngoài ảnh gốc).
+      if (stop.exec(row.folded)?.index === 0 || splitCells(row.text).length < 3) {
+        tableEnd = i;
+        break;
+      }
+    }
+  }
+
+  // Đầu phiếu: số phiếu và ngày phiếu (ngoài bảng). Không lấy tên người.
+  for (const row of rows) {
+    if (inTable(row)) continue;
+    if (!result.truong.soChungTu) {
+      const v = valueAfter(row, config.tuKhoa.soChungTu);
+      const token = v && /\d/.test(v) ? /^[^\s,;|]+/.exec(v)?.[0] ?? null : null;
+      if (token) result.truong.soChungTu = field(row, token);
+    }
+    if (!result.truong.ngay && phrase(config.tuKhoa.ngay).test(row.folded) && !/ngay can/.test(row.folded)) {
+      const date = parseVnDate(row.text);
+      if (date) result.truong.ngay = field(row, date);
+    }
+  }
+  const slipYear = result.truong.ngay?.giaTri.slice(0, 4) ?? null;
+  const neededDate = (text: string): string | null => {
+    const full = parseVnDate(text);
+    if (full) return full;
+    const m = /(?<!\d)(\d{1,2})\s*[/.\-]\s*(\d{1,2})(?![\d/.\-])/.exec(text);
+    return m && slipYear ? parseVnDate(`${m[1]}/${m[2]}/${slipYear}`) : null;
+  };
+
+  if (tableStart >= 0) {
+    for (let i = tableStart + 1; i < tableEnd; i++) {
+      const row = rows[i]!;
+      const cells = splitCells(row.text);
+      const cell = (key: (typeof keys)[number]) => (columns[key] !== undefined ? cells[columns[key]!] ?? null : null);
+      const name = cell('tenVatTu');
+      const qtyText = cell('soLuong');
+      const qty = qtyText ? parseVnQuantity(qtyText.replace(/\s*(kg|tấn|tan|m3|m³|bao|cái|cay|cây|md|m)\.?$/iu, '')) : null;
+      if (!name || !qty) {
+        result.dongKhongDoc.push(row.text);
+        continue;
+      }
+      // Ô ghi chú ở cột cuối để trống thì dòng vẫn đủ cột.
+      const full = cells.length === headerCells || (cells.length === headerCells - 1 && columns.ghiChu === headerCells - 1) ? 100 : 70;
+      const dateText = cell('ngayCan');
+      const date = dateText ? neededDate(dateText) : null;
+      const location = cell('hangMuc');
+      const note = cell('ghiChu');
+      result.dong.push({
+        tenHang: name,
+        donVi: cell('donVi'),
+        soLuong: qty.value,
+        ngayCan: date,
+        hangMuc: location,
+        ghiChu: note,
+        doTinCay: {
+          ten: scale(row.confidence, full),
+          donVi: scale(row.confidence, full),
+          soLuong: scale(row.confidence, qty.ambiguous ? 60 : full),
+          ngayCan: date === null ? 0 : scale(row.confidence, full),
+          hangMuc: location === null ? 0 : scale(row.confidence, full),
+          ghiChu: note === null ? 0 : scale(row.confidence, full),
+        },
+        khoi: row.index,
+      });
     }
   }
   return result;

@@ -4,11 +4,11 @@
 // Lần đọc chỉ là ĐỀ XUẤT: tạo phiếu nhập nháp / hóa đơn nháp, không ghi sổ (việc ghi sổ vẫn theo luồng M9).
 import type { Tone } from '../components/ui';
 
-export type DocKind = 'PHIEU_GIAO' | 'PHIEU_CAN' | 'HOA_DON' | 'CHUA_RO';
+export type DocKind = 'PHIEU_GIAO' | 'PHIEU_CAN' | 'HOA_DON' | 'CHUA_RO' | 'DE_NGHI_VAT_TU';
 export type DocStatus = 'DANG_DOC' | 'CHO_KIEM' | 'DA_TAO_NHAP' | 'BO_QUA' | 'LOI';
 export type ConfidenceColor = 'XANH' | 'VANG' | 'DO';
 
-export const DOC_KIND_LABELS: Record<DocKind, string> = { PHIEU_GIAO: 'Phiếu giao hàng', PHIEU_CAN: 'Phiếu cân', HOA_DON: 'Hóa đơn', CHUA_RO: 'Chưa rõ loại' };
+export const DOC_KIND_LABELS: Record<DocKind, string> = { PHIEU_GIAO: 'Phiếu giao hàng', PHIEU_CAN: 'Phiếu cân', HOA_DON: 'Hóa đơn', CHUA_RO: 'Chưa rõ loại', DE_NGHI_VAT_TU: 'Phiếu đề nghị vật tư' /* M22-9 */ };
 export const DOC_STATUSES: readonly DocStatus[] = ['DANG_DOC', 'CHO_KIEM', 'DA_TAO_NHAP', 'BO_QUA', 'LOI'];
 export const DOC_STATUS_LABELS: Record<DocStatus, string> = { DANG_DOC: 'Đang đọc', CHO_KIEM: 'Chờ kiểm', DA_TAO_NHAP: 'Đã tạo nháp', BO_QUA: 'Đã bỏ qua', LOI: 'Lỗi' };
 export const DOC_STATUS_TONE: Record<DocStatus, Tone> = { DANG_DOC: 'tin', CHO_KIEM: 'cho', DA_TAO_NHAP: 'dat', BO_QUA: 'nhap', LOI: 'loi' };
