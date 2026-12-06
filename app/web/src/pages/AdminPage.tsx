@@ -8,6 +8,7 @@
 // M21-11b: thẻ Sản lượng (AdminOutputConfig.tsx) — cấu hình sanLuong, hao hụt cho phép (SAN_LUONG_CAU_HINH).
 // M12-7c: thẻ Chi phí, lịch (AdminCostConfig.tsx) — khoản mục, cấu hình chi phí, lịch làm việc (CHI_PHI_CAU_HINH).
 // Giao diện không tự quyết quyền: mọi thao tác do máy chủ kiểm và từ chối; thẻ chỉ ẩn bớt cho gọn.
+// M32-8b: thẻ Bố cục báo cáo (ReportLayoutAdmin.tsx) — bố cục Excel/màn hình của báo cáo dựng sẵn (BAO_CAO_MAU_SUA).
 // GD-2 (docs/60): dùng bộ thành phần chung, không viết kiểu dáng rời.
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
@@ -35,6 +36,7 @@ import { CalendarAdminTab } from './CalendarSettings';
 import { SubcontractorEvaluationAdminTab } from './SubcontractorEvaluationAdmin';
 import { ToolsAdminTab } from '../tools/ToolsAdmin';
 import { OrgAdminTab } from '../org/OrgAdminTab';
+import { ReportLayoutTab } from './ReportLayoutAdmin';
 import { useOrgUnits } from '../org/RegionFilter';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
@@ -585,6 +587,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'danh-gia-thau-phu' && <SubcontractorEvaluationAdminTab />}
           {active === 'to-chuc' && <OrgAdminTab me={me.data} />}
           {active === 'cong-cu' && <ToolsAdminTab />}
+          {active === 'bo-cuc-bao-cao' && <ReportLayoutTab />}
         </>
       )}
     </section>

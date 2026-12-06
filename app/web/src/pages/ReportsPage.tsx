@@ -4,8 +4,11 @@
 // - Kết quả: DataTable có dòng cộng (tổng do máy chủ trả), ô có liên kết nguồn bấm mở Dialog chứng từ gốc.
 // - Điện thoại (≤ 900px): báo cáo rộng (> 6 cột) hiện dạng thẻ theo nhóm dòng, không tràn ngang ở 390px,
 //   kèm khuyến nghị "xem đầy đủ trên máy tính".
+// M32-8b (docs/67 mục 6.10): báo cáo nhóm "Báo cáo theo mẫu công ty" (kết quả có `boCuc`) hiện bảng tiêu đề nhiều tầng như Excel
+//   (LayoutReportTable; điện thoại: thẻ, khuyên xem trên máy tính); nút "Xuất Excel theo mẫu" gọi `/bao-cao/:ma/xuat-excel-bo-cuc`,
+//   lỗi có mã EXCEL_* hiện kèm mã.
 
-import { Download, Play, Save } from 'lucide-react';
+import { Download, FileSpreadsheet, Play, Save } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, ApiError, downloadFile } from '../api';
 import { errorText, Status, useLoad } from '../components/common';
@@ -56,6 +59,8 @@ import {
   type SavedReportRunView,
 } from '../reports/model';
 import { href } from '../router';
+import { canExportByLayout, layoutExportErrorText, outputInLayoutOrder, usesCompanyLayoutTable, type ReportRunWithLayout } from '../reports/layout';
+import { LayoutReportTable } from '../reports/LayoutReportTable';
 import { useNarrow } from '../schedule/useNarrow';
 
 interface ProjectOption {
@@ -647,7 +652,8 @@ export function ReportsPage({ code }: { code: string | null }) {
   const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
-  const [output, setOutput] = useState<ReportRunOutput | null>(null);
+  const [output, setOutput] = useState<ReportRunWithLayout | null>(null);
+  const [exportingLayout, setExportingLayout] = useState(false);
   const [activeSource, setActiveSource] = useState<ActiveSourceDialog | null>(null);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [saveNote, setSaveNote] = useState('');
@@ -768,7 +774,7 @@ export function ReportsPage({ code }: { code: string | null }) {
     try {
       const qs = buildReportQuery(activeReport, params);
       const path = `/bao-cao/${encodeURIComponent(activeReport.ma)}${qs ? `?${qs}` : ''}`;
-      const result = await api.get<ReportRunOutput>(path);
+      const result = await api.get<ReportRunWithLayout>(path);
       setOutput(result);
     } catch (err) {
       setRunError(errorText(err));
@@ -795,6 +801,28 @@ export function ReportsPage({ code }: { code: string | null }) {
       setRunError(errorText(err));
     } finally {
       setExporting(false);
+    }
+  }
+
+  /** M32-8b (docs/67 mục 6.10): xuất Excel theo bố cục cấu hình; lỗi có mã EXCEL_* hiện kèm mã để báo quản trị. */
+  async function handleExportLayout() {
+    if (!activeReport) return;
+    const problem = validateReportParams(activeReport, params);
+    if (problem) {
+      setRunError(problem);
+      return;
+    }
+    setExportingLayout(true);
+    setRunError(null);
+    try {
+      const qs = buildReportQuery(activeReport, params);
+      const path = `/bao-cao/${encodeURIComponent(activeReport.ma)}/xuat-excel-bo-cuc${qs ? `?${qs}` : ''}`;
+      const fileName = `bao-cao-${activeReport.ma.toLowerCase()}-theo-mau-${vnTodayIso()}.xlsx`;
+      await downloadFile(path, fileName);
+    } catch (err) {
+      setRunError(layoutExportErrorText(err));
+    } finally {
+      setExportingLayout(false);
     }
   }
 
@@ -944,6 +972,11 @@ export function ReportsPage({ code }: { code: string | null }) {
                           <Button variant="phu" icon={<Download />} disabled={exporting} onClick={handleExport}>
                             {exporting ? 'Đang xuất…' : 'Xuất Excel'}
                           </Button>
+                          {canExportByLayout(activeReport, output) && (
+                            <Button variant="phu" icon={<FileSpreadsheet />} disabled={exportingLayout} onClick={handleExportLayout}>
+                              {exportingLayout ? 'Đang xuất theo mẫu…' : 'Xuất Excel theo mẫu'}
+                            </Button>
+                          )}
                           <Button variant="phu" icon={<Save />} disabled={saving} onClick={() => setSaveDialogOpen(true)}>
                             Lưu bản này
                           </Button>
@@ -982,7 +1015,25 @@ export function ReportsPage({ code }: { code: string | null }) {
                             {note}
                           </Notice>
                         ))}
-                        {narrow && isWideReport(output.cot) ? (
+                        {usesCompanyLayoutTable(output) ? (
+                          narrow ? (
+                            <>
+                              <Notice passive tone="tin" title="Nên xem đầy đủ trên máy tính">
+                                Báo cáo theo mẫu công ty có tiêu đề nhiều tầng như tệp Excel — nên xem trên máy tính hoặc bấm "Xuất Excel theo mẫu". Trên điện thoại mỗi dòng hiện thành một thẻ.
+                              </Notice>
+                              <MobileReportCards
+                                output={outputInLayoutOrder(output)}
+                                onOpenSource={(link, col) => setActiveSource({ link, columnName: col.ten })}
+                              />
+                            </>
+                          ) : (
+                            <LayoutReportTable
+                              output={output}
+                              view={output.boCuc}
+                              onOpenSource={(link, col) => setActiveSource({ link, columnName: col.ten })}
+                            />
+                          )
+                        ) : narrow && isWideReport(output.cot) ? (
                           <>
                             <Notice passive tone="tin" title="Nên xem đầy đủ trên máy tính">
                               Báo cáo có {output.cot.length} cột — nên xem đầy đủ trên máy tính để đối chiếu toàn bộ cột. Trên điện thoại các dòng được gom theo nhóm dưới dạng thẻ để tránh cuộn ngang.

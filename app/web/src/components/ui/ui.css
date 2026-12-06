@@ -3634,3 +3634,42 @@ button.ui-bieu-do-vanh-muc:hover,
     fill: var(--chu);
   }
 }
+
+/* M32-8b (docs/67 mục 6.10): bảng báo cáo theo mẫu công ty — tiêu đề nhiều tầng như Excel, dòng tên nhóm, khối ký. */
+.ui-bc-nhieu-tang thead th {
+  border-left: 1px solid var(--vien);
+}
+
+.ui-bc-nhieu-tang thead th.ui-bc-tieu-de-nhom {
+  text-align: center;
+}
+
+.ui-bc-dong-nhom th {
+  text-align: left;
+  font-weight: 700;
+  background: var(--be-mat-phu);
+}
+
+.ui-bc-tieu-de-mau {
+  text-align: center;
+  margin-bottom: var(--kc-4);
+}
+
+.ui-bc-tieu-de-mau > p {
+  margin: 0;
+}
+
+.ui-bc-khoi-ky {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: var(--kc-4);
+  margin-top: var(--kc-4);
+  text-align: center;
+}
+
+.ui-bc-khoi-ky > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+}

@@ -138,3 +138,45 @@ export function resolveLayout(result: ReportRunOutput, layout: ReportLayout | nu
     khoiKy: plan.khoiKy,
   };
 }
+
+// ---------------------------------------------------------------- M32-8b (docs/67 mục 6.10): bố cục cho bảng trên màn hình
+
+/** Bố cục rút gọn gửi kèm kết quả chạy báo cáo để màn hình dựng bảng tiêu đề nhiều tầng như Excel (không lặp lại số liệu dòng). */
+export interface LayoutScreenView {
+  tieuDe: string;
+  dongPhu: string[];
+  /** Mã cột đã sắp theo bố cục, chỉ gồm cột còn lại sau khi che theo quyền và ẩn theo bố cục. */
+  cot: { ma: string; nhan: string }[];
+  tang: HeaderGroupRun[][];
+  /** Nhóm dòng theo bố cục; `dongKey` trỏ tới `result.dong[].key`. */
+  nhom: { ma: string; nhan: string | null; dongKey: string[] }[];
+  khoiKy: ReportLayout['khoiKy'];
+  /** true khi đã có bố cục lưu trong cấu hình, false khi dùng bố cục mặc định. */
+  daCauHinh: boolean;
+}
+
+export function layoutScreenView(result: ReportRunOutput, layout: ReportLayout | null): LayoutScreenView {
+  const resolved = resolveLayout(result, layout);
+  return {
+    tieuDe: resolved.tieuDe,
+    dongPhu: resolved.dongPhu,
+    cot: resolved.cot.map((column) => ({ ma: column.ma, nhan: column.nhan })),
+    tang: resolved.tang,
+    nhom: resolved.nhom.map((group) => ({ ma: group.ma, nhan: group.nhan, dongKey: group.dong.map((item) => item.key) })),
+    khoiKy: resolved.khoiKy,
+    daCauHinh: layout !== null,
+  };
+}
+
+/**
+ * Báo cáo nhóm "Báo cáo theo mẫu công ty" (MAU_CONG_TY) hoặc báo cáo đã có bố cục lưu: kết quả chạy kèm `boCuc` để màn hình
+ * hiện bảng tiêu đề nhiều tầng và nút "Xuất Excel theo mẫu". Báo cáo khác trả nguyên kết quả (không đổi hình dạng API cũ).
+ */
+export function attachScreenLayout<T extends ReportRunOutput>(
+  result: T,
+  reportGroup: string,
+  layout: ReportLayout | null,
+): T | (T & { boCuc: LayoutScreenView }) {
+  if (reportGroup !== 'MAU_CONG_TY' && layout === null) return result;
+  return { ...result, boCuc: layoutScreenView(result, layout) };
+}
