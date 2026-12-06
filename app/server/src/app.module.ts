@@ -126,6 +126,8 @@ import { SafetyEventsController } from './safety/safety-events.controller.js';
 import { SafetyTrainingController } from './safety/safety-training.controller.js';
 import { SafetyInspectionsController } from './safety/safety-inspections.controller.js';
 import { QualityPlansController } from './quality/quality-plans.controller.js';
+import { QualityInspectionsController } from './quality/quality-inspections.controller.js';
+import { QualityTestsController } from './quality/quality-tests.controller.js';
 import { SafetyJhaController } from './safety/safety-jha.controller.js';
 import { SafetyPermitJobsService } from './safety/safety-permit-jobs.js';
 import { DocRetentionJobsService } from './doc-store/lifecycle.js';
@@ -223,6 +225,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     SafetyTrainingController, // M23-6: huấn luyện an toàn và thẻ — nhóm đối tượng (trống), yêu cầu, hồ sơ, thẻ công nhân, QR, đủ điều kiện theo ngày
     SafetyEventsController, // M23-5: sự cố, tai nạn, suýt xảy ra — báo nhanh, báo ngay, bảng nhạy cảm (PL-17), điều tra, nghĩa vụ theo tham số, lệnh dừng, quan sát nguồn ngoài
     QualityPlansController, // M31-1: kế hoạch kiểm tra – thử nghiệm — loại thí nghiệm, mẫu có phiên bản, kế hoạch dự án, áp mẫu, số lần yêu cầu – đã làm – còn thiếu
+    QualityInspectionsController, // M31-2: phiếu kiểm tra chất lượng KTCL- trên bảng phiếu dùng chung, cảnh báo điểm dừng, tự mở tồn tại theo cấu hình
+    QualityTestsController, // M31-2: thí nghiệm TN-, kết quả theo tuổi, gợi ý so yêu cầu người nhập, kết luận có tệp, đính chính
     SafetyInspectionsController, // M23-4: kiểm tra an toàn, vệ sinh môi trường — mẫu có phiên bản, kế hoạch và lượt, phiếu, tỷ lệ đạt, sinh tồn tại, chất thải, quan trắc
     SafetyPermitsController, // M23-3b: giấy phép làm việc — cấp/từ chối/tạm dừng/mở lại/gia hạn/đóng, hết hạn tự động, kiểm khi cấp chỉ cảnh báo
     SafetyJhaController, // M23-3: phân tích rủi ro công việc — ma trận cấu hình, bước, mẫu dùng lại, duyệt theo mức rủi ro còn lại, phiên bản

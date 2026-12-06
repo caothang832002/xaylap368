@@ -62,7 +62,7 @@ export async function safetyReminders(prisma: PrismaService, me: UserContext, at
   const mine = schedules.filter((s) =>
     s.assigneeUserId ? s.assigneeUserId === me.userId : s.assigneeRole ? hasRoleAt(me, [s.assigneeRole], s.projectId) : can(me, 'KIEM_TRA_AN_TOAN_LAP', s.projectId));
   if (mine.length) {
-    const done = await scoped.safetyInspection.findMany({ where: { scheduleId: { in: mine.map((s) => s.id) }, status: 'DA_GUI', roundDate: { not: null } }, select: { scheduleId: true, roundDate: true } });
+    const done = await scoped.fieldInspection.findMany({ where: { scheduleId: { in: mine.map((s) => s.id) }, status: 'DA_GUI', roundDate: { not: null } }, select: { scheduleId: true, roundDate: true } });
     const doneOf = new Map<string, Set<string>>();
     for (const d of done) {
       const set = doneOf.get(d.scheduleId as string) ?? new Set<string>();

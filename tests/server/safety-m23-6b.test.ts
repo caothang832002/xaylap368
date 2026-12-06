@@ -198,7 +198,7 @@ describe.skipIf(!hasDatabase)('M23-6b: phổ biến nội quy, nhắc thẻ, ch�
     const inspector = (await t.prisma.user.findUniqueOrThrow({ where: { id: officer.id } })).id;
     const inspection = async (day: string, failed: boolean, project = projectId) => {
       const seq = Math.floor(Math.random() * 1e9);
-      return t.prisma.safetyInspection.create({
+      return t.prisma.fieldInspection.create({
         data: {
           projectId: project, seq, number: `KT-GL-${seq}`, templateId: crypto.randomUUID(), templateVersion: 1, group: 'TRUOC_KHI_LAM', inspectedAt: new Date(`${day}T06:30:00.000+07:00`),
           inspectorId: inspector, machineId: machine.id, status: 'DA_GUI', syncKey: uniq('khoa-kt'), createdById: inspector,

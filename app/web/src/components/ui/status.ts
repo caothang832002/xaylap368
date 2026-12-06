@@ -74,6 +74,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   CHINH_THUC: 'dat',
   BINH_THUONG: 'dat',
   CO_MAT: 'dat',
+  CO_KET_QUA: 'dat', // M31-2: mẫu thí nghiệm đã có kết luận mọi tuổi
   TOT: 'dat',
   XONG: 'dat',
   THAM_DU: 'dat',
@@ -212,6 +213,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DANG_XEM: 'tin',
   DANG_O: 'tin',
   DA_GUI: 'tin',
+  DA_LAY_MAU: 'tin', // M31-2: mẫu thí nghiệm vừa lấy
   DA_NOP: 'tin',
   DA_XUAT: 'tin',
   DA_LAP_BIEN_BAN: 'tin',

@@ -175,6 +175,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   AN_TOAN: 'An toàn lao động', // M23-1
   BAN_VE: 'Bản vẽ',
   KHO_HO_SO: 'Kho hồ sơ — đến hạn lưu trữ', // M28-2b
+  THI_NGHIEM: 'Thí nghiệm — chờ kết quả', // M31-2
 };
 
 /** Đề xuất hành động cố định theo loại (docs/55 mục 4.1) — không do AI viết. */
@@ -209,6 +210,7 @@ export const SUGGESTIONS: Record<ReminderKind, string> = {
   AN_TOAN: 'Giao cán bộ an toàn lập và trình duyệt tài liệu an toàn', // M23-1
   BAN_VE: 'Nhắc người nhận mở bản vẽ mới duyệt và bấm Đã xem',
   KHO_HO_SO: 'Xem danh sách Đến hạn xem xét: giữ lại, đặt giữ hồ sơ hoặc lập đề nghị hủy', // M28-2b
+  THI_NGHIEM: 'Giao cán bộ chất lượng liên hệ phòng thí nghiệm lấy kết quả và nhập vào phần mềm', // M31-2
 };
 
 /**

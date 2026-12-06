@@ -351,8 +351,14 @@ export const EVIDENCE_OWNERS: Record<string, StateReader> = {
   },
   // M23-4: phiếu kiểm tra an toàn đã gửi thì ảnh là chứng cứ đã khóa.
   SafetyInspection: async (p, id) => {
-    const row = await p.safetyInspection.findUnique({ where: { id }, select: { status: true } });
+    const row = await p.fieldInspection.findUnique({ where: { id }, select: { status: true } });
     if (!row) return null;
+    return row.status === 'DA_GUI' ? 'KHOA' : 'NHAP';
+  },
+  // M31-2: ảnh phiếu kiểm tra chất lượng (bảng phiếu dùng chung) khóa khi phiếu đã gửi.
+  QualityInspection: async (p, id) => {
+    const row = await p.fieldInspection.findUnique({ where: { id }, select: { status: true, domain: true } });
+    if (!row || row.domain !== 'CHAT_LUONG') return null;
     return row.status === 'DA_GUI' ? 'KHOA' : 'NHAP';
   },
   // M23-5: ảnh sự cố khóa khi sự cố đã đóng hoặc hủy.

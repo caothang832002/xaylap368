@@ -187,7 +187,7 @@ describe.skipIf(!hasDatabase)('M23-7: chỉ số an toàn trên dữ liệu (Pos
     const schedule = await t.prisma.inspectionSchedule.create({ data: { projectId, templateCode: 'KT-GIA-LAP', frequency: 'HANG_NGAY', startDate: d('2026-10-01'), endDate: d('2026-10-05'), createdById: officer.id } });
     let k = 0;
     const inspection = async (round: string, submitted: Date) =>
-      t.prisma.safetyInspection.create({ data: { projectId, seq: ++k, number: `KT-${k}`, templateId: schedule.id, templateVersion: 1, group: 'AN_TOAN', scheduleId: schedule.id, roundDate: d(round), inspectedAt: submitted, inspectorId: officer.id, status: 'DA_GUI', syncKey: uniq('kt'), submittedAt: submitted, passRate: 10_000, createdById: officer.id } });
+      t.prisma.fieldInspection.create({ data: { projectId, seq: ++k, number: `KT-${k}`, templateId: schedule.id, templateVersion: 1, group: 'AN_TOAN', scheduleId: schedule.id, roundDate: d(round), inspectedAt: submitted, inspectorId: officer.id, status: 'DA_GUI', syncKey: uniq('kt'), submittedAt: submitted, passRate: 10_000, createdById: officer.id } });
     await inspection('2026-10-01', vn('2026-10-01T16:00:00'));
     await inspection('2026-10-02', vn('2026-10-04T08:00:00'));
 

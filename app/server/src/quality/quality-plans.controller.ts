@@ -15,7 +15,7 @@
 // - M31-1b: cấu hình chatLuong (src/quality/quality-config.ts).
 // - Số lần yêu cầu – đã làm – còn thiếu (PL-77, CANH_BAO, CHUA-DOI-CHIEU): phép đếm, không kết luận hồ sơ đủ hay không. Khối lượng đã thi
 //   công lấy từ nhật ký ĐÃ XÁC NHẬN (bỏ bản đã bị đính chính), không có thì theo nghiệm thu đã ký. Đã làm: biên bản nghiệm thu đã ký
-//   (mục nghiệm thu); phiếu kiểm tra và thí nghiệm có từ M31-2 nên hiện tính 0 cho các mục đó.
+//   (mục nghiệm thu); M31-2: phiếu kiểm tra chất lượng đạt, mẫu thí nghiệm có kết luận (theo mục kế hoạch).
 // Mọi truy vấn dữ liệu dự án đi qua lớp lọc phạm vi (forUser).
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -93,6 +93,8 @@ const HoldInput = z.object({
   lyDo: zText(2000),
   thoiDiem: z.iso.datetime({ offset: true, error: 'Thời điểm phải có dạng ISO 8601.' }).optional(),
   bienBanNghiemThuId: zUuid.nullable().optional(),
+  /** M31-2: phiếu kiểm tra chất lượng liên quan (KTCL-) của dự án. */
+  phieuKiemTraId: zUuid.nullable().optional(),
   tenNguoiTvgs: zText(200),
   tepId: zUuid.nullable().optional(),
 }).strict();
@@ -126,6 +128,10 @@ interface ProjectCounts {
   diaryByNode: Map<string, { unit: string | null; qty: bigint; diaryId: string }[]>;
   acceptedByKey: Map<string, bigint>;
   signedRecords: { id: string; wbsNodeId: string | null; keys: Set<string> }[];
+  /** M31-2: số phiếu kiểm tra chất lượng đạt theo mục kế hoạch. */
+  passedInspectionsByItem: Map<string, number>;
+  /** M31-2: số mẫu thí nghiệm có kết luận theo mục kế hoạch. */
+  concludedTestsByItem: Map<string, number>;
 }
 
 @Controller()
@@ -565,11 +571,14 @@ export class QualityPlansController {
     if (input.bienBanNghiemThuId && !(await scoped.acceptanceRecord.findFirst({ where: { id: input.bienBanNghiemThuId, projectId: item.projectId }, select: { id: true } }))) {
       throw new BadRequestException('Biên bản nghiệm thu không thuộc dự án này.');
     }
+    if (input.phieuKiemTraId && !(await this.prisma.fieldInspection.findFirst({ where: { id: input.phieuKiemTraId, projectId: item.projectId, domain: 'CHAT_LUONG' }, select: { id: true } }))) {
+      throw new BadRequestException('Phiếu kiểm tra chất lượng không thuộc dự án này.');
+    }
     const row = await scoped.$transaction(async (tx) => {
       const r = await tx.qualityHoldRelease.create({
         data: {
           projectId: item.projectId, planItemId: item.id, location: input.viTri, locationKey: holdLocationKey(input.viTri), acceptanceRecordId: input.bienBanNghiemThuId ?? null,
-          result: input.ketQua, reason: input.lyDo ?? null, decidedAt, approverUserId: external ? me.userId : null, onBehalf: !external,
+          fieldInspectionId: input.phieuKiemTraId ?? null, result: input.ketQua, reason: input.lyDo ?? null, decidedAt, approverUserId: external ? me.userId : null, onBehalf: !external,
           approverName: external ? me.fullName : (input.tenNguoiTvgs ?? null), attachmentId: input.tepId ?? null, recordedById: me.userId,
         },
       });
@@ -667,7 +676,15 @@ export class QualityPlansController {
     const current = signed.filter((r) => !replaced.has(r.id));
     const acceptedByKey = new Map<string, bigint>();
     for (const r of current) for (const l of r.lines) acceptedByKey.set(l.boqLineKey, (acceptedByKey.get(l.boqLineKey) ?? 0n) + (qty(l.quantity) ?? 0n));
-    return { diaryByKey, diaryByNode, acceptedByKey, signedRecords: current.map((r) => ({ id: r.id, wbsNodeId: r.wbsNodeId, keys: new Set(r.lines.map((l) => l.boqLineKey)) })) };
+    // M31-2: phiếu kiểm tra chất lượng đạt, mẫu thí nghiệm có ít nhất một kết luận hiện hành (không tính mẫu đã hủy).
+    const passed = await scoped.fieldInspection.groupBy({ by: ['qualityPlanItemId'], where: { projectId, domain: 'CHAT_LUONG', status: 'DA_GUI', outcome: { in: ['DAT', 'DAT_CO_DIEU_KIEN'] }, qualityPlanItemId: { not: null } }, _count: { _all: true } });
+    const concluded = await scoped.qualityTest.findMany({ where: { projectId, planItemId: { not: null }, status: { not: 'HUY' }, results: { some: { conclusion: { not: null }, supersededAt: null } } }, select: { planItemId: true } });
+    const concludedTestsByItem = new Map<string, number>();
+    for (const r of concluded) concludedTestsByItem.set(r.planItemId!, (concludedTestsByItem.get(r.planItemId!) ?? 0) + 1);
+    return {
+      diaryByKey, diaryByNode, acceptedByKey, signedRecords: current.map((r) => ({ id: r.id, wbsNodeId: r.wbsNodeId, keys: new Set(r.lines.map((l) => l.boqLineKey)) })),
+      passedInspectionsByItem: new Map(passed.map((p) => [p.qualityPlanItemId!, p._count._all])), concludedTestsByItem,
+    };
   }
 
   private itemCounts(item: QualityPlanItem, c: ProjectCounts) {
@@ -688,10 +705,13 @@ export class QualityPlansController {
     const frequency = item.frequency as QualityFrequencyCode;
     const perCheck = qty(item.qtyPerCheck);
     const required = requiredCount({ frequency, qtyPerCheck: perCheck, fixedCount: item.fixedCount, builtQty: built.qty, batches });
-    // Đã làm: biên bản nghiệm thu đã ký với mục nghiệm thu. Phiếu kiểm tra chất lượng và mẫu thí nghiệm có kết luận: từ M31-2.
+    // Đã làm: biên bản nghiệm thu đã ký với mục nghiệm thu; M31-2: phiếu kiểm tra chất lượng đã gửi có kết quả DAT/DAT_CO_DIEU_KIEN
+    // (mục kiểm tra, xem hồ sơ), mẫu thí nghiệm có kết luận (mục thí nghiệm) — đếm theo mục kế hoạch.
     const done = item.kind === 'NGHIEM_THU_CONG_VIEC'
       ? c.signedRecords.filter((r) => (item.boqLineKey ? r.keys.has(item.boqLineKey) : Boolean(item.wbsNodeId) && r.wbsNodeId === item.wbsNodeId)).length
-      : 0;
+      : item.kind === 'THI_NGHIEM_VAT_LIEU' || item.kind === 'THI_NGHIEM_HIEN_TRUONG'
+        ? (c.concludedTestsByItem.get(item.id) ?? 0)
+        : (c.passedInspectionsByItem.get(item.id) ?? 0);
     return {
       khoiLuongDaThiCong: qtyText(built.qty),
       nguonKhoiLuong: built.nguon,
@@ -840,7 +860,7 @@ export class QualityPlansController {
 
   private holdOut(r: QualityHoldRelease) {
     return {
-      id: r.id, mucId: r.planItemId, viTri: r.location, ketQua: r.result, lyDo: r.reason, thoiDiem: r.decidedAt, bienBanNghiemThuId: r.acceptanceRecordId,
+      id: r.id, mucId: r.planItemId, viTri: r.location, ketQua: r.result, lyDo: r.reason, thoiDiem: r.decidedAt, bienBanNghiemThuId: r.acceptanceRecordId, phieuKiemTraId: r.fieldInspectionId,
       nguoiChapThuanId: r.approverUserId, tenNguoiTvgs: r.approverName, ghiNhanHo: r.onBehalf, tepId: r.attachmentId, nguoiGhiId: r.recordedById, ghiLuc: r.createdAt,
     };
   }

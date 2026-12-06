@@ -235,11 +235,13 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // M23-4 (docs/56 mục 3.4, 4.8): kế hoạch kiểm tra, phiếu kiểm tra và kết quả, chất thải, quan trắc thuộc dự án
   // (mẫu ChecklistTemplate là cấu hình toàn công ty).
   InspectionSchedule: 'projectId',
-  SafetyInspection: 'projectId',
+  FieldInspection: 'projectId',
   QualityPlan: 'projectId', // M31-1 (docs/64 mục 3.1)
   QualityPlanItem: 'projectId', // M31-1
   QualityHoldRelease: 'projectId', // M31-1b (docs/64 mục 3.1): chấp thuận điểm dừng
-  SafetyInspectionResult: 'projectId',
+  QualityTest: 'projectId', // M31-2 (docs/64 mục 3.3): mẫu thí nghiệm
+  QualityTestResult: 'projectId', // M31-2: kết quả theo tuổi
+  FieldInspectionResult: 'projectId',
   WasteRecord: 'projectId',
   EnvironmentalMeasurement: 'projectId',
   // M23-5 (docs/56 mục 3.5, 3.8, 4.8): sự cố và mọi bảng con (kể cả chi tiết nhạy cảm — lọc phạm vi trước, quyền SU_CO_NHAY_CAM_XEM sau),

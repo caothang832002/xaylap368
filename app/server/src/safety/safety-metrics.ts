@@ -156,7 +156,7 @@ export async function inspectionOnTimeOf(scoped: ScopedPrisma, projectId: string
     }
   }
   const submitted = due.length
-    ? await scoped.safetyInspection.findMany({ where: { scheduleId: { in: [...new Set(due.map((d) => d.scheduleId))] }, status: 'DA_GUI', roundDate: { not: null } }, select: { id: true, number: true, scheduleId: true, roundDate: true, submittedAt: true } })
+    ? await scoped.fieldInspection.findMany({ where: { scheduleId: { in: [...new Set(due.map((d) => d.scheduleId))] }, status: 'DA_GUI', roundDate: { not: null } }, select: { id: true, number: true, scheduleId: true, roundDate: true, submittedAt: true } })
     : [];
   const firstOf = new Map<string, { id: string; number: string; day: string }>();
   for (const i of submitted) {

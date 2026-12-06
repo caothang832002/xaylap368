@@ -772,8 +772,13 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ChecklistTemplate.createdById',
   'InspectionSchedule.createdById',
   'InspectionSchedule.assigneeUserId',
-  'SafetyInspection.createdById',
-  'SafetyInspection.inspectorId',
+  'FieldInspection.createdById',
+  'FieldInspection.inspectorId',
+  // M31-2 (docs/64 mục 3.3): người lập, người lấy mẫu, người nhập và người kết luận kết quả thí nghiệm — hồ sơ chất lượng, giữ.
+  'QualityTest.createdById',
+  'QualityTest.samplerUserId',
+  'QualityTestResult.enteredById',
+  'QualityTestResult.concludedById',
   'WasteRecord.createdById',
   'EnvironmentalMeasurement.createdById',
   // M23-5 (docs/56 mục 3.5, 3.8): người báo, tiếp nhận, hủy, đóng sự cố; người dùng là người liên quan; người ghi chi tiết nhạy cảm; tổ điều

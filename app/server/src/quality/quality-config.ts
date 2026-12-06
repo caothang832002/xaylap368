@@ -3,6 +3,8 @@
 // - duyetLaiKhiSua: kế hoạch đã HIEU_LUC sửa thì quay về NHAP để trình duyệt lại (mặc định TẮT — sửa thẳng, ghi AuditLog).
 // - tuMoNcrKhiKhongDat: phiếu kiểm tra chất lượng KHONG_DAT tự mở NCR (mặc định TẮT; dùng từ M31-2).
 // - nhomNguyenNhan: nhóm nguyên nhân của NCR (dùng từ M31-3).
+// - hanSuaNgayMacDinh: M31-2 — số ngày (lịch) từ ngày kiểm tra đến hạn sửa của tồn tại chất lượng tự mở từ phiếu KHONG_DAT (mặc định 7,
+//   phần mềm tự đặt, chờ 368 chốt).
 // Không có tham số pháp lý nào ở đây (PL-77 nằm ở bộ quy tắc pháp lý, luôn CANH_BAO).
 import { z } from 'zod';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -13,12 +15,14 @@ export interface QualityConfig {
   duyetLaiKhiSua: boolean;
   tuMoNcrKhiKhongDat: boolean;
   nhomNguyenNhan: string[];
+  hanSuaNgayMacDinh: number;
 }
 
 export const DEFAULT_QUALITY_CONFIG: QualityConfig = {
   duyetLaiKhiSua: false,
   tuMoNcrKhiKhongDat: false,
   nhomNguyenNhan: ['Vật liệu', 'Tay nghề', 'Biện pháp thi công', 'Thiết bị', 'Hồ sơ thiết kế', 'Khác'],
+  hanSuaNgayMacDinh: 7,
 };
 
 export const QualityConfigInput = z
@@ -30,6 +34,7 @@ export const QualityConfigInput = z
       .min(1, 'Cần ít nhất một nhóm nguyên nhân.')
       .max(30)
       .refine((arr) => new Set(arr.map((s) => s.toLowerCase())).size === arr.length, 'Tên các nhóm nguyên nhân không được trùng nhau.'),
+    hanSuaNgayMacDinh: z.number().int().min(1, 'Hạn sửa ít nhất 1 ngày.').max(365),
   })
   .strict();
 

@@ -5,7 +5,7 @@
 //   Hạn của một lượt là ngày trước lượt kế tiếp (hằng ngày: chính ngày đó); qua hạn mà chưa có phiếu → quá hạn, nhắc AN_TOAN.
 import type { SafetyConfig } from './safety-config.js';
 
-export type ChecklistGroupCode = 'AN_TOAN' | 'VE_SINH_MOI_TRUONG' | 'PCCC' | 'THIET_BI' | 'DIEN' | 'GIAN_GIAO' | 'TRUOC_KHI_LAM';
+export type ChecklistGroupCode = 'AN_TOAN' | 'VE_SINH_MOI_TRUONG' | 'PCCC' | 'THIET_BI' | 'DIEN' | 'GIAN_GIAO' | 'TRUOC_KHI_LAM' | 'CHAT_LUONG';
 export type FrequencyCode = 'HANG_NGAY' | 'HANG_TUAN' | 'HANG_THANG' | 'DOT_XUAT';
 export type ResultCode = 'DAT' | 'KHONG_DAT' | 'KHONG_AP_DUNG';
 export type SeverityCode = 'NHE' | 'TRUNG_BINH' | 'NGHIEM_TRONG';

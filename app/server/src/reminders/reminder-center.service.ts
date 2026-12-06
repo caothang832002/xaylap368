@@ -30,6 +30,7 @@ import { meetingReminders } from '../work/meeting-reminders.js';
 import { hrReminders, keyPersonnelCertificateReminders } from '../personnel/hr-reminders.js';
 import { cameraReminders } from '../camera/camera-reminders.js';
 import { safetyReminders } from '../safety/safety-reminders.js';
+import { qualityTestReminders } from '../quality/quality-reminders.js';
 import { drawingReminders } from '../completion/drawing-tracking.js';
 import { docStoreReminders } from '../doc-store/lifecycle.js';
 import { dailyCostReminders, lossReminders, outputReminders } from '../output/output-reminders.js';
@@ -49,7 +50,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 /** Các loại mục của trung tâm nhắc hạn (docs/46 mục M7). */
-export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC', 'NHAN_SU', 'CUOC_HOP', 'CAMERA', 'SAN_LUONG', 'AN_TOAN', 'BAN_VE', 'KHO_HO_SO'] as const;
+export const REMINDER_KINDS = ['BAO_LANH', 'CHUNG_CHI', 'BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'NHAT_KY', 'TON_TAI_NGHIEM_THU', 'DE_TRINH', 'HOI_DAP', 'TON_TAI', 'THANH_TOAN', 'HOA_DON', 'THAY_DOI', 'MOC_HOP_DONG', 'TIEN_DO', 'CHI_PHI', 'CHAM_CONG', 'MAY_THI_CONG', 'CHO_DUYET', 'TRAM_TRON', 'DAU_THAU', 'CONG_VIEC', 'NHAN_SU', 'CUOC_HOP', 'CAMERA', 'SAN_LUONG', 'AN_TOAN', 'BAN_VE', 'KHO_HO_SO', 'THI_NGHIEM'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export async function diaryConfirmDays(prisma: PrismaService): Promise<number> {
@@ -102,6 +103,8 @@ export class ReminderCenterService {
       ...(await cameraReminders(this.prisma, me, at)),
       // M23-1 (docs/56 mục 3.7): khung nhắc AN_TOAN — tài liệu an toàn bắt buộc chưa có bản duyệt (khi 368 đã đánh dấu loại bắt buộc).
       ...(await safetyReminders(this.prisma, me, at)),
+      // M31-2 (docs/64 mục 4.3): thí nghiệm đến ngày dự kiến (trước 1 ngày) và quá ngày chưa có kết quả.
+      ...(await qualityTestReminders(this.prisma, me, at)),
       // M21-7 (docs/54 mục 4.8): hao hụt thi công vượt cho phép theo tháng (chỉ huy trưởng, phòng vật tư); kiểm kê kho thiếu vượt cho phép (phòng vật tư, kế toán).
       ...(await lossReminders(this.prisma, me, at)),
       // M13-2 (docs/49 mục 6.7): thẻ chấm công chưa duyệt quá số ngày cấu hình (người có CHAM_CONG_DUYET).

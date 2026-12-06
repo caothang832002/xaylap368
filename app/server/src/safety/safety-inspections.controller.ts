@@ -11,6 +11,9 @@
 //   người phụ trách an toàn và chỉ huy trưởng.
 // - Chất thải, quan trắc: chỉ ghi nhận số liệu; quan trắc vượt ngưỡng nhập tay thì cảnh báo và gợi ý mở sự cố môi trường (M23-5).
 // Mọi truy vấn dữ liệu dự án đi qua lớp lọc phạm vi (forUser). Danh mục chất thải, thông số là CHUA-DOI-CHIEU (cấu hình anToan).
+// M31-2 (docs/64 mục 3.2, 10): bảng phiếu đổi tên thành FieldInspection dùng chung có `domain`. Đường dẫn an toàn chỉ thấy phiếu miền
+// AN_TOAN, MOI_TRUONG (dãy số KT-); phiếu chất lượng (KTCL-) ở src/quality/quality-inspections.controller.ts. Mẫu nhóm CHAT_LUONG dùng chung
+// các đường dẫn mẫu ở đây nhưng cần quyền CHAT_LUONG_MAU thay cho AN_TOAN_CAU_HINH, và không dùng được cho phiếu an toàn.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
@@ -21,7 +24,7 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { numberOf as issueNumberOf } from '../fieldwork/fieldwork-calc.js';
 import { seedPartyStatus } from '../fieldwork/party-status.js';
-import type { ChecklistItem, ChecklistTemplate, SafetyInspection, SafetyInspectionResult } from '../generated/prisma/client.js';
+import type { ChecklistItem, ChecklistTemplate, FieldInspection, FieldInspectionResult } from '../generated/prisma/client.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { safetyConfig, type SafetyConfig } from './safety-config.js';
@@ -44,9 +47,21 @@ const ItemInput = z.object({
   batBuocAnh: z.boolean().optional(),
   maPhapLy: zText(40),
 }).strict();
+const TEMPLATE_GROUPS = [...CHECKLIST_GROUPS, 'CHAT_LUONG'] as const;
+/** Miền an toàn – môi trường (dãy số KT-) của phiếu kiểm tra dùng chung. */
+const SAFETY_DOMAINS = ['AN_TOAN', 'MOI_TRUONG'] as const;
+const domainOfGroup = (group: string) => (group === 'VE_SINH_MOI_TRUONG' ? 'MOI_TRUONG' as const : 'AN_TOAN' as const);
+/** M31-2: quyền cấu hình mẫu theo nhóm — mẫu phiếu chất lượng do người có CHAT_LUONG_MAU lập (docs/64 mục 5). */
+function requireTemplatePermission(me: UserContext, group: string) {
+  if (group === 'CHAT_LUONG') {
+    if (!canAnywhere(me, 'CHAT_LUONG_MAU')) throw new ForbiddenException('Bạn không có quyền cấu hình mẫu phiếu kiểm tra chất lượng (cần CHAT_LUONG_MAU).');
+    return;
+  }
+  requirePermission(me, 'AN_TOAN_CAU_HINH', null);
+}
 const TemplateBody = {
   ten: z.string().trim().min(1, 'Phải có tên mẫu.').max(300),
-  nhom: z.enum(CHECKLIST_GROUPS),
+  nhom: z.enum(TEMPLATE_GROUPS),
   tanSuat: z.enum(INSPECTION_FREQUENCIES),
   apDung: z.enum(['MOI_DU_AN', 'DANH_SACH_DU_AN', 'LOAI_MAY']).optional(),
   duAnIds: z.array(zUuid).max(500).optional(),
@@ -128,7 +143,7 @@ const MeasurementInput = z.object({
 }).strict();
 
 type TemplateRow = ChecklistTemplate & { items: ChecklistItem[] };
-type InspectionRow = SafetyInspection & { results: SafetyInspectionResult[] };
+type InspectionRow = FieldInspection & { results: FieldInspectionResult[] };
 const WITH_ITEMS = { items: { orderBy: { sortOrder: 'asc' } } } as const;
 const WITH_RESULTS = { results: { orderBy: { sortOrder: 'asc' } } } as const;
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
@@ -152,14 +167,14 @@ export class SafetyInspectionsController {
 
   @Get('an-toan/mau-kiem-tra')
   async templates(@CurrentUser() me: UserContext, @Query('tatCa') all?: string) {
-    if (!canAnywhere(me, 'AN_TOAN_XEM') && !can(me, 'AN_TOAN_CAU_HINH', null)) throw new ForbiddenException('Bạn không có quyền xem mẫu kiểm tra.');
+    if (!canAnywhere(me, 'AN_TOAN_XEM') && !can(me, 'AN_TOAN_CAU_HINH', null) && !canAnywhere(me, 'CHAT_LUONG_XEM')) throw new ForbiddenException('Bạn không có quyền xem mẫu kiểm tra.');
     const rows = await this.prisma.checklistTemplate.findMany({ where: all === '1' ? {} : { status: 'HIEU_LUC' }, include: WITH_ITEMS, orderBy: [{ code: 'asc' }, { version: 'desc' }] });
     return rows.map((t) => this.templateOut(t));
   }
 
   @Get('an-toan/mau-kiem-tra/:id')
   async template(@CurrentUser() me: UserContext, @Param('id') id: string) {
-    if (!canAnywhere(me, 'AN_TOAN_XEM') && !can(me, 'AN_TOAN_CAU_HINH', null)) throw new ForbiddenException('Bạn không có quyền xem mẫu kiểm tra.');
+    if (!canAnywhere(me, 'AN_TOAN_XEM') && !can(me, 'AN_TOAN_CAU_HINH', null) && !canAnywhere(me, 'CHAT_LUONG_XEM')) throw new ForbiddenException('Bạn không có quyền xem mẫu kiểm tra.');
     const t = await this.templateOr404(id);
     const versions = await this.prisma.checklistTemplate.findMany({ where: { code: t.code }, orderBy: { version: 'desc' }, select: { id: true, version: true, status: true, activatedAt: true } });
     return { ...this.templateOut(t), cacPhienBan: versions.map((v) => ({ id: v.id, phienBan: v.version, trangThai: v.status, hieuLucLuc: v.activatedAt })) };
@@ -167,8 +182,8 @@ export class SafetyInspectionsController {
 
   @Post('an-toan/mau-kiem-tra')
   async createTemplate(@CurrentUser() me: UserContext, @Body() body: unknown) {
-    requirePermission(me, 'AN_TOAN_CAU_HINH', null);
     const input = parseInput(TemplateCreate, body);
+    requireTemplatePermission(me, input.nhom);
     try {
       const t = await this.prisma.$transaction(async (tx) => {
         if (await tx.checklistTemplate.findFirst({ where: { code: input.ma }, select: { id: true } })) throw new ConflictException(`Mã mẫu ${input.ma} đã có; sửa mẫu đang hiệu lực thì lập phiên bản mới.`);
@@ -186,10 +201,11 @@ export class SafetyInspectionsController {
   /** Sửa: chỉ phiên bản NHAP. Thay toàn bộ mục. */
   @Put('an-toan/mau-kiem-tra/:id')
   async updateTemplate(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
-    requirePermission(me, 'AN_TOAN_CAU_HINH', null);
     const before = await this.templateOr404(id);
+    requireTemplatePermission(me, before.group);
     if (before.status !== 'NHAP') throw new ConflictException('Chỉ sửa được mẫu đang nháp. Mẫu đang hiệu lực muốn sửa thì lập phiên bản mới.');
     const input = parseInput(TemplateUpdate, body);
+    if ((input.nhom === 'CHAT_LUONG') !== (before.group === 'CHAT_LUONG')) throw new BadRequestException('Không đổi được mẫu giữa nhóm chất lượng và nhóm an toàn – môi trường; lập mẫu mới.');
     const after = await this.prisma.$transaction(async (tx) => {
       await tx.checklistItem.deleteMany({ where: { templateId: id } });
       const r = await tx.checklistTemplate.update({ where: { id }, data: this.templateData(input), include: WITH_ITEMS });
@@ -202,8 +218,8 @@ export class SafetyInspectionsController {
   /** Cho hiệu lực: phiên bản hiệu lực cũ cùng mã chuyển NGUNG (phiếu cũ vẫn trỏ phiên bản cũ). */
   @Post('an-toan/mau-kiem-tra/:id/hieu-luc')
   async activateTemplate(@CurrentUser() me: UserContext, @Param('id') id: string) {
-    requirePermission(me, 'AN_TOAN_CAU_HINH', null);
     const before = await this.templateOr404(id);
+    requireTemplatePermission(me, before.group);
     if (before.status !== 'NHAP') throw new ConflictException('Chỉ cho hiệu lực mẫu đang nháp.');
     if (!before.items.length) throw new BadRequestException('Mẫu phải có ít nhất một mục kiểm tra.');
     const after = await this.prisma.$transaction(async (tx) => {
@@ -217,8 +233,8 @@ export class SafetyInspectionsController {
 
   @Post('an-toan/mau-kiem-tra/:id/ngung')
   async stopTemplate(@CurrentUser() me: UserContext, @Param('id') id: string) {
-    requirePermission(me, 'AN_TOAN_CAU_HINH', null);
     const before = await this.templateOr404(id);
+    requireTemplatePermission(me, before.group);
     if (before.status !== 'HIEU_LUC') throw new ConflictException('Chỉ ngừng được mẫu đang hiệu lực.');
     const after = await this.prisma.$transaction(async (tx) => {
       const r = await tx.checklistTemplate.update({ where: { id }, data: { status: 'NGUNG' }, include: WITH_ITEMS });
@@ -231,8 +247,8 @@ export class SafetyInspectionsController {
   /** Phiên bản mới (NHAP, chép các mục) từ phiên bản đã hiệu lực hoặc đã ngừng. Mỗi mã chỉ một bản nháp. */
   @Post('an-toan/mau-kiem-tra/:id/phien-ban-moi')
   async newTemplateVersion(@CurrentUser() me: UserContext, @Param('id') id: string) {
-    requirePermission(me, 'AN_TOAN_CAU_HINH', null);
     const t = await this.templateOr404(id);
+    requireTemplatePermission(me, t.group);
     if (t.status === 'NHAP') throw new ConflictException('Mẫu này đang nháp, sửa trực tiếp.');
     try {
       const r = await this.prisma.$transaction(async (tx) => {
@@ -343,9 +359,10 @@ export class SafetyInspectionsController {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
     requirePermission(me, 'AN_TOAN_XEM', projectId);
-    const rows = await scoped.safetyInspection.findMany({
+    const rows = await scoped.fieldInspection.findMany({
       where: {
         projectId,
+        domain: { in: [...SAFETY_DOMAINS] },
         ...(status === 'NHAP' || status === 'DA_GUI' ? { status } : {}),
         ...(CHECKLIST_GROUPS.includes(group as (typeof CHECKLIST_GROUPS)[number]) ? { group: group as (typeof CHECKLIST_GROUPS)[number] } : {}),
       },
@@ -385,6 +402,7 @@ export class SafetyInspectionsController {
       round = roundContaining(s, vnDay(inspectedAt))?.ngay ?? null;
     } else {
       tpl = await this.templateOr404(input.mauId as string);
+      if (tpl.group === 'CHAT_LUONG') throw new BadRequestException('Mẫu nhóm chất lượng dùng cho phiếu kiểm tra chất lượng, không dùng cho phiếu an toàn.');
       if (tpl.status !== 'HIEU_LUC') throw new BadRequestException('Mẫu kiểm tra chưa hiệu lực hoặc đã ngừng.');
       if (!templateAppliesTo(tpl, projectId)) throw new BadRequestException('Mẫu kiểm tra không áp cho dự án này.');
     }
@@ -392,10 +410,10 @@ export class SafetyInspectionsController {
     try {
       const row = await scoped.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId}::uuid FOR UPDATE`;
-        const seq = ((await tx.safetyInspection.aggregate({ where: { projectId }, _max: { seq: true } }))._max.seq ?? 0) + 1;
-        const r = await tx.safetyInspection.create({
+        const seq = ((await tx.fieldInspection.aggregate({ where: { projectId, domain: { in: [...SAFETY_DOMAINS] } }, _max: { seq: true } }))._max.seq ?? 0) + 1;
+        const r = await tx.fieldInspection.create({
           data: {
-            projectId, seq, number: numberOfInspection(seq), templateId: tpl.id, templateVersion: tpl.version, group: tpl.group, scheduleId, roundDate: round, inspectedAt,
+            projectId, seq, number: numberOfInspection(seq), domain: domainOfGroup(tpl.group), templateId: tpl.id, templateVersion: tpl.version, group: tpl.group, scheduleId, roundDate: round, inspectedAt,
             inspectorId: me.userId, syncKey: input.khoaDongBo, createdById: me.userId, ...header,
             results: { create: tpl.items.map((i) => ({ projectId, itemId: i.id, sortOrder: i.sortOrder })) },
           },
@@ -428,7 +446,7 @@ export class SafetyInspectionsController {
     const tpl = await this.templateOr404(before.templateId);
     const header = await this.headerData(scoped, before.projectId, input, tpl);
     await scoped.$transaction(async (tx) => {
-      const r = await tx.safetyInspection.update({ where: { id }, data: { ...header, ...(input.ngayGio ? { inspectedAt: input.ngayGio } : {}) } });
+      const r = await tx.fieldInspection.update({ where: { id }, data: { ...header, ...(input.ngayGio ? { inspectedAt: input.ngayGio } : {}) } });
       await writeAudit(tx, { entityType: 'SafetyInspection', entityId: id, action: 'SUA', projectId: before.projectId, userId: me.userId, before, after: r });
     });
     if (input.ketQua?.length) await this.saveResults(scoped, before, input.ketQua);
@@ -457,7 +475,7 @@ export class SafetyInspectionsController {
     const rate = passRateBasisPoints(before.results.map((r) => r.result));
     try {
       await scoped.$transaction(async (tx) => {
-        const n = await tx.safetyInspection.updateMany({ where: { id, status: 'NHAP' }, data: { status: 'DA_GUI', submittedAt: new Date(), passRate: rate } });
+        const n = await tx.fieldInspection.updateMany({ where: { id, status: 'NHAP' }, data: { status: 'DA_GUI', submittedAt: new Date(), passRate: rate } });
         if (n.count === 0) throw new AlreadySubmitted();
         const failed = before.results.filter((r) => r.result === 'KHONG_DAT' && !r.siteIssueId);
         if (failed.length) await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${before.projectId}::uuid FOR UPDATE`;
@@ -467,7 +485,7 @@ export class SafetyInspectionsController {
           seq += 1;
           const issue = await tx.siteIssue.create({ data: this.issueData(config, before, item, r, seq, me.userId) });
           await seedPartyStatus(tx, before.projectId, 'TON_TAI', issue.id);
-          await tx.safetyInspectionResult.update({ where: { id: r.id }, data: { siteIssueId: issue.id } });
+          await tx.fieldInspectionResult.update({ where: { id: r.id }, data: { siteIssueId: issue.id } });
           await writeAudit(tx, { entityType: 'SiteIssue', entityId: issue.id, action: 'MO', projectId: before.projectId, userId: me.userId, after: issue });
         }
         await lockEvidence(tx, INSPECTION_PHOTO, id);
@@ -584,7 +602,7 @@ export class SafetyInspectionsController {
 
   /** Phiên bản đang hiệu lực của mã mẫu, áp cho dự án. */
   private async activeTemplate(code: string, projectId: string): Promise<TemplateRow> {
-    const t = await this.prisma.checklistTemplate.findFirst({ where: { code, status: 'HIEU_LUC' }, include: WITH_ITEMS, orderBy: { version: 'desc' } });
+    const t = await this.prisma.checklistTemplate.findFirst({ where: { code, status: 'HIEU_LUC', group: { not: 'CHAT_LUONG' } }, include: WITH_ITEMS, orderBy: { version: 'desc' } });
     if (!t) throw new BadRequestException(`Mẫu kiểm tra ${code} chưa có phiên bản hiệu lực.`);
     if (!templateAppliesTo(t, projectId)) throw new BadRequestException(`Mẫu kiểm tra ${code} không áp cho dự án này.`);
     return t;
@@ -594,7 +612,7 @@ export class SafetyInspectionsController {
   private async doneRounds(scoped: ScopedPrisma, scheduleIds: string[]): Promise<Map<string, Set<string>>> {
     const out = new Map<string, Set<string>>();
     if (!scheduleIds.length) return out;
-    const rows = await scoped.safetyInspection.findMany({ where: { scheduleId: { in: scheduleIds }, status: 'DA_GUI', roundDate: { not: null } }, select: { scheduleId: true, roundDate: true } });
+    const rows = await scoped.fieldInspection.findMany({ where: { scheduleId: { in: scheduleIds }, status: 'DA_GUI', roundDate: { not: null } }, select: { scheduleId: true, roundDate: true } });
     for (const r of rows) {
       const set = out.get(r.scheduleId as string) ?? new Set<string>();
       set.add(iso(r.roundDate) as string);
@@ -660,8 +678,8 @@ export class SafetyInspectionsController {
     if (partnerIds.length && (await this.prisma.partner.count({ where: { id: { in: partnerIds } } })) !== partnerIds.length) throw new BadRequestException('Đối tác chịu trách nhiệm không tồn tại.');
     await scoped.$transaction(async (tx) => {
       for (const r of results) {
-        const row = byItem.get(r.mucId) as SafetyInspectionResult;
-        await tx.safetyInspectionResult.update({
+        const row = byItem.get(r.mucId) as FieldInspectionResult;
+        await tx.fieldInspectionResult.update({
           where: { id: row.id },
           data: {
             ...(r.ketQua !== undefined ? { result: r.ketQua } : {}),
@@ -675,7 +693,7 @@ export class SafetyInspectionsController {
     });
   }
 
-  private issueData(config: SafetyConfig, ins: SafetyInspection, item: ChecklistItem, r: SafetyInspectionResult, seq: number, userId: string) {
+  private issueData(config: SafetyConfig, ins: FieldInspection, item: ChecklistItem, r: FieldInspectionResult, seq: number, userId: string) {
     const title = item.content.length > 300 ? `${item.content.slice(0, 297)}...` : item.content;
     return {
       projectId: ins.projectId, seq, number: issueNumberOf('TT', seq), kind: issueKindOfGroup(ins.group), severity: item.severity, title,
@@ -724,9 +742,9 @@ export class SafetyInspectionsController {
 
   private async findBySyncKey(scoped: ScopedPrisma, me: UserContext, projectId: string, syncKey: string) {
     // Tra không qua lớp lọc để phát hiện khóa trùng của người khác, nhưng chỉ trả nội dung khi đúng người lập, đúng dự án.
-    const existing = await this.prisma.safetyInspection.findUnique({ where: { syncKey }, select: { id: true, createdById: true, projectId: true } });
+    const existing = await this.prisma.fieldInspection.findUnique({ where: { syncKey }, select: { id: true, createdById: true, projectId: true, domain: true } });
     if (!existing) return null;
-    if (existing.createdById !== me.userId || existing.projectId !== projectId) throw new ConflictException('Khóa đồng bộ đã được dùng cho một phiếu kiểm tra khác.');
+    if (existing.createdById !== me.userId || existing.projectId !== projectId || existing.domain === 'CHAT_LUONG') throw new ConflictException('Khóa đồng bộ đã được dùng cho một phiếu kiểm tra khác.');
     return { ...(await this.view(await this.inspectionOr404(scoped, existing.id), me)), daCo: true };
   }
 
@@ -756,8 +774,8 @@ export class SafetyInspectionsController {
   }
 
   private async inspectionOr404(scoped: ScopedPrisma, id: string): Promise<InspectionRow> {
-    const r = zUuid.safeParse(id).success ? await scoped.safetyInspection.findUnique({ where: { id }, include: WITH_RESULTS }) : null;
-    if (!r) throw new NotFoundException('Không tìm thấy phiếu kiểm tra.');
+    const r = zUuid.safeParse(id).success ? await scoped.fieldInspection.findUnique({ where: { id }, include: WITH_RESULTS }) : null;
+    if (!r || r.domain === 'CHAT_LUONG') throw new NotFoundException('Không tìm thấy phiếu kiểm tra.');
     return r;
   }
 }

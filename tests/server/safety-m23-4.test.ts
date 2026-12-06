@@ -180,7 +180,7 @@ describe.skipIf(!hasDatabase)('M23-4: kiểm tra an toàn qua API (PostgreSQL)',
     const issues = await t.prisma.siteIssue.findMany({ where: { projectId, sourceType: 'KIEM_TRA_AN_TOAN' }, orderBy: { seq: 'asc' } });
     expect(issues).toHaveLength(2);
     const config = DEFAULT_SAFETY_CONFIG;
-    const inspected = await t.prisma.safetyInspection.findUniqueOrThrow({ where: { id: ins.id } });
+    const inspected = await t.prisma.fieldInspection.findUniqueOrThrow({ where: { id: ins.id } });
     expect(issues.map((i) => [i.kind, i.severity])).toEqual([['MOI_TRUONG', 'NHE'], ['MOI_TRUONG', 'NGHIEM_TRONG']]);
     expect(issues[0]!.dueDate).toEqual(issueDueDate(config, 'NHE', inspected.inspectedAt));
     expect(issues[1]!.dueDate).toEqual(issueDueDate(config, 'NGHIEM_TRONG', inspected.inspectedAt));

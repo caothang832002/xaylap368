@@ -659,7 +659,7 @@ export class TimesheetsController {
     // Ngày thẻ theo giờ Việt Nam: [00:00, 24:00) +07.
     const from = new Date(sheet.date.getTime() - 7 * 3600_000);
     const to = new Date(from.getTime() + 24 * 3600_000);
-    const failed = await this.prisma.safetyInspection.findMany({
+    const failed = await this.prisma.fieldInspection.findMany({
       where: { projectId: sheet.projectId, machineId: { in: [...machineIds] }, status: 'DA_GUI', inspectedAt: { gte: from, lt: to }, results: { some: { result: 'KHONG_DAT' } } },
       select: { machineId: true, number: true }, orderBy: { inspectedAt: 'asc' },
     });

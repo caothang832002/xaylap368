@@ -107,7 +107,8 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
   // M23-4 (docs/56 mục 3.4): ảnh có dấu của phiếu kiểm tra an toàn (ảnh từng mục không đạt).
   SafetyInspection: {
     permission: 'KIEM_TRA_AN_TOAN_LAP',
-    projectOf: async (s, id) => (await s.safetyInspection.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+    // M31-2: bảng chung — phiếu chất lượng đính ảnh qua loại QualityInspection (quyền CHAT_LUONG_LAP).
+    projectOf: async (s, id) => { const r = await s.fieldInspection.findUnique({ where: { id }, select: { projectId: true, domain: true } }); return r && r.domain !== 'CHAT_LUONG' ? r.projectId : null; },
   },
   // M23-5 (docs/56 mục 3.5): ảnh có dấu của sự cố (người báo, người xử lý).
   SafetyEvent: {

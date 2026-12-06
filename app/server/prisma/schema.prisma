@@ -198,6 +198,8 @@ enum PartnerRole {
   THAU_PHU
   NHA_CUNG_CAP
   NGAN_HANG
+  /// M31-2 (docs/64 mục 3.3): phòng thí nghiệm thuê ngoài.
+  PHONG_THI_NGHIEM
 }
 
 /// ORG-02: đối tác; một đối tác nhiều vai trò. isInternal = pháp nhân 368 (dùng cho báo cáo liên danh).
@@ -2763,6 +2765,10 @@ enum SiteIssueSourceType {
   SU_CO_AN_TOAN
   /// M23-5: xác nhận quan sát từ nguồn ngoài (sourceId = SafetyObservation.id).
   CAMERA
+  /// M31-2: phiếu kiểm tra chất lượng KHONG_DAT tự mở khi cấu hình chatLuong.tuMoNcrKhiKhongDat bật (sourceId = FieldInspection.id).
+  KIEM_TRA_CHAT_LUONG
+  /// M31-2: dành cho NCR mở từ kết quả thí nghiệm KHONG_DAT (sourceId = QualityTestResult.id) — mở tay ở M31-3.
+  THI_NGHIEM
 }
 
 // ---------------------------------------------------------------- M27-3 (docs/58 mục F.3, F.4): trạng thái theo từng bên
@@ -10988,6 +10994,8 @@ enum ChecklistGroup {
   DIEN
   GIAN_GIAO
   TRUOC_KHI_LAM
+  /// M31-2 (docs/64 mục 3.2): mẫu phiếu kiểm tra chất lượng (quyền CHAT_LUONG_MAU).
+  CHAT_LUONG
 }
 
 enum InspectionFrequency {
@@ -11089,8 +11097,24 @@ enum InspectionResultValue {
   KHONG_AP_DUNG
 }
 
-/// Phiếu kiểm tra an toàn, vệ sinh môi trường (số KT-0001 theo dự án). Đã gửi thì không sửa; ghi bổ sung bằng phiếu mới.
-model SafetyInspection {
+/// M31-2 (docs/64 mục 3.2, 10): miền của phiếu kiểm tra hiện trường dùng chung.
+enum InspectionDomain {
+  AN_TOAN
+  MOI_TRUONG
+  CHAT_LUONG
+}
+
+/// M31-2: kết quả chung của phiếu kiểm tra chất lượng do người kiểm tra chọn (máy chỉ gợi ý).
+enum QualityInspectionOutcome {
+  DAT
+  DAT_CO_DIEU_KIEN
+  KHONG_DAT
+}
+
+/// Phiếu kiểm tra hiện trường dùng chung (M23-4 lập với tên SafetyInspection; M31-2 đổi tên thành bảng chung có `domain`).
+/// Số phiếu theo tiền tố của miền: KT-0001 cho an toàn – môi trường, KTCL-0001 cho chất lượng (mỗi dãy đánh số riêng theo dự án).
+/// Đã gửi thì không sửa; ghi bổ sung bằng phiếu mới.
+model FieldInspection {
   id                String                 @id @default(uuid()) @db.Uuid
   projectId         String                 @db.Uuid
   seq               Int
@@ -11118,16 +11142,37 @@ model SafetyInspection {
   createdById       String                 @db.Uuid
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
+  /// M31-2: miền của phiếu. Phiếu M23 cũ: AN_TOAN, nhóm VE_SINH_MOI_TRUONG → MOI_TRUONG.
+  domain            InspectionDomain       @default(AN_TOAN)
+  // ---- Cột riêng chất lượng (chỉ dùng khi domain = CHAT_LUONG; vị trí/đợt ghi ở `area`)
+  qualityPlanItemId String?                @db.Uuid
+  /// Dòng BOQ (khóa ổn định BoqLine.lineKey).
+  boqLineKey        String?                @db.Uuid
+  /// Khối lượng được kiểm của đợt này.
+  checkedQty        Decimal?               @db.Decimal(20, 4)
+  checkedQtyUnit    String?
+  /// Lý trình (chữ, ví dụ "Km12+300 – Km12+450").
+  chainage          String?
+  /// Thiết bị đo đã dùng (ToolItem). Cảnh báo hiệu chuẩn nối ở M31-11.
+  toolItemIds       String[]               @default([]) @db.Uuid
+  supervisorInvited Boolean?
+  outcome           QualityInspectionOutcome?
+  /// Cảnh báo ghi vào phiếu lúc lập, sửa, gửi (điểm dừng chưa chấp thuận — PL-77; thiết bị đo — PL-55; chỉ CANH_BAO).
+  warnings          String[]               @default([])
+  /// Tồn tại chất lượng tự mở khi KHONG_DAT và cấu hình chatLuong.tuMoNcrKhiKhongDat bật (M31-3 mở rộng thành NCR).
+  ncrIssueId        String?                @unique @db.Uuid
 
-  results SafetyInspectionResult[]
+  results FieldInspectionResult[]
 
-  @@unique([projectId, seq])
+  @@unique([projectId, number])
+  @@index([projectId, domain, status])
   @@index([projectId, status])
   @@index([scheduleId, roundDate])
+  @@index([qualityPlanItemId])
 }
 
-/// Kết quả từng mục của phiếu kiểm tra.
-model SafetyInspectionResult {
+/// Kết quả từng mục của phiếu kiểm tra (bảng chung, M31-2 đổi tên từ SafetyInspectionResult).
+model FieldInspectionResult {
   id                   String                 @id @default(uuid()) @db.Uuid
   projectId            String                 @db.Uuid
   inspectionId         String                 @db.Uuid
@@ -11141,7 +11186,7 @@ model SafetyInspectionResult {
   responsiblePartnerId String?                @db.Uuid
   siteIssueId          String?                @unique @db.Uuid
 
-  inspection SafetyInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  inspection FieldInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
 
   @@unique([inspectionId, itemId])
   @@index([projectId])
@@ -11837,8 +11882,10 @@ model QualityHoldRelease {
   /// Vị trí/đợt (chữ, ví dụ "trụ T3 — đợt 2"); so khớp không phân biệt hoa thường, khoảng trắng thừa.
   location           String
   locationKey        String
-  /// Biên bản nghiệm thu M3 liên quan (tùy chọn). Phiếu kiểm tra chất lượng liên quan: thêm ở M31-2.
+  /// Biên bản nghiệm thu M3 liên quan (tùy chọn).
   acceptanceRecordId String?           @db.Uuid
+  /// M31-2: phiếu kiểm tra chất lượng liên quan (FieldInspection domain CHAT_LUONG, tùy chọn).
+  fieldInspectionId  String?           @db.Uuid
   result             QualityHoldResult
   reason             String?
   decidedAt          DateTime
@@ -11912,4 +11959,98 @@ enum EmbeddingSegmentKind {
   ANH
   AM_THANH
   VIDEO
+}
+
+// ---------------------------------------------------------------- M31-2 (docs/64 mục 3.3, 4.3): thí nghiệm
+
+enum QualityTestStatus {
+  DA_LAY_MAU
+  DA_GUI
+  CO_KET_QUA
+  HUY
+}
+
+/// Kết luận của người có CHAT_LUONG_KET_LUAN (máy chỉ gợi ý).
+enum QualityTestConclusion {
+  DAT
+  KHONG_DAT
+  CHO_DANH_GIA_THEM
+}
+
+/// Mẫu thí nghiệm (số TN-0001 theo dự án). Lập khi lấy mẫu; hệ thống sinh dòng kết quả cho mỗi tuổi của loại thí nghiệm.
+model QualityTest {
+  id                    String            @id @default(uuid()) @db.Uuid
+  projectId             String            @db.Uuid
+  seq                   Int
+  number                String
+  wbsNodeId             String?           @db.Uuid
+  planItemId            String?           @db.Uuid
+  testTypeId            String            @db.Uuid
+  /// Số hiệu mẫu/tổ mẫu (chữ).
+  sampleCode            String
+  sampledOn             DateTime          @db.Date
+  sampleLocation        String
+  chainage              String?
+  representativeQty     Decimal?          @db.Decimal(20, 4)
+  representativeUnit    String?
+  /// Hồ sơ vật liệu (thí nghiệm vật liệu đầu vào, PL-06).
+  materialDossierId     String?           @db.Uuid
+  /// Mẻ trộn hoặc vé giao trạm trộn M16 (chữ, tùy chọn).
+  mixRef                String?
+  /// Phòng thí nghiệm thuê ngoài (Partner vai trò PHONG_THI_NGHIEM); trống + labInternal = phòng thí nghiệm hiện trường của 368.
+  labPartnerId          String?           @db.Uuid
+  labInternal           Boolean           @default(false)
+  samplerName           String?
+  samplerUserId         String?           @db.Uuid
+  supervisorWitnessed   Boolean           @default(false)
+  supervisorWitnessName String?
+  status                QualityTestStatus @default(DA_LAY_MAU)
+  note                  String?
+  cancelReason          String?
+  createdById           String            @db.Uuid
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  results QualityTestResult[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+  @@index([planItemId])
+  @@index([materialDossierId])
+}
+
+/// Kết quả theo tuổi. Ngày dự kiến = ngày lấy mẫu + tuổi (ngày lịch). Đã kết luận thì không sửa; đính chính = dòng mới thay thế
+/// (supersedesId), dòng cũ giữ và gạch (supersededAt).
+model QualityTestResult {
+  id               String                 @id @default(uuid()) @db.Uuid
+  projectId        String                 @db.Uuid
+  testId           String                 @db.Uuid
+  /// Tuổi (ngày); null = thí nghiệm một lần.
+  ageDays          Int?
+  expectedDate     DateTime               @db.Date
+  resultDate       DateTime?              @db.Date
+  value            Decimal?               @db.Decimal(20, 4)
+  /// Yêu cầu thiết kế do người nhập: ">=", "<=", "TRONG_KHOANG"; trống = không so.
+  requirementOp    String?
+  requirementMin   Decimal?               @db.Decimal(20, 4)
+  requirementMax   Decimal?               @db.Decimal(20, 4)
+  conclusion       QualityTestConclusion?
+  /// Gợi ý của máy chốt lúc kết luận (DAT, KHONG_DAT, KHONG_SO).
+  suggestionAtConclusion String?
+  labReportNo      String?
+  /// Tệp phiếu kết quả (Attachment entityType QualityTest) — bắt buộc khi kết luận.
+  attachmentId     String?                @db.Uuid
+  concludedById    String?                @db.Uuid
+  concludedAt      DateTime?
+  supersedesId     String?                @unique @db.Uuid
+  supersededAt     DateTime?
+  correctionReason String?
+  enteredById      String?                @db.Uuid
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  test QualityTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@index([testId])
+  @@index([projectId, expectedDate])
 }
