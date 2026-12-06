@@ -305,3 +305,118 @@ export function slipBody(projectId: string, d: SlipDraft): Record<string, unknow
 export function valueText(value: string | null | undefined, format: (v: string) => string): string {
   return value === null || value === undefined ? NO_PRICE_TEXT : format(value);
 }
+
+// ------------------------------------------------------------ M31-12b: kiểm kê bằng quét, biên bản hỏng – mất, ký vẽ
+
+export const COUNT_CONDITION_LABELS: Record<string, string> = { TOT: 'Tốt', CAN_SUA: 'Cần sửa', DANG_SUA: 'Đang sửa', HONG: 'Hỏng' };
+export const DISPOSITION_LABELS: Record<string, string> = {
+  SUA: 'Sửa', THANH_LY: 'Thanh lý', DE_NGHI_BOI_THUONG: 'Đề nghị bồi thường (chỉ ghi nhận)', KHONG_XU_LY: 'Không xử lý',
+};
+
+export interface StocktakeLineRow {
+  id: string;
+  loaiId: string;
+  maLoai?: string;
+  tenLoai?: string;
+  donVi?: string;
+  theoDoi?: string;
+  caiId: string | null;
+  maCai?: string;
+  maQr?: string | null;
+  thuaHoacSaiCho: boolean;
+  viTriHeThong: string | null;
+  soDuKien: string;
+  tinhTrangDuKien: string | null;
+  coMat: boolean | null;
+  tinhTrangThucTe: string | null;
+  soDem: string | null;
+  chenhLech: string | null;
+  ghiChu: string | null;
+}
+export interface StocktakeFull extends StocktakeRow {
+  toKiemKe: string[];
+  nguoiTrinhId: string | null;
+  nguoiDuyetId: string | null;
+  tongHop: { soDong: number; chuaDem: number; thieu: number; thua: number };
+  dong: StocktakeLineRow[];
+}
+
+/** Ô đếm đang sửa trên màn hình, chưa gửi máy chủ. Cái: coMat + tình trạng; lô: soDem. */
+export interface CountEdit {
+  coMat?: boolean;
+  tinhTrang?: string | null;
+  soDem?: string;
+}
+
+/** Thân gọi POST /cong-cu/kiem-ke/:id/dem: chỉ gửi dòng đã sửa; mã quét giữ nguyên thứ tự, bỏ trùng. */
+export function countBody(edits: Readonly<Record<string, CountEdit>>, scans: readonly string[]): { dong: Record<string, unknown>[]; quet: { maQr: string }[] } {
+  const dong = Object.entries(edits)
+    .filter(([, e]) => e.coMat !== undefined || e.tinhTrang !== undefined || (e.soDem !== undefined && e.soDem.trim() !== ''))
+    .map(([dongId, e]) => ({
+      dongId,
+      ...(e.coMat !== undefined ? { coMat: e.coMat } : {}),
+      ...(e.tinhTrang !== undefined ? { tinhTrang: e.tinhTrang || null } : {}),
+      ...(e.soDem !== undefined && e.soDem.trim() !== '' ? { soDem: e.soDem.trim().replace(',', '.') } : {}),
+    }));
+  return { dong, quet: [...new Set(scans)].map((maQr) => ({ maQr })) };
+}
+
+/** Vấn đề thấy trước khi lưu số đếm: số đếm của lô phải là số không âm (máy chủ vẫn kiểm lại). */
+export function countProblems(edits: Readonly<Record<string, CountEdit>>): string[] {
+  return Object.entries(edits)
+    .filter(([, e]) => e.soDem !== undefined && e.soDem.trim() !== '' && !/^\d+([.,]\d{1,4})?$/.test(e.soDem.trim()))
+    .map(([id]) => `Dòng ${id}: số đếm phải là số không âm, tối đa 4 chữ số lẻ.`);
+}
+
+/** Chênh lệch hiển thị: "Thiếu 2", "Thừa 1", "Khớp", hoặc "Chưa đếm". */
+export function diffText(diff: string | null): string {
+  if (diff === null || diff === undefined) return 'Chưa đếm';
+  const n = Number(diff);
+  if (n === 0) return 'Khớp';
+  return n < 0 ? `Thiếu ${Math.abs(n)}` : `Thừa ${n}`;
+}
+
+/** Người đếm một mình không tự duyệt được (docs/64 mục 4.7); máy chủ vẫn chặn, đây chỉ để nút hiện đúng lời nhắc. */
+export function soleCounterBlocked(counters: readonly string[], meId: string | undefined): boolean {
+  return !!meId && counters.length > 0 && counters.every((c) => c === meId);
+}
+
+export interface IncidentDraft {
+  loai: 'HONG' | 'MAT';
+  caiId: string;
+  loaiId: string;
+  khoaViTri: string;
+  soLuong: string;
+  ngayPhatHien: string;
+  moTa: string;
+  nguyenNhan: string;
+  ghiChu: string;
+}
+export function incidentProblems(d: IncidentDraft): string[] {
+  const out: string[] = [];
+  if (!d.caiId && !d.loaiId) out.push('Chọn công cụ (quét tem hoặc gõ mã).');
+  if (d.loaiId && !d.caiId) {
+    if (!d.khoaViTri) out.push('Chọn lô đang có công cụ hỏng hoặc mất.');
+    if (!/^\d+([.,]\d{1,4})?$/.test(d.soLuong.trim()) || Number(d.soLuong.replace(',', '.')) <= 0) out.push('Số lượng phải là số lớn hơn 0.');
+  }
+  if (!d.ngayPhatHien) out.push('Chọn ngày phát hiện.');
+  if (!d.moTa.trim()) out.push('Mô tả không được để trống.');
+  return out;
+}
+export function incidentBody(d: IncidentDraft): Record<string, unknown> {
+  return {
+    loai: d.loai,
+    caiId: d.caiId || null,
+    loaiId: d.caiId ? null : d.loaiId || null,
+    ...(!d.caiId ? { soLuong: d.soLuong.trim().replace(',', '.'), khoaViTri: d.khoaViTri || null } : {}),
+    ngayPhatHien: d.ngayPhatHien,
+    moTa: d.moTa.trim(),
+    nguyenNhan: d.nguyenNhan.trim() || null,
+    ghiChu: d.ghiChu.trim() || null,
+  };
+}
+
+/** Tên tệp ảnh chữ ký vẽ trên màn hình: gắn số phiếu để phân biệt trong hồ sơ đính kèm. */
+export function signatureFileName(slipNumber: string): string {
+  return `chu-ky-${slipNumber.replace(/[^A-Za-z0-9-]/g, '')}.png`;
+}

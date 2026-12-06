@@ -5,8 +5,9 @@
 // - Mọi quy tắc (một vị trí, không cấp đồ hỏng/mất/đang chuyển, quyền, che giá) do máy chủ M31-10, M31-11 quyết; trang hiển thị điều máy chủ
 //   trả và lỗi nguyên văn. Giá trị null được hiển thị "Không có quyền xem giá"; không có phép tính tiền ở giao diện.
 // - Quét tem dùng BarcodeDetector của trình duyệt khi có; không có thì ô gõ mã — không thêm thư viện quét.
-// - Việc còn lại (M31-12b): ký vẽ trên màn hình, chụp phiếu giấy, kiểm kê bằng quét, khối "Công cụ đang giữ" ở công nhân – tổ đội – nhân viên,
-//   Quản trị → Công cụ dụng cụ, điều chuyển giữa kho – dự án.
+// - M31-12b (làn S 07/12): ký vẽ trên màn hình và chụp phiếu giấy (ANH_CHU_KY), kiểm kê bằng quét (đếm, trình, duyệt, hủy), lập và xác nhận
+//   biên bản hỏng – mất. Việc còn lại (M31-12c): điều chuyển hai bước, khối "Công cụ đang giữ" ở công nhân – tổ đội – nhân viên,
+//   Quản trị → Công cụ dụng cụ, dữ liệu giả lập.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { ActionButton, canDo, errorText, Status, useLoad, type Me } from '../components/common';
@@ -18,10 +19,11 @@ import { formatDate, formatMoney, formatQuantity } from '../format';
 import { href } from '../router';
 import { vnToday } from '../safety/model';
 import {
-  CALIBRATION_STATE_TONES, calibrationQueue, COMPENSATION_NOTE, CONDITION_LABELS, INCIDENT_KIND_LABELS, INCIDENT_STATUS_LABELS, isToolTab, itemQuery, locationText,
+  CALIBRATION_STATE_TONES, calibrationQueue, COMPENSATION_NOTE, CONDITION_LABELS, COUNT_CONDITION_LABELS, countBody, countProblems, diffText, DISPOSITION_LABELS,
+  incidentBody, incidentProblems, signatureFileName, soleCounterBlocked, INCIDENT_KIND_LABELS, INCIDENT_STATUS_LABELS, isToolTab, itemQuery, locationText,
   LOCATION_LABELS, SIGN_METHOD_LABELS, SLIP_KIND_LABELS, SLIP_STATUS_LABELS, slipBody, slipProblems, stampPages, stampValue, STOCKTAKE_STATUS_LABELS, TOOL_TAB_LABELS, TOOL_TABS,
   toolCodeFromScan, TRACKING_LABELS, VALUE_NOTE, valueText,
-  type IncidentRow, type MyTools, type SlipDraft, type SlipDraftLine, type SlipRow, type StocktakeRow, type ToolItemRow, type ToolLotRow, type ToolTab, type ToolTypeRow, type ValueView,
+  type CountEdit, type IncidentDraft, type IncidentRow, type MyTools, type SlipDraft, type SlipDraftLine, type SlipRow, type StocktakeFull, type StocktakeRow, type ToolItemRow, type ToolLotRow, type ToolTab, type ToolTypeRow, type ValueView,
 } from '../tools/model';
 
 type Can = (permission: string) => boolean;
@@ -36,8 +38,8 @@ export function ToolsPage({ projectId, tab }: { projectId: string; tab: ToolTab 
       <Tabs label="Các phần của Công cụ dụng cụ" active={active} items={TOOL_TABS.filter((t) => t !== 'gia-tri' || can('CONG_CU_XEM_GIA')).map((t) => ({ id: t, label: TOOL_TAB_LABELS[t], href: href(`du-an/${projectId}/cong-cu/${t}`) }))} />
       {active === 'dang-o-dau' && <WhereTab projectId={projectId} />}
       {active === 'phieu' && <SlipsTab projectId={projectId} can={can} meId={me.data?.id} />}
-      {active === 'kiem-ke' && <StocktakesTab projectId={projectId} />}
-      {active === 'bien-ban' && <IncidentsTab projectId={projectId} />}
+      {active === 'kiem-ke' && <StocktakesTab projectId={projectId} can={can} meId={me.data?.id} />}
+      {active === 'bien-ban' && <IncidentsTab projectId={projectId} can={can} />}
       {active === 'hieu-chuan' && <CalibrationTab projectId={projectId} can={can} />}
       {active === 'danh-muc' && <CatalogTab projectId={projectId} />}
       {active === 'gia-tri' && <ValueTab projectId={projectId} />}
@@ -276,6 +278,7 @@ function SlipDetail({ id, canIssue, onClose, onChanged, mine = false }: { id: st
               )}
               {canIssue && (s.trangThai === 'NHAP' || s.trangThai === 'CHO_KY_NHAN') && <Button variant="nguy-hiem" onClick={() => setCancelling(true)}>Hủy phiếu</Button>}
             </div>
+            {(mine || canIssue) && s.trangThai === 'CHO_KY_NHAN' && s.loai === 'CAP_PHAT' && <SignaturePad slip={s} onSigned={done} />}
             {cancelling && (
               <div>
                 <TextArea label="Lý do hủy phiếu" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -377,7 +380,7 @@ function SlipForm({ projectId, meId, onClose, onSaved }: { projectId: string; me
         ))}
       </ul>
       <TextArea label="Ghi chú" value={d.ghiChu} onChange={(e) => setD({ ...d, ghiChu: e.target.value })} />
-      <Notice tone="tin" passive>Lưu xong là phiếu nháp. Phiếu cấp phát phải gửi ký nhận; chỉ khi hoàn tất mới ghi vị trí mới của công cụ. Ký vẽ trên màn hình và chụp phiếu giấy làm ở việc M31-12b.</Notice>
+      <Notice tone="tin" passive>Lưu xong là phiếu nháp. Phiếu cấp phát phải gửi ký nhận; chỉ khi hoàn tất mới ghi vị trí mới của công cụ. Người nhận có thể ký vẽ trên màn hình hoặc chụp phiếu giấy ở phần chi tiết phiếu.</Notice>
       {problems.length > 0 && <ul className="ui-chu-loi" aria-label="Còn thiếu">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       {error && <Notice tone="loi">{error}</Notice>}
     </Dialog>
@@ -386,26 +389,142 @@ function SlipForm({ projectId, meId, onClose, onSaved }: { projectId: string; me
 
 // ------------------------------------------------------------ Kiểm kê, biên bản
 
-function StocktakesTab({ projectId }: { projectId: string }) {
+function StocktakesTab({ projectId, can, meId }: { projectId: string; can: Can; meId: string | undefined }) {
   const list = useLoad(() => api.get<StocktakeRow[]>(`/cong-cu/kiem-ke?projectId=${projectId}`), [projectId]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = async () => {
+    setOpening(true);
+    setError(null);
+    try {
+      const created = await api.post<StocktakeRow>('/cong-cu/kiem-ke', { projectId, ngay: vnToday() });
+      list.reload();
+      setOpenId(created.id);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setOpening(false);
+    }
+  };
   const columns: Column<StocktakeRow>[] = [
-    { key: 'so', header: 'Số phiên', render: (r) => <strong>{r.so}</strong> },
+    { key: 'so', header: 'Số phiên', render: (r) => <Button small variant="chu" onClick={() => setOpenId(r.id)}>{r.so}</Button> },
     { key: 'ngay', header: 'Ngày', render: (r) => formatDate(r.ngay) },
     { key: 'trang-thai', header: 'Trạng thái', render: (r) => <StatusBadge tone={r.trangThai === 'DA_DUYET' ? 'dat' : r.trangThai === 'CHO_DUYET' ? 'cho' : 'nhap'}>{STOCKTAKE_STATUS_LABELS[r.trangThai] ?? r.trangThai}</StatusBadge> },
     { key: 'ghi-chu', header: 'Ghi chú', wide: true, render: (r) => r.lyDoHuy ?? r.ghiChu ?? '—' },
   ];
   return (
-    <Card title="Phiên kiểm kê">
-      <Notice tone="tin" passive>Danh sách các phiên kiểm kê của dự án. Đếm bằng quét tem trên điện thoại làm ở việc M31-12b; hiện lập và đếm qua máy chủ.</Notice>
+    <Card title="Phiên kiểm kê" actions={can('CONG_CU_CAP_PHAT') ? <Button disabled={opening} onClick={() => void open()}>Mở phiên kiểm kê</Button> : undefined}>
+      <Notice tone="tin" passive>Mở phiên là chụp danh sách công cụ dự kiến của dự án (cả đồ đang giao cho người, tổ đội). Đếm bằng quét tem hoặc nhập số, rồi trình duyệt.</Notice>
+      {error && <Notice tone="loi">{error}</Notice>}
       <Status state={list}>{(rows) => <DataTable caption="Phiên kiểm kê công cụ" columns={columns} rows={rows} rowKey={(r) => r.id} empty={{ title: "Chưa có phiên kiểm kê nào." }} />}</Status>
+      {openId && <StocktakeDetail id={openId} can={can} meId={meId} onClose={() => setOpenId(null)} onChanged={list.reload} />}
     </Card>
   );
 }
 
-function IncidentsTab({ projectId }: { projectId: string }) {
+function StocktakeDetail({ id, can, meId, onClose, onChanged }: { id: string; can: Can; meId: string | undefined; onClose: () => void; onChanged: () => void }) {
+  const st = useLoad(() => api.get<StocktakeFull>(`/cong-cu/kiem-ke/${id}`), [id]);
+  const [edits, setEdits] = useState<Record<string, CountEdit>>({});
+  const [scans, setScans] = useState<string[]>([]);
+  const [reason, setReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const patch = (lineId: string, p: CountEdit) => setEdits((x) => ({ ...x, [lineId]: { ...x[lineId], ...p } }));
+  const problems = countProblems(edits);
+  const reloadAll = () => { st.reload(); onChanged(); };
+  const saveCount = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/cong-cu/kiem-ke/${id}/dem`, countBody(edits, scans));
+      setEdits({});
+      setScans([]);
+      reloadAll();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const addScan = (code: string) => setScans((x) => (x.includes(code) ? x : [...x, code]));
+  return (
+    <Dialog open title="Phiên kiểm kê công cụ" onClose={onClose} footer={<Button variant="phu" onClick={onClose}>Đóng</Button>}>
+      <Status state={st}>
+        {(s) => {
+          const counting = s.trangThai === 'DANG_DEM';
+          const blocked = soleCounterBlocked(s.toKiemKe, meId);
+          return (
+            <>
+              <p><strong>{s.so}</strong> — ngày {formatDate(s.ngay)} <StatusBadge tone={s.trangThai === 'DA_DUYET' ? 'dat' : s.trangThai === 'CHO_DUYET' ? 'cho' : 'nhap'}>{STOCKTAKE_STATUS_LABELS[s.trangThai] ?? s.trangThai}</StatusBadge></p>
+              <p className="ui-chu-phu" aria-label="Tổng hợp kiểm kê">{s.tongHop.soDong} dòng · chưa đếm {s.tongHop.chuaDem} · thiếu {s.tongHop.thieu} · thừa {s.tongHop.thua}</p>
+              {s.lyDoHuy && <Notice tone="cho">Lý do hủy: {s.lyDoHuy}</Notice>}
+              {counting && can('CONG_CU_CAP_PHAT') && (
+                <>
+                  <CodeScanner label="Quét tem để đếm" onCode={addScan} />
+                  {scans.length > 0 && <p aria-label="Mã đã quét">Đã quét chờ lưu: {scans.join(', ')}</p>}
+                </>
+              )}
+              <ul className="ui-at-danh-sach" aria-label="Các dòng kiểm kê">
+                {s.dong.map((l) => {
+                  const e = edits[l.id] ?? {};
+                  const byCai = l.caiId !== null;
+                  return (
+                    <li key={l.id}>
+                      <strong>{l.maCai ?? l.tenLoai ?? l.maLoai}</strong>{l.maCai ? ` — ${l.tenLoai ?? ''}` : ''} · dự kiến {byCai ? 'có 1' : formatQuantity(l.soDuKien)}
+                      {l.thuaHoacSaiCho && <StatusBadge tone="cho">thừa / ở sai chỗ</StatusBadge>}{' '}
+                      <span aria-label={`Chênh lệch ${l.maCai ?? l.maLoai}`}>{diffText(l.chenhLech)}</span>
+                      {counting && can('CONG_CU_CAP_PHAT') && (byCai ? (
+                        <>
+                          {' '}<label><input type="checkbox" checked={e.coMat ?? l.coMat ?? false} onChange={(ev) => patch(l.id, { coMat: ev.target.checked })} /> Có mặt {l.maCai}</label>
+                          <SelectInput label={`Tình trạng ${l.maCai}`} value={e.tinhTrang ?? l.tinhTrangThucTe ?? ''} onChange={(ev) => patch(l.id, { tinhTrang: ev.target.value })}>
+                            <option value="">Giữ tình trạng cũ</option>
+                            {Object.entries(COUNT_CONDITION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                          </SelectInput>
+                        </>
+                      ) : (
+                        <TextInput label={`Số đếm ${l.maLoai}`} value={e.soDem ?? l.soDem ?? ''} onChange={(ev) => patch(l.id, { soDem: ev.target.value })} />
+                      ))}
+                    </li>
+                  );
+                })}
+              </ul>
+              {problems.length > 0 && <ul className="ui-chu-loi" aria-label="Còn sai">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+              {error && <Notice tone="loi">{error}</Notice>}
+              <div className="ui-thanh">
+                {counting && can('CONG_CU_CAP_PHAT') && (
+                  <>
+                    <Button disabled={busy || problems.length > 0 || (Object.keys(edits).length === 0 && scans.length === 0)} onClick={() => void saveCount()}>Lưu số đếm</Button>
+                    <ActionButton action={() => api.post(`/cong-cu/kiem-ke/${s.id}/trinh`)} onDone={reloadAll}>Trình duyệt</ActionButton>
+                  </>
+                )}
+                {s.trangThai === 'CHO_DUYET' && can('CONG_CU_KIEM_KE_DUYET') && (
+                  <ActionButton action={() => api.post(`/cong-cu/kiem-ke/${s.id}/duyet`)} onDone={reloadAll}>Duyệt kiểm kê</ActionButton>
+                )}
+                {(s.trangThai === 'DANG_DEM' || s.trangThai === 'CHO_DUYET') && can('CONG_CU_CAP_PHAT') && <Button variant="nguy-hiem" onClick={() => setCancelling(true)}>Hủy phiên</Button>}
+              </div>
+              {s.trangThai === 'CHO_DUYET' && blocked && <Notice tone="cho" passive>Bạn đã đếm một mình phiên này nên không tự duyệt được; cần người duyệt khác hoặc tổ kiểm kê ít nhất 2 người.</Notice>}
+              {cancelling && (
+                <div>
+                  <TextArea label="Lý do hủy phiên" value={reason} onChange={(e) => setReason(e.target.value)} />
+                  <ActionButton variant="nguy-hiem" action={() => api.post(`/cong-cu/kiem-ke/${s.id}/huy`, { lyDo: reason })} onDone={() => { setCancelling(false); setReason(''); reloadAll(); }}>Xác nhận hủy</ActionButton>
+                </div>
+              )}
+            </>
+          );
+        }}
+      </Status>
+    </Dialog>
+  );
+}
+
+function IncidentsTab({ projectId, can }: { projectId: string; can: Can }) {
   const list = useLoad(() => api.get<IncidentRow[]>(`/cong-cu/bien-ban?projectId=${projectId}`), [projectId]);
+  const [creating, setCreating] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const columns: Column<IncidentRow>[] = [
-    { key: 'so', header: 'Số biên bản', render: (r) => <strong>{r.so}</strong> },
+    { key: 'so', header: 'Số biên bản', render: (r) => <Button small variant="chu" onClick={() => setDetailId(r.id)}>{r.so}</Button> },
     { key: 'loai', header: 'Loại', render: (r) => <StatusBadge tone={r.loai === 'MAT' ? 'loi' : 'cho'}>{INCIDENT_KIND_LABELS[r.loai]}</StatusBadge> },
     { key: 'cong-cu', header: 'Công cụ', wide: true, render: (r) => `${r.maCai ? `${r.maCai} — ` : ''}${r.tenLoai ?? r.maLoai ?? ''}` },
     { key: 'so-luong', header: 'Số lượng', numeric: true, render: (r) => formatQuantity(r.soLuong) },
@@ -414,10 +533,189 @@ function IncidentsTab({ projectId }: { projectId: string }) {
     { key: 'ghi-chu', header: 'Ghi chú', wide: true, render: (r) => r.ghiChuBoiThuong ?? r.moTa ?? '—' },
   ];
   return (
-    <Card title="Biên bản hỏng – mất">
+    <Card title="Biên bản hỏng – mất" actions={can('CONG_CU_CAP_PHAT') ? <Button onClick={() => setCreating(true)}>Lập biên bản</Button> : undefined}>
       <Notice tone="tin" passive>{COMPENSATION_NOTE}</Notice>
       <Status state={list}>{(rows) => <DataTable caption="Biên bản hỏng – mất" columns={columns} rows={rows} rowKey={(r) => r.id} empty={{ title: "Chưa có biên bản nào." }} />}</Status>
+      {creating && <IncidentForm projectId={projectId} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); list.reload(); }} />}
+      {detailId && <IncidentDetail id={detailId} can={can} onClose={() => setDetailId(null)} onChanged={list.reload} />}
     </Card>
+  );
+}
+
+function IncidentForm({ projectId, onClose, onSaved }: { projectId: string; onClose: () => void; onSaved: () => void }) {
+  const [d, setD] = useState<IncidentDraft>({ loai: 'HONG', caiId: '', loaiId: '', khoaViTri: '', soLuong: '1', ngayPhatHien: vnToday(), moTa: '', nguyenNhan: '', ghiChu: '' });
+  const [picked, setPicked] = useState('');
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lots = useLoad(() => api.get<ToolLotRow[]>(`/cong-cu/lo?projectId=${projectId}`), [projectId]);
+  const problems = incidentProblems(d);
+  const pick = async (code: string) => {
+    setLookupError(null);
+    try {
+      const rows = await api.get<ToolItemRow[]>(`/cong-cu/cai?${itemQuery(projectId, { tim: code })}`);
+      const hit = rows.find((r) => r.ma.toUpperCase() === code || (r.maQr ?? '').toUpperCase() === code);
+      if (!hit) return setLookupError(`Không tìm thấy công cụ có mã ${code} trong dự án.`);
+      setPicked(`${hit.ma} — ${hit.tenLoai ?? ''}`);
+      setD((x) => ({ ...x, caiId: hit.id, loaiId: '', khoaViTri: '' }));
+    } catch (e) {
+      setLookupError(errorText(e));
+    }
+  };
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post('/cong-cu/bien-ban', incidentBody(d));
+      onSaved();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open title="Lập biên bản hỏng – mất" onClose={onClose} footer={<><Button variant="phu" onClick={onClose}>Đóng</Button><Button disabled={busy || problems.length > 0} onClick={() => void save()}>Lưu biên bản nháp</Button></>}>
+      <SelectInput label="Loại biên bản" value={d.loai} onChange={(e) => setD({ ...d, loai: e.target.value as IncidentDraft['loai'] })}>
+        {Object.entries(INCIDENT_KIND_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </SelectInput>
+      <CodeScanner label="Quét tem công cụ" onCode={pick} />
+      {lookupError && <Notice tone="loi">{lookupError}</Notice>}
+      {picked && <p>Công cụ đã chọn: <strong>{picked}</strong></p>}
+      <SelectInput label="Hoặc chọn công cụ theo lô" value={d.khoaViTri} onChange={(e) => {
+        const lot = (lots.data ?? []).find((l) => l.khoaViTri === e.target.value);
+        setPicked(lot ? `${lot.maLoai ?? ''} — ${lot.tenLoai ?? ''}` : '');
+        setD({ ...d, caiId: '', loaiId: lot?.loaiId ?? '', khoaViTri: e.target.value });
+      }}>
+        <option value="">Không chọn lô</option>
+        {(lots.data ?? []).map((l) => <option key={l.id} value={l.khoaViTri}>{l.maLoai} — {l.tenLoai} ({locationText(l)}, còn {formatQuantity(l.soLuong)})</option>)}
+      </SelectInput>
+      {d.loaiId && !d.caiId && <TextInput label="Số lượng hỏng hoặc mất" value={d.soLuong} onChange={(e) => setD({ ...d, soLuong: e.target.value })} />}
+      <DateInput label="Ngày phát hiện" value={d.ngayPhatHien} onChange={(e) => setD({ ...d, ngayPhatHien: e.target.value })} />
+      <TextArea label="Mô tả" value={d.moTa} onChange={(e) => setD({ ...d, moTa: e.target.value })} />
+      <TextArea label="Nguyên nhân" value={d.nguyenNhan} onChange={(e) => setD({ ...d, nguyenNhan: e.target.value })} />
+      <Notice tone="tin" passive>Biên bản nháp chưa đổi gì ở kho. Chỉ khi chỉ huy trưởng (hoặc trưởng kho) xác nhận mới ghi hỏng hoặc mất. {COMPENSATION_NOTE}</Notice>
+      {problems.length > 0 && <ul className="ui-chu-loi" aria-label="Còn thiếu">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+      {error && <Notice tone="loi">{error}</Notice>}
+    </Dialog>
+  );
+}
+
+function IncidentDetail({ id, can, onClose, onChanged }: { id: string; can: Can; onClose: () => void; onChanged: () => void }) {
+  const inc = useLoad(() => api.get<IncidentRow & { nguyenNhan?: string | null; lyDoHuy?: string | null }>(`/cong-cu/bien-ban/${id}`), [id]);
+  const [huong, setHuong] = useState('SUA');
+  const [reason, setReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const done = () => { inc.reload(); onChanged(); };
+  return (
+    <Dialog open title="Biên bản hỏng – mất" onClose={onClose} footer={<Button variant="phu" onClick={onClose}>Đóng</Button>}>
+      <Status state={inc}>
+        {(r) => (
+          <>
+            <p><strong>{r.so}</strong> — {INCIDENT_KIND_LABELS[r.loai]} ngày {formatDate(r.ngayPhatHien)} · {INCIDENT_STATUS_LABELS[r.trangThai] ?? r.trangThai}</p>
+            <p>{r.maCai ? `${r.maCai} — ` : ''}{r.tenLoai ?? r.maLoai} × {formatQuantity(r.soLuong)}</p>
+            {r.moTa && <p>Mô tả: {r.moTa}</p>}
+            {r.nguyenNhan && <p>Nguyên nhân: {r.nguyenNhan}</p>}
+            {r.huongXuLy && <p>Hướng xử lý: {DISPOSITION_LABELS[r.huongXuLy] ?? r.huongXuLy}</p>}
+            {r.ghiChuBoiThuong && <Notice tone="tin" passive>{r.ghiChuBoiThuong}</Notice>}
+            {r.lyDoHuy && <Notice tone="cho">Lý do hủy: {r.lyDoHuy}</Notice>}
+            {r.trangThai === 'NHAP' && can('CONG_CU_KIEM_KE_DUYET') && (
+              <div>
+                <SelectInput label="Hướng xử lý" value={huong} onChange={(e) => setHuong(e.target.value)}>
+                  {Object.entries(DISPOSITION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </SelectInput>
+                <ActionButton action={() => api.post(`/cong-cu/bien-ban/${r.id}/xac-nhan`, { huongXuLy: huong })} onDone={done}>Xác nhận biên bản</ActionButton>
+              </div>
+            )}
+            {r.trangThai === 'NHAP' && can('CONG_CU_CAP_PHAT') && <Button variant="nguy-hiem" onClick={() => setCancelling(true)}>Hủy biên bản</Button>}
+            {cancelling && (
+              <div>
+                <TextArea label="Lý do hủy biên bản" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <ActionButton variant="nguy-hiem" action={() => api.post(`/cong-cu/bien-ban/${r.id}/huy`, { lyDo: reason })} onDone={() => { setCancelling(false); setReason(''); done(); }}>Xác nhận hủy</ActionButton>
+              </div>
+            )}
+          </>
+        )}
+      </Status>
+    </Dialog>
+  );
+}
+
+/** Ký nhận phiếu cấp phát bằng chữ ký vẽ trên màn hình hoặc ảnh phiếu giấy (ANH_CHU_KY): tải ảnh lên rồi ký nhận trong hai lệnh liên tiếp. */
+export function SignaturePad({ slip, onSigned }: { slip: Pick<SlipRow, 'id' | 'so'>; onSigned: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef(false);
+  const [drawn, setDrawn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) * e.currentTarget.width) / (rect.width || e.currentTarget.width), y: ((e.clientY - rect.top) * e.currentTarget.height) / (rect.height || e.currentTarget.height) };
+  };
+  const ctx = () => canvas.current?.getContext('2d') ?? null;
+  const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    drawing.current = true;
+    const c = ctx();
+    if (!c) return;
+    const p = point(e);
+    c.lineWidth = 3;
+    c.lineCap = 'round';
+    c.strokeStyle = '#111';
+    c.beginPath();
+    c.moveTo(p.x, p.y);
+  };
+  const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawing.current) return;
+    const c = ctx();
+    if (!c) return;
+    const p = point(e);
+    c.lineTo(p.x, p.y);
+    c.stroke();
+    setDrawn(true);
+  };
+  const clear = () => {
+    const el = canvas.current;
+    ctx()?.clearRect(0, 0, el?.width ?? 0, el?.height ?? 0);
+    setDrawn(false);
+  };
+  const send = async (file: Blob, name: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append('tep', file, name);
+      await api.upload(`/cong-cu/phieu/${slip.id}/anh-chu-ky`, form);
+      await api.post(`/cong-cu/phieu/${slip.id}/ky-nhan`, { phuongThucKy: 'ANH_CHU_KY' });
+      onSigned();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveDrawn = () => {
+    canvas.current?.toBlob((blob) => {
+      if (!blob) return setError('Không lấy được hình chữ ký từ màn hình.');
+      void send(blob, signatureFileName(slip.so));
+    }, 'image/png');
+  };
+  return (
+    <div className="cc-chu-ky">
+      <p><strong>Ký nhận bằng chữ ký vẽ hoặc ảnh phiếu giấy</strong></p>
+      <canvas ref={canvas} width={480} height={180} className="ui-chu-ky" aria-label="Khung vẽ chữ ký" onPointerDown={down} onPointerMove={move} onPointerUp={() => { drawing.current = false; }} onPointerLeave={() => { drawing.current = false; }} />
+      <div className="ui-thanh">
+        <Button variant="phu" onClick={clear}>Xóa chữ ký</Button>
+        <Button disabled={busy || !drawn} onClick={saveDrawn}>Ký nhận bằng chữ ký vẽ</Button>
+      </div>
+      <TextInput
+        label="Hoặc chụp ảnh phiếu giấy đã có chữ ký"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) void send(f, f.name); }}
+      />
+      {error && <Notice tone="loi">{error}</Notice>}
+    </div>
   );
 }
 

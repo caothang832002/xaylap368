@@ -10,3 +10,5 @@
   .cc-in, .cc-in * { visibility: visible; }
   .cc-in { position: absolute; left: 0; top: 0; width: 100%; }
 }
+/* M31-12b: khung vẽ chữ ký nhận phiếu. */
+.ui-chu-ky { width: 100%; max-width: 480px; height: auto; aspect-ratio: 8 / 3; border: 1px solid var(--vien-dam); border-radius: 6px; background: var(--nen-the, #fff); touch-action: none; }
