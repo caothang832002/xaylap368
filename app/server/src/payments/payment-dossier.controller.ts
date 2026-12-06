@@ -89,6 +89,35 @@ function excelValue(cell: ExportCell): string | number {
   return Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER ? n : cell.giaTri;
 }
 
+/** Bộ hồ sơ của một kỳ thanh toán: tài liệu áp dụng, đủ/thiếu (M4-3). M32-2c: khung duyệt song song dùng lại (số liệu đọc sẵn HO_SO_THANH_TOAN). */
+export async function loadPeriodDossier(prisma: PrismaService, scoped: ScopedPrisma, period: Awaited<ReturnType<typeof periodOr404>>) {
+  const contract = await getContractOr404(scoped, period.contractId);
+  const parts = await scoped.contractPart.findMany({ where: { contractId: contract.id }, select: { priceType: true } });
+  const project = await scoped.project.findUnique({ where: { id: contract.projectId }, select: { fundingSource: true } });
+  const config = await dossierConfig(prisma);
+  // M11-4: kỳ có phát sinh, điều chỉnh giá theo thay đổi hợp đồng cũng đòi văn bản duyệt tương ứng trong bộ hồ sơ.
+  const byChange = changeAmountsOf(await loadPeriodChangeAmounts(scoped, contract.id, [period], roundingRuleOf(contract)), period.id);
+  const items = applicableItems(config, {
+    priceTypes: [...new Set(parts.map((p) => p.priceType))],
+    fundingSource: contract.regimeFundingSource ?? project?.fundingSource ?? null,
+    direction: contract.direction,
+    hasVariation: period.variationAmount !== 0n || byChange.phatSinh.length > 0,
+    hasPriceAdjustment: period.priceAdjustmentAmount !== 0n || byChange.chenhDonGia.length + byChange.dieuChinhSoTien.length + byChange.dieuChinhKyTruoc.length > 0,
+  });
+  const files = await scoped.attachment.findMany({ where: { entityType: 'PaymentPeriod', entityId: period.id }, select: { id: true, fileName: true, sha256: true, createdAt: true }, orderBy: { createdAt: 'asc' } });
+  const rows = dossierRows(items, parseDossierState(period.dossier), new Set(files.map((f) => f.id)));
+  return {
+    kyId: period.id,
+    danhMuc: { phienBan: config.phienBan, trangThaiDoiChieu: config.trangThaiDoiChieu },
+    taiLieu: rows.taiLieu.map((t) => ({ ...t, tep: files.find((f) => f.id === t.tepId) ?? null })),
+    du: rows.du,
+    thieu: rows.thieu,
+    // Tệp đã tải lên cho kỳ nhưng chưa gắn vào tài liệu nào.
+    tepChuaGan: files.filter((f) => !rows.taiLieu.some((t) => t.tepId === f.id)),
+    ghiChuPhapLy: 'Danh mục hồ sơ là cấu hình, chưa đối chiếu với văn bản gốc (PL-03, CHUA-DOI-CHIEU). Thiếu tài liệu chỉ hiển thị, không chặn luồng duyệt.',
+  };
+}
+
 @Controller()
 export class PaymentDossierController {
   constructor(
@@ -261,32 +290,8 @@ export class PaymentDossierController {
 
   // ---------------------------------------------------------------- Hàm dùng chung
 
-  private async dossierOf(scoped: ScopedPrisma, period: Awaited<ReturnType<typeof periodOr404>>) {
-    const contract = await getContractOr404(scoped, period.contractId);
-    const parts = await scoped.contractPart.findMany({ where: { contractId: contract.id }, select: { priceType: true } });
-    const project = await scoped.project.findUnique({ where: { id: contract.projectId }, select: { fundingSource: true } });
-    const config = await dossierConfig(this.prisma);
-    // M11-4: kỳ có phát sinh, điều chỉnh giá theo thay đổi hợp đồng cũng đòi văn bản duyệt tương ứng trong bộ hồ sơ.
-    const byChange = changeAmountsOf(await loadPeriodChangeAmounts(scoped, contract.id, [period], roundingRuleOf(contract)), period.id);
-    const items = applicableItems(config, {
-      priceTypes: [...new Set(parts.map((p) => p.priceType))],
-      fundingSource: contract.regimeFundingSource ?? project?.fundingSource ?? null,
-      direction: contract.direction,
-      hasVariation: period.variationAmount !== 0n || byChange.phatSinh.length > 0,
-      hasPriceAdjustment: period.priceAdjustmentAmount !== 0n || byChange.chenhDonGia.length + byChange.dieuChinhSoTien.length + byChange.dieuChinhKyTruoc.length > 0,
-    });
-    const files = await scoped.attachment.findMany({ where: { entityType: 'PaymentPeriod', entityId: period.id }, select: { id: true, fileName: true, sha256: true, createdAt: true }, orderBy: { createdAt: 'asc' } });
-    const rows = dossierRows(items, parseDossierState(period.dossier), new Set(files.map((f) => f.id)));
-    return {
-      kyId: period.id,
-      danhMuc: { phienBan: config.phienBan, trangThaiDoiChieu: config.trangThaiDoiChieu },
-      taiLieu: rows.taiLieu.map((t) => ({ ...t, tep: files.find((f) => f.id === t.tepId) ?? null })),
-      du: rows.du,
-      thieu: rows.thieu,
-      // Tệp đã tải lên cho kỳ nhưng chưa gắn vào tài liệu nào.
-      tepChuaGan: files.filter((f) => !rows.taiLieu.some((t) => t.tepId === f.id)),
-      ghiChuPhapLy: 'Danh mục hồ sơ là cấu hình, chưa đối chiếu với văn bản gốc (PL-03, CHUA-DOI-CHIEU). Thiếu tài liệu chỉ hiển thị, không chặn luồng duyệt.',
-    };
+  private dossierOf(scoped: ScopedPrisma, period: Awaited<ReturnType<typeof periodOr404>>) {
+    return loadPeriodDossier(this.prisma, scoped, period);
   }
 
   /**

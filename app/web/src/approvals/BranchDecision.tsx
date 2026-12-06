@@ -2,12 +2,14 @@
 // nút duyệt ở trang chứng từ gốc mở hộp thoại: chọn nhánh (nếu thuộc nhiều nhánh), ghi việc kiểm từng mục (Đạt / Không đạt / Không áp dụng, ghi chú),
 // ý kiến. Nút Duyệt chỉ bật khi đủ mục bắt buộc và không có "Không đạt"; Trả lại bắt buộc ý kiến. Máy chủ vẫn kiểm lại (docs/67 mục 4.1 điểm 3).
 // Ai thuộc nhánh nào, nhánh nào còn chờ: máy chủ trả ở GET /cho-toi-duyet (giao diện không tự tính quyền duyệt).
-// Khối số liệu đọc sẵn của mục có `lienKet` (công nợ, dư tạm ứng…) cần API máy chủ: việc M32-2c — hiện chỉ ghi tên số liệu cần đối chiếu.
+// M32-2c (docs/67 mục 6.2): mục có `lienKet` (công nợ, dư tạm ứng, hóa đơn, bộ hồ sơ kỳ) hiện khối số liệu đọc sẵn lấy từ máy chủ
+// (GET /luong-duyet/phien/:id/so-lieu); tiền máy chủ đã che theo quyền thì ghi "(không có quyền xem)". Lỗi tải thì quay về dòng "Đối chiếu với …".
 // M32-2b: cổng nhận `label` (chữ trên nút) và `note` (dòng giải thích trong hộp) để form "Duyệt theo số lượng từng dòng" của đề xuất vật tư
 // cũng đi qua hộp nhánh (số lượng đã ghi gửi kèm nhánh và việc kiểm).
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { errorText, useLoad } from '../components/common';
+import { formatMoney } from '../format';
 import { Button, Dialog, Notice, SelectInput, TextArea, TextInput } from '../components/ui';
 import { branchDecisionProblem, CHECK_RESULT_TEXT, inboxLevelText, type CheckResult, type ChecklistResult, type Inbox, type InboxItem } from './model';
 
@@ -26,6 +28,52 @@ const LINK_NAMES: Record<string, string> = {
   HOA_DON: 'hóa đơn gắn chứng từ',
   HO_SO_THANH_TOAN: 'bộ hồ sơ thanh toán của kỳ',
 };
+
+/** Khối số liệu đọc sẵn máy chủ trả (checklist-data.ts). */
+export interface ChecklistData {
+  lienKet: string;
+  tieuDe: string;
+  apDung: boolean;
+  ghiChu: string | null;
+  biChe: boolean;
+  dong: { nhan: string; tien?: string | null; chu?: string; canhBao?: boolean }[];
+}
+
+/** Chữ hiển thị của một dòng số liệu: tiền có dấu chấm và "đồng", tiền bị che thì ghi không có quyền xem. */
+export function checklistLineText(d: ChecklistData['dong'][number]): string {
+  if (d.chu !== undefined) return d.chu;
+  if (d.tien === null || d.tien === undefined) return '(không có quyền xem)';
+  return `${formatMoney(d.tien)} đồng`;
+}
+
+/** M32-2c: khối số liệu đọc sẵn của một mục việc kiểm có `lienKet`. */
+export function ChecklistDataBlock({ requestId, branchCode, itemCode, lienKet }: { requestId: string; branchCode: string; itemCode: string; lienKet: string }) {
+  const state = useLoad(
+    () => api.get<ChecklistData>(`/luong-duyet/phien/${requestId}/so-lieu?nhanh=${encodeURIComponent(branchCode)}&viecKiem=${encodeURIComponent(itemCode)}`),
+    [requestId, branchCode, itemCode],
+  );
+  const name = LINK_NAMES[lienKet];
+  if (state.loading && !state.data) return <p className="ui-chu-phu ui-chu-nho">{name ? `Đối chiếu với ${name}: đang tải số liệu…` : 'Đang tải số liệu…'}</p>;
+  if (!state.data) return name ? <p className="ui-chu-phu ui-chu-nho">Đối chiếu với {name} ở trang chứng từ (chưa tải được số liệu: {state.error}).</p> : null;
+  const data = state.data;
+  return (
+    <div className="ui-so-lieu-doc-san" aria-label={`Số liệu đọc sẵn: ${data.tieuDe}`}>
+      <p className="ui-so-lieu-tieu-de">{data.tieuDe}</p>
+      {data.dong.length > 0 && (
+        <dl>
+          {data.dong.map((d, i) => (
+            <div key={i} className={d.canhBao ? 'ui-so-lieu-canh-bao' : undefined}>
+              <dt>{d.nhan}</dt>
+              <dd>{checklistLineText(d)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {data.ghiChu && <p className="ui-chu-phu ui-chu-nho">{data.ghiChu}</p>}
+      {data.biChe && <p className="ui-chu-phu ui-chu-nho">Một số số tiền bị che vì bạn không có quyền xem tiền của phần này.</p>}
+    </div>
+  );
+}
 
 /** Dòng "Chờ tôi duyệt" của chứng từ này khi cấp đang chờ là song song và có nhánh chờ tôi; ngược lại null. */
 export function useParallelPending(loai: string, chungTuId: string, enabled = true) {
@@ -123,7 +171,7 @@ export function BranchDecisionDialog({ item, send, canReturn, onClose, onDone, n
               {v.noiDung}
               {v.batBuoc ? ' (bắt buộc)' : ' (không bắt buộc)'}
             </legend>
-            {v.lienKet && LINK_NAMES[v.lienKet] ? <p className="ui-chu-phu ui-chu-nho">Đối chiếu với {LINK_NAMES[v.lienKet]} ở trang chứng từ.</p> : null}
+            {v.lienKet && LINK_NAMES[v.lienKet] ? <ChecklistDataBlock requestId={item.id} branchCode={branch.ma} itemCode={v.ma} lienKet={v.lienKet} /> : null}
             {(Object.keys(CHECK_RESULT_TEXT) as CheckResult[]).map((k) => (
               <label key={k} className="ui-o-chon">
                 <input type="radio" name={`viec-kiem-${branch.ma}-${v.ma}`} checked={cur.ketQua === k} onChange={() => setItem(v.ma, { ketQua: k })} />
