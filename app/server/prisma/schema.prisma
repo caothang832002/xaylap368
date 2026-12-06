@@ -2976,6 +2976,8 @@ enum CompletionSource {
   BIEN_BAN_NGHIEM_THU
   CHUNG_CHI_VAT_LIEU
   BAN_VE_HOAN_CONG
+  /// M31-4 (docs/64 mục 3.5, 4.5): tự gom từ hồ sơ chất lượng của hạng mục gắn với mục.
+  HO_SO_CHAT_LUONG
 }
 
 /// M6-1, PL-05: một mục của danh mục hồ sơ hoàn thành theo dự án (cây mục). Nhóm chỉ để gom mục con, không có trạng thái.

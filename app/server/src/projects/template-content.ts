@@ -102,7 +102,7 @@ const CompletionContent = z.object({
   ben: z.enum(['NHA_THAU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT', 'TU_VAN_THIET_KE', 'THAU_PHU', 'KHAC']).default('NHA_THAU'),
   batBuoc: z.boolean().default(true),
   maHangMuc: zMa(200).nullable().default(null),
-  nguonTuGom: z.enum(['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU', 'CHUNG_CHI_VAT_LIEU', 'BAN_VE_HOAN_CONG']).nullable().default(null),
+  nguonTuGom: z.enum(['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU', 'CHUNG_CHI_VAT_LIEU', 'BAN_VE_HOAN_CONG', 'HO_SO_CHAT_LUONG']).nullable().default(null),
 }).strict();
 
 const SafetyContent = z.object({ ma: zMa(80), ten: zTen }).strict();

@@ -10,7 +10,8 @@ export const COMPLETION_TEMPLATE_STATUS = 'CHUA-DOI-CHIEU';
 
 export const COMPLETION_STATUSES = ['CHUA_CO', 'DANG_LAP', 'DU', 'KHONG_AP_DUNG'] as const;
 export const COMPLETION_PARTIES = ['NHA_THAU', 'CHU_DAU_TU', 'TU_VAN_GIAM_SAT', 'TU_VAN_THIET_KE', 'THAU_PHU', 'KHAC'] as const;
-export const COMPLETION_SOURCES = ['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU', 'CHUNG_CHI_VAT_LIEU', 'BAN_VE_HOAN_CONG'] as const;
+/** M31-4 (docs/64 mục 3.5, 4.5; PL-05): HO_SO_CHAT_LUONG — tự gom từ hồ sơ chất lượng của hạng mục gắn với mục (src/quality/quality-dossier.ts). */
+export const COMPLETION_SOURCES = ['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU', 'CHUNG_CHI_VAT_LIEU', 'BAN_VE_HOAN_CONG', 'HO_SO_CHAT_LUONG'] as const;
 /** Nguồn tự gom đã có dữ liệu trong hệ thống (hồ sơ vật liệu và bản vẽ hoàn công có từ việc M6-2). */
 export const AVAILABLE_SOURCES: readonly CompletionSource[] = COMPLETION_SOURCES;
 
