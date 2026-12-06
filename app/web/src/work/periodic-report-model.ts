@@ -108,6 +108,7 @@ export const INTERNAL_ROLES: readonly string[] = [
   'PHONG_NHAN_SU',
   'CAN_BO_AN_TOAN', // M23-1
   'VAN_THU', // M28-1
+  'CAN_BO_CHAT_LUONG', // M31-1
 ];
 
 export const REPORT_TAB_LABELS: Record<PeriodicReportTab, string> = {

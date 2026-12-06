@@ -125,6 +125,7 @@ import { SafetyBriefingsController } from './safety/safety-briefings.controller.
 import { SafetyEventsController } from './safety/safety-events.controller.js';
 import { SafetyTrainingController } from './safety/safety-training.controller.js';
 import { SafetyInspectionsController } from './safety/safety-inspections.controller.js';
+import { QualityPlansController } from './quality/quality-plans.controller.js';
 import { SafetyJhaController } from './safety/safety-jha.controller.js';
 import { SafetyPermitJobsService } from './safety/safety-permit-jobs.js';
 import { DocRetentionJobsService } from './doc-store/lifecycle.js';
@@ -218,6 +219,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SafetyMetricsController, // M23-7: chỉ số an toàn — giờ công, ngày không tai nạn, tần suất nội bộ, tỷ lệ họp, kiểm tra đúng hạn, xuất Excel theo kỳ, giờ công nhập tay
     SafetyTrainingController, // M23-6: huấn luyện an toàn và thẻ — nhóm đối tượng (trống), yêu cầu, hồ sơ, thẻ công nhân, QR, đủ điều kiện theo ngày
     SafetyEventsController, // M23-5: sự cố, tai nạn, suýt xảy ra — báo nhanh, báo ngay, bảng nhạy cảm (PL-17), điều tra, nghĩa vụ theo tham số, lệnh dừng, quan sát nguồn ngoài
+    QualityPlansController, // M31-1: kế hoạch kiểm tra – thử nghiệm — loại thí nghiệm, mẫu có phiên bản, kế hoạch dự án, áp mẫu, số lần yêu cầu – đã làm – còn thiếu
     SafetyInspectionsController, // M23-4: kiểm tra an toàn, vệ sinh môi trường — mẫu có phiên bản, kế hoạch và lượt, phiếu, tỷ lệ đạt, sinh tồn tại, chất thải, quan trắc
     SafetyPermitsController, // M23-3b: giấy phép làm việc — cấp/từ chối/tạm dừng/mở lại/gia hạn/đóng, hết hạn tự động, kiểm khi cấp chỉ cảnh báo
     SafetyJhaController, // M23-3: phân tích rủi ro công việc — ma trận cấu hình, bước, mẫu dùng lại, duyệt theo mức rủi ro còn lại, phiên bản

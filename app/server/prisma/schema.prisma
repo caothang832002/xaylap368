@@ -51,6 +51,8 @@ enum Role {
   PHONG_NHAN_SU
   /// M23-1 (docs/56 mục 5): cán bộ an toàn — gán theo dự án (người phụ trách an toàn ở công trường) hoặc toàn công ty (phòng an toàn).
   CAN_BO_AN_TOAN
+  /// M31-1 (docs/64 mục 5): cán bộ chất lượng (QA/QC) — gán theo dự án như các vai trò dự án khác.
+  CAN_BO_CHAT_LUONG
   /// M8-10 (docs/58 mục G.2): tài khoản ngoài của nhà cung cấp — mời theo một dự án, bắt buộc gắn đối tác vai trò NHA_CUNG_CAP.
   NHA_CUNG_CAP
   /// M28-1 (docs/61 mục 5): văn thư — kho hồ sơ, sổ văn bản. Gán toàn công ty hoặc theo dự án. Không có quyền xem tiền, không xem tài liệu HAN_CHE.
@@ -11639,4 +11641,167 @@ model WorkTaskTransferLine {
   @@index([batchId])
   @@index([taskId])
   @@index([recurringTaskId])
+}
+
+// ---------------------------------------------------------------- M31-1 (docs/64 mục 3.1, 4.1, 5): kế hoạch kiểm tra – thử nghiệm
+
+/// Loại mục kiểm tra trong kế hoạch chất lượng.
+enum QualityCheckKind {
+  KIEM_TRA_HIEN_TRUONG
+  THI_NGHIEM_VAT_LIEU
+  THI_NGHIEM_HIEN_TRUONG
+  NGHIEM_THU_CONG_VIEC
+  XEM_HO_SO
+}
+
+/// Tần suất: mỗi đợt thi công; theo khối lượng (khối lượng mỗi lần); số lần cố định; khi cần (không tính).
+enum QualityFrequency {
+  MOI_LAN
+  THEO_KHOI_LUONG
+  THEO_SO_LAN
+  KHI_CAN
+}
+
+/// Loại điểm: dừng chờ chấp thuận của tư vấn giám sát; chứng kiến; xem hồ sơ; nội bộ 368.
+enum QualityPointType {
+  DIEM_DUNG
+  CHUNG_KIEN
+  XEM_HO_SO
+  NOI_BO
+}
+
+enum QualityPerformer {
+  NHA_THAU
+  THAU_PHU
+  PHONG_THI_NGHIEM
+  TU_VAN_GIAM_SAT
+}
+
+enum QualityPlanStatus {
+  NHAP
+  HIEU_LUC
+}
+
+/// Loại thí nghiệm (danh mục cấu hình toàn công ty). Các tuổi thí nghiệm là số ngày sau lấy mẫu do người nhập cấu hình; trống = thí nghiệm ngay.
+model QualityTestType {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique
+  name          String
+  resultUnit    String?
+  agesDays      Int[]    @default([])
+  samplesPerSet Int?
+  active        Boolean  @default(true)
+  createdById   String   @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  templateLines QualityPlanTemplateLine[]
+}
+
+/// Mẫu kế hoạch kiểm tra – thử nghiệm (cấu hình toàn công ty), có phiên bản như ChecklistTemplate: NHAP → HIEU_LUC → NGUNG.
+model QualityPlanTemplate {
+  id          String                  @id @default(uuid()) @db.Uuid
+  code        String
+  version     Int
+  previousId  String?                 @db.Uuid
+  name        String
+  /// Loại công việc áp dụng (chữ), ví dụ "bê tông bệ trụ".
+  workType    String?
+  status      ChecklistTemplateStatus @default(NHAP)
+  createdById String                  @db.Uuid
+  activatedAt DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  lines QualityPlanTemplateLine[]
+
+  @@unique([code, version])
+  @@index([status])
+}
+
+/// Dòng mẫu của một phiên bản. Tham chiếu tiêu chuẩn chỉ là chữ do người nhập; trạng thái đối chiếu luôn CHUA-DOI-CHIEU (phần mềm không nạp số hiệu tiêu chuẩn).
+model QualityPlanTemplateLine {
+  id                  String           @id @default(uuid()) @db.Uuid
+  templateId          String           @db.Uuid
+  sortOrder           Int              @default(0)
+  content             String
+  kind                QualityCheckKind
+  standardRef         String?
+  /// Tài liệu kho hồ sơ M28 làm văn bản gốc (tùy chọn).
+  standardDocumentId  String?          @db.Uuid
+  standardStatus      String           @default("CHUA-DOI-CHIEU")
+  frequency           QualityFrequency
+  /// THEO_KHOI_LUONG: khối lượng mỗi lần kiểm tra/lấy mẫu và đơn vị.
+  qtyPerCheck         Decimal?         @db.Decimal(20, 4)
+  qtyUnit             String?
+  /// THEO_SO_LAN: số lần cố định.
+  fixedCount          Int?
+  pointType           QualityPointType
+  performer           QualityPerformer
+  /// Mẫu phiếu kiểm tra (ChecklistTemplate, mã) — tùy chọn.
+  checklistTemplateCode String?
+  testTypeId          String?          @db.Uuid
+  needsAcceptance     Boolean          @default(false)
+
+  template  QualityPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  testType  QualityTestType?    @relation(fields: [testTypeId], references: [id])
+  planItems QualityPlanItem[]
+
+  @@index([templateId])
+}
+
+/// Kế hoạch kiểm tra – thử nghiệm của dự án.
+model QualityPlan {
+  id           String            @id @default(uuid()) @db.Uuid
+  projectId    String            @db.Uuid
+  name         String
+  status       QualityPlanStatus @default(NHAP)
+  createdById  String            @db.Uuid
+  approvedById String?           @db.Uuid
+  approvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  items QualityPlanItem[]
+
+  @@index([projectId])
+}
+
+/// Mục kế hoạch: một dòng mẫu (giữ đúng phiên bản đã áp) × một hạng mục, hoặc mục tự thêm. Các trường kiểm tra được chép từ dòng mẫu
+/// lúc áp để sửa riêng mà không đổi mẫu.
+model QualityPlanItem {
+  id                String           @id @default(uuid()) @db.Uuid
+  projectId         String           @db.Uuid
+  planId            String           @db.Uuid
+  templateLineId    String?          @db.Uuid
+  templateCode      String?
+  templateVersion   Int?
+  wbsNodeId         String?          @db.Uuid
+  /// Dòng BOQ (khóa ổn định BoqLine.lineKey), tùy chọn.
+  boqLineKey        String?          @db.Uuid
+  sortOrder         Int              @default(0)
+  content           String
+  kind              QualityCheckKind
+  standardRef       String?
+  frequency         QualityFrequency
+  qtyPerCheck       Decimal?         @db.Decimal(20, 4)
+  qtyUnit           String?
+  fixedCount        Int?
+  pointType         QualityPointType
+  performer         QualityPerformer
+  testTypeId        String?          @db.Uuid
+  needsAcceptance   Boolean          @default(false)
+  /// Khối lượng thiết kế của mục: lấy từ BOQ khi gắn dòng (nguồn BOQ), sửa tay thì nguồn NHAP_TAY.
+  designQty         Decimal?         @db.Decimal(20, 4)
+  designQtySource   String?
+  responsibleUserId String?          @db.Uuid
+  note              String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  plan         QualityPlan              @relation(fields: [planId], references: [id], onDelete: Cascade)
+  templateLine QualityPlanTemplateLine? @relation(fields: [templateLineId], references: [id])
+
+  @@index([planId])
+  @@index([projectId, wbsNodeId])
 }

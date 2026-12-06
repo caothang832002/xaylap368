@@ -722,6 +722,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'MeetingSeries.secretaryId',
   'MeetingAttendee.userId',
   'MeetingSeriesAttendee.userId',
+  // M31-1 (docs/64 mục 3.1; PL-17): người lập loại thí nghiệm, mẫu, kế hoạch chất lượng và người duyệt kế hoạch — chứng từ quản lý chất lượng, giữ.
+  'QualityTestType.createdById',
+  'QualityPlanTemplate.createdById',
+  'QualityPlan.createdById',
+  'QualityPlan.approvedById',
   // M30-9 (docs/63 mục 3.4, 4.10; PL-17): người soạn, người phát hành, người được chỉ định phát hành biên bản và người thực hiện dòng kết luận — chứng từ quản trị, giữ.
   'MeetingMinutes.authorId',
   'MeetingMinutes.publishedById',
