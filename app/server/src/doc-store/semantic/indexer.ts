@@ -17,6 +17,8 @@ import { createLocalEmbeddingProvider, normalizeVector, type EmbeddingProvider }
 
 export const SEMANTIC_FEATURE = 'KHO_HO_SO_TIM_THEO_NGHIA';
 export const DOC_VERSION_ENTITY = 'ProjectDocumentVersion';
+/** M28-13d: ảnh hiện trường đính kèm nhật ký thi công M2. */
+export const DIARY_ENTITY = 'SiteDiary';
 const QUEUE_INTERVAL_MS = 60_000;
 const STUCK_AFTER_MS = 60 * 60_000;
 const WAIT_TEXT_MS = 5 * 60_000;
@@ -68,6 +70,24 @@ export async function enqueueMissingEmbeddings(prisma: PrismaService, limit = 20
       AND NOT EXISTS (SELECT 1 FROM "EmbeddingJob" j WHERE j."attachmentId" = a."id" AND j."sha256" = a."sha256")
     ORDER BY a."createdAt"
     LIMIT ${limit}`);
+  // M28-13d (docs/61 mục 4.8): ảnh hiện trường của nhật ký M2 — chỉ ảnh (không lập chỉ mục tệp khác của nhật ký), bỏ ảnh đã đánh dấu
+  // "không dùng" (M22). Quyền xem lọc lúc tìm theo phân hệ gốc (searchDiaryPhotos), không lọc lúc lập chỉ mục.
+  const imageExts = config.loaiTep.filter((ext) => mediaKindOf(`x.${ext}`) === 'ANH');
+  if (config.anhNhatKy && imageExts.length && rows.length < limit) {
+    const diaryRows = await prisma.$queryRaw<{ id: string; sha256: string; fileName: string }[]>(Prisma.sql`
+      SELECT a."id", a."sha256", a."fileName"
+      FROM "Attachment" a
+      JOIN "SiteDiary" s ON s."id" = a."entityId"
+      WHERE a."entityType" = ${DIARY_ENTITY}
+        AND a."unusedAt" IS NULL
+        AND a."size" <= ${maxBytes}
+        AND lower(substring(a."fileName" from '\\.([A-Za-z0-9]+)$')) = ANY(${imageExts}::text[])
+        AND (${onlyAttachmentIds ? Prisma.sql`a."id"::text IN (${Prisma.join(onlyAttachmentIds.length ? [...onlyAttachmentIds] : ['-'])})` : Prisma.sql`TRUE`})
+        AND NOT EXISTS (SELECT 1 FROM "EmbeddingJob" j WHERE j."attachmentId" = a."id" AND j."sha256" = a."sha256")
+      ORDER BY a."createdAt"
+      LIMIT ${limit - rows.length}`);
+    rows.push(...diaryRows);
+  }
   let created = 0;
   for (const row of rows) {
     if (!mediaKindOf(row.fileName)) continue;
@@ -124,6 +144,9 @@ async function runJob(
     const kind = mediaKindOf(attachment.fileName);
     if (!kind || !active.config.loaiTep.includes(extensionOf(attachment.fileName))) throw new Error('Loại tệp không nằm trong danh sách lập chỉ mục.');
     if (attachment.sha256 !== job.sha256) throw new Error('Tệp đã đổi sau khi xếp việc.');
+    if (attachment.entityType === DIARY_ENTITY && (kind !== 'ANH' || !active.config.anhNhatKy || attachment.unusedAt)) {
+      throw new Error('Tệp nhật ký không còn thuộc diện lập chỉ mục (chỉ ảnh đang dùng, khi bật anhNhatKy).');
+    }
     // PDF đang trích chữ (M28-6): chờ, không tính lần thử.
     if (kind === 'TRANG') {
       const pending = await prisma.textExtractionJob.findFirst({ where: { attachmentId: attachment.id, status: { in: ['CHO', 'DANG_CHAY'] } }, select: { id: true } });

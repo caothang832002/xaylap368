@@ -133,7 +133,8 @@ export class DocSearchController {
       boLoc: filters,
       boLocDaHieu: filterLabels(filters),
       ...result,
-      thongBao: result.tong === 0 ? NOT_FOUND_MESSAGE : null,
+      // M28-13d: có ảnh nhật ký khớp nghĩa thì không báo "không tìm thấy".
+      thongBao: result.tong === 0 && !result.anhNhatKy?.length ? NOT_FOUND_MESSAGE : null,
     };
   }
 

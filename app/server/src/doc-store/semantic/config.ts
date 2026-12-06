@@ -30,6 +30,8 @@ export const TimTheoNghiaInput = z
     diemToiThieu: z.number().int().min(0).max(10_000),
     /** Số tài liệu khớp nghĩa tối đa đưa vào xếp hạng lai mỗi lượt tìm. */
     soKetQuaNghiaToiDa: z.number().int().min(1).max(1000),
+    /** M28-13d: lập chỉ mục cả ảnh hiện trường đính kèm nhật ký thi công M2 (chỉ đuôi ảnh có trong `loaiTep`). Cấu hình cũ chưa có → bật. */
+    anhNhatKy: z.boolean().default(true),
   })
   .strict();
 export type TimTheoNghiaConfig = z.infer<typeof TimTheoNghiaInput>;
@@ -44,6 +46,7 @@ export const DEFAULT_TIM_THEO_NGHIA: TimTheoNghiaConfig = {
   soDoanToiDaMoiTep: 2000,
   diemToiThieu: 3500,
   soKetQuaNghiaToiDa: 200,
+  anhNhatKy: true,
 };
 
 /** Chỉ chấp nhận địa chỉ trên chính máy chủ (không gửi tệp kho hồ sơ ra ngoài — docs/61 mục 4.7, 4.8). */

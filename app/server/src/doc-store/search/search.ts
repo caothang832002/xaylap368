@@ -17,7 +17,8 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import { loadDocAccess, visibleDocumentsWhere, type DocAccess, type StoreFolderRow } from '../access.js';
 import { docTypes, generalConfig } from '../config.js';
 import { searchDictionary } from './dictionary.js';
-import { activeEmbeddingProvider } from '../semantic/indexer.js';
+import { activeEmbeddingProvider, DIARY_ENTITY } from '../semantic/indexer.js';
+import { scopeSqlProjectIds } from '../../access/project-scope.js';
 import { normalizeVector, type SegmentKind } from '../semantic/provider.js';
 import { foldAligned, foldText, foldTokens, type ParsedFilters, type SearchCatalog } from './query-parser.js';
 
@@ -58,7 +59,24 @@ export interface SearchPage {
   ketQua: SearchHit[];
   /** M28-13: mã nhà cung cấp véc-tơ nếu lượt này có phần tìm theo nghĩa; null = chỉ tìm toàn văn. */
   nhaCungCapNghia?: string | null;
+  /** M28-13d: ảnh hiện trường nhật ký M2 khớp nghĩa (chỉ trang 1, chỉ nhật ký người tìm được xem). Không tính vào `tong`. */
+  anhNhatKy?: DiaryPhotoHit[];
 }
+
+export interface DiaryPhotoHit {
+  nhatKyId: string;
+  duAnId: string;
+  tenDuAn: string;
+  /** Ngày nhật ký YYYY-MM-DD. */
+  ngay: string;
+  tepId: string;
+  tenTep: string;
+  /** Độ giống × 10.000. */
+  diem: number;
+}
+
+/** Số ảnh nhật ký tối đa mỗi lượt tìm. */
+const MAX_DIARY_PHOTOS = 20;
 
 /** Số tài liệu tối đa của mỗi danh sách (toàn văn, nghĩa) đưa vào xếp hạng lai. */
 const FUSE_LIMIT = 1000;
@@ -292,6 +310,83 @@ export function snippetOf(text: string, tokens: readonly string[], radius = SNIP
 // ---------------------------------------------------------------- tìm
 
 export async function searchDocuments(
+  prisma: PrismaService,
+  me: UserContext,
+  filters: ParsedFilters,
+  page = 1,
+  pageSize = 20,
+  access?: DocAccess,
+): Promise<SearchPage> {
+  const result = await searchStoreDocuments(prisma, me, filters, page, pageSize, access);
+  if (Math.max(1, page) !== 1) return result;
+  const photos = await searchDiaryPhotos(prisma, me, filters);
+  if (photos === null) return result;
+  return { ...result, nhaCungCapNghia: result.nhaCungCapNghia ?? photos.provider, anhNhatKy: photos.hits };
+}
+
+// ---------------------------------------------------------------- ảnh hiện trường nhật ký M2 (M28-13d)
+
+/**
+ * M28-13d (docs/61 mục 4.8): ảnh hiện trường đính kèm nhật ký thi công khớp nghĩa câu tìm. LỌC QUYỀN THEO PHÂN HỆ GỐC (M2) TRONG câu truy
+ * vấn, trước khi xếp hạng: chỉ dự án người tìm được xem (cùng lớp phạm vi với danh sách nhật ký), nhật ký nháp chỉ người lập thấy, người
+ * ngoài (tư vấn giám sát, chủ đầu tư, thầu phụ) không nhận mục này, ảnh đã đánh dấu "không dùng" bị bỏ. Bộ lọc dự án và thời gian áp theo
+ * ngày nhật ký; lọc theo loại hồ sơ, đơn vị, chiều, nơi gửi chỉ có nghĩa với tài liệu kho nên khi có các lọc đó thì không trả ảnh nhật ký.
+ * Trả null khi lượt này không có phần tìm theo nghĩa (chưa bật, chưa cài, tắt anhNhatKy, không có từ khóa, lỗi tiến trình mô hình).
+ */
+export async function searchDiaryPhotos(prisma: PrismaService, me: UserContext, filters: ParsedFilters): Promise<{ provider: string; hits: DiaryPhotoHit[] } | null> {
+  if (me.external) return null;
+  if (filters.loai || filters.donVi || filters.chieu || filters.noiGui) return null;
+  const queryText = semanticQueryText(filters);
+  if (!queryText) return null;
+  const active = await activeEmbeddingProvider(prisma);
+  if (!active || !active.config.anhNhatKy) return null;
+  let vector: number[] | null;
+  try {
+    vector = normalizeVector(await active.provider.embedQuery(queryText));
+  } catch {
+    return null;
+  }
+  if (!vector) return null;
+  const allowed = scopeSqlProjectIds(visibleProjects(me));
+  if (allowed !== null && allowed.length === 0) return { provider: active.provider.code, hits: [] };
+  if (filters.duAn && allowed !== null && !allowed.includes(filters.duAn.id)) return { provider: active.provider.code, hits: [] };
+  const rows = await prisma.$queryRaw<{ nhatKyId: string; duAnId: string; tenDuAn: string; ngay: Date; tepId: string; tenTep: string; score: number }[]>`
+    WITH seg AS (
+      SELECT DISTINCT ON (a."id") a."id" AS "tepId", a."fileName" AS "tenTep", s."id" AS "nhatKyId", s."projectId" AS "duAnId", s."date" AS "ngay",
+        xl_dot(e."vector", ${vector}::double precision[]) AS "score"
+      FROM "Attachment" a
+      JOIN "SiteDiary" s ON s."id" = a."entityId"
+      JOIN "FileEmbedding" e ON e."attachmentId" = a."id"
+      WHERE a."entityType" = ${DIARY_ENTITY}
+        AND a."unusedAt" IS NULL
+        AND (s."authorId" = ${me.userId}::uuid OR s."status" <> 'NHAP')
+        AND (${allowed === null ? Prisma.sql`TRUE` : Prisma.sql`s."projectId" = ANY(${allowed}::uuid[])`})
+        AND (${filters.duAn ? Prisma.sql`s."projectId" = ${filters.duAn.id}::uuid` : Prisma.sql`TRUE`})
+        AND (${filters.tuNgay ? Prisma.sql`s."date" >= ${filters.tuNgay}::date` : Prisma.sql`TRUE`})
+        AND (${filters.denNgay ? Prisma.sql`s."date" <= ${filters.denNgay}::date` : Prisma.sql`TRUE`})
+        AND e."model" = ${active.provider.model} AND e."dim" = ${vector.length}
+      ORDER BY a."id", "score" DESC NULLS LAST
+    )
+    SELECT seg.*, p."name" AS "tenDuAn" FROM seg JOIN "Project" p ON p."id" = seg."duAnId"
+    WHERE seg."score" >= ${active.config.diemToiThieu / 10_000}
+    ORDER BY seg."score" DESC, seg."tepId"
+    LIMIT ${MAX_DIARY_PHOTOS}
+  `;
+  return {
+    provider: active.provider.code,
+    hits: rows.map((row) => ({
+      nhatKyId: row.nhatKyId,
+      duAnId: row.duAnId,
+      tenDuAn: row.tenDuAn,
+      ngay: row.ngay.toISOString().slice(0, 10),
+      tepId: row.tepId,
+      tenTep: row.tenTep,
+      diem: Math.round(Math.min(1, Math.max(0, Number(row.score))) * 10_000),
+    })),
+  };
+}
+
+async function searchStoreDocuments(
   prisma: PrismaService,
   me: UserContext,
   filters: ParsedFilters,
