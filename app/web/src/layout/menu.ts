@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -138,6 +138,8 @@ export const MENU: MenuGroup[] = [
       // "Thêm" (đội trưởng có nút thêm nhanh mở thẻ chấm công).
       { id: 'cham-cong', label: 'Chấm công', icon: ClipboardClock, path: project('/cham-cong'), pages: ['cham-cong-du-an', 'lap-cham-cong', 'cham-cong', 'dinh-chinh-cham-cong'], needsProject: true, anyPermission: ['CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM'] },
       // M23-9 (docs/56 mục 6.1): trang An toàn của dự án (tổng quan, họp đầu ca, kiểm tra, môi trường, tài liệu) — người xem an toàn của dự án.
+      // M31-5 (docs/64 mục 6.1): trang Chất lượng của dự án (hồ sơ hạng mục, kế hoạch kiểm tra) — người xem chất lượng của dự án.
+      { id: 'chat-luong', label: 'Chất lượng', icon: BadgeCheck, path: project('/chat-luong'), pages: ['chat-luong'], needsProject: true, anyPermission: ['CHAT_LUONG_XEM'] },
       { id: 'an-toan', label: 'An toàn', icon: ShieldCheck, path: project('/an-toan'), pages: ['an-toan'], needsProject: true, anyPermission: ['AN_TOAN_XEM'] },
       // M23-8 (docs/56 mục 6.2): an toàn trên điện thoại (họp đầu ca, báo sự cố, phiếu kiểm tra, giấy phép, quét thẻ) — người lập họp,
       // báo sự cố, kiểm tra hoặc xem an toàn. Mục menu "An toàn" đầy đủ trên máy tính là việc M23-9. Trên điện thoại mở từ "Thêm".
@@ -314,6 +316,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'lap-nhat-ky':
     case 'an-toan-hien-truong':
     case 'an-toan':
+    case 'chat-luong':
     case 'nghiem-thu-du-an':
     case 'lap-nghiem-thu':
     case 'thanh-toan-du-an':
