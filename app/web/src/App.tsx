@@ -74,6 +74,7 @@ import { WorkAssignPage } from './pages/WorkAssignPage';
 import { WorkBoardPage } from './pages/WorkBoardPage';
 import { WorkConfigPage } from './pages/WorkConfigPage';
 import { WorkloadPage } from './pages/WorkloadPage';
+import { CalendarPage } from './pages/CalendarPage';
 import { WorkTransferPage } from './pages/WorkTransferPage';
 import { MeetingDetailPage } from './pages/MeetingDetailPage';
 import { MeetingFormPage } from './pages/MeetingFormPage';
@@ -336,6 +337,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'cau-hinh-giao-viec' && page && <WorkConfigPage />}
       {/* M30-7: khối lượng việc, chuyển giao việc hàng loạt. */}
       {route.page === 'khoi-luong-viec' && page && <WorkloadPage />}
+      {route.page === 'lich' && page && <CalendarPage />}
       {route.page === 'chuyen-giao-viec' && page && <WorkTransferPage key={`${route.id ?? ''}-${route.lap}`} id={route.id} lap={route.lap} />}
       {/* M30-10: cuộc họp. Tài khoản ngoài bị chặn bởi `page`. */}
       {route.page === 'cuoc-hop' && page && <MeetingListPage />}

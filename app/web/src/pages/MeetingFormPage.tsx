@@ -22,6 +22,8 @@ import {
   type MeetingView,
   type PersonWarning,
 } from '../work/meeting';
+// M30-12 (docs/63 mục 6.5): bấm ô giờ trống trên Lịch → điền sẵn giờ bắt đầu và kết thúc.
+import { hashDateTime } from '../work/calendar';
 
 interface KindOption {
   ma: string;
@@ -54,7 +56,7 @@ export function MeetingFormPage({ id }: { id: string | null }) {
   const projects = useLoad(() => api.get<ProjectOption[]>('/du-an').catch(() => [] as ProjectOption[]), []);
   const units = useLoad(() => api.get<Named[]>('/don-vi').catch(() => [] as Named[]), []);
   const config = useLoad(() => api.get<{ loai: KindOption[] }>('/cuoc-hop/cau-hinh').catch(() => ({ loai: [] as KindOption[] })), []);
-  const [form, setForm] = useState<MeetingFormState | null>(() => (id ? null : emptyMeetingForm({ duAnId: hashParam(window.location.hash, 'duAnId') ?? '' })));
+  const [form, setForm] = useState<MeetingFormState | null>(() => (id ? null : { ...emptyMeetingForm({ duAnId: hashParam(window.location.hash, 'duAnId') ?? '' }), batDau: hashDateTime(window.location.hash, 'batDau'), ketThuc: hashDateTime(window.location.hash, 'ketThuc') }));
   const [warnings, setWarnings] = useState<WarnView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

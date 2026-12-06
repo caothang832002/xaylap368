@@ -1,0 +1,38 @@
+/* M30-12 (docs/63 mục 6.5): màn hình Lịch. Chỉ dùng biến màu của theme.css. Lưới cuộn ngang trong khung riêng, trang không tràn ngang.
+   Màu theo nguồn luôn đi kèm biểu tượng và chữ (title, aria-label, chú giải) để không chỉ dựa vào màu. */
+.lich-dieu-huong { align-items: center; }
+.lich-tieu-de-ky { min-width: 9rem; }
+.lich-che-do { display: inline-flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.lich-chu-giai { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 4px 0 8px; padding: 0; font-size: var(--co-chu-nho); }
+.lich-chu-giai li { display: inline-flex; align-items: center; gap: 4px; color: var(--lich-mau, var(--chu-phu)); }
+.lich-khung { overflow-x: auto; max-width: 100%; border: 1px solid var(--vien); border-radius: var(--bo-goc); background: var(--be-mat); }
+.lich-thang { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); min-width: 770px; }
+.lich-gio-luoi { display: grid; grid-template-columns: 56px repeat(var(--lich-so-cot), minmax(110px, 1fr)); min-width: max-content; }
+.lich-dau { padding: 6px 4px; text-align: center; font-weight: 600; font-size: var(--co-chu-nho); color: var(--chu-phu); border-bottom: 1px solid var(--vien); }
+.lich-o { min-height: 84px; padding: 4px; border-bottom: 1px solid var(--vien); border-left: 1px solid var(--vien); display: flex; flex-direction: column; gap: 2px; position: relative; }
+.lich-o-gio { min-height: 48px; }
+.lich-ca-ngay { min-height: 32px; }
+.lich-nhan-gio { padding: 4px; font-size: var(--co-chu-nho); color: var(--chu-phu); text-align: right; border-bottom: 1px solid var(--vien); }
+.lich-ngoai { background: var(--nen); color: var(--chu-phu); }
+.lich-hom-nay { box-shadow: inset 0 0 0 2px var(--mau-chinh); }
+.lich-so-ngay { align-self: flex-start; background: none; border: none; padding: 0 4px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+.lich-them { background: none; border: none; padding: 0; font: inherit; font-size: var(--co-chu-nho); color: var(--mau-chinh); text-align: left; cursor: pointer; }
+.lich-muc { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-left: 3px solid var(--lich-mau); border-radius: 4px; background: var(--be-mat); color: var(--lich-mau); font-size: var(--co-chu-nho); text-decoration: none; overflow: hidden; min-width: 0; }
+.lich-muc:is(a):hover { background: var(--nen); }
+.lich-muc svg { flex: none; }
+.lich-gio { flex: none; color: var(--chu-phu); }
+.lich-tieu-de { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
+.lich-mo { opacity: 0.55; }
+.lich-ban { border-left-style: dashed; }
+.lich-o-trong { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-end; padding: 2px 6px; color: transparent; text-decoration: none; }
+.lich-o-trong:hover, .lich-o-trong:focus-visible { color: var(--mau-chinh); background: var(--mau-chinh-nhat); opacity: 0.6; }
+.lich-o-gio > .lich-muc { position: relative; z-index: 1; }
+.lich-danh-sach { display: flex; flex-direction: column; gap: 10px; }
+.lich-ngay { border: 1px solid var(--vien); border-radius: var(--bo-goc); background: var(--be-mat); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.lich-ngay h3 { margin: 0 0 4px; font-size: 1rem; }
+@media (max-width: 899px) {
+  .lich-muc { min-height: 44px; font-size: 1rem; }
+  .lich-che-do { margin-left: 0; }
+}
+/* Trang cá nhân và Quản trị: khối đường dẫn lịch. */
+.lich-ma { display: block; word-break: break-all; padding: 8px; border: 1px dashed var(--vien-dam); border-radius: var(--bo-goc); background: var(--nen); user-select: all; }

@@ -22,6 +22,7 @@ import { formatDate, formatMoney, formatQuantity, formatRateBp, label } from '..
 import { href } from '../router';
 import { ChatNotifications } from './ChatNotifications';
 import { MorningBriefToggle } from '../command/MorningBrief';
+import { CalendarFeedCard } from './CalendarSettings';
 
 const HIDDEN = 'Không hiển thị';
 const money = (value: string | null | undefined) => (value === null || value === undefined ? HIDDEN : formatMoney(value));
@@ -500,6 +501,8 @@ export function AccountPage({ me }: { me: (Me & { hoTen?: string; tenDangNhap?: 
       </Card>
       {/* M22-3 (docs/55 mục 6.6): bật/tắt nhận bản tin sáng — chỉ người trong công ty được nhận. */}
       {me && !me.taiKhoanNgoai && <MorningBriefToggle />}
+      {/* M30-12 (docs/63 mục 6.7): đường dẫn lịch ra Google/Outlook — chỉ người trong công ty. */}
+      {me && !me.taiKhoanNgoai && <CalendarFeedCard />}
       <Card title="Đổi mật khẩu">
         <form onSubmit={(e) => e.preventDefault()}>
           <div className="ui-luoi-o">

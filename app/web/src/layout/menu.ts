@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -101,6 +101,8 @@ export const MENU: MenuGroup[] = [
       { id: 'khoi-luong-viec', label: 'Khối lượng việc', icon: Scale, path: () => 'cong-viec/khoi-luong', pages: ['khoi-luong-viec'], anyPermission: ['GIAO_VIEC'] },
       { id: 'chuyen-giao-viec', label: 'Chuyển giao việc', icon: ArrowRightLeft, path: () => 'cong-viec/chuyen-giao', pages: ['chuyen-giao-viec'], anyPermission: ['GIAO_VIEC'] },
       // M30-10 (docs/63 mục 6.6): cuộc họp trong nhóm Công việc. Tài khoản ngoài không thấy (không khai báo externalRoles).
+      // M30-12 (docs/63 mục 6.5): lịch tháng/tuần/ngày của tôi, đơn vị, dự án. Tài khoản ngoài không thấy.
+      { id: 'lich', label: 'Lịch', icon: CalendarDays, path: () => 'cong-viec/lich', pages: ['lich'], anyPermission: ['GIAO_VIEC', 'CUOC_HOP_LAP', 'CUOC_HOP_XEM_TOAN_CONG_TY'] },
       { id: 'cuoc-hop', label: 'Cuộc họp', icon: CalendarRange, path: () => 'cuoc-hop', pages: ['cuoc-hop', 'lap-cuoc-hop', 'sua-cuoc-hop', 'chi-tiet-cuoc-hop'], anyPermission: ['CUOC_HOP_LAP', 'CUOC_HOP_XEM_TOAN_CONG_TY'] },
       { id: 'viec-dinh-ky', label: 'Việc định kỳ', icon: Repeat, path: () => 'cong-viec/dinh-ky', pages: ['viec-dinh-ky', 'mau-viec'], anyPermission: ['GIAO_VIEC'] },
       // M20-5 (docs/53 mục 6.2): báo cáo định kỳ trong nhóm Công việc, không cần chọn dự án; tài khoản ngoài bị chặn.

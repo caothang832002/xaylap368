@@ -31,6 +31,7 @@ import { LienLacAdmin } from './LienLacAdmin';
 import { SafetyConfigTab } from './SafetyConfigTab';
 import { QualityConfigTab } from './QualityConfigTab';
 import { DocStoreAdminTab } from './DocStoreAdmin';
+import { CalendarAdminTab } from './CalendarSettings';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
 
@@ -573,6 +574,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'an-toan' && <SafetyConfigTab />}
           {active === 'chat-luong' && <QualityConfigTab />}
           {active === 'kho-ho-so' && <DocStoreAdminTab />}
+          {active === 'cong-viec-lich' && <CalendarAdminTab />}
         </>
       )}
     </section>
