@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conditionMatches, policyProblems, selectTier, type DocValues, type LevelSpec, type TierSpec } from '../../app/server/src/approvals/approval-calc.js';
 import { DEFAULT_TIERS } from '../../app/server/src/approvals/approval-doc-types.js';
 import { tiersFrom } from '../../app/server/src/approvals/approval-policies.controller.js';
+import { planTemplate } from '../../app/server/src/config-templates/config-templates.controller.js';
 import { compilePattern, ProjectCodeConventionInput, projectCodeConventionOf, projectCodeWarning } from '../../app/server/src/config-templates/project-code.js';
 import { loadTemplates, parseTemplate, partsOf, TEMPLATE_DIR, type ConfigTemplateData } from '../../app/server/src/config-templates/template-schema.js';
 import { findReport } from '../../app/server/src/reports/catalog/index.js';
@@ -161,6 +162,11 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
     // Cấu hình mã công trình đã có giá trị khác (biểu thức khớp mọi mã: không ảnh hưởng tệp kiểm thử khác) — nạp không được ghi đè.
     await t.prisma.appSetting.upsert({ where: { key: 'maCongTrinh' }, create: { key: 'maCongTrinh', value: { batBuoc: false, mauRegex: '.*', moTa: 'mọi mã (giả lập)', viDu: '' } }, update: { value: { batBuoc: false, mauRegex: '.*', moTa: 'mọi mã (giả lập)', viDu: '' } } });
     await t.prisma.appSetting.deleteMany({ where: { key: 'nhomVatTuKyThuat' } });
+    // Vật tư thép của mẫu tạo sẵn với tên lạ: nạp phải bỏ qua theo mã; đồng thời không thêm vật tư tên "Thép D16" vào CSDL dùng chung
+    // (tệp kiểm thử đọc phiếu M22-9 ghép vật tư theo tên này).
+    for (const s of tpl368().vatTu!.thepTheoDuongKinh) {
+      await t.prisma.material.upsert({ where: { code: s.ma }, create: { code: s.ma, name: `Vật tư giả lập M32-5 ${uniq('X')}`, unit: 'kg' }, update: {} });
+    }
   });
 
   afterAll(async () => {
@@ -210,7 +216,11 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
     // Đơn vị: đã có thì bỏ qua; có thì gắn đúng cây (đội 06 thuộc BĐH miền Bắc).
     const d06 = await t.prisma.orgUnit.findUnique({ where: { code: 'DOI06' }, include: { parent: true } });
     expect(d06?.parent?.code).toBe('BDH-BAC');
-    expect(await t.prisma.material.count({ where: { code: { in: ['THEP-D10', 'THEP-D32'] } } })).toBe(2);
+    expect(results.filter((r) => r.ma.startsWith('THEP-D')).map((r) => r.ketQua)).toEqual(Array(10).fill('BO_QUA_DA_CO'));
+    // Vật tư chưa có mã thì tạo (kiểm bằng lập kế hoạch với mẫu giả lập, không ghi).
+    const code = uniq('THEP-GL');
+    const fake = parseTemplate({ ma: 'GL', ten: 'Mẫu giả lập', phienBan: '1', nguon: 'Giả lập', vatTu: { thepTheoDuongKinh: [{ ma: code, ten: 'Thép giả lập', donVi: 'kg', duongKinh: 10 }] } });
+    expect((await planTemplate(t.prisma, fake, ['VAT_TU'], false)).find((i) => i.ma === code)).toMatchObject({ viec: 'TAO', moi: { nhom: 'Thép', duongKinh: 10 } });
     // Bố cục báo cáo: báo cáo chưa có trong phần mềm thì bỏ qua, không lỗi.
     for (const r of results.filter((x) => x.phan === 'BAO_CAO')) expect(r.ketQua).toBe(findReport(r.ma) ? 'DA_TAO' : 'BO_QUA_DA_CO');
     expect(results.some((r) => r.ketQua === 'LOI')).toBe(false);

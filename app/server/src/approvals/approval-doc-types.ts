@@ -75,6 +75,13 @@ export function rolesWithPermission(permission: Permission): Role[] {
   return (Object.keys(ROLE_PERMISSIONS) as Role[]).filter((r) => ROLE_PERMISSIONS[r].includes(permission));
 }
 
+/**
+ * M32-5 (docs/67 mục 7 bài 10): bảng mặc định giữ đúng cách duyệt trước khi có khu vực — không đưa bốn vai trò mới của M32-3 (quyền của chúng
+ * suy ra từ vai trò sẵn có) vào bảng mặc định. Công ty muốn dùng các vai trò này thì lập bảng hạn mức hoặc nạp bộ cấu hình mẫu.
+ */
+const REGION_ROLES: readonly Role[] = ['PHO_GIAM_DOC_KHU_VUC', 'PHO_GIAM_DOC_THUONG_TRUC', 'BAN_DIEU_HANH_KV', 'PHONG_TONG_HOP'];
+const defaultRolesWith = (permission: Permission): Role[] => rolesWithPermission(permission).filter((r) => !REGION_ROLES.includes(r));
+
 const level = (cap: number, vaiTro: TierSpec['cap'][number]['vaiTro'], phamVi: 'THEO_DU_AN' | 'TOAN_CONG_TY' = 'THEO_DU_AN') => ({ cap, vaiTro, phamVi, cach: 'MOT_NGUOI' as const, soGioNhac: 24 });
 const oneLevel = (vaiTro: TierSpec['cap'][number]['vaiTro']): TierSpec[] => [{ bac: 1, dieuKien: [], cap: [level(1, vaiTro)] }];
 
@@ -94,15 +101,15 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
     { bac: 2, dieuKien: [], cap: [level(1, ['GIAM_DOC_DU_AN'])] },
   ],
   // M9-3: người có VAT_TU_DE_XUAT_DUYET ở dự án (giám đốc dự án; quản trị có mọi quyền).
-  DE_XUAT_VAT_TU: oneLevel(rolesWithPermission('VAT_TU_DE_XUAT_DUYET')),
+  DE_XUAT_VAT_TU: oneLevel(defaultRolesWith('VAT_TU_DE_XUAT_DUYET')),
   // M9-4: người có HOA_DON_NCC_DUYET_TRA hiện nay (kế toán trưởng; quản trị có mọi quyền).
-  HOA_DON_NCC_TRA: oneLevel(rolesWithPermission('HOA_DON_NCC_DUYET_TRA')),
+  HOA_DON_NCC_TRA: oneLevel(defaultRolesWith('HOA_DON_NCC_DUYET_TRA')),
   // M4-2: người có THANH_TOAN_DUYET hiện nay (giám đốc dự án; quản trị có mọi quyền).
-  KY_THANH_TOAN: oneLevel(rolesWithPermission('THANH_TOAN_DUYET')),
+  KY_THANH_TOAN: oneLevel(defaultRolesWith('THANH_TOAN_DUYET')),
   // M14-2d: M12-5 — người có CHI_PHI_DU_TOAN_DUYET hiện nay (giám đốc dự án, ban giám đốc; quản trị có mọi quyền).
-  DU_TOAN_NOI_BO: oneLevel(rolesWithPermission('CHI_PHI_DU_TOAN_DUYET')),
+  DU_TOAN_NOI_BO: oneLevel(defaultRolesWith('CHI_PHI_DU_TOAN_DUYET')),
   // M14-2d: M12-1 — người có TIEN_DO_DUYET hiện nay (giám đốc dự án; quản trị có mọi quyền).
-  BASELINE_TIEN_DO: oneLevel(rolesWithPermission('TIEN_DO_DUYET')),
+  BASELINE_TIEN_DO: oneLevel(defaultRolesWith('TIEN_DO_DUYET')),
   LENH_SUA_CHUA_MAY: oneLevel(['GIAM_DOC_DU_AN']),
   HOP_DONG_THUE_MAY: oneLevel(['GIAM_DOC_DU_AN']),
   // M17-3 (docs/51 mục M17.5): duyệt giá dự thầu — mặc định ban giám đốc (toàn công ty); giá dự thầu chưa thuộc dự án.
@@ -124,7 +131,7 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   // M20-6c (docs/53 mục 3.3): bảng thưởng KPI cá nhân (`kpiCaNhan.thuong`) — ban giám đốc duyệt (toàn công ty). Quy chế nội bộ 368.
   BANG_THUONG_KPI: [{ bac: 1, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] }],
   // M21-2 (docs/54 mục 4.1): kế hoạch sản lượng dự án — người có SAN_LUONG_KE_HOACH_DUYET (giám đốc dự án, ban giám đốc; quản trị). Chưa phải quy chế của 368.
-  KE_HOACH_SAN_LUONG: oneLevel(rolesWithPermission('SAN_LUONG_KE_HOACH_DUYET')),
+  KE_HOACH_SAN_LUONG: oneLevel(defaultRolesWith('SAN_LUONG_KE_HOACH_DUYET')),
   // M28-2b (docs/61 mục 4.4): đề nghị hủy tài liệu kho hồ sơ đến hạn lưu trữ — "trưởng đơn vị giữ hồ sơ → ban giám đốc" (chờ 368 chốt).
   // Bậc 1: người lập đề nghị là nhân viên thường có trưởng đơn vị → cấp 1 trưởng đơn vị của người lập, cấp 2 ban giám đốc. Bậc 2 (người lập
   // là trưởng đơn vị, chỉ huy trưởng, hoặc chưa có hồ sơ nhân viên): ban giám đốc. Không có điều kiện tiền. Chưa phải quy chế của 368.
