@@ -1285,6 +1285,9 @@ model Attachment {
 
   textJobs  TextExtractionJob[]
   textPages FileTextPage[]
+  /// M28-13: chỉ mục tìm theo nghĩa.
+  embeddingJobs  EmbeddingJob[]
+  embeddings     FileEmbedding[]
 
   @@index([entityType, entityId])
   /// M28-2: tìm trùng theo mã băm, lưu tệp một lần.
@@ -1350,6 +1353,8 @@ model DocumentSearchLog {
   resultCount Int
   /// Mã tài liệu và trang đã trả (tối đa 50).
   results     Json
+  /// M28-13: nhà cung cấp véc-tơ khi lượt tìm có phần tìm theo nghĩa (MAY_CHU_TAI_CHO); trống = chỉ tìm toàn văn.
+  semanticProvider String?
   feedback    Boolean?
   feedbackAt  DateTime?
   createdAt   DateTime  @default(now())
@@ -11850,4 +11855,61 @@ model QualityHoldRelease {
 
   @@index([planItemId, locationKey])
   @@index([projectId])
+}
+
+/// M28-13 (docs/61 mục 4.8): việc lập chỉ mục tìm theo nghĩa cho một tệp (phiên bản mới nhất của tài liệu kho). Chạy nền, một việc một lúc,
+/// thử lại tối đa 3 lần, trong khung giờ cấu hình. sha256 ghi mã băm tệp lúc lập để biết cần lập lại.
+model EmbeddingJob {
+  id           String              @id @default(uuid()) @db.Uuid
+  attachmentId String              @db.Uuid
+  sha256       String
+  status       EmbeddingJobStatus  @default(CHO)
+  attempts     Int                 @default(0)
+  error        String?
+  providerCode String?
+  model        String?
+  segmentCount Int?
+  runAfter     DateTime?
+  createdAt    DateTime            @default(now())
+  startedAt    DateTime?
+  finishedAt   DateTime?
+
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAfter])
+  @@index([attachmentId])
+}
+
+/// M28-13 (docs/61 mục 4.8): một đoạn đã nhúng của tệp — trang (PDF), ảnh, đoạn ghi âm, cảnh video. Véc-tơ đã chuẩn hóa độ dài 1,
+/// lưu mảng số thực (máy chủ chưa có pgvector; đổi sang kiểu vector ở việc M28-13c khi 368 cài được phần mở rộng).
+model FileEmbedding {
+  id           String               @id @default(uuid()) @db.Uuid
+  attachmentId String               @db.Uuid
+  kind         EmbeddingSegmentKind
+  pageNumber   Int?
+  startMs      Int?
+  endMs        Int?
+  providerCode String
+  model        String
+  dim          Int
+  vector       Float[]
+  createdAt    DateTime             @default(now())
+
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+
+  @@index([attachmentId])
+}
+
+enum EmbeddingJobStatus {
+  CHO
+  DANG_CHAY
+  XONG
+  LOI
+}
+
+enum EmbeddingSegmentKind {
+  TRANG
+  ANH
+  AM_THANH
+  VIDEO
 }

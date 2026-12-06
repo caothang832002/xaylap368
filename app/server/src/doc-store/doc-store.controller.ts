@@ -45,6 +45,7 @@ import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-ch
 import { checkStoreFile, computeRetentionUntil, markDueDocuments, retentionAnchors, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import { buildStoreZip } from './store-zip.js';
 import { DEFAULT_TRICH_CHU_CONFIG, trichChuConfig } from './text-extract/config.js';
+import { DEFAULT_TIM_THEO_NGHIA, timTheoNghiaConfig } from './semantic/config.js';
 import { logConfidentialDocument } from './access-log.js';
 import { defaultSearchDictionary, searchDictionary } from './search/dictionary.js';
 import { collectCorrespondence, storeFolderCorrespondenceWhere } from '../correspondence/collect.js';
@@ -279,6 +280,7 @@ export class DocStoreController {
       chung: await generalConfig(this.prisma),
       trichChu: await trichChuConfig(this.prisma),
       tuDienTim: await searchDictionary(this.prisma),
+      timTheoNghia: await timTheoNghiaConfig(this.prisma),
       macDinh: {
         cayMauCongTy: defaultCompanyNodes(),
         cayMauDonVi: defaultUnitNodes(),
@@ -287,6 +289,7 @@ export class DocStoreController {
         chung: defaultGeneralConfig(),
         trichChu: DEFAULT_TRICH_CHU_CONFIG,
         tuDienTim: defaultSearchDictionary(),
+        timTheoNghia: DEFAULT_TIM_THEO_NGHIA,
       },
       phapLy: { thoiHanLuu: 'CHUA-DOI-CHIEU', nhacBiMatNhaNuoc: STATE_SECRET_NOTICE, nhacKySo: SIGNATURE_NOTICE },
     };

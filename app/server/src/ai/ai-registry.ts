@@ -91,6 +91,16 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     nguoiQuyetDinh: 'Kết quả chỉ là danh sách tệp, trang để người hỏi mở; người hỏi đánh dấu đúng hoặc không đúng. AI không quyết định ai được xem gì.',
     luuVet: 'Bảng DocumentSearchLog: câu hỏi, danh mục tên đã đưa cho bộ phân tích, bộ lọc, nhà cung cấp, danh sách mã tài liệu đã trả, đánh giá.',
   },
+  // M28-13 (docs/61 mục 4.8; PL-17, PL-18 — CHUA-DOI-CHIEU): tìm theo nghĩa. Mặc định tắt (cấu hình khoHoSo.timTheoNghia).
+  {
+    ma: 'KHO_HO_SO_TIM_THEO_NGHIA',
+    ten: 'Tìm hồ sơ theo nghĩa (câu mô tả → ảnh, trang bản scan, đoạn ghi âm, cảnh video)',
+    phanHe: 'M28 — Kho hồ sơ',
+    mucDich: 'Biến câu tìm và tệp kho hồ sơ thành véc-tơ để tìm ảnh, trang scan, bản vẽ PDF, đoạn ghi âm (đúng phút), cảnh video (đúng giây) theo câu mô tả. Mô hình nhúng chạy trên chính máy chủ của 368 (tiến trình tách rời, địa chỉ chỉ nhận localhost), không gửi tệp ra ngoài.',
+    duLieuDauVao: 'Từ khóa của câu tìm; tệp phiên bản mới nhất của tài liệu kho (chưa hủy) và chữ đã trích theo trang. So khớp chỉ trên tập tài liệu người tìm được xem (lọc quyền trước khi xếp hạng).',
+    nguoiQuyetDinh: 'Kết quả chỉ là danh sách tệp, trang, mốc thời gian để người tìm mở và đánh dấu đúng/không đúng. AI không quyết định ai được xem gì.',
+    luuVet: 'Bảng DocumentSearchLog (cột semanticProvider), EmbeddingJob (việc lập chỉ mục), FileEmbedding (đoạn đã nhúng, mô hình, số chiều).',
+  },
   // M30-13 (docs/63 mục 3.6, 4.9, 4.10; PL-17, PL-18 — CHUA-DOI-CHIEU): giao việc bằng giọng nói. Mức rủi ro do pháp chế 368 ghi (để trống).
   {
     ma: 'GIAO_VIEC_GIONG_NOI',

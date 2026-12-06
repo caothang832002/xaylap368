@@ -9,6 +9,7 @@ import { Role } from '../generated/prisma/enums.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { acceptedTrichChu, TEXT_EXTRACT_KEY } from './text-extract/config.js';
 import { acceptedSearchDictionary, SEARCH_DICTIONARY_KEY } from './search/dictionary.js';
+import { acceptedTimTheoNghia, SEMANTIC_KEY } from './semantic/config.js';
 
 export const COMPANY_TEMPLATE_KEY = 'khoHoSo.cayMauCongTy';
 export const UNIT_TEMPLATE_KEY = 'khoHoSo.cayMauDonVi';
@@ -302,6 +303,8 @@ export const CONFIG_PARTS = {
   'trich-chu': TEXT_EXTRACT_KEY,
   // M28-7 (docs/61 mục 3.8): từ điển tìm.
   'tu-dien-tim': SEARCH_DICTIONARY_KEY,
+  // M28-13 (docs/61 mục 4.8): tìm theo nghĩa.
+  'tim-theo-nghia': SEMANTIC_KEY,
 } as const;
 export type ConfigPart = keyof typeof CONFIG_PARTS;
 
@@ -343,5 +346,7 @@ export async function acceptedConfig(part: ConfigPart, value: unknown, db: Setti
       return acceptedTrichChu(value);
     case 'tu-dien-tim':
       return acceptedSearchDictionary(value);
+    case 'tim-theo-nghia':
+      return acceptedTimTheoNghia(value);
   }
 }

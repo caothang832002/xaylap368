@@ -7,6 +7,9 @@
 // - Xếp hạng: khớp số văn bản trước, rồi tên – trích yếu, rồi phần còn lại và chữ trong trang (ts_rank có trọng số).
 // - LỌC QUYỀN TRƯỚC, KHÔNG LỌC SAU: tập tài liệu đưa vào câu truy vấn xếp hạng là tập do `visibleDocumentsWhere` (ba lớp quyền, mục 4.9)
 //   sinh cho chính người tìm; đếm, phân trang, trích đoạn đều tính trên tập đó. Không có "có N tài liệu bạn không được xem".
+// - M28-13 (docs/61 mục 4.8): khi tìm theo nghĩa đã bật và đã cài tiến trình mô hình, câu tìm được nhúng thành véc-tơ và so với chỉ mục
+//   đoạn (trang, ảnh, đoạn ghi âm, cảnh video) của CÙNG tập tài liệu đã lọc quyền; kết quả gộp với tìm toàn văn bằng xếp hạng lai
+//   (RRF). Tiến trình mô hình lỗi → chỉ tìm toàn văn, không báo lỗi cho người tìm.
 // - Thư mục tự gom (văn bản đến, nhân sự…) không phải tài liệu kho nên không nằm trong kết quả này (nội dung tự gom tìm ở phân hệ gốc).
 import { Prisma } from '../../generated/prisma/client.js';
 import { visibleProjects, type UserContext } from '../../access/user-context.js';
@@ -14,6 +17,8 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import { loadDocAccess, visibleDocumentsWhere, type DocAccess, type StoreFolderRow } from '../access.js';
 import { docTypes, generalConfig } from '../config.js';
 import { searchDictionary } from './dictionary.js';
+import { activeEmbeddingProvider } from '../semantic/indexer.js';
+import { normalizeVector, type SegmentKind } from '../semantic/provider.js';
 import { foldAligned, foldText, foldTokens, type ParsedFilters, type SearchCatalog } from './query-parser.js';
 
 export const MAX_PAGE_SIZE = 50;
@@ -37,8 +42,11 @@ export interface SearchHit {
   /** Tệp (phiên bản mới nhất) và số trang chứa đoạn khớp; trang trống khi chỉ khớp phần mô tả. */
   tep: { id: string; tenTep: string; phienBanId: string } | null;
   trang: number | null;
-  /** Nơi khớp tốt nhất: SO_VAN_BAN, TEN_TRICH_YEU, NOI_DUNG (chữ trong trang), MO_TA (tên tệp, thư mục, nhãn…), BO_LOC (không có từ khóa). */
-  khop: 'SO_VAN_BAN' | 'TEN_TRICH_YEU' | 'NOI_DUNG' | 'MO_TA' | 'BO_LOC';
+  /** Nơi khớp tốt nhất: SO_VAN_BAN, TEN_TRICH_YEU, NOI_DUNG (chữ trong trang), MO_TA (tên tệp, thư mục, nhãn…), BO_LOC (không có từ khóa),
+   *  NGHIA (M28-13: chỉ khớp theo nghĩa — ảnh, trang scan, đoạn ghi âm, cảnh video). */
+  khop: 'SO_VAN_BAN' | 'TEN_TRICH_YEU' | 'NOI_DUNG' | 'MO_TA' | 'BO_LOC' | 'NGHIA';
+  /** M28-13: đoạn khớp nghĩa tốt nhất (nếu có): trang, hoặc giây bắt đầu – kết thúc của đoạn ghi âm, cảnh video; điểm 0–10.000. */
+  khopNghia: { loai: SegmentKind; trang: number | null; giayBatDau: number | null; giayKetThuc: number | null; diem: number } | null;
   /** Trích đoạn chữ GỐC (có dấu) và các đoạn cần tô [đầu, cuối) tính theo vị trí trong `chu`. */
   trichDoan: { chu: string; toSang: [number, number][] } | null;
 }
@@ -48,7 +56,14 @@ export interface SearchPage {
   trang: number;
   soDong: number;
   ketQua: SearchHit[];
+  /** M28-13: mã nhà cung cấp véc-tơ nếu lượt này có phần tìm theo nghĩa; null = chỉ tìm toàn văn. */
+  nhaCungCapNghia?: string | null;
 }
+
+/** Số tài liệu tối đa của mỗi danh sách (toàn văn, nghĩa) đưa vào xếp hạng lai. */
+const FUSE_LIMIT = 1000;
+/** Hằng số của xếp hạng lai RRF (reciprocal rank fusion). */
+const RRF_K = 60;
 
 // ---------------------------------------------------------------- tập thư mục, tập tài liệu được xem
 
@@ -185,6 +200,62 @@ async function rankDocuments(
   `;
 }
 
+// ---------------------------------------------------------------- tìm theo nghĩa (M28-13)
+
+interface SemanticRow {
+  id: string;
+  attachmentId: string;
+  kind: SegmentKind;
+  pageNumber: number | null;
+  startMs: number | null;
+  endMs: number | null;
+  score: number;
+}
+
+/**
+ * Đoạn khớp nghĩa tốt nhất của mỗi tài liệu TRONG tập `ids` (đã lọc quyền), chỉ trên tệp phiên bản mới nhất, bỏ tài liệu đã hủy tệp,
+ * chỉ so với véc-tơ cùng mô hình, cùng số chiều. Điểm dưới ngưỡng không tính.
+ */
+async function semanticRank(prisma: PrismaService, ids: string[], vector: number[], model: string, minScore: number, limit: number): Promise<SemanticRow[]> {
+  return prisma.$queryRaw<SemanticRow[]>`
+    WITH latest AS (
+      SELECT d."id", a."id" AS "attachmentId"
+      FROM "ProjectDocument" d
+      JOIN LATERAL (
+        SELECT v."id" FROM "ProjectDocumentVersion" v WHERE v."documentId" = d."id" ORDER BY v."versionNumber" DESC LIMIT 1
+      ) lv ON true
+      JOIN "Attachment" a ON a."entityType" = 'ProjectDocumentVersion' AND a."entityId" = lv."id"
+      WHERE d."id" = ANY(${ids}::uuid[]) AND d."disposalStatus" <> 'DA_HUY_TEP'
+    ),
+    seg AS (
+      SELECT DISTINCT ON (l."id") l."id", e."attachmentId", e."kind"::text AS "kind", e."pageNumber", e."startMs", e."endMs",
+        xl_dot(e."vector", ${vector}::double precision[]) AS "score"
+      FROM latest l
+      JOIN "FileEmbedding" e ON e."attachmentId" = l."attachmentId"
+      WHERE e."model" = ${model} AND e."dim" = ${vector.length}
+      ORDER BY l."id", "score" DESC NULLS LAST, e."pageNumber" ASC NULLS LAST, e."startMs" ASC NULLS LAST
+    )
+    SELECT * FROM seg WHERE "score" >= ${minScore / 10_000} ORDER BY "score" DESC, "id" LIMIT ${limit}
+  `;
+}
+
+/** Câu đưa đi nhúng: từ khóa còn lại và hạng mục (loại, thời gian, dự án đã thành bộ lọc có cấu trúc). */
+export function semanticQueryText(filters: Pick<ParsedFilters, 'tuKhoa' | 'hangMuc'>): string {
+  return [...filters.tuKhoa, filters.hangMuc?.ten ?? ''].map((part) => part.trim()).filter(Boolean).join(' ').slice(0, 500);
+}
+
+/** Xếp hạng lai: số văn bản khớp vẫn đứng trước; còn lại theo RRF của hai danh sách. */
+export function fuseRankings<T extends { id: string; tier: number }>(fullText: readonly T[], semantic: readonly { id: string }[]): string[] {
+  const score = new Map<string, number>();
+  const tier = new Map<string, number>();
+  fullText.forEach((row, index) => {
+    score.set(row.id, (score.get(row.id) ?? 0) + 1 / (RRF_K + index + 1));
+    tier.set(row.id, row.tier === 3 ? 1 : 0);
+  });
+  semantic.forEach((row, index) => score.set(row.id, (score.get(row.id) ?? 0) + 1 / (RRF_K + index + 1)));
+  return [...score.keys()].sort((a, b) => (tier.get(b) ?? 0) - (tier.get(a) ?? 0) || score.get(b)! - score.get(a)! || (a < b ? -1 : 1));
+}
+
 // ---------------------------------------------------------------- trích đoạn
 
 /** Trích đoạn quanh chỗ khớp đầu tiên, giữ chữ gốc có dấu; vị trí tô tính trên chữ đã bỏ dấu cùng độ dài. */
@@ -239,9 +310,41 @@ export async function searchDocuments(
   });
   const empty: SearchPage = { tong: 0, trang: current, soDong: size, ketQua: [] };
   if (visible.length === 0) return empty;
-  const ranked = await rankDocuments(prisma, visible.map((row) => row.id), filters, size, (current - 1) * size);
-  if (ranked.length === 0) return empty;
-  const total = Number(ranked[0]!.total);
+  const visibleIds = visible.map((row) => row.id);
+  // M28-13: phần tìm theo nghĩa (nếu đã bật, đã cài, và có từ khóa).
+  const queryText = semanticQueryText(filters);
+  let semantic: SemanticRow[] = [];
+  let semanticProvider: string | null = null;
+  const active = queryText ? await activeEmbeddingProvider(prisma) : null;
+  if (active) {
+    try {
+      const vector = normalizeVector(await active.provider.embedQuery(queryText));
+      if (vector) {
+        semantic = await semanticRank(prisma, visibleIds, vector, active.provider.model, active.config.diemToiThieu, active.config.soKetQuaNghiaToiDa);
+        semanticProvider = active.provider.code;
+      }
+    } catch {
+      semantic = [];
+      semanticProvider = null;
+    }
+  }
+  let ranked: RankedRow[];
+  let total: number;
+  const fullTextIds = new Set<string>();
+  if (semanticProvider === null) {
+    ranked = await rankDocuments(prisma, visibleIds, filters, size, (current - 1) * size);
+    if (ranked.length === 0) return { ...empty, nhaCungCapNghia: null };
+    total = Number(ranked[0]!.total);
+  } else {
+    const fullText = await rankDocuments(prisma, visibleIds, filters, FUSE_LIMIT, 0);
+    for (const row of fullText) fullTextIds.add(row.id);
+    const order = fuseRankings(fullText, semantic);
+    total = order.length;
+    const byFullText = new Map(fullText.map((row) => [row.id, row]));
+    ranked = order.slice((current - 1) * size, current * size).map((id) => byFullText.get(id) ?? { id, attachmentId: null, pageNumber: null, tier: 0, pageHit: false, total: BigInt(total) });
+    if (ranked.length === 0) return { ...empty, tong: total, nhaCungCapNghia: semanticProvider };
+  }
+  const semanticOf = new Map(semantic.map((row) => [row.id, row]));
 
   const docs = await prisma.projectDocument.findMany({
     where: { id: { in: ranked.map((row) => row.id) } },
@@ -271,7 +374,19 @@ export async function searchDocuments(
     const file = version ? fileOf.get(version.id) : undefined;
     const pageHit = row.pageHit && row.pageNumber != null;
     const text = pageHit ? pageText.get(`${row.attachmentId}:${row.pageNumber}`) ?? '' : [doc.summary, doc.name, doc.description].filter(Boolean).join(' — ');
-    const khop: SearchHit['khop'] = tokens.length === 0 ? 'BO_LOC' : row.tier === 3 ? 'SO_VAN_BAN' : row.tier === 2 ? 'TEN_TRICH_YEU' : pageHit ? 'NOI_DUNG' : 'MO_TA';
+    const sem = semanticOf.get(doc.id);
+    const fullTextHit = semanticProvider === null || fullTextIds.has(doc.id);
+    const khop: SearchHit['khop'] = !fullTextHit ? 'NGHIA' : tokens.length === 0 ? 'BO_LOC' : row.tier === 3 ? 'SO_VAN_BAN' : row.tier === 2 ? 'TEN_TRICH_YEU' : pageHit ? 'NOI_DUNG' : 'MO_TA';
+    const khopNghia: SearchHit['khopNghia'] = sem
+      ? {
+        loai: sem.kind,
+        trang: sem.pageNumber,
+        giayBatDau: sem.startMs == null ? null : Math.floor(sem.startMs / 1000),
+        giayKetThuc: sem.endMs == null ? null : Math.ceil(sem.endMs / 1000),
+        diem: Math.round(Number(sem.score) * 10_000),
+      }
+      : null;
+    const semanticPage = !pageHit && sem && (sem.kind === 'TRANG' || sem.kind === 'ANH') ? sem.pageNumber : null;
     ketQua.push({
       taiLieuId: doc.id,
       ten: doc.name,
@@ -285,12 +400,13 @@ export async function searchDocuments(
       ngayVanBan: doc.documentDate,
       trichYeu: doc.summary,
       tep: file && version ? { id: file.id, tenTep: file.fileName, phienBanId: version.id } : null,
-      trang: pageHit ? row.pageNumber : null,
+      trang: pageHit ? row.pageNumber : semanticPage,
       khop,
-      trichDoan: snippetOf(text, tokens),
+      khopNghia,
+      trichDoan: khop === 'NGHIA' ? null : snippetOf(text, tokens),
     });
   }
-  return { tong: total, trang: current, soDong: size, ketQua };
+  return { tong: total, trang: current, soDong: size, ketQua, nhaCungCapNghia: semanticProvider };
 }
 
 // ---------------------------------------------------------------- danh mục cho bộ phân tích

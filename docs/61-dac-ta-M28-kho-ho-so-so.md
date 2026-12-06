@@ -250,6 +250,7 @@ Mỗi việc làm xong trong một lần; việc màn hình tách khỏi việc 
 11. **Không gửi tài liệu ra dịch vụ AI ngoài** (cố định ở bản này) — 368 có muốn giữ như vậy lâu dài không.
 12. **Chia sẻ ra ngoài**: hạn tối đa 30 ngày; có cần liên kết công khai không đăng nhập (bản này không làm).
 13. **Bản giấy gốc**: có cần quản lý vị trí tủ, hộp lưu bản giấy không (bản này chỉ có trường chữ).
+14. **Tìm theo nghĩa (M28-13)** — cấu hình máy tối thiểu và thời gian lập chỉ mục là **ước tính, chưa đo** (đo thật khi cài việc M28-13c): mô hình EmbeddingGemma 2 (740 triệu tham số, ~1,5 GB ở dạng bfloat16) chạy bằng CPU cần thêm khoảng 4 nhân và 6–8 GB bộ nhớ ngoài phần đang dùng; có card đồ họa thì nhanh hơn nhiều. Thời gian ước chừng vài trang mỗi giây với PDF và ảnh, âm thanh – video lâu hơn nhiều (tùy độ dài). Mặc định chỉ chạy 19:00–06:00, tệp tối đa 500 MB; 368 cho biết khối lượng ảnh, ghi âm, video cần lập chỉ mục và có muốn chạy ban ngày không. Tìm theo nghĩa mặc định **tắt** cho tới khi cài xong.
 
 ## 10. Điểm cần sửa ở đặc tả khác (luồng B không sửa; đã xếp vào việc của luồng A)
 - `docs/58` mục F (M27): `ProjectFolder`, `ProjectDocument` thêm `scope`, `orgUnitId`, `projectId` thành tùy chọn và các trường mục 3.1, 3.3 — làm trong M28-1 (M27-1 làm trước, theo đúng đặc tả F). Thư mục "15 Thư từ, công văn đi – đến" đổi thành tự gom `VAN_BAN_DEN` + `VAN_BAN_DI` của dự án — M28-3. F.2 ghi "không có nhận dạng chữ trong tài liệu": nay có qua M28-6 cho cả tài liệu dự án.

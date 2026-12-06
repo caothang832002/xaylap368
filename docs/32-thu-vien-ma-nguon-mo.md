@@ -20,8 +20,15 @@ Lập 27/11/2026 sau khi khảo sát. Mục đích: không tự viết lại th�
 | Excel | ExcelJS (đang dùng hay chưa: xem package.json) | MIT | |
 
 ## Tìm hồ sơ theo nghĩa (M28-13, 30/11)
-- Ứng viên mô hình: **EmbeddingGemma 2** (Google DeepMind) — một mô hình đặt chữ, ảnh, âm thanh, video vào chung không gian véc-tơ, chạy tại chỗ. **Giấy phép CHƯA KIỂM**: có nguồn nói Apache-2.0, nhưng các bản Gemma trước dùng điều khoản riêng của Google — đọc đúng tệp giấy phép của bản dùng trước khi viết mã.
-- Chạy mô hình: ONNX Runtime (MIT). Lưu véc-tơ: pgvector (giấy phép PostgreSQL).
+- Ứng viên mô hình: **EmbeddingGemma 2** (Google DeepMind, mã trên Hugging Face `google/embeddinggemma-2`) — một mô hình đặt chữ, ảnh, âm thanh, video vào chung không gian véc-tơ, chạy tại chỗ.
+- **Kết quả kiểm giấy phép (BƯỚC 0 của M28-13, luồng A, 06/12/2026):**
+  - Thẻ mô hình chính thức (ai.google.dev/gemma/docs/embeddinggemma/model_card_2.md.txt) ghi **"License: Apache 2.0"**, liên kết tới tệp giấy phép Apache 2.0; điều kiện dùng kèm theo duy nhất là **"Deployments must adhere to the Gemma Prohibited Use Policy"** (chính sách cấm dùng vào mục đích xấu — không cấm thương mại, không đòi mở mã). Tin bài 05/12/2026 (mixed-news.com) xác nhận bản 2 bỏ "Gemma Terms of Use" của bản 1 và không còn khóa truy cập trên Hugging Face.
+  - Bản 1 (`google/embeddinggemma-300m`) dùng **Gemma Terms of Use** — không phải giấy phép trong danh sách "Được dùng" ở trên → **không dùng bản 1**.
+  - Kích thước 740 triệu tham số (chữ 270M, ảnh 170M, âm thanh 300M), véc-tơ 768 chiều (cắt được 512/256/128). Thẻ mô hình hướng dẫn chạy bằng sentence-transformers (Python, Apache-2.0); **không nói có bản ONNX** — tiến trình mô hình (việc M28-13c) dùng sentence-transformers, chạy tách rời.
+  - Còn phải làm khi cài (việc M28-13c): mở tệp LICENSE trong kho `google/embeddinggemma-2` đúng bản tải về và ghi mã phiên bản vào `docs/33`; máy chạy tự động không tải được Hugging Face nên mục này còn `CHUA-DOI-CHIEU` cho đến lúc đó.
+  - Kết luận: đạt quy tắc giấy phép ở trên (Apache-2.0) với điều kiện tuân thủ chính sách cấm dùng sai — ghi vào sổ chức năng AI `KHO_HO_SO_TIM_THEO_NGHIA`.
+- Mã M28-13 không phụ thuộc mô hình cụ thể: giao diện `EmbeddingProvider` (`app/server/src/doc-store/semantic/provider.ts`), tiến trình mô hình gọi qua HTTP chỉ trên localhost. Đổi mô hình khác (ví dụ mô hình chữ – ảnh giấy phép MIT/Apache) không phải sửa phần tìm.
+- Lưu véc-tơ: **pgvector** (giấy phép PostgreSQL) — máy chủ kiểm thử và bản chạy thử **chưa có** phần mở rộng này, nên bản M28-13 lưu véc-tơ mảng số thực và so bằng hàm SQL `xl_dot`; chuyển sang pgvector (chỉ mục HNSW) ở việc M28-13c khi máy chủ 368 cài được.
 - Tham khảo chức năng (không lấy mã khi chưa kiểm giấy phép): DigUp (digup.arahim.dev), Semantra.
 
 ## Phân tích camera công trường (DS-10) — đầu ghi Hikvision

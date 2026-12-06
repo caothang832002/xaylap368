@@ -118,6 +118,7 @@ export class DocSearchController {
         filters: filters as unknown as Prisma.InputJsonValue,
         provider,
         ...(parserInput ? { parserInput: parserInput as unknown as Prisma.InputJsonValue } : {}),
+        semanticProvider: result.nhaCungCapNghia ?? null,
         resultCount: result.tong,
         results: result.ketQua.slice(0, 50).map((hit) => ({ taiLieuId: hit.taiLieuId, trang: hit.trang })),
       },

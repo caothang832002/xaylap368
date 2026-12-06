@@ -325,6 +325,9 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   // M28-6: việc trích chữ và chữ theo trang thuộc về tệp đính kèm (tệp có thể thuộc dự án).
   TextExtractionJob: ['attachment'],
   FileTextPage: ['attachment'],
+  // M28-13: chỉ mục tìm theo nghĩa.
+  EmbeddingJob: ['attachment'],
+  FileEmbedding: ['attachment'],
   RoleAssignment: ['project'],
   PermissionGrant: ['project'],
   // M13-4: máy là danh mục toàn công ty; kiểm định và giờ máy trên thẻ thuộc dự án.
