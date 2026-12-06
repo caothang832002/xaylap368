@@ -1949,6 +1949,20 @@ span.ui-o-goi-y {
   background: var(--be-mat);
 }
 
+/* M28-13b: phát ghi âm, video trong khung xem tài liệu. */
+.ui-xem-truoc-am-thanh {
+  display: block;
+  width: 100%;
+}
+
+.ui-xem-truoc-video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+}
+
 .ui-mau-ho-so {
   padding-left: calc(var(--cap, 0) * var(--kc-4));
 }

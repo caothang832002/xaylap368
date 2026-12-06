@@ -1,5 +1,7 @@
 // M28-12 (docs/61 mục 4.8, 6 số 4): kiểu dữ liệu và hàm thuần của màn hình Tìm hồ sơ — thẻ bộ lọc đã hiểu (bấm để sửa, bỏ),
 // đổi bộ lọc đã hiểu thành bộ lọc chọn tay gửi lại máy chủ, tách trích đoạn thành phần thường / phần tô, đường dẫn "Mở đúng trang".
+// M28-13b (docs/61 mục 4.8): kết quả khớp theo nghĩa — nhãn "khớp nội dung ảnh", "trang … (theo nghĩa)", "nghe thấy ở phút …",
+// "cảnh ở giây …"; đường dẫn mở tài liệu phát từ đúng giây (`tim-ho-so/mo/<tài liệu>/giay/<số>`).
 // Lọc quyền hoàn toàn ở máy chủ (lọc trong câu truy vấn, trước khi xếp hạng); giao diện không lọc, không đếm thêm.
 
 /** Bộ lọc máy chủ đã hiểu (ParsedFilters của M28-7). */
@@ -42,8 +44,19 @@ export interface SearchHit {
   trichYeu: string | null;
   tep: { id: string; tenTep: string; phienBanId: string } | null;
   trang: number | null;
-  khop: 'SO_VAN_BAN' | 'TEN_TRICH_YEU' | 'NOI_DUNG' | 'MO_TA' | 'BO_LOC';
+  khop: 'SO_VAN_BAN' | 'TEN_TRICH_YEU' | 'NOI_DUNG' | 'MO_TA' | 'BO_LOC' | 'NGHIA';
+  /** M28-13: đoạn khớp nghĩa tốt nhất (trống khi tìm theo nghĩa chưa bật hoặc không khớp nghĩa). */
+  khopNghia?: SemanticMatch | null;
   trichDoan: { chu: string; toSang: [number, number][] } | null;
+}
+
+export interface SemanticMatch {
+  loai: 'TRANG' | 'ANH' | 'AM_THANH' | 'VIDEO';
+  trang: number | null;
+  giayBatDau: number | null;
+  giayKetThuc: number | null;
+  /** 0–10.000. */
+  diem: number;
 }
 
 export interface SearchResponse {
@@ -56,6 +69,8 @@ export interface SearchResponse {
   soDong: number;
   ketQua: SearchHit[];
   thongBao: string | null;
+  /** M28-13: mã nhà cung cấp véc-tơ khi lượt này có tìm theo nghĩa; null/thiếu = chỉ tìm theo chữ. */
+  nhaCungCapNghia?: string | null;
 }
 
 export type FilterKey = 'loai' | 'duAn' | 'hangMuc' | 'donVi' | 'chieu' | 'thoiGian' | 'noiGui' | 'tuKhoa';
@@ -72,7 +87,46 @@ export const MATCH_LABELS: Record<SearchHit['khop'], string> = {
   NOI_DUNG: 'Khớp nội dung',
   MO_TA: 'Khớp mô tả, tên tệp',
   BO_LOC: 'Theo bộ lọc',
+  NGHIA: 'Khớp theo nghĩa',
 };
+
+/** Giây → "m:ss" (dưới 1 giờ) hoặc "h:mm:ss". */
+export function clockText(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+/** Nhãn chỗ khớp nghĩa: "khớp nội dung ảnh", "trang 3 (theo nghĩa)", "nghe thấy ở phút 2:00", "cảnh ở giây 15". */
+export function semanticText(match: SemanticMatch | null | undefined): string | null {
+  if (!match) return null;
+  switch (match.loai) {
+    case 'ANH':
+      return 'khớp nội dung ảnh';
+    case 'TRANG':
+      return match.trang ? `trang ${match.trang} (theo nghĩa)` : 'khớp nội dung trang (theo nghĩa)';
+    case 'AM_THANH':
+      return match.giayBatDau == null ? 'nghe thấy trong đoạn ghi âm' : `nghe thấy ở phút ${clockText(match.giayBatDau)}`;
+    case 'VIDEO':
+      return match.giayBatDau == null ? 'cảnh trong video' : `cảnh ở giây ${match.giayBatDau}`;
+  }
+}
+
+/** Giây cần phát khi mở kết quả (ghi âm, video khớp nghĩa); không phải thì null. */
+export function playSecond(hit: Pick<SearchHit, 'khopNghia'>): number | null {
+  const match = hit.khopNghia;
+  if (!match || (match.loai !== 'AM_THANH' && match.loai !== 'VIDEO') || match.giayBatDau == null) return null;
+  return match.giayBatDau;
+}
+
+/** Chữ trên nút mở kết quả. */
+export function openLabel(hit: Pick<SearchHit, 'trang' | 'khopNghia'>): string {
+  const second = playSecond(hit);
+  if (second !== null) return hit.khopNghia!.loai === 'AM_THANH' ? `Nghe từ ${clockText(second)}` : `Xem từ giây ${second}`;
+  return hit.trang ? `Mở đúng trang ${hit.trang}` : 'Mở tài liệu';
+}
 
 export const PAGE_SIZE = 20;
 
@@ -245,6 +299,8 @@ export function searchPath(question?: string | null): string {
 }
 
 /** "Mở đúng trang": `tim-ho-so/mo/<tài liệu>[/trang/<số>]` — mở chi tiết tài liệu (mọi phạm vi) với khung xem đặt sẵn ở trang đó. */
-export function openPath(hit: Pick<SearchHit, 'taiLieuId' | 'trang'>): string {
+export function openPath(hit: Pick<SearchHit, 'taiLieuId' | 'trang'> & Partial<Pick<SearchHit, 'khopNghia'>>): string {
+  const second = playSecond(hit);
+  if (second !== null) return `tim-ho-so/mo/${hit.taiLieuId}/giay/${second}`;
   return hit.trang ? `tim-ho-so/mo/${hit.taiLieuId}/trang/${hit.trang}` : `tim-ho-so/mo/${hit.taiLieuId}`;
 }

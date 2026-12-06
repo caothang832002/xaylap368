@@ -16,7 +16,23 @@ import { href } from '../router';
 
 const BASE = '/kho-ho-so/tai-lieu';
 
-function PreviewFrame({ documentId, version, initialPage = 1 }: { documentId: string; version: StoreVersion; initialPage?: number }) {
+/** M28-13b: phát ghi âm, video; mở từ tìm theo nghĩa thì nhảy tới đúng giây khi tệp đã tải xong phần đầu. */
+export function MediaPlayer({ kind, url, fileName, startSecond }: { kind: 'am-thanh' | 'video'; url: string; fileName: string; startSecond: number | null }) {
+  const seek = (element: HTMLMediaElement) => {
+    if (startSecond !== null && startSecond > 0) element.currentTime = startSecond;
+  };
+  const src = startSecond ? `${url}#t=${startSecond}` : url;
+  return (
+    <div>
+      {startSecond !== null && <p className="ui-chu-phu" role="status">Phát từ giây {startSecond} (chỗ khớp với câu tìm).</p>}
+      {kind === 'am-thanh'
+        ? <audio className="ui-xem-truoc-am-thanh" controls preload="metadata" src={src} aria-label={`Nghe ${fileName}`} onLoadedMetadata={(e) => seek(e.currentTarget)} />
+        : <video className="ui-xem-truoc-video" controls preload="metadata" src={src} aria-label={`Xem ${fileName}`} onLoadedMetadata={(e) => seek(e.currentTarget)} />}
+    </div>
+  );
+}
+
+function PreviewFrame({ documentId, version, initialPage = 1, startSecond = null }: { documentId: string; version: StoreVersion; initialPage?: number; startSecond?: number | null }) {
   const file = version.tep;
   const kind = file ? previewKindOf(file.loaiTep, file.tenTep) : null;
   const [url, setUrl] = useState<string | null>(null);
@@ -55,6 +71,7 @@ function PreviewFrame({ documentId, version, initialPage = 1 }: { documentId: st
   if (failed) return <Notice tone="loi">{failed}</Notice>;
   if (!url) return <Skeleton quiet />;
   if (kind === 'anh') return <img className="ui-xem-truoc-anh" src={url} alt={`Xem trước ${file.tenTep}`} />;
+  if (kind === 'am-thanh' || kind === 'video') return <MediaPlayer kind={kind} url={url} fileName={file.tenTep} startSecond={startSecond} />;
   return (
     <div>
       <div className="ui-thanh" role="group" aria-label="Thanh trang">
@@ -390,7 +407,7 @@ function History({ documentId }: { documentId: string }) {
   return <Status state={rows}>{(list) => <DataTable caption="Lịch sử tài liệu" columns={columns} rows={list} rowKey={(row) => `${row.luc}:${row.hanhDong}`} empty={{ title: 'Chưa có lịch sử.' }} />}</Status>;
 }
 
-export function DocStoreDetail({ documentId, backPath, config, initialPage }: { documentId: string; backPath: string; config: StoreConfig | null; initialPage?: number | null }) {
+export function DocStoreDetail({ documentId, backPath, config, initialPage, initialSecond }: { documentId: string; backPath: string; config: StoreConfig | null; initialPage?: number | null; initialSecond?: number | null }) {
   const detail = useLoad(() => api.get<StoreDocument>(`${BASE}/${documentId}`), [documentId]);
   const canEdit = usePermission('KHO_HO_SO_SUA', 'BAT_KY');
   const canIssue = usePermission('KHO_HO_SO_BAN_HANH', 'BAT_KY');
@@ -482,7 +499,7 @@ export function DocStoreDetail({ documentId, backPath, config, initialPage }: { 
             {current?.tep && (
               <Card title={`Xem trực tuyến — phiên bản ${current.so}`}>
                 <p className="ui-chu-phu">{current.tep.tenTep}</p>
-                <PreviewFrame key={current.id} documentId={document.id} version={current} initialPage={picked === null && initialPage ? initialPage : 1} />
+                <PreviewFrame key={current.id} documentId={document.id} version={current} initialPage={picked === null && initialPage ? initialPage : 1} startSecond={picked === null ? initialSecond ?? null : null} />
               </Card>
             )}
             {(type?.canOcr !== false) && <ScanDraft document={document} canEdit={canEdit && alive} locked={locked} onApplied={detail.reload} />}

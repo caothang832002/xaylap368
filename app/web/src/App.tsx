@@ -300,7 +300,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'soan-van-thu' && page && <CorrespondenceDraftPage replyTo={route.replyTo} />}
       {route.page === 'muc-van-thu' && page && <CorrespondenceEntryPage id={route.id} />}
       {route.page === 'tim-ho-so' && page && <DocSearchPage q={route.q} />}
-      {route.page === 'mo-ho-so' && page && <DocOpenPage id={route.id} trang={route.trang} />}
+      {route.page === 'mo-ho-so' && page && <DocOpenPage id={route.id} trang={route.trang} giay={route.giay ?? null} />}
       {route.page === 'bao-hiem-bao-hanh-du-an' && page && <DeadlinesProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'nhac-han' && page && <RemindersPage />}
       {route.page === 'cho-toi-duyet' && page && <ApprovalInboxPage />}
