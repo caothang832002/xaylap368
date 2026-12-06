@@ -12,6 +12,8 @@
 // Mọi truy vấn dữ liệu dự án đi qua lớp lọc phạm vi (forUser).
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { requireQualityRead, requireQualityReadSomewhere } from './quality-access.js';
+import { ExternalAllowed } from '../access/external-access.js';
 import type { UserContext } from '../access/user-context.js';
 import { registerAttachable } from '../attachments/attachments.controller.js';
 import { lockEvidence } from '../attachments/field-evidence.js';
@@ -95,11 +97,13 @@ class AlreadySubmitted extends Error {}
 export class QualityInspectionsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  // M31-3b: tư vấn giám sát xem khi dự án bật tuVanGiamSatXemChatLuong (lọc dòng ở external-access.ts).
+  @ExternalAllowed('TU_VAN_GIAM_SAT')
   @Get('du-an/:projectId/chat-luong/kiem-tra')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string, @Query('mucKeHoachId') itemId?: string) {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
-    requirePermission(me, 'CHAT_LUONG_XEM', projectId);
+    requireQualityRead(me, projectId);
     const rows = await scoped.fieldInspection.findMany({
       where: {
         projectId, domain: 'CHAT_LUONG',
@@ -113,11 +117,14 @@ export class QualityInspectionsController {
     return rows.map((r) => this.headerOut(r));
   }
 
+  // M31-3b: tư vấn giám sát xem khi dự án bật tuVanGiamSatXemChatLuong (lọc dòng ở external-access.ts).
+  @ExternalAllowed('TU_VAN_GIAM_SAT')
   @Get('chat-luong/kiem-tra/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    requireQualityReadSomewhere(me);
     const scoped = this.prisma.forUser(me);
     const r = await this.inspectionOr404(scoped, id);
-    requirePermission(me, 'CHAT_LUONG_XEM', r.projectId);
+    requireQualityRead(me, r.projectId);
     return this.view(r, me);
   }
 

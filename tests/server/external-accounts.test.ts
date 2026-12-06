@@ -130,6 +130,14 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'PUT thau-phu/ncr/:id/phan-tich': "'THAU_PHU'",
       'GET chat-luong/ncr/:id/trang-thai-ben': "'TU_VAN_GIAM_SAT'",
       'POST chat-luong/ncr/:id/trang-thai-ben': "'TU_VAN_GIAM_SAT'",
+      // M31-3b (docs/64 mục 4.2, 5): tư vấn giám sát xem kế hoạch (đã trình trở đi), phiếu kiểm tra chất lượng đã gửi, thí nghiệm khi dự án bật
+      // `tuVanGiamSatXemChatLuong` (mặc định tắt). Chỉ đọc; thầu phụ, chủ đầu tư không mở.
+      'GET du-an/:projectId/chat-luong/ke-hoach': "'TU_VAN_GIAM_SAT'",
+      'GET chat-luong/ke-hoach/:id': "'TU_VAN_GIAM_SAT'",
+      'GET du-an/:projectId/chat-luong/kiem-tra': "'TU_VAN_GIAM_SAT'",
+      'GET chat-luong/kiem-tra/:id': "'TU_VAN_GIAM_SAT'",
+      'GET du-an/:projectId/chat-luong/thi-nghiem': "'TU_VAN_GIAM_SAT'",
+      'GET chat-luong/thi-nghiem/:id': "'TU_VAN_GIAM_SAT'",
       // M8-10: cổng nhà cung cấp — chỉ đúng các đường dẫn này. Nhà cung cấp KHÔNG được hưởng các đường dẫn BEN_THI_CONG_NGOAI ở trên;
       // chỉ bốn đường dẫn chung (toi, trang-dau, doi-mat-khau, du-an) mở cho MOI_TAI_KHOAN_NGOAI.
       'GET nha-cung-cap/yeu-cau-bao-gia': "'NHA_CUNG_CAP'",

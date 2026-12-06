@@ -196,6 +196,44 @@ export class NonConformanceController {
   }
 
   /**
+   * M31-3b (docs/64 mục 4.4): "Giao việc" từ NCR — biện pháp không ở hiện trường (đào tạo lại tổ đội, sửa biện pháp thi công).
+   * Trả bản điền sẵn cho POST /cong-viec (liên kết `NCR`, dự án, người xử lý NCR, hạn sửa) và danh sách việc M20 đã giao từ NCR này.
+   * Tạo việc vẫn qua đường dẫn công việc (quyền GIAO_VIEC, thông báo, lịch làm việc) — không tạo việc ở đây.
+   */
+  @Get('chat-luong/ncr/:id/giao-viec')
+  async taskDraft(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const row = await this.ncrOr404(scoped, id);
+    requirePermission(me, 'CHAT_LUONG_XEM', row.projectId);
+    const issue = row.siteIssue;
+    const label = `NCR ${row.number}: ${issue.title}`.slice(0, 300);
+    const links = await this.prisma.workTaskLink.findMany({ where: { objectType: 'NCR', objectId: row.id }, select: { taskId: true } });
+    const tasks = links.length
+      ? await this.prisma.workTask.findMany({
+          where: { id: { in: [...new Set(links.map((l) => l.taskId))] } },
+          select: { id: true, number: true, title: true, status: true, assigneeId: true, effectiveDueAt: true, private: true, assignerId: true },
+          orderBy: { seq: 'asc' },
+        })
+      : [];
+    const action = [row.correctiveAction, row.preventiveAction].filter(Boolean).join(' — ');
+    return {
+      mau: {
+        tieuDe: `Xử lý NCR ${row.number}: ${issue.title}`.slice(0, 300),
+        moTa: [`Biện pháp ngoài hiện trường cho NCR ${row.number} (tồn tại ${issue.number}).`, action ? `Biện pháp đã ghi: ${action}` : null].filter(Boolean).join('\n'),
+        duAnId: row.projectId,
+        nguoiThucHienId: row.handlerUserId,
+        han: iso(issue.dueDate),
+        lienKet: [{ loai: 'NCR', ma: row.id, nhan: label }],
+      },
+      // Việc riêng tư của người khác chỉ hiện số việc, không hiện tiêu đề.
+      viecDaGiao: tasks.map((t) => {
+        const hidden = t.private && t.assignerId !== me.userId && t.assigneeId !== me.userId;
+        return { id: t.id, so: t.number, tieuDe: hidden ? null : t.title, trangThai: t.status, nguoiThucHienId: hidden ? null : t.assigneeId, han: t.effectiveDueAt };
+      }),
+    };
+  }
+
+  /**
    * PL-77 (CANH_BAO): xem trước cảnh báo chất lượng khi đang lập biên bản nghiệm thu (màn hình M3 gọi trước khi lưu). Không chặn gì.
    * dongBoqKeys: các khóa dòng BOQ cách nhau dấu phẩy.
    */
