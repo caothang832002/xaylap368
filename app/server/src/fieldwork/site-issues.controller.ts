@@ -17,6 +17,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { FIELDWORK_SETTING_KEY, ISSUE_KINDS, ISSUE_SEVERITIES, numberOf, selfCloseBlocked } from './fieldwork-calc.js';
 import { seedPartyStatus } from './party-status.js';
 import { dueView, fieldworkConfig, historyOf, linkProblems, projectOr404, ReasonInput, userNames, zOptionalText, zText } from './fieldwork-queries.js';
+import { ncrFixProblems, ncrNumberOfIssue } from '../quality/ncr.controller.js';
 
 const IssueInput = z.object({
   loai: z.enum(ISSUE_KINDS),
@@ -106,9 +107,12 @@ export class SiteIssuesController {
   async fixed(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
     const scoped = this.prisma.forUser(me);
     const row = await issueOr404(scoped, id);
-    requirePermission(me, 'TON_TAI_SUA', row.projectId);
+    // M31-3: người chịu trách nhiệm xử lý NCR báo đã sửa được dù không có TON_TAI_SUA.
+    const ncr = await ncrNumberOfIssue(this.prisma, row.id);
+    if (!(ncr && ncr.handlerUserId === me.userId)) requirePermission(me, 'TON_TAI_SUA', row.projectId);
     if (row.status !== 'MO') throw new ConflictException('Chỉ báo đã sửa được với tồn tại đang mở.');
     const { ghiChu } = parseInput(NoteInput, body ?? {});
+    await this.assertNcrAnalysis(row.id);
     await this.assertFixPhotos(scoped, row);
     await this.transition(scoped, me, row, 'DA_SUA', { status: 'DA_SUA', fixNote: ghiChu || null, fixedById: me.userId, fixedAt: new Date() }, ghiChu);
     return this.view(scoped, me, await issueOr404(scoped, id), today());
@@ -130,6 +134,7 @@ export class SiteIssuesController {
     if (!externalGateOpen(me, row.projectId, { THAU_PHU: 'thauPhuXemTonTai' })) throw new ForbiddenException('Dự án chưa mở phần tồn tại hiện trường cho tài khoản thầu phụ.');
     if (row.status !== 'MO') throw new ConflictException('Chỉ báo đã sửa được với tồn tại đang mở.');
     const { ghiChu } = parseInput(NoteInput, body ?? {});
+    await this.assertNcrAnalysis(row.id); // M31-3: NCR của đối tác mình — cùng điều kiện phân tích như người trong công ty.
     await this.assertFixPhotos(scoped, row);
     await scoped.$transaction(async (tx) => {
       const changed = await tx.siteIssue.updateMany({ where: { id: row.id, status: 'MO' }, data: { status: 'DA_SUA', fixNote: ghiChu || null, fixedById: me.userId, fixedAt: new Date() } });
@@ -151,6 +156,7 @@ export class SiteIssuesController {
     const row = await issueOr404(scoped, id);
     requirePermission(me, 'TON_TAI_DONG', row.projectId);
     if (row.status !== 'DA_SUA') throw new ConflictException('Chỉ đóng được tồn tại đã báo sửa xong.');
+    await this.assertNotNcr(row.id);
     const config = await fieldworkConfig(this.prisma);
     if (selfCloseBlocked(row.kind, row.createdById, me.userId, config)) throw new ForbiddenException('Người mở không được tự đóng tồn tại loại này (IAM-02). Cần người khác có quyền đóng kiểm tra.');
     const { ghiChu } = parseInput(NoteInput, body ?? {});
@@ -165,6 +171,7 @@ export class SiteIssuesController {
     const row = await issueOr404(scoped, id);
     requirePermission(me, 'TON_TAI_DONG', row.projectId);
     if (row.status !== 'DA_SUA') throw new ConflictException('Chỉ trả lại được tồn tại đã báo sửa xong.');
+    await this.assertNotNcr(row.id);
     const { lyDo } = parseInput(ReasonInput, body);
     await this.transition(scoped, me, row, 'TRA_LAI', { status: 'MO', lastRejectNote: lyDo, reopenCount: row.reopenCount + 1 }, lyDo);
     return this.view(scoped, me, await issueOr404(scoped, id), today());
@@ -178,6 +185,7 @@ export class SiteIssuesController {
     requirePermission(me, 'TON_TAI_MO', row.projectId);
     if (row.createdById !== me.userId) throw new ForbiddenException('Chỉ người mở tồn tại mới hủy được.');
     if (row.status !== 'MO') throw new ConflictException('Chỉ hủy được tồn tại đang mở.');
+    await this.assertNotNcr(row.id);
     const { lyDo } = parseInput(ReasonInput, body);
     await this.transition(scoped, me, row, 'HUY', { status: 'HUY', cancelReason: lyDo }, lyDo);
     return this.view(scoped, me, await issueOr404(scoped, id), today());
@@ -208,6 +216,18 @@ export class SiteIssuesController {
     if (problems.length) throw new BadRequestException({ message: 'Tồn tại chưa hợp lệ.', chiTiet: problems });
   }
 
+  /** M31-3 (docs/64 mục 4.4 bước 1): NCR chưa đủ nguyên nhân, hướng xử lý, biện pháp thì chưa báo đã sửa (kèm danh sách thiếu). */
+  private async assertNcrAnalysis(issueId: string): Promise<void> {
+    const problem = await ncrFixProblems(this.prisma, issueId);
+    if (problem) throw new BadRequestException({ message: problem.message, thieu: problem.thieu });
+  }
+
+  /** M31-3 (docs/64 mục 4.4 bước 2): NCR đóng, trả lại chỉ qua "Ghi kiểm tra lại" của mục Chất lượng; không hủy được như tồn tại thường. */
+  private async assertNotNcr(issueId: string): Promise<void> {
+    const ncr = await ncrNumberOfIssue(this.prisma, issueId);
+    if (ncr) throw new ConflictException(`Tồn tại này là ${ncr.number}: đóng hoặc trả lại bằng "Ghi kiểm tra lại" ở mục Chất lượng → NCR.`);
+  }
+
   /** Mặc định phải có ảnh sau sửa của LẦN sửa này (cấu hình): tải lên sau lần bị trả lại gần nhất (nếu có). */
   private async assertFixPhotos(scoped: ScopedPrisma, row: IssueRow): Promise<void> {
     const config = await fieldworkConfig(this.prisma);
@@ -224,6 +244,11 @@ export class SiteIssuesController {
       if (changed.count !== 1) throw new ConflictException('Tồn tại vừa được người khác thay đổi. Hãy tải lại.');
       await writeAudit(tx, { entityType: 'SiteIssue', entityId: row.id, action, projectId: row.projectId, userId: me.userId, before: { trangThai: row.status }, after: { trangThai: data.status, ghiChu: note || null } });
     });
+  }
+
+  private async ncrLabel(issueId: string) {
+    const ncr = await ncrNumberOfIssue(this.prisma, issueId);
+    return ncr ? { id: ncr.id, so: ncr.number } : null;
   }
 
   private async view(scoped: ScopedPrisma, me: UserContext, row: IssueRow, at: Date) {
@@ -243,6 +268,8 @@ export class SiteIssuesController {
       soAnh: before, soAnhSauSua: after,
       // Người đang xem có bị cấm tự đóng không — để màn hình báo trước, máy chủ vẫn kiểm tra lại khi đóng.
       nguoiMoKhongTuDong: selfCloseBlocked(row.kind, row.createdById, me.userId, config),
+      // M31-3: tồn tại chất lượng đã là NCR → nhãn "NCR" và mở chi tiết ở mục Chất lượng.
+      ncr: await this.ncrLabel(row.id),
       lichSu: await historyOf(scoped, this.prisma, 'SiteIssue', row.id),
     };
   }

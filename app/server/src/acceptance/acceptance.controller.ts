@@ -19,6 +19,7 @@ import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { countsAsAccepted, isInProgress, suggestionRows } from './acceptance-calc.js';
 import { RECORD_DETAIL, recordOr404, recordQuantities, recordView } from './acceptance-queries.js';
+import { acceptanceQualityWarnings } from '../quality/ncr.controller.js';
 
 const zText = z.string().trim().min(1);
 const zOptionalText = z.string().trim().nullable().optional();
@@ -193,7 +194,7 @@ export class AcceptanceController {
       await writeAudit(tx, { entityType: 'AcceptanceRecord', entityId: created.id, action: 'TAO', projectId, userId: me.userId, after: created });
       return created;
     });
-    return recordView(scoped, record);
+    return this.withQualityWarnings(scoped, record);
   }
 
   @ExternalAllowed(...BEN_GIAM_SAT)
@@ -216,7 +217,7 @@ export class AcceptanceController {
       await writeAudit(tx, { entityType: 'AcceptanceRecord', entityId: id, action: 'SUA', projectId: before.projectId, userId: me.userId, before, after });
       return after;
     });
-    return recordView(scoped, record);
+    return this.withQualityWarnings(scoped, record);
   }
 
   @Delete('nghiem-thu/bien-ban/:id')
@@ -231,6 +232,18 @@ export class AcceptanceController {
   }
 
   // ------------------------------------------------------------ Hàm dùng chung
+
+  /**
+   * M31-3 (docs/64 mục 4.4; kiểm thử M31 số 2; PL-77, PL-15 — CANH_BAO, CHUA-DOI-CHIEU): khi lập, sửa biên bản, trả kèm cảnh báo chất lượng
+   * (NCR chưa đóng, mục kế hoạch thiếu, điểm dừng chưa chấp thuận) của dòng BOQ và hạng mục. Chỉ cảnh báo: biên bản vẫn lưu.
+   */
+  private async withQualityWarnings(scoped: ScopedPrisma, record: Awaited<ReturnType<typeof recordOr404>>) {
+    const view = await recordView(scoped, record);
+    const canhBaoChatLuong = await acceptanceQualityWarnings(this.prisma, scoped, {
+      projectId: record.projectId, wbsNodeId: record.wbsNodeId, boqLineKeys: record.lines.map((l) => l.boqLineKey), location: record.location,
+    });
+    return { ...view, canhBaoChatLuong };
+  }
 
   private async ensureProject(scoped: ScopedPrisma, projectId: string): Promise<void> {
     const project = zUuid.safeParse(projectId).success ? await scoped.project.findUnique({ where: { id: projectId }, select: { id: true } }) : null;

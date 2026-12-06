@@ -241,6 +241,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   QualityHoldRelease: 'projectId', // M31-1b (docs/64 mục 3.1): chấp thuận điểm dừng
   QualityTest: 'projectId', // M31-2 (docs/64 mục 3.3): mẫu thí nghiệm
   QualityTestResult: 'projectId', // M31-2: kết quả theo tuổi
+  NonConformance: 'projectId', // M31-3 (docs/64 mục 3.4): NCR
+  NonConformanceVerification: 'projectId', // M31-3: kiểm tra lại NCR
   FieldInspectionResult: 'projectId',
   WasteRecord: 'projectId',
   EnvironmentalMeasurement: 'projectId',

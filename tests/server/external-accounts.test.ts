@@ -123,6 +123,13 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       // trong controller). Các đường dẫn chất lượng khác vẫn đóng.
       'POST chat-luong/ke-hoach-muc/:id/diem-dung': "'TU_VAN_GIAM_SAT'",
       'GET chat-luong/ke-hoach-muc/:id/diem-dung': "'TU_VAN_GIAM_SAT'",
+      // M31-3 (docs/64 mục 4.4, 5): NCR — thầu phụ xem NCR giao cho đối tác mình (cờ thauPhuXemTonTai) và ghi phân tích; tư vấn giám sát xem
+      // và cập nhật trạng thái bên mình khi dự án bật `tuVanGiamSatXemChatLuong` (mặc định tắt). Chủ đầu tư không mở.
+      'GET du-an/:projectId/chat-luong/ncr': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",
+      'GET chat-luong/ncr/:id': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",
+      'PUT thau-phu/ncr/:id/phan-tich': "'THAU_PHU'",
+      'GET chat-luong/ncr/:id/trang-thai-ben': "'TU_VAN_GIAM_SAT'",
+      'POST chat-luong/ncr/:id/trang-thai-ben': "'TU_VAN_GIAM_SAT'",
       // M8-10: cổng nhà cung cấp — chỉ đúng các đường dẫn này. Nhà cung cấp KHÔNG được hưởng các đường dẫn BEN_THI_CONG_NGOAI ở trên;
       // chỉ bốn đường dẫn chung (toi, trang-dau, doi-mat-khau, du-an) mở cho MOI_TAI_KHOAN_NGOAI.
       'GET nha-cung-cap/yeu-cau-bao-gia': "'NHA_CUNG_CAP'",

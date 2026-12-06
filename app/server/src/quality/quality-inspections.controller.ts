@@ -25,6 +25,7 @@ import type { ChecklistItem, ChecklistTemplate, FieldInspection, FieldInspection
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { passRateBasisPoints, PASS_RATE_FORMULA, RESULT_VALUES, templateAppliesTo } from '../safety/safety-inspection-calc.js';
 import { holdLocationKey, holdReleased, qualityConfig } from './quality-config.js';
+import { createNcrExtension } from './ncr.controller.js';
 import { numberOfQualityInspection, QUALITY_OUTCOMES, qualitySubmitProblems, suggestOutcome } from './quality-inspection-calc.js';
 
 export const QUALITY_INSPECTION_PHOTO = 'QualityInspection';
@@ -234,6 +235,11 @@ export class QualityInspectionsController {
             },
           });
           await seedPartyStatus(tx, before.projectId, 'TON_TAI', issue.id);
+          // M31-3: tự mở là mở NCR (SiteIssue + NonConformance cùng giao dịch); người chịu trách nhiệm xử lý mặc định là người lập phiếu.
+          await createNcrExtension(tx, me.userId, issue, {
+            detectedBy: 'KIEM_TRA_NOI_BO', boqLineKey: before.boqLineKey, affectedQty: before.checkedQty?.toString() ?? null, affectedQtyUnit: before.checkedQtyUnit,
+            chainage: before.chainage, crewId: null, handlerUserId: me.userId, siteDiaryId: null, contractId: null,
+          }, { loai: 'KIEM_TRA_CHAT_LUONG', id: before.id });
           await tx.fieldInspection.update({ where: { id }, data: { ncrIssueId: issue.id } });
           await writeAudit(tx, { entityType: 'SiteIssue', entityId: issue.id, action: 'MO', projectId: before.projectId, userId: me.userId, after: issue });
           issueNumber = issue.number;

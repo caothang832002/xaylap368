@@ -98,6 +98,7 @@ export const LINK_TYPE_LABELS: Record<string, string> = {
   VAN_BAN_DEN: 'Văn bản đến', // M28-4
   VAN_BAN_DI: 'Văn bản đi', // M28-4
   TAI_LIEU_KHO: 'Tài liệu kho hồ sơ', // M28-4
+  NCR: 'NCR (lỗi không phù hợp)', // M31-3
   KHAC: 'Khác',
 };
 

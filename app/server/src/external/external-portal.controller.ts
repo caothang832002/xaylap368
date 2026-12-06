@@ -49,6 +49,7 @@ const SettingInput = z.object({
   tuVanGiamSatXemHopDong: z.boolean(),
   // M23-5b: cờ mới, không bắt buộc gửi (màn hình cũ không có thì giữ nguyên).
   tuVanGiamSatXemAnToan: z.boolean().optional(),
+  tuVanGiamSatXemChatLuong: z.boolean().optional(), // M31-3
   // M12-12: hai cờ chia sẻ tiến độ, không bắt buộc gửi (không gửi thì giữ nguyên).
   chuDauTuXemTienDo: z.boolean().optional(),
   tuVanGiamSatXemTienDo: z.boolean().optional(),

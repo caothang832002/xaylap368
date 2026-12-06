@@ -779,6 +779,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'QualityTest.samplerUserId',
   'QualityTestResult.enteredById',
   'QualityTestResult.concludedById',
+  // M31-3 (docs/64 mục 3.4): người xử lý, người mở, người ghi phân tích, người ghi nhận chấp thuận NCR; người kiểm tra lại — hồ sơ chất lượng, giữ.
+  'NonConformance.handlerUserId',
+  'NonConformance.analysisById',
+  'NonConformance.concessionRecordedById',
+  'NonConformance.createdById',
+  'NonConformanceVerification.verifiedById',
   'WasteRecord.createdById',
   'EnvironmentalMeasurement.createdById',
   // M23-5 (docs/56 mục 3.5, 3.8): người báo, tiếp nhận, hủy, đóng sự cố; người dùng là người liên quan; người ghi chi tiết nhạy cảm; tổ điều

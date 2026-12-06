@@ -3,7 +3,10 @@
 // Cấu hình theo dự án (bên nào được theo dõi trên loại nào). Chưa lưu cấu hình thì dùng mặc định dưới đây.
 
 export const PARTY_SIDES = ['NHA_THAU', 'TU_VAN_GIAM_SAT', 'CHU_DAU_TU'] as const;
-export const PARTY_OBJECT_TYPES = ['TON_TAI', 'HOI_DAP', 'DE_TRINH'] as const;
+/** Ba loại có cấu hình riêng theo dự án (ProjectPartySetting). */
+export const PARTY_CONFIG_TYPES = ['TON_TAI', 'HOI_DAP', 'DE_TRINH'] as const;
+/** M31-3 (docs/64 mục 4.2, 10): thêm NCR — bên theo dõi lấy theo cấu hình của TON_TAI (NCR là tồn tại chất lượng mở rộng). */
+export const PARTY_OBJECT_TYPES = [...PARTY_CONFIG_TYPES, 'NCR'] as const;
 export const PARTY_STATES = ['CHUA_XEM', 'DANG_XEM', 'DONG_Y', 'KHONG_DONG_Y', 'CAN_BO_SUNG', 'KHONG_AP_DUNG'] as const;
 
 export type PartySide = (typeof PARTY_SIDES)[number];
@@ -28,6 +31,7 @@ export const PARTY_PROCESS_PERMISSIONS: Record<PartyObjectType, readonly string[
   TON_TAI: ['TON_TAI_SUA'],
   HOI_DAP: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI'],
   DE_TRINH: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI'],
+  NCR: ['CHAT_LUONG_LAP'],
 };
 
 /** Giữ đúng thứ tự NHA_THAU, TU_VAN_GIAM_SAT, CHU_DAU_TU; bỏ giá trị lạ và bản trùng. */
@@ -44,7 +48,7 @@ export function trackingFromRow(row: { tonTai: readonly string[]; hoiDap: readon
 }
 
 export function partiesFor(tracking: PartyTracking, objectType: PartyObjectType): PartySide[] {
-  return [...tracking[objectType]];
+  return [...tracking[objectType === 'NCR' ? 'TON_TAI' : objectType]];
 }
 
 /** Dòng hiện tại của mỗi bên: seq lớn nhất. Trả về theo thứ tự bên chuẩn, bỏ bên không có dòng. */

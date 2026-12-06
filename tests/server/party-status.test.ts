@@ -350,7 +350,7 @@ describe.skipIf(!hasDatabase)('M27-3: trạng thái theo từng bên (PostgreSQL
     await get(sub, `/du-an/${projectAccounts}/trang-thai-ben?loai=TON_TAI`, 403);
     await get(outsider, `/du-an/${projectAccounts}/trang-thai-ben?loai=TON_TAI`, 404);
     await get(engineer, `/du-an/${projectOpen}/trang-thai-ben`, 400);
-    await get(engineer, `/du-an/${projectOpen}/trang-thai-ben?loai=NCR`, 400);
+    await get(engineer, `/du-an/${projectOpen}/trang-thai-ben?loai=KHAC`, 400); // M31-3: NCR nay là loại hợp lệ
   });
 
   async function photoFix(user: TestUser, issueId: string) {

@@ -209,6 +209,10 @@ describe.skipIf(!hasDatabase)('M31-2: phiếu kiểm tra chất lượng và th�
       expect(issues).toHaveLength(1);
       expect(issues[0]).toMatchObject({ kind: 'CHAT_LUONG', severity: 'NGHIEM_TRONG', responsibleName: 'Tổ cốt thép số 2 (giả lập)', wbsNodeId: pierId, location: 'Trụ T3 — đợt 3' });
       expect(issues[0]!.number).toMatch(/^TT-\d{4}$/);
+      // M31-3: tự mở là mở NCR — có bản ghi mở rộng NonConformance (số NCR-, nguồn phiếu, người xử lý mặc định là người lập phiếu).
+      const nc = await t.prisma.nonConformance.findUniqueOrThrow({ where: { siteIssueId: issues[0]!.id } });
+      expect(nc).toMatchObject({ fieldInspectionId: ins.id, handlerUserId: engineer.id, detectedBy: 'KIEM_TRA_NOI_BO' });
+      expect(nc.number).toMatch(/^NCR-\d{4}$/);
       // Phiếu DAT không mở.
       const ok = await newInspection(engineer, { mucKeHoachId: checkItemId, viTri: 'Trụ T3 — đợt 4', ketQua: [{ mucId: items[0]!.id, ketQua: 'DAT' }, { mucId: items[1]!.id, ketQua: 'DAT' }] });
       await call('post', engineer, `/chat-luong/kiem-tra/${ok.id}/gui`, { ketQuaChung: 'DAT' }, 201);

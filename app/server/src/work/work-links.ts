@@ -32,6 +32,8 @@ export const LINK_TYPES = [
   'VAN_BAN_DEN',
   'VAN_BAN_DI',
   'TAI_LIEU_KHO',
+  // M31-3 (docs/53, docs/64 mục 4.4): biện pháp không ở hiện trường của NCR (đào tạo lại tổ đội, sửa biện pháp thi công). Mã = NonConformance.id.
+  'NCR',
   'KHAC',
 ] as const;
 
@@ -82,6 +84,8 @@ export function linkPath(loai: string, ref: { id: string; projectId?: string | n
       return ref.projectId ? `du-an/${ref.projectId}/an-toan/giay-phep/${ref.id}` : null;
     case 'CUOC_HOP':
       return `cuoc-hop/${ref.id}`;
+    case 'NCR':
+      return ref.projectId ? `du-an/${ref.projectId}/chat-luong/ncr/${ref.id}` : null;
     case 'VAN_BAN_DEN':
     case 'VAN_BAN_DI':
       return `van-thu/muc/${ref.id}`;
@@ -157,6 +161,11 @@ export async function openLink(prisma: PrismaService, me: UserContext, loai: str
     case 'GIAY_PHEP_LAM_VIEC': {
       const row = await scoped.workPermit.findUnique({ where: { id }, select: { projectId: true } });
       if (!row || !can(me, 'AN_TOAN_XEM', row.projectId)) return null;
+      return linkPath(loai, { id, projectId: row.projectId });
+    }
+    case 'NCR': {
+      const row = await scoped.nonConformance.findUnique({ where: { id }, select: { projectId: true } });
+      if (!row || !can(me, 'CHAT_LUONG_XEM', row.projectId)) return null;
       return linkPath(loai, { id, projectId: row.projectId });
     }
     case 'CUOC_HOP': {

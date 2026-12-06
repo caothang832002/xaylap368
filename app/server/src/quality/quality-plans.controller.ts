@@ -653,7 +653,8 @@ export class QualityPlansController {
   // ---------------------------------------------------------------- Tính số lần yêu cầu – đã làm – còn thiếu
 
   /** Nạp số liệu của dự án: nhật ký đã xác nhận (bỏ bản đã bị đính chính), biên bản nghiệm thu đã ký (bỏ bản đã có phiên bản mới đã ký). */
-  private async projectCounts(scoped: ScopedPrisma, projectId: string): Promise<ProjectCounts> {
+  /** M31-3: dùng lại cho cảnh báo PL-77 khi lập nghiệm thu (ncr.controller.ts). */
+  async projectCounts(scoped: ScopedPrisma, projectId: string): Promise<ProjectCounts> {
     const superseded = await scoped.siteDiary.findMany({ where: { projectId, status: 'DA_XAC_NHAN', correctsDiaryId: { not: null } }, select: { correctsDiaryId: true } });
     const lines = await scoped.siteDiaryWorkLine.findMany({
       where: { projectId, quantity: { not: null }, diary: { projectId, status: 'DA_XAC_NHAN', id: { notIn: superseded.map((d) => d.correctsDiaryId!) } } },
@@ -687,7 +688,7 @@ export class QualityPlansController {
     };
   }
 
-  private itemCounts(item: QualityPlanItem, c: ProjectCounts) {
+  itemCounts(item: QualityPlanItem, c: ProjectCounts) {
     let diaryQty: bigint | null = null;
     let batches = 0;
     if (item.boqLineKey) {

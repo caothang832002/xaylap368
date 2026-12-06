@@ -204,7 +204,7 @@ describe.skipIf(!hasDatabase)('M8-6: phần việc mở thêm theo dự án cho 
   it('mặc định tắt hết: thầu phụ chưa xem được kỳ thanh toán, cấp hộ, tồn tại, đơn giá; tư vấn giám sát chưa xem được hợp đồng, BOQ', async () => {
     const setting = await get(admin, `/du-an/${projectId}/tai-khoan-ngoai/pham-vi`);
     expect(setting).toMatchObject(EXTERNAL_FEATURES_OFF);
-    expect(setting.danhMuc).toHaveLength(11); // M23-5b: cờ xem sự cố an toàn; M12-12: hai cờ xem tiến độ; M8-10: báo cáo tuần, hồ sơ dự án, công nợ nhà cung cấp.
+    expect(setting.danhMuc).toHaveLength(12); // M23-5b: cờ xem sự cố an toàn; M12-12: hai cờ xem tiến độ; M8-10: báo cáo tuần, hồ sơ dự án, công nợ nhà cung cấp; M31-3: tư vấn giám sát xem chất lượng.
     expect(setting.danhMuc.every((d: { dangBat: boolean }) => d.dangBat === false)).toBe(true);
 
     await get(subA, `/hop-dong/${contractA.id}/thau-phu/thanh-toan`, 403);

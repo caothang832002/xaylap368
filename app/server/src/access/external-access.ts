@@ -118,7 +118,7 @@ export function externalMayCall(ctx: UserContext, allowed: readonly ExternalRole
 export type ExternalFeature = keyof ExternalFeatureFlags;
 
 /** Mọi cờ, kèm vai trò ngoài được hưởng và lời giải thích để màn hình cấu hình hiển thị. Mặc định TẮT hết. */
-type FeatureColumn = 'subPayments' | 'subSupplied' | 'subSiteIssues' | 'subOwnPrices' | 'supervisorContract' | 'supervisorSafety' | 'ownerSchedule' | 'supervisorSchedule' | 'ownerReports' | 'externalFolders' | 'supplierPayables';
+type FeatureColumn = 'subPayments' | 'subSupplied' | 'subSiteIssues' | 'subOwnPrices' | 'supervisorContract' | 'supervisorSafety' | 'supervisorQuality' | 'ownerSchedule' | 'supervisorSchedule' | 'ownerReports' | 'externalFolders' | 'supplierPayables';
 /** `MOI_TAI_KHOAN_NGOAI`: cờ áp cho mọi tài khoản ngoài của dự án (hồ sơ dự án — còn xét vai trò được xem của từng thư mục). */
 export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: ExternalRole | 'MOI_TAI_KHOAN_NGOAI'; ten: string; cot: FeatureColumn }[] = [
   { ma: 'thauPhuXemKyThanhToan', vaiTro: 'THAU_PHU', cot: 'subPayments', ten: 'Thầu phụ xem kỳ thanh toán đã duyệt của hợp đồng mình' },
@@ -128,6 +128,8 @@ export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: External
   { ma: 'tuVanGiamSatXemHopDong', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorContract', ten: 'Tư vấn giám sát xem hợp đồng nhận thầu và BOQ' },
   // M23-5b (docs/56 mục 4.8): không có chi tiết nhạy cảm, tên người báo ẩn.
   { ma: 'tuVanGiamSatXemAnToan', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorSafety', ten: 'Tư vấn giám sát xem sự cố an toàn (không chi tiết thương tích, không tên người báo)' },
+  // M31-3 (docs/64 mục 4.2, 5): NCR và trạng thái bên mình trên NCR. Chủ đầu tư không có cờ này.
+  { ma: 'tuVanGiamSatXemChatLuong', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorQuality', ten: 'Tư vấn giám sát xem dữ liệu chất lượng (NCR) của dự án' },
   // M12-12 (docs/58 mục A.3, A.4.4): tiến độ chỉ đọc của hợp đồng nhận thầu — không tiền, không dòng BOQ, không lịch sử chỉnh.
   { ma: 'chuDauTuXemTienDo', vaiTro: 'CHU_DAU_TU', cot: 'ownerSchedule', ten: 'Chủ đầu tư xem tiến độ đang dùng của hợp đồng nhận thầu (chỉ %, không tiền)' },
   { ma: 'tuVanGiamSatXemTienDo', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorSchedule', ten: 'Tư vấn giám sát xem tiến độ đang dùng của hợp đồng nhận thầu (chỉ %, không tiền)' },
@@ -138,7 +140,7 @@ export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: External
   { ma: 'nhaCungCapXemCongNo', vaiTro: 'NHA_CUNG_CAP', cot: 'supplierPayables', ten: 'Nhà cung cấp xem hóa đơn của mình, đã trả, còn phải trả' },
 ];
 
-export const EXTERNAL_FEATURES_OFF: ExternalFeatureFlags = { thauPhuXemKyThanhToan: false, thauPhuXemVatTuCapHo: false, thauPhuXemTonTai: false, thauPhuXemDonGia: false, tuVanGiamSatXemHopDong: false, tuVanGiamSatXemAnToan: false, chuDauTuXemTienDo: false, tuVanGiamSatXemTienDo: false, chuDauTuXemBaoCaoTuan: false, moHoSoDuAnChoNgoai: false, nhaCungCapXemCongNo: false };
+export const EXTERNAL_FEATURES_OFF: ExternalFeatureFlags = { thauPhuXemKyThanhToan: false, thauPhuXemVatTuCapHo: false, thauPhuXemTonTai: false, thauPhuXemDonGia: false, tuVanGiamSatXemHopDong: false, tuVanGiamSatXemAnToan: false, tuVanGiamSatXemChatLuong: false, chuDauTuXemTienDo: false, tuVanGiamSatXemTienDo: false, chuDauTuXemBaoCaoTuan: false, moHoSoDuAnChoNgoai: false, nhaCungCapXemCongNo: false };
 
 type SettingRow = Partial<Record<(typeof EXTERNAL_FEATURES)[number]['cot'], boolean>>;
 
@@ -329,6 +331,12 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
       return { id: KHONG_KHOP };
     case 'SafetyEvent':
       return safetyEventCondition(ctx);
+    // M31-3 (docs/64 mục 4.4, 5): NCR đi theo tồn tại được thấy (thầu phụ: giao cho đối tác mình, cờ thauPhuXemTonTai); tư vấn giám sát còn
+    // phải có cờ tuVanGiamSatXemChatLuong — kiểm ở controller. Kiểm tra lại cùng điều kiện.
+    case 'NonConformance':
+      return { siteIssue: siteIssueCondition(ctx) };
+    case 'NonConformanceVerification':
+      return { nonConformance: { siteIssue: siteIssueCondition(ctx) } };
     default:
       return null;
   }

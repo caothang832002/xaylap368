@@ -7,7 +7,7 @@
 // Cấu hình dự án: người có HO_SO_DU_AN_QUAN_LY trên dự án, hoặc quản trị (NGUOI_DUNG_QUAN_LY). Không thêm quyền mới.
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { BEN_GIAM_SAT, ExternalAllowed, hasExternalRole } from '../access/external-access.js';
+import { BEN_GIAM_SAT, ExternalAllowed, externalGateOpen, hasExternalRole } from '../access/external-access.js';
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -19,6 +19,7 @@ import {
   decidePartyUpdate,
   latestByParty,
   normalizeParties,
+  PARTY_CONFIG_TYPES,
   PARTY_OBJECT_TYPES,
   PARTY_PROCESS_PERMISSIONS,
   PARTY_SIDES,
@@ -37,7 +38,7 @@ const ConfigInput = z.object({
   HOI_DAP: z.array(z.enum(PARTY_SIDES)).max(PARTY_SIDES.length),
   DE_TRINH: z.array(z.enum(PARTY_SIDES)).max(PARTY_SIDES.length),
 }).superRefine((value, ctx) => {
-  for (const key of PARTY_OBJECT_TYPES) {
+  for (const key of PARTY_CONFIG_TYPES) {
     if (new Set(value[key]).size !== value[key].length) ctx.addIssue({ code: 'custom', path: [key], message: 'Mỗi bên chỉ khai một lần.' });
   }
 });
@@ -54,6 +55,7 @@ const MISSING: Record<PartyObjectType, string> = {
   TON_TAI: 'Không tìm thấy tồn tại.',
   HOI_DAP: 'Không tìm thấy phiếu hỏi đáp.',
   DE_TRINH: 'Không tìm thấy đề trình.',
+  NCR: 'Không tìm thấy NCR.',
 };
 
 type StatusRow = {
@@ -111,11 +113,12 @@ export class PartyStatusController {
   @Get('du-an/:projectId/trang-thai-ben')
   async listCurrent(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('loai') loai?: string) {
     if (!loai || !(PARTY_OBJECT_TYPES as readonly string[]).includes(loai)) {
-      throw new BadRequestException('Cần loại đối tượng TON_TAI, HOI_DAP hoặc DE_TRINH.');
+      throw new BadRequestException('Cần loại đối tượng TON_TAI, HOI_DAP, DE_TRINH hoặc NCR.');
     }
     const objectType = loai as PartyObjectType;
     const scoped = this.prisma.forUser(me);
     await projectOr404(scoped, projectId);
+    if (objectType === 'NCR') assertNcrGate(me, projectId);
     const ids = await this.visibleIds(scoped, objectType, projectId);
     const rows = ids.length === 0
       ? []
@@ -174,15 +177,30 @@ export class PartyStatusController {
     return this.update(me, 'DE_TRINH', id, body);
   }
 
+  // M31-3 (docs/64 mục 4.2, 10): trạng thái theo bên của NCR. Tư vấn giám sát chỉ khi dự án bật `tuVanGiamSatXemChatLuong`; chủ đầu tư không mở.
+  @ExternalAllowed('TU_VAN_GIAM_SAT')
+  @Get('chat-luong/ncr/:id/trang-thai-ben')
+  ncrGet(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    return this.read(me, 'NCR', id);
+  }
+
+  @ExternalAllowed('TU_VAN_GIAM_SAT')
+  @Post('chat-luong/ncr/:id/trang-thai-ben')
+  ncrPost(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.update(me, 'NCR', id, body);
+  }
+
   private async read(me: UserContext, objectType: PartyObjectType, objectId: string) {
     const scoped = this.prisma.forUser(me);
     const projectId = await this.projectOf(scoped, objectType, objectId);
+    if (objectType === 'NCR') assertNcrGate(me, projectId);
     return this.view(me, scoped, objectType, objectId, projectId);
   }
 
   private async update(me: UserContext, objectType: PartyObjectType, objectId: string, body: unknown) {
     const scoped = this.prisma.forUser(me);
     const projectId = await this.projectOf(scoped, objectType, objectId);
+    if (objectType === 'NCR') assertNcrGate(me, projectId);
     const input = parseInput(UpdateInput, body);
     const name = input.tenNguoi?.trim() || null;
     const fileId = input.tepDinhKemId || null;
@@ -244,6 +262,8 @@ export class PartyStatusController {
     if (!zUuid.safeParse(objectId).success) throw new NotFoundException(MISSING[objectType]);
     const row = objectType === 'TON_TAI'
       ? await scoped.siteIssue.findUnique({ where: { id: objectId }, select: { projectId: true } })
+      : objectType === 'NCR'
+        ? await scoped.nonConformance.findUnique({ where: { id: objectId }, select: { projectId: true } })
       : objectType === 'HOI_DAP'
         ? await scoped.rfi.findUnique({ where: { id: objectId }, select: { projectId: true } })
         : await scoped.submittal.findUnique({ where: { id: objectId }, select: { projectId: true } });
@@ -286,6 +306,8 @@ export class PartyStatusController {
     const where = { projectId };
     const rows = objectType === 'TON_TAI'
       ? await scoped.siteIssue.findMany({ where, orderBy: { seq: 'desc' }, take: 1000, select: { id: true } })
+      : objectType === 'NCR'
+        ? await scoped.nonConformance.findMany({ where, orderBy: { seq: 'desc' }, take: 1000, select: { id: true } })
       : objectType === 'HOI_DAP'
         ? await scoped.rfi.findMany({ where, orderBy: { seq: 'desc' }, take: 1000, select: { id: true } })
         : await scoped.submittal.findMany({ where, orderBy: { seq: 'desc' }, take: 1000, select: { id: true } });
@@ -323,6 +345,11 @@ export class PartyStatusController {
   }
 }
 
+/** M31-3: NCR chỉ mở cho tư vấn giám sát khi dự án bật cờ chất lượng (tài khoản trong công ty: bỏ qua). */
+function assertNcrGate(me: UserContext, projectId: string): void {
+  if (!externalGateOpen(me, projectId, { TU_VAN_GIAM_SAT: 'tuVanGiamSatXemChatLuong' })) throw new ForbiddenException('Dự án chưa mở dữ liệu chất lượng cho tài khoản của bạn.');
+}
+
 function ownParties(me: UserContext, projectId: string): PartySide[] {
   if (!me.external) return [];
   return PARTY_SIDES.filter((party) => party !== 'NHA_THAU' && hasExternalRole(me, projectId, party));
@@ -336,6 +363,7 @@ function permissionsOf(me: UserContext, projectId: string): Permission[] {
 /** Khóa dòng đối tượng để hai lần cập nhật cùng lúc không trùng seq. */
 async function lockObject(tx: { $queryRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<unknown> }, objectType: PartyObjectType, objectId: string): Promise<void> {
   if (objectType === 'TON_TAI') await tx.$queryRaw`SELECT id FROM "SiteIssue" WHERE id = ${objectId}::uuid FOR UPDATE`;
+  else if (objectType === 'NCR') await tx.$queryRaw`SELECT id FROM "NonConformance" WHERE id = ${objectId}::uuid FOR UPDATE`;
   else if (objectType === 'HOI_DAP') await tx.$queryRaw`SELECT id FROM "Rfi" WHERE id = ${objectId}::uuid FOR UPDATE`;
   else await tx.$queryRaw`SELECT id FROM "Submittal" WHERE id = ${objectId}::uuid FOR UPDATE`;
 }

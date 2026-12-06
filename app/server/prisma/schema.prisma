@@ -1742,6 +1742,8 @@ model ExternalAccessSetting {
   ownerReports       Boolean  @default(false)
   /// M23-5b (docs/56 mục 4.8): tư vấn giám sát xem sự cố an toàn của dự án (không chi tiết nhạy cảm, tên người báo ẩn). Mặc định tắt.
   supervisorSafety   Boolean  @default(false)
+  /// M31-3 (docs/64 mục 4.2, 5): tư vấn giám sát xem dữ liệu chất lượng (NCR, trạng thái bên mình trên NCR) của dự án. Mặc định tắt.
+  supervisorQuality  Boolean  @default(false)
   /// M12-12 (docs/58 mục A.3, A.4.4): chủ đầu tư / tư vấn giám sát xem tiến độ đang dùng của hợp đồng nhận thầu, chỉ đọc, không tiền. Mặc định tắt.
   ownerSchedule      Boolean  @default(false)
   supervisorSchedule Boolean  @default(false)
@@ -2753,6 +2755,9 @@ model SiteIssue {
   createdById     String?           @db.Uuid
   createdAt       DateTime          @default(now())
 
+  /// M31-3 (docs/64 mục 3.4): bản ghi mở rộng NCR (chỉ tồn tại loại CHAT_LUONG).
+  nonConformance  NonConformance?
+
   @@unique([projectId, seq])
   @@unique([sourceType, sourceId])
   @@index([projectId, status])
@@ -2767,8 +2772,117 @@ enum SiteIssueSourceType {
   CAMERA
   /// M31-2: phiếu kiểm tra chất lượng KHONG_DAT tự mở khi cấu hình chatLuong.tuMoNcrKhiKhongDat bật (sourceId = FieldInspection.id).
   KIEM_TRA_CHAT_LUONG
-  /// M31-2: dành cho NCR mở từ kết quả thí nghiệm KHONG_DAT (sourceId = QualityTestResult.id) — mở tay ở M31-3.
+  /// M31-2, M31-3: NCR mở từ mẫu thí nghiệm có kết luận KHONG_DAT (sourceId = QualityTest.id) — mở tay.
   THI_NGHIEM
+  /// M31-3: NCR mở từ biên bản nghiệm thu kết luận không đạt hoặc đạt có điều kiện (sourceId = AcceptanceRecord.id).
+  NGHIEM_THU
+}
+
+// ---------------------------------------------------------------------------
+// M31-3 (docs/64 mục 3.4, 4.4; PL-77, PL-15 — chỉ CANH_BAO, CHUA-DOI-CHIEU): lỗi không phù hợp (NCR) — phần mở rộng 1–1 của tồn tại
+// chất lượng. Không có luồng thứ hai: trạng thái vẫn là SiteIssue.status (MO → DA_SUA → DONG), thêm điều kiện báo đã sửa – đóng.
+// ---------------------------------------------------------------------------
+
+/// Nguồn phát hiện NCR do người mở chọn (nguồn hệ thống ghi ở SiteIssue.sourceType).
+enum NcrDetectionSource {
+  KIEM_TRA_NOI_BO
+  TU_VAN_GIAM_SAT
+  CHU_DAU_TU
+  THI_NGHIEM
+  NGHIEM_THU
+  KHAC
+}
+
+/// Hướng xử lý sản phẩm không phù hợp.
+enum NcrDisposition {
+  SUA_CHUA
+  LAM_LAI
+  /// Chấp nhận nguyên trạng hoặc hạ cấp: bắt buộc ghi nhận chấp thuận của tư vấn giám sát hoặc chủ đầu tư.
+  CHAP_NHAN_NHUONG_BO
+  LOAI_BO
+}
+
+/// Bên chấp thuận hướng CHAP_NHAN_NHUONG_BO.
+enum NcrConcessionParty {
+  TU_VAN_GIAM_SAT
+  CHU_DAU_TU
+}
+
+enum NcrVerificationResult {
+  DAT
+  KHONG_DAT
+}
+
+model NonConformance {
+  id                     String              @id @default(uuid()) @db.Uuid
+  siteIssueId            String              @unique @db.Uuid
+  projectId              String              @db.Uuid
+  /// Số NCR theo dự án (NCR-0001), bên cạnh số tồn tại TT-.
+  seq                    Int
+  number                 String
+  detectedBy             NcrDetectionSource
+  boqLineKey             String?             @db.Uuid
+  affectedQty            Decimal?            @db.Decimal(20, 4)
+  affectedQtyUnit        String?
+  chainage               String?
+  /// Đơn vị chịu trách nhiệm: SiteIssue.responsiblePartnerId (thầu phụ), hoặc tổ đội, hoặc 368 khi cả hai trống.
+  crewId                 String?             @db.Uuid
+  /// Người chịu trách nhiệm xử lý (người dùng nội bộ, bắt buộc). Không tự đóng NCR.
+  handlerUserId          String              @db.Uuid
+  // Phân tích và xử lý
+  causeGroups            String[]            @default([])
+  causeDescription       String?
+  disposition            NcrDisposition?
+  correctiveAction       String?
+  preventiveAction       String?
+  /// Hướng LOAI_BO: ghi chú cách loại bỏ (bắt buộc trước khi đóng, cùng ảnh).
+  disposalNote           String?
+  analysisById           String?             @db.Uuid
+  analysisAt             DateTime?
+  // Chấp thuận nhượng bộ (CHAP_NHAN_NHUONG_BO)
+  concessionParty        NcrConcessionParty?
+  concessionApproverName String?
+  concessionAt           DateTime?
+  /// Tệp văn bản chấp thuận (Attachment entityType NonConformance, gắn mã NCR).
+  concessionAttachmentId String?             @db.Uuid
+  concessionRecordedById String?             @db.Uuid
+  // Liên kết (tùy chọn)
+  siteDiaryId            String?             @db.Uuid
+  acceptanceRecordId     String?             @db.Uuid
+  qualityTestId          String?             @db.Uuid
+  fieldInspectionId      String?             @db.Uuid
+  contractId             String?             @db.Uuid
+  createdById            String?             @db.Uuid
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  siteIssue     SiteIssue                    @relation(fields: [siteIssueId], references: [id], onDelete: Restrict)
+  verifications NonConformanceVerification[]
+
+  @@unique([projectId, seq])
+  @@index([projectId])
+  @@index([handlerUserId])
+}
+
+/// Kiểm tra lại NCR — mỗi lần một dòng, chỉ thêm. DAT → đóng; KHONG_DAT → trả về MO (tăng SiteIssue.reopenCount).
+model NonConformanceVerification {
+  id                 String                @id @default(uuid()) @db.Uuid
+  nonConformanceId   String                @db.Uuid
+  projectId          String                @db.Uuid
+  verifiedById       String                @db.Uuid
+  verifiedAt         DateTime              @default(now())
+  result             NcrVerificationResult
+  note               String?
+  fieldInspectionId  String?               @db.Uuid
+  qualityTestId      String?               @db.Uuid
+  acceptanceRecordId String?               @db.Uuid
+  /// Ảnh (Attachment entityType NonConformance của chính NCR này).
+  photoIds           String[]              @default([]) @db.Uuid
+
+  nonConformance NonConformance @relation(fields: [nonConformanceId], references: [id], onDelete: Restrict)
+
+  @@index([nonConformanceId])
+  @@index([projectId])
 }
 
 // ---------------------------------------------------------------- M27-3 (docs/58 mục F.3, F.4): trạng thái theo từng bên
@@ -2779,6 +2893,8 @@ enum PartyObjectType {
   TON_TAI
   HOI_DAP
   DE_TRINH
+  /// M31-3 (docs/64 mục 4.2, 10): NCR (objectId = NonConformance.id). Bên theo dõi lấy theo cấu hình của TON_TAI.
+  NCR
 }
 
 /// Bên theo dõi. Nhà thầu là 368; tư vấn giám sát và chủ đầu tư là bên ngoài.
