@@ -11679,7 +11679,15 @@ enum QualityPerformer {
 
 enum QualityPlanStatus {
   NHAP
+  /// M31-1b: đã trình duyệt M14 (KE_HOACH_CHAT_LUONG), chưa sửa được.
+  CHO_DUYET
   HIEU_LUC
+}
+
+/// M31-1b: kết quả chấp thuận điểm dừng của tư vấn giám sát.
+enum QualityHoldResult {
+  CHAP_THUAN
+  KHONG_CHAP_THUAN
 }
 
 /// Loại thí nghiệm (danh mục cấu hình toàn công ty). Các tuổi thí nghiệm là số ngày sau lấy mẫu do người nhập cấu hình; trống = thí nghiệm ngay.
@@ -11730,6 +11738,9 @@ model QualityPlanTemplateLine {
   /// Tài liệu kho hồ sơ M28 làm văn bản gốc (tùy chọn).
   standardDocumentId  String?          @db.Uuid
   standardStatus      String           @default("CHUA-DOI-CHIEU")
+  /// M31-1b: người có quyền CHAT_LUONG_MAU gắn văn bản gốc kho M28 và đánh dấu đã đối chiếu (DA-DOI-CHIEU).
+  standardVerifiedById String?         @db.Uuid
+  standardVerifiedAt  DateTime?
   frequency           QualityFrequency
   /// THEO_KHOI_LUONG: khối lượng mỗi lần kiểm tra/lấy mẫu và đơn vị.
   qtyPerCheck         Decimal?         @db.Decimal(20, 4)
@@ -11759,6 +11770,10 @@ model QualityPlan {
   createdById  String            @db.Uuid
   approvedById String?           @db.Uuid
   approvedAt   DateTime?
+  /// M31-1b: trình duyệt M14 (KE_HOACH_CHAT_LUONG), lý do trả lại.
+  submittedById String?          @db.Uuid
+  submittedAt  DateTime?
+  returnReason String?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
@@ -11801,7 +11816,38 @@ model QualityPlanItem {
 
   plan         QualityPlan              @relation(fields: [planId], references: [id], onDelete: Cascade)
   templateLine QualityPlanTemplateLine? @relation(fields: [templateLineId], references: [id])
+  holdReleases QualityHoldRelease[]
 
   @@index([planId])
   @@index([projectId, wbsNodeId])
+}
+
+/// M31-1b (docs/64 mục 3.1, 4.1): chấp thuận điểm dừng của tư vấn giám sát cho một mục kế hoạch loại DIEM_DUNG ở một vị trí/đợt.
+/// Tài khoản ngoài tư vấn giám sát tự ghi, hoặc người trong công ty ghi nhận hộ kèm tên người của tư vấn giám sát và tệp bằng chứng
+/// (Attachment entityType QualityPlanItem). CHỈ THÊM: ghi lại kết quả mới thì thêm dòng mới; dòng mới nhất của vị trí là kết quả hiện hành.
+model QualityHoldRelease {
+  id                 String            @id @default(uuid()) @db.Uuid
+  projectId          String            @db.Uuid
+  planItemId         String            @db.Uuid
+  /// Vị trí/đợt (chữ, ví dụ "trụ T3 — đợt 2"); so khớp không phân biệt hoa thường, khoảng trắng thừa.
+  location           String
+  locationKey        String
+  /// Biên bản nghiệm thu M3 liên quan (tùy chọn). Phiếu kiểm tra chất lượng liên quan: thêm ở M31-2.
+  acceptanceRecordId String?           @db.Uuid
+  result             QualityHoldResult
+  reason             String?
+  decidedAt          DateTime
+  /// Tài khoản ngoài tư vấn giám sát tự ghi; trống khi ghi nhận hộ.
+  approverUserId     String?           @db.Uuid
+  onBehalf           Boolean           @default(false)
+  /// Tên người của tư vấn giám sát (bắt buộc khi ghi nhận hộ).
+  approverName       String?
+  attachmentId       String?           @db.Uuid
+  recordedById       String            @db.Uuid
+  createdAt          DateTime          @default(now())
+
+  planItem QualityPlanItem @relation(fields: [planItemId], references: [id], onDelete: Cascade)
+
+  @@index([planItemId, locationKey])
+  @@index([projectId])
 }

@@ -238,6 +238,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SafetyInspection: 'projectId',
   QualityPlan: 'projectId', // M31-1 (docs/64 mục 3.1)
   QualityPlanItem: 'projectId', // M31-1
+  QualityHoldRelease: 'projectId', // M31-1b (docs/64 mục 3.1): chấp thuận điểm dừng
   SafetyInspectionResult: 'projectId',
   WasteRecord: 'projectId',
   EnvironmentalMeasurement: 'projectId',

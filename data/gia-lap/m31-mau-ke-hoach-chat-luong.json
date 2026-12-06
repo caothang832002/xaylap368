@@ -1,0 +1,40 @@
+{
+  "moTa": "Bộ mẫu ví dụ kế hoạch kiểm tra – thử nghiệm (docs/64 mục 3.1; việc M31-1b). Mẫu ví dụ — chưa đối chiếu tiêu chuẩn, 368 nhập mẫu thật. Không có số liệu kỹ thuật (độ chặt, cường độ, khối lượng mỗi lần lấy mẫu, tuổi thí nghiệm): tần suất ghi MOI_LAN hoặc KHI_CAN, tham chiếu tiêu chuẩn chỉ là chữ chung, trạng thái luôn CHUA-DOI-CHIEU cho đến khi người có quyền gắn văn bản gốc.",
+  "loaiThiNghiem": [
+    { "ma": "VD-TN-NEN-BE-TONG", "ten": "Nén mẫu bê tông (mẫu ví dụ)", "donViKetQua": "MPa" },
+    { "ma": "VD-TN-DO-CHAT-NEN", "ten": "Độ chặt nền đắp (mẫu ví dụ)", "donViKetQua": "%" },
+    { "ma": "VD-TN-HAM-LUONG-NHUA", "ten": "Hàm lượng nhựa bê tông nhựa (mẫu ví dụ)", "donViKetQua": "%" }
+  ],
+  "mau": [
+    {
+      "ma": "VD-BT-BE-TRU",
+      "ten": "Bê tông bệ trụ (mẫu ví dụ — chưa đối chiếu tiêu chuẩn, 368 nhập mẫu thật)",
+      "loaiCongViec": "bê tông bệ trụ",
+      "cacDong": [
+        { "noiDung": "Kiểm tra cốt thép, cốp pha trước khi đổ bê tông", "loai": "KIEM_TRA_HIEN_TRUONG", "thamChieuTieuChuan": "Chỉ dẫn kỹ thuật của dự án (mẫu ví dụ — công ty ghi số hiệu văn bản)", "tanSuat": "MOI_LAN", "loaiDiem": "DIEM_DUNG", "benThucHien": "NHA_THAU", "canNghiemThu": true },
+        { "noiDung": "Lấy mẫu bê tông tại hiện trường để nén", "loai": "THI_NGHIEM_VAT_LIEU", "thamChieuTieuChuan": "Chỉ dẫn kỹ thuật của dự án (mẫu ví dụ — công ty ghi số hiệu văn bản)", "tanSuat": "MOI_LAN", "loaiDiem": "CHUNG_KIEN", "benThucHien": "PHONG_THI_NGHIEM", "loaiThiNghiem": "VD-TN-NEN-BE-TONG" },
+        { "noiDung": "Nghiệm thu công việc đổ bê tông bệ trụ", "loai": "NGHIEM_THU_CONG_VIEC", "tanSuat": "MOI_LAN", "loaiDiem": "XEM_HO_SO", "benThucHien": "TU_VAN_GIAM_SAT", "canNghiemThu": true }
+      ]
+    },
+    {
+      "ma": "VD-NEN-DAP",
+      "ten": "Nền đường đắp (mẫu ví dụ — chưa đối chiếu tiêu chuẩn, 368 nhập mẫu thật)",
+      "loaiCongViec": "nền đường đắp",
+      "cacDong": [
+        { "noiDung": "Kiểm tra vật liệu đắp trước khi đưa vào thi công", "loai": "XEM_HO_SO", "thamChieuTieuChuan": "Hồ sơ thiết kế của dự án (mẫu ví dụ)", "tanSuat": "KHI_CAN", "loaiDiem": "NOI_BO", "benThucHien": "NHA_THAU" },
+        { "noiDung": "Thí nghiệm độ chặt từng lớp đắp", "loai": "THI_NGHIEM_HIEN_TRUONG", "thamChieuTieuChuan": "Chỉ dẫn kỹ thuật của dự án (mẫu ví dụ — công ty ghi số hiệu văn bản)", "tanSuat": "MOI_LAN", "loaiDiem": "DIEM_DUNG", "benThucHien": "PHONG_THI_NGHIEM", "loaiThiNghiem": "VD-TN-DO-CHAT-NEN" },
+        { "noiDung": "Nghiệm thu từng lớp đắp", "loai": "NGHIEM_THU_CONG_VIEC", "tanSuat": "MOI_LAN", "loaiDiem": "XEM_HO_SO", "benThucHien": "TU_VAN_GIAM_SAT", "canNghiemThu": true }
+      ]
+    },
+    {
+      "ma": "VD-BT-NHUA",
+      "ten": "Bê tông nhựa (mẫu ví dụ — chưa đối chiếu tiêu chuẩn, 368 nhập mẫu thật)",
+      "loaiCongViec": "bê tông nhựa",
+      "cacDong": [
+        { "noiDung": "Kiểm tra bề mặt móng, tưới nhựa dính bám trước khi rải", "loai": "KIEM_TRA_HIEN_TRUONG", "thamChieuTieuChuan": "Chỉ dẫn kỹ thuật của dự án (mẫu ví dụ — công ty ghi số hiệu văn bản)", "tanSuat": "MOI_LAN", "loaiDiem": "DIEM_DUNG", "benThucHien": "NHA_THAU" },
+        { "noiDung": "Thí nghiệm hàm lượng nhựa của hỗn hợp", "loai": "THI_NGHIEM_VAT_LIEU", "thamChieuTieuChuan": "Chỉ dẫn kỹ thuật của dự án (mẫu ví dụ — công ty ghi số hiệu văn bản)", "tanSuat": "MOI_LAN", "loaiDiem": "CHUNG_KIEN", "benThucHien": "PHONG_THI_NGHIEM", "loaiThiNghiem": "VD-TN-HAM-LUONG-NHUA" },
+        { "noiDung": "Nghiệm thu lớp bê tông nhựa", "loai": "NGHIEM_THU_CONG_VIEC", "tanSuat": "MOI_LAN", "loaiDiem": "XEM_HO_SO", "benThucHien": "TU_VAN_GIAM_SAT", "canNghiemThu": true }
+      ]
+    }
+  ]
+}
