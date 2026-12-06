@@ -22,6 +22,7 @@ import { isTimesheetTab, type TimesheetTab } from './timesheet/model';
 import { isSafetyFieldTab, type SafetyFieldTab } from './safety/model';
 import { isSafetyTab, type SafetyTab } from './safety/desk-model';
 import { isQualityTab, type QualityTab } from './quality/model';
+import { isToolTab, type ToolTab } from './tools/model';
 import { isTemplateTab, type TemplateTab } from './projects/template-model';
 import { isEmployeeTab, type EmployeeTab } from './hr/model';
 import { isPayrollTab, type PayrollTab } from './hr/payroll';
@@ -82,6 +83,8 @@ export type Route =
   | { page: 'an-toan'; id: string; tab: SafetyTab }
   // M31-5 (docs/64 mục 6.1): trang Chất lượng của dự án — thẻ, rồi mã bản ghi (thẻ Hồ sơ hạng mục: mã hạng mục).
   | { page: 'chat-luong'; id: string; tab: QualityTab; itemId: string | null }
+  | { page: 'cong-cu'; id: string; tab: ToolTab }
+  | { page: 'cong-cu-cua-toi' }
   | { page: 'lap-cham-cong'; id: string; key: string | null }
   | { page: 'cham-cong'; id: string }
   | { page: 'dinh-chinh-cham-cong'; id: string }
@@ -235,6 +238,9 @@ export function parseRoute(hash: string): Route {
   // M23-9: trang An toàn của dự án trên máy tính — du-an/<id>/an-toan/<thẻ> (tổng quan, họp đầu ca, kiểm tra, môi trường, tài liệu).
   // M31-5: trang Chất lượng — du-an/<id>/chat-luong/<thẻ>[/<mã>]; thẻ lạ về Hồ sơ hạng mục.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'chat-luong') return { page: 'chat-luong', id: parts[1], tab: isQualityTab(parts[3]) ? parts[3] : 'ho-so', itemId: isQualityTab(parts[3]) ? (parts[4] ?? null) : null };
+  // M31-12: công cụ dụng cụ — du-an/<id>/cong-cu/<thẻ> (thẻ lạ về Đang ở đâu); cong-cu/cua-toi là "Đồ tôi đang giữ" (không cần chọn dự án).
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'cong-cu') return { page: 'cong-cu', id: parts[1], tab: isToolTab(parts[3]) ? parts[3] : 'dang-o-dau' };
+  if (parts[0] === 'cong-cu' && parts[1] === 'cua-toi') return { page: 'cong-cu-cua-toi' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'an-toan') return { page: 'an-toan', id: parts[1], tab: isSafetyTab(parts[3]) ? parts[3] : 'tong-quan' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'an-toan-hien-truong') return { page: 'an-toan-hien-truong', id: parts[1], tab: isSafetyFieldTab(parts[3]) ? parts[3] : 'hop-dau-ca' };
   // M13-3: chấm công theo dự án — thẻ (thẻ chấm công, bảng công tháng, theo dòng công việc); lập thẻ (khóa nháp do máy sinh);

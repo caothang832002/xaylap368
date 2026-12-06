@@ -21,6 +21,7 @@ import './assistant/assistant.css';
 import './correspondence/correspondence.css';
 import './docstore/search.css';
 import './quality/eval.css';
+import './tools/tools.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Không tìm thấy phần tử #root.');

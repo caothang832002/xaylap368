@@ -38,6 +38,7 @@ import { ChatPage } from './pages/ChatPage';
 import { SafetyFieldPage } from './pages/SafetyFieldPage';
 import { SafetyPage } from './pages/SafetyPage';
 import { QualityPage } from './pages/QualityPage';
+import { MyToolsPage, ToolsPage } from './pages/ToolsPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
@@ -283,6 +284,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'an-toan-hien-truong' && page && <SafetyFieldPage projectId={route.id} tab={route.tab} />}
       {/* M23-9: trang An toàn của dự án trên máy tính. */}
       {route.page === 'an-toan' && page && <SafetyPage projectId={route.id} tab={route.tab} />}
+      {/* M31-12: công cụ dụng cụ của dự án; "Đồ tôi đang giữ" không cần chọn dự án. */}
+      {route.page === 'cong-cu' && page && <ToolsPage projectId={route.id} tab={route.tab} />}
+      {route.page === 'cong-cu-cua-toi' && page && <MyToolsPage />}
       {route.page === 'chat-luong' && page && <QualityPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'lap-cham-cong' && page && <TimesheetEditPage projectId={route.id} syncKey={route.key} />}
       {route.page === 'cham-cong' && page && <TimesheetDetailPage id={route.id} />}

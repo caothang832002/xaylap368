@@ -1,0 +1,12 @@
+/* M31-12: tem QR công cụ — lưới ba cột trên khổ A4; khi in chỉ in vùng .cc-in. Màu lấy từ biến của theme.css. */
+.cc-in { display: block; }
+.cc-trang { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--khoang-cach-2, 8px); page-break-after: always; break-after: page; }
+.cc-trang:last-child { page-break-after: auto; break-after: auto; }
+.cc-tem { margin: 0; padding: 6px; border: 1px dashed var(--vien, #cbd5e1); text-align: center; font-size: 12px; break-inside: avoid; }
+.cc-tem svg { max-width: 100%; height: auto; }
+.cc-quet video { max-width: 100%; }
+@media print {
+  body * { visibility: hidden; }
+  .cc-in, .cc-in * { visibility: visible; }
+  .cc-in { position: absolute; left: 0; top: 0; width: 100%; }
+}
