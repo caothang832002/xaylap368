@@ -673,61 +673,61 @@
     "nhomThep": "Thép",
     "thepTheoDuongKinh": [
       {
-        "ma": "THEP-D10",
+        "ma": "VT-THEP-D10",
         "ten": "Thép D10",
         "donVi": "kg",
         "duongKinh": 10
       },
       {
-        "ma": "THEP-D12",
+        "ma": "VT-THEP-D12",
         "ten": "Thép D12",
         "donVi": "kg",
         "duongKinh": 12
       },
       {
-        "ma": "THEP-D14",
+        "ma": "VT-THEP-D14",
         "ten": "Thép D14",
         "donVi": "kg",
         "duongKinh": 14
       },
       {
-        "ma": "THEP-D16",
+        "ma": "VT-THEP-D16",
         "ten": "Thép D16",
         "donVi": "kg",
         "duongKinh": 16
       },
       {
-        "ma": "THEP-D18",
+        "ma": "VT-THEP-D18",
         "ten": "Thép D18",
         "donVi": "kg",
         "duongKinh": 18
       },
       {
-        "ma": "THEP-D20",
+        "ma": "VT-THEP-D20",
         "ten": "Thép D20",
         "donVi": "kg",
         "duongKinh": 20
       },
       {
-        "ma": "THEP-D22",
+        "ma": "VT-THEP-D22",
         "ten": "Thép D22",
         "donVi": "kg",
         "duongKinh": 22
       },
       {
-        "ma": "THEP-D25",
+        "ma": "VT-THEP-D25",
         "ten": "Thép D25",
         "donVi": "kg",
         "duongKinh": 25
       },
       {
-        "ma": "THEP-D28",
+        "ma": "VT-THEP-D28",
         "ten": "Thép D28",
         "donVi": "kg",
         "duongKinh": 28
       },
       {
-        "ma": "THEP-D32",
+        "ma": "VT-THEP-D32",
         "ten": "Thép D32",
         "donVi": "kg",
         "duongKinh": 32

@@ -163,7 +163,7 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
     await t.prisma.appSetting.upsert({ where: { key: 'maCongTrinh' }, create: { key: 'maCongTrinh', value: { batBuoc: false, mauRegex: '.*', moTa: 'mọi mã (giả lập)', viDu: '' } }, update: { value: { batBuoc: false, mauRegex: '.*', moTa: 'mọi mã (giả lập)', viDu: '' } } });
     await t.prisma.appSetting.deleteMany({ where: { key: 'nhomVatTuKyThuat' } });
     // Vật tư thép của mẫu tạo sẵn với tên lạ: nạp phải bỏ qua theo mã; đồng thời không thêm vật tư tên "Thép D16" vào CSDL dùng chung
-    // (tệp kiểm thử đọc phiếu M22-9 ghép vật tư theo tên này).
+    // (tệp kiểm thử đọc phiếu M22-9 ghép vật tư theo tên, theo mã nằm trong tên hàng).
     for (const s of tpl368().vatTu!.thepTheoDuongKinh) {
       await t.prisma.material.upsert({ where: { code: s.ma }, create: { code: s.ma, name: `Vật tư giả lập M32-5 ${uniq('X')}`, unit: 'kg' }, update: {} });
     }
@@ -191,7 +191,7 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
       await t.prisma.approvalPolicy.count({ where: { createdById: admin.id } }),
       await t.prisma.orgUnit.count({ where: { code: { in: unitCodes } } }),
       await t.prisma.configTemplateLoad.count({ where: { loadedById: admin.id } }),
-      await t.prisma.material.count({ where: { code: { startsWith: 'THEP-D' } } }),
+      await t.prisma.material.count({ where: { code: { startsWith: 'VT-THEP-D' } } }),
       JSON.stringify((await t.prisma.appSetting.findMany({ where: { key: { in: ['maCongTrinh', 'nhomVatTuKyThuat', 'baoCao'] } }, orderBy: { key: 'asc' } })).map((r) => r.value)),
     ];
     const before = await count();
@@ -216,7 +216,7 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
     // Đơn vị: đã có thì bỏ qua; có thì gắn đúng cây (đội 06 thuộc BĐH miền Bắc).
     const d06 = await t.prisma.orgUnit.findUnique({ where: { code: 'DOI06' }, include: { parent: true } });
     expect(d06?.parent?.code).toBe('BDH-BAC');
-    expect(results.filter((r) => r.ma.startsWith('THEP-D')).map((r) => r.ketQua)).toEqual(Array(10).fill('BO_QUA_DA_CO'));
+    expect(results.filter((r) => r.ma.startsWith('VT-THEP-D')).map((r) => r.ketQua)).toEqual(Array(10).fill('BO_QUA_DA_CO'));
     // Vật tư chưa có mã thì tạo (kiểm bằng lập kế hoạch với mẫu giả lập, không ghi).
     const code = uniq('THEP-GL');
     const fake = parseTemplate({ ma: 'GL', ten: 'Mẫu giả lập', phienBan: '1', nguon: 'Giả lập', vatTu: { thepTheoDuongKinh: [{ ma: code, ten: 'Thép giả lập', donVi: 'kg', duongKinh: 10 }] } });
@@ -249,7 +249,7 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
     const newDon = again.find((p) => p.docType === 'DON_MUA')!;
     expect(newDon.version).toBeGreaterThan(don.version);
     expect(newDon.status).toBe('NHAP');
-    expect((second.ketQua as Result[]).filter((r) => r.ma.startsWith('THEP-D')).every((r) => r.ketQua === 'BO_QUA_DA_CO')).toBe(true);
+    expect((second.ketQua as Result[]).filter((r) => r.ma.startsWith('VT-THEP-D')).every((r) => r.ketQua === 'BO_QUA_DA_CO')).toBe(true);
     expect((second.ketQua as Result[]).find((r) => r.ma === 'nhomVatTuKyThuat')?.ketQua).toBe('BO_QUA_DA_CO');
   });
 
