@@ -97,7 +97,7 @@ export type Route =
   | { page: 'muc-van-thu'; id: string }
   // M28-12 (docs/61 mục 6 số 4): tìm hồ sơ — câu hỏi trong đường dẫn (ô tìm nhanh dẫn tới); mở một kết quả đúng trang.
   | { page: 'tim-ho-so'; q: string | null }
-  | { page: 'mo-ho-so'; id: string; trang: number | null }
+  | { page: 'mo-ho-so'; id: string; trang: number | null; giay?: number | null }
   | { page: 'nhac-han' }
   | { page: 'cho-toi-duyet' }
   | { page: 'uy-quyen' }
@@ -327,10 +327,14 @@ export function parseRoute(hash: string): Route {
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.
   if (parts[0] === 'anh-hien-truong') return { page: 'anh-hien-truong' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };
-  // M28-12: tim-ho-so[/hoi/<câu hỏi>], tim-ho-so/mo/<tài liệu>[/trang/<số>].
+  // M28-12: tim-ho-so[/hoi/<câu hỏi>], tim-ho-so/mo/<tài liệu>[/trang/<số>]; M28-13b: tim-ho-so/mo/<tài liệu>/giay/<số> (phát từ giây đó).
   if (parts[0] === 'tim-ho-so') {
     // "Mở tài liệu thay thế" trong chi tiết: tim-ho-so/mo/tai-lieu/<tài liệu>.
     if (parts[1] === 'mo' && parts[2] === 'tai-lieu' && parts[3]) return { page: 'mo-ho-so', id: parts[3], trang: null };
+    if (parts[1] === 'mo' && parts[2] && parts[3] === 'giay') {
+      const s = Number(parts[4]);
+      return { page: 'mo-ho-so', id: parts[2], trang: null, giay: Number.isInteger(s) && s >= 0 ? s : null };
+    }
     if (parts[1] === 'mo' && parts[2]) {
       const n = parts[3] === 'trang' ? Number(parts[4]) : NaN;
       return { page: 'mo-ho-so', id: parts[2], trang: Number.isInteger(n) && n > 0 ? n : null };

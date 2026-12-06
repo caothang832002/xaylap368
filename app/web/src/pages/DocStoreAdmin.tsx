@@ -1,12 +1,12 @@
 // M28-12 (docs/61 mục 6 số 5; PL-72, PL-73 — CHUA-DOI-CHIEU): Quản trị → Kho hồ sơ. Cây mẫu công ty, đơn vị; loại hồ sơ; nhóm thời hạn lưu
 // (cột "căn cứ" và nhãn CHUA-DOI-CHIEU khi trống); sổ văn thư và mẫu số; độ khẩn và hạn mặc định; từ điển tìm; cấu hình trích chữ;
-// số tài liệu mật theo thư mục (không tên tài liệu). Quyền KHO_HO_SO_CAU_HINH do máy chủ kiểm khi lưu; ở đây chỉ dựng bảng sửa.
+// số tài liệu mật theo thư mục (không tên tài liệu). M28-13b: thẻ Tìm theo nghĩa (cấu hình, trạng thái chỉ mục, nút Chạy ngay). Quyền KHO_HO_SO_CAU_HINH do máy chủ kiểm khi lưu; ở đây chỉ dựng bảng sửa.
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import {
   blankRow, BOOK_COLUMNS, cellText, CHANNEL_COLUMNS, codeProblems, DICTIONARY_COLUMNS, docTypeColumns, linesToList, numberPatternProblems, orderedTemplateRows, parseCell,
-  PATTERN_GROUPS, RETENTION_COLUMNS, retentionLegalLabel, retentionText, templateColumns, templateProblems, toggleMulti, URGENCY_COLUMNS,
-  type ConfigRow, type DocStoreAdminConfig, type EditorColumn, type Option, type TrichChuConfig, type VanThuConfig,
+  PATTERN_GROUPS, RETENTION_COLUMNS, retentionLegalLabel, retentionText, semanticConfigProblems, templateColumns, templateProblems, toggleMulti, URGENCY_COLUMNS,
+  type ConfigRow, type DocStoreAdminConfig, type EditorColumn, type Option, type SemanticStatus, type TimTheoNghiaConfig, type TrichChuConfig, type VanThuConfig,
 } from '../admin/docstore-admin';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
 import { Button, CheckInput, Collapsible, DataTable, FormSection, Notice, SelectInput, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
@@ -256,6 +256,114 @@ function SecretCounts() {
   );
 }
 
+function SemanticStatusView() {
+  const status = useLoad(() => api.get<SemanticStatus>('/kho-ho-so/tim-theo-nghia/trang-thai'), []);
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <Status state={status}>
+      {(data) => (
+        <div>
+          <p>
+            <StatusBadge tone={data.dangChay ? 'dat' : 'nhap'}>{data.dangChay ? 'Đang chạy' : 'Chưa chạy'}</StatusBadge>
+            {' '}Mô hình: {data.moHinh} · {data.trongKhungGio ? 'đang trong khung giờ lập chỉ mục' : 'ngoài khung giờ lập chỉ mục'}
+          </p>
+          {data.thongBao && <Notice tone="cho" passive>{data.thongBao}</Notice>}
+          <p aria-label="Số việc lập chỉ mục">
+            Chờ: {data.viec.cho} · Đang chạy: {data.viec.dangChay} · Xong: {data.viec.xong} · Lỗi: {data.viec.loi} · Số đoạn đã lập: {data.soDoan}
+          </p>
+          {data.loiGanNhat.length > 0 && (
+            <DataTable
+              caption="Lỗi gần nhất"
+              columns={[
+                { key: 'tep', header: 'Tệp', wide: true, render: (row) => row.tenTep },
+                { key: 'loi', header: 'Lỗi', render: (row) => row.loi ?? '—' },
+              ]}
+              rows={data.loiGanNhat}
+              rowKey={(row) => row.tepId}
+              empty={{ title: 'Không có lỗi.' }}
+            />
+          )}
+          <div className="ui-thanh">
+            <ActionButton
+              variant="phu"
+              small
+              action={() => api.post<{ xepViec: number; daChay: number; thongBao: string | null }>('/kho-ho-so/tim-theo-nghia/chay')}
+              onDone={(result) => {
+                const r = result as { xepViec: number; daChay: number; thongBao: string | null };
+                setNote(r.thongBao ?? `Đã xếp ${r.xepViec} việc mới, đã chạy ${r.daChay} việc.`);
+                status.reload();
+              }}
+            >
+              Chạy ngay
+            </ActionButton>
+            {note && <span role="status">{note}</span>}
+          </div>
+        </div>
+      )}
+    </Status>
+  );
+}
+
+function TimTheoNghiaPart({ value, defaults, onSaved }: { value: TimTheoNghiaConfig; defaults: TimTheoNghiaConfig; onSaved: () => void }) {
+  const toForm = (config: TimTheoNghiaConfig) => ({
+    bat: config.bat,
+    diaChi: config.diaChi,
+    moHinh: config.moHinh,
+    loaiTep: config.loaiTep.join(', '),
+    dungLuongToiDaMb: String(config.dungLuongToiDaMb),
+    tu: config.gioChay.tu,
+    den: config.gioChay.den,
+    soDoanToiDaMoiTep: String(config.soDoanToiDaMoiTep),
+    diemToiThieu: String(config.diemToiThieu),
+    soKetQuaNghiaToiDa: String(config.soKetQuaNghiaToiDa),
+  });
+  const [form, setForm] = useState(() => toForm(value));
+  const [saved, setSaved] = useState(false);
+  const set = (patch: Partial<ReturnType<typeof toForm>>) => {
+    setForm((current) => ({ ...current, ...patch }));
+    setSaved(false);
+  };
+  const body = (): TimTheoNghiaConfig => ({
+    bat: form.bat,
+    diaChi: form.diaChi.trim(),
+    moHinh: form.moHinh.trim(),
+    loaiTep: [...new Set(form.loaiTep.split(',').map((ext) => ext.trim().toLowerCase().replace(/^\./, '')).filter(Boolean))],
+    dungLuongToiDaMb: Number(form.dungLuongToiDaMb),
+    gioChay: { tu: form.tu, den: form.den },
+    soDoanToiDaMoiTep: Number(form.soDoanToiDaMoiTep),
+    diemToiThieu: Number(form.diemToiThieu),
+    soKetQuaNghiaToiDa: Number(form.soKetQuaNghiaToiDa),
+  });
+  const problems = semanticConfigProblems(body());
+  return (
+    <Collapsible title="Tìm theo nghĩa">
+      <p className="ui-chu-phu">
+        Tìm ảnh, trang bản scan, bản vẽ PDF, đoạn ghi âm, cảnh video bằng câu mô tả. Mô hình chạy trên chính máy chủ của công ty (tiến trình riêng),
+        không gửi tệp ra ngoài; kết quả vẫn chỉ gồm hồ sơ người tìm được xem. Chưa cài tiến trình mô hình thì để tắt — tìm theo chữ vẫn chạy bình thường.
+      </p>
+      <SemanticStatusView />
+      <FormSection title="Cấu hình">
+        <CheckInput checked={form.bat} onChange={(e) => set({ bat: e.target.checked })}>Bật tìm theo nghĩa</CheckInput>
+        <TextInput label="Địa chỉ tiến trình mô hình trên máy chủ" value={form.diaChi} placeholder="http://127.0.0.1:8765" onChange={(e) => set({ diaChi: e.target.value })} hint="Chỉ nhận localhost, 127.0.0.1 hoặc ::1." />
+        <TextInput label="Tên mô hình" value={form.moHinh} onChange={(e) => set({ moHinh: e.target.value })} />
+        <TextInput label="Loại tệp lập chỉ mục" value={form.loaiTep} onChange={(e) => set({ loaiTep: e.target.value })} hint="Đuôi tệp cách nhau bằng dấu phẩy, ví dụ: pdf, jpg, png, mp3, mp4." />
+        <TextInput label="Dung lượng tối đa mỗi tệp (MB)" type="number" value={form.dungLuongToiDaMb} onChange={(e) => set({ dungLuongToiDaMb: e.target.value })} />
+        <TextInput label="Giờ bắt đầu lập chỉ mục" type="time" value={form.tu} onChange={(e) => set({ tu: e.target.value })} />
+        <TextInput label="Giờ dừng lập chỉ mục" type="time" value={form.den} onChange={(e) => set({ den: e.target.value })} hint="Bắt đầu và dừng trùng nhau nghĩa là chạy cả ngày." />
+        <TextInput label="Số đoạn tối đa mỗi tệp" type="number" value={form.soDoanToiDaMoiTep} onChange={(e) => set({ soDoanToiDaMoiTep: e.target.value })} />
+        <TextInput label="Điểm giống tối thiểu (0–10.000)" type="number" value={form.diemToiThieu} onChange={(e) => set({ diemToiThieu: e.target.value })} />
+        <TextInput label="Số kết quả theo nghĩa tối đa mỗi lượt tìm" type="number" value={form.soKetQuaNghiaToiDa} onChange={(e) => set({ soKetQuaNghiaToiDa: e.target.value })} />
+      </FormSection>
+      <Problems items={problems} />
+      <div className="ui-thanh">
+        <ActionButton action={() => (problems.length ? Promise.reject(new Error(problems[0])) : api.put('/cau-hinh/kho-ho-so/tim-theo-nghia', body()))} onDone={() => { setSaved(true); onSaved(); }}>Lưu cấu hình tìm theo nghĩa</ActionButton>
+        <Button variant="phu" onClick={() => { setForm(toForm(defaults)); setSaved(false); }}>Lấy bộ mặc định</Button>
+        {saved && <span role="status">Đã lưu.</span>}
+      </div>
+    </Collapsible>
+  );
+}
+
 export function DocStoreAdminTab() {
   const config = useLoad(() => api.get<DocStoreAdminConfig>('/cau-hinh/kho-ho-so'), []);
   const vanThu = useLoad(() => api.get<{ giaTri: VanThuConfig; macDinh: VanThuConfig }>('/cau-hinh/van-thu'), []);
@@ -344,6 +452,9 @@ export function DocStoreAdminTab() {
               onSaved={config.reload}
             />
             <TrichChuPart value={data.trichChu} defaults={data.macDinh.trichChu} onSaved={config.reload} />
+            {data.timTheoNghia && data.macDinh.timTheoNghia && (
+              <TimTheoNghiaPart value={data.timTheoNghia} defaults={data.macDinh.timTheoNghia} onSaved={config.reload} />
+            )}
             <SecretCounts />
           </div>
         );

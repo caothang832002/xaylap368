@@ -2,6 +2,8 @@
 // - Một ô hỏi lớn (gõ hoặc đọc bằng giọng nói — dùng lại VoiceButton của nhật ký), gửi POST /kho-ho-so/tim-bang-loi.
 // - Dưới ô là các thẻ bộ lọc máy chủ đã hiểu: bấm thẻ để sửa (hộp sửa), nút × để bỏ; sửa, bỏ thì gửi lại kèm `boLoc` (NGUOI_TIM_SUA).
 // - Kết quả: tên, thư mục, số – ngày, trích đoạn có tô từ khóa, "trang 3 / tệp X.pdf", nút Mở đúng trang; nút Đúng / Không đúng.
+// - M28-13b: kết quả khớp theo nghĩa hiện nhãn "khớp nội dung ảnh / trang … (theo nghĩa) / nghe thấy ở phút … / cảnh ở giây …";
+//   ghi âm, video có nút phát từ đúng chỗ.
 // Lọc quyền hoàn toàn ở máy chủ, trong câu truy vấn trước khi xếp hạng (docs/61 mục 4.8): giao diện không lọc, không đếm thêm,
 // không hiện "có N tài liệu bạn không được xem".
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -11,7 +13,7 @@ import { Breadcrumb, Button, ButtonLink, Card, DateInput, Dialog, EmptyState, No
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import { CONFIDENTIALITY_LABELS, confidentialityTone, type StoreConfig } from '../docstore/model';
 import {
-  filterChips, filterForm, formToManual, hasCondition, locationText, MATCH_LABELS, numberDateText, openPath, PAGE_SIZE, searchPath, snippetParts, withoutChip,
+  filterChips, filterForm, formToManual, hasCondition, locationText, MATCH_LABELS, numberDateText, openLabel, openPath, PAGE_SIZE, searchPath, semanticText, snippetParts, withoutChip,
   type FilterChip, type FilterForm, type ManualFilters, type ParsedFilters, type SearchHit, type SearchResponse,
 } from '../docstore/search-model';
 import { href } from '../router';
@@ -102,6 +104,7 @@ function Snippet({ hit }: { hit: SearchHit }) {
 
 function ResultItem({ hit, typeName }: { hit: SearchHit; typeName: string | null }) {
   const where = locationText(hit);
+  const meaning = semanticText(hit.khopNghia);
   return (
     <li>
       <h3>{hit.ten}</h3>
@@ -113,8 +116,9 @@ function ResultItem({ hit, typeName }: { hit: SearchHit; typeName: string | null
       {hit.trichYeu && hit.khop !== 'NOI_DUNG' && hit.trichDoan?.chu !== hit.trichYeu && <p>Trích yếu: {hit.trichYeu}</p>}
       <Snippet hit={hit} />
       <p className="ui-thanh">
-        <span className="ui-chu-phu">{MATCH_LABELS[hit.khop]}{where ? ` — ${where}` : ''}</span>
-        <ButtonLink variant="phu" small href={href(openPath(hit))}>{hit.trang ? `Mở đúng trang ${hit.trang}` : 'Mở tài liệu'}</ButtonLink>
+        <span className="ui-chu-phu">{MATCH_LABELS[hit.khop] ?? hit.khop}{where ? ` — ${where}` : ''}</span>
+        {meaning && <StatusBadge tone="tin">{meaning}</StatusBadge>}
+        <ButtonLink variant="phu" small href={href(openPath(hit))}>{openLabel(hit)}</ButtonLink>
       </p>
     </li>
   );
@@ -266,9 +270,12 @@ export function DocSearchPage({ q }: { q: string | null }) {
           {result.thongBao ? (
             <Notice tone="cho" passive>{result.thongBao}</Notice>
           ) : (
+            <>
+            {result.nhaCungCapNghia && <p className="ui-chu-phu">Có tìm theo nghĩa: ảnh, trang bản scan, đoạn ghi âm, cảnh video giống mô tả cũng được đưa vào.</p>}
             <ol className="th-ket-qua" aria-label="Kết quả tìm">
               {result.ketQua.map((hit) => <ResultItem key={`${hit.taiLieuId}:${hit.trang ?? ''}`} hit={hit} typeName={typeName(hit.loai)} />)}
             </ol>
+            </>
           )}
           <Pagination page={result.trang} pageSize={result.soDong} total={result.tong} onChange={(page) => asked && setAsked({ ...asked, trang: page })} />
           <Feedback key={result.nhatKyId} logId={result.nhatKyId} />
@@ -280,11 +287,11 @@ export function DocSearchPage({ q }: { q: string | null }) {
 }
 
 /** Mở một kết quả: chi tiết tài liệu (mọi phạm vi — máy chủ kiểm quyền xem lại) với khung xem đặt sẵn ở trang chứa đoạn khớp. */
-export function DocOpenPage({ id, trang }: { id: string; trang: number | null }) {
+export function DocOpenPage({ id, trang, giay = null }: { id: string; trang: number | null; giay?: number | null }) {
   const config = useLoad(() => api.get<StoreConfig>('/cau-hinh/kho-ho-so').catch(() => null), []);
   return (
     <section>
-      <Breadcrumb items={[{ label: 'Tìm hồ sơ', href: href('tim-ho-so') }, { label: trang ? `Tài liệu — trang ${trang}` : 'Tài liệu' }]} />
+      <Breadcrumb items={[{ label: 'Tìm hồ sơ', href: href('tim-ho-so') }, { label: trang ? `Tài liệu — trang ${trang}` : giay !== null ? `Tài liệu — giây ${giay}` : 'Tài liệu' }]} />
       <p>
         <a href="#/tim-ho-so" onClick={(e) => {
           if (window.history.length > 1) {
@@ -296,7 +303,7 @@ export function DocOpenPage({ id, trang }: { id: string; trang: number | null })
           ← Về kết quả tìm
         </a>
       </p>
-      <DocStoreDetail documentId={id} backPath="tim-ho-so/mo" config={config.data ?? null} initialPage={trang} />
+      <DocStoreDetail documentId={id} backPath="tim-ho-so/mo" config={config.data ?? null} initialPage={trang} initialSecond={giay} />
     </section>
   );
 }

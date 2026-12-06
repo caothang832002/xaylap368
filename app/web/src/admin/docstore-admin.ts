@@ -256,6 +256,61 @@ export interface VanThuConfig {
   noiBanHanh: string;
 }
 
+/** M28-13 (docs/61 mục 4.8): cấu hình `khoHoSo.timTheoNghia`. */
+export interface TimTheoNghiaConfig {
+  bat: boolean;
+  diaChi: string;
+  moHinh: string;
+  loaiTep: string[];
+  dungLuongToiDaMb: number;
+  gioChay: { tu: string; den: string };
+  soDoanToiDaMoiTep: number;
+  diemToiThieu: number;
+  soKetQuaNghiaToiDa: number;
+}
+
+/** Trạng thái chỉ mục (GET /kho-ho-so/tim-theo-nghia/trang-thai). */
+export interface SemanticStatus {
+  bat: boolean;
+  daCaiTienTrinh: boolean;
+  dangChay: boolean;
+  trongKhungGio: boolean;
+  moHinh: string;
+  viec: { cho: number; dangChay: number; xong: number; loi: number };
+  soDoan: number;
+  loiGanNhat: { tepId: string; tenTep: string; loi: string | null; luc: string | null }[];
+  thongBao: string | null;
+}
+
+/** Cùng quy tắc máy chủ: tiến trình mô hình chỉ ở chính máy chủ (localhost, 127.x, ::1). */
+export function isLocalModelAddress(address: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return false;
+  }
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return false;
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  return host === 'localhost' || host === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+}
+
+/** Lỗi của ô nhập cấu hình tìm theo nghĩa (tiếng Việt); rỗng = gửi được. */
+export function semanticConfigProblems(config: TimTheoNghiaConfig): string[] {
+  const problems: string[] = [];
+  const address = config.diaChi.trim();
+  if (address && !isLocalModelAddress(address)) problems.push('Địa chỉ tiến trình mô hình phải ở trên chính máy chủ (localhost, 127.0.0.1 hoặc ::1) — tài liệu kho không gửi ra ngoài.');
+  if (config.bat && !address) problems.push('Muốn bật tìm theo nghĩa phải ghi địa chỉ tiến trình mô hình đã cài trên máy chủ.');
+  if (!config.moHinh.trim()) problems.push('Ghi tên mô hình.');
+  if (config.loaiTep.length === 0) problems.push('Chọn ít nhất một loại tệp.');
+  if (config.loaiTep.some((ext) => !/^[a-z0-9]{2,5}$/.test(ext))) problems.push('Đuôi tệp chỉ gồm chữ và số, không có dấu chấm.');
+  if (!Number.isInteger(config.dungLuongToiDaMb) || config.dungLuongToiDaMb < 1 || config.dungLuongToiDaMb > 4096) problems.push('Dung lượng tối đa từ 1 đến 4096 MB.');
+  if (!Number.isInteger(config.diemToiThieu) || config.diemToiThieu < 0 || config.diemToiThieu > 10_000) problems.push('Điểm tối thiểu từ 0 đến 10.000.');
+  if (!Number.isInteger(config.soDoanToiDaMoiTep) || config.soDoanToiDaMoiTep < 1) problems.push('Số đoạn tối đa mỗi tệp phải là số nguyên dương.');
+  if (!Number.isInteger(config.soKetQuaNghiaToiDa) || config.soKetQuaNghiaToiDa < 1 || config.soKetQuaNghiaToiDa > 1000) problems.push('Số kết quả theo nghĩa từ 1 đến 1000.');
+  return problems;
+}
+
 export interface DocStoreAdminConfig {
   cayMauCongTy: ConfigRow[];
   cayMauDonVi: ConfigRow[];
@@ -263,6 +318,8 @@ export interface DocStoreAdminConfig {
   thoiHanLuu: ConfigRow[];
   trichChu: TrichChuConfig;
   tuDienTim: ConfigRow[];
+  /** M28-13; máy chủ cũ chưa có thì thiếu. */
+  timTheoNghia?: TimTheoNghiaConfig;
   macDinh: {
     cayMauCongTy: ConfigRow[];
     cayMauDonVi: ConfigRow[];
@@ -270,6 +327,7 @@ export interface DocStoreAdminConfig {
     thoiHanLuu: ConfigRow[];
     trichChu: TrichChuConfig;
     tuDienTim: ConfigRow[];
+    timTheoNghia?: TimTheoNghiaConfig;
   };
   phapLy?: { thoiHanLuu?: string };
 }

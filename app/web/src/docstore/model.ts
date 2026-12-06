@@ -223,11 +223,14 @@ export function latestStoreVersion(document: Pick<StoreDocument, 'phienBan'>): S
   return document.phienBan.reduce<StoreVersion | null>((best, version) => (!best || version.so > best.so ? version : best), null);
 }
 
-export function previewKindOf(mime: string | null | undefined, fileName: string): 'anh' | 'pdf' | null {
+export function previewKindOf(mime: string | null | undefined, fileName: string): 'anh' | 'pdf' | 'am-thanh' | 'video' | null {
   const type = (mime ?? '').toLowerCase();
   const name = fileName.toLowerCase();
   if (type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)$/.test(name)) return 'anh';
   if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
+  // M28-13b: ghi âm, video phát ngay trên trang (mở từ đúng giây khi tìm theo nghĩa).
+  if (type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|aac|opus)$/.test(name)) return 'am-thanh';
+  if (type.startsWith('video/') || /\.(mp4|webm|mov)$/.test(name)) return 'video';
   return null;
 }
 
