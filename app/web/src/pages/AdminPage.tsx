@@ -32,6 +32,7 @@ import { SafetyConfigTab } from './SafetyConfigTab';
 import { QualityConfigTab } from './QualityConfigTab';
 import { DocStoreAdminTab } from './DocStoreAdmin';
 import { CalendarAdminTab } from './CalendarSettings';
+import { SubcontractorEvaluationAdminTab } from './SubcontractorEvaluationAdmin';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
 
@@ -575,6 +576,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'chat-luong' && <QualityConfigTab />}
           {active === 'kho-ho-so' && <DocStoreAdminTab />}
           {active === 'cong-viec-lich' && <CalendarAdminTab />}
+          {active === 'danh-gia-thau-phu' && <SubcontractorEvaluationAdminTab />}
         </>
       )}
     </section>

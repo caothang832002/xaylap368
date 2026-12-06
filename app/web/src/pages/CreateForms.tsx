@@ -8,6 +8,7 @@ import { ActionButton, useLoad, usePermission, Warnings, type CheckView } from '
 import { Button, Collapsible, SelectInput, TextArea, TextInput } from '../components/ui';
 import { formatMoney, label, parsePercentBp } from '../format';
 import { href } from '../router';
+import { PartnerRatingHint } from '../quality/EvalWidgets';
 
 interface Partner {
   id: string;
@@ -171,6 +172,8 @@ export function ContractCreateForm({
       )}
       <Choice label="Bên giao" value={f.benGiaoId} onChange={set('benGiaoId')} options={partnerOptions(partners)} empty="Chọn" />
       <Choice label="Bên nhận" value={f.benNhanId} onChange={set('benNhanId')} options={partnerOptions(partners)} empty="Chọn" />
+      {/* M31-9 (docs/64 mục 4.6): hợp đồng giao thầu — bên nhận là thầu phụ; hiện huy hiệu và cảnh báo xếp loại, KHÔNG chặn lưu. */}
+      {f.chieu === 'GIAO_THAU' && f.benNhanId && <PartnerRatingHint partnerId={f.benNhanId} />}
       <Text label="Ngày ký" type="date" value={f.ngayKy} onChange={set('ngayKy')} />
       <Text label="Ngày hiệu lực" type="date" value={f.ngayHieuLuc} onChange={set('ngayHieuLuc')} />
       <Digits label="Giá trị hợp đồng (đồng)" money value={f.giaTri} onChange={set('giaTri')} />
