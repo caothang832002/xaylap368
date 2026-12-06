@@ -4729,6 +4729,9 @@ model ApprovalPolicyLevel {
   remindAfterHours  Int                @default(24)
   /// M20-6e: loại người duyệt — VAI_TRO (theo vai trò, như trước) hoặc TRUONG_DON_VI_NHAN_VIEN (trưởng đơn vị của nhân viên, tìm lúc trình).
   approverKind      String             @default("VAI_TRO")
+  /// M32-1 (docs/67 mục 3.1): trống = cấp thường; có giá trị = cấp song song — [{ma, ten, vaiTro, phamVi, cach, nguoiDuyet?, soGioNhac,
+  /// viecKiem: [{ma, noiDung, batBuoc, lienKet?}]}] (2–6 nhánh); khi đó `roles` để trống (CHECK).
+  branches          Json?
 
   tier ApprovalPolicyTier @relation(fields: [tierId], references: [id], onDelete: Cascade)
 
@@ -4788,6 +4791,10 @@ model ApprovalStep {
   delegationId  String?          @db.Uuid
   comment       String?
   decidedAt     DateTime         @default(now())
+  /// M32-1: mã nhánh của bước ở cấp song song; null = bước của cấp thường.
+  branchCode    String?
+  /// M32-1: kết quả việc kiểm của nhánh [{ma, ketQua: DAT | KHONG_DAT | KHONG_AP_DUNG, ghiChu}].
+  checklistResult Json?
 
   request ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
 

@@ -14,7 +14,7 @@ import { today } from '../contracts/versioning.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { subjectEmployeeOf } from './approval-people.js';
-import { APPROVER_KINDS, isPersonLevel, levelHolders, policyProblems, selectPolicy, selectTier, type PolicySpec, type TierSpec } from './approval-calc.js';
+import { APPROVER_KINDS, BRANCH_CODE_RE, CHECKLIST_LINKS, isParallelLevel, isPersonLevel, levelHolders, MAX_BRANCHES, MAX_CHECKLIST_ITEMS, policyProblems, selectPolicy, selectTier, type BranchSpec, type ChecklistLink, type LevelSpec, type PolicySpec, type TierSpec } from './approval-calc.js';
 import { DOC_TYPE_DEFS, DOC_TYPES, defaultPolicyFor, isDocType, type DocType } from './approval-doc-types.js';
 import { activeRoleAssignments, docValuesFor, POLICY_INCLUDE, policySpecOf } from './approval-service.js';
 
@@ -30,18 +30,42 @@ const ConditionInput = z.discriminatedUnion('loai', [
   z.object({ loai: z.literal('DON_VI'), thuoc: z.array(zUuid).min(1) }).strict(),
   z.object({ loai: z.literal('NHAN_VIEN_THUONG') }).strict(),
 ]);
-// M20-6e: `nguoiDuyet` = TRUONG_DON_VI_NHAN_VIEN thì cấp do trưởng đơn vị của nhân viên duyệt, không cần vai trò.
-const LevelInput = z
+const zRoles = z.array(z.enum(Object.values(Role) as [Role, ...Role[]]));
+const zCode = z.string().trim().regex(BRANCH_CODE_RE, 'Mã chỉ gồm chữ in hoa, số, gạch dưới, tối đa 20 ký tự.');
+// M32-1 (docs/67 mục 3.1): việc kiểm của nhánh; `lienKet` lạ thì bỏ qua (không lỗi).
+const ChecklistItemInput = z
+  .object({ ma: zCode, noiDung: z.string().trim().min(1, 'Phải ghi nội dung việc kiểm.').max(500), batBuoc: z.boolean().default(true), lienKet: z.string().trim().max(50).nullable().optional() })
+  .strict()
+  .transform(({ lienKet, ...rest }) => (lienKet && (CHECKLIST_LINKS as readonly string[]).includes(lienKet) ? { ...rest, lienKet: lienKet as ChecklistLink } : rest));
+const BranchInput = z
   .object({
+    ma: zCode,
+    ten: z.string().trim().min(1, 'Phải ghi tên nhánh.').max(200),
     nguoiDuyet: z.enum(APPROVER_KINDS).default('VAI_TRO'),
-    vaiTro: z.array(z.enum(Object.values(Role) as [Role, ...Role[]])).default([]),
+    vaiTro: zRoles.default([]),
     phamVi: z.enum(['THEO_DU_AN', 'TOAN_CONG_TY']).default('THEO_DU_AN'),
     cach: z.enum(['MOT_NGUOI', 'TAT_CA']).default('MOT_NGUOI'),
     soGioNhac: z.number().int().min(1).max(24 * 60).default(24),
+    viecKiem: z.array(ChecklistItemInput).max(MAX_CHECKLIST_ITEMS).default([]),
   })
   .strict()
-  .refine((l) => l.nguoiDuyet !== 'VAI_TRO' || l.vaiTro.length > 0, { message: 'Mỗi cấp phải có ít nhất một vai trò.', path: ['vaiTro'] })
-  .transform(({ nguoiDuyet, ...rest }) => (nguoiDuyet === 'VAI_TRO' ? rest : { ...rest, vaiTro: [] as Role[], nguoiDuyet }));
+  .refine((b) => b.nguoiDuyet !== 'VAI_TRO' || b.vaiTro.length > 0, { message: 'Mỗi nhánh phải có ít nhất một vai trò.', path: ['vaiTro'] })
+  .transform(({ nguoiDuyet, ...rest }): BranchSpec => (nguoiDuyet === 'VAI_TRO' ? rest : { ...rest, vaiTro: [] as Role[], nguoiDuyet }));
+// M20-6e: `nguoiDuyet` = TRUONG_DON_VI_NHAN_VIEN thì cấp do trưởng đơn vị của nhân viên duyệt, không cần vai trò.
+// M32-1: `nhanh` có giá trị = cấp song song (2–6 nhánh); khi đó vai trò của cấp phải để trống.
+const LevelInput = z
+  .object({
+    nguoiDuyet: z.enum(APPROVER_KINDS).default('VAI_TRO'),
+    vaiTro: zRoles.default([]),
+    phamVi: z.enum(['THEO_DU_AN', 'TOAN_CONG_TY']).default('THEO_DU_AN'),
+    cach: z.enum(['MOT_NGUOI', 'TAT_CA']).default('MOT_NGUOI'),
+    soGioNhac: z.number().int().min(1).max(24 * 60).default(24),
+    nhanh: z.array(BranchInput).min(2, 'Cấp song song cần ít nhất 2 nhánh.').max(MAX_BRANCHES).nullable().optional(),
+  })
+  .strict()
+  .refine((l) => !l.nhanh || (l.vaiTro.length === 0 && l.nguoiDuyet === 'VAI_TRO'), { message: 'Cấp song song thì vai trò đặt ở từng nhánh, không đặt ở cấp.', path: ['vaiTro'] })
+  .refine((l) => Boolean(l.nhanh) || l.nguoiDuyet !== 'VAI_TRO' || l.vaiTro.length > 0, { message: 'Mỗi cấp phải có ít nhất một vai trò.', path: ['vaiTro'] })
+  .transform(({ nguoiDuyet, nhanh, ...rest }) => (nhanh ? { ...rest, vaiTro: [] as Role[], nhanh } : nguoiDuyet === 'VAI_TRO' ? rest : { ...rest, vaiTro: [] as Role[], nguoiDuyet }));
 const TierInput = z.object({ dieuKien: z.array(ConditionInput).max(10).default([]), cap: z.array(LevelInput).min(1).max(10) }).strict();
 const PolicyInput = z
   .object({
@@ -73,7 +97,7 @@ const PreviewInput = z
 const tiersFrom = (bac: z.infer<typeof TierInput>[]): TierSpec[] => bac.map((t, i) => ({ bac: i + 1, dieuKien: t.dieuKien, cap: t.cap.map((c, j) => ({ cap: j + 1, ...c })) }));
 
 function tierCreates(tiers: TierSpec[]) {
-  return tiers.map((t) => ({ seq: t.bac, conditions: t.dieuKien as unknown as object, levels: { create: t.cap.map((c) => ({ seq: c.cap, roles: c.vaiTro, scope: c.phamVi, mode: c.cach, remindAfterHours: c.soGioNhac, approverKind: c.nguoiDuyet ?? 'VAI_TRO' })) } }));
+  return tiers.map((t) => ({ seq: t.bac, conditions: t.dieuKien as unknown as object, levels: { create: t.cap.map((c) => ({ seq: c.cap, roles: c.vaiTro, scope: c.phamVi, mode: c.cach, remindAfterHours: c.soGioNhac, approverKind: c.nguoiDuyet ?? 'VAI_TRO', ...(isParallelLevel(c) ? { branches: c.nhanh as unknown as object } : {}) })) } }));
 }
 
 type PolicyRow = Awaited<ReturnType<PrismaService['approvalPolicy']['findUniqueOrThrow']>> & { tiers: Parameters<typeof policySpecOf>[0]['tiers'] };
@@ -258,9 +282,10 @@ export class ApprovalPoliciesController {
     }
     const picked = selectTier(policy.bac, values);
     if (!picked) throw new ConflictException('Bảng hạn mức không có bậc nào áp được.');
-    const tier = { ...picked, cap: picked.cap.map((c) => (isPersonLevel(c) ? { ...c, nguoiCuThe: subject?.headUserId ? [subject.headUserId] : [] } : c)) };
+    const person = subject?.headUserId ? [subject.headUserId] : [];
+    const tier = { ...picked, cap: picked.cap.map((c): LevelSpec => (isPersonLevel(c) ? { ...c, nguoiCuThe: person } : isParallelLevel(c) ? { ...c, nhanh: c.nhanh.map((b) => (isPersonLevel(b) ? { ...b, nguoiCuThe: person } : b)) } : c)) };
     const roles = input.duAnId ? await activeRoleAssignments(this.prisma) : [];
-    const ids = [...new Set(tier.cap.flatMap((c) => levelHolders(c, input.duAnId ?? null, roles)))];
+    const ids = [...new Set(tier.cap.flatMap((c) => [...levelHolders(c, input.duAnId ?? null, roles), ...(c.nhanh ?? []).flatMap((b) => levelHolders(b, input.duAnId ?? null, roles))]))];
     const names = new Map((await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
     return {
       ngay: at.toISOString().slice(0, 10),
@@ -268,7 +293,17 @@ export class ApprovalPoliciesController {
       bac: tier.bac,
       dieuKien: tier.dieuKien,
       giaHopDong: values.contractValue === null || !can(me, 'XEM_DON_GIA_GIAO_THAU', input.duAnId ?? null) ? null : values.contractValue.toString(),
-      cap: tier.cap.map((c) => ({ ...c, nguoiDuyetDuoc: input.duAnId || isPersonLevel(c) ? levelHolders(c, input.duAnId ?? null, roles).map((id) => ({ id, hoTen: names.get(id) ?? null })) : null })),
+      cap: tier.cap.map((c) => {
+        const known = (spec: Parameters<typeof levelHolders>[0]) => Boolean(input.duAnId) || isPersonLevel(spec);
+        const who = (spec: Parameters<typeof levelHolders>[0]) => (known(spec) ? levelHolders(spec, input.duAnId ?? null, roles).map((id) => ({ id, hoTen: names.get(id) ?? null })) : null);
+        if (!isParallelLevel(c)) return { ...c, nguoiDuyetDuoc: who(c) };
+        // M32-1 (docs/67 mục 4.1 điểm 8): xem trước hiện nhánh và người duyệt được từng nhánh; nhánh không có ai duyệt được thì cảnh báo (không chặn).
+        const nhanh = c.nhanh.map((b) => {
+          const list = who(b);
+          return { ...b, nguoiDuyetDuoc: list, canhBao: list && list.length === 0 ? `Nhánh ${b.ten} chưa có ai duyệt được${isPersonLevel(b) ? ' (không tìm được trưởng đơn vị của nhân viên)' : ` (vai trò ${b.vaiTro.join(', ')})`}.` : null };
+        });
+        return { ...c, nguoiDuyetDuoc: null, nhanh };
+      }),
     };
   }
 }
