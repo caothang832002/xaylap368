@@ -1,5 +1,6 @@
 // M31-10 (docs/64 mục 3.7, 4.7, 5): truy vấn, khóa dòng, đánh số chứng từ, cập nhật tồn lô,
-// lọc phạm vi đội trưởng và định dạng dữ liệu trả về (không có trường giá tiền ở M31-10).
+// lọc phạm vi đội trưởng và định dạng dữ liệu trả về. M31-11: trường giá trị chỉ trả cho người có CONG_CU_XEM_GIA (còn lại null),
+// trạng thái hiệu chuẩn của từng cái.
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { Permission } from '../access/permissions.js';
 import { can, projectsWith, type UserContext } from '../access/user-context.js';
@@ -22,6 +23,15 @@ import type {
 } from '../generated/prisma/client.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
+import {
+  CALIBRATION_STATE_LABELS,
+  calibrationState,
+  latestCalibration,
+  lotValue,
+  notFitForMeasurement,
+  vnToday,
+  type CalibrationState,
+} from './tool-value-calc.js';
 import {
   formatToolQuantity,
   isIssueSlipOverdueForSign,
@@ -302,10 +312,29 @@ export async function assertCanViewPool(
 }
 
 // ---------------------------------------------------------------------------
-// Định dạng dữ liệu trả về (tiếng Việt, KHÔNG có trường giá tiền ở M31-10)
+// Định dạng dữ liệu trả về (tiếng Việt). M31-11: giá trị che bằng null khi không có CONG_CU_XEM_GIA.
 // ---------------------------------------------------------------------------
 
-export function toolTypeView(row: ToolType) {
+export interface ItemCalibrationInfo {
+  state: CalibrationState;
+  lastDate: Date | null;
+  nextDueDate: Date | null;
+}
+
+export function calibrationFields(info: ItemCalibrationInfo | null | undefined) {
+  if (!info) return {};
+  return {
+    hieuChuan: {
+      trangThai: info.state,
+      nhan: CALIBRATION_STATE_LABELS[info.state],
+      chuaDuDieuKienDo: notFitForMeasurement(info.state),
+      lanGanNhat: info.lastDate ? info.lastDate.toISOString().slice(0, 10) : null,
+      hanTiepTheo: info.nextDueDate ? info.nextDueDate.toISOString().slice(0, 10) : null,
+    },
+  };
+}
+
+export function toolTypeView(row: ToolType, showPrice = false) {
   return {
     id: row.id,
     ma: row.code,
@@ -317,12 +346,18 @@ export function toolTypeView(row: ToolType) {
     chuKyHieuChuanThang: row.calibrationCycleMonths,
     vatTuId: row.materialId,
     dangDung: row.active,
+    giaTriThamKhao: showPrice ? row.unitValue : null,
+    soThangPhanBo: row.amortizationMonths,
     ghiChu: row.note,
     taoLuc: row.createdAt,
   };
 }
 
-export function toolItemView(row: ToolItem, type?: ToolType | null) {
+export function toolItemView(
+  row: ToolItem,
+  type?: ToolType | null,
+  opts: { showPrice?: boolean; calibration?: ItemCalibrationInfo | null } = {},
+) {
   return {
     id: row.id,
     loaiId: row.toolTypeId,
@@ -341,12 +376,14 @@ export function toolItemView(row: ToolItem, type?: ToolType | null) {
     toDoiId: row.holderCrewId,
     projectId: row.projectId,
     phieuDieuChuyenId: row.activeTransferId,
+    giaTriGhiNhan: opts.showPrice ? row.recordedValue : null,
+    ...calibrationFields(opts.calibration),
     ghiChu: row.note,
     taoLuc: row.createdAt,
   };
 }
 
-export function toolLotBalanceView(row: ToolLotBalance, type?: ToolType | null) {
+export function toolLotBalanceView(row: ToolLotBalance, type?: ToolType | null, opts: { showPrice?: boolean } = {}) {
   return {
     id: row.id,
     loaiId: row.toolTypeId,
@@ -362,6 +399,11 @@ export function toolLotBalanceView(row: ToolLotBalance, type?: ToolType | null) 
     projectId: row.projectId,
     soLuong: formatToolQuantity(row.quantity),
     soLuongHongChoXuLy: formatToolQuantity(row.damagedQuantity),
+    // M31-11: giá trị lô = giá trị tham khảo × (dùng được + hỏng chờ xử lý), làm tròn xuống đến đồng — chỉ để xem.
+    giaTri:
+      opts.showPrice && type
+        ? lotValue(type.unitValue, (parseQuantity(row.quantity.toFixed(4)) ?? 0n) + (parseQuantity(row.damagedQuantity.toFixed(4)) ?? 0n))
+        : null,
     capNhatLuc: row.updatedAt,
   };
 }
@@ -518,7 +560,83 @@ export function toolIncidentView(row: ToolIncidentReport, type?: ToolType | null
     huongXuLy: row.disposition,
     loaiNguon: row.sourceType,
     nguonId: row.sourceId,
+    nguoiXacNhanId: row.confirmedById,
+    xacNhanLuc: row.confirmedAt,
+    ketThuc: row.closedAction,
+    nguoiKetThucId: row.closedById,
+    ketThucLuc: row.closedAt,
+    lyDoHuy: row.cancelReason,
+    // PL-79 (đề xuất, CHUA-DOI-CHIEU): "đề nghị bồi thường" chỉ là ghi nhận — phần mềm không trừ lương, không tạo khoản phải thu.
+    ...(row.disposition === 'DE_NGHI_BOI_THUONG' ? { ghiChuBoiThuong: 'Chỉ ghi nhận đề nghị; phần mềm không trừ lương, không tạo khoản phải thu.' } : {}),
     ghiChu: row.note,
+    taoLuc: row.createdAt,
+  };
+}
+
+/**
+ * M31-11 (docs/64 mục 4.7): trạng thái hiệu chuẩn của các cái thuộc loại cần hiệu chuẩn (lần gần nhất, hạn tiếp theo).
+ * Đọc ToolCalibration không qua lớp lọc phạm vi vì chỉ trả cho các cái người gọi đã được xem.
+ */
+export async function loadCalibrationInfo(
+  prisma: PrismaService,
+  items: readonly Pick<ToolItem, 'id' | 'toolTypeId'>[],
+  typesById: ReadonlyMap<string, Pick<ToolType, 'requiresCalibration'>>,
+  warnDays: number,
+  today: Date = vnToday(),
+): Promise<Map<string, ItemCalibrationInfo>> {
+  const out = new Map<string, ItemCalibrationInfo>();
+  const need = items.filter((i) => typesById.get(i.toolTypeId)?.requiresCalibration);
+  for (const i of items) if (!typesById.get(i.toolTypeId)?.requiresCalibration) out.set(i.id, { state: 'KHONG_CAN', lastDate: null, nextDueDate: null });
+  if (!need.length) return out;
+  const rows = await prisma.toolCalibration.findMany({
+    where: { toolItemId: { in: need.map((i) => i.id) } },
+    select: { toolItemId: true, date: true, result: true, nextDueDate: true, createdAt: true },
+  });
+  const byItem = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const list = byItem.get(r.toolItemId) ?? [];
+    list.push(r);
+    byItem.set(r.toolItemId, list);
+  }
+  for (const i of need) {
+    const last = latestCalibration(byItem.get(i.id) ?? []);
+    out.set(i.id, {
+      state: calibrationState(true, last, today, warnDays),
+      lastDate: last?.date ?? null,
+      nextDueDate: last?.nextDueDate ?? null,
+    });
+  }
+  return out;
+}
+
+export function toolCalibrationView(row: {
+  id: string;
+  toolItemId: string;
+  projectId: string | null;
+  date: Date;
+  performerPartnerId: string | null;
+  performerName: string | null;
+  certificateNumber: string | null;
+  result: string;
+  nextDueDate: Date;
+  attachmentId: string | null;
+  note: string | null;
+  createdById: string | null;
+  createdAt: Date;
+}) {
+  return {
+    id: row.id,
+    caiId: row.toolItemId,
+    projectId: row.projectId,
+    ngay: row.date.toISOString().slice(0, 10),
+    donViThucHienId: row.performerPartnerId,
+    donViThucHien: row.performerName,
+    soGiayChungNhan: row.certificateNumber,
+    ketQua: row.result,
+    hanTiepTheo: row.nextDueDate.toISOString().slice(0, 10),
+    tepId: row.attachmentId,
+    ghiChu: row.note,
+    nguoiGhiId: row.createdById,
     taoLuc: row.createdAt,
   };
 }

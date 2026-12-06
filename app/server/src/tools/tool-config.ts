@@ -12,6 +12,8 @@ export interface ToolConfig {
   tienToThuHoi: string;
   tienToDieuChuyen: string;
   tienToBienBan: string;
+  /** M31-11: tiền tố số phiếu kiểm kê (KK-0001). */
+  tienToKiemKe: string;
   choPhepCapChoCongNhanKhongTaiKhoan: boolean;
   soNgayNhacHieuChuan: number;
   chuKyKiemKeThang: number | null;
@@ -31,6 +33,7 @@ export const DEFAULT_TOOL_CONFIG: ToolConfig = {
   tienToThuHoi: 'TH',
   tienToDieuChuyen: 'DC',
   tienToBienBan: 'BB',
+  tienToKiemKe: 'KK',
   choPhepCapChoCongNhanKhongTaiKhoan: true,
   soNgayNhacHieuChuan: 15,
   chuKyKiemKeThang: 6,
@@ -57,6 +60,7 @@ export const ToolConfigInput = z.object({
   tienToThuHoi: zPrefix,
   tienToDieuChuyen: zPrefix,
   tienToBienBan: zPrefix,
+  tienToKiemKe: zPrefix.default('KK'),
   choPhepCapChoCongNhanKhongTaiKhoan: z.boolean(),
   soNgayNhacHieuChuan: z.number().int().min(0).max(365),
   chuKyKiemKeThang: z.number().int().min(1).max(60).nullable(),

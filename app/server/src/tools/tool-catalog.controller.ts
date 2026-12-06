@@ -1,7 +1,7 @@
 // M31-10 (docs/64 mục 3.7, 4.7, 5): cấu hình congCu, danh mục loại công cụ (ToolType),
 // nhập đầu kỳ (tay và từ Excel qua boq/excel.ts + boq/readers/text.ts),
 // tra cứu "Đang ở đâu" (ToolItem, ToolLotBalance, đối chiếu biến động), sổ biến động, "Đồ tôi đang giữ", biên bản nháp.
-// Không dính tiền ở M31-10 (CONG_CU_XEM_GIA và giá trị ghi nhận thuộc M31-11).
+// M31-11: giá trị tham khảo của loại, giá trị ghi nhận của cái — chỉ ghi nhận, che (null) với người không có CONG_CU_XEM_GIA.
 import {
   BadRequestException,
   Body,
@@ -25,7 +25,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { readWorkbook, UnsupportedFileError } from '../boq/excel.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
-import { parseInput, zDate, zUuid } from '../common/validation.js';
+import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import type { ToolCondition, ToolLocationKind, ToolMovementKind } from '../generated/prisma/enums.js';
 import { formatQuantity, parseQuantity, QUANTITY_SCALE } from '../money/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -48,6 +48,7 @@ import {
   hasAnyToolView,
   hasFullToolView,
   isUniqueViolation,
+  loadCalibrationInfo,
   nextToolItemCodes,
   recordToolMovement,
   resolvePoolLocation,
@@ -56,6 +57,7 @@ import {
   toolItemView,
   toolLotBalanceView,
   toolMovementView,
+  toolCalibrationView,
   toolTypeView,
 } from './tool-queries.js';
 
@@ -89,6 +91,9 @@ const ToolTypeCreateInput = z
     canHieuChuan: z.boolean().optional(),
     chuKyHieuChuanThang: z.number().int().min(1).max(120).nullable().optional(),
     vatTuId: zUuid.nullable().optional(),
+    // M31-11: giá trị tham khảo một đơn vị (đồng) và số tháng phân bổ tham khảo — cần CONG_CU_XEM_GIA để ghi giá.
+    giaTriThamKhao: zMoney.refine((v) => v >= 0n, 'Giá trị không được âm.').nullable().optional(),
+    soThangPhanBo: z.number().int().min(1).max(240).nullable().optional(),
     ghiChu: z.string().trim().max(1000).nullable().optional(),
   })
   .refine(
@@ -104,6 +109,8 @@ const ToolTypeUpdateInput = z.object({
   chuKyHieuChuanThang: z.number().int().min(1).max(120).nullable().optional(),
   vatTuId: zUuid.nullable().optional(),
   dangDung: z.boolean().optional(),
+  giaTriThamKhao: zMoney.refine((v) => v >= 0n, 'Giá trị không được âm.').nullable().optional(),
+  soThangPhanBo: z.number().int().min(1).max(240).nullable().optional(),
   ghiChu: z.string().trim().max(1000).nullable().optional(),
 });
 
@@ -120,6 +127,8 @@ const OpeningLineInput = z.object({
   hang: z.string().trim().max(100).nullable().optional(),
   ngayDuaVaoDung: zDate.nullable().optional(),
   tinhTrang: z.enum(OPENING_CONDITIONS).optional(),
+  // M31-11: giá trị ghi nhận từng cái (đồng); trống thì lấy giá trị tham khảo của loại.
+  giaTriGhiNhan: zMoney.refine((v) => v >= 0n, 'Giá trị không được âm.').nullable().optional(),
   ghiChu: z.string().trim().max(500).nullable().optional(),
 });
 
@@ -174,6 +183,7 @@ export class ToolCatalogController {
 
   @Get('cong-cu/loai')
   async listTypes(
+    @CurrentUser() me: UserContext,
     @Query('tim') search?: string,
     @Query('nhom') group?: string,
     @Query('theoDoi') mode?: string,
@@ -190,7 +200,8 @@ export class ToolCatalogController {
       orderBy: { code: 'asc' },
       take: 2000,
     });
-    return rows.map(toolTypeView);
+    const showPrice = canAnywhere(me, 'CONG_CU_XEM_GIA');
+    return rows.map((r) => toolTypeView(r, showPrice));
   }
 
   @Post('cong-cu/loai')
@@ -199,6 +210,10 @@ export class ToolCatalogController {
       throw new ForbiddenException('Bạn không có quyền quản lý danh mục công cụ (cần quyền CONG_CU_DANH_MUC).');
     }
     const input = parseInput(ToolTypeCreateInput, body);
+    const showPrice = canAnywhere(me, 'CONG_CU_XEM_GIA');
+    if (input.giaTriThamKhao !== undefined && input.giaTriThamKhao !== null && !showPrice) {
+      throw new ForbiddenException('Bạn không có quyền ghi giá trị công cụ (cần quyền CONG_CU_XEM_GIA).');
+    }
     if (input.vatTuId) {
       const mat = await this.prisma.material.findUnique({ where: { id: input.vatTuId }, select: { id: true } });
       if (!mat) throw new NotFoundException('Không tìm thấy vật tư M9 tương ứng.');
@@ -215,6 +230,8 @@ export class ToolCatalogController {
             requiresCalibration: input.canHieuChuan ?? false,
             calibrationCycleMonths: input.canHieuChuan ? (input.chuKyHieuChuanThang ?? null) : null,
             materialId: input.vatTuId ?? null,
+            unitValue: input.giaTriThamKhao ?? null,
+            amortizationMonths: input.soThangPhanBo ?? null,
             note: input.ghiChu ?? null,
             createdById: me.userId,
           },
@@ -227,7 +244,7 @@ export class ToolCatalogController {
           userId: me.userId,
           after: created,
         });
-        return toolTypeView(created);
+        return toolTypeView(created, showPrice);
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException(`Mã loại công cụ "${input.ma}" đã tồn tại.`);
@@ -243,6 +260,10 @@ export class ToolCatalogController {
     const before = zUuid.safeParse(id).success ? await this.prisma.toolType.findUnique({ where: { id } }) : null;
     if (!before) throw new NotFoundException('Không tìm thấy loại công cụ.');
     const input = parseInput(ToolTypeUpdateInput, body);
+    const showPrice = canAnywhere(me, 'CONG_CU_XEM_GIA');
+    if (input.giaTriThamKhao !== undefined && !showPrice) {
+      throw new ForbiddenException('Bạn không có quyền ghi giá trị công cụ (cần quyền CONG_CU_XEM_GIA).');
+    }
     if (input.donVi !== undefined && input.donVi !== before.unit) {
       const used = await this.prisma.toolMovement.count({ where: { toolTypeId: id } });
       if (used > 0) throw new ConflictException('Loại công cụ đã có biến động nên không đổi được đơn vị.');
@@ -265,6 +286,8 @@ export class ToolCatalogController {
             : null,
           materialId: input.vatTuId === undefined ? undefined : input.vatTuId,
           active: input.dangDung,
+          unitValue: input.giaTriThamKhao === undefined ? undefined : input.giaTriThamKhao,
+          amortizationMonths: input.soThangPhanBo === undefined ? undefined : input.soThangPhanBo,
           note: input.ghiChu === undefined ? undefined : input.ghiChu,
         },
       });
@@ -277,7 +300,7 @@ export class ToolCatalogController {
         before,
         after,
       });
-      return toolTypeView(after);
+      return toolTypeView(after, showPrice);
     });
   }
 
@@ -301,6 +324,7 @@ export class ToolCatalogController {
       brand: string | null;
       putInUseDate: Date | null;
       condition: ToolCondition;
+      recordedValue: bigint | null;
       note: string | null;
     }[] = [];
     const preparedLots: { toolTypeId: string; quantity: bigint; condition: ToolCondition; note: string | null }[] = [];
@@ -317,6 +341,11 @@ export class ToolCatalogController {
         return;
       }
       const cond = line.tinhTrang ?? 'TOT';
+      if (line.giaTriGhiNhan !== undefined && line.giaTriGhiNhan !== null && !can(me, 'CONG_CU_XEM_GIA', pool.scopeProjectId)) {
+        problems.push(`${at}: bạn không có quyền ghi giá trị công cụ (cần quyền CONG_CU_XEM_GIA).`);
+        return;
+      }
+      const recordedValue = line.giaTriGhiNhan ?? type.unitValue ?? null;
       if (type.trackingMode === 'THEO_CAI') {
         const qty = line.soLuong ?? QUANTITY_SCALE;
         const whole = asWholePositiveInt(qty);
@@ -342,6 +371,7 @@ export class ToolCatalogController {
             brand: line.hang ?? null,
             putInUseDate: line.ngayDuaVaoDung ?? null,
             condition: cond,
+            recordedValue,
             note: line.ghiChu ?? input.ghiChu ?? null,
           });
         } else {
@@ -353,6 +383,7 @@ export class ToolCatalogController {
               brand: line.hang ?? null,
               putInUseDate: line.ngayDuaVaoDung ?? null,
               condition: cond,
+              recordedValue,
               note: line.ghiChu ?? input.ghiChu ?? null,
             });
           }
@@ -377,10 +408,11 @@ export class ToolCatalogController {
     if (problems.length) throw new BadRequestException({ message: 'Dữ liệu nhập đầu kỳ chưa hợp lệ.', chiTiet: problems });
 
     const created = await this.commitOpening(me, cfg.tienToMaCai, preparedItems.map((i) => ({ ...i, loc: pool.loc })), preparedLots.map((l) => ({ ...l, loc: pool.loc })), 'Nhập đầu kỳ');
+    const showPrice = can(me, 'CONG_CU_XEM_GIA', pool.scopeProjectId);
     return {
       soCaiTao: created.items.length,
       soDongLo: created.lots.length,
-      cai: created.items.map((it) => toolItemView(it, typesById.get(it.toolTypeId))),
+      cai: created.items.map((it) => toolItemView(it, typesById.get(it.toolTypeId), { showPrice })),
       lo: created.lots.map((lb) => toolLotBalanceView(lb, typesById.get(lb.toolTypeId))),
     };
   }
@@ -459,11 +491,16 @@ export class ToolCatalogController {
         brand: string | null;
         putInUseDate: Date | null;
         condition: ToolCondition;
+        recordedValue: bigint | null;
         note: string | null;
         loc: ToolLocationRef;
       }[] = [];
       const lotsToCreate: { toolTypeId: string; quantity: bigint; condition: ToolCondition; note: string | null; loc: ToolLocationRef }[] = [];
 
+      // M31-11: giá trị ghi nhận mặc định = giá trị tham khảo của loại (chỉ để xem).
+      const unitValues = new Map(
+        (await this.prisma.toolType.findMany({ where: { id: { in: [...new Set(parsed.rows.map((r) => r.toolTypeId))] } }, select: { id: true, unitValue: true } })).map((t) => [t.id, t.unitValue]),
+      );
       for (const row of parsed.rows) {
         const loc: ToolLocationRef =
           row.target.kind === 'KHO'
@@ -479,6 +516,7 @@ export class ToolCatalogController {
               brand: row.brand,
               putInUseDate: row.putInUseDate,
               condition: row.condition,
+              recordedValue: unitValues.get(row.toolTypeId) ?? null,
               note: row.note,
               loc,
             });
@@ -532,6 +570,7 @@ export class ToolCatalogController {
       brand: string | null;
       putInUseDate: Date | null;
       condition: ToolCondition;
+      recordedValue?: bigint | null;
       note: string | null;
       loc: ToolLocationRef;
     }[],
@@ -558,6 +597,7 @@ export class ToolCatalogController {
               putInUseDate: item.putInUseDate,
               condition: item.condition,
               ...cols,
+              recordedValue: item.recordedValue ?? null,
               note: item.note,
               createdById: me.userId,
             },
@@ -709,7 +749,11 @@ export class ToolCatalogController {
       where: { id: { in: [...new Set(filtered.map((r) => r.toolTypeId))] } },
     });
     const typesById = new Map(types.map((t) => [t.id, t]));
-    return filtered.map((r) => toolItemView(r, typesById.get(r.toolTypeId)));
+    const cfg = await toolConfig(this.prisma);
+    const cal = await loadCalibrationInfo(this.prisma, filtered, typesById, cfg.soNgayNhacHieuChuan);
+    return filtered.map((r) =>
+      toolItemView(r, typesById.get(r.toolTypeId), { showPrice: can(me, 'CONG_CU_XEM_GIA', r.projectId), calibration: cal.get(r.id) }),
+    );
   }
 
   @Get('cong-cu/cai/:id')
@@ -738,9 +782,13 @@ export class ToolCatalogController {
       this.prisma.toolType.findUnique({ where: { id: raw.toolTypeId } }),
       this.prisma.toolMovement.findMany({ where: { toolItemId: raw.id }, orderBy: { occurredAt: 'asc' }, take: 500 }),
     ]);
+    const cfg = await toolConfig(this.prisma);
+    const cal = await loadCalibrationInfo(this.prisma, [raw], new Map(type ? [[type.id, type]] : []), cfg.soNgayNhacHieuChuan);
+    const calibrations = await this.prisma.toolCalibration.findMany({ where: { toolItemId: raw.id }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 100 });
     return {
-      ...toolItemView(raw, type),
+      ...toolItemView(raw, type, { showPrice: can(me, 'CONG_CU_XEM_GIA', raw.projectId), calibration: cal.get(raw.id) }),
       bienDong: movements.map((m) => toolMovementView(m, type, raw.code)),
+      lanHieuChuan: calibrations.map(toolCalibrationView),
     };
   }
 
@@ -887,7 +935,7 @@ export class ToolCatalogController {
       where: { id: { in: [...new Set(filtered.map((r) => r.toolTypeId))] } },
     });
     const typesById = new Map(types.map((t) => [t.id, t]));
-    return filtered.map((r) => toolLotBalanceView(r, typesById.get(r.toolTypeId)));
+    return filtered.map((r) => toolLotBalanceView(r, typesById.get(r.toolTypeId), { showPrice: can(me, 'CONG_CU_XEM_GIA', r.projectId) }));
   }
 
   // ---------------------------------------------------------------- Sổ biến động (chỉ đọc)
@@ -991,9 +1039,11 @@ export class ToolCatalogController {
     const typesById = new Map(types.map((t) => [t.id, t]));
     const itemsById = new Map(slipItems.map((i) => [i.id, i]));
 
+    const cfg = await toolConfig(this.prisma);
+    const cal = await loadCalibrationInfo(this.prisma, items, typesById, cfg.soNgayNhacHieuChuan);
     return {
-      cai: items.map((i) => toolItemView(i, typesById.get(i.toolTypeId))),
-      lo: lots.map((l) => toolLotBalanceView(l, typesById.get(l.toolTypeId))),
+      cai: items.map((i) => toolItemView(i, typesById.get(i.toolTypeId), { showPrice: can(me, 'CONG_CU_XEM_GIA', i.projectId), calibration: cal.get(i.id) })),
+      lo: lots.map((l) => toolLotBalanceView(l, typesById.get(l.toolTypeId), { showPrice: can(me, 'CONG_CU_XEM_GIA', l.projectId) })),
       phieuChoKy: pendingSlips.map((s) => toolIssueSlipView(s, typesById, itemsById)),
       phieuDaKy: signedSlips.map((s) => toolIssueSlipView(s, typesById, itemsById)),
     };

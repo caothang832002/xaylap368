@@ -116,6 +116,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DANG_DUYET: 'cho',
   DANG_SUA: 'cho',
   DANG_CHUYEN: 'cho',
+  DANG_DEM: 'cho', // M31-11: phiên kiểm kê công cụ đang đếm
   DANG_BAO_HANH: 'cho',
   CHUA_XAC_DINH: 'cho',
   CHUA_KIEM: 'cho',

@@ -176,6 +176,8 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   BAN_VE: 'Bản vẽ',
   KHO_HO_SO: 'Kho hồ sơ — đến hạn lưu trữ', // M28-2b
   THI_NGHIEM: 'Thí nghiệm — chờ kết quả', // M31-2
+  HIEU_CHUAN_CONG_CU: 'Hiệu chuẩn thiết bị đo', // M31-11
+  THU_HOI_CONG_CU: 'Thu hồi công cụ dụng cụ', // M31-11
 };
 
 /** Đề xuất hành động cố định theo loại (docs/55 mục 4.1) — không do AI viết. */
@@ -211,6 +213,8 @@ export const SUGGESTIONS: Record<ReminderKind, string> = {
   BAN_VE: 'Nhắc người nhận mở bản vẽ mới duyệt và bấm Đã xem',
   KHO_HO_SO: 'Xem danh sách Đến hạn xem xét: giữ lại, đặt giữ hồ sơ hoặc lập đề nghị hủy', // M28-2b
   THI_NGHIEM: 'Giao cán bộ chất lượng liên hệ phòng thí nghiệm lấy kết quả và nhập vào phần mềm', // M31-2
+  HIEU_CHUAN_CONG_CU: 'Giao phòng thiết bị đặt lịch hiệu chuẩn, kiểm định thiết bị đo; tạm không dùng thiết bị quá hạn để đo nghiệm thu', // M31-11
+  THU_HOI_CONG_CU: 'Giao thủ kho thu hồi công cụ còn giữ hoặc lập biên bản mất', // M31-11
 };
 
 /**

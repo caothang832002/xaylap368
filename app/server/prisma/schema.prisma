@@ -7631,6 +7631,10 @@ model ToolType {
   calibrationCycleMonths Int?
   /// Vật tư M9 tương ứng (tùy chọn — dùng ở M31-11 để sinh NHAP_TU_KHO).
   materialId             String?          @db.Uuid
+  /// M31-11 (docs/64 mục 3.7, 4.7): giá trị tham khảo một đơn vị (đồng, tùy chọn) — chỉ ghi nhận, che với người không có CONG_CU_XEM_GIA.
+  unitValue              BigInt?
+  /// M31-11: số tháng phân bổ tham khảo (tùy chọn) — không phải cách hạch toán.
+  amortizationMonths     Int?
   active                 Boolean          @default(true)
   note                   String?
   createdById            String?          @db.Uuid
@@ -7666,6 +7670,8 @@ model ToolItem {
   projectId         String?          @db.Uuid
   /// Phiếu điều chuyển đang giữ cái này khi locationKind = DANG_CHUYEN.
   activeTransferId  String?          @db.Uuid
+  /// M31-11 (docs/64 mục 3.7): giá trị ghi nhận (đồng, tùy chọn) — chỉ để xem, không sinh CostEntry.
+  recordedValue     BigInt?
   note              String?
   createdById       String?          @db.Uuid
   createdAt         DateTime         @default(now())
@@ -7898,6 +7904,13 @@ model ToolIncidentReport {
   createdById    String?                  @db.Uuid
   confirmedById  String?                  @db.Uuid
   confirmedAt    DateTime?
+  /// M31-11: khóa vị trí của lô bị hỏng – mất (với biên bản theo lô lập tay hoặc từ kiểm kê).
+  locationKey    String?
+  /// M31-11: cách kết thúc biên bản đã xác nhận (TIM_THAY, SUA_XONG, THANH_LY); null = còn mở.
+  closedAction   String?
+  closedById     String?                  @db.Uuid
+  closedAt       DateTime?
+  cancelReason   String?
   note           String?
   createdAt      DateTime                 @default(now())
   updatedAt      DateTime                 @default(now()) @updatedAt
@@ -7906,6 +7919,97 @@ model ToolIncidentReport {
   @@index([projectId, status])
   @@index([sourceType, sourceId])
   @@index([toolItemId])
+}
+
+enum ToolStocktakeStatus {
+  DANG_DEM
+  CHO_DUYET
+  DA_DUYET
+  HUY
+}
+
+enum ToolCalibrationResult {
+  DAT
+  KHONG_DAT
+}
+
+/// M31-11 (docs/64 mục 3.7, 4.7): phiên kiểm kê công cụ (số KK-0001) cho một kho hoặc một dự án.
+/// Danh sách dự kiến chụp lúc mở (dòng ToolStocktakeLine có expected*). Duyệt sinh KIEM_KE_DIEU_CHINH; cái thiếu tự lập biên bản mất nháp.
+model ToolStocktake {
+  id                String              @id @default(uuid()) @db.Uuid
+  /// Dự án của phạm vi (kho công trình hoặc dự án); null với kho công ty.
+  projectId         String?             @db.Uuid
+  scopeKey          String
+  seq               Int
+  number            String
+  warehouseId       String?             @db.Uuid
+  locationProjectId String?             @db.Uuid
+  date              DateTime            @db.Date
+  status            ToolStocktakeStatus @default(DANG_DEM)
+  /// Tổ kiểm kê (người dùng) — người tạo phiên và những người đã ghi đếm.
+  counterUserIds    String[]            @db.Uuid
+  submittedById     String?             @db.Uuid
+  submittedAt       DateTime?
+  approvedById      String?             @db.Uuid
+  approvedAt        DateTime?
+  cancelReason      String?
+  note              String?
+  createdById       String?             @db.Uuid
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @default(now()) @updatedAt
+
+  lines ToolStocktakeLine[]
+
+  @@unique([scopeKey, seq])
+  @@index([projectId, status])
+  @@index([warehouseId])
+}
+
+/// M31-11: dòng kiểm kê — cái (có/không có, tình trạng thực tế) hoặc lô (số đếm); dòng "thừa/ở sai chỗ" khi quét cái không thuộc danh sách.
+model ToolStocktakeLine {
+  id                String         @id @default(uuid()) @db.Uuid
+  projectId         String?        @db.Uuid
+  stocktakeId       String         @db.Uuid
+  toolTypeId        String         @db.Uuid
+  toolItemId        String?        @db.Uuid
+  /// Khóa vị trí hệ thống lúc chụp (với dòng thừa: vị trí hệ thống đang ghi lúc quét).
+  locationKey       String?
+  expectedQuantity  Decimal        @default(0) @db.Decimal(20, 4)
+  expectedCondition ToolCondition?
+  isExtra           Boolean        @default(false)
+  present           Boolean?
+  actualCondition   ToolCondition?
+  countedQuantity   Decimal?       @db.Decimal(20, 4)
+  countedById       String?        @db.Uuid
+  countedAt         DateTime?
+  note              String?
+  sortOrder         Int            @default(0)
+
+  stocktake ToolStocktake @relation(fields: [stocktakeId], references: [id], onDelete: Cascade)
+
+  @@index([stocktakeId])
+  @@index([toolItemId])
+}
+
+/// M31-11 (docs/64 mục 3.7, 4.7; PL-55 mở rộng): lần hiệu chuẩn, kiểm định thiết bị đo — CHỈ THÊM (trigger chặn sửa, xóa).
+model ToolCalibration {
+  id                String                @id @default(uuid()) @db.Uuid
+  /// Dự án của cái lúc ghi (lọc phạm vi); null khi đang ở kho công ty.
+  projectId         String?               @db.Uuid
+  toolItemId        String                @db.Uuid
+  date              DateTime              @db.Date
+  performerPartnerId String?              @db.Uuid
+  performerName     String?
+  certificateNumber String?
+  result            ToolCalibrationResult
+  nextDueDate       DateTime              @db.Date
+  attachmentId      String?               @db.Uuid
+  note              String?
+  createdById       String?               @db.Uuid
+  createdAt         DateTime              @default(now())
+
+  @@index([toolItemId, date])
+  @@index([projectId])
 }
 
 // ---------------------------------------------------------------------------

@@ -68,6 +68,13 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     mucDich: 'Đánh giá năng lực trước khi giao vị trí.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA', ghiChu: 'Mặc định do phiên tự động đặt: coi là phần không buộc lưu sau khi đã có kết luận đánh giá. Cần pháp chế 368 chốt.',
   },
   {
+    // M31-11 (docs/64 mục 4.8, mục 10 — M8-3; PL-17): người nhận, giữ công cụ, ảnh chữ ký nhận và người nêu trong biên bản hỏng – mất.
+    ma: 'CONG_CU_NGUOI_GIU', chuThe: 'NGUOI_KHAC', ten: 'Người nhận, người giữ công cụ dụng cụ, ảnh chữ ký nhận, biên bản hỏng – mất',
+    truong: ['ToolIssueSlip.recipientUserId', 'ToolIssueSlip.recipientWorkerId', 'ToolIssueSlip.signatureStorageKey', 'ToolItem.holderUserId', 'ToolItem.holderWorkerId', 'ToolIncidentReport.holderUserId', 'ToolIncidentReport.holderWorkerId', 'ToolIncidentReport.description', 'ToolIncidentReport.cause'],
+    mucDich: 'Bàn giao, thu hồi tài sản công cụ cho người lao động; ghi biên bản hỏng – mất (đề nghị bồi thường chỉ ghi nhận, phần mềm không trừ lương — PL-79).', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Người giữ có thể là nhân viên có tài khoản hoặc công nhân không có tài khoản. Không gửi các trường này vào dịch vụ AI ngoài. ' + KEEP_DOCUMENT,
+  },
+  {
     ma: 'TEN_TRONG_CHUNG_TU', chuThe: 'NGUOI_KHAC', ten: 'Tên người ghi tự do trong chứng từ',
     truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName', 'ReceiptInspection.supplierRepName', 'ReceiptInspection.supervisorName', 'JhaStep.responsible', 'QualityHoldRelease.approverName'],
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
@@ -683,6 +690,14 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ToolIncidentReport.createdById',
   'ToolIncidentReport.confirmedById',
   'ToolIncidentReport.holderUserId',
+  // M31-11 (docs/64 mục 3.7; PL-17): người kết thúc biên bản (tìm thấy, sửa xong, thanh lý), tổ kiểm kê, người trình – duyệt kiểm kê,
+  // người ghi đếm và người ghi lần hiệu chuẩn — chứng từ tài sản, giữ.
+  'ToolIncidentReport.closedById',
+  'ToolStocktake.createdById',
+  'ToolStocktake.submittedById',
+  'ToolStocktake.approvedById',
+  'ToolStocktakeLine.countedById',
+  'ToolCalibration.createdById',
   // M29-1 (docs/62 mục 3.1, 3.2; PL-17): người tạo cuộc trò chuyện, thành viên, người gửi và người thu hồi.
   // M29-11: xóa theo yêu cầu thay NỘI DUNG tin đã gửi (trừ tin đã gắn căn cứ); dòng tin vẫn giữ nên họ tên không ẩn danh.
   'ChatConversation.createdById',
