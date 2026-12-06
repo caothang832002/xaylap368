@@ -2,6 +2,7 @@
 // Che giá (docs/45 mục 4, bài kiểm thử 8): đơn giá, giá trị, giá bình quân chỉ trả cho người có quyền KHO_XEM_GIA ở dự án của
 // kho (kho công ty: vai trò toàn công ty). Việc che làm Ở ĐÂY, cho cả API và tệp Excel — mọi đường ra của phân hệ kho đi qua
 // các hàm ...View() bên dưới, không dựa vào giao diện ẩn đi.
+import { quantityToLength } from './steel-calc.js';
 import { NotFoundException } from '@nestjs/common';
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
@@ -47,6 +48,8 @@ export interface MaterialInfo {
   group: string | null;
   active: boolean;
   conformityRequired: boolean;
+  /** M32-12: đơn trọng kg/m (thép quy đổi); null = không nhập theo mét dài. */
+  unitWeightKgPerM?: { toFixed(d: number): string } | null;
 }
 
 export async function materialsById(db: ScopedPrisma, ids: readonly string[]): Promise<Map<string, MaterialInfo>> {
@@ -54,8 +57,13 @@ export async function materialsById(db: ScopedPrisma, ids: readonly string[]): P
   return new Map(rows.map((m) => [m.id, m]));
 }
 
-export function materialView(m: { id: string; code: string; name: string; unit: string; group: string | null; altUnit: string | null; altFactor: { toFixed(d: number): string } | null; active: boolean; conformityRequired?: boolean }) {
-  return { id: m.id, ma: m.code, ten: m.name, donVi: m.unit, nhom: m.group, donViQuyDoi: m.altUnit, heSoQuyDoi: m.altFactor ? formatQuantity(scaled(m.altFactor)) : null, dangDung: m.active, thuocDienHopQuy: m.conformityRequired ?? false };
+export function materialView(m: { id: string; code: string; name: string; unit: string; group: string | null; altUnit: string | null; altFactor: { toFixed(d: number): string } | null; active: boolean; conformityRequired?: boolean; diameterMm?: number | null; unitWeightKgPerM?: { toFixed(d: number): string } | null }) {
+  return {
+    id: m.id, ma: m.code, ten: m.name, donVi: m.unit, nhom: m.group, donViQuyDoi: m.altUnit, heSoQuyDoi: m.altFactor ? formatQuantity(scaled(m.altFactor)) : null, dangDung: m.active, thuocDienHopQuy: m.conformityRequired ?? false,
+    // M32-12 (docs/67 mục 3.6): đường kính, đơn trọng (kg/m) — phần mềm không có giá trị mặc định.
+    duongKinhMm: m.diameterMm ?? null,
+    donTrongKgM: m.unitWeightKgPerM ? formatQuantity(scaled(m.unitWeightKgPerM)) : null,
+  };
 }
 
 export function warehouseView(w: WarehouseRow) {
@@ -145,6 +153,15 @@ export async function voucherView(db: ScopedPrisma, v: VoucherWithLines, showPri
       donVi: m?.unit ?? '',
       soLuong: formatQuantity(quantity),
       soLuongChungTu: l.documentQuantity ? formatQuantity(scaled(l.documentQuantity)) : null,
+      // M32-12 (docs/67 mục 4.7): số mét dài đã nhập và đơn trọng đã chụp lúc lập phiếu (đổi đơn trọng ở danh mục không đổi phiếu này).
+      soMetDai: l.inputLengthM ? formatQuantity(scaled(l.inputLengthM)) : null,
+      donTrongDaDung: l.unitWeightUsed ? formatQuantity(scaled(l.unitWeightUsed)) : null,
+      // Mét dài quy đổi ngược từ số lượng (chỉ để xem): theo đơn trọng đã chụp, không có thì theo đơn trọng hiện tại của vật tư.
+      metDaiQuyDoi: (() => {
+        const weight = l.unitWeightUsed ? scaled(l.unitWeightUsed) : m?.unitWeightKgPerM ? scaled(m.unitWeightKgPerM) : 0n;
+        const length = weight > 0n && m ? quantityToLength(quantity, weight, m.unit) : null;
+        return length === null ? null : formatQuantity(length);
+      })(),
       // Thực tế cân, đếm so với chứng từ của nhà cung cấp (âm là giao thiếu).
       chenhLechChungTu: l.documentQuantity ? formatQuantity(quantity - scaled(l.documentQuantity)) : null,
       tonSo: l.bookQuantity ? formatQuantity(scaled(l.bookQuantity)) : null,

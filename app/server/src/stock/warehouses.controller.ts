@@ -13,6 +13,7 @@ import { writeTableXlsx } from '../boq/excel.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { averageCost, runningBalances } from './stock-calc.js';
+import { MAX_DIAMETER_MM, MIN_DIAMETER_MM, steelProblem } from './steel-calc.js';
 import { canSeeStockPrice, materialView, materialsById, scaled, stockRows, stockWarehouse, warehouseView } from './stock-queries.js';
 
 const zFactor = z
@@ -29,6 +30,15 @@ const MaterialInput = z.object({
   heSoQuyDoi: zFactor.nullable().optional(),
   // M6-2, PL-06: vật tư thuộc diện phải có chứng nhận hợp quy (người có quyền danh mục đánh dấu).
   thuocDienHopQuy: z.boolean().optional(),
+  // M32-12 (docs/67 mục 3.6, 4.7 điểm 4): đường kính (mm) và đơn trọng (kg/m, tối đa 4 chữ số lẻ). Không có giá trị mặc định.
+  duongKinhMm: z.number().int().min(MIN_DIAMETER_MM, 'Đường kính từ 1 đến 100 mm.').max(MAX_DIAMETER_MM, 'Đường kính từ 1 đến 100 mm.').nullable().optional(),
+  donTrongKgM: z
+    .union([z.string(), z.number()])
+    .transform((v) => String(v).trim())
+    .refine((v) => /^\d+([.,]\d{1,4})?$/.test(v), 'Đơn trọng phải là số dương, tối đa 4 chữ số lẻ.')
+    .transform((v) => parseQuantity(v)!)
+    .nullable()
+    .optional(),
 });
 const MaterialUpdate = MaterialInput.omit({ ma: true }).partial().extend({ dangDung: z.boolean().optional() });
 
@@ -75,10 +85,12 @@ export class WarehousesController {
     if (!canAnywhere(me, 'KHO_DANH_MUC_SUA')) throw new ForbiddenException('Bạn không có quyền sửa danh mục vật tư (cần quyền KHO_DANH_MUC_SUA).');
     const input = parseInput(MaterialInput, body);
     checkAlt(input.donViQuyDoi, input.heSoQuyDoi);
+    const steel = steelProblem(input.donVi, input.donTrongKgM ?? null, input.duongKinhMm ?? null);
+    if (steel) throw new BadRequestException(steel);
     try {
       return await this.prisma.$transaction(async (tx) => {
         const created = await tx.material.create({
-          data: { code: input.ma, name: input.ten, unit: input.donVi, group: input.nhom || null, altUnit: input.donViQuyDoi || null, altFactor: input.heSoQuyDoi ? formatQuantity(parseQuantity(input.heSoQuyDoi)!) : null, conformityRequired: input.thuocDienHopQuy ?? false, createdById: me.userId },
+          data: { code: input.ma, name: input.ten, unit: input.donVi, group: input.nhom || null, altUnit: input.donViQuyDoi || null, altFactor: input.heSoQuyDoi ? formatQuantity(parseQuantity(input.heSoQuyDoi)!) : null, conformityRequired: input.thuocDienHopQuy ?? false, diameterMm: input.duongKinhMm ?? null, unitWeightKgPerM: input.donTrongKgM != null ? formatQuantity(input.donTrongKgM) : null, createdById: me.userId },
         });
         await writeAudit(tx, { entityType: 'Material', entityId: created.id, action: 'TAO', projectId: null, userId: me.userId, after: created });
         return materialView(created);
@@ -96,16 +108,22 @@ export class WarehousesController {
     const before = zUuid.safeParse(id).success ? await this.prisma.material.findUnique({ where: { id } }) : null;
     if (!before) throw new NotFoundException('Không tìm thấy vật tư.');
     const input = parseInput(MaterialUpdate, body);
-    if (input.donVi !== undefined && input.donVi !== before.unit && (await this.prisma.stockEntry.count({ where: { materialId: id } })) > 0) {
-      throw new ConflictException('Vật tư đã có trên sổ kho nên không đổi được đơn vị chính. Hãy lập mã vật tư mới.');
+    // M32-12 (docs/67 mục 4.7 điểm 3): vật tư đã có phiếu (kể cả phiếu nháp) hoặc bút toán thì không đổi đơn vị chính.
+    if (input.donVi !== undefined && input.donVi !== before.unit && ((await this.prisma.stockEntry.count({ where: { materialId: id } })) > 0 || (await this.prisma.stockVoucherLine.count({ where: { materialId: id } })) > 0)) {
+      throw new ConflictException('Vật tư đã có phiếu kho nên không đổi được đơn vị chính. Hãy lập mã vật tư mới.');
     }
+    // Đổi đơn trọng không đổi phiếu cũ (dòng phiếu đã chụp đơn trọng); AuditLog ghi giá trị cũ – mới.
+    const unitWeight = input.donTrongKgM !== undefined ? input.donTrongKgM : before.unitWeightKgPerM ? scaled(before.unitWeightKgPerM) : null;
+    const diameter = input.duongKinhMm !== undefined ? input.duongKinhMm : before.diameterMm;
+    const steel = steelProblem(input.donVi ?? before.unit, unitWeight, diameter);
+    if (steel) throw new BadRequestException(steel);
     const altUnit = input.donViQuyDoi !== undefined ? input.donViQuyDoi || null : before.altUnit;
     const altFactor = input.heSoQuyDoi !== undefined ? (input.heSoQuyDoi ? formatQuantity(parseQuantity(input.heSoQuyDoi)!) : null) : before.altFactor ? before.altFactor.toFixed(4) : null;
     checkAlt(altUnit, altFactor);
     return this.prisma.$transaction(async (tx) => {
       const after = await tx.material.update({
         where: { id },
-        data: { name: input.ten, unit: input.donVi, group: input.nhom === undefined ? undefined : input.nhom || null, altUnit, altFactor, active: input.dangDung, conformityRequired: input.thuocDienHopQuy },
+        data: { name: input.ten, unit: input.donVi, group: input.nhom === undefined ? undefined : input.nhom || null, altUnit, altFactor, active: input.dangDung, conformityRequired: input.thuocDienHopQuy, diameterMm: diameter, unitWeightKgPerM: unitWeight !== null ? formatQuantity(unitWeight) : null },
       });
       await writeAudit(tx, { entityType: 'Material', entityId: id, action: 'SUA', projectId: null, userId: me.userId, before, after });
       return materialView(after);

@@ -2141,6 +2141,10 @@ model Material {
   active      Boolean  @default(true)
   /// M6-2, PL-06: vật tư được đánh dấu thuộc diện phải có chứng nhận hợp quy (người có quyền danh mục đánh dấu; phần mềm không tự suy).
   conformityRequired Boolean @default(false)
+  /// M32-12 (docs/67 mục 3.6): đường kính danh nghĩa (mm) và đơn trọng (kg/m) — có đơn trọng thì đơn vị chính phải là kg hoặc tấn.
+  /// Không có giá trị mặc định trong mã: phòng vật tư nhập theo bảng công ty dùng (tiêu chuẩn kỹ thuật CHUA-DOI-CHIEU).
+  diameterMm       Int?
+  unitWeightKgPerM Decimal? @db.Decimal(20, 4)
   createdById String?  @db.Uuid
   createdAt   DateTime @default(now())
 
@@ -2278,6 +2282,9 @@ model StockVoucherLine {
   normLevel        Int?
   normAllowed      Decimal? @db.Decimal(20, 4)
   normCumulative   Decimal? @db.Decimal(20, 4)
+  /// M32-12 (docs/67 mục 3.6, 4.7): số mét dài người nhập và đơn trọng CHỤP lúc lập phiếu; `quantity` (đơn vị chính) do máy chủ tính.
+  inputLengthM     Decimal? @db.Decimal(20, 4)
+  unitWeightUsed   Decimal? @db.Decimal(20, 4)
 
   voucher StockVoucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
 
