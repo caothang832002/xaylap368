@@ -267,6 +267,8 @@ export interface TimTheoNghiaConfig {
   soDoanToiDaMoiTep: number;
   diemToiThieu: number;
   soKetQuaNghiaToiDa: number;
+  /** M28-13e: lập chỉ mục cả ảnh hiện trường đính kèm nhật ký thi công (máy chủ M28-13d). Cấu hình cũ chưa có → bật. */
+  anhNhatKy?: boolean;
 }
 
 /** Trạng thái chỉ mục (GET /kho-ho-so/tim-theo-nghia/trang-thai). */

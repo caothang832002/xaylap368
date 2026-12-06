@@ -316,6 +316,7 @@ function TimTheoNghiaPart({ value, defaults, onSaved }: { value: TimTheoNghiaCon
     soDoanToiDaMoiTep: String(config.soDoanToiDaMoiTep),
     diemToiThieu: String(config.diemToiThieu),
     soKetQuaNghiaToiDa: String(config.soKetQuaNghiaToiDa),
+    anhNhatKy: config.anhNhatKy ?? true,
   });
   const [form, setForm] = useState(() => toForm(value));
   const [saved, setSaved] = useState(false);
@@ -333,6 +334,7 @@ function TimTheoNghiaPart({ value, defaults, onSaved }: { value: TimTheoNghiaCon
     soDoanToiDaMoiTep: Number(form.soDoanToiDaMoiTep),
     diemToiThieu: Number(form.diemToiThieu),
     soKetQuaNghiaToiDa: Number(form.soKetQuaNghiaToiDa),
+    anhNhatKy: form.anhNhatKy,
   });
   const problems = semanticConfigProblems(body());
   return (
@@ -346,6 +348,7 @@ function TimTheoNghiaPart({ value, defaults, onSaved }: { value: TimTheoNghiaCon
         <CheckInput checked={form.bat} onChange={(e) => set({ bat: e.target.checked })}>Bật tìm theo nghĩa</CheckInput>
         <TextInput label="Địa chỉ tiến trình mô hình trên máy chủ" value={form.diaChi} placeholder="http://127.0.0.1:8765" onChange={(e) => set({ diaChi: e.target.value })} hint="Chỉ nhận localhost, 127.0.0.1 hoặc ::1." />
         <TextInput label="Tên mô hình" value={form.moHinh} onChange={(e) => set({ moHinh: e.target.value })} />
+        <CheckInput checked={form.anhNhatKy} onChange={(e) => set({ anhNhatKy: e.target.checked })}>Lập chỉ mục ảnh nhật ký</CheckInput>
         <TextInput label="Loại tệp lập chỉ mục" value={form.loaiTep} onChange={(e) => set({ loaiTep: e.target.value })} hint="Đuôi tệp cách nhau bằng dấu phẩy, ví dụ: pdf, jpg, png, mp3, mp4." />
         <TextInput label="Dung lượng tối đa mỗi tệp (MB)" type="number" value={form.dungLuongToiDaMb} onChange={(e) => set({ dungLuongToiDaMb: e.target.value })} />
         <TextInput label="Giờ bắt đầu lập chỉ mục" type="time" value={form.tu} onChange={(e) => set({ tu: e.target.value })} />

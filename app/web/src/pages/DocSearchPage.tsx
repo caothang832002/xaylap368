@@ -10,11 +10,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { errorText, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, DateInput, Dialog, EmptyState, Notice, PageHeader, Pagination, SelectInput, Skeleton, StatusBadge, TextArea, TextInput } from '../components/ui';
+import { AuthImage } from '../camera/AuthImage';
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import { CONFIDENTIALITY_LABELS, confidentialityTone, type StoreConfig } from '../docstore/model';
 import {
-  filterChips, filterForm, formToManual, hasCondition, locationText, MATCH_LABELS, numberDateText, openLabel, openPath, PAGE_SIZE, searchPath, semanticText, snippetParts, withoutChip,
-  type FilterChip, type FilterForm, type ManualFilters, type ParsedFilters, type SearchHit, type SearchResponse,
+  diaryPhotoDate, diaryPhotoPath, filterChips, filterForm, formToManual, hasCondition, locationText, MATCH_LABELS, numberDateText, openLabel, openPath, PAGE_SIZE, searchPath, semanticText, snippetParts, withoutChip,
+  type DiaryPhotoHit, type FilterChip, type FilterForm, type ManualFilters, type ParsedFilters, type SearchHit, type SearchResponse,
 } from '../docstore/search-model';
 import { href } from '../router';
 import { DocStoreDetail } from './DocStoreDetail';
@@ -121,6 +122,25 @@ function ResultItem({ hit, typeName }: { hit: SearchHit; typeName: string | null
         <ButtonLink variant="phu" small href={href(openPath(hit))}>{openLabel(hit)}</ButtonLink>
       </p>
     </li>
+  );
+}
+
+/** M28-13e: ảnh hiện trường nhật ký khớp nghĩa. Danh sách do máy chủ đã lọc quyền; giao diện không lọc, không đếm thêm. */
+function DiaryPhotos({ photos }: { photos: DiaryPhotoHit[] }) {
+  return (
+    <div>
+      <h3>Ảnh hiện trường nhật ký</h3>
+      <p className="ui-chu-phu">Ảnh đính kèm nhật ký thi công có nội dung giống câu hỏi. Bấm “Mở nhật ký” để xem ảnh trong nhật ký.</p>
+      <ul className="th-anh-nhat-ky" aria-label="Ảnh hiện trường nhật ký">
+        {photos.map((photo) => (
+          <li key={`${photo.nhatKyId}:${photo.tepId}`}>
+            <AuthImage attachmentId={photo.tepId} alt={`Ảnh ${photo.tenTep} — ${photo.tenDuAn}, ngày ${diaryPhotoDate(photo.ngay)}`} className="th-anh-nhat-ky-anh" />
+            <p className="ui-chu-phu">{photo.tenDuAn} · Ngày {diaryPhotoDate(photo.ngay)}</p>
+            <ButtonLink variant="phu" small href={href(diaryPhotoPath(photo))}>Mở nhật ký</ButtonLink>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -275,6 +295,7 @@ export function DocSearchPage({ q }: { q: string | null }) {
             <ol className="th-ket-qua" aria-label="Kết quả tìm">
               {result.ketQua.map((hit) => <ResultItem key={`${hit.taiLieuId}:${hit.trang ?? ''}`} hit={hit} typeName={typeName(hit.loai)} />)}
             </ol>
+            {!!result.anhNhatKy?.length && <DiaryPhotos photos={result.anhNhatKy} />}
             </>
           )}
           <Pagination page={result.trang} pageSize={result.soDong} total={result.tong} onChange={(page) => asked && setAsked({ ...asked, trang: page })} />

@@ -71,6 +71,32 @@ export interface SearchResponse {
   thongBao: string | null;
   /** M28-13: mã nhà cung cấp véc-tơ khi lượt này có tìm theo nghĩa; null/thiếu = chỉ tìm theo chữ. */
   nhaCungCapNghia?: string | null;
+  /** M28-13e: ảnh hiện trường nhật ký M2 khớp nghĩa (máy chủ đã lọc quyền; chỉ trang 1). Không tính vào `tong`. */
+  anhNhatKy?: DiaryPhotoHit[];
+}
+
+/** M28-13d/13e: một ảnh hiện trường đính kèm nhật ký thi công khớp nghĩa với câu hỏi. */
+export interface DiaryPhotoHit {
+  nhatKyId: string;
+  duAnId: string;
+  tenDuAn: string;
+  /** Ngày nhật ký YYYY-MM-DD. */
+  ngay: string;
+  tepId: string;
+  tenTep: string;
+  /** Độ giống × 10.000. */
+  diem: number;
+}
+
+/** Đường dẫn mở nhật ký chứa ảnh. */
+export function diaryPhotoPath(hit: Pick<DiaryPhotoHit, 'nhatKyId'>): string {
+  return `nhat-ky/${hit.nhatKyId}`;
+}
+
+/** Ngày YYYY-MM-DD → dd/mm/yyyy; không đúng dạng thì giữ nguyên. */
+export function diaryPhotoDate(day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : day;
 }
 
 export type FilterKey = 'loai' | 'duAn' | 'hangMuc' | 'donVi' | 'chieu' | 'thoiGian' | 'noiGui' | 'tuKhoa';

@@ -65,3 +65,23 @@
   font-weight: 700;
   padding: 0 1px;
 }
+
+/* M28-13e: ảnh hiện trường nhật ký trong kết quả tìm; điện thoại xếp 2 cột. */
+.th-anh-nhat-ky {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--kc-2, 8px);
+}
+.th-anh-nhat-ky > li {
+  min-width: 0;
+}
+.th-anh-nhat-ky-anh {
+  display: block;
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: var(--ban-kinh, 6px);
+}

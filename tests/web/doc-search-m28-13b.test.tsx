@@ -40,7 +40,7 @@ function response(patch: Partial<SearchResponse> = {}): SearchResponse {
 
 const CONFIG: TimTheoNghiaConfig = {
   bat: false, diaChi: '', moHinh: 'google/embeddinggemma-2', loaiTep: ['pdf', 'png', 'mp3', 'mp4'], dungLuongToiDaMb: 500,
-  gioChay: { tu: '19:00', den: '06:00' }, soDoanToiDaMoiTep: 2000, diemToiThieu: 3500, soKetQuaNghiaToiDa: 200,
+  gioChay: { tu: '19:00', den: '06:00' }, soDoanToiDaMoiTep: 2000, diemToiThieu: 3500, soKetQuaNghiaToiDa: 200, anhNhatKy: true,
 };
 
 describe('M28-13b tìm theo nghĩa — hàm thuần', () => {
