@@ -129,7 +129,7 @@ export const EXTERNAL_FEATURES: readonly { ma: ExternalFeature; vaiTro: External
   // M23-5b (docs/56 mục 4.8): không có chi tiết nhạy cảm, tên người báo ẩn.
   { ma: 'tuVanGiamSatXemAnToan', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorSafety', ten: 'Tư vấn giám sát xem sự cố an toàn (không chi tiết thương tích, không tên người báo)' },
   // M31-3 (docs/64 mục 4.2, 5): NCR và trạng thái bên mình trên NCR. Chủ đầu tư không có cờ này.
-  { ma: 'tuVanGiamSatXemChatLuong', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorQuality', ten: 'Tư vấn giám sát xem dữ liệu chất lượng (NCR) của dự án' },
+  { ma: 'tuVanGiamSatXemChatLuong', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorQuality', ten: 'Tư vấn giám sát xem dữ liệu chất lượng (kế hoạch, phiếu kiểm tra, thí nghiệm, NCR) của dự án' },
   // M12-12 (docs/58 mục A.3, A.4.4): tiến độ chỉ đọc của hợp đồng nhận thầu — không tiền, không dòng BOQ, không lịch sử chỉnh.
   { ma: 'chuDauTuXemTienDo', vaiTro: 'CHU_DAU_TU', cot: 'ownerSchedule', ten: 'Chủ đầu tư xem tiến độ đang dùng của hợp đồng nhận thầu (chỉ %, không tiền)' },
   { ma: 'tuVanGiamSatXemTienDo', vaiTro: 'TU_VAN_GIAM_SAT', cot: 'supervisorSchedule', ten: 'Tư vấn giám sát xem tiến độ đang dùng của hợp đồng nhận thầu (chỉ %, không tiền)' },
@@ -251,6 +251,16 @@ function safetyEventCondition(ctx: UserContext): Where {
   return perProject.length ? { OR: perProject } : { id: KHONG_KHOP };
 }
 
+/**
+ * M31-3b (docs/64 mục 4.2, 5): dự án mà tư vấn giám sát được xem dữ liệu chất lượng (cờ `tuVanGiamSatXemChatLuong`, mặc định tắt).
+ * Thầu phụ, chủ đầu tư, nhà cung cấp: không có dự án nào (kế hoạch, phiếu, thí nghiệm chất lượng là việc nội bộ với họ).
+ */
+function supervisorQualityProjects(ctx: UserContext): string[] {
+  return ctx.roles
+    .filter((r) => r.projectId !== null && r.role === 'TU_VAN_GIAM_SAT' && externalFeatureOn(ctx, r.projectId, 'tuVanGiamSatXemChatLuong'))
+    .map((r) => r.projectId!);
+}
+
 export function externalRowCondition(ctx: UserContext, model: string): Where | null {
   if (!ctx.external) return null;
   switch (model) {
@@ -337,6 +347,27 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
       return { siteIssue: siteIssueCondition(ctx) };
     case 'NonConformanceVerification':
       return { nonConformance: { siteIssue: siteIssueCondition(ctx) } };
+    // M31-3b (docs/64 mục 4.2, 5): tư vấn giám sát xem kế hoạch (đã trình trở đi), phiếu kiểm tra chất lượng đã gửi, thí nghiệm và chấp thuận
+    // điểm dừng của dự án đã bật cờ tuVanGiamSatXemChatLuong. Phiếu an toàn – môi trường (cùng bảng FieldInspection) giữ nguyên như M23.
+    case 'QualityPlan':
+      return { projectId: { in: supervisorQualityProjects(ctx) }, status: { not: 'NHAP' } };
+    // Mục kế hoạch và chấp thuận điểm dừng: tư vấn giám sát của dự án luôn ghi, xem được chấp thuận điểm dừng (M31-1b, không cần cờ);
+    // vai trò ngoài khác không thấy.
+    case 'QualityPlanItem':
+    case 'QualityHoldRelease':
+      return { projectId: { in: ctx.roles.filter((r) => r.projectId !== null && r.role === 'TU_VAN_GIAM_SAT').map((r) => r.projectId!) } };
+    case 'QualityTest':
+    case 'QualityTestResult':
+      return { projectId: { in: supervisorQualityProjects(ctx) } };
+    case 'FieldInspection':
+      return { OR: [{ domain: { not: 'CHAT_LUONG' } }, { domain: 'CHAT_LUONG', status: 'DA_GUI', projectId: { in: supervisorQualityProjects(ctx) } }] };
+    case 'FieldInspectionResult':
+      return {
+        OR: [
+          { inspection: { domain: { not: 'CHAT_LUONG' } } },
+          { inspection: { domain: 'CHAT_LUONG', status: 'DA_GUI', projectId: { in: supervisorQualityProjects(ctx) } } },
+        ],
+      };
     default:
       return null;
   }

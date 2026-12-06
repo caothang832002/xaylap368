@@ -19,6 +19,7 @@
 // Mọi truy vấn dữ liệu dự án đi qua lớp lọc phạm vi (forUser).
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { requireQualityRead, requireQualityReadSomewhere } from './quality-access.js';
 import { ExternalAllowed } from '../access/external-access.js';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
@@ -316,11 +317,13 @@ export class QualityPlansController {
 
   // ---------------------------------------------------------------- Kế hoạch của dự án
 
+  // M31-3b: tư vấn giám sát xem khi dự án bật tuVanGiamSatXemChatLuong (lọc dòng ở external-access.ts).
+  @ExternalAllowed('TU_VAN_GIAM_SAT')
   @Get('du-an/:projectId/chat-luong/ke-hoach')
   async plans(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
-    requirePermission(me, 'CHAT_LUONG_XEM', projectId);
+    requireQualityRead(me, projectId);
     const rows = await scoped.qualityPlan.findMany({ where: { projectId }, include: { _count: { select: { items: true } } }, orderBy: { createdAt: 'asc' } });
     return rows.map((p) => ({ id: p.id, duAnId: p.projectId, ten: p.name, trangThai: p.status, soMuc: p._count.items, nguoiLapId: p.createdById, lapLuc: p.createdAt }));
   }
@@ -339,11 +342,14 @@ export class QualityPlansController {
     return this.planOut(scoped, plan);
   }
 
+  // M31-3b: tư vấn giám sát xem khi dự án bật tuVanGiamSatXemChatLuong (lọc dòng ở external-access.ts).
+  @ExternalAllowed('TU_VAN_GIAM_SAT')
   @Get('chat-luong/ke-hoach/:id')
   async plan(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    requireQualityReadSomewhere(me);
     const scoped = this.prisma.forUser(me);
     const plan = await this.planOr404(scoped, id);
-    requirePermission(me, 'CHAT_LUONG_XEM', plan.projectId);
+    requireQualityRead(me, plan.projectId);
     return this.planOut(scoped, plan);
   }
 

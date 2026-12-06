@@ -63,3 +63,46 @@ export function holdReleased(rows: readonly { locationKey: string; result: strin
   const latest = mine.reduce((a, b) => (b.decidedAt > a.decidedAt || (b.decidedAt.getTime() === a.decidedAt.getTime() && b.createdAt > a.createdAt) ? b : a));
   return latest.result === 'CHAP_THUAN';
 }
+
+export interface HoldCheckLine {
+  boqLineKey: string | null;
+  wbsNodeId: string | null;
+  location: string | null;
+  hasQuantity: boolean;
+}
+
+export interface HoldCheckItem {
+  id: string;
+  planId: string;
+  wbsNodeId: string | null;
+  boqLineKey: string | null;
+  sortOrder: number;
+  pointType: string;
+  content: string;
+}
+
+/**
+ * M31-3b (docs/64 mục 4.1; PL-77 — CANH_BAO, chưa đối chiếu): cảnh báo khi nhật ký có khối lượng của BƯỚC SAU một điểm dừng chưa được
+ * tư vấn giám sát chấp thuận ở cùng vị trí/đợt. "Bước sau" = dòng nhật ký có khối lượng, gắn dòng BOQ trùng một mục kế hoạch X;
+ * điểm dừng cần chấp thuận = các mục DIEM_DUNG cùng kế hoạch, cùng hạng mục, thứ tự nhỏ hơn X. Dòng không ghi vị trí thì không xét
+ * (chấp thuận ghi theo vị trí/đợt). Không bao giờ chặn.
+ */
+export function holdWarningsForDiary(
+  lines: readonly HoldCheckLine[],
+  items: readonly HoldCheckItem[],
+  holds: readonly { planItemId: string; locationKey: string; result: string; decidedAt: Date; createdAt: Date }[],
+): string[] {
+  const out = new Set<string>();
+  for (const line of lines) {
+    if (!line.hasQuantity || !line.boqLineKey || !line.location?.trim()) continue;
+    const steps = items.filter((x) => x.boqLineKey === line.boqLineKey && (!line.wbsNodeId || !x.wbsNodeId || x.wbsNodeId === line.wbsNodeId));
+    for (const step of steps) {
+      const before = items.filter((h) => h.pointType === 'DIEM_DUNG' && h.planId === step.planId && h.wbsNodeId === step.wbsNodeId && h.sortOrder < step.sortOrder && h.id !== step.id);
+      for (const h of before) {
+        if (holdReleased(holds.filter((r) => r.planItemId === h.id), line.location)) continue;
+        out.add(`PL-77 (cảnh báo, chưa đối chiếu): chưa có chấp thuận điểm dừng của tư vấn giám sát cho "${h.content}" tại "${line.location.trim()}" trước khi thi công "${step.content}".`);
+      }
+    }
+  }
+  return [...out];
+}

@@ -3,6 +3,7 @@
 import { effectiveVersionAt } from '../contracts/versioning.js';
 import { parseQuantity } from '../money/money.js';
 import type { ScopedPrisma } from '../prisma/prisma.service.js';
+import { holdWarningsForDiary } from '../quality/quality-config.js';
 import { DEFAULT_REQUIRED_FIELDS } from './diary-template.js';
 import { DEFAULT_CONFIRM_ROLES, overContractWarnings, stoppedNodes, type ConfirmRole, type LineQuantity } from './diary-progress.js';
 
@@ -64,13 +65,14 @@ interface DiaryForWarnings {
   contractId: string | null;
   date: Date;
   correctsDiaryId: string | null;
-  workLines: { boqLineKey: string | null; quantity: { toFixed(digits: number): string } | null; wbsNodeId: string | null }[];
+  workLines: { boqLineKey: string | null; quantity: { toFixed(digits: number): string } | null; wbsNodeId: string | null; location?: string | null }[];
 }
 
 /**
  * Cảnh báo của một nhật ký (không chặn lưu, không chặn gửi):
  * - lũy kế vượt khối lượng hợp đồng của phiên bản hiệu lực tại ngày nhật ký (có thể là phát sinh);
- * - PL-08: có công việc ở hạng mục đang có lệnh dừng thi công.
+ * - PL-08: có công việc ở hạng mục đang có lệnh dừng thi công;
+ * - M31-3b, PL-77 (CANH_BAO): khối lượng của bước sau một điểm dừng chưa được tư vấn giám sát chấp thuận ở cùng vị trí.
  */
 export async function diaryWarnings(scoped: ScopedPrisma, diary: DiaryForWarnings): Promise<string[]> {
   const warnings: string[] = [];
@@ -86,6 +88,28 @@ export async function diaryWarnings(scoped: ScopedPrisma, diary: DiaryForWarning
     const stopped = await stoppedWbs(scoped, diary.projectId);
     const names = stopped.nodes.filter((n) => wbsIds.includes(n.id) && stopped.byNode.has(n.id)).map((n) => n.name);
     if (names.length) warnings.push(`Hạng mục đang có lệnh dừng thi công (PL-08): ${names.join(', ')}.`);
+  }
+  const boqKeys = [...new Set(diary.workLines.filter((l) => l.boqLineKey && l.quantity && l.location?.trim()).map((l) => l.boqLineKey!))];
+  if (boqKeys.length) {
+    const steps = await scoped.qualityPlanItem.findMany({
+      where: { projectId: diary.projectId, boqLineKey: { in: boqKeys }, plan: { status: { not: 'NHAP' } } },
+      select: { planId: true, wbsNodeId: true },
+    });
+    if (steps.length) {
+      const items = await scoped.qualityPlanItem.findMany({
+        where: { projectId: diary.projectId, planId: { in: [...new Set(steps.map((x) => x.planId))] } },
+        select: { id: true, planId: true, wbsNodeId: true, boqLineKey: true, sortOrder: true, pointType: true, content: true },
+      });
+      const holdIds = items.filter((x) => x.pointType === 'DIEM_DUNG').map((x) => x.id);
+      const holds = holdIds.length ? await scoped.qualityHoldRelease.findMany({ where: { planItemId: { in: holdIds } } }) : [];
+      warnings.push(
+        ...holdWarningsForDiary(
+          diary.workLines.map((l) => ({ boqLineKey: l.boqLineKey, wbsNodeId: l.wbsNodeId, location: l.location ?? null, hasQuantity: Boolean(l.quantity && scaled(l.quantity) > 0n) })),
+          items,
+          holds,
+        ),
+      );
+    }
   }
   return warnings;
 }

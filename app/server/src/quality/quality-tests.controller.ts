@@ -11,6 +11,8 @@
 // Mọi truy vấn dữ liệu dự án đi qua lớp lọc phạm vi (forUser).
 import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { requireQualityRead, requireQualityReadSomewhere } from './quality-access.js';
+import { ExternalAllowed } from '../access/external-access.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { registerAttachable } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -88,11 +90,13 @@ const TEST_KINDS = new Set(['THI_NGHIEM_VAT_LIEU', 'THI_NGHIEM_HIEN_TRUONG']);
 export class QualityTestsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  // M31-3b: tư vấn giám sát xem khi dự án bật tuVanGiamSatXemChatLuong (lọc dòng ở external-access.ts).
+  @ExternalAllowed('TU_VAN_GIAM_SAT')
   @Get('du-an/:projectId/chat-luong/thi-nghiem')
   async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('trangThai') status?: string) {
     const scoped = this.prisma.forUser(me);
     await this.ensureProject(scoped, projectId);
-    requirePermission(me, 'CHAT_LUONG_XEM', projectId);
+    requireQualityRead(me, projectId);
     const ok = ['DA_LAY_MAU', 'DA_GUI', 'CO_KET_QUA', 'HUY'] as const;
     const rows = await scoped.qualityTest.findMany({
       where: { projectId, ...(ok.includes(status as (typeof ok)[number]) ? { status: status as (typeof ok)[number] } : {}) },
@@ -101,11 +105,14 @@ export class QualityTestsController {
     return rows.map((r) => this.view(r, me));
   }
 
+  // M31-3b: tư vấn giám sát xem khi dự án bật tuVanGiamSatXemChatLuong (lọc dòng ở external-access.ts).
+  @ExternalAllowed('TU_VAN_GIAM_SAT')
   @Get('chat-luong/thi-nghiem/:id')
   async detail(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    requireQualityReadSomewhere(me);
     const scoped = this.prisma.forUser(me);
     const r = await this.testOr404(scoped, id);
-    requirePermission(me, 'CHAT_LUONG_XEM', r.projectId);
+    requireQualityRead(me, r.projectId);
     return this.view(r, me);
   }
 
