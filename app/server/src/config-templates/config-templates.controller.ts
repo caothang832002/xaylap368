@@ -3,9 +3,9 @@
 //   giá trị khác thì chỉ ghi khi `ghiDe: true` (ghi AuditLog giá trị cũ); bảng hạn mức luôn tạo PHIÊN BẢN MỚI trạng thái NHAP, không bao giờ tự
 //   HIEU_LUC — người có HAN_MUC_DUYET (khác người nạp) duyệt như mọi bảng M14. Ghi nhật ký ConfigTemplateLoad.
 // - Số tiền, vai trò, việc kiểm của từng mẫu nằm trong tệp mẫu (config-templates/*.json), không có trong mã này.
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
-import type { UserContext } from '../access/user-context.js';
+import { can, type UserContext } from '../access/user-context.js';
 import { policyProblems } from '../approvals/approval-calc.js';
 import { DOC_TYPE_DEFS, type DocType } from '../approvals/approval-doc-types.js';
 import { tierCreates, tiersFrom } from '../approvals/approval-policies.controller.js';
@@ -300,6 +300,16 @@ export class ConfigTemplatesController {
     // Mã cũ không theo quy ước không bị sửa; trang quản trị liệt kê để người dùng biết.
     const projects = re ? (await this.prisma.project.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } })).filter((p) => !re.test(p.code)) : [];
     return { ...conv, duAnChuaTheoQuyUoc: projects.map((p) => ({ id: p.id, ma: p.code, ten: p.name })) };
+  }
+
+  /**
+   * M32-6 (docs/67 mục 6.6): quy ước mã cho form dự án — để ô mã hiện cảnh báo vàng ngay khi gõ. Chỉ trả quy ước (không có danh sách
+   * dự án); người lập dự án (DU_AN_SUA toàn công ty) hoặc người cấu hình mẫu đọc được. Máy chủ vẫn kiểm lại khi lưu (POST /du-an).
+   */
+  @Get('cau-hinh/ma-cong-trinh/quy-uoc')
+  async projectCodeRule(@CurrentUser() me: UserContext) {
+    if (!can(me, 'DU_AN_SUA', null) && !can(me, 'CAU_HINH_MAU_NAP', null)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền DU_AN_SUA).');
+    return projectCodeConventionOf((await this.prisma.appSetting.findUnique({ where: { key: PROJECT_CODE_SETTING_KEY } }))?.value);
   }
 
   @Put('cau-hinh/ma-cong-trinh')
