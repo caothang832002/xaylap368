@@ -15,6 +15,8 @@ import { ProjectMeetingsCard } from './MeetingBlocks';
 import { ProjectSetupCard } from './ProjectSetupCard';
 import { SiteLocationCard } from '../evidence/SiteLocationCard';
 import { ProjectSafetyKpis } from './SafetyPage';
+import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
+import { ProjectRegionCard, RegionFilter } from '../org/RegionFilter';
 
 interface Project {
   id: string;
@@ -26,10 +28,16 @@ interface Project {
   investor?: { name: string } | null;
   /** M26-3: mã giai đoạn trong cấu hình khởi tạo dự án (có thể không có). */
   phaseCode?: string | null;
+  /** M32-3: khu vực, đội thi công của dự án. */
+  regionUnitId?: string | null;
+  teamUnitId?: string | null;
 }
 
 export function ProjectsPage() {
-  const state = useLoad(() => api.get<Project[]>('/du-an'), []);
+  // M32-4 (docs/67 mục 6.6): bộ lọc Khu vực, Đội — máy chủ chỉ thu hẹp trong phạm vi người xem.
+  const [unitFilter, setUnitFilter] = useState<UnitFilter>(EMPTY_UNIT_FILTER);
+  const query = new URLSearchParams(unitFilterParams(unitFilter)).toString();
+  const state = useLoad(() => api.get<Project[]>(`/du-an${query ? `?${query}` : ''}`), [query]);
   const me = useLoad(() => api.get<Me>('/toi'), []);
   const canOpenTemplates = Boolean(me.data && (canDo(me.data, 'DU_AN_MAU_SUA', 'BAT_KY') || canDo(me.data, 'DU_AN_SUA', 'BAT_KY')));
   const columns: Column<Project>[] = [
@@ -53,6 +61,7 @@ export function ProjectsPage() {
       {/* M14-3b: ô "Chờ tôi duyệt" trên trang chủ điện thoại. */}
       <ApprovalInboxTile />
       <ProjectCreateForm onCreated={(p) => goTo(`du-an/${p.id}`)} />
+      <RegionFilter row value={unitFilter} onChange={setUnitFilter} />
       <Status state={state}>
         {(projects) => (
           <>
@@ -141,6 +150,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
               }
             />
             <ProjectSetupCard projectId={id} />
+            {/* M32-4 (docs/67 mục 6.6): khu vực, đội của dự án. */}
+            <ProjectRegionCard key={`${p.regionUnitId ?? ''}-${p.teamUnitId ?? ''}`} projectId={id} me={me.data} current={{ khuVucId: p.regionUnitId ?? null, doiId: p.teamUnitId ?? null }} onChange={project.reload} />
             <ProjectMeetingsCard projectId={id} />
             <KpiRow>
               <Kpi label="Giá trị của 368" value={report.data ? `${formatMoney(report.data.tongGiaTri368)} đ` : '…'} note="chỉ tính phần việc của 368" icon={<Wallet />} />

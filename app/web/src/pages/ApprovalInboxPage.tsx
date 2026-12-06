@@ -10,6 +10,8 @@ import { formatDate, formatMoney } from '../format';
 import { ApprovalTabs } from '../approvals/ApprovalTabs';
 import { documentPath, inboxLevelText, waitText, type Inbox, type InboxItem } from '../approvals/model';
 import { href } from '../router';
+import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
+import { RegionFilter } from '../org/RegionFilter';
 
 interface ProjectOption {
   id: string;
@@ -22,7 +24,9 @@ const LONG_WAIT_HOURS = 24;
 
 export function ApprovalInboxPage() {
   const [filters, setFilters] = useState({ loai: '', duAnId: '' });
-  const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
+  // M32-4 (docs/67 mục 6.4): bộ lọc Khu vực, Đội.
+  const [unitFilter, setUnitFilter] = useState<UnitFilter>(EMPTY_UNIT_FILTER);
+  const query = new URLSearchParams([...Object.entries(filters).filter(([, v]) => v), ...unitFilterParams(unitFilter)]).toString();
   const inbox = useLoad(() => api.get<Inbox>(`/cho-toi-duyet${query ? `?${query}` : ''}`), [query]);
   const projects = useLoad(() => api.get<ProjectOption[]>('/du-an'), []);
   const projectList = Array.isArray(projects.data) ? projects.data : [];
@@ -76,6 +80,7 @@ export function ApprovalInboxPage() {
               </option>
             ))}
           </SelectInput>
+          <RegionFilter value={unitFilter} onChange={setUnitFilter} />
         </div>
       </Card>
       <Status state={inbox}>

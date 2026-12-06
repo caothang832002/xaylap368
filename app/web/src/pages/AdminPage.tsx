@@ -33,6 +33,8 @@ import { QualityConfigTab } from './QualityConfigTab';
 import { DocStoreAdminTab } from './DocStoreAdmin';
 import { CalendarAdminTab } from './CalendarSettings';
 import { SubcontractorEvaluationAdminTab } from './SubcontractorEvaluationAdmin';
+import { OrgAdminTab } from '../org/OrgAdminTab';
+import { useOrgUnits } from '../org/RegionFilter';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
 
@@ -196,6 +198,9 @@ function CreateUserForm({ onDone }: { onDone: () => void }) {
 function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
   const users = useLoad(() => api.get<UserRow[]>('/nguoi-dung'), []);
   const projects = useProjects();
+  // M32-4: tên khu vực, đội của vai trò gán theo đơn vị.
+  const units = useOrgUnits();
+  const unitName = (id: string | null | undefined) => (id ? units.data?.find((x) => x.id === id)?.name ?? 'khu vực khác' : null);
   const [dialog, setDialog] = useState<UserDialog>(null);
   const columns: Column<UserRow>[] = [
     { key: 'ten', header: 'Tên đăng nhập', render: (u) => u.username },
@@ -212,8 +217,8 @@ function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
           <ul className="ui-ds-gon">
             {u.roles.map((r) => (
               <li key={r.id}>
-                {roleLabel(r.role)} ({scopeText(r.projectId, projects)}){' '}
-                <ActionButton variant="chu" small confirm={`Gỡ vai trò ${roleLabel(r.role)} (${scopeText(r.projectId, projects)}) của ${u.username}?`} action={() => api.delete(`/nguoi-dung/${u.id}/vai-tro/${r.id}`)} onDone={users.reload}>
+                {roleLabel(r.role)} ({scopeText(r.projectId, projects, unitName(r.orgUnitId))}){' '}
+                <ActionButton variant="chu" small confirm={`Gỡ vai trò ${roleLabel(r.role)} (${scopeText(r.projectId, projects, unitName(r.orgUnitId))}) của ${u.username}?`} action={() => api.delete(`/nguoi-dung/${u.id}/vai-tro/${r.id}`)} onDone={users.reload}>
                   Gỡ
                 </ActionButton>
               </li>
@@ -577,6 +582,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'kho-ho-so' && <DocStoreAdminTab />}
           {active === 'cong-viec-lich' && <CalendarAdminTab />}
           {active === 'danh-gia-thau-phu' && <SubcontractorEvaluationAdminTab />}
+          {active === 'to-chuc' && <OrgAdminTab me={me.data} />}
         </>
       )}
     </section>
