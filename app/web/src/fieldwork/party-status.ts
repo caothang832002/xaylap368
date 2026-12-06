@@ -6,7 +6,7 @@ export const PARTY_SIDES = ['NHA_THAU', 'TU_VAN_GIAM_SAT', 'CHU_DAU_TU'] as cons
 export const PARTY_STATES = ['CHUA_XEM', 'DANG_XEM', 'DONG_Y', 'KHONG_DONG_Y', 'CAN_BO_SUNG', 'KHONG_AP_DUNG'] as const;
 export type PartySide = (typeof PARTY_SIDES)[number];
 export type PartyState = (typeof PARTY_STATES)[number];
-export type PartyObjectType = 'TON_TAI' | 'HOI_DAP' | 'DE_TRINH';
+export type PartyObjectType = 'TON_TAI' | 'HOI_DAP' | 'DE_TRINH' | 'NCR';
 export type PartyUpdateMode = 'tu-cap-nhat' | 'nha-thau' | 'ghi-nhan-ho';
 
 export const PARTY_LABELS: Record<PartySide, string> = {
@@ -38,6 +38,8 @@ const PROCESS: Record<PartyObjectType, readonly string[]> = {
   TON_TAI: ['TON_TAI_SUA'],
   HOI_DAP: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI'],
   DE_TRINH: ['DE_TRINH_LAP', 'DE_TRINH_TRA_LOI'],
+  // M31-7: cùng quyền với máy chủ (party-status.ts NCR: CHAT_LUONG_LAP). Không thêm quyền mới.
+  NCR: ['CHAT_LUONG_LAP'],
 };
 
 export interface PartyCurrent {

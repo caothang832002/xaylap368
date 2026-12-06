@@ -118,7 +118,7 @@ afterEach(() => {
 
 describe('M31-6: hàm thuần và đường dẫn', () => {
   it('thẻ Phiếu kiểm tra, Thí nghiệm có đường dẫn riêng; mã sau thẻ là phiếu / mẫu', () => {
-    expect(QUALITY_TABS).toEqual(['ho-so', 'ke-hoach', 'kiem-tra', 'thi-nghiem']);
+    expect(QUALITY_TABS).toEqual(['ho-so', 'ke-hoach', 'kiem-tra', 'thi-nghiem', 'ncr']);
     expect(parseRoute('#/du-an/p1/chat-luong/kiem-tra')).toEqual({ page: 'chat-luong', id: 'p1', tab: 'kiem-tra', itemId: null });
     expect(parseRoute('#/du-an/p1/chat-luong/kiem-tra/k1')).toEqual({ page: 'chat-luong', id: 'p1', tab: 'kiem-tra', itemId: 'k1' });
     expect(parseRoute('#/du-an/p1/chat-luong/thi-nghiem/s1')).toEqual({ page: 'chat-luong', id: 'p1', tab: 'thi-nghiem', itemId: 's1' });

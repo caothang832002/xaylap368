@@ -57,7 +57,13 @@ export class SiteIssuesController {
     if (!externalGateOpen(me, projectId, { TU_VAN_GIAM_SAT: null, CHU_DAU_TU: null, THAU_PHU: 'thauPhuXemTonTai' })) throw new ForbiddenException('Dự án chưa mở phần tồn tại hiện trường cho tài khoản của bạn.');
     const at = ngay ? parseInput(zDate, ngay) : today();
     const rows = await scoped.siteIssue.findMany({ where: { projectId, ...(STATUSES.includes(status as (typeof STATUSES)[number]) ? { status: status as (typeof STATUSES)[number] } : {}) }, orderBy: { seq: 'desc' }, take: 1000 });
-    return rows.map((r) => ({ ...headerView(r), ...dueView(r.dueDate, r.status === 'MO', at) }));
+    // M31-7: nhãn NCR trên danh sách (cùng dạng { id, so } với chi tiết). Không đổi các trường cũ.
+    const ncrByIssue = new Map<string, { id: string; so: string }>();
+    if (rows.length) {
+      const ncrs = await scoped.nonConformance.findMany({ where: { siteIssueId: { in: rows.map((r) => r.id) } }, select: { id: true, number: true, siteIssueId: true } });
+      for (const ncr of ncrs) ncrByIssue.set(ncr.siteIssueId, { id: ncr.id, so: ncr.number });
+    }
+    return rows.map((r) => ({ ...headerView(r), ...dueView(r.dueDate, r.status === 'MO', at), ncr: ncrByIssue.get(r.id) ?? null }));
   }
 
   @ExternalAllowed(...BEN_THI_CONG_NGOAI)

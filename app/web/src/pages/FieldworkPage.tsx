@@ -23,8 +23,10 @@ import {
 import { PartyDots, PartyListView, PartyStatusLabels, PartyStatusPanel, rowParties, usePartyBoard } from '../fieldwork/PartyStatus';
 import { formatDate } from '../format';
 import { AssignWorkButton } from '../work/AssignWorkButton';
+import { canUpgrade } from '../quality/ncr-model';
 import { href } from '../router';
 import { goTo } from './CreateForms';
+import { UpgradeNcrDialog } from './QualityNcr';
 
 type MeInfo = Me & { id?: string };
 
@@ -36,6 +38,9 @@ export function useAccess(projectId: string) {
     isMe: (userId: string | null) => (me.data?.id ? me.data.id === userId : true),
     // M8-8: tài khoản ngoài của bên giám sát tự trả lời bằng tài khoản của mình (không phải "ghi nhận hộ").
     external: me.data?.taiKhoanNgoai === true,
+    // M31-7: nút NCR chỉ hiện sau khi đã biết người dùng. `can` vẫn hiện nút khi chưa tải, như trước.
+    loaded: me.data !== null,
+    meId: me.data?.id ?? null,
   };
 }
 
@@ -641,7 +646,15 @@ export function IssuesTab({ projectId, itemId }: { projectId: string; itemId: st
   const columns: Column<IssueHeader>[] = [
     { key: 'so', header: 'Số', render: (r) => <a href={href(`du-an/${projectId}/hien-truong/ton-tai/${r.id}`)}>{r.so}</a> },
     { key: 'tieu-de', header: 'Tồn tại', wide: true, render: (r) => r.tieuDe },
-    { key: 'loai', header: 'Loại', render: (r) => ISSUE_KIND_LABELS[r.loai] ?? r.loai },
+    {
+      key: 'loai', header: 'Loại',
+      render: (r) => (
+        <>
+          {ISSUE_KIND_LABELS[r.loai] ?? r.loai}
+          {r.ncr && <> <a href={href(`du-an/${projectId}/chat-luong/ncr/${r.ncr.id}`)}>NCR {r.ncr.so}</a></>}
+        </>
+      ),
+    },
     { key: 'muc-do', header: 'Mức độ', render: (r) => <StatusBadge tone={ISSUE_SEVERITY_TONE[r.mucDo] ?? 'nhap'}>{ISSUE_SEVERITY_LABELS[r.mucDo] ?? r.mucDo}</StatusBadge> },
     { key: 'vi-tri', header: 'Vị trí', render: (r) => r.viTri },
     { key: 'nguoi', header: 'Chịu trách nhiệm', render: (r) => r.nguoiChiuTrachNhiem },
@@ -740,6 +753,7 @@ function IssueDetail({ id, projectId, onChange, onPartyChange }: { id: string; p
   const access = useAccess(projectId);
   const [fixNote, setFixNote] = useState('');
   const [closeNote, setCloseNote] = useState('');
+  const [upgrading, setUpgrading] = useState(false);
   const done = () => {
     detail.reload();
     onChange();
@@ -759,6 +773,10 @@ function IssueDetail({ id, projectId, onChange, onPartyChange }: { id: string; p
               <>
                 <AssignWorkButton projectId={projectId} loai="TON_TAI" ma={i.id} nhan={`Tồn tại ${i.so} — ${i.tieuDe}`} />
                 <ObjectChatActions loai="TON_TAI" ma={i.id} />
+                {canUpgrade(i, access.loaded, access.can('CHAT_LUONG_LAP')) && access.meId && (
+                  <Button variant="phu" onClick={() => setUpgrading(true)}>Nâng thành NCR</Button>
+                )}
+                {i.ncr && <a href={href(`du-an/${projectId}/chat-luong/ncr/${i.ncr.id}`)}>NCR {i.ncr.so}</a>}{' '}
                 <StatusBadge tone={ISSUE_SEVERITY_TONE[i.mucDo] ?? 'nhap'}>{ISSUE_SEVERITY_LABELS[i.mucDo] ?? i.mucDo}</StatusBadge>{' '}
                 <StatusBadge tone={ISSUE_STATUS_TONE[i.trangThai] ?? 'nhap'}>{ISSUE_STATUS_LABELS[i.trangThai] ?? i.trangThai}</StatusBadge> <a href={href(`du-an/${projectId}/hien-truong/ton-tai`)}>Đóng</a>
               </>
@@ -793,7 +811,12 @@ function IssueDetail({ id, projectId, onChange, onPartyChange }: { id: string; p
             {i.trangThai === 'HUY' && <Notice passive>Tồn tại đã hủy. Lý do: {i.lyDoHuy ?? '—'}</Notice>}
             <Files title={`Ảnh tồn tại (${i.soAnh})`} entityType="SiteIssue" entityId={i.id} canAdd={live && (canOpen || canFix || canClose)} addLabel="Chụp hoặc chọn ảnh tồn tại" photo onChange={detail.reload} />
             <Files title={`Ảnh sau sửa (${i.soAnhSauSua})`} entityType="SiteIssueFix" entityId={i.id} canAdd={i.trangThai === 'MO' && (canFix || canClose)} addLabel="Chụp hoặc chọn ảnh sau sửa" photo onChange={detail.reload} />
-            {i.trangThai === 'MO' && canFix && (
+            {i.ncr && (i.trangThai === 'MO' || i.trangThai === 'DA_SUA') && (
+              <Notice passive>
+                Tồn tại này là {i.ncr.so}. Báo đã sửa và kiểm tra lại làm ở <a href={href(`du-an/${projectId}/chat-luong/ncr/${i.ncr.id}`)}>màn hình NCR</a>.
+              </Notice>
+            )}
+            {i.trangThai === 'MO' && canFix && !i.ncr && (
               <div className="ui-thanh">
                 <TextInput label="Ghi chú đã sửa" value={fixNote} onChange={(e) => setFixNote(e.target.value)} />
                 <ActionButton action={() => api.post(`/ton-tai/${i.id}/da-sua`, { ghiChu: fixNote.trim() || null })} onDone={done}>
@@ -802,7 +825,7 @@ function IssueDetail({ id, projectId, onChange, onPartyChange }: { id: string; p
                 <span className="ui-chu-phu ui-chu-nho">Cần có ảnh sau sửa của lần sửa này.</span>
               </div>
             )}
-            {i.trangThai === 'DA_SUA' && canClose && (
+            {i.trangThai === 'DA_SUA' && canClose && !i.ncr && (
               <>
                 {i.nguoiMoKhongTuDong ? (
                   <Notice passive tone="cho" title="Bạn là người mở tồn tại này">
@@ -827,6 +850,9 @@ function IssueDetail({ id, projectId, onChange, onPartyChange }: { id: string; p
             )}
             <PartyStatusPanel projectId={projectId} objectType="TON_TAI" objectId={i.id} onChange={onPartyChange} />
             <History rows={i.lichSu} />
+            {upgrading && access.meId && (
+              <UpgradeNcrDialog projectId={projectId} issueId={i.id} meId={access.meId} onClose={() => setUpgrading(false)} onDone={() => { setUpgrading(false); done(); }} />
+            )}
           </Card>
         );
       }}

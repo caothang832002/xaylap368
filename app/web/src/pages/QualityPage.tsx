@@ -2,6 +2,7 @@
 // mục có số đếm và cờ, trang hồ sơ một hạng mục, tải gói hồ sơ) và thẻ Kế hoạch kiểm tra (bảng mục theo hạng mục với yêu cầu / đã làm /
 // còn thiếu, áp mẫu cho hạng mục có xem trước, khung Luồng duyệt M14, chấp thuận điểm dừng và nút ghi nhận hộ).
 // M31-6: thêm thẻ Phiếu kiểm tra (QualityInspections.tsx) và Thí nghiệm (QualityTests.tsx).
+// M31-7: thêm thẻ NCR (QualityNcr.tsx) — danh sách, chi tiết, không thêm bảng.
 // - Phép đếm, cờ, phạm vi dự án và quyền do máy chủ quyết (M31-1, M31-4); trang chỉ hiển thị điều máy chủ trả và lỗi máy chủ nguyên văn.
 // - Nút lập, sửa chỉ hiện khi có quyền (CHAT_LUONG_KE_HOACH); máy chủ vẫn kiểm lại, kể cả "người lập không tự duyệt".
 // - Không có số tiền ở đây. Khối lượng giữ dạng chuỗi máy chủ trả, chỉ đổi dấu khi hiện.
@@ -19,6 +20,7 @@ import { href } from '../router';
 import { useNarrow } from '../schedule/useNarrow';
 import { cachedGet } from '../diary/cache';
 import { InspectionsTab } from './QualityInspections';
+import { NcrTab } from './QualityNcr';
 import { TestsTab } from './QualityTests';
 import {
   applyPreview, bundlePath, CHECK_KIND_LABELS, COUNT_NOTE, countText, DOSSIER_GROUP_LABELS, flagTexts, flagTotal, flattenTree, FREQUENCY_LABELS, frequencyText, groupByNode, type HoldState,
@@ -42,6 +44,7 @@ export function QualityPage({ projectId, tab, itemId = null }: { projectId: stri
       {active === 'ke-hoach' && <PlanTab projectId={projectId} can={can} />}
       {active === 'kiem-tra' && <InspectionsTab projectId={projectId} can={can} meId={me.data?.id} itemId={itemId} />}
       {active === 'thi-nghiem' && <TestsTab projectId={projectId} can={can} meId={me.data?.id} itemId={itemId} />}
+      {active === 'ncr' && <NcrTab projectId={projectId} can={can} meId={me.data?.id ?? null} itemId={itemId} />}
     </section>
   );
 }

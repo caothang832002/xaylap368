@@ -86,6 +86,8 @@ export interface IssueRow {
   viTri: string;
   hanSua: string;
   trangThai: string;
+  /** M31-7: có khi tồn tại đã là NCR. Nút báo đã sửa đi theo đường phân tích NCR. */
+  ncr?: { id: string; so: string } | null;
 }
 
 export const ISSUE_STATUS_LABELS: Record<string, string> = { MO: 'Chưa sửa', DA_SUA: 'Đã báo sửa, chờ kiểm tra', DONG: 'Đã đóng', HUY: 'Đã hủy' };

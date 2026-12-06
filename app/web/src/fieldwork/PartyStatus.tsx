@@ -39,6 +39,7 @@ const PATH: Record<PartyObjectType, (id: string) => string> = {
   TON_TAI: (id) => `/ton-tai/${id}/trang-thai-ben`,
   HOI_DAP: (id) => `/hoi-dap/${id}/trang-thai-ben`,
   DE_TRINH: (id) => `/de-trinh/${id}/trang-thai-ben`,
+  NCR: (id) => `/chat-luong/ncr/${id}/trang-thai-ben`,
 };
 
 export function usePartyBoard(projectId: string, loai: PartyObjectType) {

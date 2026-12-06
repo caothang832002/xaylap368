@@ -10,6 +10,7 @@ import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { formatQuantity, label } from '../format';
 import { href } from '../router';
 import { goTo } from './CreateForms';
+import { QualityAcceptanceWarnings } from './QualityNcr';
 
 interface ContractOption {
   id: string;
@@ -278,6 +279,7 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
       </div>
       </Card>
 
+      <QualityAcceptanceWarnings projectId={projectId} hangMucId={f.hangMucId} boqKeys={f.dong.map((line) => line.dongBoqKey)} viTri={f.viTri} />
       {error && <Notice tone="loi">{error}</Notice>}
       <FormActions>
         <Button type="submit" disabled={busy}>

@@ -23,6 +23,7 @@ import { href } from '../router';
 import { ChatNotifications } from './ChatNotifications';
 import { MorningBriefToggle } from '../command/MorningBrief';
 import { CalendarFeedCard } from './CalendarSettings';
+import { SubcontractorNcrFixDialog } from './QualityNcr';
 
 const HIDDEN = 'Không hiển thị';
 const money = (value: string | null | undefined) => (value === null || value === undefined ? HIDDEN : formatMoney(value));
@@ -172,12 +173,16 @@ export function ExternalProjectPage({ projectId, me }: { projectId: string; me: 
       key: 'baoDaSua',
       header: 'Thao tác',
       render: (i) =>
-        i.trangThai === 'MO' ? (
+        i.trangThai !== 'MO' ? (
+          ''
+        ) : i.ncr ? (
+          <Button variant="phu" small onClick={() => setFixing(i)} aria-label={`Báo đã sửa NCR ${i.ncr.so}`}>
+            Báo đã sửa NCR
+          </Button>
+        ) : (
           <Button variant="phu" small onClick={() => setFixing(i)} aria-label={`Báo đã sửa ${i.so}`}>
             Báo đã sửa
           </Button>
-        ) : (
-          ''
         ),
     },
   ];
@@ -227,7 +232,11 @@ export function ExternalProjectPage({ projectId, me }: { projectId: string; me: 
           </GatedSection>
         </Card>
       )}
-      {fixing && <ReportFixedDialog key={`${fixing.id}-${round}`} issue={fixing} onClose={() => setFixing(null)} onDone={() => { setFixing(null); setRound(round + 1); }} />}
+      {fixing && (fixing.ncr ? (
+        <SubcontractorNcrFixDialog key={`${fixing.id}-${round}`} issue={{ ...fixing, ncr: fixing.ncr }} onClose={() => setFixing(null)} onDone={() => { setFixing(null); setRound(round + 1); }} />
+      ) : (
+        <ReportFixedDialog key={`${fixing.id}-${round}`} issue={fixing} onClose={() => setFixing(null)} onDone={() => { setFixing(null); setRound(round + 1); }} />
+      ))}
     </section>
   );
 }

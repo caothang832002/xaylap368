@@ -83,9 +83,11 @@ export function unknownCauseGroups(chosen: readonly string[], allowed: readonly 
 export const NCR_WARNING_CODE = 'PL-77';
 
 export interface AcceptanceWarningInput {
-  openNcrs: { number: string; issueNumber: string; severity: string; title: string }[];
-  missingItems: { content: string; missing: number }[];
-  pendingHolds: { content: string }[];
+  /** Có mã dự án thì mỗi dòng kèm đường dẫn. Thiếu mã thì duongDan là null (các lời gọi cũ). */
+  projectId?: string | null;
+  openNcrs: { id?: string | null; number: string; issueNumber: string; severity: string; title: string }[];
+  missingItems: { content: string; missing: number; wbsNodeId?: string | null }[];
+  pendingHolds: { content: string; wbsNodeId?: string | null }[];
 }
 
 export interface AcceptanceWarning {
@@ -95,6 +97,18 @@ export interface AcceptanceWarning {
   noiDung: string;
   /** Tô đỏ ở màn hình (NCR mức nghiêm trọng). */
   nghiemTrong: boolean;
+  /** Đường dẫn tương đối, không có dấu thăng. Null khi không đủ mã để dẫn. */
+  duongDan: string | null;
+}
+
+function ncrPath(projectId: string | null | undefined, id: string | null | undefined): string | null {
+  if (!projectId || !id) return null;
+  return `du-an/${projectId}/chat-luong/ncr/${id}`;
+}
+
+function planPath(projectId: string | null | undefined, wbsNodeId: string | null | undefined): string | null {
+  if (!projectId) return null;
+  return wbsNodeId ? `du-an/${projectId}/chat-luong/ho-so/${wbsNodeId}` : `du-an/${projectId}/chat-luong/ke-hoach`;
 }
 
 /** Cảnh báo PL-77 khi lập biên bản nghiệm thu: luôn CANH_BAO, không bao giờ chặn (không có đường nào bật CHAN). */
@@ -104,13 +118,22 @@ export function acceptanceWarnings(input: AcceptanceWarningInput): AcceptanceWar
     out.push({
       ma: NCR_WARNING_CODE, muc: 'CANH_BAO', loai: 'NCR_CHUA_DONG', nghiemTrong: n.severity === 'NGHIEM_TRONG',
       noiDung: `${n.number} (tồn tại ${n.issueNumber}) chưa đóng: ${n.title}`,
+      duongDan: ncrPath(input.projectId, n.id),
     });
   }
   for (const m of input.missingItems) {
-    out.push({ ma: NCR_WARNING_CODE, muc: 'CANH_BAO', loai: 'MUC_KIEM_TRA_THIEU', nghiemTrong: false, noiDung: `Mục kế hoạch "${m.content}" còn thiếu ${m.missing} lần.` });
+    out.push({
+      ma: NCR_WARNING_CODE, muc: 'CANH_BAO', loai: 'MUC_KIEM_TRA_THIEU', nghiemTrong: false,
+      noiDung: `Mục kế hoạch "${m.content}" còn thiếu ${m.missing} lần.`,
+      duongDan: planPath(input.projectId, m.wbsNodeId),
+    });
   }
   for (const h of input.pendingHolds) {
-    out.push({ ma: NCR_WARNING_CODE, muc: 'CANH_BAO', loai: 'DIEM_DUNG_CHUA_CHAP_THUAN', nghiemTrong: false, noiDung: `Điểm dừng "${h.content}" chưa có chấp thuận của tư vấn giám sát.` });
+    out.push({
+      ma: NCR_WARNING_CODE, muc: 'CANH_BAO', loai: 'DIEM_DUNG_CHUA_CHAP_THUAN', nghiemTrong: false,
+      noiDung: `Điểm dừng "${h.content}" chưa có chấp thuận của tư vấn giám sát.`,
+      duongDan: planPath(input.projectId, h.wbsNodeId),
+    });
   }
   return out;
 }

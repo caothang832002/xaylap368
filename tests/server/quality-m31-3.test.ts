@@ -53,7 +53,16 @@ describe('M31-3: phép tính NCR không cần cơ sở dữ liệu', () => {
     expect(w.map((x) => x.loai)).toEqual(['NCR_CHUA_DONG', 'NCR_CHUA_DONG', 'MUC_KIEM_TRA_THIEU', 'DIEM_DUNG_CHUA_CHAP_THUAN']);
     expect(w.every((x) => x.ma === 'PL-77' && x.muc === 'CANH_BAO')).toBe(true);
     expect(w.map((x) => x.nghiemTrong)).toEqual([true, false, false, false]);
+    expect(w.every((x) => x.duongDan === null)).toBe(true);
     expect(JSON.stringify(w)).not.toMatch(/CHAN/);
+    const linked = acceptanceWarnings({
+      projectId: 'p1',
+      openNcrs: [{ id: 'n1', number: 'NCR-0001', issueNumber: 'TT-0003', severity: 'NGHIEM_TRONG', title: 'Rỗ mặt bê tông' }],
+      missingItems: [{ content: 'Kiểm tra cốt thép', missing: 2, wbsNodeId: 'w1' }],
+      pendingHolds: [{ content: 'Kiểm tra cốt thép' }],
+    });
+    expect(linked.map((x) => x.duongDan)).toEqual(['du-an/p1/chat-luong/ncr/n1', 'du-an/p1/chat-luong/ho-so/w1', 'du-an/p1/chat-luong/ke-hoach']);
+    expect(JSON.stringify(linked)).not.toMatch(/CHAN/);
   });
 
   it('PartyStatus loại NCR theo bên của tồn tại; cờ tư vấn giám sát xem chất lượng mặc định tắt; lọc dòng NCR theo tồn tại; liên kết M20 NCR', () => {

@@ -133,15 +133,15 @@ export async function acceptanceQualityWarnings(
     where: { projectId: input.projectId, plan: { status: 'HIEU_LUC' }, OR: match({ boqLineKey: { in: keys } }, { wbsNodeId: input.wbsNodeId }) },
     orderBy: [{ planId: 'asc' }, { sortOrder: 'asc' }],
   });
-  const missingItems: { content: string; missing: number }[] = [];
-  const pendingHolds: { content: string }[] = [];
+  const missingItems: { content: string; missing: number; wbsNodeId: string | null }[] = [];
+  const pendingHolds: { content: string; wbsNodeId: string | null }[] = [];
   if (items.length) {
     const plans = new QualityPlansController(prisma);
     const counts = await plans.projectCounts(scoped, input.projectId);
     for (const item of items) {
       if (item.kind === 'NGHIEM_THU_CONG_VIEC') continue;
       const c = plans.itemCounts(item, counts);
-      if ((c.conThieu ?? 0) > 0) missingItems.push({ content: item.content, missing: c.conThieu ?? 0 });
+      if ((c.conThieu ?? 0) > 0) missingItems.push({ content: item.content, missing: c.conThieu ?? 0, wbsNodeId: item.wbsNodeId });
     }
     const holdItems = items.filter((i) => i.pointType === 'DIEM_DUNG');
     if (holdItems.length) {
@@ -149,12 +149,13 @@ export async function acceptanceQualityWarnings(
       for (const h of holdItems) {
         const mine = releases.filter((r) => r.planItemId === h.id);
         const released = input.location ? holdReleased(mine, input.location) : mine.some((r) => r.result === 'CHAP_THUAN');
-        if (!released) pendingHolds.push({ content: h.content });
+        if (!released) pendingHolds.push({ content: h.content, wbsNodeId: h.wbsNodeId });
       }
     }
   }
   return acceptanceWarnings({
-    openNcrs: ncrs.map((n) => ({ number: n.number, issueNumber: n.siteIssue.number, severity: n.siteIssue.severity, title: n.siteIssue.title })),
+    projectId: input.projectId,
+    openNcrs: ncrs.map((n) => ({ id: n.id, number: n.number, issueNumber: n.siteIssue.number, severity: n.siteIssue.severity, title: n.siteIssue.title })),
     missingItems, pendingHolds,
   });
 }

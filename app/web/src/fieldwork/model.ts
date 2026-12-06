@@ -228,6 +228,8 @@ export interface IssueHeader extends Due {
   soLanTraLai: number;
   nguoiMoId: string | null;
   moLuc: string;
+  /** M31-7: tồn tại đã nâng thành NCR thì có số NCR. Danh sách và chi tiết cùng dạng { id, so }. */
+  ncr?: { id: string; so: string } | null;
 }
 export interface Issue extends IssueHeader {
   moTa: string | null;

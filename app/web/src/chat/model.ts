@@ -122,6 +122,7 @@ const OBJECT_LABELS: Record<string, string> = {
   CO_HOI_DU_THAU: 'Cơ hội dự thầu',
   TAI_LIEU_KHO: 'Tài liệu hồ sơ',
   VAN_BAN_DEN: 'Văn bản đến',
+  NCR: 'NCR',
 };
 
 export function foldText(value: string): string {

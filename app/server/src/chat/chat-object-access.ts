@@ -37,6 +37,7 @@ const OBJECT_LABEL: Record<string, string> = {
   TAI_LIEU_KHO: 'Tài liệu hồ sơ',
   VAN_BAN_DEN: 'Văn bản đến',
   CONG_VIEC: 'Việc',
+  NCR: 'NCR',
 };
 
 export function isChatObjectType(loai: string): loai is ChatObjectType {
@@ -82,6 +83,10 @@ async function lookupObject(prisma: PrismaService, loai: string, id: string): Pr
     case 'TON_TAI': {
       const row = await prisma.siteIssue.findUnique({ where: { id }, select: { number: true, title: true, projectId: true } });
       return row ? { title: `${row.number} ${row.title}`, projectId: row.projectId } : null;
+    }
+    case 'NCR': {
+      const row = await prisma.nonConformance.findUnique({ where: { id }, select: { number: true, projectId: true, siteIssue: { select: { title: true } } } });
+      return row ? { title: `${row.number} ${row.siteIssue.title}`, projectId: row.projectId } : null;
     }
     case 'DE_TRINH': {
       const row = await prisma.submittal.findUnique({ where: { id }, select: { number: true, title: true, projectId: true } });
