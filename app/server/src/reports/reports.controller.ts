@@ -42,7 +42,7 @@ import {
 } from './report-config.js';
 import { buildReportExcel, REPORT_XLSX_MIME } from './report-excel.js';
 import { writeLayoutXlsx } from './report-layout-excel.js';
-import { sanitizeLayout } from './report-layout.js';
+import { attachScreenLayout, sanitizeLayout } from './report-layout.js';
 import { REPORT_GROUPS, type ReportDefinition, type ReportGroupCode } from './report-types.js';
 
 const GROUP_CODES = new Set<string>(REPORT_GROUPS.map((g) => g.ma));
@@ -131,7 +131,14 @@ export class ReportsController {
     return {
       ...config,
       duocSua: canEdit,
-      baoCaoDangKy: allReports().map((r) => ({ ma: r.ma, ten: r.ten, nhom: r.nhom, quyenCan: r.quyenCan })),
+      // M32-8b (docs/67 mục 6.10): kèm khai báo cột để màn hình Quản trị → Bố cục báo cáo soạn thứ tự, ẩn cột, nhãn, nhóm tiêu đề.
+      baoCaoDangKy: allReports().map((r) => ({
+        ma: r.ma,
+        ten: r.ten,
+        nhom: r.nhom,
+        quyenCan: r.quyenCan,
+        cot: r.cot.map((c) => ({ ma: c.ma, ten: c.ten, kieu: c.kieu, donVi: c.donVi ?? null, quyenXem: c.quyenXem ?? null, coTong: c.coTong ?? false })),
+      })),
     };
   }
 
@@ -261,7 +268,9 @@ export class ReportsController {
   @Get(':ma')
   async run(@CurrentUser() me: UserContext, @Param('ma') code: string, @Query() query: Record<string, unknown>) {
     const { report, config } = await this.requireReport(me, code, query);
-    return report.chay({ prisma: this.prisma, scoped: this.prisma.forUser(me), me, config }, query);
+    const result = await report.chay({ prisma: this.prisma, scoped: this.prisma.forUser(me), me, config }, query);
+    // M32-8b (docs/67 mục 6.10): nhóm MAU_CONG_TY hoặc báo cáo có bố cục lưu — kèm bố cục rút gọn cho bảng tiêu đề nhiều tầng.
+    return attachScreenLayout(result, report.nhom, config.boCuc[report.ma] ?? null);
   }
 
   @Get(':ma/nguon')

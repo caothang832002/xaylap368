@@ -88,7 +88,17 @@ export const api = {
 export async function downloadFile(path: string, fileName: string): Promise<void> {
   const token = getToken();
   const response = await fetch(`/api${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  if (!response.ok) throw new ApiError(response.status, messageOf(response.status, null), null);
+  if (!response.ok) {
+    // M32-8b: đọc thân lỗi (nếu là JSON) để hiện đúng lời báo và mã lỗi của máy chủ (ví dụ EXCEL_* khi xuất Excel theo mẫu).
+    let data: unknown = null;
+    try {
+      const text = await response.text();
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    throw new ApiError(response.status, messageOf(response.status, data), data);
+  }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
