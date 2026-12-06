@@ -26,6 +26,7 @@ export const DOC_TYPE_NAMES: Record<string, string> = {
   KE_HOACH_SAN_LUONG: 'Kế hoạch sản lượng',
   HUY_TAI_LIEU: 'Hủy tài liệu hết hạn lưu trữ',
   VAN_BAN_DI: 'Văn bản đi, nội bộ', // M28-4
+  KE_HOACH_CHAT_LUONG: 'Kế hoạch kiểm tra – thử nghiệm', // M31-1b
   KHAC: 'Tờ trình khác',
 };
 export const DOC_TYPE_CODES = Object.keys(DOC_TYPE_NAMES);

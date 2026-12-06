@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { loadChainData, loadContractChanges } from './fake-chain-loader.js';
 import { httpApiClient, loadFakeData, type LoadResult } from './fake-data-loader.js';
 import { loadSampleTemplates } from './sample-templates.js';
+import { loadQualitySamples } from './quality-plan-samples.js';
 import { COMPANY_PROGRESS_KEY, companyBudgetMs, loadCompanyStep, type CompanyProgress } from './fake-company-loader.js';
 import { loadLaborAndMachines } from './fake-labor-loader.js';
 import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
@@ -258,6 +259,9 @@ async function main(): Promise<void> {
     // M26-5: hai mẫu giả lập cầu và đường. Mã đã có thì bỏ qua. Chạy cả khi tắt bộ công ty.
     const mau = await loadSampleTemplates(api, adminToken);
     console.log(mau.nap.length ? `Đã nạp dự án mẫu giả lập: ${mau.nap.join(', ')}.` : `Dự án mẫu giả lập đã có; bỏ qua${mau.boQua.length ? ` (${mau.boQua.join(', ')})` : ''}.`);
+    // M31-1b: bộ mẫu ví dụ kế hoạch kiểm tra – thử nghiệm (chưa đối chiếu tiêu chuẩn). Mã đã có thì bỏ qua.
+    const chatLuong = await loadQualitySamples(api, adminToken);
+    console.log(chatLuong.nap.length ? `Đã nạp mẫu ví dụ kế hoạch chất lượng: ${chatLuong.nap.join(', ')}.` : 'Mẫu ví dụ kế hoạch chất lượng đã có; bỏ qua.');
     console.log(`Dự án: ${result.duAnId}`);
     console.log('Tài khoản (mật khẩu theo SEED_PASSWORD):');
     for (const [role, username] of Object.entries({ ...result.taiKhoan, ...chainAccounts })) console.log(`  ${role.padEnd(20)} ${username}`);

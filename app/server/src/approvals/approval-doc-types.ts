@@ -28,6 +28,7 @@ export const DOC_TYPES = [
   'KE_HOACH_SAN_LUONG',
   'HUY_TAI_LIEU',
   'VAN_BAN_DI',
+  'KE_HOACH_CHAT_LUONG',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -137,6 +138,9 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
     { bac: 1, dieuKien: [{ loai: 'NHAN_VIEN_THUONG' }], cap: [{ ...level(1, [], 'TOAN_CONG_TY'), nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' }, level(2, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
     { bac: 2, dieuKien: [], cap: [level(1, ['BAN_GIAM_DOC'], 'TOAN_CONG_TY')] },
   ],
+  // M31-1b (docs/64 mục 3.1): kế hoạch kiểm tra – thử nghiệm của dự án — mặc định chỉ huy trưởng lập → giám đốc dự án duyệt (một cấp, không có
+  // điều kiện tiền). Chưa phải quy chế của 368 (368 sửa ở bảng hạn mức).
+  KE_HOACH_CHAT_LUONG: oneLevel(['GIAM_DOC_DU_AN']),
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -346,6 +350,16 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     docInfo: async (db, id) => {
       const r = await db.correspondence.findUnique({ where: { id } });
       return r && { projectId: r.projectId, contractId: r.contractId, amount: null, days: null, creatorId: r.createdById, title: r.confidentiality === 'BINH_THUONG' ? `Văn bản đi: ${r.summary}`.slice(0, 300) : 'Văn bản đi (văn bản mật)' };
+    },
+  },
+  // M31-1b: kế hoạch kiểm tra – thử nghiệm (không có số tiền). Trình, duyệt ở src/quality/quality-plans.controller.ts.
+  KE_HOACH_CHAT_LUONG: {
+    ten: 'Kế hoạch kiểm tra – thử nghiệm',
+    soTien: 'KHONG',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.qualityPlan.findUnique({ where: { id } });
+      return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Kế hoạch kiểm tra – thử nghiệm: ${r.name}`.slice(0, 300) };
     },
   },
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },

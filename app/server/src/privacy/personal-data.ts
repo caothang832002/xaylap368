@@ -69,7 +69,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   },
   {
     ma: 'TEN_TRONG_CHUNG_TU', chuThe: 'NGUOI_KHAC', ten: 'Tên người ghi tự do trong chứng từ',
-    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName', 'ReceiptInspection.supplierRepName', 'ReceiptInspection.supervisorName', 'JhaStep.responsible'],
+    truong: ['SiteDiaryIncident.peopleInvolved', 'SubmittalRound.responderName', 'Submittal.recipientName', 'Rfi.assigneeName', 'RfiEntry.authorName', 'SiteIssue.responsibleName', 'DrawingRevision.approverName', 'EquipmentInspection.inspectorName', 'PartyStatus.recordedName', 'ReceiptInspection.supplierRepName', 'ReceiptInspection.supervisorName', 'JhaStep.responsible', 'QualityHoldRelease.approverName'],
     mucDich: 'Ghi người liên quan sự việc, người trả lời, người duyệt của bên ngoài theo văn bản.', thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG', ghiChu: KEEP_DOCUMENT,
   },
   {
@@ -727,6 +727,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'QualityPlanTemplate.createdById',
   'QualityPlan.createdById',
   'QualityPlan.approvedById',
+  // M31-1b (docs/64 mục 3.1; PL-17): người trình kế hoạch, người đánh dấu đã đối chiếu tiêu chuẩn, tư vấn giám sát chấp thuận điểm dừng và người ghi nhận hộ — chứng từ chất lượng, giữ.
+  'QualityPlan.submittedById',
+  'QualityPlanTemplateLine.standardVerifiedById',
+  'QualityHoldRelease.approverUserId',
+  'QualityHoldRelease.recordedById',
   // M30-9 (docs/63 mục 3.4, 4.10; PL-17): người soạn, người phát hành, người được chỉ định phát hành biên bản và người thực hiện dòng kết luận — chứng từ quản trị, giữ.
   'MeetingMinutes.authorId',
   'MeetingMinutes.publishedById',

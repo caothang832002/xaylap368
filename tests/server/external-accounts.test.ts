@@ -119,6 +119,10 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET du-an/:projectId/tien-do/chia-se': "'CHU_DAU_TU', 'TU_VAN_GIAM_SAT'",
       // M8-10 (docs/58 mục G.2): thầu phụ tự báo đã sửa tồn tại giao cho đối tác mình (cờ `thauPhuXemTonTai`); không đóng được.
       'POST thau-phu/ton-tai/:id/bao-da-sua': "'THAU_PHU'",
+      // M31-1b (docs/64 mục 3.1): tư vấn giám sát của dự án tự ghi và xem chấp thuận điểm dừng của mục kế hoạch chất lượng (kiểm vai trò ở dự án
+      // trong controller). Các đường dẫn chất lượng khác vẫn đóng.
+      'POST chat-luong/ke-hoach-muc/:id/diem-dung': "'TU_VAN_GIAM_SAT'",
+      'GET chat-luong/ke-hoach-muc/:id/diem-dung': "'TU_VAN_GIAM_SAT'",
       // M8-10: cổng nhà cung cấp — chỉ đúng các đường dẫn này. Nhà cung cấp KHÔNG được hưởng các đường dẫn BEN_THI_CONG_NGOAI ở trên;
       // chỉ bốn đường dẫn chung (toi, trang-dau, doi-mat-khau, du-an) mở cho MOI_TAI_KHOAN_NGOAI.
       'GET nha-cung-cap/yeu-cau-bao-gia': "'NHA_CUNG_CAP'",

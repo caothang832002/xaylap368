@@ -53,6 +53,8 @@ function approvalHref(docType: string, docId: string, projectId: string | null):
       return projectId ? `du-an/${projectId}/tien-do` : 'cho-toi-duyet';
     case 'KE_HOACH_SAN_LUONG': // M21-2: màn hình Sản lượng là việc M21-9; tạm về danh sách chờ duyệt.
       return 'cho-toi-duyet';
+    case 'KE_HOACH_CHAT_LUONG': // M31-1b: màn hình Chất lượng là việc M31-5; tạm về danh sách chờ duyệt.
+      return 'cho-toi-duyet';
     default:
       return 'cho-toi-duyet';
   }
