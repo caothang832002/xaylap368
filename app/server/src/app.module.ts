@@ -176,6 +176,9 @@ import { CameraSafetyController } from './camera/camera-safety.controller.js';
 import { ToolCatalogController } from './tools/tool-catalog.controller.js';
 import { ToolIssuesController } from './tools/tool-issues.controller.js';
 import { ToolTransfersController } from './tools/tool-transfers.controller.js';
+import { ToolIncidentsController } from './tools/tool-incidents.controller.js';
+import { ToolStocktakesController } from './tools/tool-stocktakes.controller.js';
+import { ToolCalibrationValueController } from './tools/tool-calibration-value.controller.js';
 import { NormsController } from './stock/norms.controller.js';
 import { StockVouchersController } from './stock/stock-vouchers.controller.js';
 import { DocumentExtractionController } from './ai/document.controller.js';
@@ -359,6 +362,9 @@ import { WbsController } from './wbs/wbs.controller.js';
     ToolCatalogController, // M31-10: công cụ dụng cụ — cấu hình congCu, danh mục loại, nhập đầu kỳ (tay/Excel), đang ở đâu, sổ biến động
     ToolIssuesController, // M31-10: công cụ dụng cụ — phiếu cấp phát và thu hồi (ba cách ký nhận)
     ToolTransfersController, // M31-10: công cụ dụng cụ — phiếu điều chuyển hai bước (gửi – nhận, xử lý thiếu)
+    ToolIncidentsController, // M31-11: biên bản hỏng – mất (lập, xác nhận, tìm thấy, sửa xong, thanh lý; PL-79 chỉ ghi nhận)
+    ToolStocktakesController, // M31-11: kiểm kê công cụ (chụp danh sách, quét QR, trình, duyệt, cái thiếu → biên bản mất nháp)
+    ToolCalibrationValueController, // M31-11: hiệu chuẩn (chỉ thêm), giá trị ghi nhận và phân bổ tham khảo (che CONG_CU_XEM_GIA)
     ChatController, // M29-1: nhắn tin nội bộ — dữ liệu và API
   ],
   providers: [

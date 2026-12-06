@@ -31,12 +31,12 @@ async function makeExcelBuffer(rows: (string | number | null)[][], sheetName = '
 // ---------------------------------------------------------------------------
 
 describe('M31-10: quyền CONG_CU_* và hàm thuần công cụ dụng cụ', () => {
-  it('ma trận quyền CONG_CU_* khớp docs/64 mục 5 và chưa có CONG_CU_XEM_GIA (M31-11)', () => {
+  it('ma trận quyền CONG_CU_* khớp docs/64 mục 5 (CONG_CU_XEM_GIA thêm ở M31-11)', () => {
     expect(PERMISSIONS).toContain('CONG_CU_XEM');
     expect(PERMISSIONS).toContain('CONG_CU_CAP_PHAT');
     expect(PERMISSIONS).toContain('CONG_CU_KIEM_KE_DUYET');
     expect(PERMISSIONS).toContain('CONG_CU_DANH_MUC');
-    expect(PERMISSIONS as readonly string[]).not.toContain('CONG_CU_XEM_GIA');
+    expect(PERMISSIONS).toContain('CONG_CU_XEM_GIA');
 
     for (const role of ['QUAN_TRI', 'THU_KHO', 'CHI_HUY_TRUONG', 'DOI_TRUONG', 'PHONG_THIET_BI', 'PHONG_VAT_TU'] as const) {
       expect(ROLE_PERMISSIONS[role], role).toContain('CONG_CU_XEM');
@@ -264,7 +264,8 @@ describe.skipIf(!hasDatabase)('M31-10: kiểm thử số 11 — vị trí, biế
     const firstItem = manualRes.body.cai[0];
     expect(firstItem.maQr).toBe(firstItem.ma);
     expect(firstItem.viTri).toBe('KHO');
-    expect(firstItem).not.toHaveProperty('giaTriGhiNhan');
+    // M31-11: trường giá trị có mặt nhưng che bằng null với người không có CONG_CU_XEM_GIA.
+    expect(firstItem.giaTriGhiNhan).toBeNull();
 
     // Excel có dòng lỗi: ?ghi=1 KHÔNG ghi dòng nào
     const badCode = uniq('BAD-CC');
