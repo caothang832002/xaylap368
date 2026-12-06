@@ -131,6 +131,8 @@ import { SafetyPermitJobsService } from './safety/safety-permit-jobs.js';
 import { DocRetentionJobsService } from './doc-store/lifecycle.js';
 import { TextExtractController } from './doc-store/text-extract/text-extract.controller.js';
 import { TextExtractionJobsService } from './doc-store/text-extract/service.js';
+import { EmbeddingJobsService } from './doc-store/semantic/indexer.js';
+import { SemanticSearchController } from './doc-store/semantic/semantic.controller.js';
 import { SafetyPermitsController } from './safety/safety-permits.controller.js';
 import { EmployeesController } from './personnel/employees.controller.js';
 import { LaborContractsController } from './personnel/labor-contracts.controller.js';
@@ -200,6 +202,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CorrespondenceProcessingController, // M28-4: chuyển xử lý văn bản đến (sinh việc M20), trình duyệt văn bản đi M14 (VAN_BAN_DI)
     TextExtractController, // M28-6: trích chữ, nhận dạng chữ, bản nháp thông tin của tài liệu kho
     DocShareController, // M28-8: chia sẻ tài liệu kho có hạn cho tài khoản ngoài, nhật ký mở
+    SemanticSearchController, // M28-13: trạng thái chỉ mục tìm theo nghĩa, chạy hàng đợi bằng tay (quản trị kho)
     DocSearchController, // M28-7: tìm hồ sơ — tìm toàn văn có/không dấu, tìm bằng lời (MAU_CAU), lọc quyền trong câu truy vấn, nhật ký tìm
     DocStoreController, // M28-1: kho hồ sơ toàn công ty — phạm vi, cây mẫu, ba lớp quyền xem, chỉ định người xem
     OrgUnitsController,
@@ -360,6 +363,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ChatRetentionJobsService, // M29-11: xóa tin quá thời hạn lưu mỗi ngày (tắt khi chạy bài kiểm thử)
     InitialAdminBootstrap,
     TextExtractionJobsService, // M28-6: hàng đợi trích chữ chạy nền (30 giây), một việc một lúc
+    EmbeddingJobsService, // M28-13: hàng đợi lập chỉ mục tìm theo nghĩa (1 phút), chỉ khi đã bật và đã cài tiến trình mô hình trên máy chủ
     DocRetentionJobsService, // M28-2: hằng ngày — tài liệu kho qua hạn lưu → DEN_HAN (không bao giờ tự xóa)
     SafetyPermitJobsService, // M23-3b: mỗi 15 phút — giấy phép quá giờ → HET_HAN, lệnh dừng mới → TAM_DUNG
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
