@@ -247,6 +247,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   QualityTestResult: 'projectId', // M31-2: kết quả theo tuổi
   NonConformance: 'projectId', // M31-3 (docs/64 mục 3.4): NCR
   NonConformanceVerification: 'projectId', // M31-3: kiểm tra lại NCR
+  SubcontractorEvaluation: 'projectId', // M31-8 (docs/64 mục 3.6): đánh giá thầu phụ
+  SubcontractorEvaluationLine: 'projectId', // M31-8: dòng tiêu chí
   FieldInspectionResult: 'projectId',
   WasteRecord: 'projectId',
   EnvironmentalMeasurement: 'projectId',

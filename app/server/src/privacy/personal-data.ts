@@ -800,6 +800,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'NonConformance.concessionRecordedById',
   'NonConformance.createdById',
   'NonConformanceVerification.verifiedById',
+  // M31-8 (docs/64 mục 3.6): người lập, trình, duyệt bản đánh giá thầu phụ — hồ sơ quản trị nội bộ, giữ.
+  'SubcontractorEvaluation.createdById',
+  'SubcontractorEvaluation.submittedById',
+  'SubcontractorEvaluation.approvedById',
   'WasteRecord.createdById',
   'EnvironmentalMeasurement.createdById',
   // M23-5 (docs/56 mục 3.5, 3.8): người báo, tiếp nhận, hủy, đóng sự cố; người dùng là người liên quan; người ghi chi tiết nhạy cảm; tổ điều
