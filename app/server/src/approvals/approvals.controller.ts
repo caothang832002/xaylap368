@@ -1,7 +1,7 @@
 // M14 (docs/51 mục M14.4–M14.6; IAM-02, IAM-03): API chung của luồng duyệt — hộp "Chờ tôi duyệt", truy vết phiên duyệt của một chứng
 // từ, và trình / quyết định / rút lại tờ trình loại KHAC. Các loại chứng từ có trang riêng (đơn mua, kỳ thanh toán, thay đổi hợp đồng…)
 // trình và duyệt ở trang chứng từ gốc (phân hệ gọi bộ chung — việc M14-2), không qua API chung, để trạng thái chứng từ luôn khớp.
-import { Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -9,6 +9,8 @@ import { parseInput, zMoney, zUuid } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DOC_TYPE_DEFS, DOC_TYPES, isDocType, type DocType } from './approval-doc-types.js';
 import { cancelApproval, canSeeAmount, decideApproval, pendingFor, requestView, submitApproval, type ApprovalRequestRow } from './approval-service.js';
+import { CHECKLIST_LINKS, type ChecklistLink } from './approval-calc.js';
+import { checklistData } from './checklist-data.js';
 import { BRANCH_DECISION_FIELDS, branchDecisionOf } from './module-link.js';
 
 /** Loại chứng từ trình, duyệt được qua API chung (không có trang chứng từ riêng). */
@@ -110,6 +112,25 @@ export class ApprovalsController {
   @Get('luong-duyet/phien/:id')
   async get(@CurrentUser() me: UserContext, @Param('id') id: string) {
     return requestView(this.prisma, me, await this.visible(me, parseInput(zUuid, id)));
+  }
+
+  /**
+   * M32-2c (docs/67 mục 6.2; docs/51 ghi chú 9.25 điểm 6): số liệu đọc sẵn của một mục việc kiểm có `lienKet` (công nợ nhà cung cấp, dư tạm
+   * ứng, hóa đơn gắn chứng từ, bộ hồ sơ kỳ). Chỉ người thuộc nhánh đang chờ (kể cả duyệt thay theo ủy quyền) gọi được; tiền che theo quyền
+   * (checklist-data.ts). Chỉ đọc, không ghi gì.
+   */
+  @Get('luong-duyet/phien/:id/so-lieu')
+  async checklistData(@CurrentUser() me: UserContext, @Param('id') id: string, @Query('nhanh') nhanh?: string, @Query('viecKiem') viecKiem?: string) {
+    const requestId = parseInput(zUuid, id);
+    if (!nhanh || !viecKiem) throw new BadRequestException('Thiếu mã nhánh hoặc mã việc kiểm.');
+    const pending = (await pendingFor(this.prisma, me)).find((p) => p.request.id === requestId);
+    const branch = pending?.branches.find((b) => b.branch.ma === nhanh);
+    if (!pending || !branch) throw new ForbiddenException('Chỉ người thuộc nhánh đang chờ duyệt mới xem được số liệu đọc sẵn.');
+    const item = branch.branch.viecKiem.find((v) => v.ma === viecKiem);
+    if (!item) throw new NotFoundException('Không tìm thấy việc kiểm này trong nhánh.');
+    if (!item.lienKet || !(CHECKLIST_LINKS as readonly string[]).includes(item.lienKet)) throw new BadRequestException('Việc kiểm này không có số liệu đọc sẵn.');
+    const r = pending.request;
+    return { phienId: r.id, nhanh: branch.branch.ma, viecKiem: item.ma, ...(await checklistData(this.prisma, me, { docType: r.docType, docId: r.docId, projectId: r.projectId, contractId: r.contractId }, item.lienKet as ChecklistLink)) };
   }
 
   /** Trình tờ trình loại KHAC (số tiền, hợp đồng, số ngày do người trình nhập; người trình là người lập). */

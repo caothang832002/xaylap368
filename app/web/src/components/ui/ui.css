@@ -819,6 +819,46 @@ span.ui-o-goi-y {
   margin-right: var(--kc-4);
 }
 
+/* M32-2c (docs/67 mục 6.2): khối số liệu đọc sẵn của mục việc kiểm có liên kết (công nợ, dư tạm ứng, hóa đơn, bộ hồ sơ kỳ). */
+.ui-so-lieu-doc-san {
+  margin: var(--kc-2) 0;
+  padding: var(--kc-2) var(--kc-3);
+  background: var(--tin-nen);
+  border-radius: var(--bo-goc);
+  font-size: var(--co-chu-nho);
+}
+
+.ui-so-lieu-doc-san .ui-so-lieu-tieu-de {
+  margin: 0 0 var(--kc-1);
+  font-weight: 600;
+}
+
+.ui-so-lieu-doc-san dl {
+  margin: 0;
+}
+
+.ui-so-lieu-doc-san dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--kc-3);
+}
+
+.ui-so-lieu-doc-san dt {
+  color: var(--chu-phu);
+}
+
+.ui-so-lieu-doc-san dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ui-so-lieu-doc-san .ui-so-lieu-canh-bao dd {
+  color: var(--cho);
+  font-weight: 600;
+}
+
 /* Nhóm ô của một dòng lặp (công việc 1, công việc 2…): gọn hơn nhóm ô của cả biểu mẫu. */
 .ui-nhom-o-dong {
   margin: var(--kc-2) 0;
