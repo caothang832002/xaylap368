@@ -1,19 +1,21 @@
 // M28-9 (docs/61 mục 6 số 1, 6): Kho hồ sơ toàn công ty — chọn phạm vi (Công ty · Đơn vị · Dự án), cây thư mục, bảng tài liệu có lọc,
 // tải nhiều tệp có cảnh báo trùng, thư mục mới, tải gói, chi tiết tài liệu, Đến hạn lưu trữ. Điện thoại: đường dẫn phía trên, danh sách bên dưới.
 // Nhánh dự án của kho vẫn là màn hình Hồ sơ dự án (M27): chọn "Dự án …" ở đầu trang thì chuyển sang đó.
+// M28-9b: hộp Quyền thư mục (tên, chuyển vào thư mục khác, quyền xem thêm, vai trò được tải lên) cho người quản lý kho.
 // Quyền chỉ để ẩn nút; máy chủ vẫn từ chối (docs/61 mục 5). PL-74 (CHUA-DOI-CHIEU): nhắc không tải tài liệu bí mật nhà nước.
 // PL-73 (CHUA-DOI-CHIEU): thời hạn lưu theo cấu hình, trống số năm thì không đến hạn; hủy tệp luôn qua đề nghị đã duyệt và biên bản.
 import { Folder, FolderSync, Upload } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { api, ApiError, downloadFile } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
-import { Breadcrumb, Button, DataTable, Dialog, EmptyState, Notice, PageHeader, SelectInput, Skeleton, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, CheckInput, DataTable, Dialog, EmptyState, Notice, PageHeader, SelectInput, Skeleton, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import {
-  confidentialityTone, CONFIDENTIALITY_LABELS, defaultScope, DUE_PATH, EMPTY_FILTER, fileSizeLabel, filterDocuments, issueStateText, latestStoreVersion, orderedStoreFolders,
+  confidentialityTone, CONFIDENTIALITY_LABELS, defaultScope, moveTargets, DUE_PATH, EMPTY_FILTER, fileSizeLabel, filterDocuments, issueStateText, latestStoreVersion, orderedStoreFolders,
   scopeTarget, scopeValue, STATUS_LABELS, storeAncestors, storeChildren, storeDateText, storePath, textStatusLabel,
-  type StoreConfig, type StoreDocument, type StoreFilter, type StoreFolder, type StoreFolderContent, type StorePham, type StoreScopes,
+  type FolderRights, type StoreConfig, type StoreDocument, type StoreFilter, type StoreFolder, type StoreFolderContent, type StorePham, type StoreScopes,
 } from '../docstore/model';
 import { formatDate } from '../format';
+import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 import { useNarrow } from '../schedule/useNarrow';
 import { DocStoreDetail } from './DocStoreDetail';
@@ -161,6 +163,75 @@ function NewFolderDialog({ pham, donViId, parent, onClose, onDone }: { pham: Sto
       )}
     >
       <TextInput label="Tên thư mục" required value={ten} onChange={(event) => setTen(event.target.value)} hint={parent ? `Tạo trong "${parent.ten}".` : 'Tạo ở gốc của kho.'} />
+    </Dialog>
+  );
+}
+
+/**
+ * M28-9b (docs/61 mục 3.1, 4.1, 5): quyền thư mục — tên, chuyển vào thư mục khác (thư mục gốc theo mẫu không chuyển), quyền xem thêm
+ * (`quyenXem`: chỉ người có quyền này mới thấy thư mục và tài liệu bên trong), vai trò được tải lên (trống = ai sửa được kho đều tải).
+ * Lựa chọn quyền, vai trò lấy từ máy chủ; máy chủ ghi nhật ký thay đổi.
+ */
+export function FolderRightsDialog({ folder, folders, onClose, onDone }: { folder: StoreFolder; folders: StoreFolder[]; onClose: () => void; onDone: () => void }) {
+  const rights = useLoad(() => api.get<FolderRights>(`/kho-ho-so/thu-muc/${folder.id}/quyen`), [folder.id]);
+  const [ten, setTen] = useState(folder.ten);
+  const [chaId, setChaId] = useState(folder.chaId ?? '');
+  const [quyenXem, setQuyenXem] = useState<string | null>(null);
+  const [vaiTro, setVaiTro] = useState<string[] | null>(null);
+  const pinnedRoot = folder.chaId === null && folder.maMau !== null;
+  const targets = moveTargets(folders, folder.id);
+  const currentView = quyenXem ?? rights.data?.quyenXem ?? '';
+  const currentRoles = vaiTro ?? rights.data?.vaiTroTaiLen ?? [];
+  const toggle = (code: string) => setVaiTro(currentRoles.includes(code) ? currentRoles.filter((item) => item !== code) : [...currentRoles, code]);
+  return (
+    <Dialog
+      open
+      title={`Quyền thư mục — ${folder.ten}`}
+      onClose={onClose}
+      footer={rights.data ? (
+        <ActionButton
+          action={async () => {
+            if (!ten.trim()) throw new Error('Cần tên thư mục.');
+            return api.patch(`/kho-ho-so/thu-muc/${folder.id}`, {
+              ten: ten.trim(),
+              ...(pinnedRoot ? {} : { chaId: chaId || null }),
+              quyenXem: currentView || null,
+              vaiTroTaiLen: currentRoles,
+            });
+          }}
+          onDone={() => {
+            onDone();
+            onClose();
+          }}
+        >
+          Lưu
+        </ActionButton>
+      ) : undefined}
+    >
+      <Status state={rights}>
+        {(data) => (
+          <>
+            <TextInput label="Tên thư mục" required value={ten} onChange={(event) => setTen(event.target.value)} />
+            {pinnedRoot ? <Notice passive tone="cho">Thư mục gốc theo mẫu của kho không chuyển chỗ được.</Notice> : (
+              <SelectInput label="Nằm trong" value={chaId} onChange={(event) => setChaId(event.target.value)}>
+                <option value="">— Gốc của kho —</option>
+                {targets.map((item) => <option key={item.id} value={item.id}>{`${'\u00a0\u00a0'.repeat(item.cap)}${item.ten}`}</option>)}
+              </SelectInput>
+            )}
+            <SelectInput label="Quyền xem thêm" value={currentView} onChange={(event) => setQuyenXem(event.target.value)} hint="Chỉ người có quyền này (ngoài quyền xem kho) mới thấy thư mục và tài liệu bên trong, áp cho cả thư mục con. Bạn không có quyền này thì chính bạn cũng không thấy thư mục nữa.">
+              <option value="">Không yêu cầu thêm</option>
+              {data.luaChonQuyen.map((code) => <option key={code} value={code}>{code}</option>)}
+            </SelectInput>
+            <fieldset className="ui-nhom-o">
+              <legend>Vai trò được tải lên</legend>
+              <p className="ui-chu-phu">Không chọn vai trò nào = ai sửa được kho của phạm vi này đều tải lên được.</p>
+              {data.luaChonVaiTro.map((code) => (
+                <CheckInput key={code} checked={currentRoles.includes(code)} onChange={() => toggle(code)}>{ROLE_LABELS[code] ?? code}</CheckInput>
+              ))}
+            </fieldset>
+          </>
+        )}
+      </Status>
     </Dialog>
   );
 }
@@ -367,6 +438,7 @@ export function DocStorePage({ pham, donViId, folderId, documentId }: { pham: 'c
   const [filter, setFilter] = useState<StoreFilter>(EMPTY_FILTER);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
+  const [rightsOpen, setRightsOpen] = useState(false);
 
   const showDue = pham === 'den-han';
   const fallback = scopes.data ? defaultScope(scopes.data) : null;
@@ -499,6 +571,7 @@ export function DocStorePage({ pham, donViId, folderId, documentId }: { pham: 'c
           <>
             {canEdit && current && !readOnly && <Button icon={<Upload size={18} />} onClick={() => setUploadOpen(true)}>Tải lên</Button>}
             {canEdit && ready && !(current && readOnly) && <Button variant="phu" onClick={() => setFolderOpen(true)}>Thư mục mới</Button>}
+            {canManage && current && ready && <Button variant="phu" onClick={() => setRightsOpen(true)}>Quyền thư mục</Button>}
             {folderId && (
               <ActionButton variant="phu" action={() => downloadFile(`/kho-ho-so/thu-muc/${folderId}/goi`, 'kho-ho-so.zip')}>
                 Tải gói
@@ -511,6 +584,7 @@ export function DocStorePage({ pham, donViId, folderId, documentId }: { pham: 'c
       <Tabs label="Các phần của kho hồ sơ" active={showDue ? 'den-han' : 'kho'} items={tabs} />
       {body}
       {uploadOpen && current && <UploadDialog folder={current} config={config.data} onClose={() => setUploadOpen(false)} onDone={reload} />}
+      {rightsOpen && current && <FolderRightsDialog folder={current} folders={folders} onClose={() => setRightsOpen(false)} onDone={reload} />}
       {folderOpen && <NewFolderDialog pham={activePham} donViId={activeUnit} parent={readOnly ? null : current} onClose={() => setFolderOpen(false)} onDone={reload} />}
     </section>
   );

@@ -41,6 +41,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { descendantIds } from '../dossiers/zip.js';
 import { documentVisibility, foldersOfScope, loadDocAccess, visibleStoreFolders } from './access.js';
 import { generalConfig } from './config.js';
+import { pickablePeople } from './people.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SHARE_DENIED = 'Chia sẻ không còn hiệu lực (đã hết hạn, đã thu hồi) hoặc không dành cho bạn.';
@@ -166,6 +167,31 @@ export class DocShareController {
       return created;
     });
     return viewShare(row, { nguoiDung: recipient.fullName });
+  }
+
+  /**
+   * M28-9b (docs/61 mục 3.9, 4.9): tài khoản ngoài nhận chia sẻ được — cho ô chọn ở hộp Chia sẻ ra ngoài. Cùng điều kiện như tạo chia sẻ:
+   * tài liệu MAT không chia sẻ (trả rỗng), HAN_CHE cần KHO_HO_SO_QUAN_LY, còn lại KHO_HO_SO_CHIA_SE; chỉ tài khoản ngoài còn hoạt động,
+   * chưa hết hạn mời, vai trò tư vấn giám sát, chủ đầu tư, thầu phụ (của đúng dự án khi tài liệu thuộc dự án).
+   */
+  @Get('kho-ho-so/nguoi-nhan-chia-se')
+  async recipients(@CurrentUser() me: UserContext, @Query('taiLieuId') taiLieuId?: string, @Query('thuMucId') thuMucId?: string, @Query('q') q?: string) {
+    if (Boolean(taiLieuId) === Boolean(thuMucId)) throw new BadRequestException('Cần đúng một trong taiLieuId, thuMucId.');
+    if (!zUuid.safeParse(taiLieuId ?? thuMucId).success) throw new NotFoundException('Không tìm thấy tài liệu.');
+    const target = await this.targetOf(me, { taiLieuId, thuMucId });
+    if (target.confidentiality === 'MAT') return [];
+    if (target.confidentiality === 'HAN_CHE') {
+      if (!this.canManage(me, target)) throw new ForbiddenException('Chia sẻ tài liệu hạn chế cần quyền KHO_HO_SO_QUAN_LY.');
+    } else if (!this.canShare(me, target)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_CHIA_SE).');
+    }
+    return pickablePeople(this.prisma, {
+      external: true,
+      excludeUserId: me.userId,
+      projectId: target.scope === 'DU_AN' ? target.projectId : null,
+      roles: BEN_THI_CONG_NGOAI,
+      q,
+    });
   }
 
   @Get('kho-ho-so/chia-se')
