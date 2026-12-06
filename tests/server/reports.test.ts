@@ -97,11 +97,13 @@ describe('M25-1: hàm thuần khung báo cáo và Tồn kho trong kỳ', () => {
   });
 
   it('cấu hình baoCao và danh mục 6 nhóm lọc đúng theo quyền, vai trò cấu hình và từ khóa tìm', () => {
-    expect(REPORT_GROUPS).toHaveLength(6);
-    expect(reportConfigOf(null)).toEqual({ hienTheoVaiTro: {}, soDongToiDaXuatExcel: DEFAULT_MAX_EXCEL_ROWS });
+    // M32-8 (docs/67 mục 3.5): thêm nhóm thứ bảy "Báo cáo theo mẫu công ty" và cấu hình boCuc.
+    expect(REPORT_GROUPS).toHaveLength(7);
+    expect(reportConfigOf(null)).toEqual({ hienTheoVaiTro: {}, soDongToiDaXuatExcel: DEFAULT_MAX_EXCEL_ROWS, boCuc: {} });
     expect(reportConfigOf({ soDongToiDaXuatExcel: 1200, hienTheoVaiTro: { TON_KHO_KY: ['KE_TOAN', 'THAU_PHU'] } })).toEqual({
       soDongToiDaXuatExcel: 1200,
       hienTheoVaiTro: { TON_KHO_KY: ['KE_TOAN'] }, // vai trò ngoài bị loại bỏ
+      boCuc: {},
     });
 
     const storekeeper = makeCtx([{ role: 'THU_KHO', projectId: 'p1' }]);
@@ -575,7 +577,7 @@ describe.skipIf(!hasDatabase)('M25-1: báo cáo dựng sẵn và Tồn kho trong
   it('danh mục lọc theo quyền và cấu hình AppSetting baoCao (vai trò và số dòng tối đa Excel)', async () => {
     // Kỹ thuật hiện trường không có KHO_XEM -> không thấy TON_KHO_KY trong danh mục
     const engCat = (await api(t.app, siteEngA).get('/bao-cao/danh-muc').expect(200)).body;
-    expect(engCat.nhom).toHaveLength(6);
+    expect(engCat.nhom).toHaveLength(7); // M32-8: thêm nhóm MAU_CONG_TY
     expect(engCat.baoCao.map((b: { ma: string }) => b.ma)).not.toContain('TON_KHO_KY');
 
     // Thủ kho thấy TON_KHO_KY

@@ -14,7 +14,9 @@ export type ReportGroupCode =
   | 'VAT_TU'
   | 'NHAN_CONG_MAY'
   | 'TIEN'
-  | 'DE_XUAT_MUA_SAM';
+  | 'DE_XUAT_MUA_SAM'
+  /** M32-8 (docs/67 mục 3.5): báo cáo theo mẫu công ty — xuất Excel theo bố cục cấu hình. */
+  | 'MAU_CONG_TY';
 
 export interface ReportGroupInfo {
   ma: ReportGroupCode;
@@ -22,7 +24,7 @@ export interface ReportGroupInfo {
   thuTu: number;
 }
 
-/** Sáu nhóm báo cáo dựng sẵn theo docs/58 mục B.2. */
+/** Sáu nhóm báo cáo dựng sẵn theo docs/58 mục B.2, thêm nhóm "Báo cáo theo mẫu công ty" (docs/67 mục 3.5). */
 export const REPORT_GROUPS: readonly ReportGroupInfo[] = [
   { ma: 'TIEN_DO', ten: 'Tiến độ', thuTu: 1 },
   { ma: 'KHOI_LUONG_SAN_LUONG', ten: 'Khối lượng – sản lượng', thuTu: 2 },
@@ -30,6 +32,7 @@ export const REPORT_GROUPS: readonly ReportGroupInfo[] = [
   { ma: 'NHAN_CONG_MAY', ten: 'Nhân công – máy', thuTu: 4 },
   { ma: 'TIEN', ten: 'Tiền', thuTu: 5 },
   { ma: 'DE_XUAT_MUA_SAM', ten: 'Đề xuất – mua sắm', thuTu: 6 },
+  { ma: 'MAU_CONG_TY', ten: 'Báo cáo theo mẫu công ty', thuTu: 7 },
 ];
 
 export const REPORT_GROUP_LABELS: Readonly<Record<ReportGroupCode, string>> = Object.fromEntries(

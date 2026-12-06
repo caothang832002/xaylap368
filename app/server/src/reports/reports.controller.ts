@@ -41,6 +41,8 @@ import {
   type ReportConfig,
 } from './report-config.js';
 import { buildReportExcel, REPORT_XLSX_MIME } from './report-excel.js';
+import { writeLayoutXlsx } from './report-layout-excel.js';
+import { sanitizeLayout } from './report-layout.js';
 import { REPORT_GROUPS, type ReportDefinition, type ReportGroupCode } from './report-types.js';
 
 const GROUP_CODES = new Set<string>(REPORT_GROUPS.map((g) => g.ma));
@@ -148,9 +150,20 @@ export class ReportsController {
         }
       }
     }
+    // M32-8 (docs/67 mục 3.5): bố cục chỉ cho báo cáo đã đăng ký; mã cột lạ bị loại khi lưu, không làm hỏng tệp.
+    let boCuc = before.boCuc;
+    if (input.boCuc !== undefined) {
+      boCuc = {};
+      for (const [code, layout] of Object.entries(input.boCuc)) {
+        const report = findReport(code);
+        if (!report) throw new BadRequestException(`Mã báo cáo "${code}" chưa được đăng ký trong hệ thống.`);
+        boCuc[code] = sanitizeLayout(layout, report.cot.map((column) => column.ma));
+      }
+    }
     const next: ReportConfig = {
       hienTheoVaiTro: input.hienTheoVaiTro !== undefined ? input.hienTheoVaiTro : before.hienTheoVaiTro,
       soDongToiDaXuatExcel: input.soDongToiDaXuatExcel ?? before.soDongToiDaXuatExcel,
+      boCuc,
     };
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({
@@ -291,6 +304,41 @@ export class ReportsController {
     });
     const stamp = result.chayLuc.toISOString().slice(0, 10);
     const fileName = `bao-cao-${report.ma.toLowerCase()}-${stamp}.xlsx`;
+    return new StreamableFile(buffer, {
+      type: REPORT_XLSX_MIME,
+      disposition: `attachment; filename="${encodeURIComponent(fileName)}"`,
+    });
+  }
+
+  /**
+   * M32-8 (docs/67 mục 4.6): xuất Excel theo bố cục cấu hình `baoCao.boCuc[ma]` (không có thì bố cục mặc định): tiền dạng số,
+   * tiêu đề nhiều tầng, nhóm dòng, dòng tổng SUM có giá trị sẵn, khối ký; đọc lại kiểm không ô lỗi trước khi trả.
+   * Cột che theo quyền đã bị loại ở tầng truy vấn nên không có trong tệp. Đường dẫn nằm trong `SENSITIVE_ROUTES`
+   * (`bao-cao/:ma/xuat-excel-bo-cuc`) nên nhật ký truy cập được ghi trước khi trả tệp.
+   */
+  @Get(':ma/xuat-excel-bo-cuc')
+  async exportLayoutExcel(
+    @CurrentUser() me: UserContext,
+    @Param('ma') code: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<StreamableFile> {
+    const { report, config } = await this.requireReport(me, code, query);
+    const scoped = this.prisma.forUser(me);
+    const result = await report.chay({ prisma: this.prisma, scoped, me, config }, query);
+    if (result.dong.length > config.soDongToiDaXuatExcel) {
+      throw new BadRequestException(`Báo cáo có ${result.dong.length} dòng, vượt giới hạn xuất Excel tối đa ${config.soDongToiDaXuatExcel} dòng. Hãy thu hẹp tham số lọc.`);
+    }
+    const buffer = await writeLayoutXlsx(result, config.boCuc[report.ma] ?? null);
+    await writeAudit(scoped, {
+      entityType: 'Report',
+      entityId: report.ma,
+      action: 'XUAT_EXCEL_BAO_CAO',
+      projectId: result.projectId,
+      userId: me.userId,
+      after: { maBaoCao: report.ma, soDong: result.dong.length, daCheCot: result.daCheCot, theoBoCuc: true },
+    });
+    const stamp = result.chayLuc.toISOString().slice(0, 10);
+    const fileName = `bao-cao-${report.ma.toLowerCase()}-theo-mau-${stamp}.xlsx`;
     return new StreamableFile(buffer, {
       type: REPORT_XLSX_MIME,
       disposition: `attachment; filename="${encodeURIComponent(fileName)}"`,

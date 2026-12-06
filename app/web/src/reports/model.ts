@@ -10,7 +10,8 @@ export type ReportGroupCode =
   | 'VAT_TU'
   | 'NHAN_CONG_MAY'
   | 'TIEN'
-  | 'DE_XUAT_MUA_SAM';
+  | 'DE_XUAT_MUA_SAM'
+  | 'MAU_CONG_TY';
 
 export interface ReportGroupItem {
   ma: ReportGroupCode;
