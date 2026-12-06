@@ -1,0 +1,15 @@
+/* M31-9 (docs/64 mục 6.4): đánh giá thầu phụ. Chỉ dùng biến màu của theme.css; màu luôn đi kèm chữ (xếp loại, điểm). */
+.dg-xu-huong { width: 100%; max-width: 560px; height: auto; display: block; }
+.dg-xu-huong text { font-size: 11px; fill: var(--chu-phu); }
+.dg-xu-huong .dg-luoi { stroke: var(--vien); stroke-width: 1; }
+.dg-xu-huong .dg-duong { fill: none; stroke: var(--mau-chinh); stroke-width: 2.5; }
+.dg-xu-huong .dg-diem { fill: var(--be-mat); stroke: var(--mau-chinh); stroke-width: 2.5; }
+.dg-xu-huong .dg-nhan-diem { fill: var(--chu); font-weight: 600; }
+.dg-goi-y { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kc-2); margin: var(--kc-2) 0; }
+.dg-bang-dong td, .dg-bang-dong th { vertical-align: top; }
+.dg-o-nho { max-width: 7rem; }
+.dg-o-ly-do { min-width: 11rem; }
+.dg-cu-so { text-decoration: line-through; color: var(--chu-phu); }
+@media (max-width: 640px) {
+  .dg-o-ly-do { min-width: 8rem; }
+}
