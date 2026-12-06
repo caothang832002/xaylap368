@@ -35,6 +35,7 @@ import { procurementConfig } from '../purchasing/quotation-queries.js';
 import { missingInspectionWarnings, pendingTestInspectionWarnings } from '../purchasing/inspection-calc.js';
 import { normCheck, type NormCheckResult } from './norm-queries.js';
 import { buildPosting, type PostingLine, type VoucherKind } from './stock-calc.js';
+import { kgPerUnit, lengthToQuantity, MASS_UNIT_ERROR } from './steel-calc.js';
 import { canSeeStockPrice, loadBalances, loadVoucher, materialsById, scaled, stockWarehouse, voucherHeaderView, voucherOr404, voucherView, type WarehouseRow } from './stock-queries.js';
 import { onDailyCostSourceChanged } from '../output/daily-unit-cost.js';
 
@@ -54,7 +55,9 @@ const zUnitCost = zMoney.refine((v) => v >= 0n, 'Đơn giá không được âm.
 const LineInput = z.object({
   id: zUuid.optional(),
   vatTuId: zUuid.optional(),
-  soLuong: zQuantity,
+  /** M32-12 (docs/67 mục 4.7): vật tư có đơn trọng ghi số mét dài thay cho số lượng — máy chủ tính số lượng đơn vị chính. */
+  soLuong: zQuantity.optional(),
+  soMetDai: zQuantity.nullable().optional(),
   soLuongChungTu: zQuantity.nullable().optional(),
   donGia: zUnitCost.nullable().optional(),
   soLo: z.string().trim().max(100).nullable().optional(),
@@ -64,7 +67,7 @@ const LineInput = z.object({
   /** M13-5 (docs/49 mục 4.6): phụ tùng xuất cho lệnh sửa chữa, bảo dưỡng của máy (chỉ phiếu xuất đối tượng MAY_THI_CONG). */
   lenhSuaChuaId: zUuid.nullable().optional(),
   ghiChu: z.string().trim().max(500).nullable().optional(),
-});
+}).refine((d) => (d.soLuong !== undefined) !== (d.soMetDai != null), { message: 'Mỗi dòng ghi số lượng, hoặc số mét dài (vật tư có đơn trọng) — không ghi cả hai.', path: ['soLuong'] });
 const VoucherInput = z.object({
   loai: z.enum(KINDS),
   ngay: zDate,
@@ -97,7 +100,7 @@ type ExistingLine = { id: string; materialId: string; unitCost: bigint | null };
 
 interface Prepared {
   header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | 'MAY_THI_CONG' | 'CONG_CU' | null; wbsNodeId: string | null; crewName: string | null; crewId: string | null; machineId: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; inspectionId: string | null; reason: string | null; note: string | null };
-  lines: { materialId: string; quantity: string; documentQuantity: string | null; unitCost: bigint | null; lotNumber: string | null; boqLineKey: string | null; sourceLineId: string | null; purchaseOrderLineId: string | null; workOrderId: string | null; note: string | null; sortOrder: number }[];
+  lines: { materialId: string; quantity: string; documentQuantity: string | null; unitCost: bigint | null; lotNumber: string | null; boqLineKey: string | null; sourceLineId: string | null; purchaseOrderLineId: string | null; workOrderId: string | null; note: string | null; sortOrder: number; inputLengthM: string | null; unitWeightUsed: string | null }[];
 }
 
 // Ảnh phiếu cân, biên bản giao nhận, chứng chỉ chất lượng của lô hàng đính vào phiếu kho (kho công trình).
@@ -763,6 +766,16 @@ export class StockVouchersController {
       if (byOrder && !materialId) return void problems.push(`${at}: phải chỉ ra dòng của đơn mua (dongDonMuaId).`);
       if (!material) return void problems.push(`${at}: không tìm thấy vật tư.`);
       if (!material.active && !existing.some((l) => l.materialId === material.id)) return void problems.push(`${at}: vật tư "${material.name}" đã ngừng dùng.`);
+      // M32-12 (docs/67 mục 4.7 điểm 1): nhập theo mét dài — kg = mét × đơn trọng (tấn = kg ÷ 1.000), làm tròn một lần; chụp đơn trọng.
+      let unitWeightUsed: bigint | null = null;
+      if (d.soMetDai != null) {
+        const weight = material.unitWeightKgPerM ? scaled(material.unitWeightKgPerM) : 0n;
+        if (weight <= 0n) return void problems.push(`${at}: vật tư "${material.name}" chưa có đơn trọng nên không nhập theo mét dài được.`);
+        if (kgPerUnit(material.unit) === null) return void problems.push(`${at}: ${MASS_UNIT_ERROR}`);
+        unitWeightUsed = weight;
+        d.soLuong = lengthToQuantity(d.soMetDai, weight, material.unit);
+      }
+      if (d.soLuong === undefined) return void problems.push(`${at}: phải ghi số lượng.`);
       const zeroOk = kind === 'KIEM_KE' || (kind === 'PHIEU_NHAP' && allowZeroAccepted);
       if (zeroOk ? d.soLuong < 0n : kind === 'DIEU_CHINH' ? d.soLuong === 0n : d.soLuong <= 0n) {
         return void problems.push(`${at}: ${zeroOk ? 'số lượng không được âm' : kind === 'DIEU_CHINH' ? 'số lượng điều chỉnh phải khác 0' : 'số lượng phải lớn hơn 0'}.`);
@@ -792,10 +805,11 @@ export class StockVouchersController {
       lines.push({
         materialId: material.id, quantity: formatQuantity(d.soLuong), documentQuantity: kind === 'PHIEU_NHAP' && d.soLuongChungTu != null ? formatQuantity(d.soLuongChungTu) : null, unitCost,
         lotNumber: d.soLo || null, boqLineKey: d.dongBoqKey ?? null, sourceLineId: kind === 'PHIEU_HOAN' || kind === 'TRA_NCC' ? (d.dongGocId ?? null) : null, purchaseOrderLineId: kind === 'TRA_NCC' ? (retInfo?.purchaseOrderLineId ?? null) : byOrder ? d.dongDonMuaId! : null, workOrderId: kind === 'PHIEU_XUAT' && header.issueTarget === 'MAY_THI_CONG' ? (d.lenhSuaChuaId ?? null) : null, note: d.ghiChu || null, sortOrder: i,
+        inputLengthM: unitWeightUsed !== null && d.soMetDai != null ? formatQuantity(d.soMetDai) : null, unitWeightUsed: unitWeightUsed !== null ? formatQuantity(unitWeightUsed) : null,
       });
     });
     if (kind === 'TRA_NCC' && returnInspection) {
-      problems.push(...(await this.supplierReturnProblems(scoped, returnInspection, input.dong.map((d) => ({ sourceLineId: d.dongGocId ?? null, quantity: d.soLuong })), excludeVoucherId)));
+      problems.push(...(await this.supplierReturnProblems(scoped, returnInspection, input.dong.map((d) => ({ sourceLineId: d.dongGocId ?? null, quantity: d.soLuong ?? 0n })), excludeVoucherId)));
     }
     if (kind === 'KIEM_KE' && new Set(lines.map((l) => l.materialId)).size !== lines.length) problems.push('Phiếu kiểm kê: mỗi vật tư chỉ ghi một dòng.');
     // M31-11b (docs/64 mục 4.7): xuất thành công cụ dụng cụ — vật tư phải gắn loại công cụ; loại theo cái thì số lượng nguyên.
