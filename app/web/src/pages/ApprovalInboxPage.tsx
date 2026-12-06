@@ -8,7 +8,7 @@ import { Status, useLoad } from '../components/common';
 import { Card, DataTable, Kpi, KpiRow, PageHeader, SelectInput, StatusBadge, type Column } from '../components/ui';
 import { formatDate, formatMoney } from '../format';
 import { ApprovalTabs } from '../approvals/ApprovalTabs';
-import { documentPath, waitText, type Inbox, type InboxItem } from '../approvals/model';
+import { documentPath, inboxLevelText, waitText, type Inbox, type InboxItem } from '../approvals/model';
 import { href } from '../router';
 
 interface ProjectOption {
@@ -35,7 +35,8 @@ export function ApprovalInboxPage() {
     { key: 'soTien', header: 'Số tiền', numeric: true, render: (m) => (m.soTien === null ? '—' : formatMoney(m.soTien)) },
     { key: 'nguoiTrinh', header: 'Người trình', render: (m) => `${m.nguoiTrinh.hoTen ?? 'người dùng'} · ${formatDate(m.trinhLuc)}` },
     { key: 'cho', header: 'Chờ', render: (m) => (m.soGioCho >= LONG_WAIT_HOURS ? <StatusBadge tone="cho">{waitText(m.soGioCho)}</StatusBadge> : waitText(m.soGioCho)) },
-    { key: 'cap', header: 'Cấp', render: (m) => `${m.cap}/${m.tongCap}` },
+    // M32-2 (docs/67 mục 6.4): cấp song song ghi nhánh đang chờ tôi và "còn x/y nhánh".
+    { key: 'cap', header: 'Cấp', render: (m) => inboxLevelText(m) },
     { key: 'tuCach', header: 'Tư cách', render: (m) => [m.cuaToi ? 'Của tôi' : '', ...m.thayCho.map((p) => `Thay ${p.hoTen ?? 'người ủy quyền'}`)].filter(Boolean).join('; ') },
     {
       key: 'mo',

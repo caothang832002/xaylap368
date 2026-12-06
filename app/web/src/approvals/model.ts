@@ -26,6 +26,12 @@ export interface InboxItem {
   tongCap: number;
   cuaToi: boolean;
   thayCho: PersonRef[];
+  /** M32-2 (docs/67 mục 6.4): cấp song song — nhánh đang chờ tôi, còn x/y nhánh, câu mô tả cấp do máy chủ ghép. Máy chủ cũ không gửi. */
+  songSong?: boolean;
+  nhanh?: { ma: string; ten: string; cuaToi: boolean; viecKiem: ChecklistItem[] }[];
+  conNhanh?: number | null;
+  tongNhanh?: number | null;
+  moTaCap?: string;
 }
 
 export interface Inbox {
@@ -34,6 +40,24 @@ export interface Inbox {
   muc: InboxItem[];
 }
 
+/** M32-1/M32-2 (docs/67 mục 3.1): một mục việc kiểm của nhánh song song. `lienKet` là mã số liệu đọc sẵn (khối số liệu làm ở M32-2b). */
+export interface ChecklistItem {
+  ma: string;
+  noiDung: string;
+  batBuoc: boolean;
+  lienKet?: string;
+}
+
+export type CheckResult = 'DAT' | 'KHONG_DAT' | 'KHONG_AP_DUNG';
+
+export interface ChecklistResult {
+  ma: string;
+  ketQua: CheckResult;
+  ghiChu?: string | null;
+}
+
+export const CHECK_RESULT_TEXT: Record<CheckResult, string> = { DAT: 'Đạt', KHONG_DAT: 'Không đạt', KHONG_AP_DUNG: 'Không áp dụng' };
+
 /** Một bước đã ghi trong khung Luồng duyệt. */
 export interface FlowStep {
   quyetDinh: 'DUYET' | 'TRA_LAI';
@@ -41,7 +65,33 @@ export interface FlowStep {
   thayCho: PersonRef | null;
   yKien: string | null;
   luc: string;
+  /** M32-1: mã nhánh (bước của cấp song song) và kết quả việc kiểm. */
+  nhanh?: string | null;
+  ketQuaKiem?: ChecklistResult[] | null;
 }
+
+type Waiting = { nguoiDuyet: (PersonRef | null)[]; nguoiDuocUyQuyen: (PersonRef & { thayCho: PersonRef | null })[] };
+
+/** M32-1 (docs/67 mục 4.1 điểm 9): một nhánh của cấp song song trong truy vết. */
+export interface FlowBranch {
+  ma: string;
+  ten: string;
+  vaiTro: string[];
+  phamVi: 'THEO_DU_AN' | 'TOAN_CONG_TY';
+  cach: 'MOT_NGUOI' | 'TAT_CA';
+  soGioNhac: number;
+  viecKiem: ChecklistItem[];
+  trangThai: 'CHO' | 'DA_DUYET' | 'TRA_LAI' | 'CHUA_DEN';
+  buoc: FlowStep[];
+  dangCho: Waiting | null;
+}
+
+export const BRANCH_STATUS: Record<FlowBranch['trangThai'], { text: string; tone: 'cho' | 'dat' | 'loi' | 'nhap' }> = {
+  CHO: { text: 'Đang chờ', tone: 'cho' },
+  DA_DUYET: { text: 'Đã duyệt', tone: 'dat' },
+  TRA_LAI: { text: 'Trả lại', tone: 'loi' },
+  CHUA_DEN: { text: 'Chưa tới', tone: 'nhap' },
+};
 
 export interface FlowLevel {
   cap: number;
@@ -50,7 +100,10 @@ export interface FlowLevel {
   cach: 'MOT_NGUOI' | 'TAT_CA';
   soGioNhac: number;
   buoc: FlowStep[];
-  dangCho: { nguoiDuyet: (PersonRef | null)[]; nguoiDuocUyQuyen: (PersonRef & { thayCho: PersonRef | null })[] } | null;
+  dangCho: Waiting | null;
+  /** M32-1: cấp song song thì `vaiTro` rỗng, các nhánh ở `nhanh`. Máy chủ cũ không gửi. */
+  songSong?: boolean;
+  nhanh?: FlowBranch[] | null;
 }
 
 /** Một lần trình (GET /luong-duyet?loai=&chungTuId=). */
@@ -133,11 +186,35 @@ export function documentPath(loai: string, chungTuId: string, duAnId: string | n
   }
 }
 
-/** Câu tóm tắt "đang chờ ai" của một cấp (gồm người được ủy quyền). */
-export function waitingText(level: FlowLevel): string {
+/** Câu tóm tắt "đang chờ ai" của một cấp hoặc một nhánh (gồm người được ủy quyền). */
+export function waitingText(level: Pick<FlowLevel, 'dangCho'>): string {
   if (!level.dangCho) return '';
   const direct = level.dangCho.nguoiDuyet.filter((p): p is PersonRef => p !== null).map((p) => p.hoTen ?? 'người dùng');
   const delegates = level.dangCho.nguoiDuocUyQuyen.map((d) => `${d.hoTen ?? 'người dùng'} (thay ${d.thayCho?.hoTen ?? 'người ủy quyền'})`);
   const all = [...direct, ...delegates];
   return all.length ? `Đang chờ: ${all.join(', ')}` : 'Chưa có ai duyệt được cấp này — cần gán vai trò hoặc ủy quyền.';
+}
+
+/** M32-2 (docs/67 mục 6.4): cột Cấp ở Chờ tôi duyệt — cấp song song ghi nhánh và "còn x/y nhánh". */
+export function inboxLevelText(m: InboxItem): string {
+  if (!m.songSong) return `${m.cap}/${m.tongCap}`;
+  const mine = (m.nhanh ?? []).map((b) => b.ten).join(', ');
+  return `${m.cap}/${m.tongCap} — nhánh ${mine} (song song, còn ${m.conNhanh ?? '?'}/${m.tongNhanh ?? '?'} nhánh)`;
+}
+
+/**
+ * M32-2 (docs/67 mục 4.1 điểm 3, mục 6.2): kiểm việc kiểm ngay trên màn hình, cùng quy tắc với máy chủ (`checklistProblem`; máy chủ vẫn kiểm lại).
+ * Trả câu lỗi, hoặc null khi gửi được. Mục bỏ trống không gửi lên.
+ * - Duyệt: mọi mục bắt buộc phải có kết quả; có mục "Không đạt" thì chỉ trả lại được.
+ * - "Không áp dụng" phải kèm ghi chú (cả khi trả lại).
+ * - Trả lại: bắt buộc ý kiến; không bắt buộc ghi đủ việc kiểm.
+ */
+export function branchDecisionProblem(items: readonly ChecklistItem[], results: readonly ChecklistResult[], decision: 'DUYET' | 'TRA_LAI', comment: string): string | null {
+  for (const r of results) {
+    if (r.ketQua === 'KHONG_AP_DUNG' && !r.ghiChu?.trim()) return `Mục "${items.find((i) => i.ma === r.ma)?.noiDung ?? r.ma}" ghi "Không áp dụng" phải kèm ghi chú.`;
+  }
+  if (decision === 'TRA_LAI') return comment.trim() ? null : 'Trả lại phải ghi ý kiến.';
+  if (results.some((r) => r.ketQua === 'KHONG_DAT')) return 'Có mục "Không đạt" nên chỉ trả lại được, không duyệt được.';
+  const missing = items.filter((i) => i.batBuoc && !results.some((r) => r.ma === i.ma));
+  return missing.length ? `Chưa ghi kết quả mục bắt buộc: ${missing.map((i) => i.noiDung).join('; ')}.` : null;
 }
