@@ -94,6 +94,8 @@ export interface StoreDocType {
 
 export interface StoreConfig {
   loaiHoSo: StoreDocType[];
+  /** Cấu hình chung `khoHoSo` (M28-9b dùng `chiaSeToiDaNgay` cho gợi ý hạn chia sẻ). */
+  chung?: { chiaSeToiDaNgay?: number };
   phapLy: { nhacBiMatNhaNuoc: string; nhacKySo: string };
 }
 
@@ -309,3 +311,55 @@ export const DRAFT_TO_DOCUMENT_FIELD: Record<string, 'soVanBan' | 'ngayVanBan' |
   trichYeu: 'trichYeu',
   nguoiKy: 'nguoiKy',
 };
+
+// ---------------------------------------------------------------- M28-9b: chỉ định, chia sẻ, quyền thư mục (docs/61 mục 3.1, 3.3, 3.9, 5)
+
+/** Người trong ô chọn (máy chủ chỉ trả mã, họ tên, mã vai trò của người trong phạm vi). */
+export interface PickablePerson {
+  id: string;
+  hoTen: string;
+  vaiTro: string[];
+}
+
+/** Quyền thư mục và các lựa chọn, từ `GET /kho-ho-so/thu-muc/:id/quyen`. */
+export interface FolderRights {
+  thuMucId: string;
+  quyenXem: string | null;
+  vaiTroTaiLen: string[];
+  luaChonQuyen: string[];
+  luaChonVaiTro: string[];
+}
+
+/** Ngày (YYYY-MM-DD) → cuối ngày giờ Việt Nam, để hạn chỉ định, hạn chia sẻ tính trọn ngày đã chọn. */
+export function endOfDayVn(date: string): string {
+  return `${date}T23:59:59+07:00`;
+}
+
+/** Ngày hôm nay cộng `days` ngày, theo giờ Việt Nam, dạng YYYY-MM-DD cho ô ngày. */
+export function vnDatePlus(days: number, now = new Date()): string {
+  const vn = new Date(now.getTime() + 7 * 60 * 60 * 1000 + days * 24 * 60 * 60 * 1000);
+  return vn.toISOString().slice(0, 10);
+}
+
+/** Thư mục chuyển vào được: bỏ chính nó, thư mục con cháu của nó và thư mục tự gom (máy chủ cũng chặn). */
+export function moveTargets(folders: readonly StoreFolder[], folderId: string): (StoreFolder & { cap: number })[] {
+  const blocked = new Set([folderId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const folder of folders) {
+      if (folder.chaId && blocked.has(folder.chaId) && !blocked.has(folder.id)) {
+        blocked.add(folder.id);
+        grew = true;
+      }
+    }
+  }
+  return orderedStoreFolders(folders).filter((folder) => !blocked.has(folder.id) && folder.loai !== 'TU_GOM');
+}
+
+/** Có hiện nút chia sẻ ra ngoài không (máy chủ vẫn kiểm): MAT không bao giờ; HAN_CHE cần quản lý kho; còn lại quyền chia sẻ hoặc quản lý. */
+export function canShareOut(doMat: string, canShare: boolean, canManage: boolean): boolean {
+  if (doMat === 'MAT') return false;
+  if (doMat === 'HAN_CHE') return canManage;
+  return canShare || canManage;
+}

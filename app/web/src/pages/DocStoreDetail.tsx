@@ -5,13 +5,14 @@
 import { useEffect, useState } from 'react';
 import { api, downloadFile, getToken } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
-import { Button, Card, Collapsible, DataTable, DateInput, Dialog, Notice, SelectInput, Skeleton, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
+import { Button, Card, CheckInput, Collapsible, DataTable, DateInput, Dialog, Notice, SelectInput, Skeleton, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
 import {
-  confidenceTone, confidencePercent, confidentialityTone, CONFIDENTIALITY_LABELS, DISPOSAL_LABELS, DRAFT_FIELD_LABELS, DRAFT_TO_DOCUMENT_FIELD, fileSizeLabel, issueStateText,
+  canShareOut, confidenceTone, confidencePercent, endOfDayVn, vnDatePlus, confidentialityTone, CONFIDENTIALITY_LABELS, DISPOSAL_LABELS, DRAFT_FIELD_LABELS, DRAFT_TO_DOCUMENT_FIELD, fileSizeLabel, issueStateText,
   previewKindOf, previewVersion, STATUS_LABELS, storeDateText, textStatusLabel,
-  type DraftOutput, type StoreConfig, type StoreDocument, type StoreFolderContent, type StoreVersion,
+  type DraftOutput, type PickablePerson, type StoreConfig, type StoreDocument, type StoreFolderContent, type StoreVersion,
 } from '../docstore/model';
 import { formatDate } from '../format';
+import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 
 const BASE = '/kho-ho-so/tai-lieu';
@@ -354,7 +355,114 @@ interface Grant { id: string; nguoiDung: string | null; quyen: string; lyDo: str
 interface Share { id: string; nguoiDung: string | null; choTai: boolean; lyDo: string; hetHan: string; soLanMo: number; conHieuLuc: boolean }
 interface HistoryRow { hanhDong: string; luc: string; nguoi: string | null }
 
-function Grants({ documentId, canManage }: { documentId: string; canManage: boolean }) {
+/**
+ * M28-9b: ô chọn người — gõ họ tên để lọc, máy chủ chỉ trả người trong phạm vi của tài liệu (tối đa 50 người).
+ * `url` là đường dẫn danh sách (chỉ định: nội bộ; chia sẻ: tài khoản ngoài).
+ */
+function PersonPicker({ url, value, onChange, label }: { url: string; value: string; onChange: (id: string) => void; label: string }) {
+  const [q, setQ] = useState('');
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(typed.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const people = useLoad(() => api.get<PickablePerson[]>(`${url}${q ? `&q=${encodeURIComponent(q)}` : ''}`), [url, q]);
+  const rows = people.data ?? [];
+  return (
+    <>
+      <TextInput label="Tìm theo họ tên" value={typed} onChange={(event) => setTyped(event.target.value)} hint="Chỉ hiện người trong phạm vi của tài liệu." />
+      {people.error ? <Notice tone="loi">{people.error}</Notice> : (
+        <SelectInput label={label} required value={value} onChange={(event) => onChange(event.target.value)} hint={people.loading ? 'Đang tải danh sách…' : rows.length === 0 ? 'Không có ai phù hợp.' : undefined}>
+          <option value="">— Chọn người —</option>
+          {rows.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.hoTen}{person.vaiTro.length ? ` (${person.vaiTro.map((code) => ROLE_LABELS[code] ?? code).join(', ')})` : ''}
+            </option>
+          ))}
+        </SelectInput>
+      )}
+    </>
+  );
+}
+
+/** M28-9b (docs/61 mục 3.3, 4.10): chỉ định người trong công ty xem tài liệu — bắt buộc lý do, hạn tùy chọn; máy chủ ghi nhật ký thay đổi. */
+export function GrantDialog({ documentId, onClose, onDone }: { documentId: string; onClose: () => void; onDone: () => void }) {
+  const [nguoi, setNguoi] = useState('');
+  const [quyen, setQuyen] = useState<'XEM' | 'XEM_TAI'>('XEM');
+  const [lyDo, setLyDo] = useState('');
+  const [han, setHan] = useState('');
+  return (
+    <Dialog
+      open
+      title="Chỉ định người xem"
+      onClose={onClose}
+      footer={(
+        <ActionButton
+          action={async () => {
+            if (!nguoi) throw new Error('Cần chọn người được chỉ định.');
+            if (!lyDo.trim()) throw new Error('Phải ghi lý do chỉ định.');
+            return api.post('/kho-ho-so/chi-dinh', { taiLieuId: documentId, nguoiDungId: nguoi, quyen, lyDo: lyDo.trim(), hetHan: han ? endOfDayVn(han) : undefined });
+          }}
+          onDone={() => {
+            onDone();
+            onClose();
+          }}
+        >
+          Chỉ định
+        </ActionButton>
+      )}
+    >
+      <PersonPicker url={`/kho-ho-so/nguoi-chon?taiLieuId=${documentId}`} value={nguoi} onChange={setNguoi} label="Người được chỉ định" />
+      <SelectInput label="Quyền" value={quyen} onChange={(event) => setQuyen(event.target.value as 'XEM' | 'XEM_TAI')}>
+        <option value="XEM">Chỉ xem</option>
+        <option value="XEM_TAI">Xem và tải</option>
+      </SelectInput>
+      <DateInput label="Hết hạn" value={han} onChange={(event) => setHan(event.target.value)} hint="Để trống nếu không hạn. Hết ngày đã chọn thì thôi xem." />
+      <TextArea label="Lý do" required value={lyDo} onChange={(event) => setLyDo(event.target.value)} />
+    </Dialog>
+  );
+}
+
+/** M28-9b (docs/61 mục 3.9): chia sẻ cho tài khoản ngoài — bắt buộc hạn (không quá số ngày cấu hình) và lý do; không có liên kết công khai. */
+export function ShareDialog({ documentId, maxDays, canDownload, onClose, onDone }: { documentId: string; maxDays: number | null; canDownload: boolean; onClose: () => void; onDone: () => void }) {
+  const [nguoi, setNguoi] = useState('');
+  const [choTai, setChoTai] = useState(false);
+  const [lyDo, setLyDo] = useState('');
+  const [han, setHan] = useState(() => vnDatePlus(Math.min(7, maxDays ?? 7)));
+  return (
+    <Dialog
+      open
+      title="Chia sẻ ra ngoài"
+      onClose={onClose}
+      footer={(
+        <ActionButton
+          action={async () => {
+            if (!nguoi) throw new Error('Cần chọn tài khoản ngoài nhận chia sẻ.');
+            if (!han) throw new Error('Phải ghi hạn chia sẻ.');
+            if (!lyDo.trim()) throw new Error('Phải ghi lý do chia sẻ.');
+            return api.post('/kho-ho-so/chia-se', { taiLieuId: documentId, nguoiDungId: nguoi, choTai, hetHan: endOfDayVn(han), lyDo: lyDo.trim() });
+          }}
+          onDone={() => {
+            onDone();
+            onClose();
+          }}
+        >
+          Chia sẻ
+        </ActionButton>
+      )}
+    >
+      <PersonPicker url={`/kho-ho-so/nguoi-nhan-chia-se?taiLieuId=${documentId}`} value={nguoi} onChange={setNguoi} label="Tài khoản ngoài" />
+      <DateInput label="Hết hạn" required value={han} onChange={(event) => setHan(event.target.value)} hint={maxDays ? `Tối đa ${maxDays} ngày kể từ hôm nay.` : undefined} />
+      {canDownload && <CheckInput checked={choTai} onChange={(event) => setChoTai(event.target.checked)}>Cho tải tệp (không chọn thì chỉ xem trực tuyến)</CheckInput>}
+      <TextArea label="Lý do" required value={lyDo} onChange={(event) => setLyDo(event.target.value)} />
+    </Dialog>
+  );
+}
+
+function Grants({ document, canManage, canShare, maxShareDays }: { document: StoreDocument; canManage: boolean; canShare: boolean; maxShareDays: number | null }) {
+  const documentId = document.id;
+  const [open, setOpen] = useState<'chi-dinh' | 'chia-se' | null>(null);
+  const shareable = canShareOut(document.doMat, canShare, canManage);
   const grants = useLoad(() => (canManage ? api.get<Grant[]>(`/kho-ho-so/chi-dinh?taiLieuId=${documentId}`) : Promise.resolve([] as Grant[])), [documentId, canManage]);
   const shares = useLoad(() => api.get<Share[]>(`/kho-ho-so/chia-se?taiLieuId=${documentId}`).catch(() => [] as Share[]), [documentId]);
   const grantColumns: Column<Grant>[] = [
@@ -386,13 +494,16 @@ function Grants({ documentId, canManage }: { documentId: string; canManage: bool
   return (
     <>
       {canManage && (
-        <Card title="Người được chỉ định xem">
+        <Card title="Người được chỉ định xem" actions={<Button variant="phu" small onClick={() => setOpen('chi-dinh')}>Chỉ định người xem</Button>}>
           <Status state={grants}>{(rows) => <DataTable caption="Người được chỉ định" columns={grantColumns} rows={rows} rowKey={(row) => row.id} empty={{ title: 'Chưa chỉ định ai.' }} />}</Status>
         </Card>
       )}
-      <Card title="Chia sẻ cho tài khoản ngoài">
+      <Card title="Chia sẻ cho tài khoản ngoài" actions={shareable ? <Button variant="phu" small onClick={() => setOpen('chia-se')}>Chia sẻ ra ngoài</Button> : undefined}>
+        {document.doMat === 'MAT' && <Notice passive tone="cho">Tài liệu mật không chia sẻ ra ngoài được.</Notice>}
         <Status state={shares}>{(rows) => <DataTable caption="Chia sẻ ra ngoài" columns={shareColumns} rows={rows} rowKey={(row) => row.id} empty={{ title: 'Chưa chia sẻ ra ngoài.' }} />}</Status>
       </Card>
+      {open === 'chi-dinh' && <GrantDialog documentId={documentId} onClose={() => setOpen(null)} onDone={grants.reload} />}
+      {open === 'chia-se' && <ShareDialog documentId={documentId} maxDays={maxShareDays} canDownload={document.duocTai !== false} onClose={() => setOpen(null)} onDone={shares.reload} />}
     </>
   );
 }
@@ -412,6 +523,7 @@ export function DocStoreDetail({ documentId, backPath, config, initialPage, init
   const canEdit = usePermission('KHO_HO_SO_SUA', 'BAT_KY');
   const canIssue = usePermission('KHO_HO_SO_BAN_HANH', 'BAT_KY');
   const canManage = usePermission('KHO_HO_SO_QUAN_LY', 'BAT_KY');
+  const canShare = usePermission('KHO_HO_SO_CHIA_SE', 'BAT_KY');
   const [dialog, setDialog] = useState<'sua' | 'phien-ban' | 'thay-the' | 'giu' | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [signNotice, setSignNotice] = useState<string | null>(null);
@@ -506,7 +618,7 @@ export function DocStoreDetail({ documentId, backPath, config, initialPage, init
             <Card title="Các phiên bản">
               <DataTable caption="Các phiên bản" columns={versionColumns} rows={[...document.phienBan].sort((a, b) => b.so - a.so)} rowKey={(row) => row.id} empty={{ title: 'Chưa có phiên bản.' }} />
             </Card>
-            <Grants documentId={document.id} canManage={canManage} />
+            <Grants document={document} canManage={canManage} canShare={canShare} maxShareDays={config?.chung?.chiaSeToiDaNgay ?? null} />
             <Collapsible title="Lịch sử">
               <History documentId={document.id} />
             </Collapsible>

@@ -44,6 +44,7 @@ import type { UploadedBlob } from '../dossiers/store-file.js';
 import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
 import { checkStoreFile, computeRetentionUntil, markDueDocuments, retentionAnchors, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import { buildStoreZip } from './store-zip.js';
+import { INTERNAL_ROLES, pickablePeople } from './people.js';
 import { DEFAULT_TRICH_CHU_CONFIG, trichChuConfig } from './text-extract/config.js';
 import { DEFAULT_TIM_THEO_NGHIA, timTheoNghiaConfig } from './semantic/config.js';
 import { logConfidentialDocument } from './access-log.js';
@@ -1164,6 +1165,42 @@ export class DocStoreController {
       return result;
     });
     return this.viewGrant(updated);
+  }
+
+  /**
+   * M28-9b (docs/61 mục 3.3, 4.9, 5): người có thể chỉ định xem một tài liệu, thư mục — cho ô chọn người ở màn hình chi tiết.
+   * Không đòi quyền quản lý người dùng (`/nguoi-dung`), nhưng chỉ người được chỉ định (KHO_HO_SO_QUAN_LY của phạm vi) mới gọi được,
+   * và chỉ trả người trong phạm vi: tài khoản nội bộ còn hoạt động; phạm vi dự án thì chỉ người có vai trò ở dự án đó hoặc toàn công ty.
+   * Chỉ trả mã, họ tên, mã vai trò — không trả tên đăng nhập, liên lạc. Tối đa 50 người, lọc theo `q` (họ tên).
+   */
+  @Get('kho-ho-so/nguoi-chon')
+  async grantCandidates(@CurrentUser() me: UserContext, @Query('taiLieuId') taiLieuId?: string, @Query('thuMucId') thuMucId?: string, @Query('q') q?: string) {
+    if (Boolean(taiLieuId) === Boolean(thuMucId)) throw new BadRequestException('Cần đúng một trong taiLieuId, thuMucId.');
+    if (taiLieuId) uuidOr404(taiLieuId, DOCUMENT_MISSING);
+    if (thuMucId) uuidOr404(thuMucId, FOLDER_MISSING);
+    const target = await this.targetOf(me, { taiLieuId, thuMucId });
+    if (!this.canManage(me, target)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_QUAN_LY).');
+    return pickablePeople(this.prisma, {
+      external: false,
+      excludeUserId: me.userId,
+      projectId: target.scope === 'DU_AN' ? target.projectId : null,
+      roles: null,
+      q,
+    });
+  }
+
+  /** M28-9b (docs/61 mục 3.1, 5): quyền thư mục hiện tại và các lựa chọn (quyền xem, vai trò tải lên) cho hộp Quyền thư mục. */
+  @Get('kho-ho-so/thu-muc/:folderId/quyen')
+  async folderRights(@CurrentUser() me: UserContext, @Param('folderId') folderId: string) {
+    requirePermission(me, 'KHO_HO_SO_QUAN_LY', null);
+    const { folder } = await this.folderContext(me, folderId);
+    return {
+      thuMucId: folder.id,
+      quyenXem: folder.requiredPermission,
+      vaiTroTaiLen: folder.uploadRoles,
+      luaChonQuyen: [...PERMISSIONS],
+      luaChonVaiTro: INTERNAL_ROLES,
+    };
   }
 
   // ---------------------------------------------------------------- quản trị
