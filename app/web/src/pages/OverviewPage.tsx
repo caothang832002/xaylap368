@@ -20,6 +20,8 @@ import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey
 import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
+import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
+import { RegionFilter } from '../org/RegionFilter';
 import { FieldPhotoBrowser } from './FieldPhotoPage';
 import { KpiCurrentPanel } from './KpiEditors';
 import { OverviewDashboardV2 } from './OverviewDashboardV2';
@@ -46,7 +48,10 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
     [],
   );
   const phaseQuery = phase ? `giaiDoan=${encodeURIComponent(phase)}` : '';
-  const overview = useLoad(() => api.get<Overview>(`/tong-quan${phaseQuery ? `?${phaseQuery}` : ''}`), [phase]);
+  // M32-4 (docs/67 mục 6.6): bộ lọc Khu vực, Đội cho bảng tổng quan (máy chủ chỉ thu hẹp trong phạm vi người xem).
+  const [unitFilter, setUnitFilter] = useState<UnitFilter>(EMPTY_UNIT_FILTER);
+  const overviewQuery = new URLSearchParams([...(phase ? [['giaiDoan', phase]] : []), ...unitFilterParams(unitFilter)]).toString();
+  const overview = useLoad(() => api.get<Overview>(`/tong-quan${overviewQuery ? `?${overviewQuery}` : ''}`), [overviewQuery]);
   const needsSupplement = tab === 'tien' || tab === 'thi-cong';
   const supplement = useLoad(
     () => (needsSupplement ? api.get<OverviewSupplement>(`/tong-quan/bo-sung?soNgay=${days}${phaseQuery ? `&${phaseQuery}` : ''}`) : Promise.resolve(null)),
@@ -62,6 +67,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
           {phases.map((item) => <option key={item.ma} value={item.ma}>{item.ten}</option>)}
         </SelectInput>
       )}
+      <RegionFilter row value={unitFilter} onChange={setUnitFilter} />
       <Tabs label="Các phần của tổng quan" active={tab} items={OVERVIEW_TABS.map(([id, label]) => ({ id, label, href: href(id === 'tien' ? 'tong-quan' : `tong-quan/${id}`) }))} />
       {tab === 'anh' && <FieldPhotoBrowser />}
       {tab === 'vat-tu' && <MaterialsPanel phase={phase} />}

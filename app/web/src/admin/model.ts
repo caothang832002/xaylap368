@@ -9,9 +9,9 @@ import { canDo, type Me } from '../components/common';
 // M24-8 (docs/57 mục 6.2): thẻ "Camera" cho người có CAMERA_CAU_HINH.
 // M23-9 (docs/56 mục 6.3): thẻ "An toàn" cho người có AN_TOAN_CAU_HINH.
 // M21-11b (docs/54 mục 6.5): thẻ "Sản lượng" (cấu hình sanLuong, hao hụt cho phép) cho người có SAN_LUONG_CAU_HINH.
-export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von', 'ho-so-mau', 'san-luong', 'tro-ly', 'camera', 'lien-lac', 'an-toan', 'chat-luong', 'kho-ho-so', 'cong-viec-lich', 'danh-gia-thau-phu'] as const;
+export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von', 'ho-so-mau', 'san-luong', 'tro-ly', 'camera', 'lien-lac', 'an-toan', 'chat-luong', 'kho-ho-so', 'cong-viec-lich', 'danh-gia-thau-phu', 'to-chuc'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
-export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết', 'ho-so-mau': 'Hồ sơ mẫu', 'san-luong': 'Sản lượng', 'tro-ly': 'Trợ lý AI', camera: 'Camera', 'lien-lac': 'Liên lạc', 'an-toan': 'An toàn', 'chat-luong': 'Chất lượng', 'kho-ho-so': 'Kho hồ sơ', 'cong-viec-lich': 'Công việc và lịch', 'danh-gia-thau-phu': 'Đánh giá thầu phụ' };
+export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết', 'ho-so-mau': 'Hồ sơ mẫu', 'san-luong': 'Sản lượng', 'tro-ly': 'Trợ lý AI', camera: 'Camera', 'lien-lac': 'Liên lạc', 'an-toan': 'An toàn', 'chat-luong': 'Chất lượng', 'kho-ho-so': 'Kho hồ sơ', 'cong-viec-lich': 'Công việc và lịch', 'danh-gia-thau-phu': 'Đánh giá thầu phụ', 'to-chuc': 'Tổ chức' };
 /** Quyền cần có (toàn công ty) để mở từng thẻ. */
 export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'nguoi-dung': 'NGUOI_DUNG_QUAN_LY',
@@ -43,8 +43,10 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   // M31-9 (docs/64 mục 5, 6.7): điểm đối tác và cấu hình đánh giá thầu phụ. Người xem điểm (THAU_PHU_DANH_GIA_XEM) mở được thẻ; chỉ người có
   // THAU_PHU_DANH_GIA_CAU_HINH mới lập phiên bản cấu hình mới (máy chủ kiểm). Quyền xem gán theo dự án nên thẻ hiện khi có ở ít nhất một dự án.
   'danh-gia-thau-phu': 'THAU_PHU_DANH_GIA_XEM',
+  // M32-4 (docs/67 mục 5, 6.5): cây tổ chức, khu vực, đội, gắn dự án — quyền sửa danh mục toàn công ty (máy chủ dùng lại DANH_MUC_SUA).
+  'to-chuc': 'DANH_MUC_SUA',
 };
-export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH', 'HO_SO_MAU_SUA', 'SAN_LUONG_CAU_HINH', 'AI_QUAN_TRI', 'CAMERA_CAU_HINH', 'LIEN_LAC_CAU_HINH', 'AN_TOAN_CAU_HINH', 'CHAT_LUONG_MAU', 'KHO_HO_SO_CAU_HINH', 'LICH_CAU_HINH', 'THAU_PHU_DANH_GIA_XEM', 'THAU_PHU_DANH_GIA_CAU_HINH'];
+export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH', 'HO_SO_MAU_SUA', 'SAN_LUONG_CAU_HINH', 'AI_QUAN_TRI', 'CAMERA_CAU_HINH', 'LIEN_LAC_CAU_HINH', 'AN_TOAN_CAU_HINH', 'CHAT_LUONG_MAU', 'KHO_HO_SO_CAU_HINH', 'LICH_CAU_HINH', 'THAU_PHU_DANH_GIA_XEM', 'THAU_PHU_DANH_GIA_CAU_HINH', 'DANH_MUC_SUA'];
 /** Thẻ mở được khi có quyền ở ít nhất một dự án (không bắt buộc quyền toàn công ty). */
 export const ADMIN_TAB_ANY_PROJECT: ReadonlySet<AdminTab> = new Set<AdminTab>(['chat-luong', 'danh-gia-thau-phu']);
 
@@ -65,6 +67,8 @@ export interface RoleRow {
   id: string;
   role: string;
   projectId: string | null;
+  /** M32-3: vai trò gán theo khu vực hoặc đội thi công (không cùng có với projectId). Máy chủ cũ không gửi. */
+  orgUnitId?: string | null;
 }
 
 export interface UserRow {
@@ -151,7 +155,9 @@ export function accessLogQuery(filters: AccessLogFilters, page: number): string 
 }
 
 /** Phạm vi của một vai trò: mã dự án, hoặc "Toàn công ty". */
-export function scopeText(projectId: string | null, projects: readonly ProjectOption[]): string {
+export function scopeText(projectId: string | null, projects: readonly ProjectOption[], unitName?: string | null): string {
+  // M32-4: vai trò gán theo khu vực/đội hiện tên đơn vị.
+  if (unitName) return `Theo ${unitName}`;
   if (projectId === null) return 'Toàn công ty';
   return projects.find((p) => p.id === projectId)?.code ?? 'Dự án khác';
 }
