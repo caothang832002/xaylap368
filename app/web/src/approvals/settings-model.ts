@@ -50,6 +50,39 @@ export type Condition =
 export type ApproverKind = 'VAI_TRO' | 'TRUONG_DON_VI_NHAN_VIEN';
 export const isPersonLevel = (l: { nguoiDuyet?: ApproverKind }) => l.nguoiDuyet === 'TRUONG_DON_VI_NHAN_VIEN';
 
+/** M32-1/M32-2b (docs/67 mục 3.1): mã số liệu đọc sẵn của việc kiểm — danh sách cố định của máy chủ (`CHECKLIST_LINKS`). */
+export const CHECKLIST_LINKS = ['CONG_NO_NCC', 'TAM_UNG_HOP_DONG', 'HOA_DON', 'HO_SO_THANH_TOAN'] as const;
+export type ChecklistLink = (typeof CHECKLIST_LINKS)[number];
+export const CHECKLIST_LINK_NAMES: Record<ChecklistLink, string> = {
+  CONG_NO_NCC: 'Công nợ nhà cung cấp',
+  TAM_UNG_HOP_DONG: 'Dư tạm ứng của hợp đồng',
+  HOA_DON: 'Hóa đơn gắn chứng từ',
+  HO_SO_THANH_TOAN: 'Bộ hồ sơ thanh toán của kỳ',
+};
+/** Giới hạn khớp máy chủ (`MAX_BRANCHES`, `MAX_CHECKLIST_ITEMS`, `BRANCH_CODE_RE` trong approval-calc.ts). */
+export const MAX_BRANCHES = 6;
+export const MAX_CHECKLIST_ITEMS = 20;
+export const BRANCH_CODE_RE = /^[A-Z0-9_]{1,20}$/;
+
+export interface ChecklistItem {
+  ma: string;
+  noiDung: string;
+  batBuoc: boolean;
+  lienKet?: ChecklistLink;
+}
+
+/** M32-2b: một nhánh của cấp song song (docs/67 mục 3.1). */
+export interface Branch {
+  ma: string;
+  ten: string;
+  nguoiDuyet?: ApproverKind;
+  vaiTro: string[];
+  phamVi: 'THEO_DU_AN' | 'TOAN_CONG_TY';
+  cach: 'MOT_NGUOI' | 'TAT_CA';
+  soGioNhac: number;
+  viecKiem: ChecklistItem[];
+}
+
 export interface Level {
   cap: number;
   nguoiDuyet?: ApproverKind;
@@ -57,7 +90,11 @@ export interface Level {
   phamVi: 'THEO_DU_AN' | 'TOAN_CONG_TY';
   cach: 'MOT_NGUOI' | 'TAT_CA';
   soGioNhac: number;
+  /** M32-1: có giá trị = cấp song song (mọi nhánh duyệt mới sang cấp sau); vai trò của cấp để trống. */
+  nhanh?: Branch[];
 }
+
+export const isParallelLevel = (l: Pick<Level, 'nhanh'>): l is Level & { nhanh: Branch[] } => Array.isArray(l.nhanh) && l.nhanh.length > 0;
 
 export interface Tier {
   bac: number;
@@ -105,8 +142,12 @@ export interface PreviewResult {
   bac: number;
   dieuKien: Condition[];
   giaHopDong: string | null;
-  cap: (Level & { nguoiDuyetDuoc: { id: string; hoTen: string | null }[] | null })[];
+  cap: (Omit<Level, 'nhanh'> & { nguoiDuyetDuoc: PersonLite[] | null; nhanh?: PreviewBranch[] })[];
 }
+
+export type PersonLite = { id: string; hoTen: string | null };
+/** M32-2b: nhánh trong kết quả xem trước — người duyệt được (null khi chưa chọn dự án mà nhánh theo dự án) và cảnh báo nhánh không ai giữ. */
+export type PreviewBranch = Branch & { nguoiDuyetDuoc: PersonLite[] | null; canhBao: string | null };
 
 export const POLICY_STATUS: Record<PolicyStatus, { text: string; tone: 'nhap' | 'cho' | 'dat' | 'loi' }> = {
   NHAP: { text: 'Nháp', tone: 'nhap' },
@@ -142,7 +183,15 @@ export function tierConditionText(t: Pick<Tier, 'dieuKien'>): string {
   return t.dieuKien.length ? `Khi ${t.dieuKien.map(conditionText).join(' hoặc ')}` : 'Mọi trường hợp còn lại';
 }
 
+/** Câu đọc của một nhánh: "Phòng tài chính (Kế toán trưởng — người có vai trò toàn công ty, một người, nhắc sau 24 giờ; 2 mục việc kiểm)". */
+export function branchText(b: Branch): string {
+  const who = isPersonLevel(b) ? 'trưởng đơn vị của nhân viên' : `${roleNames(b.vaiTro)} — ${b.phamVi === 'THEO_DU_AN' ? 'người có vai trò ở dự án của chứng từ' : 'người có vai trò toàn công ty'}`;
+  const checks = b.viecKiem.length ? `; ${b.viecKiem.length} mục việc kiểm` : '';
+  return `${b.ten} (${who}, ${b.cach === 'TAT_CA' ? 'cần tất cả' : 'một người'}, nhắc sau ${b.soGioNhac} giờ${checks})`;
+}
+
 export function levelText(l: Level): string {
+  if (isParallelLevel(l)) return `Cấp ${l.cap}: song song ${l.nhanh.length} nhánh, mọi nhánh duyệt mới sang cấp sau — ${l.nhanh.map(branchText).join(' ∥ ')}`;
   const scope = l.phamVi === 'THEO_DU_AN' ? 'người có vai trò ở dự án của chứng từ' : 'người có vai trò toàn công ty';
   const mode = l.cach === 'TAT_CA' ? 'cần tất cả' : 'một người';
   if (isPersonLevel(l)) return `Cấp ${l.cap}: trưởng đơn vị của nhân viên (đơn vị của nhân viên, không có thì đơn vị cha gần nhất; xác định lúc trình; nhắc sau ${l.soGioNhac} giờ)`;
@@ -160,12 +209,34 @@ export interface ConditionDraft {
   thuoc: string[];
 }
 
-export interface LevelDraft {
+export interface ChecklistDraft {
+  ma: string;
+  noiDung: string;
+  batBuoc: boolean;
+  /** '' = không gắn số liệu. */
+  lienKet: ChecklistLink | '';
+}
+
+export interface BranchDraft {
+  ma: string;
+  ten: string;
   nguoiDuyet: ApproverKind;
   vaiTro: string[];
   phamVi: Level['phamVi'];
   cach: Level['cach'];
   soGioNhac: string;
+  viecKiem: ChecklistDraft[];
+}
+
+export interface LevelDraft {
+  /** M32-2b: kiểu cấp — "Thường" (như trước) hoặc "Song song" (bảng nhánh). */
+  kieu: 'THUONG' | 'SONG_SONG';
+  nguoiDuyet: ApproverKind;
+  vaiTro: string[];
+  phamVi: Level['phamVi'];
+  cach: Level['cach'];
+  soGioNhac: string;
+  nhanh: BranchDraft[];
 }
 
 export interface TierDraft {
@@ -184,7 +255,32 @@ export interface PolicyDraft {
 const moneyShown = (v: string | null | undefined) => (v == null ? '' : formatMoney(v));
 
 export const emptyCondition = (): ConditionDraft => ({ loai: 'SO_TIEN', tu: '', den: '', phanTram: '', soNgay: '', thuoc: [] });
-export const emptyLevel = (): LevelDraft => ({ nguoiDuyet: 'VAI_TRO', vaiTro: ['GIAM_DOC_DU_AN'], phamVi: 'THEO_DU_AN', cach: 'MOT_NGUOI', soGioNhac: '24' });
+export const emptyLevel = (): LevelDraft => ({ kieu: 'THUONG', nguoiDuyet: 'VAI_TRO', vaiTro: ['GIAM_DOC_DU_AN'], phamVi: 'THEO_DU_AN', cach: 'MOT_NGUOI', soGioNhac: '24', nhanh: [] });
+/** Nhánh mới thứ n (1, 2, …): mã gợi ý NHANH_n, người dùng sửa. */
+export const emptyBranch = (n: number): BranchDraft => ({ ma: `NHANH_${n}`, ten: `Nhánh ${n}`, nguoiDuyet: 'VAI_TRO', vaiTro: [], phamVi: 'THEO_DU_AN', cach: 'MOT_NGUOI', soGioNhac: '24', viecKiem: [] });
+export const emptyChecklistItem = (n: number): ChecklistDraft => ({ ma: `KIEM_${n}`, noiDung: '', batBuoc: true, lienKet: '' });
+
+/** Đổi chỗ phần tử i với phần tử kề trên (-1) hoặc kề dưới (+1); ra ngoài danh sách thì giữ nguyên. */
+export function moveItem<T>(list: readonly T[], i: number, dir: -1 | 1): T[] {
+  const j = i + dir;
+  if (i < 0 || i >= list.length || j < 0 || j >= list.length) return [...list];
+  const out = [...list];
+  [out[i], out[j]] = [out[j]!, out[i]!];
+  return out;
+}
+
+/** Chuyển kiểu cấp: sang song song mà chưa có nhánh thì tạo sẵn 2 nhánh (nhánh 1 lấy vai trò đang chọn của cấp); về thường giữ vai trò của cấp. */
+export function switchLevelKind(l: LevelDraft, kieu: LevelDraft['kieu']): LevelDraft {
+  if (kieu === l.kieu) return l;
+  if (kieu === 'THUONG') return { ...l, kieu, vaiTro: l.vaiTro.length ? l.vaiTro : (l.nhanh[0]?.vaiTro ?? []) };
+  const nhanh = l.nhanh.length >= 2 ? l.nhanh : [{ ...emptyBranch(1), vaiTro: l.nguoiDuyet === 'VAI_TRO' ? [...l.vaiTro] : [] }, emptyBranch(2)];
+  return { ...l, kieu, nguoiDuyet: 'VAI_TRO', nhanh };
+}
+
+const branchDraft = (b: Branch): BranchDraft => ({
+  ma: b.ma, ten: b.ten, nguoiDuyet: b.nguoiDuyet ?? 'VAI_TRO', vaiTro: [...b.vaiTro], phamVi: b.phamVi, cach: b.cach, soGioNhac: String(b.soGioNhac),
+  viecKiem: b.viecKiem.map((v) => ({ ma: v.ma, noiDung: v.noiDung, batBuoc: v.batBuoc, lienKet: v.lienKet && (CHECKLIST_LINKS as readonly string[]).includes(v.lienKet) ? v.lienKet : '' })),
+});
 
 export function conditionDraft(c: Condition): ConditionDraft {
   const d = emptyCondition();
@@ -199,7 +295,7 @@ export function conditionDraft(c: Condition): ConditionDraft {
 /** Bảng đang áp dụng (hoặc mặc định) → bản nháp để lập phiên bản mới; bậc cuối luôn là "mọi trường hợp còn lại". */
 export function draftFromTiers(tiers: readonly Tier[], hieuLucTu: string, base?: Partial<Pick<PolicyVersion, 'soQuyetDinh' | 'canCu' | 'ghiChu'>>): PolicyDraft {
   const sorted = [...tiers].sort((a, b) => a.bac - b.bac);
-  const bac: TierDraft[] = sorted.map((t) => ({ dieuKien: t.dieuKien.map(conditionDraft), cap: [...t.cap].sort((a, b) => a.cap - b.cap).map((l) => ({ nguoiDuyet: l.nguoiDuyet ?? 'VAI_TRO', vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: String(l.soGioNhac) })) }));
+  const bac: TierDraft[] = sorted.map((t) => ({ dieuKien: t.dieuKien.map(conditionDraft), cap: [...t.cap].sort((a, b) => a.cap - b.cap).map((l): LevelDraft => ({ kieu: isParallelLevel(l) ? 'SONG_SONG' : 'THUONG', nguoiDuyet: l.nguoiDuyet ?? 'VAI_TRO', vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: String(l.soGioNhac), nhanh: (l.nhanh ?? []).map(branchDraft) })) }));
   if (bac.length === 0 || bac.at(-1)!.dieuKien.length > 0) bac.push({ dieuKien: [], cap: [emptyLevel()] });
   return { hieuLucTu, soQuyetDinh: base?.soQuyetDinh ?? '', canCu: base?.canCu ?? '', ghiChu: base?.ghiChu ?? '', bac };
 }
@@ -235,6 +331,42 @@ function conditionPayload(d: ConditionDraft, where: string): Condition {
   }
 }
 
+/**
+ * M32-2b (docs/67 mục 3.1, 4.1 điểm 8): cấp song song → nội dung gửi. Kiểm trước cùng quy tắc với máy chủ (`branchProblems`, zod của
+ * approval-policies.controller.ts): 2–6 nhánh, mã nhánh và mã việc kiểm chữ in hoa/số/gạch dưới ≤ 20 ký tự không trùng, mỗi nhánh có tên và
+ * ít nhất một vai trò, tối đa 20 mục việc kiểm có nội dung. Vai trò của cấp gửi rỗng.
+ */
+function parallelLevelPayload(l: LevelDraft, where: string) {
+  if (l.nhanh.length < 2) throw new Error(`${where}: cấp song song cần ít nhất 2 nhánh.`);
+  if (l.nhanh.length > MAX_BRANCHES) throw new Error(`${where}: cấp song song tối đa ${MAX_BRANCHES} nhánh.`);
+  const codes = new Set<string>();
+  const nhanh = l.nhanh.map((b, k) => {
+    const ma = b.ma.trim().toUpperCase();
+    const at = `${where}, nhánh ${k + 1}`;
+    if (!BRANCH_CODE_RE.test(ma)) throw new Error(`${at}: mã nhánh chỉ gồm chữ in hoa, số, gạch dưới, tối đa 20 ký tự.`);
+    if (codes.has(ma)) throw new Error(`${at}: mã nhánh "${ma}" bị trùng.`);
+    codes.add(ma);
+    if (!b.ten.trim()) throw new Error(`${at}: phải ghi tên nhánh.`);
+    if (b.nguoiDuyet === 'VAI_TRO' && b.vaiTro.length === 0) throw new Error(`${at}: phải chọn ít nhất một vai trò.`);
+    if (b.viecKiem.length > MAX_CHECKLIST_ITEMS) throw new Error(`${at}: tối đa ${MAX_CHECKLIST_ITEMS} mục việc kiểm.`);
+    const items = new Set<string>();
+    const viecKiem = b.viecKiem.map((v, m) => {
+      const vma = v.ma.trim().toUpperCase();
+      const vat = `${at}, việc kiểm ${m + 1}`;
+      if (!BRANCH_CODE_RE.test(vma)) throw new Error(`${vat}: mã chỉ gồm chữ in hoa, số, gạch dưới, tối đa 20 ký tự.`);
+      if (items.has(vma)) throw new Error(`${vat}: mã "${vma}" bị trùng.`);
+      items.add(vma);
+      if (!v.noiDung.trim()) throw new Error(`${vat}: phải ghi nội dung việc kiểm.`);
+      return { ma: vma, noiDung: v.noiDung.trim(), batBuoc: v.batBuoc, ...(v.lienKet ? { lienKet: v.lienKet } : {}) };
+    });
+    const soGioNhac = parseWhole(b.soGioNhac, `${at}: số giờ chờ trước khi nhắc`, 1, 24 * 60);
+    const base = { ma, ten: b.ten.trim(), phamVi: b.phamVi, cach: b.cach, soGioNhac, viecKiem };
+    return b.nguoiDuyet === 'VAI_TRO' ? { ...base, vaiTro: [...b.vaiTro] } : { ...base, nguoiDuyet: b.nguoiDuyet };
+  });
+  // Các trường của cấp (phạm vi, cách, giờ nhắc) máy chủ vẫn đòi đúng kiểu; với cấp song song chúng không dùng — gửi theo nhánh đầu.
+  return { vaiTro: [] as string[], phamVi: nhanh[0]!.phamVi, cach: nhanh[0]!.cach, soGioNhac: nhanh[0]!.soGioNhac, nhanh };
+}
+
 /** Bản nháp → nội dung gửi POST/PUT /han-muc. Lỗi nhập ném Error tiếng Việt (máy chủ vẫn kiểm lại). */
 export function policyPayload(d: PolicyDraft) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.hieuLucTu)) throw new Error('Phải chọn ngày hiệu lực.');
@@ -247,6 +379,7 @@ export function policyPayload(d: PolicyDraft) {
     return {
       dieuKien: last ? [] : t.dieuKien.map((c) => conditionPayload(c, where)),
       cap: t.cap.map((l, j) => {
+        if (l.kieu === 'SONG_SONG') return parallelLevelPayload(l, `${where}, cấp ${j + 1}`);
         const soGioNhac = parseWhole(l.soGioNhac, `${where}, cấp ${j + 1}: số giờ chờ trước khi nhắc`, 1, 24 * 60);
         if (l.nguoiDuyet === 'TRUONG_DON_VI_NHAN_VIEN') return { nguoiDuyet: l.nguoiDuyet, phamVi: l.phamVi, cach: l.cach, soGioNhac };
         if (l.vaiTro.length === 0) throw new Error(`${where}, cấp ${j + 1}: phải chọn ít nhất một vai trò.`);

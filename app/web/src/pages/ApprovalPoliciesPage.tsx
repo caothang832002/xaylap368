@@ -2,7 +2,7 @@
 // một phiên bản đã duyệt), các phiên bản, bậc và cấp dạng bảng; lập phiên bản mới (chép từ bảng đang áp dụng), sửa nháp, trình duyệt bảng,
 // duyệt / trả lại (người lập bảng không tự duyệt — máy chủ kiểm), thôi dùng; xem trước "chứng từ X đồng, dự án Y thì cần ai duyệt".
 // Bảng mặc định CHƯA PHẢI QUY CHẾ CỦA 368 — trang ghi rõ. Dùng bộ thành phần chung (docs/60).
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
 import { ApprovalTabs } from '../approvals/ApprovalTabs';
@@ -10,12 +10,24 @@ import { roleNames } from '../approvals/model';
 import {
   AMOUNT_BASIS,
   APPROVER_ROLES,
+  branchText,
+  CHECKLIST_LINK_NAMES,
+  CHECKLIST_LINKS,
   draftFromTiers,
+  emptyBranch,
+  emptyChecklistItem,
   emptyCondition,
   emptyLevel,
   FUNDING_SOURCES,
+  isParallelLevel,
   isPersonLevel,
   levelText,
+  MAX_BRANCHES,
+  MAX_CHECKLIST_ITEMS,
+  moveItem,
+  switchLevelKind,
+  type BranchDraft,
+  type ChecklistDraft,
   POLICY_STATUS,
   policyPayload,
   tierConditionText,
@@ -114,34 +126,145 @@ function ConditionEditor({ c, where, onChange, onRemove }: { c: ConditionDraft; 
   );
 }
 
+/** M32-2b: bảng việc kiểm của một nhánh — thêm, xóa, đổi thứ tự; mỗi mục có mã, nội dung, bắt buộc, số liệu đọc sẵn (tùy chọn). */
+function ChecklistEditor({ items, where, onChange }: { items: ChecklistDraft[]; where: string; onChange: (items: ChecklistDraft[]) => void }) {
+  const setItem = (i: number, change: Partial<ChecklistDraft>) => onChange(items.map((v, j) => (j === i ? { ...v, ...change } : v)));
+  return (
+    <FormSection title={`${where}: việc kiểm`}>
+      {items.length === 0 && <p className="ui-chu-phu ui-chu-nho">Chưa có việc kiểm — người duyệt nhánh chỉ cần bấm duyệt hoặc trả lại.</p>}
+      {items.map((v, i) => {
+        const at = `${where}, việc kiểm ${i + 1}`;
+        return (
+          <div key={i} className="ui-luoi-o" role="group" aria-label={at}>
+            <TextInput label={`${at}: mã`} value={v.ma} onChange={(e) => setItem(i, { ma: e.target.value.toUpperCase() })} hint="Chữ in hoa, số, gạch dưới." />
+            <TextInput label={`${at}: nội dung`} value={v.noiDung} onChange={(e) => setItem(i, { noiDung: e.target.value })} />
+            <SelectInput label={`${at}: số liệu đọc sẵn`} value={v.lienKet} onChange={(e) => setItem(i, { lienKet: e.target.value as ChecklistDraft['lienKet'] })} hint="Người duyệt thấy kèm số liệu này (theo quyền xem tiền).">
+              <option value="">— Không —</option>
+              {CHECKLIST_LINKS.map((k) => (
+                <option key={k} value={k}>
+                  {CHECKLIST_LINK_NAMES[k]}
+                </option>
+              ))}
+            </SelectInput>
+            <CheckInput checked={v.batBuoc} onChange={() => setItem(i, { batBuoc: !v.batBuoc })}>
+              Bắt buộc ({at.toLowerCase()})
+            </CheckInput>
+            <div className="ui-thanh">
+              <Button variant="chu" small icon={<ArrowUp />} disabled={i === 0} onClick={() => onChange(moveItem(items, i, -1))} aria-label={`Đưa lên — ${at}`}>
+                Lên
+              </Button>
+              <Button variant="chu" small icon={<ArrowDown />} disabled={i === items.length - 1} onClick={() => onChange(moveItem(items, i, 1))} aria-label={`Đưa xuống — ${at}`}>
+                Xuống
+              </Button>
+              <Button variant="chu" small icon={<Trash2 />} onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label={`Bỏ ${at.toLowerCase()}`}>
+                Bỏ
+              </Button>
+            </div>
+          </div>
+        );
+      })}
+      <Button variant="phu" small icon={<Plus />} disabled={items.length >= MAX_CHECKLIST_ITEMS} onClick={() => onChange([...items, emptyChecklistItem(items.length + 1)])}>
+        Thêm việc kiểm — {where.toLowerCase()}
+      </Button>
+    </FormSection>
+  );
+}
+
+/** Ô chọn vai trò, phạm vi dùng chung cho cấp thường và nhánh. */
+function RoleFields({ where, vaiTro, phamVi, onChange }: { where: string; vaiTro: string[]; phamVi: LevelDraft['phamVi']; onChange: (change: { vaiTro?: string[]; phamVi?: LevelDraft['phamVi'] }) => void }) {
+  return (
+    <>
+      <FormSection title={`${where}: vai trò được duyệt`}>
+        {APPROVER_ROLES.map((r) => (
+          <CheckInput key={r} checked={vaiTro.includes(r)} onChange={() => onChange({ vaiTro: toggle(vaiTro, r) })}>
+            {ROLE_LABELS[r] ?? r}
+          </CheckInput>
+        ))}
+      </FormSection>
+      <SelectInput label={`${where}: phạm vi vai trò`} value={phamVi} onChange={(e) => onChange({ phamVi: e.target.value as LevelDraft['phamVi'] })}>
+        <option value="THEO_DU_AN">Người có vai trò ở dự án của chứng từ</option>
+        <option value="TOAN_CONG_TY">Người có vai trò toàn công ty</option>
+      </SelectInput>
+    </>
+  );
+}
+
+function ModeFields({ where, cach, soGioNhac, onChange }: { where: string; cach: LevelDraft['cach']; soGioNhac: string; onChange: (change: { cach?: LevelDraft['cach']; soGioNhac?: string }) => void }) {
+  return (
+    <>
+      <SelectInput label={`${where}: cách duyệt`} value={cach} onChange={(e) => onChange({ cach: e.target.value as LevelDraft['cach'] })}>
+        <option value="MOT_NGUOI">Một người duyệt là đủ</option>
+        <option value="TAT_CA">Cần tất cả người giữ vai trò</option>
+      </SelectInput>
+      <TextInput label={`${where}: nhắc sau (giờ)`} inputMode="numeric" value={soGioNhac} onChange={(e) => onChange({ soGioNhac: e.target.value })} />
+    </>
+  );
+}
+
+/** M32-2b (docs/67 mục 6.3): bảng nhánh của cấp song song — thêm, xóa, đổi thứ tự; mỗi nhánh có bảng việc kiểm. */
+function BranchesEditor({ branches, where, onChange }: { branches: BranchDraft[]; where: string; onChange: (b: BranchDraft[]) => void }) {
+  const setBranch = (i: number, change: Partial<BranchDraft>) => onChange(branches.map((b, j) => (j === i ? { ...b, ...change } : b)));
+  return (
+    <div role="group" aria-label={`${where}: các nhánh song song`}>
+      <p className="ui-chu-phu ui-chu-nho">Các nhánh duyệt cùng lúc, không chờ nhau; mọi nhánh duyệt thì sang cấp sau, một nhánh trả lại thì cả lần trình bị trả lại. Một người không duyệt hai nhánh của cùng cấp.</p>
+      {branches.map((b, i) => {
+        const at = `${where}, nhánh ${i + 1}`;
+        return (
+          <fieldset key={i} className="ui-nhom-o" aria-label={at}>
+            <legend>{at}{b.ten.trim() ? ` — ${b.ten.trim()}` : ''}</legend>
+            <div className="ui-luoi-o">
+              <TextInput label={`${at}: mã nhánh`} value={b.ma} onChange={(e) => setBranch(i, { ma: e.target.value.toUpperCase() })} hint="Chữ in hoa, số, gạch dưới, tối đa 20 ký tự; không trùng trong cấp." />
+              <TextInput label={`${at}: tên nhánh`} value={b.ten} onChange={(e) => setBranch(i, { ten: e.target.value })} />
+              <SelectInput label={`${at}: người duyệt`} value={b.nguoiDuyet} onChange={(e) => setBranch(i, { nguoiDuyet: e.target.value as BranchDraft['nguoiDuyet'] })}>
+                <option value="VAI_TRO">Người giữ vai trò</option>
+                <option value="TRUONG_DON_VI_NHAN_VIEN">Trưởng đơn vị của nhân viên (bộ chỉ tiêu cá nhân)</option>
+              </SelectInput>
+              {b.nguoiDuyet !== 'TRUONG_DON_VI_NHAN_VIEN' && <RoleFields where={at} vaiTro={b.vaiTro} phamVi={b.phamVi} onChange={(c) => setBranch(i, c)} />}
+              <ModeFields where={at} cach={b.cach} soGioNhac={b.soGioNhac} onChange={(c) => setBranch(i, c)} />
+            </div>
+            <ChecklistEditor items={b.viecKiem} where={at} onChange={(viecKiem) => setBranch(i, { viecKiem })} />
+            <div className="ui-thanh">
+              <Button variant="chu" small icon={<ArrowUp />} disabled={i === 0} onClick={() => onChange(moveItem(branches, i, -1))} aria-label={`Đưa lên — ${at}`}>
+                Lên
+              </Button>
+              <Button variant="chu" small icon={<ArrowDown />} disabled={i === branches.length - 1} onClick={() => onChange(moveItem(branches, i, 1))} aria-label={`Đưa xuống — ${at}`}>
+                Xuống
+              </Button>
+              <Button variant="chu" small icon={<Trash2 />} disabled={branches.length <= 2} onClick={() => onChange(branches.filter((_, j) => j !== i))} aria-label={`Bỏ ${at.toLowerCase()}`}>
+                Bỏ nhánh
+              </Button>
+            </div>
+          </fieldset>
+        );
+      })}
+      <Button variant="phu" small icon={<Plus />} disabled={branches.length >= MAX_BRANCHES} onClick={() => onChange([...branches, emptyBranch(branches.length + 1)])}>
+        Thêm nhánh — {where.toLowerCase()}
+      </Button>
+      <span className="ui-chu-phu ui-chu-nho"> Từ 2 đến {MAX_BRANCHES} nhánh.</span>
+    </div>
+  );
+}
+
 function LevelEditor({ l, where, onChange, onRemove }: { l: LevelDraft; where: string; onChange: (l: LevelDraft) => void; onRemove: (() => void) | null }) {
   const set = (change: Partial<LevelDraft>) => onChange({ ...l, ...change });
   return (
     <div className="ui-luoi-o">
-      <SelectInput label={`${where}: người duyệt`} value={l.nguoiDuyet} onChange={(e) => set({ nguoiDuyet: e.target.value as LevelDraft['nguoiDuyet'] })}>
-        <option value="VAI_TRO">Người giữ vai trò</option>
-        <option value="TRUONG_DON_VI_NHAN_VIEN">Trưởng đơn vị của nhân viên (bộ chỉ tiêu cá nhân)</option>
+      <SelectInput label={`${where}: kiểu cấp`} value={l.kieu} onChange={(e) => onChange(switchLevelKind(l, e.target.value as LevelDraft['kieu']))}>
+        <option value="THUONG">Thường (một nhóm người duyệt)</option>
+        <option value="SONG_SONG">Song song (nhiều nhánh duyệt cùng lúc)</option>
       </SelectInput>
-      {l.nguoiDuyet !== 'TRUONG_DON_VI_NHAN_VIEN' && (
+      {l.kieu === 'SONG_SONG' ? (
+        <BranchesEditor branches={l.nhanh} where={where} onChange={(nhanh) => set({ nhanh })} />
+      ) : (
         <>
-          <FormSection title={`${where}: vai trò được duyệt`}>
-            {APPROVER_ROLES.map((r) => (
-              <CheckInput key={r} checked={l.vaiTro.includes(r)} onChange={() => set({ vaiTro: toggle(l.vaiTro, r) })}>
-                {ROLE_LABELS[r] ?? r}
-              </CheckInput>
-            ))}
-          </FormSection>
-          <SelectInput label={`${where}: phạm vi vai trò`} value={l.phamVi} onChange={(e) => set({ phamVi: e.target.value as LevelDraft['phamVi'] })}>
-            <option value="THEO_DU_AN">Người có vai trò ở dự án của chứng từ</option>
-            <option value="TOAN_CONG_TY">Người có vai trò toàn công ty</option>
+          <SelectInput label={`${where}: người duyệt`} value={l.nguoiDuyet} onChange={(e) => set({ nguoiDuyet: e.target.value as LevelDraft['nguoiDuyet'] })}>
+            <option value="VAI_TRO">Người giữ vai trò</option>
+            <option value="TRUONG_DON_VI_NHAN_VIEN">Trưởng đơn vị của nhân viên (bộ chỉ tiêu cá nhân)</option>
           </SelectInput>
+          {l.nguoiDuyet !== 'TRUONG_DON_VI_NHAN_VIEN' && <RoleFields where={where} vaiTro={l.vaiTro} phamVi={l.phamVi} onChange={set} />}
+          <ModeFields where={where} cach={l.cach} soGioNhac={l.soGioNhac} onChange={set} />
         </>
       )}
-      <SelectInput label={`${where}: cách duyệt`} value={l.cach} onChange={(e) => set({ cach: e.target.value as LevelDraft['cach'] })}>
-        <option value="MOT_NGUOI">Một người duyệt là đủ</option>
-        <option value="TAT_CA">Cần tất cả người giữ vai trò</option>
-      </SelectInput>
-      <TextInput label={`${where}: nhắc sau (giờ)`} inputMode="numeric" value={l.soGioNhac} onChange={(e) => set({ soGioNhac: e.target.value })} />
       {onRemove && (
         <Button variant="chu" small icon={<Trash2 />} onClick={onRemove} aria-label={`Bỏ ${where.toLowerCase()}`}>
           Bỏ cấp
@@ -248,6 +371,32 @@ function PolicyEditor({ type, initial, policyId, onClose, onDone }: { type: Poli
 
 // ------------------------------------------------------------------ Xem trước
 
+/** M32-2b (docs/67 mục 4.1 điểm 8): cấp song song trong kết quả xem trước — từng nhánh và người duyệt được; nhánh không ai giữ thì cảnh báo (không chặn). */
+function ParallelPreview({ level }: { level: PreviewResult['cap'][number] }) {
+  const branches = level.nhanh ?? [];
+  return (
+    <div role="group" aria-label={`Cấp ${level.cap} song song`}>
+      <div>
+        Cấp {level.cap}: <StatusBadge tone="tin">song song</StatusBadge> {branches.length} nhánh — mọi nhánh duyệt mới sang cấp sau.
+      </div>
+      <ul className="ui-ds-gon">
+        {branches.map((b) => (
+          <li key={b.ma}>
+            Nhánh {branchText(b)}
+            {isPersonLevel(b) && b.nguoiDuyetDuoc === null ? <div className="ui-chu-nho">Trưởng đơn vị của nhân viên — xác định lúc trình.</div> : null}
+            {b.nguoiDuyetDuoc && b.nguoiDuyetDuoc.length > 0 ? <div className="ui-chu-nho">Người duyệt được: {b.nguoiDuyetDuoc.map((p) => p.hoTen ?? 'người dùng').join(', ')}</div> : null}
+            {b.canhBao ? (
+              <Notice tone="cho" passive>
+                {b.canhBao}
+              </Notice>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function PreviewCard({ type, projects, versions }: { type: PolicyType; projects: ProjectOption[]; versions: PolicyVersion[] }) {
   const [form, setForm] = useState({ soTien: '', duAnId: '', soNgay: '', ngay: todayText(), bangHanMucId: '' });
   const [result, setResult] = useState<PreviewResult | null>(null);
@@ -311,12 +460,14 @@ function PreviewCard({ type, projects, versions }: { type: PolicyType; projects:
           <ol className="ui-ds-gon">
             {result.cap.map((l) => (
               <li key={l.cap}>
+                {isParallelLevel(l) ? <ParallelPreview level={l} /> : <>
                 {levelText(l)}
                 {isPersonLevel(l) ? <div className="ui-chu-nho">Trưởng đơn vị của nhân viên — xác định lúc trình.</div> : l.nguoiDuyetDuoc === null ? null : l.nguoiDuyetDuoc.length ? <div className="ui-chu-nho">Người duyệt được: {l.nguoiDuyetDuoc.map((p) => p.hoTen ?? 'người dùng').join(', ')}</div> : <div className="ui-chu-loi ui-chu-nho">Chưa có ai giữ vai trò {roleNames(l.vaiTro)} ở dự án này.</div>}
+                </>}
               </li>
             ))}
           </ol>
-          <p className="ui-chu-phu ui-chu-nho">Người lập, người trình chứng từ không tự duyệt dù có vai trò; một người không duyệt hai cấp của cùng phiên.</p>
+          <p className="ui-chu-phu ui-chu-nho">Người lập, người trình chứng từ không tự duyệt dù có vai trò; một người không duyệt hai cấp của cùng phiên, cũng không duyệt hai nhánh của cùng cấp.</p>
         </div>
       )}
     </Card>

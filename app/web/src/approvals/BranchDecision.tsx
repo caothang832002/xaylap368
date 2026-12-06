@@ -2,7 +2,9 @@
 // nút duyệt ở trang chứng từ gốc mở hộp thoại: chọn nhánh (nếu thuộc nhiều nhánh), ghi việc kiểm từng mục (Đạt / Không đạt / Không áp dụng, ghi chú),
 // ý kiến. Nút Duyệt chỉ bật khi đủ mục bắt buộc và không có "Không đạt"; Trả lại bắt buộc ý kiến. Máy chủ vẫn kiểm lại (docs/67 mục 4.1 điểm 3).
 // Ai thuộc nhánh nào, nhánh nào còn chờ: máy chủ trả ở GET /cho-toi-duyet (giao diện không tự tính quyền duyệt).
-// Khối số liệu đọc sẵn của mục có `lienKet` (công nợ, dư tạm ứng…) làm ở M32-2b — hiện chỉ ghi tên số liệu cần đối chiếu.
+// Khối số liệu đọc sẵn của mục có `lienKet` (công nợ, dư tạm ứng…) cần API máy chủ: việc M32-2c — hiện chỉ ghi tên số liệu cần đối chiếu.
+// M32-2b: cổng nhận `label` (chữ trên nút) và `note` (dòng giải thích trong hộp) để form "Duyệt theo số lượng từng dòng" của đề xuất vật tư
+// cũng đi qua hộp nhánh (số lượng đã ghi gửi kèm nhánh và việc kiểm).
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { errorText, useLoad } from '../components/common';
@@ -44,7 +46,7 @@ export function draftResults(draft: Draft): ChecklistResult[] {
     .map(([ma, v]) => ({ ma, ketQua: v.ketQua as CheckResult, ...(v.ghiChu.trim() ? { ghiChu: v.ghiChu.trim() } : {}) }));
 }
 
-export function BranchDecisionDialog({ item, send, canReturn, onClose, onDone }: { item: InboxItem; send: BranchSend; canReturn: boolean; onClose: () => void; onDone: () => void }) {
+export function BranchDecisionDialog({ item, send, canReturn, onClose, onDone, note }: { item: InboxItem; send: BranchSend; canReturn: boolean; onClose: () => void; onDone: () => void; note?: ReactNode }) {
   const branches = item.nhanh ?? [];
   const [branchCode, setBranchCode] = useState(branches[0]?.ma ?? '');
   const [draft, setDraft] = useState<Draft>({});
@@ -94,6 +96,7 @@ export function BranchDecisionDialog({ item, send, canReturn, onClose, onDone }:
       }
     >
       <p className="ui-chu-phu">Cấp {inboxLevelText(item)}. Mọi nhánh duyệt thì chứng từ mới sang cấp sau; một nhánh trả lại thì cả lần trình bị trả lại.</p>
+      {note ? <Notice tone="tin" passive>{note}</Notice> : null}
       {branches.length > 1 ? (
         <SelectInput label="Duyệt với tư cách nhánh" value={branch.ma} onChange={(e) => {
             setBranchCode(e.target.value);
@@ -147,18 +150,19 @@ export function BranchDecisionDialog({ item, send, canReturn, onClose, onDone }:
  * Bọc nút duyệt của trang chứng từ gốc. Cấp đang chờ là song song và có nhánh chờ tôi → thay nút đó bằng nút mở hộp duyệt theo nhánh;
  * ngược lại (cấp thường, chưa tải xong, máy chủ cũ) hiện nguyên nút cũ (`children`).
  */
-export function BranchDecisionGate({ loai, chungTuId, enabled = true, send, onDone, canReturn = true, children }: { loai: string; chungTuId: string; enabled?: boolean; send: BranchSend; onDone: () => void; canReturn?: boolean; children: ReactNode }) {
+export function BranchDecisionGate({ loai, chungTuId, enabled = true, send, onDone, canReturn = true, label, note, children }: { loai: string; chungTuId: string; enabled?: boolean; send: BranchSend; onDone: () => void; canReturn?: boolean; label?: string; note?: ReactNode; children: ReactNode }) {
   const { item, reload } = useParallelPending(loai, chungTuId, enabled);
   const [open, setOpen] = useState(false);
   if (!enabled || !item) return <>{children}</>;
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{canReturn ? 'Duyệt / trả lại theo nhánh' : 'Duyệt theo nhánh'}</Button>
+      <Button onClick={() => setOpen(true)}>{label ?? (canReturn ? 'Duyệt / trả lại theo nhánh' : 'Duyệt theo nhánh')}</Button>
       {open && (
         <BranchDecisionDialog
           item={item}
           send={send}
           canReturn={canReturn}
+          note={note}
           onClose={() => setOpen(false)}
           onDone={() => {
             reload();

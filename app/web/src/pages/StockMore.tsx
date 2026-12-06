@@ -4,6 +4,7 @@
 // cấu hình mua hàng; công nợ nhà cung cấp toàn công ty; bản quét hóa đơn nhà cung cấp.
 // Giao diện KHÔNG tự tính tồn, giá, định mức, công nợ: mọi số là số máy chủ trả về; quyền và che giá do máy chủ quyết định (bài 8).
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+import { BranchDecisionGate } from '../approvals/BranchDecision';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, canDo, Status, useLoad, usePermission, type Me } from '../components/common';
@@ -251,9 +252,20 @@ export function RequisitionApproveForm({ r, onDone }: { r: Requisition; onDone: 
           <TextInput label="Ý kiến người duyệt" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="ui-thanh">
-          <ActionButton action={async () => api.post(`/de-xuat-vat-tu/${r.id}/duyet`, toApprovePayload(r, quantities, note))} onDone={onDone} confirm="Duyệt đề xuất theo số lượng đã ghi ở từng dòng?">
-            Duyệt theo số đã ghi
-          </ActionButton>
+          {/* M32-2b: cấp đang chờ là song song → duyệt theo số đã ghi qua hộp nhánh (nhánh, việc kiểm gửi kèm số lượng). */}
+          <BranchDecisionGate
+            loai="DE_XUAT_VAT_TU"
+            chungTuId={r.id}
+            canReturn={false}
+            label="Duyệt theo số đã ghi (theo nhánh)"
+            note="Duyệt theo số lượng đã ghi ở từng dòng của form; dòng để trống là duyệt đủ, ghi 0 là không duyệt dòng đó."
+            send={(_d, extra, yKien) => api.post(`/de-xuat-vat-tu/${r.id}/duyet`, { ...toApprovePayload(r, quantities, yKien || note), ...extra })}
+            onDone={onDone}
+          >
+            <ActionButton action={async () => api.post(`/de-xuat-vat-tu/${r.id}/duyet`, toApprovePayload(r, quantities, note))} onDone={onDone} confirm="Duyệt đề xuất theo số lượng đã ghi ở từng dòng?">
+              Duyệt theo số đã ghi
+            </ActionButton>
+          </BranchDecisionGate>
           <span className="ui-chu-phu ui-chu-nho">Không duyệt quá số đề xuất. Phòng vật tư chỉ mua được trong số đã duyệt.</span>
         </div>
       </form>
