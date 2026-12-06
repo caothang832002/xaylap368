@@ -425,6 +425,7 @@ function IssueFormCard({ projectId, warehouse, taskPrefill = null }: { projectId
             </SelectInput>
           )}
           {form.doiTuong === 'TO_DOI' && <TextInput label="Tổ đội" value={form.toDoi} onChange={(e) => set({ toDoi: e.target.value })} />}
+          {form.doiTuong === 'CONG_CU' && <p className="ui-chu-phu ui-chu-nho">M31-11b: vật tư phải gắn loại công cụ dụng cụ; ghi sổ thì sinh công cụ ở dự án (theo cái: mỗi đơn vị một mã mới, số lượng nguyên; theo lô: cộng tồn lô).</p>}
           {form.doiTuong === 'THAU_PHU' && (
             <SelectInput label="Hợp đồng giao thầu" value={form.hopDongThauPhuId} onChange={(e) => set({ hopDongThauPhuId: e.target.value })} hint="Vật tư cấp hộ sẽ thành khoản khấu trừ ở kỳ thanh toán của thầu phụ.">
               <option value="">Chọn hợp đồng</option>

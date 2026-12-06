@@ -2166,6 +2166,8 @@ enum StockIssueTarget {
   THAU_PHU
   /// M13-5 (docs/49 mục 4.5, 4.6): xuất nhiên liệu, phụ tùng cho máy thi công (machineId).
   MAY_THI_CONG
+  /// M31-11b (docs/64 mục 4.7): xuất vật tư thành công cụ dụng cụ của dự án (vật tư có ToolType.materialId) — ghi sổ sinh NHAP_TU_KHO.
+  CONG_CU
 }
 
 model StockVoucher {
@@ -7576,6 +7578,8 @@ enum ToolMovementKind {
   TIM_THAY
   THANH_LY
   KIEM_KE_DIEU_CHINH
+  /// M31-11b (docs/64 mục 4.7): đảo NHAP_TU_KHO khi phiếu hoàn trả vật tư của phiếu xuất CONG_CU về kho (cái chưa có biến động khác).
+  HOAN_KHO
 }
 
 enum ToolIssueSlipKind {
