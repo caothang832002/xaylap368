@@ -9,9 +9,9 @@ import { canDo, type Me } from '../components/common';
 // M24-8 (docs/57 mục 6.2): thẻ "Camera" cho người có CAMERA_CAU_HINH.
 // M23-9 (docs/56 mục 6.3): thẻ "An toàn" cho người có AN_TOAN_CAU_HINH.
 // M21-11b (docs/54 mục 6.5): thẻ "Sản lượng" (cấu hình sanLuong, hao hụt cho phép) cho người có SAN_LUONG_CAU_HINH.
-export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von', 'ho-so-mau', 'san-luong', 'tro-ly', 'camera', 'lien-lac', 'an-toan', 'chat-luong', 'kho-ho-so', 'cong-viec-lich', 'danh-gia-thau-phu', 'to-chuc', 'cong-cu'] as const;
+export const ADMIN_TABS = ['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'chi-phi', 'ca-lam-viec', 'nguon-von', 'ho-so-mau', 'san-luong', 'tro-ly', 'camera', 'lien-lac', 'an-toan', 'chat-luong', 'kho-ho-so', 'cong-viec-lich', 'danh-gia-thau-phu', 'to-chuc', 'cong-cu', 'cau-hinh-mau', 'ma-cong-trinh'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
-export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết', 'ho-so-mau': 'Hồ sơ mẫu', 'san-luong': 'Sản lượng', 'tro-ly': 'Trợ lý AI', camera: 'Camera', 'lien-lac': 'Liên lạc', 'an-toan': 'An toàn', 'chat-luong': 'Chất lượng', 'kho-ho-so': 'Kho hồ sơ', 'cong-viec-lich': 'Công việc và lịch', 'danh-gia-thau-phu': 'Đánh giá thầu phụ', 'to-chuc': 'Tổ chức', 'cong-cu': 'Công cụ dụng cụ' };
+export const ADMIN_TAB_LABELS: Record<AdminTab, string> = { 'nguoi-dung': 'Người dùng', 'tai-khoan-ngoai': 'Tài khoản ngoài', 'nhat-ky-truy-cap': 'Nhật ký truy cập', 'du-lieu-ca-nhan': 'Dữ liệu cá nhân', ai: 'AI', 'chi-phi': 'Chi phí, lịch', 'ca-lam-viec': 'Ca làm việc', 'nguon-von': 'Nguồn vốn chi tiết', 'ho-so-mau': 'Hồ sơ mẫu', 'san-luong': 'Sản lượng', 'tro-ly': 'Trợ lý AI', camera: 'Camera', 'lien-lac': 'Liên lạc', 'an-toan': 'An toàn', 'chat-luong': 'Chất lượng', 'kho-ho-so': 'Kho hồ sơ', 'cong-viec-lich': 'Công việc và lịch', 'danh-gia-thau-phu': 'Đánh giá thầu phụ', 'to-chuc': 'Tổ chức', 'cong-cu': 'Công cụ dụng cụ', 'cau-hinh-mau': 'Cấu hình mẫu', 'ma-cong-trinh': 'Mã công trình' };
 /** Quyền cần có (toàn công ty) để mở từng thẻ. */
 export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   'nguoi-dung': 'NGUOI_DUNG_QUAN_LY',
@@ -48,8 +48,11 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, string> = {
   // M31-12c (docs/64 mục 5, 6 số 7): cấu hình congCu, loại công cụ, nhập đầu kỳ từ Excel — CONG_CU_DANH_MUC. Máy chủ nhận quyền này ở bất kỳ dự án nào
   // cho danh mục và nhập đầu kỳ (phòng thiết bị, phòng vật tư), nên thẻ hiện khi có quyền ở ít nhất một dự án (ADMIN_TAB_ANY_PROJECT).
   'cong-cu': 'CONG_CU_DANH_MUC',
+  // M32-6 (docs/67 mục 5, 6.7, 6.8): bộ cấu hình mẫu và quy ước mã công trình — CAU_HINH_MAU_NAP toàn công ty (mặc định quản trị).
+  'cau-hinh-mau': 'CAU_HINH_MAU_NAP',
+  'ma-cong-trinh': 'CAU_HINH_MAU_NAP',
 };
-export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH', 'HO_SO_MAU_SUA', 'SAN_LUONG_CAU_HINH', 'AI_QUAN_TRI', 'CAMERA_CAU_HINH', 'LIEN_LAC_CAU_HINH', 'AN_TOAN_CAU_HINH', 'CHAT_LUONG_MAU', 'KHO_HO_SO_CAU_HINH', 'LICH_CAU_HINH', 'THAU_PHU_DANH_GIA_XEM', 'THAU_PHU_DANH_GIA_CAU_HINH', 'DANH_MUC_SUA', 'CONG_CU_DANH_MUC'];
+export const ADMIN_MENU_PERMISSIONS = ['NGUOI_DUNG_QUAN_LY', 'NHAT_KY_TRUY_CAP_XEM', 'DU_LIEU_CA_NHAN_QUAN_LY', 'AI_SO_DANG_KY_SUA', 'CHI_PHI_CAU_HINH', 'HO_SO_MAU_SUA', 'SAN_LUONG_CAU_HINH', 'AI_QUAN_TRI', 'CAMERA_CAU_HINH', 'LIEN_LAC_CAU_HINH', 'AN_TOAN_CAU_HINH', 'CHAT_LUONG_MAU', 'KHO_HO_SO_CAU_HINH', 'LICH_CAU_HINH', 'THAU_PHU_DANH_GIA_XEM', 'THAU_PHU_DANH_GIA_CAU_HINH', 'DANH_MUC_SUA', 'CONG_CU_DANH_MUC', 'CAU_HINH_MAU_NAP'];
 /** Thẻ mở được khi có quyền ở ít nhất một dự án (không bắt buộc quyền toàn công ty). */
 export const ADMIN_TAB_ANY_PROJECT: ReadonlySet<AdminTab> = new Set<AdminTab>(['chat-luong', 'danh-gia-thau-phu', 'cong-cu']);
 

@@ -5,7 +5,8 @@
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { ActionButton, useLoad, usePermission, Warnings, type CheckView } from '../components/common';
-import { Button, Collapsible, SelectInput, TextArea, TextInput } from '../components/ui';
+import { Button, Collapsible, Notice, SelectInput, TextArea, TextInput } from '../components/ui';
+import { projectCodeWarning, type ProjectCodeConvention } from '../admin/config-template-model';
 import { formatMoney, label, parsePercentBp } from '../format';
 import { href } from '../router';
 import { PartnerRatingHint } from '../quality/EvalWidgets';
@@ -75,13 +76,24 @@ export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: s
   const partners = usePartners();
   // GL-2b (docs/59 mục 3): nguồn vốn chi tiết theo danh mục cấu hình; chọn chi tiết thì nhóm nguồn vốn tự theo.
   const funding = useLoad(() => api.get<{ danhSach: { ma: string; ten: string; nhom: string; dangDung: boolean }[] }>('/cau-hinh-nguon-von-chi-tiet'), []);
+  // M32-6 (docs/67 mục 4.3 điểm 5, 6.6): ô mã dự án cảnh báo vàng ngay khi gõ mã không theo quy ước (cấu hình `maCongTrinh`).
+  // Không đọc được quy ước thì không cảnh báo trước; máy chủ vẫn kiểm khi lưu (bắt buộc → lỗi, chỉ cảnh báo → trả `canhBaoMa`).
+  const convention = useLoad(() => api.get<ProjectCodeConvention>('/cau-hinh/ma-cong-trinh/quy-uoc').catch(() => null), []);
   const [f, setF] = useState(PROJECT_EMPTY);
+  const [savedWarning, setSavedWarning] = useState<string | null>(null);
   const set = (key: keyof typeof PROJECT_EMPTY) => (v: string) => setF((old) => ({ ...old, [key]: v }));
+  const codeWarning = projectCodeWarning(convention.data, f.ma);
   const details = (funding.data?.danhSach ?? []).filter((x) => x.dangDung && (!f.nguonVon || x.nhom === f.nguonVon));
   if (!allowed) return null;
   return (
     <CreateBox title="Lập dự án mới">
       <Text label="Mã dự án" value={f.ma} onChange={set('ma')} />
+      {codeWarning && (
+        <Notice tone="cho">
+          {codeWarning}
+          {convention.data?.batBuoc ? ' Quy ước đang đặt bắt buộc: sửa mã thì mới lập được dự án.' : ' Vẫn lập được dự án.'}
+        </Notice>
+      )}
       <Text label="Tên dự án" value={f.ten} onChange={set('ten')} />
       <Text label="Địa điểm" value={f.diaDiem} onChange={set('diaDiem')} />
       <Text label="Loại công trình" value={f.loaiCongTrinh} onChange={set('loaiCongTrinh')} />
@@ -119,11 +131,13 @@ export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: s
         }
         onDone={(result) => {
           setF(PROJECT_EMPTY);
+          setSavedWarning((result as { canhBaoMa?: string | null }).canhBaoMa ?? null);
           onCreated?.(result as { id: string });
         }}
       >
         Lập dự án
       </ActionButton>
+      {savedWarning && <Notice tone="cho">Đã lập dự án. {savedWarning}</Notice>}
     </CreateBox>
   );
 }

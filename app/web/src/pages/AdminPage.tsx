@@ -6,6 +6,7 @@
 // M8-9 (PL-17, PL-18): thêm hai thẻ Dữ liệu cá nhân và AI (AdminPrivacyAi.tsx); bảng người dùng hiện "Đã xử lý xóa dữ liệu" — tài
 //   khoản đó khóa vĩnh viễn nên không còn nút gán vai trò, đặt lại mật khẩu, mở khóa, gia hạn.
 // M21-11b: thẻ Sản lượng (AdminOutputConfig.tsx) — cấu hình sanLuong, hao hụt cho phép (SAN_LUONG_CAU_HINH).
+// M32-6: thẻ Cấu hình mẫu, Mã công trình (AdminConfigTemplates.tsx) — CAU_HINH_MAU_NAP.
 // M12-7c: thẻ Chi phí, lịch (AdminCostConfig.tsx) — khoản mục, cấu hình chi phí, lịch làm việc (CHI_PHI_CAU_HINH).
 // Giao diện không tự quyết quyền: mọi thao tác do máy chủ kiểm và từ chối; thẻ chỉ ẩn bớt cho gọn.
 // GD-2 (docs/60): dùng bộ thành phần chung, không viết kiểu dáng rời.
@@ -36,6 +37,7 @@ import { SubcontractorEvaluationAdminTab } from './SubcontractorEvaluationAdmin'
 import { ToolsAdminTab } from '../tools/ToolsAdmin';
 import { OrgAdminTab } from '../org/OrgAdminTab';
 import { useOrgUnits } from '../org/RegionFilter';
+import { ConfigTemplateTab, ProjectCodeTab } from './AdminConfigTemplates';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
 
@@ -585,6 +587,8 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'danh-gia-thau-phu' && <SubcontractorEvaluationAdminTab />}
           {active === 'to-chuc' && <OrgAdminTab me={me.data} />}
           {active === 'cong-cu' && <ToolsAdminTab />}
+          {active === 'cau-hinh-mau' && <ConfigTemplateTab />}
+          {active === 'ma-cong-trinh' && <ProjectCodeTab />}
         </>
       )}
     </section>
