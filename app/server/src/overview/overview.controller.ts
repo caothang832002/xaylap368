@@ -12,7 +12,8 @@
 // - Số của 368 chỉ tính phần việc của 368 trong liên danh (CON-02, docs/44 mục 3). Công nợ: theo phần việc từng kỳ như báo cáo
 //   công nợ M5-2. Đã nghiệm thu, đã xuất hóa đơn, đã thu, tạm ứng nhận của hợp đồng liên danh: chia theo tỷ trọng giá trị thành
 //   viên (hệ thống chưa ghi các số này theo từng thành viên) — có cờ `coLienDanh` để màn hình ghi chú.
-import { Controller, Get, Query } from '@nestjs/common';
+import { unitFilterProjects } from '../access/region-scope.js';
+import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -54,11 +55,15 @@ export class OverviewController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('tong-quan')
-  async overview(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('giaiDoan') giaiDoan?: string) {
+  async overview(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('giaiDoan') giaiDoan?: string, @Query('khuVucId') khuVucId?: string, @Query('doiId') doiId?: string) {
     const settings: Settings = { at: ngay ? parseInput(zDate, ngay) : today(), cashflow: await cashflowConfig(this.prisma), thresholds: await reminderThresholds(this.prisma), confirmDays: await diaryConfirmDays(this.prisma) };
     const scoped = this.prisma.forUser(me);
     // M26-3: `giaiDoan` lọc theo giai đoạn. Không gửi thì giữ mọi dự án, kể cả dự án chưa phân loại.
-    const projects = await scoped.project.findMany({ where: await phaseCodeWhere(this.prisma, giaiDoan), select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+    // M32-3 (docs/67 mục 4.2 điểm 6): bộ lọc khu vực, đội (chỉ thu hẹp trong phạm vi người xem).
+    const unitFilter = await unitFilterProjects(this.prisma, khuVucId, doiId);
+    if (unitFilter.invalid) throw new BadRequestException('Mã khu vực, đội không hợp lệ.');
+    const phaseWhere = await phaseCodeWhere(this.prisma, giaiDoan);
+    const projects = await scoped.project.findMany({ where: unitFilter.ids ? { AND: [phaseWhere, { id: { in: [...unitFilter.ids] } }] } : phaseWhere, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
     // GL-6b: với bộ công ty giả lập (20 dự án) tính tuần tự từng dự án chậm quá 2 giây — tính song song theo nhóm nhỏ (không
     // vượt số kết nối của Prisma), giữ nguyên thứ tự dự án. Chỉ đọc nên chạy song song không đổi số nào.
     const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => ({ duAnId: project.id, ma: project.code, ten: project.name, ...(await this.projectRow(scoped, me, project.id, settings)) }));

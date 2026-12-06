@@ -17,6 +17,8 @@ export type TierCondition =
   | { loai: 'SO_NGAY'; vuot: number }
   | { loai: 'NGUON_VON'; thuoc: string[] }
   | { loai: 'DON_VI'; thuoc: string[] }
+  // M32-3 (docs/67 mục 3.2): khu vực của dự án chứng từ thuộc danh sách (đơn vị loại KHU_VUC).
+  | { loai: 'KHU_VUC'; thuoc: string[] }
   // M20-6e (docs/53 mục 4.6): chứng từ của một nhân viên thường (không là trưởng đơn vị nào, không giữ vai trò chỉ huy trưởng) và tìm được
   // trưởng đơn vị của nhân viên. Dùng cho bảng mặc định loại KPI: bộ cá nhân của nhân viên thường do trưởng đơn vị duyệt.
   | { loai: 'NHAN_VIEN_THUONG' };
@@ -111,6 +113,13 @@ export interface DocValues {
   days: number | null;
   fundingSource: string | null;
   unitId: string | null;
+  /**
+   * M32-3 (docs/67 mục 3.2): `unitId` và mọi đơn vị cha của nó — điều kiện DON_VI so cả đơn vị cha (dự án thuộc đội D03 thì đúng với "thuộc
+   * BĐH miền Bắc"). Bỏ trống = chỉ `unitId`.
+   */
+  unitAncestors?: string[];
+  /** M32-3: khu vực của dự án chứng từ (điều kiện KHU_VUC). Bỏ trống = không có. */
+  regionUnitId?: string | null;
   /** M20-6e: chứng từ nói về một nhân viên thường có trưởng đơn vị (điều kiện NHAN_VIEN_THUONG). Bỏ trống = không phải. */
   nhanVienThuong?: boolean;
 }
@@ -134,8 +143,12 @@ export function conditionMatches(cond: TierCondition, v: DocValues): boolean {
       return v.days !== null && v.days > cond.vuot;
     case 'NGUON_VON':
       return v.fundingSource !== null && cond.thuoc.includes(v.fundingSource);
-    case 'DON_VI':
-      return v.unitId !== null && cond.thuoc.includes(v.unitId);
+    case 'DON_VI': {
+      const units = v.unitAncestors ?? (v.unitId !== null ? [v.unitId] : []);
+      return units.some((id) => cond.thuoc.includes(id));
+    }
+    case 'KHU_VUC':
+      return v.regionUnitId != null && cond.thuoc.includes(v.regionUnitId);
     case 'NHAN_VIEN_THUONG':
       return v.nhanVienThuong === true;
   }
@@ -172,7 +185,7 @@ export function policyProblems(tiers: readonly TierSpec[]): string[] {
     for (const d of t.dieuKien) {
       if (d.loai === 'SO_TIEN' && d.tu != null && d.den != null && BigInt(d.tu) > BigInt(d.den)) problems.push(`Bậc ${t.bac}: số tiền "từ" lớn hơn "đến".`);
       if (d.loai === 'SO_TIEN' && d.tu == null && d.den == null) problems.push(`Bậc ${t.bac}: điều kiện số tiền phải có "từ" hoặc "đến".`);
-      if ((d.loai === 'NGUON_VON' || d.loai === 'DON_VI') && d.thuoc.length === 0) problems.push(`Bậc ${t.bac}: điều kiện ${d.loai === 'NGUON_VON' ? 'nguồn vốn' : 'đơn vị'} phải chọn ít nhất một giá trị.`);
+      if ((d.loai === 'NGUON_VON' || d.loai === 'DON_VI' || d.loai === 'KHU_VUC') && d.thuoc.length === 0) problems.push(`Bậc ${t.bac}: điều kiện ${d.loai === 'NGUON_VON' ? 'nguồn vốn' : d.loai === 'KHU_VUC' ? 'khu vực' : 'đơn vị'} phải chọn ít nhất một giá trị.`);
     }
   }
   return problems;

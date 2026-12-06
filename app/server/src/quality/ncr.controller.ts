@@ -10,6 +10,7 @@
 // - Tài khoản ngoài: thầu phụ xem NCR giao cho đối tác mình (cờ thauPhuXemTonTai, như tồn tại); tư vấn giám sát chỉ khi cờ
 //   tuVanGiamSatXemChatLuong bật (mặc định tắt). Chủ đầu tư: không mở.
 // - PL-77 khi lập nghiệm thu: acceptanceQualityWarnings() — chỉ cảnh báo, không có đường nào bật CHAN.
+import { expandRoleScopes } from '../access/region-scope.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { ExternalAllowed, externalGateOpen, hasExternalRole } from '../access/external-access.js';
@@ -413,8 +414,10 @@ export class NonConformanceController {
 
   private async assertExtension(scoped: ScopedPrisma, projectId: string, input: z.infer<typeof UpgradeInput>): Promise<void> {
     const problems: string[] = [];
-    const handler = await this.prisma.user.findUnique({ where: { id: input.nguoiXuLyId }, select: { external: true, active: true, roles: { select: { projectId: true } } } });
-    if (!handler || handler.external || !handler.active || !handler.roles.some((r) => r.projectId === projectId || r.projectId === null)) {
+    const handler = await this.prisma.user.findUnique({ where: { id: input.nguoiXuLyId }, select: { external: true, active: true, roles: { select: { role: true, projectId: true, orgUnitId: true } } } });
+    // M32-3: gán theo khu vực/đội mở theo dự án, không coi là toàn công ty.
+    const handlerScopes = handler ? await expandRoleScopes(this.prisma, handler.roles) : [];
+    if (!handler || handler.external || !handler.active || !handlerScopes.some((r) => r.projectId === projectId || r.projectId === null)) {
       problems.push('Người chịu trách nhiệm xử lý phải là người dùng trong công ty, còn hoạt động, có vai trò ở dự án.');
     }
     if (input.dongBoqKey && !(await scoped.boqLine.findFirst({ where: { lineKey: input.dongBoqKey, contract: { projectId } }, select: { id: true } }))) problems.push('Không tìm thấy dòng BOQ trong dự án.');

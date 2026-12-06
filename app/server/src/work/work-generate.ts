@@ -2,6 +2,7 @@
 // Một mẫu một lần chạy sinh tối đa một việc (kỳ mới nhất chưa ghi). Kỳ cũ hơn ghi nhật ký bỏ qua.
 // Mẫu tắt hoặc người thực hiện đã nghỉ thì không sinh và không ghi kỳ bỏ qua — bật lại vẫn sinh được kỳ mới nhất.
 import type { UserContext } from '../access/user-context.js';
+import { expandRoleScopes } from '../access/region-scope.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { commandsProject } from './work-access.js';
@@ -43,7 +44,7 @@ export async function assignerContext(tx: Tx, userId: string): Promise<UserConte
     username: user.username,
     fullName: user.fullName,
     external: false,
-    roles: user.roles.map((role) => ({ role: role.role, projectId: role.projectId })),
+    roles: await expandRoleScopes(tx, user.roles), // M32-3: vai trò theo khu vực/đội
     grants: user.grants.map((grant) => ({ projectId: grant.projectId, permission: grant.permission })),
   };
 }

@@ -57,6 +57,14 @@ enum Role {
   NHA_CUNG_CAP
   /// M28-1 (docs/61 mục 5): văn thư — kho hồ sơ, sổ văn bản. Gán toàn công ty hoặc theo dự án. Không có quyền xem tiền, không xem tài liệu HAN_CHE.
   VAN_THU
+  /// M32-3 (docs/67 mục 3.2, 4.2 điểm 7): Phó giám đốc khu vực — thường gán theo khu vực (RoleAssignment.orgUnitId).
+  PHO_GIAM_DOC_KHU_VUC
+  /// M32-3: Phó giám đốc thường trực — gán toàn công ty.
+  PHO_GIAM_DOC_THUONG_TRUC
+  /// M32-3: cán bộ Ban điều hành khu vực — gán theo khu vực.
+  BAN_DIEU_HANH_KV
+  /// M32-3 (docs/67 mục 11 điểm 6): Phòng Tổng hợp (kỹ thuật, kế hoạch, mua bán vật tư thiết bị, hồ sơ đấu thầu) — gán toàn công ty.
+  PHONG_TONG_HOP
 }
 
 model User {
@@ -132,12 +140,17 @@ model RoleAssignment {
   userId    String   @db.Uuid
   role      Role
   projectId String?  @db.Uuid
+  /// M32-3 (docs/67 mục 3.2): vai trò gán theo khu vực hoặc đội thi công — mở rộng thành mọi dự án của đơn vị (và đơn vị con) lúc nạp
+  /// UserContext. CHECK: projectId và orgUnitId không cùng có giá trị; hai cùng trống = toàn công ty.
+  orgUnitId String?  @db.Uuid
   createdAt DateTime @default(now())
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  orgUnit OrgUnit? @relation("RoleAssignmentOrgUnit", fields: [orgUnitId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([orgUnitId])
 }
 
 /// Quyền cấp thêm cho một người trên một dự án (ví dụ cho chỉ huy trưởng xem đơn giá giao thầu).
@@ -164,6 +177,10 @@ enum OrgUnitType {
   CHI_NHANH
   PHONG
   BAN_CHI_HUY
+  /// M32-3 (docs/67 mục 3.2): Ban điều hành khu vực — thuộc pháp nhân hoặc chi nhánh.
+  KHU_VUC
+  /// M32-3: đội thi công — thuộc một khu vực.
+  DOI_THI_CONG
 }
 
 /// ORG-01: đơn vị của 368, có ngày hiệu lực.
@@ -188,6 +205,10 @@ model OrgUnit {
   /// M28-1 (docs/61 mục 3.1): thư mục, tài liệu kho hồ sơ phạm vi đơn vị.
   docFolders   ProjectFolder[]
   docDocuments ProjectDocument[]
+  /// M32-3 (docs/67 mục 3.2): dự án gắn khu vực, đội; vai trò gán theo khu vực/đội.
+  regionProjects  Project[]        @relation("ProjectRegionUnit")
+  teamProjects    Project[]        @relation("ProjectTeamUnit")
+  roleAssignments RoleAssignment[] @relation("RoleAssignmentOrgUnit")
 }
 
 enum PartnerRole {
@@ -273,7 +294,12 @@ model Project {
   /// M28-2c (docs/61 mục 4.4): ngày dự án kết thúc — ghi khi giai đoạn chuyển sang một mã trong `khoHoSo.giaiDoanKetThuc`
   /// (mặc định DA_DONG), xóa khi chuyển ra. Là mốc KET_THUC_DU_AN của thời hạn lưu hồ sơ.
   endedAt                DateTime?      @db.Date
+  /// M32-3 (docs/67 mục 3.2): khu vực (đơn vị KHU_VUC) và đội thi công (DOI_THI_CONG, thuộc khu vực đã chọn nếu có cả hai).
+  regionUnitId           String?        @db.Uuid
+  teamUnitId             String?        @db.Uuid
 
+  regionUnit OrgUnit? @relation("ProjectRegionUnit", fields: [regionUnitId], references: [id])
+  teamUnit   OrgUnit? @relation("ProjectTeamUnit", fields: [teamUnitId], references: [id])
   investor   Partner? @relation("ProjectInvestor", fields: [investorId], references: [id])
   pmu        Partner? @relation("ProjectPmu", fields: [pmuId], references: [id])
   supervisor Partner? @relation("ProjectSupervisor", fields: [supervisorId], references: [id])
@@ -295,8 +321,11 @@ model Project {
   boqLineWorkTypes  BoqLineWorkType[]
   productivityNorms ProductivityNorm[]
 
-  @@index([phaseCode])
   kpiScorecards KpiScorecard[]
+
+  @@index([phaseCode])
+  @@index([regionUnitId])
+  @@index([teamUnitId])
 }
 
 /// Gói thầu. Các mốc dùng cho xác định quy định áp dụng (mục 4.1, PL-13).

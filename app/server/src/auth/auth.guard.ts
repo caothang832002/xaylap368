@@ -11,6 +11,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { EXTERNAL_ALLOWED_KEY, externalChatEnabled, externalMayCall, featureFlagsOf, isExternalRole, type ExternalRole } from '../access/external-access.js';
 import { canAnywhere, type ExternalScope, type UserContext } from '../access/user-context.js';
+import { expandRoleScopes } from '../access/region-scope.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verifyToken } from './token.js';
 
@@ -43,7 +44,8 @@ export async function loadUserContext(prisma: PrismaService, userId: string): Pr
     userId: user.id,
     username: user.username,
     fullName: user.fullName,
-    roles: user.roles.map((r) => ({ role: r.role, projectId: r.projectId })),
+    // M32-3 (docs/67 mục 4.2 điểm 1): vai trò gán theo khu vực/đội mở thành vai trò ở mọi dự án của đơn vị (tài khoản ngoài không có gán loại này).
+    roles: user.external ? user.roles.filter((r) => !r.orgUnitId).map((r) => ({ role: r.role, projectId: r.projectId })) : await expandRoleScopes(prisma, user.roles),
     grants: user.grants.map((g) => ({ projectId: g.projectId, permission: g.permission })),
     external: user.external,
     partnerId: user.partnerId,

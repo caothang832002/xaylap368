@@ -1,6 +1,7 @@
 // M30-8 (docs/63 mục 4.6): cảnh báo trùng lịch. Không chặn việc tạo.
 // Chỉ trả "Bận" hoặc "Nghỉ" — không tên cuộc họp hạn chế, không loại nghỉ.
 import { can, type UserContext } from '../access/user-context.js';
+import { expandRoleScopes } from '../access/region-scope.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { vnDate } from './work-calendar.js';
 import { utcDay } from './meeting-series.js';
@@ -118,7 +119,7 @@ export async function projectAccessWarnings(prisma: PrismaService, projectId: st
       username: user.username,
       fullName: user.fullName,
       external: false,
-      roles: user.roles.map((role) => ({ role: role.role, projectId: role.projectId })),
+      roles: await expandRoleScopes(prisma, user.roles), // M32-3: vai trò theo khu vực/đội
       grants: user.grants.map((grant) => ({ projectId: grant.projectId, permission: grant.permission })),
     };
     if (can(ctx, 'DU_AN_XEM', projectId)) continue;

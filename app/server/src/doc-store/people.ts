@@ -36,7 +36,7 @@ export async function pickablePeople(prisma: PrismaService, filter: PickFilter):
   const roleWhere: Prisma.RoleAssignmentWhereInput = {
     ...(filter.roles ? { role: { in: filter.roles as Role[] } } : {}),
     ...(filter.projectId
-      ? (filter.external ? { projectId: filter.projectId } : { OR: [{ projectId: filter.projectId }, { projectId: null }] })
+      ? (filter.external ? { projectId: filter.projectId } : { OR: [{ projectId: filter.projectId }, { projectId: null, orgUnitId: null }] } /* M32-3: gán theo khu vực/đội không phải toàn công ty */)
       : {}),
   };
   const users = await prisma.user.findMany({

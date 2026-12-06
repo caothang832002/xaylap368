@@ -98,7 +98,7 @@ describe('GL-1 (docs/59 mục 2): quy mô công ty', () => {
     expect(by('VAN_PHONG')).toBeGreaterThanOrEqual(22);
     expect(by('CONG_TRUONG')).toBeGreaterThanOrEqual(65);
     expect(data.nguoiDung.length).toBeGreaterThanOrEqual(40);
-    expect(data.nguoiDung.length).toBeLessThanOrEqual(56); // M17-1: thêm tài khoản phòng kế hoạch – đấu thầu (51 tài khoản). M31-1: thêm cán bộ chất lượng (56)
+    expect(data.nguoiDung.length).toBeLessThanOrEqual(60); // M17-1: thêm tài khoản phòng kế hoạch – đấu thầu (51 tài khoản). M31-1: thêm cán bộ chất lượng (56). M32-3: bốn vai trò mới (60)
     const roles = new Set(data.nguoiDung.map((u: Json) => u.vaiTro));
     const schema = readFileSync(resolve(__dirname, '../../app/server/prisma/schema.prisma'), 'utf8');
     const enumRoles = /enum Role \{([^}]*)\}/.exec(schema)![1].split('\n').map((l) => l.trim()).filter((l) => /^[A-Z_]+$/.test(l));

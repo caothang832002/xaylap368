@@ -910,7 +910,7 @@ export class SafetyEventsController {
 export async function urgentRecipients(db: any, projectId: string, at: Date): Promise<string[]> {
   const officers: { userId: string | null; fromDate: Date | null; toDate: Date | null }[] = await db.keyPersonnel.findMany({ where: { projectId, role: 'PHU_TRACH_AN_TOAN', userId: { not: null } }, select: { userId: true, fromDate: true, toDate: true } });
   const roles: { userId: string }[] = await db.roleAssignment.findMany({
-    where: { OR: [{ projectId, role: { in: ['CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN', 'CAN_BO_AN_TOAN', 'BAN_GIAM_DOC'] } }, { projectId: null, role: 'BAN_GIAM_DOC' }] },
+    where: { OR: [{ projectId, role: { in: ['CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN', 'CAN_BO_AN_TOAN', 'BAN_GIAM_DOC'] } }, { projectId: null, orgUnitId: null, role: 'BAN_GIAM_DOC' }] },
     select: { userId: true },
   });
   const ids = [...new Set([...officers.filter((o) => keyPersonActiveOn(o, vnDay(at))).map((o) => o.userId as string), ...roles.map((r) => r.userId)])];

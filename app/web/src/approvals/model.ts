@@ -146,6 +146,11 @@ const ROLE_NAMES: Record<string, string> = {
   CAN_BO_AN_TOAN: 'Cán bộ an toàn', // M23-1 (docs/56 mục 5)
   VAN_THU: 'Văn thư', // M28-1 (docs/61 mục 5)
   CAN_BO_CHAT_LUONG: 'Cán bộ chất lượng', // M31-1 (docs/64 mục 5)
+  // M32-3 (docs/67 mục 3.2): bốn vai trò mới.
+  PHO_GIAM_DOC_KHU_VUC: 'Phó giám đốc khu vực',
+  PHO_GIAM_DOC_THUONG_TRUC: 'Phó giám đốc thường trực',
+  BAN_DIEU_HANH_KV: 'Ban điều hành khu vực',
+  PHONG_TONG_HOP: 'Phòng tổng hợp',
 };
 
 export function roleNames(roles: readonly string[]): string {

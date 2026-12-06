@@ -352,7 +352,8 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   // M18-1: bộ chỉ tiêu miễn lớp lọc (bộ đơn vị không có dự án); không include dự án qua bộ chỉ tiêu.
   KpiScorecard: ['project'],
   // M28-1 (docs/61 mục 3.1): đơn vị là danh mục toàn công ty; thư mục, tài liệu kho hồ sơ (gồm cả nhánh dự án) đọc qua src/doc-store.
-  OrgUnit: ['docFolders', 'docDocuments'],
+  // M32-3 (docs/67 mục 3.2): dự án của khu vực/đội đọc qua src/access/region-scope.ts và lớp lọc dự án, không include qua đơn vị.
+  OrgUnit: ['docFolders', 'docDocuments', 'regionProjects', 'teamProjects'],
   // M28-1 (docs/61 mục 3.3): chỉ định người xem không có projectId; tài liệu, thư mục được chỉ định có thể thuộc dự án.
   DocumentAccessGrant: ['document', 'folder'],
   // M28-8 (docs/61 mục 3.9): chia sẻ cho tài khoản ngoài không có projectId; chỉ đọc qua src/doc-store/share.controller.ts.

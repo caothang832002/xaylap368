@@ -281,7 +281,7 @@ export async function resolveRecipients(
 
   if (cfg.vaiTroToanCongTy?.length) {
     const companyHolders = await tx.roleAssignment.findMany({
-      where: { role: { in: cfg.vaiTroToanCongTy }, projectId: null },
+      where: { role: { in: cfg.vaiTroToanCongTy }, projectId: null, orgUnitId: null },
       select: { userId: true },
     });
     for (const h of companyHolders) candidates.add(h.userId);
