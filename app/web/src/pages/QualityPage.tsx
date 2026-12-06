@@ -1,6 +1,7 @@
 // M31-5 (docs/64 mục 6.1, 4.1, 4.5; PL-05, PL-77 — CANH_BAO, CHUA-DOI-CHIEU): trang Chất lượng của dự án — thẻ Hồ sơ hạng mục (cây hạng
 // mục có số đếm và cờ, trang hồ sơ một hạng mục, tải gói hồ sơ) và thẻ Kế hoạch kiểm tra (bảng mục theo hạng mục với yêu cầu / đã làm /
 // còn thiếu, áp mẫu cho hạng mục có xem trước, khung Luồng duyệt M14, chấp thuận điểm dừng và nút ghi nhận hộ).
+// M31-6: thêm thẻ Phiếu kiểm tra (QualityInspections.tsx) và Thí nghiệm (QualityTests.tsx).
 // - Phép đếm, cờ, phạm vi dự án và quyền do máy chủ quyết (M31-1, M31-4); trang chỉ hiển thị điều máy chủ trả và lỗi máy chủ nguyên văn.
 // - Nút lập, sửa chỉ hiện khi có quyền (CHAT_LUONG_KE_HOACH); máy chủ vẫn kiểm lại, kể cả "người lập không tự duyệt".
 // - Không có số tiền ở đây. Khối lượng giữ dạng chuỗi máy chủ trả, chỉ đổi dấu khi hiện.
@@ -16,6 +17,9 @@ import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { formatDate } from '../format';
 import { href } from '../router';
 import { useNarrow } from '../schedule/useNarrow';
+import { cachedGet } from '../diary/cache';
+import { InspectionsTab } from './QualityInspections';
+import { TestsTab } from './QualityTests';
 import {
   applyPreview, bundlePath, CHECK_KIND_LABELS, COUNT_NOTE, countText, DOSSIER_GROUP_LABELS, flagTexts, flagTotal, flattenTree, FREQUENCY_LABELS, frequencyText, groupByNode, type HoldState,
   HOLD_RESULT_LABELS, holdPending, isQualityTab, MAX_BUNDLE_NODES, PERFORMER_LABELS, POINT_TYPE_LABELS, progressPercent, QUALITY_TAB_LABELS, QUALITY_TABS, recordHref,
@@ -26,7 +30,8 @@ import {
 type Can = (permission: string) => boolean;
 
 export function QualityPage({ projectId, tab, itemId = null }: { projectId: string; tab: QualityTab; itemId?: string | null }) {
-  const me = useLoad(() => api.get<Me>('/toi'), []);
+  // M31-6: giữ bản trong máy để lập phiếu kiểm tra được khi mất mạng.
+  const me = useLoad(() => cachedGet<Me & { id?: string }>('/toi'), []);
   const active = isQualityTab(tab) ? tab : 'ho-so';
   const can: Can = (p) => (me.data ? canDo(me.data, p, projectId) : false);
   return (
@@ -35,6 +40,8 @@ export function QualityPage({ projectId, tab, itemId = null }: { projectId: stri
       <Tabs label="Các phần của Chất lượng" active={active} items={QUALITY_TABS.map((t) => ({ id: t, label: QUALITY_TAB_LABELS[t], href: href(`du-an/${projectId}/chat-luong/${t}`) }))} />
       {active === 'ho-so' && (itemId ? <NodeDossierView projectId={projectId} nodeId={itemId} /> : <DossierTreeTab projectId={projectId} />)}
       {active === 'ke-hoach' && <PlanTab projectId={projectId} can={can} />}
+      {active === 'kiem-tra' && <InspectionsTab projectId={projectId} can={can} meId={me.data?.id} itemId={itemId} />}
+      {active === 'thi-nghiem' && <TestsTab projectId={projectId} can={can} meId={me.data?.id} itemId={itemId} />}
     </section>
   );
 }
