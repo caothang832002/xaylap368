@@ -28,6 +28,8 @@ import { syncDraftPeriodsOfSubcontract } from '../payments/supplied-deductions.j
 import { syncCostDocument } from '../cost/cost-posting.js';
 import { syncAccountingDocument } from '../accounting/accounting-outbox.js';
 import { assertPeriodsOpen } from '../accounting/management-period.js';
+import { receiveToolsFromIssue, reverseToolsForReturn, toolIssueProblems } from '../tools/tool-stock-link.js';
+import type { AnyTx } from '../tools/tool-queries.js';
 import { purchasingConfig, receiptProblems } from '../purchasing/purchasing-queries.js';
 import { procurementConfig } from '../purchasing/quotation-queries.js';
 import { missingInspectionWarnings, pendingTestInspectionWarnings } from '../purchasing/inspection-calc.js';
@@ -72,7 +74,7 @@ const VoucherInput = z.object({
   /** M9-10 (docs/58 mục E.2): biên bản kiểm nhận gốc cho phiếu trả lại nhà cung cấp (TRA_NCC). */
   kiemNhanId: zUuid.nullable().optional(),
   soChungTu: z.string().trim().max(200).nullable().optional(),
-  doiTuongXuat: z.enum(['HANG_MUC', 'TO_DOI', 'THAU_PHU', 'MAY_THI_CONG']).nullable().optional(),
+  doiTuongXuat: z.enum(['HANG_MUC', 'TO_DOI', 'THAU_PHU', 'MAY_THI_CONG', 'CONG_CU']).nullable().optional(),
   hangMucId: zUuid.nullable().optional(),
   toDoi: z.string().trim().max(200).nullable().optional(),
   /** M13-1 (docs/49 mục 10): tổ đội trong danh mục (tùy chọn); có thì tên tổ lấy theo danh mục khi không ghi `toDoi`. */
@@ -94,7 +96,7 @@ type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 type ExistingLine = { id: string; materialId: string; unitCost: bigint | null };
 
 interface Prepared {
-  header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | 'MAY_THI_CONG' | null; wbsNodeId: string | null; crewName: string | null; crewId: string | null; machineId: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; inspectionId: string | null; reason: string | null; note: string | null };
+  header: { date: Date; toWarehouseId: string | null; partnerId: string | null; documentRef: string | null; issueTarget: 'HANG_MUC' | 'TO_DOI' | 'THAU_PHU' | 'MAY_THI_CONG' | 'CONG_CU' | null; wbsNodeId: string | null; crewName: string | null; crewId: string | null; machineId: string | null; subcontractId: string | null; sourceVoucherId: string | null; purchaseOrderId: string | null; inspectionId: string | null; reason: string | null; note: string | null };
   lines: { materialId: string; quantity: string; documentQuantity: string | null; unitCost: bigint | null; lotNumber: string | null; boqLineKey: string | null; sourceLineId: string | null; purchaseOrderLineId: string | null; workOrderId: string | null; note: string | null; sortOrder: number }[];
 }
 
@@ -393,6 +395,15 @@ export class StockVouchersController {
         if ((fresh.kind === 'PHIEU_XUAT' || fresh.kind === 'PHIEU_HOAN') && fresh.projectId) await recordFuelFromVoucher(tx, id, me.userId);
         // M15-1b (docs/51 mục M15.4): phiếu nhập, hoàn, xuất của kho công trình vừa ghi sổ vào hộp thư đi kế toán trong cùng giao dịch.
         if (fresh.projectId) await syncAccountingDocument(db, 'PHIEU_KHO', id, me.userId);
+      }
+      // M31-11b (docs/64 mục 4.7; kiểm thử M31 số 12): phiếu xuất CONG_CU sinh công cụ (NHAP_TU_KHO) trong cùng giao dịch; phiếu hoàn của nó
+      // đảo (HOAN_KHO) khi các cái chưa có biến động khác, ngược lại từ chối ghi sổ.
+      if (fresh.kind === 'PHIEU_XUAT' && fresh.issueTarget === 'CONG_CU') {
+        await receiveToolsFromIssue(tx as unknown as AnyTx, fresh, new Map([...posting.lines].map(([lineId, r]) => [lineId, r.value])), me.userId);
+      }
+      if (fresh.kind === 'PHIEU_HOAN' && fresh.sourceVoucherId) {
+        const issued = await tx.stockVoucher.findUnique({ where: { id: fresh.sourceVoucherId }, select: { issueTarget: true } });
+        if (issued?.issueTarget === 'CONG_CU') await reverseToolsForReturn(tx as unknown as AnyTx, fresh, me.userId);
       }
       await writeAudit(tx, { entityType: 'StockVoucher', entityId: id, action: 'GHI_SO', projectId: fresh.projectId, userId: me.userId, before: { trangThai: 'NHAP' }, after: { trangThai: 'DA_GHI_SO', soButToan: posting.entries.length, vuotDinhMuc: normResults.filter((r) => r.level > 0).map((r) => ({ dongId: r.lineId, muc: r.level })), ...(inspectionWarnings.length ? { canhBaoKiemNhan: inspectionWarnings } : {}) } });
     });
@@ -787,6 +798,10 @@ export class StockVouchersController {
       problems.push(...(await this.supplierReturnProblems(scoped, returnInspection, input.dong.map((d) => ({ sourceLineId: d.dongGocId ?? null, quantity: d.soLuong })), excludeVoucherId)));
     }
     if (kind === 'KIEM_KE' && new Set(lines.map((l) => l.materialId)).size !== lines.length) problems.push('Phiếu kiểm kê: mỗi vật tư chỉ ghi một dòng.');
+    // M31-11b (docs/64 mục 4.7): xuất thành công cụ dụng cụ — vật tư phải gắn loại công cụ; loại theo cái thì số lượng nguyên.
+    if (kind === 'PHIEU_XUAT' && header.issueTarget === 'CONG_CU') {
+      problems.push(...(await toolIssueProblems(this.prisma, lines.map((l) => ({ materialId: l.materialId, quantity: l.quantity, materialName: materials.get(l.materialId)?.name })))));
+    }
     if (problems.length) throw new BadRequestException({ message: 'Phiếu chưa hợp lệ.', chiTiet: problems });
     return { header, lines };
   }

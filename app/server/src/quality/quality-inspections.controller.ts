@@ -8,7 +8,7 @@
 // - KHONG_DAT: gợi ý mở NCR (goiYMoNcr, điền sẵn), KHÔNG tự mở khi cấu hình chatLuong.tuMoNcrKhiKhongDat tắt (mặc định). Bật thì tự mở đúng
 //   MỘT tồn tại chất lượng (sourceType KIEM_TRA_CHAT_LUONG, sourceId = phiếu; ràng buộc duy nhất) — M31-3 mở rộng thành bản ghi NCR.
 // - Cảnh báo ghi vào phiếu (không chặn): điểm dừng phía trước chưa có chấp thuận của tư vấn giám sát ở cùng vị trí/đợt (PL-77); điểm chứng
-//   kiến chưa mời tư vấn giám sát; thiết bị đo chưa đủ điều kiện hiệu chuẩn (PL-55 — số liệu hiệu chuẩn có từ M31-11, đến đó chưa cảnh báo).
+//   kiến chưa mời tư vấn giám sát; thiết bị đo chưa đủ điều kiện đo — quá hạn hoặc lần hiệu chuẩn gần nhất không đạt (PL-55, M31-11b).
 // Mọi truy vấn dữ liệu dự án đi qua lớp lọc phạm vi (forUser).
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -29,6 +29,9 @@ import { passRateBasisPoints, PASS_RATE_FORMULA, RESULT_VALUES, templateAppliesT
 import { holdLocationKey, holdReleased, qualityConfig } from './quality-config.js';
 import { createNcrExtension } from './ncr.controller.js';
 import { numberOfQualityInspection, QUALITY_OUTCOMES, qualitySubmitProblems, suggestOutcome } from './quality-inspection-calc.js';
+import { toolConfig } from '../tools/tool-config.js';
+import { loadCalibrationInfo } from '../tools/tool-queries.js';
+import { CALIBRATION_STATE_LABELS, notFitForMeasurement } from '../tools/tool-value-calc.js';
 
 export const QUALITY_INSPECTION_PHOTO = 'QualityInspection';
 
@@ -345,13 +348,13 @@ export class QualityInspectionsController {
    * - PL-77: mục kế hoạch đứng trước (cùng kế hoạch, cùng hạng mục, thứ tự nhỏ hơn) là điểm dừng mà vị trí/đợt của phiếu chưa có chấp thuận
    *   (lần ghi mới nhất CHAP_THUAN) của tư vấn giám sát.
    * - Điểm chứng kiến chưa ghi mời tư vấn giám sát.
-   * - PL-55 thiết bị đo quá hạn hiệu chuẩn: cần số liệu hiệu chuẩn của M31-11 (chưa có) — chưa cảnh báo.
+   * - PL-55 (M31-11b): thiết bị đo đã chọn quá hạn hiệu chuẩn hoặc lần hiệu chuẩn gần nhất KHONG_DAT → "chưa đủ điều kiện đo" (không chặn).
    */
   private async computeWarnings(scoped: ScopedPrisma, ins: FieldInspection): Promise<string[]> {
-    if (!ins.qualityPlanItemId) return [];
+    const out: string[] = await this.toolWarnings(ins.toolItemIds);
+    if (!ins.qualityPlanItemId) return out;
     const item = await scoped.qualityPlanItem.findUnique({ where: { id: ins.qualityPlanItemId } });
-    if (!item) return [];
-    const out: string[] = [];
+    if (!item) return out;
     if (item.pointType === 'CHUNG_KIEN' && !ins.supervisorInvited) out.push(WITNESS_NOTE);
     if (ins.area) {
       const before = await scoped.qualityPlanItem.findMany({
@@ -367,6 +370,20 @@ export class QualityInspectionsController {
       }
     }
     return out;
+  }
+
+  /** PL-55 (docs/64 mục 4.2, 4.7; CANH_BAO, CHUA-DOI-CHIEU): thiết bị đo chưa đủ điều kiện đo. Số liệu hiệu chuẩn đọc như màn hình công cụ (M31-11). */
+  private async toolWarnings(toolItemIds: readonly string[]): Promise<string[]> {
+    if (!toolItemIds.length) return [];
+    const items = await this.prisma.toolItem.findMany({ where: { id: { in: [...toolItemIds] } }, select: { id: true, code: true, toolTypeId: true }, orderBy: { code: 'asc' } });
+    const types = await this.prisma.toolType.findMany({ where: { id: { in: [...new Set(items.map((i) => i.toolTypeId))] } }, select: { id: true, name: true, requiresCalibration: true } });
+    const typesById = new Map(types.map((t) => [t.id, t]));
+    const cal = await loadCalibrationInfo(this.prisma, items, typesById, (await toolConfig(this.prisma)).soNgayNhacHieuChuan);
+    return items.flatMap((i) => {
+      const state = cal.get(i.id)?.state;
+      if (!state || !notFitForMeasurement(state)) return [];
+      return [`PL-55 (cảnh báo, chưa đối chiếu): thiết bị đo ${i.code} — ${typesById.get(i.toolTypeId)?.name ?? 'công cụ'} — ${CALIBRATION_STATE_LABELS[state].toLowerCase()}.`];
+    });
   }
 
   private async refreshWarnings(scoped: ScopedPrisma, id: string) {

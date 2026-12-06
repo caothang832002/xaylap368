@@ -68,6 +68,7 @@ const LOCATION_KINDS = ['KHO', 'DU_AN', 'NGUOI_DUNG', 'CONG_NHAN', 'TO_DOI', 'DA
 const MOVEMENT_KINDS = [
   'NHAP_DAU_KY',
   'NHAP_TU_KHO',
+  'HOAN_KHO',
   'NHAP_KHAC',
   'CAP_PHAT',
   'THU_HOI',

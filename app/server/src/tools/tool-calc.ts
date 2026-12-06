@@ -125,6 +125,8 @@ export function recomputeLotBalances(movements: readonly LotMovementInput[]): Ma
         if (m.toLocationKey) get(m.toolTypeId, m.toLocationKey).quantity += m.quantity;
         break;
       case 'BAO_MAT':
+      // M31-11b: phiếu hoàn trả vật tư của phiếu xuất CONG_CU về kho — đảo NHAP_TU_KHO.
+      case 'HOAN_KHO':
         if (m.fromLocationKey) get(m.toolTypeId, m.fromLocationKey).quantity -= m.quantity;
         break;
       case 'THANH_LY':
