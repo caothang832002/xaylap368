@@ -418,9 +418,11 @@ describe.skipIf(!hasDatabase)('M9-9: yêu cầu báo giá, báo giá, so sánh, 
     await put(admin, '/cau-hinh/mua-sam', { trongSoSoSanh: { giaPhanVan: 6000, thoiGianGiaoPhanVan: 1500, thanhToanPhanVan: 1000, danhGiaNccPhanVan: 1500 } });
 
     // E.6 số 7: Thủ kho xem API & Excel so sánh KHÔNG thấy bất kỳ giá nào!
+    // Chỉ bắt số đứng riêng: mã định danh ngẫu nhiên (ví dụ "180002e3-…") hay mốc giờ có thể chứa các dãy số này.
+    const priceLike = (alts: string) => new RegExp(`(?<![0-9a-f-])(${alts})(?![0-9a-f])`);
     const keeperDetail = await get(keeper, `/yeu-cau-bao-gia/${rfq.id}`);
     expect(keeperDetail.daCheGia).toBe(true);
-    expect(JSON.stringify(keeperDetail)).not.toMatch(/1500000|1600000|18000|16000|75000000|107000000|111000000/);
+    expect(JSON.stringify(keeperDetail)).not.toMatch(priceLike('1500000|1600000|18000|16000|75000000|107000000|111000000'));
 
     const keeperQuote = await get(keeper, `/bao-gia/${qA.id}`);
     expect(keeperQuote).toMatchObject({ daCheGia: true, tongTruocThue: null, tienThue: null, tong: null });
@@ -430,7 +432,7 @@ describe.skipIf(!hasDatabase)('M9-9: yêu cầu báo giá, báo giá, so sánh, 
     expect(keeperComp).toMatchObject({ daCheGia: true, giaTriUocTinh: null, giaTongThapNhat: null });
     expect(keeperComp.dong[0].giaThapNhat).toBeNull();
     expect(keeperComp.dong[0].baoGia[0]).toMatchObject({ donGia: null, thanhTien: null, laGiaThapNhat: null, diemGia: null, diemTongHop: null });
-    expect(JSON.stringify(keeperComp)).not.toMatch(/1500000|1600000|18000|16000|75000000|107000000|9375/);
+    expect(JSON.stringify(keeperComp)).not.toMatch(priceLike('1500000|1600000|18000|16000|75000000|107000000|9375'));
 
     // Đính kèm tệp vào báo giá: phòng vật tư tải được, thủ kho không thấy (404).
     const uploaded = await api(t.app, supply).upload('/tep', Buffer.from('Báo giá PDF giả lập 1500000'), 'bao-gia-ncc-a.pdf', { doiTuong: 'Quotation', doiTuongId: qA.id });

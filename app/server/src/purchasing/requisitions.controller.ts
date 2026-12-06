@@ -10,7 +10,7 @@ import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
-import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import { cancelDocumentApproval, decideDocumentApproval, parseBranchDecision, startDocumentApproval } from '../approvals/module-link.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
@@ -173,7 +173,7 @@ export class RequisitionsController {
     if (problems.length) throw new BadRequestException({ message: 'Số lượng duyệt chưa hợp lệ.', chiTiet: [...new Set(problems)] });
     // M14-2: quyết định qua bộ luồng duyệt chung (tách nhiệm vụ, ủy quyền); đề xuất chỉ sang DA_DUYET khi phiên duyệt xong mọi cấp.
     await scoped.$transaction(async (tx) => {
-      const result = await decideDocumentApproval(tx, this.prisma, me, 'DE_XUAT_VAT_TU', row.id, { decision: 'DUYET', comment: input.ghiChu || null, legacy: { info: requisitionDocInfo(row), submittedById: row.createdById, submittedAt: row.submittedAt } });
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DE_XUAT_VAT_TU', row.id, { decision: 'DUYET', comment: input.ghiChu || null, ...parseBranchDecision(body), legacy: { info: requisitionDocInfo(row), submittedById: row.createdById, submittedAt: row.submittedAt } });
       if (result.status !== 'DA_DUYET') return;
       for (const line of row.lines) await tx.materialRequisitionLine.update({ where: { id: line.id }, data: { approvedQuantity: formatQuantity(changes.get(line.id) ?? scaled(line.quantity)) } });
       await this.transitionIn(tx, me, row, 'DUYET', { status: 'DA_DUYET', decidedById: me.userId, decidedAt: new Date(), decisionNote: input.ghiChu || null });
@@ -189,7 +189,7 @@ export class RequisitionsController {
     if (row.status !== 'CHO_DUYET') throw new ConflictException('Đề xuất không ở trạng thái chờ duyệt.');
     const { lyDo } = parseInput(ReasonInput, body);
     await scoped.$transaction(async (tx) => {
-      const result = await decideDocumentApproval(tx, this.prisma, me, 'DE_XUAT_VAT_TU', row.id, { decision: 'TRA_LAI', comment: lyDo, legacy: { info: requisitionDocInfo(row), submittedById: row.createdById, submittedAt: row.submittedAt } });
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DE_XUAT_VAT_TU', row.id, { decision: 'TRA_LAI', comment: lyDo, ...parseBranchDecision(body), legacy: { info: requisitionDocInfo(row), submittedById: row.createdById, submittedAt: row.submittedAt } });
       if (result.status === 'TRA_LAI') await this.transitionIn(tx, me, row, 'TU_CHOI', { status: 'TU_CHOI', decidedById: me.userId, decidedAt: new Date(), decisionNote: lyDo });
     });
     return this.view(scoped, await requisitionOr404(scoped, id));

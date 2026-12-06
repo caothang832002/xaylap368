@@ -9,6 +9,7 @@ import { parseInput, zMoney, zUuid } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DOC_TYPE_DEFS, DOC_TYPES, isDocType, type DocType } from './approval-doc-types.js';
 import { cancelApproval, canSeeAmount, decideApproval, pendingFor, requestView, submitApproval, type ApprovalRequestRow } from './approval-service.js';
+import { BRANCH_DECISION_FIELDS, branchDecisionOf } from './module-link.js';
 
 /** Loại chứng từ trình, duyệt được qua API chung (không có trang chứng từ riêng). */
 export const GENERIC_DOC_TYPES: readonly DocType[] = ['KHAC'];
@@ -30,6 +31,7 @@ const DecideInput = z
     quyetDinh: z.enum(['DUYET', 'TRA_LAI']),
     yKien: z.string().trim().max(2000).nullable().optional(),
     thayCho: zUuid.nullable().optional(),
+    ...BRANCH_DECISION_FIELDS,
   })
   .strict();
 const CancelInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(2000) }).strict();
@@ -65,7 +67,7 @@ export class ApprovalsController {
     return {
       tong: rows.length,
       cacLoai: DOC_TYPES.map((t) => ({ loai: t, ten: DOC_TYPE_DEFS[t].ten })),
-      muc: rows.map(({ request: r, level, direct, thayCho }) => ({
+      muc: rows.map(({ request: r, level, direct, thayCho, branches, openBranches }) => ({
         id: r.id,
         loai: r.docType,
         tenLoai: DOC_TYPE_DEFS[r.docType as DocType]?.ten ?? r.docType,
@@ -83,6 +85,14 @@ export class ApprovalsController {
         tongCap: (r.levels as unknown[]).length,
         cuaToi: direct,
         thayCho: thayCho.map((id) => ({ id, hoTen: names.get(id) ?? null })),
+        // M32-1 (docs/67 mục 4.1 điểm 7): cấp song song — nhánh đang chờ tôi, số nhánh còn chờ / tổng số nhánh.
+        songSong: Boolean(level.nhanh?.length),
+        nhanh: branches.map((b) => ({ ma: b.branch.ma, ten: b.branch.ten, cuaToi: b.direct, viecKiem: b.branch.viecKiem })),
+        conNhanh: level.nhanh?.length ? openBranches : null,
+        tongNhanh: level.nhanh?.length ?? null,
+        moTaCap: level.nhanh?.length
+          ? `Cấp ${level.cap}/${(r.levels as unknown[]).length} — nhánh ${branches.map((b) => b.branch.ten).join(', ')} (song song, còn ${openBranches}/${level.nhanh.length} nhánh)`
+          : `Cấp ${level.cap}/${(r.levels as unknown[]).length}`,
       })),
     };
   }
@@ -123,7 +133,7 @@ export class ApprovalsController {
     const input = parseInput(DecideInput, body);
     const r = await this.visible(me, parseInput(zUuid, id));
     this.requireGeneric(r);
-    const saved = await this.prisma.$transaction((tx) => decideApproval(tx, this.prisma, me, { requestId: r.id, decision: input.quyetDinh, comment: input.yKien ?? null, onBehalfOfId: input.thayCho ?? null }));
+    const saved = await this.prisma.$transaction((tx) => decideApproval(tx, this.prisma, me, { requestId: r.id, decision: input.quyetDinh, comment: input.yKien ?? null, onBehalfOfId: input.thayCho ?? null, ...branchDecisionOf(input) }));
     return requestView(this.prisma, me, saved);
   }
 

@@ -73,7 +73,8 @@ export class DelegationsController {
     const types = docTypes.length ? docTypes : [...DOC_TYPES];
     const rows = await this.prisma.approvalPolicy.findMany({ where: { docType: { in: [...types] }, status: 'HIEU_LUC' }, include: POLICY_INCLUDE });
     const specs = [...rows.map((r) => policySpecOf(r as Parameters<typeof policySpecOf>[0])), ...(await Promise.all(types.map((t) => defaultPolicyFor(this.prisma, t))))];
-    const levels = specs.flatMap((p) => p.bac.flatMap((t) => t.cap));
+    // M32-1: cấp song song — vai trò và loại người duyệt nằm ở từng nhánh.
+    const levels = specs.flatMap((p) => p.bac.flatMap((t) => t.cap.flatMap((c) => [c, ...(c.nhanh ?? [])])));
     return { roles: new Set(levels.flatMap((c) => c.vaiTro)), personLevel: levels.some(isPersonLevel) };
   }
 

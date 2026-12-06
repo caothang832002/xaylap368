@@ -18,7 +18,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { cashflowConfig } from '../cashflow/debt-queries.js';
 import { writeAudit } from '../common/audit.js';
 import { requireDifferentApprover, requirePermission } from '../common/guards.js';
-import { cancelDocumentApproval, decideDocumentApproval } from '../approvals/module-link.js';
+import { BRANCH_DECISION_FIELDS, cancelDocumentApproval, decideDocumentApproval, parseBranchDecision } from '../approvals/module-link.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { applyRate, formatQuantity, lineAmount, parseQuantity, sumMoney } from '../money/money.js';
@@ -70,7 +70,7 @@ const PaymentInput = z.object({
 });
 const AllocateInput = z.object({ phanBo: zAllocations });
 /** M16-3 (docs/51 mục M16.4, EQP-04): giải trình khi số tiền hóa đơn thuê xe khác bảng kê chuyến xe. */
-const ApproveInput = z.object({ giaiTrinh: z.string().trim().min(1).max(2000).nullable().optional() }).strict();
+const ApproveInput = z.object({ giaiTrinh: z.string().trim().min(1).max(2000).nullable().optional(), ...BRANCH_DECISION_FIELDS }).strict();
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(1000) });
 
 type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
@@ -200,7 +200,7 @@ export class SupplierInvoicesController {
     const info = { projectId: invoice.projectId, contractId: null, amount: invoice.totalAmount, days: null, creatorId: invoice.createdById, title: `Hóa đơn nhà cung cấp số ${invoice.number}` };
     const match = await scoped.$transaction(async (tx) => {
       await assertPeriodsOpen(tx, [invoice.date], 'duyệt trả'); // M15-3
-      const result = await this.rematchIn(tx, me, invoice.id, config, me.userId, async () => (await decideDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, { decision: 'DUYET', legacy: { info, submittedById: invoice.createdById, submittedAt: invoice.createdAt } })).status === 'DA_DUYET');
+      const result = await this.rematchIn(tx, me, invoice.id, config, me.userId, async () => (await decideDocumentApproval(tx, this.prisma, me, 'HOA_DON_NCC_TRA', invoice.id, { decision: 'DUYET', ...parseBranchDecision(body), legacy: { info, submittedById: invoice.createdById, submittedAt: invoice.createdAt } })).status === 'DA_DUYET');
       if (result.khop && explanation) {
         await tx.supplierInvoice.update({ where: { id: invoice.id }, data: { rentalExplanation: explanation.text } });
         await writeAudit(tx, { entityType: 'SupplierInvoice', entityId: invoice.id, action: 'GIAI_TRINH_BANG_KE', projectId: invoice.projectId, userId: me.userId, after: { giaiTrinh: explanation.text, truocThue: invoice.amountBeforeTax, giaTriBangKe: explanation.value } });

@@ -13,7 +13,12 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
 import {
   actingFor,
+  branchDone,
+  branchRemaining,
+  checklistProblem,
+  CHECKLIST_LINKS,
   delegationProblem,
+  isParallelLevel,
   excludedApprovers,
   holdsLevel,
   isPersonLevel,
@@ -23,6 +28,8 @@ import {
   selectPolicy,
   selectTier,
   sodProblem,
+  type BranchSpec,
+  type ChecklistResultItem,
   type DelegationLite,
   type DocValues,
   type LevelSpec,
@@ -49,7 +56,22 @@ export interface StoredValues {
   nhanVienThuong?: boolean;
 }
 
-type PolicyRow = { id: string; version: number; effectiveFrom: Date; tiers: { seq: number; conditions: unknown; levels: { seq: number; roles: Role[]; scope: LevelSpec['phamVi']; mode: LevelSpec['cach']; remindAfterHours: number; approverKind?: string }[] }[] };
+type PolicyRow = { id: string; version: number; effectiveFrom: Date; tiers: { seq: number; conditions: unknown; levels: { seq: number; roles: Role[]; scope: LevelSpec['phamVi']; mode: LevelSpec['cach']; remindAfterHours: number; approverKind?: string; branches?: unknown }[] }[] };
+
+/** M32-1: nhánh lưu trong `ApprovalPolicyLevel.branches` → BranchSpec (mã liên kết lạ bị bỏ qua, không lỗi). */
+export function branchesOf(raw: unknown): BranchSpec[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  return (raw as BranchSpec[]).map((b) => ({
+    ma: b.ma,
+    ten: b.ten,
+    vaiTro: b.vaiTro ?? [],
+    phamVi: b.phamVi ?? 'THEO_DU_AN',
+    cach: b.cach ?? 'MOT_NGUOI',
+    soGioNhac: b.soGioNhac ?? 24,
+    ...(b.nguoiDuyet === 'TRUONG_DON_VI_NHAN_VIEN' ? { nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' as const } : {}),
+    viecKiem: (b.viecKiem ?? []).map((v) => ({ ma: v.ma, noiDung: v.noiDung, batBuoc: v.batBuoc === true, ...(v.lienKet && (CHECKLIST_LINKS as readonly string[]).includes(v.lienKet) ? { lienKet: v.lienKet } : {}) })),
+  }));
+}
 
 export function policySpecOf(p: PolicyRow): PolicySpec {
   return {
@@ -58,7 +80,7 @@ export function policySpecOf(p: PolicyRow): PolicySpec {
     hieuLucTu: p.effectiveFrom,
     bac: [...p.tiers]
       .sort((a, b) => a.seq - b.seq)
-      .map((t) => ({ bac: t.seq, dieuKien: (t.conditions ?? []) as TierCondition[], cap: [...t.levels].sort((a, b) => a.seq - b.seq).map((l) => ({ cap: l.seq, vaiTro: l.roles, phamVi: l.scope, cach: l.mode, soGioNhac: l.remindAfterHours, ...(l.approverKind === 'TRUONG_DON_VI_NHAN_VIEN' ? { nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' as const } : {}) })) })),
+      .map((t) => ({ bac: t.seq, dieuKien: (t.conditions ?? []) as TierCondition[], cap: [...t.levels].sort((a, b) => a.seq - b.seq).map((l) => ({ cap: l.seq, vaiTro: l.roles, phamVi: l.scope, cach: l.mode, soGioNhac: l.remindAfterHours, ...(l.approverKind === 'TRUONG_DON_VI_NHAN_VIEN' ? { nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' as const } : {}), ...(branchesOf(l.branches) ? { nhanh: branchesOf(l.branches) } : {}) })) })),
   };
 }
 
@@ -103,18 +125,30 @@ type RequestRow = {
   levelStartedAt: Date; revision: number; creatorId: string | null; submittedById: string; submittedAt: Date; submittedDate: Date; finishedAt: Date | null;
   cancelledById: string | null; cancelReason: string | null; steps?: StepRow[];
 };
-type StepRow = { id: string; level: number; decision: 'DUYET' | 'TRA_LAI'; userId: string; onBehalfOfId: string | null; delegationId: string | null; comment: string | null; decidedAt: Date };
+type StepRow = { id: string; level: number; decision: 'DUYET' | 'TRA_LAI'; userId: string; onBehalfOfId: string | null; delegationId: string | null; comment: string | null; decidedAt: Date; branchCode?: string | null; checklistResult?: unknown };
 
 const levelsOf = (r: Pick<RequestRow, 'levels'>) => r.levels as LevelSpec[];
 const valuesOf = (r: Pick<RequestRow, 'values'>) => r.values as StoredValues;
 const excludedOf = (r: RequestRow) => excludedApprovers({ creatorId: r.creatorId, submittedById: r.submittedById, excluded: valuesOf(r).loaiTruNguoiDuyet });
 
-/** Những người duyệt được cấp đang chờ (trực tiếp) — dùng cho cảnh báo lúc trình, hộp Chờ tôi duyệt, nhắc. */
-function currentRemaining(r: RequestRow, roles: readonly RoleAssignmentLite[]): { level: LevelSpec; users: string[] } | null {
+/** M32-1: một "ô" đang chờ — cấp thường (branch null) hoặc một nhánh chưa xong của cấp song song — và người còn phải duyệt ô đó. */
+interface PendingSlot {
+  branch: BranchSpec | null;
+  users: string[];
+  soGioNhac: number;
+}
+
+/** Những người duyệt được cấp đang chờ (trực tiếp) — dùng cho cảnh báo lúc trình, hộp Chờ tôi duyệt, nhắc. Cấp song song: theo từng nhánh chưa xong. */
+function currentRemaining(r: RequestRow, roles: readonly RoleAssignmentLite[]): { level: LevelSpec; users: string[]; slots: PendingSlot[] } | null {
   if (r.status !== 'DANG_DUYET' || r.currentLevel === null) return null;
   const level = levelsOf(r).find((l) => l.cap === r.currentLevel);
   if (!level) return null;
-  return { level, users: remainingApprovers(level, r.projectId, roles, r.steps ?? [], excludedOf(r)) };
+  const steps = r.steps ?? [];
+  const excluded = excludedOf(r);
+  const slots: PendingSlot[] = isParallelLevel(level)
+    ? level.nhanh.filter((b) => !branchDone(level, b, r.projectId, roles, steps, excluded)).map((b) => ({ branch: b, users: branchRemaining(level, b, r.projectId, roles, steps, excluded), soGioNhac: b.soGioNhac }))
+    : [{ branch: null, users: remainingApprovers(level, r.projectId, roles, steps, excluded), soGioNhac: level.soGioNhac }];
+  return { level, users: [...new Set(slots.flatMap((x) => x.users))], slots };
 }
 
 export interface SubmitInput {
@@ -162,7 +196,12 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
   const tier = selectTier(policy.bac, values);
   if (!tier) throw new ConflictException('Bảng hạn mức không có bậc nào áp được cho chứng từ này (bậc cuối phải là "mọi trường hợp còn lại").');
   // Cấp theo người cụ thể: chụp người tìm được lúc trình; phiên đang dở không đổi khi sơ đồ tổ chức đổi sau đó.
-  const levels = [...tier.cap].sort((a, b) => a.cap - b.cap).map((l) => (isPersonLevel(l) ? { ...l, nguoiCuThe: subject?.headUserId ? [subject.headUserId] : [] } : l));
+  const person = subject?.headUserId ? [subject.headUserId] : [];
+  const levels = [...tier.cap]
+    .sort((a, b) => a.cap - b.cap)
+    .map((l) => (isPersonLevel(l) ? { ...l, nguoiCuThe: person } : l))
+    // M32-1: chụp nguyên danh sách nhánh (kể cả việc kiểm) lúc trình; nhánh theo trưởng đơn vị chụp người cụ thể như cấp thường.
+    .map((l) => (isParallelLevel(l) ? { ...l, nhanh: l.nhanh.map((b) => (isPersonLevel(b) ? { ...b, nguoiCuThe: person } : b)) } : l));
   const existing = await db.approvalRequest.findMany({ where: { docType: input.docType, docId: input.docId }, select: { round: true, status: true }, orderBy: { round: 'desc' } });
   if (existing.some((e: { status: string }) => e.status === 'DANG_DUYET')) throw new ConflictException('Chứng từ đang trong luồng duyệt; không trình lại được.');
   const round = (existing[0]?.round ?? 0) + 1;
@@ -177,13 +216,14 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
   await writeAudit(db, { entityType: 'ApprovalRequest', entityId: created.id, action: 'TRINH', projectId: info.projectId, userId: me.userId, after: { loai: input.docType, chungTu: input.docId, lan: round, bangHanMuc: policy.id, phienBan: policy.phienBan, bac: tier.bac } });
   const roles = await activeRoleAssignments(prisma);
   const excluded = excludedOf(created);
-  const canhBao = levels
-    .filter((l) => levelHolders(l, info.projectId, roles).filter((u) => !excluded.has(u)).length === 0)
-    .map((l) =>
-      isPersonLevel(l)
-        ? `Cấp ${l.cap} (trưởng đơn vị của nhân viên): không tìm được trưởng đơn vị đang làm việc ở đơn vị của nhân viên và các đơn vị cha (ngoài người lập, người trình) — cần sửa sơ đồ tổ chức hoặc bảng hạn mức, rồi trả lại và trình lại.`
-        : `Cấp ${l.cap} chưa có ai giữ vai trò ${l.vaiTro.join(', ')}${l.phamVi === 'THEO_DU_AN' ? ' ở dự án này' : ' toàn công ty'} (ngoài người lập, người trình) — cần gán vai trò hoặc ủy quyền.`,
-    );
+  const noOne = (spec: BranchSpec | LevelSpec) => levelHolders(spec, info.projectId, roles).filter((u) => !excluded.has(u)).length === 0;
+  const warn = (where: string, spec: BranchSpec | LevelSpec) =>
+    isPersonLevel(spec)
+      ? `${where} (trưởng đơn vị của nhân viên): không tìm được trưởng đơn vị đang làm việc ở đơn vị của nhân viên và các đơn vị cha (ngoài người lập, người trình) — cần sửa sơ đồ tổ chức hoặc bảng hạn mức, rồi trả lại và trình lại.`
+      : `${where} chưa có ai giữ vai trò ${spec.vaiTro.join(', ')}${spec.phamVi === 'THEO_DU_AN' ? ' ở dự án này' : ' toàn công ty'} (ngoài người lập, người trình) — cần gán vai trò hoặc ủy quyền.`;
+  const canhBao = levels.flatMap((l) =>
+    isParallelLevel(l) ? l.nhanh.filter(noOne).map((b) => warn(`Cấp ${l.cap}, nhánh ${b.ten}`, b)) : noOne(l) ? [warn(`Cấp ${l.cap}`, l)] : [],
+  );
   return { phien: created, canhBao };
 }
 
@@ -193,11 +233,54 @@ export interface DecideInput {
   comment?: string | null;
   /** Duyệt thay cho người ủy quyền này (bỏ trống: tự chọn — ưu tiên quyền của chính mình). */
   onBehalfOfId?: string | null;
+  /** M32-1: mã nhánh khi cấp đang chờ là song song (bỏ trống: tự chọn khi chỉ thuộc một nhánh). */
+  branch?: string | null;
+  /** M32-1: kết quả việc kiểm của nhánh. */
+  checklist?: ChecklistResultItem[] | null;
 }
 
 async function delegationsOf(prisma: Db, delegateId: string): Promise<DelegationLite[]> {
   // Lấy cả ủy quyền đã thu hồi để báo đúng lý do; dùng được hay không do delegationProblem quyết định.
   return prisma.approvalDelegation.findMany({ where: { delegateId, status: { in: ['HIEU_LUC', 'THU_HOI'] } }, orderBy: { createdAt: 'asc' } });
+}
+
+/**
+ * M32-1: chọn tư cách và nhánh ở cấp song song. Nhánh phải chưa xong, người (hoặc người ủy quyền) giữ vai trò của nhánh, qua tách nhiệm vụ.
+ * Chỉ thuộc một nhánh thì tự chọn; thuộc nhiều nhánh mà không chỉ rõ thì báo chọn nhánh.
+ */
+function chooseBranchCapacity(r: RequestRow, level: LevelSpec & { nhanh: BranchSpec[] }, me: string, roles: readonly RoleAssignmentLite[], delegations: readonly DelegationLite[], wanted: string | null | undefined, wantedBranch: string | null | undefined, now: Date) {
+  const steps = r.steps ?? [];
+  const excluded = excludedOf(r);
+  const doc = { docType: r.docType, projectId: r.projectId, amount: r.amount };
+  if (wantedBranch && !level.nhanh.some((b) => b.ma === wantedBranch)) throw new BadRequestException(`Cấp ${level.cap} không có nhánh "${wantedBranch}".`);
+  const branches = level.nhanh.filter((b) => !wantedBranch || b.ma === wantedBranch);
+  const attempts: { principal: string; delegation: DelegationLite | null }[] = [];
+  if (!wanted || wanted === me) attempts.push({ principal: me, delegation: null });
+  for (const d of delegations) if (!wanted || wanted === d.delegatorId) attempts.push({ principal: d.delegatorId, delegation: d });
+  let lastError: string | null = null;
+  for (const a of attempts) {
+    if (a.delegation) {
+      const problem = delegationProblem(a.delegation, doc, now);
+      if (problem) { lastError = problem; continue; }
+    }
+    const held = branches.filter((b) => holdsLevel(b, a.principal, r.projectId, roles));
+    if (held.length === 0) {
+      lastError = a.delegation ? 'Người ủy quyền không giữ vai trò của nhánh nào ở cấp này.' : `Cấp ${level.cap} của chứng từ này là cấp song song gồm các nhánh: ${level.nhanh.map((b) => `${b.ten} (${b.vaiTro.join(', ') || 'trưởng đơn vị của nhân viên'})`).join('; ')}. Bạn không thuộc ${wantedBranch ? 'nhánh này' : 'nhánh nào'}.`;
+      continue;
+    }
+    const open = held.filter((b) => !branchDone(level, b, r.projectId, roles, steps, excluded));
+    if (open.length === 0) { lastError = `Nhánh ${held.map((b) => b.ten).join(', ')} đã duyệt xong.`; continue; }
+    const ok: BranchSpec[] = [];
+    for (const b of open) {
+      const sod = sodProblem({ actor: me, principal: a.principal, level, steps, excluded, branch: b.ma });
+      if (sod) lastError = sod;
+      else ok.push(b);
+    }
+    if (ok.length === 0) continue;
+    if (ok.length > 1) throw new BadRequestException(`Bạn thuộc nhiều nhánh của cấp ${level.cap} (${ok.map((b) => `${b.ma} — ${b.ten}`).join('; ')}); hãy chọn nhánh khi duyệt.`);
+    return { ...a, branch: ok[0]! };
+  }
+  throw new ForbiddenException(lastError ?? 'Bạn không duyệt được chứng từ này.');
 }
 
 /** Chọn tư cách duyệt: của chính mình hoặc thay một người ủy quyền; ném lỗi tiếng Việt nếu không được. */
@@ -234,14 +317,38 @@ function chooseCapacity(r: RequestRow, level: LevelSpec, me: string, roles: read
 export async function decideApproval(db: Db, prisma: PrismaService, me: UserContext, input: DecideInput) {
   const r = (await db.approvalRequest.findUnique({ where: { id: input.requestId }, include: { steps: { orderBy: { decidedAt: 'asc' } } } })) as RequestRow | null;
   if (!r) throw new NotFoundException('Không tìm thấy phiên duyệt.');
-  if (r.status !== 'DANG_DUYET' || r.currentLevel === null) throw new ConflictException('Phiên duyệt đã kết thúc.');
+  if (r.status !== 'DANG_DUYET' || r.currentLevel === null) {
+    // M32-1 (docs/67 mục 4.1 điểm 2): phiên bị trả lại ở một nhánh thì các nhánh khác không quyết định được nữa.
+    const back = r.status === 'TRA_LAI' ? (r.steps ?? []).find((s) => s.decision === 'TRA_LAI' && s.branchCode) : undefined;
+    if (back) {
+      const ten = levelsOf(r).find((l) => l.cap === back.level)?.nhanh?.find((b) => b.ma === back.branchCode)?.ten ?? back.branchCode;
+      throw new ConflictException(`Hồ sơ đã bị trả lại ở nhánh ${ten} (cấp ${back.level}).`);
+    }
+    throw new ConflictException('Phiên duyệt đã kết thúc.');
+  }
   const levels = levelsOf(r);
   const level = levels.find((l) => l.cap === r.currentLevel)!;
   const roles = await activeRoleAssignments(prisma);
   const now = new Date();
-  const capacity = chooseCapacity(r, level, me.userId, roles, await delegationsOf(prisma, me.userId), input.onBehalfOfId, now);
+  const delegations = await delegationsOf(prisma, me.userId);
+  let branch: BranchSpec | null = null;
+  let capacity: { principal: string; delegation: DelegationLite | null };
+  if (isParallelLevel(level)) {
+    const chosen = chooseBranchCapacity(r, level, me.userId, roles, delegations, input.onBehalfOfId, input.branch, now);
+    branch = chosen.branch;
+    capacity = chosen;
+  } else {
+    if (input.branch) throw new BadRequestException(`Cấp ${level.cap} không phải cấp song song nên không chọn nhánh.`);
+    if (input.checklist?.length) throw new BadRequestException(`Cấp ${level.cap} không có việc kiểm.`);
+    capacity = chooseCapacity(r, level, me.userId, roles, delegations, input.onBehalfOfId, now);
+  }
   if (input.decision === 'TRA_LAI' && !input.comment?.trim()) throw new BadRequestException('Trả lại phải ghi ý kiến (lý do).');
-  const step: StepLite = { level: level.cap, decision: input.decision, userId: me.userId, onBehalfOfId: capacity.delegation ? capacity.principal : null };
+  const checklist = input.checklist ?? [];
+  if (branch) {
+    const problem = checklistProblem(branch, checklist, input.decision);
+    if (problem) throw new BadRequestException(problem);
+  }
+  const step: StepLite = { level: level.cap, decision: input.decision, userId: me.userId, onBehalfOfId: capacity.delegation ? capacity.principal : null, branchCode: branch?.ma ?? null };
   const steps = [...(r.steps ?? []), step];
   let data: Record<string, unknown>;
   if (input.decision === 'TRA_LAI') {
@@ -254,8 +361,9 @@ export async function decideApproval(db: Db, prisma: PrismaService, me: UserCont
   }
   const changed = await db.approvalRequest.updateMany({ where: { id: r.id, revision: r.revision, status: 'DANG_DUYET' }, data: { ...data, revision: r.revision + 1 } });
   if (changed.count !== 1) throw new ConflictException('Phiên duyệt vừa được người khác xử lý. Hãy tải lại.');
-  await db.approvalStep.create({ data: { requestId: r.id, projectId: r.projectId, level: level.cap, decision: input.decision, userId: me.userId, onBehalfOfId: step.onBehalfOfId, delegationId: capacity.delegation?.id ?? null, comment: input.comment?.trim() || null, decidedAt: now } });
-  await writeAudit(db, { entityType: 'ApprovalRequest', entityId: r.id, action: input.decision, projectId: r.projectId, userId: me.userId, before: { trangThai: r.status, cap: r.currentLevel }, after: { trangThai: data.status ?? r.status, cap: data.currentLevel === undefined ? r.currentLevel : data.currentLevel, thayCho: step.onBehalfOfId, uyQuyen: capacity.delegation?.id ?? null } });
+  const checklistResult = branch && checklist.length ? checklist.map((c) => ({ ma: c.ma, ketQua: c.ketQua, ghiChu: c.ghiChu?.trim() || null })) : undefined;
+  await db.approvalStep.create({ data: { requestId: r.id, projectId: r.projectId, level: level.cap, decision: input.decision, userId: me.userId, onBehalfOfId: step.onBehalfOfId, delegationId: capacity.delegation?.id ?? null, comment: input.comment?.trim() || null, decidedAt: now, ...(branch ? { branchCode: branch.ma } : {}), ...(checklistResult ? { checklistResult } : {}) } });
+  await writeAudit(db, { entityType: 'ApprovalRequest', entityId: r.id, action: input.decision, projectId: r.projectId, userId: me.userId, before: { trangThai: r.status, cap: r.currentLevel }, after: { trangThai: data.status ?? r.status, cap: data.currentLevel === undefined ? r.currentLevel : data.currentLevel, thayCho: step.onBehalfOfId, uyQuyen: capacity.delegation?.id ?? null, ...(branch ? { nhanh: branch.ma, viecKiem: checklistResult ?? [] } : {}) } });
   return db.approvalRequest.findUniqueOrThrow({ where: { id: r.id }, include: { steps: { orderBy: { decidedAt: 'asc' } } } }) as Promise<RequestRow>;
 }
 
@@ -276,19 +384,36 @@ function delegatorsFor(r: RequestRow, remaining: readonly string[], me: string, 
   return delegations.filter((d) => remaining.includes(d.delegatorId) && !excluded.has(me) && delegationProblem(d, doc, now) === null).map((d) => d.delegatorId);
 }
 
+/** M32-1: nhánh đang chờ `me` (trực tiếp hoặc thay người ủy quyền) ở cấp song song. */
+export interface PendingBranch {
+  branch: BranchSpec;
+  direct: boolean;
+  soGioNhac: number;
+}
+
 /** Phiên đang chờ đúng `me` (trực tiếp hoặc thay người ủy quyền). */
 export async function pendingFor(prisma: PrismaService, me: UserContext, now = new Date()) {
   const requests = (await prisma.approvalRequest.findMany({ where: { status: 'DANG_DUYET' }, include: { steps: true }, orderBy: { levelStartedAt: 'asc' } })) as RequestRow[];
   if (requests.length === 0) return [];
   const roles = await activeRoleAssignments(prisma);
   const delegations = await delegationsOf(prisma, me.userId);
-  const out: { request: RequestRow; level: LevelSpec; direct: boolean; thayCho: string[] }[] = [];
+  const out: { request: RequestRow; level: LevelSpec; direct: boolean; thayCho: string[]; branches: PendingBranch[]; openBranches: number }[] = [];
   for (const r of requests) {
     const cur = currentRemaining(r, roles);
     if (!cur) continue;
-    const direct = cur.users.includes(me.userId);
-    const thayCho = delegatorsFor(r, cur.users, me.userId, delegations, now).filter((u) => u !== me.userId && sodProblem({ actor: me.userId, principal: u, level: cur.level, steps: r.steps ?? [], excluded: excludedOf(r) }) === null);
-    if (direct || thayCho.length) out.push({ request: r, level: cur.level, direct: direct, thayCho });
+    let direct = false;
+    const thayCho = new Set<string>();
+    const branches: PendingBranch[] = [];
+    // M32-1: cấp song song — xét từng nhánh chưa xong; chứng từ hiện với người thuộc nhánh chưa xong (docs/67 mục 4.1 điểm 7).
+    for (const slot of cur.slots) {
+      const slotDirect = slot.users.includes(me.userId);
+      const slotFor = delegatorsFor(r, slot.users, me.userId, delegations, now).filter((u) => u !== me.userId && sodProblem({ actor: me.userId, principal: u, level: cur.level, steps: r.steps ?? [], excluded: excludedOf(r), branch: slot.branch?.ma ?? null }) === null);
+      if (!slotDirect && slotFor.length === 0) continue;
+      direct ||= slotDirect;
+      slotFor.forEach((u) => thayCho.add(u));
+      if (slot.branch) branches.push({ branch: slot.branch, direct: slotDirect, soGioNhac: slot.soGioNhac });
+    }
+    if (direct || thayCho.size) out.push({ request: r, level: cur.level, direct, thayCho: [...thayCho], branches, openBranches: cur.slots.filter((x) => x.branch).length });
   }
   return out;
 }
@@ -296,12 +421,16 @@ export async function pendingFor(prisma: PrismaService, me: UserContext, now = n
 /** Ai đang được chờ ở cấp hiện tại: người duyệt trực tiếp và người được ủy quyền hợp lệ của họ. */
 export async function waitingUsers(prisma: PrismaService, r: RequestRow, roles: readonly RoleAssignmentLite[], now = new Date()) {
   const cur = currentRemaining(r, roles);
-  if (!cur) return { level: null, direct: [] as string[], delegates: [] as { userId: string; thayCho: string }[] };
+  if (!cur) return { level: null, direct: [] as string[], delegates: [] as { userId: string; thayCho: string }[], byBranch: new Map<string, { direct: string[]; delegates: { userId: string; thayCho: string }[] }>() };
   const ds = (await prisma.approvalDelegation.findMany({ where: { delegatorId: { in: cur.users }, status: 'HIEU_LUC' } })) as DelegationLite[];
   const doc = { docType: r.docType, projectId: r.projectId, amount: r.amount };
   const excluded = excludedOf(r);
-  const delegates = ds.filter((d) => delegationProblem(d, doc, now) === null && !excluded.has(d.delegateId) && sodProblem({ actor: d.delegateId, principal: d.delegatorId, level: cur.level, steps: r.steps ?? [], excluded }) === null).map((d) => ({ userId: d.delegateId, thayCho: d.delegatorId }));
-  return { level: cur.level, direct: cur.users, delegates };
+  const delegatesIn = (users: readonly string[], branch: string | null) =>
+    ds.filter((d) => users.includes(d.delegatorId) && delegationProblem(d, doc, now) === null && !excluded.has(d.delegateId) && sodProblem({ actor: d.delegateId, principal: d.delegatorId, level: cur.level, steps: r.steps ?? [], excluded, branch }) === null).map((d) => ({ userId: d.delegateId, thayCho: d.delegatorId }));
+  // M32-1: người đang được chờ theo từng nhánh chưa xong.
+  const byBranch = new Map(cur.slots.filter((x) => x.branch).map((x) => [x.branch!.ma, { direct: x.users, delegates: delegatesIn(x.users, x.branch!.ma) }]));
+  const delegates = cur.slots.flatMap((x) => delegatesIn(x.users, x.branch?.ma ?? null)).filter((d, i, all) => all.findIndex((e) => e.userId === d.userId && e.thayCho === d.thayCho) === i);
+  return { level: cur.level, direct: cur.users, delegates, byBranch };
 }
 
 const ddmmyyyy = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse().join('/');
@@ -314,22 +443,26 @@ const ddmmyyyy = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse().
 export async function approvalReminders(prisma: PrismaService, me: UserContext, at: Date) {
   const ref = at.getTime() === today().getTime() ? new Date() : new Date(at.getTime() + 86_400_000 - 1);
   const mine = await pendingFor(prisma, me, ref);
-  return mine.flatMap(({ request: r, level, direct }) => {
+  return mine.flatMap(({ request: r, level, direct, branches }) => {
     if (!r.projectId) return [];
-    const due = new Date(r.levelStartedAt.getTime() + level.soGioNhac * 3_600_000);
-    if (due.getTime() > ref.getTime()) return [];
-    const dueDate = new Date(`${due.toISOString().slice(0, 10)}T00:00:00.000Z`);
     const total = levelsOf(r).length;
-    const who = direct ? '' : ' (thay người ủy quyền)';
-    return [{
-      loai: 'CHO_DUYET' as const,
-      id: r.id,
-      khoaId: `${r.id}:cap-${level.cap}`,
-      duAnId: r.projectId,
-      moTa: `${DOC_TYPE_DEFS[r.docType as DocType]?.ten ?? r.docType}${r.title ? ` — ${r.title}` : ''} chờ bạn duyệt cấp ${level.cap}/${total}${who} từ ${ddmmyyyy(r.levelStartedAt)}, quá ${level.soGioNhac} giờ`,
-      hetHan: dueDate,
-      muc: { kind: 'QUA_HAN' as const, daysLeft: daysBetween(at, dueDate) },
-    }];
+    // M32-1 (docs/67 mục 4.1 điểm 6): cấp song song nhắc theo từng nhánh chưa xong, khóa phiên + cấp + nhánh; cấp thường như trước.
+    const slots = isParallelLevel(level) ? branches.map((b) => ({ hours: b.soGioNhac, direct: b.direct, key: `${r.id}:cap-${level.cap}:nhanh-${b.branch.ma}`, where: `cấp ${level.cap}/${total} — nhánh ${b.branch.ten}` })) : [{ hours: level.soGioNhac, direct, key: `${r.id}:cap-${level.cap}`, where: `cấp ${level.cap}/${total}` }];
+    return slots.flatMap((slot) => {
+      const due = new Date(r.levelStartedAt.getTime() + slot.hours * 3_600_000);
+      if (due.getTime() > ref.getTime()) return [];
+      const dueDate = new Date(`${due.toISOString().slice(0, 10)}T00:00:00.000Z`);
+      const who = slot.direct ? '' : ' (thay người ủy quyền)';
+      return [{
+        loai: 'CHO_DUYET' as const,
+        id: r.id,
+        khoaId: slot.key,
+        duAnId: r.projectId!,
+        moTa: `${DOC_TYPE_DEFS[r.docType as DocType]?.ten ?? r.docType}${r.title ? ` — ${r.title}` : ''} chờ bạn duyệt ${slot.where}${who} từ ${ddmmyyyy(r.levelStartedAt)}, quá ${slot.hours} giờ`,
+        hetHan: dueDate,
+        muc: { kind: 'QUA_HAN' as const, daysLeft: daysBetween(at, dueDate) },
+      }];
+    });
   });
 }
 
@@ -345,6 +478,7 @@ export async function requestView(prisma: PrismaService, me: UserContext, r: Req
   const waiting = await waitingUsers(prisma, r, roles);
   const steps = r.steps ?? [];
   const userIds = [...new Set([...steps.flatMap((s) => [s.userId, s.onBehalfOfId]), r.submittedById, r.creatorId, ...waiting.direct, ...waiting.delegates.flatMap((d) => [d.userId, d.thayCho])].filter((x): x is string => Boolean(x)))];
+  const stepView = (s: StepRow) => ({ quyetDinh: s.decision, nguoi: person(s.userId), thayCho: person(s.onBehalfOfId), uyQuyenId: s.delegationId, yKien: s.comment, luc: s.decidedAt, nhanh: s.branchCode ?? null, ketQuaKiem: (s.checklistResult as ChecklistResultItem[] | null | undefined) ?? null });
   const names = new Map((await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
   const person = (id: string | null) => (id ? { id, hoTen: names.get(id) ?? null } : null);
   const delegationIds = [...new Set(steps.map((s) => s.delegationId).filter((x): x is string => Boolean(x)))];
@@ -378,8 +512,22 @@ export async function requestView(prisma: PrismaService, me: UserContext, r: Req
       phamVi: l.phamVi,
       cach: l.cach,
       soGioNhac: l.soGioNhac,
-      buoc: steps.filter((s) => s.level === l.cap).map((s) => ({ quyetDinh: s.decision, nguoi: person(s.userId), thayCho: person(s.onBehalfOfId), uyQuyenId: s.delegationId, yKien: s.comment, luc: s.decidedAt })),
+      buoc: steps.filter((s) => s.level === l.cap).map(stepView),
       dangCho: waiting.level?.cap === l.cap ? { nguoiDuyet: waiting.direct.map(person), nguoiDuocUyQuyen: waiting.delegates.map((d) => ({ ...person(d.userId)!, thayCho: person(d.thayCho) })) } : null,
+      // M32-1 (docs/67 mục 4.1 điểm 9): cấp song song — mỗi nhánh: ai duyệt, lúc nào, thay cho ai, kết quả việc kiểm, nhánh nào trả lại.
+      songSong: isParallelLevel(l),
+      nhanh: isParallelLevel(l)
+        ? l.nhanh.map((b) => {
+            const own = steps.filter((s) => s.level === l.cap && s.branchCode === b.ma);
+            const wait = waiting.level?.cap === l.cap ? waiting.byBranch.get(b.ma) : undefined;
+            const trangThai = own.some((s) => s.decision === 'TRA_LAI') ? 'TRA_LAI' : wait ? 'CHO' : own.some((s) => s.decision === 'DUYET') ? 'DA_DUYET' : 'CHUA_DEN';
+            return {
+              ma: b.ma, ten: b.ten, vaiTro: b.vaiTro, phamVi: b.phamVi, cach: b.cach, soGioNhac: b.soGioNhac, viecKiem: b.viecKiem, trangThai,
+              buoc: own.map(stepView),
+              dangCho: wait ? { nguoiDuyet: wait.direct.map(person), nguoiDuocUyQuyen: wait.delegates.map((d) => ({ ...person(d.userId)!, thayCho: person(d.thayCho) })) } : null,
+            };
+          })
+        : null,
     })),
   };
 }

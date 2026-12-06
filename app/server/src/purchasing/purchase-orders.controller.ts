@@ -13,7 +13,7 @@ import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
-import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import { cancelDocumentApproval, decideDocumentApproval, parseBranchDecision, startDocumentApproval } from '../approvals/module-link.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
@@ -186,7 +186,7 @@ export class PurchaseOrdersController {
     this.assertStatus(order, ['CHO_DUYET']);
     await scoped.$transaction(async (tx) => {
       const info = await this.orderDocInfo(order);
-      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'DUYET', comment: input.ghiChu || null, legacy: { info, submittedById: order.createdById, submittedAt: order.submittedAt } });
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'DUYET', comment: input.ghiChu || null, ...parseBranchDecision(body), legacy: { info, submittedById: order.createdById, submittedAt: order.submittedAt } });
       if (result.status === 'DA_DUYET') await this.transitionIn(tx, me, order, ['CHO_DUYET'], 'DUYET', { status: 'DA_DUYET', decidedById: me.userId, decidedAt: new Date(), decisionNote: input.ghiChu || null });
     });
     return this.view(scoped, me, await orderOr404(scoped, id));
@@ -202,7 +202,7 @@ export class PurchaseOrdersController {
     this.assertStatus(order, ['CHO_DUYET']);
     await scoped.$transaction(async (tx) => {
       const info = await this.orderDocInfo(order);
-      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'TRA_LAI', comment: lyDo, legacy: { info, submittedById: order.createdById, submittedAt: order.submittedAt } });
+      const result = await decideDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, { decision: 'TRA_LAI', comment: lyDo, ...parseBranchDecision(body), legacy: { info, submittedById: order.createdById, submittedAt: order.submittedAt } });
       if (result.status === 'TRA_LAI') await this.transitionIn(tx, me, order, ['CHO_DUYET'], 'TRA_LAI', { status: 'NHAP', decidedById: me.userId, decidedAt: new Date(), decisionNote: lyDo });
     });
     return this.view(scoped, me, await orderOr404(scoped, id));
