@@ -97,8 +97,11 @@ Xong thì ghi tóm tắt ngắn bằng tiếng Việt vào tệp AGY-BAO-CAO.md 
 "@
   # Nhiệm vụ ghi ra tệp (tránh lỗi trích dẫn dòng lệnh), xóa trước khi ghi git.
   Set-Content "$W\.agy-nhiem-vu.md" $loiNhac -Encoding UTF8
+  # 06/12: giữ khóa chung khi AI làm việc (AI tự chạy kiểm thử) để bản demo không dựng cùng lúc làm máy hết bộ nhớ.
+  Set-Content -Path "$Cfg\kiem-thu-chung.lock" -Value "Antigravity viec $viec $(Get-Date -Format s)"
   $p = Start-Process -FilePath $agy -ArgumentList @('-p', '"Read the file .agy-nhiem-vu.md in the current directory (Vietnamese) and carry out exactly what it says."', '--dangerously-skip-permissions') -WorkingDirectory $W -NoNewWindow -PassThru -RedirectStandardOutput "$Cfg\log\agy-phien.txt" -RedirectStandardError "$Cfg\log\agy-phien-loi.txt"
   if (-not $p.WaitForExit(55 * 60 * 1000)) { Stop-Process -Id $p.Id -Force; Ghi "Viec ${viec} qua 55 phut, dung." }
+  Remove-Item "$Cfg\kiem-thu-chung.lock" -ErrorAction SilentlyContinue
 
   # Bỏ mọi thay đổi ở vùng cấm rồi mới ghi.
   Remove-Item "$W\.agy-nhiem-vu.md" -ErrorAction SilentlyContinue
