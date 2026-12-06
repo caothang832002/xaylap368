@@ -491,6 +491,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M14-1: người lập, duyệt bảng hạn mức; người trình, rút lại, người duyệt từng bước (chỉ thêm); người lập, thu hồi ủy quyền — vết duyệt (IAM-03), giữ.
   'ApprovalPolicy.createdById',
   'ApprovalPolicy.approvedById',
+  // M32-5: người nạp bộ cấu hình mẫu — nhật ký nạp (chỉ thêm), giữ.
+  'ConfigTemplateLoad.loadedById',
   'ApprovalRequest.submittedById',
   'ApprovalRequest.cancelledById',
   'ApprovalStep.userId',

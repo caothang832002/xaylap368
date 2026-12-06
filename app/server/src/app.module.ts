@@ -87,6 +87,7 @@ import { MachinesController } from './machines/machines.controller.js';
 import { MachineServiceController } from './machines/machine-service.controller.js';
 import { MachineRentalsController } from './machines/machine-rentals.controller.js';
 import { ApprovalPoliciesController } from './approvals/approval-policies.controller.js';
+import { ConfigTemplatesController } from './config-templates/config-templates.controller.js';
 import { ApprovalsController } from './approvals/approvals.controller.js';
 import { DelegationsController } from './approvals/delegations.controller.js';
 import { AccountingLinkController } from './accounting/accounting-link.controller.js';
@@ -325,6 +326,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     MachineServiceController, // M13-5: nhiên liệu, kế hoạch bảo dưỡng, lệnh sửa chữa và bảo dưỡng
     MachineRentalsController, // M13-6: hợp đồng thuê máy, ghi trả, đối chiếu hóa đơn thuê
     ApprovalPoliciesController, // M14-1: bảng hạn mức duyệt có phiên bản, xem trước
+    ConfigTemplatesController, // M32-5: bộ cấu hình mẫu (xem trước, nạp, lịch sử), quy ước mã công trình
     ApprovalsController, // M14-1: hộp Chờ tôi duyệt, truy vết phiên duyệt, tờ trình KHAC
     DelegationsController, // M14-1: ủy quyền duyệt có thời hạn và trần
     AccountingLinkController, // M15-1: ánh xạ kế toán, hộp thư đi chứng từ

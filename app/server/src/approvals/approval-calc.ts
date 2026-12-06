@@ -11,6 +11,9 @@ import type { Role } from '../generated/prisma/enums.js';
 
 export const RATE_SCALE = 10_000n;
 
+export const CONTRACT_DIRECTIONS = ['NHAN_THAU', 'GIAO_THAU'] as const;
+export type ContractDirectionCode = (typeof CONTRACT_DIRECTIONS)[number];
+
 export type TierCondition =
   | { loai: 'SO_TIEN'; tu?: string | null; den?: string | null }
   | { loai: 'TY_LE_HOP_DONG'; vuotPhanVan: number }
@@ -19,6 +22,8 @@ export type TierCondition =
   | { loai: 'DON_VI'; thuoc: string[] }
   // M32-3 (docs/67 mục 3.2): khu vực của dự án chứng từ thuộc danh sách (đơn vị loại KHU_VUC).
   | { loai: 'KHU_VUC'; thuoc: string[] }
+  // M32-5 (docs/67 mục 2, mục 4.3 dòng KY_THANH_TOAN): chiều hợp đồng của chứng từ (nhận thầu QC-04, giao thầu QC-05).
+  | { loai: 'CHIEU_HOP_DONG'; thuoc: ContractDirectionCode[] }
   // M20-6e (docs/53 mục 4.6): chứng từ của một nhân viên thường (không là trưởng đơn vị nào, không giữ vai trò chỉ huy trưởng) và tìm được
   // trưởng đơn vị của nhân viên. Dùng cho bảng mặc định loại KPI: bộ cá nhân của nhân viên thường do trưởng đơn vị duyệt.
   | { loai: 'NHAN_VIEN_THUONG' };
@@ -120,6 +125,8 @@ export interface DocValues {
   unitAncestors?: string[];
   /** M32-3: khu vực của dự án chứng từ (điều kiện KHU_VUC). Bỏ trống = không có. */
   regionUnitId?: string | null;
+  /** M32-5: chiều của hợp đồng chứng từ (điều kiện CHIEU_HOP_DONG). Bỏ trống = chứng từ không gắn hợp đồng. */
+  direction?: ContractDirectionCode | null;
   /** M20-6e: chứng từ nói về một nhân viên thường có trưởng đơn vị (điều kiện NHAN_VIEN_THUONG). Bỏ trống = không phải. */
   nhanVienThuong?: boolean;
 }
@@ -149,6 +156,8 @@ export function conditionMatches(cond: TierCondition, v: DocValues): boolean {
     }
     case 'KHU_VUC':
       return v.regionUnitId != null && cond.thuoc.includes(v.regionUnitId);
+    case 'CHIEU_HOP_DONG':
+      return v.direction != null && cond.thuoc.includes(v.direction);
     case 'NHAN_VIEN_THUONG':
       return v.nhanVienThuong === true;
   }
@@ -185,7 +194,8 @@ export function policyProblems(tiers: readonly TierSpec[]): string[] {
     for (const d of t.dieuKien) {
       if (d.loai === 'SO_TIEN' && d.tu != null && d.den != null && BigInt(d.tu) > BigInt(d.den)) problems.push(`Bậc ${t.bac}: số tiền "từ" lớn hơn "đến".`);
       if (d.loai === 'SO_TIEN' && d.tu == null && d.den == null) problems.push(`Bậc ${t.bac}: điều kiện số tiền phải có "từ" hoặc "đến".`);
-      if ((d.loai === 'NGUON_VON' || d.loai === 'DON_VI' || d.loai === 'KHU_VUC') && d.thuoc.length === 0) problems.push(`Bậc ${t.bac}: điều kiện ${d.loai === 'NGUON_VON' ? 'nguồn vốn' : d.loai === 'KHU_VUC' ? 'khu vực' : 'đơn vị'} phải chọn ít nhất một giá trị.`);
+      if ((d.loai === 'NGUON_VON' || d.loai === 'DON_VI' || d.loai === 'KHU_VUC' || d.loai === 'CHIEU_HOP_DONG') && d.thuoc.length === 0)
+        problems.push(`Bậc ${t.bac}: điều kiện ${d.loai === 'NGUON_VON' ? 'nguồn vốn' : d.loai === 'KHU_VUC' ? 'khu vực' : d.loai === 'CHIEU_HOP_DONG' ? 'chiều hợp đồng' : 'đơn vị'} phải chọn ít nhất một giá trị.`);
     }
   }
   return problems;

@@ -14,7 +14,7 @@ import { today } from '../contracts/versioning.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { subjectEmployeeOf } from './approval-people.js';
-import { APPROVER_KINDS, BRANCH_CODE_RE, CHECKLIST_LINKS, isParallelLevel, isPersonLevel, levelHolders, MAX_BRANCHES, MAX_CHECKLIST_ITEMS, policyProblems, selectPolicy, selectTier, type BranchSpec, type ChecklistLink, type LevelSpec, type PolicySpec, type TierSpec } from './approval-calc.js';
+import { APPROVER_KINDS, BRANCH_CODE_RE, CONTRACT_DIRECTIONS, CHECKLIST_LINKS, isParallelLevel, isPersonLevel, levelHolders, MAX_BRANCHES, MAX_CHECKLIST_ITEMS, policyProblems, selectPolicy, selectTier, type BranchSpec, type ChecklistLink, type LevelSpec, type PolicySpec, type TierSpec } from './approval-calc.js';
 import { DOC_TYPE_DEFS, DOC_TYPES, defaultPolicyFor, isDocType, type DocType } from './approval-doc-types.js';
 import { activeRoleAssignments, docValuesFor, POLICY_INCLUDE, policySpecOf } from './approval-service.js';
 
@@ -30,6 +30,8 @@ const ConditionInput = z.discriminatedUnion('loai', [
   z.object({ loai: z.literal('DON_VI'), thuoc: z.array(zUuid).min(1) }).strict(),
   // M32-3 (docs/67 mục 3.2): điều kiện khu vực của dự án.
   z.object({ loai: z.literal('KHU_VUC'), thuoc: z.array(zUuid).min(1) }).strict(),
+  // M32-5 (docs/67 mục 2): chiều hợp đồng (QC-04 nhận thầu, QC-05 giao thầu).
+  z.object({ loai: z.literal('CHIEU_HOP_DONG'), thuoc: z.array(z.enum(CONTRACT_DIRECTIONS)).min(1) }).strict(),
   z.object({ loai: z.literal('NHAN_VIEN_THUONG') }).strict(),
 ]);
 const zRoles = z.array(z.enum(Object.values(Role) as [Role, ...Role[]]));
@@ -69,7 +71,7 @@ const LevelInput = z
   .refine((l) => Boolean(l.nhanh) || l.nguoiDuyet !== 'VAI_TRO' || l.vaiTro.length > 0, { message: 'Mỗi cấp phải có ít nhất một vai trò.', path: ['vaiTro'] })
   .transform(({ nguoiDuyet, nhanh, ...rest }) => (nhanh ? { ...rest, vaiTro: [] as Role[], nhanh } : nguoiDuyet === 'VAI_TRO' ? rest : { ...rest, vaiTro: [] as Role[], nguoiDuyet }));
 const TierInput = z.object({ dieuKien: z.array(ConditionInput).max(10).default([]), cap: z.array(LevelInput).min(1).max(10) }).strict();
-const PolicyInput = z
+export const PolicyInput = z
   .object({
     loai: zDocType,
     hieuLucTu: zDate,
@@ -96,9 +98,9 @@ const PreviewInput = z
   })
   .strict();
 
-const tiersFrom = (bac: z.infer<typeof TierInput>[]): TierSpec[] => bac.map((t, i) => ({ bac: i + 1, dieuKien: t.dieuKien, cap: t.cap.map((c, j) => ({ cap: j + 1, ...c })) }));
+export const tiersFrom = (bac: z.infer<typeof TierInput>[]): TierSpec[] => bac.map((t, i) => ({ bac: i + 1, dieuKien: t.dieuKien, cap: t.cap.map((c, j) => ({ cap: j + 1, ...c })) }));
 
-function tierCreates(tiers: TierSpec[]) {
+export function tierCreates(tiers: TierSpec[]) {
   return tiers.map((t) => ({ seq: t.bac, conditions: t.dieuKien as unknown as object, levels: { create: t.cap.map((c) => ({ seq: c.cap, roles: c.vaiTro, scope: c.phamVi, mode: c.cach, remindAfterHours: c.soGioNhac, approverKind: c.nguoiDuyet ?? 'VAI_TRO', ...(isParallelLevel(c) ? { branches: c.nhanh as unknown as object } : {}) })) } }));
 }
 

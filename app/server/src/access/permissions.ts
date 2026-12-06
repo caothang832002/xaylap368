@@ -232,6 +232,8 @@ export const PERMISSIONS = [
   'VAN_THU_CHI_DAO', // ý kiến chỉ đạo, giao xử lý, lưu tham khảo (dùng từ M28-4)
   'VAN_THU_SOAN', // lập văn bản đi, nội bộ ở trạng thái nháp, trình duyệt (dùng từ M28-4)
   'BAN_VE_THEO_DOI_SUA', // sửa danh sách người theo dõi bản vẽ của dự án, nhắc xác nhận (docs/61 mục 3.6)
+  // M32-5 (docs/67 mục 5): xem trước, nạp bộ cấu hình mẫu; sửa quy ước mã công trình — cần vai trò toàn công ty. Mặc định chỉ Quản trị.
+  'CAU_HINH_MAU_NAP',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
