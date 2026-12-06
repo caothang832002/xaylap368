@@ -63,6 +63,9 @@ export interface Material {
   ten: string;
   donVi: string;
   nhom: string | null;
+  /** M32-13 (docs/67 mục 3.6): đường kính (mm), đơn trọng (kg/m) của thép; không có thì không nhập theo mét dài. Không có giá trị mặc định. */
+  duongKinhMm?: number | null;
+  donTrongKgM?: string | null;
 }
 
 export type VoucherKind = 'PHIEU_NHAP' | 'PHIEU_XUAT' | 'PHIEU_HOAN' | 'DIEU_CHUYEN' | 'KIEM_KE' | 'DIEU_CHINH' | 'TRA_NCC';
@@ -116,6 +119,10 @@ export interface VoucherLine {
   dongGocId?: string | null;
   dongDonMuaId?: string | null;
   ghiChu?: string | null;
+  /** M32-13: số mét dài đã nhập, đơn trọng đã chụp lúc lập phiếu, mét dài quy đổi ngược (chỉ để xem). */
+  soMetDai?: string | null;
+  donTrongDaDung?: string | null;
+  metDaiQuyDoi?: string | null;
 }
 
 export interface Voucher extends VoucherHeader {
@@ -300,7 +307,7 @@ export interface IssueForm {
   hopDongThauPhuId: string;
   lyDo: string;
   /** dongBoqKey (M9-8): dòng BOQ mà vật tư dùng cho — có thì máy chủ mới đối chiếu định mức khi ghi sổ; bỏ trống thì không đối chiếu. */
-  dong: { vatTuId: string; soLuong: string; dongBoqKey?: string }[];
+  dong: ({ vatTuId: string; soLuong: string; dongBoqKey?: string } & MeterFields)[];
 }
 export const EMPTY_ISSUE_FORM: IssueForm = { ngay: '', doiTuong: '', hangMucId: '', toDoi: '', hopDongThauPhuId: '', lyDo: '', dong: [{ vatTuId: '', soLuong: '', dongBoqKey: '' }] };
 
@@ -313,7 +320,7 @@ export function toIssuePayload(form: IssueForm) {
   if (form.doiTuong === 'THAU_PHU' && !form.hopDongThauPhuId) throw new Error('Cần chọn hợp đồng giao thầu của thầu phụ nhận vật tư.');
   const lines = form.dong.filter((d) => d.vatTuId || d.soLuong.trim() !== '').map((d, i) => {
     if (!d.vatTuId) throw new Error(`Dòng ${i + 1}: cần chọn vật tư.`);
-    return { vatTuId: d.vatTuId, soLuong: requiredQuantity(d.soLuong, `Số lượng dòng ${i + 1}`), ...(d.dongBoqKey ? { dongBoqKey: d.dongBoqKey } : {}) };
+    return { vatTuId: d.vatTuId, ...quantityPart(d, `dòng ${i + 1}`), ...(d.dongBoqKey ? { dongBoqKey: d.dongBoqKey } : {}) };
   });
   if (lines.length === 0) throw new Error('Phiếu xuất phải có ít nhất một dòng vật tư.');
   return {
@@ -515,7 +522,7 @@ export interface OtherVoucherForm {
   ngay: string;
   khoNhanId: string;
   lyDo: string;
-  dong: { vatTuId: string; soLuong: string }[];
+  dong: ({ vatTuId: string; soLuong: string } & MeterFields)[];
 }
 export const EMPTY_OTHER_VOUCHER_FORM: OtherVoucherForm = { loai: '', ngay: '', khoNhanId: '', lyDo: '', dong: [{ vatTuId: '', soLuong: '' }] };
 export const OTHER_VOUCHER_HINTS: Record<OtherVoucherKind, string> = {
@@ -533,6 +540,10 @@ export function toOtherVoucherPayload(form: OtherVoucherForm) {
   const kind = form.loai;
   const lines = form.dong.filter((d) => d.vatTuId || d.soLuong.trim() !== '').map((d, i) => {
     if (!d.vatTuId) throw new Error(`Dòng ${i + 1}: cần chọn vật tư.`);
+    if (d.theoMet) {
+      if (kind === 'DIEU_CHINH') throw new Error(`Dòng ${i + 1}: phiếu điều chỉnh ghi số lượng có dấu, không nhập theo mét dài.`);
+      return { vatTuId: d.vatTuId, soMetDai: requiredQuantity(d.soMetDai ?? '', `Số mét dài dòng ${i + 1}`) };
+    }
     const text = d.soLuong.trim();
     const negative = kind === 'DIEU_CHINH' && text.startsWith('-');
     const value = parseQuantityInput(negative ? text.slice(1) : text, `Số lượng dòng ${i + 1}`);
@@ -550,6 +561,69 @@ export function toReturnPayload(source: Pick<Voucher, 'id' | 'dong'>, date: stri
   const lines = source.dong.filter((d) => (quantities[d.id] ?? '').trim() !== '').map((d) => ({ dongGocId: d.id, soLuong: requiredQuantity(quantities[d.id], `Số lượng hoàn ${d.tenVatTu}`) }));
   if (lines.length === 0) throw new Error('Cần ghi số lượng hoàn cho ít nhất một dòng.');
   return { loai: 'PHIEU_HOAN', ngay: date, phieuGocId: source.id, dong: lines };
+}
+
+// ---------------------------------------------------------------- M32-13: thép quy đổi (docs/67 mục 4.7, 6.12)
+// Màn hình chỉ HIỂN THỊ trước kết quả quy đổi; số ghi vào phiếu do máy chủ tính (làm tròn một lần, nửa lên, 4 chữ số lẻ).
+// Tính bằng số nguyên × 10.000 như máy chủ, không dùng số thực.
+
+const SCALE = 10000n;
+const MASS_UNIT_KG: Record<string, bigint> = { kg: 1n, 'tấn': 1000n };
+
+const toScaled = (text: string): bigint | null => {
+  const m = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text.trim().replace(',', '.'));
+  return m ? BigInt(m[1]) * SCALE + BigInt((m[2] ?? '').padEnd(4, '0') || '0') : null;
+};
+const fromScaled = (n: bigint) => `${n / SCALE}.${String(n % SCALE).padStart(4, '0')}`;
+
+/** Đơn vị chính (kg hoặc tấn) của vật tư có đơn trọng; null nếu vật tư không nhập theo mét dài được. */
+export function steelUnit(m: Pick<Material, 'donVi' | 'donTrongKgM'> | undefined | null): 'kg' | 'tấn' | null {
+  if (!m?.donTrongKgM) return null;
+  const unit = m.donVi.normalize('NFC').trim().toLowerCase();
+  return unit === 'kg' || unit === 'tấn' ? unit : null;
+}
+
+const divHalfUp = (n: bigint, d: bigint) => (n % d * 2n >= d ? n / d + 1n : n / d);
+
+/** Khối lượng quy đổi (chữ "1096.2360") theo đơn vị chính (kg hoặc tấn) từ số mét dài và đơn trọng; làm tròn một lần ở cuối, nửa lên. null nếu chưa đủ số liệu. */
+export function steelQuantity(metText: string, material: Pick<Material, 'donVi' | 'donTrongKgM'> | undefined | null): string | null {
+  const unit = steelUnit(material);
+  const met = toScaled(metText);
+  const weight = material?.donTrongKgM ? toScaled(material.donTrongKgM) : null;
+  if (!unit || met === null || weight === null || weight <= 0n) return null;
+  return fromScaled(divHalfUp(met * weight, SCALE * MASS_UNIT_KG[unit]));
+}
+
+/** Dòng xem trước dưới ô nhập mét: "= 1.096,236 kg (1,0962 tấn), đơn trọng 0,888 kg/m". Mỗi số làm tròn một lần từ tích mét × đơn trọng. */
+export function steelPreviewText(metText: string, material: Pick<Material, 'donVi' | 'donTrongKgM'> | undefined | null): string {
+  const met = toScaled(metText);
+  const weight = material?.donTrongKgM ? toScaled(material.donTrongKgM) : null;
+  if (met === null || weight === null || weight <= 0n) return metText.trim() === '' ? '' : 'Nhập số mét dài hợp lệ để xem số quy đổi.';
+  const product = met * weight;
+  return `= ${formatQuantity(fromScaled(divHalfUp(product, SCALE)))} kg (${formatQuantity(fromScaled(divHalfUp(product, SCALE * 1000n)))} tấn), đơn trọng ${formatQuantity(material!.donTrongKgM)} kg/m`;
+}
+
+/** Đường kính, đơn trọng từ ô nhập → phần gửi lên máy chủ (để trống thì không gửi). Máy chủ kiểm lại: 1–100 mm, đơn trọng > 0 và ≤ 100 kg/m, đơn vị kg/tấn. */
+export function steelFieldsPayload(diameterText: string, weightText: string): { duongKinhMm?: number; donTrongKgM?: string } {
+  const out: { duongKinhMm?: number; donTrongKgM?: string } = {};
+  if (diameterText.trim() !== '') {
+    if (!/^\d+$/.test(diameterText.trim()) || Number(diameterText) < 1 || Number(diameterText) > 100) throw new Error('Đường kính phải là số nguyên từ 1 đến 100 mm.');
+    out.duongKinhMm = Number(diameterText.trim());
+  }
+  if (weightText.trim() !== '') {
+    const w = toScaled(weightText);
+    if (w === null || w <= 0n || w > 100n * SCALE) throw new Error('Đơn trọng phải lớn hơn 0 và không quá 100 kg/m (tối đa 4 chữ số lẻ).');
+    out.donTrongKgM = weightText.trim().replace(',', '.');
+  }
+  return out;
+}
+
+/** Dòng phiếu: vật tư có đơn trọng thì được bật "nhập theo mét dài" — gửi soMetDai thay cho soLuong (máy chủ tính). */
+export interface MeterFields { theoMet?: boolean; soMetDai?: string }
+
+/** Phần số lượng của một dòng gửi lên: theo mét dài (máy chủ quy đổi) hoặc số lượng như thường. */
+export function quantityPart(line: MeterFields & { soLuong: string }, label: string): { soLuong: string } | { soMetDai: string } {
+  return line.theoMet ? { soMetDai: requiredQuantity(line.soMetDai ?? '', `Số mét dài của ${label}`) } : { soLuong: requiredQuantity(line.soLuong, `Số lượng ${label}`) };
 }
 
 // ---------------------------------------------------------------- M9-7: sửa nháp, nhập không theo đơn mua, ghi giá, duyệt từng dòng,
@@ -657,7 +731,7 @@ export interface FreeReceiptForm {
   nhaCungCapId: string;
   soChungTu: string;
   lyDo: string;
-  dong: { vatTuId: string; soLuong: string; soLo: string; donGia: string }[];
+  dong: ({ vatTuId: string; soLuong: string; soLo: string; donGia: string } & MeterFields)[];
 }
 export const EMPTY_FREE_RECEIPT_FORM: FreeReceiptForm = { ngay: '', nhaCungCapId: '', soChungTu: '', lyDo: '', dong: [{ vatTuId: '', soLuong: '', soLo: '', donGia: '' }] };
 
@@ -671,7 +745,7 @@ export function toFreeReceiptPayload(form: FreeReceiptForm, canPrice: boolean) {
   const lines = form.dong.filter((d) => d.vatTuId || d.soLuong.trim() !== '').map((d, i) => {
     if (!d.vatTuId) throw new Error(`Dòng ${i + 1}: cần chọn vật tư.`);
     return {
-      vatTuId: d.vatTuId, soLuong: requiredQuantity(d.soLuong, `Số lượng dòng ${i + 1}`), soLo: d.soLo.trim() || null,
+      vatTuId: d.vatTuId, ...quantityPart(d, `dòng ${i + 1}`), soLo: d.soLo.trim() || null,
       ...(canPrice && d.donGia.trim() !== '' ? { donGia: requiredMoney(d.donGia, `Đơn giá dòng ${i + 1}`) } : {}),
     };
   });

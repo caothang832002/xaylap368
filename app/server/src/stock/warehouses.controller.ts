@@ -2,18 +2,20 @@
 // - Danh mục vật tư dùng chung toàn công ty, không chứa giá: ai đăng nhập cũng tra được; sửa cần quyền KHO_DANH_MUC_SUA.
 // - Kho công trình thuộc một dự án; kho công ty (projectId = null) chỉ người có vai trò toàn công ty thấy.
 // - Tồn và sổ kho tính từ bút toán (StockEntry), không lưu số tồn riêng.
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
-import { writeTableXlsx } from '../boq/excel.js';
+import { readWorkbook, UnsupportedFileError, writeTableXlsx } from '../boq/excel.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { averageCost, runningBalances } from './stock-calc.js';
 import { MAX_DIAMETER_MM, MIN_DIAMETER_MM, steelProblem } from './steel-calc.js';
+import { parseSteelExcel } from './steel-excel.js';
 import { canSeeStockPrice, materialView, materialsById, scaled, stockRows, stockWarehouse, warehouseView } from './stock-queries.js';
 
 const zFactor = z
@@ -128,6 +130,56 @@ export class WarehousesController {
       await writeAudit(tx, { entityType: 'Material', entityId: id, action: 'SUA', projectId: null, userId: me.userId, before, after });
       return materialView(after);
     });
+  }
+
+  /**
+   * M32-13 (docs/67 mục 6.12): nhập đường kính, đơn trọng của danh mục từ Excel. Gửi tệp (trường "tep"): mặc định chỉ XEM TRƯỚC;
+   * thêm ?ghi=1 mới ghi, và chỉ khi tệp không còn lỗi nào (còn lỗi thì không ghi dòng nào). Mỗi vật tư đổi ghi một dòng AuditLog cũ – mới.
+   */
+  @Post('vat-tu/nhap-don-trong/excel')
+  @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  async steelExcel(@CurrentUser() me: UserContext, @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined, @Query('ghi') commit?: string) {
+    if (!canAnywhere(me, 'KHO_DANH_MUC_SUA')) throw new ForbiddenException('Bạn không có quyền sửa danh mục vật tư (cần quyền KHO_DANH_MUC_SUA).');
+    if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp Excel (trường "tep").');
+    let sheets;
+    try {
+      sheets = await readWorkbook(file.buffer);
+    } catch (error) {
+      if (error instanceof UnsupportedFileError) throw new BadRequestException(error.message);
+      throw error;
+    }
+    const materials = await this.prisma.material.findMany();
+    const byCode = new Map(materials.map((m) => [m.code.trim().toLowerCase(), { id: m.id, code: m.code, unit: m.unit }]));
+    const byId = new Map(materials.map((m) => [m.id, m]));
+    const parsed = parseSteelExcel(sheets, byCode);
+    const write = commit === '1' && parsed.errors.length === 0 && parsed.rows.length > 0;
+    if (write) {
+      await this.prisma.$transaction(async (tx) => {
+        for (const row of parsed.rows) {
+          const before = byId.get(row.materialId)!;
+          const after = await tx.material.update({
+            where: { id: row.materialId },
+            data: {
+              diameterMm: row.diameterMm ?? before.diameterMm,
+              unitWeightKgPerM: row.unitWeight !== null ? formatQuantity(row.unitWeight) : before.unitWeightKgPerM ? before.unitWeightKgPerM.toFixed(4) : null,
+            },
+          });
+          await writeAudit(tx, { entityType: 'Material', entityId: row.materialId, action: 'SUA', projectId: null, userId: me.userId, before, after });
+        }
+      });
+    }
+    return {
+      trangTinh: parsed.sheetName,
+      soDongDoc: parsed.rowCount,
+      soDongHopLe: parsed.rows.length,
+      loi: parsed.errors,
+      daGhi: write,
+      soCapNhat: write ? parsed.rows.length : 0,
+      xemTruoc: parsed.rows.map((r) => {
+        const old = byId.get(r.materialId)!;
+        return { dong: r.rowNumber, ma: r.code, ten: old.name, donVi: r.unit, duongKinhMm: r.diameterMm, donTrongKgM: r.unitWeight !== null ? formatQuantity(r.unitWeight) : null, donTrongCu: old.unitWeightKgPerM ? formatQuantity(scaled(old.unitWeightKgPerM)) : null };
+      }),
+    };
   }
 
   // ---------------------------------------------------------------- Kho

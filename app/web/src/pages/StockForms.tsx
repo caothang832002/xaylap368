@@ -2,6 +2,7 @@
 // ghi chi tiền, tiền trả trước và phân bổ cho nhà cung cấp; phiếu điều chuyển, kiểm kê, điều chỉnh; phiếu hoàn theo phiếu xuất gốc.
 // Giao diện KHÔNG tự tính tiền, không tự đối chiếu: thành tiền, thuế, hạn mức duyệt, kết quả đối chiếu ba chiều đều do máy chủ
 // tính và trả về. Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+import { SteelLine } from '../stock/SteelLine';
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
@@ -358,7 +359,8 @@ export function OtherVoucherFormCard({ projectId, warehouse }: { projectId: stri
                   </option>
                 ))}
               </SelectInput>
-              <TextInput label={`${quantityLabel} ${i + 1}`} inputMode="text" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} />
+              {!d.theoMet && <TextInput label={`${quantityLabel} ${i + 1}`} inputMode="text" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} />}
+              {form.loai !== 'DIEU_CHINH' && <SteelLine index={i + 1} material={(materials.data ?? []).find((m) => m.id === d.vatTuId)} line={d} onChange={(change) => setLine(i, change)} />}
             </div>
           ))}
           <Button variant="phu" onClick={() => set({ dong: [...form.dong, { vatTuId: '', soLuong: '' }] })}>

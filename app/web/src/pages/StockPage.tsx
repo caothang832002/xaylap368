@@ -3,6 +3,9 @@
 // Giao diện KHÔNG tự tính tồn, giá, định mức, công nợ và không tự đối chiếu: mọi số là số máy chủ trả về. Quyền và che giá do máy
 // chủ quyết định (thủ kho, chỉ huy trưởng không nhận được giá: màn hình chỉ ẩn cột theo cờ của máy chủ).
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+import { SteelLine } from '../stock/SteelLine';
+import { SteelCatalog } from '../stock/SteelCatalog';
+import { steelFieldsPayload } from '../stock/model';
 import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { Boxes, ClipboardList, HandCoins, PackageCheck, ReceiptText, Scale, TriangleAlert, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -177,7 +180,7 @@ export function StockTabView({ projectId }: { projectId: string }) {
 /** Lập kho công trình và thêm vật tư vào danh mục (phòng vật tư). */
 function CatalogForms({ projectId, reload }: { projectId: string; reload: () => void }) {
   const [w, setW] = useState({ ma: '', ten: '', diaDiem: '' });
-  const [m, setM] = useState({ ma: '', ten: '', donVi: '', nhom: '' });
+  const [m, setM] = useState({ ma: '', ten: '', donVi: '', nhom: '', duongKinh: '', donTrong: '' });
   return (
     <>
       <Collapsible title="Lập kho công trình">
@@ -201,21 +204,27 @@ function CatalogForms({ projectId, reload }: { projectId: string; reload: () => 
       </Collapsible>
       <Collapsible title="Thêm vật tư vào danh mục">
         <p className="ui-chu-phu ui-chu-nho">Danh mục vật tư dùng chung toàn công ty, không chứa giá.</p>
+        <p className="ui-chu-phu ui-chu-nho">Đơn trọng theo bảng công ty dùng — phần mềm không có giá trị mặc định.</p>
         <form className="ui-luoi-o" onSubmit={(e) => e.preventDefault()}>
           <TextInput label="Mã vật tư" value={m.ma} onChange={(e) => setM({ ...m, ma: e.target.value })} />
           <TextInput label="Tên vật tư" value={m.ten} onChange={(e) => setM({ ...m, ten: e.target.value })} />
           <TextInput label="Đơn vị tính" value={m.donVi} onChange={(e) => setM({ ...m, donVi: e.target.value })} />
           <TextInput label="Nhóm" value={m.nhom} onChange={(e) => setM({ ...m, nhom: e.target.value })} />
+          <TextInput label="Đường kính (mm)" inputMode="numeric" value={m.duongKinh} onChange={(e) => setM({ ...m, duongKinh: e.target.value })} hint="Chỉ với thép. Từ 1 đến 100." />
+          <TextInput label="Đơn trọng (kg/m)" inputMode="decimal" value={m.donTrong} onChange={(e) => setM({ ...m, donTrong: e.target.value })} hint="Chỉ với thép; đơn vị tính phải là kg hoặc tấn." />
           <ActionButton
             action={async () => {
               if (!m.ma.trim() || !m.ten.trim() || !m.donVi.trim()) throw new Error('Cần nhập mã, tên và đơn vị tính của vật tư.');
-              return api.post('/vat-tu', { ma: m.ma.trim(), ten: m.ten.trim(), donVi: m.donVi.trim(), nhom: m.nhom.trim() || null });
+              return api.post('/vat-tu', { ma: m.ma.trim(), ten: m.ten.trim(), donVi: m.donVi.trim(), nhom: m.nhom.trim() || null, ...steelFieldsPayload(m.duongKinh, m.donTrong) });
             }}
-            onDone={() => setM({ ma: '', ten: '', donVi: '', nhom: '' })}
+            onDone={() => setM({ ma: '', ten: '', donVi: '', nhom: '', duongKinh: '', donTrong: '' })}
           >
             Thêm vật tư
           </ActionButton>
         </form>
+      </Collapsible>
+      <Collapsible title="Đường kính, đơn trọng của thép">
+        <SteelCatalog />
       </Collapsible>
     </>
   );
@@ -393,6 +402,7 @@ function ReceiptForm({ warehouse }: { warehouse: Warehouse }) {
 function IssueFormCard({ projectId, warehouse, taskPrefill = null }: { projectId: string; warehouse: Warehouse; taskPrefill?: TaskPrefill | null }) {
   const stock = useLoad(() => api.get<{ dong: StockRow[] }>(`/kho/${warehouse.id}/ton`), [warehouse.id]);
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`), [projectId]);
+  const materialList = useLoad(() => api.get<Material[]>('/vat-tu'), []); // M32-13: đơn trọng thép để nhập theo mét dài
   // M12-9b: mở từ "Lập nhanh" của công việc thì xuất cho hạng mục của công việc, mỗi dòng BOQ một dòng vật tư (chưa chọn vật tư).
   const [form, setForm] = useState<IssueForm>(() => (taskPrefill ? { ...EMPTY_ISSUE_FORM, ...issueDefaultsFromTask(taskPrefill) } : EMPTY_ISSUE_FORM));
   // M9-8: dòng BOQ theo phiên bản hợp đồng có hiệu lực tại ngày xuất — có dòng BOQ thì máy chủ mới đối chiếu định mức khi ghi sổ.
@@ -451,7 +461,8 @@ function IssueFormCard({ projectId, warehouse, taskPrefill = null }: { projectId
                   </option>
                 ))}
               </SelectInput>
-              <TextInput label={`Số lượng ${i + 1}`} inputMode="decimal" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} />
+              {!d.theoMet && <TextInput label={`Số lượng ${i + 1}`} inputMode="decimal" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} />}
+              <SteelLine index={i + 1} material={materialList.data?.find((m) => m.id === d.vatTuId)} line={d} onChange={(change) => setLine(i, change)} />
               <BoqLineSelect label={`Dùng cho dòng BOQ ${i + 1}`} value={d.dongBoqKey ?? ''} onChange={(dongBoqKey) => setLine(i, { dongBoqKey })} choices={boq} materialId={d.vatTuId} purpose="XUAT" />
             </div>
           ))}
@@ -593,7 +604,12 @@ function VoucherView({ v, reload }: { v: Voucher; reload: () => void }) {
                   <td>{d.maVatTu}</td>
                   <td>{d.tenVatTu}</td>
                   <td>{d.donVi}</td>
-                  <td className="num">{formatQuantity(d.soLuong)}</td>
+                  <td className="num">
+                    {formatQuantity(d.soLuong)}
+                    {/* M32-13: thép — số mét đã nhập và đơn trọng đã chụp; mét dài quy đổi ngược chỉ để xem. */}
+                    {d.soMetDai && <small className="ui-chu-phu ui-chu-nho"> (nhập {formatQuantity(d.soMetDai)} m × {formatQuantity(d.donTrongDaDung)} kg/m)</small>}
+                    {!d.soMetDai && d.metDaiQuyDoi && <small className="ui-chu-phu ui-chu-nho"> (≈ {formatQuantity(d.metDaiQuyDoi)} m)</small>}
+                  </td>
                   {v.loai === 'PHIEU_NHAP' && <td>{d.soLo ?? '—'}</td>}
                   {!v.daCheGia && <td className="num">{formatMoney(d.donGia)}</td>}
                   {!v.daCheGia && <td className="num">{formatMoney(d.giaTri)}</td>}

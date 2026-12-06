@@ -4,6 +4,7 @@
 // cấu hình mua hàng; công nợ nhà cung cấp toàn công ty; bản quét hóa đơn nhà cung cấp.
 // Giao diện KHÔNG tự tính tồn, giá, định mức, công nợ: mọi số là số máy chủ trả về; quyền và che giá do máy chủ quyết định (bài 8).
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
+import { SteelLine } from '../stock/SteelLine';
 import { BranchDecisionGate } from '../approvals/BranchDecision';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
@@ -216,7 +217,8 @@ export function FreeReceiptFormCard({ projectId, warehouse }: { projectId: strin
                   </option>
                 ))}
               </SelectInput>
-              <TextInput label={`Số lượng nhập ${i + 1}`} inputMode="decimal" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} />
+              {!d.theoMet && <TextInput label={`Số lượng nhập ${i + 1}`} inputMode="decimal" value={d.soLuong} onChange={(e) => setLine(i, { soLuong: e.target.value })} />}
+              <SteelLine index={i + 1} material={materials.data?.find((m) => m.id === d.vatTuId)} line={d} onChange={(change) => setLine(i, change)} />
               <TextInput label={`Số lô nhập ${i + 1}`} value={d.soLo} onChange={(e) => setLine(i, { soLo: e.target.value })} />
               {canPrice && <TextInput label={`Đơn giá nhập ${i + 1}`} inputMode="numeric" value={d.donGia} onChange={(e) => setLine(i, { donGia: e.target.value })} hint="Đồng. Để trống: ghi giá sau." />}
             </div>
