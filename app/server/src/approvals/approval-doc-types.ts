@@ -29,6 +29,7 @@ export const DOC_TYPES = [
   'HUY_TAI_LIEU',
   'VAN_BAN_DI',
   'KE_HOACH_CHAT_LUONG',
+  'DANH_GIA_THAU_PHU',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -141,6 +142,9 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   // M31-1b (docs/64 mục 3.1): kế hoạch kiểm tra – thử nghiệm của dự án — mặc định chỉ huy trưởng lập → giám đốc dự án duyệt (một cấp, không có
   // điều kiện tiền). Chưa phải quy chế của 368 (368 sửa ở bảng hạn mức).
   KE_HOACH_CHAT_LUONG: oneLevel(['GIAM_DOC_DU_AN']),
+  // M31-8 (docs/64 mục 4.6): bản đánh giá thầu phụ — mặc định giám đốc dự án duyệt (một bậc). Hợp đồng giao thầu giá trị lớn lên ban giám đốc
+  // thì 368 thêm bậc theo số tiền (giá hợp đồng giao thầu ban đầu, trước thuế) ở bảng hạn mức. Quy chế nội bộ, chưa phải quy chế của 368.
+  DANH_GIA_THAU_PHU: oneLevel(['GIAM_DOC_DU_AN']),
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -360,6 +364,19 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
     docInfo: async (db, id) => {
       const r = await db.qualityPlan.findUnique({ where: { id } });
       return r && { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `Kế hoạch kiểm tra – thử nghiệm: ${r.name}`.slice(0, 300) };
+    },
+  },
+  // M31-8: bản đánh giá thầu phụ (src/quality/subcontractor-evaluations.controller.ts). Số tiền so hạn mức = giá hợp đồng giao thầu ban đầu
+  // (che theo XEM_DON_GIA_GIAO_THAU như phân hệ hợp đồng) — chỉ để 368 đặt bậc "hợp đồng giá trị lớn", không phải tiền của bản đánh giá.
+  DANH_GIA_THAU_PHU: {
+    ten: 'Đánh giá nhà thầu phụ',
+    soTien: 'TRUOC_THUE',
+    quyenXemTien: 'XEM_DON_GIA_GIAO_THAU',
+    docInfo: async (db, id) => {
+      const r = await db.subcontractorEvaluation.findUnique({ where: { id } });
+      if (!r) return null;
+      const c = await db.contract.findUnique({ where: { id: r.contractId }, select: { number: true, value: true } });
+      return { projectId: r.projectId, contractId: r.contractId, amount: c?.value ?? null, days: null, creatorId: r.createdById, title: `Đánh giá thầu phụ — hợp đồng ${c?.number ?? ''} (${r.periodLabel ?? 'kết thúc hợp đồng'})`.slice(0, 300) };
     },
   },
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },

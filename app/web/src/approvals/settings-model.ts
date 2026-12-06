@@ -27,6 +27,7 @@ export const DOC_TYPE_NAMES: Record<string, string> = {
   HUY_TAI_LIEU: 'Hủy tài liệu hết hạn lưu trữ',
   VAN_BAN_DI: 'Văn bản đi, nội bộ', // M28-4
   KE_HOACH_CHAT_LUONG: 'Kế hoạch kiểm tra – thử nghiệm', // M31-1b
+  DANH_GIA_THAU_PHU: 'Đánh giá nhà thầu phụ', // M31-8
   KHAC: 'Tờ trình khác',
 };
 export const DOC_TYPE_CODES = Object.keys(DOC_TYPE_NAMES);

@@ -129,6 +129,7 @@ import { QualityPlansController } from './quality/quality-plans.controller.js';
 import { QualityDossierController } from './quality/quality-dossier.controller.js';
 import { QualityInspectionsController } from './quality/quality-inspections.controller.js';
 import { QualityTestsController } from './quality/quality-tests.controller.js';
+import { SubcontractorEvaluationsController } from './quality/subcontractor-evaluations.controller.js';
 import { NonConformanceController } from './quality/ncr.controller.js';
 import { SafetyJhaController } from './safety/safety-jha.controller.js';
 import { SafetyPermitJobsService } from './safety/safety-permit-jobs.js';
@@ -233,6 +234,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     QualityPlansController, // M31-1: kế hoạch kiểm tra – thử nghiệm — loại thí nghiệm, mẫu có phiên bản, kế hoạch dự án, áp mẫu, số lần yêu cầu – đã làm – còn thiếu
     QualityInspectionsController, // M31-2: phiếu kiểm tra chất lượng KTCL- trên bảng phiếu dùng chung, cảnh báo điểm dừng, tự mở tồn tại theo cấu hình
     NonConformanceController, // M31-3: NCR — mở rộng tồn tại chất lượng, phân tích, chấp thuận nhượng bộ, kiểm tra lại, cảnh báo PL-77 khi nghiệm thu
+    SubcontractorEvaluationsController, // M31-8: đánh giá nhà thầu phụ — cấu hình có hiệu lực, chỉ số NCR/mốc/an toàn, chia lại trọng số, chụp số khi trình, duyệt M14, điểm đối tác, gợi ý
     QualityTestsController, // M31-2: thí nghiệm TN-, kết quả theo tuổi, gợi ý so yêu cầu người nhập, kết luận có tệp, đính chính
     SafetyInspectionsController, // M23-4: kiểm tra an toàn, vệ sinh môi trường — mẫu có phiên bản, kế hoạch và lượt, phiếu, tỷ lệ đạt, sinh tồn tại, chất thải, quan trắc
     SafetyPermitsController, // M23-3b: giấy phép làm việc — cấp/từ chối/tạm dừng/mở lại/gia hạn/đóng, hết hạn tự động, kiểm khi cấp chỉ cảnh báo

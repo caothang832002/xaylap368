@@ -55,6 +55,8 @@ function approvalHref(docType: string, docId: string, projectId: string | null):
       return 'cho-toi-duyet';
     case 'KE_HOACH_CHAT_LUONG': // M31-1b: màn hình Chất lượng là việc M31-5; tạm về danh sách chờ duyệt.
       return 'cho-toi-duyet';
+    case 'DANH_GIA_THAU_PHU': // M31-8: màn hình đánh giá thầu phụ là việc M31-9; tạm về danh sách chờ duyệt.
+      return 'cho-toi-duyet';
     default:
       return 'cho-toi-duyet';
   }
