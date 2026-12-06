@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
 import { EXTERNAL_ROLE_LABELS, EXTERNAL_ROLES, isExternalRole } from '../access/external-access.js';
 import { GRANTABLE_PERMISSIONS } from '../access/permissions.js';
+import { REGION_UNIT_TYPES } from '../access/region-scope.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { hashPassword } from '../auth/password.js';
@@ -23,6 +24,8 @@ const CreateUserInput = z.object({
 const AssignRoleInput = z.object({
   vaiTro: z.enum(Object.values(Role) as [Role, ...Role[]]),
   duAnId: zUuid.nullable(),
+  /** M32-3 (docs/67 mục 3.2, 4.2 điểm 3): gán theo khu vực hoặc đội thi công. Không cùng có với duAnId. */
+  donViId: zUuid.nullable().optional(),
 });
 
 const GrantInput = z.object({
@@ -83,6 +86,13 @@ export class UsersController {
     const input = parseInput(AssignRoleInput, body);
     const user = await this.usableUserOr404(id);
     if (input.duAnId) await this.ensureProject(input.duAnId);
+    if (input.donViId) {
+      if (input.duAnId) throw new BadRequestException('Vai trò gán theo dự án hoặc theo khu vực/đội, không cả hai.');
+      if (user.external || isExternalRole(input.vaiTro)) throw new BadRequestException('Vai trò tài khoản ngoài không gán theo khu vực.');
+      const unit = await this.prisma.orgUnit.findUnique({ where: { id: input.donViId }, select: { type: true } });
+      if (!unit) throw new NotFoundException('Không tìm thấy đơn vị.');
+      if (!(REGION_UNIT_TYPES as readonly string[]).includes(unit.type)) throw new BadRequestException('Chỉ gán vai trò theo khu vực hoặc đội thi công.');
+    }
     // M8-2: vai trò ngoài chỉ gán cho tài khoản ngoài và luôn theo một dự án; tài khoản ngoài không nhận vai trò trong công ty.
     const externalRole = isExternalRole(input.vaiTro);
     if (externalRole !== user.external) {
@@ -92,9 +102,9 @@ export class UsersController {
     if (input.vaiTro === 'THAU_PHU' && !user.partnerId) throw new BadRequestException('Tài khoản thầu phụ phải gắn với đối tác là thầu phụ đó.');
     if (input.vaiTro === 'NHA_CUNG_CAP') await this.ensureSupplierPartner(user.partnerId);
     const assignment = await this.prisma.roleAssignment.create({
-      data: { userId: id, role: input.vaiTro, projectId: input.duAnId },
+      data: { userId: id, role: input.vaiTro, projectId: input.duAnId, orgUnitId: input.donViId ?? null },
     });
-    await this.accessLog.recordPermissionChange(me, 'GAN_VAI_TRO', user, { vaiTro: input.vaiTro }, input.duAnId);
+    await this.accessLog.recordPermissionChange(me, 'GAN_VAI_TRO', user, { vaiTro: input.vaiTro, ...(input.donViId ? { donViId: input.donViId } : {}) }, input.duAnId);
     await onRoleChanged(this.prisma, id, input.duAnId, me.userId);
     return assignment;
   }
@@ -106,7 +116,7 @@ export class UsersController {
     const assignment = zUuid.safeParse(assignmentId).success ? await this.prisma.roleAssignment.findFirst({ where: { id: assignmentId, userId: id } }) : null;
     if (!assignment) throw new NotFoundException('Không tìm thấy vai trò cần gỡ.');
     await this.prisma.roleAssignment.delete({ where: { id: assignment.id } });
-    await this.accessLog.recordPermissionChange(me, 'GO_VAI_TRO', user, { vaiTro: assignment.role }, assignment.projectId);
+    await this.accessLog.recordPermissionChange(me, 'GO_VAI_TRO', user, { vaiTro: assignment.role, ...(assignment.orgUnitId ? { donViId: assignment.orgUnitId } : {}) }, assignment.projectId);
     await onRoleChanged(this.prisma, id, assignment.projectId, me.userId);
     return { daGo: true };
   }

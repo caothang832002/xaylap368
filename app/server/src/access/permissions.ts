@@ -236,7 +236,10 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+/** M32-3 (docs/67 mục 3.2): bốn vai trò mới — quyền suy ra từ vai trò sẵn có (mục 4.2 điểm 7, mục 11 điểm 6), khai sau bảng gốc. */
+type DerivedRole = 'PHO_GIAM_DOC_KHU_VUC' | 'PHO_GIAM_DOC_THUONG_TRUC' | 'BAN_DIEU_HANH_KV' | 'PHONG_TONG_HOP';
+
+const BASE_ROLE_PERMISSIONS: Record<Exclude<Role, DerivedRole>, readonly Permission[]> = {
   QUAN_TRI: PERMISSIONS,
   PHONG_HOP_DONG: [/* M31-8 (docs/64 mục 5) */ 'THAU_PHU_DANH_GIA_XEM', /* M31-1 (docs/64 mục 5) */ 'CHAT_LUONG_XEM', /* M23-1 (docs/56 mục 5) */ 'AN_TOAN_XEM', 'SU_CO_BAO', 
     'DU_AN_XEM',
@@ -446,6 +449,33 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'DU_AN_XEM', 'KHO_HO_SO_XEM', 'KHO_HO_SO_SUA', 'KHO_HO_SO_BAN_HANH', 'KHO_HO_SO_QUAN_LY', 'KHO_HO_SO_CHIA_SE', 'VAN_THU_SO', 'VAN_THU_SOAN',
     'GIAO_VIEC', 'CUOC_HOP_LAP', 'LIEN_LAC_DUNG', 'LIEN_LAC_NHOM_TAO', 'LIEN_LAC_GOI',
   ],
+};
+
+const union = (...lists: (readonly Permission[])[]): readonly Permission[] => [...new Set(lists.flat())];
+const isViewPermission = (p: Permission) => p.endsWith('_XEM') || p.startsWith('XEM_') || p.includes('_XEM_');
+
+/**
+ * M32-3 (docs/67 mục 4.2 điểm 7; mục 11 điểm 6). Quyền chỉ cho biết ai được mở, làm việc gì; ai duyệt chứng từ cụ thể do bảng hạn mức quyết định.
+ * - PHO_GIAM_DOC_KHU_VUC = quyền của GIAM_DOC_DU_AN (gán theo khu vực nên chỉ ở các dự án của khu vực).
+ * - PHO_GIAM_DOC_THUONG_TRUC = GIAM_DOC_DU_AN + các quyền xem của BAN_GIAM_DOC (tên có XEM, kể cả xem toàn công ty), trừ HAN_MUC_DUYET,
+ *   UY_QUYEN_QUAN_LY, KY_QUAN_TRI_MO.
+ * - BAN_DIEU_HANH_KV = xem dự án (gồm nhật ký, nghiệm thu, kỳ thanh toán, tiến độ), kho không giá, đơn mua, sản lượng, cộng VAT_TU_DE_XUAT_DUYET,
+ *   UY_QUYEN_LAP, GIAO_VIEC (và các quyền dùng chung mọi vai trò nội bộ: an toàn, chất lượng xem, nhắn tin, kho hồ sơ xem, họp).
+ * - PHONG_TONG_HOP = hợp quyền PHONG_HOP_DONG, PHONG_VAT_TU, PHONG_KE_HOACH (kế hoạch và hồ sơ đấu thầu M17). Không có vai trò "KY_THUAT" riêng
+ *   trong hệ thống (KY_THUAT_HIEN_TRUONG là cán bộ hiện trường lập nhật ký, không phải phòng kỹ thuật) nên không gộp.
+ */
+const PGD_TT_EXCLUDED: readonly Permission[] = ['HAN_MUC_DUYET', 'UY_QUYEN_QUAN_LY', 'KY_QUAN_TRI_MO'];
+
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  ...BASE_ROLE_PERMISSIONS,
+  PHO_GIAM_DOC_KHU_VUC: BASE_ROLE_PERMISSIONS.GIAM_DOC_DU_AN,
+  PHO_GIAM_DOC_THUONG_TRUC: union(BASE_ROLE_PERMISSIONS.GIAM_DOC_DU_AN, BASE_ROLE_PERMISSIONS.BAN_GIAM_DOC.filter(isViewPermission)).filter((p) => !PGD_TT_EXCLUDED.includes(p)),
+  BAN_DIEU_HANH_KV: [
+    'DU_AN_XEM', 'KHO_XEM', 'DON_MUA_XEM', 'SAN_LUONG_XEM', 'VAT_TU_DE_XUAT_DUYET', 'UY_QUYEN_LAP', 'GIAO_VIEC',
+    'CHAT_LUONG_XEM', 'AN_TOAN_XEM', 'SU_CO_BAO', 'CAMERA_XEM', 'CONG_CU_XEM', 'DIEU_HANH_XEM', 'CUOC_HOP_LAP',
+    'LIEN_LAC_DUNG', 'LIEN_LAC_NHOM_TAO', 'LIEN_LAC_GOI', 'KHO_HO_SO_XEM',
+  ],
+  PHONG_TONG_HOP: union(BASE_ROLE_PERMISSIONS.PHONG_HOP_DONG, BASE_ROLE_PERMISSIONS.PHONG_VAT_TU, BASE_ROLE_PERMISSIONS.PHONG_KE_HOACH),
 };
 
 /** Vai trò được thấy toàn bộ dữ liệu dùng chung (đối tác, ngân hàng, sổ bảo lãnh) — mục 5. */

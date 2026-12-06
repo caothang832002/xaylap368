@@ -1,7 +1,8 @@
 // M14 (docs/51 mục M14.4–M14.6; IAM-02, IAM-03): API chung của luồng duyệt — hộp "Chờ tôi duyệt", truy vết phiên duyệt của một chứng
 // từ, và trình / quyết định / rút lại tờ trình loại KHAC. Các loại chứng từ có trang riêng (đơn mua, kỳ thanh toán, thay đổi hợp đồng…)
 // trình và duyệt ở trang chứng từ gốc (phân hệ gọi bộ chung — việc M14-2), không qua API chung, để trạng thái chứng từ luôn khớp.
-import { Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { unitFilterProjects } from '../access/region-scope.js';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -56,8 +57,11 @@ export class ApprovalsController {
 
   /** Hộp "Chờ tôi duyệt": mọi chứng từ đang chờ đúng tôi hoặc người tôi được ủy quyền thay. Số tiền che theo quyền của phân hệ gốc. */
   @Get('cho-toi-duyet')
-  async inbox(@CurrentUser() me: UserContext, @Query('loai') loai?: string, @Query('duAnId') duAnId?: string) {
-    const rows = (await pendingFor(this.prisma, me)).filter((p) => (!loai || p.request.docType === loai) && (!duAnId || p.request.projectId === duAnId));
+  async inbox(@CurrentUser() me: UserContext, @Query('loai') loai?: string, @Query('duAnId') duAnId?: string, @Query('khuVucId') khuVucId?: string, @Query('doiId') doiId?: string) {
+    // M32-3 (docs/67 mục 4.2 điểm 6): lọc theo khu vực, đội của dự án chứng từ (chỉ thu hẹp).
+    const unitFilter = await unitFilterProjects(this.prisma, khuVucId, doiId);
+    if (unitFilter.invalid) throw new BadRequestException('Mã khu vực, đội không hợp lệ.');
+    const rows = (await pendingFor(this.prisma, me)).filter((p) => (!loai || p.request.docType === loai) && (!duAnId || p.request.projectId === duAnId) && (!unitFilter.ids || (p.request.projectId !== null && unitFilter.ids.has(p.request.projectId))));
     const ids = [...new Set(rows.flatMap((p) => [p.request.submittedById, ...p.thayCho]))];
     const names = new Map((await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
     // M14-3: mã, tên dự án cho màn hình Chờ tôi duyệt (chỉ dự án của các phiên đang chờ chính người xem).

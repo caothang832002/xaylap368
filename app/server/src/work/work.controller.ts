@@ -5,6 +5,7 @@ import './work-source.js';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put } from '@nestjs/common';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
+import { expandRoleScopes } from '../access/region-scope.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
@@ -950,7 +951,7 @@ export class WorkTasksController {
       username: user.username,
       fullName: user.fullName,
       external: user.external,
-      roles: user.roles.map((role) => ({ role: role.role, projectId: role.projectId })),
+      roles: await expandRoleScopes(this.prisma, user.roles), // M32-3: vai trò theo khu vực/đội
       grants: user.grants.map((grant) => ({ projectId: grant.projectId, permission: grant.permission })),
     };
   }

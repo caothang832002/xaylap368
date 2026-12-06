@@ -4,6 +4,7 @@
 //   (người không tự có vai trò duyệt thì không lập được ủy quyền; lúc duyệt thay cũng chỉ tính vai trò của chính người ủy quyền).
 // - Hết hạn hoặc thu hồi có hiệu lực ngay ở lần duyệt tiếp theo. Đây là ủy quyền duyệt NỘI BỘ trong phần mềm, không thay giấy ủy quyền
 //   pháp lý (liên quan đề xuất PL-49 — CHUA-DOI-CHIEU).
+import { expandRoleScopes } from '../access/region-scope.js';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
@@ -126,7 +127,7 @@ export class DelegationsController {
     if (input.denLuc.getTime() <= Date.now()) problems.push('Thời điểm kết thúc phải ở tương lai.');
     if (input.nguoiDuocUyQuyenId === delegatorId) problems.push('Không tự ủy quyền cho chính mình.');
     if (problems.length) throw new BadRequestException({ message: 'Ủy quyền chưa hợp lệ.', chiTiet: problems });
-    const users = await this.prisma.user.findMany({ where: { id: { in: [delegatorId, input.nguoiDuocUyQuyenId] } }, select: { id: true, active: true, external: true, roles: { select: { role: true, projectId: true } } } });
+    const users = await this.prisma.user.findMany({ where: { id: { in: [delegatorId, input.nguoiDuocUyQuyenId] } }, select: { id: true, active: true, external: true, roles: { select: { role: true, projectId: true, orgUnitId: true } } } });
     const delegator = users.find((u) => u.id === delegatorId);
     const delegate = users.find((u) => u.id === input.nguoiDuocUyQuyenId);
     if (!delegator || !delegator.active) throw new NotFoundException('Không tìm thấy người ủy quyền.');
@@ -134,7 +135,8 @@ export class DelegationsController {
     // Chỉ ủy quyền phần quyền duyệt mình đang có — tính vai trò CỦA CHÍNH người ủy quyền, không tính quyền được người khác ủy quyền
     // (người được ủy quyền không ủy quyền tiếp).
     const approvalRoles = await this.approvalRoles(input.loaiChungTu);
-    const ownRoles = delegator.roles.filter((r) => approvalRoles.has(r.role) && (input.duAnIds.length === 0 || r.projectId === null || input.duAnIds.includes(r.projectId)));
+    // M32-3: vai trò theo khu vực/đội tính như vai trò ở từng dự án của đơn vị (không thành vai trò toàn công ty).
+    const ownRoles = (await expandRoleScopes(this.prisma, delegator.roles)).filter((r) => approvalRoles.has(r.role) && (input.duAnIds.length === 0 || r.projectId === null || input.duAnIds.includes(r.projectId)));
     if (ownRoles.length === 0 && !(await this.headDelegable(delegatorId, input.loaiChungTu))) throw new ForbiddenException('Người ủy quyền không tự có vai trò duyệt các loại chứng từ, dự án này nên không ủy quyền được (người được ủy quyền không ủy quyền tiếp).');
     const created = await this.prisma.$transaction(async (tx) => {
       const d = await tx.approvalDelegation.create({

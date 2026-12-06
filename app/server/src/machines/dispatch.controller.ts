@@ -588,7 +588,7 @@ export class DispatchController {
     if (!hint) return;
     const db = tx as PrismaService;
     const managerRoles = (Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]).filter((r) => ROLE_PERMISSIONS[r].includes('NGUOI_DUNG_QUAN_LY'));
-    const admins = await db.roleAssignment.findMany({ where: { projectId: null, role: { in: managerRoles } }, select: { userId: true } });
+    const admins = await db.roleAssignment.findMany({ where: { projectId: null, orgUnitId: null, role: { in: managerRoles } }, select: { userId: true } });
     const project = await db.project.findUnique({ where: { id: projectId }, select: { code: true } });
     for (const userId of [...new Set(admins.map((a) => a.userId))]) {
       const key = `DIEU_DONG_GO_VAI_TRO:${row.id}`;

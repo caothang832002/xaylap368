@@ -4,6 +4,7 @@
 // - Bảng hạn mức: HIEU_LUC của loại chứng từ có hiệu lực ≤ ngày trình, muộn nhất; chưa có thì bảng mặc định (phiên bản 0).
 // - Phiên duyệt chụp số tiền, giá trị điều kiện, bảng hạn mức, bậc và các cấp lúc trình; bảng đổi sau đó không ảnh hưởng phiên đang dở.
 // - Tách nhiệm vụ luôn bật (không cấu hình tắt được); không bao giờ tự duyệt, tự chuyển cấp khi quá hạn.
+import { expandUserAssignments, unitWithAncestors } from '../access/region-scope.js';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { can, type UserContext } from '../access/user-context.js';
 import { writeAudit } from '../common/audit.js';
@@ -49,6 +50,8 @@ export interface StoredValues {
   soNgay: number | null;
   nguonVon: string | null;
   donVi: string | null;
+  /** M32-3: khu vực của dự án lúc trình (màn hình ghi rõ khi khu vực đổi sau lúc trình — docs/67 mục 4.2 điểm 5). Thiếu ở phiên cũ. */
+  khuVuc?: string | null;
   nguoiLapId: string | null;
   loaiTruNguoiDuyet: string[];
   /** M20-6e: chứng từ nói về nhân viên này (KPI cá nhân) và kết quả điều kiện NHAN_VIEN_THUONG lúc trình. */
@@ -92,9 +95,13 @@ export async function policyAt(prisma: Db, docType: DocType, at: Date, values?: 
   return selectPolicy(rows.map(policySpecOf), at) ?? (await defaultPolicyFor(prisma, docType, values));
 }
 
-/** Vai trò người dùng nội bộ đang hoạt động (nguồn của "ai duyệt được"). */
+/**
+ * Vai trò người dùng nội bộ đang hoạt động (nguồn của "ai duyệt được"). M32-3 (docs/67 mục 4.2 điểm 2): gán theo khu vực/đội mở thành gán ở
+ * từng dự án của đơn vị — cấp THEO_DU_AN nhận người của khu vực chứa dự án, cấp TOAN_CONG_TY vẫn chỉ nhận gán toàn công ty.
+ */
 export async function activeRoleAssignments(prisma: Db): Promise<RoleAssignmentLite[]> {
-  return prisma.roleAssignment.findMany({ where: { user: { active: true, external: false } }, select: { userId: true, role: true, projectId: true } });
+  const rows = await prisma.roleAssignment.findMany({ where: { user: { active: true, external: false } }, select: { userId: true, role: true, projectId: true, orgUnitId: true } });
+  return expandUserAssignments(prisma, rows);
 }
 
 /** Giá trị điều kiện của chứng từ tại ngày trình: giá hợp đồng hiệu lực (nền tỷ lệ), nguồn vốn của dự án. */
@@ -105,8 +112,11 @@ export async function docValuesFor(scoped: Db, info: Pick<DocInfo, 'projectId' |
     if (!contract) throw new NotFoundException('Không tìm thấy hợp đồng của chứng từ.');
     contractValue = (await effectiveVersionAt(scoped, contract.id, at))?.value ?? contract.value;
   }
-  const project = info.projectId ? await scoped.project.findUnique({ where: { id: info.projectId }, select: { fundingSource: true } }) : null;
-  return { amount: info.amount, contractValue, days: info.days, fundingSource: project?.fundingSource ?? null, unitId: null };
+  const project = info.projectId ? await scoped.project.findUnique({ where: { id: info.projectId }, select: { fundingSource: true, regionUnitId: true, teamUnitId: true } }) : null;
+  // M32-3 (docs/67 mục 3.2): đơn vị của chứng từ = đội thi công, không có thì khu vực của dự án; điều kiện DON_VI so cả đơn vị cha.
+  const unitId: string | null = project?.teamUnitId ?? project?.regionUnitId ?? null;
+  const unitAncestors = await unitWithAncestors(scoped, unitId);
+  return { amount: info.amount, contractValue, days: info.days, fundingSource: project?.fundingSource ?? null, unitId, unitAncestors, regionUnitId: project?.regionUnitId ?? null };
 }
 
 const storedValues = (v: DocValues, info: DocInfo): StoredValues => ({
@@ -114,6 +124,7 @@ const storedValues = (v: DocValues, info: DocInfo): StoredValues => ({
   soNgay: v.days,
   nguonVon: v.fundingSource,
   donVi: v.unitId,
+  khuVuc: v.regionUnitId ?? null,
   nguoiLapId: info.creatorId,
   loaiTruNguoiDuyet: info.excludedApproverIds ?? [],
   ...(info.employeeId ? { nhanVienId: info.employeeId, nhanVienThuong: v.nhanVienThuong === true } : {}),

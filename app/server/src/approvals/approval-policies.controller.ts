@@ -28,6 +28,8 @@ const ConditionInput = z.discriminatedUnion('loai', [
   z.object({ loai: z.literal('SO_NGAY'), vuot: z.number().int().min(0).max(36_500) }).strict(),
   z.object({ loai: z.literal('NGUON_VON'), thuoc: z.array(z.enum(['DAU_TU_CONG', 'PPP', 'TU_NHAN', 'HON_HOP'])).min(1) }).strict(),
   z.object({ loai: z.literal('DON_VI'), thuoc: z.array(zUuid).min(1) }).strict(),
+  // M32-3 (docs/67 mục 3.2): điều kiện khu vực của dự án.
+  z.object({ loai: z.literal('KHU_VUC'), thuoc: z.array(zUuid).min(1) }).strict(),
   z.object({ loai: z.literal('NHAN_VIEN_THUONG') }).strict(),
 ]);
 const zRoles = z.array(z.enum(Object.values(Role) as [Role, ...Role[]]));

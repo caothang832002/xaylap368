@@ -1,6 +1,7 @@
 // Dự án và gói thầu. Đọc, ghi qua lớp lọc phạm vi dùng chung (IAM-01, docs/40 mục 5).
 import { ExternalAllowed, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { unitFilterProjects } from '../access/region-scope.js';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -98,8 +99,12 @@ export class ProjectsController {
 
   @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
   @Get('du-an')
-  list(@CurrentUser() me: UserContext) {
+  async list(@CurrentUser() me: UserContext, @Query('khuVucId') khuVucId?: string, @Query('doiId') doiId?: string) {
+    // M32-3 (docs/67 mục 4.2 điểm 6): bộ lọc khu vực, đội — chỉ lọc trong phạm vi người xem đã có, không cấp thêm quyền.
+    const filter = await unitFilterProjects(this.prisma, khuVucId, doiId);
+    if (filter.invalid) throw new BadRequestException('Mã khu vực, đội không hợp lệ.');
     return this.prisma.forUser(me).project.findMany({
+      ...(filter.ids ? { where: { id: { in: [...filter.ids] } } } : {}),
       orderBy: { code: 'asc' },
       include: { investor: { select: { id: true, name: true } } },
     });
