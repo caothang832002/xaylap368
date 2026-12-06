@@ -65,6 +65,7 @@ import { QuotationsTab } from './StockQuotations';
 import { DocReaderTab, RequisitionScanPanel, RequisitionScanReview } from './StockDocReader';
 import { requisitionScanId } from '../stock/doc-reader';
 import { SuppliersTab } from './StockSuppliers';
+import { BranchDecisionGate } from '../approvals/BranchDecision';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
 const HIDDEN_PRICE = 'không có quyền xem giá';
@@ -783,9 +784,12 @@ function RequisitionDetail({ id, projectId, onChange }: { id: string; projectId:
             )}
             {r.trangThai === 'CHO_DUYET' && canApprove && (
               <>
-                <ActionButton action={() => api.post(`/de-xuat-vat-tu/${r.id}/duyet`, {})} onDone={done} confirm="Duyệt đủ số lượng đề xuất?">
-                  Duyệt
-                </ActionButton>
+                {/* M32-2: cấp song song thì duyệt (đủ số lượng) / từ chối qua hộp duyệt theo nhánh. */}
+                <BranchDecisionGate loai="DE_XUAT_VAT_TU" chungTuId={r.id} send={(d, extra, yKien) => (d === 'DUYET' ? api.post(`/de-xuat-vat-tu/${r.id}/duyet`, { ghiChu: yKien || null, ...extra }) : api.post(`/de-xuat-vat-tu/${r.id}/tu-choi`, { lyDo: yKien, ...extra }))} onDone={done}>
+                  <ActionButton action={() => api.post(`/de-xuat-vat-tu/${r.id}/duyet`, {})} onDone={done} confirm="Duyệt đủ số lượng đề xuất?">
+                    Duyệt
+                  </ActionButton>
+                </BranchDecisionGate>
                 <ActionButton variant="nguy-hiem" action={async () => api.post(`/de-xuat-vat-tu/${r.id}/tu-choi`, { lyDo: askReason('Lý do từ chối đề xuất:') })} onDone={done}>
                   Từ chối
                 </ActionButton>
@@ -1009,9 +1013,11 @@ function OrderDetail({ id, projectId, onChange }: { id: string; projectId: strin
             )}
             {o.trangThai === 'CHO_DUYET' && (
               <>
-                <ActionButton action={() => api.post(`/don-mua/${o.id}/duyet`, {})} onDone={done} confirm={`Duyệt đơn mua ${o.so}?`}>
-                  Duyệt đơn
-                </ActionButton>
+                <BranchDecisionGate loai="DON_MUA" chungTuId={o.id} send={(d, extra, yKien) => (d === 'DUYET' ? api.post(`/don-mua/${o.id}/duyet`, { ghiChu: yKien || null, ...extra }) : api.post(`/don-mua/${o.id}/tra-lai`, { lyDo: yKien, ...extra }))} onDone={done}>
+                  <ActionButton action={() => api.post(`/don-mua/${o.id}/duyet`, {})} onDone={done} confirm={`Duyệt đơn mua ${o.so}?`}>
+                    Duyệt đơn
+                  </ActionButton>
+                </BranchDecisionGate>
                 <ActionButton variant="phu" action={async () => api.post(`/don-mua/${o.id}/tra-lai`, { lyDo: askReason('Lý do trả lại đơn mua:') })} onDone={done}>
                   Trả lại
                 </ActionButton>
@@ -1160,9 +1166,11 @@ function SupplierInvoiceDetail({ id, projectId, onChange }: { id: string; projec
                 </ActionButton>
               )}
               {i.trangThai === 'CHO_DUYET' && canApprove && (
-                <ActionButton action={() => api.post(`/hoa-don-nha-cung-cap/${i.id}/duyet-tra`)} onDone={done} confirm={`Duyệt trả hóa đơn số ${i.so}?`}>
-                  Duyệt trả
-                </ActionButton>
+                <BranchDecisionGate loai="HOA_DON_NCC_TRA" chungTuId={i.id} canReturn={false} send={(_d, extra) => api.post(`/hoa-don-nha-cung-cap/${i.id}/duyet-tra`, extra)} onDone={done}>
+                  <ActionButton action={() => api.post(`/hoa-don-nha-cung-cap/${i.id}/duyet-tra`)} onDone={done} confirm={`Duyệt trả hóa đơn số ${i.so}?`}>
+                    Duyệt trả
+                  </ActionButton>
+                </BranchDecisionGate>
               )}
               {i.trangThai !== 'HUY' && canEdit && (
                 <ActionButton variant="nguy-hiem" action={async () => api.post(`/hoa-don-nha-cung-cap/${i.id}/huy`, { lyDo: askReason('Lý do hủy hóa đơn:') })} onDone={done}>

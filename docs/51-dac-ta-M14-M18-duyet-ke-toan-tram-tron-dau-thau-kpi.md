@@ -579,3 +579,10 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7):
 3. Người thuộc nhánh vẫn phải có quyền duyệt của phân hệ gốc (ví dụ `THANH_TOAN_DUYET`) mới bấm được ở trang gốc — như cấp thường.
 4. Nhắc `CHO_DUYET` theo nhánh: khóa `<phiên>:cap-<k>:nhanh-<mã>`, mốc theo số giờ của nhánh. Chờ tôi duyệt thêm `songSong`, `nhanh`, `conNhanh`, `tongNhanh`, `moTaCap`. Truy vết thêm `cap[].songSong`, `cap[].nhanh[]` (trạng thái nhánh, bước, kết quả việc kiểm, đang chờ ai). Ủy quyền tính cả vai trò của nhánh.
 5. Mã `lienKet` của việc kiểm chỉ được lưu (lạ thì bỏ); khối số liệu đọc sẵn cho người kiểm làm ở M32-2.
+
+### 9.24 Việc M32-2 (06/12/2026) — duyệt song song (màn hình, phần lõi)
+1. Khung Luồng duyệt: cấp song song hiện thành hàng thẻ nhánh (màn hẹp tự xếp dọc), nhãn "song song", "đã xong x/y nhánh"; mỗi thẻ có trạng thái, vai trò, người, thời điểm, "duyệt thay cho …", ý kiến, nút "Xem việc kiểm" (kết quả từng mục, mục chưa ghi hiện "chưa ghi"); nhánh trả lại viền đỏ.
+2. Hộp duyệt theo nhánh (`approvals/BranchDecision.tsx`): trang gốc bọc nút duyệt bằng `BranchDecisionGate`; khi `GET /cho-toi-duyet` cho biết chứng từ đang chờ tôi ở cấp song song thì nút đó đổi thành "Duyệt / trả lại theo nhánh". Đã gắn: đơn mua (duyệt, trả lại), đề xuất vật tư (duyệt đủ, từ chối), hóa đơn nhà cung cấp (chỉ duyệt trả), kỳ thanh toán (duyệt, trả lại). Các nút trả lại cũ vẫn giữ (máy chủ tự chọn nhánh khi người dùng chỉ thuộc một nhánh; trả lại không cần việc kiểm).
+3. Kiểm trước trên màn hình cùng quy tắc với máy chủ (`branchDecisionProblem`); máy chủ vẫn kiểm lại.
+4. Chờ tôi duyệt: cột Cấp ghi "k/n — nhánh … (song song, còn x/y nhánh)".
+5. Chưa làm (M32-2b): soạn cấp song song ở Cấu hình hạn mức và xem trước theo nhánh; khối số liệu đọc sẵn theo `lienKet` (hiện chỉ ghi "Đối chiếu với … ở trang chứng từ"); form "Duyệt theo số lượng từng dòng" của đề xuất vật tư chưa qua hộp nhánh.

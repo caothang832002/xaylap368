@@ -18,6 +18,7 @@ import {
 import { href } from '../router';
 import { AssignWorkButton } from '../work/AssignWorkButton';
 import { goTo } from './CreateForms';
+import { BranchDecisionGate } from '../approvals/BranchDecision';
 
 const TABS: [string, string][] = [
   ['khoi-luong', 'Khối lượng'],
@@ -142,9 +143,12 @@ function StepBar({ p, steps, reload }: { p: PeriodDetail; steps: Step[]; reload:
         </ActionButton>
       )}
       {has('DUYET') && (
-        <ActionButton action={() => post('duyet', { dongY: true })} onDone={reload}>
-          Duyệt
-        </ActionButton>
+        // M32-2 (docs/67 mục 6.2): cấp song song (ví dụ nhánh tài chính có việc kiểm hồ sơ thanh toán) — duyệt, trả lại qua hộp duyệt theo nhánh.
+        <BranchDecisionGate loai="KY_THANH_TOAN" chungTuId={p.id} send={(d, extra, yKien) => (d === 'DUYET' ? post('duyet', { dongY: true, ...extra }) : post('tra-lai', { lyDo: yKien, ...extra }))} onDone={reload}>
+          <ActionButton action={() => post('duyet', { dongY: true })} onDone={reload}>
+            Duyệt
+          </ActionButton>
+        </BranchDecisionGate>
       )}
       {has('GUI') && (
         <ActionButton action={() => post('gui')} onDone={reload} confirm="Gửi hồ sơ thanh toán cho bên giao thầu?">

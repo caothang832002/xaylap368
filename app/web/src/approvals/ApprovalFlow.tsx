@@ -2,11 +2,93 @@
 // dự toán nội bộ…): các cấp của lần trình gần nhất, ai đã duyệt, duyệt thay cho ai, đang chờ ai; các lần trình trước gập lại.
 // M14-3b: đặt thêm vào đơn mua, đề xuất vật tư, hóa đơn nhà cung cấp (duyệt trả), baseline tiến độ.
 // Chỉ hiện — nút duyệt, trả lại vẫn ở trang chứng từ gốc. Chứng từ chưa trình lần nào thì không hiện gì.
+// M32-2 (docs/67 mục 6.1): cấp song song hiện thành một hàng thẻ nhánh cạnh nhau (điện thoại: xếp dọc), nhãn "song song"; mỗi thẻ: tên nhánh, vai trò,
+// trạng thái, người, thời điểm, "thay cho …", nút "Xem việc kiểm"; nhánh trả lại tô đỏ, ý kiến hiện ngay dưới.
+import { useState } from 'react';
 import { api } from '../api';
 import { useLoad } from '../components/common';
-import { Card, Collapsible, StatusBadge } from '../components/ui';
+import { Button, Card, Collapsible, StatusBadge } from '../components/ui';
 import { formatDate } from '../format';
-import { roleNames, ROUND_STATUS, waitingText, type FlowRound } from './model';
+import { BRANCH_STATUS, CHECK_RESULT_TEXT, roleNames, ROUND_STATUS, waitingText, type FlowBranch, type FlowLevel, type FlowRound, type FlowStep } from './model';
+
+function StepLine({ b }: { b: FlowStep }) {
+  return (
+    <div className="ui-chu-nho">
+      {b.quyetDinh === 'DUYET' ? 'Duyệt' : 'Trả lại'}: {b.nguoi?.hoTen ?? 'người dùng'}
+      {b.thayCho ? ` (duyệt thay cho ${b.thayCho.hoTen ?? 'người ủy quyền'})` : ''} · {formatDate(b.luc)}
+      {b.yKien ? ` · “${b.yKien}”` : ''}
+    </div>
+  );
+}
+
+/** Kết quả việc kiểm của các bước trong nhánh (mục chưa ghi hiện "chưa ghi"). */
+function ChecklistView({ branch }: { branch: FlowBranch }) {
+  const results = branch.buoc.flatMap((s) => (s.ketQuaKiem ?? []).map((r) => ({ ...r, nguoi: s.nguoi?.hoTen ?? 'người dùng' })));
+  return (
+    <ul className="ui-ds-gon" aria-label={`Việc kiểm nhánh ${branch.ten}`}>
+      {branch.viecKiem.map((v) => {
+        const done = results.filter((r) => r.ma === v.ma);
+        return (
+          <li key={v.ma}>
+            {v.noiDung}
+            {v.batBuoc ? ' (bắt buộc)' : ''}:{' '}
+            {done.length
+              ? done.map((r, i) => (
+                  <span key={i}>
+                    <StatusBadge tone={r.ketQua === 'DAT' ? 'dat' : r.ketQua === 'KHONG_DAT' ? 'loi' : 'nhap'}>{CHECK_RESULT_TEXT[r.ketQua]}</StatusBadge>
+                    {r.ghiChu ? ` “${r.ghiChu}”` : ''} — {r.nguoi}{' '}
+                  </span>
+                ))
+              : <span className="ui-chu-phu">chưa ghi</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function BranchCard({ branch }: { branch: FlowBranch }) {
+  const [open, setOpen] = useState(false);
+  const status = BRANCH_STATUS[branch.trangThai] ?? BRANCH_STATUS.CHUA_DEN;
+  return (
+    <div className={`ui-the-nhanh${branch.trangThai === 'TRA_LAI' ? ' ui-the-nhanh-loi' : ''}`} role="group" aria-label={`Nhánh ${branch.ten}`}>
+      <strong>{branch.ten}</strong> <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
+      <div className="ui-chu-nho ui-chu-phu">
+        {branch.vaiTro.length ? roleNames(branch.vaiTro) : 'Trưởng đơn vị của nhân viên'}
+        {branch.cach === 'TAT_CA' ? ' · cần tất cả người giữ vai trò' : ''}
+      </div>
+      {branch.buoc.map((b, i) => (
+        <StepLine key={i} b={b} />
+      ))}
+      {branch.dangCho ? <div className="ui-chu-nho">{waitingText(branch)}</div> : null}
+      {branch.viecKiem.length > 0 && (
+        <>
+          <Button variant="chu" small onClick={() => setOpen(!open)} aria-expanded={open}>
+            {open ? 'Ẩn việc kiểm' : `Xem việc kiểm (${branch.viecKiem.length})`}
+          </Button>
+          {open && <ChecklistView branch={branch} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function ParallelLevel({ level, total }: { level: FlowLevel & { nhanh: FlowBranch[] }; total: number }) {
+  const done = level.nhanh.filter((b) => b.trangThai === 'DA_DUYET').length;
+  return (
+    <li>
+      <strong>
+        Cấp {level.cap}/{total}: {level.nhanh.length} nhánh
+      </strong>{' '}
+      <StatusBadge tone="tin">song song</StatusBadge> <span className="ui-chu-nho">đã xong {done}/{level.nhanh.length} nhánh — mọi nhánh duyệt mới sang cấp sau</span>
+      <div className="ui-nhanh-song-song">
+        {level.nhanh.map((b) => (
+          <BranchCard key={b.ma} branch={b} />
+        ))}
+      </div>
+    </li>
+  );
+}
 
 function RoundView({ round }: { round: FlowRound }) {
   const status = ROUND_STATUS[round.trangThai];
@@ -19,6 +101,7 @@ function RoundView({ round }: { round: FlowRound }) {
       </p>
       <ol className="ui-ds-gon" aria-label={`Các cấp duyệt lần trình ${round.lan}`}>
         {round.cap.map((level) => {
+          if (level.songSong && Array.isArray(level.nhanh) && level.nhanh.length) return <ParallelLevel key={level.cap} level={level as FlowLevel & { nhanh: FlowBranch[] }} total={round.cap.length} />;
           const approved = level.buoc.filter((b) => b.quyetDinh === 'DUYET');
           const returned = level.buoc.find((b) => b.quyetDinh === 'TRA_LAI');
           const tone = returned ? 'loi' : level.dangCho ? 'cho' : approved.length ? 'dat' : 'nhap';
@@ -31,11 +114,7 @@ function RoundView({ round }: { round: FlowRound }) {
               <StatusBadge tone={tone}>{text}</StatusBadge>
               {level.cach === 'TAT_CA' ? <span className="ui-chu-nho"> (cần tất cả người giữ vai trò)</span> : null}
               {level.buoc.map((b, i) => (
-                <div key={i} className="ui-chu-nho">
-                  {b.quyetDinh === 'DUYET' ? 'Duyệt' : 'Trả lại'}: {b.nguoi?.hoTen ?? 'người dùng'}
-                  {b.thayCho ? ` (duyệt thay cho ${b.thayCho.hoTen ?? 'người ủy quyền'})` : ''} · {formatDate(b.luc)}
-                  {b.yKien ? ` · “${b.yKien}”` : ''}
-                </div>
+                <StepLine key={i} b={b} />
               ))}
               {level.dangCho ? <div className="ui-chu-nho">{waitingText(level)}</div> : null}
             </li>
