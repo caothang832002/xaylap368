@@ -5,9 +5,9 @@
 // "Chưa đối chiếu" cho tới khi người có quyền gắn văn bản gốc.
 
 /** Thẻ của trang Chất lượng. M31-6 thêm 'kiem-tra', 'thi-nghiem'; M31-7 thêm 'ncr' (máy chủ đã dùng các đường dẫn này ở hồ sơ hạng mục). */
-export const QUALITY_TABS = ['ho-so', 'ke-hoach'] as const;
+export const QUALITY_TABS = ['ho-so', 'ke-hoach', 'kiem-tra', 'thi-nghiem'] as const;
 export type QualityTab = (typeof QUALITY_TABS)[number];
-export const QUALITY_TAB_LABELS: Record<QualityTab, string> = { 'ho-so': 'Hồ sơ hạng mục', 'ke-hoach': 'Kế hoạch kiểm tra' };
+export const QUALITY_TAB_LABELS: Record<QualityTab, string> = { 'ho-so': 'Hồ sơ hạng mục', 'ke-hoach': 'Kế hoạch kiểm tra', 'kiem-tra': 'Phiếu kiểm tra', 'thi-nghiem': 'Thí nghiệm' };
 export function isQualityTab(value: string | undefined): value is QualityTab {
   return (QUALITY_TABS as readonly string[]).includes(value ?? '');
 }
