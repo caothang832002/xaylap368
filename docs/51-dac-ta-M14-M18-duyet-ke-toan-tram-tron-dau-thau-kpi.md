@@ -586,3 +586,11 @@ Phiên tự động tự quyết (cần 368 xác nhận cùng mục 7):
 3. Kiểm trước trên màn hình cùng quy tắc với máy chủ (`branchDecisionProblem`); máy chủ vẫn kiểm lại.
 4. Chờ tôi duyệt: cột Cấp ghi "k/n — nhánh … (song song, còn x/y nhánh)".
 5. Chưa làm (M32-2b): soạn cấp song song ở Cấu hình hạn mức và xem trước theo nhánh; khối số liệu đọc sẵn theo `lienKet` (hiện chỉ ghi "Đối chiếu với … ở trang chứng từ"); form "Duyệt theo số lượng từng dòng" của đề xuất vật tư chưa qua hộp nhánh.
+
+### 9.25 Việc M32-2b (06/12/2026) — duyệt song song (màn hình, phần còn lại)
+1. Cấu hình hạn mức → soạn bảng: mỗi cấp có ô "Kiểu cấp" (Thường / Song song). Chọn Song song thì tạo sẵn 2 nhánh (nhánh 1 lấy vai trò đang chọn của cấp); bảng nhánh thêm, bỏ (tối thiểu 2, tối đa 6), đổi thứ tự; mỗi nhánh có mã, tên, người duyệt (vai trò hoặc trưởng đơn vị của nhân viên), vai trò, phạm vi, cách duyệt, giờ nhắc và bảng việc kiểm (mã, nội dung, bắt buộc, số liệu đọc sẵn chọn trong danh sách cố định; thêm, bỏ, đổi thứ tự; tối đa 20 mục).
+2. Kiểm trước trên màn hình cùng quy tắc với máy chủ (mã chữ in hoa/số/gạch dưới, không trùng; nhánh có tên và vai trò; việc kiểm có nội dung); máy chủ vẫn kiểm lại. Cấp song song gửi `vaiTro` rỗng và `nhanh`.
+3. Bảng bậc – cấp (đang áp dụng, các phiên bản) đọc được cấp song song: "Cấp k: song song n nhánh, mọi nhánh duyệt mới sang cấp sau — nhánh A (…) ∥ nhánh B (…)".
+4. Xem trước: cấp song song hiện từng nhánh, người duyệt được của nhánh; nhánh không ai duyệt được hiện cảnh báo vàng (không chặn).
+5. Đề xuất vật tư: form "Duyệt theo số lượng từng dòng" đi qua hộp nhánh khi cấp đang chờ là song song (nút "Duyệt theo số đã ghi (theo nhánh)", gửi số lượng từng dòng kèm nhánh và việc kiểm). Hộp nhánh nhận thêm `label`, `note`.
+6. Chưa làm (việc M32-2c): khối số liệu đọc sẵn theo `lienKet` trong hộp duyệt theo nhánh (cần API máy chủ đọc công nợ nhà cung cấp, dư tạm ứng hợp đồng, hóa đơn gắn chứng từ, bộ hồ sơ kỳ — che tiền theo quyền). Hiện hộp vẫn ghi "Đối chiếu với … ở trang chứng từ".
