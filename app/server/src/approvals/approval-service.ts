@@ -52,6 +52,8 @@ export interface StoredValues {
   donVi: string | null;
   /** M32-3: khu vực của dự án lúc trình (màn hình ghi rõ khi khu vực đổi sau lúc trình — docs/67 mục 4.2 điểm 5). Thiếu ở phiên cũ. */
   khuVuc?: string | null;
+  /** M32-5: chiều hợp đồng lúc trình (điều kiện CHIEU_HOP_DONG). Thiếu ở phiên cũ hoặc chứng từ không gắn hợp đồng. */
+  chieuHopDong?: string;
   nguoiLapId: string | null;
   loaiTruNguoiDuyet: string[];
   /** M20-6e: chứng từ nói về nhân viên này (KPI cá nhân) và kết quả điều kiện NHAN_VIEN_THUONG lúc trình. */
@@ -107,16 +109,18 @@ export async function activeRoleAssignments(prisma: Db): Promise<RoleAssignmentL
 /** Giá trị điều kiện của chứng từ tại ngày trình: giá hợp đồng hiệu lực (nền tỷ lệ), nguồn vốn của dự án. */
 export async function docValuesFor(scoped: Db, info: Pick<DocInfo, 'projectId' | 'contractId' | 'amount' | 'days'>, at: Date): Promise<DocValues> {
   let contractValue: bigint | null = null;
+  let direction: DocValues['direction'] = null;
   if (info.contractId) {
-    const contract = await scoped.contract.findUnique({ where: { id: info.contractId }, select: { id: true, value: true } });
+    const contract = await scoped.contract.findUnique({ where: { id: info.contractId }, select: { id: true, value: true, direction: true } });
     if (!contract) throw new NotFoundException('Không tìm thấy hợp đồng của chứng từ.');
+    direction = contract.direction;
     contractValue = (await effectiveVersionAt(scoped, contract.id, at))?.value ?? contract.value;
   }
   const project = info.projectId ? await scoped.project.findUnique({ where: { id: info.projectId }, select: { fundingSource: true, regionUnitId: true, teamUnitId: true } }) : null;
   // M32-3 (docs/67 mục 3.2): đơn vị của chứng từ = đội thi công, không có thì khu vực của dự án; điều kiện DON_VI so cả đơn vị cha.
   const unitId: string | null = project?.teamUnitId ?? project?.regionUnitId ?? null;
   const unitAncestors = await unitWithAncestors(scoped, unitId);
-  return { amount: info.amount, contractValue, days: info.days, fundingSource: project?.fundingSource ?? null, unitId, unitAncestors, regionUnitId: project?.regionUnitId ?? null };
+  return { amount: info.amount, contractValue, days: info.days, fundingSource: project?.fundingSource ?? null, unitId, unitAncestors, regionUnitId: project?.regionUnitId ?? null, direction };
 }
 
 const storedValues = (v: DocValues, info: DocInfo): StoredValues => ({
@@ -125,6 +129,7 @@ const storedValues = (v: DocValues, info: DocInfo): StoredValues => ({
   nguonVon: v.fundingSource,
   donVi: v.unitId,
   khuVuc: v.regionUnitId ?? null,
+  ...(v.direction ? { chieuHopDong: v.direction } : {}),
   nguoiLapId: info.creatorId,
   loaiTruNguoiDuyet: info.excludedApproverIds ?? [],
   ...(info.employeeId ? { nhanVienId: info.employeeId, nhanVienThuong: v.nhanVienThuong === true } : {}),

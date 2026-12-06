@@ -12416,3 +12416,25 @@ model SubcontractorEvaluationLine {
   @@unique([evaluationId, criterionCode])
   @@index([projectId])
 }
+
+// ---------------------------------------------------------------------------
+// M32-5 (docs/67 mục 3.3, 4.3): nhật ký nạp bộ cấu hình mẫu. Chỉ thêm, không sửa, không xóa.
+// ---------------------------------------------------------------------------
+
+model ConfigTemplateLoad {
+  id              String   @id @default(uuid()) @db.Uuid
+  /// Mã mẫu (ví dụ "368") và phiên bản mẫu lúc nạp.
+  templateCode    String
+  templateVersion String
+  loadedById      String   @db.Uuid
+  loadedAt        DateTime @default(now())
+  /// Các phần đã chọn nạp và có ghi đè cấu hình hay không.
+  parts           String[]
+  overwrite       Boolean  @default(false)
+  /// Kết quả từng mục: [{ phan, ma, ketQua: DA_TAO | BO_QUA_DA_CO | GHI_DE | LOI, lyDo }].
+  results         Json
+  /// Mã các bảng hạn mức nháp đã tạo (ApprovalPolicy.id).
+  policyIds       String[] @db.Uuid
+
+  @@index([templateCode, loadedAt])
+}

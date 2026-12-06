@@ -15,6 +15,7 @@ import { seedMissingDossierFolders } from '../dossiers/folder-template.js';
 import { onProjectPhaseChanged } from '../chat/chat-groups.js';
 import { syncProjectEnd } from '../doc-store/lifecycle.js';
 import { assertProjectClassifiers } from './setup-queries.js';
+import { PROJECT_CODE_SETTING_KEY, projectCodeConventionOf, projectCodeWarning } from '../config-templates/project-code.js';
 
 export async function fundingDetailConfig(prisma: PrismaService): Promise<FundingDetailConfig> {
   const row = await prisma.appSetting.findUnique({ where: { key: FUNDING_DETAIL_SETTING_KEY } });
@@ -132,6 +133,10 @@ export class ProjectsController {
     // Tạo dự án mới cần quyền DU_AN_SUA ở cấp công ty (chưa có dự án để gán vai trò).
     requirePermission(me, 'DU_AN_SUA', null);
     const input = parseInput(CreateProjectInput, body);
+    // M32-5 (docs/67 mục 4.3 điểm 5): quy ước mã công trình (cấu hình `maCongTrinh`) — chỉ cảnh báo, hoặc lỗi 400 khi đặt bắt buộc.
+    const convention = projectCodeConventionOf((await this.prisma.appSetting.findUnique({ where: { key: PROJECT_CODE_SETTING_KEY } }))?.value);
+    const canhBaoMa = projectCodeWarning(convention, input.ma);
+    if (canhBaoMa && convention.batBuoc) throw new BadRequestException(canhBaoMa);
     await this.assertPartnersUsable(input);
     await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, null);
@@ -141,9 +146,9 @@ export class ProjectsController {
       return created;
     });
     // M28-2c: dự án tạo thẳng ở giai đoạn kết thúc (nhập dự án cũ) cũng có mốc kết thúc.
-    if (!project.phaseCode) return project;
+    if (!project.phaseCode) return { ...project, canhBaoMa };
     const end = await syncProjectEnd(this.prisma, project.id, me.userId);
-    return { ...project, endedAt: end.endedAt };
+    return { ...project, endedAt: end.endedAt, canhBaoMa };
   }
 
   @Patch('du-an/:id')

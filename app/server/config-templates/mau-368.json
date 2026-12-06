@@ -1,0 +1,769 @@
+{
+  "ma": "368",
+  "ten": "368 — theo tài liệu gửi 03/12/2026",
+  "phienBan": "2026-12-04",
+  "nguon": "Tóm tắt tài liệu 368 gửi 03/12/2026 và trả lời của 368 ngày 04/12/2026 — docs/66; chưa có quyết định ban hành.",
+  "ghiChu": [
+    "Không có tên người, số liệu, tên công trình của 368 trong mẫu.",
+    "Bậc \"đội tự quyết\" (ghi nhận ngay, báo cáo sau) chưa có trong phần mềm (việc M32-15): bậc 1 của đơn mua, đề nghị chi tạm để đội trưởng duyệt. Người lập không tự duyệt chứng từ của mình.",
+    "Việc kiểm chỉ gắn được vào nhánh của cấp song song; việc kiểm của cấp thường (Phòng Tổng hợp) ghi ở ghi chú của bảng.",
+    "Quyền nhân sự của Phòng Tài chính: gán thêm vai trò khi tạo tài khoản; mẫu không đổi quyền gốc của vai trò.",
+    "Đơn trọng thép, quy ước mã công trình đầy đủ, danh sách nhóm vật tư kỹ thuật chờ 368 xác nhận."
+  ],
+  "toChuc": [
+    {
+      "ma": "CTY368",
+      "ten": "Công ty Cổ phần Xây lắp 368",
+      "loai": "PHAP_NHAN",
+      "maCha": null
+    },
+    {
+      "ma": "PTH",
+      "ten": "Phòng Tổng hợp",
+      "loai": "PHONG",
+      "maCha": "CTY368"
+    },
+    {
+      "ma": "PTC",
+      "ten": "Phòng Tài chính (Kế toán – Hành chính)",
+      "loai": "PHONG",
+      "maCha": "CTY368"
+    },
+    {
+      "ma": "BDH-NAM",
+      "ten": "Ban điều hành khu vực miền Nam",
+      "loai": "KHU_VUC",
+      "maCha": "CTY368"
+    },
+    {
+      "ma": "BDH-BAC",
+      "ten": "Ban điều hành khu vực miền Bắc",
+      "loai": "KHU_VUC",
+      "maCha": "CTY368"
+    },
+    {
+      "ma": "DOI01",
+      "ten": "Đội thi công số 01",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-NAM"
+    },
+    {
+      "ma": "DOI02",
+      "ten": "Đội thi công số 02",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-NAM"
+    },
+    {
+      "ma": "DOI03",
+      "ten": "Đội thi công số 03",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-NAM"
+    },
+    {
+      "ma": "DOI04",
+      "ten": "Đội thi công số 04",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-NAM"
+    },
+    {
+      "ma": "DOI05",
+      "ten": "Đội thi công số 05",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-NAM"
+    },
+    {
+      "ma": "DOI06",
+      "ten": "Đội thi công số 06",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-BAC"
+    },
+    {
+      "ma": "DOI07",
+      "ten": "Đội thi công số 07",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-BAC"
+    },
+    {
+      "ma": "DOI08",
+      "ten": "Đội thi công số 08",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-BAC"
+    },
+    {
+      "ma": "DOI09",
+      "ten": "Đội thi công số 09",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-BAC"
+    },
+    {
+      "ma": "DOI10",
+      "ten": "Đội thi công số 10",
+      "loai": "DOI_THI_CONG",
+      "maCha": "BDH-BAC"
+    }
+  ],
+  "hanMuc": [
+    {
+      "loai": "DON_MUA",
+      "canCu": "QC-02 phân cấp tài chính, QC-07 mua sắm vật tư (docs/66 mục 2, 6; trả lời của 368 ngày 04/12/2026 điểm 3, 5, 6).",
+      "ghiChu": "Mẫu 368: số tiền so là giá trị gồm thuế GTGT, tính cả mức (đến 10 triệu, đến 20 triệu). Bậc 1 tạm để đội trưởng duyệt cho đến khi phần mềm có bậc \"đội tự quyết\" (việc M32-15). Việc kiểm của Phòng Tổng hợp: nội dung hợp đồng, đơn giá, khối lượng, giá trị.",
+      "bac": [
+        {
+          "dieuKien": [
+            {
+              "loai": "SO_TIEN",
+              "den": "10000000"
+            }
+          ],
+          "cap": [
+            {
+              "vaiTro": [
+                "DOI_TRUONG"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        },
+        {
+          "dieuKien": [
+            {
+              "loai": "SO_TIEN",
+              "den": "20000000"
+            }
+          ],
+          "cap": [
+            {
+              "vaiTro": [
+                "BAN_DIEU_HANH_KV"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        },
+        {
+          "dieuKien": [],
+          "cap": [
+            {
+              "vaiTro": [
+                "BAN_DIEU_HANH_KV"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [
+                "PHONG_TONG_HOP"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24,
+              "nhanh": [
+                {
+                  "ma": "PGD_KV",
+                  "ten": "Phó giám đốc khu vực",
+                  "vaiTro": [
+                    "PHO_GIAM_DOC_KHU_VUC"
+                  ],
+                  "phamVi": "THEO_DU_AN",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "CHAP_THUAN",
+                      "noiDung": "Chấp thuận và trình duyệt",
+                      "batBuoc": true
+                    }
+                  ]
+                },
+                {
+                  "ma": "PTC",
+                  "ten": "Phòng Tài chính",
+                  "vaiTro": [
+                    "KE_TOAN_TRUONG",
+                    "KE_TOAN"
+                  ],
+                  "phamVi": "TOAN_CONG_TY",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "TAM_UNG",
+                      "noiDung": "Kiểm tra tạm ứng",
+                      "batBuoc": true,
+                      "lienKet": "TAM_UNG_HOP_DONG"
+                    },
+                    {
+                      "ma": "HO_SO_TT",
+                      "noiDung": "Kiểm tra hồ sơ thanh toán",
+                      "batBuoc": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "vaiTro": [
+                "PHO_GIAM_DOC_THUONG_TRUC",
+                "BAN_GIAM_DOC"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "loai": "DE_XUAT_VAT_TU",
+      "canCu": "QC-07 mua sắm vật tư (docs/66 mục 6).",
+      "ghiChu": "Mẫu 368: đề xuất vật tư chưa có giá nên không xét hạn mức tiền; Ban điều hành khu vực kiểm nhu cầu (368 chưa trả lời ai duyệt — giữ BĐH).",
+      "bac": [
+        {
+          "dieuKien": [],
+          "cap": [
+            {
+              "vaiTro": [
+                "BAN_DIEU_HANH_KV"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "loai": "DE_NGHI_CHI",
+      "canCu": "QC-02 phân cấp tài chính (docs/66 mục 2; trả lời của 368 ngày 04/12/2026 điểm 5, 6).",
+      "ghiChu": "Mẫu 368: số tiền so là giá trị gồm thuế, tính cả mức (đến 5 triệu). Bậc 1 tạm để đội trưởng duyệt cho đến khi có bậc \"đội tự quyết\" (việc M32-15). Trên 5 triệu đi khuôn đầy đủ của QC-02.",
+      "bac": [
+        {
+          "dieuKien": [
+            {
+              "loai": "SO_TIEN",
+              "den": "5000000"
+            }
+          ],
+          "cap": [
+            {
+              "vaiTro": [
+                "DOI_TRUONG"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        },
+        {
+          "dieuKien": [],
+          "cap": [
+            {
+              "vaiTro": [
+                "BAN_DIEU_HANH_KV"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [
+                "PHONG_TONG_HOP"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24,
+              "nhanh": [
+                {
+                  "ma": "PGD_KV",
+                  "ten": "Phó giám đốc khu vực",
+                  "vaiTro": [
+                    "PHO_GIAM_DOC_KHU_VUC"
+                  ],
+                  "phamVi": "THEO_DU_AN",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "CHAP_THUAN",
+                      "noiDung": "Chấp thuận và trình duyệt",
+                      "batBuoc": true
+                    }
+                  ]
+                },
+                {
+                  "ma": "PTC",
+                  "ten": "Phòng Tài chính",
+                  "vaiTro": [
+                    "KE_TOAN_TRUONG",
+                    "KE_TOAN"
+                  ],
+                  "phamVi": "TOAN_CONG_TY",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "TAM_UNG",
+                      "noiDung": "Kiểm tra tạm ứng",
+                      "batBuoc": true,
+                      "lienKet": "TAM_UNG_HOP_DONG"
+                    },
+                    {
+                      "ma": "HO_SO_TT",
+                      "noiDung": "Kiểm tra hồ sơ thanh toán",
+                      "batBuoc": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "vaiTro": [
+                "PHO_GIAM_DOC_THUONG_TRUC",
+                "BAN_GIAM_DOC"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "loai": "HOA_DON_NCC_TRA",
+      "canCu": "QC-03 thanh toán nhà cung cấp (docs/66 mục 3).",
+      "ghiChu": "Mẫu 368: Phòng Tổng hợp trình thanh toán cho nhà cung cấp; bước cuối Phó giám đốc thường trực hoặc Giám đốc phê duyệt và ký hồ sơ thanh toán.",
+      "bac": [
+        {
+          "dieuKien": [],
+          "cap": [
+            {
+              "vaiTro": [
+                "BAN_DIEU_HANH_KV"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [
+                "PHONG_TONG_HOP"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24,
+              "nhanh": [
+                {
+                  "ma": "PGD_KV",
+                  "ten": "Phó giám đốc khu vực",
+                  "vaiTro": [
+                    "PHO_GIAM_DOC_KHU_VUC"
+                  ],
+                  "phamVi": "THEO_DU_AN",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "CHAP_THUAN",
+                      "noiDung": "Chấp thuận và trình duyệt",
+                      "batBuoc": true
+                    }
+                  ]
+                },
+                {
+                  "ma": "PTC",
+                  "ten": "Phòng Tài chính",
+                  "vaiTro": [
+                    "KE_TOAN_TRUONG",
+                    "KE_TOAN"
+                  ],
+                  "phamVi": "TOAN_CONG_TY",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "CONG_NO",
+                      "noiDung": "Kiểm tra công nợ nhà cung cấp",
+                      "batBuoc": true,
+                      "lienKet": "CONG_NO_NCC"
+                    },
+                    {
+                      "ma": "HO_SO_TC",
+                      "noiDung": "Kiểm tra hồ sơ tài chính phù hợp",
+                      "batBuoc": true
+                    },
+                    {
+                      "ma": "HOA_DON",
+                      "noiDung": "Kiểm tra nội dung hóa đơn",
+                      "batBuoc": true,
+                      "lienKet": "HOA_DON"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "vaiTro": [
+                "PHO_GIAM_DOC_THUONG_TRUC",
+                "BAN_GIAM_DOC"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "loai": "KY_THANH_TOAN",
+      "canCu": "QC-04 nghiệm thu thanh toán với chủ đầu tư, QC-05 giao khoán, thanh toán tổ đội và thầu phụ (docs/66 mục 4, 5; trả lời của 368 ngày 04/12/2026 điểm 10).",
+      "ghiChu": "Mẫu 368: bậc 1 là kỳ của hợp đồng nhận thầu (QC-04, không có bước Phó giám đốc thường trực); bậc 2 là kỳ giao thầu, tổ đội (QC-05). Việc kiểm của Phòng Tổng hợp ở QC-05: hợp đồng, đơn giá giao khoán, khối lượng, bảng giá trị hoàn thành, giá trị hoàn ứng. Không kiểm thuế vãng lai (368 trả lời 04/12/2026).",
+      "bac": [
+        {
+          "dieuKien": [
+            {
+              "loai": "CHIEU_HOP_DONG",
+              "thuoc": [
+                "NHAN_THAU"
+              ]
+            }
+          ],
+          "cap": [
+            {
+              "vaiTro": [],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24,
+              "nhanh": [
+                {
+                  "ma": "BDH",
+                  "ten": "Ban điều hành khu vực",
+                  "vaiTro": [
+                    "BAN_DIEU_HANH_KV"
+                  ],
+                  "phamVi": "THEO_DU_AN",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "KIEM_TRA",
+                      "noiDung": "Kiểm tra và phê duyệt hồ sơ thanh toán",
+                      "batBuoc": true
+                    }
+                  ]
+                },
+                {
+                  "ma": "PTH",
+                  "ten": "Phòng Tổng hợp",
+                  "vaiTro": [
+                    "PHONG_TONG_HOP"
+                  ],
+                  "phamVi": "TOAN_CONG_TY",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "KIEM_TRA",
+                      "noiDung": "Kiểm tra và phê duyệt hồ sơ thanh toán",
+                      "batBuoc": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "vaiTro": [],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24,
+              "nhanh": [
+                {
+                  "ma": "PGD_KV",
+                  "ten": "Phó giám đốc khu vực",
+                  "vaiTro": [
+                    "PHO_GIAM_DOC_KHU_VUC"
+                  ],
+                  "phamVi": "THEO_DU_AN",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "KIEM_TRA",
+                      "noiDung": "Kiểm tra, phê duyệt, ký hồ sơ thanh toán",
+                      "batBuoc": true
+                    }
+                  ]
+                },
+                {
+                  "ma": "PTC",
+                  "ten": "Phòng Tài chính",
+                  "vaiTro": [
+                    "KE_TOAN_TRUONG",
+                    "KE_TOAN"
+                  ],
+                  "phamVi": "TOAN_CONG_TY",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "GIA_TRI",
+                      "noiDung": "Kiểm tra giá trị",
+                      "batBuoc": true
+                    },
+                    {
+                      "ma": "HOA_DON",
+                      "noiDung": "Kiểm tra nội dung hóa đơn",
+                      "batBuoc": true,
+                      "lienKet": "HOA_DON"
+                    },
+                    {
+                      "ma": "TRU_TAM_UNG",
+                      "noiDung": "Kiểm tra giá trị trừ tạm ứng",
+                      "batBuoc": true,
+                      "lienKet": "TAM_UNG_HOP_DONG"
+                    },
+                    {
+                      "ma": "XUAT_HOA_DON",
+                      "noiDung": "Xuất hóa đơn",
+                      "batBuoc": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "dieuKien": [],
+          "cap": [
+            {
+              "vaiTro": [
+                "BAN_DIEU_HANH_KV"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [
+                "PHONG_TONG_HOP"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24,
+              "nhanh": [
+                {
+                  "ma": "PGD_KV",
+                  "ten": "Phó giám đốc khu vực",
+                  "vaiTro": [
+                    "PHO_GIAM_DOC_KHU_VUC"
+                  ],
+                  "phamVi": "THEO_DU_AN",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "HOP_DONG",
+                      "noiDung": "Kiểm tra hợp đồng",
+                      "batBuoc": true
+                    },
+                    {
+                      "ma": "KHOI_LUONG",
+                      "noiDung": "Kiểm tra khối lượng",
+                      "batBuoc": true
+                    },
+                    {
+                      "ma": "GIA_TRI_HT",
+                      "noiDung": "Kiểm tra giá trị hoàn thành và đề nghị thanh toán",
+                      "batBuoc": true
+                    }
+                  ]
+                },
+                {
+                  "ma": "PTC",
+                  "ten": "Phòng Tài chính",
+                  "vaiTro": [
+                    "KE_TOAN_TRUONG",
+                    "KE_TOAN"
+                  ],
+                  "phamVi": "TOAN_CONG_TY",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "TAM_UNG",
+                      "noiDung": "Kiểm tra giá trị tạm ứng",
+                      "batBuoc": true,
+                      "lienKet": "TAM_UNG_HOP_DONG"
+                    },
+                    {
+                      "ma": "HO_SO_TT",
+                      "noiDung": "Kiểm tra hồ sơ thanh toán",
+                      "batBuoc": true,
+                      "lienKet": "HO_SO_THANH_TOAN"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "vaiTro": [
+                "PHO_GIAM_DOC_THUONG_TRUC",
+                "BAN_GIAM_DOC"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "maCongTrinh": {
+    "batBuoc": false,
+    "mauRegex": "G[A-Z0-9]{1,19}",
+    "moTa": "bắt đầu bằng chữ G, tiếp theo là chữ in hoa hoặc số, tổng 2–20 ký tự (chờ 368 xác nhận quy ước đầy đủ)",
+    "viDu": "GXL01"
+  },
+  "vatTu": {
+    "nhomVatTuKyThuat": [
+      "Thép",
+      "Cát",
+      "Đá",
+      "Xi măng",
+      "Cáp dự ứng lực",
+      "Base",
+      "Ống siêu âm",
+      "Lưới địa kỹ thuật"
+    ],
+    "nhomThep": "Thép",
+    "thepTheoDuongKinh": [
+      {
+        "ma": "THEP-D10",
+        "ten": "Thép D10",
+        "donVi": "kg",
+        "duongKinh": 10
+      },
+      {
+        "ma": "THEP-D12",
+        "ten": "Thép D12",
+        "donVi": "kg",
+        "duongKinh": 12
+      },
+      {
+        "ma": "THEP-D14",
+        "ten": "Thép D14",
+        "donVi": "kg",
+        "duongKinh": 14
+      },
+      {
+        "ma": "THEP-D16",
+        "ten": "Thép D16",
+        "donVi": "kg",
+        "duongKinh": 16
+      },
+      {
+        "ma": "THEP-D18",
+        "ten": "Thép D18",
+        "donVi": "kg",
+        "duongKinh": 18
+      },
+      {
+        "ma": "THEP-D20",
+        "ten": "Thép D20",
+        "donVi": "kg",
+        "duongKinh": 20
+      },
+      {
+        "ma": "THEP-D22",
+        "ten": "Thép D22",
+        "donVi": "kg",
+        "duongKinh": 22
+      },
+      {
+        "ma": "THEP-D25",
+        "ten": "Thép D25",
+        "donVi": "kg",
+        "duongKinh": 25
+      },
+      {
+        "ma": "THEP-D28",
+        "ten": "Thép D28",
+        "donVi": "kg",
+        "duongKinh": 28
+      },
+      {
+        "ma": "THEP-D32",
+        "ten": "Thép D32",
+        "donVi": "kg",
+        "duongKinh": 32
+      }
+    ]
+  },
+  "baoCao": {
+    "boCuc": {
+      "TONG_HOP_SXKD_NAM": {
+        "tieuDe": "Bảng tổng hợp kết quả sản xuất kinh doanh năm {nam} (đến ngày {denNgay})",
+        "nhomDong": [
+          {
+            "ma": "THI_CONG",
+            "nhan": "Các công trình đang thi công"
+          }
+        ]
+      },
+      "THANH_TOAN_TAM_UNG_THANG": {
+        "tieuDe": "Thanh toán và tạm ứng – hoàn ứng theo tháng năm {nam} (đến ngày {denNgay})"
+      },
+      "KE_HOACH_SXKD_NAM": {
+        "tieuDe": "Kế hoạch sản xuất kinh doanh năm {nam}",
+        "khoiKy": [
+          {
+            "chucDanh": "Phòng Tổng hợp",
+            "ghiChu": "Lập"
+          },
+          {
+            "chucDanh": "Giám đốc",
+            "ghiChu": "Duyệt"
+          }
+        ]
+      },
+      "TON_KHO_VAT_TU_CONG_TRINH": {
+        "tieuDe": "Tồn kho vật tư kỹ thuật theo công trình đến ngày {denNgay}"
+      }
+    }
+  }
+}
