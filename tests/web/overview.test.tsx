@@ -94,6 +94,7 @@ describe('TQ-1: màn hình tổng quan', () => {
       u === '/api/chi-tieu/ky-nay' ||
       u === '/api/dau-thau/co-hoi' ||
       u === '/api/du-an' ||
+      u.startsWith('/api/don-vi?') || // M32-4: danh mục khu vực, đội cho bộ lọc
       u === '/api/cong-no' ||
       u === '/api/nhac-han' ||
       u.startsWith('/api/san-luong/cong-ty?');

@@ -193,6 +193,7 @@ describe('TQ-5: thẻ Tiền', () => {
       u === '/api/chi-tieu/ky-nay' ||
       u === '/api/dau-thau/co-hoi' ||
       u === '/api/du-an' ||
+      u.startsWith('/api/don-vi?') || // M32-4: danh mục khu vực, đội cho bộ lọc
       u === '/api/cong-no' ||
       u === '/api/nhac-han' ||
       u.startsWith('/api/san-luong/cong-ty?');
@@ -244,7 +245,7 @@ describe('TQ-5: thẻ Vật tư và Ảnh hiện trường', () => {
     expect(within(projects).getAllByText('7 đ').length).toBeGreaterThan(0);
     expect(screen.getByText('Thép giả lập')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Nhà cung cấp giả lập' })).toHaveAttribute('href', '#/du-an/p1/kho/cong-no');
-    expect(server.calls.map((call) => call.url).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/vat-tu']);
+    expect(server.calls.map((call) => call.url).filter((u) => !u.startsWith('/api/don-vi?')).sort()).toEqual(['/api/cau-hinh-khoi-tao-du-an', '/api/tong-quan', '/api/tong-quan/vat-tu']); // M32-4: bỏ danh mục khu vực của bộ lọc
   });
 
   it('không được xem giá thì không hiện bảng 0', async () => {
