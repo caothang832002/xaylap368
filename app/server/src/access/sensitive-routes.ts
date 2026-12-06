@@ -3,7 +3,7 @@
 // nhạy cảm thì thêm một dòng ở đây. Bài kiểm thử tests/server/access-log.test.ts soát mọi đường dẫn xuất tệp ("xuat-excel",
 // gói tệp) đều đã được phân loại ở đây hoặc ở NON_SENSITIVE_EXPORTS (có lý do).
 
-export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI' | 'HO_SO_MAT' | 'HO_SO_CHIA_SE_NGOAI';
+export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI' | 'HO_SO_MAT' | 'HO_SO_CHIA_SE_NGOAI' | 'HO_SO_CHAT_LUONG';
 
 export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   DON_GIA: 'Đơn giá, giá trị',
@@ -24,6 +24,8 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   HO_SO_MAT: 'Hồ sơ hạn chế, mật',
   // M28-8 (docs/61 mục 4.10): tài khoản ngoài mở, tải tài liệu được chia sẻ (DocumentShare). Ghi ở src/doc-store/share.controller.ts.
   HO_SO_CHIA_SE_NGOAI: 'Hồ sơ chia sẻ cho tài khoản ngoài',
+  // M31-4 (docs/64 mục 4.5): tải gói hồ sơ chất lượng hạng mục. Ghi ở src/quality/quality-dossier.controller.ts (kèm hạng mục, số tệp).
+  HO_SO_CHAT_LUONG: 'Gói hồ sơ chất lượng',
 };
 
 /** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, yêu cầu báo giá, báo giá, kế hoạch kỳ, báo cáo dựng sẵn. */
@@ -138,6 +140,7 @@ export const NON_SENSITIVE_EXPORTS: Readonly<Record<string, string>> = {
   'du-an/:projectId/ho-so-hoan-thanh/muc-luc/xuat-excel': 'Mục lục hồ sơ hoàn thành: tên mục và tên tệp, không có đơn giá, công nợ, hồ sơ nhân sự.',
   'tien-do/:id/xuat-excel': 'M12-2 (docs/48 mục 4.8): bảng tiến độ chỉ có tên việc, ngày, phụ thuộc, mã dòng BOQ, mã hạng mục — không có đơn giá, giá trị, công nợ, hồ sơ nhân sự.',
   'du-an/:projectId/ho-so/thu-muc/:folderId/goi': 'M27-1 (docs/58 mục F.4): gói hồ sơ chỉ nhạy cảm khi cây xuất có hợp đồng, dự toán, thay đổi hoặc quyền CHI_PHI_XEM. Bộ điều khiển ghi XUAT_NHAY_CAM nhóm DON_GIA trước khi trả byte trong trường hợp đó; thư mục thường không ghi.',
+  'du-an/:projectId/chat-luong/ho-so/goi': 'M31-4 (docs/64 mục 4.5): gói hồ sơ chất lượng hạng mục không có đơn giá, công nợ, hồ sơ nhân sự. Bộ điều khiển LUÔN ghi XUAT_NHAY_CAM nhóm HO_SO_CHAT_LUONG (kèm hạng mục, số tệp) trước khi trả byte, nên không khai ở SENSITIVE_ROUTES để tránh ghi hai lần.',
   'kho-ho-so/thu-muc/:folderId/goi': 'M28-2c (docs/61 mục 4.10): gói kho công ty, đơn vị chỉ nhạy cảm khi có tài liệu độ mật HAN_CHE hoặc MAT. Bộ điều khiển ghi XUAT_NHAY_CAM nhóm HO_SO_MAT (kèm mã tài liệu) trước khi trả byte trong trường hợp đó; gói toàn tài liệu thường không ghi.',
 };
 

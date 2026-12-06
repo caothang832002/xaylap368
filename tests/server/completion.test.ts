@@ -276,7 +276,7 @@ describe.skipIf(!hasDatabase)('M6-1: danh mục hồ sơ hoàn thành (PostgreSQ
 
   it('bộ mục mặc định là cấu hình: chỉ quản trị sửa, mỗi lần sửa tăng phiên bản và lưu vết, không tự nâng trạng thái đối chiếu; dự án khởi tạo sau dùng bộ mới, dự án đã có giữ nguyên', async () => {
     const before = await get(engineer, '/cau-hinh/ho-so-hoan-thanh');
-    expect(before).toMatchObject({ phienBan: 0, trangThaiDoiChieu: 'CHUA-DOI-CHIEU', nguonDaCo: ['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU', 'CHUNG_CHI_VAT_LIEU', 'BAN_VE_HOAN_CONG'] });
+    expect(before).toMatchObject({ phienBan: 0, trangThaiDoiChieu: 'CHUA-DOI-CHIEU', nguonDaCo: ['HOP_DONG', 'NHAT_KY', 'BIEN_BAN_NGHIEM_THU', 'CHUNG_CHI_VAT_LIEU', 'BAN_VE_HOAN_CONG', 'HO_SO_CHAT_LUONG'] }); // M31-4 thêm nguồn hồ sơ chất lượng
     const muc = [
       { ma: 'I', ten: 'Nhóm một (giả lập)', benChiuTrachNhiem: 'CHU_DAU_TU', batBuoc: true, mucCon: [{ ma: 'I.1', ten: 'Nhật ký (giả lập)', benChiuTrachNhiem: 'NHA_THAU', batBuoc: true, nguonTuGom: 'NHAT_KY' }] },
       { ma: 'II', ten: 'Biên bản theo hạng mục (giả lập)', benChiuTrachNhiem: 'TU_VAN_GIAM_SAT', batBuoc: false, nguonTuGom: 'BIEN_BAN_NGHIEM_THU', theoHangMuc: true },

@@ -4,6 +4,8 @@
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { COMPLETION_SETTING_KEY, completionTemplateFrom, wbsSubtree, type CompletionSource, type CompletionTemplate } from './completion-calc.js';
 import { currentRevisions, MATERIAL_DOC_ATTACHMENT } from './records-calc.js';
+import { QUALITY_SETTING_KEY, qualityConfigFrom } from '../quality/quality-config.js';
+import { DOSSIER_GROUP_LABELS, loadQualityRecords, recordsOfNode } from '../quality/quality-dossier.js';
 
 export const COMPLETION_ATTACHMENT = 'CompletionItem';
 export const DRAWING_ATTACHMENT = 'DrawingRevision';
@@ -38,9 +40,11 @@ export interface Gatherer {
  * - nhật ký thi công đã được xác nhận;
  * - biên bản nghiệm thu đã đủ chữ ký (không tính nghiệm thu nội bộ, không tính bản đã bị phiên bản sau thay);
  * - M6-2: hồ sơ lô vật liệu chưa hủy và đã có ít nhất một chứng từ; bản vẽ có bản hoàn công đã duyệt (bản hiện hành).
+ * - M31-4 (docs/64 mục 4.5; PL-05): HO_SO_CHAT_LUONG — bản ghi hồ sơ chất lượng của hạng mục (kể cả con cháu) thuộc các nhóm cấu hình
+ *   chatLuong.nhomHoSoHoanThanh; mục có ít nhất một bản ghi thì "có tài liệu" (trạng thái DU vẫn do người phụ trách ghi).
  */
 export async function gatherer(scoped: ScopedPrisma, projectId: string): Promise<Gatherer> {
-  const [wbs, contracts, diaries, records, lots, lotFiles, drawings] = await Promise.all([
+  const [wbs, contracts, diaries, records, lots, lotFiles, drawings, quality, qConfig] = await Promise.all([
     scoped.wbsNode.findMany({ where: { projectId }, select: { id: true, parentId: true, code: true, name: true }, orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }] }),
     scoped.contract.findMany({ where: { projectId, direction: 'NHAN_THAU', versions: { some: { status: 'HIEU_LUC' } } }, select: { id: true, number: true, signedDate: true, versions: { where: { status: 'HIEU_LUC' }, select: { id: true }, orderBy: { seq: 'asc' } } }, orderBy: { signedDate: 'asc' } }),
     scoped.siteDiary.findMany({ where: { projectId, status: 'DA_XAC_NHAN' }, select: { id: true, date: true, shift: true, workLines: { select: { wbsNodeId: true } } }, orderBy: [{ date: 'asc' }, { shift: 'asc' }] }),
@@ -48,7 +52,10 @@ export async function gatherer(scoped: ScopedPrisma, projectId: string): Promise
     scoped.materialDossier.findMany({ where: { projectId, cancelledAt: null }, select: { id: true, number: true, lotNumber: true, materialId: true, receivedDate: true, wbsNodeId: true }, orderBy: { seq: 'asc' } }),
     scoped.attachment.groupBy({ by: ['entityId'], where: { projectId, entityType: { in: Object.values(MATERIAL_DOC_ATTACHMENT) } }, _count: { _all: true } }),
     scoped.drawing.findMany({ where: { projectId }, select: { id: true, number: true, title: true, wbsNodeId: true, revisions: { select: { id: true, seq: true, kind: true, status: true, label: true, approvedDate: true } } }, orderBy: { number: 'asc' } }),
+    loadQualityRecords(scoped, projectId),
+    scoped.appSetting.findUnique({ where: { key: QUALITY_SETTING_KEY } }),
   ]);
+  const qualityGroups = new Set<string>(qualityConfigFrom(qConfig?.value).nhomHoSoHoanThanh);
   const superseded = new Set(records.map((r) => r.previousVersionId).filter((v): v is string => Boolean(v)));
   const current = records.filter((r) => !superseded.has(r.id));
   const lotsWithFiles = new Set(lotFiles.map((f) => f.entityId));
@@ -73,6 +80,11 @@ export async function gatherer(scoped: ScopedPrisma, projectId: string): Promise
         return lots
           .filter((l) => lotsWithFiles.has(l.id) && inScope(l.wbsNodeId))
           .map((l) => ({ loai: source, id: l.id, ten: `Hồ sơ vật liệu ${l.number}: ${materials.get(l.materialId) ?? 'vật tư'}, lô ${l.lotNumber}`, ngay: l.receivedDate, tepTu: Object.values(MATERIAL_DOC_ATTACHMENT).map((entityType) => ({ entityType, entityId: l.id })) }));
+      }
+      if (source === 'HO_SO_CHAT_LUONG') {
+        return recordsOfNode(quality, wbsNodeId)
+          .filter((r) => qualityGroups.has(r.nhom))
+          .map((r) => ({ loai: source, id: r.id, ten: `${DOSSIER_GROUP_LABELS[r.nhom]}: ${r.ten}`, ngay: r.ngay, tepTu: r.tepTu }));
       }
       if (source === 'BAN_VE_HOAN_CONG') {
         return drawings.flatMap((d) => {

@@ -22,7 +22,7 @@ export const DOSSIER_HISTORY_LABELS: Record<string, string> = {
 export const ITEM_STATUS_LABELS: Record<string, string> = { CHUA_CO: 'Chưa có', DANG_LAP: 'Đang lập', DU: 'Đủ', KHONG_AP_DUNG: 'Không áp dụng' };
 export const ITEM_STATUS_TONE: Record<string, Tone> = { CHUA_CO: 'loi', DANG_LAP: 'cho', DU: 'dat', KHONG_AP_DUNG: 'nhap' };
 export const PARTY_LABELS: Record<string, string> = { NHA_THAU: 'Nhà thầu', CHU_DAU_TU: 'Chủ đầu tư', TU_VAN_GIAM_SAT: 'Tư vấn giám sát', TU_VAN_THIET_KE: 'Tư vấn thiết kế', THAU_PHU: 'Thầu phụ', KHAC: 'Khác' };
-export const SOURCE_LABELS: Record<string, string> = { HOP_DONG: 'Hợp đồng nhận thầu có hiệu lực', NHAT_KY: 'Nhật ký đã xác nhận', BIEN_BAN_NGHIEM_THU: 'Biên bản nghiệm thu đã ký', CHUNG_CHI_VAT_LIEU: 'Hồ sơ vật liệu', BAN_VE_HOAN_CONG: 'Bản vẽ hoàn công đã duyệt' };
+export const SOURCE_LABELS: Record<string, string> = { HOP_DONG: 'Hợp đồng nhận thầu có hiệu lực', NHAT_KY: 'Nhật ký đã xác nhận', BIEN_BAN_NGHIEM_THU: 'Biên bản nghiệm thu đã ký', CHUNG_CHI_VAT_LIEU: 'Hồ sơ vật liệu', BAN_VE_HOAN_CONG: 'Bản vẽ hoàn công đã duyệt', HO_SO_CHAT_LUONG: 'Hồ sơ chất lượng của hạng mục' };
 
 export interface Ratio {
   soMucBatBuoc: number;

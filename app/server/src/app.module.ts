@@ -126,6 +126,7 @@ import { SafetyEventsController } from './safety/safety-events.controller.js';
 import { SafetyTrainingController } from './safety/safety-training.controller.js';
 import { SafetyInspectionsController } from './safety/safety-inspections.controller.js';
 import { QualityPlansController } from './quality/quality-plans.controller.js';
+import { QualityDossierController } from './quality/quality-dossier.controller.js';
 import { QualityInspectionsController } from './quality/quality-inspections.controller.js';
 import { QualityTestsController } from './quality/quality-tests.controller.js';
 import { NonConformanceController } from './quality/ncr.controller.js';
@@ -228,6 +229,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SafetyMetricsController, // M23-7: chỉ số an toàn — giờ công, ngày không tai nạn, tần suất nội bộ, tỷ lệ họp, kiểm tra đúng hạn, xuất Excel theo kỳ, giờ công nhập tay
     SafetyTrainingController, // M23-6: huấn luyện an toàn và thẻ — nhóm đối tượng (trống), yêu cầu, hồ sơ, thẻ công nhân, QR, đủ điều kiện theo ngày
     SafetyEventsController, // M23-5: sự cố, tai nạn, suýt xảy ra — báo nhanh, báo ngay, bảng nhạy cảm (PL-17), điều tra, nghĩa vụ theo tham số, lệnh dừng, quan sát nguồn ngoài
+    QualityDossierController, // M31-4: hồ sơ chất lượng theo hạng mục (cây có số đếm, hồ sơ một hạng mục, tải gói có bảng kê, AccessLog)
     QualityPlansController, // M31-1: kế hoạch kiểm tra – thử nghiệm — loại thí nghiệm, mẫu có phiên bản, kế hoạch dự án, áp mẫu, số lần yêu cầu – đã làm – còn thiếu
     QualityInspectionsController, // M31-2: phiếu kiểm tra chất lượng KTCL- trên bảng phiếu dùng chung, cảnh báo điểm dừng, tự mở tồn tại theo cấu hình
     NonConformanceController, // M31-3: NCR — mở rộng tồn tại chất lượng, phân tích, chấp thuận nhượng bộ, kiểm tra lại, cảnh báo PL-77 khi nghiệm thu

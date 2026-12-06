@@ -5,9 +5,12 @@
 // - nhomNguyenNhan: nhóm nguyên nhân của NCR (dùng từ M31-3).
 // - hanSuaNgayMacDinh: M31-2 — số ngày (lịch) từ ngày kiểm tra đến hạn sửa của tồn tại chất lượng tự mở từ phiếu KHONG_DAT (mặc định 7,
 //   phần mềm tự đặt, chờ 368 chốt).
+// - nhomHoSoHoanThanh: M31-4 — các nhóm của hồ sơ chất lượng hạng mục được tính khi tự gom cho mục hồ sơ hoàn thành nguồn
+//   HO_SO_CHAT_LUONG (mặc định: chấp thuận điểm dừng, phiếu kiểm tra, thí nghiệm, NCR — phần mềm tự đặt, chờ 368 chốt).
 // Không có tham số pháp lý nào ở đây (PL-77 nằm ở bộ quy tắc pháp lý, luôn CANH_BAO).
 import { z } from 'zod';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { DEFAULT_COMPLETION_GROUPS, DOSSIER_GROUPS, type DossierGroup } from './quality-dossier.js';
 
 export const QUALITY_SETTING_KEY = 'chatLuong';
 
@@ -16,6 +19,7 @@ export interface QualityConfig {
   tuMoNcrKhiKhongDat: boolean;
   nhomNguyenNhan: string[];
   hanSuaNgayMacDinh: number;
+  nhomHoSoHoanThanh: DossierGroup[];
 }
 
 export const DEFAULT_QUALITY_CONFIG: QualityConfig = {
@@ -23,6 +27,7 @@ export const DEFAULT_QUALITY_CONFIG: QualityConfig = {
   tuMoNcrKhiKhongDat: false,
   nhomNguyenNhan: ['Vật liệu', 'Tay nghề', 'Biện pháp thi công', 'Thiết bị', 'Hồ sơ thiết kế', 'Khác'],
   hanSuaNgayMacDinh: 7,
+  nhomHoSoHoanThanh: [...DEFAULT_COMPLETION_GROUPS],
 };
 
 export const QualityConfigInput = z
@@ -35,15 +40,27 @@ export const QualityConfigInput = z
       .max(30)
       .refine((arr) => new Set(arr.map((s) => s.toLowerCase())).size === arr.length, 'Tên các nhóm nguyên nhân không được trùng nhau.'),
     hanSuaNgayMacDinh: z.number().int().min(1, 'Hạn sửa ít nhất 1 ngày.').max(365),
+    nhomHoSoHoanThanh: z
+      .array(z.enum(DOSSIER_GROUPS))
+      .min(1, 'Chọn ít nhất một nhóm hồ sơ chất lượng cho mục hồ sơ hoàn thành.')
+      .max(DOSSIER_GROUPS.length)
+      .refine((arr) => new Set(arr).size === arr.length, 'Các nhóm hồ sơ chất lượng không được trùng nhau.')
+      // Màn hình cũ chưa gửi trường này: lấy mặc định.
+      .default(() => [...DEFAULT_COMPLETION_GROUPS]),
   })
   .strict();
 
-const fresh = (): QualityConfig => ({ ...DEFAULT_QUALITY_CONFIG, nhomNguyenNhan: [...DEFAULT_QUALITY_CONFIG.nhomNguyenNhan] });
+const fresh = (): QualityConfig => ({ ...DEFAULT_QUALITY_CONFIG, nhomNguyenNhan: [...DEFAULT_QUALITY_CONFIG.nhomNguyenNhan], nhomHoSoHoanThanh: [...DEFAULT_QUALITY_CONFIG.nhomHoSoHoanThanh] });
 
 export async function qualityConfig(prisma: Pick<PrismaService, 'appSetting'>): Promise<QualityConfig> {
   const row = await prisma.appSetting.findUnique({ where: { key: QUALITY_SETTING_KEY } });
-  if (!row || typeof row.value !== 'object' || row.value === null || Array.isArray(row.value)) return fresh();
-  const parsed = QualityConfigInput.safeParse({ ...fresh(), ...(row.value as Record<string, unknown>) });
+  return qualityConfigFrom(row?.value);
+}
+
+/** Đọc giá trị đã lưu; thiếu hoặc sai dạng thì lấy mặc định. */
+export function qualityConfigFrom(value: unknown): QualityConfig {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return fresh();
+  const parsed = QualityConfigInput.safeParse({ ...fresh(), ...(value as Record<string, unknown>) });
   return parsed.success ? parsed.data : fresh();
 }
 

@@ -202,7 +202,8 @@ async function rfis(ctx: SourceContext): Promise<TaskDraft[]> {
 
 async function issues(ctx: SourceContext): Promise<TaskDraft[]> {
   const rows = await ctx.scoped.siteIssue.findMany({
-    where: { status: 'DA_SUA' },
+    // M31-4: NCR đóng qua "Ghi kiểm tra lại" (đường đóng tồn tại trả 409) — có nguồn riêng ở src/quality/quality-sources.ts.
+    where: { status: 'DA_SUA', nonConformance: { is: null } },
     select: { id: true, projectId: true, title: true, kind: true, severity: true, dueDate: true, createdById: true },
     orderBy: { createdAt: 'desc' },
     take: TAKE,
