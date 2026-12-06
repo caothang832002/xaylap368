@@ -43,7 +43,12 @@ describe('M32-3: hàm thuần — điều kiện bậc, cây tổ chức, quyề
     expect([...ROLE_PERMISSIONS.PHO_GIAM_DOC_KHU_VUC].sort()).toEqual([...ROLE_PERMISSIONS.GIAM_DOC_DU_AN].sort());
     const tt = ROLE_PERMISSIONS.PHO_GIAM_DOC_THUONG_TRUC;
     for (const p of ROLE_PERMISSIONS.GIAM_DOC_DU_AN) if (!['HAN_MUC_DUYET', 'UY_QUYEN_QUAN_LY', 'KY_QUAN_TRI_MO'].includes(p)) expect(tt).toContain(p);
-    for (const p of ['GIAO_VIEC_XEM_TOAN_CONG_TY', 'CUOC_HOP_XEM_TOAN_CONG_TY', 'NHAT_KY_TRUY_CAP_XEM', 'DAU_THAU_XEM'] as const) expect(tt).toContain(p);
+    for (const p of ['GIAO_VIEC_XEM_TOAN_CONG_TY', 'CUOC_HOP_XEM_TOAN_CONG_TY', 'BAO_CAO_XEM_TAT_CA', 'DAU_THAU_XEM'] as const) expect(tt).toContain(p);
+    // Dữ liệu riêng tư, nhạy cảm của Ban giám đốc không chuyển cho PGĐ thường trực.
+    for (const p of ['SU_CO_NHAY_CAM_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'LUONG_XEM', 'NHAN_SU_HO_SO_XEM', 'KHO_HO_SO_XEM_HAN_CHE'] as const) {
+      if (!ROLE_PERMISSIONS.GIAM_DOC_DU_AN.includes(p)) expect(tt).not.toContain(p);
+    }
+    expect(tt).not.toContain('SU_CO_NHAY_CAM_XEM');
     for (const p of ['HAN_MUC_DUYET', 'UY_QUYEN_QUAN_LY', 'KY_QUAN_TRI_MO'] as const) expect(tt).not.toContain(p);
     const bdh = ROLE_PERMISSIONS.BAN_DIEU_HANH_KV;
     for (const p of ['DU_AN_XEM', 'KHO_XEM', 'DON_MUA_XEM', 'SAN_LUONG_XEM', 'VAT_TU_DE_XUAT_DUYET', 'UY_QUYEN_LAP', 'GIAO_VIEC'] as const) expect(bdh).toContain(p);

@@ -318,6 +318,11 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   tk('antoan.tb', tim('Trưởng ban an toàn'), 'CAN_BO_AN_TOAN', { toanCongTy: true }); // M23-1 (docs/56 mục 5): cán bộ an toàn cấp công ty
   tk('vanthu', tim('Văn thư'), 'VAN_THU', { toanCongTy: true }); // M28-1 (docs/61 mục 5): văn thư công ty
   tk('chatluong', tim('Phó phòng kế hoạch – kỹ thuật'), 'CAN_BO_CHAT_LUONG', { toanCongTy: true }); // M31-1 (docs/64 mục 5): cán bộ chất lượng phòng kỹ thuật
+  // M32-3 (docs/67 mục 3.2, mục 11 điểm 6, 7): bốn vai trò mới. Bộ giả lập chưa có cây khu vực nên PGĐ khu vực, BĐH khu vực gán theo dự án.
+  tk('pgd.thuongtruc', tim('Phó tổng giám đốc phụ trách kinh tế – kế hoạch'), 'PHO_GIAM_DOC_THUONG_TRUC', { toanCongTy: true });
+  tk('pgd.khuvuc', tim('Phó tổng giám đốc phụ trách thiết bị – vật tư'), 'PHO_GIAM_DOC_KHU_VUC', { duAn: cum[0] });
+  tk('bdh.khuvuc', tim('Kỹ sư dự toán'), 'BAN_DIEU_HANH_KV', { duAn: cum[1] });
+  tk('tonghop.tp', tim('Trưởng phòng kế hoạch – kỹ thuật'), 'PHONG_TONG_HOP', { toanCongTy: true });
   gdda.forEach((nv, i) => tk(`gdda.cum${i + 1}`, nv, 'GIAM_DOC_DU_AN', { duAn: nv.duAn }));
   const daCoTk = new Set();
   const duAnThiCong = DU_AN.filter((d) => d.giaiDoan === 'DANG_THI_CONG');

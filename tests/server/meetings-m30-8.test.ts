@@ -76,7 +76,7 @@ describe('M30-8: ngày sinh mẫu họp và quyền lập cuộc họp', () => {
       if ((EXTERNAL_ROLES as readonly string[]).includes(role)) expect(ROLE_PERMISSIONS[role]).not.toContain('CUOC_HOP_LAP');
       else expect(ROLE_PERMISSIONS[role]).toContain('CUOC_HOP_LAP');
     }
-    expect(roles.filter((role) => ROLE_PERMISSIONS[role].includes('CUOC_HOP_XEM_TOAN_CONG_TY')).sort()).toEqual(['BAN_GIAM_DOC', 'QUAN_TRI']);
+    expect(roles.filter((role) => ROLE_PERMISSIONS[role].includes('CUOC_HOP_XEM_TOAN_CONG_TY')).sort()).toEqual(['BAN_GIAM_DOC', 'PHO_GIAM_DOC_THUONG_TRUC', 'QUAN_TRI']); // M32-3: PGĐ thường trực có quyền xem toàn công ty của BGĐ
     expect(roles.filter((role) => ROLE_PERMISSIONS[role].includes('LICH_CAU_HINH'))).toEqual(['QUAN_TRI']);
     expect(ROLE_PERMISSIONS.QUAN_TRI).toEqual(expect.arrayContaining(['CUOC_HOP_LAP', 'CUOC_HOP_XEM_TOAN_CONG_TY', 'LICH_CAU_HINH']));
   });

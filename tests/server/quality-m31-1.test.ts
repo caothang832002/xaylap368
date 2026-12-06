@@ -56,9 +56,9 @@ describe('M31-1: hàm thuần của kế hoạch kiểm tra – thử nghiệm',
     expect(has('CAN_BO_CHAT_LUONG', 'CHAT_LUONG_MAU')).toBe(false);
     for (const role of Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]) {
       expect(has(role, 'CHAT_LUONG_LAP'), role).toBe(['QUAN_TRI', 'KY_THUAT_HIEN_TRUONG', 'CAN_BO_CHAT_LUONG', 'CHI_HUY_TRUONG'].includes(role));
-      expect(has(role, 'CHAT_LUONG_KE_HOACH'), role).toBe(['QUAN_TRI', 'CAN_BO_CHAT_LUONG', 'CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN'].includes(role));
-      expect(has(role, 'CHAT_LUONG_KET_LUAN'), role).toBe(['QUAN_TRI', 'CAN_BO_CHAT_LUONG', 'CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN'].includes(role));
-      expect(has(role, 'CHAT_LUONG_MAU'), role).toBe(['QUAN_TRI', 'GIAM_DOC_DU_AN', 'BAN_GIAM_DOC'].includes(role));
+      expect(has(role, 'CHAT_LUONG_KE_HOACH'), role).toBe(['QUAN_TRI', 'CAN_BO_CHAT_LUONG', 'CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN', 'PHO_GIAM_DOC_KHU_VUC', 'PHO_GIAM_DOC_THUONG_TRUC'].includes(role)); // M32-3: PGĐ khu vực, thường trực có quyền của GĐDA
+      expect(has(role, 'CHAT_LUONG_KET_LUAN'), role).toBe(['QUAN_TRI', 'CAN_BO_CHAT_LUONG', 'CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN', 'PHO_GIAM_DOC_KHU_VUC', 'PHO_GIAM_DOC_THUONG_TRUC'].includes(role));
+      expect(has(role, 'CHAT_LUONG_MAU'), role).toBe(['QUAN_TRI', 'GIAM_DOC_DU_AN', 'BAN_GIAM_DOC', 'PHO_GIAM_DOC_KHU_VUC', 'PHO_GIAM_DOC_THUONG_TRUC'].includes(role));
     }
     for (const role of ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU', 'THAU_PHU', 'NHA_CUNG_CAP'] as const) expect(ROLE_PERMISSIONS[role].filter((p) => p.startsWith('CHAT_LUONG'))).toEqual([]);
     for (const role of ['KE_TOAN', 'THU_KHO', 'DOI_TRUONG', 'CAN_BO_AN_TOAN']) expect(has(role as keyof typeof ROLE_PERMISSIONS, 'CHAT_LUONG_XEM'), role).toBe(true);

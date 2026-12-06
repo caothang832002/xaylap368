@@ -452,13 +452,18 @@ const BASE_ROLE_PERMISSIONS: Record<Exclude<Role, DerivedRole>, readonly Permiss
 };
 
 const union = (...lists: (readonly Permission[])[]): readonly Permission[] => [...new Set(lists.flat())];
-const isViewPermission = (p: Permission) => p.endsWith('_XEM') || p.startsWith('XEM_') || p.includes('_XEM_');
+/**
+ * Quyền xem của BAN_GIAM_DOC KHÔNG chuyển cho PGĐ thường trực: dữ liệu riêng tư, nhạy cảm, nhật ký truy cập, lương, đơn giá nội bộ (giữ ở Ban
+ * giám đốc, phòng chuyên môn — docs/52, docs/56 mục 5).
+ */
+const PGD_TT_PRIVATE_VIEWS: readonly Permission[] = ['SU_CO_NHAY_CAM_XEM', 'NHAT_KY_TRUY_CAP_XEM', 'NHAN_SU_HO_SO_XEM', 'LUONG_XEM', 'KHO_HO_SO_XEM_HAN_CHE', 'DON_GIA_NOI_BO_XEM', 'KPI_CA_NHAN_XEM_TOAN_BO'];
+const isViewPermission = (p: Permission) => (p.endsWith('_XEM') || p.startsWith('XEM_') || p.includes('_XEM_')) && !PGD_TT_PRIVATE_VIEWS.includes(p);
 
 /**
  * M32-3 (docs/67 mục 4.2 điểm 7; mục 11 điểm 6). Quyền chỉ cho biết ai được mở, làm việc gì; ai duyệt chứng từ cụ thể do bảng hạn mức quyết định.
  * - PHO_GIAM_DOC_KHU_VUC = quyền của GIAM_DOC_DU_AN (gán theo khu vực nên chỉ ở các dự án của khu vực).
- * - PHO_GIAM_DOC_THUONG_TRUC = GIAM_DOC_DU_AN + các quyền xem của BAN_GIAM_DOC (tên có XEM, kể cả xem toàn công ty), trừ HAN_MUC_DUYET,
- *   UY_QUYEN_QUAN_LY, KY_QUAN_TRI_MO.
+ * - PHO_GIAM_DOC_THUONG_TRUC = GIAM_DOC_DU_AN + các quyền xem của BAN_GIAM_DOC (tên có XEM, kể cả xem toàn công ty) trừ nhóm riêng tư,
+ *   nhạy cảm PGD_TT_PRIVATE_VIEWS; trừ HAN_MUC_DUYET, UY_QUYEN_QUAN_LY, KY_QUAN_TRI_MO.
  * - BAN_DIEU_HANH_KV = xem dự án (gồm nhật ký, nghiệm thu, kỳ thanh toán, tiến độ), kho không giá, đơn mua, sản lượng, cộng VAT_TU_DE_XUAT_DUYET,
  *   UY_QUYEN_LAP, GIAO_VIEC (và các quyền dùng chung mọi vai trò nội bộ: an toàn, chất lượng xem, nhắn tin, kho hồ sơ xem, họp).
  * - PHONG_TONG_HOP = hợp quyền PHONG_HOP_DONG, PHONG_VAT_TU, PHONG_KE_HOACH (kế hoạch và hồ sơ đấu thầu M17). Không có vai trò "KY_THUAT" riêng

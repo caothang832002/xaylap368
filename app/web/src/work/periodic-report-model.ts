@@ -78,6 +78,8 @@ export const ORG_UNIT_TYPE_LABELS: Record<string, string> = {
   CHI_NHANH: 'Chi nhánh',
   PHONG: 'Phòng',
   BAN_CHI_HUY: 'Ban chỉ huy',
+  KHU_VUC: 'Khu vực', // M32-3 (docs/67 mục 3.2)
+  DOI_THI_CONG: 'Đội thi công',
 };
 
 /** Các chỉ tiêu tự động về công việc và báo cáo (M20) dùng được trực tiếp trong phần CHI_TIEU. */
