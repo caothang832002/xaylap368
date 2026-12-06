@@ -16,6 +16,7 @@ import { loadChainData, loadContractChanges } from './fake-chain-loader.js';
 import { httpApiClient, loadFakeData, type LoadResult } from './fake-data-loader.js';
 import { loadSampleTemplates } from './sample-templates.js';
 import { loadQualitySamples } from './quality-plan-samples.js';
+import { loadToolSamples } from './tool-samples.js';
 import { COMPANY_PROGRESS_KEY, companyBudgetMs, loadCompanyStep, type CompanyProgress } from './fake-company-loader.js';
 import { loadLaborAndMachines } from './fake-labor-loader.js';
 import { loadScheduleAndCost } from './fake-schedule-cost-loader.js';
@@ -262,6 +263,11 @@ async function main(): Promise<void> {
     // M31-1b: bộ mẫu ví dụ kế hoạch kiểm tra – thử nghiệm (chưa đối chiếu tiêu chuẩn). Mã đã có thì bỏ qua.
     const chatLuong = await loadQualitySamples(api, adminToken);
     console.log(chatLuong.nap.length ? `Đã nạp mẫu ví dụ kế hoạch chất lượng: ${chatLuong.nap.join(', ')}.` : 'Mẫu ví dụ kế hoạch chất lượng đã có; bỏ qua.');
+    // M31-12c: bộ công cụ dụng cụ giả lập (loại + nhập đầu kỳ vào dự án giả lập). Có rồi thì bỏ qua. Chỉ chạy khi có dự án giả lập.
+    if (result.duAnId) {
+      const congCu = await loadToolSamples(api, adminToken, result.duAnId);
+      console.log(congCu.boQuaNhapDauKy ? `Dự án giả lập đã có công cụ; bỏ qua nhập đầu kỳ (thêm ${congCu.loaiNap.length} loại).` : `Đã nạp công cụ dụng cụ giả lập: ${congCu.loaiNap.length} loại, ${congCu.soDongNhap} dòng nhập đầu kỳ.`);
+    }
     console.log(`Dự án: ${result.duAnId}`);
     console.log('Tài khoản (mật khẩu theo SEED_PASSWORD):');
     for (const [role, username] of Object.entries({ ...result.taiKhoan, ...chainAccounts })) console.log(`  ${role.padEnd(20)} ${username}`);

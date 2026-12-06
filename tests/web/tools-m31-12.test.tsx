@@ -185,6 +185,6 @@ describe('M31-12 — hiệu chuẩn, danh mục in tem, giá trị', () => {
     expect(screen.getAllByText(/không trừ lương/).length).toBeGreaterThan(0);
   });
   it('mọi thẻ đều có tên và đường dẫn', () => {
-    expect(TOOL_TABS.length).toBe(7);
+    expect(TOOL_TABS.length).toBe(8); // M31-12c thêm thẻ Điều chuyển
   });
 });

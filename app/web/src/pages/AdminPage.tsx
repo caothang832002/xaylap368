@@ -33,6 +33,7 @@ import { QualityConfigTab } from './QualityConfigTab';
 import { DocStoreAdminTab } from './DocStoreAdmin';
 import { CalendarAdminTab } from './CalendarSettings';
 import { SubcontractorEvaluationAdminTab } from './SubcontractorEvaluationAdmin';
+import { ToolsAdminTab } from '../tools/ToolsAdmin';
 import { OrgAdminTab } from '../org/OrgAdminTab';
 import { useOrgUnits } from '../org/RegionFilter';
 
@@ -583,6 +584,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'cong-viec-lich' && <CalendarAdminTab />}
           {active === 'danh-gia-thau-phu' && <SubcontractorEvaluationAdminTab />}
           {active === 'to-chuc' && <OrgAdminTab me={me.data} />}
+          {active === 'cong-cu' && <ToolsAdminTab />}
         </>
       )}
     </section>

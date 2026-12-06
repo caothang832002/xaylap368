@@ -6,8 +6,9 @@
 //   trả và lỗi nguyên văn. Giá trị null được hiển thị "Không có quyền xem giá"; không có phép tính tiền ở giao diện.
 // - Quét tem dùng BarcodeDetector của trình duyệt khi có; không có thì ô gõ mã — không thêm thư viện quét.
 // - M31-12b (làn S 07/12): ký vẽ trên màn hình và chụp phiếu giấy (ANH_CHU_KY), kiểm kê bằng quét (đếm, trình, duyệt, hủy), lập và xác nhận
-//   biên bản hỏng – mất. Việc còn lại (M31-12c): điều chuyển hai bước, khối "Công cụ đang giữ" ở công nhân – tổ đội – nhân viên,
-//   Quản trị → Công cụ dụng cụ, dữ liệu giả lập.
+//   biên bản hỏng – mất.
+// - M31-12c (làn S 07/12): thẻ Điều chuyển hai bước (pages/ToolsTransfers.tsx), khối "Công cụ đang giữ" (tools/HeldTools.tsx) ở hồ sơ nhân viên và
+//   bảng điều phối tổ đội, Quản trị → Công cụ dụng cụ (tools/ToolsAdmin.tsx), dữ liệu giả lập (data/gia-lap/m31-cong-cu.json).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { ActionButton, canDo, errorText, Status, useLoad, type Me } from '../components/common';
@@ -18,6 +19,7 @@ import {
 import { formatDate, formatMoney, formatQuantity } from '../format';
 import { href } from '../router';
 import { vnToday } from '../safety/model';
+import { TransfersTab } from './ToolsTransfers';
 import {
   CALIBRATION_STATE_TONES, calibrationQueue, COMPENSATION_NOTE, CONDITION_LABELS, COUNT_CONDITION_LABELS, countBody, countProblems, diffText, DISPOSITION_LABELS,
   incidentBody, incidentProblems, signatureFileName, soleCounterBlocked, INCIDENT_KIND_LABELS, INCIDENT_STATUS_LABELS, isToolTab, itemQuery, locationText,
@@ -38,6 +40,7 @@ export function ToolsPage({ projectId, tab }: { projectId: string; tab: ToolTab 
       <Tabs label="Các phần của Công cụ dụng cụ" active={active} items={TOOL_TABS.filter((t) => t !== 'gia-tri' || can('CONG_CU_XEM_GIA')).map((t) => ({ id: t, label: TOOL_TAB_LABELS[t], href: href(`du-an/${projectId}/cong-cu/${t}`) }))} />
       {active === 'dang-o-dau' && <WhereTab projectId={projectId} />}
       {active === 'phieu' && <SlipsTab projectId={projectId} can={can} meId={me.data?.id} />}
+      {active === 'dieu-chuyen' && <TransfersTab projectId={projectId} can={can} />}
       {active === 'kiem-ke' && <StocktakesTab projectId={projectId} can={can} meId={me.data?.id} />}
       {active === 'bien-ban' && <IncidentsTab projectId={projectId} can={can} />}
       {active === 'hieu-chuan' && <CalibrationTab projectId={projectId} can={can} />}
@@ -47,7 +50,7 @@ export function ToolsPage({ projectId, tab }: { projectId: string; tab: ToolTab 
   );
 }
 
-function ConditionBadge({ value }: { value: string }) {
+export function ConditionBadge({ value }: { value: string }) {
   const tone = value === 'TOT' ? 'dat' : value === 'THANH_LY' ? 'nhap' : value === 'HONG' || value === 'MAT' ? 'loi' : 'cho';
   return <StatusBadge tone={tone}>{CONDITION_LABELS[value] ?? value}</StatusBadge>;
 }

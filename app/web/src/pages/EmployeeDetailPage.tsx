@@ -32,6 +32,7 @@ import {
 } from '../hr/model';
 import { href } from '../router';
 import { SOURCE_LABELS, sumCells } from '../hr/attendance';
+import { HeldTools } from '../tools/HeldTools';
 
 type ContractRow = ContractSummary & { hieuLucHomNay: ContractTermsView | null };
 
@@ -96,6 +97,9 @@ function InfoTab({ e }: { e: EmployeeDetail }) {
           <Notice tone="cho">Tài khoản {e.taiKhoan.tenDangNhap} vẫn hoạt động: quản trị cần khóa tài khoản và gỡ vai trò (phần mềm không tự khóa).</Notice>
         )}
       </Card>
+      {/* M31-12c (docs/64 mục 6 số 6): công cụ nhân viên đang giữ — theo tài khoản, và theo hồ sơ công nhân nếu có. Ẩn khi không có quyền xem công cụ. */}
+      {e.taiKhoan && <HeldTools holder={{ nguoiGiuId: e.taiKhoan.id }} />}
+      {e.congNhan && <HeldTools holder={{ congNhanId: e.congNhan.id }} title="Công cụ đang giữ (hồ sơ công nhân)" />}
       <Card title="Dữ liệu riêng tư">
         <Status state={priv}>
           {(p) => (

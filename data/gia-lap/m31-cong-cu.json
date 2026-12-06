@@ -1,0 +1,16 @@
+{
+  "moTa": "Bộ công cụ dụng cụ giả lập (docs/64 mục 3.7; việc M31-12c). Chỉ là dữ liệu tự tạo để thử nghiệm: tên loại, số lượng, tình trạng đều là giả. Không có giá trị tiền, không có chu kỳ hiệu chuẩn (chu kỳ và giá trị do 368 nhập), không có số seri hay mã thật. Mã cái do máy sinh theo tiền tố trong cấu hình congCu.",
+  "loai": [
+    { "ma": "GL-MAY-TOAN-DAC", "ten": "Máy toàn đạc (giả lập)", "nhom": "Thiết bị đo đạc", "donVi": "cái", "theoDoi": "THEO_CAI", "canHieuChuan": true },
+    { "ma": "GL-MAY-KHOAN", "ten": "Máy khoan cầm tay (giả lập)", "nhom": "Dụng cụ điện cầm tay", "donVi": "cái", "theoDoi": "THEO_CAI", "canHieuChuan": false },
+    { "ma": "GL-DAY-AN-TOAN", "ten": "Dây đai an toàn dùng lâu (giả lập)", "nhom": "Đồ nghề bảo hộ dùng lâu", "donVi": "bộ", "theoDoi": "THEO_CAI", "canHieuChuan": false },
+    { "ma": "GL-XENG", "ten": "Xẻng (giả lập)", "nhom": "Dụng cụ cầm tay", "donVi": "cái", "theoDoi": "THEO_LO", "canHieuChuan": false }
+  ],
+  "nhapDauKy": [
+    { "loai": "GL-MAY-TOAN-DAC", "soLuong": 1, "tinhTrang": "TOT", "ghiChu": "Giả lập" },
+    { "loai": "GL-MAY-KHOAN", "soLuong": 3, "tinhTrang": "TOT", "ghiChu": "Giả lập" },
+    { "loai": "GL-MAY-KHOAN", "soLuong": 1, "tinhTrang": "CAN_SUA", "ghiChu": "Giả lập — để thử cấp phát đồ cần sửa" },
+    { "loai": "GL-DAY-AN-TOAN", "soLuong": 4, "tinhTrang": "TOT", "ghiChu": "Giả lập" },
+    { "loai": "GL-XENG", "soLuong": 20, "tinhTrang": "TOT", "ghiChu": "Giả lập" }
+  ]
+}

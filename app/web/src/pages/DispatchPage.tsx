@@ -21,6 +21,7 @@ import {
 import { MACHINE_STATUS, type MachineBoard, type MachineRow } from '../machines/model';
 import { parseMoneyInput } from '../payments/model';
 import { href } from '../router';
+import { HeldTools } from '../tools/HeldTools';
 
 interface ProjectOption {
   id: string;
@@ -66,6 +67,8 @@ export function DispatchPage() {
     () => (ready ? api.get<BoardDemand>(`/dieu-phoi/nhu-cau?tuNgay=${start}&soTuan=${span}${projectFilter ? `&duAnId=${projectFilter}` : ''}`).catch(() => null) : Promise.resolve(null)),
     [ready, start, span, projectFilter],
   );
+  // M31-12c: khối "Công cụ đang giữ" của tổ đội (docs/64 mục 6 số 6).
+  const [heldCrew, setHeldCrew] = useState<{ id: string; label: string } | null>(null);
   const [dialog, setDialog] = useState<{ mode: 'new'; targetId: string; label: string; day: string } | { mode: 'edit'; assignment: Assignment } | null>(null);
 
   const list = useMemo(() => (assignments.data?.dieuDong ?? []).map(withDestinationKey), [assignments.data]);
@@ -128,6 +131,12 @@ export function DispatchPage() {
                   {t}
                 </option>
               ))}
+            </SelectInput>
+          )}
+          {kind === 'TO_DOI' && rows.length > 0 && (
+            <SelectInput label="Xem công cụ tổ đang giữ" value="" onChange={(e) => { const r = rows.find((x) => x.id === e.target.value); if (r) setHeldCrew({ id: r.id, label: r.label }); }}>
+              <option value="">Chọn tổ</option>
+              {rows.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             </SelectInput>
           )}
           <SelectInput label="Dự án" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
@@ -282,6 +291,11 @@ export function DispatchPage() {
           }
         </Status>
       </Card>
+      {heldCrew && (
+        <Dialog open title={`Công cụ đang giữ: ${heldCrew.label}`} onClose={() => setHeldCrew(null)} footer={<Button variant="phu" onClick={() => setHeldCrew(null)}>Đóng</Button>}>
+          <HeldTools holder={{ toDoiId: heldCrew.id }} title="Công cụ tổ đang giữ" explainDenied />
+        </Dialog>
+      )}
       {dialog?.mode === 'new' && (
         <NewAssignmentDialog
           kind={kind}

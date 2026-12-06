@@ -6,11 +6,12 @@ import { toolCodeFromScan } from '../quality/field-model';
 
 export { toolCodeFromScan };
 
-export const TOOL_TABS = ['dang-o-dau', 'phieu', 'kiem-ke', 'bien-ban', 'hieu-chuan', 'danh-muc', 'gia-tri'] as const;
+export const TOOL_TABS = ['dang-o-dau', 'phieu', 'dieu-chuyen', 'kiem-ke', 'bien-ban', 'hieu-chuan', 'danh-muc', 'gia-tri'] as const;
 export type ToolTab = (typeof TOOL_TABS)[number];
 export const TOOL_TAB_LABELS: Record<ToolTab, string> = {
   'dang-o-dau': 'Đang ở đâu',
   phieu: 'Phiếu',
+  'dieu-chuyen': 'Điều chuyển',
   'kiem-ke': 'Kiểm kê',
   'bien-ban': 'Biên bản hỏng – mất',
   'hieu-chuan': 'Hiệu chuẩn',
@@ -419,4 +420,231 @@ export function incidentBody(d: IncidentDraft): Record<string, unknown> {
 /** Tên tệp ảnh chữ ký vẽ trên màn hình: gắn số phiếu để phân biệt trong hồ sơ đính kèm. */
 export function signatureFileName(slipNumber: string): string {
   return `chu-ky-${slipNumber.replace(/[^A-Za-z0-9-]/g, '')}.png`;
+}
+
+// ------------------------------------------------------------ M31-12c: điều chuyển hai bước, công cụ đang giữ, cấu hình
+
+export const TRANSFER_STATUS_LABELS: Record<string, string> = { NHAP: 'Nháp', DANG_CHUYEN: 'Đang chuyển', DA_NHAN: 'Đã nhận đủ', NHAN_THIEU: 'Nhận thiếu', HUY: 'Đã hủy' };
+export const SHORTAGE_ACTION_LABELS: Record<string, string> = {
+  BIEN_BAN_MAT: 'Lập biên bản mất nháp cho phần thiếu',
+  TRA_VE_NOI_GUI: 'Ghi "trả về nơi gửi" cho phần thiếu',
+};
+
+export interface TransferLine {
+  id: string;
+  loaiId: string;
+  maLoai?: string;
+  tenLoai?: string;
+  donVi?: string;
+  theoDoi?: string;
+  caiId: string | null;
+  maCai?: string;
+  maQr?: string | null;
+  soLuongGui: string;
+  soLuongNhan: string | null;
+  soLuongThieu: string | null;
+  ghiChu: string | null;
+}
+export interface TransferRow {
+  id: string;
+  so: string;
+  tuViTri: string;
+  tuKhoId: string | null;
+  tuDuAnId: string | null;
+  denViTri: string;
+  denKhoId: string | null;
+  denDuAnId: string | null;
+  ngay: string;
+  trangThai: string;
+  xuLyThieu: string | null;
+  lyDoHuy: string | null;
+  ghiChu: string | null;
+  dong?: TransferLine[];
+  bienBanMatNhap?: { id: string; so: string }[];
+}
+export interface TransferDraftLine {
+  key: string;
+  caiId: string | null;
+  loaiId: string;
+  ma: string;
+  ten: string;
+  theoDoi: 'THEO_CAI' | 'THEO_LO';
+  soLuong: string;
+}
+export interface TransferDraft {
+  /** Nơi nhận: giá trị `KHO:<id>` hoặc `DU_AN:<id>`. */
+  den: string;
+  ngay: string;
+  ghiChu: string;
+  dong: TransferDraftLine[];
+}
+
+/** Nơi nhận dạng `KHO:<id>` / `DU_AN:<id>` → hai trường của máy chủ (đúng một trong hai có giá trị). */
+export function destinationFields(den: string): { denKhoId: string | null; denDuAnId: string | null } {
+  const [kind, id] = den.split(':');
+  if (!id) return { denKhoId: null, denDuAnId: null };
+  return kind === 'KHO' ? { denKhoId: id, denDuAnId: null } : { denKhoId: null, denDuAnId: id };
+}
+
+/** Vấn đề nhìn thấy ngay trước khi lưu phiếu điều chuyển (máy chủ vẫn kiểm lại tất cả). */
+export function transferProblems(d: TransferDraft, fromKey: string): string[] {
+  const out: string[] = [];
+  if (!d.den) out.push('Chọn nơi nhận.');
+  else if (d.den === fromKey) out.push('Nơi gửi và nơi nhận phải khác nhau.');
+  if (!d.ngay) out.push('Chọn ngày điều chuyển.');
+  if (!d.dong.length) out.push('Thêm ít nhất một công cụ (quét tem hoặc gõ mã).');
+  for (const l of d.dong) {
+    if (l.theoDoi !== 'THEO_LO') continue;
+    if (!/^\d+([.,]\d{1,4})?$/.test(l.soLuong.trim()) || Number(l.soLuong.replace(',', '.')) <= 0) out.push(`Dòng ${l.ma}: số lượng phải là số lớn hơn 0.`);
+  }
+  return out;
+}
+
+/** Thân gọi POST /cong-cu/dieu-chuyen. Nơi gửi là kho hoặc dự án đang chọn (khoId có thì gửi từ kho, không thì từ dự án). */
+export function transferBody(from: { khoId?: string | null; projectId: string }, d: TransferDraft): Record<string, unknown> {
+  return {
+    tuKhoId: from.khoId ?? null,
+    tuDuAnId: from.khoId ? null : from.projectId,
+    ...destinationFields(d.den),
+    ngay: d.ngay,
+    ghiChu: d.ghiChu.trim() || null,
+    dong: d.dong.map((l) => ({
+      loaiId: l.loaiId,
+      caiId: l.theoDoi === 'THEO_CAI' ? l.caiId : null,
+      ...(l.theoDoi === 'THEO_LO' ? { soLuong: l.soLuong.trim().replace(',', '.') } : {}),
+    })),
+  };
+}
+
+/** Số nhận đang nhập cho từng dòng (chuỗi); dòng chưa sửa coi như nhận đủ số gửi. */
+export function receivedOf(line: Pick<TransferLine, 'id' | 'soLuongGui'>, edits: Readonly<Record<string, string>>): string {
+  return edits[line.id] ?? line.soLuongGui;
+}
+
+/** Tổng số thiếu theo số nhận đang nhập; dùng để hiện khối chọn cách xử lý phần thiếu. */
+export function receiveShortage(lines: readonly TransferLine[], edits: Readonly<Record<string, string>>): number {
+  let missing = 0;
+  for (const l of lines) {
+    const sent = Number(l.soLuongGui);
+    const got = Number(receivedOf(l, edits).replace(',', '.'));
+    if (Number.isFinite(sent) && Number.isFinite(got) && got < sent) missing += 1;
+  }
+  return missing;
+}
+
+export function receiveProblems(lines: readonly TransferLine[], edits: Readonly<Record<string, string>>, action: string): string[] {
+  const out: string[] = [];
+  for (const l of lines) {
+    const raw = receivedOf(l, edits).trim();
+    if (!/^\d+([.,]\d{1,4})?$/.test(raw)) {
+      out.push(`Dòng ${l.maCai ?? l.maLoai ?? l.id}: số nhận phải là số không âm.`);
+      continue;
+    }
+    const got = Number(raw.replace(',', '.'));
+    if (got > Number(l.soLuongGui)) out.push(`Dòng ${l.maCai ?? l.maLoai ?? l.id}: số nhận không được vượt số gửi (${l.soLuongGui}).`);
+    if (l.caiId && got !== 0 && got !== 1) out.push(`Dòng ${l.maCai ?? l.id}: công cụ theo cái chỉ nhận 0 hoặc 1.`);
+  }
+  if (!out.length && receiveShortage(lines, edits) > 0 && !action) out.push('Nhận thiếu: chọn cách xử lý phần thiếu.');
+  return out;
+}
+
+/** Thân gọi POST /cong-cu/dieu-chuyen/:id/nhan: chỉ gửi dòng đã sửa; có thiếu mới gửi cách xử lý. */
+export function receiveBody(lines: readonly TransferLine[], edits: Readonly<Record<string, string>>, action: string, note: string): Record<string, unknown> {
+  const dong = lines.filter((l) => edits[l.id] !== undefined && edits[l.id].trim() !== '').map((l) => ({ dongId: l.id, soLuongNhan: edits[l.id].trim().replace(',', '.') }));
+  return {
+    ...(dong.length ? { dong } : {}),
+    ...(receiveShortage(lines, edits) > 0 && action ? { xuLyThieu: action } : {}),
+    ghiChu: note.trim() || null,
+  };
+}
+
+/** Khối "Công cụ đang giữ": chuỗi truy vấn theo người giữ (đúng một trong ba). */
+export function heldQuery(holder: { nguoiGiuId?: string | null; congNhanId?: string | null; toDoiId?: string | null }): string | null {
+  const p = new URLSearchParams();
+  if (holder.nguoiGiuId) p.set('nguoiGiuId', holder.nguoiGiuId);
+  if (holder.congNhanId) p.set('congNhanId', holder.congNhanId);
+  if (holder.toDoiId) p.set('toDoiId', holder.toDoiId);
+  const text = p.toString();
+  return text || null;
+}
+
+// ------------------------------------------------------------ Quản trị → Công cụ dụng cụ (cấu hình congCu, loại, nhập đầu kỳ Excel)
+
+export interface ToolConfigView {
+  nhom: string[];
+  tienToMaCai: string;
+  tienToCapPhat: string;
+  tienToThuHoi: string;
+  tienToDieuChuyen: string;
+  tienToBienBan: string;
+  tienToKiemKe: string;
+  choPhepCapChoCongNhanKhongTaiKhoan: boolean;
+  soNgayNhacHieuChuan: number;
+  chuKyKiemKeThang: number | null;
+}
+export const CONFIG_PREFIX_FIELDS: [keyof ToolConfigView, string][] = [
+  ['tienToMaCai', 'Tiền tố mã cái'], ['tienToCapPhat', 'Tiền tố phiếu cấp phát'], ['tienToThuHoi', 'Tiền tố phiếu thu hồi'],
+  ['tienToDieuChuyen', 'Tiền tố phiếu điều chuyển'], ['tienToBienBan', 'Tiền tố biên bản'], ['tienToKiemKe', 'Tiền tố phiếu kiểm kê'],
+];
+
+/** Nhóm công cụ nhập mỗi dòng một nhóm → danh sách đã bỏ dòng trống. */
+export function groupsFromText(text: string): string[] {
+  return text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+}
+
+export function configProblems(c: ToolConfigView): string[] {
+  const out: string[] = [];
+  if (!c.nhom.length) out.push('Cần ít nhất một nhóm công cụ.');
+  if (new Set(c.nhom.map((g) => g.toLowerCase())).size !== c.nhom.length) out.push('Tên các nhóm công cụ không được trùng nhau.');
+  for (const [key, label] of CONFIG_PREFIX_FIELDS) {
+    const v = String(c[key] ?? '');
+    if (!/^[A-Z0-9-]{1,10}$/.test(v)) out.push(`${label}: chỉ gồm chữ in hoa không dấu, chữ số hoặc dấu gạch ngang, tối đa 10 ký tự.`);
+  }
+  if (!Number.isInteger(c.soNgayNhacHieuChuan) || c.soNgayNhacHieuChuan < 0 || c.soNgayNhacHieuChuan > 365) out.push('Số ngày nhắc hiệu chuẩn phải từ 0 đến 365.');
+  if (c.chuKyKiemKeThang !== null && (!Number.isInteger(c.chuKyKiemKeThang) || c.chuKyKiemKeThang < 1 || c.chuKyKiemKeThang > 60)) out.push('Chu kỳ kiểm kê phải từ 1 đến 60 tháng, hoặc để trống.');
+  return out;
+}
+
+export interface ToolTypeDraft {
+  ma: string;
+  ten: string;
+  nhom: string;
+  donVi: string;
+  theoDoi: 'THEO_CAI' | 'THEO_LO';
+  canHieuChuan: boolean;
+  chuKyHieuChuanThang: string;
+  ghiChu: string;
+}
+export function typeProblems(d: ToolTypeDraft, isNew: boolean): string[] {
+  const out: string[] = [];
+  if (isNew && !d.ma.trim()) out.push('Mã loại công cụ không được để trống.');
+  if (!d.ten.trim()) out.push('Tên loại công cụ không được để trống.');
+  if (!d.nhom.trim()) out.push('Chọn nhóm công cụ.');
+  if (!d.donVi.trim()) out.push('Đơn vị không được để trống.');
+  if (d.canHieuChuan && d.chuKyHieuChuanThang.trim() && !/^[1-9]\d{0,2}$/.test(d.chuKyHieuChuanThang.trim())) out.push('Chu kỳ hiệu chuẩn là số tháng nguyên, lớn hơn 0.');
+  return out;
+}
+/** Thân tạo loại (POST) hoặc sửa loại (PATCH — không có mã, theo dõi). Giá trị tham khảo do thẻ Giá trị ghi, không nhập ở đây. */
+export function typeBody(d: ToolTypeDraft, isNew: boolean): Record<string, unknown> {
+  const cycle = d.canHieuChuan && d.chuKyHieuChuanThang.trim() ? Number(d.chuKyHieuChuanThang.trim()) : null;
+  return {
+    ...(isNew ? { ma: d.ma.trim(), theoDoi: d.theoDoi } : {}),
+    ten: d.ten.trim(),
+    nhom: d.nhom.trim(),
+    donVi: d.donVi.trim(),
+    canHieuChuan: d.canHieuChuan,
+    chuKyHieuChuanThang: cycle,
+    ghiChu: d.ghiChu.trim() || null,
+  };
+}
+
+export interface OpeningPreview {
+  trangTinh: string;
+  soDongDoc: number;
+  soDongHopLe: number;
+  loi: string[];
+  daGhi: boolean;
+  soCaiTao: number;
+  soDongLo: number;
+  xemTruoc: { dong: number; maLoai: string; tenLoai: string; theoDoi: string; soLuong: string; maCai: string | null; tinhTrang: string; viTri: string }[];
 }
