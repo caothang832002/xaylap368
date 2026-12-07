@@ -3462,6 +3462,15 @@ button.ui-bieu-do-vanh-muc:hover,
 }
 
 .ui-goi-thanh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-2);
+  padding: var(--kc-2) var(--kc-3);
+  background: var(--cho-nen);
+  color: var(--chu);
+}
+
 /* M23-8 (docs/56 mục 6.2): an toàn trên điện thoại — vùng bấm ≥ 44px, vừa màn 390px. */
 .ui-at-trang {
   display: grid;
