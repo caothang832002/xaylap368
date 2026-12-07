@@ -1,12 +1,12 @@
 // Màn hình 6.1: danh sách dự án → chi tiết dự án (gói thầu, hợp đồng, nhân sự chủ chốt).
 // GD-13 (docs/60 mục 15.8): trang chi tiết có thanh bước vòng đời, bố cục hai cột và thẻ tab.
 // GD-2 (docs/60 mục 3): trang danh sách và trang chi tiết dùng bộ thành phần chung (đầu trang, ô số liệu, thẻ, bảng, ô trống).
-import { useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import { ClipboardCheck, FileText, Landmark, NotebookPen, Users, Wallet } from 'lucide-react';
 import { api } from '../api';
 import { ApprovalInboxTile } from '../approvals/ApprovalInboxTile';
 import { Badge, Status, canDo, useLoad, Warnings, type CheckView, type Me } from '../components/common';
-import { Avatar, Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, LifecycleSteps, PageHeader, type Column, type LifecycleData } from '../components/ui';
+import { Avatar, Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, LifecycleSteps, PageHeader, TabButtons, tabPanelProps, type Column, type LifecycleData } from '../components/ui';
 import { SaveProjectAsTemplate } from './ProjectTemplatePage';
 import { formatDate, formatMoney, label } from '../format';
 import { UpcomingMovesCard } from './DispatchPage';
@@ -154,15 +154,6 @@ export function ProjectDetailPage({ id }: { id: string }) {
     { key: 'qd', header: 'Quy định áp dụng', render: (c) => <Badge code={c.regimeStatus} /> },
   ];
 
-  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = DETAIL_TABS[(index + step + DETAIL_TABS.length) % DETAIL_TABS.length]!;
-    setTab(next.id);
-    document.getElementById(`du-an-tab-${next.id}`)?.focus();
-  };
-
   return (
     <section>
       <Status state={project}>
@@ -203,24 +194,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
                 </Card>
               </aside>
               <div className="ui-du-an-phai">
-                <div className="ui-the-chon" role="tablist" aria-label="Nội dung dự án">
-                  {DETAIL_TABS.map((t, index) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      id={`du-an-tab-${t.id}`}
-                      aria-selected={tab === t.id}
-                      aria-controls={`du-an-the-${t.id}`}
-                      tabIndex={tab === t.id ? 0 : -1}
-                      onClick={() => setTab(t.id)}
-                      onKeyDown={(event) => onTabKey(event, index)}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                <div role="tabpanel" id={`du-an-the-${tab}`} aria-labelledby={`du-an-tab-${tab}`}>
+                <TabButtons items={DETAIL_TABS} active={tab} onChange={setTab} label="Nội dung dự án" idPrefix="du-an" />
+                <div {...tabPanelProps('du-an', tab)}>
                   {tab === 'tong-quan' && (
                     <>
                       <ProjectSetupCard projectId={id} />
