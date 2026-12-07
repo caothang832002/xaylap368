@@ -4,7 +4,8 @@
 // - Chỉ giữ vỏ ứng dụng (trang, mã, kiểu dáng). KHÔNG giữ và không can thiệp lệnh gọi /api: dữ liệu nghiệp vụ luôn
 //   đi thẳng máy chủ; nháp nhật ký do ứng dụng tự lưu trong máy và tự gửi khi có mạng.
 // - Trang: ưu tiên mạng (để nhận bản mới), mất mạng thì dùng bản đã giữ. Tệp tĩnh có mã băm trong tên: dùng bản đã giữ.
-const CACHE = 'xaylap368-vo-ung-dung-v2';
+// 07/12/2026: lên v3 để xóa sạch vỏ cũ ở máy đã giữ bản giao diện lỗi (trước bản sửa CSS fe032fe); trang lỗi 5xx không được giữ.
+const CACHE = 'xaylap368-vo-ung-dung-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -35,8 +36,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put('/', copy));
+          // Chỉ giữ trang tải được bình thường; trang lỗi (ví dụ 502 lúc máy chủ đang đổi bản) không ghi đè vỏ đã giữ.
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put('/', copy));
+          }
           return response;
         })
         .catch(() => caches.match('/').then((cached) => cached ?? Response.error())),

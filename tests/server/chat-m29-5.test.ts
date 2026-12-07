@@ -126,7 +126,8 @@ describe('M29-5: quy tắc thuần', () => {
     expect(sw).toContain('showNotification');
     expect(sw).toContain('tieuDe');
     expect(sw).toContain('noiDung');
-    expect(sw).toContain('xaylap368-vo-ung-dung-v2');
+    expect(sw).toContain('xaylap368-vo-ung-dung-v3');
+    expect(sw).not.toContain('xaylap368-vo-ung-dung-v2');
     expect(sw).not.toContain('xaylap368-vo-ung-dung-v1');
     expect(sw).toContain("startsWith('/api/')");
     expect(sw).not.toContain('lien-lac/cuoc-tro-chuyen');
