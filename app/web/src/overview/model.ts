@@ -42,6 +42,22 @@ export interface OverviewProject extends OverviewNumbers {
   /** % thực hiện chi phí so với dự toán đã duyệt; null khi không được xem chi phí hoặc chưa có dự toán áp dụng. */
   chiPhiThucHienPhanVan?: number | null;
   chiPhiMuc?: 'VANG' | 'DO' | null;
+  /** M32-16e (docs/66 mục 7): số đầu kỳ đã duyệt của dự án — phần đã cộng vào đã nghiệm thu, đã thu, còn phải thu (null = không được xem). */
+  soDauKy?: OverviewOpening | null;
+}
+
+export interface OverviewOpening {
+  ngayChot: string;
+  apDung: boolean;
+  daNghiemThu: string | null;
+  daThu: string | null;
+  noPhieuGia: string | null;
+  khongQuyDuocTruocThue: boolean;
+}
+
+/** M32-16e: số dự án đã cộng số đầu kỳ vào các ô tiền (đã áp dụng, người xem được xem số tiền) — để ghi rõ nguồn "số đầu kỳ". */
+export function openingProjectCount(projects: readonly Pick<OverviewProject, 'soDauKy'>[]): number {
+  return projects.filter((p) => p.soDauKy?.apDung && p.soDauKy.daThu !== null).length;
 }
 
 export interface Overview {

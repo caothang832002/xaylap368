@@ -18,7 +18,8 @@ export interface OverviewOutput {
   nhanThuocDo: string;
   duAn: OverviewOutputRow[];
   /** Chỉ vai trò toàn công ty có quyền xem sản lượng; người khác là null. */
-  congTyNam: { mucTieu: string | null; keHoach: string; thucHien: string; hoanThanhPhanVan: number | null; soDuAn: number } | null;
+  /** M32-16e: `soDauKy` — số dự án đã cộng sản lượng năm của số đầu kỳ (trước thuế), tổng phần cộng, số dự án không quy được về trước thuế. */
+  congTyNam: { mucTieu: string | null; keHoach: string; thucHien: string; hoanThanhPhanVan: number | null; soDuAn: number; soDauKy?: { soDuAn: number; sanLuong: string; soDuAnKhongQuyDuoc: number } } | null;
   ghiChu: string[];
 }
 
@@ -32,3 +33,11 @@ export function completionTone(bp: number | null): 'loi' | 'cho' | 'dat' | undef
 
 /** Lãi gộp âm (chuỗi số nguyên đồng bắt đầu bằng dấu trừ). */
 export const isNegativeMoney = (value: string | null) => value !== null && value.startsWith('-');
+
+/** M32-16e: chú thích ô "Thực hiện từ đầu năm" khi có dự án cộng số đầu kỳ (nguồn "số đầu kỳ"). */
+export function openingNote(measureLabel: string, opening: { soDuAn: number; soDuAnKhongQuyDuoc: number } | undefined): string {
+  const parts = [measureLabel];
+  if (opening && opening.soDuAn > 0) parts.push(`gồm số đầu kỳ của ${opening.soDuAn} dự án`);
+  if (opening && opening.soDuAnKhongQuyDuoc > 0) parts.push(`${opening.soDuAnKhongQuyDuoc} dự án chưa cộng số đầu kỳ (các hợp đồng khác thuế suất)`);
+  return parts.filter(Boolean).join(' · ');
+}
