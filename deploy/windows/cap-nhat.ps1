@@ -45,6 +45,8 @@ try {
   try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\gop-y-ai.ps1" } catch { Ghi "Dong bo gop y loi: $_" }
   # M28-13c: bản cài thử tìm theo nghĩa (chủ dự án yêu cầu 07/12/2026) — giữ tiến trình mô hình chạy; lần đầu thì cài ở cửa sổ ẩn.
   try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\tim-theo-nghia.ps1" } catch { Ghi "Tim theo nghia loi: $_" }
+  # 07/12/2026: nhập công trình thật của 368 từ tệp nằm ngoài kho (log\nhap-cong-trinh.json) khi có tệp mới.
+  try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\nhap-cong-trinh.ps1" } catch { Ghi "Nhap cong trinh loi: $_" }
 
   # 2. Có bản mới trên GitHub không?
   $remote = "$(git -C $Repo rev-parse origin/main)".Trim()
