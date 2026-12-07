@@ -738,10 +738,65 @@
     "boCuc": {
       "TONG_HOP_SXKD_NAM": {
         "tieuDe": "Bảng tổng hợp kết quả sản xuất kinh doanh năm {nam} (đến ngày {denNgay})",
+        "dongPhu": [
+          "Đơn vị tính: đồng; giá trị sau thuế"
+        ],
+        "tangTieuDe": [
+          [
+            {
+              "nhan": "Sản lượng",
+              "gomCot": [
+                "slDenHetNamTruoc",
+                "slTrongNam",
+                "slTichLuy"
+              ]
+            },
+            {
+              "nhan": "Doanh thu nghiệm thu với chủ đầu tư",
+              "gomCot": [
+                "dtDenHetNamTruoc",
+                "dtTrongNam",
+                "dtTichLuy"
+              ]
+            },
+            {
+              "nhan": "Tạm ứng",
+              "gomCot": [
+                "tuDauKy",
+                "tuTrongNam",
+                "huTrongNam",
+                "tuConLai"
+              ]
+            }
+          ]
+        ],
+        "nhanCot": {
+          "slDenHetNamTruoc": "Đến hết năm trước",
+          "slTrongNam": "Lũy kế năm",
+          "slTichLuy": "Tích lũy công trình",
+          "dtDenHetNamTruoc": "Đến hết năm trước",
+          "dtTrongNam": "Trong năm",
+          "dtTichLuy": "Tích lũy",
+          "tuDauKy": "Dư ứng đầu kỳ",
+          "tuTrongNam": "Nhận trong năm",
+          "huTrongNam": "Hoàn ứng trong kỳ",
+          "tuConLai": "Còn lại",
+          "tyLeGiuLai": "BHQT"
+        },
         "nhomDong": [
           {
             "ma": "THI_CONG",
-            "nhan": "Các công trình đang thi công"
+            "nhan": "Các công trình đang thi công",
+            "dieuKien": [
+              "Các công trình đang thi công"
+            ]
+          },
+          {
+            "ma": "KHAC",
+            "nhan": "Công trình khác",
+            "dieuKien": [
+              "Công trình khác"
+            ]
           }
         ]
       },
