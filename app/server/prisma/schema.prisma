@@ -2112,16 +2112,20 @@ model CashAllocation {
   cashEntryId     String   @db.Uuid
   invoiceId       String?  @db.Uuid
   paymentPeriodId String?  @db.Uuid
+  /// M32-16f (docs/66 mục 7): tiền thu sau ngày chốt trả cho nợ trên phiếu giá đầu kỳ (không có kỳ thanh toán trong phần mềm).
+  openingBalanceId String? @db.Uuid
   amount          BigInt
   createdById     String?  @db.Uuid
   createdAt       DateTime @default(now())
 
-  cashEntry CashEntry @relation(fields: [cashEntryId], references: [id], onDelete: Cascade)
-  invoice   Invoice?  @relation(fields: [invoiceId], references: [id])
+  cashEntry      CashEntry              @relation(fields: [cashEntryId], references: [id], onDelete: Cascade)
+  invoice        Invoice?               @relation(fields: [invoiceId], references: [id])
+  openingBalance ProjectOpeningBalance? @relation(fields: [openingBalanceId], references: [id], onDelete: Restrict)
 
   @@index([cashEntryId])
   @@index([invoiceId])
   @@index([paymentPeriodId])
+  @@index([openingBalanceId])
 }
 
 // ---------------------------------------------------------------------------
@@ -12629,6 +12633,7 @@ model ProjectOpeningBalance {
   updatedAt                DateTime             @updatedAt
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  cashAllocations CashAllocation[]
 
   @@index([status])
 }

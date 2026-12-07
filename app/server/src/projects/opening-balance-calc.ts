@@ -165,3 +165,41 @@ export function openingBeforeVat(amount: Money, vatRatesBp: readonly (number | n
 export function openingOutputInYear(o: Pick<OpeningBalance, 'cutoffIso' | 'outputInYear'>, year: number, toIso: string): Money {
   return openingMode(o.cutoffIso, year, toIso) === 'CUNG_NAM' ? o.outputInYear : 0n;
 }
+
+const fmtMoney = (value: Money): string => value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const fmtIso = (isoDate: string): string => isoDate.split('-').reverse().join('/');
+
+/**
+ * M32-16f (docs/66 mục 7; docs/67 mục 4.5): kiểm các dòng phân bổ một lần thu vào NỢ TRÊN PHIẾU GIÁ ĐẦU KỲ (không có kỳ thanh toán trong
+ * phần mềm cho các phiếu giá trước ngày chốt):
+ * - chỉ tiền THU (hợp đồng nhận thầu), vào số đầu kỳ của chính dự án đó, số đầu kỳ đã duyệt;
+ * - ngày thu phải SAU ngày chốt (tiền đến ngày chốt đã nằm trong số đầu kỳ);
+ * - tổng đã phân bổ vào nợ đầu kỳ (mọi lần thu còn hiệu lực của dự án, mọi hợp đồng) không vượt nợ trên phiếu giá đầu kỳ.
+ * Số phân bổ là phần của 368 (số đầu kỳ đã là phần của 368) — không chia liên danh lại.
+ */
+export function openingAllocationProblems(args: {
+  rows: readonly { openingBalanceId?: string | null; amount: Money }[];
+  entry: { projectId: string; direction: string; dateIso: string };
+  opening: { id: string; projectId: string; status: string; cutoffIso: string; unpaidOnInvoices: Money } | null;
+  otherAllocated: Money;
+}): string[] {
+  const targeted = args.rows.filter((r) => r.openingBalanceId);
+  if (!targeted.length) return [];
+  const o = args.opening;
+  if (args.entry.direction !== 'THU') return ['Chỉ tiền thu của hợp đồng nhận thầu mới trả cho nợ phiếu giá đầu kỳ.'];
+  if (!o || o.projectId !== args.entry.projectId || targeted.some((r) => r.openingBalanceId !== o.id)) return ['Không tìm thấy số liệu đầu kỳ của dự án này để phân bổ.'];
+  const problems: string[] = [];
+  if (o.status !== 'DA_DUYET') problems.push('Số liệu đầu kỳ của dự án chưa được kế toán trưởng duyệt nên chưa phân bổ tiền thu vào nợ đầu kỳ được.');
+  if (args.entry.dateIso <= o.cutoffIso) problems.push(`Lần thu ngày ${fmtIso(args.entry.dateIso)} không sau ngày chốt ${fmtIso(o.cutoffIso)}: tiền thu đến ngày chốt đã nằm trong số đầu kỳ.`);
+  const total = args.otherAllocated + targeted.reduce((sum, r) => sum + r.amount, 0n);
+  if (total > o.unpaidOnInvoices) problems.push(`Tổng tiền thu phân bổ vào nợ phiếu giá đầu kỳ là ${fmtMoney(total)} đồng, vượt nợ trên phiếu giá đầu kỳ ${fmtMoney(o.unpaidOnInvoices)} đồng.`);
+  return problems;
+}
+
+/** M32-16f: sửa số đầu kỳ khi đã có tiền thu phân bổ vào nợ đầu kỳ — nợ mới không nhỏ hơn số đã phân bổ, ngày chốt mới trước mọi lần thu đó. */
+export function openingEditProblems(cutoffIso: string, unpaidOnInvoices: Money, allocated: Money, earliestAllocatedIso: string | null): string[] {
+  const problems: string[] = [];
+  if (allocated > unpaidOnInvoices) problems.push(`Đã có ${fmtMoney(allocated)} đồng tiền thu phân bổ vào nợ phiếu giá đầu kỳ, nên nợ trên phiếu giá không được nhỏ hơn số đó (gỡ phân bổ ở sổ thu chi trước).`);
+  if (earliestAllocatedIso && earliestAllocatedIso <= cutoffIso) problems.push(`Đã có lần thu ngày ${fmtIso(earliestAllocatedIso)} phân bổ vào nợ đầu kỳ, nên ngày chốt phải trước ngày đó.`);
+  return problems;
+}

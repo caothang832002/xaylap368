@@ -162,6 +162,9 @@ export function OpeningBalancePage({ projectId }: { projectId: string }) {
                 ) : (
                   <p>Dự án chưa có số liệu đầu kỳ.{can.nhap ? ' Nhập ngày chốt và các số lũy kế bên dưới rồi bấm "Lưu số liệu đầu kỳ".' : ''}</p>
                 )}
+                {v && v.noDauKyDaPhanBo && v.noDauKyDaPhanBo !== '0' && (
+                  <p className="ui-chu-phu">{`Tiền thu sau ngày chốt đã trả nợ phiếu giá đầu kỳ: ${formatMoney(v.noDauKyDaPhanBo)} đ; nợ đầu kỳ còn lại ${formatMoney(v.noDauKyConLai)} đ (phân bổ ở thẻ Thu chi của hợp đồng nhận thầu).`}</p>
+                )}
                 {v?.trangThai === 'NHAP' && actions.tuDuyet && can.duyet && <Notice tone="cho">Bạn đã lập hoặc sửa số liệu này nên không tự duyệt được; cần kế toán trưởng khác duyệt.</Notice>}
                 {v?.trangThai === 'NHAP' && <p className="ui-chu-phu">Chưa duyệt: báo cáo chưa cộng số đầu kỳ này.</p>}
                 {approveError && <Notice tone="loi">{approveError}</Notice>}
