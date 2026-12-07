@@ -35,6 +35,19 @@ export function completedMonthCashTrend(actual: readonly CashMonthView[] | null 
   return { ...trend, text: `Tháng ${last.slice(5, 7)}/${last.slice(2, 4)}: ${trend.text}` };
 }
 
+/**
+ * GD-12: dãy điểm cho đường xu hướng tiền thu của tối đa 6 THÁNG ĐÃ TRỌN gần nhất (bỏ tháng đang chạy dở). Chia số nguyên cho
+ * 1 triệu đồng rồi mới đổi sang số thường: chỉ là tỷ lệ hiển thị, không phải số nghiệp vụ. Dưới 2 tháng thì không vẽ.
+ */
+export function completedMonthCashSpark(actual: readonly CashMonthView[] | null | undefined, today: string): number[] | undefined {
+  if (!actual) return undefined;
+  const currentMonth = today.slice(0, 7);
+  const done = actual.length > 0 && actual[actual.length - 1]!.thang === currentMonth ? actual.slice(0, -1) : actual;
+  const last = done.slice(-6);
+  if (last.length < 2) return undefined;
+  return last.map((m) => Number(toBigIntValue(m.thu) / 1_000_000n));
+}
+
 export function OverviewHeadline({
   totals,
   projectCount,
@@ -82,6 +95,8 @@ export function OverviewHeadline({
         value={compact(totals.daThu368)}
         full={full(totals.daThu368)}
         trend={completedMonthCashTrend(cash, today)}
+        spark={totals.daThu368 == null ? undefined : completedMonthCashSpark(cash, today)}
+        sparkLabel="6 tháng"
         note={totals.daThu368 == null ? 'không được xem' : totals.conPhaiThu368 != null ? `còn phải thu ${formatCompactMoney(totals.conPhaiThu368)}` : undefined}
         icon={<Banknote />}
         accent="luc"

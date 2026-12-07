@@ -45,16 +45,36 @@ export interface HeadlineStatProps {
   onClick?: () => void;
   /** Nhãn đọc màn hình; mặc định "<nhãn>: <số đầy đủ>". */
   ariaLabel?: string;
+  /**
+   * GD-12: đường xu hướng nhỏ ở góc thẻ (tùy chọn). Dãy điểm theo thứ tự thời gian, chỉ là tỷ lệ hiển thị (không phải số nghiệp vụ);
+   * cần ít nhất 2 điểm. `sparkLabel` là chú thích ngắn dưới đường, ví dụ "6 tháng".
+   */
+  spark?: readonly number[];
+  sparkLabel?: string;
   /** Lớp thêm, ví dụ `bo-cuc-chi-may-tinh` để ẩn thẻ trên điện thoại. */
   className?: string;
 }
 
-export function HeadlineStat({ label, value, full, note, icon, accent, trend, href, onClick, ariaLabel, className }: HeadlineStatProps) {
+/** Tọa độ đường xu hướng trong khung 72×28 (chừa lề 2). Dãy phẳng vẽ đường ngang giữa khung. Chỉ để hiển thị. */
+export function sparkPoints(values: readonly number[]): string {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min;
+  const step = 68 / (values.length - 1);
+  return values
+    .map((v, i) => {
+      const y = span === 0 ? 14 : 26 - ((v - min) / span) * 24;
+      return `${Math.round((2 + i * step) * 10) / 10},${Math.round(y * 10) / 10}`;
+    })
+    .join(' ');
+}
+
+export function HeadlineStat({ label, value, full, note, icon, accent, trend, spark, sparkLabel, href, onClick, ariaLabel, className }: HeadlineStatProps) {
   const tone = trend ? resolveTrendTone(trend) : null;
   const fullText = full !== undefined ? full : typeof value === 'string' || typeof value === 'number' ? String(value) : null;
   const shown = value ?? '—';
   const label2 = ariaLabel ?? `${label}: ${value == null ? 'không được xem' : (fullText ?? '')}`.trim();
-  const cls = ['tq-dau-the', `tq-dau-${accent}`, href || onClick ? '' : 'tq-dau-tinh', className ?? ''].filter(Boolean).join(' ');
+  const cls = ['tq-dau-the', `tq-dau-${accent}`, href || onClick ? '' : 'tq-dau-tinh', spark && spark.length >= 2 ? 'tq-dau-co-duong' : '', className ?? ''].filter(Boolean).join(' ');
   const body = (
     <>
       <span className="tq-dau-bieu-tuong" aria-hidden="true">
@@ -73,6 +93,14 @@ export function HeadlineStat({ label, value, full, note, icon, accent, trend, hr
         )}
         {note && <span className="tq-dau-ghi-chu">{note}</span>}
       </span>
+      {spark && spark.length >= 2 && (
+        <span className={`tq-dau-duong tq-dau-duong-${tone ?? 'nhap'}`} aria-hidden="true">
+          <svg viewBox="0 0 72 28" preserveAspectRatio="none">
+            <polyline points={sparkPoints(spark)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {sparkLabel && <span className="tq-dau-duong-nhan">{sparkLabel}</span>}
+        </span>
+      )}
     </>
   );
   if (href) {

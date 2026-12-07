@@ -61,7 +61,7 @@
   height: 60px;
   border-radius: 50%;
   color: #fff;
-  box-shadow: 0 8px 18px var(--tq-bong, rgba(79, 70, 229, 0.35));
+  box-shadow: 0 8px 18px var(--tq-bong, rgba(27, 77, 137, 0.35));
 }
 
 .tq-dau-bieu-tuong svg {
@@ -165,4 +165,91 @@ button.tq-dau-the {
 .tq-dau-tinh:hover {
   box-shadow: var(--bong-nhe);
   transform: none;
+}
+
+/* GD-12 (docs/60 mục 15.7): biểu tượng thành ô vuông bo góc nền nhạt ở góc phải trên (thay vòng tròn màu chuyển), thêm đường xu hướng nhỏ. */
+.tq-dau-the {
+  position: relative;
+  align-items: flex-start;
+  padding: var(--the-dem);
+}
+
+.tq-dau-noi-dung {
+  flex: 1 1 auto;
+  padding-right: 48px;
+}
+
+.tq-dau-bieu-tuong {
+  position: absolute;
+  top: var(--kc-4);
+  right: var(--kc-4);
+  width: 40px;
+  height: 40px;
+  border-radius: var(--bo-goc);
+  box-shadow: none;
+}
+
+.tq-dau-bieu-tuong svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tq-dau-tim .tq-dau-bieu-tuong,
+.tq-dau-lam .tq-dau-bieu-tuong {
+  background: var(--mau-chinh-nhat);
+  color: var(--mau-chinh);
+}
+
+.tq-dau-luc .tq-dau-bieu-tuong {
+  background: var(--dat-nen);
+  color: var(--dat);
+}
+
+.tq-dau-cam .tq-dau-bieu-tuong {
+  background: var(--cho-nen);
+  color: var(--cho);
+}
+
+.tq-dau-do .tq-dau-bieu-tuong {
+  background: var(--loi-nen);
+  color: var(--loi);
+}
+
+.tq-dau-xam .tq-dau-bieu-tuong {
+  background: var(--nhap-nen);
+  color: var(--nhap);
+}
+
+.tq-dau-co-duong .tq-dau-xu-huong,
+.tq-dau-co-duong .tq-dau-ghi-chu {
+  padding-right: 40px;
+}
+
+.tq-dau-duong {
+  position: absolute;
+  right: var(--kc-4);
+  top: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--chu-phu);
+}
+
+.tq-dau-duong svg {
+  width: 72px;
+  height: 28px;
+}
+
+.tq-dau-duong-dat {
+  color: var(--dat);
+}
+
+.tq-dau-duong-loi {
+  color: var(--loi);
+}
+
+.tq-dau-duong-nhan {
+  color: var(--chu-phu);
+  font-size: 11px;
 }

@@ -50,8 +50,8 @@ afterEach(() => {
 });
 
 describe('GD-1: biến thiết kế', () => {
-  it('màu chính tím – xanh dương (GD-4, docs/60 mục 15), màu nhấn cam; mọi cặp chữ/nền đạt tương phản WCAG AA (≥ 4,5:1)', () => {
-    expect(token('mau-chinh').toLowerCase()).toBe('#4f46e5');
+  it('màu chính xanh thép (GD-12, docs/60 mục 15.7), màu nhấn cam; mọi cặp chữ/nền đạt tương phản WCAG AA (≥ 4,5:1)', () => {
+    expect(token('mau-chinh').toLowerCase()).toBe('#1b4d89');
     expect(token('mau-nhan').toLowerCase()).toBe('#f59e0b');
     const pairs: [string, string][] = [
       ['chu', 'nen'], ['chu', 'be-mat'], ['chu-phu', 'be-mat'], ['chu-phu', 'nen'], ['chu-phu', 'be-mat-phu'], ['mau-chinh', 'be-mat'], ['mau-chinh', 'mau-chinh-nhat'], ['mau-chinh', 'nen'],

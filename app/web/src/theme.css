@@ -2,33 +2,33 @@
    màu, cỡ chữ rời rạc. Các cặp chữ/nền dưới đây được tests/web/ui.test.tsx và tests/web/ui-gd4.test.tsx soát tương phản
    WCAG AA (≥ 4,5:1). */
 :root {
-  /* Nhận diện 2.0: màu nhấn chính tím – xanh dương; màu nhấn phụ cam dùng tiết kiệm. */
-  --mau-chinh: #4f46e5;
-  --mau-chinh-dam: #4338ca;
-  --mau-chinh-nhat: #eef0ff;
-  --mau-chinh-sang: #6366f1;
+  /* GD-12 (docs/60 mục 15.7): màu nhấn chính xanh thép; màu nhấn phụ cam dùng tiết kiệm. */
+  --mau-chinh: #1b4d89;
+  --mau-chinh-dam: #163f70;
+  --mau-chinh-nhat: #ebf2fa;
+  --mau-chinh-sang: #2a64ad;
   --chu-tren-chinh: #ffffff;
   --mau-nhan: #f59e0b;
   --mau-nhan-nhat: #fef3c7;
   --chu-tren-nhan: #0f172a;
 
-  /* Nền xám tím rất nhạt, bề mặt thẻ trắng và chữ gần đen. */
-  --nen: #f4f5fb;
+  /* Nền xám xanh rất nhạt, bề mặt thẻ trắng và chữ gần đen. */
+  --nen: #f4f6f9;
   --be-mat: #ffffff;
-  --be-mat-phu: #f8f9fd;
+  --be-mat-phu: #f8fafc;
   --chu: #0f172a;
   --chu-phu: #4b5568;
-  --vien: #e4e7f2;
-  --vien-dam: #cbd2e6;
+  --vien: #d5dee8;
+  --vien-dam: #b9c6d6;
 
-  /* Thanh menu trái: xanh đen đậm, mục đang chọn là khối tím bo tròn chữ trắng. */
-  --menu-nen: #0f172a;
-  --menu-nen-noi: #1e293b;
-  --menu-vien: #1e293b;
+  /* Thanh menu trái: xanh đen đậm, mục đang chọn là khối xanh thép bo tròn chữ trắng. */
+  --menu-nen: #0f1b2d;
+  --menu-nen-noi: #1a2a44;
+  --menu-vien: #1a2a44;
   --menu-chu: #cbd5e1;
   --menu-chu-noi: #ffffff;
   --menu-tieu-de: #94a3b8;
-  --menu-chon-nen: #5b4ee6;
+  --menu-chon-nen: #1b4d89;
   --menu-chon-chu: #ffffff;
 
   /* Màu ngữ nghĩa cố định: xanh lá (tốt/đúng hạn), cam (cần chú ý), đỏ (trễ/vượt), xám (chưa bắt đầu). */
@@ -41,8 +41,8 @@
   --chu-tren-loi: #ffffff;
   --nhap: #374151;
   --nhap-nen: #eceef5;
-  --tin: #4338ca;
-  --tin-nen: #eef0ff;
+  --tin: #1b4d89;
+  --tin-nen: #ebf2fa;
 
   /* Chữ. */
   --phong: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -68,7 +68,7 @@
   --bong-nhe: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
   --bong-vua: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(15, 23, 42, 0.08);
   --bong-noi: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
-  --bong-menu-chon: 0 4px 14px rgba(79, 70, 229, 0.32);
+  --bong-menu-chon: 0 4px 14px rgba(27, 77, 137, 0.32);
   --vung-bam: 44px;
   --menu-rong: 248px;
   --menu-rong-thu: 68px;
@@ -104,7 +104,7 @@
   --av-7-chu: #6d28d9;
 
   /* GD-6 (docs/60 mục 15): tám màu biểu đồ đạt tương phản WCAG AA (≥ 4,5:1) trên nền thẻ sáng (--be-mat). */
-  --bd-mau-0: #4f46e5;
+  --bd-mau-0: #1b4d89;
   --bd-mau-1: #157347;
   --bd-mau-2: #b45309;
   --bd-mau-3: #0369a1;
@@ -147,30 +147,30 @@
 
 /* GD-4 (docs/60 mục 15): bộ biến nền cho chế độ tối tùy chọn (mặc định là chế độ sáng ở :root). */
 [data-theme='toi'] {
-  --mau-chinh: #818cf8;
-  --mau-chinh-dam: #6366f1;
-  --mau-chinh-nhat: #1e1b4b;
-  --mau-chinh-sang: #a5b4fc;
+  --mau-chinh: #4b8bf5;
+  --mau-chinh-dam: #3b77dd;
+  --mau-chinh-nhat: #13243f;
+  --mau-chinh-sang: #8ab4f8;
   --chu-tren-chinh: #0f172a;
   --mau-nhan: #f59e0b;
   --mau-nhan-nhat: #451a03;
   --chu-tren-nhan: #0f172a;
 
-  --nen: #0b1120;
-  --be-mat: #111827;
-  --be-mat-phu: #1e293b;
+  --nen: #0b121e;
+  --be-mat: #121c2d;
+  --be-mat-phu: #172336;
   --chu: #f1f5f9;
   --chu-phu: #94a3b8;
-  --vien: #263248;
-  --vien-dam: #3b4a66;
+  --vien: #27374f;
+  --vien-dam: #3a4d6b;
 
-  --menu-nen: #090f1d;
-  --menu-nen-noi: #1a2438;
-  --menu-vien: #1a2438;
+  --menu-nen: #080e18;
+  --menu-nen-noi: #16233a;
+  --menu-vien: #16233a;
   --menu-chu: #cbd5e1;
   --menu-chu-noi: #ffffff;
   --menu-tieu-de: #94a3b8;
-  --menu-chon-nen: #4f46e5;
+  --menu-chon-nen: #1b4d89;
   --menu-chon-chu: #ffffff;
 
   --dat: #4ade80;
@@ -182,8 +182,8 @@
   --chu-tren-loi: #0f172a;
   --nhap: #cbd5e1;
   --nhap-nen: #1f2937;
-  --tin: #a5b4fc;
-  --tin-nen: #1e1b4b;
+  --tin: #8ab4f8;
+  --tin-nen: #13243f;
 
   --bong-nhe: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 16px rgba(0, 0, 0, 0.35);
   --bong-vua: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.4);
@@ -208,7 +208,7 @@
   --av-7-chu: #ddd6fe;
 
   /* GD-6: tám màu biểu đồ đạt tương phản WCAG AA (≥ 4,5:1) trên nền thẻ tối (--be-mat). */
-  --bd-mau-0: #818cf8;
+  --bd-mau-0: #6aa3f7;
   --bd-mau-1: #4ade80;
   --bd-mau-2: #fbbf24;
   --bd-mau-3: #38bdf8;

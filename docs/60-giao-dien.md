@@ -143,3 +143,14 @@ Chủ dự án gửi một mẫu bảng điều khiển kiểu CRM và muốn gi
 - **Menu**: nhóm mới "Văn phòng" (sau nhóm Thi công, không cần chọn dự án): "Tin nhắn" (đầu nhóm, có trên thanh dưới điện thoại), "Kho hồ sơ" (`#/kho-ho-so[/cong-ty|/don-vi/<đơn vị>][/thu-muc/<thư mục>][/tai-lieu/<tài liệu>]`, `#/kho-ho-so/den-han`; quyền `KHO_HO_SO_XEM`), "Văn thư" (`#/van-thu`), "Tìm hồ sơ" (`#/tim-ho-so`; `KHO_HO_SO_XEM` hoặc `DU_AN_XEM`). Kho hồ sơ, Văn thư, Tìm hồ sơ không lên thanh dưới (mở từ "Thêm"); tài khoản ngoài không thấy. Mục "Hồ sơ dự án" (M27) giữ ở nhóm Thi công.
 - **Chi tiết tài liệu**: khối "Người được chỉ định xem" (chỉ người có `KHO_HO_SO_QUAN_LY`) có nút "Chỉ định người xem"; khối "Chia sẻ cho tài khoản ngoài" có nút "Chia sẻ ra ngoài" (ẩn với tài liệu mật — thay bằng dòng nhắc; tài liệu hạn chế chỉ người quản lý kho thấy nút). Ô chọn người gồm ô "Tìm theo họ tên" (gửi `q` lên máy chủ sau 0,3 giây) và danh sách chọn "Họ tên (vai trò)"; danh sách lấy từ `/kho-ho-so/nguoi-chon` hoặc `/kho-ho-so/nguoi-nhan-chia-se`, không dùng `/nguoi-dung`. Hạn chọn theo ngày, tính đến hết ngày giờ Việt Nam; hạn chia sẻ mặc định 7 ngày, gợi ý số ngày tối đa theo cấu hình.
 - **Quyền thư mục**: nút "Quyền thư mục" ở đầu trang khi đang mở một thư mục (người quản lý kho): tên, "Nằm trong" (bỏ chính nó, thư mục con cháu, thư mục tự gom; thư mục gốc theo mẫu không chuyển được), "Quyền xem thêm" (danh sách quyền lấy từ máy chủ, hiện mã quyền), "Vai trò được tải lên" (ô chọn theo tên vai trò). Ô quyền xem có nhắc: người đặt mà không có quyền đó cũng sẽ không thấy thư mục nữa. Chưa có kéo thả đổi chỗ thư mục trên cây.
+
+### 15.8 Bảng màu xanh thép và thẻ chỉ số có đường xu hướng (việc GD-12, 07/12/2026)
+
+Chủ dự án yêu cầu nhờ Google AI Studio thiết kế lại giao diện theo ý của nó. AI Studio dựng một ứng dụng mẫu riêng (chỉ dữ liệu giả lập, không nối máy chủ); ta chép bộ quy chuẩn sang phần mềm thật theo từng đợt nhỏ, không cho AI Studio sửa thẳng kho mã.
+
+Đợt 1 (GD-12):
+
+- Màu nhấn chính đổi từ tím sang xanh thép `#1b4d89` (chế độ tối `#4b8bf5`); nền xám xanh `#f4f6f9`; viền `#d5dee8`; thanh menu `#0f1b2d`, mục đang chọn là khối xanh thép. Chỉ đổi giá trị biến trong `theme.css`, tên biến giữ nguyên. Mọi cặp chữ/nền vẫn được kiểm thử tương phản WCAG AA.
+- Thẻ chỉ số chính (`HeadlineStat`): biểu tượng thành ô vuông bo góc nền nhạt ở góc phải trên; thêm tùy chọn `spark` (đường xu hướng nhỏ, ẩn với trình đọc màn hình). Ở Tổng quan, thẻ "Đã thu" vẽ tiền thu của tối đa 6 tháng đã trọn gần nhất. Đường chỉ là tỷ lệ hiển thị từ số máy chủ trả, không phải số nghiệp vụ.
+
+Các đợt sau (GD-13 trở đi): thanh các bước vòng đời ở đầu trang chi tiết; trang chi tiết dự án hai cột; ô "Nhận định của trợ lý" cạnh biểu đồ (nối trợ lý AI sẵn có, ghi nhãn AI gợi ý, không dùng câu viết sẵn); thẻ dự án theo tỉnh có bản đồ.

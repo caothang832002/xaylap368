@@ -95,7 +95,7 @@ afterEach(() => {
 });
 
 describe('GD-4: bảng màu, nền, thanh menu, thẻ, bo góc, bóng, khoảng cách (docs/60 mục 15)', () => {
-  it('nền nội dung xám tím rất nhạt, màu nhấn chính tím – xanh dương, menu xanh đen đậm và khối chọn tím chữ trắng', () => {
+  it('nền nội dung xám tím rất nhạt, màu nhấn chính tím – xanh dương, menu xanh đen đậm và khối chọn xanh thép chữ trắng (GD-12)', () => {
     const [nr, ng, nb] = hexRgb(tokenFrom(lightBlock, 'nen'));
     expect(nr).toBeGreaterThanOrEqual(238);
     expect(nb).toBeGreaterThan(ng); // sắc xám tím nhẹ
@@ -112,7 +112,7 @@ describe('GD-4: bảng màu, nền, thanh menu, thẻ, bo góc, bóng, khoảng 
 
     const [ar, ag, ab] = hexRgb(tokenFrom(lightBlock, 'menu-chon-nen'));
     expect(ab).toBeGreaterThan(ar); // khối tím – xanh dương bo tròn
-    expect(ar).toBeGreaterThan(ag);
+    expect(ag).toBeGreaterThan(ar); // GD-12: xanh thép (trước là tím)
     expect(tokenFrom(lightBlock, 'menu-chon-chu').toLowerCase()).toBe('#ffffff');
 
     // Màu ngữ nghĩa cố định: xanh lá (đạt), cam (cần chú ý), đỏ (lỗi/trễ), xám (nháp/chưa bắt đầu).
