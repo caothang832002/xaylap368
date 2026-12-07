@@ -303,7 +303,9 @@ export class ReportsController {
     const scoped = this.prisma.forUser(me);
     const result = await report.chay({ prisma: this.prisma, scoped, me, config }, query);
     const buffer = await buildReportExcel(result, config.soDongToiDaXuatExcel);
-    await writeAudit(scoped, {
+    // M32-9: báo cáo nhiều dự án (projectId trống) — nhật ký thao tác là bản ghi cấp công ty, ghi bằng client không lọc phạm vi
+    // (người dùng theo dự án vẫn được ghi nhật ký xuất của chính mình; quyền chạy báo cáo đã kiểm ở trên).
+    await writeAudit(result.projectId ? scoped : this.prisma, {
       entityType: 'Report',
       entityId: report.ma,
       action: 'XUAT_EXCEL_BAO_CAO',
@@ -338,7 +340,9 @@ export class ReportsController {
       throw new BadRequestException(`Báo cáo có ${result.dong.length} dòng, vượt giới hạn xuất Excel tối đa ${config.soDongToiDaXuatExcel} dòng. Hãy thu hẹp tham số lọc.`);
     }
     const buffer = await writeLayoutXlsx(result, config.boCuc[report.ma] ?? null);
-    await writeAudit(scoped, {
+    // M32-9: báo cáo nhiều dự án (projectId trống) — nhật ký thao tác là bản ghi cấp công ty, ghi bằng client không lọc phạm vi
+    // (người dùng theo dự án vẫn được ghi nhật ký xuất của chính mình; quyền chạy báo cáo đã kiểm ở trên).
+    await writeAudit(result.projectId ? scoped : this.prisma, {
       entityType: 'Report',
       entityId: report.ma,
       action: 'XUAT_EXCEL_BAO_CAO',

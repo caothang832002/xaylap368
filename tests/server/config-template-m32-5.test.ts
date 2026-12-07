@@ -222,7 +222,8 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
     const fake = parseTemplate({ ma: 'GL', ten: 'Mẫu giả lập', phienBan: '1', nguon: 'Giả lập', vatTu: { thepTheoDuongKinh: [{ ma: code, ten: 'Thép giả lập', donVi: 'kg', duongKinh: 10 }] } });
     expect((await planTemplate(t.prisma, fake, ['VAT_TU'], false)).find((i) => i.ma === code)).toMatchObject({ viec: 'TAO', moi: { nhom: 'Thép', duongKinh: 10 } });
     // Bố cục báo cáo: báo cáo chưa có trong phần mềm thì bỏ qua, không lỗi.
-    for (const r of results.filter((x) => x.phan === 'BAO_CAO')) expect(r.ketQua).toBe(findReport(r.ma) ? 'DA_TAO' : 'BO_QUA_DA_CO');
+    // M32-9: báo cáo đã có thì tạo bố cục, hoặc bỏ qua nếu bố cục đã được bài khác nạp trước trên cùng CSDL (không ghi đè) — không phụ thuộc thứ tự chạy.
+    for (const r of results.filter((x) => x.phan === 'BAO_CAO')) expect(findReport(r.ma) ? ['DA_TAO', 'BO_QUA_DA_CO'] : ['BO_QUA_DA_CO']).toContain(r.ketQua);
     expect(results.some((r) => r.ketQua === 'LOI')).toBe(false);
 
     // Người nạp không tự duyệt bảng mình nạp; người khác có HAN_MUC_DUYET xử lý như mọi bảng M14 (ở đây trả lại để không đổi cách duyệt chung).

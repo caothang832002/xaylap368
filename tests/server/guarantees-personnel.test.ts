@@ -44,6 +44,11 @@ const goodCht: PersonnelFacts = {
   bidPersonName: 'Nguyễn Văn Giả',
 };
 const TODAY = d('2026-11-26');
+// Ngày tương đối với hôm nay cho phần qua API (hạn mức tính theo ngày hiện tại của máy chủ).
+const plusDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const PERFORM_EXPIRY = plusDays(12);
+const REMIND_DAY = new Date(new Date(`${PERFORM_EXPIRY}T00:00:00.000Z`).getTime() - 10 * 86_400_000).toISOString().slice(0, 10);
+const ADVANCE_EXPIRY = plusDays(220);
 
 describe('CASH-03: nhắc hạn bảo lãnh (hàm thuần)', () => {
   it('CASH-03: nhắc đúng mốc 30, 15, 7 ngày; quá hạn; chưa đến mốc thì không nhắc', () => {
@@ -130,11 +135,12 @@ describe.skipIf(!hasDatabase)('CASH-03, PL-09: bảo lãnh và nhân sự qua AP
     await activateViaApi(t.app, editor, director, contract.versions[0].id, { ngayHieuLuc: '2026-08-01' });
 
     const add = (body: object) => api(t.app, accountant).post('/bao-lanh', { duAnId: projectId, nganHangId: bank.id, benNhanId: investor.id, ngayPhatHanh: '2026-08-01', ...body });
-    const perform = await add({ hopDongId: contract.id, loai: 'THUC_HIEN_HD', soThu: 'BL-TH-01', giaTri: '10000000000', ngayHetHan: '2026-12-06' }).expect(201);
-    const advanceG = await add({ hopDongId: contract.id, loai: 'TAM_UNG', soThu: 'BL-TU-01', giaTri: '15000000000', ngayHetHan: '2027-06-30' }).expect(201);
+    const perform = await add({ hopDongId: contract.id, loai: 'THUC_HIEN_HD', soThu: 'BL-TH-01', giaTri: '10000000000', ngayHetHan: PERFORM_EXPIRY }).expect(201);
+    const advanceG = await add({ hopDongId: contract.id, loai: 'TAM_UNG', soThu: 'BL-TU-01', giaTri: '15000000000', ngayHetHan: ADVANCE_EXPIRY }).expect(201);
 
-    // Nhắc đúng mốc: ngày 26/11/2026 còn 10 ngày → mốc 15.
-    const board = (await api(t.app, accountant).get('/nhac-han?ngay=2026-11-26').expect(200)).body;
+    // Nhắc đúng mốc: ngày xem còn 10 ngày → mốc 15. Ngày hết hạn tính theo hôm nay để hạn mức "đã dùng" (xét theo hôm nay) không
+    // đổi theo ngày chạy kiểm thử (trước đây ghi cứng 06/12/2026 nên từ 07/12/2026 bảo lãnh bị coi là hết hạn).
+    const board = (await api(t.app, accountant).get(`/nhac-han?ngay=${REMIND_DAY}`).expect(200)).body;
     const item = board.muc.find((m: { id: string }) => m.id === perform.body.id);
     expect(item.muc).toEqual({ kind: 'MOC', moc: 15, daysLeft: 10 });
     expect(board.muc.find((m: { id: string }) => m.id === advanceG.body.id)).toBeUndefined(); // còn hơn 30 ngày
