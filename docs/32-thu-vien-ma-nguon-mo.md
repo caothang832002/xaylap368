@@ -30,6 +30,12 @@ Lập 27/11/2026 sau khi khảo sát. Mục đích: không tự viết lại th�
 - Mã M28-13 không phụ thuộc mô hình cụ thể: giao diện `EmbeddingProvider` (`app/server/src/doc-store/semantic/provider.ts`), tiến trình mô hình gọi qua HTTP chỉ trên localhost. Đổi mô hình khác (ví dụ mô hình chữ – ảnh giấy phép MIT/Apache) không phải sửa phần tìm.
 - Lưu véc-tơ: **pgvector** (giấy phép PostgreSQL) — máy chủ kiểm thử và bản chạy thử **chưa có** phần mở rộng này, nên bản M28-13 lưu véc-tơ mảng số thực và so bằng hàm SQL `xl_dot`; chuyển sang pgvector (chỉ mục HNSW) ở việc M28-13c khi máy chủ 368 cài được.
 - Tham khảo chức năng (không lấy mã khi chưa kiểm giấy phép): DigUp (digup.arahim.dev), Semantra.
+- **Bản cài thử trên máy demo (M28-13c, 07/12/2026, chủ dự án yêu cầu):** dùng phương án dự phòng, không dùng EmbeddingGemma 2 ở lần thử này (đổi sau được, không sửa phần tìm). Đối chiếu tệp tải về thật trên máy (thư mục log `tim-theo-nghia-giay-phep`):
+  - `sentence-transformers/clip-ViT-B-32-multilingual-v1` bản `58edf8cada9e398793dca955574a48cbb7f18be2`: thẻ mô hình ghi `license: apache-2.0` — **đạt**.
+  - `clip-ViT-B-32` (sentence-transformers) bản `327ab6726d33c0e22f920c83f2ff9e4bd38ca37f`: thẻ mô hình **không ghi giấy phép**; trọng số gốc OpenAI CLIP công bố giấy phép MIT trong kho github.com/openai/CLIP — **CHUA-DOI-CHIEU** (chưa mở tệp LICENSE của kho gốc đúng bản), cần đối chiếu trước khi cài cho 368.
+  - Ghi âm: `faster-whisper` 1.2.1 (MIT), `ctranslate2` 4.9.2 (MIT), mô hình `small` của faster-whisper (Systran, thẻ ghi MIT — CHUA-DOI-CHIEU, chưa chép thẻ về).
+  - Thư viện: torch 2.15.0+cpu (BSD-3-Clause), sentence-transformers 5.7.0 (Apache-2.0), transformers 5.26.0 (Apache 2.0), opencv-python-headless 5.1.0.95 (Apache 2.0), pillow 13.0.0 (MIT-CMU). Python 3.12 (PSF) có sẵn trên máy.
+
 
 ## Phân tích camera công trường (DS-10) — đầu ghi Hikvision
 368 dùng đầu ghi Hikvision (anh Cao Thắng báo 27/11; còn thiếu mã máy và số camera). Ba đường lấy dữ liệu, dùng theo thứ tự từ dễ đến khó:
