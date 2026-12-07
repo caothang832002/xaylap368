@@ -3,14 +3,16 @@
 //   nạp trên cơ sở dữ liệu sạch, GET /tong-quan/bo-sung (mốc 30/11/2026) có ≥ 8 tháng tiền thu khác 0 chỉ tính hai dự án này.
 // - 10 cơ hội dự thầu giả lập ở đủ các bước theo dõi → nộp → trúng → ký: GET /dau-thau/co-hoi có ≥ 8 mục của bộ.
 // - Từ tệp: công nợ phải thu chia cho ≥ 5 chủ đầu tư; tỷ lệ nghiệm thu so giá trị hợp đồng phần 368 toàn công ty trong 20–70%.
+// GD-10b: dự án đã đóng có hợp đồng giao thầu có thêm phần `chi-thau-phu:<mã>` — kỳ thanh toán thầu phụ chia theo kế hoạch, chốt và chi
+//   trả từng kỳ: GET /tong-quan/bo-sung (mốc 30/11/2026) có ≥ 8 tháng tiền CHI khác 0 chỉ tính hai dự án quyết toán.
 // Mọi số liệu là giả lập (data/gia-lap), không có thông tin thật.
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
 import { bidDay, bidDeadline, bidSteps, loadBidOpportunities, type BidLoadResult } from '../../app/server/src/seed/fake-bids-loader.js';
-import { closedMoneyProjects, closedPlan, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
-import { periodEnds } from '../../app/server/src/seed/fake-company-money.js';
+import { closedMoneyProjects, closedPlan, closedSubcontractProjects, companyUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
+import { closedSubcontractPayDay, closedSubcontractRange, periodEnds } from '../../app/server/src/seed/fake-company-money.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -54,6 +56,35 @@ describe('GD-10: dữ liệu giả lập trong tệp', () => {
     const pct = Number((accepted * 10_000n) / value) / 100;
     expect(pct).toBeGreaterThanOrEqual(20);
     expect(pct).toBeLessThanOrEqual(70);
+  });
+
+  it('GD-10b: phần chi trả thầu phụ của dự án đã đóng nối sau cùng; ngày chi kế hoạch của hai dự án quyết toán rải ≥ 8 tháng của 12 tháng gần mốc', () => {
+    const units = companyUnits(full);
+    const added = closedSubcontractProjects(full).map((p: Json) => `chi-thau-phu:${p.ma}`);
+    expect(added.length).toBeGreaterThanOrEqual(2);
+    expect(units.slice(-added.length)).toEqual(added); // nối sau: máy đã nạp dở vẫn nạp tiếp
+    for (const code of CODES) expect(added).toContain(`chi-thau-phu:${code}`);
+
+    expect(closedSubcontractRange({ from: '2025-06-25', to: '2026-10-17', donePct: 100, allClosed: true }, '2025-07-15')).toEqual({ from: '2025-07-15', to: '2026-10-17' });
+    expect(closedSubcontractRange({ from: '2025-06-25', to: '2026-10-17', donePct: 100, allClosed: true }, '2025-01-01')).toEqual({ from: '2025-06-25', to: '2026-10-17' });
+    expect(closedSubcontractRange({ from: '2025-06-25', to: '2026-10-17', donePct: 100, allClosed: true }, '2026-11-01')).toBeNull();
+    expect(closedSubcontractPayDay('2026-03-10', '2026-12-07')).toEqual({ sent: '2026-03-12', paid: '2026-03-22' });
+    expect(closedSubcontractPayDay('2026-12-04', '2026-12-07')).toEqual({ sent: '2026-12-06', paid: '2026-12-07' });
+
+    const months = new Set<string>();
+    for (const code of CODES) {
+      const p = full.duAn.find((x: Json) => x.ma === code);
+      const plan = closedPlan(p, '2026-12-07');
+      for (const s of p.hopDongGiaoThau as Json[]) {
+        const range = closedSubcontractRange(plan, s.ngayKy)!;
+        expect(range).not.toBeNull();
+        for (const end of periodEnds(range.from, range.to, p.kichBan.soKyThanhToan)) {
+          const paid = closedSubcontractPayDay(end, '2026-12-07').paid;
+          if (paid >= '2025-12-01' && paid <= AT) months.add(monthOf(paid));
+        }
+      }
+    }
+    expect(months.size).toBeGreaterThanOrEqual(8);
   });
 
   it('GD-10: 10 cơ hội dự thầu ở đủ các bước của phễu, mã và bên mời thầu là giả lập', () => {
@@ -120,6 +151,28 @@ describe.skipIf(!hasDatabase)('GD-10: nạp trên cơ sở dữ liệu sạch (P
     // Toàn công ty cũng vậy (cơ sở dữ liệu thử dùng chung nên chỉ kiểm cận dưới).
     const all = await client.call('GET', `/tong-quan/bo-sung?ngay=${AT}`, {}, bossToken);
     expect((all.dongTien.thucTe as Json[]).filter((m) => BigInt(m.thu) > 0n).length).toBeGreaterThanOrEqual(8);
+  }, 120_000);
+
+  it('GD-10b: GET /tong-quan/bo-sung có ít nhất 8 tháng tiền CHI khác 0 (chỉ tính hai dự án quyết toán); mọi kỳ thầu phụ đã chốt và chi đủ', async () => {
+    const months = new Set<string>();
+    for (const code of CODES) {
+      const project = await t.prisma.project.findUniqueOrThrow({ where: { code: `${code}${suffix}` } });
+      const body = await client.call('GET', `/tong-quan/bo-sung?ngay=${AT}&duAnId=${project.id}`, {}, bossToken);
+      expect(body.dongTien.thucTe).toHaveLength(12);
+      for (const m of body.dongTien.thucTe as Json[]) if (BigInt(m.chi) > 0n) months.add(m.thang);
+      const subs = await t.prisma.contract.findMany({ where: { projectId: project.id, direction: 'GIAO_THAU' }, select: { id: true } });
+      expect(subs.length).toBe(2);
+      for (const sub of subs) {
+        const periods = await t.prisma.paymentPeriod.findMany({ where: { contractId: sub.id } });
+        expect(periods.length).toBeGreaterThanOrEqual(2);
+        for (const period of periods) expect(period.status).toBe('DA_CHOT');
+        const out = await t.prisma.cashEntry.count({ where: { contractId: sub.id, direction: 'CHI', cancelledAt: null } });
+        expect(out).toBe(periods.length);
+      }
+    }
+    expect(months.size).toBeGreaterThanOrEqual(8);
+    const all = await client.call('GET', `/tong-quan/bo-sung?ngay=${AT}`, {}, bossToken);
+    expect((all.dongTien.thucTe as Json[]).filter((m) => BigInt(m.chi) > 0n).length).toBeGreaterThanOrEqual(8);
   }, 120_000);
 
   it('GD-10: GET /dau-thau/co-hoi có ≥ 8 cơ hội của bộ ở đúng trạng thái; một gói trúng đã chuyển thành dự án', async () => {

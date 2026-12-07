@@ -354,6 +354,88 @@ export async function loadSubcontractMoney(
   return result;
 }
 
+// ================================================================ GD-10b: chi trả thầu phụ của dự án đã đóng
+
+/**
+ * GD-10b (docs/60 mục 15.6): khoảng ngày thầu phụ thực hiện ở dự án đã đóng — từ ngày ký hợp đồng giao thầu (không sớm hơn ngày đầu
+ * khoảng thi công của hợp đồng nhận thầu) đến ngày cuối của khoảng đó (GL-5b). Trả về null khi hợp đồng giao thầu ký sau ngày cuối.
+ */
+export function closedSubcontractRange(plan: ClosedMoneyPlan, signedOn: string): { from: string; to: string } | null {
+  const from = signedOn > plan.from ? signedOn : plan.from;
+  return from > plan.to ? null : { from, to: plan.to };
+}
+
+/**
+ * GD-10b: ngày chi trả thầu phụ của một kỳ — 10 ngày sau ngày gửi (ngày gửi = ngày cuối kỳ + 2), không quá hôm nay. Giống GL-5c2.
+ */
+export function closedSubcontractPayDay(periodEnd: string, today: string): { sent: string; paid: string } {
+  const sent = minDay(addDays(periodEnd, 2), today);
+  return { sent, paid: minDay(addDays(sent, 10), today) };
+}
+
+/**
+ * GD-10b: một hợp đồng giao thầu của dự án đã đóng (hoàn thành bảo hành, quyết toán, tạm dừng) — không có nhật ký nên khối lượng theo
+ * kế hoạch như phần nhận thầu GL-5b: mỗi dòng giao thầu thực hiện `donePct` khối lượng giao thầu, chia đều `periods` đợt trong khoảng
+ * `closedSubcontractRange` (làm tròn 3 chữ số lẻ, đợt cuối đúng bằng mục tiêu). Mỗi đợt có khối lượng một biên bản nghiệm thu công
+ * việc (kỹ thuật hiện trường lập, chỉ huy trưởng duyệt nội bộ) và một kỳ thanh toán qua đúng API kỳ thanh toán; mọi kỳ đều chốt (dự án
+ * đã đóng) nên vào sổ chi phí thầu phụ, kế toán chi trả đủ giá trị được chấp nhận — tiền CHI rải theo tháng cho biểu đồ Tổng quan.
+ * Gọi khi hợp đồng giao thầu chưa có kỳ nào. Phiên tự động quyết: cùng số đợt với kỳ thanh toán nhận thầu của kịch bản.
+ */
+export async function loadClosedSubcontractMoney(
+  api: ApiClient, actors: MoneyActors, spec: { code: string; projectId: string; today: string; suffix: string; tag: string; periods: number; plan: ClosedMoneyPlan }, subId: string, signedOn: string,
+): Promise<SubcontractResult> {
+  const call = (token: string, method: string, path: string, body?: unknown) => api.call(method, path, body ?? {}, token);
+  const result: SubcontractResult = { bienBan: 0, ky: 0, chi: 0 };
+  const range = closedSubcontractRange({ ...spec.plan, to: minDay(spec.plan.to, addDays(spec.today, -1)) }, signedOn);
+  if (!range || spec.periods < 1) return result;
+  const n = Math.min(spec.periods, daysBetween(range.from, range.to) + 1);
+  const ends = periodEnds(range.from, range.to, n);
+  const subBoq = (await call(actors.contracts, 'GET', `/hop-dong/${subId}/boq`)).dong as { lineKey: string; quantity: string }[];
+  const targets = new Map(subBoq.map((l) => [l.lineKey, plannedTarget(toBp4(String(l.quantity)), spec.plan.donePct)]));
+
+  // PL-13: quy định áp dụng của hợp đồng giao thầu (như GL-5c2).
+  const regime = await call(actors.contracts, 'GET', `/hop-dong/${subId}/quy-dinh-ap-dung`);
+  if (regime.trangThai !== 'DA_XAC_NHAN') {
+    const choice = regime.goiY?.goiY && regime.goiY.goiY !== 'CAN_XEM_XET' ? regime.goiY.goiY : 'QUY_DINH_TU_MOC_CHUYEN_TIEP';
+    await call(actors.contracts, 'PUT', `/hop-dong/${subId}/quy-dinh-ap-dung`, { quyDinhChon: choice, canCu: 'Biên bản thống nhất quy định áp dụng của hợp đồng giao thầu (giả lập)' });
+    await call(actors.legal, 'POST', `/hop-dong/${subId}/quy-dinh-ap-dung/xac-nhan`);
+  }
+
+  let previous = new Map<string, bigint>();
+  for (let i = 0; i < n; i++) {
+    const end = ends[i];
+    const from = i === 0 ? range.from : addDays(ends[i - 1], 1);
+    const now = new Map<string, bigint>([...targets].map(([k, t]) => [k, plannedCumulative(t, i, n)]));
+    const lines = subBoq.map((l) => ({ key: l.lineKey, qty: (now.get(l.lineKey) ?? 0n) - (previous.get(l.lineKey) ?? 0n) })).filter((l) => l.qty > 0n);
+    previous = now;
+    if (!lines.length) continue;
+    const record = await call(actors.engineer, 'POST', `/du-an/${spec.projectId}/nghiem-thu/bien-ban`, {
+      hopDongId: subId, loai: 'CONG_VIEC', so: `NT-${spec.code}-${spec.tag}-${String(result.bienBan + 1).padStart(2, '0')}${spec.suffix}`, ngay: minDay(end, spec.today),
+      viTri: `Khối lượng thầu phụ thực hiện từ ${from} đến ${end} theo bảng khối lượng giao thầu (giả lập)`, ketLuan: 'DAT', tonTai: null,
+      dong: lines.map((l) => ({ dongBoqKey: l.key, khoiLuong: fromBp4(l.qty) })),
+    });
+    await call(actors.engineer, 'POST', `/nghiem-thu/bien-ban/${record.id}/trinh-ky`);
+    await call(actors.siteManager, 'POST', `/nghiem-thu/bien-ban/${record.id}/ky`, { hinhThuc: 'DUYET_NOI_BO' });
+    result.bienBan += 1;
+    const period = await call(actors.contracts, 'POST', `/hop-dong/${subId}/thanh-toan/ky`, { tuNgay: from, denNgay: end });
+    await call(actors.contracts, 'POST', `/thanh-toan/ky/${period.id}/trinh-duyet`);
+    result.ky += 1;
+    await call(actors.director, 'POST', `/thanh-toan/ky/${period.id}/duyet`, { dongY: true });
+    const day = closedSubcontractPayDay(end, spec.today);
+    const sent = await call(actors.contracts, 'POST', `/thanh-toan/ky/${period.id}/gui`, { ngayGui: day.sent });
+    await call(actors.accountant, 'POST', `/thanh-toan/ky/${period.id}/chap-nhan`, { giaTriDuocChapNhan: sent.tongHop.giaTriDeNghi });
+    const closed = await call(actors.accountant, 'POST', `/thanh-toan/ky/${period.id}/chot`);
+    const payable = BigInt(closed.tongHop.giaTriDuocChapNhan ?? closed.tongHop.giaTriDeNghi);
+    if (payable <= 0n) continue;
+    await call(actors.accountant, 'POST', `/hop-dong/${subId}/thu-chi`, {
+      ngay: day.paid, soTien: payable.toString(), chungTu: `UNC thầu phụ giả lập ${spec.code}-${spec.tag}-${i + 1}`,
+      phanBo: [{ kyThanhToanId: period.id, soTien: payable.toString() }],
+    });
+    result.chi += 1;
+  }
+  return result;
+}
+
 // ================================================================ GL-5c3: chi phí khác vào sổ chi phí (ghi tay của kế toán)
 
 /** GL-5c3: các khoản chi phí chung công trường giả lập và tỷ lệ chia (phần trăm) — số do phần mềm chọn cho dữ liệu giả. */
