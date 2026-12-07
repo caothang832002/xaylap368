@@ -70,6 +70,8 @@ const LineInput = z.object({
   khoiLuong: zQuantity.nullable().optional(),
   /** Chỉ dùng khi không có dòng BOQ (có dòng BOQ thì máy chủ tự tính, giá trị gửi lên bị bỏ qua). */
   giaTri: zMoney.nullable().optional(),
+  /** M32-11 (docs/67 mục 3.5, 6.11): kế hoạch nghiệm thu (doanh thu) của tháng, đồng sau thuế. Dòng không BOQ chỉ ghi ô này thì giá trị sản lượng = 0. */
+  keHoachNghiemThu: zMoney.nullable().optional(),
   toDoiId: zUuid.nullable().optional(),
   ghiChu: zText(500),
 });
@@ -95,6 +97,8 @@ interface LineDraft {
   quantity: bigint | null;
   /** Chỉ dùng khi không có dòng BOQ. */
   amount: Money | null;
+  /** M32-11: kế hoạch nghiệm thu tháng (null = 0). */
+  acceptance?: Money | null;
   crewId: string | null;
   note: string | null;
 }
@@ -105,6 +109,7 @@ interface LineWrite {
   boqLineKey: string | null;
   quantity: string | null;
   amount: Money;
+  plannedAcceptanceAmount: Money;
   crewId: string | null;
   note: string | null;
 }
@@ -271,7 +276,7 @@ export class OutputPlansController {
     assertDraft(plan);
     const input = parseInput(LinesInput, body);
     const drafts: LineDraft[] = input.dong.map((l) => ({
-      month: l.thang, wbsNodeId: l.hangMucId ?? null, boqLineKey: l.dongBoqKey ?? null, quantity: l.khoiLuong ?? null, amount: l.giaTri ?? null, crewId: l.toDoiId ?? null, note: l.ghiChu || null,
+      month: l.thang, wbsNodeId: l.hangMucId ?? null, boqLineKey: l.dongBoqKey ?? null, quantity: l.khoiLuong ?? null, amount: l.giaTri ?? null, acceptance: l.keHoachNghiemThu ?? null, crewId: l.toDoiId ?? null, note: l.ghiChu || null,
     }));
     const { lines, problems } = await this.prepareLines(scoped, plan, drafts, (i) => `Dòng ${i + 1}`);
     if (problems.length) throw new BadRequestException({ message: 'Dòng kế hoạch chưa hợp lệ.', chiTiet: problems });
@@ -667,6 +672,8 @@ export class OutputPlansController {
       if (d.crewId && !crews.has(d.crewId)) problems.push(`${at}: không tìm thấy tổ đội.`);
       let amount: Money;
       let wbsNodeId = d.wbsNodeId;
+      const acceptance = d.acceptance ?? 0n;
+      if (acceptance < 0n) problems.push(`${at}: kế hoạch nghiệm thu không được âm.`);
       if (d.boqLineKey) {
         if (d.quantity === null) problems.push(`${at}: dòng có dòng BOQ phải ghi khối lượng.`);
         const price = await prices.priceAt(d.month, d.boqLineKey);
@@ -675,12 +682,13 @@ export class OutputPlansController {
         amount = planLineAmount(d.quantity!, price.info.unitPrice, rule);
         wbsNodeId = wbsNodeId ?? price.info.wbsNodeId;
       } else {
-        if (d.amount === null) problems.push(`${at}: dòng không có dòng BOQ phải ghi giá trị (số nguyên đồng).`);
-        else if (d.amount < 0n) problems.push(`${at}: giá trị kế hoạch không được âm.`);
+        // M32-11: dòng chỉ ghi kế hoạch nghiệm thu (không ghi giá trị sản lượng) thì giá trị sản lượng = 0.
+        if (d.amount === null && acceptance === 0n) problems.push(`${at}: dòng không có dòng BOQ phải ghi giá trị (số nguyên đồng).`);
+        else if (d.amount !== null && d.amount < 0n) problems.push(`${at}: giá trị kế hoạch không được âm.`);
         if (problems.length > before) continue;
-        amount = d.amount!;
+        amount = d.amount ?? 0n;
       }
-      lines.push({ month: d.month, wbsNodeId, boqLineKey: d.boqLineKey, quantity: d.quantity === null ? null : formatQuantity(d.quantity), amount, crewId: d.crewId, note: d.note });
+      lines.push({ month: d.month, wbsNodeId, boqLineKey: d.boqLineKey, quantity: d.quantity === null ? null : formatQuantity(d.quantity), amount, plannedAcceptanceAmount: acceptance, crewId: d.crewId, note: d.note });
     }
     return { lines, problems };
   }
@@ -695,7 +703,7 @@ export class OutputPlansController {
       if (mode === 'THAY') await tx.outputPlanLine.deleteMany({ where: { planId: plan.id } });
       else start = ((await tx.outputPlanLine.aggregate({ where: { planId: plan.id }, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
       if (lines.length) {
-        await tx.outputPlanLine.createMany({ data: lines.map((l, i) => ({ projectId: plan.projectId, planId: plan.id, month: l.month, wbsNodeId: l.wbsNodeId, boqLineKey: l.boqLineKey, quantity: l.quantity, amount: l.amount, crewId: l.crewId, note: l.note, sortOrder: start + i })) });
+        await tx.outputPlanLine.createMany({ data: lines.map((l, i) => ({ projectId: plan.projectId, planId: plan.id, month: l.month, wbsNodeId: l.wbsNodeId, boqLineKey: l.boqLineKey, quantity: l.quantity, amount: l.amount, plannedAcceptanceAmount: l.plannedAcceptanceAmount, crewId: l.crewId, note: l.note, sortOrder: start + i })) });
       }
       await tx.outputPlan.update({ where: { id: plan.id }, data: { updatedAt: new Date() } });
       await writeAudit(tx, { entityType: 'OutputPlan', entityId: plan.id, action: mode === 'THAY' ? 'GHI_DONG' : 'THEM_DONG', projectId: plan.projectId, userId: me.userId, after: { nguon: source, soDong: lines.length, tong: lines.reduce((s, l) => s + l.amount, 0n) } });
@@ -771,11 +779,14 @@ export class OutputPlansController {
 
     const byMonth = new Map<number, Money>();
     const byWbs = new Map<string, Money>();
+    const acceptanceByMonth = new Map<number, Money>();
     for (const l of lines) {
+      if (l.plannedAcceptanceAmount !== 0n) acceptanceByMonth.set(l.month, (acceptanceByMonth.get(l.month) ?? 0n) + l.plannedAcceptanceAmount);
       byMonth.set(l.month, (byMonth.get(l.month) ?? 0n) + l.amount);
       byWbs.set(l.wbsNodeId ?? '', (byWbs.get(l.wbsNodeId ?? '') ?? 0n) + l.amount);
     }
     const r = rollUp(byMonth);
+    const acceptance = rollUp(acceptanceByMonth);
     const money = (v: Money) => (visible ? v : null);
     return {
       ...this.headerView(plan, names),
@@ -788,13 +799,16 @@ export class OutputPlansController {
         return {
           id: l.id, thang: l.month, quy: quarterOf(l.month), hangMucId: l.wbsNodeId, maHangMuc: wbs?.code ?? null, tenHangMuc: wbs?.name ?? (l.wbsNodeId ? null : 'Chung toàn dự án'),
           dongBoqKey: l.boqLineKey, maDongBoq: boq?.ma ?? null, noiDungDongBoq: boq?.noiDung ?? null, donVi: boq?.donVi ?? null,
-          khoiLuong: l.quantity === null ? null : l.quantity.toFixed(4), giaTri: money(l.amount), giaTriTuTinh: l.boqLineKey !== null,
+          khoiLuong: l.quantity === null ? null : l.quantity.toFixed(4), giaTri: money(l.amount), giaTriTuTinh: l.boqLineKey !== null, keHoachNghiemThu: money(l.plannedAcceptanceAmount),
           toDoiId: l.crewId, maToDoi: crew?.code ?? null, tenToDoi: crew?.name ?? null, ghiChu: l.note,
         };
       }),
       theoThang: r.thang.map((t) => ({ thang: t.thang, giaTri: money(t.giaTri) })),
       theoQuy: r.quy.map((q) => ({ quy: q.quy, giaTri: money(q.giaTri) })),
       tongNam: money(r.nam),
+      // M32-11: kế hoạch nghiệm thu (doanh thu) theo tháng và cả năm — cùng phiên bản, cùng duyệt với kế hoạch sản lượng.
+      theoThangNghiemThu: acceptance.thang.map((t) => ({ thang: t.thang, giaTri: money(t.giaTri) })),
+      tongNamNghiemThu: money(acceptance.nam),
       theoHangMuc: [...byWbs.entries()].map(([id, amount]) => ({ hangMucId: id || null, maHangMuc: id ? (wbsOf.get(id)?.code ?? null) : null, tenHangMuc: id ? (wbsOf.get(id)?.name ?? null) : 'Chung toàn dự án', giaTri: money(amount) })).sort((a, b) => String(a.maHangMuc ?? '').localeCompare(String(b.maHangMuc ?? ''))),
       canhBao: warnings,
       ghiChuCachTinh: 'Giá trị dòng có dòng BOQ = khối lượng × đơn giá của phiên bản hợp đồng hiệu lực ngày đầu tháng, làm tròn theo quy tắc của hợp đồng. Khởi tạo từ tiến độ chia theo số ngày làm việc, phần lẻ vào tháng cuối của công việc — cách chia do phần mềm chọn, chỉ là điểm khởi đầu.',

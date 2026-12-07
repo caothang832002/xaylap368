@@ -99,11 +99,13 @@ describe('M25-1: hàm thuần khung báo cáo và Tồn kho trong kỳ', () => {
   it('cấu hình baoCao và danh mục 6 nhóm lọc đúng theo quyền, vai trò cấu hình và từ khóa tìm', () => {
     // M32-8 (docs/67 mục 3.5): thêm nhóm thứ bảy "Báo cáo theo mẫu công ty" và cấu hình boCuc.
     expect(REPORT_GROUPS).toHaveLength(7);
-    expect(reportConfigOf(null)).toEqual({ hienTheoVaiTro: {}, soDongToiDaXuatExcel: DEFAULT_MAX_EXCEL_ROWS, boCuc: {} });
+    // M32-11 (docs/67 mục 3.5): thêm cấu hình keHoachSxkd (mặc định gói thầu dự kiến trúng = DA_NOP).
+    expect(reportConfigOf(null)).toEqual({ hienTheoVaiTro: {}, soDongToiDaXuatExcel: DEFAULT_MAX_EXCEL_ROWS, boCuc: {}, keHoachSxkd: { trangThaiCoHoiDuKien: ['DA_NOP'] } });
     expect(reportConfigOf({ soDongToiDaXuatExcel: 1200, hienTheoVaiTro: { TON_KHO_KY: ['KE_TOAN', 'THAU_PHU'] } })).toEqual({
       soDongToiDaXuatExcel: 1200,
       hienTheoVaiTro: { TON_KHO_KY: ['KE_TOAN'] }, // vai trò ngoài bị loại bỏ
       boCuc: {},
+      keHoachSxkd: { trangThaiCoHoiDuKien: ['DA_NOP'] },
     });
 
     const storekeeper = makeCtx([{ role: 'THU_KHO', projectId: 'p1' }]);

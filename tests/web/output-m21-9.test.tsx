@@ -116,7 +116,8 @@ describe('M21-9: hàm thuần, đường dẫn, menu', () => {
   it('lưới kế hoạch: dòng BOQ ghi khối lượng, dòng chung ghi giá trị; lưu lại giữ tổ đội, ghi chú; ô nhiều dòng thì chỉ xem', () => {
     const grid = buildPlanGrid(plan().dong);
     expect(grid.nhieuDongMotO).toBe(false);
-    expect(grid.rows.map((r) => [r.nhan, r.o])).toEqual([['B.01 Đắp nền K95 giả lập', { 1: '1.250,5', 2: '100' }], ['Chung toàn dự án', { 3: '5.000.000' }]]);
+    // M32-11: hàng cuối là kế hoạch nghiệm thu (trống khi dòng chưa ghi).
+    expect(grid.rows.map((r) => [r.nhan, r.o])).toEqual([['B.01 Đắp nền K95 giả lập', { 1: '1.250,5', 2: '100' }], ['Chung toàn dự án', { 3: '5.000.000' }], ['Kế hoạch nghiệm thu (doanh thu, chung toàn dự án, sau thuế)', {}]]);
     const { dong, loi } = gridToLines(grid.rows);
     expect(loi).toEqual([]);
     expect(dong).toEqual([
@@ -126,8 +127,9 @@ describe('M21-9: hàm thuần, đường dẫn, menu', () => {
     ]);
     expect(buildPlanGrid([line({}), line({ id: 'l9', toDoiId: 'crew2' })]).nhieuDongMotO).toBe(true);
     const added = addGridRow(grid.rows, { lineKey: BOQ2, code: 'B.02', description: 'Rải cấp phối giả lập', unit: 'm3', wbsNodeId: null });
-    expect(added).toHaveLength(3);
-    expect(addGridRow(added, { lineKey: BOQ2, code: 'B.02', description: 'x', unit: 'm3', wbsNodeId: null })).toHaveLength(3);
+    expect(added).toHaveLength(4);
+    expect(added[3]!.nghiemThu).toBe(true);
+    expect(addGridRow(added, { lineKey: BOQ2, code: 'B.02', description: 'x', unit: 'm3', wbsNodeId: null })).toHaveLength(4);
     expect(gridToLines([{ ...added[2]!, o: { 4: 'mười' } }]).loi[0]).toMatch(/^B\.02 Rải cấp phối giả lập, tháng 4: /);
   });
 

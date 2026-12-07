@@ -805,6 +805,61 @@
       },
       "KE_HOACH_SXKD_NAM": {
         "tieuDe": "Kế hoạch sản xuất kinh doanh năm {nam}",
+        "dongPhu": [
+          "Đơn vị tính: đồng; giá trị sau thuế; số thực hiện đến ngày {denNgay}"
+        ],
+        "tangTieuDe": [
+          [
+            {
+              "nhan": "Sản lượng",
+              "gomCot": [
+                "slDenHetNamTruoc",
+                "slConLaiDauNam",
+                "slKeHoachNam",
+                "slLuyKeNam",
+                "slConLaiKeHoach"
+              ]
+            },
+            {
+              "nhan": "Doanh thu",
+              "gomCot": [
+                "dtDenHetNamTruoc",
+                "dtDoDangDauNam",
+                "dtKeHoachNam",
+                "dtLuyKeNam",
+                "dtConLaiKeHoach"
+              ]
+            }
+          ]
+        ],
+        "nhanCot": {
+          "slDenHetNamTruoc": "Thực hiện đến hết năm trước",
+          "slConLaiDauNam": "Còn lại chưa thi công đầu năm",
+          "slKeHoachNam": "Kế hoạch thi công năm",
+          "slLuyKeNam": "Lũy kế thực hiện năm",
+          "slConLaiKeHoach": "Còn lại so kế hoạch",
+          "dtDenHetNamTruoc": "Thực hiện đến hết năm trước",
+          "dtDoDangDauNam": "Dở dang đầu năm",
+          "dtKeHoachNam": "Kế hoạch nghiệm thu năm",
+          "dtLuyKeNam": "Lũy kế",
+          "dtConLaiKeHoach": "Còn lại"
+        },
+        "nhomDong": [
+          {
+            "ma": "NHOM_I",
+            "nhan": "I. Công trình có kế hoạch năm hoặc đang thi công",
+            "dieuKien": [
+              "I. Công trình có kế hoạch năm hoặc đang thi công"
+            ]
+          },
+          {
+            "ma": "NHOM_II",
+            "nhan": "II. Công trình dự kiến thực hiện trong năm",
+            "dieuKien": [
+              "II. Công trình dự kiến thực hiện trong năm"
+            ]
+          }
+        ],
         "khoiKy": [
           {
             "chucDanh": "Phòng Tổng hợp",

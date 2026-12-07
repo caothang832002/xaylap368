@@ -5,6 +5,7 @@ import type { UserContext } from '../../access/user-context.js';
 import { allowedByRoleConfig, type ReportConfig } from '../report-config.js';
 import { REPORT_GROUP_LABELS, REPORT_GROUPS, type ReportDefinition, type ReportGroupCode } from '../report-types.js';
 import { annualBusinessReport } from './annual-business.report.js';
+import { annualPlanReport } from './annual-plan.report.js';
 import { contractChangeReport } from './contract-change.report.js';
 import { monthlyOutputReport } from './monthly-output.report.js';
 import { stockPeriodReport } from './stock-period.report.js';
@@ -100,3 +101,5 @@ registerReport(contractChangeReport);
 registerReport(stockPeriodReport);
 // - M32-9 (docs/67 mục 4.5 điểm 1): nhóm MAU_CONG_TY — Tổng hợp sản xuất kinh doanh năm (TONG_HOP_SXKD_NAM).
 registerReport(annualBusinessReport);
+// - M32-11 (docs/67 mục 4.5 điểm 3): nhóm MAU_CONG_TY — Kế hoạch sản xuất kinh doanh năm (KE_HOACH_SXKD_NAM).
+registerReport(annualPlanReport);

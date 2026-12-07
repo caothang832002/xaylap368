@@ -87,6 +87,16 @@ const OpportunityFields = {
 };
 const CreateInput = z.object({ ma: z.string().trim().min(1, 'Phải ghi mã cơ hội.').max(50), ...OpportunityFields }).strict();
 const UpdateInput = z.object(OpportunityFields).partial().strict();
+/** M32-11 (docs/67 mục 3.5, 6.11): kế hoạch năm của gói thầu dự kiến trúng — năm, sản lượng, nghiệm thu (đồng, sau thuế). Năm trống = xóa kế hoạch. */
+const AnnualPlanInput = z
+  .object({
+    nam: z.number().int().min(2000, 'Năm không hợp lệ.').max(2100, 'Năm không hợp lệ.').nullable(),
+    sanLuong: zMoneyNonNeg.nullable().optional(),
+    nghiemThu: zMoneyNonNeg.nullable().optional(),
+  })
+  .strict();
+/** Trạng thái không còn ghi kế hoạch năm được (đã không tham gia, trượt, hủy). */
+const PLAN_CLOSED_STATUSES: readonly string[] = ['KHONG_THAM_GIA', 'TRUOT', 'HUY'];
 
 const SubmitDecisionInput = z.object({ ghiChu: zText(2000) }).strict();
 const DecideInput = z.object({ quyetDinh: z.enum(['DUYET', 'TRA_LAI']), yKien: zText(2000), thayCho: zUuid.nullable().optional() }).strict();
@@ -231,6 +241,30 @@ export class BidsController {
         },
       });
       await writeAudit(tx, { entityType: 'BidOpportunity', entityId: id, action: 'SUA', projectId: null, userId: me.userId, before, after });
+      return after;
+    });
+    return this.detailView(row);
+  }
+
+  /**
+   * M32-11 (docs/67 mục 3.5, 6.11): ghi kế hoạch năm của gói thầu dự kiến trúng — dùng cho nhóm II của báo cáo KE_HOACH_SXKD_NAM.
+   * Người có DAU_THAU_SUA (toàn công ty) ghi được ở mọi trạng thái còn mở (kể cả đã nộp, đã trúng chưa chuyển dự án); không đổi trạng thái cơ hội.
+   */
+  @Put('dau-thau/co-hoi/:id/ke-hoach-nam')
+  async putAnnualPlan(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    this.requireEdit(me);
+    const before = await this.findOpportunity(id);
+    if (PLAN_CLOSED_STATUSES.includes(before.status)) throw new ConflictException(`Cơ hội đã ở trạng thái "${BID_STATUS_LABELS[before.status]}", không ghi kế hoạch năm được.`);
+    const input = parseInput(AnnualPlanInput, body);
+    if (input.nam === null && ((input.sanLuong ?? null) !== null || (input.nghiemThu ?? null) !== null)) {
+      throw new BadRequestException('Phải chọn năm kế hoạch khi ghi sản lượng hoặc nghiệm thu kế hoạch.');
+    }
+    const data = input.nam === null
+      ? { planYear: null, plannedOutputAmount: null, plannedAcceptanceAmount: null }
+      : { planYear: input.nam, plannedOutputAmount: input.sanLuong ?? null, plannedAcceptanceAmount: input.nghiemThu ?? null };
+    const row = await this.prisma.$transaction(async (tx) => {
+      const after = await tx.bidOpportunity.update({ where: { id }, data });
+      await writeAudit(tx, { entityType: 'BidOpportunity', entityId: id, action: 'KE_HOACH_NAM', projectId: null, userId: me.userId, before: { planYear: before.planYear, plannedOutputAmount: before.plannedOutputAmount, plannedAcceptanceAmount: before.plannedAcceptanceAmount }, after: data });
       return after;
     });
     return this.detailView(row);
@@ -659,6 +693,8 @@ export class BidsController {
       baoLanh: guarantees.map((g) => ({ id: g.id, soThu: g.letterNumber, nganHang: g.bank, giaTri: g.amount, ngayPhatHanh: g.issueDate, ngayHetHan: g.expiryDate, trangThai: g.status, conHieuLuc: usesCreditLine(g, now), duAnId: g.projectId })),
       lamRo: clarifications.map((c) => this.clarificationView(c, files.get(c.id) ?? [])),
       hoSoNop: submissions.map((s) => this.submissionView(s)),
+      // M32-11: kế hoạch năm (gói thầu dự kiến trúng) — đồng, sau thuế.
+      keHoachNam: o.planYear === null ? null : { nam: o.planYear, sanLuong: o.plannedOutputAmount, nghiemThu: o.plannedAcceptanceAmount },
       chuyenDuAn: o.convertedProjectId ? { duAnId: o.convertedProjectId, luc: o.convertedAt, nguoiId: o.convertedById } : null,
     };
   }

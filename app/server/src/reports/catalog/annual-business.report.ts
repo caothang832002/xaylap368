@@ -59,7 +59,7 @@ export { ANNUAL_BUSINESS_REPORT_CODE };
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const day = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
-const MEASURE_NAMES = { NHAT_KY: 'nhật ký đã xác nhận', NGHIEM_THU: 'nghiệm thu đã ký', THANH_TOAN_CHOT: 'thanh toán đã chốt' } as const;
+export const MEASURE_NAMES = { NHAT_KY: 'nhật ký đã xác nhận', NGHIEM_THU: 'nghiệm thu đã ký', THANH_TOAN_CHOT: 'thanh toán đã chốt' } as const;
 
 const PARAMS: readonly ReportParamDef[] = [
   { ma: 'nam', ten: 'Năm', loai: 'chuoi', batBuoc: true, moTa: 'Năm báo cáo, 4 chữ số (ví dụ 2026).' },
@@ -100,7 +100,7 @@ const OUTPUT_COLS = ['giaTriHopDong', 'slDenHetNamTruoc', 'slTrongNam', 'slTichL
 const CASH_COLS = ['dtDenHetNamTruoc', 'dtTrongNam', 'dtTichLuy', 'tuDauKy', 'tuTrongNam', 'huTrongNam', 'tuConLai', 'noPhieuGia'] as const;
 const MONEY_COLS = ANNUAL_BUSINESS_COLUMNS.filter((c) => c.kieu === 'tien').map((c) => c.ma);
 
-interface ProjectRow {
+export interface ProjectRow {
   id: string;
   code: string;
   name: string;
@@ -108,7 +108,7 @@ interface ProjectRow {
   investorId: string | null;
 }
 
-interface ProjectLoad {
+export interface ProjectLoad {
   figures: ProjectFigures;
   start: string | null;
   end: string | null;
@@ -118,10 +118,10 @@ interface ProjectLoad {
   contracts: number;
 }
 
-type Collect = (cot: string, rec: Omit<ReportSourceRecord, 'duocMo' | 'duongDan' | 'ghiChu' | 'loaiChiTiet' | 'soLuong'> & { path: string; loaiChiTiet?: string | null }) => void;
+export type Collect = (cot: string, rec: Omit<ReportSourceRecord, 'duocMo' | 'duongDan' | 'ghiChu' | 'loaiChiTiet' | 'soLuong'> & { path: string; loaiChiTiet?: string | null }) => void;
 
-/** Nạp số của một dự án: mọi hợp đồng nhận thầu. `collect` (khi xem nguồn) nhận từng bản ghi gốc đã góp vào ô. */
-async function loadProject(ctx: ReportRunContext, project: ProjectRow, p: AnnualParams, measure: keyof typeof MEASURE_NAMES, collect: Collect | null): Promise<ProjectLoad> {
+/** Nạp số của một dự án: mọi hợp đồng nhận thầu (M32-11 dùng lại cho KE_HOACH_SXKD_NAM). `collect` (khi xem nguồn) nhận từng bản ghi gốc đã góp vào ô. */
+export async function loadProject(ctx: ReportRunContext, project: ProjectRow, p: AnnualParams, measure: keyof typeof MEASURE_NAMES, collect: Collect | null): Promise<ProjectLoad> {
   const yearStart = `${p.year}-01-01`;
   const to = day(p.toIso);
   const contracts = (await ctx.scoped.contract.findMany({ where: { projectId: project.id, direction: 'NHAN_THAU' }, orderBy: { signedDate: 'asc' } })) as (MainContract & { partyAId: string; effectiveDate: Date | null })[];
@@ -234,7 +234,7 @@ async function loadProject(ctx: ReportRunContext, project: ProjectRow, p: Annual
 }
 
 /** Dự án đưa vào báo cáo: trong phạm vi DU_AN_XEM, lọc dự án / khu vực / đội (đơn vị và đơn vị con còn hiệu lực). */
-async function projectsOf(ctx: ReportRunContext, p: AnnualParams): Promise<ProjectRow[]> {
+export async function projectsOf(ctx: ReportRunContext, p: AnnualParams): Promise<ProjectRow[]> {
   const where: Record<string, unknown> = {};
   if (p.projectId) where.id = p.projectId;
   for (const [code, field, type, label] of [[p.khuVuc, 'regionUnitId', 'KHU_VUC', 'khu vực'], [p.doi, 'teamUnitId', 'DOI_THI_CONG', 'đội thi công']] as const) {
@@ -250,7 +250,7 @@ async function projectsOf(ctx: ReportRunContext, p: AnnualParams): Promise<Proje
   return visible;
 }
 
-async function measureOf(ctx: ReportRunContext): Promise<keyof typeof MEASURE_NAMES> {
+export async function measureOf(ctx: ReportRunContext): Promise<keyof typeof MEASURE_NAMES> {
   return (await outputConfig(ctx.prisma)).thuocDoHoanThanhKeHoach;
 }
 
