@@ -24,10 +24,10 @@
   /* Thanh menu trái: xanh đen đậm, mục đang chọn là khối xanh thép bo tròn chữ trắng. */
   --menu-nen: #0f1b2d;
   --menu-nen-noi: #1a2a44;
-  --menu-vien: #1a2a44;
+  --menu-vien: #24364f;
   --menu-chu: #cbd5e1;
   --menu-chu-noi: #ffffff;
-  --menu-tieu-de: #94a3b8;
+  --menu-tieu-de: #b6c2d4;
   --menu-chon-nen: #1b4d89;
   --menu-chon-chu: #ffffff;
 
@@ -169,7 +169,7 @@
   --menu-vien: #16233a;
   --menu-chu: #cbd5e1;
   --menu-chu-noi: #ffffff;
-  --menu-tieu-de: #94a3b8;
+  --menu-tieu-de: #b6c2d4;
   --menu-chon-nen: #1b4d89;
   --menu-chon-chu: #ffffff;
 

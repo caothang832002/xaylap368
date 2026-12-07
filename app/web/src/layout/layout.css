@@ -704,3 +704,27 @@ a.bo-cuc-menu-muc.active:hover {
     text-decoration: none;
   }
 }
+
+/* GD-12b (docs/60 mục 15.8): tách các nhóm menu bằng đường kẻ mảnh, khoảng thở và tiêu đề sáng hơn có vạch nhỏ đứng trước.
+   Cố ý KHÔNG tô mỗi nhóm một màu: xanh lá, vàng cam, đỏ dành riêng cho báo trạng thái (đèn giao thông, việc GD-15). */
+.bo-cuc-menu-nhom + .bo-cuc-menu-nhom {
+  margin-top: var(--kc-2);
+  padding-top: var(--kc-3);
+  border-top: 1px solid var(--menu-vien);
+}
+
+.bo-cuc-menu-tieu-de {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-2);
+  margin-bottom: var(--kc-2);
+  font-size: 12px;
+}
+
+.bo-cuc-menu-tieu-de::before {
+  content: '';
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--mau-chinh-sang);
+}
