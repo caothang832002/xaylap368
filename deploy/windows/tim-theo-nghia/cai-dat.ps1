@@ -54,7 +54,8 @@ try {
   & $vpy -m pip install --upgrade pip 2>&1 | Select-Object -Last 1 | ForEach-Object { Ghi "pip: $_" }
   & $vpy -m pip install torch --index-url https://download.pytorch.org/whl/cpu 2>&1 | Select-Object -Last 2 | ForEach-Object { Ghi "torch: $_" }
   & $vpy -m pip install 'sentence-transformers>=3,<6' pillow opencv-python-headless faster-whisper 2>&1 | Select-Object -Last 2 | ForEach-Object { Ghi "thu vien: $_" }
-  & $vpy -c 'import torch, sentence_transformers, cv2, faster_whisper, PIL; print("ok", torch.__version__, sentence_transformers.__version__)' 2>&1 | ForEach-Object { Ghi "kiem thu vien: $_" }
+  # PowerShell 5 bỏ dấu ngoặc kép khi chuyển tham số cho chương trình ngoài: mã Python ở đây không được có dấu ngoặc kép.
+  & $vpy -c 'import torch, sentence_transformers, cv2, faster_whisper, PIL; print(torch.__version__, sentence_transformers.__version__)' 2>&1 | ForEach-Object { Ghi "kiem thu vien: $_" }
   if ($LASTEXITCODE -ne 0) { TrangThai 'thu-vien-loi' $null; return }
 
   # 3. Tải mô hình về thư mục riêng; chép giấy phép, thẻ mô hình ra thư mục log để đối chiếu (docs/32).
