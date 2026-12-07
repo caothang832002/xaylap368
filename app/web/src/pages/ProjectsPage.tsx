@@ -40,6 +40,7 @@ export function ProjectsPage() {
   const state = useLoad(() => api.get<Project[]>(`/du-an${query ? `?${query}` : ''}`), [query]);
   const me = useLoad(() => api.get<Me>('/toi'), []);
   const canOpenTemplates = Boolean(me.data && (canDo(me.data, 'DU_AN_MAU_SUA', 'BAT_KY') || canDo(me.data, 'DU_AN_SUA', 'BAT_KY')));
+  const canImportOpening = Boolean(me.data && canDo(me.data, 'SO_DAU_KY_NHAP', 'BAT_KY'));
   const columns: Column<Project>[] = [
     { key: 'ma', header: 'Mã', render: (p) => <a href={href(`du-an/${p.id}`)}>{p.code}</a> },
     // GD-8: vòng chữ viết tắt màu ổn định theo dự án; nhãn viên thuốc cho giai đoạn khi có.
@@ -57,7 +58,16 @@ export function ProjectsPage() {
   ];
   return (
     <section>
-      <PageHeader title="Dự án" actions={canOpenTemplates ? <ButtonLink href={href('du-an-mau')} variant="phu">Tạo từ mẫu</ButtonLink> : undefined} />
+      <PageHeader
+        title="Dự án"
+        actions={canOpenTemplates || canImportOpening ? (
+          <>
+            {canOpenTemplates && <ButtonLink href={href('du-an-mau')} variant="phu">Tạo từ mẫu</ButtonLink>}
+            {/* M32-16d: nhập số liệu đầu kỳ nhiều dự án từ tệp Excel — kế toán, kế toán trưởng. */}
+            {canImportOpening && <ButtonLink href={href('so-dau-ky/nhap-excel')} variant="phu">Nhập số đầu kỳ từ Excel</ButtonLink>}
+          </>
+        ) : undefined}
+      />
       {/* M14-3b: ô "Chờ tôi duyệt" trên trang chủ điện thoại. */}
       <ApprovalInboxTile />
       <ProjectCreateForm onCreated={(p) => goTo(`du-an/${p.id}`)} />
