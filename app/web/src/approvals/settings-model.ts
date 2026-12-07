@@ -98,6 +98,8 @@ export const isParallelLevel = (l: Pick<Level, 'nhanh'>): l is Level & { nhanh: 
 
 export interface Tier {
   bac: number;
+  /** M32-15: TU_QUYET = bậc "đội tự quyết" (không có cấp duyệt). Bỏ trống = THUONG. */
+  kieu?: 'THUONG' | 'TU_QUYET';
   dieuKien: Condition[];
   cap: Level[];
 }
@@ -140,6 +142,8 @@ export interface PreviewResult {
   ngay: string;
   bangHanMuc: { id: string | null; phienBan: number; macDinh: boolean; ghiChu: string | null };
   bac: number;
+  /** M32-15: kiểu bậc được chọn. */
+  kieu?: 'THUONG' | 'TU_QUYET';
   dieuKien: Condition[];
   giaHopDong: string | null;
   cap: (Omit<Level, 'nhanh'> & { nguoiDuyetDuoc: PersonLite[] | null; nhanh?: PreviewBranch[] })[];
@@ -239,7 +243,12 @@ export interface LevelDraft {
   nhanh: BranchDraft[];
 }
 
+/** M32-15 (docs/67 mục 11 điểm 3): loại chứng từ được dùng bậc "đội tự quyết" (máy chủ cũng kiểm). */
+export const SELF_DECIDE_DOC_TYPES: readonly string[] = ['DON_MUA', 'DE_NGHI_CHI'];
+
 export interface TierDraft {
+  /** M32-15: bỏ trống = THUONG. */
+  kieu?: 'THUONG' | 'TU_QUYET';
   dieuKien: ConditionDraft[];
   cap: LevelDraft[];
 }
@@ -295,7 +304,7 @@ export function conditionDraft(c: Condition): ConditionDraft {
 /** Bảng đang áp dụng (hoặc mặc định) → bản nháp để lập phiên bản mới; bậc cuối luôn là "mọi trường hợp còn lại". */
 export function draftFromTiers(tiers: readonly Tier[], hieuLucTu: string, base?: Partial<Pick<PolicyVersion, 'soQuyetDinh' | 'canCu' | 'ghiChu'>>): PolicyDraft {
   const sorted = [...tiers].sort((a, b) => a.bac - b.bac);
-  const bac: TierDraft[] = sorted.map((t) => ({ dieuKien: t.dieuKien.map(conditionDraft), cap: [...t.cap].sort((a, b) => a.cap - b.cap).map((l): LevelDraft => ({ kieu: isParallelLevel(l) ? 'SONG_SONG' : 'THUONG', nguoiDuyet: l.nguoiDuyet ?? 'VAI_TRO', vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: String(l.soGioNhac), nhanh: (l.nhanh ?? []).map(branchDraft) })) }));
+  const bac: TierDraft[] = sorted.map((t) => ({ ...(t.kieu === 'TU_QUYET' ? { kieu: 'TU_QUYET' as const } : {}), dieuKien: t.dieuKien.map(conditionDraft), cap: [...t.cap].sort((a, b) => a.cap - b.cap).map((l): LevelDraft => ({ kieu: isParallelLevel(l) ? 'SONG_SONG' : 'THUONG', nguoiDuyet: l.nguoiDuyet ?? 'VAI_TRO', vaiTro: [...l.vaiTro], phamVi: l.phamVi, cach: l.cach, soGioNhac: String(l.soGioNhac), nhanh: (l.nhanh ?? []).map(branchDraft) })) }));
   if (bac.length === 0 || bac.at(-1)!.dieuKien.length > 0) bac.push({ dieuKien: [], cap: [emptyLevel()] });
   return { hieuLucTu, soQuyetDinh: base?.soQuyetDinh ?? '', canCu: base?.canCu ?? '', ghiChu: base?.ghiChu ?? '', bac };
 }
@@ -375,6 +384,11 @@ export function policyPayload(d: PolicyDraft) {
     const last = i === d.bac.length - 1;
     const where = `Bậc ${i + 1}`;
     if (!last && t.dieuKien.length === 0) throw new Error(`${where} chưa có điều kiện nên các bậc sau không bao giờ được chọn.`);
+    // M32-15: bậc "đội tự quyết" không có cấp duyệt; không được là bậc cuối.
+    if (t.kieu === 'TU_QUYET') {
+      if (last) throw new Error(`${where}: bậc cuối không được là bậc "đội tự quyết".`);
+      return { kieu: 'TU_QUYET' as const, dieuKien: t.dieuKien.map((c) => conditionPayload(c, where)), cap: [] };
+    }
     if (t.cap.length === 0) throw new Error(`${where} phải có ít nhất một cấp duyệt.`);
     return {
       dieuKien: last ? [] : t.dieuKien.map((c) => conditionPayload(c, where)),

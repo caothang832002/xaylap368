@@ -108,6 +108,8 @@ export interface FlowLevel {
 
 /** Một lần trình (GET /luong-duyet?loai=&chungTuId=). */
 export interface FlowRound {
+  /** M32-15: phiên ghi nhận ngay theo bậc "đội tự quyết". */
+  tuQuyet?: { nguoiLap: { id: string; hoTen: string | null } | null; luc: string; ghiChu: string | null } | null;
   id: string;
   loai: string;
   tenLoai: string;

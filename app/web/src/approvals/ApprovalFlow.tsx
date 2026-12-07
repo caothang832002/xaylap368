@@ -99,6 +99,11 @@ function RoundView({ round }: { round: FlowRound }) {
         {round.bangHanMuc.macDinh ? ' · theo bảng hạn mức mặc định (do phần mềm đặt, chưa phải quy chế của 368)' : ` · theo bảng hạn mức phiên bản ${round.bangHanMuc.phienBan}, bậc ${round.bangHanMuc.bac}`}
         {round.lyDoHuy ? ` · lý do hủy: ${round.lyDoHuy}` : ''}
       </p>
+      {round.tuQuyet && (
+        <p>
+          <StatusBadge tone="dat">Tự quyết</StatusBadge> {round.tuQuyet.ghiChu ?? 'Tự quyết theo hạn mức'} — {round.tuQuyet.nguoiLap?.hoTen ?? 'người lập'} (đội trưởng, người lập) ngày {formatDate(round.tuQuyet.luc)}. Ghi nhận ngay, kiểm sau; đã báo Phòng Tổng hợp và PGĐ khu vực.
+        </p>
+      )}
       <ol className="ui-ds-gon" aria-label={`Các cấp duyệt lần trình ${round.lan}`}>
         {round.cap.map((level) => {
           if (level.songSong && Array.isArray(level.nhanh) && level.nhanh.length) return <ParallelLevel key={level.cap} level={level as FlowLevel & { nhanh: FlowBranch[] }} total={round.cap.length} />;

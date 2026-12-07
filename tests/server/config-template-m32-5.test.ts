@@ -47,9 +47,13 @@ describe('M32-5: tệp mẫu 368 và hàm thuần', () => {
     const t = tpl368();
     const tiers = tiersOf(t, 'DON_MUA');
     const pick = (amount: bigint) => selectTier(tiers, values({ amount }))!;
-    expect(pick(9_999_999n).bac).toBe(1);
-    expect(pick(10_000_000n).bac).toBe(1);
-    expect(pick(10_000_000n).cap[0]!.vaiTro).toEqual(['DOI_TRUONG']);
+    // M32-15 (docs/67 mục 11 điểm 3): bậc 1 là "đội tự quyết" — đội trưởng của dự án lập thì tự quyết; người khác lập đi bậc 2 (BĐH).
+    const pickTeam = (amount: bigint) => selectTier(tiers, values({ amount, tuQuyet: true }))!;
+    expect(pickTeam(9_999_999n)).toMatchObject({ bac: 1, kieu: 'TU_QUYET', cap: [] });
+    expect(pickTeam(10_000_000n).bac).toBe(1);
+    expect(pickTeam(10_000_001n).bac).toBe(2);
+    expect(pick(10_000_000n).bac).toBe(2);
+    expect(pick(10_000_000n).cap[0]!.vaiTro).toEqual(['BAN_DIEU_HANH_KV']);
     expect(pick(10_000_001n).bac).toBe(2);
     expect(pick(10_000_001n).cap[0]!.vaiTro).toEqual(['BAN_DIEU_HANH_KV']);
     expect(pick(20_000_000n).bac).toBe(2);
@@ -61,8 +65,9 @@ describe('M32-5: tệp mẫu 368 và hàm thuần', () => {
     // Nhánh PTC kiểm tạm ứng, có liên kết số liệu dư tạm ứng.
     expect(top.cap[2]!.nhanh![1]!.viecKiem.find((v) => v.lienKet === 'TAM_UNG_HOP_DONG')).toBeTruthy();
     const chi = tiersOf(t, 'DE_NGHI_CHI');
-    expect(selectTier(chi, values({ amount: 5_000_000n }))!.bac).toBe(1);
-    expect(selectTier(chi, values({ amount: 5_000_001n }))!.bac).toBe(2);
+    expect(selectTier(chi, values({ amount: 5_000_000n, tuQuyet: true }))!.bac).toBe(1);
+    expect(selectTier(chi, values({ amount: 5_000_001n, tuQuyet: true }))!.bac).toBe(2);
+    expect(selectTier(chi, values({ amount: 5_000_000n }))!.bac).toBe(2);
   });
 
   it('bài 8 (CHIEU_HOP_DONG): kỳ nhận thầu đi QC-04 (không có PGĐ thường trực), kỳ giao thầu đi QC-05; điều kiện rỗng bị từ chối', () => {
@@ -234,7 +239,8 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
 
     // Chọn bậc của bảng nháp QC-02: tính cả mức 10 triệu, 20 triệu; bậc 3 có cấp song song PGĐ KV ∥ PTC.
     const tierOf = async (soTien: string) => call('post', admin, '/han-muc/xem-truoc', { loai: 'DON_MUA', soTien, bangHanMucId: don.id }, 201);
-    expect((await tierOf('10000000')).bac).toBe(1);
+    // M32-15: bậc 1 là "đội tự quyết" — xem trước không ghi người lập là đội trưởng thì 10 triệu đi bậc 2 (BĐH), kiểu bậc ghi rõ.
+    expect(await tierOf('10000000')).toMatchObject({ bac: 2, kieu: 'THUONG' });
     expect((await tierOf('10000001')).bac).toBe(2);
     const top = await tierOf('20000001');
     expect(top.bac).toBe(3);

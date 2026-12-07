@@ -4751,6 +4751,8 @@ model ApprovalPolicyTier {
   seq        Int
   /// [{loai: SO_TIEN, tu, den} | {loai: TY_LE_HOP_DONG, vuotPhanVan} | {loai: SO_NGAY, vuot} | {loai: NGUON_VON, thuoc} | {loai: DON_VI, thuoc}]; tiền là chuỗi số nguyên đồng.
   conditions Json
+  /// M32-15 (docs/67 mục 11 điểm 3): THUONG (có cấp duyệt) hoặc TU_QUYET (đội tự quyết — không có cấp, chỉ DON_MUA, DE_NGHI_CHI).
+  kind       String @default("THUONG")
 
   policy ApprovalPolicy        @relation(fields: [policyId], references: [id], onDelete: Cascade)
   levels ApprovalPolicyLevel[]

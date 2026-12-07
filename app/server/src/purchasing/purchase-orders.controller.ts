@@ -14,6 +14,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { cancelDocumentApproval, decideDocumentApproval, parseBranchDecision, startDocumentApproval } from '../approvals/module-link.js';
+import { SELF_DECIDE_COMMENT } from '../approvals/approval-service.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zMoney, zRateBp, zUuid } from '../common/validation.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
@@ -168,7 +169,11 @@ export class PurchaseOrdersController {
     await scoped.$transaction(async (tx) => {
       const info = await this.orderDocInfo(order);
       await this.transitionIn(tx, me, order, ['NHAP'], 'TRINH', { status: 'CHO_DUYET', submittedAt: new Date(), decidedById: null, decidedAt: null, decisionNote: null });
-      await startDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, info);
+      const started = await startDocumentApproval(tx, this.prisma, me, 'DON_MUA', order.id, info);
+      // M32-15 (docs/67 mục 11 điểm 3): bậc "đội tự quyết" — phiên kết thúc ngay ở DA_DUYET, đơn được ghi nhận ngay (người quyết định = người lập).
+      if (started.phien.status === 'DA_DUYET') {
+        await this.transitionIn(tx, me, { ...order, status: 'CHO_DUYET' }, ['CHO_DUYET'], 'TU_QUYET', { status: 'DA_DUYET', decidedById: order.createdById, decidedAt: new Date(), decisionNote: SELF_DECIDE_COMMENT });
+      }
     });
     return this.view(scoped, me, await orderOr404(scoped, id));
   }

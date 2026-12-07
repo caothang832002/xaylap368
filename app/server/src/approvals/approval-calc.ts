@@ -97,10 +97,35 @@ export const MAX_CHECKLIST_ITEMS = 20;
 
 export const isParallelLevel = (level: Pick<LevelSpec, 'nhanh'>): level is LevelSpec & { nhanh: BranchSpec[] } => Array.isArray(level.nhanh) && level.nhanh.length > 0;
 
+/**
+ * M32-15 (docs/67 mục 11 điểm 3): kiểu bậc. THUONG — có các cấp duyệt (như trước). TU_QUYET — "đội tự quyết": không có cấp duyệt; chứng từ do
+ * đội trưởng của dự án lập được ghi nhận ngay (ghi nhận ngay, kiểm sau), người khác lập cùng số tiền thì đi bậc kế tiếp. Chỉ cho DON_MUA,
+ * DE_NGHI_CHI. Ngưỡng là cấu hình của bảng hạn mức (không viết cứng số tiền trong mã).
+ */
+export const TIER_KINDS = ['THUONG', 'TU_QUYET'] as const;
+export type TierKind = (typeof TIER_KINDS)[number];
+export const SELF_DECIDE_DOC_TYPES: readonly string[] = ['DON_MUA', 'DE_NGHI_CHI'];
+export const SELF_DECIDE_ROLE: Role = 'DOI_TRUONG';
+/** M32-15: người nhận thông báo "báo cáo" khi có khoản tự quyết — Phòng Tổng hợp và PGĐ khu vực của dự án. */
+export const SELF_DECIDE_NOTIFY_ROLES: Role[] = ['PHONG_TONG_HOP', 'PHO_GIAM_DOC_KHU_VUC'];
+
 export interface TierSpec {
   bac: number;
+  /** M32-15: bỏ trống = THUONG. */
+  kieu?: TierKind;
   dieuKien: TierCondition[];
   cap: LevelSpec[];
+}
+
+export const isSelfDecideTier = (t: Pick<TierSpec, 'kieu'>) => t.kieu === 'TU_QUYET';
+
+/**
+ * M32-15: người lập có được dùng bậc TU_QUYET không — loại chứng từ thuộc DON_MUA / DE_NGHI_CHI, chứng từ thuộc dự án, người lập giữ vai trò
+ * DOI_TRUONG gán ở ĐÚNG dự án đó (gán theo đội thi công đã được mở thành gán ở từng dự án của đội). Vai trò toàn công ty không tính.
+ */
+export function selfDecideEligible(docType: string, creatorId: string | null, projectId: string | null, roles: readonly RoleAssignmentLite[]): boolean {
+  if (!SELF_DECIDE_DOC_TYPES.includes(docType) || !creatorId || !projectId) return false;
+  return roles.some((r) => r.userId === creatorId && r.role === SELF_DECIDE_ROLE && r.projectId === projectId);
 }
 
 export interface PolicySpec {
@@ -129,6 +154,8 @@ export interface DocValues {
   direction?: ContractDirectionCode | null;
   /** M20-6e: chứng từ nói về một nhân viên thường có trưởng đơn vị (điều kiện NHAN_VIEN_THUONG). Bỏ trống = không phải. */
   nhanVienThuong?: boolean;
+  /** M32-15: người lập được dùng bậc TU_QUYET (selfDecideEligible). Bỏ trống = không — bậc TU_QUYET bị bỏ qua, đi bậc kế tiếp. */
+  tuQuyet?: boolean;
 }
 
 const abs = (v: bigint) => (v < 0n ? -v : v);
@@ -163,10 +190,10 @@ export function conditionMatches(cond: TierCondition, v: DocValues): boolean {
   }
 }
 
-/** Bậc đầu tiên có điều kiện đúng (bậc rỗng điều kiện luôn đúng). */
+/** Bậc đầu tiên có điều kiện đúng (bậc rỗng điều kiện luôn đúng). M32-15: bậc TU_QUYET chỉ xét khi người lập được tự quyết. */
 export function selectTier(tiers: readonly TierSpec[], v: DocValues): TierSpec | null {
   const sorted = [...tiers].sort((a, b) => a.bac - b.bac);
-  return sorted.find((t) => t.dieuKien.length === 0 || t.dieuKien.some((c) => conditionMatches(c, v))) ?? null;
+  return sorted.find((t) => (!isSelfDecideTier(t) || v.tuQuyet === true) && (t.dieuKien.length === 0 || t.dieuKien.some((c) => conditionMatches(c, v)))) ?? null;
 }
 
 /** Bảng hiệu lực tại ngày: hiệu lực từ ≤ ngày, muộn nhất (cùng ngày thì phiên bản lớn hơn) — như cách chọn phiên bản hợp đồng (M1). */
@@ -176,17 +203,23 @@ export function selectPolicy<T extends { phienBan: number; hieuLucTu: Date }>(po
   return ok[0] ?? null;
 }
 
-/** Kiểm tra cấu trúc bảng hạn mức trước khi lưu; trả danh sách lỗi tiếng Việt. */
-export function policyProblems(tiers: readonly TierSpec[]): string[] {
+/** Kiểm tra cấu trúc bảng hạn mức trước khi lưu; trả danh sách lỗi tiếng Việt. `docType` (M32-15) để kiểm loại được dùng bậc TU_QUYET. */
+export function policyProblems(tiers: readonly TierSpec[], docType?: string): string[] {
   const problems: string[] = [];
   if (tiers.length === 0) return ['Bảng hạn mức phải có ít nhất một bậc.'];
   const sorted = [...tiers].sort((a, b) => a.bac - b.bac);
   if (sorted.at(-1)!.dieuKien.length !== 0) problems.push('Bậc cuối phải là "mọi trường hợp còn lại" (không có điều kiện).');
+  if (isSelfDecideTier(sorted.at(-1)!)) problems.push('Bậc cuối không được là bậc "đội tự quyết" (người không phải đội trưởng cần có bậc để đi tiếp).');
   sorted.slice(0, -1).forEach((t) => {
     if (t.dieuKien.length === 0) problems.push(`Bậc ${t.bac} không có điều kiện nên các bậc sau không bao giờ được chọn.`);
   });
   for (const t of sorted) {
-    if (t.cap.length === 0) problems.push(`Bậc ${t.bac} phải có ít nhất một cấp duyệt.`);
+    if (isSelfDecideTier(t)) {
+      // M32-15 (docs/67 mục 11 điểm 3): chỉ DON_MUA, DE_NGHI_CHI; không có cấp duyệt; phải có trần số tiền.
+      if (docType !== undefined && !SELF_DECIDE_DOC_TYPES.includes(docType)) problems.push(`Bậc ${t.bac}: bậc "đội tự quyết" chỉ dùng cho đơn mua và đề nghị chi.`);
+      if (t.cap.length !== 0) problems.push(`Bậc ${t.bac}: bậc "đội tự quyết" không có cấp duyệt.`);
+      if (!t.dieuKien.some((d) => d.loai === 'SO_TIEN' && d.den != null)) problems.push(`Bậc ${t.bac}: bậc "đội tự quyết" phải có điều kiện số tiền có mức "đến".`);
+    } else if (t.cap.length === 0) problems.push(`Bậc ${t.bac} phải có ít nhất một cấp duyệt.`);
     for (const c of t.cap) {
       if (isParallelLevel(c)) problems.push(...branchProblems(`Bậc ${t.bac}, cấp ${c.cap}`, c));
       else if (c.vaiTro.length === 0 && !isPersonLevel(c)) problems.push(`Bậc ${t.bac}, cấp ${c.cap}: phải chọn ít nhất một vai trò.`);

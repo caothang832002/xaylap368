@@ -88,7 +88,12 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   CAMERA: 'Camera', // M24-7: máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày
   NHAN_SU: 'Nhân sự', // M19-1: nhân viên đã nghỉ còn tài khoản; M19-2 thêm hợp đồng lao động, thử việc
 };
-export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? kind;
+/**
+ * Loại chỉ có ở hộp thông báo (không phải mục nhắc của trung tâm nhắc hạn, không có ô lọc). M32-15 (docs/67 mục 11 điểm 3): thông báo
+ * "báo cáo" khoản đội trưởng tự quyết theo hạn mức tới Phòng Tổng hợp, PGĐ khu vực — chỉ để biết, không có trang nguồn.
+ */
+export const NOTIFICATION_ONLY_LABELS: Record<string, string> = { TU_QUYET: 'Đội tự quyết' };
+export const kindLabel = (kind: string): string => KIND_LABELS[kind as ReminderKind] ?? NOTIFICATION_ONLY_LABELS[kind] ?? kind;
 
 /** Thứ tự loại ở ô lọc khi máy chủ (bản cũ) không trả `cacLoai`. */
 export const KIND_ORDER = Object.keys(KIND_LABELS) as ReminderKind[];
@@ -99,6 +104,8 @@ export const KIND_ORDER = Object.keys(KIND_LABELS) as ReminderKind[];
  * của dòng nhắc là mã lần kiểm định, mã yêu cầu — không phải mã thiết bị, mã đợt bảo hành).
  */
 export function sourcePath(loai: ReminderKind, id: string, duAnId?: string | null, khoa?: string): string | null {
+  // M32-15: thông báo đội tự quyết chỉ để biết — mã là phiên duyệt, không có trang riêng.
+  if ((loai as string) === 'TU_QUYET') return null;
   if (loai === 'BAO_LANH') return 'bao-lanh';
   if (loai === 'NHAT_KY') return `nhat-ky/${id}`;
   if (loai === 'TON_TAI_NGHIEM_THU') return `nghiem-thu/${id}`;

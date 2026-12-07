@@ -14,7 +14,7 @@ import { today } from '../contracts/versioning.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { subjectEmployeeOf } from './approval-people.js';
-import { APPROVER_KINDS, BRANCH_CODE_RE, CONTRACT_DIRECTIONS, CHECKLIST_LINKS, isParallelLevel, isPersonLevel, levelHolders, MAX_BRANCHES, MAX_CHECKLIST_ITEMS, policyProblems, selectPolicy, selectTier, type BranchSpec, type ChecklistLink, type LevelSpec, type PolicySpec, type TierSpec } from './approval-calc.js';
+import { APPROVER_KINDS, TIER_KINDS, BRANCH_CODE_RE, CONTRACT_DIRECTIONS, CHECKLIST_LINKS, isParallelLevel, isPersonLevel, levelHolders, MAX_BRANCHES, MAX_CHECKLIST_ITEMS, policyProblems, selectPolicy, selectTier, selfDecideEligible, type BranchSpec, type ChecklistLink, type LevelSpec, type PolicySpec, type TierSpec } from './approval-calc.js';
 import { DOC_TYPE_DEFS, DOC_TYPES, defaultPolicyFor, isDocType, type DocType } from './approval-doc-types.js';
 import { activeRoleAssignments, docValuesFor, POLICY_INCLUDE, policySpecOf } from './approval-service.js';
 
@@ -70,7 +70,8 @@ const LevelInput = z
   .refine((l) => !l.nhanh || (l.vaiTro.length === 0 && l.nguoiDuyet === 'VAI_TRO'), { message: 'Cấp song song thì vai trò đặt ở từng nhánh, không đặt ở cấp.', path: ['vaiTro'] })
   .refine((l) => Boolean(l.nhanh) || l.nguoiDuyet !== 'VAI_TRO' || l.vaiTro.length > 0, { message: 'Mỗi cấp phải có ít nhất một vai trò.', path: ['vaiTro'] })
   .transform(({ nguoiDuyet, nhanh, ...rest }) => (nhanh ? { ...rest, vaiTro: [] as Role[], nhanh } : nguoiDuyet === 'VAI_TRO' ? rest : { ...rest, vaiTro: [] as Role[], nguoiDuyet }));
-const TierInput = z.object({ dieuKien: z.array(ConditionInput).max(10).default([]), cap: z.array(LevelInput).min(1).max(10) }).strict();
+// M32-15: `kieu` = TU_QUYET là bậc "đội tự quyết" (không có cấp duyệt); THUONG cần ít nhất một cấp (kiểm ở policyProblems).
+const TierInput = z.object({ kieu: z.enum(TIER_KINDS).default('THUONG'), dieuKien: z.array(ConditionInput).max(10).default([]), cap: z.array(LevelInput).max(10).default([]) }).strict();
 export const PolicyInput = z
   .object({
     loai: zDocType,
@@ -92,16 +93,18 @@ const PreviewInput = z
     soNgay: z.number().int().min(0).nullable().optional(),
     /** M20-6e: chứng từ nói về nhân viên này (KPI cá nhân) — điều kiện NHAN_VIEN_THUONG và cấp trưởng đơn vị của nhân viên. */
     nhanVienId: zUuid.nullable().optional(),
+    /** M32-15: người lập (để xét bậc "đội tự quyết": người lập là đội trưởng của dự án). Bỏ trống = không xét bậc tự quyết. */
+    nguoiLapId: zUuid.nullable().optional(),
     ngay: zDate.optional(),
     /** Xem trước một bảng chưa hiệu lực (nháp, chờ duyệt). */
     bangHanMucId: zUuid.optional(),
   })
   .strict();
 
-export const tiersFrom = (bac: z.infer<typeof TierInput>[]): TierSpec[] => bac.map((t, i) => ({ bac: i + 1, dieuKien: t.dieuKien, cap: t.cap.map((c, j) => ({ cap: j + 1, ...c })) }));
+export const tiersFrom = (bac: z.infer<typeof TierInput>[]): TierSpec[] => bac.map((t, i) => ({ bac: i + 1, ...(t.kieu === 'TU_QUYET' ? { kieu: 'TU_QUYET' as const } : {}), dieuKien: t.dieuKien, cap: t.cap.map((c, j) => ({ cap: j + 1, ...c })) }));
 
 export function tierCreates(tiers: TierSpec[]) {
-  return tiers.map((t) => ({ seq: t.bac, conditions: t.dieuKien as unknown as object, levels: { create: t.cap.map((c) => ({ seq: c.cap, roles: c.vaiTro, scope: c.phamVi, mode: c.cach, remindAfterHours: c.soGioNhac, approverKind: c.nguoiDuyet ?? 'VAI_TRO', ...(isParallelLevel(c) ? { branches: c.nhanh as unknown as object } : {}) })) } }));
+  return tiers.map((t) => ({ seq: t.bac, kind: t.kieu ?? 'THUONG', conditions: t.dieuKien as unknown as object, levels: { create: t.cap.map((c) => ({ seq: c.cap, roles: c.vaiTro, scope: c.phamVi, mode: c.cach, remindAfterHours: c.soGioNhac, approverKind: c.nguoiDuyet ?? 'VAI_TRO', ...(isParallelLevel(c) ? { branches: c.nhanh as unknown as object } : {}) })) } }));
 }
 
 type PolicyRow = Awaited<ReturnType<PrismaService['approvalPolicy']['findUniqueOrThrow']>> & { tiers: Parameters<typeof policySpecOf>[0]['tiers'] };
@@ -176,7 +179,7 @@ export class ApprovalPoliciesController {
     requirePermission(me, 'HAN_MUC_CAU_HINH', null);
     const input = parseInput(PolicyInput, body);
     const tiers = tiersFrom(input.bac);
-    const problems = policyProblems(tiers);
+    const problems = policyProblems(tiers, input.loai);
     if (problems.length) throw new BadRequestException({ message: 'Bảng hạn mức chưa hợp lệ.', chiTiet: problems });
     const created = await this.prisma.$transaction(async (tx) => {
       const last = await tx.approvalPolicy.findFirst({ where: { docType: input.loai }, orderBy: { version: 'desc' }, select: { version: true } });
@@ -198,7 +201,7 @@ export class ApprovalPoliciesController {
     if (before.status !== 'NHAP') throw new ConflictException(before.status === 'HIEU_LUC' ? 'Bảng hạn mức đã hiệu lực thì không sửa; hãy lập phiên bản mới.' : 'Chỉ sửa được bảng hạn mức còn nháp.');
     const input = parseInput(PolicyUpdate, body);
     const tiers = tiersFrom(input.bac);
-    const problems = policyProblems(tiers);
+    const problems = policyProblems(tiers, before.docType);
     if (problems.length) throw new BadRequestException({ message: 'Bảng hạn mức chưa hợp lệ.', chiTiet: problems });
     const saved = await this.prisma.$transaction(async (tx) => {
       const changed = await tx.approvalPolicy.updateMany({ where: { id: before.id, status: 'NHAP' }, data: { effectiveFrom: input.hieuLucTu, basisNumber: input.soQuyetDinh ?? null, basisNote: input.canCu ?? null, note: input.ghiChu ?? null } });
@@ -280,6 +283,8 @@ export class ApprovalPoliciesController {
     const values = await docValuesFor(scoped, { projectId: input.duAnId ?? null, contractId: input.hopDongId ?? null, amount: input.soTien ?? null, days: input.soNgay ?? null }, at);
     const subject = input.nhanVienId ? await subjectEmployeeOf(this.prisma, input.nhanVienId) : null;
     if (subject) values.nhanVienThuong = !subject.isManagerial && subject.headUserId !== null;
+    const roles = input.duAnId ? await activeRoleAssignments(this.prisma) : [];
+    values.tuQuyet = selfDecideEligible(input.loai, input.nguoiLapId ?? null, input.duAnId ?? null, roles);
     if (!policy) {
       const rows = (await this.prisma.approvalPolicy.findMany({ where: { docType: input.loai, status: 'HIEU_LUC' }, include: POLICY_INCLUDE })) as PolicyRow[];
       policy = selectPolicy(rows.map(policySpecOf), at) ?? (await defaultPolicyFor(this.prisma, input.loai, values));
@@ -288,13 +293,14 @@ export class ApprovalPoliciesController {
     if (!picked) throw new ConflictException('Bảng hạn mức không có bậc nào áp được.');
     const person = subject?.headUserId ? [subject.headUserId] : [];
     const tier = { ...picked, cap: picked.cap.map((c): LevelSpec => (isPersonLevel(c) ? { ...c, nguoiCuThe: person } : isParallelLevel(c) ? { ...c, nhanh: c.nhanh.map((b) => (isPersonLevel(b) ? { ...b, nguoiCuThe: person } : b)) } : c)) };
-    const roles = input.duAnId ? await activeRoleAssignments(this.prisma) : [];
     const ids = [...new Set(tier.cap.flatMap((c) => [...levelHolders(c, input.duAnId ?? null, roles), ...(c.nhanh ?? []).flatMap((b) => levelHolders(b, input.duAnId ?? null, roles))]))];
     const names = new Map((await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
     return {
       ngay: at.toISOString().slice(0, 10),
       bangHanMuc: { id: policy.id, phienBan: policy.phienBan, macDinh: policy.id === null, ghiChu: policy.id === null ? DEFAULT_POLICY_NOTE : null },
       bac: tier.bac,
+      // M32-15: bậc "đội tự quyết" — ghi nhận ngay, không có cấp duyệt.
+      kieu: tier.kieu ?? 'THUONG',
       dieuKien: tier.dieuKien,
       giaHopDong: values.contractValue === null || !can(me, 'XEM_DON_GIA_GIAO_THAU', input.duAnId ?? null) ? null : values.contractValue.toString(),
       cap: tier.cap.map((c) => {
