@@ -71,6 +71,8 @@ export type Route =
   | { page: 'san-luong-du-an'; id: string; tab: OutputTab }
   | { page: 'hieu-qua' }
   | { page: 'hieu-qua-du-an'; id: string }
+  // M32-16b: số liệu đầu kỳ của dự án (du-an/<dự án>/so-dau-ky).
+  | { page: 'so-dau-ky-du-an'; id: string }
   | { page: 'dong-tien-du-an'; id: string; tab: CashflowTab; contractId: string | null }
   | { page: 'kho-du-an'; id: string; tab: StockTab; itemId: string | null }
   | { page: 'phieu-kho'; id: string }
@@ -203,6 +205,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'san-luong') return { page: 'san-luong-du-an', id: parts[1], tab: isOutputTab(parts[3]) ? parts[3] : 'ke-hoach-thuc-hien' };
   // M21-11: hiệu quả kinh doanh — danh sách dự án (hieu-qua) và một dự án (du-an/<dự án>/hieu-qua).
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'hieu-qua') return { page: 'hieu-qua-du-an', id: parts[1] };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'so-dau-ky') return { page: 'so-dau-ky-du-an', id: parts[1] };
   if (parts[0] === 'hieu-qua') return { page: 'hieu-qua' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'chi-phi') return { page: 'chi-phi-du-an', id: parts[1], tab: isCostTab(parts[3]) ? parts[3] : 'du-toan-thuc-te' };
   // M5-3: dòng tiền theo dự án — thẻ (ba mốc, hóa đơn, thu chi, công nợ, liên danh, dự báo) rồi tới hợp đồng đang chọn.

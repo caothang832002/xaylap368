@@ -145,6 +145,10 @@ export function ProjectDetailPage({ id }: { id: string }) {
                   <ButtonLink href={href(`du-an/${id}/nghiem-thu`)} variant="phu" icon={<ClipboardCheck />}>
                     Nghiệm thu
                   </ButtonLink>
+                  {/* M32-16b: số liệu đầu kỳ khi chuyển sang phần mềm — kế toán, kế toán trưởng, người xem dòng tiền. */}
+                  {me.data && ['SO_DAU_KY_NHAP', 'SO_DAU_KY_DUYET', 'DONG_TIEN_XEM'].some((q) => canDo(me.data!, q, id)) && (
+                    <ButtonLink href={href(`du-an/${id}/so-dau-ky`)} variant="phu">Số liệu đầu kỳ</ButtonLink>
+                  )}
                   {canSaveTemplate && <Button variant="phu" onClick={() => setSaveOpen(true)}>Lưu dự án này thành mẫu</Button>}
                 </>
               }
