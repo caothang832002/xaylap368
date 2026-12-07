@@ -74,6 +74,9 @@ export interface Overview {
 
 export interface ProvinceRankingRow {
   tinh: string | null;
+  /** GD-14b: mã danh mục tỉnh và vùng bản đồ (null khi tên không khớp danh mục). Bản máy chủ cũ không có. */
+  maTinh?: string | null;
+  maBanDo?: string | null;
   soDuAn: number;
   giaTriHopDong368: string;
   tyTrongPhanVan: number | null;
@@ -84,6 +87,8 @@ export interface ProvinceRanking {
   dong: ProvinceRankingRow[];
   tongGiaTriHopDong368: string;
   soDuAnChuaRoTinh: number;
+  /** GD-14b: số dự án chưa chọn trường tỉnh, tỉnh đọc từ ô Địa điểm. */
+  soDuAnDocTuDiaDiem?: number;
 }
 
 /**

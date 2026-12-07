@@ -59,5 +59,12 @@ Mật khẩu đầu ghi chỉ nằm trên máy phân tích tại trụ sở, kh�
 |---|---|---|---|
 | Gọi thoại, video, chia sẻ màn hình | LiveKit server và SDK (livekit/livekit, client-sdk-js, components-react) | Apache-2.0 — kiểm lại từng gói | Tự đặt máy chủ; có TURN sẵn; cần cổng UDP hoặc TURN/TLS 443; không chạy qua đường hầm Cloudflare hiện tại |
 
+## Bản đồ Việt Nam theo tỉnh (GD-14b, 08/12/2026)
+| Nhu cầu | Dùng | Giấy phép đã kiểm | Ghi chú |
+|---|---|---|---|
+| Ranh giới tỉnh và lãnh thổ có quần đảo Hoàng Sa, Trường Sa cho thẻ "Dự án theo tỉnh" | **Natural Earth** (kho nvkelso/natural-earth-vector, bản `5.2.0-pre`, commit `ca96624a`): `ne_10m_admin_1_states_provinces` (63 tỉnh cũ) và `ne_10m_admin_0_countries_vnm` (lãnh thổ theo quan điểm Việt Nam, có các đảo Hoàng Sa, Trường Sa) | **Phạm vi công cộng** (public domain) — đã đọc tệp `LICENSE.md` đúng bản tải về: dùng, sửa, phát hành kể cả thương mại, không cần xin phép | Tập lệnh `scripts/tao-ban-do-tinh.cjs` gộp 63 tỉnh cũ thành 34 đơn vị (bảng gộp theo Nghị quyết 202/2025/QH15, **CHUA-DOI-CHIEU**), gắn Hoàng Sa vào Đà Nẵng, Trường Sa vào Khánh Hòa, ghi kết quả vào `app/web/src/overview/vn-map-data.ts` (~17 KB). Phần mềm không cần thư viện bản đồ khi chạy |
+| Gộp ranh giới, làm đơn giản đường (chỉ khi dựng lại dữ liệu) | mapshaper 0.6.102 | MPL-2.0 | Chạy một lần qua `npx`, **không** thêm vào package.json, không đi vào sản phẩm |
+| Không dùng | Bộ `vn-all.geo.json` của Highcharts, dữ liệu GADM, các gói npm "vietnam-map-34-provinces" dựng từ hai nguồn đó | Highsoft giữ bản quyền; GADM cấm dùng thương mại | Gói ghi MIT nhưng dữ liệu gốc không phải MIT |
+
 ## Chỉ tham khảo chức năng, không lấy mã
 ERPNext (GPL-3.0), OpenProject và bản BIM (GPL-3.0), OpenConstructionERP (AGPL-3.0), xeokit (AGPL-3.0).

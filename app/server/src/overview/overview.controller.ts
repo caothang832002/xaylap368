@@ -41,7 +41,8 @@ import { buildOverviewSupplement } from './overview-supplement.js';
 import { phaseCodeWhere } from '../projects/setup-queries.js';
 import { mapLimited } from './overview-concurrency.js';
 import { buildOverviewOutput } from './overview-output.js';
-import { provinceFromLocation, rankProvinces } from './province-ranking.js';
+import { projectProvince, rankProvinces } from './province-ranking.js';
+import { loadProvinceConfig } from '../projects/province-catalog.js';
 
 const OVERVIEW_CONCURRENCY = 4;
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
@@ -82,10 +83,11 @@ export class OverviewController {
     const unitFilter = await unitFilterProjects(this.prisma, khuVucId, doiId);
     if (unitFilter.invalid) throw new BadRequestException('Mã khu vực, đội không hợp lệ.');
     const phaseWhere = await phaseCodeWhere(this.prisma, giaiDoan);
-    const projects = await scoped.project.findMany({ where: unitFilter.ids ? { AND: [phaseWhere, { id: { in: [...unitFilter.ids] } }] } : phaseWhere, select: { id: true, code: true, name: true, location: true }, orderBy: { code: 'asc' } });
+    const projects = await scoped.project.findMany({ where: unitFilter.ids ? { AND: [phaseWhere, { id: { in: [...unitFilter.ids] } }] } : phaseWhere, select: { id: true, code: true, name: true, location: true, provinceCode: true }, orderBy: { code: 'asc' } });
     // GL-6b: với bộ công ty giả lập (20 dự án) tính tuần tự từng dự án chậm quá 2 giây — tính song song theo nhóm nhỏ (không
     // vượt số kết nối của Prisma), giữ nguyên thứ tự dự án. Chỉ đọc nên chạy song song không đổi số nào.
-    const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => ({ duAnId: project.id, ma: project.code, ten: project.name, tinh: provinceFromLocation(project.location), ...(await this.projectRow(scoped, me, project.id, settings)) }));
+    const provinces = await loadProvinceConfig(this.prisma);
+    const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => ({ duAnId: project.id, ma: project.code, ten: project.name, ...projectProvince(provinces, project.provinceCode, project.location), ...(await this.projectRow(scoped, me, project.id, settings)) }));
     return {
       ngay: settings.at,
       mocNhacBaoLanhNgay: settings.thresholds,

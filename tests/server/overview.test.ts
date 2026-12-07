@@ -260,17 +260,24 @@ describe.skipIf(!hasDatabase)('TQ-1: API tổng quan (PostgreSQL)', () => {
       const o = (await api(t.app, twoProjects).get(`/tong-quan?ngay=${AT}`).expect(200)).body as Overview & { theoTinh: { dong: { tinh: string | null; soDuAn: number; giaTriHopDong368: string; tyTrongPhanVan: number | null; duAnIds: string[] }[]; tongGiaTriHopDong368: string; soDuAnChuaRoTinh: number } };
       expect(o.theoTinh).toEqual({
         dong: [
-          { tinh: 'Nghệ An', soDuAn: 1, giaTriHopDong368: '1400000000', tyTrongPhanVan: 7368, duAnIds: [p1] },
-          { tinh: null, soDuAn: 1, giaTriHopDong368: '500000000', tyTrongPhanVan: 2631, duAnIds: [p2] },
+          // GD-14b: tên đọc từ Địa điểm khớp danh mục tỉnh thì có mã tỉnh và vùng bản đồ.
+          { tinh: 'Nghệ An', maTinh: 'NGHE_AN', maBanDo: 'NGHE_AN', soDuAn: 1, giaTriHopDong368: '1400000000', tyTrongPhanVan: 7368, duAnIds: [p1] },
+          { tinh: null, maTinh: null, maBanDo: null, soDuAn: 1, giaTriHopDong368: '500000000', tyTrongPhanVan: 2631, duAnIds: [p2] },
         ],
         tongGiaTriHopDong368: o.tong.giaTriHopDong368,
         soDuAnChuaRoTinh: 1,
+        soDuAnDocTuDiaDiem: 1,
       });
+      // GD-14b: trường tỉnh của dự án được ưu tiên hơn ô Địa điểm.
+      await t.prisma.project.update({ where: { id: p2 }, data: { provinceCode: 'HA_TINH' } });
+      const o2 = (await api(t.app, twoProjects).get(`/tong-quan?ngay=${AT}`).expect(200)).body as { theoTinh: { dong: { tinh: string | null; maBanDo: string | null; duAnIds: string[] }[]; soDuAnDocTuDiaDiem: number } };
+      expect(o2.theoTinh.dong.map((r) => [r.tinh, r.maBanDo, r.duAnIds])).toEqual([['Nghệ An', 'NGHE_AN', [p1]], ['Hà Tĩnh', 'HA_TINH', [p2]]]);
+      expect(o2.theoTinh.soDuAnDocTuDiaDiem).toBe(1);
       // Người ngoài dự án 1, 2 không thấy tỉnh, giá trị của các dự án đó.
       const outside = (await api(t.app, outsider).get(`/tong-quan?ngay=${AT}`).expect(200)).body as { theoTinh: { dong: { tinh: string | null; duAnIds: string[] }[] } };
       expect(outside.theoTinh.dong).toEqual([expect.objectContaining({ tinh: 'Hà Nội', duAnIds: [p3] })]);
     } finally {
-      await t.prisma.project.updateMany({ where: { id: { in: [p1, p2, p3] } }, data: { location: null } });
+      await t.prisma.project.updateMany({ where: { id: { in: [p1, p2, p3] } }, data: { location: null, provinceCode: null } });
     }
   });
 

@@ -297,6 +297,8 @@ model Project {
   /// M32-3 (docs/67 mục 3.2): khu vực (đơn vị KHU_VUC) và đội thi công (DOI_THI_CONG, thuộc khu vực đã chọn nếu có cả hai).
   regionUnitId           String?        @db.Uuid
   teamUnitId             String?        @db.Uuid
+  /// GD-14b (docs/60 mục 15.8): tỉnh, thành phố — mã trong cấu hình `danhMucTinh` (CHUA-DOI-CHIEU). Trống = Tổng quan đọc tỉnh từ ô Địa điểm.
+  provinceCode           String?
 
   regionUnit OrgUnit? @relation("ProjectRegionUnit", fields: [regionUnitId], references: [id])
   teamUnit   OrgUnit? @relation("ProjectTeamUnit", fields: [teamUnitId], references: [id])

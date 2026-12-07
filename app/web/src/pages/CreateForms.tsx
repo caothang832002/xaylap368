@@ -69,7 +69,7 @@ function CreateBox({ title, children }: { title: string; children: ReactNode }) 
 
 // ---------------------------------------------------------------- Dự án
 
-const PROJECT_EMPTY = { ma: '', ten: '', diaDiem: '', loaiCongTrinh: '', capCongTrinh: '', nguonVon: '', nguonVonChiTiet: '', chuDauTuId: '', banQuanLyId: '', tuVanGiamSatId: '', ngayQuyetDinhDauTu: '' };
+const PROJECT_EMPTY = { ma: '', ten: '', diaDiem: '', tinh: '', loaiCongTrinh: '', capCongTrinh: '', nguonVon: '', nguonVonChiTiet: '', chuDauTuId: '', banQuanLyId: '', tuVanGiamSatId: '', ngayQuyetDinhDauTu: '' };
 
 export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: string }) => void }) {
   const allowed = usePermission('DU_AN_SUA', null);
@@ -78,6 +78,8 @@ export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: s
   const funding = useLoad(() => api.get<{ danhSach: { ma: string; ten: string; nhom: string; dangDung: boolean }[] }>('/cau-hinh-nguon-von-chi-tiet'), []);
   // M32-6 (docs/67 mục 4.3 điểm 5, 6.6): ô mã dự án cảnh báo vàng ngay khi gõ mã không theo quy ước (cấu hình `maCongTrinh`).
   // Không đọc được quy ước thì không cảnh báo trước; máy chủ vẫn kiểm khi lưu (bắt buộc → lỗi, chỉ cảnh báo → trả `canhBaoMa`).
+  // GD-14b (docs/60 mục 15.8): tỉnh, thành phố theo danh mục cấu hình `danhMucTinh`. Không đọc được thì ẩn ô (máy chủ cũ).
+  const provinces = useLoad(() => api.get<{ danhSach: { ma: string; ten: string; dangDung: boolean }[] }>('/cau-hinh-danh-muc-tinh').catch(() => null), []);
   const convention = useLoad(() => api.get<ProjectCodeConvention>('/cau-hinh/ma-cong-trinh/quy-uoc').catch(() => null), []);
   const [f, setF] = useState(PROJECT_EMPTY);
   const [savedWarning, setSavedWarning] = useState<string | null>(null);
@@ -96,6 +98,15 @@ export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: s
       )}
       <Text label="Tên dự án" value={f.ten} onChange={set('ten')} />
       <Text label="Địa điểm" value={f.diaDiem} onChange={set('diaDiem')} />
+      {provinces.data && (
+        <Choice
+          label="Tỉnh, thành phố"
+          value={f.tinh}
+          onChange={set('tinh')}
+          options={provinces.data.danhSach.filter((x) => x.dangDung).map((x) => [x.ma, x.ten])}
+          empty="Chưa chọn"
+        />
+      )}
       <Text label="Loại công trình" value={f.loaiCongTrinh} onChange={set('loaiCongTrinh')} />
       <Choice label="Cấp công trình" value={f.capCongTrinh} onChange={set('capCongTrinh')} options={codes(['DAC_BIET', 'I', 'II', 'III', 'IV'])} empty="Chưa rõ" />
       {/* PL-13: nguồn vốn là đầu vào để gợi ý quy định áp dụng cho hợp đồng. */}
@@ -119,6 +130,7 @@ export function ProjectCreateForm({ onCreated }: { onCreated?: (project: { id: s
             ma: required(f.ma, 'mã dự án'),
             ten: required(f.ten, 'tên dự án'),
             diaDiem: orNull(f.diaDiem),
+            ...(f.tinh ? { tinh: f.tinh } : {}),
             loaiCongTrinh: orNull(f.loaiCongTrinh),
             capCongTrinh: orNull(f.capCongTrinh),
             nguonVon: orNull(f.nguonVon),

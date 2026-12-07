@@ -41,7 +41,7 @@ describe('GD-14: xếp hạng tỉnh theo giá trị hợp đồng 368', () => {
   });
 
   it('không có dự án: danh sách rỗng; tổng bằng 0 thì tỷ trọng là null', () => {
-    expect(rankProvinces([])).toEqual({ dong: [], tongGiaTriHopDong368: 0n, soDuAnChuaRoTinh: 0 });
+    expect(rankProvinces([])).toEqual({ dong: [], tongGiaTriHopDong368: 0n, soDuAnChuaRoTinh: 0, soDuAnDocTuDiaDiem: 0 }); // GD-14b thêm số đọc từ Địa điểm
     expect(rankProvinces([{ duAnId: 'a', tinh: 'Sơn La', giaTriHopDong368: 0n }]).dong[0]!.tyTrongPhanVan).toBeNull();
   });
 });

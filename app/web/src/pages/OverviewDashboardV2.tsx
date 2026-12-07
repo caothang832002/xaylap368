@@ -37,6 +37,7 @@ import {
 } from '../overview/dashboard-v2';
 import type { Overview } from '../overview/model';
 import { OverviewInsight } from '../overview/OverviewInsight';
+import { ProvinceMap } from '../overview/ProvinceMap';
 import type { OverviewSupplement } from '../overview/supplement-view';
 import type { Board as ReminderBoard } from '../reminders/model';
 import { href } from '../router';
@@ -273,17 +274,22 @@ export function OverviewDashboardV2({
             </ButtonLink>
           }
         >
-          <HorizontalBarChart
-            title="Giá trị hợp đồng 368 theo tỉnh"
-            items={provinceBars}
-            valueFormat="money"
-            empty={{
-              title: 'Chưa có dự án để xếp hạng theo tỉnh.',
-              hint: 'Tỉnh đọc từ ô Địa điểm của dự án (ví dụ "…, tỉnh Nghệ An").',
-            }}
-          />
+          {/* GD-14b: bản đồ tô màu theo tỉnh (có Hoàng Sa, Trường Sa) cạnh bảng xếp hạng */}
+          <div className="tq-tinh-luoi">
+            {overview.theoTinh && <ProvinceMap ranking={overview.theoTinh} />}
+            <HorizontalBarChart
+              title="Giá trị hợp đồng 368 theo tỉnh"
+              items={provinceBars}
+              valueFormat="money"
+              empty={{
+                title: 'Chưa có dự án để xếp hạng theo tỉnh.',
+                hint: 'Chọn tỉnh, thành phố ở trang dự án, hoặc ghi tỉnh trong ô Địa điểm (ví dụ "…, tỉnh Nghệ An").',
+              }}
+            />
+          </div>
           <p className="ui-chu-phu ui-chu-nho">
-            Xếp theo giá trị hợp đồng phần việc của 368 (cùng số với bảng dự án). Tỉnh đọc từ ô Địa điểm của dự án
+            Xếp theo giá trị hợp đồng phần việc của 368 (cùng số với bảng dự án). Tỉnh lấy từ ô Tỉnh, thành phố của dự án; dự án chưa
+            chọn thì đọc từ ô Địa điểm
             {overview.theoTinh && overview.theoTinh.soDuAnChuaRoTinh > 0
               ? `; ${overview.theoTinh.soDuAnChuaRoTinh} dự án chưa ghi tỉnh nằm ở nhóm "Chưa rõ tỉnh".`
               : '.'}

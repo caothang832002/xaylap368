@@ -1,5 +1,6 @@
 // M26-3 (docs/58 mục C.2): đọc cấu hình và sự kiện thật để tính bước khởi tạo. Không đánh dấu tay.
 import { BadRequestException } from '@nestjs/common';
+import { loadProvinceConfig } from './province-catalog.js';
 import { can, type UserContext } from '../access/user-context.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { normsOfVersion } from '../stock/norm-queries.js';
@@ -116,10 +117,10 @@ export async function buildSetupView(prisma: PrismaService, me: UserContext, pro
   const scoped = prisma.forUser(me);
   const project = await scoped.project.findUnique({
     where: { id: projectId },
-    select: { id: true, investorId: true, location: true, groupCode: true, fieldCode: true, phaseCode: true },
+    select: { id: true, investorId: true, location: true, groupCode: true, fieldCode: true, phaseCode: true, provinceCode: true },
   });
   if (!project) return null;
-  const [config, catalog, facts, waivers, followers] = await Promise.all([
+  const [config, catalog, facts, waivers, followers, provinces] = await Promise.all([
     loadStepConfig(prisma),
     loadCatalog(prisma),
     loadFacts(scoped, project),
@@ -129,6 +130,7 @@ export async function buildSetupView(prisma: PrismaService, me: UserContext, pro
       include: { user: { select: { id: true, fullName: true, username: true } } },
       orderBy: { createdAt: 'asc' },
     }),
+    loadProvinceConfig(prisma),
   ]);
   const duocSua = can(me, 'DU_AN_SUA', projectId);
   const nguoiNoiBo = duocSua
@@ -142,7 +144,9 @@ export async function buildSetupView(prisma: PrismaService, me: UserContext, pro
   return {
     ...assembleSetup(config, facts, projectId, waivers),
     danhMuc: catalog,
-    thongTin: { nhom: project.groupCode, linhVuc: project.fieldCode, giaiDoan: project.phaseCode },
+    // GD-14b: tỉnh, thành phố của dự án (danh mục cấu hình `danhMucTinh`, CHUA-DOI-CHIEU).
+    danhMucTinh: provinces.danhSach.map((item) => ({ ma: item.ma, ten: item.ten, dangDung: item.dangDung })),
+    thongTin: { nhom: project.groupCode, linhVuc: project.fieldCode, giaiDoan: project.phaseCode, tinh: project.provinceCode },
     nguoiTheoDoi: followers.map((row) => ({ id: row.id, nguoiDungId: row.userId, hoTen: row.user.fullName, tenDangNhap: row.user.username })),
     nguoiNoiBo,
     duocSua,

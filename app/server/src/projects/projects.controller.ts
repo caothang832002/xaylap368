@@ -16,6 +16,7 @@ import { onProjectPhaseChanged } from '../chat/chat-groups.js';
 import { syncProjectEnd } from '../doc-store/lifecycle.js';
 import { assertProjectClassifiers, loadCatalog } from './setup-queries.js';
 import { defaultLifecycleConfig, LIFECYCLE_SETTING_KEY, LifecycleConfigInput, lifecycleConfigOf, lifecycleView, type LifecycleConfig } from './lifecycle-steps.js';
+import { DEFAULT_PROVINCE_CONFIG, PROVINCE_NOTE, PROVINCE_SETTING_KEY, ProvinceConfigInput, loadProvinceConfig as provinceConfig, resolveProvince } from './province-catalog.js';
 import { PROJECT_CODE_SETTING_KEY, projectCodeConventionOf, projectCodeWarning } from '../config-templates/project-code.js';
 
 /** GD-13 (docs/60 mục 15.8): cấu hình các bước vòng đời dự án (mặc định khi chưa có hoặc hỏng). */
@@ -49,6 +50,8 @@ const projectFields = {
   viDoCongTruong: z.string().regex(/^-?\d{1,2}(\.\d{1,6})?$/, 'Vĩ độ công trường không hợp lệ.').nullable().optional(),
   kinhDoCongTruong: z.string().regex(/^-?\d{1,3}(\.\d{1,6})?$/, 'Kinh độ công trường không hợp lệ.').nullable().optional(),
   banKinhCongTruongM: z.number().int().min(50, 'Bán kính công trường tối thiểu 50 m.').max(500_000).optional(),
+  /** GD-14b: mã tỉnh, thành phố trong cấu hình `danhMucTinh`. Null = xóa (Tổng quan đọc lại tỉnh từ ô Địa điểm). */
+  tinh: z.string().trim().regex(/^[A-Z0-9_]{1,30}$/, 'Mã tỉnh không hợp lệ.').nullable().optional(),
 };
 
 const CreateProjectInput = z.object({ ma: z.string().min(1).max(50), ...projectFields });
@@ -149,8 +152,9 @@ export class ProjectsController {
     await this.assertPartnersUsable(input);
     await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, null);
+    const province = resolveProvince(await provinceConfig(this.prisma), input.tinh, null);
     const project = await this.prisma.forUser(me).$transaction(async (tx) => {
-      const created = await tx.project.create({ data: { code: input.ma, ...projectData(input), ...funding, name: input.ten } });
+      const created = await tx.project.create({ data: { code: input.ma, ...projectData(input), ...funding, ...province, name: input.ten } });
       await seedMissingDossierFolders(tx as never, created.id, me.userId);
       return created;
     });
@@ -168,7 +172,8 @@ export class ProjectsController {
     await this.assertPartnersUsable(input);
     await assertProjectClassifiers(this.prisma, input);
     const funding = resolveFunding(await fundingDetailConfig(this.prisma), input, current);
-    const updated = await this.prisma.forUser(me).project.update({ where: { id }, data: { ...projectData(input), ...funding } });
+    const province = resolveProvince(await provinceConfig(this.prisma), input.tinh, current.provinceCode);
+    const updated = await this.prisma.forUser(me).project.update({ where: { id }, data: { ...projectData(input), ...funding, ...province } });
     if (input.giaiDoan !== undefined) {
       await onProjectPhaseChanged(this.prisma, id, me.userId);
       // M28-2c (docs/61 mục 4.4): mốc kết thúc dự án cho thời hạn lưu hồ sơ.
@@ -201,6 +206,30 @@ export class ProjectsController {
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: FUNDING_DETAIL_SETTING_KEY }, create: { key: FUNDING_DETAIL_SETTING_KEY, value }, update: { value } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: FUNDING_DETAIL_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
+    });
+    return value;
+  }
+
+  // ---------------------------------------------------------------- GD-14b: danh mục tỉnh, thành phố
+
+  @Get('cau-hinh-danh-muc-tinh')
+  async getProvinces() {
+    return { ...(await provinceConfig(this.prisma)), macDinh: DEFAULT_PROVINCE_CONFIG, ghiChuPhapLy: PROVINCE_NOTE };
+  }
+
+  /** Cần quyền DU_AN_SUA toàn công ty. Mục đã có dự án dùng: không xóa được (chỉ đổi tên hoặc ngừng dùng). */
+  @Put('cau-hinh-danh-muc-tinh')
+  async putProvinces(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'DU_AN_SUA', null);
+    const before = await provinceConfig(this.prisma);
+    const value = parseInput(ProvinceConfigInput, body);
+    const used = await this.prisma.project.findMany({ where: { provinceCode: { not: null } }, distinct: ['provinceCode'], select: { provinceCode: true } });
+    for (const { provinceCode: code } of used) {
+      if (!value.danhSach.some((x) => x.ma === code)) throw new BadRequestException(`Không bỏ được tỉnh "${code}" vì đã có dự án dùng. Hãy đặt "ngừng dùng".`);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.appSetting.upsert({ where: { key: PROVINCE_SETTING_KEY }, create: { key: PROVINCE_SETTING_KEY, value }, update: { value } });
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: PROVINCE_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
     });
     return value;
   }

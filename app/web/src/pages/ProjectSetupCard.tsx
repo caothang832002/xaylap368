@@ -27,7 +27,9 @@ interface SetupView {
   buoc: SetupStep[];
   an: { ma: string; ten: string; lyDo: string }[];
   danhMuc: { nhom: CatalogItem[]; linhVuc: CatalogItem[]; giaiDoan: CatalogItem[] };
-  thongTin: { nhom: string | null; linhVuc: string | null; giaiDoan: string | null };
+  thongTin: { nhom: string | null; linhVuc: string | null; giaiDoan: string | null; tinh?: string | null };
+  /** GD-14b: danh mục tỉnh, thành phố (cấu hình `danhMucTinh`). Bản máy chủ cũ không có. */
+  danhMucTinh?: (CatalogItem & { dangDung: boolean })[];
   nguoiTheoDoi: { id: string; nguoiDungId: string; hoTen: string; tenDangNhap: string }[];
   nguoiNoiBo: { id: string; hoTen: string; tenDangNhap: string }[] | null;
   duocSua: boolean;
@@ -159,14 +161,17 @@ function ExtraInfo({ projectId, data, onChange }: { projectId: string; data: Set
   const [nhom, setNhom] = useState(data.thongTin.nhom ?? '');
   const [linhVuc, setLinhVuc] = useState(data.thongTin.linhVuc ?? '');
   const [giaiDoan, setGiaiDoan] = useState(data.thongTin.giaiDoan ?? '');
+  const [tinh, setTinh] = useState(data.thongTin.tinh ?? '');
   const [followers, setFollowers] = useState(data.nguoiTheoDoi.map((row) => row.nguoiDungId));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     setNhom(data.thongTin.nhom ?? '');
     setLinhVuc(data.thongTin.linhVuc ?? '');
     setGiaiDoan(data.thongTin.giaiDoan ?? '');
+    setTinh(data.thongTin.tinh ?? '');
     setFollowers(data.nguoiTheoDoi.map((row) => row.nguoiDungId));
   }, [data]);
+  const provinces = data.danhMucTinh;
   const options = (items: CatalogItem[], value: string) => (
     <>
       <option value="">Chưa chọn</option>
@@ -181,6 +186,16 @@ function ExtraInfo({ projectId, data, onChange }: { projectId: string; data: Set
           <SelectInput label="Nhóm" value={nhom} onChange={(e) => setNhom(e.target.value)}>{options(data.danhMuc.nhom, nhom)}</SelectInput>
           <SelectInput label="Lĩnh vực" value={linhVuc} onChange={(e) => setLinhVuc(e.target.value)}>{options(data.danhMuc.linhVuc, linhVuc)}</SelectInput>
           <SelectInput label="Giai đoạn" value={giaiDoan} onChange={(e) => setGiaiDoan(e.target.value)}>{options(data.danhMuc.giaiDoan, giaiDoan)}</SelectInput>
+          {provinces && (
+            <SelectInput
+              label="Tỉnh, thành phố"
+              hint="Dùng cho thẻ Dự án theo tỉnh và bản đồ ở Tổng quan. Để trống thì tỉnh đọc từ ô Địa điểm."
+              value={tinh}
+              onChange={(e) => setTinh(e.target.value)}
+            >
+              {options(provinces.filter((item) => item.dangDung || item.ma === tinh), tinh)}
+            </SelectInput>
+          )}
           {data.nguoiNoiBo && (
             <SelectInput
               label="Người theo dõi"
@@ -197,7 +212,12 @@ function ExtraInfo({ projectId, data, onChange }: { projectId: string; data: Set
             onClick={async () => {
               setError(null);
               try {
-                await api.patch(`/du-an/${projectId}`, { nhom: nhom || null, linhVuc: linhVuc || null, giaiDoan: giaiDoan || null });
+                await api.patch(`/du-an/${projectId}`, {
+                  nhom: nhom || null,
+                  linhVuc: linhVuc || null,
+                  giaiDoan: giaiDoan || null,
+                  ...(provinces ? { tinh: tinh || null } : {}),
+                });
                 await api.put(`/du-an/${projectId}/nguoi-theo-doi`, { nguoiDungIds: followers });
                 onChange();
               } catch (e) {
@@ -213,6 +233,7 @@ function ExtraInfo({ projectId, data, onChange }: { projectId: string; data: Set
           <dt>Nhóm</dt><dd>{labelOf(data.danhMuc.nhom, data.thongTin.nhom)}</dd>
           <dt>Lĩnh vực</dt><dd>{labelOf(data.danhMuc.linhVuc, data.thongTin.linhVuc)}</dd>
           <dt>Giai đoạn</dt><dd>{labelOf(data.danhMuc.giaiDoan, data.thongTin.giaiDoan)}</dd>
+          {provinces && (<><dt>Tỉnh, thành phố</dt><dd>{labelOf(provinces, data.thongTin.tinh ?? null)}</dd></>)}
           <dt>Người theo dõi</dt>
           <dd>{data.nguoiTheoDoi.length ? data.nguoiTheoDoi.map((row) => row.hoTen).join(', ') : 'Chưa chọn'}</dd>
         </dl>
