@@ -38,3 +38,26 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* GD-14: ô Nhận định của trợ lý */
+.tq-nhan-dinh {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-2);
+}
+.tq-nhan-dinh-nhan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-2);
+  margin: 0;
+}
+.tq-nhan-dinh-chu {
+  margin: 0;
+  white-space: pre-line;
+}
+.tq-nhan-dinh-nut {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-2);
+}

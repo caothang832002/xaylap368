@@ -24,7 +24,7 @@ import type {
 import { formatCompactMoney, formatFullMoney, toBigIntValue } from '../components/ui';
 import { kindLabel, sourcePath as reminderSourcePath, type Board as ReminderBoard } from '../reminders/model';
 import { href } from '../router';
-import { needsAttention, type OverviewProject } from './model';
+import { needsAttention, type OverviewProject, type ProvinceRanking } from './model';
 import { diaryStatusLabel, diaryStatusTone, monthLabel, type CashMonthView, type DiaryProjectRow, type OverviewSupplement } from './supplement-view';
 
 export interface ProjectListItem {
@@ -494,6 +494,25 @@ export function buildDueTaskItems(
       completed: completedIds.has(id),
       href: rawPath ? href(rawPath) : href('nhac-han'),
       meta,
+    };
+  });
+}
+
+/**
+ * GD-14 (docs/60 mục 15.8): thanh ngang "Dự án theo tỉnh" — đúng thứ tự và số máy chủ đã cộng (không tính lại); nhóm "Chưa rõ tỉnh"
+ * tô màu trung tính. Một dự án thì bấm mở dự án đó, nhiều dự án thì mở danh sách dự án.
+ */
+export function buildProvinceBars(ranking: ProvinceRanking | null | undefined, limit = 10): HorizontalBarItem[] {
+  if (!ranking || !Array.isArray(ranking.dong)) return [];
+  return ranking.dong.slice(0, limit).map((row) => {
+    const share = row.tyTrongPhanVan === null ? '' : ` · ${(row.tyTrongPhanVan / 100).toFixed(1).replace('.', ',')}%`;
+    return {
+      key: row.tinh ?? '__chua-ro__',
+      label: row.tinh ?? 'Chưa rõ tỉnh',
+      value: row.giaTriHopDong368,
+      sublabel: `${row.soDuAn} dự án${share}`,
+      color: row.tinh === null ? 'nhap' : 'chinh',
+      href: row.duAnIds.length === 1 ? href(`du-an/${row.duAnIds[0]}`) : href('du-an'),
     };
   });
 }

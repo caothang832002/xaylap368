@@ -27,6 +27,7 @@ import {
   buildInvestorDebtBars,
   buildMonthlyTrendChart,
   buildProjectStatusDonut,
+  buildProvinceBars,
   buildRecentProjects,
   type CompanyDebtReport,
   type CompanyOutputPlanReport,
@@ -35,6 +36,7 @@ import {
   type RecentProjectRow,
 } from '../overview/dashboard-v2';
 import type { Overview } from '../overview/model';
+import { OverviewInsight } from '../overview/OverviewInsight';
 import type { OverviewSupplement } from '../overview/supplement-view';
 import type { Board as ReminderBoard } from '../reminders/model';
 import { href } from '../router';
@@ -97,6 +99,7 @@ export function OverviewDashboardV2({
   const donut = buildProjectStatusDonut(overview.duAn, projectList, phases);
   const investorDebtBars = buildInvestorDebtBars(debt, allowedProjectIds);
   const recentProjects = buildRecentProjects(overview.duAn, projectList, supplement?.nhatKy.duAn, phases);
+  const provinceBars = buildProvinceBars(overview.theoTinh);
   const dueTasks = buildDueTaskItems(reminderBoard, overview.duAn, allowedProjectIds, checkedSet);
 
   const recentColumns: Column<RecentProjectRow>[] = [
@@ -257,6 +260,38 @@ export function OverviewDashboardV2({
               ? 'Phân theo giai đoạn dự án đang cấu hình. Bấm một nhóm để lọc hoặc mở danh sách dự án.'
               : 'Phân theo tình trạng theo dõi của các dự án bạn được xem. Bấm một nhóm để mở danh sách gốc.'}
           </p>
+        </Card>
+      </div>
+
+      {/* GD-14: Dự án theo tỉnh (máy chủ cộng giá trị hợp đồng 368 theo tỉnh) + Nhận định của trợ lý cạnh biểu đồ */}
+      <div className="ui-tq-luoi-chinh">
+        <Card
+          title="Dự án theo tỉnh"
+          actions={
+            <ButtonLink href={href('du-an')} variant="chu" small>
+              Mở danh sách dự án
+            </ButtonLink>
+          }
+        >
+          <HorizontalBarChart
+            title="Giá trị hợp đồng 368 theo tỉnh"
+            items={provinceBars}
+            valueFormat="money"
+            empty={{
+              title: 'Chưa có dự án để xếp hạng theo tỉnh.',
+              hint: 'Tỉnh đọc từ ô Địa điểm của dự án (ví dụ "…, tỉnh Nghệ An").',
+            }}
+          />
+          <p className="ui-chu-phu ui-chu-nho">
+            Xếp theo giá trị hợp đồng phần việc của 368 (cùng số với bảng dự án). Tỉnh đọc từ ô Địa điểm của dự án
+            {overview.theoTinh && overview.theoTinh.soDuAnChuaRoTinh > 0
+              ? `; ${overview.theoTinh.soDuAnChuaRoTinh} dự án chưa ghi tỉnh nằm ở nhóm "Chưa rõ tỉnh".`
+              : '.'}
+          </p>
+        </Card>
+
+        <Card title="Nhận định của trợ lý">
+          <OverviewInsight projectId={singleProjectId} />
         </Card>
       </div>
 

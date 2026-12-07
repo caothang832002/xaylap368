@@ -68,6 +68,22 @@ export interface Overview {
   /** Tổng các dự án người xem được thấy; số nào có dự án không cộng được thì ghi ở `soDuAnKhongCong`. */
   tong: { [K in OverviewKey]: NonNullable<OverviewNumbers[K]> } & { soDuAnKhongCong: Partial<Record<OverviewKey, number>> };
   ghiChu: string[];
+  /** GD-14: xếp hạng tỉnh theo giá trị hợp đồng phần 368 do máy chủ cộng (tinh null = "Chưa rõ tỉnh"). Bản máy chủ cũ không có. */
+  theoTinh?: ProvinceRanking;
+}
+
+export interface ProvinceRankingRow {
+  tinh: string | null;
+  soDuAn: number;
+  giaTriHopDong368: string;
+  tyTrongPhanVan: number | null;
+  duAnIds: string[];
+}
+
+export interface ProvinceRanking {
+  dong: ProvinceRankingRow[];
+  tongGiaTriHopDong368: string;
+  soDuAnChuaRoTinh: number;
 }
 
 /**
