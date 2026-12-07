@@ -24,7 +24,7 @@ import type { MainContract } from '../../output/output-actual-queries.js';
 import { contractShare, loadContractFacts, todayIso } from '../../output/output-actual-queries.js';
 import { loadSummaries } from '../../payments/payment-summary-queries.js';
 import { afterCutoff, openingAnnual } from '../../projects/opening-balance-calc.js';
-import { loadApprovedOpenings } from '../../projects/opening-balances.controller.js';
+import { loadApprovedOpenings, openingAllocated } from '../../projects/opening-balances.controller.js';
 import { CONSTRUCTION_PHASE_CODE } from '../../projects/setup.js';
 import {
   buildSourceApiPath,
@@ -245,6 +245,9 @@ export async function loadProject(ctx: ReportRunContext, project: ProjectRow, p:
     figures.advanceIn = addSplit(figures.advanceIn, add.advanceIn);
     figures.advanceOut = addSplit(figures.advanceOut, add.advanceOut);
     figures.collected += add.collected;
+    // M32-16f: tiền thu sau ngày chốt (đến ngày báo cáo) đã phân bổ vào nợ phiếu giá đầu kỳ — trừ khỏi nợ (phần của 368, không chia lại).
+    const paidOpening = await openingAllocated(ctx.scoped, opening.id, { toIso: p.toIso });
+    figures.collected += paidOpening.amount;
     if (collect) {
       const rec = (giaTri: Money, dienGiai: string) => ({ id: opening.id, loai: 'SO_DAU_KY', soHieu: `Số đầu kỳ đến ${opening.cutoffIso.split('-').reverse().join('/')}`, ngay: opening.cutoffIso, dienGiai, giaTri, path: `du-an/${project.id}/so-dau-ky` });
       const pair = (beforeCol: string, inCol: string, totalCol: string | null, s: { before: Money; inYear: Money }, what: string) => {
@@ -259,6 +262,9 @@ export async function loadProject(ctx: ReportRunContext, project: ProjectRow, p:
       if (add.advanceOut.inYear) collect('huTrongNam', rec(add.advanceOut.inYear, 'Hoàn ứng trong năm — số đầu kỳ'));
       const unpaid = add.revenue.before + add.revenue.inYear - add.collected;
       if (unpaid) collect('noPhieuGia', rec(unpaid, 'Nợ trên phiếu giá tại ngày chốt — số đầu kỳ'));
+      for (const r of paidOpening.rows) {
+        collect('noPhieuGia', { id: r.cashEntryId, loai: 'THU_CHI', soHieu: r.documentRef, ngay: r.dateIso, dienGiai: 'Tiền thu sau ngày chốt trả nợ phiếu giá đầu kỳ', giaTri: -r.amount, path: `du-an/${project.id}/so-dau-ky` });
+      }
     }
   }
 

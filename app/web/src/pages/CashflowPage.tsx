@@ -20,6 +20,7 @@ import {
   INVOICE_KIND_LABELS,
   mergeAllocation,
   OBLIGATION_LABELS,
+  openingTarget,
   OBLIGATION_TONE,
   RECORD_STATE_LABELS,
   RECORD_STATE_TONE,
@@ -409,11 +410,13 @@ export function CashTab({ contract, projectId }: TabProps) {
   const targets = [
     ...(invoices.data ?? []).filter((i) => i.kind !== 'DIEU_CHINH' && i.trangThai === 'HIEU_LUC').map((i) => ({ value: `hd:${i.id}`, text: `Hóa đơn ${i.series} – ${i.number} (còn ${formatMoney(i.conLai ?? '0')} đ)` })),
     ...(summary.data?.kyThanhToan ?? []).filter((p) => p.giaTri !== null).map((p) => ({ value: `ky:${p.id}`, text: `Kỳ thanh toán ${p.periodNo} (còn ${formatMoney(p.conLai)} đ)` })),
+    // M32-16f: nợ trên phiếu giá đầu kỳ (phiếu giá trước khi dùng phần mềm) — chỉ tiền thu sau ngày chốt.
+    ...(summary.data?.noDauKy ? [openingTarget(summary.data.noDauKy)] : []),
   ];
   // M15-4: nhãn trạng thái kế toán của từng lần thu, chi.
   const cashAccounting = useAccountingStatuses('THU_CHI', (entries.data ?? []).map((e) => e.id));
   const targetName = (a: CashEntry['allocations'][number]) =>
-    a.invoiceId ? `hóa đơn số ${invoices.data?.find((i) => i.id === a.invoiceId)?.number ?? '?'}` : `kỳ ${summary.data?.kyThanhToan.find((p) => p.id === a.paymentPeriodId)?.periodNo ?? '?'}`;
+    a.invoiceId ? `hóa đơn số ${invoices.data?.find((i) => i.id === a.invoiceId)?.number ?? '?'}` : a.paymentPeriodId ? `kỳ ${summary.data?.kyThanhToan.find((p) => p.id === a.paymentPeriodId)?.periodNo ?? '?'}` : 'nợ phiếu giá đầu kỳ';
   const columns: Column<CashEntry>[] = [
     { key: 'ngay', header: 'Ngày', render: (e) => formatDate(e.date) },
     { key: 'chung-tu', header: 'Chứng từ', wide: true, render: (e) => `${e.documentRef}${e.note ? ` — ${e.note}` : ''}` },
@@ -511,7 +514,7 @@ function AllocateForm({ entries, targets, onDone }: { entries: CashEntry[]; targ
             <option key={e.id} value={e.id}>{`${formatDate(e.date)} · ${e.documentRef} (chưa phân bổ ${formatMoney(e.chuaPhanBo)} đ)`}</option>
           ))}
         </SelectInput>
-        <TargetSelect label="Phân bổ vào" value={dich} onChange={setDich} targets={targets} empty="— chọn hóa đơn hoặc kỳ —" />
+        <TargetSelect label="Phân bổ vào" value={dich} onChange={setDich} targets={targets} empty="— chọn hóa đơn, kỳ hoặc nợ đầu kỳ —" />
         <TextInput label="Số tiền phân bổ (đồng)" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} hint={entry ? `Tối đa ${formatMoney(entry.chuaPhanBo)} đ` : undefined} />
         <ActionButton
           action={async () => {

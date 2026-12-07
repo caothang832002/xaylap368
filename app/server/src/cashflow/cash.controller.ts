@@ -16,10 +16,13 @@ import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { allocationProblems, obligationState, type AllocationRow } from './cashflow-calc.js';
+import { openingAllocationProblems } from '../projects/opening-balance-calc.js';
+import { openingAllocated } from '../projects/opening-balances.controller.js';
 import { cashflowContract, entryView, invoiceView, loadLedger, syncInvoiceObligations, type CashflowContract } from './cashflow-queries.js';
 
 const zPositive = zMoney.refine((v) => v > 0n, 'Số tiền phải lớn hơn 0.');
-const AllocationInput = z.object({ hoaDonId: zUuid.optional(), kyThanhToanId: zUuid.optional(), soTien: zMoney });
+// M32-16f: `noDauKyId` = số liệu đầu kỳ (đã duyệt) của dự án — phân bổ tiền thu sau ngày chốt vào nợ trên phiếu giá đầu kỳ.
+const AllocationInput = z.object({ hoaDonId: zUuid.optional(), kyThanhToanId: zUuid.optional(), noDauKyId: zUuid.optional(), soTien: zMoney });
 const zAllocations = z.array(AllocationInput).max(200);
 const CashInput = z.object({
   ngay: zDate,
@@ -34,7 +37,8 @@ const AllocateInput = z.object({ phanBo: zAllocations });
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.') });
 
 type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
-const toRows = (input: z.infer<typeof zAllocations>): AllocationRow[] => input.map((a) => ({ invoiceId: a.hoaDonId ?? null, paymentPeriodId: a.kyThanhToanId ?? null, amount: a.soTien }));
+const toRows = (input: z.infer<typeof zAllocations>): AllocationRow[] => input.map((a) => ({ invoiceId: a.hoaDonId ?? null, paymentPeriodId: a.kyThanhToanId ?? null, openingBalanceId: a.noDauKyId ?? null, amount: a.soTien }));
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 @Controller()
 export class CashController {
@@ -67,12 +71,12 @@ export class CashController {
     const created = await scoped.$transaction(async (tx) => {
       // M15-3 (docs/51 mục M15.4, FIN-03): ngày thu chi trong tháng đã khóa kỳ quản trị thì không ghi.
       await assertPeriodsOpen(tx, [input.ngay], 'ghi');
-      await this.lockAndCheck(tx, contract, null, input.soTien, rows, input.kyThanhToanId ?? null);
+      await this.lockAndCheck(tx, contract, null, input.soTien, rows, input.kyThanhToanId ?? null, isoDay(input.ngay));
       const entry = await tx.cashEntry.create({
         data: {
           projectId: contract.projectId, contractId: contract.id, direction: contract.direction === 'NHAN_THAU' ? 'THU' : 'CHI', date: input.ngay, amount: input.soTien, partnerId,
           paymentPeriodId: input.kyThanhToanId ?? null, documentRef: input.chungTu, note: input.ghiChu || null, createdById: me.userId,
-          allocations: { create: rows.map((r) => ({ projectId: contract.projectId, contractId: contract.id, invoiceId: r.invoiceId, paymentPeriodId: r.paymentPeriodId, amount: r.amount, createdById: me.userId })) },
+          allocations: { create: rows.map((r) => ({ projectId: contract.projectId, contractId: contract.id, invoiceId: r.invoiceId, paymentPeriodId: r.paymentPeriodId, openingBalanceId: r.openingBalanceId ?? null, amount: r.amount, createdById: me.userId })) },
         },
       });
       // M15-1 (docs/51 mục M15.4): thu chi vào hộp thư đi kế toán trong cùng giao dịch.
@@ -93,11 +97,11 @@ export class CashController {
     const rows = toRows(parseInput(AllocateInput, body).phanBo);
     await scoped.$transaction(async (tx) => {
       await assertPeriodsOpen(tx, [entry.date], 'sửa phân bổ của'); // M15-3
-      await this.lockAndCheck(tx, contract, id, entry.amount, rows, null);
+      await this.lockAndCheck(tx, contract, id, entry.amount, rows, null, isoDay(entry.date));
       const before = await tx.cashAllocation.findMany({ where: { cashEntryId: id } });
       await tx.cashAllocation.deleteMany({ where: { cashEntryId: id } });
-      await tx.cashAllocation.createMany({ data: rows.map((r) => ({ projectId: entry.projectId, contractId: entry.contractId, cashEntryId: id, invoiceId: r.invoiceId, paymentPeriodId: r.paymentPeriodId, amount: r.amount, createdById: me.userId })) });
-      await writeAudit(tx, { entityType: 'CashEntry', entityId: id, action: 'PHAN_BO', projectId: entry.projectId, userId: me.userId, before: { phanBo: before.map((b) => ({ invoiceId: b.invoiceId, paymentPeriodId: b.paymentPeriodId, amount: b.amount })) }, after: { phanBo: rows } });
+      await tx.cashAllocation.createMany({ data: rows.map((r) => ({ projectId: entry.projectId, contractId: entry.contractId, cashEntryId: id, invoiceId: r.invoiceId, paymentPeriodId: r.paymentPeriodId, openingBalanceId: r.openingBalanceId ?? null, amount: r.amount, createdById: me.userId })) });
+      await writeAudit(tx, { entityType: 'CashEntry', entityId: id, action: 'PHAN_BO', projectId: entry.projectId, userId: me.userId, before: { phanBo: before.map((b) => ({ invoiceId: b.invoiceId, paymentPeriodId: b.paymentPeriodId, openingBalanceId: b.openingBalanceId, amount: b.amount })) }, after: { phanBo: rows } });
     });
     return this.result(scoped, id);
   }
@@ -116,7 +120,7 @@ export class CashController {
       await tx.cashAllocation.deleteMany({ where: { cashEntryId: id } });
       await tx.cashEntry.update({ where: { id }, data: { cancelledAt: new Date(), cancelReason: lyDo, cancelledById: me.userId } });
       await syncAccountingDocument(tx as unknown as ScopedPrisma, 'THU_CHI', id, me.userId);
-      await writeAudit(tx, { entityType: 'CashEntry', entityId: id, action: 'HUY', projectId: entry.projectId, userId: me.userId, before: { trangThai: 'HIEU_LUC', phanBo: before.map((b) => ({ invoiceId: b.invoiceId, paymentPeriodId: b.paymentPeriodId, amount: b.amount })) }, after: { trangThai: 'DA_HUY', lyDo } });
+      await writeAudit(tx, { entityType: 'CashEntry', entityId: id, action: 'HUY', projectId: entry.projectId, userId: me.userId, before: { trangThai: 'HIEU_LUC', phanBo: before.map((b) => ({ invoiceId: b.invoiceId, paymentPeriodId: b.paymentPeriodId, openingBalanceId: b.openingBalanceId, amount: b.amount })) }, after: { trangThai: 'DA_HUY', lyDo } });
     });
     return this.result(scoped, id);
   }
@@ -139,9 +143,19 @@ export class CashController {
     const sum = (values: bigint[]) => values.reduce((a, b) => a + b, 0n);
     const cashTotal = sum(ledger.liveEntries.map((e) => e.amount));
     const allocated = sum(ledger.allocations.map((a) => a.amount));
+    // M32-16f: nợ trên phiếu giá đầu kỳ của dự án (đích phân bổ tiền thu sau ngày chốt) — chỉ hợp đồng nhận thầu, số đầu kỳ đã duyệt.
+    let noDauKy: { id: string; ngayChot: string; noPhieuGia: bigint; daPhanBo: bigint; conLai: bigint } | null = null;
+    if (contract.direction === 'NHAN_THAU') {
+      const opening = await scoped.projectOpeningBalance.findUnique({ where: { projectId: contract.projectId } });
+      if (opening?.status === 'DA_DUYET' && opening.unpaidOnInvoices > 0n) {
+        const done = await openingAllocated(scoped, opening.id);
+        noDauKy = { id: opening.id, ngayChot: isoDay(opening.cutoffDate), noPhieuGia: opening.unpaidOnInvoices, daPhanBo: done.amount, conLai: opening.unpaidOnInvoices - done.amount };
+      }
+    }
     return {
       contractId: contract.id,
       chieu: contract.direction === 'NHAN_THAU' ? 'THU' : 'CHI',
+      noDauKy,
       daNghiemThu: sum(events.map((e) => e.amount)),
       nghiaVuHoaDon: {
         soChoLap: states.filter((x) => x.s.trangThai === 'CHO_LAP').length,
@@ -168,11 +182,23 @@ export class CashController {
   }
 
   /** Khóa dòng hợp đồng (hai người cùng phân bổ phải xếp hàng), nạp lại sổ rồi kiểm tra bộ phân bổ mới. */
-  private async lockAndCheck(tx: Tx, contract: CashflowContract, entryId: string | null, entryAmount: bigint, rows: AllocationRow[], periodRef: string | null): Promise<void> {
+  private async lockAndCheck(tx: Tx, contract: CashflowContract, entryId: string | null, entryAmount: bigint, rows: AllocationRow[], periodRef: string | null, entryDateIso: string): Promise<void> {
     await tx.$queryRaw`SELECT id FROM "Contract" WHERE id = ${contract.id}::uuid FOR UPDATE`;
     const ledger = await loadLedger(tx as unknown as ScopedPrisma, contract.id);
     if (periodRef && !ledger.periodRows.some((p) => p.id === periodRef && p.status !== 'HUY')) throw new BadRequestException('Không tìm thấy kỳ thanh toán (chưa hủy) của hợp đồng này.');
     const problems = allocationProblems({ entryAmount, proposed: rows, others: ledger.allocations.filter((a) => a.cashEntryId !== entryId), invoices: ledger.invoices, periods: ledger.periods });
+    if (!problems.length && rows.some((r) => r.openingBalanceId)) {
+      // M32-16f: nợ đầu kỳ là của cả dự án (nhiều hợp đồng cùng trả được) — khóa dòng số đầu kỳ để hai lần phân bổ cùng lúc không vượt nợ.
+      await tx.$queryRaw`SELECT id FROM "ProjectOpeningBalance" WHERE "projectId" = ${contract.projectId}::uuid FOR UPDATE`;
+      const opening = await tx.projectOpeningBalance.findUnique({ where: { projectId: contract.projectId }, select: { id: true, projectId: true, status: true, cutoffDate: true, unpaidOnInvoices: true } });
+      const others = opening ? await openingAllocated(tx, opening.id, entryId ? { excludeEntryId: entryId } : {}) : { amount: 0n };
+      problems.push(...openingAllocationProblems({
+        rows,
+        entry: { projectId: contract.projectId, direction: contract.direction === 'NHAN_THAU' ? 'THU' : 'CHI', dateIso: entryDateIso },
+        opening: opening ? { ...opening, cutoffIso: isoDay(opening.cutoffDate) } : null,
+        otherAllocated: others.amount,
+      }));
+    }
     if (problems.length) throw new BadRequestException({ message: 'Phân bổ chưa hợp lệ.', chiTiet: problems });
   }
 

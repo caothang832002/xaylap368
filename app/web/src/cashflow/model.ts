@@ -1,7 +1,7 @@
 // M5-3 (docs/44 mục 5): kiểu dữ liệu và hàm thuần của màn hình dòng tiền. Tiền là chuỗi số nguyên đồng từ máy chủ; giao diện
 // KHÔNG tự tính tiền (thuế, công nợ, tuổi nợ, phần của 368 đều do máy chủ tính) — chỉ kiểm dạng nhập rồi gửi đi (docs/40 mục 4.2).
 import type { Tone } from '../components/ui';
-import { parsePercentBp } from '../format';
+import { formatDate, formatMoney, parsePercentBp } from '../format';
 import { parseMoneyInput } from '../payments/model';
 
 export const CASHFLOW_TABS = [
@@ -22,6 +22,8 @@ export interface Summary {
   hoaDon: { soHoaDon: number; truocThue: string; thue: string; tong: string };
   thuChi: { soLan: number; tong: string; daPhanBo: string; chuaPhanBo: string };
   kyThanhToan: { id: string; periodNo: number; status: string; giaTri: string | null; daThuChi: string; conLai: string | null }[];
+  /** M32-16f: nợ trên phiếu giá đầu kỳ của dự án (đích phân bổ tiền thu sau ngày chốt); null khi không có số đầu kỳ đã duyệt còn nợ. */
+  noDauKy?: { id: string; ngayChot: string; noPhieuGia: string; daPhanBo: string; conLai: string } | null;
 }
 
 export interface Obligation {
@@ -73,7 +75,7 @@ export interface CashEntry {
   trangThai: 'HIEU_LUC' | 'DA_HUY';
   daPhanBo: string;
   chuaPhanBo: string;
-  allocations: { id: string; invoiceId: string | null; paymentPeriodId: string | null; amount: string }[];
+  allocations: { id: string; invoiceId: string | null; paymentPeriodId: string | null; openingBalanceId?: string | null; amount: string }[];
 }
 
 export interface DebtItem {
@@ -214,7 +216,7 @@ export interface CashForm {
   soTien: string;
   chungTu: string;
   ghiChu: string;
-  /** "" = chưa phân bổ; "hd:<mã>" = vào hóa đơn; "ky:<mã>" = vào kỳ thanh toán. */
+  /** "" = chưa phân bổ; "hd:<mã>" = vào hóa đơn; "ky:<mã>" = vào kỳ thanh toán; "dk:<mã>" = vào nợ phiếu giá đầu kỳ (M32-16f). */
   dich: string;
   soTienPhanBo: string;
 }
@@ -222,11 +224,13 @@ export interface CashForm {
 export const EMPTY_CASH_FORM: CashForm = { ngay: '', soTien: '', chungTu: '', ghiChu: '', dich: '', soTienPhanBo: '' };
 
 /** Đích phân bổ đã chọn → một dòng phân bổ gửi máy chủ. */
-export function toAllocation(dich: string, amount: string): { hoaDonId?: string; kyThanhToanId?: string; soTien: string } {
+export type AllocationPayload = { hoaDonId?: string; kyThanhToanId?: string; noDauKyId?: string; soTien: string };
+
+export function toAllocation(dich: string, amount: string): AllocationPayload {
   const [kind, id] = [dich.slice(0, 2), dich.slice(3)];
-  if ((kind !== 'hd' && kind !== 'ky') || !id) throw new Error('Cần chọn hóa đơn hoặc kỳ thanh toán để phân bổ.');
+  if ((kind !== 'hd' && kind !== 'ky' && kind !== 'dk') || !id) throw new Error('Cần chọn hóa đơn hoặc kỳ thanh toán để phân bổ.');
   if (amount === '0') throw new Error('Số tiền phân bổ phải lớn hơn 0.');
-  return kind === 'hd' ? { hoaDonId: id, soTien: amount } : { kyThanhToanId: id, soTien: amount };
+  return kind === 'hd' ? { hoaDonId: id, soTien: amount } : kind === 'ky' ? { kyThanhToanId: id, soTien: amount } : { noDauKyId: id, soTien: amount };
 }
 
 /** Form ghi thu chi → dữ liệu gửi máy chủ. Chọn đích mà bỏ trống số phân bổ thì phân bổ cả lần thu chi. */
@@ -241,10 +245,15 @@ export function toCashPayload(form: CashForm): Record<string, unknown> {
 }
 
 /** Thêm một dòng phân bổ vào các phân bổ đang có của một lần thu chi (cùng đích thì thay số tiền). */
-export function mergeAllocation(entry: CashEntry, dich: string, amountText: string): { hoaDonId?: string; kyThanhToanId?: string; soTien: string }[] {
+export function mergeAllocation(entry: CashEntry, dich: string, amountText: string): AllocationPayload[] {
   const added = toAllocation(dich, parseMoneyInput(amountText, 'Số tiền phân bổ'));
   const kept = entry.allocations
-    .filter((a) => !(added.hoaDonId && a.invoiceId === added.hoaDonId) && !(added.kyThanhToanId && a.paymentPeriodId === added.kyThanhToanId))
-    .map((a) => (a.invoiceId ? { hoaDonId: a.invoiceId, soTien: a.amount } : { kyThanhToanId: a.paymentPeriodId!, soTien: a.amount }));
+    .filter((a) => !(added.hoaDonId && a.invoiceId === added.hoaDonId) && !(added.kyThanhToanId && a.paymentPeriodId === added.kyThanhToanId) && !(added.noDauKyId && a.openingBalanceId === added.noDauKyId))
+    .map((a): AllocationPayload => (a.invoiceId ? { hoaDonId: a.invoiceId, soTien: a.amount } : a.paymentPeriodId ? { kyThanhToanId: a.paymentPeriodId, soTien: a.amount } : { noDauKyId: a.openingBalanceId!, soTien: a.amount }));
   return [...kept, added];
+}
+
+/** M32-16f: đích "nợ phiếu giá đầu kỳ" trong ô chọn phân bổ (máy chủ còn kiểm: ngày thu sau ngày chốt, không vượt nợ còn lại). */
+export function openingTarget(o: NonNullable<Summary['noDauKy']>): { value: string; text: string } {
+  return { value: `dk:${o.id}`, text: `Nợ phiếu giá đầu kỳ (đến ${formatDate(o.ngayChot)}, còn ${formatMoney(o.conLai)} đ) — chỉ tiền thu sau ngày chốt` };
 }

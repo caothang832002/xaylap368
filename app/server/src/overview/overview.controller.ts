@@ -33,7 +33,7 @@ import { milestoneRows } from '../changes/milestone-queries.js';
 import { changeOverview, debtAfterCutoff, openingOverview, outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
 import { afterCutoff, openingBeforeVat, type OpeningBalance } from '../projects/opening-balance-calc.js';
 import type { Money } from '../money/money.js';
-import { loadApprovedOpenings } from '../projects/opening-balances.controller.js';
+import { loadApprovedOpenings, openingAllocated } from '../projects/opening-balances.controller.js';
 import { loadCostReport } from '../cost/cost-report-queries.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
 import { buildOverviewMaterials } from './overview-materials.js';
@@ -53,6 +53,7 @@ export interface OverviewOpening {
   /** Phần cộng vào "đã nghiệm thu" (trước thuế); null khi không cộng được. */
   daNghiemThu: Money | null;
   daThu: Money | null;
+  /** Nợ phiếu giá đầu kỳ CÒN LẠI (đã trừ tiền thu sau ngày chốt phân bổ vào nợ đầu kỳ — M32-16f). */
   noPhieuGia: Money | null;
   /** Các hợp đồng nhận thầu khác thuế suất: doanh thu đầu kỳ (sau thuế) không quy được về trước thuế nên chưa cộng vào "đã nghiệm thu". */
   khongQuyDuocTruocThue: boolean;
@@ -122,15 +123,18 @@ export class OverviewController {
    * còn phải thu (không vào quá hạn). Trả phần đầu kỳ đã cộng để màn hình ghi rõ nguồn "số đầu kỳ"; số tiền chỉ trả cho người có
    * DONG_TIEN_XEM (như các ô đó).
    */
-  private addOpening(row: OverviewRow, opening: OpeningBalance, contracts: readonly { direction: string; vatRateBp: number | null }[], seesCash: boolean, at: Date): OverviewOpening {
+  private async addOpening(scoped: ScopedPrisma, row: OverviewRow, opening: OpeningBalance, contracts: readonly { direction: string; vatRateBp: number | null }[], seesCash: boolean, at: Date): Promise<OverviewOpening> {
     const add = openingOverview(opening, isoDay(at));
     const base: OverviewOpening = { ngayChot: opening.cutoffIso, apDung: add !== null, daNghiemThu: null, daThu: null, noPhieuGia: null, khongQuyDuocTruocThue: false };
     if (!add || !seesCash) return base;
     const accepted = openingBeforeVat(add.doanhThu, contracts.filter((c) => c.direction === 'NHAN_THAU').map((c) => c.vatRateBp));
     if (accepted !== null) row.daNghiemThu368! += accepted;
+    // M32-16f: tiền thu sau ngày chốt đã phân bổ vào nợ đầu kỳ (đã nằm trong "đã thu" qua sổ thu chi) — trừ khỏi nợ đầu kỳ còn phải thu.
+    const paid = (await openingAllocated(scoped, opening.id, { toIso: isoDay(at) })).amount;
+    const unpaid = add.noPhieuGia > paid ? add.noPhieuGia - paid : 0n;
     row.daThu368! += add.daThu;
-    row.conPhaiThu368! += add.noPhieuGia;
-    return { ...base, daNghiemThu: accepted, daThu: add.daThu, noPhieuGia: add.noPhieuGia, khongQuyDuocTruocThue: accepted === null };
+    row.conPhaiThu368! += unpaid;
+    return { ...base, daNghiemThu: accepted, daThu: add.daThu, noPhieuGia: unpaid, khongQuyDuocTruocThue: accepted === null };
   }
 
   /** M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt). */
@@ -219,7 +223,7 @@ export class OverviewController {
         row.phaiThuQuaHan368! += after.quaHan368;
       }
     }
-    const soDauKy = opening ? this.addOpening(row, opening, contracts, seesCash, s.at) : null;
+    const soDauKy = opening ? await this.addOpening(scoped, row, opening, contracts, seesCash, s.at) : null;
     // Còn hợp đồng giao thầu bị che: không trả số thiếu (dễ bị hiểu là số đủ) — trả null cho các số của giao thầu.
     if (hiddenSubcontracts > 0) {
       row.tamUngGiaoChuaThuHoi = null;

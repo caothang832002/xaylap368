@@ -20,7 +20,8 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import {
   DEFAULT_OPENING_IMPORT_CONFIG, IMPORT_COLUMN_KEYS, OPENING_IMPORT_SETTING_KEY, openingImportConfigOf, pickSheet, readOpeningRows, validateImportConfig, type OpeningImportConfig,
 } from './opening-balance-import.js';
-import { OPENING_FIELDS, OPENING_LABELS, validateOpening, type OpeningAmounts, type OpeningApiKey, type OpeningBalance, type OpeningDbKey } from './opening-balance-calc.js';
+import type { Money } from '../money/money.js';
+import { OPENING_FIELDS, OPENING_LABELS, openingEditProblems, validateOpening, type OpeningAmounts, type OpeningApiKey, type OpeningBalance, type OpeningDbKey } from './opening-balance-calc.js';
 
 const ENTITY = 'SO_DAU_KY';
 const zAmount = zMoney.optional().default(0n);
@@ -59,6 +60,26 @@ export async function loadApprovedOpenings(scoped: ScopedPrisma, projectIds: rea
   return new Map(rows.map((r) => [r.projectId, toOpening(r)]));
 }
 
+/**
+ * M32-16f: tiền thu (còn hiệu lực) đã phân bổ vào nợ phiếu giá đầu kỳ: tổng, ngày thu sớm nhất. `excludeEntryId` bỏ một lần thu (đang
+ * đặt lại phân bổ), `toIso` chỉ tính lần thu có ngày ≤ ngày đó (báo cáo, tổng quan).
+ */
+export async function openingAllocated(db: Pick<ScopedPrisma, 'cashAllocation'>, openingId: string, opts: { excludeEntryId?: string; toIso?: string } = {}): Promise<{ amount: Money; earliestIso: string | null; rows: { cashEntryId: string; dateIso: string; documentRef: string; amount: Money }[] }> {
+  const found = await db.cashAllocation.findMany({
+    where: { openingBalanceId: openingId, cashEntry: { cancelledAt: null, direction: 'THU', ...(opts.toIso ? { date: { lte: new Date(`${opts.toIso}T00:00:00.000Z`) } } : {}) }, ...(opts.excludeEntryId ? { cashEntryId: { not: opts.excludeEntryId } } : {}) },
+    select: { amount: true, cashEntry: { select: { id: true, date: true, documentRef: true } } },
+  });
+  const rows = found.map((r) => ({ cashEntryId: r.cashEntry.id, dateIso: iso(r.cashEntry.date), documentRef: r.cashEntry.documentRef, amount: r.amount })).sort((x, y) => (x.dateIso < y.dateIso ? -1 : x.dateIso > y.dateIso ? 1 : 0));
+  return { amount: rows.reduce((sum, r) => sum + r.amount, 0n), earliestIso: rows[0]?.dateIso ?? null, rows };
+}
+
+/** M32-16f: lưu số đầu kỳ mới không được làm sai các phân bổ tiền thu đã có vào nợ đầu kỳ. */
+async function assertCoversAllocations(db: Pick<ScopedPrisma, 'cashAllocation'>, openingId: string, cutoffIso: string, unpaid: Money): Promise<void> {
+  const done = await openingAllocated(db, openingId);
+  const problems = openingEditProblems(cutoffIso, unpaid, done.amount, done.earliestIso);
+  if (problems.length) throw new BadRequestException(problems.join(' '));
+}
+
 function view(r: Row, history: { action: string; userId: string | null; at: Date; after: unknown }[]) {
   const soLieu: Record<string, string> = {};
   for (const [api, db] of Object.entries(OPENING_FIELDS)) soLieu[api] = r[db as OpeningDbKey].toString();
@@ -93,7 +114,7 @@ export class OpeningBalancesController {
     }
     const row = await scoped.projectOpeningBalance.findUnique({ where: { projectId } });
     if (!row) return null;
-    return view(row, await this.history(row.id));
+    return this.full(scoped, row);
   }
 
   /** Lập hoặc sửa (chỉ khi chưa duyệt). Đã duyệt → 409, phải mở khóa có lý do trước. */
@@ -111,13 +132,14 @@ export class OpeningBalancesController {
     const row = await scoped.$transaction(async (tx) => {
       const before = await tx.projectOpeningBalance.findUnique({ where: { projectId } });
       if (before?.status === 'DA_DUYET') throw new ConflictException('Số liệu đầu kỳ đã duyệt và đã khóa. Muốn sửa, kế toán trưởng mở khóa (ghi lý do) trước.');
+      if (before) await assertCoversAllocations(tx, before.id, cutoffIso, amounts.unpaidOnInvoices);
       const saved = before
         ? await tx.projectOpeningBalance.update({ where: { id: before.id }, data })
         : await tx.projectOpeningBalance.create({ data: { projectId, ...data, createdById: me.userId } });
       await writeAudit(tx, { entityType: ENTITY, entityId: saved.id, action: before ? 'SUA' : 'LAP', projectId, userId: me.userId, before: before ?? undefined, after: saved });
       return saved;
     });
-    return view(row, await this.history(row.id));
+    return this.full(scoped, row);
   }
 
   /** Kế toán trưởng duyệt → khóa. Người lập, người lưu gần nhất không tự duyệt. */
@@ -136,7 +158,7 @@ export class OpeningBalancesController {
       await writeAudit(tx, { entityType: ENTITY, entityId: saved.id, action: 'DUYET', projectId, userId: me.userId, before: { trangThai: current.status }, after: { trangThai: saved.status } });
       return saved;
     });
-    return view(row, await this.history(row.id));
+    return this.full(scoped, row);
   }
 
   /** Mở khóa bản đã duyệt để sửa: bắt buộc lý do, ghi nhật ký; báo cáo thôi cộng số đầu kỳ đến khi duyệt lại. */
@@ -154,7 +176,13 @@ export class OpeningBalancesController {
       await writeAudit(tx, { entityType: ENTITY, entityId: saved.id, action: 'MO_KHOA', projectId, userId: me.userId, before: { trangThai: current.status, duyetBoi: current.approvedById }, after: { trangThai: saved.status, lyDo } });
       return saved;
     });
-    return view(row, await this.history(row.id));
+    return this.full(scoped, row);
+  }
+
+  /** Bản xem kèm nhật ký và (M32-16f) số tiền thu đã phân bổ vào nợ phiếu giá đầu kỳ, nợ đầu kỳ còn lại. */
+  private async full(scoped: ScopedPrisma, row: Row) {
+    const done = await openingAllocated(scoped, row.id);
+    return { ...view(row, await this.history(row.id)), noDauKyDaPhanBo: done.amount.toString(), noDauKyConLai: (row.unpaidOnInvoices - done.amount).toString() };
   }
 
   // ---------------------------------------------------------------- M32-16c: nhập từ tệp Excel
@@ -247,6 +275,7 @@ export class OpeningBalancesController {
         for (const item of plan) {
           const before = await tx.projectOpeningBalance.findUnique({ where: { projectId: item.projectId } });
           if (before?.status === 'DA_DUYET') throw new ConflictException('Có dự án vừa được duyệt số liệu đầu kỳ trong lúc nhập. Hãy đọc thử lại.');
+          if (before) await assertCoversAllocations(tx, before.id, cutoffIso, item.amounts.unpaidOnInvoices);
           const data = { cutoffDate: ngayChot, ...item.amounts, note: item.note, updatedById: me.userId };
           const saved = before
             ? await tx.projectOpeningBalance.update({ where: { id: before.id }, data })

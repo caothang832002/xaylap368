@@ -117,6 +117,8 @@ export function obligationState(
 export interface AllocationRow {
   invoiceId: string | null;
   paymentPeriodId: string | null;
+  /** M32-16f: phân bổ vào nợ trên phiếu giá đầu kỳ của dự án (không gắn hóa đơn, kỳ). Giới hạn kiểm ở `openingAllocationProblems`. */
+  openingBalanceId?: string | null;
   amount: Money;
 }
 
@@ -173,12 +175,12 @@ export function allocationProblems(args: {
   let total = 0n;
   for (const [index, a] of args.proposed.entries()) {
     const line = `Dòng phân bổ ${index + 1}`;
-    if (Boolean(a.invoiceId) === Boolean(a.paymentPeriodId)) {
-      problems.push(`${line}: phải chọn đúng một đích — một hóa đơn hoặc một kỳ thanh toán.`);
+    if ([a.invoiceId, a.paymentPeriodId, a.openingBalanceId].filter(Boolean).length !== 1) {
+      problems.push(`${line}: phải chọn đúng một đích — một hóa đơn, một kỳ thanh toán hoặc nợ phiếu giá đầu kỳ.`);
       continue;
     }
     if (a.amount <= 0n) problems.push(`${line}: số tiền phân bổ phải lớn hơn 0.`);
-    const key = a.invoiceId ? `hd:${a.invoiceId}` : `ky:${a.paymentPeriodId}`;
+    const key = a.invoiceId ? `hd:${a.invoiceId}` : a.paymentPeriodId ? `ky:${a.paymentPeriodId}` : `dk:${a.openingBalanceId}`;
     if (seen.has(key)) problems.push(`${line}: đích phân bổ bị lặp; hãy gộp vào một dòng.`);
     seen.add(key);
     total += a.amount;
@@ -187,7 +189,7 @@ export function allocationProblems(args: {
       if (!invoice) problems.push(`${line}: không tìm thấy hóa đơn của hợp đồng này.`);
       else if (invoice.kind === 'DIEU_CHINH') problems.push(`${line}: không phân bổ vào hóa đơn điều chỉnh; hãy phân bổ vào hóa đơn gốc số ${invoiceById.get(invoice.originalInvoiceId ?? '')?.number ?? '?'}.`);
       else if (!effective.get(invoice.id)?.live) problems.push(`${line}: hóa đơn số ${invoice.number} đã hủy hoặc đã bị thay thế.`);
-    } else {
+    } else if (a.paymentPeriodId) {
       const period = args.periods.get(a.paymentPeriodId!);
       if (!period) problems.push(`${line}: không tìm thấy kỳ thanh toán của hợp đồng này.`);
       else if (period.value === null) problems.push(`${line}: kỳ ${period.periodNo} chưa trình duyệt hoặc đã hủy nên chưa có giá trị để phân bổ.`);
@@ -205,8 +207,8 @@ export function allocationProblems(args: {
       const allocated = totals.invoiceAllocated.get(invoice.id) ?? 0n;
       if (allocated > cap) problems.push(`Tổng phân bổ vào hóa đơn số ${invoice.number} là ${fmt(allocated)} đồng, vượt giá trị còn hiệu lực ${fmt(cap)} đồng của hóa đơn.`);
       if (invoice.paymentPeriodId) touchedPeriods.add(invoice.paymentPeriodId);
-    } else {
-      touchedPeriods.add(a.paymentPeriodId!);
+    } else if (a.paymentPeriodId) {
+      touchedPeriods.add(a.paymentPeriodId);
     }
   }
   for (const periodId of touchedPeriods) {

@@ -39,6 +39,9 @@ export interface OpeningView {
   soLieu: Record<OpeningKey, string>;
   nhan: Partial<Record<OpeningKey, string>>;
   duUngDauNam: string;
+  /** M32-16f: tiền thu sau ngày chốt đã phân bổ vào nợ phiếu giá đầu kỳ, và nợ đầu kỳ còn lại (máy chủ tính). */
+  noDauKyDaPhanBo?: string;
+  noDauKyConLai?: string;
   ghiChu: string | null;
   nguoiLap: string;
   nguoiSuaCuoi: string;
