@@ -30,7 +30,7 @@ describe('M32-5: tệp mẫu 368 và hàm thuần', () => {
     const raw = readFileSync(join(TEMPLATE_DIR, 'mau-368.json'), 'utf8');
     expect(raw).not.toContain('THUE_VANG_LAI');
     expect(raw).not.toContain('CHI_HUY_TRUONG');
-    expect(t.hanMuc!.map((p) => p.loai).sort()).toEqual(['DE_NGHI_CHI', 'DE_XUAT_VAT_TU', 'DON_MUA', 'HOA_DON_NCC_TRA', 'KY_THANH_TOAN']);
+    expect(t.hanMuc!.map((p) => p.loai).sort()).toEqual(['DE_NGHI_CHI', 'DE_NGHI_HOAN_UNG', 'DE_XUAT_VAT_TU', 'DON_MUA', 'HOA_DON_NCC_TRA', 'KY_THANH_TOAN']);
     for (const p of t.hanMuc!) expect(policyProblems(tiersFrom(p.bac)), p.loai).toEqual([]);
   });
 
@@ -203,7 +203,7 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
     const res = await call('post', admin, '/cau-hinh-mau/368/xem-truoc', {}, 201);
     expect(await count()).toEqual(before);
     const items = res.viec as Item[];
-    expect(items.filter((i) => i.phan === 'HAN_MUC')).toHaveLength(5);
+    expect(items.filter((i) => i.phan === 'HAN_MUC')).toHaveLength(6);
     expect(items.find((i) => i.phan === 'MA_CONG_TRINH')?.viec).toBe('CAN_GHI_DE');
     await call('post', admin, '/cau-hinh-mau/368/xem-truoc', { phan: ['KHONG_CO'] }, 400);
   });
@@ -211,7 +211,7 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
   it('bài 9: nạp tạo bảng hạn mức NHAP, không ghi đè cấu hình đã có, người nạp không duyệt được; nạp lần hai tạo phiên bản nháp mới', async () => {
     const first = await call('post', admin, '/cau-hinh-mau/368/nap', {}, 201);
     const ids = first.bangHanMucNhap as string[];
-    expect(ids).toHaveLength(5);
+    expect(ids).toHaveLength(6);
     const policies = await t.prisma.approvalPolicy.findMany({ where: { id: { in: ids } } });
     expect(policies.every((p) => p.status === 'NHAP' && p.createdById === admin.id)).toBe(true);
     const results = first.ketQua as Result[];

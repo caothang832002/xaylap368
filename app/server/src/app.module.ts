@@ -74,6 +74,7 @@ import { PaymentChangesController } from './payments/payment-changes.controller.
 import { PaymentWorkflowController } from './payments/payment-workflow.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
+import { TeamReimbursementsController } from './purchasing/team-reimbursements.controller.js';
 import { QuotationsController } from './purchasing/quotations.controller.js';
 import { InspectionsController } from './purchasing/inspections.controller.js';
 import { SupplierEvaluationsController } from './purchasing/supplier-evaluations.controller.js';
@@ -279,6 +280,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SupplierInvoicesController,
     DeliveryNotesController,
     PurchaseOrdersController,
+    TeamReimbursementsController,
     DeliveryPlansController, // M8-10: phòng vật tư xử lý lịch giao nhà cung cấp đề xuất
     QuotationsController, // M9-9: yêu cầu báo giá, báo giá, so sánh, chọn → đơn mua nháp, cấu hình muaSam
     InspectionsController, // M9-10: biên bản kiểm nhận hàng về trên phiếu nhập nháp và lập phiếu trả nhà cung cấp (TRA_NCC)

@@ -17,6 +17,8 @@ export const STOCK_TABS = [
   ['hoa-don', 'Đối chiếu ba chiều', ['CONG_NO_NCC_XEM']],
   ['cong-no', 'Công nợ nhà cung cấp', ['CONG_NO_NCC_XEM']],
   ['doc-phieu', 'Đọc phiếu', ['DOC_PHIEU']],
+  // M32-15b (docs/67 mục 11 điểm 3): đề nghị hoàn ứng gom các khoản đội trưởng tự quyết.
+  ['hoan-ung', 'Hoàn ứng đội', ['HOAN_UNG_LAP', 'DON_MUA_XEM', 'DONG_TIEN_XEM']],
   ['nha-cung-cap', 'Nhà cung cấp', ['NCC_DANH_GIA', 'BAO_GIA_LAP', 'BAO_GIA_CHON', 'DON_MUA_XEM', 'CONG_NO_NCC_XEM', 'KHO_XEM_GIA', 'KHO_XEM', 'KIEM_NHAN_LAP']],
 ] as const;
 export type StockTab = (typeof STOCK_TABS)[number][0];

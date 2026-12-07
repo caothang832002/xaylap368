@@ -814,6 +814,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SubcontractorEvaluation.createdById',
   'SubcontractorEvaluation.submittedById',
   'SubcontractorEvaluation.approvedById',
+  // M32-15b (docs/67 mục 11 điểm 3): đội trưởng lập, người quyết định đề nghị hoàn ứng của đội — chứng từ tài chính, giữ.
+  'TeamReimbursement.createdById',
+  'TeamReimbursement.decidedById',
   'WasteRecord.createdById',
   'EnvironmentalMeasurement.createdById',
   // M23-5 (docs/56 mục 3.5, 3.8): người báo, tiếp nhận, hủy, đóng sự cố; người dùng là người liên quan; người ghi chi tiết nhạy cảm; tổ điều

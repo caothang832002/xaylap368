@@ -188,6 +188,8 @@ export function documentPath(loai: string, chungTuId: string, duAnId: string | n
       return duAnId ? `du-an/${duAnId}/chi-phi/du-toan` : null;
     case 'BASELINE_TIEN_DO':
       return duAnId ? `du-an/${duAnId}/tien-do` : null;
+    case 'DE_NGHI_HOAN_UNG': // M32-15b (docs/67 mục 11 điểm 3)
+      return duAnId ? `du-an/${duAnId}/kho/hoan-ung/${chungTuId}` : null;
     default:
       return null;
   }
