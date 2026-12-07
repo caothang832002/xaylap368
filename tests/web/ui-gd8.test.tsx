@@ -35,11 +35,12 @@ describe('GD-8 trang Hôm nay 2.0', () => {
   it('thẻ chỉ số có biểu tượng tròn và bấm được; việc có vòng chữ viết tắt', async () => {
     mockServer({ 'GET /api/trang-dau': { trang: 'HOM_NAY', macDinh: true, doiDuoc: false, luaChon: [] }, 'GET /api/hom-nay': VIEW });
     render(<TodayPage projectId={null} />);
-    await screen.findByText('Quá hạn', { selector: '.ui-so-lieu-nhan' });
-    const kpi = screen.getByText('Quá hạn', { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu')!;
-    expect(kpi.querySelector('.ui-so-lieu-bieu-tuong')).not.toBeNull();
-    expect(kpi).toHaveClass('ui-so-lieu-bam');
-    const reminders = screen.getByText('Nhắc hạn chưa đọc', { selector: '.ui-so-lieu-nhan' }).closest('a')!;
+    // GD-11: đầu trang Hôm nay dùng hàng chỉ số chính (HeadlineStat) thay thẻ Kpi; vẫn có biểu tượng tròn và bấm được.
+    await screen.findByText('Quá hạn', { selector: '.tq-dau-nhan' });
+    const kpi = screen.getByText('Quá hạn', { selector: '.tq-dau-nhan' }).closest('.tq-dau-the')!;
+    expect(kpi.querySelector('.tq-dau-bieu-tuong')).not.toBeNull();
+    expect(kpi.tagName).toBe('BUTTON');
+    const reminders = screen.getByText('Nhắc hạn chưa đọc', { selector: '.tq-dau-nhan' }).closest('a')!;
     expect(reminders).toHaveAttribute('href', '#/nhac-han');
     const card = screen.getByRole('link', { name: /Tồn tại giả lập/ });
     expect(card.querySelector('.ui-vong-nguoi')).not.toBeNull();

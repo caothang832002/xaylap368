@@ -7,13 +7,14 @@
 // - Dự báo tiến độ (bảng hạng mục/mốc: kế hoạch kết thúc, dự báo, mốc hợp đồng, trễ, đầu vào; bấm ra Tiến độ M12 hoặc thẻ Mốc), dự báo chi phí
 //   (theo CHI_PHI_XEM — máy chủ trả null), đường xu hướng 8 tuần (SVG của bộ thành phần). Nhãn "dự báo tham khảo, tính theo quy tắc".
 // - Điện thoại (≤ 900px): chỉ danh sách việc và hai số dự báo; bảng dự báo và xu hướng ẩn (lớp bo-cuc-chi-may-tinh), không tràn ngang ở 390px.
+// GD-11 (docs/60 mục 15.7): bốn ô số đầu trang là hàng chỉ số chính dùng chung (HeadlineRow); hai ô số việc vẫn chỉ hiện trên máy tính.
 // Mọi con số do máy chủ tính và che. Nút chỉ ẩn bớt; máy chủ vẫn quyết. Dùng bộ thành phần components/ui.
 import { CalendarX2, CircleAlert, TrendingUp, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import {
-  AreaLineChart, Button, ButtonLink, Card, CheckInput, DataTable, DateInput, Dialog, EmptyState, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput,
+  AreaLineChart, Button, ButtonLink, Card, CheckInput, DataTable, DateInput, Dialog, EmptyState, FormActions, HeadlineRow, HeadlineStat, headlineAccentForTone, Notice, PageHeader, SelectInput,
   StatusBadge, type Column,
 } from '../components/ui';
 import { formatDate } from '../format';
@@ -269,22 +270,18 @@ export function CommandCenterPage() {
           </>
         }
       />
-      <div className="bo-cuc-chi-may-tinh">
-        <KpiRow>
-          <Kpi label="Việc đỏ" value={t ? t.do : '…'} tone={t?.do ? 'loi' : 'dat'} icon={<TriangleAlert />} note="quá hạn hoặc đã vượt" />
-          <Kpi label="Việc vàng" value={t ? t.vang : '…'} tone={t?.vang ? 'cho' : 'dat'} icon={<CircleAlert />} note="sắp đến hạn" />
-        </KpiRow>
-      </div>
-      <KpiRow>
-        <Kpi label="Mốc nguy cơ trễ" value={ft ? ft.mocNguyCoTre : '…'} tone={ft?.mocNguyCoTre ? 'loi' : 'dat'} icon={<CalendarX2 />} note="mốc hợp đồng dự báo trễ" />
-        <Kpi
+      <HeadlineRow label="Bốn chỉ số chính">
+        <HeadlineStat label="Việc đỏ" value={t ? t.do : '…'} accent={t ? headlineAccentForTone(t.do ? 'loi' : 'dat') : 'xam'} icon={<TriangleAlert />} note="quá hạn hoặc đã vượt" className="bo-cuc-chi-may-tinh" />
+        <HeadlineStat label="Việc vàng" value={t ? t.vang : '…'} accent={t ? headlineAccentForTone(t.vang ? 'cho' : 'dat') : 'xam'} icon={<CircleAlert />} note="sắp đến hạn" className="bo-cuc-chi-may-tinh" />
+        <HeadlineStat label="Mốc nguy cơ trễ" value={ft ? ft.mocNguyCoTre : '…'} accent={ft ? headlineAccentForTone(ft.mocNguyCoTre ? 'loi' : 'dat') : 'xam'} icon={<CalendarX2 />} note="mốc hợp đồng dự báo trễ" />
+        <HeadlineStat
           label="Ô chi phí nguy cơ vượt"
-          value={costTotal === undefined ? '…' : costTotal === null ? HIDDEN : costTotal}
-          tone={costTotal ? 'loi' : costTotal === null ? undefined : 'dat'}
+          value={costTotal === undefined ? '…' : costTotal}
+          accent={costTotal === undefined || costTotal === null ? 'xam' : headlineAccentForTone(costTotal ? 'loi' : 'dat')}
           icon={<TrendingUp />}
-          note={ft && ft.chiPhiDo !== null ? `${ft.chiPhiDo} đỏ, ${ft.chiPhiVang ?? 0} vàng` : undefined}
+          note={costTotal === null ? HIDDEN : ft && ft.chiPhiDo !== null ? `${ft.chiPhiDo} đỏ, ${ft.chiPhiVang ?? 0} vàng` : undefined}
         />
-      </KpiRow>
+      </HeadlineRow>
       <Status state={list}>{(l) => <AttentionBlock list={l} projectName={projectName} reload={list.reload} />}</Status>
       <Status state={forecast}>
         {(f) => (

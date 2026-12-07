@@ -126,7 +126,7 @@ describe('M26-2: màn hình Hôm nay', () => {
     });
     render(<TodayPage projectId="p1" />);
     expect(await screen.findByRole('heading', { name: 'Hôm nay' })).toBeInTheDocument();
-    const kpi = (label: string) => screen.getByText(label, { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu');
+    const kpi = (label: string) => screen.getByText(label, { selector: '.tq-dau-nhan' }).closest('.tq-dau-the');
     expect(kpi('Quá hạn')).toHaveTextContent('1');
     expect(kpi('Đến hạn hôm nay')).toHaveTextContent('1');
     expect(kpi('Chờ tôi xử lý')).toHaveTextContent('2');

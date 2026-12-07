@@ -99,7 +99,7 @@ const routes = (me: unknown, seesCost: boolean, extra: Record<string, unknown> =
   ...extra,
 });
 
-const costKpi = () => screen.getAllByText('Ô chi phí nguy cơ vượt').map((e) => e.closest('.ui-so-lieu')).find(Boolean) as HTMLElement;
+const costKpi = () => screen.getAllByText('Ô chi phí nguy cơ vượt').map((e) => e.closest('.tq-dau-the')).find(Boolean) as HTMLElement;
 
 const bodyOf = (calls: { method: string; url: string; body: unknown }[], method: string, url: string) => {
   const c = calls.filter((x) => x.method === method && x.url === url).at(-1);

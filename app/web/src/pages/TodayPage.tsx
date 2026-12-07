@@ -1,10 +1,12 @@
 // M26-2 (docs/58 mục C.5 số 1, nội dung C.1): trang Hôm nay.
 // Thẻ danh sách gọn, vùng bấm 44px, nút làm nhanh là lưới 2 cột trên điện thoại (ui.css).
+// GD-11 (docs/60 mục 15.7): đầu trang là hàng bốn chỉ số chính (HeadlineRow); họp hôm nay chuyển xuống dưới "Việc của tôi",
+// lựa chọn trang đầu sau đăng nhập gập lại ở cuối trang.
 import { useState } from 'react';
 import { AlarmClock, BellRing, CalendarClock, ClipboardList } from 'lucide-react';
 import { api } from '../api';
 import { errorText, Status, useLoad } from '../components/common';
-import { Avatar, Button, ButtonLink, Card, EmptyState, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge } from '../components/ui';
+import { Avatar, Button, ButtonLink, Card, Collapsible, EmptyState, HeadlineRow, HeadlineStat, headlineAccentForTone, Notice, PageHeader, SelectInput, StatusBadge } from '../components/ui';
 import { formatDate } from '../format';
 import { href } from '../router';
 import { useWorkingProject } from '../layout/working-project';
@@ -31,7 +33,7 @@ function HomePreference() {
   if (!home.data?.doiDuoc) return null;
   const current = value ?? home.data.trang;
   return (
-    <Card>
+    <Collapsible title="Cài đặt trang đầu">
       <SelectInput
         label="Trang đầu sau đăng nhập"
         hint="Lần sau mở phần mềm sẽ vào trang này. Chọn Hôm nay, Tổng quan hoặc Dự án."
@@ -56,7 +58,7 @@ function HomePreference() {
           </option>
         ))}
       </SelectInput>
-    </Card>
+    </Collapsible>
   );
 }
 
@@ -90,8 +92,6 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
   return (
     <section>
       <PageHeader title="Hôm nay">Việc đến hạn, đang chờ bạn và kế hoạch tuần của dự án bạn có vai trò.</PageHeader>
-      <TodayMeetings />
-      <HomePreference />
       <Status state={board}>
         {(data) => {
           const rows = group === 'TAT_CA' ? data.muc : data.nhom[group];
@@ -99,13 +99,13 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
           const weekTo = formatDate(data.keHoachTuan.den);
           return (
             <>
-              <KpiRow>
-                {/* GD-8: thẻ chỉ số 2.0 có biểu tượng tròn; bấm mở danh sách gốc (lọc nhóm việc hoặc sổ nhắc hạn). */}
-                <Kpi label="Quá hạn" value={data.kpi.quaHan} tone={data.kpi.quaHan > 0 ? 'loi' : 'dat'} icon={<AlarmClock />} onClick={() => setGroup('TAT_CA')} ariaLabel={`Quá hạn: ${data.kpi.quaHan}. Xem tất cả việc`} />
-                <Kpi label="Đến hạn hôm nay" value={data.kpi.denHanHomNay} tone={data.kpi.denHanHomNay > 0 ? 'cho' : 'dat'} icon={<CalendarClock />} onClick={() => setGroup('TAT_CA')} ariaLabel={`Đến hạn hôm nay: ${data.kpi.denHanHomNay}. Xem tất cả việc`} />
-                <Kpi label="Chờ tôi xử lý" value={data.kpi.choToiXuLy} tone={data.kpi.choToiXuLy > 0 ? 'tin' : 'dat'} icon={<ClipboardList />} onClick={() => setGroup('TOI_DUYET')} ariaLabel={`Chờ tôi xử lý: ${data.kpi.choToiXuLy}. Xem nhóm Tôi duyệt`} />
-                <Kpi label="Nhắc hạn chưa đọc" value={data.kpi.nhacHanChuaDoc} tone={data.kpi.nhacHanChuaDoc > 0 ? 'cho' : 'dat'} icon={<BellRing />} href={href('nhac-han')} ariaLabel={`Nhắc hạn chưa đọc: ${data.kpi.nhacHanChuaDoc}. Mở sổ nhắc hạn`} />
-              </KpiRow>
+              <HeadlineRow label="Bốn chỉ số chính">
+                {/* GD-8, GD-11: thẻ lớn có biểu tượng tròn; bấm mở danh sách gốc (lọc nhóm việc hoặc sổ nhắc hạn). */}
+                <HeadlineStat label="Quá hạn" value={data.kpi.quaHan} accent={headlineAccentForTone(data.kpi.quaHan > 0 ? 'loi' : 'dat')} icon={<AlarmClock />} note="việc đã qua hạn" onClick={() => setGroup('TAT_CA')} ariaLabel={`Quá hạn: ${data.kpi.quaHan}. Xem tất cả việc`} />
+                <HeadlineStat label="Đến hạn hôm nay" value={data.kpi.denHanHomNay} accent={headlineAccentForTone(data.kpi.denHanHomNay > 0 ? 'cho' : 'dat')} icon={<CalendarClock />} note="cần xong trong hôm nay" onClick={() => setGroup('TAT_CA')} ariaLabel={`Đến hạn hôm nay: ${data.kpi.denHanHomNay}. Xem tất cả việc`} />
+                <HeadlineStat label="Chờ tôi xử lý" value={data.kpi.choToiXuLy} accent={headlineAccentForTone(data.kpi.choToiXuLy > 0 ? 'tin' : 'dat')} icon={<ClipboardList />} note="chứng từ chờ tôi duyệt" onClick={() => setGroup('TOI_DUYET')} ariaLabel={`Chờ tôi xử lý: ${data.kpi.choToiXuLy}. Xem nhóm Tôi duyệt`} />
+                <HeadlineStat label="Nhắc hạn chưa đọc" value={data.kpi.nhacHanChuaDoc} accent={headlineAccentForTone(data.kpi.nhacHanChuaDoc > 0 ? 'cho' : 'dat')} icon={<BellRing />} note="mở sổ nhắc hạn" href={href('nhac-han')} ariaLabel={`Nhắc hạn chưa đọc: ${data.kpi.nhacHanChuaDoc}. Mở sổ nhắc hạn`} />
+              </HeadlineRow>
               {data.loiNguon.map((failure) => (
                 <Notice key={failure.ma} tone="cho" passive>
                   {failure.ghiChu}
@@ -152,6 +152,7 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
                   </>
                 )}
               </Card>
+              <TodayMeetings />
               {data.nhacHan.muc.length > 0 && (
                 <Card title="Nhắc hạn chưa đọc" actions={<ButtonLink href={href('nhac-han')} variant="chu">Mở sổ nhắc hạn</ButtonLink>}>
                   <ul className="ui-ds-the" aria-label="Nhắc hạn chưa đọc">
@@ -210,6 +211,7 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
           );
         }}
       </Status>
+      <HomePreference />
     </section>
   );
 }

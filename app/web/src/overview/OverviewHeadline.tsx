@@ -1,15 +1,13 @@
 // GD-9 (docs/60 mục 15.6): hàng bốn chỉ số chính ở đầu Tổng quan, kiểu bảng điều khiển hiện đại (biểu tượng tròn màu chuyển,
 // số lớn rút gọn tỷ/triệu, xu hướng theo nghĩa). Số do máy chủ tính và che theo quyền; ở đây chỉ trình bày, số đầy đủ ở dòng chú thích
 // và trong khối "Toàn bộ chỉ số và bảng theo từng dự án" bên dưới.
-import { Banknote, ClipboardCheck, FileText, TriangleAlert, ArrowDown, ArrowUp, Minus } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { formatCompactMoney, formatFullMoney, resolveTrendTone, toBigIntValue, type KpiTrend } from '../components/ui';
+// GD-11: thẻ và hàng đã chuyển thành thành phần dùng chung HeadlineStat, HeadlineRow (components/ui/HeadlineStats.tsx).
+import { Banknote, ClipboardCheck, FileText, TriangleAlert } from 'lucide-react';
+import { formatCompactMoney, formatFullMoney, HeadlineRow, HeadlineStat, toBigIntValue, type KpiTrend } from '../components/ui';
 import { href } from '../router';
 import { buildMonthlyCashTrend } from './dashboard-v2';
 import type { OverviewNumbers } from './model';
 import type { CashMonthView } from './supplement-view';
-
-type Accent = 'tim' | 'lam' | 'luc' | 'cam' | 'do';
 
 /** Phần nghìn của a trên b, làm tròn, dạng "31,4%". b = 0 thì null. Chỉ để hiển thị, không phải công thức nghiệp vụ. */
 export function percentText(part: string | null | undefined, whole: string | null | undefined): string | null {
@@ -37,48 +35,6 @@ export function completedMonthCashTrend(actual: readonly CashMonthView[] | null 
   return { ...trend, text: `Tháng ${last.slice(5, 7)}/${last.slice(2, 4)}: ${trend.text}` };
 }
 
-function HeadlineCard({
-  label,
-  value,
-  full,
-  note,
-  icon,
-  accent,
-  trend,
-  link,
-}: {
-  label: string;
-  value: string | null;
-  full: string | null;
-  note?: ReactNode;
-  icon: ReactNode;
-  accent: Accent;
-  trend?: KpiTrend;
-  link: string;
-}) {
-  const tone = trend ? resolveTrendTone(trend) : null;
-  return (
-    <a className={`tq-dau-the tq-dau-${accent}`} href={link} aria-label={`${label}: ${full ?? 'không được xem'}`}>
-      <span className="tq-dau-bieu-tuong" aria-hidden="true">
-        {icon}
-      </span>
-      <span className="tq-dau-noi-dung">
-        <span className="tq-dau-nhan">{label}</span>
-        <span className="tq-dau-so" title={full ?? undefined}>
-          {value ?? '—'}
-        </span>
-        {trend && tone && (
-          <span className={`tq-dau-xu-huong tq-dau-xu-huong-${tone}`}>
-            {trend.direction === 'up' ? <ArrowUp aria-hidden="true" /> : trend.direction === 'down' ? <ArrowDown aria-hidden="true" /> : <Minus aria-hidden="true" />}
-            {trend.text}
-          </span>
-        )}
-        {note && <span className="tq-dau-ghi-chu">{note}</span>}
-      </span>
-    </a>
-  );
-}
-
 export function OverviewHeadline({
   totals,
   projectCount,
@@ -102,26 +58,26 @@ export function OverviewHeadline({
   const overdueShare = percentText(overdue, totals.conPhaiThu368);
   const hasOverdue = overdue != null && toBigIntValue(overdue) > 0n;
   return (
-    <div className="tq-dau" aria-label="Bốn chỉ số chính">
-      <HeadlineCard
+    <HeadlineRow label="Bốn chỉ số chính">
+      <HeadlineStat
         label="Giá trị hợp đồng phần 368"
         value={compact(totals.giaTriHopDong368)}
         full={full(totals.giaTriHopDong368)}
         note={`${projectCount} dự án đang theo dõi`}
         icon={<FileText />}
         accent="tim"
-        link={link('giaTriHopDong368', 'du-an')}
+        href={link('giaTriHopDong368', 'du-an')}
       />
-      <HeadlineCard
+      <HeadlineStat
         label="Đã nghiệm thu"
         value={compact(totals.daNghiemThu368)}
         full={full(totals.daNghiemThu368)}
         note={totals.daNghiemThu368 == null ? 'không được xem' : accepted ? `${accepted} giá trị hợp đồng` : 'biên bản đã ký'}
         icon={<ClipboardCheck />}
         accent="lam"
-        link={link('daNghiemThu368', 'du-an')}
+        href={link('daNghiemThu368', 'du-an')}
       />
-      <HeadlineCard
+      <HeadlineStat
         label="Đã thu"
         value={compact(totals.daThu368)}
         full={full(totals.daThu368)}
@@ -129,17 +85,17 @@ export function OverviewHeadline({
         note={totals.daThu368 == null ? 'không được xem' : totals.conPhaiThu368 != null ? `còn phải thu ${formatCompactMoney(totals.conPhaiThu368)}` : undefined}
         icon={<Banknote />}
         accent="luc"
-        link={link('daThu368', 'du-an')}
+        href={link('daThu368', 'du-an')}
       />
-      <HeadlineCard
+      <HeadlineStat
         label="Phải thu đã quá hạn"
         value={compact(overdue)}
         full={full(overdue)}
         note={overdue == null ? 'không được xem' : hasOverdue ? (overdueShare ? `${overdueShare} số còn phải thu` : 'theo hạn từng kỳ thanh toán') : 'không có khoản quá hạn'}
         icon={<TriangleAlert />}
         accent={hasOverdue ? 'do' : 'cam'}
-        link={link('phaiThuQuaHan368', 'nhac-han')}
+        href={link('phaiThuQuaHan368', 'nhac-han')}
       />
-    </div>
+    </HeadlineRow>
   );
 }

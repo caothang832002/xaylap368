@@ -362,7 +362,10 @@ describe('M30-2 bảng việc', () => {
       for (const match of source.matchAll(/min-width:\s*(\d+)px/g)) expect(Number(match[1]), file).toBeLessThanOrEqual(390);
     }
     const css = readFileSync(join(process.cwd(), 'app/web/src/components/ui/ui.css'), 'utf8');
-    const block = css.slice(css.indexOf('/* M30-2'));
+    // Chỉ xét khối M30-2 (đến chú thích đầu dòng kế tiếp); khối biểu đồ GD-9 có min-width riêng nằm trong khung cuộn ngang.
+    const start = css.indexOf('/* M30-2');
+    const next = css.indexOf('\n/* ', start + 1);
+    const block = css.slice(start, next === -1 ? undefined : next);
     expect(block).toContain('overflow-x: auto');
     expect(block).toContain('max-width: 100%');
     expect(block).not.toMatch(/min-width:\s*(39[1-9]|[4-9]\d{2}|\d{4,})px/);

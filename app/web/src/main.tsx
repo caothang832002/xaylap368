@@ -10,6 +10,7 @@ import '@fontsource/be-vietnam-pro/700.css';
 import './theme.css';
 import './styles.css';
 import './components/ui/ui.css';
+import './components/ui/headline.css';
 import './layout/layout.css';
 import './camera/camera.css';
 import './stock/doc-reader.css';
