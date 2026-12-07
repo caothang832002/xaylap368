@@ -40,6 +40,9 @@ export type Route =
   | { page: 'hom-nay' }
   | { page: 'dieu-hanh' }
   | { page: 'tro-ly' }
+  // M33-1 (docs/68 mục 6.2): góp ý — phiếu của tôi, hộp xử lý của đội hỗ trợ, chi tiết một phiếu.
+  | { page: 'gop-y'; view: 'cua-toi' | 'xu-ly' }
+  | { page: 'chi-tiet-gop-y'; id: string }
   | { page: 'tong-quan'; tab: OverviewTab }
   | { page: 'bao-cao'; code: string | null }
   | { page: 'anh-hien-truong' }
@@ -275,6 +278,13 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'dieu-hanh') return { page: 'dieu-hanh' };
   // M22-5 (docs/55 mục 6.2): trang Trợ lý (điện thoại; máy tính mở ngăn bên phải). Không cần chọn dự án.
   if (parts[0] === 'tro-ly') return { page: 'tro-ly' };
+  // M33-1 (docs/68 mục 6.2): góp ý. Không cần chọn dự án.
+  if (parts[0] === 'gop-y') {
+    const second = (parts[1] ?? '').split('?')[0];
+    if (!second) return { page: 'gop-y', view: 'cua-toi' };
+    if (second === 'xu-ly') return { page: 'gop-y', view: 'xu-ly' };
+    return { page: 'chi-tiet-gop-y', id: second };
+  }
   // M20-3: việc của tôi, giao việc, bảng việc, mẫu định kỳ, cấu hình. Không cần chọn dự án.
   if (parts[0] === 'cong-viec') {
     const second = (parts[1] ?? '').split('?')[0];

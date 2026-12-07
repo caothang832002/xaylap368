@@ -210,8 +210,21 @@ export class PersonalDataController {
       ? await this.prisma.attachment.findMany({ where: { entityType: 'ChatMessage', entityId: { in: chatTargets } }, select: { storageKey: true } })
       : [];
 
+    // M33-1 (docs/68): phiếu góp ý người này gửi (cả tin trong phiếu) và tin người này viết trong phiếu khác xóa hết, kèm tệp.
+    const ownFeedback = (await this.prisma.feedback.findMany({ where: { reporterId: user.id }, select: { id: true } })).map((f) => f.id);
+    const feedbackMessages = (await this.prisma.feedbackMessage.findMany({
+      where: { OR: [{ authorId: user.id }, { feedbackId: { in: ownFeedback } }] }, select: { id: true },
+    })).map((m) => m.id);
+    const feedbackFileWhere = { OR: [{ entityType: 'GopY', entityId: { in: ownFeedback } }, { entityType: 'GopYTinNhan', entityId: { in: feedbackMessages } }] };
+    const feedbackFiles = ownFeedback.length || feedbackMessages.length
+      ? await this.prisma.attachment.findMany({ where: feedbackFileWhere, select: { storageKey: true } })
+      : [];
+
     const outcome = await this.prisma.$transaction(async (tx) => {
       const roles = await tx.roleAssignment.deleteMany({ where: { userId: user.id } });
+      if (feedbackFiles.length) await tx.attachment.deleteMany({ where: feedbackFileWhere });
+      await tx.feedbackMessage.deleteMany({ where: { authorId: user.id } });
+      await tx.feedback.deleteMany({ where: { reporterId: user.id } });
       const grants = await tx.permissionGrant.deleteMany({ where: { userId: user.id } });
       // M29-5 (docs/62 mục 4.9): đăng ký đẩy và lần đã gửi xóa hết. Không thêm nhóm vào kết quả — câu kết quả hiện tại đã khóa bởi bài kiểm thử M8-3.
       await tx.chatPushDelivery.deleteMany({ where: { userId: user.id } });
@@ -264,7 +277,7 @@ export class PersonalDataController {
     // Nhật ký truy cập: ghi mã người dùng, không ghi lại họ tên vừa xử lý.
     await this.accessLog.recordPermissionChange(me, 'XOA_DU_LIEU_CA_NHAN', { id: user.id, username: anonymize ? subjectLabel('NGUOI_DUNG', user.id) : user.username }, { yeuCauId: outcome.yeuCauId, daAnDanhHoTen: anonymize });
     await syncRemovedUser(this.prisma, { userId: user.id, projectIds, orgUnitId: employee?.orgUnitId ?? null, actorId: me.userId });
-    for (const key of new Set(chatFiles.map((f) => f.storageKey))) {
+    for (const key of new Set([...chatFiles, ...feedbackFiles].map((f) => f.storageKey))) {
       if (await this.prisma.attachment.count({ where: { storageKey: key } })) continue;
       await removeStoredFile(key);
     }

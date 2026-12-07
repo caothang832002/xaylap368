@@ -160,6 +160,7 @@ import { ProjectSetupController } from './projects/setup.controller.js';
 import { ProjectTemplatesController } from './projects/templates.controller.js';
 import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminders/notifier.js';
 import { NotificationsController } from './reminders/notifications.controller.js';
+import { FeedbackController } from './feedback/feedback.controller.js';
 import { ReminderCenterService } from './reminders/reminder-center.service.js';
 import { RemindersController } from './reminders/reminders.controller.js';
 import { CommandCenterController } from './command/command.controller.js';
@@ -304,6 +305,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     EquipmentController,
     WarrantyController,
     NotificationsController,
+    FeedbackController,
     AccessLogController,
     ChangesController,
     MilestonesController,

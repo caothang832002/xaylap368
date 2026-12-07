@@ -234,6 +234,8 @@ export const PERMISSIONS = [
   'BAN_VE_THEO_DOI_SUA', // sửa danh sách người theo dõi bản vẽ của dự án, nhắc xác nhận (docs/61 mục 3.6)
   // M32-5 (docs/67 mục 5): xem trước, nạp bộ cấu hình mẫu; sửa quy ước mã công trình — cần vai trò toàn công ty. Mặc định chỉ Quản trị.
   'CAU_HINH_MAU_NAP',
+  // M33-1 (docs/68 mục 5): đọc mọi phiếu góp ý, trả lời, ghi chú nội bộ, đổi trạng thái — cần vai trò toàn công ty. Mặc định chỉ Quản trị.
+  'GOP_Y_XU_LY',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

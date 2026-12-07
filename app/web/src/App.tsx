@@ -71,6 +71,7 @@ import { projectOfRoute } from './layout/menu';
 import { TodayPage } from './pages/TodayPage';
 import { CommandCenterPage } from './pages/CommandCenterPage';
 import { AssistantPage } from './assistant/AssistantShell';
+import { FeedbackDetailPage, FeedbackListPage } from './feedback/FeedbackPage';
 import { WorkAssignPage } from './pages/WorkAssignPage';
 import { WorkBoardPage } from './pages/WorkBoardPage';
 import { WorkConfigPage } from './pages/WorkConfigPage';
@@ -235,6 +236,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'dieu-hanh' && page && <CommandCenterPage />}
       {/* M22-5 (docs/55 mục 6.2): trang Trợ lý (tài khoản ngoài bị chặn bởi `page`; máy chủ chặn lần nữa). */}
       {route.page === 'tro-ly' && page && <AssistantPage />}
+      {/* M33-1 (docs/68 mục 6.2): góp ý (tài khoản ngoài bị chặn bởi `page`; máy chủ chặn lần nữa). */}
+      {route.page === 'gop-y' && page && <FeedbackListPage view={route.view} />}
+      {route.page === 'chi-tiet-gop-y' && page && <FeedbackDetailPage id={route.id} />}
       {/* M25-5 (docs/58 mục B.7): mục menu Báo cáo dựng sẵn (tài khoản ngoài bị chặn bởi `page`). */}
       {route.page === 'bao-cao' && page && <ReportsPage code={route.code} />}
       {route.page === 'anh-hien-truong' && page && <FieldPhotoPage />}

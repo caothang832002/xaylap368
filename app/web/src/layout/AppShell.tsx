@@ -12,6 +12,7 @@ import { BrandLockup } from './Brand';
 import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } from './menu';
 import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
+import { FeedbackButton } from '../feedback/FeedbackButton';
 
 interface ProjectOption {
   id: string;
@@ -298,6 +299,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
         </a>
       )}
       {canUseAssistant(me) && <AssistantDrawer />}
+      {/* M33-1 (docs/68 mục 6.1): nút Góp ý nổi ở mọi trang của người trong công ty. Tài khoản ngoài chưa mở (máy chủ cũng chặn). */}
+      {known && !external && <FeedbackButton routeKey={route.page} />}
       <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai ui-khong-in" aria-label="Chức năng chính trên điện thoại">
         {mobileBarItems(items).map((item) => {
             const Icon = item.icon;

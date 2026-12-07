@@ -60,7 +60,8 @@ export const MAX_BYTES = 50 * 1024 * 1024;
  * (M23-6b, EmployeeCertificate — dữ liệu cá nhân PL-17, đọc qua an-toan/chung-chi/:id/anh-the).
  */
 // M28-2b: biên bản hủy tài liệu kho hồ sơ chỉ tải qua src/doc-store (người quản lý kho).
-const PRIVATE_FILE_OWNERS = new Set(['ChatMessage', 'EmployeeCertificate', 'DocumentDisposalRequest']);
+// M33-1: tệp góp ý (ảnh chụp màn hình có thể chứa dữ liệu cá nhân) chỉ tải qua src/feedback — người gửi hoặc đội hỗ trợ.
+const PRIVATE_FILE_OWNERS = new Set(['ChatMessage', 'EmployeeCertificate', 'DocumentDisposalRequest', 'GopY', 'GopYTinNhan']);
 
 export function uploadDir(): string {
   return resolve(process.env.UPLOAD_DIR ?? 'uploads');

@@ -12451,3 +12451,69 @@ model ConfigTemplateLoad {
 
   @@index([templateCode, loadedAt])
 }
+
+// ---------------------------------------------------------------------------
+// M33-1 (docs/68): góp ý của người dùng — báo lỗi, hỏi cách dùng, đề xuất, dữ liệu sai — kèm ảnh chụp hoặc video quay màn hình.
+// Lấy luồng từ phần mềm MIG (cùng chủ dự án). Không thuộc dự án nào; tệp đính kèm nằm ở bảng Attachment (entityType GopY cho phiếu,
+// GopYTinNhan cho tin trả lời) và chỉ tải qua src/feedback (người gửi hoặc người có quyền GOP_Y_XU_LY).
+
+/// Một phiếu góp ý. Người gửi chỉ thấy phiếu của mình; đội hỗ trợ (GOP_Y_XU_LY) thấy tất cả.
+model Feedback {
+  id                String    @id @default(uuid()) @db.Uuid
+  /// Số thứ tự để in mã GY-0001.
+  seq               Int       @unique @default(autoincrement())
+  /// LOI, HOI, DE_XUAT, DU_LIEU.
+  kind              String
+  title             String
+  body              String
+  /// MOI, DA_TIEP_NHAN, DANG_XU_LY, CHO_XAC_NHAN, DA_DONG, MO_LAI.
+  status            String    @default("MOI")
+  /// P1–P4: tự tính từ loại, mức ảnh hưởng, có cách làm khác hay không; đội hỗ trợ đổi tay thì priorityManual = true.
+  priority          String
+  priorityManual    Boolean   @default(false)
+  /// MINH_TOI, CA_BO_PHAN, NHIEU_BO_PHAN (chỉ hỏi khi báo lỗi).
+  impact            String?
+  hasWorkaround     Boolean?
+  /// Ngữ cảnh máy tự ghi lúc gửi: trang đang mở, địa chỉ, trình duyệt, kích thước màn hình, phiên bản ứng dụng.
+  route             String?
+  url               String?
+  userAgent         String?
+  screenSize        String?
+  appVersion        String?
+  reporterId        String    @db.Uuid
+  handlerId         String?   @db.Uuid
+  /// Bản phần mềm có bản sửa (đội hỗ trợ ghi khi chuyển "Chờ người gửi xác nhận").
+  fixVersion        String?
+  reopenCount       Int       @default(0)
+  reopenReason      String?
+  /// 1–5 sao người gửi chấm khi xác nhận đã ổn.
+  satisfaction      Int?
+  unreadForReporter Boolean   @default(false)
+  unreadForHandler  Boolean   @default(true)
+  lastMessageAt     DateTime  @default(now())
+  firstResponseAt   DateTime?
+  /// Hạn trả lời, hạn sửa theo giờ làm việc (feedback-sla.ts). P4 không có hạn sửa.
+  responseDueAt     DateTime?
+  fixDueAt          DateTime?
+  closedAt          DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  messages          FeedbackMessage[]
+
+  @@index([reporterId, lastMessageAt])
+  @@index([status, lastMessageAt])
+}
+
+/// Một tin trong phiếu góp ý. `internal` = ghi chú nội bộ của đội hỗ trợ, người gửi không thấy.
+model FeedbackMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  feedbackId  String   @db.Uuid
+  feedback    Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  authorId    String   @db.Uuid
+  fromHandler Boolean
+  internal    Boolean  @default(false)
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@index([feedbackId, createdAt])
+}

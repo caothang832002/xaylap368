@@ -290,6 +290,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
     ghiChu: 'Xóa hết nhật ký tìm của người đó khi xử lý yêu cầu xóa (docs/61 mục 4.11). Câu hỏi là chữ tự do, có thể có tên người khác.',
   },
+  // M33-1 (docs/68 mục 1, 5; PL-17): góp ý gửi đội hỗ trợ. Ảnh chụp màn hình có thể có dữ liệu cá nhân của người khác.
+  {
+    ma: 'GOP_Y', chuThe: 'NGUOI_DUNG', ten: 'Góp ý, báo lỗi gửi đội hỗ trợ (nội dung, ảnh chụp, video quay màn hình, trình duyệt, cỡ màn hình)',
+    truong: ['Feedback.reporterId', 'Feedback.body', 'Feedback.userAgent', 'Feedback.url', 'Feedback.handlerId', 'FeedbackMessage.authorId', 'FeedbackMessage.body', 'Attachment.fileName'],
+    mucDich: 'Nhận lỗi, câu hỏi, đề xuất của người dùng để hướng dẫn và sửa phần mềm; ghi trình duyệt, cỡ màn hình để tìm lỗi.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
+    ghiChu: 'Chỉ người gửi và người có quyền GOP_Y_XU_LY mở được phiếu và tệp (tệp không tải qua /tep chung). Xóa theo yêu cầu: phiếu người đó gửi (cả tin, tệp) và tin người đó viết trong phiếu khác.',
+  },
   // M29-11 (docs/62 mục 4.9; PL-75): bản ghi âm, ghi hình cuộc gọi — tệp ở kho hồ sơ M28, độ mật HAN_CHE.
   {
     ma: 'GHI_AM_CUOC_GOI', chuThe: 'NGUOI_DUNG', ten: 'Bản ghi âm, ghi hình cuộc gọi',
@@ -849,6 +857,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'CalendarFeedToken.userId',
   // M28-7 (docs/61 mục 4.11): nhật ký tìm hồ sơ của người đó xóa được.
   'DocumentSearchLog.userId',
+  // M33-1 (docs/68): phiếu góp ý người đó gửi và tin người đó viết trong phiếu góp ý — xóa hết, kèm tệp.
+  'Feedback.reporterId', 'FeedbackMessage.authorId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */
