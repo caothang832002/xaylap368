@@ -353,15 +353,16 @@ function PlanGridEditor({ plan, contractId, editable, onSaved }: { plan: PlanDet
   return (
     <>
       {initial.nhieuDongMotO && editable && <Notice tone="cho">Có ô gồm nhiều dòng (ví dụ chia theo tổ đội) nên lưới chỉ để xem; hãy sửa bằng nhập Excel.</Notice>}
-      <p className="ui-chu-phu">Dòng BOQ nhập khối lượng (phần mềm tự tính giá trị theo đơn giá hợp đồng); dòng không có BOQ nhập giá trị bằng đồng. Dùng dấu phẩy cho phần lẻ.</p>
+      <p className="ui-chu-phu">Dòng BOQ nhập khối lượng (phần mềm tự tính giá trị theo đơn giá hợp đồng); dòng không có BOQ nhập giá trị bằng đồng. Dùng dấu phẩy cho phần lẻ. Hàng cuối "Kế hoạch nghiệm thu" ghi doanh thu dự kiến nghiệm thu với chủ đầu tư theo tháng (đồng, sau thuế), dùng chung phiên bản và duyệt với kế hoạch sản lượng.</p>
       <DataTable
         caption="Lưới kế hoạch sản lượng theo tháng"
         columns={columns}
         rows={rows}
         rowKey={(r) => r.key}
         empty={{ title: 'Phiên bản chưa có dòng nào.', hint: canEdit ? 'Thêm dòng BOQ bên dưới, khởi tạo từ tiến độ hoặc nhập Excel.' : undefined }}
-        footer={(c, i) => (i === 0 ? 'Giá trị (đ)' : c.key.startsWith('t') ? money(total(Number(c.key.slice(1)))) : null)}
+        footer={(c, i) => (i === 0 ? 'Giá trị sản lượng (đ)' : c.key.startsWith('t') ? money(total(Number(c.key.slice(1)))) : null)}
       />
+      {plan.tongNamNghiemThu !== undefined && <p className="ui-chu-phu">Kế hoạch nghiệm thu cả năm: {money(plan.tongNamNghiemThu ?? null)}</p>}
       {errors.length > 0 && <Notice tone="loi">{errors.slice(0, 10).join(' ')}</Notice>}
       {canEdit && (
         <div className="ui-luoi-o">

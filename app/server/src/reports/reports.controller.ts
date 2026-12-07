@@ -171,6 +171,7 @@ export class ReportsController {
       hienTheoVaiTro: input.hienTheoVaiTro !== undefined ? input.hienTheoVaiTro : before.hienTheoVaiTro,
       soDongToiDaXuatExcel: input.soDongToiDaXuatExcel ?? before.soDongToiDaXuatExcel,
       boCuc,
+      keHoachSxkd: input.keHoachSxkd ? { trangThaiCoHoiDuKien: [...new Set(input.keHoachSxkd.trangThaiCoHoiDuKien)] } : before.keHoachSxkd,
     };
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({

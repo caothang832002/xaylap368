@@ -147,6 +147,8 @@ export interface PlanLine {
   khoiLuong: string | null;
   giaTri: string | null;
   giaTriTuTinh: boolean;
+  /** M32-11: kế hoạch nghiệm thu (doanh thu) của dòng, đồng sau thuế ("0" khi không ghi). */
+  keHoachNghiemThu?: string | null;
   toDoiId: string | null;
   ghiChu: string | null;
 }
@@ -156,6 +158,9 @@ export interface PlanDetail extends PlanHeader {
   dong: PlanLine[];
   theoThang: { thang: number; giaTri: string | null }[];
   tongNam: string | null;
+  /** M32-11: kế hoạch nghiệm thu theo tháng và cả năm. */
+  theoThangNghiemThu?: { thang: number; giaTri: string | null }[];
+  tongNamNghiemThu?: string | null;
   canhBao: string[];
   ghiChuCachTinh: string;
 }
@@ -186,7 +191,13 @@ export interface GridRow {
   o: Record<number, string>;
   /** Tổ đội, ghi chú của dòng cũ trong ô (giữ nguyên khi lưu lại). */
   them: Record<number, { toDoiId: string | null; ghiChu: string | null }>;
+  /** M32-11: hàng "Kế hoạch nghiệm thu" (doanh thu, chung toàn dự án) — ô theo tháng là giá trị đồng sau thuế. */
+  nghiemThu?: true;
 }
+
+/** M32-11 (docs/67 mục 6.11): khóa và nhãn của hàng kế hoạch nghiệm thu trong lưới. */
+export const ACCEPTANCE_ROW_KEY = 'nghiem-thu';
+export const ACCEPTANCE_ROW_LABEL = 'Kế hoạch nghiệm thu (doanh thu, chung toàn dự án, sau thuế)';
 export interface PlanGrid {
   rows: GridRow[];
   /** Có ô gồm nhiều dòng (ví dụ chia theo tổ đội) — lưới không thể hiện được, chỉ xem; sửa bằng Excel. */
@@ -206,7 +217,14 @@ export function quantityToInput(v: string | null): string {
 export function buildPlanGrid(lines: readonly PlanLine[]): PlanGrid {
   const rows = new Map<string, GridRow>();
   let multi = false;
+  // M32-11: hàng kế hoạch nghiệm thu luôn ở cuối lưới; cộng kế hoạch nghiệm thu của mọi dòng trong tháng.
+  const acceptance: GridRow = { key: ACCEPTANCE_ROW_KEY, hangMucId: null, dongBoqKey: null, nhan: ACCEPTANCE_ROW_LABEL, donVi: 'đồng', o: {}, them: {}, nghiemThu: true };
+  const accSum = new Map<number, bigint>();
   for (const l of lines) {
+    const acc = l.keHoachNghiemThu && /^\d+$/.test(l.keHoachNghiemThu) ? BigInt(l.keHoachNghiemThu) : 0n;
+    if (acc !== 0n) accSum.set(l.thang, (accSum.get(l.thang) ?? 0n) + acc);
+    // Dòng chung chỉ dùng để mang kế hoạch nghiệm thu (giá trị sản lượng 0) không hiện thành ô sản lượng.
+    if (acc !== 0n && !l.dongBoqKey && !l.hangMucId && l.giaTri === '0') continue;
     const key = rowKeyOf(l.hangMucId, l.dongBoqKey);
     let row = rows.get(key);
     if (!row) {
@@ -220,7 +238,8 @@ export function buildPlanGrid(lines: readonly PlanLine[]): PlanGrid {
     row.o[l.thang] = l.dongBoqKey ? quantityToInput(l.khoiLuong) : quantityToInput(l.giaTri);
     row.them[l.thang] = { toDoiId: l.toDoiId, ghiChu: l.ghiChu };
   }
-  return { rows: [...rows.values()], nhieuDongMotO: multi };
+  for (const [m, v] of accSum) acceptance.o[m] = quantityToInput(v.toString());
+  return { rows: [...rows.values(), acceptance], nhieuDongMotO: multi };
 }
 
 /** Thêm hàng dòng BOQ (hoặc hàng "Chung toàn dự án" nhập giá trị) vào lưới; trùng thì giữ nguyên. */
@@ -228,7 +247,10 @@ export function addGridRow(grid: GridRow[], boq: BoqLineOption | null): GridRow[
   const key = boq ? rowKeyOf(null, boq.lineKey) : rowKeyOf(null, null);
   if (grid.some((r) => r.key === key)) return grid;
   const nhan = boq ? `${boq.code ?? ''} ${boq.description}`.trim() : 'Chung toàn dự án';
-  return [...grid, { key, hangMucId: null, dongBoqKey: boq?.lineKey ?? null, nhan, donVi: boq ? boq.unit : 'đồng', o: {}, them: {} }];
+  const row: GridRow = { key, hangMucId: null, dongBoqKey: boq?.lineKey ?? null, nhan, donVi: boq ? boq.unit : 'đồng', o: {}, them: {} };
+  // M32-11: hàng kế hoạch nghiệm thu luôn ở cuối lưới.
+  const at = grid.findIndex((r) => r.nghiemThu);
+  return at < 0 ? [...grid, row] : [...grid.slice(0, at), row, ...grid.slice(at)];
 }
 
 /**
@@ -253,6 +275,8 @@ export interface LinePayload {
   dongBoqKey: string | null;
   khoiLuong?: string;
   giaTri?: string;
+  /** M32-11: kế hoạch nghiệm thu của tháng (đồng, sau thuế). */
+  keHoachNghiemThu?: string;
   toDoiId: string | null;
   ghiChu: string | null;
 }
@@ -261,6 +285,7 @@ export interface LinePayload {
 export function gridToLines(rows: readonly GridRow[]): { dong: LinePayload[]; loi: string[] } {
   const dong: LinePayload[] = [];
   const loi: string[] = [];
+  const acceptance = new Map<number, string>();
   for (const r of rows) {
     for (const m of MONTHS) {
       const text = r.o[m];
@@ -271,9 +296,19 @@ export function gridToLines(rows: readonly GridRow[]): { dong: LinePayload[]; lo
         loi.push(`${r.nhan}, tháng ${m}: ${v.loi}`);
         continue;
       }
+      if (r.nghiemThu) {
+        if (v !== '0') acceptance.set(m, v);
+        continue;
+      }
       const extra = r.them[m] ?? { toDoiId: null, ghiChu: null };
       dong.push({ thang: m, hangMucId: r.hangMucId, dongBoqKey: r.dongBoqKey, ...(r.dongBoqKey ? { khoiLuong: v } : { giaTri: v }), toDoiId: extra.toDoiId, ghiChu: extra.ghiChu });
     }
+  }
+  // M32-11: kế hoạch nghiệm thu gắn vào dòng "chung toàn dự án" của tháng; tháng chưa có dòng chung thì thêm dòng chung giá trị sản lượng 0.
+  for (const [m, v] of acceptance) {
+    const common = dong.find((d) => d.thang === m && !d.hangMucId && !d.dongBoqKey);
+    if (common) common.keHoachNghiemThu = v;
+    else dong.push({ thang: m, hangMucId: null, dongBoqKey: null, giaTri: '0', keHoachNghiemThu: v, toDoiId: null, ghiChu: null });
   }
   return { dong, loi };
 }

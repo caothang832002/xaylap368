@@ -8,6 +8,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import {
+  annualPlanPayload,
   BID_STATUSES,
   bidActions,
   bidKpis,
@@ -20,7 +21,9 @@ import {
   formatVietnamDateTime,
   formOfDetail,
   opportunityPayload,
+  PLAN_CLOSED_STATUSES,
   requirementLines,
+  showAnnualPlan,
   updatePayload,
   vietnamDateTimeToIso,
   vietnamToday,
@@ -398,6 +401,7 @@ export function BidDetailPage({ id, now }: { id: string; now?: Date }) {
               <ClarificationsCard detail={d} canEdit={acts.lamRo} onAdd={() => setDialog('lam-ro')} onChanged={reload} />
               <SubmissionsCard detail={d} canAdd={acts.nop} onAdd={() => setDialog('nop')} />
               <ResultCard detail={d} canAdd={acts.ketQua} onAdd={() => setDialog('ket-qua')} />
+              <AnnualPlanCard detail={d} canEdit={can('DAU_THAU_SUA') && !PLAN_CLOSED_STATUSES.includes(d.trangThai)} onSaved={reload} />
               <ApprovalFlow loai="QUYET_DINH_DU_THAU" chungTuId={d.id} title="Luồng duyệt quyết định tham gia" />
               {dialog === 'sua' && <OpportunityDialog detail={d} onClose={() => setDialog(null)} onSaved={reload} />}
               {dialog === 'trinh' && <SubmitDecisionDialog detail={d} onClose={() => setDialog(null)} onDone={(w) => { setWarnings(w); reload(); }} />}
@@ -654,6 +658,56 @@ function ResultCard({ detail: d, canAdd, onAdd }: { detail: BidDetail; canAdd: b
         />
       ) : (
         <p className="ui-chu-phu">Chưa có kết quả.</p>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * M32-11 (docs/67 mục 6.11): khối "Kế hoạch năm" (năm, sản lượng, nghiệm thu — đồng, sau thuế) cho gói thầu dự kiến trúng. Hiện khi trạng
+ * thái thuộc cấu hình `baoCao.keHoachSxkd.trangThaiCoHoiDuKien` (mặc định "Đã nộp") hoặc đã có kế hoạch; số này vào nhóm II của báo cáo
+ * Kế hoạch sản xuất kinh doanh năm.
+ */
+function AnnualPlanCard({ detail: d, canEdit, onSaved }: { detail: BidDetail; canEdit: boolean; onSaved: () => void }) {
+  const config = useLoad(() => api.get<{ keHoachSxkd?: { trangThaiCoHoiDuKien: string[] } }>('/bao-cao/cau-hinh').catch(() => ({ keHoachSxkd: undefined })), []);
+  const expected = config.data?.keHoachSxkd?.trangThaiCoHoiDuKien ?? ['DA_NOP'];
+  const plan = d.keHoachNam ?? null;
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ nam: '', sanLuong: '', nghiemThu: '' });
+  if (!showAnnualPlan(d.trangThai, expected, plan !== null)) return null;
+  const open = () => {
+    setForm({ nam: plan ? String(plan.nam) : String(new Date().getFullYear()), sanLuong: plan?.sanLuong ? formatMoney(plan.sanLuong) : '', nghiemThu: plan?.nghiemThu ? formatMoney(plan.nghiemThu) : '' });
+    setEditing(true);
+  };
+  const save = async () => {
+    await api.put<BidDetail>(`/dau-thau/co-hoi/${d.id}/ke-hoach-nam`, annualPlanPayload(form));
+    setEditing(false);
+  };
+  return (
+    <Card title="Kế hoạch năm (gói thầu dự kiến trúng)" actions={canEdit && !editing ? <Button small variant="phu" onClick={open}>{plan ? 'Sửa' : 'Ghi kế hoạch năm'}</Button> : undefined}>
+      <p className="ui-chu-phu">Số liệu đưa vào nhóm "Công trình dự kiến thực hiện trong năm" của báo cáo Kế hoạch sản xuất kinh doanh năm. Đơn vị: đồng, giá trị sau thuế.</p>
+      {editing ? (
+        <>
+          <FormSection title="Kế hoạch năm">
+            <TextInput label="Năm kế hoạch" inputMode="numeric" value={form.nam} onChange={(e) => setForm({ ...form, nam: e.target.value })} hint="Để trống rồi lưu để xóa kế hoạch năm." />
+            <TextInput label="Sản lượng kế hoạch (đồng)" inputMode="numeric" value={form.sanLuong} onChange={(e) => setForm({ ...form, sanLuong: e.target.value })} />
+            <TextInput label="Nghiệm thu kế hoạch (đồng)" inputMode="numeric" value={form.nghiemThu} onChange={(e) => setForm({ ...form, nghiemThu: e.target.value })} />
+          </FormSection>
+          <FormActions>
+            <Button variant="phu" onClick={() => setEditing(false)}>Hủy</Button>
+            <ActionButton action={save} onDone={onSaved}>Lưu kế hoạch năm</ActionButton>
+          </FormActions>
+        </>
+      ) : plan ? (
+        <InfoRows
+          rows={[
+            ['Năm', String(plan.nam)],
+            ['Sản lượng kế hoạch', plan.sanLuong ? `${formatMoney(plan.sanLuong)} đồng` : null],
+            ['Nghiệm thu kế hoạch', plan.nghiemThu ? `${formatMoney(plan.nghiemThu)} đồng` : null],
+          ]}
+        />
+      ) : (
+        <p className="ui-chu-phu">Chưa ghi kế hoạch năm.</p>
       )}
     </Card>
   );

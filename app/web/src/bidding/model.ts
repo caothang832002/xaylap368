@@ -95,6 +95,8 @@ export interface BidDetail extends BidSummary {
   lamRo: { id: string; ngay: string; chieu: 'BEN_MOI_HOI' | '368_HOI'; noiDung: string; traLoi: string | null; traLoiLuc: string | null; han: string | null; tep: BidFile[] }[];
   hoSoNop: { id: string; nopLuc: string; giaDuThau: string; giamGia: string | null; giaSauGiam: string; phuongAn: string | null; giaDuThauId: string | null; bienNhan: string | null; tep: BidFile; luuLuc: string }[];
   chuyenDuAn: { duAnId: string; luc: string | null; nguoiId: string | null } | null;
+  /** M32-11: kế hoạch năm của gói thầu dự kiến trúng (đồng, sau thuế). */
+  keHoachNam?: { nam: number; sanLuong: string | null; nghiemThu: string | null } | null;
   /** Chỉ có trong kết quả lệnh trình quyết định tham gia. */
   canhBao?: BidWarning[];
 }
@@ -408,4 +410,37 @@ export function bidReminderPath(id: string, khoa: string | undefined): string | 
   // M17-4c: chứng chỉ năng lực doanh nghiệp (khóa `DAU_THAU:<mã chứng chỉ>:<mốc>`) — mở thẻ Chứng chỉ doanh nghiệp, đúng chứng chỉ.
   if (kind === id) return `ho-so-nang-luc/chung-chi/${id}`;
   return null;
+}
+
+// ---------------------------------------------------------------- M32-11: kế hoạch năm của gói thầu dự kiến trúng (docs/67 mục 6.11)
+
+/** Trạng thái không ghi kế hoạch năm được (máy chủ cũng chặn). */
+export const PLAN_CLOSED_STATUSES: readonly string[] = ['KHONG_THAM_GIA', 'TRUOT', 'HUY'];
+
+/** Hiện khối "Kế hoạch năm" khi trạng thái thuộc danh sách dự kiến trúng (cấu hình báo cáo) hoặc đã có kế hoạch. */
+export function showAnnualPlan(status: string, expected: readonly string[], hasPlan: boolean): boolean {
+  return hasPlan || expected.includes(status);
+}
+
+export interface AnnualPlanForm {
+  nam: string;
+  sanLuong: string;
+  nghiemThu: string;
+}
+
+/** Ô nhập → thân lệnh `PUT dau-thau/co-hoi/:id/ke-hoach-nam`. Năm trống = xóa kế hoạch; tiền trống = không ghi. Lỗi bằng tiếng Việt. */
+export function annualPlanPayload(f: AnnualPlanForm): { nam: number | null; sanLuong: string | null; nghiemThu: string | null } {
+  const year = f.nam.trim();
+  const money = (text: string, name: string): string | null => {
+    const v = text.replace(/[\s.]/g, '');
+    if (v === '') return null;
+    if (!/^\d+$/.test(v)) throw new Error(`${name} phải là số nguyên đồng không âm (ví dụ 1.250.000.000).`);
+    return v.replace(/^0+(?=\d)/, '');
+  };
+  if (year === '') {
+    if (f.sanLuong.trim() || f.nghiemThu.trim()) throw new Error('Phải ghi năm kế hoạch khi ghi sản lượng hoặc nghiệm thu.');
+    return { nam: null, sanLuong: null, nghiemThu: null };
+  }
+  if (!/^\d{4}$/.test(year)) throw new Error('Năm kế hoạch có 4 chữ số, ví dụ 2026.');
+  return { nam: Number(year), sanLuong: money(f.sanLuong, 'Sản lượng kế hoạch'), nghiemThu: money(f.nghiemThu, 'Nghiệm thu kế hoạch') };
 }

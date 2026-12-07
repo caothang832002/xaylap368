@@ -6232,6 +6232,10 @@ model BidOpportunity {
   winnerPrice          BigInt?
   closedReason         String?
   convertedProjectId   String?              @unique @db.Uuid
+  /// M32-11 (docs/67 mục 3.5): kế hoạch năm của gói thầu dự kiến trúng (năm, sản lượng, nghiệm thu — đồng, sau thuế).
+  planYear                Int?
+  plannedOutputAmount     BigInt?
+  plannedAcceptanceAmount BigInt?
   convertedAt          DateTime?
   convertedById        String?              @db.Uuid
   createdById          String?              @db.Uuid
@@ -10172,6 +10176,8 @@ model OutputPlanLine {
   quantity   Decimal? @db.Decimal(20, 4)
   /// Có dòng BOQ: máy chủ tự tính = khối lượng × đơn giá phiên bản hợp đồng hiệu lực ngày đầu tháng (làm tròn theo hợp đồng); chỉ hạng mục: người lập nhập.
   amount     BigInt
+  /// M32-11 (docs/67 mục 3.5): kế hoạch nghiệm thu (doanh thu) tháng, số nguyên đồng sau thuế; nhập ở dòng "chung toàn dự án" hoặc theo hạng mục.
+  plannedAcceptanceAmount BigInt @default(0)
   crewId     String?  @db.Uuid
   note       String?
   sortOrder  Int      @default(0)
