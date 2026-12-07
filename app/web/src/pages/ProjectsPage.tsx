@@ -1,11 +1,12 @@
 // Màn hình 6.1: danh sách dự án → chi tiết dự án (gói thầu, hợp đồng, nhân sự chủ chốt).
+// GD-13 (docs/60 mục 15.8): trang chi tiết có thanh bước vòng đời, bố cục hai cột và thẻ tab.
 // GD-2 (docs/60 mục 3): trang danh sách và trang chi tiết dùng bộ thành phần chung (đầu trang, ô số liệu, thẻ, bảng, ô trống).
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { ClipboardCheck, FileText, Landmark, NotebookPen, Users, Wallet } from 'lucide-react';
 import { api } from '../api';
 import { ApprovalInboxTile } from '../approvals/ApprovalInboxTile';
 import { Badge, Status, canDo, useLoad, Warnings, type CheckView, type Me } from '../components/common';
-import { Avatar, Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, PageHeader, type Column } from '../components/ui';
+import { Avatar, Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, LifecycleSteps, PageHeader, type Column, type LifecycleData } from '../components/ui';
 import { SaveProjectAsTemplate } from './ProjectTemplatePage';
 import { formatDate, formatMoney, label } from '../format';
 import { UpcomingMovesCard } from './DispatchPage';
@@ -96,6 +97,8 @@ interface ProjectDetail extends Project {
   siteLatitude?: string | null;
   siteLongitude?: string | null;
   siteRadiusM?: number | null;
+  /** GD-13: các bước vòng đời do máy chủ tính từ giai đoạn dự án và cấu hình `vongDoiDuAn`. */
+  vongDoi?: LifecycleData | null;
 }
 
 interface ContractRow {
@@ -120,10 +123,22 @@ interface Person {
   canhBao: CheckView[];
 }
 
+type DetailTab = 'tong-quan' | 'hop-dong' | 'nhan-su' | 'thong-tin';
+
+const DETAIL_TABS: { id: DetailTab; label: string }[] = [
+  { id: 'tong-quan', label: 'Tổng quan' },
+  { id: 'hop-dong', label: 'Hợp đồng và gói thầu' },
+  { id: 'nhan-su', label: 'Nhân sự chủ chốt' },
+  { id: 'thong-tin', label: 'Thông tin dự án' },
+];
+
+// GD-13 (docs/60 mục 15.8): thanh bước vòng đời ở đầu trang (máy chủ trả `vongDoi`); bố cục hai cột —
+// trái là thẻ tóm tắt và nút làm nhanh theo quyền, phải là các thẻ tab; dưới 900px xếp chồng.
 export function ProjectDetailPage({ id }: { id: string }) {
   const project = useLoad(() => api.get<ProjectDetail>(`/du-an/${id}`), [id]);
   const me = useLoad(() => api.get<Me>('/toi'), []);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [tab, setTab] = useState<DetailTab>('tong-quan');
   const canSaveTemplate = Boolean(me.data && canDo(me.data, 'DU_AN_MAU_SUA', id));
   const contracts = useLoad(() => api.get<ContractRow[]>(`/du-an/${id}/hop-dong`), [id]);
   const people = useLoad(() => api.get<Person[]>(`/du-an/${id}/nhan-su`), [id]);
@@ -139,114 +154,172 @@ export function ProjectDetailPage({ id }: { id: string }) {
     { key: 'qd', header: 'Quy định áp dụng', render: (c) => <Badge code={c.regimeStatus} /> },
   ];
 
+  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = DETAIL_TABS[(index + step + DETAIL_TABS.length) % DETAIL_TABS.length]!;
+    setTab(next.id);
+    document.getElementById(`du-an-tab-${next.id}`)?.focus();
+  };
+
   return (
     <section>
       <Status state={project}>
         {(p) => (
           <>
             <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: p.code }]} />
-            <PageHeader
-              title={p.name}
-              actions={
-                <>
-                  <ButtonLink href={href(`du-an/${id}/nhat-ky`)} icon={<NotebookPen />}>
-                    Nhật ký thi công
-                  </ButtonLink>
-                  <ButtonLink href={href(`du-an/${id}/nghiem-thu`)} variant="phu" icon={<ClipboardCheck />}>
-                    Nghiệm thu
-                  </ButtonLink>
-                  {/* M32-16b: số liệu đầu kỳ khi chuyển sang phần mềm — kế toán, kế toán trưởng, người xem dòng tiền. */}
-                  {me.data && ['SO_DAU_KY_NHAP', 'SO_DAU_KY_DUYET', 'DONG_TIEN_XEM'].some((q) => canDo(me.data!, q, id)) && (
-                    <ButtonLink href={href(`du-an/${id}/so-dau-ky`)} variant="phu">Số liệu đầu kỳ</ButtonLink>
-                  )}
-                  {canSaveTemplate && <Button variant="phu" onClick={() => setSaveOpen(true)}>Lưu dự án này thành mẫu</Button>}
-                </>
-              }
-            />
-            <ProjectSetupCard projectId={id} />
-            {/* M32-4 (docs/67 mục 6.6): khu vực, đội của dự án. */}
-            <ProjectRegionCard key={`${p.regionUnitId ?? ''}-${p.teamUnitId ?? ''}`} projectId={id} me={me.data} current={{ khuVucId: p.regionUnitId ?? null, doiId: p.teamUnitId ?? null }} onChange={project.reload} />
-            <ProjectMeetingsCard projectId={id} />
-            <KpiRow>
-              <Kpi label="Giá trị của 368" value={report.data ? `${formatMoney(report.data.tongGiaTri368)} đ` : '…'} note="chỉ tính phần việc của 368" icon={<Wallet />} />
-              <Kpi label="Hợp đồng" value={contracts.data ? contracts.data.length : '…'} tone="tin" icon={<FileText />} />
-              <Kpi label="Gói thầu" value={p.bidPackages.length} tone="nhap" icon={<Landmark />} />
-              <Kpi label="Nhân sự chủ chốt" value={people.data ? people.data.length : '…'} tone={people.data?.some((m) => m.canhBao.length > 0) ? 'cho' : 'dat'} note={people.data?.some((m) => m.canhBao.length > 0) ? 'có cảnh báo cần xem' : undefined} icon={<Users />} />
-              {/* M23-10 (docs/56 mục 6.4): ô số ngày không tai nạn, tồn tại an toàn quá hạn — người xem an toàn của dự án. */}
-              {me.data && canDo(me.data, 'AN_TOAN_XEM', id) && <ProjectSafetyKpis projectId={id} />}
-            </KpiRow>
-            {/* M13-8b: máy, tổ, người sắp về – sắp đi trong 14 ngày (khối tự ẩn khi không xem được). */}
-            <UpcomingMovesCard projectId={id} />
-            <Card title="Thông tin dự án">
-              <dl className="ui-thong-tin">
-                <dt>Địa điểm</dt>
-                <dd>{p.location ?? '—'}</dd>
-                <dt>Nguồn vốn</dt>
-                <dd>{label(p.fundingSource)}</dd>
-                <dt>Cấp công trình</dt>
-                <dd>{label(p.workGrade)}</dd>
-                <dt>Chủ đầu tư</dt>
-                <dd>{p.investor?.name ?? '—'}</dd>
-                <dt>Ban quản lý</dt>
-                <dd>{p.pmu?.name ?? '—'}</dd>
-                <dt>Tư vấn giám sát</dt>
-                <dd>{p.supervisor?.name ?? '—'}</dd>
-                <dt>Ngày quyết định đầu tư</dt>
-                <dd>{formatDate(p.investmentDecisionDate)}</dd>
-                <dt>Giá trị của 368</dt>
-                <dd>{report.data ? `${formatMoney(report.data.tongGiaTri368)} đồng` : '…'}</dd>
-              </dl>
-            </Card>
-            {/* M22-6b: ô tọa độ và bán kính công trường (docs/55 mục 6.4). */}
-            <SiteLocationCard projectId={id} site={p} canEdit={Boolean(me.data && canDo(me.data, 'DU_AN_SUA', id))} onSaved={project.reload} />
-
+            <PageHeader title={p.name} />
+            <LifecycleSteps data={p.vongDoi} />
             {saveOpen && <SaveProjectAsTemplate projectId={id} projectCode={p.code} projectName={p.name} onClose={() => setSaveOpen(false)} />}
-            <Card title="Gói thầu">
-              {p.bidPackages.length === 0 ? (
-                <p className="ui-chu-phu">Chưa có gói thầu.</p>
-              ) : (
-                <ul>
-                  {p.bidPackages.map((b) => (
-                    <li key={b.id}>
-                      <strong>{b.code}</strong> — {b.name} (phát hành HSMT {formatDate(b.hsmtIssuedDate)}, đóng thầu {formatDate(b.bidClosingDate)})
-                    </li>
+            <div className="ui-du-an-hai-cot">
+              <aside className="ui-du-an-trai" aria-label="Tóm tắt dự án">
+                <Card title="Tóm tắt">
+                  <dl className="ui-thong-tin">
+                    <dt>Mã dự án</dt>
+                    <dd>{p.code}</dd>
+                    <dt>Giai đoạn</dt>
+                    <dd>{p.phaseCode ? <Badge code={p.phaseCode} /> : '—'}</dd>
+                    <dt>Chủ đầu tư</dt>
+                    <dd>{p.investor?.name ?? '—'}</dd>
+                    <dt>Địa điểm</dt>
+                    <dd>{p.location ?? '—'}</dd>
+                  </dl>
+                </Card>
+                <Card title="Làm nhanh">
+                  <div className="ui-lam-nhanh">
+                    <ButtonLink href={href(`du-an/${id}/nhat-ky`)} icon={<NotebookPen />}>
+                      Nhật ký thi công
+                    </ButtonLink>
+                    <ButtonLink href={href(`du-an/${id}/nghiem-thu`)} variant="phu" icon={<ClipboardCheck />}>
+                      Nghiệm thu
+                    </ButtonLink>
+                    {/* M32-16b: số liệu đầu kỳ khi chuyển sang phần mềm — kế toán, kế toán trưởng, người xem dòng tiền. */}
+                    {me.data && ['SO_DAU_KY_NHAP', 'SO_DAU_KY_DUYET', 'DONG_TIEN_XEM'].some((q) => canDo(me.data!, q, id)) && (
+                      <ButtonLink href={href(`du-an/${id}/so-dau-ky`)} variant="phu">Số liệu đầu kỳ</ButtonLink>
+                    )}
+                    {canSaveTemplate && <Button variant="phu" onClick={() => setSaveOpen(true)}>Lưu dự án này thành mẫu</Button>}
+                  </div>
+                </Card>
+              </aside>
+              <div className="ui-du-an-phai">
+                <div className="ui-the-chon" role="tablist" aria-label="Nội dung dự án">
+                  {DETAIL_TABS.map((t, index) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      id={`du-an-tab-${t.id}`}
+                      aria-selected={tab === t.id}
+                      aria-controls={`du-an-the-${t.id}`}
+                      tabIndex={tab === t.id ? 0 : -1}
+                      onClick={() => setTab(t.id)}
+                      onKeyDown={(event) => onTabKey(event, index)}
+                    >
+                      {t.label}
+                    </button>
                   ))}
-                </ul>
-              )}
-            </Card>
+                </div>
+                <div role="tabpanel" id={`du-an-the-${tab}`} aria-labelledby={`du-an-tab-${tab}`}>
+                  {tab === 'tong-quan' && (
+                    <>
+                      <ProjectSetupCard projectId={id} />
+                      <KpiRow>
+                        <Kpi label="Giá trị của 368" value={report.data ? `${formatMoney(report.data.tongGiaTri368)} đ` : '…'} note="chỉ tính phần việc của 368" icon={<Wallet />} />
+                        <Kpi label="Hợp đồng" value={contracts.data ? contracts.data.length : '…'} tone="tin" icon={<FileText />} />
+                        <Kpi label="Gói thầu" value={p.bidPackages.length} tone="nhap" icon={<Landmark />} />
+                        <Kpi label="Nhân sự chủ chốt" value={people.data ? people.data.length : '…'} tone={people.data?.some((m) => m.canhBao.length > 0) ? 'cho' : 'dat'} note={people.data?.some((m) => m.canhBao.length > 0) ? 'có cảnh báo cần xem' : undefined} icon={<Users />} />
+                        {/* M23-10 (docs/56 mục 6.4): ô số ngày không tai nạn, tồn tại an toàn quá hạn — người xem an toàn của dự án. */}
+                        {me.data && canDo(me.data, 'AN_TOAN_XEM', id) && <ProjectSafetyKpis projectId={id} />}
+                      </KpiRow>
+                      <ProjectMeetingsCard projectId={id} />
+                      {/* M13-8b: máy, tổ, người sắp về – sắp đi trong 14 ngày (khối tự ẩn khi không xem được). */}
+                      <UpcomingMovesCard projectId={id} />
+                    </>
+                  )}
+                  {tab === 'hop-dong' && (
+                    <>
+                      <div className="ui-thanh">
+                        <h2>Hợp đồng</h2>
+                        <ButtonLink href={href(`du-an/${id}/ghep-nhan-giao`)} variant="phu" small>
+                          Ghép nhận – giao
+                        </ButtonLink>
+                      </div>
+                      <ContractCreateForm projectId={id} bidPackages={p.bidPackages} contracts={contracts.data ?? []} onCreated={(c) => goTo(`hop-dong/${c.id}`)} />
+                      <Status state={contracts}>
+                        {(rows) => <DataTable caption="Hợp đồng của dự án" columns={contractColumns} rows={rows} rowKey={(c) => c.id} empty={{ title: 'Dự án chưa có hợp đồng.', hint: 'Lập hợp đồng nhận thầu trước, rồi nhập BOQ từ Excel.' }} />}
+                      </Status>
+                      <Card title="Gói thầu">
+                        {p.bidPackages.length === 0 ? (
+                          <p className="ui-chu-phu">Chưa có gói thầu.</p>
+                        ) : (
+                          <ul>
+                            {p.bidPackages.map((b) => (
+                              <li key={b.id}>
+                                <strong>{b.code}</strong> — {b.name} (phát hành HSMT {formatDate(b.hsmtIssuedDate)}, đóng thầu {formatDate(b.bidClosingDate)})
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </Card>
+                    </>
+                  )}
+                  {tab === 'nhan-su' && (
+                    <>
+                      <h2>Nhân sự chủ chốt</h2>
+                      <PersonnelCreateForm projectId={id} onCreated={people.reload} />
+                      <Status state={people}>
+                        {(rows) =>
+                          rows.length === 0 ? (
+                            <EmptyState title="Chưa có nhân sự chủ chốt." hint="Thêm chỉ huy trưởng để phần mềm đối chiếu chứng chỉ và nhắc hạn." />
+                          ) : (
+                            <ul className="ui-ds-the">
+                              {rows.map((m) => (
+                                <li key={m.id} className="ui-the">
+                                  <strong>{m.personName}</strong> — {label(m.role)} · chứng chỉ hạng {m.certGrade ?? '—'} (hạn {formatDate(m.certExpiry)}) · yêu cầu hạng {m.requiredGrade ?? '—'} ·{' '}
+                                  <Badge code={m.assessment} />
+                                  <Warnings checks={m.canhBao} />
+                                </li>
+                              ))}
+                            </ul>
+                          )
+                        }
+                      </Status>
+                    </>
+                  )}
+                  {tab === 'thong-tin' && (
+                    <>
+                      <Card title="Thông tin dự án">
+                        <dl className="ui-thong-tin">
+                          <dt>Địa điểm</dt>
+                          <dd>{p.location ?? '—'}</dd>
+                          <dt>Nguồn vốn</dt>
+                          <dd>{label(p.fundingSource)}</dd>
+                          <dt>Cấp công trình</dt>
+                          <dd>{label(p.workGrade)}</dd>
+                          <dt>Chủ đầu tư</dt>
+                          <dd>{p.investor?.name ?? '—'}</dd>
+                          <dt>Ban quản lý</dt>
+                          <dd>{p.pmu?.name ?? '—'}</dd>
+                          <dt>Tư vấn giám sát</dt>
+                          <dd>{p.supervisor?.name ?? '—'}</dd>
+                          <dt>Ngày quyết định đầu tư</dt>
+                          <dd>{formatDate(p.investmentDecisionDate)}</dd>
+                          <dt>Giá trị của 368</dt>
+                          <dd>{report.data ? `${formatMoney(report.data.tongGiaTri368)} đồng` : '…'}</dd>
+                        </dl>
+                      </Card>
+                      {/* M32-4 (docs/67 mục 6.6): khu vực, đội của dự án. */}
+                      <ProjectRegionCard key={`${p.regionUnitId ?? ''}-${p.teamUnitId ?? ''}`} projectId={id} me={me.data} current={{ khuVucId: p.regionUnitId ?? null, doiId: p.teamUnitId ?? null }} onChange={project.reload} />
+                      {/* M22-6b: ô tọa độ và bán kính công trường (docs/55 mục 6.4). */}
+                      <SiteLocationCard projectId={id} site={p} canEdit={Boolean(me.data && canDo(me.data, 'DU_AN_SUA', id))} onSaved={project.reload} />
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
           </>
         )}
-      </Status>
-
-      <div className="ui-thanh">
-        <h2>Hợp đồng</h2>
-        <ButtonLink href={href(`du-an/${id}/ghep-nhan-giao`)} variant="phu" small>
-          Ghép nhận – giao
-        </ButtonLink>
-      </div>
-      <ContractCreateForm projectId={id} bidPackages={project.data?.bidPackages ?? []} contracts={contracts.data ?? []} onCreated={(c) => goTo(`hop-dong/${c.id}`)} />
-      <Status state={contracts}>
-        {(rows) => <DataTable caption="Hợp đồng của dự án" columns={contractColumns} rows={rows} rowKey={(c) => c.id} empty={{ title: 'Dự án chưa có hợp đồng.', hint: 'Lập hợp đồng nhận thầu trước, rồi nhập BOQ từ Excel.' }} />}
-      </Status>
-
-      <h2>Nhân sự chủ chốt</h2>
-      <PersonnelCreateForm projectId={id} onCreated={people.reload} />
-      <Status state={people}>
-        {(rows) =>
-          rows.length === 0 ? (
-            <EmptyState title="Chưa có nhân sự chủ chốt." hint="Thêm chỉ huy trưởng để phần mềm đối chiếu chứng chỉ và nhắc hạn." />
-          ) : (
-            <ul className="ui-ds-the">
-              {rows.map((m) => (
-                <li key={m.id} className="ui-the">
-                  <strong>{m.personName}</strong> — {label(m.role)} · chứng chỉ hạng {m.certGrade ?? '—'} (hạn {formatDate(m.certExpiry)}) · yêu cầu hạng {m.requiredGrade ?? '—'} ·{' '}
-                  <Badge code={m.assessment} />
-                  <Warnings checks={m.canhBao} />
-                </li>
-              ))}
-            </ul>
-          )
-        }
       </Status>
     </section>
   );

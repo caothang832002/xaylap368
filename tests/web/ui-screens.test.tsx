@@ -81,20 +81,26 @@ describe('GD-2: dự án', () => {
     expect(kpi('Gói thầu')).toHaveTextContent('Gói thầu1');
     await waitFor(() => expect(kpi('Nhân sự chủ chốt')).toHaveClass('ui-so-lieu-cho'));
     expect(kpi('Nhân sự chủ chốt')).toHaveTextContent('có cảnh báo cần xem');
+    // GD-13: bảng hợp đồng nằm ở thẻ "Hợp đồng và gói thầu", thông tin đầy đủ ở thẻ "Thông tin dự án".
+    fireEvent.click(screen.getByRole('tab', { name: 'Hợp đồng và gói thầu' }));
     const table = await screen.findByRole('table', { name: 'Hợp đồng của dự án' });
     expect(within(table).getByRole('columnheader', { name: 'Giá trị (đồng)' })).toHaveClass('num');
     expect(within(table).getByText('100.000.000.000')).toHaveClass('num');
     expect(within(table).getByText('Đã xác nhận')).toHaveClass('ui-nhan-dat');
+    fireEvent.click(screen.getByRole('tab', { name: 'Thông tin dự án' }));
     expect(screen.getByRole('heading', { name: 'Thông tin dự án' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân sự chủ chốt' }));
     expect(screen.getByText('Hạng chứng chỉ thấp hơn yêu cầu.')).toBeInTheDocument();
   });
 
   it('dự án chưa có hợp đồng, chưa có nhân sự: ô trống nói việc cần làm tiếp', async () => {
     mockServer({ '/api/toi': { vaiTro: [] }, '/api/du-an/p1': { id: 'p1', code: 'DA-GL-01', name: 'Dự án cầu giả lập', bidPackages: [] }, '/api/du-an/p1/hop-dong': [], '/api/du-an/p1/nhan-su': [], '/api/du-an/p1/bao-cao/gia-tri': { tongGiaTri368: '0' } });
     render(<ProjectDetailPage id="p1" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Hợp đồng và gói thầu' }));
     expect(await screen.findByText('Dự án chưa có hợp đồng.')).toBeInTheDocument();
-    expect(await screen.findByText('Chưa có nhân sự chủ chốt.')).toBeInTheDocument();
     expect(screen.getByText('Chưa có gói thầu.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhân sự chủ chốt' }));
+    expect(await screen.findByText('Chưa có nhân sự chủ chốt.')).toBeInTheDocument();
   });
 });
 

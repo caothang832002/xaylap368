@@ -14,8 +14,15 @@ import { DEFAULT_FUNDING_DETAIL_CONFIG, FUNDING_DETAIL_NOTE, FUNDING_DETAIL_SETT
 import { seedMissingDossierFolders } from '../dossiers/folder-template.js';
 import { onProjectPhaseChanged } from '../chat/chat-groups.js';
 import { syncProjectEnd } from '../doc-store/lifecycle.js';
-import { assertProjectClassifiers } from './setup-queries.js';
+import { assertProjectClassifiers, loadCatalog } from './setup-queries.js';
+import { defaultLifecycleConfig, LIFECYCLE_SETTING_KEY, LifecycleConfigInput, lifecycleConfigOf, lifecycleView, type LifecycleConfig } from './lifecycle-steps.js';
 import { PROJECT_CODE_SETTING_KEY, projectCodeConventionOf, projectCodeWarning } from '../config-templates/project-code.js';
+
+/** GD-13 (docs/60 mục 15.8): cấu hình các bước vòng đời dự án (mặc định khi chưa có hoặc hỏng). */
+export async function lifecycleConfig(prisma: PrismaService): Promise<LifecycleConfig> {
+  const row = await prisma.appSetting.findUnique({ where: { key: LIFECYCLE_SETTING_KEY } });
+  return lifecycleConfigOf(row?.value);
+}
 
 export async function fundingDetailConfig(prisma: PrismaService): Promise<FundingDetailConfig> {
   const row = await prisma.appSetting.findUnique({ where: { key: FUNDING_DETAIL_SETTING_KEY } });
@@ -125,7 +132,9 @@ export class ProjectsController {
     });
     // Dự án ngoài phạm vi trả 404 như không tồn tại, để không lộ sự tồn tại của dự án.
     if (!project) throw new NotFoundException('Không tìm thấy dự án.');
-    return project;
+    // GD-13: bước vòng đời tính ở máy chủ từ giai đoạn dự án và cấu hình, giao diện không suy đoán.
+    const vongDoi = lifecycleView(await lifecycleConfig(this.prisma), await loadCatalog(this.prisma), project.phaseCode);
+    return { ...project, vongDoi };
   }
 
   @Post('du-an')
@@ -192,6 +201,26 @@ export class ProjectsController {
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: FUNDING_DETAIL_SETTING_KEY }, create: { key: FUNDING_DETAIL_SETTING_KEY, value }, update: { value } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: FUNDING_DETAIL_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
+    });
+    return value;
+  }
+
+  // ---------------------------------------------------------------- GD-13: các bước vòng đời dự án
+
+  @Get('cau-hinh-vong-doi-du-an')
+  async getLifecycleConfig() {
+    return { ...(await lifecycleConfig(this.prisma)), macDinh: defaultLifecycleConfig() };
+  }
+
+  /** Cần quyền DU_AN_SUA toàn công ty. Chỉ đổi cách hiển thị thanh bước, không đổi dữ liệu dự án. */
+  @Put('cau-hinh-vong-doi-du-an')
+  async putLifecycleConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'DU_AN_SUA', null);
+    const before = await lifecycleConfig(this.prisma);
+    const value = parseInput(LifecycleConfigInput, body);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.appSetting.upsert({ where: { key: LIFECYCLE_SETTING_KEY }, create: { key: LIFECYCLE_SETTING_KEY, value }, update: { value } });
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: LIFECYCLE_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
     });
     return value;
   }

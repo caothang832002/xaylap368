@@ -1,0 +1,138 @@
+/* GD-13 (docs/60 mục 15.8): thanh các bước vòng đời (LifecycleSteps.tsx) và bố cục hai cột của trang chi tiết dự án. */
+
+.ui-vong-doi {
+  margin: 0 0 var(--kc-5);
+  padding: var(--kc-4);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  background: var(--be-mat);
+}
+
+.ui-vong-doi ol {
+  display: flex;
+  gap: var(--kc-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.ui-vong-doi-buoc {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--kc-2);
+  min-width: 120px;
+  padding: var(--kc-2) var(--kc-3);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat-phu);
+  color: var(--chu-phu);
+  font-weight: 600;
+}
+
+.ui-vong-doi-so {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--vien-dam);
+  border-radius: 50%;
+  background: var(--be-mat);
+  color: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+}
+
+.ui-vong-doi-ten {
+  white-space: nowrap;
+}
+
+.ui-vong-doi-xong {
+  background: var(--dat-nen);
+  color: var(--dat);
+}
+
+.ui-vong-doi-xong .ui-vong-doi-so {
+  border-color: var(--dat);
+  background: var(--dat);
+  color: var(--be-mat);
+}
+
+.ui-vong-doi-dang {
+  background: var(--mau-chinh);
+  color: var(--chu-tren-chinh);
+}
+
+.ui-vong-doi-dang .ui-vong-doi-so {
+  border-color: var(--chu-tren-chinh);
+  background: var(--chu-tren-chinh);
+  color: var(--mau-chinh);
+}
+
+.ui-vong-doi-ghi-chu {
+  margin: var(--kc-2) 0 0;
+  color: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+}
+
+/* Trang chi tiết dự án: cột tóm tắt bên trái, thẻ tab bên phải; điện thoại xếp chồng. */
+.ui-du-an-hai-cot {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: var(--kc-5);
+  align-items: start;
+}
+
+.ui-du-an-trai {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-4);
+  min-width: 0;
+}
+
+.ui-du-an-phai {
+  min-width: 0;
+}
+
+.ui-lam-nhanh {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-2);
+}
+
+.ui-lam-nhanh .ui-nut {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.ui-the-chon button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--vung-bam);
+  padding: 0 var(--kc-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--chu-phu);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-the-chon button:hover {
+  color: var(--mau-chinh);
+}
+
+.ui-the-chon button[aria-selected='true'] {
+  color: var(--mau-chinh);
+  border-bottom-color: var(--mau-chinh);
+}
+
+@media (max-width: 900px) {
+  .ui-du-an-hai-cot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
