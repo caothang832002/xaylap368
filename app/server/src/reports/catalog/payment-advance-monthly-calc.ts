@@ -8,7 +8,11 @@
 // - Liên danh: lấy phần của 368 bằng hàm chia có sẵn (`contractShare` → `ownShare`) cho TỪNG Ô (hợp đồng × cột), rồi mới cộng lên dự án;
 //   ô lũy kế, tích lũy, còn lại tính từ các ô đã chia (để dòng luôn tự khớp: lũy kế năm = Σ 12 tháng).
 // Tiền là số nguyên đồng (bigint), không dùng số thực.
+// M32-16: dự án có số liệu đầu kỳ đã duyệt — số lũy kế đến ngày chốt cộng vào ô "trước năm" / tháng của ngày chốt (số năm nay không có
+// chia tháng nên dồn vào tháng chốt, nguồn ghi "số đầu kỳ"); chứng từ có ngày ≤ ngày chốt do nơi nạp dữ liệu bỏ trước khi gọi hàm này.
+// Số đầu kỳ đã là phần của 368 nên KHÔNG chia liên danh lại.
 import type { Money } from '../../money/money.js';
+import type { OpeningMonthly } from '../../projects/opening-balance-calc.js';
 
 export const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 export const pad2 = (m: number) => String(m).padStart(2, '0');
@@ -20,7 +24,7 @@ export interface PaAdvanceInput { id: string; projectId: string; contractId: str
 export interface PaRecoveryInput { id: string; projectId: string; contractId: string; advanceId: string; date: string; amount: Money }
 export interface PaProjectInput { id: string; code: string; name: string }
 
-export type PaSourceKind = 'TIEN_THU' | 'TAM_UNG' | 'HOAN_UNG';
+export type PaSourceKind = 'TIEN_THU' | 'TAM_UNG' | 'HOAN_UNG' | 'SO_DAU_KY';
 export interface PaCellSource { loai: PaSourceKind; id: string }
 
 export interface PaRow {
@@ -42,6 +46,8 @@ export interface PaInput {
   recoveries: readonly PaRecoveryInput[];
   /** Phần của 368 theo hợp đồng (liên danh); thiếu thì lấy nguyên số. */
   share: ReadonlyMap<string, (amount: Money) => Money>;
+  /** M32-16: phần đầu kỳ theo dự án (đã tính theo năm, đến ngày); khóa = mã dự án, `id` = mã bản số đầu kỳ. */
+  openings?: ReadonlyMap<string, OpeningMonthly & { id: string }>;
 }
 
 /** Cột tiền của báo cáo theo thứ tự (dùng cho cả khai báo cột và kiểm thử). */
@@ -111,6 +117,22 @@ export function buildPaymentAdvanceRows(input: PaInput): PaRow[] {
       for (const [col, cell] of perContract.get(contractId) ?? []) {
         sums.set(col, (sums.get(col) ?? 0n) + share(cell.raw));
         src.set(col, [...(src.get(col) ?? []), ...cell.src]);
+      }
+    }
+    const opening = input.openings?.get(p.id);
+    if (opening) {
+      const src0: PaCellSource = { loai: 'SO_DAU_KY', id: opening.id };
+      const addOpen = (col: string, amount: Money) => {
+        if (!amount) return;
+        sums.set(col, (sums.get(col) ?? 0n) + amount);
+        src.set(col, [...(src.get(col) ?? []), src0]);
+      };
+      addOpen('ttTruoc', opening.ttTruoc);
+      addOpen('tuTong', opening.tuTong);
+      addOpen('tuDaTruTruoc', opening.tuDaTruTruoc);
+      if (opening.month !== null) {
+        addOpen(cashMonthCol(opening.month), opening.ttThang);
+        addOpen(recoveryMonthCol(opening.month), opening.huThang);
       }
     }
     const v = (col: string) => sums.get(col) ?? 0n;

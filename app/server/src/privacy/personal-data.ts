@@ -817,6 +817,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M32-15b (docs/67 mục 11 điểm 3): đội trưởng lập, người quyết định đề nghị hoàn ứng của đội — chứng từ tài chính, giữ.
   'TeamReimbursement.createdById',
   'TeamReimbursement.decidedById',
+  // M32-16 (docs/66 mục 7): người lập, người lưu gần nhất, người duyệt số liệu đầu kỳ của dự án — chứng từ tài chính, giữ.
+  'ProjectOpeningBalance.createdById',
+  'ProjectOpeningBalance.updatedById',
+  'ProjectOpeningBalance.approvedById',
   'WasteRecord.createdById',
   'EnvironmentalMeasurement.createdById',
   // M23-5 (docs/56 mục 3.5, 3.8): người báo, tiếp nhận, hủy, đóng sự cố; người dùng là người liên quan; người ghi chi tiết nhạy cảm; tổ điều

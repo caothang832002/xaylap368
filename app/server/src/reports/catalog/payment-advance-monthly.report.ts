@@ -9,6 +9,8 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { can, canAnywhere, type UserContext } from '../../access/user-context.js';
 import type { Money } from '../../money/money.js';
 import { contractShare } from '../../output/output-actual-queries.js';
+import { afterCutoff, openingMonthly, type OpeningMonthly } from '../../projects/opening-balance-calc.js';
+import { loadApprovedOpenings } from '../../projects/opening-balances.controller.js';
 import { formatVnDate } from '../report-excel.js';
 import {
   buildSourceApiPath,
@@ -149,13 +151,39 @@ async function load(ctx: ReportRunContext, p: ParsedParams) {
     share.set(c.id, s.share);
     if (s.jv) jvContracts.push(c.number);
   }
-  const cash: PaCashInput[] = cashRows.map((r) => ({ id: r.id, projectId: r.projectId, contractId: r.contractId, date: day(r.date), amount: r.amount }));
-  const recoveries: PaRecoveryInput[] = recoveryRows.map((r) => ({ id: r.id, projectId: r.projectId, contractId: r.advance.contractId, advanceId: r.advanceId, date: day(r.date), amount: r.amount }));
-  // Chỉ hiện dự án có hợp đồng nhận thầu (dự án chưa có hợp đồng thì không có tiền thu, tạm ứng).
-  const withContracts = new Set(contracts.map((c) => c.projectId));
+  // M32-16: số đầu kỳ đã duyệt — chứng từ có ngày ≤ ngày chốt của dự án đã nằm trong số đầu kỳ nên bỏ.
+  const openingRows = await loadApprovedOpenings(ctx.scoped, projectIds);
+  const cutoffOf = (projectId: string) => openingRows.get(projectId)?.cutoffIso ?? null;
+  const cash: PaCashInput[] = cashRows.map((r) => ({ id: r.id, projectId: r.projectId, contractId: r.contractId, date: day(r.date), amount: r.amount })).filter((r) => afterCutoff(r.date, cutoffOf(r.projectId)));
+  const recoveries: PaRecoveryInput[] = recoveryRows.map((r) => ({ id: r.id, projectId: r.projectId, contractId: r.advance.contractId, advanceId: r.advanceId, date: day(r.date), amount: r.amount })).filter((r) => afterCutoff(r.date, cutoffOf(r.projectId)));
+  const openings = new Map<string, OpeningMonthly & { id: string; cutoffIso: string }>();
+  const openingLater: string[] = [];
+  for (const [projectId, o] of openingRows) {
+    const m = openingMonthly(o, p.year, p.toIso);
+    if (m) openings.set(projectId, { ...m, id: o.id, cutoffIso: o.cutoffIso });
+    else openingLater.push(projectId);
+  }
+  // Chỉ hiện dự án có hợp đồng nhận thầu hoặc có số đầu kỳ (dự án chưa có hợp đồng thì không có tiền thu, tạm ứng).
+  const withContracts = new Set([...contracts.map((c) => c.projectId), ...openingRows.keys()]);
   const projects = allowed.filter((project) => withContracts.has(project.id));
-  const rows = buildPaymentAdvanceRows({ year: p.year, toIso: p.toIso, projects, contracts, cash, advances: advanceRows, recoveries, share });
-  return { projects, contracts, cashRows, advanceRows, recoveryRows, rows, jvContracts };
+  const rows = buildPaymentAdvanceRows({ year: p.year, toIso: p.toIso, projects, contracts, cash, advances: advanceRows, recoveries, share, openings });
+  const code = new Map(allowed.map((x) => [x.id, x.code]));
+  const openingUsed = [...openings].map(([id, o]) => `${code.get(id)} (${formatVnDate(o.cutoffIso)})`);
+  const openingNotYet = openingLater.map((id) => `${code.get(id)} (${formatVnDate(openingRows.get(id)!.cutoffIso)})`);
+  return { projects, contracts, cashRows, advanceRows, recoveryRows, rows, jvContracts, openings, openingUsed, openingNotYet };
+}
+
+/** M32-16: phần số đầu kỳ góp vào một ô (để bảng nguồn cộng lại bằng ô). */
+export function openingCellValue(o: OpeningMonthly, cot: string): Money {
+  const inMonth = (prefix: string) => o.month !== null && cot === `${prefix}${String(o.month).padStart(2, '0')}`;
+  if (cot === 'ttTruoc') return o.ttTruoc;
+  if (inMonth('tt') || cot === 'ttLuyKeNam') return o.ttThang;
+  if (cot === 'ttTichLuy') return o.ttTruoc + o.ttThang;
+  if (cot === 'tuTong') return o.tuTong;
+  if (cot === 'tuDaTruTruoc') return o.tuDaTruTruoc;
+  if (inMonth('hu') || cot === 'huLuyKeNam') return o.huThang;
+  if (cot === 'tuConLai') return o.tuTong - o.tuDaTruTruoc - o.huThang;
+  return 0n;
 }
 
 function paramsOf(p: ParsedParams): Record<string, unknown> {
@@ -168,7 +196,7 @@ export const paymentAdvanceMonthlyReport: ReportDefinition = {
   nhom: 'MAU_CONG_TY',
   moTa: 'Mỗi dự án một dòng: phần A tiền chủ đầu tư thanh toán lũy kế hết năm trước, từng tháng 1–12, lũy kế năm, tích lũy công trình; phần B tạm ứng theo hợp đồng, đã hoàn ứng hết năm trước, hoàn ứng từng tháng, lũy kế năm, còn lại.',
   cachTinh:
-    'Thanh toán tháng = tổng tiền thu (phân hệ dòng tiền, phiếu thu chưa hủy) của các hợp đồng nhận thầu của dự án theo ngày thu, gồm cả tiền tạm ứng chủ đầu tư chuyển. Không cộng thêm khoản giải ngân tạm ứng, để tiền tạm ứng không bị tính hai lần. Tạm ứng theo hợp đồng = tổng giá trị tạm ứng đã thỏa thuận. Hoàn ứng tháng = tổng khoản thu hồi tạm ứng theo ngày thu hồi. Còn lại = tạm ứng theo hợp đồng − đã hoàn ứng hết năm trước − hoàn ứng lũy kế năm. Tháng sau ngày xem để trống. Hợp đồng liên danh chỉ lấy phần của 368.',
+    'Thanh toán tháng = tổng tiền thu (phân hệ dòng tiền, phiếu thu chưa hủy) của các hợp đồng nhận thầu của dự án theo ngày thu, gồm cả tiền tạm ứng chủ đầu tư chuyển. Không cộng thêm khoản giải ngân tạm ứng, để tiền tạm ứng không bị tính hai lần. Tạm ứng theo hợp đồng = tổng giá trị tạm ứng đã thỏa thuận. Hoàn ứng tháng = tổng khoản thu hồi tạm ứng theo ngày thu hồi. Còn lại = tạm ứng theo hợp đồng − đã hoàn ứng hết năm trước − hoàn ứng lũy kế năm. Tháng sau ngày xem để trống. Hợp đồng liên danh chỉ lấy phần của 368. Dự án có số liệu đầu kỳ đã duyệt: cộng số lũy kế đến ngày chốt (số năm nay dồn vào tháng của ngày chốt) với chứng từ sau ngày chốt.',
   thamSo: PARAMS,
   quyenCan: ['DONG_TIEN_XEM'],
   cot: ALL_COLUMNS,
@@ -180,7 +208,7 @@ export const paymentAdvanceMonthlyReport: ReportDefinition = {
 
   async chay(ctx: ReportRunContext, rawParams: Record<string, unknown>): Promise<ReportRunOutput> {
     const p = parsePaymentAdvanceParams(rawParams);
-    const { rows, jvContracts } = await load(ctx, p);
+    const { rows, jvContracts, openingUsed, openingNotYet } = await load(ctx, p);
     const params = paramsOf(p);
     const dong: ReportOutputRow[] = rows.map((row) => {
       const nguon: ReportOutputRow['nguon'] = {};
@@ -191,6 +219,8 @@ export const paymentAdvanceMonthlyReport: ReportDefinition = {
     const ghiChu = [
       'Thanh toán gồm cả tiền tạm ứng chủ đầu tư chuyển (theo phiếu thu); không cộng thêm khoản giải ngân tạm ứng nên tạm ứng không bị tính hai lần.',
       ...(lastMonth < 12 ? [`Tháng ${lastMonth + 1}–12 để trống vì sau ngày xem ${formatVnDate(p.toIso)}.`] : []),
+      ...(openingUsed.length ? [`Có cộng số đầu kỳ đã duyệt (lũy kế đến ngày chốt khi chuyển sang phần mềm; số năm nay đến ngày chốt dồn vào tháng của ngày chốt; chứng từ đến ngày chốt không cộng lại): ${openingUsed.join(', ')}.`] : []),
+      ...(openingNotYet.length ? [`Ngày xem trước ngày chốt số đầu kỳ nên chưa có số liệu: ${openingNotYet.join(', ')}.`] : []),
       ...(jvContracts.length ? [`Hợp đồng liên danh (${jvContracts.join(', ')}): chỉ lấy phần của 368.`] : []),
       ...(rows.length ? [] : ['Không có dự án nào có hợp đồng nhận thầu trong phạm vi bạn được xem.']),
     ];
@@ -227,7 +257,16 @@ export const paymentAdvanceMonthlyReport: ReportDefinition = {
     const recById = new Map(data.recoveryRows.map((r) => [r.id, r]));
     const canOpen = can(ctx.me, 'DONG_TIEN_XEM', row.projectId);
     const noOpen = 'Bạn không có quyền mở bản ghi này, chỉ hiện số hiệu để đối chiếu.';
-    const banGhi: ReportSourceRecord[] = (row.nguon[cot] ?? []).map((s) => {
+    const opening = data.openings.get(row.projectId);
+    const sources = (row.nguon[cot] ?? []).filter((s, i, all) => s.loai !== 'SO_DAU_KY' || all.findIndex((x) => x.loai === 'SO_DAU_KY') === i);
+    const banGhi: ReportSourceRecord[] = sources.map((s) => {
+      if (s.loai === 'SO_DAU_KY' && opening) {
+        return {
+          id: canOpen ? opening.id : null, loai: 'SO_DAU_KY', loaiChiTiet: null, soHieu: `Số đầu kỳ đến ${formatVnDate(opening.cutoffIso)}`, ngay: opening.cutoffIso,
+          dienGiai: 'Số lũy kế đến ngày chốt khi chuyển sang phần mềm (đã duyệt)',
+          soLuong: null, giaTri: openingCellValue(opening, cot), duocMo: canOpen, duongDan: canOpen ? `du-an/${row.projectId}/so-dau-ky` : null, ghiChu: canOpen ? null : noOpen,
+        };
+      }
       if (s.loai === 'TIEN_THU') {
         const r = cashById.get(s.id)!;
         return {

@@ -23,6 +23,8 @@ import { outputConfig } from '../../output/output-config.js';
 import type { MainContract } from '../../output/output-actual-queries.js';
 import { contractShare, loadContractFacts, todayIso } from '../../output/output-actual-queries.js';
 import { loadSummaries } from '../../payments/payment-summary-queries.js';
+import { afterCutoff, openingAnnual } from '../../projects/opening-balance-calc.js';
+import { loadApprovedOpenings } from '../../projects/opening-balances.controller.js';
 import { CONSTRUCTION_PHASE_CODE } from '../../projects/setup.js';
 import {
   buildSourceApiPath,
@@ -116,6 +118,8 @@ export interface ProjectLoad {
   retention: string;
   noVat: string[];
   contracts: number;
+  /** M32-16: số đầu kỳ đã duyệt của dự án (ngày chốt; có cộng vào kỳ báo cáo này không). */
+  opening: { cutoffIso: string; applied: boolean } | null;
 }
 
 export type Collect = (cot: string, rec: Omit<ReportSourceRecord, 'duocMo' | 'duongDan' | 'ghiChu' | 'loaiChiTiet' | 'soLuong'> & { path: string; loaiChiTiet?: string | null }) => void;
@@ -131,6 +135,10 @@ export async function loadProject(ctx: ReportRunContext, project: ProjectRow, p:
   let start: string | null = null;
   let end: string | null = null;
   const inYear = (d: string) => d >= yearStart;
+  // M32-16: số đầu kỳ đã duyệt — chứng từ phần mềm có ngày ≤ ngày chốt đã nằm trong số đầu kỳ nên bỏ (không cộng hai lần).
+  const opening = (await loadApprovedOpenings(ctx.scoped, [project.id])).get(project.id) ?? null;
+  const cutoff = opening?.cutoffIso ?? null;
+  const keep = (d: string) => afterCutoff(d, cutoff);
 
   for (const contract of contracts) {
     const { share } = await contractShare(ctx.prisma, ctx.scoped, contract);
@@ -159,10 +167,11 @@ export async function loadProject(ctx: ReportRunContext, project: ProjectRow, p:
 
     // Sản lượng (dữ kiện M21-3 từ đầu dự án đến đến ngày).
     const loaded = await loadContractFacts(ctx.scoped, contract, null, to);
-    figures.output = addSplit(figures.output, outputSplit(loaded.facts, measure, yearStart, p.toIso, gross, share));
+    const facts = loaded.facts.filter((f) => keep(f.date));
+    figures.output = addSplit(figures.output, outputSplit(facts, measure, yearStart, p.toIso, gross, share));
     if (collect) {
       const bySource = new Map<string, Money>();
-      for (const f of loaded.facts) if (f.measure === measure) bySource.set(f.sourceId, (bySource.get(f.sourceId) ?? 0n) + f.amount);
+      for (const f of facts) if (f.measure === measure) bySource.set(f.sourceId, (bySource.get(f.sourceId) ?? 0n) + f.amount);
       for (const [id, raw] of bySource) {
         const label = loaded.labels.get(id)!;
         const own = share(gross(raw));
@@ -181,10 +190,10 @@ export async function loadProject(ctx: ReportRunContext, project: ProjectRow, p:
     });
     if (periods.length) {
       const summaries = await loadSummaries(ctx.scoped, contract);
-      const items = periods.map((x) => ({ id: x.id, periodNo: x.periodNo, date: iso(x.toDate), amount: summaries.get(x.id)?.gross ?? 0n }));
+      const items = periods.map((x) => ({ id: x.id, periodNo: x.periodNo, date: iso(x.toDate), amount: summaries.get(x.id)?.gross ?? 0n })).filter((x) => keep(x.date));
       figures.revenue = addSplit(figures.revenue, splitByYear(items, yearStart, p.toIso, share));
       const allocations = await ctx.scoped.cashAllocation.findMany({
-        where: { paymentPeriodId: { in: periods.map((x) => x.id) }, cashEntry: { direction: 'THU', cancelledAt: null, date: { lte: to } } },
+        where: { paymentPeriodId: { in: items.map((x) => x.id) }, cashEntry: { direction: 'THU', cancelledAt: null, date: { lte: to } } },
         select: { paymentPeriodId: true, amount: true },
       });
       const paid = new Map<string, Money>();
@@ -204,8 +213,8 @@ export async function loadProject(ctx: ReportRunContext, project: ProjectRow, p:
 
     // Tạm ứng – hoàn ứng.
     const advances = await ctx.scoped.advance.findMany({ where: { contractId: contract.id }, include: { disbursements: true, recoveries: true }, orderBy: { createdAt: 'asc' } });
-    const ins = advances.flatMap((a) => a.disbursements.filter((d) => d.status === 'DA_DUYET').map((d) => ({ id: d.id, date: iso(d.date), amount: d.amount, document: d.document })));
-    const outs = advances.flatMap((a) => a.recoveries.map((r) => ({ id: r.id, date: iso(r.date), amount: r.amount, document: r.periodRef ?? r.note ?? 'Hoàn ứng' })));
+    const ins = advances.flatMap((a) => a.disbursements.filter((d) => d.status === 'DA_DUYET').map((d) => ({ id: d.id, date: iso(d.date), amount: d.amount, document: d.document }))).filter((d) => keep(d.date));
+    const outs = advances.flatMap((a) => a.recoveries.map((r) => ({ id: r.id, date: iso(r.date), amount: r.amount, document: r.periodRef ?? r.note ?? 'Hoàn ứng' }))).filter((r) => keep(r.date));
     figures.advanceIn = addSplit(figures.advanceIn, splitByYear(ins, yearStart, p.toIso, share));
     figures.advanceOut = addSplit(figures.advanceOut, splitByYear(outs, yearStart, p.toIso, share));
     if (collect) {
@@ -228,9 +237,34 @@ export async function loadProject(ctx: ReportRunContext, project: ProjectRow, p:
     collect?.('tyLeGiuLai', { id: contract.id, loai: 'HOP_DONG', soHieu: contract.number, ngay: begin, dienGiai: `Tỷ lệ giữ lại ${retentionText([retention?.rateBp ?? null])}`, giaTri: null, path: contractPath });
   }
 
+  // M32-16: cộng số đầu kỳ (đã là phần của 368, sau thuế — không chia, không cộng thuế lại).
+  const add = opening ? openingAnnual(opening, p.year, p.toIso) : null;
+  if (opening && add) {
+    figures.output = addSplit(figures.output, add.output);
+    figures.revenue = addSplit(figures.revenue, add.revenue);
+    figures.advanceIn = addSplit(figures.advanceIn, add.advanceIn);
+    figures.advanceOut = addSplit(figures.advanceOut, add.advanceOut);
+    figures.collected += add.collected;
+    if (collect) {
+      const rec = (giaTri: Money, dienGiai: string) => ({ id: opening.id, loai: 'SO_DAU_KY', soHieu: `Số đầu kỳ đến ${opening.cutoffIso.split('-').reverse().join('/')}`, ngay: opening.cutoffIso, dienGiai, giaTri, path: `du-an/${project.id}/so-dau-ky` });
+      const pair = (beforeCol: string, inCol: string, totalCol: string | null, s: { before: Money; inYear: Money }, what: string) => {
+        if (s.before) collect(beforeCol, rec(s.before, `${what} — số đầu kỳ, trước năm ${p.year}`));
+        if (s.inYear) collect(inCol, rec(s.inYear, `${what} — số đầu kỳ, năm ${p.year} đến ngày chốt`));
+        if (totalCol && s.before + s.inYear) collect(totalCol, rec(s.before + s.inYear, `${what} — số đầu kỳ`));
+      };
+      pair('slDenHetNamTruoc', 'slTrongNam', 'slTichLuy', add.output, 'Sản lượng');
+      pair('dtDenHetNamTruoc', 'dtTrongNam', 'dtTichLuy', add.revenue, 'Doanh thu nghiệm thu');
+      if (add.advanceIn.before - add.advanceOut.before) collect('tuDauKy', rec(add.advanceIn.before - add.advanceOut.before, 'Dư tạm ứng đầu năm — số đầu kỳ'));
+      if (add.advanceIn.inYear) collect('tuTrongNam', rec(add.advanceIn.inYear, 'Tạm ứng nhận trong năm — số đầu kỳ'));
+      if (add.advanceOut.inYear) collect('huTrongNam', rec(add.advanceOut.inYear, 'Hoàn ứng trong năm — số đầu kỳ'));
+      const unpaid = add.revenue.before + add.revenue.inYear - add.collected;
+      if (unpaid) collect('noPhieuGia', rec(unpaid, 'Nợ trên phiếu giá tại ngày chốt — số đầu kỳ'));
+    }
+  }
+
   const investorId = project.investorId ?? contracts[0]?.partyAId ?? null;
   const investor = investorId ? ((await ctx.prisma.partner.findUnique({ where: { id: investorId }, select: { name: true } }))?.name ?? null) : null;
-  return { figures, start, end, investor, retention: retentionText(rates), noVat, contracts: contracts.length };
+  return { figures, start, end, investor, retention: retentionText(rates), noVat, contracts: contracts.length, opening: opening ? { cutoffIso: opening.cutoffIso, applied: add !== null } : null };
 }
 
 /** Dự án đưa vào báo cáo: trong phạm vi DU_AN_XEM, lọc dự án / khu vực / đội (đơn vị và đơn vị con còn hiệu lực). */
@@ -266,7 +300,7 @@ export const annualBusinessReport: ReportDefinition = {
   nhom: 'MAU_CONG_TY',
   moTa: 'Mỗi dòng một công trình: giá trị hợp đồng, sản lượng, doanh thu nghiệm thu với chủ đầu tư, tạm ứng – hoàn ứng, giá trị còn lại, dở dang, nợ trên phiếu giá, tỷ lệ giữ lại (BHQT); nhóm theo giai đoạn dự án.',
   cachTinh:
-    'Mọi cột tiền là giá trị sau thuế, phần của 368 (hợp đồng liên danh qua hàm chia có sẵn). Sản lượng = dữ kiện của màn hình Sản lượng (M21-3) theo thước đo cấu hình sản lượng, cộng thuế GTGT của hợp đồng trên từng tháng. Doanh thu = giá trị sau thuế của kỳ thanh toán nhận thầu được chấp nhận hoặc đã chốt (số đã chụp), xếp năm theo ngày cuối kỳ. Dư tạm ứng đầu kỳ = tạm ứng đã cấp − đã hoàn đến hết năm trước; còn lại = đầu kỳ + nhận trong năm − hoàn trong năm. Còn lại chưa thi công = giá hợp đồng (phiên bản hiệu lực tại đến ngày) − sản lượng tích lũy. Dở dang = sản lượng tích lũy − doanh thu tích lũy. Nợ trên phiếu giá = doanh thu tích lũy − tiền đã thu phân bổ vào các kỳ đó. BHQT = tỷ lệ giữ lại của hợp đồng nhận thầu. Năm theo ngày Việt Nam của chứng từ.',
+    'Mọi cột tiền là giá trị sau thuế, phần của 368 (hợp đồng liên danh qua hàm chia có sẵn). Sản lượng = dữ kiện của màn hình Sản lượng (M21-3) theo thước đo cấu hình sản lượng, cộng thuế GTGT của hợp đồng trên từng tháng. Doanh thu = giá trị sau thuế của kỳ thanh toán nhận thầu được chấp nhận hoặc đã chốt (số đã chụp), xếp năm theo ngày cuối kỳ. Dư tạm ứng đầu kỳ = tạm ứng đã cấp − đã hoàn đến hết năm trước; còn lại = đầu kỳ + nhận trong năm − hoàn trong năm. Còn lại chưa thi công = giá hợp đồng (phiên bản hiệu lực tại đến ngày) − sản lượng tích lũy. Dở dang = sản lượng tích lũy − doanh thu tích lũy. Nợ trên phiếu giá = doanh thu tích lũy − tiền đã thu phân bổ vào các kỳ đó. BHQT = tỷ lệ giữ lại của hợp đồng nhận thầu. Năm theo ngày Việt Nam của chứng từ. Dự án có số liệu đầu kỳ đã duyệt (khi chuyển sang phần mềm): cộng số lũy kế đến ngày chốt với số phát sinh trong phần mềm sau ngày chốt; nợ trên phiếu giá đầu kỳ cộng vào nợ.',
   thamSo: PARAMS,
   quyenCan: ['DU_AN_XEM'],
   cot: ANNUAL_BUSINESS_COLUMNS,
@@ -289,9 +323,12 @@ export const annualBusinessReport: ReportDefinition = {
     let hiddenCash = 0;
     const noVat: string[] = [];
     let negativeWip = 0;
+    const openingUsed: string[] = [];
+    const openingLater: string[] = [];
     for (const project of projects) {
       const load = await loadProject(ctx, project, p, measure, null);
-      if (!load.contracts) continue;
+      if (!load.contracts && !load.opening) continue;
+      if (load.opening) (load.opening.applied ? openingUsed : openingLater).push(`${project.code} (${load.opening.cutoffIso.split('-').reverse().join('/')})`);
       const showOut = can(ctx.me, 'SAN_LUONG_XEM', project.id);
       const showCash = can(ctx.me, 'DONG_TIEN_XEM', project.id);
       anyOutput ||= showOut;
@@ -341,6 +378,8 @@ export const annualBusinessReport: ReportDefinition = {
       `Sản lượng theo ${MEASURE_NAMES[measure]} (cấu hình sản lượng), đã cộng thuế GTGT của hợp đồng.`,
       'Mọi cột tiền là giá trị sau thuế, phần của 368. Số liệu quản trị, không phải báo cáo theo mẫu nhà nước.',
       ...(noVat.length ? [`Hợp đồng chưa khai thuế suất GTGT nên sản lượng giữ theo đơn giá hợp đồng: ${[...new Set(noVat)].join(', ')}.`] : []),
+      ...(openingUsed.length ? [`Có cộng số đầu kỳ đã duyệt (số lũy kế đến ngày chốt khi chuyển sang phần mềm; chứng từ phần mềm đến ngày chốt không cộng lại): ${openingUsed.join(', ')}.`] : []),
+      ...(openingLater.length ? [`Đến ngày báo cáo trước ngày chốt số đầu kỳ nên chưa có số liệu: ${openingLater.join(', ')}.`] : []),
       ...(negativeWip ? [`Có ${negativeWip} công trình doanh thu vượt sản lượng (dở dang âm).`] : []),
       ...(hiddenOutput && anyOutput ? [`${hiddenOutput} công trình để trống cột giá trị hợp đồng, sản lượng vì tài khoản không có quyền xem giá trị sản lượng (SAN_LUONG_XEM) ở dự án đó.`] : []),
       ...(hiddenCash && anyCash ? [`${hiddenCash} công trình để trống cột doanh thu, tạm ứng, nợ vì tài khoản không có quyền xem dòng tiền (DONG_TIEN_XEM) ở dự án đó.`] : []),
