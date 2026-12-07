@@ -10,6 +10,7 @@ import { monthlyOutputReport } from './monthly-output.report.js';
 import { paymentAdvanceMonthlyReport } from './payment-advance-monthly.report.js';
 import { stockPeriodReport } from './stock-period.report.js';
 import { subcontractComparisonReport } from './subcontract-comparison.report.js';
+import { technicalStockReport } from './technical-stock.report.js';
 import { weeklyProjectReport } from './weekly-project.report.js';
 
 const REGISTRY: ReportDefinition[] = [];
@@ -103,3 +104,5 @@ registerReport(stockPeriodReport);
 registerReport(annualBusinessReport);
 // M32-10 (docs/67 mục 4.5 điểm 2): nhóm MAU_CONG_TY — Thanh toán và tạm ứng – hoàn ứng theo tháng (THANH_TOAN_TAM_UNG_THANG).
 registerReport(paymentAdvanceMonthlyReport);
+// M32-14 (docs/67 mục 4.5 điểm 4): nhóm MAU_CONG_TY — Tồn kho vật tư kỹ thuật theo công trình (TON_KHO_VAT_TU_CONG_TRINH).
+registerReport(technicalStockReport);

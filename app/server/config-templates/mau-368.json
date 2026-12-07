@@ -853,7 +853,15 @@
         ]
       },
       "TON_KHO_VAT_TU_CONG_TRINH": {
-        "tieuDe": "Tồn kho vật tư kỹ thuật theo công trình đến ngày {denNgay}"
+        "tieuDe": "Tồn kho vật tư kỹ thuật theo công trình đến ngày {denNgay}",
+        "anCot": ["nhomVatTu"],
+        "tangTieuDe": [
+          [
+            { "nhan": "Tồn kho", "gomCot": ["khoiLuongTon", "donGiaBinhQuan", "thanhTien"] },
+            { "nhan": "Thép quy đổi", "gomCot": ["metDaiQuyDoi", "donTrong", "khoiLuongTan"] }
+          ]
+        ],
+        "khoiKy": [{ "chucDanh": "Phòng Tổng hợp", "ghiChu": "Lập" }]
       }
     }
   }

@@ -6,9 +6,7 @@
 //   (`Advance.agreedAmount`), hoàn ứng (`AdvanceRecovery`). Không cộng `AdvanceDisbursement` (tránh cộng tạm ứng hai lần).
 // - Mỗi ô có liên kết nguồn (M25 mục B.5); xuất Excel thường và theo bố cục (M32-8) dùng khung chung.
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { unitFilterProjects } from '../../access/region-scope.js';
 import { can, canAnywhere, type UserContext } from '../../access/user-context.js';
-import { zUuid } from '../../common/validation.js';
 import type { Money } from '../../money/money.js';
 import { contractShare } from '../../output/output-actual-queries.js';
 import { formatVnDate } from '../report-excel.js';
@@ -24,6 +22,7 @@ import {
   type ReportSourceRecord,
   type ReportSourceResult,
 } from '../report-types.js';
+import { parseUnitFilter, projectIdsForFilter, unitFilterLabels, unitFilterParamsOut, type UnitFilterParams } from './company-template-filters.js';
 import {
   buildPaymentAdvanceRows,
   cashMonthCol,
@@ -68,9 +67,7 @@ const SOURCE_LABELS: Record<string, string> = { TIEN_THU: 'Tiền thu', TAM_UNG:
 interface ParsedParams {
   year: number;
   toIso: string;
-  projectId: string | null;
-  khuVuc: string | null;
-  doi: string | null;
+  filter: UnitFilterParams;
 }
 
 function strParam(raw: Record<string, unknown>, key: string): string | null {
@@ -106,12 +103,7 @@ export function parsePaymentAdvanceParams(raw: Record<string, unknown>, today: s
   } else {
     toIso = today < start || today > end ? end : today;
   }
-  const projectId = strParam(raw, 'projectId');
-  if (projectId && !zUuid.safeParse(projectId).success) throw new BadRequestException('Mã dự án không hợp lệ.');
-  const khuVuc = strParam(raw, 'khuVuc');
-  const doi = strParam(raw, 'doi');
-  for (const code of [khuVuc, doi]) if (code && code.length > 80) throw new BadRequestException('Mã khu vực, đội quá dài.');
-  return { year, toIso, projectId, khuVuc, doi };
+  return { year, toIso, filter: parseUnitFilter(raw) };
 }
 
 // ---------------------------------------------------------------- Nạp dữ liệu qua lớp lọc phạm vi
@@ -120,24 +112,15 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 
 async function load(ctx: ReportRunContext, p: ParsedParams) {
   if (!canAnywhere(ctx.me, 'DONG_TIEN_XEM')) throw new ForbiddenException('Cần quyền xem dòng tiền (DONG_TIEN_XEM) để chạy báo cáo thanh toán và tạm ứng.');
-  // Khu vực, đội nhập theo mã đơn vị (như báo cáo M32-9); lọc bằng hàm M32-3 (gồm đơn vị con còn hiệu lực), chỉ thu hẹp phạm vi đã có.
-  const unitIds: (string | undefined)[] = [];
-  for (const [code, type, label] of [[p.khuVuc, 'KHU_VUC', 'khu vực'], [p.doi, 'DOI_THI_CONG', 'đội thi công']] as const) {
-    if (!code) { unitIds.push(undefined); continue; }
-    const unit = await ctx.prisma.orgUnit.findUnique({ where: { code }, select: { id: true, type: true } });
-    if (!unit || unit.type !== type) throw new BadRequestException(`Không tìm thấy ${label} có mã "${code}".`);
-    unitIds.push(unit.id);
-  }
-  const filter = await unitFilterProjects(ctx.prisma, unitIds[0], unitIds[1]);
-  if (filter.invalid) throw new BadRequestException('Mã khu vực, đội không hợp lệ.');
-  const ids = filter.ids ? [...filter.ids].filter((id) => !p.projectId || id === p.projectId) : p.projectId ? [p.projectId] : null;
+  // Khu vực, đội nhập theo mã đơn vị (như báo cáo M32-9); chỉ thu hẹp phạm vi đã có.
+  const ids = await projectIdsForFilter(ctx.prisma, p.filter);
   const visible = await ctx.scoped.project.findMany({
     ...(ids ? { where: { id: { in: ids } } } : {}),
     orderBy: { code: 'asc' },
     select: { id: true, code: true, name: true },
   });
   const allowed = visible.filter((project) => can(ctx.me, 'DONG_TIEN_XEM', project.id));
-  if (p.projectId && !allowed.length) throw new NotFoundException('Không tìm thấy dự án.');
+  if (p.filter.projectId && !allowed.length) throw new NotFoundException('Không tìm thấy dự án.');
   const projectIds = allowed.map((project) => project.id);
   const contracts = projectIds.length
     ? await ctx.scoped.contract.findMany({ where: { projectId: { in: projectIds }, direction: 'NHAN_THAU' }, select: { id: true, projectId: true, number: true, partyBId: true } })
@@ -176,7 +159,7 @@ async function load(ctx: ReportRunContext, p: ParsedParams) {
 }
 
 function paramsOf(p: ParsedParams): Record<string, unknown> {
-  return { nam: p.year, denNgay: p.toIso, ...(p.projectId ? { projectId: p.projectId } : {}), ...(p.khuVuc ? { khuVuc: p.khuVuc } : {}), ...(p.doi ? { doi: p.doi } : {}) };
+  return { nam: p.year, denNgay: p.toIso, ...unitFilterParamsOut(p.filter) };
 }
 
 export const paymentAdvanceMonthlyReport: ReportDefinition = {
@@ -218,8 +201,8 @@ export const paymentAdvanceMonthlyReport: ReportDefinition = {
       tenNhom: REPORT_GROUP_LABELS[this.nhom],
       cachTinh: this.cachTinh,
       thamSo: params,
-      nhanThamSo: [`Năm ${p.year}`, `Đến ngày ${formatVnDate(p.toIso)}`, ...(p.khuVuc ? [`Khu vực ${p.khuVuc}`] : []), ...(p.doi ? [`Đội ${p.doi}`] : []), p.projectId ? 'Một dự án đã chọn' : 'Mọi dự án trong phạm vi quyền'].join('; '),
-      projectId: p.projectId,
+      nhanThamSo: [`Năm ${p.year}`, `Đến ngày ${formatVnDate(p.toIso)}`, ...unitFilterLabels(p.filter)].join('; '),
+      projectId: p.filter.projectId,
       chayLuc: new Date(),
       nguoiChay: { id: ctx.me.userId, tenDangNhap: ctx.me.username, hoTen: ctx.me.fullName },
       cot: [...ALL_COLUMNS],
