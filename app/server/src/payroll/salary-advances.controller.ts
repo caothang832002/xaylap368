@@ -7,6 +7,7 @@ import { BadRequestException, Body, ConflictException, Controller, ForbiddenExce
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
 import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import { SELF_DECIDE_COMMENT } from '../approvals/approval-service.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
@@ -113,6 +114,8 @@ export class SalaryAdvancesController {
     const out = await this.prisma.$transaction(async (tx) => {
       await tx.salaryAdvance.update({ where: { id: current.id }, data: { status: 'CHO_DUYET', submittedAt: new Date() } });
       const started = await startDocumentApproval(tx, this.prisma, me, 'DE_NGHI_CHI', current.id, this.docInfo(current));
+      // M32-15: bậc "đội tự quyết" (chỉ khi chứng từ thuộc dự án — tạm ứng lương không thuộc dự án nên thực tế không vào nhánh này).
+      if (started.phien.status === 'DA_DUYET') await tx.salaryAdvance.update({ where: { id: current.id }, data: { status: 'DA_DUYET', decidedById: current.createdById, decidedAt: new Date(), decisionNote: SELF_DECIDE_COMMENT } });
       await writeAudit(tx, { entityType: 'SalaryAdvance', entityId: current.id, action: 'TRINH', projectId: null, userId: me.userId });
       return started;
     });

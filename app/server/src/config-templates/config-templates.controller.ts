@@ -96,7 +96,7 @@ export async function planTemplate(db: Tx, t: ConfigTemplateData, parts: readonl
   if (parts.includes('HAN_MUC') && t.hanMuc) {
     for (const p of t.hanMuc) {
       const tiers = tiersFrom(p.bac);
-      const problems = policyProblems(tiers);
+      const problems = policyProblems(tiers, p.loai);
       const last = await db.approvalPolicy.findFirst({ where: { docType: p.loai }, orderBy: { version: 'desc' }, select: { version: true } });
       const name = DOC_TYPE_DEFS[p.loai as DocType]?.ten ?? p.loai;
       items.push({

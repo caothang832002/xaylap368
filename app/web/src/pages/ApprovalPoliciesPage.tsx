@@ -38,6 +38,7 @@ import {
   type PolicyType,
   type PolicyVersion,
   type PreviewResult,
+  SELF_DECIDE_DOC_TYPES,
   type Tier,
 } from '../approvals/settings-model';
 import { ActionButton, canDo, errorText, Status, useLoad, type Me } from '../components/common';
@@ -76,6 +77,7 @@ export function TiersTable({ tiers, caption }: { tiers: Tier[]; caption: string 
               <td>{t.bac}</td>
               <td>{tierConditionText(t)}</td>
               <td>
+                {t.kieu === 'TU_QUYET' ? <StatusBadge tone="dat">Đội tự quyết — ghi nhận ngay, báo Phòng Tổng hợp và PGĐ khu vực</StatusBadge> : null}
                 {[...t.cap]
                   .sort((a, b) => a.cap - b.cap)
                   .map((l) => (
@@ -346,13 +348,28 @@ function PolicyEditor({ type, initial, policyId, onClose, onDone }: { type: Poli
                 </Button>
               </>
             )}
-            {t.cap.map((l, k) => (
-              <LevelEditor key={k} l={l} where={`${where}, cấp ${k + 1}`} onChange={(nl) => setTier(i, { cap: t.cap.map((x, m) => (m === k ? nl : x)) })} onRemove={t.cap.length > 1 ? () => setTier(i, { cap: t.cap.filter((_, m) => m !== k) }) : null} />
-            ))}
+            {/* M32-15 (docs/67 mục 11 điểm 3): kiểu bậc "đội tự quyết" — chỉ đơn mua, đề nghị chi; không phải bậc cuối. */}
+            {!last && SELF_DECIDE_DOC_TYPES.includes(type.loai) && (
+              <SelectInput label={`Kiểu bậc — ${where.toLowerCase()}`} value={t.kieu ?? 'THUONG'} onChange={(e) => setTier(i, { kieu: e.target.value === 'TU_QUYET' ? 'TU_QUYET' : 'THUONG', cap: e.target.value === 'TU_QUYET' ? t.cap : t.cap.length ? t.cap : [emptyLevel()] })}>
+                <option value="THUONG">Thường (có cấp duyệt)</option>
+                <option value="TU_QUYET">Đội tự quyết (ghi nhận ngay, kiểm sau)</option>
+              </SelectInput>
+            )}
+            {t.kieu === 'TU_QUYET' ? (
+              <p className="ui-chu-phu">
+                Đội trưởng của dự án lập chứng từ trong mức này thì được ghi nhận ngay (không chờ duyệt), phần mềm gửi thông báo tới Phòng Tổng hợp và PGĐ khu vực của dự án. Người khác lập cùng số tiền đi bậc kế tiếp.
+              </p>
+            ) : (
+              t.cap.map((l, k) => (
+                <LevelEditor key={k} l={l} where={`${where}, cấp ${k + 1}`} onChange={(nl) => setTier(i, { cap: t.cap.map((x, m) => (m === k ? nl : x)) })} onRemove={t.cap.length > 1 ? () => setTier(i, { cap: t.cap.filter((_, m) => m !== k) }) : null} />
+              ))
+            )}
             <div className="ui-thanh">
-              <Button variant="phu" small icon={<Plus />} onClick={() => setTier(i, { cap: [...t.cap, emptyLevel()] })}>
-                Thêm cấp — {where.toLowerCase()}
-              </Button>
+              {t.kieu !== 'TU_QUYET' && (
+                <Button variant="phu" small icon={<Plus />} onClick={() => setTier(i, { cap: [...t.cap, emptyLevel()] })}>
+                  Thêm cấp — {where.toLowerCase()}
+                </Button>
+              )}
               {!last && (
                 <Button variant="chu" small icon={<Trash2 />} onClick={() => removeTier(i)}>
                   Bỏ {where.toLowerCase()}
@@ -456,6 +473,7 @@ function PreviewCard({ type, projects, versions }: { type: PolicyType; projects:
           <p>
             {result.bangHanMuc.macDinh ? 'Theo bảng mặc định (do phần mềm đặt, chưa phải quy chế của 368)' : `Theo bảng phiên bản ${result.bangHanMuc.phienBan}`}, ngày {formatDate(result.ngay)}: vào <strong>bậc {result.bac}</strong> — {tierConditionText(result).toLowerCase()}.
             {result.giaHopDong !== null ? ` Giá hợp đồng làm nền tỷ lệ: ${formatMoney(result.giaHopDong)} đồng.` : ''}
+            {result.kieu === 'TU_QUYET' ? ' Bậc "đội tự quyết": chứng từ được ghi nhận ngay, không chờ duyệt.' : ''}
           </p>
           <ol className="ui-ds-gon">
             {result.cap.map((l) => (

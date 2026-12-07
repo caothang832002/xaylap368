@@ -20,6 +20,7 @@ import {
   CHECKLIST_LINKS,
   delegationProblem,
   isParallelLevel,
+  isSelfDecideTier,
   excludedApprovers,
   holdsLevel,
   isPersonLevel,
@@ -28,6 +29,8 @@ import {
   remainingApprovers,
   selectPolicy,
   selectTier,
+  SELF_DECIDE_NOTIFY_ROLES,
+  selfDecideEligible,
   sodProblem,
   type BranchSpec,
   type ChecklistResultItem,
@@ -38,6 +41,7 @@ import {
   type RoleAssignmentLite,
   type StepLite,
   type TierCondition,
+  type TierSpec,
 } from './approval-calc.js';
 import { subjectEmployeeOf } from './approval-people.js';
 import { DOC_TYPE_DEFS, defaultPolicyFor, type DocInfo, type DocType } from './approval-doc-types.js';
@@ -59,9 +63,11 @@ export interface StoredValues {
   /** M20-6e: chứng từ nói về nhân viên này (KPI cá nhân) và kết quả điều kiện NHAN_VIEN_THUONG lúc trình. */
   nhanVienId?: string;
   nhanVienThuong?: boolean;
+  /** M32-15: phiên ghi nhận ngay theo bậc "đội tự quyết" (không có cấp duyệt). */
+  tuQuyet?: boolean;
 }
 
-type PolicyRow = { id: string; version: number; effectiveFrom: Date; tiers: { seq: number; conditions: unknown; levels: { seq: number; roles: Role[]; scope: LevelSpec['phamVi']; mode: LevelSpec['cach']; remindAfterHours: number; approverKind?: string; branches?: unknown }[] }[] };
+type PolicyRow = { id: string; version: number; effectiveFrom: Date; tiers: { seq: number; conditions: unknown; kind?: string; levels: { seq: number; roles: Role[]; scope: LevelSpec['phamVi']; mode: LevelSpec['cach']; remindAfterHours: number; approverKind?: string; branches?: unknown }[] }[] };
 
 /** M32-1: nhánh lưu trong `ApprovalPolicyLevel.branches` → BranchSpec (mã liên kết lạ bị bỏ qua, không lỗi). */
 export function branchesOf(raw: unknown): BranchSpec[] | undefined {
@@ -85,7 +91,7 @@ export function policySpecOf(p: PolicyRow): PolicySpec {
     hieuLucTu: p.effectiveFrom,
     bac: [...p.tiers]
       .sort((a, b) => a.seq - b.seq)
-      .map((t) => ({ bac: t.seq, dieuKien: (t.conditions ?? []) as TierCondition[], cap: [...t.levels].sort((a, b) => a.seq - b.seq).map((l) => ({ cap: l.seq, vaiTro: l.roles, phamVi: l.scope, cach: l.mode, soGioNhac: l.remindAfterHours, ...(l.approverKind === 'TRUONG_DON_VI_NHAN_VIEN' ? { nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' as const } : {}), ...(branchesOf(l.branches) ? { nhanh: branchesOf(l.branches) } : {}) })) })),
+      .map((t) => ({ bac: t.seq, ...(t.kind === 'TU_QUYET' ? { kieu: 'TU_QUYET' as const } : {}), dieuKien: (t.conditions ?? []) as TierCondition[], cap: [...t.levels].sort((a, b) => a.seq - b.seq).map((l) => ({ cap: l.seq, vaiTro: l.roles, phamVi: l.scope, cach: l.mode, soGioNhac: l.remindAfterHours, ...(l.approverKind === 'TRUONG_DON_VI_NHAN_VIEN' ? { nguoiDuyet: 'TRUONG_DON_VI_NHAN_VIEN' as const } : {}), ...(branchesOf(l.branches) ? { nhanh: branchesOf(l.branches) } : {}) })) })),
   };
 }
 
@@ -133,6 +139,7 @@ const storedValues = (v: DocValues, info: DocInfo): StoredValues => ({
   nguoiLapId: info.creatorId,
   loaiTruNguoiDuyet: info.excludedApproverIds ?? [],
   ...(info.employeeId ? { nhanVienId: info.employeeId, nhanVienThuong: v.nhanVienThuong === true } : {}),
+  ...(v.tuQuyet ? { tuQuyet: true } : {}),
 });
 
 type RequestRow = {
@@ -208,9 +215,13 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
   // TRUONG_DON_VI_NHAN_VIEN.
   const subject = info.employeeId ? await subjectEmployeeOf(prisma, info.employeeId) : null;
   if (subject) values.nhanVienThuong = !subject.isManagerial && subject.headUserId !== null;
+  // M32-15: người lập là đội trưởng của dự án (DON_MUA, DE_NGHI_CHI) thì được xét bậc "đội tự quyết".
+  const roles = await activeRoleAssignments(prisma);
+  values.tuQuyet = selfDecideEligible(input.docType, info.creatorId, info.projectId, roles);
   const policy = await policyAt(prisma, input.docType, at, values);
   const tier = selectTier(policy.bac, values);
   if (!tier) throw new ConflictException('Bảng hạn mức không có bậc nào áp được cho chứng từ này (bậc cuối phải là "mọi trường hợp còn lại").');
+  if (isSelfDecideTier(tier)) return selfDecide(db, me, input, info, values, policy, tier, roles, at);
   // Cấp theo người cụ thể: chụp người tìm được lúc trình; phiên đang dở không đổi khi sơ đồ tổ chức đổi sau đó.
   const person = subject?.headUserId ? [subject.headUserId] : [];
   const levels = [...tier.cap]
@@ -230,7 +241,6 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
     },
   })) as RequestRow;
   await writeAudit(db, { entityType: 'ApprovalRequest', entityId: created.id, action: 'TRINH', projectId: info.projectId, userId: me.userId, after: { loai: input.docType, chungTu: input.docId, lan: round, bangHanMuc: policy.id, phienBan: policy.phienBan, bac: tier.bac } });
-  const roles = await activeRoleAssignments(prisma);
   const excluded = excludedOf(created);
   const noOne = (spec: BranchSpec | LevelSpec) => levelHolders(spec, info.projectId, roles).filter((u) => !excluded.has(u)).length === 0;
   const warn = (where: string, spec: BranchSpec | LevelSpec) =>
@@ -241,6 +251,40 @@ export async function submitApproval(db: Db, prisma: PrismaService, me: UserCont
     isParallelLevel(l) ? l.nhanh.filter(noOne).map((b) => warn(`Cấp ${l.cap}, nhánh ${b.ten}`, b)) : noOne(l) ? [warn(`Cấp ${l.cap}`, l)] : [],
   );
   return { phien: created, canhBao };
+}
+
+/** M32-15: lời ghi của bước "tự quyết" (ghi người lập, không phải người duyệt). */
+export const SELF_DECIDE_COMMENT = 'Tự quyết theo hạn mức';
+
+/**
+ * M32-15 (docs/67 mục 11 điểm 3): bậc "đội tự quyết" — ghi nhận ngay, kiểm sau. Phiên duyệt kết thúc ngay ở DA_DUYET, không có cấp; một bước
+ * "Tự quyết theo hạn mức" ghi NGƯỜI LẬP (không phải người duyệt). Gửi thông báo "báo cáo" (không cần thao tác) tới Phòng Tổng hợp và PGĐ khu
+ * vực của dự án. Phân hệ gốc đọc `phien.status === 'DA_DUYET'` để chuyển chứng từ sang đã duyệt trong cùng giao dịch.
+ */
+async function selfDecide(db: Db, me: UserContext, input: SubmitInput, info: DocInfo, values: DocValues, policy: PolicySpec, tier: TierSpec, roles: readonly RoleAssignmentLite[], at: Date) {
+  const existing = await db.approvalRequest.findMany({ where: { docType: input.docType, docId: input.docId }, select: { round: true, status: true }, orderBy: { round: 'desc' } });
+  if (existing.some((e: { status: string }) => e.status === 'DANG_DUYET')) throw new ConflictException('Chứng từ đang trong luồng duyệt; không trình lại được.');
+  const round = (existing[0]?.round ?? 0) + 1;
+  const now = new Date();
+  const created = (await db.approvalRequest.create({
+    data: {
+      docType: input.docType, docId: input.docId, round, projectId: info.projectId, contractId: info.contractId, title: info.title, amount: info.amount,
+      values: storedValues(values, info), policyId: policy.id, policyVersion: policy.phienBan, tierSeq: tier.bac, levels: [] as unknown as object,
+      status: 'DA_DUYET', currentLevel: null, levelStartedAt: now, creatorId: info.creatorId, submittedById: input.submittedById ?? me.userId, submittedAt: now, submittedDate: at, finishedAt: now,
+    },
+  })) as RequestRow;
+  await db.approvalStep.create({ data: { requestId: created.id, projectId: info.projectId, level: 0, decision: 'DUYET', userId: info.creatorId!, comment: SELF_DECIDE_COMMENT } });
+  await writeAudit(db, { entityType: 'ApprovalRequest', entityId: created.id, action: 'TU_QUYET', projectId: info.projectId, userId: me.userId, after: { loai: input.docType, chungTu: input.docId, lan: round, bangHanMuc: policy.id, phienBan: policy.phienBan, bac: tier.bac, nguoiLap: info.creatorId } });
+  // Thông báo "báo cáo" tới PTH và PGĐ khu vực của dự án (không gồm người lập). Khóa theo phiên nên không gửi trùng.
+  const recipients = levelHolders({ vaiTro: SELF_DECIDE_NOTIFY_ROLES, phamVi: 'THEO_DU_AN' }, info.projectId, roles).filter((u) => u !== info.creatorId);
+  const message = `${DOC_TYPE_DEFS[input.docType].ten}${info.title ? ` — ${info.title}` : ''}: đội trưởng tự quyết theo hạn mức (ghi nhận ngay, kiểm sau). Thông báo để biết, không cần thao tác.`;
+  if (recipients.length) {
+    await db.reminderNotification.createMany({
+      data: recipients.map((userId) => ({ userId, projectId: info.projectId, key: `TU_QUYET:${created.id}`, kind: 'TU_QUYET', entityId: created.id, message, dueDate: at, level: 'MOC', milestone: null, channels: ['UNG_DUNG'] })),
+      skipDuplicates: true,
+    });
+  }
+  return { phien: created, canhBao: [] as string[], tuQuyet: true, thongBao: recipients };
 }
 
 export interface DecideInput {
@@ -522,6 +566,8 @@ export async function requestView(prisma: PrismaService, me: UserContext, r: Req
     ketThucLuc: r.finishedAt,
     lyDoHuy: r.cancelReason,
     uyQuyenDaDung: delegationIds,
+    // M32-15: phiên ghi nhận ngay theo bậc "đội tự quyết" — bước ghi người lập, không phải người duyệt.
+    tuQuyet: values.tuQuyet === true ? (steps.filter((s) => s.level === 0).map((s) => ({ nguoiLap: person(s.userId), luc: s.decidedAt, ghiChu: s.comment }))[0] ?? null) : null,
     cap: levelsOf(r).map((l) => ({
       cap: l.cap,
       vaiTro: l.vaiTro,

@@ -106,25 +106,17 @@
     {
       "loai": "DON_MUA",
       "canCu": "QC-02 phân cấp tài chính, QC-07 mua sắm vật tư (docs/66 mục 2, 6; trả lời của 368 ngày 04/12/2026 điểm 3, 5, 6).",
-      "ghiChu": "Mẫu 368: số tiền so là giá trị gồm thuế GTGT, tính cả mức (đến 10 triệu, đến 20 triệu). Bậc 1 tạm để đội trưởng duyệt cho đến khi phần mềm có bậc \"đội tự quyết\" (việc M32-15). Việc kiểm của Phòng Tổng hợp: nội dung hợp đồng, đơn giá, khối lượng, giá trị.",
+      "ghiChu": "Mẫu 368: số tiền so là giá trị gồm thuế GTGT, tính cả mức (đến 10 triệu, đến 20 triệu). Bậc 1 là bậc \"đội tự quyết\" (M32-15, mục 11 điểm 3): đội trưởng của dự án lập thì ghi nhận ngay, báo Phòng Tổng hợp và PGĐ khu vực; người khác lập đi bậc 2. Việc kiểm của Phòng Tổng hợp: nội dung hợp đồng, đơn giá, khối lượng, giá trị.",
       "bac": [
         {
+          "kieu": "TU_QUYET",
           "dieuKien": [
             {
               "loai": "SO_TIEN",
               "den": "10000000"
             }
           ],
-          "cap": [
-            {
-              "vaiTro": [
-                "DOI_TRUONG"
-              ],
-              "phamVi": "THEO_DU_AN",
-              "cach": "MOT_NGUOI",
-              "soGioNhac": 24
-            }
-          ]
+          "cap": []
         },
         {
           "dieuKien": [
@@ -248,25 +240,17 @@
     {
       "loai": "DE_NGHI_CHI",
       "canCu": "QC-02 phân cấp tài chính (docs/66 mục 2; trả lời của 368 ngày 04/12/2026 điểm 5, 6).",
-      "ghiChu": "Mẫu 368: số tiền so là giá trị gồm thuế, tính cả mức (đến 5 triệu). Bậc 1 tạm để đội trưởng duyệt cho đến khi có bậc \"đội tự quyết\" (việc M32-15). Trên 5 triệu đi khuôn đầy đủ của QC-02.",
+      "ghiChu": "Mẫu 368: số tiền so là giá trị gồm thuế, tính cả mức (đến 5 triệu). Bậc 1 là bậc \"đội tự quyết\" (M32-15): đội trưởng của dự án lập thì ghi nhận ngay; người khác lập đi bậc kế tiếp. Trên 5 triệu đi khuôn đầy đủ của QC-02.",
       "bac": [
         {
+          "kieu": "TU_QUYET",
           "dieuKien": [
             {
               "loai": "SO_TIEN",
               "den": "5000000"
             }
           ],
-          "cap": [
-            {
-              "vaiTro": [
-                "DOI_TRUONG"
-              ],
-              "phamVi": "THEO_DU_AN",
-              "cach": "MOT_NGUOI",
-              "soGioNhac": 24
-            }
-          ]
+          "cap": []
         },
         {
           "dieuKien": [],
