@@ -252,6 +252,28 @@ describe.skipIf(!hasDatabase)('TQ-1: API tổng quan (PostgreSQL)', () => {
     expect(rowOf(await overview(granted), p1)).toMatchObject({ tamUngGiaoChuaThuHoi: '20000000', soHopDongGiaoThauBiChe: 0, conPhaiTra: null, phaiTraQuaHan: null });
   });
 
+  it('GD-14 (docs/60 mục 15.8): xếp hạng tỉnh do máy chủ cộng đúng giá trị hợp đồng 368 của các dự án người xem được thấy', async () => {
+    await t.prisma.project.update({ where: { id: p1 }, data: { location: 'Khu vực Quỳnh Lưu, tỉnh Nghệ An, lý trình Km1 – Km2' } });
+    await t.prisma.project.update({ where: { id: p2 }, data: { location: null } });
+    await t.prisma.project.update({ where: { id: p3 }, data: { location: 'Quận Giả, thành phố Hà Nội' } });
+    try {
+      const o = (await api(t.app, twoProjects).get(`/tong-quan?ngay=${AT}`).expect(200)).body as Overview & { theoTinh: { dong: { tinh: string | null; soDuAn: number; giaTriHopDong368: string; tyTrongPhanVan: number | null; duAnIds: string[] }[]; tongGiaTriHopDong368: string; soDuAnChuaRoTinh: number } };
+      expect(o.theoTinh).toEqual({
+        dong: [
+          { tinh: 'Nghệ An', soDuAn: 1, giaTriHopDong368: '1400000000', tyTrongPhanVan: 7368, duAnIds: [p1] },
+          { tinh: null, soDuAn: 1, giaTriHopDong368: '500000000', tyTrongPhanVan: 2631, duAnIds: [p2] },
+        ],
+        tongGiaTriHopDong368: o.tong.giaTriHopDong368,
+        soDuAnChuaRoTinh: 1,
+      });
+      // Người ngoài dự án 1, 2 không thấy tỉnh, giá trị của các dự án đó.
+      const outside = (await api(t.app, outsider).get(`/tong-quan?ngay=${AT}`).expect(200)).body as { theoTinh: { dong: { tinh: string | null; duAnIds: string[] }[] } };
+      expect(outside.theoTinh.dong).toEqual([expect.objectContaining({ tinh: 'Hà Nội', duAnIds: [p3] })]);
+    } finally {
+      await t.prisma.project.updateMany({ where: { id: { in: [p1, p2, p3] } }, data: { location: null } });
+    }
+  });
+
   it('mỗi người chỉ thấy dự án của mình; chưa đăng nhập thì bị từ chối', async () => {
     const o = await overview(outsider);
     expect(o.duAn.map((r) => r.duAnId)).toEqual([p3]);
