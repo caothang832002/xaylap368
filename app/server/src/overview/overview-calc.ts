@@ -98,3 +98,33 @@ export function changeOverview(
     mocQuaHan: milestones.filter((m) => !m.daDat && m.soNgayCham > 0).length,
   };
 }
+
+/**
+ * M32-16e (docs/66 mục 7; docs/67 mục 4.5): phần số đầu kỳ ĐÃ DUYỆT cộng vào các ô doanh thu và công nợ phải thu của tổng quan.
+ * - Ngày xem trước ngày chốt: chưa có số đầu kỳ cho ngày đó — trả null (không cộng).
+ * - Doanh thu nghiệm thu đầu kỳ = lũy kế hết năm trước + tích lũy năm nay đến ngày chốt (sau thuế, phần 368).
+ * - Tiền đã thu phân bổ vào doanh thu đầu kỳ = doanh thu đầu kỳ − nợ trên phiếu giá (cùng định nghĩa với báo cáo TONG_HOP_SXKD_NAM).
+ * - Nợ trên phiếu giá đầu kỳ cộng vào "còn phải thu"; không có hạn thanh toán nên KHÔNG tính vào "quá hạn".
+ */
+export function openingOverview(o: { cutoffIso: string; revenueBeforeYear: Money; revenueInYear: Money; unpaidOnInvoices: Money }, atIso: string): { doanhThu: Money; daThu: Money; noPhieuGia: Money } | null {
+  if (atIso < o.cutoffIso) return null;
+  const doanhThu = o.revenueBeforeYear + o.revenueInYear;
+  return { doanhThu, daThu: doanhThu - o.unpaidOnInvoices, noPhieuGia: o.unpaidOnInvoices };
+}
+
+/**
+ * M32-16e: công nợ phải thu phần 368 chỉ của các khoản SAU ngày chốt — khoản (kỳ thanh toán theo ngày cuối kỳ, hóa đơn chưa gắn kỳ theo
+ * ngày hóa đơn) có ngày ≤ ngày chốt đã nằm trong nợ trên phiếu giá đầu kỳ nên bỏ (không cộng hai lần). Quá hạn: như `contractDebt`.
+ * Không có ngày chốt thì giữ mọi khoản.
+ */
+export function debtAfterCutoff(
+  items: readonly { id: string; conLai: Money; conLai368: Money; soNgayQuaHan: number | null }[],
+  dateOf: ReadonlyMap<string, string>,
+  cutoffIso: string | null,
+): { conLai368: Money; quaHan368: Money } {
+  const kept = cutoffIso === null ? items : items.filter((i) => (dateOf.get(i.id) ?? '9999-12-31') > cutoffIso);
+  return {
+    conLai368: kept.reduce((sum, i) => sum + i.conLai368, 0n),
+    quaHan368: kept.filter((i) => i.conLai > 0n && i.soNgayQuaHan !== null && i.soNgayQuaHan > 0).reduce((sum, i) => sum + i.conLai368, 0n),
+  };
+}

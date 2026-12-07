@@ -7,7 +7,7 @@ import { api } from '../api';
 import { Status, useLoad } from '../components/common';
 import { Card, DataTable, Kpi, KpiRow, StatusBadge, type Column } from '../components/ui';
 import { formatMoney, formatRateBp } from '../format';
-import { completionTone, isNegativeMoney, type OverviewOutput, type OverviewOutputRow } from '../overview/output';
+import { completionTone, isNegativeMoney, openingNote, type OverviewOutput, type OverviewOutputRow } from '../overview/output';
 import { href } from '../router';
 
 const HIDDEN = <span className="ui-chu-phu">không được xem</span>;
@@ -44,7 +44,7 @@ function OutputView({ d }: { d: OverviewOutput }) {
           <KpiRow>
             <Kpi label="Mục tiêu năm" value={dong(c.mucTieu)} tone="tin" note={c.mucTieu === null ? 'ban giám đốc chưa duyệt mục tiêu năm' : 'do ban giám đốc duyệt'} icon={<Goal />} />
             <Kpi label="Kế hoạch năm" value={dong(c.keHoach)} tone="nhap" note={`tổng kế hoạch đã duyệt của ${c.soDuAn} dự án, phần 368`} icon={<Target />} />
-            <Kpi label="Thực hiện từ đầu năm" value={dong(c.thucHien)} tone="dat" note={d.nhanThuocDo} icon={<Factory />} />
+            <Kpi label="Thực hiện từ đầu năm" value={dong(c.thucHien)} tone="dat" note={openingNote(d.nhanThuocDo, c.soDauKy)} icon={<Factory />} />
             <Kpi label="Hoàn thành kế hoạch năm" value={c.hoanThanhPhanVan === null ? '—' : formatRateBp(c.hoanThanhPhanVan)} tone={completionTone(c.hoanThanhPhanVan) ?? 'nhap'} note="thực hiện ÷ kế hoạch cả năm" icon={<TrendingUp />} />
           </KpiRow>
         </Card>

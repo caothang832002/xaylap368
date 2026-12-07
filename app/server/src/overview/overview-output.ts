@@ -18,6 +18,35 @@ import { buildProfitReport, profitVisibility } from '../output/profit.controller
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { phaseCodeWhere } from '../projects/setup-queries.js';
 import { mapLimited } from './overview-concurrency.js';
+import { contractShare, loadContractFacts } from '../output/output-actual-queries.js';
+import { mainContractsOfProject } from '../output/profit-queries.js';
+import { openingBeforeVat, openingOutputInYear, type OpeningBalance } from '../projects/opening-balance-calc.js';
+import { loadApprovedOpenings } from '../projects/opening-balances.controller.js';
+import type { ScopedPrisma } from '../prisma/prisma.service.js';
+import type { ActualMeasure } from '../output/output-actual-calc.js';
+
+/**
+ * M32-16e (docs/66 mục 7; docs/67 mục 4.5): điều chỉnh sản lượng thực hiện lũy kế năm của một dự án có số đầu kỳ ĐÃ DUYỆT —
+ * cộng sản lượng năm nay đến ngày chốt của số đầu kỳ (khi năm xem là năm chốt; quy về trước thuế như số của phần mềm) và trừ các dữ kiện
+ * phần mềm trong năm có ngày ≤ ngày chốt (đã nằm trong số đầu kỳ — như báo cáo TONG_HOP_SXKD_NAM). Khác thuế suất giữa các hợp đồng
+ * nhận thầu thì không quy được: không cộng, không trừ (giữ số của phần mềm) và báo `khongQuyDuoc`.
+ */
+export async function openingOutputAdjustment(prisma: PrismaService, scoped: ScopedPrisma, opening: OpeningBalance, measure: ActualMeasure, year: number, atIso: string): Promise<{ cong: Money; tru: Money; khongQuyDuoc: boolean }> {
+  const contracts = await mainContractsOfProject(scoped, opening.projectId);
+  const added = openingBeforeVat(openingOutputInYear(opening, year, atIso), contracts.map((c) => c.vatRateBp));
+  if (added === null) return { cong: 0n, tru: 0n, khongQuyDuoc: true };
+  const yearStart = `${year}-01-01`;
+  const until = opening.cutoffIso < atIso ? opening.cutoffIso : atIso;
+  let removed = 0n;
+  if (until >= yearStart) {
+    for (const contract of contracts) {
+      const { share } = await contractShare(prisma, scoped, contract);
+      const { facts } = await loadContractFacts(scoped, contract, null, new Date(`${until}T00:00:00.000Z`));
+      removed += share(facts.filter((f) => f.measure === measure && f.date >= yearStart && f.date <= until).reduce((sum, f) => sum + f.amount, 0n));
+    }
+  }
+  return { cong: added, tru: removed, khongQuyDuoc: false };
+}
 
 export interface OverviewOutputRow {
   duAnId: string;
@@ -40,6 +69,7 @@ export async function buildOverviewOutput(prisma: PrismaService, me: UserContext
   const month = Number(atIso.slice(5, 7));
   const scoped = prisma.forUser(me);
   const projects = await scoped.project.findMany({ where: await phaseCodeWhere(prisma, q.giaiDoan), select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+  const openings = await loadApprovedOpenings(scoped, projects.map((p) => p.id));
   let measureLabel = '';
   const full = await mapLimited(projects, 4, async (p) => {
     const report = await buildOutputReport(prisma, scoped, p.id, { year });
@@ -61,10 +91,14 @@ export async function buildOverviewOutput(prisma: PrismaService, me: UserContext
       laiGopLuyKe: profit.laiGop,
       tySuatLaiGopLuyKePhanVan: profit.tySuat,
     };
-    return { view, yearPlan: report.tongNam.keHoach, yearActual: pick(report.luyKeTuDauNam), output };
+    // M32-16e: số đầu kỳ chỉ vào lũy kế năm (khối công ty năm), không vào sản lượng tháng (so với kế hoạch tháng).
+    const opening = openings.get(p.id);
+    const adj = opening ? await openingOutputAdjustment(prisma, scoped, opening, report.thuocDoTinhPhanTram as ActualMeasure, year, atIso) : null;
+    const yearActual = pick(report.luyKeTuDauNam) + (adj ? adj.cong - adj.tru : 0n);
+    return { view, yearPlan: report.tongNam.keHoach, yearActual, output, adj };
   });
 
-  let company: { mucTieu: Money | null; keHoach: Money; thucHien: Money; hoanThanhPhanVan: number | null; soDuAn: number } | null = null;
+  let company: { mucTieu: Money | null; keHoach: Money; thucHien: Money; hoanThanhPhanVan: number | null; soDuAn: number; soDauKy: { soDuAn: number; sanLuong: Money; soDuAnKhongQuyDuoc: number } } | null = null;
   if (can(me, 'SAN_LUONG_XEM', null)) {
     const counted = full.filter((r) => r.output);
     const keHoach = counted.reduce((s, r) => s + r.yearPlan, 0n);
@@ -73,7 +107,9 @@ export async function buildOverviewOutput(prisma: PrismaService, me: UserContext
     const yearTarget = targets.find((t) => t.month === null);
     const monthTargets = targets.filter((t) => t.month !== null);
     const mucTieu = yearTarget ? yearTarget.amount : monthTargets.length ? monthTargets.reduce((s, t) => s + t.amount, 0n) : null;
-    company = { mucTieu, keHoach, thucHien, hoanThanhPhanVan: completionBp(thucHien, keHoach), soDuAn: counted.length };
+    const withOpening = counted.filter((r) => r.adj && (r.adj.cong > 0n || r.adj.khongQuyDuoc));
+    const soDauKy = { soDuAn: withOpening.filter((r) => !r.adj!.khongQuyDuoc).length, sanLuong: withOpening.reduce((s, r) => s + r.adj!.cong, 0n), soDuAnKhongQuyDuoc: withOpening.filter((r) => r.adj!.khongQuyDuoc).length };
+    company = { mucTieu, keHoach, thucHien, hoanThanhPhanVan: completionBp(thucHien, keHoach), soDuAn: counted.length, soDauKy };
   }
 
   return {
@@ -87,6 +123,7 @@ export async function buildOverviewOutput(prisma: PrismaService, me: UserContext
       `Sản lượng tháng ${measureLabel || 'theo thước đo cấu hình'}, phần của 368, so với kế hoạch đã duyệt hiệu lực của tháng (như màn hình Sản lượng).`,
       'Lãi gộp lũy kế từ đầu dự án là số quản trị, không phải số kế toán (như màn hình Hiệu quả); ô trống là số bạn không được xem.',
       'Sản lượng công ty năm: thực hiện lũy kế từ đầu năm đến nay, kế hoạch cả năm, mục tiêu do ban giám đốc duyệt; chỉ hiện với vai trò toàn công ty.',
+      'Dự án có số đầu kỳ đã duyệt: thực hiện lũy kế năm gồm sản lượng năm nay đến ngày chốt của số đầu kỳ (quy về trước thuế) thay cho chứng từ phần mềm đến ngày chốt; sản lượng tháng không gồm số đầu kỳ.',
     ],
   };
 }
