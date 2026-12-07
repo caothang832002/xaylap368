@@ -249,6 +249,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   NonConformanceVerification: 'projectId', // M31-3: kiểm tra lại NCR
   SubcontractorEvaluation: 'projectId', // M31-8 (docs/64 mục 3.6): đánh giá thầu phụ
   SubcontractorEvaluationLine: 'projectId', // M31-8: dòng tiêu chí
+  TeamReimbursement: 'projectId', // M32-15b (docs/67 mục 11 điểm 3): đề nghị hoàn ứng của đội
+  TeamReimbursementItem: 'projectId', // M32-15b: khoản tự quyết trong đề nghị
   FieldInspectionResult: 'projectId',
   WasteRecord: 'projectId',
   EnvironmentalMeasurement: 'projectId',

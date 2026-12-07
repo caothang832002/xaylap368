@@ -68,6 +68,7 @@ import { QuotationsTab } from './StockQuotations';
 import { DocReaderTab, RequisitionScanPanel, RequisitionScanReview } from './StockDocReader';
 import { requisitionScanId } from '../stock/doc-reader';
 import { SuppliersTab } from './StockSuppliers';
+import { ReimbursementsTab } from './StockReimbursements';
 import { BranchDecisionGate } from '../approvals/BranchDecision';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
@@ -100,6 +101,7 @@ export function StockProjectPage({ projectId, tab, itemId }: { projectId: string
       {tab === 'cong-no' && <SupplierDebtTab projectId={projectId} />}
       {tab === 'doc-phieu' && <DocReaderTab projectId={projectId} extractionId={itemId} />}
       {tab === 'nha-cung-cap' && <SuppliersTab projectId={projectId} supplierId={itemId} />}
+      {tab === 'hoan-ung' && <ReimbursementsTab projectId={projectId} itemId={itemId} />}
     </section>
   );
 }

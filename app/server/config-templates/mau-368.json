@@ -5,7 +5,7 @@
   "nguon": "Tóm tắt tài liệu 368 gửi 03/12/2026 và trả lời của 368 ngày 04/12/2026 — docs/66; chưa có quyết định ban hành.",
   "ghiChu": [
     "Không có tên người, số liệu, tên công trình của 368 trong mẫu.",
-    "Bậc \"đội tự quyết\" (ghi nhận ngay, báo cáo sau) chưa có trong phần mềm (việc M32-15): bậc 1 của đơn mua, đề nghị chi tạm để đội trưởng duyệt. Người lập không tự duyệt chứng từ của mình.",
+    "Bậc \"đội tự quyết\" (ghi nhận ngay, báo cáo sau — M32-15): bậc 1 của đơn mua, đề nghị chi. Khoản tự quyết được đội trưởng gom vào đề nghị hoàn ứng của đội (DE_NGHI_HOAN_UNG, M32-15b), đi luồng duyệt thường. Đội trưởng cần quyền lập đơn mua để tự quyết: cấp riêng DON_MUA_LAP (và DON_MUA_XEM) cho đội trưởng ở từng dự án của đội (quyền cấp riêng); mẫu không đổi quyền gốc của vai trò DOI_TRUONG.",
     "Việc kiểm chỉ gắn được vào nhánh của cấp song song; việc kiểm của cấp thường (Phòng Tổng hợp) ghi ở ghi chú của bảng.",
     "Quyền nhân sự của Phòng Tài chính: gán thêm vai trò khi tạo tài khoản; mẫu không đổi quyền gốc của vai trò.",
     "Đơn trọng thép, quy ước mã công trình đầy đủ, danh sách nhóm vật tư kỹ thuật chờ 368 xác nhận."
@@ -252,6 +252,92 @@
           ],
           "cap": []
         },
+        {
+          "dieuKien": [],
+          "cap": [
+            {
+              "vaiTro": [
+                "BAN_DIEU_HANH_KV"
+              ],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [
+                "PHONG_TONG_HOP"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            },
+            {
+              "vaiTro": [],
+              "phamVi": "THEO_DU_AN",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24,
+              "nhanh": [
+                {
+                  "ma": "PGD_KV",
+                  "ten": "Phó giám đốc khu vực",
+                  "vaiTro": [
+                    "PHO_GIAM_DOC_KHU_VUC"
+                  ],
+                  "phamVi": "THEO_DU_AN",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "CHAP_THUAN",
+                      "noiDung": "Chấp thuận và trình duyệt",
+                      "batBuoc": true
+                    }
+                  ]
+                },
+                {
+                  "ma": "PTC",
+                  "ten": "Phòng Tài chính",
+                  "vaiTro": [
+                    "KE_TOAN_TRUONG",
+                    "KE_TOAN"
+                  ],
+                  "phamVi": "TOAN_CONG_TY",
+                  "cach": "MOT_NGUOI",
+                  "soGioNhac": 24,
+                  "viecKiem": [
+                    {
+                      "ma": "TAM_UNG",
+                      "noiDung": "Kiểm tra tạm ứng",
+                      "batBuoc": true,
+                      "lienKet": "TAM_UNG_HOP_DONG"
+                    },
+                    {
+                      "ma": "HO_SO_TT",
+                      "noiDung": "Kiểm tra hồ sơ thanh toán",
+                      "batBuoc": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "vaiTro": [
+                "PHO_GIAM_DOC_THUONG_TRUC",
+                "BAN_GIAM_DOC"
+              ],
+              "phamVi": "TOAN_CONG_TY",
+              "cach": "MOT_NGUOI",
+              "soGioNhac": 24
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "loai": "DE_NGHI_HOAN_UNG",
+      "canCu": "QC-02 phân cấp tài chính (docs/66 mục 2, 5; trả lời của 368 ngày 04/12/2026 điểm 3, 5, 6).",
+      "ghiChu": "Mẫu 368: đề nghị hoàn ứng gom các khoản đội trưởng tự quyết (đơn mua, đề nghị chi) trong kỳ, đi khuôn đầy đủ của QC-02 như đề nghị chi trên 5 triệu; không có bậc tự quyết. Người duyệt thấy danh sách khoản tự quyết kèm liên kết chứng từ. Việc kiểm của Phòng Tổng hợp: giá trị hoàn ứng, chứng từ từng khoản.",
+      "bac": [
         {
           "dieuKien": [],
           "cap": [

@@ -12519,3 +12519,63 @@ model FeedbackMessage {
 
   @@index([feedbackId, createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// M32-15b (docs/67 mục 11 điểm 3): đề nghị hoàn ứng của đội — gom các khoản đội trưởng tự quyết (phiên duyệt DA_DUYET có `values.tuQuyet`)
+// của một đội trưởng ở một dự án trong kỳ; đi luồng duyệt thường (loại chứng từ DE_NGHI_HOAN_UNG của M14).
+// ---------------------------------------------------------------------------
+
+enum TeamReimbursementStatus {
+  NHAP
+  CHO_DUYET
+  DA_DUYET
+  TRA_LAI
+  HUY
+}
+
+model TeamReimbursement {
+  id            String                  @id @default(uuid()) @db.Uuid
+  projectId     String                  @db.Uuid
+  /// Số đề nghị trong dự án: HU-0001, HU-0002…
+  number        String
+  fromDate      DateTime                @db.Date
+  toDate        DateTime                @db.Date
+  status        TeamReimbursementStatus @default(NHAP)
+  /// Tổng các khoản (gồm thuế GTGT), số nguyên đồng — chụp lúc gom.
+  total         BigInt                  @default(0)
+  note          String?
+  /// Người lập = đội trưởng có các khoản tự quyết.
+  createdById   String                  @db.Uuid
+  submittedAt   DateTime?
+  decidedById   String?                 @db.Uuid
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  items TeamReimbursementItem[]
+
+  @@unique([projectId, number])
+  @@index([projectId, status])
+  @@index([createdById])
+}
+
+model TeamReimbursementItem {
+  id                String   @id @default(uuid()) @db.Uuid
+  reimbursementId   String   @db.Uuid
+  projectId         String   @db.Uuid
+  /// Phiên duyệt "tự quyết" (ApprovalRequest DA_DUYET, values.tuQuyet) — mỗi khoản chỉ nằm trong một đề nghị (đề nghị hủy thì xóa dòng).
+  approvalRequestId String   @unique @db.Uuid
+  docType           String
+  /// Mã chứng từ gốc (như ApprovalRequest.docId).
+  docId             String
+  title             String?
+  /// Số tiền của khoản (gồm thuế GTGT), số nguyên đồng.
+  amount            BigInt
+  decidedAt         DateTime
+
+  reimbursement TeamReimbursement @relation(fields: [reimbursementId], references: [id], onDelete: Cascade)
+
+  @@index([reimbursementId])
+  @@index([projectId])
+}

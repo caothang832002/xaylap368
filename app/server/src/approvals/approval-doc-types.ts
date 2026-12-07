@@ -30,6 +30,7 @@ export const DOC_TYPES = [
   'VAN_BAN_DI',
   'KE_HOACH_CHAT_LUONG',
   'DANH_GIA_THAU_PHU',
+  'DE_NGHI_HOAN_UNG',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -152,6 +153,9 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   // M31-8 (docs/64 mục 4.6): bản đánh giá thầu phụ — mặc định giám đốc dự án duyệt (một bậc). Hợp đồng giao thầu giá trị lớn lên ban giám đốc
   // thì 368 thêm bậc theo số tiền (giá hợp đồng giao thầu ban đầu, trước thuế) ở bảng hạn mức. Quy chế nội bộ, chưa phải quy chế của 368.
   DANH_GIA_THAU_PHU: oneLevel(['GIAM_DOC_DU_AN']),
+  // M32-15b (docs/67 mục 11 điểm 3): đề nghị hoàn ứng của đội đi luồng duyệt thường — mặc định như đề nghị chi (giám đốc dự án hoặc kế toán
+  // trưởng). Chưa phải quy chế của 368; mẫu 368 đặt Phòng Tổng hợp → PGĐ thường trực hoặc Giám đốc ở bảng hạn mức.
+  DE_NGHI_HOAN_UNG: oneLevel(['GIAM_DOC_DU_AN', 'KE_TOAN_TRUONG']),
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -384,6 +388,17 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
       if (!r) return null;
       const c = await db.contract.findUnique({ where: { id: r.contractId }, select: { number: true, value: true } });
       return { projectId: r.projectId, contractId: r.contractId, amount: c?.value ?? null, days: null, creatorId: r.createdById, title: `Đánh giá thầu phụ — hợp đồng ${c?.number ?? ''} (${r.periodLabel ?? 'kết thúc hợp đồng'})`.slice(0, 300) };
+    },
+  },
+  // M32-15b (docs/67 mục 11 điểm 3): đề nghị hoàn ứng của đội — số tiền là tổng các khoản tự quyết (gồm thuế GTGT). Người lập là đội trưởng.
+  DE_NGHI_HOAN_UNG: {
+    ten: 'Đề nghị hoàn ứng của đội',
+    soTien: 'SAU_THUE',
+    quyenXemTien: 'DON_MUA_XEM',
+    docInfo: async (db, id) => {
+      const r = await db.teamReimbursement.findUnique({ where: { id } });
+      if (!r) return null;
+      return { projectId: r.projectId, contractId: null, amount: r.total, days: null, creatorId: r.createdById, title: `Đề nghị hoàn ứng ${r.number}` };
     },
   },
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },

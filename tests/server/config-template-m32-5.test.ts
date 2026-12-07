@@ -30,7 +30,7 @@ describe('M32-5: tệp mẫu 368 và hàm thuần', () => {
     const raw = readFileSync(join(TEMPLATE_DIR, 'mau-368.json'), 'utf8');
     expect(raw).not.toContain('THUE_VANG_LAI');
     expect(raw).not.toContain('CHI_HUY_TRUONG');
-    expect(t.hanMuc!.map((p) => p.loai).sort()).toEqual(['DE_NGHI_CHI', 'DE_XUAT_VAT_TU', 'DON_MUA', 'HOA_DON_NCC_TRA', 'KY_THANH_TOAN']);
+    expect(t.hanMuc!.map((p) => p.loai).sort()).toEqual(['DE_NGHI_CHI', 'DE_NGHI_HOAN_UNG', 'DE_XUAT_VAT_TU', 'DON_MUA', 'HOA_DON_NCC_TRA', 'KY_THANH_TOAN']);
     for (const p of t.hanMuc!) expect(policyProblems(tiersFrom(p.bac)), p.loai).toEqual([]);
   });
 
