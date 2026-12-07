@@ -1,0 +1,140 @@
+// GD-10 (docs/60 mục 15.6): dữ liệu giả lập cho biểu đồ Tổng quan khi trình diễn.
+// - Hai dự án quyết toán của bộ công ty (GLC-HT-02, GLC-SL-01) ký cuối 2025 nên nghiệm thu – thanh toán – thu tiền rải đều tháng 1–11/2026:
+//   nạp trên cơ sở dữ liệu sạch, GET /tong-quan/bo-sung (mốc 30/11/2026) có ≥ 8 tháng tiền thu khác 0 chỉ tính hai dự án này.
+// - 10 cơ hội dự thầu giả lập ở đủ các bước theo dõi → nộp → trúng → ký: GET /dau-thau/co-hoi có ≥ 8 mục của bộ.
+// - Từ tệp: công nợ phải thu chia cho ≥ 5 chủ đầu tư; tỷ lệ nghiệm thu so giá trị hợp đồng phần 368 toàn công ty trong 20–70%.
+// Mọi số liệu là giả lập (data/gia-lap), không có thông tin thật.
+import { readFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashPassword } from '../../app/server/src/auth/password.js';
+import { bidDay, bidDeadline, bidSteps, loadBidOpportunities, type BidLoadResult } from '../../app/server/src/seed/fake-bids-loader.js';
+import { closedMoneyProjects, closedPlan, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
+import { periodEnds } from '../../app/server/src/seed/fake-company-money.js';
+import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
+import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Json = any;
+const full: Json = JSON.parse(readFileSync(new URL('../../data/gia-lap/cong-ty-gia-lap.json', import.meta.url), 'utf8'));
+const bidsFile: Json = JSON.parse(readFileSync(new URL('../../data/gia-lap/co-hoi-du-thau.json', import.meta.url), 'utf8'));
+const CODES = ['GLC-HT-02', 'GLC-SL-01'];
+const data: Json = { ...full, duAn: full.duAn.filter((p: Json) => CODES.includes(p.ma)) };
+const AT = '2026-11-30';
+const monthOf = (day: string) => day.slice(0, 7);
+
+describe('GD-10: dữ liệu giả lập trong tệp', () => {
+  it('GD-10: hai dự án quyết toán ký cuối 2025, các đợt nghiệm thu rải ra ít nhất 8 tháng khác nhau của 12 tháng gần mốc', () => {
+    const months = new Set<string>();
+    for (const code of CODES) {
+      const p = full.duAn.find((x: Json) => x.ma === code);
+      expect(p.giaiDoan).toBe('QUYET_TOAN');
+      expect(p.hopDongNhanThau.ngayKy < '2026-01-01').toBe(true); // vẫn trước mốc 01/01/2026
+      const plan = closedPlan(p, '2026-12-07');
+      for (const end of periodEnds(plan.from, plan.to, p.kichBan.soKyThanhToan)) if (end >= '2025-12-01' && end <= AT) months.add(monthOf(end));
+    }
+    expect(months.size).toBeGreaterThanOrEqual(8);
+  });
+
+  it('GD-10: công nợ phải thu của bộ công ty chia cho ít nhất 5 chủ đầu tư', () => {
+    // Dự án đang thi công có phần tiền luôn có kỳ áp chót đã gửi và kỳ cuối chờ duyệt (còn phải thu); dự án đã đóng có nợ quá hạn cũng vậy.
+    const owing = [...moneyProjects(full), ...closedMoneyProjects(full).filter((p: Json) => p.kichBan.noQuaHan)];
+    expect(new Set(owing.map((p: Json) => p.chuDauTu)).size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('GD-10: tỷ lệ nghiệm thu so giá trị hợp đồng phần 368 toàn công ty trong khoảng 20–70%', () => {
+    let value = 0n;
+    let accepted = 0n;
+    for (const p of full.duAn) {
+      if (!p.hopDongNhanThau) continue; // đang dự thầu: chưa có hợp đồng
+      const v = BigInt(p.hopDongNhanThau.giaTri368);
+      value += v;
+      if ((p.kichBan?.soKyThanhToan ?? 0) > 0) accepted += (v * BigInt(p.kichBan.tienDoThucTePhanTram)) / 100n;
+    }
+    const pct = Number((accepted * 10_000n) / value) / 100;
+    expect(pct).toBeGreaterThanOrEqual(20);
+    expect(pct).toBeLessThanOrEqual(70);
+  });
+
+  it('GD-10: 10 cơ hội dự thầu ở đủ các bước của phễu, mã và bên mời thầu là giả lập', () => {
+    const list = bidsFile.coHoi as Json[];
+    expect(list.length).toBeGreaterThanOrEqual(8);
+    expect(list.length).toBeLessThanOrEqual(12);
+    const states = new Set(list.map((c) => c.ketThuc));
+    for (const s of ['THEO_DOI', 'DA_NOP', 'TRUNG', 'TRUOT']) expect(states.has(s)).toBe(true);
+    expect(list.filter((c) => c.chuyenDuAn).length).toBeGreaterThanOrEqual(1);
+    const investors = new Set(full.doiTac.filter((x: Json) => x.ma.startsWith('GLC-CDT-')).map((x: Json) => x.ma));
+    for (const c of list) {
+      expect(investors.has(c.benMoiThau)).toBe(true);
+      expect(c.tenGoiThau.toLowerCase()).toContain('giả lập');
+    }
+    expect(bidSteps('THEO_DOI')).toEqual([]);
+    expect(bidSteps('DA_NOP')).toEqual(['TRINH', 'DUYET', 'NOP']);
+    expect(bidSteps('TRUOT')).toEqual(['TRINH', 'DUYET', 'NOP', 'KET_QUA']);
+    const today = new Date('2026-12-07T10:00:00.000Z');
+    expect(bidDay('HOM_NAY-6', today)).toBe('2026-12-01');
+    expect(bidDay('2026-05-01', today)).toBe('2026-05-01');
+    expect(bidDeadline('HOM_NAY+10', today)).toBe('2026-12-17T02:00:00.000Z');
+  });
+});
+
+describe.skipIf(!hasDatabase)('GD-10: nạp trên cơ sở dữ liệu sạch (PostgreSQL)', () => {
+  let t: TestApp;
+  let client: ApiClient;
+  let adminToken: string;
+  let bossToken: string;
+  let bids: BidLoadResult;
+  const password = 'mat-khau-kiem-thu';
+  const suffix = `.${uniq('gd10')}`;
+  const store = memoryProgressStore();
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    await t.app.listen(0, '127.0.0.1');
+    client = httpApiClient(`http://127.0.0.1:${(t.app.getHttpServer().address() as AddressInfo).port}/api`);
+    const adminName = uniq('nap-gd10');
+    await t.prisma.user.create({ data: { username: adminName, fullName: 'Nạp dữ liệu', passwordHash: await hashPassword(password), roles: { create: { role: 'QUAN_TRI', projectId: null } } } });
+    adminToken = await client.login(adminName, password);
+    const r = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 900_000 }, store);
+    expect(r.dangDo).toEqual([]);
+    expect(r.xong).toBe(true);
+    bids = await loadBidOpportunities(client, { today: new Date(), suffix, password, adminToken }, bidsFile);
+    const boss = data.nguoiDung.find((u: Json) => u.vaiTro === 'BAN_GIAM_DOC');
+    bossToken = await client.login(`${boss.tenDangNhap}${suffix}`, password);
+  }, 900_000);
+
+  afterAll(async () => {
+    await t?.close();
+  });
+
+  it('GD-10: GET /tong-quan/bo-sung có ít nhất 8 tháng tiền thu khác 0 (chỉ tính hai dự án quyết toán của bộ)', async () => {
+    const months = new Set<string>();
+    for (const code of CODES) {
+      const project = await t.prisma.project.findUniqueOrThrow({ where: { code: `${code}${suffix}` } });
+      const body = await client.call('GET', `/tong-quan/bo-sung?ngay=${AT}&duAnId=${project.id}`, {}, bossToken);
+      expect(body.dongTien).not.toBeNull();
+      expect(body.dongTien.thucTe).toHaveLength(12);
+      for (const m of body.dongTien.thucTe as Json[]) if (BigInt(m.thu) > 0n) months.add(m.thang);
+    }
+    expect(months.size).toBeGreaterThanOrEqual(8);
+    // Toàn công ty cũng vậy (cơ sở dữ liệu thử dùng chung nên chỉ kiểm cận dưới).
+    const all = await client.call('GET', `/tong-quan/bo-sung?ngay=${AT}`, {}, bossToken);
+    expect((all.dongTien.thucTe as Json[]).filter((m) => BigInt(m.thu) > 0n).length).toBeGreaterThanOrEqual(8);
+  }, 120_000);
+
+  it('GD-10: GET /dau-thau/co-hoi có ≥ 8 cơ hội của bộ ở đúng trạng thái; một gói trúng đã chuyển thành dự án', async () => {
+    expect(bids.boQua).toBe(false);
+    const list = (await client.call('GET', '/dau-thau/co-hoi', {}, bossToken)) as Json[];
+    const mine = list.filter((o) => String(o.ma).endsWith(suffix));
+    expect(mine.length).toBeGreaterThanOrEqual(8);
+    for (const c of bidsFile.coHoi as Json[]) {
+      const row = mine.find((o) => o.ma === `${c.ma}${suffix}`);
+      expect(row?.trangThai, c.ma).toBe(c.ketThuc);
+      expect(Boolean(row?.duAnId), c.ma).toBe(Boolean(c.chuyenDuAn));
+    }
+    expect(bids.duAnDaChuyen).toHaveLength(1);
+    // Chạy lại không nhân đôi.
+    const again = await loadBidOpportunities(client, { today: new Date(), suffix, password, adminToken }, bidsFile);
+    expect(again.boQua).toBe(true);
+  }, 120_000);
+});

@@ -25,6 +25,7 @@ import { loadWorkKpi } from './fake-work-kpi-loader.js';
 import { loadOutputData } from './fake-output-loader.js';
 import { fetchSender, loadCameraWeek } from './fake-camera-loader.js';
 import { loadSafetyTraining } from './fake-safety-loader.js';
+import { loadBidOpportunities } from './fake-bids-loader.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
@@ -35,6 +36,7 @@ const DEFAULT_WORK_FILE = resolve(here, '../../../../data/gia-lap/m20-giao-viec-
 const DEFAULT_OUTPUT_FILE = resolve(here, '../../../../data/gia-lap/m21-san-luong-hieu-qua.json');
 const DEFAULT_CAMERA_FILE = resolve(here, '../../../../data/gia-lap/m24-camera-tuan.json');
 const DEFAULT_SAFETY_FILE = resolve(here, '../../../../data/gia-lap/m23-an-toan.json');
+const DEFAULT_BID_FILE = resolve(here, '../../../../data/gia-lap/co-hoi-du-thau.json');
 
 
 async function main(): Promise<void> {
@@ -169,6 +171,12 @@ async function main(): Promise<void> {
       if (step.xong) console.log(step.daNapLanNay.length ? 'Đã nạp xong bộ công ty giả lập (20 dự án).' : 'Bộ công ty giả lập đã nạp đủ; bỏ qua.');
       else console.log(`Bộ công ty giả lập: lần này nạp ${step.daNapLanNay.length} phần, còn ${step.conLai.length} phần — lần cập nhật sau nạp tiếp.`);
       if (step.dangDo.length) console.log(`Cảnh báo: ${step.dangDo.length} phần dự án bị ngắt giữa chừng ở lần trước, không nạp lại: ${step.dangDo.join(', ')}.`);
+      // GD-10: 10 cơ hội dự thầu giả lập cho phễu Tổng quan (cần tài khoản, chủ đầu tư của bộ công ty). Cơ hội đầu tiên đã có thì bỏ qua.
+      if (step.xong && process.env.SEED_DAU_THAU !== 'khong') {
+        const bidData = JSON.parse(readFileSync(process.env.SEED_DAU_THAU_FILE ?? DEFAULT_BID_FILE, 'utf8'));
+        const bids = await loadBidOpportunities(api, { today: new Date(), suffix: '', password, adminToken }, bidData);
+        console.log(bids.boQua ? `Bỏ qua bộ cơ hội dự thầu giả lập: ${bids.lyDoBoQua}.` : `Đã nạp ${Object.keys(bids.coHoi).length} cơ hội dự thầu giả lập (${Object.entries(bids.theoTrangThai).map(([k, v]) => `${k} ${v}`).join(', ')}), chuyển ${bids.duAnDaChuyen.length} gói trúng thành dự án.`);
+      }
     }
     // M19-11b: bộ nhân sự – năng lực – đào tạo (5 nhân viên GL-NS-xxx ở đơn vị có sẵn đầu tiên, hợp đồng, chấm công tháng trước đã chốt,
     // kỳ lương nháp). Mã GL-NS-001 đã có thì bỏ qua. SEED_NHAN_SU=khong để tắt.

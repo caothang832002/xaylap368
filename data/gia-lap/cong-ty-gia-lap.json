@@ -2957,7 +2957,7 @@
       "nguonVonChiTiet": "NSDP",
       "chuDauTu": "cdt02",
       "tuVanGiamSat": "tv01",
-      "ngayQuyetDinhDauTu": "2023-05-20",
+      "ngayQuyetDinhDauTu": "2024-06-25",
       "giaiDoan": "QUYET_TOAN",
       "hinhThuc": "DOC_LAP",
       "soCa": 1,
@@ -2978,10 +2978,10 @@
       "goiThau": {"ma":"HT-02-XL","ten":"Gói thầu thi công đường đô thị khu giả lập (giả lập)","hinhThucLuaChonNhaThau":"Đấu thầu rộng rãi trong nước (giả lập)"},
       "boqMoiThau": null,
       "hopDongNhanThau": {
-        "so": "07/2024/HĐXD-GLC",
+        "so": "07/2025/HĐXD-GLC",
         "tieuDe": "Hợp đồng thi công đường đô thị khu giả lập (giả lập)",
-        "ngayKy": "2024-05-20",
-        "ngayHieuLuc": "2024-05-20",
+        "ngayKy": "2025-06-25",
+        "ngayHieuLuc": "2025-06-25",
         "benGiao": "cdt02",
         "benNhan": "xl368",
         "giaTri": "44999999006",
@@ -3054,9 +3054,9 @@
       },
       "hopDongGiaoThau": [
         {
-          "so": "07.1/2024/HĐTP-GLC",
+          "so": "07.1/2025/HĐTP-GLC",
           "tieuDe": "Giao thầu đào nền đường đất cấp iii — Đường đô thị khu Giả Lập (giả lập)",
-          "ngayKy": "2024-06-09",
+          "ngayKy": "2025-07-15",
           "benNhan": "tp07",
           "loaiGia": "DON_GIA_CO_DINH",
           "giaTri": "2568536924",
@@ -3071,9 +3071,9 @@
           ]
         },
         {
-          "so": "07.2/2024/HĐTP-GLC",
+          "so": "07.2/2025/HĐTP-GLC",
           "tieuDe": "Giao thầu móng cấp phối đá dăm loại ii — Đường đô thị khu Giả Lập (giả lập)",
-          "ngayKy": "2024-07-04",
+          "ngayKy": "2025-08-09",
           "benNhan": "tp08",
           "loaiGia": "DON_GIA_CO_DINH",
           "giaTri": "3405702306",
@@ -3088,7 +3088,7 @@
           ]
         }
       ],
-      "tamUng": {"giaTri":"6749000000","cachThuHoi":"THEO_TY_LE","tyLeThuHoiPhanVan":2000,"batDauThuHoiPhanVan":0,"ketThucThuHoiPhanVan":8000,"lanCap":[{"ngay":"2024-05-20","soTien":"6749000000","chungTu":"UNC giả lập số 007/2024"}]},
+      "tamUng": {"giaTri":"6749000000","cachThuHoi":"THEO_TY_LE","tyLeThuHoiPhanVan":2000,"batDauThuHoiPhanVan":0,"ketThucThuHoiPhanVan":8000,"lanCap":[{"ngay":"2025-06-25","soTien":"6749000000","chungTu":"UNC giả lập số 007/2025"}]},
       "baoLanh": [{"loai":"BAO_HANH","nganHang":"nh01","soThu":"GLC-BL-BA-HT-02","benNhan":"cdt02","giaTri":"1349000000","ngayPhatHanh":"HOM_NAY-72","ngayHetHan":"HOM_NAY+23","ganHopDong":true}],
       "kichBan": {"tienDoKeHoachPhanTram":100,"tienDoThucTePhanTram":100,"soNgayNhatKy":0,"soKyThanhToan":8,"noQuaHan":true,"vuotChiPhiKhoanMuc":null,"vuotDinhMuc":null,"nhapTienDoTuMsp":false}
     },
@@ -5565,7 +5565,7 @@
       "nguonVonChiTiet": "NSDP",
       "chuDauTu": "cdt09",
       "tuVanGiamSat": "tv02",
-      "ngayQuyetDinhDauTu": "2023-02-15",
+      "ngayQuyetDinhDauTu": "2024-12-15",
       "giaiDoan": "QUYET_TOAN",
       "hinhThuc": "DOC_LAP",
       "soCa": 1,
@@ -5589,10 +5589,10 @@
       "goiThau": {"ma":"SL-01-XL","ten":"Gói thầu thi công kè và đường ven suối giả lập (giả lập)","hinhThucLuaChonNhaThau":"Đấu thầu rộng rãi trong nước (giả lập)"},
       "boqMoiThau": null,
       "hopDongNhanThau": {
-        "so": "16/2024/HĐXD-GLC",
+        "so": "16/2025/HĐXD-GLC",
         "tieuDe": "Hợp đồng thi công kè và đường ven suối giả lập (giả lập)",
-        "ngayKy": "2024-02-15",
-        "ngayHieuLuc": "2024-02-15",
+        "ngayKy": "2025-12-15",
+        "ngayHieuLuc": "2025-12-15",
         "benGiao": "cdt09",
         "benNhan": "xl368",
         "giaTri": "29999997505",
@@ -5660,9 +5660,9 @@
       },
       "hopDongGiaoThau": [
         {
-          "so": "16.1/2024/HĐTP-GLC",
+          "so": "16.1/2026/HĐTP-GLC",
           "tieuDe": "Giao thầu đào móng kè — Kè và đường ven suối Giả Lập (giả lập)",
-          "ngayKy": "2024-03-06",
+          "ngayKy": "2026-01-04",
           "benNhan": "tp06",
           "loaiGia": "DON_GIA_CO_DINH",
           "giaTri": "1357363911",
@@ -5680,9 +5680,9 @@
           ]
         },
         {
-          "so": "16.2/2024/HĐTP-GLC",
+          "so": "16.2/2026/HĐTP-GLC",
           "tieuDe": "Giao thầu bê tông thân kè c25 — Kè và đường ven suối Giả Lập (giả lập)",
-          "ngayKy": "2024-03-31",
+          "ngayKy": "2026-01-29",
           "benNhan": "tp07",
           "loaiGia": "DON_GIA_CO_DINH",
           "giaTri": "10837129762",
@@ -5700,7 +5700,7 @@
           ]
         }
       ],
-      "tamUng": {"giaTri":"4499000000","cachThuHoi":"THEO_TY_LE","tyLeThuHoiPhanVan":2000,"batDauThuHoiPhanVan":0,"ketThucThuHoiPhanVan":8000,"lanCap":[{"ngay":"2024-02-15","soTien":"4499000000","chungTu":"UNC giả lập số 016/2024"}]},
+      "tamUng": {"giaTri":"4499000000","cachThuHoi":"THEO_TY_LE","tyLeThuHoiPhanVan":2000,"batDauThuHoiPhanVan":0,"ketThucThuHoiPhanVan":8000,"lanCap":[{"ngay":"2025-12-15","soTien":"4499000000","chungTu":"UNC giả lập số 016/2025"}]},
       "baoLanh": [{"loai":"BAO_HANH","nganHang":"nh01","soThu":"GLC-BL-BA-SL-01","benNhan":"cdt09","giaTri":"899000000","ngayPhatHanh":"HOM_NAY-139","ngayHetHan":"HOM_NAY+24","ganHopDong":true}],
       "kichBan": {"tienDoKeHoachPhanTram":100,"tienDoThucTePhanTram":100,"soNgayNhatKy":0,"soKyThanhToan":8,"noQuaHan":false,"vuotChiPhiKhoanMuc":null,"vuotDinhMuc":null,"nhapTienDoTuMsp":false}
     },
