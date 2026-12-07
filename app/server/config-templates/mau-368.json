@@ -801,7 +801,43 @@
         ]
       },
       "THANH_TOAN_TAM_UNG_THANG": {
-        "tieuDe": "Thanh toán và tạm ứng – hoàn ứng theo tháng năm {nam} (đến ngày {denNgay})"
+        "tieuDe": "Thanh toán và tạm ứng – hoàn ứng theo tháng năm {nam} (đến ngày {denNgay})",
+        "tangTieuDe": [
+          [
+            { "nhan": "A. Thanh toán", "gomCot": ["ttTruoc", "tt01", "tt02", "tt03", "tt04", "tt05", "tt06", "tt07", "tt08", "tt09", "tt10", "tt11", "tt12", "ttLuyKeNam", "ttTichLuy"] },
+            { "nhan": "B. Tạm ứng – hoàn ứng", "gomCot": ["tuTong", "tuDaTruTruoc", "hu01", "hu02", "hu03", "hu04", "hu05", "hu06", "hu07", "hu08", "hu09", "hu10", "hu11", "hu12", "huLuyKeNam", "tuConLai"] }
+          ],
+          [
+            { "nhan": "Thanh toán trong năm", "gomCot": ["tt01", "tt02", "tt03", "tt04", "tt05", "tt06", "tt07", "tt08", "tt09", "tt10", "tt11", "tt12"] },
+            { "nhan": "Hoàn ứng trong năm", "gomCot": ["hu01", "hu02", "hu03", "hu04", "hu05", "hu06", "hu07", "hu08", "hu09", "hu10", "hu11", "hu12"] }
+          ]
+        ],
+        "nhanCot": {
+          "tt01": "Tháng 1",
+          "tt02": "Tháng 2",
+          "tt03": "Tháng 3",
+          "tt04": "Tháng 4",
+          "tt05": "Tháng 5",
+          "tt06": "Tháng 6",
+          "tt07": "Tháng 7",
+          "tt08": "Tháng 8",
+          "tt09": "Tháng 9",
+          "tt10": "Tháng 10",
+          "tt11": "Tháng 11",
+          "tt12": "Tháng 12",
+          "hu01": "Tháng 1",
+          "hu02": "Tháng 2",
+          "hu03": "Tháng 3",
+          "hu04": "Tháng 4",
+          "hu05": "Tháng 5",
+          "hu06": "Tháng 6",
+          "hu07": "Tháng 7",
+          "hu08": "Tháng 8",
+          "hu09": "Tháng 9",
+          "hu10": "Tháng 10",
+          "hu11": "Tháng 11",
+          "hu12": "Tháng 12"
+        }
       },
       "KE_HOACH_SXKD_NAM": {
         "tieuDe": "Kế hoạch sản xuất kinh doanh năm {nam}",

@@ -7,6 +7,7 @@ import { REPORT_GROUP_LABELS, REPORT_GROUPS, type ReportDefinition, type ReportG
 import { annualBusinessReport } from './annual-business.report.js';
 import { contractChangeReport } from './contract-change.report.js';
 import { monthlyOutputReport } from './monthly-output.report.js';
+import { paymentAdvanceMonthlyReport } from './payment-advance-monthly.report.js';
 import { stockPeriodReport } from './stock-period.report.js';
 import { subcontractComparisonReport } from './subcontract-comparison.report.js';
 import { weeklyProjectReport } from './weekly-project.report.js';
@@ -100,3 +101,5 @@ registerReport(contractChangeReport);
 registerReport(stockPeriodReport);
 // - M32-9 (docs/67 mục 4.5 điểm 1): nhóm MAU_CONG_TY — Tổng hợp sản xuất kinh doanh năm (TONG_HOP_SXKD_NAM).
 registerReport(annualBusinessReport);
+// M32-10 (docs/67 mục 4.5 điểm 2): nhóm MAU_CONG_TY — Thanh toán và tạm ứng – hoàn ứng theo tháng (THANH_TOAN_TAM_UNG_THANG).
+registerReport(paymentAdvanceMonthlyReport);
