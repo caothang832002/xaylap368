@@ -32,6 +32,7 @@ import { parseInput, zUuid } from '../common/validation.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  AI_BOT_NAME,
   FEEDBACK_KINDS,
   FEEDBACK_STATUSES,
   IMPACTS,
@@ -212,7 +213,7 @@ export class FeedbackController {
         noiDung: m.body,
         tuDoiHoTro: m.fromHandler,
         noiBo: m.internal,
-        nguoiViet: m.fromHandler && !handler ? 'Đội hỗ trợ' : (names.get(m.authorId) ?? ''),
+        nguoiViet: m.fromHandler && !handler ? (names.get(m.authorId) === AI_BOT_NAME ? AI_BOT_NAME : 'Đội hỗ trợ') : (names.get(m.authorId) ?? ''),
         luc: m.createdAt,
         tep: files.filter((f) => f.entityType === FEEDBACK_MESSAGE_FILE_TYPE && f.entityId === m.id).map(fileView),
       })),

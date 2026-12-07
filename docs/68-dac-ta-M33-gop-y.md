@@ -54,7 +54,17 @@ Tệp góp ý chỉ tải qua `/gop-y/:id/tep/:tepId` (người gửi hoặc `GO
 
 ## 8. Chưa làm (việc sau)
 
-- Báo cho đội hỗ trợ qua Zalo, email hoặc thông báo đẩy khi có phiếu mới (hiện chỉ có số trên nút Góp ý, cập nhật mỗi phút).
-- Trợ lý AI gợi ý câu trả lời từ tài liệu quy trình (docs/66, docs/67) cho phiếu loại "Hỏi cách dùng".
+- Báo cho chủ dự án qua Zalo, email khi có phiếu mới (hiện có số trên nút Góp ý, cập nhật mỗi phút, và thông báo của lịch luồng G).
 - Mở cho tài khoản ngoài (tư vấn giám sát, thầu phụ).
 - Chốt số giờ hạn trả lời, hạn sửa cho 368 (mục 4 điểm 2).
+
+## 9. Trợ lý AI xử lý phiếu (M33-2, luồng G)
+
+Chủ dự án yêu cầu 07/12/2026: trợ lý AI đọc phiếu và xử lý thay hoàn toàn, như Grok đang làm cho MIG. Quy trình, quy tắc an toàn: docs/02 mục "Luồng G".
+
+1. **Hộp thư:** nhánh git `hop-thu-gop-y` (không có mã nguồn). `app/server/src/feedback/bridge-cli.ts` có hai lệnh chạy trên máy chủ: `xuat` ghi phiếu còn mở (và phiếu đóng trong 3 ngày) ra `phieu/<mã>/phieu.json` + tệp (tệp quá 25 MB chỉ ghi tên), `tong-hop.json` có danh sách `canTraLoi`; `nhap` ghi các tệp `tra-loi/*.json` vào phiếu, tệp đã ghi thì xóa, tệp lỗi giữ lại, lý do ở `ket-qua-nhap.json`.
+2. **Phiếu cần trả lời:** còn mở (không phải Chờ xác nhận, Đã đóng) và hoạt động cuối của người gửi (gửi phiếu, nhắn thêm, báo chưa ổn) mới hơn tin cuối của đội hỗ trợ (kể cả ghi chú nội bộ).
+3. **Tài khoản trợ lý:** `tro-ly-gop-y`, tên hiển thị "Đội hỗ trợ (trợ lý AI)", bị khóa, mật khẩu ngẫu nhiên — không đăng nhập được, chỉ đứng tên tin. Người gửi thấy rõ là trợ lý AI trả lời.
+4. **Không trùng:** mỗi tệp trả lời có `maTraLoi`, lưu ở cột `FeedbackMessage.externalRef` (duy nhất); nhập lại cùng tệp thì bỏ qua. Chỉ đổi trạng thái (không có chữ) thì ghi một ghi chú nội bộ ngắn làm dấu.
+5. **Đồng bộ trên máy demo:** `deploy/windows/gop-y-ai.ps1`, `cap-nhat.ps1` gọi mỗi 15 phút (trừ lúc đang dựng bản mới). Thời gian từ lúc người dùng gửi đến lúc có trả lời: thường dưới 1 giờ 15 phút (15 phút đồng bộ + lượt luồng G mỗi giờ + 15 phút đồng bộ).
+6. **Dữ liệu:** chỉ dùng cho bản demo (dữ liệu giả lập). Đưa phiếu, ảnh chụp của máy chủ thật lên GitHub cần 368 đồng ý trước (PL-17, CHUA-DOI-CHIEU).

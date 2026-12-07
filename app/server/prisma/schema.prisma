@@ -12516,6 +12516,8 @@ model FeedbackMessage {
   internal    Boolean  @default(false)
   body        String
   createdAt   DateTime @default(now())
+  /// M33-2 (docs/68 mục 9): mã tệp trả lời của trợ lý AI (luồng G). Duy nhất: nhập lại cùng tệp không thành hai tin.
+  externalRef String?  @unique
 
   @@index([feedbackId, createdAt])
 }

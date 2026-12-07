@@ -33,6 +33,10 @@ export const STATUS_LABELS: Record<FeedbackStatus, string> = {
 /** Trạng thái còn mở (đội hỗ trợ còn phải làm). */
 export const OPEN_STATUSES: readonly FeedbackStatus[] = ['MOI', 'DA_TIEP_NHAN', 'DANG_XU_LY', 'MO_LAI'];
 
+/** M33-2: tài khoản đứng tên trả lời của trợ lý AI (luồng G). Người gửi thấy rõ là trợ lý AI trả lời, không phải người. */
+export const AI_BOT_USERNAME = 'tro-ly-gop-y';
+export const AI_BOT_NAME = 'Đội hỗ trợ (trợ lý AI)';
+
 /** Mã phiếu hiển thị: GY-0001. */
 export function formatFeedbackCode(sequence: number): string {
   return `GY-${String(sequence).padStart(4, '0')}`;

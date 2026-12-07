@@ -41,6 +41,9 @@ try {
     KhoiDong; Start-Sleep 20
   } elseif (-not (DangChay)) { Ghi 'Ban dang chay khong tra loi, khoi dong lai.'; KhoiDong; Start-Sleep 20 }
 
+  # M33-2 (docs/68 mục 9): đồng bộ hộp thư góp ý cho trợ lý AI (luồng G). Lỗi ở đây không ảnh hưởng việc cập nhật demo.
+  try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\gop-y-ai.ps1" } catch { Ghi "Dong bo gop y loi: $_" }
+
   # 2. Có bản mới trên GitHub không?
   $remote = "$(git -C $Repo rev-parse origin/main)".Trim()
   $cur = "$(Get-Content "$Cfg\phien-ban.txt" -ErrorAction SilentlyContinue)".Trim()
