@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { closedMoneyProjects, closedMoneyReference, supplierProjects, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { closedMoneyProjects, closedMoneyReference, closedSubcontractProjects, supplierProjects, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -59,8 +59,11 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units.slice(base + changes.length, base + changes.length + field.length)).toEqual(field);
     // GL-5d3: hồ sơ vật liệu theo lô của dự án có phần tiền, nối sau.
     const lots = moneyProjects(data).map((p: Json) => `vat-lieu:${p.ma}`);
-    expect(units.slice(base + changes.length + field.length)).toEqual(lots);
-    expect(units).toHaveLength(base + changes.length + field.length + lots.length);
+    expect(units.slice(base + changes.length + field.length, base + changes.length + field.length + lots.length)).toEqual(lots);
+    // GD-10b: chi trả thầu phụ của dự án đã đóng có hợp đồng giao thầu, nối sau cùng.
+    const closedSubs = closedSubcontractProjects(data).map((p: Json) => `chi-thau-phu:${p.ma}`);
+    expect(units.slice(base + changes.length + field.length + lots.length)).toEqual(closedSubs);
+    expect(units).toHaveLength(base + changes.length + field.length + lots.length + closedSubs.length);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -497,7 +500,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     expect(last.xong).toBe(true);
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);

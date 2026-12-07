@@ -19,7 +19,7 @@ import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
 import { loadProjectMaterialLots, type LotSource } from './fake-company-materials.js';
-import { loadOtherCosts, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
+import { loadOtherCosts, loadClosedSubcontractMoney, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -116,6 +116,8 @@ export function companyUnits(data: Json): string[] {
     ...moneyProjects(data).map((p: Json) => `hien-truong:${p.ma}`),
     // GL-5d3: hồ sơ vật liệu theo lô (PL-06) cho phiếu nhập, điều chuyển về kho công trình của dự án có phần tiền.
     ...moneyProjects(data).map((p: Json) => `vat-lieu:${p.ma}`),
+    // GD-10b: kỳ thanh toán và chi trả thầu phụ của dự án đã đóng có hợp đồng giao thầu (sau phần tiền nhận thầu GL-5b của dự án đó).
+    ...closedSubcontractProjects(data).map((p: Json) => `chi-thau-phu:${p.ma}`),
   ];
 }
 
@@ -137,6 +139,11 @@ const CLOSED_MONEY_STAGES = new Set(['HOAN_THANH_BAO_HANH', 'QUYET_TOAN', 'TAM_D
 /** Dự án có phần tiền theo BOQ (GL-5b): hoàn thành bảo hành, quyết toán, tạm dừng và có kỳ thanh toán trong kịch bản. */
 export function closedMoneyProjects(data: Json): Json[] {
   return data.duAn.filter((p: Json) => CLOSED_MONEY_STAGES.has(p.giaiDoan) && (p.kichBan?.soKyThanhToan ?? 0) > 0);
+}
+
+/** GD-10b: dự án đã đóng có phần tiền (GL-5b) và có hợp đồng giao thầu — có phần chi trả thầu phụ `chi-thau-phu:<mã>`. */
+export function closedSubcontractProjects(data: Json): Json[] {
+  return closedMoneyProjects(data).filter((p: Json) => (p.hopDongGiaoThau ?? []).length > 0);
 }
 
 /**
@@ -221,7 +228,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:') || unit.startsWith('chi-thau-phu:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -298,6 +305,7 @@ class CompanyContext {
     else if (unit.startsWith('tien:')) return this.money(unit.slice('tien:'.length));
     else if (unit.startsWith('tien-ncc:')) return this.supplierMoney(unit.slice('tien-ncc:'.length));
     else if (unit.startsWith('tien-thau-phu:')) return this.subcontractMoney(unit.slice('tien-thau-phu:'.length));
+    else if (unit.startsWith('chi-thau-phu:')) return this.closedSubcontractMoney(unit.slice('chi-thau-phu:'.length));
     else if (unit.startsWith('chi-phi:')) return this.otherCosts(unit.slice('chi-phi:'.length));
     else if (unit.startsWith('thay-doi:')) return this.contractChanges(unit.slice('thay-doi:'.length));
     else if (unit.startsWith('hien-truong:')) return this.fieldwork(unit.slice('hien-truong:'.length));
@@ -1015,6 +1023,36 @@ class CompanyContext {
       const sub = subs.find((c) => (c.number ?? c.so) === s.so);
       if (!sub) throw new Error(`Hợp đồng giao thầu giả lập ${s.so} của ${code} chưa có trong cơ sở dữ liệu.`);
       await loadSubcontractMoney(this.api, actors, { code, projectId: project.id, today: isoDay(this.opts.today), suffix: this.sfx, tag: `TP${k + 1}`, periods: 2 }, sub.id, main.id, s.ngayKy);
+    }
+    return 'XONG';
+  }
+
+  /**
+   * GD-10b (docs/60 mục 15.6): kỳ thanh toán, chi trả thầu phụ của dự án đã đóng — người lập hồ sơ như phần tiền GL-5b (kỹ thuật hiện
+   * trường, chỉ huy trưởng của dự án đang thi công cùng cụm, đã gán vai trò ở phần `tien:`; gán lại nếu thiếu). Hợp đồng giao thầu nào
+   * đã có kỳ thì coi là dở dang (không nạp chồng).
+   */
+  private async closedSubcontractMoney(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const siteCode = closedMoneyReference(this.data, code);
+    await this.ensureProjectRoles(project.id, siteCode, ['KY_THUAT_HIEN_TRUONG', 'CHI_HUY_TRUONG']);
+    const who = async (role: string, at = code) => this.token(this.username(this.actor(role, at)));
+    const actors: MoneyActors = {
+      engineer: await who('KY_THUAT_HIEN_TRUONG', siteCode), siteManager: await who('CHI_HUY_TRUONG', siteCode), director: await who('GIAM_DOC_DU_AN'),
+      contracts: await who('PHONG_HOP_DONG'), accountant: await who('KE_TOAN'), legal: await who('PHAP_CHE'),
+    };
+    const contracts = (await this.call(actors.contracts, 'GET', `/du-an/${project.id}/hop-dong`)) as { id: string; direction: string; number?: string; so?: string }[];
+    const subs = contracts.filter((c) => c.direction === 'GIAO_THAU');
+    for (const sub of subs) if (((await this.call(actors.contracts, 'GET', `/hop-dong/${sub.id}/thanh-toan/ky`)) as unknown[]).length > 0) return 'DANG_DO';
+    await this.call(actors.siteManager, 'PUT', `/du-an/${project.id}/nghiem-thu/cau-hinh`, { vaiTroKy: { CONG_VIEC: ['CHI_HUY_TRUONG'] } });
+    const today = isoDay(this.opts.today);
+    const plan = closedPlan(p, today);
+    for (const [k, s] of (p.hopDongGiaoThau as Json[]).entries()) {
+      const sub = subs.find((c) => (c.number ?? c.so) === s.so);
+      if (!sub) throw new Error(`Hợp đồng giao thầu giả lập ${s.so} của ${code} chưa có trong cơ sở dữ liệu.`);
+      await loadClosedSubcontractMoney(this.api, actors, { code, projectId: project.id, today, suffix: this.sfx, tag: `TP${k + 1}`, periods: p.kichBan.soKyThanhToan, plan }, sub.id, s.ngayKy);
     }
     return 'XONG';
   }
