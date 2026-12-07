@@ -1,5 +1,5 @@
 // GD-1 (docs/60 mục 1): Thanh thẻ (tabs), Đường dẫn vị trí (breadcrumb), Phân trang.
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 export interface TabItem {
   id: string;
@@ -54,4 +54,42 @@ export function Pagination({ page, pageSize, total, onChange }: { page: number; 
       </button>
     </nav>
   );
+}
+
+/**
+ * GD-13 (docs/60 mục 15.8): thanh thẻ đổi nội dung ngay trên trang (không đổi địa chỉ), cùng dáng `ui-the-chon`.
+ * Nút `role="tab"`, đổi bằng chuột hoặc phím mũi tên trái/phải; vùng nội dung dùng `tabPanelProps`.
+ */
+export function TabButtons<T extends string>({ items, active, onChange, label, idPrefix }: { items: { id: T; label: ReactNode }[]; active: T; onChange: (id: T) => void; label: string; idPrefix: string }) {
+  const onKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || items.length === 0) return;
+    event.preventDefault();
+    const next = items[(index + step + items.length) % items.length]!;
+    onChange(next.id);
+    document.getElementById(`${idPrefix}-tab-${next.id}`)?.focus();
+  };
+  return (
+    <div className="ui-the-chon" role="tablist" aria-label={label}>
+      {items.map((t, index) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          id={`${idPrefix}-tab-${t.id}`}
+          aria-selected={active === t.id}
+          aria-controls={`${idPrefix}-the-${t.id}`}
+          tabIndex={active === t.id ? 0 : -1}
+          onClick={() => onChange(t.id)}
+          onKeyDown={(event) => onKey(event, index)}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function tabPanelProps(idPrefix: string, active: string) {
+  return { role: 'tabpanel' as const, id: `${idPrefix}-the-${active}`, 'aria-labelledby': `${idPrefix}-tab-${active}` };
 }

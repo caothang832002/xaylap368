@@ -3,7 +3,7 @@
 // mới vào danh mục mà quên nhãn thì bài hỏng ngay. Dữ liệu trong tệp này đều là giả lập.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import { LABELS, label } from '../../app/web/src/format';
@@ -149,6 +149,8 @@ describe('GL-7 danh sách dự án hiện nhãn cấp công trình', () => {
     });
     setToken('t');
     render(<ProjectDetailPage id="p1" />);
+    // GD-13: cấp công trình nằm ở thẻ "Thông tin dự án".
+    fireEvent.click(await screen.findByRole('tab', { name: 'Thông tin dự án' }));
     expect(await screen.findByText('Đặc biệt')).toBeTruthy();
     expect(document.body.textContent).not.toContain('DAC_BIET');
   });
