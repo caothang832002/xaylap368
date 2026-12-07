@@ -1,0 +1,188 @@
+/* GD-9 (docs/60 mục 15.6): hàng bốn chỉ số chính đầu Tổng quan — thẻ lớn, biểu tượng tròn màu chuyển, số rút gọn. */
+
+.tq-dau {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--kc-4);
+  margin: var(--kc-3) 0 var(--kc-5);
+}
+
+@media (max-width: 1200px) {
+  .tq-dau {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .tq-dau {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tq-dau-the {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-4);
+  min-width: 0;
+  padding: var(--kc-5) var(--kc-4);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  background: var(--be-mat);
+  box-shadow: var(--bong-nhe);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.tq-dau-the:hover {
+  box-shadow: var(--bong-vua);
+  transform: translateY(-2px);
+}
+
+.tq-dau-the:focus-visible {
+  outline: 3px solid var(--mau-chinh);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tq-dau-the,
+  .tq-dau-the:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+.tq-dau-bieu-tuong {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  color: #fff;
+  box-shadow: 0 8px 18px var(--tq-bong, rgba(79, 70, 229, 0.35));
+}
+
+.tq-dau-bieu-tuong svg {
+  width: 28px;
+  height: 28px;
+}
+
+.tq-dau-tim .tq-dau-bieu-tuong {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  --tq-bong: rgba(109, 40, 217, 0.35);
+}
+
+.tq-dau-lam .tq-dau-bieu-tuong {
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+  --tq-bong: rgba(29, 78, 216, 0.35);
+}
+
+.tq-dau-luc .tq-dau-bieu-tuong {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  --tq-bong: rgba(21, 128, 61, 0.35);
+}
+
+.tq-dau-cam .tq-dau-bieu-tuong {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+  --tq-bong: rgba(234, 88, 12, 0.35);
+}
+
+.tq-dau-do .tq-dau-bieu-tuong {
+  background: linear-gradient(135deg, #f87171, #dc2626);
+  --tq-bong: rgba(220, 38, 38, 0.35);
+}
+
+.tq-dau-noi-dung {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tq-dau-nhan {
+  color: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+  font-weight: 600;
+}
+
+.tq-dau-so {
+  color: var(--chu);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tq-dau-xu-huong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--co-chu-nho);
+  font-weight: 700;
+}
+
+.tq-dau-xu-huong svg {
+  width: 15px;
+  height: 15px;
+}
+
+.tq-dau-xu-huong-dat {
+  color: var(--dat);
+}
+
+.tq-dau-xu-huong-loi {
+  color: var(--loi);
+}
+
+.tq-dau-xu-huong-nhap {
+  color: var(--chu-phu);
+}
+
+.tq-dau-ghi-chu {
+  color: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+}
+
+/* Thẻ biểu đồ của Tổng quan 2.0: tiêu đề đậm hơn, nền thẻ sáng, bóng rõ hơn một chút (giống kiểu bảng điều khiển). */
+.ui-tq-20 .ui-the {
+  box-shadow: var(--bong-vua);
+  border-color: transparent;
+}
+
+.ui-tq-20 .ui-the-dau h2 {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* Bảng "Dự án cập nhật gần đây": mỗi dự án một dòng gọn. */
+.tq-du-an-dong {
+  display: flex;
+  align-items: center;
+  gap: var(--kc-2);
+  min-width: 0;
+  max-width: 340px;
+}
+
+.tq-du-an-chu {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tq-du-an-chu a {
+  font-weight: 700;
+}
+
+.tq-du-an-ten {
+  overflow: hidden;
+  color: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

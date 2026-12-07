@@ -3007,6 +3007,12 @@ a.ui-viec-han-ten:hover {
   font-family: var(--phong);
 }
 
+/* GD-9: biểu đồ đường co giãn theo bề rộng thẻ (không thanh cuộn trên máy tính); hẹp hơn 520px thì cuộn ngang trong khung. */
+.ui-bieu-do-cuon > .ui-bieu-do-svg[width="100%"] {
+  min-width: 520px;
+  max-width: 820px;
+}
+
 .ui-bieu-do-luoi {
   stroke: var(--vien);
   stroke-width: 1;

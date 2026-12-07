@@ -8,6 +8,8 @@ import type { BidSummary } from '../bidding/model';
 import { useLoad } from '../components/common';
 import {
   AreaLineChart,
+  Avatar,
+  formatCompactMoney,
   ButtonLink,
   Card,
   DataTable,
@@ -102,11 +104,15 @@ export function OverviewDashboardV2({
       key: 'du-an',
       header: 'Dự án',
       wide: true,
+      // GD-9: dòng gọn kiểu bảng điều khiển — vòng chữ viết tắt, mã đậm, tên một dòng (rê chuột xem đủ tên và chủ đầu tư).
       render: (r) => (
-        <>
-          <a href={href(`du-an/${r.duAnId}`)}>{r.ma}</a> — {r.ten}
-          {r.chuDauTu && <div className="ui-chu-phu ui-chu-nho">{r.chuDauTu}</div>}
-        </>
+        <span className="tq-du-an-dong" title={[`${r.ma} — ${r.ten}`, r.chuDauTu].filter(Boolean).join('\n')}>
+          <Avatar name={r.ten} seed={r.ma} size="sm" decorative />
+          <span className="tq-du-an-chu">
+            <a href={href(`du-an/${r.duAnId}`)}>{r.ma}</a>
+            <span className="tq-du-an-ten">{r.ten}</span>
+          </span>
+        </span>
       ),
     },
     {
@@ -128,7 +134,12 @@ export function OverviewDashboardV2({
       key: 'gia-tri',
       header: 'Giá trị HĐ 368',
       numeric: true,
-      render: (r) => <a href={href(`du-an/${r.duAnId}`)}>{dong(r.giaTriHopDong368)}</a>,
+      // GD-9: số rút gọn cho vừa thẻ; số đầy đủ trong chú thích rê chuột và nhãn đọc.
+      render: (r) => (
+        <a href={href(`du-an/${r.duAnId}`)} title={dong(r.giaTriHopDong368)} aria-label={`Giá trị hợp đồng 368: ${dong(r.giaTriHopDong368)}`}>
+          {formatCompactMoney(r.giaTriHopDong368)}
+        </a>
+      ),
     },
     {
       key: 'tien-do',

@@ -15,6 +15,7 @@ import './camera/camera.css';
 import './stock/doc-reader.css';
 import './work/workload.css';
 import './feedback/feedback.css';
+import './overview/tong-quan-dau.css';
 import './work/calendar.css';
 import './work/voice-task.css';
 import './evidence/evidence.css';

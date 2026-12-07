@@ -13,11 +13,12 @@ import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, File
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
-import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
+import { Card, Collapsible, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { buildMonthlyCashTrend } from '../overview/dashboard-v2';
 import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
+import { OverviewHeadline } from '../overview/OverviewHeadline';
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
 import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
@@ -74,7 +75,14 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
       {tab === 'tien' && (
         <Status state={overview}>{(o) => (
           <>
-            <OverviewView o={o} supplement={supplement.data} />
+            {/* GD-9 (docs/60 mục 15.6): đầu trang là bốn chỉ số chính và các biểu đồ; bảng số đầy đủ gập lại bên dưới. */}
+            <OverviewHeadline
+              totals={o.tong}
+              projectCount={o.duAn.length}
+              today={o.ngay}
+              cash={supplement.data?.dongTien?.thucTe}
+              singleProjectLink={o.duAn.length === 1 ? (key) => sourcePath(key, o.duAn[0]!.duAnId) : undefined}
+            />
             <OverviewDashboardV2
               overview={o}
               supplement={supplement.data}
@@ -83,8 +91,11 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
               activePhase={phase}
               onSelectPhase={setPhase}
             />
-            <OverviewOutputPanel phase={phase} />
-            <Status state={supplement}>{(extra) => (extra ? <MoneySupplement data={extra} /> : null)}</Status>
+            <Collapsible title="Toàn bộ chỉ số và bảng số liệu theo từng dự án">
+              <OverviewView o={o} supplement={supplement.data} />
+              <OverviewOutputPanel phase={phase} />
+              <Status state={supplement}>{(extra) => (extra ? <MoneySupplement data={extra} /> : null)}</Status>
+            </Collapsible>
           </>
         )}</Status>
       )}

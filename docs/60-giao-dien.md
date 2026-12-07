@@ -111,6 +111,7 @@ Chủ dự án gửi một mẫu bảng điều khiển kiểu CRM và muốn gi
 - **Việc sắp đến hạn:** ô đánh dấu, hạn "Hôm nay" đỏ, "Ngày mai" cam, việc xong gạch ngang.
 - **Biểu đồ:** đường – vùng theo tháng, cột ngang, vành khuyên có số ở giữa, phễu giai đoạn. Dùng thư viện giấy phép MIT (ứng viên Recharts — đọc LICENSE đúng bản trước khi thêm, ghi vào docs/32) hoặc tự vẽ SVG. Tiền hiển thị theo đồng, rút gọn "tỷ", "triệu" trên trục, đủ số khi rê chuột. Mỗi biểu đồ có bảng số thay thế cho trình đọc màn hình; bấm vào phần biểu đồ mở danh sách gốc.
 - **Hơn mẫu:** chạy tốt trên điện thoại (thẻ xếp dọc, biểu đồ cuộn ngang), có khung chờ khi đang tải, chế độ tối tùy chọn, mọi con số truy được về bản ghi gốc.
+- **15.6 Bố cục Tổng quan (GD-9, 07/12/2026):** chủ dự án gửi lại mẫu và hỏi vì sao không thấy trang nào đẹp như vậy. Nguyên nhân: các biểu đồ GD-7 nằm dưới ba bảng số dài (từ khoảng 3.700 px trở xuống), biểu đồ đường có thanh cuộn ngang, bảng dự án nhiều dòng chữ. Đã sửa: đầu thẻ Tiền là **bốn chỉ số chính** (giá trị hợp đồng 368, đã nghiệm thu, đã thu, phải thu quá hạn) dạng thẻ lớn có biểu tượng tròn màu chuyển và số rút gọn; ngay dưới là các biểu đồ; toàn bộ ô số và bảng theo từng dự án gập lại trong khối "Toàn bộ chỉ số và bảng số liệu theo từng dự án". Biểu đồ đường co giãn theo thẻ; bảng dự án mỗi dòng gồm vòng chữ viết tắt, mã, tên một dòng, giá trị rút gọn. Xu hướng tiền thu so **tháng đã trọn** gần nhất (bỏ tháng đang chạy dở).
 
 
 ## 16. Ghi chú màn hình Camera (M24-6 — quyết định của phiên tự động, làn S, 03/12/2026)

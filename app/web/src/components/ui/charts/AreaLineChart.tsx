@@ -96,7 +96,8 @@ export function AreaLineChart({
   const padRight = 24;
   const padTop = 18;
   const padBottom = 38;
-  const width = Math.max(560, padLeft + padRight + Math.max(categories.length - 1, 1) * 76);
+  // GD-9: 12 tháng vừa khung thẻ trên máy tính (không thanh cuộn); điện thoại vẫn cuộn ngang nhờ min-width ở ui.css.
+  const width = Math.max(560, padLeft + padRight + Math.max(categories.length - 1, 1) * 52);
   const plotWidth = width - padLeft - padRight;
   const plotHeight = Math.max(120, height - padTop - padBottom);
   const baseY = padTop + plotHeight;
@@ -181,8 +182,7 @@ export function AreaLineChart({
         <svg
           className="ui-bieu-do-svg"
           viewBox={`0 0 ${width} ${height}`}
-          width={width}
-          height={height}
+          width="100%"
           role="img"
           aria-label={title}
           onMouseLeave={() => setActiveIndex(null)}
