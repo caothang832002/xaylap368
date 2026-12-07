@@ -181,8 +181,10 @@ export class TeamReimbursementsController {
     const ids = requests.map((r) => r.id);
     const taken = await db.teamReimbursementItem.findMany({ where: { approvalRequestId: { in: ids } }, select: { approvalRequestId: true, reimbursementId: true } });
     const takenBy = new Map(taken.map((t) => [t.approvalRequestId, t.reimbursementId]));
-    const orderIds = requests.filter((r) => r.docType === 'DON_MUA').map((r) => r.docId);
-    const advanceIds = requests.filter((r) => r.docType === 'DE_NGHI_CHI').map((r) => r.docId);
+    // Mã chứng từ của phiên duyệt là chuỗi; chỉ mã dạng UUID mới tra được bảng gốc (mã khác coi như chứng từ chưa hủy).
+    const isUuid = (v: string) => zUuid.safeParse(v).success;
+    const orderIds = requests.filter((r) => r.docType === 'DON_MUA' && isUuid(r.docId)).map((r) => r.docId);
+    const advanceIds = requests.filter((r) => r.docType === 'DE_NGHI_CHI' && isUuid(r.docId)).map((r) => r.docId);
     const cancelledOrders = orderIds.length ? await db.purchaseOrder.findMany({ where: { id: { in: orderIds }, status: 'HUY' }, select: { id: true } }) : [];
     const cancelledAdvances = advanceIds.length ? await db.salaryAdvance.findMany({ where: { id: { in: advanceIds }, status: 'HUY' }, select: { id: true } }) : [];
     const cancelled = new Set([...cancelledOrders, ...cancelledAdvances].map((x) => x.id));

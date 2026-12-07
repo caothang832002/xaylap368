@@ -203,7 +203,7 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
     const res = await call('post', admin, '/cau-hinh-mau/368/xem-truoc', {}, 201);
     expect(await count()).toEqual(before);
     const items = res.viec as Item[];
-    expect(items.filter((i) => i.phan === 'HAN_MUC')).toHaveLength(5);
+    expect(items.filter((i) => i.phan === 'HAN_MUC')).toHaveLength(6);
     expect(items.find((i) => i.phan === 'MA_CONG_TRINH')?.viec).toBe('CAN_GHI_DE');
     await call('post', admin, '/cau-hinh-mau/368/xem-truoc', { phan: ['KHONG_CO'] }, 400);
   });
@@ -211,7 +211,7 @@ describe.skipIf(!hasDatabase)('M32-5: xem trước, nạp bộ cấu hình mẫu
   it('bài 9: nạp tạo bảng hạn mức NHAP, không ghi đè cấu hình đã có, người nạp không duyệt được; nạp lần hai tạo phiên bản nháp mới', async () => {
     const first = await call('post', admin, '/cau-hinh-mau/368/nap', {}, 201);
     const ids = first.bangHanMucNhap as string[];
-    expect(ids).toHaveLength(5);
+    expect(ids).toHaveLength(6);
     const policies = await t.prisma.approvalPolicy.findMany({ where: { id: { in: ids } } });
     expect(policies.every((p) => p.status === 'NHAP' && p.createdById === admin.id)).toBe(true);
     const results = first.ketQua as Result[];
