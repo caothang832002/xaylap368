@@ -41,6 +41,7 @@ export function OverviewHeadline({
   today,
   cash,
   singleProjectLink,
+  openingProjects = 0,
 }: {
   totals: OverviewNumbers;
   projectCount: number;
@@ -48,7 +49,10 @@ export function OverviewHeadline({
   cash?: readonly CashMonthView[] | null;
   /** Khi chỉ xem một dự án: đường dẫn tới danh sách gốc của từng số; nhiều dự án thì mở danh sách dự án. */
   singleProjectLink?: (key: 'giaTriHopDong368' | 'daNghiemThu368' | 'daThu368' | 'phaiThuQuaHan368') => string;
+  /** M32-16e: số dự án có số đầu kỳ đã cộng vào đã nghiệm thu, đã thu, còn phải thu — ghi nguồn "số đầu kỳ" ở chú thích. */
+  openingProjects?: number;
 }) {
+  const fromOpening = (note: string | undefined) => (openingProjects > 0 ? `${note ? `${note} · ` : ''}gồm số đầu kỳ của ${openingProjects} dự án` : note);
   const compact = (v: string | null) => (v == null ? null : formatCompactMoney(v));
   const full = (v: string | null) => (v == null ? null : formatFullMoney(v));
   const link = (key: 'giaTriHopDong368' | 'daNghiemThu368' | 'daThu368' | 'phaiThuQuaHan368', fallback: string) =>
@@ -72,7 +76,7 @@ export function OverviewHeadline({
         label="Đã nghiệm thu"
         value={compact(totals.daNghiemThu368)}
         full={full(totals.daNghiemThu368)}
-        note={totals.daNghiemThu368 == null ? 'không được xem' : accepted ? `${accepted} giá trị hợp đồng` : 'biên bản đã ký'}
+        note={totals.daNghiemThu368 == null ? 'không được xem' : fromOpening(accepted ? `${accepted} giá trị hợp đồng` : 'biên bản đã ký')}
         icon={<ClipboardCheck />}
         accent="lam"
         href={link('daNghiemThu368', 'du-an')}
@@ -82,7 +86,7 @@ export function OverviewHeadline({
         value={compact(totals.daThu368)}
         full={full(totals.daThu368)}
         trend={completedMonthCashTrend(cash, today)}
-        note={totals.daThu368 == null ? 'không được xem' : totals.conPhaiThu368 != null ? `còn phải thu ${formatCompactMoney(totals.conPhaiThu368)}` : undefined}
+        note={totals.daThu368 == null ? 'không được xem' : fromOpening(totals.conPhaiThu368 != null ? `còn phải thu ${formatCompactMoney(totals.conPhaiThu368)}` : undefined)}
         icon={<Banknote />}
         accent="luc"
         href={link('daThu368', 'du-an')}

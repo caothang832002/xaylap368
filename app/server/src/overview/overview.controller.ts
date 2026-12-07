@@ -30,7 +30,10 @@ import { reminderLevel } from '../reminders/reminders.js';
 import { normComparison } from '../stock/norm-queries.js';
 import { AWAITING_DECISION_STATUSES } from '../changes/changes-calc.js';
 import { milestoneRows } from '../changes/milestone-queries.js';
-import { changeOverview, outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
+import { changeOverview, debtAfterCutoff, openingOverview, outstandingAdvance, overviewTotals, type OverviewRow } from './overview-calc.js';
+import { afterCutoff, openingBeforeVat, type OpeningBalance } from '../projects/opening-balance-calc.js';
+import type { Money } from '../money/money.js';
+import { loadApprovedOpenings } from '../projects/opening-balances.controller.js';
 import { loadCostReport } from '../cost/cost-report-queries.js';
 import { activeScheduleProgress } from '../cost/progress-cost.js';
 import { buildOverviewMaterials } from './overview-materials.js';
@@ -40,6 +43,20 @@ import { mapLimited } from './overview-concurrency.js';
 import { buildOverviewOutput } from './overview-output.js';
 
 const OVERVIEW_CONCURRENCY = 4;
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/** M32-16e: phần số đầu kỳ đã cộng vào dòng dự án của tổng quan (null = không được xem số tiền hoặc chưa áp dụng). */
+export interface OverviewOpening {
+  ngayChot: string;
+  /** Ngày xem ≥ ngày chốt: số đầu kỳ đã được cộng. */
+  apDung: boolean;
+  /** Phần cộng vào "đã nghiệm thu" (trước thuế); null khi không cộng được. */
+  daNghiemThu: Money | null;
+  daThu: Money | null;
+  noPhieuGia: Money | null;
+  /** Các hợp đồng nhận thầu khác thuế suất: doanh thu đầu kỳ (sau thuế) không quy được về trước thuế nên chưa cộng vào "đã nghiệm thu". */
+  khongQuyDuocTruocThue: boolean;
+}
 // GL-6b: hàm chạy song song có giới hạn (chuyển sang overview-concurrency.ts ở M21-11b để phần sản lượng dùng chung).
 export { mapLimited };
 
@@ -76,6 +93,7 @@ export class OverviewController {
       ghiChu: [
         'Số của 368 chỉ tính phần việc của 368 trong liên danh, không cộng phần của thành viên khác.',
         'Số để trống là số bạn không được xem ở dự án đó; tổng toàn công ty chỉ cộng các dự án bạn xem được số ấy.',
+        'Dự án có số đầu kỳ đã duyệt (nhập khi chuyển sang dùng phần mềm): đã nghiệm thu, đã thu, còn phải thu gồm số đầu kỳ cộng với chứng từ sau ngày chốt; chứng từ đến ngày chốt đã nằm trong số đầu kỳ nên không cộng lại. Nợ trên phiếu giá đầu kỳ không có hạn nên không tính vào quá hạn; đã xuất hóa đơn chỉ gồm hóa đơn trong phần mềm.',
         'Phát sinh, gia hạn chờ chấp thuận là số ĐỀ NGHỊ của các thay đổi đã trình mà chưa có quyết định, tính cả hợp đồng nhận thầu (chưa tách phần 368 trong liên danh); chưa được chấp thuận thì chưa đưa vào thanh toán.',
       ],
     };
@@ -99,6 +117,22 @@ export class OverviewController {
     return buildOverviewOutput(this.prisma, me, { ngay, giaiDoan });
   }
 
+  /**
+   * M32-16e: cộng số đầu kỳ đã duyệt vào ô đã nghiệm thu (quy về trước thuế như sự kiện nghiệm thu; khác thuế suất thì không cộng), đã thu,
+   * còn phải thu (không vào quá hạn). Trả phần đầu kỳ đã cộng để màn hình ghi rõ nguồn "số đầu kỳ"; số tiền chỉ trả cho người có
+   * DONG_TIEN_XEM (như các ô đó).
+   */
+  private addOpening(row: OverviewRow, opening: OpeningBalance, contracts: readonly { direction: string; vatRateBp: number | null }[], seesCash: boolean, at: Date): OverviewOpening {
+    const add = openingOverview(opening, isoDay(at));
+    const base: OverviewOpening = { ngayChot: opening.cutoffIso, apDung: add !== null, daNghiemThu: null, daThu: null, noPhieuGia: null, khongQuyDuocTruocThue: false };
+    if (!add || !seesCash) return base;
+    const accepted = openingBeforeVat(add.doanhThu, contracts.filter((c) => c.direction === 'NHAN_THAU').map((c) => c.vatRateBp));
+    if (accepted !== null) row.daNghiemThu368! += accepted;
+    row.daThu368! += add.daThu;
+    row.conPhaiThu368! += add.noPhieuGia;
+    return { ...base, daNghiemThu: accepted, daThu: add.daThu, noPhieuGia: add.noPhieuGia, khongQuyDuocTruocThue: accepted === null };
+  }
+
   /** M12-7d: % tiến độ của bản đang dùng (null khi chưa có) và % thực hiện chi phí (null khi không được xem hoặc chưa có dự toán đã duyệt). */
   private async progressAndCost(scoped: ScopedPrisma, me: UserContext, projectId: string, at: Date) {
     const progress = await activeScheduleProgress(this.prisma, scoped, projectId, at);
@@ -117,7 +151,7 @@ export class OverviewController {
     };
   }
 
-  private async projectRow(scoped: ScopedPrisma, me: UserContext, projectId: string, s: Settings): Promise<OverviewRow & { coLienDanh: boolean; soHopDongGiaoThauBiChe: number }> {
+  private async projectRow(scoped: ScopedPrisma, me: UserContext, projectId: string, s: Settings): Promise<OverviewRow & { coLienDanh: boolean; soHopDongGiaoThauBiChe: number; soDauKy: OverviewOpening | null }> {
     const out = outputContextFor(me);
     const seesCash = can(me, 'DONG_TIEN_XEM', projectId);
     const seesStock = can(me, 'KHO_XEM', projectId);
@@ -133,6 +167,11 @@ export class OverviewController {
     };
     let hasJv = false;
     let hiddenSubcontracts = 0;
+    // M32-16e (docs/66 mục 7; docs/67 mục 4.5): số đầu kỳ ĐÃ DUYỆT — chứng từ phần mềm của hợp đồng nhận thầu có ngày ≤ ngày chốt đã nằm
+    // trong số đầu kỳ nên không cộng nữa (cùng quy tắc với báo cáo TONG_HOP_SXKD_NAM); số đầu kỳ cộng vào khi ngày xem ≥ ngày chốt.
+    const opening = (await loadApprovedOpenings(scoped, [projectId])).get(projectId) ?? null;
+    const cutoff = opening?.cutoffIso ?? null;
+    const keep = (d: Date) => afterCutoff(isoDay(d), cutoff);
 
     for (const contract of contracts) {
       const advances = await scoped.advance.findMany({ where: { contractId: contract.id }, include: { disbursements: { select: { amount: true, status: true } }, recoveries: { select: { amount: true } } } });
@@ -163,14 +202,24 @@ export class OverviewController {
       if (!seesCash) continue;
       // Ba mốc của M5 (docs/44): đã nghiệm thu – đã xuất hóa đơn – đã thu, cùng cách lấy số với API tổng hợp dòng tiền của hợp đồng.
       const ledger = await loadLedger(scoped, contract.id);
-      const events = await scoped.acceptanceEvent.findMany({ where: { contractId: contract.id, supersededAt: null }, select: { amount: true } });
-      row.daNghiemThu368! += own(events.reduce((sum, e) => sum + e.amount, 0n));
+      const events = await scoped.acceptanceEvent.findMany({ where: { contractId: contract.id, supersededAt: null }, select: { amount: true, acceptedDate: true } });
+      row.daNghiemThu368! += own(events.filter((e) => keep(e.acceptedDate)).reduce((sum, e) => sum + e.amount, 0n));
       row.daXuatHoaDon368! += own([...ledger.effective.values()].filter((e) => e.live).reduce((sum, e) => sum + e.total, 0n));
-      row.daThu368! += own(ledger.liveEntries.reduce((sum, e) => sum + e.amount, 0n));
+      row.daThu368! += own(ledger.liveEntries.filter((e) => keep(e.date)).reduce((sum, e) => sum + e.amount, 0n));
       const debt = await contractDebt(scoped, this.prisma, contract, s.cashflow, s.at);
-      row.conPhaiThu368! += debt.phan368.conLai;
-      row.phaiThuQuaHan368! += debt.phan368.quaHan;
+      if (cutoff === null) {
+        row.conPhaiThu368! += debt.phan368.conLai;
+        row.phaiThuQuaHan368! += debt.phan368.quaHan;
+      } else {
+        // Kỳ thanh toán xếp theo ngày cuối kỳ (như doanh thu của TONG_HOP_SXKD_NAM), hóa đơn chưa gắn kỳ theo ngày hóa đơn.
+        const periodDates = await scoped.paymentPeriod.findMany({ where: { contractId: contract.id }, select: { id: true, toDate: true } });
+        const dateOf = new Map<string, string>([...periodDates.map((p) => [p.id, isoDay(p.toDate)] as const), ...ledger.invoices.map((i) => [i.id, isoDay(i.date)] as const)]);
+        const after = debtAfterCutoff(debt.khoan, dateOf, cutoff);
+        row.conPhaiThu368! += after.conLai368;
+        row.phaiThuQuaHan368! += after.quaHan368;
+      }
     }
+    const soDauKy = opening ? this.addOpening(row, opening, contracts, seesCash, s.at) : null;
     // Còn hợp đồng giao thầu bị che: không trả số thiếu (dễ bị hiểu là số đủ) — trả null cho các số của giao thầu.
     if (hiddenSubcontracts > 0) {
       row.tamUngGiaoChuaThuHoi = null;
@@ -203,6 +252,6 @@ export class OverviewController {
       ? await scoped.contractChange.findMany({ where: { projectId, contractId: { in: mainIds }, kind: { in: ['PHAT_SINH', 'GIA_HAN'] }, status: { in: [...AWAITING_DECISION_STATUSES] } }, select: { kind: true, proposedAmount: true, proposedDays: true } })
       : [];
     Object.assign(row, changeOverview(waitingChanges, await milestoneRows(scoped, { projectId: { in: [projectId] } }, s.at)));
-    return { ...row, coLienDanh: hasJv, soHopDongGiaoThauBiChe: hiddenSubcontracts, ...(await this.progressAndCost(scoped, me, projectId, s.at)) };
+    return { ...row, coLienDanh: hasJv, soHopDongGiaoThauBiChe: hiddenSubcontracts, soDauKy, ...(await this.progressAndCost(scoped, me, projectId, s.at)) };
   }
 }

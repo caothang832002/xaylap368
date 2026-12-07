@@ -9,7 +9,7 @@
 //   · Y > Yc: "trước năm" += số trước năm + số năm nay (của năm chốt).
 // - Báo cáo theo tháng (M32-10): số năm nay đến ngày chốt không có chia tháng nên dồn vào THÁNG CỦA NGÀY CHỐT (ghi rõ nguồn "số đầu kỳ").
 import { BadRequestException } from '@nestjs/common';
-import type { Money } from '../money/money.js';
+import { roundMoney, type Money } from '../money/money.js';
 
 /** Các trường tiền của số đầu kỳ (khóa API tiếng Việt → cột CSDL). */
 export const OPENING_FIELDS = {
@@ -143,4 +143,25 @@ export function openingMonthly(o: OpeningBalance, year: number, toIso: string): 
 /** Chứng từ phần mềm có được cộng không: chỉ khi sau ngày chốt (hoặc dự án không có số đầu kỳ đã duyệt). */
 export function afterCutoff(dateIso: string, cutoffIso: string | null): boolean {
   return cutoffIso === null || dateIso > cutoffIso;
+}
+
+/**
+ * M32-16e (docs/66 mục 7; docs/67 mục 4.5): quy số đầu kỳ (sau thuế) về TRƯỚC thuế để cộng vào ô tính trước thuế của phần mềm (đã nghiệm
+ * thu ở Tổng quan, sản lượng). Số đầu kỳ nhập theo dự án nên chỉ quy được khi mọi hợp đồng nhận thầu của dự án cùng một thuế suất:
+ * - không có hợp đồng nhận thầu, hoặc thuế suất chưa khai (null): giữ nguyên số (như `withVat` coi null là không cộng thuế);
+ * - cùng một thuế suất t (phần vạn): số × 10.000 / (10.000 + t), làm tròn nửa lên đến đồng (DEFAULT_ROUNDING — quy tắc làm tròn chuẩn
+ *   khi hợp đồng không ghi khác; số đầu kỳ không gắn một hợp đồng nào);
+ * - các hợp đồng khác thuế suất: trả null — không quy được, nơi gọi KHÔNG cộng và ghi chú cho người xem (không đoán tỷ trọng).
+ */
+export function openingBeforeVat(amount: Money, vatRatesBp: readonly (number | null)[]): Money | null {
+  const rates = new Set(vatRatesBp);
+  if (rates.size > 1) return null;
+  const [rate] = [...rates];
+  if (rate === undefined || rate === null || rate === 0) return amount;
+  return roundMoney(amount * 10_000n, 10_000n + BigInt(rate));
+}
+
+/** Phần sản lượng năm nay đến ngày chốt (sau thuế) được cộng vào lũy kế năm `year` đến ngày `toIso`: chỉ khi cùng năm chốt. */
+export function openingOutputInYear(o: Pick<OpeningBalance, 'cutoffIso' | 'outputInYear'>, year: number, toIso: string): Money {
+  return openingMode(o.cutoffIso, year, toIso) === 'CUNG_NAM' ? o.outputInYear : 0n;
 }

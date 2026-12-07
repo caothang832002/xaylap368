@@ -16,7 +16,7 @@ import { Status, useLoad } from '../components/common';
 import { Card, Collapsible, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { buildMonthlyCashTrend } from '../overview/dashboard-v2';
-import { hiddenNote, needsAttention, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
+import { hiddenNote, needsAttention, openingProjectCount, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
 import { OverviewHeadline } from '../overview/OverviewHeadline';
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
@@ -82,6 +82,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
               today={o.ngay}
               cash={supplement.data?.dongTien?.thucTe}
               singleProjectLink={o.duAn.length === 1 ? (key) => sourcePath(key, o.duAn[0]!.duAnId) : undefined}
+              openingProjects={openingProjectCount(o.duAn)}
             />
             <OverviewDashboardV2
               overview={o}
