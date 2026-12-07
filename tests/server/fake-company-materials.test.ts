@@ -18,11 +18,12 @@ const CODES = ['GLC-NA-02', 'GLC-NA-04'];
 const data: Json = { ...full, duAn: full.duAn.filter((p: Json) => CODES.includes(p.ma)) };
 
 describe('GL-5d3: chọn dự án, chứng từ theo lô', () => {
-  it('GL-5d3 PL-06: 11 dự án có phần tiền có phần hồ sơ vật liệu, nối sau cùng; lô đầu đủ chứng từ, lô cuối thiếu chứng chỉ chất lượng và gắn nghiệm thu', () => {
+  it('GL-5d3 PL-06: 11 dự án có phần tiền có phần hồ sơ vật liệu, nối sau (chỉ phần chi trả thầu phụ GD-10b đứng sau); lô đầu đủ chứng từ, lô cuối thiếu chứng chỉ chất lượng và gắn nghiệm thu', () => {
     const units = companyUnits(full).filter((u) => u.startsWith('vat-lieu:'));
     expect(units).toEqual(moneyProjects(full).map((p: Json) => `vat-lieu:${p.ma}`));
     expect(units).toHaveLength(11);
-    expect(companyUnits(full).slice(-units.length)).toEqual(units);
+    const after = companyUnits(full).filter((u) => u.startsWith('chi-thau-phu:')).length; // GD-10b nối sau GL-5d3
+    expect(companyUnits(full).slice(-units.length - after, after ? -after : undefined)).toEqual(units);
     expect(materialLotPlan(0, 1)).toEqual({ chungTu: ['XUAT_XU', 'CHAT_LUONG', 'THI_NGHIEM'], ketQuaThiNghiem: 'DAT', ganNghiemThu: false });
     expect(materialLotPlan(0, 3).chungTu).toContain('CHAT_LUONG');
     expect(materialLotPlan(1, 3)).toEqual({ chungTu: ['XUAT_XU', 'CHAT_LUONG'], ketQuaThiNghiem: null, ganNghiemThu: false });
