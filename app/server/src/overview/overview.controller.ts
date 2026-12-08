@@ -13,14 +13,17 @@
 //   công nợ M5-2. Đã nghiệm thu, đã xuất hóa đơn, đã thu, tạm ứng nhận của hợp đồng liên danh: chia theo tỷ trọng giá trị thành
 //   viên (hệ thống chưa ghi các số này theo từng thành viên) — có cờ `coLienDanh` để màn hình ghi chú.
 import { unitFilterProjects } from '../access/region-scope.js';
-import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Put, Query } from '@nestjs/common';
+import { requirePermission } from '../common/guards.js';
+import { writeAudit } from '../common/audit.js';
+import { countHealth, HEALTH_SETTING_KEY, HealthConfigInput, defaultHealthConfig, loadHealthConfig, projectHealth, qualitySafetyInput, worstColor, type HealthConfig, type ProjectHealth } from './project-health.js';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { loadLedger } from '../cashflow/cashflow-queries.js';
 import { ownShare } from '../cashflow/debt-calc.js';
 import { cashflowConfig, contractDebt, jvMembersOf } from '../cashflow/debt-queries.js';
-import { parseInput, zDate } from '../common/validation.js';
+import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { pickEffectiveVersion, today } from '../contracts/versioning.js';
 import { confirmationDueDate } from '../diary/diary-progress.js';
 import { selfShare } from '../jv/joint-venture.js';
@@ -87,7 +90,14 @@ export class OverviewController {
     // GL-6b: với bộ công ty giả lập (20 dự án) tính tuần tự từng dự án chậm quá 2 giây — tính song song theo nhóm nhỏ (không
     // vượt số kết nối của Prisma), giữ nguyên thứ tự dự án. Chỉ đọc nên chạy song song không đổi số nào.
     const provinces = await loadProvinceConfig(this.prisma);
-    const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => ({ duAnId: project.id, ma: project.code, ten: project.name, ...projectProvince(provinces, project.provinceCode, project.location), ...(await this.projectRow(scoped, me, project.id, settings)) }));
+    const healthConfig = await loadHealthConfig(this.prisma);
+    const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => {
+      const row = await this.projectRow(scoped, me, project.id, settings);
+      return { duAnId: project.id, ma: project.code, ten: project.name, ...projectProvince(provinces, project.provinceCode, project.location), ...row, den: await this.health(scoped, me, project.id, row, settings.at, healthConfig) };
+    });
+    // GD-15: số dự án theo đèn tổng cho dải đèn đầu trang; từng tỉnh có số đèn và màu xấu nhất của các dự án trong tỉnh.
+    const lightOf = new Map(rows.map((r) => [r.duAnId, r.den.tong.mau] as const));
+    const ranking = rankProvinces(rows);
     return {
       ngay: settings.at,
       mocNhacBaoLanhNgay: settings.thresholds,
@@ -95,7 +105,8 @@ export class OverviewController {
       duAn: rows,
       tong: overviewTotals(rows),
       // GD-14: xếp hạng tỉnh theo giá trị hợp đồng phần 368 (cùng số với cột giá trị của từng dự án ở trên).
-      theoTinh: rankProvinces(rows),
+      theoTinh: { ...ranking, dong: ranking.dong.map((d) => { const colors = d.duAnIds.map((id) => lightOf.get(id) ?? 'CHUA_RO'); return { ...d, demDen: countHealth(colors), denXauNhat: worstColor(colors) }; }) },
+      demDen: countHealth(rows.map((r) => r.den.tong.mau)),
       ghiChu: [
         'Số của 368 chỉ tính phần việc của 368 trong liên danh, không cộng phần của thành viên khác.',
         'Số để trống là số bạn không được xem ở dự án đó; tổng toàn công ty chỉ cộng các dự án bạn xem được số ấy.',
@@ -103,6 +114,56 @@ export class OverviewController {
         'Phát sinh, gia hạn chờ chấp thuận là số ĐỀ NGHỊ của các thay đổi đã trình mà chưa có quyết định, tính cả hợp đồng nhận thầu (chưa tách phần 368 trong liên danh); chưa được chấp thuận thì chưa đưa vào thanh toán.',
       ],
     };
+  }
+
+  /**
+   * GD-15 (docs/60 mục 15.9): đèn sức khỏe của các dự án người xem được thấy (cho danh sách dự án, ô chọn dự án, trang chi tiết) —
+   * cùng số và cùng cách tính với cột `den` của GET /tong-quan. `duAnId` để lấy một dự án (không thuộc phạm vi thì danh sách rỗng).
+   */
+  @Get('tong-quan/den-suc-khoe')
+  async healthLights(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('duAnId') duAnId?: string) {
+    if (duAnId !== undefined && !zUuid.safeParse(duAnId).success) throw new BadRequestException('Mã dự án không hợp lệ.');
+    const settings: Settings = { at: ngay ? parseInput(zDate, ngay) : today(), cashflow: await cashflowConfig(this.prisma), thresholds: await reminderThresholds(this.prisma), confirmDays: await diaryConfirmDays(this.prisma) };
+    const scoped = this.prisma.forUser(me);
+    const projects = await scoped.project.findMany({ where: duAnId ? { id: duAnId } : {}, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+    const healthConfig = await loadHealthConfig(this.prisma);
+    const rows = await mapLimited(projects, OVERVIEW_CONCURRENCY, async (project) => {
+      const row = await this.projectRow(scoped, me, project.id, settings);
+      return { duAnId: project.id, ma: project.code, ten: project.name, den: await this.health(scoped, me, project.id, row, settings.at, healthConfig) };
+    });
+    return { ngay: settings.at, duAn: rows, demDen: countHealth(rows.map((r) => r.den.tong.mau)) };
+  }
+
+  @Get('cau-hinh-den-suc-khoe')
+  async getHealthConfig() {
+    return { ...(await loadHealthConfig(this.prisma)), macDinh: defaultHealthConfig() };
+  }
+
+  /** Cần quyền DU_AN_SUA toàn công ty, có vết. Chỉ đổi ngưỡng chuyển màu đèn, không đổi số liệu. */
+  @Put('cau-hinh-den-suc-khoe')
+  async putHealthConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    requirePermission(me, 'DU_AN_SUA', null);
+    const before = await loadHealthConfig(this.prisma);
+    const value = parseInput(HealthConfigInput, body);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.appSetting.upsert({ where: { key: HEALTH_SETTING_KEY }, create: { key: HEALTH_SETTING_KEY, value }, update: { value } });
+      await writeAudit(tx, { entityType: 'AppSetting', entityId: HEALTH_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
+    });
+    return value;
+  }
+
+  /** GD-15: đèn của một dự án từ dòng tổng quan (đã che theo quyền) cộng số NCR, sự cố. */
+  private async health(scoped: ScopedPrisma, me: UserContext, projectId: string, row: Awaited<ReturnType<OverviewController['projectRow']>>, at: Date, cfg: HealthConfig): Promise<ProjectHealth> {
+    const qs = await qualitySafetyInput(scoped, me, projectId, at, cfg);
+    return projectHealth(
+      {
+        tienDo: { coTienDo: row.tienDoChenhLechPhanVan !== null, chenhLechPhanVan: row.tienDoChenhLechPhanVan, tyLeThucTePhanVan: row.tienDoThucTePhanVan, tyLeKeHoachPhanVan: row.tienDoKeHoachPhanVan, mocQuaHan: row.mocQuaHan },
+        // Không được xem dòng tiền thì đã nghiệm thu, phải thu quá hạn là null: đèn tiền null.
+        tien: row.daNghiemThu368 === null || row.phaiThuQuaHan368 === null ? null : { chiPhiMuc: row.chiPhiMuc, chiPhiThucHienPhanVan: row.chiPhiThucHienPhanVan, daNghiemThu368: row.daNghiemThu368, phaiThuQuaHan368: row.phaiThuQuaHan368 },
+        ...qs,
+      },
+      cfg,
+    );
   }
 
   /** TQ-3 (docs/58 mục D.2): lưới nhật ký, điểm chú ý, xếp hạng, tỷ lệ đề nghị/sản lượng, dòng tiền, chuỗi giá trị, đủ dữ liệu chi phí. */
@@ -160,7 +221,7 @@ export class OverviewController {
     };
   }
 
-  private async projectRow(scoped: ScopedPrisma, me: UserContext, projectId: string, s: Settings): Promise<OverviewRow & { coLienDanh: boolean; soHopDongGiaoThauBiChe: number; soDauKy: OverviewOpening | null }> {
+  private async projectRow(scoped: ScopedPrisma, me: UserContext, projectId: string, s: Settings): Promise<OverviewRow & { coLienDanh: boolean; soHopDongGiaoThauBiChe: number; soDauKy: OverviewOpening | null } & Awaited<ReturnType<OverviewController['progressAndCost']>>> {
     const out = outputContextFor(me);
     const seesCash = can(me, 'DONG_TIEN_XEM', projectId);
     const seesStock = can(me, 'KHO_XEM', projectId);

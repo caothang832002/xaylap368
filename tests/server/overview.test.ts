@@ -258,11 +258,13 @@ describe.skipIf(!hasDatabase)('TQ-1: API tổng quan (PostgreSQL)', () => {
     await t.prisma.project.update({ where: { id: p3 }, data: { location: 'Quận Giả, thành phố Hà Nội' } });
     try {
       const o = (await api(t.app, twoProjects).get(`/tong-quan?ngay=${AT}`).expect(200)).body as Overview & { theoTinh: { dong: { tinh: string | null; soDuAn: number; giaTriHopDong368: string; tyTrongPhanVan: number | null; duAnIds: string[] }[]; tongGiaTriHopDong368: string; soDuAnChuaRoTinh: number } };
+      // GD-15: mỗi tỉnh thêm số dự án theo màu đèn và màu xấu nhất (kiểm kỹ ở project-health-gd15.test.ts).
+      const LIGHTS = { demDen: expect.any(Object), denXauNhat: expect.any(String) };
       expect(o.theoTinh).toEqual({
         dong: [
           // GD-14b: tên đọc từ Địa điểm khớp danh mục tỉnh thì có mã tỉnh và vùng bản đồ.
-          { tinh: 'Nghệ An', maTinh: 'NGHE_AN', maBanDo: 'NGHE_AN', soDuAn: 1, giaTriHopDong368: '1400000000', tyTrongPhanVan: 7368, duAnIds: [p1] },
-          { tinh: null, maTinh: null, maBanDo: null, soDuAn: 1, giaTriHopDong368: '500000000', tyTrongPhanVan: 2631, duAnIds: [p2] },
+          { tinh: 'Nghệ An', maTinh: 'NGHE_AN', maBanDo: 'NGHE_AN', soDuAn: 1, giaTriHopDong368: '1400000000', tyTrongPhanVan: 7368, duAnIds: [p1], ...LIGHTS },
+          { tinh: null, maTinh: null, maBanDo: null, soDuAn: 1, giaTriHopDong368: '500000000', tyTrongPhanVan: 2631, duAnIds: [p2], ...LIGHTS },
         ],
         tongGiaTriHopDong368: o.tong.giaTriHopDong368,
         soDuAnChuaRoTinh: 1,

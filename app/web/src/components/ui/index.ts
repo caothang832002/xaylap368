@@ -58,3 +58,4 @@ export { QrCode, qrMatrix } from './QrCode';
 export { STATUS_DOMAIN_OVERRIDES, STATUS_TONES, statusTone, type StatusDomain } from './status';
 export { HEADLINE_MAX, HeadlineRow, HeadlineStat, headlineAccentForTone, type HeadlineAccent, type HeadlineStatProps } from './HeadlineStats';
 export { LifecycleSteps, type LifecycleData, type LifecycleStep, type LifecycleStepState } from './LifecycleSteps';
+export { HEALTH_COLORS, HEALTH_SYMBOL, HEALTH_TEXT, HealthDot, HealthPanel, HealthStrip, isHealthColor, type HealthColor, type HealthCount, type HealthLightData, type ProjectHealthData } from './HealthLights';

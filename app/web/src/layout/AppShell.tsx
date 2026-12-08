@@ -13,6 +13,8 @@ import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } 
 import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
 import { FeedbackButton } from '../feedback/FeedbackButton';
+import { HEALTH_SYMBOL, HEALTH_TEXT, HealthDot } from '../components/ui';
+import { useProjectHealthMap } from '../projects/health-model';
 
 interface ProjectOption {
   id: string;
@@ -55,6 +57,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [query, setQuery] = useState('');
   const [notFound, setNotFound] = useState(false);
 
+  // GD-15: đèn sức khỏe dự án cho ô chọn (tài khoản ngoài không có tổng quan nên không gọi). Lỗi thì không có chấm đèn.
+  const lights = useProjectHealthMap(me !== null && me.taiKhoanNgoai !== true);
   // Danh sách dự án cho ô chọn và ô tìm. Lỗi mạng thì bỏ qua: khung vẫn dùng được.
   useEffect(() => {
     let cancelled = false;
@@ -215,13 +219,23 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               }}
             >
               {projects.length === 0 && <option value="">Chưa có dự án</option>}
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} — {p.name}
-                </option>
-              ))}
+              {projects.map((p) => {
+                // GD-15: ô chọn dạng danh sách thả xuống chỉ hiện được chữ — ký hiệu màu kèm chữ tình trạng.
+                const mau = lights.get(p.id)?.tong.mau;
+                return (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                    {mau ? ` (${HEALTH_SYMBOL[mau]} ${HEALTH_TEXT[mau].toLowerCase()})` : ''}
+                  </option>
+                );
+              })}
             </select>
           </label>
+          {projectId && lights.get(projectId) && (
+            <span className="ui-chon-du-an-den">
+              <HealthDot mau={lights.get(projectId)!.tong.mau} compact label="Sức khỏe dự án đang chọn" />
+            </span>
+          )}
           <form className="bo-cuc-tim bo-cuc-chi-may-tinh" role="search" onSubmit={search}>
             <Search aria-hidden="true" />
             <input

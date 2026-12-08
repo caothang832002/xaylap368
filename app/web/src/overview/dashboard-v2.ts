@@ -21,7 +21,7 @@ import type {
   KpiTrend,
   Tone,
 } from '../components/ui';
-import { formatCompactMoney, formatFullMoney, toBigIntValue } from '../components/ui';
+import { formatCompactMoney, formatFullMoney, HEALTH_SYMBOL, toBigIntValue, type HealthCount } from '../components/ui';
 import { kindLabel, sourcePath as reminderSourcePath, type Board as ReminderBoard } from '../reminders/model';
 import { href } from '../router';
 import { needsAttention, type OverviewProject, type ProvinceRanking } from './model';
@@ -502,6 +502,13 @@ export function buildDueTaskItems(
  * GD-14 (docs/60 mục 15.8): thanh ngang "Dự án theo tỉnh" — đúng thứ tự và số máy chủ đã cộng (không tính lại); nhóm "Chưa rõ tỉnh"
  * tô màu trung tính. Một dự án thì bấm mở dự án đó, nhiều dự án thì mở danh sách dự án.
  */
+/** GD-15: số dự án đèn đỏ, vàng của một tỉnh (ký hiệu màu kèm chữ); không có dự án đỏ, vàng thì không ghi. */
+export function provinceHealthText(counts: HealthCount | null | undefined): string {
+  if (!counts) return '';
+  const parts = [counts.DO > 0 ? `${HEALTH_SYMBOL.DO} ${counts.DO} chậm hoặc vượt` : '', counts.VANG > 0 ? `${HEALTH_SYMBOL.VANG} ${counts.VANG} cần chú ý` : ''].filter(Boolean);
+  return parts.length ? ` · ${parts.join(', ')}` : '';
+}
+
 export function buildProvinceBars(ranking: ProvinceRanking | null | undefined, limit = 10): HorizontalBarItem[] {
   if (!ranking || !Array.isArray(ranking.dong)) return [];
   return ranking.dong.slice(0, limit).map((row) => {
@@ -510,7 +517,7 @@ export function buildProvinceBars(ranking: ProvinceRanking | null | undefined, l
       key: row.tinh ?? '__chua-ro__',
       label: row.tinh ?? 'Chưa rõ tỉnh',
       value: row.giaTriHopDong368,
-      sublabel: `${row.soDuAn} dự án${share}`,
+      sublabel: `${row.soDuAn} dự án${share}${provinceHealthText(row.demDen)}`,
       color: row.tinh === null ? 'nhap' : 'chinh',
       href: row.duAnIds.length === 1 ? href(`du-an/${row.duAnIds[0]}`) : href('du-an'),
     };

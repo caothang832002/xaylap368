@@ -7,6 +7,7 @@
 import { formatCompactMoney, formatFullMoney } from '../components/ui';
 import { href } from '../router';
 import type { ProvinceRanking } from './model';
+import { provinceHealthText } from './dashboard-v2';
 import { VN_MAP_HEIGHT, VN_MAP_ISLANDS, VN_MAP_REGIONS, VN_MAP_SOURCE, VN_MAP_WIDTH } from './vn-map-data';
 
 export interface ProvinceMapCell {
@@ -16,6 +17,8 @@ export interface ProvinceMapCell {
   /** 0 = không có dự án; 1–4 = mức màu. */
   muc: number;
   duAnIds: string[];
+  /** GD-15: chữ số dự án đèn đỏ, vàng của tỉnh (từ máy chủ), ghi vào chú thích khi rê chuột. */
+  den: string;
 }
 
 const toBig = (value: string): bigint => {
@@ -35,7 +38,8 @@ export function buildProvinceMapCells(ranking: ProvinceRanking | null | undefine
       notDrawn += row.soDuAn;
       continue;
     }
-    const cell = cells.get(row.maBanDo) ?? { tinh: row.tinh ?? '', soDuAn: 0, giaTri: 0n, muc: 0, duAnIds: [] };
+    const cell = cells.get(row.maBanDo) ?? { tinh: row.tinh ?? '', soDuAn: 0, giaTri: 0n, muc: 0, duAnIds: [], den: '' };
+    cell.den += provinceHealthText(row.demDen);
     cell.soDuAn += row.soDuAn;
     cell.giaTri += toBig(row.giaTriHopDong368);
     cell.duAnIds.push(...row.duAnIds);
@@ -64,7 +68,7 @@ export function ProvinceMap({ ranking }: { ranking: ProvinceRanking | null | und
   const { cells, soDuAnKhongTo, max } = buildProvinceMapCells(ranking);
   const drawn = [...cells.values()].filter((cell) => cell.soDuAn > 0).length;
   const titleOf = (name: string, cell: ProvinceMapCell | undefined) =>
-    cell && cell.soDuAn > 0 ? `${name}: ${formatFullMoney(cell.giaTri.toString())} · ${cell.soDuAn} dự án` : `${name}: chưa có dự án`;
+    cell && cell.soDuAn > 0 ? `${name}: ${formatFullMoney(cell.giaTri.toString())} · ${cell.soDuAn} dự án${cell.den}` : `${name}: chưa có dự án`;
   const linkOf = (cell: ProvinceMapCell) => (cell.duAnIds.length === 1 ? href(`du-an/${cell.duAnIds[0]}`) : href('du-an'));
   const quarter = (k: bigint) => formatCompactMoney(((max * k) / 4n).toString());
   return (

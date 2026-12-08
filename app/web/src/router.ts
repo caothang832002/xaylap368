@@ -33,7 +33,7 @@ import { isQuoteTab, type QuoteTab } from './external/supplier';
 import { isCorrespondenceTab, type CorrespondenceTab } from './correspondence/model';
 
 export type Route =
-  | { page: 'du-an' }
+  | { page: 'du-an'; den?: 'XANH' | 'VANG' | 'DO' | 'CHUA_RO' }
   | { page: 'du-an-mau' }
   | { page: 'chi-tiet-du-an-mau'; id: string; tab: TemplateTab }
   | { page: 'tao-tu-mau'; id: string }
@@ -274,6 +274,11 @@ export function parseRoute(hash: string): Route {
   // M25-5 (docs/58 mục B.7): trang Ghép nhận – giao theo dự án (thuộc mục Hợp đồng).
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ghep-nhan-giao') {
     return { page: 'ghep-nhan-giao', id: parts[1], subcontractId: parts[3] ?? null };
+  }
+  // GD-15: danh sách dự án lọc theo màu đèn sức khỏe (từ dải đèn ở Tổng quan): du-an/den/<XANH|VANG|DO|CHUA_RO>.
+  if (parts[0] === 'du-an' && parts[1] === 'den') {
+    const den = parts[2];
+    return den === 'XANH' || den === 'VANG' || den === 'DO' || den === 'CHUA_RO' ? { page: 'du-an', den } : { page: 'du-an' };
   }
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };

@@ -6,7 +6,8 @@ import { ClipboardCheck, FileText, Landmark, NotebookPen, Users, Wallet } from '
 import { api } from '../api';
 import { ApprovalInboxTile } from '../approvals/ApprovalInboxTile';
 import { Badge, Status, canDo, useLoad, Warnings, type CheckView, type Me } from '../components/common';
-import { Avatar, Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, Kpi, KpiRow, LifecycleSteps, PageHeader, TabButtons, tabPanelProps, type Column, type LifecycleData } from '../components/ui';
+import { Avatar, Breadcrumb, Button, ButtonLink, Card, DataTable, EmptyState, HEALTH_TEXT, HealthDot, HealthPanel, Kpi, KpiRow, LifecycleSteps, Notice, PageHeader, TabButtons, tabPanelProps, type Column, type HealthColor, type LifecycleData } from '../components/ui';
+import { filterByHealth, useProjectHealthMap, type ProjectHealthList } from '../projects/health-model';
 import { SaveProjectAsTemplate } from './ProjectTemplatePage';
 import { formatDate, formatMoney, label } from '../format';
 import { UpcomingMovesCard } from './DispatchPage';
@@ -34,7 +35,9 @@ interface Project {
   teamUnitId?: string | null;
 }
 
-export function ProjectsPage() {
+// GD-15 (docs/60 mục 15.9): chấm đèn sức khỏe cạnh tên dự án (máy chủ tính); `den` lọc danh sách theo màu đèn tổng (từ dải đèn Tổng quan).
+export function ProjectsPage({ den = null }: { den?: HealthColor | null } = {}) {
+  const lights = useProjectHealthMap();
   // M32-4 (docs/67 mục 6.6): bộ lọc Khu vực, Đội — máy chủ chỉ thu hẹp trong phạm vi người xem.
   const [unitFilter, setUnitFilter] = useState<UnitFilter>(EMPTY_UNIT_FILTER);
   const query = new URLSearchParams(unitFilterParams(unitFilter)).toString();
@@ -42,12 +45,22 @@ export function ProjectsPage() {
   const me = useLoad(() => api.get<Me>('/toi'), []);
   const canOpenTemplates = Boolean(me.data && (canDo(me.data, 'DU_AN_MAU_SUA', 'BAT_KY') || canDo(me.data, 'DU_AN_SUA', 'BAT_KY')));
   const canImportOpening = Boolean(me.data && canDo(me.data, 'SO_DAU_KY_NHAP', 'BAT_KY'));
+  const dotOf = (projectId: string) => {
+    const h = lights.get(projectId);
+    return h ? (
+      <>
+        {' '}
+        <HealthDot mau={h.tong.mau} title={`Sức khỏe dự án: ${HEALTH_TEXT[h.tong.mau]} — ${h.tong.lyDo.join(' ')}`} />
+      </>
+    ) : null;
+  };
   const columns: Column<Project>[] = [
     { key: 'ma', header: 'Mã', render: (p) => <a href={href(`du-an/${p.id}`)}>{p.code}</a> },
     // GD-8: vòng chữ viết tắt màu ổn định theo dự án; nhãn viên thuốc cho giai đoạn khi có.
     { key: 'ten', header: 'Tên dự án', wide: true, render: (p) => (
         <>
           <Avatar name={p.name} seed={p.id} size="sm" decorative /> {p.name}
+          {dotOf(p.id)}
         </>
       ),
     },
@@ -74,15 +87,23 @@ export function ProjectsPage() {
       <ProjectCreateForm onCreated={(p) => goTo(`du-an/${p.id}`)} />
       <RegionFilter row value={unitFilter} onChange={setUnitFilter} />
       <Status state={state}>
-        {(projects) => (
+        {(all) => {
+          const projects = filterByHealth(all, lights, den);
+          return (
           <>
+            {den && (
+              <Notice tone="tin">
+                Đang lọc các dự án có đèn sức khỏe "{HEALTH_TEXT[den]}" ({projects.length}/{all.length} dự án). <a href={href('du-an')}>Xem tất cả dự án</a>
+              </Notice>
+            )}
             <KpiRow>
               <Kpi label="Tổng số dự án" value={projects.length} tone="tin" icon={<Landmark />} />
               <Kpi label="Chủ đầu tư" value={new Set(projects.map((p) => p.investor?.name).filter(Boolean)).size} tone="dat" icon={<Users />} note="Số chủ đầu tư khác nhau" />
             </KpiRow>
-          <DataTable caption="Danh sách dự án" columns={columns} rows={projects} rowKey={(p) => p.id} empty={{ title: 'Bạn chưa được giao dự án nào.', hint: 'Dự án hiện ở đây khi quản trị giao cho bạn, hoặc khi bạn lập dự án mới.' }} />
+          <DataTable caption="Danh sách dự án" columns={columns} rows={projects} rowKey={(p) => p.id} empty={den ? { title: 'Không có dự án nào mang đèn này.', hint: 'Đèn được tính lại mỗi lần mở trang.' } : { title: 'Bạn chưa được giao dự án nào.', hint: 'Dự án hiện ở đây khi quản trị giao cho bạn, hoặc khi bạn lập dự án mới.' }} />
           </>
-        )}
+          );
+        }}
       </Status>
     </section>
   );
@@ -143,6 +164,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
   const contracts = useLoad(() => api.get<ContractRow[]>(`/du-an/${id}/hop-dong`), [id]);
   const people = useLoad(() => api.get<Person[]>(`/du-an/${id}/nhan-su`), [id]);
   const report = useLoad(() => api.get<{ tongGiaTri368: string }>(`/du-an/${id}/bao-cao/gia-tri`), [id]);
+  // GD-15: đèn tổng và 4 đèn thành phần của dự án (đèn không được xem trả null). Lỗi thì không hiện khối đèn.
+  const health = useLoad(() => api.get<ProjectHealthList>(`/tong-quan/den-suc-khoe?duAnId=${encodeURIComponent(id)}`).catch(() => null), [id]);
 
   const contractColumns: Column<ContractRow>[] = [
     { key: 'so', header: 'Số hợp đồng', render: (c) => <a href={href(`hop-dong/${c.id}`)}>{c.number}</a> },
@@ -162,6 +185,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
             <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: p.code }]} />
             <PageHeader title={p.name} />
             <LifecycleSteps data={p.vongDoi} />
+            <HealthPanel health={health.data?.duAn?.find((r) => r.duAnId === id)?.den} />
             {saveOpen && <SaveProjectAsTemplate projectId={id} projectCode={p.code} projectName={p.name} onClose={() => setSaveOpen(false)} />}
             <div className="ui-du-an-hai-cot">
               <aside className="ui-du-an-trai" aria-label="Tóm tắt dự án">

@@ -13,7 +13,7 @@ import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, File
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
-import { Card, Collapsible, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
+import { Card, Collapsible, DataTable, HealthStrip, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { buildMonthlyCashTrend } from '../overview/dashboard-v2';
 import { hiddenNote, needsAttention, openingProjectCount, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
@@ -75,6 +75,8 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
       {tab === 'tien' && (
         <Status state={overview}>{(o) => (
           <>
+            {/* GD-15 (docs/60 mục 15.9): dải đèn sức khỏe — số dự án đỏ, vàng, xanh do máy chủ đếm; bấm ra danh sách dự án đã lọc. */}
+            <HealthStrip counts={o.demDen} linkOf={(mau) => href(`du-an/den/${mau}`)} />
             {/* GD-9 (docs/60 mục 15.6): đầu trang là bốn chỉ số chính và các biểu đồ; bảng số đầy đủ gập lại bên dưới. */}
             <OverviewHeadline
               totals={o.tong}

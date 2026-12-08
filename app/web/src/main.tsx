@@ -12,6 +12,7 @@ import './styles.css';
 import './components/ui/ui.css';
 import './components/ui/headline.css';
 import './components/ui/lifecycle.css';
+import './components/ui/health.css';
 import './layout/layout.css';
 import './camera/camera.css';
 import './stock/doc-reader.css';

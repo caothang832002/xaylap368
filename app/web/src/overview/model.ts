@@ -1,6 +1,8 @@
 // TQ-1 (docs/46, mục "Tổng quan lãnh đạo"): kiểu dữ liệu và hàm thuần của màn hình tổng quan. Mọi số do máy chủ tính (GET /tong-quan);
 // giao diện KHÔNG cộng, không chia gì — kể cả dòng "toàn công ty" cũng là số máy chủ trả. Số `null` là số người xem không được xem
 // ở dự án đó: hiện "không được xem", không hiện 0.
+import type { HealthColor, HealthCount, ProjectHealthData } from '../components/ui';
+
 export interface OverviewNumbers {
   giaTriHopDong368: string;
   daNghiemThu368: string | null;
@@ -44,6 +46,8 @@ export interface OverviewProject extends OverviewNumbers {
   chiPhiMuc?: 'VANG' | 'DO' | null;
   /** M32-16e (docs/66 mục 7): số đầu kỳ đã duyệt của dự án — phần đã cộng vào đã nghiệm thu, đã thu, còn phải thu (null = không được xem). */
   soDauKy?: OverviewOpening | null;
+  /** GD-15 (docs/60 mục 15.9): đèn sức khỏe do máy chủ tính (đèn không được xem là null). Bản máy chủ cũ không có. */
+  den?: ProjectHealthData;
 }
 
 export interface OverviewOpening {
@@ -70,6 +74,8 @@ export interface Overview {
   ghiChu: string[];
   /** GD-14: xếp hạng tỉnh theo giá trị hợp đồng phần 368 do máy chủ cộng (tinh null = "Chưa rõ tỉnh"). Bản máy chủ cũ không có. */
   theoTinh?: ProvinceRanking;
+  /** GD-15: số dự án theo màu đèn tổng (dải đèn đầu trang). Bản máy chủ cũ không có. */
+  demDen?: HealthCount;
 }
 
 export interface ProvinceRankingRow {
@@ -81,6 +87,9 @@ export interface ProvinceRankingRow {
   giaTriHopDong368: string;
   tyTrongPhanVan: number | null;
   duAnIds: string[];
+  /** GD-15: số dự án theo màu đèn tổng trong tỉnh và màu xấu nhất. Bản máy chủ cũ không có. */
+  demDen?: HealthCount;
+  denXauNhat?: HealthColor;
 }
 
 export interface ProvinceRanking {

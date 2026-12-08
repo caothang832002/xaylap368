@@ -228,7 +228,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
           Tài khoản của bạn chỉ dùng các mục có ở menu. <a href={href('du-an')}>Về danh sách dự án</a>
         </Notice>
       )}
-      {!holdLanding && route.page === 'du-an' && <ProjectsPage />}
+      {!holdLanding && route.page === 'du-an' && <ProjectsPage den={route.den ?? null} />}
       {route.page === 'du-an-mau' && page && <ProjectTemplateListPage />}
       {route.page === 'chi-tiet-du-an-mau' && page && <ProjectTemplateDetailPage id={route.id} tab={route.tab} />}
       {route.page === 'tao-tu-mau' && page && <CreateFromTemplatePage id={route.id} />}
