@@ -375,3 +375,4 @@ Trạng thái: `CHO` (chưa làm) · `DANG-LAM` (ghi kèm thời điểm nhận,
 | TN-4 | Ghim tồn tại và hỏi đáp lên phiên bản bản vẽ | docs/70 | XONG | 2026-12-09 08:57 | Nhánh riêng. Tọa độ theo phần vạn. |
 | TN-5 | Nhập XML hóa đơn điện tử đầu vào, xem trước rồi mới lưu | docs/70, PL-66 | XONG | 2026-12-09 08:57 | Nhánh riêng. PL-66 vẫn CHUA-DOI-CHIEU. Không tra cứu thuế, không kiểm chữ ký. |
 | TN-6 | Ngoại tuyến cho chấm vào/ra, nghiệm thu, đề xuất vật tư; thanh đồng bộ; PWA v4; cấu hình Capacitor chưa đăng cửa hàng | docs/71 | XONG | 2026-12-09 10:30 | Nhánh xếp chồng PR #44. Khóa đồng bộ, xung đột 409 mã XUNG_DOT. Không đẩy cửa hàng. |
+| TN-7 | Chữ ký số trung lập nhà cung cấp: xuất PDF nghiệm thu và kỳ thanh toán, tải PDF đã ký, kiểm PAdES/CMS, chỗ cắm VNPT SmartCA và Viettel MySign, bộ ký giả chỉ cho kiểm thử | docs/71, PL-16 | XONG | 2026-12-09 10:45 | Chưa chọn nhà cung cấp. Không kết luận giá trị pháp lý. Pháp lý PL-16 vẫn GPT-DE-XUAT. |

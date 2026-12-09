@@ -30,8 +30,24 @@ Service worker lên v4. Vẫn không lưu `/api`. Có mạng nền thì chỉ b�
 
 **Thử trên dữ liệu giả:** đăng nhập `*.gialap`, mở một dự án, tắt mạng của trình duyệt, chấm vào (cần định vị — bài kiểm thử giả lập tọa độ), lập biên bản, lưu đề xuất. Bật mạng: thanh đồng bộ chuyển sang Đã đồng bộ. Lập hai biên bản cùng số khi mất mạng rồi bật mạng: một bản lên trước, bản kia hiện Xung đột.
 
+## 7. Chữ ký số — chỗ cắm, chưa chọn nhà cung cấp (PL-16)
+
+Phần mềm **không kết luận** chữ ký có giá trị pháp lý. Pháp lý của PL-16 vẫn `GPT-DE-XUAT`. Nhà cung cấp ký từ xa **chưa được chọn**.
+
+Đã làm:
+
+- Tải PDF biên bản nghiệm thu (`GET /api/nghiem-thu/bien-ban/:id/pdf-de-ky`) và PDF kỳ thanh toán (`GET /api/thanh-toan/ky/:id/pdf-de-ky`). Bản này là tệp để mang đi ký, mẫu `CHUA-DOI-CHIEU`, không phải mẫu nhà nước, biên bản không có đơn giá. Tiền trên kỳ thanh toán là số nguyên đồng.
+- Tải PDF đã ký lên (`POST .../pdf-da-ky`, trường `tep`). Máy chủ kiểm chữ ký PAdES/CMS tách rời: phần ByteRange có còn khớp không (tài liệu không đổi), thời điểm ký trong CMS, chuỗi chứng thư so với `CHU_KY_CA_PEM` nếu có. Chưa cấu hình chứng thư tin cậy thì chuỗi là `CHUA_CAU_HINH`, không gắn nhãn hợp lệ về kỹ thuật.
+- Chỗ cắm `POST /api/chu-ky/ky-tu-xa` với `nhaCungCap`: `VNPT_SMARTCA`, `VIETTEL_MYSIGN` trả 501 mã `CHUA_CHON_NHA_CUNG_CAP`. `GIA` chỉ ký khi biến `CHU_KY_CHO_PHEP_GIA=1` (kiểm thử), chứng thư tự ký, không dùng trên bản chạy.
+
+Màn hình biên bản và kỳ thanh toán có thẻ **Chữ ký số (PL-16)**.
+
+**Thử:** đăng nhập kỹ thuật hiện trường giả, mở một biên bản, bấm Tải PDF để ký. Nút ký từ xa báo chưa chọn nhà cung cấp. Muốn thấy kết quả kiểm: ký tệp đó bằng công cụ tạo CMS/PAdES rồi tải lên. Không có `CHU_KY_CA_PEM` thì thấy "tài liệu không đổi" và "chưa cấu hình chứng thư tin cậy".
+
 ## Câu còn mở
 
 1. Bán kính và cách xử lý chấm trùng trong một phút có đúng cách công trường muốn không? Hiện cùng phút thì hỏi, không tự gộp.
 2. Ghi đè biên bản nháp từ máy có được phép khi người khác đã mở biên bản đó không? Hiện chỉ người lập, và chỉ khi còn nháp.
 3. Có đăng cửa hàng không, hay chỉ cài PWA và APK nội bộ? iOS bắt buộc tài khoản Apple và máy Mac hoặc runner đám mây — chủ dự án không có Mac.
+4. Pháp chế chọn nhà cung cấp ký từ xa nào (VNPT SmartCA, Viettel MySign, hay khác), và chứng thư nào được tin? Trước khi xác nhận, phần mềm không coi chữ ký là có giá trị pháp lý (PL-16).
+5. PDF để ký có cần đúng mẫu biên bản / mẫu thanh toán của 368 không? Bản hiện tại là bản chữ để mang đi ký, ghi `CHUA-DOI-CHIEU`.

@@ -272,6 +272,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   DrawingPin: 'projectId',
   InboundEInvoice: 'projectId',
   InboundEInvoiceLine: 'projectId',
+  // PL-16: PDF để ký và lần kiểm chữ ký thuộc dự án của biên bản hoặc kỳ thanh toán.
+  SignedPdf: 'projectId',
+  SignatureCheck: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

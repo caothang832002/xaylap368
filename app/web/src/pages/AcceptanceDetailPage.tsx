@@ -14,6 +14,7 @@ import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { externalSignProblem, loadProjectHeader, myPendingRole, optionalPart } from '../external/model';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
+import { SignaturePanel } from '../signature/SignaturePanel';
 import { AssignWorkButton } from '../work/AssignWorkButton';
 import { goTo } from './CreateForms';
 
@@ -213,6 +214,7 @@ function Detail({ r, reload, template, external }: { r: AcceptanceRecord; reload
       </div>
 
       <div className="ui-khong-in">
+        <SignaturePanel loai="NGHIEM_THU" doiTuongId={r.id} duocTaiLen={!external} />
         {r.previousVersionId && (
           <Notice passive>
             Đây là <strong>phiên bản {r.version}</strong>, sửa từ <a href={href(`nghiem-thu/${r.previousVersionId}`)}>bản đã ký trước đó</a>. Lý do: {r.revisionReason}

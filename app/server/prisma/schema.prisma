@@ -12835,3 +12835,52 @@ model InboundEInvoiceLine {
 
   @@index([invoiceId])
 }
+
+// ---------------------------------------------------------------------------
+// PL-16: PDF để ký và kết quả kiểm chữ ký PAdES/CMS. Không kết luận giá trị pháp lý.
+// Nhà cung cấp ký từ xa (VNPT SmartCA, Viettel MySign) chưa được chọn — xem src/signature.
+// ---------------------------------------------------------------------------
+
+enum SignedTargetKind {
+  NGHIEM_THU
+  THANH_TOAN
+}
+
+/// Bản PDF xuất để mang đi ký, hoặc bản đã ký tải lên. Tệp nằm ở UPLOAD_DIR.
+model SignedPdf {
+  id          String           @id @default(uuid()) @db.Uuid
+  projectId   String           @db.Uuid
+  kind        SignedTargetKind
+  targetId    String           @db.Uuid
+  /// BAN_DE_KY: bản xuất. BAN_DA_KY: tệp đã ký tải lên hoặc bộ ký giả trong kiểm thử.
+  role        String
+  sha256      String
+  storageKey  String
+  fileName    String
+  byteSize    Int
+  createdById String?          @db.Uuid
+  createdAt   DateTime         @default(now())
+
+  checks SignatureCheck[]
+
+  @@index([projectId, kind, targetId])
+}
+
+/// Một lần kiểm kỹ thuật. ghiChuPhapLy luôn nói rõ chưa phải kết luận pháp lý (PL-16).
+model SignatureCheck {
+  id                 String   @id @default(uuid()) @db.Uuid
+  projectId          String   @db.Uuid
+  signedPdfId        String   @db.Uuid
+  documentUnchanged  Boolean
+  signingTime        DateTime?
+  /// HOP_LE | HET_HAN | CHUA_TOI_HAN | KHONG_TIN_CAY | THIEU_CHUOI | CHUA_CAU_HINH | KHONG_DOC_DUOC
+  chainStatus        String
+  signerSubject      String?
+  detail             Json
+  legalNote          String
+  checkedAt          DateTime @default(now())
+
+  signedPdf SignedPdf @relation(fields: [signedPdfId], references: [id], onDelete: Cascade)
+
+  @@index([signedPdfId])
+}
