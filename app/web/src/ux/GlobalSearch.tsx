@@ -1,11 +1,11 @@
 // UX mục A.4: ô tìm trên mọi màn hình, kể cả điện thoại. Nói được khi trình duyệt nghe được tiếng Việt.
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
 import { api } from '../api';
 import { href } from '../router';
 import type { MenuItem } from '../layout/menu';
 import { appendSpoken, VoiceButton } from '../diary/voice';
-import { commandHit, filterRows, menuHits, projectHit, type ProjectHit, type SearchHit } from './search';
+import { commandHit, exactProject, filterRows, menuHits, projectHits, type ProjectHit, type SearchHit } from './search';
 
 const KIND_LABEL: Record<SearchHit['kind'], string> = {
   'du-an': 'Dự án',
@@ -21,8 +21,10 @@ export function GlobalSearch({ projects, projectId, items, go }: { projects: Pro
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  const searchGen = useRef(0);
 
   const open = (path: string) => {
+    searchGen.current += 1;
     setQuery('');
     setHits([]);
     setNote(null);
@@ -38,22 +40,28 @@ export function GlobalSearch({ projects, projectId, items, go }: { projects: Pro
       open(command.path);
       return;
     }
-    const project = projectHit(text, projects);
-    if (project) {
-      open(`du-an/${project.id}`);
+    const exact = exactProject(text, projects);
+    if (exact) {
+      open(`du-an/${exact.id}`);
       return;
     }
-    const local = menuHits(text, items, projectId);
+    const generation = ++searchGen.current;
+    const local = [...projectHits(text, projects), ...menuHits(text, items, projectId)];
     setHits(local);
     setNote(local.length === 0 ? 'Không tìm thấy dự án.' : null);
-    if (!projectId) return;
     const encoded = encodeURIComponent(text);
-    void Promise.all([
+    const jobs: Promise<SearchHit[]>[] = [
       api.get<unknown>(`/nhan-vien?q=${encoded}`).then((body) => filterRows(body, text, 'nguoi', (row) => (typeof row.id === 'string' ? `nhan-su/${row.id}` : null))).catch(() => []),
-      api.get<unknown>(`/du-an/${projectId}/hop-dong`).then((body) => filterRows(body, text, 'hop-dong', (row) => (typeof row.id === 'string' ? `hop-dong/${row.id}` : null))).catch(() => []),
-      api.get<unknown>(`/du-an/${projectId}/nghiem-thu/bien-ban`).then((body) => filterRows(body, text, 'bien-ban', (row) => (typeof row.id === 'string' ? `nghiem-thu/${row.id}` : null))).catch(() => []),
-      api.get<unknown>(`/vat-tu?tim=${encoded}`).then((body) => filterRows(body, text, 'vat-tu', () => `du-an/${projectId}/kho`)).catch(() => []),
-    ]).then((groups) => {
+      api.get<unknown>(`/vat-tu?tim=${encoded}`).then((body) => filterRows(body, text, 'vat-tu', () => (projectId ? `du-an/${projectId}/kho` : 'du-an'))).catch(() => []),
+    ];
+    if (projectId) {
+      jobs.push(
+        api.get<unknown>(`/du-an/${projectId}/hop-dong`).then((body) => filterRows(body, text, 'hop-dong', (row) => (typeof row.id === 'string' ? `hop-dong/${row.id}` : null))).catch(() => []),
+        api.get<unknown>(`/du-an/${projectId}/nghiem-thu/bien-ban`).then((body) => filterRows(body, text, 'bien-ban', (row) => (typeof row.id === 'string' ? `nghiem-thu/${row.id}` : null))).catch(() => []),
+      );
+    }
+    void Promise.all(jobs).then((groups) => {
+      if (generation !== searchGen.current) return;
       const remote = groups.flat();
       const merged = [...local, ...remote].filter((hit, index, all) => all.findIndex((row) => row.path === hit.path && row.label === hit.label) === index).slice(0, 8);
       setHits(merged);

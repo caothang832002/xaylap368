@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MENU, mobileBarItems, visibleMenu } from '../../app/web/src/layout/menu';
 import { glossaryHits } from '../../app/web/src/ux/glossary';
 import { primaryMenu, roleFamily } from '../../app/web/src/ux/role-menu';
-import { commandHit, foldVi, projectHit } from '../../app/web/src/ux/search';
+import { commandHit, exactProject, foldVi, projectHits } from '../../app/web/src/ux/search';
 import { parseRoute } from '../../app/web/src/router';
 
 const all = MENU.flatMap((group) => group.items);
@@ -46,7 +46,10 @@ describe('UX: menu theo vai trò', () => {
 describe('UX: tìm và chữ viết tắt', () => {
   it('gõ lập nhật ký thì mở thẳng, tìm dự án theo tên không dấu, chữ viết tắt có lời giải', () => {
     expect(commandHit('Lập nhật ký', 'p1')).toMatchObject({ path: 'du-an/p1/nhat-ky/lap' });
-    expect(projectHit('cau', [{ id: 'p1', code: 'DA-GL-01', name: 'Dự án cầu giả lập' }])?.id).toBe('p1');
+    const projects = [{ id: 'p1', code: 'DA-GL-01', name: 'Dự án cầu giả lập' }];
+    expect(projectHits('cau', projects)[0]).toMatchObject({ path: 'du-an/p1' });
+    expect(exactProject('cau', projects)).toBeNull();
+    expect(exactProject('DA-GL-01', projects)?.id).toBe('p1');
     expect(foldVi('Đề xuất vật tư')).toBe('de xuat vat tu');
     expect(glossaryHits('Dòng khối lượng (BOQ)').map((term) => term.ten)).toEqual(['Bảng khối lượng']);
     expect(glossaryHits('Phiếu không đạt (NCR)')[0].ma).toBe('NCR');

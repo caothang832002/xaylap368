@@ -249,19 +249,35 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false, extra
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [copyNote, setCopyNote] = useState<string | null>(null);
-  const filledTimesheet = useRef(false);
+  const timesheetKey = useRef<string | null>(null);
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
 
   useEffect(() => {
-    if (step !== 2 || filledTimesheet.current) return;
+    if (step !== 2) return;
     if (content.nhanLuc.length > 0 || content.thietBi.length > 0) return;
-    filledTimesheet.current = true;
+    const ngay = value.ngay;
+    const ca = value.ca;
+    const key = `${projectId}|${ngay}|${ca}`;
+    if (timesheetKey.current === key) return;
+    timesheetKey.current = key;
+    let cancelled = false;
     api
-      .get<TimesheetSuggestion>(`/du-an/${projectId}/nhat-ky/tu-cham-cong?ngay=${value.ngay}&ca=${value.ca}`)
+      .get<TimesheetSuggestion>(`/du-an/${projectId}/nhat-ky/tu-cham-cong?ngay=${ngay}&ca=${ca}`)
       .then((suggestion) => {
-        if (suggestion.soThe > 0) onChange({ ...value, noiDung: applyTimesheetSuggestion(content, suggestion) });
+        if (cancelled || suggestion.soThe === 0) return;
+        const current = latest.current.value;
+        if (current.ngay !== ngay || current.ca !== ca) return;
+        if (current.noiDung.nhanLuc.length > 0 || current.noiDung.thietBi.length > 0) return;
+        latest.current.onChange({ ...current, noiDung: applyTimesheetSuggestion(current.noiDung, suggestion) });
       })
-      .catch(() => undefined);
-  }, [step, projectId, value, content, onChange]);
+      .catch(() => {
+        if (timesheetKey.current === key) timesheetKey.current = null;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, projectId, value.ngay, value.ca, content.nhanLuc.length, content.thietBi.length]);
 
   const copyYesterday = async () => {
     const [year, month, day] = value.ngay.split('-').map(Number);

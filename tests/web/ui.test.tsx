@@ -238,7 +238,8 @@ describe('GD-1: khung bố cục', () => {
     expect(screen.getByText('Không tìm thấy dự án.')).toBeInTheDocument();
     fireEvent.change(search, { target: { value: 'cầu' } });
     fireEvent.submit(search.closest('form')!);
-    expect(window.location.hash).toBe('#/du-an/p1');
+    expect(screen.getByRole('link', { name: /Dự án cầu giả lập/ })).toHaveAttribute('href', '#/du-an/p1');
+    expect(window.location.hash).toBe('#/du-an/p2');
     // Tên, vai trò, đăng xuất.
     expect(screen.getByText('Kỹ thuật giả lập')).toBeInTheDocument();
     expect(screen.getByText('Kỹ thuật hiện trường')).toBeInTheDocument();

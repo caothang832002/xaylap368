@@ -34,11 +34,24 @@ export function commandHit(query: string, projectId: string | null): SearchHit |
   return { kind: 'viec', label: found.label, path: found.path(projectId) };
 }
 
-export function projectHit(query: string, projects: readonly ProjectHit[]): ProjectHit | null {
+function projectLabel(project: ProjectHit): string {
+  return `${project.code} — ${project.name}`;
+}
+
+/** Khớp cả mã, cả tên, hoặc cả dòng "mã — tên" thì mở thẳng. Khớp một mẩu thì chỉ đưa vào danh sách. */
+export function exactProject(query: string, projects: readonly ProjectHit[]): ProjectHit | null {
   const folded = foldVi(query);
   if (!folded) return null;
-  const label = (project: ProjectHit) => foldVi(`${project.code} — ${project.name}`);
-  return projects.find((project) => label(project) === folded) ?? projects.find((project) => foldVi(project.code).includes(folded) || foldVi(project.name).includes(folded)) ?? null;
+  return projects.find((project) => foldVi(project.code) === folded || foldVi(project.name) === folded || foldVi(projectLabel(project)) === folded) ?? null;
+}
+
+export function projectHits(query: string, projects: readonly ProjectHit[]): SearchHit[] {
+  const folded = foldVi(query);
+  if (folded.length < 2) return [];
+  return projects
+    .filter((project) => foldVi(project.code).includes(folded) || foldVi(project.name).includes(folded))
+    .slice(0, 5)
+    .map((project) => ({ kind: 'du-an' as const, label: projectLabel(project), path: `du-an/${project.id}` }));
 }
 
 export function menuHits(query: string, items: readonly MenuItem[], projectId: string | null): SearchHit[] {

@@ -1,11 +1,11 @@
-// UX mục A.11: lần đầu vào có 3 bước theo vai trò, hướng dẫn 60 giây, và chế độ tập với dữ liệu mẫu.
+// UX mục A.11: lần đầu vào có 3 bước theo vai trò và hướng dẫn 60 giây.
+// Không có nút "đổi thành số mẫu": số trên màn hình luôn là số của tài khoản đang đăng nhập.
 import { useEffect, useState } from 'react';
-import { Button, Card, Notice } from '../components/ui';
+import { Button, Card } from '../components/ui';
 import type { Me } from '../components/common';
 import { FAMILY_LABEL, roleFamily } from './role-menu';
 
 const SEEN_KEY = 'xaylap368.huong-dan';
-const SAMPLE_KEY = 'xaylap368.du-lieu-mau';
 
 const SLIDES = [
   'Mở Hôm nay để xem việc của đúng vai trò bạn.',
@@ -28,16 +28,8 @@ function stepsFor(me: Me | null): string[] {
           : family === 'doi-truong'
             ? 'Trang Hôm nay mở chấm công và khối lượng của tổ.'
             : 'Trang Hôm nay gom việc đến hạn và việc chờ bạn duyệt.',
-    'Lần sau bạn có thể mở lại hướng dẫn ở nút Hướng dẫn trong menu.',
+    'Lần sau mở lại ở nút Hướng dẫn. Bản chạy thử dùng số giả. Tài khoản công ty thì số trên màn hình là số thật, không đổi thành số mẫu được.',
   ];
-}
-
-export function readSampleMode(): boolean {
-  try {
-    return localStorage.getItem(SAMPLE_KEY) === '1';
-  } catch {
-    return false;
-  }
 }
 
 export function Onboarding({ me }: { me: Me | null }) {
@@ -45,7 +37,6 @@ export function Onboarding({ me }: { me: Me | null }) {
   const [step, setStep] = useState(0);
   const [guide, setGuide] = useState(false);
   const [slide, setSlide] = useState(0);
-  const [sample, setSample] = useState(readSampleMode);
   const steps = stepsFor(me);
 
   useEffect(() => {
@@ -72,24 +63,8 @@ export function Onboarding({ me }: { me: Me | null }) {
     setGuide(false);
   };
 
-  const toggleSample = () => {
-    const next = !sample;
-    setSample(next);
-    try {
-      if (next) localStorage.setItem(SAMPLE_KEY, '1');
-      else localStorage.removeItem(SAMPLE_KEY);
-    } catch {
-      // Bỏ qua.
-    }
-  };
-
   return (
     <>
-      {sample && (
-        <Notice tone="cho" passive>
-          Đang tập với dữ liệu mẫu. Số trên màn hình là giả lập, không phải số của công ty.
-        </Notice>
-      )}
       {open && (
         <Card
           title="Làm quen với phần mềm"
@@ -112,11 +87,7 @@ export function Onboarding({ me }: { me: Me | null }) {
               Phút hướng dẫn, ý {slide + 1}: {SLIDES[slide]}
             </p>
           )}
-          <label className="ui-o-chon">
-            <input type="checkbox" checked={sample} onChange={toggleSample} />
-            <span>Tập với dữ liệu mẫu</span>
-          </label>
-        </Card>
+          </Card>
       )}
     </>
   );

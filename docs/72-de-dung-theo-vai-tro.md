@@ -31,7 +31,7 @@ Nhật ký lập theo ba bước: Hôm nay làm gì, Người và máy, Ảnh v�
 
 BOQ, NCR, KPI, RFI có tên tiếng Việt. Bấm **Giải thích** cạnh ô, hoặc mở **Chữ viết tắt** trong menu.
 
-Lần đầu đăng nhập có ba bước làm quen theo vai trò, nút xem hướng dẫn 60 giây, và ô tập với dữ liệu mẫu. Dữ liệu mẫu là số giả, không phải số công ty.
+Lần đầu đăng nhập có ba bước làm quen theo vai trò và nút xem hướng dẫn 60 giây. Không có nút đổi số trên màn hình thành số mẫu: bản chạy thử vốn dùng số giả, tài khoản công ty thì số là số thật.
 
 Trang trống của yêu cầu nghiệm thu, lệnh dừng và gói thầu có câu nói việc tiếp theo.
 
