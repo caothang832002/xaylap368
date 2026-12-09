@@ -12951,3 +12951,34 @@ model BimElementTask {
   @@unique([modelId, expressId, scheduleTaskId])
   @@index([scheduleTaskId])
 }
+
+// ---------------------------------------------------------------------------
+// docs/71: ảnh 360 equirectangular đặt tay trên phiên bản bản vẽ.
+// Không thêm quan hệ ngược sang Drawing để đỡ đụng bảng bản vẽ. Mã kiểm tra phiên bản.
+// ---------------------------------------------------------------------------
+
+model SitePhoto360 {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  drawingId   String   @db.Uuid
+  revisionId  String   @db.Uuid
+  /// Phần vạn bề ngang, bề dọc (0–10000), cùng quy ước ghim bản vẽ.
+  xBp         Int
+  yBp         Int
+  /// Tên điểm do người đặt, để so cùng một chỗ qua các ngày.
+  spotKey     String
+  capturedOn  DateTime @db.Date
+  fileName    String
+  storageKey  String
+  sha256      String
+  byteSize    Int
+  width       Int?
+  height      Int?
+  /// Cảnh báo tỷ lệ không gần 2:1. Không chặn lưu.
+  ratioNote   String?
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, revisionId, spotKey, capturedOn])
+}

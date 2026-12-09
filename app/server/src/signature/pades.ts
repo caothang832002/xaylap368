@@ -201,7 +201,7 @@ export async function verifyPades(pdf: Buffer, trustedPem: string | null, now = 
       extendedMode: true,
     });
     signatureOk = result.signatureVerified === true;
-    signer = result.signerCertificate;
+    signer = result.signerCertificate ?? null;
     detail = result.message;
   } catch (error) {
     if (error instanceof pkijs.SignedDataVerifyError) {

@@ -52,6 +52,14 @@ Ghim tồn tại hoặc hỏi đáp lên số phần tử (`POST /api/mo-hinh/:i
 
 **Thử:** vào Mô hình BIM của dự án giả, tải một tệp `.ifc`, mở mô hình, chọn phần tử, ghim một tồn tại đã có, dán mã một công việc tiến độ của dự án đó rồi bấm Gắn tiến độ. Bấm Mở bộ xem 3D để xem khối (cần mạng nội bộ tới máy chủ vì tệp đi qua API).
 
+## 15. Ảnh 360 trên bản vẽ
+
+Tải ảnh JPEG hoặc PNG equirectangular, đặt tay lên một phiên bản bản vẽ (phần vạn 0–10000, cùng cách với ghim). Không tự định vị. Cùng tên điểm thì so các ngày. Tỷ lệ không gần 2:1 thì cảnh báo và vẫn lưu.
+
+`POST /api/ban-ve/phien-ban/:id/anh-360` (trường `tep`, `diem`, `xPhanVan`, `yPhanVan`, `ngay`). `GET /api/du-an/:id/anh-360` nhóm theo điểm. Bộ xem cầu three.js chỉ tải khi bấm **Mở bộ xem 360**.
+
+**Thử:** mở Ảnh 360 của dự án giả đã có phiên bản bản vẽ, dán mã phiên bản, bấm trên khung để đặt điểm, tải hai ảnh cùng tên điểm khác ngày, chọn hai ngày và mở bộ xem.
+
 ## Câu còn mở
 
 1. Bán kính và cách xử lý chấm trùng trong một phút có đúng cách công trường muốn không? Hiện cùng phút thì hỏi, không tự gộp.
@@ -61,3 +69,4 @@ Ghim tồn tại hoặc hỏi đáp lên số phần tử (`POST /api/mo-hinh/:i
 5. PDF để ký có cần đúng mẫu biên bản / mẫu thanh toán của 368 không? Bản hiện tại là bản chữ để mang đi ký, ghi `CHUA-DOI-CHIEU`.
 6. Chỉ mục IFC chỉ đọc thực thể nằm trên một dòng. Tệp IFC xuống dòng giữa thực thể thì bộ xem 3D vẫn mở, nhưng danh sách ghim có thể thiếu phần tử. Có cần đọc đủ mọi cách xuống dòng không?
 7. Ghim trên mô hình có phải hồ sơ chất lượng không, hay chỉ công cụ nội bộ như ghim bản vẽ?
+8. Ảnh 360 có cần gắn vào hồ sơ hoàn thành không, hay chỉ để xem hiện trường? Định vị tự động chưa làm.

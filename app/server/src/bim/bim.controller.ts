@@ -12,6 +12,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import { detectContent } from '../doc-store/file-check.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { isIfcBytes, readIfcElements } from './ifc-elements.js';
 
@@ -81,7 +82,7 @@ export class BimController {
         sha256: hash,
         byteSize: file.buffer.length,
         elementCount: index.elements.length,
-        elementIndex: { phanTu: index.elements, cat: index.truncated },
+        elementIndex: { phanTu: index.elements, cat: index.truncated } as unknown as Prisma.InputJsonValue,
         createdById: me.userId,
       },
     });
