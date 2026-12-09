@@ -63,6 +63,8 @@ GitHub Actions (`.github/workflows/kiem-thu.yml`) chạy kiểm tra kiểu, buil
 
 Năm tính năng ở `docs/70-tinh-nang-bo-sung.md`: nhắc hạn qua email và Zalo (tắt khi thiếu thông tin đăng nhập — xem `.env.example`), điền sẵn thời tiết nhật ký từ tọa độ công trường, chấm vào/ra trên điện thoại có cờ ngoài bán kính, ghim tồn tại và hỏi đáp lên bản vẽ, nhập XML hóa đơn điện tử đầu vào (PL-66, chưa đối chiếu văn bản gốc). Chỉ dùng dữ liệu giả lập.
 
+Đợt tiếp theo ở `docs/71-tinh-nang-bo-sung-2.md` (nhánh xếp chồng, chưa vào nhánh chính): đường găng và đề xuất dời tiến độ, nhập Primavera `.xer` (tệp `.mpp` thì xuất XML), tóm tắt báo cáo tuần, nhập dự toán Excel Eta/GXD, tem QR máy và lô vật tư, mã định danh quốc gia (chỗ cắm, chưa kết nối).
+
 ## Quy tắc chung
 
 1. Chỉ Claude Code viết mã vào nhánh chính. Công cụ khác góp ý bằng Issue.

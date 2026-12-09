@@ -10,6 +10,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
 import { milestoneRows } from '../changes/milestone-queries.js';
+import { computeCpm } from './schedule-cpm.js';
 import { zUuid } from '../common/validation.js';
 import { confirmedWorkLines } from '../diary/diary-queries.js';
 import { effectiveVersionAt } from '../contracts/versioning.js';
@@ -94,6 +95,13 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
   const canhBao: string[] = [];
   const money = await moneyColumns(scoped, schedule, at, options.me, prepared.map((p) => ({ id: p.task.id, parentId: p.task.parentId, lines: p.task.quantities.map((q) => ({ lineKey: q.boqLineKey, planned: scaled(q.plannedQuantity), done: (p.perLine?.get(q.boqLineKey) ?? []).reduce((sum, e) => sum + e.quantity, 0n) })) })));
 
+  const cpm = computeCpm(
+    calendar,
+    tasks.map((t) => ({ id: t.id, kind: t.kind, parentId: t.parentId, plannedStart: t.plannedStart, plannedEnd: t.plannedEnd })),
+    dependencies.map((d) => ({ predecessorId: d.predecessorId, successorId: d.successorId, kind: d.kind, lagDays: d.lagDays })),
+  );
+  if (cpm.cycle) canhBao.push('Phụ thuộc đang thành vòng nên chưa tính được đường găng.');
+
   const rows = outline(tasks).map(({ task: t, level, number }) => {
     const p = byId.get(t.id)!;
     const r = results.get(t.id)!;
@@ -126,7 +134,7 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
     const col = scheduleColumns(calendar, { kind: t.kind, start: p.progress.start, end: p.progress.end, duration: p.progress.duration, actualBp: r.actualBp, plannedBp: r.plannedBp, planned: hasLines ? p.progress.planned : null, done: hasLines ? p.progress.done : null }, at);
     const amount = money.byTask.get(t.id) ?? null;
     return {
-      id: t.id, taskKey: t.taskKey, ma: t.wbsCode ?? number, ten: t.name, chaId: t.parentId, cap: level, loai: t.kind, gang: t.critical, hangMucId: t.wbsNodeId,
+      id: t.id, taskKey: t.taskKey, ma: t.wbsCode ?? number, ten: t.name, chaId: t.parentId, cap: level, loai: t.kind, gang: t.critical, gangTinh: cpm.byId.get(t.id)?.critical ?? false, duThoiGianNgay: cpm.byId.get(t.id)?.totalFloatDays ?? null, hangMucId: t.wbsNodeId,
       batDau: t.plannedStart, ketThuc: t.plannedEnd, thoiLuongNgay: taskDuration(calendar, t),
       baselineBatDau: p.base?.plannedStart ?? null, baselineKetThuc: p.base?.plannedEnd ?? null, coTrongBaseline: baseline ? Boolean(p.base) : null,
       lechKetThucNgay: p.base ? daysBetween(p.base.plannedEnd, t.plannedEnd) : null, lechBatDauNgay: p.base ? daysBetween(p.base.plannedStart, t.plannedStart) : null,
@@ -163,6 +171,7 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
       tyLeThucTePhanVan: total('actualBp'), tyLeKeHoachPhanVan: total('plannedBp'), chenhLechPhanVan: total('actualBp') - total('plannedBp'),
       thanhTienKeHoach: money.total?.keHoach ?? null, thanhTienThucTe: money.total?.thucTe ?? null, thanhTienConLai: money.total ? money.total.keHoach - money.total.thucTe : null,
       soViecCham: leaves.filter((r) => r.mucCham).length, soViecChamDo: leaves.filter((r) => r.mucCham === 'DO').length, soMocNguyCoTre: rows.filter((r) => r.mocHopDong?.nguyCoTre).length,
+      soViecDuongGang: rows.filter((r) => r.gangTinh && r.loai !== 'TOM_TAT').length,
     },
     congViec: rows, phuThuocViPham, canhBao: [...new Set(canhBao)],
     ghiChu: '% kế hoạch tính tuyến tính theo ngày làm việc (số ngày làm việc đã qua ÷ thời lượng). % thực tế theo khối lượng chỉ tính nhật ký đã xác nhận.',

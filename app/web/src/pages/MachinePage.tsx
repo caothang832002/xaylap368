@@ -23,6 +23,7 @@ import {
   TRANSITION_LABELS, WORK_ORDER_COLUMNS, WORK_ORDER_NEXT, WORK_ORDER_STATUS,
   type HoursReport, type MachineBoard, type MachineBoardRow, type MachineDetail, type MachineFilter, type MachineRateRow, type MachineRow, type MachineSection, type MachineStatus, type MachineTab, type WorkOrderDetail, type WorkOrderRow, type WorkOrderStatus,
 } from '../machines/model';
+import { MachineLabelTab } from './MachineLabelTab';
 import { parseMoneyInput } from '../payments/model';
 import { href } from '../router';
 import { AssignWorkButton } from '../work/AssignWorkButton';
@@ -403,6 +404,7 @@ export function MachineDetailPage({ id, tab }: { id: string; tab: MachineTab }) 
               {active === 'nhien-lieu' && <FuelTab me={me.data} machine={m} />}
               {active === 'bao-duong' && <MaintenanceTab me={me.data} machine={m} />}
               {active === 'kiem-dinh' && <InspectionTab me={me.data} machine={m} onChanged={detail.reload} />}
+              {active === 'nhan' && <MachineLabelTab machineId={m.id} me={me.data} />}
               {active === 'dieu-dong' && <DispatchTab machine={m} />}
               {active === 'thue' && <RentalTab me={me.data} machine={m} />}
             </>

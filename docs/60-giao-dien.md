@@ -193,3 +193,11 @@ Bổ sung 08/12/2026 (GD-12b): các nhóm ở thanh menu trái (Chung, Công vi�
 - **Chấm công:** thêm thẻ "Vào / ra" (`#/du-an/:id/cham-cong/vi-tri`). Nút Chấm vào, Chấm ra. Lượt ngoài bán kính nền chờ, có ô lý do để chỉ huy ghi nhận ngoại lệ.
 - **Bản vẽ:** mỗi phiên bản có nút "Ghim trên phiên bản …". Mở ra mới tải danh sách ghim và bản xem. Bấm trên bản xem để chọn vị trí, rồi chọn tồn tại hoặc hỏi đáp.
 - **Hóa đơn điện tử:** mục menu "Hóa đơn điện tử" (`#/du-an/:id/hoa-don-dien-tu`) với người xem hoặc sửa công nợ nhà cung cấp. Chọn tệp XML, xem trước, xác nhận rồi mới lưu. Dòng cảnh báo PL-66 hiện sẵn trên trang.
+
+## 18. Ghi chú đợt tính năng 09/12/2026 (docs/71)
+
+- **Tiến độ:** thêm thẻ Nhìn trước và Đề xuất dời. Thanh Gantt tô đường găng do máy chủ tính (CPM), khác cờ găng trong tệp. Trang nhập tệp nhận thêm `.xer` và nói rõ `.mpp` phải lưu thành XML.
+- **Báo cáo định kỳ:** khối "Tóm tắt cho chủ đầu tư và giám sát" để lập và sửa bản nháp. Không có nút tự gửi.
+- **Chi phí:** nút "Nhập dự toán Excel" mở trang xem trước rồi ghi (`#/du-an/:id/nhap-du-toan`).
+- **Máy:** thẻ Tem QR. **Kho:** nút Nhãn lô. Quét mở `#/nhan-qr/<mã>`.
+- **Mã định danh:** mục menu "Mã định danh" (`#/ma-dinh-danh`) và một dòng trên trang dự án. Nút xuất tệp chỗ cắm.

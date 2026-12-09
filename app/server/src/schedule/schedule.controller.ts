@@ -21,6 +21,7 @@ import {
   createsCycle, defaultProgressMode, DEPENDENCY_KINDS, descendantIds, HolidayList, PROGRESS_MODES, progressModeAllowed, SCHEDULE_SETTING_KEY, ScheduleConfigInput,
 } from './schedule-calc.js';
 import { dateChangeWarnings } from './schedule-changes.js';
+import { offerSuccessorShift, type ShiftOffer } from './schedule-shift.js';
 import { currentBoq, normalizeTree, projectCalendar, scheduleConfig, scheduleOr404, scheduleTaskOr404, scheduleView } from './schedule-queries.js';
 
 const zName = (message: string) => z.string().trim().min(1, message).max(300);
@@ -275,6 +276,7 @@ export class ScheduleController {
       throw new BadRequestException('Bản tiến độ đang dùng: phải ghi lý do khi đổi ngày kế hoạch.');
     }
     const warnings = project ? await dateChangeWarnings(scoped, project.calendar, schedule, { id: before.id, name: data.name, kind: data.kind, milestoneId: data.milestoneId }, data.plannedStart, data.plannedEnd, today()) : [];
+    let deXuatDich: ShiftOffer | null = null;
     await scoped.$transaction(async (tx) => {
       const after = await tx.scheduleTask.update({ where: { id: taskId }, data: { ...data, sortOrder: input.thuTu ?? before.sortOrder } });
       await normalizeTree(tx, schedule.id);
@@ -285,11 +287,18 @@ export class ScheduleController {
             startAfter: data.plannedStart, endAfter: data.plannedEnd, reason: input.lyDo || null, warnings: warnings as unknown as object[], changedById: me.userId,
           },
         });
+        // Không tự dời việc sau. Nếu phụ thuộc buộc việc sau phải muộn hơn thì lập đề xuất chờ duyệt (PL-27).
+        if (project) {
+          deXuatDich = await offerSuccessorShift(tx, project.calendar, schedule, {
+            id: before.id, taskKey: before.taskKey, name: data.name, milestoneId: data.milestoneId ?? null,
+            startBefore: before.plannedStart, endBefore: before.plannedEnd, startAfter: data.plannedStart, endAfter: data.plannedEnd,
+          }, me.userId);
+        }
       }
       await writeAudit(tx, { entityType: 'ScheduleTask', entityId: taskId, action: 'SUA', projectId: schedule.projectId, userId: me.userId, before, after });
     });
     // M12-11: trả kèm cảnh báo lúc lưu (phụ thuộc, trễ mốc, ngoài thời hạn) để form báo lại — chỉ báo, không chặn.
-    return { ...(await this.taskView(scoped, schedule, taskId)), canhBaoDoiNgay: warnings };
+    return { ...(await this.taskView(scoped, schedule, taskId)), canhBaoDoiNgay: warnings, deXuatDich };
   }
 
   /** Xóa công việc chưa có việc con. Phụ thuộc, dòng khối lượng của việc bị xóa theo; baseline đã chụp giữ nguyên. */

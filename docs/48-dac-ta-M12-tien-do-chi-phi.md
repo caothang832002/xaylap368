@@ -9,6 +9,7 @@ Bản 0.1 — 27/11/2026 (luồng B soạn, việc DS-2). Nguồn: PLN-01 (nhậ
 ## 2. Phạm vi
 - Có: tiến độ (công việc dạng cây, ngày kế hoạch, phụ thuộc, baseline có phiên bản, % thực tế từ nhật ký hoặc nhập tay, so kế hoạch – thực tế, cảnh báo chậm, nối mốc hợp đồng M11); nhập tệp XML của Microsoft Project và tệp Excel theo mẫu; xuất Excel; biểu đồ thanh ngang (Gantt) chỉ xem. Dự toán nội bộ theo hạng mục × khoản mục có phiên bản và duyệt; sổ chi phí thực tế (tự gom và ghi tay); chi phí cam kết; báo cáo dự toán – cam kết – thực tế – đã trả – còn lại – % vượt; cảnh báo vượt.
 - Không có ở bản này: tự tính lại lịch theo đường găng (sửa một việc không tự dời các việc sau — chỉ cảnh báo phụ thuộc bị vi phạm); đọc trực tiếp tệp `.mpp` (định dạng đóng; người dùng lưu thành XML từ Microsoft Project); xuất ngược ra Microsoft Project; kéo thả trên Gantt; phân bổ nguồn lực; kế hoạch sản lượng tháng và hiệu quả kinh doanh (DS-7 làm trên số liệu của M12); chi phí nhân công, máy chi tiết (DS-3 làm, đổ vào sổ chi phí của M12); dự toán theo cấu trúc của nhà nước (đề xuất PL-51, mục 4.9).
+- Bổ sung 09/12/2026 (`docs/71`): tính đường găng để tô và nhìn trước vài tuần; sửa một việc có thể lập **đề xuất** dời việc sau, người khác duyệt mới ghi ngày. Vẫn không tự dời. Đọc thêm tệp Primavera `.xer`. Tệp `.mpp` vẫn không đọc. Nhập Excel dự toán Eta/GXD giữ mã định mức là chỗ thử trên tệp giả, chưa đối chiếu tệp thật (PL-51).
 
 ## 3. Dữ liệu
 Tên gợi ý; tiền `BigInt` đồng, khối lượng `Decimal(20,4)`, tỷ lệ phần vạn (mục 4.2 `docs/40`).

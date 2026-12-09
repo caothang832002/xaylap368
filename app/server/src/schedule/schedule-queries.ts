@@ -145,6 +145,6 @@ export async function scheduleView(prisma: PrismaService, scoped: ScopedPrisma, 
   return {
     id: schedule.id, duAnId: schedule.projectId, hopDongId: schedule.contractId, ten: schedule.name, trangThai: schedule.status, lapLuc: schedule.createdAt, datDangDungLuc: schedule.activatedAt,
     lich, congViec, phuThuoc, baseline: baselines.map((b) => baselineView(b, names)), canhBao: [...new Set(canhBao)],
-    ghiChu: 'Phần mềm không tự dời lịch theo phụ thuộc; phụ thuộc bị vi phạm chỉ được cảnh báo.',
+    ghiChu: 'Phần mềm không tự dời lịch theo phụ thuộc. Sửa một việc có thể lập đề xuất dời các việc sau; đề xuất chờ người khác duyệt vì có thể ảnh hưởng hạn hợp đồng. Phụ thuộc bị vi phạm vẫn được cảnh báo.',
   };
 }

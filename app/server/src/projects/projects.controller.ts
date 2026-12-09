@@ -52,6 +52,8 @@ const projectFields = {
   banKinhCongTruongM: z.number().int().min(50, 'Bán kính công trường tối thiểu 50 m.').max(500_000).optional(),
   /** GD-14b: mã tỉnh, thành phố trong cấu hình `danhMucTinh`. Null = xóa (Tổng quan đọc lại tỉnh từ ô Địa điểm). */
   tinh: z.string().trim().regex(/^[A-Z0-9_]{1,30}$/, 'Mã tỉnh không hợp lệ.').nullable().optional(),
+  /** PL-48: mã định danh quốc gia của dự án. Trống = xóa. Chưa kết nối hệ thống nhà nước. */
+  maDinhDanhQuocGia: z.string().trim().max(80).nullable().optional(),
 };
 
 const CreateProjectInput = z.object({ ma: z.string().min(1).max(50), ...projectFields });
@@ -83,6 +85,7 @@ function projectData(input: z.infer<typeof UpdateProjectInput>) {
     siteLatitude: input.viDoCongTruong,
     siteLongitude: input.kinhDoCongTruong,
     siteRadiusM: input.banKinhCongTruongM,
+    ...(input.maDinhDanhQuocGia !== undefined ? { stateIdCode: input.maDinhDanhQuocGia || null } : {}),
   };
 }
 

@@ -224,6 +224,7 @@ export const MACHINE_TABS = [
   ['nhien-lieu', 'Nhiên liệu'],
   ['bao-duong', 'Bảo dưỡng – sửa chữa'],
   ['kiem-dinh', 'Kiểm định'],
+  ['nhan', 'Tem QR'],
   ['dieu-dong', 'Điều động'],
   ['thue', 'Thuê'],
 ] as const;

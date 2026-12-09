@@ -40,6 +40,7 @@ import {
   type PlanItemView,
   type ReportDetail,
 } from '../work/periodic-report-model';
+import { WeeklySummaryCard } from './WeeklySummaryCard';
 import {
   periodicReportQueue,
   startPeriodicReportAutoSync,
@@ -533,6 +534,8 @@ function ReportDetailView({
           tone={report.soLanTraLai > 0 ? 'cho' : 'dat'}
         />
       </KpiRow>
+
+      <WeeklySummaryCard report={report} ownerId={ownerId} onSaved={reload} />
 
       {report.thamKhaoDonVi.length > 0 && (
         <Collapsible title={`Tham khảo báo cáo cá nhân trong đơn vị (${report.thamKhaoDonVi.length})`}>

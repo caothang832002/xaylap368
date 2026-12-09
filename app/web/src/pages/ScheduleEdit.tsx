@@ -113,8 +113,12 @@ export function TaskDialog({ detail, task, parentId, onClose, onSaved }: { detai
                 onSaved();
                 return;
               }
-              const result = await api.put<{ canhBaoDoiNgay?: ChangeWarning[] }>(`/cong-viec-tien-do/${task.id}`, { ...payload, ...(changingDates && reason.trim() ? { lyDo: reason.trim() } : {}) });
-              if (result?.canhBaoDoiNgay?.length) setSavedWarnings(result.canhBaoDoiNgay);
+              const result = await api.put<{ canhBaoDoiNgay?: ChangeWarning[]; deXuatDich?: { id: string; soViec: number } | null }>(`/cong-viec-tien-do/${task.id}`, { ...payload, ...(changingDates && reason.trim() ? { lyDo: reason.trim() } : {}) });
+              const extra: ChangeWarning[] = result?.deXuatDich
+                ? [{ loai: 'PHU_THUOC', noiDung: `Đã lập đề xuất dời ${result.deXuatDich.soViec} việc kế tiếp. Ngày của việc sau chưa đổi. Người khác có quyền duyệt tiến độ cần duyệt trước khi ngày đó được ghi.`, doiTuongId: result.deXuatDich.id }]
+                : [];
+              const warnings = [...(result?.canhBaoDoiNgay ?? []), ...extra];
+              if (warnings.length) setSavedWarnings(warnings);
               else onSaved();
             })
           }

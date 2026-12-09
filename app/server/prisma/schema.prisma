@@ -194,6 +194,8 @@ model OrgUnit {
   parentId  String?     @db.Uuid
   validFrom DateTime    @db.Date
   validTo   DateTime?   @db.Date
+  /// PL-48: mã định danh tổ chức (đơn vị trong công ty) trên hệ thống quốc gia. Chưa có đặc tả — chỉ lưu.
+  stateIdCode String?
   createdAt DateTime    @default(now())
 
   /// M20-1 (docs/53 mục 5, 10): trưởng đơn vị — M19 chưa thêm cột này. Trưởng xem việc không riêng tư của đơn vị và đơn vị con.
@@ -234,6 +236,8 @@ model Partner {
   roles        PartnerRole[]
   isInternal   Boolean       @default(false)
   address      String?
+  /// PL-48: mã định danh tổ chức trên hệ thống quốc gia về xây dựng. Chưa có đặc tả — chỉ lưu.
+  stateIdCode  String?
   mergedIntoId String?       @db.Uuid
   createdAt    DateTime      @default(now())
 
@@ -301,6 +305,8 @@ model Project {
   teamUnitId             String?        @db.Uuid
   /// GD-14b (docs/60 mục 15.8): tỉnh, thành phố — mã trong cấu hình `danhMucTinh` (CHUA-DOI-CHIEU). Trống = Tổng quan đọc tỉnh từ ô Địa điểm.
   provinceCode           String?
+  /// PL-48, Nghị định 212/2026: mã định danh dự án trên hệ thống thông tin quốc gia. Chưa có đặc tả kết nối — chỉ lưu.
+  stateIdCode            String?
 
   regionUnit OrgUnit? @relation("ProjectRegionUnit", fields: [regionUnitId], references: [id])
   teamUnit   OrgUnit? @relation("ProjectTeamUnit", fields: [teamUnitId], references: [id])
@@ -378,6 +384,8 @@ model WbsNode {
   chainageFromM Int?
   chainageToM   Int?
   sortOrder     Int      @default(0)
+  /// PL-48: mã định danh công trình / hạng mục trên hệ thống quốc gia. Chưa có đặc tả — chỉ lưu.
+  stateIdCode   String?
   createdAt     DateTime @default(now())
 
   project  Project   @relation(fields: [projectId], references: [id])
@@ -562,6 +570,8 @@ model BoqLine {
   partId        String   @db.Uuid
   lineKey       String   @db.Uuid
   code          String?
+  /// Mã định mức giữ khi nhập dự toán Eta/GXD. Khác mã hiệu công việc. CHUA-DOI-CHIEU với tệp xuất thật.
+  normCode      String?
   description   String
   unit          String?
   /// Khối lượng, 4 chữ số lẻ (Decimal, không phải số thực).
@@ -2324,6 +2334,62 @@ model StockEntry {
   @@index([voucherId])
 }
 
+/// Lô vật tư có tem QR. Thuộc dự án (kho công trường). Mã QR ngẫu nhiên, không chứa tên nhà cung cấp.
+enum MaterialLotStatus {
+  TON
+  DA_BAN_GIAO
+  HUY
+}
+
+model MaterialLot {
+  id                 String            @id @default(uuid()) @db.Uuid
+  projectId          String            @db.Uuid
+  materialId         String            @db.Uuid
+  code               String
+  qrCode             String            @unique
+  lotNumber          String?
+  quantity           Decimal           @db.Decimal(20, 4)
+  unit               String
+  warehouseId        String?           @db.Uuid
+  receivedOn         DateTime          @db.Date
+  inspectionExpiry   DateTime?         @db.Date
+  supplierName       String?
+  status             MaterialLotStatus @default(TON)
+  note               String?
+  createdById        String?           @db.Uuid
+  createdAt          DateTime          @default(now())
+
+  events MaterialLotEvent[]
+
+  @@unique([projectId, code])
+  @@index([projectId])
+  @@index([materialId])
+}
+
+enum MaterialLotEventKind {
+  NHAP
+  BAN_GIAO
+  KIEM_TRA
+  GHI_CHU
+}
+
+model MaterialLotEvent {
+  id               String               @id @default(uuid()) @db.Uuid
+  projectId        String               @db.Uuid
+  lotId            String               @db.Uuid
+  kind             MaterialLotEventKind
+  note             String?
+  holderName       String?
+  inspectionExpiry DateTime?            @db.Date
+  createdById      String?              @db.Uuid
+  createdAt        DateTime             @default(now())
+
+  lot MaterialLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+
+  @@index([lotId, createdAt])
+  @@index([projectId])
+}
+
 // ---------------------------------------------------------------------------
 // M9-2 (docs/45 mục 2, 3): định mức vật tư theo dòng BOQ, ngưỡng cảnh báo vượt định mức theo dự án.
 // ---------------------------------------------------------------------------
@@ -3696,6 +3762,7 @@ model Schedule {
   baselines    ScheduleBaseline[]
   imports      ScheduleImport[]
   taskChanges  ScheduleTaskChange[]
+  shiftProposals ScheduleShiftProposal[]
 
   @@index([projectId])
   @@index([contractId])
@@ -3768,6 +3835,8 @@ enum ScheduleTaskChangeKind {
   KEO_THA
   SUA_FORM
   NHAP_TEP
+  /// Đề xuất dời việc kế tiếp được duyệt (không tự dời khi sửa một việc).
+  DE_XUAT_DICH
 }
 
 /// M12-10 (docs/58 mục A.3, A.4.3): lịch sử chỉnh ngày kế hoạch — CHỈ THÊM (cơ sở dữ liệu chặn sửa). Theo `taskKey` để còn
@@ -3887,6 +3956,44 @@ model ScheduleSetting {
 enum ScheduleImportKind {
   MSP_XML
   EXCEL
+  /// Tệp văn bản .xer của Primavera P6 (không phải tệp .mpp nhị phân).
+  XER
+}
+
+/// Đề xuất dời các việc kế tiếp sau khi sửa một việc. Chưa duyệt thì ngày kế hoạch của việc sau không đổi.
+enum ScheduleShiftProposalStatus {
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+  HUY
+}
+
+/// Một lần đề xuất dời việc kế tiếp. `lines` là danh sách việc sau (ngày cũ, ngày mới). Chỉ thêm quyết định, không sửa ngày đã duyệt.
+model ScheduleShiftProposal {
+  id                 String                      @id @default(uuid()) @db.Uuid
+  projectId          String                      @db.Uuid
+  scheduleId         String                      @db.Uuid
+  sourceTaskId       String                      @db.Uuid
+  sourceTaskKey      String                      @db.Uuid
+  sourceTaskName     String
+  sourceStartBefore  DateTime                    @db.Date
+  sourceEndBefore    DateTime                    @db.Date
+  sourceStartAfter   DateTime                    @db.Date
+  sourceEndAfter     DateTime                    @db.Date
+  status             ScheduleShiftProposalStatus @default(CHO_DUYET)
+  /// [{ taskId, taskKey, ten, batDauCu, ketThucCu, batDauMoi, ketThucMoi }] — ngày dạng YYYY-MM-DD.
+  lines              Json
+  warnings           Json
+  proposedById       String?                     @db.Uuid
+  decidedById        String?                     @db.Uuid
+  decidedAt          DateTime?
+  decisionNote       String?
+  createdAt          DateTime                    @default(now())
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([scheduleId, status])
 }
 
 /// M12-2 (docs/48 mục 3.1): một lần nhập tệp tiến độ. Tệp gốc lưu ở bảng Attachment (có mã băm), loại đối tượng "ScheduleImport".
@@ -3994,6 +4101,8 @@ model CostBudgetLine {
   costCodeId String   @db.Uuid
   amount     BigInt
   note       String?
+  /// Mã định mức của dòng dự toán nguồn (Eta/GXD). Không phải mã khoản mục nội bộ.
+  normCode   String?
   /// Tùy chọn: dòng BOQ, khối lượng và đơn giá nội bộ để so theo khối lượng.
   boqLineKey String?  @db.Uuid
   quantity   Decimal? @db.Decimal(20, 4)
@@ -4367,11 +4476,14 @@ model Machine {
   requiresInspection Boolean          @default(false)
   status             MachineStatus    @default(SAN_SANG)
   note               String?
+  /// Mã tem QR ngẫu nhiên, không chứa biển số hay số khung. Thu hồi = đổi mã.
+  qrCode             String?          @unique
   createdById        String?          @db.Uuid
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
   rates        MachineRate[]
+  labelEvents  MachineLabelEvent[]
   meters       MachineMeterReading[]
   inspections  EquipmentInspection[]
   timesheetUse TimesheetMachineLine[]
@@ -4381,6 +4493,29 @@ model Machine {
   rentals      MachineRental[]
 
   @@index([machineType])
+}
+
+/// Nhật ký tem QR của máy (danh mục toàn công ty, như Machine). Không có số tiền.
+enum MachineLabelEventKind {
+  CAP_TEM
+  BAN_GIAO
+  GHI_CHU
+}
+
+model MachineLabelEvent {
+  id            String                @id @default(uuid()) @db.Uuid
+  machineId     String                @db.Uuid
+  kind          MachineLabelEventKind
+  note          String?
+  /// Dự án nhận bàn giao, nếu có. Không đặt tên cột projectId để nhật ký tem không bị lớp lọc dự án giấu mất.
+  siteProjectId String?               @db.Uuid
+  holderName    String?
+  createdById   String?               @db.Uuid
+  createdAt     DateTime              @default(now())
+
+  machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId, createdAt])
 }
 
 /// Đơn giá giờ máy nội bộ có hiệu lực từ ngày (đồng/giờ hoặc đồng/ca). Chỉ thêm; dòng đã hiệu lực không xóa.
@@ -9278,6 +9413,11 @@ model PeriodicReport {
   sentNote            String?
   sentFileId          String?               @db.Uuid
   sentAttachmentId    String?               @db.Uuid
+  /// Bản nháp tóm tắt tuần cho chủ đầu tư / giám sát. Người lập sửa trước khi gửi. Không tự gửi.
+  summaryDraft        String?               @db.Text
+  /// MAU (không có khóa AI) hoặc TRO_LY (nhà cung cấp đã cấu hình).
+  summarySource       String?
+  summaryEditedAt     DateTime?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 

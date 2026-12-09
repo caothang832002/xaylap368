@@ -33,6 +33,8 @@ interface Project {
   /** M32-3: khu vực, đội thi công của dự án. */
   regionUnitId?: string | null;
   teamUnitId?: string | null;
+  /** PL-48: mã định danh trên hệ thống quốc gia, nếu đã nhập. */
+  stateIdCode?: string | null;
 }
 
 // GD-15 (docs/60 mục 15.9): chấm đèn sức khỏe cạnh tên dự án (máy chủ tính); `den` lọc danh sách theo màu đèn tổng (từ dải đèn Tổng quan).
@@ -199,6 +201,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
                     <dd>{p.investor?.name ?? '—'}</dd>
                     <dt>Địa điểm</dt>
                     <dd>{p.location ?? '—'}</dd>
+                    <dt>Mã định danh quốc gia</dt>
+                    <dd>{p.stateIdCode ?? '—'}</dd>
                   </dl>
                 </Card>
                 <Card title="Làm nhanh">
@@ -292,6 +296,8 @@ export function ProjectDetailPage({ id }: { id: string }) {
                         <dl className="ui-thong-tin">
                           <dt>Địa điểm</dt>
                           <dd>{p.location ?? '—'}</dd>
+                          <dt>Mã định danh quốc gia</dt>
+                          <dd>{p.stateIdCode ?? '—'}</dd>
                           <dt>Nguồn vốn</dt>
                           <dd>{label(p.fundingSource)}</dd>
                           <dt>Cấp công trình</dt>

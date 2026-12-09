@@ -247,6 +247,7 @@ export const MENU: MenuGroup[] = [
       { id: 'chi-tieu', label: 'Chỉ tiêu', icon: Target, path: () => 'chi-tieu', pages: ['chi-tieu', 'bo-chi-tieu'], anyPermission: KPI_MENU_PERMISSIONS },
       // M8-5: người dùng, tài khoản ngoài, nhật ký truy cập. Hiện với người quản lý người dùng hoặc được xem nhật ký truy cập;
       // trên điện thoại mở từ nút "Thêm".
+      { id: 'ma-dinh-danh', label: 'Mã định danh', icon: BadgeCheck, path: () => 'ma-dinh-danh', pages: ['ma-dinh-danh'], anyPermission: ['DU_AN_SUA', 'DANH_MUC_SUA'] },
       { id: 'quan-tri', label: 'Quản trị', icon: Settings, path: () => 'quan-tri', pages: ['quan-tri'], anyPermission: ADMIN_MENU_PERMISSIONS },
     ],
   },

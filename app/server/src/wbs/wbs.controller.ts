@@ -33,6 +33,7 @@ const CreateInput = z.object({
   lyTrinhTu: zChainage,
   lyTrinhDen: zChainage,
   thuTu: z.number().int().optional(),
+  maDinhDanhQuocGia: z.string().trim().max(80).nullable().optional(),
 });
 
 const UpdateInput = z.object({
@@ -41,6 +42,7 @@ const UpdateInput = z.object({
   lyTrinhTu: zChainage,
   lyTrinhDen: zChainage,
   thuTu: z.number().int().optional(),
+  maDinhDanhQuocGia: z.string().trim().max(80).nullable().optional(),
 });
 
 interface WbsRow {
@@ -52,6 +54,7 @@ interface WbsRow {
   chainageFromM: number | null;
   chainageToM: number | null;
   sortOrder: number;
+  stateIdCode?: string | null;
 }
 
 export interface WbsTreeNode extends WbsRow {
@@ -122,6 +125,7 @@ export class WbsController {
         chainageFromM: input.lyTrinhTu ?? null,
         chainageToM: input.lyTrinhDen ?? null,
         sortOrder: input.thuTu ?? 0,
+        stateIdCode: input.maDinhDanhQuocGia || null,
       },
     });
     return node;
@@ -143,7 +147,10 @@ export class WbsController {
     this.assertChainage(from, to);
     const updated = await scoped.wbsNode.update({
       where: { id },
-      data: { code: input.ma, name: input.ten, chainageFromM: from, chainageToM: to, sortOrder: input.thuTu },
+      data: {
+        code: input.ma, name: input.ten, chainageFromM: from, chainageToM: to, sortOrder: input.thuTu,
+        ...(input.maDinhDanhQuocGia !== undefined ? { stateIdCode: input.maDinhDanhQuocGia || null } : {}),
+      },
     });
     await writeAudit(scoped, {
       entityType: 'WbsNode',

@@ -64,10 +64,14 @@ export type Route =
   | { page: 'lap-thay-doi'; id: string; presetKind: string | null; presetId: string | null }
   | { page: 'thay-doi'; id: string; tab: ChangeTab }
   | { page: 'moc'; id: string }
-  | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null; taskTab?: TaskTab; boardTab?: 'lich-su-chinh' }
+  | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null; taskTab?: TaskTab; boardTab?: 'lich-su-chinh' | 'nhin-truoc' | 'de-xuat-dich' }
   | { page: 'ke-hoach-ky-du-an'; id: string; planId: string | null }
   | { page: 'nhap-tien-do'; id: string }
   | { page: 'chi-phi-du-an'; id: string; tab: CostTab }
+  | { page: 'nhap-du-toan'; id: string }
+  | { page: 'lo-vat-tu'; id: string }
+  | { page: 'nhan-qr'; token: string }
+  | { page: 'ma-dinh-danh' }
   | { page: 'san-luong-du-an'; id: string; tab: OutputTab }
   | { page: 'hieu-qua' }
   | { page: 'hieu-qua-du-an'; id: string }
@@ -199,6 +203,7 @@ export function parseRoute(hash: string): Route {
     const withTab = (r: Extract<Route, { page: 'tien-do-du-an' }>, tab: string | undefined): Route => (isTaskTab(tab) && r.taskId ? { ...r, taskTab: tab } : r);
     // M12-11: thẻ Lịch sử chỉnh của một bản tiến độ: du-an/<dự án>/tien-do/<bản tiến độ>/lich-su-chinh.
     if (parts[3] && parts[4] === 'lich-su-chinh') return { page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3], taskId: null, boardTab: 'lich-su-chinh' };
+    if (parts[3] && (parts[4] === 'nhin-truoc' || parts[4] === 'de-xuat-dich')) return { page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3], taskId: null, boardTab: parts[4] };
     if (parts[3] === 'viec') return withTab({ page: 'tien-do-du-an', id: parts[1], scheduleId: null, taskId: parts[4] ?? null }, parts[5]);
     return withTab({ page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3] ?? null, taskId: parts[4] === 'viec' && parts[5] ? parts[5] : null }, parts[6]);
   }
@@ -211,6 +216,9 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'so-dau-ky') return { page: 'so-dau-ky-du-an', id: parts[1] };
   if (parts[0] === 'hieu-qua') return { page: 'hieu-qua' };
   if (parts[0] === 'so-dau-ky' && parts[1] === 'nhap-excel') return { page: 'so-dau-ky-nhap-excel' };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'nhap-du-toan') return { page: 'nhap-du-toan', id: parts[1] };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'lo-vat-tu') return { page: 'lo-vat-tu', id: parts[1] };
+  if (parts[0] === 'nhan-qr' && parts[1]) return { page: 'nhan-qr', token: decodeURIComponent(parts.slice(1).join('/')) };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'chi-phi') return { page: 'chi-phi-du-an', id: parts[1], tab: isCostTab(parts[3]) ? parts[3] : 'du-toan-thuc-te' };
   // M5-3: dòng tiền theo dự án — thẻ (ba mốc, hóa đơn, thu chi, công nợ, liên danh, dự báo) rồi tới hợp đồng đang chọn.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'dong-tien') return { page: 'dong-tien-du-an', id: parts[1], tab: isCashflowTab(parts[3]) ? parts[3] : 'tong-hop', contractId: parts[4] ?? null };
@@ -422,6 +430,7 @@ export function parseRoute(hash: string): Route {
   // M21-10b: năng suất – danh mục toàn công ty — nang-suat/<thẻ>[/<mã bộ số liệu tham khảo cần mở>].
   if (parts[0] === 'nang-suat') return { page: 'nang-suat-danh-muc', tab: isCatalogTab(parts[1]) ? parts[1] : 'loai-cong-viec', id: isCatalogTab(parts[1]) ? (parts[2] ?? null) : null };
   // M8-5: quản trị — người dùng, tài khoản ngoài, nhật ký truy cập.
+  if (parts[0] === 'ma-dinh-danh') return { page: 'ma-dinh-danh' };
   if (parts[0] === 'quan-tri') return { page: 'quan-tri', tab: isAdminTab(parts[1]) ? parts[1] : 'nguoi-dung' };
   // M26-5: dự án mẫu — danh sách, chi tiết (cây, khối lượng, hồ sơ), tạo dự án theo bước.
   if (parts[0] === 'du-an-mau' && parts[1] && parts[2] === 'tao') return { page: 'tao-tu-mau', id: parts[1] };

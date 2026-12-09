@@ -29,6 +29,7 @@ import {
   looksLikeXml, MAX_IMPORT_TASKS, MAX_SCHEDULE_IMPORT_BYTES, parseMspXml, parseScheduleSheets, SCHEDULE_FIELDS, SCHEDULE_HEADERS, ScheduleFileError, writeScheduleXlsx,
   type ImportedSchedule, type ScheduleColumnMapping, type ScheduleExportRow,
 } from './schedule-import-files.js';
+import { looksLikeMpp, looksLikeXer, MPP_REFUSAL, parseXer } from './xer-parser.js';
 import { cyclicNodes, planImport, type ExistingTask, type ImportPlan } from './schedule-import-plan.js';
 import { assertScheduleEditable } from './schedule.controller.js';
 import { currentBoq, normalizeTree, scheduleOr404, scheduleView } from './schedule-queries.js';
@@ -233,7 +234,9 @@ export class ScheduleImportController {
   private async read(file: UploadedFileBlob | undefined, fields: z.infer<typeof ImportFields>): Promise<ImportedSchedule> {
     if (!file?.buffer?.length) throw new BadRequestException('Chưa gửi tệp tiến độ (trường "tep").');
     try {
+      if (looksLikeMpp(file.buffer) || file.originalname.toLowerCase().endsWith('.mpp')) throw new ScheduleFileError(MPP_REFUSAL);
       if (looksLikeXml(file.buffer)) return parseMspXml(file.buffer);
+      if (looksLikeXer(file.buffer) || file.originalname.toLowerCase().endsWith('.xer')) return parseXer(file.buffer);
       let mapping: ScheduleColumnMapping | undefined;
       if (fields.banGhep) {
         let raw: unknown;

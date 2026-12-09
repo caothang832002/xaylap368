@@ -104,6 +104,9 @@ export interface ProgressTask {
   cap: number;
   loai: TaskKind;
   gang: boolean;
+  /** Đường găng do CPM tính. Thiếu thì không tô (máy chủ cũ). */
+  gangTinh?: boolean;
+  duThoiGianNgay?: number | null;
   hangMucId: string | null;
   batDau: string;
   ketThuc: string;
@@ -153,7 +156,7 @@ export interface Progress {
   moTaKieuSo?: string;
   xemDuocTien?: boolean;
   nguong: { chamVangDiem: number; chamDoDiem: number };
-  tongHop: { tyLeThucTePhanVan: number; tyLeKeHoachPhanVan: number; chenhLechPhanVan: number; soViecCham: number; soViecChamDo: number; soMocNguyCoTre: number };
+  tongHop: { tyLeThucTePhanVan: number; tyLeKeHoachPhanVan: number; chenhLechPhanVan: number; soViecCham: number; soViecChamDo: number; soMocNguyCoTre: number; soViecDuongGang?: number };
   congViec: ProgressTask[];
   phuThuocViPham: { id: string; viecTruocId: string; viecTruoc: string; viecSauId: string; viecSau: string }[];
   canhBao: string[];
@@ -293,8 +296,8 @@ export function ganttBars(tasks: readonly ProgressTask[], range: GanttRange, sca
     return {
       id: t.id, row, kind: t.loai, x: x(t.batDau), width, doneWidth: Math.round((width * t.tyLeThucTePhanVan) / 100) / 100,
       baseline: t.baselineBatDau && t.baselineKetThuc ? { x: x(t.baselineBatDau), width: t.loai === 'MOC' ? 0 : span(t.baselineBatDau, t.baselineKetThuc) } : null,
-      tone: delayTone(t), critical: t.gang,
-      title: `${t.ma} ${t.ten}: ${t.loai === 'MOC' ? formatDate(t.batDau) : `${formatDate(t.batDau)} – ${formatDate(t.ketThuc)}`}, thực tế ${formatRateBp(t.tyLeThucTePhanVan)}, kế hoạch ${formatRateBp(t.tyLeKeHoachPhanVan)}${delay ? `, ${delay.toLowerCase()}` : ''}`,
+      tone: delayTone(t), critical: t.gangTinh ?? t.gang,
+      title: `${t.ma} ${t.ten}: ${t.loai === 'MOC' ? formatDate(t.batDau) : `${formatDate(t.batDau)} – ${formatDate(t.ketThuc)}`}, thực tế ${formatRateBp(t.tyLeThucTePhanVan)}, kế hoạch ${formatRateBp(t.tyLeKeHoachPhanVan)}${t.gangTinh ? ', đường găng' : ''}${t.gang && t.gangTinh === false ? ', cờ găng trong tệp' : ''}${delay ? `, ${delay.toLowerCase()}` : ''}`,
     };
   });
 }
@@ -380,7 +383,7 @@ export const IMPORT_FIELDS: [ImportField, string, boolean][] = [
 
 export interface ImportPreview {
   tep: string;
-  loai: 'MSP_XML' | 'EXCEL';
+  loai: 'MSP_XML' | 'EXCEL' | 'XER';
   trangTinh?: string;
   cacTrangTinh?: string[];
   dongTieuDe?: number;
@@ -428,7 +431,7 @@ export interface ImportResult {
 
 export interface ImportRecord {
   id: string;
-  loai: 'MSP_XML' | 'EXCEL';
+  loai: 'MSP_XML' | 'EXCEL' | 'XER';
   tep: string;
   tepId: string | null;
   soThem: number;
@@ -442,7 +445,7 @@ export interface ImportRecord {
 
 export const ACTION_LABELS: Record<ImportPreview['congViec'][number]['hanhDong'], string> = { THEM: 'Thêm mới', SUA: 'Sửa', GIU_NGUYEN: 'Không đổi' };
 export const ACTION_TONE: Record<ImportPreview['congViec'][number]['hanhDong'], Tone> = { THEM: 'dat', SUA: 'cho', GIU_NGUYEN: 'nhap' };
-export const FILE_KIND_LABELS: Record<ImportPreview['loai'], string> = { MSP_XML: 'Microsoft Project (XML)', EXCEL: 'Excel theo mẫu' };
+export const FILE_KIND_LABELS: Record<ImportPreview['loai'], string> = { MSP_XML: 'Microsoft Project (XML)', EXCEL: 'Excel theo mẫu', XER: 'Primavera (.xer)' };
 
 /** Việc trước dạng "3FS+2" như trong tệp mẫu (số dòng của việc trước, kiểu, độ trễ ngày làm việc). */
 export function predecessorText(links: ImportPreview['congViec'][number]['viecTruoc']): string {
@@ -717,7 +720,7 @@ export interface ScheduleChangeRow {
   id: string;
   taskKey: string;
   tenCongViec: string;
-  kieu: 'KEO_THA' | 'SUA_FORM' | 'NHAP_TEP';
+  kieu: 'KEO_THA' | 'SUA_FORM' | 'NHAP_TEP' | 'DE_XUAT_DICH';
   cu: { batDau: string; ketThuc: string; thoiLuongNgay: number | null };
   moi: { batDau: string; ketThuc: string; thoiLuongNgay: number | null };
   lyDo: string | null;
@@ -727,7 +730,7 @@ export interface ScheduleChangeRow {
   luc: string;
 }
 
-export const CHANGE_KIND_LABELS: Record<ScheduleChangeRow['kieu'], string> = { KEO_THA: 'Kéo thả trên Gantt', SUA_FORM: 'Sửa bằng form', NHAP_TEP: 'Nhập tệp' };
+export const CHANGE_KIND_LABELS: Record<ScheduleChangeRow['kieu'], string> = { KEO_THA: 'Kéo thả trên Gantt', SUA_FORM: 'Sửa bằng form', NHAP_TEP: 'Nhập tệp', DE_XUAT_DICH: 'Duyệt đề xuất dời việc kế tiếp' };
 
 /** "02/11/2026 – 14/11/2026 (12 ngày)"; mốc chỉ một ngày. */
 export function rangeText(r: { batDau: string; ketThuc: string; thoiLuongNgay?: number | null }, kind?: TaskKind): string {

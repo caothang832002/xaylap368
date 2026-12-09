@@ -153,6 +153,11 @@ Tệp `m21-san-luong-hieu-qua.json`, nạp **qua API** bằng đúng vai trò t�
 - **Hồ sơ pháp lý dự án cố ý dở dang**: có ngày thông báo người lao động, chưa có hồ sơ đánh giá tác động (PL-44), quy chế, biển báo (PL-70) — để thấy cảnh báo vàng ở Quản trị → Camera → Pháp lý dự án. Không chặn camera, không bật quy tắc nào.
 - Bí mật của máy phân tích giả lập chỉ dùng trong lần nạp, không in ra; muốn gửi thêm sự kiện bằng bộ giả lập dòng lệnh (`npm run camera:gia-lap -w app/server`, kịch bản ngắn sẵn có dùng đúng mã máy và camera này) thì đổi khóa ở Quản trị → Camera để lấy bí mật mới. Bài kiểm thử: `tests/server/fake-camera-load.test.ts`.
 
+## Dự toán Excel giả lập Eta và GXD (`docs/71`, PL-51)
+
+- `du-toan/eta-gia-lap.xlsx` và `du-toan/gxd-gia-lap.xlsx`: bố cục tự soạn để thử trang Nhập dự toán Excel. **Không phải** tệp xuất thật của Eta hay GXD. Phải đối chiếu lại khi có tệp đã xóa thông tin nhạy cảm.
+- Có mã định mức, tên công việc, đơn vị, khối lượng và đơn giá. Không có số hợp đồng, mã số thuế hay tài khoản thật.
+
 ## An toàn — huấn luyện và thẻ (`docs/56` mục 3.6, 6.1, việc M23-10b)
 
 - `m23-an-toan.json`: viết tay, kết quả cố định. Nạp **qua API** cùng lệnh `npm run seed:gia-lap -w app/server` (tắt bằng `SEED_AN_TOAN=khong`), cho công nhân giả lập `GL-CN-01`…`06` của bộ toàn chuỗi (phần nhân công – máy, cần nạp trước). Tài khoản `gl-can-bo-an-toan` đã có thì bỏ qua cả bộ; chưa có công nhân giả lập thì bỏ qua, không tạo gì.
