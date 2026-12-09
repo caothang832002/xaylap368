@@ -276,12 +276,23 @@ a.bo-cuc-menu-muc.active:hover {
   position: relative;
 }
 
+/* Ô tệp bị cắt để khỏi tràn ngang. Vòng tiêu điểm vẽ trên nút, cùng kiểu :focus-visible toàn cục. */
+.chu-ky-so-chon:focus-within {
+  outline: 2px solid var(--mau-nhan);
+  outline-offset: 2px;
+}
+
 .chu-ky-so-tep {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+.chu-ky-so-tep:focus,
+.chu-ky-so-tep:focus-visible {
+  outline: none;
 }
 
 .bo-cuc-dong-bo {
