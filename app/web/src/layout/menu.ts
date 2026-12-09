@@ -135,6 +135,8 @@ export const MENU: MenuGroup[] = [
     items: [
       { id: 'nhat-ky', label: 'Nhật ký', icon: NotebookPen, path: project('/nhat-ky'), pages: ['nhat-ky-du-an', 'lap-nhat-ky', 'nhat-ky', 'dinh-chinh-nhat-ky'], needsProject: true, mobile: true, externalRoles: EXTERNAL_SUPERVISION },
       { id: 'nghiem-thu', label: 'Nghiệm thu', icon: ClipboardCheck, path: project('/nghiem-thu'), pages: ['nghiem-thu-du-an', 'lap-nghiem-thu', 'nghiem-thu', 'sua-nghiem-thu'], needsProject: true, mobile: true, externalRoles: EXTERNAL_SUPERVISION },
+      // docs/72: hồ sơ thông minh — không đưa lên thanh dưới điện thoại để khỏi đẩy Nghiệm thu ra khỏi năm ô.
+      { id: 'ho-so-thong-minh', label: 'Hồ sơ thông minh', icon: ListChecks, path: project('/ho-so-thong-minh'), pages: ['ho-so-thong-minh'], needsProject: true },
       // M12-4 (docs/48 mục 6.1): tiến độ thi công của dự án đang chọn — cây công việc, Gantt, % thực tế so với kế hoạch. Ai xem được
       // dự án thì xem được (không có số tiền); tài khoản ngoài chưa được mở (M12-12). Trên điện thoại mở từ nút "Thêm".
       // M13-3 (docs/49 mục 6.1): chấm công của dự án đang chọn — người lập, duyệt, xem chấm công thấy; trên điện thoại mở từ nút
@@ -331,6 +333,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'chat-luong':
     case 'cong-cu':
     case 'nghiem-thu-du-an':
+    case 'ho-so-thong-minh':
     case 'lap-nghiem-thu':
     case 'thanh-toan-du-an':
     case 'dong-tien-du-an':

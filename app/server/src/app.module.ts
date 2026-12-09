@@ -52,6 +52,7 @@ import { ContractsController } from './contracts/contracts.controller.js';
 import { RegimeController } from './contracts/regime.controller.js';
 import { VersionsController } from './contracts/versions.controller.js';
 import { DiaryController } from './diary/diary.controller.js';
+import { UniqueController } from './unique/unique.controller.js';
 import { WeatherController } from './diary/weather.controller.js';
 import { StopOrdersController } from './diary/stop-orders.controller.js';
 import { GuaranteesController } from './guarantees/guarantees.controller.js';
@@ -272,6 +273,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ForecastController, // M22-2: dự báo tiến độ, chi phí; chụp hằng tuần; bản tin sáng
     AssistantController, // M22-4: trợ lý hỏi đáp — công cụ đọc số liệu, kế hoạch, kiểm số, vết
     DiaryController,
+    UniqueController, // docs/72: nói một lần ra giấy tờ, soi hồ sơ, đèn kiểm tra, vốn năm, gia hạn, luật đổi, lịch mưa, sổ tay nghiệm thu
     WeatherController, // docs/70, PL-01: gợi ý thời tiết nhật ký từ tọa độ công trường
     StopOrdersController,
     AiController,

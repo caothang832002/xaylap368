@@ -872,6 +872,14 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'DrawingPin.createdById',
   'DrawingPin.assigneeUserId',
   'InboundEInvoice.createdById',
+  // docs/72 (PL-17, CHUA-DOI-CHIEU): người lưu kế hoạch vốn năm, mốc cơ quan, chuyển tiếp luật,
+  // sổ tay nghiệm thu, bộ hồ sơ gia hạn và gợi ý việc mưa — vết kiểm soát, giữ.
+  'PublicCapitalPlan.updatedById',
+  'AgencyPaymentMark.updatedById',
+  'LawTransition.updatedById',
+  'AcceptanceHandbookRule.updatedById',
+  'ExtensionBundle.createdById',
+  'RainWorkMark.updatedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

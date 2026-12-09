@@ -43,6 +43,7 @@ import {
 } from '../diary/model';
 import { CameraTodayPhotos } from '../camera/TodayPhotos';
 import { diaryQueue, type DiaryDraft, type DiaryQueue, type DraftPhoto } from '../diary/queue';
+import { VoicePackCard } from '../diary/VoicePackCard';
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import { formatDate, label } from '../format';
 import { shiftCode, shiftName, shiftOptions, useShifts } from '../shifts';
@@ -428,6 +429,13 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
             </>
           )}
         />
+      </Section>
+
+      <Section title="Nói một lần, ra đủ giấy">
+        <details>
+          <summary>Mở phần soạn nhật ký và phiếu yêu cầu từ lời nói</summary>
+          <VoicePackCard projectId={projectId} hopDongId={content.hopDongId} />
+        </details>
       </Section>
 
       <Section title="Ghi chú chung, diễn biến trong ngày">

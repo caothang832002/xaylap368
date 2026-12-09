@@ -18,6 +18,15 @@ export interface AiFunction {
 
 export const AI_FUNCTIONS: readonly AiFunction[] = [
   {
+    ma: 'NHAT_KY_GOI_GIAY',
+    ten: 'Nói một lần, soạn nhật ký đủ mục và phiếu yêu cầu nghiệm thu',
+    phanHe: 'M2 — Nhật ký thi công',
+    mucDich: 'Từ một đoạn lời nói tiếng Việt, đề xuất nhật ký theo các mục mô tả ở Phụ lục IIa Nghị định 207/2026 (điều kiện thi công, nhân lực, thiết bị, công việc và khối lượng, sự cố, kiến nghị) và phiếu yêu cầu nghiệm thu nháp. CHUA-DOI-CHIEU: cần luật sư đối chiếu mẫu.',
+    duLieuDauVao: 'Đoạn chữ người lập đọc hoặc dán. Nếu đã cấu hình dịch vụ nhận dạng thì có thể gửi âm thanh; không có khóa thì không gửi đi đâu. Không gửi đơn giá.',
+    nguoiQuyetDinh: 'Người lập xem lại từng ô rồi mới bấm lưu nháp. Dòng còn nhãn AI đề xuất thì chưa gửi xác nhận được (PL-18). Phiếu yêu cầu chỉ tạo khi người lập chọn lưu phiếu.',
+    luuVet: 'Bảng AiProposal chức năng NHAT_KY_GOI_GIAY: chữ đầu vào (không lưu file âm thanh), bản máy soạn, người yêu cầu, có gọi dịch vụ ngoài không.',
+  },
+  {
     ma: 'NHAT_KY_TACH_LOI_NOI',
     ten: 'Tách lời nói, ghi chú thành dòng công việc và sự việc của nhật ký thi công',
     phanHe: 'M2 — Nhật ký thi công',

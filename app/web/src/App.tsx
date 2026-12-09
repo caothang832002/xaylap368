@@ -27,6 +27,7 @@ import { clearCachedLists } from './diary/cache';
 import { AppShell } from './layout/AppShell';
 import { DiaryDetailPage } from './pages/DiaryDetailPage';
 import { DiaryCorrectionPage, DiaryEditPage } from './pages/DiaryEditPage';
+import { UniquePage } from './pages/UniquePage';
 import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { DossierProjectPage } from './pages/DossierPage';
 import { ProjectDossierPage } from './pages/ProjectDossierPage';
@@ -252,6 +253,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {/* M8-7: tài khoản ngoài dùng trang dự án, trang hợp đồng rút gọn (chỉ gọi các đường dẫn máy chủ đã mở cho họ). */}
       {route.page === 'chi-tiet-du-an' && (!meKnown ? <Skeleton /> : external ? <ExternalProjectPage projectId={route.id} me={me} /> : <ProjectDetailPage id={route.id} />)}
       {route.page === 'nhat-ky-du-an' && page && <DiaryProjectPage projectId={route.id} tab={route.tab} external={external} />}
+      {route.page === 'ho-so-thong-minh' && page && <UniquePage projectId={route.id} tab={route.tab} />}
       {route.page === 'lap-nhat-ky' && page && <DiaryEditPage projectId={route.id} syncKey={route.key} />}
       {route.page === 'nhat-ky' && page && <DiaryDetailPage id={route.id} external={external} />}
       {route.page === 'dinh-chinh-nhat-ky' && page && <DiaryCorrectionPage id={route.id} />}

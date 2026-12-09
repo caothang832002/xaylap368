@@ -17,20 +17,6 @@ jobs:
   kiem-thu:
     name: Kiểu, build và kiểm thử
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: xaylap368
-          POSTGRES_PASSWORD: matkhau_thu_nghiem
-          POSTGRES_DB: xaylap368_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U xaylap368"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     env:
       # Cơ sở dữ liệu chỉ dùng cho kiểm thử, không chứa dữ liệu thật.
       DATABASE_URL: postgresql://xaylap368:matkhau_thu_nghiem@localhost:5432/xaylap368_test
@@ -42,10 +28,38 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # PostgreSQL khởi động sau khi kiểm kiểu và build. Khi cơ sở dữ liệu chạy cùng lúc,
+      # heap của tsc giao diện bị kẹt khoảng 4 GB và tiến trình hết bộ nhớ.
       - name: Kiểm tra kiểu
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Khởi động cơ sở dữ liệu
+        run: |
+          # pg_isready không chỉ host thì dùng socket Unix. Ảnh Postgres trả lời socket đó
+          # bằng máy chủ tạm lúc khởi tạo, khi cổng TCP còn đóng, rồi mới khởi động lại.
+          # Chờ đúng TCP 127.0.0.1 — đường mà migration và kiểm thử sẽ nối.
+          docker run -d --name pg-thu \
+            -e POSTGRES_USER=xaylap368 \
+            -e POSTGRES_PASSWORD=matkhau_thu_nghiem \
+            -e POSTGRES_DB=xaylap368_test \
+            -p 5432:5432 \
+            --health-cmd "pg_isready -h 127.0.0.1 -U xaylap368 -d xaylap368_test" \
+            --health-interval 2s \
+            --health-timeout 2s \
+            --health-retries 20 \
+            postgres:16-alpine
+          status=""
+          for i in $(seq 1 40); do
+            status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' pg-thu)
+            if [ "$status" = "healthy" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs pg-thu || true
+          echo "PostgreSQL không sẵn sàng (trạng thái: ${status:-không rõ})"
+          exit 1
       - name: Áp dụng migration
         run: npm run db:deploy -w app/server
       - name: Kiểm thử
