@@ -22,6 +22,7 @@ import { formatDate } from '../format';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 import { DrawingCatalogView, FollowControl, NewDrawingNotice, RevisionCompare, RevisionFiles, UnacknowledgedCard, WatchersCard } from './DrawingCatalog';
+import { DrawingPins } from './DrawingPins';
 import { Files, options, ReasonAction, useAccess, useWbsOptions, WbsSelect } from './FieldworkPage';
 
 const dateTime = (value: string | null) => (value ? `${formatDate(value)} ${new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '—');
@@ -697,7 +698,7 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
           {d.phienBan.length === 0 && <p className="ui-chu-phu">Chưa có phiên bản nào. Thêm phiên bản thiết kế kèm tệp bản vẽ.</p>}
           <div className="ui-ds-the">
             {d.phienBan.map((r) => (
-              <RevisionCard key={r.id} rev={r} canEdit={canEdit} canApprove={canApprove} isMine={access.isMe(r.nguoiLapId)} onDone={done} />
+              <RevisionCard key={r.id} projectId={projectId} rev={r} canEdit={canEdit} canApprove={canApprove} isMine={access.isMe(r.nguoiLapId)} onDone={done} />
             ))}
           </div>
           <RevisionCompare revisions={d.phienBan.map((r) => ({ id: r.id, thuTu: r.thuTu, kyHieu: r.kyHieu, trangThai: r.trangThai }))} />
@@ -714,7 +715,7 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
   );
 }
 
-function RevisionCard({ rev, canEdit, canApprove, isMine, onDone }: { rev: Revision; canEdit: boolean; canApprove: boolean; isMine: boolean; onDone: () => void }) {
+function RevisionCard({ projectId, rev, canEdit, canApprove, isMine, onDone }: { projectId: string; rev: Revision; canEdit: boolean; canApprove: boolean; isMine: boolean; onDone: () => void }) {
   const [form, setForm] = useState<ApproveForm>(EMPTY_APPROVE_FORM);
   const set = (change: Partial<ApproveForm>) => setForm((f) => ({ ...f, ...change }));
   const name = `${DRAWING_KIND_LABELS[rev.loai] ?? rev.loai} ${rev.kyHieu}`;
@@ -742,6 +743,7 @@ function RevisionCard({ rev, canEdit, canApprove, isMine, onDone }: { rev: Revis
       {rev.trangThai === 'HUY' && <Notice passive>Phiên bản đã hủy. Lý do: {rev.lyDoHuy ?? '—'}</Notice>}
       <Files title={`Tệp bản vẽ của ${name} (${rev.soTep})`} entityType="DrawingRevision" entityId={rev.id} canAdd={canEdit && rev.trangThai === 'NHAP'} addLabel={`Chọn tệp bản vẽ của ${name}`} onChange={onDone} />
       {rev.soTep > 0 && <RevisionFiles revisionId={rev.id} label={rev.kyHieu} approved={rev.trangThai === 'DA_DUYET'} canAck onAck={onDone} />}
+      <DrawingPins projectId={projectId} revisionId={rev.id} label={rev.kyHieu} />
       {rev.trangThai === 'DA_DUYET' && <p className="ui-chu-phu ui-chu-nho">Bản đã duyệt giữ nguyên: không sửa, không thêm tệp. Cần thay đổi thì lập phiên bản mới.</p>}
       {rev.trangThai === 'NHAP' && canApprove && (
         rev.nguoiLapKhongTuDuyet ? (
