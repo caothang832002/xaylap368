@@ -24,6 +24,18 @@ function norm(value: string): string {
   return value.normalize('NFC').trim().toLocaleLowerCase('vi');
 }
 
+/** Gộp dòng mới vào danh sách đang có theo tên. Không xóa dòng người dùng không gửi lại. */
+export function mergeHandbookTests(existing: readonly HandbookTest[], incoming: readonly HandbookTest[]): HandbookTest[] {
+  const merged = existing.map((row) => ({ ...row }));
+  for (const item of incoming) {
+    const key = norm(item.ten);
+    const index = merged.findIndex((row) => norm(row.ten) === key);
+    if (index >= 0) merged[index] = { ...item };
+    else merged.push({ ...item });
+  }
+  return merged;
+}
+
 /** Đếm phiếu đã có theo tên gần đúng (tên phiếu chứa tên yêu cầu hoặc ngược lại). */
 export function handbookGap(required: readonly HandbookTest[] | null, done: readonly { ten: string }[]): { coQuyTac: boolean; du: boolean | null; dong: HandbookGapRow[]; ghiChuPhapLy: string } {
   if (!required || required.length === 0) {

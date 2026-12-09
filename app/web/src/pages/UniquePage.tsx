@@ -223,7 +223,8 @@ function HandbookView({ data, projectId, canEdit, onSaved, onError }: { data: un
           <TextInput label="Mã việc" value={code} onChange={(event) => setCode(event.target.value)} />
           <TextInput label="Tên việc" value={name} onChange={(event) => setName(event.target.value)} />
           <TextInput label="Tên thí nghiệm cần có" value={testName} onChange={(event) => setTestName(event.target.value)} />
-          <Button variant="chinh" onClick={() => void save()}>Lưu dòng sổ tay</Button>
+          <Button variant="chinh" onClick={() => void save()}>Thêm thí nghiệm vào sổ tay</Button>
+          <p className="ui-chu-phu ui-chu-nho">Dòng đã có giữ nguyên. Gửi lại cùng tên thì chỉ sửa dòng đó.</p>
         </div>
       )}
     </section>

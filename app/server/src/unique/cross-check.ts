@@ -60,11 +60,13 @@ export interface CrossCheckInput {
   ngayCoGiao: readonly string[];
 }
 
-const HEAVY_RAIN = /mưa to|mưa lớn|mưa rào|mưa rất to|dông|mưa đá/iu;
+const HEAVY_RAIN = /mưa rất to|mưa to|mưa lớn|mưa rào|dông|mưa đá/iu;
+const NEGATED_RAIN = /(?:không có|không|chưa|chẳng)\s+(?:mưa rất to|mưa to|mưa lớn|mưa rào|mưa đá|dông)/giu;
 const CONCRETE = /đổ\s+bê\s*tông|đổ\s+bt(?![\p{L}\d])/iu;
 
+/** "không mưa to" không tính là mưa. Câu còn chỗ mưa thật (sau khi bỏ cụm phủ định) thì vẫn tính. */
 export function isHeavyRainText(text: string): boolean {
-  return HEAVY_RAIN.test(text);
+  return HEAVY_RAIN.test(text.replace(NEGATED_RAIN, ' '));
 }
 
 export function isConcretePour(text: string): boolean {

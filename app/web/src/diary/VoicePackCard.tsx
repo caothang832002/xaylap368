@@ -12,6 +12,7 @@ interface PackLine {
 }
 interface VoicePack {
   dieuKienThiCong: string | null;
+  thoiTiet: { sang: string | null; chieu: string | null; dem: string | null };
   nhanLuc: { ten: string; soLuong: string }[];
   thietBi: { ten: string; soLuong: string }[];
   congViec: PackLine[];
@@ -67,7 +68,7 @@ export function VoicePackCard({ projectId, hopDongId }: { projectId: string; hop
         hopDongId: hopDongId || null,
         luuPhieu: Boolean(pack.phieuYeuCauNghiemThu && hopDongId),
         dieuKienThiCong: pack.dieuKienThiCong,
-        thoiTiet: { sang: pack.dieuKienThiCong, chieu: null, dem: null },
+        thoiTiet: pack.thoiTiet,
         nhanLuc: pack.nhanLuc,
         thietBi: pack.thietBi,
         congViec: pack.congViec,

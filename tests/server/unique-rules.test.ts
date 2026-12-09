@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { forecastCapital, fiscalYearEnd } from '../../app/server/src/unique/capital.js';
 import { crossCheck, isConcretePour, isHeavyRainText } from '../../app/server/src/unique/cross-check.js';
 import { draftExtensionLetter } from '../../app/server/src/unique/extension-letter.js';
-import { handbookGap } from '../../app/server/src/unique/handbook.js';
+import { handbookGap, mergeHandbookTests } from '../../app/server/src/unique/handbook.js';
 import { mapLawChanges } from '../../app/server/src/unique/law-map.js';
 import { forecastDaysFromHourly, isHeavyRainCode, rainWarnings, suggestRainCode, taskFearsRain } from '../../app/server/src/unique/rain-schedule.js';
 import { inspectionReadiness } from '../../app/server/src/unique/readiness.js';
@@ -58,6 +58,8 @@ describe('docs/72: soi hồ sơ khớp ngày', () => {
   it('bắt thiếu nhật ký, thí nghiệm sau nghiệm thu, đổ bê tông ngày mưa, người ký vắng, chưa có vé giao', () => {
     expect(isHeavyRainText('Mưa rào lúc 14 giờ')).toBe(true);
     expect(isHeavyRainText('Mưa phùn')).toBe(false);
+    expect(isHeavyRainText('không mưa to')).toBe(false);
+    expect(isHeavyRainText('không mưa to nhưng chiều mưa rào')).toBe(true);
     expect(isConcretePour('Đổ bê tông mố M1')).toBe(true);
     const result = crossCheck({
       bienBan: [record],
@@ -144,5 +146,9 @@ describe('docs/72: gia hạn, luật đổi, lịch mưa, sổ tay', () => {
     const gap = handbookGap([{ ten: 'Đầm nén', soLanToiThieu: 2, saiSoGhiChu: 'Xem chỉ dẫn' }], [{ ten: 'Phiếu đầm nén hiện trường' }]);
     expect(gap.du).toBe(false);
     expect(gap.dong[0]).toMatchObject({ can: 2, co: 1, saiSoGhiChu: 'Xem chỉ dẫn' });
+    expect(mergeHandbookTests(
+      [{ ten: 'Đầm nén', soLanToiThieu: 2, saiSoGhiChu: null }, { ten: 'Cường độ', soLanToiThieu: 1, saiSoGhiChu: null }],
+      [{ ten: 'Độ chặt', soLanToiThieu: 1, saiSoGhiChu: 'Xem chỉ dẫn' }],
+    ).map((row) => row.ten)).toEqual(['Đầm nén', 'Cường độ', 'Độ chặt']);
   });
 });

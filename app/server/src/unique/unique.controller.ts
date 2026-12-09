@@ -10,6 +10,7 @@ import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { changeNumber, noticeDueDate } from '../changes/changes-calc.js';
+import { entrySights } from '../correspondence/access.js';
 import { changeConfig } from '../changes/changes.controller.js';
 import { deadlinesConfig } from '../deadlines/deadlines-queries.js';
 import { equipmentEligibility, insuranceCoverage, latestInspections } from '../deadlines/deadlines-calc.js';
@@ -26,7 +27,7 @@ import { projectCalendar } from '../schedule/schedule-queries.js';
 import { forecastCapital } from './capital.js';
 import { crossCheck, isConcretePour, isHeavyRainText, isMaterialLayer } from './cross-check.js';
 import { DELAY_REASON_LABEL, draftExtensionLetter, type DelayReason } from './extension-letter.js';
-import { handbookGap, type HandbookTest } from './handbook.js';
+import { handbookGap, mergeHandbookTests, type HandbookTest } from './handbook.js';
 import { mapLawChanges, type ContractRegimeRow } from './law-map.js';
 import { forecastDaysFromHourly, forecastUrl, rainWarnings, RAIN_LEGAL_NOTE, suggestRainCode, type ForecastDay } from './rain-schedule.js';
 import { inspectionReadiness } from './readiness.js';
@@ -161,11 +162,24 @@ export class UniqueController {
       ngay: zDate.optional(),
     }), body);
 
+    const setting = await scoped.projectAiSetting.findUnique({ where: { projectId } });
+    const allowExternal = setting?.allowExternal ?? false;
     let vanBan = input.vanBan?.trim() ?? '';
     let nhanDang = { vanBan: vanBan || null, loi: null as string | null, daGoiDichVu: false };
     if (!vanBan && input.amThanh) {
-      nhanDang = await transcribeVietnamese(input.amThanh, input.kieuAmThanh || 'audio/webm');
-      vanBan = nhanDang.vanBan ?? '';
+      // PL-17: âm thanh chỉ rời máy chủ khi dự án đã bật gửi dữ liệu ra ngoài. Không có cờ thì không gọi dịch vụ.
+      if (!allowExternal || !speechConfig()) {
+        nhanDang = {
+          vanBan: null,
+          loi: allowExternal
+            ? 'Chưa cấu hình dịch vụ nhận dạng giọng nói. Hãy dùng micro của trình duyệt hoặc dán chữ.'
+            : 'Dự án chưa bật cho phép gửi dữ liệu ra ngoài (PL-17). Hãy dùng micro của trình duyệt hoặc dán chữ, không gửi âm thanh.',
+          daGoiDichVu: false,
+        };
+      } else {
+        nhanDang = await transcribeVietnamese(input.amThanh, input.kieuAmThanh || 'audio/webm');
+        vanBan = nhanDang.vanBan ?? '';
+      }
     }
     if (!vanBan) {
       return { deXuatId: null, goi: null, nhanDang, daCauHinhNhanDang: speechConfig() !== null };
@@ -184,8 +198,6 @@ export class UniqueController {
       }
     }
     const wbsNodes = await scoped.wbsNode.findMany({ where: { projectId }, select: { id: true, name: true } });
-    const setting = await scoped.projectAiSetting.findUnique({ where: { projectId } });
-    const allowExternal = setting?.allowExternal ?? false;
     const coDuLieuNhanSu = allowExternal ? await hrDataMentioned(this.prisma, vanBan) : false;
     let provider: AiProvider = resolveAiProvider(allowExternal, { coDuLieuNhanSu });
     let proposal: DiaryProposal;
@@ -258,7 +270,7 @@ export class UniqueController {
           shiftCode: ca.shiftCode,
           authorId: me.userId,
           syncKey: input.khoaDongBo,
-          weatherMorning: blank(input.thoiTiet?.sang) ?? blank(input.dieuKienThiCong),
+          weatherMorning: blank(input.thoiTiet?.sang) ?? (blank(input.thoiTiet?.chieu) || blank(input.thoiTiet?.dem) ? null : blank(input.dieuKienThiCong)),
           weatherAfternoon: blank(input.thoiTiet?.chieu),
           weatherNight: blank(input.thoiTiet?.dem),
           generalNote: 'Soạn từ lời nói. Cần người lập xem lại từng dòng trước khi gửi xác nhận. CHUA-DOI-CHIEU Phụ lục IIa Nghị định 207/2026.',
@@ -274,7 +286,7 @@ export class UniqueController {
       });
       let yeuCauId: string | null = null;
       if (input.luuPhieu && input.hopDongId) {
-        const first = input.congViec[0]!;
+        const first = input.congViec.find((line) => line.khoiLuong) ?? input.congViec[0]!;
         const request = await tx.acceptanceRequest.create({
           data: {
             projectId,
@@ -309,26 +321,37 @@ export class UniqueController {
     requirePermission(me, 'DU_AN_XEM', projectId);
     const records = await scoped.acceptanceRecord.findMany({
       where: { projectId, cancelledAt: null },
-      select: { id: true, number: true, date: true, status: true, wbsNodeId: true, location: true, basisMaterialCerts: true, signatures: { select: { decision: true, onBehalf: true, userId: true, signerName: true } } },
+      select: { id: true, number: true, date: true, status: true, round: true, wbsNodeId: true, location: true, basisMaterialCerts: true, signatures: { select: { round: true, decision: true, onBehalf: true, userId: true, signerName: true } } },
       orderBy: { date: 'desc' },
-      take: 300,
     });
+    const recordDays = [...new Set(records.map((row) => row.date))];
+    const signerIds = [...new Set(records.flatMap((row) => row.signatures.filter((sign) => sign.decision === 'KY' && !sign.onBehalf && sign.round === row.round).map((sign) => sign.userId)))];
     const diaries = await scoped.siteDiary.findMany({
       where: { projectId },
       select: { id: true, date: true, weatherMorning: true, weatherAfternoon: true, weatherNight: true, workLines: { select: { description: true } } },
-      take: 500,
     });
-    const tests = await scoped.qualityTest.findMany({
-      where: { projectId, status: { not: 'HUY' } },
-      select: { id: true, number: true, wbsNodeId: true, sampledOn: true, results: { select: { resultDate: true, supersededAt: true } } },
-      take: 400,
-    });
-    const checkCount = await scoped.siteCheckIn.count({ where: { projectId } });
-    const checks = checkCount
-      ? await scoped.siteCheckIn.findMany({ where: { projectId, kind: 'VAO' }, select: { userId: true, at: true, outsideRadius: true, overrideAt: true }, orderBy: { at: 'desc' }, take: 2000 })
+    const wbsIds = [...new Set(records.map((row) => row.wbsNodeId).filter((id): id is string => Boolean(id)))];
+    const tests = wbsIds.length
+      ? await scoped.qualityTest.findMany({
+        where: { projectId, status: { not: 'HUY' }, wbsNodeId: { in: wbsIds } },
+        select: { id: true, number: true, wbsNodeId: true, sampledOn: true, results: { select: { resultDate: true, supersededAt: true } } },
+      })
       : [];
-    const notes = await scoped.deliveryNote.findMany({ where: { projectId, status: 'DA_XAC_NHAN' }, select: { date: true }, take: 400 });
-    const tickets = await scoped.deliveryTicket.findMany({ where: { projectId, status: { not: 'HUY' } }, select: { issueDay: true, receivedDay: true }, take: 400 });
+    const checkCount = await scoped.siteCheckIn.count({ where: { projectId } });
+    const earliest = recordDays.reduce<Date | null>((min, day) => (!min || day < min ? day : min), null);
+    const latest = recordDays.reduce<Date | null>((max, day) => (!max || day > max ? day : max), null);
+    const checks = checkCount && signerIds.length && earliest && latest
+      ? await scoped.siteCheckIn.findMany({
+        where: { projectId, kind: 'VAO', userId: { in: signerIds }, at: { gte: new Date(earliest.getTime() - 24 * 3600_000), lt: new Date(latest.getTime() + 48 * 3600_000) } },
+        select: { userId: true, at: true, outsideRadius: true, overrideAt: true },
+      })
+      : [];
+    const [noteMin, ticketIssueMin, ticketReceivedMin] = await Promise.all([
+      scoped.deliveryNote.aggregate({ where: { projectId, status: 'DA_XAC_NHAN' }, _min: { date: true } }),
+      scoped.deliveryTicket.aggregate({ where: { projectId, status: { not: 'HUY' } }, _min: { issueDay: true } }),
+      scoped.deliveryTicket.aggregate({ where: { projectId, status: { not: 'HUY' }, receivedDay: { not: null } }, _min: { receivedDay: true } }),
+    ]);
+    const ngayCoGiao = [noteMin._min.date, ticketIssueMin._min.issueDay, ticketReceivedMin._min.receivedDay].filter((day): day is Date => day !== null).map(iso);
     const result = crossCheck({
       bienBan: records.map((row) => ({
         id: row.id,
@@ -338,11 +361,11 @@ export class UniqueController {
         laNhap: row.status === 'NHAP',
         hangMucId: row.wbsNodeId,
         laLopVatLieu: isMaterialLayer(`${row.location ?? ''} ${row.basisMaterialCerts ?? ''}`),
-        nguoiTuKy: row.signatures.filter((sign) => sign.decision === 'KY' && !sign.onBehalf).map((sign) => ({ userId: sign.userId, ten: sign.signerName })),
+        nguoiTuKy: row.signatures.filter((sign) => sign.decision === 'KY' && !sign.onBehalf && sign.round === row.round).map((sign) => ({ userId: sign.userId, ten: sign.signerName })),
       })),
       nhatKy: diaries.map((row) => {
         const thoiTiet = [row.weatherMorning, row.weatherAfternoon, row.weatherNight].filter(Boolean).join('. ');
-        return { id: row.id, ngay: iso(row.date), thoiTiet, doBeTong: row.workLines.some((line) => isConcretePour(line.description)) || isConcretePour(thoiTiet) };
+        return { id: row.id, ngay: iso(row.date), thoiTiet, doBeTong: row.workLines.some((line) => isConcretePour(line.description)) };
       }),
       thiNghiem: tests.flatMap((row) => {
         const dates = row.results.filter((item) => !item.supersededAt && item.resultDate).map((item) => item.resultDate as Date);
@@ -351,7 +374,7 @@ export class UniqueController {
       }),
       coMat: checks.filter((row) => !row.outsideRadius || row.overrideAt).map((row) => ({ ngay: vnDay(row.at), userId: row.userId })),
       coChamCongViTri: checkCount > 0,
-      ngayCoGiao: [...notes.map((row) => iso(row.date)), ...tickets.flatMap((row) => [iso(row.issueDay), row.receivedDay ? iso(row.receivedDay) : null].filter((day): day is string => Boolean(day)))],
+      ngayCoGiao,
     });
     return { ...result, soDo: result.phatHien.filter((row) => row.muc === 'DO').length, soVang: result.phatHien.filter((row) => row.muc === 'VANG').length };
   }
@@ -491,7 +514,7 @@ export class UniqueController {
 
   // ---------------------------------------------------------------- Gia hạn
 
-  private async extensionEvidence(scoped: ScopedPrisma, projectId: string, reason: DelayReason, from: Date, to: Date) {
+  private async extensionEvidence(scoped: ScopedPrisma, me: UserContext, projectId: string, reason: DelayReason, from: Date, to: Date) {
     const diaries = await scoped.siteDiary.findMany({
       where: { projectId, date: { gte: from, lte: to } },
       select: { id: true, date: true, generalNote: true, weatherMorning: true, weatherAfternoon: true, weatherNight: true, incidents: { select: { id: true, type: true, description: true } } },
@@ -502,10 +525,23 @@ export class UniqueController {
       : 0;
     const letters = await scoped.correspondence.findMany({
       where: { projectId, OR: [{ documentDate: { gte: from, lte: to } }, { receivedDate: { gte: from, lte: to } }, { issuedDate: { gte: from, lte: to } }] },
-      select: { documentDate: true, receivedDate: true, issuedDate: true, reference: true, summary: true, direction: true },
-      take: 50,
+      select: { id: true, scope: true, projectId: true, orgUnitId: true, documentId: true, createdById: true, confidentiality: true, documentDate: true, receivedDate: true, issuedDate: true, reference: true, summary: true, direction: true },
     });
-    const rfis = await scoped.rfi.findMany({ where: { projectId, status: 'CHO_TRA_LOI' }, select: { id: true, number: true, subject: true, dueDate: true }, take: 30 });
+    const sights = await entrySights(this.prisma, me, letters);
+    const visibleLetters = letters.flatMap((row) => {
+      const sight = sights.get(row.id);
+      if (!sight) return [];
+      return [{ ...row, summary: sight.level === 'HAN_CHE' ? 'Văn bản mật' : row.summary }];
+    });
+    const periodEnd = new Date(to.getTime() + 24 * 3600_000);
+    const rfis = await scoped.rfi.findMany({
+      where: {
+        projectId,
+        status: 'CHO_TRA_LOI',
+        OR: [{ dueDate: { gte: from, lte: to } }, { createdAt: { gte: from, lt: periodEnd } }],
+      },
+      select: { id: true, number: true, subject: true, dueDate: true },
+    });
     const schedule = await scoped.schedule.findFirst({ where: { projectId, status: 'DANG_DUNG' }, orderBy: { activatedAt: 'desc' } });
     let critical: { ten: string; batDau: string; ketThuc: string }[] = [];
     if (schedule) {
@@ -528,11 +564,11 @@ export class UniqueController {
       nhatKy: diaries.map((row) => ({ ngay: iso(row.date), tomTat: blank(row.generalNote) ?? 'Có nhật ký' })),
       ngayMua: rainy,
       soAnh: photoCount,
-      vanThu: letters.map((row) => ({ ngay: iso(row.documentDate ?? row.receivedDate ?? row.issuedDate ?? from), so: row.reference, trichYeu: row.summary, chieu: row.direction })),
-      hoiDapChuaTraLoi: rfis.filter((row) => row.dueDate <= to).map((row) => ({ id: row.id, so: row.number, tieuDe: row.subject, han: iso(row.dueDate) })),
+      vanThu: visibleLetters.map((row) => ({ ngay: iso(row.documentDate ?? row.receivedDate ?? row.issuedDate ?? from), so: row.reference, trichYeu: row.summary, chieu: row.direction })),
+      hoiDapChuaTraLoi: rfis.map((row) => ({ id: row.id, so: row.number, tieuDe: row.subject, han: iso(row.dueDate) })),
       viecGang: critical,
       suViecIds: diaries.flatMap((row) => row.incidents.map((item) => item.id)).slice(0, 10),
-      hoiDapIds: rfis.map((row) => row.id).slice(0, 10),
+      hoiDapIds: rfis.map((row) => row.id),
     };
   }
 
@@ -545,7 +581,7 @@ export class UniqueController {
     if (input.denNgay < input.tuNgay) throw new BadRequestException('Ngày kết thúc không được trước ngày bắt đầu.');
     const contract = await scoped.contract.findUnique({ where: { id: input.hopDongId }, select: { id: true, projectId: true, number: true } });
     if (!contract || contract.projectId !== projectId) throw new NotFoundException('Không tìm thấy hợp đồng.');
-    const evidence = await this.extensionEvidence(scoped, projectId, input.lyDo, input.tuNgay, input.denNgay);
+    const evidence = await this.extensionEvidence(scoped, me, projectId, input.lyDo, input.tuNgay, input.denNgay);
     const letter = draftExtensionLetter({ ...evidence, lyDo: input.lyDo, tuNgay: iso(input.tuNgay), denNgay: iso(input.denNgay), tenDuAn: project.name, soHopDong: contract.number, hoiDapChuaTraLoi: evidence.hoiDapChuaTraLoi });
     return { ...letter, lyDo: DELAY_REASON_LABEL[input.lyDo] };
   }
@@ -559,7 +595,7 @@ export class UniqueController {
     if (input.denNgay < input.tuNgay) throw new BadRequestException('Ngày kết thúc không được trước ngày bắt đầu.');
     const contract = await scoped.contract.findUnique({ where: { id: input.hopDongId } });
     if (!contract || contract.projectId !== projectId) throw new NotFoundException('Không tìm thấy hợp đồng.');
-    const evidence = await this.extensionEvidence(scoped, projectId, input.lyDo, input.tuNgay, input.denNgay);
+    const evidence = await this.extensionEvidence(scoped, me, projectId, input.lyDo, input.tuNgay, input.denNgay);
     const letter = draftExtensionLetter({ ...evidence, lyDo: input.lyDo, tuNgay: iso(input.tuNgay), denNgay: iso(input.denNgay), tenDuAn: project.name, soHopDong: contract.number, hoiDapChuaTraLoi: evidence.hoiDapChuaTraLoi });
     const origin = input.lyDo === 'MUA' ? 'BAT_KHA_KHANG' : input.lyDo === 'CHO_BAN_VE' ? 'THAY_DOI_THIET_KE' : input.lyDo === 'CHO_CHU_DAU_TU' ? 'CDT_YEU_CAU' : 'DIEU_KIEN_HIEN_TRUONG';
     const saved = await scoped.$transaction(async (tx) => {
@@ -737,7 +773,16 @@ export class UniqueController {
     await this.projectOr404(scoped, projectId);
     if (!can(me, 'CHAT_LUONG_LAP', projectId) && !can(me, 'CHAT_LUONG_KE_HOACH', projectId)) throw new ForbiddenException('Bạn không có quyền sửa sổ tay nghiệm thu.');
     const input = parseInput(HandbookInput, body);
-    const tests = input.thiNghiem.map((row) => ({ ten: row.ten, soLanToiThieu: row.soLanToiThieu, saiSoGhiChu: blank(row.saiSoGhiChu) }));
+    const current = await scoped.acceptanceHandbookRule.findUnique({ where: { projectId_workCode: { projectId, workCode: input.ma } } });
+    const existing: HandbookTest[] = Array.isArray(current?.tests)
+      ? current.tests.flatMap((item) => {
+        if (!item || typeof item !== 'object') return [];
+        const row = item as { ten?: unknown; soLanToiThieu?: unknown; saiSoGhiChu?: unknown };
+        return typeof row.ten === 'string' ? [{ ten: row.ten, soLanToiThieu: typeof row.soLanToiThieu === 'number' ? row.soLanToiThieu : 0, saiSoGhiChu: typeof row.saiSoGhiChu === 'string' ? row.saiSoGhiChu : null }] : [];
+      })
+      : [];
+    const incoming = input.thiNghiem.map((row) => ({ ten: row.ten, soLanToiThieu: row.soLanToiThieu, saiSoGhiChu: blank(row.saiSoGhiChu) }));
+    const tests = JSON.parse(JSON.stringify(mergeHandbookTests(existing, incoming))) as Prisma.InputJsonValue;
     const saved = await scoped.acceptanceHandbookRule.upsert({
       where: { projectId_workCode: { projectId, workCode: input.ma } },
       create: { projectId, workCode: input.ma, workName: input.ten, tests, note: blank(input.ghiChu), legalStatus: 'CHUA_DOI_CHIEU', updatedById: me.userId },
