@@ -31,6 +31,7 @@ import { ScheduleShareController } from './schedule/schedule-share.controller.js
 import { TaskCostCenterController } from './schedule/task-cost-center.controller.js';
 import { ScheduleChangesController } from './schedule/schedule-changes.controller.js';
 import { ScheduleCpmController } from './schedule/schedule-cpm.controller.js';
+import { WeeklySummaryController } from './reports/weekly-summary.controller.js';
 import { PeriodPlansController } from './schedule/period-plans.controller.js';
 import { CostBudgetsController } from './cost/cost-budgets.controller.js';
 import { CostCodesController } from './cost/cost-codes.controller.js';
@@ -333,6 +334,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     TaskCostCenterController,
     ScheduleChangesController, // M12-10: kéo thả qua API có lý do và cảnh báo, lịch sử chỉnh ngày kế hoạch, tùy chỉnh cột bảng
     ScheduleCpmController, // Đường găng CPM, nhìn trước vài tuần, duyệt đề xuất dời việc kế tiếp
+    WeeklySummaryController, // Bản nháp tóm tắt báo cáo tuần; không tự gửi
     PeriodPlansController, // M12-13: kế hoạch kỳ (tháng, tuần), chia theo ngày làm việc dùng chung với M21, so thực hiện, tự đóng, xuất Excel
     CostCodesController,
     CostBudgetsController,

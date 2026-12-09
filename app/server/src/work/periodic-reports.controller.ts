@@ -1653,6 +1653,9 @@ export class PeriodicReportsController {
       noiGui: report.sentTo,
       kenhGui: report.sentChannel,
       ghiChuGui: report.sentNote,
+      tomTat: rowHasSummary(report)
+        ? { vanBan: report.summaryDraft, nguon: report.summarySource, suaLuc: report.summaryEditedAt, daGui: false }
+        : null,
       tepGui: sentFileRow
         ? {
             id: sentFileRow.id,
@@ -1749,4 +1752,8 @@ export class PeriodicReportsController {
       })),
     };
   }
+}
+
+function rowHasSummary(report: { summaryDraft: string | null }): boolean {
+  return Boolean(report.summaryDraft && report.summaryDraft.trim());
 }

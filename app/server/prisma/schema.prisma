@@ -9319,6 +9319,11 @@ model PeriodicReport {
   sentNote            String?
   sentFileId          String?               @db.Uuid
   sentAttachmentId    String?               @db.Uuid
+  /// Bản nháp tóm tắt tuần cho chủ đầu tư / giám sát. Người lập sửa trước khi gửi. Không tự gửi.
+  summaryDraft        String?               @db.Text
+  /// MAU (không có khóa AI) hoặc TRO_LY (nhà cung cấp đã cấu hình).
+  summarySource       String?
+  summaryEditedAt     DateTime?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 

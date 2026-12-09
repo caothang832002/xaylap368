@@ -402,6 +402,7 @@ export interface ReportDetail {
   tenDoiTuong: string;
   duAnId: string | null;
   donViId: string | null;
+  tomTat?: { vanBan: string | null; nguon: string | null; suaLuc: string | null; daGui: boolean } | null;
   nguoiLap: { id: string; hoTen: string } | null;
   hanNop: string;
   trangThai: string;
