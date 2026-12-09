@@ -6,6 +6,9 @@ COPY app/server/package.json app/server/
 COPY app/web/package.json app/web/
 RUN npm ci -w app/web --include-workspace-root=false
 COPY app/web app/web
+# prebuild của app/web đọc scripts/bao-cao-tien-do và docs/01-hang-doi-viec.md để sinh public/tien-do.html.
+COPY scripts/bao-cao-tien-do scripts/bao-cao-tien-do
+COPY docs/01-hang-doi-viec.md docs/01-hang-doi-viec.md
 RUN npm run build -w app/web
 
 FROM nginx:1.27-alpine

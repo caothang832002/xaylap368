@@ -252,6 +252,22 @@ a.bo-cuc-menu-muc.active:hover {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
 }
 
+.chu-ky-so {
+  max-width: 100%;
+}
+
+.chu-ky-so .ui-thanh,
+.chu-ky-so input[type='file'] {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.chu-ky-so .ui-nut {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+}
+
 .bo-cuc-dong-bo {
   position: relative;
   flex: 0 0 auto;

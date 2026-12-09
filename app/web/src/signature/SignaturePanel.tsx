@@ -34,6 +34,7 @@ export function SignaturePanel({ loai, doiTuongId, duocTaiLen }: { loai: 'NGHIEM
   const path = loai === 'NGHIEM_THU' ? `/nghiem-thu/bien-ban/${doiTuongId}` : `/thanh-toan/ky/${doiTuongId}`;
   return (
     <Card title="Chữ ký số (PL-16)">
+      <div className="chu-ky-so">
       <Notice passive>{LEGAL}</Notice>
       <div className="ui-thanh">
         <ActionButton variant="phu" action={() => downloadFile(`${path}/pdf-de-ky`, loai === 'NGHIEM_THU' ? 'bien-ban-de-ky.pdf' : 'ky-thanh-toan-de-ky.pdf')}>
@@ -50,7 +51,7 @@ export function SignaturePanel({ loai, doiTuongId, duocTaiLen }: { loai: 'NGHIEM
             }
           }}
         >
-          Ký từ xa (chưa chọn nhà cung cấp)
+          Ký từ xa
         </ActionButton>
       </div>
       {duocTaiLen && (
@@ -84,6 +85,7 @@ export function SignaturePanel({ loai, doiTuongId, duocTaiLen }: { loai: 'NGHIEM
           <p>{result.ghiChuPhapLy}</p>
         </Notice>
       )}
+      </div>
     </Card>
   );
 }

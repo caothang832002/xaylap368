@@ -3,5 +3,6 @@
 app/server/src/generated
 .git
 .env
-docs
+docs/**
+!docs/01-hang-doi-viec.md
 tests
