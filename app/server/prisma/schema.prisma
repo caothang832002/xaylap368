@@ -13009,6 +13009,67 @@ model AgencyPaymentMark {
   updatedById     String?   @db.Uuid
   updatedAt       DateTime  @updatedAt
 
+  @@index([projectId])
+}
+
+/// Văn bản mới do pháp chế nhập. Dòng nạp sẵn chỉ là mốc trong đề xuất, CHUA_DOI_CHIEU.
+model LawTransition {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  title          String
+  replacesTitle  String?
+  effectiveOn    DateTime @db.Date
+  formNotes      String
+  transitionNote String?
+  legalStatus    String   @default("CHUA_DOI_CHIEU")
+  updatedById    String?  @db.Uuid
+  updatedAt      DateTime @updatedAt
+}
+
+/// Sổ tay nhắc thí nghiệm theo loại việc của dự án. Nội dung do kỹ sư nhập, không có số tiêu chuẩn viết sẵn.
+model AcceptanceHandbookRule {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  workCode     String
+  workName     String
+  tests        Json
+  note         String?
+  legalStatus  String   @default("CHUA_DOI_CHIEU")
+  updatedById  String?  @db.Uuid
+  updatedAt    DateTime @updatedAt
+
+  @@unique([projectId, workCode])
+}
+
+/// Bộ chứng cứ và văn bản nháp đề nghị gia hạn, có thể trỏ tới một thay đổi hợp đồng nháp.
+model ExtensionBundle {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  contractId  String   @db.Uuid
+  reason      String
+  fromDate    DateTime @db.Date
+  toDate      DateTime @db.Date
+  draftText   String
+  evidence    Json
+  changeId    String?  @db.Uuid
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([projectId])
+}
+
+/// Người dùng đánh dấu một công việc tiến độ có sợ mưa hay không. Không có dòng thì dùng từ khóa gợi ý.
+model RainWorkMark {
+  taskId      String   @id @db.Uuid
+  projectId   String   @db.Uuid
+  sensitive   Boolean
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+
+  @@index([projectId])
+}
+
+// ---------------------------------------------------------------------------
 // PL-16: PDF để ký và kết quả kiểm chữ ký PAdES/CMS. Không kết luận giá trị pháp lý.
 // Nhà cung cấp ký từ xa (VNPT SmartCA, Viettel MySign) chưa được chọn — xem src/signature.
 // ---------------------------------------------------------------------------
@@ -13082,62 +13143,6 @@ model BimModel {
 
   @@index([projectId])
 }
-
-/// Văn bản mới do pháp chế nhập. Dòng nạp sẵn chỉ là mốc trong đề xuất, CHUA_DOI_CHIEU.
-model LawTransition {
-  id             String   @id @default(uuid()) @db.Uuid
-  code           String   @unique
-  title          String
-  replacesTitle  String?
-  effectiveOn    DateTime @db.Date
-  formNotes      String
-  transitionNote String?
-  legalStatus    String   @default("CHUA_DOI_CHIEU")
-  updatedById    String?  @db.Uuid
-  updatedAt      DateTime @updatedAt
-}
-
-/// Sổ tay nhắc thí nghiệm theo loại việc của dự án. Nội dung do kỹ sư nhập, không có số tiêu chuẩn viết sẵn.
-model AcceptanceHandbookRule {
-  id           String   @id @default(uuid()) @db.Uuid
-  projectId    String   @db.Uuid
-  workCode     String
-  workName     String
-  tests        Json
-  note         String?
-  legalStatus  String   @default("CHUA_DOI_CHIEU")
-  updatedById  String?  @db.Uuid
-  updatedAt    DateTime @updatedAt
-
-  @@unique([projectId, workCode])
-}
-
-/// Bộ chứng cứ và văn bản nháp đề nghị gia hạn, có thể trỏ tới một thay đổi hợp đồng nháp.
-model ExtensionBundle {
-  id          String   @id @default(uuid()) @db.Uuid
-  projectId   String   @db.Uuid
-  contractId  String   @db.Uuid
-  reason      String
-  fromDate    DateTime @db.Date
-  toDate      DateTime @db.Date
-  draftText   String
-  evidence    Json
-  changeId    String?  @db.Uuid
-  createdById String   @db.Uuid
-  createdAt   DateTime @default(now())
-
-  @@index([projectId])
-}
-
-/// Người dùng đánh dấu một công việc tiến độ có sợ mưa hay không. Không có dòng thì dùng từ khóa gợi ý.
-model RainWorkMark {
-  taskId      String   @id @db.Uuid
-  projectId   String   @db.Uuid
-  sensitive   Boolean
-  updatedById String?  @db.Uuid
-  updatedAt   DateTime @updatedAt
-
-  @@index([projectId])
 
 /// Ghim tồn tại hoặc hỏi đáp lên một phần tử IFC. Cùng ý với DrawingPin.
 model BimPin {
