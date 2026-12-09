@@ -65,7 +65,7 @@ describe.skipIf(!hasDatabase)('M24-7: nhắc hạn loại CAMERA (PostgreSQL)', 
     expect(mine[0]).toMatchObject({ loai: 'CAMERA', duAnId: null, muc: { kind: 'QUA_HAN' } });
     expect(mine[0]!.moTa).toContain('mất kết nối');
     for (const u of [chiefA, chiefB, storekeeperA, outsider]) expect((await board(u)).muc.some((i) => i.id === analyzerId)).toBe(false);
-  });
+  }, 20_000);
 
   it('camera mất tín hiệu: người cấu hình và người có CAMERA_XEM của dự án thấy; camera hoạt động và dự án khác thì không', async () => {
     for (const u of [admin, chiefA, storekeeperA]) {

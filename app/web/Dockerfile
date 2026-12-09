@@ -6,6 +6,8 @@ COPY app/server/package.json app/server/
 COPY app/web/package.json app/web/
 RUN npm ci -w app/web --include-workspace-root=false
 COPY app/web app/web
+COPY scripts/bao-cao-tien-do scripts/bao-cao-tien-do
+COPY docs/01-hang-doi-viec.md docs/01-hang-doi-viec.md
 RUN npm run build -w app/web
 
 FROM nginx:1.27-alpine
