@@ -180,6 +180,9 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   // Xám (nhap): chưa bắt đầu, nháp, hủy, không áp dụng, lưu trữ, ngừng dùng, kết thúc, đã nghỉ, bỏ qua.
   NHAP: 'nhap',
   HUY: 'nhap',
+  // Lô vật tư có tem: còn trong kho, đã bàn giao.
+  TON: 'tin',
+  DA_BAN_GIAO: 'dat',
   DA_HUY: 'nhap',
   KHONG_AP_DUNG: 'nhap',
   CHUA_CO: 'nhap',

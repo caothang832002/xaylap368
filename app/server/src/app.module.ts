@@ -35,6 +35,7 @@ import { WeeklySummaryController } from './reports/weekly-summary.controller.js'
 import { PeriodPlansController } from './schedule/period-plans.controller.js';
 import { CostBudgetsController } from './cost/cost-budgets.controller.js';
 import { EstimateImportController } from './cost/estimate-import.controller.js';
+import { AssetLabelsController } from './labels/asset-labels.controller.js';
 import { CostCodesController } from './cost/cost-codes.controller.js';
 import { CostEntriesController } from './cost/cost-entries.controller.js';
 import { CostReportController } from './cost/cost-report.controller.js';
@@ -340,6 +341,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CostCodesController,
     CostBudgetsController,
     EstimateImportController, // Nhập dự toán Excel Eta/GXD, giữ mã định mức (PL-51, chưa đối chiếu tệp thật)
+    AssetLabelsController, // Tem QR máy thi công và lô vật tư
     CostEntriesController,
     CostReportController,
     LaborController, // M13-1

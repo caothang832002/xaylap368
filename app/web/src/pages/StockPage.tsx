@@ -15,7 +15,7 @@ import { AccountingStatusBadge } from '../accounting/AccountingStatus';
 import { api, downloadFile } from '../api';
 import { ApprovalFlow } from '../approvals/ApprovalFlow';
 import { ActionButton, canDo, Status, useLoad, usePermission, type Me } from '../components/common';
-import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, Notice, PagedDataTable, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, ButtonLink, Card, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, Notice, PagedDataTable, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextInput, type Column } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatMoney, formatQuantity, formatRateBp } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
@@ -89,7 +89,7 @@ export function StockProjectPage({ projectId, tab, itemId }: { projectId: string
   return (
     <section>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Vật tư, kho' }]} />
-      <PageHeader title={`Vật tư, kho${project.data ? ` — ${project.data.name}` : ''}`} />
+      <PageHeader title={`Vật tư, kho${project.data ? ` — ${project.data.name}` : ''}`} actions={<ButtonLink variant="phu" href={href(`du-an/${projectId}/lo-vat-tu`)}>Nhãn lô</ButtonLink>} />
       <Tabs label="Các phần của vật tư, kho" active={tab} items={tabs.map(([code, text]) => ({ id: code, label: text, href: href(path(code)) }))} />
       {tab === 'ton-kho' && <StockTabView projectId={projectId} />}
       {tab === 'phieu' && <VouchersTab projectId={projectId} warehouseId={itemId} />}

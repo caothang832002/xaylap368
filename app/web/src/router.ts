@@ -69,6 +69,8 @@ export type Route =
   | { page: 'nhap-tien-do'; id: string }
   | { page: 'chi-phi-du-an'; id: string; tab: CostTab }
   | { page: 'nhap-du-toan'; id: string }
+  | { page: 'lo-vat-tu'; id: string }
+  | { page: 'nhan-qr'; token: string }
   | { page: 'san-luong-du-an'; id: string; tab: OutputTab }
   | { page: 'hieu-qua' }
   | { page: 'hieu-qua-du-an'; id: string }
@@ -214,6 +216,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'hieu-qua') return { page: 'hieu-qua' };
   if (parts[0] === 'so-dau-ky' && parts[1] === 'nhap-excel') return { page: 'so-dau-ky-nhap-excel' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'nhap-du-toan') return { page: 'nhap-du-toan', id: parts[1] };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'lo-vat-tu') return { page: 'lo-vat-tu', id: parts[1] };
+  if (parts[0] === 'nhan-qr' && parts[1]) return { page: 'nhan-qr', token: decodeURIComponent(parts.slice(1).join('/')) };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'chi-phi') return { page: 'chi-phi-du-an', id: parts[1], tab: isCostTab(parts[3]) ? parts[3] : 'du-toan-thuc-te' };
   // M5-3: dòng tiền theo dự án — thẻ (ba mốc, hóa đơn, thu chi, công nợ, liên danh, dự báo) rồi tới hợp đồng đang chọn.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'dong-tien') return { page: 'dong-tien-du-an', id: parts[1], tab: isCashflowTab(parts[3]) ? parts[3] : 'tong-hop', contractId: parts[4] ?? null };

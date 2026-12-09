@@ -2326,6 +2326,62 @@ model StockEntry {
   @@index([voucherId])
 }
 
+/// Lô vật tư có tem QR. Thuộc dự án (kho công trường). Mã QR ngẫu nhiên, không chứa tên nhà cung cấp.
+enum MaterialLotStatus {
+  TON
+  DA_BAN_GIAO
+  HUY
+}
+
+model MaterialLot {
+  id                 String            @id @default(uuid()) @db.Uuid
+  projectId          String            @db.Uuid
+  materialId         String            @db.Uuid
+  code               String
+  qrCode             String            @unique
+  lotNumber          String?
+  quantity           Decimal           @db.Decimal(20, 4)
+  unit               String
+  warehouseId        String?           @db.Uuid
+  receivedOn         DateTime          @db.Date
+  inspectionExpiry   DateTime?         @db.Date
+  supplierName       String?
+  status             MaterialLotStatus @default(TON)
+  note               String?
+  createdById        String?           @db.Uuid
+  createdAt          DateTime          @default(now())
+
+  events MaterialLotEvent[]
+
+  @@unique([projectId, code])
+  @@index([projectId])
+  @@index([materialId])
+}
+
+enum MaterialLotEventKind {
+  NHAP
+  BAN_GIAO
+  KIEM_TRA
+  GHI_CHU
+}
+
+model MaterialLotEvent {
+  id               String               @id @default(uuid()) @db.Uuid
+  projectId        String               @db.Uuid
+  lotId            String               @db.Uuid
+  kind             MaterialLotEventKind
+  note             String?
+  holderName       String?
+  inspectionExpiry DateTime?            @db.Date
+  createdById      String?              @db.Uuid
+  createdAt        DateTime             @default(now())
+
+  lot MaterialLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+
+  @@index([lotId, createdAt])
+  @@index([projectId])
+}
+
 // ---------------------------------------------------------------------------
 // M9-2 (docs/45 mục 2, 3): định mức vật tư theo dòng BOQ, ngưỡng cảnh báo vượt định mức theo dự án.
 // ---------------------------------------------------------------------------
@@ -4412,11 +4468,14 @@ model Machine {
   requiresInspection Boolean          @default(false)
   status             MachineStatus    @default(SAN_SANG)
   note               String?
+  /// Mã tem QR ngẫu nhiên, không chứa biển số hay số khung. Thu hồi = đổi mã.
+  qrCode             String?          @unique
   createdById        String?          @db.Uuid
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
   rates        MachineRate[]
+  labelEvents  MachineLabelEvent[]
   meters       MachineMeterReading[]
   inspections  EquipmentInspection[]
   timesheetUse TimesheetMachineLine[]
@@ -4426,6 +4485,29 @@ model Machine {
   rentals      MachineRental[]
 
   @@index([machineType])
+}
+
+/// Nhật ký tem QR của máy (danh mục toàn công ty, như Machine). Không có số tiền.
+enum MachineLabelEventKind {
+  CAP_TEM
+  BAN_GIAO
+  GHI_CHU
+}
+
+model MachineLabelEvent {
+  id            String                @id @default(uuid()) @db.Uuid
+  machineId     String                @db.Uuid
+  kind          MachineLabelEventKind
+  note          String?
+  /// Dự án nhận bàn giao, nếu có. Không đặt tên cột projectId để nhật ký tem không bị lớp lọc dự án giấu mất.
+  siteProjectId String?               @db.Uuid
+  holderName    String?
+  createdById   String?               @db.Uuid
+  createdAt     DateTime              @default(now())
+
+  machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId, createdAt])
 }
 
 /// Đơn giá giờ máy nội bộ có hiệu lực từ ngày (đồng/giờ hoặc đồng/ca). Chỉ thêm; dòng đã hiệu lực không xóa.
