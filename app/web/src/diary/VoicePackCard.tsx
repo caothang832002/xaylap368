@@ -87,7 +87,7 @@ export function VoicePackCard({ projectId, hopDongId }: { projectId: string; hop
   return (
     <div>
       <p className="ui-chu-phu ui-chu-nho">Nói hoặc dán khoảng một phút. Máy soạn nhật ký và phiếu yêu cầu để bạn xem lại, chưa tự lưu. Mẫu theo mô tả Phụ lục IIa, cần luật sư đối chiếu.</p>
-      <TextArea label="Lời nói trong ngày" rows={4} value={text} onChange={(event) => setText(event.target.value)} />
+      <TextArea label="Lời nói trong ngày" rows={4} voice={false} value={text} onChange={(event) => setText(event.target.value)} />
       <div className="ui-hanh-dong">
         <VoiceButton label="Nói cả ngày" onText={(spoken) => setText((current) => appendSpoken(current, spoken))} />
         <Button variant="phu" disabled={busy || !text.trim()} onClick={() => void compose()}>Soạn giấy</Button>

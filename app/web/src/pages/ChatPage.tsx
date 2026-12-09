@@ -1250,7 +1250,7 @@ export function ChatPage() {
                       ))}
                     </ul>
                   ) : null}
-                  <TextArea id="tin-soan" label="Soạn tin" rows={3} maxLength={4000} value={draft} placeholder="Nhập tin nhắn. Gõ @ để nhắc tên." onChange={(event) => rememberCaret(event.target)} onKeyDown={onComposeKey} onClick={(event) => setCursor(event.currentTarget.selectionStart ?? draft.length)} />
+                  <TextArea id="tin-soan" label="Soạn tin" rows={3} voice={false} maxLength={4000} value={draft} placeholder="Nhập tin nhắn. Gõ @ để nhắc tên." onChange={(event) => rememberCaret(event.target)} onKeyDown={onComposeKey} onClick={(event) => setCursor(event.currentTarget.selectionStart ?? draft.length)} />
                   <CheckInput checked={sendOriginal} onChange={(event) => setSendOriginal(event.target.checked)}>Gửi ảnh gốc</CheckInput>
                   <div className="ui-tin-nut">
                     <Button variant="phu" onClick={() => fileRef.current?.click()} disabled={pending != null}>Tệp</Button>

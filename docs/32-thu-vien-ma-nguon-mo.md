@@ -15,7 +15,10 @@ Lập 27/11/2026 sau khi khảo sát. Mục đích: không tự viết lại th�
 | Biểu đồ Gantt (M12-4) | SVAR React Gantt (bản mã nguồn mở), Frappe Gantt, gantt-task-react | MIT | SVAR hợp React, có phụ thuộc và kéo thả; tính năng tự xếp lịch nằm ở bản trả tiền, không dùng |
 | Đọc tệp Microsoft Project .mpp, Primavera .xer (M12) | MPXJ (joniles/mpxj) | LGPL theo trang dự án — phải kiểm lại | Thư viện Java, có gói Python và .NET; nếu dùng thì chạy thành tiến trình chuyển đổi tách rời. Tệp XML của Microsoft Project (MSPDI) tự đọc được, không cần thư viện |
 | Đọc phiếu giao hàng, hóa đơn bằng ảnh (DS-8) | PaddleOCR; mô hình tiếng Việt SenOCR-Vi | Apache-2.0 | Chạy tại chỗ; kết quả chỉ là đề xuất, người kiểm rồi mới ghi sổ |
-| Đọc tệp mô hình IFC (BIM, đợt sau) | web-ifc (That Open Company) | MPL-2.0 — kiểm lại | xeokit là AGPL: không dùng nếu không mua giấy phép |
+| Đọc tệp mô hình IFC (BIM, việc TN-8) | web-ifc 0.0.81 (That Open Company) | MPL-2.0: dùng nguyên bản, không sửa mã của thư viện thì không phải công bố mã của mình; tệp WASM chép lúc dựng | xeokit là AGPL: không dùng nếu không mua giấy phép |
+| Bộ xem 3D mô hình IFC và ảnh 360 (TN-8, TN-15) | three 0.187 | MIT | Chỉ tải khi bấm mở bộ xem |
+| Tạo và đọc PDF để ký (TN-7, PL-16) | pdf-lib 1.17, @pdf-lib/fontkit 1.1 | MIT | |
+| Kiểm chữ ký PAdES/CMS (TN-7, PL-16) | pkijs 4.0, asn1js 4.1 | BSD-3-Clause | Không kết luận giá trị pháp lý của chữ ký |
 | Hỏi đáp bằng lời trên số liệu (DS-8) | Vanna | MIT, nhưng kho đã ngừng phát triển (lưu trữ 29/3/2026) | Không phụ thuộc; chỉ học cách làm: câu hỏi → truy vấn chỉ đọc qua lớp quyền của mình |
 | Excel | ExcelJS (đang dùng hay chưa: xem package.json) | MIT | |
 

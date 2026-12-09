@@ -1,6 +1,6 @@
 # Năm tính năng bổ sung (đợt 2)
 
-09/12/2026. Nhánh xếp chồng lên nhánh của PR #44 (`cursor/tinh-nang-moi-5-c5e6`), chưa vào nhánh chính. Không dùng dữ liệu thật. Tiền vẫn là số nguyên đồng.
+09/12/2026. Nhánh xếp chồng lên nhánh của PR #44 (`cursor/tinh-nang-moi-5-c5e6`), đã gộp vào nhánh chính ngày 09/12/2026. Không dùng dữ liệu thật. Tiền vẫn là số nguyên đồng.
 
 ## 9. Tiến độ: đường găng, đề xuất dời, nhìn trước, tệp .xer
 

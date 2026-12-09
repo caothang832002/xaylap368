@@ -66,10 +66,14 @@ export function SelectInput({ label, error, hint, required, id, children, ...res
   );
 }
 
-export function TextArea({ label, error, hint, required, id, rows = 2, value, onChange, ...rest }: FieldProps & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'required'>) {
+/**
+ * UX-A: ô viết dài (từ 3 dòng) tự có nút "Nói để nhập". `voice={false}` tắt nút đó khi màn hình đã đặt nút micro riêng
+ * cạnh ô (tránh hai nút micro cho cùng một ô).
+ */
+export function TextArea({ label, error, hint, required, id, rows = 2, value, onChange, voice = true, ...rest }: FieldProps & { voice?: boolean } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'required'>) {
   const auto = useId();
   const fieldId = id ?? auto;
-  const long = typeof rows === 'number' && rows >= 3 && typeof value === 'string' && onChange;
+  const long = voice && typeof rows === 'number' && rows >= 3 && typeof value === 'string' && onChange;
   return (
     <Shell id={fieldId} label={label} error={error} hint={hint} required={required}>
       <textarea id={fieldId} rows={rows} value={value} onChange={onChange} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy(fieldId, error, hint)} {...rest} />

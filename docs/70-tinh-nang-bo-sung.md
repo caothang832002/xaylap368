@@ -1,6 +1,6 @@
 # Năm tính năng bổ sung
 
-09/12/2026. Làm trên nhánh riêng để Claude Code xem trước khi vào nhánh chính. Không dùng dữ liệu thật (PL-17 chưa được 368 duyệt). Tiền vẫn là số nguyên đồng.
+09/12/2026. Làm trên nhánh riêng; Claude Code đã duyệt và gộp vào nhánh chính ngày 09/12/2026. Không dùng dữ liệu thật (PL-17 chưa được 368 duyệt). Tiền vẫn là số nguyên đồng.
 
 ## 1. Nhắc hạn qua email và Zalo
 
