@@ -21,6 +21,7 @@ import {
   type BaselineView, type ColumnPreference, type CompareKind, type DragBox, type DragMode, type GanttScale, type Progress, type ProgressTask, type ScheduleColumn, type ScheduleDetail, type ScheduleRow,
 } from '../schedule/model';
 import { ChangeHistory, ColumnChooser, DragConfirm, NUMERIC_COLUMNS, scheduleCell } from './ScheduleBoardExtras';
+import { LookaheadPanel, ShiftProposalPanel } from './ScheduleCpmPanels';
 import { useNarrow } from '../schedule/useNarrow';
 import { BaselineEditDialog, ProjectCalendar, ScheduleManage, TaskDialog } from './ScheduleEdit';
 import { ScheduleGantt, type GanttDrag } from './ScheduleGantt';
@@ -267,7 +268,7 @@ function TreeList({ rows, link }: { rows: ProgressTask[]; link: (taskId: string)
 }
 
 /** Một bản tiến độ: đầu trang, ô số liệu, cây và Gantt, baseline. */
-function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, boardTab, me, reloadList }: { projectId: string; rows: ScheduleRow[]; schedule: ScheduleRow; taskId: string | null; taskTab?: TaskTab; boardTab?: 'lich-su-chinh'; me: (Me & { id?: string }) | null; reloadList: () => void }) {
+function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, boardTab, me, reloadList }: { projectId: string; rows: ScheduleRow[]; schedule: ScheduleRow; taskId: string | null; taskTab?: TaskTab; boardTab?: 'lich-su-chinh' | 'nhin-truoc' | 'de-xuat-dich'; me: (Me & { id?: string }) | null; reloadList: () => void }) {
   const [baselineId, setBaselineId] = useState('');
   const [compareKind, setCompareKind] = useState<CompareKind | ''>('');
   const [choosingColumns, setChoosingColumns] = useState(false);
@@ -409,12 +410,18 @@ function ScheduleBoard({ projectId, rows, schedule, taskId, taskTab, boardTab, m
         active={boardTab ?? 'bang'}
         items={[
           { id: 'bang', label: 'Bảng và Gantt', href: href(`du-an/${projectId}/tien-do/${schedule.id}`) },
+          { id: 'nhin-truoc', label: 'Nhìn trước', href: href(`du-an/${projectId}/tien-do/${schedule.id}/nhin-truoc`) },
+          { id: 'de-xuat-dich', label: 'Đề xuất dời', href: href(`du-an/${projectId}/tien-do/${schedule.id}/de-xuat-dich`) },
           { id: 'lich-su-chinh', label: 'Lịch sử chỉnh', href: href(`du-an/${projectId}/tien-do/${schedule.id}/lich-su-chinh`) },
         ]}
       />
 
       {boardTab === 'lich-su-chinh' ? (
         <ChangeHistory scheduleId={schedule.id} />
+      ) : boardTab === 'nhin-truoc' ? (
+        <LookaheadPanel scheduleId={schedule.id} />
+      ) : boardTab === 'de-xuat-dich' ? (
+        <ShiftProposalPanel scheduleId={schedule.id} projectId={projectId} meId={me?.id ?? null} />
       ) : (
       <Status state={progress}>
         {(p) => {
@@ -563,7 +570,7 @@ export function ScheduleProjectPage({
   scheduleId: string | null;
   taskId: string | null;
   taskTab?: TaskTab;
-  boardTab?: 'lich-su-chinh';
+  boardTab?: 'lich-su-chinh' | 'nhin-truoc' | 'de-xuat-dich';
   tab?: 'tien-do' | 'ke-hoach-ky';
   planId?: string | null;
 }) {

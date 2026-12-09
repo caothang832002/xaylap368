@@ -17,6 +17,7 @@ import { userNames } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { nearestWorkday, SCHEDULE_COLUMNS, SCHEDULE_TABLE_CODE, taskDuration } from './schedule-calc.js';
 import { changeView, dateChangeWarnings } from './schedule-changes.js';
+import { offerSuccessorShift, type ShiftOffer } from './schedule-shift.js';
 import { normalizeTree, projectCalendar, scheduleConfig, scheduleOr404, scheduleTaskOr404 } from './schedule-queries.js';
 import { assertScheduleEditable } from './schedule.controller.js';
 
@@ -70,8 +71,9 @@ export class ScheduleChangesController {
     if (start.getTime() === task.plannedStart.getTime() && end.getTime() === task.plannedEnd.getTime()) throw new BadRequestException('Ngày không đổi nên không có gì để lưu.');
     const reason = input.lyDo || null;
     if (reasonRequired && !reason) throw new BadRequestException('Bản tiến độ đang dùng: phải ghi lý do khi đổi ngày kế hoạch.');
+    let deXuatDich: ShiftOffer | null = null;
     const change = await scoped.$transaction(async (tx) => {
-      // Chỉ ghi ngày của đúng công việc này; không đụng việc khác, không đụng baseline (việc tóm tắt cha lấy lại ngày theo con).
+      // Chỉ ghi ngày của đúng công việc này; việc sau không tự dời — nếu phụ thuộc buộc phải muộn hơn thì lập đề xuất chờ duyệt.
       await tx.scheduleTask.update({ where: { id: task.id }, data: { plannedStart: start, plannedEnd: end } });
       await normalizeTree(tx, schedule.id);
       const row = await tx.scheduleTaskChange.create({
@@ -80,13 +82,16 @@ export class ScheduleChangesController {
           startBefore: task.plannedStart, endBefore: task.plannedEnd, startAfter: start, endAfter: end, reason, warnings: warnings as unknown as object[], changedById: me.userId,
         },
       });
+      deXuatDich = await offerSuccessorShift(tx, calendar, schedule, {
+        id: task.id, taskKey: task.taskKey, name: task.name, milestoneId: task.milestoneId, startBefore: task.plannedStart, endBefore: task.plannedEnd, startAfter: start, endAfter: end,
+      }, me.userId);
       await writeAudit(tx, {
         entityType: 'ScheduleTask', entityId: task.id, action: 'KEO_THA', projectId: schedule.projectId, userId: me.userId,
-        before: { batDau: task.plannedStart, ketThuc: task.plannedEnd }, after: { batDau: start, ketThuc: end, lyDo: reason, soCanhBao: warnings.length },
+        before: { batDau: task.plannedStart, ketThuc: task.plannedEnd }, after: { batDau: start, ketThuc: end, lyDo: reason, soCanhBao: warnings.length, deXuatDichId: deXuatDich?.id ?? null },
       });
       return row;
     });
-    return { ...box, xemTruoc: false, daLuu: true, lichSuId: change.id };
+    return { ...box, xemTruoc: false, daLuu: true, lichSuId: change.id, deXuatDich };
   }
 
   // ---------------------------------------------------------------- Lịch sử chỉnh

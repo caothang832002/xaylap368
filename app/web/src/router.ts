@@ -64,7 +64,7 @@ export type Route =
   | { page: 'lap-thay-doi'; id: string; presetKind: string | null; presetId: string | null }
   | { page: 'thay-doi'; id: string; tab: ChangeTab }
   | { page: 'moc'; id: string }
-  | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null; taskTab?: TaskTab; boardTab?: 'lich-su-chinh' }
+  | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null; taskTab?: TaskTab; boardTab?: 'lich-su-chinh' | 'nhin-truoc' | 'de-xuat-dich' }
   | { page: 'ke-hoach-ky-du-an'; id: string; planId: string | null }
   | { page: 'nhap-tien-do'; id: string }
   | { page: 'chi-phi-du-an'; id: string; tab: CostTab }
@@ -199,6 +199,7 @@ export function parseRoute(hash: string): Route {
     const withTab = (r: Extract<Route, { page: 'tien-do-du-an' }>, tab: string | undefined): Route => (isTaskTab(tab) && r.taskId ? { ...r, taskTab: tab } : r);
     // M12-11: thẻ Lịch sử chỉnh của một bản tiến độ: du-an/<dự án>/tien-do/<bản tiến độ>/lich-su-chinh.
     if (parts[3] && parts[4] === 'lich-su-chinh') return { page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3], taskId: null, boardTab: 'lich-su-chinh' };
+    if (parts[3] && (parts[4] === 'nhin-truoc' || parts[4] === 'de-xuat-dich')) return { page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3], taskId: null, boardTab: parts[4] };
     if (parts[3] === 'viec') return withTab({ page: 'tien-do-du-an', id: parts[1], scheduleId: null, taskId: parts[4] ?? null }, parts[5]);
     return withTab({ page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3] ?? null, taskId: parts[4] === 'viec' && parts[5] ? parts[5] : null }, parts[6]);
   }

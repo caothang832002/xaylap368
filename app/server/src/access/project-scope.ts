@@ -272,6 +272,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   DrawingPin: 'projectId',
   InboundEInvoice: 'projectId',
   InboundEInvoiceLine: 'projectId',
+  // Đề xuất dời việc kế tiếp sau khi sửa một công việc tiến độ (chưa duyệt thì chưa đổi ngày việc sau).
+  ScheduleShiftProposal: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

@@ -1,4 +1,5 @@
-// M12-4 (docs/48 mục 6.3, 4.1): NHẬP TIẾN ĐỘ TỪ TỆP — tải tệp (XML của Microsoft Project hoặc Excel theo mẫu) → ghép cột (Excel) →
+// M12-4 (docs/48 mục 6.3, 4.1): NHẬP TIẾN ĐỘ TỪ TỆP — tải tệp (XML của Microsoft Project, .xer của Primavera, hoặc Excel theo mẫu) → ghép cột (Excel) →
+// Tệp .mpp là định dạng nhị phân: máy chủ từ chối và yêu cầu lưu thành XML.
 // xem trước (thêm, sửa, không còn trong tệp, lỗi chặn, cảnh báo, phần bị bỏ qua) → ghi. Giống luồng nhập BOQ đã có.
 // - Luôn xem trước rồi mới ghi; còn lỗi chặn thì không ghi được (máy chủ cũng từ chối và không ghi dòng nào).
 // - Việc không còn trong tệp mặc định được GIỮ và đánh dấu; chỉ xóa khi người dùng chủ động đánh dấu.
@@ -117,7 +118,7 @@ export function ScheduleImport({ schedule }: { schedule: ScheduleDetail }) {
       <Breadcrumb items={[{ label: `Tiến độ: ${schedule.ten}`, href: back }, { label: 'Nhập tệp' }]} />
       <PageHeader title="Nhập tiến độ từ tệp">
         <p className="ui-chu-phu">
-          Nhận tệp XML do Microsoft Project lưu (Lưu thành → định dạng XML) hoặc tệp Excel theo mẫu của phần mềm. Phần mềm đọc thử và cho xem trước; chưa bấm ghi thì chưa có gì thay đổi. Nhập lại
+          Nhận tệp XML do Microsoft Project lưu (Lưu thành → định dạng XML), tệp .xer của Primavera, hoặc tệp Excel theo mẫu của phần mềm. Tệp .mpp là định dạng nhị phân, phần mềm không đọc — hãy lưu thành XML rồi nhập. Phần mềm đọc thử và cho xem trước; chưa bấm ghi thì chưa có gì thay đổi. Nhập lại
           vào bản đã có: công việc được khớp lại nên % thực tế, dòng khối lượng và baseline cũ vẫn nối đúng.
         </p>
       </PageHeader>
@@ -133,7 +134,7 @@ export function ScheduleImport({ schedule }: { schedule: ScheduleDetail }) {
         }
       >
         <div className="ui-luoi-o">
-          <Field label="Tệp tiến độ (.xml của Microsoft Project hoặc .xlsx)" hint="Tối đa 20 MB, 5.000 công việc. Chưa đọc được tệp .mpp và .xls.">
+          <Field label="Tệp tiến độ (.xml, .xer hoặc .xlsx)" hint="Tối đa 20 MB, 5.000 công việc. Tệp .mpp và .xls chưa đọc được.">
             <input
               type="file"
               accept=".xml,.xlsx,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

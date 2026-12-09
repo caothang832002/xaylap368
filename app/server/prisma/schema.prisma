@@ -3696,6 +3696,7 @@ model Schedule {
   baselines    ScheduleBaseline[]
   imports      ScheduleImport[]
   taskChanges  ScheduleTaskChange[]
+  shiftProposals ScheduleShiftProposal[]
 
   @@index([projectId])
   @@index([contractId])
@@ -3768,6 +3769,8 @@ enum ScheduleTaskChangeKind {
   KEO_THA
   SUA_FORM
   NHAP_TEP
+  /// Đề xuất dời việc kế tiếp được duyệt (không tự dời khi sửa một việc).
+  DE_XUAT_DICH
 }
 
 /// M12-10 (docs/58 mục A.3, A.4.3): lịch sử chỉnh ngày kế hoạch — CHỈ THÊM (cơ sở dữ liệu chặn sửa). Theo `taskKey` để còn
@@ -3887,6 +3890,44 @@ model ScheduleSetting {
 enum ScheduleImportKind {
   MSP_XML
   EXCEL
+  /// Tệp văn bản .xer của Primavera P6 (không phải tệp .mpp nhị phân).
+  XER
+}
+
+/// Đề xuất dời các việc kế tiếp sau khi sửa một việc. Chưa duyệt thì ngày kế hoạch của việc sau không đổi.
+enum ScheduleShiftProposalStatus {
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+  HUY
+}
+
+/// Một lần đề xuất dời việc kế tiếp. `lines` là danh sách việc sau (ngày cũ, ngày mới). Chỉ thêm quyết định, không sửa ngày đã duyệt.
+model ScheduleShiftProposal {
+  id                 String                      @id @default(uuid()) @db.Uuid
+  projectId          String                      @db.Uuid
+  scheduleId         String                      @db.Uuid
+  sourceTaskId       String                      @db.Uuid
+  sourceTaskKey      String                      @db.Uuid
+  sourceTaskName     String
+  sourceStartBefore  DateTime                    @db.Date
+  sourceEndBefore    DateTime                    @db.Date
+  sourceStartAfter   DateTime                    @db.Date
+  sourceEndAfter     DateTime                    @db.Date
+  status             ScheduleShiftProposalStatus @default(CHO_DUYET)
+  /// [{ taskId, taskKey, ten, batDauCu, ketThucCu, batDauMoi, ketThucMoi }] — ngày dạng YYYY-MM-DD.
+  lines              Json
+  warnings           Json
+  proposedById       String?                     @db.Uuid
+  decidedById        String?                     @db.Uuid
+  decidedAt          DateTime?
+  decisionNote       String?
+  createdAt          DateTime                    @default(now())
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([scheduleId, status])
 }
 
 /// M12-2 (docs/48 mục 3.1): một lần nhập tệp tiến độ. Tệp gốc lưu ở bảng Attachment (có mã băm), loại đối tượng "ScheduleImport".

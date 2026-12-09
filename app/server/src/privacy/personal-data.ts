@@ -469,6 +469,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'ScheduleBaseline.approvedById',
   'ScheduleSetting.updatedById',
   'ScheduleImport.createdById', // M12-2: người nhập tệp tiến độ — vết quản trị, giữ.
+  'ScheduleShiftProposal.proposedById', // Người đề xuất dời việc kế tiếp — vết, giữ.
+  'ScheduleShiftProposal.decidedById', // Người duyệt hoặc từ chối đề xuất — vết, giữ.
   // M12-5 (docs/48): người lập, trình, duyệt dự toán nội bộ; người ghi bút toán sổ chi phí (sổ chỉ thêm) — chứng từ quản trị, giữ.
   'CostBudget.createdById',
   'CostBudget.submittedById',

@@ -47,7 +47,7 @@ export interface ImportedTask {
 }
 
 export interface ImportedSchedule {
-  kind: 'MSP_XML' | 'EXCEL';
+  kind: 'MSP_XML' | 'EXCEL' | 'XER';
   tasks: ImportedTask[];
   /** Lỗi đọc theo dòng (chặn). */
   errors: string[];
