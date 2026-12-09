@@ -720,7 +720,7 @@ export interface ScheduleChangeRow {
   id: string;
   taskKey: string;
   tenCongViec: string;
-  kieu: 'KEO_THA' | 'SUA_FORM' | 'NHAP_TEP';
+  kieu: 'KEO_THA' | 'SUA_FORM' | 'NHAP_TEP' | 'DE_XUAT_DICH';
   cu: { batDau: string; ketThuc: string; thoiLuongNgay: number | null };
   moi: { batDau: string; ketThuc: string; thoiLuongNgay: number | null };
   lyDo: string | null;
@@ -730,7 +730,7 @@ export interface ScheduleChangeRow {
   luc: string;
 }
 
-export const CHANGE_KIND_LABELS: Record<ScheduleChangeRow['kieu'], string> = { KEO_THA: 'Kéo thả trên Gantt', SUA_FORM: 'Sửa bằng form', NHAP_TEP: 'Nhập tệp' };
+export const CHANGE_KIND_LABELS: Record<ScheduleChangeRow['kieu'], string> = { KEO_THA: 'Kéo thả trên Gantt', SUA_FORM: 'Sửa bằng form', NHAP_TEP: 'Nhập tệp', DE_XUAT_DICH: 'Duyệt đề xuất dời việc kế tiếp' };
 
 /** "02/11/2026 – 14/11/2026 (12 ngày)"; mốc chỉ một ngày. */
 export function rangeText(r: { batDau: string; ketThuc: string; thoiLuongNgay?: number | null }, kind?: TaskKind): string {

@@ -211,17 +211,25 @@ export function parseXer(buffer: Buffer): ImportedSchedule {
   }
   const wbsNodes: WbsNode[] = [];
   const depthOf = new Map<string, number>();
-  const depth = (id: string): number => {
+  let wbsCycle = false;
+  const depth = (id: string, stack: Set<string>): number => {
     if (depthOf.has(id)) return depthOf.get(id)!;
+    if (stack.has(id)) {
+      wbsCycle = true;
+      return 1;
+    }
+    stack.add(id);
     const node = wbsById.get(id);
-    const d = !node?.parentId || !usedWbs.has(node.parentId) ? 1 : depth(node.parentId) + 1;
+    const d = !node?.parentId || !usedWbs.has(node.parentId) ? 1 : depth(node.parentId, stack) + 1;
+    stack.delete(id);
     depthOf.set(id, d);
     return d;
   };
   for (const id of usedWbs) {
     const node = wbsById.get(id)!;
-    wbsNodes.push({ id, parentId: node.parentId && usedWbs.has(node.parentId) ? node.parentId : null, code: node.code, name: node.name, level: depth(id) });
+    wbsNodes.push({ id, parentId: node.parentId && usedWbs.has(node.parentId) ? node.parentId : null, code: node.code, name: node.name, level: depth(id, new Set()) });
   }
+  if (wbsCycle) warnings.push('Cây WBS trong tệp có vòng. Các việc vẫn được đọc; cấp của nhánh vòng để mức 1.');
   wbsNodes.sort((a, b) => a.level - b.level || a.code.localeCompare(b.code, 'vi'));
 
   const tasks: ImportedTask[] = [];
@@ -241,8 +249,17 @@ export function parseXer(buffer: Buffer): ImportedSchedule {
       emitWbs(node.id);
     }
   };
-  if (wbsNodes.length) emitWbs(null);
-  else {
+  if (wbsNodes.length) {
+    emitWbs(null);
+    const seen = new Set(tasks.map((t) => t.uid));
+    const dropped = rawTasks.filter((t) => !seen.has(t.task.uid));
+    const unmatched = dropped.filter((t) => !t.wbsId || !wbsNodes.some((n) => n.id === t.wbsId));
+    if (unmatched.length) warnings.push(`${unmatched.length} việc không khớp mã WBS nên đặt ở gốc cây.`);
+    for (const t of dropped) {
+      tasks.push({ ...t.task, row, level: 1, links: linksOf.get(t.task.ref) ?? [] });
+      row += 1;
+    }
+  } else {
     for (const t of rawTasks) {
       tasks.push({ ...t.task, row, level: 1, links: linksOf.get(t.task.ref) ?? [] });
       row += 1;

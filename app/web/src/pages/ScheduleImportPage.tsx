@@ -137,7 +137,7 @@ export function ScheduleImport({ schedule }: { schedule: ScheduleDetail }) {
           <Field label="Tệp tiến độ (.xml, .xer hoặc .xlsx)" hint="Tối đa 20 MB, 5.000 công việc. Tệp .mpp và .xls chưa đọc được.">
             <input
               type="file"
-              accept=".xml,.xlsx,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".xml,.xer,.mpp,.xlsx,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               disabled={locked}
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);

@@ -177,7 +177,8 @@ export function computeCpm(calendar: WorkCalendar, tasks: readonly CpmTask[], li
         else if (link.kind === 'FF') lf = earlier(lf, shiftWorkdays(calendar, succ.finish, -link.lagDays));
         else ls = earlier(ls, shiftWorkdays(calendar, succ.finish, -link.lagDays));
       }
-      if (!lf && !ls) lf = projectFinish;
+      // Việc chỉ có liên kết SS/SF vẫn phải kết thúc không muộn hơn ngày kết thúc dự án.
+      if (!lf) lf = projectFinish;
       let start: Date;
       let finish: Date;
       if (task.duration <= 0) {
@@ -260,11 +261,23 @@ export function proposeSuccessorShifts(calendar: WorkCalendar, tasks: readonly C
   const byLeaf = new Map(leaves.map((t) => [t.id, t]));
   const incoming = new Map<string, CpmLink[]>();
   for (const l of usable) incoming.set(l.successorId, [...(incoming.get(l.successorId) ?? []), l]);
+  const outgoingIds = new Map<string, string[]>();
+  for (const l of usable) outgoingIds.set(l.predecessorId, [...(outgoingIds.get(l.predecessorId) ?? []), l.successorId]);
+  const reachable = new Set<string>();
+  const stack = [editedId];
+  while (stack.length) {
+    const current = stack.pop()!;
+    for (const succ of outgoingIds.get(current) ?? []) {
+      if (reachable.has(succ)) continue;
+      reachable.add(succ);
+      stack.push(succ);
+    }
+  }
   const effective = new Map<string, { start: Date; end: Date; kind: TaskKind }>();
   for (const t of leaves) effective.set(t.id, { start: t.plannedStart, end: t.plannedEnd, kind: t.kind });
   const lines: ShiftLine[] = [];
   for (const id of order) {
-    if (id === editedId) continue;
+    if (!reachable.has(id)) continue;
     const task = byLeaf.get(id)!;
     let start: Date | null = null;
     let finishBound: Date | null = null;

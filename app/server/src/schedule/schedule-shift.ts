@@ -111,13 +111,13 @@ export async function decideShiftProposal(
   userId: string,
   note: string | null,
 ): Promise<{ daDoi: number }> {
-  if (proposal.status !== 'CHO_DUYET') {
-    throw new ConflictException('Đề xuất không còn chờ duyệt.');
-  }
-  if (decision === 'TU_CHOI') {
-    await tx.scheduleShiftProposal.update({ where: { id: proposal.id }, data: { status: 'TU_CHOI', decidedById: userId, decidedAt: new Date(), decisionNote: note } });
-    return { daDoi: 0 };
-  }
+  // Khóa đúng một đề xuất còn chờ. Hai yêu cầu cùng lúc: yêu cầu sau thấy 0 dòng và bị từ chối.
+  const claimed = await tx.scheduleShiftProposal.updateMany({
+    where: { id: proposal.id, status: 'CHO_DUYET' },
+    data: { status: decision, decidedById: userId, decidedAt: new Date(), decisionNote: note },
+  });
+  if (claimed.count !== 1) throw new ConflictException('Đề xuất không còn chờ duyệt.');
+  if (decision === 'TU_CHOI') return { daDoi: 0 };
   const lines = storedLines(proposal.lines);
   let changed = 0;
   for (const line of lines) {
@@ -140,7 +140,7 @@ export async function decideShiftProposal(
     });
     changed += 1;
   }
+  if (changed === 0) throw new BadRequestException('Không còn việc nào trong đề xuất để dời.');
   await normalizeTree(tx, proposal.scheduleId);
-  await tx.scheduleShiftProposal.update({ where: { id: proposal.id }, data: { status: 'DA_DUYET', decidedById: userId, decidedAt: new Date(), decisionNote: note } });
   return { daDoi: changed };
 }

@@ -5,6 +5,7 @@ import { ActionButton, Status, useLoad } from '../components/common';
 import { Breadcrumb, Button, Card, Notice, PageHeader, QrCode, Table, TextInput } from '../components/ui';
 import { formatDate } from '../format';
 import { href } from '../router';
+import { QrLookupBox } from './QrLabelPage';
 
 interface Lot {
   id: string;
@@ -30,6 +31,7 @@ export function MaterialLotsPage({ projectId }: { projectId: string }) {
       <Breadcrumb items={[{ label: 'Vật tư', href: href(`du-an/${projectId}/kho`) }, { label: 'Lô vật tư' }]} />
       <PageHeader title="Nhãn QR lô vật tư" />
       <Notice passive tone="tin">Tem chỉ chứa mã ngẫu nhiên. Quét để xem lịch sử nhập, bàn giao và hạn kiểm tra. Hết hạn là cảnh báo, không tự chặn xuất kho.</Notice>
+      <QrLookupBox />
       <Card title="Lập lô">
         <select value={form.vatTuId} onChange={(e) => setForm({ ...form, vatTuId: e.target.value })}>
           <option value="">Chọn vật tư</option>

@@ -1,6 +1,6 @@
 // Đường găng, nhìn trước vài tuần, duyệt đề xuất dời việc kế tiếp.
 // Không tự đổi ngày khi xem. Duyệt đề xuất cần TIEN_DO_DUYET và không phải người vừa đề xuất.
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -134,7 +134,6 @@ export class ScheduleCpmController {
       });
       return decided;
     });
-    if (decision === 'DA_DUYET' && result.daDoi === 0) throw new BadRequestException('Không còn việc nào trong đề xuất để dời.');
     return { id: proposal.id, trangThai: decision, soViecDaDoi: result.daDoi };
   }
 }

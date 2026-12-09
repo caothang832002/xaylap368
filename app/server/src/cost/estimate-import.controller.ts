@@ -14,6 +14,8 @@ import { assertVersionEditable, getVersionOr404 } from '../contracts/versioning.
 import { projectOr404 } from '../fieldwork/fieldwork-queries.js';
 import { formatQuantity, lineAmount, roundingRuleOf } from '../money/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { enforceSub01, parentLineMatcher } from '../subcontracts/sub01-guard.js';
+import { selfQuantities } from '../subcontracts/sub01.js';
 import { costBudgetOr404, MAX_COST_ROWS, MAX_COST_UPLOAD_BYTES, readUploadedWorkbook, type UploadedExcel } from './cost-queries.js';
 import { ESTIMATE_FIELDS, estimatePreview, presentEstimateRow, type EstimateMapping, type EstimateRow } from './estimate-import.js';
 
@@ -30,6 +32,18 @@ const Fields = z.object({
 });
 
 const MappingInput = z.record(z.enum(ESTIMATE_FIELDS), z.number().int().min(0).max(200));
+
+/** Cùng quy tắc với nhập BOQ Excel: phụ lục giữ lineKey theo mã hiệu, nội dung và đơn vị. */
+function lineKeyMatcher(baseLines: { lineKey: string; code: string | null; description: string; unit: string | null }[]) {
+  const queues = new Map<string, string[]>();
+  const keyOf = (code: string | null, description: string, unit: string | null) =>
+    `${(code ?? '').trim().toLowerCase()}|${description.trim().toLowerCase()}|${(unit ?? '').trim().toLowerCase()}`;
+  for (const line of baseLines) {
+    const key = keyOf(line.code, line.description, line.unit);
+    queues.set(key, [...(queues.get(key) ?? []), line.lineKey]);
+  }
+  return (code: string | null, description: string, unit: string | null) => queues.get(keyOf(code, description, unit))?.shift() ?? randomUUID();
+}
 
 @Controller()
 export class EstimateImportController {
@@ -70,13 +84,19 @@ export class EstimateImportController {
 
     let boq = 0;
     let duToan = 0;
+    // Kiểm tra cả hai đích trước khi ghi. Ghi BOQ rồi mới báo thiếu dự toán sẽ để BOQ đã bị thay.
     if (dich === 'BOQ' || dich === 'CA_HAI') {
       if (!fields.hopDongId || !fields.phienBanId || !fields.phanId) throw new BadRequestException('Ghi vào BOQ cần hopDongId, phienBanId và phanId.');
-      boq = await this.writeBoq(me, projectId, fields.hopDongId, fields.phienBanId, fields.phanId, preview.dong);
     }
     if (dich === 'DU_TOAN' || dich === 'CA_HAI') {
       if (!fields.duToanId) throw new BadRequestException('Ghi vào dự toán nội bộ cần duToanId của phiên bản nháp.');
-      duToan = await this.writeBudget(me, projectId, fields.duToanId, preview.dong);
+      await this.prepareBudget(me, projectId, fields.duToanId, preview.dong);
+    }
+    if (dich === 'BOQ' || dich === 'CA_HAI') {
+      boq = await this.writeBoq(me, projectId, fields.hopDongId!, fields.phienBanId!, fields.phanId!, preview.dong);
+    }
+    if (dich === 'DU_TOAN' || dich === 'CA_HAI') {
+      duToan = await this.writeBudget(me, projectId, fields.duToanId!, preview.dong);
     }
     return { daGhi: true, dich, soDongBoq: boq, soDongDuToan: duToan, phanMem: preview.phanMem, ghiChu: preview.ghiChu };
   }
@@ -112,22 +132,43 @@ export class EstimateImportController {
     const part = await scoped.contractPart.findFirst({ where: { id: partId, contractId: contract.id } });
     if (!part) throw new BadRequestException('Phần hợp đồng không thuộc hợp đồng này.');
     const rule = roundingRuleOf(contract);
+    // Cùng cách nhập BOQ Excel: phụ lục giữ lineKey theo mã hiệu, nội dung, đơn vị; giao thầu phải qua SUB-01.
+    const baseLines = version.basedOnVersionId
+      ? await scoped.boqLine.findMany({
+        where: { versionId: version.basedOnVersionId, partId },
+        orderBy: { sortOrder: 'asc' },
+        select: { lineKey: true, code: true, description: true, unit: true },
+      })
+      : [];
+    const nextKey = lineKeyMatcher(baseLines);
+    let parentKeyOf: ReturnType<typeof parentLineMatcher> = () => null;
+    if (contract.direction === 'GIAO_THAU' && contract.parentContractId) {
+      const { parentVersionId } = await selfQuantities(scoped, contract.parentContractId);
+      const parentLines = parentVersionId
+        ? await scoped.boqLine.findMany({ where: { versionId: parentVersionId }, select: { lineKey: true, code: true, description: true, unit: true } })
+        : [];
+      parentKeyOf = parentLineMatcher(parentLines);
+    }
     await scoped.$transaction(async (tx) => {
       await tx.boqLine.deleteMany({ where: { versionId: version.id, partId } });
       await tx.boqLine.createMany({
         data: rows.map((row, i) => ({
-          projectId, contractId: contract.id, versionId: version.id, partId, lineKey: randomUUID(),
+          projectId, contractId: contract.id, versionId: version.id, partId,
+          lineKey: nextKey(row.code, row.description, row.unit),
+          parentLineKey: parentKeyOf(row.code, row.description, row.unit),
           code: row.code, normCode: row.normCode, description: row.description, unit: row.unit,
           quantity: formatQuantity(row.quantity), unitPrice: row.unitPrice, amount: lineAmount(row.quantity, row.unitPrice, rule),
           isSubcontract: contract.direction === 'GIAO_THAU', sortOrder: i,
         })),
       });
+      await enforceSub01(tx, contract, version.id, me.userId);
       await writeAudit(tx, { entityType: 'ContractVersion', entityId: version.id, action: 'NHAP_DU_TOAN_EXCEL', projectId, userId: me.userId, after: { soDong: rows.length, coMaDinhMuc: rows.filter((r) => r.normCode).length } });
     });
     return rows.length;
   }
 
-  private async writeBudget(me: UserContext, projectId: string, budgetId: string, rows: EstimateRow[]) {
+  /** Kiểm tra phiên bản nháp và khoản mục trước khi ghi. Gọi lại lúc ghi để không dùng số đã cũ. */
+  private async prepareBudget(me: UserContext, projectId: string, budgetId: string, rows: EstimateRow[]) {
     const scoped = this.prisma.forUser(me);
     const budget = await costBudgetOr404(scoped, budgetId);
     if (budget.projectId !== projectId) throw new BadRequestException('Dự toán không thuộc dự án này.');
@@ -156,6 +197,12 @@ export class EstimateImportController {
         });
       }
     }
+    return { budget, lines };
+  }
+
+  private async writeBudget(me: UserContext, projectId: string, budgetId: string, rows: EstimateRow[]) {
+    const scoped = this.prisma.forUser(me);
+    const { budget, lines } = await this.prepareBudget(me, projectId, budgetId, rows);
     await scoped.$transaction(async (tx) => {
       await tx.costBudgetLine.deleteMany({ where: { budgetId: budget.id } });
       await tx.costBudgetLine.createMany({

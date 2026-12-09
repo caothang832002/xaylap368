@@ -74,6 +74,32 @@ describe('CPM và tệp .xer (hàm thuần)', () => {
     expect(early.lines).toEqual([]);
   });
 
+  it('liên kết SS không làm việc quyết định ngày kết thúc rơi khỏi đường găng', () => {
+    const tasks = [
+      { id: 'a', kind: 'CONG_VIEC' as const, plannedStart: day('2026-11-02'), plannedEnd: day('2026-11-07') },
+      { id: 'b', kind: 'CONG_VIEC' as const, plannedStart: day('2026-11-02'), plannedEnd: day('2026-11-02') },
+    ];
+    const cpm = computeCpm(calendar, tasks, [{ predecessorId: 'a', successorId: 'b', kind: 'SS', lagDays: 0 }]);
+    const a = cpm.byId.get('a')!;
+    expect(a.critical).toBe(true);
+    expect(a.lateFinish.getTime()).toBeLessThanOrEqual(a.earlyFinish.getTime());
+  });
+
+  it('đề xuất dời không kéo việc của một chuỗi khác dù chuỗi đó đang vi phạm', () => {
+    const tasks = [
+      { id: 'a', kind: 'CONG_VIEC' as const, plannedStart: day('2026-11-02'), plannedEnd: day('2026-11-07') },
+      { id: 'b', kind: 'CONG_VIEC' as const, plannedStart: day('2026-11-04'), plannedEnd: day('2026-11-04') },
+      { id: 'x', kind: 'CONG_VIEC' as const, plannedStart: day('2026-11-02'), plannedEnd: day('2026-11-07') },
+      { id: 'y', kind: 'CONG_VIEC' as const, plannedStart: day('2026-11-04'), plannedEnd: day('2026-11-04') },
+    ];
+    const links = [
+      { predecessorId: 'a', successorId: 'b', kind: 'FS' as const, lagDays: 0 },
+      { predecessorId: 'x', successorId: 'y', kind: 'FS' as const, lagDays: 0 },
+    ];
+    const shifted = proposeSuccessorShifts(calendar, tasks, links, 'a');
+    expect(shifted.lines.map((l) => l.taskId)).toEqual(['b']);
+  });
+
   it('nhìn trước chỉ lấy việc giao với khoảng ngày', () => {
     const tasks = [
       { plannedStart: day('2026-11-02'), plannedEnd: day('2026-11-04') },
@@ -118,6 +144,27 @@ describe('CPM và tệp .xer (hàm thuần)', () => {
     expect(looksLikeMpp(mpp)).toBe(true);
     expect(() => parseXer(mpp)).toThrow(ScheduleFileError);
     expect(() => parseXer(mpp)).toThrow(MPP_REFUSAL);
+  });
+
+  it('cây WBS vòng không làm tràn ngăn xếp; việc không khớp WBS vẫn được đọc', () => {
+    const xer = [
+      'ERMHDR\t8.0',
+      '%T\tPROJWBS',
+      '%F\twbs_id\tparent_wbs_id\twbs_short_name\twbs_name',
+      '%R\t1\t2\tA\tNhanh A',
+      '%R\t2\t1\tB\tNhanh B',
+      '%T\tTASK',
+      '%F\ttask_id\ttask_code\ttask_name\twbs_id\ttask_type\ttarget_start_date\ttarget_end_date',
+      '%R\t10\tT1\tViec trong vong\t1\tTT_Task\t2026-11-02 08:00\t2026-11-03 17:00',
+      '%R\t11\tT2\tViec le\t\tTT_Task\t2026-11-04 08:00\t2026-11-04 17:00',
+      '%E',
+    ].join('\n');
+    const parsed = parseXer(Buffer.from(xer, 'utf8'));
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.tasks.map((t) => t.name)).toContain('Viec le');
+    expect(parsed.tasks.map((t) => t.name)).toContain('Viec trong vong');
+    expect(parsed.warnings.some((w) => w.includes('vòng'))).toBe(true);
+    expect(parsed.warnings.some((w) => w.includes('không khớp mã WBS'))).toBe(true);
   });
 });
 

@@ -144,6 +144,7 @@ export class AssetLabelsController {
   @Get('lo-vat-tu/:id/nhan')
   async lotLabel(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const lot = await this.lotOr404(me, id);
+    requirePermission(me, 'KHO_XEM', lot.projectId);
     const material = await this.prisma.material.findUnique({ where: { id: lot.materialId }, select: { code: true, name: true } });
     const events = await this.prisma.forUser(me).materialLotEvent.findMany({ where: { lotId: lot.id }, orderBy: { createdAt: 'desc' } });
     return { ...this.lotView(lot, material), maQr: lot.qrCode, duongDan: `nhan-qr/${lot.qrCode}`, inDuoc: true, lichSu: events.map((e) => ({ loai: e.kind, ghiChu: e.note, nguoiNhan: e.holderName, hanKiemTra: iso(e.inspectionExpiry), luc: e.createdAt })) };
@@ -153,7 +154,8 @@ export class AssetLabelsController {
   @Get('nhan-qr/:token')
   async scan(@CurrentUser() me: UserContext, @Param('token') token: string) {
     this.assertView(me);
-    const code = decodeURIComponent(token).replace(/^nhan-qr\//, '').trim();
+    // Nest đã giải mã tham số đường dẫn một lần. Giải thêm lần nữa làm mã có dấu % thành lỗi 500.
+    const code = token.replace(/^nhan-qr\//, '').trim();
     if (!code || code.length > 80) throw new NotFoundException('Không thấy tem này.');
     const machine = await this.prisma.machine.findFirst({ where: { qrCode: code } });
     if (machine) return { loai: 'MAY', ...(await this.machineCard(me, machine)) };
