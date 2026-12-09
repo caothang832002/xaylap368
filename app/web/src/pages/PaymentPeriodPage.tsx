@@ -19,6 +19,7 @@ import { href } from '../router';
 import { AssignWorkButton } from '../work/AssignWorkButton';
 import { goTo } from './CreateForms';
 import { BranchDecisionGate } from '../approvals/BranchDecision';
+import { SignaturePanel } from '../signature/SignaturePanel';
 
 const TABS: [string, string][] = [
   ['khoi-luong', 'Khối lượng'],
@@ -76,6 +77,7 @@ function Detail({ p, tab, reload }: { p: PeriodDetail; tab: string; reload: () =
             {p.note ? ` · ${p.note}` : ''}
           </p>
         </PageHeader>
+        <SignaturePanel loai="THANH_TOAN" doiTuongId={p.id} duocTaiLen={can.lap} />
         <KpiRow>
           <Kpi label="Giá trị thực hiện kỳ này" value={p.tong ? `${formatMoney(p.tong.giaTriKyNay)} đ` : HIDDEN_TEXT} icon={<Wallet />} />
           <Kpi label="Giá trị đề nghị" value={s ? `${formatMoney(s.giaTriDeNghi)} đ` : p.daCheDonGia ? HIDDEN_TEXT : '—'} tone="tin" note={s ? 'sau thuế, đã trừ tạm ứng, giữ lại' : undefined} />

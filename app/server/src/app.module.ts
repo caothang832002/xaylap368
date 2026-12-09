@@ -108,6 +108,9 @@ import { MachineBoardController } from './machines/machine-board.controller.js';
 import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
 import { SiteCheckController } from './labor/site-check.controller.js';
+import { SignatureController } from './signature/signature.controller.js';
+import { BimController } from './bim/bim.controller.js';
+import { Photo360Controller } from './photos/photo360.controller.js';
 import { TodayController } from './today/today.controller.js';
 import { WorkInboxController } from './work/work-inbox.controller.js';
 import { WorkRecurringController } from './work/work-recurring.controller.js';
@@ -351,6 +354,9 @@ import { WbsController } from './wbs/wbs.controller.js';
     LaborController, // M13-1
     TimesheetsController, // M13-2
     SiteCheckController, // docs/70: chấm công vào/ra theo GPS
+    SignatureController, // PL-16: xuất PDF để ký, tải PDF đã ký, kiểm PAdES/CMS; nhà cung cấp ký từ xa chưa chọn
+    BimController, // docs/71: mô hình IFC, ghim phần tử, gắn tiến độ
+    Photo360Controller, // docs/71: ảnh 360 trên bản vẽ, so theo ngày
     TimesheetReportController, // M13-3: bảng công tháng, xuất Excel
     MachinesController, // M13-4: máy thi công, đơn giá giờ máy, đồng hồ, kiểm định của máy
     MachineServiceController, // M13-5: nhiên liệu, kế hoạch bảo dưỡng, lệnh sửa chữa và bảo dưỡng

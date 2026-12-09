@@ -9,6 +9,7 @@ import { Breadcrumb, Button, ButtonLink, Card, EmptyState, FormActions, Notice, 
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { formatQuantity, label } from '../format';
 import { href } from '../router';
+import { fieldQueue, isNetworkError, newSyncKey, rememberedOwner } from '../offline/field-queue';
 import { goTo } from './CreateForms';
 import { QualityAcceptanceWarnings } from './QualityNcr';
 
@@ -88,6 +89,8 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
     () => api.get<{ id: string; number: string; contractId: string; status: string; conclusion: string | null }[]>(`/du-an/${projectId}/nghiem-thu/bien-ban?loai=NOI_BO`),
     [projectId],
   );
+  const [syncKey] = useState(newSyncKey);
+  const [queuedNote, setQueuedNote] = useState<string | null>(null);
   const lines = boq.data?.dong ?? [];
   const lineOf = (key: string) => lines.find((l) => l.lineKey === key);
   const setLine = (index: number, change: Partial<RecordForm['dong'][number]>) => set({ dong: f.dong.map((l, i) => (i === index ? { ...l, ...change } : l)) });
@@ -112,8 +115,34 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
     setBusy(true);
     try {
       const payload = toRecordPayload({ ...f, hopDongId: contractId }, recordId === null);
-      const saved = recordId === null ? await api.post<{ id: string }>(`/du-an/${projectId}/nghiem-thu/bien-ban`, payload) : await api.put<{ id: string }>(`/nghiem-thu/bien-ban/${recordId}`, payload);
-      goTo(`nghiem-thu/${saved.id}`);
+      const hold = () => {
+        const ownerId = rememberedOwner();
+        if (!ownerId) throw new Error('Mất mạng và chưa biết người đăng nhập nên chưa lưu biên bản trong máy được.');
+        fieldQueue.enqueue({
+          khoaDongBo: syncKey,
+          loai: 'NGHIEM_THU',
+          nguoiLapId: ownerId,
+          duAnId: projectId,
+          duongDan: `/du-an/${projectId}/nghiem-thu/bien-ban`,
+          tieuDe: `Biên bản ${f.so || '(chưa số)'}`,
+          noiDung: { ...payload, khoaDongBo: syncKey },
+        });
+        setQueuedNote('Đã lưu biên bản trong máy. Thanh đồng bộ sẽ gửi khi có mạng. Nếu trùng số, chọn ghi đè hoặc đổi số ở đó.');
+      };
+      if (recordId === null && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        hold();
+        return;
+      }
+      try {
+        const saved = recordId === null ? await api.post<{ id: string }>(`/du-an/${projectId}/nghiem-thu/bien-ban`, { ...payload, khoaDongBo: syncKey }) : await api.put<{ id: string }>(`/nghiem-thu/bien-ban/${recordId}`, payload);
+        goTo(`nghiem-thu/${saved.id}`);
+      } catch (error) {
+        if (recordId === null && isNetworkError(error)) {
+          hold();
+          return;
+        }
+        throw error;
+      }
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -123,6 +152,7 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
 
   return (
     <form onSubmit={save} aria-label="Biên bản nghiệm thu">
+      {queuedNote && <Notice>{queuedNote}</Notice>}
       <Card title="Thông tin chung">
       <div className="ui-luoi-o">
         <Field label="Hợp đồng">

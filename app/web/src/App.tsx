@@ -30,6 +30,8 @@ import { DiaryCorrectionPage, DiaryEditPage } from './pages/DiaryEditPage';
 import { UniquePage } from './pages/UniquePage';
 import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { DossierProjectPage } from './pages/DossierPage';
+import { BimModelPage, BimProjectPage } from './pages/BimPage';
+import { Photo360Page } from './pages/Photo360Page';
 import { ProjectDossierPage } from './pages/ProjectDossierPage';
 import { SupplierOrdersPage, SupplierQuotesPage } from './pages/SupplierPortalPage';
 import { isSupplierOnly } from './external/supplier';
@@ -295,6 +297,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {/* M24-6: camera của dự án — Tổng quan, Ảnh tiến độ (tài khoản ngoài không xem). */}
       {route.page === 'camera-du-an' && page && <CameraProjectPage projectId={route.id} tab={route.tab} sub={route.sub} />}
       {route.page === 'ho-so-du-an' && page && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
+      {route.page === 'mo-hinh-du-an' && page && <BimProjectPage projectId={route.id} />}
+      {route.page === 'mo-hinh' && page && <BimModelPage projectId={route.id} modelId={route.modelId} />}
+      {route.page === 'anh-360-du-an' && page && <Photo360Page projectId={route.id} />}
       {/* M28-9: kho hồ sơ công ty, đơn vị (tài khoản ngoài không dùng; họ chỉ mở tài liệu được chia sẻ). */}
       {route.page === 'kho-ho-so' && page && <DocStorePage pham={route.pham} donViId={route.donViId} folderId={route.folderId} documentId={route.documentId} />}
       {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} external={external} />}

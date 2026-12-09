@@ -300,7 +300,9 @@ describe('GD-3: nghiệm thu', () => {
     const title = await screen.findByRole('heading', { level: 1 });
     expect(title).toHaveTextContent('Biên bản nghiệm thu BB-GL-01 · phiên bản 2 Nháp');
     expect(title.closest('.ui-khong-in')).not.toBeNull();
-    expect(screen.getByRole('note')).toHaveTextContent('Đây là phiên bản 2, sửa từ bản đã ký trước đó. Lý do: Sửa khối lượng');
+    const versionNote = screen.getAllByRole('note').find((note) => note.textContent?.includes('phiên bản'));
+    expect(versionNote?.textContent).toMatch(/phiên bản\s*2/);
+    expect(versionNote?.textContent).toMatch(/Sửa khối lượng/);
     expect(screen.queryByRole('status')).toBeNull();
     const badge = screen.getByText('Vượt nhật ký');
     expect(badge).toHaveClass('ui-nhan', 'ui-nhan-cho');

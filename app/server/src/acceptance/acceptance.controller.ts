@@ -19,6 +19,7 @@ import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { countsAsAccepted, isInProgress, suggestionRows } from './acceptance-calc.js';
 import { RECORD_DETAIL, recordOr404, recordQuantities, recordView } from './acceptance-queries.js';
+import { conflictException, isUniqueViolation, zSyncKey } from '../offline/sync-key.js';
 import { acceptanceQualityWarnings } from '../quality/ncr.controller.js';
 
 const zText = z.string().trim().min(1);
@@ -61,7 +62,14 @@ const recordFields = {
   hanSuaTonTai: zDate.nullable().optional(),
   dong: z.array(z.object({ dongBoqKey: zUuid, khoiLuong: zPositiveQuantity, ghiChu: zOptionalText })).max(1000).default([]),
 };
-const CreateRecordInput = z.object({ hopDongId: zUuid, ...recordFields });
+const CreateRecordInput = z.object({
+  hopDongId: zUuid,
+  ...recordFields,
+  /** docs/71: máy sinh khi lập lúc mất mạng. Gửi lại cùng khóa thì trả biên bản đã có. */
+  khoaDongBo: zSyncKey.optional(),
+  /** Giữ bản trong máy: ghi đè biên bản nháp cùng số nếu vẫn là của người lập. */
+  ghiDeNhap: z.boolean().optional(),
+});
 const UpdateRecordInput = z.object(recordFields);
 type RecordContent = z.infer<typeof UpdateRecordInput>;
 
@@ -185,16 +193,49 @@ export class AcceptanceController {
     requirePermission(me, 'NGHIEM_THU_LAP', projectId);
     const input = parseInput(CreateRecordInput, body);
     await this.assertContract(scoped, projectId, input.hopDongId);
-    await this.assertContent(scoped, projectId, input.hopDongId, input, null);
-    const record = await scoped.$transaction(async (tx) => {
-      const created = await tx.acceptanceRecord.create({
-        data: { projectId, contractId: input.hopDongId, authorId: me.userId, ...this.headerData(input), lines: this.linesData(projectId, input) },
-        include: RECORD_DETAIL,
-      });
-      await writeAudit(tx, { entityType: 'AcceptanceRecord', entityId: created.id, action: 'TAO', projectId, userId: me.userId, after: created });
-      return created;
+    if (input.khoaDongBo) {
+      const replay = await this.replayAcceptance(scoped, input.khoaDongBo, me.userId, projectId);
+      if (replay) return replay;
+    }
+    const sameNumber = await scoped.acceptanceRecord.findFirst({
+      where: { contractId: input.hopDongId, number: input.so },
+      select: { id: true, status: true, authorId: true, number: true, syncKey: true, previousVersionId: true },
     });
-    return this.withQualityWarnings(scoped, record);
+    if (sameNumber && input.khoaDongBo && sameNumber.syncKey !== input.khoaDongBo) {
+      if (input.ghiDeNhap && sameNumber.status === 'NHAP' && sameNumber.authorId === me.userId && !sameNumber.previousVersionId) {
+        await this.assertContent(scoped, projectId, input.hopDongId, input, { id: sameNumber.id, number: sameNumber.number, previousVersionId: null });
+        const record = await scoped.$transaction(async (tx) => {
+          await tx.acceptanceLine.deleteMany({ where: { recordId: sameNumber.id } });
+          const after = await tx.acceptanceRecord.update({
+            where: { id: sameNumber.id },
+            data: { ...this.headerData(input), lines: this.linesData(projectId, input) },
+            include: RECORD_DETAIL,
+          });
+          await writeAudit(tx, { entityType: 'AcceptanceRecord', entityId: sameNumber.id, action: 'SUA', projectId, userId: me.userId, before: { syncKey: sameNumber.syncKey }, after: { nguon: 'HANG_DOI_NGOAI_TUYEN' } });
+          return after;
+        });
+        return { ...(await this.withQualityWarnings(scoped, record)), daGhiDe: true };
+      }
+      throw conflictException(`Hợp đồng này đã có biên bản nghiệm thu số "${input.so}". Bỏ bản trong máy, đổi số, hoặc ghi đè nếu bản trên máy chủ còn nháp của chính bạn.`, sameNumber.id);
+    }
+    await this.assertContent(scoped, projectId, input.hopDongId, input, null);
+    try {
+      const record = await scoped.$transaction(async (tx) => {
+        const created = await tx.acceptanceRecord.create({
+          data: { projectId, contractId: input.hopDongId, authorId: me.userId, syncKey: input.khoaDongBo ?? null, ...this.headerData(input), lines: this.linesData(projectId, input) },
+          include: RECORD_DETAIL,
+        });
+        await writeAudit(tx, { entityType: 'AcceptanceRecord', entityId: created.id, action: 'TAO', projectId, userId: me.userId, after: created });
+        return created;
+      });
+      return this.withQualityWarnings(scoped, record);
+    } catch (error) {
+      if (input.khoaDongBo && isUniqueViolation(error)) {
+        const replay = await this.replayAcceptance(scoped, input.khoaDongBo, me.userId, projectId);
+        if (replay) return replay;
+      }
+      throw error;
+    }
   }
 
   @ExternalAllowed(...BEN_GIAM_SAT)
@@ -243,6 +284,13 @@ export class AcceptanceController {
       projectId: record.projectId, wbsNodeId: record.wbsNodeId, boqLineKeys: record.lines.map((l) => l.boqLineKey), location: record.location,
     });
     return { ...view, canhBaoChatLuong };
+  }
+
+  private async replayAcceptance(scoped: ScopedPrisma, syncKey: string, userId: string, projectId: string) {
+    const replay = await this.prisma.acceptanceRecord.findUnique({ where: { syncKey }, select: { id: true, projectId: true, authorId: true } });
+    if (!replay) return null;
+    if (replay.projectId !== projectId || replay.authorId !== userId) throw new ConflictException('Khóa đồng bộ này đã gắn với biên bản khác.');
+    return { ...(await this.withQualityWarnings(scoped, await recordOr404(scoped, replay.id))), daCo: true };
   }
 
   private async ensureProject(scoped: ScopedPrisma, projectId: string): Promise<void> {

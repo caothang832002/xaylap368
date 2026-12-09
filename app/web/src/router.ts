@@ -87,6 +87,9 @@ export type Route =
   | { page: 'hien-truong-du-an'; id: string; tab: FieldworkTab; itemId: string | null }
   | { page: 'camera-du-an'; id: string; tab: CameraTab; sub?: ReconKind }
   | { page: 'ho-so-du-an'; id: string; tab: DossierTab; itemId: string | null }
+  | { page: 'mo-hinh-du-an'; id: string }
+  | { page: 'mo-hinh'; id: string; modelId: string }
+  | { page: 'anh-360-du-an'; id: string }
   | { page: 'kho-ho-so-du-an'; id: string; folderId: string | null; documentId: string | null }
   // M28-9 (docs/61 mục 6 số 1, 6): kho hồ sơ toàn công ty. pham null = chưa chọn (trang tự chọn phạm vi mặc định); den-han = Đến hạn lưu trữ.
   | { page: 'kho-ho-so'; pham: 'cong-ty' | 'don-vi' | 'den-han' | null; donViId: string | null; folderId: string | null; documentId: string | null }
@@ -235,6 +238,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'camera') return { page: 'camera-du-an', id: parts[1], tab: isCameraTab(parts[3]) ? parts[3] : 'tong-quan', ...(isCameraTab(parts[3]) && parts[3] === 'doi-chieu' && isReconKind(parts[4]) ? { sub: parts[4] } : {}) };
   // M6-3: hồ sơ hoàn thành, hồ sơ vật liệu, bản vẽ theo dự án — thẻ rồi tới mục, lô, bản vẽ đang mở.
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ho-so') return { page: 'ho-so-du-an', id: parts[1], tab: isDossierTab(parts[3]) ? parts[3] : 'hoan-thanh', itemId: parts[4] ?? null };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'mo-hinh') return parts[3] ? { page: 'mo-hinh', id: parts[1], modelId: parts[3] } : { page: 'mo-hinh-du-an', id: parts[1] };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'anh-360') return { page: 'anh-360-du-an', id: parts[1] };
   // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ dự án. Không dùng "ho-so" — đường dẫn đó là hồ sơ hoàn thành (M6).
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'kho-ho-so') {
     if (parts[3] === 'tai-lieu' && parts[4]) return { page: 'kho-ho-so-du-an', id: parts[1], folderId: null, documentId: parts[4] };

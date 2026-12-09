@@ -11,7 +11,11 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": false,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "three": ["./src/types/three-shim.ts"],
+      "web-ifc": ["./src/types/web-ifc-shim.ts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

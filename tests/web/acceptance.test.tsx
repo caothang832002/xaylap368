@@ -430,7 +430,10 @@ describe('M3-3: chi tiết biên bản và màn ký', () => {
     const first = render(<AcceptanceDetailPage id="r1" />);
     expect(await screen.findByText('BIÊN BẢN NGHIỆM THU CÔNG VIỆC XÂY DỰNG')).toBeInTheDocument();
     expect(screen.getByText(/chưa đối chiếu với mẫu nhà nước \(CHUA-DOI-CHIEU\)/)).toHaveClass('ui-chi-in');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 4)).toEqual(['Căn cứ nghiệm thu', 'Khối lượng nghiệm thu đợt này', 'Kết luận', 'Thành phần ký']);
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings[0]).toBe('Chữ ký số (PL-16)');
+    expect(headings.slice(1, 5)).toEqual(['Căn cứ nghiệm thu', 'Khối lượng nghiệm thu đợt này', 'Kết luận', 'Thành phần ký']);
+    expect(screen.getByRole('heading', { level: 2, name: 'Chữ ký số (PL-16)' }).closest('.ui-khong-in')).not.toBeNull();
     expect(within(screen.getByRole('list', { name: 'Thành phần ký' })).getAllByRole('listitem').map((li) => li.textContent!.split(':')[0])).toEqual(['Chỉ huy trưởng', 'Tư vấn giám sát']);
     expect(within(screen.getByRole('table', { name: 'Khối lượng nghiệm thu' })).getByRole('columnheader', { name: 'Lũy kế nghiệm thu' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'In biên bản' }));
@@ -445,7 +448,7 @@ describe('M3-3: chi tiết biên bản và màn ký', () => {
     expect(await screen.findByText('BIÊN BẢN NGHIỆM THU (MẪU RIÊNG GIẢ LẬP)')).toBeInTheDocument();
     expect(screen.queryByText('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Căn cứ nghiệm thu' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 3)).toEqual(['Khối lượng nghiệm thu đợt này', 'Thành phần ký', 'Kết luận']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(1, 4)).toEqual(['Khối lượng nghiệm thu đợt này', 'Thành phần ký', 'Kết luận']);
     expect(within(screen.getByRole('table', { name: 'Khối lượng nghiệm thu' })).queryByRole('columnheader', { name: 'Lũy kế nghiệm thu' })).not.toBeInTheDocument();
   });
 });

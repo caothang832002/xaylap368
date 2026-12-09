@@ -252,6 +252,93 @@ a.bo-cuc-menu-muc.active:hover {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
 }
 
+.chu-ky-so {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.chu-ky-so .ui-thong-bao > div,
+.chu-ky-so .ui-thanh,
+.chu-ky-so .ui-hanh-dong {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.chu-ky-so .ui-nut {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+}
+
+.chu-ky-so-chon {
+  position: relative;
+}
+
+/* Ô tệp bị cắt để khỏi tràn ngang. Vòng tiêu điểm vẽ trên nút, cùng kiểu :focus-visible toàn cục. */
+.chu-ky-so-chon:focus-within {
+  outline: 2px solid var(--mau-nhan);
+  outline-offset: 2px;
+}
+
+.chu-ky-so-tep {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.chu-ky-so-tep:focus,
+.chu-ky-so-tep:focus-visible {
+  outline: none;
+}
+
+.bo-cuc-dong-bo {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.bo-cuc-dong-bo-nut {
+  min-height: 40px;
+  padding: 0 var(--kc-3);
+  border: 1px solid var(--vien-dam);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat-phu);
+  color: var(--chu);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bo-cuc-dong-bo-cho .bo-cuc-dong-bo-nut {
+  border-color: var(--cho, #b45309);
+  color: var(--cho, #b45309);
+}
+
+.bo-cuc-dong-bo-hop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(24rem, 80vw);
+  max-height: 24rem;
+  overflow: auto;
+  padding: var(--kc-3);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.bo-cuc-dong-bo-dong {
+  margin: var(--kc-3) 0;
+  padding-top: var(--kc-2);
+  border-top: 1px solid var(--vien);
+}
+
 .bo-cuc-chon-du-an {
   min-width: 0;
   flex: 0 1 320px;

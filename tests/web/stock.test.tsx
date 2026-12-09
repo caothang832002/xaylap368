@@ -317,7 +317,10 @@ describe('M9-5: đề xuất, định mức, đơn mua, đối chiếu ba chiề
     fireEvent.change(screen.getByLabelText('Số lượng 1'), { target: { value: '100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp đề xuất' }));
     await waitFor(() => expect(window.location.hash).toBe('#/du-an/p1/kho/de-xuat/dx2'));
-    expect(jsonOf(server.calls.find((c) => c.method === 'POST')!.body)).toEqual({ ngay: '2026-10-01', ghiChu: null, giaiTrinh: null, dong: [{ vatTuId: 'xm', soLuong: '100', ngayCan: null }] });
+    const sent = jsonOf(server.calls.find((c) => c.method === 'POST')!.body) as { khoaDongBo?: string };
+    expect(sent.khoaDongBo).toMatch(/^nt-[0-9a-f]{18}$/);
+    delete sent.khoaDongBo;
+    expect(sent).toEqual({ ngay: '2026-10-01', ghiChu: null, giaiTrinh: null, dong: [{ vatTuId: 'xm', soLuong: '100', ngayCan: null }] });
     unmount();
 
     const approve = mockServer({ '/api/toi': DIRECTOR, '/api/du-an/p1/de-xuat-vat-tu': [listRow], '/api/de-xuat-vat-tu/dx1': REQUISITION, 'POST /api/de-xuat-vat-tu/dx1/tu-choi': { ...REQUISITION, trangThai: 'TU_CHOI' } });

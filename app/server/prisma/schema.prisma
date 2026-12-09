@@ -1889,6 +1889,8 @@ model AcceptanceRecord {
   /// M3-2, PL-16: chứng cứ bản đã ký — bản chụp nội dung, dòng khối lượng, chữ ký tại lúc đủ chữ ký, và mã băm SHA-256.
   signedSnapshot     Json?
   signedHash         String?
+  /// docs/71: khóa đồng bộ khi lập biên bản lúc mất mạng. Gửi lại cùng khóa thì trả biên bản đã có.
+  syncKey            String?               @unique
 
   request    AcceptanceRequest?    @relation(fields: [requestId], references: [id])
   lines      AcceptanceLine[]
@@ -2459,6 +2461,8 @@ model MaterialRequisition {
   decidedById  String?           @db.Uuid
   decidedAt    DateTime?
   decisionNote String?
+  /// docs/71: khóa đồng bộ khi lập đề xuất lúc mất mạng. Gửi lại cùng khóa thì trả đề xuất đã có.
+  syncKey      String?           @unique
 
   lines MaterialRequisitionLine[]
 
@@ -12860,6 +12864,8 @@ model SiteCheckIn {
   overrideReason  String?
   overrideAt      DateTime?
   note            String?
+  /// docs/71: khóa đồng bộ khi chấm lúc mất mạng. Gửi lại cùng khóa thì trả lượt đã có.
+  syncKey         String?       @unique
   createdAt       DateTime      @default(now())
 
   @@index([projectId, at])
@@ -13003,6 +13009,77 @@ model AgencyPaymentMark {
   updatedById     String?   @db.Uuid
   updatedAt       DateTime  @updatedAt
 
+// PL-16: PDF để ký và kết quả kiểm chữ ký PAdES/CMS. Không kết luận giá trị pháp lý.
+// Nhà cung cấp ký từ xa (VNPT SmartCA, Viettel MySign) chưa được chọn — xem src/signature.
+// ---------------------------------------------------------------------------
+
+enum SignedTargetKind {
+  NGHIEM_THU
+  THANH_TOAN
+}
+
+/// Bản PDF xuất để mang đi ký, hoặc bản đã ký tải lên. Tệp nằm ở UPLOAD_DIR.
+model SignedPdf {
+  id          String           @id @default(uuid()) @db.Uuid
+  projectId   String           @db.Uuid
+  kind        SignedTargetKind
+  targetId    String           @db.Uuid
+  /// BAN_DE_KY: bản xuất. BAN_DA_KY: tệp đã ký tải lên hoặc bộ ký giả trong kiểm thử.
+  role        String
+  sha256      String
+  storageKey  String
+  fileName    String
+  byteSize    Int
+  createdById String?          @db.Uuid
+  createdAt   DateTime         @default(now())
+
+  checks SignatureCheck[]
+
+  @@index([projectId, kind, targetId])
+}
+
+/// Một lần kiểm kỹ thuật. ghiChuPhapLy luôn nói rõ chưa phải kết luận pháp lý (PL-16).
+model SignatureCheck {
+  id                 String   @id @default(uuid()) @db.Uuid
+  projectId          String   @db.Uuid
+  signedPdfId        String   @db.Uuid
+  documentUnchanged  Boolean
+  signingTime        DateTime?
+  /// HOP_LE | HET_HAN | CHUA_TOI_HAN | KHONG_TIN_CAY | THIEU_CHUOI | CHUA_CAU_HINH | KHONG_DOC_DUOC
+  chainStatus        String
+  signerSubject      String?
+  detail             Json
+  legalNote          String
+  checkedAt          DateTime @default(now())
+
+  signedPdf SignedPdf @relation(fields: [signedPdfId], references: [id], onDelete: Cascade)
+
+  @@index([signedPdfId])
+}
+
+// ---------------------------------------------------------------------------
+// docs/71: mô hình IFC. Ghim dùng cùng loại và trạng thái với ghim bản vẽ (DrawingPin),
+// bảng riêng vì không có phiên bản bản vẽ. Không thêm quan hệ ngược sang ScheduleTask
+// để đỡ đụng phần tiến độ đang sửa song song — mã kiểm tra công việc thuộc đúng dự án.
+// ---------------------------------------------------------------------------
+
+model BimModel {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  name          String
+  fileName      String
+  storageKey    String
+  sha256        String
+  byteSize      Int
+  elementCount  Int      @default(0)
+  /// Tối đa 5000 phần tử đọc được lúc tải (dòng IFC một hàng). Phần còn lại xem trong bộ xem.
+  elementIndex  Json
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  pins      BimPin[]
+  taskLinks BimElementTask[]
+
   @@index([projectId])
 }
 
@@ -13061,4 +13138,75 @@ model RainWorkMark {
   updatedAt   DateTime @updatedAt
 
   @@index([projectId])
+
+/// Ghim tồn tại hoặc hỏi đáp lên một phần tử IFC. Cùng ý với DrawingPin.
+model BimPin {
+  id             String           @id @default(uuid()) @db.Uuid
+  projectId      String           @db.Uuid
+  modelId        String           @db.Uuid
+  expressId      Int
+  globalId       String?
+  kind           DrawingPinKind
+  siteIssueId    String?          @db.Uuid
+  rfiId          String?          @db.Uuid
+  status         DrawingPinStatus @default(MO)
+  assigneeUserId String?          @db.Uuid
+  title          String
+  note           String?
+  createdById    String?          @db.Uuid
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  model BimModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, modelId])
+  @@index([siteIssueId])
+  @@index([rfiId])
+}
+
+model BimElementTask {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      String   @db.Uuid
+  modelId        String   @db.Uuid
+  expressId      Int
+  globalId       String?
+  scheduleTaskId String   @db.Uuid
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  model BimModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@unique([modelId, expressId, scheduleTaskId])
+  @@index([scheduleTaskId])
+}
+
+// ---------------------------------------------------------------------------
+// docs/71: ảnh 360 equirectangular đặt tay trên phiên bản bản vẽ.
+// Không thêm quan hệ ngược sang Drawing để đỡ đụng bảng bản vẽ. Mã kiểm tra phiên bản.
+// ---------------------------------------------------------------------------
+
+model SitePhoto360 {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  drawingId   String   @db.Uuid
+  revisionId  String   @db.Uuid
+  /// Phần vạn bề ngang, bề dọc (0–10000), cùng quy ước ghim bản vẽ.
+  xBp         Int
+  yBp         Int
+  /// Tên điểm do người đặt, để so cùng một chỗ qua các ngày.
+  spotKey     String
+  capturedOn  DateTime @db.Date
+  fileName    String
+  storageKey  String
+  sha256      String
+  byteSize    Int
+  width       Int?
+  height      Int?
+  /// Cảnh báo tỷ lệ không gần 2:1. Không chặn lưu.
+  ratioNote   String?
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, revisionId, spotKey, capturedOn])
 }

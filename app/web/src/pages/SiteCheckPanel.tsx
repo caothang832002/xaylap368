@@ -5,6 +5,7 @@ import { ActionButton, canDo, Status, useLoad, type Me } from '../components/com
 import { Card, DataTable, Notice, StatusBadge, TextArea, type Column } from '../components/ui';
 import { currentPosition } from '../evidence/photo';
 import { formatDate } from '../format';
+import { fieldQueue, isNetworkError, newSyncKey, type FieldQueue } from '../offline/field-queue';
 
 export interface SiteCheckRow {
   id: string;
@@ -24,22 +25,52 @@ export interface PositionReader {
   (): Promise<{ viDo: string; kinhDo: string; doChinhXacViTri: string | null } | null>;
 }
 
-export function SiteCheckPanel({ projectId, me, readPosition = currentPosition }: { projectId: string; me: Me | null; readPosition?: PositionReader }) {
+export function SiteCheckPanel({ projectId, me, readPosition = currentPosition, queue = fieldQueue }: { projectId: string; me: (Me & { id?: string }) | null; readPosition?: PositionReader; queue?: FieldQueue }) {
   const canPunch = me ? canDo(me, 'CHAM_CONG_LAP', projectId) : false;
   const canOverride = me ? canDo(me, 'CHAM_CONG_DUYET', projectId) : false;
   const list = useLoad(() => api.get<SiteCheckRow[]>(`/du-an/${projectId}/cham-cong-vi-tri`), [projectId]);
   const [onlyOutside, setOnlyOutside] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const rows = (list.data ?? []).filter((row) => !onlyOutside || row.ngoaiPhamVi);
   const punch = async (loai: 'VAO' | 'RA') => {
     const position = await readPosition();
     if (!position) throw new Error('Không lấy được vị trí. Hãy bật định vị cho trình duyệt rồi thử lại. Không chấm khi không có tọa độ.');
-    await api.post(`/du-an/${projectId}/cham-cong-vi-tri`, {
+    const ownerId = me?.id;
+    const syncKey = newSyncKey();
+    const luc = new Date().toISOString();
+    const body = {
       loai,
       viDo: Number(position.viDo),
       kinhDo: Number(position.kinhDo),
       doChinhXacM: position.doChinhXacViTri ? Number(position.doChinhXacViTri) : null,
-    });
-    list.reload();
+      luc,
+      khoaDongBo: syncKey,
+    };
+    const queueIt = () => {
+      if (!ownerId) throw new Error('Mất mạng và chưa biết người đăng nhập nên chưa lưu lượt chấm trong máy được.');
+      queue.enqueue({
+        khoaDongBo: syncKey,
+        loai: 'CHAM_CONG',
+        nguoiLapId: ownerId,
+        duAnId: projectId,
+        duongDan: `/du-an/${projectId}/cham-cong-vi-tri`,
+        tieuDe: `${loai === 'VAO' ? 'Chấm vào' : 'Chấm ra'} ${luc.slice(11, 16)}`,
+        noiDung: body,
+      });
+      setNotice('Đã lưu lượt chấm trong máy. Thanh đồng bộ sẽ gửi khi có mạng.');
+    };
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      queueIt();
+      return;
+    }
+    try {
+      await api.post(`/du-an/${projectId}/cham-cong-vi-tri`, body);
+      setNotice(null);
+      list.reload();
+    } catch (error) {
+      if (!isNetworkError(error)) throw error;
+      queueIt();
+    }
   };
   const columns: Column<SiteCheckRow>[] = [
     { key: 'luc', header: 'Lúc', render: (row) => formatDate(row.luc) },
@@ -67,8 +98,9 @@ export function SiteCheckPanel({ projectId, me, readPosition = currentPosition }
   return (
     <Card title="Chấm vào / ra theo vị trí">
       <Notice passive>
-        Bấm chấm trên điện thoại khi đang ở công trường. Nếu vị trí ngoài bán kính, phần mềm vẫn ghi và gắn cờ để chỉ huy xem — không chặn. Mất định vị thì không gửi lượt chấm.
+        Bấm chấm trên điện thoại khi đang ở công trường. Nếu vị trí ngoài bán kính, phần mềm vẫn ghi và gắn cờ để chỉ huy xem — không chặn. Mất định vị thì không gửi lượt chấm. Mất mạng thì lượt chấm nằm trong máy và tự gửi khi có mạng — xem thanh đồng bộ.
       </Notice>
+      {notice && <Notice>{notice}</Notice>}
       {canPunch && (
         <div className="ui-thanh">
           <ActionButton action={() => punch('VAO')}>Chấm vào</ActionButton>

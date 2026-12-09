@@ -18,6 +18,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { normKey } from '../stock/norm-calc.js';
 import { normDemand } from '../stock/norm-queries.js';
 import { materialsById } from '../stock/stock-queries.js';
+import { conflictException, isUniqueViolation, lineSetKey, zSyncKey } from '../offline/sync-key.js';
 import { groupOpenLines } from './purchasing-calc.js';
 import { canViewRequisitions, progressByRequisitionLine, requestedByNormKey, requisitionOr404, scaled, type RequisitionRow } from './purchasing-queries.js';
 
@@ -40,6 +41,10 @@ const RequisitionInput = z.object({
     .array(z.object({ vatTuId: zUuid, soLuong: zPositiveQuantity, ngayCan: zDate.nullable().optional(), hangMucId: zUuid.nullable().optional(), dongBoqKey: zUuid.nullable().optional(), ghiChu: z.string().trim().max(500).nullable().optional() }))
     .min(1, 'Đề xuất phải có ít nhất một dòng.')
     .max(300),
+  /** docs/71: máy sinh khi lập lúc mất mạng. Gửi lại cùng khóa thì trả đề xuất đã có. */
+  khoaDongBo: zSyncKey.optional(),
+  /** Người lập chọn giữ cả hai khi đã có đề xuất cùng ngày, cùng các dòng. */
+  chapNhanTrung: z.boolean().optional(),
 });
 const ApproveInput = z.object({ ghiChu: z.string().trim().max(1000).nullable().optional(), dong: z.array(z.object({ id: zUuid, soLuongDuyet: zQuantityOrZero })).optional() });
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(1000) });
@@ -106,18 +111,49 @@ export class RequisitionsController {
     await this.projectOr404(scoped, projectId);
     requirePermission(me, 'VAT_TU_DE_XUAT', projectId);
     const input = parseInput(RequisitionInput, body);
+    if (input.khoaDongBo) {
+      const replay = await this.replayRequisition(scoped, input.khoaDongBo, me.userId, projectId);
+      if (replay) return replay;
+    }
     const lines = await this.prepareLines(scoped, projectId, input);
-    const created = await scoped.$transaction(async (tx) => {
-      // Khóa dòng dự án để hai người lập cùng lúc không trùng số.
-      await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId}::uuid FOR UPDATE`;
-      const seq = ((await tx.materialRequisition.aggregate({ where: { projectId }, _max: { seq: true } }))._max.seq ?? 0) + 1;
-      const row = await tx.materialRequisition.create({
-        data: { projectId, seq, number: `DX-${String(seq).padStart(4, '0')}`, date: input.ngay, note: input.ghiChu || null, reason: input.giaiTrinh || null, createdById: me.userId, lines: { create: lines.map((l) => ({ ...l, projectId })) } },
+    if (input.khoaDongBo && !input.chapNhanTrung) {
+      const mine = lineSetKey(lines.map((line) => ({ materialId: line.materialId, quantity: line.quantity })));
+      const others = await scoped.materialRequisition.findMany({
+        where: { projectId, createdById: me.userId, date: input.ngay, status: { in: ['NHAP', 'CHO_DUYET', 'TU_CHOI'] } },
+        include: { lines: { select: { materialId: true, quantity: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
       });
-      await writeAudit(tx, { entityType: 'MaterialRequisition', entityId: row.id, action: 'LAP', projectId, userId: me.userId, after: { ...row, soDong: lines.length } });
-      return row;
-    });
-    return this.view(scoped, await requisitionOr404(scoped, created.id));
+      const clash = others.find((row) => row.syncKey !== input.khoaDongBo && lineSetKey(row.lines.map((line) => ({ materialId: line.materialId, quantity: formatQuantity(scaled(line.quantity)) }))) === mine);
+      if (clash) throw conflictException('Đã có đề xuất cùng ngày và cùng các dòng vật tư. Giữ cả hai (gửi lại) hoặc bỏ bản trong máy.', clash.id);
+    }
+    let created: { id: string; daCo: boolean };
+    try {
+      created = await scoped.$transaction(async (tx) => {
+        if (input.khoaDongBo) {
+          const raced = await tx.materialRequisition.findUnique({ where: { syncKey: input.khoaDongBo }, select: { id: true, createdById: true, projectId: true } });
+          if (raced) {
+            if (raced.createdById !== me.userId || raced.projectId !== projectId) throw new ConflictException('Khóa đồng bộ này đã gắn với đề xuất khác.');
+            return { id: raced.id, daCo: true };
+          }
+        }
+        // Khóa dòng dự án để hai người lập cùng lúc không trùng số.
+        await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId}::uuid FOR UPDATE`;
+        const seq = ((await tx.materialRequisition.aggregate({ where: { projectId }, _max: { seq: true } }))._max.seq ?? 0) + 1;
+        const row = await tx.materialRequisition.create({
+          data: { projectId, seq, number: `DX-${String(seq).padStart(4, '0')}`, date: input.ngay, note: input.ghiChu || null, reason: input.giaiTrinh || null, createdById: me.userId, syncKey: input.khoaDongBo ?? null, lines: { create: lines.map((l) => ({ ...l, projectId })) } },
+        });
+        await writeAudit(tx, { entityType: 'MaterialRequisition', entityId: row.id, action: 'LAP', projectId, userId: me.userId, after: { ...row, soDong: lines.length } });
+        return { id: row.id, daCo: false };
+      });
+    } catch (error) {
+      if (input.khoaDongBo && isUniqueViolation(error)) {
+        const replay = await this.replayRequisition(scoped, input.khoaDongBo, me.userId, projectId);
+        if (replay) return replay;
+      }
+      throw error;
+    }
+    return { ...(await this.view(scoped, await requisitionOr404(scoped, created.id))), ...(created.daCo ? { daCo: true } : {}) };
   }
 
   /** Sửa đề xuất còn nháp hoặc bị từ chối (sửa xong về nháp để gửi lại). Chỉ người lập sửa. */
@@ -278,6 +314,13 @@ export class RequisitionsController {
     return result;
   }
 
+  private async replayRequisition(scoped: ScopedPrisma, syncKey: string, userId: string, projectId: string) {
+    const replay = await this.prisma.materialRequisition.findUnique({ where: { syncKey }, select: { id: true, projectId: true, createdById: true } });
+    if (!replay) return null;
+    if (replay.projectId !== projectId || replay.createdById !== userId) throw new ConflictException('Khóa đồng bộ này đã gắn với đề xuất khác.');
+    return { ...(await this.view(scoped, await requisitionOr404(scoped, replay.id))), daCo: true };
+  }
+
   private async view(scoped: ScopedPrisma, row: RequisitionRow) {
     const materials = await materialsById(scoped, row.lines.map((l) => l.materialId));
     const progress = await progressByRequisitionLine(scoped, row.lines.map((l) => l.id));
@@ -304,7 +347,7 @@ export class RequisitionsController {
 
 function headerView(r: Omit<RequisitionRow, 'lines'>) {
   return {
-    id: r.id, projectId: r.projectId, so: r.number, trangThai: r.status, ngay: r.date, ghiChu: r.note, giaiTrinh: r.reason,
+    id: r.id, projectId: r.projectId, so: r.number, trangThai: r.status, ngay: r.date, ghiChu: r.note, giaiTrinh: r.reason, khoaDongBo: r.syncKey,
     nguoiLapId: r.createdById, lapLuc: r.createdAt, guiLuc: r.submittedAt, nguoiQuyetDinhId: r.decidedById, quyetDinhLuc: r.decidedAt, ghiChuQuyetDinh: r.decisionNote,
   };
 }
