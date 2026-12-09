@@ -44,6 +44,14 @@ Màn hình biên bản và kỳ thanh toán có thẻ **Chữ ký số (PL-16)**
 
 **Thử:** đăng nhập kỹ thuật hiện trường giả, mở một biên bản, bấm Tải PDF để ký. Nút ký từ xa báo chưa chọn nhà cung cấp. Muốn thấy kết quả kiểm: ký tệp đó bằng công cụ tạo CMS/PAdES rồi tải lên. Không có `CHU_KY_CA_PEM` thì thấy "tài liệu không đổi" và "chưa cấu hình chứng thư tin cậy".
 
+## 13. Mô hình BIM
+
+Tải tệp IFC (`POST /api/du-an/:id/mo-hinh`, trường `tep`). Máy chủ đọc các phần tử IFC nằm trên một dòng (tường, sàn, …) để ghim và gắn tiến độ. Bộ xem 3D dùng web-ifc và three.js, chỉ tải khi bấm **Mở bộ xem 3D** (`import()` lười). Tệp WASM không vào bó trang chính và không đưa vào git; Vite chép `web-ifc.wasm` vào `/web-ifc/` lúc dựng.
+
+Ghim tồn tại hoặc hỏi đáp lên số phần tử (`POST /api/mo-hinh/:id/ghim`), cùng loại với ghim bản vẽ, bảng riêng vì không có phiên bản bản vẽ. Gắn công việc tiến độ (`POST /api/mo-hinh/:id/gan-tien-do`) kiểm công việc thuộc đúng dự án, không sửa bảng tiến độ.
+
+**Thử:** vào Mô hình BIM của dự án giả, tải một tệp `.ifc`, mở mô hình, chọn phần tử, ghim một tồn tại đã có, dán mã một công việc tiến độ của dự án đó rồi bấm Gắn tiến độ. Bấm Mở bộ xem 3D để xem khối (cần mạng nội bộ tới máy chủ vì tệp đi qua API).
+
 ## Câu còn mở
 
 1. Bán kính và cách xử lý chấm trùng trong một phút có đúng cách công trường muốn không? Hiện cùng phút thì hỏi, không tự gộp.
@@ -51,3 +59,5 @@ Màn hình biên bản và kỳ thanh toán có thẻ **Chữ ký số (PL-16)**
 3. Có đăng cửa hàng không, hay chỉ cài PWA và APK nội bộ? iOS bắt buộc tài khoản Apple và máy Mac hoặc runner đám mây — chủ dự án không có Mac.
 4. Pháp chế chọn nhà cung cấp ký từ xa nào (VNPT SmartCA, Viettel MySign, hay khác), và chứng thư nào được tin? Trước khi xác nhận, phần mềm không coi chữ ký là có giá trị pháp lý (PL-16).
 5. PDF để ký có cần đúng mẫu biên bản / mẫu thanh toán của 368 không? Bản hiện tại là bản chữ để mang đi ký, ghi `CHUA-DOI-CHIEU`.
+6. Chỉ mục IFC chỉ đọc thực thể nằm trên một dòng. Tệp IFC xuống dòng giữa thực thể thì bộ xem 3D vẫn mở, nhưng danh sách ghim có thể thiếu phần tử. Có cần đọc đủ mọi cách xuống dòng không?
+7. Ghim trên mô hình có phải hồ sơ chất lượng không, hay chỉ công cụ nội bộ như ghim bản vẽ?

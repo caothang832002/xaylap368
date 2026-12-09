@@ -12884,3 +12884,70 @@ model SignatureCheck {
 
   @@index([signedPdfId])
 }
+
+// ---------------------------------------------------------------------------
+// docs/71: mô hình IFC. Ghim dùng cùng loại và trạng thái với ghim bản vẽ (DrawingPin),
+// bảng riêng vì không có phiên bản bản vẽ. Không thêm quan hệ ngược sang ScheduleTask
+// để đỡ đụng phần tiến độ đang sửa song song — mã kiểm tra công việc thuộc đúng dự án.
+// ---------------------------------------------------------------------------
+
+model BimModel {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  name          String
+  fileName      String
+  storageKey    String
+  sha256        String
+  byteSize      Int
+  elementCount  Int      @default(0)
+  /// Tối đa 5000 phần tử đọc được lúc tải (dòng IFC một hàng). Phần còn lại xem trong bộ xem.
+  elementIndex  Json
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+
+  pins      BimPin[]
+  taskLinks BimElementTask[]
+
+  @@index([projectId])
+}
+
+/// Ghim tồn tại hoặc hỏi đáp lên một phần tử IFC. Cùng ý với DrawingPin.
+model BimPin {
+  id             String           @id @default(uuid()) @db.Uuid
+  projectId      String           @db.Uuid
+  modelId        String           @db.Uuid
+  expressId      Int
+  globalId       String?
+  kind           DrawingPinKind
+  siteIssueId    String?          @db.Uuid
+  rfiId          String?          @db.Uuid
+  status         DrawingPinStatus @default(MO)
+  assigneeUserId String?          @db.Uuid
+  title          String
+  note           String?
+  createdById    String?          @db.Uuid
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  model BimModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, modelId])
+  @@index([siteIssueId])
+  @@index([rfiId])
+}
+
+model BimElementTask {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      String   @db.Uuid
+  modelId        String   @db.Uuid
+  expressId      Int
+  globalId       String?
+  scheduleTaskId String   @db.Uuid
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  model BimModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@unique([modelId, expressId, scheduleTaskId])
+  @@index([scheduleTaskId])
+}
