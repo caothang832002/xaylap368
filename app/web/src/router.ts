@@ -71,6 +71,7 @@ export type Route =
   | { page: 'nhap-du-toan'; id: string }
   | { page: 'lo-vat-tu'; id: string }
   | { page: 'nhan-qr'; token: string }
+  | { page: 'ma-dinh-danh' }
   | { page: 'san-luong-du-an'; id: string; tab: OutputTab }
   | { page: 'hieu-qua' }
   | { page: 'hieu-qua-du-an'; id: string }
@@ -429,6 +430,7 @@ export function parseRoute(hash: string): Route {
   // M21-10b: năng suất – danh mục toàn công ty — nang-suat/<thẻ>[/<mã bộ số liệu tham khảo cần mở>].
   if (parts[0] === 'nang-suat') return { page: 'nang-suat-danh-muc', tab: isCatalogTab(parts[1]) ? parts[1] : 'loai-cong-viec', id: isCatalogTab(parts[1]) ? (parts[2] ?? null) : null };
   // M8-5: quản trị — người dùng, tài khoản ngoài, nhật ký truy cập.
+  if (parts[0] === 'ma-dinh-danh') return { page: 'ma-dinh-danh' };
   if (parts[0] === 'quan-tri') return { page: 'quan-tri', tab: isAdminTab(parts[1]) ? parts[1] : 'nguoi-dung' };
   // M26-5: dự án mẫu — danh sách, chi tiết (cây, khối lượng, hồ sơ), tạo dự án theo bước.
   if (parts[0] === 'du-an-mau' && parts[1] && parts[2] === 'tao') return { page: 'tao-tu-mau', id: parts[1] };

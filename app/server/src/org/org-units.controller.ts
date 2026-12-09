@@ -17,6 +17,7 @@ const CreateInput = z.object({
   donViChaId: zUuid.nullable().optional(),
   hieuLucTu: zDate,
   hieuLucDen: zDate.nullable().optional(),
+  maDinhDanhQuocGia: z.string().trim().max(80).nullable().optional(),
 });
 
 // M32-3: gắn dự án vào khu vực, đội. Đổi giá trị đã có thì bắt buộc lý do (ghi AuditLog).
@@ -40,6 +41,7 @@ export function treeProblem(type: OrgUnitType, parent: Pick<UnitLite, 'type'> | 
 const UpdateInput = z.object({
   ten: z.string().min(1).optional(),
   hieuLucDen: zDate.nullable().optional(),
+  maDinhDanhQuocGia: z.string().trim().max(80).nullable().optional(),
 });
 
 const PROJECT_LITE = { id: true, code: true, name: true, regionUnitId: true, teamUnitId: true } as const;
@@ -80,6 +82,7 @@ export class OrgUnitsController {
         parentId: input.donViChaId ?? null,
         validFrom: input.hieuLucTu,
         validTo: input.hieuLucDen ?? null,
+        stateIdCode: input.maDinhDanhQuocGia || null,
       },
     });
   }
@@ -92,7 +95,10 @@ export class OrgUnitsController {
     if (!unit) throw new NotFoundException('Không tìm thấy đơn vị.');
     return this.prisma.orgUnit.update({
       where: { id },
-      data: { name: input.ten, validTo: input.hieuLucDen },
+      data: {
+        name: input.ten, validTo: input.hieuLucDen,
+        ...(input.maDinhDanhQuocGia !== undefined ? { stateIdCode: input.maDinhDanhQuocGia || null } : {}),
+      },
     });
   }
 

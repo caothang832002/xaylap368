@@ -32,6 +32,7 @@ const CreateInput = z.object({
   vaiTro: zRoles,
   laPhapNhan368: z.boolean().optional(),
   diaChi: z.string().optional(),
+  maDinhDanhQuocGia: z.string().trim().max(80).nullable().optional(),
   /** Vẫn tạo mới dù trùng mã số thuế (ví dụ hai pháp nhân dùng chung mã cũ). */
   boQuaTrungMaSoThue: z.boolean().optional(),
 });
@@ -40,6 +41,7 @@ const UpdateInput = z.object({
   ten: z.string().min(1).optional(),
   vaiTro: zRoles.optional(),
   diaChi: z.string().nullable().optional(),
+  maDinhDanhQuocGia: z.string().trim().max(80).nullable().optional(),
 });
 
 const MergeInput = z.object({ hopNhatVaoId: zUuid });
@@ -130,6 +132,7 @@ export class PartnersController {
         roles: [...new Set(input.vaiTro)],
         isInternal: input.laPhapNhan368 ?? false,
         address: input.diaChi,
+        stateIdCode: input.maDinhDanhQuocGia || null,
       },
     });
   }
@@ -141,7 +144,10 @@ export class PartnersController {
     await this.get(me, id);
     return this.prisma.partner.update({
       where: { id },
-      data: { name: input.ten, roles: input.vaiTro ? [...new Set(input.vaiTro)] : undefined, address: input.diaChi },
+      data: {
+        name: input.ten, roles: input.vaiTro ? [...new Set(input.vaiTro)] : undefined, address: input.diaChi,
+        ...(input.maDinhDanhQuocGia !== undefined ? { stateIdCode: input.maDinhDanhQuocGia || null } : {}),
+      },
     });
   }
 

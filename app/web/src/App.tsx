@@ -64,6 +64,7 @@ import { CostProjectPage } from './pages/CostPage';
 import { EstimateImportPage } from './pages/EstimateImportPage';
 import { MaterialLotsPage } from './pages/MaterialLotsPage';
 import { QrLabelPage } from './pages/QrLabelPage';
+import { NationalIdPage } from './pages/NationalIdPage';
 import { OutputProjectPage } from './pages/OutputPage';
 import { ProfitListPage, ProfitProjectPage } from './pages/ProfitPage';
 import { OpeningBalancePage } from './pages/OpeningBalancePage';
@@ -277,6 +278,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'nhap-du-toan' && page && <EstimateImportPage projectId={route.id} />}
       {route.page === 'lo-vat-tu' && page && <MaterialLotsPage projectId={route.id} />}
       {route.page === 'nhan-qr' && page && <QrLabelPage token={route.token} />}
+      {route.page === 'ma-dinh-danh' && page && <NationalIdPage />}
       {/* M21-9: sản lượng dự án — kế hoạch – thực hiện, kế hoạch, giá thành ngày. */}
       {route.page === 'san-luong-du-an' && page && <OutputProjectPage projectId={route.id} tab={route.tab} />}
       {/* M21-11: hiệu quả kinh doanh — danh sách dự án, một dự án (chốt tháng, cấu hình thuế hợp đồng). */}
