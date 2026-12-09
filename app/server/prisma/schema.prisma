@@ -100,6 +100,8 @@ model User {
   dailyBriefs         DailyBrief[]
   assistantConversations AssistantConversation[]
   dailyBriefSubscription DailyBriefSubscription?
+  /// Kênh nhắc email, Zalo: người dùng tự bật và nhập địa chỉ nhận (docs/70). Không lấy số điện thoại từ hồ sơ nhân sự.
+  notificationOptIns NotificationOptIn[]
 }
 
 /// M8-2 (docs/46 mục M8): loại dòng nhật ký truy cập.
@@ -3121,6 +3123,7 @@ model Drawing {
   createdAt   DateTime @default(now())
 
   revisions DrawingRevision[]
+  pins      DrawingPin[]
 
   @@unique([projectId, number])
 }
@@ -3146,6 +3149,7 @@ model DrawingRevision {
   createdAt    DateTime              @default(now())
 
   drawing Drawing @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  pins    DrawingPin[]
 
   @@unique([drawingId, seq])
   @@index([projectId, status])
@@ -12638,4 +12642,190 @@ model ProjectOpeningBalance {
   cashAllocations CashAllocation[]
 
   @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// docs/70: kênh nhắc email và Zalo (chỗ cắm Notifier của M7-2). Tắt khi thiếu thông tin đăng nhập.
+// Địa chỉ do người dùng tự nhập khi bật kênh — không lấy số điện thoại, email từ hồ sơ nhân sự (PL-17).
+// ---------------------------------------------------------------------------
+
+enum NotifyChannel {
+  EMAIL
+  ZALO
+}
+
+enum NotifyDeliveryStatus {
+  GUI
+  BO_QUA
+  LOI
+}
+
+/// Một người, một kênh. enabled null = theo danh sách vai trò trong cấu hình `kenhThongBao`.
+model NotificationOptIn {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @db.Uuid
+  channel     NotifyChannel
+  enabled     Boolean?
+  /// Email hoặc mã người nhận Zalo (user_id OA, hoặc số người dùng tự gõ khi bật ZNS). Không phải số thật trong kho.
+  destination String?
+  updatedAt   DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channel])
+}
+
+/// Nhật ký mỗi lần kênh ngoài quyết định gửi, bỏ qua hoặc lỗi. Không có khóa ngoại sang dự án: projectId có thể trống.
+model NotificationDelivery {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @db.Uuid
+  projectId   String?              @db.Uuid
+  channel     NotifyChannel
+  reminderKey String
+  status      NotifyDeliveryStatus
+  detail      String?
+  createdAt   DateTime             @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// docs/70: chấm công vào / ra trên điện thoại, đối chiếu GPS với tâm công trường.
+// Ngoài bán kính thì gắn cờ, không chặn. Chỉ huy ghi nhận (ghi đè) vẫn giữ cờ để còn vết.
+// ---------------------------------------------------------------------------
+
+enum SiteCheckKind {
+  VAO
+  RA
+}
+
+model SiteCheckIn {
+  id              String        @id @default(uuid()) @db.Uuid
+  projectId       String        @db.Uuid
+  userId          String        @db.Uuid
+  kind            SiteCheckKind
+  at              DateTime      @default(now())
+  latitude        Decimal       @db.Decimal(10, 7)
+  longitude       Decimal       @db.Decimal(10, 7)
+  accuracyM       Int?
+  /// Khoảng cách tới tâm công trường (m). Trống khi dự án chưa có tọa độ.
+  distanceM       Int?
+  /// Bán kính dùng lúc ghi (m): cấu hình chamCong.banKinhViTriM hoặc bán kính công trường của dự án.
+  radiusM         Int?
+  outsideRadius   Boolean       @default(false)
+  /// Chưa đối chiếu được vì dự án chưa có tọa độ công trường.
+  unchecked       Boolean       @default(false)
+  warning         String?
+  overrideById    String?       @db.Uuid
+  overrideReason  String?
+  overrideAt      DateTime?
+  note            String?
+  createdAt       DateTime      @default(now())
+
+  @@index([projectId, at])
+  @@index([userId, at])
+}
+
+// ---------------------------------------------------------------------------
+// docs/70: ghim tồn tại (SiteIssue) hoặc hỏi đáp kỹ thuật (Rfi) lên một phiên bản bản vẽ.
+// Tọa độ theo phần vạn của bề rộng / bề cao (0–10000) để không dùng số thực.
+// ---------------------------------------------------------------------------
+
+enum DrawingPinKind {
+  TON_TAI
+  HOI_DAP
+}
+
+enum DrawingPinStatus {
+  MO
+  DANG_XU_LY
+  DONG
+  HUY
+}
+
+model DrawingPin {
+  id             String           @id @default(uuid()) @db.Uuid
+  projectId      String           @db.Uuid
+  drawingId      String           @db.Uuid
+  revisionId     String           @db.Uuid
+  /// Phần vạn bề ngang, bề dọc (0 = mép trái / mép trên, 10000 = mép phải / mép dưới).
+  xBp            Int
+  yBp            Int
+  page           Int              @default(1)
+  kind           DrawingPinKind
+  siteIssueId    String?          @db.Uuid
+  rfiId          String?          @db.Uuid
+  status         DrawingPinStatus @default(MO)
+  assigneeUserId String?          @db.Uuid
+  title          String
+  note           String?
+  createdById    String?          @db.Uuid
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  drawing  Drawing         @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  revision DrawingRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, revisionId])
+  @@index([siteIssueId])
+  @@index([rfiId])
+}
+
+// ---------------------------------------------------------------------------
+// PL-66 (CHUA-DOI-CHIEU, Issue #37): hóa đơn điện tử đầu vào đọc từ XML.
+// Bộ đọc nằm riêng (src/einvoice/tt78-parser.ts) theo cấu trúc TT78/2021 và QĐ 1450 đang dùng rộng rãi.
+// Không tra cứu cơ quan thuế, không kiểm chữ ký số, không kết luận hóa đơn hợp pháp.
+// ---------------------------------------------------------------------------
+
+model InboundEInvoice {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      String   @db.Uuid
+  /// Mã bộ đọc, để sau này đổi khi có văn bản gốc mà không lẫn bản ghi cũ.
+  parserCode     String
+  legalStatus    String   @default("CHUA-DOI-CHIEU")
+  sellerName     String
+  sellerTaxCode  String
+  sellerAddress  String?
+  buyerName      String?
+  buyerTaxCode   String?
+  /// Ký hiệu mẫu số + ký hiệu hóa đơn (KHMSHDon + KHHDon).
+  series         String
+  number         String
+  issuedOn       DateTime @db.Date
+  currency       String
+  /// Tiền hàng, tiền thuế, tổng thanh toán — số nguyên đồng.
+  amountBeforeTax BigInt
+  vatAmount       BigInt
+  totalAmount     BigInt
+  amountInWords  String?
+  taxAuthorityCode String?
+  /// Cảnh báo lúc đọc (làm tròn, thiếu mã cơ quan thuế…). Không phải lỗi chặn.
+  warnings       Json
+  sourceXml      String
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  lines InboundEInvoiceLine[]
+
+  @@unique([sellerTaxCode, series, number])
+  @@index([projectId, issuedOn])
+}
+
+model InboundEInvoiceLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  projectId   String  @db.Uuid
+  invoiceId   String  @db.Uuid
+  lineNo      Int
+  name        String
+  unit        String?
+  /// Số lượng, 4 chữ số lẻ (Decimal, không phải số thực của tiền).
+  quantity    Decimal @db.Decimal(20, 4)
+  unitPrice   BigInt
+  lineTotal   BigInt
+  vatRateLabel String?
+  sortOrder   Int     @default(0)
+
+  invoice InboundEInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
 }

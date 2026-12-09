@@ -8,7 +8,7 @@ import { BellRing, CalendarClock, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
-import { Card, DataTable, Kpi, KpiRow, PageHeader, SelectInput, StatusBadge, type Column } from '../components/ui';
+import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
 import { formatDate } from '../format';
 import { boardQuery, KIND_ORDER, kindLabel, kindOption, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
 import { href } from '../router';
@@ -82,6 +82,48 @@ function NewNotifications({ projectName }: { projectName: (id: string | null | u
   );
 }
 
+interface ChannelState {
+  bat: boolean | null;
+  diaChi: string | null;
+  theoVaiTro: boolean;
+  mayChuSanSang: boolean;
+}
+
+function ChannelOptIn() {
+  const state = useLoad(() => api.get<{ email: ChannelState; zalo: ChannelState }>('/thong-bao/kenh'), []);
+  if (!state.data) return null;
+  return (
+    <Card title="Nhận nhắc qua email và Zalo">
+      <Notice passive>
+        Mặc định chỉ nhắc trong ứng dụng. Email và Zalo chỉ gửi khi máy chủ đã cấu hình và bạn (hoặc vai trò của bạn) bật kênh kèm địa chỉ nhận. Không lấy số điện thoại từ hồ sơ nhân sự.
+      </Notice>
+      <ChannelRow name="Email" channel="EMAIL" row={state.data.email} onDone={state.reload} />
+      <ChannelRow name="Zalo" channel="ZALO" row={state.data.zalo} onDone={state.reload} />
+    </Card>
+  );
+}
+
+function ChannelRow({ name, channel, row, onDone }: { name: string; channel: 'EMAIL' | 'ZALO'; row: ChannelState; onDone: () => void }) {
+  const [address, setAddress] = useState(row.diaChi ?? '');
+  const [on, setOn] = useState(row.bat === true);
+  return (
+    <div className="ui-luoi-o">
+      <TextInput label={`Địa chỉ ${name}`} value={address} onChange={(event) => setAddress(event.target.value)} hint={row.mayChuSanSang ? (row.theoVaiTro ? 'Vai trò của bạn đang được bật sẵn.' : undefined) : 'Máy chủ chưa cấu hình kênh này.'} />
+      <label className="ui-chu-phu">
+        <input type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} /> Bật {name}
+      </label>
+      <ActionButton
+        variant="phu"
+        small
+        action={() => api.put('/thong-bao/kenh', { kenh: channel, bat: on, diaChi: address.trim() || null })}
+        onDone={onDone}
+      >
+        {`Lưu ${name}`}
+      </ActionButton>
+    </div>
+  );
+}
+
 export function RemindersPage() {
   const [filters, setFilters] = useState({ loai: '', duAnId: '' });
   const query = boardQuery(filters);
@@ -109,6 +151,7 @@ export function RemindersPage() {
       <PageHeader title="Nhắc hạn" />
       {/* M22-3 (docs/55 mục 6.6): bản tin sáng — chỉ hiện với người được nhận. */}
       <MorningBriefCard />
+      <ChannelOptIn />
       <NewNotifications projectName={projectName} />
       <Card>
         <div className="ui-luoi-o">
