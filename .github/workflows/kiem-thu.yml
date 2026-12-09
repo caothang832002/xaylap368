@@ -36,16 +36,29 @@ jobs:
         run: npm run build
       - name: Khởi động cơ sở dữ liệu
         run: |
+          # pg_isready không chỉ host thì dùng socket Unix. Ảnh Postgres trả lời socket đó
+          # bằng máy chủ tạm lúc khởi tạo, khi cổng TCP còn đóng, rồi mới khởi động lại.
+          # Chờ đúng TCP 127.0.0.1 — đường mà migration và kiểm thử sẽ nối.
           docker run -d --name pg-thu \
             -e POSTGRES_USER=xaylap368 \
             -e POSTGRES_PASSWORD=matkhau_thu_nghiem \
             -e POSTGRES_DB=xaylap368_test \
-            -p 5432:5432 postgres:16-alpine
-          for i in $(seq 1 30); do
-            docker exec pg-thu pg_isready -U xaylap368 && exit 0
-            sleep 1
+            -p 5432:5432 \
+            --health-cmd "pg_isready -h 127.0.0.1 -U xaylap368 -d xaylap368_test" \
+            --health-interval 2s \
+            --health-timeout 2s \
+            --health-retries 20 \
+            postgres:16-alpine
+          status=""
+          for i in $(seq 1 40); do
+            status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' pg-thu)
+            if [ "$status" = "healthy" ]; then
+              exit 0
+            fi
+            sleep 2
           done
-          echo "PostgreSQL không sẵn sàng"
+          docker logs pg-thu || true
+          echo "PostgreSQL không sẵn sàng (trạng thái: ${status:-không rõ})"
           exit 1
       - name: Áp dụng migration
         run: npm run db:deploy -w app/server
