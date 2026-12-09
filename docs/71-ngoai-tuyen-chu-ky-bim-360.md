@@ -46,7 +46,7 @@ Màn hình biên bản và kỳ thanh toán có thẻ **Chữ ký số (PL-16)**
 
 ## 13. Mô hình BIM
 
-Tải tệp IFC (`POST /api/du-an/:id/mo-hinh`, trường `tep`). Máy chủ đọc các phần tử IFC nằm trên một dòng (tường, sàn, …) để ghim và gắn tiến độ. Bộ xem 3D dùng web-ifc và three.js, chỉ tải khi bấm **Mở bộ xem 3D** (`import()` lười). Tệp WASM không vào bó trang chính và không đưa vào git; Vite chép `web-ifc.wasm` vào `/web-ifc/` lúc dựng.
+Tải tệp IFC (`POST /api/du-an/:id/mo-hinh`, trường `tep`). Máy chủ đọc các phần tử IFC nằm trên một dòng (tường, sàn, …) để ghim và gắn tiến độ. Bộ xem 3D dùng web-ifc và three.js, chỉ tải khi bấm **Mở bộ xem 3D** (`import()` lười). Tệp WASM không vào bó trang chính và không đưa vào git; Vite chép `web-ifc.wasm` vào `/web-ifc/` lúc dựng. Khi kiểm kiểu, `three` và `web-ifc` trỏ tới tệp khai báo mỏng trong `app/web/src/types/` để `tsc` không nạp vài MB kiểu của hai thư viện (dễ vượt 4 GB). Lúc dựng, Vite ánh xạ lại về gói thật.
 
 Ghim tồn tại hoặc hỏi đáp lên số phần tử (`POST /api/mo-hinh/:id/ghim`), cùng loại với ghim bản vẽ, bảng riêng vì không có phiên bản bản vẽ. Gắn công việc tiến độ (`POST /api/mo-hinh/:id/gan-tien-do`) kiểm công việc thuộc đúng dự án, không sửa bảng tiến độ.
 

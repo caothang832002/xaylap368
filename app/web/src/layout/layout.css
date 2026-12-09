@@ -254,18 +254,34 @@ a.bo-cuc-menu-muc.active:hover {
 
 .chu-ky-so {
   max-width: 100%;
+  min-width: 0;
 }
 
+.chu-ky-so .ui-thong-bao > div,
 .chu-ky-so .ui-thanh,
-.chu-ky-so input[type='file'] {
-  max-width: 100%;
+.chu-ky-so .ui-hanh-dong {
   min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .chu-ky-so .ui-nut {
   white-space: normal;
   max-width: 100%;
   height: auto;
+  min-height: 40px;
+}
+
+.chu-ky-so-chon {
+  position: relative;
+}
+
+.chu-ky-so-tep {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .bo-cuc-dong-bo {

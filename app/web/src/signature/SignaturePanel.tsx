@@ -56,9 +56,10 @@ export function SignaturePanel({ loai, doiTuongId, duocTaiLen }: { loai: 'NGHIEM
       </div>
       {duocTaiLen && (
         <div className="ui-thanh">
-          <label>
-            PDF đã ký
+          <label className="ui-nut ui-nut-phu chu-ky-so-chon">
+            {file ? file.name : 'Chọn PDF đã ký'}
             <input
+              className="chu-ky-so-tep"
               type="file"
               accept="application/pdf,.pdf"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}

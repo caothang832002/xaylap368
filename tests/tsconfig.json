@@ -11,7 +11,11 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "esModuleInterop": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": {
+      "three": ["../app/web/src/types/three-shim.ts"],
+      "web-ifc": ["../app/web/src/types/web-ifc-shim.ts"]
+    }
   },
   "include": ["**/*.ts", "**/*.tsx"]
 }

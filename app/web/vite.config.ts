@@ -21,6 +21,14 @@ function copyIfcWasm() {
 
 export default defineConfig({
   plugins: [react(), copyIfcWasm()],
+  resolve: {
+    // tsconfig ánh xạ three/web-ifc sang tệp kiểu mỏng để tsc không nạp khai báo khổng lồ.
+    // Khi đóng gói phải dùng gói thật, nếu không bộ xem mất hình.
+    alias: {
+      three: resolve(webRoot, '../../node_modules/three'),
+      'web-ifc': resolve(webRoot, '../../node_modules/web-ifc'),
+    },
+  },
   server: {
     port: 5173,
     host: true,

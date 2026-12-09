@@ -80,7 +80,9 @@ export async function signDetached(pdf: Uint8Array, options: SignOptions = {}): 
   await certificate.subjectPublicKeyInfo.importKey(keys.publicKey);
   await certificate.sign(keys.privateKey, 'SHA-256');
   const signedAt = options.signedAt ?? new Date();
-  const digest = await crypto.subtle.digest('SHA-256', covered);
+  // Bản sao Uint8Array: Buffer của Node không gán được vào BufferSource khi kiểm kiểu kèm lib DOM.
+  const payload = Uint8Array.from(covered);
+  const digest = await crypto.subtle.digest('SHA-256', payload);
   const signedData = new pkijs.SignedData({
     version: 1,
     encapContentInfo: new pkijs.EncapsulatedContentInfo({ eContentType: pkijs.ContentInfo.DATA }),
@@ -100,7 +102,7 @@ export async function signDetached(pdf: Uint8Array, options: SignOptions = {}): 
       }),
     ],
   });
-  await signedData.sign(keys.privateKey, 0, 'SHA-256', covered);
+  await signedData.sign(keys.privateKey, 0, 'SHA-256', payload);
   const cms = new pkijs.ContentInfo({ contentType: pkijs.ContentInfo.SIGNED_DATA, content: signedData.toSchema(true) });
   const raw = Buffer.from(cms.toSchema().toBER(false));
   return { pdf: writeCms(prepared, raw), certificatePem: certificatePem(certificate) };
