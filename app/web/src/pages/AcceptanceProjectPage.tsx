@@ -181,7 +181,7 @@ export function RequestList({ projectId, canWrite }: { projectId: string; canWri
       <Status state={rows}>
         {(list) =>
           list.length === 0 ? (
-            <EmptyState title="Chưa có yêu cầu nghiệm thu." hint="Kỹ thuật hiện trường lập yêu cầu khi công việc sẵn sàng nghiệm thu." />
+            <EmptyState title="Chưa có yêu cầu nghiệm thu." hint="Kỹ thuật hiện trường lập yêu cầu khi công việc sẵn sàng nghiệm thu." action={canWrite ? <ButtonLink href={href(`du-an/${projectId}/nghiem-thu`)}>Lập yêu cầu nghiệm thu</ButtonLink> : undefined} />
           ) : (
             <Table aria-label="Yêu cầu nghiệm thu">
                 <thead>

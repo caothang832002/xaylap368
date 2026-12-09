@@ -944,7 +944,10 @@ async function shoot(browser, name, viewport, prepare) {
 }
 
 const loggedIn = (hash) => async (page) => {
-  await page.addInitScript(() => localStorage.setItem('xaylap368.token', 'gia-lap'));
+  await page.addInitScript(() => {
+    localStorage.setItem('xaylap368.token', 'gia-lap');
+    localStorage.setItem('xaylap368.huong-dan', 'xong');
+  });
   await page.goto(`${BASE}/#/${hash}`);
 };
 
@@ -1020,7 +1023,10 @@ const loggedInSupervisor = (hash) => async (page) => {
     if (url.pathname.startsWith('/api/hop-dong/') || url.pathname === '/api/du-an/p1/hop-dong') return json({ message: 'Dự án chưa mở phần hợp đồng cho tư vấn giám sát.' }, 403);
     return json({ message: 'Tài khoản ngoài không được dùng chức năng này.' }, 403);
   });
-  await page.addInitScript(() => localStorage.setItem('xaylap368.token', 'gia-lap'));
+  await page.addInitScript(() => {
+    localStorage.setItem('xaylap368.token', 'gia-lap');
+    localStorage.setItem('xaylap368.huong-dan', 'xong');
+  });
   await page.goto(`${BASE}/#/${hash}`);
 };
 
@@ -1063,6 +1069,7 @@ const tdoAddTask = async (page) => {
 const tdoEditTask = async (page) => {
   await loggedIn('du-an/p1/tien-do/td-s1/viec/t4')(page);
   await page.getByText('Sửa phụ thuộc').click();
+  await page.getByRole('navigation', { name: 'Thẻ của công việc' }).getByRole('link', { name: 'Khối lượng' }).click();
   await page.getByText('Sửa dòng khối lượng gắn').click();
   await page.getByText('Sửa dòng khối lượng gắn').scrollIntoViewIfNeeded();
 };
@@ -1103,11 +1110,13 @@ const tdoManage = async (page) => {
     await shoot(browser, 'nhap-boq-dien-thoai', phone, loggedIn('hop-dong/c1/nhap-boq')),
     await shoot(browser, 'lap-hop-dong-may-tinh', desktop, async (page) => {
       await loggedIn('du-an/p1')(page);
+      await page.getByRole('tab', { name: 'Hợp đồng và gói thầu' }).click();
       await page.getByText('Lập hợp đồng mới').click();
       await page.getByText('Lập hợp đồng mới').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     }),
     await shoot(browser, 'lap-hop-dong-dien-thoai', phone, async (page) => {
       await loggedIn('du-an/p1')(page);
+      await page.getByRole('tab', { name: 'Hợp đồng và gói thầu' }).click();
       await page.getByText('Lập hợp đồng mới').click();
       await page.getByText('Lập hợp đồng mới').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     }),

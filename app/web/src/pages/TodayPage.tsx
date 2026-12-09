@@ -11,6 +11,7 @@ import { formatDate } from '../format';
 import { href } from '../router';
 import { useWorkingProject } from '../layout/working-project';
 import { TodayMeetings } from './MeetingBlocks';
+import { RoleToday } from '../ux/RoleToday';
 import {
   GROUP_LABELS,
   HOME_PAGE_LABELS,
@@ -99,6 +100,7 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
           const weekTo = formatDate(data.keHoachTuan.den);
           return (
             <>
+              <RoleToday projectId={selected} tasks={data.muc} />
               <HeadlineRow label="Bốn chỉ số chính">
                 {/* GD-8, GD-11: thẻ lớn có biểu tượng tròn; bấm mở danh sách gốc (lọc nhóm việc hoặc sổ nhắc hạn). */}
                 <HeadlineStat label="Quá hạn" value={data.kpi.quaHan} accent={headlineAccentForTone(data.kpi.quaHan > 0 ? 'loi' : 'dat')} icon={<AlarmClock />} note="việc đã qua hạn" onClick={() => setGroup('TAT_CA')} ariaLabel={`Quá hạn: ${data.kpi.quaHan}. Xem tất cả việc`} />

@@ -288,7 +288,9 @@ a.bo-cuc-menu-muc.active:hover {
 }
 
 .bo-cuc-tim input {
-  width: 100%;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
   min-height: 40px;
   padding: 0 var(--kc-3) 0 36px;
   border: 1px solid var(--vien);
@@ -301,14 +303,28 @@ a.bo-cuc-menu-muc.active:hover {
 .bo-cuc-tim-khong-thay {
   position: absolute;
   top: 100%;
-  left: var(--kc-3);
+  left: 0;
+  right: 0;
   margin-top: 2px;
   padding: 2px var(--kc-2);
   border-radius: var(--bo-goc);
   background: var(--cho-nen);
   color: var(--cho);
   font-size: var(--co-chu-nho);
-  white-space: nowrap;
+}
+
+.bo-cuc-menu-nhom li {
+  display: flex;
+  align-items: center;
+}
+
+.bo-cuc-menu-nhom li > .bo-cuc-menu-muc {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bo-cuc-thu-gon .bo-cuc-menu-nhom .bo-cuc-nut-bieu-tuong {
+  display: none;
 }
 
 .bo-cuc-bieu-tuong {
@@ -443,8 +459,15 @@ a.bo-cuc-menu-muc.active:hover {
   }
 
   .bo-cuc-thanh-tren {
+    flex-wrap: wrap;
     padding: 0 var(--kc-3);
     gap: var(--kc-2);
+  }
+
+  .bo-cuc-tim {
+    flex: 1 1 100%;
+    max-width: none;
+    order: 5;
   }
 
   .bo-cuc-chon-du-an {

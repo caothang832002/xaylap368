@@ -1,15 +1,19 @@
 // GD-1 (docs/60 mục 3): khung bố cục — thanh menu trái màu tối (thu gọn được), thanh trên (dự án đang làm, tìm dự án, chuông
 // nhắc hạn, người dùng và vai trò; M22-5: nút trợ lý và ngăn trợ lý bên phải), thanh dưới và nút thêm nhanh trên điện thoại. Hiển thị theo bề rộng màn hình bằng CSS.
-import { Bell, ChevronsLeft, ChevronsRight, CircleUserRound, ClipboardList, Ellipsis, LogOut, Plus, Search, X } from 'lucide-react';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Bell, BookOpen, Camera, ChevronsLeft, ChevronsRight, CircleUserRound, ClipboardCheck, ClipboardList, Ellipsis, LogOut, NotebookPen, Package, Pin, Plus, X } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { onUnreadChange } from '../chat/unread';
 import { unreadTotal } from '../chat/model';
 import { canDo, type Me } from '../components/common';
-import { searchPath } from '../docstore/search-model';
 import { href, type Route } from '../router';
 import { BrandLockup } from './Brand';
 import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } from './menu';
+import { GlobalSearch } from '../ux/GlobalSearch';
+import { Onboarding, openOnboarding } from '../ux/Onboarding';
+import { GLOSSARY } from '../ux/glossary';
+import { primaryMenu, ROLE_MOBILE_IDS, roleFamily } from '../ux/role-menu';
+import { Dialog } from '../components/ui';
 import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
 import { FeedbackButton } from '../feedback/FeedbackButton';
@@ -23,6 +27,17 @@ interface ProjectOption {
 }
 
 const COLLAPSED_KEY = 'xaylap368.menu-thu-gon';
+const PIN_KEY = 'xaylap368.ghim-thanh-duoi';
+const LARGE_KEY = 'xaylap368.chu-to';
+
+function readPins(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PIN_KEY) ?? '[]') as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string').slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
 
 function remembered(key: string): string | null {
   try {
@@ -54,8 +69,11 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [workCount, setWorkCount] = useState<number | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [unreadChat, setUnreadChat] = useState<number | null>(null);
-  const [query, setQuery] = useState('');
-  const [notFound, setNotFound] = useState(false);
+  const [pins, setPins] = useState<string[]>(readPins);
+  const [largeText, setLargeText] = useState(() => remembered(LARGE_KEY) === '1');
+  const [showAll, setShowAll] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
 
   // GD-15: đèn sức khỏe dự án cho ô chọn (tài khoản ngoài không có tổng quan nên không gọi). Lỗi thì không có chấm đèn.
   const lights = useProjectHealthMap(me !== null && me.taiKhoanNgoai !== true);
@@ -113,27 +131,41 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   }, [routeProject, projects, projectId]);
   useEffect(() => remember(WORKING_PROJECT_KEY, projectId), [projectId]);
   useEffect(() => setDrawer(false), [route]);
+  useEffect(() => {
+    document.documentElement.dataset.chuTo = largeText ? '1' : '';
+    remember(LARGE_KEY, largeText ? '1' : null);
+  }, [largeText]);
 
-  const groups = visibleMenu(me);
-  const items = groups.flatMap((g) => g.items);
+  const catalog = visibleMenu(me);
+  const family = roleFamily(me);
+  const flat = catalog.flatMap((group) => group.items);
+  const primary = family ? primaryMenu(family, flat) : null;
+  const groups = primary && !showAll ? [{ title: 'Việc của bạn', items: primary }] : catalog;
+  const items = flat;
   const isActive = (item: MenuItem) => item.pages.includes(route.page);
   const link = (item: MenuItem) => href(item.path(projectId));
   const canWriteDiary = me !== null && projectId !== null && canDo(me, 'NHAT_KY_LAP', projectId);
   // M13-3 (docs/49 mục 6.1): người có vai trò đội trưởng — nút thêm nhanh mở thẻ chấm công thay cho nhật ký.
   const quickTimesheet = me !== null && projectId !== null && (me.vaiTro ?? []).some((r) => r.vaiTro === 'DOI_TRUONG') && canDo(me, 'CHAM_CONG_LAP', projectId);
 
-  const canSearchDocs = me !== null && !external && (canDo(me, 'KHO_HO_SO_XEM', 'BAT_KY') || canDo(me, 'DU_AN_XEM', 'BAT_KY'));
-  const search = (e: FormEvent) => {
-    e.preventDefault();
-    const text = query.trim().toLowerCase();
-    if (!text) return;
-    const found = projects.find((p) => `${p.code} — ${p.name}`.toLowerCase() === text) ?? projects.find((p) => p.code.toLowerCase().includes(text) || p.name.toLowerCase().includes(text));
-    setNotFound(!found);
-    if (found) {
-      setQuery('');
-      go(`du-an/${found.id}`);
-    }
+  const togglePin = (id: string) => {
+    setPins((current) => {
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id].slice(-5);
+      try {
+        localStorage.setItem(PIN_KEY, JSON.stringify(next));
+      } catch {
+        // Không lưu được thì ghim chỉ giữ trong phiên này.
+      }
+      return next;
+    });
   };
+
+  const quickActions = [
+    { id: 'anh', label: 'Chụp ảnh hiện trường', href: 'anh-hien-truong', show: known && !external, icon: Camera },
+    { id: 'nhat-ky', label: 'Lập nhật ký', aria: 'Thêm nhanh: lập nhật ký thi công', href: projectId ? `du-an/${projectId}/nhat-ky/lap` : 'du-an', show: canWriteDiary, icon: NotebookPen },
+    { id: 'nghiem-thu', label: 'Yêu cầu nghiệm thu', href: projectId ? `du-an/${projectId}/nghiem-thu/lap` : 'du-an', show: me !== null && projectId !== null && canDo(me, 'NGHIEM_THU_LAP', projectId), icon: ClipboardCheck },
+    { id: 'vat-tu', label: 'Đề xuất vật tư', href: projectId ? `du-an/${projectId}/kho/de-xuat` : 'du-an', show: me !== null && projectId !== null && canDo(me, 'VAT_TU_DE_XUAT', projectId), icon: Package },
+  ].filter((action) => action.show);
 
   const menu = (
     <nav aria-label="Chức năng chính" className="bo-cuc-menu-danh-sach">
@@ -152,15 +184,22 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
                       <span className="bo-cuc-menu-nhan">Sắp có</span>
                     </span>
                   ) : (
-                    <a className={`bo-cuc-menu-muc${isActive(item) ? ' active' : ''}`} href={link(item)} aria-current={isActive(item) ? 'page' : undefined} title={item.needsProject && !projectId ? `${item.label}: chọn dự án trước` : item.label}>
-                      <Icon aria-hidden="true" />
-                      <span className="bo-cuc-menu-chu">{item.label}</span>
-                      {countOf(item) ? (
-                        <span className="bo-cuc-menu-so" aria-label={item.countKey === 'tin-nhan' ? `${countOf(item)} tin chưa đọc` : `${countOf(item)} mục`}>
-                          {countOf(item)! > 99 ? '99+' : countOf(item)}
-                        </span>
-                      ) : null}
-                    </a>
+                    <>
+                      <a className={`bo-cuc-menu-muc${isActive(item) ? ' active' : ''}`} href={link(item)} aria-current={isActive(item) ? 'page' : undefined} title={item.needsProject && !projectId ? `${item.label}: chọn dự án trước` : item.label}>
+                        <Icon aria-hidden="true" />
+                        <span className="bo-cuc-menu-chu">{item.label}</span>
+                        {countOf(item) ? (
+                          <span className="bo-cuc-menu-so" aria-label={item.countKey === 'tin-nhan' ? `${countOf(item)} tin chưa đọc` : `${countOf(item)} mục`}>
+                            {countOf(item)! > 99 ? '99+' : countOf(item)}
+                          </span>
+                        ) : null}
+                      </a>
+                      {!external && item.id !== 'ho-so-chung' && (
+                        <button type="button" className="bo-cuc-nut-bieu-tuong" aria-pressed={pins.includes(item.id)} aria-label={pins.includes(item.id) ? `Bỏ ghim ${item.label}` : `Ghim ${item.label}`} onClick={() => togglePin(item.id)}>
+                          <Pin aria-hidden="true" />
+                        </button>
+                      )}
+                    </>
                   )}
                 </li>
               );
@@ -181,6 +220,26 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           </button>
         </div>
         {menu}
+        {primary && (
+          <button type="button" className="bo-cuc-menu-muc" aria-pressed={showAll} onClick={() => setShowAll((value) => !value)}>
+            <Ellipsis aria-hidden="true" />
+            <span className="bo-cuc-menu-chu">{showAll ? 'Chỉ hiện việc của bạn' : 'Tất cả chức năng'}</span>
+          </button>
+        )}
+        {!external && (
+          <>
+            <button type="button" className="bo-cuc-menu-muc" aria-pressed={largeText} onClick={() => setLargeText((value) => !value)}>
+              <span className="bo-cuc-menu-chu">Chữ to</span>
+            </button>
+            <button type="button" className="bo-cuc-menu-muc" onClick={() => setGlossaryOpen(true)}>
+              <BookOpen aria-hidden="true" />
+              <span className="bo-cuc-menu-chu">Chữ viết tắt</span>
+            </button>
+            <button type="button" className="bo-cuc-menu-muc" onClick={() => openOnboarding()}>
+              <span className="bo-cuc-menu-chu">Hướng dẫn</span>
+            </button>
+          </>
+        )}
         {/* M8-8: trên điện thoại tên người dùng ở thanh trên bị ẩn cho gọn, nên lối sang trang tài khoản (đổi mật khẩu) nằm ở đây. */}
         <a className={`bo-cuc-menu-muc bo-cuc-menu-tai-khoan bo-cuc-chi-dien-thoai${route.page === 'tai-khoan' ? ' active' : ''}`} href={href('tai-khoan')} aria-current={route.page === 'tai-khoan' ? 'page' : undefined}>
           <CircleUserRound aria-hidden="true" />
@@ -236,37 +295,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               <HealthDot mau={lights.get(projectId)!.tong.mau} compact label="Sức khỏe dự án đang chọn" />
             </span>
           )}
-          <form className="bo-cuc-tim bo-cuc-chi-may-tinh" role="search" onSubmit={search}>
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Tìm dự án"
-              placeholder="Tìm dự án theo mã, tên…"
-              list="bo-cuc-goi-y-du-an"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setNotFound(false);
-              }}
-            />
-            <datalist id="bo-cuc-goi-y-du-an">
-              {projects.map((p) => (
-                <option key={p.id} value={`${p.code} — ${p.name}`} />
-              ))}
-            </datalist>
-            {notFound && (
-              <span className="bo-cuc-tim-khong-thay" role="status">
-                Không tìm thấy dự án.
-                {/* M28-12 (docs/61 mục 6 số 4): ô tìm nhanh dẫn tới Tìm hồ sơ (máy chủ lọc quyền). */}
-                {canSearchDocs && query.trim() && (
-                  <>
-                    {' '}
-                    <a href={href(searchPath(query))} onClick={() => setNotFound(false)}>Tìm trong hồ sơ</a>
-                  </>
-                )}
-              </span>
-            )}
-          </form>
+          <GlobalSearch projects={projects} projectId={projectId} items={items} go={go} />
           {!external && (
             <div className="bo-cuc-bieu-tuong">
               {/* M22-5 (docs/55 mục 6.2): trợ lý — máy tính mở ngăn bên phải, điện thoại sang trang #/tro-ly. */}
@@ -297,26 +326,50 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
         </header>
 
         <main className="khung bo-cuc-noi-dung">
-          <WorkingProjectContext.Provider value={projectId}>{children}</WorkingProjectContext.Provider>
+          <WorkingProjectContext.Provider value={projectId}>
+            <Onboarding me={me} />
+            {children}
+          </WorkingProjectContext.Provider>
         </main>
         {footer && <footer className="khung bo-cuc-chan ui-khong-in">{footer}</footer>}
       </div>
 
-      {quickTimesheet && route.page !== 'lap-cham-cong' && (
-        <a className="bo-cuc-them-nhanh bo-cuc-chi-dien-thoai ui-khong-in" href={href(`du-an/${projectId}/cham-cong/lap`)} aria-label="Thêm nhanh: lập thẻ chấm công">
-          <Plus aria-hidden="true" />
-        </a>
-      )}
-      {!quickTimesheet && canWriteDiary && route.page !== 'lap-nhat-ky' && route.page !== 'lap-cham-cong' && (
-        <a className="bo-cuc-them-nhanh bo-cuc-chi-dien-thoai ui-khong-in" href={href(`du-an/${projectId}/nhat-ky/lap`)} aria-label="Thêm nhanh: lập nhật ký thi công">
-          <Plus aria-hidden="true" />
-        </a>
+      {quickActions.length > 0 && route.page !== 'lap-nhat-ky' && route.page !== 'lap-cham-cong' && (
+        <div className="ux-them-nhanh bo-cuc-chi-dien-thoai ui-khong-in">
+          <div className={quickOpen ? 'ux-them-menu' : 'ux-them-menu ux-an'} role="group" aria-label="Việc làm nhanh">
+            {quickTimesheet && (
+              <a href={href(`du-an/${projectId}/cham-cong/lap`)}>Chấm công hôm nay</a>
+            )}
+            {quickActions.map((action) => {
+              const Icon = action.icon;
+              return (
+                <a key={action.id} href={href(action.href)} aria-label={'aria' in action && action.aria ? action.aria : action.label}>
+                  <Icon aria-hidden="true" />
+                  {action.label}
+                </a>
+              );
+            })}
+          </div>
+          <button type="button" className="ux-them-nut" aria-expanded={quickOpen} aria-label="Mở việc làm nhanh" onClick={() => setQuickOpen((value) => !value)}>
+            <Plus aria-hidden="true" />
+          </button>
+        </div>
       )}
       {canUseAssistant(me) && <AssistantDrawer />}
       {/* M33-1 (docs/68 mục 6.1): nút Góp ý nổi ở mọi trang của người trong công ty. Tài khoản ngoài chưa mở (máy chủ cũng chặn). */}
       {known && !external && <FeedbackButton routeKey={route.page} />}
+      <Dialog open={glossaryOpen} title="Chữ viết tắt" onClose={() => setGlossaryOpen(false)}>
+        <ul className="ui-ds-gon" aria-label="Bảng chữ viết tắt">
+          {GLOSSARY.map((term) => (
+            <li key={term.ma}>
+              <strong>{term.ten} ({term.ma})</strong>
+              <p className="ui-chu-phu">{term.giaiThich}</p>
+            </li>
+          ))}
+        </ul>
+      </Dialog>
       <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai ui-khong-in" aria-label="Chức năng chính trên điện thoại">
-        {mobileBarItems(items).map((item) => {
+        {mobileBarItems(items, { preferIds: family ? ROLE_MOBILE_IDS[family] : undefined, pins }).map((item) => {
             const Icon = item.icon;
             return (
               <a key={item.id} href={link(item)} className={isActive(item) ? 'active' : undefined} aria-current={isActive(item) ? 'page' : undefined}>

@@ -1,0 +1,133 @@
+/* UX mục A: chữ to, ô tìm, nút làm nhanh, nhật ký 3 bước, hồ sơ gom. Chỉ dùng biến trong theme.css. */
+
+.ux-ho-so {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--kc-4);
+}
+
+.ux-nut-to {
+  min-height: 56px;
+  font-size: var(--co-chu-lon);
+}
+
+.ux-buoc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-2);
+  margin-bottom: var(--kc-4);
+}
+
+.ux-buoc-an {
+  display: none;
+}
+
+.ux-it-dung {
+  margin-top: var(--kc-2);
+}
+
+.ux-tim-ket-qua {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: var(--kc-2);
+  list-style: none;
+  background: var(--be-mat);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  box-shadow: var(--bong-vua);
+  max-height: 280px;
+  overflow: auto;
+}
+
+.ux-tim-ket-qua a {
+  display: flex;
+  gap: var(--kc-2);
+  align-items: baseline;
+  min-height: var(--vung-bam);
+  padding: var(--kc-2);
+  color: var(--chu);
+  text-decoration: none;
+}
+
+.ux-tim-loai {
+  flex: none;
+  color: var(--chu-phu);
+  font-size: var(--co-chu-nho);
+}
+
+.ux-them-nhanh {
+  position: fixed;
+  right: var(--kc-4);
+  bottom: calc(var(--thanh-duoi-cao) + var(--kc-4) + env(safe-area-inset-bottom, 0px));
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--kc-2);
+}
+
+.ux-them-nut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mau-nhan);
+  color: var(--chu-tren-nhan);
+  box-shadow: var(--bong-noi);
+  cursor: pointer;
+}
+
+.ux-them-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-2);
+  min-width: 220px;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: var(--kc-3);
+  background: var(--be-mat);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  box-shadow: var(--bong-vua);
+}
+
+.ux-them-menu.ux-an {
+  display: none;
+}
+
+.ux-o-nhan-hang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-2);
+}
+
+.ux-o-nhan-hang > label {
+  font-size: var(--co-chu-nho);
+  font-weight: 600;
+  color: var(--chu);
+}
+
+.ui-nut-micro {
+  min-height: 56px;
+  min-width: 56px;
+}
+
+html[data-chu-to='1'] .ui-nut,
+html[data-chu-to='1'] .bo-cuc-menu-muc,
+html[data-chu-to='1'] .bo-cuc-thanh-duoi a,
+html[data-chu-to='1'] .bo-cuc-thanh-duoi button {
+  min-height: 56px;
+}
+
+@media (min-width: 901px) {
+  .ux-them-nhanh {
+    display: none;
+  }
+}

@@ -21,6 +21,7 @@ import { type DiaryWindow, type OverviewSupplement } from '../overview/supplemen
 import { OverviewHeadline } from '../overview/OverviewHeadline';
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
+import { MergedNotice } from '../ux/MergedNotice';
 import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
 import { RegionFilter } from '../org/RegionFilter';
 import { FieldPhotoBrowser } from './FieldPhotoPage';
@@ -62,6 +63,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
   return (
     <section>
       <PageHeader title="Tổng quan" />
+      <MergedNotice name="Tổng quan" />
       {phases.length > 0 && (
         <SelectInput label="Giai đoạn" value={phase} onChange={(e) => setPhase(e.target.value)}>
           <option value="">Tất cả</option>

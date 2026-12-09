@@ -38,6 +38,7 @@ export type Route =
   | { page: 'chi-tiet-du-an-mau'; id: string; tab: TemplateTab }
   | { page: 'tao-tu-mau'; id: string }
   | { page: 'hom-nay' }
+  | { page: 'ho-so-chung' }
   | { page: 'dieu-hanh' }
   | { page: 'tro-ly' }
   // M33-1 (docs/68 mục 6.2): góp ý — phiếu của tôi, hộp xử lý của đội hỗ trợ, chi tiết một phiếu.
@@ -285,6 +286,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
   // M26-2: trang Hôm nay của người nội bộ.
   if (parts[0] === 'hom-nay') return { page: 'hom-nay' };
+  if (parts[0] === 'ho-so-tap-trung') return { page: 'ho-so-chung' };
   // M22-3 (docs/55 mục 6.1): trung tâm điều hành (việc cần xử lý, dự báo, xu hướng). Không cần chọn dự án.
   if (parts[0] === 'dieu-hanh') return { page: 'dieu-hanh' };
   // M22-5 (docs/55 mục 6.2): trang Trợ lý (điện thoại; máy tính mở ngăn bên phải). Không cần chọn dự án.

@@ -1,5 +1,7 @@
 // GD-1 (docs/60 mục 1, 3): Ô nhập, Chọn, Ngày — nhãn trên ô, báo lỗi ngay dưới ô bằng tiếng Việt.
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useId, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { appendSpoken, VoiceButton } from '../../diary/voice';
+import { glossaryHits } from '../../ux/glossary';
 
 interface FieldProps {
   label: string;
@@ -10,12 +12,22 @@ interface FieldProps {
 }
 
 function Shell({ id, label, error, hint, required, children }: FieldProps & { id: string; children: ReactNode }) {
+  const terms = glossaryHits(label);
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <div className={`ui-o${error ? ' ui-o-loi' : ''}`}>
       {/* Dấu * của ô bắt buộc vẽ bằng CSS để tên ô (cho trình đọc màn hình) vẫn đúng bằng nhãn. */}
-      <label htmlFor={id} className={required ? 'ui-o-bat-buoc' : undefined}>
-        {label}
-      </label>
+      <div className="ux-o-nhan-hang">
+        <label htmlFor={id} className={required ? 'ui-o-bat-buoc' : undefined}>
+          {label}
+        </label>
+        {terms.map((term) => (
+          <button key={term.ma} type="button" className="ui-nut ui-nut-chu ui-nut-nho" aria-expanded={open === term.ma} onClick={() => setOpen(open === term.ma ? null : term.ma)}>
+            Giải thích {term.ma}
+          </button>
+        ))}
+      </div>
+      {open && <p className="ui-o-goi-y">{terms.find((term) => term.ma === open)?.giaiThich}</p>}
       {children}
       {hint && !error && <p id={`${id}-goi-y`} className="ui-o-goi-y">{hint}</p>}
       {error && <p id={`${id}-loi`} className="ui-o-bao-loi" role="alert">{error}</p>}
@@ -54,12 +66,19 @@ export function SelectInput({ label, error, hint, required, id, children, ...res
   );
 }
 
-export function TextArea({ label, error, hint, required, id, rows = 2, ...rest }: FieldProps & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'required'>) {
+export function TextArea({ label, error, hint, required, id, rows = 2, value, onChange, ...rest }: FieldProps & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'required'>) {
   const auto = useId();
   const fieldId = id ?? auto;
+  const long = typeof rows === 'number' && rows >= 3 && typeof value === 'string' && onChange;
   return (
     <Shell id={fieldId} label={label} error={error} hint={hint} required={required}>
-      <textarea id={fieldId} rows={rows} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy(fieldId, error, hint)} {...rest} />
+      <textarea id={fieldId} rows={rows} value={value} onChange={onChange} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy(fieldId, error, hint)} {...rest} />
+      {long && (
+        <VoiceButton
+          label="Nói để nhập"
+          onText={(spoken) => onChange({ target: { value: appendSpoken(value, spoken) } } as ChangeEvent<HTMLTextAreaElement>)}
+        />
+      )}
     </Shell>
   );
 }
