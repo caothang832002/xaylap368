@@ -838,3 +838,58 @@ a.bo-cuc-menu-muc.active:hover {
   border-radius: 2px;
   background: var(--mau-chinh-sang);
 }
+
+/* UX-A (gọn đáy menu, 10/12/2026): nút "Tất cả chức năng" trông như một mục menu, không phải khối nút xanh;
+   Chữ to, Chữ viết tắt, Hướng dẫn thành một hàng biểu tượng nhỏ. */
+.bo-cuc-menu-nut {
+  width: calc(100% - 2 * var(--kc-3));
+  margin: 0 var(--kc-3);
+  border: 0;
+  background: transparent;
+  color: var(--menu-chu);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bo-cuc-menu-nut:hover {
+  background: var(--menu-nen-noi);
+  color: var(--menu-chu-noi);
+}
+
+.bo-cuc-menu-tien-ich {
+  display: flex;
+  gap: var(--kc-2);
+  padding: var(--kc-2) var(--kc-3);
+  border-top: 1px solid var(--menu-vien);
+}
+
+.bo-cuc-menu-tien-ich button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bo-goc);
+  background: transparent;
+  color: var(--menu-chu);
+  cursor: pointer;
+}
+
+.bo-cuc-menu-tien-ich button:hover,
+.bo-cuc-menu-tien-ich button[aria-pressed='true'] {
+  background: var(--menu-nen-noi);
+  color: var(--menu-chu-noi);
+}
+
+.bo-cuc-menu-tien-ich svg {
+  width: 20px;
+  height: 20px;
+}
+
+.bo-cuc-thu-gon .bo-cuc-menu-tien-ich {
+  flex-direction: column;
+  align-items: center;
+}

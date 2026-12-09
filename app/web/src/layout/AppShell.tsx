@@ -1,6 +1,6 @@
 // GD-1 (docs/60 mục 3): khung bố cục — thanh menu trái màu tối (thu gọn được), thanh trên (dự án đang làm, tìm dự án, chuông
 // nhắc hạn, người dùng và vai trò; M22-5: nút trợ lý và ngăn trợ lý bên phải), thanh dưới và nút thêm nhanh trên điện thoại. Hiển thị theo bề rộng màn hình bằng CSS.
-import { Bell, BookOpen, Camera, ChevronsLeft, ChevronsRight, CircleUserRound, ClipboardCheck, ClipboardList, Ellipsis, LogOut, NotebookPen, Package, Pin, Plus, X } from 'lucide-react';
+import { ALargeSmall, Bell, BookOpen, Camera, ChevronsLeft, ChevronsRight, CircleHelp, CircleUserRound, ClipboardCheck, ClipboardList, Ellipsis, LogOut, NotebookPen, Package, Pin, Plus, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { onUnreadChange } from '../chat/unread';
@@ -227,24 +227,24 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
         </div>
         {menu}
         {primary && (
-          <button type="button" className="bo-cuc-menu-muc" aria-pressed={showAll} onClick={() => setShowAll((value) => !value)}>
+          <button type="button" className="bo-cuc-menu-muc bo-cuc-menu-nut" aria-pressed={showAll} onClick={() => setShowAll((value) => !value)}>
             <Ellipsis aria-hidden="true" />
             <span className="bo-cuc-menu-chu">{showAll ? 'Chỉ hiện việc của bạn' : 'Tất cả chức năng'}</span>
           </button>
         )}
+        {/* UX-A: ba tiện ích gom thành một hàng biểu tượng nhỏ (có tên khi rê chuột và với trình đọc màn hình) để menu có chỗ. */}
         {!external && (
-          <>
-            <button type="button" className="bo-cuc-menu-muc" aria-pressed={largeText} onClick={() => setLargeText((value) => !value)}>
-              <span className="bo-cuc-menu-chu">Chữ to</span>
+          <div className="bo-cuc-menu-tien-ich" role="group" aria-label="Tiện ích">
+            <button type="button" aria-pressed={largeText} aria-label="Chữ to" title="Chữ to" onClick={() => setLargeText((value) => !value)}>
+              <ALargeSmall aria-hidden="true" />
             </button>
-            <button type="button" className="bo-cuc-menu-muc" onClick={() => setGlossaryOpen(true)}>
+            <button type="button" aria-label="Chữ viết tắt" title="Chữ viết tắt" onClick={() => setGlossaryOpen(true)}>
               <BookOpen aria-hidden="true" />
-              <span className="bo-cuc-menu-chu">Chữ viết tắt</span>
             </button>
-            <button type="button" className="bo-cuc-menu-muc" onClick={() => openOnboarding()}>
-              <span className="bo-cuc-menu-chu">Hướng dẫn</span>
+            <button type="button" aria-label="Hướng dẫn" title="Hướng dẫn" onClick={() => openOnboarding()}>
+              <CircleHelp aria-hidden="true" />
             </button>
-          </>
+          </div>
         )}
         {/* M8-8: trên điện thoại tên người dùng ở thanh trên bị ẩn cho gọn, nên lối sang trang tài khoản (đổi mật khẩu) nằm ở đây. */}
         <a className={`bo-cuc-menu-muc bo-cuc-menu-tai-khoan bo-cuc-chi-dien-thoai${route.page === 'tai-khoan' ? ' active' : ''}`} href={href('tai-khoan')} aria-current={route.page === 'tai-khoan' ? 'page' : undefined}>
