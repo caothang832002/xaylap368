@@ -1,0 +1,171 @@
+// docs/70: công nhân, đội trưởng chấm vào / ra trên điện thoại kèm GPS.
+// Ngoài bán kính công trường thì gắn cờ và câu cảnh báo, vẫn lưu. Chỉ huy (CHAM_CONG_DUYET) ghi nhận ngoại lệ — cờ vẫn còn.
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import { can, type UserContext } from '../access/user-context.js';
+import { CurrentUser } from '../auth/auth.guard.js';
+import { writeAudit } from '../common/audit.js';
+import { requirePermission } from '../common/guards.js';
+import { parseInput, zDate, zUuid } from '../common/validation.js';
+import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { laborConfig } from './labor.controller.js';
+import { checkInRadiusM, flagLocation } from './site-check.js';
+
+const PunchInput = z.object({
+  loai: z.enum(['VAO', 'RA']),
+  viDo: z.number().min(-90).max(90),
+  kinhDo: z.number().min(-180).max(180),
+  doChinhXacM: z.number().int().min(0).max(100_000).nullable().optional(),
+  ghiChu: z.string().trim().max(500).nullable().optional(),
+  luc: z.iso.datetime({ offset: true }).optional(),
+});
+
+const OverrideInput = z.object({
+  lyDo: z.string().trim().min(3, 'Cần ghi lý do ghi nhận (ít nhất 3 ký tự).').max(500),
+});
+
+type CheckRow = {
+  id: string;
+  projectId: string;
+  userId: string;
+  kind: 'VAO' | 'RA';
+  at: Date;
+  latitude: { toString(): string };
+  longitude: { toString(): string };
+  accuracyM: number | null;
+  distanceM: number | null;
+  radiusM: number | null;
+  outsideRadius: boolean;
+  unchecked: boolean;
+  warning: string | null;
+  overrideById: string | null;
+  overrideReason: string | null;
+  overrideAt: Date | null;
+  note: string | null;
+};
+
+function view(row: CheckRow, names: Map<string, string>) {
+  return {
+    id: row.id,
+    duAnId: row.projectId,
+    nguoiDungId: row.userId,
+    nguoiDung: names.get(row.userId) ?? null,
+    loai: row.kind,
+    luc: row.at,
+    viDo: row.latitude.toString(),
+    kinhDo: row.longitude.toString(),
+    doChinhXacM: row.accuracyM,
+    khoangCachM: row.distanceM,
+    banKinhM: row.radiusM,
+    ngoaiPhamVi: row.outsideRadius,
+    chuaDoiChieu: row.unchecked,
+    canhBao: row.warning,
+    daGhiNhan: row.overrideAt !== null,
+    nguoiGhiNhan: row.overrideById ? (names.get(row.overrideById) ?? null) : null,
+    lyDoGhiNhan: row.overrideReason,
+    ghiNhanLuc: row.overrideAt,
+    ghiChu: row.note,
+  };
+}
+
+@Controller()
+export class SiteCheckController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private seesAll(me: UserContext, projectId: string): boolean {
+    return can(me, 'CHAM_CONG_XEM', projectId) || can(me, 'CHAM_CONG_DUYET', projectId);
+  }
+
+  @Get('du-an/:projectId/cham-cong-vi-tri')
+  async list(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Query('tuNgay') from?: string, @Query('denNgay') to?: string, @Query('ngoaiPhamVi') outside?: string) {
+    const scoped = this.prisma.forUser(me);
+    await this.projectOr404(scoped, projectId);
+    if (!this.seesAll(me, projectId) && !can(me, 'CHAM_CONG_LAP', projectId)) throw new ForbiddenException('Bạn không có quyền xem chấm công theo vị trí của dự án này.');
+    const rows = await scoped.siteCheckIn.findMany({
+      where: {
+        projectId,
+        ...(this.seesAll(me, projectId) ? {} : { userId: me.userId }),
+        ...(outside === '1' ? { outsideRadius: true } : {}),
+        ...(from || to ? { at: { ...(from ? { gte: parseInput(zDate, from) } : {}), ...(to ? { lt: new Date(parseInput(zDate, to).getTime() + 86_400_000) } : {}) } } : {}),
+      },
+      orderBy: { at: 'desc' },
+      take: 500,
+    });
+    const names = await this.names(rows.flatMap((row) => [row.userId, row.overrideById].filter((id): id is string => Boolean(id))));
+    return rows.map((row) => view(row, names));
+  }
+
+  @Post('du-an/:projectId/cham-cong-vi-tri')
+  async punch(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const project = await this.projectOr404(scoped, projectId);
+    requirePermission(me, 'CHAM_CONG_LAP', projectId);
+    const input = parseInput(PunchInput, body);
+    const at = input.luc ? new Date(input.luc) : new Date();
+    if (Number.isNaN(at.getTime()) || at.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException('Thời điểm chấm không được ở tương lai.');
+    const config = await laborConfig(this.prisma);
+    const radius = checkInRadiusM(config, project.siteRadiusM);
+    const siteLat = project.siteLatitude === null ? null : Number(project.siteLatitude);
+    const siteLon = project.siteLongitude === null ? null : Number(project.siteLongitude);
+    const flag = flagLocation({ latitude: input.viDo, longitude: input.kinhDo, siteLatitude: siteLat, siteLongitude: siteLon, radiusM: radius });
+    const created = await scoped.siteCheckIn.create({
+      data: {
+        projectId,
+        userId: me.userId,
+        kind: input.loai,
+        at,
+        latitude: input.viDo,
+        longitude: input.kinhDo,
+        accuracyM: input.doChinhXacM ?? null,
+        distanceM: flag.khoangCachM,
+        radiusM: flag.banKinhM,
+        outsideRadius: flag.ngoaiPhamVi,
+        unchecked: flag.chuaDoiChieu,
+        warning: flag.canhBao,
+        note: input.ghiChu || null,
+      },
+    });
+    await writeAudit(this.prisma, { entityType: 'SiteCheckIn', entityId: created.id, action: 'CHAM', projectId, userId: me.userId, after: { loai: input.loai, ngoaiPhamVi: flag.ngoaiPhamVi, khoangCachM: flag.khoangCachM } });
+    const names = await this.names([me.userId]);
+    return view(created, names);
+  }
+
+  /** Ghi nhận ngoại lệ: không xóa cờ ngoài phạm vi, chỉ lưu người ghi nhận và lý do. */
+  @Post('cham-cong-vi-tri/:id/ghi-nhan')
+  async override(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const row = await this.rowOr404(scoped, id);
+    requirePermission(me, 'CHAM_CONG_DUYET', row.projectId);
+    if (!row.outsideRadius) throw new BadRequestException('Lượt chấm này không nằm ngoài bán kính nên không cần ghi nhận ngoại lệ.');
+    if (row.overrideAt) throw new BadRequestException('Lượt chấm này đã được ghi nhận.');
+    const { lyDo } = parseInput(OverrideInput, body);
+    const saved = await scoped.siteCheckIn.update({
+      where: { id: row.id },
+      data: { overrideById: me.userId, overrideReason: lyDo, overrideAt: new Date() },
+    });
+    await writeAudit(this.prisma, { entityType: 'SiteCheckIn', entityId: row.id, action: 'GHI_NHAN_NGOAI_LE', projectId: row.projectId, userId: me.userId, after: { lyDo } });
+    const names = await this.names([saved.userId, me.userId]);
+    return view(saved, names);
+  }
+
+  private async projectOr404(scoped: ScopedPrisma, projectId: string) {
+    const project = zUuid.safeParse(projectId).success
+      ? await scoped.project.findUnique({ where: { id: projectId }, select: { id: true, siteLatitude: true, siteLongitude: true, siteRadiusM: true } })
+      : null;
+    if (!project) throw new NotFoundException('Không tìm thấy dự án.');
+    return project;
+  }
+
+  private async rowOr404(scoped: ScopedPrisma, id: string): Promise<CheckRow> {
+    const row = zUuid.safeParse(id).success ? await scoped.siteCheckIn.findUnique({ where: { id } }) : null;
+    if (!row) throw new NotFoundException('Không tìm thấy lượt chấm công.');
+    return row;
+  }
+
+  private async names(ids: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map();
+    const users = await this.prisma.user.findMany({ where: { id: { in: unique } }, select: { id: true, fullName: true } });
+    return new Map(users.map((user) => [user.id, user.fullName]));
+  }
+}

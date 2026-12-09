@@ -5,7 +5,7 @@
 // - Người lập không tự duyệt (IAM-02); đội trưởng chỉ lập thẻ cho tổ mình là tổ trưởng.
 // - Duyệt: quy đổi công theo số phút một công của cấu hình lúc duyệt; M13-9: ghi sổ chi phí M12 nguồn CHAM_CONG, CA_MAY trong cùng
 //   giao dịch (đính chính: đảo phần của thẻ cũ rồi ghi thẻ mới — cost/timesheet-cost.ts, cost/cost-posting.ts).
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpException, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { ROLE_PERMISSIONS } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
@@ -30,6 +30,11 @@ import { hasAnyLimit, overtimeBreaches, overtimeLimitsOf, PL52_NO_THRESHOLD, PL5
 import { assertPeriodsOpen } from '../accounting/management-period.js';
 import { onDailyCostSourceChanged } from '../output/daily-unit-cost.js';
 import { briefingWarningsForTimesheet } from '../safety/safety-briefing-calc.js';
+import { flagLocation, checkInRadiusM } from './site-check.js';
+
+function isUniqueViolation(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === 'P2002' || (error instanceof Error && /Unique constraint/i.test(error.message));
+}
 
 const PL11_MACHINE_RULE = 'PL-11-KIEM-DINH-MAY';
 const PL54_RULE = 'PL-54-CHUNG-CHI-VAN-HANH';
@@ -162,8 +167,17 @@ export class TimesheetsController {
       throw new ConflictException({ message: 'Tổ này đã có thẻ chấm công cho ngày và ca này. Hãy mở thẻ đã có để sửa hoặc đính chính.', theDaCoId: existing.id });
     }
     const children = await this.childrenData(scoped, projectId, input);
+    // Hai lượt POST song song (cùng khóa đồng bộ, hoặc cùng tổ–ngày–ca) từng làm Prisma ném lỗi ràng buộc
+    // duy nhất mà không đổi thành HTTP, nên máy chủ trả 500. Khóa tư vấn theo giao dịch xếp hàng lượt ghi;
+    // lỗi trùng còn lại trả 409 hoặc đúng thẻ đã có.
+    const lockKey = `${iso(input.ngay)}|${ca.shiftCode}|${input.toDoiId}`;
     try {
       const created = await scoped.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${projectId}), hashtext(${lockKey}))::text`;
+        const dupKey = await tx.timesheet.findUnique({ where: { syncKey: input.khoaDongBo }, select: { id: true } });
+        if (dupKey) return null;
+        const clash = await tx.timesheet.findFirst({ where: { projectId, date: input.ngay, ...shiftWhere(shifts, ca.shiftCode), crewId: input.toDoiId, correctsTimesheetId: null }, select: { id: true } });
+        if (clash) throw new ConflictException({ message: 'Tổ này đã có thẻ chấm công cho ngày và ca này. Hãy mở thẻ đã có để sửa hoặc đính chính.', theDaCoId: clash.id });
         const row = await tx.timesheet.create({
           data: { projectId, date: input.ngay, shift: ca.shift, shiftCode: ca.shiftCode, crewId: input.toDoiId, authorId: me.userId, syncKey: input.khoaDongBo, ...this.headerData(input), ...children },
           include: DETAIL,
@@ -171,10 +185,21 @@ export class TimesheetsController {
         await writeAudit(tx, { entityType: 'Timesheet', entityId: row.id, action: 'TAO', projectId, userId: me.userId, after: row });
         return row;
       });
+      if (!created) {
+        const again = await this.findBySyncKey(scoped, me, projectId, input.khoaDongBo);
+        if (again) return again;
+        throw new ConflictException('Khóa đồng bộ vừa được dùng cho một thẻ khác. Hãy thử lại.');
+      }
       return { ...(await this.view(scoped, me, created as SheetRow)), daCo: false };
     } catch (error) {
-      const again = await this.findBySyncKey(scoped, me, projectId, input.khoaDongBo);
-      if (again) return again;
+      if (error instanceof HttpException) throw error;
+      if (isUniqueViolation(error)) {
+        const again = await this.findBySyncKey(scoped, me, projectId, input.khoaDongBo);
+        if (again) return again;
+        const existing = await this.effectiveSheet(scoped, projectId, input.ngay, ca.shiftCode, input.toDoiId, shifts);
+        if (existing) throw new ConflictException({ message: 'Tổ này đã có thẻ chấm công cho ngày và ca này. Hãy mở thẻ đã có để sửa hoặc đính chính.', theDaCoId: existing.id });
+        throw new ConflictException('Không lưu được thẻ chấm công vì trùng dữ liệu. Hãy thử lại.');
+      }
       throw error;
     }
   }
@@ -704,10 +729,27 @@ export class TimesheetsController {
       may: await this.machineLineViews(sheet),
       // Lỗi chặn hiện ngay khi còn sửa được, để người lập biết trước khi bấm gửi.
       loi: editable ? await this.problemsOf(sheet) : [],
-      canhBao: [...warnings, ...overtime.vuot.map((v) => `${v.hoTen}: ${v.noiDung.join('; ')} (PL-52, chỉ cảnh báo)`)],
+      canhBao: [...warnings, ...(await this.locationWarnings(scoped, sheet)), ...overtime.vuot.map((v) => `${v.hoTen}: ${v.noiDung.join('; ')} (PL-52, chỉ cảnh báo)`)],
       gioLamThem: { coNguong: overtime.coNguong, thongBao: overtime.thongBao },
       kiemTraPhapLy: legal.map((r) => ({ maQuyTac: r.ruleCode, phienBan: r.ruleVersion, ketQua: r.outcome, noiDung: r.message, luc: r.checkedAt })),
     };
+  }
+
+  /** Tọa độ lúc lập thẻ (nếu có) so với tâm công trường: chỉ cảnh báo, không chặn. */
+  private async locationWarnings(scoped: ScopedPrisma, sheet: SheetRow): Promise<string[]> {
+    const latitude = sheet.latitude === null || sheet.latitude === undefined ? null : Number(sheet.latitude);
+    const longitude = sheet.longitude === null || sheet.longitude === undefined ? null : Number(sheet.longitude);
+    if (latitude === null || longitude === null || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
+    const project = await scoped.project.findUnique({ where: { id: sheet.projectId }, select: { siteLatitude: true, siteLongitude: true, siteRadiusM: true } });
+    if (!project) return [];
+    const flag = flagLocation({
+      latitude,
+      longitude,
+      siteLatitude: project.siteLatitude === null ? null : Number(project.siteLatitude),
+      siteLongitude: project.siteLongitude === null ? null : Number(project.siteLongitude),
+      radiusM: checkInRadiusM(await laborConfig(this.prisma), project.siteRadiusM),
+    });
+    return flag.canhBao ? [flag.canhBao] : [];
   }
 
   private async machineLineViews(sheet: SheetRow) {

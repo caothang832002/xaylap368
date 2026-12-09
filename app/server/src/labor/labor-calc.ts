@@ -28,6 +28,11 @@ export const LaborConfigInput = z.object({
   lyDoMayCho: zList('lý do máy chờ'),
   /** Thẻ chưa duyệt quá số ngày này thì nhắc (dùng ở M13-2). */
   soNgayNhacChuaDuyet: z.number().int().min(1).max(60),
+  /**
+   * Bán kính (m) để gắn cờ chấm công ngoài công trường (docs/70). null = dùng bán kính công trường của từng dự án
+   * (`siteRadiusM`, mặc định 2.000 m — cùng ngưỡng cảnh báo ảnh hiện trường). Không chặn.
+   */
+  banKinhViTriM: z.number().int().min(20).max(100_000).nullable().default(null),
 });
 export type LaborConfig = z.infer<typeof LaborConfigInput>;
 
@@ -41,6 +46,7 @@ export const DEFAULT_LABOR_CONFIG: LaborConfig = {
   lyDoVang: ['Nghỉ phép', 'Việc riêng', 'Ốm', 'Không báo'],
   lyDoMayCho: ['Chờ việc', 'Chờ vật tư', 'Thời tiết', 'Hỏng'],
   soNgayNhacChuaDuyet: 2,
+  banKinhViTriM: null,
 };
 
 /** Đọc cấu hình đã lưu; thiếu trường thì lấy mặc định, hỏng thì dùng mặc định. */
