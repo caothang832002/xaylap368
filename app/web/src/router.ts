@@ -31,6 +31,7 @@ import { isPeriodicReportTab, type PeriodicReportTab } from './work/periodic-rep
 import { isTaskTab, type TaskTab } from './schedule/cost-center-model';
 import { isQuoteTab, type QuoteTab } from './external/supplier';
 import { isCorrespondenceTab, type CorrespondenceTab } from './correspondence/model';
+import { isUniqueTab, type UniqueTab } from './unique/model';
 
 export type Route =
   | { page: 'du-an'; den?: 'XANH' | 'VANG' | 'DO' | 'CHUA_RO' }
@@ -48,6 +49,7 @@ export type Route =
   | { page: 'anh-hien-truong' }
   | { page: 'chi-tiet-du-an'; id: string }
   | { page: 'nhat-ky-du-an'; id: string; tab: string }
+  | { page: 'ho-so-thong-minh'; id: string; tab: UniqueTab }
   | { page: 'lap-nhat-ky'; id: string; key: string | null }
   | { page: 'nhat-ky'; id: string }
   | { page: 'dinh-chinh-nhat-ky'; id: string }
@@ -171,6 +173,7 @@ export type Route =
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   // M2-3: nhật ký thi công theo dự án, lập nháp (khóa nháp do máy sinh), chi tiết và đính chính.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ho-so-thong-minh') return { page: 'ho-so-thong-minh', id: parts[1], tab: isUniqueTab(parts[3]) ? parts[3] : 'san-sang' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'nhat-ky') {
     if (parts[3] === 'lap') return { page: 'lap-nhat-ky', id: parts[1], key: parts[4] ?? null };
     return { page: 'nhat-ky-du-an', id: parts[1], tab: parts[3] ?? 'cua-toi' };

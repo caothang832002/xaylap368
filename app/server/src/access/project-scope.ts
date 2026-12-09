@@ -276,6 +276,12 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   ScheduleShiftProposal: 'projectId',
   MaterialLot: 'projectId',
   MaterialLotEvent: 'projectId',
+  // docs/72: kế hoạch vốn năm, mốc gửi cơ quan thanh toán, sổ tay nghiệm thu, bộ hồ sơ gia hạn, cờ việc sợ mưa.
+  PublicCapitalPlan: 'projectId',
+  AgencyPaymentMark: 'projectId',
+  AcceptanceHandbookRule: 'projectId',
+  ExtensionBundle: 'projectId',
+  RainWorkMark: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

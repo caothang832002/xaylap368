@@ -922,6 +922,17 @@ async function mockApi(page) {
     if (url.pathname === '/api/du-an/p1/nghiem-thu/cau-hinh') return json(acceptanceSetting);
     if (url.pathname === '/api/nghiem-thu/bien-ban/r1') return json(acceptanceRecord);
     if (url.pathname === '/api/hop-dong/c1/nghiem-thu/goi-y') return json({ denNgay: '2026-11-27', phienBan: { number: 'HĐ-GL-01' }, dong: [] });
+    // docs/72: đèn sẵn sàng kiểm tra (dữ liệu giả).
+    if (url.pathname === '/api/du-an/p1/san-sang-kiem-tra') return json({
+      den: 'VANG', nhan: 'Cần xem lại', ghiChuPhapLy: 'Đèn chỉ cảnh báo. Cần luật sư đối chiếu. CHUA-DOI-CHIEU.',
+      hangMuc: [
+        { ma: 'PL-05', ten: 'Hồ sơ hoàn thành', den: 'DO', chiTiet: ['Còn 2 mục bắt buộc chưa đủ.'] },
+        { ma: 'PL-09', ten: 'Chỉ huy trưởng', den: 'VANG', chiTiet: ['Chứng chỉ sắp hết hạn.'] },
+        { ma: 'PL-11', ten: 'Kiểm định thiết bị', den: 'XANH', chiTiet: ['Không có thiết bị đang dùng mà hết hạn kiểm định.'] },
+        { ma: 'PL-12', ten: 'Bảo hiểm bắt buộc', den: 'XANH', chiTiet: ['Các loại bắt buộc còn hiệu lực.'] },
+        { ma: 'PL-81', ten: 'Hồ sơ khớp thực tế', den: 'VANG', chiTiet: ['1 lỗi vàng.'] },
+      ],
+    });
     return json({ message: 'Không tìm thấy dữ liệu.' }, 404);
   });
 }
@@ -1464,6 +1475,9 @@ const tdoManage = async (page) => {
       await ccCreate(page);
       await page.getByRole('group', { name: 'Máy 1' }).scrollIntoViewIfNeeded();
     }),
+    // docs/72: đèn sẵn sàng kiểm tra.
+    await shoot(browser, 'ho-so-thong-minh-may-tinh', desktop, loggedIn('du-an/p1/ho-so-thong-minh')),
+    await shoot(browser, 'ho-so-thong-minh-dien-thoai', phone, loggedIn('du-an/p1/ho-so-thong-minh')),
   ];
   await browser.close();
   if (results.some((o) => o > 0)) {

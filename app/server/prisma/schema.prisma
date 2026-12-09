@@ -12969,3 +12969,96 @@ model InboundEInvoiceLine {
 
   @@index([invoiceId])
 }
+
+// ---------------------------------------------------------------------------
+// docs/72: hồ sơ thông minh. Căn cứ PL-01, PL-05, PL-09, PL-11, PL-12, PL-13, PL-81–PL-84 — đều CHUA-DOI-CHIEU.
+// Tiền là số nguyên đồng. Không có khóa dịch vụ trong bảng.
+// ---------------------------------------------------------------------------
+
+/// Kế hoạch vốn năm của dự án dùng vốn đầu tư công. Số ngày cơ quan là ước tính của 368, không phải thời hạn nghị định.
+model PublicCapitalPlan {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  fiscalYear   Int
+  amountVnd    BigInt
+  /// null = không đoán ngày tiền về.
+  agencyDays   Int?
+  note         String?
+  updatedById  String?  @db.Uuid
+  updatedAt    DateTime @updatedAt
+
+  @@unique([projectId, fiscalYear])
+}
+
+/// Mốc "chủ đầu tư gửi cơ quan thanh toán" và "tiền về", gắn một kỳ thanh toán. Không sửa kỳ thanh toán có sẵn.
+model AgencyPaymentMark {
+  id              String    @id @default(uuid()) @db.Uuid
+  projectId       String    @db.Uuid
+  paymentPeriodId String    @unique @db.Uuid
+  sentToAgencyOn  DateTime? @db.Date
+  agencyName      String?
+  moneyBackOn     DateTime? @db.Date
+  amountVnd       BigInt?
+  note            String?
+  updatedById     String?   @db.Uuid
+  updatedAt       DateTime  @updatedAt
+
+  @@index([projectId])
+}
+
+/// Văn bản mới do pháp chế nhập. Dòng nạp sẵn chỉ là mốc trong đề xuất, CHUA_DOI_CHIEU.
+model LawTransition {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  title          String
+  replacesTitle  String?
+  effectiveOn    DateTime @db.Date
+  formNotes      String
+  transitionNote String?
+  legalStatus    String   @default("CHUA_DOI_CHIEU")
+  updatedById    String?  @db.Uuid
+  updatedAt      DateTime @updatedAt
+}
+
+/// Sổ tay nhắc thí nghiệm theo loại việc của dự án. Nội dung do kỹ sư nhập, không có số tiêu chuẩn viết sẵn.
+model AcceptanceHandbookRule {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  workCode     String
+  workName     String
+  tests        Json
+  note         String?
+  legalStatus  String   @default("CHUA_DOI_CHIEU")
+  updatedById  String?  @db.Uuid
+  updatedAt    DateTime @updatedAt
+
+  @@unique([projectId, workCode])
+}
+
+/// Bộ chứng cứ và văn bản nháp đề nghị gia hạn, có thể trỏ tới một thay đổi hợp đồng nháp.
+model ExtensionBundle {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  contractId  String   @db.Uuid
+  reason      String
+  fromDate    DateTime @db.Date
+  toDate      DateTime @db.Date
+  draftText   String
+  evidence    Json
+  changeId    String?  @db.Uuid
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([projectId])
+}
+
+/// Người dùng đánh dấu một công việc tiến độ có sợ mưa hay không. Không có dòng thì dùng từ khóa gợi ý.
+model RainWorkMark {
+  taskId      String   @id @db.Uuid
+  projectId   String   @db.Uuid
+  sensitive   Boolean
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+
+  @@index([projectId])
+}

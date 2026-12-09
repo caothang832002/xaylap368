@@ -73,7 +73,7 @@ describe('M8-3, PL-18: sổ đăng ký chức năng AI (cấu hình)', () => {
       if (!entry.endsWith('.ts') || entry.startsWith('generated')) continue;
       for (const m of readFileSync(new URL(entry, root), 'utf8').matchAll(/AI_FEATURE_[A-Z_]+ = '([A-Z_]+)'/g)) used.add(m[1]);
     }
-    expect([...used]).toEqual(['NHAT_KY_TACH_LOI_NOI']);
+    expect([...used].sort()).toEqual(['NHAT_KY_GOI_GIAY', 'NHAT_KY_TACH_LOI_NOI']);
     expect([...used].filter((code) => !findAiFunction(code))).toEqual([]);
     for (const f of AI_FUNCTIONS) for (const key of ['ten', 'phanHe', 'mucDich', 'duLieuDauVao', 'nguoiQuyetDinh', 'luuVet'] as const) expect(f[key].length, `${f.ma}.${key}`).toBeGreaterThan(10);
     expect(findAiFunction('KHONG_CO')).toBeNull();
