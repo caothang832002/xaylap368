@@ -17,20 +17,6 @@ jobs:
   kiem-thu:
     name: Kiểu, build và kiểm thử
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: xaylap368
-          POSTGRES_PASSWORD: matkhau_thu_nghiem
-          POSTGRES_DB: xaylap368_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U xaylap368"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     env:
       # Cơ sở dữ liệu chỉ dùng cho kiểm thử, không chứa dữ liệu thật.
       DATABASE_URL: postgresql://xaylap368:matkhau_thu_nghiem@localhost:5432/xaylap368_test
@@ -42,14 +28,25 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Thêm bộ nhớ tạm
-        run: |
-          # Máy chạy khoảng 7 GB. Kiểm kiểu giao diện cần hơn 4 GB; tệp tráo giữ tiến trình khỏi bị hệ thống ngắt.
-          sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile || echo "Không thêm được bộ nhớ tạm, vẫn kiểm kiểu."
+      # PostgreSQL khởi động sau khi kiểm kiểu và build. Khi cơ sở dữ liệu chạy cùng lúc,
+      # heap của tsc giao diện bị kẹt khoảng 4 GB và tiến trình hết bộ nhớ.
       - name: Kiểm tra kiểu
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Khởi động cơ sở dữ liệu
+        run: |
+          docker run -d --name pg-thu \
+            -e POSTGRES_USER=xaylap368 \
+            -e POSTGRES_PASSWORD=matkhau_thu_nghiem \
+            -e POSTGRES_DB=xaylap368_test \
+            -p 5432:5432 postgres:16-alpine
+          for i in $(seq 1 30); do
+            docker exec pg-thu pg_isready -U xaylap368 && exit 0
+            sleep 1
+          done
+          echo "PostgreSQL không sẵn sàng"
+          exit 1
       - name: Áp dụng migration
         run: npm run db:deploy -w app/server
       - name: Kiểm thử
