@@ -1,6 +1,6 @@
 // M14-3 (docs/51 mục M14.6): màn hình "Chờ tôi duyệt", số đếm trên menu, khung "Luồng duyệt" dùng chung đặt vào trang chứng từ.
 // Giao diện không tự quyết ai được duyệt: danh sách, cấp, người được chờ, số tiền (đã che) đều do máy chủ trả. Dữ liệu đều là giả lập.
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
 import { ApprovalFlow } from '../../app/web/src/approvals/ApprovalFlow';
@@ -132,6 +132,7 @@ describe('M14-3: màn hình Chờ tôi duyệt và khung Luồng duyệt', () =>
   it('khung bố cục: mục "Chờ tôi duyệt" hiện số chứng từ đang chờ; không có gì chờ thì không hiện số', async () => {
     mockServer({ '/api/du-an': PROJECTS, '/api/nhac-han': { muc: [] }, '/api/cho-toi-duyet': { tong: 3, cacLoai: [], muc: [] } });
     const { unmount } = render(<AppShell me={DIRECTOR as never} route={{ page: 'cho-toi-duyet' }} onLogout={() => undefined}><p>Nội dung</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Tất cả chức năng' }));
     const link = screen.getByRole('link', { name: /Chờ tôi duyệt/ });
     await waitFor(() => expect(within(link).getByLabelText('3 mục')).toHaveTextContent('3'));
     expect(link).toHaveAttribute('aria-current', 'page');
@@ -139,6 +140,7 @@ describe('M14-3: màn hình Chờ tôi duyệt và khung Luồng duyệt', () =>
     vi.unstubAllGlobals();
     mockServer({ '/api/du-an': PROJECTS, '/api/nhac-han': { muc: [] }, '/api/cho-toi-duyet': { tong: 0, cacLoai: [], muc: [] } });
     render(<AppShell me={DIRECTOR as never} route={{ page: 'du-an' }} onLogout={() => undefined}><p>Nội dung</p></AppShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Tất cả chức năng' }));
     await waitFor(() => expect(screen.getByRole('link', { name: /Chờ tôi duyệt/ })).toBeInTheDocument());
     expect(within(screen.getByRole('link', { name: /Chờ tôi duyệt/ })).queryByLabelText(/mục$/)).toBeNull();
   });

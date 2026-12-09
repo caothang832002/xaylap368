@@ -2,7 +2,7 @@
 // Văn bản nhận được chỉ điền vào ô của nháp đang soạn; không tự lưu, không tự gửi. Trình duyệt không hỗ trợ thì ẩn nút.
 // Lưu ý cho người dùng: tùy trình duyệt, việc nhận dạng có thể do dịch vụ của hãng trình duyệt xử lý (không phải máy chủ 368).
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '../components/ui';
+import { Button } from '../components/ui/Button';
 
 interface RecognitionResultEvent {
   resultIndex: number;
@@ -37,7 +37,7 @@ const ERRORS: Record<string, string> = {
 };
 
 /** Nút "Nói để nhập": mỗi câu nhận dạng xong gọi onText(câu). */
-export function VoiceButton({ onText, label = 'Nói để nhập' }: { onText: (text: string) => void; label?: string }) {
+export function VoiceButton({ onText, label = 'Nói để nhập', quietUnsupported = false }: { onText: (text: string) => void; label?: string; quietUnsupported?: boolean }) {
   const Ctor = recognitionCtor();
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +47,14 @@ export function VoiceButton({ onText, label = 'Nói để nhập' }: { onText: (
 
   useEffect(() => () => recognition.current?.stop(), []);
 
-  if (!Ctor) return null;
+  if (!Ctor) {
+    if (quietUnsupported) return null;
+    return (
+      <Button variant="phu" className="ui-nut-micro" disabled title="Trình duyệt này chưa nghe được giọng nói. Hãy gõ vào ô.">
+        Micro chưa dùng được
+      </Button>
+    );
+  }
 
   const toggle = () => {
     if (listening) {
@@ -82,7 +89,7 @@ export function VoiceButton({ onText, label = 'Nói để nhập' }: { onText: (
 
   return (
     <span className="ui-hanh-dong">
-      <Button variant={listening ? 'chinh' : 'phu'} aria-pressed={listening} onClick={toggle}>
+      <Button variant={listening ? 'chinh' : 'phu'} className="ui-nut-micro" aria-pressed={listening} onClick={toggle}>
         {listening ? 'Đang nghe… bấm để dừng' : label}
       </Button>
       {error && (

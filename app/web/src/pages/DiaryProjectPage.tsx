@@ -471,7 +471,7 @@ export function StopOrders({ projectId }: { projectId: string }) {
       <Status state={orders}>
         {(rows) =>
           rows.length === 0 ? (
-            <EmptyState title="Chưa có lệnh dừng thi công nào." />
+            <EmptyState title="Chưa có lệnh dừng thi công nào." hint="Lệnh dừng xuất hiện khi nhật ký có sự việc an toàn mức nặng, hoặc khi bạn lập lệnh ở form phía trên." action={<ButtonLink href={href(`du-an/${projectId}/nhat-ky/lap`)}>Lập nhật ký hôm nay</ButtonLink>} />
           ) : (
             <ul className="ui-ds-the" aria-label="Các lệnh dừng">
               {rows.map((o) => (

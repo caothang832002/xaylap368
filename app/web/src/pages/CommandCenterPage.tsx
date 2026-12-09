@@ -23,6 +23,7 @@ import {
   tomorrowVn, trendSeries, type AttentionList, type AttentionView, type CostRow, type ForecastView, type ScheduleRow, type TrendView,
 } from '../command/model';
 import { sourcePath } from '../reminders/model';
+import { MergedNotice } from '../ux/MergedNotice';
 import { href } from '../router';
 import { AssistantButton } from '../assistant/AssistantShell';
 
@@ -270,6 +271,7 @@ export function CommandCenterPage() {
           </>
         }
       />
+      <MergedNotice name="Điều hành" />
       <HeadlineRow label="Bốn chỉ số chính">
         <HeadlineStat label="Việc đỏ" value={t ? t.do : '…'} accent={t ? headlineAccentForTone(t.do ? 'loi' : 'dat') : 'xam'} icon={<TriangleAlert />} note="quá hạn hoặc đã vượt" className="bo-cuc-chi-may-tinh" />
         <HeadlineStat label="Việc vàng" value={t ? t.vang : '…'} accent={t ? headlineAccentForTone(t.vang ? 'cho' : 'dat') : 'xam'} icon={<CircleAlert />} note="sắp đến hạn" className="bo-cuc-chi-may-tinh" />

@@ -1,0 +1,154 @@
+// UX mục A.3: Hôm nay khác nhau theo vai trò. Số lấy từ phân hệ sẵn có; lỗi quyền thì bỏ thẻ, không chặn trang.
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import type { Me } from '../components/common';
+import { ButtonLink, Card } from '../components/ui';
+import { formatMoney } from '../format';
+import { href } from '../router';
+import { loadProjectHealth, type ProjectHealthRow } from '../projects/health-model';
+import type { TodayTask } from '../today/model';
+import { roleFamily } from './role-menu';
+
+interface ForecastView {
+  khoang?: { thu?: string | number; chi?: string | number }[];
+}
+
+interface DiaryWeather {
+  weatherMorning?: string | null;
+  weatherAfternoon?: string | null;
+  weatherNight?: string | null;
+}
+
+function money(value: string | number | undefined): string {
+  if (value === undefined || value === null) return '—';
+  return `${formatMoney(String(value))} đồng`;
+}
+
+export function RoleToday({ projectId, tasks }: { projectId: string | null; tasks: TodayTask[] }) {
+  const [me, setMe] = useState<Me | null>(null);
+  const [red, setRed] = useState<ProjectHealthRow[]>([]);
+  const [cash, setCash] = useState<ForecastView | null>(null);
+  const [weather, setWeather] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get<Me>('/toi').then((row) => !cancelled && setMe(row)).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const family = roleFamily(me);
+
+  useEffect(() => {
+    if (family !== 'giam-doc') return;
+    let cancelled = false;
+    loadProjectHealth()
+      .then((list) => !cancelled && setRed((list.duAn ?? []).filter((row) => row.den?.tong?.mau === 'DO')))
+      .catch(() => undefined);
+    api
+      .get<ForecastView>('/dong-tien/du-bao?soNgay=7')
+      .then((row) => !cancelled && setCash(row))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [family]);
+
+  useEffect(() => {
+    if (family !== 'chi-huy' || !projectId) return;
+    let cancelled = false;
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+    api
+      .get<DiaryWeather[]>(`/du-an/${projectId}/nhat-ky?tuNgay=${day}&denNgay=${day}`)
+      .then((rows) => {
+        if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
+        const row = rows[0];
+        const parts = [row.weatherMorning && `Sáng ${row.weatherMorning}`, row.weatherAfternoon && `chiều ${row.weatherAfternoon}`, row.weatherNight && `đêm ${row.weatherNight}`].filter(Boolean);
+        setWeather(parts.length ? parts.join(', ') : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [family, projectId]);
+
+  if (!family) return null;
+  const project = projectId ? `du-an/${projectId}` : 'du-an';
+  const approvals = tasks.filter((task) => task.nhom === 'TOI_DUYET').slice(0, 4);
+  const week = cash?.khoang?.[0];
+
+  if (family === 'giam-doc') {
+    return (
+      <Card title="Việc của giám đốc">
+        <p className="ui-chu-phu">Công trình đèn đỏ và tiền dự kiến trong 7 ngày tới. Dự báo theo hạn thanh toán, không phải ngày tiền chắc chắn về.</p>
+        {red.length === 0 ? (
+          <p>Không có công trình đèn đỏ trong các dự án bạn xem được.</p>
+        ) : (
+          <ul className="ui-ds-gon" aria-label="Công trình đèn đỏ">
+            {red.map((row) => (
+              <li key={row.duAnId}>
+                <a href={href(`du-an/${row.duAnId}`)}>{row.ma} — {row.ten}</a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p>
+          Tuần này dự kiến thu {money(week?.thu)}, chi {money(week?.chi)}.
+        </p>
+        <div className="ui-hanh-dong">
+          <ButtonLink href={href('tong-quan')}>Mở tổng quan</ButtonLink>
+          <ButtonLink href={href(projectId ? `${project}/dong-tien` : 'du-an')} variant="phu">Mở dòng tiền</ButtonLink>
+        </div>
+      </Card>
+    );
+  }
+
+  if (family === 'chi-huy') {
+    return (
+      <Card title="Việc của chỉ huy trưởng">
+        <p className="ui-chu-phu">{weather ? `Thời tiết nhật ký hôm nay: ${weather}.` : 'Chưa có thời tiết trong nhật ký hôm nay. Ô thời tiết nằm ở bước 1 khi lập nhật ký.'}</p>
+        <ButtonLink className="ux-nut-to" href={href(projectId ? `${project}/nhat-ky/lap` : 'du-an')}>Lập nhật ký hôm nay</ButtonLink>
+        <div className="ui-hanh-dong">
+          <ButtonLink href={href(projectId ? `${project}/nghiem-thu` : 'du-an')} variant="phu">Nghiệm thu hôm nay</ButtonLink>
+          <ButtonLink href={href(projectId ? `${project}/cham-cong` : 'du-an')} variant="phu">Nhân lực, chấm công</ButtonLink>
+        </div>
+      </Card>
+    );
+  }
+
+  if (family === 'ke-toan') {
+    return (
+      <Card title="Việc của kế toán">
+        <p className="ui-chu-phu">Hồ sơ đang chờ bạn và chỗ lập hóa đơn, thanh toán.</p>
+        {approvals.length === 0 ? (
+          <p>Không có chứng từ chờ bạn duyệt trong danh sách hôm nay.</p>
+        ) : (
+          <ul className="ui-ds-gon" aria-label="Hồ sơ chờ kế toán">
+            {approvals.map((task) => (
+              <li key={`${task.maNguon}:${task.doiTuongId}`}>
+                <a href={href(task.duongDan)}>{task.tieuDe}</a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="ui-hanh-dong">
+          <ButtonLink href={href(projectId ? `${project}/thanh-toan` : 'du-an')}>Kỳ thanh toán</ButtonLink>
+          <ButtonLink href={href(projectId ? `${project}/dong-tien` : 'du-an')} variant="phu">Hóa đơn, dòng tiền</ButtonLink>
+          <ButtonLink href={href('cho-toi-duyet')} variant="phu">Xem hết hàng chờ duyệt</ButtonLink>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card title="Việc của đội trưởng">
+      <p className="ui-chu-phu">Chấm công tổ đội và khối lượng trong ngày.</p>
+      <div className="ui-hanh-dong">
+        <ButtonLink className="ux-nut-to" href={href(projectId ? `${project}/cham-cong/lap` : 'du-an')}>Chấm công hôm nay</ButtonLink>
+        <ButtonLink href={href(projectId ? `${project}/san-luong` : 'du-an')} variant="phu">Khối lượng, sản lượng</ButtonLink>
+        <ButtonLink href={href(projectId ? `${project}/nhat-ky/lap` : 'du-an')} variant="phu">Nhật ký</ButtonLink>
+      </div>
+    </Card>
+  );
+}

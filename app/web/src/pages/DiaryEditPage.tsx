@@ -4,7 +4,7 @@
 // Nhật ký không có đơn giá; dòng BOQ ở đây chỉ lấy mã, nội dung, đơn vị.
 import { CaptureButtons, resolveSource, SourceTag, vnDateTime } from '../evidence/EvidencePhotos';
 import { captureMeta, currentPosition, type CaptureSource } from '../evidence/photo';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { ActionButton, errorText, Status, useLoad } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, FormActions, Notice, PageHeader, SelectInput, StatusBadge, TextArea, TextInput as UiTextInput } from '../components/ui';
@@ -265,8 +265,8 @@ function FromDeliveryTickets({ projectId, ngay, onApply }: { projectId: string; 
   );
 }
 
-/** Form nội dung nhật ký. `lockDay`: bản đính chính giữ nguyên ngày và ca của bản gốc. */
-export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { projectId: string; value: EditorValue; onChange: (value: EditorValue) => void; lockDay?: boolean }) {
+/** Form nội dung nhật ký. `lockDay`: bản đính chính giữ nguyên ngày và ca của bản gốc. Ba bước vẫn giữ mọi ô trong trang để không mất dữ liệu. */
+export function DiaryEditor({ projectId, value, onChange, lockDay = false, extra }: { projectId: string; value: EditorValue; onChange: (value: EditorValue) => void; lockDay?: boolean; extra?: ReactNode }) {
   const content = value.noiDung;
   const shifts = useShifts();
   const set = (change: Partial<DiaryContent>) => onChange({ ...value, noiDung: { ...content, ...change } });
@@ -279,6 +279,58 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
   );
   const template = useLoad(() => cachedGet<TemplateView>(`/du-an/${projectId}/nhat-ky/mau`), [projectId]);
   const [aiNote, setAiNote] = useState<string | null>(null);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [copyNote, setCopyNote] = useState<string | null>(null);
+  const timesheetKey = useRef<string | null>(null);
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+
+  useEffect(() => {
+    if (step !== 2) return;
+    if (content.nhanLuc.length > 0 || content.thietBi.length > 0) return;
+    const ngay = value.ngay;
+    const ca = value.ca;
+    const key = `${projectId}|${ngay}|${ca}`;
+    if (timesheetKey.current === key) return;
+    timesheetKey.current = key;
+    let cancelled = false;
+    let settled = false;
+    api
+      .get<TimesheetSuggestion>(`/du-an/${projectId}/nhat-ky/tu-cham-cong?ngay=${ngay}&ca=${ca}`)
+      .then((suggestion) => {
+        settled = true;
+        if (cancelled || suggestion.soThe === 0) return;
+        const current = latest.current.value;
+        if (current.ngay !== ngay || current.ca !== ca) return;
+        if (current.noiDung.nhanLuc.length > 0 || current.noiDung.thietBi.length > 0) return;
+        latest.current.onChange({ ...current, noiDung: applyTimesheetSuggestion(current.noiDung, suggestion) });
+      })
+      .catch(() => {
+        // Yêu cầu đã hủy không được xóa dấu của lần lấy mới hơn.
+        if (!cancelled && timesheetKey.current === key) timesheetKey.current = null;
+      });
+    return () => {
+      cancelled = true;
+      // Rời bước trước khi có kết quả thì lần sau vào lại vẫn lấy, không coi là đã điền.
+      if (!settled && timesheetKey.current === key) timesheetKey.current = null;
+    };
+  }, [step, projectId, value.ngay, value.ca, content.nhanLuc.length, content.thietBi.length]);
+
+  const copyYesterday = async () => {
+    const [year, month, day] = value.ngay.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    date.setUTCDate(date.getUTCDate() - 1);
+    const previous = date.toISOString().slice(0, 10);
+    const rows = await api.get<{ id: string; shift?: string; shiftCode?: string | null }[]>(`/du-an/${projectId}/nhat-ky?tuNgay=${previous}&denNgay=${previous}`);
+    if (!Array.isArray(rows) || rows.length === 0) {
+      setCopyNote('Hôm qua chưa có nhật ký để chép.');
+      return;
+    }
+    const sameShift = rows.find((row) => (row.shiftCode ?? row.shift) === value.ca) ?? rows[0];
+    const detail = await api.get<DiaryDetail>(`/nhat-ky/${sameShift.id}`);
+    onChange({ ...value, noiDung: contentFromDiary(detail) });
+    setCopyNote('Đã chép nội dung hôm qua, gồm thời tiết. Hãy đọc lại trước khi lưu.');
+  };
 
   const wbsOptions = useMemo(() => flattenWbs(wbs.data ?? []).map((n): [string, string] => [n.id, n.label]), [wbs.data]);
   const boqLines = useMemo(() => {
@@ -299,8 +351,17 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
     </>
   );
 
+  const hide = (current: 1 | 2 | 3) => (step === current ? undefined : 'ux-buoc-an');
   return (
     <>
+      <div className="ux-buoc" role="group" aria-label="Các bước lập nhật ký">
+        {([[1, 'Hôm nay làm gì'], [2, 'Người và máy'], [3, 'Ảnh và kiến nghị']] as const).map(([number, name]) => (
+          <Button key={number} variant={step === number ? 'chinh' : 'phu'} aria-pressed={step === number} onClick={() => setStep(number)}>
+            {number}. {name}
+          </Button>
+        ))}
+      </div>
+      <div className={hide(1)}>
       <Section title="Thông tin chung">
         <div className="ui-luoi-o">
           {lockDay ? (
@@ -367,9 +428,12 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
                 />
               )}
               <Select label="Hạng mục" value={l.hangMucId} onChange={(hangMucId) => setRow({ hangMucId, ...touchAi(l) })} options={wbsOptions} empty="— Chưa chọn —" />
-              <TextInput label="Vị trí, cấu kiện" value={l.viTri} onChange={(viTri) => setRow({ viTri, ...touchAi(l) })} />
-              <TextInput label="Lý trình từ (Km1+250)" value={l.lyTrinhTu} onChange={(lyTrinhTu) => setRow({ lyTrinhTu, ...touchAi(l) })} />
-              <TextInput label="Lý trình đến" value={l.lyTrinhDen} onChange={(lyTrinhDen) => setRow({ lyTrinhDen, ...touchAi(l) })} />
+              <details className="ux-it-dung">
+                <summary>Thêm vị trí, lý trình</summary>
+                <TextInput label="Vị trí, cấu kiện" value={l.viTri} onChange={(viTri) => setRow({ viTri, ...touchAi(l) })} />
+                <TextInput label="Lý trình từ (Km1+250)" value={l.lyTrinhTu} onChange={(lyTrinhTu) => setRow({ lyTrinhTu, ...touchAi(l) })} />
+                <TextInput label="Lý trình đến" value={l.lyTrinhDen} onChange={(lyTrinhDen) => setRow({ lyTrinhDen, ...touchAi(l) })} />
+              </details>
               <TextArea label="Mô tả công việc" rows={2} value={l.moTa} onChange={(e) => setRow({ moTa: e.target.value, ...touchAi(l) })} />
               <VoiceButton label="Nói mô tả" onText={(text) => setRow({ moTa: appendSpoken(l.moTa, text), ...touchAi(l) })} />
               <TextInput label="Khối lượng" value={l.khoiLuong} onChange={(khoiLuong) => setRow({ khoiLuong, ...touchAi(l) })} />
@@ -378,7 +442,13 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
           )}
         />
       </Section>
+      <p className="ui-hanh-dong">
+        <Button variant="phu" onClick={() => void copyYesterday().catch((error) => setCopyNote(errorText(error)))}>Chép từ hôm qua</Button>
+      </p>
+      {copyNote && <Notice tone="cho">{copyNote}</Notice>}
+      </div>
 
+      <div className={hide(2)}>
       <Section title="Lấy từ chấm công">
         <FromTimesheets projectId={projectId} ngay={value.ngay} ca={value.ca} onApply={(s) => onChange({ ...value, noiDung: applyTimesheetSuggestion(content, s) })} />
       </Section>
@@ -409,7 +479,9 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
           )}
         />
       </Section>
+      </div>
 
+      <div className={hide(3)}>
       <Section title="Sự việc">
         <p className="ui-chu-phu ui-chu-nho">Sự việc an toàn mức nặng sẽ sinh lệnh dừng thi công cho hạng mục đó khi gửi nhật ký (PL-08).</p>
         <Rows
@@ -440,8 +512,7 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
 
       <Section title="Ghi chú chung, diễn biến trong ngày">
         <TextArea label="Ghi chú chung" rows={4} value={content.ghiChu} onChange={(e) => set({ ghiChu: e.target.value })} />
-        <VoiceButton onText={(text) => set({ ghiChu: appendSpoken(content.ghiChu, text) })} />
-        <p className="ui-chu-phu ui-chu-nho">Lời nói chỉ được chép vào ô ghi chú của nháp; bạn đọc lại và sửa trước khi lưu.</p>
+        <p className="ui-chu-phu ui-chu-nho">Lời nói chỉ được chép vào ô ghi chú của nháp; bạn đọc lại và sửa trước khi lưu. Nút micro nằm cạnh ô.</p>
         <ActionButton
           variant="phu"
           action={async () => {
@@ -475,6 +546,8 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
         )}
         <p className="ui-chu-phu ui-chu-nho">AI chỉ đề xuất, bạn là người quyết định (PL-18). Cần có mạng. Dữ liệu không gửi ra dịch vụ ngoài khi dự án chưa bật cho phép (PL-17).</p>
       </Section>
+      {extra}
+      </div>
     </>
   );
 }
@@ -607,36 +680,43 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
       </p>
       <EvidenceBanner prefill={evidencePrefill} />
       <TaskPrefillNotice prefill={taskPrefill} />
-      <DiaryEditor projectId={projectId} value={{ ngay: draft.ngay, ca: draft.ca, noiDung: draft.noiDung }} onChange={(v) => update({ ngay: v.ngay, ca: v.ca, noiDung: v.noiDung })} lockDay={draft.nhatKyId !== null} />
-
-      <Section title="Ảnh hiện trường">
-        <CaptureButtons onPicked={(files, source) => void addPhotos(files, source)} />
-        {draft.anh.length > 0 && (
-          <ul className="ui-ds-gon" aria-label="Ảnh trong nháp">
-            {draft.anh.map((p) => (
-              <li key={p.khoa}>
-                {p.ten} {p.nguonAnh && <SourceTag source={p.nguonAnh} />} {p.thoiDiemChup ? `· chụp ${vnDateTime(p.thoiDiemChup)}` : ''} {p.viDo ? '· có tọa độ' : '· không có vị trí'}
-                {p.maBamThietBi ? ` · mã băm ${p.maBamThietBi.slice(0, 8)}` : ''}{' '}
-                {p.daGui ? '· đã gửi' : p.choMang ? '· chờ có mạng để gửi (giữ giờ chụp gốc)' : '· lưu trong máy'}{' '}
-                {!p.daGui && (
-                  <Button
-                    variant="chu" small
-                    onClick={() => {
-                      void queue.photos.remove(p.khoa);
-                      update({ anh: draft.anh.filter((x) => x.khoa !== p.khoa) });
-                    }}
-                  >
-                    Bỏ ảnh
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      {/* M24-6: ảnh camera theo lịch của ngày đang lập — gợi ý, người lập tự chọn; không có quyền hoặc không có ảnh thì không hiện. */}
-      <CameraTodayPhotos projectId={projectId} day={draft.ngay} diaryId={draft.nhatKyId} />
+      <DiaryEditor
+        projectId={projectId}
+        value={{ ngay: draft.ngay, ca: draft.ca, noiDung: draft.noiDung }}
+        onChange={(v) => update({ ngay: v.ngay, ca: v.ca, noiDung: v.noiDung })}
+        lockDay={draft.nhatKyId !== null}
+        extra={
+          <>
+            <Section title="Ảnh hiện trường">
+              <CaptureButtons onPicked={(files, source) => void addPhotos(files, source)} />
+              {draft.anh.length > 0 && (
+                <ul className="ui-ds-gon" aria-label="Ảnh trong nháp">
+                  {draft.anh.map((p) => (
+                    <li key={p.khoa}>
+                      {p.ten} {p.nguonAnh && <SourceTag source={p.nguonAnh} />} {p.thoiDiemChup ? `· chụp ${vnDateTime(p.thoiDiemChup)}` : ''} {p.viDo ? '· có tọa độ' : '· không có vị trí'}
+                      {p.maBamThietBi ? ` · mã băm ${p.maBamThietBi.slice(0, 8)}` : ''}{' '}
+                      {p.daGui ? '· đã gửi' : p.choMang ? '· chờ có mạng để gửi (giữ giờ chụp gốc)' : '· lưu trong máy'}{' '}
+                      {!p.daGui && (
+                        <Button
+                          variant="chu" small
+                          onClick={() => {
+                            void queue.photos.remove(p.khoa);
+                            update({ anh: draft.anh.filter((x) => x.khoa !== p.khoa) });
+                          }}
+                        >
+                          Bỏ ảnh
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+            {/* M24-6: ảnh camera theo lịch của ngày đang lập — gợi ý, người lập tự chọn; không có quyền hoặc không có ảnh thì không hiện. */}
+            <CameraTodayPhotos projectId={projectId} day={draft.ngay} diaryId={draft.nhatKyId} />
+          </>
+        }
+      />
 
       {message && <Notice tone={message.tone === 'error' ? 'loi' : 'dat'}>{message.text}</Notice>}
       <FormActions>

@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck, Wrench, Box, Orbit } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck, Wrench, Construction, Landmark, Mail, PieChart, Receipt, Wallet, Waypoints, Box, Orbit } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -78,7 +78,7 @@ export const MENU: MenuGroup[] = [
       { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'tong-quan', pages: ['tong-quan'] },
       { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an', 'du-an-mau', 'chi-tiet-du-an-mau', 'tao-tu-mau'], externalRoles: EXTERNAL_ALL },
       // M8-11 (docs/58 mục G.3): trang rút gọn của nhà cung cấp — chỉ tài khoản ngoài vai trò NHA_CUNG_CAP thấy.
-      { id: 'bao-gia-ncc', label: 'Báo giá', icon: FileSpreadsheet, path: () => 'nha-cung-cap/bao-gia', pages: ['bao-gia-ncc'], mobile: true, externalRoles: ['NHA_CUNG_CAP'], externalOnly: true },
+      { id: 'bao-gia-ncc', label: 'Báo giá', icon: Receipt, path: () => 'nha-cung-cap/bao-gia', pages: ['bao-gia-ncc'], mobile: true, externalRoles: ['NHA_CUNG_CAP'], externalOnly: true },
       { id: 'don-mua-ncc', label: 'Đơn mua', icon: Truck, path: () => 'nha-cung-cap/don-mua', pages: ['don-mua-ncc'], mobile: true, externalRoles: ['NHA_CUNG_CAP'], externalOnly: true },
       // M14-3 (docs/51 mục M14.6): chứng từ đang chờ đúng tôi duyệt (kể cả duyệt thay theo ủy quyền), có số đếm. Mọi tài khoản nội bộ đều
       // mở được (ai không có gì chờ thì danh sách trống); tài khoản ngoài không có. Trên điện thoại mở từ nút "Thêm".
@@ -88,7 +88,7 @@ export const MENU: MenuGroup[] = [
       { id: 'cua-toi', label: 'Của tôi', icon: UserRound, path: () => 'cua-toi', pages: ['cua-toi'] },
       { id: 'cho-toi-duyet', label: 'Chờ tôi duyệt', icon: ListChecks, path: () => 'cho-toi-duyet', pages: ['cho-toi-duyet', 'uy-quyen', 'han-muc'], countKey: 'cho-toi-duyet' },
       // M25-5 (docs/58 mục B.7): báo cáo dựng sẵn theo danh mục (nhóm Chung, không bắt buộc chọn dự án; tài khoản ngoài không thấy).
-      { id: 'bao-cao', label: 'Báo cáo', icon: BarChart3, path: () => 'bao-cao', pages: ['bao-cao'] },
+      { id: 'bao-cao', label: 'Báo cáo', icon: PieChart, path: () => 'bao-cao', pages: ['bao-cao'] },
     ],
   },
   {
@@ -123,7 +123,7 @@ export const MENU: MenuGroup[] = [
       { id: 'cham-cong-vp', label: 'Chấm công văn phòng', icon: CalendarCheck, path: () => 'nhan-su/cham-cong', pages: ['cham-cong-vp'], anyPermission: ['CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
       { id: 'don-nghi', label: 'Đơn nghỉ', icon: CalendarOff, path: () => 'nhan-su/don-nghi', pages: ['don-nghi'], anyPermission: ['NGHI_PHEP_DUYET', 'CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
       // M19-10 (docs/52 mục 6.5): bảng lương (kỳ lương, tạm ứng, thành phần) — người xem, lập, chốt lương toàn công ty.
-      { id: 'bang-luong', label: 'Bảng lương', icon: Banknote, path: () => 'nhan-su/luong', pages: ['bang-luong', 'ky-luong', 'tam-ung-luong', 'thanh-phan-luong'], anyPermission: PAYROLL_MENU_PERMISSIONS },
+      { id: 'bang-luong', label: 'Bảng lương', icon: Wallet, path: () => 'nhan-su/luong', pages: ['bang-luong', 'ky-luong', 'tam-ung-luong', 'thanh-phan-luong'], anyPermission: PAYROLL_MENU_PERMISSIONS },
       // M19-11 (docs/52 mục 6.6): năng lực và đào tạo — người cấu hình, người đào tạo (gồm chỉ huy trưởng theo dự án), người xem hồ sơ,
       // người đánh giá năng lực.
       { id: 'nang-luc-dao-tao', label: 'Năng lực và đào tạo', icon: GraduationCap, path: () => 'nhan-su/nang-luc', pages: ['nang-luc-dao-tao', 'buoi-dao-tao'], anyPermission: TRAINING_MENU_PERMISSIONS },
@@ -151,10 +151,10 @@ export const MENU: MenuGroup[] = [
       { id: 'an-toan-hien-truong', label: 'An toàn hiện trường', icon: HardHat, path: project('/an-toan-hien-truong'), pages: ['an-toan-hien-truong'], needsProject: true, anyPermission: ['HOP_AN_TOAN_LAP', 'SU_CO_BAO', 'KIEM_TRA_AN_TOAN_LAP', 'AN_TOAN_XEM'] },
       // M13-7 (docs/49 mục 6.2): máy thi công toàn công ty — không cần chọn dự án; hiện với người có một trong các quyền xem danh mục
       // máy (chấm công, nhân công, đơn giá nội bộ, máy, sửa chữa, điều phối). Trên điện thoại mở từ nút "Thêm".
-      { id: 'may-thi-cong', label: 'Máy thi công', icon: Truck, path: () => 'may-thi-cong', pages: ['may-thi-cong', 'may', 'lenh-sua-chua', 'thue-may'], anyPermission: MACHINE_MENU_PERMISSIONS },
+      { id: 'may-thi-cong', label: 'Máy thi công', icon: Construction, path: () => 'may-thi-cong', pages: ['may-thi-cong', 'may', 'lenh-sua-chua', 'thue-may'], anyPermission: MACHINE_MENU_PERMISSIONS },
       // M13-8b (docs/49 mục 6.4): bảng điều phối máy, tổ đội — người điều phối máy (DIEU_PHOI_SUA) và người điều động tổ đội
       // (NHAN_CONG_DANH_MUC_SUA); không cần chọn dự án. Trên điện thoại mở từ "Thêm".
-      { id: 'dieu-phoi', label: 'Điều phối', icon: CalendarRange, path: () => 'dieu-phoi', pages: ['dieu-phoi'], anyPermission: ['DIEU_PHOI_SUA', 'NHAN_CONG_DANH_MUC_SUA'] },
+      { id: 'dieu-phoi', label: 'Điều phối', icon: Waypoints, path: () => 'dieu-phoi', pages: ['dieu-phoi'], anyPermission: ['DIEU_PHOI_SUA', 'NHAN_CONG_DANH_MUC_SUA'] },
       // M16-4 (docs/51 mục M16.6): trạm trộn toàn công ty (không cần chọn dự án) — người có quyền xem, ghi trạm trộn hoặc sửa cấp phối.
       { id: 'tram-tron', label: 'Trạm trộn', icon: Factory, path: () => 'tram-tron', pages: ['tram-tron'], anyPermission: MIXING_MENU_PERMISSIONS },
       // M16-4: điện thoại công trường — vé giao đang đến dự án đang chọn, xác nhận nhận và loại (người có TRAM_TRON_NHAN).
@@ -200,7 +200,7 @@ export const MENU: MenuGroup[] = [
       // M28-9 (docs/61 mục 6 số 1): kho hồ sơ công ty, đơn vị — người có quyền xem kho; máy chủ lọc ba lớp quyền. Mở từ nút "Thêm" trên điện thoại.
       { id: 'kho-ho-so-cong-ty', label: 'Kho hồ sơ', icon: Archive, path: () => 'kho-ho-so', pages: ['kho-ho-so'], anyPermission: ['KHO_HO_SO_XEM'] },
       // M28-10 (docs/61 mục 6 số 2): văn thư — sổ đến, sổ đi, nội bộ, việc của tôi; người giữ sổ, soạn hoặc chỉ đạo văn bản. Trên điện thoại mở từ "Thêm".
-      { id: 'van-thu', label: 'Văn thư', icon: FileText, path: () => 'van-thu', pages: ['van-thu', 'vao-so-van-thu', 'soan-van-thu', 'muc-van-thu'], anyPermission: CORRESPONDENCE_MENU_PERMISSIONS },
+      { id: 'van-thu', label: 'Văn thư', icon: Mail, path: () => 'van-thu', pages: ['van-thu', 'vao-so-van-thu', 'soan-van-thu', 'muc-van-thu'], anyPermission: CORRESPONDENCE_MENU_PERMISSIONS },
       // M28-12 (docs/61 mục 6 số 4): tìm hồ sơ — máy chủ cho người có KHO_HO_SO_XEM hoặc DU_AN_XEM và lọc quyền ngay trong câu truy vấn.
       { id: 'tim-ho-so', label: 'Tìm hồ sơ', icon: FileSearch, path: () => 'tim-ho-so', pages: ['tim-ho-so', 'mo-ho-so'], anyPermission: ['KHO_HO_SO_XEM', 'DU_AN_XEM'] },
     ],
@@ -224,7 +224,7 @@ export const MENU: MenuGroup[] = [
       // HIEU_QUA_XEM (giám đốc dự án, kế toán trưởng, ban giám đốc); chỉ huy trưởng, kế toán không thấy. Trên điện thoại mở từ nút "Thêm".
       { id: 'hieu-qua', label: 'Hiệu quả', icon: Percent, path: () => 'hieu-qua', pages: ['hieu-qua', 'hieu-qua-du-an'], anyPermission: ['HIEU_QUA_XEM'] },
       { id: 'dong-tien', label: 'Dòng tiền', icon: TrendingUp, path: project('/dong-tien'), pages: ['dong-tien-du-an'], needsProject: true, anyPermission: ['DONG_TIEN_XEM'] },
-      { id: 'bao-lanh', label: 'Sổ bảo lãnh', icon: ShieldCheck, path: () => 'bao-lanh', pages: ['bao-lanh'] },
+      { id: 'bao-lanh', label: 'Sổ bảo lãnh', icon: Landmark, path: () => 'bao-lanh', pages: ['bao-lanh'] },
       // M15-4 (docs/51 mục M15.6): kết nối kế toán toàn công ty — hộp thư đi chứng từ, lỗi ánh xạ, ánh xạ, giao tiếp, kỳ quản trị, đối chiếu
       // công nợ. Chỉ kế toán, kế toán trưởng, quản trị (và ban giám đốc để mở lại kỳ); trên điện thoại mở từ nút "Thêm".
       { id: 'ke-toan', label: 'Kết nối kế toán', icon: BookOpenCheck, path: () => 'ke-toan', pages: ['ke-toan'], anyPermission: ACCOUNTING_MENU_PERMISSIONS },
@@ -261,11 +261,33 @@ export const MENU: MenuGroup[] = [
 const MOBILE_BAR_LIMIT = 5;
 const MOBILE_DROP_FIRST = ['nhac-han', 'nghiem-thu', 'vat-tu-kho'] as const;
 
+export interface MobileBarOptions {
+  /** Mã mục ưu tiên theo vai trò (UX A.6). Không truyền thì giữ cách bỏ cũ. */
+  preferIds?: readonly string[];
+  /** Mục người dùng tự ghim, đứng trước. */
+  pins?: readonly string[];
+}
+
 /**
- * Mục hiện trên thanh dưới. Chỉ bỏ bớt khi nhiều hơn năm mục: Nhắc hạn trước (chuông ở thanh trên),
- * rồi Nghiệm thu, rồi Kho. Không bỏ Hôm nay, Tin nhắn, Nhật ký.
+ * Mục hiện trên thanh dưới. Không truyền vai trò: chỉ bỏ bớt khi nhiều hơn năm mục — Nhắc hạn trước
+ * (chuông ở thanh trên), rồi Nghiệm thu, rồi Kho. Có vai trò hoặc ghim thì chọn theo đó, không bỏ
+ * Nghiệm thu của chỉ huy trưởng.
  */
-export function mobileBarItems(items: MenuItem[]): MenuItem[] {
+export function mobileBarItems(items: MenuItem[], options?: MobileBarOptions): MenuItem[] {
+  const prefer = options?.preferIds;
+  const pinIds = options?.pins ?? [];
+  if ((prefer && prefer.length > 0) || pinIds.length > 0) {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const picked: MenuItem[] = [];
+    const push = (item: MenuItem | undefined) => {
+      if (!item || item.soon || picked.some((row) => row.id === item.id) || picked.length >= MOBILE_BAR_LIMIT) return;
+      picked.push(item);
+    };
+    for (const id of pinIds) push(byId.get(id));
+    for (const id of prefer ?? []) push(byId.get(id));
+    for (const item of items) if (item.mobile) push(item);
+    return picked;
+  }
   const mobile = items.filter((item) => item.mobile && !item.soon);
   const drop = new Set<string>();
   for (const id of MOBILE_DROP_FIRST) {

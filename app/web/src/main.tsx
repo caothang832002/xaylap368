@@ -14,6 +14,7 @@ import './components/ui/headline.css';
 import './components/ui/lifecycle.css';
 import './components/ui/health.css';
 import './layout/layout.css';
+import './ux/ux.css';
 import './camera/camera.css';
 import './stock/doc-reader.css';
 import './work/workload.css';

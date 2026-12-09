@@ -254,7 +254,7 @@ export function ProjectDetailPage({ id }: { id: string }) {
                       </Status>
                       <Card title="Gói thầu">
                         {p.bidPackages.length === 0 ? (
-                          <p className="ui-chu-phu">Chưa có gói thầu.</p>
+                          <EmptyState title="Chưa có gói thầu." hint="Gói thầu được khai khi lập hoặc sửa thông tin dự án, trước khi gắn hợp đồng." />
                         ) : (
                           <ul>
                             {p.bidPackages.map((b) => (

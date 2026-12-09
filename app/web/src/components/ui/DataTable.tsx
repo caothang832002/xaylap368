@@ -1,6 +1,6 @@
 // GD-1 (docs/60 mục 1, 3): Bảng — tiêu đề cố định khi cuộn, cuộn ngang trên màn hình hẹp, cột tên không bị bẻ từng chữ,
 // cột số căn phải với chữ số đều. Không có dòng thì hiện ô trống có hướng dẫn.
-import { useEffect, useState, type ReactNode, type TableHTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type TableHTMLAttributes } from 'react';
 import { EmptyState } from './Feedback';
 import { Pagination } from './Navigation';
 
@@ -85,7 +85,13 @@ export function pageRows<T>(rows: readonly T[], page: number, pageSize = PAGE_SI
  */
 export function PagedDataTable<T>({ pageSize = PAGE_SIZE, resetKey = '', ...table }: Parameters<typeof DataTable<T>>[0] & { pageSize?: number; resetKey?: string }) {
   const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [resetKey]);
+  const seenKey = useRef(resetKey);
+  // Chỉ về trang 1 khi bộ lọc đổi. Không đặt lại lúc mở bảng, kẻo hiệu ứng chạy sau cú bấm "Trang sau".
+  useEffect(() => {
+    if (seenKey.current === resetKey) return;
+    seenKey.current = resetKey;
+    setPage(1);
+  }, [resetKey]);
   const current = pageRows(table.rows, page, pageSize);
   return (
     <>

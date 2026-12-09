@@ -6,6 +6,7 @@ import { canDo, errorText, Status, useLoad } from '../components/common';
 import { Button, ButtonLink, CheckInput, Dialog, EmptyState, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextArea, TextInput } from '../components/ui';
 import { formatDate } from '../format';
 import { href } from '../router';
+import { MergedNotice } from '../ux/MergedNotice';
 import { GROUP_LABELS, URGENCY_LABELS, urgencyTone } from '../today/model';
 import { CARD_ACTION_LABELS, TASK_STATUS_LABELS, cardActions, statusTone, type CardAction, type InboxItem, type MeView, type WorkInbox, type WorkListItem } from '../work/model';
 
@@ -35,6 +36,7 @@ export function WorkInboxPage() {
       >
         <p className="ui-chu-phu">Việc giao trong phần mềm và việc từ các phân hệ khác đang chờ mình.</p>
       </PageHeader>
+      <MergedNotice name="Việc của tôi" />
       <Status state={state}>{(data) => <Inbox me={me.data} data={data} reload={state.reload} />}</Status>
     </section>
   );

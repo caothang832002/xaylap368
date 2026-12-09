@@ -79,6 +79,7 @@ import { EInvoicePage } from './pages/EInvoicePage';
 import { href, useRoute } from './router';
 import { projectOfRoute } from './layout/menu';
 import { TodayPage } from './pages/TodayPage';
+import { HoSoHubPage } from './ux/HoSoHubPage';
 import { CommandCenterPage } from './pages/CommandCenterPage';
 import { AssistantPage } from './assistant/AssistantShell';
 import { FeedbackDetailPage, FeedbackListPage } from './feedback/FeedbackPage';
@@ -241,6 +242,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'chi-tiet-du-an-mau' && page && <ProjectTemplateDetailPage id={route.id} tab={route.tab} />}
       {route.page === 'tao-tu-mau' && page && <CreateFromTemplatePage id={route.id} />}
       {!holdLanding && route.page === 'hom-nay' && page && <TodayPage />}
+      {route.page === 'ho-so-chung' && page && <HoSoHubPage />}
       {route.page === 'tong-quan' && page && <OverviewPage tab={route.tab} />}
       {/* M22-3 (docs/55 mục 6.1): trung tâm điều hành (tài khoản ngoài bị chặn bởi `page`). */}
       {route.page === 'dieu-hanh' && page && <CommandCenterPage />}

@@ -135,6 +135,18 @@
   background: var(--nen);
 }
 
+/* UX A.7: chữ to cho người đứng ngoài nắng — 19px thân, nút cao 56px, chữ phụ đậm hơn. */
+html[data-chu-to='1'] {
+  --co-chu: 19px;
+  --co-chu-nho: 17px;
+  --co-chu-lon: 22px;
+  --co-tieu-de-1: 28px;
+  --co-tieu-de-2: 22px;
+  --vung-bam: 56px;
+  --chu: #0b1220;
+  --chu-phu: #1f2937;
+}
+
 /* Điện thoại: chữ thân 16px (docs/60 mục 2), khoảng đệm thẻ gọn hơn trên màn hẹp. */
 @media (max-width: 720px) {
   :root {

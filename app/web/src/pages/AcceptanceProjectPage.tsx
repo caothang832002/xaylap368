@@ -5,7 +5,7 @@
 // Quyền do máy chủ quyết định; giao diện chỉ ẩn bớt nút cho gọn.
 // GD-3 (docs/60 mục 3): đầu trang, thanh thẻ, hàng lọc, bảng, ô trống, nút của bộ thành phần chung.
 import { ClipboardCheck } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { ACCEPTANCE_TYPES, TYPE_LABELS, type AcceptanceSetting, type SuggestionRow } from '../acceptance/model';
 import { ActionButton, Badge, errorText, Field, Status, useLoad, usePermission } from '../components/common';
@@ -174,14 +174,15 @@ export function RequestList({ projectId, canWrite }: { projectId: string; canWri
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`), [projectId]);
   const me = useLoad(() => api.get<{ id: string }>('/toi'), []);
   const nodes = flattenWbs(wbs.data ?? []);
+  const [startToken, setStartToken] = useState(0);
   const target = (r: RequestRow) => [nodes.find((n) => n.id === r.wbsNodeId)?.name, r.location].filter(Boolean).join(' · ') || '—';
   return (
     <>
-      {canWrite && <RequestForm projectId={projectId} contracts={contracts.data ?? []} nodes={nodes} onCreated={rows.reload} />}
+      {canWrite && <RequestForm projectId={projectId} contracts={contracts.data ?? []} nodes={nodes} onCreated={rows.reload} startToken={startToken} />}
       <Status state={rows}>
         {(list) =>
           list.length === 0 ? (
-            <EmptyState title="Chưa có yêu cầu nghiệm thu." hint="Kỹ thuật hiện trường lập yêu cầu khi công việc sẵn sàng nghiệm thu." />
+            <EmptyState title="Chưa có yêu cầu nghiệm thu." hint="Kỹ thuật hiện trường lập yêu cầu khi công việc sẵn sàng nghiệm thu." action={canWrite ? <Button onClick={() => setStartToken((token) => token + 1)}>Lập yêu cầu nghiệm thu</Button> : undefined} />
           ) : (
             <Table aria-label="Yêu cầu nghiệm thu">
                 <thead>
@@ -249,8 +250,11 @@ export function RequestList({ projectId, canWrite }: { projectId: string; canWri
   );
 }
 
-function RequestForm({ projectId, contracts, nodes, onCreated }: { projectId: string; contracts: ContractOption[]; nodes: { id: string; label: string }[]; onCreated: () => void }) {
+function RequestForm({ projectId, contracts, nodes, onCreated, startToken = 0 }: { projectId: string; contracts: ContractOption[]; nodes: { id: string; label: string }[]; onCreated: () => void; startToken?: number }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (startToken > 0) setOpen(true);
+  }, [startToken]);
   const [f, setF] = useState({ hopDongId: '', loai: 'CONG_VIEC', hangMucId: '', viTri: '', ngayDeNghi: todayVietnam(), ngayHen: '', ghiChu: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
