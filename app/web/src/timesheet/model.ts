@@ -7,6 +7,7 @@ import { parseQuantityInput, quantityToInput, type Shift } from '../diary/model'
 
 export const TIMESHEET_TABS = [
   ['the', 'Thẻ chấm công'],
+  ['vi-tri', 'Vào / ra'],
   ['bang-cong', 'Bảng công tháng'],
   ['theo-cong-viec', 'Theo dòng công việc'],
 ] as const;

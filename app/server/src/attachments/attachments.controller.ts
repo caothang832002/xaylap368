@@ -180,6 +180,11 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
       },
     ]),
   ),
+  // docs/70: ảnh gắn với một ghim trên bản vẽ (tồn tại hoặc hỏi đáp).
+  DrawingPin: {
+    permission: ['BAN_VE_SUA', 'TON_TAI_MO', 'DE_TRINH_LAP'],
+    projectOf: async (s, id) => (await s.drawingPin.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  },
   // M6-2 (PL-07): tệp của một phiên bản bản vẽ. Chỉ đính kèm được khi phiên bản còn nháp — bản đã duyệt giữ nguyên.
   DrawingRevision: {
     permission: 'BAN_VE_SUA',

@@ -3688,3 +3688,25 @@ button.ui-bieu-do-vanh-muc:hover,
   flex-direction: column;
   min-width: 140px;
 }
+
+/* docs/70: ghim trên bản xem PDF / ảnh. Tọa độ theo phần trăm của khung. */
+.ui-ban-ve-khung-ghim {
+  position: relative;
+}
+
+.ui-ban-ve-lop-ghim {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.ui-ghim-diem {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--loi);
+  border: 2px solid var(--nen);
+  box-shadow: var(--bong-nhe);
+}

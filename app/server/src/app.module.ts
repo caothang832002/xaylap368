@@ -38,6 +38,7 @@ import { CostReportController } from './cost/cost-report.controller.js';
 import { CompletionController } from './completion/completion.controller.js';
 import { CompletionExportController } from './completion/completion-export.controller.js';
 import { DrawingsController } from './completion/drawings.controller.js';
+import { DrawingPinsController } from './completion/drawing-pins.controller.js';
 import { DrawingTrackingController } from './completion/drawing-tracking.controller.js';
 import { MaterialDossiersController } from './completion/material-dossiers.controller.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
@@ -46,6 +47,7 @@ import { ContractsController } from './contracts/contracts.controller.js';
 import { RegimeController } from './contracts/regime.controller.js';
 import { VersionsController } from './contracts/versions.controller.js';
 import { DiaryController } from './diary/diary.controller.js';
+import { WeatherController } from './diary/weather.controller.js';
 import { StopOrdersController } from './diary/stop-orders.controller.js';
 import { GuaranteesController } from './guarantees/guarantees.controller.js';
 import { HealthController } from './health/health.controller.js';
@@ -83,6 +85,7 @@ import { RequisitionsController } from './purchasing/requisitions.controller.js'
 import { SupplierInvoicesController } from './purchasing/supplier-invoices.controller.js';
 import { DeliveryNotesController } from './purchasing/delivery-notes.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { PrismaService } from './prisma/prisma.service.js';
 import { LaborController } from './labor/labor.controller.js';
 import { TimesheetReportController } from './labor/timesheet-report.controller.js';
 import { MachinesController } from './machines/machines.controller.js';
@@ -98,6 +101,7 @@ import { AccountingPeriodController } from './accounting/accounting-period.contr
 import { MachineBoardController } from './machines/machine-board.controller.js';
 import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
+import { SiteCheckController } from './labor/site-check.controller.js';
 import { TodayController } from './today/today.controller.js';
 import { WorkInboxController } from './work/work-inbox.controller.js';
 import { WorkRecurringController } from './work/work-recurring.controller.js';
@@ -161,6 +165,9 @@ import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
 import { ProjectTemplatesController } from './projects/templates.controller.js';
 import { InAppNotifier, NOTIFIERS, ReminderNotificationService } from './reminders/notifier.js';
+import { NotificationChannelsController } from './reminders/channels.controller.js';
+import { emailNotifierFromEnv, zaloNotifierFromEnv } from './reminders/outbound-channels.js';
+import { EInvoiceController } from './einvoice/einvoice.controller.js';
 import { NotificationsController } from './reminders/notifications.controller.js';
 import { FeedbackController } from './feedback/feedback.controller.js';
 import { ReminderCenterService } from './reminders/reminder-center.service.js';
@@ -254,11 +261,13 @@ import { WbsController } from './wbs/wbs.controller.js';
     CompetencyController, // M19-7: khung năng lực, yêu cầu chức danh, chứng chỉ, đánh giá, khoảng thiếu
     TrainingController, // M19-7b: khóa, kế hoạch năm, buổi, người học, kết quả sinh chứng chỉ và đánh giá
     RemindersController,
+    NotificationChannelsController,
     DocumentExtractionController, // M22-7: đọc phiếu giao hàng, phiếu cân, hóa đơn (AI chỉ đề xuất)
     CommandCenterController, // M22-1: trung tâm điều hành — việc cần xử lý, trạng thái người xem, cấu hình troLyAi
     ForecastController, // M22-2: dự báo tiến độ, chi phí; chụp hằng tuần; bản tin sáng
     AssistantController, // M22-4: trợ lý hỏi đáp — công cụ đọc số liệu, kế hoạch, kiểm số, vết
     DiaryController,
+    WeatherController, // docs/70, PL-01: gợi ý thời tiết nhật ký từ tọa độ công trường
     StopOrdersController,
     AiController,
     AiRegistryController,
@@ -279,6 +288,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     NormsController,
     RequisitionsController,
     SupplierInvoicesController,
+    EInvoiceController, // PL-66: nhập XML hóa đơn điện tử đầu vào, xem trước rồi mới lưu
     DeliveryNotesController,
     PurchaseOrdersController,
     TeamReimbursementsController,
@@ -305,6 +315,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     // M28-5: đường dẫn cố định (ban-ve/can-xac-nhan) phải đăng ký TRƯỚC ban-ve/:id của DrawingsController.
     DrawingTrackingController,
     DrawingsController,
+    DrawingPinsController, // docs/70: ghim tồn tại và hỏi đáp lên bản vẽ
     InsuranceController,
     EquipmentController,
     WarrantyController,
@@ -327,6 +338,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CostReportController,
     LaborController, // M13-1
     TimesheetsController, // M13-2
+    SiteCheckController, // docs/70: chấm công vào/ra theo GPS
     TimesheetReportController, // M13-3: bảng công tháng, xuất Excel
     MachinesController, // M13-4: máy thi công, đơn giá giờ máy, đồng hồ, kiểm định của máy
     MachineServiceController, // M13-5: nhiên liệu, kế hoạch bảo dưỡng, lệnh sửa chữa và bảo dưỡng
@@ -399,8 +411,11 @@ import { WbsController } from './wbs/wbs.controller.js';
     LegalRulesService,
     ReminderCenterService,
     InAppNotifier,
-    // M7-2 (docs/46 mục M7): các kênh gửi nhắc. Mặc định CHỈ ghi trong ứng dụng, không gọi dịch vụ ngoài; thêm email, Zalo sau thì thêm vào đây.
-    { provide: NOTIFIERS, useFactory: (inApp: InAppNotifier) => [inApp], inject: [InAppNotifier] },
+    // M7-2, docs/70: mặc định chỉ kênh trong ứng dụng. Email và Zalo chỉ được thêm khi biến môi trường đủ (không gọi dịch vụ nếu thiếu).
+    { provide: NOTIFIERS, useFactory: (inApp: InAppNotifier, prisma: PrismaService) => {
+      const list = [inApp, emailNotifierFromEnv(prisma, process.env), zaloNotifierFromEnv(prisma, process.env)].filter((item) => item !== null);
+      return list;
+    }, inject: [InAppNotifier, PrismaService] },
     ReminderNotificationService,
     { provide: APP_GUARD, useClass: AuthGuard },
     AccessLogService,

@@ -267,6 +267,11 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SafetyObservation: 'projectId',
   // M23-7 (docs/56 mục 4.7): giờ công nhập tay theo tháng cho chỉ số an toàn thuộc dự án.
   SafetyManhourEntry: 'projectId',
+  // docs/70: chấm công vào/ra theo vị trí, ghim trên bản vẽ, hóa đơn điện tử đầu vào đã lưu vào một dự án.
+  SiteCheckIn: 'projectId',
+  DrawingPin: 'projectId',
+  InboundEInvoice: 'projectId',
+  InboundEInvoiceLine: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -284,6 +289,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
   ReferenceProject:
     'Công trình đã làm của kho hồ sơ năng lực (M17-1): danh mục toàn công ty, projectId chỉ là liên kết tùy chọn tới dự án trong phần mềm. Phòng kế hoạch không có DU_AN_XEM mà vẫn lập, lọc kho. Bộ điều khiển src/bidding/capability.controller.ts kiểm quyền NANG_LUC_XEM / NANG_LUC_SUA.',
   AccessLog: 'Nhật ký truy cập (M8-2): hệ thống ghi; chỉ người có quyền NHAT_KY_TRUY_CAP_XEM toàn công ty đọc (src/access/access-log.controller.ts).',
+  NotificationDelivery:
+    'Nhật ký gửi kênh ngoài (email, Zalo — docs/70): projectId tùy chọn vì có nhắc không thuộc dự án. Lớp lọc chung loại dòng projectId null. Bộ điều khiển src/reminders/channels.controller.ts chỉ trả dòng của chính người nhận.',
   RoleAssignment: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
   PermissionGrant: 'Bảng phân quyền; chỉ người có quyền NGUOI_DUNG_QUAN_LY đọc, ghi (src/users).',
   DeliveryTicket:

@@ -306,6 +306,22 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'THU_CONG',
     ghiChu: 'Thời hạn lưu theo nhóm thời hạn của kho hồ sơ (mặc định trống = giữ). Tệp có giọng nói, hình ảnh của mọi người có mặt, không tách theo từng người được: xóa theo yêu cầu xử lý thủ công ở kho hồ sơ (đề nghị hủy). Người có mặt được chỉ định xem. Pháp lý ghi âm, ghi hình (PL-75) CHUA-DOI-CHIEU.',
   },
+  // docs/70: địa chỉ nhận nhắc email, Zalo do người dùng tự nhập. Không lấy từ hồ sơ nhân sự.
+  {
+    ma: 'KENH_NHAC_NGOAI', chuThe: 'NGUOI_DUNG', ten: 'Địa chỉ nhận nhắc hạn qua email hoặc Zalo',
+    truong: ['NotificationOptIn.userId', 'NotificationOptIn.destination', 'NotificationDelivery.userId'],
+    mucDich: 'Gửi nhắc hạn ra email hoặc Zalo khi người dùng hoặc vai trò của họ bật kênh và máy chủ đã cấu hình.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
+    ghiChu: 'Xóa lựa chọn kênh và nhật ký gửi của người đó khi có yêu cầu xóa. Chưa bật kênh thì không gửi ra ngoài (PL-17, CHUA-DOI-CHIEU).',
+  },
+  // docs/70: tọa độ lúc chấm vào/ra. Giữ như chứng từ chấm công.
+  {
+    ma: 'CHAM_CONG_VI_TRI', chuThe: 'NGUOI_DUNG', ten: 'Tọa độ chấm vào, chấm ra tại công trường',
+    truong: ['SiteCheckIn.userId', 'SiteCheckIn.latitude', 'SiteCheckIn.longitude', 'SiteCheckIn.overrideById'],
+    mucDich: 'Ghi nhận có mặt tại công trường và cảnh báo khi vị trí ngoài bán kính, để đối chiếu chấm công.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Giữ như chứng từ chấm công. Chỉ lưu khi người dùng bấm chấm và trình duyệt cấp vị trí.',
+  },
 ];
 
 /** Cột trỏ tới người dùng trên chứng từ, vết thao tác: GIỮ khi xử lý yêu cầu xóa, đếm để báo trong kết quả. */
@@ -845,6 +861,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // M22-4: người lập, người xác nhận mục từ điển nghiệp vụ của trợ lý — chứng từ quản trị, giữ.
   'AssistantTerm.createdById',
   'AssistantTerm.confirmedById',
+  // docs/70: chấm vào/ra, ghim bản vẽ, người nhập hóa đơn điện tử — chứng từ, giữ.
+  'SiteCheckIn.userId',
+  'SiteCheckIn.overrideById',
+  'DrawingPin.createdById',
+  'DrawingPin.assigneeUserId',
+  'InboundEInvoice.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
@@ -866,6 +888,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'DocumentSearchLog.userId',
   // M33-1 (docs/68): phiếu góp ý người đó gửi và tin người đó viết trong phiếu góp ý — xóa hết, kèm tệp.
   'Feedback.reporterId', 'FeedbackMessage.authorId',
+  // docs/70: lựa chọn kênh nhắc và nhật ký gửi của người đó — xóa hết.
+  'NotificationOptIn.userId', 'NotificationDelivery.userId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */

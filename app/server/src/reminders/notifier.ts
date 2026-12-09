@@ -4,8 +4,8 @@
 //   người nhận trong bảng ReminderNotification. Sang mốc gần hơn hoặc khi quá hạn thì khóa đổi, được nhắc lại một lần.
 // - Người nhận là người thấy mục đó trong bảng nhắc hạn của mình (đã qua lớp lọc phạm vi và quyền xem dòng tiền): mỗi người chỉ
 //   nhận nhắc của dự án mình.
-// - Kênh ngoài (email, Zalo) CHƯA có: chỉ có giao diện Notifier và kênh mặc định trong ứng dụng, không gọi dịch vụ ngoài, không
-//   cần khóa dịch vụ nào.
+// - Kênh ngoài (email, Zalo) ở src/reminders/outbound-channels.ts (docs/70): chỉ đăng ký khi có biến môi trường.
+//   Không có thông tin đăng nhập thì NOTIFIERS vẫn chỉ là kênh trong ứng dụng, không gọi dịch vụ ngoài.
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { UserContext } from '../access/user-context.js';
 import { loadUserContext } from '../auth/auth.guard.js';

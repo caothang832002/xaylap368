@@ -3,5 +3,7 @@
 app/server/src/generated
 .git
 .env
-docs
+# Cả thư mục docs không vào image, trừ hàng đợi việc: prebuild của app/web đọc tệp này.
+docs/*
+!docs/01-hang-doi-viec.md
 tests

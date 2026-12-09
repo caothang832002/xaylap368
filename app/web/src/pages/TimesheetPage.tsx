@@ -29,6 +29,7 @@ import { goTo } from './CreateForms';
 import { allocationDefaultsFromTask, type TaskPrefill } from '../schedule/cost-center-model';
 import { TaskPrefillNotice, useTaskPrefill } from '../schedule/task-prefill';
 import { UpcomingMovesCard } from './DispatchPage';
+import { SiteCheckPanel } from './SiteCheckPanel';
 import { useOnline } from './DiaryEditPage';
 
 type MeInfo = Me & { id?: string };
@@ -86,7 +87,7 @@ export function TimesheetProjectPage({ projectId, tab, queue = timesheetQueue }:
   const me = useMeCached();
   const canCreate = me.data ? canDo(me.data, 'CHAM_CONG_LAP', projectId) : false;
   const seesAll = me.data ? canDo(me.data, 'CHAM_CONG_XEM', projectId) || canDo(me.data, 'CHAM_CONG_DUYET', projectId) : false;
-  const tabs = TIMESHEET_TABS.filter(([code]) => code === 'the' || seesAll);
+  const tabs = TIMESHEET_TABS.filter(([code]) => code === 'the' || code === 'vi-tri' || seesAll);
   const project = useLoad(() => loadProjectHeader(projectId, false).catch(() => null), [projectId]);
   return (
     <section>
@@ -101,6 +102,7 @@ export function TimesheetProjectPage({ projectId, tab, queue = timesheetQueue }:
           <SheetList projectId={projectId} canApprove={me.data ? canDo(me.data, 'CHAM_CONG_DUYET', projectId) : false} meId={me.data?.id} />
         </>
       )}
+      {tab === 'vi-tri' && <SiteCheckPanel projectId={projectId} me={me.data} />}
       {tab === 'bang-cong' && seesAll && <MonthTab projectId={projectId} kind="nguoi" />}
       {tab === 'theo-cong-viec' && seesAll && <MonthTab projectId={projectId} kind="cong-viec" />}
     </section>

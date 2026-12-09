@@ -68,6 +68,7 @@ import { OpeningImportPage } from './pages/OpeningImportPage';
 import { ProductivityCatalogPage } from './pages/ProductivityCatalogPage';
 import { StockProjectPage, StockVoucherPage } from './pages/StockPage';
 import { TimesheetCorrectionPage, TimesheetDetailPage, TimesheetEditPage, TimesheetProjectPage } from './pages/TimesheetPage';
+import { EInvoicePage } from './pages/EInvoicePage';
 import { href, useRoute } from './router';
 import { projectOfRoute } from './layout/menu';
 import { TodayPage } from './pages/TodayPage';
@@ -289,6 +290,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} external={external} />}
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}
       {route.page === 'cham-cong-du-an' && page && <TimesheetProjectPage projectId={route.id} tab={route.tab} />}
+      {route.page === 'hoa-don-dien-tu' && page && <EInvoicePage projectId={route.id} />}
       {route.page === 'an-toan-hien-truong' && page && <SafetyFieldPage projectId={route.id} tab={route.tab} />}
       {/* M23-9: trang An toàn của dự án trên máy tính. */}
       {route.page === 'an-toan' && page && <SafetyPage projectId={route.id} tab={route.tab} />}

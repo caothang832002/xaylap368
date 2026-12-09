@@ -161,6 +161,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   TRE_HAN: 'loi',
   CHAM: 'loi',
   LOI: 'loi',
+  GUI: 'dat', // docs/70: nhật ký kênh nhắc đã gửi
   HONG: 'loi',
   MAT: 'loi',
   TRUOT: 'loi',
