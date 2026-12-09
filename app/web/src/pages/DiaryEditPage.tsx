@@ -73,6 +73,37 @@ interface TemplateView {
   cacTruong: { ma: string; ten: string }[];
 }
 
+interface WeatherSuggestion {
+  layDuoc: boolean;
+  sang: string | null;
+  chieu: string | null;
+  dem: string | null;
+  loi: string | null;
+}
+
+/** Điền sẵn thời tiết theo tọa độ công trường. Ô vẫn sửa được. Mất mạng hoặc API lỗi thì không ghi đè. */
+function WeatherFill({ projectId, ngay, onFill }: { projectId: string; ngay: string; onFill: (value: { sang: string; chieu: string; dem: string }) => void }) {
+  const online = useOnline();
+  return (
+    <div>
+      <p className="ui-chu-phu ui-chu-nho">Thời tiết là mục bắt buộc (PL-01). Bấm để điền sẵn từ tọa độ công trường; bạn vẫn sửa được trước khi lưu.</p>
+      <ActionButton
+        variant="phu"
+        action={async () => {
+          if (!online) throw new Error('Đang mất mạng. Hãy nhập thời tiết bằng tay.');
+          const weather = await api.get<WeatherSuggestion>(`/du-an/${projectId}/thoi-tiet?ngay=${ngay}`);
+          if (!weather.layDuoc || (!weather.sang && !weather.chieu && !weather.dem)) {
+            throw new Error(weather.loi ?? 'Không lấy được thời tiết. Hãy nhập bằng tay.');
+          }
+          onFill({ sang: weather.sang ?? '', chieu: weather.chieu ?? '', dem: weather.dem ?? '' });
+        }}
+      >
+        Lấy thời tiết theo tọa độ công trường
+      </ActionButton>
+    </div>
+  );
+}
+
 /** Trình duyệt đang có mạng hay không (theo sự kiện online, offline của trình duyệt). */
 export function useOnline(): boolean {
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
@@ -304,6 +335,11 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false }: { p
           <TextInput label="Chiều" value={content.thoiTiet.chieu} onChange={(chieu) => set({ thoiTiet: { ...content.thoiTiet, chieu } })} />
           <TextInput label="Đêm" value={content.thoiTiet.dem} onChange={(dem) => set({ thoiTiet: { ...content.thoiTiet, dem } })} />
         </div>
+        <WeatherFill
+          projectId={projectId}
+          ngay={value.ngay}
+          onFill={(thoiTiet) => set({ thoiTiet })}
+        />
       </Section>
 
       <Section title="Công việc trong ngày">
