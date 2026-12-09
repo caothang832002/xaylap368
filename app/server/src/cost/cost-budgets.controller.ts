@@ -397,7 +397,7 @@ export class CostBudgetsController {
       dong: lines.map((l) => ({
         id: l.id, hangMucId: l.wbsNodeId, maHangMuc: l.wbsNodeId ? (wbs.byId.get(l.wbsNodeId)?.code ?? null) : null, tenHangMuc: l.wbsNodeId ? (wbs.byId.get(l.wbsNodeId)?.name ?? null) : 'Chung toàn dự án',
         khoanMucId: l.costCodeId, maKhoanMuc: codeOf.get(l.costCodeId)?.code ?? null, tenKhoanMuc: codeOf.get(l.costCodeId)?.name ?? null,
-        soTien: money(l.amount), ghiChu: l.note, dongBoqKey: l.boqLineKey, maDongBoq: l.boqLineKey ? (boq.get(l.boqLineKey) ?? null) : null,
+        soTien: money(l.amount), ghiChu: l.note, maDinhMuc: l.normCode, dongBoqKey: l.boqLineKey, maDongBoq: l.boqLineKey ? (boq.get(l.boqLineKey) ?? null) : null,
         khoiLuong: l.quantity === null ? null : l.quantity.toFixed(4), donGiaNoiBo: money(l.internalUnitPrice),
       })),
       theoKhoanMuc: [...sums.byCode.entries()].map(([codeId, amount]) => ({ khoanMucId: codeId, ma: codeOf.get(codeId)?.code ?? null, ten: codeOf.get(codeId)?.name ?? null, soTien: money(amount) })).sort((a, b) => String(a.ma).localeCompare(String(b.ma))),

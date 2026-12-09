@@ -34,6 +34,7 @@ import { ScheduleCpmController } from './schedule/schedule-cpm.controller.js';
 import { WeeklySummaryController } from './reports/weekly-summary.controller.js';
 import { PeriodPlansController } from './schedule/period-plans.controller.js';
 import { CostBudgetsController } from './cost/cost-budgets.controller.js';
+import { EstimateImportController } from './cost/estimate-import.controller.js';
 import { CostCodesController } from './cost/cost-codes.controller.js';
 import { CostEntriesController } from './cost/cost-entries.controller.js';
 import { CostReportController } from './cost/cost-report.controller.js';
@@ -338,6 +339,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     PeriodPlansController, // M12-13: kế hoạch kỳ (tháng, tuần), chia theo ngày làm việc dùng chung với M21, so thực hiện, tự đóng, xuất Excel
     CostCodesController,
     CostBudgetsController,
+    EstimateImportController, // Nhập dự toán Excel Eta/GXD, giữ mã định mức (PL-51, chưa đối chiếu tệp thật)
     CostEntriesController,
     CostReportController,
     LaborController, // M13-1

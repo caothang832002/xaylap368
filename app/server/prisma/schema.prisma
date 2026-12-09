@@ -562,6 +562,8 @@ model BoqLine {
   partId        String   @db.Uuid
   lineKey       String   @db.Uuid
   code          String?
+  /// Mã định mức giữ khi nhập dự toán Eta/GXD. Khác mã hiệu công việc. CHUA-DOI-CHIEU với tệp xuất thật.
+  normCode      String?
   description   String
   unit          String?
   /// Khối lượng, 4 chữ số lẻ (Decimal, không phải số thực).
@@ -4035,6 +4037,8 @@ model CostBudgetLine {
   costCodeId String   @db.Uuid
   amount     BigInt
   note       String?
+  /// Mã định mức của dòng dự toán nguồn (Eta/GXD). Không phải mã khoản mục nội bộ.
+  normCode   String?
   /// Tùy chọn: dòng BOQ, khối lượng và đơn giá nội bộ để so theo khối lượng.
   boqLineKey String?  @db.Uuid
   quantity   Decimal? @db.Decimal(20, 4)

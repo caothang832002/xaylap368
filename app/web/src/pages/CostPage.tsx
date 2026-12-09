@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { AccountingStatusLabel, useAccountingStatuses } from '../accounting/AccountingStatus';
 import { api, downloadFile } from '../api';
 import { ActionButton, errorText, Status, useLoad, usePermission } from '../components/common';
-import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, Dialog, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, ButtonLink, Card, Collapsible, DataTable, DateInput, Dialog, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import {
   cellLedgerQuery, COST_TABS, groupMissingRates, ledgerQuery, type MissingRateRow, levelLabel, levelTone, SOURCE_LABELS, sourceHref, toEntryPayload,
   type CostCodeRow, type CostReport, type CostTab, type EntryForm, type Figures, type Ledger, type LedgerRow, type ProgressVsCost, type RebuildResult,
@@ -390,7 +390,7 @@ export function CostProjectPage({ projectId, tab }: { projectId: string; tab: Co
   return (
     <>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Chi phí' }]} />
-      <PageHeader title="Chi phí dự án" />
+      <PageHeader title="Chi phí dự án" actions={<ButtonLink variant="phu" href={href(`du-an/${projectId}/nhap-du-toan`)}>Nhập dự toán Excel</ButtonLink>} />
       <Tabs label="Chi phí" active={tab} items={COST_TABS.map(([id, label]) => ({ id, label, href: href(`du-an/${projectId}/chi-phi/${id}`) }))} />
       <Card>
         {tab === 'du-toan-thuc-te' && <ReportTab projectId={projectId} />}
