@@ -185,3 +185,11 @@ Các đợt sau (GD-14 trở đi): thanh các bước vòng đời ở đầu tr
 - **Màn hình:** (1) dải "Sức khỏe dự án" ở đầu thẻ Tiền của Tổng quan: số dự án đỏ, vàng, xanh (chưa rõ nếu có), bấm mở `#/du-an/den/<màu>` — danh sách dự án lọc theo màu, có dòng báo đang lọc và nút xem tất cả; (2) chấm đèn kèm chữ cạnh tên dự án ở danh sách dự án; ô chọn dự án ở thanh trên (danh sách thả xuống chỉ hiện được chữ nên ghi ký hiệu 🔴 🟡 🟢 ⚪ kèm chữ tình trạng; cạnh ô có chấm đèn của dự án đang chọn); thẻ "Dự án theo tỉnh" ghi số dự án đỏ, vàng của từng tỉnh ở thanh xếp hạng và khi rê chuột trên bản đồ; (3) trang chi tiết dự án: đèn tổng kèm lý do và 4 đèn nhỏ ngay dưới thanh bước vòng đời, bấm từng đèn mở lý do; đèn không được xem ghi "không được xem". Tài khoản ngoài không gọi API đèn.
 
 Bổ sung 08/12/2026 (GD-12b): các nhóm ở thanh menu trái (Chung, Công việc, Nhân sự...) tách nhau bằng đường kẻ mảnh, khoảng thở và tiêu đề nhóm sáng hơn có vạch nhỏ đứng trước. Không tô mỗi nhóm một màu, vì xanh lá, vàng cam, đỏ dành riêng cho báo trạng thái kiểu đèn giao thông (việc GD-15).
+
+## 17. Ghi chú năm tính năng bổ sung (09/12/2026, docs/70)
+
+- **Nhắc hạn:** thẻ "Nhận nhắc qua email và Zalo" ở trang Nhắc hạn. Ô địa chỉ và nút bật từng kênh. Kênh chưa cấu hình trên máy chủ thì ghi rõ, vẫn lưu được lựa chọn.
+- **Nhật ký:** trong nhóm Thời tiết có nút "Lấy thời tiết theo tọa độ công trường". Mất mạng hoặc không lấy được số liệu thì báo và giữ nguyên ô đang nhập.
+- **Chấm công:** thêm thẻ "Vào / ra" (`#/du-an/:id/cham-cong/vi-tri`). Nút Chấm vào, Chấm ra. Lượt ngoài bán kính nền chờ, có ô lý do để chỉ huy ghi nhận ngoại lệ.
+- **Bản vẽ:** mỗi phiên bản có nút "Ghim trên phiên bản …". Mở ra mới tải danh sách ghim và bản xem. Bấm trên bản xem để chọn vị trí, rồi chọn tồn tại hoặc hỏi đáp.
+- **Hóa đơn điện tử:** mục menu "Hóa đơn điện tử" (`#/du-an/:id/hoa-don-dien-tu`) với người xem hoặc sửa công nợ nhà cung cấp. Chọn tệp XML, xem trước, xác nhận rồi mới lưu. Dòng cảnh báo PL-66 hiện sẵn trên trang.

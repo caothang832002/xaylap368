@@ -59,6 +59,10 @@ npm run typecheck
 
 GitHub Actions (`.github/workflows/kiem-thu.yml`) chạy kiểm tra kiểu, build, kiểm thử với PostgreSQL và dựng image Docker mỗi lần đưa mã lên.
 
+## Tính năng bổ sung (nhánh riêng, chờ Claude Code duyệt)
+
+Năm tính năng ở `docs/70-tinh-nang-bo-sung.md`: nhắc hạn qua email và Zalo (tắt khi thiếu thông tin đăng nhập — xem `.env.example`), điền sẵn thời tiết nhật ký từ tọa độ công trường, chấm vào/ra trên điện thoại có cờ ngoài bán kính, ghim tồn tại và hỏi đáp lên bản vẽ, nhập XML hóa đơn điện tử đầu vào (PL-66, chưa đối chiếu văn bản gốc). Chỉ dùng dữ liệu giả lập.
+
 ## Quy tắc chung
 
 1. Chỉ Claude Code viết mã vào nhánh chính. Công cụ khác góp ý bằng Issue.

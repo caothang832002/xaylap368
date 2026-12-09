@@ -169,6 +169,7 @@ export const MENU: MenuGroup[] = [
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).
       { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho' },
+      { id: 'hoa-don-dien-tu', label: 'Hóa đơn điện tử', icon: FileSpreadsheet, path: project('/hoa-don-dien-tu'), pages: ['hoa-don-dien-tu'], needsProject: true, anyPermission: ['CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA'] },
       // M31-12 (docs/64 mục 6.5): công cụ dụng cụ của dự án đang chọn (Đang ở đâu, phiếu, kiểm kê, biên bản, hiệu chuẩn, danh mục, giá trị); luồng A chọn mục menu riêng trong nhóm Vật tư kho. "Đồ tôi đang giữ" mở từ nút ở đầu trang. Trên điện thoại mở từ "Thêm".
       { id: 'cong-cu', label: 'Công cụ dụng cụ', icon: Wrench, path: project('/cong-cu'), pages: ['cong-cu', 'cong-cu-cua-toi'], needsProject: true, anyPermission: TOOL_MENU_PERMISSIONS },
       // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường của dự án đang chọn. Ai xem được dự án thì xem được; trên điện
@@ -346,6 +347,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'ke-hoach-ky-du-an':
     case 'cham-cong-du-an':
     case 'lap-cham-cong':
+    case 'hoa-don-dien-tu':
     case 'ghep-nhan-giao':
       return route.id;
     default:

@@ -86,6 +86,7 @@ export type Route =
   | { page: 'kho-ho-so'; pham: 'cong-ty' | 'don-vi' | 'den-han' | null; donViId: string | null; folderId: string | null; documentId: string | null }
   | { page: 'bao-hiem-bao-hanh-du-an'; id: string; tab: DeadlineTab; itemId: string | null }
   | { page: 'cham-cong-du-an'; id: string; tab: TimesheetTab }
+  | { page: 'hoa-don-dien-tu'; id: string }
   | { page: 'an-toan-hien-truong'; id: string; tab: SafetyFieldTab }
   | { page: 'an-toan'; id: string; tab: SafetyTab }
   // M31-5 (docs/64 mục 6.1): trang Chất lượng của dự án — thẻ, rồi mã bản ghi (thẻ Hồ sơ hạng mục: mã hạng mục).
@@ -254,6 +255,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'an-toan-hien-truong') return { page: 'an-toan-hien-truong', id: parts[1], tab: isSafetyFieldTab(parts[3]) ? parts[3] : 'hop-dau-ca' };
   // M13-3: chấm công theo dự án — thẻ (thẻ chấm công, bảng công tháng, theo dòng công việc); lập thẻ (khóa nháp do máy sinh);
   // chi tiết một thẻ và đính chính thẻ đã duyệt.
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'hoa-don-dien-tu') return { page: 'hoa-don-dien-tu', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'cham-cong') {
     if (parts[3] === 'lap') return { page: 'lap-cham-cong', id: parts[1], key: parts[4] ?? null };
     return { page: 'cham-cong-du-an', id: parts[1], tab: isTimesheetTab(parts[3]) ? parts[3] : 'the' };
