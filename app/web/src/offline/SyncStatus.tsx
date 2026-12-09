@@ -28,6 +28,9 @@ export function SyncStatus({ ownerId, queue = fieldQueue }: { ownerId: string | 
   const [items, setItems] = useState<FieldItem[]>(() => (ownerId ? queue.list(ownerId) : []));
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  useEffect(() => {
+    setItems(ownerId ? queue.list(ownerId) : []);
+  }, [ownerId, queue]);
   useEffect(() => queue.subscribe(() => setItems(ownerId ? queue.list(ownerId) : [])), [ownerId, queue]);
   useEffect(() => {
     if (!ownerId || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;

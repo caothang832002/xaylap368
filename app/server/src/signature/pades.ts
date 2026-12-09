@@ -72,6 +72,14 @@ export function coveredBytes(pdf: Buffer, range: number[]): Buffer {
   return Buffer.concat([pdf.subarray(start, start + length), pdf.subarray(start2, start2 + length2)]);
 }
 
+/** Vùng ký phải bắt đầu từ byte 0, kết thúc đúng cuối tệp, và chỉ chừa chỗ `/Contents <hex>`. */
+export function byteRangeCoversFile(pdf: Buffer, range: number[]): boolean {
+  const [start, length, start2, length2] = range;
+  if (start !== 0 || start2 + length2 !== pdf.length || start2 < start + length) return false;
+  const gap = pdf.subarray(start + length, start2).toString('latin1');
+  return /^<[0-9A-Fa-f\s]*>$/.test(gap);
+}
+
 /** Gắn CMS vào chỗ Contents (đệm số 0 nếu ngắn hơn chỗ trống). */
 export function writeCms(prepared: Buffer, cms: Uint8Array): Buffer {
   const hex = Buffer.from(cms).toString('hex').toUpperCase();
@@ -95,8 +103,10 @@ export function findSignatures(pdf: Buffer): FoundSignature[] {
   const re = /\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(text))) {
-    const window = text.slice(match.index, match.index + 80_000);
-    const contents = /\/Contents\s*<([0-9A-Fa-f\s]+)>/.exec(window);
+    const objStart = text.lastIndexOf('obj', match.index);
+    const objEnd = text.indexOf('endobj', match.index);
+    const dict = text.slice(objStart === -1 ? Math.max(0, match.index - 20_000) : objStart, objEnd === -1 ? match.index + 80_000 : objEnd);
+    const contents = /\/Contents\s*<([0-9A-Fa-f\s]+)>/.exec(dict);
     if (!contents) continue;
     found.push({
       byteRange: [match[1], match[2], match[3], match[4]].map((n) => Number(n)),
@@ -131,8 +141,19 @@ function certificatesIn(signed: pkijs.SignedData): pkijs.Certificate[] {
   return (signed.certificates ?? []).filter((item): item is pkijs.Certificate => item instanceof pkijs.Certificate);
 }
 
-/** Đi từ chứng thư người ký lên chứng thư tin cậy, tối đa năm bậc. Chứng thư tự ký được tin nếu nằm trong kho và tự ký đúng. */
-function chainReachesTrust(signer: pkijs.Certificate, extras: pkijs.Certificate[], trusted: pkijs.Certificate[]): boolean {
+function validAt(cert: X509Certificate, at: Date): boolean {
+  const from = new Date(cert.validFrom).getTime();
+  const to = new Date(cert.validTo).getTime();
+  const time = at.getTime();
+  return time >= from && time <= to;
+}
+
+/**
+ * Đi từ chứng thư người ký lên chứng thư tin cậy, tối đa năm bậc.
+ * Đúng chứng thư tự ký nằm trong kho thì được tin (không đòi cờ CA).
+ * Chứng thư đứng giữa phải có BasicConstraints CA và còn hiệu lực tại thời điểm kiểm.
+ */
+function chainReachesTrust(signer: pkijs.Certificate, extras: pkijs.Certificate[], trusted: pkijs.Certificate[], at: Date): boolean {
   const anchors = trusted.map(asX509).filter((item): item is X509Certificate => item !== null);
   const pool = [...extras, ...trusted].map(asX509).filter((item): item is X509Certificate => item !== null);
   let current = asX509(signer);
@@ -142,9 +163,10 @@ function chainReachesTrust(signer: pkijs.Certificate, extras: pkijs.Certificate[
     if (seen.has(current.fingerprint256)) return false;
     seen.add(current.fingerprint256);
     const trustedAnchor = anchors.find((anchor) => anchor.fingerprint256 === current!.fingerprint256);
-    if (trustedAnchor && current.verify(current.publicKey)) return true;
+    if (trustedAnchor && current.verify(current.publicKey)) return validAt(current, at);
     const issuer = pool.find((candidate) => candidate.fingerprint256 !== current!.fingerprint256 && current!.verify(candidate.publicKey));
-    if (!issuer) return anchors.some((anchor) => current!.verify(anchor.publicKey));
+    if (!issuer) return anchors.some((anchor) => anchor.ca && current!.verify(anchor.publicKey) && validAt(anchor, at) && validAt(current!, at));
+    if (!issuer.ca || !validAt(issuer, at) || !validAt(current, at)) return false;
     current = issuer;
   }
   return false;
@@ -168,6 +190,7 @@ export async function verifyPades(pdf: Buffer, trustedPem: string | null, now = 
   const signatures = findSignatures(pdf);
   if (!signatures.length) return unreadable('Không thấy ByteRange và Contents của chữ ký PAdES/CMS trong PDF.');
   const signature = signatures[signatures.length - 1];
+  const coversFile = byteRangeCoversFile(pdf, signature.byteRange);
   let covered: Buffer;
   try {
     covered = coveredBytes(pdf, signature.byteRange);
@@ -219,34 +242,37 @@ export async function verifyPades(pdf: Buffer, trustedPem: string | null, now = 
   let chuoi: ChainStatus = 'KHONG_DOC_DUOC';
   const notes: string[] = [];
   if (detail) notes.push(detail);
+  const unchanged = signatureOk && coversFile;
+  if (!coversFile) notes.push('ByteRange không phủ hết tệp, hoặc chừa thêm byte ngoài chỗ chữ ký. Không kết luận tài liệu không đổi.');
   if (!signatureOk) notes.push('Mã băm phần ByteRange không khớp chữ ký, hoặc chữ ký không kiểm được. Tài liệu có thể đã đổi sau khi ký.');
-  if (!signedAt) notes.push('Không thấy thuộc tính thời điểm ký (signingTime) trong CMS.');
+  if (!signedAt) notes.push('Không thấy thuộc tính thời điểm ký (signingTime) trong CMS. Hiệu lực chứng thư đối chiếu tại lúc kiểm.');
+  const checkAt = signedAt ?? now;
   if (!trusted.length) {
     chuoi = signatureOk ? 'CHUA_CAU_HINH' : 'KHONG_DOC_DUOC';
     notes.push('Chưa cấu hình chứng thư tin cậy (CHU_KY_CA_PEM). Không kết luận chuỗi chứng thư.');
   } else if (!signer) {
     chuoi = 'THIEU_CHUOI';
     notes.push('CMS không kèm chứng thư người ký.');
-  } else if (signedAt && signedAt < signer.notBefore.value) {
+  } else if (checkAt < signer.notBefore.value) {
     chuoi = 'CHUA_TOI_HAN';
-    notes.push('Thời điểm ký sớm hơn ngày bắt đầu hiệu lực của chứng thư.');
-  } else if (signedAt && signedAt > signer.notAfter.value) {
+    notes.push('Thời điểm đối chiếu sớm hơn ngày bắt đầu hiệu lực của chứng thư.');
+  } else if (checkAt > signer.notAfter.value) {
     chuoi = 'HET_HAN';
-    notes.push('Thời điểm ký sau ngày hết hiệu lực của chứng thư.');
-  } else if (signatureOk && chainReachesTrust(signer, certificatesIn(signed), trusted)) {
+    notes.push('Thời điểm đối chiếu sau ngày hết hiệu lực của chứng thư.');
+  } else if (signatureOk && chainReachesTrust(signer, certificatesIn(signed), trusted, checkAt)) {
     chuoi = 'HOP_LE';
-    notes.push('Chữ ký khớp phần ByteRange và chuỗi chứng thư nối được tới chứng thư tin cậy đã cấu hình.');
+    notes.push('Chữ ký khớp phần ByteRange và chuỗi chứng thư nối được tới chứng thư tin cậy đã cấu hình. Chứng thư đứng giữa phải là CA và còn hiệu lực.');
   } else {
     chuoi = 'KHONG_TIN_CAY';
     notes.push('Chữ ký hoặc chuỗi không khớp chứng thư tin cậy đã cấu hình.');
   }
   const nguoiKy = signer ? subjectOf(signer) : null;
   return {
-    taiLieuKhongDoi: signatureOk,
+    taiLieuKhongDoi: unchanged,
     thoiDiemKy: signedAt ? signedAt.toISOString() : null,
     chuoi,
     nguoiKy,
-    hopLeKyThuat: signatureOk && chuoi === 'HOP_LE' && signedAt !== null,
+    hopLeKyThuat: unchanged && chuoi === 'HOP_LE' && signedAt !== null,
     chiTiet: notes,
     giaTriPhapLy: 'CHUA_XAC_NHAN',
     ghiChuPhapLy: LEGAL_NOTE,

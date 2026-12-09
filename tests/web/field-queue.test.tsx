@@ -1,5 +1,5 @@
 // docs/71: hàng đợi chấm vào/ra, nghiệm thu, đề xuất vật tư — mất mạng, tự gửi, xung đột.
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../app/web/src/api';
 import { FieldQueue, newSyncKey, type FieldItem } from '../../app/web/src/offline/field-queue';
@@ -81,5 +81,16 @@ describe('hàng đợi hiện trường (docs/71)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Trạng thái đồng bộ' }));
     expect(screen.getByText(/Đề xuất vật tư/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Giữ cả hai' })).toBeInTheDocument();
+  });
+
+  it('khi biết người đăng nhập sau thì vẫn thấy hàng đợi đã lưu', async () => {
+    const queue = new FieldQueue(memoryStore(), async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    queue.enqueue(item({ khoaDongBo: 'nt-cccccccccccccccccc' }));
+    const view = render(<SyncStatus ownerId={null} queue={queue} />);
+    expect(screen.getByRole('button', { name: 'Trạng thái đồng bộ' })).toHaveTextContent('Đã đồng bộ');
+    view.rerender(<SyncStatus ownerId="u1" queue={queue} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Trạng thái đồng bộ' })).toHaveTextContent(/Chờ gửi|Đang gửi/));
   });
 });

@@ -12,6 +12,7 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
+import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import { detectContent } from '../doc-store/file-check.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
@@ -106,7 +107,8 @@ export class SignatureController {
     const scoped = this.prisma.forUser(me);
     const period = await this.periodOr404(scoped, id);
     requirePermission(me, 'THANH_TOAN_LAP', period.projectId);
-    const seesMoney = can(me, 'DONG_TIEN_XEM', period.projectId) || can(me, 'THANH_TOAN_LAP', period.projectId);
+    const contract = await scoped.contract.findUnique({ where: { id: period.contractId }, select: { id: true, projectId: true, direction: true } });
+    const seesMoney = contract ? canSeeContractPriceTotals(outputContextFor(me), contract) : false;
     const lines = [
       `Kỳ: ${period.periodNo}`,
       `Từ ${period.fromDate.toISOString().slice(0, 10)} đến ${period.toDate.toISOString().slice(0, 10)}`,
@@ -208,7 +210,7 @@ export class SignatureController {
 
   private async periodOr404(scoped: ScopedPrisma, id: string) {
     const period = zUuid.safeParse(id).success
-      ? await scoped.paymentPeriod.findUnique({ where: { id }, select: { id: true, projectId: true, periodNo: true, fromDate: true, toDate: true, status: true, note: true, proposedAmount: true, acceptedAmount: true } })
+      ? await scoped.paymentPeriod.findUnique({ where: { id }, select: { id: true, projectId: true, contractId: true, periodNo: true, fromDate: true, toDate: true, status: true, note: true, proposedAmount: true, acceptedAmount: true } })
       : null;
     if (!period) throw new NotFoundException('Không tìm thấy kỳ thanh toán.');
     return period;

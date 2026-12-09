@@ -871,6 +871,7 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SignedPdf.createdById',
   'BimModel.createdById',
   'BimPin.createdById',
+  'BimPin.assigneeUserId',
   'BimElementTask.createdById',
   'SitePhoto360.createdById',
 ];

@@ -1,7 +1,7 @@
 // PL-16: kiểm PAdES/CMS — tài liệu không đổi, thời điểm ký, chuỗi chứng thư. Không kết luận pháp lý.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { formatDong, renderTextPdf } from '../../app/server/src/signature/pdf-text.js';
-import { verifyPades } from '../../app/server/src/signature/pades.js';
+import { findSignatures, verifyPades } from '../../app/server/src/signature/pades.js';
 import { adapterOf, signDetached } from '../../app/server/src/signature/remote-sign.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
@@ -36,6 +36,14 @@ describe('chữ ký PAdES (PL-16)', () => {
     const broken = await verifyPades(tampered, signed.certificatePem);
     expect(broken.taiLieuKhongDoi).toBe(false);
     expect(broken.hopLeKyThuat).toBe(false);
+
+    const appended = Buffer.concat([signed.pdf, Buffer.from('\n% them byte sau chu ky')]);
+    const extra = await verifyPades(appended, signed.certificatePem);
+    expect(extra.taiLieuKhongDoi).toBe(false);
+    expect(extra.hopLeKyThuat).toBe(false);
+
+    const swapped = Buffer.from('999 0 obj << /Contents <00> /ByteRange [0 1 2 3] >> endobj');
+    expect(findSignatures(swapped)).toHaveLength(1);
 
     const expired = await signDetached(barePdf, {
       commonName: 'Chứng thư hết hạn giả lập',

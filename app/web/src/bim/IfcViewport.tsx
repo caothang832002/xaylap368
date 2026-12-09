@@ -63,11 +63,24 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
           const verts = api.GetVertexArray(geometry.GetVertexData(), geometry.GetVertexDataSize());
           const indices = api.GetIndexArray(geometry.GetIndexData(), geometry.GetIndexDataSize());
           const buffer = new THREE.BufferGeometry();
-          const positions = new Float32Array(verts.length);
-          positions.set(verts);
-          buffer.setAttribute('position', new THREE.BufferAttribute(positions, 6));
+          const stride = verts.length % 6 === 0 ? 6 : 3;
+          const vertexCount = Math.floor(verts.length / stride);
+          const positions = new Float32Array(vertexCount * 3);
+          const normals = stride === 6 ? new Float32Array(vertexCount * 3) : null;
+          for (let v = 0; v < vertexCount; v += 1) {
+            positions[v * 3] = verts[v * stride] ?? 0;
+            positions[v * 3 + 1] = verts[v * stride + 1] ?? 0;
+            positions[v * 3 + 2] = verts[v * stride + 2] ?? 0;
+            if (normals) {
+              normals[v * 3] = verts[v * stride + 3] ?? 0;
+              normals[v * 3 + 1] = verts[v * stride + 4] ?? 0;
+              normals[v * 3 + 2] = verts[v * stride + 5] ?? 0;
+            }
+          }
+          buffer.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+          if (normals) buffer.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
           buffer.setIndex(Array.from(indices));
-          buffer.computeVertexNormals();
+          if (!normals) buffer.computeVertexNormals();
           const mesh = new THREE.Mesh(buffer, new THREE.MeshStandardMaterial({ color: '#8aa4c4', side: THREE.DoubleSide }));
           mesh.userData.expressId = flat.expressID;
           const matrix = new THREE.Matrix4();
