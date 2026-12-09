@@ -262,9 +262,11 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false, extra
     if (timesheetKey.current === key) return;
     timesheetKey.current = key;
     let cancelled = false;
+    let settled = false;
     api
       .get<TimesheetSuggestion>(`/du-an/${projectId}/nhat-ky/tu-cham-cong?ngay=${ngay}&ca=${ca}`)
       .then((suggestion) => {
+        settled = true;
         if (cancelled || suggestion.soThe === 0) return;
         const current = latest.current.value;
         if (current.ngay !== ngay || current.ca !== ca) return;
@@ -276,6 +278,8 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false, extra
       });
     return () => {
       cancelled = true;
+      // Rời bước trước khi có kết quả thì lần sau vào lại vẫn lấy, không coi là đã điền.
+      if (!settled && timesheetKey.current === key) timesheetKey.current = null;
     };
   }, [step, projectId, value.ngay, value.ca, content.nhanLuc.length, content.thietBi.length]);
 
