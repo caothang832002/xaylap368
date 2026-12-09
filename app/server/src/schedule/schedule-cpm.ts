@@ -5,7 +5,7 @@
 //   Ngày muộn lùi từ ngày kết thúc sớm nhất của cả mạng. Dự phòng = số ngày làm việc có thể trễ mà chưa đẩy ngày kết thúc dự án. Dự phòng ≤ 0 là đường găng.
 // - Việc tóm tắt găng khi có việc con găng. Cờ `critical` nhập từ tệp không bị tính năng này ghi đè.
 import type { DependencyKind, TaskKind, WorkCalendar } from './schedule-calc.js';
-import { shiftWorkdays, taskDuration } from './schedule-calc.js';
+import { shiftWorkdays, taskDuration, workdaysBetween } from './schedule-calc.js';
 
 export interface CpmTask {
   id: string;
@@ -69,8 +69,12 @@ export function startOn(calendar: WorkCalendar, finish: Date, duration: number):
 }
 
 function floatDays(calendar: WorkCalendar, early: Date, late: Date): number {
-  if (late.getTime() < early.getTime()) return -(taskDuration(calendar, { kind: 'CONG_VIEC', plannedStart: late, plannedEnd: early }) - 1);
-  return taskDuration(calendar, { kind: 'CONG_VIEC', plannedStart: early, plannedEnd: late }) - 1;
+  if (early.getTime() === late.getTime()) return 0;
+  const backward = late.getTime() < early.getTime();
+  const span = workdaysBetween(calendar, backward ? late : early, backward ? early : late);
+  // Khoảng chỉ toàn ngày nghỉ: cùng ngày đã trả 0; ngày muộn đứng trước ngày sớm thì vẫn là trễ.
+  if (span === 0) return backward ? -1 : 0;
+  return (backward ? -1 : 1) * (span - 1);
 }
 
 /** FS: việc sau bắt đầu sau ngày kết thúc việc trước (mốc thì cùng ngày), cộng độ trễ. Khớp `checkDependency`. */

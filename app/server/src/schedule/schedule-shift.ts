@@ -135,7 +135,13 @@ export async function decideShiftProposal(
       data: {
         projectId: proposal.projectId, scheduleId: proposal.scheduleId, taskKey: task.taskKey, taskName: task.name, kind: 'DE_XUAT_DICH',
         startBefore: task.plannedStart, endBefore: task.plannedEnd, startAfter: start, endAfter: end,
-        reason: note || 'Duyệt đề xuất dời việc kế tiếp', warnings: ['Ngày đổi vì đề xuất dời việc kế tiếp được duyệt. Có thể ảnh hưởng mốc hợp đồng (PL-27, chưa đối chiếu).'], changedById: userId,
+        reason: note || 'Duyệt đề xuất dời việc kế tiếp',
+        warnings: [{
+          loai: task.milestoneId ? 'TRE_MOC' : 'PHU_THUOC',
+          noiDung: 'Ngày đổi vì đề xuất dời việc kế tiếp được duyệt. Có thể ảnh hưởng mốc hợp đồng (PL-27, chưa đối chiếu).',
+          doiTuongId: task.milestoneId,
+        }],
+        changedById: userId,
       },
     });
     changed += 1;

@@ -26,6 +26,24 @@ describe('nhập dự toán Excel', () => {
     expect(preview.ghiChu).toContain('chưa đối chiếu');
   });
 
+  it('dòng nhóm và ô trống cuối dòng không làm hỏng lần đọc', () => {
+    const sheet: BoqSheet = {
+      name: 'Du toan',
+      rows: [
+        ['Mã định mức', 'Mã hiệu', 'Tên công tác', 'Đơn vị', 'Khối lượng', 'Đơn giá', 'Thành tiền'],
+        ['', '', 'Phần móng'],
+        ['AB.1', 'BT01', 'Bê tông', 'm3', 2, 1000],
+      ],
+    };
+    const preview = estimatePreview([sheet]);
+    expect(preview.loi).toEqual([]);
+    expect(preview.dong).toHaveLength(1);
+    expect(preview.dong[0].normCode).toBe('AB.1');
+    expect(preview.dong[0].code).toBe('BT01');
+    expect(preview.dong[0].amount).toBe(2_000n);
+    expect(preview.canhBao.some((w) => w.includes('Phần móng'))).toBe(true);
+  });
+
   it('cho ghép cột tay khi tiêu đề lạ', () => {
     const sheet: BoqSheet = {
       name: 'Sheet1',

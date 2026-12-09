@@ -74,6 +74,13 @@ describe('CPM và tệp .xer (hàm thuần)', () => {
     expect(early.lines).toEqual([]);
   });
 
+  it('việc nằm trọn một ngày nghỉ có dự phòng 0', () => {
+    const tasks = [{ id: 'a', kind: 'CONG_VIEC' as const, plannedStart: day('2026-11-08'), plannedEnd: day('2026-11-08') }];
+    const cpm = computeCpm(calendar, tasks, []);
+    expect(cpm.byId.get('a')?.totalFloatDays).toBe(0);
+    expect(cpm.byId.get('a')?.critical).toBe(true);
+  });
+
   it('liên kết SS không làm việc quyết định ngày kết thúc rơi khỏi đường găng', () => {
     const tasks = [
       { id: 'a', kind: 'CONG_VIEC' as const, plannedStart: day('2026-11-02'), plannedEnd: day('2026-11-07') },

@@ -59,6 +59,12 @@ function textOf(value: CellValue): string {
   return value === null ? '' : String(value).trim();
 }
 
+/** Ô ngoài lưới (readWorkbook cắt ô trống cuối dòng) coi như trống, không thành chữ "undefined". */
+function cellAt(row: CellValue[], index: number | undefined): CellValue {
+  if (index === undefined || index < 0) return null;
+  return row[index] ?? null;
+}
+
 function quantityOf(value: CellValue): bigint | null {
   if (value === null || value === '') return null;
   if (typeof value === 'number' && Number.isFinite(value)) return parseQuantity(String(value));
@@ -140,9 +146,9 @@ export function parseEstimateSheet(sheet: BoqSheet, options: { headerRow?: numbe
   for (let i = header.headerRow + 1; i < sheet.rows.length; i += 1) {
     const row = sheet.rows[i] ?? [];
     if (row.every((c) => textOf(c) === '')) continue;
-    const description = textOf(row[mapping.description ?? -1]);
-    const quantity = mapping.quantity === undefined ? null : quantityOf(row[mapping.quantity]);
-    const fileAmount = mapping.amount === undefined ? null : cellMoney(row[mapping.amount], rule);
+    const description = textOf(cellAt(row, mapping.description));
+    const quantity = mapping.quantity === undefined ? null : quantityOf(cellAt(row, mapping.quantity));
+    const fileAmount = mapping.amount === undefined ? null : cellMoney(cellAt(row, mapping.amount), rule);
     if (!description && quantity === null && fileAmount === null) continue;
     const where = `Dòng ${i + 1}`;
     if (!description) {
@@ -154,10 +160,10 @@ export function parseEstimateSheet(sheet: BoqSheet, options: { headerRow?: numbe
       warnings.push(`${where}: "${description}" không có khối lượng nên không đưa vào danh sách.`);
       continue;
     }
-    const materialPrice = mapping.materialPrice === undefined ? null : cellMoney(row[mapping.materialPrice], rule);
-    const laborPrice = mapping.laborPrice === undefined ? null : cellMoney(row[mapping.laborPrice], rule);
-    const machinePrice = mapping.machinePrice === undefined ? null : cellMoney(row[mapping.machinePrice], rule);
-    const explicit = mapping.unitPrice === undefined ? null : cellMoney(row[mapping.unitPrice], rule);
+    const materialPrice = mapping.materialPrice === undefined ? null : cellMoney(cellAt(row, mapping.materialPrice), rule);
+    const laborPrice = mapping.laborPrice === undefined ? null : cellMoney(cellAt(row, mapping.laborPrice), rule);
+    const machinePrice = mapping.machinePrice === undefined ? null : cellMoney(cellAt(row, mapping.machinePrice), rule);
+    const explicit = mapping.unitPrice === undefined ? null : cellMoney(cellAt(row, mapping.unitPrice), rule);
     const parts = [materialPrice, laborPrice, machinePrice].filter((v): v is Money => v !== null);
     const unitPrice = explicit ?? (parts.length ? parts.reduce((s, v) => s + v, 0n) : null);
     if (unitPrice === null) {
@@ -170,14 +176,14 @@ export function parseEstimateSheet(sheet: BoqSheet, options: { headerRow?: numbe
     }
     const amount = lineAmount(quantity, unitPrice, rule);
     const lech = fileAmount !== null && fileAmount !== amount;
-    const norm = mapping.normCode === undefined ? '' : textOf(row[mapping.normCode]);
-    const code = mapping.code === undefined ? '' : textOf(row[mapping.code]);
+    const norm = mapping.normCode === undefined ? '' : textOf(cellAt(row, mapping.normCode));
+    const code = mapping.code === undefined ? '' : textOf(cellAt(row, mapping.code));
     rows.push({
       dong: i + 1,
       normCode: norm ? norm.slice(0, 40) : null,
       code: code ? code.slice(0, 60) : null,
       description: description.slice(0, 500),
-      unit: mapping.unit === undefined ? null : textOf(row[mapping.unit]) || null,
+      unit: mapping.unit === undefined ? null : textOf(cellAt(row, mapping.unit)) || null,
       quantity,
       materialPrice, laborPrice, machinePrice, unitPrice, amount, fileAmount, lech,
     });

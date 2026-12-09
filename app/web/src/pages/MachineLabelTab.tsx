@@ -22,6 +22,7 @@ export function MachineLabelTab({ machineId, me }: { machineId: string; me: Me |
   const label = useLoad(() => api.get<Label>(`/may/${machineId}/nhan`).catch((error: { status?: number }) => (error.status === 409 ? null : Promise.reject(error))), [machineId]);
   const [holder, setHolder] = useState('');
   const canEdit = me ? canDo(me, 'MAY_SUA', 'BAT_KY') : false;
+  const canHandover = canEdit || (me ? canDo(me, 'DIEU_PHOI_SUA', 'BAT_KY') : false);
   return (
     <Card title="Tem QR">
       <Notice passive tone="tin">Tem chỉ chứa mã ngẫu nhiên. Quét để xem lịch sử, bàn giao và hạn kiểm định. Hết hạn là cảnh báo.</Notice>
@@ -35,9 +36,9 @@ export function MachineLabelTab({ machineId, me }: { machineId: string; me: Me |
             <p>{data.loaiMay}{data.bienSo ? ` · ${data.bienSo}` : ''}</p>
             <p>Hạn kiểm định: {data.hanKiemDinh ? formatDate(data.hanKiemDinh) : 'Chưa có'}{data.hetHanKiemDinh ? ' — đã quá hạn' : ''}</p>
             {data.canhBao && <Notice tone="cho">{data.canhBao}</Notice>}
-            {canEdit && (
+            {canEdit && <ActionButton variant="phu" confirm="Đổi mã sẽ làm tem đã in không quét được nữa." action={() => api.post(`/may/${machineId}/qr`, {})} onDone={() => label.reload()}>Đổi mã (thu hồi tem cũ)</ActionButton>}
+            {canHandover && (
               <>
-                <ActionButton variant="phu" confirm="Đổi mã sẽ làm tem đã in không quét được nữa." action={() => api.post(`/may/${machineId}/qr`, {})} onDone={() => label.reload()}>Đổi mã (thu hồi tem cũ)</ActionButton>
                 <TextInput label="Người hoặc tổ nhận bàn giao" value={holder} onChange={(e) => setHolder(e.target.value)} />
                 <ActionButton action={() => api.post(`/may/${machineId}/ban-giao`, { tenNguoiNhan: holder })} onDone={() => { setHolder(''); label.reload(); }}>Ghi bàn giao</ActionButton>
               </>
