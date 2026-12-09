@@ -1,11 +1,17 @@
 {
   "name": "Xây lắp 368 — Quản trị",
   "short_name": "Xây lắp 368",
-  "description": "Phần mềm quản trị Xây lắp 368: nhật ký thi công ghi được khi mất mạng.",
+  "description": "Phần mềm quản trị Xây lắp 368. Nhật ký, chấm vào ra, nghiệm thu và đề xuất vật tư ghi được khi mất mạng.",
+  "id": "/",
   "lang": "vi",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "categories": ["business", "productivity"],
+  "shortcuts": [
+    { "name": "Dự án", "short_name": "Dự án", "url": "/#/du-an", "description": "Mở danh sách dự án để chấm công, nghiệm thu, đề xuất vật tư" }
+  ],
   "background_color": "#f4f6f9",
   "theme_color": "#0b3d91",
   "icons": [

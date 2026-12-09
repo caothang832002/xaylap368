@@ -4,8 +4,8 @@
 // - Chỉ giữ vỏ ứng dụng (trang, mã, kiểu dáng). KHÔNG giữ và không can thiệp lệnh gọi /api: dữ liệu nghiệp vụ luôn
 //   đi thẳng máy chủ; nháp nhật ký do ứng dụng tự lưu trong máy và tự gửi khi có mạng.
 // - Trang: ưu tiên mạng (để nhận bản mới), mất mạng thì dùng bản đã giữ. Tệp tĩnh có mã băm trong tên: dùng bản đã giữ.
-// 07/12/2026: lên v3 để xóa sạch vỏ cũ ở máy đã giữ bản giao diện lỗi (trước bản sửa CSS fe032fe); trang lỗi 5xx không được giữ.
-const CACHE = 'xaylap368-vo-ung-dung-v3';
+// 09/12/2026: lên v4 — vẫn không giữ /api. Thêm sự kiện đồng bộ nền để báo trang gửi hàng đợi hiện trường.
+const CACHE = 'xaylap368-vo-ung-dung-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -61,6 +61,25 @@ self.addEventListener('fetch', (event) => {
         }),
     ),
   );
+});
+
+// docs/71: trình duyệt hỗ trợ Background Sync thì báo mọi cửa sổ đang mở gửi hàng đợi.
+// Service worker không tự gọi /api (không giữ mã đăng nhập, không gửi nghiệp vụ).
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'hang-doi-hien-truong') return;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) client.postMessage({ loai: 'DONG_BO' });
+    }),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.loai !== 'DANG_KY_DONG_BO') return;
+  const registration = self.registration;
+  if (registration.sync && typeof registration.sync.register === 'function') {
+    event.waitUntil(registration.sync.register('hang-doi-hien-truong'));
+  }
 });
 
 self.addEventListener('push', (event) => {

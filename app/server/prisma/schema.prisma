@@ -1879,6 +1879,8 @@ model AcceptanceRecord {
   /// M3-2, PL-16: chứng cứ bản đã ký — bản chụp nội dung, dòng khối lượng, chữ ký tại lúc đủ chữ ký, và mã băm SHA-256.
   signedSnapshot     Json?
   signedHash         String?
+  /// docs/71: khóa đồng bộ khi lập biên bản lúc mất mạng. Gửi lại cùng khóa thì trả biên bản đã có.
+  syncKey            String?               @unique
 
   request    AcceptanceRequest?    @relation(fields: [requestId], references: [id])
   lines      AcceptanceLine[]
@@ -2393,6 +2395,8 @@ model MaterialRequisition {
   decidedById  String?           @db.Uuid
   decidedAt    DateTime?
   decisionNote String?
+  /// docs/71: khóa đồng bộ khi lập đề xuất lúc mất mạng. Gửi lại cùng khóa thì trả đề xuất đã có.
+  syncKey      String?           @unique
 
   lines MaterialRequisitionLine[]
 
@@ -12720,6 +12724,8 @@ model SiteCheckIn {
   overrideReason  String?
   overrideAt      DateTime?
   note            String?
+  /// docs/71: khóa đồng bộ khi chấm lúc mất mạng. Gửi lại cùng khóa thì trả lượt đã có.
+  syncKey         String?       @unique
   createdAt       DateTime      @default(now())
 
   @@index([projectId, at])

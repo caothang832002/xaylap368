@@ -1,6 +1,6 @@
 // docs/70: công nhân, đội trưởng chấm vào / ra trên điện thoại kèm GPS.
 // Ngoài bán kính công trường thì gắn cờ và câu cảnh báo, vẫn lưu. Chỉ huy (CHAM_CONG_DUYET) ghi nhận ngoại lệ — cờ vẫn còn.
-import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -8,6 +8,7 @@ import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { conflictException, isUniqueViolation, minuteWindow, zSyncKey } from '../offline/sync-key.js';
 import { laborConfig } from './labor.controller.js';
 import { checkInRadiusM, flagLocation, vietnamDayRange } from './site-check.js';
 
@@ -18,6 +19,10 @@ const PunchInput = z.object({
   doChinhXacM: z.number().int().min(0).max(100_000).nullable().optional(),
   ghiChu: z.string().trim().max(500).nullable().optional(),
   luc: z.iso.datetime({ offset: true }).optional(),
+  /** docs/71: máy sinh khi chấm (kể cả lúc mất mạng). Gửi lại cùng khóa thì trả lượt đã có. */
+  khoaDongBo: zSyncKey.optional(),
+  /** Người lập chọn giữ cả hai khi đã có lượt cùng loại trong cùng phút. */
+  chapNhanTrung: z.boolean().optional(),
 });
 
 const OverrideInput = z.object({
@@ -42,6 +47,7 @@ type CheckRow = {
   overrideReason: string | null;
   overrideAt: Date | null;
   note: string | null;
+  syncKey: string | null;
 };
 
 function view(row: CheckRow, names: Map<string, string>) {
@@ -65,6 +71,7 @@ function view(row: CheckRow, names: Map<string, string>) {
     lyDoGhiNhan: row.overrideReason,
     ghiNhanLuc: row.overrideAt,
     ghiChu: row.note,
+    khoaDongBo: row.syncKey,
   };
 }
 
@@ -110,29 +117,57 @@ export class SiteCheckController {
     const input = parseInput(PunchInput, body);
     const at = input.luc ? new Date(input.luc) : new Date();
     if (Number.isNaN(at.getTime()) || at.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException('Thời điểm chấm không được ở tương lai.');
+    if (input.khoaDongBo) {
+      const again = await this.bySyncKey(input.khoaDongBo, me.userId, projectId);
+      if (again) {
+        const names = await this.names([again.userId]);
+        return { ...view(again, names), daCo: true };
+      }
+    }
     const config = await laborConfig(this.prisma);
     const radius = checkInRadiusM(config, project.siteRadiusM);
     const siteLat = project.siteLatitude === null ? null : Number(project.siteLatitude);
     const siteLon = project.siteLongitude === null ? null : Number(project.siteLongitude);
     const flag = flagLocation({ latitude: input.viDo, longitude: input.kinhDo, siteLatitude: siteLat, siteLongitude: siteLon, radiusM: radius });
-    const created = await scoped.siteCheckIn.create({
-      data: {
-        projectId,
-        userId: me.userId,
-        kind: input.loai,
-        at,
-        latitude: input.viDo,
-        longitude: input.kinhDo,
-        accuracyM: input.doChinhXacM ?? null,
-        distanceM: flag.khoangCachM,
-        radiusM: flag.banKinhM,
-        outsideRadius: flag.ngoaiPhamVi,
-        unchecked: flag.chuaDoiChieu,
-        warning: flag.canhBao,
-        note: input.ghiChu || null,
-      },
-    });
-    await writeAudit(this.prisma, { entityType: 'SiteCheckIn', entityId: created.id, action: 'CHAM', projectId, userId: me.userId, after: { loai: input.loai, ngoaiPhamVi: flag.ngoaiPhamVi, khoangCachM: flag.khoangCachM } });
+    if (input.khoaDongBo && !input.chapNhanTrung) {
+      const window = minuteWindow(at);
+      const clash = await scoped.siteCheckIn.findFirst({
+        where: { projectId, userId: me.userId, kind: input.loai, at: { gte: window.from, lt: window.to } },
+        select: { id: true },
+      });
+      if (clash) throw conflictException('Đã có lượt chấm cùng loại trong cùng phút. Giữ cả hai (gửi lại) hoặc bỏ bản trong máy.', clash.id);
+    }
+    let created: CheckRow;
+    try {
+      created = await scoped.siteCheckIn.create({
+        data: {
+          projectId,
+          userId: me.userId,
+          kind: input.loai,
+          at,
+          latitude: input.viDo,
+          longitude: input.kinhDo,
+          accuracyM: input.doChinhXacM ?? null,
+          distanceM: flag.khoangCachM,
+          radiusM: flag.banKinhM,
+          outsideRadius: flag.ngoaiPhamVi,
+          unchecked: flag.chuaDoiChieu,
+          warning: flag.canhBao,
+          note: input.ghiChu || null,
+          syncKey: input.khoaDongBo ?? null,
+        },
+      });
+    } catch (error) {
+      if (input.khoaDongBo && isUniqueViolation(error)) {
+        const again = await this.bySyncKey(input.khoaDongBo, me.userId, projectId);
+        if (again) {
+          const names = await this.names([again.userId]);
+          return { ...view(again, names), daCo: true };
+        }
+      }
+      throw error;
+    }
+    await writeAudit(this.prisma, { entityType: 'SiteCheckIn', entityId: created.id, action: 'CHAM', projectId, userId: me.userId, after: { loai: input.loai, ngoaiPhamVi: flag.ngoaiPhamVi, khoangCachM: flag.khoangCachM, khoaDongBo: input.khoaDongBo ?? null } });
     const names = await this.names([me.userId]);
     return view(created, names);
   }
@@ -166,6 +201,14 @@ export class SiteCheckController {
   private async rowOr404(scoped: ScopedPrisma, id: string): Promise<CheckRow> {
     const row = zUuid.safeParse(id).success ? await scoped.siteCheckIn.findUnique({ where: { id } }) : null;
     if (!row) throw new NotFoundException('Không tìm thấy lượt chấm công.');
+    return row;
+  }
+
+  /** Bản đã ghi với đúng khóa, đúng người, đúng dự án. Khóa của người khác thì từ chối. */
+  private async bySyncKey(syncKey: string, userId: string, projectId: string): Promise<CheckRow | null> {
+    const row = await this.prisma.siteCheckIn.findUnique({ where: { syncKey } });
+    if (!row) return null;
+    if (row.userId !== userId || row.projectId !== projectId) throw new ConflictException('Khóa đồng bộ này đã gắn với lượt chấm khác.');
     return row;
   }
 

@@ -374,3 +374,4 @@ Trạng thái: `CHO` (chưa làm) · `DANG-LAM` (ghi kèm thời điểm nhận,
 | TN-3 | Chấm vào/ra trên điện thoại, cờ ngoài bán kính, chỉ huy ghi nhận ngoại lệ; POST thẻ chấm công song song không còn 500 | docs/70 | XONG | 2026-12-09 08:57 | Nhánh riêng. Bán kính là cấu hình. |
 | TN-4 | Ghim tồn tại và hỏi đáp lên phiên bản bản vẽ | docs/70 | XONG | 2026-12-09 08:57 | Nhánh riêng. Tọa độ theo phần vạn. |
 | TN-5 | Nhập XML hóa đơn điện tử đầu vào, xem trước rồi mới lưu | docs/70, PL-66 | XONG | 2026-12-09 08:57 | Nhánh riêng. PL-66 vẫn CHUA-DOI-CHIEU. Không tra cứu thuế, không kiểm chữ ký. |
+| TN-6 | Ngoại tuyến cho chấm vào/ra, nghiệm thu, đề xuất vật tư; thanh đồng bộ; PWA v4; cấu hình Capacitor chưa đăng cửa hàng | docs/71 | XONG | 2026-12-09 10:30 | Nhánh xếp chồng PR #44. Khóa đồng bộ, xung đột 409 mã XUNG_DOT. Không đẩy cửa hàng. |

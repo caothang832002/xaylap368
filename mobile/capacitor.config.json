@@ -1,0 +1,15 @@
+{
+  "appId": "us.bonben.xaylap368",
+  "appName": "Xây lắp 368",
+  "webDir": "../app/web/dist",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

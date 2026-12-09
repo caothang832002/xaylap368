@@ -18,6 +18,7 @@ import { ActionButton, canDo, Status, useLoad, usePermission, type Me } from '..
 import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, EmptyState, Field, Kpi, KpiRow, Notice, PagedDataTable, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextInput, type Column } from '../components/ui';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatMoney, formatQuantity, formatRateBp } from '../format';
+import { fieldQueue, isNetworkError, newSyncKey, rememberedOwner } from '../offline/field-queue';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 import {
@@ -693,6 +694,8 @@ export function RequisitionsTab({ projectId, requisitionId: itemId }: { projectI
 export function RequisitionCreateForm({ projectId, initial, onCreated, taskPrefill = null }: { projectId: string; initial?: RequisitionForm; onCreated?: (id: string) => void; taskPrefill?: TaskPrefill | null }) {
   const materials = useLoad(() => api.get<Material[]>('/vat-tu'), []);
   const [form, setForm] = useState<RequisitionForm>(initial ?? EMPTY_REQUISITION_FORM);
+  const [syncKey] = useState(newSyncKey);
+  const [queuedNote, setQueuedNote] = useState<string | null>(null);
   // M9-8: hạng mục và dòng BOQ của từng dòng — có dòng BOQ thì máy chủ mới so đề xuất với nhu cầu theo định mức.
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`).catch(() => [] as WbsNode[]), [projectId]);
   const boq = useBoqChoices(projectId, form.ngay, taskPrefill?.hopDongId);
@@ -702,6 +705,8 @@ export function RequisitionCreateForm({ projectId, initial, onCreated, taskPrefi
     <Collapsible title="Lập đề xuất vật tư" defaultOpen={Boolean(initial)}>
       <TaskPrefillNotice prefill={taskPrefill} />
       <form onSubmit={(e) => e.preventDefault()}>
+        <Notice passive>Mất mạng thì đề xuất được giữ trong máy và tự gửi khi có mạng. Trạng thái nằm ở thanh đồng bộ.</Notice>
+        {queuedNote && <Notice>{queuedNote}</Notice>}
         <div className="ui-luoi-o">
           <DateInput label="Ngày đề xuất" value={form.ngay} onChange={(e) => set({ ngay: e.target.value })} />
           <TextInput label="Ghi chú" value={form.ghiChu} onChange={(e) => set({ ghiChu: e.target.value })} />
@@ -730,7 +735,39 @@ export function RequisitionCreateForm({ projectId, initial, onCreated, taskPrefi
           </Button>
         </div>
         <div className="ui-thanh">
-          <ActionButton action={async () => api.post<{ id: string }>(`/du-an/${projectId}/de-xuat-vat-tu`, toRequisitionPayload(form))} onDone={(created) => { const id = (created as { id: string }).id; onCreated?.(id); goTo(`du-an/${projectId}/kho/de-xuat/${id}`); }}>
+          <ActionButton
+            action={async () => {
+              const payload = { ...toRequisitionPayload(form), khoaDongBo: syncKey };
+              const hold = () => {
+                const ownerId = rememberedOwner();
+                if (!ownerId) throw new Error('Mất mạng và chưa biết người đăng nhập nên chưa lưu đề xuất trong máy được.');
+                fieldQueue.enqueue({
+                  khoaDongBo: syncKey,
+                  loai: 'DE_XUAT_VAT_TU',
+                  nguoiLapId: ownerId,
+                  duAnId: projectId,
+                  duongDan: `/du-an/${projectId}/de-xuat-vat-tu`,
+                  tieuDe: `Đề xuất ngày ${form.ngay}`,
+                  noiDung: payload,
+                });
+                setQueuedNote('Đã lưu đề xuất trong máy. Thanh đồng bộ sẽ gửi khi có mạng.');
+                return { trongMay: true as const };
+              };
+              if (typeof navigator !== 'undefined' && navigator.onLine === false) return hold();
+              try {
+                return await api.post<{ id: string }>(`/du-an/${projectId}/de-xuat-vat-tu`, payload);
+              } catch (error) {
+                if (!isNetworkError(error)) throw error;
+                return hold();
+              }
+            }}
+            onDone={(created) => {
+              if (created && typeof created === 'object' && 'trongMay' in created) return;
+              const id = (created as { id: string }).id;
+              onCreated?.(id);
+              goTo(`du-an/${projectId}/kho/de-xuat/${id}`);
+            }}
+          >
             Lưu nháp đề xuất
           </ActionButton>
         </div>

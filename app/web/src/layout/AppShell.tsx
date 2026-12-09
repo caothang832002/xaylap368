@@ -14,6 +14,8 @@ import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
 import { FeedbackButton } from '../feedback/FeedbackButton';
 import { HEALTH_SYMBOL, HEALTH_TEXT, HealthDot } from '../components/ui';
+import { rememberOwner } from '../offline/field-queue';
+import { SyncStatus } from '../offline/SyncStatus';
 import { useProjectHealthMap } from '../projects/health-model';
 
 interface ProjectOption {
@@ -45,7 +47,7 @@ function go(path: string): void {
   window.location.hash = href(path);
 }
 
-export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & { hoTen?: string }) | null; route: Route; onLogout: () => void; children: ReactNode; footer?: ReactNode }) {
+export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & { hoTen?: string; id?: string }) | null; route: Route; onLogout: () => void; children: ReactNode; footer?: ReactNode }) {
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [projectId, setProjectId] = useState<string | null>(() => remembered(WORKING_PROJECT_KEY));
   const [collapsed, setCollapsed] = useState(() => remembered(COLLAPSED_KEY) === '1');
@@ -70,6 +72,10 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
 
   // Số mục nhắc hạn cho chuông. M8-7: tài khoản ngoài không có nhắc hạn nên không gọi; chờ biết người dùng là ai rồi mới gọi.
   const external = me?.taiKhoanNgoai === true;
+  const ownerId = me?.id ?? null;
+  useEffect(() => {
+    if (ownerId) rememberOwner(ownerId);
+  }, [ownerId]);
   const known = me !== null;
   useEffect(() => {
     if (!known || external) return;
@@ -231,6 +237,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               })}
             </select>
           </label>
+          {!external && <SyncStatus ownerId={ownerId} />}
           {projectId && lights.get(projectId) && (
             <span className="ui-chon-du-an-den">
               <HealthDot mau={lights.get(projectId)!.tong.mau} compact label="Sức khỏe dự án đang chọn" />
