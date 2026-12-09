@@ -274,7 +274,8 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false, extra
         latest.current.onChange({ ...current, noiDung: applyTimesheetSuggestion(current.noiDung, suggestion) });
       })
       .catch(() => {
-        if (timesheetKey.current === key) timesheetKey.current = null;
+        // Yêu cầu đã hủy không được xóa dấu của lần lấy mới hơn.
+        if (!cancelled && timesheetKey.current === key) timesheetKey.current = null;
       });
     return () => {
       cancelled = true;
