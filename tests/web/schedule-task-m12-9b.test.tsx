@@ -133,7 +133,10 @@ describe('M12-9b: form của phân hệ gốc', () => {
     fireEvent.change(screen.getByLabelText('Số lượng 1'), { target: { value: '30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp đề xuất' }));
     await waitFor(() => expect(window.location.hash).toBe('#/du-an/p1/kho/de-xuat/dx5'));
-    expect(jsonOf(server.calls.find((c) => c.method === 'POST')!.body)).toEqual({
+    const sent = jsonOf(server.calls.find((c) => c.method === 'POST')!.body) as { khoaDongBo?: string };
+    expect(sent.khoaDongBo).toMatch(/^nt-[0-9a-f]{18}$/);
+    delete sent.khoaDongBo;
+    expect(sent).toEqual({
       ngay: '2026-10-01', ghiChu: null, giaiTrinh: null, dong: [{ vatTuId: 'xm', soLuong: '30', ngayCan: null, hangMucId: 'w2', dongBoqKey: 'boq1' }],
     });
   });

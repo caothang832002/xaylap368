@@ -152,7 +152,6 @@ export function RecordEditor({ projectId, recordId, initial, revision }: { proje
 
   return (
     <form onSubmit={save} aria-label="Biên bản nghiệm thu">
-      {recordId === null && <Notice passive>Mất mạng thì biên bản được giữ trong máy và tự gửi khi có mạng. Trạng thái nằm ở thanh đồng bộ.</Notice>}
       {queuedNote && <Notice>{queuedNote}</Notice>}
       <Card title="Thông tin chung">
       <div className="ui-luoi-o">

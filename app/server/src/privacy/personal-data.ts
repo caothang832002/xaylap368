@@ -867,6 +867,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'DrawingPin.createdById',
   'DrawingPin.assigneeUserId',
   'InboundEInvoice.createdById',
+  // docs/71: người xuất PDF để ký, người tải mô hình, người ghim, người gắn tiến độ, người tải ảnh 360 — chứng từ, giữ.
+  'SignedPdf.createdById',
+  'BimModel.createdById',
+  'BimPin.createdById',
+  'BimElementTask.createdById',
+  'SitePhoto360.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
