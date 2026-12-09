@@ -533,13 +533,10 @@ export class UniqueController {
       if (!sight) return [];
       return [{ ...row, summary: sight.level === 'HAN_CHE' ? 'Văn bản mật' : row.summary }];
     });
-    const periodEnd = new Date(to.getTime() + 24 * 3600_000);
+    // Hết ngày theo giờ Việt Nam (UTC+7): mốc 00:00 UTC của cột ngày là 07:00 giờ Việt Nam, nên cửa sổ phải lùi 7 giờ.
+    const periodEnd = new Date(to.getTime() + 17 * 3600_000);
     const rfis = await scoped.rfi.findMany({
-      where: {
-        projectId,
-        status: 'CHO_TRA_LOI',
-        OR: [{ dueDate: { gte: from, lte: to } }, { createdAt: { gte: from, lt: periodEnd } }],
-      },
+      where: { projectId, status: 'CHO_TRA_LOI', createdAt: { lt: periodEnd } },
       select: { id: true, number: true, subject: true, dueDate: true },
     });
     const schedule = await scoped.schedule.findFirst({ where: { projectId, status: 'DANG_DUNG' }, orderBy: { activatedAt: 'desc' } });

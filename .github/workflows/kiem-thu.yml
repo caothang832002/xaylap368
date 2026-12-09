@@ -42,6 +42,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Thêm bộ nhớ tạm
+        run: |
+          # Máy chạy khoảng 7 GB. Kiểm kiểu giao diện cần hơn 4 GB; tệp tráo giữ tiến trình khỏi bị hệ thống ngắt.
+          sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile || echo "Không thêm được bộ nhớ tạm, vẫn kiểm kiểu."
       - name: Kiểm tra kiểu
         run: npm run typecheck
       - name: Build

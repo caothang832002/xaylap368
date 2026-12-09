@@ -84,8 +84,8 @@ function weatherOf(text: string): { dieuKien: string | null; thoiTiet: SpokenWea
     bits.push(clean);
     const lower = clean.toLowerCase();
     const slot = /\bbuổi đêm\b|\bđêm\b|\btối\b/u.test(lower) ? 'dem' : /\bchiều\b/u.test(lower) ? 'chieu' : /\bsáng\b/u.test(lower) ? 'sang' : null;
-    if (slot && !slots[slot]) slots[slot] = clean;
-    else if (!slot && !slots.sang) slots.sang = clean;
+    const key = slot ?? 'sang';
+    slots[key] = slots[key] ? `${slots[key]}. ${clean}` : clean;
   }
   return { dieuKien: bits.length ? bits.join('. ') : null, thoiTiet: slots };
 }

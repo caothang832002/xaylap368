@@ -5,8 +5,8 @@
   "scripts": {
     "dev": "vite",
     "prebuild": "node ../../scripts/bao-cao-tien-do/tao.mjs",
-    "build": "node --max-old-space-size=6144 ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit && vite build",
-    "typecheck": "node --max-old-space-size=6144 ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+    "build": "node ../../scripts/tsc-heap.cjs 6144 -p tsconfig.json --noEmit && vite build",
+    "typecheck": "node ../../scripts/tsc-heap.cjs 6144 -p tsconfig.json --noEmit",
     "preview": "vite preview"
   },
   "dependencies": {

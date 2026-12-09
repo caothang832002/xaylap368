@@ -18,6 +18,9 @@ describe('docs/72: nói một lần ra các mục nhật ký', () => {
     expect(pack.trangThaiDoiChieu).toBe('CHUA-DOI-CHIEU');
     expect(pack.dieuKienThiCong).toMatch(/mưa to/);
     expect(pack.thoiTiet.sang).toMatch(/mưa to/);
+    const twoMornings = composeVoicePack('Sáng nắng. Sáng mưa to.', { boqLines: [], wbsNodes: [] });
+    expect(twoMornings.thoiTiet.sang).toMatch(/nắng/);
+    expect(twoMornings.thoiTiet.sang).toMatch(/mưa to/);
     expect(pack.nhanLuc).toEqual([{ ten: 'Công nhân', soLuong: '12' }]);
     expect(pack.thietBi).toEqual([{ ten: 'Máy xúc', soLuong: '1' }]);
     expect(pack.congViec[0]).toMatchObject({ khoiLuong: '12.5', donVi: 'm3' });
