@@ -90,6 +90,13 @@ export interface OpenMeteoHourly {
   temperature_2m?: unknown;
 }
 
+/** `Number(null)` ra 0 — không được hiểu thành trời quang 0°C. Bỏ giờ thiếu số. */
+function finiteOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 /** Đọc phần hourly của Open-Meteo. Giờ lấy từ chuỗi thời gian địa phương (`2026-12-09T06:00`). */
 export function slotsFromOpenMeteo(hourly: OpenMeteoHourly | null | undefined, date: string): WeatherSlotInput[] {
   const times = Array.isArray(hourly?.time) ? hourly.time : [];
@@ -100,9 +107,9 @@ export function slotsFromOpenMeteo(hourly: OpenMeteoHourly | null | undefined, d
     const stamp = String(times[i] ?? '');
     if (!stamp.startsWith(date)) continue;
     const hour = Number(stamp.slice(11, 13));
-    const code = Number(codes[i]);
-    const temperatureC = Number(temps[i]);
-    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isFinite(code)) continue;
+    const code = finiteOrNull(codes[i]);
+    const temperatureC = finiteOrNull(temps[i]);
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || code === null || temperatureC === null) continue;
     rows.push({ hour, code, temperatureC });
   }
   return rows;

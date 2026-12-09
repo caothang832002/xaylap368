@@ -229,6 +229,9 @@ export class PersonalDataController {
       // M29-5 (docs/62 mục 4.9): đăng ký đẩy và lần đã gửi xóa hết. Không thêm nhóm vào kết quả — câu kết quả hiện tại đã khóa bởi bài kiểm thử M8-3.
       await tx.chatPushDelivery.deleteMany({ where: { userId: user.id } });
       await tx.pushSubscription.deleteMany({ where: { userId: user.id } });
+      // docs/70: địa chỉ email/Zalo và nhật ký gửi kênh ngoài. Không thêm vào câu kết quả (bài M8-3 khóa câu đó).
+      await tx.notificationOptIn.deleteMany({ where: { userId: user.id } });
+      await tx.notificationDelivery.deleteMany({ where: { userId: user.id } });
       // M30-11 (docs/63 mục 4.10): đường dẫn lịch riêng xóa hết.
       await tx.calendarFeedToken.deleteMany({ where: { userId: user.id } });
       if (chatTargets.length) {

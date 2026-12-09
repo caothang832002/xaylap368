@@ -3,7 +3,7 @@
 import { Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { z } from 'zod';
-import { can, type UserContext } from '../access/user-context.js';
+import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zUuid } from '../common/validation.js';
@@ -29,7 +29,7 @@ export class EInvoiceController {
   /** Đọc và kiểm tra, không ghi. */
   @Post('hoa-don-dien-tu/xem-truoc')
   preview(@CurrentUser() me: UserContext, @Body() body: unknown) {
-    if (!me.roles.some((role) => can(me, 'CONG_NO_NCC_SUA', role.projectId) || can(me, 'CONG_NO_NCC_XEM', role.projectId))) {
+    if (!canAnywhere(me, 'CONG_NO_NCC_SUA') && !canAnywhere(me, 'CONG_NO_NCC_XEM')) {
       throw new ForbiddenException('Bạn không có quyền đọc thử hóa đơn điện tử.');
     }
     const { noiDungXml } = parseInput(PreviewInput, body);

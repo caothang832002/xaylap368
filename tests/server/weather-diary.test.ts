@@ -27,6 +27,7 @@ describe('thời tiết nhật ký: hàm thuần', () => {
       temperature_2m: [25, 20],
     }, '2026-12-09');
     expect(slots).toEqual([{ hour: 8, code: 1, temperatureC: 25 }]);
+    expect(slotsFromOpenMeteo({ time: ['2026-12-09T08:00', '2026-12-09T09:00'], weather_code: [null, 2], temperature_2m: [null, 28] }, '2026-12-09')).toEqual([{ hour: 9, code: 2, temperatureC: 28 }]);
     const ok: WeatherHttp = { fetch: async () => ({ ok: true, status: 200, json: async () => ({ hourly: { time: ['2026-12-09T08:00'], weather_code: [0], temperature_2m: [26] } }) }) };
     expect(await loadWeather(21.02, 105.85, '2026-12-09', ok)).toMatchObject({ layDuoc: true, sang: 'Trời quang, 26°C', nguon: 'OPEN_METEO', loi: null });
     const down: WeatherHttp = { fetch: async () => { throw new Error('mất mạng giả lập'); } };

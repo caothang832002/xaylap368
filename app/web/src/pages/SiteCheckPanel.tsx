@@ -95,7 +95,7 @@ export function SiteCheckPanel({ projectId, me, readPosition = currentPosition }
 }
 
 function OverrideButton({ id, onDone }: { id: string; onDone: () => void }) {
-  const [reason, setReason] = useState('Có mặt đúng công trường, định vị lệch (giả lập khi thử).');
+  const [reason, setReason] = useState('');
   return (
     <div>
       <TextArea label={`Lý do ghi nhận lượt ${id.slice(0, 8)}`} value={reason} onChange={(event) => setReason(event.target.value)} />

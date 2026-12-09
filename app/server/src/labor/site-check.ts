@@ -15,6 +15,12 @@ export function checkInRadiusM(config: Pick<LaborConfig, 'banKinhViTriM'>, siteR
   return config.banKinhViTriM ?? siteRadiusM;
 }
 
+/** Ngày lịch YYYY-MM-DD (00:00 UTC) sang khoảng [0h, 24h) giờ Việt Nam (UTC+7). */
+export function vietnamDayRange(day: Date): { from: Date; to: Date } {
+  const from = new Date(day.getTime() - 7 * 3_600_000);
+  return { from, to: new Date(from.getTime() + 86_400_000) };
+}
+
 export function flagLocation(input: {
   latitude: number;
   longitude: number;

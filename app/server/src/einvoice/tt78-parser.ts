@@ -82,12 +82,17 @@ function findFirst(node: unknown, name: string): XmlNode | null {
   return null;
 }
 
-function text(node: XmlNode | null, key: string): string | null {
-  if (!node) return null;
-  const value = node[key];
+/** Chữ của một thẻ. Thẻ có thuộc tính thì fast-xml-parser để chữ ở `#text`. */
+function scalarText(value: unknown): string | null {
   if (typeof value === 'string') return value.trim() || null;
   if (typeof value === 'number' || typeof value === 'bigint') return String(value);
+  if (value && typeof value === 'object' && !Array.isArray(value) && '#text' in value) return scalarText((value as XmlNode)['#text']);
   return null;
+}
+
+function text(node: XmlNode | null, key: string): string | null {
+  if (!node) return null;
+  return scalarText(node[key]);
 }
 
 function childList(node: XmlNode | null, key: string): XmlNode[] {

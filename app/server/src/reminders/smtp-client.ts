@@ -42,29 +42,44 @@ export function smtpConfigFromEnv(env: NodeJS.ProcessEnv): SmtpConfig | null {
   };
 }
 
+const SMTP_TIMEOUT_MS = 15_000;
+
 interface MailSocket {
   write(data: string): void;
   end(): void;
+  destroy(): void;
+  setTimeout(ms: number): void;
   on(event: 'data', listener: (chunk: string | Buffer) => void): void;
   on(event: 'error', listener: (error: Error) => void): void;
-  once(event: 'close', listener: () => void): void;
+  on(event: 'timeout', listener: () => void): void;
+  on(event: 'close', listener: () => void): void;
 }
 
-/** Đọc trả lời SMTP (một hoặc nhiều dòng) cho đến dòng `xyz `. */
+/** Đọc trả lời SMTP (một hoặc nhiều dòng) cho đến dòng `xyz `. Đóng kết nối hoặc quá hạn thì từ chối, không treo. */
 class SmtpSession {
   private buffer = '';
   private waiters: { resolve: (lines: string[]) => void; reject: (error: Error) => void }[] = [];
   private failed: Error | null = null;
 
   constructor(private readonly socket: MailSocket) {
+    socket.setTimeout(SMTP_TIMEOUT_MS);
     socket.on('data', (chunk) => {
       this.buffer += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
       this.drain();
     });
-    socket.on('error', (error) => {
-      this.failed = error;
-      this.failAll(error);
+    socket.on('error', (error) => this.fail(error));
+    socket.on('timeout', () => {
+      this.fail(new SmtpError('Máy chủ thư không trả lời kịp.'));
+      socket.destroy();
     });
+    socket.on('close', () => {
+      if (this.waiters.length) this.fail(new SmtpError('Máy chủ thư đóng kết nối trước khi trả lời.'));
+    });
+  }
+
+  private fail(error: Error): void {
+    if (!this.failed) this.failed = error;
+    this.failAll(this.failed);
   }
 
   private drain(): void {

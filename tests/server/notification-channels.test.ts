@@ -65,6 +65,16 @@ describe('SMTP giả lập', () => {
     expect(seen.join('')).toContain('RCPT TO:<nguoi.gialap@example.com>');
     expect(seen.join('')).toContain('Nội dung giả lập');
   });
+
+  it('máy chủ đóng kết nối trước lời chào thì báo lỗi, không treo', async () => {
+    const server = net.createServer((socket) => socket.end());
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Không mở được cổng SMTP giả lập.');
+    const config: SmtpConfig = { host: '127.0.0.1', port: address.port, secure: false, user: null, pass: null, from: 'nhac@example.com' };
+    await expect(sendSmtp(config, { to: 'nguoi.gialap@example.com', subject: 'x', text: 'x' })).rejects.toThrow(/đóng kết nối|không trả lời/);
+    server.close();
+  });
 });
 
 describe('Zalo giả lập', () => {

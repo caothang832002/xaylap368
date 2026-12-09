@@ -61,6 +61,13 @@ describe('PL-66: bộ đọc XML hóa đơn', () => {
     const bad = parseEInvoiceXml(XML.replace('16500000', '1'));
     expect(bad.hopLe).toBe(false);
     expect(bad.loi.join(' ')).toMatch(/Tổng thanh toán/);
+    const attributed = XML
+      .replace('<Ten>Công ty Vật tư Giả lập</Ten>', '<Ten Id="nb">Công ty Vật tư Giả lập</Ten>')
+      .replace('<SHDon>0000001</SHDon>', '<SHDon Id="so">0000002</SHDon>')
+      .replace('<MCCQT>M1-26-GL-00000001</MCCQT>', '<MCCQT Id="m">M1-26-GL-00000001</MCCQT>');
+    const withAttrs = parseEInvoiceXml(attributed);
+    expect(withAttrs.hopLe).toBe(true);
+    expect(withAttrs.hoaDon).toMatchObject({ so: '0000002', nguoiBan: { ten: 'Công ty Vật tư Giả lập' }, maCoQuanThue: 'M1-26-GL-00000001' });
   });
 });
 
@@ -92,6 +99,8 @@ describe.skipIf(!hasDatabase)('PL-66: xem trước rồi mới lưu (PostgreSQL)
     expect(saved).toMatchObject({ so, tongTien: '16500000', trangThaiPhapLy: 'CHUA-DOI-CHIEU', mstNguoiBan: '0100000001' });
     await api(t.app, accountant).post(`/du-an/${projectId}/hoa-don-dien-tu`, { noiDungXml: xml, xacNhan: true }).expect(409);
     await api(t.app, outsider).post(`/du-an/${projectId}/hoa-don-dien-tu`, { noiDungXml: XML, xacNhan: true }).expect(403);
+    const granted = await createUser(t.prisma, [{ role: 'DOI_TRUONG', projectId }], [{ projectId, permission: 'CONG_NO_NCC_XEM' }]);
+    expect((await api(t.app, granted).post('/hoa-don-dien-tu/xem-truoc', { noiDungXml: XML }).expect(201)).body.hopLe).toBe(true);
     const list = (await api(t.app, accountant).get(`/du-an/${projectId}/hoa-don-dien-tu`).expect(200)).body as { id: string }[];
     expect(list.map((row) => row.id)).toEqual([saved.id]);
   });

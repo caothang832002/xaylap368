@@ -105,7 +105,7 @@ function ChannelOptIn() {
 
 function ChannelRow({ name, channel, row, onDone }: { name: string; channel: 'EMAIL' | 'ZALO'; row: ChannelState; onDone: () => void }) {
   const [address, setAddress] = useState(row.diaChi ?? '');
-  const [on, setOn] = useState(row.bat === true);
+  const [on, setOn] = useState(row.bat === true || (row.bat === null && row.theoVaiTro));
   return (
     <div className="ui-luoi-o">
       <TextInput label={`Địa chỉ ${name}`} value={address} onChange={(event) => setAddress(event.target.value)} hint={row.mayChuSanSang ? (row.theoVaiTro ? 'Vai trò của bạn đang được bật sẵn.' : undefined) : 'Máy chủ chưa cấu hình kênh này.'} />

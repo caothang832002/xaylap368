@@ -9,7 +9,7 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { laborConfig } from './labor.controller.js';
-import { checkInRadiusM, flagLocation } from './site-check.js';
+import { checkInRadiusM, flagLocation, vietnamDayRange } from './site-check.js';
 
 const PunchInput = z.object({
   loai: z.enum(['VAO', 'RA']),
@@ -86,7 +86,14 @@ export class SiteCheckController {
         projectId,
         ...(this.seesAll(me, projectId) ? {} : { userId: me.userId }),
         ...(outside === '1' ? { outsideRadius: true } : {}),
-        ...(from || to ? { at: { ...(from ? { gte: parseInput(zDate, from) } : {}), ...(to ? { lt: new Date(parseInput(zDate, to).getTime() + 86_400_000) } : {}) } } : {}),
+        ...(from || to
+          ? {
+              at: {
+                ...(from ? { gte: vietnamDayRange(parseInput(zDate, from)).from } : {}),
+                ...(to ? { lt: vietnamDayRange(parseInput(zDate, to)).to } : {}),
+              },
+            }
+          : {}),
       },
       orderBy: { at: 'desc' },
       take: 500,

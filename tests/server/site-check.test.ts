@@ -1,7 +1,7 @@
 // docs/70: chấm vào/ra theo GPS. Ngoài bán kính thì gắn cờ, không chặn. Chỉ huy ghi nhận ngoại lệ.
 // Song song POST thẻ chấm công cùng khóa không được trả 500.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkInRadiusM, flagLocation } from '../../app/server/src/labor/site-check.js';
+import { checkInRadiusM, flagLocation, vietnamDayRange } from '../../app/server/src/labor/site-check.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 describe('chấm công vị trí: hàm thuần', () => {
@@ -16,6 +16,8 @@ describe('chấm công vị trí: hàm thuần', () => {
     expect(outside.ngoaiPhamVi).toBe(true);
     expect(outside.khoangCachM).toBeGreaterThan(500);
     expect(outside.canhBao).toMatch(/không chặn/);
+    const range = vietnamDayRange(new Date('2026-12-09T00:00:00.000Z'));
+    expect([range.from.toISOString(), range.to.toISOString()]).toEqual(['2026-12-08T17:00:00.000Z', '2026-12-09T17:00:00.000Z']);
   });
 });
 
