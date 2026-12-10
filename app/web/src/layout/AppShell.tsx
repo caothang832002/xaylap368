@@ -1,6 +1,7 @@
 // GD-1 (docs/60 mục 3): khung bố cục — thanh menu trái màu tối (thu gọn được), thanh trên (dự án đang làm, tìm dự án, chuông
 // nhắc hạn, người dùng và vai trò; M22-5: nút trợ lý và ngăn trợ lý bên phải), thanh dưới và nút thêm nhanh trên điện thoại. Hiển thị theo bề rộng màn hình bằng CSS.
-import { ALargeSmall, Bell, BookOpen, Camera, ChevronsLeft, ChevronsRight, CircleHelp, CircleUserRound, ClipboardCheck, ClipboardList, Ellipsis, LogOut, NotebookPen, Package, Pin, Plus, X } from 'lucide-react';
+import { ALargeSmall, Bell, BookOpen, Camera, ChevronsLeft, ChevronsRight, CircleHelp, CircleUserRound, ClipboardCheck, ClipboardList, Ellipsis, LogOut, Moon, NotebookPen, Package, Pin, Plus, Sun, X } from 'lucide-react';
+import { readThemeMode, saveThemeMode, type ThemeMode } from '../ux/theme-mode';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { onUnreadChange } from '../chat/unread';
@@ -73,6 +74,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [unreadChat, setUnreadChat] = useState<number | null>(null);
   const [pins, setPins] = useState<string[]>(readPins);
   const [largeText, setLargeText] = useState(() => remembered(LARGE_KEY) === '1');
+  const [themeMode, setThemeMode] = useState<ThemeMode>(readThemeMode);
   const [showAll, setShowAll] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -317,6 +319,21 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               </a>
             </div>
           )}
+          {/* GD-16: đổi sáng / tối, nhớ trên máy này. */}
+          <button
+            type="button"
+            className="bo-cuc-chuong bo-cuc-doi-giao-dien"
+            aria-pressed={themeMode === 'toi'}
+            aria-label={themeMode === 'toi' ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối'}
+            title={themeMode === 'toi' ? 'Nền sáng' : 'Nền tối'}
+            onClick={() => {
+              const next: ThemeMode = themeMode === 'toi' ? 'sang' : 'toi';
+              saveThemeMode(next);
+              setThemeMode(next);
+            }}
+          >
+            {themeMode === 'toi' ? <Sun aria-hidden="true" width={22} height={22} /> : <Moon aria-hidden="true" width={22} height={22} />}
+          </button>
           <div className="bo-cuc-nguoi-dung">
             <span className="bo-cuc-nguoi-dung-chu">
               {/* M8-7: bấm tên để mở trang tài khoản (tự đổi mật khẩu). */}

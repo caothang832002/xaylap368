@@ -201,3 +201,10 @@ Bổ sung 08/12/2026 (GD-12b): các nhóm ở thanh menu trái (Chung, Công vi�
 - **Chi phí:** nút "Nhập dự toán Excel" mở trang xem trước rồi ghi (`#/du-an/:id/nhap-du-toan`).
 - **Máy:** thẻ Tem QR. **Kho:** nút Nhãn lô. Quét mở `#/nhan-qr/<mã>`.
 - **Mã định danh:** mục menu "Mã định danh" (`#/ma-dinh-danh`) và một dòng trên trang dự án. Nút xuất tệp chỗ cắm.
+
+### 15.10 Làm mới hiện đại, mượt và chế độ tối (việc GD-16, 10/12/2026)
+
+- Nút đổi sáng / tối (mặt trăng, mặt trời) trên thanh trên cùng; nhớ trên máy (khóa `xaylap368.giao-dien`); lần đầu theo cài đặt máy. Đặt trước khi vẽ để không chớp màu.
+- Chế độ tối xanh đêm: nền `#070d1a`, thẻ `#0e1829` có lớp sáng mờ phía trên như kính, nền trang có quầng xanh rất nhẹ; nút chính có viền sáng và vầng sáng.
+- Nút bo tròn hẳn, nút chính có vầng sáng theo màu chính; thẻ bo 20px, hộp thoại 24px, ô nhập 12px; rê chuột nhấc nhẹ 1–2px; trang và hộp thoại hiện ra mượt. Tắt toàn bộ chuyển động khi máy đặt giảm chuyển động.
+- Màu đèn giao thông GD-15 và các cặp tương phản WCAG AA giữ nguyên. Kiểu nằm ở `app/web/src/ux/gd16.css`, nạp sau cùng.

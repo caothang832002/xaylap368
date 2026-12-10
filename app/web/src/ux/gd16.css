@@ -1,0 +1,150 @@
+/* GD-16 (docs/60 mục 15.10): làm mới theo hướng hiện đại, mượt — nút bo tròn hẳn có vầng sáng nhẹ, thẻ và hộp thoại bo lớn,
+   chuyển động mượt; chế độ tối xanh đêm. Bảng màu, biểu tượng, bố cục là của riêng 368. Màu đèn giao thông (GD-15) giữ nguyên. */
+:root {
+  --bo-goc: 12px;
+  --bo-goc-lon: 20px;
+  --chuyen-dong: 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  --vang-sang-chinh: 0 6px 18px -6px color-mix(in srgb, var(--mau-chinh) 55%, transparent);
+}
+
+.ui-nut {
+  border-radius: 999px;
+  transition: background-color var(--chuyen-dong), border-color var(--chuyen-dong), box-shadow var(--chuyen-dong), transform var(--chuyen-dong), color var(--chuyen-dong);
+}
+
+.ui-nut-chinh {
+  box-shadow: var(--vang-sang-chinh);
+}
+
+.ui-nut-chinh:hover:not(:disabled),
+.ui-nut-phu:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.ui-nut-chinh:hover:not(:disabled) {
+  box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--mau-chinh) 70%, transparent);
+}
+
+.ui-nut:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.ui-o input,
+.ui-o select,
+.ui-o textarea {
+  border-radius: var(--bo-goc);
+  transition: border-color var(--chuyen-dong), box-shadow var(--chuyen-dong);
+}
+
+.ui-the {
+  transition: box-shadow var(--chuyen-dong), border-color var(--chuyen-dong), transform var(--chuyen-dong);
+}
+
+a.ui-the:hover,
+.ui-the-nhanh:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--bong-vua);
+}
+
+.ui-hop-thoai {
+  border-radius: 24px;
+  animation: gd16-hien 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ui-hop-thoai-nen {
+  backdrop-filter: blur(6px);
+}
+
+.bo-cuc-noi-dung > * {
+  animation: gd16-hien 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.bo-cuc-menu-muc {
+  transition: background-color var(--chuyen-dong), color var(--chuyen-dong);
+}
+
+@keyframes gd16-hien {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Chế độ tối xanh đêm: nền sâu hơn, thẻ có viền sáng mảnh phía trên như kính, nút chính sáng hơn. */
+[data-theme='toi'] {
+  --nen: #070d1a;
+  --be-mat: #0e1829;
+  --be-mat-phu: #13203a;
+  --vien: #1f2f4d;
+  --vien-dam: #2f4470;
+  --menu-nen: #050a14;
+  --menu-nen-noi: #12203a;
+  --menu-vien: #14213a;
+  color-scheme: dark;
+}
+
+[data-theme='toi'] body {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(75, 139, 245, 0.12), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(75, 139, 245, 0.06), transparent 60%),
+    var(--nen);
+  background-attachment: fixed;
+}
+
+[data-theme='toi'] .ui-the,
+[data-theme='toi'] .ui-hop-thoai {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 120px), var(--be-mat);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--bong-nhe);
+}
+
+[data-theme='toi'] .ui-nut-chinh {
+  box-shadow: 0 0 0 1px rgba(138, 180, 248, 0.25), 0 8px 24px -8px rgba(75, 139, 245, 0.7);
+}
+
+/* Nút đổi sáng / tối trên thanh trên cùng. */
+.bo-cuc-doi-giao-dien {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--chuyen-dong), transform var(--chuyen-dong);
+}
+
+.bo-cuc-doi-giao-dien:hover {
+  background: var(--mau-chinh-nhat);
+}
+
+.bo-cuc-chuong.bo-cuc-doi-giao-dien {
+  margin-left: 0;
+  color: var(--chu);
+}
+
+.bo-cuc-chuong.bo-cuc-doi-giao-dien svg {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+}
+
+/* Tên người dùng dài không đè lên nút Đăng xuất. */
+.bo-cuc-nguoi-dung-chu strong,
+.bo-cuc-nguoi-dung-chu small {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .ui-nut:hover:not(:disabled),
+  a.ui-the:hover,
+  .ui-the-nhanh:hover {
+    transform: none !important;
+  }
+}

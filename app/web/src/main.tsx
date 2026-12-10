@@ -28,10 +28,14 @@ import './correspondence/correspondence.css';
 import './docstore/search.css';
 import './quality/eval.css';
 import './tools/tools.css';
+import './ux/gd16.css';
+import { applyThemeMode, readThemeMode } from './ux/theme-mode';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Không tìm thấy phần tử #root.');
 
+// GD-16: đặt chế độ sáng / tối trước khi vẽ để không chớp màu.
+applyThemeMode(readThemeMode());
 createRoot(root).render(
   <StrictMode>
     <App />
