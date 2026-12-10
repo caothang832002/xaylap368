@@ -24,6 +24,8 @@ export interface ReadinessConfig {
   soNgayToiDa: Record<ReadinessStage, number>;
   /** Thời gian duyệt trung bình tính trên các kỳ đã qua khâu đó trong ngần này ngày gần nhất. */
   soNgayXetTrungBinh: number;
+  /** SX-6c: số ngày một biên bản nghiệm thu M3 được nằm ở trạng thái chờ ký (tính từ lúc trình ký). 0 = không xét quá hạn. */
+  soNgayChoKyNghiemThu: number;
 }
 
 /**
@@ -31,8 +33,14 @@ export interface ReadinessConfig {
  * bên giao thầu xem xét 30 ngày khi kỳ chưa có hạn thanh toán do kế toán ghi.
  */
 export function defaultReadinessConfig(): ReadinessConfig {
-  return { soNgayToiDa: { NHAP: 10, CHO_DUYET: 3, DA_DUYET: 3, DA_GUI: 30, DUOC_CHAP_NHAN: 7 }, soNgayXetTrungBinh: 180 };
+  return { soNgayToiDa: { NHAP: 10, CHO_DUYET: 3, DA_DUYET: 3, DA_GUI: 30, DUOC_CHAP_NHAN: 7 }, soNgayXetTrungBinh: 180, soNgayChoKyNghiemThu: DEFAULT_ACCEPTANCE_SIGN_DAYS };
 }
+
+/**
+ * SX-6c: mặc định hợp lý (không phải quy định) cho khâu biên bản nghiệm thu chờ ký — 5 ngày từ lúc trình ký đủ để chỉ huy
+ * trưởng, tư vấn giám sát, chủ đầu tư ký; quá thì hồ sơ thanh toán của kỳ có nguy cơ thiếu biên bản. 368 sửa bằng cấu hình.
+ */
+export const DEFAULT_ACCEPTANCE_SIGN_DAYS = 5;
 
 const DAY_MS = 86_400_000;
 
@@ -139,4 +147,21 @@ export function summarize(rows: readonly ReadinessRowInput[]) {
     kyThieuHoSo: rows.filter((r) => r.thieu.length > 0).length,
     kyQuaHan: rows.filter((r) => r.timing.quaHan).length,
   };
+}
+
+// ------------------------------------------------------------ SX-6c: gói hồ sơ nghiệm thu (biên bản M3 chờ ký)
+
+/**
+ * Thời gian chờ ký của một biên bản nghiệm thu: tính từ lúc trình ký lần hiện tại (không có thì lúc lập); hạn = mốc + số ngày
+ * cấu hình `soNgayChoKyNghiemThu` (0 = không xét). Cùng cách tính "quá hạn" với kỳ thanh toán (vừa quá vài giờ vẫn là 1 ngày).
+ */
+export function acceptanceWaitTiming(submittedAt: Date | null, createdAt: Date, days: number, now: Date): ReadinessTiming {
+  const batDauGiu = submittedAt ?? createdAt;
+  const han = days > 0 ? new Date(batDauGiu.getTime() + days * DAY_MS) : null;
+  const late = han !== null && now.getTime() > han.getTime();
+  return { batDauGiu, soNgayGiu: wholeDays(batDauGiu, now), han, nguonHan: han ? 'CAU_HINH' : null, soNgayQuaHan: late ? Math.max(1, wholeDays(han!, now)) : 0, quaHan: late };
+}
+
+export function summarizeAcceptance(rows: readonly ReadinessRowInput[]) {
+  return { tongBienBan: rows.length, bienBanQuaHan: rows.filter((r) => r.timing.quaHan).length };
 }

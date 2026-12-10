@@ -4,6 +4,9 @@
 //   bên giao thầu của hợp đồng (đã gửi), kế toán chốt (được chấp nhận).
 // - Quá hạn: so với ngưỡng cấu hình `mucSanSangHoSo` (mặc định hợp lý, không phải quy định) hoặc hạn thanh toán do kế toán ghi (M5-2).
 // - Thời gian duyệt trung bình: trình → duyệt, gửi → được chấp nhận, ngày cuối kỳ → gửi, của các kỳ người xem được thấy.
+// - SX-6c: gói hồ sơ nghiệm thu — biên bản M3 đang chờ ký: còn thiếu vai trò nào ký (theo cấu hình vai trò ký của dự án, PL-15,
+//   CHUA-DOI-CHIEU), ai giữ, chờ từ lúc trình bao lâu, quá hạn theo ngưỡng `soNgayChoKyNghiemThu`. Biên bản theo quyền xem
+//   nghiệm thu của dự án (lớp lọc phạm vi dự án, như danh sách biên bản M3).
 // Không có số tiền nào trên bảng. Người xem chỉ thấy kỳ của dự án mình có một trong các quyền đọc dưới đây.
 import { BadRequestException, Body, Controller, Get, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -14,9 +17,12 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { projectAcceptanceSetting } from '../acceptance/acceptance-queries.js';
+import { missingRoles, SIGN_ROLE_LABELS, SIGN_ROLES, type RequiredSignRoles, type SignRole } from '../acceptance/acceptance-signing.js';
 import {
-  averageDays, compareReadiness, defaultReadinessConfig, OPEN_STAGES, READINESS_SETTING_KEY, readinessTiming, STAGE_TEXT, summarize, type ReadinessConfig, type ReadinessStage,
+  acceptanceWaitTiming, averageDays, compareReadiness, DEFAULT_ACCEPTANCE_SIGN_DAYS, defaultReadinessConfig, OPEN_STAGES, READINESS_SETTING_KEY, readinessTiming, STAGE_TEXT, summarize, summarizeAcceptance,
+  type ReadinessConfig, type ReadinessStage,
 } from './dossier-readiness.js';
 import { loadPeriodDossier } from './payment-dossier.controller.js';
 
@@ -27,12 +33,18 @@ const zDays = z.number().int().min(0).max(3650);
 const ReadinessConfigInput = z.object({
   soNgayToiDa: z.object({ NHAP: zDays, CHO_DUYET: zDays, DA_DUYET: zDays, DA_GUI: zDays, DUOC_CHAP_NHAN: zDays }),
   soNgayXetTrungBinh: z.number().int().min(1).max(3650),
+  // SX-6c: cấu hình cũ chưa có khâu chờ ký thì dùng mặc định.
+  soNgayChoKyNghiemThu: zDays.optional(),
 });
+
+function withDefaults(value: z.infer<typeof ReadinessConfigInput>): ReadinessConfig {
+  return { ...value, soNgayChoKyNghiemThu: value.soNgayChoKyNghiemThu ?? DEFAULT_ACCEPTANCE_SIGN_DAYS };
+}
 
 export async function loadReadinessConfig(prisma: PrismaService): Promise<ReadinessConfig> {
   const value = (await prisma.appSetting.findUnique({ where: { key: READINESS_SETTING_KEY } }))?.value;
   const parsed = ReadinessConfigInput.safeParse(value);
-  return parsed.success ? parsed.data : defaultReadinessConfig();
+  return parsed.success ? withDefaults(parsed.data) : defaultReadinessConfig();
 }
 
 /** Số tên người giữ hiện trên một dòng; còn lại ghi số người khác (quản trị toàn công ty cũng duyệt được nên danh sách có thể dài). */
@@ -40,6 +52,7 @@ const MAX_NAMES = 5;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 @Controller()
 export class DossierReadinessController {
@@ -55,7 +68,7 @@ export class DossierReadinessController {
   async putConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
     requirePermission(me, 'DU_AN_SUA', null);
     const before = await loadReadinessConfig(this.prisma);
-    const value = parseInput(ReadinessConfigInput, body);
+    const value = { ...withDefaults(parseInput(ReadinessConfigInput, body)) };
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: READINESS_SETTING_KEY }, create: { key: READINESS_SETTING_KEY, value }, update: { value } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: READINESS_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
@@ -79,7 +92,15 @@ export class DossierReadinessController {
       })
     ).filter((p) => readable(p.projectId));
 
-    const projectIds = [...new Set(periods.map((p) => p.projectId))];
+    // SX-6c: biên bản nghiệm thu đang chờ ký (lần trình ký hiện tại), trong phạm vi xem nghiệm thu của người xem.
+    const records = await scoped.acceptanceRecord.findMany({
+      where: { status: 'CHO_KY', ...(projectFilter ? { projectId: projectFilter } : {}) },
+      select: { id: true, projectId: true, contractId: true, type: true, number: true, version: true, date: true, round: true, submittedAt: true, createdAt: true, signatures: { select: { round: true, role: true, decision: true } } },
+      orderBy: [{ submittedAt: 'asc' }, { number: 'asc' }],
+      take: 1000,
+    });
+
+    const projectIds = [...new Set([...periods.map((p) => p.projectId), ...records.map((r) => r.projectId)])];
     const projects = new Map((await scoped.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, code: true, name: true } })).map((p) => [p.id, p]));
     const partners = new Map((await this.prisma.partner.findMany({ where: { id: { in: [...new Set(periods.map((p) => p.contract.partyAId))] } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]));
 
@@ -152,6 +173,8 @@ export class DossierReadinessController {
     }
     rows.sort(compareReadiness);
 
+    const acceptance = await this.acceptanceRows(scoped, records, projects, cfg, now);
+
     // Thời gian trung bình: các kỳ (kể cả đã chốt) người xem được thấy, kết thúc khâu trong cửa sổ cấu hình.
     const windowStart = new Date(now.getTime() - cfg.soNgayXetTrungBinh * 86_400_000);
     const history = (
@@ -172,8 +195,61 @@ export class DossierReadinessController {
       tongHop: summarize(rows),
       trungBinh,
       ky: rows.map(({ timing: _timing, ...row }) => row),
+      nghiemThu: { tongHop: summarizeAcceptance(acceptance), bienBan: acceptance.map(({ timing: _timing, thieu: _thieu, ...row }) => row) },
       ghiChu:
-        'Quá hạn tính theo ngưỡng cấu hình của bảng (mặc định hợp lý, không phải quy định) hoặc hạn thanh toán kế toán đã ghi. Danh mục hồ sơ chưa đối chiếu văn bản gốc (PL-03, CHUA-DOI-CHIEU). Thời gian trung bình chỉ để tham khảo.',
+        'Quá hạn tính theo ngưỡng cấu hình của bảng (mặc định hợp lý, không phải quy định) hoặc hạn thanh toán kế toán đã ghi. Danh mục hồ sơ chưa đối chiếu văn bản gốc (PL-03, CHUA-DOI-CHIEU). Vai trò ký biên bản nghiệm thu theo cấu hình của dự án (PL-15, CHUA-DOI-CHIEU). Thời gian trung bình chỉ để tham khảo.',
     };
+  }
+
+  /** SX-6c: mỗi biên bản chờ ký — đã ký, còn thiếu vai trò nào, người giữ (người có vai trò đó ở dự án), chờ bao lâu, quá hạn. */
+  private async acceptanceRows(
+    scoped: ScopedPrisma,
+    records: { id: string; projectId: string; contractId: string; type: string; number: string; version: number; date: Date; round: number; submittedAt: Date | null; createdAt: Date; signatures: { round: number; role: string; decision: string }[] }[],
+    projects: Map<string, { id: string; code: string; name: string }>,
+    cfg: ReadinessConfig,
+    now: Date,
+  ) {
+    if (!records.length) return [];
+    const projectIds = [...new Set(records.map((r) => r.projectId))];
+    const settings = new Map<string, RequiredSignRoles>();
+    for (const id of projectIds) settings.set(id, (await projectAcceptanceSetting(scoped, id)).requiredSignRoles);
+    const contracts = new Map((await scoped.contract.findMany({ where: { id: { in: [...new Set(records.map((r) => r.contractId))] } }, select: { id: true, number: true } })).map((c) => [c.id, c.number]));
+    // Người giữ: tài khoản có vai trò ký tương ứng ở chính dự án (kể cả tài khoản ngoài của tư vấn giám sát, chủ đầu tư), đang dùng.
+    const signers = await this.prisma.roleAssignment.findMany({
+      where: { projectId: { in: projectIds }, role: { in: [...SIGN_ROLES] }, user: { active: true } },
+      select: { projectId: true, role: true, user: { select: { fullName: true } } },
+      orderBy: { user: { fullName: 'asc' } },
+    });
+    const rows = [];
+    for (const r of records) {
+      const required = settings.get(r.projectId)?.[r.type as keyof RequiredSignRoles] ?? [];
+      const current = r.signatures.filter((s) => s.round === r.round).map((s) => ({ role: s.role as SignRole, decision: s.decision as 'KY' | 'TRA_LAI' }));
+      const missing = missingRoles(required, current);
+      const signed = required.filter((role) => !missing.includes(role));
+      const holders = missing.flatMap((role) => signers.filter((x) => x.projectId === r.projectId && x.role === role).map((x) => `${x.user.fullName} (${SIGN_ROLE_LABELS[role]})`));
+      const timing = acceptanceWaitTiming(r.submittedAt, r.createdAt, cfg.soNgayChoKyNghiemThu, now);
+      const project = projects.get(r.projectId);
+      rows.push({
+        bienBanId: r.id,
+        duAn: { id: r.projectId, ma: project?.code ?? null, ten: project?.name ?? null },
+        hopDong: { id: r.contractId, so: contracts.get(r.contractId) ?? null },
+        so: r.number,
+        phienBan: r.version,
+        loai: r.type,
+        ngay: isoDate(r.date),
+        lanTrinh: r.round,
+        daKy: signed.map((role) => capitalize(SIGN_ROLE_LABELS[role])),
+        conThieu: missing.map((role) => capitalize(SIGN_ROLE_LABELS[role])),
+        dangGiu: { vaiTro: missing.length ? 'Người ký còn thiếu' : 'Chờ cập nhật trạng thái', nguoi: holders.slice(0, MAX_NAMES), soNguoiKhac: Math.max(0, holders.length - MAX_NAMES) },
+        batDauGiu: iso(timing.batDauGiu),
+        soNgayGiu: timing.soNgayGiu,
+        han: isoDate(timing.han),
+        quaHan: timing.quaHan,
+        soNgayQuaHan: timing.soNgayQuaHan,
+        thieu: missing as string[],
+        timing,
+      });
+    }
+    return rows.sort(compareReadiness);
   }
 }

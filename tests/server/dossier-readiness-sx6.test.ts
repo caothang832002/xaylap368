@@ -3,7 +3,7 @@
 // (PL-03, CHUA-DOI-CHIEU). Bảng chỉ để xem, không có số tiền, không đổi trạng thái kỳ.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  averageDays, compareReadiness, defaultReadinessConfig, READINESS_SETTING_KEY, readinessTiming, stageStart, summarize, wholeDays, type PeriodTimes,
+  acceptanceWaitTiming, averageDays, compareReadiness, defaultReadinessConfig, READINESS_SETTING_KEY, readinessTiming, stageStart, summarize, summarizeAcceptance, wholeDays, type PeriodTimes,
 } from '../../app/server/src/payments/dossier-readiness.js';
 import { DOSSIER_SETTING_KEY } from '../../app/server/src/payments/payment-dossier.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, type TestApp, type TestUser } from './helpers/app.js';
@@ -18,7 +18,7 @@ describe('SX-6: hàm thuần', () => {
   const cfg = defaultReadinessConfig();
 
   it('ngưỡng mặc định là cấu hình hợp lý cho từng khâu; số ngày trọn làm tròn xuống, không âm', () => {
-    expect(cfg).toEqual({ soNgayToiDa: { NHAP: 10, CHO_DUYET: 3, DA_DUYET: 3, DA_GUI: 30, DUOC_CHAP_NHAN: 7 }, soNgayXetTrungBinh: 180 });
+    expect(cfg).toEqual({ soNgayToiDa: { NHAP: 10, CHO_DUYET: 3, DA_DUYET: 3, DA_GUI: 30, DUOC_CHAP_NHAN: 7 }, soNgayXetTrungBinh: 180, soNgayChoKyNghiemThu: 5 });
     expect(wholeDays(D('2026-12-01T00:00:00Z'), D('2026-12-03T23:59:00Z'))).toBe(2);
     expect(wholeDays(D('2026-12-05T00:00:00Z'), D('2026-12-03T00:00:00Z'))).toBe(0);
   });
@@ -71,6 +71,16 @@ describe('SX-6: hàm thuần', () => {
     const rows = [row(0, 0, 3), row(0, 2, 1), row(5, 0, 9), row(0, 2, 6)];
     expect([...rows].sort(compareReadiness).map((r) => [r.timing.soNgayQuaHan, r.thieu.length, r.timing.soNgayGiu])).toEqual([[5, 0, 9], [0, 2, 6], [0, 2, 1], [0, 0, 3]]);
     expect(summarize(rows)).toEqual({ tongKy: 4, kyDuHoSo: 2, kyThieuHoSo: 2, kyQuaHan: 1 });
+  });
+
+  it('SX-6c: biên bản nghiệm thu chờ ký tính từ lúc trình ký (không có thì lúc lập), quá hạn theo ngưỡng cấu hình; 0 là không xét', () => {
+    const now = D('2026-12-10T12:00:00Z');
+    const late = acceptanceWaitTiming(D('2026-12-01T00:00:00Z'), D('2026-11-28T00:00:00Z'), 5, now);
+    expect(late).toMatchObject({ soNgayGiu: 9, nguonHan: 'CAU_HINH', quaHan: true, soNgayQuaHan: 4 });
+    expect(late.han).toEqual(D('2026-12-06T00:00:00Z'));
+    expect(acceptanceWaitTiming(null, D('2026-12-08T00:00:00Z'), 5, now)).toMatchObject({ soNgayGiu: 2, quaHan: false, soNgayQuaHan: 0 });
+    expect(acceptanceWaitTiming(D('2026-12-01T00:00:00Z'), D('2026-12-01T00:00:00Z'), 0, now)).toMatchObject({ han: null, nguonHan: null, quaHan: false, soNgayGiu: 9 });
+    expect(summarizeAcceptance([{ thieu: ['TU_VAN_GIAM_SAT'], timing: late }, { thieu: [], timing: { ...late, quaHan: false, soNgayQuaHan: 0 } }])).toEqual({ tongBienBan: 2, bienBanQuaHan: 1 });
   });
 });
 
@@ -193,8 +203,42 @@ describe.skipIf(!hasDatabase)('SX-6: bảng mức sẵn sàng hồ sơ (PostgreS
     const byId = (id: string) => res.ky.find((k: { kyId: string }) => k.kyId === id);
     expect(byId(draft)).toMatchObject({ quaHan: false, han: null });
     expect(byId(sent)).toMatchObject({ quaHan: false });
-    expect(res.cauHinh).toEqual(next);
+    expect(res.cauHinh).toEqual({ ...next, soNgayChoKyNghiemThu: 5 }); // SX-6c: cấu hình cũ thiếu khâu chờ ký thì dùng mặc định
     await t.prisma.appSetting.deleteMany({ where: { key: READINESS_SETTING_KEY } });
+  });
+
+  it('SX-6c: gói hồ sơ nghiệm thu — biên bản chờ ký: đã ký, còn thiếu vai trò nào, ai giữ, chờ bao lâu, quá hạn theo cấu hình', async () => {
+    // Biên bản công việc cần chỉ huy trưởng và tư vấn giám sát ký (cấu hình dự án, PL-15 CHUA-DOI-CHIEU).
+    const chief = await createUser(t.prisma, [{ role: 'CHI_HUY_TRUONG', projectId }]);
+    const supervisor = await createUser(t.prisma, [{ role: 'TU_VAN_GIAM_SAT', projectId }]);
+    await t.prisma.user.update({ where: { id: chief.id }, data: { fullName: 'Chỉ huy trưởng giả lập (SX-6c)' } });
+    await t.prisma.user.update({ where: { id: supervisor.id }, data: { fullName: 'Tư vấn giám sát giả lập (SX-6c)' } });
+    await api(t.app, chief).put(`/du-an/${projectId}/nghiem-thu/cau-hinh`, { vaiTroKy: { CONG_VIEC: ['CHI_HUY_TRUONG', 'TU_VAN_GIAM_SAT'] } }).expect(200);
+    const rec = await api(t.app, engineer).post(`/du-an/${projectId}/nghiem-thu/bien-ban`, { hopDongId: contractId, loai: 'CONG_VIEC', so: 'BB-SS-6C', ngay: '2026-09-20', viTri: 'Trụ T3', ketLuan: 'DAT', tonTai: null, dong: [{ dongBoqKey: lineA, khoiLuong: '20' }] }).expect(201);
+    await api(t.app, engineer).post(`/nghiem-thu/bien-ban/${rec.body.id}/trinh-ky`).expect(201);
+    await api(t.app, chief).post(`/nghiem-thu/bien-ban/${rec.body.id}/ky`, { hinhThuc: 'DUYET_NOI_BO' }).expect(201);
+    // Đã trình ký 8 ngày: quá ngưỡng mặc định 5 ngày là 3 ngày.
+    await t.prisma.acceptanceRecord.update({ where: { id: rec.body.id }, data: { submittedAt: new Date(Date.now() - 8 * 86_400_000) } });
+
+    const res = (await api(t.app, editor).get(`/muc-san-sang-ho-so?duAnId=${projectId}`).expect(200)).body;
+    expect(res.nghiemThu.tongHop).toEqual({ tongBienBan: 1, bienBanQuaHan: 1 });
+    expect(res.nghiemThu.bienBan[0]).toMatchObject({
+      bienBanId: rec.body.id, so: 'BB-SS-6C', loai: 'CONG_VIEC', hopDong: { so: 'HĐ-SS-01' }, duAn: { id: projectId }, lanTrinh: 1,
+      daKy: ['Chỉ huy trưởng'], conThieu: ['Tư vấn giám sát'], soNgayGiu: 8, quaHan: true, soNgayQuaHan: 3,
+      dangGiu: { vaiTro: 'Người ký còn thiếu', nguoi: ['Tư vấn giám sát giả lập (SX-6c) (tư vấn giám sát)'], soNguoiKhac: 0 },
+    });
+    expect(res.ghiChu).toContain('PL-15');
+    // Biên bản đã ký đủ, nháp, của dự án khác không có trên gói chờ ký; người ngoài dự án không thấy.
+    expect(res.nghiemThu.bienBan.some((b: { so: string }) => b.so === 'BB-SS-1')).toBe(false);
+    expect((await api(t.app, outsider).get('/muc-san-sang-ho-so').expect(200)).body.nghiemThu.bienBan.some((b: { bienBanId: string }) => b.bienBanId === rec.body.id)).toBe(false);
+
+    // Ngưỡng là cấu hình: tăng lên 10 ngày thì hết quá hạn; ký đủ thì biên bản rời gói chờ ký.
+    await api(t.app, admin).put('/cau-hinh-muc-san-sang-ho-so', { ...defaultReadinessConfig(), soNgayChoKyNghiemThu: 10 }).expect(200);
+    expect((await api(t.app, editor).get(`/muc-san-sang-ho-so?duAnId=${projectId}`).expect(200)).body.nghiemThu.bienBan[0]).toMatchObject({ quaHan: false, soNgayQuaHan: 0 });
+    await t.prisma.appSetting.deleteMany({ where: { key: READINESS_SETTING_KEY } });
+    // (Chữ ký của tư vấn giám sát cần tệp đã ký — ở đây chỉ đặt trạng thái đã ký để kiểm bảng.)
+    await t.prisma.acceptanceRecord.update({ where: { id: rec.body.id }, data: { status: 'DA_KY', signedAt: new Date() } });
+    expect((await api(t.app, editor).get(`/muc-san-sang-ho-so?duAnId=${projectId}`).expect(200)).body.nghiemThu.tongHop.tongBienBan).toBe(0);
   });
 
   it('chỉ thấy kỳ của dự án mình có quyền đọc bảng; người không có quyền thanh toán, dòng tiền, điều hành không thấy kỳ nào', async () => {

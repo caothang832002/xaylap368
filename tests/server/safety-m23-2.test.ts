@@ -186,8 +186,11 @@ describe.skipIf(!hasDatabase)('M23-2: họp an toàn đầu ca qua API (PostgreS
 
     await call('get', accountant, `/du-an/${projectId}/an-toan/hop-dau-ca/dien-san?ngay=${day}&ca=CA_NGAY&toDoiIds=${crewA}`, undefined, 403);
     const pre = await call('get', foreman, `/du-an/${projectId}/an-toan/hop-dau-ca/dien-san?ngay=${day}&ca=CA_NGAY&toDoiIds=${crewA},${crewB},${crewC}`, undefined, 200);
-    expect(pre.toDoi.map((c: { nguon: string }) => c.nguon)).toEqual(['CHAM_CONG', 'DIEU_DONG', 'DIEU_DONG']);
-    expect(pre.toDoi[0].theChamCongId).toBe(sheet.id);
+    // Thứ tự tổ đội theo mã tổ (mã giả lập ngẫu nhiên) nên so theo từng tổ, không theo vị trí.
+    const crewRow = (id: string) => pre.toDoi.find((c: { id: string }) => c.id === id);
+    expect(pre.toDoi).toHaveLength(3);
+    expect(crewRow(crewA)).toMatchObject({ nguon: 'CHAM_CONG', theChamCongId: sheet.id });
+    expect([crewRow(crewB).nguon, crewRow(crewC).nguon]).toEqual(['DIEU_DONG', 'DIEU_DONG']);
     expect(pre.nguoiDu[0]).toMatchObject({ congNhanId: a1, nguon: 'CHAM_CONG', toDoiId: crewA });
     expect(pre.nguoiDu.slice(1).map((p: { congNhanId: string; nguon: string }) => `${p.congNhanId}:${p.nguon}`).sort()).toEqual([`${b1}:DIEU_DONG`, `${b2}:DIEU_DONG`].sort());
     expect(pre.nguoiDu).toHaveLength(3);
