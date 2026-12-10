@@ -174,7 +174,7 @@ describe('SX-5b: trang trong công ty', () => {
       '/api/album-anh/a1': detail,
       '/api/album-anh/a1/luot-xem': [],
       '/api/album-anh/a1/nguoi-nhan': [{ id: 'u1', hoTen: 'Chủ đầu tư giả lập', vaiTro: ['CHU_DAU_TU'] }],
-      'POST /api/album-anh/a1/chia-se': (init) => {
+      'POST /api/album-anh/a1/chia-se': (init: RequestInit | undefined) => {
         const body = JSON.parse(String(init?.body));
         return body.lyDo ? { status: 201, body: { id: 'c9' } } : { status: 400, body: { message: 'Phải ghi lý do chia sẻ.' } };
       },
