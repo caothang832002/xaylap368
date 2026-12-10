@@ -77,6 +77,7 @@ import { InsuranceController } from './deadlines/insurance.controller.js';
 import { WarrantyController } from './deadlines/warranty.controller.js';
 import { SubmittalsController } from './fieldwork/submittals.controller.js';
 import { PaymentDossierController } from './payments/payment-dossier.controller.js';
+import { DossierReadinessController } from './payments/dossier-readiness.controller.js';
 import { PaymentsController } from './payments/payments.controller.js';
 import { PaymentChangesController } from './payments/payment-changes.controller.js';
 import { PaymentWorkflowController } from './payments/payment-workflow.controller.js';
@@ -286,6 +287,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     AcceptanceSigningController,
     PaymentsController,
     PaymentDossierController,
+    DossierReadinessController,
     PaymentWorkflowController,
     PaymentChangesController,
     InvoicesController,
