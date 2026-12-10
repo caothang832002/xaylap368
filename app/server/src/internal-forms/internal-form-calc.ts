@@ -210,3 +210,48 @@ export function canEnter(roles: { role: Role; projectId: string | null }[], allo
 export function entryNumberOf(formCode: string, seq: number): string {
   return `${formCode}-${String(seq).padStart(4, '0')}`;
 }
+
+// ---------------------------------------------------------------- SX-7d: xuất Excel sổ theo dõi
+
+export const ENTRY_STATUS_LABELS: Record<string, string> = { NHAP: 'Nháp', CHO_DUYET: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', HUY: 'Đã hủy' };
+
+/**
+ * Cột trường của bảng xuất: trường của phiên bản hiện hành trước (đúng thứ tự), sau đó các trường chỉ có ở phiên bản cũ mà bản ghi
+ * còn dùng (theo thứ tự xuất hiện). Gộp theo mã trường; tên cột lấy theo phiên bản mới nhất có trường đó.
+ */
+export function exportFields(current: FieldDef[], older: FieldDef[][]): FieldDef[] {
+  const out: FieldDef[] = [...current];
+  const seen = new Set(current.map((f) => f.ma));
+  for (const fields of older) {
+    for (const f of fields) {
+      if (seen.has(f.ma)) continue;
+      seen.add(f.ma);
+      out.push(f);
+    }
+  }
+  return out;
+}
+
+/**
+ * Chữ của một ô khi xuất: số giữ nguyên chuỗi 4 chữ số lẻ (không đổi sang số thực), có/không thành chữ, danh mục thành tên.
+ * Trường không có ở phiên bản của bản ghi thì để trống.
+ */
+export function exportCell(field: FieldDef | undefined, value: StoredValue | undefined, catalogName: string | null | undefined): string {
+  if (!field || value === null || value === undefined) return '';
+  if (field.loai === 'CO_KHONG') return value === true ? 'Có' : 'Không';
+  if (field.loai === 'DANH_MUC') return catalogName ?? '(mục đã xóa khỏi danh mục)';
+  if (field.loai === 'NGAY' && typeof value === 'string' && DATE.test(value)) return value.split('-').reverse().join('/');
+  return String(value);
+}
+
+/** Ngày giờ theo giờ Việt Nam (UTC+7) dạng dd/mm/yyyy hh:mm, để ghi vào tệp xuất. */
+export function vnDateTimeText(at: Date): string {
+  const s = new Date(at.getTime() + 7 * 3600_000).toISOString();
+  return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}`;
+}
+
+/** Tên tệp xuất: chỉ chữ không dấu, số, gạch ngang. */
+export function exportFileName(projectCode: string, formCode: string): string {
+  const safe = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  return `so-noi-bo-${safe(projectCode) || 'du-an'}-${safe(formCode) || 'bieu-mau'}.xlsx`;
+}

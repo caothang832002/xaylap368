@@ -198,6 +198,9 @@ export const MENU: MenuGroup[] = [
       // SX-5b (docs/73 mục SX-5): album ảnh chia sẻ — ai xem được dự án thì xem album; nút lập, chia sẻ chỉ hiện khi máy chủ báo được quản lý.
       // Tài khoản ngoài không thấy mục này; chủ đầu tư, tư vấn giám sát có mục riêng "Album được chia sẻ" (chỉ album chia sẻ cho chính họ).
       { id: 'album-anh', label: 'Album ảnh', icon: Images, path: project('/album-anh'), pages: ['album-anh-du-an', 'album-anh'], needsProject: true },
+      // SX-7d (docs/73 mục SX-7): sổ theo dõi, biểu mẫu nội bộ do 368 tự thiết kế (Quản trị → Biểu mẫu nội bộ). Ai xem được dự án thì xem sổ;
+      // ai được lập là cấu hình của từng biểu mẫu (máy chủ trả). Trên điện thoại mở từ nút "Thêm".
+      { id: 'so-noi-bo', label: 'Sổ nội bộ', icon: ClipboardList, path: project('/so-noi-bo'), pages: ['so-noi-bo-du-an'], needsProject: true, anyPermission: ['DU_AN_XEM'] },
       { id: 'album-duoc-chia-se', label: 'Album được chia sẻ', icon: Images, path: () => 'album-duoc-chia-se', pages: ['album-duoc-chia-se'], externalRoles: EXTERNAL_SUPERVISION, externalOnly: true },
     ],
   },
@@ -368,6 +371,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'chi-tiet-du-an':
     case 'nhat-ky-du-an':
     case 'lap-nhat-ky':
+    case 'so-noi-bo-du-an':
     case 'an-toan-hien-truong':
     case 'an-toan':
     case 'chat-luong':
