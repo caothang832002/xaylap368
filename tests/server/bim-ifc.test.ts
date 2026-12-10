@@ -1,7 +1,7 @@
 // docs/71: đọc IFC, ghim tồn tại lên phần tử, gắn công việc tiến độ. Bộ xem 3D không chạy trong bài này.
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readIfcElements } from '../../app/server/src/bim/ifc-elements.js';
+import { decodeIfcString, readIfcElements } from '../../app/server/src/bim/ifc-elements.js';
 import { api, createProject, createTestApp, createUser, hasDatabase, uniq, type TestApp, type TestUser } from './helpers/app.js';
 
 const IFC = `ISO-10303-21;
@@ -79,5 +79,22 @@ describe.skipIf(!hasDatabase)('mô hình IFC (PostgreSQL)', () => {
       data: { projectId: otherProject, scheduleId: otherSchedule, name: 'Việc dự án khác', plannedStart: new Date('2026-12-01T00:00:00.000Z'), plannedEnd: new Date('2026-12-02T00:00:00.000Z'), progressMode: 'NHAP_TAY' },
     })).id;
     await api(t.app, engineer).post(`/mo-hinh/${modelId}/gan-tien-do`, { expressId: 11, congViecId: otherTask }).expect(400);
+  });
+});
+
+describe('docs/71: giải mã tên tiếng Việt trong tệp IFC (chuỗi STEP)', () => {
+  it('giải \\X2\\, \\X4\\, \\X\\, \\S\\, \\\\ và dấu nháy kép', () => {
+    expect(decodeIfcString('Th\\X2\\00E2\\X0\\n tr\\X2\\1EE5\\X0\\ T1')).toBe('Thân trụ T1');
+    expect(decodeIfcString('\\X2\\0110\\X0\\\\X2\\1EA7\\X0\\u')).toBe('Đầu');
+    expect(decodeIfcString('C\\X\\E1')).toBe('Cá');
+    expect(decodeIfcString('\\S\\a')).toBe('á');
+    expect(decodeIfcString('\\X4\\0001F309\\X0\\')).toBe('🌉');
+    expect(decodeIfcString('a\\\\b')).toBe('a\\b');
+    expect(decodeIfcString("M\\PA\\\\X2\\1ED1\\X0\\ M1 ''c\\X2\\0169\\X0\\''")).toBe("Mố M1 'cũ'");
+  });
+
+  it('chỉ mục phần tử trả tên đã giải mã', () => {
+    const text = "#80=IFCCOLUMN('2P2TFv_FnNpvrH7rsA3JgT',#5,'Th\\X2\\00E2\\X0\\n tr\\X2\\1EE5\\X0\\ T1',$,$,#69,#79,'T1-TT',.COLUMN.);";
+    expect(readIfcElements(text).elements[0].name).toBe('Thân trụ T1');
   });
 });
