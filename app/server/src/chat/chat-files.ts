@@ -1,10 +1,10 @@
 // M29-3 (docs/62 mục 4.2; kiểm loại tệp như docs/61 mục 4.2): chữ ký đầu tệp, chặn tệp chạy được,
 // ảnh thu nhỏ JPEG/PNG, gợi ý đưa tệp quá cỡ vào kho hồ sơ. Không gửi tọa độ cho dịch vụ bản đồ ngoài.
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { rm } from 'node:fs/promises';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { ensureThumbnail, thumbnailStoragePath } from '../overview/field-photo-thumbnail.js';
+import { fileStore, storeFile } from '../attachments/file-store.js';
 
 export const CHAT_FILE_TYPE = 'ChatMessage';
 
@@ -109,8 +109,7 @@ export function inspectChatFile(fileName: string, bytes: Buffer): AcceptedChatFi
 export async function storeChatBytes(bytes: Buffer): Promise<{ sha256: string; storageKey: string }> {
   const hash = sha256(bytes);
   const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-  await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-  await writeFile(join(uploadDir(), storageKey), bytes);
+  await storeFile(storageKey, bytes); // SX-12b
   return { sha256: hash, storageKey };
 }
 
@@ -123,7 +122,7 @@ const SAFE_KEY = /^[0-9a-f]{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 /** Xóa byte khi không còn bản ghi nào trỏ cùng khóa lưu. */
 export async function removeStoredFile(storageKey: string): Promise<void> {
   if (!SAFE_KEY.test(storageKey)) return;
-  await rm(join(uploadDir(), storageKey), { force: true });
+  await fileStore().remove(storageKey); // SX-12b
   try {
     await rm(thumbnailStoragePath(storageKey), { force: true });
   } catch {

@@ -8,8 +8,6 @@
 // - Không gắn `@ExternalAllowed` trên bất kỳ đường dẫn nào: tài khoản ngoài bị chặn từ cổng AuthGuard (403 — B.9 số 7).
 
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -27,7 +25,7 @@ import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
 import { isPermission, type Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zUuid } from '../common/validation.js';
@@ -44,6 +42,7 @@ import { buildReportExcel, REPORT_XLSX_MIME } from './report-excel.js';
 import { writeLayoutXlsx } from './report-layout-excel.js';
 import { attachScreenLayout, sanitizeLayout } from './report-layout.js';
 import { REPORT_GROUPS, type ReportDefinition, type ReportGroupCode } from './report-types.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const GROUP_CODES = new Set<string>(REPORT_GROUPS.map((g) => g.ma));
 
@@ -251,7 +250,7 @@ export class ReportsController {
     const { run } = await this.loadSavedRunForUser(me, id);
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), run.storageKey));
+      content = await readStoredFile(run.storageKey);
     } catch {
       throw new NotFoundException('Không tìm thấy tệp Excel đã lưu trong kho lưu trữ.');
     }
@@ -376,8 +375,7 @@ export class ReportsController {
 
     const hash = sha256(buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), buffer);
+    await storeFile(storageKey, buffer); // SX-12b
 
     const stamp = result.chayLuc.toISOString().slice(0, 10);
     const fileName = `bao-cao-${report.ma.toLowerCase()}-${stamp}.xlsx`;

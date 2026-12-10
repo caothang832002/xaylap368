@@ -12,8 +12,6 @@
 //   - Hạn chia sẻ: bắt buộc, không quá khoHoSo.chiaSeToiDaNgay (cấu hình M28, mặc định 30 ngày) — dùng chung hàm kiểm hạn của M28-8.
 //   - Lưu vết ai xem: mỗi lần tài khoản ngoài mở album, xem, tải một ảnh → một dòng AccessLog nhóm ALBUM_ANH_CHIA_SE_NGOAI (kèm albumId,
 //     chiaSeId, ảnh) và tăng số lần mở. Chia sẻ, thu hồi, thêm bớt ảnh ghi writeAudit.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -31,7 +29,7 @@ import {
 import { z } from 'zod';
 import { BEN_GIAM_SAT, ExternalAllowed } from '../access/external-access.js';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
@@ -42,6 +40,7 @@ import { shareActive, shareExpiryProblem } from '../doc-store/share.controller.j
 import type { Prisma } from '../generated/prisma/client.js';
 import { nextVietnamDay, vietnamDayStart } from '../overview/field-photos.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 /** Loại ảnh đưa vào album được. */
 export const ALBUM_SOURCE_TYPES = ['ANH_360', 'ANH_HIEN_TRUONG'] as const;
@@ -230,7 +229,7 @@ export class PhotoAlbumController {
   }
 
   private async readPhoto(photo: ResolvedPhoto): Promise<{ bytes: Buffer; type: string }> {
-    const bytes = await readFile(join(uploadDir(), photo.storageKey)).catch(() => null);
+    const bytes = await readStoredFile(photo.storageKey).catch(() => null);
     if (!bytes) throw new NotFoundException('Không tìm thấy tệp ảnh.');
     if (photo.sha256 && sha256(bytes) !== photo.sha256) throw new InternalServerErrorException('Tệp lưu trữ không khớp mã băm (lỗi toàn vẹn) — báo quản trị.');
     const kind = detectContent(bytes);

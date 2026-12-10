@@ -9,13 +9,11 @@
 // - PL-57, PL-61: chỉ cảnh báo (tham số trống thì ghi "chưa có tham số"); không bao giờ chặn lưu.
 // - Mẫu in: chỗ cắm theo cấu hình nhanSu.mauInHopDong; phần mềm KHÔNG soạn nội dung mẫu, chỉ trả trang tóm tắt.
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zMoney, zUuid } from '../common/validation.js';
@@ -46,6 +44,7 @@ import {
   type JobGroupValue,
   type RuleEvaluation,
 } from './labor-contract-calc.js';
+import { storeFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 /** Nhóm tệp của bản ký hợp đồng, phụ lục (tệp nằm trong EmployeeFile, tải qua nhan-vien/tep/:fileId có nhật ký truy cập). */
@@ -414,8 +413,7 @@ export class LaborContractsController {
     }
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
     const row = await this.prisma.$transaction(async (tx) => {
       const created = await tx.employeeFile.create({

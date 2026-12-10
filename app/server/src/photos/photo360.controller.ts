@@ -1,11 +1,8 @@
 // docs/71: ảnh 360 equirectangular đặt tay lên phiên bản bản vẽ, xem và so cùng một điểm qua các ngày.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
@@ -13,6 +10,7 @@ import { detectContent } from '../doc-store/file-check.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { spotKeyOf } from './equirect.js';
 import { photoView, storePhotoFile } from './photo-file.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 30 * 1024 * 1024;
 
@@ -110,7 +108,7 @@ export class Photo360Controller {
   async file(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
     const row = await this.photoOr404(scoped, id);
-    const bytes = await readFile(join(uploadDir(), row.storageKey));
+    const bytes = await readStoredFile(row.storageKey);
     const type = detectContent(bytes) === 'PNG' ? 'image/png' : 'image/jpeg';
     return new StreamableFile(bytes, { type, disposition: 'inline; filename="anh-360.jpg"' });
   }

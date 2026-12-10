@@ -5,8 +5,6 @@
 // - Biến động ToolMovement CHỈ sinh khi phiếu chuyển sang HOAN_TAT.
 // - Thu hồi: từ người/tổ về kho/dự án; ghi tình trạng nhận lại — nếu HONG sinh biến động BAO_HONG kèm biên bản hỏng nháp.
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -25,7 +23,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { MAX_BYTES, registerAttachable, sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { MAX_BYTES, registerAttachable, sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -49,6 +47,7 @@ import {
   toolIncidentView,
   toolIssueSlipView,
 } from './tool-queries.js';
+import { storeFile } from '../attachments/file-store.js';
 
 const RETURN_CONDITIONS = ['TOT', 'CAN_SUA', 'HONG'] as const;
 const SIGN_METHODS = ['XAC_NHAN_TREN_UNG_DUNG', 'ANH_CHU_KY', 'DOI_TRUONG_XAC_NHAN_HO'] as const;
@@ -323,9 +322,7 @@ export class ToolIssuesController {
 
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    const dir = join(uploadDir(), hash.slice(0, 2));
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
 
     const result = await this.prisma.$transaction(async (tx) => {

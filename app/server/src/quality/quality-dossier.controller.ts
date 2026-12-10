@@ -7,13 +7,11 @@
 //   khi gói lớn (M27 cũng chưa có). Mỗi lần tải ghi AccessLog XUAT_NHAY_CAM nhóm HO_SO_CHAT_LUONG.
 // - Chỉ người trong công ty có CHAT_LUONG_XEM ở dự án (tài khoản ngoài bị chặn ở cổng: không gắn @ExternalAllowed). Mọi truy vấn đi qua
 //   lớp lọc phạm vi dự án, nên gói chỉ gồm bản ghi người tải xem được.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Controller, Get, NotFoundException, Param, PayloadTooLargeException, Query, StreamableFile } from '@nestjs/common';
 import JSZip from 'jszip';
 import { AccessLogService } from '../access/access-log.service.js';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeTableXlsx, type ExportColumn } from '../boq/excel.js';
 import { zUuid } from '../common/validation.js';
@@ -27,6 +25,7 @@ import {
 import { QualityPlansController } from './quality-plans.controller.js';
 // Nguồn việc trang Hôm nay của chất lượng (đăng ký khi nạp bộ điều khiển này).
 import './quality-sources.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 /** Giới hạn tổng dung lượng tệp của một gói (byte). Vượt thì từ chối, đề nghị chọn ít hạng mục hơn. */
 export const QUALITY_BUNDLE_MAX_BYTES = 300 * 1024 * 1024;
@@ -160,7 +159,7 @@ export class QualityDossierController {
         for (const a of files) {
           const path = `${dir}/${uniqueName(safeFileName(a.fileName), usedNames)}`;
           try {
-            const content = await readFile(join(uploadDir(), a.storageKey));
+            const content = await readStoredFile(a.storageKey);
             if (sha256(content) !== a.sha256) throw new Error('sai mã băm');
             zip.file(path, content, { date: now });
             fileCount += 1;

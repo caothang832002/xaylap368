@@ -3,13 +3,10 @@
 // Không thêm quyền mới: theo dõi và xác nhận dành cho mọi tài khoản nội bộ xem được dự án; xem người theo dõi, danh sách chưa xác nhận
 // dành cho người có BAN_VE_DUYET (giám đốc dự án, chỉ huy trưởng). Tài khoản ngoài không dùng các đường dẫn này.
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -19,6 +16,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { DRAWING_ATTACHMENT } from './completion-queries.js';
 import { drawingConfig, USE_STATUS_LABELS } from './drawing-tracking.js';
 import { canViewOnline, CDE_SETTING_KEY, cdeConfigFrom, DRAWING_RECIPIENT_ROLE_CHOICES, DRAWING_SETTING_KEY, drawingConfigFrom, drawingUseStatus, isDwgLike, type DrawingUseStatus } from './records-calc.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 const ConfigInput = z.object({
   nguoiNhanMacDinh: z.array(z.enum(DRAWING_RECIPIENT_ROLE_CHOICES)).max(DRAWING_RECIPIENT_ROLE_CHOICES.length),
@@ -319,7 +317,7 @@ export class DrawingTrackingController {
   private async readVerified(file: { sha256: string; storageKey: string }): Promise<Buffer> {
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), file.storageKey));
+      content = await readStoredFile(file.storageKey);
     } catch {
       throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
     }

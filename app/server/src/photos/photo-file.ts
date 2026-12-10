@@ -1,9 +1,8 @@
 // docs/71 và docs/73: lưu tệp ảnh 360 và dạng trả về dùng chung cho ảnh đặt tay và điểm chụp cố định.
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { imageSize, ratioNote } from './equirect.js';
+import { storeFile } from '../attachments/file-store.js';
 
 export interface PhotoRow {
   id: string;
@@ -49,8 +48,7 @@ export async function storePhotoFile(buffer: Buffer, originalName: string) {
   const size = imageSize(buffer);
   const hash = sha256(buffer);
   const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-  await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-  await writeFile(join(uploadDir(), storageKey), buffer);
+  await storeFile(storageKey, buffer); // SX-12b
   return {
     storageKey,
     sha256: hash,

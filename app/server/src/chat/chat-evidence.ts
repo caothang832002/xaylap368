@@ -2,11 +2,9 @@
 // Bản chụp bất biến có mã băm. Tệp trỏ cùng byte (cùng sha256 và storageKey) sau khi đối chiếu mã băm trên đĩa.
 // Không tự tạo nhật ký, tồn tại, thay đổi. Lập mới chỉ trả nội dung điền sẵn.
 // Giờ máy chủ: chứng cứ nội bộ CHUA-DOI-CHIEU (PL-16). Không bật quy tắc CHAN.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { can, inProjectSet, projectsWith, type ProjectSet, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { requirePermission } from '../common/guards.js';
 import { writeAudit } from '../common/audit.js';
 import { confidentialityWhere, loadDocAccess } from '../doc-store/access.js';
@@ -22,6 +20,7 @@ import {
   CLOCK_LABEL, evidenceCreatePath, evidenceTimelineNote, formatServerTimeVn, hashEvidenceSnapshot, isEvidenceTarget, LEGAL_VALUE, MAX_EVIDENCE_MESSAGES, TARGET_LABEL,
   type EvidenceTarget,
 } from './chat-evidence-snapshot.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 const TX = { timeout: 20_000, maxWait: 20_000 };
 const NOT_IN_CONVERSATION = 'Bạn không ở trong cuộc trò chuyện này.';
@@ -223,7 +222,7 @@ async function filesOf(db: Db, messageIds: string[]): Promise<Map<string, Messag
 async function verifyFile(file: MessageFile): Promise<void> {
   let content: Buffer;
   try {
-    content = await readFile(join(uploadDir(), file.storageKey));
+    content = await readStoredFile(file.storageKey);
   } catch {
     throw new BadRequestException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
   }

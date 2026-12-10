@@ -5,15 +5,14 @@
 // - Chưa cài tiến trình mô hình (cấu hình tắt hoặc không có địa chỉ) hoặc chức năng AI bị tắt: việc nằm chờ, không đốt số lần thử.
 // - PDF còn đang trích chữ (M28-6) thì chờ để mô hình có chữ của bản scan.
 // - `external` luôn false: chỉ dùng tiến trình trên chính máy chủ (kiểm ở cấu hình và nhà cung cấp).
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { sha256, uploadDir } from '../../attachments/attachments.controller.js';
+import { sha256 } from '../../attachments/attachments.controller.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { inBigJobWindow } from '../text-extract/config.js';
 import { extensionOf, MAX_EMBED_ATTEMPTS, mediaKindOf, timTheoNghiaConfig, type TimTheoNghiaConfig } from './config.js';
 import { createLocalEmbeddingProvider, normalizeVector, type EmbeddingProvider } from './provider.js';
+import { readStoredFile } from '../../attachments/file-store.js';
 
 export const SEMANTIC_FEATURE = 'KHO_HO_SO_TIM_THEO_NGHIA';
 export const DOC_VERSION_ENTITY = 'ProjectDocumentVersion';
@@ -155,7 +154,7 @@ async function runJob(
         return 'WAIT';
       }
     }
-    const content = await readFile(join(uploadDir(), attachment.storageKey));
+    const content = await readStoredFile(attachment.storageKey);
     if (sha256(content) !== attachment.sha256) throw new Error('Tệp lệch mã băm — không lập chỉ mục tệp có thể đã bị thay đổi.');
     const textPages = kind === 'TRANG'
       ? await prisma.fileTextPage.findMany({ where: { attachmentId: attachment.id }, select: { pageNumber: true, text: true }, orderBy: { pageNumber: 'asc' } })

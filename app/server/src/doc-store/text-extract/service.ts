@@ -5,12 +5,10 @@
 // - OCR chưa cấu hình (docPhieu.dichVuOcr trống) hoặc dịch vụ khai là "ngoài": bỏ qua OCR, không lỗi, tài liệu vẫn tìm theo mô tả.
 // - `external` luôn false: tài liệu kho không gửi ra dịch vụ ngoài kể cả khi dự án cho phép (TC-PL-016).
 // - Số, ngày, trích yếu chỉ thành BẢN NHÁP (AiProposal), không tự ghi vào tài liệu (TC-PL-015).
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { DOC_PHIEU_SETTING_KEY, mergeDocPhieuConfig } from '../../ai/document-extract.js';
 import { resolveDocumentReader, type DocumentReader } from '../../ai/document-reader.js';
-import { sha256, uploadDir } from '../../attachments/attachments.controller.js';
+import { sha256 } from '../../attachments/attachments.controller.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { DocTextStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -28,6 +26,7 @@ import {
   type ExtractedPage,
 } from './extractors.js';
 import { extractDocumentInfo } from './info-extract.js';
+import { readStoredFile } from '../../attachments/file-store.js';
 
 export const OCR_FEATURE = 'KHO_HO_SO_NHAN_DANG_CHU';
 export const INFO_FEATURE = 'KHO_HO_SO_TRICH_THONG_TIN';
@@ -222,7 +221,7 @@ async function runJob(prisma: PrismaService, jobId: string, config: TrichChuConf
   try {
     if (!attachment) throw new Error('Tệp đính kèm không còn.');
     await setDocumentText(prisma, doc?.documentId, 'DANG_XU_LY');
-    const content = await readFile(join(uploadDir(), attachment.storageKey));
+    const content = await readStoredFile(attachment.storageKey);
     if (sha256(content) !== attachment.sha256) throw new Error('Tệp lệch mã băm — không trích chữ từ tệp có thể đã bị thay đổi.');
     const reader = methodForFile(attachment.fileName) === 'WORD' || methodForFile(attachment.fileName) === 'EXCEL' ? null : await storeOcrReader(prisma);
     const outcome = await extractFile({ fileName: attachment.fileName, content }, { config, reader, now });

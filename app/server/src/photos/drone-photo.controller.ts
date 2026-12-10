@@ -1,8 +1,6 @@
 // SX-11 (docs/73): nhận ảnh flycam, ảnh toàn tuyến theo đợt, gắn lý trình và ngày, so hai đợt cho công trình tuyến dài.
 // Quyền: ai xem được dự án thì xem đợt, xem ảnh và so hai đợt; lập/sửa/xóa đợt và tải/sửa/xóa ảnh cần BAN_VE_SUA hoặc TIEN_DO_SUA.
 // Tài khoản ngoài đóng theo mặc định (không gắn @ExternalAllowed).
-import { readFile, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -24,7 +22,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
@@ -45,6 +43,7 @@ import {
   type DronePhotoKindValue,
 } from './drone-survey.js';
 import { storePhotoFile } from './photo-file.js';
+import { deleteStoredFile, readStoredFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 30 * 1024 * 1024;
 const BATCH_LIMIT = 200;
@@ -360,7 +359,7 @@ export class DronePhotoController {
       before: { ten: batch.name, ngayChup: dayText(batch.capturedOn), soAnh: photos.length },
     });
     for (const p of photos) {
-      await unlink(join(uploadDir(), p.storageKey)).catch(() => undefined);
+      await deleteStoredFile(p.storageKey).catch(() => undefined); // SX-12b
     }
     return { ok: true };
   }
@@ -490,7 +489,7 @@ export class DronePhotoController {
       userId: me.userId,
       before: { dotId: photo.batchId, loai: photo.kind, lyTrinhTuM: photo.chainageFromM, tep: photo.fileName },
     });
-    await unlink(join(uploadDir(), photo.storageKey)).catch(() => undefined);
+    await deleteStoredFile(photo.storageKey).catch(() => undefined); // SX-12b
     return { ok: true };
   }
 
@@ -498,7 +497,7 @@ export class DronePhotoController {
   async file(@CurrentUser() me: UserContext, @Param('photoId') photoId: string): Promise<StreamableFile> {
     const scoped = this.prisma.forUser(me);
     const row = await this.photoOr404(scoped, photoId);
-    const bytes = await readFile(join(uploadDir(), row.storageKey)).catch(() => null);
+    const bytes = await readStoredFile(row.storageKey).catch(() => null);
     if (!bytes) throw new NotFoundException('Không tìm thấy tệp ảnh.');
     if (sha256(bytes) !== row.sha256) {
       throw new InternalServerErrorException('Tệp ảnh không khớp mã băm (lỗi toàn vẹn) — báo quản trị.');

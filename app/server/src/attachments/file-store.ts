@@ -5,7 +5,8 @@
 // - Khóa truy cập CHỈ lấy từ biến môi trường của máy chủ (S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY), không vào kho mã, không vào CSDL,
 //   không trả qua API, không ghi nhật ký.
 // - Không thêm thư viện: ký yêu cầu theo chuẩn AWS Signature Version 4 bằng node:crypto, gửi bằng fetch có sẵn của Node.
-// Phần còn lại (các phân hệ khác còn đọc, ghi thẳng UPLOAD_DIR; chép tệp cũ sang S3; màn hình Quản trị) là việc SX-12b ở docs/01.
+// SX-12b: mọi phân hệ đọc, ghi, xóa tệp qua fileStore() (hoặc storeFile/readStoredFile/deleteStoredFile bên dưới); chép tệp cũ sang S3:
+// copyLocalFilesToS3 (lệnh luu-tep-cli.ts); màn hình Quản trị → Lưu tệp. Riêng ảnh thu nhỏ (thu-nho/) là bản suy ra, chỉ để ở thư mục.
 import { createHash, createHmac } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -189,6 +190,15 @@ export class S3ObjectClient {
     return Buffer.from(await res.arrayBuffer());
   }
 
+  /** SX-12b: có đối tượng hay chưa (HEAD), dùng khi chép tệp cũ để không chép trùng. */
+  async exists(key: string): Promise<boolean> {
+    const res = await this.send('HEAD', key);
+    await res.arrayBuffer().catch(() => undefined);
+    if (res.status === 404) return false;
+    if (!res.ok) throw new S3Error(res.status, '');
+    return true;
+  }
+
   async remove(key: string): Promise<void> {
     const res = await this.send('DELETE', key);
     // S3 trả 204 cả khi không có đối tượng; một số kho trả 404 — đều coi là đã xóa.
@@ -360,4 +370,109 @@ export async function probeFileStore(key: string): Promise<{ dat: boolean; thoiG
     const msg = err instanceof S3Error ? err.message : 'Không kết nối được kho S3 (sai địa chỉ, cổng, hoặc kho không chạy).';
     return { dat: false, thoiGianMs: Date.now() - started, loi: msg };
   }
+}
+
+// ---------------------------------------------------------------- SX-12b: hàm dùng chung cho các phân hệ
+
+/** Ghi tệp theo kho đang cấu hình (thay cho mkdir + writeFile vào UPLOAD_DIR). */
+export async function storeFile(key: string, data: Buffer, contentType?: string): Promise<void> {
+  await fileStore().put(key, data, contentType);
+}
+
+/**
+ * Đọc tệp theo kho đang cấu hình (thay cho readFile(join(UPLOAD_DIR, khóa))). Không có tệp (hoặc khóa lạ) thì ném lỗi mã ENOENT
+ * như readFile để các chỗ gọi cũ giữ nguyên cách báo "tệp không còn trên máy chủ".
+ */
+export async function readStoredFile(key: string): Promise<Buffer> {
+  let content: Buffer | null = null;
+  try {
+    assertStorageKey(key);
+  } catch {
+    throw Object.assign(new Error('Không tìm thấy tệp.'), { code: 'ENOENT' });
+  }
+  content = await fileStore().get(key);
+  if (!content) throw Object.assign(new Error('Không tìm thấy tệp.'), { code: 'ENOENT' });
+  return content;
+}
+
+/** Xóa tệp ở mọi nơi đang lưu (không có thì thôi). Khóa lạ thì bỏ qua. */
+export async function deleteStoredFile(key: string): Promise<void> {
+  try {
+    assertStorageKey(key);
+  } catch {
+    return;
+  }
+  await fileStore().remove(key);
+}
+
+// ---------------------------------------------------------------- SX-12b: chép tệp cũ ở thư mục lên S3
+
+export interface CopyProgress {
+  /** Khóa cuối cùng đã xử lý (theo thứ tự tên), để chạy lại thì đi tiếp. */
+  lastKey: string | null;
+  scanned: number;
+  copied: number;
+  skipped: number;
+  failed: number;
+  errors: { key: string; loi: string }[];
+  done: boolean;
+}
+
+async function listLocalKeys(root: string): Promise<string[]> {
+  const { readdir } = await import('node:fs/promises');
+  const out: string[] = [];
+  const walk = async (rel: string) => {
+    const entries = await readdir(join(root, rel), { withFileTypes: true }).catch(() => []);
+    for (const e of entries) {
+      const child = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        // Ảnh thu nhỏ là bản suy ra (tạo lại được), tệp thử kết nối là tạm: không chép.
+        if (!rel && (e.name === 'thu-nho' || e.name === '_kiem-tra')) continue;
+        await walk(child);
+      } else if (e.isFile()) {
+        try {
+          assertStorageKey(child);
+          out.push(child);
+        } catch {
+          /* tên lạ (tệp tạm, tệp hệ thống) không phải tệp ứng dụng: bỏ qua */
+        }
+      }
+    }
+  };
+  await walk('');
+  return out.sort();
+}
+
+/**
+ * Chép tệp đang có ở thư mục UPLOAD_DIR lên kho S3 theo lô. Tệp đã có trên S3 thì bỏ qua (chạy lại không chép trùng).
+ * Đi theo thứ tự tên; `from` là khóa cuối của lần trước. Trả tiến độ để ghi ra tệp, chạy lần sau tiếp tục.
+ */
+export async function copyLocalFilesToS3(
+  client: S3ObjectClient,
+  opts: { from?: string | null; batchSize?: number; maxFiles?: number; onBatch?: (p: CopyProgress) => void | Promise<void> } = {},
+): Promise<CopyProgress> {
+  const batchSize = Math.max(1, Math.min(opts.batchSize ?? 50, 500));
+  const root = uploadDir();
+  const keys = (await listLocalKeys(root)).filter((k) => !opts.from || k > opts.from);
+  const limit = opts.maxFiles && opts.maxFiles > 0 ? Math.min(opts.maxFiles, keys.length) : keys.length;
+  const p: CopyProgress = { lastKey: opts.from ?? null, scanned: 0, copied: 0, skipped: 0, failed: 0, errors: [], done: false };
+  for (let i = 0; i < limit; i += batchSize) {
+    for (const key of keys.slice(i, Math.min(i + batchSize, limit))) {
+      p.scanned += 1;
+      try {
+        if (await client.exists(key)) p.skipped += 1;
+        else {
+          await client.put(key, await readFile(join(root, key)));
+          p.copied += 1;
+        }
+      } catch (err) {
+        p.failed += 1;
+        if (p.errors.length < 100) p.errors.push({ key, loi: err instanceof S3Error ? err.message : 'Không kết nối được kho S3 hoặc không đọc được tệp.' });
+      }
+      p.lastKey = key;
+    }
+    await opts.onBatch?.({ ...p, errors: [...p.errors] });
+  }
+  p.done = limit === keys.length;
+  return p;
 }

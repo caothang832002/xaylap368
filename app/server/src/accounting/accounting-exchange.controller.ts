@@ -8,13 +8,11 @@
 //   TOÀN CÔNG TY (nhật ký giao tiếp là của cả công ty); chọn chứng từ vẫn qua lớp lọc phạm vi. Dòng kết quả lỗi không chặn các dòng khác
 //   (kết quả "có lỗi", phát lại được); tệp không đọc được thì không ghi gì (kết quả "lỗi").
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { accountingConnector, type AccountingConnector } from '../cashflow/accounting-connector.js';
 import { writeAudit } from '../common/audit.js';
@@ -23,6 +21,7 @@ import { parseInput, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { exchangeOutcome, planResultRow, voucherExportLines, voucherExportRow } from './accounting-calc.js';
+import { readStoredFile, storeFile as putStoredFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const EXPORTABLE = ['CHO_XUAT', 'DA_XUAT', 'DA_HACH_TOAN', 'CAN_HUY'] as const;
@@ -59,8 +58,7 @@ function exchangeView(x: ExchangeRow) {
 async function storeFile(content: Buffer) {
   const hash = sha256(content);
   const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-  await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-  await writeFile(join(uploadDir(), storageKey), content);
+  await putStoredFile(storageKey, content); // SX-12b
   return { hash, storageKey };
 }
 
@@ -202,7 +200,7 @@ export class AccountingExchangeController {
     if (!x) throw new NotFoundException('Không tìm thấy lần giao tiếp.');
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), x.storageKey));
+      content = await readStoredFile(x.storageKey);
     } catch {
       throw new NotFoundException('Không còn tệp của lần giao tiếp này trên máy chủ.');
     }
@@ -223,7 +221,7 @@ export class AccountingExchangeController {
     if (x.direction === 'NHAP') {
       let content: Buffer;
       try {
-        content = await readFile(join(uploadDir(), x.storageKey));
+        content = await readStoredFile(x.storageKey);
       } catch {
         throw new BadRequestException('Không còn tệp của lần giao tiếp này trên máy chủ để phát lại.');
       }

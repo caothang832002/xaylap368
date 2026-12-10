@@ -1,9 +1,6 @@
 // M24-2 (docs/57 mục 4.6, 4.7; kiểm thử số 13, 14): hai tiến trình định kỳ — mất nhịp / mất tín hiệu và thời hạn lưu ảnh.
 // Chạy theo giờ trong tiến trình máy chủ (CameraJobsService) hoặc theo yêu cầu của quản trị camera (POST /camera/tien-trinh).
-import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Controller, ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit, Post } from '@nestjs/common';
-import { uploadDir } from '../attachments/attachments.controller.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -11,6 +8,7 @@ import { aggregatePending } from './camera-aggregate.js';
 import { cameraConfig, type CameraConfig } from './camera-config.js';
 import { clockMinutes, reconcileDay, reconcileRecent } from './camera-reconcile.js';
 import { observationStatusByEvent, transferSafetyEvents } from './camera-safety.js';
+import { deleteStoredFile } from '../attachments/file-store.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000;
 const DAY_MS = 86_400_000;
@@ -131,7 +129,7 @@ export async function applyCameraRetention(prisma: PrismaService, now: Date, con
       await prisma.attachment.delete({ where: { id: photo.id } });
       result.anhDaXoa += 1;
       if (shared === 0) {
-        await rm(join(uploadDir(), photo.storageKey), { force: true });
+        await deleteStoredFile(photo.storageKey); // SX-12b
         result.tepDaXoa += 1;
       }
     }

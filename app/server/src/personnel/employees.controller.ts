@@ -7,14 +7,12 @@
 //   HO_SO_NHAN_SU nên mỗi lần xem có dòng nhật ký truy cập); sửa ghi nhật ký truy cập riêng; vết sửa chỉ ghi TÊN trường đổi, không ghi giá trị.
 // CHUA-DOI-CHIEU: PL-17 chưa đối chiếu văn bản gốc (docs/10).
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { onEmployeePlacementChanged } from '../chat/chat-groups.js';
 import { writeAudit } from '../common/audit.js';
@@ -30,6 +28,7 @@ import { contractEnd, termsAt } from './labor-contract-calc.js';
 import { canSeeDecisionFiles } from './employee-files.js';
 import { NHAN_SU_SETTING_KEY, nhanSuConfig, nhanSuConfigFrom } from './hr-config.js';
 import { PRIVATE_FIELDS, privateAccess, privateView, type PrivateKey } from './hr-privacy.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const enumOf = <T extends Record<string, string>>(e: T) => z.enum(Object.values(e) as [T[keyof T], ...T[keyof T][]]);
@@ -425,8 +424,7 @@ export class EmployeesController {
     if (typeof nhom !== 'string' || !groups.some((g) => g.ma === nhom)) throw new BadRequestException(`Phải chọn nhóm tệp: ${groups.map((g) => g.ten).join(', ')}.`);
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
     const row = await this.prisma.$transaction(async (tx) => {
       const created = await tx.employeeFile.create({ data: { employeeId: id, fileGroup: nhom, fileName, mimeType: file.mimetype || 'application/octet-stream', size: file.size, sha256: hash, storageKey, uploadedById: me.userId } });
@@ -449,7 +447,7 @@ export class EmployeesController {
     this.denyExternal(me);
     const row = zUuid.safeParse(fileId).success ? await this.prisma.employeeFile.findUnique({ where: { id: fileId }, include: { employee: { select: { userId: true } } } }) : null;
     if (!row || !(this.canViewAll(me) || row.employee.userId === me.userId || (await this.canSeeAssignmentFile(me, row)))) throw new NotFoundException('Không tìm thấy tệp.');
-    const content = await readFile(join(uploadDir(), row.storageKey));
+    const content = await readStoredFile(row.storageKey);
     if (sha256(content) !== row.sha256) throw new ConflictException('Tệp trên máy chủ không khớp mã băm đã lưu.');
     return new StreamableFile(content, { type: row.mimeType, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(row.fileName)}` });
   }

@@ -5,8 +5,6 @@
 // - Tệp lưu như tệp đính kèm thường (UPLOAD_DIR, mã băm SHA-256) nhưng là tệp riêng: không tải được qua /tep chung (PRIVATE_FILE_OWNERS).
 // - Ảnh chụp màn hình có thể chứa dữ liệu cá nhân của người khác (PL-17): chỉ người gửi và đội hỗ trợ mở được tệp.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -25,7 +23,7 @@ import {
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zUuid } from '../common/validation.js';
@@ -50,6 +48,7 @@ import {
   type Priority,
 } from './feedback-rules.js';
 import { computeSla } from './feedback-sla.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 /** Loại đối tượng của tệp trong bảng Attachment. Cả hai đều là tệp riêng (attachments.controller.ts PRIVATE_FILE_OWNERS). */
 export const FEEDBACK_FILE_TYPE = 'GopY';
@@ -328,7 +327,7 @@ export class FeedbackController {
       belongs = msg?.feedbackId === row.id && (handler || !msg.internal);
     }
     if (!file || !belongs) throw new NotFoundException('Không tìm thấy tệp.');
-    const content = await readFile(join(uploadDir(), file.storageKey));
+    const content = await readStoredFile(file.storageKey);
     return new StreamableFile(content, {
       type: file.mimeType,
       disposition: `${file.mimeType.startsWith('image/') || file.mimeType.startsWith('video/') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
@@ -386,8 +385,7 @@ export class FeedbackController {
     for (const f of files) {
       const hash = sha256(f.buffer);
       const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-      await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-      await writeFile(join(uploadDir(), storageKey), f.buffer);
+      await storeFile(storageKey, f.buffer); // SX-12b
       out.push({ fileName: f.fileName, mimeType: f.mimeType, size: f.buffer.length, hash, storageKey });
     }
     return out;

@@ -14,8 +14,6 @@
 // kho, sổ văn thư, tìm hồ sơ vẫn đóng với họ. Lớp 2 (lọc dòng): chỉ dòng DocumentShare của chính họ, còn hạn, chưa thu hồi; sai một điều → 403.
 // Mỗi lần mở, tải: ghi AccessLog nhóm HO_SO_CHIA_SE_NGOAI kèm mã tài liệu và tăng số lần mở.
 // Thao tác chia sẻ, thu hồi ghi writeAudit (docs/61 mục 4.10). Chưa có: thông báo M7-2 "chia sẻ sắp hết hạn" (mục 4.11) — để việc sau.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -32,7 +30,7 @@ import {
 import { z } from 'zod';
 import { BEN_THI_CONG_NGOAI, ExternalAllowed } from '../access/external-access.js';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zUuid } from '../common/validation.js';
@@ -42,6 +40,7 @@ import { descendantIds } from '../dossiers/zip.js';
 import { documentVisibility, foldersOfScope, loadDocAccess, visibleStoreFolders } from './access.js';
 import { generalConfig } from './config.js';
 import { pickablePeople } from './people.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SHARE_DENIED = 'Chia sẻ không còn hiệu lực (đã hết hạn, đã thu hồi) hoặc không dành cho bạn.';
@@ -325,7 +324,7 @@ export class DocShareController {
     if (document.disposalStatus === 'DA_HUY_TEP') throw new BadRequestException('Tệp đã hủy theo biên bản.');
     const file = await this.prisma.attachment.findFirst({ where: { entityType: 'ProjectDocumentVersion', entityId: versionId } });
     if (!file) throw new NotFoundException('Không tìm thấy tệp.');
-    const bytes = await readFile(join(uploadDir(), file.storageKey)).catch(() => null);
+    const bytes = await readStoredFile(file.storageKey).catch(() => null);
     if (!bytes || sha256(bytes) !== file.sha256) throw new InternalServerErrorException('Tệp lưu trữ không khớp mã băm (lỗi toàn vẹn) — báo quản trị.');
     await this.opened(
       me, row, inline ? 'XEM_NHAY_CAM' : 'XUAT_NHAY_CAM', `/api/kho-ho-so/duoc-chia-se/${row.id}/phien-ban/${versionId}/tep`,

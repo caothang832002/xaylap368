@@ -11,8 +11,7 @@
 //   Không qua đường dẫn tệp chung `/tep` (vẫn đóng với nhà cung cấp); phòng vật tư tải tệp như cũ qua `/tep/:id`.
 // Phạm vi mặc định do phiên tự động đặt, chờ 368 chốt (docs/58 mục 9 điểm 11).
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { extname } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -31,7 +30,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { ExternalAllowed, externalFeatureOn } from '../access/external-access.js';
 import type { UserContext } from '../access/user-context.js';
-import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { MAX_BYTES, sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
@@ -42,6 +41,7 @@ import { isQuotationLate } from '../purchasing/quotation-calc.js';
 import { loadQuotationRequest } from '../purchasing/quotation-queries.js';
 import { receivedByOrderLine, scaled } from '../purchasing/purchasing-queries.js';
 import { paidByInvoice } from '../purchasing/supplier-queries.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 /** Trạng thái đơn mua nhà cung cấp được thấy: từ đã duyệt trở đi (không thấy nháp, chờ duyệt, đã hủy). */
 export const SUPPLIER_VISIBLE_ORDER_STATUSES = ['DA_DUYET', 'DA_DONG'] as const;
@@ -213,8 +213,7 @@ export class SupplierPortalController {
     const projectId = quotation.projectId ?? request.projectId ?? request.lines[0]?.projectId ?? null;
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const mimeType = file.mimetype || 'application/octet-stream';
     const row = await this.prisma.$transaction(async (tx) => {
       const attachment = await tx.attachment.create({
@@ -236,7 +235,7 @@ export class SupplierPortalController {
     if (!row || row.entityType !== 'Quotation' || row.entityId !== quotation.id) throw new NotFoundException('Không tìm thấy tệp.');
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), row.storageKey));
+      content = await readStoredFile(row.storageKey);
     } catch {
       throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
     }

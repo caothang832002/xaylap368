@@ -7,8 +7,6 @@
 // - Nhân sự, thiết bị đọc thẳng (không qua lớp lọc dự án) vì kho năng lực là của công ty; chỉ trả trường cần cho hồ sơ năng lực, bỏ người đã
 //   xử lý yêu cầu xóa dữ liệu cá nhân (PL-17). Xem, xuất có tên người: ghi nhật ký truy cập (sensitive-routes.ts, nhóm HO_SO_NHAN_SU).
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import ExcelJS from 'exceljs';
@@ -16,7 +14,7 @@ import JSZip from 'jszip';
 import { z } from 'zod';
 import { Prisma } from '../generated/prisma/client.js';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -45,6 +43,7 @@ import {
   type PersonSummary,
 } from './capability-calc.js';
 import { loadContractContexts, matchWorkType, type ContractContext } from './capability-from-project.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const OWNER_TYPES = ['ReferenceProject', 'CompanyCertificate', 'FinancialYear'] as const;
@@ -413,8 +412,7 @@ export class CapabilityController {
     if (!(await this.ownerExists(fields.doiTuong, fields.doiTuongId))) throw new NotFoundException('Không tìm thấy đối tượng cần đính kèm.');
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
     const row = await this.prisma.$transaction(async (tx) => {
       const created = await tx.capabilityFile.create({
@@ -800,7 +798,7 @@ export class CapabilityController {
     if (row.storageKey.includes('..') || row.storageKey.startsWith('/')) throw new BadRequestException('Đường dẫn tệp không hợp lệ.');
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), row.storageKey));
+      content = await readStoredFile(row.storageKey);
     } catch {
       throw new NotFoundException(`Không đọc được tệp ${row.fileName} trên máy chủ.`);
     }

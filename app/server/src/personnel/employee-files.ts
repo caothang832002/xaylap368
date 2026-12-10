@@ -2,13 +2,12 @@
 // tệp quyết định điều động và minh chứng công trình đã làm. Phiên tự động quyết dùng bảng tệp hồ sơ có sẵn thay vì nới Attachment (Attachment
 // thuộc lớp lọc dự án, bắt buộc projectId): tải về đi qua `nhan-vien/tep/:fileId` đã khai báo sensitive-routes.ts nhóm HO_SO_NHAN_SU.
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { writeAudit } from '../common/audit.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { storeFile } from '../attachments/file-store.js';
 
 export const EMPLOYEE_FILE_MAX_BYTES = 20 * 1024 * 1024;
 /** Nhóm tệp của quyết định điều động (cùng mã với nhóm "Quyết định" trong cấu hình nhanSu.nhomTep mặc định). */
@@ -33,8 +32,7 @@ export async function storeEmployeeFile(
   if (!file?.buffer) throw new BadRequestException('Chưa gửi tệp (trường "tep").');
   const hash = sha256(file.buffer);
   const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-  await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-  await writeFile(join(uploadDir(), storageKey), file.buffer);
+  await storeFile(storageKey, file.buffer); // SX-12b
   const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
   return db.$transaction(async (tx) => {
     const created = await tx.employeeFile.create({

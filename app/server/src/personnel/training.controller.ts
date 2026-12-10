@@ -23,12 +23,10 @@
 // - Gợi ý người học: từ đối tượng của dòng kế hoạch — danh sách người, cộng người theo chức danh và/hoặc đơn vị (gồm đơn vị con; ghi cả hai
 //   thì lấy giao), bỏ người đã nghỉ việc. Quyết định của luồng A: đặc tả không nói rõ cách kết hợp chức danh với đơn vị.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { chatFileName, inspectChatFile } from '../chat/chat-files.js';
 import { can, projectsWith, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -40,6 +38,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { currentLevels } from './competency-calc.js';
 import { nhanSuConfig } from './hr-config.js';
 import { planVersusActual, trainingCertificateExpiry, vnDay } from './training-calc.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const zText = (max: number) => z.string().trim().max(max).nullable().optional().transform((v) => (v ? v : null));
 const zCode = z.string().trim().regex(/^[A-Z0-9_.-]{1,40}$/, 'Mã chỉ gồm chữ in hoa không dấu, số, gạch dưới, gạch ngang, dấu chấm (tối đa 40 ký tự).');
@@ -343,8 +342,7 @@ export class TrainingController {
     if (!checked.ok) throw new BadRequestException(checked.message);
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const row = await this.prisma.$transaction(async (tx) => {
       const f = await tx.trainingSessionFile.create({ data: { sessionId: s.id, fileGroup: input.nhom, fileName, mimeType: checked.mimeType, size: file.buffer!.length, sha256: hash, storageKey, uploadedById: me.userId } });
       await writeAudit(tx, { entityType: 'TrainingSession', entityId: s.id, action: 'THEM_TEP', projectId: s.projectId, userId: me.userId, after: this.fileView(f) });
@@ -359,7 +357,7 @@ export class TrainingController {
     const row = await this.fileOr404(s.id, tepId);
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), row.storageKey));
+      content = await readStoredFile(row.storageKey);
     } catch {
       throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
     }

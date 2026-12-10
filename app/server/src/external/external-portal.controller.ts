@@ -7,15 +7,13 @@
 // - Đơn giá, thành tiền, số tổng: chỉ hiện khi dự án bật cờ "thầu phụ thấy đơn giá của chính hợp đồng mình" — che theo TỪNG HỢP
 //   ĐỒNG (src/access/redaction.ts), không theo dự án. Tắt cờ: thầu phụ vẫn thấy khối lượng, không thấy tiền.
 // Phạm vi mặc định do phiên tự động đặt, chờ 368 chốt (docs/46 mục "Ghi chú triển khai M8-6").
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Put, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
 import { EXTERNAL_FEATURES, EXTERNAL_ROLE_LABELS, ExternalAllowed, externalFeatureOn, featureFlagsOf, hasExternalRole, ownerReportsEnabled, SUB_VISIBLE_PAYMENT_STATUSES, type ExternalFeature } from '../access/external-access.js';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -24,6 +22,7 @@ import { getContractOr404 } from '../contracts/contracts.controller.js';
 import { suppliedVouchers } from '../payments/supplied-deductions.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { redactAutoSections, type AutoSectionsSnapshot } from '../work/periodic-report-metrics.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 const OwnerReportsSettingInput = z.object({ bat: z.boolean() });
 
@@ -384,7 +383,7 @@ export class ExternalPortalController {
     const report = await this.loadSentReportForOwner(me, id);
     const sentFile = report.sentFileId ? report.files.find((f) => f.id === report.sentFileId) ?? null : null;
     if (!sentFile) throw new NotFoundException('Báo cáo này chưa có tệp chụp lúc gửi.');
-    const content = await readFile(join(uploadDir(), sentFile.storageKey));
+    const content = await readStoredFile(sentFile.storageKey);
     if (sha256(content) !== sentFile.sha256) {
       throw new BadRequestException('Tệp báo cáo đã bị thay đổi so với lúc gửi (mã băm không khớp).');
     }

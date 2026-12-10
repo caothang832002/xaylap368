@@ -12,14 +12,12 @@
 //   của M9-3 (quyền VAT_TU_DE_XUAT, người lập là người kiểm). Không trình, không duyệt. Ô đọc kém (đỏ) phải được người kiểm chọn lại.
 //   Cảnh báo không chặn: thiếu định mức, vượt được phép dùng (cùng cách M9-3 STK-04), trùng ảnh. Đọc phiếu đề nghị cần DOC_PHIEU hoặc
 //   VAT_TU_DE_XUAT (chỉ huy trưởng lập đề xuất). Chức năng AI riêng DOC_DE_NGHI_VAT_TU trong sổ đăng ký AI.
-import { writeFile, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { MAX_BYTES, sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -41,6 +39,7 @@ import {
   type AliasLite, type DocWarning, type MaterialLite, type OrderLite, type PartnerLite, type RequisitionWarningLine, type WarningLine,
 } from './document-match.js';
 import { resolveDocumentReader, type DocumentReader, type OcrBlock } from './document-reader.js';
+import { storeFile } from '../attachments/file-store.js';
 
 /** Chức năng AI theo loại chứng từ (sổ đăng ký AI, docs/55 mục 4.7). Chưa rõ loại thì ghi theo phiếu giao. */
 export const DOC_FEATURE_OF: Record<DocumentKind, 'DOC_PHIEU_GIAO' | 'DOC_PHIEU_CAN' | 'DOC_HOA_DON' | 'DOC_DE_NGHI_VAT_TU'> = {
@@ -707,8 +706,7 @@ export class DocumentExtractionController {
   private async storeFile(tx: Tx, projectId: string, entityType: string, entityId: string, file: UploadedBlob, userId: string) {
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     return tx.attachment.create({
       data: { projectId, entityType, entityId, fileName: Buffer.from(file.originalname, 'latin1').toString('utf8'), mimeType: file.mimetype, size: file.size, sha256: hash, storageKey, uploadedById: userId },
     });

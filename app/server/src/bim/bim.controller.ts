@@ -3,14 +3,12 @@
 // VC-1c (docs/74; PL-85 CHUA-DOI-CHIEU; PL-07): mô hình có phiên bản theo chuỗi và ghi nhận duyệt theo văn bản như bản vẽ M6-2;
 //   vòng đời bốn trạng thái Đang soạn → Chia sẻ → Phát hành → Lưu trữ dùng lại hàm của VC-1 và cấu hình `vongDoiThongTin`.
 //   Chỉ bản Phát hành hiện hành của chuỗi mới "được dùng thi công". Không thêm quy tắc chặn pháp lý.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -22,6 +20,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { isIfcBytes, readIfcElements } from './ifc-elements.js';
 import { modelLifecycle, modelSelfApprovalBlocked, modelUseStatus, olderThanCurrent } from './model-lifecycle.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 40 * 1024 * 1024;
 const KINDS = ['TON_TAI', 'HOI_DAP'] as const;
@@ -103,8 +102,7 @@ export class BimController {
     const index = readIfcElements(text);
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const name = (input.ten || previous?.name || file.originalname || 'Mô hình').slice(0, 200);
     const id = randomUUID();
     const seriesId = previous ? seriesOf(previous) : id;
@@ -161,7 +159,7 @@ export class BimController {
   async file(@CurrentUser() me: UserContext, @Param('id') id: string) {
     const scoped = this.prisma.forUser(me);
     const model = await this.modelOr404(scoped, id);
-    const bytes = await readFile(join(uploadDir(), model.storageKey));
+    const bytes = await readStoredFile(model.storageKey);
     return new StreamableFile(bytes, { type: 'application/octet-stream', disposition: `attachment; filename="mo-hinh.ifc"` });
   }
 

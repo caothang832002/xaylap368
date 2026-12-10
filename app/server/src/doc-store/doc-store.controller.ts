@@ -7,8 +7,6 @@
 // kho công ty, đơn vị (store-zip.ts); nhánh dự án M27 dùng chung kiểm tệp, chống trùng, lưu một lần; mốc kết thúc dự án (lifecycle.ts). Chưa có: văn thư (M28-3, M28-4);
 // trích chữ (M28-6). M28-8: xem chi tiết, xem trực tuyến, tải tài liệu HAN_CHE/MAT ghi AccessLog HO_SO_MAT (access-log.ts); chia sẻ ra
 // ngoài ở share.controller.ts. Tài khoản ngoài không dùng được đường dẫn nào ở đây (chỉ đường dẫn kho-ho-so/duoc-chia-se của share.controller).
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -32,7 +30,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { PERMISSIONS } from '../access/permissions.js';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -79,6 +77,7 @@ import {
   type ConfigPart,
   type StoreTemplateNode,
 } from './config.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 const FOLDER_MISSING = 'Không tìm thấy thư mục.';
 const DOCUMENT_MISSING = 'Không tìm thấy tài liệu.';
@@ -902,7 +901,7 @@ export class DocStoreController {
     const file = await this.prisma.attachment.findFirst({ where: { entityType: 'ProjectDocumentVersion', entityId: version.id } });
     if (!file) throw new NotFoundException('Không tìm thấy tệp.');
     if (document.disposalStatus === 'DA_HUY_TEP') throw new BadRequestException('Tệp đã hủy theo biên bản; chỉ còn bản ghi và mã băm.');
-    const bytes = await readFile(join(uploadDir(), file.storageKey)).catch(() => null);
+    const bytes = await readStoredFile(file.storageKey).catch(() => null);
     if (!bytes || sha256(bytes) !== file.sha256) {
       // Lỗi toàn vẹn (docs/61 mục 4.3, như M22-6): ghi nhật ký truy cập rồi báo lỗi, không trả tệp.
       await this.prisma.accessLog.create({

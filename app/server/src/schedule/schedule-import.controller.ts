@@ -6,13 +6,11 @@
 // - Gợi ý gắn hạng mục và dòng BOQ theo mã, tên trùng: CHỈ gợi ý ở bước xem trước, người dùng tự gắn. Không dùng AI.
 // - Quyền: TIEN_DO_SUA để nhập; ai xem được dự án thì xuất được Excel (tệp không có số tiền nào).
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, Controller, Get, Param, Post, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { readWorkbook, UnsupportedFileError } from '../boq/excel.js';
 import { normalizeText } from '../boq/readers/text.js';
@@ -33,6 +31,7 @@ import { looksLikeMpp, looksLikeXer, MPP_REFUSAL, parseXer } from './xer-parser.
 import { cyclicNodes, planImport, type ExistingTask, type ImportPlan } from './schedule-import-plan.js';
 import { assertScheduleEditable } from './schedule.controller.js';
 import { currentBoq, normalizeTree, scheduleOr404, scheduleView } from './schedule-queries.js';
+import { storeFile } from '../attachments/file-store.js';
 
 interface UploadedFileBlob {
   buffer: Buffer;
@@ -100,8 +99,7 @@ export class ScheduleImportController {
     const blob = file!;
     const hash = sha256(blob.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), blob.buffer);
+    await storeFile(storageKey, blob.buffer); // SX-12b
     const fileName = Buffer.from(blob.originalname, 'latin1').toString('utf8');
     const removeMissing = fields.xoaViecVang === 'true';
     const ids = plan.tasks.map((t) => t.existing?.id ?? randomUUID());

@@ -1,16 +1,15 @@
 // M27-1 (docs/58 mục F.4): gói nén một thư mục, gồm thư mục con người xuất được thấy, kèm mục lục.
 // Tệp sai mã băm không đưa vào gói. Thư mục hồ sơ hoàn thành chỉ ghi dòng trỏ sang M6, không chép tệp.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import JSZip from 'jszip';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { safeFileName, safePathPart, uniqueName } from '../completion/records-calc.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { SENSITIVE_COLLECT_KINDS, type CollectKind } from './folder-template.js';
 import { collectFolder, type CollectedItem } from './collect.js';
 import type { DossierFolderRow } from './visibility.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 export interface ZipRow {
   stt: number;
@@ -66,7 +65,7 @@ export function subtreeIsSensitive(folders: readonly DossierFolderRow[]): boolea
 export async function putFile(zip: JSZip, itemPath: string, file: CollectedItem['tep'][number], rows: ZipRow[], nguon: string, used: Set<string>): Promise<void> {
   let content: Buffer;
   try {
-    content = await readFile(join(uploadDir(), file.storageKey));
+    content = await readStoredFile(file.storageKey);
   } catch {
     rows.push({ stt: rows.length + 1, duongDan: itemPath, tenTep: file.tenTep, nguon: `${nguon} (không đọc được tệp)`, sha256: '' });
     return;

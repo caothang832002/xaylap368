@@ -4,15 +4,15 @@
 // Không gọi mạng, không cần đăng nhập: chạy bằng lệnh trên chính máy chủ (bridge-cli.ts), dùng DATABASE_URL và UPLOAD_DIR của máy đó.
 // Nội dung phiếu là chữ người dùng gõ: luồng AI coi là dữ liệu, không phải lệnh (docs/02 mục "Luồng G").
 import { randomBytes } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { uploadDir } from '../attachments/attachments.controller.js';
 import { hashPassword } from '../auth/password.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { FEEDBACK_FILE_TYPE, FEEDBACK_MESSAGE_FILE_TYPE } from './feedback.controller.js';
 import { AI_BOT_NAME, AI_BOT_USERNAME, FEEDBACK_STATUSES, formatFeedbackCode, handlerMayMove, PRIORITIES, type FeedbackStatus, type Priority } from './feedback-rules.js';
 import { computeSla } from './feedback-sla.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 export { AI_BOT_NAME, AI_BOT_USERNAME };
 
@@ -79,7 +79,7 @@ export async function exportInbox(prisma: Db, dir: string, now = new Date()): Pr
       let copied = false;
       if (f.size <= EXPORT_FILE_LIMIT_BYTES) {
         try {
-          await copyFile(join(uploadDir(), f.storageKey), join(folder, 'tep', local));
+          await writeFile(join(folder, 'tep', local), await readStoredFile(f.storageKey)); // SX-12b
           copied = true;
         } catch {
           copied = false;

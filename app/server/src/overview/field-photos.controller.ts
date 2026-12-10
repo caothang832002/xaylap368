@@ -1,15 +1,13 @@
 // TQ-4 (docs/58 D.3, D.6 số 5): thư viện ảnh hiện trường. Chỉ xem và tải. Không có đường dẫn sửa, xóa.
 // Tải nén ghi nhật ký truy cập tại đây (PL-17). Đường dẫn không đặt tên xuat-excel và không kết thúc bằng /goi,
 // cũng không khai báo trong SENSITIVE_ROUTES, để không ghi nhật ký hai lần.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, StreamableFile } from '@nestjs/common';
 import JSZip from 'jszip';
 import { z } from 'zod';
 import { ExternalAllowed, externalAttachmentAllowed, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import { AccessLogService } from '../access/access-log.service.js';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { safeFileName, safePathPart, uniqueName } from '../completion/records-calc.js';
@@ -40,6 +38,7 @@ import {
   type DayGroup,
   type FieldPhotoSource,
 } from './field-photos.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 const ListQuery = z.object({
   duAnId: zUuid.optional(),
@@ -253,7 +252,7 @@ export class FieldPhotosController {
   private async readChecked(row: { storageKey: string; sha256: string }): Promise<Buffer> {
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), photoStorageKey(row)));
+      content = await readStoredFile(photoStorageKey(row));
     } catch {
       throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
     }

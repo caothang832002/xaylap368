@@ -1,13 +1,11 @@
 // PL-16: xuất PDF biên bản nghiệm thu và kỳ thanh toán để mang đi ký, tải PDF đã ký, kiểm PAdES/CMS.
 // Không kết luận giá trị pháp lý. VNPT SmartCA và Viettel MySign chưa được nối.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, NotImplementedException, Param, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -19,6 +17,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { formatDong, renderTextPdf } from './pdf-text.js';
 import { LEGAL_NOTE, verifyPades, type PadesReport } from './pades.js';
 import { adapterOf, PROVIDERS } from './remote-sign.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const scaled = (quantity: { toFixed(digits: number): string }) => parseQuantity(quantity.toFixed(4)) ?? 0n;
@@ -144,7 +143,7 @@ export class SignatureController {
     else requirePermission(me, 'THANH_TOAN_LAP', projectId);
     const source = await scoped.signedPdf.findFirst({ where: { projectId, kind: input.loai, targetId: input.doiTuongId, role: 'BAN_DE_KY' }, orderBy: { createdAt: 'desc' } });
     if (!source) throw new BadRequestException('Hãy xuất PDF để ký trước, rồi mới gọi ký từ xa.');
-    const bytes = await readFile(join(uploadDir(), source.storageKey));
+    const bytes = await readStoredFile(source.storageKey);
     const signed = await adapter.ky(bytes, me.fullName || 'Người ký giả lập');
     const saved = await this.persist(me, projectId, input.loai, input.doiTuongId, 'BAN_DA_KY', Buffer.from(signed), 'ban-da-ky-gia.pdf');
     const report = await verifyPades(Buffer.from(signed), process.env.CHU_KY_CA_PEM ?? null);
@@ -170,8 +169,7 @@ export class SignatureController {
   private async persist(me: UserContext, projectId: string, kind: 'NGHIEM_THU' | 'THANH_TOAN', targetId: string, role: 'BAN_DE_KY' | 'BAN_DA_KY', bytes: Buffer, fileName: string) {
     const hash = sha256(bytes);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), bytes);
+    await storeFile(storageKey, bytes); // SX-12b
     const saved = await this.prisma.signedPdf.create({
       data: { projectId, kind, targetId, role, sha256: hash, storageKey, fileName: fileName.slice(0, 200), byteSize: bytes.length, createdById: me.userId },
     });

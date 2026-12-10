@@ -1,12 +1,9 @@
 // SX-8 (docs/73): so sánh chồng lớp hai phiên bản bản vẽ PDF (tô chỗ khác theo lớp chữ) và ghi chú, đánh dấu trên bản vẽ.
 // Không sửa tệp PDF (PL-07: bản đã duyệt giữ nguyên). Không vẽ trang, không dùng canvas. Quyền đánh dấu dùng lại quyền ghim bản vẽ.
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zUuid } from '../common/validation.js';
@@ -14,6 +11,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { DRAWING_ATTACHMENT } from './completion-queries.js';
 import { extractPdfTextBoxes } from './drawing-pdf-text.js';
 import { comparisonNote, compareDrawingPages, markupRejection, type MarkupKind } from './drawing-overlay.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 const KINDS = ['GHI_CHU', 'KHUNG', 'TO', 'MUI_TEN'] as const;
 const COLORS = ['DO', 'VANG', 'XANH', 'XANH_DAM'] as const;
@@ -211,7 +209,7 @@ export class DrawingOverlayController {
   private async readVerified(file: { sha256: string; storageKey: string }): Promise<Buffer> {
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), file.storageKey));
+      content = await readStoredFile(file.storageKey);
     } catch {
       throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
     }

@@ -14,8 +14,6 @@
 // M23-10b: bảng người đang ở dự án × trạng thái huấn luyện (safety-training-roster.ts), lọc "thiếu" / "sắp hết hạn"; đội trưởng chỉ thấy tổ
 // mình là tổ trưởng. Dữ liệu in thẻ an toàn có QR (mã QR chỉ là chuỗi ngẫu nhiên, không chứa họ tên) cho người có HUAN_LUYEN_AT_SUA.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
@@ -24,7 +22,6 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
-import { uploadDir } from '../attachments/attachments.controller.js';
 import { chatFileName, inspectChatFile } from '../chat/chat-files.js';
 import { nhanSuConfig } from '../personnel/hr-config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -35,6 +32,7 @@ import { deployedPeople, peopleWithCerts, retrainingSuggestions } from './safety
 import { matchesFilter, ROSTER_FILTERS, rosterRow, type RosterFilter } from './safety-training-roster.js';
 import { ROLE_PERMISSIONS } from '../access/permissions.js';
 import { certificateValidOn, eligibility, newQrToken, type TrainingPersonLite, type TrainingRequirementLite } from './safety-training-calc.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const zText = (max: number) => z.string().trim().max(max).nullable().optional();
 const zCode = z.string().trim().min(1, 'Cần ghi mã.').max(50).regex(/^[A-Za-z0-9_.-]+$/, 'Mã chỉ gồm chữ không dấu, số, dấu gạch.');
@@ -305,8 +303,7 @@ export class SafetyTrainingController {
     if (!CARD_SCAN_TYPES.includes(checked.mimeType)) throw new BadRequestException('Bản quét thẻ phải là ảnh (JPEG, PNG, WebP) hoặc PDF.');
     const hash = createHash('sha256').update(file.buffer).digest('hex');
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const a = await this.prisma.$transaction(async (tx) => {
       const a = await tx.attachment.create({ data: { projectId: null, entityType: CARD_SCAN_ENTITY, entityId: id, fileName, mimeType: checked.mimeType, size: file.buffer!.length, sha256: hash, storageKey, uploadedById: me.userId } });
       await writeAudit(tx, { entityType: 'EmployeeCertificate', entityId: id, action: 'THEM_ANH_THE', projectId: null, userId: me.userId, after: { tepId: a.id, tenTep: fileName } });
@@ -323,7 +320,7 @@ export class SafetyTrainingController {
     if (!a) throw new NotFoundException('Chứng chỉ chưa có bản quét thẻ.');
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), a.storageKey));
+      content = await readStoredFile(a.storageKey);
     } catch {
       throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
     }

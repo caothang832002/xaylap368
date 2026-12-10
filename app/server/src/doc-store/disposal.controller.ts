@@ -8,8 +8,6 @@
 // - Hủy tệp: chỉ sau khi đề nghị DA_DUYET, bắt buộc tệp biên bản hủy. Giữ bản ghi tài liệu, mô tả, mã băm, dòng Attachment và biên bản;
 //   xóa tệp vật lý chỉ khi không còn dòng nào khác (chưa hủy) trỏ tới cùng tệp (lưu tệp một lần, docs/61 mục 3.3). Tài liệu → DA_HUY_TEP.
 // - Mọi thao tác ghi writeAudit (mục 4.10). Không có quy tắc CHAN; thời hạn lưu là cấu hình để trống chờ đối chiếu.
-import { readFile, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -31,7 +29,7 @@ import { z } from 'zod';
 import { canAnywhere, type UserContext } from '../access/user-context.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zUuid } from '../common/validation.js';
@@ -42,6 +40,7 @@ import { documentVisibility, loadDocAccess } from './access.js';
 import { generalConfig } from './config.js';
 import { assertAllowedFile } from './file-check.js';
 import { canManageScope, decodeFileName, storeOnce } from './lifecycle.js';
+import { deleteStoredFile, readStoredFile } from '../attachments/file-store.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -363,7 +362,7 @@ export class DocDisposalController {
     // Xóa tệp vật lý sau khi giao dịch đã ghi. Lỗi xóa (tệp đã mất) chỉ ghi nhật ký máy chủ; bản ghi vẫn DA_HUY_TEP.
     for (const key of removable) {
       if (key === stored.storageKey) continue;
-      await unlink(join(uploadDir(), key)).catch((e: NodeJS.ErrnoException) => {
+      await deleteStoredFile(key).catch((e: NodeJS.ErrnoException) => {
         if (e.code !== 'ENOENT') this.logger.error(`Hủy tệp kho hồ sơ ${key}: ${String(e)}`);
       });
     }
@@ -378,7 +377,7 @@ export class DocDisposalController {
     if (!row.minutesAttachmentId) throw new NotFoundException('Đề nghị chưa có biên bản hủy.');
     const file = await this.prisma.attachment.findUnique({ where: { id: row.minutesAttachmentId } });
     if (!file) throw new NotFoundException('Không tìm thấy tệp.');
-    const bytes = await readFile(join(uploadDir(), file.storageKey)).catch(() => null);
+    const bytes = await readStoredFile(file.storageKey).catch(() => null);
     if (!bytes || sha256(bytes) !== file.sha256) throw new ConflictException('Tệp biên bản không khớp mã băm (lỗi toàn vẹn) — báo quản trị.');
     return new StreamableFile(bytes, { type: file.mimeType, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}` });
   }

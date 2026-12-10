@@ -42,6 +42,7 @@ import { ConfigTemplateTab, ProjectCodeTab } from './AdminConfigTemplates';
 import { WipHandoverAdminTab } from './WipHandoverPage';
 import { DrawingCdeAdminTab } from './DrawingCdeAdmin';
 import { InternalFormsAdminTab } from './InternalFormsAdmin';
+import { FileStoreAdminTab } from './FileStoreAdmin';
 import { useOrgUnits } from '../org/RegionFilter';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
@@ -598,6 +599,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'ban-giao-do-dang' && <WipHandoverAdminTab />}
           {active === 'ban-ve' && <DrawingCdeAdminTab />}
           {active === 'bieu-mau-noi-bo' && <InternalFormsAdminTab />}
+          {active === 'luu-tep' && <FileStoreAdminTab />}
         </>
       )}
     </section>

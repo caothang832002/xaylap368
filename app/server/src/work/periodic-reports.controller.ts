@@ -7,8 +7,6 @@
 // - Nộp sau hạn đánh dấu trễ; trả lại rồi nộp lại vẫn giữ thời điểm nộp lần đầu để tính trễ.
 // - Kế hoạch kỳ sau sinh việc M20 nguồn BAO_CAO (áp quy tắc tự nhận mục 4.1 khi người lập là quản lý/chỉ huy/trưởng đơn vị).
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -29,7 +27,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { ownerReportsEnabled } from '../access/external-access.js';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
-import { MAX_BYTES, sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { MAX_BYTES, sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
@@ -65,6 +63,7 @@ import {
   type ReportSectionKindName,
 } from './periodic-report-schedule.js';
 import { buildPeriodicReportSendExcel, SEND_EXCEL_MIME } from './periodic-report-send-excel.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const ROLES = Object.values(Role) as [Role, ...Role[]];
 const ORG_TYPES = Object.values(OrgUnitType) as [OrgUnitType, ...OrgUnitType[]];
@@ -1106,8 +1105,7 @@ export class PeriodicReportsController {
 
     const hash = sha256(excelBuffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), excelBuffer);
+    await storeFile(storageKey, excelBuffer); // SX-12b
     const fileName = `bao-cao-${report.template.code.toLowerCase()}-${report.periodKey}.xlsx`;
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -1243,8 +1241,7 @@ export class PeriodicReportsController {
 
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
 
     const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
     const saved = await this.prisma.periodicReportFile.create({
@@ -1276,7 +1273,7 @@ export class PeriodicReportsController {
     const fid = parseInput(zUuid, tepId);
     const row = report.files.find((f) => f.id === fid);
     if (!row) throw new NotFoundException('Không tìm thấy tệp đính kèm.');
-    const content = await readFile(join(uploadDir(), row.storageKey));
+    const content = await readStoredFile(row.storageKey);
     if (sha256(content) !== row.sha256) {
       throw new BadRequestException('Tệp đã bị thay đổi so với lúc tải lên (mã băm không khớp).');
     }

@@ -2,11 +2,9 @@
 // xem được), thời hạn lưu (PL-73, PL-16 — CHUA-DOI-CHIEU: nhóm chưa có số năm thì không bao giờ đến hạn) và tiến trình đến hạn
 // hằng ngày (KHÔNG BAO GIỜ tự xóa). Đề nghị hủy qua M14, hủy tệp có biên bản là việc M28-2b.
 import { randomUUID } from 'node:crypto';
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { writeAudit } from '../common/audit.js';
 import type { UploadedBlob } from '../dossiers/store-file.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -14,6 +12,7 @@ import { daysBetween } from '../reminders/reminders.js';
 import { documentVisibility, type DocAccess } from './access.js';
 import { generalConfig, retentionGroups, type RetentionGroupDef } from './config.js';
 import { assertAllowedFile, type ContentKind } from './file-check.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -46,17 +45,14 @@ export async function storeOnce(db: Db, file: UploadedBlob, hash: string): Promi
     take: 5,
   });
   for (const candidate of candidates) {
-    const path = join(uploadDir(), candidate.storageKey);
     try {
-      await access(path);
-      if (sha256(await readFile(path)) === hash) return { hash, storageKey: candidate.storageKey, fileName, mimeType, size: file.size, reused: true };
+      if (sha256(await readStoredFile(candidate.storageKey)) === hash) return { hash, storageKey: candidate.storageKey, fileName, mimeType, size: file.size, reused: true };
     } catch {
       // tệp cũ mất hoặc hỏng — ghi bản mới
     }
   }
   const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-  await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-  await writeFile(join(uploadDir(), storageKey), file.buffer);
+  await storeFile(storageKey, file.buffer); // SX-12b
   return { hash, storageKey, fileName, mimeType, size: file.size, reused: false };
 }
 

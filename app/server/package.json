@@ -11,7 +11,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "seed:gia-lap": "node dist/seed/cli.js",
-    "camera:gia-lap": "node dist/camera/camera-simulator-cli.js"
+    "camera:gia-lap": "node dist/camera/camera-simulator-cli.js",
+    "luu-tep:chep-len-s3": "node dist/attachments/file-store-cli.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.2",

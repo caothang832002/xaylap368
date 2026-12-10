@@ -3,11 +3,8 @@
 // lược đồ chặt; eventKey duy nhất; ảnh minh chứng kiểm định dạng thật. Phần mềm không nhận, không lưu video.
 // Sau khi lưu, tổng hợp (vùng bỏ qua, độ tin cậy tối thiểu, gộp cảnh báo, đếm theo giờ, đoạn máy) do camera-aggregate.ts (việc M24-3).
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
 import { BadRequestException, Controller, ForbiddenException, Get, HttpException, Logger, NotFoundException, Post, Req, UnauthorizedException } from '@nestjs/common';
 import { Public } from '../auth/auth.guard.js';
-import { uploadDir } from '../attachments/attachments.controller.js';
 import type { CameraAnalyzer } from '../generated/prisma/client.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -30,6 +27,7 @@ import {
   signWithKeyHash,
   signaturesEqual,
 } from './camera-signing.js';
+import { storeFile } from '../attachments/file-store.js';
 
 export const MAX_PHOTOS_PER_EVENT = 3;
 const rateWindows = new Map<string, number[]>();
@@ -279,9 +277,7 @@ export class CameraIngestController {
     if (same) return { id: same.id, sha256, daCo: true };
     if (photos.length >= MAX_PHOTOS_PER_EVENT) throw new HttpException(`Mỗi sự kiện chỉ giữ tối đa ${MAX_PHOTOS_PER_EVENT} ảnh.`, 422);
     const storageKey = `${sha256.slice(0, 2)}/${randomUUID()}`;
-    const target = join(uploadDir(), storageKey);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, body);
+    await storeFile(storageKey, body, image.mime); // SX-12b
     const attachment = await this.prisma.attachment.create({
       data: {
         projectId: event.projectId,

@@ -10,15 +10,13 @@
 // - Chuyển trúng thành dự án (bid-convert.ts): một giao dịch, khóa dòng cơ hội; gửi lại trả dự án đã tạo — kiểm thử M17 số 3.
 // - M17-2b: hồ sơ nộp ghi `giaDuThauId` (BidSubmission.estimateId) = giá dự thầu đã duyệt của cơ hội; chuyển trúng dựng BOQ, dự toán từ đó.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
 import type { DocInfo } from '../approvals/approval-doc-types.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { requirePermission } from '../common/guards.js';
@@ -52,6 +50,7 @@ import {
 } from './bid-calc.js';
 import { convertWinningBid } from './bid-convert.js';
 import { CapabilityController, capabilityConfig } from './capability.controller.js';
+import { readStoredFile, storeFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -729,8 +728,7 @@ export class BidsController {
   private async store(file: UploadedBlob) {
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     return { sha256: hash, storageKey, fileName: Buffer.from(file.originalname, 'latin1').toString('utf8'), mimeType: file.mimetype || 'application/octet-stream', size: file.size };
   }
 
@@ -738,7 +736,7 @@ export class BidsController {
     if (storageKey.includes('..') || storageKey.startsWith('/')) throw new BadRequestException('Đường dẫn tệp không hợp lệ.');
     let content: Buffer;
     try {
-      content = await readFile(join(uploadDir(), storageKey));
+      content = await readStoredFile(storageKey);
     } catch {
       throw new NotFoundException(`Không đọc được tệp ${fileName}.`);
     }

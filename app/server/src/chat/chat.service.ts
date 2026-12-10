@@ -3,12 +3,10 @@
 // M29-3 (docs/62 mục 3.2, 4.2): tệp, ảnh thu nhỏ, vị trí, tìm bỏ dấu, tải tin theo trang.
 // M29-4 (docs/62 mục 4.4, 4.8): sự kiện thời gian thực ghi trong cùng giao dịch, đẩy sau khi commit.
 // seq cấp trong giao dịch sau khi khóa dòng cuộc trò chuyện. createdAt là giờ máy chủ — chứng cứ nội bộ CHUA-DOI-CHIEU (PL-16).
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { EXTERNAL_CHAT_REALTIME_EVENTS, EXTERNAL_ROLES, externalChatEnabled, externalChatRealtimeAllowed, externalDirectChatEnabled, externalMayReadConversation } from '../access/external-access.js';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { loadUserContext } from '../auth/auth.guard.js';
 import { toAuditJson, writeAudit } from '../common/audit.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -22,6 +20,7 @@ import {
 import { autoMembership, resyncAutoGroups } from './chat-groups.js';
 import { ganBoDocSuKien, ghiSuKienLienLac, ghiThanhVien, HOI_LAI_GIAY, phatSuKienLienLac, type SuKienKenh, type TrangCapNhat } from './chat-realtime.js';
 import { BODY_MAX, DEFAULT_NOTIFY_SCOPE, directKey, MAX_GROUP_MEMBERS, recallAllowed, RECALLED_LABEL, searchTextOf, shouldPush, SNAPSHOT_MAX, type NotifyLevel } from './chat-rules.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -1006,7 +1005,7 @@ export async function readChatFile(prisma: PrismaService, me: UserContext, conve
   if (!message) throw new NotFoundException('Không tìm thấy tệp.');
   let content: Buffer;
   try {
-    content = await readFile(join(uploadDir(), file.storageKey));
+    content = await readStoredFile(file.storageKey);
   } catch {
     throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
   }

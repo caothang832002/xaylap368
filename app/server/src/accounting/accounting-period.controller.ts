@@ -11,14 +11,12 @@
 //    cho nhà cung cấp, kể cả trả trước (M9-4). Hóa đơn, thu chi đã hủy thì không tính (theo trạng thái hiện tại).
 // 3. Đối tác lấy theo chứng từ (người mua, người nhận tiền ghi trên hóa đơn, lần thu chi), ánh xạ mã đối tượng hiệu lực tại ngày số dư.
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { readWorkbook } from '../boq/excel.js';
 import { ownShare } from '../cashflow/debt-calc.js';
@@ -30,6 +28,7 @@ import { today } from '../contracts/versioning.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { BALANCE_HEADERS, BALANCE_SHEET, parseBalanceSheets, reconcileBalances, type SoftwareBalance } from './balance-reconcile-calc.js';
 import { monthEnded, monthKey, monthText, parseMonth } from './management-period.js';
+import { storeFile } from '../attachments/file-store.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -159,8 +158,7 @@ export class AccountingPeriodController {
     if (parsed.loi.length) throw new BadRequestException({ message: 'Tệp số dư có lỗi, chưa ghi dòng nào.', chiTiet: parsed.loi });
     const hash = sha256(file.buffer);
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    await storeFile(storageKey, file.buffer); // SX-12b
     const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
     const created = await this.prisma.$transaction(async (tx) => {
       const row = await tx.accountingBalanceImport.create({

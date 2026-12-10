@@ -5,12 +5,10 @@
 // - Nhật ký thi công là bản ghi trong phần mềm (không phải tệp): có trong mục lục, in từ màn hình nhật ký.
 // - Mỗi tệp được kiểm mã băm SHA-256 trước khi đưa vào gói; tệp không đọc được hoặc sai mã băm thì KHÔNG đưa vào và ghi rõ.
 // - Mục lục theo bố cục riêng của phần mềm (CHUA-DOI-CHIEU), không phải mẫu nhà nước.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Controller, Get, Param, StreamableFile } from '@nestjs/common';
 import JSZip from 'jszip';
 import type { UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeTableXlsx, type ExportColumn } from '../boq/excel.js';
 import { writeAudit } from '../common/audit.js';
@@ -19,6 +17,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { completeness, effectiveStatus, treeOrder, type LeafState } from './completion-calc.js';
 import { COMPLETION_ATTACHMENT, completionTemplate, gatherer } from './completion-queries.js';
 import { safeFileName, safePathPart, uniqueName } from './records-calc.js';
+import { readStoredFile } from '../attachments/file-store.js';
 
 interface IndexFile {
   id: string;
@@ -102,7 +101,7 @@ export class CompletionExportController {
       if (entry.trangThai !== 'KHONG_AP_DUNG') zip.folder(entry.duongDan);
       for (const file of [...entry.tep, ...entry.taiLieu.flatMap((d) => d.tep)]) {
         try {
-          const content = await readFile(join(uploadDir(), storage.get(file.id) ?? ''));
+          const content = await readStoredFile(storage.get(file.id) ?? '');
           if (sha256(content) !== file.sha256) throw new Error('sai mã băm');
           zip.file(file.duongDan, content, { date: header.lapLuc });
         } catch {
