@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck, Wrench, Construction, Landmark, Mail, PieChart, Receipt, Wallet, Waypoints, Box, Orbit } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck, Wrench, Construction, Landmark, Mail, PieChart, Receipt, Wallet, Waypoints, Box, Orbit, Handshake } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -212,6 +212,8 @@ export const MENU: MenuGroup[] = [
       // M11-5 (docs/47 mục 6.1): sổ thay đổi hợp đồng (phát sinh, điều chỉnh giá, gia hạn) của dự án đang chọn. Ai xem được dự án thì
       // xem được (DU_AN_XEM — mọi vai trò nội bộ đều có); giá trị của hợp đồng giao thầu che ở máy chủ. Trên điện thoại mở từ nút "Thêm".
       { id: 'thay-doi', label: 'Thay đổi hợp đồng', icon: FileDiff, path: project('/thay-doi'), pages: ['thay-doi-du-an', 'lap-thay-doi', 'thay-doi'], needsProject: true, anyPermission: ['DU_AN_XEM'] },
+      // SX-3b (docs/73 mục SX-3): biên bản bàn giao dở dang giữa tổ đội, thầu phụ. Ai xem được dự án thì xem được; trên điện thoại mở từ nút "Thêm".
+      { id: 'ban-giao-do-dang', label: 'Bàn giao dở dang', icon: Handshake, path: project('/ban-giao-do-dang'), pages: ['ban-giao-do-dang-du-an'], needsProject: true, anyPermission: ['DU_AN_XEM'] },
       // M4-4: màn hình thanh toán theo dự án đang chọn. Người không có quyền thanh toán (ví dụ chỉ huy trưởng) vẫn xem được kỳ qua thẻ
       // "Thanh toán" của hợp đồng; số tiền giao thầu che ở máy chủ.
       { id: 'thanh-toan', label: 'Thanh toán', icon: Banknote, path: project('/thanh-toan'), pages: ['thanh-toan-du-an', 'ky-thanh-toan'], needsProject: true, anyPermission: ['THANH_TOAN_LAP', 'THANH_TOAN_DUYET', 'THANH_TOAN_CHOT'] },
