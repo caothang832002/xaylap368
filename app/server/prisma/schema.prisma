@@ -3198,6 +3198,7 @@ model Drawing {
 
   revisions DrawingRevision[]
   pins      DrawingPin[]
+  markups   DrawingMarkup[]
 
   @@unique([projectId, number])
 }
@@ -3228,6 +3229,7 @@ model DrawingRevision {
 
   drawing Drawing @relation(fields: [drawingId], references: [id], onDelete: Cascade)
   pins    DrawingPin[]
+  markups DrawingMarkup[]
 
   @@unique([drawingId, seq])
   @@index([projectId, status])
@@ -12923,6 +12925,48 @@ model DrawingPin {
   @@index([projectId, revisionId])
   @@index([siteIssueId])
   @@index([rfiId])
+}
+
+/// SX-8 (docs/73): ghi chú và đánh dấu trên một phiên bản bản vẽ. Không sửa tệp PDF gốc.
+/// Tọa độ là phần vạn của trang (0–10000), cùng quy ước với DrawingPin.
+enum DrawingMarkupKind {
+  GHI_CHU
+  KHUNG
+  TO
+  MUI_TEN
+}
+
+enum DrawingMarkupColor {
+  DO
+  VANG
+  XANH
+  XANH_DAM
+}
+
+model DrawingMarkup {
+  id          String             @id @default(uuid()) @db.Uuid
+  projectId   String             @db.Uuid
+  drawingId   String             @db.Uuid
+  revisionId  String             @db.Uuid
+  page        Int                @default(1)
+  kind        DrawingMarkupKind
+  color       DrawingMarkupColor @default(VANG)
+  xBp         Int
+  yBp         Int
+  wBp         Int                @default(0)
+  hBp         Int                @default(0)
+  /// Điểm cuối mũi tên (phần vạn). Trống với ghi chú, khung và vùng tô.
+  x2Bp        Int?
+  y2Bp        Int?
+  text        String?
+  createdById String?            @db.Uuid
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  drawing  Drawing         @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  revision DrawingRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, revisionId])
 }
 
 // ---------------------------------------------------------------------------

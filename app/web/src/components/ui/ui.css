@@ -3770,3 +3770,104 @@ button.ui-bieu-do-vanh-muc:hover,
   background: transparent;
   pointer-events: none;
 }
+
+/* docs/73 SX-8: chỗ khác trên lớp chữ và đánh dấu trên bản vẽ. Tọa độ theo phần trăm của khung. */
+.ui-ban-ve-trang {
+  position: relative;
+  width: 100%;
+  min-height: 160px;
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  overflow: hidden;
+}
+
+.ui-ban-ve-trang-trong {
+  aspect-ratio: 297 / 210;
+}
+
+.ui-ban-ve-vung {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 4px;
+  min-height: 4px;
+  border-radius: var(--bo-goc);
+}
+
+.ui-ban-ve-vung-them {
+  background: color-mix(in srgb, var(--dat) 35%, transparent);
+  border: 2px solid var(--dat);
+}
+
+.ui-ban-ve-vung-mat {
+  background: color-mix(in srgb, var(--loi) 35%, transparent);
+  border: 2px solid var(--loi);
+}
+
+.ui-ban-ve-vung-doi {
+  background: color-mix(in srgb, var(--cho) 35%, transparent);
+  border: 2px solid var(--cho);
+}
+
+.ui-ban-ve-mau {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-right: var(--kc-1);
+  vertical-align: -0.1rem;
+  border-radius: var(--bo-goc);
+}
+
+.ui-danh-dau-do {
+  color: var(--loi);
+}
+
+.ui-danh-dau-vang {
+  color: var(--cho);
+}
+
+.ui-danh-dau-xanh {
+  color: var(--dat);
+}
+
+.ui-danh-dau-xanh-dam {
+  color: var(--mau-chinh);
+}
+
+.ui-danh-dau {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.ui-danh-dau-khung {
+  background: transparent;
+  border: 2px solid currentColor;
+}
+
+.ui-danh-dau-to {
+  background: color-mix(in srgb, currentColor 35%, transparent);
+  border: 2px solid currentColor;
+}
+
+.ui-danh-dau-chu {
+  position: absolute;
+  max-width: 40%;
+  padding: 0 var(--kc-1);
+  font-size: var(--co-chu-nho);
+  background: var(--nen);
+  border: 1px solid currentColor;
+  border-radius: var(--bo-goc);
+}
+
+.ui-danh-dau-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ui-danh-dau-svg line {
+  stroke: currentColor;
+  stroke-width: 80;
+}

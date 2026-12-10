@@ -45,6 +45,7 @@ import { CostReportController } from './cost/cost-report.controller.js';
 import { CompletionController } from './completion/completion.controller.js';
 import { CompletionExportController } from './completion/completion-export.controller.js';
 import { DrawingsController } from './completion/drawings.controller.js';
+import { DrawingOverlayController } from './completion/drawing-overlay.controller.js';
 import { DrawingPinsController } from './completion/drawing-pins.controller.js';
 import { DrawingTrackingController } from './completion/drawing-tracking.controller.js';
 import { MaterialDossiersController } from './completion/material-dossiers.controller.js';
@@ -337,6 +338,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     DrawingTrackingController,
     DrawingsController,
     DrawingPinsController, // docs/70: ghim tồn tại và hỏi đáp lên bản vẽ
+    DrawingOverlayController, // SX-8: so sánh chồng lớp PDF và ghi chú, đánh dấu trên bản vẽ
     InsuranceController,
     EquipmentController,
     WarrantyController,

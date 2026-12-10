@@ -22,6 +22,7 @@ import { formatDate } from '../format';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 import { DrawingCatalogView, FollowControl, NewDrawingNotice, RevisionCompare, RevisionFiles, UnacknowledgedCard, WatchersCard } from './DrawingCatalog';
+import { DrawingOverlayCompare, DrawingMarkup } from './DrawingOverlay';
 import { DrawingPins } from './DrawingPins';
 import { Files, options, ReasonAction, useAccess, useWbsOptions, WbsSelect } from './FieldworkPage';
 
@@ -677,6 +678,7 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
   const access = useAccess(projectId);
   const canEdit = access.can('BAN_VE_SUA');
   const canApprove = access.can('BAN_VE_DUYET');
+  const canMark = access.loaded && (canEdit || access.can('TON_TAI_MO') || access.can('DE_TRINH_LAP'));
   const { watchers, myId, reload: reloadWatchers } = useWatchers(projectId, canEdit || canApprove);
   const done = () => {
     detail.reload();
@@ -705,10 +707,11 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
           {d.phienBan.length === 0 && <p className="ui-chu-phu">Chưa có phiên bản nào. Thêm phiên bản thiết kế kèm tệp bản vẽ.</p>}
           <div className="ui-ds-the">
             {d.phienBan.map((r) => (
-              <RevisionCard key={r.id} projectId={projectId} rev={r} canEdit={canEdit} canApprove={canApprove} isMine={access.isMe(r.nguoiLapId)} onDone={done} />
+              <RevisionCard key={r.id} projectId={projectId} rev={r} canEdit={canEdit} canApprove={canApprove} canMark={canMark} isMine={access.isMe(r.nguoiLapId)} onDone={done} />
             ))}
           </div>
           <RevisionCompare revisions={d.phienBan.map((r) => ({ id: r.id, thuTu: r.thuTu, kyHieu: r.kyHieu, trangThai: r.trangThai }))} />
+          <DrawingOverlayCompare drawingId={d.id} revisions={d.phienBan.map((r) => ({ id: r.id, thuTu: r.thuTu, kyHieu: r.kyHieu, trangThai: r.trangThai }))} />
           {canEdit && (
             <>
               <RevisionCreateForm drawingId={d.id} onDone={done} />
@@ -722,7 +725,7 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
   );
 }
 
-function RevisionCard({ projectId, rev, canEdit, canApprove, isMine, onDone }: { projectId: string; rev: Revision; canEdit: boolean; canApprove: boolean; isMine: boolean; onDone: () => void }) {
+function RevisionCard({ projectId, rev, canEdit, canApprove, canMark, isMine, onDone }: { projectId: string; rev: Revision; canEdit: boolean; canApprove: boolean; canMark: boolean; isMine: boolean; onDone: () => void }) {
   const [form, setForm] = useState<ApproveForm>(EMPTY_APPROVE_FORM);
   const set = (change: Partial<ApproveForm>) => setForm((f) => ({ ...f, ...change }));
   const name = `${DRAWING_KIND_LABELS[rev.loai] ?? rev.loai} ${rev.kyHieu}`;
@@ -762,6 +765,7 @@ function RevisionCard({ projectId, rev, canEdit, canApprove, isMine, onDone }: {
       <Files title={`Tệp bản vẽ của ${name} (${rev.soTep})`} entityType="DrawingRevision" entityId={rev.id} canAdd={canEdit && rev.trangThai === 'NHAP' && !shared} addLabel={`Chọn tệp bản vẽ của ${name}`} onChange={onDone} />
       {rev.soTep > 0 && <RevisionFiles revisionId={rev.id} label={rev.kyHieu} approved={rev.trangThai === 'DA_DUYET'} canAck onAck={onDone} />}
       <DrawingPins projectId={projectId} revisionId={rev.id} label={rev.kyHieu} />
+      <DrawingMarkup revisionId={rev.id} label={rev.kyHieu} canMark={canMark} />
       {rev.trangThai === 'DA_DUYET' && <p className="ui-chu-phu ui-chu-nho">Bản đã duyệt giữ nguyên: không sửa, không thêm tệp. Cần thay đổi thì lập phiên bản mới.</p>}
       {rev.trangThai === 'NHAP' && !shared && canEdit && isMine && (
         <div className="ui-thanh">

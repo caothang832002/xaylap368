@@ -68,3 +68,18 @@ Quyết định của luồng A khi làm (đặc tả chỉ có một dòng ý t
 - **Bản ghi**: Nháp → Hủy (bắt buộc lý do; sổ mặc định ẩn bản ghi đã hủy, `?huy=1` để xem). Mọi thay đổi định nghĩa và bản ghi ghi nhật ký hệ thống.
 - **API**: `GET/POST bieu-mau-noi-bo`, `GET/PUT bieu-mau-noi-bo/:id`, `GET/POST du-an/:id/bieu-mau-noi-bo/:bieuMauId/ban-ghi`, `GET/PUT ban-ghi-bieu-mau/:id`, `POST ban-ghi-bieu-mau/:id/huy {lyDo}`.
 - **Còn lại** (việc riêng ở docs/01): SX-7b nối luồng duyệt chung M14 (trình, duyệt bản ghi khi biểu mẫu bật "cần duyệt"); SX-7c màn hình thiết kế biểu mẫu (Quản trị); SX-7d màn hình sổ theo dõi theo dự án (nhập trên điện thoại, xuất Excel).
+
+## SX-8 — so sánh chồng lớp hai phiên bản PDF và ghi chú trên bản vẽ (đã làm 10/12/2026)
+
+Quyết định của làn C khi làm (đặc tả chỉ có một dòng ý tưởng, chủ dự án dặn không hỏi lại):
+
+- **Chồng lớp theo lớp chữ, không tô theo điểm ảnh.** pdfjs-dist 4.10.38 (Apache-2.0, đã ghi ở docs/33) chỉ đọc `getTextContent`. Không vẽ trang PDF vì `@napi-rs/canvas` còn `CHUA-DOI-CHIEU` (docs/33). Không thêm thư viện. Không OCR. Không chép chữ, hình hay giao diện của trang giới thiệu SIGNAX.
+- **Tọa độ** là phần vạn của trang (0 = mép trái / mép trên, 10000 = mép phải / mép dưới), số nguyên, cùng quy ước với ghim bản vẽ. Gốc PDF (góc dưới-trái) được đổi sang gốc trên-trái.
+- **Chỗ khác**: cùng một chuỗi chữ (gộp khoảng trắng, phân biệt hoa thường). Cách nhau không quá 200 phần vạn thì coi là cùng chỗ. Xa hơn là *dời* (tô ở vị trí bản mới, kèm chỗ cũ). Chữ chỉ có ở bản cũ là *mất*, chỉ có ở bản mới là *thêm*. Trang thừa không có chữ thì tô cả trang. Chỉ so 30 trang đầu và 2000 mảnh chữ đầu mỗi trang.
+- **Nói thẳng giới hạn**: PDF không có lớp chữ (bản quét) thì không tô chỗ khác. Có chữ nhưng không thấy khác thì nói rõ nét vẽ ngoài lớp chữ không được tô. Khác khổ giấy thì vị trí tính theo phần trăm từng trang. Luôn ghi tệp gốc không bị sửa.
+- **Không lưu kết quả so sánh, không ghi nhật ký** khi xem. Không sửa byte của PDF (PL-07).
+- **Ai xem được dự án thì so được** (kể cả thủ kho). Hai phiên bản phải thuộc đúng bản vẽ; chọn cùng một phiên bản thì từ chối. Thiếu tệp PDF (kể cả chỉ có DWG) thì từ chối, không so. PDF hỏng thì báo không đọc được lớp chữ. Dự án khác thì 404.
+- **Ghi chú và đánh dấu là lớp riêng** (`DrawingMarkup`), không dùng ghim (ghim bắt buộc gắn tồn tại hoặc hỏi đáp). Loại: ghi chú (bắt buộc chữ), khung, tô vùng (cạnh ít nhất 50 phần vạn, không tràn trang), mũi tên (hai đầu, dài ít nhất 50 phần vạn). Màu: đỏ, vàng, xanh, xanh đậm. Nằm trên bản vẽ, kể cả bản đã duyệt; không đổi mã băm tệp.
+- **Quyền**: thêm giống ghim (`BAN_VE_SUA` hoặc `TON_TAI_MO` hoặc `DE_TRINH_LAP`). Xóa: người tạo hoặc người có `BAN_VE_DUYET`. Không thêm quyền mới. Tài khoản ngoài không được gọi các đường dẫn này.
+- **API**: `GET ban-ve/:id/so-sanh-pdf?phienA=&phienB=`, `GET/POST ban-ve/phien-ban/:revisionId/danh-dau`, `DELETE danh-dau-ban-ve/:id`. Thêm và xóa đánh dấu ghi nhật ký hệ thống.
+- **Màn hình**: trong chi tiết bản vẽ, thêm mục *So sánh chồng lớp (tô chỗ khác)* bên cạnh mục đặt cạnh nhau đã có. Ghi chú mở khi bấm *Ghi chú và đánh dấu* trên từng phiên bản. Chưa mở thì không gọi API. Người chỉ xem thì thấy danh sách, không thấy công cụ vẽ.

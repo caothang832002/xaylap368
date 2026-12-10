@@ -113,6 +113,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   MaterialDossier: 'projectId',
   Drawing: 'projectId',
   DrawingRevision: 'projectId',
+  // SX-8 (docs/73): ghi chú và đánh dấu trên phiên bản bản vẽ thuộc dự án.
+  DrawingMarkup: 'projectId',
   // M28-5 (docs/61 mục 3.6): người theo dõi bản vẽ và xác nhận đã xem phiên bản mới.
   DrawingWatcher: 'projectId',
   DrawingRevisionAck: 'projectId',

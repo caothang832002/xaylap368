@@ -886,6 +886,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SiteCheckIn.overrideById',
   'DrawingPin.createdById',
   'DrawingPin.assigneeUserId',
+  // SX-8 (docs/73): người ghi chú, đánh dấu trên bản vẽ — chứng từ, giữ. Không sửa tệp PDF.
+  'DrawingMarkup.createdById',
   'InboundEInvoice.createdById',
   // docs/72 (PL-17, CHUA-DOI-CHIEU): người lưu kế hoạch vốn năm, mốc cơ quan, chuyển tiếp luật,
   // sổ tay nghiệm thu, bộ hồ sơ gia hạn và gợi ý việc mưa — vết kiểm soát, giữ.
