@@ -39,6 +39,13 @@ describe('SX-2: điểm chụp cố định', () => {
       '/api/toi': me(['BAN_VE_SUA']),
       '/api/du-an/p1/anh-360': { anh: [], diem: [] },
       '/api/du-an/p1/ban-ve': [{ id: 'bv1', soHieu: 'MB-01', ten: 'Mặt bằng tầng 1', banHienHanh: { id: 'rev-1', kyHieu: 'A' } }],
+      '/api/ban-ve/bv1': {
+        phienBan: [
+          { id: 'rev-0', thuTu: 1, kyHieu: '0', loai: 'THIET_KE', trangThai: 'HUY' },
+          { id: 'rev-1', thuTu: 2, kyHieu: 'A', loai: 'THIET_KE', trangThai: 'DA_DUYET', laBanHienHanh: true },
+          { id: 'rev-2', thuTu: 3, kyHieu: 'B', loai: 'DIEU_CHINH', trangThai: 'NHAP' },
+        ],
+      },
       '/api/du-an/p1/diem-chup-360': { diem: [point] },
       '/api/du-an/p1/diem-chup-360/theo-ngay': ((...args: Parameters<Handler>) => {
         const ngay = new URL(args[1], 'http://x').searchParams.get('ngay');
@@ -64,7 +71,11 @@ describe('SX-2: điểm chụp cố định', () => {
     expect(await screen.findByRole('cell', { name: 'Mố M1' })).toBeInTheDocument();
     expect(screen.getByText('2026-12-01, 2026-12-08')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Mặt bằng đã duyệt'), { target: { value: 'bv1' } });
+    // Chọn bản vẽ thì phiên bản đang dùng được chọn sẵn; bản đã hủy không hiện; bản chưa duyệt ghi rõ.
+    fireEvent.change(screen.getAllByLabelText('Mặt bằng')[0], { target: { value: 'bv1' } });
+    const revision = (await screen.findAllByLabelText('Phiên bản')).at(-1) as HTMLSelectElement;
+    await waitFor(() => expect(revision.value).toBe('rev-1'));
+    expect([...revision.options].map((o) => o.textContent)).toEqual(['Phiên bản B (điều chỉnh, chưa duyệt)', 'Phiên bản A (thiết kế, đang dùng)']);
     const frame = screen.getByRole('application', { name: 'Mặt bằng' });
     frame.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100, toJSON: () => ({}) });
     fireEvent.click(frame, { clientX: 50, clientY: 25 });

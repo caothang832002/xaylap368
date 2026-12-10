@@ -28,6 +28,7 @@ import {
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { CapturePoints } from '../photos/CapturePoints';
 import { pinBasisPoints } from '../dossier/drawing-pins';
+import { RevisionPicker } from '../photos/RevisionPicker';
 import { EvidencePhotos } from '../evidence/EvidencePhotos';
 import { ISSUE_SEVERITY_LABELS, ISSUE_SEVERITY_TONE, ISSUE_STATUS_LABELS, ISSUE_STATUS_TONE, overdueText, requiredReason } from '../fieldwork/model';
 import { formatDate } from '../format';
@@ -259,7 +260,7 @@ export function Photo360Page({ projectId }: { projectId: string }) {
         <div {...tabPanelProps('anh-360', 'dat-anh')}>
           <Card title="Đặt ảnh 360 lên phiên bản bản vẽ">
             <div className="ui-luoi-o">
-              <TextInput label="Mã phiên bản bản vẽ" value={revisionId} onChange={(event) => setRevisionId(event.target.value)} hint="Mã phiên bản trong hồ sơ bản vẽ, không phải mã bản vẽ." />
+              <RevisionPicker projectId={projectId} onChange={setRevisionId} />
               <TextInput label="Tên điểm" value={spot} onChange={(event) => setSpot(event.target.value)} />
               <DateInput label="Ngày chụp" value={day} onChange={(event) => setDay(event.target.value)} />
             </div>
@@ -282,7 +283,7 @@ export function Photo360Page({ projectId }: { projectId: string }) {
             </Field>
             <ActionButton
               action={async () => {
-                if (!revisionId.trim()) throw new Error('Hãy nhập phiên bản bản vẽ.');
+                if (!revisionId) throw new Error('Hãy chọn bản vẽ và phiên bản.');
                 if (!file) throw new Error('Hãy chọn ảnh JPEG hoặc PNG.');
                 const form = new FormData();
                 form.append('tep', file);
@@ -290,7 +291,7 @@ export function Photo360Page({ projectId }: { projectId: string }) {
                 form.append('xPhanVan', String(place.xPhanVan));
                 form.append('yPhanVan', String(place.yPhanVan));
                 form.append('ngay', day);
-                const saved = await api.post<Photo360Shot>(`/ban-ve/phien-ban/${revisionId.trim()}/anh-360`, form);
+                const saved = await api.post<Photo360Shot>(`/ban-ve/phien-ban/${revisionId}/anh-360`, form);
                 setSelectedPhotoId(saved.id);
                 setTab('ghim');
                 reloadAll();

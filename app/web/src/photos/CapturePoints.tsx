@@ -5,6 +5,7 @@ import { api } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
 import { Button, Card, DataTable, DateInput, EmptyState, Field, Notice, SelectInput, TextInput } from '../components/ui';
 import { pinBasisPoints } from '../dossier/drawing-pins';
+import { RevisionPicker } from './RevisionPicker';
 
 const Photo360View = lazy(() => import('./Photo360View').then((mod) => ({ default: mod.Photo360View })));
 
@@ -22,13 +23,6 @@ interface Point {
   yPhanVan: number;
   ghiChu: string | null;
   anh: Shot[];
-}
-
-interface DrawingHead {
-  id: string;
-  soHieu: string;
-  ten: string;
-  banHienHanh: { id: string; kyHieu: string } | null;
 }
 
 interface DayPoint {
@@ -52,9 +46,7 @@ export function CapturePoints({ projectId }: { projectId: string }) {
   const [tick, setTick] = useState(0);
   const reload = () => setTick((value) => value + 1);
   const points = useLoad(() => api.get<{ diem: Point[] }>(`/du-an/${projectId}/diem-chup-360`), [projectId, tick]);
-  const drawings = useLoad(() => api.get<DrawingHead[]>(`/du-an/${projectId}/ban-ve`), [projectId]);
   const [revisionId, setRevisionId] = useState('');
-  const [drawingChoice, setDrawingChoice] = useState('');
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [place, setPlace] = useState({ xPhanVan: 5000, yPhanVan: 5000 });
@@ -72,7 +64,6 @@ export function CapturePoints({ projectId }: { projectId: string }) {
     if (revisionId.trim()) query.set('phienBanId', revisionId.trim());
     return api.get<{ ngay: string; diem: DayPoint[] }>(`/du-an/${projectId}/diem-chup-360/theo-ngay?${query}`);
   }, [projectId, viewDay, revisionId, tick]);
-  const plans = (drawings.data ?? []).filter((drawing) => drawing.banHienHanh);
   const onPlan = (points.data?.diem ?? []).filter((point) => !revisionId.trim() || point.phienBanId === revisionId.trim());
   const selected = (points.data?.diem ?? []).find((point) => point.id === pointId) ?? null;
   const openViewers = Boolean(pair || single);
@@ -81,32 +72,7 @@ export function CapturePoints({ projectId }: { projectId: string }) {
       <Notice passive>Ghim mỗi chỗ một lần trên mặt bằng. Ảnh sau đó gắn vào đúng điểm và đúng ngày. Chọn hai ngày để xem trước và sau cạnh nhau.</Notice>
       {canPlace && (
         <Card title="Ghim điểm trên mặt bằng">
-          <SelectInput
-            label="Mặt bằng đã duyệt"
-            value={drawingChoice}
-            onChange={(event) => {
-              const id = event.target.value;
-              setDrawingChoice(id);
-              const found = plans.find((drawing) => drawing.id === id);
-              if (found?.banHienHanh) setRevisionId(found.banHienHanh.id);
-            }}
-          >
-            <option value="">— Chưa chọn —</option>
-            {plans.map((drawing) => (
-              <option key={drawing.id} value={drawing.id}>
-                {drawing.soHieu} — {drawing.ten} ({drawing.banHienHanh?.kyHieu})
-              </option>
-            ))}
-          </SelectInput>
-          <TextInput
-            label="Mã phiên bản mặt bằng"
-            value={revisionId}
-            hint="Mã phiên bản trong hồ sơ bản vẽ. Bản nháp chưa duyệt thì dán mã vào đây."
-            onChange={(event) => {
-              setRevisionId(event.target.value);
-              setDrawingChoice('');
-            }}
-          />
+          <RevisionPicker projectId={projectId} drawingLabel="Mặt bằng" onChange={setRevisionId} />
           <TextInput label="Tên điểm" value={name} onChange={(event) => setName(event.target.value)} />
           <TextInput label="Ghi chú" value={note} onChange={(event) => setNote(event.target.value)} />
           <div className="ui-mat-bang">
@@ -145,7 +111,7 @@ export function CapturePoints({ projectId }: { projectId: string }) {
           </p>
           <ActionButton
             action={async () => {
-              if (!revisionId.trim()) throw new Error('Hãy chọn mặt bằng hoặc dán mã phiên bản.');
+              if (!revisionId.trim()) throw new Error('Hãy chọn mặt bằng và phiên bản.');
               if (!name.trim()) throw new Error('Hãy ghi tên điểm.');
               await api.post(`/du-an/${projectId}/diem-chup-360`, {
                 phienBanId: revisionId.trim(),
