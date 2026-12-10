@@ -115,6 +115,8 @@ export type Route =
   | { page: 'chuyen-xe'; tab: HaulTab }
   | { page: 'nhan-ve'; id: string }
   | { page: 'bao-lanh' }
+  // SX-6b (docs/43 mục SX-6): bảng mức sẵn sàng hồ sơ thanh toán, toàn công ty (lọc dự án trên trang).
+  | { page: 'muc-san-sang-ho-so' }
   | { page: 'van-thu'; tab: CorrespondenceTab }
   | { page: 'vao-so-van-thu' }
   | { page: 'soan-van-thu'; replyTo: string | null }
@@ -382,6 +384,7 @@ export function parseRoute(hash: string): Route {
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.
   if (parts[0] === 'anh-hien-truong') return { page: 'anh-hien-truong' };
   if (parts[0] === 'bao-lanh') return { page: 'bao-lanh' };
+  if (parts[0] === 'muc-san-sang-ho-so') return { page: 'muc-san-sang-ho-so' };
   // M28-12: tim-ho-so[/hoi/<câu hỏi>], tim-ho-so/mo/<tài liệu>[/trang/<số>]; M28-13b: tim-ho-so/mo/<tài liệu>/giay/<số> (phát từ giây đó).
   if (parts[0] === 'tim-ho-so') {
     // "Mở tài liệu thay thế" trong chi tiết: tim-ho-so/mo/tai-lieu/<tài liệu>.
