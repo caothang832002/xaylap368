@@ -13215,3 +13215,104 @@ model SitePhoto360 {
 
   @@index([projectId, revisionId, spotKey, capturedOn])
 }
+
+// ---------------------------------------------------------------------------
+// SX-3 (docs/73): biên bản bàn giao dở dang giữa tổ đội, thầu phụ — chốt khối lượng đã làm, còn lại, vật tư thiết bị để lại, ảnh;
+// hai bên xác nhận (hai người khác nhau), xác nhận xong thì khóa. Mẫu biên bản CHUA-DOI-CHIEU (cấu hình `banGiaoDoDang`).
+
+/// Một bên của biên bản: tổ đội (Crew M13) hoặc hợp đồng giao thầu (Contract GIAO_THAU).
+enum WipHandoverPartyKind {
+  TO_DOI
+  HOP_DONG_GIAO_THAU
+}
+
+enum WipHandoverStatus {
+  NHAP
+  CHO_XAC_NHAN
+  DA_XAC_NHAN
+  HUY
+}
+
+enum WipHandoverItemKind {
+  VAT_TU
+  THIET_BI
+}
+
+model WipHandover {
+  id                String               @id @default(uuid()) @db.Uuid
+  projectId         String               @db.Uuid
+  seq               Int
+  number            String
+  handoverDate      DateTime             @db.Date
+  fromKind          WipHandoverPartyKind
+  fromCrewId        String?              @db.Uuid
+  fromContractId    String?              @db.Uuid
+  toKind            WipHandoverPartyKind
+  toCrewId          String?              @db.Uuid
+  toContractId      String?              @db.Uuid
+  location          String?
+  reason            String?
+  note              String?
+  status            WipHandoverStatus    @default(NHAP)
+  createdById       String?              @db.Uuid
+  submittedById     String?              @db.Uuid
+  submittedAt       DateTime?
+  /// Bên giao xác nhận: người ghi nhận trong phần mềm và tên người đại diện bên giao.
+  fromConfirmedById String?              @db.Uuid
+  fromConfirmedAt   DateTime?
+  fromRepresentative String?
+  toConfirmedById   String?              @db.Uuid
+  toConfirmedAt     DateTime?
+  toRepresentative  String?
+  returnReason      String?
+  cancelReason      String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  lines WipHandoverLine[]
+  items WipHandoverItem[]
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+  @@index([fromContractId])
+  @@index([toContractId])
+}
+
+/// Dòng khối lượng: theo dòng BOQ (lineKey) nếu có. Khối lượng 4 chữ số lẻ (Decimal, không số thực).
+model WipHandoverLine {
+  id               String      @id @default(uuid()) @db.Uuid
+  handoverId       String      @db.Uuid
+  projectId        String      @db.Uuid
+  sortOrder        Int         @default(0)
+  boqLineKey       String?     @db.Uuid
+  description      String
+  unit             String?
+  /// Khối lượng giao cho bên giao (theo hợp đồng giao thầu hoặc nhập tay cho tổ đội); trống nếu không xác định.
+  assignedQuantity Decimal?    @db.Decimal(20, 4)
+  doneQuantity     Decimal     @db.Decimal(20, 4)
+  remainingQuantity Decimal?   @db.Decimal(20, 4)
+  note             String?
+
+  handover WipHandover @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+
+  @@index([handoverId])
+  @@index([projectId])
+}
+
+model WipHandoverItem {
+  id         String              @id @default(uuid()) @db.Uuid
+  handoverId String              @db.Uuid
+  projectId  String              @db.Uuid
+  sortOrder  Int                 @default(0)
+  kind       WipHandoverItemKind
+  name       String
+  unit       String?
+  quantity   Decimal             @db.Decimal(20, 4)
+  condition  String?
+  note       String?
+
+  handover WipHandover @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+
+  @@index([handoverId])
+  @@index([projectId])
+}
