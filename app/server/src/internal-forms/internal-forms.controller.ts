@@ -7,9 +7,12 @@
 // - SX-7b: biểu mẫu bật "cần duyệt" (`canDuyet`, cấu hình của từng biểu mẫu) thì bản ghi đi luồng duyệt chung M14, loại BIEU_MAU_NOI_BO:
 //   NHAP → (trình) CHO_DUYET → (duyệt xong mọi cấp) DA_DUYET; trả lại hoặc rút trình về NHAP. Bản ghi CHO_DUYET, DA_DUYET bị khóa (không sửa,
 //   không hủy; muốn sửa bản đang chờ thì rút trình). Bộ chung kiểm ai duyệt được, tách nhiệm vụ (người lập, người trình không tự duyệt).
+// - SX-7d: xuất Excel sổ theo dõi của một biểu mẫu trong dự án (ai xem được dự án thì xuất được; không có trường tiền nên không phải
+//   đường xuất nhạy cảm — xem NON_SENSITIVE_EXPORTS; vẫn ghi nhật ký hệ thống).
 // - Màn hình là SX-7c, SX-7d. Mọi thay đổi ghi nhật ký hệ thống.
 // - Biểu mẫu pháp định (docs/10) KHÔNG dựng bằng trình này.
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
+import { writeTableXlsx, type ExportColumn } from '../boq/excel.js';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -21,8 +24,8 @@ import { parseInput, zUuid } from '../common/validation.js';
 import type { InternalForm, InternalFormEntry, InternalFormVersion } from '../generated/prisma/client.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import {
-  FORM_KINDS, VersionInput, canEnter, checkValues, definitionErrors, entryNumberOf, normalizeFields, sameDefinition,
-  type CatalogRef, type FieldDef, type StoredValue,
+  ENTRY_STATUS_LABELS, FORM_KINDS, VersionInput, canEnter, checkValues, definitionErrors, entryNumberOf, exportCell, exportFields, exportFileName,
+  normalizeFields, sameDefinition, vnDateTimeText, type CatalogRef, type FieldDef, type StoredValue,
 } from './internal-form-calc.js';
 
 const FormInput = z
@@ -266,6 +269,68 @@ export class InternalFormsController {
       coTheLap: !!current && form.active && canEnter(me.roles, rolesOf(current), projectId, me.external),
       banGhi: await Promise.all(rows.map((r) => this.entryView(scoped, me, form, r))),
     };
+  }
+
+  /**
+   * SX-7d: xuất Excel sổ theo dõi. Cột: số, ngày lập (giờ Việt Nam), trạng thái, phiên bản, các trường (phiên bản hiện hành trước, rồi
+   * trường chỉ có ở phiên bản cũ), lý do hủy / trả lại. Số giữ chuỗi 4 chữ số lẻ, không đổi sang số thực. `?huy=1` gồm cả bản ghi đã hủy.
+   */
+  @Get('du-an/:projectId/bieu-mau-noi-bo/:formId/ban-ghi/xuat-excel')
+  async exportEntries(@CurrentUser() me: UserContext, @Param('projectId') projectId: string, @Param('formId') formId: string, @Query('huy') withCancelled?: string): Promise<StreamableFile> {
+    if (!zUuid.safeParse(projectId).success) throw new NotFoundException('Không tìm thấy dự án.');
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng biểu mẫu nội bộ.');
+    requirePermission(me, 'DU_AN_XEM', projectId);
+    const scoped = this.prisma.forUser(me);
+    const project = await scoped.project.findUnique({ where: { id: projectId }, select: { id: true, code: true, name: true } });
+    if (!project) throw new NotFoundException('Không tìm thấy dự án.');
+    const form = await this.formOr404(formId);
+    const rows = await scoped.internalFormEntry.findMany({
+      where: { projectId, formId: form.id, ...(withCancelled === '1' ? {} : { status: { not: 'HUY' } }) },
+      orderBy: { seq: 'asc' },
+      take: 5000,
+      include: { version: true },
+    });
+    const current = form.versions.find((v) => v.version === form.currentVersion);
+    const olderVersions = [...new Map(rows.map((r) => [r.version.version, r.version])).values()].sort((a, b) => b.version - a.version);
+    const fields = exportFields(current ? fieldsOf(current) : [], olderVersions.map(fieldsOf));
+    const refs: CatalogRef[] = rows.flatMap((r) => this.refsOf(fieldsOf(r.version), r.values as Record<string, StoredValue>));
+    const names = await this.catalogNames(scoped, projectId, refs);
+    const columns: ExportColumn[] = [
+      { header: 'Số', key: 'so', width: 16 },
+      { header: 'Ngày lập', key: 'ngayLap', width: 17 },
+      { header: 'Trạng thái', key: 'trangThai', width: 12 },
+      { header: 'Phiên bản biểu mẫu', key: 'phienBan', width: 10 },
+      ...fields.map((f) => ({ header: f.loai === 'SO' && f.donVi ? `${f.nhan} (${f.donVi})` : f.nhan, key: `f_${f.ma}`, width: f.loai === 'VAN_BAN' ? 36 : 16 })),
+      { header: 'Lý do hủy / trả lại', key: 'lyDo', width: 30 },
+    ];
+    const data = rows.map((r) => {
+      const own = fieldsOf(r.version);
+      const values = r.values as Record<string, StoredValue>;
+      const row: Record<string, unknown> = {
+        so: r.number,
+        ngayLap: vnDateTimeText(r.createdAt),
+        trangThai: ENTRY_STATUS_LABELS[r.status] ?? r.status,
+        phienBan: r.version.version,
+        lyDo: r.status === 'HUY' ? r.cancelReason ?? '' : r.returnReason ?? '',
+      };
+      for (const f of fields) {
+        const def = own.find((o) => o.ma === f.ma);
+        row[`f_${f.ma}`] = exportCell(def, values[f.ma], def?.loai === 'DANH_MUC' && def.danhMuc ? names.get(`${def.danhMuc}:${values[f.ma] as string}`) : undefined);
+      }
+      return row;
+    });
+    const title = `${form.name} (${form.code}) — dự án ${project.code} ${project.name}`;
+    const meta = [
+      `Phiên bản biểu mẫu hiện hành: ${form.currentVersion}. ${withCancelled === '1' ? 'Gồm cả bản ghi đã hủy.' : 'Không gồm bản ghi đã hủy.'} Số bản ghi: ${rows.length}.`,
+      'Biểu mẫu nội bộ của 368, không phải biểu mẫu pháp định. Ô trống ở cột của phiên bản khác nghĩa là bản ghi lập theo phiên bản không có trường đó.',
+      `Xuất lúc ${vnDateTimeText(new Date())} (giờ Việt Nam).`,
+    ];
+    const buffer = await writeTableXlsx('So noi bo', title, columns, data, meta);
+    await writeAudit(scoped, { entityType: 'InternalForm', entityId: form.id, action: 'XUAT_EXCEL', projectId, userId: me.userId, after: { soBanGhi: rows.length, gomDaHuy: withCancelled === '1' } });
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="${exportFileName(project.code, form.code)}"`,
+    });
   }
 
   @Post('du-an/:projectId/bieu-mau-noi-bo/:formId/ban-ghi')

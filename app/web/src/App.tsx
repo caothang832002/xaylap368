@@ -34,6 +34,7 @@ import { BimModelPage, BimProjectPage } from './pages/BimPage';
 import { Photo360Page } from './pages/Photo360Page';
 import { DroneSurveyPage } from './pages/DroneSurveyPage';
 import { WipHandoverProjectPage } from './pages/WipHandoverPage';
+import { InternalFormBookPage } from './pages/InternalFormBookPage';
 import { LocationTagsPage } from './pages/LocationTagsPage';
 import { ProjectDossierPage } from './pages/ProjectDossierPage';
 import { SupplierOrdersPage, SupplierQuotesPage } from './pages/SupplierPortalPage';
@@ -317,6 +318,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'album-anh' && page && <PhotoAlbumDetailPage albumId={route.id} />}
       {route.page === 'album-duoc-chia-se' && page && <SharedAlbumPage shareId={route.shareId} />}
       {route.page === 'ban-giao-do-dang-du-an' && page && <WipHandoverProjectPage projectId={route.id} />}
+      {route.page === 'so-noi-bo-du-an' && page && <InternalFormBookPage projectId={route.id} formId={route.formId} entryId={route.entryId} />}
       {route.page === 'tem-vi-tri' && page && <LocationTagsPage projectId={route.id} />}
       {/* M28-9: kho hồ sơ công ty, đơn vị (tài khoản ngoài không dùng; họ chỉ mở tài liệu được chia sẻ). */}
       {route.page === 'kho-ho-so' && page && <DocStorePage pham={route.pham} donViId={route.donViId} folderId={route.folderId} documentId={route.documentId} />}

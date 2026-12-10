@@ -102,6 +102,8 @@ export type Route =
   | { page: 'album-duoc-chia-se'; shareId: string | null }
   // SX-3b (docs/73 mục SX-3): biên bản bàn giao dở dang của dự án.
   | { page: 'ban-giao-do-dang-du-an'; id: string }
+  // SX-7d (docs/73 mục SX-7): sổ theo dõi nội bộ của dự án — chọn biểu mẫu, sổ của một biểu mẫu, một bản ghi.
+  | { page: 'so-noi-bo-du-an'; id: string; formId: string | null; entryId: string | null }
   | { page: 'tem-vi-tri'; id: string }
   | { page: 'kho-ho-so-du-an'; id: string; folderId: string | null; documentId: string | null }
   // M28-9 (docs/61 mục 6 số 1, 6): kho hồ sơ toàn công ty. pham null = chưa chọn (trang tự chọn phạm vi mặc định); den-han = Đến hạn lưu trữ.
@@ -267,6 +269,10 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'album-anh' && parts[1]) return { page: 'album-anh', id: parts[1] };
   if (parts[0] === 'album-duoc-chia-se') return { page: 'album-duoc-chia-se', shareId: parts[1] ?? null };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ban-giao-do-dang') return { page: 'ban-giao-do-dang-du-an', id: parts[1] };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'so-noi-bo') {
+    if (parts[3] === 'ban-ghi' && parts[4]) return { page: 'so-noi-bo-du-an', id: parts[1], formId: null, entryId: parts[4] };
+    return { page: 'so-noi-bo-du-an', id: parts[1], formId: parts[3] ?? null, entryId: null };
+  }
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'tem-vi-tri') return { page: 'tem-vi-tri', id: parts[1] };
   // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ dự án. Không dùng "ho-so" — đường dẫn đó là hồ sơ hoàn thành (M6).
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'kho-ho-so') {

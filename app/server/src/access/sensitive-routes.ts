@@ -145,6 +145,7 @@ export const NON_SENSITIVE_EXPORTS: Readonly<Record<string, string>> = {
   'tien-do/:id/xuat-excel': 'M12-2 (docs/48 mục 4.8): bảng tiến độ chỉ có tên việc, ngày, phụ thuộc, mã dòng BOQ, mã hạng mục — không có đơn giá, giá trị, công nợ, hồ sơ nhân sự.',
   'du-an/:projectId/ho-so/thu-muc/:folderId/goi': 'M27-1 (docs/58 mục F.4): gói hồ sơ chỉ nhạy cảm khi cây xuất có hợp đồng, dự toán, thay đổi hoặc quyền CHI_PHI_XEM. Bộ điều khiển ghi XUAT_NHAY_CAM nhóm DON_GIA trước khi trả byte trong trường hợp đó; thư mục thường không ghi.',
   'du-an/:projectId/chat-luong/ho-so/goi': 'M31-4 (docs/64 mục 4.5): gói hồ sơ chất lượng hạng mục không có đơn giá, công nợ, hồ sơ nhân sự. Bộ điều khiển LUÔN ghi XUAT_NHAY_CAM nhóm HO_SO_CHAT_LUONG (kèm hạng mục, số tệp) trước khi trả byte, nên không khai ở SENSITIVE_ROUTES để tránh ghi hai lần.',
+  'du-an/:projectId/bieu-mau-noi-bo/:formId/ban-ghi/xuat-excel': 'SX-7d (docs/73 mục SX-7): sổ theo dõi nội bộ không có trường tiền (trình tạo biểu mẫu không cho loại trường tiền), không có hồ sơ nhân sự; ai xem được dự án thì xem được sổ. Bộ điều khiển vẫn ghi nhật ký hệ thống XUAT_EXCEL.',
   'kho-ho-so/thu-muc/:folderId/goi': 'M28-2c (docs/61 mục 4.10): gói kho công ty, đơn vị chỉ nhạy cảm khi có tài liệu độ mật HAN_CHE hoặc MAT. Bộ điều khiển ghi XUAT_NHAY_CAM nhóm HO_SO_MAT (kèm mã tài liệu) trước khi trả byte trong trường hợp đó; gói toàn tài liệu thường không ghi.',
 };
 
