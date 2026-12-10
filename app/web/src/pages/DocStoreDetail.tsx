@@ -8,12 +8,14 @@ import { ActionButton, Status, useLoad, usePermission } from '../components/comm
 import { Button, Card, CheckInput, Collapsible, DataTable, DateInput, Dialog, Notice, SelectInput, Skeleton, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
 import {
   canShareOut, confidenceTone, confidencePercent, endOfDayVn, vnDatePlus, confidentialityTone, CONFIDENTIALITY_LABELS, DISPOSAL_LABELS, DRAFT_FIELD_LABELS, DRAFT_TO_DOCUMENT_FIELD, fileSizeLabel, issueStateText,
-  previewKindOf, previewVersion, STATUS_LABELS, storeDateText, textStatusLabel,
+  previewKindOf, previewVersion, STATUS_LABELS, storeDateText, storeLifecycleActions, textStatusLabel,
   type DraftOutput, type PickablePerson, type StoreConfig, type StoreDocument, type StoreFolderContent, type StoreVersion,
 } from '../docstore/model';
 import { formatDate } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
+import { CDE_STATE_TONE } from '../dossier/model';
+import { ReasonAction } from './FieldworkPage';
 
 const BASE = '/kho-ho-so/tai-lieu';
 
@@ -518,6 +520,19 @@ function History({ documentId }: { documentId: string }) {
   return <Status state={rows}>{(list) => <DataTable caption="Lịch sử tài liệu" columns={columns} rows={list} rowKey={(row) => `${row.luc}:${row.hanhDong}`} empty={{ title: 'Chưa có lịch sử.' }} />}</Status>;
 }
 
+/** VC-1f: Đang soạn → Chia sẻ để xem xét (ghi chú không bắt buộc). Máy chủ đòi tài liệu có tệp và đúng loại hồ sơ thiết kế. */
+function ShareForReview({ documentId, onDone }: { documentId: string; onDone: () => void }) {
+  const [note, setNote] = useState('');
+  return (
+    <div className="ui-thanh">
+      <TextInput label="Ghi chú khi chia sẻ để xem xét" value={note} onChange={(e) => setNote(e.target.value)} hint="Không bắt buộc. Sau khi chia sẻ, tài liệu khóa sửa cho tới khi ban hành hoặc rút về." />
+      <ActionButton variant="phu" action={async () => api.post(`${BASE}/${documentId}/chia-se`, note.trim() ? { ghiChu: note.trim() } : {})} onDone={() => { setNote(''); onDone(); }}>
+        Chia sẻ để xem xét
+      </ActionButton>
+    </div>
+  );
+}
+
 export function DocStoreDetail({ documentId, backPath, config, initialPage, initialSecond }: { documentId: string; backPath: string; config: StoreConfig | null; initialPage?: number | null; initialSecond?: number | null }) {
   const detail = useLoad(() => api.get<StoreDocument>(`${BASE}/${documentId}`), [documentId]);
   const canEdit = usePermission('KHO_HO_SO_SUA', 'BAT_KY');
@@ -527,6 +542,7 @@ export function DocStoreDetail({ documentId, backPath, config, initialPage, init
   const [dialog, setDialog] = useState<'sua' | 'phien-ban' | 'thay-the' | 'giu' | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [signNotice, setSignNotice] = useState<string | null>(null);
+  const me = useLoad(() => api.get<{ id?: string }>('/toi'), []);
   return (
     <Status state={detail}>
       {(document) => {
@@ -535,6 +551,10 @@ export function DocStoreDetail({ documentId, backPath, config, initialPage, init
         const alive = document.trangThai === 'HIEN_HANH';
         const locked = issued && Boolean(type?.khoaKhiBanHanh);
         const current = document.phienBan.find((version) => version.id === picked && version.tep) ?? previewVersion(document);
+        // VC-1f (docs/74; PL-85 CHUA-DOI-CHIEU): vòng đời thông tin hồ sơ thiết kế — nhãn và cờ do máy chủ trả; đang Chia sẻ thì khóa sửa, thêm phiên bản.
+        const life = document.vongDoi ?? null;
+        const shared = life?.trangThai === 'CHIA_SE';
+        const cdeActions = storeLifecycleActions(document, { id: me.data?.id ?? null, canEdit, canIssue });
         const versionColumns: Column<StoreVersion>[] = [
           { key: 'so', header: 'Phiên bản', numeric: true, render: (row) => row.so },
           { key: 'ghi', header: 'Ghi chú', render: (row) => row.ghiChu || '—' },
@@ -559,8 +579,8 @@ export function DocStoreDetail({ documentId, backPath, config, initialPage, init
               actions={(
                 <span className="ui-thanh">
                   <a href={href(backPath)}>Về thư mục</a>
-                  {canEdit && alive && (!issued || canManage) && <Button variant="phu" onClick={() => setDialog('sua')}>{issued ? 'Sửa sau ban hành' : 'Sửa thông tin'}</Button>}
-                  {canEdit && alive && !issued && <Button variant="phu" onClick={() => setDialog('phien-ban')}>Phiên bản mới</Button>}
+                  {canEdit && alive && !shared && (!issued || canManage) && <Button variant="phu" onClick={() => setDialog('sua')}>{issued ? 'Sửa sau ban hành' : 'Sửa thông tin'}</Button>}
+                  {canEdit && alive && !issued && !shared && <Button variant="phu" onClick={() => setDialog('phien-ban')}>Phiên bản mới</Button>}
                   {canIssue && alive && !issued && (
                     <ActionButton confirm="Ban hành tài liệu này? Sau khi ban hành, loại có khóa sẽ không thêm phiên bản hay sửa mô tả được." action={() => api.post<{ ghiChuKySo?: string }>(`${BASE}/${document.id}/ban-hanh`)} onDone={(result) => {
                       setSignNotice((result as { ghiChuKySo?: string } | undefined)?.ghiChuKySo ?? config?.phapLy.nhacKySo ?? null);
@@ -579,7 +599,21 @@ export function DocStoreDetail({ documentId, backPath, config, initialPage, init
                 <StatusBadge tone={confidentialityTone(document.doMat)}>{CONFIDENTIALITY_LABELS[document.doMat] ?? document.doMat}</StatusBadge>
                 <StatusBadge tone={issued ? 'dat' : 'cho'}>{issueStateText(document)}</StatusBadge>
                 {document.giuHoSo && <StatusBadge tone="cho">Đang giữ hồ sơ</StatusBadge>}
+                {life && <StatusBadge tone={CDE_STATE_TONE[life.trangThai] ?? 'nhap'}>Vòng đời: {life.nhan}</StatusBadge>}
+                {life?.duocDungThiCong && <StatusBadge tone="dat">Được dùng thi công</StatusBadge>}
               </p>
+              {shared && (
+                <Notice passive tone="cho" title="Đang chia sẻ để xem xét">
+                  Chia sẻ lúc {life?.chiaSeLuc ? formatDate(life.chiaSeLuc) : '—'}{life?.ghiChuChiaSe ? ` · ghi chú: ${life.ghiChuChiaSe}` : ''}. Tài liệu đang khóa sửa thông tin và khóa thêm phiên bản; chưa được dùng thi công cho tới khi ban hành (Phát hành). Muốn sửa thì rút về Đang soạn.
+                </Notice>
+              )}
+              {cdeActions.chiaSe && <ShareForReview documentId={document.id} onDone={detail.reload} />}
+              {cdeActions.rutVe && (
+                <ReasonAction label="Lý do rút về Đang soạn" button="Rút về Đang soạn" send={(body) => api.post(`${BASE}/${document.id}/tra-ve-dang-soan`, body)} onDone={detail.reload} />
+              )}
+              {cdeActions.traLai && (
+                <ReasonAction label="Lý do trả lại" button="Trả lại Đang soạn" send={(body) => api.post(`${BASE}/${document.id}/tra-ve-dang-soan`, body)} onDone={detail.reload} />
+              )}
               {signNotice && <Notice passive tone="cho">{signNotice}</Notice>}
               {!issued && alive && config?.phapLy.nhacKySo && <p className="ui-chu-phu">{config.phapLy.nhacKySo}</p>}
               {document.thayTheBoi && <Notice passive tone="cho">Tài liệu này đã được thay thế. <a href={href(`${backPath}/tai-lieu/${document.thayTheBoi}`)}>Mở tài liệu thay thế</a></Notice>}

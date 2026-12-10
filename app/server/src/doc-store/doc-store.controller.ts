@@ -105,15 +105,15 @@ export function isDesignDocument(document: { docTypeCode: string | null }, cde: 
   return Boolean(document.docTypeCode) && cde.loaiHoSoThietKe.includes(document.docTypeCode!);
 }
 
-/** VC-1d: phần vòng đời của tài liệu hồ sơ thiết kế; tài liệu loại khác trả null (không áp vòng đời). */
+/** VC-1d: phần vòng đời của tài liệu hồ sơ thiết kế; tài liệu loại khác trả null (không áp vòng đời). VC-1f: thêm `nguoiChiaSeId` để màn hình biết ai được rút về. */
 export function documentLifecycle(
-  document: { docTypeCode: string | null; status: 'HIEN_HANH' | 'THAY_THE' | 'HUY'; issuedAt: Date | null; sharedAt: Date | null; shareNote: string | null },
+  document: { docTypeCode: string | null; status: 'HIEN_HANH' | 'THAY_THE' | 'HUY'; issuedAt: Date | null; sharedAt: Date | null; shareNote: string | null; sharedById?: string | null },
   cde: CdeConfig,
 ) {
   if (!isDesignDocument(document, cde)) return null;
   const use = documentUseStatus(document);
   const state = cdeState(use, document.sharedAt);
-  return { trangThai: state, nhan: CDE_STATE_LABELS[state], duocDungThiCong: usableForConstruction(use), chiaSeLuc: document.sharedAt, ghiChuChiaSe: document.shareNote };
+  return { trangThai: state, nhan: CDE_STATE_LABELS[state], duocDungThiCong: usableForConstruction(use), chiaSeLuc: document.sharedAt, ghiChuChiaSe: document.shareNote, nguoiChiaSeId: document.sharedById ?? null };
 }
 
 const CreateFolderInput = z.object({
