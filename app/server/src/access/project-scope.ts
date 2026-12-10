@@ -308,6 +308,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // SX-10 (docs/73): báo cáo tuần nhanh trên điện thoại.
   WeeklyQuickReport: 'projectId',
   WeeklyQuickReportLine: 'projectId',
+  // docs/73 SX-7: bản ghi biểu mẫu, sổ theo dõi nội bộ thuộc dự án (định nghĩa biểu mẫu dùng chung, không có projectId).
+  InternalFormEntry: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
@@ -376,6 +378,8 @@ export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
 export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   // M31-1 (docs/64 mục 3.1): dòng mẫu kế hoạch chất lượng là cấu hình toàn công ty; mục kế hoạch đã áp thuộc dự án.
   QualityPlanTemplateLine: ['planItems'],
+  // docs/73 SX-7: phiên bản biểu mẫu nội bộ là cấu hình toàn công ty; bản ghi của phiên bản thuộc dự án.
+  InternalFormVersion: ['entries'],
   // M15-2: nhật ký giao tiếp kế toán là của toàn công ty; chênh mã trong đó thuộc dự án.
   AccountingExchange: ['mismatches'],
   // M28-6: việc trích chữ và chữ theo trang thuộc về tệp đính kèm (tệp có thể thuộc dự án).

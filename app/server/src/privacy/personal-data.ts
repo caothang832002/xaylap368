@@ -920,6 +920,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'WeeklyQuickReport.authorId',
   'WeeklyQuickReport.submittedById',
   'WeeklyQuickReport.confirmedById',
+  // docs/73 SX-7: người lập định nghĩa, phiên bản biểu mẫu nội bộ và người lập, sửa bản ghi — chứng từ nội bộ, giữ.
+  'InternalForm.createdById',
+  'InternalFormVersion.createdById',
+  'InternalFormEntry.createdById',
+  'InternalFormEntry.updatedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */
