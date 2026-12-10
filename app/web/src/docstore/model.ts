@@ -49,6 +49,8 @@ export interface StoreVersion {
 export interface StoreDocument {
   id: string;
   phamVi: string;
+  /** Dự án của tài liệu (kho dự án); null ở kho công ty, đơn vị. */
+  duAnId?: string | null;
   donViId?: string | null;
   thuMucId: string;
   ten: string;

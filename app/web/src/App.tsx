@@ -3,6 +3,7 @@ import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './
 import { isBareLanding, landingPath } from './today/model';
 import { AdminPage } from './pages/AdminPage';
 import { DocStorePage } from './pages/DocStorePage';
+import { IncomingTransmittalPage, TransmittalPage } from './pages/TransmittalPage';
 import { DocOpenPage, DocSearchPage } from './pages/DocSearchPage';
 import { CorrespondenceDraftPage, CorrespondenceEntryPage, CorrespondencePage, CorrespondenceRegisterPage } from './pages/CorrespondencePage';
 import { AccountPage, ExternalContractPage, ExternalProjectPage } from './pages/ExternalPortalPage';
@@ -322,6 +323,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'tem-vi-tri' && page && <LocationTagsPage projectId={route.id} />}
       {/* M28-9: kho hồ sơ công ty, đơn vị (tài khoản ngoài không dùng; họ chỉ mở tài liệu được chia sẻ). */}
       {route.page === 'kho-ho-so' && page && <DocStorePage pham={route.pham} donViId={route.donViId} folderId={route.folderId} documentId={route.documentId} />}
+      {/* VC-3b: phiếu chuyển giao tài liệu — trong công ty và tài khoản ngoài nhận phiếu. */}
+      {route.page === 'phieu-chuyen-giao' && page && <TransmittalPage id={route.id} />}
+      {route.page === 'phieu-chuyen-giao-den' && page && <IncomingTransmittalPage id={route.id} />}
       {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} external={external} />}
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}
       {route.page === 'cham-cong-du-an' && page && <TimesheetProjectPage projectId={route.id} tab={route.tab} />}

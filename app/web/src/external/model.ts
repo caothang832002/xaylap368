@@ -119,7 +119,8 @@ const EXTERNAL_PAGES_SUPERVISION = ['nhat-ky-du-an', 'nhat-ky', 'nghiem-thu-du-a
 
 // M8-11 (docs/58 mục G.3): hồ sơ dự án — máy chủ mở cho bên giám sát và thầu phụ khi dự án bật cờ `externalFolders` (thư mục
 // theo vai trò); nhà cung cấp chỉ có hai trang của mình.
-const EXTERNAL_PAGES_FIELD = ['kho-ho-so-du-an'];
+// VC-3b (docs/74): phiếu chuyển giao đến — máy chủ mở cho ba bên thi công (BEN_THI_CONG_NGOAI), không cho nhà cung cấp.
+const EXTERNAL_PAGES_FIELD = ['kho-ho-so-du-an', 'phieu-chuyen-giao-den'];
 const FIELD_ROLES = [...SUPERVISION_ROLES, 'THAU_PHU'];
 const EXTERNAL_PAGES_SUPPLIER = ['bao-gia-ncc', 'don-mua-ncc'];
 

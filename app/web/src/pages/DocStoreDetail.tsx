@@ -17,6 +17,8 @@ import { TrailLink } from '../audit/TrailLink';
 import { href } from '../router';
 import { CDE_STATE_TONE } from '../dossier/model';
 import { ReasonAction } from './FieldworkPage';
+import { DocumentTransmittals } from './TransmittalPage';
+import { transmittalStoreKey } from '../docstore/transmittal-model';
 
 const BASE = '/kho-ho-so/tai-lieu';
 
@@ -362,7 +364,7 @@ interface HistoryRow { hanhDong: string; luc: string; nguoi: string | null }
  * M28-9b: ô chọn người — gõ họ tên để lọc, máy chủ chỉ trả người trong phạm vi của tài liệu (tối đa 50 người).
  * `url` là đường dẫn danh sách (chỉ định: nội bộ; chia sẻ: tài khoản ngoài).
  */
-function PersonPicker({ url, value, onChange, label }: { url: string; value: string; onChange: (id: string) => void; label: string }) {
+export function PersonPicker({ url, value, onChange, label }: { url: string; value: string; onChange: (id: string) => void; label: string }) {
   const [q, setQ] = useState('');
   const [typed, setTyped] = useState('');
   useEffect(() => {
@@ -659,6 +661,12 @@ export function DocStoreDetail({ documentId, backPath, config, initialPage, init
               <DataTable caption="Các phiên bản" columns={versionColumns} rows={[...document.phienBan].sort((a, b) => b.so - a.so)} rowKey={(row) => row.id} empty={{ title: 'Chưa có phiên bản.' }} />
             </Card>
             <Grants document={document} canManage={canManage} canShare={canShare} maxShareDays={config?.chung?.chiaSeToiDaNgay ?? null} />
+            {/* VC-3b: các phiếu chuyển giao đã giao tài liệu này; lập phiếu sẵn tài liệu (máy chủ kiểm quyền, độ mật, vòng đời). */}
+            <DocumentTransmittals
+              document={{ id: document.id, ten: document.ten, soVanBan: document.soVanBan ?? null, doMat: document.doMat, kho: transmittalStoreKey(document) }}
+              canCreate={canShareOut(document.doMat, canShare, canManage) && document.trangThai !== 'HUY'}
+              maxDays={config?.chung?.chiaSeToiDaNgay ?? null}
+            />
             <Collapsible title="Lịch sử">
               <History documentId={document.id} />
             </Collapsible>
