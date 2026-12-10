@@ -13585,6 +13585,8 @@ model InternalForm {
   active         Boolean  @default(true)
   /// Số phiên bản đang dùng để lập bản ghi mới.
   currentVersion Int      @default(1)
+  /// SX-7b: bản ghi phải trình duyệt qua luồng duyệt chung M14 (loại chứng từ BIEU_MAU_NOI_BO). Cấu hình của từng biểu mẫu.
+  requiresApproval Boolean @default(false)
   createdById    String?  @db.Uuid
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -13620,9 +13622,15 @@ model InternalFormEntry {
   number       String
   /// Giá trị đã kiểm theo bộ trường của phiên bản (mã trường → chuỗi, có/không hoặc rỗng).
   values       Json
-  /// NHAP | HUY (luồng duyệt M14: việc SX-7b)
+  /// NHAP | CHO_DUYET | DA_DUYET | HUY (SX-7b: CHO_DUYET, DA_DUYET khi biểu mẫu bật "cần duyệt"; bản ghi đã duyệt bị khóa)
   status       String   @default("NHAP")
   cancelReason String?
+  /// SX-7b: người trình, lúc trình; người duyệt cấp cuối, lúc duyệt; lý do trả lại gần nhất.
+  submittedById String?   @db.Uuid
+  submittedAt   DateTime?
+  approvedById  String?   @db.Uuid
+  approvedAt    DateTime?
+  returnReason  String?
   createdById  String?  @db.Uuid
   updatedById  String?  @db.Uuid
   createdAt    DateTime @default(now())

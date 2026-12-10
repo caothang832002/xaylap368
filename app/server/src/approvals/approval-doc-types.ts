@@ -31,6 +31,7 @@ export const DOC_TYPES = [
   'KE_HOACH_CHAT_LUONG',
   'DANH_GIA_THAU_PHU',
   'DE_NGHI_HOAN_UNG',
+  'BIEU_MAU_NOI_BO',
   'KHAC',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -156,6 +157,9 @@ export const DEFAULT_TIERS: Record<DocType, TierSpec[]> = {
   // M32-15b (docs/67 mục 11 điểm 3): đề nghị hoàn ứng của đội đi luồng duyệt thường — mặc định như đề nghị chi (giám đốc dự án hoặc kế toán
   // trưởng). Chưa phải quy chế của 368; mẫu 368 đặt Phòng Tổng hợp → PGĐ thường trực hoặc Giám đốc ở bảng hạn mức.
   DE_NGHI_HOAN_UNG: oneLevel(['GIAM_DOC_DU_AN', 'KE_TOAN_TRUONG']),
+  // SX-7b (docs/73 mục SX-7): bản ghi biểu mẫu, sổ theo dõi nội bộ (biểu mẫu bật "cần duyệt") — mặc định một cấp chỉ huy trưởng hoặc giám
+  // đốc dự án của dự án (người lập bị loại). Chưa phải quy chế của 368 (368 sửa ở bảng hạn mức).
+  BIEU_MAU_NOI_BO: oneLevel(['CHI_HUY_TRUONG', 'GIAM_DOC_DU_AN']),
   KHAC: oneLevel(['GIAM_DOC_DU_AN']),
 };
 
@@ -399,6 +403,18 @@ export const DOC_TYPE_DEFS: Record<DocType, DocTypeDef> = {
       const r = await db.teamReimbursement.findUnique({ where: { id } });
       if (!r) return null;
       return { projectId: r.projectId, contractId: null, amount: r.total, days: null, creatorId: r.createdById, title: `Đề nghị hoàn ứng ${r.number}` };
+    },
+  },
+  // SX-7b: bản ghi biểu mẫu nội bộ (không có trường tiền). Trình, duyệt ở src/internal-forms/internal-forms.controller.ts.
+  BIEU_MAU_NOI_BO: {
+    ten: 'Biểu mẫu nội bộ',
+    soTien: 'KHONG',
+    quyenXemTien: null,
+    docInfo: async (db, id) => {
+      const r = await db.internalFormEntry.findUnique({ where: { id } });
+      if (!r) return null;
+      const f = await db.internalForm.findUnique({ where: { id: r.formId }, select: { name: true } });
+      return { projectId: r.projectId, contractId: null, amount: null, days: null, creatorId: r.createdById, title: `${r.number}${f ? ` — ${f.name}` : ''}`.slice(0, 300) };
     },
   },
   KHAC: { ten: 'Tờ trình khác', soTien: 'SAU_THUE', quyenXemTien: null, docInfo: null },
