@@ -22,14 +22,57 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
     scene.background = new THREE.Color('#e8eef5');
     const camera = new THREE.PerspectiveCamera(60, (node.clientWidth || 640) / 420, 0.1, 1_000_000);
     camera.position.set(20, 20, 20);
-    const light = new THREE.DirectionalLight('#ffffff', 1);
+    const light = new THREE.DirectionalLight('#ffffff', 1.1);
     light.position.set(10, 20, 10);
-    scene.add(light, new THREE.AmbientLight('#ffffff', 0.6));
+    const fill = new THREE.DirectionalLight('#ffffff', 0.35);
+    fill.position.set(-10, 5, -10);
+    scene.add(light, fill, new THREE.AmbientLight('#ffffff', 0.55));
+    // Xoay quanh tâm mô hình: nhóm khối được dời về gốc tọa độ bên trong một trục quay.
+    const pivot = new THREE.Group();
     const group = new THREE.Group();
-    scene.add(group);
+    pivot.add(group);
+    scene.add(pivot);
+    let distance = 40;
+    const viewDir = new THREE.Vector3(0.7, 0.42, 0.7).normalize();
+    const placeCamera = () => {
+      camera.position.copy(viewDir.clone().multiplyScalar(distance));
+      camera.lookAt(0, 0, 0);
+    };
+    let spinning = true;
+    let drag: { x: number; y: number; moved: boolean } | null = null;
+    const onDown = (event: PointerEvent) => {
+      drag = { x: event.clientX, y: event.clientY, moved: false };
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      if (!drag.moved) return;
+      spinning = false;
+      pivot.rotation.y += dx * 0.01;
+      pivot.rotation.x = Math.max(-1.2, Math.min(1.2, pivot.rotation.x + dy * 0.006));
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+    };
+    let dragged = false;
+    const onUp = () => {
+      dragged = Boolean(drag?.moved);
+      drag = null;
+    };
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      spinning = false;
+      distance = Math.max(0.5, distance * Math.exp(event.deltaY * 0.001));
+      placeCamera();
+    };
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const onClick = (event: MouseEvent) => {
+      if (dragged) {
+        dragged = false;
+        return;
+      }
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -39,9 +82,14 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
       if (typeof expressId === 'number') onPick(expressId);
     };
     renderer.domElement.addEventListener('click', onClick);
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+    renderer.domElement.style.cursor = 'grab';
     const spin = () => {
       if (stopped) return;
-      group.rotation.y += 0.002;
+      if (spinning) pivot.rotation.y += 0.002;
       renderer.render(scene, camera);
       frame = requestAnimationFrame(spin);
     };
@@ -81,7 +129,12 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
           if (normals) buffer.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
           buffer.setIndex(Array.from(indices));
           if (!normals) buffer.computeVertexNormals();
-          const mesh = new THREE.Mesh(buffer, new THREE.MeshStandardMaterial({ color: '#8aa4c4', side: THREE.DoubleSide }));
+          // Màu theo tệp IFC (kiểu bề mặt); tệp không có màu thì dùng màu xanh xám mặc định.
+          const tint = placed.color as { x: number; y: number; z: number; w: number } | undefined;
+          const material = tint
+            ? new THREE.MeshStandardMaterial({ color: new THREE.Color(tint.x, tint.y, tint.z), transparent: tint.w < 1, opacity: tint.w, side: THREE.DoubleSide, roughness: 0.85 })
+            : new THREE.MeshStandardMaterial({ color: '#8aa4c4', side: THREE.DoubleSide });
+          const mesh = new THREE.Mesh(buffer, material);
           mesh.userData.expressId = flat.expressID;
           const matrix = new THREE.Matrix4();
           matrix.fromArray(placed.flatTransformation);
@@ -92,9 +145,18 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
         const box = new THREE.Box3().setFromObject(group);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
-        camera.position.set(center.x + size.length(), center.y + size.length(), center.z + size.length());
-        camera.lookAt(center);
-        if (!stopped) setMessage(count ? `Đang xem ${count} khối. Bấm một khối để chọn phần tử.` : 'Tệp không có khối hình học để vẽ. Hãy chọn phần tử trong danh sách.');
+        group.position.set(-center.x, -center.y, -center.z);
+        // Khung vừa mô hình: cạnh dài nhất vừa bề ngang khung, chiều cao vừa bề dọc, chừa lề (mô hình cầu, đường thường dài và dẹt).
+        const radius = Math.max(size.length() / 2, 0.5);
+        const halfV = Math.PI / 6;
+        const halfH = Math.atan(Math.tan(halfV) * camera.aspect);
+        const longest = Math.max(size.x, size.z);
+        distance = Math.max((longest / 2 / Math.tan(halfH)) * 1.35, (size.y / 2 / Math.tan(halfV)) * 1.6, radius * 0.6);
+        camera.near = distance / 1000;
+        camera.far = distance * 50;
+        camera.updateProjectionMatrix();
+        placeCamera();
+        if (!stopped) setMessage(count ? `Đang xem ${count} khối. Kéo chuột để xoay, lăn chuột để phóng to, bấm một khối để chọn phần tử.` : 'Tệp không có khối hình học để vẽ. Hãy chọn phần tử trong danh sách.');
       } catch (error) {
         if (!stopped) setMessage(error instanceof Error ? `${error.message} Vẫn chọn được phần tử trong danh sách.` : 'Không mở được bộ xem. Vẫn chọn được phần tử trong danh sách.');
       }
@@ -104,6 +166,10 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
       stopped = true;
       cancelAnimationFrame(frame);
       renderer.domElement.removeEventListener('click', onClick);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      renderer.domElement.removeEventListener('wheel', onWheel);
       renderer.dispose();
       node.removeChild(renderer.domElement);
     };

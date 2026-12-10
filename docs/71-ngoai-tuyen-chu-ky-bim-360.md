@@ -70,3 +70,9 @@ Tải ảnh JPEG hoặc PNG equirectangular, đặt tay lên một phiên bản 
 6. Chỉ mục IFC chỉ đọc thực thể nằm trên một dòng. Tệp IFC xuống dòng giữa thực thể thì bộ xem 3D vẫn mở, nhưng danh sách ghim có thể thiếu phần tử. Có cần đọc đủ mọi cách xuống dòng không?
 7. Ghim trên mô hình có phải hồ sơ chất lượng không, hay chỉ công cụ nội bộ như ghim bản vẽ?
 8. Ảnh 360 có cần gắn vào hồ sơ hoàn thành không, hay chỉ để xem hiện trường? Định vị tự động chưa làm.
+
+## Tệp mẫu và cải tiến bộ xem (10/12/2026)
+
+- Tệp mẫu giả lập ở `data/gia-lap/mau-bim-360` (sinh bằng `tools/sinh-mau-bim-360`): mô hình cầu 3 nhịp IFC4 (32 cấu kiện) và hai ảnh 360 cùng một điểm, ngày 20/11 và 08/12/2026. Máy demo nạp một lần vào dự án GL-CAU-01 bằng `deploy/windows/nap-mau-bim-360.ps1` (lệnh `dist/seed/sample-bim360-cli.js`, chỉ chạy khi `CHO_PHEP_NAP_GIA_LAP=co`).
+- Chỉ mục cấu kiện giải mã chuỗi STEP (`\X2\`, `\X4\`, `\X\`, `\S\`) nên tên tiếng Việt từ Revit, Tekla hiện đúng dấu.
+- Bộ xem 3D: khung tự ôm theo chiều dài mô hình, xoay quanh tâm mô hình, giữ màu bề mặt trong tệp IFC, kéo chuột để xoay, lăn chuột để phóng to (bấm không kéo vẫn chọn cấu kiện).

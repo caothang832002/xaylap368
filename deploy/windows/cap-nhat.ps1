@@ -47,6 +47,8 @@ try {
   try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\tim-theo-nghia.ps1" } catch { Ghi "Tim theo nghia loi: $_" }
   # 07/12/2026: nhập công trình thật của 368 từ tệp nằm ngoài kho (log\nhap-cong-trinh.json) khi có tệp mới.
   try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\nhap-cong-trinh.ps1" } catch { Ghi "Nhap cong trinh loi: $_" }
+  # 10/12/2026: nạp tệp mẫu BIM và ảnh 360 (giả lập) vào dự án GL-CAU-01 một lần để xem thử chức năng.
+  try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\nap-mau-bim-360.ps1" } catch { Ghi "Nap mau BIM loi: $_" }
 
   # 2. Có bản mới trên GitHub không?
   $remote = "$(git -C $Repo rev-parse origin/main)".Trim()
