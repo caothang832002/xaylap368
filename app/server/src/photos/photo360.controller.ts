@@ -33,14 +33,28 @@ export class Photo360Controller {
       orderBy: [{ spotKey: 'asc' }, { capturedOn: 'asc' }],
       take: 500,
     });
-    const groups = new Map<string, ReturnType<typeof photoView>[]>();
-    for (const row of rows) {
-      const item = photoView(row);
-      const list = groups.get(row.spotKey) ?? [];
-      list.push(item);
-      groups.set(row.spotKey, list);
+    const pinStats = new Map<string, { total: number; open: number }>();
+    if (rows.length) {
+      const pins = await scoped.sitePhoto360Pin.findMany({
+        where: { photoId: { in: rows.map((r) => r.id) } },
+        select: { photoId: true, siteIssue: { select: { status: true } } },
+      });
+      for (const pin of pins) {
+        const stat = pinStats.get(pin.photoId) ?? { total: 0, open: 0 };
+        stat.total += 1;
+        if (pin.siteIssue.status === 'MO') stat.open += 1;
+        pinStats.set(pin.photoId, stat);
+      }
     }
-    return { anh: rows.map(photoView), diem: [...groups.entries()].map(([ten, anh]) => ({ ten, anh })) };
+    // SX-1: số ghim lỗi và số ghim còn mở trên từng ảnh.
+    const items = rows.map((row) => ({ ...photoView(row), soGhim: pinStats.get(row.id)?.total ?? 0, soGhimMo: pinStats.get(row.id)?.open ?? 0 }));
+    const groups = new Map<string, typeof items>();
+    for (const item of items) {
+      const list = groups.get(item.diem) ?? [];
+      list.push(item);
+      groups.set(item.diem, list);
+    }
+    return { anh: items, diem: [...groups.entries()].map(([ten, anh]) => ({ ten, anh })) };
   }
 
   @Post('ban-ve/phien-ban/:revisionId/anh-360')

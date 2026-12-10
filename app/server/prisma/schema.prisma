@@ -2876,6 +2876,8 @@ model SiteIssue {
 
   /// M31-3 (docs/64 mục 3.4): bản ghi mở rộng NCR (chỉ tồn tại loại CHAT_LUONG).
   nonConformance  NonConformance?
+  /// SX-1 (docs/73): các ghim lỗi trên ảnh 360 trỏ tới phiếu khắc phục này.
+  photo360Pins    SitePhoto360Pin[]
 
   @@unique([projectId, seq])
   @@unique([sourceType, sourceId])
@@ -2895,6 +2897,8 @@ enum SiteIssueSourceType {
   THI_NGHIEM
   /// M31-3: NCR mở từ biên bản nghiệm thu kết luận không đạt hoặc đạt có điều kiện (sourceId = AcceptanceRecord.id).
   NGHIEM_THU
+  /// SX-1 (docs/73): phiếu khắc phục tạo từ ghim lỗi trên ảnh 360 (sourceId = SitePhoto360Pin.id).
+  ANH_360
 }
 
 // ---------------------------------------------------------------------------
@@ -13218,6 +13222,8 @@ model SitePhoto360 {
 
   /// Một điểm cố định chỉ một ảnh mỗi ngày. Ảnh đặt tay (capturePointId trống) không bị ràng buộc này.
   @@unique([capturePointId, capturedOn])
+  pins SitePhoto360Pin[]
+
   @@index([projectId, revisionId, spotKey, capturedOn])
 }
 
@@ -13341,4 +13347,39 @@ model CapturePoint360 {
 
   @@unique([projectId, nameKey])
   @@index([projectId, revisionId])
+}
+
+// ---------------------------------------------------------------------------
+// SX-1 (docs/73): ghim lỗi an toàn, vệ sinh, chất lượng trên ảnh 360 và tạo phiếu khắc phục (SiteIssue).
+// ---------------------------------------------------------------------------
+
+enum SitePhoto360PinKind {
+  AN_TOAN
+  VE_SINH
+  CHAT_LUONG
+}
+
+model SitePhoto360Pin {
+  id             String              @id @default(uuid()) @db.Uuid
+  projectId      String              @db.Uuid
+  photoId        String              @db.Uuid
+  /// Tọa độ phần vạn trên ảnh equirectangular (0–10000): x = góc nhìn ngang 360°, y = góc nhìn dọc 180°.
+  xBp            Int
+  yBp            Int
+  kind           SitePhoto360PinKind
+  /// Phiếu khắc phục tương ứng (dùng lại SiteIssue M10 để có giao người, hạn, ảnh sau khắc phục, nhắc hạn, đóng/trả lại).
+  siteIssueId    String              @db.Uuid
+  /// Tài khoản nội bộ được giao xử lý (tùy chọn; tên hiển thị lưu ở SiteIssue.responsibleName).
+  assigneeUserId String?             @db.Uuid
+  note           String?
+  createdById    String?             @db.Uuid
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  photo     SitePhoto360 @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  siteIssue SiteIssue    @relation(fields: [siteIssueId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, photoId])
+  @@index([projectId, kind])
+  @@index([siteIssueId])
 }

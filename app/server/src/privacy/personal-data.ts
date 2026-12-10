@@ -894,6 +894,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'SitePhoto360.createdById',
   // docs/73 SX-2: người ghim điểm chụp cố định — chứng từ hiện trường, giữ.
   'CapturePoint360.createdById',
+  // SX-1 (docs/73): người tạo ghim và người được giao khắc phục lỗi trên ảnh 360 — chứng từ, giữ.
+  'SitePhoto360Pin.createdById',
+  'SitePhoto360Pin.assigneeUserId',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

@@ -113,6 +113,7 @@ import { SignatureController } from './signature/signature.controller.js';
 import { BimController } from './bim/bim.controller.js';
 import { Photo360Controller } from './photos/photo360.controller.js';
 import { CapturePointController } from './photos/capture-point.controller.js';
+import { Photo360PinsController } from './photos/photo360-pins.controller.js';
 import { TodayController } from './today/today.controller.js';
 import { WorkInboxController } from './work/work-inbox.controller.js';
 import { WorkRecurringController } from './work/work-recurring.controller.js';
@@ -363,6 +364,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     BimController, // docs/71: mô hình IFC, ghim phần tử, gắn tiến độ
     Photo360Controller, // docs/71: ảnh 360 trên bản vẽ, so theo ngày
     CapturePointController, // docs/73 SX-2: điểm chụp cố định trên mặt bằng, xem theo ngày, so hai ngày
+    Photo360PinsController, // SX-1 (docs/73): ghim lỗi an toàn, vệ sinh, chất lượng trên ảnh 360 và phiếu khắc phục
     TimesheetReportController, // M13-3: bảng công tháng, xuất Excel
     MachinesController, // M13-4: máy thi công, đơn giá giờ máy, đồng hồ, kiểm định của máy
     MachineServiceController, // M13-5: nhiên liệu, kế hoạch bảo dưỡng, lệnh sửa chữa và bảo dưỡng
