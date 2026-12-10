@@ -1,0 +1,87 @@
+/* SX-10 (docs/73): kiểu dáng gọn cho màn hình Báo cáo tuần nhanh trên điện thoại và máy tính. */
+/* Chỉ dùng biến thiết kế trong theme.css và thành phần trong components/ui. */
+
+.ui-bctn-tuan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ui-bctn-tuan-nhan {
+  font-weight: 600;
+  color: var(--chu);
+}
+
+.ui-bctn-ds-the {
+  display: grid;
+  gap: 12px;
+}
+
+.ui-bctn-the-muc {
+  border-left: 4px solid var(--vien);
+}
+
+.ui-bctn-the-muc-dat {
+  border-left-color: var(--dat);
+}
+
+.ui-bctn-the-muc-cho {
+  border-left-color: var(--cho);
+}
+
+.ui-bctn-the-muc-loi {
+  border-left-color: var(--loi);
+}
+
+.ui-bctn-chi-so-nho {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: var(--bo-nho);
+  background: var(--nen-phu);
+}
+
+.ui-bctn-chi-so-nho > div {
+  min-width: 0;
+}
+
+.ui-bctn-nhan-nho {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--chu-phu);
+}
+
+.ui-bctn-so-nho {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--chu);
+}
+
+.ui-bctn-du-bao {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--bo-nho);
+  background: var(--nen-phu);
+  font-size: 0.85rem;
+}
+
+.ui-bctn-du-bao-dong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ui-bctn-o-nhap-bang {
+  min-width: 112px;
+}
+
+.ui-bctn-tien-do-cot {
+  min-width: 150px;
+}

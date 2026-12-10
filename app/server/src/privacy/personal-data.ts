@@ -916,6 +916,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // docs/73 SX-4: người lập tem vị trí và người gắn mục — chứng từ hiện trường, giữ.
   'LocationTag.createdById',
   'LocationTagLink.createdById',
+  // SX-10 (docs/73): người lập, gửi, xác nhận báo cáo tuần nhanh — chứng từ tiến độ hiện trường, giữ.
+  'WeeklyQuickReport.authorId',
+  'WeeklyQuickReport.submittedById',
+  'WeeklyQuickReport.confirmedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

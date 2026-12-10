@@ -162,6 +162,9 @@ export const MENU: MenuGroup[] = [
       // M16-4: chuyến xe, bảng kê xe thuê, địa điểm – tuyến, nhiên liệu (người ghi hoặc xác nhận chuyến xe). Trên điện thoại mở từ "Thêm".
       { id: 'chuyen-xe', label: 'Chuyến xe', icon: RouteIcon, path: () => 'chuyen-xe', pages: ['chuyen-xe'], anyPermission: HAUL_MENU_PERMISSIONS },
       { id: 'tien-do', label: 'Tiến độ', icon: ChartGantt, path: project('/tien-do'), pages: ['tien-do-du-an', 'ke-hoach-ky-du-an', 'nhap-tien-do'], needsProject: true },
+      // SX-10 (docs/73): báo cáo tuần nhanh trên điện thoại — điền khối lượng theo hạng mục, tự cộng kế hoạch so với thực tế và ước tính ngày xong.
+      // Ai xem được dự án thì thấy (máy chủ kiểm quyền sửa theo NHAT_KY_LAP / TIEN_DO_SUA); không đặt lên thanh dưới điện thoại (mở từ "Thêm").
+      { id: 'bao-cao-tuan-nhanh', label: 'Báo cáo tuần nhanh', icon: CalendarCheck, path: project('/bao-cao-tuan-nhanh'), pages: ['bao-cao-tuan-nhanh'], needsProject: true },
       // M21-9 (docs/54 mục 6.1): sản lượng của dự án đang chọn — kế hoạch – thực hiện, kế hoạch, giá thành ngày. Ai xem được dự án thì
       // xem được (giá trị đồng che ở máy chủ theo SAN_LUONG_XEM, tiền giá thành theo CHI_PHI_XEM). Trên điện thoại mở từ nút "Thêm".
       { id: 'san-luong', label: 'Sản lượng', icon: BarChart3, path: project('/san-luong'), pages: ['san-luong-du-an'], needsProject: true },
@@ -384,6 +387,7 @@ export function projectOfRoute(route: Route): string | null {
     case 'bao-hiem-bao-hanh-du-an':
     case 'tien-do-du-an':
     case 'ke-hoach-ky-du-an':
+    case 'bao-cao-tuan-nhanh':
     case 'cham-cong-du-an':
     case 'lap-cham-cong':
     case 'hoa-don-dien-tu':

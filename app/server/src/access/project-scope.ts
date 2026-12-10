@@ -305,6 +305,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // docs/73 SX-4: tem QR vị trí và mục gắn trên tem thuộc dự án.
   LocationTag: 'projectId',
   LocationTagLink: 'projectId',
+  // SX-10 (docs/73): báo cáo tuần nhanh trên điện thoại.
+  WeeklyQuickReport: 'projectId',
+  WeeklyQuickReportLine: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

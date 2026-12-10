@@ -33,6 +33,7 @@ import { ScheduleChangesController } from './schedule/schedule-changes.controlle
 import { ScheduleCpmController } from './schedule/schedule-cpm.controller.js';
 import { WeeklySummaryController } from './reports/weekly-summary.controller.js';
 import { PeriodPlansController } from './schedule/period-plans.controller.js';
+import { WeeklyQuickController } from './schedule/weekly-quick.controller.js';
 import { CostBudgetsController } from './cost/cost-budgets.controller.js';
 import { EstimateImportController } from './cost/estimate-import.controller.js';
 import { AssetLabelsController } from './labels/asset-labels.controller.js';
@@ -352,6 +353,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ScheduleCpmController, // Đường găng CPM, nhìn trước vài tuần, duyệt đề xuất dời việc kế tiếp
     WeeklySummaryController, // Bản nháp tóm tắt báo cáo tuần; không tự gửi
     PeriodPlansController, // M12-13: kế hoạch kỳ (tháng, tuần), chia theo ngày làm việc dùng chung với M21, so thực hiện, tự đóng, xuất Excel
+    WeeklyQuickController, // SX-10 (docs/73): báo cáo tuần nhanh trên điện thoại — điền khối lượng theo hạng mục, so kế hoạch – thực tế và ước tính ngày xong
     CostCodesController,
     CostBudgetsController,
     EstimateImportController, // Nhập dự toán Excel Eta/GXD, giữ mã định mức (PL-51, chưa đối chiếu tệp thật)

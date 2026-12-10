@@ -13511,3 +13511,59 @@ model LocationTagLink {
   @@unique([tagId, kind, targetId])
   @@index([projectId])
 }
+
+// ---------------------------------------------------------------- SX-10 (docs/73): báo cáo tuần nhanh trên điện thoại
+// Kỹ sư hiện trường điền nhanh khối lượng theo hạng mục theo tuần ISO (thứ Hai – Chủ nhật); máy chủ tự cộng vào kế hoạch so với
+// thực tế và ước tính ngày xong tham khảo. Hai bảng đều có projectId để đi qua lớp lọc phạm vi dự án chung.
+
+/// SX-10: báo cáo tuần nhanh của một dự án trong một tuần ISO (duy nhất theo dự án + mã tuần).
+model WeeklyQuickReport {
+  id            String    @id @default(uuid()) @db.Uuid
+  projectId     String    @db.Uuid
+  /// Mã tuần ISO (ví dụ 2026-W50).
+  weekKey       String
+  /// Thứ Hai của tuần.
+  fromDate      DateTime  @db.Date
+  /// Chủ nhật của tuần.
+  toDate        DateTime  @db.Date
+  /// NHAP | DA_GUI | DA_XAC_NHAN
+  status        String    @default("NHAP")
+  note          String?
+  authorId      String?   @db.Uuid
+  submittedById String?   @db.Uuid
+  submittedAt   DateTime?
+  confirmedById String?   @db.Uuid
+  confirmedAt   DateTime?
+  returnReason  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  lines WeeklyQuickReportLine[]
+
+  @@unique([projectId, weekKey])
+  @@index([projectId, fromDate])
+}
+
+/// SX-10: một dòng khối lượng theo hạng mục / dòng BOQ trong báo cáo tuần nhanh.
+model WeeklyQuickReportLine {
+  id               String   @id @default(uuid()) @db.Uuid
+  projectId        String   @db.Uuid
+  reportId         String   @db.Uuid
+  /// Khóa ổn định ghép nối cùng hạng mục / dòng BOQ qua các tuần (BOQ:<key> | WBS:<id>:<dv> | MUC:<slug>).
+  itemKey          String
+  wbsNodeId        String?  @db.Uuid
+  boqLineKey       String?  @db.Uuid
+  description      String
+  unit             String?
+  /// Khối lượng thực hiện trong tuần kỹ sư điền (4 chữ số lẻ, như BOQ và nhật ký).
+  reportedQuantity Decimal  @db.Decimal(18, 4)
+  /// Tổng khối lượng kế hoạch tham khảo (tùy chọn khi dự án chưa gắn tiến độ/BOQ cho hạng mục này).
+  manualTotalPlan  Decimal? @db.Decimal(18, 4)
+  note             String?
+  sortOrder        Int      @default(0)
+
+  report WeeklyQuickReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, itemKey])
+  @@index([projectId, itemKey])
+}

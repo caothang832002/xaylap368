@@ -69,6 +69,8 @@ export type Route =
   | { page: 'moc'; id: string }
   | { page: 'tien-do-du-an'; id: string; scheduleId: string | null; taskId: string | null; taskTab?: TaskTab; boardTab?: 'lich-su-chinh' | 'nhin-truoc' | 'de-xuat-dich' }
   | { page: 'ke-hoach-ky-du-an'; id: string; planId: string | null }
+  // SX-10 (docs/73): báo cáo tuần nhanh trên điện thoại theo dự án (tùy chọn mã tuần ISO ở cuối đường dẫn).
+  | { page: 'bao-cao-tuan-nhanh'; id: string; week: string | null }
   | { page: 'nhap-tien-do'; id: string }
   | { page: 'chi-phi-du-an'; id: string; tab: CostTab }
   | { page: 'nhap-du-toan'; id: string }
@@ -224,6 +226,10 @@ export function parseRoute(hash: string): Route {
     return withTab({ page: 'tien-do-du-an', id: parts[1], scheduleId: parts[3] ?? null, taskId: parts[4] === 'viec' && parts[5] ? parts[5] : null }, parts[6]);
   }
   if (parts[0] === 'tien-do' && parts[1] && parts[2] === 'nhap-tep') return { page: 'nhap-tien-do', id: parts[1] };
+  // SX-10 (docs/73): báo cáo tuần nhanh trên điện thoại — du-an/<dự án>/bao-cao-tuan-nhanh[/<mã tuần ISO>].
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'bao-cao-tuan-nhanh') {
+    return { page: 'bao-cao-tuan-nhanh', id: parts[1], week: parts[3] ? decodeURIComponent(parts[3]) : null };
+  }
   // M12-7: chi phí của dự án — du-an/<dự án>/chi-phi[/<thẻ>] (dòng nhắc loại CHI_PHI mở thẻ đầu).
   // M21-9: sản lượng của dự án — du-an/<dự án>/san-luong[/<thẻ>] (dòng nhắc loại SAN_LUONG mở thẻ đầu).
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'san-luong') return { page: 'san-luong-du-an', id: parts[1], tab: isOutputTab(parts[3]) ? parts[3] : 'ke-hoach-thuc-hien' };

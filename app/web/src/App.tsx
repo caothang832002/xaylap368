@@ -67,6 +67,7 @@ import { DeadlinesProjectPage } from './pages/DeadlinesPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { ScheduleImportPage } from './pages/ScheduleImportPage';
 import { ScheduleProjectPage } from './pages/SchedulePage';
+import { WeeklyQuickReportPage } from './pages/WeeklyQuickReportPage';
 import { CostProjectPage } from './pages/CostPage';
 import { EstimateImportPage } from './pages/EstimateImportPage';
 import { MaterialLotsPage } from './pages/MaterialLotsPage';
@@ -282,6 +283,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {/* M12-4, M12-14: tiến độ thi công của dự án (cây công việc, Gantt, chi tiết công việc, baseline, kế hoạch kỳ) và nhập tiến độ từ tệp. */}
       {route.page === 'tien-do-du-an' && page && <ScheduleProjectPage projectId={route.id} scheduleId={route.scheduleId} taskId={route.taskId} taskTab={route.taskTab} boardTab={route.boardTab} />}
       {route.page === 'ke-hoach-ky-du-an' && page && <ScheduleProjectPage projectId={route.id} scheduleId={null} taskId={null} tab="ke-hoach-ky" planId={route.planId} />}
+      {route.page === 'bao-cao-tuan-nhanh' && page && <WeeklyQuickReportPage projectId={route.id} initialWeek={route.week} />}
       {route.page === 'nhap-tien-do' && page && <ScheduleImportPage id={route.id} />}
       {/* M12-7: chi phí dự án — dự toán – thực tế, sổ chi phí, dự toán. */}
       {route.page === 'chi-phi-du-an' && page && <CostProjectPage projectId={route.id} tab={route.tab} />}
