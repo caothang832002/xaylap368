@@ -1,8 +1,6 @@
 // Tệp đính kèm (hợp đồng ký, phụ lục, thư bảo lãnh…), có mã băm SHA-256 để kiểm toàn vẹn (docs/40 mục 3).
 // Tệp lưu ở thư mục UPLOAD_DIR (mặc định ./uploads); bản ghi đi qua lớp lọc phạm vi dự án.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -23,6 +21,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
+import { fileStore } from './file-store.js';
 import { ExternalAllowed, externalAttachmentAllowed, externalFeatureOn, BEN_GIAM_SAT, BEN_THI_CONG_NGOAI } from '../access/external-access.js';
 import type { Permission } from '../access/permissions.js';
 import { can, type UserContext } from '../access/user-context.js';
@@ -63,9 +62,8 @@ export const MAX_BYTES = 50 * 1024 * 1024;
 // M33-1: tệp góp ý (ảnh chụp màn hình có thể chứa dữ liệu cá nhân) chỉ tải qua src/feedback — người gửi hoặc đội hỗ trợ.
 const PRIVATE_FILE_OWNERS = new Set(['ChatMessage', 'EmployeeCertificate', 'DocumentDisposalRequest', 'GopY', 'GopYTinNhan']);
 
-export function uploadDir(): string {
-  return resolve(process.env.UPLOAD_DIR ?? 'uploads');
-}
+// SX-12: thư mục tệp và kho S3 tùy chọn ở file-store.ts; giữ tên uploadDir ở đây vì nhiều phân hệ đang nhập từ tệp này.
+export { uploadDir } from './file-store.js';
 
 export function sha256(buffer: Buffer): string {
   return createHash('sha256').update(buffer).digest('hex');
@@ -350,9 +348,8 @@ export class AttachmentsController {
     }
     const receivedAt = new Date();
     const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    const dir = join(uploadDir(), hash.slice(0, 2));
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    // SX-12: ghi qua kho tệp (thư mục, kèm kho S3 khi FILE_STORE=s3).
+    await fileStore().put(storageKey, file.buffer, file.mimetype || 'application/octet-stream');
 
     const fileName = Buffer.from(file.originalname, 'latin1').toString('utf8');
     const mimeType = file.mimetype || 'application/octet-stream';
@@ -411,8 +408,7 @@ export class AttachmentsController {
     const stamped = stampImage(original, text);
     if (!stamped) return null;
     const key = `dau/${randomUUID()}.jpg`;
-    await mkdir(join(uploadDir(), 'dau'), { recursive: true });
-    await writeFile(join(uploadDir(), key), stamped);
+    await fileStore().put(key, stamped, 'image/jpeg');
     return key;
   }
 
@@ -487,12 +483,11 @@ export class AttachmentsController {
       if (key) await this.prisma.attachment.update({ where: { id: attachment.id }, data: { stampedStorageKey: key, stampText: text } });
     }
     if (key) {
-      try {
-        const stamped = await readFile(join(uploadDir(), key));
+      const stamped = await fileStore().get(key).catch(() => null);
+      if (stamped) {
         return new StreamableFile(stamped, { type: 'image/jpeg', disposition: `inline; filename*=UTF-8''${encodeURIComponent(`dau-${attachment.fileName}`)}.jpg` });
-      } catch {
-        // Bản in dấu mất thì trả tệp gốc (đã kiểm toàn vẹn ở trên).
       }
+      // Bản in dấu mất thì trả tệp gốc (đã kiểm toàn vẹn ở trên).
     }
     return new StreamableFile(content, { type: attachment.mimeType, disposition: `inline; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}` });
   }
@@ -523,9 +518,9 @@ export class AttachmentsController {
     });
     // Tệp gốc có thể dùng chung mã băm với bản ghi khác nên chỉ xóa khi không còn bản ghi nào trỏ tới.
     if (!(await this.prisma.attachment.count({ where: { storageKey: attachment.storageKey } }))) {
-      await rm(join(uploadDir(), attachment.storageKey), { force: true });
+      await fileStore().remove(attachment.storageKey);
     }
-    if (attachment.stampedStorageKey) await rm(join(uploadDir(), attachment.stampedStorageKey), { force: true });
+    if (attachment.stampedStorageKey) await fileStore().remove(attachment.stampedStorageKey);
     return { daXoa: true };
   }
 
@@ -644,12 +639,9 @@ export class AttachmentsController {
     const cameraClass = await this.classify(attachment);
     // Ảnh camera người không đủ quyền: 404 như không có tệp. Tài khoản ngoài đã bị chặn ở assertExternalMay (403).
     if (!canReadFieldPhoto(me, attachment, cameraClass)) throw new NotFoundException('Không tìm thấy tệp.');
-    let content: Buffer;
-    try {
-      content = await readFile(join(uploadDir(), attachment.storageKey));
-    } catch {
-      throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
-    }
+    // SX-12: thư mục trước, mất thì lấy từ kho S3 (khi bật).
+    const content = await fileStore().get(attachment.storageKey).catch(() => null);
+    if (!content) throw new NotFoundException('Không tìm thấy nội dung tệp trong kho lưu trữ.');
     return { attachment, content, cameraClass };
   }
 

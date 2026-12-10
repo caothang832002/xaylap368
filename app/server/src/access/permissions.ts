@@ -249,6 +249,8 @@ export const PERMISSIONS = [
   'BAN_GIAO_DO_DANG_CAU_HINH',
   // SX-7 (docs/73): lập, sửa định nghĩa biểu mẫu và sổ theo dõi nội bộ (trường, bắt buộc, vai trò được nhập) — toàn công ty.
   'BIEU_MAU_NOI_BO_CAU_HINH',
+  // SX-12 (docs/73): xem kho tệp đang dùng (thư mục hay kho S3 tại máy chủ của khách), thử kết nối — toàn công ty. Mặc định chỉ Quản trị.
+  'LUU_TEP_CAU_HINH',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

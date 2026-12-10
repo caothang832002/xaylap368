@@ -85,3 +85,14 @@ Quyết định của làn C khi làm (đặc tả chỉ có một dòng ý tư�
 - **Quyền**: thêm giống ghim (`BAN_VE_SUA` hoặc `TON_TAI_MO` hoặc `DE_TRINH_LAP`). Xóa: người tạo hoặc người có `BAN_VE_DUYET`. Không thêm quyền mới. Tài khoản ngoài không được gọi các đường dẫn này.
 - **API**: `GET ban-ve/:id/so-sanh-pdf?phienA=&phienB=`, `GET/POST ban-ve/phien-ban/:revisionId/danh-dau`, `DELETE danh-dau-ban-ve/:id`. Thêm và xóa đánh dấu ghi nhật ký hệ thống.
 - **Màn hình**: trong chi tiết bản vẽ, thêm mục *So sánh chồng lớp (tô chỗ khác)* bên cạnh mục đặt cạnh nhau đã có. Ghi chú mở khi bấm *Ghi chú và đánh dấu* trên từng phiên bản. Chưa mở thì không gọi API. Người chỉ xem thì thấy danh sách, không thấy công cụ vẽ.
+
+## SX-12 — lưu tệp trên kho kiểu S3 đặt tại máy chủ của khách (phần lõi đã làm 11/12/2026)
+
+Quyết định của luồng A khi làm (đặc tả chỉ có một dòng ý tưởng, chủ dự án dặn không hỏi lại):
+
+- **Bật bằng biến môi trường của máy chủ**, không viết cứng, không lưu ở CSDL: `FILE_STORE=s3`, `S3_ENDPOINT` (ví dụ `http://10.0.0.5:9000`), `S3_BUCKET`, `S3_REGION` (mặc định `us-east-1`), `S3_PREFIX` (tùy chọn, để dùng chung thùng), `S3_PATH_STYLE` (mặc định `true` như MinIO; `false` thì dùng kiểu tên miền), `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Để trống `FILE_STORE` (hoặc `local`) thì như cũ: tệp chỉ ở thư mục `UPLOAD_DIR`.
+- **Khóa truy cập** chỉ nằm ở biến môi trường của máy chủ 368: không vào kho mã, không vào CSDL, không trả qua API, thông báo lỗi chỉ nêu tên biến hoặc mã lỗi của kho.
+- **Cách lưu khi bật S3**: mỗi tệp ghi vào thư mục (bản đệm, đọc nhanh) và kho S3 (bản giữ lâu dài tại máy chủ của công ty). Ghi S3 hỏng thì bỏ bản vừa ghi ở thư mục và báo lỗi — không nhận tệp chỉ nằm một nơi. Đọc: có ở thư mục thì dùng; mất (cài lại máy, hỏng đĩa) thì lấy từ S3 và ghi lại bản đệm. Xóa: xóa cả hai nơi.
+- **Không thêm thư viện**: ký yêu cầu theo chuẩn AWS Signature Version 4 bằng `node:crypto` (kiểm bằng ví dụ chuẩn công bố của AWS), gửi bằng `fetch` có sẵn của Node. Chỉ dùng bốn thao tác ghi, đọc, xóa một đối tượng nên chạy được với MinIO, Ceph, Garage hay dịch vụ S3 thương mại.
+- **Phạm vi phần lõi**: tệp đính kèm chung (`/tep`: tải lên, tải về, bản in dấu, xóa) và hàm lưu tệp hồ sơ `storeUpload`. Các phân hệ khác còn đọc, ghi thẳng thư mục (kho hồ sơ M28, ghi âm, camera, góp ý…) — chuyển dần ở việc SX-12b, cùng lệnh chép tệp cũ sang S3 và màn hình Quản trị.
+- **Quyền mới** `LUU_TEP_CAU_HINH` (toàn công ty, mặc định chỉ Quản trị). API: `GET quan-tri/luu-tep` (kiểu kho, địa chỉ, thùng, đã đặt khóa hay chưa, lỗi cấu hình — không có khóa), `POST quan-tri/luu-tep/kiem-tra` (ghi, đọc lại, xóa một tệp thử ở `_kiem-tra/`; ghi nhật ký hệ thống).

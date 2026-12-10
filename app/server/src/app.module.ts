@@ -7,6 +7,7 @@ import { AiRegistryController } from './ai/ai-registry.controller.js';
 import { PersonalDataController } from './privacy/personal-data.controller.js';
 import { AdvancesController } from './advances/advances.controller.js';
 import { AttachmentsController } from './attachments/attachments.controller.js';
+import { FileStoreController } from './attachments/file-store.controller.js';
 import { AccessLogController } from './access/access-log.controller.js';
 import { DossierTrailController } from './audit/dossier-trail.controller.js';
 import { AccessLogInterceptor, AccessLogService } from './access/access-log.service.js';
@@ -250,6 +251,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ContractsController,
     BoqController,
     AttachmentsController,
+    FileStoreController,
     VersionsController,
     RegimeController,
     LegalRulesController,
