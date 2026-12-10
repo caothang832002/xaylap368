@@ -91,6 +91,10 @@ export type Route =
   | { page: 'mo-hinh-du-an'; id: string }
   | { page: 'mo-hinh'; id: string; modelId: string }
   | { page: 'anh-360-du-an'; id: string }
+  // SX-5b (docs/73 mục SX-5): album ảnh chia sẻ — danh sách của dự án, một album; trang của tài khoản ngoài (danh sách hoặc một chia sẻ).
+  | { page: 'album-anh-du-an'; id: string }
+  | { page: 'album-anh'; id: string }
+  | { page: 'album-duoc-chia-se'; shareId: string | null }
   // SX-3b (docs/73 mục SX-3): biên bản bàn giao dở dang của dự án.
   | { page: 'ban-giao-do-dang-du-an'; id: string }
   | { page: 'kho-ho-so-du-an'; id: string; folderId: string | null; documentId: string | null }
@@ -245,6 +249,9 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ho-so') return { page: 'ho-so-du-an', id: parts[1], tab: isDossierTab(parts[3]) ? parts[3] : 'hoan-thanh', itemId: parts[4] ?? null };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'mo-hinh') return parts[3] ? { page: 'mo-hinh', id: parts[1], modelId: parts[3] } : { page: 'mo-hinh-du-an', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'anh-360') return { page: 'anh-360-du-an', id: parts[1] };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'album-anh') return { page: 'album-anh-du-an', id: parts[1] };
+  if (parts[0] === 'album-anh' && parts[1]) return { page: 'album-anh', id: parts[1] };
+  if (parts[0] === 'album-duoc-chia-se') return { page: 'album-duoc-chia-se', shareId: parts[1] ?? null };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ban-giao-do-dang') return { page: 'ban-giao-do-dang-du-an', id: parts[1] };
   // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ dự án. Không dùng "ho-so" — đường dẫn đó là hồ sơ hoàn thành (M6).
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'kho-ho-so') {

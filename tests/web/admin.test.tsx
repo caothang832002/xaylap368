@@ -81,8 +81,8 @@ describe('M8-5: hàm thuần và menu của màn hình Quản trị', () => {
   it('tài khoản ngoài: menu chỉ hiện phần việc mở cho vai trò của mình (đóng theo mặc định); không bao giờ thấy Quản trị, tiền, kho', () => {
     const external = (vaiTro: string) => ({ taiKhoanNgoai: true, vaiTro: [{ vaiTro, duAnId: 'p1', quyen: ['DU_AN_XEM'] }] });
     const labels = (vaiTro: string) => visibleMenu(external(vaiTro)).flatMap((g) => g.items.map((i) => i.label));
-    expect(labels('TU_VAN_GIAM_SAT')).toEqual(['Dự án', 'Nhật ký', 'Nghiệm thu', 'Đề trình, tồn tại', 'Hợp đồng']);
-    expect(labels('CHU_DAU_TU')).toEqual(['Dự án', 'Nhật ký', 'Nghiệm thu', 'Đề trình, tồn tại', 'Hợp đồng']);
+    expect(labels('TU_VAN_GIAM_SAT')).toEqual(['Dự án', 'Nhật ký', 'Nghiệm thu', 'Đề trình, tồn tại', 'Album được chia sẻ', 'Hợp đồng']);
+    expect(labels('CHU_DAU_TU')).toEqual(['Dự án', 'Nhật ký', 'Nghiệm thu', 'Đề trình, tồn tại', 'Album được chia sẻ', 'Hợp đồng']);
     // M8-7: thầu phụ xem tồn tại được giao ngay ở trang dự án rút gọn, không cần mục "Đề trình, tồn tại".
     expect(labels('THAU_PHU')).toEqual(['Dự án', 'Hợp đồng']);
     // Vai trò lạ, hoặc tài khoản ngoài chưa có vai trò: không thấy mục nào.
@@ -92,7 +92,7 @@ describe('M8-5: hàm thuần và menu của màn hình Quản trị', () => {
     expect(visibleMenu({ taiKhoanNgoai: true, vaiTro: [{ vaiTro: 'THAU_PHU', duAnId: 'p1', quyen: ['NGUOI_DUNG_QUAN_LY', 'DONG_TIEN_XEM', 'KHO_XEM'] }] }).flatMap((g) => g.items.map((i) => i.label))).toEqual(['Dự án', 'Hợp đồng']);
     // Mọi mục không khai báo vai trò ngoài đều ẩn với tài khoản ngoài (M21-10b thêm "nang-suat-danh-muc", M22-3 thêm "dieu-hanh", M23-8 thêm "an-toan-hien-truong", M23-9 thêm "an-toan", M31-5 thêm "chat-luong").
     const closed = MENU.flatMap((g) => g.items).filter((i) => !i.externalRoles).map((i) => i.id);
-    expect(closed).toEqual(['hom-nay', 'dieu-hanh', 'tong-quan', 'cua-toi', 'cho-toi-duyet', 'bao-cao', 'viec-cua-toi', 'bang-viec', 'khoi-luong-viec', 'chuyen-giao-viec', 'lich', 'cuoc-hop', 'viec-dinh-ky', 'bao-cao-dinh-ky', 'cau-hinh-giao-viec', 'nhan-su', 'hop-dong-lao-dong', 'cham-cong-vp', 'don-nghi', 'bang-luong', 'nang-luc-dao-tao', 'cau-hinh-nhan-su', 'ho-so-thong-minh', 'cham-cong', 'chat-luong', 'an-toan', 'an-toan-hien-truong', 'may-thi-cong', 'dieu-phoi', 'tram-tron', 'nhan-ve', 'chuyen-xe', 'tien-do', 'san-luong', 'nang-suat-danh-muc', 'vat-tu-kho', 'hoa-don-dien-tu', 'cong-cu', 'camera', 'kho-ho-so', 'ho-so', 'mo-hinh', 'anh-360', 'tin-nhan', 'kho-ho-so-cong-ty', 'van-thu', 'tim-ho-so', 'thay-doi', 'ban-giao-do-dang', 'thanh-toan', 'muc-san-sang-ho-so', 'chi-phi', 'hieu-qua', 'dong-tien', 'bao-lanh', 'ke-toan', 'dau-thau', 'ho-so-nang-luc', 'bao-hiem-bao-hanh', 'nhac-han', 'chi-tieu', 'ma-dinh-danh', 'quan-tri']);
+    expect(closed).toEqual(['hom-nay', 'dieu-hanh', 'tong-quan', 'cua-toi', 'cho-toi-duyet', 'bao-cao', 'viec-cua-toi', 'bang-viec', 'khoi-luong-viec', 'chuyen-giao-viec', 'lich', 'cuoc-hop', 'viec-dinh-ky', 'bao-cao-dinh-ky', 'cau-hinh-giao-viec', 'nhan-su', 'hop-dong-lao-dong', 'cham-cong-vp', 'don-nghi', 'bang-luong', 'nang-luc-dao-tao', 'cau-hinh-nhan-su', 'ho-so-thong-minh', 'cham-cong', 'chat-luong', 'an-toan', 'an-toan-hien-truong', 'may-thi-cong', 'dieu-phoi', 'tram-tron', 'nhan-ve', 'chuyen-xe', 'tien-do', 'san-luong', 'nang-suat-danh-muc', 'vat-tu-kho', 'hoa-don-dien-tu', 'cong-cu', 'camera', 'kho-ho-so', 'ho-so', 'mo-hinh', 'anh-360', 'album-anh', 'tin-nhan', 'kho-ho-so-cong-ty', 'van-thu', 'tim-ho-so', 'thay-doi', 'ban-giao-do-dang', 'thanh-toan', 'muc-san-sang-ho-so', 'chi-phi', 'hieu-qua', 'dong-tien', 'bao-lanh', 'ke-toan', 'dau-thau', 'ho-so-nang-luc', 'bao-hiem-bao-hanh', 'nhac-han', 'chi-tieu', 'ma-dinh-danh', 'quan-tri']);
   });
 
   it('tham số tra nhật ký bỏ ô trống; phạm vi vai trò; giờ Việt Nam; tóm tắt chi tiết không lộ tham số thô', () => {
