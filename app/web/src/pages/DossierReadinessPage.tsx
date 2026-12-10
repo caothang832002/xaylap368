@@ -3,7 +3,8 @@
 // giao diện chỉ hiện và xếp theo thứ tự máy chủ trả. Không có số tiền nào.
 // - Lọc theo dự án (?duAnId=). Dòng quá hạn tô đỏ VÀ có chữ "Quá hạn N ngày" (không chỉ dựa vào màu). Bấm số kỳ mở trang kỳ thanh toán.
 // - Ngưỡng quá hạn là cấu hình (mặc định hợp lý, không phải quy định) — ghi chú của máy chủ hiện nguyên văn.
-// Phần gói hồ sơ nghiệm thu (biên bản M3 chờ ký) tách sang việc SX-6c (cần máy chủ tính thêm).
+// SX-6c: gói hồ sơ nghiệm thu — biên bản M3 chờ ký: đã ký, còn thiếu vai trò nào, ai giữ, chờ bao lâu, quá hạn (máy chủ tính).
+// Bấm số biên bản mở trang biên bản nghiệm thu.
 import { useState } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
@@ -32,6 +33,26 @@ export interface ReadinessRow {
   soNgayQuaHan: number;
 }
 
+/** SX-6c: một biên bản nghiệm thu đang chờ ký (máy chủ tính). */
+export interface AcceptanceWaitRow {
+  bienBanId: string;
+  duAn: { id: string; ma: string | null; ten: string | null };
+  hopDong: { id: string; so: string | null };
+  so: string;
+  phienBan: number;
+  loai: string;
+  ngay: string | null;
+  lanTrinh: number;
+  daKy: string[];
+  conThieu: string[];
+  dangGiu: { vaiTro: string; nguoi: string[]; soNguoiKhac: number };
+  batDauGiu: string | null;
+  soNgayGiu: number;
+  han: string | null;
+  quaHan: boolean;
+  soNgayQuaHan: number;
+}
+
 interface Average {
   soNgay: number | null;
   soKy: number;
@@ -43,8 +64,12 @@ export interface ReadinessBoard {
   tongHop: { tongKy: number; kyDuHoSo: number; kyThieuHoSo: number; kyQuaHan: number };
   trungBinh: { trinhDenDuyet: Average; guiDenChapNhan: Average; cuoiKyDenGui: Average };
   ky: ReadinessRow[];
+  /** SX-6c. Máy chủ cũ chưa có phần này thì không hiện. */
+  nghiemThu?: { tongHop: { tongBienBan: number; bienBanQuaHan: number }; bienBan: AcceptanceWaitRow[] };
   ghiChu: string;
 }
+
+const ACCEPTANCE_TYPE_TEXT: Record<string, string> = { CONG_VIEC: 'Công việc', GIAI_DOAN: 'Giai đoạn', HOAN_THANH: 'Hoàn thành', NOI_BO: 'Nội bộ' };
 
 interface ProjectOption {
   id: string;
@@ -132,6 +157,61 @@ export function DossierReadinessPage() {
       ),
     },
   ];
+  const acceptanceColumns: Column<AcceptanceWaitRow>[] = [
+    {
+      key: 'bb',
+      header: 'Biên bản nghiệm thu',
+      render: (r) => (
+        <>
+          <a href={href(`nghiem-thu/${r.bienBanId}`)}>
+            {r.so}
+            {r.phienBan > 1 && ` (bản ${r.phienBan})`}
+          </a>
+          <div className="ui-chu-phu ui-chu-nho">
+            {[ACCEPTANCE_TYPE_TEXT[r.loai] ?? r.loai, r.hopDong.so && `HĐ ${r.hopDong.so}`, [r.duAn.ma, r.duAn.ten].filter(Boolean).join(' — ')].filter(Boolean).join(' · ')}
+          </div>
+        </>
+      ),
+    },
+    {
+      key: 'ky',
+      header: 'Chữ ký',
+      wide: true,
+      render: (r) => (
+        <>
+          {r.conThieu.length > 0 && <StatusBadge tone="cho">Còn thiếu: {r.conThieu.join(', ')}</StatusBadge>}
+          {r.daKy.length > 0 && <div className="ui-chu-phu ui-chu-nho">Đã ký: {r.daKy.join(', ')}</div>}
+          <div className="ui-chu-phu ui-chu-nho">Lần trình ký {r.lanTrinh}</div>
+        </>
+      ),
+    },
+    {
+      key: 'giu',
+      header: 'Ai đang giữ',
+      wide: true,
+      render: (r) => (
+        <>
+          <div>{holderText(r.dangGiu)}</div>
+          <div className="ui-chu-phu ui-chu-nho">{r.dangGiu.vaiTro}</div>
+        </>
+      ),
+    },
+    { key: 'ngay', header: 'Chờ (ngày)', numeric: true, render: (r) => r.soNgayGiu },
+    {
+      key: 'han',
+      header: 'Hạn ký',
+      render: (r) => (
+        <>
+          {r.han ? formatDate(r.han) : 'Không xét'}
+          {r.quaHan && (
+            <div>
+              <StatusBadge tone="loi">Quá hạn {r.soNgayQuaHan} ngày</StatusBadge>
+            </div>
+          )}
+        </>
+      ),
+    },
+  ];
   return (
     <section>
       <Breadcrumb items={[{ label: 'Mức sẵn sàng hồ sơ' }]} />
@@ -164,6 +244,19 @@ export function DossierReadinessPage() {
               />
               <p className="ui-chu-phu ui-chu-nho">Xếp quá hạn nhiều nhất lên đầu, rồi thiếu nhiều tài liệu, rồi giữ lâu. Tính lúc {formatDate(b.ngayTinh)}.</p>
             </Card>
+            {b.nghiemThu && (
+              <Card title={`Biên bản nghiệm thu chờ ký (${b.nghiemThu.tongHop.tongBienBan}, quá hạn ${b.nghiemThu.tongHop.bienBanQuaHan})`}>
+                <DataTable
+                  caption="Biên bản nghiệm thu đang chờ ký"
+                  columns={acceptanceColumns}
+                  rows={b.nghiemThu.bienBan}
+                  rowKey={(r) => r.bienBanId}
+                  rowTone={(r) => (r.quaHan ? 'loi' : undefined)}
+                  empty={{ title: 'Không có biên bản nghiệm thu nào đang chờ ký.', hint: 'Biên bản nháp, đã ký đủ hoặc đã hủy không hiện ở đây.' }}
+                />
+                <p className="ui-chu-phu ui-chu-nho">Chờ tính từ lúc trình ký lần hiện tại. Vai trò ký bắt buộc theo cấu hình nghiệm thu của dự án.</p>
+              </Card>
+            )}
             <Card title={`Thời gian trung bình (${b.cauHinh.soNgayXetTrungBinh} ngày gần nhất, chỉ để tham khảo)`}>
               <KpiRow>
                 <Kpi label="Trình → duyệt" value={averageText(b.trungBinh.trinhDenDuyet)} note={`${b.trungBinh.trinhDenDuyet.soKy} kỳ`} />
