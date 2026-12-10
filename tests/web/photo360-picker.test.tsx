@@ -28,12 +28,16 @@ describe('TN-15: chọn bản vẽ và phiên bản để đặt ảnh 360', () 
     const server = mockServer({
       '/api/toi': me,
       '/api/du-an/p1/anh-360': { anh: [], diem: [] },
+      '/api/du-an/p1/anh-360/ghim': { tong: 0, dangMo: 0, daSua: 0, daDong: 0, quaHan: 0, ghim: [] },
+      '/api/du-an/p1/anh-360/nguoi-giao': [],
+      '/api/du-an/p1/hang-muc': [],
       '/api/du-an/p1/ban-ve': [{ id: 'bv1', soHieu: 'GL-CAU-01/MB-01', ten: 'Mặt bằng bố trí chung', banHienHanh: null }],
       '/api/ban-ve/bv1': { phienBan: [{ id: 'rev-a', thuTu: 1, kyHieu: 'A', loai: 'THIET_KE', trangThai: 'NHAP' }] },
       '/api/du-an/p1/diem-chup-360': { diem: [] },
       'POST /api/ban-ve/phien-ban/rev-a/anh-360': { status: 201, body: { id: 'x' } },
     });
     render(<Photo360Page projectId="p1" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Đặt ảnh 360' }));
     expect(screen.queryByLabelText('Mã phiên bản bản vẽ')).toBeNull();
     fireEvent.change(await screen.findByLabelText('Bản vẽ'), { target: { value: 'bv1' } });
     await waitFor(() => expect((screen.getByLabelText('Phiên bản') as HTMLSelectElement).value).toBe('rev-a'));
@@ -45,8 +49,9 @@ describe('TN-15: chọn bản vẽ và phiên bản để đặt ảnh 360', () 
   });
 
   it('dự án chưa có bản vẽ thì nói rõ phải thêm bản vẽ trước', async () => {
-    mockServer({ '/api/toi': me, '/api/du-an/p1/anh-360': { anh: [], diem: [] }, '/api/du-an/p1/ban-ve': [], '/api/du-an/p1/diem-chup-360': { diem: [] } });
+    mockServer({ '/api/toi': me, '/api/du-an/p1/anh-360': { anh: [], diem: [] }, '/api/du-an/p1/anh-360/ghim': { tong: 0, dangMo: 0, daSua: 0, daDong: 0, quaHan: 0, ghim: [] }, '/api/du-an/p1/anh-360/nguoi-giao': [], '/api/du-an/p1/hang-muc': [], '/api/du-an/p1/ban-ve': [], '/api/du-an/p1/diem-chup-360': { diem: [] } });
     render(<Photo360Page projectId="p1" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Đặt ảnh 360' }));
     expect(await screen.findByText(/Dự án chưa có bản vẽ nào/)).toBeInTheDocument();
   });
 });

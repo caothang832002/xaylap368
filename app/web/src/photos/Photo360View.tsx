@@ -1,41 +1,160 @@
-// docs/71: xem ảnh equirectangular. Chỉ được import() lười, không vào bó chính.
+// docs/71 + SX-1 (docs/73): xem ảnh equirectangular 360 bằng three.js, hiển thị ghim lỗi và chọn điểm ghim mới.
+// Chỉ được import() lười, không vào bó chính.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { getToken } from '../api';
+import { bpToSpherePoint, clampBp, PIN_360_KIND_LABELS, PIN_360_SHORT_LABELS, pinMarkerClass, type Photo360Pin } from './pin-model';
 
-export function Photo360View({ photoId, label }: { photoId: string; label: string }) {
+interface ProjectedPin {
+  pin: Photo360Pin;
+  leftPct: number;
+  topPct: number;
+}
+
+export function Photo360View({
+  photoId,
+  label,
+  pins = [],
+  selectedPinId = null,
+  pickMode = false,
+  onSelectPin,
+  onPickPoint,
+}: {
+  photoId: string;
+  label: string;
+  pins?: Photo360Pin[];
+  selectedPinId?: string | null;
+  pickMode?: boolean;
+  onSelectPin?: (pin: Photo360Pin) => void;
+  onPickPoint?: (coords: { xPhanVan: number; yPhanVan: number }) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
+  const pinsRef = useRef(pins);
+  const pickModeRef = useRef(pickMode);
+  const onPickRef = useRef(onPickPoint);
+  pinsRef.current = pins;
+  pickModeRef.current = pickMode;
+  onPickRef.current = onPickPoint;
+
   const [message, setMessage] = useState(`Đang mở ${label}…`);
+  const [projected, setProjected] = useState<ProjectedPin[]>([]);
+  const lookTargetRef = useRef<{ yaw: number; pitch: number } | null>(null);
+
+  useEffect(() => {
+    if (!selectedPinId) return;
+    const found = pins.find((p) => p.id === selectedPinId);
+    if (!found) return;
+    const pt = bpToSpherePoint(found.xPhanVan, found.yPhanVan, 1);
+    const yaw = Math.atan2(-pt.x, -pt.z);
+    const pitch = Math.asin(Math.max(-1, Math.min(1, pt.y)));
+    lookTargetRef.current = { yaw, pitch };
+  }, [selectedPinId, pins]);
+
   useEffect(() => {
     const node = host.current;
     if (!node) return;
     let stopped = false;
     let frame = 0;
     let url: string | null = null;
+    const width = node.clientWidth || 480;
+    const height = 320;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(node.clientWidth || 480, 320);
+    renderer.setSize(width, height);
     node.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(75, (node.clientWidth || 480) / 320, 0.1, 1100);
+    const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1100);
     camera.position.set(0, 0, 0.1);
+    camera.rotation.order = 'YXZ';
+
     const geometry = new THREE.SphereGeometry(500, 60, 40);
     geometry.scale(-1, 1, 1);
     const material = new THREE.MeshBasicMaterial();
     const mesh = new THREE.Mesh(geometry, material);
     scene.add(mesh);
-    const onMove = (event: MouseEvent) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width - 0.5;
-      const y = (event.clientY - rect.top) / rect.height - 0.5;
-      camera.rotation.y = -x * Math.PI;
-      camera.rotation.x = y * Math.PI * 0.5;
+
+    const raycaster = new THREE.Raycaster();
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let yaw = 0;
+    let pitch = 0;
+
+    const onDown = (event: PointerEvent) => {
+      dragging = true;
+      moved = false;
+      startX = event.clientX;
+      startY = event.clientY;
     };
-    renderer.domElement.addEventListener('mousemove', onMove);
+
+    const onMove = (event: PointerEvent) => {
+      if (!dragging) return;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      yaw += dx * 0.005;
+      pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch + dy * 0.005));
+    };
+
+    const onUp = (event: PointerEvent) => {
+      if (dragging && !moved && pickModeRef.current && onPickRef.current) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObject(mesh);
+        const uv = hits[0]?.uv;
+        if (uv) {
+          onPickRef.current({ xPhanVan: clampBp(uv.x * 10_000), yPhanVan: clampBp((1 - uv.y) * 10_000) });
+        }
+      }
+      dragging = false;
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+
+    let lastOverlay = '';
+    const updateOverlay = () => {
+      const currentPins = pinsRef.current;
+      if (!currentPins.length) {
+        if (lastOverlay !== '') {
+          lastOverlay = '';
+          setProjected([]);
+        }
+        return;
+      }
+      const next: ProjectedPin[] = [];
+      for (const pin of currentPins) {
+        const pt = bpToSpherePoint(pin.xPhanVan, pin.yPhanVan, 500);
+        const v = new THREE.Vector3(pt.x, pt.y, pt.z).project(camera);
+        if (v.z < 1 && v.x >= -1 && v.x <= 1 && v.y >= -1 && v.y <= 1) {
+          next.push({ pin, leftPct: Math.round((v.x * 0.5 + 0.5) * 1000) / 10, topPct: Math.round((-v.y * 0.5 + 0.5) * 1000) / 10 });
+        }
+      }
+      const sig = next.map((p) => `${p.pin.id}:${p.leftPct}:${p.topPct}`).join('|');
+      if (sig !== lastOverlay) {
+        lastOverlay = sig;
+        setProjected(next);
+      }
+    };
+
     const spin = () => {
       if (stopped) return;
+      if (lookTargetRef.current) {
+        yaw = lookTargetRef.current.yaw;
+        pitch = lookTargetRef.current.pitch;
+        lookTargetRef.current = null;
+      }
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
       renderer.render(scene, camera);
+      updateOverlay();
       frame = requestAnimationFrame(spin);
     };
+
     void (async () => {
       try {
         const response = await fetch(`/api/anh-360/${photoId}/tep`, { headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {} });
@@ -45,28 +164,59 @@ export function Photo360View({ photoId, label }: { photoId: string; label: strin
         const texture = await new THREE.TextureLoader().loadAsync(url);
         material.map = texture;
         material.needsUpdate = true;
-        if (!stopped) setMessage(`${label}. Di chuột để nhìn quanh.`);
+        if (!stopped) {
+          setMessage(`${label}. Kéo chuột để xoay 360°${pickModeRef.current ? '; bấm vào vị trí lỗi để đặt ghim.' : '.'}`);
+        }
       } catch (error) {
         if (!stopped) setMessage(error instanceof Error ? error.message : 'Không mở được ảnh 360.');
       }
     })();
+
     spin();
     return () => {
       stopped = true;
       cancelAnimationFrame(frame);
-      renderer.domElement.removeEventListener('mousemove', onMove);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
       geometry.dispose();
       material.map?.dispose();
       material.dispose();
       renderer.dispose();
       if (url) URL.revokeObjectURL(url);
-      node.removeChild(renderer.domElement);
+      if (renderer.domElement.parentNode === node) node.removeChild(renderer.domElement);
     };
   }, [photoId, label]);
+
   return (
     <div>
       <p className="ui-chu-phu">{message}</p>
-      <div ref={host} />
+      <div className="p360-xem-3d">
+        <div ref={host} />
+        {projected.length > 0 && (
+          <div className="p360-lop-ghim-3d" aria-label="Ghim lỗi trong góc nhìn 360">
+            {projected.map(({ pin, leftPct, topPct }) => (
+              <span
+                key={pin.id}
+                role="button"
+                tabIndex={0}
+                className={pinMarkerClass(pin, pin.id === selectedPinId)}
+                style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                title={`${pin.phieu.so} — ${PIN_360_KIND_LABELS[pin.loai]}: ${pin.phieu.tieuDe}`}
+                onClick={() => onSelectPin?.(pin)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectPin?.(pin);
+                  }
+                }}
+              >
+                {PIN_360_SHORT_LABELS[pin.loai]}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

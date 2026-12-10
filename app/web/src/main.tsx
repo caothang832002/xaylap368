@@ -28,6 +28,7 @@ import './correspondence/correspondence.css';
 import './docstore/search.css';
 import './quality/eval.css';
 import './tools/tools.css';
+import './photos/photo360.css';
 import './ux/gd16.css';
 import { applyThemeMode, readThemeMode } from './ux/theme-mode';
 

@@ -217,6 +217,9 @@ export const MENU: MenuGroup[] = [
       // M4-4: màn hình thanh toán theo dự án đang chọn. Người không có quyền thanh toán (ví dụ chỉ huy trưởng) vẫn xem được kỳ qua thẻ
       // "Thanh toán" của hợp đồng; số tiền giao thầu che ở máy chủ.
       { id: 'thanh-toan', label: 'Thanh toán', icon: Banknote, path: project('/thanh-toan'), pages: ['thanh-toan-du-an', 'ky-thanh-toan'], needsProject: true, anyPermission: ['THANH_TOAN_LAP', 'THANH_TOAN_DUYET', 'THANH_TOAN_CHOT'] },
+      // SX-6b (docs/43 mục SX-6): mức sẵn sàng hồ sơ thanh toán — toàn công ty, lọc dự án trên trang. Người lập, duyệt, chốt kỳ; người xem dòng tiền;
+      // người điều hành (cùng quyền đọc của máy chủ READINESS_READ_PERMISSIONS). Không có số tiền. Trên điện thoại mở từ nút "Thêm".
+      { id: 'muc-san-sang-ho-so', label: 'Mức sẵn sàng hồ sơ', icon: ClipboardList, path: () => 'muc-san-sang-ho-so', pages: ['muc-san-sang-ho-so'], anyPermission: ['THANH_TOAN_LAP', 'THANH_TOAN_DUYET', 'THANH_TOAN_CHOT', 'DONG_TIEN_XEM', 'DIEU_HANH_XEM'] },
       // M5-3: hóa đơn, thu chi, công nợ, liên danh, dự báo của dự án đang chọn. Chỉ người có quyền xem dòng tiền (docs/44 mục 4:
       // chỉ huy trưởng không thấy công nợ); máy chủ vẫn là nơi từ chối.
       // M12-7 (docs/48 mục 6.4): dự toán – thực tế, sổ chi phí, dự toán nội bộ của dự án đang chọn. Chỉ hiện với người xem được chi phí
