@@ -33,7 +33,7 @@ function qty(value: { toFixed(n: number): string }): bigint {
   return parseQuantity(value.toFixed(4)) ?? 0n;
 }
 
-async function currentVersionId(db: Db, contractId: string): Promise<string | null> {
+export async function currentVersionId(db: Pick<Db, 'contractVersion'>, contractId: string): Promise<string | null> {
   const versions = await db.contractVersion.findMany({ where: { contractId } });
   const effective =
     pickEffectiveVersion(versions, today()) ??

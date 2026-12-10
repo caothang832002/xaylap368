@@ -35,6 +35,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   JvScopeItem: 'projectId',
   JvPeriodAllocation: 'projectId',
   SubcontractOverride: 'projectId',
+  // SX-3 (docs/73): biên bản bàn giao dở dang giữa tổ đội, thầu phụ.
+  WipHandover: 'projectId',
+  WipHandoverLine: 'projectId',
+  WipHandoverItem: 'projectId',
   Advance: 'projectId',
   AdvanceDisbursement: 'projectId',
   AdvanceRecovery: 'projectId',

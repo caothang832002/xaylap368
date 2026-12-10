@@ -29,3 +29,18 @@ Không làm: bộ cài thêm cho Revit, Navisworks, AutoCAD; dịch vụ quét l
 ## Giao diện
 
 Chủ dự án thích phong cách trang đó (nền tối xanh đêm, nút bo tròn hẳn, viền bo lớn, chuyển động mượt). Ta KHÔNG sao chép giao diện của họ; việc GD-16 làm chế độ tối và bộ bo góc, nút, hiệu ứng theo tinh thần hiện đại đó bằng bảng màu và thành phần riêng của 368.
+
+## SX-3 — biên bản bàn giao dở dang (phần máy chủ đã làm 10/12/2026)
+
+Quyết định của luồng A khi làm (đặc tả chỉ có một dòng ý tưởng, chủ dự án dặn không hỏi lại):
+
+- **Hai bên**: mỗi bên là một tổ đội (danh mục tổ đội M13) hoặc một hợp đồng giao thầu của dự án; bên giao khác bên nhận.
+- **Dòng khối lượng**: chọn dòng BOQ hoặc nhập tay nội dung. Bên giao là hợp đồng giao thầu và dòng có mã dòng BOQ thì *khối lượng giao* lấy từ phiên bản hiệu lực của hợp đồng đó (khớp mã dòng hoặc dòng cha), không cho nhập tay số khác. Bên giao là tổ đội thì khối lượng giao nhập tay (có thể bỏ trống). *Còn lại = giao − đã làm*. Đã làm vượt khối lượng giao thì **cảnh báo, không chặn** (có thể có phụ lục, phát sinh chưa vào hợp đồng). Khối lượng 4 chữ số lẻ, không dùng số thực. Không hiện đơn giá, tiền.
+- **Vật tư, thiết bị để lại**: loại, tên, đơn vị, số lượng, tình trạng.
+- **Ảnh**: đính kèm tệp loại `WipHandover`; chỉ thêm khi biên bản chưa khóa. Số ảnh tối thiểu khi trình là cấu hình (mặc định 1).
+- **Luồng**: Nháp → Trình → Chờ xác nhận → bên giao và bên nhận xác nhận (người trong phần mềm ghi nhận, kèm tên người đại diện của bên; **hai bên do hai người khác nhau ghi nhận**) → Đã xác nhận, khóa (không sửa, không hủy, không thêm ảnh). Trả lại (bắt buộc lý do) về nháp và xóa các xác nhận đã có. Hủy (bắt buộc lý do) khi chưa xác nhận xong. Mọi bước ghi nhật ký hệ thống.
+- **Quyền mới**: `BAN_GIAO_DO_DANG_LAP` (chỉ huy trưởng, giám đốc dự án, kỹ thuật hiện trường), `BAN_GIAO_DO_DANG_XAC_NHAN` (chỉ huy trưởng, giám đốc dự án, đội trưởng), `BAN_GIAO_DO_DANG_CAU_HINH` (ban giám đốc, quản trị). Xem theo quyền xem dự án. Tài khoản ngoài (thầu phụ) chưa tự xác nhận được.
+- **Mẫu biên bản**: tiêu đề, câu cuối là cấu hình `banGiaoDoDang`, ghi `CHUA-DOI-CHIEU` cho đến khi có mẫu của 368.
+- **Không làm**: biên bản đã xác nhận KHÔNG tự sửa kỳ thanh toán, hợp đồng hay khối lượng giao của tổ đội mới; chỉ là căn cứ đối chiếu khi quyết toán với thầu phụ.
+- **API**: `GET/POST du-an/:id/ban-giao-do-dang` (lọc `?hopDongId=`), `GET/PUT ban-giao-do-dang/:id`, `POST ban-giao-do-dang/:id/trinh | xac-nhan {ben: GIAO|NHAN, nguoiDaiDien} | tra-lai {lyDo} | huy {lyDo}`, `GET/PUT cau-hinh/ban-giao-do-dang`.
+- **Còn lại** (việc SX-3b): màn hình danh sách, lập/sửa, xác nhận, in biên bản theo cấu hình; thẻ trong hợp đồng giao thầu.

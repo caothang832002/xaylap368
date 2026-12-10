@@ -832,6 +832,11 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'NonConformance.createdById',
   'NonConformanceVerification.verifiedById',
   // M31-8 (docs/64 mục 3.6): người lập, trình, duyệt bản đánh giá thầu phụ — hồ sơ quản trị nội bộ, giữ.
+  // SX-3 (docs/73): biên bản bàn giao dở dang — người lập, trình, ghi nhận xác nhận của hai bên (chứng từ, giữ).
+  'WipHandover.createdById',
+  'WipHandover.submittedById',
+  'WipHandover.fromConfirmedById',
+  'WipHandover.toConfirmedById',
   'SubcontractorEvaluation.createdById',
   'SubcontractorEvaluation.submittedById',
   'SubcontractorEvaluation.approvedById',
