@@ -6213,6 +6213,74 @@ model DocumentShare {
   @@index([folderId])
 }
 
+// ---------------------------------------------------------------- VC-3 (docs/74): phiếu chuyển giao tài liệu cho bên ngoài
+// Một phiếu gửi một bộ tài liệu kho hồ sơ cho đúng một tài khoản ngoài (tư vấn giám sát, chủ đầu tư, thầu phụ), có số phiếu, mục đích,
+// danh mục ghi lại ĐÚNG phiên bản đã giao. Mỗi dòng mở bằng một DocumentShare có hạn (M28-8, dùng lại đường xem/tải của tài khoản ngoài).
+// Bên nhận bấm xác nhận đã nhận. projectId chỉ có khi tài liệu thuộc dự án: miễn lớp lọc chung, đọc ghi qua src/doc-store/transmittal.controller.ts.
+// Không quan hệ sang User, ProjectDocument, DocumentShare (vết, giữ khi tài liệu đổi; include không kéo dữ liệu dự án).
+
+/// VC-3: mục đích chuyển giao (danh mục cố định).
+enum TransmittalPurpose {
+  DE_THI_CONG
+  DE_DUYET
+  DE_BIET
+}
+
+/// VC-3: DA_GUI (bên nhận chưa xác nhận) → DA_NHAN; HUY (người gửi hủy trước khi bên nhận xác nhận, thu hồi chia sẻ).
+enum TransmittalStatus {
+  DA_GUI
+  DA_NHAN
+  HUY
+}
+
+model DocumentTransmittal {
+  id            String             @id @default(uuid()) @db.Uuid
+  /// PCG-<năm>-<số thứ tự 4 chữ số>, cấp trong giao dịch có khóa.
+  number        String             @unique
+  scope         DocStoreScope
+  projectId     String?            @db.Uuid
+  purpose       TransmittalPurpose
+  /// Tài khoản ngoài nhận phiếu.
+  recipientId   String             @db.Uuid
+  note          String?
+  canDownload   Boolean            @default(false)
+  expiresAt     DateTime
+  status        TransmittalStatus  @default(DA_GUI)
+  createdById   String             @db.Uuid
+  createdAt     DateTime           @default(now())
+  receivedAt    DateTime?
+  receivedNote  String?
+  cancelledAt   DateTime?
+  cancelledById String?            @db.Uuid
+  cancelReason  String?
+
+  items DocumentTransmittalItem[]
+
+  @@index([recipientId])
+  @@index([projectId])
+  @@index([createdById])
+}
+
+/// VC-3: một dòng danh mục — chụp lại tên, số văn bản, phiên bản, tệp, mã băm lúc gửi (bằng chứng đã giao bản nào).
+model DocumentTransmittalItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  transmittalId  String   @db.Uuid
+  position       Int
+  documentId     String   @db.Uuid
+  versionId      String   @db.Uuid
+  versionNumber  Int
+  documentName   String
+  documentNumber String?
+  fileName       String?
+  sha256         String?
+  shareId        String   @db.Uuid
+
+  transmittal DocumentTransmittal @relation(fields: [transmittalId], references: [id], onDelete: Cascade)
+
+  @@unique([transmittalId, documentId])
+  @@index([documentId])
+}
+
 // ---------------------------------------------------------------- M28-3 (docs/61 mục 3.4, 3.5, 4.5; PL-72 CHUA-DOI-CHIEU): văn thư — sổ và mục sổ
 // Sổ và mục sổ có projectId tùy chọn (sổ công ty, đơn vị không có dự án): miễn lớp lọc chung, bộ điều khiển src/correspondence tự kiểm quyền.
 // Không khai quan hệ sang Project, OrgUnit, ProjectDocument, Contract, Partner (như DocumentDisposalRequest) để include không kéo dữ liệu dự án.

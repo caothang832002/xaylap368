@@ -319,6 +319,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
 export const SCOPE_EXEMPT_MODELS: Readonly<Record<string, string>> = {
+  DocumentTransmittal:
+    'Phiếu chuyển giao tài liệu VC-3 (docs/74): projectId chỉ có khi tài liệu thuộc dự án; phiếu của kho công ty, đơn vị có projectId null. Lớp lọc chung loại hàng projectId null. Bộ điều khiển src/doc-store/transmittal.controller.ts tự kiểm KHO_HO_SO_CHIA_SE / KHO_HO_SO_QUAN_LY (dự án: ở dự án đó) và quyền xem từng tài liệu; tài khoản ngoài chỉ thấy phiếu gửi cho chính mình.',
   DocumentDisposalRequest:
     'Đề nghị hủy tài liệu kho hồ sơ M28-2b (docs/61 mục 4.4): projectId chỉ có khi mọi tài liệu thuộc một dự án; đề nghị của kho công ty, đơn vị có projectId null. Lớp lọc chung loại hàng projectId null. Bộ điều khiển src/doc-store/disposal.controller.ts tự kiểm KHO_HO_SO_QUAN_LY (dự án: KHO_HO_SO_QUAN_LY hoặc HO_SO_DU_AN_QUAN_LY ở dự án đó) và quyền xem từng tài liệu.',
   CorrespondenceBook:

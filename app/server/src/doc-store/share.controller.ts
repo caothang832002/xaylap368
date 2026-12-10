@@ -86,6 +86,38 @@ export function shareExpiryProblem(expiresAt: Date, maxDays: number, now = new D
   return null;
 }
 
+/** Quyền quản lý kho ở phạm vi của tài liệu (dự án: KHO_HO_SO_QUAN_LY hoặc HO_SO_DU_AN_QUAN_LY ở dự án đó). Dùng chung với VC-3. */
+export function canManageShares(me: UserContext, target: { scope: DocStoreScope; projectId: string | null }): boolean {
+  if (target.scope === 'DU_AN') return can(me, 'KHO_HO_SO_QUAN_LY', target.projectId) || can(me, 'HO_SO_DU_AN_QUAN_LY', target.projectId);
+  return can(me, 'KHO_HO_SO_QUAN_LY', null);
+}
+
+/** Quyền chia sẻ ra ngoài: KHO_HO_SO_CHIA_SE (dự án: ở dự án đó; công ty, đơn vị: toàn công ty) hoặc quyền quản lý kho. Dùng chung với VC-3. */
+export function canShareOut(me: UserContext, target: { scope: DocStoreScope; projectId: string | null }): boolean {
+  return can(me, 'KHO_HO_SO_CHIA_SE', target.scope === 'DU_AN' ? target.projectId : null) || canManageShares(me, target);
+}
+
+/**
+ * Người nhận chia sẻ: tài khoản ngoài đang hoạt động, vai trò tư vấn giám sát, chủ đầu tư, thầu phụ (tài liệu dự án: ở chính dự án đó).
+ * Sai một điều → lỗi. Dùng chung với phiếu chuyển giao VC-3.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function externalRecipient(prisma: any, userId: string, target: { scope: DocStoreScope; projectId: string | null }): Promise<{ id: string; fullName: string }> {
+  const recipient = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, active: true, external: true, fullName: true } });
+  if (!recipient || !recipient.active) throw new NotFoundException('Không tìm thấy người dùng.');
+  if (!recipient.external) throw new BadRequestException('Chỉ chia sẻ cho tài khoản ngoài. Người trong công ty dùng chỉ định người xem.');
+  const role = await prisma.roleAssignment.findFirst({
+    where: { userId: recipient.id, role: { in: [...BEN_THI_CONG_NGOAI] }, ...(target.scope === 'DU_AN' ? { projectId: target.projectId } : {}) },
+    select: { id: true },
+  });
+  if (!role) {
+    throw new BadRequestException(target.scope === 'DU_AN'
+      ? 'Tài khoản ngoài này không thuộc dự án của tài liệu.'
+      : 'Chỉ chia sẻ cho tư vấn giám sát, chủ đầu tư, thầu phụ (nhà cung cấp dùng cổng nhà cung cấp).');
+  }
+  return { id: recipient.id, fullName: recipient.fullName };
+}
+
 function viewShare(row: ShareRow, extra: Record<string, unknown> = {}) {
   return {
     id: row.id, taiLieuId: row.documentId, thuMucId: row.folderId, nguoiDungId: row.userId, choTai: row.canDownload, lyDo: row.reason,
@@ -101,12 +133,11 @@ export class DocShareController {
   // ---------------------------------------------------------------- phía nội bộ: chia sẻ, xem danh sách, thu hồi
 
   private canManage(me: UserContext, target: { scope: DocStoreScope; projectId: string | null }): boolean {
-    if (target.scope === 'DU_AN') return can(me, 'KHO_HO_SO_QUAN_LY', target.projectId) || can(me, 'HO_SO_DU_AN_QUAN_LY', target.projectId);
-    return can(me, 'KHO_HO_SO_QUAN_LY', null);
+    return canManageShares(me, target);
   }
 
   private canShare(me: UserContext, target: { scope: DocStoreScope; projectId: string | null }): boolean {
-    return can(me, 'KHO_HO_SO_CHIA_SE', target.scope === 'DU_AN' ? target.projectId : null) || this.canManage(me, target);
+    return canShareOut(me, target);
   }
 
   /** Tài liệu, thư mục người dùng nội bộ xem được; không xem được → 404 như không có. */
@@ -140,18 +171,7 @@ export class DocShareController {
     const config = await generalConfig(this.prisma);
     const problem = shareExpiryProblem(input.hetHan, config.chiaSeToiDaNgay);
     if (problem) throw new BadRequestException(problem);
-    const recipient = await this.prisma.user.findUnique({ where: { id: input.nguoiDungId }, select: { id: true, active: true, external: true, fullName: true } });
-    if (!recipient || !recipient.active) throw new NotFoundException('Không tìm thấy người dùng.');
-    if (!recipient.external) throw new BadRequestException('Chỉ chia sẻ cho tài khoản ngoài. Người trong công ty dùng chỉ định người xem.');
-    const role = await this.prisma.roleAssignment.findFirst({
-      where: { userId: recipient.id, role: { in: [...BEN_THI_CONG_NGOAI] }, ...(target.scope === 'DU_AN' ? { projectId: target.projectId } : {}) },
-      select: { id: true },
-    });
-    if (!role) {
-      throw new BadRequestException(target.scope === 'DU_AN'
-        ? 'Tài khoản ngoài này không thuộc dự án của tài liệu.'
-        : 'Chỉ chia sẻ cho tư vấn giám sát, chủ đầu tư, thầu phụ (nhà cung cấp dùng cổng nhà cung cấp).');
-    }
+    const recipient = await externalRecipient(this.prisma, input.nguoiDungId, target);
     const row = await this.prisma.$transaction(async (tx) => {
       const created = await tx.documentShare.create({
         data: {
