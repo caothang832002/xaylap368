@@ -114,7 +114,8 @@ export function isSupervisor(me: Me | null, projectId?: string | null): boolean 
 // Trang mở cho tài khoản ngoài — ĐÓNG THEO MẶC ĐỊNH giống máy chủ: trang thêm sau này tự đóng với tài khoản ngoài cho đến
 // khi có người chủ động khai báo ở đây. Chỉ để khỏi gọi đường dẫn máy chủ sẽ từ chối; máy chủ vẫn là nơi quyết định.
 const EXTERNAL_PAGES_ALL = ['du-an', 'chi-tiet-du-an', 'hop-dong', 'tai-khoan'];
-const EXTERNAL_PAGES_SUPERVISION = ['nhat-ky-du-an', 'nhat-ky', 'nghiem-thu-du-an', 'nghiem-thu', 'hien-truong-du-an'];
+// SX-5b (docs/73 mục SX-5): album ảnh được chia sẻ có hạn cho chính chủ đầu tư, tư vấn giám sát đó.
+const EXTERNAL_PAGES_SUPERVISION = ['nhat-ky-du-an', 'nhat-ky', 'nghiem-thu-du-an', 'nghiem-thu', 'hien-truong-du-an', 'album-duoc-chia-se'];
 
 // M8-11 (docs/58 mục G.3): hồ sơ dự án — máy chủ mở cho bên giám sát và thầu phụ khi dự án bật cờ `externalFolders` (thư mục
 // theo vai trò); nhà cung cấp chỉ có hai trang của mình.

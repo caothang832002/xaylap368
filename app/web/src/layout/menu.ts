@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck, Wrench, Construction, Landmark, Mail, PieChart, Receipt, Wallet, Waypoints, Box, Orbit, Handshake, QrCode } from 'lucide-react';
+import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck, Wrench, Construction, Landmark, Mail, PieChart, Receipt, Wallet, Waypoints, Box, Orbit, Handshake, QrCode, Images } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -190,6 +190,10 @@ export const MENU: MenuGroup[] = [
       { id: 'anh-360', label: 'Ảnh 360', icon: Orbit, path: project('/anh-360'), pages: ['anh-360-du-an'], needsProject: true },
       // docs/73 SX-4: tem QR trụ, nhịp, lý trình. Ai xem được dự án thì quét được; lập tem kiểm ở trang và ở máy chủ.
       { id: 'tem-vi-tri', label: 'Tem vị trí', icon: QrCode, path: project('/tem-vi-tri'), pages: ['tem-vi-tri'], needsProject: true },
+      // SX-5b (docs/73 mục SX-5): album ảnh chia sẻ — ai xem được dự án thì xem album; nút lập, chia sẻ chỉ hiện khi máy chủ báo được quản lý.
+      // Tài khoản ngoài không thấy mục này; chủ đầu tư, tư vấn giám sát có mục riêng "Album được chia sẻ" (chỉ album chia sẻ cho chính họ).
+      { id: 'album-anh', label: 'Album ảnh', icon: Images, path: project('/album-anh'), pages: ['album-anh-du-an', 'album-anh'], needsProject: true },
+      { id: 'album-duoc-chia-se', label: 'Album được chia sẻ', icon: Images, path: () => 'album-duoc-chia-se', pages: ['album-duoc-chia-se'], externalRoles: EXTERNAL_SUPERVISION, externalOnly: true },
     ],
   },
   {

@@ -23,7 +23,8 @@ interface ProjectOption {
   name: string;
 }
 
-function AuthImage({ path, alt }: { path: string; alt: string }) {
+/** Ảnh tải bằng mã thông báo (dùng lại ở album ảnh SX-5b). */
+export function AuthImage({ path, alt }: { path: string; alt: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;

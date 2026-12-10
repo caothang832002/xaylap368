@@ -46,6 +46,7 @@ import { QualityPage } from './pages/QualityPage';
 import { MyToolsPage, ToolsPage } from './pages/ToolsPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { DossierReadinessPage } from './pages/DossierReadinessPage';
+import { PhotoAlbumDetailPage, PhotoAlbumProjectPage, SharedAlbumPage } from './pages/PhotoAlbumPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
 import { DispatchPage } from './pages/DispatchPage';
@@ -305,6 +306,10 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'mo-hinh-du-an' && page && <BimProjectPage projectId={route.id} />}
       {route.page === 'mo-hinh' && page && <BimModelPage projectId={route.id} modelId={route.modelId} />}
       {route.page === 'anh-360-du-an' && page && <Photo360Page projectId={route.id} />}
+      {/* SX-5b: album ảnh chia sẻ — trong công ty theo dự án; tài khoản ngoài xem album được chia sẻ cho mình. */}
+      {route.page === 'album-anh-du-an' && page && <PhotoAlbumProjectPage projectId={route.id} />}
+      {route.page === 'album-anh' && page && <PhotoAlbumDetailPage albumId={route.id} />}
+      {route.page === 'album-duoc-chia-se' && page && <SharedAlbumPage shareId={route.shareId} />}
       {route.page === 'ban-giao-do-dang-du-an' && page && <WipHandoverProjectPage projectId={route.id} />}
       {route.page === 'tem-vi-tri' && page && <LocationTagsPage projectId={route.id} />}
       {/* M28-9: kho hồ sơ công ty, đơn vị (tài khoản ngoài không dùng; họ chỉ mở tài liệu được chia sẻ). */}

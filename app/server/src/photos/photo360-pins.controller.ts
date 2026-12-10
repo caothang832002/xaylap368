@@ -100,17 +100,20 @@ export class Photo360PinsController {
     await projectOr404(scoped, projectId);
     const roles = await this.prisma.roleAssignment.findMany({
       where: { OR: [{ projectId }, { projectId: null }] },
-      select: { userId: true },
+      select: { userId: true, projectId: true },
     });
     const userIds = [...new Set(roles.map((r) => r.userId))];
     if (!userIds.length) return [];
+    // Người có vai trò ở chính dự án lên trước, rồi mới tới người có vai trò toàn công ty; giới hạn 200 cắt sau khi xếp, để người của
+    // dự án không bị tài khoản toàn công ty (có thể rất nhiều) đẩy ra khỏi danh sách.
+    const members = new Set(roles.filter((r) => r.projectId === projectId).map((r) => r.userId));
     const users = await this.prisma.user.findMany({
       where: { id: { in: userIds }, active: true, external: false },
       orderBy: { fullName: 'asc' },
       select: { id: true, fullName: true },
-      take: 200,
     });
-    return users.map((u) => ({ id: u.id, hoTen: u.fullName }));
+    const ordered = [...users.filter((u) => members.has(u.id)), ...users.filter((u) => !members.has(u.id))].slice(0, 200);
+    return ordered.map((u) => ({ id: u.id, hoTen: u.fullName }));
   }
 
   /** Toàn bộ ghim lỗi trên ảnh 360 của một dự án (lọc theo loại, trạng thái, điểm, ảnh, người xử lý) kèm tổng hợp KPI. */
