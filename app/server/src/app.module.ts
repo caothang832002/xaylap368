@@ -152,6 +152,7 @@ import { QualityInspectionsController } from './quality/quality-inspections.cont
 import { QualityTestsController } from './quality/quality-tests.controller.js';
 import { SubcontractorEvaluationsController } from './quality/subcontractor-evaluations.controller.js';
 import { WipHandoverController } from './subcontracts/wip-handover.controller.js';
+import { InternalFormsController } from './internal-forms/internal-forms.controller.js';
 import { NonConformanceController } from './quality/ncr.controller.js';
 import { SafetyJhaController } from './safety/safety-jha.controller.js';
 import { SafetyPermitJobsService } from './safety/safety-permit-jobs.js';
@@ -260,6 +261,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     QualityPlansController, // M31-1: kế hoạch kiểm tra – thử nghiệm — loại thí nghiệm, mẫu có phiên bản, kế hoạch dự án, áp mẫu, số lần yêu cầu – đã làm – còn thiếu
     QualityInspectionsController, // M31-2: phiếu kiểm tra chất lượng KTCL- trên bảng phiếu dùng chung, cảnh báo điểm dừng, tự mở tồn tại theo cấu hình
     NonConformanceController, // M31-3: NCR — mở rộng tồn tại chất lượng, phân tích, chấp thuận nhượng bộ, kiểm tra lại, cảnh báo PL-77 khi nghiệm thu
+    InternalFormsController, // SX-7 (docs/73): trình tạo biểu mẫu, sổ theo dõi nội bộ — định nghĩa có phiên bản, bản ghi theo dự án
     WipHandoverController, // SX-3 (docs/73): biên bản bàn giao dở dang giữa tổ đội, thầu phụ — hai bên xác nhận, khóa
     SubcontractorEvaluationsController, // M31-8: đánh giá nhà thầu phụ — cấu hình có hiệu lực, chỉ số NCR/mốc/an toàn, chia lại trọng số, chụp số khi trình, duyệt M14, điểm đối tác, gợi ý
     QualityTestsController, // M31-2: thí nghiệm TN-, kết quả theo tuổi, gợi ý so yêu cầu người nhập, kết luận có tệp, đính chính

@@ -13507,3 +13507,69 @@ model LocationTagLink {
   @@unique([tagId, kind, targetId])
   @@index([projectId])
 }
+
+// ---------------------------------------------------------------------------
+// docs/73 SX-7: trình tạo biểu mẫu và sổ theo dõi nội bộ của 368 (cấu hình, không lập trình). Biểu mẫu pháp định KHÔNG dựng ở đây.
+// Định nghĩa dùng chung toàn công ty, có phiên bản; bản ghi thuộc dự án và giữ phiên bản lúc lập.
+// ---------------------------------------------------------------------------
+
+/// Biểu mẫu hoặc sổ theo dõi nội bộ. Không xóa, chỉ ngừng dùng.
+model InternalForm {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// Mã ngắn (chữ in hoa, số, gạch ngang), duy nhất; dùng làm tiền tố số bản ghi.
+  code           String   @unique
+  name           String
+  /// BIEU_MAU | SO_THEO_DOI
+  kind           String
+  description    String?
+  active         Boolean  @default(true)
+  /// Số phiên bản đang dùng để lập bản ghi mới.
+  currentVersion Int      @default(1)
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  versions InternalFormVersion[]
+}
+
+/// Một phiên bản bộ trường và vai trò được nhập. Không sửa sau khi lập.
+model InternalFormVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  formId      String   @db.Uuid
+  version     Int
+  /// Danh sách trường (internal-form-calc.ts FieldDef[]).
+  fields      Json
+  /// Danh sách mã vai trò được lập, sửa bản ghi.
+  entryRoles  Json
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  form    InternalForm        @relation(fields: [formId], references: [id], onDelete: Cascade)
+  entries InternalFormEntry[]
+
+  @@unique([formId, version])
+}
+
+/// Bản ghi của biểu mẫu / dòng của sổ theo dõi, theo dự án.
+model InternalFormEntry {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  formId       String   @db.Uuid
+  versionId    String   @db.Uuid
+  seq          Int
+  number       String
+  /// Giá trị đã kiểm theo bộ trường của phiên bản (mã trường → chuỗi, có/không hoặc rỗng).
+  values       Json
+  /// NHAP | HUY (luồng duyệt M14: việc SX-7b)
+  status       String   @default("NHAP")
+  cancelReason String?
+  createdById  String?  @db.Uuid
+  updatedById  String?  @db.Uuid
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  version InternalFormVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@unique([formId, projectId, seq])
+  @@index([projectId, formId])
+}
