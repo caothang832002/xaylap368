@@ -39,6 +39,7 @@ import { ToolsAdminTab } from '../tools/ToolsAdmin';
 import { OrgAdminTab } from '../org/OrgAdminTab';
 import { ReportLayoutTab } from './ReportLayoutAdmin';
 import { ConfigTemplateTab, ProjectCodeTab } from './AdminConfigTemplates';
+import { WipHandoverAdminTab } from './WipHandoverPage';
 import { useOrgUnits } from '../org/RegionFilter';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
@@ -592,6 +593,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'bo-cuc-bao-cao' && <ReportLayoutTab />}
           {active === 'cau-hinh-mau' && <ConfigTemplateTab />}
           {active === 'ma-cong-trinh' && <ProjectCodeTab />}
+          {active === 'ban-giao-do-dang' && <WipHandoverAdminTab />}
         </>
       )}
     </section>

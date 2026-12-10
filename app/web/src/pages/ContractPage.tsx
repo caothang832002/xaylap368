@@ -12,6 +12,7 @@ import { AssignWorkButton } from '../work/AssignWorkButton';
 import { ContractMilestonesTab } from './ContractMilestones';
 import { ContractEvaluationTab } from './SubcontractorEvaluationTab';
 import { ContractChangesTab } from './ChangeListPage';
+import { WipHandoverPanel } from './WipHandoverPage';
 import { AdvanceCreateForm, GuaranteeCreateForm } from './CreateForms';
 import { PaymentPeriods } from './PaymentListPage';
 import { ContractMappingWorkspace } from './SubcontractMappingPage';
@@ -63,6 +64,8 @@ const TABS: [string, string][] = [
   ['giao-thau', 'Giao thầu'],
   // M31-9 (docs/64 mục 6.4): chỉ hợp đồng giao thầu mới có thẻ Đánh giá thầu phụ.
   ['danh-gia', 'Đánh giá'],
+  // SX-3b (docs/73 mục SX-3): biên bản bàn giao dở dang — chỉ hợp đồng giao thầu.
+  ['ban-giao-do-dang', 'Bàn giao dở dang'],
   ['ghep-nhan-giao', 'Ghép nhận – giao'],
   ['thanh-toan', 'Thanh toán'],
   ['tam-ung', 'Tạm ứng'],
@@ -89,7 +92,7 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
               <Kpi label="Ngày ký" value={formatDate(c.signedDate)} tone="tin" note={c.durationDays ? `thời hạn ${c.durationDays} ngày` : undefined} icon={<CalendarDays />} />
               <Kpi label="Quy định áp dụng" value={<Badge code={c.regimeStatus} />} tone={c.regimeStatus === 'DA_XAC_NHAN' ? 'dat' : 'cho'} />
             </KpiRow>
-            <Tabs label="Các phần của hợp đồng" active={tab} items={TABS.filter(([key]) => key !== 'danh-gia' || c.direction === 'GIAO_THAU').map(([key, text]) => ({ id: key, label: text, href: href(`hop-dong/${id}/${key}`) }))} />
+            <Tabs label="Các phần của hợp đồng" active={tab} items={TABS.filter(([key]) => (key !== 'danh-gia' && key !== 'ban-giao-do-dang') || c.direction === 'GIAO_THAU').map(([key, text]) => ({ id: key, label: text, href: href(`hop-dong/${id}/${key}`) }))} />
             {tab === 'thong-tin' && <GeneralTab c={c} onChange={contract.reload} />}
             {tab === 'boq' && <BoqTab c={c} />}
             {tab === 'phien-ban' && <VersionsTab c={c} onChange={contract.reload} />}
@@ -100,6 +103,7 @@ export function ContractPage({ id, tab }: { id: string; tab: string }) {
             {tab === 'lien-danh' && <JvTab c={c} />}
             {tab === 'giao-thau' && <SubcontractTab c={c} />}
             {tab === 'danh-gia' && c.direction === 'GIAO_THAU' && <ContractEvaluationTab contractId={c.id} projectId={c.projectId} />}
+            {tab === 'ban-giao-do-dang' && c.direction === 'GIAO_THAU' && <WipHandoverPanel projectId={c.projectId} contractId={c.id} />}
             {/* M25-5 (docs/58 mục B.7): trang Ghép nhận – giao trong mục Hợp đồng. */}
             {tab === 'ghep-nhan-giao' && (
               <ContractMappingWorkspace
