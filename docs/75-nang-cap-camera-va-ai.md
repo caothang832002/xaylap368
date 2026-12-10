@@ -22,6 +22,12 @@
 - Camera mang trạng thái phụ "cần kiểm tra" cho tới khi quản trị bấm "Đã chỉnh"; trong thời gian đó số đếm và đối chiếu của camera đó ghi chú "camera cần kiểm tra" để người xem không tin nhầm số liệu.
 - Thông báo cho người quản trị camera (quyền quản trị M24-8), không gửi người trực an toàn. Thẻ Tổng quan camera có ô đếm camera cần kiểm tra.
 
+### CAM-4. Biểu đồ số người theo giờ trên Tổng quan
+- Chạy thử 10/12/2026 với 2 đoạn camera thật của chủ dự án: phần mềm đã lưu `NGUOI_LON_NHAT`, `NGUOI_TRUNG_VI` theo giờ (bảng đếm theo giờ M24-3) nhưng thẻ Tổng quan chỉ có biểu đồ xe; số người chỉ hiện ở Đối chiếu tại khung giờ cố định.
+- Thêm vào API tổng quan camera (`camera-overview.controller.ts`, cạnh phần đếm xe theo giờ) số người theo giờ của ngày đang xem, theo từng camera có mục đích `DEM_NGUOI`: trung vị và lớn nhất mỗi giờ. Vùng bỏ qua đã được loại ở khâu tổng hợp, không tính lại.
+- Thẻ Tổng quan (`CameraPage.tsx`): card "Số người theo giờ — <ngày>" dưới card số xe, chọn camera (mặc định camera đầu tiên có số liệu), cột trung vị, vạch hoặc chấm cho số lớn nhất, chú thích chữ "Số camera — tham khảo, không thay chấm công". Không có số liệu thì hiện "Chưa có số đếm người trong ngày". Trên điện thoại không tràn ngang ở 390px.
+- Quyền như phần xem tổng quan camera hiện có. Bài kiểm thử máy chủ (giờ, trung vị, lớn nhất, camera không có mục đích đếm người không xuất hiện) và giao diện.
+
 ### Gói máy phân tích (chưa xếp việc)
 Phần mềm đã nhận sự kiện nhưng chưa có máy phân tích thật tại trụ sở (docs/57 mục 8). Cần 368 cho mã đầu ghi, số camera; làm thử 2–4 camera ở một kho vật tư trước.
 
