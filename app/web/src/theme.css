@@ -229,3 +229,10 @@ html[data-chu-to='1'] {
   --bd-mau-6: #2dd4bf;
   --bd-mau-7: #94a3b8;
 }
+
+/* Sửa lỗi GD-16: "Chữ to" (UX A.7) đặt chữ gần đen cho chế độ sáng, và luật đó mạnh hơn khối chế độ tối nên ở chế độ tối
+   chữ thành tối trên nền tối. Ở chế độ tối, chữ to làm chữ SÁNG hơn để vẫn đạt tương phản WCAG AA. */
+html[data-theme='toi'][data-chu-to='1'] {
+  --chu: #ffffff;
+  --chu-phu: #cbd5e1;
+}
