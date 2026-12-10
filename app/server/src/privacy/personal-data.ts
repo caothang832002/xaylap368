@@ -268,6 +268,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Là vết kiểm soát việc đưa hồ sơ ra ngoài và mở quyền xem hồ sơ mật; giữ cả sau khi thu hồi, hết hạn. ' + KEEP_DOCUMENT,
   },
+  // SX-5 (docs/73; PL-17 — CHUA-DOI-CHIEU): album ảnh chia sẻ cho chủ đầu tư, tư vấn giám sát.
+  {
+    ma: 'ALBUM_ANH_CHIA_SE', chuThe: 'NGUOI_DUNG', ten: 'Chia sẻ album ảnh hiện trường cho tài khoản ngoài và lượt xem',
+    truong: ['PhotoAlbumShare.userId', 'PhotoAlbumShare.reason', 'PhotoAlbumShare.openCount', 'PhotoAlbumShare.lastOpenedAt'],
+    mucDich: 'Biết ai bên ngoài được xem album ảnh nào, đến khi nào, đã mở bao nhiêu lần (lượt xem chi tiết ở nhật ký truy cập).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Là vết kiểm soát việc đưa ảnh hiện trường (có thể có hình người) ra ngoài; giữ cả sau khi thu hồi, hết hạn. ' + KEEP_DOCUMENT,
+  },
   {
     ma: 'VAN_THU_NOI_GUI_CA_NHAN', chuThe: 'NGUOI_KHAC', ten: 'Nơi gửi, người ký, nơi nhận là cá nhân trên sổ văn thư',
     truong: ['Correspondence.senderName', 'Correspondence.signerName', 'Correspondence.recipients'],
@@ -887,6 +895,12 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'BimPin.assigneeUserId',
   'BimElementTask.createdById',
   'SitePhoto360.createdById',
+  // SX-5 (docs/73): người lập album, thêm ảnh; tài khoản ngoài được chia sẻ, người chia sẻ, người thu hồi — vết đưa ảnh ra ngoài, giữ.
+  'PhotoAlbum.createdById',
+  'PhotoAlbumItem.addedById',
+  'PhotoAlbumShare.userId',
+  'PhotoAlbumShare.sharedById',
+  'PhotoAlbumShare.revokedById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

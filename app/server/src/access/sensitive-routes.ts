@@ -3,7 +3,7 @@
 // nhạy cảm thì thêm một dòng ở đây. Bài kiểm thử tests/server/access-log.test.ts soát mọi đường dẫn xuất tệp ("xuat-excel",
 // gói tệp) đều đã được phân loại ở đây hoặc ở NON_SENSITIVE_EXPORTS (có lý do).
 
-export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI' | 'HO_SO_MAT' | 'HO_SO_CHIA_SE_NGOAI' | 'HO_SO_CHAT_LUONG';
+export type SensitiveCategory = 'DON_GIA' | 'CONG_NO' | 'HO_SO_NHAN_SU' | 'ANH_HIEN_TRUONG' | 'ANH_CAMERA' | 'SU_CO_AN_TOAN' | 'GHI_AM_CUOC_GOI' | 'HO_SO_MAT' | 'HO_SO_CHIA_SE_NGOAI' | 'HO_SO_CHAT_LUONG' | 'ALBUM_ANH_CHIA_SE_NGOAI';
 
 export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   DON_GIA: 'Đơn giá, giá trị',
@@ -26,6 +26,8 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   HO_SO_CHIA_SE_NGOAI: 'Hồ sơ chia sẻ cho tài khoản ngoài',
   // M31-4 (docs/64 mục 4.5): tải gói hồ sơ chất lượng hạng mục. Ghi ở src/quality/quality-dossier.controller.ts (kèm hạng mục, số tệp).
   HO_SO_CHAT_LUONG: 'Gói hồ sơ chất lượng',
+  // SX-5 (docs/73): tài khoản ngoài mở album ảnh được chia sẻ, xem, tải từng ảnh. Ghi ở src/photos/photo-album.controller.ts.
+  ALBUM_ANH_CHIA_SE_NGOAI: 'Album ảnh chia sẻ cho tài khoản ngoài',
 };
 
 /** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, yêu cầu báo giá, báo giá, kế hoạch kỳ, báo cáo dựng sẵn. */
