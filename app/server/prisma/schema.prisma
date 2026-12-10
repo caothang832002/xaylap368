@@ -13210,9 +13210,14 @@ model SitePhoto360 {
   /// Cảnh báo tỷ lệ không gần 2:1. Không chặn lưu.
   ratioNote   String?
   note        String?
+  /// docs/73 SX-2: ảnh thuộc một điểm chụp cố định. Ảnh đặt tay (TN-15) để trống.
+  capturePointId String?         @db.Uuid
+  capturePoint   CapturePoint360? @relation(fields: [capturePointId], references: [id], onDelete: Restrict)
   createdById String?  @db.Uuid
   createdAt   DateTime @default(now())
 
+  /// Một điểm cố định chỉ một ảnh mỗi ngày. Ảnh đặt tay (capturePointId trống) không bị ràng buộc này.
+  @@unique([capturePointId, capturedOn])
   @@index([projectId, revisionId, spotKey, capturedOn])
 }
 
@@ -13315,4 +13320,25 @@ model WipHandoverItem {
 
   @@index([handoverId])
   @@index([projectId])
+}
+
+/// docs/73 SX-2: điểm chụp 360 cố định trên một phiên bản mặt bằng.
+/// Vị trí ghim một lần. Ảnh từng ngày là SitePhoto360 trỏ về điểm này, không đặt lại tọa độ.
+model CapturePoint360 {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  drawingId   String   @db.Uuid
+  revisionId  String   @db.Uuid
+  /// Tên đã chuẩn hóa, duy nhất trong dự án.
+  nameKey     String
+  xBp         Int
+  yBp         Int
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  photos SitePhoto360[]
+
+  @@unique([projectId, nameKey])
+  @@index([projectId, revisionId])
 }

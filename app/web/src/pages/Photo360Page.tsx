@@ -2,7 +2,8 @@
 import { lazy, Suspense, useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
-import { Breadcrumb, Card, DateInput, Notice, PageHeader, SelectInput, TextInput } from '../components/ui';
+import { Breadcrumb, Card, DateInput, Notice, PageHeader, SelectInput, TabButtons, tabPanelProps, TextInput } from '../components/ui';
+import { CapturePoints } from '../photos/CapturePoints';
 import { pinBasisPoints } from '../dossier/drawing-pins';
 
 const Photo360View = lazy(() => import('../photos/Photo360View').then((mod) => ({ default: mod.Photo360View })));
@@ -23,6 +24,30 @@ interface Board {
 }
 
 export function Photo360Page({ projectId }: { projectId: string }) {
+  const [tab, setTab] = useState<'tu-do' | 'co-dinh'>('tu-do');
+  return (
+    <section>
+      <Breadcrumb items={[{ label: 'Ảnh 360' }]} />
+      <PageHeader title="Ảnh 360" />
+      <TabButtons
+        label="Cách xem ảnh 360"
+        idPrefix="anh-360"
+        active={tab}
+        onChange={setTab}
+        items={[
+          { id: 'tu-do', label: 'Đặt trên bản vẽ' },
+          { id: 'co-dinh', label: 'Điểm chụp cố định' },
+        ]}
+      />
+      <div {...tabPanelProps('anh-360', tab)}>
+        {tab === 'tu-do' && <FreePlace projectId={projectId} />}
+        {tab === 'co-dinh' && <CapturePoints projectId={projectId} />}
+      </div>
+    </section>
+  );
+}
+
+function FreePlace({ projectId }: { projectId: string }) {
   const board = useLoad(() => api.get<Board>(`/du-an/${projectId}/anh-360`), [projectId]);
   const canPlace = usePermission('BAN_VE_SUA', projectId);
   const [revisionId, setRevisionId] = useState('');
@@ -36,9 +61,7 @@ export function Photo360Page({ projectId }: { projectId: string }) {
   const [openView, setOpenView] = useState(false);
   const shots = board.data?.diem.find((group) => group.ten === compareSpot)?.anh ?? [];
   return (
-    <section>
-      <Breadcrumb items={[{ label: 'Ảnh 360' }]} />
-      <PageHeader title="Ảnh 360 trên bản vẽ" />
+    <>
       <Notice passive>Đặt ảnh equirectangular bằng tay trên khung. Phần mềm không tự định vị. Cùng tên điểm thì so được các ngày. Bộ xem chỉ tải khi bấm xem.</Notice>
       {canPlace && (
         <Card title="Đặt ảnh">
@@ -123,6 +146,6 @@ export function Photo360Page({ projectId }: { projectId: string }) {
           </Card>
         )}
       </Status>
-    </section>
+    </>
   );
 }

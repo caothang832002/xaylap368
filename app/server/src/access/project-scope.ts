@@ -295,6 +295,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   BimElementTask: 'projectId',
   // docs/71: ảnh 360 trên bản vẽ thuộc dự án.
   SitePhoto360: 'projectId',
+  // docs/73 SX-2: điểm chụp cố định trên mặt bằng thuộc dự án.
+  CapturePoint360: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

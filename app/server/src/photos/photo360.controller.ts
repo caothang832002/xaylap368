@@ -1,40 +1,20 @@
 // docs/71: ảnh 360 equirectangular đặt tay lên phiên bản bản vẽ, xem và so cùng một điểm qua các ngày.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
-import { sha256, uploadDir } from '../attachments/attachments.controller.js';
+import { uploadDir } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { detectContent } from '../doc-store/file-check.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
-import { imageSize, ratioNote, spotKeyOf } from './equirect.js';
+import { spotKeyOf } from './equirect.js';
+import { photoView, storePhotoFile } from './photo-file.js';
 
 const MAX_BYTES = 30 * 1024 * 1024;
-
-function view(row: { id: string; projectId: string; drawingId: string; revisionId: string; xBp: number; yBp: number; spotKey: string; capturedOn: Date; fileName: string; byteSize: number; width: number | null; height: number | null; ratioNote: string | null; note: string | null; createdAt: Date }) {
-  return {
-    id: row.id,
-    duAnId: row.projectId,
-    banVeId: row.drawingId,
-    phienBanId: row.revisionId,
-    xPhanVan: row.xBp,
-    yPhanVan: row.yBp,
-    diem: row.spotKey,
-    ngay: row.capturedOn,
-    tep: row.fileName,
-    kichThuoc: row.byteSize,
-    rong: row.width,
-    cao: row.height,
-    canhBaoTyLe: row.ratioNote,
-    ghiChu: row.note,
-    luc: row.createdAt,
-  };
-}
 
 @Controller()
 export class Photo360Controller {
@@ -53,14 +33,14 @@ export class Photo360Controller {
       orderBy: [{ spotKey: 'asc' }, { capturedOn: 'asc' }],
       take: 500,
     });
-    const groups = new Map<string, ReturnType<typeof view>[]>();
+    const groups = new Map<string, ReturnType<typeof photoView>[]>();
     for (const row of rows) {
-      const item = view(row);
+      const item = photoView(row);
       const list = groups.get(row.spotKey) ?? [];
       list.push(item);
       groups.set(row.spotKey, list);
     }
-    return { anh: rows.map(view), diem: [...groups.entries()].map(([ten, anh]) => ({ ten, anh })) };
+    return { anh: rows.map(photoView), diem: [...groups.entries()].map(([ten, anh]) => ({ ten, anh })) };
   }
 
   @Post('ban-ve/phien-ban/:revisionId/anh-360')
@@ -87,12 +67,7 @@ export class Photo360Controller {
       }),
       body,
     );
-    const size = imageSize(file.buffer);
-    const note = ratioNote(size?.width ?? null, size?.height ?? null);
-    const hash = sha256(file.buffer);
-    const storageKey = `${hash.slice(0, 2)}/${randomUUID()}`;
-    await mkdir(join(uploadDir(), hash.slice(0, 2)), { recursive: true });
-    await writeFile(join(uploadDir(), storageKey), file.buffer);
+    const stored = await storePhotoFile(file.buffer, file.originalname);
     const saved = await scoped.sitePhoto360.create({
       data: {
         projectId: revision.projectId,
@@ -102,19 +77,19 @@ export class Photo360Controller {
         yBp: input.yPhanVan,
         spotKey: spotKeyOf(input.diem),
         capturedOn: input.ngay,
-        fileName: (file.originalname || 'anh-360.jpg').slice(0, 200),
-        storageKey,
-        sha256: hash,
-        byteSize: file.buffer.length,
-        width: size?.width ?? null,
-        height: size?.height ?? null,
-        ratioNote: note,
+        fileName: stored.fileName,
+        storageKey: stored.storageKey,
+        sha256: stored.sha256,
+        byteSize: stored.byteSize,
+        width: stored.width,
+        height: stored.height,
+        ratioNote: stored.ratioNote,
         note: input.ghiChu || null,
         createdById: me.userId,
       },
     });
-    await writeAudit(this.prisma, { entityType: 'SitePhoto360', entityId: saved.id, action: 'TAI', projectId: revision.projectId, userId: me.userId, after: { diem: saved.spotKey, ngay: input.ngay, canhBaoTyLe: note } });
-    return view(saved);
+    await writeAudit(this.prisma, { entityType: 'SitePhoto360', entityId: saved.id, action: 'TAI', projectId: revision.projectId, userId: me.userId, after: { diem: saved.spotKey, ngay: input.ngay, canhBaoTyLe: stored.ratioNote } });
+    return photoView(saved);
   }
 
   @Get('anh-360/:id/tep')

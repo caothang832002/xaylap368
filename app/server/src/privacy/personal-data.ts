@@ -892,6 +892,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'BimPin.assigneeUserId',
   'BimElementTask.createdById',
   'SitePhoto360.createdById',
+  // docs/73 SX-2: người ghim điểm chụp cố định — chứng từ hiện trường, giữ.
+  'CapturePoint360.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

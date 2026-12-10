@@ -3710,3 +3710,63 @@ button.ui-bieu-do-vanh-muc:hover,
   border: 2px solid var(--nen);
   box-shadow: var(--bong-nhe);
 }
+
+/* docs/73 SX-2: mặt bằng và điểm chụp cố định. Vùng bấm 44px, chấm nhìn thấy nhỏ hơn. */
+.ui-mat-bang {
+  position: relative;
+  height: 240px;
+  margin: var(--kc-3) 0;
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  background:
+    linear-gradient(var(--vien) 1px, transparent 1px),
+    linear-gradient(90deg, var(--vien) 1px, transparent 1px),
+    var(--mau-chinh-nhat);
+  background-size: 24px 24px, 24px 24px, auto;
+  overflow: hidden;
+}
+
+.ui-mat-bang-lop {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.ui-nut.ui-diem-chup {
+  position: absolute;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: transparent;
+}
+
+.ui-nut.ui-diem-chup::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mau-chinh);
+  border: 2px solid var(--be-mat);
+  box-shadow: var(--bong-nhe);
+}
+
+.ui-nut.ui-diem-chup[aria-pressed='true']::after {
+  background: var(--mau-nhan);
+}
+
+.ui-diem-chup-nhap {
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  border: 2px dashed var(--mau-chinh);
+  background: transparent;
+  pointer-events: none;
+}
