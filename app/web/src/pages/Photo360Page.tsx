@@ -5,6 +5,7 @@ import { ActionButton, Status, useLoad, usePermission } from '../components/comm
 import { Breadcrumb, Card, DateInput, Notice, PageHeader, SelectInput, TabButtons, tabPanelProps, TextInput } from '../components/ui';
 import { CapturePoints } from '../photos/CapturePoints';
 import { pinBasisPoints } from '../dossier/drawing-pins';
+import { RevisionPicker } from '../photos/RevisionPicker';
 
 const Photo360View = lazy(() => import('../photos/Photo360View').then((mod) => ({ default: mod.Photo360View })));
 
@@ -65,7 +66,7 @@ function FreePlace({ projectId }: { projectId: string }) {
       <Notice passive>Đặt ảnh equirectangular bằng tay trên khung. Phần mềm không tự định vị. Cùng tên điểm thì so được các ngày. Bộ xem chỉ tải khi bấm xem.</Notice>
       {canPlace && (
         <Card title="Đặt ảnh">
-          <TextInput label="Mã phiên bản bản vẽ" value={revisionId} onChange={(event) => setRevisionId(event.target.value)} hint="Mã phiên bản trong hồ sơ bản vẽ, không phải mã bản vẽ." />
+          <RevisionPicker projectId={projectId} onChange={setRevisionId} />
           <TextInput label="Tên điểm" value={spot} onChange={(event) => setSpot(event.target.value)} />
           <DateInput label="Ngày chụp" value={day} onChange={(event) => setDay(event.target.value)} />
           <div
@@ -85,7 +86,7 @@ function FreePlace({ projectId }: { projectId: string }) {
           <input aria-label="Ảnh 360" type="file" accept="image/jpeg,image/png" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
           <ActionButton
             action={async () => {
-              if (!revisionId.trim()) throw new Error('Hãy nhập phiên bản bản vẽ.');
+              if (!revisionId) throw new Error('Hãy chọn bản vẽ và phiên bản.');
               if (!file) throw new Error('Hãy chọn ảnh JPEG hoặc PNG.');
               const form = new FormData();
               form.append('tep', file);
@@ -93,7 +94,7 @@ function FreePlace({ projectId }: { projectId: string }) {
               form.append('xPhanVan', String(place.xPhanVan));
               form.append('yPhanVan', String(place.yPhanVan));
               form.append('ngay', day);
-              await api.post(`/ban-ve/phien-ban/${revisionId.trim()}/anh-360`, form);
+              await api.post(`/ban-ve/phien-ban/${revisionId}/anh-360`, form);
               board.reload();
             }}
           >
