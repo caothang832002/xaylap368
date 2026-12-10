@@ -29,6 +29,7 @@ import './docstore/search.css';
 import './quality/eval.css';
 import './tools/tools.css';
 import './photos/photo360.css';
+import './photos/drone.css';
 import './schedule/weekly-quick.css';
 import './ux/gd16.css';
 import { applyThemeMode, readThemeMode } from './ux/theme-mode';

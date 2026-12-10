@@ -13677,3 +13677,70 @@ model InternalFormEntry {
   @@unique([formId, projectId, seq])
   @@index([projectId, formId])
 }
+
+// ---------------------------------------------------------------- SX-11 (docs/73): ảnh flycam và ảnh toàn tuyến theo đợt
+// Gắn lý trình (số nguyên mét, dùng chung chuẩn Km1+250) và ngày chụp; so hai đợt theo lý trình cho công trình tuyến dài của 368.
+// Cả hai bảng đều có projectId để đi qua lớp lọc phạm vi dự án chung.
+
+enum DronePhotoKind {
+  FLYCAM
+  TOAN_TUYEN
+}
+
+/// SX-11: một đợt bay flycam / chụp ảnh toàn tuyến của dự án.
+model DroneSurveyBatch {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  /// Tên đợt chụp (đã chuẩn hóa khoảng trắng), duy nhất trong dự án.
+  name          String
+  /// Ngày bay / chụp đại diện của đợt.
+  capturedOn    DateTime @db.Date
+  /// Lý trình đầu và cuối dự kiến của đợt (số nguyên mét, tùy chọn; Km1+250 = 1250).
+  chainageFromM Int?
+  chainageToM   Int?
+  note          String?
+  createdById   String?  @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  photos DronePhoto[]
+
+  @@unique([projectId, name])
+  @@index([projectId, capturedOn])
+}
+
+/// SX-11: một ảnh flycam hoặc ảnh toàn tuyến thuộc một đợt, bắt buộc gắn lý trình và ngày chụp.
+model DronePhoto {
+  id            String         @id @default(uuid()) @db.Uuid
+  projectId     String         @db.Uuid
+  batchId       String         @db.Uuid
+  kind          DronePhotoKind @default(FLYCAM)
+  title         String?
+  capturedOn    DateTime       @db.Date
+  /// Lý trình bắt đầu (số nguyên mét, bắt buộc).
+  chainageFromM Int
+  /// Lý trình kết thúc (số nguyên mét, tùy chọn cho ảnh bao trùm một đoạn tuyến).
+  chainageToM   Int?
+  /// Hạng mục WBS liên quan (tùy chọn, không khóa ngoại ngược để xóa hạng mục không gãy lịch sử ảnh).
+  wbsNodeId     String?        @db.Uuid
+  /// Độ cao bay (mét, tùy chọn).
+  altitudeM     Int?
+  /// Hướng chụp (0–359 độ, tùy chọn).
+  headingDeg    Int?
+  fileName      String
+  storageKey    String
+  sha256        String
+  byteSize      Int
+  width         Int?
+  height        Int?
+  note          String?
+  createdById   String?        @db.Uuid
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  batch DroneSurveyBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, batchId])
+  @@index([projectId, chainageFromM])
+  @@index([projectId, capturedOn])
+}

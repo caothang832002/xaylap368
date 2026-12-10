@@ -1,0 +1,157 @@
+/* SX-11 (docs/73): bố cục lưới ảnh flycam, ảnh toàn tuyến và khung so hai đợt — dùng biến trong theme.css, không tràn ngang ở 390px. */
+
+.drone-luoi-anh {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--kc-4);
+  margin-top: var(--kc-3);
+}
+
+.drone-the-anh {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-2);
+  padding: var(--kc-3);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  min-width: 0;
+}
+
+.drone-khung-anh {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--bo-goc);
+  overflow: hidden;
+  border: 1px solid var(--vien);
+  background: var(--be-mat-phu);
+}
+
+.drone-khung-anh img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.drone-khung-lon {
+  width: 100%;
+  max-height: 70vh;
+  border-radius: var(--bo-goc);
+  overflow: hidden;
+  border: 1px solid var(--vien);
+  background: var(--be-mat-phu);
+}
+
+.drone-khung-lon img {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  display: block;
+}
+
+.drone-dau-the {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kc-2);
+}
+
+.drone-ly-trinh {
+  font-weight: 700;
+  color: var(--mau-chinh);
+  font-variant-numeric: tabular-nums;
+}
+
+.drone-so-song-song {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--kc-4);
+  margin-top: var(--kc-3);
+}
+
+.drone-cot-so {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-2);
+  padding: var(--kc-3);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat-phu);
+  min-width: 0;
+}
+
+.drone-so-chong-lop {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 460px;
+  border-radius: var(--bo-goc);
+  overflow: hidden;
+  border: 1px solid var(--vien);
+  background: var(--be-mat-phu);
+  margin-top: var(--kc-3);
+}
+
+.drone-lop-duoi,
+.drone-lop-tren {
+  position: absolute;
+  inset: 0;
+}
+
+.drone-lop-duoi img,
+.drone-lop-tren img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.drone-vach-chia {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--mau-nhan);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.drone-thanh-keo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-1);
+  margin-top: var(--kc-2);
+}
+
+.drone-thanh-keo input[type='range'] {
+  width: 100%;
+  accent-color: var(--mau-chinh);
+}
+
+.drone-cap-ds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kc-4);
+  margin-top: var(--kc-3);
+}
+
+.drone-trong-cot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  padding: var(--kc-4);
+  text-align: center;
+  color: var(--chu-phu);
+  border: 1px dashed var(--vien-dam);
+  border-radius: var(--bo-goc);
+}
+
+@media (max-width: 900px) {
+  .drone-so-song-song {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

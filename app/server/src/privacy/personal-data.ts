@@ -927,6 +927,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'InternalFormVersion.createdById',
   'InternalFormEntry.createdById',
   'InternalFormEntry.updatedById',
+  // SX-11 (docs/73): người lập đợt bay flycam và tải ảnh toàn tuyến — chứng từ hiện trường, giữ.
+  'DroneSurveyBatch.createdById',
+  'DronePhoto.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

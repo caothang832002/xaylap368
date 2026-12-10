@@ -312,6 +312,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   WeeklyQuickReportLine: 'projectId',
   // docs/73 SX-7: bản ghi biểu mẫu, sổ theo dõi nội bộ thuộc dự án (định nghĩa biểu mẫu dùng chung, không có projectId).
   InternalFormEntry: 'projectId',
+  // SX-11 (docs/73): ảnh flycam, ảnh toàn tuyến theo đợt, gắn lý trình và ngày.
+  DroneSurveyBatch: 'projectId',
+  DronePhoto: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

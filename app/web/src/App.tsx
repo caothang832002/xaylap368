@@ -32,6 +32,7 @@ import { DiaryProjectPage } from './pages/DiaryProjectPage';
 import { DossierProjectPage } from './pages/DossierPage';
 import { BimModelPage, BimProjectPage } from './pages/BimPage';
 import { Photo360Page } from './pages/Photo360Page';
+import { DroneSurveyPage } from './pages/DroneSurveyPage';
 import { WipHandoverProjectPage } from './pages/WipHandoverPage';
 import { LocationTagsPage } from './pages/LocationTagsPage';
 import { ProjectDossierPage } from './pages/ProjectDossierPage';
@@ -308,6 +309,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'mo-hinh-du-an' && page && <BimProjectPage projectId={route.id} />}
       {route.page === 'mo-hinh' && page && <BimModelPage projectId={route.id} modelId={route.modelId} />}
       {route.page === 'anh-360-du-an' && page && <Photo360Page projectId={route.id} />}
+      {/* SX-11 (docs/73): ảnh flycam, ảnh toàn tuyến theo đợt, gắn lý trình và ngày, so hai đợt. */}
+      {route.page === 'anh-tuyen-du-an' && page && <DroneSurveyPage projectId={route.id} initialTab={route.tab} />}
       {/* SX-5b: album ảnh chia sẻ — trong công ty theo dự án; tài khoản ngoài xem album được chia sẻ cho mình. */}
       {route.page === 'album-anh-du-an' && page && <PhotoAlbumProjectPage projectId={route.id} />}
       {route.page === 'album-anh' && page && <PhotoAlbumDetailPage albumId={route.id} />}

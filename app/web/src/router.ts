@@ -32,6 +32,7 @@ import { isTaskTab, type TaskTab } from './schedule/cost-center-model';
 import { isQuoteTab, type QuoteTab } from './external/supplier';
 import { isCorrespondenceTab, type CorrespondenceTab } from './correspondence/model';
 import { isUniqueTab, type UniqueTab } from './unique/model';
+import { isDroneTab, type DroneTab } from './photos/drone-model';
 
 export type Route =
   | { page: 'du-an'; den?: 'XANH' | 'VANG' | 'DO' | 'CHUA_RO' }
@@ -93,6 +94,8 @@ export type Route =
   | { page: 'mo-hinh-du-an'; id: string }
   | { page: 'mo-hinh'; id: string; modelId: string }
   | { page: 'anh-360-du-an'; id: string }
+  // SX-11 (docs/73): ảnh flycam, ảnh toàn tuyến theo đợt, gắn lý trình và ngày, so hai đợt.
+  | { page: 'anh-tuyen-du-an'; id: string; tab: DroneTab }
   // SX-5b (docs/73 mục SX-5): album ảnh chia sẻ — danh sách của dự án, một album; trang của tài khoản ngoài (danh sách hoặc một chia sẻ).
   | { page: 'album-anh-du-an'; id: string }
   | { page: 'album-anh'; id: string }
@@ -256,6 +259,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ho-so') return { page: 'ho-so-du-an', id: parts[1], tab: isDossierTab(parts[3]) ? parts[3] : 'hoan-thanh', itemId: parts[4] ?? null };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'mo-hinh') return parts[3] ? { page: 'mo-hinh', id: parts[1], modelId: parts[3] } : { page: 'mo-hinh-du-an', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'anh-360') return { page: 'anh-360-du-an', id: parts[1] };
+  // SX-11 (docs/73): ảnh flycam, ảnh toàn tuyến theo đợt — du-an/<dự án>/anh-tuyen[/dot|/so-sanh].
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'anh-tuyen') return { page: 'anh-tuyen-du-an', id: parts[1], tab: isDroneTab(parts[3]) ? parts[3] : 'dot' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'album-anh') return { page: 'album-anh-du-an', id: parts[1] };
   if (parts[0] === 'album-anh' && parts[1]) return { page: 'album-anh', id: parts[1] };
   if (parts[0] === 'album-duoc-chia-se') return { page: 'album-duoc-chia-se', shareId: parts[1] ?? null };
