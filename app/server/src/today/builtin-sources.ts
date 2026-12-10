@@ -59,6 +59,8 @@ function approvalHref(docType: string, docId: string, projectId: string | null):
       return projectId ? `du-an/${projectId}/kho/hoan-ung/${docId}` : 'cho-toi-duyet';
     case 'DANH_GIA_THAU_PHU': // M31-8: màn hình đánh giá thầu phụ là việc M31-9; tạm về danh sách chờ duyệt.
       return 'cho-toi-duyet';
+    case 'BIEU_MAU_NOI_BO': // SX-7b: màn hình sổ theo dõi nội bộ là việc SX-7d; tạm về danh sách chờ duyệt.
+      return 'cho-toi-duyet';
     default:
       return 'cho-toi-duyet';
   }

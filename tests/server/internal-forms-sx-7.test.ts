@@ -163,7 +163,7 @@ describe.skipIf(!hasDatabase)('SX-7: biểu mẫu, sổ theo dõi nội bộ qua
     const book = (await call('get', accountant, url, undefined, 200)) as { coTheLap: boolean; banGhi: Entry[] };
     expect(book.coTheLap).toBe(false);
     expect(book.banGhi.map((x) => x.so)).toEqual([`${code}-0002`, `${code}-0001`]);
-    expect(book.banGhi[0].thaoTac).toEqual({ sua: false, huy: false });
+    expect(book.banGhi[0].thaoTac).toEqual({ sua: false, huy: false, trinh: false, rutTrinh: false });
     await call('get', outsider, url, undefined, 403);
     await call('get', outsider, `/ban-ghi-bieu-mau/${e.id}`, undefined, 404);
   });

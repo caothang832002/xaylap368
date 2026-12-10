@@ -4,14 +4,19 @@
 // - Bản ghi (theo dự án): người giữ một vai trò được nhập ở dự án đó (hoặc toàn công ty) lập, sửa khi chưa hủy; hủy phải có lý do.
 //   Xem theo quyền xem dự án (DU_AN_XEM) qua lớp lọc phạm vi dự án. Tài khoản ngoài không lập.
 // - Danh mục gốc dùng lại: hạng mục WBS của đúng dự án, tổ đội, đối tác — máy chủ kiểm tồn tại, trả tên để hiện.
-// - Luồng duyệt (nối bộ luồng duyệt chung M14) là việc SX-7b; màn hình là SX-7c, SX-7d. Mọi thay đổi ghi nhật ký hệ thống.
+// - SX-7b: biểu mẫu bật "cần duyệt" (`canDuyet`, cấu hình của từng biểu mẫu) thì bản ghi đi luồng duyệt chung M14, loại BIEU_MAU_NOI_BO:
+//   NHAP → (trình) CHO_DUYET → (duyệt xong mọi cấp) DA_DUYET; trả lại hoặc rút trình về NHAP. Bản ghi CHO_DUYET, DA_DUYET bị khóa (không sửa,
+//   không hủy; muốn sửa bản đang chờ thì rút trình). Bộ chung kiểm ai duyệt được, tách nhiệm vụ (người lập, người trình không tự duyệt).
+// - Màn hình là SX-7c, SX-7d. Mọi thay đổi ghi nhật ký hệ thống.
 // - Biểu mẫu pháp định (docs/10) KHÔNG dựng bằng trình này.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
-import { requirePermission } from '../common/guards.js';
+import { requireDifferentApprover, requirePermission } from '../common/guards.js';
+import { BRANCH_DECISION_FIELDS, branchDecisionOf, cancelDocumentApproval, decideDocumentApproval, startDocumentApproval } from '../approvals/module-link.js';
+import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zUuid } from '../common/validation.js';
 import type { InternalForm, InternalFormEntry, InternalFormVersion } from '../generated/prisma/client.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
@@ -29,6 +34,7 @@ const FormInput = z
     ten: z.string().trim().min(1, 'Phải ghi tên biểu mẫu.').max(200),
     loai: z.enum(FORM_KINDS),
     moTa: z.string().trim().max(2000).nullable().optional(),
+    canDuyet: z.boolean().optional(),
   })
   .extend(VersionInput.shape)
   .strict();
@@ -38,13 +44,29 @@ const FormUpdateInput = z
     ten: z.string().trim().min(1, 'Phải ghi tên biểu mẫu.').max(200),
     moTa: z.string().trim().max(2000).nullable().optional(),
     dangDung: z.boolean(),
+    /** SX-7b: bỏ trống thì giữ như cũ. Đổi không lập phiên bản mới; bản ghi đang chờ duyệt, đã duyệt giữ nguyên. */
+    canDuyet: z.boolean().optional(),
   })
   .extend(VersionInput.shape)
   .strict();
 
 const EntryInput = z.object({ giaTri: z.record(z.string(), z.unknown()) }).strict();
 const ReasonInput = z.object({ lyDo: z.string().trim().min(1, 'Phải ghi lý do.').max(2000) }).strict();
+const DecideInput = z.object({ thayCho: zUuid.nullable().optional(), yKien: z.string().trim().max(2000).nullable().optional(), ...BRANCH_DECISION_FIELDS }).strict();
+const ReturnInput = z.object({ lyDo: z.string().trim().min(1, 'Trả lại phải ghi lý do.').max(2000), thayCho: zUuid.nullable().optional(), ...BRANCH_DECISION_FIELDS }).strict();
 
+const DOC = 'BIEU_MAU_NOI_BO' as const;
+
+/** SX-7b: thông tin chứng từ đưa cho bộ luồng duyệt chung (không có số tiền). */
+function entryDocInfo(form: InternalForm, e: InternalFormEntry): DocInfo {
+  return { projectId: e.projectId, contractId: null, amount: null, days: null, creatorId: e.createdById, title: `${e.number} — ${form.name}`.slice(0, 300) };
+}
+
+function entryLegacy(form: InternalForm, e: InternalFormEntry) {
+  return { info: entryDocInfo(form, e), submittedById: e.submittedById, submittedAt: e.submittedAt };
+}
+
+type Tx = Parameters<Parameters<ScopedPrisma['$transaction']>[0]>[0];
 type FormWithVersions = InternalForm & { versions: InternalFormVersion[] };
 
 const fieldsOf = (v: InternalFormVersion) => v.fields as unknown as FieldDef[];
@@ -59,6 +81,7 @@ function formView(f: FormWithVersions) {
     loai: f.kind,
     moTa: f.description,
     dangDung: f.active,
+    canDuyet: f.requiresApproval,
     phienBan: f.currentVersion,
     truong: current ? fieldsOf(current) : [],
     vaiTroNhap: current ? rolesOf(current) : [],
@@ -114,7 +137,7 @@ export class InternalFormsController {
     if (await this.prisma.internalForm.findUnique({ where: { code: input.ma } })) throw new ConflictException(`Mã biểu mẫu ${input.ma} đã có.`);
     const created = await this.prisma.$transaction(async (tx) => {
       const f = await tx.internalForm.create({
-        data: { code: input.ma, name: input.ten, kind: input.loai, description: input.moTa ?? null, currentVersion: 1, createdById: me.userId },
+        data: { code: input.ma, name: input.ten, kind: input.loai, description: input.moTa ?? null, currentVersion: 1, requiresApproval: input.canDuyet ?? false, createdById: me.userId },
       });
       await tx.internalFormVersion.create({ data: { formId: f.id, version: 1, fields: fields as object[], entryRoles: input.vaiTroNhap, createdById: me.userId } });
       await writeAudit(tx, { entityType: 'InternalForm', entityId: f.id, action: 'TAO', projectId: null, userId: me.userId, before: null, after: { ...input, truong: fields } });
@@ -138,10 +161,11 @@ export class InternalFormsController {
       if (changed) {
         await tx.internalFormVersion.create({ data: { formId: f.id, version: next, fields: fields as object[], entryRoles: input.vaiTroNhap, createdById: me.userId } });
       }
-      await tx.internalForm.update({ where: { id: f.id }, data: { name: input.ten, description: input.moTa ?? null, active: input.dangDung, currentVersion: next } });
+      const requiresApproval = input.canDuyet ?? f.requiresApproval;
+      await tx.internalForm.update({ where: { id: f.id }, data: { name: input.ten, description: input.moTa ?? null, active: input.dangDung, currentVersion: next, requiresApproval } });
       await writeAudit(tx, {
         entityType: 'InternalForm', entityId: f.id, action: 'SUA', projectId: null, userId: me.userId,
-        before: { ten: f.name, dangDung: f.active, phienBan: f.currentVersion }, after: { ten: input.ten, dangDung: input.dangDung, phienBan: next, phienBanMoi: changed },
+        before: { ten: f.name, dangDung: f.active, phienBan: f.currentVersion, canDuyet: f.requiresApproval }, after: { ten: input.ten, dangDung: input.dangDung, phienBan: next, phienBanMoi: changed, canDuyet: requiresApproval },
       });
     });
     return formView(await this.formOr404(f.id));
@@ -194,12 +218,22 @@ export class InternalFormsController {
       phienBan: e.version.version,
       trangThai: e.status,
       lyDoHuy: e.cancelReason,
+      canDuyet: form.requiresApproval,
+      lyDoTraLai: e.returnReason,
+      trinhLuc: e.submittedAt?.toISOString() ?? null,
+      duyetLuc: e.approvedAt?.toISOString() ?? null,
       truong: fields,
       giaTri: values,
       tenDanhMuc: Object.fromEntries(this.refsOf(fields, values).map((r) => [r.ma, names.get(`${r.danhMuc}:${r.id}`) ?? null])),
       ngayLap: e.createdAt.toISOString(),
       ngaySua: e.updatedAt.toISOString(),
-      thaoTac: { sua: enter && e.status === 'NHAP', huy: enter && e.status === 'NHAP' },
+      // SX-7b: duyệt, trả lại do bộ luồng duyệt chung kiểm (màn hình hỏi bộ chung ai đang được chờ), nên không có cờ ở đây.
+      thaoTac: {
+        sua: enter && e.status === 'NHAP',
+        huy: enter && e.status === 'NHAP',
+        trinh: enter && e.status === 'NHAP' && form.requiresApproval,
+        rutTrinh: enter && e.status === 'CHO_DUYET',
+      },
     };
   }
 
@@ -275,7 +309,7 @@ export class InternalFormsController {
     const scoped = this.prisma.forUser(me);
     const { e, form } = await this.entryOr404(scoped, id);
     if (!canEnter(me.roles, rolesOf(e.version), e.projectId, me.external)) throw new ForbiddenException('Vai trò của bạn không được sửa bản ghi này.');
-    if (e.status !== 'NHAP') throw new ConflictException('Bản ghi đã hủy, không sửa được.');
+    if (e.status !== 'NHAP') throw new ConflictException(lockedMessage(e.status, 'sửa'));
     const input = parseInput(EntryInput, body);
     const values = await this.validated(scoped, e.projectId, e.version, input.giaTri);
     await this.prisma.$transaction(async (tx) => {
@@ -291,7 +325,7 @@ export class InternalFormsController {
     const scoped = this.prisma.forUser(me);
     const { e, form } = await this.entryOr404(scoped, id);
     if (!canEnter(me.roles, rolesOf(e.version), e.projectId, me.external)) throw new ForbiddenException('Vai trò của bạn không được hủy bản ghi này.');
-    if (e.status !== 'NHAP') throw new ConflictException('Bản ghi đã hủy.');
+    if (e.status !== 'NHAP') throw new ConflictException(lockedMessage(e.status, 'hủy'));
     const { lyDo } = parseInput(ReasonInput, body);
     await this.prisma.$transaction(async (tx) => {
       await tx.internalFormEntry.update({ where: { id: e.id }, data: { status: 'HUY', cancelReason: lyDo, updatedById: me.userId } });
@@ -300,4 +334,88 @@ export class InternalFormsController {
     const fresh = await this.entryOr404(scoped, id);
     return this.entryView(scoped, me, form, fresh.e);
   }
+
+  // ---------------------------------------------------------------- SX-7b: trình duyệt M14 (BIEU_MAU_NOI_BO)
+
+  /** Trình duyệt: người giữ vai trò được nhập; chỉ khi biểu mẫu bật "cần duyệt" và bản ghi đang nháp. */
+  @Post('ban-ghi-bieu-mau/:id/trinh-duyet')
+  async submitEntry(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const scoped = this.prisma.forUser(me);
+    const { e, form } = await this.entryOr404(scoped, id);
+    if (!canEnter(me.roles, rolesOf(e.version), e.projectId, me.external)) throw new ForbiddenException('Vai trò của bạn không được trình bản ghi này.');
+    if (!form.requiresApproval) throw new ConflictException('Biểu mẫu này không bật "cần duyệt" nên bản ghi không trình duyệt.');
+    if (e.status !== 'NHAP') throw new ConflictException(e.status === 'CHO_DUYET' ? 'Bản ghi đang chờ duyệt rồi.' : lockedMessage(e.status, 'trình'));
+    return this.transition(me, scoped, form, e, 'TRINH_DUYET', { status: 'CHO_DUYET', submittedById: me.userId, submittedAt: new Date(), returnReason: null }, async (tx) => {
+      await startDocumentApproval(tx, this.prisma, me, DOC, e.id, entryDocInfo(form, e));
+    });
+  }
+
+  /** Duyệt cấp đang chờ ở bộ luồng duyệt chung (bộ chung kiểm ai được duyệt). Còn cấp sau thì bản ghi vẫn chờ duyệt. */
+  @Post('ban-ghi-bieu-mau/:id/duyet')
+  async approveEntry(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng biểu mẫu nội bộ.');
+    const scoped = this.prisma.forUser(me);
+    const { e, form } = await this.entryOr404(scoped, id);
+    if (!can(me, 'DU_AN_XEM', e.projectId)) throw new NotFoundException('Không tìm thấy bản ghi.');
+    if (e.status !== 'CHO_DUYET') throw new ConflictException(e.status === 'DA_DUYET' ? 'Bản ghi này đã được duyệt.' : 'Bản ghi chưa được trình duyệt.');
+    requireDifferentApprover(e.createdById, me.userId);
+    requireDifferentApprover(e.submittedById, me.userId);
+    const input = parseInput(DecideInput, body ?? {});
+    await scoped.$transaction(async (tx) => {
+      const result = await decideDocumentApproval(tx, this.prisma, me, DOC, e.id, { decision: 'DUYET', comment: input.yKien ?? null, onBehalfOfId: input.thayCho ?? null, ...branchDecisionOf(input), legacy: entryLegacy(form, e) });
+      if (result.status !== 'DA_DUYET') {
+        await writeAudit(tx, { entityType: 'InternalFormEntry', entityId: e.id, action: 'DUYET_CAP', projectId: e.projectId, userId: me.userId, after: { phienDuyet: result.requestId, capDangCho: result.currentLevel } });
+        return;
+      }
+      const changed = await tx.internalFormEntry.updateMany({ where: { id: e.id, status: 'CHO_DUYET' }, data: { status: 'DA_DUYET', approvedById: me.userId, approvedAt: new Date(), updatedById: me.userId } });
+      if (changed.count !== 1) throw new ConflictException('Bản ghi vừa được người khác xử lý. Hãy tải lại.');
+      await writeAudit(tx, { entityType: 'InternalFormEntry', entityId: e.id, action: 'DUYET', projectId: e.projectId, userId: me.userId, before: { trangThai: e.status }, after: { trangThai: 'DA_DUYET', phienDuyet: result.requestId } });
+    });
+    const fresh = await this.entryOr404(scoped, id);
+    return this.entryView(scoped, me, form, fresh.e);
+  }
+
+  /** Trả lại (bắt buộc lý do): bản ghi về nháp để người nhập sửa và trình lại. */
+  @Post('ban-ghi-bieu-mau/:id/tra-lai')
+  async returnEntry(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    if (me.external) throw new ForbiddenException('Tài khoản ngoài không dùng biểu mẫu nội bộ.');
+    const scoped = this.prisma.forUser(me);
+    const { e, form } = await this.entryOr404(scoped, id);
+    if (!can(me, 'DU_AN_XEM', e.projectId)) throw new NotFoundException('Không tìm thấy bản ghi.');
+    if (e.status !== 'CHO_DUYET') throw new ConflictException('Chỉ trả lại được bản ghi đang chờ duyệt.');
+    const input = parseInput(ReturnInput, body);
+    return this.transition(me, scoped, form, e, 'TRA_LAI', { status: 'NHAP', returnReason: input.lyDo }, async (tx) => {
+      await decideDocumentApproval(tx, this.prisma, me, DOC, e.id, { decision: 'TRA_LAI', comment: input.lyDo, onBehalfOfId: input.thayCho ?? null, ...branchDecisionOf(input), legacy: entryLegacy(form, e) });
+    });
+  }
+
+  /** Rút trình (người giữ vai trò được nhập): hủy phiên duyệt đang dở, bản ghi về nháp. */
+  @Post('ban-ghi-bieu-mau/:id/rut-trinh')
+  async withdrawEntry(@CurrentUser() me: UserContext, @Param('id') id: string, @Body() body: unknown) {
+    const scoped = this.prisma.forUser(me);
+    const { e, form } = await this.entryOr404(scoped, id);
+    if (!canEnter(me.roles, rolesOf(e.version), e.projectId, me.external)) throw new ForbiddenException('Vai trò của bạn không được rút trình bản ghi này.');
+    if (e.status !== 'CHO_DUYET') throw new ConflictException('Chỉ rút được bản ghi đang chờ duyệt.');
+    const { lyDo } = parseInput(ReasonInput, body);
+    return this.transition(me, scoped, form, e, 'RUT_TRINH', { status: 'NHAP' }, (tx) => cancelDocumentApproval(tx, me, DOC, e.id, lyDo));
+  }
+
+  private async transition(me: UserContext, scoped: ScopedPrisma, form: InternalForm, e: InternalFormEntry, action: string, data: Record<string, unknown>, extra: (tx: Tx) => Promise<void>) {
+    await scoped.$transaction(async (tx) => {
+      const changed = await tx.internalFormEntry.updateMany({ where: { id: e.id, status: e.status }, data: { ...data, updatedById: me.userId } });
+      if (changed.count !== 1) throw new ConflictException('Bản ghi vừa được người khác xử lý. Hãy tải lại.');
+      await extra(tx);
+      await writeAudit(tx, { entityType: 'InternalFormEntry', entityId: e.id, action, projectId: e.projectId, userId: me.userId, before: { trangThai: e.status }, after: data });
+    });
+    const fresh = await this.entryOr404(scoped, e.id);
+    return this.entryView(scoped, me, form, fresh.e);
+  }
+}
+
+/** SX-7b: lời báo khi bản ghi không ở trạng thái nháp. */
+function lockedMessage(status: string, action: string): string {
+  if (status === 'HUY') return `Bản ghi đã hủy, không ${action} được.`;
+  if (status === 'CHO_DUYET') return `Bản ghi đang chờ duyệt, không ${action} được; rút trình hoặc chờ trả lại rồi mới ${action}.`;
+  if (status === 'DA_DUYET') return `Bản ghi đã duyệt và bị khóa, không ${action} được.`;
+  return `Bản ghi không ở trạng thái nháp, không ${action} được.`;
 }
