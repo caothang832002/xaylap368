@@ -156,11 +156,14 @@ export class DossierTrailController {
     const approvalDocIds = [id];
     const sameProject = target.duAnId ? { projectId: target.duAnId } : {};
     if (loai === 'tai-lieu') {
-      const [grants, shares, items] = await Promise.all([
+      const [grants, shares, items, transmittals] = await Promise.all([
         this.prisma.documentAccessGrant.findMany({ where: { documentId: id }, select: { id: true } }),
         this.prisma.documentShare.findMany({ where: { documentId: id }, select: { id: true } }),
         this.prisma.documentDisposalItem.findMany({ where: { documentId: id }, select: { requestId: true } }),
+        // VC-3 (docs/74): phiếu chuyển giao có tài liệu này — lập, hủy, bên nhận xác nhận.
+        this.prisma.documentTransmittalItem.findMany({ where: { documentId: id }, select: { transmittalId: true } }),
       ]);
+      for (const item of transmittals) pairs.push({ entityType: 'DocumentTransmittal', entityId: item.transmittalId });
       for (const grant of grants) pairs.push({ entityType: 'DocumentAccessGrant', entityId: grant.id });
       for (const share of shares) pairs.push({ entityType: 'DocumentShare', entityId: share.id });
       for (const item of items) {

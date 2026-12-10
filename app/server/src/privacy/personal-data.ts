@@ -263,7 +263,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   // M28-8 (docs/61 mục 4.11; PL-17, PL-44, PL-45 — CHUA-DOI-CHIEU): kho hồ sơ và văn thư.
   {
     ma: 'KHO_HO_SO_NGUOI_XEM', chuThe: 'NGUOI_DUNG', ten: 'Danh sách chỉ định người xem và chia sẻ tài liệu cho tài khoản ngoài',
-    truong: ['DocumentAccessGrant.userId', 'DocumentAccessGrant.reason', 'DocumentShare.userId', 'DocumentShare.reason', 'DocumentShare.openCount', 'DocumentShare.lastOpenedAt'],
+    truong: ['DocumentAccessGrant.userId', 'DocumentAccessGrant.reason', 'DocumentShare.userId', 'DocumentShare.reason', 'DocumentShare.openCount', 'DocumentShare.lastOpenedAt', 'DocumentTransmittal.recipientId', 'DocumentTransmittal.receivedNote'],
     mucDich: 'Biết ai được xem tài liệu hạn chế, mật; ai bên ngoài được chia sẻ tài liệu nào, đến khi nào, đã mở bao nhiêu lần.',
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
     ghiChu: 'Là vết kiểm soát việc đưa hồ sơ ra ngoài và mở quyền xem hồ sơ mật; giữ cả sau khi thu hồi, hết hạn. ' + KEEP_DOCUMENT,
@@ -630,6 +630,10 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'DocumentShare.userId',
   'DocumentShare.sharedById',
   'DocumentShare.revokedById',
+  // VC-3 (docs/74): tài khoản ngoài nhận phiếu chuyển giao, người lập, người hủy phiếu — vết kho hồ sơ (đã giao bản nào cho ai), giữ.
+  'DocumentTransmittal.recipientId',
+  'DocumentTransmittal.createdById',
+  'DocumentTransmittal.cancelledById',
   // M28-2b (docs/61 mục 4.4): người lập đề nghị hủy tài liệu, người hủy tệp — vết kho hồ sơ, giữ.
   'DocumentDisposalRequest.createdById',
   'DocumentDisposalRequest.destroyedById',
