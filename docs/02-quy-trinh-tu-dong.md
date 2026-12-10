@@ -97,6 +97,13 @@ Giống cách Grok xử lý phiếu Góp ý bên phần mềm MIG: người dùn
 - Việc quá lớn cho một lần chạy: làm phần lõi có kiểm thử, gộp, rồi thêm dòng việc mới ngay bên dưới cho phần còn lại.
 - Việc "soạn đặc tả" (mã DS): viết đặc tả theo khuôn `docs/41`–`docs/46` (mục tiêu, dữ liệu, quy tắc, quyền, màn hình, kiểm thử, chia việc), rồi thêm các việc con vào cuối hàng đợi.
 
+## Nhường máy cho demo (từ 10/12/2026, chủ dự án duyệt)
+
+- Máy Windows chỉ đủ bộ nhớ cho một việc nặng một lúc: dựng bản demo hoặc một làn chạy kiểm thử (khóa chung `kiem-thu-chung.lock`, từ 06/12). Dựng chen ngang từng làm hết bộ nhớ, sập PostgreSQL.
+- Grok và Antigravity chạy liền nhau nên có ngày demo bị hoãn nhiều giờ. Nay `cap-nhat.ps1` ghi lần đầu bị hoãn vào `demo-bi-hoan.txt`; hoãn quá 1 giờ thì đặt cờ `demo-cho-cap-nhat.flag`.
+- Khi có cờ (còn mới dưới 3 giờ), `grok-lan-c.ps1` và `agy-lan-d.ps1` không nhận việc mới, ghi "Nhuong may cho cap nhat demo" rồi thoát. Lượt cập nhật 15 phút kế tiếp sau khi làn đang chạy xong sẽ giữ máy để dựng.
+- Dựng xong (thành hay hỏng) hoặc demo đã đúng bản mới nhất thì gỡ cả hai tệp, hai làn làm tiếp.
+
 ## Kiểm chéo giữa làn C và làn D, và làn S (Claude Sonnet) — từ 03/12/2026, chủ dự án đồng ý
 - **Kiểm chéo:** đầu mỗi lượt, làn C (Grok) kiểm tối đa 1 nhánh `agy/*`, làn D (Antigravity) kiểm tối đa 1 nhánh `grok/*`, bằng `deploy/windows/kiem-cheo.ps1`. Tệp đó tự đưa nhánh lên trên main mới nhất, tự chặn vùng cấm, tự chạy `db:deploy`, `typecheck` và toàn bộ `npm test` trên cơ sở dữ liệu kiểm thử riêng; chỉ khi tất cả đạt mới nhờ AI của làn kiểm đọc đặc tả và phần thay đổi để cho ý kiến ĐẠT / KHÔNG ĐẠT (AI không được sửa tệp). Đạt: gộp gọn vào main, tiêu đề `Việc <mã> (<làn làm> làm, <làn kiểm> kiểm chéo): …`, đánh dấu XONG, xóa nhánh. Không đạt: ghi `Grok lần N không đạt: …` hoặc `Agy lần N không đạt: …` vào Ghi chú, xóa nhánh; lần 2 không đạt thì luồng A làm như việc thường. Lượt nào đã dùng để kiểm chéo thì làn đó không làm việc mới trong lượt ấy.
 - Việc có chữ **`(Claude kiểm)`** trong dòng việc thì không kiểm chéo, luồng A kiểm như cũ. Phần tiền, thanh toán, pháp lý, phân quyền và dữ liệu riêng tư không giao làn C/D; nếu buộc phải giao thì phải ghi `(Claude kiểm)`.

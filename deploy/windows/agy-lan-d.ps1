@@ -16,6 +16,9 @@ if ((Test-Path $lock) -and (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalM
 Set-Content $lock (Get-Date)
 try {
   if (-not $agy) { Ghi 'Chua cai Antigravity CLI (agy).'; return }
+  # 10/12/2026: demo bị hoãn quá 1 giờ vì máy luôn bận kiểm thử (cap-nhat.ps1 đặt cờ) thì nhường máy lượt này.
+  $nhuong = "$Cfg\demo-cho-cap-nhat.flag"
+  if ((Test-Path $nhuong) -and (((Get-Date) - (Get-Item $nhuong).LastWriteTime).TotalHours -lt 3)) { Ghi 'Nhuong may cho cap nhat demo, de luot sau.'; return }
   if (-not (Test-Path "$W\.git")) {
     $url = git -C $Repo remote get-url origin
     git clone -q $url $W 2>&1 | Out-Null

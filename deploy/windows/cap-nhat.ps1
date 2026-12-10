@@ -53,13 +53,25 @@ try {
   # 2. Có bản mới trên GitHub không?
   $remote = "$(git -C $Repo rev-parse origin/main)".Trim()
   $cur = "$(Get-Content "$Cfg\phien-ban.txt" -ErrorAction SilentlyContinue)".Trim()
-  if (-not $remote -or $remote -eq $cur) { return }
+  # 10/12/2026: cờ nhường máy (docs/02 mục "Nhường máy cho demo"). Demo đã đúng bản mới nhất thì gỡ cờ.
+  $hoan = "$Cfg\demo-bi-hoan.txt"; $nhuong = "$Cfg\demo-cho-cap-nhat.flag"
+  if (-not $remote -or $remote -eq $cur) { Remove-Item $hoan, $nhuong -ErrorAction SilentlyContinue; return }
   Ghi "Co ban moi $remote (dang chay '$cur'). Bat dau dung ban moi."
 
   # 06/12: Grok/Antigravity đang chạy kiểm thử thì không dựng (cùng lúc làm máy hết bộ nhớ, sập cả PostgreSQL); để lượt 15 phút sau.
   $khoaKt = "$Cfg\kiem-thu-chung.lock"
-  if ((Test-Path $khoaKt) -and (((Get-Date) - (Get-Item $khoaKt).LastWriteTime).TotalMinutes -lt 90)) { Ghi "Co ban moi nhung may dang chay kiem thu ($(Get-Content $khoaKt -ErrorAction SilentlyContinue)), de luot sau."; return }
+  if ((Test-Path $khoaKt) -and (((Get-Date) - (Get-Item $khoaKt).LastWriteTime).TotalMinutes -lt 90)) {
+    Ghi "Co ban moi nhung may dang chay kiem thu ($(Get-Content $khoaKt -ErrorAction SilentlyContinue)), de luot sau."
+    # 10/12/2026 (chủ dự án duyệt): hai làn chạy liền nhau nên demo bị hoãn mãi. Hoãn quá 1 giờ thì đặt cờ để Grok, Antigravity
+    # không nhận việc mới cho tới khi demo lên xong. Không dựng chen ngang vì dựng cùng lúc kiểm thử làm máy hết bộ nhớ (06/12).
+    if (-not (Test-Path $hoan)) { Set-Content $hoan (Get-Date -Format s) }
+    elseif ((((Get-Date) - (Get-Item $hoan).LastWriteTime).TotalMinutes -ge 60) -and -not (Test-Path $nhuong)) {
+      Set-Content $nhuong "Demo hoan tu $(Get-Content $hoan)"; Ghi 'Demo da hoan qua 1 gio: dat co de Grok, Antigravity nhuong may luot toi.'
+    }
+    return
+  }
   Set-Content -Path $khoaKt -Value "Cap nhat demo $(Get-Date -Format s)"
+  $daGiuMay = $true
 
   # 3. Dựng bản mới ở thư mục riêng, bản đang chạy vẫn chạy.
   if (Test-Path $New) { Remove-Item $New -Recurse -Force }
@@ -94,5 +106,7 @@ try {
     Set-Content "$Cfg\phien-ban.txt" $remote   # không thử lại bản hỏng này; chờ bản sau
   }
 } finally {
+  # Đã giữ máy để dựng (thành hay hỏng) thì gỡ cờ nhường máy, để hai làn làm tiếp.
+  if ($daGiuMay) { Remove-Item "$Cfg\demo-bi-hoan.txt", "$Cfg\demo-cho-cap-nhat.flag" -ErrorAction SilentlyContinue }
   if ((Get-Content "$Cfg\kiem-thu-chung.lock" -ErrorAction SilentlyContinue) -like 'Cap nhat demo*') { Remove-Item "$Cfg\kiem-thu-chung.lock" -ErrorAction SilentlyContinue }
   Set-Location $Cfg; Remove-Item $lock -ErrorAction SilentlyContinue }
