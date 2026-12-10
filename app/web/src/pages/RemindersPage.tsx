@@ -10,7 +10,7 @@ import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
 import { formatDate } from '../format';
-import { boardQuery, KIND_ORDER, kindLabel, kindOption, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
+import { boardQuery, cameraAckEventId, KIND_ORDER, kindLabel, kindOption, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
 import { href } from '../router';
 import { MorningBriefCard } from '../command/MorningBrief';
 
@@ -51,9 +51,16 @@ function NewNotifications({ projectName }: { projectName: (id: string | null | u
       render: (n) => (
         <>
           {openLink(n.loai, n.doiTuongId, n.duAnId, n.noiDung)}{' '}
-          <ActionButton variant="chu" small action={() => api.post(`/thong-bao/${n.id}/da-doc`)} onDone={inbox.reload}>
-            Đã xem
-          </ActionButton>
+          {cameraAckEventId(n) ? (
+            // CAM-2 (docs/75): bấm "Đã nhận" dừng chuỗi báo vượt cấp và ghi vết người nhận.
+            <ActionButton variant="chinh" small action={() => api.post(`/camera/vuot-cap/${cameraAckEventId(n)}/da-nhan`, {})} onDone={inbox.reload}>
+              Đã nhận
+            </ActionButton>
+          ) : (
+            <ActionButton variant="chu" small action={() => api.post(`/thong-bao/${n.id}/da-doc`)} onDone={inbox.reload}>
+              Đã xem
+            </ActionButton>
+          )}
         </>
       ),
     },

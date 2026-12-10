@@ -220,6 +220,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   CameraHourlyCount: 'projectId', // M24-3
   CameraMachineSegment: 'projectId', // M24-3
   CameraReconciliation: 'projectId', // M24-4
+  CameraEscalation: 'projectId', // CAM-2: chuỗi báo vượt cấp (tác vụ định kỳ dùng prisma gốc; nút Đã nhận kiểm người nhận)
   CameraProjectLegal: 'projectId', // M24-8
   ToolLotBalance: 'projectId',
   ToolMovement: 'projectId',
@@ -420,6 +421,8 @@ export const GUARDED_RELATIONS: Readonly<Record<string, readonly string[]>> = {
   // M24-1: camera là danh mục toàn công ty; thời kỳ thuộc dự án.
   Camera: ['periods', 'events'],
   CameraAnalyzer: ['events'],
+  // CAM-2 (docs/75): bậc đã gửi của chuỗi báo vượt cấp không có projectId — chỉ đọc qua src/camera/camera-escalation*.ts.
+  CameraEscalationStep: ['escalation'],
 };
 
 const WHERE_OPERATIONS = new Set([

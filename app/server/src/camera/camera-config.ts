@@ -51,6 +51,12 @@ export interface CameraConfig {
   nguoiNhanThongBaoNgay: string[];
   /** M24-5 (mục 4.5): tỷ lệ báo sai > tyLeBp với ≥ toiThieuLuot lượt đã xử lý trong soNgay ngày → nhắc quản trị (không tự tắt). */
   baoSaiCao: { tyLeBp: number; toiThieuLuot: number; soNgay: number };
+  /**
+   * CAM-2 (docs/75): báo vượt cấp cho thông báo ngay của camera. Sau `phut` phút (khói lửa mức CAO: `KHOI_LUA_CAO`, loại khác: `MAC_DINH`)
+   * kể từ lần gửi trước mà chưa ai trong nhóm đã nhận bấm "Đã nhận" thì gửi bậc kế tiếp. `bac` là chuỗi bậc (tối đa 2), mỗi bậc là danh
+   * sách mã vai trò (gán theo dự án hoặc toàn công ty) hoặc `PHU_TRACH_AN_TOAN`. Là cấu hình của 368, không viết cứng ở nơi dùng.
+   */
+  vuotCap: { bat: boolean; phut: { KHOI_LUA_CAO: number; MAC_DINH: number }; bac: string[][] };
 }
 
 export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
@@ -87,6 +93,7 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
   guiNgayVaoVungCam: true,
   nguoiNhanThongBaoNgay: ['CHI_HUY_TRUONG', 'PHU_TRACH_AN_TOAN'],
   baoSaiCao: { tyLeBp: 5000, toiThieuLuot: 20, soNgay: 30 },
+  vuotCap: { bat: true, phut: { KHOI_LUA_CAO: 5, MAC_DINH: 15 }, bac: [['GIAM_DOC_DU_AN'], ['BAN_GIAM_DOC']] },
 };
 
 export const CameraConfigInput = z.object({
@@ -134,6 +141,21 @@ export const CameraConfigInput = z.object({
   baoSaiCao: z
     .object({ tyLeBp: zBp, toiThieuLuot: z.number().int().min(1).max(10_000), soNgay: z.number().int().min(1).max(365) })
     .default(DEFAULT_CAMERA_CONFIG.baoSaiCao),
+  vuotCap: z
+    .object({
+      bat: z.boolean(),
+      phut: z.object({ KHOI_LUA_CAO: z.number().int().min(1).max(1440), MAC_DINH: z.number().int().min(1).max(1440) }),
+      bac: z
+        .array(
+          z
+            .array(z.string().trim().regex(/^[A-Z_]{2,40}$/, 'Mã người nhận không hợp lệ.'))
+            .min(1, 'Mỗi bậc phải có ít nhất một người nhận.')
+            .max(10)
+            .refine((a) => new Set(a).size === a.length, 'Người nhận trong một bậc không được trùng nhau.'),
+        )
+        .max(2, 'Báo vượt cấp tối đa 2 bậc.'),
+    })
+    .default(DEFAULT_CAMERA_CONFIG.vuotCap),
 });
 
 export async function cameraConfig(prisma: Pick<PrismaService, 'appSetting'>): Promise<CameraConfig> {

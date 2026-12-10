@@ -22,6 +22,7 @@ import { recordObservation } from '../safety/safety-events.controller.js';
 import { projectCalendar } from '../schedule/schedule-queries.js';
 import { isWorkday, type WorkCalendar } from '../schedule/schedule-calc.js';
 import { vnDate } from '../work/work-calendar.js';
+import { openEscalation } from './camera-escalation.js';
 import { aggregateEvents, groupPhotos } from './camera-aggregate.js';
 import { CAMERA_SAFETY_EVENT_TYPES, type CameraConfig } from './camera-config.js';
 import { inWorkingHours } from './camera-jobs.js';
@@ -202,7 +203,7 @@ export async function transferSafetyEvents(prisma: Db, config: CameraConfig, now
     result.daChuyen += 1;
     const immediate =
       (event.kind === 'NGUOI_NGOAI_GIO' && config.guiNgayNguoiNgoaiGio) || (event.kind === 'VAO_VUNG_CAM' && config.guiNgayVaoVungCam);
-    if (immediate) result.thongBao += await notifyImmediate(prisma, config, event, camera ?? null, zone);
+    if (immediate) result.thongBao += await notifyImmediate(prisma, config, event, camera ?? null, zone, now);
   }
   return result;
 }
@@ -247,13 +248,17 @@ async function notifyImmediate(
   event: { id: string; kind: string; projectId: string | null; startedAt: Date; data: unknown },
   camera: { code: string; name: string } | null,
   zone: string | null,
+  now: Date,
 ): Promise<number> {
   const projectId = event.projectId!;
   const recipients = await immediateRecipients(prisma, config, projectId, event.startedAt);
-  if (!recipients.length) return 0;
   const project = await prisma.project.findUnique({ where: { id: projectId }, select: { code: true } });
   const people = Number((event.data as Record<string, unknown>)?.soNguoi ?? 0) || null;
   const message = immediateNoticeText({ kind: event.kind, at: event.startedAt, cameraCode: camera?.code ?? null, cameraName: camera?.name ?? null, zone, people, projectCode: project?.code ?? '' });
+  // CAM-2 (docs/75): mở chuỗi báo vượt cấp (bậc 0 = người nhận thông báo ngay). Không có người nhận bậc 0 thì vẫn mở để bậc sau nhận.
+  const severity = typeof (event.data as Record<string, unknown>)?.mucDo === 'string' ? String((event.data as Record<string, unknown>).mucDo) : null;
+  await openEscalation(prisma, config, { eventId: event.id, projectId, kind: event.kind, severity, message, recipientIds: recipients, now });
+  if (!recipients.length) return 0;
   const created = await prisma.reminderNotification.createMany({
     data: recipients.map((userId) => ({
       userId,

@@ -157,6 +157,36 @@ describe('M7-2: màn hình trung tâm nhắc hạn', () => {
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual(['/api/thong-bao/n1/da-doc', '/api/thong-bao/da-doc-tat-ca']);
   });
 
+  it('CAM-2: thông báo ngay và báo vượt cấp của camera có nút "Đã nhận" (gọi đúng sự kiện); nhắc camera khác vẫn là "Đã xem"', async () => {
+    const camNote = (id: string, khoa: string, noiDung: string) => ({ ...note(id, 'CAMERA', noiDung, 'QUA_HAN', 'ev-1'), khoa });
+    let inbox: Inbox = {
+      chuaDoc: 2,
+      muc: [
+        camNote('c1', 'CAMERA:VUOT_CAP:ev-1:1', 'Báo vượt cấp (bậc 1): sau 15 phút chưa ai bấm "Đã nhận". Camera báo vào vùng cấm (giả lập).'),
+        camNote('c2', 'CAMERA:mat-tin-hieu:cam-1', 'Camera CAM-01 mất tín hiệu (giả lập)'),
+      ],
+    };
+    const { calls } = mockServer({
+      '/api/nhac-han': BOARD,
+      '/api/du-an': PROJECTS,
+      '/api/thong-bao': () => ({ body: inbox }),
+      'POST /api/camera/vuot-cap/ev-1/da-nhan': () => {
+        inbox = { chuaDoc: 1, muc: [inbox.muc[1]!] };
+        return { status: 201, body: { daNhan: true, moi: true } };
+      },
+    });
+    render(<RemindersPage />);
+    const table = await screen.findByRole('table', { name: 'Thông báo nhắc hạn chưa xem' });
+    const escalated = within(table).getByText(/Báo vượt cấp \(bậc 1\)/).closest('tr')!;
+    const signal = within(table).getByText(/mất tín hiệu/).closest('tr')!;
+    expect(within(escalated).queryByRole('button', { name: 'Đã xem' })).toBeNull();
+    expect(within(signal).getByRole('button', { name: 'Đã xem' })).toBeInTheDocument();
+    expect(within(signal).queryByRole('button', { name: 'Đã nhận' })).toBeNull();
+    fireEvent.click(within(escalated).getByRole('button', { name: 'Đã nhận' }));
+    await screen.findByRole('heading', { name: 'Thông báo mới (1)' });
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual(['/api/camera/vuot-cap/ev-1/da-nhan']);
+  });
+
   it('máy chủ bản cũ (không có bảng đếm, không có API thông báo): vẫn hiện bảng, đếm theo số dòng, không hiện khối thông báo', async () => {
     mockServer({ '/api/nhac-han': { mocNgay: [30], muc: [ITEMS[0], ITEMS[1]] } });
     render(<RemindersPage />);

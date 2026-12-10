@@ -10086,6 +10086,49 @@ model CameraEvent {
 }
 
 /// Nhịp gần nhất của mỗi máy phân tích.
+/// CAM-2 (docs/75): chuỗi báo vượt cấp của một thông báo ngay camera (một sự kiện đầu nhóm, một chuỗi). `level` là bậc đã gửi gần nhất
+/// (0 = người nhận thông báo ngay). Ai trong các bậc đã gửi bấm "Đã nhận" thì dừng chuỗi và ghi vết; quan sát M23 đã xác nhận hoặc báo
+/// sai cũng dừng chuỗi. Không khóa ngoại sang sự kiện: sự kiện thô có thể bị xóa theo thời hạn lưu, vết vẫn còn.
+model CameraEscalation {
+  id               String    @id @default(uuid()) @db.Uuid
+  eventId          String    @unique @db.Uuid
+  projectId        String    @db.Uuid
+  kind             String
+  /// Mức khói lửa (THAP, TRUNG_BINH, CAO) khi sự kiện có; trống với loại khác.
+  severity         String?
+  /// Nội dung thông báo ngay gốc (camera, vùng, giờ, số người — không danh tính).
+  message          String
+  level            Int       @default(0)
+  lastSentAt       DateTime
+  acknowledgedAt   DateTime?
+  acknowledgedById String?   @db.Uuid
+  acknowledgedNote String?
+  /// DA_NHAN (có người bấm Đã nhận) hoặc DA_XU_LY_M23 (quan sát đã xác nhận / báo sai).
+  closedReason     String?
+  closedAt         DateTime?
+  createdAt        DateTime  @default(now())
+
+  steps CameraEscalationStep[]
+
+  @@index([closedAt, level])
+  @@index([projectId, createdAt])
+}
+
+/// CAM-2: một bậc đã gửi. Duy nhất (chuỗi, bậc) nên gọi lại tác vụ định kỳ không gửi trùng bậc. `outboundAt`: đã chuyển qua kênh ngoài
+/// (email, Zalo của lớp gửi nhắc M7-2) — trống là chưa chuyển.
+model CameraEscalationStep {
+  id           String    @id @default(uuid()) @db.Uuid
+  escalationId String    @db.Uuid
+  level        Int
+  sentAt       DateTime
+  recipientIds String[]  @db.Uuid
+  outboundAt   DateTime?
+
+  escalation CameraEscalation @relation(fields: [escalationId], references: [id], onDelete: Cascade)
+
+  @@unique([escalationId, level])
+}
+
 model CameraHeartbeat {
   analyzerId     String         @id @db.Uuid
   analyzer       CameraAnalyzer @relation(fields: [analyzerId], references: [id])

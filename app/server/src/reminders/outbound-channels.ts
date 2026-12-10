@@ -32,6 +32,10 @@ export function zaloConfigFromEnv(env: NodeJS.ProcessEnv): ZaloConfig | null {
 }
 
 export function reminderOutbound(tin: ReminderMessage): { subject: string; text: string } {
+  // CAM-2 (docs/75): cảnh báo camera không có "hạn" — chỉ gửi nội dung và lời nhắc bấm Đã nhận trong phần mềm.
+  if (tin.loai === 'CAMERA') {
+    return { subject: `Cảnh báo camera Xây lắp 368: ${tin.noiDung}`.slice(0, 180), text: `${tin.noiDung}\nMở phần mềm, trang Nhắc hạn, khối "Thông báo mới", bấm "Đã nhận" để dừng báo vượt cấp.` };
+  }
   const subject = `Nhắc hạn Xây lắp 368: ${tin.noiDung}`.slice(0, 180);
   const text = `${tin.noiDung}\n${dueText(tin.muc)}.\nHạn: ${tin.hetHan.toISOString().slice(0, 10)}.`;
   return { subject, text };

@@ -56,6 +56,8 @@ export interface Board {
 
 export interface NotificationRow {
   id: string;
+  /** Khóa lần nhắc (loại + mục + mốc) do máy chủ trả. */
+  khoa?: string;
   loai: ReminderKind;
   doiTuongId: string;
   duAnId: string | null;
@@ -174,4 +176,14 @@ export function kindOption(kind: ReminderKind, counts: { quaHan: number; sapDenH
   if (!counts || counts.quaHan + counts.sapDenHan === 0) return kindLabel(kind);
   const parts = [counts.quaHan ? `${counts.quaHan} quá hạn` : '', counts.sapDenHan ? `${counts.sapDenHan} sắp đến hạn` : ''].filter(Boolean);
   return `${kindLabel(kind)} (${parts.join(', ')})`;
+}
+
+/**
+ * CAM-2 (docs/75): thông báo ngay hoặc báo vượt cấp của camera có nút "Đã nhận" — trả mã sự kiện để gọi
+ * POST /camera/vuot-cap/:suKienId/da-nhan; thông báo khác trả null.
+ */
+export function cameraAckEventId(n: { loai: string; khoa?: string; doiTuongId: string }): string | null {
+  if (n.loai !== 'CAMERA') return null;
+  const khoa = n.khoa ?? '';
+  return khoa.startsWith('CAMERA:CANH_BAO_NGAY:') || khoa.startsWith('CAMERA:VUOT_CAP:') ? n.doiTuongId : null;
 }

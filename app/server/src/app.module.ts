@@ -209,6 +209,8 @@ import { CameraReconcileController } from './camera/camera-reconcile.controller.
 import { CameraProgressController } from './camera/camera-progress.controller.js';
 import { CameraOverviewController } from './camera/camera-overview.controller.js';
 import { CameraSafetyController } from './camera/camera-safety.controller.js';
+import { CameraEscalationController } from './camera/camera-escalation.controller.js';
+import { CameraEscalationService } from './camera/camera-escalation.service.js';
 import { ToolCatalogController } from './tools/tool-catalog.controller.js';
 import { ToolIssuesController } from './tools/tool-issues.controller.js';
 import { ToolTransfersController } from './tools/tool-transfers.controller.js';
@@ -427,6 +429,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CameraReconcileController, // M24-4: đối chiếu camera (xe – kho, người – chấm công, máy – ca máy)
     CameraController, // M24-1: camera — máy phân tích, camera, thời kỳ dự án, vùng, lịch chụp, cấu hình camera
     CameraAdminController, // M24-8: pháp lý camera theo dự án (PL-44, PL-70), ảnh mẫu, độ chính xác
+    CameraEscalationController, // CAM-2: nút Đã nhận và vết báo vượt cấp của thông báo ngay camera
     CameraSafetyController, // M24-5: hàng chờ cảnh báo an toàn camera (quan sát M23 nguồn CAMERA), thống kê báo sai
     SubcontractMappingsController, // M25-3: bảng ghép nhận – giao (SubcontractLineMapping, gợi ý theo mã/tên, quyền GHEP_GIAO_NHAN_SUA)
     ToolCatalogController, // M31-10: công cụ dụng cụ — cấu hình congCu, danh mục loại, nhập đầu kỳ (tay/Excel), đang ở đâu, sổ biến động
@@ -447,6 +450,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     DocRetentionJobsService, // M28-2: hằng ngày — tài liệu kho qua hạn lưu → DEN_HAN (không bao giờ tự xóa)
     SafetyPermitJobsService, // M23-3b: mỗi 15 phút — giấy phép quá giờ → HET_HAN, lệnh dừng mới → TAM_DUNG
     CameraJobsService, // M24-2: hẹn giờ kiểm mất tín hiệu và xóa ảnh hết hạn lưu
+    CameraEscalationService, // CAM-2: hẹn giờ báo vượt cấp thông báo ngay camera (mỗi phút)
     DailyUnitCostJobsService, // M21-5: tính giá thành ngày theo giờ cấu hình
     ForecastService, // M22-2: dự báo tiến độ, chi phí và chụp hằng tuần
     AssistantService, // M22-4: luồng một lượt hỏi đáp của trợ lý
