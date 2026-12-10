@@ -903,6 +903,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // VC-1c (docs/74): người ghi nhận duyệt, người chia sẻ phiên bản mô hình — vết của vòng đời thông tin, giữ.
   'BimModel.recordedById',
   'BimModel.sharedById',
+  // VC-1d: người chia sẻ tài liệu hồ sơ thiết kế để xem xét — vết của vòng đời thông tin, giữ.
+  'ProjectDocument.sharedById',
   'BimPin.createdById',
   'BimPin.assigneeUserId',
   'BimElementTask.createdById',

@@ -24,7 +24,11 @@ const ConfigInput = z.object({
   nguoiNhanMacDinh: z.array(z.enum(DRAWING_RECIPIENT_ROLE_CHOICES)).max(DRAWING_RECIPIENT_ROLE_CHOICES.length),
   soNgayNhacChuaXacNhan: z.number().int().min(1, 'Số ngày nhắc phải từ 1 đến 60.').max(60, 'Số ngày nhắc phải từ 1 đến 60.'),
 });
-const CdeConfigInput = z.object({ batBuocChiaSeTruocPhatHanh: z.boolean({ message: 'Phải chọn có hoặc không.' }) });
+const CdeConfigInput = z.object({
+  batBuocChiaSeTruocPhatHanh: z.boolean({ message: 'Phải chọn có hoặc không.' }).optional(),
+  // VC-1d: loại hồ sơ kho M28 đi theo vòng đời thông tin. Gửi thiếu trường nào thì giữ giá trị cũ của trường đó.
+  loaiHoSoThietKe: z.array(z.string().trim().regex(/^[A-Z0-9_]{1,40}$/, 'Mã loại hồ sơ chỉ gồm chữ in hoa, số, gạch dưới.')).max(50).optional(),
+});
 const FollowInput = z.object({ phamVi: z.enum(['BAN_VE', 'HANG_MUC', 'DU_AN']), banVeId: zUuid.optional(), hangMucId: zUuid.optional() });
 const vnDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10).split('-').reverse().join('/') : '');
 
@@ -67,7 +71,7 @@ export class DrawingTrackingController {
     if (!can(me, 'NGUOI_DUNG_QUAN_LY', null)) throw new ForbiddenException('Chỉ quản trị đổi được cấu hình vòng đời thông tin.');
     const input = parseInput(CdeConfigInput, body);
     const before = cdeConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: CDE_SETTING_KEY } }))?.value);
-    const next = cdeConfigFrom(input);
+    const next = cdeConfigFrom({ ...before, ...Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) });
     await this.prisma.appSetting.upsert({ where: { key: CDE_SETTING_KEY }, create: { key: CDE_SETTING_KEY, value: { ...next } }, update: { value: { ...next } } });
     await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: CDE_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: next });
     return next;

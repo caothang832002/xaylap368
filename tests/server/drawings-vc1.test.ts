@@ -19,9 +19,9 @@ describe('VC-1: hàm thuần', () => {
 
   it('cấu hình vongDoiThongTin mặc định tắt, chỉ nhận đúng true', () => {
     expect(cdeConfigFrom(undefined)).toEqual(DEFAULT_CDE_CONFIG);
-    expect(DEFAULT_CDE_CONFIG).toEqual({ batBuocChiaSeTruocPhatHanh: false });
-    expect(cdeConfigFrom({ batBuocChiaSeTruocPhatHanh: 'true' })).toEqual({ batBuocChiaSeTruocPhatHanh: false });
-    expect(cdeConfigFrom({ batBuocChiaSeTruocPhatHanh: true })).toEqual({ batBuocChiaSeTruocPhatHanh: true });
+    expect(DEFAULT_CDE_CONFIG).toEqual({ batBuocChiaSeTruocPhatHanh: false, loaiHoSoThietKe: ['BAN_VE'] }); // VC-1d thêm loại hồ sơ thiết kế
+    expect(cdeConfigFrom({ batBuocChiaSeTruocPhatHanh: 'true' })).toEqual({ batBuocChiaSeTruocPhatHanh: false, loaiHoSoThietKe: ['BAN_VE'] });
+    expect(cdeConfigFrom({ batBuocChiaSeTruocPhatHanh: true })).toEqual({ batBuocChiaSeTruocPhatHanh: true, loaiHoSoThietKe: ['BAN_VE'] });
   });
 });
 
@@ -71,12 +71,12 @@ describe.skipIf(!hasDatabase)('VC-1: vòng đời thông tin bản vẽ (Postgre
   });
 
   it('cấu hình: mặc định tắt; chỉ quản trị đổi được; giá trị sai bị từ chối; có nhật ký', async () => {
-    expect(await get(engineer, '/cau-hinh/vong-doi-thong-tin')).toEqual({ batBuocChiaSeTruocPhatHanh: false });
+    expect(await get(engineer, '/cau-hinh/vong-doi-thong-tin')).toEqual({ batBuocChiaSeTruocPhatHanh: false, loaiHoSoThietKe: ['BAN_VE'] });
     await put(engineer, '/cau-hinh/vong-doi-thong-tin', { batBuocChiaSeTruocPhatHanh: true }, 403);
     await put(admin, '/cau-hinh/vong-doi-thong-tin', { batBuocChiaSeTruocPhatHanh: 'co' }, 400);
     const audits = () => t.prisma.auditLog.count({ where: { entityType: 'AppSetting', entityId: 'vongDoiThongTin' } });
     const before = await audits();
-    expect(await put(admin, '/cau-hinh/vong-doi-thong-tin', { batBuocChiaSeTruocPhatHanh: true })).toEqual({ batBuocChiaSeTruocPhatHanh: true });
+    expect(await put(admin, '/cau-hinh/vong-doi-thong-tin', { batBuocChiaSeTruocPhatHanh: true })).toEqual({ batBuocChiaSeTruocPhatHanh: true, loaiHoSoThietKe: ['BAN_VE'] });
     expect(await audits()).toBe(before + 1);
   });
 

@@ -6056,6 +6056,11 @@ model ProjectDocument {
   replacedById     String?              @db.Uuid
   /// M28-2d (docs/61 mục 4.4): hợp đồng cùng dự án mà tài liệu thuộc về (tùy chọn) — mốc KET_THUC_HOP_DONG.
   contractId       String?              @db.Uuid
+  /// VC-1d (docs/74; PL-85 CHUA-DOI-CHIEU): tài liệu loại hồ sơ thiết kế chưa ban hành đã chia sẻ để xem xét (trạng thái "Chia sẻ");
+  /// trống = "Đang soạn". Ban hành = "Phát hành"; thay thế, hủy = "Lưu trữ" (suy ra từ cột sẵn có).
+  sharedAt         DateTime?
+  sharedById       String?              @db.Uuid
+  shareNote        String?
   createdById    String?               @db.Uuid
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt

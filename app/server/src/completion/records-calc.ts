@@ -214,9 +214,26 @@ export const usableForConstruction = (useStatus: DrawingUseStatus): boolean => u
 export const CDE_SETTING_KEY = 'vongDoiThongTin';
 export interface CdeConfig {
   batBuocChiaSeTruocPhatHanh: boolean;
+  /**
+   * VC-1d: mã loại hồ sơ (cấu hình khoHoSo.loaiHoSo) của kho hồ sơ M28 được coi là hồ sơ thiết kế và đi theo vòng đời bốn trạng thái.
+   * Mặc định chỉ loại "BAN_VE" (Bản vẽ) của danh mục mẫu; 368 thêm loại riêng (ví dụ thuyết minh thiết kế) khi muốn.
+   */
+  loaiHoSoThietKe: string[];
 }
-export const DEFAULT_CDE_CONFIG: CdeConfig = { batBuocChiaSeTruocPhatHanh: false };
+export const DEFAULT_CDE_CONFIG: CdeConfig = { batBuocChiaSeTruocPhatHanh: false, loaiHoSoThietKe: ['BAN_VE'] };
 export function cdeConfigFrom(value: unknown): CdeConfig {
   const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-  return { batBuocChiaSeTruocPhatHanh: v.batBuocChiaSeTruocPhatHanh === true };
+  const types = Array.isArray(v.loaiHoSoThietKe) ? [...new Set(v.loaiHoSoThietKe.filter((x): x is string => typeof x === 'string' && /^[A-Z0-9_]{1,40}$/.test(x)))] : DEFAULT_CDE_CONFIG.loaiHoSoThietKe;
+  return { batBuocChiaSeTruocPhatHanh: v.batBuocChiaSeTruocPhatHanh === true, loaiHoSoThietKe: types };
+}
+
+/**
+ * VC-1d: trạng thái vòng đời của một tài liệu kho hồ sơ loại hồ sơ thiết kế — nối trạng thái sẵn có của M28-2, không lưu cột mới ngoài mốc chia sẻ:
+ * chưa ban hành = Đang soạn (hoặc Chia sẻ khi có `sharedAt`); đã ban hành và còn hiện hành = Phát hành (được dùng thi công);
+ * đã bị thay thế hoặc đã hủy = Lưu trữ. Dùng đúng `cdeState` qua trạng thái sử dụng tương ứng.
+ */
+export function documentUseStatus(doc: { status: 'HIEN_HANH' | 'THAY_THE' | 'HUY'; issuedAt: Date | null }): DrawingUseStatus {
+  if (doc.status === 'HUY') return 'HUY';
+  if (doc.status === 'THAY_THE') return 'BI_THAY_THE';
+  return doc.issuedAt ? 'DANG_THI_CONG' : 'NHAP';
 }

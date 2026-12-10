@@ -42,6 +42,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { UploadedBlob } from '../dossiers/store-file.js';
 import { readArchiveIndex, type ArchiveIndex, type ContentKind } from './file-check.js';
+import { CDE_SETTING_KEY, cdeConfigFrom, cdeState, CDE_STATE_LABELS, documentUseStatus, usableForConstruction, type CdeConfig } from '../completion/records-calc.js';
 import { checkStoreFile, computeRetentionUntil, markDueDocuments, retentionAnchors, sameInfoDocuments, storeOnce, visibleDuplicates, type StoredBlob } from './lifecycle.js';
 import { buildStoreZip } from './store-zip.js';
 import { INTERNAL_ROLES, pickablePeople } from './people.js';
@@ -94,6 +95,26 @@ const ScopeQuery = z.object({
   phamVi: z.enum(['CONG_TY', 'DON_VI']),
   donViId: zUuid.optional(),
 });
+
+// VC-1d (docs/74; PL-85 CHUA-DOI-CHIEU): chia sẻ để xem xét và trả về Đang soạn cho tài liệu hồ sơ thiết kế.
+const CdeShareInput = z.object({ ghiChu: z.string().trim().max(1000).optional() });
+const CdeReasonInput = z.object({ lyDo: z.string({ message: 'Phải ghi lý do.' }).trim().min(1, 'Phải ghi lý do.').max(1000) });
+
+/** VC-1d: tài liệu thuộc loại hồ sơ thiết kế theo cấu hình `vongDoiThongTin.loaiHoSoThietKe`. */
+export function isDesignDocument(document: { docTypeCode: string | null }, cde: CdeConfig): boolean {
+  return Boolean(document.docTypeCode) && cde.loaiHoSoThietKe.includes(document.docTypeCode!);
+}
+
+/** VC-1d: phần vòng đời của tài liệu hồ sơ thiết kế; tài liệu loại khác trả null (không áp vòng đời). */
+export function documentLifecycle(
+  document: { docTypeCode: string | null; status: 'HIEN_HANH' | 'THAY_THE' | 'HUY'; issuedAt: Date | null; sharedAt: Date | null; shareNote: string | null },
+  cde: CdeConfig,
+) {
+  if (!isDesignDocument(document, cde)) return null;
+  const use = documentUseStatus(document);
+  const state = cdeState(use, document.sharedAt);
+  return { trangThai: state, nhan: CDE_STATE_LABELS[state], duocDungThiCong: usableForConstruction(use), chiaSeLuc: document.sharedAt, ghiChuChiaSe: document.shareNote };
+}
 
 const CreateFolderInput = z.object({
   phamVi: z.enum(['CONG_TY', 'DON_VI']),
@@ -578,6 +599,7 @@ export class DocStoreController {
     const names = new Map(
       (people.length ? await this.prisma.user.findMany({ where: { id: { in: people } }, select: { id: true, fullName: true } }) : []).map((user) => [user.id, user.fullName]),
     );
+    const cde = await this.cdeConfig();
     return documents.map((document) => ({
       id: document.id,
       phamVi: document.scope,
@@ -606,6 +628,8 @@ export class DocStoreController {
       noiGiuBanGiay: document.paperLocation,
       thayTheBoi: document.replacedById,
       nguoiTaoId: document.createdById,
+      // VC-1d (docs/74; PL-85 CHUA-DOI-CHIEU): vòng đời bốn trạng thái — chỉ tài liệu loại hồ sơ thiết kế (cấu hình vongDoiThongTin.loaiHoSoThietKe).
+      vongDoi: documentLifecycle(document, cde),
       phienBan: document.versions.map((version) => {
         const file = fileOf.get(version.id);
         return {
@@ -619,6 +643,18 @@ export class DocStoreController {
         };
       }),
     }));
+  }
+
+  /** VC-1d: cấu hình vòng đời thông tin dùng chung với bản vẽ (VC-1) và mô hình (VC-1c). */
+  private async cdeConfig(): Promise<CdeConfig> {
+    return cdeConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: CDE_SETTING_KEY } }))?.value);
+  }
+
+  /** VC-1d: tài liệu hồ sơ thiết kế đang ở trạng thái Chia sẻ thì khóa sửa mô tả và thêm phiên bản (rút về Đang soạn mới sửa được). */
+  private async assertNotShared(document: { sharedAt: Date | null; issuedAt: Date | null; docTypeCode: string | null }): Promise<void> {
+    if (document.sharedAt && !document.issuedAt && isDesignDocument(document, await this.cdeConfig())) {
+      throw new ConflictException('Tài liệu hồ sơ thiết kế đang ở trạng thái Chia sẻ để xem xét nên không sửa, không thêm phiên bản được. Hãy rút về Đang soạn rồi sửa (VC-1d).');
+    }
   }
 
   private async documentOr404(me: UserContext, documentId: string) {
@@ -740,6 +776,7 @@ export class DocStoreController {
     this.assertCanEditDocument(access, document);
     if (document.status !== 'HIEN_HANH') throw new BadRequestException('Chỉ thêm phiên bản cho tài liệu đang hiện hành.');
     if (await this.isLocked(document)) throw new BadRequestException('Tài liệu đã ban hành và khóa — không thêm phiên bản. Muốn thay thì lập tài liệu mới và đánh dấu thay thế.');
+    await this.assertNotShared(document);
     const stored = await storeOnce(this.prisma, file, checked.hash);
     const archive = await readArchiveIndex(stored.fileName, checked.kind, file.buffer);
     await this.prisma.$transaction(async (tx) => {
@@ -812,6 +849,7 @@ export class DocStoreController {
     if (document.status === 'HUY') throw new BadRequestException('Tài liệu đã hủy, không sửa.');
     // Sau ban hành, loại có khóa: chỉ sửa qua "sửa sau ban hành" (KHO_HO_SO_QUAN_LY, có lý do, có lịch sử) — docs/61 mục 4.3.
     if (await this.isLocked(document)) throw new BadRequestException('Tài liệu đã ban hành và khóa — sửa mô tả cần quyền quản lý kho, có lý do (sửa sau ban hành).');
+    await this.assertNotShared(document);
     if (input.doMat && input.doMat !== document.confidentiality && document.createdById !== me.userId && !this.canManage(me, document)) {
       throw new ForbiddenException('Chỉ người tạo hoặc người quản lý kho đổi được độ mật.');
     }
@@ -935,6 +973,11 @@ export class DocStoreController {
     const types = await docTypes(this.prisma);
     const type = document.docTypeCode ? types.find((item) => item.ma === document.docTypeCode) : undefined;
     if (!type) throw new BadRequestException('Chọn loại hồ sơ trước khi ban hành.');
+    // VC-1d: hồ sơ thiết kế — 368 bật cấu hình thì phải qua Chia sẻ trước khi Phát hành (ban hành).
+    const cde = await this.cdeConfig();
+    if (isDesignDocument(document, cde) && cde.batBuocChiaSeTruocPhatHanh && !document.sharedAt) {
+      throw new ConflictException('Hồ sơ thiết kế còn ở trạng thái Đang soạn. Theo cấu hình của công ty, phải chia sẻ để xem xét trước khi ban hành (Phát hành).');
+    }
     const values: Record<(typeof type.truongBatBuoc)[number], unknown> = {
       soVanBan: document.documentNumber, ngayVanBan: document.documentDate, noiBanHanh: document.issuedBy, trichYeu: document.summary, nguoiKy: document.signerName,
     };
@@ -958,6 +1001,48 @@ export class DocStoreController {
     const again = await this.documentOr404(me, document.id);
     const [view] = await this.viewDocuments([again.document]);
     return { ...view!, khoa: type.khoaKhiBanHanh, ghiChuKySo: SIGNATURE_NOTICE };
+  }
+
+  /**
+   * VC-1d: Đang soạn → Chia sẻ cho tài liệu hồ sơ thiết kế chưa ban hành. Người có quyền sửa tài liệu gửi đi xem xét (phải có tệp);
+   * từ lúc này khóa sửa mô tả và thêm phiên bản cho tới khi ban hành (Phát hành) hoặc bị trả về Đang soạn.
+   */
+  @Post('kho-ho-so/tai-lieu/:documentId/chia-se')
+  async shareForReview(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Body() body: unknown) {
+    const { ghiChu } = parseInput(CdeShareInput, body ?? {});
+    const { document, access } = await this.documentOr404(me, documentId);
+    this.assertCanEditDocument(access, document);
+    if (!isDesignDocument(document, await this.cdeConfig())) throw new BadRequestException('Chỉ tài liệu loại hồ sơ thiết kế (theo cấu hình vòng đời thông tin) mới chia sẻ để xem xét được.');
+    if (document.status !== 'HIEN_HANH' || document.issuedAt) throw new ConflictException('Chỉ chia sẻ được tài liệu đang soạn (chưa ban hành, chưa thay thế, chưa hủy).');
+    if (document.sharedAt) throw new ConflictException('Tài liệu đã ở trạng thái Chia sẻ rồi.');
+    if (!document.versions.length) throw new BadRequestException('Phải có tệp trước khi chia sẻ để xem xét.');
+    await this.prisma.$transaction(async (tx) => {
+      const r = await tx.projectDocument.updateMany({ where: { id: document.id, status: 'HIEN_HANH', issuedAt: null, sharedAt: null }, data: { sharedAt: new Date(), sharedById: me.userId, shareNote: ghiChu ?? null } });
+      if (!r.count) throw new ConflictException('Tài liệu vừa được người khác thay đổi — tải lại.');
+      await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: 'CHIA_SE_XEM_XET', projectId: document.projectId, userId: me.userId, before: { trangThaiVongDoi: 'DANG_SOAN' }, after: { trangThaiVongDoi: 'CHIA_SE', ghiChu: ghiChu ?? null } });
+    });
+    const again = await this.documentOr404(me, document.id);
+    const [view] = await this.viewDocuments([again.document]);
+    return view!;
+  }
+
+  /** VC-1d: Chia sẻ → Đang soạn. Người chia sẻ hoặc người tạo tự rút về, hoặc người có quyền ban hành trả lại. Phải ghi lý do. */
+  @Post('kho-ho-so/tai-lieu/:documentId/tra-ve-dang-soan')
+  async backToDraft(@CurrentUser() me: UserContext, @Param('documentId') documentId: string, @Body() body: unknown) {
+    const { lyDo } = parseInput(CdeReasonInput, body ?? {});
+    const { document, access } = await this.documentOr404(me, documentId);
+    if (document.status !== 'HIEN_HANH' || document.issuedAt || !document.sharedAt) throw new ConflictException('Chỉ trả về Đang soạn được tài liệu đang ở trạng thái Chia sẻ.');
+    const isAuthor = document.sharedById === me.userId || document.createdById === me.userId;
+    if (isAuthor) this.assertCanEditDocument(access, document);
+    else if (!this.canIssue(me, document)) throw new ForbiddenException('Bạn không có quyền thực hiện thao tác này (cần quyền KHO_HO_SO_BAN_HANH).');
+    await this.prisma.$transaction(async (tx) => {
+      const r = await tx.projectDocument.updateMany({ where: { id: document.id, status: 'HIEN_HANH', issuedAt: null, sharedAt: { not: null } }, data: { sharedAt: null, sharedById: null, shareNote: null } });
+      if (!r.count) throw new ConflictException('Tài liệu vừa được người khác thay đổi — tải lại.');
+      await writeAudit(tx, { entityType: 'ProjectDocument', entityId: document.id, action: isAuthor ? 'RUT_CHIA_SE' : 'TRA_LAI_DANG_SOAN', projectId: document.projectId, userId: me.userId, before: { trangThaiVongDoi: 'CHIA_SE' }, after: { trangThaiVongDoi: 'DANG_SOAN', lyDo } });
+    });
+    const again = await this.documentOr404(me, document.id);
+    const [view] = await this.viewDocuments([again.document]);
+    return view!;
   }
 
   /** Đánh dấu tài liệu mới thay thế tài liệu này (docs/61 mục 4.3): cũ chuyển THAY_THE, vẫn xem được, có nhãn trỏ sang tài liệu mới. */
