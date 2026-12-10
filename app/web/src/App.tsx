@@ -47,6 +47,7 @@ import { QualityPage } from './pages/QualityPage';
 import { MyToolsPage, ToolsPage } from './pages/ToolsPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
 import { DossierReadinessPage } from './pages/DossierReadinessPage';
+import { DossierTrailPage } from './pages/DossierTrailPage';
 import { PhotoAlbumDetailPage, PhotoAlbumProjectPage, SharedAlbumPage } from './pages/PhotoAlbumPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
@@ -345,6 +346,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'nhan-ve' && page && <SiteTicketsPage projectId={route.id} />}
       {route.page === 'bao-lanh' && page && <GuaranteeBookPage />}
       {route.page === 'muc-san-sang-ho-so' && page && <DossierReadinessPage />}
+      {route.page === 'dau-vet-ho-so' && page && <DossierTrailPage loai={route.loai} id={route.id} />}
       {route.page === 'van-thu' && page && <CorrespondencePage tab={route.tab} />}
       {route.page === 'vao-so-van-thu' && page && <CorrespondenceRegisterPage />}
       {route.page === 'soan-van-thu' && page && <CorrespondenceDraftPage replyTo={route.replyTo} />}

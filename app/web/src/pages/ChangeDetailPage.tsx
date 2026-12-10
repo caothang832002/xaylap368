@@ -25,6 +25,7 @@ import {
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatMoney, formatQuantity, label } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
+import { TrailLink } from '../audit/TrailLink';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 import { Files, useAccess } from './FieldworkPage';
@@ -118,7 +119,7 @@ function Detail({ c, tab, reload }: { c: ChangeDetail; tab: string; reload: () =
   return (
     <>
       <Breadcrumb items={[{ label: 'Thay đổi hợp đồng', href: href(`du-an/${c.projectId}/thay-doi`) }, { label: `Hợp đồng ${c.soHopDong ?? '…'}`, href: href(`hop-dong/${c.hopDongId}/thay-doi`) }, { label: c.so }]} />
-      <PageHeader title={`${c.so} — ${c.tieuDe}`} status={<StatusBadge tone={STATUS_TONE[c.trangThai]}>{STATUS_LABELS[c.trangThai] ?? c.trangThai}</StatusBadge>}>
+      <PageHeader title={`${c.so} — ${c.tieuDe}`} status={<StatusBadge tone={STATUS_TONE[c.trangThai]}>{STATUS_LABELS[c.trangThai] ?? c.trangThai}</StatusBadge>} actions={<TrailLink loai="thay-doi" id={c.id} />}>
         <p className="ui-chu-phu">
           {KIND_LABELS[c.loai] ?? c.loai} · hợp đồng {c.soHopDong ?? '—'} ({label(c.chieuHopDong).toLowerCase()}) · {ORIGIN_LABELS[c.nguonGoc] ?? c.nguonGoc}
         </p>

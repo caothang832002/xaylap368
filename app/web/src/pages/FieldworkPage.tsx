@@ -24,6 +24,7 @@ import { PartyDots, PartyListView, PartyStatusLabels, PartyStatusPanel, rowParti
 import { formatDate } from '../format';
 import { AssignWorkButton } from '../work/AssignWorkButton';
 import { canUpgrade } from '../quality/ncr-model';
+import { TrailLink } from '../audit/TrailLink';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 import { UpgradeNcrDialog } from './QualityNcr';
@@ -327,6 +328,7 @@ function SubmittalDetail({ id, projectId, onChange, onPartyChange }: { id: strin
             actions={
               <>
                 <AssignWorkButton projectId={projectId} loai="DE_TRINH" ma={s.id} nhan={`Đề trình ${s.so} — ${s.tieuDe}`} />
+                <TrailLink loai="de-trinh" id={s.id} />
                 <ObjectChatActions loai="DE_TRINH" ma={s.id} />
                 <StatusBadge tone={SUBMITTAL_STATUS_TONE[s.trangThai] ?? 'nhap'}>{SUBMITTAL_STATUS_LABELS[s.trangThai] ?? s.trangThai}</StatusBadge> <a href={href(`du-an/${projectId}/hien-truong/de-trinh`)}>Đóng</a>
               </>
@@ -772,6 +774,7 @@ function IssueDetail({ id, projectId, onChange, onPartyChange }: { id: string; p
             actions={
               <>
                 <AssignWorkButton projectId={projectId} loai="TON_TAI" ma={i.id} nhan={`Tồn tại ${i.so} — ${i.tieuDe}`} />
+                <TrailLink loai="ton-tai" id={i.id} />
                 <ObjectChatActions loai="TON_TAI" ma={i.id} />
                 {canUpgrade(i, access.loaded, access.can('CHAT_LUONG_LAP')) && access.meId && (
                   <Button variant="phu" onClick={() => setUpgrading(true)}>Nâng thành NCR</Button>

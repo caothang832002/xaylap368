@@ -18,6 +18,7 @@ import {
   draftOf, draftPayload, draftProblems, emptyDraft, emptyItem, emptyLine, fromContractId, ITEM_KIND_LABELS, partyOptions, STATUS_LABELS, STATUS_TONES,
   type ContractOption, type CrewOption, type HandoverConfig, type HandoverDetail, type HandoverDraft, type HandoverSummary, type ItemDraft, type LineDraft, type PartyOption,
 } from '../subcontracts/wip-handover-model';
+import { TrailLink } from '../audit/TrailLink';
 import { Files } from './FieldworkPage';
 
 const todayText = () => new Date().toISOString().slice(0, 10);
@@ -293,6 +294,7 @@ function HandoverBody({ d, reload, onEdit }: { d: HandoverDetail; reload: () => 
       <div className="ui-khong-in">
         <p>
           <StatusBadge tone={STATUS_TONES[d.trangThai] ?? 'nhap'}>{STATUS_LABELS[d.trangThai] ?? d.trangThai}</StatusBadge>{' '}
+          <TrailLink loai="ban-giao-do-dang" id={d.id} />{' '}
           {d.khoa && <span className="ui-chu-phu">Biên bản đã khóa, không sửa được.</span>}
         </p>
         {d.lyDoTraLai && d.trangThai === 'NHAP' && (

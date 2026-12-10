@@ -16,6 +16,7 @@ import {
   changeAmountRows, initialPeriodChangeForm, toPeriodChangePayload, type PeriodChangeChoices, type PeriodChangeForm,
 } from '../payments/model';
 import { href } from '../router';
+import { TrailLink } from '../audit/TrailLink';
 import { AssignWorkButton } from '../work/AssignWorkButton';
 import { goTo } from './CreateForms';
 import { BranchDecisionGate } from '../approvals/BranchDecision';
@@ -66,6 +67,7 @@ function Detail({ p, tab, reload }: { p: PeriodDetail; tab: string; reload: () =
           actions={
             <>
               <AssignWorkButton projectId={p.projectId} loai="KY_THANH_TOAN" ma={p.id} nhan={`Kỳ ${p.periodNo}`} />
+              <TrailLink loai="ky-thanh-toan" id={p.id} />
               <ActionButton variant="phu" action={() => downloadFile(`/thanh-toan/ky/${p.id}/xuat-excel`, `thanh-toan-${number}-ky-${p.periodNo}.xlsx`)}>
                 <FileSpreadsheet size={18} aria-hidden="true" /> Xuất Excel
               </ActionButton>

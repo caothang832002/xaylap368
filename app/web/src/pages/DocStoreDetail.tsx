@@ -13,6 +13,7 @@ import {
 } from '../docstore/model';
 import { formatDate } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
+import { TrailLink } from '../audit/TrailLink';
 import { href } from '../router';
 import { CDE_STATE_TONE } from '../dossier/model';
 import { ReasonAction } from './FieldworkPage';
@@ -517,7 +518,12 @@ function History({ documentId }: { documentId: string }) {
     { key: 'viec', header: 'Việc đã làm', wide: true, render: (row) => row.hanhDong },
     { key: 'nguoi', header: 'Người', render: (row) => row.nguoi ?? '—' },
   ];
-  return <Status state={rows}>{(list) => <DataTable caption="Lịch sử tài liệu" columns={columns} rows={list} rowKey={(row) => `${row.luc}:${row.hanhDong}`} empty={{ title: 'Chưa có lịch sử.' }} />}</Status>;
+  return (
+    <>
+      <p><TrailLink loai="tai-lieu" id={documentId} /></p>
+      <Status state={rows}>{(list) => <DataTable caption="Lịch sử tài liệu" columns={columns} rows={list} rowKey={(row) => `${row.luc}:${row.hanhDong}`} empty={{ title: 'Chưa có lịch sử.' }} />}</Status>
+    </>
+  );
 }
 
 /** VC-1f: Đang soạn → Chia sẻ để xem xét (ghi chú không bắt buộc). Máy chủ đòi tài liệu có tệp và đúng loại hồ sơ thiết kế. */

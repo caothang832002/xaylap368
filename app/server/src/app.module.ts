@@ -8,6 +8,7 @@ import { PersonalDataController } from './privacy/personal-data.controller.js';
 import { AdvancesController } from './advances/advances.controller.js';
 import { AttachmentsController } from './attachments/attachments.controller.js';
 import { AccessLogController } from './access/access-log.controller.js';
+import { DossierTrailController } from './audit/dossier-trail.controller.js';
 import { AccessLogInterceptor, AccessLogService } from './access/access-log.service.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
@@ -346,6 +347,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     NotificationsController,
     FeedbackController,
     AccessLogController,
+    DossierTrailController,
     ChangesController,
     MilestonesController,
     ScheduleController,

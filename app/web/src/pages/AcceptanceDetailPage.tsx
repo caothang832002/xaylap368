@@ -15,6 +15,7 @@ import { externalSignProblem, loadProjectHeader, myPendingRole, optionalPart } f
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
 import { SignaturePanel } from '../signature/SignaturePanel';
+import { TrailLink } from '../audit/TrailLink';
 import { AssignWorkButton } from '../work/AssignWorkButton';
 import { goTo } from './CreateForms';
 
@@ -209,7 +210,12 @@ function Detail({ r, reload, template, external }: { r: AcceptanceRecord; reload
         <PageHeader
           title={`Biên bản nghiệm thu ${r.number}${r.version > 1 ? ` · phiên bản ${r.version}` : ''}`}
           status={<Badge code={r.status} />}
-          actions={<AssignWorkButton projectId={r.projectId} loai="BIEN_BAN_NGHIEM_THU" ma={r.id} nhan={`Biên bản nghiệm thu ${r.number}`} />}
+          actions={
+            <>
+              <AssignWorkButton projectId={r.projectId} loai="BIEN_BAN_NGHIEM_THU" ma={r.id} nhan={`Biên bản nghiệm thu ${r.number}`} />
+              {!external && <TrailLink loai="nghiem-thu" id={r.id} />}
+            </>
+          }
         />
       </div>
 

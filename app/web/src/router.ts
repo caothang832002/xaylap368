@@ -129,6 +129,8 @@ export type Route =
   | { page: 'bao-lanh' }
   // SX-6b (docs/43 mục SX-6): bảng mức sẵn sàng hồ sơ thanh toán, toàn công ty (lọc dự án trên trang).
   | { page: 'muc-san-sang-ho-so' }
+  // SX-13: dấu vết một hồ sơ — ai sửa, duyệt, ký, chỉ đọc.
+  | { page: 'dau-vet-ho-so'; loai: string; id: string }
   | { page: 'van-thu'; tab: CorrespondenceTab }
   | { page: 'vao-so-van-thu' }
   | { page: 'soan-van-thu'; replyTo: string | null }
@@ -483,6 +485,8 @@ export function parseRoute(hash: string): Route {
     if (third === 'sua') return { page: 'sua-cuoc-hop', id: second };
     return { page: 'chi-tiet-cuoc-hop', id: second };
   }
+  // SX-13: dau-vet/<loại>/<mã hồ sơ>.
+  if (parts[0] === 'dau-vet' && parts[1] && parts[2]) return { page: 'dau-vet-ho-so', loai: parts[1].split('?')[0], id: parts[2].split('?')[0] };
   return { page: 'du-an' };
 }
 

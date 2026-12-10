@@ -19,6 +19,7 @@ import {
 import type { Catalog, Watchers } from '../dossier/drawing-catalog';
 import type { HistoryRow } from '../fieldwork/model';
 import { formatDate } from '../format';
+import { TrailLink } from '../audit/TrailLink';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 import { DrawingCatalogView, FollowControl, NewDrawingNotice, RevisionCompare, RevisionFiles, UnacknowledgedCard, WatchersCard } from './DrawingCatalog';
@@ -498,7 +499,7 @@ function LotDetailCard({ id, projectId, canEdit, onChange }: { id: string; proje
           title={`Hồ sơ vật liệu ${l.so} — ${l.vatTu?.ten ?? 'vật liệu'}, lô ${l.soLo}`}
           actions={
             <>
-              {l.daHuy ? <StatusBadge tone="nhap">Đã hủy</StatusBadge> : <StatusBadge tone={l.du ? 'dat' : 'cho'}>{lotDocText(l)}</StatusBadge>} <a href={href(`du-an/${projectId}/ho-so/vat-lieu`)}>Đóng</a>
+              {l.daHuy ? <StatusBadge tone="nhap">Đã hủy</StatusBadge> : <StatusBadge tone={l.du ? 'dat' : 'cho'}>{lotDocText(l)}</StatusBadge>} <TrailLink loai="ho-so-vat-lieu" id={l.id} /> <a href={href(`du-an/${projectId}/ho-so/vat-lieu`)}>Đóng</a>
             </>
           }
         >
@@ -691,7 +692,7 @@ function DrawingDetail({ id, projectId, onChange }: { id: string; projectId: str
           title={`Bản vẽ ${d.soHieu} — ${d.ten}`}
           actions={
             <>
-              <StatusBadge tone={d.banHienHanh ? 'dat' : 'loi'}>Bản hiện hành: {currentText(d.banHienHanh)}</StatusBadge> <a href={href(`du-an/${projectId}/ho-so/ban-ve`)}>Đóng</a>
+              <StatusBadge tone={d.banHienHanh ? 'dat' : 'loi'}>Bản hiện hành: {currentText(d.banHienHanh)}</StatusBadge> <TrailLink loai="ban-ve" id={d.id} /> <a href={href(`du-an/${projectId}/ho-so/ban-ve`)}>Đóng</a>
             </>
           }
         >

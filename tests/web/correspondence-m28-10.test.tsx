@@ -175,7 +175,9 @@ describe('M28-10: màn hình Văn thư', () => {
     });
     render(<CorrespondenceRegisterPage pollMs={1} />);
     const folder = (await screen.findByLabelText(/Lưu vào thư mục/)) as HTMLSelectElement;
-    // Thư mục tự gom (chỉ đọc) không có trong danh sách chọn.
+    // Thư mục tự gom (chỉ đọc) không có trong danh sách chọn. Chờ danh sách về rồi mới tải lên:
+    // bấm khi danh sách còn trống thì chosen rỗng và báo "Chọn thư mục lưu trong kho hồ sơ."
+    await waitFor(() => expect(within(folder).getByRole('option', { name: 'Pháp lý doanh nghiệp' })).toBeTruthy());
     expect(within(folder).queryByText('Văn bản đến')).toBeNull();
     fireEvent.change(screen.getByLabelText('Chọn tệp'), { target: { files: [new File(['%PDF-1.4 gia lap'], 'cong-van.pdf', { type: 'application/pdf' })] } });
     fireEvent.click(screen.getByRole('button', { name: 'Tải lên và đọc bản quét' }));

@@ -13,6 +13,7 @@ import { contentFromDiary, flattenWbs, formatChainage, type DiaryDetail, type Wb
 import { diaryQueue, type DiaryQueue } from '../diary/queue';
 import { loadProjectHeader, myPendingRole, optionalPart } from '../external/model';
 import { formatDate, formatQuantity, label } from '../format';
+import { TrailLink } from '../audit/TrailLink';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 import type { MeInfo } from './DiaryEditPage';
@@ -100,7 +101,7 @@ function Detail({ d, reload, queue, external }: { d: DiaryDetail; reload: () => 
       <div className="ui-khong-in">
         <Breadcrumb items={[{ label: 'Nhật ký thi công', href: href(`du-an/${d.projectId}/nhat-ky`) }, { label: formatDate(d.date) }]} />
       </div>
-      <PageHeader title={`Nhật ký thi công ngày ${formatDate(d.date)}`} status={<Badge code={d.status} />} />
+      <PageHeader title={`Nhật ký thi công ngày ${formatDate(d.date)}`} status={<Badge code={d.status} />} actions={external ? undefined : <TrailLink loai="nhat-ky" id={d.id} />} />
       <div className="ui-khong-in">
       <KpiRow>
         <Kpi label="Công việc" value={d.workLines.length} icon={<ListChecks />} />
