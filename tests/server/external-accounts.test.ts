@@ -109,6 +109,10 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'GET kho-ho-so/duoc-chia-se': '...BEN_THI_CONG_NGOAI',
       'GET kho-ho-so/duoc-chia-se/:shareId': '...BEN_THI_CONG_NGOAI',
       'GET kho-ho-so/duoc-chia-se/:shareId/phien-ban/:versionId/tep': '...BEN_THI_CONG_NGOAI',
+      // SX-5 (docs/73): album ảnh được chia sẻ có hạn cho CHÍNH chủ đầu tư, tư vấn giám sát đó (PhotoAlbumShare); lập, sửa album vẫn đóng.
+      'GET album-anh/duoc-chia-se': '...BEN_GIAM_SAT',
+      'GET album-anh/duoc-chia-se/:shareId': '...BEN_GIAM_SAT',
+      'GET album-anh/duoc-chia-se/:shareId/anh/:itemId/tep': '...BEN_GIAM_SAT',
       // M23-5b: thầu phụ báo và xem sự cố của mình; tư vấn giám sát xem khi dự án bật cờ `tuVanGiamSatXemAnToan` (mặc định tắt).
       // Bản rút gọn: không chi tiết nhạy cảm, tên người báo ẩn. Các đường dẫn khác của an toàn vẫn đóng.
       'GET du-an/:projectId/an-toan/su-co': "'THAU_PHU', 'TU_VAN_GIAM_SAT'",

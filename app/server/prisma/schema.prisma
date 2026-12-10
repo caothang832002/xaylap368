@@ -13383,3 +13383,66 @@ model SitePhoto360Pin {
   @@index([projectId, kind])
   @@index([siteIssueId])
 }
+
+// ---------------------------------------------------------------- SX-5 (docs/73): album ảnh chia sẻ cho chủ đầu tư, tư vấn giám sát
+// Dùng lại cách chia sẻ có hạn của M28-8 (tài khoản ngoài, hạn bắt buộc, thu hồi được, không có liên kết công khai). Ba bảng đều có projectId
+// để đi qua lớp lọc phạm vi dự án chung.
+
+/// SX-5: album ảnh theo đợt (ví dụ "Giao ban tuần 49", "Xác nhận khối lượng đợt 3").
+model PhotoAlbum {
+  id          String    @id @default(uuid()) @db.Uuid
+  projectId   String    @db.Uuid
+  name        String
+  periodFrom  DateTime? @db.Date
+  periodTo    DateTime? @db.Date
+  note        String?
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  items  PhotoAlbumItem[]
+  shares PhotoAlbumShare[]
+
+  @@index([projectId, createdAt])
+}
+
+/// SX-5: ảnh trong album — trỏ tới ảnh 360 (SitePhoto360) hoặc ảnh hiện trường (Attachment ảnh của nhật ký, lỗi hiện trường). Không chép tệp.
+model PhotoAlbumItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  projectId  String   @db.Uuid
+  albumId    String   @db.Uuid
+  /// ANH_360 | ANH_HIEN_TRUONG
+  sourceType String
+  sourceId   String   @db.Uuid
+  caption    String?
+  sortOrder  Int      @default(0)
+  addedById  String?  @db.Uuid
+  createdAt  DateTime @default(now())
+
+  album PhotoAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@unique([albumId, sourceType, sourceId])
+  @@index([albumId, sortOrder])
+}
+
+/// SX-5: chia sẻ album cho một tài khoản ngoài (chủ đầu tư, tư vấn giám sát của đúng dự án) — có hạn, có lý do, thu hồi được.
+model PhotoAlbumShare {
+  id           String    @id @default(uuid()) @db.Uuid
+  projectId    String    @db.Uuid
+  albumId      String    @db.Uuid
+  userId       String    @db.Uuid
+  canDownload  Boolean   @default(false)
+  reason       String
+  expiresAt    DateTime
+  sharedById   String    @db.Uuid
+  revokedAt    DateTime?
+  revokedById  String?   @db.Uuid
+  openCount    Int       @default(0)
+  lastOpenedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  album PhotoAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([albumId])
+}

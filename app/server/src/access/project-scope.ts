@@ -298,6 +298,10 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // docs/73 SX-2: điểm chụp cố định trên mặt bằng thuộc dự án.
   CapturePoint360: 'projectId',
   SitePhoto360Pin: 'projectId',
+  // SX-5 (docs/73): album ảnh chia sẻ cho chủ đầu tư, tư vấn giám sát.
+  PhotoAlbum: 'projectId',
+  PhotoAlbumItem: 'projectId',
+  PhotoAlbumShare: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */
