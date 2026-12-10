@@ -100,6 +100,9 @@ export type Route =
   | { page: 'album-anh-du-an'; id: string }
   | { page: 'album-anh'; id: string }
   | { page: 'album-duoc-chia-se'; shareId: string | null }
+  // VC-3b (docs/74): phiếu chuyển giao tài liệu — phía nội bộ (kho hồ sơ) và phía tài khoản ngoài nhận phiếu.
+  | { page: 'phieu-chuyen-giao'; id: string | null }
+  | { page: 'phieu-chuyen-giao-den'; id: string | null }
   // SX-3b (docs/73 mục SX-3): biên bản bàn giao dở dang của dự án.
   | { page: 'ban-giao-do-dang-du-an'; id: string }
   // SX-7d (docs/73 mục SX-7): sổ theo dõi nội bộ của dự án — chọn biểu mẫu, sổ của một biểu mẫu, một bản ghi.
@@ -267,6 +270,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'anh-tuyen') return { page: 'anh-tuyen-du-an', id: parts[1], tab: isDroneTab(parts[3]) ? parts[3] : 'dot' };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'album-anh') return { page: 'album-anh-du-an', id: parts[1] };
   if (parts[0] === 'album-anh' && parts[1]) return { page: 'album-anh', id: parts[1] };
+  if (parts[0] === 'phieu-chuyen-giao-den') return { page: 'phieu-chuyen-giao-den', id: parts[1] ?? null };
   if (parts[0] === 'album-duoc-chia-se') return { page: 'album-duoc-chia-se', shareId: parts[1] ?? null };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ban-giao-do-dang') return { page: 'ban-giao-do-dang-du-an', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'so-noi-bo') {
@@ -284,6 +288,8 @@ export function parseRoute(hash: string): Route {
   }
   // M28-9: kho hồ sơ công ty, đơn vị — kho-ho-so[/cong-ty|/don-vi/<đơn vị>][/thu-muc/<thư mục>][/tai-lieu/<tài liệu>]; kho-ho-so/den-han.
   if (parts[0] === 'kho-ho-so') {
+    // VC-3b: kho-ho-so/phieu-chuyen-giao[/<phiếu>].
+    if (parts[1] === 'phieu-chuyen-giao') return { page: 'phieu-chuyen-giao', id: parts[2] ?? null };
     if (parts[1] === 'den-han') return { page: 'kho-ho-so', pham: 'den-han', donViId: null, folderId: null, documentId: null };
     const pham = parts[1] === 'cong-ty' ? 'cong-ty' : parts[1] === 'don-vi' && parts[2] ? 'don-vi' : null;
     const rest = pham === 'don-vi' ? parts.slice(3) : parts.slice(2);

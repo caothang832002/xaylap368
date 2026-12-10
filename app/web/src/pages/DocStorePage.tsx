@@ -19,6 +19,7 @@ import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 import { useNarrow } from '../schedule/useNarrow';
 import { DocStoreDetail } from './DocStoreDetail';
+import { TRANSMITTAL_PATH } from '../docstore/transmittal-model';
 
 const levelStyle = (cap: number) => ({ '--cap': cap }) as CSSProperties;
 
@@ -435,6 +436,7 @@ export function DocStorePage({ pham, donViId, folderId, documentId }: { pham: 'c
   const config = useLoad(() => api.get<StoreConfig>('/cau-hinh/kho-ho-so').catch(() => null), []);
   const canEdit = usePermission('KHO_HO_SO_SUA', 'BAT_KY');
   const canManage = usePermission('KHO_HO_SO_QUAN_LY', 'BAT_KY');
+  const canShare = usePermission('KHO_HO_SO_CHIA_SE', 'BAT_KY');
   const [filter, setFilter] = useState<StoreFilter>(EMPTY_FILTER);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
@@ -491,6 +493,8 @@ export function DocStorePage({ pham, donViId, folderId, documentId }: { pham: 'c
   const tabs = [
     { id: 'kho', label: 'Tài liệu', href: href(storePath(activePham, activeUnit)) },
     ...(canManage ? [{ id: 'den-han', label: 'Đến hạn lưu trữ', href: href(DUE_PATH) }] : []),
+    // VC-3b: phiếu chuyển giao tài liệu cho bên ngoài (người lập, người có quyền chia sẻ ra ngoài; máy chủ lọc).
+    ...(canShare || canManage ? [{ id: 'phieu', label: 'Phiếu chuyển giao', href: href(TRANSMITTAL_PATH) }] : []),
   ];
 
   let body;

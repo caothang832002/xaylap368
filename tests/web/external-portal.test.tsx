@@ -189,7 +189,7 @@ describe('M8-7: khung ứng dụng và trang tài khoản', () => {
     expect(await screen.findByRole('table', { name: 'Hợp đồng được xem' })).toBeInTheDocument();
     const menu = screen.getByRole('navigation', { name: 'Chức năng chính' });
     await waitFor(() => expect(within(menu).queryByText('Tổng quan')).toBeNull());
-    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dự án', 'Hợp đồng']);
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dự án', 'Phiếu chuyển giao đến', 'Hợp đồng']);
     expect(screen.queryByRole('link', { name: /Nhắc hạn/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Người ngoài giả lập' })).toHaveAttribute('href', '#/tai-khoan');
     const urls = calls.map((c) => c.url);
