@@ -63,7 +63,7 @@ describe('M8-5: hàm thuần và menu của màn hình Quản trị', () => {
     expect(parseRoute('#/quan-tri/nhat-ky-truy-cap')).toEqual({ page: 'quan-tri', tab: 'nhat-ky-truy-cap' });
     expect(parseRoute('#/quan-tri/khong-co')).toEqual({ page: 'quan-tri', tab: 'nguoi-dung' });
     expect(isAdminTab('tai-khoan-ngoai')).toBe(true);
-    expect(visibleAdminTabs(ADMIN)).toEqual(['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap']);
+    expect(visibleAdminTabs(ADMIN)).toEqual(['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'ban-ve']); // VC-1b: thêm thẻ Bản vẽ
     expect(visibleAdminTabs(BOARD)).toEqual(['nhat-ky-truy-cap']);
     expect(visibleAdminTabs(ENGINEER)).toEqual([]);
     const item = MENU.flatMap((g) => g.items).find((i) => i.id === 'quan-tri')!;

@@ -199,6 +199,30 @@ export const DRAWING_KIND_LABELS: Record<string, string> = { THIET_KE: 'Thiết 
 export const REVISION_STATUS_LABELS: Record<string, string> = { NHAP: 'Chờ ghi nhận duyệt', DA_DUYET: 'Đã duyệt', HUY: 'Đã hủy' };
 export const REVISION_STATUS_TONE: Record<string, Tone> = { NHAP: 'cho', DA_DUYET: 'dat', HUY: 'nhap' };
 
+// VC-1b (docs/74; PL-85 CHUA-DOI-CHIEU): vòng đời thông tin bốn trạng thái. Giao diện không tự suy trạng thái: chỉ hiện nhãn, cờ máy chủ trả.
+export const CDE_STATES = ['DANG_SOAN', 'CHIA_SE', 'PHAT_HANH', 'LUU_TRU'] as const;
+export type CdeState = (typeof CDE_STATES)[number];
+export const CDE_STATE_LABELS: Record<CdeState, string> = { DANG_SOAN: 'Đang soạn', CHIA_SE: 'Chia sẻ', PHAT_HANH: 'Phát hành', LUU_TRU: 'Lưu trữ' };
+export const CDE_STATE_TONE: Record<CdeState, Tone> = { DANG_SOAN: 'nhap', CHIA_SE: 'cho', PHAT_HANH: 'dat', LUU_TRU: 'nhap' };
+/** Nhãn vòng đời: ưu tiên nhãn máy chủ gửi; máy chủ cũ không gửi trạng thái thì trả null (không hiện nhãn). */
+export const cdeLabel = (rev: Pick<RevisionBrief, 'trangThaiVongDoi' | 'nhanTrangThaiVongDoi'>): string | null =>
+  rev.trangThaiVongDoi ? (rev.nhanTrangThaiVongDoi ?? CDE_STATE_LABELS[rev.trangThaiVongDoi] ?? rev.trangThaiVongDoi) : null;
+/** Phiên bản đang ở trạng thái Chia sẻ (đã gửi xem xét): khóa sửa, khóa tệp. */
+export const isShared = (rev: Pick<RevisionBrief, 'trangThai' | 'trangThaiVongDoi' | 'chiaSeLuc'>) => rev.trangThai === 'NHAP' && (rev.trangThaiVongDoi === 'CHIA_SE' || !!rev.chiaSeLuc);
+/** Cộng bộ đếm `soPhienBanTheoVongDoi` của cả danh sách bản vẽ; dòng thiếu bộ đếm (máy chủ cũ) tính 0. */
+export function cdeTotals(rows: Pick<DrawingHeader, 'soPhienBanTheoVongDoi'>[]): Record<CdeState, number> {
+  const total = { DANG_SOAN: 0, CHIA_SE: 0, PHAT_HANH: 0, LUU_TRU: 0 } as Record<CdeState, number>;
+  for (const r of rows) for (const k of CDE_STATES) total[k] += r.soPhienBanTheoVongDoi?.[k] ?? 0;
+  return total;
+}
+/** Chữ ngắn bộ đếm: "Đang soạn 1 · Chia sẻ 2 · Phát hành 3 · Lưu trữ 0". */
+export const cdeCountText = (counts: Record<CdeState, number> | undefined) => (counts ? CDE_STATES.map((k) => `${CDE_STATE_LABELS[k]} ${counts[k] ?? 0}`).join(' · ') : '—');
+
+/** VC-1: cấu hình `vongDoiThongTin` (Quản trị → Bản vẽ). */
+export interface CdeConfig {
+  batBuocChiaSeTruocPhatHanh: boolean;
+}
+
 export interface RevisionBrief {
   id: string;
   thuTu: number;
@@ -212,6 +236,12 @@ export interface RevisionBrief {
   lyDoHuy: string | null;
   nguoiLapId: string | null;
   lapLuc: string;
+  /** VC-1/VC-1b: trạng thái vòng đời do máy chủ suy ra; máy chủ cũ không gửi. */
+  trangThaiVongDoi?: CdeState;
+  nhanTrangThaiVongDoi?: string;
+  duocDungThiCong?: boolean;
+  chiaSeLuc?: string | null;
+  ghiChuChiaSe?: string | null;
 }
 export interface Revision extends RevisionBrief {
   nguoiLap: string | null;
@@ -221,6 +251,7 @@ export interface Revision extends RevisionBrief {
   laBanHienHanh: boolean;
   laBanHoanCongHienHanh: boolean;
   nguoiLapKhongTuDuyet: boolean;
+  nguoiChiaSe?: string | null;
 }
 export interface DrawingHeader {
   id: string;
@@ -233,6 +264,8 @@ export interface DrawingHeader {
   banHienHanh: RevisionBrief | null;
   banHoanCong: RevisionBrief | null;
   soBanChoDuyet: number;
+  /** VC-1: số phiên bản theo bốn trạng thái vòng đời (máy chủ đếm). */
+  soPhienBanTheoVongDoi?: Record<CdeState, number>;
 }
 export interface Drawing extends DrawingHeader {
   nguoiLap: string | null;

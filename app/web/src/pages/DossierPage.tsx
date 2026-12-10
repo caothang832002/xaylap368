@@ -10,8 +10,8 @@ import { api, downloadFile } from '../api';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, Card, CheckInput, Collapsible, DataTable, DateInput, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import {
-  currentText, DOC_KIND_ATTACHMENT, DOC_KIND_LABELS, DOSSIER_HISTORY_LABELS, DOSSIER_TABS, DRAWING_KIND_LABELS, drawingToForm, EMPTY_APPROVE_FORM, EMPTY_DRAWING_FORM, EMPTY_ITEM_FORM, EMPTY_LOT_FORM, EMPTY_REVISION_FORM,
-  ITEM_STATUS_LABELS, ITEM_STATUS_TONE, itemToForm, lotDocText, lotToForm, PARTY_LABELS, ratioText, REVISION_STATUS_LABELS, REVISION_STATUS_TONE, SOURCE_LABELS, TEST_RESULT_LABELS, toApprovePayload, toDrawingPayload,
+  CDE_STATE_TONE, cdeCountText, cdeLabel, cdeTotals, currentText, DOC_KIND_ATTACHMENT, DOC_KIND_LABELS, DOSSIER_HISTORY_LABELS, DOSSIER_TABS, DRAWING_KIND_LABELS, drawingToForm, EMPTY_APPROVE_FORM, EMPTY_DRAWING_FORM, EMPTY_ITEM_FORM, EMPTY_LOT_FORM, EMPTY_REVISION_FORM,
+  isShared, ITEM_STATUS_LABELS, ITEM_STATUS_TONE, itemToForm, lotDocText, lotToForm, PARTY_LABELS, ratioText, REVISION_STATUS_LABELS, REVISION_STATUS_TONE, SOURCE_LABELS, TEST_RESULT_LABELS, toApprovePayload, toDrawingPayload,
   toItemCreatePayload, toItemUpdatePayload, toLotPayload, toRevisionPayload, toStatusPayload,
   type ApproveForm, type DossierItem, type DossierItemDetail, type DossierTab, type DossierTree, type Drawing, type DrawingForm, type DrawingHeader, type ItemForm, type Lot, type LotDetail, type LotForm, type Revision, type RevisionForm,
   type StatusForm,
@@ -596,6 +596,8 @@ export function DrawingsTab({ projectId, itemId }: { projectId: string; itemId: 
     { key: 'hien-hanh', header: 'Bản hiện hành', render: (r) => (r.banHienHanh ? <StatusBadge tone="dat">{currentText(r.banHienHanh)}</StatusBadge> : <StatusBadge tone="loi">{currentText(null)}</StatusBadge>) },
     { key: 'hoan-cong', header: 'Hoàn công', render: (r) => (r.banHoanCong ? <StatusBadge tone="dat">{r.banHoanCong.kyHieu}</StatusBadge> : '—') },
     { key: 'cho-duyet', header: 'Chờ ghi nhận duyệt', render: (r) => (r.soBanChoDuyet ? <StatusBadge tone="cho">{r.soBanChoDuyet} bản</StatusBadge> : '—') },
+    // VC-1b: bộ đếm phiên bản theo bốn trạng thái vòng đời (máy chủ đếm).
+    { key: 'vong-doi', header: 'Phiên bản theo vòng đời', render: (r) => cdeCountText(r.soPhienBanTheoVongDoi) },
   ];
   const acked = () => setAckKey((k) => k + 1);
   return (
@@ -613,6 +615,11 @@ export function DrawingsTab({ projectId, itemId }: { projectId: string; itemId: 
                 <Kpi label="Có bản chờ ghi nhận duyệt" value={rows.filter((r) => r.soBanChoDuyet > 0).length} tone={rows.some((r) => r.soBanChoDuyet > 0) ? 'cho' : 'dat'} />
                 <Kpi label="Đã có bản hoàn công" value={rows.filter((r) => r.banHoanCong).length} tone="tin" />
               </KpiRow>
+            )}
+            {!itemId && rows.some((r) => r.soPhienBanTheoVongDoi) && (
+              <p className="ui-chu-phu" aria-label="Phiên bản theo vòng đời thông tin">
+                Phiên bản theo vòng đời thông tin: {cdeCountText(cdeTotals(rows))}. Chỉ bản Phát hành đang thi công mới được dùng thi công.
+              </p>
             )}
             {!itemId && catalog.data ? (
               <DrawingCatalogView projectId={projectId} catalog={catalog.data} canWatch watchers={watchers} myId={myId} onWatchChange={reloadWatchers} />
@@ -719,6 +726,10 @@ function RevisionCard({ projectId, rev, canEdit, canApprove, isMine, onDone }: {
   const [form, setForm] = useState<ApproveForm>(EMPTY_APPROVE_FORM);
   const set = (change: Partial<ApproveForm>) => setForm((f) => ({ ...f, ...change }));
   const name = `${DRAWING_KIND_LABELS[rev.loai] ?? rev.loai} ${rev.kyHieu}`;
+  // VC-1b: đang Chia sẻ thì khóa sửa và tệp; người lập rút về, người có quyền ghi nhận duyệt trả lại (máy chủ kiểm lại).
+  const shared = isShared(rev);
+  const vongDoi = cdeLabel(rev);
+  const [shareNote, setShareNote] = useState('');
   return (
     <Card
       title={`Phiên bản ${rev.kyHieu} — ${(DRAWING_KIND_LABELS[rev.loai] ?? rev.loai).toLowerCase()}`}
@@ -728,6 +739,8 @@ function RevisionCard({ projectId, rev, canEdit, canApprove, isMine, onDone }: {
           <StatusBadge tone={REVISION_STATUS_TONE[rev.trangThai] ?? 'nhap'}>{REVISION_STATUS_LABELS[rev.trangThai] ?? rev.trangThai}</StatusBadge>
           {rev.laBanHienHanh && <StatusBadge tone="tin">Bản hiện hành</StatusBadge>}
           {rev.laBanHoanCongHienHanh && <StatusBadge tone="tin">Bản hoàn công hiện hành</StatusBadge>}
+          {vongDoi && rev.trangThaiVongDoi && <StatusBadge tone={CDE_STATE_TONE[rev.trangThaiVongDoi] ?? 'nhap'}>Vòng đời: {vongDoi}</StatusBadge>}
+          {rev.duocDungThiCong && <StatusBadge tone="dat">Được dùng thi công</StatusBadge>}
         </>
       }
     >
@@ -741,10 +754,29 @@ function RevisionCard({ projectId, rev, canEdit, canApprove, isMine, onDone }: {
         </p>
       )}
       {rev.trangThai === 'HUY' && <Notice passive>Phiên bản đã hủy. Lý do: {rev.lyDoHuy ?? '—'}</Notice>}
-      <Files title={`Tệp bản vẽ của ${name} (${rev.soTep})`} entityType="DrawingRevision" entityId={rev.id} canAdd={canEdit && rev.trangThai === 'NHAP'} addLabel={`Chọn tệp bản vẽ của ${name}`} onChange={onDone} />
+      {shared && (
+        <Notice passive tone="cho" title="Đang chia sẻ để xem xét">
+          Chia sẻ bởi {rev.nguoiChiaSe ?? '—'}, {dateTime(rev.chiaSeLuc ?? null)}{rev.ghiChuChiaSe ? ` · ghi chú: ${rev.ghiChuChiaSe}` : ''}. Phiên bản đang khóa sửa và khóa tệp; chưa được dùng thi công cho tới khi ghi nhận duyệt (Phát hành).
+        </Notice>
+      )}
+      <Files title={`Tệp bản vẽ của ${name} (${rev.soTep})`} entityType="DrawingRevision" entityId={rev.id} canAdd={canEdit && rev.trangThai === 'NHAP' && !shared} addLabel={`Chọn tệp bản vẽ của ${name}`} onChange={onDone} />
       {rev.soTep > 0 && <RevisionFiles revisionId={rev.id} label={rev.kyHieu} approved={rev.trangThai === 'DA_DUYET'} canAck onAck={onDone} />}
       <DrawingPins projectId={projectId} revisionId={rev.id} label={rev.kyHieu} />
       {rev.trangThai === 'DA_DUYET' && <p className="ui-chu-phu ui-chu-nho">Bản đã duyệt giữ nguyên: không sửa, không thêm tệp. Cần thay đổi thì lập phiên bản mới.</p>}
+      {rev.trangThai === 'NHAP' && !shared && canEdit && isMine && (
+        <div className="ui-thanh">
+          <TextInput label={`Ghi chú khi chia sẻ ${name}`} value={shareNote} onChange={(e) => setShareNote(e.target.value)} hint="Không bắt buộc. Cần có tệp bản vẽ trước khi chia sẻ." />
+          <ActionButton variant="phu" action={async () => api.post(`/ban-ve/phien-ban/${rev.id}/chia-se`, shareNote.trim() ? { ghiChu: shareNote.trim() } : {})} onDone={() => { setShareNote(''); onDone(); }}>
+            Chia sẻ để xem xét {name}
+          </ActionButton>
+        </div>
+      )}
+      {shared && canEdit && isMine && (
+        <ReasonAction label={`Lý do rút ${name} về Đang soạn`} button={`Rút ${name} về Đang soạn`} send={(body) => api.post(`/ban-ve/phien-ban/${rev.id}/tra-ve-dang-soan`, body)} onDone={onDone} />
+      )}
+      {shared && canApprove && !(canEdit && isMine) && (
+        <ReasonAction label={`Lý do trả lại ${name}`} button={`Trả lại ${name} về Đang soạn`} send={(body) => api.post(`/ban-ve/phien-ban/${rev.id}/tra-ve-dang-soan`, body)} onDone={onDone} />
+      )}
       {rev.trangThai === 'NHAP' && canApprove && (
         rev.nguoiLapKhongTuDuyet ? (
           <Notice passive tone="cho" title="Bạn là người lập phiên bản này">
