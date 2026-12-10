@@ -13187,12 +13187,30 @@ model BimModel {
   elementCount  Int      @default(0)
   /// Tối đa 5000 phần tử đọc được lúc tải (dòng IFC một hàng). Phần còn lại xem trong bộ xem.
   elementIndex  Json
+  /// VC-1c (docs/74; PL-85 CHUA-DOI-CHIEU): các phiên bản của cùng một mô hình chung `seriesId` (= id của bản đầu), thứ tự `seq`.
+  /// Trạng thái duyệt dùng chung enum của phiên bản bản vẽ M6-2 (NHAP, DA_DUYET, HUY); ghi nhận duyệt theo văn bản như M6-2.
+  /// Bản hiện hành = bản DA_DUYET có `seq` lớn nhất trong chuỗi (suy ra, không lưu cột). Mô hình tải trước VC-1c là bản 1, còn nháp.
+  seriesId      String?  @db.Uuid
+  seq           Int      @default(1)
+  label         String?
+  changeNote    String?
+  status        DrawingRevisionStatus @default(NHAP)
+  approverName  String?
+  approvalRef   String?
+  approvedDate  DateTime? @db.Date
+  recordedById  String?  @db.Uuid
+  recordedAt    DateTime?
+  cancelReason  String?
+  sharedAt      DateTime?
+  sharedById    String?  @db.Uuid
+  shareNote     String?
   createdById   String?  @db.Uuid
   createdAt     DateTime @default(now())
 
   pins      BimPin[]
   taskLinks BimElementTask[]
 
+  @@unique([seriesId, seq])
   @@index([projectId])
 }
 

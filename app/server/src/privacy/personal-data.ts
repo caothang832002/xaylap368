@@ -900,6 +900,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // docs/71: người xuất PDF để ký, người tải mô hình, người ghim, người gắn tiến độ, người tải ảnh 360 — chứng từ, giữ.
   'SignedPdf.createdById',
   'BimModel.createdById',
+  // VC-1c (docs/74): người ghi nhận duyệt, người chia sẻ phiên bản mô hình — vết của vòng đời thông tin, giữ.
+  'BimModel.recordedById',
+  'BimModel.sharedById',
   'BimPin.createdById',
   'BimPin.assigneeUserId',
   'BimElementTask.createdById',
