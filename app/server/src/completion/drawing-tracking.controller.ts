@@ -18,12 +18,13 @@ import { projectOr404, userNames } from '../fieldwork/fieldwork-queries.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { DRAWING_ATTACHMENT } from './completion-queries.js';
 import { drawingConfig, USE_STATUS_LABELS } from './drawing-tracking.js';
-import { canViewOnline, DRAWING_RECIPIENT_ROLE_CHOICES, DRAWING_SETTING_KEY, drawingConfigFrom, drawingUseStatus, isDwgLike, type DrawingUseStatus } from './records-calc.js';
+import { canViewOnline, CDE_SETTING_KEY, cdeConfigFrom, DRAWING_RECIPIENT_ROLE_CHOICES, DRAWING_SETTING_KEY, drawingConfigFrom, drawingUseStatus, isDwgLike, type DrawingUseStatus } from './records-calc.js';
 
 const ConfigInput = z.object({
   nguoiNhanMacDinh: z.array(z.enum(DRAWING_RECIPIENT_ROLE_CHOICES)).max(DRAWING_RECIPIENT_ROLE_CHOICES.length),
   soNgayNhacChuaXacNhan: z.number().int().min(1, 'Số ngày nhắc phải từ 1 đến 60.').max(60, 'Số ngày nhắc phải từ 1 đến 60.'),
 });
+const CdeConfigInput = z.object({ batBuocChiaSeTruocPhatHanh: z.boolean({ message: 'Phải chọn có hoặc không.' }) });
 const FollowInput = z.object({ phamVi: z.enum(['BAN_VE', 'HANG_MUC', 'DU_AN']), banVeId: zUuid.optional(), hangMucId: zUuid.optional() });
 const vnDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10).split('-').reverse().join('/') : '');
 
@@ -52,6 +53,24 @@ export class DrawingTrackingController {
     await this.prisma.appSetting.upsert({ where: { key: DRAWING_SETTING_KEY }, create: { key: DRAWING_SETTING_KEY, value: { ...next } }, update: { value: { ...next } } });
     await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: DRAWING_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: next });
     return { ...next, vaiTroCoTheChon: DRAWING_RECIPIENT_ROLE_CHOICES };
+  }
+
+  /** VC-1 (docs/74): cấu hình vòng đời thông tin — có bắt buộc qua Chia sẻ trước khi Phát hành (ghi nhận duyệt) không. */
+  @Get('cau-hinh/vong-doi-thong-tin')
+  async getCdeConfig(@CurrentUser() me: UserContext) {
+    internalOnly(me);
+    return cdeConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: CDE_SETTING_KEY } }))?.value);
+  }
+
+  @Put('cau-hinh/vong-doi-thong-tin')
+  async setCdeConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    if (!can(me, 'NGUOI_DUNG_QUAN_LY', null)) throw new ForbiddenException('Chỉ quản trị đổi được cấu hình vòng đời thông tin.');
+    const input = parseInput(CdeConfigInput, body);
+    const before = cdeConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: CDE_SETTING_KEY } }))?.value);
+    const next = cdeConfigFrom(input);
+    await this.prisma.appSetting.upsert({ where: { key: CDE_SETTING_KEY }, create: { key: CDE_SETTING_KEY, value: { ...next } }, update: { value: { ...next } } });
+    await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: CDE_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: next });
+    return next;
   }
 
   // ---------------------------------------------------------------- Danh mục theo hạng mục

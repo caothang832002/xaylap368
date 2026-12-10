@@ -448,6 +448,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'DrawingRevisionAck.userId',
   'DrawingRevision.recordedById',
   'DrawingRevision.createdById',
+  // VC-1 (docs/74): ai chia sẻ phiên bản để xem xét là vết của vòng đời thông tin, giữ như người lập.
+  'DrawingRevision.sharedById',
   'InsurancePolicy.createdById',
   'Equipment.createdById',
   'EquipmentInspection.createdById',

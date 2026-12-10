@@ -182,3 +182,41 @@ export function uniqueName(name: string, used: Set<string>): string {
     if (!used.has(key(candidate))) { used.add(key(candidate)); return candidate; }
   }
 }
+
+// ------------------------------------------------------------ Vòng đời thông tin bốn trạng thái (VC-1, docs/74; PL-85 CHUA-DOI-CHIEU)
+
+/**
+ * Bốn trạng thái của thông tin theo TCVN 14177-1:2024 (ISO 19650) — CHUA-DOI-CHIEU, chỉ là cách gọi, không thêm quy tắc chặn pháp lý.
+ * Nối với trạng thái sẵn có, KHÔNG làm lại vòng duyệt M6-2 và trạng thái sử dụng M28-5:
+ * - DANG_SOAN: phiên bản nháp (NHAP) chưa chia sẻ — người lập còn sửa, thêm bớt tệp;
+ * - CHIA_SE: phiên bản nháp đã chia sẻ để xem xét (`sharedAt` có giá trị) — khóa sửa và tệp, chờ người có quyền ghi nhận duyệt;
+ * - PHAT_HANH: đã ghi nhận duyệt và đang là bản hiện hành (DANG_THI_CONG hoặc HOAN_CONG của M28-5);
+ * - LUU_TRU: bản đã bị thay thế hoặc đã hủy — giữ lại để tra cứu, không dùng.
+ * Chỉ bản PHAT_HANH loại thiết kế / điều chỉnh (DANG_THI_CONG) mới là "được dùng thi công".
+ */
+export const CDE_STATES = ['DANG_SOAN', 'CHIA_SE', 'PHAT_HANH', 'LUU_TRU'] as const;
+export type CdeState = (typeof CDE_STATES)[number];
+export const CDE_STATE_LABELS: Record<CdeState, string> = { DANG_SOAN: 'Đang soạn', CHIA_SE: 'Chia sẻ', PHAT_HANH: 'Phát hành', LUU_TRU: 'Lưu trữ' };
+
+export function cdeState(useStatus: DrawingUseStatus, sharedAt: Date | null): CdeState {
+  if (useStatus === 'NHAP') return sharedAt ? 'CHIA_SE' : 'DANG_SOAN';
+  if (useStatus === 'DANG_THI_CONG' || useStatus === 'HOAN_CONG') return 'PHAT_HANH';
+  return 'LUU_TRU';
+}
+
+/** Chỉ bản đang thi công (bản thiết kế hoặc điều chỉnh đã duyệt mới nhất) mới hiện là "được dùng thi công". Bản hoàn công phát hành để lưu hồ sơ, không để thi công. */
+export const usableForConstruction = (useStatus: DrawingUseStatus): boolean => useStatus === 'DANG_THI_CONG';
+
+/**
+ * Cấu hình `vongDoiThongTin` (AppSetting) — luồng duyệt riêng của 368 là cấu hình, không viết cứng.
+ * `batBuocChiaSeTruocPhatHanh`: bật thì phiên bản phải qua Chia sẻ rồi mới ghi nhận duyệt (Phát hành) được. Mặc định tắt để giữ cách làm cũ.
+ */
+export const CDE_SETTING_KEY = 'vongDoiThongTin';
+export interface CdeConfig {
+  batBuocChiaSeTruocPhatHanh: boolean;
+}
+export const DEFAULT_CDE_CONFIG: CdeConfig = { batBuocChiaSeTruocPhatHanh: false };
+export function cdeConfigFrom(value: unknown): CdeConfig {
+  const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  return { batBuocChiaSeTruocPhatHanh: v.batBuocChiaSeTruocPhatHanh === true };
+}

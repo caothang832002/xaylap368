@@ -186,9 +186,10 @@ const ATTACHABLE: Record<string, { permission: Permission | readonly Permission[
     projectOf: async (s, id) => (await s.drawingPin.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
   },
   // M6-2 (PL-07): tệp của một phiên bản bản vẽ. Chỉ đính kèm được khi phiên bản còn nháp — bản đã duyệt giữ nguyên.
+  // VC-1: phiên bản đang ở trạng thái Chia sẻ (đã gửi xem xét) cũng khóa tệp; trả về Đang soạn mới thêm bớt được.
   DrawingRevision: {
     permission: 'BAN_VE_SUA',
-    projectOf: async (s, id) => (await s.drawingRevision.findFirst({ where: { id, status: 'NHAP' }, select: { projectId: true } }))?.projectId ?? null,
+    projectOf: async (s, id) => (await s.drawingRevision.findFirst({ where: { id, status: 'NHAP', sharedAt: null }, select: { projectId: true } }))?.projectId ?? null,
   },
   // M7-3 (docs/46 mục M7): bản quét hợp đồng bảo hiểm (PL-12), giấy chứng nhận kiểm định của thiết bị (PL-11), văn bản xác nhận
   // hoàn thành bảo hành và biên bản sửa chữa (PL-19).

@@ -3219,6 +3219,10 @@ model DrawingRevision {
   recordedById String?               @db.Uuid
   recordedAt   DateTime?
   cancelReason String?
+  /// VC-1 (docs/74): phiên bản nháp đã chia sẻ để xem xét (trạng thái "Chia sẻ"); trống = "Đang soạn". Trả về Đang soạn thì xóa.
+  sharedAt     DateTime?
+  sharedById   String?               @db.Uuid
+  shareNote    String?
   createdById  String?               @db.Uuid
   createdAt    DateTime              @default(now())
 
