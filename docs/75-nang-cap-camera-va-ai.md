@@ -1,0 +1,48 @@
+# 75. Nâng cấp camera và AI (chủ dự án duyệt 10/12/2026)
+
+Ý tưởng rút từ trang giới thiệu CW AI Vision (CO-WELL Asia) và khóa học AI doanh nghiệp của VNK EDU. Chỉ lấy ý tưởng chức năng, không chép chữ, hình, giao diện. Ràng buộc của `docs/57` giữ nguyên: không nhận diện khuôn mặt, không lưu video, mọi kết quả máy là đề xuất hoặc cảnh báo, người xác nhận mới thành số liệu.
+
+## Camera (bổ sung M24, docs/57)
+
+### CAM-1. Cảnh báo khói, lửa
+- Loại sự kiện mới `KHOI_LUA` trong `CAMERA_EVENT_KINDS` (`camera-event-schema.ts`), dữ liệu kèm theo chặt: `mucDo` (`THAP`, `TRUNG_BINH`, `CAO`), `soGiayDuyTri` (số nguyên ≥ 0: dấu hiệu đã kéo dài bao lâu trên máy phân tích), độ tin cậy và ảnh minh chứng như các loại khác. Máy phân tích chịu trách nhiệm theo dõi nhiều khung hình; phần mềm chỉ nhận sự kiện đã qua ngưỡng.
+- Cấu hình `AppSetting` khóa `camera`: bật/tắt khói lửa (mặc định tắt), mức thấp nhất được gửi thông báo ngay (mặc định `TRUNG_BINH`). Camera có mục đích mới `KHOI_LUA`; vùng `VUNG_BO_QUA` vẫn áp dụng (khu hàn cắt, bếp lán trại).
+- Không gộp cảnh báo khói lửa theo cửa sổ 10 phút như cảnh báo an toàn khác: mỗi sự kiện mức từ ngưỡng trở lên gửi thông báo ngay qua đường `notifyImmediate` sẵn có, tới người nhận cấu hình (mặc định chỉ huy trưởng và người phụ trách an toàn của dự án). Nội dung: camera, vùng, giờ, mức độ, ảnh. Không có suy đoán nguyên nhân.
+- Màn hình Camera → Cảnh báo an toàn: lọc theo loại, dòng khói lửa đứng đầu, nhãn mức độ có chữ (không chỉ màu), nút "Đã kiểm tra – có cháy", "Đã kiểm tra – báo nhầm" (lưu người, giờ, ghi chú). Báo nhầm đếm theo camera để quản trị chỉnh độ nhạy trên máy phân tích.
+- Chữ cố định trên màn hình và trong thông báo: "Cảnh báo sớm bằng hình ảnh, không thay hệ thống báo cháy và phương án PCCC bắt buộc." Không điều khiển thiết bị nào.
+- Máy giả lập `camera-simulator` sinh được sự kiện `KHOI_LUA`; dữ liệu giả lập M24-8b thêm vài sự kiện.
+
+### CAM-2. Báo vượt cấp khi không ai xem
+- Áp cho thông báo ngay của camera (`KHOI_LUA`, `VAO_VUNG_CAM`, `NGUOI_NGOAI_GIO`). Thông báo có nút "Đã nhận". Sau N phút (cấu hình, mặc định 5 với khói lửa mức CAO, 15 với loại khác) chưa ai trong nhóm nhận bấm thì gửi tiếp tới cấp kế tiếp (mặc định giám đốc dự án, rồi ban giám đốc); tối đa 2 bậc. Ai bấm "Đã nhận" thì dừng chuỗi và ghi vết.
+- Chuỗi bậc nhận và số phút là cấu hình của 368, không viết cứng. Kênh ngoài ứng dụng (email, Zalo) đi theo lớp gửi nhắc M7-2 khi người nhận đã bật.
+- Tác vụ định kỳ chạy mỗi phút, gọi lại an toàn (không gửi trùng bậc).
+
+### CAM-3. Camera bị che, xoay lệch, mờ hình
+- Loại sự kiện mới `CAMERA_BI_CHE`, `CAMERA_LECH_GOC`, `CAMERA_MO_HINH` (dữ liệu kèm theo rỗng, có ảnh minh chứng nếu có). Đầu ghi Hikvision thường có sẵn tín hiệu phát hiện che camera; máy phân tích chỉ chuyển tiếp, không cần AI. Lệch góc: máy phân tích so ảnh hiện tại với ảnh mẫu dùng vẽ vùng.
+- Camera mang trạng thái phụ "cần kiểm tra" cho tới khi quản trị bấm "Đã chỉnh"; trong thời gian đó số đếm và đối chiếu của camera đó ghi chú "camera cần kiểm tra" để người xem không tin nhầm số liệu.
+- Thông báo cho người quản trị camera (quyền quản trị M24-8), không gửi người trực an toàn. Thẻ Tổng quan camera có ô đếm camera cần kiểm tra.
+
+### Gói máy phân tích (chưa xếp việc)
+Phần mềm đã nhận sự kiện nhưng chưa có máy phân tích thật tại trụ sở (docs/57 mục 8). Cần 368 cho mã đầu ghi, số camera; làm thử 2–4 camera ở một kho vật tư trước.
+
+## AI (bổ sung M22, docs/55)
+
+### AI-1. Hỏi đáp tiêu chuẩn theo văn bản gốc
+- Kho "Văn bản kỹ thuật" trong kho hồ sơ số M28: 368 tự tải bản TCVN, QCVN, định mức, chỉ dẫn kỹ thuật mà 368 có quyền dùng (kho mã không chứa văn bản nào). Mỗi văn bản: số hiệu, tên, năm, hiệu lực (còn hiệu lực, hết hiệu lực, thay bởi), tệp gốc. Tách điều, khoản, trang khi tải lên (tệp PDF có chữ; bản quét dùng OCR tại chỗ của M22-7).
+- Trợ lý trả lời câu hỏi về tiêu chuẩn CHỈ từ các văn bản còn hiệu lực trong kho, mỗi ý kèm số hiệu, điều, trang và nút mở đúng trang. Không tìm thấy thì trả "Chưa có văn bản trong kho cho câu hỏi này", không trả lời từ hiểu biết chung. Văn bản hết hiệu lực chỉ hiện khi người hỏi chọn.
+- Tìm đoạn liên quan bằng tìm theo chữ có sẵn; khi tiến trình tìm theo nghĩa M28-13c chạy được thì dùng thêm. Mô hình ngôn ngữ ngoài vẫn theo cờ công ty (mặc định tắt); bản mặc định trả về các đoạn trích nguyên văn xếp theo độ khớp.
+- Quyền xem kho theo M28. Ghi vết câu hỏi và văn bản đã trích.
+
+### AI-3. Gợi ý loại lỗi khi chụp ảnh hiện trường
+- Khi người dùng tạo tồn tại, ghim lỗi trên ảnh 360 (SX-1) hoặc quan sát an toàn từ ảnh: nút "Gợi ý loại lỗi" trả tối đa 3 nhãn trong danh mục lỗi cấu hình của 368 (an toàn, vệ sinh, chất lượng và nhãn con), mỗi nhãn có độ tin cậy. Người dùng chọn hoặc bỏ qua; không tự điền.
+- Qua giao diện `AiProvider` (thêm hàm phân loại ảnh). Bản mặc định trong máy chủ không có mô hình ảnh: nút ẩn. Có bộ giả lập cho kiểm thử. Bộ thật dùng sau qua tiến trình mô hình chạy tại chỗ (so ảnh với mô tả chữ của từng nhãn), không gửi ảnh ra ngoài khi cờ dịch vụ ngoài tắt.
+- Thống kê tỷ lệ gợi ý được chọn theo nhãn để 368 sửa mô tả nhãn.
+
+### AI-4. Cảnh báo đơn giá bất thường
+- Khi lập dự toán, đề nghị mua, đơn mua, hợp đồng thầu phụ: so đơn giá từng dòng với (a) các lần mua cùng vật tư, cùng đơn vị tính trong 12 tháng (trung vị), (b) đơn giá dự toán của dòng BOQ đã gắn, nếu có. Lệch quá ngưỡng cấu hình (mặc định ±20% so với trung vị, cần ít nhất 3 lần mua) thì gắn cờ vàng; quá ±50% cờ đỏ.
+- Cờ chỉ là cảnh báo cho người lập và người duyệt, kèm số liệu so sánh và danh sách chứng từ gốc; không chặn lưu, không chặn duyệt. Người duyệt thấy cờ trong màn hình duyệt và có thể ghi lý do chấp nhận.
+- Tiền là số nguyên đồng; tỷ lệ lưu phần vạn. Người không có quyền xem giá không thấy cờ, số liệu so sánh.
+
+### Không làm
+- AI-2 (soạn nháp nhật ký từ ghi chú, lời nói): đã có (`DiaryProposal` trong `ai-provider.ts`, gói giọng nói M30).
+- Nhận diện khuôn mặt để chấm công qua camera: không làm (docs/57 ràng buộc; dữ liệu sinh trắc học là dữ liệu nhạy cảm theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, CHUA-DOI-CHIEU điều khoản). Nếu 368 cần, phương án là máy chấm công riêng ở cổng, người lao động đồng ý, phần mềm chỉ nhập giờ vào M13.
