@@ -75,6 +75,35 @@ export interface StoreDocument {
   phienBan: StoreVersion[];
   duocTai?: boolean;
   canhBao?: { trungThongTin: unknown[]; thongBao: string } | null;
+  /** Người tạo tài liệu (máy chủ trả). VC-1f: người tạo hoặc người chia sẻ được tự rút tài liệu về Đang soạn. */
+  nguoiTaoId?: string | null;
+  /** VC-1d/VC-1f (docs/74; PL-85 CHUA-DOI-CHIEU): vòng đời thông tin, chỉ tài liệu loại hồ sơ thiết kế; loại khác hoặc máy chủ cũ là null/thiếu. */
+  vongDoi?: StoreLifecycle | null;
+}
+
+/** VC-1f: phần vòng đời thông tin máy chủ trả cho tài liệu hồ sơ thiết kế. Giao diện không tự suy trạng thái. */
+export interface StoreLifecycle {
+  trangThai: 'DANG_SOAN' | 'CHIA_SE' | 'PHAT_HANH' | 'LUU_TRU';
+  nhan: string;
+  duocDungThiCong: boolean;
+  chiaSeLuc: string | null;
+  ghiChuChiaSe: string | null;
+  nguoiChiaSeId?: string | null;
+}
+
+/** VC-1f: thao tác vòng đời được hiện cho người đang xem (chỉ để ẩn nút; máy chủ vẫn kiểm lại quyền). */
+export function storeLifecycleActions(
+  document: Pick<StoreDocument, 'trangThai' | 'banHanhLuc' | 'nguoiTaoId' | 'vongDoi' | 'phienBan'>,
+  me: { id: string | null; canEdit: boolean; canIssue: boolean },
+): { chiaSe: boolean; rutVe: boolean; traLai: boolean } {
+  const life = document.vongDoi;
+  const none = { chiaSe: false, rutVe: false, traLai: false };
+  if (!life || document.trangThai !== 'HIEN_HANH' || document.banHanhLuc) return none;
+  if (life.trangThai === 'DANG_SOAN') return { ...none, chiaSe: me.canEdit && document.phienBan.length > 0 };
+  if (life.trangThai !== 'CHIA_SE') return none;
+  const isAuthor = Boolean(me.id) && (me.id === life.nguoiChiaSeId || me.id === document.nguoiTaoId);
+  // Máy chủ: người tạo/người chia sẻ phải có quyền sửa mới rút về; người khác cần quyền ban hành mới trả lại.
+  return { chiaSe: false, rutVe: isAuthor && me.canEdit, traLai: !isAuthor && me.canIssue };
 }
 
 export interface StoreFolderContent {

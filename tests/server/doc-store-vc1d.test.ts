@@ -26,6 +26,9 @@ describe('VC-1d: hàm thuần', () => {
     const state = (over: Partial<Parameters<typeof documentLifecycle>[0]>) => documentLifecycle(doc(over), DEFAULT_CDE_CONFIG)!;
     expect(state({})).toMatchObject({ trangThai: 'DANG_SOAN', nhan: 'Đang soạn', duocDungThiCong: false });
     expect(state({ sharedAt: at })).toMatchObject({ trangThai: 'CHIA_SE', duocDungThiCong: false });
+    // VC-1f: trả mã người chia sẻ để màn hình biết ai được tự rút về.
+    expect(state({ sharedAt: at, sharedById: 'u-gia-lap' })).toMatchObject({ trangThai: 'CHIA_SE', nguoiChiaSeId: 'u-gia-lap' });
+    expect(state({}).nguoiChiaSeId).toBeNull();
     expect(state({ issuedAt: at, sharedAt: at })).toMatchObject({ trangThai: 'PHAT_HANH', nhan: 'Phát hành', duocDungThiCong: true });
     expect(state({ status: 'THAY_THE', issuedAt: at })).toMatchObject({ trangThai: 'LUU_TRU', duocDungThiCong: false });
     expect(state({ status: 'HUY' })).toMatchObject({ trangThai: 'LUU_TRU', nhan: 'Lưu trữ' });

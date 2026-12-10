@@ -221,7 +221,7 @@ export const cdeCountText = (counts: Record<CdeState, number> | undefined) => (c
 /** VC-1: cấu hình `vongDoiThongTin` (Quản trị → Bản vẽ). */
 export interface CdeConfig {
   batBuocChiaSeTruocPhatHanh: boolean;
-  /** VC-1d: mã loại hồ sơ kho M28 đi theo vòng đời thông tin (máy chủ trả; màn hình sửa làm sau). */
+  /** VC-1d: mã loại hồ sơ kho M28 đi theo vòng đời thông tin (máy chủ trả; VC-1f sửa ở Quản trị → Bản vẽ). */
   loaiHoSoThietKe?: string[];
 }
 
