@@ -911,6 +911,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'PhotoAlbumShare.userId',
   'PhotoAlbumShare.sharedById',
   'PhotoAlbumShare.revokedById',
+  // docs/73 SX-4: người lập tem vị trí và người gắn mục — chứng từ hiện trường, giữ.
+  'LocationTag.createdById',
+  'LocationTagLink.createdById',
 ];
 
 /** Cột trỏ tới người dùng mà dòng dữ liệu bị XÓA khi xử lý yêu cầu xóa. */

@@ -12,6 +12,7 @@ import { today } from '../contracts/versioning.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newQrToken } from '../safety/safety-training-calc.js';
+import { readLocationScan } from './location-tags.js';
 
 const VIEW: readonly Permission[] = ['CHAM_CONG_LAP', 'CHAM_CONG_DUYET', 'CHAM_CONG_XEM', 'NHAN_CONG_DANH_MUC_SUA', 'DON_GIA_NOI_BO_XEM', 'MAY_SUA', 'MAY_BAO_HONG', 'MAY_SUA_CHUA_XU_LY', 'DIEU_PHOI_SUA', 'KHO_XEM'];
 
@@ -150,13 +151,16 @@ export class AssetLabelsController {
     return { ...this.lotView(lot, material), maQr: lot.qrCode, duongDan: `nhan-qr/${lot.qrCode}`, inDuoc: true, lichSu: events.map((e) => ({ loai: e.kind, ghiChu: e.note, nguoiNhan: e.holderName, hanKiemTra: iso(e.inspectionExpiry), luc: e.createdAt })) };
   }
 
-  /** Quét tem: máy hoặc lô. Mã không có thì 404, không đoán. */
+  /** Quét tem: vị trí, rồi máy, rồi lô. Mã không có thì 404, không đoán. Tem vị trí kiểm trước quyền xem máy/lô. */
   @Get('nhan-qr/:token')
   async scan(@CurrentUser() me: UserContext, @Param('token') token: string) {
-    this.assertView(me);
     // Nest đã giải mã tham số đường dẫn một lần. Giải thêm lần nữa làm mã có dấu % thành lỗi 500.
     const code = token.replace(/^nhan-qr\//, '').trim();
     if (!code || code.length > 80) throw new NotFoundException('Không thấy tem này.');
+    const location = await readLocationScan(this.prisma, me, code);
+    if (location === 'hidden') throw new NotFoundException('Không thấy tem này trong phạm vi của bạn.');
+    if (location) return location;
+    this.assertView(me);
     const machine = await this.prisma.machine.findFirst({ where: { qrCode: code } });
     if (machine) return { loai: 'MAY', ...(await this.machineCard(me, machine)) };
     const lot = await this.prisma.forUser(me).materialLot.findFirst({ where: { qrCode: code } });

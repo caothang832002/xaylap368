@@ -1,9 +1,10 @@
-// Trang mở khi quét tem máy hoặc lô vật tư.
+// Trang mở khi quét tem vị trí, máy hoặc lô vật tư.
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import { Card, Notice, PageHeader, TextInput } from '../components/ui';
 import { formatDate } from '../format';
+import { isLocationScan, LocationScanView } from './location-scan';
 
 interface Scan {
   loai: string;
@@ -42,6 +43,7 @@ export function QrLookupBox() {
 }
 
 function ScanBody({ row }: { row: Scan }) {
+  if (isLocationScan(row)) return <LocationScanView row={row} />;
   const title = row.loai === 'MAY' ? `${row.ma} — ${row.ten}` : `${row.ma} — ${row.tenVatTu ?? 'Lô vật tư'}`;
   const expiry = row.hanKiemDinh ?? row.hanKiemTra;
   return (

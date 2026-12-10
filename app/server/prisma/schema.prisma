@@ -13446,3 +13446,64 @@ model PhotoAlbumShare {
   @@index([userId])
   @@index([albumId])
 }
+
+// ---------------------------------------------------------------------------
+// docs/73 SX-4: tem QR vị trí (trụ, nhịp, lý trình). Mã tem ngẫu nhiên, cùng đường dẫn nhan-qr với máy và lô.
+// Không khóa ngoại ngược về dự án, hạng mục, bản vẽ hay người lập (chứng từ, giữ createdById).
+// ---------------------------------------------------------------------------
+
+enum LocationTagKind {
+  TRU
+  NHIP
+  LY_TRINH
+}
+
+enum LocationTagLinkKind {
+  ANH
+  ANH_360
+  BAN_VE
+  HO_SO
+  LOI
+}
+
+/// Tem dán tại một vị trí. Quét mở ảnh, bản vẽ, hồ sơ và lỗi đang mở của đúng vị trí đó.
+model LocationTag {
+  id            String          @id @default(uuid()) @db.Uuid
+  projectId     String          @db.Uuid
+  kind          LocationTagKind
+  /// Tên đã chuẩn hóa (cắt khoảng trắng), duy nhất trong dự án. Tối đa 120 ký tự.
+  name          String
+  /// Mã tem ngẫu nhiên, không chứa tên vị trí. Thu hồi = đổi mã.
+  qrCode        String          @unique
+  /// Hạng mục đúng vị trí. Trống = chỉ hiện mục gắn tay. Không khóa ngoại: hạng mục xóa thì tem còn, tên hạng mục để trống.
+  wbsNodeId     String?         @db.Uuid
+  /// Lý trình mét (Km1+250 = 1250). Tem lý trình bắt buộc có lý trình từ.
+  chainageFromM Int?
+  chainageToM   Int?
+  note          String?
+  active        Boolean         @default(true)
+  createdById   String?         @db.Uuid
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  links LocationTagLink[]
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+/// Mục gắn tay vào tem. Ảnh 360 và hồ sơ chỉ có đường này. Bản vẽ, lỗi và ảnh tồn tại còn được lấy thêm theo đúng hạng mục.
+model LocationTagLink {
+  id          String              @id @default(uuid()) @db.Uuid
+  tagId       String              @db.Uuid
+  projectId   String              @db.Uuid
+  kind        LocationTagLinkKind
+  targetId    String              @db.Uuid
+  createdById String?             @db.Uuid
+  createdAt   DateTime            @default(now())
+
+  tag LocationTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([tagId, kind, targetId])
+  @@index([projectId])
+}

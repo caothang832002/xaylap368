@@ -302,6 +302,9 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   PhotoAlbum: 'projectId',
   PhotoAlbumItem: 'projectId',
   PhotoAlbumShare: 'projectId',
+  // docs/73 SX-4: tem QR vị trí và mục gắn trên tem thuộc dự án.
+  LocationTag: 'projectId',
+  LocationTagLink: 'projectId',
 };
 
 /** Bảng có cột projectId nhưng không lọc theo phạm vi xem, kèm lý do. */

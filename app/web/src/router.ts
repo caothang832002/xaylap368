@@ -93,6 +93,7 @@ export type Route =
   | { page: 'anh-360-du-an'; id: string }
   // SX-3b (docs/73 mục SX-3): biên bản bàn giao dở dang của dự án.
   | { page: 'ban-giao-do-dang-du-an'; id: string }
+  | { page: 'tem-vi-tri'; id: string }
   | { page: 'kho-ho-so-du-an'; id: string; folderId: string | null; documentId: string | null }
   // M28-9 (docs/61 mục 6 số 1, 6): kho hồ sơ toàn công ty. pham null = chưa chọn (trang tự chọn phạm vi mặc định); den-han = Đến hạn lưu trữ.
   | { page: 'kho-ho-so'; pham: 'cong-ty' | 'don-vi' | 'den-han' | null; donViId: string | null; folderId: string | null; documentId: string | null }
@@ -246,6 +247,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'mo-hinh') return parts[3] ? { page: 'mo-hinh', id: parts[1], modelId: parts[3] } : { page: 'mo-hinh-du-an', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'anh-360') return { page: 'anh-360-du-an', id: parts[1] };
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'ban-giao-do-dang') return { page: 'ban-giao-do-dang-du-an', id: parts[1] };
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'tem-vi-tri') return { page: 'tem-vi-tri', id: parts[1] };
   // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ dự án. Không dùng "ho-so" — đường dẫn đó là hồ sơ hoàn thành (M6).
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'kho-ho-so') {
     if (parts[3] === 'tai-lieu' && parts[4]) return { page: 'kho-ho-so-du-an', id: parts[1], folderId: null, documentId: parts[4] };
