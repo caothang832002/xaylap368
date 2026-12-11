@@ -17,6 +17,8 @@ function DoiTen($tu, $den) {
   Ghi "Khong doi ten duoc $tu -> $den"; return $false
 }
 function DangChay { try { (Invoke-WebRequest 'http://127.0.0.1:8080/api/suc-khoe' -UseBasicParsing -TimeoutSec 15).StatusCode -eq 200 } catch { $false } }
+# 11/12/2026: đường hầm Cloudflare (368.bonben.us) có thể tự tắt khi mạng lỗi lúc khởi động; máy chủ trong vẫn chạy nên DangChay không thấy.
+function DuongHamChay { @(Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" | Where-Object { $_.CommandLine -like '*xaylap368-demo*' }).Count -gt 0 }
 function MoiTruong($S) {
   $env:DATABASE_URL = "postgresql://postgres:$($S.pg)@localhost:5432/xaylap368"
   $env:AUTH_SECRET = $S.auth; $env:CHO_PHEP_NAP_GIA_LAP = 'co'; $env:SEED_PASSWORD = $S.seed
@@ -39,7 +41,7 @@ try {
     if (Test-Path "$New\.da-dung") { if (DoiTen $New $Dir) { Copy-Item "$Dir\.da-dung" "$Cfg\phien-ban.txt" -Force; Ghi 'Khoi phuc: dung ban moi da dung xong.' } }
     elseif (Test-Path "$Old\app\server\dist\main.js") { if (DoiTen $Old $Dir) { Ghi 'Khoi phuc: quay ve ban cu.' } }
     KhoiDong; Start-Sleep 20
-  } elseif (-not (DangChay)) { Ghi 'Ban dang chay khong tra loi, khoi dong lai.'; KhoiDong; Start-Sleep 20 }
+  } elseif (-not (DangChay)) { Ghi 'Ban dang chay khong tra loi, khoi dong lai.'; KhoiDong; Start-Sleep 20 } elseif (-not (DuongHamChay)) { Ghi 'Duong ham Cloudflare khong chay, khoi dong lai demo.'; DungTienTrinh; KhoiDong; Start-Sleep 20 }
 
   # M33-2 (docs/68 mục 9): đồng bộ hộp thư góp ý cho trợ lý AI (luồng G). Lỗi ở đây không ảnh hưởng việc cập nhật demo.
   try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\gop-y-ai.ps1" } catch { Ghi "Dong bo gop y loi: $_" }
