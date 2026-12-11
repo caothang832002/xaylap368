@@ -41,6 +41,7 @@ import { ReportLayoutTab } from './ReportLayoutAdmin';
 import { ConfigTemplateTab, ProjectCodeTab } from './AdminConfigTemplates';
 import { WipHandoverAdminTab } from './WipHandoverPage';
 import { DrawingCdeAdminTab } from './DrawingCdeAdmin';
+import { FileNameConventionAdmin } from './FileNameConventionAdmin';
 import { InternalFormsAdminTab } from './InternalFormsAdmin';
 import { FileStoreAdminTab } from './FileStoreAdmin';
 import { useOrgUnits } from '../org/RegionFilter';
@@ -598,6 +599,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'ma-cong-trinh' && <ProjectCodeTab />}
           {active === 'ban-giao-do-dang' && <WipHandoverAdminTab />}
           {active === 'ban-ve' && <DrawingCdeAdminTab />}
+          {active === 'ban-ve' && <FileNameConventionAdmin />}
           {active === 'bieu-mau-noi-bo' && <InternalFormsAdminTab />}
           {active === 'luu-tep' && <FileStoreAdminTab />}
         </>

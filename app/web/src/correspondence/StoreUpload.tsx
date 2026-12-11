@@ -8,6 +8,8 @@ import { api, ApiError } from '../api';
 import { errorText, useLoad } from '../components/common';
 import { Button, Notice, SelectInput, TextInput } from '../components/ui';
 import { imagesToPdf, jpegSize, type BookView } from './model';
+import { FileNameHint, renamedFile } from '../files/FileNameHint';
+import { namingNoticeText, type FileNameCheck } from '../../../server/src/completion/file-naming';
 
 interface FolderOption {
   id: string;
@@ -92,6 +94,7 @@ export function StoreUpload({
   const [pages, setPages] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [namingNote, setNamingNote] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const options = folders.data ?? [];
@@ -113,9 +116,10 @@ export function StoreUpload({
         form.append('xuLyTrung', 'TAI_LIEU_MOI');
         form.append('lyDoTrung', reason.trim());
       }
-      const created = await api.upload<{ id: string }>(paths.upload, form);
+      const created = await api.upload<{ id: string; quyUocTen?: FileNameCheck | null }>(paths.upload, form);
       rememberFolder(paths.key, chosen);
       setDuplicate(null);
+      setNamingNote(namingNoticeText(created.quyUocTen));
       onUploaded(created.id, title);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setDuplicate(e.message);
@@ -175,6 +179,11 @@ export function StoreUpload({
         </p>
       )}
       {picked && <p className="ui-chu-phu">Tệp: {picked.name}</p>}
+      <FileNameHint
+        tenTep={picked?.name ?? (pages.length > 0 ? `${(name.trim() || defaultName)}.pdf` : null)}
+        onRename={picked ? (next) => setPicked(renamedFile(picked, next)) : undefined}
+      />
+      {namingNote && <Notice passive tone="cho">{namingNote}</Notice>}
       {error && <Notice tone="loi">{error}</Notice>}
       {duplicate && (
         <Notice tone="cho" title="Tệp trùng">

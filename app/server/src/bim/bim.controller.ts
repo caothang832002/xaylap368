@@ -11,6 +11,8 @@ import { can, type UserContext } from '../access/user-context.js';
 import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
+import { namingWarning } from '../completion/file-naming-check.js';
+import { withNamingWarning } from '../completion/file-naming.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { CDE_SETTING_KEY, cdeConfigFrom } from '../completion/records-calc.js';
@@ -127,7 +129,8 @@ export class BimController {
       },
     });
     await writeAudit(this.prisma, { entityType: 'BimModel', entityId: saved.id, action: 'TAI', projectId, userId: me.userId, after: { ten: name, soPhanTu: index.elements.length, cat: index.truncated, chuoiId: seriesId, thuTu: seq } });
-    return { id: saved.id, ten: saved.name, soPhanTu: saved.elementCount, cat: index.truncated, chuoiId: seriesId, thuTu: seq, trangThaiVongDoi: 'DANG_SOAN' };
+    const created = { id: saved.id, ten: saved.name, soPhanTu: saved.elementCount, cat: index.truncated, chuoiId: seriesId, thuTu: seq, trangThaiVongDoi: 'DANG_SOAN' as const };
+    return withNamingWarning(created, await namingWarning(this.prisma, saved.fileName, { projectId }));
   }
 
   @Get('mo-hinh/:id')

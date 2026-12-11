@@ -19,6 +19,8 @@ import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 import { useNarrow } from '../schedule/useNarrow';
 import { DocStoreDetail } from './DocStoreDetail';
+import { FileNameHint, renamedFile } from '../files/FileNameHint';
+import { namingNoticeText, type FileNameCheck } from '../../../server/src/completion/file-naming';
 import { TRANSMITTAL_PATH } from '../docstore/transmittal-model';
 
 const levelStyle = (cap: number) => ({ '--cap': cap }) as CSSProperties;
@@ -69,8 +71,9 @@ function UploadDialog({ folder, config, onClose, onDone }: { folder: StoreFolder
       body.append('lyDoTrung', row.lyDoTrung.trim());
     }
     try {
-      const result = await api.upload<StoreDocument>('/kho-ho-so/tai-lieu', body);
-      patch(row.key, { state: 'xong', message: result.canhBao?.thongBao ?? 'Đã tải lên.', existingId: result.id });
+      const result = await api.upload<StoreDocument & { quyUocTen?: FileNameCheck | null }>('/kho-ho-so/tai-lieu', body);
+      const extra = namingNoticeText(result.quyUocTen);
+      patch(row.key, { state: 'xong', message: extra ? `${result.canhBao?.thongBao ?? 'Đã tải lên.'} ${extra}` : (result.canhBao?.thongBao ?? 'Đã tải lên.'), existingId: result.id });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         const duplicates = ((error.body as { trung?: DuplicateInfo[] } | null)?.trung ?? []);
@@ -109,6 +112,9 @@ function UploadDialog({ folder, config, onClose, onDone }: { folder: StoreFolder
         {files.map((row) => (
           <div key={row.key} className="ui-the">
             <p><strong>{row.file.name}</strong> <span className="ui-chu-phu">({fileSizeLabel(row.file.size)})</span></p>
+            {(row.state === 'cho' || row.state === 'loi') && (
+              <FileNameHint tenTep={row.file.name} onRename={(name) => patch(row.key, { file: renamedFile(row.file, name) })} />
+            )}
             {(row.state === 'cho' || row.state === 'loi') && (
               <>
                 <TextInput label="Tên tài liệu" value={row.ten} onChange={(event) => patch(row.key, { ten: event.target.value })} />

@@ -28,6 +28,8 @@ import { can, type UserContext } from '../access/user-context.js';
 import { documentFileVisible } from '../doc-store/access.js';
 import { logConfidentialVersion } from '../doc-store/access-log.js';
 import { cameraPhotoClass, canReadFieldPhoto, lookupCameraKinds } from '../overview/field-photos.js';
+import { namingWarning } from '../completion/file-naming-check.js';
+import { withNamingWarning } from '../completion/file-naming.js';
 import { REPORT_SETTING_KEY, reportConfigOf } from '../reports/report-config.js';
 import { canAccessSavedReportRun } from '../reports/reports.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
@@ -366,7 +368,8 @@ export class AttachmentsController {
       ).join('\n');
       if (cfg.inDauBanXem) stampedStorageKey = await this.writeStamped(file.buffer, stampText);
     }
-    return scoped.$transaction(async (tx) => {
+    // VC-2: quy ước tắt hoặc tên đã khớp thì trả đúng bản ghi cũ, không thêm trường.
+    const saved = await scoped.$transaction(async (tx) => {
       const attachment = await tx.attachment.create({
         data: {
           projectId,
@@ -402,6 +405,10 @@ export class AttachmentsController {
       });
       return attachment;
     });
+    return withNamingWarning(saved, await namingWarning(this.prisma, fileName, {
+      projectId,
+      drawingRevisionId: fields.doiTuong === 'DrawingRevision' ? fields.doiTuongId : null,
+    }));
   }
 
   private async writeStamped(original: Buffer, text: string): Promise<string | null> {

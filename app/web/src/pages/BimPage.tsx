@@ -13,6 +13,8 @@ import { CDE_STATE_TONE, EMPTY_APPROVE_FORM, toApprovePayload, type ApproveForm 
 import { formatDate } from '../format';
 import { href } from '../router';
 import { ReasonAction } from './FieldworkPage';
+import { FileNameHint, renamedFile } from '../files/FileNameHint';
+import { namingNoticeText } from '../../../server/src/completion/file-naming';
 
 const IfcViewport = lazy(() => import('../bim/IfcViewport').then((mod) => ({ default: mod.IfcViewport })));
 
@@ -30,6 +32,7 @@ export function BimProjectPage({ projectId }: { projectId: string }) {
   const list = useLoad(() => api.get<ModelRow[]>(`/du-an/${projectId}/mo-hinh`), [projectId]);
   const canUpload = usePermission('BAN_VE_SUA', projectId);
   const [file, setFile] = useState<File | null>(null);
+  const [namingNote, setNamingNote] = useState<string | null>(null);
   const [form, setForm] = useState<UploadForm>(EMPTY_UPLOAD_FORM);
   const set = (change: Partial<UploadForm>) => setForm((f) => ({ ...f, ...change }));
   const series = groupModelSeries(list.data ?? []);
@@ -60,16 +63,19 @@ export function BimProjectPage({ projectId }: { projectId: string }) {
             <TextInput label="Ký hiệu phiên bản" value={form.kyHieu} onChange={(event) => set({ kyHieu: event.target.value })} hint="Không bắt buộc, ví dụ A, B, 01." />
           </div>
           {form.thayChoId && <TextArea label="Nội dung thay đổi" value={form.noiDungThayDoi} onChange={(event) => set({ noiDungThayDoi: event.target.value })} />}
-          <input aria-label="Tệp IFC" type="file" accept=".ifc,application/octet-stream" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <input aria-label="Tệp IFC" type="file" accept=".ifc,application/octet-stream" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setNamingNote(null); }} />
+          <FileNameHint tenTep={file?.name ?? null} onRename={(name) => setFile((current) => (current ? renamedFile(current, name) : current))} />
           <ActionButton
             action={async () => {
-              await api.post(`/du-an/${projectId}/mo-hinh`, toUploadForm(file, form));
+              const result = await api.post<{ quyUocTen?: { canhBao: string | null; tenGoiY: string | null } | null }>(`/du-an/${projectId}/mo-hinh`, toUploadForm(file, form));
+              setNamingNote(namingNoticeText(result.quyUocTen));
               setForm(EMPTY_UPLOAD_FORM);
               list.reload();
             }}
           >
             {form.thayChoId ? 'Tải phiên bản mới' : 'Tải lên'}
           </ActionButton>
+          {namingNote && <Notice passive tone="cho">{namingNote}</Notice>}
         </Card>
       )}
       <Status state={list}>
