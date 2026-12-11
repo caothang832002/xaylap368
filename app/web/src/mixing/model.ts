@@ -20,8 +20,57 @@ export interface Plant {
   ma: string;
   ten: string;
   loaiSanPham: string;
+  diaDiem?: string | null;
+  khoId?: string;
+  canMayId?: string | null;
+  truongTramId?: string | null;
   dangDung: boolean;
   soMeCanXuLy?: number;
+}
+
+// TT-UI-1: lập, sửa trạm. Danh mục chọn lấy từ GET /tram-tron/lua-chon (máy chủ chỉ trả kho công ty đang dùng).
+export interface PlantOptions {
+  loaiSanPham: { ma: string; ten: string }[];
+  kho: { id: string; ma: string; ten: string }[];
+  may: { id: string; ma: string; ten: string }[];
+  nguoi: { id: string; hoTen: string }[];
+}
+
+export interface PlantForm {
+  ma: string;
+  ten: string;
+  loaiSanPham: string;
+  diaDiem: string;
+  khoId: string;
+  canMayId: string;
+  truongTramId: string;
+  dangDung: boolean;
+}
+
+export const plantFormOf = (p?: Plant | null): PlantForm => ({
+  ma: p?.ma ?? '',
+  ten: p?.ten ?? '',
+  loaiSanPham: p?.loaiSanPham ?? '',
+  diaDiem: p?.diaDiem ?? '',
+  khoId: p?.khoId ?? '',
+  canMayId: p?.canMayId ?? '',
+  truongTramId: p?.truongTramId ?? '',
+  dangDung: p?.dangDung ?? true,
+});
+
+/** Kiểm sơ trước khi gửi (máy chủ vẫn kiểm lại: loại sản phẩm theo cấu hình, kho phải là kho công ty). */
+export function plantFormProblem(f: PlantForm, isNew: boolean): string | null {
+  if (isNew && !f.ma.trim()) return 'Phải ghi mã trạm.';
+  if (!f.ten.trim()) return 'Phải ghi tên trạm.';
+  if (!f.loaiSanPham) return 'Phải chọn loại sản phẩm.';
+  if (!f.khoId) return 'Phải chọn kho nguyên liệu (kho công ty).';
+  return null;
+}
+
+/** Thân gửi máy chủ: lập mới gửi mã; sửa thì không gửi mã (mã trạm không đổi) mà gửi thêm trạng thái đang dùng. */
+export function plantPayload(f: PlantForm, isNew: boolean) {
+  const common = { ten: f.ten.trim(), loaiSanPham: f.loaiSanPham, diaDiem: f.diaDiem.trim() || null, khoId: f.khoId, canMayId: f.canMayId || null, truongTramId: f.truongTramId || null };
+  return isNew ? { ma: f.ma.trim(), ...common } : { ...common, dangDung: f.dangDung };
 }
 
 export interface BatchComponent {

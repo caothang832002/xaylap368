@@ -3,17 +3,19 @@
 // chức năng in của trình duyệt theo mẫu của phần mềm), Cấp phối (phiên bản, thành phần, căn cứ duyệt), Đối chiếu (trạm – công trường).
 // Và trang "Nhận vé giao" của dự án cho điện thoại công trường: vé đang đến, xác nhận khối lượng nhận, loại và lý do.
 // Giao diện chỉ hiển thị và gửi; sai số, vé duy nhất, đơn giá (che), chi phí đều do máy chủ (M16-1, M16-1b, M16-2) quyết định.
+// TT-UI-1: nút "Lập trạm", "Sửa trạm" (mã, tên, loại sản phẩm, địa điểm, kho nguyên liệu, cân, trưởng trạm, ngừng dùng) cho người có
+// TRAM_TRON_GHI toàn công ty; danh mục chọn lấy từ GET /tram-tron/lua-chon.
 import { Printer, Truck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { api } from '../api';
 import { ActionButton, canDo, errorText, Status, useLoad, type Me } from '../components/common';
-import { Breadcrumb, Button, Card, DataTable, DateInput, Dialog, EmptyState, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, Card, CheckInput, DataTable, DateInput, Dialog, EmptyState, FormActions, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextInput, type Column } from '../components/ui';
 import { todayVietnam } from '../diary/model';
 import { formatMoney } from '../format';
 import type { MachineRow } from '../machines/model';
 import {
-  BATCH_STATUS, componentTone, DESIGN_STATUS, deviationText, MIXING_TAB_LABELS, MIXING_TABS, newRequestKey, qty, qtyInput, receiveProblem, REJECT_REASONS, TICKET_STATUS, ticketsByVehicle, todayKpis, unitLabel,
-  type Batch, type Design, type MixingTab, type Plant, type Recon, type ReconRow, type Ticket,
+  BATCH_STATUS, componentTone, DESIGN_STATUS, deviationText, MIXING_TAB_LABELS, MIXING_TABS, newRequestKey, plantFormOf, plantFormProblem, plantPayload, qty, qtyInput, receiveProblem, REJECT_REASONS, TICKET_STATUS, ticketsByVehicle, todayKpis, unitLabel,
+  type Batch, type Design, type MixingTab, type Plant, type PlantOptions, type Recon, type ReconRow, type Ticket,
 } from '../mixing/model';
 import { href } from '../router';
 import type { Material } from '../stock/model';
@@ -49,15 +51,34 @@ export function MixingPage({ tab }: { tab: MixingTab }) {
     }
   };
   const canRecord = me.data ? canDo(me.data, 'TRAM_TRON_GHI', 'BAT_KY') : false;
+  // Lập, sửa trạm: máy chủ đòi TRAM_TRON_GHI ở vai trò toàn công ty.
+  const canManage = me.data ? canDo(me.data, 'TRAM_TRON_GHI', null) : false;
+  const [editing, setEditing] = useState<Plant | 'moi' | null>(null);
+  const current = list.find((p) => p.id === plantId) ?? null;
   return (
     <section>
       <Breadcrumb items={[{ label: 'Thi công' }, { label: 'Trạm trộn' }]} />
-      <PageHeader title="Trạm trộn">
+      <PageHeader
+        title="Trạm trộn"
+        actions={
+          canManage && current ? (
+            <>
+              <Button variant="phu" onClick={() => setEditing(current)}>
+                Sửa trạm
+              </Button>
+              <Button variant="phu" onClick={() => setEditing('moi')}>
+                Lập trạm
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
         {list.length > 1 && (
           <SelectInput label="Trạm" value={plantId} onChange={(e) => choose(e.target.value)}>
             {list.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.ma} – {p.ten}
+                {p.dangDung ? '' : ' (ngừng dùng)'}
                 {p.soMeCanXuLy ? ` (${p.soMeCanXuLy} mẻ cần xử lý)` : ''}
               </option>
             ))}
@@ -68,7 +89,11 @@ export function MixingPage({ tab }: { tab: MixingTab }) {
       <Status state={plants}>
         {() =>
           !plantId ? (
-            <EmptyState title="Chưa có trạm trộn" hint="Trưởng trạm lập trạm (mã, kho nguyên liệu, cân) trước khi ghi mẻ và vé." />
+            <EmptyState
+              title="Chưa có trạm trộn"
+              hint="Trưởng trạm lập trạm (mã, kho nguyên liệu, cân) trước khi ghi mẻ và vé."
+              action={canManage ? <Button onClick={() => setEditing('moi')}>Lập trạm</Button> : undefined}
+            />
           ) : (
             <>
               {tab === 'hom-nay' && <TodayTab plantId={plantId} />}
@@ -80,7 +105,93 @@ export function MixingPage({ tab }: { tab: MixingTab }) {
           )
         }
       </Status>
+      {editing && (
+        <PlantDialog
+          plant={editing === 'moi' ? null : editing}
+          onClose={() => setEditing(null)}
+          onDone={(saved) => {
+            setEditing(null);
+            if (saved?.id) choose(saved.id);
+            plants.reload();
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+/** TT-UI-1: hộp thoại lập, sửa trạm. Mã trạm chỉ nhập khi lập (máy chủ không cho đổi mã); sửa thì có thêm ô "Đang dùng". */
+function PlantDialog({ plant, onClose, onDone }: { plant: Plant | null; onClose: () => void; onDone: (saved: Plant | null) => void }) {
+  const isNew = plant === null;
+  const options = useLoad(() => api.get<PlantOptions>('/tram-tron/lua-chon'), []);
+  const [f, setF] = useState(() => plantFormOf(plant));
+  const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  const problem = plantFormProblem(f, isNew);
+  return (
+    <Dialog open title={isNew ? 'Lập trạm trộn' : `Sửa trạm ${plant.ma}`} onClose={onClose}>
+      <Status state={options}>
+        {(o) => (
+          <>
+            {isNew ? <TextInput label="Mã trạm" required value={f.ma} onChange={(e) => set({ ma: e.target.value })} /> : <p>Mã trạm: {plant.ma} (không đổi được)</p>}
+            <TextInput label="Tên trạm" required value={f.ten} onChange={(e) => set({ ten: e.target.value })} />
+            <SelectInput label="Loại sản phẩm" required value={f.loaiSanPham} onChange={(e) => set({ loaiSanPham: e.target.value })}>
+              <option value="">— Chọn loại —</option>
+              {o.loaiSanPham.map((k) => (
+                <option key={k.ma} value={k.ma}>
+                  {k.ten}
+                </option>
+              ))}
+            </SelectInput>
+            <TextInput label="Địa điểm" value={f.diaDiem} onChange={(e) => set({ diaDiem: e.target.value })} />
+            <SelectInput label="Kho nguyên liệu" required hint="Chỉ chọn được kho công ty, để nguyên liệu của trạm không ghi vào chi phí dự án." value={f.khoId} onChange={(e) => set({ khoId: e.target.value })}>
+              <option value="">— Chọn kho công ty —</option>
+              {o.kho.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.ma} – {w.ten}
+                </option>
+              ))}
+            </SelectInput>
+            {o.kho.length === 0 && (
+              <Notice tone="cho" passive>
+                Chưa có kho công ty đang dùng. Lập kho công ty ở mục Vật tư kho trước.
+              </Notice>
+            )}
+            <SelectInput label="Cân" value={f.canMayId} onChange={(e) => set({ canMayId: e.target.value })}>
+              <option value="">— Không gắn cân —</option>
+              {o.may.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.ma} – {m.ten}
+                </option>
+              ))}
+            </SelectInput>
+            <SelectInput label="Trưởng trạm" value={f.truongTramId} onChange={(e) => set({ truongTramId: e.target.value })}>
+              <option value="">— Chưa chọn —</option>
+              {o.nguoi.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.hoTen}
+                </option>
+              ))}
+            </SelectInput>
+            {!isNew && <CheckInput checked={f.dangDung} onChange={(e) => set({ dangDung: e.target.checked })}>Đang dùng</CheckInput>}
+            {problem && (
+              <Notice tone="cho" passive>
+                {problem}
+              </Notice>
+            )}
+            <FormActions>
+              {!problem && (
+                <ActionButton
+                  action={() => (isNew ? api.post<Plant>('/tram-tron', plantPayload(f, true)) : api.patch<Plant>(`/tram-tron/${plant.id}`, plantPayload(f, false)))}
+                  onDone={(r) => onDone((r as Plant | null) ?? null)}
+                >
+                  {isNew ? 'Lập trạm' : 'Lưu'}
+                </ActionButton>
+              )}
+            </FormActions>
+          </>
+        )}
+      </Status>
+    </Dialog>
   );
 }
 

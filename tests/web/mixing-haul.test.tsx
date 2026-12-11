@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setToken } from '../../app/web/src/api';
-import { componentTone, qty, qtyInput, receiveProblem, ticketsByVehicle, todayKpis, tripFormProblem, tripPayload, type TripForm } from '../../app/web/src/mixing/model';
+import { componentTone, plantFormOf, plantFormProblem, plantPayload, qty, qtyInput, receiveProblem, ticketsByVehicle, todayKpis, tripFormProblem, tripPayload, type TripForm } from '../../app/web/src/mixing/model';
 import { HaulPage } from '../../app/web/src/pages/HaulPage';
 import { MixingPage, SiteTicketsPage } from '../../app/web/src/pages/MixingPage';
 import { parseRoute } from '../../app/web/src/router';
@@ -163,5 +163,70 @@ describe('M16-4: màn hình', () => {
     const table = screen.getByRole('table', { name: 'Hóa đơn của hợp đồng trong tháng' });
     expect(within(table).getByText('Tính thêm quay đầu (giả lập)')).toBeInTheDocument();
     expect(within(table).getByText('125.025')).toBeInTheDocument();
+  });
+});
+
+describe('TT-UI-1: lập, sửa trạm trộn trên giao diện', () => {
+  const OPTIONS = {
+    loaiSanPham: [{ ma: 'BE_TONG_XI_MANG', ten: 'Bê tông xi măng' }],
+    kho: [{ id: 'k1', ma: 'KCTY-1', ten: 'Kho nguyên liệu giả lập' }],
+    may: [{ id: 'c1', ma: 'CAN-1', ten: 'Cân giả lập' }],
+    nguoi: [{ id: 'u1', hoTen: 'Trưởng trạm giả lập' }],
+  };
+  const PLANT = { id: 'pl1', ma: 'TRAM-GL', ten: 'Trạm giả lập', loaiSanPham: 'BE_TONG_XI_MANG', diaDiem: null, khoId: 'k1', canMayId: null, truongTramId: null, dangDung: true, soMeCanXuLy: 0 };
+
+  it('hàm thuần: thiếu mã, tên, loại, kho thì báo; lập mới gửi mã, sửa không gửi mã mà gửi đang dùng', () => {
+    const f = plantFormOf(null);
+    expect(plantFormProblem(f, true)).toBe('Phải ghi mã trạm.');
+    expect(plantFormProblem({ ...f, ma: 'T1', ten: 'Trạm' }, true)).toBe('Phải chọn loại sản phẩm.');
+    expect(plantFormProblem({ ...f, ma: 'T1', ten: 'Trạm', loaiSanPham: 'BE_TONG_XI_MANG' }, true)).toBe('Phải chọn kho nguyên liệu (kho công ty).');
+    const ok = { ...f, ma: ' T1 ', ten: ' Trạm ', loaiSanPham: 'BE_TONG_XI_MANG', khoId: 'k1' };
+    expect(plantFormProblem(ok, true)).toBeNull();
+    expect(plantPayload(ok, true)).toEqual({ ma: 'T1', ten: 'Trạm', loaiSanPham: 'BE_TONG_XI_MANG', diaDiem: null, khoId: 'k1', canMayId: null, truongTramId: null });
+    const edit = plantFormOf(PLANT);
+    expect(plantFormProblem({ ...edit, ma: '' }, false)).toBeNull();
+    expect(plantPayload({ ...edit, dangDung: false }, false)).not.toHaveProperty('ma');
+    expect(plantPayload({ ...edit, dangDung: false }, false)).toMatchObject({ dangDung: false, khoId: 'k1' });
+  });
+
+  it('chưa có trạm: trưởng trạm bấm "Lập trạm", chọn loại, kho công ty, cân, trưởng trạm rồi lưu', async () => {
+    const s = mockServer({ '/api/toi': STATION, '/api/tram-tron': [], '/api/tram-tron/lua-chon': OPTIONS, 'POST /api/tram-tron': { ...PLANT, id: 'pl2' } });
+    render(<MixingPage tab="hom-nay" />);
+    expect(await screen.findByText('Chưa có trạm trộn')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Lập trạm' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('option', { name: 'KCTY-1 – Kho nguyên liệu giả lập' });
+    expect(within(dialog).getByText('Phải ghi mã trạm.')).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/Mã trạm/), { target: { value: 'TRAM-02' } });
+    fireEvent.change(within(dialog).getByLabelText(/Tên trạm/), { target: { value: 'Trạm giả lập 2' } });
+    fireEvent.change(within(dialog).getByLabelText(/Loại sản phẩm/), { target: { value: 'BE_TONG_XI_MANG' } });
+    fireEvent.change(within(dialog).getByLabelText(/Kho nguyên liệu/), { target: { value: 'k1' } });
+    fireEvent.change(within(dialog).getByLabelText('Cân'), { target: { value: 'c1' } });
+    fireEvent.change(within(dialog).getByLabelText('Trưởng trạm'), { target: { value: 'u1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lập trạm' }));
+    await waitFor(() => expect(s.calls.some((c) => c.method === 'POST' && c.url === '/api/tram-tron')).toBe(true));
+    expect(bodyOf(s.calls.find((c) => c.method === 'POST')!)).toEqual({ ma: 'TRAM-02', ten: 'Trạm giả lập 2', loaiSanPham: 'BE_TONG_XI_MANG', diaDiem: null, khoId: 'k1', canMayId: 'c1', truongTramId: 'u1' });
+  });
+
+  it('sửa trạm: không đổi mã, bỏ "Đang dùng" thì gửi dangDung false; người chỉ xem không thấy nút', async () => {
+    const s = mockServer({ '/api/toi': STATION, '/api/tram-tron': [PLANT], '/api/tram-tron/lua-chon': OPTIONS, '/api/tram-tron/pl1/cap-phoi': [], '/api/vat-tu': [], '/api/may': [], '/api/du-an': [], 'PATCH /api/tram-tron/pl1': { ...PLANT, dangDung: false } });
+    render(<MixingPage tab="cap-phoi" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa trạm' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Mã trạm: TRAM-GL (không đổi được)')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByLabelText('Đang dùng'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(s.calls.some((c) => c.method === 'PATCH')).toBe(true));
+    const sent = bodyOf(s.calls.find((c) => c.method === 'PATCH')!);
+    expect(sent).toMatchObject({ ten: 'Trạm giả lập', khoId: 'k1', dangDung: false });
+    expect(sent).not.toHaveProperty('ma');
+  });
+
+  it('chỉ huy trưởng (chỉ xem trạm theo dự án) không thấy nút lập, sửa trạm', async () => {
+    const CHIEF = { id: 'u3', vaiTro: [{ vaiTro: 'CHI_HUY_TRUONG', duAnId: 'p1', quyen: ['TRAM_TRON_XEM'] }], quyenCapRieng: [] };
+    mockServer({ '/api/toi': CHIEF, '/api/tram-tron': [] });
+    render(<MixingPage tab="hom-nay" />);
+    expect(await screen.findByText('Chưa có trạm trộn')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Lập trạm' })).toBeNull());
   });
 });

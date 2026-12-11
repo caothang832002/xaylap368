@@ -145,6 +145,22 @@ describe.skipIf(!hasDatabase)('M16-1: trạm trộn qua API (PostgreSQL)', () =>
     expect(await t.prisma.auditLog.count({ where: { entityType: 'MixingPlant', entityId: plant.id } })).toBe(1);
   });
 
+  it('TT-UI-1: danh mục chọn khi lập trạm chỉ có kho công ty đang dùng, người nội bộ (mã, họ tên); chỉ người lập được trạm gọi được; sửa trạm, ngừng dùng', async () => {
+    const options = (await api(t.app, station).get('/tram-tron/lua-chon').expect(200)).body;
+    expect(options.loaiSanPham.map((k: { ma: string }) => k.ma)).toContain('BE_TONG_XI_MANG');
+    expect(options.kho.some((w: { id: string }) => w.id === companyWarehouseId)).toBe(true);
+    expect(options.kho.some((w: { id: string }) => w.id === projectWarehouseId)).toBe(false);
+    const me = options.nguoi.find((u: { id: string }) => u.id === station.id);
+    expect(me).toBeDefined();
+    expect(Object.keys(me).sort()).toEqual(['hoTen', 'id']);
+    await api(t.app, chief).get('/tram-tron/lua-chon').expect(403);
+    await api(t.app, legal).get('/tram-tron/lua-chon').expect(403);
+    const plant = await newPlant();
+    const updated = await call('patch', station, `/tram-tron/${plant.id}`, { ten: 'Trạm giả lập đã sửa', diaDiem: 'Bãi giả lập', truongTramId: station.id, dangDung: false }, 200);
+    expect(updated).toMatchObject({ ma: plant.ma, ten: 'Trạm giả lập đã sửa', diaDiem: 'Bãi giả lập', truongTramId: station.id, dangDung: false });
+    await call('patch', station, `/tram-tron/${plant.id}`, { khoId: projectWarehouseId }, 400);
+  });
+
   it('M16 số 1 (MIX-01): mẻ tự lấy phiên bản cấp phối hiệu lực tại thời điểm trộn; phiên bản đã duyệt không sửa; cấp phối chưa duyệt không dùng được', async () => {
     const plant = await newPlant();
     const body = designBody();

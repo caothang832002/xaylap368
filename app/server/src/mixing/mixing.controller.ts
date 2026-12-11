@@ -195,6 +195,28 @@ export class MixingController {
     return rows.map((p) => ({ ...this.plantView(p), soMeCanXuLy: openOf.get(p.id) ?? 0 }));
   }
 
+  /**
+   * TT-UI-1 (docs/51 mục M16.6): danh mục để chọn khi lập, sửa trạm — loại sản phẩm (cấu hình tramTron), kho công ty đang dùng, máy (cân),
+   * tài khoản nội bộ đang hoạt động (trưởng trạm, chỉ mã và họ tên). Chỉ người lập được trạm (TRAM_TRON_GHI toàn công ty) mới gọi được,
+   * để trưởng trạm không cần thêm quyền KHO_XEM hay NGUOI_DUNG_QUAN_LY. Khai báo trước `tram-tron/:id` để không bị bắt nhầm làm mã trạm.
+   */
+  @Get('tram-tron/lua-chon')
+  async plantOptions(@CurrentUser() me: UserContext) {
+    requirePermission(me, 'TRAM_TRON_GHI', null);
+    const [config, warehouses, machines, users] = await Promise.all([
+      mixingConfig(this.prisma),
+      this.prisma.warehouse.findMany({ where: { projectId: null, active: true }, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }),
+      this.prisma.machine.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } }),
+      this.prisma.user.findMany({ where: { active: true, external: false }, select: { id: true, fullName: true }, orderBy: { fullName: 'asc' } }),
+    ]);
+    return {
+      loaiSanPham: config.loaiSanPham,
+      kho: warehouses.map((w) => ({ id: w.id, ma: w.code, ten: w.name })),
+      may: machines.map((m) => ({ id: m.id, ma: m.code, ten: m.name })),
+      nguoi: users.map((u) => ({ id: u.id, hoTen: u.fullName })),
+    };
+  }
+
   @Get('tram-tron/:id')
   async plantDetail(@CurrentUser() me: UserContext, @Param('id') id: string) {
     this.requireView(me);
