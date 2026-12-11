@@ -1,6 +1,7 @@
 // AI-4 (docs/75 mục AI-4): cảnh báo đơn giá bất thường trên dòng đơn mua — cờ vàng, đỏ kèm số liệu so sánh và chứng từ gốc;
 // người duyệt ghi lý do chấp nhận. Chỉ là cảnh báo: không chặn lưu, trình, duyệt. Người không có quyền xem giá không mở được đơn mua
 // nên không thấy cờ (máy chủ kiểm).
+// AI-4c: thêm ghi chú cờ so với dòng BOQ (hợp đồng giao thầu, dự toán nội bộ) và giá tham khảo ở đề xuất vật tư.
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
@@ -69,6 +70,77 @@ export function PriceFlagNote({ orderId, lineId, flag, canAccept, onDone }: { or
         <ActionButton variant="chu" small action={async () => api.post(`/don-mua/${orderId}/dong/${lineId}/chap-nhan-gia`, { lyDo: askAcceptReason() })} onDone={onDone}>
           {flag.chapNhan ? 'Sửa lý do chấp nhận' : 'Ghi lý do chấp nhận giá'}
         </ActionButton>
+      )}
+    </div>
+  );
+}
+
+/**
+ * AI-4b, AI-4c (docs/75 mục AI-4): cờ so với đơn giá dòng BOQ — dòng giao thầu so dòng BOQ cha (`GET /phien-ban/:id/canh-bao-don-gia`),
+ * đơn giá nội bộ của dòng dự toán so dòng BOQ đã gắn (`canhBaoGia` của `GET /du-toan-chi-phi/:id`). Máy chủ tính cờ và chỉ trả cho người
+ * được xem giá.
+ */
+export interface EstimatePriceFlag {
+  muc: 'VANG' | 'DO' | null;
+  noiDung: string;
+  soVoiDuToan: { donGiaDuToan: string; lechPhanVan: number | null; muc: 'VANG' | 'DO' | null } | null;
+  dongBoq: { lineKey: string; ma: string | null; noiDung: string; hopDongId: string };
+  chapNhan: PriceFlag['chapNhan'];
+}
+
+/**
+ * Ghi chú cờ so với dòng BOQ. `acceptUrl`: đường dẫn ghi lý do chấp nhận khi chứng từ đang chờ duyệt, chờ ký (null thì không có nút;
+ * máy chủ còn kiểm đúng người duyệt).
+ */
+export function EstimateFlagNote({ flag, acceptUrl, onDone }: { flag: EstimatePriceFlag | null | undefined; acceptUrl: string | null; onDone: () => void }) {
+  if (!flag) return null;
+  return (
+    <div className="ui-chu-nho">
+      {flag.muc && <StatusBadge tone={flag.muc === 'DO' ? 'loi' : 'cho'}>{FLAG_LABEL[flag.muc]}</StatusBadge>} <span className={flag.muc ? undefined : 'ui-chu-phu'}>{flag.noiDung}</span>
+      {flag.soVoiDuToan && (
+        <div className="ui-chu-phu">
+          Dòng BOQ đem so: <a href={href(`hop-dong/${flag.dongBoq.hopDongId}/boq`)}>{flag.dongBoq.ma ? `${flag.dongBoq.ma} ` : ''}{flag.dongBoq.noiDung}</a> · đơn giá {formatMoney(flag.soVoiDuToan.donGiaDuToan)} đ
+        </div>
+      )}
+      {flag.chapNhan && (
+        <div className="ui-chu-phu">
+          Người duyệt đã chấp nhận ({FLAG_LABEL[flag.chapNhan.mucLucChapNhan as 'VANG' | 'DO'] ?? flag.chapNhan.mucLucChapNhan}, {formatDate(flag.chapNhan.luc)}): {flag.chapNhan.lyDo}
+        </div>
+      )}
+      {flag.muc && acceptUrl && (
+        <ActionButton variant="chu" small action={async () => api.post(acceptUrl, { lyDo: askAcceptReason() })} onDone={onDone}>
+          {flag.chapNhan ? 'Sửa lý do chấp nhận' : 'Ghi lý do chấp nhận giá'}
+        </ActionButton>
+      )}
+    </div>
+  );
+}
+
+/** AI-4b, AI-4c: giá tham khảo của dòng đề xuất vật tư (chưa có đơn giá nên không có cờ). Chỉ người xem được giá mua nhận được số liệu. */
+export interface ReferencePrice {
+  soLanMua: number;
+  trungVi: string | null;
+  noiDung: string;
+  chungTu: { donMuaId: string; soDonMua: string; ngay: string; donGia: string; projectId: string }[];
+}
+
+export function ReferencePriceNote({ price }: { price: ReferencePrice | null | undefined }) {
+  if (!price) return null;
+  return (
+    <div className="ui-chu-nho ui-chu-phu">
+      {price.trungVi !== null && <strong>Giá tham khảo {formatMoney(price.trungVi)} đ. </strong>}
+      {price.noiDung}
+      {price.chungTu.length > 0 && (
+        <details>
+          <summary>Các lần mua ({price.chungTu.length})</summary>
+          <ul>
+            {price.chungTu.map((s) => (
+              <li key={s.donMuaId}>
+                <a href={href(`du-an/${s.projectId}/kho/don-mua/${s.donMuaId}`)}>{s.soDonMua}</a> · {formatDate(s.ngay)} · {formatMoney(s.donGia)} đ
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

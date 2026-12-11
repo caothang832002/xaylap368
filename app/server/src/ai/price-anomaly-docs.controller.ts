@@ -113,7 +113,7 @@ export interface ReferencePriceView {
   /** Trung vị đơn giá (đồng); null khi chưa đủ số lần mua tối thiểu. */
   trungVi: bigint | null;
   noiDung: string;
-  chungTu: { donMuaId: string; soDonMua: string; ngay: Date; donGia: bigint }[];
+  chungTu: { donMuaId: string; soDonMua: string; ngay: Date; donGia: bigint; projectId: string }[];
 }
 
 /**
@@ -141,7 +141,7 @@ export async function requisitionReferencePrices(scoped: ScopedPrisma, prisma: P
       noiDung: median === null
         ? `Mới có ${samples.length} lần mua trong ${config.soThangSoSanh} tháng, cần ít nhất ${config.soLanMuaToiThieu} lần để tính giá tham khảo.`
         : `Giá tham khảo: trung vị ${samples.length} lần mua trong ${config.soThangSoSanh} tháng. Chỉ để tham khảo khi đặt mua.`,
-      chungTu: samples.map((s) => ({ donMuaId: s.order.id, soDonMua: s.order.number, ngay: s.order.date, donGia: s.unitCost })),
+      chungTu: samples.map((s) => ({ donMuaId: s.order.id, soDonMua: s.order.number, ngay: s.order.date, donGia: s.unitCost, projectId: s.projectId })),
     });
   }
   return out;

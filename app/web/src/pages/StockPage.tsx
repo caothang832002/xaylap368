@@ -71,7 +71,7 @@ import { requisitionScanId } from '../stock/doc-reader';
 import { SuppliersTab } from './StockSuppliers';
 import { ReimbursementsTab } from './StockReimbursements';
 import { BranchDecisionGate } from '../approvals/BranchDecision';
-import { PriceAnomalyConfigCard, PriceFlagNote } from '../stock/PriceFlag';
+import { PriceAnomalyConfigCard, PriceFlagNote, ReferencePriceNote } from '../stock/PriceFlag';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
 const HIDDEN_PRICE = 'không có quyền xem giá';
@@ -822,7 +822,11 @@ function RequisitionDetail({ id, projectId, onChange }: { id: string; projectId:
             <tbody>
               {r.dong.map((d) => (
                 <tr key={d.id}>
-                  <td>{d.tenVatTu}</td>
+                  <td>
+                    {d.tenVatTu}
+                    {/* AI-4c (docs/75 mục AI-4): giá tham khảo trung vị các lần mua, chỉ để tham khảo. */}
+                    <ReferencePriceNote price={d.giaThamKhao} />
+                  </td>
                   <td>{d.donVi}</td>
                   <td className="num">{formatQuantity(d.soLuong)}</td>
                   <td className="num">{formatQuantity(d.soLuongDuyet)}</td>

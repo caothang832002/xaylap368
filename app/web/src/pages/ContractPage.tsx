@@ -17,6 +17,7 @@ import { WipHandoverPanel } from './WipHandoverPage';
 import { AdvanceCreateForm, GuaranteeCreateForm } from './CreateForms';
 import { PaymentPeriods } from './PaymentListPage';
 import { ContractMappingWorkspace } from './SubcontractMappingPage';
+import { EstimateFlagNote, type EstimatePriceFlag } from '../stock/PriceFlag';
 
 interface Contract {
   id: string;
@@ -308,40 +309,55 @@ function BoqTab({ c }: { c: Contract }) {
                 Đang xem: {label(b.phienBan.kind)} {b.phienBan.number ?? b.phienBan.seq} (<Badge code={b.phienBan.status} />) · Tổng thành tiền:{' '}
                 {b.tong === null ? <span className="ui-chu-phu">không có quyền xem</span> : <><strong>{formatMoney(b.tong)}</strong> đồng</>}
               </p>
-              <Table>
-                  <thead>
-                    <tr>
-                      <th>Phần</th>
-                      <th>Mã hiệu</th>
-                      <th>Nội dung công việc</th>
-                      <th>Đơn vị</th>
-                      <th className="num">Khối lượng</th>
-                      <th className="num">Đơn giá</th>
-                      <th className="num">Thành tiền</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {b.dong.map((l) => (
-                      <tr key={l.id}>
-                        <td>{l.part.code}</td>
-                        <td>{l.code ?? ''}</td>
-                        <td className="ui-cot-rong">
-                          {l.description}
-                          {l.section && <div className="ui-chu-phu ui-chu-nho">{l.section}</div>}
-                        </td>
-                        <td>{l.unit ?? ''}</td>
-                        <td className="num">{formatQuantity(l.quantity)}</td>
-                        <td className="num">{l.daCheDonGia ? <span className="ui-chu-phu">không có quyền xem</span> : formatMoney(l.unitPrice)}</td>
-                        <td className="num">{l.daCheDonGia ? <span className="ui-chu-phu">không có quyền xem</span> : formatMoney(l.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
+              <BoqLinesTable c={c} version={b.phienBan} lines={b.dong} />
             </>
           )
         }
       </Status>
     </>
+  );
+}
+
+/**
+ * Bảng dòng BOQ của một phiên bản. AI-4c (docs/75 mục AI-4): hợp đồng giao thầu thì kèm cờ đơn giá dòng giao thầu so dòng BOQ cha
+ * (`GET /phien-ban/:id/canh-bao-don-gia`; máy chủ chỉ trả cờ cho người xem được đơn giá giao thầu); phiên bản chờ ký thì người duyệt phụ lục
+ * ghi lý do chấp nhận. Chỉ là cảnh báo, không chặn ký.
+ */
+function BoqLinesTable({ c, version, lines }: { c: Contract; version: Version; lines: BoqLine[] }) {
+  const isSub = c.direction === 'GIAO_THAU';
+  const flags = useLoad(() => (isSub ? api.get<{ dong: (EstimatePriceFlag & { dongId: string })[] }>(`/phien-ban/${version.id}/canh-bao-don-gia`) : Promise.resolve({ dong: [] })), [version.id, isSub]);
+  const byLine = new Map((flags.data?.dong ?? []).map((f) => [f.dongId, f]));
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <th>Phần</th>
+          <th>Mã hiệu</th>
+          <th>Nội dung công việc</th>
+          <th>Đơn vị</th>
+          <th className="num">Khối lượng</th>
+          <th className="num">Đơn giá</th>
+          <th className="num">Thành tiền</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((l) => (
+          <tr key={l.id}>
+            <td>{l.part.code}</td>
+            <td>{l.code ?? ''}</td>
+            <td className="ui-cot-rong">
+              {l.description}
+              {l.section && <div className="ui-chu-phu ui-chu-nho">{l.section}</div>}
+              <EstimateFlagNote flag={byLine.get(l.id)} acceptUrl={version.status === 'CHO_KY' ? `/phien-ban/${version.id}/dong/${l.id}/chap-nhan-gia` : null} onDone={flags.reload} />
+            </td>
+            <td>{l.unit ?? ''}</td>
+            <td className="num">{formatQuantity(l.quantity)}</td>
+            <td className="num">{l.daCheDonGia ? <span className="ui-chu-phu">không có quyền xem</span> : formatMoney(l.unitPrice)}</td>
+            <td className="num">{l.daCheDonGia ? <span className="ui-chu-phu">không có quyền xem</span> : formatMoney(l.amount)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
   );
 }
 
