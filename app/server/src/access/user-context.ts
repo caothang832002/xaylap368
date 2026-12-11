@@ -26,6 +26,8 @@ export interface UserContext {
   partnerId?: string | null;
   /** M8-6: cờ mở thêm theo dự án và hợp đồng của chính thầu phụ, nạp một lần cho mỗi yêu cầu (auth.guard.ts). Không có = tắt hết. */
   externalScope?: ExternalScope;
+  /** VC-4 (docs/74): đang dùng mã thông báo chỉ để cài xác thực hai lớp (auth.guard.ts). */
+  twoFactorSetupOnly?: boolean;
 }
 
 /** M8-6 (docs/46 mục M8): các phần việc mở thêm cho tài khoản ngoài, bật theo từng dự án; mặc định tắt. */

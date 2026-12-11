@@ -13,6 +13,8 @@ import { DossierTrailController } from './audit/dossier-trail.controller.js';
 import { AccessLogInterceptor, AccessLogService } from './access/access-log.service.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
+import { TwoFactorController, TwoFactorService } from './auth/two-factor.controller.js';
+import { TwoFactorMailer } from './auth/two-factor.js';
 import { BoqController } from './boq/boq.controller.js';
 import { AccountingController } from './cashflow/accounting.controller.js';
 import { CashController } from './cashflow/cash.controller.js';
@@ -235,6 +237,7 @@ import { WbsController } from './wbs/wbs.controller.js';
   controllers: [
     HealthController,
     AuthController,
+    TwoFactorController,
     UsersController,
     ExternalPortalController,
     SupplierPortalController, // M8-10: cổng nhà cung cấp — báo giá, đơn mua, lịch giao, kiểm nhận, hóa đơn khi bật cờ
@@ -449,6 +452,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     ChatPushJobsService, // M29-5: gửi thông báo đẩy (tắt khi chạy bài kiểm thử)
     ChatRetentionJobsService, // M29-11: xóa tin quá thời hạn lưu mỗi ngày (tắt khi chạy bài kiểm thử)
     InitialAdminBootstrap,
+    TwoFactorService, // VC-4: xác thực hai lớp
+    TwoFactorMailer, // VC-4: gửi mã qua email (chỉ khi có SMTP)
     TextExtractionJobsService, // M28-6: hàng đợi trích chữ chạy nền (30 giây), một việc một lúc
     EmbeddingJobsService, // M28-13: hàng đợi lập chỉ mục tìm theo nghĩa (1 phút), chỉ khi đã bật và đã cài tiến trình mô hình trên máy chủ
     DocRetentionJobsService, // M28-2: hằng ngày — tài liệu kho qua hạn lưu → DEN_HAN (không bao giờ tự xóa)
