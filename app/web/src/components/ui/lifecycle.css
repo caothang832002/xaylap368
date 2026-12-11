@@ -96,6 +96,16 @@
   min-width: 0;
 }
 
+/* Cột tóm tắt hẹp (240–320px): nhãn nằm trên, giá trị nằm dưới, để giá trị không bị ép thành cột chữ dọc. */
+.ui-du-an-trai .ui-thong-tin {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2px;
+}
+
+.ui-du-an-trai .ui-thong-tin dd {
+  margin-bottom: var(--kc-2);
+}
+
 .ui-lam-nhanh {
   display: flex;
   flex-direction: column;
