@@ -6281,6 +6281,84 @@ model DocumentTransmittalItem {
   @@index([documentId])
 }
 
+// ---------------------------------------------------------------- AI-1 (docs/75; PL-18 — CHUA-DOI-CHIEU): kho Văn bản kỹ thuật và hỏi đáp tiêu chuẩn
+// Văn bản (TCVN, QCVN, định mức, chỉ dẫn kỹ thuật) do 368 tự tải vào kho hồ sơ công ty (M28, phạm vi CONG_TY); kho mã không chứa văn bản nào.
+// Không khai quan hệ sang ProjectDocument (bảng có lọc phạm vi) để include không kéo dữ liệu; quyền xem đi qua src/doc-store/access.ts.
+
+/// AI-1: hiệu lực của văn bản kỹ thuật. Chỉ CON_HIEU_LUC được dùng để trả lời, trừ khi người hỏi chọn gồm cả văn bản hết hiệu lực.
+enum TechStandardValidity {
+  CON_HIEU_LUC
+  HET_HIEU_LUC
+  BI_THAY_THE
+}
+
+/// AI-1: một văn bản kỹ thuật gắn với một tài liệu kho hồ sơ công ty — số hiệu, tên, năm, hiệu lực, văn bản thay thế.
+model TechnicalStandard {
+  id             String               @id @default(uuid()) @db.Uuid
+  documentId     String               @unique @db.Uuid
+  /// Số hiệu, ví dụ "TCVN 0000:2000" (giả lập).
+  code           String
+  title          String
+  year           Int?
+  /// TCVN, QCVN, DINH_MUC, CHI_DAN_KY_THUAT, KHAC.
+  kind           String
+  validity       TechStandardValidity @default(CON_HIEU_LUC)
+  /// Số hiệu văn bản thay thế (khi BI_THAY_THE).
+  replacedBy     String?
+  /// DIEU_KHOAN (văn bản có "Điều N", khoản "1.") hoặc MUC_SO (tiêu chuẩn đánh số mục 5.2.1).
+  splitStyle     String?
+  /// Phiên bản tài liệu đã tách điều khoản lần gần nhất; trống = chưa tách (tệp chưa trích chữ xong).
+  splitVersionId String?              @db.Uuid
+  splitAt        DateTime?
+  clauseCount    Int                  @default(0)
+  createdById    String               @db.Uuid
+  updatedById    String?              @db.Uuid
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  clauses TechnicalStandardClause[]
+
+  @@index([validity])
+  @@index([code])
+}
+
+/// AI-1: một đoạn điều, khoản (hoặc mục) trên một trang — tách từ chữ theo trang (FileTextPage) của phiên bản mới nhất.
+/// Điều khoản kéo sang trang sau thành đoạn mới cùng số điều, khoản để trích dẫn đúng trang.
+model TechnicalStandardClause {
+  id          String   @id @default(uuid()) @db.Uuid
+  standardId  String   @db.Uuid
+  seq         Int
+  /// Số điều (DIEU_KHOAN) hoặc số mục (MUC_SO); trống = phần trước điều, mục đầu tiên.
+  article     String?
+  /// Số khoản trong điều (chỉ DIEU_KHOAN).
+  clause      String?
+  heading     String?
+  pageNumber  Int
+  text        String
+  textFolded  String
+  createdAt   DateTime @default(now())
+
+  standard TechnicalStandard @relation(fields: [standardId], references: [id], onDelete: Cascade)
+
+  @@unique([standardId, seq])
+}
+
+/// AI-1: vết hỏi đáp tiêu chuẩn — câu hỏi, có gồm văn bản hết hiệu lực không, các đoạn đã trích. Xóa theo yêu cầu xóa dữ liệu cá nhân của người hỏi.
+model TechnicalStandardQuery {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  question       String
+  includeExpired Boolean  @default(false)
+  /// TRICH_NGUYEN_VAN (bản mặc định trong máy chủ, không gọi ra ngoài).
+  provider       String
+  resultCount    Int
+  /// Văn bản, điều, khoản, trang đã trích (tối đa 20).
+  cited          Json
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
 // ---------------------------------------------------------------- M28-3 (docs/61 mục 3.4, 3.5, 4.5; PL-72 CHUA-DOI-CHIEU): văn thư — sổ và mục sổ
 // Sổ và mục sổ có projectId tùy chọn (sổ công ty, đơn vị không có dự án): miễn lớp lọc chung, bộ điều khiển src/correspondence tự kiểm quyền.
 // Không khai quan hệ sang Project, OrgUnit, ProjectDocument, Contract, Partner (như DocumentDisposalRequest) để include không kéo dữ liệu dự án.

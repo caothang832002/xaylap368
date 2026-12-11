@@ -184,6 +184,7 @@ import { CorrespondenceProcessingController } from './correspondence/processing.
 import { DocDisposalController } from './doc-store/disposal.controller.js';
 import { DocShareController } from './doc-store/share.controller.js';
 import { DocTransmittalController } from './doc-store/transmittal.controller.js';
+import { TechnicalStandardsController } from './doc-store/standards/standards.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
 import { ProjectTemplatesController } from './projects/templates.controller.js';
@@ -247,6 +248,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     TextExtractController, // M28-6: trích chữ, nhận dạng chữ, bản nháp thông tin của tài liệu kho
     DocShareController, // M28-8: chia sẻ tài liệu kho có hạn cho tài khoản ngoài, nhật ký mở
     DocTransmittalController, // VC-3: phiếu chuyển giao tài liệu cho bên ngoài, bên nhận xác nhận đã nhận
+    TechnicalStandardsController, // AI-1 (docs/75): kho Văn bản kỹ thuật, hỏi đáp tiêu chuẩn chỉ trích nguyên văn từ văn bản trong kho
     SemanticSearchController, // M28-13: trạng thái chỉ mục tìm theo nghĩa, chạy hàng đợi bằng tay (quản trị kho)
     DocSearchController, // M28-7: tìm hồ sơ — tìm toàn văn có/không dấu, tìm bằng lời (MAU_CAU), lọc quyền trong câu truy vấn, nhật ký tìm
     DocStoreController, // M28-1: kho hồ sơ toàn công ty — phạm vi, cây mẫu, ba lớp quyền xem, chỉ định người xem
