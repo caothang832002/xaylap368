@@ -29,3 +29,15 @@ Kho hồ sơ có phân quyền, chia sẻ có hạn, nhật ký ai xem gì (M28)
 | VC-8 | So sánh hai phiên bản mô hình IFC: cấu kiện thêm, bớt, đổi kích thước hoặc thuộc tính | Biết bản thiết kế mới đổi gì |
 
 Không làm: bộ cài thêm cho Revit, AutoCAD; chạy trên SharePoint (368 chưa dùng); đọc tệp RVT (định dạng đóng, cần giấy phép).
+
+## VC-4c. Ghi nhớ máy quen khi đăng nhập hai lớp (chủ dự án duyệt 11/12/2026)
+
+Mục đích: người dùng hai lớp không phải nhập mã mỗi ngày trên máy, điện thoại quen của mình.
+- Bước nhập mã có ô "Ghi nhớ máy này 30 ngày", mặc định không chọn. Không hiện ô này khi đăng nhập bằng mã khôi phục.
+- Chọn ô và nhập mã đúng: máy chủ tạo thẻ thiết bị ngẫu nhiên (32 byte), chỉ lưu băm SHA-256 kèm người dùng, tên máy rút gọn từ trình duyệt (ví dụ "Chrome trên Windows"), ngày ghi nhớ, lần dùng cuối, hạn. Trình duyệt giữ thẻ (khóa `xaylap368.may-quen`, bọc try/catch) và gửi kèm lần đăng nhập sau.
+- Đăng nhập: mật khẩu đúng và thẻ hợp lệ, đúng người, còn hạn thì bỏ qua bước hai; nhật ký truy cập ghi "bỏ qua bước hai nhờ máy đã ghi nhớ". Thẻ sai hoặc hết hạn thì hỏi mã như thường, không báo lý do.
+- Thẻ hết hiệu lực khi: quá hạn; người dùng đổi mật khẩu; tắt hoặc cài lại hai lớp; tạo lại mã khôi phục; quản trị bấm Đặt lại; người dùng xóa máy đó hoặc bấm "Quên mọi máy" trong trang Bảo mật tài khoản; quản trị bấm "Xóa máy đã ghi nhớ" của người đó.
+- Cấu hình `xacThucHaiLop.soNgayGhiNhoMay`: mặc định 30, cho 0–90; 0 là tắt hẳn ô ghi nhớ. Tối đa 10 máy mỗi người, quá thì bỏ máy dùng lâu nhất.
+- Trang Bảo mật tài khoản: danh sách máy đã ghi nhớ (tên máy, ngày ghi nhớ, lần dùng cuối), nút xóa từng máy, nút "Quên mọi máy". Quản trị → danh sách hai lớp: cột số máy đã ghi nhớ, nút xóa.
+- Bảng kê dữ liệu cá nhân thêm tên máy và thời điểm dùng. Kiểm thử máy chủ cho từng trường hợp hết hiệu lực ở trên và giao diện.
+
