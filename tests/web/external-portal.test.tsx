@@ -219,7 +219,8 @@ describe('M8-7: khung ứng dụng và trang tài khoản', () => {
     fireEvent.change(field('Nhập lại mật khẩu mới'), { target: { value: 'mat-khau-khac-gl' } });
     fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
     expect(await screen.findByText('Hai lần nhập mật khẩu mới không giống nhau.')).toBeInTheDocument();
-    expect(calls).toHaveLength(0); // sai tại chỗ thì chưa gọi máy chủ
+    // VC-4b: thẻ Xác thực hai lớp tự đọc trạng thái (GET /toi/hai-lop); ngoài lệnh đó, sai tại chỗ thì chưa gọi máy chủ.
+    expect(calls.filter((c) => c.url !== '/api/toi/hai-lop')).toHaveLength(0);
     fireEvent.change(field('Nhập lại mật khẩu mới'), { target: { value: 'mat-khau-moi-gl' } });
     fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
     expect(await screen.findByText('Mật khẩu cũ không đúng.')).toBeInTheDocument();
@@ -227,7 +228,7 @@ describe('M8-7: khung ứng dụng và trang tài khoản', () => {
     fireEvent.change(field('Mật khẩu đang dùng'), { target: { value: 'mat-khau-cu-gl' } });
     fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
     expect(await screen.findByText(/Đã đổi mật khẩu/)).toBeInTheDocument();
-    expect(JSON.parse(String(calls.at(-1)!.body))).toEqual({ matKhauCu: 'mat-khau-cu-gl', matKhauMoi: 'mat-khau-moi-gl' });
+    expect(JSON.parse(String(calls.filter((c) => c.url === '/api/toi/doi-mat-khau').at(-1)!.body))).toEqual({ matKhauCu: 'mat-khau-cu-gl', matKhauMoi: 'mat-khau-moi-gl' });
     expect(field('Mật khẩu mới').value).toBe('');
   });
 });

@@ -893,3 +893,18 @@ a.bo-cuc-menu-muc.active:hover {
   flex-direction: column;
   align-items: center;
 }
+
+/* VC-4b (docs/74): trang cài xác thực hai lớp bắt buộc — một cột, rộng hơn khung đăng nhập để có chỗ cho mã QR. */
+.dang-nhap.dang-nhap-mot-cot {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dang-nhap-mot-cot .dang-nhap-khung {
+  max-width: 640px;
+}
+
+.dang-nhap-mot-cot .dang-nhap-khung h1 {
+  font-size: var(--co-tieu-de-1);
+  font-weight: 700;
+  color: var(--chu);
+}
