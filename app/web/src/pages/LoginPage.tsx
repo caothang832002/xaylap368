@@ -1,7 +1,11 @@
 // GD-1 (docs/60 mục 4): trang đăng nhập — nửa trái hình minh họa công trình cầu đường (tự vẽ), nửa phải khung đăng nhập có
 // biểu trưng; trên điện thoại chỉ còn khung đăng nhập. Chế độ thử thì ghi rõ "Bản chạy thử — dữ liệu giả".
+// VC-4b (docs/74): đã bật hai lớp thì sau mật khẩu hiện bước nhập mã; bắt buộc mà chưa cài (`canCaiHaiLop`) thì giữ mã thông báo tạm
+// và đặt cờ để App đưa thẳng vào trang cài.
 import { useState, type ReactNode } from 'react';
 import { api, setToken } from '../api';
+import { isChallenge, setSetupPending, type LoginChallenge, type LoginResult } from '../auth/two-factor-model';
+import { TwoFactorLoginStep } from '../auth/TwoFactor';
 import { BRAND, isTrialMode } from '../brand';
 import { errorText } from '../components/common';
 import { Button, Notice, TextInput } from '../components/ui';
@@ -13,6 +17,7 @@ export function LoginPage({ onLoggedIn, footer, trial = isTrialMode() }: { onLog
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<LoginChallenge | null>(null);
 
   return (
     <div className="dang-nhap">
@@ -29,30 +34,53 @@ export function LoginPage({ onLoggedIn, footer, trial = isTrialMode() }: { onLog
           {BRAND.name} — {BRAND.product}
         </h1>
         {trial && <p className="dang-nhap-ban-thu">Bản chạy thử — dữ liệu giả</p>}
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError(null);
-            try {
-              const res = await api.post<{ token: string }>('/dang-nhap', { tenDangNhap: username, matKhau: password });
-              setToken(res.token);
+        {challenge ? (
+          <TwoFactorLoginStep
+            challenge={challenge}
+            onDone={(token) => {
+              setSetupPending(false);
+              setToken(token);
               onLoggedIn();
-            } catch (err) {
-              setError(errorText(err));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <h2>Đăng nhập</h2>
-          <TextInput label="Tên đăng nhập" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
-          <TextInput label="Mật khẩu" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          {error && <Notice tone="loi">{error}</Notice>}
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
-          </Button>
-        </form>
+            }}
+            onCancel={() => {
+              setChallenge(null);
+              setPassword('');
+            }}
+          />
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setError(null);
+              try {
+                const res = await api.post<LoginResult>('/dang-nhap', {
+                  tenDangNhap: username,
+                  matKhau: password,
+                });
+                if (isChallenge(res)) {
+                  setChallenge(res);
+                  return;
+                }
+                setSetupPending(res.canCaiHaiLop === true);
+                setToken(res.token);
+                onLoggedIn();
+              } catch (err) {
+                setError(errorText(err));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <h2>Đăng nhập</h2>
+            <TextInput label="Tên đăng nhập" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+            <TextInput label="Mật khẩu" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            {error && <Notice tone="loi">{error}</Notice>}
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            </Button>
+          </form>
+        )}
         {footer && <div className="dang-nhap-chan">{footer}</div>}
       </main>
     </div>

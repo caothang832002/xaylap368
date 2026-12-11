@@ -9,7 +9,7 @@ import { parseInput } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CurrentUser, Public } from './auth.guard.js';
 import { hashPassword, verifyPassword } from './password.js';
-import { issueToken } from './token.js';
+import { TwoFactorService } from './two-factor.controller.js';
 
 const LoginInput = z.object({ tenDangNhap: z.string().min(1), matKhau: z.string().min(1) });
 const ChangePasswordInput = z.object({ matKhauCu: z.string().min(1), matKhauMoi: z.string().min(8, 'Mật khẩu mới tối thiểu 8 ký tự.') });
@@ -42,6 +42,7 @@ export class AuthController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accessLog: AccessLogService,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   @Public()
@@ -57,8 +58,11 @@ export class AuthController {
       await this.accessLog.record({ kind: 'DANG_NHAP_THAT_BAI', userId: user?.id ?? null, username: input.tenDangNhap.slice(0, 64), method: 'POST', path: '/api/dang-nhap', detail: { lyDo } });
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không đúng.');
     }
-    await this.accessLog.record({ kind: 'DANG_NHAP', userId: user.id, username: user.username, method: 'POST', path: '/api/dang-nhap', detail: user.external ? { taiKhoanNgoai: true } : undefined });
-    return { token: issueToken(user.id), nguoiDung: { id: user.id, hoTen: user.fullName } };
+    // VC-4 (docs/74): đã bật hai lớp thì chưa cấp mã thông báo, trả lượt hỏi mã; dòng DANG_NHAP ghi khi nhập đúng mã lớp hai.
+    const result = await this.twoFactor.afterPassword(user);
+    if ('canMaHaiLop' in result) return result;
+    await this.accessLog.record({ kind: 'DANG_NHAP', userId: user.id, username: user.username, method: 'POST', path: '/api/dang-nhap', detail: user.external || 'canCaiHaiLop' in result ? { ...(user.external ? { taiKhoanNgoai: true } : {}), ...('canCaiHaiLop' in result ? { canCaiHaiLop: true } : {}) } : undefined });
+    return result;
   }
 
   /**

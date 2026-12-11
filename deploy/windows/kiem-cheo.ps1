@@ -58,7 +58,7 @@ function KiemCheo {
   $ma = $chon.Ma; $nhanh = $chon.Nhanh
   Ghi "Kiem cheo: $Toi kiem nhanh $nhanh"
 
-  # 2. Đưa nhánh lên trên main mới nhất; xung đột thì để luồng A (Claude) xử lý.
+  # 2. Đưa nhánh lên trên main mới nhất; xung đột thì làn đang kiểm tự gỡ (từ 11/12/2026).
   # Kho riêng của làn chưa đặt tên người ghi nên git rebase báo lỗi "Please tell me who you are" (sửa 03/12).
   git config user.name "Kiem cheo ($Toi)"; git config user.email 'kiem-cheo@xaylap368.invalid'
   git fetch -q origin "+refs/heads/${nhanh}:refs/remotes/origin/$nhanh" 2>&1 | Out-Null
@@ -66,19 +66,49 @@ function KiemCheo {
   $raRebase = @(git rebase -q origin/main 2>&1)
   $okRebase = ($LASTEXITCODE -eq 0)
   $raRebase | Add-Content $chiTiet
+  $ketQua = $null; $lyDo = ''
   if (-not $okRebase) {
     git rebase --abort 2>&1 | Out-Null
-    $dau = ($raRebase | Where-Object { "$_".Trim() } | Select-Object -First 1)
-    Ghi "Kiem cheo ${ma}: khong dua len main duoc ($dau), de Claude kiem."
-    git checkout -q -f main 2>&1 | Out-Null; git reset -q --hard origin/main
-    return $false
+    # 11/12/2026 (chủ dự án duyệt): xung đột không đẩy về Claude nữa vì nhánh nằm chờ nhiều giờ. Gộp main mới nhất vào
+    # nhánh; AI của làn đang kiểm gỡ xung đột (giữ thay đổi của cả hai phía), rồi typecheck và toàn bộ kiểm thử quyết định.
+    # Không gỡ được thì ghi không đạt để làn kia làm lại trên main mới nhất.
+    git checkout -q -f -B kiem-cheo "origin/$nhanh" 2>&1 | Out-Null
+    @(git merge -q --no-edit origin/main 2>&1) | Add-Content $chiTiet
+    if ($LASTEXITCODE -ne 0) {
+      $xd = @(git diff --name-only --diff-filter=U)
+      $xdCam = @($xd | Where-Object { $_ -match '^(deploy/|\.github/|docs/01-hang-doi-viec\.md$|docs/(4[0-9]|5[0-9]|6[0-9])-)' })
+      $daGo = $false
+      if ($xd.Count -and -not $xdCam.Count) {
+        Ghi "Kiem cheo ${ma}: xung dot voi main o $($xd -join ', '), $Toi tu go."
+        $nvXd = @"
+Bạn là người KIỂM CHÉO ($Toi) của dự án phần mềm quản trị Công ty Cổ phần Xây lắp 368. Thư mục hiện tại là kho mã, đang gộp main mới nhất vào nhánh $nhanh (việc $ma) và có xung đột. Không có người trực, không hỏi lại.
+Chỉ làm một việc: gỡ xung đột trong đúng các tệp sau: $($xd -join ', ').
+Quy tắc: giữ thay đổi của CẢ HAI phía (thường là cả hai cùng thêm mục menu, đường dẫn trang, mô-đun, bài kiểm thử: giữ đủ cả hai, đúng thứ tự hợp lý). Không bỏ phần nào của main. Không sửa gì khác ngoài chỗ xung đột. Xóa hết dấu <<<<<<<, =======, >>>>>>>.
+Xong thì chạy git add cho từng tệp trên. CẤM git commit, git push, đổi nhánh, sửa tệp khác.
+"@
+        $tepNvXd = Join-Path (Get-Location) '.kiem-cheo-go-xung-dot.md'
+        [IO.File]::WriteAllText($tepNvXd, $nvXd, $utf8)
+        & $GoiAI $tepNvXd | Out-Null
+        Remove-Item $tepNvXd -ErrorAction SilentlyContinue
+        $conXd = @(git diff --name-only --diff-filter=U)
+        $conDau = @(git grep -l -E '^(<<<<<<<|>>>>>>>) ' -- $xd 2>$null)
+        if (-not $conXd.Count -and -not $conDau.Count) {
+          git -c core.editor=true commit -q --no-edit 2>&1 | Add-Content $chiTiet
+          $daGo = ($LASTEXITCODE -eq 0)
+        }
+      }
+      if (-not $daGo) {
+        git merge --abort 2>&1 | Out-Null
+        $ketQua = 'KHONG-DAT'
+        $lyDo = "xung đột với main mới nhất ở $($xd -join ', ') chưa gỡ được; làm lại việc trên main mới nhất"
+      }
+    }
   }
 
   # 3. Vùng cấm: tệp này tự kiểm, không cần AI.
   $tep = @(git diff --name-only origin/main...HEAD)
   $cam = @($tep | Where-Object { $_ -match '^(deploy/|\.github/|docs/01-hang-doi-viec\.md$|docs/(4[0-9]|5[0-9]|6[0-9])-)' })
-  $ketQua = $null; $lyDo = ''
-  if ($cam.Count) { $ketQua = 'KHONG-DAT'; $lyDo = "sửa vùng cấm ($($cam -join ', '))" }
+  if (-not $ketQua -and $cam.Count) { $ketQua = 'KHONG-DAT'; $lyDo = "sửa vùng cấm ($($cam -join ', '))" }
 
   # 4. Typecheck và toàn bộ kiểm thử trên cơ sở dữ liệu kiểm thử riêng.
   if (-not $ketQua) {

@@ -13,6 +13,8 @@ import { DossierTrailController } from './audit/dossier-trail.controller.js';
 import { AccessLogInterceptor, AccessLogService } from './access/access-log.service.js';
 import { AuthController, InitialAdminBootstrap } from './auth/auth.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
+import { TwoFactorController, TwoFactorService } from './auth/two-factor.controller.js';
+import { TwoFactorMailer } from './auth/two-factor.js';
 import { BoqController } from './boq/boq.controller.js';
 import { AccountingController } from './cashflow/accounting.controller.js';
 import { CashController } from './cashflow/cash.controller.js';
@@ -82,6 +84,7 @@ import { EquipmentController } from './deadlines/equipment.controller.js';
 import { InsuranceController } from './deadlines/insurance.controller.js';
 import { WarrantyController } from './deadlines/warranty.controller.js';
 import { SubmittalsController } from './fieldwork/submittals.controller.js';
+import { TechnicalDashboardController } from './fieldwork/technical-dashboard.controller.js';
 import { PaymentDossierController } from './payments/payment-dossier.controller.js';
 import { DossierReadinessController } from './payments/dossier-readiness.controller.js';
 import { PaymentsController } from './payments/payments.controller.js';
@@ -89,6 +92,7 @@ import { PaymentChangesController } from './payments/payment-changes.controller.
 import { PaymentWorkflowController } from './payments/payment-workflow.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
+import { PriceAnomalyController } from './ai/price-anomaly.js';
 import { TeamReimbursementsController } from './purchasing/team-reimbursements.controller.js';
 import { OpeningBalancesController } from './projects/opening-balances.controller.js';
 import { QuotationsController } from './purchasing/quotations.controller.js';
@@ -184,6 +188,7 @@ import { CorrespondenceProcessingController } from './correspondence/processing.
 import { DocDisposalController } from './doc-store/disposal.controller.js';
 import { DocShareController } from './doc-store/share.controller.js';
 import { DocTransmittalController } from './doc-store/transmittal.controller.js';
+import { TechnicalStandardsController } from './doc-store/standards/standards.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectSetupController } from './projects/setup.controller.js';
 import { ProjectTemplatesController } from './projects/templates.controller.js';
@@ -234,6 +239,7 @@ import { WbsController } from './wbs/wbs.controller.js';
   controllers: [
     HealthController,
     AuthController,
+    TwoFactorController,
     UsersController,
     ExternalPortalController,
     SupplierPortalController, // M8-10: cổng nhà cung cấp — báo giá, đơn mua, lịch giao, kiểm nhận, hóa đơn khi bật cờ
@@ -247,6 +253,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     TextExtractController, // M28-6: trích chữ, nhận dạng chữ, bản nháp thông tin của tài liệu kho
     DocShareController, // M28-8: chia sẻ tài liệu kho có hạn cho tài khoản ngoài, nhật ký mở
     DocTransmittalController, // VC-3: phiếu chuyển giao tài liệu cho bên ngoài, bên nhận xác nhận đã nhận
+    TechnicalStandardsController, // AI-1 (docs/75): kho Văn bản kỹ thuật, hỏi đáp tiêu chuẩn chỉ trích nguyên văn từ văn bản trong kho
     SemanticSearchController, // M28-13: trạng thái chỉ mục tìm theo nghĩa, chạy hàng đợi bằng tay (quản trị kho)
     DocSearchController, // M28-7: tìm hồ sơ — tìm toàn văn có/không dấu, tìm bằng lời (MAU_CAU), lọc quyền trong câu truy vấn, nhật ký tìm
     DocStoreController, // M28-1: kho hồ sơ toàn công ty — phạm vi, cây mẫu, ba lớp quyền xem, chỉ định người xem
@@ -322,6 +329,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     EInvoiceController, // PL-66: nhập XML hóa đơn điện tử đầu vào, xem trước rồi mới lưu
     DeliveryNotesController,
     PurchaseOrdersController,
+    PriceAnomalyController,
     TeamReimbursementsController,
     OpeningBalancesController, // M32-16: số liệu đầu kỳ
     DeliveryPlansController, // M8-10: phòng vật tư xử lý lịch giao nhà cung cấp đề xuất
@@ -339,6 +347,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SubmittalsController,
     RfisController,
     SiteIssuesController,
+    TechnicalDashboardController, // VC-5 (docs/74): bảng điều hành hồ sơ kỹ thuật (tồn tại, RFI, đề trình)
     PartyStatusController, // M27-3: trạng thái theo từng bên — sinh khi tạo, cập nhật bên mình, ghi nhận hộ, cấu hình dự án
     CompletionController,
     CompletionExportController,
@@ -447,6 +456,8 @@ import { WbsController } from './wbs/wbs.controller.js';
     ChatPushJobsService, // M29-5: gửi thông báo đẩy (tắt khi chạy bài kiểm thử)
     ChatRetentionJobsService, // M29-11: xóa tin quá thời hạn lưu mỗi ngày (tắt khi chạy bài kiểm thử)
     InitialAdminBootstrap,
+    TwoFactorService, // VC-4: xác thực hai lớp
+    TwoFactorMailer, // VC-4: gửi mã qua email (chỉ khi có SMTP)
     TextExtractionJobsService, // M28-6: hàng đợi trích chữ chạy nền (30 giây), một việc một lúc
     EmbeddingJobsService, // M28-13: hàng đợi lập chỉ mục tìm theo nghĩa (1 phút), chỉ khi đã bật và đã cài tiến trình mô hình trên máy chủ
     DocRetentionJobsService, // M28-2: hằng ngày — tài liệu kho qua hạn lưu → DEN_HAN (không bao giờ tự xóa)

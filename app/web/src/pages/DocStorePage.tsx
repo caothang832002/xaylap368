@@ -22,6 +22,7 @@ import { DocStoreDetail } from './DocStoreDetail';
 import { FileNameHint, renamedFile } from '../files/FileNameHint';
 import { namingNoticeText, type FileNameCheck } from '../../../server/src/completion/file-naming';
 import { TRANSMITTAL_PATH } from '../docstore/transmittal-model';
+import { STANDARDS_PATH } from '../docstore/standards-model';
 
 const levelStyle = (cap: number) => ({ '--cap': cap }) as CSSProperties;
 
@@ -500,6 +501,8 @@ export function DocStorePage({ pham, donViId, folderId, documentId }: { pham: 'c
     { id: 'kho', label: 'Tài liệu', href: href(storePath(activePham, activeUnit)) },
     ...(canManage ? [{ id: 'den-han', label: 'Đến hạn lưu trữ', href: href(DUE_PATH) }] : []),
     // VC-3b: phiếu chuyển giao tài liệu cho bên ngoài (người lập, người có quyền chia sẻ ra ngoài; máy chủ lọc).
+    // AI-1b (docs/75): văn bản kỹ thuật và hỏi đáp tiêu chuẩn — mọi người xem được kho (máy chủ lọc văn bản theo quyền xem tài liệu).
+    { id: 'van-ban', label: 'Văn bản kỹ thuật', href: href(STANDARDS_PATH) },
     ...(canShare || canManage ? [{ id: 'phieu', label: 'Phiếu chuyển giao', href: href(TRANSMITTAL_PATH) }] : []),
   ];
 

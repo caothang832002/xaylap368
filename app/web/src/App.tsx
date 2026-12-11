@@ -48,11 +48,15 @@ import { SafetyPage } from './pages/SafetyPage';
 import { QualityPage } from './pages/QualityPage';
 import { MyToolsPage, ToolsPage } from './pages/ToolsPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
+import { TechnicalDashboardPage } from './pages/TechnicalDashboardPage';
 import { DossierReadinessPage } from './pages/DossierReadinessPage';
 import { DossierTrailPage } from './pages/DossierTrailPage';
 import { PhotoAlbumDetailPage, PhotoAlbumProjectPage, SharedAlbumPage } from './pages/PhotoAlbumPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
+import { TwoFactorRequiredPage } from './auth/TwoFactor';
+import { isSetupPending, setSetupPending } from './auth/two-factor-model';
+import { StandardsPage } from './pages/StandardsPage';
 import { DispatchPage } from './pages/DispatchPage';
 import { HaulPage } from './pages/HaulPage';
 import { MixingPage, SiteTicketsPage } from './pages/MixingPage';
@@ -149,6 +153,8 @@ export function ServerStatus({ loadHealth = fetchHealth }: { loadHealth?: typeof
 
 export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHealth }) {
   const [loggedIn, setLoggedIn] = useState(() => getToken() !== null);
+  // VC-4b (docs/74): đăng nhập trả `canCaiHaiLop` — mã thông báo tạm chỉ gọi được các đường cài hai lớp, nên chỉ vẽ trang cài.
+  const [setupOnly, setSetupOnly] = useState(() => getToken() !== null && isSetupPending());
   const [me, setMe] = useState<(Me & { hoTen: string }) | null>(null);
   // M8-7: đã hỏi xong máy chủ "tôi là ai" chưa — trang dự án, trang hợp đồng chờ biết rồi mới chọn bản đầy đủ hay bản rút gọn.
   const [meKnown, setMeKnown] = useState(false);
@@ -160,20 +166,22 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setToken(null);
+      setSetupPending(false);
+      setSetupOnly(false);
       setLoggedIn(false);
     });
     return () => setUnauthorizedHandler(null);
   }, []);
 
   useEffect(() => {
-    if (!loggedIn) return;
+    if (!loggedIn || setupOnly) return;
     setMeKnown(false);
     api
       .get<Me & { hoTen: string }>('/toi')
       .then(setMe)
       .catch(() => setMe(null))
       .finally(() => setMeKnown(true));
-  }, [loggedIn]);
+  }, [loggedIn, setupOnly]);
 
   // M26-2 (docs/58 mục C.1): sau đăng nhập, địa chỉ trống thì người nội bộ vào trang đầu đã lưu (mặc định Hôm nay).
   // Tài khoản ngoài giữ trang dự án rút gọn. Không đọc được trang đầu thì vẫn vào Hôm nay.
@@ -214,7 +222,38 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   }, [loggedIn, meKnown, external, openedProject]);
 
   if (!loggedIn) {
-    return <LoginPage onLoggedIn={() => setLoggedIn(true)} footer={<ServerStatus loadHealth={loadHealth} />} />;
+    return (
+      <LoginPage
+        onLoggedIn={() => {
+          setSetupOnly(isSetupPending());
+          setLoggedIn(true);
+        }}
+        footer={<ServerStatus loadHealth={loadHealth} />}
+      />
+    );
+  }
+
+  if (setupOnly) {
+    return (
+      <TwoFactorRequiredPage
+        onFinished={(token) => {
+          setSetupPending(false);
+          // Mã thông báo tạm đổi sang mã đầy đủ; máy chủ không trả thì đăng nhập lại.
+          if (token) setToken(token);
+          else {
+            setToken(null);
+            setLoggedIn(false);
+          }
+          setSetupOnly(false);
+        }}
+        onLogout={() => {
+          setToken(null);
+          setSetupPending(false);
+          setSetupOnly(false);
+          setLoggedIn(false);
+        }}
+      />
+    );
   }
 
   // M8-8: mọi trang ngoài bốn trang chung chờ biết loại tài khoản rồi mới vẽ, để tài khoản ngoài không gọi nhầm đường dẫn chỉ mở
@@ -233,6 +272,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       footer={<ServerStatus loadHealth={loadHealth} />}
       onLogout={() => {
         setToken(null);
+        setSetupPending(false);
         // Danh mục lưu trong máy để dùng khi mất mạng: xóa khi đăng xuất. Nháp nhật ký chưa gửi thì giữ lại cho người lập.
         clearCachedLists();
         setMe(null);
@@ -306,6 +346,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'kho-du-an' && page && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}
       {route.page === 'hien-truong-du-an' && page && <FieldworkProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} external={external} />}
+      {/* VC-5 (docs/74): bảng điều hành hồ sơ kỹ thuật (tài khoản ngoài bị chặn bởi `page`; máy chủ chặn lần nữa). */}
+      {route.page === 'bang-dieu-hanh-ky-thuat' && page && <TechnicalDashboardPage initialProjectId={route.projectId} />}
       {/* M24-6: camera của dự án — Tổng quan, Ảnh tiến độ (tài khoản ngoài không xem). */}
       {route.page === 'camera-du-an' && page && <CameraProjectPage projectId={route.id} tab={route.tab} sub={route.sub} />}
       {route.page === 'ho-so-du-an' && page && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
@@ -325,6 +367,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'kho-ho-so' && page && <DocStorePage pham={route.pham} donViId={route.donViId} folderId={route.folderId} documentId={route.documentId} />}
       {/* VC-3b: phiếu chuyển giao tài liệu — trong công ty và tài khoản ngoài nhận phiếu. */}
       {route.page === 'phieu-chuyen-giao' && page && <TransmittalPage id={route.id} />}
+      {/* AI-1b (docs/75): văn bản kỹ thuật và hỏi đáp tiêu chuẩn (tài khoản ngoài bị chặn bởi `page`; máy chủ chặn lần nữa). */}
+      {route.page === 'van-ban-ky-thuat' && page && <StandardsPage id={route.id} />}
       {route.page === 'phieu-chuyen-giao-den' && page && <IncomingTransmittalPage id={route.id} />}
       {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} external={external} />}
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}

@@ -3280,6 +3280,7 @@ button.ui-bieu-do-vanh-muc:hover,
 }
 
 .ui-tq-luoi-2,
+.ui-tq-luoi-3,
 .ui-tq-luoi-chinh {
   display: grid;
   gap: var(--kc-4);
@@ -3290,11 +3291,17 @@ button.ui-bieu-do-vanh-muc:hover,
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.ui-tq-luoi-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: var(--kc-4);
+}
+
 .ui-tq-luoi-chinh {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
 }
 
 .ui-tq-luoi-2 > .ui-the,
+.ui-tq-luoi-3 > .ui-the,
 .ui-tq-luoi-chinh > .ui-the {
   margin-bottom: 0;
   min-width: 0;
@@ -3320,6 +3327,7 @@ button.ui-bieu-do-vanh-muc:hover,
 
 @media (max-width: 960px) {
   .ui-tq-luoi-2,
+  .ui-tq-luoi-3,
   .ui-tq-luoi-chinh {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3870,4 +3878,68 @@ button.ui-bieu-do-vanh-muc:hover,
 .ui-danh-dau-svg line {
   stroke: currentColor;
   stroke-width: 80;
+}
+
+/* VC-4b (docs/74): xác thực hai lớp — mã QR cạnh hướng dẫn, khóa gõ tay, danh sách 10 mã khôi phục. */
+.ui-cai-hai-lop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-4);
+  align-items: flex-start;
+}
+
+.ui-cai-hai-lop > div {
+  flex: 1 1 220px;
+}
+
+.ui-cai-hai-lop p {
+  margin: 0 0 var(--kc-2);
+}
+
+.ui-khoa-hai-lop,
+.ui-ma-khoi-phuc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.ui-ma-khoi-phuc {
+  display: grid;
+  gap: var(--kc-3);
+}
+
+.ui-ma-khoi-phuc ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--kc-2) var(--kc-4);
+  margin: 0;
+  padding: var(--kc-3) var(--kc-3) var(--kc-3) var(--kc-6);
+  border: 1px dashed var(--vien-dam);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat-phu);
+}
+
+/* AI-1b (docs/75): đoạn trích nguyên văn của hỏi đáp tiêu chuẩn — nguồn trích ở trên, đoạn trích có vạch trái, nút mở trang ở dưới. */
+.ui-trich-van-ban {
+  display: grid;
+  gap: var(--kc-3);
+}
+
+.ui-trich-van-ban ol {
+  display: grid;
+  gap: var(--kc-4);
+  margin: 0;
+  padding-left: var(--kc-5);
+}
+
+.ui-trich-van-ban-nguon {
+  margin: 0 0 var(--kc-1);
+}
+
+.ui-trich-van-ban blockquote {
+  margin: var(--kc-2) 0;
+  padding: var(--kc-2) var(--kc-3);
+  border-left: 3px solid var(--mau-chinh);
+  background: var(--be-mat-phu);
+  white-space: pre-wrap;
 }

@@ -71,6 +71,7 @@ import { requisitionScanId } from '../stock/doc-reader';
 import { SuppliersTab } from './StockSuppliers';
 import { ReimbursementsTab } from './StockReimbursements';
 import { BranchDecisionGate } from '../approvals/BranchDecision';
+import { PriceAnomalyConfigCard, PriceFlagNote } from '../stock/PriceFlag';
 
 const dong = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `${formatMoney(value)} đ`);
 const HIDDEN_PRICE = 'không có quyền xem giá';
@@ -990,6 +991,7 @@ export function OrdersTab({ projectId, orderId }: { projectId: string; orderId: 
         )}
       </Status>
       {!orderId && <PurchasingConfigCard />}
+      {!orderId && <PriceAnomalyConfigCard />}
     </>
   );
 }
@@ -1036,6 +1038,8 @@ function OrderDetail({ id, projectId, onChange }: { id: string; projectId: strin
                   <td>
                     {d.tenVatTu}
                     {d.goiYGia && <div className="ui-chu-phu ui-chu-nho">{d.goiYGia.noiDung}</div>}
+                    {/* AI-4 (docs/75): cờ đơn giá bất thường, chỉ cảnh báo. */}
+                    <PriceFlagNote orderId={o.id} lineId={d.id} flag={d.canhBaoGia ?? null} canAccept={o.trangThai === 'CHO_DUYET'} onDone={done} />
                   </td>
                   <td>{d.donVi}</td>
                   <td className="num">{formatQuantity(d.soLuong)}</td>

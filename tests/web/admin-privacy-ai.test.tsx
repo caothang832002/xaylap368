@@ -104,7 +104,7 @@ describe('M8-9: hàm thuần, địa chỉ và menu của hai thẻ mới', () =
     expect(parseRoute('#/quan-tri/du-lieu-ca-nhan')).toEqual({ page: 'quan-tri', tab: 'du-lieu-ca-nhan' });
     expect(parseRoute('#/quan-tri/ai')).toEqual({ page: 'quan-tri', tab: 'ai' });
     expect(isAdminTab('du-lieu-ca-nhan')).toBe(true);
-    expect(visibleAdminTabs(ADMIN)).toEqual(['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'ban-ve']); // VC-1b: thêm thẻ Bản vẽ
+    expect(visibleAdminTabs(ADMIN)).toEqual(['nguoi-dung', 'tai-khoan-ngoai', 'nhat-ky-truy-cap', 'du-lieu-ca-nhan', 'ai', 'ban-ve', 'hai-lop']); // VC-1b: thêm thẻ Bản vẽ; VC-4b: thẻ Xác thực hai lớp
     expect(visibleAdminTabs(LEGAL)).toEqual(['du-lieu-ca-nhan', 'ai']);
     // Vai trò pháp chế gán theo một dự án: quyền này chỉ có tác dụng khi gán toàn công ty (giống máy chủ).
     expect(visibleAdminTabs(PROJECT_LEGAL)).toEqual([]);
@@ -411,9 +411,9 @@ describe('M8-9, PL-17: bảng người dùng hiện "đã xử lý xóa dữ li�
     // Tài khoản khóa thường vẫn mở khóa được.
     expect(row('nghiviec.gl')).toHaveTextContent('Đã khóa');
     expect(within(row('nghiviec.gl')).getByRole('button', { name: 'Mở khóa' })).toBeInTheDocument();
-    // Quản trị thấy đủ sáu thẻ (VC-1b thêm thẻ Bản vẽ).
+    // Quản trị thấy đủ bảy thẻ (VC-1b thêm thẻ Bản vẽ, VC-4b thêm thẻ Xác thực hai lớp).
     const tabs = screen.getByRole('navigation', { name: 'Các phần của Quản trị' });
-    expect(within(tabs).getAllByRole('link').map((a) => a.textContent)).toEqual(['Người dùng', 'Tài khoản ngoài', 'Nhật ký truy cập', 'Dữ liệu cá nhân', 'AI', 'Bản vẽ']);
+    expect(within(tabs).getAllByRole('link').map((a) => a.textContent)).toEqual(['Người dùng', 'Tài khoản ngoài', 'Nhật ký truy cập', 'Dữ liệu cá nhân', 'AI', 'Bản vẽ', 'Xác thực hai lớp']);
     expect(within(tabs).getByRole('link', { name: 'AI' })).toHaveAttribute('href', '#/quan-tri/ai');
   });
 });

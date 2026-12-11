@@ -48,6 +48,8 @@ Phần mềm đã nhận sự kiện nhưng chưa có máy phân tích thật t�
 - Khi lập dự toán, đề nghị mua, đơn mua, hợp đồng thầu phụ: so đơn giá từng dòng với (a) các lần mua cùng vật tư, cùng đơn vị tính trong 12 tháng (trung vị), (b) đơn giá dự toán của dòng BOQ đã gắn, nếu có. Lệch quá ngưỡng cấu hình (mặc định ±20% so với trung vị, cần ít nhất 3 lần mua) thì gắn cờ vàng; quá ±50% cờ đỏ.
 - Cờ chỉ là cảnh báo cho người lập và người duyệt, kèm số liệu so sánh và danh sách chứng từ gốc; không chặn lưu, không chặn duyệt. Người duyệt thấy cờ trong màn hình duyệt và có thể ghi lý do chấp nhận.
 - Tiền là số nguyên đồng; tỷ lệ lưu phần vạn. Người không có quyền xem giá không thấy cờ, số liệu so sánh.
+- Đã làm (AI-4, 11/12/2026): **đơn mua** — cờ trên từng dòng (`canhBaoGia` trong `GET /don-mua/:id`), danh sách đơn mua đem so, người đang duyệt ghi lý do chấp nhận (`POST /don-mua/:id/dong/:dongId/chap-nhan-gia`, bảng `PriceFlagAcceptance`, có lưu vết), cấu hình `GET/PUT /cau-hinh/canh-bao-don-gia` (khóa `CANH_BAO_DON_GIA`). Trung vị chỉ tính đơn mua ở dự án người xem có quyền DON_MUA_XEM, để không lộ giá dự án khác. Mã: `app/server/src/ai/price-anomaly*.ts`, `app/web/src/stock/PriceFlag.tsx`.
+- Chưa làm (việc AI-4b): đề nghị mua (dòng đề xuất vật tư chưa có đơn giá trong dữ liệu — chỉ hiện được giá tham khảo), hợp đồng thầu phụ (so (b) với đơn giá dòng BOQ cha), dự toán chi phí nội bộ. Đơn giá dòng BOQ là đơn giá công việc (gồm vật liệu, nhân công, máy) nên không so trực tiếp với đơn giá một vật tư ở đơn mua.
 
 ### Không làm
 - AI-2 (soạn nháp nhật ký từ ghi chú, lời nói): đã có (`DiaryProposal` trong `ai-provider.ts`, gói giọng nói M30).

@@ -100,6 +100,16 @@ export const AI_FUNCTIONS: readonly AiFunction[] = [
     nguoiQuyetDinh: 'Kết quả chỉ là danh sách tệp, trang để người hỏi mở; người hỏi đánh dấu đúng hoặc không đúng. AI không quyết định ai được xem gì.',
     luuVet: 'Bảng DocumentSearchLog: câu hỏi, danh mục tên đã đưa cho bộ phân tích, bộ lọc, nhà cung cấp, danh sách mã tài liệu đã trả, đánh giá.',
   },
+  // AI-1 (docs/75; PL-18 — CHUA-DOI-CHIEU): hỏi đáp tiêu chuẩn theo văn bản gốc trong kho Văn bản kỹ thuật.
+  {
+    ma: 'VAN_BAN_KY_THUAT_HOI_DAP',
+    ten: 'Hỏi đáp tiêu chuẩn theo văn bản gốc (chỉ trích nguyên văn điều, khoản, trang)',
+    phanHe: 'M28 — Kho hồ sơ (Văn bản kỹ thuật)',
+    mucDich: 'Người dùng hỏi về tiêu chuẩn, quy chuẩn, định mức; phần mềm trả các đoạn trích NGUYÊN VĂN từ văn bản còn hiệu lực trong kho của 368, kèm số hiệu, điều, khoản, trang. Không có thì trả "Chưa có văn bản trong kho cho câu hỏi này". Bản mặc định TRICH_NGUYEN_VAN chạy trong máy chủ (so từ khóa), không gọi mô hình ngôn ngữ, không gửi ra ngoài.',
+    duLieuDauVao: 'Câu hỏi; chữ đã trích theo trang của văn bản kỹ thuật người hỏi xem được (lọc quyền trước khi xếp hạng).',
+    nguoiQuyetDinh: 'Kết quả chỉ là đoạn trích để người hỏi đọc và mở văn bản gốc; người hỏi tự đối chiếu trước khi áp dụng. Phần mềm không tự kết luận đúng, sai.',
+    luuVet: 'Bảng TechnicalStandardQuery: câu hỏi, có gồm văn bản hết hiệu lực không, nhà cung cấp, các văn bản, điều, khoản, trang đã trích.',
+  },
   // M28-13 (docs/61 mục 4.8; PL-17, PL-18 — CHUA-DOI-CHIEU): tìm theo nghĩa. Mặc định tắt (cấu hình khoHoSo.timTheoNghia).
   {
     ma: 'KHO_HO_SO_TIM_THEO_NGHIA',

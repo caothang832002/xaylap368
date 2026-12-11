@@ -1,6 +1,7 @@
 // M9-5 (docs/45 mục 5): kiểu dữ liệu và hàm thuần của màn hình vật tư – kho. Số lượng, tiền là chuỗi từ máy chủ; giao diện
 // KHÔNG tự tính tồn, giá bình quân, định mức, công nợ, không tự đối chiếu ba chiều — chỉ kiểm dạng nhập rồi gửi đi.
 // Che giá (docs/45 mục 4): máy chủ không trả đơn giá, giá trị cho thủ kho, chỉ huy trưởng; màn hình chỉ ẩn cột theo cờ `daCheGia`.
+import type { PriceFlag } from './PriceFlag';
 import type { Tone } from '../components/ui';
 import { canDo, type Me } from '../components/common';
 import { parseQuantityInput, quantityToInput } from '../diary/model';
@@ -207,7 +208,7 @@ export interface PurchaseOrderHeader {
 
 export interface PurchaseOrder extends PurchaseOrderHeader {
   bacDuyet: { denGiaTri: string | null; vaiTro: string[] };
-  dong: { id: string; maVatTu: string; tenVatTu: string; donVi: string; soLuong: string; donGia: string; thanhTien: string; daNhan: string; conNhan: string; soDeXuat: string | null; dongDeXuatId?: string; goiYGia: { noiDung: string } | null }[];
+  dong: { id: string; maVatTu: string; tenVatTu: string; donVi: string; soLuong: string; donGia: string; thanhTien: string; daNhan: string; conNhan: string; soDeXuat: string | null; dongDeXuatId?: string; goiYGia: { noiDung: string } | null; canhBaoGia?: PriceFlag | null }[];
   phieuNhap: { id: string; soPhieu: string; trangThai: string; ngay: string }[];
 }
 

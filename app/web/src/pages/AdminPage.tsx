@@ -44,6 +44,7 @@ import { DrawingCdeAdminTab } from './DrawingCdeAdmin';
 import { FileNameConventionAdmin } from './FileNameConventionAdmin';
 import { InternalFormsAdminTab } from './InternalFormsAdmin';
 import { FileStoreAdminTab } from './FileStoreAdmin';
+import { TwoFactorAdminTab } from '../auth/TwoFactor';
 import { useOrgUnits } from '../org/RegionFilter';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
@@ -602,6 +603,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'ban-ve' && <FileNameConventionAdmin />}
           {active === 'bieu-mau-noi-bo' && <InternalFormsAdminTab />}
           {active === 'luu-tep' && <FileStoreAdminTab />}
+          {active === 'hai-lop' && <TwoFactorAdminTab myId={me.data?.id ?? null} />}
         </>
       )}
     </section>
