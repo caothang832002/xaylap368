@@ -7,7 +7,7 @@
 // Giao diện KHÔNG tự quyết lỗi, cảnh báo, PL-52, quy đổi công hay quyền: đều do máy chủ (M13-2). Nút chỉ ẩn bớt theo quyền.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Minus, Plus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, Badge, canDo, errorText, Status, useLoad, type Me } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput, EmptyState, FormActions, FormSection, Kpi, KpiRow, Notice, PagedDataTable, PageHeader, SelectInput, Skeleton, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
@@ -814,16 +814,25 @@ function SheetForm({ initial, owner, queue, taskPrefill = null }: { initial: () 
 }
 
 /** Ô giờ bằng nút tăng giảm 0,5 giờ (vùng bấm ≥ 44px). Hiện giờ kiểu Việt Nam (8,5). */
+// QV-3 (11/12/2026): bấm nhanh liên tiếp (trước khi màn hình kịp vẽ lại) từng chỉ tăng một bước vì mỗi lần bấm tính từ số cũ.
+// Giữ số mới nhất trong ref để mỗi lần bấm cộng đúng 0,5 giờ (30 phút, số nguyên phút).
 export function HourStepper({ label, value, onChange }: { label: string; value: number; onChange: (minutes: number) => void }) {
+  const latest = useRef(value);
+  latest.current = value;
+  const step = (delta: number) => {
+    const next = stepMinutes(latest.current, delta);
+    latest.current = next;
+    onChange(next);
+  };
   return (
     <div className="ui-buoc-gio" role="group" aria-label={label}>
       <span className="ui-chu-phu ui-chu-nho">{label}</span>
       <div className="ui-buoc-gio-hang">
-        <Button variant="phu" className="ui-nut-bieu-tuong" aria-label={`Giảm ${label.toLowerCase()} 0,5 giờ`} onClick={() => onChange(stepMinutes(value, -STEP_MINUTES))} disabled={value <= 0}>
+        <Button variant="phu" className="ui-nut-bieu-tuong" aria-label={`Giảm ${label.toLowerCase()} 0,5 giờ`} onClick={() => step(-STEP_MINUTES)} disabled={value <= 0}>
           <Minus aria-hidden="true" />
         </Button>
         <output aria-label={`${label}: ${hoursText(value)} giờ`}>{hoursText(value)} giờ</output>
-        <Button variant="phu" className="ui-nut-bieu-tuong" aria-label={`Tăng ${label.toLowerCase()} 0,5 giờ`} onClick={() => onChange(stepMinutes(value, STEP_MINUTES))}>
+        <Button variant="phu" className="ui-nut-bieu-tuong" aria-label={`Tăng ${label.toLowerCase()} 0,5 giờ`} onClick={() => step(STEP_MINUTES)}>
           <Plus aria-hidden="true" />
         </Button>
       </div>

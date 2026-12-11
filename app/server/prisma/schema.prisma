@@ -14151,3 +14151,24 @@ model PriceFlagAcceptance {
   @@index([docType, docId])
   @@index([projectId])
 }
+
+/// AI-3 (docs/75): mỗi lần bấm "Gợi ý loại lỗi" trên ảnh hiện trường. KHÔNG lưu ảnh — chỉ nhãn gợi ý (tối đa 3, độ tin cậy phần vạn),
+/// nhãn người dùng chọn (hoặc bỏ qua) để thống kê tỷ lệ gợi ý được chọn theo nhãn, giúp 368 sửa mô tả nhãn.
+model PhotoLabelSuggestion {
+  id           String    @id @default(uuid()) @db.Uuid
+  projectId    String    @db.Uuid
+  /// ANH_360 (ảnh 360 đã lưu) hoặc TAI_LEN (ảnh người dùng gửi kèm, không lưu).
+  source       String
+  photoId      String?   @db.Uuid
+  providerCode String
+  /// [{ ma, nhom, doTinCayBp }] theo thứ tự gợi ý.
+  labels       Json
+  /// Mã nhãn người dùng chọn; trống + decidedAt có giá trị = bỏ qua.
+  chosenCode   String?
+  decidedAt    DateTime?
+  createdById  String    @db.Uuid
+  createdAt    DateTime  @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([createdAt])
+}

@@ -300,6 +300,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   BimElementTask: 'projectId',
   BimClashRun: 'projectId',
   BimClashItem: 'projectId',
+  PhotoLabelSuggestion: 'projectId', // AI-3: vết gợi ý loại lỗi từ ảnh
   // docs/71: ảnh 360 trên bản vẽ thuộc dự án; SX-1 (docs/73): ghim lỗi trên ảnh 360 thuộc dự án.
   SitePhoto360: 'projectId',
   // docs/73 SX-2: điểm chụp cố định trên mặt bằng thuộc dự án.

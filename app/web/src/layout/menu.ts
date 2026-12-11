@@ -46,6 +46,11 @@ export interface MenuItem {
   mobile?: boolean;
   /** Tên ngắn ở thanh dưới của điện thoại (mặc định dùng `label`). */
   mobileLabel?: string;
+  /**
+   * QV-2 (11/12/2026): chỉ tự đưa lên thanh dưới khi người dùng có một trong các quyền này; menu bên vẫn theo `anyPermission`.
+   * Mục người dùng tự ghim thì vẫn lên thanh dưới.
+   */
+  mobileAnyPermission?: string[];
   /** M14-3, M29-6: mục có số đếm bên cạnh (khung bố cục lấy số từ máy chủ theo khóa này). */
   countKey?: 'cho-toi-duyet' | 'tin-nhan';
 }
@@ -173,7 +178,7 @@ export const MENU: MenuGroup[] = [
       { id: 'nang-suat-danh-muc', label: 'Năng suất – danh mục', icon: Gauge, path: () => 'nang-suat', pages: ['nang-suat-danh-muc'], anyPermission: CATALOG_MENU_PERMISSIONS },
       // M9-5: tồn kho, nhập xuất, đề xuất, định mức, đơn mua, đối chiếu ba chiều, công nợ nhà cung cấp của dự án đang chọn. Hiện với
       // người có ít nhất một quyền về kho, đề xuất, đơn mua hoặc công nợ nhà cung cấp; có ở thanh dưới của điện thoại (docs/60 mục 3).
-      { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho' },
+      { id: 'vat-tu-kho', label: 'Vật tư kho', icon: Package, path: project('/kho'), pages: ['kho-du-an', 'phieu-kho'], needsProject: true, anyPermission: STOCK_MENU_PERMISSIONS, mobile: true, mobileLabel: 'Kho', mobileAnyPermission: ['KHO_XEM'] },
       { id: 'hoa-don-dien-tu', label: 'Hóa đơn điện tử', icon: FileSpreadsheet, path: project('/hoa-don-dien-tu'), pages: ['hoa-don-dien-tu'], needsProject: true, anyPermission: ['CONG_NO_NCC_XEM', 'CONG_NO_NCC_SUA'] },
       // M31-12 (docs/64 mục 6.5): công cụ dụng cụ của dự án đang chọn (Đang ở đâu, phiếu, kiểm kê, biên bản, hiệu chuẩn, danh mục, giá trị); luồng A chọn mục menu riêng trong nhóm Vật tư kho. "Đồ tôi đang giữ" mở từ nút ở đầu trang. Trên điện thoại mở từ "Thêm".
       { id: 'cong-cu', label: 'Công cụ dụng cụ', icon: Wrench, path: project('/cong-cu'), pages: ['cong-cu', 'cong-cu-cua-toi'], needsProject: true, anyPermission: TOOL_MENU_PERMISSIONS },
@@ -290,6 +295,8 @@ export interface MobileBarOptions {
   preferIds?: readonly string[];
   /** Mục người dùng tự ghim, đứng trước. */
   pins?: readonly string[];
+  /** QV-2: người dùng hiện tại — có thì không tự thêm mục thiếu quyền `mobileAnyPermission` (mục tự ghim và mục theo vai trò vẫn giữ). */
+  me?: Me | null;
 }
 
 /**
@@ -300,6 +307,8 @@ export interface MobileBarOptions {
 export function mobileBarItems(items: MenuItem[], options?: MobileBarOptions): MenuItem[] {
   const prefer = options?.preferIds;
   const pinIds = options?.pins ?? [];
+  const me = options?.me;
+  const allowed = (item: MenuItem) => me === undefined || !item.mobileAnyPermission || (me !== null && item.mobileAnyPermission.some((p) => canDo(me, p, 'BAT_KY')));
   if ((prefer && prefer.length > 0) || pinIds.length > 0) {
     const byId = new Map(items.map((item) => [item.id, item]));
     const picked: MenuItem[] = [];
@@ -308,11 +317,11 @@ export function mobileBarItems(items: MenuItem[], options?: MobileBarOptions): M
       picked.push(item);
     };
     for (const id of pinIds) push(byId.get(id));
-    for (const id of prefer ?? []) push(byId.get(id));
-    for (const item of items) if (item.mobile) push(item);
+    for (const id of prefer ?? []) push(byId.get(id)); // danh sách theo vai trò đã chọn có chủ đích
+    for (const item of items) if (item.mobile && allowed(item)) push(item);
     return picked;
   }
-  const mobile = items.filter((item) => item.mobile && !item.soon);
+  const mobile = items.filter((item) => item.mobile && !item.soon && allowed(item));
   const drop = new Set<string>();
   for (const id of MOBILE_DROP_FIRST) {
     if (mobile.length - drop.size <= MOBILE_BAR_LIMIT) break;

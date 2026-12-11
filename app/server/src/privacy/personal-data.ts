@@ -938,6 +938,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // VC-7 (docs/74): người chạy lượt kiểm xung đột mô hình IFC và người đánh dấu bỏ qua mục xung đột — vết kỹ thuật, giữ.
   'BimClashRun.createdById',
   'BimClashItem.ignoredById',
+  // AI-3 (docs/75): người bấm Gợi ý loại lỗi — vết dùng chức năng AI (PL-17), giữ.
+  'PhotoLabelSuggestion.createdById',
   'SitePhoto360.createdById',
   // docs/73 SX-2: người ghim điểm chụp cố định — chứng từ hiện trường, giữ.
   'CapturePoint360.createdById',

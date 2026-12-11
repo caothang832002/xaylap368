@@ -1,5 +1,6 @@
 // docs/72, PL-01, PL-17, PL-18: nói một lần rồi xem bản máy soạn trước khi lưu nháp.
 // Không có dịch vụ nhận dạng thì dùng micro của trình duyệt hoặc dán chữ. Không tự lưu.
+// QV-1 (11/12/2026): soạn được khi chưa chọn hợp đồng; phiếu yêu cầu nghiệm thu vẫn cần hợp đồng.
 import { useState } from 'react';
 import { api, ApiError } from '../api';
 import { Button, Notice, TextArea } from '../components/ui';
@@ -41,7 +42,8 @@ export function VoicePackCard({ projectId, hopDongId }: { projectId: string; hop
     try {
       const body = await api.post<{ deXuatId: string | null; goi: VoicePack | null; nhanDang: { loi: string | null } }>(`/du-an/${projectId}/nhat-ky/goi-giay`, {
         vanBan: text,
-        hopDongId: hopDongId ?? null,
+        // QV-1: chưa chọn hợp đồng thì ô hợp đồng là chuỗi rỗng — gửi null, không gửi "" (máy chủ báo "Mã không hợp lệ").
+        hopDongId: hopDongId || null,
       });
       setProposalId(body.deXuatId);
       setPack(body.goi);
@@ -87,6 +89,7 @@ export function VoicePackCard({ projectId, hopDongId }: { projectId: string; hop
   return (
     <div>
       <p className="ui-chu-phu ui-chu-nho">Nói hoặc dán khoảng một phút. Máy soạn nhật ký và phiếu yêu cầu để bạn xem lại, chưa tự lưu. Mẫu theo mô tả Phụ lục IIa, cần luật sư đối chiếu.</p>
+      {hopDongId === '' && <p className="ui-chu-phu ui-chu-nho">Chưa chọn hợp đồng ở bước 1: máy vẫn soạn nhật ký, nhưng muốn lập kèm phiếu yêu cầu nghiệm thu thì chọn hợp đồng trước.</p>}
       <TextArea label="Lời nói trong ngày" rows={4} voice={false} value={text} onChange={(event) => setText(event.target.value)} />
       <div className="ui-hanh-dong">
         <VoiceButton label="Nói cả ngày" onText={(spoken) => setText((current) => appendSpoken(current, spoken))} />
