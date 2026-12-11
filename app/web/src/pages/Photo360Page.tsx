@@ -30,6 +30,7 @@ import { CapturePoints } from '../photos/CapturePoints';
 import { pinBasisPoints } from '../dossier/drawing-pins';
 import { RevisionPicker } from '../photos/RevisionPicker';
 import { EvidencePhotos } from '../evidence/EvidencePhotos';
+import { PhotoLabelSuggest } from '../ai/PhotoLabelSuggest';
 import { ISSUE_SEVERITY_LABELS, ISSUE_SEVERITY_TONE, ISSUE_STATUS_LABELS, ISSUE_STATUS_TONE, overdueText, requiredReason } from '../fieldwork/model';
 import { formatDate } from '../format';
 import { href } from '../router';
@@ -502,6 +503,12 @@ function PinWorkspace({
         {canOpen ? (
           <Card title="Ghim lỗi & tạo phiếu khắc phục">
             <form onSubmit={(e) => e.preventDefault()}>
+              {/* AI-3: gợi ý loại lỗi từ ảnh đang ghim; chọn thì điền loại, tiêu đề còn trống — người dùng xem lại trước khi lưu. */}
+              <PhotoLabelSuggest
+                projectId={projectId}
+                source={() => ({ nguon: 'ANH_360', anhId: activePhoto.id, xPhanVan: coords.xPhanVan, yPhanVan: coords.yPhanVan })}
+                onPick={(l) => setForm((f) => ({ ...f, loai: l.nhom, tieuDe: f.tieuDe.trim() ? f.tieuDe : l.ten }))}
+              />
               <div className="ui-luoi-o">
                 <SelectInput label="Loại lỗi" value={form.loai} onChange={(e) => setForm((f) => ({ ...f, loai: e.target.value as Pin360Kind | '' }))}>
                   <option value="">Chọn loại lỗi</option>

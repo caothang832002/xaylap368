@@ -393,7 +393,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
         </ul>
       </Dialog>
       <nav className="bo-cuc-thanh-duoi bo-cuc-chi-dien-thoai ui-khong-in" aria-label="Chức năng chính trên điện thoại">
-        {mobileBarItems(items, { preferIds: family ? ROLE_MOBILE_IDS[family] : undefined, pins }).map((item) => {
+        {mobileBarItems(items, { preferIds: family ? ROLE_MOBILE_IDS[family] : undefined, pins, me }).map((item) => {
             const Icon = item.icon;
             return (
               <a key={item.id} href={link(item)} className={isActive(item) ? 'active' : undefined} aria-current={isActive(item) ? 'page' : undefined}>
