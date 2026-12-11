@@ -25,7 +25,7 @@ import { effectiveVersionAt, today } from '../contracts/versioning.js';
 import { projectOr404, userNames } from '../fieldwork/fieldwork-queries.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
-import { costBudgetPriceFlags } from '../ai/price-anomaly-docs.js';
+import { costBudgetPriceFlags } from '../ai/price-anomaly-docs.controller.js';
 import { budgetAmountFromBoq, budgetAmountFromQuantity, effectiveBudgetAt, findBudgetTable, sumBudgetLines } from './cost-calc.js';
 import {
   activeCodesByCode, costBudgetOr404, costCodes, costVisibility, MAX_COST_ROWS, MAX_COST_UPLOAD_BYTES, readUploadedWorkbook, resolveWbsCode, uploadedName, wbsLookup, XLSX_MIME, type UploadedExcel,

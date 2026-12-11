@@ -92,7 +92,7 @@ import { PaymentWorkflowController } from './payments/payment-workflow.controlle
 import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
 import { PriceAnomalyController } from './ai/price-anomaly.js';
-import { PriceAnomalyDocsController } from './ai/price-anomaly-docs.js';
+import { PriceAnomalyDocsController } from './ai/price-anomaly-docs.controller.js';
 import { TeamReimbursementsController } from './purchasing/team-reimbursements.controller.js';
 import { OpeningBalancesController } from './projects/opening-balances.controller.js';
 import { QuotationsController } from './purchasing/quotations.controller.js';

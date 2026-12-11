@@ -14,7 +14,7 @@ import { cancelDocumentApproval, decideDocumentApproval, parseBranchDecision, st
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
-import { requisitionReferencePrices } from '../ai/price-anomaly-docs.js';
+import { requisitionReferencePrices } from '../ai/price-anomaly-docs.controller.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { normKey } from '../stock/norm-calc.js';
 import { normDemand } from '../stock/norm-queries.js';
