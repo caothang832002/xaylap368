@@ -5,6 +5,7 @@
 //  - POST /api/camera/doi-chieu/:id/bo-qua          bỏ qua dòng đối chiếu.
 // Chỉ cảnh báo: không có đường nào sửa phiếu kho, vé, thẻ chấm công hay ca máy. Mọi số camera ghi nhãn "số camera — tham khảo".
 // Phạm vi theo dự án qua lớp lọc; tài khoản ngoài không xem.
+// CAM-3: danh sách kèm camera đang cần kiểm tra và cờ canKiemTra trên dòng từ ngày camera bắt đầu cần kiểm tra.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { can, type UserContext } from '../access/user-context.js';
@@ -14,6 +15,7 @@ import { parseInput, zDate, zUuid } from '../common/validation.js';
 import type { CameraReconciliation } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { cameraConfig } from './camera-config.js';
+import { NEEDS_CHECK_NOTE, needsCheckView } from './camera-tamper.js';
 import { RECON_AUTO_REASON, RECON_AUTO_REASON_TEXT, RECON_NOTES, reconcileProjectDay } from './camera-reconcile.js';
 
 const ListQuery = z.object({
@@ -78,10 +80,23 @@ export class CameraReconcileController {
       orderBy: [{ day: 'desc' }, { kind: 'asc' }, { subjectKey: 'asc' }],
       take: 500,
     });
+    // CAM-3 (docs/75): camera của dự án đang cần kiểm tra (bị che, lệch, mờ) — dòng đối chiếu từ ngày đó trở đi ghi chú cần kiểm tra.
+    const today = new Date();
+    const needs = await this.prisma.camera.findMany({
+      where: { needsCheckKind: { not: null }, periods: { some: { projectId: q.duAnId, fromDate: { lte: today }, OR: [{ toDate: null }, { toDate: { gte: today } }] } } },
+      select: { id: true, code: true, name: true, needsCheckKind: true, needsCheckSince: true },
+      orderBy: { code: 'asc' },
+    });
+    const sinceDay = needs.reduce<string | null>((min, c) => {
+      const d = c.needsCheckSince ? new Date(c.needsCheckSince.getTime() + 7 * 3_600_000).toISOString().slice(0, 10) : null;
+      return d && (!min || d < min) ? d : min;
+    }, null);
     return {
       duAnId: q.duAnId,
       nhan: RECON_NOTES.CHUNG,
-      doiChieu: rows.map(present),
+      cameraCanKiemTra: needs.map((c) => ({ id: c.id, ma: c.code, ten: c.name, ...needsCheckView(c)! })),
+      ghiChuCanKiemTra: needs.length ? NEEDS_CHECK_NOTE : null,
+      doiChieu: rows.map((r) => ({ ...present(r), canKiemTra: sinceDay !== null && iso(r.day) >= sinceDay })),
       tongKet: {
         khop: rows.filter((r) => r.status === 'KHOP').length,
         choXem: rows.filter((r) => r.status === 'CHO_XEM').length,

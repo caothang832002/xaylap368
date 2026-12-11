@@ -70,7 +70,7 @@ describe('M24-2: lược đồ, chữ ký, ảnh, giờ làm việc, OpenAPI (kh
     expect(inWorkingHours(new Date('2026-12-10T16:00:00Z'), hours)).toBe(false); // 23:00 giờ Việt Nam
   });
 
-  it('số 15: kịch bản giả lập có đủ mười loại sự kiện; chuỗi yêu cầu ký đúng và eventKey ổn định giữa các lần chạy', () => {
+  it('số 15: kịch bản giả lập có đủ mọi loại sự kiện (CAM-3 thêm che, lệch, mờ); chuỗi yêu cầu ký đúng và eventKey ổn định giữa các lần chạy', () => {
     const scenario = loadScenario();
     expect([...new Set(scenario.suKien.map((e) => e.loai))].sort()).toEqual([...CAMERA_EVENT_KINDS].sort());
     for (const e of scenario.suKien) {
@@ -453,7 +453,7 @@ describe.skipIf(!hasDatabase)('M24-2: cổng nhận sự kiện qua HTTP', () =>
     expect(res.body.luuTru).toBeDefined();
   });
 
-  it('số 15: bộ giả lập phát đủ mười loại sự kiện ký đúng; chạy lại cùng kịch bản không tạo trùng', async () => {
+  it('số 15: bộ giả lập phát đủ mọi loại sự kiện ký đúng; chạy lại cùng kịch bản không tạo trùng', async () => {
     const m = await makeAnalyzer();
     const scenario = loadScenario();
     const suffix = uniq('s');

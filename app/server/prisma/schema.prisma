@@ -10018,6 +10018,11 @@ model Camera {
   coversWholeSite  Boolean                 @default(false)
   status           CameraStatus            @default(HOAT_DONG)
   lastSignalAt     DateTime?
+  /// CAM-3 (docs/75): trạng thái phụ "cần kiểm tra" — loại sự kiện che, lệch, mờ gần nhất, thời điểm bắt đầu, sự kiện gốc.
+  /// Trống = bình thường. Quản trị camera bấm "Đã chỉnh" thì xóa (vết ở nhật ký thay đổi).
+  needsCheckKind    CameraEventKind?
+  needsCheckSince   DateTime?
+  needsCheckEventId String?                @db.Uuid
   createdById      String?                 @db.Uuid
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @default(now()) @updatedAt
@@ -10028,6 +10033,7 @@ model Camera {
 
   @@index([analyzerId])
   @@index([status])
+  @@index([needsCheckSince])
 }
 
 /// Thời kỳ camera thuộc dự án. Hai thời kỳ của cùng camera không chồng nhau (máy chủ kiểm trong giao dịch có khóa dòng camera).
@@ -10119,6 +10125,10 @@ enum CameraEventKind {
   NGUOI_NGOAI_GIO
   MAT_TIN_HIEU
   CO_TIN_HIEU_LAI
+  /// CAM-3 (docs/75): camera bị che, xoay lệch góc, mờ hình — camera mang trạng thái phụ "cần kiểm tra" tới khi quản trị bấm Đã chỉnh.
+  CAMERA_BI_CHE
+  CAMERA_LECH_GOC
+  CAMERA_MO_HINH
 }
 
 enum CameraEventSource {

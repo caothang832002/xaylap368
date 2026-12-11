@@ -151,3 +151,25 @@
   width: 100%;
   min-height: var(--vung-bam);
 }
+
+/* CAM-4: biểu đồ số người theo giờ — cột trung vị, vạch lớn nhất. */
+.cam-bieu-do .cam-cot-nguoi {
+  fill: var(--tin);
+}
+.cam-bieu-do .cam-vach-lon-nhat {
+  stroke: var(--cho);
+  stroke-width: 1.5;
+}
+.cam-nguoi {
+  display: grid;
+  gap: var(--kc-2);
+  min-width: 0;
+}
+/* CAM-3: nhãn camera cần kiểm tra. */
+.cam-can-kiem-tra {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kc-1) var(--kc-2);
+  margin-left: var(--kc-2);
+}

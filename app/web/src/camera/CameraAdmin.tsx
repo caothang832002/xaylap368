@@ -20,6 +20,7 @@ import {
 } from './admin-model';
 import { AuthImage } from './AuthImage';
 import { CAMERA_PURPOSE_LABELS, CAMERA_STATUS_LABELS, CAMERA_STATUS_TONE, purposeText } from './model';
+import { NeedsCheckBadge } from './PeopleChart';
 
 interface ProjectOption {
   id: string;
@@ -273,7 +274,15 @@ function CamerasSection({ projects }: { projects: ProjectOption[] }) {
             { key: 'ten', header: 'Tên', wide: true, render: (r) => r.ten },
             { key: 'may', header: 'Máy phân tích', render: (r) => `${analyzerCode(r.mayPhanTichId)} · kênh ${r.soKenh}` },
             { key: 'mucDich', header: 'Mục đích', render: (r) => purposeText(r.mucDich) },
-            { key: 'trangThai', header: 'Trạng thái', render: (r) => <StatusBadge tone={CAMERA_STATUS_TONE[r.trangThai] ?? 'nhap'}>{CAMERA_STATUS_LABELS[r.trangThai] ?? r.trangThai}</StatusBadge> },
+            {
+              key: 'trangThai', header: 'Trạng thái',
+              render: (r) => (
+                <>
+                  <StatusBadge tone={CAMERA_STATUS_TONE[r.trangThai] ?? 'nhap'}>{CAMERA_STATUS_LABELS[r.trangThai] ?? r.trangThai}</StatusBadge>
+                  <NeedsCheckBadge value={r.canKiemTra} />
+                </>
+              ),
+            },
             { key: 'duAn', header: 'Dự án hiện tại', render: (r) => projectCode(r.duAnHienTaiId) },
             {
               key: 'hanhDong',
@@ -282,6 +291,15 @@ function CamerasSection({ projects }: { projects: ProjectOption[] }) {
                 <>
                   <Button small variant="phu" onClick={() => setEditing(r)}>Sửa</Button>{' '}
                   <Button small variant="phu" onClick={() => setPeriodOf(r)}>Thời kỳ dự án</Button>
+                  {r.canKiemTra && (
+                    <>
+                      {' '}
+                      {/* CAM-3: sau khi lau, chỉnh lại camera. */}
+                      <ActionButton small variant="chinh" confirm={`Xác nhận đã chỉnh lại camera ${r.ma}? Số đếm của camera này hết ghi chú cần kiểm tra.`} action={() => api.post(`/camera/camera/${r.id}/da-chinh`, {})} onDone={data.reload}>
+                        Đã chỉnh
+                      </ActionButton>
+                    </>
+                  )}
                 </>
               ),
             },

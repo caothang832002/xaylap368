@@ -13,7 +13,10 @@
     { "khoa": "vao-vung-cam-1", "maCamera": "CAM-GIA-LAP-01", "loai": "VAO_VUNG_CAM", "truocPhut": 120, "soLieu": { "soNguoi": 1 }, "doTinCayBp": 8300, "anh": true },
     { "khoa": "ngoai-gio-1", "maCamera": "CAM-GIA-LAP-01", "loai": "NGUOI_NGOAI_GIO", "truocPhut": 90, "soLieu": { "soNguoi": 1 }, "doTinCayBp": 7900, "anh": true },
     { "khoa": "mat-tin-hieu-1", "maCamera": "CAM-GIA-LAP-03", "loai": "MAT_TIN_HIEU", "truocPhut": 60, "soLieu": {} },
-    { "khoa": "co-tin-hieu-1", "maCamera": "CAM-GIA-LAP-03", "loai": "CO_TIN_HIEU_LAI", "truocPhut": 30, "soLieu": {} }
+    { "khoa": "co-tin-hieu-1", "maCamera": "CAM-GIA-LAP-03", "loai": "CO_TIN_HIEU_LAI", "truocPhut": 30, "soLieu": {} },
+    { "khoa": "camera-bi-che-1", "maCamera": "CAM-GIA-LAP-03", "loai": "CAMERA_BI_CHE", "truocPhut": 20, "soLieu": {} },
+    { "khoa": "camera-lech-goc-1", "maCamera": "CAM-GIA-LAP-03", "loai": "CAMERA_LECH_GOC", "truocPhut": 15, "soLieu": {} },
+    { "khoa": "camera-mo-hinh-1", "maCamera": "CAM-GIA-LAP-03", "loai": "CAMERA_MO_HINH", "truocPhut": 10, "soLieu": {} }
   ],
   "nhip": { "phienBanGoi": "gia-lap-0.1", "tai": { "cpuPct": 20, "gpuPct": 10, "diaPct": 35 }, "suKienDangCho": 0 }
 }

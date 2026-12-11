@@ -1,6 +1,7 @@
 // M24-7 (docs/57 mục 4.4, 6.1; kiểm thử M24 số 12 phần giao diện): thẻ Đối chiếu của màn hình Camera — ba thẻ con Xe – Kho, Người – Chấm công,
 // Máy – Ca máy; bảng theo ngày; bấm dòng xem chi tiết; giải thích (chọn lý do trong danh mục cấu hình + chữ) và bỏ qua.
 // Giao diện KHÔNG tự tính lệch, tỷ lệ hay trạng thái: máy chủ trả sẵn. Mọi số camera ghi nhãn "số camera — tham khảo".
+// CAM-3 (docs/75): camera của dự án bị che, lệch, mờ → thông báo trên thẻ và ghi chú "camera cần kiểm tra" cạnh số camera.
 // Chỉ cảnh báo: không có nút nào sửa phiếu kho, thẻ chấm công hay ca máy. Nút Giải thích, Bỏ qua chỉ hiện với người có CAMERA_DOI_CHIEU_XU_LY.
 import { useState } from 'react';
 import { api } from '../api';
@@ -34,6 +35,11 @@ export function ReconcileTab({ projectId, kind }: { projectId: string; kind: Rec
         {(data) => (
           <>
             <Notice passive>{data.nhan}</Notice>
+            {data.cameraCanKiemTra && data.cameraCanKiemTra.length > 0 && (
+              <Notice>
+                {data.ghiChuCanKiemTra} Camera: {data.cameraCanKiemTra.map((c) => `${c.ma} (${c.nhan.toLowerCase()})`).join(', ')}.
+              </Notice>
+            )}
             <div className="cam-hang-loc">
               <SelectInput label="Trạng thái" value={only} onChange={(e) => setOnly(e.target.value)}>
                 <option value="">Mọi trạng thái</option>
@@ -54,6 +60,7 @@ export function ReconcileTab({ projectId, kind }: { projectId: string; kind: Rec
                   <li key={r.id}>
                     <Button variant="chu" className="cam-nut-dong" onClick={() => setOpen(r)} aria-label={`Xem chi tiết đối chiếu ngày ${dayText(r.ngay)} ${r.tenDoiTuong ?? ''}`}>
                       <strong>{dayText(r.ngay)}</strong> {r.tenDoiTuong ?? ''} <StatusBadge tone={RECON_STATUS_TONE[r.trangThai] ?? 'nhap'}>{reconStatusText(r.trangThai)}</StatusBadge>
+                      {r.canKiemTra && <StatusBadge tone="cho">Camera cần kiểm tra</StatusBadge>}
                     </Button>
                     <div className="ui-chu-phu ui-chu-nho">
                       Camera {countText(r.soCamera)} · Hệ thống {countText(r.soHeThong)} · Lệch {countText(r.lech)}
@@ -77,7 +84,15 @@ function columns(kind: ReconKind, onOpen: (r: ReconRow) => void): Column<ReconRo
   return [
     { key: 'ngay', header: 'Ngày', render: (r) => dayText(r.ngay) },
     { key: 'doi-tuong', header: kind === 'MAY_CA_MAY' ? 'Máy' : kind === 'NGUOI_CHAM_CONG' ? 'Khung giờ' : 'Đối tượng', wide: true, render: (r) => r.tenDoiTuong ?? r.doiTuong },
-    { key: 'camera', header: `Số camera — tham khảo (${unit})`, numeric: true, render: (r) => countText(r.soCamera) },
+    {
+      key: 'camera', header: `Số camera — tham khảo (${unit})`, numeric: true,
+      render: (r) => (
+        <>
+          {countText(r.soCamera)}
+          {r.canKiemTra && <div className="ui-chu-phu ui-chu-nho">camera cần kiểm tra</div>}
+        </>
+      ),
+    },
     { key: 'he-thong', header: `Số hệ thống (${unit})`, numeric: true, render: (r) => (r.chuaCoSoLieuHeThong ? 'Chưa có' : countText(r.soHeThong)) },
     { key: 'lech', header: 'Lệch', numeric: true, render: (r) => (r.lech === null ? '—' : `${countText(r.lech)} (${percentText(r.tyLeLechPhanVan)})`) },
     {

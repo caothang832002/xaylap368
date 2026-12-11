@@ -217,6 +217,7 @@ import { CameraProgressController } from './camera/camera-progress.controller.js
 import { CameraOverviewController } from './camera/camera-overview.controller.js';
 import { CameraSafetyController } from './camera/camera-safety.controller.js';
 import { CameraEscalationController } from './camera/camera-escalation.controller.js';
+import { CameraTamperController } from './camera/camera-tamper.controller.js';
 import { CameraEscalationService } from './camera/camera-escalation.service.js';
 import { ToolCatalogController } from './tools/tool-catalog.controller.js';
 import { ToolIssuesController } from './tools/tool-issues.controller.js';
@@ -443,6 +444,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     CameraController, // M24-1: camera — máy phân tích, camera, thời kỳ dự án, vùng, lịch chụp, cấu hình camera
     CameraAdminController, // M24-8: pháp lý camera theo dự án (PL-44, PL-70), ảnh mẫu, độ chính xác
     CameraEscalationController, // CAM-2: nút Đã nhận và vết báo vượt cấp của thông báo ngay camera
+    CameraTamperController, // CAM-3: nút Đã chỉnh cho camera bị che, lệch, mờ
     CameraSafetyController, // M24-5: hàng chờ cảnh báo an toàn camera (quan sát M23 nguồn CAMERA), thống kê báo sai
     SubcontractMappingsController, // M25-3: bảng ghép nhận – giao (SubcontractLineMapping, gợi ý theo mã/tên, quyền GHEP_GIAO_NHAN_SUA)
     ToolCatalogController, // M31-10: công cụ dụng cụ — cấu hình congCu, danh mục loại, nhập đầu kỳ (tay/Excel), đang ở đâu, sổ biến động

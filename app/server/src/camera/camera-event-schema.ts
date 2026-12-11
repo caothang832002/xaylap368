@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { CAMERA_VEHICLE_TYPES } from './camera-config.js';
 import { MAX_BATCH_EVENTS } from './camera-signing.js';
 
-export const CAMERA_EVENT_KINDS = ['ANH_TIEN_DO', 'XE_QUA_VACH', 'DEM_NGUOI', 'MAY_HOAT_DONG', 'KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO', 'MAT_TIN_HIEU', 'CO_TIN_HIEU_LAI'] as const;
+export const CAMERA_EVENT_KINDS = ['ANH_TIEN_DO', 'XE_QUA_VACH', 'DEM_NGUOI', 'MAY_HOAT_DONG', 'KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO', 'MAT_TIN_HIEU', 'CO_TIN_HIEU_LAI', 'CAMERA_BI_CHE', 'CAMERA_LECH_GOC', 'CAMERA_MO_HINH'] as const;
 export type CameraEventKindName = (typeof CAMERA_EVENT_KINDS)[number];
 export const CAMERA_EVENT_SOURCES = ['ISAPI', 'MAY_PHAN_TICH', 'GIA_LAP'] as const;
 
@@ -24,6 +24,10 @@ export const EVENT_DATA_SCHEMAS: Record<CameraEventKindName, z.ZodType<Record<st
   NGUOI_NGOAI_GIO: z.object({ soNguoi: zCount }).strict(),
   MAT_TIN_HIEU: z.object({}).strict(),
   CO_TIN_HIEU_LAI: z.object({}).strict(),
+  // CAM-3 (docs/75): không kèm số liệu; ảnh minh chứng (nếu có) gửi qua /snapshots như sự kiện khác.
+  CAMERA_BI_CHE: z.object({}).strict(),
+  CAMERA_LECH_GOC: z.object({}).strict(),
+  CAMERA_MO_HINH: z.object({}).strict(),
 };
 
 export const EventInput = z

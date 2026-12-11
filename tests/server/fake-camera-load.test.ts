@@ -20,7 +20,7 @@ const fakeZone = (k: string) => (spec.vung.some((z: Json) => z.khoa === k) ? { z
 const lateEvening = new Date('2026-12-04T16:00:00Z');
 
 describe('M24-8b: bộ dữ liệu camera một tuần (không cần cơ sở dữ liệu)', () => {
-  it('số 15: bảy ngày, đủ mười loại sự kiện; mọi sự kiện qua lược đồ chặt; eventKey không trùng; trải lại ra đúng như cũ', () => {
+  it('số 15: bảy ngày, đủ mọi loại sự kiện (CAM-3 thêm che, lệch, mờ); mọi sự kiện qua lược đồ chặt; eventKey không trùng; trải lại ra đúng như cũ', () => {
     const days = expandCameraWeek(spec, codeOf, fakeZone, lateEvening);
     expect(days.map((d) => d.ngay)).toEqual(['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']);
     const all = days.flatMap((d) => d.suKien);

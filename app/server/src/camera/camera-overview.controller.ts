@@ -12,6 +12,10 @@ import { CurrentUser } from '../auth/auth.guard.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { cameraConfig } from './camera-config.js';
+import { NEEDS_CHECK_NOTE, needsCheckView } from './camera-tamper.js';
+
+/** CAM-4: chú thích cố định dưới biểu đồ số người. */
+export const PEOPLE_CHART_NOTE = 'Số camera — tham khảo, không thay chấm công.';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -87,6 +91,7 @@ export class CameraOverviewController {
         trangThai: camera.status,
         coTinHieuGanNhat: camera.lastSignalAt ? camera.lastSignalAt.toISOString() : null,
         anhGanNhat: event && photo ? { anhId: photo.id, tenTep: photo.fileName, luc: event.startedAt.toISOString() } : null,
+        canKiemTra: needsCheckView(camera), // CAM-3
       });
     }
 
@@ -113,6 +118,30 @@ export class CameraOverviewController {
       else slot.ra += c.value;
     }
 
+    // CAM-4 (docs/75): số người theo giờ của ngày xem, từng camera có mục đích DEM_NGUOI — đọc số đã tổng hợp (NGUOI_TRUNG_VI,
+    // NGUOI_LON_NHAT của bảng đếm theo giờ M24-3), không tính lại; vùng bỏ qua đã loại ở khâu tổng hợp. Nhiều vùng cùng giờ: cộng.
+    const peopleCams = rows.filter((r) => r.mucDich.includes('DEM_NGUOI'));
+    const peopleCounts = peopleCams.length
+      ? await scoped.cameraHourlyCount.findMany({
+          where: { projectId: q.duAnId, cameraId: { in: peopleCams.map((r) => r.id) }, metric: { in: ['NGUOI_TRUNG_VI', 'NGUOI_LON_NHAT'] }, hourStart: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) } },
+          select: { cameraId: true, hourStart: true, metric: true, value: true },
+          take: 5000,
+        })
+      : [];
+    const demNguoiTheoGio = peopleCams.map((r) => {
+      const gio = Array.from({ length: 24 }, (_, h) => ({ gio: h, trungVi: null as number | null, lonNhat: null as number | null }));
+      let coSoLieu = false;
+      for (const c of peopleCounts) {
+        if (c.cameraId !== r.id) continue;
+        const slot = gio[Math.floor((c.hourStart.getTime() - dayStart.getTime()) / HOUR_MS)];
+        if (!slot) continue;
+        coSoLieu = true;
+        if (c.metric === 'NGUOI_TRUNG_VI') slot.trungVi = (slot.trungVi ?? 0) + c.value;
+        else slot.lonNhat = (slot.lonNhat ?? 0) + c.value;
+      }
+      return { cameraId: r.id, ma: r.ma, ten: r.ten, coSoLieu, canKiemTra: r.canKiemTra !== null, gio };
+    });
+
     return {
       duAnId: q.duAnId,
       ngay: dayIso,
@@ -122,9 +151,13 @@ export class CameraOverviewController {
         matTinHieu: rows.filter((r) => r.trangThai === 'MAT_TIN_HIEU').length,
         canhBaoChoXacNhan,
         doiChieuChoXem,
+        canKiemTra: rows.filter((r) => r.canKiemTra !== null).length, // CAM-3
       },
       camera: rows,
       demXeTheoGio: byHour,
+      demNguoiTheoGio,
+      ghiChuDemNguoi: PEOPLE_CHART_NOTE,
+      ghiChuCanKiemTra: NEEDS_CHECK_NOTE,
     };
   }
 

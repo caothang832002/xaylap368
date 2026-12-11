@@ -13,6 +13,7 @@ import type { Camera, CameraAnalyzer, CameraProjectPeriod, CameraSnapshotSchedul
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CAMERA_PURPOSES, CAMERA_SETTING_KEY, CAMERA_VEHICLE_TYPES, CameraConfigInput, DEFAULT_CAMERA_CONFIG, DEFAULT_SNAPSHOT_TIMES, cameraConfig } from './camera-config.js';
 import { generateCameraKey } from './camera-keys.js';
+import { needsCheckView } from './camera-tamper.js';
 
 const zCode = z
   .string()
@@ -145,6 +146,7 @@ function cameraView(c: Camera, periods: CameraProjectPeriod[] = []) {
     trangThai: c.status,
     coTinHieuGanNhat: c.lastSignalAt,
     duAnHienTaiId: current?.projectId ?? null,
+    canKiemTra: needsCheckView(c), // CAM-3
   };
 }
 

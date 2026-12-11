@@ -98,7 +98,7 @@ describe.skipIf(!hasDatabase)('M24-6: tổng quan và ảnh tiến độ theo kh
 
     const res = await api(ctx.app, viewer).get(`/camera/tong-quan?duAnId=${projectA}`);
     expect(res.status).toBe(200);
-    expect(res.body.kpi).toEqual({ cameraHoatDong: 1, cameraTong: 2, matTinHieu: 1, canhBaoChoXacNhan: 2, doiChieuChoXem: 1 });
+    expect(res.body.kpi).toEqual({ cameraHoatDong: 1, cameraTong: 2, matTinHieu: 1, canhBaoChoXacNhan: 2, doiChieuChoXem: 1, canKiemTra: 0 });
     const names = res.body.camera.map((c: { ten: string }) => c.ten);
     expect(names).toContain('Camera cổng chính');
     expect(names).not.toContain('Camera dự án khác');

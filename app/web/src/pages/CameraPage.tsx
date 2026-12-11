@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { AuthImage } from '../camera/AuthImage';
+import { NeedsCheckBadge, PeopleChart } from '../camera/PeopleChart';
 import { ReconcileTab } from '../camera/ReconcileTab';
 import { SafetyAlertsTab } from '../camera/SafetyAlertsTab';
 import {
@@ -57,13 +58,20 @@ export function OverviewTab({ projectId }: { projectId: string }) {
               <Kpi label="Camera mất tín hiệu" value={overview.kpi.matTinHieu} tone={overview.kpi.matTinHieu > 0 ? 'loi' : 'dat'} />
               <Kpi label="Cảnh báo chờ xác nhận" value={overview.kpi.canhBaoChoXacNhan} tone={overview.kpi.canhBaoChoXacNhan > 0 ? 'cho' : 'dat'} />
               <Kpi label="Đối chiếu chờ xem" value={overview.kpi.doiChieuChoXem} tone={overview.kpi.doiChieuChoXem > 0 ? 'cho' : 'dat'} />
+              {overview.kpi.canKiemTra !== undefined && <Kpi label="Camera cần kiểm tra" value={overview.kpi.canKiemTra} tone={overview.kpi.canKiemTra > 0 ? 'cho' : 'dat'} />}
             </KpiRow>
+            {(overview.kpi.canKiemTra ?? 0) > 0 && overview.ghiChuCanKiemTra && <Notice>{overview.ghiChuCanKiemTra}</Notice>}
             <Card title="Camera của dự án">
               <CameraTable rows={overview.camera} />
             </Card>
             <Card title={`Số xe qua cổng theo giờ — ${dayText(overview.ngay)}`}>
               <HourChart counts={overview.demXeTheoGio} />
             </Card>
+            {overview.demNguoiTheoGio && overview.demNguoiTheoGio.length > 0 && (
+              <Card title={`Số người theo giờ — ${dayText(overview.ngay)}`}>
+                <PeopleChart cameras={overview.demNguoiTheoGio} note={overview.ghiChuDemNguoi ?? 'Số camera — tham khảo, không thay chấm công.'} />
+              </Card>
+            )}
           </>
         )}
       </Status>
@@ -83,6 +91,7 @@ function CameraTable({ rows }: { rows: CameraRow[] }) {
               {c.anhGanNhat ? <AuthImage attachmentId={c.anhGanNhat.anhId} alt={`Ảnh gần nhất của ${c.ten}`} className="cam-anh-nho" /> : <span className="cam-khung-anh" aria-hidden="true" />}
               <div>
                 <strong>{c.ten}</strong> <StatusBadge tone={CAMERA_STATUS_TONE[c.trangThai] ?? 'nhap'}>{CAMERA_STATUS_LABELS[c.trangThai] ?? c.trangThai}</StatusBadge>
+                <NeedsCheckBadge value={c.canKiemTra} />
                 <div className="ui-chu-phu ui-chu-nho">Tín hiệu lần cuối: {dateClockText(c.coTinHieuGanNhat)}</div>
               </div>
             </div>
@@ -105,7 +114,15 @@ function CameraTable({ rows }: { rows: CameraRow[] }) {
       ),
     },
     { key: 'muc-dich', header: 'Mục đích', render: (c) => purposeText(c.mucDich) },
-    { key: 'trang-thai', header: 'Trạng thái', render: (c) => <StatusBadge tone={CAMERA_STATUS_TONE[c.trangThai] ?? 'nhap'}>{CAMERA_STATUS_LABELS[c.trangThai] ?? c.trangThai}</StatusBadge> },
+    {
+      key: 'trang-thai', header: 'Trạng thái',
+      render: (c) => (
+        <>
+          <StatusBadge tone={CAMERA_STATUS_TONE[c.trangThai] ?? 'nhap'}>{CAMERA_STATUS_LABELS[c.trangThai] ?? c.trangThai}</StatusBadge>
+          <NeedsCheckBadge value={c.canKiemTra} />
+        </>
+      ),
+    },
     { key: 'tin-hieu', header: 'Có tín hiệu lần cuối', render: (c) => dateClockText(c.coTinHieuGanNhat) },
     {
       key: 'anh', header: 'Ảnh gần nhất',

@@ -6,11 +6,13 @@
 //  - M24-5 (mục 4.5): tỷ lệ báo sai cao — camera × loại cảnh báo × mô hình có tỷ lệ báo sai vượt ngưỡng cấu hình `camera.baoSaiCao`
 //    (mặc định > 50% với ≥ 20 lượt đã xử lý trong 30 ngày): người cấu hình camera xem lại vùng, ngưỡng hoặc tắt loại cảnh báo đó cho camera.
 //    Phần mềm KHÔNG tự tắt.
+//  - CAM-3 (docs/75): camera bị che, lệch góc, mờ hình đang cần kiểm tra — chỉ người cấu hình camera.
 // Nhắc không chứa ảnh hay số đo cá nhân; số đối chiếu chỉ là số đếm tham khảo. Tài khoản ngoài không nhận nhắc camera.
 import { can, type UserContext } from '../access/user-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { daysBetween } from '../reminders/reminders.js';
 import { cameraConfig } from './camera-config.js';
+import { isTamperKind, TAMPER_KIND_LABELS } from './camera-tamper.js';
 import { falseAlarmGroups, isHighFalseAlarm, SAFETY_KIND_LABELS } from './camera-safety.js';
 
 /** Đối chiếu ở trạng thái CHO_XEM quá số ngày này thì nhắc (docs/57 mục 6.4: "quá 3 ngày"). */
@@ -80,6 +82,22 @@ export async function cameraReminders(prisma: PrismaService, me: UserContext, at
         loai: 'CAMERA', id: g.cameraId, khoaId: `bao-sai:${g.cameraId}:${g.loai}:${g.moHinh}`, duAnId: null,
         moTa: `Camera ${g.cameraCode}: cảnh báo "${label}" (mô hình ${g.moHinh}) bị báo sai ${pct}% trong ${g.soXacNhan + g.soBaoSai} lượt đã xử lý ${config.baoSaiCao.soNgay} ngày qua — xem lại vùng, ngưỡng hoặc tắt loại cảnh báo này cho camera (phần mềm không tự tắt)`,
         hetHan: at, muc: { kind: 'QUA_HAN', daysLeft: 0 },
+      });
+    }
+  }
+  // 5. CAM-3 (docs/75): camera bị che, lệch góc, mờ hình — chỉ người quản trị camera (không gửi người trực an toàn, người xem dự án).
+  if (admin) {
+    const needs = await prisma.camera.findMany({
+      where: { needsCheckKind: { not: null } },
+      select: { id: true, code: true, name: true, needsCheckKind: true, needsCheckSince: true, periods: { where: { fromDate: { lte: at }, OR: [{ toDate: null }, { toDate: { gte: at } }] }, select: { projectId: true } } },
+    });
+    for (const c of needs) {
+      const since = c.needsCheckSince ?? at;
+      const label = c.needsCheckKind && isTamperKind(c.needsCheckKind) ? TAMPER_KIND_LABELS[c.needsCheckKind] : 'Camera cần kiểm tra';
+      items.push({
+        loai: 'CAMERA', id: c.id, khoaId: `can-kiem-tra:${c.id}`, duAnId: c.periods[0]?.projectId ?? null,
+        moTa: `${label}: ${c.code} – ${c.name} (từ ${dayText(since)}) — chỉnh lại camera rồi bấm Đã chỉnh ở Quản trị → Camera; số đếm của camera này tạm ghi chú cần kiểm tra`,
+        hetHan: since, muc: { kind: 'QUA_HAN', daysLeft: daysBetween(at, since) },
       });
     }
   }

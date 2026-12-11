@@ -1,6 +1,7 @@
 // M24-8 (docs/57 mục 3.1, 4.9, 6.2; PL-17, PL-18, PL-44, PL-70 — CHUA-DOI-CHIEU): kiểu dữ liệu và hàm thuần của Quản trị → Camera.
 // Tọa độ vùng chuẩn hóa 0–1 trên ảnh mẫu (máy chủ kiểm lại). Tỷ lệ, độ tin cậy lưu phần vạn số nguyên (10000 = 100%).
 // Giao diện không tự quyết quyền hay số liệu: máy chủ kiểm và tính; ở đây chỉ dựng tham số, định dạng, vẽ.
+import type { NeedsCheck } from './model';
 
 export const CAMERA_ADMIN_SECTIONS = [
   ['may-phan-tich', 'Máy phân tích'],
@@ -73,6 +74,8 @@ export interface AdminCamera {
   coTinHieuGanNhat: string | null;
   duAnHienTaiId: string | null;
   thoiKy: PeriodView[];
+  /** CAM-3: camera bị che, lệch, mờ đang cần kiểm tra; null = bình thường. */
+  canKiemTra?: NeedsCheck | null;
 }
 export interface Point {
   x: number;

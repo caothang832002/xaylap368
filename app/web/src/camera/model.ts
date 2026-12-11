@@ -41,6 +41,29 @@ export interface CameraRow {
   trangThai: string;
   coTinHieuGanNhat: string | null;
   anhGanNhat: CameraPhotoRef | null;
+  /** CAM-3: camera bị che, lệch, mờ đang cần kiểm tra; null = bình thường. */
+  canKiemTra?: NeedsCheck | null;
+}
+/** CAM-3 (docs/75): trạng thái phụ "cần kiểm tra" do máy chủ trả. */
+export interface NeedsCheck {
+  loai: 'CAMERA_BI_CHE' | 'CAMERA_LECH_GOC' | 'CAMERA_MO_HINH';
+  nhan: string;
+  tuLuc: string;
+  ghiChu: string;
+}
+/** CAM-4 (docs/75): số người theo giờ của một camera đếm người (máy chủ đã tổng hợp). */
+export interface PeopleHour {
+  gio: number;
+  trungVi: number | null;
+  lonNhat: number | null;
+}
+export interface PeopleCamera {
+  cameraId: string;
+  ma: string;
+  ten: string;
+  coSoLieu: boolean;
+  canKiemTra: boolean;
+  gio: PeopleHour[];
 }
 export interface HourCount {
   gio: number;
@@ -50,9 +73,14 @@ export interface HourCount {
 export interface CameraOverview {
   duAnId: string;
   ngay: string;
-  kpi: { cameraHoatDong: number; cameraTong: number; matTinHieu: number; canhBaoChoXacNhan: number; doiChieuChoXem: number };
+  kpi: { cameraHoatDong: number; cameraTong: number; matTinHieu: number; canhBaoChoXacNhan: number; doiChieuChoXem: number; canKiemTra?: number };
   camera: CameraRow[];
   demXeTheoGio: HourCount[];
+  /** CAM-4. */
+  demNguoiTheoGio?: PeopleCamera[];
+  ghiChuDemNguoi?: string;
+  /** CAM-3. */
+  ghiChuCanKiemTra?: string;
 }
 
 export interface ProgressPhoto {
@@ -148,6 +176,15 @@ export function hourBars(counts: HourCount[]): { bars: Bar[]; max: number; tongV
   };
 }
 
+/** CAM-4: chiều cao cột trung vị và vạch lớn nhất (phần trăm của số lớn nhất trong ngày); giờ không có số liệu giữ null. */
+export function peopleBars(hours: PeopleHour[]): { bars: (PeopleHour & { caoTrungVi: number; caoLonNhat: number })[]; max: number; gioDongNhat: number | null } {
+  const max = hours.reduce((m, h) => Math.max(m, h.lonNhat ?? 0, h.trungVi ?? 0), 0);
+  const scale = (v: number | null) => (max === 0 || v === null ? 0 : Math.round((v / max) * 100));
+  let gioDongNhat: number | null = null;
+  for (const h of hours) if (h.lonNhat !== null && h.lonNhat > 0 && (gioDongNhat === null || h.lonNhat > (hours[gioDongNhat]?.lonNhat ?? 0))) gioDongNhat = h.gio;
+  return { bars: hours.map((h) => ({ ...h, caoTrungVi: scale(h.trungVi), caoLonNhat: scale(h.lonNhat) })), max, gioDongNhat };
+}
+
 // ----- Ảnh tiến độ: gom theo ngày × camera
 
 export interface DayGroup {
@@ -215,10 +252,15 @@ export interface ReconRow {
   nhan: string;
   chiTiet: Record<string, unknown> | null;
   tinhLuc: string;
+  /** CAM-3: ngày từ lúc có camera của dự án cần kiểm tra. */
+  canKiemTra?: boolean;
 }
 export interface ReconList {
   duAnId: string;
   nhan: string;
+  /** CAM-3: camera của dự án đang cần kiểm tra (bị che, lệch, mờ). */
+  cameraCanKiemTra?: ({ id: string; ma: string; ten: string } & NeedsCheck)[];
+  ghiChuCanKiemTra?: string | null;
   doiChieu: ReconRow[];
   tongKet: { khop: number; choXem: number; daGiaiThich: number; boQua: number };
 }
