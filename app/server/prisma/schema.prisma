@@ -14020,3 +14020,27 @@ model TwoFactorChallenge {
 
   @@index([userId, createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// AI-4 (docs/75 mục AI-4): cảnh báo đơn giá bất thường — người duyệt ghi lý do chấp nhận cờ của một dòng.
+// ---------------------------------------------------------------------------
+
+/// Lý do người duyệt chấp nhận cờ đơn giá của một dòng chứng từ. Cờ chỉ là cảnh báo; bảng này chỉ ghi vết, không đổi chứng từ.
+/// Dòng đơn mua bị xóa, tạo lại khi sửa đơn nháp nên chấp nhận cũ không còn áp vào dòng mới (phải chấp nhận lại).
+model PriceFlagAcceptance {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String   @db.Uuid
+  /// Loại chứng từ: DON_MUA (đơn mua).
+  docType      String
+  docId        String   @db.Uuid
+  lineId       String   @db.Uuid
+  /// Mức cờ lúc chấp nhận: VANG hoặc DO.
+  flag         String
+  reason       String
+  acceptedById String   @db.Uuid
+  acceptedAt   DateTime @default(now())
+
+  @@unique([docType, lineId])
+  @@index([docType, docId])
+  @@index([projectId])
+}

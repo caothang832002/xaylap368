@@ -91,6 +91,7 @@ import { PaymentChangesController } from './payments/payment-changes.controller.
 import { PaymentWorkflowController } from './payments/payment-workflow.controller.js';
 import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
+import { PriceAnomalyController } from './ai/price-anomaly.js';
 import { TeamReimbursementsController } from './purchasing/team-reimbursements.controller.js';
 import { OpeningBalancesController } from './projects/opening-balances.controller.js';
 import { QuotationsController } from './purchasing/quotations.controller.js';
@@ -327,6 +328,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     EInvoiceController, // PL-66: nhập XML hóa đơn điện tử đầu vào, xem trước rồi mới lưu
     DeliveryNotesController,
     PurchaseOrdersController,
+    PriceAnomalyController,
     TeamReimbursementsController,
     OpeningBalancesController, // M32-16: số liệu đầu kỳ
     DeliveryPlansController, // M8-10: phòng vật tư xử lý lịch giao nhà cung cấp đề xuất

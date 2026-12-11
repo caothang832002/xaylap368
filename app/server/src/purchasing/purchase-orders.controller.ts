@@ -21,6 +21,7 @@ import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { materialsById, stockWarehouse, voucherOr404 } from '../stock/stock-queries.js';
 import { approvalTier, orderTotals, priceDeviationBp, PURCHASING_SETTING_KEY, purchasingConfigFrom } from './purchasing-calc.js';
+import { purchaseOrderPriceFlags } from '../ai/price-anomaly.js';
 import { orderOr404, progressByRequisitionLine, purchasingConfig, receivedByOrderLine, scaled, type OrderRow } from './purchasing-queries.js';
 
 const zPositiveQuantity = z
@@ -420,6 +421,8 @@ export class PurchaseOrdersController {
     });
     const visibleHistory = history.filter((h) => can(me, 'DON_MUA_XEM', h.projectId));
     const tier = approvalTier(order.total, config);
+    // AI-4 (docs/75): cờ đơn giá bất thường (so trung vị các lần mua trong cửa sổ cấu hình) — chỉ cảnh báo, không chặn.
+    const priceFlags = await purchaseOrderPriceFlags(scoped, this.prisma, me, order);
     return {
       ...headerView(order, suppliers),
       bacDuyet: { denGiaTri: tier.denGiaTri, vaiTro: tier.vaiTro },
@@ -435,6 +438,7 @@ export class PurchaseOrdersController {
           soLuong: formatQuantity(ordered), donGia: l.unitCost, thanhTien: l.lineTotal, giaoThang: l.directDelivery, daNhan: formatQuantity(got), conNhan: formatQuantity(ordered - got > 0n ? ordered - got : 0n),
           dongDeXuatId: l.requisitionLineId, deXuatId: source?.requisition.id ?? null, soDeXuat: source?.requisition.number ?? null, baoGiaId: l.quotationId, dongBaoGiaId: l.quotationLineId, ghiChu: l.note,
           goiYGia: deviation === null || !last ? null : { lechPhanVan: deviation, donGiaLanTruoc: last.unitCost, donMuaLanTruoc: last.order.number, ngayLanTruoc: last.order.date, noiDung: `Đơn giá ${deviation > 0 ? 'cao' : 'thấp'} hơn ${(Math.abs(deviation) / 100).toFixed(2).replace('.', ',')}% so với lần mua gần nhất (đơn ${last.order.number}). Gợi ý xem lại, không chặn.` },
+          canhBaoGia: priceFlags.get(l.id) ?? null,
         };
       }),
       phieuNhap: receipts.map((r) => ({ id: r.id, soPhieu: r.number, trangThai: r.status, ngay: r.date, khoId: r.warehouseId })),
