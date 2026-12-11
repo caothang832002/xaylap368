@@ -81,6 +81,7 @@ import { EquipmentController } from './deadlines/equipment.controller.js';
 import { InsuranceController } from './deadlines/insurance.controller.js';
 import { WarrantyController } from './deadlines/warranty.controller.js';
 import { SubmittalsController } from './fieldwork/submittals.controller.js';
+import { TechnicalDashboardController } from './fieldwork/technical-dashboard.controller.js';
 import { PaymentDossierController } from './payments/payment-dossier.controller.js';
 import { DossierReadinessController } from './payments/dossier-readiness.controller.js';
 import { PaymentsController } from './payments/payments.controller.js';
@@ -338,6 +339,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SubmittalsController,
     RfisController,
     SiteIssuesController,
+    TechnicalDashboardController, // VC-5 (docs/74): bảng điều hành hồ sơ kỹ thuật (tồn tại, RFI, đề trình)
     PartyStatusController, // M27-3: trạng thái theo từng bên — sinh khi tạo, cập nhật bên mình, ghi nhận hộ, cấu hình dự án
     CompletionController,
     CompletionExportController,

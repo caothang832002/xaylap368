@@ -3280,6 +3280,7 @@ button.ui-bieu-do-vanh-muc:hover,
 }
 
 .ui-tq-luoi-2,
+.ui-tq-luoi-3,
 .ui-tq-luoi-chinh {
   display: grid;
   gap: var(--kc-4);
@@ -3290,11 +3291,17 @@ button.ui-bieu-do-vanh-muc:hover,
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.ui-tq-luoi-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: var(--kc-4);
+}
+
 .ui-tq-luoi-chinh {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
 }
 
 .ui-tq-luoi-2 > .ui-the,
+.ui-tq-luoi-3 > .ui-the,
 .ui-tq-luoi-chinh > .ui-the {
   margin-bottom: 0;
   min-width: 0;
@@ -3320,6 +3327,7 @@ button.ui-bieu-do-vanh-muc:hover,
 
 @media (max-width: 960px) {
   .ui-tq-luoi-2,
+  .ui-tq-luoi-3,
   .ui-tq-luoi-chinh {
     grid-template-columns: minmax(0, 1fr);
   }

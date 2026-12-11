@@ -1,7 +1,7 @@
 // GD-1 (docs/60 mục 3): danh mục thanh menu — nhóm theo phân hệ, hiện theo quyền của người dùng. Đây là cấu hình một chỗ:
 // thêm màn hình mới thì thêm (hoặc bỏ cờ `soon`) ở đây. Quyền chỉ để ẩn bớt mục cho gọn; máy chủ vẫn là nơi quyết định.
 import type { LucideIcon } from 'lucide-react';
-import { Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck, Wrench, Construction, Landmark, Mail, PieChart, Receipt, Wallet, Waypoints, Box, Orbit, Handshake, QrCode, Images, Plane } from 'lucide-react';
+import { Activity, Radar, Award, Banknote, Gauge, Percent, BarChart3, Gavel, Bell, Container, Factory, Route as RouteIcon, BookOpenCheck, Building2, ListChecks, ChartGantt, ClipboardClock, ClipboardList, Truck, CalendarRange, CalendarDays, Columns3, Coins, ClipboardCheck, FileDiff, FileSpreadsheet, FileText, FolderCheck, FolderTree, LayoutDashboard, MessageCircle, MessagesSquare, NotebookPen, Camera, Package, Repeat, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Target, TrendingUp, UsersRound, FileSignature, Archive, UserCog, CalendarCheck, CalendarOff, UserRound, Scale, ArrowRightLeft, GraduationCap, HardHat, FileSearch, BadgeCheck, Wrench, Construction, Landmark, Mail, PieChart, Receipt, Wallet, Waypoints, Box, Orbit, Handshake, QrCode, Images, Plane } from 'lucide-react';
 import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
@@ -180,6 +180,9 @@ export const MENU: MenuGroup[] = [
       // M10-2: đề trình hồ sơ, hỏi đáp kỹ thuật, tồn tại hiện trường của dự án đang chọn. Ai xem được dự án thì xem được; trên điện
       // thoại mở từ nút "Thêm" (thanh dưới đã đủ năm mục).
       { id: 'hien-truong', label: 'Đề trình, tồn tại', icon: MessagesSquare, path: project('/hien-truong'), pages: ['hien-truong-du-an'], needsProject: true, externalRoles: EXTERNAL_SUPERVISION },
+      // VC-5 (docs/74): bảng điều hành hồ sơ kỹ thuật — tồn tại, RFI, đề trình theo trạng thái, đơn vị, hạng mục/lý trình, quá hạn, xu hướng tuần.
+      // Không bắt buộc chọn dự án (xem toàn bộ dự án trong phạm vi hoặc lọc một dự án trên trang); tài khoản ngoài không thấy.
+      { id: 'dieu-hanh-ky-thuat', label: 'Điều hành kỹ thuật', icon: Activity, path: () => 'bang-dieu-hanh-ky-thuat', pages: ['bang-dieu-hanh-ky-thuat'], anyPermission: ['DU_AN_XEM'] },
       // M24-6 (docs/57 mục 6.1): camera của dự án đang chọn — người có CAMERA_XEM; không đặt lên thanh dưới điện thoại (mở từ "Thêm"); tài khoản ngoài không thấy.
       { id: 'camera', label: 'Camera', icon: Camera, path: project('/camera'), pages: ['camera-du-an'], needsProject: true, anyPermission: CAMERA_MENU_PERMISSIONS },
       // M27-2 (docs/58 mục F.6 số 1): kho hồ sơ theo cây thư mục của dự án đang chọn. Ai xem được dự án thì xem được.
@@ -403,6 +406,8 @@ export function projectOfRoute(route: Route): string | null {
     case 'tem-vi-tri':
     case 'anh-tuyen-du-an':
       return route.id;
+    case 'bang-dieu-hanh-ky-thuat':
+      return route.projectId;
     default:
       return null;
   }

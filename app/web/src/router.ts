@@ -89,6 +89,8 @@ export type Route =
   | { page: 'kho-du-an'; id: string; tab: StockTab; itemId: string | null }
   | { page: 'phieu-kho'; id: string }
   | { page: 'hien-truong-du-an'; id: string; tab: FieldworkTab; itemId: string | null }
+  // VC-5 (docs/74): bảng điều hành hồ sơ kỹ thuật — toàn bộ dự án trong phạm vi hoặc lọc một dự án.
+  | { page: 'bang-dieu-hanh-ky-thuat'; projectId: string | null }
   | { page: 'camera-du-an'; id: string; tab: CameraTab; sub?: ReconKind }
   | { page: 'ho-so-du-an'; id: string; tab: DossierTab; itemId: string | null }
   | { page: 'mo-hinh-du-an'; id: string }
@@ -346,6 +348,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'ho-so-tap-trung') return { page: 'ho-so-chung' };
   // M22-3 (docs/55 mục 6.1): trung tâm điều hành (việc cần xử lý, dự báo, xu hướng). Không cần chọn dự án.
   if (parts[0] === 'dieu-hanh') return { page: 'dieu-hanh' };
+  // VC-5 (docs/74): bảng điều hành hồ sơ kỹ thuật (tồn tại, RFI, đề trình) — toàn phạm vi hoặc lọc một dự án.
+  if (parts[0] === 'bang-dieu-hanh-ky-thuat') return { page: 'bang-dieu-hanh-ky-thuat', projectId: parts[1] ?? null };
   // M22-5 (docs/55 mục 6.2): trang Trợ lý (điện thoại; máy tính mở ngăn bên phải). Không cần chọn dự án.
   if (parts[0] === 'tro-ly') return { page: 'tro-ly' };
   // M33-1 (docs/68 mục 6.2): góp ý. Không cần chọn dự án.

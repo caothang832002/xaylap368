@@ -8,7 +8,7 @@ import { ClipboardList, MessageCircleQuestion, TriangleAlert, Wrench } from 'luc
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, canDo, Status, useLoad, type Me } from '../components/common';
-import { Breadcrumb, Button, Card, Collapsible, DataTable, DateInput, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, ButtonLink, Card, Collapsible, DataTable, DateInput, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import { ObjectChatActions } from '../chat/ObjectChatActions';
 import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { flattenWbs, type WbsNode } from '../diary/model';
@@ -56,7 +56,16 @@ export function FieldworkProjectPage({ projectId, tab, itemId, external = false 
   return (
     <section>
       <Breadcrumb items={[{ label: 'Dự án', href: href('du-an') }, { label: project.data?.code ?? '…', href: href(`du-an/${projectId}`) }, { label: 'Đề trình, tồn tại' }]} />
-      <PageHeader title={`Đề trình, hỏi đáp, tồn tại${project.data ? ` — ${project.data.name}` : ''}`} />
+      <PageHeader
+        title={`Đề trình, hỏi đáp, tồn tại${project.data ? ` — ${project.data.name}` : ''}`}
+        actions={
+          !external ? (
+            <ButtonLink variant="phu" href={href(`bang-dieu-hanh-ky-thuat/${projectId}`)}>
+              Bảng điều hành kỹ thuật
+            </ButtonLink>
+          ) : undefined
+        }
+      />
       <Tabs label="Các phần của đề trình, hỏi đáp, tồn tại" active={tab} items={FIELDWORK_TABS.map(([code, text]) => ({ id: code, label: text, href: href(`du-an/${projectId}/hien-truong/${code}`) }))} />
       {tab === 'de-trinh' && <SubmittalsTab projectId={projectId} itemId={itemId} />}
       {tab === 'hoi-dap' && <RfisTab projectId={projectId} itemId={itemId} />}

@@ -48,6 +48,7 @@ import { SafetyPage } from './pages/SafetyPage';
 import { QualityPage } from './pages/QualityPage';
 import { MyToolsPage, ToolsPage } from './pages/ToolsPage';
 import { FieldworkProjectPage } from './pages/FieldworkPage';
+import { TechnicalDashboardPage } from './pages/TechnicalDashboardPage';
 import { DossierReadinessPage } from './pages/DossierReadinessPage';
 import { DossierTrailPage } from './pages/DossierTrailPage';
 import { PhotoAlbumDetailPage, PhotoAlbumProjectPage, SharedAlbumPage } from './pages/PhotoAlbumPage';
@@ -306,6 +307,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'kho-du-an' && page && <StockProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
       {route.page === 'phieu-kho' && page && <StockVoucherPage id={route.id} />}
       {route.page === 'hien-truong-du-an' && page && <FieldworkProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} external={external} />}
+      {/* VC-5 (docs/74): bảng điều hành hồ sơ kỹ thuật (tài khoản ngoài bị chặn bởi `page`; máy chủ chặn lần nữa). */}
+      {route.page === 'bang-dieu-hanh-ky-thuat' && page && <TechnicalDashboardPage initialProjectId={route.projectId} />}
       {/* M24-6: camera của dự án — Tổng quan, Ảnh tiến độ (tài khoản ngoài không xem). */}
       {route.page === 'camera-du-an' && page && <CameraProjectPage projectId={route.id} tab={route.tab} sub={route.sub} />}
       {route.page === 'ho-so-du-an' && page && <DossierProjectPage projectId={route.id} tab={route.tab} itemId={route.itemId} />}
