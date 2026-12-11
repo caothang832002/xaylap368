@@ -5,6 +5,7 @@
 // - Tài khoản ngoài: Phiếu chuyển giao đến — chỉ phiếu gửi cho chính mình; mở tệp qua chia sẻ có hạn M28-8; nút Xác nhận đã nhận.
 // Quyền, số phiếu, phiên bản, mã băm, độ mật, vòng đời "để thi công" (PL-85 CHUA-DOI-CHIEU) do máy chủ quyết; nút chỉ để gọn màn hình.
 // Không chép chữ, hình, giao diện của phần mềm thương mại nào.
+import { STANDARDS_PATH } from '../docstore/standards-model';
 import { useState } from 'react';
 import { api, downloadFile, fetchFileBlob } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
@@ -234,6 +235,7 @@ export function TransmittalPage({ id }: { id: string | null }) {
   const list = useLoad(() => (id ? Promise.resolve([] as TransmittalHeader[]) : api.get<TransmittalHeader[]>(transmittalListQuery({ duAnId, trangThai }))), [id, duAnId, trangThai]);
   const tabs = [
     { id: 'kho', label: 'Tài liệu', href: href('kho-ho-so') },
+    { id: 'van-ban', label: 'Văn bản kỹ thuật', href: href(STANDARDS_PATH) },
     { id: 'phieu', label: 'Phiếu chuyển giao', href: href(TRANSMITTAL_PATH) },
   ];
   return (
