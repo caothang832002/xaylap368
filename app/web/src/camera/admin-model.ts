@@ -33,7 +33,7 @@ export const ZONE_STATUS_LABELS: Record<string, string> = { HIEN_HANH: 'Hiện h
 
 export const VEHICLE_LABELS: Record<string, string> = { XE_TAI_BEN: 'Xe tải – xe ben', XE_BON_BE_TONG: 'Xe bồn bê tông', XE_CON: 'Xe con', XE_MAY: 'Xe máy', KHAC: 'Khác' };
 export const VEHICLE_TYPES = Object.keys(VEHICLE_LABELS);
-export const SAFETY_KIND_LABELS: Record<string, string> = { KHONG_MU: 'Thiếu mũ bảo hộ', KHONG_AO_PHAN_QUANG: 'Thiếu áo phản quang', VAO_VUNG_CAM: 'Vào vùng cấm', NGUOI_NGOAI_GIO: 'Người ngoài giờ' };
+export const SAFETY_KIND_LABELS: Record<string, string> = { KHONG_MU: 'Thiếu mũ bảo hộ', KHONG_AO_PHAN_QUANG: 'Thiếu áo phản quang', VAO_VUNG_CAM: 'Vào vùng cấm', NGUOI_NGOAI_GIO: 'Người ngoài giờ', KHOI_LUA: 'Khói, lửa' };
 /** Thứ trong tuần theo máy chủ: 1 = thứ hai … 7 = chủ nhật. */
 export const WEEKDAY_LABELS: [number, string][] = [[1, 'Thứ hai'], [2, 'Thứ ba'], [3, 'Thứ tư'], [4, 'Thứ năm'], [5, 'Thứ sáu'], [6, 'Thứ bảy'], [7, 'Chủ nhật']];
 

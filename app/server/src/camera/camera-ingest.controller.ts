@@ -10,7 +10,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { vnDate } from '../work/work-calendar.js';
 import { aggregateEvents } from './camera-aggregate.js';
-import { linkObservationPhoto } from './camera-safety.js';
+import { linkObservationPhoto, transferSafetyEvents } from './camera-safety.js';
 import { applyTamperEvents } from './camera-tamper-apply.js';
 import { cameraConfig, type CameraConfig } from './camera-config.js';
 import { EventBatchInput, HeartbeatInput, parseEvent } from './camera-event-schema.js';
@@ -160,6 +160,7 @@ export class CameraIngestController {
         matNhipPhut: config.matNhipPhut,
         nhanTreGio: config.nhanTreGio,
         anhMinhChungCanhDaiToiDa: config.anhMinhChungCanhDaiToiDa,
+        khoiLua: config.khoiLua,
       },
     };
   }
@@ -239,6 +240,15 @@ export class CameraIngestController {
     const created = rows.length ? await this.prisma.cameraEvent.createMany({ data: rows, skipDuplicates: true }) : { count: 0 };
     // Tổng hợp lỗi không làm mất sự kiện: sự kiện đã lưu còn MOI sẽ được tổng hợp ở lần chạy tiến trình sau (aggregatePending).
     await aggregateEvents(this.prisma, config, rows.filter((r) => r.status === 'MOI').map((r) => r.id as string)).catch((error: unknown) => this.logger.error(`Tổng hợp sự kiện camera lỗi: ${String(error)}`));
+    // CAM-1 (docs/75): khi bật cảnh báo khói, lửa — chuyển ngay sang M23 và gửi thông báo ngay (không gộp, không đợi tiến trình phút).
+    if (config.khoiLua.bat) {
+      const fireCams = [...new Set(rows.filter((r) => r.status === 'MOI' && r.kind === 'KHOI_LUA').map((r) => r.cameraId))];
+      if (fireCams.length) {
+        await transferSafetyEvents(this.prisma, config, now, fireCams, ['KHOI_LUA']).catch((error: unknown) =>
+          this.logger.error(`Chuyển cảnh báo khói lửa lỗi: ${String(error)}`),
+        );
+      }
+    }
     // CAM-3: sự kiện che, lệch, mờ mới nhận → trạng thái phụ "cần kiểm tra" của camera (kể cả ngoài thời kỳ dự án).
     await applyTamperEvents(this.prisma, rows.map((r) => ({ id: r.id as string, cameraId: r.cameraId, kind: r.kind, startedAt: r.startedAt as Date }))).catch((error: unknown) =>
       this.logger.error(`Ghi trạng thái camera cần kiểm tra lỗi: ${String(error)}`),

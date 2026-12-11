@@ -590,7 +590,10 @@ describe('M9-11: khối Kiểm nhận trên màn hình phiếu nhập (điện t
     render(<StockVoucherPage id="pn1" />);
     fireEvent.click(await screen.findByText('Cập nhật kết quả chất lượng / thí nghiệm'));
     fireEvent.change(screen.getByLabelText('Kết quả chất lượng — Xi măng PCB40 giả lập'), { target: { value: 'DAT' } });
-    fireEvent.change(screen.getByLabelText('Gắn hồ sơ vật liệu — Xi măng PCB40 giả lập'), { target: { value: 'hs1' } });
+    // Chờ danh sách hồ sơ vật liệu tải xong rồi mới chọn (trước đây chọn sớm thì ô chưa có lựa chọn, bài kiểm thử lúc đạt lúc không).
+    const dossier = screen.getByLabelText('Gắn hồ sơ vật liệu — Xi măng PCB40 giả lập') as HTMLSelectElement;
+    await waitFor(() => expect([...dossier.options].some((o) => o.value === 'hs1')).toBe(true));
+    fireEvent.change(dossier, { target: { value: 'hs1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu kết quả chất lượng' }));
     await waitFor(() => expect(server.calls.some((c) => c.method === 'PUT' && c.url === '/api/kiem-nhan/kn1/chat-luong')).toBe(true));
     const put = server.calls.find((c) => c.method === 'PUT' && c.url === '/api/kiem-nhan/kn1/chat-luong')!;

@@ -4,9 +4,15 @@ import { z } from 'zod';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 export const CAMERA_SETTING_KEY = 'camera';
-export const CAMERA_PURPOSES = ['ANH_TIEN_DO', 'CONG_RA_VAO', 'DEM_NGUOI', 'MAY_THI_CONG', 'AN_TOAN'] as const;
+export const CAMERA_PURPOSES = ['ANH_TIEN_DO', 'CONG_RA_VAO', 'DEM_NGUOI', 'MAY_THI_CONG', 'AN_TOAN', 'KHOI_LUA'] as const;
 export const CAMERA_VEHICLE_TYPES = ['XE_TAI_BEN', 'XE_BON_BE_TONG', 'XE_CON', 'XE_MAY', 'KHAC'] as const;
 export const CAMERA_SAFETY_EVENT_TYPES = ['KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO'] as const;
+/** CAM-1 (docs/75): mức độ cảnh báo khói, lửa (tăng dần). */
+export const FIRE_SEVERITIES = ['THAP', 'TRUNG_BINH', 'CAO'] as const;
+export type FireSeverity = (typeof FIRE_SEVERITIES)[number];
+/** Toàn bộ các loại sự kiện cảnh báo an toàn (gồm cả KHOI_LUA của CAM-1). */
+export const CAMERA_ALL_SAFETY_EVENT_TYPES = [...CAMERA_SAFETY_EVENT_TYPES, 'KHOI_LUA'] as const;
+export type CameraSafetyEventKind = (typeof CAMERA_ALL_SAFETY_EVENT_TYPES)[number];
 export const DEFAULT_SNAPSHOT_TIMES = ['07:00', '11:00', '16:00'] as const;
 
 const zClock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Giờ phải có dạng HH:MM (00:00–23:59).');
@@ -57,6 +63,11 @@ export interface CameraConfig {
    * sách mã vai trò (gán theo dự án hoặc toàn công ty) hoặc `PHU_TRACH_AN_TOAN`. Là cấu hình của 368, không viết cứng ở nơi dùng.
    */
   vuotCap: { bat: boolean; phut: { KHOI_LUA_CAO: number; MAC_DINH: number }; bac: string[][] };
+  /**
+   * CAM-1 (docs/75): cảnh báo khói, lửa — mặc định tắt (`bat: false`), mức thấp nhất gửi thông báo ngay mặc định `TRUNG_BINH`.
+   * Vùng bỏ qua (VUNG_BO_QUA) vẫn áp dụng cho khu hàn cắt, bếp lán trại. Không thay hệ thống báo cháy và phương án PCCC bắt buộc.
+   */
+  khoiLua: { bat: boolean; mucThongBaoNgay: FireSeverity };
 }
 
 export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
@@ -94,6 +105,7 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
   nguoiNhanThongBaoNgay: ['CHI_HUY_TRUONG', 'PHU_TRACH_AN_TOAN'],
   baoSaiCao: { tyLeBp: 5000, toiThieuLuot: 20, soNgay: 30 },
   vuotCap: { bat: true, phut: { KHOI_LUA_CAO: 5, MAC_DINH: 15 }, bac: [['GIAM_DOC_DU_AN'], ['BAN_GIAM_DOC']] },
+  khoiLua: { bat: false, mucThongBaoNgay: 'TRUNG_BINH' },
 };
 
 export const CameraConfigInput = z.object({
@@ -156,6 +168,12 @@ export const CameraConfigInput = z.object({
         .max(2, 'Báo vượt cấp tối đa 2 bậc.'),
     })
     .default(DEFAULT_CAMERA_CONFIG.vuotCap),
+  khoiLua: z
+    .object({
+      bat: z.boolean(),
+      mucThongBaoNgay: z.enum(FIRE_SEVERITIES),
+    })
+    .default(DEFAULT_CAMERA_CONFIG.khoiLua),
 });
 
 export async function cameraConfig(prisma: Pick<PrismaService, 'appSetting'>): Promise<CameraConfig> {

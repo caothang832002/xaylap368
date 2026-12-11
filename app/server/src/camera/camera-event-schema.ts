@@ -1,10 +1,10 @@
 // M24-2 (docs/57 mục 3.2, 4.1; kiểm thử số 11): lược đồ CHẶT của sự kiện, nhịp và lô.
 // Không có trường danh tính, mã người hay đặc trưng khuôn mặt: mọi đối tượng đều `.strict()`, trường lạ bị từ chối.
 import { z } from 'zod';
-import { CAMERA_VEHICLE_TYPES } from './camera-config.js';
+import { CAMERA_VEHICLE_TYPES, FIRE_SEVERITIES } from './camera-config.js';
 import { MAX_BATCH_EVENTS } from './camera-signing.js';
 
-export const CAMERA_EVENT_KINDS = ['ANH_TIEN_DO', 'XE_QUA_VACH', 'DEM_NGUOI', 'MAY_HOAT_DONG', 'KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO', 'MAT_TIN_HIEU', 'CO_TIN_HIEU_LAI', 'CAMERA_BI_CHE', 'CAMERA_LECH_GOC', 'CAMERA_MO_HINH'] as const;
+export const CAMERA_EVENT_KINDS = ['ANH_TIEN_DO', 'XE_QUA_VACH', 'DEM_NGUOI', 'MAY_HOAT_DONG', 'KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO', 'MAT_TIN_HIEU', 'CO_TIN_HIEU_LAI', 'CAMERA_BI_CHE', 'CAMERA_LECH_GOC', 'CAMERA_MO_HINH', 'KHOI_LUA'] as const;
 export type CameraEventKindName = (typeof CAMERA_EVENT_KINDS)[number];
 export const CAMERA_EVENT_SOURCES = ['ISAPI', 'MAY_PHAN_TICH', 'GIA_LAP'] as const;
 
@@ -28,6 +28,8 @@ export const EVENT_DATA_SCHEMAS: Record<CameraEventKindName, z.ZodType<Record<st
   CAMERA_BI_CHE: z.object({}).strict(),
   CAMERA_LECH_GOC: z.object({}).strict(),
   CAMERA_MO_HINH: z.object({}).strict(),
+  // CAM-1 (docs/75): cảnh báo khói, lửa — mức độ và thời gian dấu hiệu duy trì (số nguyên giây ≥ 0); không suy đoán nguyên nhân.
+  KHOI_LUA: z.object({ mucDo: z.enum(FIRE_SEVERITIES), soGiayDuyTri: z.number().int().min(0).max(86_400) }).strict(),
 };
 
 export const EventInput = z

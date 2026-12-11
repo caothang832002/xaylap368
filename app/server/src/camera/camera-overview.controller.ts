@@ -11,7 +11,7 @@ import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { cameraConfig } from './camera-config.js';
+import { CAMERA_ALL_SAFETY_EVENT_TYPES, cameraConfig } from './camera-config.js';
 import { NEEDS_CHECK_NOTE, needsCheckView } from './camera-tamper.js';
 
 /** CAM-4: chú thích cố định dưới biểu đồ số người. */
@@ -24,8 +24,8 @@ const VN_OFFSET_MS = 7 * HOUR_MS;
 export const MAX_RANGE_DAYS = 184;
 /** Trần số ảnh trả về một lần khi không chọn mốc giờ (lưới ảnh). */
 const MAX_ALL_PHOTOS = 600;
-/** Loại sự kiện an toàn chờ xác nhận (M24-5 sẽ chuyển sang hàng quan sát của M23). */
-const SAFETY_KINDS = ['KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO'] as const;
+/** Loại sự kiện an toàn chờ xác nhận (M24-5 chuyển sang hàng quan sát M23; CAM-1 thêm KHOI_LUA). */
+const SAFETY_KINDS = CAMERA_ALL_SAFETY_EVENT_TYPES;
 
 const OverviewQuery = z.object({ duAnId: zUuid, ngay: zDate.optional() });
 const RangeQuery = z.object({

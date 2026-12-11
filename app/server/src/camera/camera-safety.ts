@@ -24,23 +24,45 @@ import { isWorkday, type WorkCalendar } from '../schedule/schedule-calc.js';
 import { vnDate } from '../work/work-calendar.js';
 import { openEscalation } from './camera-escalation.js';
 import { aggregateEvents, groupPhotos } from './camera-aggregate.js';
-import { CAMERA_SAFETY_EVENT_TYPES, type CameraConfig } from './camera-config.js';
+import { CAMERA_ALL_SAFETY_EVENT_TYPES, FIRE_SEVERITIES, type CameraConfig, type CameraSafetyEventKind, type FireSeverity } from './camera-config.js';
 import { inWorkingHours } from './camera-jobs.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000;
 const DAY_MS = 86_400_000;
 export const DERIVED_KEY_PREFIX = 'may-chu:dem-nguoi:';
 export const OFF_HOURS_ZONE_KINDS = ['VUNG_LAM_VIEC', 'VUNG_CAM'] as const;
-/** Loại cảnh báo gửi thông báo ngay (mục 4.5). */
-export const IMMEDIATE_KINDS = ['NGUOI_NGOAI_GIO', 'VAO_VUNG_CAM'] as const;
+/** Loại cảnh báo gửi thông báo ngay (mục 4.5, CAM-1). */
+export const IMMEDIATE_KINDS = ['KHOI_LUA', 'NGUOI_NGOAI_GIO', 'VAO_VUNG_CAM'] as const;
 /** Mã người nhận đặc biệt: người phụ trách an toàn của dự án. */
 export const SAFETY_OFFICER = 'PHU_TRACH_AN_TOAN';
+/** CAM-1 (docs/75): chữ cố định trên màn hình và trong thông báo khói, lửa. */
+export const FIRE_DISCLAIMER = 'Cảnh báo sớm bằng hình ảnh, không thay hệ thống báo cháy và phương án PCCC bắt buộc.';
+export const FIRE_SEVERITY_LABELS: Record<FireSeverity, string> = {
+  THAP: 'Thấp',
+  TRUNG_BINH: 'Trung bình',
+  CAO: 'Cao',
+};
 
-export const SAFETY_KIND_LABELS: Record<(typeof CAMERA_SAFETY_EVENT_TYPES)[number], string> = {
+export function fireSeverityAtLeast(severity: FireSeverity, min: FireSeverity): boolean {
+  return FIRE_SEVERITIES.indexOf(severity) >= FIRE_SEVERITIES.indexOf(min);
+}
+
+export function fireSeverityOf(data: unknown): FireSeverity | null {
+  const raw = (data as Record<string, unknown> | null)?.mucDo;
+  return typeof raw === 'string' && (FIRE_SEVERITIES as readonly string[]).includes(raw) ? (raw as FireSeverity) : null;
+}
+
+export function fireDurationOf(data: unknown): number | null {
+  const raw = (data as Record<string, unknown> | null)?.soGiayDuyTri;
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw : null;
+}
+
+export const SAFETY_KIND_LABELS: Record<CameraSafetyEventKind, string> = {
   KHONG_MU: 'không đội mũ bảo hộ',
   KHONG_AO_PHAN_QUANG: 'không mặc áo phản quang',
   VAO_VUNG_CAM: 'có người vào vùng cấm',
   NGUOI_NGOAI_GIO: 'có người ngoài giờ làm việc',
+  KHOI_LUA: 'khói, lửa',
 };
 
 type Db = PrismaService;
@@ -139,15 +161,24 @@ export interface TransferResult {
  * Chuyển các cảnh báo an toàn đã qua tổng hợp sang M23 và gửi thông báo ngay. Gọi lại an toàn: chỉ xét sự kiện đầu còn MOI;
  * khóa nguồn của quan sát là mã sự kiện nên không sinh trùng. `cameraIds` giới hạn theo camera (kiểm thử); bỏ trống = mọi camera.
  */
-export async function transferSafetyEvents(prisma: Db, config: CameraConfig, now: Date = new Date(), cameraIds?: readonly string[]): Promise<TransferResult> {
+export async function transferSafetyEvents(
+  prisma: Db,
+  config: CameraConfig,
+  now: Date = new Date(),
+  cameraIds?: readonly string[],
+  onlyKinds?: readonly CameraSafetyEventKind[],
+): Promise<TransferResult> {
   const result: TransferResult = { daSinhNgoaiGio: 0, boQuaTrongGio: 0, daChuyen: 0, noiLai: 0, thongBao: 0 };
   const since = new Date(now.getTime() - config.nhanTreGio * 3_600_000);
-  const derived = await deriveOffHoursEvents(prisma, config, { since, now, cameraIds });
-  result.daSinhNgoaiGio = derived.length;
-  if (derived.length) await aggregateEvents(prisma, config, derived);
+  const kinds = onlyKinds ? [...onlyKinds] : [...CAMERA_ALL_SAFETY_EVENT_TYPES];
+  if (kinds.includes('NGUOI_NGOAI_GIO')) {
+    const derived = await deriveOffHoursEvents(prisma, config, { since, now, cameraIds });
+    result.daSinhNgoaiGio = derived.length;
+    if (derived.length) await aggregateEvents(prisma, config, derived);
+  }
 
   const events = await prisma.cameraEvent.findMany({
-    where: { kind: { in: [...CAMERA_SAFETY_EVENT_TYPES] }, status: 'MOI', mergedIntoId: null, projectId: { not: null }, ...(cameraIds ? { cameraId: { in: [...cameraIds] } } : {}) },
+    where: { kind: { in: kinds }, status: 'MOI', mergedIntoId: null, projectId: { not: null }, ...(cameraIds ? { cameraId: { in: [...cameraIds] } } : {}) },
     orderBy: { startedAt: 'asc' },
     take: 2000,
   });
@@ -164,6 +195,10 @@ export async function transferSafetyEvents(prisma: Db, config: CameraConfig, now
   const zoneName = new Map(zones.map((z) => [`${z.zoneKey}|${z.version}`, z.name]));
 
   for (const event of events) {
+    if (event.kind === 'KHOI_LUA' && !config.khoiLua.bat) {
+      await prisma.cameraEvent.updateMany({ where: { id: event.id, status: 'MOI' }, data: { status: 'BO_QUA', skipReason: 'CHUA_BAT_KHOI_LUA' } });
+      continue;
+    }
     if (analyzerOffHours.includes(event) && !isOffHours(event.startedAt, config.gioLamViec, calendars.get(event.projectId!)!)) {
       await prisma.cameraEvent.updateMany({ where: { id: event.id, status: 'MOI' }, data: { status: 'BO_QUA', skipReason: 'TRONG_GIO_LAM_VIEC' } });
       result.boQuaTrongGio += 1;
@@ -186,6 +221,7 @@ export async function transferSafetyEvents(prisma: Db, config: CameraConfig, now
       result.noiLai += 1;
       continue;
     }
+    const fireSeverity = event.kind === 'KHOI_LUA' ? fireSeverityOf(event.data) : null;
     await recordObservation(prisma, {
       projectId: event.projectId!,
       nguon: 'CAMERA',
@@ -196,20 +232,35 @@ export async function transferSafetyEvents(prisma: Db, config: CameraConfig, now
       camera: camera?.code ?? null,
       doTinCayPhanVan: event.confidenceBp,
       anhId: photos[0]?.id ?? null,
-      ghiChu: 'Cảnh báo của máy phân tích camera — chỉ là đề xuất, người phụ trách an toàn xác nhận hoặc báo sai.',
+      ghiChu:
+        event.kind === 'KHOI_LUA'
+          ? FIRE_DISCLAIMER
+          : 'Cảnh báo của máy phân tích camera — chỉ là đề xuất, người phụ trách an toàn xác nhận hoặc báo sai.',
     });
     const moved = await prisma.cameraEvent.updateMany({ where: { id: event.id, status: 'MOI' }, data: { status: 'DA_CHUYEN_M23' } });
     if (moved.count === 0) continue;
     result.daChuyen += 1;
     const immediate =
-      (event.kind === 'NGUOI_NGOAI_GIO' && config.guiNgayNguoiNgoaiGio) || (event.kind === 'VAO_VUNG_CAM' && config.guiNgayVaoVungCam);
-    if (immediate) result.thongBao += await notifyImmediate(prisma, config, event, camera ?? null, zone, now);
+      (event.kind === 'KHOI_LUA' && fireSeverity !== null && fireSeverityAtLeast(fireSeverity, config.khoiLua.mucThongBaoNgay)) ||
+      (event.kind === 'NGUOI_NGOAI_GIO' && config.guiNgayNguoiNgoaiGio) ||
+      (event.kind === 'VAO_VUNG_CAM' && config.guiNgayVaoVungCam);
+    if (immediate) result.thongBao += await notifyImmediate(prisma, config, event, camera ?? null, zone, now, photos.length > 0);
   }
   return result;
 }
 
-/** Nội dung thông báo ngay: chỉ camera, vùng, giờ, số người. Không có danh tính, mô tả ngoại hình hay suy đoán (PL-17). */
-export function immediateNoticeText(input: { kind: string; at: Date; cameraCode: string | null; cameraName: string | null; zone: string | null; people: number | null; projectCode: string }): string {
+/** Nội dung thông báo ngay: chỉ camera, vùng, giờ, số người (hoặc mức độ, ảnh với khói lửa). Không có danh tính hay suy đoán nguyên nhân (PL-17, CAM-1). */
+export function immediateNoticeText(input: {
+  kind: string;
+  at: Date;
+  cameraCode: string | null;
+  cameraName: string | null;
+  zone: string | null;
+  people: number | null;
+  projectCode: string;
+  severity?: FireSeverity | null;
+  hasPhoto?: boolean;
+}): string {
   const local = new Date(input.at.getTime() + VN_OFFSET_MS);
   const hhmm = local.toISOString().slice(11, 16);
   const day = local.toISOString().slice(0, 10).split('-').reverse().join('/');
@@ -217,6 +268,11 @@ export function immediateNoticeText(input: { kind: string; at: Date; cameraCode:
   const where = [input.cameraCode && input.cameraName ? `${input.cameraCode} – ${input.cameraName}` : (input.cameraCode ?? input.cameraName ?? 'camera'), input.zone ? `vùng ${input.zone}` : null]
     .filter(Boolean)
     .join(', ');
+  if (input.kind === 'KHOI_LUA') {
+    const level = input.severity ? ` (mức ${FIRE_SEVERITY_LABELS[input.severity]})` : '';
+    const photo = input.hasPhoto ? ' Có ảnh minh chứng — mở màn hình Camera → Cảnh báo an toàn để xem.' : ' Mở màn hình Camera → Cảnh báo an toàn để xem ảnh minh chứng (nếu có).';
+    return `Camera báo ${label}${level} ở dự án ${input.projectCode}, ${where}, lúc ${hhmm} ngày ${day}.${photo} ${FIRE_DISCLAIMER}`;
+  }
   const people = input.people && input.people > 0 ? ` (${input.people} người)` : '';
   return `Camera báo ${label}${people} ở dự án ${input.projectCode}, ${where}, lúc ${hhmm} ngày ${day}. Đây là cảnh báo của máy, cần người kiểm tra và xác nhận.`;
 }
@@ -249,15 +305,17 @@ async function notifyImmediate(
   camera: { code: string; name: string } | null,
   zone: string | null,
   now: Date,
+  hasPhoto = false,
 ): Promise<number> {
   const projectId = event.projectId!;
   const recipients = await immediateRecipients(prisma, config, projectId, event.startedAt);
   const project = await prisma.project.findUnique({ where: { id: projectId }, select: { code: true } });
   const people = Number((event.data as Record<string, unknown>)?.soNguoi ?? 0) || null;
-  const message = immediateNoticeText({ kind: event.kind, at: event.startedAt, cameraCode: camera?.code ?? null, cameraName: camera?.name ?? null, zone, people, projectCode: project?.code ?? '' });
+  const severity = event.kind === 'KHOI_LUA' ? fireSeverityOf(event.data) : null;
+  const message = immediateNoticeText({ kind: event.kind, at: event.startedAt, cameraCode: camera?.code ?? null, cameraName: camera?.name ?? null, zone, people, projectCode: project?.code ?? '', severity, hasPhoto });
   // CAM-2 (docs/75): mở chuỗi báo vượt cấp (bậc 0 = người nhận thông báo ngay). Không có người nhận bậc 0 thì vẫn mở để bậc sau nhận.
-  const severity = typeof (event.data as Record<string, unknown>)?.mucDo === 'string' ? String((event.data as Record<string, unknown>).mucDo) : null;
-  await openEscalation(prisma, config, { eventId: event.id, projectId, kind: event.kind, severity, message, recipientIds: recipients, now });
+  const escalationSeverity = severity ?? (typeof (event.data as Record<string, unknown>)?.mucDo === 'string' ? String((event.data as Record<string, unknown>).mucDo) : null);
+  await openEscalation(prisma, config, { eventId: event.id, projectId, kind: event.kind, severity: escalationSeverity, message, recipientIds: recipients, now });
   if (!recipients.length) return 0;
   const created = await prisma.reminderNotification.createMany({
     data: recipients.map((userId) => ({
@@ -279,7 +337,7 @@ async function notifyImmediate(
 
 /** Ảnh đến sau sự kiện (máy phân tích gửi sự kiện trước, ảnh sau): gắn ảnh vào quan sát của nhóm nếu quan sát chưa có ảnh. */
 export async function linkObservationPhoto(prisma: Db, event: { id: string; mergedIntoId: string | null; kind: string }, attachmentId: string): Promise<boolean> {
-  if (!(CAMERA_SAFETY_EVENT_TYPES as readonly string[]).includes(event.kind)) return false;
+  if (!(CAMERA_ALL_SAFETY_EVENT_TYPES as readonly string[]).includes(event.kind)) return false;
   const primaryId = event.mergedIntoId ?? event.id;
   const updated = await prisma.safetyObservation.updateMany({ where: { source: 'CAMERA', externalKey: primaryId, photoAttachmentId: null }, data: { photoAttachmentId: attachmentId } });
   return updated.count > 0;
@@ -322,7 +380,7 @@ export interface FalseAlarmGroup {
 /** Thống kê camera × loại × mô hình trong `soNgay` ngày gần nhất (theo thời điểm sự kiện), chỉ sự kiện đầu của nhóm gộp. */
 export async function falseAlarmGroups(prisma: Db, days: number, now: Date): Promise<FalseAlarmGroup[]> {
   const events = await prisma.cameraEvent.findMany({
-    where: { kind: { in: [...CAMERA_SAFETY_EVENT_TYPES] }, mergedIntoId: null, status: 'DA_CHUYEN_M23', startedAt: { gte: new Date(now.getTime() - days * DAY_MS) } },
+    where: { kind: { in: [...CAMERA_ALL_SAFETY_EVENT_TYPES] }, mergedIntoId: null, status: 'DA_CHUYEN_M23', startedAt: { gte: new Date(now.getTime() - days * DAY_MS) } },
     select: { id: true, cameraId: true, kind: true, modelName: true, modelVersion: true },
     take: 200_000,
   });
@@ -385,7 +443,7 @@ export async function cameraAiMeasurements(prisma: Db, config: CameraConfig, now
     const mine = groups.filter((g) => kinds.includes(g.loai));
     const confirmed = mine.reduce((a, g) => a + g.soXacNhan, 0);
     const falseAlarms = mine.reduce((a, g) => a + g.soBaoSai, 0);
-    const alerting = kinds.some((k) => (CAMERA_SAFETY_EVENT_TYPES as readonly string[]).includes(k));
+    const alerting = kinds.some((k) => (CAMERA_ALL_SAFETY_EVENT_TYPES as readonly string[]).includes(k));
     out.set(code, { moHinh: [...models.values()], soXacNhan: confirmed, soBaoSai: falseAlarms, tyLeBaoSaiBp: alerting ? falseAlarmRateBp(confirmed, falseAlarms) : null, soNgay: config.baoSaiCao.soNgay });
   }
   return out;
