@@ -338,6 +338,8 @@ export function externalRowCondition(ctx: UserContext, model: string): Where | n
     case 'ReceiptInspectionLine':
     case 'SupplierInvoice':
     case 'SupplierInvoiceLine':
+    // AI-4 (docs/75): lý do chấp nhận cờ đơn giá là việc nội bộ.
+    case 'PriceFlagAcceptance':
       return { id: KHONG_KHOP };
     case 'SafetyEvent':
       return safetyEventCondition(ctx);

@@ -653,6 +653,8 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // AI-1 (docs/75): người khai báo, người sửa hiệu lực văn bản kỹ thuật — vết kho hồ sơ, giữ.
   'TechnicalStandard.createdById',
   'TechnicalStandard.updatedById',
+  // AI-4 (docs/75): người duyệt ghi lý do chấp nhận cờ đơn giá — vết duyệt chứng từ mua hàng, giữ.
+  'PriceFlagAcceptance.acceptedById',
   // M28-2b (docs/61 mục 4.4): người lập đề nghị hủy tài liệu, người hủy tệp — vết kho hồ sơ, giữ.
   'DocumentDisposalRequest.createdById',
   'DocumentDisposalRequest.destroyedById',

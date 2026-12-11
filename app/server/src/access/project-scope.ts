@@ -78,6 +78,8 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   MaterialRequisitionLine: 'projectId',
   PurchaseOrder: 'projectId',
   PurchaseOrderLine: 'projectId',
+  // AI-4 (docs/75): lý do chấp nhận cờ đơn giá.
+  PriceFlagAcceptance: 'projectId',
   // M8-10 (docs/58 mục G.2): lịch giao do nhà cung cấp đề xuất.
   PurchaseOrderDeliveryPlan: 'projectId',
   PurchaseOrderDeliveryPlanLine: 'projectId',
