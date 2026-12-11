@@ -112,6 +112,7 @@ export type Route =
   | { page: 'tem-vi-tri'; id: string }
   | { page: 'kho-ho-so-du-an'; id: string; folderId: string | null; documentId: string | null }
   // M28-9 (docs/61 mục 6 số 1, 6): kho hồ sơ toàn công ty. pham null = chưa chọn (trang tự chọn phạm vi mặc định); den-han = Đến hạn lưu trữ.
+  | { page: 'van-ban-ky-thuat'; id: string | null }
   | { page: 'kho-ho-so'; pham: 'cong-ty' | 'don-vi' | 'den-han' | null; donViId: string | null; folderId: string | null; documentId: string | null }
   | { page: 'bao-hiem-bao-hanh-du-an'; id: string; tab: DeadlineTab; itemId: string | null }
   | { page: 'cham-cong-du-an'; id: string; tab: TimesheetTab }
@@ -292,6 +293,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'kho-ho-so') {
     // VC-3b: kho-ho-so/phieu-chuyen-giao[/<phiếu>].
     if (parts[1] === 'phieu-chuyen-giao') return { page: 'phieu-chuyen-giao', id: parts[2] ?? null };
+    // AI-1b (docs/75): kho-ho-so/van-ban-ky-thuat[/<văn bản>].
+    if (parts[1] === 'van-ban-ky-thuat') return { page: 'van-ban-ky-thuat', id: parts[2] ?? null };
     if (parts[1] === 'den-han') return { page: 'kho-ho-so', pham: 'den-han', donViId: null, folderId: null, documentId: null };
     const pham = parts[1] === 'cong-ty' ? 'cong-ty' : parts[1] === 'don-vi' && parts[2] ? 'don-vi' : null;
     const rest = pham === 'don-vi' ? parts.slice(3) : parts.slice(2);

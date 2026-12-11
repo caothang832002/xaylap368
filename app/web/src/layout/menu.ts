@@ -217,7 +217,7 @@ export const MENU: MenuGroup[] = [
     items: [
       { id: 'tin-nhan', label: 'Tin nhắn', icon: MessageCircle, path: () => 'tin-nhan', pages: ['tin-nhan'], anyPermission: [...CHAT_MENU_PERMISSIONS], countKey: 'tin-nhan', mobile: true, mobileLabel: 'Tin nhắn' },
       // M28-9 (docs/61 mục 6 số 1): kho hồ sơ công ty, đơn vị — người có quyền xem kho; máy chủ lọc ba lớp quyền. Mở từ nút "Thêm" trên điện thoại.
-      { id: 'kho-ho-so-cong-ty', label: 'Kho hồ sơ', icon: Archive, path: () => 'kho-ho-so', pages: ['kho-ho-so', 'phieu-chuyen-giao'], anyPermission: ['KHO_HO_SO_XEM'] },
+      { id: 'kho-ho-so-cong-ty', label: 'Kho hồ sơ', icon: Archive, path: () => 'kho-ho-so', pages: ['kho-ho-so', 'phieu-chuyen-giao', 'van-ban-ky-thuat'], anyPermission: ['KHO_HO_SO_XEM'] },
       // M28-10 (docs/61 mục 6 số 2): văn thư — sổ đến, sổ đi, nội bộ, việc của tôi; người giữ sổ, soạn hoặc chỉ đạo văn bản. Trên điện thoại mở từ "Thêm".
       { id: 'van-thu', label: 'Văn thư', icon: Mail, path: () => 'van-thu', pages: ['van-thu', 'vao-so-van-thu', 'soan-van-thu', 'muc-van-thu'], anyPermission: CORRESPONDENCE_MENU_PERMISSIONS },
       // M28-12 (docs/61 mục 6 số 4): tìm hồ sơ — máy chủ cho người có KHO_HO_SO_XEM hoặc DU_AN_XEM và lọc quyền ngay trong câu truy vấn.

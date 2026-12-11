@@ -54,6 +54,7 @@ import { DossierTrailPage } from './pages/DossierTrailPage';
 import { PhotoAlbumDetailPage, PhotoAlbumProjectPage, SharedAlbumPage } from './pages/PhotoAlbumPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
+import { StandardsPage } from './pages/StandardsPage';
 import { DispatchPage } from './pages/DispatchPage';
 import { HaulPage } from './pages/HaulPage';
 import { MixingPage, SiteTicketsPage } from './pages/MixingPage';
@@ -328,6 +329,8 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'kho-ho-so' && page && <DocStorePage pham={route.pham} donViId={route.donViId} folderId={route.folderId} documentId={route.documentId} />}
       {/* VC-3b: phiếu chuyển giao tài liệu — trong công ty và tài khoản ngoài nhận phiếu. */}
       {route.page === 'phieu-chuyen-giao' && page && <TransmittalPage id={route.id} />}
+      {/* AI-1b (docs/75): văn bản kỹ thuật và hỏi đáp tiêu chuẩn (tài khoản ngoài bị chặn bởi `page`; máy chủ chặn lần nữa). */}
+      {route.page === 'van-ban-ky-thuat' && page && <StandardsPage id={route.id} />}
       {route.page === 'phieu-chuyen-giao-den' && page && <IncomingTransmittalPage id={route.id} />}
       {route.page === 'kho-ho-so-du-an' && page && <ProjectDossierPage projectId={route.id} folderId={route.folderId} documentId={route.documentId} external={external} />}
       {/* M13-3: chấm công — danh sách, duyệt nhiều thẻ, bảng công tháng; lập thẻ trên điện thoại (lưu trong máy khi mất mạng); chi tiết, đính chính. */}

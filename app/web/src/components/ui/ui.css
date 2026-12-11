@@ -3879,3 +3879,28 @@ button.ui-bieu-do-vanh-muc:hover,
   stroke: currentColor;
   stroke-width: 80;
 }
+
+/* AI-1b (docs/75): đoạn trích nguyên văn của hỏi đáp tiêu chuẩn — nguồn trích ở trên, đoạn trích có vạch trái, nút mở trang ở dưới. */
+.ui-trich-van-ban {
+  display: grid;
+  gap: var(--kc-3);
+}
+
+.ui-trich-van-ban ol {
+  display: grid;
+  gap: var(--kc-4);
+  margin: 0;
+  padding-left: var(--kc-5);
+}
+
+.ui-trich-van-ban-nguon {
+  margin: 0 0 var(--kc-1);
+}
+
+.ui-trich-van-ban blockquote {
+  margin: var(--kc-2) 0;
+  padding: var(--kc-2) var(--kc-3);
+  border-left: 3px solid var(--mau-chinh);
+  background: var(--be-mat-phu);
+  white-space: pre-wrap;
+}
