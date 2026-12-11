@@ -935,6 +935,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'BimPin.createdById',
   'BimPin.assigneeUserId',
   'BimElementTask.createdById',
+  // VC-7 (docs/74): người chạy lượt kiểm xung đột mô hình IFC và người đánh dấu bỏ qua mục xung đột — vết kỹ thuật, giữ.
+  'BimClashRun.createdById',
+  'BimClashItem.ignoredById',
   'SitePhoto360.createdById',
   // docs/73 SX-2: người ghim điểm chụp cố định — chứng từ hiện trường, giữ.
   'CapturePoint360.createdById',

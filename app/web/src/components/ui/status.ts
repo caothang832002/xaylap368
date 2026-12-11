@@ -26,6 +26,7 @@ export const STATUS_TONES: Readonly<Record<string, Tone>> = {
   DA_DUYET: 'dat',
   DA_GHI: 'dat', // M23-2: buổi họp an toàn đầu ca đã ghi
   DA_TAO_NHAP: 'dat', // M22-7: lần đọc phiếu đã tạo phiếu nhập nháp / hóa đơn
+  DA_TAO_TON_TAI: 'dat', // VC-7: xung đột mô hình BIM đã tạo tồn tại ghim trên mô hình
   DA_CHO_THI_CONG_LAI: 'dat',
   DA_KY: 'dat',
   DA_CHOT: 'dat',

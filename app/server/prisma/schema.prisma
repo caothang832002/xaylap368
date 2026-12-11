@@ -2912,6 +2912,8 @@ enum SiteIssueSourceType {
   NGHIEM_THU
   /// SX-1 (docs/73): phiếu khắc phục tạo từ ghim lỗi trên ảnh 360 (sourceId = SitePhoto360Pin.id).
   ANH_360
+  /// VC-7 (docs/74): tồn tại tạo từ xung đột giữa hai mô hình IFC theo hộp bao cấu kiện (sourceId = BimClashItem.id).
+  XUNG_DOT_BIM
 }
 
 // ---------------------------------------------------------------------------
@@ -13470,6 +13472,79 @@ model BimElementTask {
 
   @@unique([modelId, expressId, scheduleTaskId])
   @@index([scheduleTaskId])
+}
+
+/// VC-7 (docs/74): trạng thái xem xét một xung đột hộp bao cấu kiện giữa hai mô hình IFC.
+enum BimClashItemStatus {
+  CHO_XEM
+  DA_TAO_TON_TAI
+  BO_QUA
+}
+
+/// VC-7 (docs/74): một lượt kiểm xung đột theo hộp bao cấu kiện (AABB) giữa hai mô hình IFC cùng dự án.
+/// Kết quả chỉ là gợi ý để kỹ sư xem lại; không thay kiểm tra thiết kế chi tiết.
+model BimClashRun {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  modelAId    String   @db.Uuid
+  modelBId    String   @db.Uuid
+  modelAName  String
+  modelBName  String
+  /// Dung sai (mm): chỉ báo xung đột khi độ xâm nhập trên cả 3 trục lớn hơn dung sai này.
+  toleranceMm Int      @default(0)
+  boxCountA   Int      @default(0)
+  boxCountB   Int      @default(0)
+  clashCount  Int      @default(0)
+  truncated   Boolean  @default(false)
+  note        String?
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  items BimClashItem[]
+
+  @@index([projectId, createdAt])
+  @@index([modelAId])
+  @@index([modelBId])
+}
+
+/// VC-7 (docs/74): một cặp cấu kiện chồng hộp bao trong lượt kiểm.
+/// Khi kỹ sư xác nhận, sinh một tồn tại hiện trường (SiteIssue, sourceType = XUNG_DOT_BIM) và ghim trên cả hai mô hình (BimPin).
+model BimClashItem {
+  id            String             @id @default(uuid()) @db.Uuid
+  projectId     String             @db.Uuid
+  runId         String             @db.Uuid
+  seq           Int
+  expressIdA    Int
+  globalIdA     String?
+  typeA         String
+  nameA         String?
+  expressIdB    Int
+  globalIdB     String?
+  typeB         String
+  nameB         String?
+  /// Độ xâm nhập nhỏ nhất trên ba trục (mm, số nguyên).
+  penetrationMm Int
+  overlapXMm    Int
+  overlapYMm    Int
+  overlapZMm    Int
+  /// Tâm vùng giao nhau trong hệ tọa độ mô hình (mét).
+  centerXM      Float
+  centerYM      Float
+  centerZM      Float
+  status        BimClashItemStatus @default(CHO_XEM)
+  siteIssueId   String?            @db.Uuid
+  pinAId        String?            @db.Uuid
+  pinBId        String?            @db.Uuid
+  ignoreReason  String?
+  ignoredById   String?            @db.Uuid
+  ignoredAt     DateTime?
+  createdAt     DateTime           @default(now())
+
+  run BimClashRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, seq])
+  @@index([projectId, runId])
+  @@index([siteIssueId])
 }
 
 // ---------------------------------------------------------------------------

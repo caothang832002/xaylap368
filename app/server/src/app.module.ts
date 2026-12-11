@@ -122,6 +122,7 @@ import { TimesheetsController } from './labor/timesheets.controller.js';
 import { SiteCheckController } from './labor/site-check.controller.js';
 import { SignatureController } from './signature/signature.controller.js';
 import { BimController } from './bim/bim.controller.js';
+import { BimClashController } from './bim/bim-clash.controller.js';
 import { Photo360Controller } from './photos/photo360.controller.js';
 import { PhotoAlbumController } from './photos/photo-album.controller.js';
 import { CapturePointController } from './photos/capture-point.controller.js';
@@ -394,6 +395,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     SiteCheckController, // docs/70: chấm công vào/ra theo GPS
     SignatureController, // PL-16: xuất PDF để ký, tải PDF đã ký, kiểm PAdES/CMS; nhà cung cấp ký từ xa chưa chọn
     BimController, // docs/71: mô hình IFC, ghim phần tử, gắn tiến độ
+    BimClashController, // VC-7 (docs/74): kiểm xung đột giữa hai mô hình IFC theo hộp bao cấu kiện, tạo tồn tại ghim trên mô hình
     Photo360Controller, // docs/71: ảnh 360 trên bản vẽ, so theo ngày
     CapturePointController, // docs/73 SX-2: điểm chụp cố định trên mặt bằng, xem theo ngày, so hai ngày
     Photo360PinsController, // SX-1 (docs/73): ghim lỗi an toàn, vệ sinh, chất lượng trên ảnh 360 và phiếu khắc phục
