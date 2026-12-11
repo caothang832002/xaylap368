@@ -1,7 +1,7 @@
 // M9-5 (docs/45 mục 5): kiểu dữ liệu và hàm thuần của màn hình vật tư – kho. Số lượng, tiền là chuỗi từ máy chủ; giao diện
 // KHÔNG tự tính tồn, giá bình quân, định mức, công nợ, không tự đối chiếu ba chiều — chỉ kiểm dạng nhập rồi gửi đi.
 // Che giá (docs/45 mục 4): máy chủ không trả đơn giá, giá trị cho thủ kho, chỉ huy trưởng; màn hình chỉ ẩn cột theo cờ `daCheGia`.
-import type { PriceFlag } from './PriceFlag';
+import type { PriceFlag, ReferencePrice } from './PriceFlag';
 import type { Tone } from '../components/ui';
 import { canDo, type Me } from '../components/common';
 import { parseQuantityInput, quantityToInput } from '../diary/model';
@@ -174,6 +174,8 @@ export interface Requisition extends RequisitionHeader {
     hangMucId?: string | null; dongBoqKey?: string | null;
     daDatMua: string; daNhan: string; conDuocMua: string | null; donMua: { id: string; so: string; trangThai: string }[];
     dinhMuc: { vuot: boolean; noiDung: string } | null;
+    /** AI-4b: giá tham khảo (chỉ người xem được giá mua). */
+    giaThamKhao?: ReferencePrice | null;
   }[];
 }
 

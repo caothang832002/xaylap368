@@ -166,6 +166,7 @@ describe.skipIf(!hasDatabase)('AI-4b: cờ đơn giá ở hợp đồng giao th�
     const enough = await get(director, `/de-xuat-vat-tu/${r.id}`);
     expect(enough.dong[0].giaThamKhao).toMatchObject({ soLanMua: 3, trungVi: '16000' });
     expect(enough.dong[0].giaThamKhao.chungTu.map((c: { donGia: string }) => c.donGia)).toEqual(['18000', '16000', '15000']);
+    expect(enough.dong[0].giaThamKhao.chungTu[0]).toMatchObject({ projectId, soDonMua: expect.stringMatching(/^DM-\d{4}$/) });
     // Chỉ huy trưởng lập đề xuất nhưng không xem được giá mua: không có giá tham khảo.
     expect((await get(chief, `/de-xuat-vat-tu/${r.id}`)).dong[0].giaThamKhao).toBeNull();
     expect((await get(board, `/de-xuat-vat-tu/${r.id}`)).dong[0].giaThamKhao).toMatchObject({ trungVi: '16000' });

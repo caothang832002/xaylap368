@@ -15,6 +15,7 @@ import {
 } from '../cost/model';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { formatDate, formatMoney } from '../format';
+import { EstimateFlagNote } from '../stock/PriceFlag';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const money = (v: string | null) => (v === null ? 'không được xem' : formatMoney(v));
@@ -165,14 +166,15 @@ function BudgetDetailBody({ projectId, d, canEdit, onChanged }: { projectId: str
       {mode === 'excel' && <ImportBudget d={d} onCancel={() => setMode('xem')} onDone={onChanged} />}
       {mode === 'boq' && <FromBoq projectId={projectId} d={d} onCancel={() => setMode('xem')} onDone={onChanged} />}
       {mode === 'huy' && <CancelBudget d={d} onCancel={() => setMode('xem')} onDone={onChanged} />}
-      {mode !== 'sua' && <LinesTable lines={d.dong} />}
+      {mode !== 'sua' && <LinesTable d={d} onChanged={onChanged} />}
       {/* M14-3: khung Luồng duyệt dùng chung. */}
       {mode === 'xem' && <ApprovalFlow loai="DU_TOAN_NOI_BO" chungTuId={d.id} />}
     </>
   );
 }
 
-function LinesTable({ lines }: { lines: BudgetLineRow[] }) {
+function LinesTable({ d, onChanged }: { d: BudgetDetail; onChanged: () => void }) {
+  const lines = d.dong;
   const columns: Column<BudgetLineRow>[] = [
     { key: 'hangMuc', header: 'Hạng mục', render: (l) => (l.maHangMuc ? `${l.maHangMuc} ${l.tenHangMuc ?? ''}` : (l.tenHangMuc ?? 'Chung toàn dự án')) },
     { key: 'khoanMuc', header: 'Khoản mục', render: (l) => `${l.maKhoanMuc ?? ''} ${l.tenKhoanMuc ?? ''}` },
@@ -181,6 +183,13 @@ function LinesTable({ lines }: { lines: BudgetLineRow[] }) {
     { key: 'soTien', header: 'Số tiền', numeric: true, render: (l) => money(l.soTien) },
     { key: 'ghiChu', header: 'Ghi chú', wide: true, render: (l) => l.ghiChu ?? '' },
   ];
+  // AI-4c (docs/75 mục AI-4): cờ đơn giá nội bộ so dòng BOQ đã gắn; người đang duyệt ghi lý do chấp nhận khi phiên bản chờ duyệt.
+  if (lines.some((l) => l.canhBaoGia)) {
+    columns.push({
+      key: 'canhBaoGia', header: 'Cảnh báo đơn giá', wide: true,
+      render: (l) => <EstimateFlagNote flag={l.canhBaoGia} acceptUrl={d.trangThai === 'CHO_DUYET' ? `/du-toan-chi-phi/${d.id}/dong/${l.id}/chap-nhan-gia` : null} onDone={onChanged} />,
+    });
+  }
   return <DataTable caption="Dòng dự toán" columns={columns} rows={lines} rowKey={(l) => l.id} empty={{ title: 'Phiên bản chưa có dòng nào.' }} />;
 }
 

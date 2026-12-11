@@ -1,6 +1,7 @@
 // M12-7 (docs/48 mục 6.4): kiểu dữ liệu, tên thẻ, nhãn và hàm thuần của màn hình CHI PHÍ dự án.
 // Giao diện không tự tính tiền: dự toán, cam kết, thực tế, đã trả, còn lại, dự báo cuối, % thực hiện và mức cảnh báo đều do máy chủ
 // trả (M12-6). Số tiền người không được xem là null → hiện "không được xem".
+import type { EstimatePriceFlag } from '../stock/PriceFlag';
 import type { Tone } from '../components/ui';
 
 export const COST_TABS = [
@@ -211,6 +212,8 @@ export interface BudgetLineRow {
   maDongBoq: string | null;
   khoiLuong: string | null;
   donGiaNoiBo: string | null;
+  /** AI-4b: cờ đơn giá nội bộ so dòng BOQ đã gắn (chỉ người xem được số tiền). */
+  canhBaoGia?: EstimatePriceFlag | null;
 }
 
 export interface BudgetDetail extends BudgetHeader {
