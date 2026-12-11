@@ -41,3 +41,22 @@ Mục đích: người dùng hai lớp không phải nhập mã mỗi ngày trê
 - Trang Bảo mật tài khoản: danh sách máy đã ghi nhớ (tên máy, ngày ghi nhớ, lần dùng cuối), nút xóa từng máy, nút "Quên mọi máy". Quản trị → danh sách hai lớp: cột số máy đã ghi nhớ, nút xóa.
 - Bảng kê dữ liệu cá nhân thêm tên máy và thời điểm dùng. Kiểm thử máy chủ cho từng trường hợp hết hiệu lực ở trên và giao diện.
 
+
+## VC-6. Xem bản vẽ DXF trên trình duyệt (đã làm 11/12/2026, luồng A)
+
+- Kho hồ sơ: phiên bản tài liệu có tệp `.dxf` có nút "Xem"; khung "Xem trực tuyến" mở bộ xem DXF (tải lười, gói riêng ~36 kB, chỉ nạp khi mở). Thư viện đọc: dxf-parser 1.1.2 (MIT, docs/33).
+- Hiện: đường, đa tuyến (cả đoạn cong), tròn, cung, elip, spline (nối điểm), điểm, mặt đặc, chữ TEXT/MTEXT/ATTDEF, khối (INSERT, lồng tối đa 4 tầng, hàng × cột). Màu theo lớp hoặc theo đối tượng; màu trắng/đen dùng màu chữ hiện hành (thấy được cả nền sáng, nền tối). Chỉ không gian mô hình.
+- Phóng to, thu nhỏ, vừa khung, kéo để di chuyển, cuộn chuột; bật tắt từng lớp. Loại chưa hiện (kích thước, mặt tô...) ghi số lượng dưới khung: "bản xem để tham khảo; bản vẽ gốc là tệp tải về".
+- Bảng mã chữ: bản từ AutoCAD 2007 là UTF-8; bản cũ đọc theo `$DWGCODEPAGE` (tiếng Việt ANSI_1258 → windows-1258).
+- Tệp trên 25 MB không đọc trên trình duyệt (báo dùng nút Tải). Mọi quyền xem, nhật ký xem tài liệu nhạy cảm giữ nguyên như xem PDF (cùng đường `?xem=1`).
+- DWG: chỉ tải về; khung xem ghi hướng dẫn xuất DXF hoặc PDF rồi tải lên làm phiên bản mới. Không dùng thư viện đọc DWG (LibreDWG là GPL).
+- Kiểm thử: `tests/web/dxf-viewer-vc6.test.tsx` với bản vẽ giả lập viết tay `data/gia-lap/vc6-ban-ve-gia-lap.dxf`.
+
+## VC-8. So sánh hai phiên bản mô hình IFC (đã làm 11/12/2026, luồng A)
+
+- `GET /mo-hinh/:id/so-sanh?voi=:id` (không ghi `voi` thì lấy bản liền trước cùng chuỗi phiên bản VC-1c). Hai mô hình phải cùng dự án; quyền xem như xem mô hình (forUser). Không lưu kết quả. Tệp trên 80 MB không so trên máy chủ.
+- Ghép cấu kiện theo GlobalId. Thêm, bớt; đổi gồm: loại IFC, tên, kích thước hộp bao, vị trí (tâm hộp bao dời), khối lượng IfcElementQuantity (đọc như SX-9, đơn vị SI, 4 chữ số lẻ), thuộc tính IfcPropertySingleValue ("Bộ thuộc tính.Tên"). Lệch dưới 5 mm coi như không đổi (sai số làm tròn khi xuất tệp), chỉnh được bằng `dungSaiMm`.
+- Chỉ so cấu kiện có hình, khối lượng hoặc thuộc tính; mỗi mô hình đọc tối đa 50.000 cấu kiện; mỗi danh sách trả tối đa 1.000 dòng (tổng đếm đủ, có cờ `cat`).
+- Giao diện: trang chi tiết mô hình có khung "So sánh phiên bản" (chọn bản so, tổng thêm, bớt, đổi, giữ nguyên; bảng Đổi, Thêm, Bớt). Chữ cố định: so theo mã cấu kiện và hộp bao, vẫn phải đọc thuyết minh thay đổi của thiết kế.
+- Chưa làm: tô màu cấu kiện thêm, bớt, đổi trong bộ xem 3D (có thể dùng lại đường tô màu của SX-9).
+- Kiểm thử: `tests/server/bim-diff-vc8.test.ts` (hai bản IFC giả lập viết tay), `tests/web/bim-diff-vc8.test.tsx`.

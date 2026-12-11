@@ -26,6 +26,7 @@ import './evidence/evidence.css';
 import './assistant/assistant.css';
 import './correspondence/correspondence.css';
 import './docstore/search.css';
+import './docstore/dxf.css'; // VC-6
 import './quality/eval.css';
 import './tools/tools.css';
 import './photos/photo360.css';

@@ -21,6 +21,7 @@ Lập 27/11/2026 sau khi khảo sát. Mục đích: không tự viết lại th�
 | Kiểm chữ ký PAdES/CMS (TN-7, PL-16) | pkijs 4.0, asn1js 4.1 | BSD-3-Clause | Không kết luận giá trị pháp lý của chữ ký |
 | Hỏi đáp bằng lời trên số liệu (DS-8) | Vanna | MIT, nhưng kho đã ngừng phát triển (lưu trữ 29/3/2026) | Không phụ thuộc; chỉ học cách làm: câu hỏi → truy vấn chỉ đọc qua lớp quyền của mình |
 | Excel | ExcelJS (đang dùng hay chưa: xem package.json) | MIT | |
+| Xem bản vẽ DXF trên trình duyệt (VC-6) | dxf-parser 1.1.2 | MIT (đã kiểm 11/12/2026, ghi docs/33) | Chỉ tải khi mở xem tệp DXF. DWG là định dạng đóng: không dùng thư viện đọc DWG (LibreDWG là GPL), DWG chỉ tải về |
 
 ## Tìm hồ sơ theo nghĩa (M28-13, 30/11)
 - Ứng viên mô hình: **EmbeddingGemma 2** (Google DeepMind, mã trên Hugging Face `google/embeddinggemma-2`) — một mô hình đặt chữ, ảnh, âm thanh, video vào chung không gian véc-tơ, chạy tại chỗ.

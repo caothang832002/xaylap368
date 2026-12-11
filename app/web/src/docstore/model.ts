@@ -256,9 +256,11 @@ export function latestStoreVersion(document: Pick<StoreDocument, 'phienBan'>): S
   return document.phienBan.reduce<StoreVersion | null>((best, version) => (!best || version.so > best.so ? version : best), null);
 }
 
-export function previewKindOf(mime: string | null | undefined, fileName: string): 'anh' | 'pdf' | 'am-thanh' | 'video' | null {
+export function previewKindOf(mime: string | null | undefined, fileName: string): 'anh' | 'pdf' | 'am-thanh' | 'video' | 'dxf' | null {
   const type = (mime ?? '').toLowerCase();
   const name = fileName.toLowerCase();
+  // VC-6: bản vẽ DXF xem bằng bộ xem tải lười; DWG chỉ tải về.
+  if (name.endsWith('.dxf') || type === 'image/vnd.dxf' || type === 'application/dxf') return 'dxf';
   if (type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)$/.test(name)) return 'anh';
   if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
   // M28-13b: ghi âm, video phát ngay trên trang (mở từ đúng giây khi tìm theo nghĩa).

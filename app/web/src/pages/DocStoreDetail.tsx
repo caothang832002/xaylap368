@@ -2,7 +2,7 @@
 // trước ban hành, bản nháp đọc từ bản quét (chấp nhận hoặc sửa từng trường, TC-PL-015), phiên bản, người được chỉ định, chia sẻ ngoài,
 // lịch sử, Ban hành, Thay thế, Giữ hồ sơ. Quyền chỉ để ẩn nút; máy chủ vẫn từ chối (docs/61 mục 4.9, 5).
 // PL-16 (CHUA-DOI-CHIEU): ban hành trong phần mềm khác với văn bản đã ký số. PL-73 (CHUA-DOI-CHIEU): thời hạn lưu theo cấu hình.
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { api, downloadFile, getToken } from '../api';
 import { ActionButton, Status, useLoad, usePermission } from '../components/common';
 import { Button, Card, CheckInput, Collapsible, DataTable, DateInput, Dialog, Notice, SelectInput, Skeleton, StatusBadge, TextArea, TextInput, type Column } from '../components/ui';
@@ -22,6 +22,8 @@ import { DocumentTransmittals } from './TransmittalPage';
 import { transmittalStoreKey } from '../docstore/transmittal-model';
 
 const BASE = '/kho-ho-so/tai-lieu';
+/** VC-6: bộ xem DXF chỉ tải khi mở xem tệp DXF (thư viện dxf-parser không vào gói chính). */
+const DxfViewer = lazy(() => import('../docstore/DxfViewer'));
 
 /** M28-13b: phát ghi âm, video; mở từ tìm theo nghĩa thì nhảy tới đúng giây khi tệp đã tải xong phần đầu. */
 export function MediaPlayer({ kind, url, fileName, startSecond }: { kind: 'am-thanh' | 'video'; url: string; fileName: string; startSecond: number | null }) {
@@ -74,11 +76,22 @@ function PreviewFrame({ documentId, version, initialPage = 1, startSecond = null
       if (created) URL.revokeObjectURL(created);
     };
   }, [documentId, version.id, file, kind]);
+  if (file && !kind && /\.dwg$/i.test(file.tenTep)) {
+    // VC-6: DWG là định dạng đóng, chỉ tải về.
+    return <p className="ui-chu-phu">Tệp DWG chỉ tải về, chưa xem trực tuyến được. Muốn xem trên trình duyệt, xuất bản vẽ ra DXF hoặc PDF rồi tải lên làm phiên bản mới.</p>;
+  }
   if (!file || !kind) return <p className="ui-chu-phu">Tệp này không xem trực tuyến được. Dùng nút Tải.</p>;
   if (failed) return <Notice tone="loi">{failed}</Notice>;
   if (!url) return <Skeleton quiet />;
   if (kind === 'anh') return <img className="ui-xem-truoc-anh" src={url} alt={`Xem trước ${file.tenTep}`} />;
   if (kind === 'am-thanh' || kind === 'video') return <MediaPlayer kind={kind} url={url} fileName={file.tenTep} startSecond={startSecond} />;
+  if (kind === 'dxf') {
+    return (
+      <Suspense fallback={<Skeleton quiet />}>
+        <DxfViewer url={url} fileName={file.tenTep} />
+      </Suspense>
+    );
+  }
   return (
     <div>
       <div className="ui-thanh" role="group" aria-label="Thanh trang">

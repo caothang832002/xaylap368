@@ -1,0 +1,26 @@
+/* VC-6: bộ xem bản vẽ DXF. */
+.dxf-xem {
+  display: grid;
+  gap: var(--kc-2);
+  min-width: 0;
+}
+.dxf-xem-khung {
+  display: block;
+  width: 100%;
+  height: min(70vh, 40rem);
+  border: 1px solid var(--vien);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat);
+  color: var(--chu);
+  touch-action: none;
+  cursor: grab;
+}
+.dxf-xem-khung:active {
+  cursor: grabbing;
+}
+.dxf-lop-danh-sach {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--kc-1) var(--kc-3);
+  padding-top: var(--kc-2);
+}

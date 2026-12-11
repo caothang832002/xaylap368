@@ -10,6 +10,7 @@ import {
   type ModelDetail, type ModelLifecycleFields, type ModelRow, type ModelVersionBrief, type UploadForm,
 } from '../bim/model';
 import { BimClashSection } from '../bim/BimClashSection';
+import { BimDiffSection } from '../bim/BimDiffSection';
 import { BimProgressSection } from '../bim/BimProgressSection';
 import { CDE_STATE_TONE, EMPTY_APPROVE_FORM, toApprovePayload, type ApproveForm } from '../dossier/model';
 import { formatDate } from '../format';
@@ -188,6 +189,8 @@ export function BimModelPage({ projectId, modelId }: { projectId: string; modelI
             <PageHeader title={model.ten} actions={<ButtonLink href={href(`du-an/${projectId}/mo-hinh`)}>Danh sách</ButtonLink>} />
             {model.cat && <Notice tone="cho">Chỉ mục chỉ giữ 5.000 phần tử đầu đọc được theo dòng. Bộ xem vẫn mở cả tệp.</Notice>}
             <ModelLifecycleCard projectId={projectId} model={model} onDone={detail.reload} />
+            {/* VC-8: so sánh với phiên bản khác cùng mô hình. */}
+            <BimDiffSection model={model} />
             <Card title="Phần tử">
               <label>
                 Chọn phần tử
