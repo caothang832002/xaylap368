@@ -118,6 +118,14 @@ export class AuthGuard implements CanActivate {
 
     const user = await loadUserContext(this.prisma, payload.sub);
     if (!user) throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa.');
+    // VC-4 (docs/74): mã thông báo cài hai lớp chỉ gọi được thông tin của mình và các đường cài hai lớp.
+    if (payload.scope === 'CAI_HAI_LOP') {
+      const path = requestPath(request);
+      if (path !== '/api/toi' && !path.startsWith('/api/toi/hai-lop')) {
+        throw new ForbiddenException('Tài khoản của anh/chị phải cài xác thực hai lớp trước khi dùng phần mềm.');
+      }
+      user.twoFactorSetupOnly = true;
+    }
     // M8-2 (docs/46 mục M8): tài khoản ngoài bị chặn mọi đường dẫn, trừ đường dẫn mở đích danh cho vai trò của họ.
     if (user.external) {
       const allowed = this.reflector.getAllAndOverride<ExternalRole[] | undefined>(EXTERNAL_ALLOWED_KEY, [context.getHandler(), context.getClass()]);

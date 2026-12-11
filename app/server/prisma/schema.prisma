@@ -102,6 +102,9 @@ model User {
   dailyBriefSubscription DailyBriefSubscription?
   /// Kênh nhắc email, Zalo: người dùng tự bật và nhập địa chỉ nhận (docs/70). Không lấy số điện thoại từ hồ sơ nhân sự.
   notificationOptIns NotificationOptIn[]
+  /// VC-4 (docs/74): xác thực hai lớp.
+  twoFactor           UserTwoFactor?
+  twoFactorChallenges TwoFactorChallenge[]
 }
 
 /// M8-2 (docs/46 mục M8): loại dòng nhật ký truy cập.
@@ -113,6 +116,12 @@ enum AccessLogKind {
   DOI_QUYEN
   /// M8-4: người dùng tự đổi mật khẩu của mình.
   DOI_MAT_KHAU
+  /// VC-4 (docs/74): bật, tắt xác thực hai lớp; nhập sai mã lớp hai; dùng mã khôi phục; quản trị đặt lại.
+  HAI_LOP_BAT
+  HAI_LOP_TAT
+  HAI_LOP_THAT_BAI
+  HAI_LOP_MA_KHOI_PHUC
+  HAI_LOP_DAT_LAI
 }
 
 /// M8-2 (docs/46 mục M8): nhật ký truy cập — đăng nhập, xem và xuất dữ liệu nhạy cảm, thay đổi quyền.
@@ -13885,4 +13894,51 @@ model DronePhoto {
   @@index([projectId, batchId])
   @@index([projectId, chainageFromM])
   @@index([projectId, capturedOn])
+}
+
+// ---------------------------------------------------------------------------
+// VC-4 (docs/74): xác thực hai lớp — mã gửi email hoặc ứng dụng sinh mã (TOTP, RFC 6238), mã khôi phục.
+// ---------------------------------------------------------------------------
+
+enum TwoFactorMethod {
+  EMAIL
+  TOTP
+}
+
+/// Cài đặt hai lớp của một người. enabled = false là đang cài dở (chưa nhập đúng mã đầu tiên).
+model UserTwoFactor {
+  userId             String          @id @db.Uuid
+  method             TwoFactorMethod
+  enabled            Boolean         @default(false)
+  enabledAt          DateTime?
+  /// TOTP: khóa bí mật đã mã hóa AES-256-GCM (khóa suy ra từ AUTH_SECRET). Trống với EMAIL.
+  totpSecretEnc      String?
+  /// Bước thời gian (30 giây) của mã TOTP đã dùng gần nhất: không nhận lại mã cũ.
+  lastTotpStep       Int?
+  /// EMAIL: địa chỉ nhận mã do người dùng tự nhập.
+  email              String?
+  /// Băm HMAC của mã khôi phục chưa dùng (mỗi mã dùng một lần).
+  recoveryCodeHashes String[]        @default([])
+  updatedAt          DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Một lượt hỏi mã lớp hai (sau khi đúng mật khẩu, hoặc khi cài phương thức email). Hết hạn, quá số lần nhập sai thì bỏ.
+model TwoFactorChallenge {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @db.Uuid
+  /// DANG_NHAP hoặc CAI_DAT.
+  purpose   String
+  method    TwoFactorMethod
+  /// EMAIL: băm HMAC của mã đã gửi.
+  codeHash  String?
+  attempts  Int             @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

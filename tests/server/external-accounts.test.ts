@@ -44,6 +44,12 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       // M26-1: tài khoản ngoài đọc trang đầu để được đưa về trang dự án rút gọn. Đổi trang và trang Hôm nay vẫn đóng.
       'GET trang-dau': '...MOI_TAI_KHOAN_NGOAI',
       'POST toi/doi-mat-khau': '...MOI_TAI_KHOAN_NGOAI',
+      // VC-4 (docs/74): tài khoản ngoài tự cài, tắt xác thực hai lớp và tạo lại mã khôi phục của chính mình.
+      'GET toi/hai-lop': '...MOI_TAI_KHOAN_NGOAI',
+      'POST toi/hai-lop/bat-dau': '...MOI_TAI_KHOAN_NGOAI',
+      'POST toi/hai-lop/xac-nhan': '...MOI_TAI_KHOAN_NGOAI',
+      'POST toi/hai-lop/tat': '...MOI_TAI_KHOAN_NGOAI',
+      'POST toi/hai-lop/ma-khoi-phuc': '...MOI_TAI_KHOAN_NGOAI',
       'GET du-an': '...MOI_TAI_KHOAN_NGOAI',
       // M8-6: tư vấn giám sát vào được khi dự án bật cờ `tuVanGiamSatXemHopDong` (mặc định tắt).
       // M8-8: bên giám sát đọc cây hạng mục (chỉ mã, tên, lý trình) để các trang nhật ký, nghiệm thu, đề trình hiện tên hạng mục.

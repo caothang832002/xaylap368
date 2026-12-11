@@ -322,6 +322,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
     ghiChu: 'Xóa lựa chọn kênh và nhật ký gửi của người đó khi có yêu cầu xóa. Chưa bật kênh thì không gửi ra ngoài (PL-17, CHUA-DOI-CHIEU).',
   },
+  // VC-4 (docs/74): xác thực hai lớp.
+  {
+    ma: 'XAC_THUC_HAI_LOP', chuThe: 'NGUOI_DUNG', ten: 'Cài đặt xác thực hai lớp (email nhận mã, khóa ứng dụng sinh mã, mã khôi phục)',
+    truong: ['UserTwoFactor.userId', 'UserTwoFactor.email', 'UserTwoFactor.totpSecretEnc', 'UserTwoFactor.recoveryCodeHashes', 'TwoFactorChallenge.userId'],
+    mucDich: 'Xác minh đúng người khi đăng nhập (lớp thứ hai sau mật khẩu).',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
+    ghiChu: 'Khóa ứng dụng sinh mã lưu đã mã hóa; mã khôi phục, mã gửi email chỉ lưu bản băm. Người dùng tự tắt hoặc quản trị đặt lại thì xóa; xóa hết khi có yêu cầu xóa dữ liệu cá nhân.',
+  },
   // docs/70: tọa độ lúc chấm vào/ra. Giữ như chứng từ chấm công.
   {
     ma: 'CHAM_CONG_VI_TRI', chuThe: 'NGUOI_DUNG', ten: 'Tọa độ chấm vào, chấm ra tại công trường',
@@ -967,6 +975,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'Feedback.reporterId', 'FeedbackMessage.authorId',
   // docs/70: lựa chọn kênh nhắc và nhật ký gửi của người đó — xóa hết.
   'NotificationOptIn.userId', 'NotificationDelivery.userId',
+  // VC-4 (docs/74): cài đặt xác thực hai lớp (email nhận mã, khóa TOTP, mã khôi phục) và lượt hỏi mã — xóa hết.
+  'UserTwoFactor.userId', 'TwoFactorChallenge.userId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */
