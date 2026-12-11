@@ -98,6 +98,8 @@ try {
   $env:NODE_ENV = 'production'
   Push-Location "$Dir\app\server"; & $node dist/seed/cli.js *>> $npmLog; Pop-Location
   KhoiDong; Start-Sleep 20
+  # 11/12/2026: máy bận thì bản mới mở chậm hơn 20 giây (13:45 và 18:56 bị quay về bản cũ oan); chờ thêm tối đa 2 phút.
+  for ($i = 0; $i -lt 10 -and -not (DangChay); $i++) { Start-Sleep 10 }
   if (DangChay) { Set-Content "$Cfg\phien-ban.txt" $remote; Ghi "Da len ban $remote, chay binh thuong." }
   else {
     Ghi 'Ban moi khong chay, quay lai ban cu.'
