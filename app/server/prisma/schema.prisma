@@ -14030,7 +14030,8 @@ model TwoFactorChallenge {
 model PriceFlagAcceptance {
   id           String   @id @default(uuid()) @db.Uuid
   projectId    String   @db.Uuid
-  /// Loại chứng từ: DON_MUA (đơn mua).
+  /// Loại chứng từ: DON_MUA (đơn mua; docId = đơn), HOP_DONG_GIAO_THAU (AI-4b; docId = phiên bản hợp đồng, lineId = dòng BOQ),
+  /// DU_TOAN_NOI_BO (AI-4b; docId = phiên bản dự toán chi phí nội bộ).
   docType      String
   docId        String   @db.Uuid
   lineId       String   @db.Uuid

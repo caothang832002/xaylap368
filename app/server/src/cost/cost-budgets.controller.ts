@@ -25,6 +25,7 @@ import { effectiveVersionAt, today } from '../contracts/versioning.js';
 import { projectOr404, userNames } from '../fieldwork/fieldwork-queries.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
+import { costBudgetPriceFlags } from '../ai/price-anomaly-docs.js';
 import { budgetAmountFromBoq, budgetAmountFromQuantity, effectiveBudgetAt, findBudgetTable, sumBudgetLines } from './cost-calc.js';
 import {
   activeCodesByCode, costBudgetOr404, costCodes, costVisibility, MAX_COST_ROWS, MAX_COST_UPLOAD_BYTES, readUploadedWorkbook, resolveWbsCode, uploadedName, wbsLookup, XLSX_MIME, type UploadedExcel,
@@ -389,6 +390,8 @@ export class CostBudgetsController {
     const boq = new Map<string, string | null>();
     if (boqKeys.length) for (const l of await scoped.boqLine.findMany({ where: { projectId: row.projectId, lineKey: { in: boqKeys } }, select: { lineKey: true, code: true } })) boq.set(l.lineKey, l.code);
     const codeOf = new Map(codes.map((c) => [c.id, c]));
+    // AI-4b (docs/75 mục AI-4): cờ đơn giá nội bộ so với đơn giá dòng BOQ đã gắn — chỉ cảnh báo, không chặn; người không xem được số tiền không có cờ.
+    const priceFlags = await costBudgetPriceFlags(scoped, this.prisma, me, row, lines);
     const sums = sumBudgetLines(lines);
     const money = (v: bigint | null) => (visible ? v : null);
     return {
@@ -399,6 +402,7 @@ export class CostBudgetsController {
         khoanMucId: l.costCodeId, maKhoanMuc: codeOf.get(l.costCodeId)?.code ?? null, tenKhoanMuc: codeOf.get(l.costCodeId)?.name ?? null,
         soTien: money(l.amount), ghiChu: l.note, maDinhMuc: l.normCode, dongBoqKey: l.boqLineKey, maDongBoq: l.boqLineKey ? (boq.get(l.boqLineKey) ?? null) : null,
         khoiLuong: l.quantity === null ? null : l.quantity.toFixed(4), donGiaNoiBo: money(l.internalUnitPrice),
+        canhBaoGia: priceFlags.get(l.id) ?? null,
       })),
       theoKhoanMuc: [...sums.byCode.entries()].map(([codeId, amount]) => ({ khoanMucId: codeId, ma: codeOf.get(codeId)?.code ?? null, ten: codeOf.get(codeId)?.name ?? null, soTien: money(amount) })).sort((a, b) => String(a.ma).localeCompare(String(b.ma))),
       theoHangMuc: [...sums.byWbs.entries()].map(([wbsId, amount]) => ({ hangMucId: wbsId, ma: wbsId ? (wbs.byId.get(wbsId)?.code ?? null) : null, ten: wbsId ? (wbs.byId.get(wbsId)?.name ?? null) : 'Chung toàn dự án', soTien: money(amount) })).sort((a, b) => String(a.ma ?? '').localeCompare(String(b.ma ?? ''))),

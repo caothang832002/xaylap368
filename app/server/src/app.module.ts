@@ -92,6 +92,7 @@ import { PaymentWorkflowController } from './payments/payment-workflow.controlle
 import { PartnersController } from './partners/partners.controller.js';
 import { PurchaseOrdersController } from './purchasing/purchase-orders.controller.js';
 import { PriceAnomalyController } from './ai/price-anomaly.js';
+import { PriceAnomalyDocsController } from './ai/price-anomaly-docs.js';
 import { TeamReimbursementsController } from './purchasing/team-reimbursements.controller.js';
 import { OpeningBalancesController } from './projects/opening-balances.controller.js';
 import { QuotationsController } from './purchasing/quotations.controller.js';
@@ -329,6 +330,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     DeliveryNotesController,
     PurchaseOrdersController,
     PriceAnomalyController,
+    PriceAnomalyDocsController, // AI-4b: cờ đơn giá ở hợp đồng giao thầu, dự toán nội bộ; giá tham khảo ở đề xuất vật tư
     TeamReimbursementsController,
     OpeningBalancesController, // M32-16: số liệu đầu kỳ
     DeliveryPlansController, // M8-10: phòng vật tư xử lý lịch giao nhà cung cấp đề xuất
