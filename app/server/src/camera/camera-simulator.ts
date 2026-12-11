@@ -1,6 +1,7 @@
 // M24-2 (docs/57 mục 7 số 15, mục 8): BỘ GIẢ LẬP phát sự kiện camera. Đọc kịch bản trong data/gia-lap/ và dựng các yêu cầu ĐÃ KÝ
 // đúng như máy phân tích thật, để mọi kiểm thử và chạy thử không cần camera thật. Chỉ dữ liệu giả.
 // Dùng từ kiểm thử (gửi qua supertest) hoặc từ dòng lệnh (camera-simulator-cli.ts, gửi qua HTTP).
+import type { FireSeverity } from './camera-config.js';
 import { signWithSecret } from './camera-signing.js';
 import { HEADER_ANALYZER, HEADER_EVENT_KEY, HEADER_SIGNATURE, HEADER_TIMESTAMP } from './camera-signing.js';
 
@@ -32,6 +33,28 @@ export const FAKE_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcS
 
 export function eventKeyOf(scenario: Scenario, event: ScenarioEvent): string {
   return `${scenario.tienTo}-${event.khoa}`;
+}
+
+/** CAM-1 (docs/75): dựng một sự kiện giả lập cảnh báo khói, lửa (KHOI_LUA) cho máy giả lập. */
+export function buildFireSmokeEvent(input: {
+  khoa: string;
+  maCamera: string;
+  mucDo: FireSeverity;
+  soGiayDuyTri: number;
+  truocPhut?: number;
+  doTinCayBp?: number;
+  anh?: boolean;
+}): ScenarioEvent {
+  return {
+    khoa: input.khoa,
+    maCamera: input.maCamera,
+    loai: 'KHOI_LUA',
+    truocPhut: input.truocPhut ?? 5,
+    keoDaiGiay: Math.max(0, Math.trunc(input.soGiayDuyTri)),
+    soLieu: { mucDo: input.mucDo, soGiayDuyTri: Math.max(0, Math.trunc(input.soGiayDuyTri)) },
+    doTinCayBp: input.doTinCayBp ?? 8500,
+    anh: input.anh ?? true,
+  };
 }
 
 export function signedRequest(secret: string, analyzerCode: string, method: 'GET' | 'POST', path: string, body: Buffer | string, contentType: string | null, now: Date, extra: Record<string, string> = {}): SignedRequest {

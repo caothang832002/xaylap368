@@ -64,6 +64,13 @@ export async function aggregateEvents(prisma: Db, config: CameraConfig, eventIds
       result.boQuaVungBoQua += 1;
       continue;
     }
+    if (event.kind === 'KHOI_LUA') {
+      // CAM-1 (docs/75): mặc định tắt; khi bật thì KHÔNG gộp theo cửa sổ 10 phút — mỗi sự kiện chuyển sang hàng chờ và thông báo ngay riêng.
+      if (!config.khoiLua.bat) {
+        await prisma.cameraEvent.update({ where: { id: event.id }, data: { status: 'BO_QUA', skipReason: 'CHUA_BAT_KHOI_LUA' } });
+      }
+      continue;
+    }
     if (SAFETY.has(event.kind)) {
       const min = config.doTinCayToiThieuBp[event.kind as (typeof CAMERA_SAFETY_EVENT_TYPES)[number]];
       // Không báo độ tin cậy thì coi là chưa đủ tin cậy (đóng khi không chắc).

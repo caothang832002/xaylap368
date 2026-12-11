@@ -24,6 +24,7 @@ export const CAMERA_PURPOSE_LABELS: Record<string, string> = {
   DEM_NGUOI: 'Đếm người',
   MAY_THI_CONG: 'Máy thi công',
   AN_TOAN: 'An toàn',
+  KHOI_LUA: 'Khói, lửa',
 };
 export const purposeText = (purposes: string[]): string => (purposes.length ? purposes.map((p) => CAMERA_PURPOSE_LABELS[p] ?? p).join(', ') : '—');
 
@@ -301,7 +302,19 @@ export const SAFETY_OUTCOME_LABELS: Record<string, string> = {
   TAO_TON_TAI: 'Đã tạo tồn tại an toàn',
   SU_CO_SUYT_XAY_RA: 'Đã ghi sự cố suýt xảy ra',
   CHI_GHI_NHAN: 'Chỉ ghi nhận',
+  CO_CHAY: 'Đã kiểm tra – có cháy',
 };
+/** CAM-1 (docs/75): chữ cố định trên màn hình và trong thông báo khói, lửa. */
+export const FIRE_DISCLAIMER = 'Cảnh báo sớm bằng hình ảnh, không thay hệ thống báo cháy và phương án PCCC bắt buộc.';
+export const FIRE_SEVERITY_LABELS: Record<string, string> = { THAP: 'Thấp', TRUNG_BINH: 'Trung bình', CAO: 'Cao' };
+export const FIRE_SEVERITY_TONE: Record<string, Tone> = { THAP: 'tin', TRUNG_BINH: 'cho', CAO: 'loi' };
+export const SAFETY_ALERT_KIND_OPTIONS: readonly [string, string][] = [
+  ['KHOI_LUA', 'Khói, lửa'],
+  ['VAO_VUNG_CAM', 'Vào vùng cấm'],
+  ['NGUOI_NGOAI_GIO', 'Người ngoài giờ'],
+  ['KHONG_MU', 'Thiếu mũ bảo hộ'],
+  ['KHONG_AO_PHAN_QUANG', 'Thiếu áo phản quang'],
+];
 /** Nhãn ngắn của loại vùng cho dòng cảnh báo (nhãn đầy đủ ở admin-model.ts dùng cho Quản trị). */
 const ZONE_SHORT: Record<string, string> = { VUNG_CAM: 'Vùng cấm', VUNG_LAM_VIEC: 'Vùng làm việc', VUNG_BO_QUA: 'Vùng bỏ qua', VACH_CONG: 'Vạch cổng', VUNG_MAY: 'Chỗ máy đứng' };
 
@@ -315,6 +328,10 @@ export interface SafetyAlert {
   tonTaiId: string | null;
   suCoId: string | null;
   doTinCayPhanVan: number | null;
+  /** CAM-1: mức độ khói, lửa (THAP, TRUNG_BINH, CAO) và thời gian duy trì (giây). */
+  mucDo?: string | null;
+  tenMucDo?: string | null;
+  soGiayDuyTri?: number | null;
   camera: { id: string; ma: string; ten: string } | null;
   vung: { ten: string; loai: string } | null;
   soLanPhatHien: number;
@@ -322,6 +339,8 @@ export interface SafetyAlert {
   moHinh: string | null;
   coAnh: boolean;
   anh: { id: string; tenTep: string }[];
+  nguoiXacNhanId?: string | null;
+  nguoiXacNhan?: string | null;
   xacNhanLuc: string | null;
   ghiChu: string | null;
   laDeXuatCuaMay: boolean;
@@ -330,12 +349,35 @@ export interface SafetyAlertList {
   duAnId: string;
   duocXemAnh: boolean;
   duocXacNhan: boolean;
+  ghiChuKhoiLua?: string;
   ghiChu: string[];
   dong: SafetyAlert[];
+}
+export interface FireFalseAlarmCameraRow {
+  cameraId: string | null;
+  cameraMa: string;
+  cameraTen: string;
+  choXacNhan: number;
+  xacNhan: number;
+  baoSai: number;
+  tyLeBaoSaiBp: number | null;
 }
 export interface SafetyAlertStats {
   soNgay: number;
   theoLoai: { loai: string; tenLoai: string; choXacNhan: number; xacNhan: number; baoSai: number; tyLeBaoSaiBp: number | null }[];
+  baoNhamTheoCamera?: FireFalseAlarmCameraRow[];
+}
+
+/** CAM-1 (docs/75): đưa dòng khói, lửa lên đầu, giữ nguyên thứ tự tương đối của các dòng còn lại. */
+export function sortSafetyAlerts(rows: readonly SafetyAlert[]): SafetyAlert[] {
+  return [...rows].sort((a, b) => Number(b.loai === 'KHOI_LUA') - Number(a.loai === 'KHOI_LUA'));
+}
+
+/** Nhãn mức độ có chữ (không chỉ màu) cho cảnh báo khói, lửa. */
+export function fireSeverityText(a: Pick<SafetyAlert, 'mucDo' | 'tenMucDo'>): string | null {
+  if (!a.mucDo && !a.tenMucDo) return null;
+  const label = a.tenMucDo ?? (a.mucDo ? (FIRE_SEVERITY_LABELS[a.mucDo] ?? a.mucDo) : '');
+  return label ? `Mức ${label}` : null;
 }
 
 /** Độ tin cậy phần vạn → "87%" (làm tròn xuống cho khỏi nói quá); không có thì "—". */

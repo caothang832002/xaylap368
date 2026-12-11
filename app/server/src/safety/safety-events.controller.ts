@@ -143,7 +143,7 @@ const ObservationCreate = z.object({
   ghiChu: zText(2000),
 }).strict();
 const ObservationConfirm = z.object({
-  ketQua: z.enum(['TAO_TON_TAI', 'SU_CO_SUYT_XAY_RA', 'CHI_GHI_NHAN']),
+  ketQua: z.enum(['TAO_TON_TAI', 'SU_CO_SUYT_XAY_RA', 'CHI_GHI_NHAN', 'CO_CHAY']),
   ghiChu: zText(2000),
   tonTai: ActionInput.optional(),
 }).strict().refine((v) => v.ketQua !== 'TAO_TON_TAI' || Boolean(v.tonTai), { message: 'Tạo tồn tại thì phải ghi nội dung tồn tại.', path: ['tonTai'] });
@@ -618,6 +618,9 @@ export class SafetyEventsController {
     const scoped = this.prisma.forUser(me);
     const o = await this.pendingObservation(scoped, me, id);
     const input = parseInput(ObservationConfirm, body);
+    if (input.ketQua === 'CO_CHAY' && o.kind !== 'KHOI_LUA') {
+      throw new BadRequestException('Kết quả "có cháy" chỉ áp dụng cho cảnh báo khói, lửa.');
+    }
     const config = await safetyConfig(this.prisma);
     await scoped.$transaction(async (tx) => {
       let siteIssueId: string | null = null;

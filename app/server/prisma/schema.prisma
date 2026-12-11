@@ -10014,7 +10014,7 @@ model Camera {
   /// Chỉ số kênh trên đầu ghi (không có địa chỉ luồng).
   channelNo        Int
   positionNote     String?
-  /// ANH_TIEN_DO, CONG_RA_VAO, DEM_NGUOI, MAY_THI_CONG, AN_TOAN.
+  /// ANH_TIEN_DO, CONG_RA_VAO, DEM_NGUOI, MAY_THI_CONG, AN_TOAN, KHOI_LUA.
   purposes         String[]
   sampleImageId    String?                 @db.Uuid
   coversWholeSite  Boolean                 @default(false)
@@ -10131,6 +10131,8 @@ enum CameraEventKind {
   CAMERA_BI_CHE
   CAMERA_LECH_GOC
   CAMERA_MO_HINH
+  /// CAM-1 (docs/75): cảnh báo khói, lửa (mặc định tắt, không gộp theo cửa sổ 10 phút).
+  KHOI_LUA
 }
 
 enum CameraEventSource {
@@ -12120,6 +12122,8 @@ enum SafetyObservationOutcome {
   TAO_TON_TAI
   SU_CO_SUYT_XAY_RA
   CHI_GHI_NHAN
+  /// CAM-1 (docs/75): xác nhận cảnh báo khói, lửa ("Đã kiểm tra – có cháy").
+  CO_CHAY
 }
 
 /// Quan sát từ nguồn ngoài (chỗ nối cho DS-10 camera). Kết quả máy chỉ là đề xuất: chưa xác nhận thì không vào chỉ số,

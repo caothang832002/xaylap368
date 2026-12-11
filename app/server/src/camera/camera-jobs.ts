@@ -5,14 +5,14 @@ import { can, type UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { aggregatePending } from './camera-aggregate.js';
-import { cameraConfig, type CameraConfig } from './camera-config.js';
+import { CAMERA_ALL_SAFETY_EVENT_TYPES, cameraConfig, type CameraConfig } from './camera-config.js';
 import { clockMinutes, reconcileDay, reconcileRecent } from './camera-reconcile.js';
 import { observationStatusByEvent, transferSafetyEvents } from './camera-safety.js';
 import { deleteStoredFile } from '../attachments/file-store.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000;
 const DAY_MS = 86_400_000;
-const SAFETY_KINDS = ['KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO'] as const;
+const SAFETY_KINDS = CAMERA_ALL_SAFETY_EVENT_TYPES;
 
 function minutesOfClock(clock: string): number {
   const [h, m] = clock.split(':').map(Number);

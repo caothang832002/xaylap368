@@ -19,7 +19,7 @@ import {
   type ZoneKind, type ZoneView,
 } from './admin-model';
 import { AuthImage } from './AuthImage';
-import { CAMERA_PURPOSE_LABELS, CAMERA_STATUS_LABELS, CAMERA_STATUS_TONE, purposeText } from './model';
+import { CAMERA_PURPOSE_LABELS, CAMERA_STATUS_LABELS, CAMERA_STATUS_TONE, FIRE_DISCLAIMER, FIRE_SEVERITY_LABELS, purposeText } from './model';
 import { NeedsCheckBadge } from './PeopleChart';
 
 interface ProjectOption {
@@ -534,7 +534,13 @@ function SchedulesSection() {
 
 // ---------------------------------------------------------------- Ngưỡng và thời hạn lưu
 
-type CameraConfig = Record<string, unknown> & { loaiXeDuaVaoDoiChieu: string[]; lyDoGiaiThichDoiChieu: string[]; khungGioDemNguoi: string[]; guiNgayNguoiNgoaiGio: boolean };
+type CameraConfig = Record<string, unknown> & {
+  loaiXeDuaVaoDoiChieu: string[];
+  lyDoGiaiThichDoiChieu: string[];
+  khungGioDemNguoi: string[];
+  guiNgayNguoiNgoaiGio: boolean;
+  khoiLua?: { bat: boolean; mucThongBaoNgay: string };
+};
 
 function ThresholdsSection() {
   const config = useLoad(() => api.get<CameraConfig & { macDinh: CameraConfig }>('/camera/cau-hinh'), []);
@@ -557,6 +563,8 @@ function ThresholdForm({ initial, defaults, onSaved }: { initial: CameraConfig; 
   const [counts, setCounts] = useState(initial.khungGioDemNguoi.join(', '));
   const [reasons, setReasons] = useState(initial.lyDoGiaiThichDoiChieu.join('\n'));
   const [notify, setNotify] = useState(initial.guiNgayNguoiNgoaiGio);
+  const [fireEnabled, setFireEnabled] = useState(Boolean(initial.khoiLua?.bat));
+  const [fireMinSeverity, setFireMinSeverity] = useState(initial.khoiLua?.mucThongBaoNgay ?? 'TRUNG_BINH');
   const [saved, setSaved] = useState(false);
   const { value, errors } = useMemo(() => {
     const errs: string[] = [];
@@ -571,9 +579,16 @@ function ThresholdForm({ initial, defaults, onSaved }: { initial: CameraConfig; 
     const reasonList = [...new Set(reasons.split('\n').map((s) => s.trim()).filter(Boolean))];
     if (!reasonList.length) errs.push('Cần ít nhất một lý do giải thích đối chiếu.');
     if (!vehicles.length) errs.push('Chọn ít nhất một loại xe đưa vào đối chiếu.');
-    next = { ...next, khungGioDemNguoi: clocks.value, lyDoGiaiThichDoiChieu: reasonList, loaiXeDuaVaoDoiChieu: vehicles, guiNgayNguoiNgoaiGio: notify };
+    next = {
+      ...next,
+      khungGioDemNguoi: clocks.value,
+      lyDoGiaiThichDoiChieu: reasonList,
+      loaiXeDuaVaoDoiChieu: vehicles,
+      guiNgayNguoiNgoaiGio: notify,
+      khoiLua: { bat: fireEnabled, mucThongBaoNgay: fireMinSeverity },
+    };
     return { value: next, errors: errs };
-  }, [initial, texts, counts, reasons, vehicles, notify]);
+  }, [initial, texts, counts, reasons, vehicles, notify, fireEnabled, fireMinSeverity]);
   const groups = [...new Set(THRESHOLD_FIELDS.map((f) => f.nhom))];
   const reset = () => {
     setTexts(textsOf(defaults));
@@ -581,6 +596,8 @@ function ThresholdForm({ initial, defaults, onSaved }: { initial: CameraConfig; 
     setCounts(defaults.khungGioDemNguoi.join(', '));
     setReasons(defaults.lyDoGiaiThichDoiChieu.join('\n'));
     setNotify(defaults.guiNgayNguoiNgoaiGio);
+    setFireEnabled(Boolean(defaults.khoiLua?.bat));
+    setFireMinSeverity(defaults.khoiLua?.mucThongBaoNgay ?? 'TRUNG_BINH');
     setSaved(false);
   };
   return (
@@ -602,6 +619,15 @@ function ThresholdForm({ initial, defaults, onSaved }: { initial: CameraConfig; 
           ))}
         </fieldset>
         <CheckInput checked={notify} onChange={(e) => { setSaved(false); setNotify(e.target.checked); }}>Thông báo ngay khi có người ngoài giờ (tới chỉ huy trưởng và người phụ trách an toàn)</CheckInput>
+      </FormSection>
+      <FormSection title="Cảnh báo khói, lửa">
+        <Notice tone="cho" passive>{FIRE_DISCLAIMER}</Notice>
+        <CheckInput checked={fireEnabled} onChange={(e) => { setSaved(false); setFireEnabled(e.target.checked); }}>Bật cảnh báo khói, lửa (mặc định tắt)</CheckInput>
+        <SelectInput label="Mức thấp nhất gửi thông báo ngay (khói, lửa)" value={fireMinSeverity} onChange={(e) => { setSaved(false); setFireMinSeverity(e.target.value); }}>
+          {Object.entries(FIRE_SEVERITY_LABELS).map(([code, label]) => (
+            <option key={code} value={code}>{label}</option>
+          ))}
+        </SelectInput>
       </FormSection>
       {errors.length > 0 && <Notice tone="loi" title="Chưa lưu được">{errors.slice(0, 5).join(' ')}</Notice>}
       <FormActions>
@@ -688,6 +714,7 @@ function AccuracySection() {
     { key: 'soCanhBao', header: 'Số cảnh báo', render: (r) => r.soCanhBao },
     { key: 'soLanPhatHien', header: 'Số lần phát hiện', render: (r) => r.soLanPhatHien },
     { key: 'doTinCay', header: 'Độ tin cậy trung bình', render: (r) => formatRateBp(r.doTinCayTrungBinhBp) },
+    { key: 'soBaoSai', header: 'Số báo sai', numeric: true, render: (r) => (r.soBaoSai === null ? '—' : r.soBaoSai) },
     { key: 'baoSai', header: 'Tỷ lệ báo sai', render: (r) => (r.tyLeBaoSaiBp === null ? 'Chưa có' : formatRateBp(r.tyLeBaoSaiBp)) },
   ];
   return (

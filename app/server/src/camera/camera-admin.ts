@@ -4,7 +4,7 @@
 // - Độ chính xác: bảng theo camera × loại cảnh báo × mô hình. M24-5: số xác nhận, báo sai lấy từ quan sát an toàn M23 của sự kiện đầu;
 //   tỷ lệ báo sai = báo sai / (xác nhận + báo sai), chưa có lượt nào được xử lý thì null (không đặt ra số).
 
-export const CAMERA_SAFETY_KINDS = ['KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO'] as const;
+export const CAMERA_SAFETY_KINDS = ['KHONG_MU', 'KHONG_AO_PHAN_QUANG', 'VAO_VUNG_CAM', 'NGUOI_NGOAI_GIO', 'KHOI_LUA'] as const;
 
 export interface LegalState {
   dpiaDate: string | null;
