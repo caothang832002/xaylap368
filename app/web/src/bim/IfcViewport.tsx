@@ -1,14 +1,38 @@
 // docs/71: bộ xem IFC. Tệp này chỉ được import() lười từ trang mô hình, không vào bó chính.
+// SX-9 (docs/73): `colors` (expressId → màu) tô lại khối theo trạng thái tiến độ; khối không có trong bảng tô xám nhạt, mờ.
+//   Bỏ `colors` (null) thì trả lại màu theo tệp IFC.
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { IfcAPI } from 'web-ifc';
 import { getToken } from '../api';
 
 const MESH_CAP = 400;
+const UNLINKED_COLOR = '#c7ccd3';
 
-export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (expressId: number) => void }) {
+/** SX-9: tô lại các khối theo bảng màu; giữ vật liệu gốc trong userData để trả lại khi tắt tô màu. */
+type MeshLike = { isMesh?: boolean; material: unknown; userData: Record<string, unknown> };
+function paint(group: { children: MeshLike[] }, colors: ReadonlyMap<number, string> | null | undefined) {
+  for (const mesh of group.children) {
+    if (!mesh.isMesh) continue;
+    const original = (mesh.userData.originalMaterial ??= mesh.material);
+    if (!colors) {
+      mesh.material = original;
+      continue;
+    }
+    const color = colors.get(mesh.userData.expressId as number);
+    mesh.material = new THREE.MeshStandardMaterial({ color: color ?? UNLINKED_COLOR, transparent: !color, opacity: color ? 1 : 0.35, side: THREE.DoubleSide, roughness: 0.8 });
+  }
+}
+
+export function IfcViewport({ modelId, onPick, colors }: { modelId: string; onPick: (expressId: number) => void; colors?: ReadonlyMap<number, string> | null }) {
   const host = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<{ children: MeshLike[] } | null>(null);
+  const colorsRef = useRef(colors);
+  colorsRef.current = colors;
   const [message, setMessage] = useState('Đang mở mô hình…');
+  useEffect(() => {
+    if (groupRef.current) paint(groupRef.current, colors);
+  }, [colors]);
   useEffect(() => {
     const node = host.current;
     if (!node) return;
@@ -32,6 +56,7 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
     const group = new THREE.Group();
     pivot.add(group);
     scene.add(pivot);
+    groupRef.current = group;
     let distance = 40;
     const viewDir = new THREE.Vector3(0.7, 0.42, 0.7).normalize();
     const placeCamera = () => {
@@ -142,6 +167,7 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
           group.add(mesh);
         }
         api.CloseModel(model);
+        if (colorsRef.current) paint(group, colorsRef.current);
         const box = new THREE.Box3().setFromObject(group);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
@@ -164,6 +190,7 @@ export function IfcViewport({ modelId, onPick }: { modelId: string; onPick: (exp
     spin();
     return () => {
       stopped = true;
+      groupRef.current = null;
       cancelAnimationFrame(frame);
       renderer.domElement.removeEventListener('click', onClick);
       renderer.domElement.removeEventListener('pointerdown', onDown);

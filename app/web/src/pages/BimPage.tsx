@@ -10,6 +10,7 @@ import {
   type ModelDetail, type ModelLifecycleFields, type ModelRow, type ModelVersionBrief, type UploadForm,
 } from '../bim/model';
 import { BimClashSection } from '../bim/BimClashSection';
+import { BimProgressSection } from '../bim/BimProgressSection';
 import { CDE_STATE_TONE, EMPTY_APPROVE_FORM, toApprovePayload, type ApproveForm } from '../dossier/model';
 import { formatDate } from '../format';
 import { href } from '../router';
@@ -175,6 +176,8 @@ export function BimModelPage({ projectId, modelId }: { projectId: string; modelI
   const [issueId, setIssueId] = useState('');
   const [taskId, setTaskId] = useState('');
   const [showViewer, setShowViewer] = useState(false);
+  // SX-9: bảng màu tiến độ cho bộ xem (null = màu theo tệp IFC).
+  const [progressColors, setProgressColors] = useState<Map<number, string> | null>(null);
   const issues = useLoad(() => api.get<{ id: string; so: string; tieuDe: string }[]>(`/du-an/${projectId}/ton-tai`).catch(() => []), [projectId]);
   return (
     <section>
@@ -254,13 +257,14 @@ export function BimModelPage({ projectId, modelId }: { projectId: string; modelI
                 </ul>
               )}
             </Card>
+            <BimProgressSection modelId={modelId} onColors={setProgressColors} />
             <Card title="Xem trong trình duyệt">
               {!showViewer && (
                 <ActionButton action={async () => setShowViewer(true)}>Mở bộ xem 3D</ActionButton>
               )}
               {showViewer && (
                 <Suspense fallback={<p>Đang tải bộ xem…</p>}>
-                  <IfcViewport modelId={modelId} onPick={setExpressId} />
+                  <IfcViewport modelId={modelId} onPick={setExpressId} colors={progressColors} />
                 </Suspense>
               )}
               {!getToken() && <Notice passive>Chưa có phiên đăng nhập trong bộ nhớ thì bộ xem không tải được tệp.</Notice>}
