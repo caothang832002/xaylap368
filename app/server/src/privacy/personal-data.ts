@@ -298,6 +298,14 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
     ghiChu: 'Xóa hết nhật ký tìm của người đó khi xử lý yêu cầu xóa (docs/61 mục 4.11). Câu hỏi là chữ tự do, có thể có tên người khác.',
   },
+  // AI-1 (docs/75; PL-18 — CHUA-DOI-CHIEU): vết hỏi đáp tiêu chuẩn.
+  {
+    ma: 'VAN_BAN_KY_THUAT_HOI_DAP', chuThe: 'NGUOI_DUNG', ten: 'Vết hỏi đáp tiêu chuẩn (câu hỏi, văn bản, điều, trang đã trích)',
+    truong: ['TechnicalStandardQuery.userId', 'TechnicalStandardQuery.question', 'TechnicalStandardQuery.cited'],
+    mucDich: 'Soát việc hỏi đáp tiêu chuẩn: ai hỏi gì, phần mềm đã trích văn bản nào, điều, trang nào.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
+    ghiChu: 'Xóa hết vết hỏi của người đó khi xử lý yêu cầu xóa. Câu hỏi là chữ tự do, có thể có tên người khác.',
+  },
   // M33-1 (docs/68 mục 1, 5; PL-17): góp ý gửi đội hỗ trợ. Ảnh chụp màn hình có thể có dữ liệu cá nhân của người khác.
   {
     ma: 'GOP_Y', chuThe: 'NGUOI_DUNG', ten: 'Góp ý, báo lỗi gửi đội hỗ trợ (nội dung, ảnh chụp, video quay màn hình, trình duyệt, cỡ màn hình)',
@@ -634,6 +642,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   'DocumentTransmittal.recipientId',
   'DocumentTransmittal.createdById',
   'DocumentTransmittal.cancelledById',
+  // AI-1 (docs/75): người khai báo, người sửa hiệu lực văn bản kỹ thuật — vết kho hồ sơ, giữ.
+  'TechnicalStandard.createdById',
+  'TechnicalStandard.updatedById',
   // M28-2b (docs/61 mục 4.4): người lập đề nghị hủy tài liệu, người hủy tệp — vết kho hồ sơ, giữ.
   'DocumentDisposalRequest.createdById',
   'DocumentDisposalRequest.destroyedById',
@@ -963,6 +974,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'CalendarFeedToken.userId',
   // M28-7 (docs/61 mục 4.11): nhật ký tìm hồ sơ của người đó xóa được.
   'DocumentSearchLog.userId',
+  // AI-1 (docs/75): vết hỏi đáp tiêu chuẩn của người đó xóa được (như nhật ký tìm hồ sơ).
+  'TechnicalStandardQuery.userId',
   // M33-1 (docs/68): phiếu góp ý người đó gửi và tin người đó viết trong phiếu góp ý — xóa hết, kèm tệp.
   'Feedback.reporterId', 'FeedbackMessage.authorId',
   // docs/70: lựa chọn kênh nhắc và nhật ký gửi của người đó — xóa hết.
