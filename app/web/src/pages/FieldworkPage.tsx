@@ -13,10 +13,11 @@ import { ActionButton, canDo, Status, useLoad, type Me } from '../components/com
 import { Breadcrumb, Button, ButtonLink, Card, Collapsible, DataTable, DateInput, Field, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Table, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import { ObjectChatActions } from '../chat/ObjectChatActions';
 import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
+import { PhotoLabelSuggest } from '../ai/PhotoLabelSuggest';
 import { flattenWbs, type WbsNode } from '../diary/model';
 import { loadProjectHeader } from '../external/model';
 import {
-  EMPTY_ANSWER_FORM, EMPTY_IMPACT_FORM, EMPTY_ISSUE_FORM, EMPTY_RESPOND_FORM, EMPTY_RFI_FORM, EMPTY_ROUND_FORM, EMPTY_SUBMITTAL_FORM, FIELDWORK_TABS, HISTORY_LABELS, impactText, ISSUE_KIND_LABELS, ISSUE_SEVERITY_LABELS,
+  EMPTY_ANSWER_FORM, EMPTY_IMPACT_FORM, EMPTY_ISSUE_FORM, EMPTY_RESPOND_FORM, EMPTY_RFI_FORM, EMPTY_ROUND_FORM, EMPTY_SUBMITTAL_FORM, FIELDWORK_TABS, HISTORY_LABELS, impactText, ISSUE_KIND_LABELS, ISSUE_KIND_OF_LABEL_GROUP, ISSUE_SEVERITY_LABELS,
   ISSUE_SEVERITY_TONE, ISSUE_STATUS_LABELS, ISSUE_STATUS_TONE, issueToForm, overdueText, requiredReason, RFI_STATUS_LABELS, RFI_STATUS_TONE, SUBMITTAL_KIND_LABELS, SUBMITTAL_RESULT_LABELS, SUBMITTAL_STATUS_LABELS,
   SUBMITTAL_STATUS_TONE, submittalToForm, toAnswerPayload, toImpactPayload, toIssuePayload, toRespondPayload, toRfiPayload, toRoundPayload, toSubmittalPayload,
   type AnswerForm, type FieldworkTab, type HistoryRow, type ImpactChoice, type ImpactForm, type Issue, type IssueForm, type IssueHeader, type RespondForm, type Rfi, type RfiForm, type RfiHeader, type RoundForm, type Submittal,
@@ -682,7 +683,7 @@ export function IssuesTab({ projectId, itemId }: { projectId: string; itemId: st
   return (
     <>
       {itemId && <IssueDetail key={itemId} id={itemId} projectId={projectId} onChange={list.reload} onPartyChange={parties.reload} />}
-      {!itemId && access.can('TON_TAI_MO') && <IssueCreateForm projectId={projectId} />}
+      {!itemId && access.can('TON_TAI_MO') && <IssueCreateForm projectId={projectId} suggest={access.loaded} />}
       <Status state={list}>
         {(rows) => (
           <>
@@ -746,13 +747,21 @@ function IssueFields({ form, set, projectId, edit = false }: { form: IssueForm; 
   );
 }
 
-function IssueCreateForm({ projectId }: { projectId: string }) {
+/** `suggest`: chỉ hỏi máy chủ có bộ gợi ý loại lỗi sau khi đã biết quyền người dùng (tài khoản ngoài không có form này). */
+function IssueCreateForm({ projectId, suggest }: { projectId: string; suggest: boolean }) {
   const [prefill] = useState(() => readEvidencePrefill('TON_TAI', projectId));
   const [form, setForm] = useState<IssueForm>(prefill ? { ...EMPTY_ISSUE_FORM, tieuDe: prefill.tieuDe, moTa: prefill.noiDung } : EMPTY_ISSUE_FORM);
   return (
     <Collapsible title="Mở tồn tại" defaultOpen={Boolean(prefill)}>
       <form onSubmit={(e) => e.preventDefault()}>
         <EvidenceBanner prefill={prefill} />
+        {/* AI-3b: gợi ý loại lỗi từ ảnh chụp (ảnh chỉ để gợi ý, không lưu); chọn thì điền loại và tiêu đề còn trống. */}
+        {suggest && (
+          <PhotoLabelSuggest
+            projectId={projectId}
+            onPick={(l) => setForm((f) => ({ ...f, loai: ISSUE_KIND_OF_LABEL_GROUP[l.nhom] ?? f.loai, tieuDe: f.tieuDe.trim() ? f.tieuDe : l.ten }))}
+          />
+        )}
         <IssueFields form={form} set={(change) => setForm((f) => ({ ...f, ...change }))} projectId={projectId} />
         <div className="ui-thanh">
           <ActionButton action={async () => api.post<{ id: string }>(`/du-an/${projectId}/ton-tai`, toIssuePayload(form))} onDone={(created) => goTo(`du-an/${projectId}/hien-truong/ton-tai/${(created as { id: string }).id}`)}>

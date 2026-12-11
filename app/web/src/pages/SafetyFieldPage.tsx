@@ -14,6 +14,7 @@ import { appendSpoken, VoiceButton } from '../diary/voice';
 import { startAutoSync } from '../diary/queue';
 import { CaptureButtons, resolveSource } from '../evidence/EvidencePhotos';
 import { captureMeta, isOffline } from '../evidence/photo';
+import { fileToPhotoSource, PhotoLabelSuggest } from '../ai/PhotoLabelSuggest';
 import { href } from '../router';
 import { shiftOptions, useShifts } from '../shifts';
 import {
@@ -428,6 +429,10 @@ export function EventForm({ projectId, ownerId, queue, onSaved }: { projectId: s
       )}
       {step === 3 && (
         <Card title="Mô tả">
+          {/* AI-3b: quan sát an toàn từ ảnh — gợi ý loại lỗi từ ảnh đầu tiên (cần mạng; mất mạng thì nút ẩn). Chọn thì điền mô tả còn trống. */}
+          {photos[0] && !isOffline() && (
+            <PhotoLabelSuggest projectId={projectId} source={() => fileToPhotoSource(photos[0]!.file)} onPick={(l) => setText((v) => (v.trim() ? v : l.ten))} />
+          )}
           <TextInput label="Một dòng mô tả" value={text} onChange={(e) => setText(e.target.value)} />
           <VoiceButton onText={(spoken) => setText((v) => appendSpoken(v, spoken))} />
           {config.data?.choPhepAnTenNguoiBao ? <CheckInput checked={hidden} onChange={(e) => setHidden(e.target.checked)}>Ẩn tên người báo</CheckInput> : null}
