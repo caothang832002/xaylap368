@@ -40,6 +40,10 @@ Lập 27/11/2026 sau khi khảo sát. Mục đích: không tự viết lại th�
   - Thư viện: torch 2.15.0+cpu (BSD-3-Clause), sentence-transformers 5.7.0 (Apache-2.0), transformers 5.26.0 (Apache 2.0), opencv-python-headless 5.1.0.95 (Apache 2.0), pillow 13.0.0 (MIT-CMU). Python 3.12 (PSF) có sẵn trên máy.
 
 
+## Gợi ý loại lỗi từ ảnh (AI-3b, 11/12/2026)
+- Mã AI-3b chỉ gọi tiến trình mô hình trên chính máy chủ qua HTTP (`POST {diaChi}/phan-loai-anh`, chỉ nhận localhost; giao thức ở `app/server/src/ai/photo-label.ts`). Không thêm thư viện, không thêm mô hình vào kho.
+- Ứng viên cho tiến trình mô hình (việc AI-3c): so ảnh với mô tả chữ của từng nhãn bằng cặp mô hình chữ – ảnh đang thử cho tìm theo nghĩa ở mục trên (`clip-ViT-B-32` cho ảnh, `clip-ViT-B-32-multilingual-v1` cho chữ tiếng Việt). Giấy phép: bản chữ đã đạt (apache-2.0); bản ảnh **CHUA-DOI-CHIEU** như ghi ở trên — phải mở tệp LICENSE đúng bản tải về trước khi bật cho 368.
+
 ## Phân tích camera công trường (DS-10) — đầu ghi Hikvision
 368 dùng đầu ghi Hikvision (anh Cao Thắng báo 27/11; còn thiếu mã máy và số camera). Ba đường lấy dữ liệu, dùng theo thứ tự từ dễ đến khó:
 

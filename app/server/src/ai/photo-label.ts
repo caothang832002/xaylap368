@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { isLocalAddress } from '../doc-store/semantic/config.js';
 
 export const PHOTO_LABEL_SETTING_KEY = 'goiYLoaiLoi';
 export const PHOTO_LABEL_GROUPS = ['AN_TOAN', 'VE_SINH', 'CHAT_LUONG'] as const;
@@ -27,12 +28,18 @@ export interface PhotoLabelConfig {
   /** Nhãn có độ tin cậy dưới ngưỡng (phần vạn) thì không gợi ý. */
   doTinCayToiThieuBp: number;
   nhan: PhotoLabel[];
+  /**
+   * AI-3b: bộ phân loại tại chỗ thật — tiến trình mô hình so ảnh với mô tả chữ, chạy trên CHÍNH máy chủ của 368 (chỉ nhận localhost).
+   * `diaChi` rỗng = chưa có. Tiến trình mô hình và giấy phép mô hình: việc AI-3c, docs/32 (CHUA-DOI-CHIEU).
+   */
+  taiCho: { diaChi: string; moHinh: string };
 }
 
 /** Danh mục mặc định: ví dụ để chạy thử, chờ 368 chốt danh mục lỗi và mô tả (docs/75 mục AI-3). */
 export const DEFAULT_PHOTO_LABEL_CONFIG: PhotoLabelConfig = {
   soNhanToiDa: 3,
   doTinCayToiThieuBp: 3000,
+  taiCho: { diaChi: '', moHinh: '' },
   nhan: [
     { ma: 'AT_KHONG_MU', ten: 'Không đội mũ bảo hộ', nhom: 'AN_TOAN', moTa: 'Người làm việc trên công trường không đội mũ bảo hộ.' },
     { ma: 'AT_THIEU_LAN_CAN', ten: 'Thiếu lan can, che chắn mép sàn', nhom: 'AN_TOAN', moTa: 'Mép sàn, lỗ mở hoặc sàn công tác không có lan can, lưới che chắn.' },
@@ -53,6 +60,13 @@ export const PhotoLabelConfigInput = z.object({
     .array(z.object({ ma: zCode, ten: z.string().trim().min(1).max(120), nhom: z.enum(PHOTO_LABEL_GROUPS), moTa: z.string().trim().min(1).max(500) }).strict())
     .max(200)
     .refine((a) => new Set(a.map((x) => x.ma)).size === a.length, 'Mã nhãn không được trùng nhau.'),
+  taiCho: z
+    .object({
+      diaChi: z.string().trim().max(200).refine((v) => v === '' || isLocalAddress(v), 'Địa chỉ bộ phân loại tại chỗ phải ở trên chính máy chủ (localhost, 127.0.0.1 hoặc ::1) — ảnh không rời máy chủ.'),
+      moHinh: z.string().trim().max(120),
+    })
+    .strict()
+    .default({ diaChi: '', moHinh: '' }),
 }).strict();
 
 export async function photoLabelConfig(prisma: Pick<PrismaService, 'appSetting'>): Promise<PhotoLabelConfig> {
@@ -92,10 +106,58 @@ export function registerPhotoLabelProvider(provider: PhotoLabelProvider): () => 
   return () => void providers.delete(provider.code);
 }
 
-/** PL-17: nhà cung cấp tại chỗ trước; nhà cung cấp ngoài chỉ khi dự án cho phép gửi ra ngoài. Không có → null (nút ẩn). */
-export function resolvePhotoLabelProvider(projectAllowsExternal: boolean): PhotoLabelProvider | null {
+/**
+ * PL-17: bộ tại chỗ cấu hình trong danh mục (AI-3b) trước, rồi nhà cung cấp tại chỗ đã đăng ký; nhà cung cấp ngoài chỉ khi dự án cho
+ * phép gửi ra ngoài. Không có → null (nút ẩn).
+ */
+export function resolvePhotoLabelProvider(projectAllowsExternal: boolean, config?: Pick<PhotoLabelConfig, 'taiCho'> | null): PhotoLabelProvider | null {
+  const configured = config?.taiCho.diaChi ? createLocalPhotoLabelProvider(config.taiCho.diaChi, config.taiCho.moHinh) : null;
+  if (configured) return configured;
   const all = [...providers.values()];
   return all.find((p) => !p.external) ?? (projectAllowsExternal ? (all.find((p) => p.external) ?? null) : null);
+}
+
+// ---------------------------------------------------------------- AI-3b: tiến trình mô hình trên máy chủ (bộ thật)
+// Giao thức (HTTP, JSON), giống tiến trình nhúng của M28-13:
+//   POST {diaChi}/phan-loai-anh  thân JSON { "anh": "<base64>", "kieu": "image/jpeg"|"image/png", "diem": {xPhanVan,yPhanVan}|null,
+//                                           "nhan": [{ "ma", "moTa" }] }
+//   → { "nhan": [{ "ma": "...", "doTinCayBp": 0..10000 }] }   (độ tin cậy phần vạn; mã lạ bị bỏ ở pickSuggestions)
+// Tiến trình mô hình (so ảnh với mô tả chữ từng nhãn) là việc AI-3c; giấy phép mô hình ghi docs/32 trước khi dùng (CHUA-DOI-CHIEU).
+
+const LOCAL_TIMEOUT_MS = 20_000;
+
+/** Bộ phân loại gọi tiến trình mô hình trên chính máy chủ. Địa chỉ không phải localhost → null (không bao giờ gửi ảnh ra ngoài). */
+export function createLocalPhotoLabelProvider(address: string, model: string): PhotoLabelProvider | null {
+  if (!isLocalAddress(address)) return null;
+  const base = address.replace(/\/+$/, '');
+  return {
+    code: 'may-chu-tai-cho',
+    name: model ? `Bộ phân loại ảnh tại chỗ (${model})` : 'Bộ phân loại ảnh tại chỗ',
+    external: false,
+    classifyPhoto: async (input, labels) => {
+      if (labels.length === 0) return [];
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), LOCAL_TIMEOUT_MS);
+      try {
+        const res = await fetch(`${base}/phan-loai-anh`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ anh: input.anh.toString('base64'), kieu: input.kieu, diem: input.diem ?? null, nhan: labels.map((l) => ({ ma: l.ma, moTa: l.moTa })) }),
+          signal: controller.signal,
+          redirect: 'error',
+        });
+        if (!res.ok) throw new Error(`Tiến trình mô hình trả lỗi ${res.status}.`);
+        const raw = ((await res.json()) as { nhan?: unknown }).nhan;
+        if (!Array.isArray(raw)) throw new Error('Tiến trình mô hình trả kết quả không hợp lệ.');
+        return raw
+          .slice(0, 200)
+          .filter((x): x is { ma: string; doTinCayBp: number } => typeof x === 'object' && x !== null && typeof (x as { ma?: unknown }).ma === 'string' && Number.isFinite((x as { doTinCayBp?: unknown }).doTinCayBp))
+          .map((x) => ({ ma: x.ma, doTinCayBp: x.doTinCayBp }));
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  };
 }
 
 /**

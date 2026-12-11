@@ -208,6 +208,8 @@ export function toAnswerPayload(form: AnswerForm, selfRecorded: boolean) {
 // ----- Tồn tại hiện trường
 
 export const ISSUE_KIND_LABELS: Record<string, string> = { CHAT_LUONG: 'Chất lượng', AN_TOAN: 'An toàn', MOI_TRUONG: 'Môi trường', KHAC: 'Khác' };
+/** AI-3b: nhóm nhãn gợi ý từ ảnh → loại tồn tại (vệ sinh thuộc loại Môi trường). */
+export const ISSUE_KIND_OF_LABEL_GROUP: Record<string, string> = { AN_TOAN: 'AN_TOAN', CHAT_LUONG: 'CHAT_LUONG', VE_SINH: 'MOI_TRUONG' };
 export const ISSUE_SEVERITY_LABELS: Record<string, string> = { NHE: 'Nhẹ', TRUNG_BINH: 'Trung bình', NGHIEM_TRONG: 'Nghiêm trọng' };
 export const ISSUE_SEVERITY_TONE: Record<string, Tone> = { NHE: 'nhap', TRUNG_BINH: 'cho', NGHIEM_TRONG: 'loi' };
 export const ISSUE_STATUS_LABELS: Record<string, string> = { MO: 'Chưa sửa', DA_SUA: 'Đã sửa, chờ kiểm tra', DONG: 'Đã đóng', HUY: 'Đã hủy' };

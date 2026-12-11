@@ -13,6 +13,7 @@ import {
   dataLabel, exportFileName, REQUEST_KIND_LABELS, requestError, requestSummary, riskTone, shorten, SUBJECT_KIND_OPTIONS, subjectOptions, valueText,
   type AiFunctionRow, type AiLogPage, type AiLogRow, type AiRegistry, type AiSetting, type EraseResult, type ExportResult, type Inventory, type RequestRow, type RetainedRow, type SubjectKind, type SubjectList,
 } from '../admin/privacy-model';
+import { PhotoLabelAdmin } from '../ai/PhotoLabelAdmin';
 import { ActionButton, canDo, errorText, Status, useLoad, type Me } from '../components/common';
 import { Button, Card, CheckInput, DataTable, Dialog, FormActions, Notice, Pagination, SelectInput, StatusBadge, TextArea, type Column } from '../components/ui';
 
@@ -515,6 +516,8 @@ export function AiTab({ me }: { me: Me | null }) {
           <p className="ui-chu-phu">Chọn một dự án để bật tắt việc gửi dữ liệu ra dịch vụ AI ngoài và xem nhật ký các lần AI đề xuất.</p>
         )}
       </Card>
+      {/* AI-3b: thống kê và danh mục nhãn của gợi ý loại lỗi từ ảnh (máy chủ chỉ cho người có AI_CAU_HINH_SUA). */}
+      {(me === null || canDo(me, 'AI_CAU_HINH_SUA', 'BAT_KY')) && <PhotoLabelAdmin canEdit={me === null || canDo(me, 'AI_CAU_HINH_SUA', null)} />}
     </>
   );
 }

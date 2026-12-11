@@ -48,7 +48,7 @@ export class PhotoLabelController {
   async status(@CurrentUser() me: UserContext, @Param('projectId') projectId: string) {
     const scoped = this.prisma.forUser(me);
     await this.projectOr404(scoped, projectId);
-    const provider = resolvePhotoLabelProvider(await this.allowExternal(scoped, projectId));
+    const provider = resolvePhotoLabelProvider(await this.allowExternal(scoped, projectId), await photoLabelConfig(this.prisma));
     const allowed = SUGGEST_PERMISSIONS.some((p) => can(me, p, projectId));
     return {
       coSan: Boolean(provider) && allowed,
@@ -63,7 +63,8 @@ export class PhotoLabelController {
     await this.projectOr404(scoped, projectId);
     if (!SUGGEST_PERMISSIONS.some((p) => can(me, p, projectId))) throw new ForbiddenException('Bạn không có quyền lập tồn tại, phiếu chất lượng hay kiểm tra an toàn ở dự án này.');
     const input = parseInput(SuggestInput, body);
-    const provider = resolvePhotoLabelProvider(await this.allowExternal(scoped, projectId));
+    const config = await photoLabelConfig(this.prisma);
+    const provider = resolvePhotoLabelProvider(await this.allowExternal(scoped, projectId), config);
     if (!provider) throw new ServiceUnavailableException('Chưa có bộ gợi ý loại lỗi từ ảnh cho dự án này.');
 
     let bytes: Buffer;
@@ -83,7 +84,6 @@ export class PhotoLabelController {
     const content = detectContent(bytes);
     if (content !== 'JPEG' && content !== 'PNG') throw new BadRequestException('Ảnh gửi kèm phải là JPEG hoặc PNG, không quá 6 MB.');
 
-    const config = await photoLabelConfig(this.prisma);
     const labels = input.nhom ? config.nhan.filter((l) => l.nhom === input.nhom) : config.nhan;
     let scores;
     try {
