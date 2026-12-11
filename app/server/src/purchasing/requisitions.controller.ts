@@ -14,6 +14,7 @@ import { cancelDocumentApproval, decideDocumentApproval, parseBranchDecision, st
 import type { DocInfo } from '../approvals/approval-doc-types.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
+import { requisitionReferencePrices } from '../ai/price-anomaly-docs.controller.js';
 import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { normKey } from '../stock/norm-calc.js';
 import { normDemand } from '../stock/norm-queries.js';
@@ -102,7 +103,10 @@ export class RequisitionsController {
     const scoped = this.prisma.forUser(me);
     const row = await requisitionOr404(scoped, id);
     if (!canViewRequisitions(me, row.projectId)) requirePermission(me, 'KHO_XEM', row.projectId);
-    return this.view(scoped, row);
+    // AI-4b (docs/75 mục AI-4): dòng đề xuất chưa có đơn giá nên không gắn cờ; chỉ hiện giá tham khảo trung vị cho người xem được giá mua.
+    const view = await this.view(scoped, row);
+    const refs = await requisitionReferencePrices(scoped, this.prisma, me, row);
+    return { ...view, dong: view.dong.map((d) => ({ ...d, giaThamKhao: refs.get(d.id) ?? null })) };
   }
 
   @Post('du-an/:projectId/de-xuat-vat-tu')

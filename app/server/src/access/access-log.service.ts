@@ -64,6 +64,8 @@ export class AccessLogService {
         return id;
       case 'contract':
         return (await this.prisma.contract.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
+      case 'contractVersion':
+        return (await this.prisma.contractVersion.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
       case 'paymentPeriod':
         return (await this.prisma.paymentPeriod.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null;
       case 'warehouse':

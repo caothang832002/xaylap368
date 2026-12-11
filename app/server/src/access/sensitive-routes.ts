@@ -30,8 +30,8 @@ export const SENSITIVE_CATEGORY_LABELS: Record<SensitiveCategory, string> = {
   ALBUM_ANH_CHIA_SE_NGOAI: 'Album ảnh chia sẻ cho tài khoản ngoài',
 };
 
-/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, kỳ thanh toán, kho, đơn mua, yêu cầu báo giá, báo giá, kế hoạch kỳ, báo cáo dựng sẵn. */
-export type ProjectSource = 'projectId' | 'contract' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'quotationRequest' | 'quotation' | 'periodPlan' | 'reportQuery' | 'savedReportRun' | 'none';
+/** Mã dự án của dòng nhật ký lấy từ đâu: tham số :projectId, hay tra theo :id của hợp đồng, phiên bản hợp đồng (AI-4b), kỳ thanh toán, kho, đơn mua, yêu cầu báo giá, báo giá, kế hoạch kỳ, báo cáo dựng sẵn. */
+export type ProjectSource = 'projectId' | 'contract' | 'contractVersion' | 'paymentPeriod' | 'warehouse' | 'purchaseOrder' | 'quotationRequest' | 'quotation' | 'periodPlan' | 'reportQuery' | 'savedReportRun' | 'none';
 
 export interface SensitiveRoute {
   method: 'GET' | 'POST';
@@ -56,6 +56,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: 'GET', path: 'hop-dong/:id/boq', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'contract' },
   { method: 'GET', path: 'thanh-toan/ky/:id/ban-in', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'paymentPeriod' },
   { method: 'GET', path: 'don-mua/:id', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'purchaseOrder' },
+  // AI-4b (docs/75 mục AI-4): cờ đơn giá dòng giao thầu so với dòng BOQ cha (có đơn giá giao thầu).
+  { method: 'GET', path: 'phien-ban/:id/canh-bao-don-gia', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'contractVersion' },
   // M8-6: cổng của thầu phụ — kỳ thanh toán, vật tư cấp hộ của hợp đồng mình (có giá trị khi dự án bật cờ thấy đơn giá).
   { method: 'GET', path: 'hop-dong/:id/thau-phu/thanh-toan', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'contract' },
   { method: 'GET', path: 'thau-phu/thanh-toan/:id', kind: 'XEM_NHAY_CAM', category: 'DON_GIA', project: 'paymentPeriod' },
