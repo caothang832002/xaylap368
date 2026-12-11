@@ -2,9 +2,10 @@
 // biểu trưng; trên điện thoại chỉ còn khung đăng nhập. Chế độ thử thì ghi rõ "Bản chạy thử — dữ liệu giả".
 // VC-4b (docs/74): đã bật hai lớp thì sau mật khẩu hiện bước nhập mã; bắt buộc mà chưa cài (`canCaiHaiLop`) thì giữ mã thông báo tạm
 // và đặt cờ để App đưa thẳng vào trang cài.
+// VC-4c: máy đã ghi nhớ thì gửi kèm thẻ máy; máy chủ kiểm và bỏ qua bước hai nếu thẻ còn hiệu lực.
 import { useState, type ReactNode } from 'react';
 import { api, setToken } from '../api';
-import { isChallenge, setSetupPending, type LoginChallenge, type LoginResult } from '../auth/two-factor-model';
+import { getDeviceToken, isChallenge, setSetupPending, type LoginChallenge, type LoginResult } from '../auth/two-factor-model';
 import { TwoFactorLoginStep } from '../auth/TwoFactor';
 import { BRAND, isTrialMode } from '../brand';
 import { errorText } from '../components/common';
@@ -37,6 +38,7 @@ export function LoginPage({ onLoggedIn, footer, trial = isTrialMode() }: { onLog
         {challenge ? (
           <TwoFactorLoginStep
             challenge={challenge}
+            username={username}
             onDone={(token) => {
               setSetupPending(false);
               setToken(token);
@@ -57,6 +59,7 @@ export function LoginPage({ onLoggedIn, footer, trial = isTrialMode() }: { onLog
                 const res = await api.post<LoginResult>('/dang-nhap', {
                   tenDangNhap: username,
                   matKhau: password,
+                  ...(getDeviceToken(username) ? { theMay: getDeviceToken(username) } : {}),
                 });
                 if (isChallenge(res)) {
                   setChallenge(res);

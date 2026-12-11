@@ -22,6 +22,7 @@ const KIND_LABELS: Record<AccessLogKind, string> = {
   HAI_LOP_THAT_BAI: 'Nhập sai mã xác thực hai lớp',
   HAI_LOP_MA_KHOI_PHUC: 'Dùng hoặc tạo lại mã khôi phục',
   HAI_LOP_DAT_LAI: 'Quản trị đặt lại xác thực hai lớp',
+  HAI_LOP_XOA_MAY: 'Xóa máy đã ghi nhớ',
 };
 
 const QueryInput = z.object({

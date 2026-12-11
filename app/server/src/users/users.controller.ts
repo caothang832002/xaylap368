@@ -8,6 +8,7 @@ import { GRANTABLE_PERMISSIONS } from '../access/permissions.js';
 import { REGION_UNIT_TYPES } from '../access/region-scope.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
+import { forgetTrustedDevices } from '../auth/two-factor.controller.js';
 import { hashPassword } from '../auth/password.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
@@ -181,6 +182,8 @@ export class UsersController {
     const user = await this.usableUserOr404(id);
     if (user.id === me.userId) throw new ForbiddenException('Hãy dùng chức năng đổi mật khẩu cho tài khoản của chính mình.');
     await this.prisma.user.update({ where: { id }, data: { passwordHash: await hashPassword(input.matKhauMoi) } });
+    // VC-4c: mật khẩu đổi thì máy đã ghi nhớ hết hiệu lực.
+    await forgetTrustedDevices(this.prisma, id);
     await this.accessLog.recordPermissionChange(me, 'DAT_LAI_MAT_KHAU', user);
     return { id, daDatLai: true };
   }

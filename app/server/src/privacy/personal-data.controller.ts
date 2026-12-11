@@ -234,6 +234,8 @@ export class PersonalDataController {
       // VC-4: email nhận mã, khóa TOTP, mã khôi phục là dữ liệu của người này.
       await tx.userTwoFactor.deleteMany({ where: { userId: user.id } });
       await tx.twoFactorChallenge.deleteMany({ where: { userId: user.id } });
+      // VC-4c: máy đã ghi nhớ (tên máy, thời điểm dùng) là dữ liệu của người này.
+      await tx.trustedDevice.deleteMany({ where: { userId: user.id } });
       await tx.notificationDelivery.deleteMany({ where: { userId: user.id } });
       // M30-11 (docs/63 mục 4.10): đường dẫn lịch riêng xóa hết.
       await tx.calendarFeedToken.deleteMany({ where: { userId: user.id } });

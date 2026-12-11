@@ -21,6 +21,8 @@ export interface TwoFactorConfig {
   choPhepEmail: boolean;
   /** Tên hiện trong ứng dụng sinh mã. */
   tenHienThi: string;
+  /** VC-4c: số ngày ghi nhớ máy quen (0–90); 0 là tắt hẳn ô "Ghi nhớ máy này". */
+  soNgayGhiNhoMay: number;
 }
 
 export const DEFAULT_TWO_FACTOR_CONFIG: TwoFactorConfig = {
@@ -28,7 +30,10 @@ export const DEFAULT_TWO_FACTOR_CONFIG: TwoFactorConfig = {
   batBuocTaiKhoanNgoai: false,
   choPhepEmail: true,
   tenHienThi: 'Xay lap 368',
+  soNgayGhiNhoMay: 30,
 };
+
+export const MAX_REMEMBER_DAYS = 90;
 
 export function twoFactorConfigOf(stored: unknown): TwoFactorConfig {
   const v = stored && typeof stored === 'object' ? (stored as Partial<TwoFactorConfig>) : {};
@@ -37,6 +42,10 @@ export function twoFactorConfigOf(stored: unknown): TwoFactorConfig {
     batBuocTaiKhoanNgoai: typeof v.batBuocTaiKhoanNgoai === 'boolean' ? v.batBuocTaiKhoanNgoai : DEFAULT_TWO_FACTOR_CONFIG.batBuocTaiKhoanNgoai,
     choPhepEmail: typeof v.choPhepEmail === 'boolean' ? v.choPhepEmail : DEFAULT_TWO_FACTOR_CONFIG.choPhepEmail,
     tenHienThi: typeof v.tenHienThi === 'string' && v.tenHienThi.trim() ? v.tenHienThi.trim().slice(0, 60) : DEFAULT_TWO_FACTOR_CONFIG.tenHienThi,
+    soNgayGhiNhoMay:
+      typeof v.soNgayGhiNhoMay === 'number' && Number.isInteger(v.soNgayGhiNhoMay) && v.soNgayGhiNhoMay >= 0 && v.soNgayGhiNhoMay <= MAX_REMEMBER_DAYS
+        ? v.soNgayGhiNhoMay
+        : DEFAULT_TWO_FACTOR_CONFIG.soNgayGhiNhoMay,
   };
 }
 
@@ -137,6 +146,61 @@ export function maskEmail(email: string): string {
   const [name, domain] = email.split('@');
   if (!name || !domain) return '***';
   return `${name[0]}***@${domain}`;
+}
+
+// --- VC-4c: máy đã ghi nhớ -----------------------------------------------------------------------------------------
+
+/** Tối đa số máy ghi nhớ mỗi người; quá thì bỏ máy dùng lâu nhất. */
+export const MAX_TRUSTED_DEVICES = 10;
+
+/** Thẻ thiết bị: 32 byte ngẫu nhiên (base64url). Chỉ trả cho trình duyệt một lần; kho giữ băm SHA-256. */
+export function newDeviceToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+export function hashDeviceToken(token: string): string {
+  return createHash('sha256').update(token, 'utf8').digest('base64url');
+}
+
+/** Thẻ hợp lệ về hình thức (43 ký tự base64url) — thẻ rác thì không tra kho. */
+export function looksLikeDeviceToken(token: unknown): token is string {
+  return typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token);
+}
+
+/** Tên máy rút gọn từ chuỗi trình duyệt, ví dụ "Chrome trên Windows". Không lưu nguyên chuỗi trình duyệt. */
+export function deviceNameFromUserAgent(ua: string | undefined | null): string {
+  const s = ua ?? '';
+  const browser = /Edg\//.test(s)
+    ? 'Edge'
+    : /OPR\/|Opera/.test(s)
+      ? 'Opera'
+      : /CocCoc|coc_coc/i.test(s)
+        ? 'Cốc Cốc'
+        : /Zalo/i.test(s)
+          ? 'Zalo'
+          : /Firefox\/|FxiOS/.test(s)
+            ? 'Firefox'
+            : /Chrome\/|CriOS/.test(s)
+              ? 'Chrome'
+              : /Safari\//.test(s)
+                ? 'Safari'
+                : 'Trình duyệt';
+  const os = /iPhone/.test(s)
+    ? 'iPhone'
+    : /iPad/.test(s)
+      ? 'iPad'
+      : /Android/.test(s)
+        ? 'Android'
+        : /Windows/.test(s)
+          ? 'Windows'
+          : /Mac OS X|Macintosh/.test(s)
+            ? 'macOS'
+            : /CrOS/.test(s)
+              ? 'ChromeOS'
+              : /Linux/.test(s)
+                ? 'Linux'
+                : 'máy không rõ';
+  return `${browser} trên ${os}`;
 }
 
 // --- Gửi mã qua email -----------------------------------------------------------------------------------------------

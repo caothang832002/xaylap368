@@ -4,6 +4,8 @@
 //   tắt, tạo lại mã khôi phục.
 // - Trang cài bắt buộc: đăng nhập trả `canCaiHaiLop` thì đưa thẳng vào đây (mã thông báo tạm chỉ gọi được các đường cài hai lớp).
 // - Quản trị → Xác thực hai lớp: cấu hình bắt buộc, danh sách ai đã bật, nút Đặt lại.
+// - VC-4c (docs/74 mục VC-4c): ô "Ghi nhớ máy này" ở bước nhập mã, danh sách máy đã ghi nhớ ở Tài khoản của tôi, cột và nút xóa máy
+//   ở Quản trị, ô số ngày ghi nhớ trong cấu hình.
 // Quyền và điều kiện bắt buộc do máy chủ kiểm; giao diện chỉ hiển thị.
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
@@ -13,7 +15,14 @@ import { Button, Card, CheckInput, DataTable, FormActions, Notice, QrCode, Statu
 import { formatDateTime } from '../admin/model';
 import {
   challengeHint,
+  devicesSummary,
+  isRecoveryCodeInput,
   METHOD_LABELS,
+  REMEMBER_DAYS_MAX,
+  rememberLabel,
+  setDeviceToken,
+  type LoginVerified,
+  type TrustedDeviceRow,
   normalizeCode,
   overviewSummary,
   recoveryCodesText,
@@ -29,8 +38,23 @@ import {
 
 // ------------------------------------------------------------ Bước nhập mã khi đăng nhập
 
-export function TwoFactorLoginStep({ challenge, onDone, onCancel }: { challenge: LoginChallenge; onDone: (token: string, recoveryLeft?: number) => void; onCancel: () => void }) {
+export function TwoFactorLoginStep({
+  challenge,
+  username,
+  onDone,
+  onCancel,
+}: {
+  challenge: LoginChallenge;
+  /** VC-4c: tên đăng nhập để cất thẻ máy riêng cho người này. */
+  username?: string;
+  onDone: (token: string, recoveryLeft?: number) => void;
+  onCancel: () => void;
+}) {
   const [code, setCode] = useState('');
+  const [remember, setRemember] = useState(false);
+  const rememberDays = challenge.soNgayGhiNhoMay ?? 0;
+  // VC-4c: không hiện ô ghi nhớ khi nhập mã khôi phục (máy chủ cũng không ghi nhớ trong trường hợp đó).
+  const canRemember = rememberDays > 0 && !isRecoveryCodeInput(code);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
@@ -38,7 +62,8 @@ export function TwoFactorLoginStep({ challenge, onDone, onCancel }: { challenge:
     setBusy(true);
     setError(null);
     try {
-      const res = await api.post<{ token: string; soMaKhoiPhucConLai?: number }>('/dang-nhap/hai-lop', { maThuThach: challenge.maThuThach, ma: normalizeCode(code) });
+      const res = await api.post<LoginVerified>('/dang-nhap/hai-lop', { maThuThach: challenge.maThuThach, ma: normalizeCode(code), ...(canRemember && remember ? { ghiNhoMay: true } : {}) });
+      if (res.theMay && username) setDeviceToken(username, res.theMay);
       onDone(res.token, res.soMaKhoiPhucConLai);
     } catch (err) {
       setError(errorText(err));
@@ -60,6 +85,12 @@ export function TwoFactorLoginStep({ challenge, onDone, onCancel }: { challenge:
         hint="Mất điện thoại hoặc không nhận được thư? Nhập một mã khôi phục (dạng ABCD-EFGH); mỗi mã chỉ dùng một lần."
         required
       />
+      {canRemember && (
+        <CheckInput checked={remember} onChange={(e) => setRemember(e.target.checked)}>
+          {rememberLabel(rememberDays)}
+        </CheckInput>
+      )}
+      {canRemember && remember && <p className="ui-chu-phu">Chỉ chọn trên máy, điện thoại riêng của anh/chị. Máy dùng chung thì để trống.</p>}
       {error && <Notice tone="loi">{error}</Notice>}
       <FormActions>
         <Button type="submit" disabled={busy}>
@@ -288,10 +319,60 @@ export function TwoFactorAccountCard() {
                 {s.batBuoc && <p className="ui-chu-phu">Tài khoản của anh/chị bắt buộc dùng xác thực hai lớp nên không tắt được. Mất điện thoại thì báo quản trị đặt lại.</p>}
               </form>
             )}
+            {(s.daBat || (s.soMayGhiNho ?? 0) > 0) && <TrustedDevicesSection days={s.soNgayGhiNhoMay} reloadKey={reload} onChanged={refresh} />}
           </>
         )}
       </Status>
     </Card>
+  );
+}
+
+// ------------------------------------------------------------ VC-4c: máy đã ghi nhớ (Tài khoản của tôi)
+
+export function TrustedDevicesSection({ days, reloadKey, onChanged }: { days?: number; reloadKey: number; onChanged: () => void }) {
+  const [own, setOwn] = useState(0);
+  const devices = useLoad(() => api.get<TrustedDeviceRow[]>('/toi/hai-lop/may'), [reloadKey, own]);
+  const changed = () => {
+    setOwn((n) => n + 1);
+    onChanged();
+  };
+  const columns: Column<TrustedDeviceRow>[] = [
+    { key: 'ten', header: 'Máy', wide: true, render: (r) => (r.conHieuLuc ? r.tenMay : `${r.tenMay} (đã hết hạn)`) },
+    { key: 'ghiNho', header: 'Ghi nhớ lúc', render: (r) => formatDateTime(r.ghiNhoLuc) },
+    { key: 'dung', header: 'Dùng lần cuối', render: (r) => formatDateTime(r.dungLanCuoi) },
+    { key: 'han', header: 'Hết hạn', render: (r) => formatDateTime(r.hetHan) },
+    {
+      key: 'nut',
+      header: '',
+      render: (r) => (
+        <ActionButton small variant="phu" confirm={`Xóa máy "${r.tenMay}"? Lần đăng nhập sau trên máy đó phải nhập mã.`} action={() => api.delete(`/toi/hai-lop/may/${r.id}`)} onDone={changed}>
+          Xóa
+        </ActionButton>
+      ),
+    },
+  ];
+  return (
+    <section aria-label="Máy đã ghi nhớ">
+      <h3>Máy đã ghi nhớ</h3>
+      <Status state={devices}>
+        {(rows) => (
+          <>
+            <p>{devicesSummary(rows, days)}</p>
+            {rows.length > 0 && (
+              <>
+                <DataTable caption="Máy đã ghi nhớ" columns={columns} rows={rows} rowKey={(r) => r.id} empty={{ title: 'Chưa ghi nhớ máy nào.' }} />
+                <FormActions>
+                  <ActionButton variant="nguy-hiem" confirm="Quên mọi máy? Lần đăng nhập sau trên mọi máy đều phải nhập mã." action={() => api.post('/toi/hai-lop/may/quen-tat-ca', {})} onDone={changed}>
+                    Quên mọi máy
+                  </ActionButton>
+                </FormActions>
+              </>
+            )}
+            <p className="ui-chu-phu">Đổi mật khẩu, tắt hoặc cài lại xác thực hai lớp, tạo lại mã khôi phục thì mọi máy đều bị quên.</p>
+          </>
+        )}
+      </Status>
+    </section>
   );
 }
 
@@ -340,6 +421,27 @@ export function TwoFactorAdminTab({ myId }: { myId?: string | null }) {
     { key: 'luc', header: 'Bật lúc', render: (r) => (r.batLuc ? formatDateTime(r.batLuc) : '—') },
     { key: 'ma', header: 'Mã khôi phục còn', render: (r) => (r.daBat ? String(r.soMaKhoiPhucConLai) : '—') },
     {
+      key: 'may',
+      header: 'Máy ghi nhớ',
+      render: (r) =>
+        r.soMayGhiNho ? (
+          <>
+            {r.soMayGhiNho}{' '}
+            <ActionButton
+              small
+              variant="phu"
+              confirm={`Xóa ${r.soMayGhiNho} máy đã ghi nhớ của ${r.hoTen}? Lần đăng nhập sau người này phải nhập mã trên mọi máy.`}
+              action={() => api.delete(`/nguoi-dung/${r.id}/hai-lop/may`)}
+              onDone={() => setReload((n) => n + 1)}
+            >
+              Xóa máy
+            </ActionButton>
+          </>
+        ) : (
+          '—'
+        ),
+    },
+    {
       key: 'nut',
       header: '',
       render: (r) =>
@@ -379,7 +481,15 @@ export function TwoFactorAdminTab({ myId }: { myId?: string | null }) {
 }
 
 function TwoFactorConfigForm({ initial }: { initial: TwoFactorConfigView }) {
-  const [form, setForm] = useState({ batBuocQuanTri: initial.batBuocQuanTri, batBuocTaiKhoanNgoai: initial.batBuocTaiKhoanNgoai, choPhepEmail: initial.choPhepEmail, tenHienThi: initial.tenHienThi });
+  const [form, setForm] = useState({
+    batBuocQuanTri: initial.batBuocQuanTri,
+    batBuocTaiKhoanNgoai: initial.batBuocTaiKhoanNgoai,
+    choPhepEmail: initial.choPhepEmail,
+    tenHienThi: initial.tenHienThi,
+    soNgayGhiNhoMay: String(initial.soNgayGhiNhoMay ?? 30),
+  });
+  const days = Number(form.soNgayGhiNhoMay);
+  const daysValid = form.soNgayGhiNhoMay.trim() !== '' && Number.isInteger(days) && days >= 0 && days <= REMEMBER_DAYS_MAX;
   const [saved, setSaved] = useState(false);
   const set = (patch: Partial<typeof form>) => {
     setSaved(false);
@@ -400,8 +510,25 @@ function TwoFactorConfigForm({ initial }: { initial: TwoFactorConfigView }) {
         <Notice tone="cho">Máy chủ chưa cấu hình gửi email, nên người dùng chỉ cài được ứng dụng sinh mã cho tới khi người cài máy chủ đặt cấu hình thư.</Notice>
       )}
       <TextInput label="Tên hiện trong ứng dụng sinh mã" required maxLength={60} value={form.tenHienThi} onChange={(e) => set({ tenHienThi: e.target.value })} />
+      <TextInput
+        label="Số ngày ghi nhớ máy quen"
+        type="number"
+        min={0}
+        max={REMEMBER_DAYS_MAX}
+        value={form.soNgayGhiNhoMay}
+        onChange={(e) => set({ soNgayGhiNhoMay: e.target.value })}
+        error={daysValid ? undefined : `Nhập số nguyên từ 0 đến ${REMEMBER_DAYS_MAX}.`}
+        hint="0 = tắt: lần đăng nhập nào cũng phải nhập mã. Rút ngắn số ngày thì máy đã ghi nhớ quá số ngày mới cũng hết hiệu lực."
+      />
       <FormActions>
-        <ActionButton action={() => api.put('/cai-dat/hai-lop', { ...form, tenHienThi: form.tenHienThi.trim() })} onDone={() => setSaved(true)}>
+        <ActionButton
+          action={() =>
+            daysValid
+              ? api.put('/cai-dat/hai-lop', { ...form, tenHienThi: form.tenHienThi.trim(), soNgayGhiNhoMay: days })
+              : Promise.reject(new Error(`Số ngày ghi nhớ máy phải là số nguyên từ 0 đến ${REMEMBER_DAYS_MAX}.`))
+          }
+          onDone={() => setSaved(true)}
+        >
           Lưu cấu hình
         </ActionButton>
       </FormActions>

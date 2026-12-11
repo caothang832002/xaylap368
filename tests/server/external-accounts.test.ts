@@ -50,6 +50,10 @@ describe('M8-2: quy tắc tài khoản ngoài (hàm thuần, cấu hình)', () =
       'POST toi/hai-lop/xac-nhan': '...MOI_TAI_KHOAN_NGOAI',
       'POST toi/hai-lop/tat': '...MOI_TAI_KHOAN_NGOAI',
       'POST toi/hai-lop/ma-khoi-phuc': '...MOI_TAI_KHOAN_NGOAI',
+      // VC-4c: máy đã ghi nhớ của chính mình.
+      'GET toi/hai-lop/may': '...MOI_TAI_KHOAN_NGOAI',
+      'DELETE toi/hai-lop/may/:id': '...MOI_TAI_KHOAN_NGOAI',
+      'POST toi/hai-lop/may/quen-tat-ca': '...MOI_TAI_KHOAN_NGOAI',
       'GET du-an': '...MOI_TAI_KHOAN_NGOAI',
       // M8-6: tư vấn giám sát vào được khi dự án bật cờ `tuVanGiamSatXemHopDong` (mặc định tắt).
       // M8-8: bên giám sát đọc cây hạng mục (chỉ mã, tên, lý trình) để các trang nhật ký, nghiệm thu, đề trình hiện tên hạng mục.

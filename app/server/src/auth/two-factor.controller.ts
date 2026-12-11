@@ -1,5 +1,5 @@
 // VC-4 (docs/74): xác thực hai lớp — bước hai của đăng nhập, tự cài/tắt, mã khôi phục, quản trị đặt lại, cấu hình.
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Injectable, NotFoundException, Param, Post, Put, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, Injectable, NotFoundException, Param, Post, Put, UnauthorizedException } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessLogService } from '../access/access-log.service.js';
 import { ExternalAllowed, MOI_TAI_KHOAN_NGOAI } from '../access/external-access.js';
@@ -16,6 +16,12 @@ import {
   CHALLENGE_MAX_ATTEMPTS,
   CHALLENGE_TTL_MS,
   checkTotp,
+  deviceNameFromUserAgent,
+  hashDeviceToken,
+  looksLikeDeviceToken,
+  MAX_REMEMBER_DAYS,
+  MAX_TRUSTED_DEVICES,
+  newDeviceToken,
   consumeRecoveryCode,
   emailCodeMatches,
   encryptSecret,
@@ -34,7 +40,7 @@ import {
   type TwoFactorConfig,
 } from './two-factor.js';
 
-const VerifyLoginInput = z.object({ maThuThach: zUuid, ma: z.string().trim().min(6).max(20) });
+const VerifyLoginInput = z.object({ maThuThach: zUuid, ma: z.string().trim().min(6).max(20), ghiNhoMay: z.boolean().optional() });
 const StartSetupInput = z.object({ phuongThuc: z.enum(['TOTP', 'EMAIL']), email: z.email('Email không hợp lệ.').max(200).optional() });
 const ConfirmSetupInput = z.object({ ma: z.string().trim().regex(/^\d{6}$/, 'Mã gồm 6 chữ số.'), maThuThach: zUuid.optional() });
 const CodeInput = z.object({ ma: z.string().trim().min(6).max(20) });
@@ -43,7 +49,22 @@ const ConfigInput = z.object({
   batBuocTaiKhoanNgoai: z.boolean(),
   choPhepEmail: z.boolean(),
   tenHienThi: z.string().trim().min(1).max(60),
+  // VC-4c: không gửi thì giữ giá trị đang có (màn hình cũ chưa có ô này).
+  soNgayGhiNhoMay: z.number().int().min(0).max(MAX_REMEMBER_DAYS).optional(),
 });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Prisma client hoặc giao dịch — để xóa máy ghi nhớ trong cùng giao dịch với việc làm thẻ hết hiệu lực. */
+type DeviceStore = Pick<PrismaService, 'trustedDevice'>;
+
+/**
+ * VC-4c: xóa mọi máy đã ghi nhớ của một người. Gọi khi đổi mật khẩu, tắt hoặc cài lại hai lớp, tạo lại mã khôi phục,
+ * quản trị đặt lại, quên mọi máy, xóa dữ liệu cá nhân.
+ */
+export async function forgetTrustedDevices(store: DeviceStore, userId: string): Promise<number> {
+  return (await store.trustedDevice.deleteMany({ where: { userId } })).count;
+}
 
 interface LoginUser {
   id: string;
@@ -69,19 +90,48 @@ export class TwoFactorService {
    * Gọi sau khi đúng mật khẩu. Chưa bật hai lớp và không bắt buộc: cấp mã thông báo như cũ. Đã bật: tạo lượt hỏi mã
    * (gửi email nếu phương thức là email). Bắt buộc mà chưa cài: cấp mã thông báo chỉ để cài hai lớp.
    */
-  async afterPassword(user: LoginUser) {
+  async afterPassword(user: LoginUser, deviceToken?: string) {
     const nguoiDung = { id: user.id, hoTen: user.fullName };
     const tf = await this.prisma.userTwoFactor.findUnique({ where: { userId: user.id } });
-    if (tf?.enabled) {
-      const challenge = await this.createChallenge(user.id, 'DANG_NHAP', tf.method, tf.email);
-      return { canMaHaiLop: true, maThuThach: challenge.id, phuongThuc: tf.method, ...challenge.extra, nguoiDung };
-    }
     const config = await this.loadConfig();
+    if (tf?.enabled) {
+      // VC-4c: máy đã ghi nhớ, đúng người, còn hạn thì bỏ qua bước hai. Thẻ sai hoặc hết hạn thì hỏi mã như thường, không báo lý do.
+      const device = await this.findTrustedDevice(user.id, deviceToken, config.soNgayGhiNhoMay);
+      if (device) return { token: issueToken(user.id), nguoiDung, boQuaHaiLop: true as const, tenMay: device.name };
+      const challenge = await this.createChallenge(user.id, 'DANG_NHAP', tf.method, tf.email);
+      return { canMaHaiLop: true, maThuThach: challenge.id, phuongThuc: tf.method, ...challenge.extra, soNgayGhiNhoMay: config.soNgayGhiNhoMay, nguoiDung };
+    }
     const roles = await this.prisma.roleAssignment.findMany({ where: { userId: user.id }, select: { role: true } });
     if (isTwoFactorRequired(config, { external: user.external, roles })) {
       return { token: issueSetupToken(user.id), canCaiHaiLop: true, nguoiDung };
     }
     return { token: issueToken(user.id), nguoiDung };
+  }
+
+  /**
+   * VC-4c: thẻ thiết bị hợp lệ khi băm khớp, đúng người, chưa quá hạn ghi lúc ghi nhớ và chưa quá số ngày đang cấu hình
+   * (quản trị rút ngắn số ngày thì máy cũ hết hiệu lực theo số mới; 0 là tắt hẳn). Hợp lệ thì ghi lần dùng cuối.
+   */
+  async findTrustedDevice(userId: string, token: string | undefined, days: number) {
+    if (days <= 0 || !looksLikeDeviceToken(token)) return null;
+    const device = await this.prisma.trustedDevice.findUnique({ where: { tokenHash: hashDeviceToken(token) } });
+    const now = Date.now();
+    if (!device || device.userId !== userId || device.expiresAt.getTime() <= now || device.createdAt.getTime() + days * DAY_MS <= now) return null;
+    await this.prisma.trustedDevice.update({ where: { id: device.id }, data: { lastUsedAt: new Date() } });
+    return device;
+  }
+
+  /** VC-4c: ghi nhớ máy, trả thẻ (chỉ một lần). Quá MAX_TRUSTED_DEVICES máy thì bỏ máy dùng lâu nhất. */
+  async rememberDevice(userId: string, userAgent: string | undefined, days: number) {
+    const token = newDeviceToken();
+    const expiresAt = new Date(Date.now() + days * DAY_MS);
+    const name = deviceNameFromUserAgent(userAgent);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.trustedDevice.create({ data: { userId, tokenHash: hashDeviceToken(token), name, expiresAt } });
+      const old = await tx.trustedDevice.findMany({ where: { userId }, orderBy: [{ lastUsedAt: 'desc' }, { createdAt: 'desc' }], skip: MAX_TRUSTED_DEVICES, select: { id: true } });
+      if (old.length) await tx.trustedDevice.deleteMany({ where: { id: { in: old.map((d) => d.id) } } });
+    });
+    return { token, name, expiresAt };
   }
 
   async createChallenge(userId: string, purpose: ChallengePurpose, method: TwoFactorMethod, email: string | null) {
@@ -163,7 +213,7 @@ export class TwoFactorController {
   @Public()
   @Post('dang-nhap/hai-lop')
   @HttpCode(200)
-  async verifyLogin(@Body() body: unknown) {
+  async verifyLogin(@Body() body: unknown, @Headers('user-agent') userAgent?: string) {
     const input = parseInput(VerifyLoginInput, body);
     const challenge = await this.service.openChallenge(input.maThuThach, 'DANG_NHAP');
     const user = await this.prisma.user.findUnique({ where: { id: challenge.userId } });
@@ -179,11 +229,18 @@ export class TwoFactorController {
     if (result === 'MA_KHOI_PHUC') {
       await this.accessLog.record({ kind: 'HAI_LOP_MA_KHOI_PHUC', userId: user.id, username: user.username, method: 'POST', path, detail: { conLai: tf.recoveryCodeHashes.length } });
     }
-    await this.accessLog.record({ kind: 'DANG_NHAP', userId: user.id, username: user.username, method: 'POST', path, detail: { haiLop: result, ...(user.external ? { taiKhoanNgoai: true } : {}) } });
+    // VC-4c: chỉ ghi nhớ máy khi nhập mã thường (không nhận khi dùng mã khôi phục) và cấu hình chưa tắt.
+    const days = input.ghiNhoMay && result === 'MA' ? (await this.service.loadConfig()).soNgayGhiNhoMay : 0;
+    const remembered = days > 0 ? await this.service.rememberDevice(user.id, userAgent, days) : null;
+    await this.accessLog.record({
+      kind: 'DANG_NHAP', userId: user.id, username: user.username, method: 'POST', path,
+      detail: { haiLop: result, ...(remembered ? { ghiNhoMay: true, tenMay: remembered.name } : {}), ...(user.external ? { taiKhoanNgoai: true } : {}) },
+    });
     return {
       token: issueToken(user.id),
       nguoiDung: { id: user.id, hoTen: user.fullName },
       ...(result === 'MA_KHOI_PHUC' ? { soMaKhoiPhucConLai: tf.recoveryCodeHashes.length } : {}),
+      ...(remembered ? { theMay: remembered.token, hanGhiNho: remembered.expiresAt } : {}),
     };
   }
 
@@ -191,7 +248,11 @@ export class TwoFactorController {
   @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
   @Get('toi/hai-lop')
   async status(@CurrentUser() me: UserContext) {
-    const [tf, config] = await Promise.all([this.prisma.userTwoFactor.findUnique({ where: { userId: me.userId } }), this.service.loadConfig()]);
+    const [tf, config, soMayGhiNho] = await Promise.all([
+      this.prisma.userTwoFactor.findUnique({ where: { userId: me.userId } }),
+      this.service.loadConfig(),
+      this.prisma.trustedDevice.count({ where: { userId: me.userId } }),
+    ]);
     return {
       daBat: tf?.enabled ?? false,
       phuongThuc: tf?.enabled ? tf.method : null,
@@ -200,7 +261,51 @@ export class TwoFactorController {
       emailDungDuoc: config.choPhepEmail && this.mailer.ready,
       soMaKhoiPhucConLai: tf?.enabled ? tf.recoveryCodeHashes.length : 0,
       chiDeCaiDat: me.twoFactorSetupOnly ?? false,
+      soNgayGhiNhoMay: config.soNgayGhiNhoMay,
+      soMayGhiNho,
     };
+  }
+
+  /** VC-4c: danh sách máy đã ghi nhớ của chính mình (không trả thẻ, không trả băm). */
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @Get('toi/hai-lop/may')
+  async myDevices(@CurrentUser() me: UserContext) {
+    const rows = await this.prisma.trustedDevice.findMany({ where: { userId: me.userId }, orderBy: { lastUsedAt: 'desc' } });
+    const now = Date.now();
+    return rows.map((d) => ({ id: d.id, tenMay: d.name, ghiNhoLuc: d.createdAt, dungLanCuoi: d.lastUsedAt, hetHan: d.expiresAt, conHieuLuc: d.expiresAt.getTime() > now }));
+  }
+
+  /** VC-4c: người dùng xóa một máy của mình. */
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @Delete('toi/hai-lop/may/:id')
+  async forgetMyDevice(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    const deviceId = parseInput(zUuid, id);
+    const { count } = await this.prisma.trustedDevice.deleteMany({ where: { id: deviceId, userId: me.userId } });
+    if (!count) throw new NotFoundException('Không tìm thấy máy đã ghi nhớ.');
+    await this.accessLog.record({ kind: 'HAI_LOP_XOA_MAY', userId: me.userId, username: me.username, method: 'DELETE', path: '/api/toi/hai-lop/may', detail: { soMay: count } });
+    return { daXoa: count };
+  }
+
+  /** VC-4c: "Quên mọi máy" — lần đăng nhập sau trên mọi máy đều phải nhập mã. */
+  @ExternalAllowed(...MOI_TAI_KHOAN_NGOAI)
+  @Post('toi/hai-lop/may/quen-tat-ca')
+  @HttpCode(200)
+  async forgetAllMyDevices(@CurrentUser() me: UserContext) {
+    const count = await forgetTrustedDevices(this.prisma, me.userId);
+    await this.accessLog.record({ kind: 'HAI_LOP_XOA_MAY', userId: me.userId, username: me.username, method: 'POST', path: '/api/toi/hai-lop/may/quen-tat-ca', detail: { soMay: count } });
+    return { daXoa: count };
+  }
+
+  /** VC-4c: quản trị xóa mọi máy đã ghi nhớ của một người (ví dụ người đó báo mất máy tính). */
+  @Delete('nguoi-dung/:id/hai-lop/may')
+  async adminForgetDevices(@CurrentUser() me: UserContext, @Param('id') id: string) {
+    requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
+    const userId = parseInput(zUuid, id);
+    const target = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, username: true } });
+    if (!target) throw new NotFoundException('Không tìm thấy người dùng.');
+    const count = await forgetTrustedDevices(this.prisma, userId);
+    await this.accessLog.record({ kind: 'HAI_LOP_XOA_MAY', userId: me.userId, username: me.username, method: 'DELETE', path: `/api/nguoi-dung/${userId}/hai-lop/may`, detail: { doiTuong: { id: target.id, tenDangNhap: target.username }, soMay: count } });
+    return { daXoa: count };
   }
 
   /**
@@ -214,6 +319,8 @@ export class TwoFactorController {
     const input = parseInput(StartSetupInput, body);
     const existing = await this.prisma.userTwoFactor.findUnique({ where: { userId: me.userId } });
     if (existing?.enabled) throw new BadRequestException('Xác thực hai lớp đang bật. Muốn đổi cách nhận mã thì tắt trước rồi cài lại.');
+    // VC-4c: cài lại hai lớp thì máy ghi nhớ cũ hết hiệu lực.
+    await forgetTrustedDevices(this.prisma, me.userId);
     const config = await this.service.loadConfig();
     if (input.phuongThuc === 'TOTP') {
       const secret = newTotpSecret();
@@ -276,6 +383,8 @@ export class TwoFactorController {
     await this.prisma.$transaction([
       this.prisma.userTwoFactor.delete({ where: { userId: me.userId } }),
       this.prisma.twoFactorChallenge.deleteMany({ where: { userId: me.userId } }),
+      // VC-4c: tắt hai lớp thì máy ghi nhớ hết hiệu lực.
+      this.prisma.trustedDevice.deleteMany({ where: { userId: me.userId } }),
     ]);
     await this.accessLog.record({ kind: 'HAI_LOP_TAT', userId: me.userId, username: me.username, method: 'POST', path: '/api/toi/hai-lop/tat' });
     return { daBat: false };
@@ -289,7 +398,11 @@ export class TwoFactorController {
     const input = parseInput(CodeInput, body);
     await this.requireCode(me, input.ma, '/api/toi/hai-lop/ma-khoi-phuc');
     const codes = newRecoveryCodes();
-    await this.prisma.userTwoFactor.update({ where: { userId: me.userId }, data: { recoveryCodeHashes: codes.map(hashCode) } });
+    await this.prisma.$transaction([
+      this.prisma.userTwoFactor.update({ where: { userId: me.userId }, data: { recoveryCodeHashes: codes.map(hashCode) } }),
+      // VC-4c: tạo lại mã khôi phục (thường vì nghi lộ) thì máy ghi nhớ cũng hết hiệu lực.
+      this.prisma.trustedDevice.deleteMany({ where: { userId: me.userId } }),
+    ]);
     await this.accessLog.record({ kind: 'HAI_LOP_MA_KHOI_PHUC', userId: me.userId, username: me.username, method: 'POST', path: '/api/toi/hai-lop/ma-khoi-phuc', detail: { taoMoi: RECOVERY_CODE_COUNT } });
     return { maKhoiPhuc: codes };
   }
@@ -305,6 +418,7 @@ export class TwoFactorController {
     if (!target) throw new NotFoundException('Không tìm thấy người dùng.');
     const { count } = await this.prisma.userTwoFactor.deleteMany({ where: { userId } });
     await this.prisma.twoFactorChallenge.deleteMany({ where: { userId } });
+    await forgetTrustedDevices(this.prisma, userId); // VC-4c
     await this.accessLog.record({ kind: 'HAI_LOP_DAT_LAI', userId: me.userId, username: me.username, method: 'POST', path: `/api/nguoi-dung/${userId}/hai-lop/dat-lai`, detail: { doiTuong: { id: target.id, tenDangNhap: target.username }, daCoCaiDat: count > 0 } });
     return { daDatLai: true };
   }
@@ -317,7 +431,11 @@ export class TwoFactorController {
       this.service.loadConfig(),
       this.prisma.user.findMany({
         where: { active: true },
-        select: { id: true, username: true, fullName: true, external: true, roles: { select: { role: true } }, twoFactor: { select: { enabled: true, method: true, enabledAt: true, recoveryCodeHashes: true } } },
+        select: {
+          id: true, username: true, fullName: true, external: true, roles: { select: { role: true } },
+          twoFactor: { select: { enabled: true, method: true, enabledAt: true, recoveryCodeHashes: true } },
+          _count: { select: { trustedDevices: true } },
+        },
         orderBy: { username: 'asc' },
       }),
     ]);
@@ -331,6 +449,7 @@ export class TwoFactorController {
       phuongThuc: u.twoFactor?.enabled ? u.twoFactor.method : null,
       batLuc: u.twoFactor?.enabled ? u.twoFactor.enabledAt : null,
       soMaKhoiPhucConLai: u.twoFactor?.enabled ? u.twoFactor.recoveryCodeHashes.length : 0,
+      soMayGhiNho: u._count.trustedDevices,
     }));
   }
 
@@ -344,8 +463,9 @@ export class TwoFactorController {
   @Put('cai-dat/hai-lop')
   async putConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
     requirePermission(me, 'NGUOI_DUNG_QUAN_LY', null);
-    const value = twoFactorConfigOf(parseInput(ConfigInput, body));
+    const input = parseInput(ConfigInput, body);
     const before = await loadTwoFactorConfig(this.prisma);
+    const value = twoFactorConfigOf({ ...input, soNgayGhiNhoMay: input.soNgayGhiNhoMay ?? before.soNgayGhiNhoMay });
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: TWO_FACTOR_SETTING_KEY }, create: { key: TWO_FACTOR_SETTING_KEY, value: { ...value } }, update: { value: { ...value } } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: TWO_FACTOR_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });

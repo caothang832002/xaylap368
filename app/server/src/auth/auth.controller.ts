@@ -9,9 +9,10 @@ import { parseInput } from '../common/validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CurrentUser, Public } from './auth.guard.js';
 import { hashPassword, verifyPassword } from './password.js';
-import { TwoFactorService } from './two-factor.controller.js';
+import { forgetTrustedDevices, TwoFactorService } from './two-factor.controller.js';
 
-const LoginInput = z.object({ tenDangNhap: z.string().min(1), matKhau: z.string().min(1) });
+// VC-4c: theMay là thẻ máy đã ghi nhớ trình duyệt giữ (tùy chọn; sai hình thức thì coi như không có).
+const LoginInput = z.object({ tenDangNhap: z.string().min(1), matKhau: z.string().min(1), theMay: z.string().max(200).optional() });
 const ChangePasswordInput = z.object({ matKhauCu: z.string().min(1), matKhauMoi: z.string().min(8, 'Mật khẩu mới tối thiểu 8 ký tự.') });
 
 /** Tạo tài khoản quản trị đầu tiên từ biến môi trường khi cơ sở dữ liệu chưa có người dùng nào. */
@@ -59,8 +60,15 @@ export class AuthController {
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không đúng.');
     }
     // VC-4 (docs/74): đã bật hai lớp thì chưa cấp mã thông báo, trả lượt hỏi mã; dòng DANG_NHAP ghi khi nhập đúng mã lớp hai.
-    const result = await this.twoFactor.afterPassword(user);
+    const result = await this.twoFactor.afterPassword(user, input.theMay);
     if ('canMaHaiLop' in result) return result;
+    if ('boQuaHaiLop' in result) {
+      await this.accessLog.record({
+        kind: 'DANG_NHAP', userId: user.id, username: user.username, method: 'POST', path: '/api/dang-nhap',
+        detail: { haiLop: 'MAY_DA_GHI_NHO', ghiChu: 'Bỏ qua bước hai nhờ máy đã ghi nhớ', tenMay: result.tenMay, ...(user.external ? { taiKhoanNgoai: true } : {}) },
+      });
+      return { token: result.token, nguoiDung: result.nguoiDung, boQuaHaiLop: true };
+    }
     await this.accessLog.record({ kind: 'DANG_NHAP', userId: user.id, username: user.username, method: 'POST', path: '/api/dang-nhap', detail: user.external || 'canCaiHaiLop' in result ? { ...(user.external ? { taiKhoanNgoai: true } : {}), ...('canCaiHaiLop' in result ? { canCaiHaiLop: true } : {}) } : undefined });
     return result;
   }
@@ -78,6 +86,8 @@ export class AuthController {
     if (!(await verifyPassword(input.matKhauCu, user.passwordHash))) throw new BadRequestException('Mật khẩu cũ không đúng.');
     if (input.matKhauMoi === input.matKhauCu) throw new BadRequestException('Mật khẩu mới phải khác mật khẩu cũ.');
     await this.prisma.user.update({ where: { id: me.userId }, data: { passwordHash: await hashPassword(input.matKhauMoi) } });
+    // VC-4c: đổi mật khẩu thì mọi máy đã ghi nhớ hết hiệu lực.
+    await forgetTrustedDevices(this.prisma, me.userId);
     await this.accessLog.record({ kind: 'DOI_MAT_KHAU', userId: me.userId, username: me.username, method: 'POST', path: '/api/toi/doi-mat-khau', detail: me.external ? { taiKhoanNgoai: true } : undefined });
     return { daDoi: true };
   }

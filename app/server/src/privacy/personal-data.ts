@@ -333,10 +333,10 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
   // VC-4 (docs/74): xác thực hai lớp.
   {
     ma: 'XAC_THUC_HAI_LOP', chuThe: 'NGUOI_DUNG', ten: 'Cài đặt xác thực hai lớp (email nhận mã, khóa ứng dụng sinh mã, mã khôi phục)',
-    truong: ['UserTwoFactor.userId', 'UserTwoFactor.email', 'UserTwoFactor.totpSecretEnc', 'UserTwoFactor.recoveryCodeHashes', 'TwoFactorChallenge.userId'],
+    truong: ['UserTwoFactor.userId', 'UserTwoFactor.email', 'UserTwoFactor.totpSecretEnc', 'UserTwoFactor.recoveryCodeHashes', 'TwoFactorChallenge.userId', 'TrustedDevice.userId', 'TrustedDevice.name', 'TrustedDevice.lastUsedAt'],
     mucDich: 'Xác minh đúng người khi đăng nhập (lớp thứ hai sau mật khẩu).',
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'XOA',
-    ghiChu: 'Khóa ứng dụng sinh mã lưu đã mã hóa; mã khôi phục, mã gửi email chỉ lưu bản băm. Người dùng tự tắt hoặc quản trị đặt lại thì xóa; xóa hết khi có yêu cầu xóa dữ liệu cá nhân.',
+    ghiChu: 'Khóa ứng dụng sinh mã lưu đã mã hóa; mã khôi phục, mã gửi email chỉ lưu bản băm. Người dùng tự tắt hoặc quản trị đặt lại thì xóa; xóa hết khi có yêu cầu xóa dữ liệu cá nhân. VC-4c: máy đã ghi nhớ lưu tên máy rút gọn (ví dụ "Chrome trên Windows"), ngày ghi nhớ, lần dùng cuối; thẻ thiết bị chỉ lưu băm.',
   },
   // docs/70: tọa độ lúc chấm vào/ra. Giữ như chứng từ chấm công.
   {
@@ -992,6 +992,8 @@ export const USER_REFERENCES_DELETED: readonly string[] = [
   'NotificationOptIn.userId', 'NotificationDelivery.userId',
   // VC-4 (docs/74): cài đặt xác thực hai lớp (email nhận mã, khóa TOTP, mã khôi phục) và lượt hỏi mã — xóa hết.
   'UserTwoFactor.userId', 'TwoFactorChallenge.userId',
+  // VC-4c (docs/74 mục VC-4c): máy đã ghi nhớ — xóa hết.
+  'TrustedDevice.userId',
 ];
 
 /** Cột trỏ tới người dùng trong các sổ CHỈ THÊM: giữ, báo riêng (không làm căn cứ giữ họ tên). */

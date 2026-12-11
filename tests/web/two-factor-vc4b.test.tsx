@@ -264,7 +264,7 @@ describe('VC-4b: Quản trị → Xác thực hai lớp', () => {
     fireEvent.click(screen.getByLabelText(/Bắt buộc cho tài khoản ngoài/));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình' }));
     expect(await screen.findByText(/Đã lưu\./)).toBeTruthy();
-    expect(JSON.parse(String(server.calls.find((c) => c.method === 'PUT')?.body))).toEqual({ batBuocQuanTri: true, batBuocTaiKhoanNgoai: true, choPhepEmail: true, tenHienThi: 'Xây lắp giả lập' });
+    expect(JSON.parse(String(server.calls.find((c) => c.method === 'PUT')?.body))).toEqual({ batBuocQuanTri: true, batBuocTaiKhoanNgoai: true, choPhepEmail: true, tenHienThi: 'Xây lắp giả lập', soNgayGhiNhoMay: 30 }); // VC-4c thêm số ngày ghi nhớ máy
 
     fireEvent.click(screen.getByRole('button', { name: 'Đặt lại' }));
     await waitFor(() => expect(server.calls.some((c) => c.method === 'POST' && c.url === '/api/nguoi-dung/u2/hai-lop/dat-lai')).toBe(true));
