@@ -11,6 +11,7 @@
 - Màn hình Camera → Cảnh báo an toàn: lọc theo loại, dòng khói lửa đứng đầu, nhãn mức độ có chữ (không chỉ màu), nút "Đã kiểm tra – có cháy", "Đã kiểm tra – báo nhầm" (lưu người, giờ, ghi chú). Báo nhầm đếm theo camera để quản trị chỉnh độ nhạy trên máy phân tích.
 - Chữ cố định trên màn hình và trong thông báo: "Cảnh báo sớm bằng hình ảnh, không thay hệ thống báo cháy và phương án PCCC bắt buộc." Không điều khiển thiết bị nào.
 - Máy giả lập `camera-simulator` sinh được sự kiện `KHOI_LUA`; dữ liệu giả lập M24-8b thêm vài sự kiện.
+- Đã làm (CAM-1, 11/12/2026, Antigravity làm, Claude kiểm): sự kiện `KHOI_LUA` (`mucDo`, `soGiayDuyTri`), mục đích camera `KHOI_LUA`, cấu hình `camera.khoiLua` (`bat` mặc định false, `mucThongBaoNgay` mặc định TRUNG_BINH); khi tắt thì sự kiện BO_QUA lý do CHUA_BAT_KHOI_LUA; khi bật chuyển ngay sang M23 lúc nhận, thông báo ngay từng sự kiện từ ngưỡng (không gộp), kết quả xác nhận `CO_CHAY`; màn hình Cảnh báo an toàn lọc theo loại, khói lửa đứng đầu, mức độ có chữ, nút có cháy / báo nhầm, bảng báo nhầm theo camera; chữ cố định `FIRE_DISCLAIMER`. Kiểm thử: `tests/server/camera-cam-1.test.ts`, `tests/web/camera-cam-1.test.tsx`.
 
 ### CAM-2. Báo vượt cấp khi không ai xem
 - Áp cho thông báo ngay của camera (`KHOI_LUA`, `VAO_VUNG_CAM`, `NGUOI_NGOAI_GIO`). Thông báo có nút "Đã nhận". Sau N phút (cấu hình, mặc định 5 với khói lửa mức CAO, 15 với loại khác) chưa ai trong nhóm nhận bấm thì gửi tiếp tới cấp kế tiếp (mặc định giám đốc dự án, rồi ban giám đốc); tối đa 2 bậc. Ai bấm "Đã nhận" thì dừng chuỗi và ghi vết.
