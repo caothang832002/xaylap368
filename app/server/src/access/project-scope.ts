@@ -294,10 +294,12 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   // PL-16: PDF để ký và lần kiểm chữ ký thuộc dự án của biên bản hoặc kỳ thanh toán.
   SignedPdf: 'projectId',
   SignatureCheck: 'projectId',
-  // docs/71: mô hình IFC và ghim / gắn tiến độ trên phần tử.
+  // docs/71: mô hình IFC và ghim / gắn tiến độ trên phần tử. VC-7 (docs/74): lượt và mục kiểm xung đột mô hình.
   BimModel: 'projectId',
   BimPin: 'projectId',
   BimElementTask: 'projectId',
+  BimClashRun: 'projectId',
+  BimClashItem: 'projectId',
   // docs/71: ảnh 360 trên bản vẽ thuộc dự án; SX-1 (docs/73): ghim lỗi trên ảnh 360 thuộc dự án.
   SitePhoto360: 'projectId',
   // docs/73 SX-2: điểm chụp cố định trên mặt bằng thuộc dự án.

@@ -9,6 +9,7 @@ import {
   EMPTY_UPLOAD_FORM, groupModelSeries, modelActions, MODEL_STATUS_LABELS, toUploadForm, versionText,
   type ModelDetail, type ModelLifecycleFields, type ModelRow, type ModelVersionBrief, type UploadForm,
 } from '../bim/model';
+import { BimClashSection } from '../bim/BimClashSection';
 import { CDE_STATE_TONE, EMPTY_APPROVE_FORM, toApprovePayload, type ApproveForm } from '../dossier/model';
 import { formatDate } from '../format';
 import { href } from '../router';
@@ -79,15 +80,20 @@ export function BimProjectPage({ projectId }: { projectId: string }) {
         </Card>
       )}
       <Status state={list}>
-        {() => (series.length ? (
-          series.map((s) => (
-            <Card key={s.chuoiId} title={s.ten}>
-              <DataTable caption={`Phiên bản của ${s.ten}`} columns={columns} rows={s.phienBan} rowKey={(row) => row.id} empty={{ title: 'Chưa có phiên bản.' }} />
-            </Card>
-          ))
-        ) : (
-          <DataTable caption="Mô hình" columns={columns} rows={[]} rowKey={(row) => row.id} empty={{ title: 'Chưa có mô hình.', hint: 'Tải một tệp IFC của dự án giả lập.' }} />
-        ))}
+        {() => (
+          <>
+            {series.length ? (
+              series.map((s) => (
+                <Card key={s.chuoiId} title={s.ten}>
+                  <DataTable caption={`Phiên bản của ${s.ten}`} columns={columns} rows={s.phienBan} rowKey={(row) => row.id} empty={{ title: 'Chưa có phiên bản.' }} />
+                </Card>
+              ))
+            ) : (
+              <DataTable caption="Mô hình" columns={columns} rows={[]} rowKey={(row) => row.id} empty={{ title: 'Chưa có mô hình.', hint: 'Tải một tệp IFC của dự án giả lập.' }} />
+            )}
+            <BimClashSection projectId={projectId} models={list.data ?? []} />
+          </>
+        )}
       </Status>
     </section>
   );
@@ -231,7 +237,9 @@ export function BimModelPage({ projectId, modelId }: { projectId: string; modelI
                 <ul>
                   {model.ghim.map((pin) => (
                     <li key={pin.id}>
-                      #{pin.expressId} — {pin.tieuDe} ({pin.loai}, {pin.trangThai})
+                      #{pin.expressId} —{' '}
+                      {pin.tonTaiId ? <a href={href(`du-an/${projectId}/hien-truong/ton-tai/${pin.tonTaiId}`)}>{pin.tieuDe}</a> : pin.tieuDe} ({pin.loai}, {pin.trangThai})
+                      {pin.ghiChu ? <span className="ui-chu-nho"> · {pin.ghiChu}</span> : null}
                     </li>
                   ))}
                 </ul>
