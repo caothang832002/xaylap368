@@ -17,6 +17,7 @@ import { loadProjectHeader } from '../external/model';
 import { formatDate } from '../format';
 import { href } from '../router';
 import { useNarrow } from '../schedule/useNarrow';
+import { FileNameHint, renamedFile } from '../files/FileNameHint';
 
 interface ProjectHead {
   code: string;
@@ -80,7 +81,7 @@ function appendText(form: FormData, key: string, value: string) {
   if (text) form.append(key, text);
 }
 
-function UploadDialog({ projectId, folderId, prefill, external = false, onClose, onDone }: { projectId: string; folderId: string; prefill: EvidencePrefill | null; external?: boolean; onClose: () => void; onDone: () => void }) {
+function UploadDialog({ projectId, folderId, projectCode, prefill, external = false, onClose, onDone }: { projectId: string; folderId: string; projectCode?: string | null; prefill: EvidencePrefill | null; external?: boolean; onClose: () => void; onDone: () => void }) {
   const [form, setForm] = useState({ ten: prefill?.tieuDe ?? '', soVanBan: '', ngayVanBan: '', noiBanHanh: '', chieu: '', nhan: '', moTa: prefill?.noiDung ?? '', ghiChu: '', hopDongId: '' });
   // M28-2d (docs/61 mục 4.4): gắn tài liệu với hợp đồng của dự án — mốc thời hạn lưu "kết thúc hợp đồng". Tài khoản ngoài không có ô này.
   const contracts = useLoad(
@@ -149,6 +150,7 @@ function UploadDialog({ projectId, folderId, prefill, external = false, onClose,
             }}
           />
         </Field>
+        <FileNameHint tenTep={file?.name ?? null} values={projectCode ? { duAn: projectCode } : undefined} onRename={(name) => setFile((current) => (current ? renamedFile(current, name) : current))} />
         {duplicate && (
           <>
             <Notice tone="cho">{duplicate}</Notice>
@@ -204,7 +206,7 @@ function NewFolderDialog({ projectId, parentId, parentName, onClose, onDone }: {
   );
 }
 
-function VersionDialog({ projectId, documentId, onClose, onDone }: { projectId: string; documentId: string; onClose: () => void; onDone: () => void }) {
+function VersionDialog({ projectId, documentId, projectCode, onClose, onDone }: { projectId: string; documentId: string; projectCode?: string | null; onClose: () => void; onDone: () => void }) {
   const [ghiChu, setGhiChu] = useState('');
   const [file, setFile] = useState<File | null>(null);
   return (
@@ -235,6 +237,7 @@ function VersionDialog({ projectId, documentId, onClose, onDone }: { projectId: 
         <Field label="Tệp phiên bản mới" hint="Tối đa 50 MB.">
           <input type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         </Field>
+        <FileNameHint tenTep={file?.name ?? null} values={projectCode ? { duAn: projectCode } : undefined} onRename={(name) => setFile((current) => (current ? renamedFile(current, name) : current))} />
         <TextArea label="Ghi chú thay đổi" value={ghiChu} onChange={(event) => setGhiChu(event.target.value)} />
       </div>
     </Dialog>
@@ -332,7 +335,7 @@ function CollectedList({ items }: { items: CollectedItem[] }) {
   );
 }
 
-function DocumentDetail({ projectId, documentId, readOnly, onBack }: { projectId: string; documentId: string; readOnly: boolean; onBack: string }) {
+function DocumentDetail({ projectId, documentId, projectCode, readOnly, onBack }: { projectId: string; documentId: string; projectCode?: string | null; readOnly: boolean; onBack: string }) {
   const detail = useLoad(() => api.get<DossierDocument>(`/du-an/${projectId}/ho-so/tai-lieu/${documentId}`), [projectId, documentId]);
   const canEdit = usePermission('HO_SO_DU_AN_SUA', projectId);
   const canManage = usePermission('HO_SO_DU_AN_QUAN_LY', projectId);
@@ -408,7 +411,7 @@ function DocumentDetail({ projectId, documentId, readOnly, onBack }: { projectId
                 <FilePreview file={current.tep} />
               </div>
             )}
-            {versionOpen && <VersionDialog projectId={projectId} documentId={document.id} onClose={() => setVersionOpen(false)} onDone={detail.reload} />}
+            {versionOpen && <VersionDialog projectId={projectId} documentId={document.id} projectCode={projectCode} onClose={() => setVersionOpen(false)} onDone={detail.reload} />}
             {cancelOpen && <CancelDialog projectId={projectId} documentId={document.id} onClose={() => setCancelOpen(false)} onDone={detail.reload} />}
           </Card>
         );
@@ -506,7 +509,7 @@ export function ProjectDossierPage({ projectId, folderId, documentId, external =
             </Card>
           )}
           {documentId && !query ? (
-            <DocumentDetail projectId={projectId} documentId={documentId} readOnly={readOnly} onBack={folderPath(projectId, folderId ?? current?.id)} />
+            <DocumentDetail projectId={projectId} documentId={documentId} projectCode={project.data?.code ?? null} readOnly={readOnly} onBack={folderPath(projectId, folderId ?? current?.id)} />
           ) : (
             <Status state={listing}>
               {(list) => (
@@ -580,7 +583,7 @@ export function ProjectDossierPage({ projectId, folderId, documentId, external =
       </form>
       {body}
       {evidencePrefill ? <EvidenceBanner prefill={evidencePrefill} /> : null}
-      {uploadOpen && folderId && <UploadDialog projectId={projectId} folderId={folderId} prefill={evidencePrefill} external={external} onClose={() => setUploadOpen(false)} onDone={reload} />}
+      {uploadOpen && folderId && <UploadDialog projectId={projectId} folderId={folderId} projectCode={project.data?.code ?? null} prefill={evidencePrefill} external={external} onClose={() => setUploadOpen(false)} onDone={reload} />}
       {folderOpen && (
         <NewFolderDialog
           projectId={projectId}

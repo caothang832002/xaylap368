@@ -25,6 +25,8 @@ import { PERMISSIONS } from '../access/permissions.js';
 import type { UserContext } from '../access/user-context.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
+import { namingWarning } from '../completion/file-naming-check.js';
+import { withNamingWarning } from '../completion/file-naming.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { projectOr404 } from '../fieldwork/fieldwork-queries.js';
@@ -544,7 +546,7 @@ export class DossiersController {
       return document.id;
     });
     const { document } = await this.documentOr404(scoped, me, projectId, id, externalOpen, folders);
-    return this.viewDocument(scoped, me, document);
+    return withNamingWarning(await this.viewDocument(scoped, me, document), await namingWarning(this.prisma, stored.fileName, { projectId }));
   }
 
   /** Dòng phiên bản + tệp đính kèm + mục lục ZIP (M28-2c: như kho công ty, tệp vật lý dùng chung theo mã băm). */
@@ -589,7 +591,7 @@ export class DossiersController {
       });
     });
     const again = await this.documentOr404(scoped, me, projectId, document.id, externalOpen, folders);
-    return this.viewDocument(scoped, me, again.document);
+    return withNamingWarning(await this.viewDocument(scoped, me, again.document), await namingWarning(this.prisma, stored.fileName, { projectId }));
   }
 
   @UseInterceptors(FileInterceptor('tep', { limits: { fileSize: STORE_UPLOAD_LIMIT } }))

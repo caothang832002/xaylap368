@@ -33,6 +33,8 @@ import { can, canAnywhere, type UserContext } from '../access/user-context.js';
 import { sha256 } from '../attachments/attachments.controller.js';
 import { CurrentUser } from '../auth/auth.guard.js';
 import { writeAudit } from '../common/audit.js';
+import { namingWarning } from '../completion/file-naming-check.js';
+import { withNamingWarning } from '../completion/file-naming.js';
 import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import type { DocStoreScope } from '../generated/prisma/enums.js';
@@ -730,7 +732,8 @@ export class DocStoreController {
     const { document } = await this.documentOr404(me, id);
     const [view] = await this.viewDocuments([document]);
     const sameInfo = await sameInfoDocuments(this.prisma, me, access, document, document.id);
-    return { ...view!, canhBao: sameInfo.length ? { trungThongTin: sameInfo, thongBao: 'Có tài liệu cùng loại, số, ngày, nơi ban hành trong phạm vi này.' } : null };
+    const savedView = { ...view!, canhBao: sameInfo.length ? { trungThongTin: sameInfo, thongBao: 'Có tài liệu cùng loại, số, ngày, nơi ban hành trong phạm vi này.' } : null };
+    return withNamingWarning(savedView, await namingWarning(this.prisma, stored.fileName, { projectId: document.projectId }));
   }
 
   /** Kiểm tệp theo cấu hình kho (đuôi, chữ ký đầu tệp, kích thước) và tính mã băm. */
@@ -789,7 +792,7 @@ export class DocStoreController {
     });
     const again = await this.documentOr404(me, document.id);
     const [view] = await this.viewDocuments([again.document]);
-    return view!;
+    return withNamingWarning(view!, await namingWarning(this.prisma, stored.fileName, { projectId: document.projectId }));
   }
 
   /** Thêm phiên bản (mọi phạm vi; dự án: HO_SO_DU_AN_SUA). Không thêm khi tài liệu đã ban hành và loại có khóa. */

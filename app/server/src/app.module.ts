@@ -52,6 +52,7 @@ import { DrawingsController } from './completion/drawings.controller.js';
 import { DrawingOverlayController } from './completion/drawing-overlay.controller.js';
 import { DrawingPinsController } from './completion/drawing-pins.controller.js';
 import { DrawingTrackingController } from './completion/drawing-tracking.controller.js';
+import { FileNamingController } from './completion/file-naming.controller.js';
 import { MaterialDossiersController } from './completion/material-dossiers.controller.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { ResponseInterceptor } from './common/response.interceptor.js';
@@ -355,6 +356,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     MaterialDossiersController,
     // M28-5: đường dẫn cố định (ban-ve/can-xac-nhan) phải đăng ký TRƯỚC ban-ve/:id của DrawingsController.
     DrawingTrackingController,
+    FileNamingController, // VC-2: quy ước đặt tên tệp (cấu hình, không chặn khi tải lên)
     DrawingsController,
     DrawingPinsController, // docs/70: ghim tồn tại và hỏi đáp lên bản vẽ
     DrawingOverlayController, // SX-8: so sánh chồng lớp PDF và ghi chú, đánh dấu trên bản vẽ

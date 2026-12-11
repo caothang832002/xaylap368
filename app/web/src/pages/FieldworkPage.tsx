@@ -4,6 +4,8 @@
 // chủ; nút chỉ ẩn bớt theo quyền cho gọn, máy chủ vẫn là nơi từ chối. Trình lại là thêm vòng mới, các vòng cũ hiện nguyên.
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { EvidencePhotos } from '../evidence/EvidencePhotos';
+import { FileNameHint, renamedFile } from '../files/FileNameHint';
+import { namingNoticeText, type FileNameCheck } from '../../../server/src/completion/file-naming';
 import { ClipboardList, MessageCircleQuestion, TriangleAlert, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { api, downloadFile } from '../api';
@@ -95,6 +97,7 @@ function PlainFiles({ title, entityType, entityId, canAdd, addLabel, photo = fal
   const files = useLoad(() => api.get<AttachmentRow[]>(`/tep?doiTuong=${entityType}&doiTuongId=${entityId}`), [entityType, entityId]);
   const [file, setFile] = useState<File | null>(null);
   const [round, setRound] = useState(0);
+  const [namingNote, setNamingNote] = useState<string | null>(null);
   return (
     <div role="group" aria-label={title}>
       <strong>{title}</strong>
@@ -120,8 +123,9 @@ function PlainFiles({ title, entityType, entityId, canAdd, addLabel, photo = fal
         <div className="ui-thanh">
           <Field label={addLabel}>
             {/* key đổi sau mỗi lần tải lên để ô chọn tệp trống lại */}
-            <input key={round} type="file" accept={photo ? 'image/*' : undefined} capture={photo ? 'environment' : undefined} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <input key={round} type="file" accept={photo ? 'image/*' : undefined} capture={photo ? 'environment' : undefined} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setNamingNote(null); }} />
           </Field>
+          <FileNameHint tenTep={file?.name ?? null} onRename={(name) => setFile((current) => (current ? renamedFile(current, name) : current))} />
           <ActionButton
             variant="phu"
             action={() => {
@@ -130,9 +134,10 @@ function PlainFiles({ title, entityType, entityId, canAdd, addLabel, photo = fal
               form.append('tep', file);
               form.append('doiTuong', entityType);
               form.append('doiTuongId', entityId);
-              return api.upload('/tep', form);
+              return api.upload<{ quyUocTen?: FileNameCheck | null }>('/tep', form);
             }}
-            onDone={() => {
+            onDone={(result) => {
+              setNamingNote(namingNoticeText((result as { quyUocTen?: FileNameCheck | null } | undefined)?.quyUocTen));
               setFile(null);
               setRound((n) => n + 1);
               files.reload();
@@ -141,6 +146,7 @@ function PlainFiles({ title, entityType, entityId, canAdd, addLabel, photo = fal
           >
             Tải lên
           </ActionButton>
+          {namingNote && <Notice passive tone="cho">{namingNote}</Notice>}
         </div>
       )}
     </div>

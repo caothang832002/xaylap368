@@ -17,6 +17,7 @@ import { TrailLink } from '../audit/TrailLink';
 import { href } from '../router';
 import { CDE_STATE_TONE } from '../dossier/model';
 import { ReasonAction } from './FieldworkPage';
+import { FileNameHint, renamedFile } from '../files/FileNameHint';
 import { DocumentTransmittals } from './TransmittalPage';
 import { transmittalStoreKey } from '../docstore/transmittal-model';
 
@@ -195,6 +196,7 @@ function VersionDialog({ documentId, onClose, onDone }: { documentId: string; on
           Tệp phiên bản mới
           <input type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         </label>
+        <FileNameHint tenTep={file?.name ?? null} onRename={(name) => setFile((current) => (current ? renamedFile(current, name) : current))} />
         <TextArea label="Ghi chú thay đổi" value={ghiChu} onChange={(event) => setGhiChu(event.target.value)} />
       </div>
     </Dialog>
