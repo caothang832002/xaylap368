@@ -43,6 +43,7 @@ import { WipHandoverAdminTab } from './WipHandoverPage';
 import { DrawingCdeAdminTab } from './DrawingCdeAdmin';
 import { InternalFormsAdminTab } from './InternalFormsAdmin';
 import { FileStoreAdminTab } from './FileStoreAdmin';
+import { TwoFactorAdminTab } from '../auth/TwoFactor';
 import { useOrgUnits } from '../org/RegionFilter';
 
 const roleLabel = (code: string) => ROLE_LABELS[code] ?? code;
@@ -600,6 +601,7 @@ export function AdminPage({ tab }: { tab: AdminTab }) {
           {active === 'ban-ve' && <DrawingCdeAdminTab />}
           {active === 'bieu-mau-noi-bo' && <InternalFormsAdminTab />}
           {active === 'luu-tep' && <FileStoreAdminTab />}
+          {active === 'hai-lop' && <TwoFactorAdminTab myId={me.data?.id ?? null} />}
         </>
       )}
     </section>

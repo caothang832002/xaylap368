@@ -3879,3 +3879,42 @@ button.ui-bieu-do-vanh-muc:hover,
   stroke: currentColor;
   stroke-width: 80;
 }
+
+/* VC-4b (docs/74): xác thực hai lớp — mã QR cạnh hướng dẫn, khóa gõ tay, danh sách 10 mã khôi phục. */
+.ui-cai-hai-lop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kc-4);
+  align-items: flex-start;
+}
+
+.ui-cai-hai-lop > div {
+  flex: 1 1 220px;
+}
+
+.ui-cai-hai-lop p {
+  margin: 0 0 var(--kc-2);
+}
+
+.ui-khoa-hai-lop,
+.ui-ma-khoi-phuc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.ui-ma-khoi-phuc {
+  display: grid;
+  gap: var(--kc-3);
+}
+
+.ui-ma-khoi-phuc ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--kc-2) var(--kc-4);
+  margin: 0;
+  padding: var(--kc-3) var(--kc-3) var(--kc-3) var(--kc-6);
+  border: 1px dashed var(--vien-dam);
+  border-radius: var(--bo-goc);
+  background: var(--be-mat-phu);
+}

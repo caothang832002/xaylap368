@@ -54,6 +54,8 @@ import { DossierTrailPage } from './pages/DossierTrailPage';
 import { PhotoAlbumDetailPage, PhotoAlbumProjectPage, SharedAlbumPage } from './pages/PhotoAlbumPage';
 import { GuaranteeBookPage } from './pages/GuaranteeBookPage';
 import { LoginPage } from './pages/LoginPage';
+import { TwoFactorRequiredPage } from './auth/TwoFactor';
+import { isSetupPending, setSetupPending } from './auth/two-factor-model';
 import { DispatchPage } from './pages/DispatchPage';
 import { HaulPage } from './pages/HaulPage';
 import { MixingPage, SiteTicketsPage } from './pages/MixingPage';
@@ -150,6 +152,8 @@ export function ServerStatus({ loadHealth = fetchHealth }: { loadHealth?: typeof
 
 export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHealth }) {
   const [loggedIn, setLoggedIn] = useState(() => getToken() !== null);
+  // VC-4b (docs/74): đăng nhập trả `canCaiHaiLop` — mã thông báo tạm chỉ gọi được các đường cài hai lớp, nên chỉ vẽ trang cài.
+  const [setupOnly, setSetupOnly] = useState(() => getToken() !== null && isSetupPending());
   const [me, setMe] = useState<(Me & { hoTen: string }) | null>(null);
   // M8-7: đã hỏi xong máy chủ "tôi là ai" chưa — trang dự án, trang hợp đồng chờ biết rồi mới chọn bản đầy đủ hay bản rút gọn.
   const [meKnown, setMeKnown] = useState(false);
@@ -161,20 +165,22 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setToken(null);
+      setSetupPending(false);
+      setSetupOnly(false);
       setLoggedIn(false);
     });
     return () => setUnauthorizedHandler(null);
   }, []);
 
   useEffect(() => {
-    if (!loggedIn) return;
+    if (!loggedIn || setupOnly) return;
     setMeKnown(false);
     api
       .get<Me & { hoTen: string }>('/toi')
       .then(setMe)
       .catch(() => setMe(null))
       .finally(() => setMeKnown(true));
-  }, [loggedIn]);
+  }, [loggedIn, setupOnly]);
 
   // M26-2 (docs/58 mục C.1): sau đăng nhập, địa chỉ trống thì người nội bộ vào trang đầu đã lưu (mặc định Hôm nay).
   // Tài khoản ngoài giữ trang dự án rút gọn. Không đọc được trang đầu thì vẫn vào Hôm nay.
@@ -215,7 +221,38 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   }, [loggedIn, meKnown, external, openedProject]);
 
   if (!loggedIn) {
-    return <LoginPage onLoggedIn={() => setLoggedIn(true)} footer={<ServerStatus loadHealth={loadHealth} />} />;
+    return (
+      <LoginPage
+        onLoggedIn={() => {
+          setSetupOnly(isSetupPending());
+          setLoggedIn(true);
+        }}
+        footer={<ServerStatus loadHealth={loadHealth} />}
+      />
+    );
+  }
+
+  if (setupOnly) {
+    return (
+      <TwoFactorRequiredPage
+        onFinished={(token) => {
+          setSetupPending(false);
+          // Mã thông báo tạm đổi sang mã đầy đủ; máy chủ không trả thì đăng nhập lại.
+          if (token) setToken(token);
+          else {
+            setToken(null);
+            setLoggedIn(false);
+          }
+          setSetupOnly(false);
+        }}
+        onLogout={() => {
+          setToken(null);
+          setSetupPending(false);
+          setSetupOnly(false);
+          setLoggedIn(false);
+        }}
+      />
+    );
   }
 
   // M8-8: mọi trang ngoài bốn trang chung chờ biết loại tài khoản rồi mới vẽ, để tài khoản ngoài không gọi nhầm đường dẫn chỉ mở
@@ -234,6 +271,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       footer={<ServerStatus loadHealth={loadHealth} />}
       onLogout={() => {
         setToken(null);
+        setSetupPending(false);
         // Danh mục lưu trong máy để dùng khi mất mạng: xóa khi đăng xuất. Nháp nhật ký chưa gửi thì giữ lại cho người lập.
         clearCachedLists();
         setMe(null);

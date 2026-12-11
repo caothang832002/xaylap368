@@ -9,6 +9,7 @@
 // M8-11 (docs/58 mục G.3): thầu phụ có nút "Báo đã sửa" ở tồn tại giao cho đơn vị mình; bên giám sát, thầu phụ có nút "Hồ sơ dự án"
 // khi dự án mở hồ sơ cho tài khoản ngoài.
 // M12-12 (docs/58 mục A.4.4, A.6 số 4): bên giám sát có nút "Tiến độ" khi dự án bật cờ chia sẻ — bảng cây chỉ xem, không cột tiền.
+import { TwoFactorAccountCard } from '../auth/TwoFactor';
 import { useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, Status, canDo, useLoad, type Me } from '../components/common';
@@ -538,6 +539,8 @@ export function AccountPage({ me }: { me: (Me & { hoTen?: string; tenDangNhap?: 
         {done && <Notice tone="dat">Đã đổi mật khẩu. Lần đăng nhập sau hãy dùng mật khẩu mới.</Notice>}
         <p className="ui-chu-phu">Phiên đang mở ở máy khác vẫn dùng được đến khi hết hạn. Nếu nghi lộ mật khẩu, hãy báo quản trị khóa tài khoản.</p>
       </Card>
+      {/* VC-4b (docs/74): bảo mật tài khoản — cài, tắt xác thực hai lớp, tạo lại mã khôi phục (mọi người dùng, kể cả tài khoản ngoài). */}
+      <TwoFactorAccountCard />
       {me && canDo(me, 'LIEN_LAC_DUNG', 'BAT_KY') ? <ChatNotifications /> : null}
     </section>
   );
