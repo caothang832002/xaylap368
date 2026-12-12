@@ -4,6 +4,11 @@
 #   POST /nhung-cau       {"cau": "..."}     -> {"vector": [...]}
 #   POST /nhung-nhieu-cau {"cau": [...]}     -> {"vector": [[...], ...]}
 #   POST /nhung-tep?ten=&loai=TRANG|ANH|AM_THANH|VIDEO&toiDa=   (thân là nội dung tệp) -> {"doan": [...]}
+#   POST /phan-loai-anh   {"anh": "<base64>", "kieu": "image/jpeg"|"image/png", "diem": {xPhanVan,yPhanVan}|null,
+#                          "nhan": [{"ma", "moTa"}]}  -> {"nhan": [{"ma", "doTinCayBp"}]}
+#        (AI-3c, docs/75 mục AI-3; giao thức ở app/server/src/ai/photo-label.ts): so ảnh với mô tả chữ từng nhãn bằng cùng cặp mô hình
+#        CLIP ở trên (không tải thêm mô hình). Độ tin cậy phần vạn = xác suất softmax giữa các nhãn và một câu "ảnh bình thường,
+#        không có lỗi" (câu này không trả về), để ảnh không có lỗi không bị ép vào nhãn nào. Ảnh không lưu lại.
 # Mô hình bản cài thử (phương án dự phòng của M28-13, giấy phép Apache-2.0 / MIT, không cần đồng ý điều khoản riêng):
 #   - chữ: sentence-transformers/clip-ViT-B-32-multilingual-v1 (Apache-2.0, có tiếng Việt), cùng không gian với
 #   - ảnh, khung hình video: clip-ViT-B-32 (sentence-transformers, trọng số OpenAI CLIP, MIT)
@@ -31,6 +36,15 @@ _lock = threading.Lock()
 _text = None
 _image = None
 _whisper = None
+_label_cache = {}
+
+# AI-3c: câu mở đầu ghép trước mô tả nhãn, và câu "không có lỗi" làm mốc so sánh.
+LABEL_PREFIX = 'Ảnh chụp ở công trường xây dựng: '
+NO_DEFECT_TEXT = 'Ảnh chụp ở công trường xây dựng bình thường, gọn gàng, an toàn, không thấy lỗi gì.'
+# Hệ số nhân độ tương đồng trước softmax, bằng hệ số của CLIP khi huấn luyện.
+LOGIT_SCALE = 100.0
+MAX_LABELS = 200
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 
 def ghi(msg):
@@ -142,6 +156,68 @@ def embed_audio(data, name, limit):
         os.unlink(path)
 
 
+def label_vectors(texts):
+    # Vector mô tả nhãn ít đổi: giữ trong bộ nhớ theo đúng câu, danh mục đổi thì câu mới được nhúng lại.
+    missing = [t for t in dict.fromkeys(texts) if t not in _label_cache]
+    if missing:
+        if len(_label_cache) > 2000:
+            _label_cache.clear()
+        for t, v in zip(missing, embed_texts(missing)):
+            _label_cache[t] = v
+    return [_label_cache[t] for t in texts]
+
+
+def classify_photo(data, diem, labels):
+    import math
+    from PIL import Image, ImageOps
+    img = Image.open(io.BytesIO(data))
+    img = ImageOps.exif_transpose(img).convert('RGB')
+    views = []
+    if isinstance(diem, dict):
+        # Có điểm ghim: thêm một khung vuông quanh điểm (cạnh bằng nửa cạnh ngắn của ảnh), lấy trung bình với cả ảnh.
+        try:
+            x = max(0.0, min(1.0, float(diem.get('xPhanVan')) / 10000.0))
+            y = max(0.0, min(1.0, float(diem.get('yPhanVan')) / 10000.0))
+        except (TypeError, ValueError):
+            x = y = None
+        if x is not None:
+            w, h = img.size
+            side = max(32, int(min(w, h) * 0.5))
+            left = int(min(max(0, x * w - side / 2), max(0, w - side)))
+            top = int(min(max(0, y * h - side / 2), max(0, h - side)))
+            crop = img.crop((left, top, left + side, top + side))
+            crop.thumbnail((640, 640))
+            views.append(crop)
+    full = img.copy()
+    full.thumbnail((1024, 1024))
+    views.insert(0, full)
+    vecs = embed_images(views)
+    mean = [sum(col) / len(vecs) for col in zip(*vecs)]
+    norm = math.sqrt(sum(v * v for v in mean)) or 1.0
+    image_vec = [v / norm for v in mean]
+    texts = [LABEL_PREFIX + l['moTa'] for l in labels] + [NO_DEFECT_TEXT]
+    sims = [sum(a * b for a, b in zip(image_vec, t)) for t in label_vectors(texts)]
+    logits = [LOGIT_SCALE * s for s in sims]
+    top = max(logits)
+    exps = [math.exp(v - top) for v in logits]
+    total = sum(exps)
+    return [{'ma': l['ma'], 'doTinCayBp': int(round(e / total * 10000))} for l, e in zip(labels, exps[:-1])]
+
+
+def parse_labels(raw):
+    if not isinstance(raw, list) or not raw or len(raw) > MAX_LABELS:
+        return None
+    out = []
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        ma, mo_ta = item.get('ma'), item.get('moTa')
+        if not isinstance(ma, str) or not ma or not isinstance(mo_ta, str) or not mo_ta.strip():
+            return None
+        out.append({'ma': ma[:40], 'moTa': mo_ta.strip()[:500]})
+    return out
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'MayNhung368/1'
 
@@ -188,6 +264,24 @@ class Handler(BaseHTTPRequestHandler):
                 with _lock:
                     vs = embed_texts([c if c.strip() else '-' for c in cau])
                 return self._send(200, {'vector': vs})
+            if url.path == '/phan-loai-anh':
+                import base64
+                body = json.loads(self._body())
+                labels = parse_labels(body.get('nhan'))
+                if labels is None:
+                    return self._send(400, {'loi': 'Danh sách nhãn không hợp lệ.'})
+                if body.get('kieu') not in ('image/jpeg', 'image/png'):
+                    return self._send(400, {'loi': 'Chỉ nhận ảnh JPEG hoặc PNG.'})
+                try:
+                    data = base64.b64decode(body.get('anh') or '', validate=True)
+                except (ValueError, TypeError):
+                    return self._send(400, {'loi': 'Ảnh không đúng dạng base64.'})
+                if not data or len(data) > MAX_IMAGE_BYTES:
+                    return self._send(400, {'loi': 'Ảnh rỗng hoặc quá lớn.'})
+                with _lock:
+                    nhan = classify_photo(data, body.get('diem'), labels)
+                ghi(f'phan-loai-anh {len(data)} byte, {len(labels)} nhãn, {time.time() - started:.1f} giây')
+                return self._send(200, {'nhan': nhan})
             if url.path == '/nhung-tep':
                 q = parse_qs(url.query)
                 loai = (q.get('loai') or [''])[0]
