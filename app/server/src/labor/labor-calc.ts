@@ -33,6 +33,17 @@ export const LaborConfigInput = z.object({
    * (`siteRadiusM`, mặc định 2.000 m — cùng ngưỡng cảnh báo ảnh hiện trường). Không chặn.
    */
   banKinhViTriM: z.number().int().min(20).max(100_000).nullable().default(null),
+  /**
+   * CC-QR-1 (docs/76 mục 2; PL-86 CHUA-DOI-CHIEU): ảnh khuôn mặt khi chấm công. Mặc định tắt. Không bật được khi chưa có số ngày lưu
+   * (phần mềm không tự đặt thời hạn lưu). noiDungThongBao trống thì dùng câu mặc định ở face-photo.ts.
+   */
+  anhKhuonMat: z
+    .object({
+      bat: z.boolean(),
+      soNgayLuu: z.number().int().min(1).max(3650).nullable(),
+      noiDungThongBao: z.string().trim().max(3000).nullable(),
+    })
+    .default({ bat: false, soNgayLuu: null, noiDungThongBao: null }),
 });
 export type LaborConfig = z.infer<typeof LaborConfigInput>;
 
@@ -47,6 +58,7 @@ export const DEFAULT_LABOR_CONFIG: LaborConfig = {
   lyDoMayCho: ['Chờ việc', 'Chờ vật tư', 'Thời tiết', 'Hỏng'],
   soNgayNhacChuaDuyet: 2,
   banKinhViTriM: null,
+  anhKhuonMat: { bat: false, soNgayLuu: null, noiDungThongBao: null },
 };
 
 /** Đọc cấu hình đã lưu; thiếu trường thì lấy mặc định, hỏng thì dùng mặc định. */

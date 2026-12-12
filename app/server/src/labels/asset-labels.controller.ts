@@ -10,6 +10,7 @@ import { requirePermission } from '../common/guards.js';
 import { parseInput, zDate, zUuid } from '../common/validation.js';
 import { today } from '../contracts/versioning.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
+import { readGateScan } from '../labor/gate-codes.controller.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newQrToken } from '../safety/safety-training-calc.js';
 import { readLocationScan } from './location-tags.js';
@@ -157,6 +158,10 @@ export class AssetLabelsController {
     // Nest đã giải mã tham số đường dẫn một lần. Giải thêm lần nữa làm mã có dấu % thành lỗi 500.
     const code = token.replace(/^nhan-qr\//, '').trim();
     if (!code || code.length > 80) throw new NotFoundException('Không thấy tem này.');
+    // CC-QR-1 (docs/76 mục 1): mã cổng chấm công kiểm trước — người không được chấm ở dự án đó nhận 404 như tem ngoài phạm vi.
+    const gate = await readGateScan(this.prisma, me, code);
+    if (gate === 'hidden') throw new NotFoundException('Không thấy tem này trong phạm vi của bạn.');
+    if (gate) return gate;
     const location = await readLocationScan(this.prisma, me, code);
     if (location === 'hidden') throw new NotFoundException('Không thấy tem này trong phạm vi của bạn.');
     if (location) return location;

@@ -1,4 +1,5 @@
 // docs/70: công nhân, đội trưởng chấm vào / ra trên điện thoại kèm GPS.
+// CC-QR-1 (docs/76): chấm qua mã QR dán ở cổng gửi thêm maCong — vẫn lấy GPS, vẫn gắn cờ ngoài bán kính.
 // Ngoài bán kính công trường thì gắn cờ và câu cảnh báo, vẫn lưu. Chỉ huy (CHAM_CONG_DUYET) ghi nhận ngoại lệ — cờ vẫn còn.
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
@@ -23,6 +24,8 @@ const PunchInput = z.object({
   khoaDongBo: zSyncKey.optional(),
   /** Người lập chọn giữ cả hai khi đã có lượt cùng loại trong cùng phút. */
   chapNhanTrung: z.boolean().optional(),
+  /** CC-QR-1 (docs/76 mục 1): mã QR của cổng vừa quét. Cổng ngừng hoặc mã đã đổi thì từ chối. */
+  maCong: z.string().trim().min(1).max(80).optional(),
 });
 
 const OverrideInput = z.object({
@@ -48,9 +51,13 @@ type CheckRow = {
   overrideAt: Date | null;
   note: string | null;
   syncKey: string | null;
+  gateCodeId: string | null;
+  photoStorageKey: string | null;
+  photoAt: Date | null;
+  photoDeletedAt: Date | null;
 };
 
-function view(row: CheckRow, names: Map<string, string>) {
+function view(row: CheckRow, names: Map<string, string>, gates: Map<string, string> = new Map()) {
   return {
     id: row.id,
     duAnId: row.projectId,
@@ -72,6 +79,11 @@ function view(row: CheckRow, names: Map<string, string>) {
     ghiNhanLuc: row.overrideAt,
     ghiChu: row.note,
     khoaDongBo: row.syncKey,
+    // CC-QR-1 (docs/76): cách chấm và ảnh khuôn mặt (chỉ cờ; ảnh xem qua đường riêng có ghi nhật ký).
+    quaCong: row.gateCodeId ? (gates.get(row.gateCodeId) ?? 'Cổng đã xóa') : null,
+    coAnhMat: row.photoStorageKey !== null,
+    anhMatLuc: row.photoAt,
+    anhMatDaXoa: row.photoDeletedAt !== null,
   };
 }
 
@@ -106,7 +118,8 @@ export class SiteCheckController {
       take: 500,
     });
     const names = await this.names(rows.flatMap((row) => [row.userId, row.overrideById].filter((id): id is string => Boolean(id))));
-    return rows.map((row) => view(row, names));
+    const gates = await this.gateNames(rows.map((row) => row.gateCodeId));
+    return rows.map((row) => view(row, names, gates));
   }
 
   @Post('du-an/:projectId/cham-cong-vi-tri')
@@ -121,8 +134,15 @@ export class SiteCheckController {
       const again = await this.bySyncKey(input.khoaDongBo, me.userId, projectId);
       if (again) {
         const names = await this.names([again.userId]);
-        return { ...view(again, names), daCo: true };
+        return { ...view(again, names, await this.gateNames([again.gateCodeId])), daCo: true };
       }
+    }
+    let gate: { id: string; name: string } | null = null;
+    if (input.maCong) {
+      const found = await this.prisma.siteGateCode.findUnique({ where: { qrCode: input.maCong } });
+      if (!found || found.projectId !== projectId) throw new BadRequestException('Mã cổng không thuộc dự án này. Hãy quét lại mã đang dán ở cổng.');
+      if (!found.active) throw new BadRequestException(`Cổng "${found.name}" đã ngừng dùng mã này. Hãy quét lại mã đang dán ở cổng.`);
+      gate = { id: found.id, name: found.name };
     }
     const config = await laborConfig(this.prisma);
     const radius = checkInRadiusM(config, project.siteRadiusM);
@@ -155,6 +175,7 @@ export class SiteCheckController {
           warning: flag.canhBao,
           note: input.ghiChu || null,
           syncKey: input.khoaDongBo ?? null,
+          gateCodeId: gate?.id ?? null,
         },
       });
     } catch (error) {
@@ -162,14 +183,14 @@ export class SiteCheckController {
         const again = await this.bySyncKey(input.khoaDongBo, me.userId, projectId);
         if (again) {
           const names = await this.names([again.userId]);
-          return { ...view(again, names), daCo: true };
+          return { ...view(again, names, await this.gateNames([again.gateCodeId])), daCo: true };
         }
       }
       throw error;
     }
-    await writeAudit(this.prisma, { entityType: 'SiteCheckIn', entityId: created.id, action: 'CHAM', projectId, userId: me.userId, after: { loai: input.loai, ngoaiPhamVi: flag.ngoaiPhamVi, khoangCachM: flag.khoangCachM, khoaDongBo: input.khoaDongBo ?? null } });
+    await writeAudit(this.prisma, { entityType: 'SiteCheckIn', entityId: created.id, action: 'CHAM', projectId, userId: me.userId, after: { loai: input.loai, ngoaiPhamVi: flag.ngoaiPhamVi, khoangCachM: flag.khoangCachM, khoaDongBo: input.khoaDongBo ?? null, congId: gate?.id ?? null } });
     const names = await this.names([me.userId]);
-    return view(created, names);
+    return view(created, names, new Map(gate ? [[gate.id, gate.name]] : []));
   }
 
   /** Ghi nhận ngoại lệ: không xóa cờ ngoài phạm vi, chỉ lưu người ghi nhận và lý do. */
@@ -187,7 +208,7 @@ export class SiteCheckController {
     });
     await writeAudit(this.prisma, { entityType: 'SiteCheckIn', entityId: row.id, action: 'GHI_NHAN_NGOAI_LE', projectId: row.projectId, userId: me.userId, after: { lyDo } });
     const names = await this.names([saved.userId, me.userId]);
-    return view(saved, names);
+    return view(saved, names, await this.gateNames([saved.gateCodeId]));
   }
 
   private async projectOr404(scoped: ScopedPrisma, projectId: string) {
@@ -210,6 +231,13 @@ export class SiteCheckController {
     if (!row) return null;
     if (row.userId !== userId || row.projectId !== projectId) throw new ConflictException('Khóa đồng bộ này đã gắn với lượt chấm khác.');
     return row;
+  }
+
+  private async gateNames(ids: (string | null)[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+    if (!unique.length) return new Map();
+    const gates = await this.prisma.siteGateCode.findMany({ where: { id: { in: unique } }, select: { id: true, name: true } });
+    return new Map(gates.map((gate) => [gate.id, gate.name]));
   }
 
   private async names(ids: string[]): Promise<Map<string, string>> {

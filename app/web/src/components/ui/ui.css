@@ -3943,3 +3943,41 @@ button.ui-bieu-do-vanh-muc:hover,
   background: var(--be-mat-phu);
   white-space: pre-wrap;
 }
+
+/* CC-QR-1 (docs/76 mục 1): tờ mã QR cổng chấm công. Khi bấm "In tờ mã" chỉ in tờ này. */
+.ui-to-ma-cong {
+  margin-top: var(--kc-3, 12px);
+  padding: var(--kc-3, 12px);
+  border: 1px dashed var(--vien-dam);
+  border-radius: 8px;
+  text-align: center;
+}
+.ui-to-ma-cong svg {
+  max-width: 100%;
+  height: auto;
+}
+@media print {
+  body.ui-dang-in-cong * {
+    visibility: hidden;
+  }
+  body.ui-dang-in-cong .ui-to-ma-cong,
+  body.ui-dang-in-cong .ui-to-ma-cong * {
+    visibility: visible;
+  }
+  body.ui-dang-in-cong .ui-to-ma-cong {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: none;
+  }
+  body.ui-dang-in-cong .ui-to-ma-cong .ui-thanh {
+    display: none;
+  }
+  body.ui-dang-in-cong .ui-qr-nen {
+    fill: var(--be-mat);
+  }
+  body.ui-dang-in-cong .ui-qr-o {
+    fill: var(--chu);
+  }
+}

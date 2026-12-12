@@ -278,6 +278,7 @@ export const PROJECT_SCOPED_MODELS: Readonly<Record<string, string>> = {
   SafetyManhourEntry: 'projectId',
   // docs/70: chấm công vào/ra theo vị trí, ghim trên bản vẽ, hóa đơn điện tử đầu vào đã lưu vào một dự án.
   SiteCheckIn: 'projectId',
+  SiteGateCode: 'projectId', // CC-QR-1 (docs/76): mã QR cổng chấm công
   DrawingPin: 'projectId',
   InboundEInvoice: 'projectId',
   InboundEInvoiceLine: 'projectId',

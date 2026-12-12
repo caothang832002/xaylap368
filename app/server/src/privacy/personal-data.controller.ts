@@ -17,6 +17,7 @@ import { parseInput, zUuid } from '../common/validation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { syncRemovedUser } from '../chat/chat-groups.js';
 import { removeStoredFile } from '../chat/chat-files.js';
+import { eraseFacePhotosOf } from '../labor/face-photo.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ERASED_USER_NAME, ERASURE_HANDLING_LABELS, KEY_PERSONNEL_ERASED_FIELDS, mayAnonymizeUser, PERSONAL_DATA_INVENTORY, PERSONAL_DATA_LEGAL_STATUS, splitReference, SUBJECT_KIND_LABELS, subjectLabel,
@@ -282,6 +283,8 @@ export class PersonalDataController {
       await writeAudit(tx, { entityType: 'PersonalDataRequest', entityId: row.id, action: 'XOA_DU_LIEU_CA_NHAN', projectId: null, userId: me.userId, after: { loaiChuThe: 'NGUOI_DUNG', chuTheId: user.id, canCu: input.canCu, daAnDanhHoTen: anonymize, soBangGiuLai: result.giuLai.length } });
       return { yeuCauId: row.id, xuLyLuc: row.createdAt, ...result };
     });
+    // CC-QR-1 (docs/76 mục 2): ảnh khuôn mặt chấm công xóa hết tệp; lượt chấm (chứng từ) còn lại. Không thêm vào câu kết quả (bài M8-3 khóa câu đó).
+    await eraseFacePhotosOf(this.prisma, user.id, new Date());
     // Nhật ký truy cập: ghi mã người dùng, không ghi lại họ tên vừa xử lý.
     await this.accessLog.recordPermissionChange(me, 'XOA_DU_LIEU_CA_NHAN', { id: user.id, username: anonymize ? subjectLabel('NGUOI_DUNG', user.id) : user.username }, { yeuCauId: outcome.yeuCauId, daAnDanhHoTen: anonymize });
     await syncRemovedUser(this.prisma, { userId: user.id, projectIds, orgUnitId: employee?.orgUnitId ?? null, actorId: me.userId });

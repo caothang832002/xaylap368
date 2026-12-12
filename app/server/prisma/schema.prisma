@@ -13099,10 +13099,49 @@ model SiteCheckIn {
   note            String?
   /// docs/71: khóa đồng bộ khi chấm lúc mất mạng. Gửi lại cùng khóa thì trả lượt đã có.
   syncKey         String?       @unique
+  /// CC-QR-1 (docs/76): chấm bằng quét mã QR dán ở cổng. Trống = bấm chấm trên trang dự án.
+  gateCodeId      String?       @db.Uuid
+  /// CC-QR-1 (docs/76 mục 2; PL-86): ảnh khuôn mặt làm bằng chứng, chỉ khi người chấm đã đồng ý. Không nhận diện.
+  photoStorageKey String?
+  photoMimeType   String?
+  photoSha256     String?
+  photoAt         DateTime?
+  /// Hết ngày này thì tác vụ hằng ngày xóa tệp ảnh (số ngày lưu theo cấu hình lúc nhận ảnh).
+  photoDeleteAfter DateTime?
+  photoDeletedAt  DateTime?
+  photoConsentId  String?       @db.Uuid
   createdAt       DateTime      @default(now())
 
   @@index([projectId, at])
   @@index([userId, at])
+  @@index([photoDeleteAfter])
+}
+
+/// CC-QR-1 (docs/76 mục 1): mã QR dán ở cổng công trường. Người có tài khoản tự quét để chấm vào/ra. Mã ngẫu nhiên, đổi được.
+model SiteGateCode {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  name        String
+  qrCode      String   @unique
+  active      Boolean  @default(true)
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([projectId])
+}
+
+/// CC-QR-1 (docs/76 mục 2; PL-86 CHUA-DOI-CHIEU): lần đồng ý chụp ảnh khuôn mặt khi chấm công. Chỉ thêm; rút đồng ý thì ghi withdrawnAt.
+model FacePhotoConsent {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  /// Băm nội dung thông báo lúc đồng ý; đổi nội dung thì phải đồng ý lại.
+  noticeVersion String
+  noticeText    String
+  consentedAt   DateTime  @default(now())
+  withdrawnAt   DateTime?
+
+  @@index([userId, consentedAt])
 }
 
 // ---------------------------------------------------------------------------

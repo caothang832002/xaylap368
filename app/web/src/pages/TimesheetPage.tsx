@@ -30,6 +30,7 @@ import { allocationDefaultsFromTask, type TaskPrefill } from '../schedule/cost-c
 import { TaskPrefillNotice, useTaskPrefill } from '../schedule/task-prefill';
 import { UpcomingMovesCard } from './DispatchPage';
 import { SiteCheckPanel } from './SiteCheckPanel';
+import { GateCodesCard } from './GateCodesCard';
 import { useOnline } from './DiaryEditPage';
 
 type MeInfo = Me & { id?: string };
@@ -103,6 +104,8 @@ export function TimesheetProjectPage({ projectId, tab, queue = timesheetQueue }:
         </>
       )}
       {tab === 'vi-tri' && <SiteCheckPanel projectId={projectId} me={me.data} />}
+      {/* CC-QR-1 (docs/76 mục 1): chỉ huy lập, in, đổi mã QR cổng chấm công. */}
+      {tab === 'vi-tri' && me.data && canDo(me.data, 'CHAM_CONG_DUYET', projectId) && <GateCodesCard projectId={projectId} projectName={project.data ? `${project.data.code} — ${project.data.name}` : null} />}
       {tab === 'bang-cong' && seesAll && <MonthTab projectId={projectId} kind="nguoi" />}
       {tab === 'theo-cong-viec' && seesAll && <MonthTab projectId={projectId} kind="cong-viec" />}
     </section>

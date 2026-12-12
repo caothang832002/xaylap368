@@ -64,6 +64,8 @@ interface LaborConfig {
   lyDoVang: string[];
   lyDoMayCho: string[];
   soNgayNhacChuaDuyet: number;
+  /** CC-QR-1 (docs/76 mục 2; PL-86): ảnh khuôn mặt khi chấm công, mặc định tắt. */
+  anhKhuonMat?: { bat: boolean; soNgayLuu: number | null; noiDungThongBao: string | null };
   macDinh?: unknown;
 }
 
@@ -1613,6 +1615,7 @@ function LaborConfigForm({ initial, onSaved }: { initial: LaborConfig; onSaved: 
       <ListArea label="Danh mục nghề" value={c.danhMucNghe} onChange={(v) => set({ danhMucNghe: v })} />
       <ListArea label="Lý do vắng" value={c.lyDoVang} onChange={(v) => set({ lyDoVang: v })} />
       <ListArea label="Lý do máy chờ" value={c.lyDoMayCho} onChange={(v) => set({ lyDoMayCho: v })} />
+      <FaceConfigFields value={c.anhKhuonMat ?? { bat: false, soNgayLuu: null, noiDungThongBao: null }} onChange={(anhKhuonMat) => set({ anhKhuonMat })} />
       {saved && <Notice tone="dat">Đã lưu cấu hình chấm công.</Notice>}
       <FormActions>
         <ActionButton
@@ -1626,6 +1629,37 @@ function LaborConfigForm({ initial, onSaved }: { initial: LaborConfig; onSaved: 
         </ActionButton>
       </FormActions>
     </Card>
+  );
+}
+
+/** CC-QR-1 (docs/76 mục 2; PL-86 CHUA-DOI-CHIEU): bật chụp ảnh khuôn mặt khi chấm công. Không bật được khi chưa có số ngày lưu. */
+function FaceConfigFields({ value, onChange }: { value: NonNullable<LaborConfig['anhKhuonMat']>; onChange: (v: NonNullable<LaborConfig['anhKhuonMat']>) => void }) {
+  const [days, setDays] = useState(value.soNgayLuu === null ? '' : String(value.soNgayLuu));
+  return (
+    <FormSection title="Ảnh khuôn mặt khi chấm công">
+      <Notice passive>
+        Chỉ chụp người đã tự bấm đồng ý; máy không nhận diện khuôn mặt. Chỉ người chấm và chỉ huy xem ảnh, mỗi lần mở đều ghi nhật ký. Ảnh tự xóa sau số ngày lưu. Pháp chế 368 cần xem nội dung thông báo và số ngày lưu trước khi dùng trên dữ liệu thật (PL-86, chưa đối chiếu văn bản gốc).
+      </Notice>
+      <CheckInput checked={value.bat} onChange={(e) => onChange({ ...value, bat: e.target.checked })}>Bật chụp ảnh khuôn mặt khi chấm vào / ra</CheckInput>
+      <TextInput
+        label="Số ngày lưu ảnh"
+        inputMode="numeric"
+        hint="Để trống thì không bật được. Phần mềm không tự đặt con số này."
+        value={days}
+        onChange={(e) => {
+          setDays(e.target.value);
+          const n = e.target.value.trim();
+          onChange({ ...value, soNgayLuu: /^\d+$/.test(n) ? Number(n) : null });
+        }}
+      />
+      <TextArea
+        label="Nội dung thông báo xin đồng ý (để trống dùng câu mặc định của phần mềm)"
+        rows={4}
+        voice={false}
+        value={value.noiDungThongBao ?? ''}
+        onChange={(e) => onChange({ ...value, noiDungThongBao: e.target.value.trim() ? e.target.value : null })}
+      />
+    </FormSection>
   );
 }
 

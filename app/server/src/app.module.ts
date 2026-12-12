@@ -120,6 +120,8 @@ import { MachineBoardController } from './machines/machine-board.controller.js';
 import { DispatchController } from './machines/dispatch.controller.js';
 import { TimesheetsController } from './labor/timesheets.controller.js';
 import { SiteCheckController } from './labor/site-check.controller.js';
+import { GateCodesController } from './labor/gate-codes.controller.js';
+import { FacePhotoRetentionJobsService } from './labor/face-photo.js';
 import { SignatureController } from './signature/signature.controller.js';
 import { BimController } from './bim/bim.controller.js';
 import { BimClashController } from './bim/bim-clash.controller.js';
@@ -396,6 +398,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     LaborController, // M13-1
     TimesheetsController, // M13-2
     SiteCheckController, // docs/70: chấm công vào/ra theo GPS
+    GateCodesController, // CC-QR-1 (docs/76): mã QR cổng chấm công, ảnh khuôn mặt có đồng ý
     SignatureController, // PL-16: xuất PDF để ký, tải PDF đã ký, kiểm PAdES/CMS; nhà cung cấp ký từ xa chưa chọn
     BimController, // docs/71: mô hình IFC, ghim phần tử, gắn tiến độ
     BimClashController, // VC-7 (docs/74): kiểm xung đột giữa hai mô hình IFC theo hộp bao cấu kiện, tạo tồn tại ghim trên mô hình
@@ -467,6 +470,7 @@ import { WbsController } from './wbs/wbs.controller.js';
     ChatGateway, // M29-4: kênh WebSocket nhắn tin
     ChatPushJobsService, // M29-5: gửi thông báo đẩy (tắt khi chạy bài kiểm thử)
     ChatRetentionJobsService, // M29-11: xóa tin quá thời hạn lưu mỗi ngày (tắt khi chạy bài kiểm thử)
+    FacePhotoRetentionJobsService, // CC-QR-1: xóa ảnh khuôn mặt chấm công quá hạn lưu mỗi ngày (tắt khi chạy bài kiểm thử)
     InitialAdminBootstrap,
     TwoFactorService, // VC-4: xác thực hai lớp
     TwoFactorMailer, // VC-4: gửi mã qua email (chỉ khi có SMTP)

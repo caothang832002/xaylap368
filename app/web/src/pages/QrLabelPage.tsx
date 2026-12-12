@@ -5,6 +5,9 @@ import { ActionButton, Status, useLoad } from '../components/common';
 import { Card, Notice, PageHeader, TextInput } from '../components/ui';
 import { formatDate } from '../format';
 import { isLocationScan, LocationScanView } from './location-scan';
+import { GateCheckView, isGateScan } from './GateCodesCard';
+import { cachedGet } from '../diary/cache';
+import type { Me } from '../components/common';
 
 interface Scan {
   loai: string;
@@ -43,6 +46,8 @@ export function QrLookupBox() {
 }
 
 function ScanBody({ row }: { row: Scan }) {
+  // CC-QR-1 (docs/76 mục 1): mã dán ở cổng mở trang chấm vào / ra của dự án.
+  if (isGateScan(row)) return <GateScanBody row={row} />;
   if (isLocationScan(row)) return <LocationScanView row={row} />;
   const title = row.loai === 'MAY' ? `${row.ma} — ${row.ten}` : `${row.ma} — ${row.tenVatTu ?? 'Lô vật tư'}`;
   const expiry = row.hanKiemDinh ?? row.hanKiemTra;
@@ -54,4 +59,9 @@ function ScanBody({ row }: { row: Scan }) {
       <ul>{(row.lichSu ?? []).slice(0, 15).map((item, i) => <li key={i}>{item.loai}: {item.ghiChu ?? item.nguoiNhan ?? '—'} · {formatDate(item.luc)}</li>)}</ul>
     </Card>
   );
+}
+
+function GateScanBody({ row }: { row: Parameters<typeof GateCheckView>[0]['row'] }) {
+  const me = useLoad(() => cachedGet<Me & { id?: string }>('/toi'), []);
+  return <GateCheckView row={row} me={me.data} />;
 }

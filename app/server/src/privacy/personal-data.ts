@@ -344,7 +344,23 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataEntry[] = [
     truong: ['SiteCheckIn.userId', 'SiteCheckIn.latitude', 'SiteCheckIn.longitude', 'SiteCheckIn.overrideById'],
     mucDich: 'Ghi nhận có mặt tại công trường và cảnh báo khi vị trí ngoài bán kính, để đối chiếu chấm công.',
     thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
-    ghiChu: 'Giữ như chứng từ chấm công. Chỉ lưu khi người dùng bấm chấm và trình duyệt cấp vị trí.',
+    ghiChu: 'Giữ như chứng từ chấm công. Chỉ lưu khi người dùng bấm chấm và trình duyệt cấp vị trí. CC-QR-1: lượt chấm qua mã QR cổng ghi thêm mã cổng (không phải dữ liệu cá nhân).',
+  },
+  // CC-QR-1 (docs/76 mục 2; PL-86 CHUA-DOI-CHIEU): ảnh khuôn mặt khi chấm công — chỉ người đã đồng ý, không nhận diện.
+  {
+    ma: 'ANH_KHUON_MAT_CHAM_CONG', chuThe: 'NGUOI_DUNG', ten: 'Ảnh khuôn mặt chụp kèm lượt chấm công',
+    truong: ['SiteCheckIn.photoStorageKey', 'SiteCheckIn.photoSha256', 'SiteCheckIn.photoAt'],
+    mucDich: 'Bằng chứng đúng người chấm công tại công trường; người xem tự đối chiếu, máy không nhận diện, không so khớp.',
+    thoiHanLuu: RETENTION_UNDETERMINED,
+    khiXoa: 'XOA',
+    ghiChu: 'Số ngày lưu do 368 đặt ở cấu hình chấm công (chamCong.anhKhuonMat.soNgayLuu), chưa có thì không bật được; tác vụ hằng ngày xóa tệp quá hạn. Chỉ chụp khi chính người đó đã đồng ý với đúng phiên bản thông báo đang dùng. Chỉ chính người đó và chỉ huy (CHAM_CONG_DUYET) xem; mỗi lần mở ghi nhật ký truy cập nhóm ANH_CHAM_CONG. Không xuất ra Excel, không gửi cho dịch vụ AI. Xử lý yêu cầu xóa thì xóa hết tệp ảnh, lượt chấm còn lại.',
+  },
+  {
+    ma: 'DONG_Y_ANH_KHUON_MAT', chuThe: 'NGUOI_DUNG', ten: 'Lần đồng ý, rút đồng ý chụp ảnh khuôn mặt khi chấm công',
+    truong: ['FacePhotoConsent.userId', 'FacePhotoConsent.noticeText', 'FacePhotoConsent.consentedAt', 'FacePhotoConsent.withdrawnAt'],
+    mucDich: 'Căn cứ cho việc chụp ảnh: người đó đã đọc thông báo nào và đồng ý lúc nào, rút đồng ý lúc nào.',
+    thoiHanLuu: RETENTION_UNDETERMINED, khiXoa: 'GIU_VA_DANH_DAU',
+    ghiChu: 'Giữ làm căn cứ xử lý dữ liệu đã có sự đồng ý (CHUA-DOI-CHIEU). Không chứa ảnh.',
   },
 ];
 
@@ -911,6 +927,9 @@ export const USER_DOCUMENT_REFERENCES: readonly string[] = [
   // docs/70: chấm vào/ra, ghim bản vẽ, người nhập hóa đơn điện tử — chứng từ, giữ.
   'SiteCheckIn.userId',
   'SiteCheckIn.overrideById',
+  // CC-QR-1 (docs/76): người lập cổng chấm công; lần đồng ý chụp ảnh khuôn mặt — giữ làm căn cứ.
+  'SiteGateCode.createdById',
+  'FacePhotoConsent.userId',
   'DrawingPin.createdById',
   'DrawingPin.assigneeUserId',
   // SX-8 (docs/73): người ghi chú, đánh dấu trên bản vẽ — chứng từ, giữ. Không sửa tệp PDF.

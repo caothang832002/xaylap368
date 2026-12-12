@@ -123,8 +123,11 @@ export class LaborController {
   async putConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
     requirePermission(me, 'MAY_CAU_HINH', null);
     const before = await laborConfig(this.prisma);
-    const value = parseInput(LaborConfigInput, body);
+    // CC-QR-1: màn hình cũ không gửi anhKhuonMat thì giữ cấu hình đang có, không lặng lẽ tắt.
+    const keepFace = body && typeof body === 'object' && !('anhKhuonMat' in body) ? { anhKhuonMat: before.anhKhuonMat } : {};
+    const value = parseInput(LaborConfigInput, body && typeof body === 'object' ? { ...body, ...keepFace } : body);
     if (value.phutToiDaMotCa < value.phutMotCong) throw new BadRequestException('Số giờ tối đa một ca không được nhỏ hơn số giờ một công.');
+    if (value.anhKhuonMat.bat && value.anhKhuonMat.soNgayLuu === null) throw new BadRequestException('Chưa bật được ảnh khuôn mặt: cần nhập số ngày lưu ảnh (pháp chế 368 chốt, PL-86).');
     await this.prisma.$transaction(async (tx) => {
       await tx.appSetting.upsert({ where: { key: LABOR_SETTING_KEY }, create: { key: LABOR_SETTING_KEY, value }, update: { value } });
       await writeAudit(tx, { entityType: 'AppSetting', entityId: LABOR_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: value });
