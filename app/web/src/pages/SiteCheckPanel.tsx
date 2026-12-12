@@ -33,6 +33,11 @@ export interface PositionReader {
 
 type Loai = 'VAO' | 'RA';
 
+/** Giờ:phút theo giờ Việt Nam (luc là chuỗi ISO giờ UTC). */
+function vietnamTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
 /**
  * Nút Chấm vào / Chấm ra dùng chung cho trang dự án và trang quét mã cổng.
  * Người đã đồng ý chụp ảnh: nút mở camera trước (ưu tiên camera trước), chụp xong mới lấy vị trí, gửi lượt chấm rồi gửi ảnh.
@@ -82,7 +87,7 @@ export function PunchButtons({
         nguoiLapId: ownerId,
         duAnId: projectId,
         duongDan: `/du-an/${projectId}/cham-cong-vi-tri`,
-        tieuDe: `${loai === 'VAO' ? 'Chấm vào' : 'Chấm ra'} ${luc.slice(11, 16)}${gateCode ? ' (quét mã cổng)' : ''}`,
+        tieuDe: `${loai === 'VAO' ? 'Chấm vào' : 'Chấm ra'} ${vietnamTime(luc)}${gateCode ? ' (quét mã cổng)' : ''}`,
         noiDung: body,
       });
       setNotice(`Đã lưu lượt chấm trong máy. Thanh đồng bộ sẽ gửi khi có mạng.${photo ? ' Ảnh khuôn mặt không lưu trong máy nên lượt này không kèm ảnh.' : ''}`);
@@ -99,7 +104,7 @@ export function PunchButtons({
       queueIt();
       return;
     }
-    let message = `${loai === 'VAO' ? 'Đã chấm vào' : 'Đã chấm ra'} lúc ${luc.slice(11, 16)}${gateCode ? ' qua mã cổng' : ''}.`;
+    let message = `${loai === 'VAO' ? 'Đã chấm vào' : 'Đã chấm ra'} lúc ${vietnamTime(luc)}${gateCode ? ' qua mã cổng' : ''}.`;
     if (photo) {
       try {
         const form = new FormData();
