@@ -16,7 +16,7 @@ import { mockServer } from './helpers';
 const KIEM_NHIEM = {
   hoTen: 'Người kiêm nhiệm giả lập',
   vaiTro: [
-    { vaiTro: 'KE_TOAN', duAnId: 'pA', quyen: ['THANH_TOAN_XEM'] },
+    { vaiTro: 'KE_TOAN', duAnId: 'pA', quyen: ['THANH_TOAN_CHOT', 'DONG_TIEN_XEM'] }, // KT-VT-4: đúng quyền KE_TOAN trong ma trận
     { vaiTro: 'DOI_TRUONG', duAnId: 'pB', quyen: ['CHAM_CONG_LAP'] },
   ],
 };

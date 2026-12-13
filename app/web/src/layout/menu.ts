@@ -6,7 +6,7 @@ import { ACCOUNTING_MENU_PERMISSIONS } from '../accounting/model';
 import { PAYROLL_MENU_PERMISSIONS } from '../hr/payroll';
 import { CAPABILITY_MENU_PERMISSIONS } from '../bidding/capability-model';
 import { BID_MENU_PERMISSIONS } from '../bidding/model';
-import { ADMIN_MENU_PERMISSIONS } from '../admin/model';
+import { ADMIN_MENU_PERMISSIONS, visibleAdminTabs } from '../admin/model';
 import { CATALOG_MENU_PERMISSIONS } from '../output/catalog-model';
 import { canDo, type Me } from '../components/common';
 import type { Route } from '../router';
@@ -39,6 +39,11 @@ export interface MenuItem {
    * trang "Của tôi".
    */
   companyOnly?: boolean;
+  /**
+   * KT-VT-4 (issue #53): điều kiện thêm sau `anyPermission`. Mục chỉ hiện khi trang đích có ít nhất một phần mở được với người này
+   * (ví dụ Quản trị: phải còn ít nhất một thẻ trong `visibleAdminTabs`). Chỉ để ẩn hiện; máy chủ vẫn là nơi quyết định.
+   */
+  canOpen?: (me: Me) => boolean;
   /**
    * M8-5: vai trò NGOÀI được thấy mục này. Tài khoản ngoài chỉ thấy các mục có khai báo ở đây cho vai trò của mình (đóng theo
    * mặc định, giống máy chủ: mục mới thêm sau này tự ẩn với tài khoản ngoài cho đến khi có người chủ động mở).
@@ -289,7 +294,7 @@ export const MENU: MenuGroup[] = [
       // M8-5: người dùng, tài khoản ngoài, nhật ký truy cập. Hiện với người quản lý người dùng hoặc được xem nhật ký truy cập;
       // trên điện thoại mở từ nút "Thêm".
       { id: 'ma-dinh-danh', label: 'Mã định danh', icon: BadgeCheck, path: () => 'ma-dinh-danh', pages: ['ma-dinh-danh'], anyPermission: ['DU_AN_SUA', 'DANH_MUC_SUA'] },
-      { id: 'quan-tri', label: 'Quản trị', icon: Settings, path: () => 'quan-tri', pages: ['quan-tri'], anyPermission: ADMIN_MENU_PERMISSIONS },
+      { id: 'quan-tri', label: 'Quản trị', icon: Settings, path: () => 'quan-tri', pages: ['quan-tri'], anyPermission: ADMIN_MENU_PERMISSIONS, canOpen: (me) => visibleAdminTabs(me).length > 0 }, // KT-VT-4: Pháp chế, cán bộ an toàn gán theo dự án không có thẻ nào
     ],
   },
 ];
@@ -344,7 +349,7 @@ export function visibleMenu(me: Me | null): MenuGroup[] {
     const mine = new Set((me.vaiTro ?? []).map((r) => r.vaiTro));
     return MENU.map((g) => ({ ...g, items: g.items.filter((i) => i.externalRoles?.some((r) => mine.has(r))) })).filter((g) => g.items.length > 0);
   }
-  return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.externalOnly && (!i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, i.companyOnly ? null : 'BAT_KY'))))) })).filter((g) => g.items.length > 0);
+  return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.externalOnly && (!i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, i.companyOnly ? null : 'BAT_KY')))) && (!i.canOpen || me === null || i.canOpen(me))) })).filter((g) => g.items.length > 0);
 }
 
 /** Tên vai trò để hiện cạnh tên người dùng. */
