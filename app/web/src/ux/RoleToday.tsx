@@ -1,10 +1,12 @@
 // UX mục A.3: Hôm nay khác nhau theo vai trò. Số lấy từ phân hệ sẵn có; lỗi quyền thì bỏ thẻ, không chặn trang.
 // KT-VT-3 (issue #53): vai trò tính theo dự án đang chọn; đổi dự án thì xóa thời tiết cũ; lỗi tải sức khỏe dự án báo lỗi, có nút thử lại.
+// KT-VT-4 (issue #53): mỗi lối tắt chỉ hiện khi người dùng có quyền mở trang đích ở dự án đang chọn (canDo), cùng điều kiện với menu.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { Me } from '../components/common';
+import { canDo, type Me } from '../components/common';
 import { Button, ButtonLink, Card, HealthDot, Notice } from '../components/ui';
 import { formatMoney } from '../format';
+import { MENU } from '../layout/menu';
 import { href } from '../router';
 import { loadProjectHealth, type ProjectHealthRow } from '../projects/health-model';
 import type { TodayTask } from '../today/model';
@@ -19,6 +21,29 @@ interface DiaryWeather {
   weatherAfternoon?: string | null;
   weatherNight?: string | null;
 }
+
+/** Quyền của mục menu (để lối tắt dùng cùng điều kiện với menu trái). Mục không khai quyền: ai trong phạm vi dự án cũng mở được. */
+function menuPermissions(id: string): string[] | undefined {
+  for (const group of MENU) {
+    const item = group.items.find((row) => row.id === id);
+    if (item) return item.anyPermission;
+  }
+  return undefined;
+}
+
+/**
+ * KT-VT-4: người này có một trong các quyền ở dự án đang chọn không (chưa chọn dự án: ở bất kỳ dự án nào).
+ * `undefined` là trang không đòi quyền riêng. Chưa tải được /toi thì không hiện thẻ (family null) nên không cần nhánh me null.
+ */
+function allowed(me: Me, permissions: readonly string[] | undefined, projectId: string | null): boolean {
+  if (!permissions) return true;
+  return permissions.some((p) => canDo(me, p, projectId ?? 'BAT_KY'));
+}
+
+// Quyền máy chủ đòi khi lập: nhật ký (diary.controller.ts, NHAT_KY_LAP), chấm công (timesheets.controller.ts, CHAM_CONG_LAP).
+const NHAT_KY_LAP = ['NHAT_KY_LAP'];
+const NHAT_KY_XAC_NHAN = ['NHAT_KY_XAC_NHAN'];
+const CHAM_CONG_LAP = ['CHAM_CONG_LAP'];
 
 function money(value: string | number | undefined): string {
   if (value === undefined || value === null) return '—';
@@ -43,6 +68,8 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
   }, []);
 
   const family = roleFamilyAt(me, projectId);
+  // Dự báo dòng tiền toàn công ty cần DONG_TIEN_XEM (accounting.controller.ts); thiếu quyền thì không gọi, không hiện dòng tiền.
+  const seesCash = me !== null && allowed(me, menuPermissions('dong-tien'), null);
 
   useEffect(() => {
     if (family !== 'giam-doc') return;
@@ -58,14 +85,16 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
         setRed([]);
         setHealthError(true);
       });
-    api
-      .get<ForecastView>('/dong-tien/du-bao?soNgay=7')
-      .then((row) => !cancelled && setCash(row))
-      .catch(() => undefined);
+    if (seesCash) {
+      api
+        .get<ForecastView>('/dong-tien/du-bao?soNgay=7')
+        .then((row) => !cancelled && setCash(row))
+        .catch(() => undefined);
+    }
     return () => {
       cancelled = true;
     };
-  }, [family, healthTry]);
+  }, [family, healthTry, seesCash]);
 
   useEffect(() => {
     // Đổi dự án: bỏ thời tiết của dự án trước ngay, kể cả khi dự án mới chưa có nhật ký hôm nay.
@@ -87,7 +116,8 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
     };
   }, [family, projectId]);
 
-  if (!family) return null;
+  if (!family || !me) return null;
+  const may = (permissions: readonly string[] | undefined) => allowed(me, permissions, projectId);
   const project = projectId ? `du-an/${projectId}` : 'du-an';
   const approvals = tasks.filter((task) => task.nhom === 'TOI_DUYET').slice(0, 4);
   const week = cash?.khoang?.[0];
@@ -118,12 +148,16 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
             ))}
           </ul>
         )}
-        <p>
-          Tuần này dự kiến thu {money(week?.thu)}, chi {money(week?.chi)}.
-        </p>
+        {seesCash && (
+          <p>
+            Tuần này dự kiến thu {money(week?.thu)}, chi {money(week?.chi)}.
+          </p>
+        )}
         <div className="ui-hanh-dong">
           <ButtonLink href={href('tong-quan')}>Mở tổng quan</ButtonLink>
-          <ButtonLink href={href(projectId ? `${project}/dong-tien` : 'du-an')} variant="phu">Mở dòng tiền</ButtonLink>
+          {may(menuPermissions('dong-tien')) && (
+            <ButtonLink href={href(projectId ? `${project}/dong-tien` : 'du-an')} variant="phu">Mở dòng tiền</ButtonLink>
+          )}
         </div>
       </Card>
     );
@@ -133,10 +167,19 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
     return (
       <Card title="Việc của chỉ huy trưởng">
         <p className="ui-chu-phu">{weather ? `Thời tiết nhật ký hôm nay: ${weather}.` : 'Chưa có thời tiết trong nhật ký hôm nay. Ô thời tiết nằm ở bước 1 khi lập nhật ký.'}</p>
-        <ButtonLink className="ux-nut-to" href={href(projectId ? `${project}/nhat-ky/lap` : 'du-an')}>Lập nhật ký hôm nay</ButtonLink>
+        {may(NHAT_KY_LAP) ? (
+          <ButtonLink className="ux-nut-to" href={href(projectId ? `${project}/nhat-ky/lap` : 'du-an')}>Lập nhật ký hôm nay</ButtonLink>
+        ) : may(NHAT_KY_XAC_NHAN) ? (
+          // KT-VT-4: chỉ huy trưởng theo ma trận quyền xác nhận nhật ký (NHAT_KY_XAC_NHAN), không lập: mở danh sách để xác nhận.
+          <ButtonLink className="ux-nut-to" href={href(projectId ? `${project}/nhat-ky` : 'du-an')}>Xem, xác nhận nhật ký</ButtonLink>
+        ) : null}
         <div className="ui-hanh-dong">
-          <ButtonLink href={href(projectId ? `${project}/nghiem-thu` : 'du-an')} variant="phu">Nghiệm thu hôm nay</ButtonLink>
-          <ButtonLink href={href(projectId ? `${project}/cham-cong` : 'du-an')} variant="phu">Nhân lực, chấm công</ButtonLink>
+          {may(menuPermissions('nghiem-thu')) && (
+            <ButtonLink href={href(projectId ? `${project}/nghiem-thu` : 'du-an')} variant="phu">Nghiệm thu hôm nay</ButtonLink>
+          )}
+          {may(menuPermissions('cham-cong')) && (
+            <ButtonLink href={href(projectId ? `${project}/cham-cong` : 'du-an')} variant="phu">Nhân lực, chấm công</ButtonLink>
+          )}
         </div>
       </Card>
     );
@@ -158,8 +201,10 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
           </ul>
         )}
         <div className="ui-hanh-dong">
-          <ButtonLink href={href(projectId ? `${project}/thanh-toan` : 'du-an')}>Kỳ thanh toán</ButtonLink>
-          <ButtonLink href={href(projectId ? `${project}/dong-tien` : 'du-an')} variant="phu">Hóa đơn, dòng tiền</ButtonLink>
+          {may(menuPermissions('thanh-toan')) && <ButtonLink href={href(projectId ? `${project}/thanh-toan` : 'du-an')}>Kỳ thanh toán</ButtonLink>}
+          {may(menuPermissions('dong-tien')) && (
+            <ButtonLink href={href(projectId ? `${project}/dong-tien` : 'du-an')} variant="phu">Hóa đơn, dòng tiền</ButtonLink>
+          )}
           <ButtonLink href={href('cho-toi-duyet')} variant="phu">Xem hết hàng chờ duyệt</ButtonLink>
         </div>
       </Card>
@@ -170,9 +215,15 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
     <Card title="Việc của đội trưởng">
       <p className="ui-chu-phu">Chấm công tổ đội và khối lượng trong ngày.</p>
       <div className="ui-hanh-dong">
-        <ButtonLink className="ux-nut-to" href={href(projectId ? `${project}/cham-cong/lap` : 'du-an')}>Chấm công hôm nay</ButtonLink>
-        <ButtonLink href={href(projectId ? `${project}/san-luong` : 'du-an')} variant="phu">Khối lượng, sản lượng</ButtonLink>
-        <ButtonLink href={href(projectId ? `${project}/nhat-ky/lap` : 'du-an')} variant="phu">Nhật ký</ButtonLink>
+        {may(CHAM_CONG_LAP) && (
+          <ButtonLink className="ux-nut-to" href={href(projectId ? `${project}/cham-cong/lap` : 'du-an')}>Chấm công hôm nay</ButtonLink>
+        )}
+        {may(menuPermissions('san-luong')) && (
+          <ButtonLink href={href(projectId ? `${project}/san-luong` : 'du-an')} variant="phu">Khối lượng, sản lượng</ButtonLink>
+        )}
+        {may(NHAT_KY_LAP) && (
+          <ButtonLink href={href(projectId ? `${project}/nhat-ky/lap` : 'du-an')} variant="phu">Nhật ký</ButtonLink>
+        )}
       </div>
     </Card>
   );
