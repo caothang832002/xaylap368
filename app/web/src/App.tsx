@@ -304,7 +304,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {route.page === 'bao-cao' && page && <ReportsPage code={route.code} />}
       {route.page === 'anh-hien-truong' && page && <FieldPhotoPage />}
       {/* M8-7: tài khoản ngoài dùng trang dự án, trang hợp đồng rút gọn (chỉ gọi các đường dẫn máy chủ đã mở cho họ). */}
-      {route.page === 'chi-tiet-du-an' && (!meKnown ? <Skeleton /> : external ? <ExternalProjectPage projectId={route.id} me={me} /> : <ProjectDetailPage id={route.id} />)}
+      {route.page === 'chi-tiet-du-an' && (!meKnown ? <Skeleton /> : external ? <ExternalProjectPage projectId={route.id} me={me} /> : <ProjectDetailPage id={route.id} tab={route.tab} />)}
       {route.page === 'nhat-ky-du-an' && page && <DiaryProjectPage projectId={route.id} tab={route.tab} external={external} />}
       {route.page === 'ho-so-thong-minh' && page && <UniquePage projectId={route.id} tab={route.tab} />}
       {route.page === 'lap-nhat-ky' && page && <DiaryEditPage projectId={route.id} syncKey={route.key} />}

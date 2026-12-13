@@ -1,7 +1,7 @@
 // Màn hình 6.1: danh sách dự án → chi tiết dự án (gói thầu, hợp đồng, nhân sự chủ chốt).
 // GD-13 (docs/60 mục 15.8): trang chi tiết có thanh bước vòng đời, bố cục hai cột và thẻ tab.
 // GD-2 (docs/60 mục 3): trang danh sách và trang chi tiết dùng bộ thành phần chung (đầu trang, ô số liệu, thẻ, bảng, ô trống).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ClipboardCheck, FileText, Landmark, NotebookPen, Users, Wallet } from 'lucide-react';
 import { api } from '../api';
 import { ApprovalInboxTile } from '../approvals/ApprovalInboxTile';
@@ -158,11 +158,13 @@ const DETAIL_TABS: { id: DetailTab; label: string }[] = [
 
 // GD-13 (docs/60 mục 15.8): thanh bước vòng đời ở đầu trang (máy chủ trả `vongDoi`); bố cục hai cột —
 // trái là thẻ tóm tắt và nút làm nhanh theo quyền, phải là các thẻ tab; dưới 900px xếp chồng.
-export function ProjectDetailPage({ id }: { id: string }) {
+export function ProjectDetailPage({ id, tab: routeTab }: { id: string; tab?: DetailTab }) {
   const project = useLoad(() => api.get<ProjectDetail>(`/du-an/${id}`), [id]);
   const me = useLoad(() => api.get<Me>('/toi'), []);
   const [saveOpen, setSaveOpen] = useState(false);
-  const [tab, setTab] = useState<DetailTab>('tong-quan');
+  const [tab, setTab] = useState<DetailTab>(routeTab ?? 'tong-quan');
+  // KT-VT-2 (issue #53): địa chỉ `du-an/<mã>/hop-dong` (mục menu Hợp đồng) mở sẵn thẻ Hợp đồng; đổi địa chỉ thì đổi thẻ theo.
+  useEffect(() => setTab(routeTab ?? 'tong-quan'), [id, routeTab]);
   const canSaveTemplate = Boolean(me.data && canDo(me.data, 'DU_AN_MAU_SUA', id));
   const contracts = useLoad(() => api.get<ContractRow[]>(`/du-an/${id}/hop-dong`), [id]);
   const people = useLoad(() => api.get<Person[]>(`/du-an/${id}/nhan-su`), [id]);

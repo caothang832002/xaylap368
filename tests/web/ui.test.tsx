@@ -226,7 +226,7 @@ describe('GD-1: khung bố cục', () => {
     // Menu đổi theo dự án đang chọn ở lượt vẽ kế tiếp: chờ cho ổn định (bài này từng hỏng ngẫu nhiên khoảng 1/40 lần chạy).
     await waitFor(() => expect(within(menu).getByRole('link', { name: 'Nhật ký' })).toHaveAttribute('href', '#/du-an/p1/nhat-ky'));
     expect(within(menu).getByRole('link', { name: 'Nghiệm thu' })).toHaveAttribute('href', '#/du-an/p1/nghiem-thu');
-    expect(within(menu).getByRole('link', { name: 'Hợp đồng' })).toHaveAttribute('href', '#/du-an/p1');
+    expect(within(menu).getByRole('link', { name: 'Hợp đồng' })).toHaveAttribute('href', '#/du-an/p1/hop-dong');
     fireEvent.change(select, { target: { value: 'p2' } });
     expect(window.location.hash).toBe('#/du-an/p2');
     expect(within(menu).getByRole('link', { name: 'Nhật ký' })).toHaveAttribute('href', '#/du-an/p2/nhat-ky');

@@ -239,7 +239,8 @@ export const MENU: MenuGroup[] = [
   {
     title: 'Hợp đồng và tiền',
     items: [
-      { id: 'hop-dong', label: 'Hợp đồng', icon: FileText, path: project(''), pages: ['hop-dong', 'nhap-boq', 'ghep-nhan-giao'], needsProject: true, externalRoles: EXTERNAL_ALL },
+      // KT-VT-2 (issue #53): mở thẳng thẻ "Hợp đồng và gói thầu" của dự án đang chọn, không dừng ở thẻ Tổng quan.
+      { id: 'hop-dong', label: 'Hợp đồng', icon: FileText, path: project('/hop-dong'), pages: ['hop-dong', 'nhap-boq', 'ghep-nhan-giao'], needsProject: true, externalRoles: EXTERNAL_ALL },
       // M11-5 (docs/47 mục 6.1): sổ thay đổi hợp đồng (phát sinh, điều chỉnh giá, gia hạn) của dự án đang chọn. Ai xem được dự án thì
       // xem được (DU_AN_XEM — mọi vai trò nội bộ đều có); giá trị của hợp đồng giao thầu che ở máy chủ. Trên điện thoại mở từ nút "Thêm".
       { id: 'thay-doi', label: 'Thay đổi hợp đồng', icon: FileDiff, path: project('/thay-doi'), pages: ['thay-doi-du-an', 'lap-thay-doi', 'thay-doi'], needsProject: true, anyPermission: ['DU_AN_XEM'] },
@@ -421,6 +422,17 @@ export function projectOfRoute(route: Route): string | null {
     case 'ghep-nhan-giao':
     case 'tem-vi-tri':
     case 'anh-tuyen-du-an':
+    // KT-VT-2 (issue #53): các trang dưới `du-an/<mã>/…` còn thiếu, khiến Quay lại/Tiến tới không đổi dự án đang chọn.
+    case 'san-luong-du-an':
+    case 'so-dau-ky-du-an':
+    case 'nhap-du-toan':
+    case 'lo-vat-tu':
+    case 'mo-hinh-du-an':
+    case 'mo-hinh':
+    case 'anh-360-du-an':
+    case 'album-anh-du-an':
+    case 'ban-giao-do-dang-du-an':
+    case 'nhan-ve':
       return route.id;
     case 'bang-dieu-hanh-ky-thuat':
       return route.projectId;

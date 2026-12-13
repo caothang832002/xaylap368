@@ -49,7 +49,8 @@ export type Route =
   | { page: 'tong-quan'; tab: OverviewTab }
   | { page: 'bao-cao'; code: string | null }
   | { page: 'anh-hien-truong' }
-  | { page: 'chi-tiet-du-an'; id: string }
+  // KT-VT-2 (issue #53): `du-an/<mã>/hop-dong` mở trang dự án ở thẻ "Hợp đồng và gói thầu" (mục menu Hợp đồng dẫn tới đây).
+  | { page: 'chi-tiet-du-an'; id: string; tab?: 'hop-dong' }
   | { page: 'nhat-ky-du-an'; id: string; tab: string }
   | { page: 'ho-so-thong-minh'; id: string; tab: UniqueTab }
   | { page: 'lap-nhat-ky'; id: string; key: string | null }
@@ -343,6 +344,7 @@ export function parseRoute(hash: string): Route {
     const den = parts[2];
     return den === 'XANH' || den === 'VANG' || den === 'DO' || den === 'CHUA_RO' ? { page: 'du-an', den } : { page: 'du-an' };
   }
+  if (parts[0] === 'du-an' && parts[1] && parts[2] === 'hop-dong' && !parts[3]) return { page: 'chi-tiet-du-an', id: parts[1], tab: 'hop-dong' };
   if (parts[0] === 'du-an' && parts[1]) return { page: 'chi-tiet-du-an', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1] && parts[2] === 'nhap-boq') return { page: 'nhap-boq', id: parts[1] };
   if (parts[0] === 'hop-dong' && parts[1]) return { page: 'hop-dong', id: parts[1], tab: parts[2] ?? 'thong-tin' };
