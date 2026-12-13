@@ -216,7 +216,7 @@ Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây
 - **Bảng màu** (`app/web/src/theme.css`): màu chính xanh lá đậm `#14594d`, nền kem `#f3f3ee`, thanh menu `#12302c`, màu nhấn cam `#f28c4b`; chế độ tối dùng xanh ngọc `#4fc3a6` trên nền `#0b1614`. Màu ngữ nghĩa (đạt, chờ, lỗi) giữ nguyên. Vì màu chính đã là xanh lá, màu biểu đồ thứ hai đổi sang xanh dương và màu thứ bảy sang hồng đậm để các dãy còn phân biệt được. Mọi cặp chữ/nền vẫn được `tests/web/ui.test.tsx`, `ui-gd4`, `theme-gd16` soát tương phản WCAG AA.
 - **Khối đầu trang Điều hành** (`app/web/src/command/ExecutiveSummary.tsx`, `executive.css`), chỉ hiện khi xem "Tất cả dự án của tôi" và người xem có quyền xem Tổng quan:
   - Dải ba số lớn có hình cây cầu: giá trị hợp đồng phần 368, tổng số dự án, số dự án **chậm tiến độ** (kèm số dự án cần chú ý).
-  - Hàng năm số: đã thu, còn phải thu, phải thu quá hạn, số dự án có đèn an toàn vàng hoặc đỏ, số chứng từ chờ tôi duyệt (`/hom-nay`).
+  - Hàng năm số: đã thu, còn phải thu, phải thu quá hạn, số dự án có đèn an toàn vàng hoặc đỏ, số chứng từ chờ tôi duyệt (`tong` của `GET /cho-toi-duyet`, cùng số với hộp duyệt — Issue #52 mục 09).
   - Bảng "Cần xử lý về tiến độ": thực tế / kế hoạch, độ lệch (điểm %) và nhãn "Chậm tiến độ" hoặc "Cần chú ý"; đỏ trước vàng, ghi rõ "Hiện 5 trong N".
 - **Nguồn số:** nguyên từ `/tong-quan` (TQ-1 docs/46; M12-7d docs/48 mục 10). Giao diện không cộng tiền và không đặt ngưỡng: "chậm tiến độ" là đèn tiến độ đỏ, "cần chú ý" là đèn vàng, do máy chủ so với ngưỡng 368 cấu hình ở `denSucKhoeDuAn` (GD-15, mục 15.9; mặc định 5 và 10 điểm %, trùng bản mẫu). Máy chủ cũ chưa trả đèn thì bảng lùi về "Thấp hơn kế hoạch" không gắn nhãn. Số bị che hiện "không được xem".
 - **Chưa đưa vào từ bản mẫu:** thanh menu ngang trên cùng (phần mềm giữ menu trái vì có hơn một trăm chức năng), biểu đồ sản lượng và vòng tình trạng (đã có ở trang Tổng quan), ô "Hạn trong 7 ngày" (hàng "Việc đỏ, việc vàng" ngay bên dưới đã cho số việc quá hạn và sắp đến hạn).
@@ -240,3 +240,14 @@ Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây
 - **Danh sách dự án** ẩn cột Giai đoạn khi chưa dự án nào được phân giai đoạn.
 - Trang Điều hành: ghi chú dưới số "Chậm tiến độ" đổi thành "N dự án tiến độ cần chú ý" để không lẫn với "Cần chú ý" của đèn tổng.
 - Bài kiểm thử: `tests/web/gon-giao-dien-gd19.test.tsx`.
+
+### 15.14 Sửa theo Issue #52 (GD-17 · Điều hành và Tổng quan, 13/12/2026)
+
+- **Phạm vi được xem (mục 01):** mỗi số của dòng toàn công ty đọc `soDuAnKhongCong[chỉ tiêu]`: thiếu quyền ở mọi dự án → "không được xem"; thiếu một phần → số đã cộng kèm "Đã cộng x/y dự án"; đủ quyền → số thật, kể cả 0. Tỷ lệ chỉ hiện khi tử và mẫu cùng phạm vi. Ô "An toàn" ghi "trong x/y dự án có dữ liệu" khi chỉ xem được an toàn ở một phần dự án. Hàm dùng chung: `totalScope`, `visibleTotal`, `partialNote`, `sameScope`, `scopedTotals` (`overview/model.ts`).
+- **Lọc theo Khu vực, Đội (mục 02):** công nợ theo chủ đầu tư và việc sắp đến hạn luôn lọc theo đúng tập dự án của bảng tổng quan (tập rỗng là rỗng). `GET /tong-quan/bo-sung` nhận thêm `khuVucId`, `doiId`. Việc nhắc hạn không gắn dự án có nhãn "Việc chung".
+- **Ngày xem (mục 03, máy chủ):** `GET /tong-quan?ngay=` chỉ cộng nghiệm thu và tiền thu phát sinh đến hết ngày xem (và sau ngày chốt khi có số đầu kỳ).
+- **Đèn dự án theo phiên (mục 04):** bản giữ 60 giây gắn mã phiên; xóa khi đăng nhập, đăng xuất, hết phiên (401); phản hồi cũ về muộn bị bỏ.
+- **Tiền thu (mục 05):** bảng mở rộng so cùng kỳ với thẻ đầu trang (hai tháng đã trọn). Biểu đồ: tháng ngoài năm của nguồn kế hoạch để trống (đường ngắt), không vẽ 0. `AreaLineChart` nhận giá trị `null`.
+- **Dự báo 8 tuần (mục 06):** tuần chưa có bản chụp để trống; chỉ bản chụp chi phí người xem thấy mới bật đường chi phí.
+- **`formatRateBp` (mục 07):** tách dấu một lần (`-21,49%`, `-0,05%`).
+- Bài kiểm thử: `tests/web/issue-52.test.tsx` (các ca 01–02, 04–09 của kịch bản qa-368.mjs), `tests/server/tong-quan-ngay-xem-issue52.test.ts` (mục 03, có CSDL).

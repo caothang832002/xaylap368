@@ -233,9 +233,10 @@ export function weekStarts(iso: string, weeks: number): string[] {
 
 export interface TrendSeriesData {
   categories: string[];
-  tienDoDo: number[];
-  tienDoVang: number[];
-  chiPhiNguyCo: number[];
+  /** null = tuần chưa có bản chụp (Issue #52 mục 06c): đường ngắt, bảng hiện "—"; tuần đã chụp mà không có cảnh báo là 0. */
+  tienDoDo: (number | null)[];
+  tienDoVang: (number | null)[];
+  chiPhiNguyCo: (number | null)[];
   /** Có bản chụp chi phí nào người xem thấy không (không thì không vẽ đường chi phí). */
   coChiPhi: boolean;
   /** Số tuần có bản chụp. */
@@ -246,18 +247,24 @@ export interface TrendSeriesData {
 export function trendSeries(view: TrendView): TrendSeriesData {
   const weeks = weekStarts(view.ngay, view.soTuan);
   const idx = new Map(weeks.map((w, i) => [w, i]));
-  const zero = () => weeks.map(() => 0);
+  const zero = (): (number | null)[] => weeks.map(() => null);
   const out: TrendSeriesData = { categories: weeks.map((w) => formatDate(w).slice(0, 5)), tienDoDo: zero(), tienDoVang: zero(), chiPhiNguyCo: zero(), coChiPhi: false, soTuanCoChup: 0 };
   const seen = new Set<number>();
   for (const s of view.chup) {
     const i = idx.get(mondayOf(s.ngayChup));
     if (i === undefined) continue;
-    seen.add(i);
+    if (!seen.has(i)) {
+      seen.add(i);
+      out.tienDoDo[i] = 0;
+      out.tienDoVang[i] = 0;
+      out.chiPhiNguyCo[i] = 0;
+    }
     if (s.loai === 'TIEN_DO') {
       if (s.muc === 'DO') out.tienDoDo[i] = (out.tienDoDo[i] ?? 0) + 1;
       else if (s.muc === 'VANG') out.tienDoVang[i] = (out.tienDoVang[i] ?? 0) + 1;
     } else {
-      out.coChiPhi = true;
+      // Issue #52 mục 06a: chỉ bản chụp chi phí người xem THẤY mới bật đường chi phí; ô bị che không đếm và không bật.
+      if (!s.biChe) out.coChiPhi = true;
       if (!s.biChe && (s.muc === 'DO' || s.muc === 'VANG')) out.chiPhiNguyCo[i] = (out.chiPhiNguyCo[i] ?? 0) + 1;
     }
   }

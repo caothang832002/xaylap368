@@ -9,10 +9,8 @@ import { ApiError, api } from '../api';
 import { useLoad } from '../components/common';
 import { ButtonLink, Card, formatCompactMoney, formatFullMoney, StatusBadge } from '../components/ui';
 import { formatRateBp } from '../format';
-import type { Overview, OverviewProject } from '../overview/model';
-import type { TodayView } from '../today/model';
+import { partialNote, visibleTotal, type Overview, type OverviewProject } from '../overview/model';
 import { href } from '../router';
-import './executive.css';
 
 const HIDDEN = 'không được xem';
 /** Số dòng hiện ở bảng "Thấp hơn kế hoạch" (chỉ là độ dài danh sách trên màn hình, không phải ngưỡng nghiệp vụ). */
@@ -40,11 +38,43 @@ export function scheduleAlerts(projects: readonly OverviewProject[]): OverviewPr
     .sort((a, b) => rank(a) - rank(b) || (a.tienDoChenhLechPhanVan ?? 0) - (b.tienDoChenhLechPhanVan ?? 0));
 }
 
-/** Số dự án có đèn an toàn vàng hoặc đỏ; null khi người xem không được xem an toàn ở mọi dự án (hoặc máy chủ cũ chưa có đèn). */
-export function safetyAlertCount(projects: readonly OverviewProject[]): number | null {
+/**
+ * Ô "An toàn": số dự án có đèn an toàn vàng hoặc đỏ trong các dự án người xem được xem an toàn (Issue #52 mục 01i–01k).
+ * `null` = không được xem an toàn ở dự án nào (hoặc máy chủ cũ chưa có đèn); `xemDuoc < tong` thì ghi rõ phạm vi.
+ */
+export function safetyScope(projects: readonly OverviewProject[]): { canhBao: number; xemDuoc: number; tong: number } | null {
   const seen = projects.filter((p) => p.den?.anToan);
   if (seen.length === 0) return null;
-  return seen.filter((p) => p.den?.anToan?.mau === 'DO' || p.den?.anToan?.mau === 'VANG').length;
+  return { canhBao: seen.filter((p) => p.den?.anToan?.mau === 'DO' || p.den?.anToan?.mau === 'VANG').length, xemDuoc: seen.length, tong: projects.length };
+}
+
+/** Giữ cho mã cũ: chỉ số dự án cần chú ý về an toàn (null khi không xem được dự án nào). */
+export function safetyAlertCount(projects: readonly OverviewProject[]): number | null {
+  return safetyScope(projects)?.canhBao ?? null;
+}
+
+/** Ghi chú phạm vi dưới ô An toàn: "trong 1/2 dự án có dữ liệu" khi chỉ xem được một phần. */
+export function safetyNote(scope: ReturnType<typeof safetyScope>): string | undefined {
+  if (!scope || scope.xemDuoc >= scope.tong) return undefined;
+  return `trong ${scope.xemDuoc}/${scope.tong} dự án có dữ liệu`;
+}
+
+/**
+ * Ba ô tiền của hàng thứ hai (Issue #52 mục 01d, 01e): ẩn ở mọi dự án → "không được xem"; thiếu một phần → số đã cộng kèm
+ * "Đã cộng x/y dự án"; đủ quyền → số thật (kể cả 0).
+ */
+export function moneyTiles(o: Pick<Overview, 'tong' | 'duAn'>) {
+  const n = o.duAn.length;
+  const tile = (key: 'giaTriHopDong368' | 'daThu368' | 'conPhaiThu368' | 'phaiThuQuaHan368') => ({ ...money(visibleTotal(o.tong, key, n)), note: partialNote(o.tong, key, n) ?? undefined });
+  return { contract: tile('giaTriHopDong368'), collected: tile('daThu368'), receivable: tile('conPhaiThu368'), overdue: tile('phaiThuQuaHan368') };
+}
+
+/** Ô "Chờ tôi duyệt": phân biệt đang tải, lỗi tải, không có quyền và số thật (kể cả 0). */
+export function pendingTile(state: { loading?: boolean; error?: string | null; data?: { tong?: number; khongCoQuyen?: boolean } | null }): { value: string | number; note?: string } {
+  if (state.error) return { value: '—', note: 'chưa tải được, mở trang để xem' };
+  if (state.loading || !state.data) return { value: '…' };
+  if (state.data.khongCoQuyen) return { value: HIDDEN };
+  return { value: typeof state.data.tong === 'number' ? state.data.tong : '—' };
 }
 
 function money(value: string | null | undefined): { text: string; title?: string } {
@@ -79,11 +109,12 @@ function HeroStat({ label, value, title, note, warn }: { label: string; value: s
   );
 }
 
-function StripStat({ label, value, title, to }: { label: string; value: string | number; title?: string; to: string }) {
+function StripStat({ label, value, title, note, to }: { label: string; value: string | number; title?: string; note?: string; to: string }) {
   return (
     <a className="dh-o" href={href(to)}>
       <span className="dh-nhan">{label}</span>
       <strong title={title}>{value}</strong>
+      {note && <span className="dh-ghi-chu">{note}</span>}
     </a>
   );
 }
@@ -93,7 +124,12 @@ export function ExecutiveSummary() {
     () => api.get<Overview>('/tong-quan').catch((e: unknown) => { if (e instanceof ApiError && e.status === 403) return null; throw e; }),
     [],
   );
-  const today = useLoad(() => api.get<TodayView>('/hom-nay').catch(() => null), []);
+  // Issue #52 mục 09: ô "Chờ tôi duyệt" lấy đúng số `tong` của hộp duyệt chưa lọc (GET /cho-toi-duyet, gồm duyệt thay) —
+  // cùng số người dùng thấy khi bấm vào. Không dùng `kpi.choToiXuLy` của Hôm nay (gồm cả việc ký, xác nhận, trả lời).
+  const inbox = useLoad(
+    () => api.get<{ tong?: number }>('/cho-toi-duyet').catch((e: unknown) => { if (e instanceof ApiError && e.status === 403) return { khongCoQuyen: true }; throw e; }),
+    [],
+  );
   const o = state.data;
   if (!o) return null;
   const hasLights = o.duAn.some((p) => p.den);
@@ -102,16 +138,13 @@ export function ExecutiveSummary() {
   const rows = hasLights ? scheduleAlerts(o.duAn) : laggingProjects(o.duAn);
   const late = o.duAn.filter((p) => p.den?.tienDo.mau === 'DO').length;
   const watch = o.duAn.filter((p) => p.den?.tienDo.mau === 'VANG').length;
-  const safety = safetyAlertCount(o.duAn);
-  const pending = today.data?.kpi.choToiXuLy;
-  const contract = money(o.tong.giaTriHopDong368);
-  const collected = money(o.tong.daThu368);
-  const receivable = money(o.tong.conPhaiThu368);
-  const overdue = money(o.tong.phaiThuQuaHan368);
+  const safety = safetyScope(o.duAn);
+  const pending = pendingTile(inbox);
+  const { contract, collected, receivable, overdue } = moneyTiles(o);
   return (
     <>
       <section className="dh-dai" aria-label="Ba chỉ số lớn của công ty">
-        <HeroStat label="Giá trị hợp đồng (phần 368)" value={contract.text} title={contract.title} note={`${o.duAn.length} dự án`} />
+        <HeroStat label="Giá trị hợp đồng (phần 368)" value={contract.text} title={contract.title} note={contract.note ?? `${o.duAn.length} dự án`} />
         <HeroStat label="Tổng dự án" value={o.duAn.length} note={`${withSchedule.length} dự án có bản tiến độ`} />
         {hasLights
           ? <HeroStat label="Chậm tiến độ" value={late} warn={late > 0} note={`${watch} dự án tiến độ cần chú ý`} />
@@ -119,11 +152,11 @@ export function ExecutiveSummary() {
         <Bridge />
       </section>
       <nav className="dh-hang" aria-label="Tiền và việc cần theo dõi">
-        <StripStat label="Đã thu" value={collected.text} title={collected.title} to="tong-quan" />
-        <StripStat label="Còn phải thu" value={receivable.text} title={receivable.title} to="tong-quan" />
-        <StripStat label="Phải thu quá hạn" value={overdue.text} title={overdue.title} to="tong-quan" />
-        <StripStat label="An toàn: dự án cần chú ý" value={safety === null ? HIDDEN : safety} to="tong-quan" />
-        <StripStat label="Chờ tôi duyệt" value={pending ?? '…'} to="cho-toi-duyet" />
+        <StripStat label="Đã thu" value={collected.text} title={collected.title} note={collected.note} to="tong-quan" />
+        <StripStat label="Còn phải thu" value={receivable.text} title={receivable.title} note={receivable.note} to="tong-quan" />
+        <StripStat label="Phải thu quá hạn" value={overdue.text} title={overdue.title} note={overdue.note} to="tong-quan" />
+        <StripStat label="An toàn: dự án cần chú ý" value={safety === null ? HIDDEN : safety.canhBao} note={safetyNote(safety)} to="tong-quan" />
+        <StripStat label="Chờ tôi duyệt" value={pending.value} note={pending.note} to="cho-toi-duyet" />
       </nav>
       {rows.length > 0 && (
         <Card

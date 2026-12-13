@@ -15,10 +15,9 @@ import { api } from '../api';
 import { Status, useLoad } from '../components/common';
 import { Card, Collapsible, DataTable, HealthStrip, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
-import { buildMonthlyCashTrend } from '../overview/dashboard-v2';
 import { hiddenNote, needsAttention, openingProjectCount, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
-import { OverviewHeadline } from '../overview/OverviewHeadline';
+import { completedMonthCashTrend, OverviewHeadline } from '../overview/OverviewHeadline';
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
 import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
@@ -48,15 +47,16 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
     () => api.get<{ danhMuc?: { giaiDoan?: { ma: string; ten: string }[] } } | null>('/cau-hinh-khoi-tao-du-an').catch(() => null),
     [],
   );
-  const phaseQuery = phase ? `giaiDoan=${encodeURIComponent(phase)}` : '';
   // M32-4 (docs/67 mục 6.6): bộ lọc Khu vực, Đội cho bảng tổng quan (máy chủ chỉ thu hẹp trong phạm vi người xem).
   const [unitFilter, setUnitFilter] = useState<UnitFilter>(EMPTY_UNIT_FILTER);
   const overviewQuery = new URLSearchParams([...(phase ? [['giaiDoan', phase]] : []), ...unitFilterParams(unitFilter)]).toString();
   const overview = useLoad(() => api.get<Overview>(`/tong-quan${overviewQuery ? `?${overviewQuery}` : ''}`), [overviewQuery]);
   const needsSupplement = tab === 'tien' || tab === 'thi-cong';
+  // Issue #52 mục 02: số bổ sung dùng cùng Giai đoạn, Khu vực, Đội với bảng tổng quan (khóa tải gồm cả bộ lọc).
+  const supplementQuery = new URLSearchParams([['soNgay', String(days)], ...(phase ? [['giaiDoan', phase]] : []), ...unitFilterParams(unitFilter)]).toString();
   const supplement = useLoad(
-    () => (needsSupplement ? api.get<OverviewSupplement>(`/tong-quan/bo-sung?soNgay=${days}${phaseQuery ? `&${phaseQuery}` : ''}`) : Promise.resolve(null)),
-    [needsSupplement, days, phase],
+    () => (needsSupplement ? api.get<OverviewSupplement>(`/tong-quan/bo-sung?${supplementQuery}`) : Promise.resolve(null)),
+    [needsSupplement, supplementQuery],
   );
   const phases = catalog.data?.danhMuc?.giaiDoan ?? [];
   return (
@@ -115,7 +115,8 @@ function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSup
   const t = o.tong;
   const note = (key: OverviewKey, fallback?: ReactNode) => hiddenNote(t, key) ?? fallback;
   const singleProject = o.duAn.length === 1 ? o.duAn[0]!.duAnId : null;
-  const cashInTrend = buildMonthlyCashTrend(supplement?.dongTien?.thucTe, 'thu');
+  // Issue #52 mục 05: cùng kỳ với thẻ đầu trang — so hai tháng đã trọn, bỏ tháng đang chạy dở.
+  const cashInTrend = completedMonthCashTrend(supplement?.dongTien?.thucTe, o.ngay);
   const money: Column<OverviewProject>[] = [
     { key: 'du-an', header: 'Dự án', wide: true, render: (p) => <ProjectName p={p} /> },
     { key: 'gia-tri', header: 'Giá trị hợp đồng phần 368', numeric: true, render: (p) => <Cell p={p} k="giaTriHopDong368" /> },

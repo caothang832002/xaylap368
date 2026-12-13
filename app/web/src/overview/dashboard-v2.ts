@@ -210,8 +210,11 @@ export function buildMonthlyTrendChart(
     }
   }
 
-  const planPoints = actual.map((m) => planByMonth.get(m.thang) ?? '0');
-  const hasOutputPlan = planPoints.some((v) => toBigIntValue(v) > 0n);
+  // Issue #52 mục 05d: tháng ngoài năm của nguồn kế hoạch (chưa tải) là null — đường ngắt, không vẽ 0; tháng trong năm đã tải mà
+  // không có dòng mới là kế hoạch 0.
+  const planYear = outputPlan && Array.isArray(outputPlan.thang) ? String(outputPlan.nam) : null;
+  const planPoints: (string | null)[] = actual.map((m) => planByMonth.get(m.thang) ?? (planYear !== null && m.thang.startsWith(`${planYear}-`) ? '0' : null));
+  const hasOutputPlan = planPoints.some((v) => v !== null && toBigIntValue(v) > 0n);
 
   const series: AreaLineSeries[] = [
     ...(hasOutputPlan
@@ -502,7 +505,8 @@ export function buildDueTaskItems(
     const id = `${item.loai}:${item.id}:${item.khoa ?? item.hetHan}`;
     const rawPath = reminderSourcePath(item.loai, item.id, item.duAnId, item.khoa);
     const code = item.duAnId ? projectCodeById.get(item.duAnId) : null;
-    const meta = [kindLabel(item.loai), code].filter(Boolean).join(' · ');
+    // Việc chung không gắn dự án (nhắc hạn cấp công ty) có nhãn riêng để không lẫn với việc của dự án đang lọc.
+    const meta = [kindLabel(item.loai), item.duAnId ? code : 'Việc chung'].filter(Boolean).join(' · ');
     return {
       id,
       title: item.moTa,

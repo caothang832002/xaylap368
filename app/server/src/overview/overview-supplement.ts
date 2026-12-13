@@ -10,8 +10,9 @@
 // hầu hết dự án giả lập không có nhật ký, quét toàn bộ sẽ nhắc nhầm hàng loạt.
 // Lãi gộp khi đủ dữ liệu = sản lượng nghiệm thu trong tháng (phần 368, M3) − tổng sổ chi phí trong tháng (M12).
 // M21 chưa có hàm lãi; khi có thì thay chỗ này bằng hàm đó. Không tách thuế (CHUA-DOI-CHIEU — chưa có thiết lập doanh thu).
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
+import { unitFilterProjects } from '../access/region-scope.js';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import { can, type UserContext } from '../access/user-context.js';
 import { loadLedger } from '../cashflow/cashflow-queries.js';
@@ -146,14 +147,17 @@ function proposedBeforeRecovery(summary: { gross: Money; otherDeductions: Money 
   return summary.gross - summary.otherDeductions;
 }
 
-export async function buildOverviewSupplement(prisma: PrismaService, me: UserContext, raw: { ngay?: string; soNgay?: string; duAnId?: string; giaiDoan?: string }) {
+export async function buildOverviewSupplement(prisma: PrismaService, me: UserContext, raw: { ngay?: string; soNgay?: string; duAnId?: string; giaiDoan?: string; khuVucId?: string; doiId?: string }) {
   const input = parseInput(QueryInput, { ngay: raw.ngay, soNgay: raw.soNgay, duAnId: raw.duAnId });
   const at = input.ngay ?? today();
   const soNgay = Number(input.soNgay ?? '7');
   const config = await overviewConfig(prisma);
   const scoped = prisma.forUser(me);
   const phase = await phaseCodeWhere(prisma, raw.giaiDoan);
-  let projects = await scoped.project.findMany({ where: phase, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
+  // Issue #52 mục 02 (M32-4 docs/67 mục 6.6): cùng bộ lọc Khu vực, Đội với GET /tong-quan để số bổ sung khớp tập dự án đang xem.
+  const unitFilter = await unitFilterProjects(prisma, raw.khuVucId, raw.doiId);
+  if (unitFilter.invalid) throw new BadRequestException('Mã khu vực, đội không hợp lệ.');
+  let projects = await scoped.project.findMany({ where: unitFilter.ids ? { AND: [phase, { id: { in: [...unitFilter.ids] } }] } : phase, select: { id: true, code: true, name: true }, orderBy: { code: 'asc' } });
   if (input.duAnId) {
     projects = projects.filter((project) => project.id === input.duAnId);
     if (!projects.length) throw new NotFoundException('Không tìm thấy dự án.');

@@ -17,7 +17,16 @@ export function getToken(): string | null {
   }
 }
 
+/** Issue #52 mục 04: bộ nhớ tạm theo phiên đăng nhập đăng ký ở đây để bị xóa khi đổi phiên (đăng nhập, đăng xuất, hết phiên 401). */
+const sessionListeners = new Set<() => void>();
+export function onSessionChange(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+}
+
 export function setToken(token: string | null): void {
+  const changed = getToken() !== token;
+  if (changed) for (const listener of sessionListeners) listener();
   try {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
@@ -69,7 +78,10 @@ async function request<T>(method: string, path: string, body?: unknown, fetchImp
   const text = await response.text();
   const data = text ? (JSON.parse(text) as unknown) : null;
   if (!response.ok) {
-    if (response.status === 401 && onUnauthorized) onUnauthorized();
+    if (response.status === 401) {
+      for (const listener of sessionListeners) listener();
+      if (onUnauthorized) onUnauthorized();
+    }
     throw new ApiError(response.status, messageOf(response.status, data), data);
   }
   return data as T;

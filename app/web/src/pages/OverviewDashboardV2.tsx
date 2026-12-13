@@ -86,7 +86,9 @@ export function OverviewDashboardV2({
     setCheckedIds((prev) => (completed ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((item) => item !== id)));
   };
 
-  const allowedProjectIds = activePhase ? new Set(overview.duAn.map((p) => p.duAnId)) : null;
+  // Issue #52 mục 02: công nợ và nhắc hạn luôn lọc theo đúng tập dự án của bảng tổng quan (đã áp Giai đoạn, Khu vực, Đội).
+  // Tập rỗng nghĩa là không dự án nào khớp bộ lọc — không hiện gì, không quay về "tất cả".
+  const allowedProjectIds: ReadonlySet<string> = new Set(overview.duAn.map((p) => p.duAnId));
   const singleProjectId = overview.duAn.length === 1 ? overview.duAn[0]!.duAnId : null;
 
   const projectList = projectsState.data?.kind === 'ok' && Array.isArray(projectsState.data.data) ? projectsState.data.data : null;

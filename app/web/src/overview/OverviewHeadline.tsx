@@ -6,7 +6,7 @@ import { Banknote, ClipboardCheck, FileText, TriangleAlert } from 'lucide-react'
 import { formatCompactMoney, formatFullMoney, HeadlineRow, HeadlineStat, toBigIntValue, type KpiTrend } from '../components/ui';
 import { href } from '../router';
 import { buildMonthlyCashTrend } from './dashboard-v2';
-import type { OverviewNumbers } from './model';
+import { partialNote, sameScope, scopedTotals, type OverviewKey, type TotalsInput } from './model';
 import type { CashMonthView } from './supplement-view';
 
 /** Phần nghìn của a trên b, làm tròn, dạng "31,4%". b = 0 thì null. Chỉ để hiển thị, không phải công thức nghiệp vụ. */
@@ -48,6 +48,20 @@ export function completedMonthCashSpark(actual: readonly CashMonthView[] | null 
   return last.map((m) => Number(toBigIntValue(m.thu) / 1_000_000n));
 }
 
+/**
+ * Issue #52 mục 01f: ghi chú dưới ô "Phải thu đã quá hạn" — phân biệt ẩn hết ("không được xem"), thiếu một phần (ghi số dự án đã
+ * cộng, không kết luận "không có khoản quá hạn") và 0 thật khi đủ quyền.
+ */
+export function overheadNote(totals: TotalsInput, projectCount: number): string {
+  const v = scopedTotals(totals, projectCount);
+  const overdue = v.phaiThuQuaHan368;
+  if (overdue == null) return 'không được xem';
+  const part = partialNote(totals, 'phaiThuQuaHan368', projectCount);
+  const share = sameScope(totals, 'phaiThuQuaHan368', 'conPhaiThu368') ? percentText(overdue, v.conPhaiThu368) : null;
+  const base = toBigIntValue(overdue) > 0n ? (share ? `${share} số còn phải thu` : 'theo hạn từng kỳ thanh toán') : part ? 'không có khoản quá hạn ở các dự án đã cộng' : 'không có khoản quá hạn';
+  return part ? `${part} · ${base}` : base;
+}
+
 export function OverviewHeadline({
   totals,
   projectCount,
@@ -56,7 +70,8 @@ export function OverviewHeadline({
   singleProjectLink,
   openingProjects = 0,
 }: {
-  totals: OverviewNumbers;
+  /** Dòng toàn công ty máy chủ trả (kèm `soDuAnKhongCong`); phạm vi từng số được tính ở đây (Issue #52 mục 01). */
+  totals: TotalsInput;
   projectCount: number;
   today: string;
   cash?: readonly CashMonthView[] | null;
@@ -66,42 +81,48 @@ export function OverviewHeadline({
   openingProjects?: number;
 }) {
   const fromOpening = (note: string | undefined) => (openingProjects > 0 ? `${note ? `${note} · ` : ''}gồm số đầu kỳ của ${openingProjects} dự án` : note);
-  const compact = (v: string | null) => (v == null ? null : formatCompactMoney(v));
-  const full = (v: string | null) => (v == null ? null : formatFullMoney(v));
+  // Issue #52 mục 01: số bị ẩn ở MỌI dự án thành null ("không được xem"); thiếu một phần thì ghi "Đã cộng x/y dự án".
+  const v = scopedTotals(totals, projectCount);
+  const withScope = (key: OverviewKey, note: string | undefined) => {
+    const part = partialNote(totals, key, projectCount);
+    return part ? `${part}${note ? ` · ${note}` : ''}` : note;
+  };
+  const compact = (x: string | null) => (x == null ? null : formatCompactMoney(x));
+  const full = (x: string | null) => (x == null ? null : formatFullMoney(x));
   const link = (key: 'giaTriHopDong368' | 'daNghiemThu368' | 'daThu368' | 'phaiThuQuaHan368', fallback: string) =>
     href(singleProjectLink ? singleProjectLink(key) : fallback);
-  const accepted = percentText(totals.daNghiemThu368, totals.giaTriHopDong368);
-  const overdue = totals.phaiThuQuaHan368;
-  const overdueShare = percentText(overdue, totals.conPhaiThu368);
+  // Tỷ lệ chỉ hiện khi tử và mẫu cùng cộng trên một tập dự án.
+  const accepted = sameScope(totals, 'daNghiemThu368', 'giaTriHopDong368') ? percentText(v.daNghiemThu368, v.giaTriHopDong368) : null;
+  const overdue = v.phaiThuQuaHan368;
   const hasOverdue = overdue != null && toBigIntValue(overdue) > 0n;
   return (
     <HeadlineRow label="Bốn chỉ số chính">
       <HeadlineStat
         label="Giá trị hợp đồng phần 368"
-        value={compact(totals.giaTriHopDong368)}
-        full={full(totals.giaTriHopDong368)}
-        note={`${projectCount} dự án đang theo dõi`}
+        value={compact(v.giaTriHopDong368)}
+        full={full(v.giaTriHopDong368)}
+        note={v.giaTriHopDong368 == null ? 'không được xem' : withScope('giaTriHopDong368', `${projectCount} dự án đang theo dõi`)}
         icon={<FileText />}
         accent="tim"
         href={link('giaTriHopDong368', 'du-an')}
       />
       <HeadlineStat
         label="Đã nghiệm thu"
-        value={compact(totals.daNghiemThu368)}
-        full={full(totals.daNghiemThu368)}
-        note={totals.daNghiemThu368 == null ? 'không được xem' : fromOpening(accepted ? `${accepted} giá trị hợp đồng` : 'biên bản đã ký')}
+        value={compact(v.daNghiemThu368)}
+        full={full(v.daNghiemThu368)}
+        note={v.daNghiemThu368 == null ? 'không được xem' : withScope('daNghiemThu368', fromOpening(accepted ? `${accepted} giá trị hợp đồng` : 'biên bản đã ký'))}
         icon={<ClipboardCheck />}
         accent="lam"
         href={link('daNghiemThu368', 'du-an')}
       />
       <HeadlineStat
         label="Đã thu"
-        value={compact(totals.daThu368)}
-        full={full(totals.daThu368)}
-        trend={completedMonthCashTrend(cash, today)}
-        spark={totals.daThu368 == null ? undefined : completedMonthCashSpark(cash, today)}
+        value={compact(v.daThu368)}
+        full={full(v.daThu368)}
+        trend={v.daThu368 == null ? undefined : completedMonthCashTrend(cash, today)}
+        spark={v.daThu368 == null ? undefined : completedMonthCashSpark(cash, today)}
         sparkLabel="6 tháng"
-        note={totals.daThu368 == null ? 'không được xem' : fromOpening(totals.conPhaiThu368 != null ? `còn phải thu ${formatCompactMoney(totals.conPhaiThu368)}` : undefined)}
+        note={v.daThu368 == null ? 'không được xem' : withScope('daThu368', fromOpening(v.conPhaiThu368 != null ? `còn phải thu ${formatCompactMoney(v.conPhaiThu368)}` : undefined))}
         icon={<Banknote />}
         accent="luc"
         href={link('daThu368', 'du-an')}
@@ -110,7 +131,7 @@ export function OverviewHeadline({
         label="Phải thu đã quá hạn"
         value={compact(overdue)}
         full={full(overdue)}
-        note={overdue == null ? 'không được xem' : hasOverdue ? (overdueShare ? `${overdueShare} số còn phải thu` : 'theo hạn từng kỳ thanh toán') : 'không có khoản quá hạn'}
+        note={overheadNote(totals, projectCount)}
         icon={<TriangleAlert />}
         accent={hasOverdue ? 'do' : 'cam'}
         href={link('phaiThuQuaHan368', 'nhac-han')}

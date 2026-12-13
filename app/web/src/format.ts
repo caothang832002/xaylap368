@@ -30,9 +30,12 @@ export function formatDate(value: string | null | undefined): string {
 /** Tỷ lệ phần vạn → "10%" / "3,33%". */
 export function formatRateBp(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
-  const whole = Math.trunc(value / 100);
-  const frac = String(value % 100).padStart(2, '0').replace(/0+$/, '');
-  return frac ? `${whole},${frac}%` : `${whole}%`;
+  // Issue #52 mục 07: tách dấu một lần rồi định dạng trị tuyệt đối (trước đây -2149 thành "-21,-49%", -5 thành "0,-5%").
+  const sign = value < 0 ? '-' : '';
+  const abs = Math.abs(value);
+  const whole = Math.trunc(abs / 100);
+  const frac = String(abs % 100).padStart(2, '0').replace(/0+$/, '');
+  return frac ? `${sign}${whole},${frac}%` : `${sign}${whole}%`;
 }
 
 /** Nhãn tiếng Việt cho các giá trị mã (enum) từ máy chủ. */

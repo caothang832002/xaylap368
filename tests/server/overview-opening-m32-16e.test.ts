@@ -128,7 +128,9 @@ describe.skipIf(!hasDatabase)('M32-16e: tổng quan cộng số đầu kỳ (Pos
   it('ngày xem trước ngày chốt: chưa cộng số đầu kỳ', async () => {
     const r = (await rowOf(director, '2026-03-15')).duAn.find((d) => d.duAnId === project)!;
     expect(r.soDauKy).toMatchObject({ apDung: false, daThu: null });
-    expect(r.daNghiemThu368).toBe((30n * M).toString());
+    // Issue #52 mục 03: xem tại 15/03 chỉ cộng chứng từ đến hết 15/03. Số đầu kỳ chưa cộng nên nghiệm thu 10/02 (50) được cộng như dự án
+    // chưa có số đầu kỳ; nghiệm thu 10/05 (30) chưa phát sinh (trước đây bị cộng nhầm vào ngày xem cũ).
+    expect(r.daNghiemThu368).toBe((50n * M).toString());
   });
 
   it('sản lượng lũy kế năm: cộng sản lượng năm nay của số đầu kỳ (trước thuế); năm sau không cộng; khác thuế suất thì không quy', async () => {

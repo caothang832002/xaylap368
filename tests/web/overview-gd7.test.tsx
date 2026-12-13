@@ -327,8 +327,9 @@ describe('GD-7: màn hình Tổng quan lãnh đạo 2.0 đủ 7 khối và tôn 
     const server = setupFullServer();
     render(<OverviewPage tab="tien" />);
 
-    // 1. Hàng thẻ chỉ số 2.0: có xu hướng +20% (màu xanh đạt vì thu tiền tăng) và bấm mở nguồn.
-    await screen.findByText('+20% so tháng 11/26');
+    // 1. Hàng thẻ chỉ số 2.0: có xu hướng (màu xanh đạt vì thu tiền tăng) và bấm mở nguồn. Issue #52 mục 05b: bảng mở rộng so cùng kỳ
+    // với thẻ đầu trang — hai tháng đã trọn (11/26 so 10/26: 2,5 tỷ / 2 tỷ = +25%), bỏ tháng 12 đang chạy dở.
+    expect(await screen.findAllByText('Tháng 11/26: +25% so tháng 10/26')).toHaveLength(2);
     const daThuCard = screen.getByText('Đã thu', { selector: '.ui-so-lieu-nhan' }).closest('.ui-so-lieu') as HTMLElement;
     expect(daThuCard.tagName.toLowerCase()).toBe('a');
     expect(daThuCard).toHaveAttribute('href', '#/du-an');

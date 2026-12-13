@@ -143,6 +143,50 @@ export function sourcePath(key: OverviewKey, projectId: string): string {
   }
 }
 
+/**
+ * Issue #52 mục 01 (TQ-1 docs/46): phạm vi của một số ở dòng toàn công ty, theo `soDuAnKhongCong` máy chủ trả cho từng chỉ tiêu.
+ * - `DU`: cộng đủ mọi dự án đang xem (số 0 lúc này là 0 thật).
+ * - `MOT_PHAN`: thiếu quyền ở một số dự án — vẫn hiện số đã cộng, kèm "Đã cộng x/y dự án".
+ * - `AN_HET`: thiếu quyền ở mọi dự án — hiện "không được xem", không hiện 0.
+ */
+export type TotalScope = { kind: 'DU' } | { kind: 'MOT_PHAN'; daCong: number; tong: number } | { kind: 'AN_HET' };
+
+/** Dòng tổng nhận vào: bản máy chủ (có `soDuAnKhongCong`) hoặc bộ số đã có null cho số bị che (bản cũ, kiểm thử). */
+export type TotalsInput = { [K in OverviewKey]: OverviewNumbers[K] } & { soDuAnKhongCong?: Partial<Record<OverviewKey, number>> };
+
+export function totalScope(total: TotalsInput, key: OverviewKey, projectCount: number): TotalScope {
+  const hidden = total.soDuAnKhongCong?.[key] ?? 0;
+  if (hidden <= 0 || projectCount <= 0) return { kind: 'DU' };
+  if (hidden >= projectCount) return { kind: 'AN_HET' };
+  return { kind: 'MOT_PHAN', daCong: projectCount - hidden, tong: projectCount };
+}
+
+/** Số đã cộng, hoặc null khi người xem không được xem số này ở dự án nào (giao diện hiện "không được xem"). */
+export function visibleTotal<K extends OverviewKey>(total: TotalsInput, key: K, projectCount: number): OverviewNumbers[K] | null {
+  return totalScope(total, key, projectCount).kind === 'AN_HET' ? null : (total[key] ?? null);
+}
+
+/** "Đã cộng 1/2 dự án" khi thiếu quyền ở một phần dự án; null khi đủ hoặc ẩn hết. */
+export function partialNote(total: TotalsInput, key: OverviewKey, projectCount: number): string | null {
+  const scope = totalScope(total, key, projectCount);
+  return scope.kind === 'MOT_PHAN' ? `Đã cộng ${scope.daCong}/${scope.tong} dự án` : null;
+}
+
+/** Tỷ lệ giữa hai số chỉ có nghĩa khi cả tử và mẫu cùng cộng trên một tập dự án. */
+export function sameScope(total: TotalsInput, a: OverviewKey, b: OverviewKey): boolean {
+  return (total.soDuAnKhongCong?.[a] ?? 0) === (total.soDuAnKhongCong?.[b] ?? 0);
+}
+
+/** Dòng toàn công ty đã thay số bị ẩn hết bằng null — dùng cho thẻ đầu trang. */
+export function scopedTotals(total: TotalsInput, projectCount: number): { [K in OverviewKey]: OverviewNumbers[K] | null } {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(total)) {
+    if (key === 'soDuAnKhongCong') continue;
+    out[key] = visibleTotal(total, key as OverviewKey, projectCount);
+  }
+  return out as { [K in OverviewKey]: OverviewNumbers[K] | null };
+}
+
 /** Ghi chú dưới một số của dòng toàn công ty khi có dự án không cộng được (người xem thiếu quyền ở dự án đó). */
 export function hiddenNote(total: Overview['tong'], key: OverviewKey): string | null {
   const count = total.soDuAnKhongCong[key] ?? 0;

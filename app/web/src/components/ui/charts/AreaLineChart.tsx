@@ -15,7 +15,8 @@ import {
 } from './format';
 
 export interface AreaLinePoint {
-  value: ChartValue;
+  /** null = kỳ không có số liệu (Issue #52 mục 05d): đường ngắt ở kỳ đó, bảng hiện "—" — khác số 0 thật. */
+  value: ChartValue | null;
   /** Đường dẫn danh sách gốc khi bấm vào điểm này. */
   href?: string;
   /** Ghi chú thêm hiển thị ở vùng gợi ý khi rê chuột. */
@@ -32,7 +33,7 @@ export interface AreaLineSeries {
   dashed?: boolean;
   /** Đường dẫn mặc định của chuỗi khi điểm không có href riêng. */
   href?: string;
-  points: (ChartValue | AreaLinePoint)[];
+  points: (ChartValue | AreaLinePoint | null)[];
 }
 
 export interface AreaLinePointSelect {
@@ -58,9 +59,27 @@ export interface AreaLineChartProps {
   showTableToggle?: boolean;
 }
 
-function normalizePoint(raw: ChartValue | AreaLinePoint | undefined): AreaLinePoint {
-  if (raw !== null && typeof raw === 'object') return raw;
+function normalizePoint(raw: ChartValue | AreaLinePoint | null | undefined): AreaLinePoint {
+  if (raw === null) return { value: null };
+  if (typeof raw === 'object') return raw;
   return { value: raw ?? 0 };
+}
+
+const NO_DATA = '—';
+const show = (value: ChartValue | null, fmt: ChartValueFormat, unit?: string) => (value === null ? NO_DATA : formatChartValue(value, fmt, false, unit));
+
+/** Các đoạn liền nhau không có kỳ trống, để vẽ đường và vùng tô ngắt đúng chỗ thiếu số liệu. */
+function segmentsOf<T>(items: readonly (T | null)[]): T[][] {
+  const out: T[][] = [];
+  let cur: T[] = [];
+  for (const it of items) {
+    if (it === null) {
+      if (cur.length) out.push(cur);
+      cur = [];
+    } else cur.push(it);
+  }
+  if (cur.length) out.push(cur);
+  return out;
 }
 
 export function AreaLineChart({
@@ -87,7 +106,7 @@ export function AreaLineChart({
 
   const maxVal = resolvedSeries.reduce(
     (max, s) =>
-      s.normalizedPoints.reduce((innerMax, pt) => Math.max(innerMax, Math.max(0, toChartNumber(pt.value))), max),
+      s.normalizedPoints.reduce((innerMax, pt) => (pt.value === null ? innerMax : Math.max(innerMax, Math.max(0, toChartNumber(pt.value)))), max),
     0,
   );
   const scale = niceAxisScale(maxVal, 4);
@@ -128,9 +147,9 @@ export function AreaLineChart({
       category,
       ...resolvedSeries.map((s) => {
         const pt = s.normalizedPoints[cIdx];
-        const fullText = formatChartValue(pt.value, valueFormat, false, unit);
+        const fullText = show(pt.value, valueFormat, unit);
         const pointHref = pt.href ?? s.href;
-        if (pointHref) {
+        if (pointHref && pt.value !== null) {
           return (
             <a key={s.key} href={pointHref}>
               {fullText}
@@ -154,7 +173,7 @@ export function AreaLineChart({
               <span key={s.key} className="ui-bieu-do-goi-y-muc">
                 <span className="ui-bieu-do-cham" style={{ '--bd-mau': s.colorVar } as CSSProperties} aria-hidden="true" />
                 <span>{s.label}:</span>
-                <span className="ui-bieu-do-goi-y-gia-tri">{formatChartValue(pt.value, valueFormat, false, unit)}</span>
+                <span className="ui-bieu-do-goi-y-gia-tri">{show(pt.value, valueFormat, unit)}</span>
                 {pt.note && <span className="ui-bieu-do-goi-y-phu">({pt.note})</span>}
               </span>
             );
@@ -215,24 +234,24 @@ export function AreaLineChart({
 
           {/* Vùng tô mờ và đường nối của từng chuỗi. */}
           {resolvedSeries.map((s) => {
-            const coords = s.normalizedPoints.map((pt, idx) => ({ x: xFor(idx), y: yFor(pt.value) }));
-            if (coords.length === 0) return null;
-            const linePath = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x} ${c.y}`).join(' ');
-            const areaPath =
-              coords.length > 1
-                ? `${linePath} L ${coords[coords.length - 1].x} ${baseY} L ${coords[0].x} ${baseY} Z`
-                : '';
-            const showArea = s.area !== false && coords.length > 1;
+            const coords = s.normalizedPoints.map((pt, idx) => (pt.value === null ? null : { x: xFor(idx), y: yFor(pt.value) }));
+            const segments = segmentsOf(coords);
+            if (segments.length === 0) return null;
+            const showArea = s.area !== false;
             return (
               <g key={s.key}>
-                {showArea && <path className="ui-bieu-do-vung" d={areaPath} fill={s.colorVar} fillOpacity={0.14} />}
-                {coords.length > 1 && (
-                  <path
-                    className={['ui-bieu-do-duong', s.dashed ? 'ui-bieu-do-duong-dut' : ''].filter(Boolean).join(' ')}
-                    d={linePath}
-                    stroke={s.colorVar}
-                  />
-                )}
+                {segments.map((seg, k) => {
+                  const linePath = seg.map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x} ${c.y}`).join(' ');
+                  const areaPath = seg.length > 1 ? `${linePath} L ${seg[seg.length - 1].x} ${baseY} L ${seg[0].x} ${baseY} Z` : '';
+                  return (
+                    <g key={k}>
+                      {showArea && seg.length > 1 && <path className="ui-bieu-do-vung" d={areaPath} fill={s.colorVar} fillOpacity={0.14} />}
+                      {seg.length > 1 && (
+                        <path className={['ui-bieu-do-duong', s.dashed ? 'ui-bieu-do-duong-dut' : ''].filter(Boolean).join(' ')} d={linePath} stroke={s.colorVar} />
+                      )}
+                    </g>
+                  );
+                })}
               </g>
             );
           })}
@@ -240,6 +259,7 @@ export function AreaLineChart({
           {/* Điểm dữ liệu tương tác: rê chuột/focus hiện đủ số, bấm mở danh sách gốc. */}
           {resolvedSeries.map((s) =>
             s.normalizedPoints.map((pt, cIdx) => {
+              if (pt.value === null) return null;
               const cx = xFor(cIdx);
               const cy = yFor(pt.value);
               const cat = categories[cIdx];

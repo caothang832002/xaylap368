@@ -168,8 +168,8 @@ export class OverviewController {
 
   /** TQ-3 (docs/58 mục D.2): lưới nhật ký, điểm chú ý, xếp hạng, tỷ lệ đề nghị/sản lượng, dòng tiền, chuỗi giá trị, đủ dữ liệu chi phí. */
   @Get('tong-quan/bo-sung')
-  supplement(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('soNgay') soNgay?: string, @Query('duAnId') duAnId?: string, @Query('giaiDoan') giaiDoan?: string) {
-    return buildOverviewSupplement(this.prisma, me, { ngay, soNgay, duAnId, giaiDoan });
+  supplement(@CurrentUser() me: UserContext, @Query('ngay') ngay?: string, @Query('soNgay') soNgay?: string, @Query('duAnId') duAnId?: string, @Query('giaiDoan') giaiDoan?: string, @Query('khuVucId') khuVucId?: string, @Query('doiId') doiId?: string) {
+    return buildOverviewSupplement(this.prisma, me, { ngay, soNgay, duAnId, giaiDoan, khuVucId, doiId });
   }
 
   /** TQ-5 (docs/58 mục D.5): ngân sách vật tư VL, đã mua, còn lại, 10 vật tư lớn nhất, giá trị mua theo nhà cung cấp. */
@@ -241,7 +241,13 @@ export class OverviewController {
     // trong số đầu kỳ nên không cộng nữa (cùng quy tắc với báo cáo TONG_HOP_SXKD_NAM); số đầu kỳ cộng vào khi ngày xem ≥ ngày chốt.
     const opening = (await loadApprovedOpenings(scoped, [projectId])).get(projectId) ?? null;
     const cutoff = opening?.cutoffIso ?? null;
-    const keep = (d: Date) => afterCutoff(isoDay(d), cutoff);
+    // Issue #52 mục 03 (TQ-1 docs/46: `?ngay=` là xem TẠI một ngày): chỉ cộng nghiệm thu và tiền thu phát sinh đến hết ngày xem,
+    // và (khi có số đầu kỳ) sau ngày chốt. Trước đây chứng từ ghi sau ngày xem vẫn được cộng khi xem lại một ngày cũ.
+    // Ngày xem trước ngày chốt thì số đầu kỳ chưa cộng (openingOverview trả null) — khi đó chứng từ trước ngày chốt được cộng như
+    // dự án chưa có số đầu kỳ, để không mất phần đã phát sinh đến ngày xem.
+    const viewDay = isoDay(s.at);
+    const useOpening = cutoff !== null && viewDay >= cutoff;
+    const keep = (d: Date) => isoDay(d) <= viewDay && (!useOpening || afterCutoff(isoDay(d), cutoff));
 
     for (const contract of contracts) {
       const advances = await scoped.advance.findMany({ where: { contractId: contract.id }, include: { disbursements: { select: { amount: true, status: true } }, recoveries: { select: { amount: true } } } });
@@ -277,10 +283,10 @@ export class OverviewController {
       row.daXuatHoaDon368! += own([...ledger.effective.values()].filter((e) => e.live).reduce((sum, e) => sum + e.total, 0n));
       row.daThu368! += own(ledger.liveEntries.filter((e) => keep(e.date)).reduce((sum, e) => sum + e.amount, 0n));
       const debt = await contractDebt(scoped, this.prisma, contract, s.cashflow, s.at);
-      if (cutoff === null) {
+      if (!useOpening) {
         row.conPhaiThu368! += debt.phan368.conLai;
         row.phaiThuQuaHan368! += debt.phan368.quaHan;
-      } else {
+      } else if (cutoff !== null) {
         // Kỳ thanh toán xếp theo ngày cuối kỳ (như doanh thu của TONG_HOP_SXKD_NAM), hóa đơn chưa gắn kỳ theo ngày hóa đơn.
         const periodDates = await scoped.paymentPeriod.findMany({ where: { contractId: contract.id }, select: { id: true, toDate: true } });
         const dateOf = new Map<string, string>([...periodDates.map((p) => [p.id, isoDay(p.toDate)] as const), ...ledger.invoices.map((i) => [i.id, isoDay(i.date)] as const)]);

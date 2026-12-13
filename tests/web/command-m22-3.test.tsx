@@ -144,7 +144,7 @@ describe('M22-3: hàm thuần', () => {
     expect(s.tienDoDo.at(-1)).toBe(1);
     expect(s.tienDoVang.at(-2)).toBe(1);
     expect(s.chiPhiNguyCo.at(-1)).toBe(1);
-    expect(s.tienDoDo.reduce((a, b) => a + b, 0)).toBe(1);
+    expect(s.tienDoDo.reduce<number>((a, b) => a + (b ?? 0), 0)).toBe(1); // Issue #52 mục 06: tuần chưa chụp là null
     expect(s.coChiPhi).toBe(true);
     expect(s.soTuanCoChup).toBe(2);
   });
