@@ -62,7 +62,12 @@ export function WorkAssignPage() {
   const dismiss = (id: string | null) => {
     if (id) void api.post(`/cong-viec/soan-tu-loi-noi/${id}/bo-qua`, {}).catch(() => undefined);
   };
-  const touch = (name: DraftFieldName) => setAiFields((rows) => rows.filter((row) => row !== name));
+  // GY-0002: người giao tự sửa ô thì bỏ cả nhãn "AI điền" lẫn ghi chú mơ hồ của ô đó (ví dụ "Chưa rõ hạn." khi câu nói không có ngày) —
+  // trước đây ghi chú vẫn nằm dưới ô Hạn sau khi đã chọn ngày bằng tay, trông như chưa chọn được.
+  const touch = (name: DraftFieldName) => {
+    setAiFields((rows) => rows.filter((row) => row !== name));
+    setUnclear((rows) => rows.filter((row) => row.truong !== name));
+  };
   const applyResponse = (res: DraftResponse) => {
     if (pendingDraft.current && pendingDraft.current !== res.deXuatId) dismiss(pendingDraft.current);
     pendingDraft.current = res.deXuatId;

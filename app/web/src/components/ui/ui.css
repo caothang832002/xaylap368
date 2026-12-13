@@ -910,6 +910,11 @@ span.ui-o-goi-y {
   flex: 0 1 240px;
 }
 
+/* GY-0001: hàng nút lồng trong hàng nút (ví dụ Trao đổi, Họp nhanh ở đầu trang công việc) không thêm lề trên/dưới — nếu không, nút lệch hàng. */
+.ui-thanh > .ui-thanh {
+  margin: 0;
+}
+
 .ui-thanh > strong,
 .ui-thanh > a:not(.ui-nut) {
   align-self: center;
