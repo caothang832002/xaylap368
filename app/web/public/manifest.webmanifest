@@ -13,7 +13,7 @@
     { "name": "Dự án", "short_name": "Dự án", "url": "/#/du-an", "description": "Mở danh sách dự án để chấm công, nghiệm thu, đề xuất vật tư" }
   ],
   "background_color": "#f4f6f9",
-  "theme_color": "#0b3d91",
+  "theme_color": "#12302c",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }

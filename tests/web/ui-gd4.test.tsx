@@ -95,19 +95,20 @@ afterEach(() => {
 });
 
 describe('GD-4: bảng màu, nền, thanh menu, thẻ, bo góc, bóng, khoảng cách (docs/60 mục 15)', () => {
-  it('nền nội dung xám tím rất nhạt, màu nhấn chính tím – xanh dương, menu xanh đen đậm và khối chọn xanh thép chữ trắng (GD-12)', () => {
+  it('nền nội dung kem rất nhạt, màu nhấn chính xanh lá đậm, menu xanh lá đen đậm (GD-17, docs/60 mục 15.11)', () => {
     const [nr, ng, nb] = hexRgb(tokenFrom(lightBlock, 'nen'));
     expect(nr).toBeGreaterThanOrEqual(238);
-    expect(nb).toBeGreaterThan(ng); // sắc xám tím nhẹ
-    expect(nb).toBeGreaterThan(nr);
+    expect(nb).toBeLessThan(ng); // sắc kem ấm: xanh dương thấp hơn hai kênh còn lại
+    expect(nb).toBeLessThan(nr);
 
     const [pr, pg, pb] = hexRgb(tokenFrom(lightBlock, 'mau-chinh'));
-    expect(pb).toBeGreaterThan(pr); // sắc tím – xanh dương
-    expect(pb).toBeGreaterThan(pg);
+    expect(pg).toBeGreaterThan(pr); // sắc xanh lá
+    expect(pg).toBeGreaterThan(pb);
 
     const [mr, mg, mb] = hexRgb(tokenFrom(lightBlock, 'menu-nen'));
-    expect(mr).toBeLessThan(30); // nền menu xanh đen đậm
-    expect(mg).toBeLessThan(35);
+    expect(mr).toBeLessThan(30); // nền menu xanh lá đen đậm
+    expect(mg).toBeLessThan(60);
+    expect(mg).toBeGreaterThan(mr);
     expect(mb).toBeGreaterThan(mr);
 
     const [ar, ag, ab] = hexRgb(tokenFrom(lightBlock, 'menu-chon-nen'));

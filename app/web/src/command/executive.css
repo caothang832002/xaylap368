@@ -1,0 +1,46 @@
+/* GD-17: khối đầu trang Điều hành theo bản mẫu V2. Chỉ dùng biến thiết kế của theme.css. */
+.dh-dai { position: relative; overflow: hidden; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); gap: var(--kc-5);
+  padding: var(--kc-5) var(--khung-dem); margin-bottom: var(--kc-4); border: 1px solid var(--vien); border-radius: var(--bo-goc-lon);
+  background: linear-gradient(100deg, var(--mau-chinh-nhat), var(--be-mat) 70%); }
+.dh-so-lon { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--kc-1); min-width: 0; }
+.dh-so-lon + .dh-so-lon { border-left: 1px solid var(--vien); padding-left: var(--kc-5); }
+.dh-nhan { color: var(--chu-phu); font-size: var(--co-chu-nho); font-weight: 500; }
+.dh-so-lon strong { font-size: clamp(26px, 2.6vw, 40px); line-height: 1.15; letter-spacing: -0.5px; color: var(--chu); overflow-wrap: anywhere; }
+.dh-so-lon strong.dh-canh-bao { color: var(--loi); }
+.dh-ghi-chu { color: var(--chu-phu); font-size: var(--co-chu-nho); }
+.dh-cau { position: absolute; right: 0; bottom: 0; height: 100%; width: 36%; pointer-events: none; }
+.dh-cau-mat-troi { fill: var(--mau-nhan); }
+.dh-cau-nui { fill: var(--mau-chinh-sang); opacity: 0.22; }
+.dh-cau-nui-gan { fill: var(--mau-chinh); opacity: 0.3; }
+.dh-cau-day path { stroke: var(--mau-chinh); stroke-width: 1; opacity: 0.6; fill: none; }
+.dh-cau-tru, .dh-cau-mat { fill: var(--mau-chinh-dam); }
+.dh-hang { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: var(--kc-4); border: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon); background: var(--be-mat); box-shadow: var(--bong-nhe); }
+.dh-o { display: flex; flex-direction: column; gap: 2px; padding: var(--kc-4) var(--the-dem); color: inherit; text-decoration: none; min-width: 0; min-height: var(--vung-bam); }
+.dh-o + .dh-o { border-left: 1px solid var(--vien); }
+.dh-o:hover { background: var(--be-mat-phu); }
+.dh-o strong { font-size: var(--co-so-lieu); line-height: 1.2; overflow-wrap: anywhere; }
+.dh-bang { list-style: none; margin: var(--kc-3) 0 0; padding: 0; }
+.dh-bang li + li { border-top: 1px solid var(--vien); }
+.dh-bang a { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto 18px; align-items: center; gap: var(--kc-4);
+  padding: var(--kc-3) 0; min-height: var(--vung-bam); color: inherit; text-decoration: none; }
+.dh-bang a:hover { background: var(--be-mat-phu); }
+.dh-ten { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.dh-tien-do { color: var(--chu-phu); white-space: nowrap; }
+.dh-tien-do strong { color: var(--chu); }
+@media (max-width: 900px) {
+  .dh-dai { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--kc-3); padding: var(--kc-4) var(--kc-4) 96px; }
+  .dh-so-lon:first-child { grid-column: 1 / -1; }
+  .dh-so-lon + .dh-so-lon { border-left: none; padding-left: 0; }
+  .dh-so-lon:last-of-type { border-left: 1px solid var(--vien); padding-left: var(--kc-3); }
+  .dh-cau { width: 100%; height: 96px; opacity: 0.9; }
+  .dh-hang { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dh-o + .dh-o { border-left: none; }
+  .dh-o { border-top: 1px solid var(--vien); }
+  .dh-o:nth-child(-n + 2) { border-top: none; }
+  .dh-o:nth-child(even) { border-left: 1px solid var(--vien); }
+  .dh-o:last-child { grid-column: 1 / -1; }
+  .dh-bang a { grid-template-columns: minmax(0, 1fr) auto; }
+  .dh-bang a > svg { display: none; }
+  .dh-tien-do { grid-column: 1; }
+}

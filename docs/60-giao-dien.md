@@ -208,3 +208,15 @@ Bổ sung 08/12/2026 (GD-12b): các nhóm ở thanh menu trái (Chung, Công vi�
 - Chế độ tối xanh đêm: nền `#070d1a`, thẻ `#0e1829` có lớp sáng mờ phía trên như kính, nền trang có quầng xanh rất nhẹ; nút chính có viền sáng và vầng sáng.
 - Nút bo tròn hẳn, nút chính có vầng sáng theo màu chính; thẻ bo 20px, hộp thoại 24px, ô nhập 12px; rê chuột nhấc nhẹ 1–2px; trang và hộp thoại hiện ra mượt. Tắt toàn bộ chuyển động khi máy đặt giảm chuyển động.
 - Màu đèn giao thông GD-15 và các cặp tương phản WCAG AA giữ nguyên. Kiểu nằm ở `app/web/src/ux/gd16.css`, nạp sau cùng.
+
+### 15.11 Tông xanh lá và khối đầu trang Điều hành theo bản mẫu V2 (việc GD-17, 13/12/2026)
+
+Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây lắp 368 V2" (13/12/2026) và quyết định giữ tông xanh lá của bản mẫu cho cả sản phẩm.
+
+- **Bảng màu** (`app/web/src/theme.css`): màu chính xanh lá đậm `#14594d`, nền kem `#f3f3ee`, thanh menu `#12302c`, màu nhấn cam `#f28c4b`; chế độ tối dùng xanh ngọc `#4fc3a6` trên nền `#0b1614`. Màu ngữ nghĩa (đạt, chờ, lỗi) giữ nguyên. Vì màu chính đã là xanh lá, màu biểu đồ thứ hai đổi sang xanh dương và màu thứ bảy sang hồng đậm để các dãy còn phân biệt được. Mọi cặp chữ/nền vẫn được `tests/web/ui.test.tsx`, `ui-gd4`, `theme-gd16` soát tương phản WCAG AA.
+- **Khối đầu trang Điều hành** (`app/web/src/command/ExecutiveSummary.tsx`, `executive.css`), chỉ hiện khi xem "Tất cả dự án của tôi" và người xem có quyền xem Tổng quan:
+  - Dải ba số lớn có hình cây cầu: giá trị hợp đồng phần 368, số dự án có bản tiến độ đang dùng, số dự án thực tế thấp hơn kế hoạch.
+  - Hàng năm số: đã thu, còn phải thu, phải thu quá hạn, mốc hợp đồng quá hạn, nhật ký chờ xác nhận.
+  - Bảng "Thấp hơn kế hoạch": thực tế / kế hoạch và độ lệch (điểm %), lệch nhiều nhất lên trước, ghi rõ "Hiện 5 trong N".
+- **Nguồn số:** nguyên từ `/tong-quan` (TQ-1 docs/46; M12-7d docs/48 mục 10). Giao diện không cộng tiền, không đặt ngưỡng "chậm tiến độ" (bản mẫu dùng ngưỡng 5 và 10 điểm %; ngưỡng của 368 nếu cần phải là cấu hình phía máy chủ — chưa làm). Số bị che hiện "không được xem".
+- **Chưa đưa vào từ bản mẫu:** thanh menu ngang trên cùng (phần mềm giữ menu trái vì có hơn một trăm chức năng), biểu đồ sản lượng và vòng tình trạng (đã có ở trang Tổng quan), các ô "An toàn", "Chờ duyệt", "Hạn trong 7 ngày" (chưa có số gộp toàn công ty do máy chủ tính).
