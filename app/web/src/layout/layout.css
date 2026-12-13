@@ -908,3 +908,18 @@ a.bo-cuc-menu-muc.active:hover {
   font-weight: 700;
   color: var(--chu);
 }
+/* GD-18 (docs/60 mục 15.12): nút ghim ở menu chỉ hiện khi rê chuột, khi dùng bàn phím tới, hoặc khi mục đã ghim.
+   Màn hình chạm (không có rê chuột) vẫn hiện sẵn để bấm được. */
+@media (hover: hover) {
+  .bo-cuc-menu-nhom li .bo-cuc-nut-bieu-tuong { opacity: 0; transition: opacity 120ms; }
+  .bo-cuc-menu-nhom li:hover .bo-cuc-nut-bieu-tuong,
+  .bo-cuc-menu-nhom li:focus-within .bo-cuc-nut-bieu-tuong,
+  .bo-cuc-menu-nhom li .bo-cuc-nut-bieu-tuong[aria-pressed='true'] { opacity: 1; }
+}
+/* GD-18: điện thoại — hàng trên chỉ còn tên dự án và các nút; trạng thái đồng bộ xuống hàng dưới cạnh ô tìm, đèn sức khỏe ẩn
+   (trang dự án vẫn có), để thanh trên không vỡ thành ba hàng. */
+@media (max-width: 900px) {
+  .bo-cuc-thanh-tren .bo-cuc-dong-bo { order: 5; }
+  .bo-cuc-thanh-tren .bo-cuc-tim { order: 6; flex: 1 1 calc(100% - 210px); min-width: 0; }
+  .bo-cuc-thanh-tren a.ui-chon-du-an-den { display: none; }
+}

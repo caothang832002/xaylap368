@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { Me } from '../components/common';
-import { ButtonLink, Card } from '../components/ui';
+import { ButtonLink, Card, HealthDot } from '../components/ui';
 import { formatMoney } from '../format';
 import { href } from '../router';
 import { loadProjectHealth, type ProjectHealthRow } from '../projects/health-model';
@@ -85,10 +85,14 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
         {red.length === 0 ? (
           <p>Không có công trình đèn đỏ trong các dự án bạn xem được.</p>
         ) : (
-          <ul className="ui-ds-gon" aria-label="Công trình đèn đỏ">
+          <ul className="vt-den-do" aria-label="Công trình đèn đỏ">
             {red.map((row) => (
               <li key={row.duAnId}>
-                <a href={href(`du-an/${row.duAnId}`)}>{row.ma} — {row.ten}</a>
+                <a href={href(`du-an/${row.duAnId}`)}>
+                  <HealthDot mau="DO" compact label="Đèn" />
+                  <strong>{row.ten}</strong>
+                  <span className="ui-chu-phu ui-chu-nho">{row.ma}</span>
+                </a>
               </li>
             ))}
           </ul>

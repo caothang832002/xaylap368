@@ -300,9 +300,9 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           </label>
           {!external && <SyncStatus ownerId={ownerId} />}
           {projectId && lights.get(projectId) && (
-            <span className="ui-chon-du-an-den">
+            <a className="ui-chon-du-an-den" href={href(`du-an/${projectId}`)}>
               <HealthDot mau={lights.get(projectId)!.tong.mau} compact label="Sức khỏe dự án đang chọn" />
-            </span>
+            </a>
           )}
           <GlobalSearch projects={projects} projectId={projectId} items={items} go={go} />
           {!external && (
@@ -351,7 +351,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
 
         <main className="khung bo-cuc-noi-dung">
           <WorkingProjectContext.Provider value={projectId}>
-            <Onboarding me={me} />
+            {/* GD-18: thẻ làm quen chỉ hiện ở trang Hôm nay, không đẩy nội dung các trang khác xuống. */}
+            {route.page === 'hom-nay' && <Onboarding me={me} />}
             {children}
           </WorkingProjectContext.Provider>
         </main>

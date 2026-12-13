@@ -220,3 +220,13 @@ Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây
   - Bảng "Cần xử lý về tiến độ": thực tế / kế hoạch, độ lệch (điểm %) và nhãn "Chậm tiến độ" hoặc "Cần chú ý"; đỏ trước vàng, ghi rõ "Hiện 5 trong N".
 - **Nguồn số:** nguyên từ `/tong-quan` (TQ-1 docs/46; M12-7d docs/48 mục 10). Giao diện không cộng tiền và không đặt ngưỡng: "chậm tiến độ" là đèn tiến độ đỏ, "cần chú ý" là đèn vàng, do máy chủ so với ngưỡng 368 cấu hình ở `denSucKhoeDuAn` (GD-15, mục 15.9; mặc định 5 và 10 điểm %, trùng bản mẫu). Máy chủ cũ chưa trả đèn thì bảng lùi về "Thấp hơn kế hoạch" không gắn nhãn. Số bị che hiện "không được xem".
 - **Chưa đưa vào từ bản mẫu:** thanh menu ngang trên cùng (phần mềm giữ menu trái vì có hơn một trăm chức năng), biểu đồ sản lượng và vòng tình trạng (đã có ở trang Tổng quan), ô "Hạn trong 7 ngày" (hàng "Việc đỏ, việc vàng" ngay bên dưới đã cho số việc quá hạn và sắp đến hạn).
+
+### 15.12 Gọn giao diện sau khi rà hai trang Điều hành và Hôm nay (việc GD-18, 13/12/2026)
+
+- **Điều hành không còn dài theo số việc:** khối "Việc cần xử lý" hiện sẵn 10 việc đầu bảng, nút "Xem thêm N việc" mở phần còn lại; quy tắc xếp hạng gấp vào mục "Cách xếp hạng". Bỏ câu ghi chú "Điều hành vẫn mở ở trang này".
+- **Thẻ "Làm quen với phần mềm" chỉ hiện ở trang Hôm nay**, không đẩy nội dung các trang khác xuống.
+- **Thanh trên cùng:** đèn sức khỏe của dự án đang chọn là đường dẫn mở dự án, rê chuột hiện lời giải thích (thanh trên không đủ chỗ cho chữ hiện sẵn). Điện thoại: trạng thái đồng bộ xuống hàng dưới cạnh ô tìm, đèn ẩn, thanh còn hai hàng.
+- **Menu trái:** nút ghim chỉ hiện khi rê chuột, khi dùng bàn phím tới hoặc khi mục đã ghim; màn hình chạm vẫn hiện sẵn.
+- **Hôm nay của giám đốc:** công trình đèn đỏ thành lưới thẻ có đèn, tên và mã.
+- **Đầu trang:** ô chọn và nút ở đầu trang thẳng hàng theo cạnh dưới (áp cho mọi trang dùng `PageHeader`).
+- Chỉ đổi cách trình bày; không đổi số liệu, quyền hay luồng nghiệp vụ. Bài kiểm thử: `tests/web/gon-giao-dien-gd18.test.tsx`.

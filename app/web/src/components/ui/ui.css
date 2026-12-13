@@ -3981,3 +3981,5 @@ button.ui-bieu-do-vanh-muc:hover,
     fill: var(--chu);
   }
 }
+/* GD-18: nút và ô chọn ở đầu trang thẳng hàng theo cạnh dưới (ô chọn có nhãn phía trên). */
+.ui-dau-trang-nut { align-items: flex-end; }

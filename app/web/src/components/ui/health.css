@@ -104,3 +104,12 @@
   display: inline-flex;
   margin-left: 4px;
 }
+/* GD-18 (docs/60 mục 15.12): đèn sức khỏe của dự án đang chọn bấm được (mở dự án), rê chuột hiện lời giải thích. */
+a.ui-chon-du-an-den { text-decoration: none; color: inherit; align-items: center; white-space: nowrap; }
+/* GD-18: danh sách công trình đèn đỏ ở trang Hôm nay của giám đốc. */
+.vt-den-do { list-style: none; margin: var(--kc-3) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--kc-2); }
+.vt-den-do a { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--kc-3); align-items: center; padding: var(--kc-3) var(--kc-4);
+  min-height: var(--vung-bam); border: 1px solid var(--vien); border-radius: var(--bo-goc); background: var(--be-mat-phu); color: inherit; text-decoration: none; }
+.vt-den-do a:hover { border-color: var(--vien-dam); background: var(--be-mat); }
+.vt-den-do a strong { overflow-wrap: anywhere; }
+.vt-den-do a .ui-chu-nho { grid-column: 2; }

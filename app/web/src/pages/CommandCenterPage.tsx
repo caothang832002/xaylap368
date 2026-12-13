@@ -23,7 +23,6 @@ import {
   tomorrowVn, trendSeries, type AttentionList, type AttentionView, type CostRow, type ForecastView, type ScheduleRow, type TrendView,
 } from '../command/model';
 import { sourcePath } from '../reminders/model';
-import { MergedNotice } from '../ux/MergedNotice';
 import { href } from '../router';
 import { AssistantButton } from '../assistant/AssistantShell';
 import { ExecutiveSummary } from '../command/ExecutiveSummary';
@@ -95,22 +94,38 @@ function AttentionCard({ item, projectName, onChanged, onHide }: { item: Attenti
   );
 }
 
+/** Số việc hiện sẵn ở khối "Việc cần xử lý" (độ dài danh sách trên màn hình, không phải ngưỡng nghiệp vụ). */
+export const ATTENTION_FIRST = 10;
+
 function AttentionBlock({ list, projectName, reload }: { list: AttentionList; projectName: (id: string | null) => string; reload: () => void }) {
   const [hiding, setHiding] = useState<AttentionView | null>(null);
+  // GD-18 (docs/60 mục 15.12): trang không kéo dài theo số việc — hiện ATTENTION_FIRST việc đầu bảng, bấm mới mở hết.
+  const [all, setAll] = useState(false);
   const t = list.tongHop;
+  const shown = all ? list.viec : list.viec.slice(0, ATTENTION_FIRST);
   return (
     <Card title={`Việc cần xử lý (${t.tong}: ${t.do} đỏ, ${t.vang} vàng)`}>
-      <p className="ui-chu-phu">Xếp hạng: {list.quyTacXepHang}</p>
+      <details className="ui-chu-phu">
+        <summary>Cách xếp hạng</summary>
+        <p>Xếp hạng: {list.quyTacXepHang}</p>
+      </details>
       {t.tong > list.viec.length && <p className="ui-chu-phu">Đang hiện {list.viec.length} việc đầu bảng (tối đa {t.hienToiDa} theo cấu hình).</p>}
       {t.dangAn > 0 && <p className="ui-chu-phu">{t.dangAn} việc đang ẩn tạm — sẽ hiện lại đúng ngày đã chọn hoặc khi mức nặng lên.</p>}
       {list.viec.length === 0 ? (
         <EmptyState title="Không có việc nào cần xử lý." hint="Hạn quá hoặc sắp đến, tiến độ và chi phí vượt, công nợ quá hạn, chứng từ chờ duyệt sẽ hiện ở đây." />
       ) : (
         <ul className="ui-ds-the" aria-label="Việc cần xử lý">
-          {list.viec.map((item) => (
+          {shown.map((item) => (
             <AttentionCard key={item.khoa} item={item} projectName={projectName} onChanged={reload} onHide={() => setHiding(item)} />
           ))}
         </ul>
+      )}
+      {list.viec.length > ATTENTION_FIRST && (
+        <div className="ui-hanh-dong">
+          <Button variant="phu" onClick={() => setAll(!all)} aria-expanded={all}>
+            {all ? `Thu gọn, chỉ hiện ${ATTENTION_FIRST} việc đầu` : `Xem thêm ${list.viec.length - ATTENTION_FIRST} việc`}
+          </Button>
+        </div>
       )}
       {hiding && (
         <HideDialog
@@ -272,7 +287,6 @@ export function CommandCenterPage() {
           </>
         }
       />
-      <MergedNotice name="Điều hành" />
       {/* GD-17: khối đầu trang theo bản mẫu V2; chỉ hiện khi xem toàn công ty. */}
       {!duAnId && <ExecutiveSummary />}
       <HeadlineRow label="Bốn chỉ số chính">
