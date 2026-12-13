@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-13T15:26:05.759Z",
+  "xuatLuc": "2026-12-13T15:41:06.904Z",
   "soPhieu": 2,
   "canTraLoi": [],
   "phieu": [
@@ -11,7 +11,7 @@
     },
     {
       "ma": "GY-0002",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
     }
