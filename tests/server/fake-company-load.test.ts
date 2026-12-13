@@ -8,8 +8,9 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { closedMoneyProjects, closedMoneyReference, closedSubcontractProjects, supplierProjects, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { employeeUnitCode, closedMoneyProjects, closedMoneyReference, closedSubcontractProjects, supplierProjects, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
+import { loadTemplates } from '../../app/server/src/config-templates/template-schema.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -62,8 +63,11 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units.slice(base + changes.length + field.length, base + changes.length + field.length + lots.length)).toEqual(lots);
     // GD-10b: chi trả thầu phụ của dự án đã đóng có hợp đồng giao thầu, nối sau cùng.
     const closedSubs = closedSubcontractProjects(data).map((p: Json) => `chi-thau-phu:${p.ma}`);
-    expect(units.slice(base + changes.length + field.length + lots.length)).toEqual(closedSubs);
-    expect(units).toHaveLength(base + changes.length + field.length + lots.length + closedSubs.length);
+    const after = base + changes.length + field.length + lots.length;
+    expect(units.slice(after, after + closedSubs.length)).toEqual(closedSubs);
+    // GY-0002b: cây đơn vị và nhân viên giả lập thuộc đơn vị, nối sau cùng.
+    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi']);
+    expect(units).toHaveLength(after + closedSubs.length + 1);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -73,6 +77,18 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(companyBudgetMs('45')).toBe(45_000);
     expect(() => companyBudgetMs('ba phút')).toThrow(/SEED_CONG_TY_GIAY/);
     expect(() => companyBudgetMs('-1')).toThrow(/SEED_CONG_TY_GIAY/);
+  });
+});
+
+describe('GY-0002b (docs/66 mục 1; docs/67 mục 3.2): bảng ánh xạ nhân viên giả lập → đơn vị là cấu hình trong tệp dữ liệu', () => {
+  it('GY-0002b: mọi nhân viên giả lập có đơn vị, và đơn vị đó có trong phần toChuc của mẫu cấu hình', () => {
+    const template = loadTemplates().find((x) => x.ma === data.donVi.mauToChuc)!;
+    const codes = new Set(template.toChuc!.map((u) => u.ma));
+    for (const e of data.nhanVien) expect(codes.has(employeeUnitCode(data, e))).toBe(true);
+    // Có người ở cả phòng ban, khu vực và đội (thẻ người không còn trống tên đơn vị).
+    const used = new Set(data.nhanVien.map((e: Json) => employeeUnitCode(data, e)));
+    for (const code of ['PTH', 'PTC', 'BDH-NAM', 'BDH-BAC', 'DOI01', 'DOI10']) expect(used.has(code)).toBe(true);
+    expect(() => employeeUnitCode({ donVi: { theoPhongBan: {} } }, { ma: 'X', phongBan: 'LA' })).toThrow(/chưa ánh xạ/);
   });
 });
 
@@ -463,6 +479,34 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     }
   });
 
+  it('GY-0002b: cây đơn vị theo mẫu cấu hình; mỗi nhân viên giả lập có đơn vị, nối tài khoản cùng mã; /cong-viec/nguoi?donViId= lọc đúng', async () => {
+    const db = t.prisma;
+    const template = loadTemplates().find((x) => x.ma === data.donVi.mauToChuc)!;
+    const d06 = await db.orgUnit.findUniqueOrThrow({ where: { code: `DOI06${suffix}` }, include: { parent: true } });
+    expect(d06.type).toBe('DOI_THI_CONG');
+    expect(d06.parent?.code).toBe(`BDH-BAC${suffix}`);
+    const own = template.toChuc!.filter((u) => u.loai !== 'PHAP_NHAN').map((u) => `${u.ma}${suffix}`);
+    expect(await db.orgUnit.count({ where: { code: { in: own } } })).toBe(own.length);
+
+    const employees = await db.employee.findMany({ where: { code: { in: data.nhanVien.map((e: Json) => `${e.ma}${suffix}`) } }, include: { orgUnit: true, user: true } });
+    expect(employees).toHaveLength(data.nhanVien.length);
+    for (const e of data.nhanVien) {
+      const row = employees.find((x) => x.code === `${e.ma}${suffix}`)!;
+      const unit = employeeUnitCode(data, e);
+      if (unit === 'CTY368') expect(row.orgUnit.type).toBe('PHAP_NHAN');
+      else expect(row.orgUnit.code).toBe(`${unit}${suffix}`);
+      const account = data.nguoiDung.find((u: Json) => u.maNhanVien === e.ma && !u.taiKhoanNgoai);
+      expect(row.user?.username ?? null).toBe(account ? `${account.tenDangNhap}${suffix}` : null);
+    }
+
+    // Ô Đơn vị khi giao việc: lọc theo đơn vị chỉ ra người của đơn vị đó, thẻ người có tên đơn vị.
+    const teamUsers = employees.filter((x) => x.orgUnitId === d06.id && x.userId);
+    expect(teamUsers.length).toBeGreaterThan(0);
+    const people = (await client.call('GET', `/cong-viec/nguoi?donViId=${d06.id}`, {}, adminToken)) as { id: string; donViId: string | null; tenDonVi: string | null }[];
+    expect(people.map((p) => p.id).sort()).toEqual(teamUsers.map((x) => x.userId!).sort());
+    expect(people.every((p) => p.donViId === d06.id && p.tenDonVi === d06.name)).toBe(true);
+  });
+
   it('GL-3: chạy lại không nhân đôi — đã nạp đủ thì bỏ qua ngay; mất dấu tiến độ thì danh mục bỏ qua mã đã có, dự án đã có ghi "dở dang" và không nạp lại', async () => {
     // Chỉ đếm dữ liệu của lần nạp này (các tệp kiểm thử khác chạy song song trên cùng cơ sở dữ liệu).
     const mine = { endsWith: suffix };
@@ -485,6 +529,9 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
         t.prisma.project.findMany({ where: { code: mine }, select: { id: true } }).then((ps) => t.prisma.materialRequisition.count({ where: { projectId: { in: ps.map((x) => x.id) } } })),
         t.prisma.project.findMany({ where: { code: mine }, select: { id: true } }).then((ps) => t.prisma.schedule.count({ where: { projectId: { in: ps.map((x) => x.id) } } })),
         t.prisma.project.findMany({ where: { code: mine }, select: { id: true } }).then((ps) => t.prisma.scheduleImport.count({ where: { projectId: { in: ps.map((x) => x.id) } } })),
+        // GY-0002b: chạy lại không nhân đôi đơn vị, nhân viên.
+        t.prisma.orgUnit.count({ where: { code: mine } }),
+        t.prisma.employee.count({ where: { code: mine } }),
       ]);
     const before = await count();
     const again = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 180_000 }, store);
@@ -498,7 +545,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     let last = first;
     for (let i = 0; i < 30 && !last.xong; i++) last = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 0 }, lost);
     expect(last.xong).toBe(true);
-    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan']);
+    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan', 'to-chuc:don-vi']);
     expect(lost.value!.dangDo).toEqual(
       companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:')),
     );
