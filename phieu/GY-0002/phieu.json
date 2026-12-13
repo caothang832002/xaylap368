@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0002",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Một số lỗi khi giao việc",
+  "noiDung": "1. Phần Hạn thì chưa chọn tay được sau khi nói vào nếu không nhắc ngày tháng.\r\n2. NGười thực hiện thì chỉ chọn được 1 người với 1 vai trò, có những việc cần giao cho nhiều người cùng làm, phối hợp hoặc theo dõi.\r\n3. Hình như bên 368 đã gửi sơ đồ tổ chức công ty rồi thì phần mềm nếu chưa có thì bổ sung theo đúng thế. Phần đơn vị hiện nay chỉ có mức Mọi đơn vị chứ chưa chọn riêng được",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Quản trị hệ thống",
+    "vaiTro": [
+      "QUAN_TRI"
+    ]
+  },
+  "nguCanh": {
+    "trang": "cong-viec/giao",
+    "duongDan": "https://368.bonben.us/#/cong-viec/giao?duAnId=b7ddcfd1-de08-48ef-88f3-180d1c8ffdc2&tieuDe=Giao+k%E1%BA%BF+to%C3%A1n+%C4%91%C3%B4n+%C4%91%E1%BB%91c+thu+%28ho%E1%BA%B7c+l%C3%AAn+k%E1%BA%BF+ho%E1%BA%A1ch+tr%E1%BA%A3%29+kho%E1%BA%A3n+n%C3%A0y%3A+H%E1%BA%A1n+thanh+to%C3%A1n%3A+C%C3%B2n+ph%E1%BA%A3i+thu+9.019.903.806+%C4%91%E1%BB%93ng+%E2%80%94+h%E1%BB%A3p+%C4%91%E1%BB%93ng+15%2F2024%2FH%C4%90XD-GLC%2C+K%E1%BB%B3+thanh+to%C3%A1n+2+%28g%E1%BB%ADi+h%E1%BB%93+s%C6%A1+05%2F10%2F2026%29&han=2026-12-16&dieuHanh=THANH_TOAN%3A999e994c-ad80-4196-b3cc-1e9874cf56be",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1901x948",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-13T12:18:59.571Z",
+  "hanTraLoi": "2026-12-15T01:00:00.000Z",
+  "hanSua": "2026-12-25T01:00:00.000Z",
+  "tep": [
+    {
+      "ten": "chup-man-hinh-1797164331047.png",
+      "loai": "image/png",
+      "kichThuoc": 1392419,
+      "tep": "tep/6c08005c-chup-man-hinh-1797164331047.png"
+    }
+  ],
+  "tin": []
+}

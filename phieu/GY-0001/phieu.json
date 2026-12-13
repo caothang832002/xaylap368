@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0001",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "ô không cùng hàng",
+  "noiDung": "Có mấy nút không thẳng hàng với nhau",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Quản trị hệ thống",
+    "vaiTro": [
+      "QUAN_TRI"
+    ]
+  },
+  "nguCanh": {
+    "trang": "cong-viec/3910efa3-80bf-4828-91e9-b6551ab6ea13",
+    "duongDan": "https://368.bonben.us/#/cong-viec/3910efa3-80bf-4828-91e9-b6551ab6ea13",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1901x948",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-13T12:12:41.572Z",
+  "hanTraLoi": "2026-12-15T01:00:00.000Z",
+  "hanSua": "2026-12-25T01:00:00.000Z",
+  "tep": [
+    {
+      "ten": "chup-man-hinh-1797163920788.png",
+      "loai": "image/png",
+      "kichThuoc": 1162251,
+      "tep": "tep/d45c32d7-chup-man-hinh-1797163920788.png"
+    }
+  ],
+  "tin": []
+}
