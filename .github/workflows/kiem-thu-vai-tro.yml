@@ -1,0 +1,130 @@
+# Kiểm thử tự động theo vai trò (docs/60 mục 15.15): 27 vai trò, 60 tài khoản giả lập, máy tính và điện thoại.
+# Chạy sau mỗi lần đưa mã lên main, mỗi Pull Request, và chạy tay được (Actions → "Kiểm thử vai trò" → Run workflow).
+#
+# Môi trường kiểm thử riêng, dựng mới mỗi lần chạy ngay trong máy GitHub: PostgreSQL trống, nạp bộ dữ liệu giả lập
+# (data/gia-lap), máy chủ và giao diện chạy ở 127.0.0.1. Không nối tới máy demo hay máy thật nào.
+#
+# Mật khẩu của các tài khoản giả lập:
+# - Có bí mật XL368_E2E_MAT_KHAU trong Settings → Secrets → Actions thì dùng bí mật đó.
+# - Không có (mặc định, và với Pull Request từ kho khác) thì sinh ngẫu nhiên cho từng lần chạy.
+# Mật khẩu được che trong nhật ký (::add-mask::), chỉ truyền qua biến môi trường, không ghi vào báo cáo; bước cuối quét
+# toàn bộ báo cáo, thấy mật khẩu thì xóa tệp đó và báo lỗi.
+#
+# Kết quả: tệp đính kèm "bao-cao-vai-tro-<commit>" (báo cáo tổng hợp, chi tiết từng vai trò dạng JSON, ảnh chụp lỗi,
+# báo cáo HTML của Playwright) và bảng tóm tắt ở trang của lần chạy.
+name: Kiểm thử vai trò
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiem-thu-vai-tro-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vai-tro:
+    name: 27 vai trò, máy tính và điện thoại
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # Cơ sở dữ liệu chỉ dùng cho lần chạy này, không chứa dữ liệu thật.
+      DATABASE_URL: postgresql://xaylap368:matkhau_thu_nghiem@127.0.0.1:5432/xaylap368_vai_tro
+      E2E_BASE_URL: http://127.0.0.1:4173
+      E2E_THU_MUC_BAO_CAO: bao-cao-e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Tạo mật khẩu và khóa phiên cho lần chạy
+        env:
+          BI_MAT_MAT_KHAU: ${{ secrets.XL368_E2E_MAT_KHAU }}
+        run: |
+          MK="$BI_MAT_MAT_KHAU"
+          if [ -z "$MK" ]; then MK="$(openssl rand -hex 24)"; fi
+          KHOA="$(openssl rand -hex 32)"
+          echo "::add-mask::$MK"
+          echo "::add-mask::$KHOA"
+          {
+            echo "E2E_MAT_KHAU=$MK"
+            echo "AUTH_SECRET=$KHOA"
+          } >> "$GITHUB_ENV"
+
+      - name: Build máy chủ và giao diện
+        run: npm run build
+
+      - name: Khởi động cơ sở dữ liệu kiểm thử
+        run: |
+          docker run -d --name pg-vai-tro \
+            -e POSTGRES_USER=xaylap368 \
+            -e POSTGRES_PASSWORD=matkhau_thu_nghiem \
+            -e POSTGRES_DB=xaylap368_vai_tro \
+            -p 5432:5432 \
+            --health-cmd "pg_isready -h 127.0.0.1 -U xaylap368 -d xaylap368_vai_tro" \
+            --health-interval 2s --health-timeout 2s --health-retries 30 \
+            postgres:16-alpine
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' pg-vai-tro)" = "healthy" ] && exit 0
+            sleep 2
+          done
+          docker logs pg-vai-tro || true
+          echo "PostgreSQL không sẵn sàng."
+          exit 1
+
+      - name: Áp dụng migration
+        run: npm run db:deploy -w app/server
+
+      - name: Nạp bộ dữ liệu giả lập (60 tài khoản, 20 dự án)
+        env:
+          # Nạp hết bộ công ty trong một lần (mặc định nạp từng phần có giới hạn thời gian).
+          SEED_CONG_TY_GIAY: '3600'
+        run: SEED_PASSWORD="$E2E_MAT_KHAU" node app/server/dist/seed/cli.js > "$RUNNER_TEMP/nap-du-lieu.log" 2>&1 || { tail -50 "$RUNNER_TEMP/nap-du-lieu.log"; exit 1; }
+
+      - name: Chạy máy chủ và giao diện của môi trường kiểm thử
+        run: |
+          (PORT=3000 node app/server/dist/main.js > "$RUNNER_TEMP/may-chu.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/api/suc-khoe > /dev/null && break; sleep 1; done
+          (cd app/web && API_URL=http://127.0.0.1:3000 npx vite preview --port 4173 --strictPort --host 127.0.0.1 > "$RUNNER_TEMP/giao-dien.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4173/api/suc-khoe > /dev/null && exit 0; sleep 1; done
+          tail -30 "$RUNNER_TEMP/may-chu.log"; tail -30 "$RUNNER_TEMP/giao-dien.log"
+          echo "Môi trường kiểm thử không lên."
+          exit 1
+
+      - name: Cài trình duyệt Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Chạy bộ kiểm thử vai trò
+        run: npx playwright test -c tests/e2e/playwright.config.ts
+
+      - name: Gom nhật ký máy chủ vào báo cáo
+        if: always()
+        run: |
+          mkdir -p bao-cao-e2e/nhat-ky
+          cp "$RUNNER_TEMP"/*.log bao-cao-e2e/nhat-ky/ 2>/dev/null || true
+
+      - name: Quét báo cáo, bảo đảm không lộ mật khẩu
+        if: always()
+        run: node scripts/e2e-quet-mat-khau.mjs bao-cao-e2e
+
+      - name: Tóm tắt kết quả
+        if: always()
+        run: |
+          if [ -f bao-cao-e2e/tong-hop.md ]; then cat bao-cao-e2e/tong-hop.md >> "$GITHUB_STEP_SUMMARY"; else echo "Không có báo cáo tổng hợp." >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Lưu báo cáo
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bao-cao-vai-tro-${{ github.sha }}
+          path: bao-cao-e2e/
+          retention-days: 30
+          if-no-files-found: warn

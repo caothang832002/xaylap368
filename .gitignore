@@ -12,3 +12,7 @@ uploads/
 # Trang tiến độ sinh khi dựng giao diện (scripts/bao-cao-tien-do)
 app/web/public/tien-do.html
 app/web/public/web-ifc/
+
+# Báo cáo của bộ kiểm thử vai trò (tests/e2e), tạo khi chạy Playwright
+bao-cao-e2e/
+test-results/

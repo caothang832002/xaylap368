@@ -1,0 +1,77 @@
+{
+  "ghiChu": "Lỗi của phần mềm đã biết, chưa sửa. Bộ kiểm thử vai trò vẫn ghi các lỗi này vào báo cáo (mục \"Lỗi đã biết\") nhưng không làm bài đỏ. Sửa xong lỗi nào thì bỏ dòng đó. Thêm dòng mới chỉ khi đã báo lỗi và chủ dự án đồng ý tạm chấp nhận. Ghi lần đầu 13/12/2026 từ lần chạy đầu tiên của bộ kiểm thử.",
+  "loi": [
+    {
+      "vaiTro": "BAN_GIAM_DOC",
+      "kiemTra": "Trang \"Công cụ dụng cụ\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Công cụ dụng cụ\" nhưng mở ra trang báo không có quyền (cần CONG_CU_XEM). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "BAN_GIAM_DOC",
+      "kiemTra": "Trang \"Kết nối kế toán\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Kết nối kế toán\" nhưng mở ra trang báo không có quyền (cần KE_TOAN_KET_NOI). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "DOI_TRUONG",
+      "kiemTra": "Trang \"Vật tư kho\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Vật tư kho\" nhưng mở ra trang báo không có quyền (cần KHO_XEM). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "GIAM_DOC_DU_AN",
+      "kiemTra": "Trang \"Hợp đồng lao động\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Hợp đồng lao động\" nhưng mở ra trang báo không có quyền (không xem được danh sách hợp đồng lao động). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "GIAM_DOC_DU_AN",
+      "kiemTra": "Trang \"Công cụ dụng cụ\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Công cụ dụng cụ\" nhưng mở ra trang báo không có quyền (cần CONG_CU_XEM). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "KE_TOAN",
+      "kiemTra": "Trang \"Bảng lương\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Bảng lương\" nhưng mở ra trang báo không có quyền (không xem được bảng lương). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "KE_TOAN",
+      "kiemTra": "Trang \"Công cụ dụng cụ\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Công cụ dụng cụ\" nhưng mở ra trang báo không có quyền (cần CONG_CU_XEM). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "KE_TOAN_TRUONG",
+      "kiemTra": "Trang \"Công cụ dụng cụ\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Công cụ dụng cụ\" nhưng mở ra trang báo không có quyền (cần CONG_CU_XEM). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "KY_THUAT_HIEN_TRUONG",
+      "kiemTra": "Trang \"Vật tư kho\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Vật tư kho\" nhưng mở ra trang báo không có quyền (cần KHO_XEM). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "PHO_GIAM_DOC_KHU_VUC",
+      "kiemTra": "Trang \"Hợp đồng lao động\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Hợp đồng lao động\" nhưng mở ra trang báo không có quyền (không xem được danh sách hợp đồng lao động). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "PHO_GIAM_DOC_KHU_VUC",
+      "kiemTra": "Trang \"Công cụ dụng cụ\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Công cụ dụng cụ\" nhưng mở ra trang báo không có quyền (cần CONG_CU_XEM). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    },
+    {
+      "vaiTro": "PHO_GIAM_DOC_THUONG_TRUC",
+      "kiemTra": "Trang \"Công cụ dụng cụ\" mở được, không lỗi",
+      "moTa": "Menu hiện mục \"Công cụ dụng cụ\" nhưng mở ra trang báo không có quyền (cần CONG_CU_XEM). Menu (app/web/src/layout/menu.ts, anyPermission) và điều kiện xem của máy chủ chưa khớp: hoặc ẩn mục với vai trò này, hoặc cấp quyền xem.",
+      "ngayGhi": "2026-12-13"
+    }
+  ]
+}

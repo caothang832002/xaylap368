@@ -22,6 +22,7 @@
     "dev:web": "npm run dev -w app/web"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.19.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
