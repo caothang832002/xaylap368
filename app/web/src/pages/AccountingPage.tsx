@@ -37,11 +37,13 @@ import {
   type Period,
   type Reconcile,
   type ReconcileRow,
+  visibleAccountingTabs,
 } from '../accounting/model';
 import { ActionButton, canDo, errorText, Status, useLoad, type Me } from '../components/common';
 import { Button, Card, DataTable, DateInput, Dialog, EmptyState, Field, Kpi, KpiRow, Notice, PagedDataTable, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
 import { formatDate, formatMoney } from '../format';
 import { href } from '../router';
+import { chooseTab } from '../layout/tab-choice';
 
 interface ProjectOption {
   id: string;
@@ -63,13 +65,20 @@ function useMe() {
   return (permission: string) => !me.data || canDo(me.data, permission, null) || canDo(me.data, permission, 'BAT_KY');
 }
 
-export function AccountingPage({ tab }: { tab: AccountingTab }) {
+export function AccountingPage({ tab: routeTab }: { tab: AccountingTab }) {
+  // KT-VT (issue #53): người chỉ có KY_QUAN_TRI_MO (ban giám đốc mở lại kỳ) vào thẳng thẻ Kỳ quản trị, không tải chứng từ cần
+  // KE_TOAN_KET_NOI. Chưa tải xong thông tin người dùng thì chưa gọi dữ liệu thẻ nào. Máy chủ vẫn kiểm quyền từng lệnh gọi.
+  const me = useLoad(() => api.get<Me>('/toi'), []);
+  const visible = visibleAccountingTabs(me.data);
+  const ready = me.data !== null || me.error !== null;
+  const tab = ready ? chooseTab(routeTab, visible) : null;
   return (
     <section>
       <PageHeader title="Kết nối kế toán">
         <p className="ui-chu-phu">Phần mềm không hạch toán: chỉ xuất chứng từ kèm mã đã ánh xạ để phần mềm kế toán của 368 (sổ chính thức) nhập, rồi nhập lại mã hạch toán.</p>
       </PageHeader>
-      <Tabs items={ACCOUNTING_TABS.map(([id, label]) => ({ id, label, href: href(`ke-toan/${id}`) }))} active={tab} label="Kết nối kế toán" />
+      {ready && tab === null && <Notice tone="cho">Bạn không có quyền xem kết nối kế toán.</Notice>}
+      {tab !== null && <Tabs items={ACCOUNTING_TABS.filter(([id]) => visible.includes(id)).map(([id, label]) => ({ id, label, href: href(`ke-toan/${id}`) }))} active={tab} label="Kết nối kế toán" />}
       {tab === 'hop-thu-di' && <OutboxTab />}
       {tab === 'loi' && <ErrorsTab />}
       {tab === 'anh-xa' && <MappingsTab />}

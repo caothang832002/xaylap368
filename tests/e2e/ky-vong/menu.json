@@ -415,7 +415,6 @@
       "Việc định kỳ",
       "Báo cáo định kỳ",
       "Nhân viên",
-      "Hợp đồng lao động",
       "Chấm công văn phòng",
       "Đơn nghỉ",
       "Năng lực và đào tạo",
@@ -471,7 +470,8 @@
       "Báo cáo",
       "Nhắc hạn",
       "Tin nhắn"
-    ]
+    ],
+    "ghiChuThayDoi": "13/12/2026 (issue #53): bỏ \"Hợp đồng lao động\" — máy chủ chỉ mở danh sách cho quyền toàn công ty, tài khoản này chỉ có quyền ở dự án (menu.ts companyOnly)."
   },
   "KE_TOAN": {
     "taiKhoan": "ketoan.na.gialap",
@@ -490,7 +490,6 @@
       "Cuộc họp",
       "Việc định kỳ",
       "Báo cáo định kỳ",
-      "Bảng lương",
       "Nhật ký",
       "Nghiệm thu",
       "Hồ sơ thông minh",
@@ -537,7 +536,8 @@
       "Dòng tiền",
       "Hợp đồng",
       "Nhắc hạn"
-    ]
+    ],
+    "ghiChuThayDoi": "13/12/2026 (issue #53): bỏ \"Bảng lương\" — máy chủ chỉ mở danh sách cho quyền toàn công ty, tài khoản này chỉ có quyền ở dự án (menu.ts companyOnly)."
   },
   "KE_TOAN_TRUONG": {
     "taiKhoan": "ktt.cty.gialap",
@@ -760,7 +760,6 @@
       "Việc định kỳ",
       "Báo cáo định kỳ",
       "Nhân viên",
-      "Hợp đồng lao động",
       "Chấm công văn phòng",
       "Đơn nghỉ",
       "Năng lực và đào tạo",
@@ -816,7 +815,8 @@
       "Báo cáo",
       "Nhắc hạn",
       "Tin nhắn"
-    ]
+    ],
+    "ghiChuThayDoi": "13/12/2026 (issue #53): bỏ \"Hợp đồng lao động\" — máy chủ chỉ mở danh sách cho quyền toàn công ty, tài khoản này chỉ có quyền ở dự án (menu.ts companyOnly)."
   },
   "PHO_GIAM_DOC_THUONG_TRUC": {
     "taiKhoan": "pgd.thuongtruc.gialap",

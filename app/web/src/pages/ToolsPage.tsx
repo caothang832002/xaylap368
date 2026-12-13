@@ -20,11 +20,12 @@ import { formatDate, formatMoney, formatQuantity } from '../format';
 import { href } from '../router';
 import { vnToday } from '../safety/model';
 import { TransfersTab } from './ToolsTransfers';
+import { chooseTab } from '../layout/tab-choice';
 import {
   CALIBRATION_STATE_TONES, calibrationQueue, COMPENSATION_NOTE, CONDITION_LABELS, COUNT_CONDITION_LABELS, countBody, countProblems, diffText, DISPOSITION_LABELS,
   incidentBody, incidentProblems, signatureFileName, soleCounterBlocked, INCIDENT_KIND_LABELS, INCIDENT_STATUS_LABELS, isToolTab, itemQuery, locationText,
-  LOCATION_LABELS, SIGN_METHOD_LABELS, SLIP_KIND_LABELS, SLIP_STATUS_LABELS, slipBody, slipProblems, stampPages, stampValue, STOCKTAKE_STATUS_LABELS, TOOL_TAB_LABELS, TOOL_TABS,
-  toolCodeFromScan, TRACKING_LABELS, VALUE_NOTE, valueText,
+  LOCATION_LABELS, SIGN_METHOD_LABELS, SLIP_KIND_LABELS, SLIP_STATUS_LABELS, slipBody, slipProblems, stampPages, stampValue, STOCKTAKE_STATUS_LABELS, TOOL_TAB_LABELS,
+  toolCodeFromScan, TRACKING_LABELS, VALUE_NOTE, valueText, visibleToolTabs,
   type CountEdit, type IncidentDraft, type IncidentRow, type MyTools, type SlipDraft, type SlipDraftLine, type SlipRow, type StocktakeFull, type StocktakeRow, type ToolItemRow, type ToolLotRow, type ToolTab, type ToolTypeRow, type ValueView,
 } from '../tools/model';
 
@@ -32,12 +33,19 @@ type Can = (permission: string) => boolean;
 
 export function ToolsPage({ projectId, tab }: { projectId: string; tab: ToolTab }) {
   const me = useLoad(() => api.get<Me & { id?: string }>('/toi'), []);
-  const active = isToolTab(tab) ? tab : 'dang-o-dau';
   const can: Can = (p) => (me.data ? canDo(me.data, p, projectId) : false);
+  // KT-VT (issue #53): mở thẻ đầu tiên người dùng được thấy ở dự án này (người chỉ có CONG_CU_XEM_GIA vào thẳng thẻ Giá trị);
+  // chưa tải xong thông tin người dùng thì chưa gọi dữ liệu thẻ nào. Máy chủ vẫn kiểm quyền từng lệnh gọi.
+  const tabs = visibleToolTabs(me.data, projectId);
+  const ready = me.data !== null || me.error !== null;
+  const active = ready ? chooseTab(isToolTab(tab) ? tab : 'dang-o-dau', tabs) : null;
   return (
     <section>
       <PageHeader title="Công cụ dụng cụ" actions={<ButtonLink variant="phu" href={href('cong-cu/cua-toi')}>Đồ tôi đang giữ</ButtonLink>} />
-      <Tabs label="Các phần của Công cụ dụng cụ" active={active} items={TOOL_TABS.filter((t) => t !== 'gia-tri' || can('CONG_CU_XEM_GIA')).map((t) => ({ id: t, label: TOOL_TAB_LABELS[t], href: href(`du-an/${projectId}/cong-cu/${t}`) }))} />
+      {ready && active === null && (
+        <Notice tone="cho">Bạn không có quyền xem công cụ dụng cụ ở dự án này. Chọn dự án khác, hoặc mở "Đồ tôi đang giữ".</Notice>
+      )}
+      {active !== null && <Tabs label="Các phần của Công cụ dụng cụ" active={active} items={tabs.map((t) => ({ id: t, label: TOOL_TAB_LABELS[t], href: href(`du-an/${projectId}/cong-cu/${t}`) }))} />}
       {active === 'dang-o-dau' && <WhereTab projectId={projectId} />}
       {active === 'phieu' && <SlipsTab projectId={projectId} can={can} meId={me.data?.id} />}
       {active === 'dieu-chuyen' && <TransfersTab projectId={projectId} can={can} />}

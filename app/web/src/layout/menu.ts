@@ -34,6 +34,12 @@ export interface MenuItem {
   /** Chỉ hiện khi người dùng có ít nhất một trong các quyền này (ở bất kỳ dự án nào). */
   anyPermission?: string[];
   /**
+   * KT-VT (issue #53): `anyPermission` phải là quyền toàn công ty (vai trò gán không theo dự án), vì máy chủ chỉ mở danh sách cho
+   * quyền toàn công ty (hợp đồng lao động, bảng lương). Người có quyền đó chỉ ở một dự án không thấy mục; phần của riêng họ xem ở
+   * trang "Của tôi".
+   */
+  companyOnly?: boolean;
+  /**
    * M8-5: vai trò NGOÀI được thấy mục này. Tài khoản ngoài chỉ thấy các mục có khai báo ở đây cho vai trò của mình (đóng theo
    * mặc định, giống máy chủ: mục mới thêm sau này tự ẩn với tài khoản ngoài cho đến khi có người chủ động mở).
    */
@@ -122,13 +128,14 @@ export const MENU: MenuGroup[] = [
     title: 'Nhân sự',
     items: [
       { id: 'nhan-su', label: 'Nhân viên', icon: UsersRound, path: () => 'nhan-su', pages: ['nhan-su', 'nhan-vien', 'lap-nhan-vien', 'sua-nhan-vien'], anyPermission: HR_MENU_PERMISSIONS },
-      { id: 'hop-dong-lao-dong', label: 'Hợp đồng lao động', icon: FileSignature, path: () => 'nhan-su/hop-dong', pages: ['hop-dong-lao-dong', 'lap-hop-dong-ld'], anyPermission: HR_MENU_PERMISSIONS },
+      // KT-VT (issue #53): danh sách hợp đồng chỉ mở cho quyền toàn công ty (personnel/labor-contracts.controller.ts canViewAll).
+      { id: 'hop-dong-lao-dong', label: 'Hợp đồng lao động', icon: FileSignature, path: () => 'nhan-su/hop-dong', pages: ['hop-dong-lao-dong', 'lap-hop-dong-ld'], anyPermission: HR_MENU_PERMISSIONS, companyOnly: true },
       // M19-9 (docs/52 mục 6.3, 6.4): chấm công văn phòng (người chấm toàn công ty, chỉ huy trưởng chấm ban chỉ huy dự án mình, người chốt,
       // người xem hồ sơ); đơn nghỉ (người duyệt nghỉ, người chấm, người xem). Quản lý trực tiếp không có quyền riêng vào từ trang Của tôi.
       { id: 'cham-cong-vp', label: 'Chấm công văn phòng', icon: CalendarCheck, path: () => 'nhan-su/cham-cong', pages: ['cham-cong-vp'], anyPermission: ['CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
       { id: 'don-nghi', label: 'Đơn nghỉ', icon: CalendarOff, path: () => 'nhan-su/don-nghi', pages: ['don-nghi'], anyPermission: ['NGHI_PHEP_DUYET', 'CHAM_CONG_VP_LAP', 'CHAM_CONG_VP_DUYET', 'NHAN_SU_HO_SO_XEM'] },
       // M19-10 (docs/52 mục 6.5): bảng lương (kỳ lương, tạm ứng, thành phần) — người xem, lập, chốt lương toàn công ty.
-      { id: 'bang-luong', label: 'Bảng lương', icon: Wallet, path: () => 'nhan-su/luong', pages: ['bang-luong', 'ky-luong', 'tam-ung-luong', 'thanh-phan-luong'], anyPermission: PAYROLL_MENU_PERMISSIONS },
+      { id: 'bang-luong', label: 'Bảng lương', icon: Wallet, path: () => 'nhan-su/luong', pages: ['bang-luong', 'ky-luong', 'tam-ung-luong', 'thanh-phan-luong'], anyPermission: PAYROLL_MENU_PERMISSIONS, companyOnly: true }, // KT-VT (issue #53): khớp payrollRights().vao
       // M19-11 (docs/52 mục 6.6): năng lực và đào tạo — người cấu hình, người đào tạo (gồm chỉ huy trưởng theo dự án), người xem hồ sơ,
       // người đánh giá năng lực.
       { id: 'nang-luc-dao-tao', label: 'Năng lực và đào tạo', icon: GraduationCap, path: () => 'nhan-su/nang-luc', pages: ['nang-luc-dao-tao', 'buoi-dao-tao'], anyPermission: TRAINING_MENU_PERMISSIONS },
@@ -336,7 +343,7 @@ export function visibleMenu(me: Me | null): MenuGroup[] {
     const mine = new Set((me.vaiTro ?? []).map((r) => r.vaiTro));
     return MENU.map((g) => ({ ...g, items: g.items.filter((i) => i.externalRoles?.some((r) => mine.has(r))) })).filter((g) => g.items.length > 0);
   }
-  return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.externalOnly && (!i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, 'BAT_KY'))))) })).filter((g) => g.items.length > 0);
+  return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.externalOnly && (!i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, i.companyOnly ? null : 'BAT_KY'))))) })).filter((g) => g.items.length > 0);
 }
 
 /** Tên vai trò để hiện cạnh tên người dùng. */

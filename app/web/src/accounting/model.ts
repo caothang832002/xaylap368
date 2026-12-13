@@ -2,6 +2,7 @@
 // Phần mềm KHÔNG hạch toán: chỉ xuất chứng từ kèm mã đã ánh xạ; phần mềm kế toán của 368 là sổ chính thức. Giao diện không tự tính tiền —
 // số dư, chênh đều do máy chủ tính (chuỗi số nguyên đồng).
 import type { Tone } from '../components/ui';
+import { canDo, type Me } from '../components/common';
 
 export const ACCOUNTING_TABS = [
   ['hop-thu-di', 'Hộp thư đi'],
@@ -16,6 +17,28 @@ export const isAccountingTab = (value: string | undefined): value is AccountingT
 
 /** Quyền để hiện mục menu "Kết nối kế toán" (kế toán, kế toán trưởng, quản trị, ban giám đốc mở lại kỳ). */
 export const ACCOUNTING_MENU_PERMISSIONS = ['KE_TOAN_KET_NOI', 'KE_TOAN_ANH_XA', 'KY_QUAN_TRI_KHOA', 'KY_QUAN_TRI_MO', 'DOI_CHIEU_KE_TOAN'];
+
+/**
+ * KT-VT (issue #53): quyền để thấy từng thẻ, khớp máy chủ (accounting-link.controller.ts requireOutbox, requireMappingView;
+ * accounting-exchange.controller.ts; accounting-period.controller.ts). `null` = quyền toàn công ty, 'BAT_KY' = ở bất kỳ phạm vi nào.
+ * Thẻ Kỳ quản trị mở cho mọi người thấy mục menu (ban giám đốc chỉ có KY_QUAN_TRI_MO nên vào thẳng thẻ này, không tải chứng từ).
+ */
+export const ACCOUNTING_TAB_PERMISSIONS: Record<AccountingTab, { quyen: readonly string[]; pham: null | 'BAT_KY' }> = {
+  'hop-thu-di': { quyen: ['KE_TOAN_KET_NOI'], pham: 'BAT_KY' },
+  loi: { quyen: ['KE_TOAN_KET_NOI'], pham: 'BAT_KY' },
+  'anh-xa': { quyen: ['KE_TOAN_ANH_XA', 'KE_TOAN_KET_NOI'], pham: 'BAT_KY' },
+  'giao-tiep': { quyen: ['KE_TOAN_KET_NOI'], pham: null },
+  'ky-quan-tri': { quyen: ACCOUNTING_MENU_PERMISSIONS, pham: 'BAT_KY' },
+  'doi-chieu': { quyen: ['DOI_CHIEU_KE_TOAN'], pham: null },
+};
+
+/** Các thẻ người dùng được thấy. Chưa tải được thông tin người dùng thì hiện đủ; máy chủ sẽ từ chối nếu thiếu quyền. */
+export function visibleAccountingTabs(me: Me | null): AccountingTab[] {
+  return ACCOUNTING_TABS.map(([code]) => code).filter((code) => {
+    const rule = ACCOUNTING_TAB_PERMISSIONS[code];
+    return me === null || rule.quyen.some((p) => canDo(me, p, rule.pham));
+  });
+}
 
 export type OutboxStatus = 'CHO_XUAT' | 'LOI' | 'DA_XUAT' | 'DA_HACH_TOAN' | 'CAN_HUY' | 'DA_HUY';
 export const OUTBOX_STATUSES: OutboxStatus[] = ['CHO_XUAT', 'LOI', 'DA_XUAT', 'DA_HACH_TOAN', 'CAN_HUY', 'DA_HUY'];

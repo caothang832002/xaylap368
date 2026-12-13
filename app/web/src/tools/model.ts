@@ -3,6 +3,7 @@
 // câu hỏi, hiển thị điều máy chủ trả và lỗi nguyên văn. Không có phép tính tiền ở đây; giá trị là chuỗi số nguyên đồng máy chủ trả
 // (null khi người xem không có CONG_CU_XEM_GIA — hiển thị "Không có quyền xem giá").
 import { toolCodeFromScan } from '../quality/field-model';
+import { canDo, type Me } from '../components/common';
 
 export { toolCodeFromScan };
 
@@ -24,6 +25,27 @@ export function isToolTab(value: string | undefined): value is ToolTab {
 
 /** Quyền xem menu: máy chủ vẫn kiểm lại từng lệnh gọi (docs/64 mục 5). */
 export const TOOL_MENU_PERMISSIONS = ['CONG_CU_XEM', 'CONG_CU_CAP_PHAT', 'CONG_CU_DANH_MUC', 'CONG_CU_KIEM_KE_DUYET', 'CONG_CU_XEM_GIA'];
+
+/**
+ * KT-VT (issue #53): quyền để thấy từng thẻ ở một dự án, khớp điều kiện xem của máy chủ (tools/tool-queries.ts assertCanViewPool,
+ * tool-calibration-value.controller.ts `cong-cu/gia-tri`). Các thẻ danh sách cần CONG_CU_XEM ở dự án; thẻ Giá trị cần CONG_CU_XEM_GIA.
+ * Ban giám đốc, kế toán, kế toán trưởng, giám đốc dự án chỉ có CONG_CU_XEM_GIA nên vào thẳng thẻ Giá trị.
+ */
+export const TOOL_TAB_PERMISSIONS: Record<ToolTab, readonly string[]> = {
+  'dang-o-dau': ['CONG_CU_XEM'],
+  phieu: ['CONG_CU_XEM'],
+  'dieu-chuyen': ['CONG_CU_XEM'],
+  'kiem-ke': ['CONG_CU_XEM'],
+  'bien-ban': ['CONG_CU_XEM'],
+  'hieu-chuan': ['CONG_CU_XEM'],
+  'danh-muc': ['CONG_CU_XEM'],
+  'gia-tri': ['CONG_CU_XEM_GIA'],
+};
+
+/** Các thẻ người dùng được thấy ở dự án. Chưa tải được thông tin người dùng thì hiện đủ; máy chủ sẽ từ chối nếu thiếu quyền. */
+export function visibleToolTabs(me: Me | null, projectId: string): ToolTab[] {
+  return TOOL_TABS.filter((t) => me === null || TOOL_TAB_PERMISSIONS[t].some((p) => canDo(me, p, projectId)));
+}
 
 export const CONDITION_LABELS: Record<string, string> = {
   TOT: 'Tốt', CAN_SUA: 'Cần sửa', DANG_SUA: 'Đang sửa', HONG: 'Hỏng', MAT: 'Mất', THANH_LY: 'Thanh lý',
