@@ -424,7 +424,11 @@ export function parseRoute(hash: string): Route {
     return { page: 'chi-tiet-bao-cao-dinh-ky', id: second };
   }
   // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
-  if (parts[0] === 'tong-quan') return { page: 'tong-quan', tab: isOverviewTab(parts[1]) ? parts[1] : 'tien' };
+  // Issue #52 X16: địa chỉ Tổng quan có thể kèm bộ lọc `?giaiDoan=…&khuVucId=…&doiId=…` (overview/filter-url.ts).
+  if ((parts[0] ?? '').split('?')[0] === 'tong-quan') {
+    const tab = parts[0]!.includes('?') ? undefined : (parts[1] ?? '').split('?')[0];
+    return { page: 'tong-quan', tab: isOverviewTab(tab) ? tab : 'tien' };
+  }
   // M25-5 (docs/58 mục B.7): danh mục báo cáo dựng sẵn (nhóm Chung, không bắt buộc chọn dự án).
   if (parts[0] === 'bao-cao') return { page: 'bao-cao', code: parts[1] ? decodeURIComponent(parts[1]).toUpperCase() : null };
   // TQ-4: thư viện ảnh hiện trường. Bốn thẻ trên tổng quan là việc TQ-5.

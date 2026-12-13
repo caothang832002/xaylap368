@@ -10,17 +10,18 @@
 // M18-2b (docs/51 mục M18.6): ô "Chỉ tiêu kỳ này" theo dự án (tổng điểm bộ chỉ tiêu có kỳ chứa hôm nay; chỉ người có quyền chỉ tiêu thấy).
 // Giao diện theo docs/60: chỉ dùng bộ thành phần trong components/ui.
 import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, FileText, Flag, HandCoins, ReceiptText, Scale, ShieldAlert, TriangleAlert, Wallet } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
 import { Card, Collapsible, DataTable, HealthStrip, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
-import { hiddenNote, needsAttention, openingProjectCount, sourcePath, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
+import { hiddenNote, needsAttention, openingProjectCount, scopedTotals, sourcePath, totalScope, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
 import { completedMonthCashTrend, OverviewHeadline } from '../overview/OverviewHeadline';
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
 import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
+import { readOverviewFilters, syncOverviewFilters } from '../overview/filter-url';
 import { RegionFilter } from '../org/RegionFilter';
 import { FieldPhotoBrowser } from './FieldPhotoPage';
 import { KpiCurrentPanel } from './KpiEditors';
@@ -42,13 +43,26 @@ function Cell({ p, k, strong }: { p: OverviewProject; k: OverviewKey; strong?: b
 
 export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
   const [days, setDays] = useState<DiaryWindow>(7);
-  const [phase, setPhase] = useState('');
+  // Issue #52 X16: bộ lọc đọc từ địa chỉ trang khi mở, ghi lại lên địa chỉ khi đổi (overview/filter-url.ts).
+  const [phase, setPhase] = useState(() => readOverviewFilters(typeof window === 'undefined' ? '' : window.location.hash).phase);
   const catalog = useLoad(
     () => api.get<{ danhMuc?: { giaiDoan?: { ma: string; ten: string }[] } } | null>('/cau-hinh-khoi-tao-du-an').catch(() => null),
     [],
   );
   // M32-4 (docs/67 mục 6.6): bộ lọc Khu vực, Đội cho bảng tổng quan (máy chủ chỉ thu hẹp trong phạm vi người xem).
-  const [unitFilter, setUnitFilter] = useState<UnitFilter>(EMPTY_UNIT_FILTER);
+  const [unitFilter, setUnitFilter] = useState<UnitFilter>(() => (typeof window === 'undefined' ? EMPTY_UNIT_FILTER : readOverviewFilters(window.location.hash).unit));
+  useEffect(() => syncOverviewFilters({ phase, unit: unitFilter }), [phase, unitFilter, tab]);
+  useEffect(() => {
+    // Quay lại / Tiến tới tới một địa chỉ có bộ lọc khác: theo bộ lọc của địa chỉ đó.
+    const onHash = () => {
+      if (!window.location.hash.includes('?')) return;
+      const f = readOverviewFilters(window.location.hash);
+      setPhase(f.phase);
+      setUnitFilter((cur) => (cur.khuVucId === f.unit.khuVucId && cur.doiId === f.unit.doiId ? cur : f.unit));
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const overviewQuery = new URLSearchParams([...(phase ? [['giaiDoan', phase]] : []), ...unitFilterParams(unitFilter)]).toString();
   const overview = useLoad(() => api.get<Overview>(`/tong-quan${overviewQuery ? `?${overviewQuery}` : ''}`), [overviewQuery]);
   const needsSupplement = tab === 'tien' || tab === 'thi-cong';
@@ -93,6 +107,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
               phases={phases}
               activePhase={phase}
               onSelectPhase={setPhase}
+              filters={{ phase, unit: unitFilter }}
             />
             <Collapsible title="Toàn bộ chỉ số và bảng số liệu theo từng dự án">
               <OverviewView o={o} supplement={supplement.data} />
@@ -113,7 +128,15 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
 
 function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSupplement | null }) {
   const t = o.tong;
-  const note = (key: OverviewKey, fallback?: ReactNode) => hiddenNote(t, key) ?? fallback;
+  // Issue #52 ca X01: số bị ẩn ở MỌI dự án (người xem không có quyền ở dự án nào) hiện "không được xem", không hiện 0 đ;
+  // thiếu quyền ở một phần dự án thì giữ ghi chú "chưa gồm N dự án bạn không được xem số này".
+  const v = scopedTotals(t, o.duAn.length);
+  const allHidden = (key: OverviewKey) => totalScope(t, key, o.duAn.length).kind === 'AN_HET';
+  const moneyKpi = (key: OverviewKey): ReactNode => {
+    const value = v[key];
+    return value === null ? HIDDEN : dong(String(value));
+  };
+  const note = (key: OverviewKey, fallback?: ReactNode) => (allHidden(key) ? undefined : (hiddenNote(t, key) ?? fallback));
   const singleProject = o.duAn.length === 1 ? o.duAn[0]!.duAnId : null;
   // Issue #52 mục 05: cùng kỳ với thẻ đầu trang — so hai tháng đã trọn, bỏ tháng đang chạy dở.
   const cashInTrend = completedMonthCashTrend(supplement?.dongTien?.thucTe, o.ngay);
@@ -163,14 +186,14 @@ function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSup
       </p>
       <Card title="Toàn công ty">
         <KpiRow>
-          <Kpi label="Giá trị hợp đồng phần 368" value={dong(t.giaTriHopDong368)} tone="tin" note="hợp đồng nhận thầu, theo phiên bản đang hiệu lực" icon={<FileText />} href={href(singleProject ? sourcePath('giaTriHopDong368', singleProject) : 'du-an')} />
-          <Kpi label="Đã nghiệm thu" value={dong(t.daNghiemThu368)} note={note('daNghiemThu368', 'biên bản đã ký')} icon={<ClipboardCheck />} href={href(singleProject ? sourcePath('daNghiemThu368', singleProject) : 'du-an')} />
-          <Kpi label="Đã xuất hóa đơn" value={dong(t.daXuatHoaDon368)} note={note('daXuatHoaDon368', 'hóa đơn còn hiệu lực, gồm thuế')} icon={<ReceiptText />} href={href(singleProject ? sourcePath('daXuatHoaDon368', singleProject) : 'du-an')} />
-          <Kpi label="Đã thu" value={dong(t.daThu368)} tone="dat" trend={cashInTrend} note={note('daThu368', `còn phải thu ${dong(t.conPhaiThu368)}`)} icon={<Banknote />} href={href(singleProject ? sourcePath('daThu368', singleProject) : 'du-an')} />
-          <Kpi label="Phải thu đã quá hạn" value={dong(t.phaiThuQuaHan368)} tone={t.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} href={href(singleProject ? sourcePath('phaiThuQuaHan368', singleProject) : 'nhac-han')} />
-          <Kpi label="Phải trả thầu phụ đã quá hạn" value={dong(t.phaiTraQuaHan)} tone={t.phaiTraQuaHan === '0' ? 'dat' : 'cho'} note={note('phaiTraQuaHan', `còn phải trả ${dong(t.conPhaiTra)}`)} icon={<HandCoins />} href={href(singleProject ? sourcePath('phaiTraQuaHan', singleProject) : 'nhac-han')} />
-          <Kpi label="Tạm ứng đã nhận chưa thu hồi" value={dong(t.tamUngNhanChuaThuHoi368)} tone="nhap" note="chủ đầu tư còn trừ dần vào các kỳ thanh toán" icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngNhanChuaThuHoi368', singleProject) : 'du-an')} />
-          <Kpi label="Tạm ứng cho thầu phụ chưa thu hồi" value={dong(t.tamUngGiaoChuaThuHoi)} tone="nhap" note={note('tamUngGiaoChuaThuHoi')} icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngGiaoChuaThuHoi', singleProject) : 'du-an')} />
+          <Kpi label="Giá trị hợp đồng phần 368" value={moneyKpi('giaTriHopDong368')} tone="tin" note="hợp đồng nhận thầu, theo phiên bản đang hiệu lực" icon={<FileText />} href={href(singleProject ? sourcePath('giaTriHopDong368', singleProject) : 'du-an')} />
+          <Kpi label="Đã nghiệm thu" value={moneyKpi('daNghiemThu368')} note={note('daNghiemThu368', 'biên bản đã ký')} icon={<ClipboardCheck />} href={href(singleProject ? sourcePath('daNghiemThu368', singleProject) : 'du-an')} />
+          <Kpi label="Đã xuất hóa đơn" value={moneyKpi('daXuatHoaDon368')} note={note('daXuatHoaDon368', 'hóa đơn còn hiệu lực, gồm thuế')} icon={<ReceiptText />} href={href(singleProject ? sourcePath('daXuatHoaDon368', singleProject) : 'du-an')} />
+          <Kpi label="Đã thu" value={moneyKpi('daThu368')} tone="dat" trend={cashInTrend} note={note('daThu368', allHidden('conPhaiThu368') ? undefined : `còn phải thu ${dong(t.conPhaiThu368)}`)} icon={<Banknote />} href={href(singleProject ? sourcePath('daThu368', singleProject) : 'du-an')} />
+          <Kpi label="Phải thu đã quá hạn" value={moneyKpi('phaiThuQuaHan368')} tone={v.phaiThuQuaHan368 === null ? 'nhap' : v.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} href={href(singleProject ? sourcePath('phaiThuQuaHan368', singleProject) : 'nhac-han')} />
+          <Kpi label="Phải trả thầu phụ đã quá hạn" value={moneyKpi('phaiTraQuaHan')} tone={v.phaiTraQuaHan === null ? 'nhap' : v.phaiTraQuaHan === '0' ? 'dat' : 'cho'} note={note('phaiTraQuaHan', allHidden('conPhaiTra') ? undefined : `còn phải trả ${dong(t.conPhaiTra)}`)} icon={<HandCoins />} href={href(singleProject ? sourcePath('phaiTraQuaHan', singleProject) : 'nhac-han')} />
+          <Kpi label="Tạm ứng đã nhận chưa thu hồi" value={moneyKpi('tamUngNhanChuaThuHoi368')} tone="nhap" note="chủ đầu tư còn trừ dần vào các kỳ thanh toán" icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngNhanChuaThuHoi368', singleProject) : 'du-an')} />
+          <Kpi label="Tạm ứng cho thầu phụ chưa thu hồi" value={moneyKpi('tamUngGiaoChuaThuHoi')} tone="nhap" note={note('tamUngGiaoChuaThuHoi')} icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngGiaoChuaThuHoi', singleProject) : 'du-an')} />
           <Kpi
             label="Bảo lãnh sắp hết hạn"
             value={t.baoLanhSapHetHan}
@@ -182,8 +205,8 @@ function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSup
             }
             icon={<ShieldAlert />}
           />
-          <Kpi label="Xuất vật tư vượt định mức" value={t.vuotDinhMucCanhBao + t.vuotDinhMucCanDuyet} tone={t.vuotDinhMucCanDuyet > 0 ? 'loi' : t.vuotDinhMucCanhBao > 0 ? 'cho' : 'dat'} note={note('vuotDinhMucCanDuyet', `trong đó ${t.vuotDinhMucCanDuyet} vượt ngưỡng cần duyệt`)} icon={<Scale />} href={href(singleProject ? sourcePath('vuotDinhMucCanDuyet', singleProject) : 'tong-quan/vat-tu')} />
-          <Kpi label="Phát sinh chờ chấp thuận" value={dong(t.phatSinhChoChapThuan)} tone={t.soPhatSinhChoChapThuan > 0 ? 'cho' : 'dat'} note={`${t.soPhatSinhChoChapThuan} thay đổi đã trình, chưa có quyết định · giá trị đề nghị, chưa được thanh toán`} icon={<FilePlus2 />} href={href(singleProject ? sourcePath('phatSinhChoChapThuan', singleProject) : 'du-an')} />
+          <Kpi label="Xuất vật tư vượt định mức" value={allHidden('vuotDinhMucCanDuyet') ? HIDDEN : t.vuotDinhMucCanhBao + t.vuotDinhMucCanDuyet} tone={allHidden('vuotDinhMucCanDuyet') ? 'nhap' : t.vuotDinhMucCanDuyet > 0 ? 'loi' : t.vuotDinhMucCanhBao > 0 ? 'cho' : 'dat'} note={note('vuotDinhMucCanDuyet', `trong đó ${t.vuotDinhMucCanDuyet} vượt ngưỡng cần duyệt`)} icon={<Scale />} href={href(singleProject ? sourcePath('vuotDinhMucCanDuyet', singleProject) : 'tong-quan/vat-tu')} />
+          <Kpi label="Phát sinh chờ chấp thuận" value={moneyKpi('phatSinhChoChapThuan')} tone={t.soPhatSinhChoChapThuan > 0 ? 'cho' : 'dat'} note={`${t.soPhatSinhChoChapThuan} thay đổi đã trình, chưa có quyết định · giá trị đề nghị, chưa được thanh toán`} icon={<FilePlus2 />} href={href(singleProject ? sourcePath('phatSinhChoChapThuan', singleProject) : 'du-an')} />
           <Kpi label="Gia hạn chờ chấp thuận" value={t.giaHanChoChapThuan} tone={t.giaHanChoChapThuan > 0 ? 'cho' : 'dat'} note={`tổng ${t.soNgayGiaHanChoChapThuan} ngày đề nghị · chưa chấp thuận thì ngày mốc chưa đổi`} icon={<CalendarClock />} href={href(singleProject ? sourcePath('giaHanChoChapThuan', singleProject) : 'du-an')} />
           <Kpi
             label="Mốc hợp đồng quá hạn"

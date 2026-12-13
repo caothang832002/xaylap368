@@ -338,13 +338,22 @@ export function mobileBarItems(items: MenuItem[], options?: MobileBarOptions): M
   return mobile.filter((item) => !drop.has(item.id));
 }
 
-/** Các nhóm và mục người dùng được thấy. Chưa tải được thông tin người dùng thì chỉ hiện mục không cần quyền riêng. */
-export function visibleMenu(me: Me | null): MenuGroup[] {
+/**
+ * Các nhóm và mục người dùng được thấy. Chưa tải được thông tin người dùng thì chỉ hiện mục không cần quyền riêng.
+ * KT-VT-6 (issue #53): `projectId` là dự án đang chọn. Mục theo dự án (`needsProject`) chỉ hiện khi người dùng có quyền ở ĐÚNG dự án
+ * đó — người kiêm nhiệm (kế toán ở A, đội trưởng ở B) đứng ở B thì không thấy Dòng tiền, Hóa đơn điện tử của A. Chưa chọn dự án
+ * thì xét quyền ở bất kỳ dự án nào như cũ. Không đổi quyền: máy chủ vẫn quyết.
+ */
+export function visibleMenu(me: Me | null, projectId: string | null = null): MenuGroup[] {
   if (me?.taiKhoanNgoai) {
     const mine = new Set((me.vaiTro ?? []).map((r) => r.vaiTro));
     return MENU.map((g) => ({ ...g, items: g.items.filter((i) => i.externalRoles?.some((r) => mine.has(r))) })).filter((g) => g.items.length > 0);
   }
-  return MENU.map((g) => ({ ...g, items: g.items.filter((i) => !i.externalOnly && (!i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, i.companyOnly ? null : 'BAT_KY'))))) })).filter((g) => g.items.length > 0);
+  const scope = (i: MenuItem): string | null | 'BAT_KY' => (i.companyOnly ? null : i.needsProject && projectId ? projectId : 'BAT_KY');
+  return MENU.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => !i.externalOnly && (!i.anyPermission || (me !== null && i.anyPermission.some((p) => canDo(me, p, scope(i)))))),
+  })).filter((g) => g.items.length > 0);
 }
 
 /** Tên vai trò để hiện cạnh tên người dùng. */

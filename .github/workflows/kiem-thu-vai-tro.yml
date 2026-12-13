@@ -1,4 +1,4 @@
-# Kiểm thử tự động theo vai trò (docs/60 mục 15.15): 27 vai trò, 60 tài khoản giả lập, máy tính và điện thoại.
+# Kiểm thử tự động theo vai trò (docs/60 mục 15.15): 27 vai trò, 60 tài khoản giả lập và 3 tài khoản kiêm nhiệm, máy tính và điện thoại.
 # Chạy sau mỗi lần đưa mã lên main, mỗi Pull Request, và chạy tay được (Actions → "Kiểm thử vai trò" → Run workflow).
 #
 # Môi trường kiểm thử riêng, dựng mới mỗi lần chạy ngay trong máy GitHub: PostgreSQL trống, nạp bộ dữ liệu giả lập
@@ -83,7 +83,7 @@ jobs:
       - name: Áp dụng migration
         run: npm run db:deploy -w app/server
 
-      - name: Nạp bộ dữ liệu giả lập (60 tài khoản, 20 dự án)
+      - name: Nạp bộ dữ liệu giả lập (60 tài khoản, 3 tài khoản kiêm nhiệm, 20 dự án)
         env:
           # Nạp hết bộ công ty trong một lần (mặc định nạp từng phần có giới hạn thời gian).
           SEED_CONG_TY_GIAY: '3600'
@@ -111,6 +111,11 @@ jobs:
           mkdir -p bao-cao-e2e/nhat-ky
           cp "$RUNNER_TEMP"/*.log bao-cao-e2e/nhat-ky/ 2>/dev/null || true
 
+      # KT-VT-6: che mã phiên, Bearer, chuỗi kết nối CSDL, khóa phiên và mật khẩu trong nhật ký, báo cáo văn bản trước khi lưu.
+      - name: Che thông tin nhạy cảm trong nhật ký và báo cáo
+        if: always()
+        run: node scripts/e2e-lam-sach-nhat-ky.mjs bao-cao-e2e
+
       - name: Quét báo cáo, bảo đảm không lộ mật khẩu
         if: always()
         run: node scripts/e2e-quet-mat-khau.mjs bao-cao-e2e
@@ -128,3 +133,8 @@ jobs:
           path: bao-cao-e2e/
           retention-days: 30
           if-no-files-found: warn
+
+      # KT-VT-6: dọn môi trường thử (chứng từ còn dở đã được bộ kiểm thử hủy ở bước dọn của Playwright; ở đây tắt và bỏ CSDL).
+      - name: Dọn môi trường thử
+        if: always()
+        run: docker rm -f pg-vai-tro > /dev/null 2>&1 || true

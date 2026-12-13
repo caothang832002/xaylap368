@@ -83,3 +83,18 @@ export function daiDien(vaiTro: string): TaiKhoan {
   const theoDuAn = ds.filter((t) => !t.toanCongTy).sort((a, b) => b.duAn.length - a.duAn.length);
   return theoDuAn.find((t) => t.duAn.length >= 2) ?? ds[0];
 }
+
+/** KT-VT-6 (issue #53): tài khoản GIẢ kiêm nhiệm — vai trò khác nhau ở các dự án khác nhau (data/gia-lap, mục `kiemNhiem`). */
+export interface TaiKhoanKiemNhiem {
+  tenDangNhap: string;
+  hoTen: string;
+  kichBan: string;
+  vaiTro: { vaiTro: string; duAn: string[] }[];
+}
+
+export const KIEM_NHIEM: TaiKhoanKiemNhiem[] = ((JSON.parse(readFileSync(FILE, 'utf8')).kiemNhiem ?? []) as TaiKhoanKiemNhiem[]).map((u) => ({
+  tenDangNhap: u.tenDangNhap,
+  hoTen: u.hoTen,
+  kichBan: u.kichBan,
+  vaiTro: u.vaiTro.map((r) => ({ vaiTro: r.vaiTro, duAn: [...r.duAn] })),
+}));

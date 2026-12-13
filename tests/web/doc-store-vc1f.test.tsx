@@ -34,20 +34,35 @@ const doc = (extra: Partial<StoreDocument> = {}): StoreDocument => ({
 });
 const SHARED = life('CHIA_SE', { chiaSeLuc: '2026-12-10T02:00:00.000Z', ghiChuChiaSe: 'Nhờ tư vấn xem (giả lập)', nguoiChiaSeId: 'u-tk' });
 
+// Máy chủ giả trả đủ mọi đường dẫn trang chi tiết gọi, như máy chủ thật: thiếu một đường (trước đây là tệp xem trước của
+// phiên bản và danh sách phiếu chuyển giao VC-3b) thì máy chủ giả trả 404, trang hiện thêm thông báo lỗi "Không tìm thấy
+// dữ liệu." lúc sớm lúc muộn tùy tốc độ máy, làm bài lúc đạt lúc trượt.
 function server(document: StoreDocument, me: unknown, extra: Record<string, unknown> = {}) {
   return mockServer({
     '/api/toi': me,
     '/api/kho-ho-so/tai-lieu/d1': document,
     '/api/kho-ho-so/tai-lieu/d1/lich-su': [],
+    '/api/kho-ho-so/tai-lieu/d1/phien-ban/v1/tep': { tep: 'ban-ve-gia-lap' },
     '/api/kho-ho-so/chia-se': [],
     '/api/kho-ho-so/chi-dinh': [],
+    '/api/kho-ho-so/phieu-chuyen-giao': [],
     ...extra,
   });
+}
+
+/** Chờ bản xem trước của phiên bản tải xong (hết khung chờ), để mọi lời gọi khi mở trang đã trả về trước khi kiểm thông báo. */
+async function waitPreviewSettled(s: ReturnType<typeof mockServer>) {
+  await waitFor(() => expect(s.calls.some((c) => c.url.includes('/phien-ban/v1/tep?xem=1'))).toBe(true));
+  await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
 }
 const posts = (s: ReturnType<typeof mockServer>) => s.calls.filter((c) => c.method === 'POST');
 const show = () => render(<DocStoreDetail documentId="d1" backPath="kho-ho-so/cong-ty/thu-muc/f1" config={CONFIG} />);
 
-beforeEach(() => setToken('gia-lap'));
+beforeEach(() => {
+  setToken('gia-lap');
+  // jsdom không có URL.createObjectURL: giả lập để bản xem trước tệp dựng được như trên trình duyệt.
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:gia-lap'), revokeObjectURL: vi.fn() }));
+});
 afterEach(() => {
   setToken(null);
   vi.unstubAllGlobals();
@@ -99,8 +114,13 @@ describe('VC-1f: chi tiết tài liệu kho', () => {
     expect(screen.queryByRole('button', { name: 'Phiên bản mới' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Chia sẻ để xem xét' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Trả lại Đang soạn' })).toBeNull();
+    await waitPreviewSettled(s);
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Rút về Đang soạn' }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    // Đúng một thông báo: yêu cầu ghi lý do. Không có thông báo lỗi tải dữ liệu nào khác trên trang.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cần ghi lý do rút về Đang soạn.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByText('Không tìm thấy dữ liệu.')).toBeNull();
     expect(posts(s)).toHaveLength(0);
     fireEvent.change(screen.getByLabelText('Lý do rút về Đang soạn'), { target: { value: 'Sửa lại kích thước (giả lập)' } });
     fireEvent.click(screen.getByRole('button', { name: 'Rút về Đang soạn' }));

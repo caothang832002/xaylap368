@@ -299,6 +299,12 @@ export const emptyContractDraft = (): ContractDraft => ({
 });
 
 /** Kiểm trước khi gửi; trả danh sách lỗi tiếng Việt (máy chủ vẫn kiểm lại). Tiền là chuỗi số nguyên đồng. */
+/** Issue #53: ngày kết thúc thử việc trước ngày bắt đầu (máy chủ cũng chặn với cùng câu báo). null khi hợp lệ hoặc chưa nhập đủ. */
+export function probationDateProblem(d: Pick<ContractDraft, 'thuViec' | 'thuViecTu' | 'thuViecDen'>): string | null {
+  if (!d.thuViec || !d.thuViecTu || !d.thuViecDen) return null;
+  return d.thuViecDen < d.thuViecTu ? 'Ngày kết thúc thử việc phải sau ngày bắt đầu.' : null;
+}
+
 export function contractDraftProblems(d: ContractDraft, types: readonly ContractType[]): string[] {
   const out: string[] = [];
   if (!d.so.trim()) out.push('Cần số hợp đồng.');
@@ -308,6 +314,9 @@ export function contractDraftProblems(d: ContractDraft, types: readonly Contract
   if (type?.coThoiHan && !d.hieuLucDen) out.push('Hợp đồng có thời hạn cần ngày hiệu lực đến.');
   if (d.hieuLucDen && d.hieuLucTu && d.hieuLucDen < d.hieuLucTu) out.push('Ngày hiệu lực đến không được trước ngày hiệu lực từ.');
   if (d.thuViec && (!d.thuViecTu || !d.thuViecDen)) out.push('Có thử việc thì cần ngày thử việc từ – đến.');
+  // Issue #53: cùng điều kiện với máy chủ (labor-contracts.controller.ts) — báo ngay trên giao diện, không đợi gửi đi mới biết.
+  const probation = probationDateProblem(d);
+  if (probation) out.push(probation);
   if (!/^\d+$/.test(d.luong)) out.push('Mức lương theo hợp đồng là số nguyên đồng.');
   if (d.luongDongBaoHiem && !/^\d+$/.test(d.luongDongBaoHiem)) out.push('Lương đóng bảo hiểm là số nguyên đồng.');
   d.phuCap.forEach((p, i) => {

@@ -43,6 +43,11 @@ import { STATUS_TONE, type PeriodStatus } from '../payments/model';
 import { href } from '../router';
 import { goTo } from './CreateForms';
 
+/** Issue #53: đoạn cuối địa chỉ dong-tien/<thẻ>/<…> là "thu" / "chi" thì chọn hợp đồng theo chiều tiền (không phải mã hợp đồng). */
+export function cashDirectionOf(segment: string | null): 'NHAN_THAU' | 'GIAO_THAU' | null {
+  return segment === 'thu' ? 'NHAN_THAU' : segment === 'chi' ? 'GIAO_THAU' : null;
+}
+
 interface ContractOption {
   id: string;
   number: string;
@@ -60,7 +65,10 @@ const askReason = (question: string): string => {
 export function CashflowProjectPage({ projectId, tab, contractId }: { projectId: string; tab: CashflowTab; contractId: string | null }) {
   const project = useLoad(() => api.get<{ code: string; name: string }>(`/du-an/${projectId}`), [projectId]);
   const contracts = useLoad(() => api.get<ContractOption[]>(`/du-an/${projectId}/hop-dong`), [projectId]);
-  const selected = contracts.data?.find((c) => c.id === contractId) ?? contracts.data?.[0] ?? null;
+  // Issue #53 (KT-VT-5): nút làm nhanh "Ghi thu" / "Ghi chi" mở thu-chi/thu | chi — hợp đồng nhận thầu (tiền thu) / giao thầu (tiền chi).
+  const wanted = cashDirectionOf(contractId);
+  const selected = (wanted ? contracts.data?.find((c) => c.direction === wanted) : contracts.data?.find((c) => c.id === contractId)) ?? contracts.data?.[0] ?? null;
+  const missingDirection = wanted !== null && contracts.data !== undefined && contracts.data !== null && !contracts.data.some((c) => c.direction === wanted);
   const path = (nextTab: string, contract = selected?.id) => `du-an/${projectId}/dong-tien/${nextTab}${contract ? `/${contract}` : ''}`;
   return (
     <section>
@@ -87,6 +95,11 @@ export function CashflowProjectPage({ projectId, tab, contractId }: { projectId:
                     </select>
                   </Field>
                 </div>
+                {missingDirection && (
+                  <Notice tone="cho" passive>
+                    {wanted === 'GIAO_THAU' ? 'Dự án chưa có hợp đồng giao thầu nên chưa có khoản chi theo hợp đồng. Đang mở hợp đồng đầu tiên.' : 'Dự án chưa có hợp đồng nhận thầu nên chưa có khoản thu theo hợp đồng. Đang mở hợp đồng đầu tiên.'}
+                  </Notice>
+                )}
                 {tab === 'tong-hop' && <SummaryTab key={selected.id} contract={selected} projectId={projectId} />}
                 {tab === 'hoa-don' && <InvoicesTab key={selected.id} contract={selected} projectId={projectId} />}
                 {tab === 'thu-chi' && <CashTab key={selected.id} contract={selected} projectId={projectId} />}

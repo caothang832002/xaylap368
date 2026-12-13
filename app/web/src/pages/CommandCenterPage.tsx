@@ -227,6 +227,15 @@ function CostForecastBlock({ f }: { f: ForecastView }) {
   );
 }
 
+/** Issue #52 X11: báo rõ khi có ô chi phí bị che, để chỗ trống trên biểu đồ không bị hiểu là 0. */
+export function hiddenCostNote(s: Pick<ReturnType<typeof trendSeries>, 'chiPhiBiChe' | 'chiPhiNguyCo' | 'coChiPhi'>): string | null {
+  const weeks = s.chiPhiBiChe.filter((n) => n > 0).length;
+  if (weeks === 0) return null;
+  return s.coChiPhi
+    ? `${weeks} tuần có ô chi phí bạn không được xem: tuần không thấy ô chi phí nào để trống, tuần còn lại chỉ đếm ô bạn thấy.`
+    : `Bạn không được xem chi phí của các dự án có bản chụp (${weeks} tuần): không vẽ đường chi phí.`;
+}
+
 function TrendBlock({ duAnId }: { duAnId: string }) {
   const trend = useLoad(() => api.get<TrendView>(`/dieu-hanh/du-bao/xu-huong${projectQuery(duAnId)}`), [duAnId]);
   return (
@@ -242,6 +251,7 @@ function TrendBlock({ duAnId }: { duAnId: string }) {
           return (
             <>
               <p className="ui-chu-phu">Số đối tượng có nguy cơ theo bản chụp dự báo mỗi thứ Hai ({s.soTuanCoChup}/{t.soTuan} tuần có bản chụp).</p>
+              {hiddenCostNote(s) && <p className="ui-chu-phu">{hiddenCostNote(s)}</p>}
               <AreaLineChart
                 title="Số đối tượng có nguy cơ theo tuần"
                 categories={s.categories}

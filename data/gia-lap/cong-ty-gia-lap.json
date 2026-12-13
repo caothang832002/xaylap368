@@ -239,6 +239,11 @@
     {"tenDangNhap":"thauphu.na01.gialap","hoTen":"Chỉ huy thầu phụ giả lập","maNhanVien":null,"vaiTro":"THAU_PHU","toanCongTy":false,"duAn":["GLC-NA-01"],"taiKhoanNgoai":true,"doiTac":"tp01"},
     {"tenDangNhap":"nhacungcap.na01.gialap","hoTen":"Nhân viên kinh doanh nhà cung cấp giả lập","maNhanVien":null,"vaiTro":"NHA_CUNG_CAP","toanCongTy":false,"duAn":["GLC-NA-01"],"taiKhoanNgoai":true,"doiTac":"ncc01"}
   ],
+  "kiemNhiem": [
+    {"tenDangNhap":"kiemnhiem.ketoan-doitruong.gialap","hoTen":"Người kiêm nhiệm giả lập Một","kichBan":"Kế toán ở dự án A, đội trưởng ở dự án B","vaiTro":[{"vaiTro":"KE_TOAN","duAn":["GLC-NA-01"]},{"vaiTro":"DOI_TRUONG","duAn":["GLC-NA-02"]}]},
+    {"tenDangNhap":"kiemnhiem.gdda-cht.gialap","hoTen":"Người kiêm nhiệm giả lập Hai","kichBan":"Giám đốc dự án ở dự án A, chỉ huy trưởng ở dự án B","vaiTro":[{"vaiTro":"GIAM_DOC_DU_AN","duAn":["GLC-HT-01"]},{"vaiTro":"CHI_HUY_TRUONG","duAn":["GLC-TH-01"]}]},
+    {"tenDangNhap":"kiemnhiem.antoan-kythuat.gialap","hoTen":"Người kiêm nhiệm giả lập Ba","kichBan":"Cán bộ an toàn ở dự án A, kỹ thuật hiện trường ở dự án B","vaiTro":[{"vaiTro":"CAN_BO_AN_TOAN","duAn":["GLC-HN-01"]},{"vaiTro":"KY_THUAT_HIEN_TRUONG","duAn":["GLC-HP-01"]}]}
+  ],
   "toDoi": [
     {"ma":"GLC-TO-01","ten":"Tổ bê tông số 1","loai":"CUA_368","cheDoChiPhi":"THEO_CONG","doiTac":null,"toTruongNhanVien":"GLC-NV-097","ngheChinh":"BE_TONG"},
     {"ma":"GLC-TO-02","ten":"Tổ cốt thép số 2","loai":"CUA_368","cheDoChiPhi":"THEO_CONG","doiTac":null,"toTruongNhanVien":"GLC-NV-098","ngheChinh":"COT_THEP"},

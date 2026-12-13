@@ -66,8 +66,9 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     const after = base + changes.length + field.length + lots.length;
     expect(units.slice(after, after + closedSubs.length)).toEqual(closedSubs);
     // GY-0002b: cây đơn vị và nhân viên giả lập thuộc đơn vị, nối sau cùng.
-    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi']);
-    expect(units).toHaveLength(after + closedSubs.length + 1);
+    // KT-VT-6: tài khoản kiêm nhiệm (vai trò khác nhau ở các dự án) nối sau cùng.
+    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
+    expect(units).toHaveLength(after + closedSubs.length + 2);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -141,6 +142,15 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     const users = await db.user.findMany({ where: { username: { in: sfxCodes(data.nguoiDung, 'tenDangNhap') } }, include: { roles: true } });
     expect(users).toHaveLength(data.nguoiDung.length);
     expect(users.filter((u) => u.external)).toHaveLength(data.nguoiDung.filter((u: Json) => u.taiKhoanNgoai).length);
+    // KT-VT-6: tài khoản kiêm nhiệm có đúng từng vai trò ở đúng dự án, không có vai trò toàn công ty.
+    const codeOf = new Map((await db.project.findMany({ where: { code: { in: sfxCodes(data.duAn) } }, select: { id: true, code: true } })).map((p) => [p.id, p.code]));
+    for (const k of data.kiemNhiem as Json[]) {
+      const u = await db.user.findUnique({ where: { username: `${k.tenDangNhap}${suffix}` }, include: { roles: true } });
+      expect(u, k.tenDangNhap).not.toBeNull();
+      const got = u!.roles.map((r) => `${r.role}@${r.projectId ? codeOf.get(r.projectId) : 'cong-ty'}`).sort();
+      const want = (k.vaiTro as Json[]).flatMap((r: Json) => (r.duAn as string[]).map((c) => `${r.vaiTro}@${c}${suffix}`)).sort();
+      expect(got).toEqual(want);
+    }
 
     // Tài khoản chỉ một dự án chỉ thấy đúng dự án đó; tài khoản phụ trách hai dự án thấy cả hai (lớp lọc phạm vi IAM-01). GL-5b: chỉ
     // huy trưởng lập hồ sơ tiền của dự án đã đóng cùng cụm thì thấy thêm dự án đó (được gán vai trò ở đó).
@@ -545,7 +555,8 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     let last = first;
     for (let i = 0; i < 30 && !last.xong; i++) last = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 0 }, lost);
     expect(last.xong).toBe(true);
-    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan', 'to-chuc:don-vi']);
+    // KT-VT-6: phần tài khoản kiêm nhiệm (nối sau cùng) chạy lại xong ngay, không tạo trùng.
+    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan', 'to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
       companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:')),
     );

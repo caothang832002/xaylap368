@@ -18,6 +18,9 @@ export default defineConfig({
   testDir: '.',
   testMatch: /.*\.spec\.ts$/,
   outputDir: `${OUT}/ket-qua-tho`,
+  // KT-VT-6: kiểm môi trường thử trước khi chạy; dọn chứng từ bộ kiểm thử tự tạo sau khi chạy.
+  globalSetup: './global-setup.ts',
+  globalTeardown: './global-teardown.ts',
   timeout: 120_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,

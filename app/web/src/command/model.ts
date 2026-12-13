@@ -239,6 +239,8 @@ export interface TrendSeriesData {
   chiPhiNguyCo: (number | null)[];
   /** Có bản chụp chi phí nào người xem thấy không (không thì không vẽ đường chi phí). */
   coChiPhi: boolean;
+  /** Issue #52 X11: số ô chi phí bị che mỗi tuần (0 khi không có). */
+  chiPhiBiChe: number[];
   /** Số tuần có bản chụp. */
   soTuanCoChup: number;
 }
@@ -248,8 +250,10 @@ export function trendSeries(view: TrendView): TrendSeriesData {
   const weeks = weekStarts(view.ngay, view.soTuan);
   const idx = new Map(weeks.map((w, i) => [w, i]));
   const zero = (): (number | null)[] => weeks.map(() => null);
-  const out: TrendSeriesData = { categories: weeks.map((w) => formatDate(w).slice(0, 5)), tienDoDo: zero(), tienDoVang: zero(), chiPhiNguyCo: zero(), coChiPhi: false, soTuanCoChup: 0 };
+  const out: TrendSeriesData = { categories: weeks.map((w) => formatDate(w).slice(0, 5)), tienDoDo: zero(), tienDoVang: zero(), chiPhiNguyCo: zero(), coChiPhi: false, chiPhiBiChe: weeks.map(() => 0), soTuanCoChup: 0 };
   const seen = new Set<number>();
+  const hiddenCost = new Map<number, number>();
+  const visibleCost = new Set<number>();
   for (const s of view.chup) {
     const i = idx.get(mondayOf(s.ngayChup));
     if (i === undefined) continue;
@@ -265,10 +269,19 @@ export function trendSeries(view: TrendView): TrendSeriesData {
     } else {
       // Issue #52 mục 06a: chỉ bản chụp chi phí người xem THẤY mới bật đường chi phí; ô bị che không đếm và không bật.
       if (!s.biChe) out.coChiPhi = true;
+      if (s.biChe) hiddenCost.set(i, (hiddenCost.get(i) ?? 0) + 1);
+      else visibleCost.add(i);
       if (!s.biChe && (s.muc === 'DO' || s.muc === 'VANG')) out.chiPhiNguyCo[i] = (out.chiPhiNguyCo[i] ?? 0) + 1;
     }
   }
   out.soTuanCoChup = seen.size;
+  // Issue #52 ca X11: tuần không có ô chi phí nào người xem thấy (mọi ô chi phí của tuần bị che, hoặc tuần chỉ có bản chụp tiến độ)
+  // thì để trống (null), không quy thành 0 — 0 nghĩa là "đã xem, không có ô nguy cơ". Tuần có cả ô thấy và ô bị che vẫn đếm ô thấy
+  // (mục 06b); số ô bị che ghi ở `chiPhiBiChe` để giao diện báo rõ.
+  for (const i of seen) {
+    if (!visibleCost.has(i)) out.chiPhiNguyCo[i] = null;
+    out.chiPhiBiChe[i] = hiddenCost.get(i) ?? 0;
+  }
   return out;
 }
 

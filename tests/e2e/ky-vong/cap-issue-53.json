@@ -1,0 +1,195 @@
+{
+  "ghiChu": "Issue #53 (GPT, đối chiếu tại 67081827): 26 tài khoản giả lập, 34 cặp tài khoản – mục menu cần thử lại ở cả hai khung. Chép nguyên từ bảng trong issue, không thêm bớt. Dùng bởi tests/e2e/issue-53.spec.ts.",
+  "cap": [
+    {
+      "taiKhoan": "tgd.cty.gialap",
+      "muc": [
+        "Công cụ dụng cụ",
+        "Kết nối kế toán"
+      ],
+      "bangChungGoc": "Có ảnh CI"
+    },
+    {
+      "taiKhoan": "doitruong.1.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Có ảnh CI"
+    },
+    {
+      "taiKhoan": "gdda.cum3.gialap",
+      "muc": [
+        "Hợp đồng lao động",
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Có ảnh CI"
+    },
+    {
+      "taiKhoan": "ketoan.na.gialap",
+      "muc": [
+        "Bảng lương",
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Có ảnh CI"
+    },
+    {
+      "taiKhoan": "ktt.cty.gialap",
+      "muc": [
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Có ảnh CI"
+    },
+    {
+      "taiKhoan": "kt.na01.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Có ảnh CI"
+    },
+    {
+      "taiKhoan": "pgd.khuvuc.gialap",
+      "muc": [
+        "Hợp đồng lao động",
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Có ảnh CI"
+    },
+    {
+      "taiKhoan": "pgd.thuongtruc.gialap",
+      "muc": [
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Có ảnh CI"
+    },
+    {
+      "taiKhoan": "pgd.thicong.gialap",
+      "muc": [
+        "Công cụ dụng cụ",
+        "Kết nối kế toán"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "doitruong.2.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "doitruong.3.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "gdda.cum1.gialap",
+      "muc": [
+        "Hợp đồng lao động",
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "gdda.cum2.gialap",
+      "muc": [
+        "Hợp đồng lao động",
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "gdda.cum4.gialap",
+      "muc": [
+        "Hợp đồng lao động",
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "ketoan.congno.gialap",
+      "muc": [
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "ketoan.tonghop.gialap",
+      "muc": [
+        "Công cụ dụng cụ"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.hn01.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.hp01.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.ht01.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.lc01.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.na02.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.na03.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.na04.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.qn01.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.th01.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    },
+    {
+      "taiKhoan": "kt.th02.gialap",
+      "muc": [
+        "Vật tư kho"
+      ],
+      "bangChungGoc": "Chờ Playwright"
+    }
+  ]
+}

@@ -243,11 +243,19 @@ function CatalogForms({ projectId, reload }: { projectId: string; reload: () => 
 
 // ---------------------------------------------------------------- Nhập, xuất
 
+type VoucherForm = 'nhap' | 'xuat';
+/** Issue #53: đoạn cuối địa chỉ kho/phieu/<…> là "nhap" / "xuat" thì mở sẵn biểu mẫu đó (không phải mã kho). */
+export function voucherFormOf(segment: string | null): VoucherForm | null {
+  return segment === 'nhap' || segment === 'xuat' ? segment : null;
+}
+
 export function VouchersTab({ projectId, warehouseId }: { projectId: string; warehouseId: string | null }) {
   const warehouses = useLoad(() => api.get<Warehouse[]>(`/kho?projectId=${projectId}`), [projectId]);
   // M12-9b: "Lập nhanh" phiếu xuất, phiếu hoàn từ công việc tiến độ.
   const taskPrefill = useTaskPrefill(['PHIEU_XUAT', 'PHIEU_HOAN'], projectId);
-  const selected = warehouses.data?.find((w) => w.id === warehouseId) ?? warehouses.data?.[0] ?? null;
+  // Issue #53 (KT-VT-5): nút làm nhanh "Phiếu nhập" / "Phiếu xuất" mở kho/phieu/nhap | xuat — kho đầu tiên, biểu mẫu tương ứng mở sẵn.
+  const openForm = voucherFormOf(warehouseId);
+  const selected = (openForm ? null : warehouses.data?.find((w) => w.id === warehouseId)) ?? warehouses.data?.[0] ?? null;
   return (
     <Status state={warehouses}>
       {(list) =>
@@ -266,7 +274,7 @@ export function VouchersTab({ projectId, warehouseId }: { projectId: string; war
                 </select>
               </Field>
             </div>
-            <WarehouseVouchers key={selected.id} projectId={projectId} warehouse={selected} taskPrefill={taskPrefill} />
+            <WarehouseVouchers key={selected.id} projectId={projectId} warehouse={selected} taskPrefill={taskPrefill} openForm={openForm} />
           </>
         )
       }
@@ -274,7 +282,7 @@ export function VouchersTab({ projectId, warehouseId }: { projectId: string; war
   );
 }
 
-function WarehouseVouchers({ projectId, warehouse, taskPrefill = null }: { projectId: string; warehouse: Warehouse; taskPrefill?: FoundTaskPrefill | null }) {
+function WarehouseVouchers({ projectId, warehouse, taskPrefill = null, openForm = null }: { projectId: string; warehouse: Warehouse; taskPrefill?: FoundTaskPrefill | null; openForm?: VoucherForm | null }) {
   const vouchers = useLoad(() => api.get<VoucherHeader[]>(`/kho/${warehouse.id}/phieu`), [warehouse.id]);
   const canWrite = usePermission('KHO_NHAP_XUAT', projectId);
   const me = useLoad(() => api.get<Me>('/toi'), []);
@@ -296,11 +304,12 @@ function WarehouseVouchers({ projectId, warehouse, taskPrefill = null }: { proje
   return (
     <>
       {returning && <TaskPrefillNotice prefill={taskPrefill} extra="Phiếu hoàn lập theo phiếu xuất đã ghi sổ: danh sách dưới đây đã lọc sẵn phiếu xuất, mở phiếu xuất của hạng mục này rồi bấm lập phiếu hoàn." />}
+      {openForm && !canWrite && me.data && <Notice tone="cho">Bạn không có quyền lập phiếu nhập, xuất ở kho này. Dưới đây là danh sách phiếu.</Notice>}
       {canWrite && (
         <>
-          <ReceiptForm warehouse={warehouse} />
+          <ReceiptForm warehouse={warehouse} defaultOpen={openForm === 'nhap'} />
           <FreeReceiptFormCard projectId={projectId} warehouse={warehouse} />
-          <IssueFormCard projectId={projectId} warehouse={warehouse} taskPrefill={taskPrefill?.ma === 'PHIEU_XUAT' ? taskPrefill : null} />
+          <IssueFormCard projectId={projectId} warehouse={warehouse} taskPrefill={taskPrefill?.ma === 'PHIEU_XUAT' ? taskPrefill : null} defaultOpen={openForm === 'xuat'} />
           <OtherVoucherFormCard projectId={projectId} warehouse={warehouse} />
         </>
       )}
@@ -346,14 +355,14 @@ function WarehouseVouchers({ projectId, warehouse, taskPrefill = null }: { proje
 }
 
 /** Nhập kho theo đơn mua đã duyệt: thủ kho chỉ ghi số lượng thực nhận, không cần và không thấy giá. */
-function ReceiptForm({ warehouse }: { warehouse: Warehouse }) {
+function ReceiptForm({ warehouse, defaultOpen = false }: { warehouse: Warehouse; defaultOpen?: boolean }) {
   const orders = useLoad(() => api.get<AwaitingOrder[]>(`/kho/${warehouse.id}/don-mua-cho-nhap`), [warehouse.id]);
   const [orderId, setOrderId] = useState('');
   const [form, setForm] = useState<ReceiptForm>({ ngay: '', soChungTu: '', dong: {} });
   const order = orders.data?.find((o) => o.id === orderId) ?? null;
   const setLine = (id: string, change: Partial<{ soLuong: string; soLo: string }>) => setForm((f) => ({ ...f, dong: { ...f.dong, [id]: { ...(f.dong[id] ?? { soLuong: '', soLo: '' }), ...change } } }));
   return (
-    <Collapsible title="Nhập kho theo đơn mua">
+    <Collapsible title="Nhập kho theo đơn mua" defaultOpen={defaultOpen}>
       <Status state={orders}>
         {(list) =>
           list.length === 0 ? (
@@ -410,7 +419,7 @@ function ReceiptForm({ warehouse }: { warehouse: Warehouse }) {
 }
 
 /** Xuất kho cho hạng mục, tổ đội hoặc thầu phụ (cấp hộ). */
-function IssueFormCard({ projectId, warehouse, taskPrefill = null }: { projectId: string; warehouse: Warehouse; taskPrefill?: TaskPrefill | null }) {
+function IssueFormCard({ projectId, warehouse, taskPrefill = null, defaultOpen = false }: { projectId: string; warehouse: Warehouse; taskPrefill?: TaskPrefill | null; defaultOpen?: boolean }) {
   const stock = useLoad(() => api.get<{ dong: StockRow[] }>(`/kho/${warehouse.id}/ton`), [warehouse.id]);
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`), [projectId]);
   const materialList = useLoad(() => api.get<Material[]>('/vat-tu'), []); // M32-13: đơn trọng thép để nhập theo mét dài
@@ -422,7 +431,7 @@ function IssueFormCard({ projectId, warehouse, taskPrefill = null }: { projectId
   const setLine = (i: number, change: Partial<IssueForm['dong'][number]>) => set({ dong: form.dong.map((d, j) => (j === i ? { ...d, ...change } : d)) });
   const available = (stock.data?.dong ?? []).filter((r) => !/^0+(\.0+)?$/.test(r.soLuong));
   return (
-    <Collapsible title="Xuất kho" defaultOpen={Boolean(taskPrefill)}>
+    <Collapsible title="Xuất kho" defaultOpen={defaultOpen || Boolean(taskPrefill)}>
       <TaskPrefillNotice prefill={taskPrefill} />
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="ui-luoi-o">

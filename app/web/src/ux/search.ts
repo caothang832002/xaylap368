@@ -20,7 +20,9 @@ export function foldVi(value: string): string {
 
 const COMMANDS: { label: string; phrases: string[]; path: (projectId: string | null) => string }[] = [
   { label: 'Lập nhật ký', phrases: ['lap nhat ky', 'tao nhat ky'], path: (id) => (id ? `du-an/${id}/nhat-ky/lap` : 'du-an') },
-  { label: 'Yêu cầu nghiệm thu', phrases: ['yeu cau nghiem thu', 'lap nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/lap` : 'du-an') },
+  // Issue #53: "Yêu cầu nghiệm thu" mở thẻ Yêu cầu nghiệm thu (lập phiếu đề nghị, hẹn ngày); lập biên bản là việc riêng.
+  { label: 'Yêu cầu nghiệm thu', phrases: ['yeu cau nghiem thu', 'de nghi nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/yeu-cau` : 'du-an') },
+  { label: 'Lập biên bản nghiệm thu', phrases: ['lap bien ban nghiem thu', 'bien ban nghiem thu', 'lap nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/lap` : 'du-an') },
   { label: 'Đề xuất vật tư', phrases: ['de xuat vat tu', 'de xuat vat'], path: (id) => (id ? `du-an/${id}/kho/de-xuat` : 'du-an') },
   { label: 'Chấm công', phrases: ['cham cong', 'lap cham cong'], path: (id) => (id ? `du-an/${id}/cham-cong/lap` : 'du-an') },
   { label: 'Chụp ảnh hiện trường', phrases: ['chup anh', 'anh hien truong'], path: () => 'anh-hien-truong' },

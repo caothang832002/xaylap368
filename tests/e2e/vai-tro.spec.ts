@@ -15,7 +15,7 @@ import { test, expect } from './lib/ghi-nhan';
 import { BASE_URL, dangNhapApi, dangNhapGiaoDien, goiApi, nguCanhDaDangNhap } from './lib/phien';
 import { PHEP_THU_CONG_TY, PHEP_THU_DU_AN, coTaiDuAn, laToanCongTy } from './lib/quyen';
 import { TAI_KHOAN, VAI_TRO, daiDien, taiKhoanCua } from './lib/tai-khoan';
-import { cauThieuQuyen, choTrang, docMenu, nutKhongTen, thanhDuoi, theoDoi, tranNgang, type MucMenu } from './lib/trang';
+import { cauThieuQuyen, choTrang, docMenu, docThe, moHash, nutKhongTen, thanhDuoi, theoDoi, tranNgang, type MucMenu } from './lib/trang';
 
 const KY_VONG_FILE = fileURLToPath(new URL('./ky-vong/menu.json', import.meta.url));
 const KY_VONG: Record<string, { menu: string[]; thanhDuoi?: string[] }> = existsSync(KY_VONG_FILE) ? JSON.parse(readFileSync(KY_VONG_FILE, 'utf8')) : {};
@@ -25,8 +25,6 @@ const THU_MUC_BAO_CAO = process.env.E2E_THU_MUC_BAO_CAO ?? 'bao-cao-e2e';
 const MUC_NOI_BO = ['Quản trị', 'Kết nối kế toán', 'Bảng lương', 'Nhân viên', 'Hợp đồng lao động', 'Đấu thầu', 'Hồ sơ năng lực', 'Dòng tiền', 'Hiệu quả', 'Chi phí', 'Điều hành', 'Cuộc họp', 'Tổng quan'];
 /** Mục chỉ dành cho tài khoản nhà cung cấp: người trong công ty không được thấy (M8-11). */
 const MUC_CHI_NHA_CUNG_CAP = ['Báo giá', 'Đơn mua'];
-/** Trên điện thoại chỉ mở các trang ở thanh dưới và tối đa chừng này trang menu đầu (máy tính mở đủ). */
-const SO_TRANG_DIEN_THOAI = 6;
 
 function ghiQuanSat(ten: string, data: unknown): void {
   const dir = join(THU_MUC_BAO_CAO, 'quan-sat');
@@ -71,24 +69,40 @@ for (const [vaiTro, info] of Object.entries(VAI_TRO)) {
   const ngoai = info.nhom === 'ngoai';
 
   test.describe(`${vaiTro} · ${info.ten}`, () => {
-    test('đăng nhập bằng giao diện', async ({ page, batDau }, testInfo) => {
-      const g = batDau(vaiTro, tk.tenDangNhap, 'dang-nhap-giao-dien');
-      const td = theoDoi(page);
-      await dangNhapGiaoDien(page, tk.tenDangNhap);
-      await choTrang(page);
-      const nguoiDung = (await page.locator('.bo-cuc-nguoi-dung').innerText()).replace(/\s+/g, ' ');
-      g.quanSat('dauTrang', nguoiDung);
-      g.quanSat('trangDau', new URL(page.url()).hash);
-      g.ghi('Đầu trang hiện đúng họ tên người đăng nhập', nguoiDung.includes(tk.hoTen), nguoiDung);
-      g.ghi(`Đầu trang hiện tên vai trò "${info.ten}"`, nguoiDung.includes(info.ten) || (await page.locator('.bo-cuc-nguoi-dung [title]').evaluateAll((els, t) => els.some((e) => (e.getAttribute('title') ?? '').includes(t)), info.ten)), nguoiDung);
-      g.ghi('Không có lỗi chạy trang sau đăng nhập', td.loiTrang.length === 0, td.loiTrang.join(' | '));
-      g.ghi('Không có lỗi máy chủ (5xx) sau đăng nhập', td.loiMayChu.length === 0, td.loiMayChu.join(' | '));
-      if (testInfo.project.name === 'dien-thoai') g.ghi('Trang đầu không tràn ngang trên điện thoại', (await tranNgang(page)) <= 1, `${await tranNgang(page)} px`);
-      await g.chup(page, 'trang-dau');
-      // Đăng xuất về đúng màn hình đăng nhập, mã phiên bị xóa khỏi trình duyệt.
-      await page.getByRole('button', { name: /Đăng xuất/ }).first().click();
-      await expect(page.getByLabel('Tên đăng nhập')).toBeVisible();
-      g.ghi('Đăng xuất xóa mã phiên khỏi trình duyệt', (await page.evaluate(() => localStorage.getItem('xaylap368.token'))) === null);
+    // KT-VT-6 (issue #53): MỌI tài khoản của vai trò đăng nhập bằng biểu mẫu trên giao diện, ở cả hai khung (trước chỉ tài khoản đại diện).
+    test('đăng nhập bằng giao diện (mọi tài khoản của vai trò)', async ({ browser, batDau }, testInfo) => {
+      test.setTimeout(3 * 60_000 + taiKhoanCua(vaiTro).length * 30_000);
+      const dienThoai = testInfo.project.name === 'dien-thoai';
+      for (const t of taiKhoanCua(vaiTro)) {
+        const g = batDau(vaiTro, t.tenDangNhap, 'dang-nhap-giao-dien');
+        // Mỗi tài khoản một ngữ cảnh trống (không có mã phiên sẵn), như máy của người dùng.
+        const context = await browser.newContext(Object.fromEntries((['viewport', 'userAgent', 'deviceScaleFactor', 'isMobile', 'hasTouch', 'locale', 'timezoneId', 'baseURL'] as const).map((k) => [k, (testInfo.project.use as Record<string, unknown>)[k]]).filter(([, v]) => v !== undefined)));
+        const page = await context.newPage();
+        const td = theoDoi(page);
+        try {
+          await dangNhapGiaoDien(page, t.tenDangNhap);
+          await choTrang(page);
+          const nguoiDung = (await page.locator('.bo-cuc-nguoi-dung').innerText()).replace(/\s+/g, ' ');
+          g.quanSat('dauTrang', nguoiDung);
+          g.quanSat('trangDau', new URL(page.url()).hash);
+          g.ghi('Đầu trang hiện đúng họ tên người đăng nhập', nguoiDung.includes(t.hoTen), nguoiDung);
+          g.ghi(`Đầu trang hiện tên vai trò "${info.ten}"`, nguoiDung.includes(info.ten) || (await page.locator('.bo-cuc-nguoi-dung [title]').evaluateAll((els, x) => els.some((e) => (e.getAttribute('title') ?? '').includes(x)), info.ten)), nguoiDung);
+          g.ghi('Không có lỗi chạy trang sau đăng nhập', td.loiTrang.length === 0, td.loiTrang.join(' | '));
+          g.ghi('Không có lỗi máy chủ (5xx) sau đăng nhập', td.loiMayChu.length === 0, td.loiMayChu.join(' | '));
+          if (dienThoai) g.ghi('Trang đầu không tràn ngang trên điện thoại', (await tranNgang(page)) <= 1, `${await tranNgang(page)} px`);
+          // Ảnh trang đầu chỉ chụp cho tài khoản đại diện (đủ để đối chiếu, báo cáo không quá nặng); lỗi thì chụp mọi tài khoản.
+          if (t.tenDangNhap === tk.tenDangNhap || g.ketQua.dong.some((d) => !d.dat)) await g.chup(page, 'trang-dau');
+          // Đăng xuất về đúng màn hình đăng nhập, mã phiên bị xóa khỏi trình duyệt.
+          await page.getByRole('button', { name: /Đăng xuất/ }).first().click();
+          await expect(page.getByLabel('Tên đăng nhập')).toBeVisible();
+          g.ghi('Đăng xuất xóa mã phiên khỏi trình duyệt', (await page.evaluate(() => localStorage.getItem('xaylap368.token'))) === null);
+        } catch (e) {
+          const anh = await g.chup(page, 'loi-dang-nhap');
+          g.ghi('Đăng nhập bằng giao diện thành công', false, String((e as Error).message ?? e).slice(0, 200), anh);
+        } finally {
+          await context.close();
+        }
+      }
     });
 
     test('mọi tài khoản của vai trò: đăng nhập, đúng vai trò, đúng phạm vi dự án, máy chủ chặn đúng quyền', async ({ batDau }, testInfo) => {
@@ -185,8 +199,10 @@ for (const [vaiTro, info] of Object.entries(VAI_TRO)) {
       await context.close();
     });
 
-    test('mở từng trang trong menu: không lỗi, không thiếu quyền, nút có tên', async ({ browser, batDau }, testInfo) => {
-      test.setTimeout(10 * 60_000);
+    // KT-VT-6 (issue #53): cả hai khung mở MỌI trang trong menu (trước điện thoại chỉ mở 6 trang đầu); khung máy tính mở thêm
+    // từng thẻ (tab) trong mỗi trang. Lệnh gọi bị từ chối 403 khi tải trang được ghi ở phần quan sát để đối chiếu quyền.
+    test('mở từng trang và từng thẻ trong menu: không lỗi, không thiếu quyền, nút có tên', async ({ browser, batDau }, testInfo) => {
+      test.setTimeout(30 * 60_000);
       const dienThoai = testInfo.project.name === 'dien-thoai';
       const g = batDau(vaiTro, tk.tenDangNhap, 'trang-trong-menu');
       const context = await nguCanhDaDangNhap(browser, tk.tenDangNhap, testInfo.project.use as Record<string, unknown>);
@@ -197,14 +213,11 @@ for (const [vaiTro, info] of Object.entries(VAI_TRO)) {
       let menu: MucMenu[] = (await docMenu(page, dienThoai)).filter((m) => !m.sapCo && m.href);
       if (dienThoai) {
         const bar = await thanhDuoi(page);
-        menu = [...menu.filter((m) => bar.includes(m.nhan)), ...menu.filter((m) => !bar.includes(m.nhan))].slice(0, Math.max(SO_TRANG_DIEN_THOAI, bar.length));
+        menu = [...menu.filter((m) => bar.includes(m.nhan)), ...menu.filter((m) => !bar.includes(m.nhan))];
       }
-      const daMo: { nhan: string; trang: string; tranNgang?: number }[] = [];
-      for (const item of menu) {
-        td.reset();
-        await page.goto(`${BASE_URL}/${item.href}`);
-        await choTrang(page);
-        const hash = new URL(page.url()).hash;
+      const daMo: { nhan: string; trang: string; tranNgang?: number; tuChoi403?: string[]; goiYThieuQuyenThaoTac?: string[] }[] = [];
+      /** Kiểm trang đang hiện; trả danh sách lỗi. */
+      const kiemTrang = async (): Promise<{ loi: string[]; over: number; thaoTac: string[] }> => {
         const loi: string[] = [];
         if (td.loiTrang.length) loi.push(`lỗi chạy trang: ${td.loiTrang.join(' | ')}`);
         if (td.loiMayChu.length) loi.push(`lỗi máy chủ: ${td.loiMayChu.join(' | ')}`);
@@ -214,11 +227,33 @@ for (const [vaiTro, info] of Object.entries(VAI_TRO)) {
         if (khongTen.length) loi.push(`nút không có tên: ${khongTen.join(', ')}`);
         const over = dienThoai ? await tranNgang(page) : 0;
         if (over > 1) loi.push(`tràn ngang ${over} px`);
-        daMo.push({ nhan: item.nhan, trang: hash, ...(dienThoai ? { tranNgang: over } : {}), ...(thieuQuyen.thaoTac.length ? { goiYThieuQuyenThaoTac: thieuQuyen.thaoTac } : {}) });
+        return { loi, over, thaoTac: thieuQuyen.thaoTac };
+      };
+      let soThe = 0;
+      for (const item of menu) {
+        td.reset();
+        await page.goto(`${BASE_URL}/${item.href}`);
+        await choTrang(page);
+        const hash = new URL(page.url()).hash;
+        const { loi, over, thaoTac } = await kiemTrang();
+        daMo.push({ nhan: item.nhan, trang: hash, ...(dienThoai ? { tranNgang: over } : {}), ...(td.biTuChoi.length ? { tuChoi403: [...td.biTuChoi] } : {}), ...(thaoTac.length ? { goiYThieuQuyenThaoTac: thaoTac } : {}) });
         const anh = loi.length ? await g.chup(page, `loi-${item.nhan}`) : undefined;
         g.ghi(`Trang "${item.nhan}" mở được, không lỗi`, loi.length === 0, loi.join('; ') || undefined, anh);
+        if (dienThoai) continue;
+        // Từng thẻ của trang (khung máy tính).
+        for (const the of await docThe(page)) {
+          td.reset();
+          await moHash(page, the.href);
+          soThe += 1;
+          const r = await kiemTrang();
+          daMo.push({ nhan: `${item.nhan} › ${the.nhan}`, trang: the.href, ...(td.biTuChoi.length ? { tuChoi403: [...td.biTuChoi] } : {}), ...(r.thaoTac.length ? { goiYThieuQuyenThaoTac: r.thaoTac } : {}) });
+          const anhThe = r.loi.length ? await g.chup(page, `loi-${item.nhan}-${the.nhan}`) : undefined;
+          g.ghi(`Thẻ "${item.nhan} › ${the.nhan}" mở được, không lỗi`, r.loi.length === 0, r.loi.join('; ') || undefined, anhThe);
+        }
       }
       g.quanSat('trangDaMo', daMo);
+      g.quanSat('soTrang', menu.length);
+      if (!dienThoai) g.quanSat('soThe', soThe);
       await context.close();
     });
 
@@ -291,6 +326,33 @@ for (const [vaiTro, info] of Object.entries(VAI_TRO)) {
         else g.ghi('Tổng quan: xem tiền một phần thì ghi rõ số dự án đã cộng', text.includes(`Đã cộng ${o.duAn.length - hidden}/${o.duAn.length} dự án`), text.slice(0, 200));
         await g.chup(page, 'tong-quan');
       }
+      // KT-VT-6: bốn ô chỉ số trang Hôm nay khớp máy chủ (theo dự án đang chọn); bấm ô Quá hạn / Đến hạn hôm nay thì danh sách
+      // lọc đúng số việc máy chủ đếm.
+      await page.goto(`${BASE_URL}/#/hom-nay`);
+      await choTrang(page);
+      const duAnHomNay = (await select.count()) ? (await select.inputValue()) || null : null;
+      const today = await goiApi(token, `/hom-nay${duAnHomNay ? `?duAnId=${encodeURIComponent(duAnHomNay)}` : ''}`);
+      if (today.status === 200 && (await page.locator('main [aria-label^="Quá hạn: "]').count()) > 0) {
+        const kpi = (today.body as { kpi: { quaHan: number; denHanHomNay: number; choToiXuLy: number; nhacHanChuaDoc: number } }).kpi;
+        const nhan = await page.locator('main [aria-label*=": "]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+        const so = (ten: string) => {
+          const m = nhan.map((x) => x.match(new RegExp(`^${ten}: (\\d+)\\.`))).find(Boolean);
+          return m ? Number(m[1]) : null;
+        };
+        g.quanSat('homNay', { mayChu: kpi, manHinh: { quaHan: so('Quá hạn'), denHanHomNay: so('Đến hạn hôm nay'), choToiXuLy: so('Chờ tôi xử lý'), nhacHanChuaDoc: so('Nhắc hạn chưa đọc') } });
+        g.bang('Hôm nay: ô "Quá hạn" khớp máy chủ', so('Quá hạn'), kpi.quaHan);
+        g.bang('Hôm nay: ô "Đến hạn hôm nay" khớp máy chủ', so('Đến hạn hôm nay'), kpi.denHanHomNay);
+        g.bang('Hôm nay: ô "Chờ tôi xử lý" khớp máy chủ', so('Chờ tôi xử lý'), kpi.choToiXuLy);
+        g.bang('Hôm nay: ô "Nhắc hạn chưa đọc" khớp máy chủ', so('Nhắc hạn chưa đọc'), kpi.nhacHanChuaDoc);
+        for (const [ten, n] of [['Quá hạn', kpi.quaHan], ['Đến hạn hôm nay', kpi.denHanHomNay]] as const) {
+          if (n <= 0) continue;
+          await page.locator(`main [aria-label^="${ten}: "]`).first().click();
+          const status = (await page.locator('main [role="status"]', { hasText: 'Đang lọc' }).first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+          const m = status.match(/\((\d+) việc\)/);
+          g.bang(`Hôm nay: bấm ô "${ten}" thì danh sách còn đúng ${n} việc`, m ? Number(m[1]) : null, n);
+        }
+      }
+
       // Số "Chờ tôi duyệt" ở menu khớp máy chủ.
       const inbox = await goiApi(token, '/cho-toi-duyet');
       if (inbox.status === 200) {

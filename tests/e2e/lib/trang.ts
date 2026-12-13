@@ -119,3 +119,26 @@ export async function docMenu(page: Page, dienThoai: boolean): Promise<MucMenu[]
 export async function thanhDuoi(page: Page): Promise<string[]> {
   return page.locator('nav[aria-label="Chức năng chính trên điện thoại"] a span').allInnerTexts();
 }
+
+/** Thẻ (tab) trong nội dung chính của trang đang mở: nhãn và địa chỉ, bỏ thẻ đang chọn. KT-VT-6: mở từng thẻ để kiểm. */
+export async function docThe(page: Page): Promise<{ nhan: string; href: string }[]> {
+  return page.evaluate(() => {
+    const seen = new Set<string>();
+    const out: { nhan: string; href: string }[] = [];
+    for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('main nav.ui-the-chon a[href]'))) {
+      const href = a.getAttribute('href') ?? '';
+      if (!href.startsWith('#/') || a.getAttribute('aria-current') === 'page' || seen.has(href)) continue;
+      seen.add(href);
+      out.push({ nhan: (a.textContent ?? '').trim(), href });
+    }
+    return out;
+  });
+}
+
+/** Đổi địa chỉ trong trang (không tải lại toàn trang) rồi chờ trang ổn định. Nhanh hơn page.goto cho từng thẻ. */
+export async function moHash(page: Page, hash: string, ms = 10_000): Promise<void> {
+  await page.evaluate((h) => {
+    window.location.hash = h.replace(/^#/, '');
+  }, hash);
+  await choTrang(page, ms);
+}

@@ -2,6 +2,7 @@
 // phễu cơ hội dự thầu → nộp → trúng → ký, đường giá trị thực hiện và tiền thu theo tháng, vành khuyên dự án theo trạng
 // thái, cột ngang công nợ theo chủ đầu tư, bảng dự án cập nhật gần đây, danh sách việc sắp đến hạn.
 // Chỉ dùng API đọc đã có, không đổi cách tính số, tôn trọng che trường theo quyền.
+import { overviewHref, type OverviewFilters } from '../overview/filter-url';
 import { useState } from 'react';
 import { ApiError, api } from '../api';
 import type { BidSummary } from '../bidding/model';
@@ -62,6 +63,8 @@ export interface OverviewDashboardV2Props {
   phases: readonly PhaseCatalogItem[];
   activePhase: string;
   onSelectPhase?: (phaseCode: string) => void;
+  /** Bộ lọc đang chọn của Tổng quan (giai đoạn, khu vực, đội) để đường dẫn sang thẻ khác giữ nguyên. */
+  filters?: OverviewFilters;
 }
 
 export function OverviewDashboardV2({
@@ -71,7 +74,10 @@ export function OverviewDashboardV2({
   phases,
   activePhase,
   onSelectPhase,
+  filters,
 }: OverviewDashboardV2Props) {
+  // Issue #52 X16: đường dẫn sang thẻ khác của Tổng quan (đèn đỏ, "Xem thi công") giữ bộ lọc đang chọn.
+  const thiCongHref = overviewHref('thi-cong', filters ?? { phase: activePhase ?? '', unit: { khuVucId: '', doiId: '' } });
   const year = Number(overview.ngay.slice(0, 4)) || new Date().getUTCFullYear();
   const bidsState = useLoad(() => loadOptional<BidSummary[]>('/dau-thau/co-hoi'), []);
   const projectsState = useLoad(() => loadOptional<ProjectListItem[]>('/du-an'), []);
@@ -98,8 +104,8 @@ export function OverviewDashboardV2({
   const outputPlan = outputPlanState.data?.kind === 'ok' ? outputPlanState.data.data : null;
 
   const funnelStages = buildBidFunnelStages(bids);
-  const monthlyChart = buildMonthlyTrendChart(supplement, outputPlan, singleProjectId);
-  const donut = buildProjectStatusDonut(overview.duAn, projectList, phases);
+  const monthlyChart = buildMonthlyTrendChart(supplement, outputPlan, singleProjectId, allowedProjectIds);
+  const donut = buildProjectStatusDonut(overview.duAn, projectList, phases, thiCongHref);
   const investorDebtBars = buildInvestorDebtBars(debt, allowedProjectIds);
   const recentProjects = buildRecentProjects(overview.duAn, projectList, supplement?.nhatKy.duAn, phases);
   const provinceBars = buildProvinceBars(overview.theoTinh);
@@ -182,7 +188,7 @@ export function OverviewDashboardV2({
         <Card
           title="Giá trị thực hiện và tiền thu theo tháng"
           actions={
-            <ButtonLink href={href('tong-quan/thi-cong')} variant="chu" small>
+            <ButtonLink href={thiCongHref} variant="chu" small>
               Xem thi công
             </ButtonLink>
           }
@@ -217,6 +223,8 @@ export function OverviewDashboardV2({
               />
               <p className="ui-chu-phu ui-chu-nho">
                 Tiền thu – chi lấy từ dòng tiền thực tế 12 tháng; kế hoạch sản lượng theo tháng từ tổng hợp kế hoạch sản lượng 368 đã duyệt. Bấm điểm để mở nguồn.
+                {monthlyChart.hasOutputPlan && monthlyChart.planScope === 'theo-du-an-dang-xem' && ` Kế hoạch sản lượng cộng theo ${overview.duAn.length} dự án đang xem (cùng bộ lọc vùng, đội, giai đoạn).`}
+                {monthlyChart.hasOutputPlan && monthlyChart.planScope === 'toan-cong-ty' && ' Kế hoạch sản lượng là số toàn công ty, chưa lọc theo vùng, đội, giai đoạn.'}
               </p>
             </>
           ) : (

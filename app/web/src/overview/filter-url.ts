@@ -1,0 +1,44 @@
+// Issue #52 ca X16: bộ lọc của Tổng quan (giai đoạn, khu vực, đội) nằm trên địa chỉ trang (#/tong-quan[/<thẻ>]?giaiDoan=…&khuVucId=…&doiId=…).
+// Nhờ vậy bấm đèn đỏ hay "Xem thi công" (đổi thẻ), bấm Quay lại / Tiến tới, tải lại trang hoặc gửi đường dẫn cho người khác đều giữ
+// nguyên bộ lọc. Trước đây bộ lọc chỉ nằm trong bộ nhớ của trang và đường dẫn của đèn đỏ không mang theo.
+import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
+import { href } from '../router';
+
+export interface OverviewFilters {
+  phase: string;
+  unit: UnitFilter;
+}
+
+const ID = /^[0-9A-Za-z_-]{1,64}$/;
+
+/** Đọc bộ lọc từ phần `?…` của địa chỉ (giá trị lạ thì bỏ qua). */
+export function readOverviewFilters(hash: string): OverviewFilters {
+  const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  const params = new URLSearchParams(query);
+  const pick = (key: string) => {
+    const value = params.get(key) ?? '';
+    return ID.test(value) ? value : '';
+  };
+  return { phase: pick('giaiDoan'), unit: { ...EMPTY_UNIT_FILTER, khuVucId: pick('khuVucId'), doiId: pick('doiId') } };
+}
+
+/** Chuỗi `?…` của bộ lọc (rỗng khi không lọc). */
+export function overviewFilterQuery(f: OverviewFilters): string {
+  const params = new URLSearchParams([...(f.phase ? [['giaiDoan', f.phase]] : []), ...unitFilterParams(f.unit)]);
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}
+
+/** Đường dẫn tới một thẻ của Tổng quan, giữ bộ lọc. */
+export function overviewHref(tab: 'tien' | 'thi-cong' | 'vat-tu' | string, f: OverviewFilters): string {
+  return href(`tong-quan${tab && tab !== 'tien' ? `/${tab}` : ''}${overviewFilterQuery(f)}`);
+}
+
+/** Ghi bộ lọc lên địa chỉ trang hiện tại mà không tạo thêm bước Quay lại và không phát sự kiện đổi trang. */
+export function syncOverviewFilters(f: OverviewFilters): void {
+  if (typeof window === 'undefined') return;
+  const hash = window.location.hash || '#/tong-quan';
+  const base = hash.includes('?') ? hash.slice(0, hash.indexOf('?')) : hash;
+  const next = `${base}${overviewFilterQuery(f)}`;
+  if (next !== hash) window.history.replaceState(window.history.state, '', next);
+}

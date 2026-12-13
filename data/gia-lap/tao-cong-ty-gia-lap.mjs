@@ -467,6 +467,16 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
     dieuDong.push({ loai: 'MAY', ma: maMay, duAn: duAnTrung, tuNgay: ngay(r.int(3, 6)), denNgay: ngay(r.int(10, 14)), trungLich: true });
   }
 
+  // KT-VT-6 (issue #53): tài khoản GIẢ kiêm nhiệm — mỗi người giữ vai trò khác nhau ở các dự án khác nhau, để bộ kiểm thử
+  // Playwright thử menu, việc làm nhanh và trang Hôm nay theo đúng dự án đang chọn. Để riêng khỏi `nguoiDung` (60 tài khoản,
+  // mỗi người một vai trò) để không đổi người làm các bước nạp dữ liệu khác. Không dùng bộ sinh số ngẫu nhiên: thêm phần này
+  // không làm lệch phần còn lại của tệp. Không có mã nhân viên (không gắn hồ sơ nhân sự).
+  const kiemNhiem = [
+    { tenDangNhap: 'kiemnhiem.ketoan-doitruong.gialap', hoTen: 'Người kiêm nhiệm giả lập Một', kichBan: 'Kế toán ở dự án A, đội trưởng ở dự án B', vaiTro: [{ vaiTro: 'KE_TOAN', duAn: ['GLC-NA-01'] }, { vaiTro: 'DOI_TRUONG', duAn: ['GLC-NA-02'] }] },
+    { tenDangNhap: 'kiemnhiem.gdda-cht.gialap', hoTen: 'Người kiêm nhiệm giả lập Hai', kichBan: 'Giám đốc dự án ở dự án A, chỉ huy trưởng ở dự án B', vaiTro: [{ vaiTro: 'GIAM_DOC_DU_AN', duAn: ['GLC-HT-01'] }, { vaiTro: 'CHI_HUY_TRUONG', duAn: ['GLC-TH-01'] }] },
+    { tenDangNhap: 'kiemnhiem.antoan-kythuat.gialap', hoTen: 'Người kiêm nhiệm giả lập Ba', kichBan: 'Cán bộ an toàn ở dự án A, kỹ thuật hiện trường ở dự án B', vaiTro: [{ vaiTro: 'CAN_BO_AN_TOAN', duAn: ['GLC-HN-01'] }, { vaiTro: 'KY_THUAT_HIEN_TRUONG', duAn: ['GLC-HP-01'] }] },
+  ];
+
   return {
     ghiChu: 'Dữ liệu GIẢ LẬP "công ty đầy đủ" (docs/59). Tên người, công ty, chủ đầu tư, ngân hàng, số liệu đều là giả. Không có số căn cước, điện thoại, tài khoản.',
     hatGiong,
@@ -477,6 +487,7 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
     hanMucNganHang,
     nhanVien,
     nguoiDung,
+    kiemNhiem,
     toDoi,
     congNhan,
     donGiaCong,

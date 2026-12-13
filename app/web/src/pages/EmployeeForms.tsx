@@ -9,6 +9,7 @@ import { formatMoney } from '../format';
 import {
   contractBody,
   contractDraftProblems,
+  probationDateProblem,
   EDUCATION_LABELS,
   emptyContractDraft,
   GENDER_LABELS,
@@ -285,7 +286,7 @@ function ContractForm({ employee, types, titles, units, initial, editId, salaryH
         {d.thuViec && (
           <>
             <DateInput label="Thử việc từ" value={d.thuViecTu} onChange={(e) => set('thuViecTu', e.target.value)} />
-            <DateInput label="Thử việc đến" value={d.thuViecDen} onChange={(e) => set('thuViecDen', e.target.value)} />
+            <DateInput label="Thử việc đến" value={d.thuViecDen} error={probationDateProblem(d) ?? undefined} onChange={(e) => set('thuViecDen', e.target.value)} />
           </>
         )}
       </FormSection>

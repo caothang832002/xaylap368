@@ -44,6 +44,7 @@ import { buildOverviewSupplement } from './overview-supplement.js';
 import { phaseCodeWhere } from '../projects/setup-queries.js';
 import { mapLimited } from './overview-concurrency.js';
 import { buildOverviewOutput } from './overview-output.js';
+import { invoicedTotalAsOf } from './invoices-as-of.js';
 import { projectProvince, rankProvinces } from './province-ranking.js';
 import { loadProvinceConfig } from '../projects/province-catalog.js';
 
@@ -280,7 +281,8 @@ export class OverviewController {
       const ledger = await loadLedger(scoped, contract.id);
       const events = await scoped.acceptanceEvent.findMany({ where: { contractId: contract.id, supersededAt: null }, select: { amount: true, acceptedDate: true } });
       row.daNghiemThu368! += own(events.filter((e) => keep(e.acceptedDate)).reduce((sum, e) => sum + e.amount, 0n));
-      row.daXuatHoaDon368! += own([...ledger.effective.values()].filter((e) => e.live).reduce((sum, e) => sum + e.total, 0n));
+      // Issue #52 X09: chỉ hóa đơn đã lập đến hết ngày xem, trạng thái như tại ngày đó (invoices-as-of.ts).
+      row.daXuatHoaDon368! += own(invoicedTotalAsOf(ledger.invoices, viewDay));
       row.daThu368! += own(ledger.liveEntries.filter((e) => keep(e.date)).reduce((sum, e) => sum + e.amount, 0n));
       const debt = await contractDebt(scoped, this.prisma, contract, s.cashflow, s.at);
       if (!useOpening) {

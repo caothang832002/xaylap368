@@ -22,7 +22,7 @@ describe('GL-5d3: chọn dự án, chứng từ theo lô', () => {
     const units = companyUnits(full).filter((u) => u.startsWith('vat-lieu:'));
     expect(units).toEqual(moneyProjects(full).map((p: Json) => `vat-lieu:${p.ma}`));
     expect(units).toHaveLength(11);
-    const after = companyUnits(full).filter((u) => u.startsWith('chi-thau-phu:') || u === 'to-chuc:don-vi').length; // GD-10b, GY-0002b nối sau GL-5d3
+    const after = companyUnits(full).filter((u) => u.startsWith('chi-thau-phu:') || u === 'to-chuc:don-vi' || u === 'kiem-nhiem:tai-khoan').length; // GD-10b, GY-0002b, KT-VT-6 nối sau GL-5d3
     expect(companyUnits(full).slice(-units.length - after, after ? -after : undefined)).toEqual(units);
     expect(materialLotPlan(0, 1)).toEqual({ chungTu: ['XUAT_XU', 'CHAT_LUONG', 'THI_NGHIEM'], ketQuaThiNghiem: 'DAT', ganNghiemThu: false });
     expect(materialLotPlan(0, 3).chungTu).toContain('CHAT_LUONG');

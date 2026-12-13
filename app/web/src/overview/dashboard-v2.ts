@@ -61,6 +61,27 @@ export interface CompanyDebtReport {
 export interface CompanyOutputPlanReport {
   nam: number;
   thang: { thang: number; keHoach368: string; mucTieu: string | null; chenhLech: string | null }[];
+  /** Kế hoạch từng dự án (phần 368, theo tháng) — để cộng lại đúng tập dự án đang lọc (Issue #52 X14). */
+  duAn?: { duAnId: string; thang: { thang: number; giaTri368: string }[] }[];
+}
+
+/**
+ * Issue #52 X14: kế hoạch sản lượng theo đúng tập dự án đang xem (bộ lọc vùng, đội, giai đoạn). Cộng từ dòng từng dự án của
+ * báo cáo kế hoạch; báo cáo không có dòng từng dự án (máy chủ cũ) thì dùng tổng công ty và ghi rõ phạm vi.
+ */
+export function outputPlanByMonth(outputPlan: CompanyOutputPlanReport, projectIds: ReadonlySet<string> | null): { byMonth: Map<number, string>; phamVi: 'theo-du-an-dang-xem' | 'toan-cong-ty' } {
+  const byMonth = new Map<number, string>();
+  if (projectIds && Array.isArray(outputPlan.duAn)) {
+    const sum = new Map<number, bigint>();
+    for (const row of outputPlan.duAn) {
+      if (!projectIds.has(row.duAnId)) continue;
+      for (const m of row.thang) sum.set(m.thang, (sum.get(m.thang) ?? 0n) + toBigIntValue(m.giaTri368));
+    }
+    for (const [m, v] of sum) byMonth.set(m, v.toString());
+    return { byMonth, phamVi: 'theo-du-an-dang-xem' };
+  }
+  for (const row of outputPlan.thang) byMonth.set(row.thang, row.keHoach368);
+  return { byMonth, phamVi: 'toan-cong-ty' };
 }
 
 export interface RecentProjectRow {
@@ -84,6 +105,8 @@ export interface MonthlyChartModel {
   categories: string[];
   series: AreaLineSeries[];
   hasOutputPlan: boolean;
+  /** Issue #52 X14: phạm vi của đường kế hoạch sản lượng (null khi chưa tải báo cáo kế hoạch). */
+  planScope: 'theo-du-an-dang-xem' | 'toan-cong-ty' | null;
   currentMonthOutput: string | null;
   currentMonthAccepted: string | null;
   currentMonthLabel: string | null;
@@ -195,6 +218,7 @@ export function buildMonthlyTrendChart(
   supplement: OverviewSupplement | null,
   outputPlan: CompanyOutputPlanReport | null,
   singleProjectId: string | null,
+  projectIds: ReadonlySet<string> | null = null,
 ): MonthlyChartModel | null {
   if (!supplement || supplement.dongTien === null) return null;
   const actual = supplement.dongTien.thucTe;
@@ -203,11 +227,11 @@ export function buildMonthlyTrendChart(
   const outputHref = singleProjectId ? href(`du-an/${singleProjectId}/san-luong`) : href('tong-quan');
 
   const planByMonth = new Map<string, string>();
+  let planScope: MonthlyChartModel['planScope'] = null;
   if (outputPlan && Array.isArray(outputPlan.thang)) {
-    for (const row of outputPlan.thang) {
-      const key = `${outputPlan.nam}-${String(row.thang).padStart(2, '0')}`;
-      planByMonth.set(key, row.keHoach368);
-    }
+    const plan = outputPlanByMonth(outputPlan, projectIds);
+    planScope = plan.phamVi;
+    for (const [month, value] of plan.byMonth) planByMonth.set(`${outputPlan.nam}-${String(month).padStart(2, '0')}`, value);
   }
 
   // Issue #52 mục 05d: tháng ngoài năm của nguồn kế hoạch (chưa tải) là null — đường ngắt, không vẽ 0; tháng trong năm đã tải mà
@@ -221,7 +245,7 @@ export function buildMonthlyTrendChart(
       ? [
           {
             key: 'ke-hoach-san-luong',
-            label: 'Kế hoạch sản lượng 368',
+            label: planScope === 'toan-cong-ty' ? 'Kế hoạch sản lượng 368 (toàn công ty)' : 'Kế hoạch sản lượng 368',
             color: 'chinh' as ChartColor,
             area: true,
             href: outputHref,
@@ -263,6 +287,7 @@ export function buildMonthlyTrendChart(
     categories,
     series,
     hasOutputPlan,
+    planScope,
     currentMonthOutput: supplement.oSo.sanLuongThucHienThang,
     currentMonthAccepted: supplement.oSo.sanLuongNghiemThuThang,
     currentMonthLabel: monthLabel(supplement.thang),
@@ -293,6 +318,8 @@ export function buildProjectStatusDonut(
   overviewProjects: readonly OverviewProject[],
   projectList: readonly ProjectListItem[] | null,
   phases: readonly PhaseCatalogItem[],
+  /** Issue #52 X16: đường dẫn thẻ Thi công kèm bộ lọc đang chọn (mặc định không lọc). */
+  thiCongHref: string = href('tong-quan/thi-cong'),
 ): { segments: DonutSegment[]; mode: 'giai-doan' | 'tinh-trang' } {
   if (overviewProjects.length === 0) return { segments: [], mode: 'giai-doan' };
 
@@ -333,7 +360,7 @@ export function buildProjectStatusDonut(
       ['CHUA_RO', 'Chưa đủ số liệu', count('CHUA_RO'), 'nhap'],
     ];
     return {
-      segments: parts.filter(([, , value]) => value > 0).map(([key, label, value, color]) => ({ key: `den-${key.toLowerCase()}`, label, value, color, href: href('tong-quan/thi-cong') })),
+      segments: parts.filter(([, , value]) => value > 0).map(([key, label, value, color]) => ({ key: `den-${key.toLowerCase()}`, label, value, color, href: thiCongHref })),
       mode: 'tinh-trang',
     };
   }
@@ -348,8 +375,8 @@ export function buildProjectStatusDonut(
   }
   const segments: DonutSegment[] = [
     ...(normal > 0 ? [{ key: 'binh-thuong', label: 'Đang ổn định', value: normal, color: 'dat' as ChartColor, href: href('du-an') }] : []),
-    ...(behind > 0 ? [{ key: 'cham-tien-do', label: 'Chậm tiến độ', value: behind, color: 'cho' as ChartColor, href: href('tong-quan/thi-cong') }] : []),
-    ...(attention > 0 ? [{ key: 'can-chu-y', label: 'Cần chú ý', value: attention, color: 'loi' as ChartColor, href: href('tong-quan/thi-cong') }] : []),
+    ...(behind > 0 ? [{ key: 'cham-tien-do', label: 'Chậm tiến độ', value: behind, color: 'cho' as ChartColor, href: thiCongHref }] : []),
+    ...(attention > 0 ? [{ key: 'can-chu-y', label: 'Cần chú ý', value: attention, color: 'loi' as ChartColor, href: thiCongHref }] : []),
   ];
   return { segments, mode: 'tinh-trang' };
 }

@@ -84,6 +84,15 @@ export function companyBudgetMs(value: string | undefined): number {
   return Math.round(seconds * 1000);
 }
 
+/**
+ * KT-VT-6 (issue #53): tài khoản kiêm nhiệm nạp được với bộ dữ liệu này — mọi dự án ghi cho tài khoản đều có trong `duAn` của bộ
+ * (bài kiểm thử nạp một phần dự án thì bỏ tài khoản có dự án ngoài phần đó).
+ */
+export function multiRoleAccountsOf(data: Json): Json[] {
+  const codes = new Set((data.duAn ?? []).map((p: Json) => p.ma));
+  return (data.kiemNhiem ?? []).filter((u: Json) => (u.vaiTro as Json[]).every((r: Json) => (r.duAn as string[]).every((c) => codes.has(c))));
+}
+
 /** Thứ tự các phần của bộ khung. */
 export function companyUnits(data: Json): string[] {
   return [
@@ -121,6 +130,8 @@ export function companyUnits(data: Json): string[] {
     ...closedSubcontractProjects(data).map((p: Json) => `chi-thau-phu:${p.ma}`),
     // GY-0002b: cây đơn vị theo mẫu cấu hình và nhân viên giả lập thuộc đơn vị (nối tài khoản cùng mã nhân viên). Nối sau cùng.
     ...(data.donVi ? ['to-chuc:don-vi'] : []),
+    // KT-VT-6 (issue #53): tài khoản kiêm nhiệm (vai trò khác nhau ở dự án khác nhau) cho bộ kiểm thử vai trò. Nối sau cùng.
+    ...(multiRoleAccountsOf(data).length > 0 ? ['kiem-nhiem:tai-khoan'] : []),
   ];
 }
 
@@ -327,6 +338,7 @@ class CompanyContext {
     else if (unit.startsWith('hien-truong:')) return this.fieldwork(unit.slice('hien-truong:'.length));
     else if (unit.startsWith('vat-lieu:')) return this.materialLots(unit.slice('vat-lieu:'.length));
     else if (unit === 'to-chuc:don-vi') await this.orgUnitsAndEmployees();
+    else if (unit === 'kiem-nhiem:tai-khoan') await this.multiRoleAccounts();
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1890,6 +1902,31 @@ class CompanyContext {
       }
     }
     return 'XONG';
+  }
+
+  /**
+   * KT-VT-6 (issue #53): tạo tài khoản kiêm nhiệm GIẢ và gán từng vai trò ở đúng dự án ghi trong tệp. Chạy lại không tạo trùng
+   * (đã có tài khoản thì dùng lại, vai trò đã gán thì bỏ qua). Dự án chưa có (chưa nạp) thì báo lỗi rõ, không đoán.
+   */
+  private async multiRoleAccounts(): Promise<void> {
+    const read = async () => (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string; roles: { role: string; projectId: string | null }[] }[];
+    const projects = new Map(((await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string }[]).map((x) => [x.code, x.id]));
+    for (const u of multiRoleAccountsOf(this.data)) {
+      const username = this.username(u);
+      let row = (await read()).find((x) => x.username === username);
+      if (!row) {
+        const created = await this.call(this.admin, 'POST', '/nguoi-dung', { tenDangNhap: username, hoTen: u.hoTen, matKhau: this.opts.password });
+        row = { id: created.id, username, roles: [] };
+      }
+      for (const r of u.vaiTro as { vaiTro: string; duAn: string[] }[]) {
+        for (const code of r.duAn) {
+          const projectId = projects.get(`${code}${this.sfx}`);
+          if (!projectId) throw new Error(`Tài khoản kiêm nhiệm ${username}: dự án ${code} chưa có (phần du-an:${code} chưa nạp).`);
+          if (row.roles.some((x) => x.role === r.vaiTro && x.projectId === projectId)) continue;
+          await this.call(this.admin, 'POST', `/nguoi-dung/${row.id}/vai-tro`, { vaiTro: r.vaiTro, duAnId: projectId });
+        }
+      }
+    }
   }
 
   /** Dự án có kỹ thuật hiện trường mà chưa có nhật ký thì nạp nhật ký theo ca (như GL-4), rồi thẻ chấm công – ca máy (như GL-4c) nếu chưa có. */

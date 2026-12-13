@@ -21,15 +21,18 @@ export const QUICK_ACTIONS: readonly QuickActionDef[] = [
   { code: 'LAP_NHAT_KY', label: 'Lập nhật ký', permission: 'NHAT_KY_LAP', available: true, href: path('nhat-ky/lap') },
   { code: 'DE_XUAT_VAT_TU', label: 'Đề xuất vật tư', permission: 'VAT_TU_DE_XUAT', available: true, href: path('kho/de-xuat') },
   { code: 'MO_TON_TAI', label: 'Mở tồn tại', permission: 'TON_TAI_MO', available: true, href: path('hien-truong/ton-tai') },
-  { code: 'YEU_CAU_NGHIEM_THU', label: 'Yêu cầu nghiệm thu', permission: 'NGHIEM_THU_LAP', available: true, href: path('nghiem-thu/lap') },
-  { code: 'PHIEU_NHAP', label: 'Phiếu nhập', permission: 'KHO_NHAP_XUAT', available: true, href: path('kho/phieu') },
-  { code: 'PHIEU_XUAT', label: 'Phiếu xuất', permission: 'KHO_NHAP_XUAT', available: true, href: path('kho/phieu') },
+  // Issue #53 (KT-VT-5): mỗi nút một đích riêng đúng tên nút. "Yêu cầu nghiệm thu" mở thẻ Yêu cầu (lập biên bản là việc sau);
+  // "Phiếu nhập" / "Phiếu xuất" mở thẻ Nhập, xuất với biểu mẫu tương ứng mở sẵn; "Ghi thu" / "Ghi chi" mở sổ thu chi của hợp đồng
+  // nhận thầu / giao thầu. Quyền giữ nguyên (KHO_NHAP_XUAT, DONG_TIEN_SUA).
+  { code: 'YEU_CAU_NGHIEM_THU', label: 'Yêu cầu nghiệm thu', permission: 'NGHIEM_THU_LAP', available: true, href: path('nghiem-thu/yeu-cau') },
+  { code: 'PHIEU_NHAP', label: 'Phiếu nhập', permission: 'KHO_NHAP_XUAT', available: true, href: path('kho/phieu/nhap') },
+  { code: 'PHIEU_XUAT', label: 'Phiếu xuất', permission: 'KHO_NHAP_XUAT', available: true, href: path('kho/phieu/xuat') },
   { code: 'DON_MUA', label: 'Đơn mua', permission: 'DON_MUA_LAP', available: true, href: path('kho/don-mua') },
   // M9-9 chưa có: yêu cầu báo giá không hiện.
   { code: 'YEU_CAU_BAO_GIA', label: 'Yêu cầu báo giá', permission: null, available: false, href: path('kho/don-mua') },
   { code: 'LAP_KY_THANH_TOAN', label: 'Lập kỳ thanh toán', permission: 'THANH_TOAN_LAP', available: true, href: path('thanh-toan') },
-  { code: 'GHI_THU', label: 'Ghi thu', permission: 'DONG_TIEN_SUA', available: true, href: path('dong-tien/thu-chi') },
-  { code: 'GHI_CHI', label: 'Ghi chi', permission: 'DONG_TIEN_SUA', available: true, href: path('dong-tien/thu-chi') },
+  { code: 'GHI_THU', label: 'Ghi thu', permission: 'DONG_TIEN_SUA', available: true, href: path('dong-tien/thu-chi/thu') },
+  { code: 'GHI_CHI', label: 'Ghi chi', permission: 'DONG_TIEN_SUA', available: true, href: path('dong-tien/thu-chi/chi') },
   // API giao việc đã có (M20-1). Nút làm nhanh vẫn ẩn đến khi có màn hình (M20-3).
   { code: 'GIAO_VIEC', label: 'Giao việc', permission: null, available: false, href: path('viec') },
   { code: 'THE_CHAM_CONG', label: 'Thẻ chấm công', permission: 'CHAM_CONG_LAP', available: true, href: path('cham-cong/lap') },

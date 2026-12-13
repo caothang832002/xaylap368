@@ -80,7 +80,10 @@ export function dangNhapApi(tenDangNhap: string): Promise<Phien> {
 }
 
 /** Mở ngữ cảnh trình duyệt đã đăng nhập sẵn (đặt mã phiên vào localStorage, bỏ qua lớp hướng dẫn lần đầu). */
-export async function nguCanhDaDangNhap(browser: Browser, tenDangNhap: string, use: Record<string, unknown> = {}): Promise<BrowserContext> {
+/** Khóa lưu dự án đang làm của giao diện (AppShell). Đặt trước khi mở trang để vào thẳng dự án cần thử. */
+export const DU_AN_DANG_LAM_KEY = 'xaylap368.du-an-dang-lam';
+
+export async function nguCanhDaDangNhap(browser: Browser, tenDangNhap: string, use: Record<string, unknown> = {}, duAnDangLam?: string): Promise<BrowserContext> {
   const { token } = await dangNhapApi(tenDangNhap);
   // Chỉ lấy các tùy chọn khung nhìn của dự án Playwright đang chạy (máy tính hoặc điện thoại).
   const keys = ['viewport', 'userAgent', 'deviceScaleFactor', 'isMobile', 'hasTouch', 'locale', 'timezoneId', 'baseURL'] as const;
@@ -89,7 +92,7 @@ export async function nguCanhDaDangNhap(browser: Browser, tenDangNhap: string, u
     ...options,
     storageState: {
       cookies: [],
-      origins: [{ origin: BASE_URL, localStorage: [{ name: TOKEN_KEY, value: token }, { name: ONBOARDING_KEY, value: 'xong' }] }],
+      origins: [{ origin: BASE_URL, localStorage: [{ name: TOKEN_KEY, value: token }, { name: ONBOARDING_KEY, value: 'xong' }, ...(duAnDangLam ? [{ name: DU_AN_DANG_LAM_KEY, value: duAnDangLam }] : [])] }],
     },
   });
   return context;

@@ -144,7 +144,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
     remember(LARGE_KEY, largeText ? '1' : null);
   }, [largeText]);
 
-  const catalog = visibleMenu(me);
+  const catalog = visibleMenu(me, projectId);
   const family = roleFamily(me);
   const flat = catalog.flatMap((group) => group.items);
   const primary = family ? primaryMenu(family, flat) : null;
@@ -171,7 +171,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const quickActions = [
     { id: 'anh', label: 'Chụp ảnh hiện trường', href: 'anh-hien-truong', show: known && !external, icon: Camera },
     { id: 'nhat-ky', label: 'Lập nhật ký', aria: 'Thêm nhanh: lập nhật ký thi công', href: projectId ? `du-an/${projectId}/nhat-ky/lap` : 'du-an', show: canWriteDiary, icon: NotebookPen },
-    { id: 'nghiem-thu', label: 'Yêu cầu nghiệm thu', href: projectId ? `du-an/${projectId}/nghiem-thu/lap` : 'du-an', show: me !== null && projectId !== null && canDo(me, 'NGHIEM_THU_LAP', projectId), icon: ClipboardCheck },
+    { id: 'nghiem-thu', label: 'Yêu cầu nghiệm thu', href: projectId ? `du-an/${projectId}/nghiem-thu/yeu-cau` : 'du-an', show: me !== null && projectId !== null && canDo(me, 'NGHIEM_THU_LAP', projectId), icon: ClipboardCheck },
     { id: 'vat-tu', label: 'Đề xuất vật tư', href: projectId ? `du-an/${projectId}/kho/de-xuat` : 'du-an', show: me !== null && projectId !== null && canDo(me, 'VAT_TU_DE_XUAT', projectId), icon: Package },
   ].filter((action) => action.show);
 
