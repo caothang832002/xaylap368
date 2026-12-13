@@ -1,20 +1,17 @@
 {
-  "xuatLuc": "2026-12-13T13:41:06.103Z",
+  "xuatLuc": "2026-12-13T13:56:07.344Z",
   "soPhieu": 2,
-  "canTraLoi": [
-    "GY-0001",
-    "GY-0002"
-  ],
+  "canTraLoi": [],
   "phieu": [
     {
       "ma": "GY-0001",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "ô không cùng hàng"
     },
     {
       "ma": "GY-0002",
-      "trangThai": "MOI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
     }

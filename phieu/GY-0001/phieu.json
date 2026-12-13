@@ -1,14 +1,14 @@
 {
   "ma": "GY-0001",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "ô không cùng hàng",
   "noiDung": "Có mấy nút không thẳng hàng với nhau",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "9508121",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -36,5 +36,14 @@
       "tep": "tep/d45c32d7-chup-man-hinh-1797163920788.png"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-13T13:56:06.296Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Cảm ơn anh/chị đã báo. Bên em đã tìm ra lỗi: hai nút \"Trao đổi\" và \"Họp nhanh\" ở đầu trang chi tiết công việc bị đẩy cao hơn các nút \"Tạm dừng\", \"Hủy\", \"Chuyển người\", \"Bình luận\" do thừa khoảng cách. Bên em đã sửa để cả hàng nút thẳng nhau (sửa chung cho mọi trang có hàng nút kiểu này). Bản demo sẽ cập nhật trong khoảng 30 phút; anh/chị tải lại trang (F5) để xem. Nếu vẫn còn lệch, anh/chị bấm \"Chưa ổn\" và gửi kèm ảnh giúp bên em.",
+      "tep": []
+    }
+  ]
 }

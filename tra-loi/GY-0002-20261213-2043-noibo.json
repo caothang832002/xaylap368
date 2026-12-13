@@ -1,6 +1,0 @@
-{
-  "ma": "GY-0002",
-  "noiDung": "Ghi chú cho anh Cao Thắng: mục 1 đã sửa (commit 9508121). Mục 2 là hướng dẫn (đã có Phối hợp/Theo dõi nhiều người). Mục 3: bản demo chưa có OrgUnit nên ô Đơn vị trống; đã thêm việc GY-0002b (CHO) vào docs/01 cho luồng A: dữ liệu giả lập tạo cây đơn vị theo mẫu 368 và gắn nhân viên. Phiếu giữ DANG_XU_LY đến khi GY-0002b xong.",
-  "noiBo": true,
-  "maTraLoi": "GY-0002-20261213-2043-noibo"
-}

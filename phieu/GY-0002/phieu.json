@@ -1,14 +1,14 @@
 {
   "ma": "GY-0002",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Một số lỗi khi giao việc",
   "noiDung": "1. Phần Hạn thì chưa chọn tay được sau khi nói vào nếu không nhắc ngày tháng.\r\n2. NGười thực hiện thì chỉ chọn được 1 người với 1 vai trò, có những việc cần giao cho nhiều người cùng làm, phối hợp hoặc theo dõi.\r\n3. Hình như bên 368 đã gửi sơ đồ tổ chức công ty rồi thì phần mềm nếu chưa có thì bổ sung theo đúng thế. Phần đơn vị hiện nay chỉ có mức Mọi đơn vị chứ chưa chọn riêng được",
-  "trangThai": "MOI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "9508121",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -36,5 +36,22 @@
       "tep": "tep/6c08005c-chup-man-hinh-1797164331047.png"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-13T13:56:06.304Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": true,
+      "noiDung": "Ghi chú cho anh Cao Thắng: mục 1 đã sửa (commit 9508121). Mục 2 là hướng dẫn (đã có Phối hợp/Theo dõi nhiều người). Mục 3: bản demo chưa có OrgUnit nên ô Đơn vị trống; đã thêm việc GY-0002b (CHO) vào docs/01 cho luồng A: dữ liệu giả lập tạo cây đơn vị theo mẫu 368 và gắn nhân viên. Phiếu giữ DANG_XU_LY đến khi GY-0002b xong.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-13T13:56:06.307Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Cảm ơn anh/chị đã góp ý chi tiết. Bên em xin trả lời từng mục:\n\n1. Ô Hạn sau khi giao bằng lời nói: khi câu nói không có ngày, dòng nhắc \"Chưa rõ hạn.\" vẫn nằm dưới ô Hạn kể cả khi anh/chị đã chọn ngày bằng tay, nên trông như chưa chọn được. Bên em đã sửa: chọn ngày xong thì dòng nhắc tự mất và ngày đã chọn được giữ. Bản demo cập nhật trong khoảng 30 phút. Nếu anh/chị vẫn không bấm chọn được ngày, nhờ anh/chị bấm \"Chưa ổn\" và tả lại giúp bên em.\n\n2. Giao cho nhiều người: phần mềm đã cho chọn nhiều người, mỗi người một vai:\n   1) Ở mục \"Người\", tìm người trong danh sách.\n   2) Bấm \"Làm\" cho người chịu trách nhiệm chính (mỗi việc một người, để rõ ai báo xong).\n   3) Bấm \"Phối hợp\" cho từng người cùng làm, chọn bao nhiêu người cũng được.\n   4) Bấm \"Theo dõi\" cho từng người cần nắm tình hình, cũng chọn được nhiều người.\n   Người đã chọn sẽ ẩn khỏi danh sách bên dưới và hiện ở các dòng \"Phối hợp\", \"Theo dõi\" phía trên; muốn bỏ thì bấm \"Bỏ\". Nếu anh/chị cần nhiều người cùng là người làm chính thì báo bên em, bên em ghi thành đề xuất để chủ dự án xem xét.\n\n3. Đơn vị: phần mềm đã có sẵn cây tổ chức theo tài liệu 368 gửi (Phòng Tổng hợp, Phòng Tài chính, Ban điều hành khu vực miền Nam và miền Bắc, 10 đội thi công), nhưng trên bản demo chưa được nạp nên ô \"Đơn vị\" chỉ có \"Mọi đơn vị\". Bên em đã đưa vào danh sách việc để bổ sung dữ liệu demo có đơn vị và người thuộc từng đơn vị; xong bên em sẽ báo lại anh/chị. Trong lúc chờ, người có quyền quản trị có thể tự nạp cây đơn vị:\n   1) Vào menu \"Quản trị\", chọn thẻ \"Cấu hình mẫu\".\n   2) Ở mẫu \"368\", chỉ tích ô \"Cây tổ chức mẫu\".\n   3) Bấm \"Xem trước\" để kiểm tra, rồi bấm \"Nạp\".\n   Sau đó ô \"Đơn vị\" sẽ có danh sách đơn vị; còn lọc ra người thì cần gắn từng người vào đơn vị của họ (phần này bên em sẽ làm sẵn trong dữ liệu demo).",
+      "tep": []
+    }
+  ]
 }

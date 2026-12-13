@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0001",
-  "noiDung": "Cảm ơn anh/chị đã báo. Bên em đã tìm ra lỗi: hai nút \"Trao đổi\" và \"Họp nhanh\" ở đầu trang chi tiết công việc bị đẩy cao hơn các nút \"Tạm dừng\", \"Hủy\", \"Chuyển người\", \"Bình luận\" do thừa khoảng cách. Bên em đã sửa để cả hàng nút thẳng nhau (sửa chung cho mọi trang có hàng nút kiểu này). Bản demo sẽ cập nhật trong khoảng 30 phút; anh/chị tải lại trang (F5) để xem. Nếu vẫn còn lệch, anh/chị bấm \"Chưa ổn\" và gửi kèm ảnh giúp bên em.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "9508121",
-  "maTraLoi": "GY-0001-20261213-2043"
-}
