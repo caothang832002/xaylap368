@@ -1,13 +1,14 @@
 // UX mục A.3: Hôm nay khác nhau theo vai trò. Số lấy từ phân hệ sẵn có; lỗi quyền thì bỏ thẻ, không chặn trang.
+// KT-VT-3 (issue #53): vai trò tính theo dự án đang chọn; đổi dự án thì xóa thời tiết cũ; lỗi tải sức khỏe dự án báo lỗi, có nút thử lại.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { Me } from '../components/common';
-import { ButtonLink, Card, HealthDot } from '../components/ui';
+import { Button, ButtonLink, Card, HealthDot, Notice } from '../components/ui';
 import { formatMoney } from '../format';
 import { href } from '../router';
 import { loadProjectHealth, type ProjectHealthRow } from '../projects/health-model';
 import type { TodayTask } from '../today/model';
-import { roleFamily } from './role-menu';
+import { roleFamilyAt } from './role-menu';
 
 interface ForecastView {
   khoang?: { thu?: string | number; chi?: string | number }[];
@@ -27,6 +28,9 @@ function money(value: string | number | undefined): string {
 export function RoleToday({ projectId, tasks }: { projectId: string | null; tasks: TodayTask[] }) {
   const [me, setMe] = useState<Me | null>(null);
   const [red, setRed] = useState<ProjectHealthRow[]>([]);
+  // Lỗi tải sức khỏe dự án khác với "không có công trình đỏ": giữ riêng để không kết luận sai.
+  const [healthError, setHealthError] = useState(false);
+  const [healthTry, setHealthTry] = useState(0);
   const [cash, setCash] = useState<ForecastView | null>(null);
   const [weather, setWeather] = useState<string | null>(null);
 
@@ -38,14 +42,22 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
     };
   }, []);
 
-  const family = roleFamily(me);
+  const family = roleFamilyAt(me, projectId);
 
   useEffect(() => {
     if (family !== 'giam-doc') return;
     let cancelled = false;
+    setHealthError(false);
     loadProjectHealth()
-      .then((list) => !cancelled && setRed((list.duAn ?? []).filter((row) => row.den?.tong?.mau === 'DO')))
-      .catch(() => undefined);
+      .then((list) => {
+        if (cancelled) return;
+        setRed((list.duAn ?? []).filter((row) => row.den?.tong?.mau === 'DO'));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRed([]);
+        setHealthError(true);
+      });
     api
       .get<ForecastView>('/dong-tien/du-bao?soNgay=7')
       .then((row) => !cancelled && setCash(row))
@@ -53,9 +65,11 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
     return () => {
       cancelled = true;
     };
-  }, [family]);
+  }, [family, healthTry]);
 
   useEffect(() => {
+    // Đổi dự án: bỏ thời tiết của dự án trước ngay, kể cả khi dự án mới chưa có nhật ký hôm nay.
+    setWeather(null);
     if (family !== 'chi-huy' || !projectId) return;
     let cancelled = false;
     const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -82,7 +96,14 @@ export function RoleToday({ projectId, tasks }: { projectId: string | null; task
     return (
       <Card title="Việc của giám đốc">
         <p className="ui-chu-phu">Công trình đèn đỏ và tiền dự kiến trong 7 ngày tới. Dự báo theo hạn thanh toán, không phải ngày tiền chắc chắn về.</p>
-        {red.length === 0 ? (
+        {healthError ? (
+          <Notice tone="loi">
+            Chưa tải được đèn sức khỏe dự án, nên chưa biết có công trình đèn đỏ hay không.{' '}
+            <Button variant="phu" small onClick={() => setHealthTry((n) => n + 1)}>
+              Thử lại
+            </Button>
+          </Notice>
+        ) : red.length === 0 ? (
           <p>Không có công trình đèn đỏ trong các dự án bạn xem được.</p>
         ) : (
           <ul className="vt-den-do" aria-label="Công trình đèn đỏ">

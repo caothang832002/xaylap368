@@ -27,6 +27,17 @@ export function roleFamily(me: Me | null): RoleFamily | null {
   return FAMILY_ORDER.find((family) => found.has(family)) ?? null;
 }
 
+/**
+ * KT-VT-3 (issue #53): nhóm vai trò tại một dự án. Chỉ xét vai trò toàn công ty (duAnId null) và vai trò ở đúng dự án đó,
+ * để người kiêm nhiệm (kế toán ở A, đội trưởng ở B) đứng ở B thì nhận việc của đội trưởng, không nhận lối tắt tài chính của A.
+ * projectId null: chưa chọn dự án, dùng roleFamily như cũ.
+ */
+export function roleFamilyAt(me: Me | null, projectId: string | null): RoleFamily | null {
+  if (!projectId || !me) return roleFamily(me);
+  const roles = (me.vaiTro ?? []).filter((role) => role.duAnId === null || role.duAnId === projectId);
+  return roleFamily({ ...me, vaiTro: roles });
+}
+
 export const FAMILY_LABEL: Record<RoleFamily, string> = {
   'giam-doc': 'Giám đốc',
   'chi-huy': 'Chỉ huy trưởng',

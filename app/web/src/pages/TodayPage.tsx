@@ -2,6 +2,8 @@
 // Thẻ danh sách gọn, vùng bấm 44px, nút làm nhanh là lưới 2 cột trên điện thoại (ui.css).
 // GD-11 (docs/60 mục 15.7): đầu trang là hàng bốn chỉ số chính (HeadlineRow); họp hôm nay chuyển xuống dưới "Việc của tôi",
 // lựa chọn trang đầu sau đăng nhập gập lại ở cuối trang.
+// KT-VT-3 (issue #53): bấm ô "Quá hạn"/"Đến hạn hôm nay" lọc đúng mức gấp (khớp cách máy chủ đếm: mucGap QUA_HAN/DEN_HAN);
+// ô "Chờ tôi xử lý" đếm toàn bộ việc đang chờ (today.controller.ts) nên mở "Tất cả", không mở riêng nhóm Tôi duyệt.
 import { useState } from "react";
 import {
   AlarmClock,
@@ -38,6 +40,7 @@ import {
   urgencyTone,
   type HomePageView,
   type TaskGroupFilter,
+  type UrgencyFilter,
   type TodayTask,
   type TodayView,
 } from "../today/model";
@@ -120,6 +123,13 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
   const query = selected ? `?duAnId=${encodeURIComponent(selected)}` : "";
   const board = useLoad(() => api.get<TodayView>(`/hom-nay${query}`), [query]);
   const [group, setGroup] = useState<TaskGroupFilter>("TAT_CA");
+  // Lọc thêm theo mức gấp khi bấm ô chỉ số; null là không lọc.
+  const [urgency, setUrgency] = useState<UrgencyFilter | null>(null);
+  const openSlice = (nextGroup: TaskGroupFilter, nextUrgency: UrgencyFilter | null) => {
+    setGroup(nextGroup);
+    setUrgency(nextUrgency);
+    setShown(TODAY_FIRST);
+  };
   // GD-19: danh sách việc dài (hàng chục thẻ) chỉ hiện TODAY_FIRST việc đầu, bấm "Xem thêm" mới mở tiếp.
   const [shown, setShown] = useState(TODAY_FIRST);
 
@@ -130,7 +140,8 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
       </PageHeader>
       <Status state={board}>
         {(data) => {
-          const rows = group === "TAT_CA" ? data.muc : data.nhom[group];
+          const inGroup = group === "TAT_CA" ? data.muc : data.nhom[group];
+          const rows = urgency ? inGroup.filter((item) => item.mucGap === urgency) : inGroup;
           const weekFrom = formatDate(data.keHoachTuan.tu);
           const weekTo = formatDate(data.keHoachTuan.den);
           return (
@@ -146,8 +157,8 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
                   )}
                   icon={<AlarmClock />}
                   note="việc đã qua hạn"
-                  onClick={() => setGroup("TAT_CA")}
-                  ariaLabel={`Quá hạn: ${data.kpi.quaHan}. Xem tất cả việc`}
+                  onClick={() => openSlice("TAT_CA", "QUA_HAN")}
+                  ariaLabel={`Quá hạn: ${data.kpi.quaHan}. Xem các việc quá hạn`}
                 />
                 <HeadlineStat
                   label="Đến hạn hôm nay"
@@ -157,8 +168,8 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
                   )}
                   icon={<CalendarClock />}
                   note="cần xong trong hôm nay"
-                  onClick={() => setGroup("TAT_CA")}
-                  ariaLabel={`Đến hạn hôm nay: ${data.kpi.denHanHomNay}. Xem tất cả việc`}
+                  onClick={() => openSlice("TAT_CA", "DEN_HAN")}
+                  ariaLabel={`Đến hạn hôm nay: ${data.kpi.denHanHomNay}. Xem các việc đến hạn hôm nay`}
                 />
                 <HeadlineStat
                   label="Chờ tôi xử lý"
@@ -167,9 +178,9 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
                     data.kpi.choToiXuLy > 0 ? "tin" : "dat",
                   )}
                   icon={<ClipboardList />}
-                  note="chứng từ chờ tôi duyệt"
-                  onClick={() => setGroup("TOI_DUYET")}
-                  ariaLabel={`Chờ tôi xử lý: ${data.kpi.choToiXuLy}. Xem nhóm Tôi duyệt`}
+                  note="việc đang chờ tôi"
+                  onClick={() => openSlice("TAT_CA", null)}
+                  ariaLabel={`Chờ tôi xử lý: ${data.kpi.choToiXuLy}. Xem tất cả việc đang chờ`}
                 />
                 <HeadlineStat
                   label="Nhắc hạn chưa đọc"
@@ -235,20 +246,25 @@ export function TodayPage({ projectId }: { projectId?: string | null }) {
                         return (
                           <Button
                             key={code}
-                            variant={group === code ? "chinh" : "phu"}
-                            aria-pressed={group === code}
-                            onClick={() => {
-                              setGroup(code);
-                              setShown(TODAY_FIRST);
-                            }}
+                            variant={group === code && !urgency ? "chinh" : "phu"}
+                            aria-pressed={group === code && !urgency}
+                            onClick={() => openSlice(code, null)}
                           >
                             {label} ({count})
                           </Button>
                         );
                       })}
                     </div>
+                    {urgency && (
+                      <p className="ui-chu-phu" role="status">
+                        Đang lọc: {URGENCY_LABELS[urgency]} ({rows.length} việc).{" "}
+                        <Button variant="chu" small onClick={() => openSlice("TAT_CA", null)}>
+                          Bỏ lọc
+                        </Button>
+                      </p>
+                    )}
                     {rows.length === 0 ? (
-                      <EmptyState title="Không có việc trong nhóm này." />
+                      <EmptyState title={urgency ? "Không có việc nào ở mức này." : "Không có việc trong nhóm này."} />
                     ) : (
                       <>
                         <ul className="ui-ds-the" aria-label="Việc hôm nay">

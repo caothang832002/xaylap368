@@ -57,6 +57,8 @@ export const URGENCY_LABELS: Record<string, string> = {
 };
 
 export type TaskGroupFilter = 'TAT_CA' | 'TOI_LAM' | 'TOI_DUYET' | 'TOI_GIAO' | 'TOI_THEO_DOI';
+/** KT-VT-3: lọc theo mức gấp khi bấm ô chỉ số Quá hạn / Đến hạn hôm nay. */
+export type UrgencyFilter = 'QUA_HAN' | 'DEN_HAN';
 
 export function urgencyTone(code: string): 'loi' | 'cho' | 'nhap' {
   if (code === 'QUA_HAN') return 'loi';
