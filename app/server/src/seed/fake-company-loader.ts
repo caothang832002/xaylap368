@@ -14,6 +14,7 @@
 // hợp đồng, liên danh, giao thầu, tạm ứng, bảo lãnh, nhân sự chủ chốt). Phần vận hành (GL-4) và tiền – hồ sơ (GL-5) thêm phần
 // mới cùng cơ chế. Không bật quy tắc pháp lý nào, không đổi trạng thái đối chiếu nào. Chỉ dữ liệu GIẢ trong data/gia-lap/.
 import { formatQuantity, parseQuantity } from '../money/money.js';
+import { loadTemplates } from '../config-templates/template-schema.js';
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
@@ -118,7 +119,22 @@ export function companyUnits(data: Json): string[] {
     ...moneyProjects(data).map((p: Json) => `vat-lieu:${p.ma}`),
     // GD-10b: kỳ thanh toán và chi trả thầu phụ của dự án đã đóng có hợp đồng giao thầu (sau phần tiền nhận thầu GL-5b của dự án đó).
     ...closedSubcontractProjects(data).map((p: Json) => `chi-thau-phu:${p.ma}`),
+    // GY-0002b: cây đơn vị theo mẫu cấu hình và nhân viên giả lập thuộc đơn vị (nối tài khoản cùng mã nhân viên). Nối sau cùng.
+    ...(data.donVi ? ['to-chuc:don-vi'] : []),
   ];
+}
+
+/**
+ * GY-0002b (docs/66 mục 1; docs/67 mục 3.2): mã đơn vị (theo mẫu cấu hình) của một nhân viên giả lập, tra theo bảng `donVi` của tệp dữ liệu:
+ * theoMaNhanVien → công trường theo dự án đầu tiên (theoDuAn) → theoPhongBan. Không có trong bảng thì báo lỗi rõ (không đoán).
+ */
+export function employeeUnitCode(data: Json, employee: Json): string {
+  const map = data.donVi;
+  const code = map.theoMaNhanVien?.[employee.ma]
+    ?? (employee.khoi === 'CONG_TRUONG' && employee.duAn?.length ? map.theoDuAn?.[employee.duAn[0]] : undefined)
+    ?? map.theoPhongBan?.[employee.phongBan];
+  if (!code) throw new Error(`Bảng donVi của bộ giả lập chưa ánh xạ nhân viên ${employee.ma} (phòng ban ${employee.phongBan}).`);
+  return code;
 }
 
 /** Dự án nhập thêm bản tiến độ từ tệp XML Microsoft Project (GL-4f): đang thi công và có `kichBan.nhapTienDoTuMsp`. */
@@ -310,6 +326,7 @@ class CompanyContext {
     else if (unit.startsWith('thay-doi:')) return this.contractChanges(unit.slice('thay-doi:'.length));
     else if (unit.startsWith('hien-truong:')) return this.fieldwork(unit.slice('hien-truong:'.length));
     else if (unit.startsWith('vat-lieu:')) return this.materialLots(unit.slice('vat-lieu:'.length));
+    else if (unit === 'to-chuc:don-vi') await this.orgUnitsAndEmployees();
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -393,6 +410,49 @@ class CompanyContext {
 
   private employee(code: string | null | undefined): Json | null {
     return code ? (this.data.nhanVien.find((e: Json) => e.ma === code) ?? null) : null;
+  }
+
+  // ---------------------------------------------------------------- to-chuc:don-vi (GY-0002b)
+
+  /**
+   * Cây đơn vị theo phần toChuc của mẫu cấu hình (`donVi.mauToChuc`), rồi hồ sơ nhân viên giả lập gắn đơn vị, nối tài khoản cùng mã nhân viên.
+   * Chạy lại không nhân đôi: đơn vị, nhân viên đã có mã thì bỏ qua. Pháp nhân gốc của mẫu: đã có pháp nhân còn hiệu lực thì dùng pháp nhân
+   * đó (như khi nạp mẫu cấu hình, M32-5). Bài kiểm thử có hậu tố: mã đơn vị, mã nhân viên thêm hậu tố để không lẫn với dữ liệu khác.
+   */
+  private async orgUnitsAndEmployees(): Promise<void> {
+    const spec = this.data.donVi;
+    const template = loadTemplates().find((t) => t.ma === spec.mauToChuc);
+    if (!template?.toChuc?.length) throw new Error(`Không có mẫu cấu hình ${spec.mauToChuc} (phần toChuc) cho bộ giả lập.`);
+    const at = this.date('HOM_NAY+0')!;
+    const units = (await this.call(this.admin, 'GET', '/don-vi')) as { id: string; code: string; type: string; validTo: string | null }[];
+    const byCode = new Map(units.map((u) => [u.code, u.id]));
+    const legal = units.find((u) => u.type === 'PHAP_NHAN' && (u.validTo === null || u.validTo.slice(0, 10) >= at));
+    const ids = new Map<string, string>();
+    for (const u of template.toChuc) {
+      const code = `${u.ma}${this.sfx}`;
+      const found = byCode.get(code) ?? (u.loai === 'PHAP_NHAN' && u.maCha === null ? legal?.id : undefined);
+      if (found) {
+        ids.set(u.ma, found);
+        continue;
+      }
+      const created = await this.call(this.admin, 'POST', '/don-vi', { ma: code, ten: u.ten, loai: u.loai, donViChaId: u.maCha ? ids.get(u.maCha) ?? null : null, hieuLucTu: at });
+      ids.set(u.ma, created.id);
+    }
+
+    const existing = new Set(((await this.call(this.admin, 'GET', '/nhan-vien')) as { ma: string }[]).map((e) => e.ma));
+    this.userIds = null; // tài khoản có thể vừa thêm ở phần bo-sung:tai-khoan cùng lần chạy
+    const users = await this.userMap();
+    for (const e of this.data.nhanVien) {
+      const code = `${e.ma}${this.sfx}`;
+      if (existing.has(code)) continue;
+      const unitCode = employeeUnitCode(this.data, e);
+      const unitId = ids.get(unitCode);
+      if (!unitId) throw new Error(`Đơn vị ${unitCode} (nhân viên ${e.ma}) không có trong mẫu cấu hình ${spec.mauToChuc}.`);
+      const created = await this.call(this.admin, 'POST', '/nhan-vien', { ma: code, hoTen: e.hoTen, donViId: unitId, loai: spec.loaiTheoKhoi?.[e.khoi] ?? 'VAN_PHONG', ghiChu: `${e.chucDanh} (giả lập)` });
+      const account = this.data.nguoiDung.find((u: Json) => u.maNhanVien === e.ma && !u.taiKhoanNgoai);
+      const userId = account ? users.get(this.username(account)) : undefined;
+      if (userId) await this.call(this.admin, 'PUT', `/nhan-vien/${created.id}/tai-khoan`, { taiKhoanId: userId });
+    }
   }
 
   // ---------------------------------------------------------------- khung:doi-tac

@@ -6638,5 +6638,34 @@
     {"loai":"MAY","ma":"GLC-MT-15","duAn":"GLC-NA-01","tuNgay":"HOM_NAY-107","denNgay":"HOM_NAY+68"},
     {"loai":"MAY","ma":"GLC-MAY-001","duAn":"GLC-NA-03","tuNgay":"HOM_NAY+5","denNgay":"HOM_NAY+11","trungLich":true},
     {"loai":"MAY","ma":"GLC-MAY-011","duAn":"GLC-LC-01","tuNgay":"HOM_NAY+6","denNgay":"HOM_NAY+12","trungLich":true}
-  ]
+  ],
+  "donVi": {
+    "ghiChu": "GY-0002b: nhân viên giả lập thuộc đơn vị nào. Cây đơn vị lấy từ mẫu cấu hình mauToChuc (phần toChuc); bảng này chỉ ánh xạ, sửa ở đây không cần sửa mã.",
+    "mauToChuc": "368",
+    "theoMaNhanVien": {"GLC-NV-031":"BDH-NAM","GLC-NV-032":"BDH-NAM","GLC-NV-033":"BDH-BAC","GLC-NV-034":"BDH-BAC","GLC-NV-097":"DOI01","GLC-NV-098":"DOI02","GLC-NV-099":"DOI03","GLC-NV-100":"DOI04","GLC-NV-101":"DOI05","GLC-NV-102":"DOI06"},
+    "theoDuAn": {
+      "GLC-NA-01": "DOI01",
+      "GLC-NA-05": "DOI01",
+      "GLC-NA-02": "DOI02",
+      "GLC-NA-04": "DOI02",
+      "GLC-NA-03": "DOI03",
+      "GLC-HT-01": "DOI04",
+      "GLC-HT-02": "DOI04",
+      "GLC-QB-01": "DOI05",
+      "GLC-QT-01": "DOI05",
+      "GLC-DL-01": "DOI05",
+      "GLC-TH-01": "DOI06",
+      "GLC-TH-02": "DOI06",
+      "GLC-NB-01": "DOI06",
+      "GLC-HN-01": "DOI07",
+      "GLC-HP-01": "DOI08",
+      "GLC-BG-01": "DOI08",
+      "GLC-QN-01": "DOI09",
+      "GLC-LC-01": "DOI10",
+      "GLC-SL-01": "DOI10",
+      "GLC-DB-01": "DOI10"
+    },
+    "theoPhongBan": {"BGD":"CTY368","KH_KT":"PTH","HOP_DONG":"PTH","VAT_TU_THIET_BI":"PTH","AN_TOAN":"PTH","PHAP_CHE":"PTH","TC_KT":"PTC","TC_HC":"PTC"},
+    "loaiTheoKhoi": {"BAN_GIAM_DOC":"VAN_PHONG","VAN_PHONG":"VAN_PHONG","CONG_TRUONG":"GIAN_TIEP_CONG_TRUONG"}
+  }
 }
