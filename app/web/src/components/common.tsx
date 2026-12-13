@@ -33,8 +33,14 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loaded<T> {
   return { ...state, reload: () => setVersion((v) => v + 1) };
 }
 
+/** Câu báo lỗi khi trình duyệt không gọi được máy chủ (mất mạng, máy chủ tắt). */
+export const NETWORK_ERROR_TEXT = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+
 export function errorText(e: unknown): string {
-  if (e instanceof ApiError || e instanceof Error) return e.message;
+  if (e instanceof ApiError) return e.message;
+  // Lỗi mạng của fetch là TypeError với câu tiếng Anh của trình duyệt ("Failed to fetch", "NetworkError…", "Load failed").
+  if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return NETWORK_ERROR_TEXT;
+  if (e instanceof Error) return e.message;
   return 'Lỗi không xác định.';
 }
 

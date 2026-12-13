@@ -256,3 +256,9 @@ Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây
 - **Dự báo 8 tuần (mục 06):** tuần chưa có bản chụp để trống; chỉ bản chụp chi phí người xem thấy mới bật đường chi phí.
 - **`formatRateBp` (mục 07):** tách dấu một lần (`-21,49%`, `-0,05%`).
 - Bài kiểm thử: `tests/web/issue-52.test.tsx` (các ca 01–02, 04–09 của kịch bản qa-368.mjs), `tests/server/tong-quan-ngay-xem-issue52.test.ts` (mục 03, có CSDL).
+
+**Xác minh bằng tài khoản thử ba mức quyền (13/12/2026, bản chạy thử dữ liệu giả lập):** đủ quyền (`bgd.gialap`), xem một phần (tài khoản thử kế toán ở GLC-HT-01, chỉ huy trưởng ở GLC-HT-02), không xem tiền (`cht.ht01.gialap`). Máy chủ trả `soDuAnKhongCong` 0, 1, 3; Tổng quan và Điều hành hiện đúng "Đã cộng 1/2 dự án" và "không được xem". Đăng xuất rồi đăng nhập người khác không tải lại trang: đèn dự án gọi lại bằng phiên mới (22, 2, 3 dự án). Ô Chờ tôi duyệt khi lỗi 500 hoặc mất mạng hiện "—, chưa tải được". "Xem tất cả" mở đúng thẻ Thi công. Sửa thêm ba chỗ tìm thấy khi đăng nhập:
+- Dòng "Cần xử lý về tiến độ" của dự án chưa có bản tiến độ mà đỏ vì mốc hợp đồng quá hạn: hiện lý do của đèn thay cho "— / — · lệch —" (`progressCell`).
+- Khối số liệu đầu trang Điều hành không tải được (lỗi mạng, lỗi máy chủ) thì báo lỗi kèm nút Thử lại; trước đây khối biến mất không báo gì. Không có quyền (403) thì vẫn không hiện khối.
+- Lỗi mạng ở mọi trang hiện "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại." thay cho câu tiếng Anh "Failed to fetch" của trình duyệt (`errorText`).
+- Bài kiểm thử: `tests/web/issue-52b.test.tsx`.

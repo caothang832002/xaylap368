@@ -4,10 +4,11 @@
 // ngưỡng. "Chậm tiến độ" và "Cần chú ý" là đèn tiến độ đỏ, vàng do máy chủ tính theo ngưỡng 368 cấu hình (GD-15, `denSucKhoeDuAn`);
 // ô "An toàn" đếm dự án có đèn an toàn vàng hoặc đỏ. Giao diện chỉ đếm, lọc và xếp các dòng máy chủ đã trả. Số người xem không được xem thì hiện "không được xem".
 // Không có quyền xem Tổng quan (403) thì khối này ẩn, phần còn lại của trang Điều hành giữ nguyên.
+import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { ApiError, api } from '../api';
 import { useLoad } from '../components/common';
-import { ButtonLink, Card, formatCompactMoney, formatFullMoney, StatusBadge } from '../components/ui';
+import { Button, ButtonLink, Card, formatCompactMoney, formatFullMoney, Notice, StatusBadge } from '../components/ui';
 import { formatRateBp } from '../format';
 import { partialNote, visibleTotal, type Overview, type OverviewProject } from '../overview/model';
 import { href } from '../router';
@@ -119,6 +120,17 @@ function StripStat({ label, value, title, note, to }: { label: string; value: st
   );
 }
 
+/**
+ * Ô tiến độ của một dòng "Cần xử lý về tiến độ". Dự án chưa có bản tiến độ đang dùng mà vẫn đỏ (ví dụ mốc hợp đồng quá hạn)
+ * thì hiện lý do máy chủ ghi trong đèn tiến độ, không hiện "— / — · lệch —" khiến người xem không biết vì sao chậm.
+ */
+export function progressCell(p: Pick<OverviewProject, 'tienDoThucTePhanVan' | 'tienDoKeHoachPhanVan' | 'tienDoChenhLechPhanVan' | 'den'>): ReactNode {
+  if (p.tienDoThucTePhanVan === null && p.tienDoChenhLechPhanVan === null && p.den?.tienDo.lyDo.length) {
+    return <span className="ui-chu-phu">{p.den.tienDo.lyDo.join(' ')}</span>;
+  }
+  return <><strong>{formatRateBp(p.tienDoThucTePhanVan)}</strong> / {formatRateBp(p.tienDoKeHoachPhanVan)} · lệch {lagText(p.tienDoChenhLechPhanVan)}</>;
+}
+
 export function ExecutiveSummary() {
   const state = useLoad(
     () => api.get<Overview>('/tong-quan').catch((e: unknown) => { if (e instanceof ApiError && e.status === 403) return null; throw e; }),
@@ -131,6 +143,14 @@ export function ExecutiveSummary() {
     [],
   );
   const o = state.data;
+  // Phân biệt: đang tải (chưa hiện gì), lỗi mạng hoặc máy chủ (báo lỗi, có nút thử lại), không có quyền (403 → không hiện khối).
+  if (state.error) {
+    return (
+      <Notice tone="loi" title="Chưa tải được số liệu tổng quan">
+        {state.error} <Button small variant="phu" onClick={state.reload}>Thử lại</Button>
+      </Notice>
+    );
+  }
   if (!o) return null;
   const hasLights = o.duAn.some((p) => p.den);
   const withSchedule = o.duAn.filter((p) => typeof p.tienDoChenhLechPhanVan === 'number');
@@ -174,7 +194,7 @@ export function ExecutiveSummary() {
                 <li key={p.duAnId}>
                   <a href={href(`du-an/${p.duAnId}`)}>
                     <span className="dh-ten"><strong>{p.ten}</strong><span className="ui-chu-phu ui-chu-nho">{p.ma}</span></span>
-                    <span className="dh-tien-do"><strong>{formatRateBp(p.tienDoThucTePhanVan)}</strong> / {formatRateBp(p.tienDoKeHoachPhanVan)} · lệch {lagText(p.tienDoChenhLechPhanVan)}</span>
+                    <span className="dh-tien-do">{progressCell(p)}</span>
                     <StatusBadge tone={red ? 'loi' : 'cho'}>{!p.den ? 'Dưới kế hoạch' : red ? 'Chậm tiến độ' : 'Cần chú ý'}</StatusBadge>
                     <ChevronRight aria-hidden="true" size={18} />
                   </a>
