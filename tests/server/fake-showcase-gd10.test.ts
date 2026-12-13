@@ -62,7 +62,9 @@ describe('GD-10: dữ liệu giả lập trong tệp', () => {
     const units = companyUnits(full);
     const added = closedSubcontractProjects(full).map((p: Json) => `chi-thau-phu:${p.ma}`);
     expect(added.length).toBeGreaterThanOrEqual(2);
-    expect(units.slice(-added.length)).toEqual(added); // nối sau: máy đã nạp dở vẫn nạp tiếp
+    // nối sau: máy đã nạp dở vẫn nạp tiếp; chỉ phần đơn vị – nhân viên GY-0002b đứng sau.
+    expect(units.slice(-added.length - 1, -1)).toEqual(added);
+    expect(units.at(-1)).toBe('to-chuc:don-vi');
     for (const code of CODES) expect(added).toContain(`chi-thau-phu:${code}`);
 
     expect(closedSubcontractRange({ from: '2025-06-25', to: '2026-10-17', donePct: 100, allClosed: true }, '2025-07-15')).toEqual({ from: '2025-07-15', to: '2026-10-17' });
