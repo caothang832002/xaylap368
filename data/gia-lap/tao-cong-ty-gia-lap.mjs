@@ -201,6 +201,18 @@ const LOAI_MAY = [
 ];
 
 // ---------------------------------------------------------------- bộ sinh chính
+// GY-0002b (docs/66 mục 1; docs/67 mục 3.2): bảng ánh xạ nhân viên giả lập vào cây đơn vị của mẫu cấu hình (app/server/config-templates/
+// mau-368.json, phần toChuc). Là cấu hình của dữ liệu giả lập — bộ nạp chỉ đọc bảng này, không viết cứng phòng, đội nào.
+// Thứ tự tra: theoMaNhanVien (giám đốc dự án cụm, đội trưởng) → công trường theo dự án đầu tiên (theoDuAn) → theo phòng ban (theoPhongBan).
+const DON_VI_THEO_PHONG_BAN = { BGD: 'CTY368', KH_KT: 'PTH', HOP_DONG: 'PTH', VAT_TU_THIET_BI: 'PTH', AN_TOAN: 'PTH', PHAP_CHE: 'PTH', TC_KT: 'PTC', TC_HC: 'PTC' };
+const DOI_THEO_DU_AN = {
+  'GLC-NA-01': 'DOI01', 'GLC-NA-05': 'DOI01', 'GLC-NA-02': 'DOI02', 'GLC-NA-04': 'DOI02', 'GLC-NA-03': 'DOI03', 'GLC-HT-01': 'DOI04', 'GLC-HT-02': 'DOI04',
+  'GLC-QB-01': 'DOI05', 'GLC-QT-01': 'DOI05', 'GLC-DL-01': 'DOI05', 'GLC-TH-01': 'DOI06', 'GLC-TH-02': 'DOI06', 'GLC-NB-01': 'DOI06', 'GLC-HN-01': 'DOI07',
+  'GLC-HP-01': 'DOI08', 'GLC-BG-01': 'DOI08', 'GLC-QN-01': 'DOI09', 'GLC-LC-01': 'DOI10', 'GLC-SL-01': 'DOI10', 'GLC-DB-01': 'DOI10',
+};
+const KHU_VUC_THEO_CUM = ['BDH-NAM', 'BDH-NAM', 'BDH-BAC', 'BDH-BAC'];
+const LOAI_NHAN_VIEN_THEO_KHOI = { BAN_GIAM_DOC: 'VAN_PHONG', VAN_PHONG: 'VAN_PHONG', CONG_TRUONG: 'GIAN_TIEP_CONG_TRUONG' };
+
 export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
   const r = taoRng(hatGiong);
   const daDungTen = new Set();
@@ -473,6 +485,14 @@ export function taoCongTy(hatGiong = HAT_GIONG_MAC_DINH) {
     kho,
     duAn,
     dieuDong,
+    donVi: {
+      ghiChu: 'GY-0002b: nhân viên giả lập thuộc đơn vị nào. Cây đơn vị lấy từ mẫu cấu hình mauToChuc (phần toChuc); bảng này chỉ ánh xạ, sửa ở đây không cần sửa mã.',
+      mauToChuc: '368',
+      theoMaNhanVien: Object.fromEntries([...gdda.map((nv, i) => [nv.ma, KHU_VUC_THEO_CUM[i]]), ...doiTruong.map((nv, i) => [nv.ma, `DOI${pad(i + 1, 2)}`])]),
+      theoDuAn: DOI_THEO_DU_AN,
+      theoPhongBan: DON_VI_THEO_PHONG_BAN,
+      loaiTheoKhoi: LOAI_NHAN_VIEN_THEO_KHOI,
+    },
   };
 }
 
