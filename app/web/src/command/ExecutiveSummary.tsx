@@ -114,7 +114,7 @@ export function ExecutiveSummary() {
         <HeroStat label="Giá trị hợp đồng (phần 368)" value={contract.text} title={contract.title} note={`${o.duAn.length} dự án`} />
         <HeroStat label="Tổng dự án" value={o.duAn.length} note={`${withSchedule.length} dự án có bản tiến độ`} />
         {hasLights
-          ? <HeroStat label="Chậm tiến độ" value={late} warn={late > 0} note={`${watch} dự án cần chú ý`} />
+          ? <HeroStat label="Chậm tiến độ" value={late} warn={late > 0} note={`${watch} dự án tiến độ cần chú ý`} />
           : <HeroStat label="Thấp hơn kế hoạch" value={rows.length} warn={rows.length > 0} note="thực tế dưới kế hoạch" />}
         <Bridge />
       </section>

@@ -28,7 +28,8 @@ export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone, f
   if (rows.length === 0 && empty) return <EmptyState title={empty.title} hint={empty.hint} action={empty.action} />;
   return (
     <div className="ui-bang-khung">
-      <table className="ui-bang">
+      {/* GD-19 (docs/60 mục 15.13): điện thoại (≤ 640 px) mỗi dòng thành một thẻ, mỗi ô có nhãn cột (data-nhan) — không cuộn ngang. */}
+      <table className="ui-bang ui-bang-the">
         {caption && <caption className="ui-an">{caption}</caption>}
         <thead>
           <tr>
@@ -45,7 +46,7 @@ export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone, f
             return (
               <tr key={rowKey(row, i)} className={tone ? `ui-dong-${tone}` : undefined}>
                 {columns.map((c) => (
-                  <td key={c.key} className={[c.numeric ? 'num' : '', c.wide ? 'ui-cot-rong' : ''].filter(Boolean).join(' ') || undefined}>
+                  <td key={c.key} data-nhan={c.header || undefined} className={[c.numeric ? 'num' : '', c.wide ? 'ui-cot-rong' : ''].filter(Boolean).join(' ') || undefined}>
                     {c.render(row, i)}
                   </td>
                 ))}
@@ -57,7 +58,7 @@ export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone, f
           <tfoot>
             <tr className="ui-dong-tong">
               {columns.map((c, i) => (
-                <td key={c.key} className={c.numeric ? 'num' : undefined}>
+                <td key={c.key} data-nhan={c.header || undefined} className={c.numeric ? 'num' : undefined}>
                   {footer(c, i)}
                 </td>
               ))}

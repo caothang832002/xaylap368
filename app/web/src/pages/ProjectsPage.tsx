@@ -102,7 +102,8 @@ export function ProjectsPage({ den = null }: { den?: HealthColor | null } = {}) 
               <Kpi label="Tổng số dự án" value={projects.length} tone="tin" icon={<Landmark />} />
               <Kpi label="Chủ đầu tư" value={new Set(projects.map((p) => p.investor?.name).filter(Boolean)).size} tone="dat" icon={<Users />} note="Số chủ đầu tư khác nhau" />
             </KpiRow>
-          <DataTable caption="Danh sách dự án" columns={columns} rows={projects} rowKey={(p) => p.id} empty={den ? { title: 'Không có dự án nào mang đèn này.', hint: 'Đèn được tính lại mỗi lần mở trang.' } : { title: 'Bạn chưa được giao dự án nào.', hint: 'Dự án hiện ở đây khi quản trị giao cho bạn, hoặc khi bạn lập dự án mới.' }} />
+          {/* GD-19: cột giai đoạn chỉ hiện khi có dự án đã được phân giai đoạn (không để cả cột "—"). */}
+          <DataTable caption="Danh sách dự án" columns={projects.some((p) => p.phaseCode) ? columns : columns.filter((c) => c.key !== 'gd')} rows={projects} rowKey={(p) => p.id} empty={den ? { title: 'Không có dự án nào mang đèn này.', hint: 'Đèn được tính lại mỗi lần mở trang.' } : { title: 'Bạn chưa được giao dự án nào.', hint: 'Dự án hiện ở đây khi quản trị giao cho bạn, hoặc khi bạn lập dự án mới.' }} />
           </>
           );
         }}

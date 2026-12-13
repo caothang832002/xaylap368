@@ -12,7 +12,6 @@ import { leaveProblems, leaveSymbols, sumCells, waitingForMe, type AttendanceSym
 import { CONTRACT_STATUS_LABELS, contractTone, HIDDEN_TEXT, SALARY_UNIT_LABELS, STATUS_LABELS, todayVn, TRAINING_RESULT_LABELS, type ContractSummary, type ContractTermsView, type EmployeeDetail } from '../hr/model';
 import { formatPointText, pickCurrentPersonal, REVIEW_STEP_LABEL, STATUS_LABEL, type KpiCardDetail, type PersonalList } from '../kpi/model';
 import { href } from '../router';
-import { MergedNotice } from '../ux/MergedNotice';
 import { MorningBriefCard } from '../command/MorningBrief';
 import { RegulationBanner, StepDialog } from './KpiPersonal';
 import { LeaveTable } from './LeavePage';
@@ -29,7 +28,6 @@ export function MyHrPage() {
   return (
     <section>
       <PageHeader title="Của tôi" />
-      <MergedNotice name="Của tôi" />
       {/* M22-3 (docs/55 mục 6.6): bản tin sáng — chỉ hiện với người được nhận (không cần nối hồ sơ nhân viên). */}
       <MorningBriefCard />
       <Status state={me}>

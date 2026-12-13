@@ -127,7 +127,7 @@ export function niceAxisScale(maxValue: number, tickCount = 4): { max: number; t
 export function chartColorVar(color: ChartColor | undefined, index: number): string {
   if (color === 'chinh') return 'var(--mau-chinh)';
   if (color === 'dat') return 'var(--dat)';
-  if (color === 'cho') return 'var(--cho)';
+  if (color === 'cho') return 'var(--bd-cho, var(--cho))';
   if (color === 'loi') return 'var(--loi)';
   if (color === 'nhap') return 'var(--nhap)';
   if (color === 'tin') return 'var(--tin)';

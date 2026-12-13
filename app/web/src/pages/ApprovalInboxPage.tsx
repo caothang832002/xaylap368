@@ -10,7 +10,6 @@ import { formatDate, formatMoney } from '../format';
 import { ApprovalTabs } from '../approvals/ApprovalTabs';
 import { documentPath, inboxLevelText, waitText, type Inbox, type InboxItem } from '../approvals/model';
 import { href } from '../router';
-import { MergedNotice } from '../ux/MergedNotice';
 import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
 import { RegionFilter } from '../org/RegionFilter';
 
@@ -62,7 +61,6 @@ export function ApprovalInboxPage() {
   return (
     <section>
       <PageHeader title="Chờ tôi duyệt" />
-      <MergedNotice name="Chờ tôi duyệt" />
       <ApprovalTabs active="cho-toi-duyet" />
       <Card>
         <div className="ui-luoi-o">

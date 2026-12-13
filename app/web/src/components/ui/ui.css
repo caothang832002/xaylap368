@@ -3983,3 +3983,28 @@ button.ui-bieu-do-vanh-muc:hover,
 }
 /* GD-18: nút và ô chọn ở đầu trang thẳng hàng theo cạnh dưới (ô chọn có nhãn phía trên). */
 .ui-dau-trang-nut { align-items: flex-end; }
+
+/* GD-19 (docs/60 mục 15.13): bảng trên điện thoại thành danh sách thẻ — mỗi dòng một thẻ, mỗi ô "Nhãn cột: giá trị".
+   Chỉ áp cho bảng dựng bằng DataTable (lớp ui-bang-the, ô có data-nhan); máy tính và in giữ nguyên dạng bảng. */
+@media screen and (max-width: 640px) {
+  .ui-bang-khung:has(> .ui-bang-the) { max-height: none; overflow: visible; background: transparent; border: 0; box-shadow: none; }
+  .ui-bang-the { min-width: 0; display: block; }
+  .ui-bang-the thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ui-bang-the tbody, .ui-bang-the tfoot { display: flex; flex-direction: column; gap: var(--kc-2); }
+  .ui-bang-the tfoot { margin-top: var(--kc-2); }
+  .ui-bang-the tr { display: block; padding: var(--kc-3) var(--kc-4); border: 1px solid var(--vien); border-radius: var(--bo-goc-lon);
+    background: var(--be-mat); box-shadow: var(--bong-nhe); }
+  .ui-bang-the tr.ui-dong-loi { background: var(--loi-nen); }
+  .ui-bang-the tr.ui-dong-cho { background: var(--cho-nen); }
+  .ui-bang-the tbody tr:hover td { background: transparent; }
+  .ui-bang-the td { display: grid; grid-template-columns: minmax(96px, 38%) minmax(0, 1fr); gap: var(--kc-3); padding: 6px 0;
+    border-bottom: 1px dashed var(--vien); text-align: left; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+  .ui-bang-the td:last-child { border-bottom: 0; }
+  .ui-bang-the td::before { content: attr(data-nhan); color: var(--chu-phu); font-size: var(--co-chu-nho); font-weight: 600; }
+  .ui-bang-the td:not([data-nhan]) { grid-template-columns: minmax(0, 1fr); }
+  .ui-bang-the td:not([data-nhan])::before { content: none; }
+  .ui-bang-the td.num { text-align: left; }
+  .ui-bang-the td.ui-cot-rong { min-width: 0; }
+  .ui-bang-the td:first-child a { white-space: normal; }
+  .ui-bang-the td input:not([type='checkbox']):not([type='radio']), .ui-bang-the td select { min-width: 0; }
+}

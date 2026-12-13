@@ -319,6 +319,22 @@ export function buildProjectStatusDonut(
     return { segments, mode: 'giai-doan' };
   }
 
+  // GD-19 (docs/60 mục 15.13): có đèn sức khỏe máy chủ tính (GD-15) thì vành khuyên dùng đúng đèn tổng — cùng số với hàng
+  // "Sức khỏe dự án" ngay trên trang, không tự phân loại lại (trước đây ra số khác và hai màu đỏ gần nhau).
+  if (overviewProjects.some((p) => p.den)) {
+    const count = (mau: string) => overviewProjects.filter((p) => (p.den?.tong.mau ?? 'CHUA_RO') === mau).length;
+    const parts: [string, string, number, ChartColor][] = [
+      ['DO', 'Chậm hoặc vượt', count('DO'), 'loi'],
+      ['VANG', 'Cần chú ý', count('VANG'), 'cho'],
+      ['XANH', 'Ổn', count('XANH'), 'dat'],
+      ['CHUA_RO', 'Chưa đủ số liệu', count('CHUA_RO'), 'nhap'],
+    ];
+    return {
+      segments: parts.filter(([, , value]) => value > 0).map(([key, label, value, color]) => ({ key: `den-${key.toLowerCase()}`, label, value, color, href: href('tong-quan/thi-cong') })),
+      mode: 'tinh-trang',
+    };
+  }
+
   let attention = 0;
   let behind = 0;
   let normal = 0;

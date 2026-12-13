@@ -230,3 +230,13 @@ Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây
 - **Hôm nay của giám đốc:** công trình đèn đỏ thành lưới thẻ có đèn, tên và mã.
 - **Đầu trang:** ô chọn và nút ở đầu trang thẳng hàng theo cạnh dưới (áp cho mọi trang dùng `PageHeader`).
 - Chỉ đổi cách trình bày; không đổi số liệu, quyền hay luồng nghiệp vụ. Bài kiểm thử: `tests/web/gon-giao-dien-gd18.test.tsx`.
+
+### 15.13 Rà giao diện toàn bộ — các sửa dùng chung (việc GD-19, 13/12/2026, đang làm)
+
+- **Bảng trên điện thoại thành thẻ:** mọi bảng dựng bằng `DataTable` (hơn 500 chỗ) ở màn hình ≤ 640 px hiện mỗi dòng một thẻ, mỗi ô "Nhãn cột: giá trị" (thuộc tính `data-nhan`), không phải cuộn ngang. Máy tính và bản in giữ dạng bảng.
+- **Bỏ câu "… vẫn mở ở trang này"** ở Tổng quan, Chờ tôi duyệt, Của tôi, Việc của tôi.
+- **Vành khuyên "Dự án theo trạng thái" ở Tổng quan** dùng đúng đèn tổng máy chủ tính (GD-15): Chậm hoặc vượt, Cần chú ý, Ổn, Chưa đủ số liệu — cùng số với hàng "Sức khỏe dự án" phía trên (trước đây tự phân loại lại nên ra số khác).
+- **Màu "cần chú ý" trên biểu đồ** dùng `--bd-cho` (vàng nâu), tách khỏi màu đỏ; `--cho` giữ cho chữ.
+- **Danh sách dự án** ẩn cột Giai đoạn khi chưa dự án nào được phân giai đoạn.
+- Trang Điều hành: ghi chú dưới số "Chậm tiến độ" đổi thành "N dự án tiến độ cần chú ý" để không lẫn với "Cần chú ý" của đèn tổng.
+- Bài kiểm thử: `tests/web/gon-giao-dien-gd19.test.tsx`.

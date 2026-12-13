@@ -37,6 +37,8 @@
   --dat-nen: #dcfce7;
   --cho: #9a3412;
   --cho-nen: #ffedd5;
+  /* GD-19: màu "chờ, cần chú ý" cho hình vẽ biểu đồ — vàng nâu, tách rõ khỏi đỏ; --cho giữ cho chữ (đủ tương phản). */
+  --bd-cho: #b7791f;
   --loi: #b91c1c;
   --loi-nen: #fee2e2;
   --chu-tren-loi: #ffffff;
@@ -190,6 +192,7 @@ html[data-chu-to='1'] {
   --dat-nen: #052e16;
   --cho: #fdba74;
   --cho-nen: #431407;
+  --bd-cho: #fbbf24;
   --loi: #f87171;
   --loi-nen: #450a0a;
   --chu-tren-loi: #0f172a;
