@@ -215,8 +215,8 @@ Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây
 
 - **Bảng màu** (`app/web/src/theme.css`): màu chính xanh lá đậm `#14594d`, nền kem `#f3f3ee`, thanh menu `#12302c`, màu nhấn cam `#f28c4b`; chế độ tối dùng xanh ngọc `#4fc3a6` trên nền `#0b1614`. Màu ngữ nghĩa (đạt, chờ, lỗi) giữ nguyên. Vì màu chính đã là xanh lá, màu biểu đồ thứ hai đổi sang xanh dương và màu thứ bảy sang hồng đậm để các dãy còn phân biệt được. Mọi cặp chữ/nền vẫn được `tests/web/ui.test.tsx`, `ui-gd4`, `theme-gd16` soát tương phản WCAG AA.
 - **Khối đầu trang Điều hành** (`app/web/src/command/ExecutiveSummary.tsx`, `executive.css`), chỉ hiện khi xem "Tất cả dự án của tôi" và người xem có quyền xem Tổng quan:
-  - Dải ba số lớn có hình cây cầu: giá trị hợp đồng phần 368, số dự án có bản tiến độ đang dùng, số dự án thực tế thấp hơn kế hoạch.
-  - Hàng năm số: đã thu, còn phải thu, phải thu quá hạn, mốc hợp đồng quá hạn, nhật ký chờ xác nhận.
-  - Bảng "Thấp hơn kế hoạch": thực tế / kế hoạch và độ lệch (điểm %), lệch nhiều nhất lên trước, ghi rõ "Hiện 5 trong N".
-- **Nguồn số:** nguyên từ `/tong-quan` (TQ-1 docs/46; M12-7d docs/48 mục 10). Giao diện không cộng tiền, không đặt ngưỡng "chậm tiến độ" (bản mẫu dùng ngưỡng 5 và 10 điểm %; ngưỡng của 368 nếu cần phải là cấu hình phía máy chủ — chưa làm). Số bị che hiện "không được xem".
-- **Chưa đưa vào từ bản mẫu:** thanh menu ngang trên cùng (phần mềm giữ menu trái vì có hơn một trăm chức năng), biểu đồ sản lượng và vòng tình trạng (đã có ở trang Tổng quan), các ô "An toàn", "Chờ duyệt", "Hạn trong 7 ngày" (chưa có số gộp toàn công ty do máy chủ tính).
+  - Dải ba số lớn có hình cây cầu: giá trị hợp đồng phần 368, tổng số dự án, số dự án **chậm tiến độ** (kèm số dự án cần chú ý).
+  - Hàng năm số: đã thu, còn phải thu, phải thu quá hạn, số dự án có đèn an toàn vàng hoặc đỏ, số chứng từ chờ tôi duyệt (`/hom-nay`).
+  - Bảng "Cần xử lý về tiến độ": thực tế / kế hoạch, độ lệch (điểm %) và nhãn "Chậm tiến độ" hoặc "Cần chú ý"; đỏ trước vàng, ghi rõ "Hiện 5 trong N".
+- **Nguồn số:** nguyên từ `/tong-quan` (TQ-1 docs/46; M12-7d docs/48 mục 10). Giao diện không cộng tiền và không đặt ngưỡng: "chậm tiến độ" là đèn tiến độ đỏ, "cần chú ý" là đèn vàng, do máy chủ so với ngưỡng 368 cấu hình ở `denSucKhoeDuAn` (GD-15, mục 15.9; mặc định 5 và 10 điểm %, trùng bản mẫu). Máy chủ cũ chưa trả đèn thì bảng lùi về "Thấp hơn kế hoạch" không gắn nhãn. Số bị che hiện "không được xem".
+- **Chưa đưa vào từ bản mẫu:** thanh menu ngang trên cùng (phần mềm giữ menu trái vì có hơn một trăm chức năng), biểu đồ sản lượng và vòng tình trạng (đã có ở trang Tổng quan), ô "Hạn trong 7 ngày" (hàng "Việc đỏ, việc vàng" ngay bên dưới đã cho số việc quá hạn và sắp đến hạn).

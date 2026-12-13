@@ -1,7 +1,8 @@
 // GD-17 (docs/60 mục 15.11; bản mẫu điều hành V2 chủ đầu tư chọn ngày 13/12/2026): khối đầu trang ĐIỀU HÀNH —
 // dải ba số lớn có hình cây cầu, hàng năm số tiền và việc, bảng dự án đang thấp hơn kế hoạch (thực tế / kế hoạch / lệch).
-// Mọi con số lấy nguyên từ máy chủ (/tong-quan, TQ-1 docs/46; M12-7d docs/48 mục 10): giao diện KHÔNG cộng tiền, không đặt ngưỡng
-// "chậm"; chỉ đếm, lọc và xếp các dòng máy chủ đã trả. Số người xem không được xem thì hiện "không được xem".
+// Mọi con số lấy nguyên từ máy chủ (/tong-quan, TQ-1 docs/46; M12-7d docs/48 mục 10; /hom-nay): giao diện KHÔNG cộng tiền, không đặt
+// ngưỡng. "Chậm tiến độ" và "Cần chú ý" là đèn tiến độ đỏ, vàng do máy chủ tính theo ngưỡng 368 cấu hình (GD-15, `denSucKhoeDuAn`);
+// ô "An toàn" đếm dự án có đèn an toàn vàng hoặc đỏ. Giao diện chỉ đếm, lọc và xếp các dòng máy chủ đã trả. Số người xem không được xem thì hiện "không được xem".
 // Không có quyền xem Tổng quan (403) thì khối này ẩn, phần còn lại của trang Điều hành giữ nguyên.
 import { ChevronRight } from 'lucide-react';
 import { ApiError, api } from '../api';
@@ -9,6 +10,7 @@ import { useLoad } from '../components/common';
 import { ButtonLink, Card, formatCompactMoney, formatFullMoney, StatusBadge } from '../components/ui';
 import { formatRateBp } from '../format';
 import type { Overview, OverviewProject } from '../overview/model';
+import type { TodayView } from '../today/model';
 import { href } from '../router';
 import './executive.css';
 
@@ -28,6 +30,21 @@ export function lagText(bp: number | null | undefined): string {
   if (typeof bp !== 'number') return '—';
   const body = formatRateBp(Math.abs(bp)).replace('%', '').trim();
   return `${bp < 0 ? '−' : bp > 0 ? '+' : ''}${body} điểm %`;
+}
+
+/** Dự án có đèn tiến độ đỏ rồi vàng (máy chủ đã so với ngưỡng cấu hình), trong mỗi nhóm lệch nhiều nhất lên trước. */
+export function scheduleAlerts(projects: readonly OverviewProject[]): OverviewProject[] {
+  const rank = (p: OverviewProject) => (p.den?.tienDo.mau === 'DO' ? 0 : 1);
+  return projects
+    .filter((p) => p.den?.tienDo.mau === 'DO' || p.den?.tienDo.mau === 'VANG')
+    .sort((a, b) => rank(a) - rank(b) || (a.tienDoChenhLechPhanVan ?? 0) - (b.tienDoChenhLechPhanVan ?? 0));
+}
+
+/** Số dự án có đèn an toàn vàng hoặc đỏ; null khi người xem không được xem an toàn ở mọi dự án (hoặc máy chủ cũ chưa có đèn). */
+export function safetyAlertCount(projects: readonly OverviewProject[]): number | null {
+  const seen = projects.filter((p) => p.den?.anToan);
+  if (seen.length === 0) return null;
+  return seen.filter((p) => p.den?.anToan?.mau === 'DO' || p.den?.anToan?.mau === 'VANG').length;
 }
 
 function money(value: string | null | undefined): { text: string; title?: string } {
@@ -76,10 +93,17 @@ export function ExecutiveSummary() {
     () => api.get<Overview>('/tong-quan').catch((e: unknown) => { if (e instanceof ApiError && e.status === 403) return null; throw e; }),
     [],
   );
+  const today = useLoad(() => api.get<TodayView>('/hom-nay').catch(() => null), []);
   const o = state.data;
   if (!o) return null;
+  const hasLights = o.duAn.some((p) => p.den);
   const withSchedule = o.duAn.filter((p) => typeof p.tienDoChenhLechPhanVan === 'number');
-  const lagging = laggingProjects(o.duAn);
+  // Máy chủ cũ chưa trả đèn: lùi về danh sách "thực tế dưới kế hoạch" (không gắn nhãn chậm).
+  const rows = hasLights ? scheduleAlerts(o.duAn) : laggingProjects(o.duAn);
+  const late = o.duAn.filter((p) => p.den?.tienDo.mau === 'DO').length;
+  const watch = o.duAn.filter((p) => p.den?.tienDo.mau === 'VANG').length;
+  const safety = safetyAlertCount(o.duAn);
+  const pending = today.data?.kpi.choToiXuLy;
   const contract = money(o.tong.giaTriHopDong368);
   const collected = money(o.tong.daThu368);
   const receivable = money(o.tong.conPhaiThu368);
@@ -88,36 +112,42 @@ export function ExecutiveSummary() {
     <>
       <section className="dh-dai" aria-label="Ba chỉ số lớn của công ty">
         <HeroStat label="Giá trị hợp đồng (phần 368)" value={contract.text} title={contract.title} note={`${o.duAn.length} dự án`} />
-        <HeroStat label="Dự án có bản tiến độ" value={withSchedule.length} note={`trên ${o.duAn.length} dự án`} />
-        <HeroStat label="Thấp hơn kế hoạch" value={lagging.length} warn={lagging.length > 0} note="thực tế dưới kế hoạch" />
+        <HeroStat label="Tổng dự án" value={o.duAn.length} note={`${withSchedule.length} dự án có bản tiến độ`} />
+        {hasLights
+          ? <HeroStat label="Chậm tiến độ" value={late} warn={late > 0} note={`${watch} dự án cần chú ý`} />
+          : <HeroStat label="Thấp hơn kế hoạch" value={rows.length} warn={rows.length > 0} note="thực tế dưới kế hoạch" />}
         <Bridge />
       </section>
       <nav className="dh-hang" aria-label="Tiền và việc cần theo dõi">
         <StripStat label="Đã thu" value={collected.text} title={collected.title} to="tong-quan" />
         <StripStat label="Còn phải thu" value={receivable.text} title={receivable.title} to="tong-quan" />
         <StripStat label="Phải thu quá hạn" value={overdue.text} title={overdue.title} to="tong-quan" />
-        <StripStat label="Mốc hợp đồng quá hạn" value={o.tong.mocQuaHan} to="tong-quan" />
-        <StripStat label="Nhật ký chờ xác nhận" value={o.tong.nhatKyChoXacNhan} to="tong-quan" />
+        <StripStat label="An toàn: dự án cần chú ý" value={safety === null ? HIDDEN : safety} to="tong-quan" />
+        <StripStat label="Chờ tôi duyệt" value={pending ?? '…'} to="cho-toi-duyet" />
       </nav>
-      {lagging.length > 0 && (
+      {rows.length > 0 && (
         <Card
-          title="Thấp hơn kế hoạch"
+          title={hasLights ? 'Cần xử lý về tiến độ' : 'Thấp hơn kế hoạch'}
           actions={<ButtonLink small variant="phu" href={href('tong-quan/thi-cong')}>Xem tất cả</ButtonLink>}
         >
           <p className="ui-chu-phu">
-            Hiện {Math.min(LAG_ROWS, lagging.length)} trong {lagging.length} dự án, lệch nhiều nhất lên trước. Tính theo bản tiến độ đang dùng của từng dự án.
+            Hiện {Math.min(LAG_ROWS, rows.length)} trong {rows.length} dự án, chậm nhiều nhất lên trước.
+            {hasLights ? ' Mức "chậm" và "cần chú ý" theo ngưỡng công ty đặt trong cấu hình đèn sức khỏe dự án.' : ' Tính theo bản tiến độ đang dùng của từng dự án.'}
           </p>
           <ul className="dh-bang">
-            {lagging.slice(0, LAG_ROWS).map((p) => (
-              <li key={p.duAnId}>
-                <a href={href(`du-an/${p.duAnId}`)}>
-                  <span className="dh-ten"><strong>{p.ten}</strong><span className="ui-chu-phu ui-chu-nho">{p.ma}</span></span>
-                  <span className="dh-tien-do"><strong>{formatRateBp(p.tienDoThucTePhanVan)}</strong> / {formatRateBp(p.tienDoKeHoachPhanVan)}</span>
-                  <StatusBadge tone="loi">{`Lệch ${lagText(p.tienDoChenhLechPhanVan)}`}</StatusBadge>
-                  <ChevronRight aria-hidden="true" size={18} />
-                </a>
-              </li>
-            ))}
+            {rows.slice(0, LAG_ROWS).map((p) => {
+              const red = p.den ? p.den.tienDo.mau === 'DO' : true;
+              return (
+                <li key={p.duAnId}>
+                  <a href={href(`du-an/${p.duAnId}`)}>
+                    <span className="dh-ten"><strong>{p.ten}</strong><span className="ui-chu-phu ui-chu-nho">{p.ma}</span></span>
+                    <span className="dh-tien-do"><strong>{formatRateBp(p.tienDoThucTePhanVan)}</strong> / {formatRateBp(p.tienDoKeHoachPhanVan)} · lệch {lagText(p.tienDoChenhLechPhanVan)}</span>
+                    <StatusBadge tone={red ? 'loi' : 'cho'}>{!p.den ? 'Dưới kế hoạch' : red ? 'Chậm tiến độ' : 'Cần chú ý'}</StatusBadge>
+                    <ChevronRight aria-hidden="true" size={18} />
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </Card>
       )}
