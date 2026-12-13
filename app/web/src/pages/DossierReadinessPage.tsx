@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
-import { Breadcrumb, Card, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, type Column } from '../components/ui';
+import { Breadcrumb, Card, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, PagedDataTable, type Column } from '../components/ui';
 import { formatDate } from '../format';
 import { href } from '../router';
 
@@ -234,7 +234,7 @@ export function DossierReadinessPage() {
               <Kpi label="Quá hạn" value={b.tongHop.kyQuaHan} tone={b.tongHop.kyQuaHan > 0 ? 'loi' : undefined} />
             </KpiRow>
             <Card title="Các kỳ thanh toán đang mở">
-              <DataTable
+              <PagedDataTable
                 caption="Mức sẵn sàng hồ sơ của các kỳ thanh toán đang mở"
                 columns={columns}
                 rows={b.ky}

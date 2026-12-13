@@ -938,11 +938,37 @@ span.ui-o-goi-y {
   margin: 0 0 var(--kc-5);
   padding: 0;
   display: grid;
+  /* GD-19: cột co theo khung, nội dung dài (nút tên tệp) không kéo thẻ rộng hơn màn hình điện thoại. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--kc-4);
+}
+
+/* Nút trong thẻ của danh sách thẻ được xuống dòng khi chữ dài hơn thẻ. */
+.ui-ds-the > .ui-the .ui-nut,
+.ui-ds-the > li > .ui-the .ui-nut {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .ui-ds-the > .ui-the {
   margin-bottom: 0;
+}
+
+/* GD-19: thẻ bấm được (a.ui-the.ui-the-chon, ở đấu thầu, hiện trường, NCR, lệnh sửa chữa) trùng tên lớp với thanh thẻ
+   .ui-the-chon (flex, không xuống dòng). Trả về khối thường để nội dung xuống dòng trong thẻ, không đẩy trang rộng quá màn hình. */
+a.ui-the.ui-the-chon {
+  display: block;
+  overflow-x: visible;
+  border: 1px solid var(--vien);
+  margin-bottom: 0;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.ui-the.ui-the-chon.ui-the-loi {
+  border-color: var(--loi);
 }
 
 .ui-the > :first-child {
@@ -4007,4 +4033,9 @@ button.ui-bieu-do-vanh-muc:hover,
   .ui-bang-the td.ui-cot-rong { min-width: 0; }
   .ui-bang-the td:first-child a { white-space: normal; }
   .ui-bang-the td input:not([type='checkbox']):not([type='radio']), .ui-bang-the td select { min-width: 0; }
+  /* Ô dạng thẻ đủ rộng để xuống dòng: cụm "không xuống dòng" (nút, nhãn) trong ô được xuống dòng, không đẩy trang tràn ngang. */
+  .ui-bang-the td .ui-khong-xuong-dong { white-space: normal; flex-wrap: wrap; }
+  /* Nhãn trạng thái dài ("Hết hạn, chưa có xác nhận hoàn thành") trong ô thẻ được xuống dòng. */
+  .ui-bang-the td .ui-nhan { white-space: normal; max-width: 100%; }
+  .ui-bang-the td > * { min-width: 0; }
 }

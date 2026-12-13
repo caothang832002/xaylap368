@@ -15,7 +15,7 @@ import { Camera, Plus, Wrench } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, downloadFile } from '../api';
 import { ActionButton, canDo, errorText, Field, Status, useLoad, type Me } from '../components/common';
-import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput, EmptyState, FormActions, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
+import { Breadcrumb, Button, ButtonLink, Card, CheckInput, DataTable, DateInput, EmptyState, FormActions, FormSection, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, TextArea, TextInput, PagedDataTable, type Column } from '../components/ui';
 import { todayVietnam } from '../diary/model';
 import { formatDate, formatMoney } from '../format';
 import {
@@ -217,7 +217,8 @@ export function MachineList({ me }: { me: MeInfo | null }) {
         </div>
         <Status state={machines}>
           {(rows) => (
-            <DataTable
+            <PagedDataTable
+              resetKey={JSON.stringify(filter)}
               caption="Máy thi công"
               columns={columns}
               rows={filterMachines(rows, boardOf, filter)}

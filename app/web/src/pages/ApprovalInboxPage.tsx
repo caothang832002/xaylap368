@@ -5,7 +5,7 @@ import { Hourglass, Inbox as InboxIcon, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
-import { Card, DataTable, Kpi, KpiRow, PageHeader, SelectInput, StatusBadge, type Column } from '../components/ui';
+import { Card, DataTable, Kpi, KpiRow, PageHeader, SelectInput, StatusBadge, PagedDataTable, type Column } from '../components/ui';
 import { formatDate, formatMoney } from '../format';
 import { ApprovalTabs } from '../approvals/ApprovalTabs';
 import { documentPath, inboxLevelText, waitText, type Inbox, type InboxItem } from '../approvals/model';
@@ -94,7 +94,7 @@ export function ApprovalInboxPage() {
                 <Kpi label="Của chính tôi" value={mine} note={b.tong - mine ? `${b.tong - mine} duyệt thay` : undefined} tone="tin" icon={<UserCheck />} />
                 <Kpi label="Chờ quá 1 ngày" value={longWait} tone={longWait ? 'cho' : 'dat'} icon={<Hourglass />} />
               </KpiRow>
-              <DataTable
+              <PagedDataTable
                 caption="Chứng từ đang chờ tôi duyệt"
                 columns={columns}
                 rows={b.muc}

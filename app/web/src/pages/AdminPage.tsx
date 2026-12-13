@@ -18,7 +18,7 @@ import {
   type AccessLogFilters, type AccessLogPage, type AccessLogRow, type AdminTab, type ExternalRoleOption, type ExternalUserRow, type ProjectOption, type ScopeSetting, type UserRow,
 } from '../admin/model';
 import { ActionButton, errorText, Status, useLoad, type Me } from '../components/common';
-import { Button, Card, CheckInput, Collapsible, DataTable, DateInput, Dialog, FormActions, Notice, PageHeader, Pagination, SelectInput, Skeleton, StatusBadge, Tabs, TextArea, TextInput, type Column } from '../components/ui';
+import { Button, Card, CheckInput, Collapsible, DataTable, DateInput, Dialog, FormActions, Notice, PageHeader, Pagination, SelectInput, Skeleton, StatusBadge, Tabs, TextArea, TextInput, PagedDataTable, type Column } from '../components/ui';
 import { formatDate } from '../format';
 import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
@@ -267,7 +267,7 @@ function UsersTab({ me }: { me: (Me & { id?: string }) | null }) {
           return (
             <Card title={`Người dùng trong công ty (${internal.length})`}>
               <p className="ui-chu-phu">Mọi thay đổi ở đây (thêm tài khoản, gán và gỡ vai trò, khóa, mở khóa, đặt lại mật khẩu) đều được ghi vào nhật ký truy cập.</p>
-              <DataTable caption="Người dùng trong công ty" columns={columns} rows={internal} rowKey={(u) => u.id} rowTone={(u) => (u.active ? undefined : 'loi')} empty={{ title: 'Chưa có người dùng nào.' }} />
+              <PagedDataTable caption="Người dùng trong công ty" columns={columns} rows={internal} rowKey={(u) => u.id} rowTone={(u) => (u.active ? undefined : 'loi')} empty={{ title: 'Chưa có người dùng nào.' }} />
             </Card>
           );
         }}

@@ -48,7 +48,7 @@ export {
   type TrendPolarity,
   type TrendSentiment,
 } from './Card';
-export { DataTable, PAGE_SIZE, PagedDataTable, pageRows, Table, type Column } from './DataTable';
+export { DataTable, MOBILE_PAGE_SIZE, PAGE_SIZE, PagedDataTable, pageRows, Table, type Column } from './DataTable';
 export { Dialog } from './Dialog';
 export { DueTaskList, dueBadgeInfo, type DueBadgeInfo, type DueTaskItem, type DueTaskListProps, type DueUrgency } from './DueTaskList';
 export { EmptyState, Notice, Skeleton, StatusBadge } from './Feedback';

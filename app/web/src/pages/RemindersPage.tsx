@@ -8,7 +8,7 @@ import { BellRing, CalendarClock, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
-import { Card, DataTable, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
+import { Card, Kpi, PagedDataTable, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, TextInput, type Column } from '../components/ui';
 import { formatDate } from '../format';
 import { boardQuery, cameraAckEventId, KIND_ORDER, kindLabel, kindOption, remainingText, sourcePath, type Board, type Inbox, type Item, type NotificationRow } from '../reminders/model';
 import { href } from '../router';
@@ -77,7 +77,9 @@ function NewNotifications({ projectName }: { projectName: (id: string | null | u
       }
     >
       <p className="ui-chu-phu">Mỗi mục chỉ được nhắc một lần cho mỗi mốc; sang mốc gần hơn hoặc khi quá hạn mới nhắc lại.</p>
-      <DataTable
+      {/* GD-19: hàng trăm thông báo thì chia trang (20 dòng), không kéo trang dài hàng chục màn hình. */}
+      <PagedDataTable
+        pageSize={20}
         caption="Thông báo nhắc hạn chưa xem"
         columns={columns}
         rows={rows}
@@ -193,7 +195,9 @@ export function RemindersPage() {
                 <Kpi label="Mốc nhắc" value={`${b.mocNgay.join(', ')} ngày`} note="trước hạn" tone="tin" icon={<BellRing />} />
               </KpiRow>
               <p className="ui-chu-phu">Mốc nhắc: {b.mocNgay.join(', ')} ngày trước hạn.</p>
-              <DataTable
+              <PagedDataTable
+                pageSize={30}
+                resetKey={JSON.stringify(b.mocNgay)}
                 caption="Các hạn cần nhắc"
                 columns={columns}
                 rows={b.muc}

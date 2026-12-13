@@ -231,7 +231,7 @@ Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây
 - **Đầu trang:** ô chọn và nút ở đầu trang thẳng hàng theo cạnh dưới (áp cho mọi trang dùng `PageHeader`).
 - Chỉ đổi cách trình bày; không đổi số liệu, quyền hay luồng nghiệp vụ. Bài kiểm thử: `tests/web/gon-giao-dien-gd18.test.tsx`.
 
-### 15.13 Rà giao diện toàn bộ — các sửa dùng chung (việc GD-19, 13/12/2026, đang làm)
+### 15.13 Rà giao diện toàn bộ — các sửa dùng chung (việc GD-19, 13/12/2026)
 
 - **Bảng trên điện thoại thành thẻ:** mọi bảng dựng bằng `DataTable` (hơn 500 chỗ) ở màn hình ≤ 640 px hiện mỗi dòng một thẻ, mỗi ô "Nhãn cột: giá trị" (thuộc tính `data-nhan`), không phải cuộn ngang. Máy tính và bản in giữ dạng bảng.
 - **Bỏ câu "… vẫn mở ở trang này"** ở Tổng quan, Chờ tôi duyệt, Của tôi, Việc của tôi.
@@ -239,7 +239,12 @@ Chủ đầu tư phần mềm chọn bản mẫu "Giao diện điều hành Xây
 - **Màu "cần chú ý" trên biểu đồ** dùng `--bd-cho` (vàng nâu), tách khỏi màu đỏ; `--cho` giữ cho chữ.
 - **Danh sách dự án** ẩn cột Giai đoạn khi chưa dự án nào được phân giai đoạn.
 - Trang Điều hành: ghi chú dưới số "Chậm tiến độ" đổi thành "N dự án tiến độ cần chú ý" để không lẫn với "Cần chú ý" của đèn tổng.
-- Bài kiểm thử: `tests/web/gon-giao-dien-gd19.test.tsx`.
+- **Rà 78 trang ở cả hai khổ** (máy tính 1440 px, điện thoại 390 px, tài khoản quản trị giả lập): không có lỗi chạy trang. Hai mục Báo giá, Đơn mua của nhà cung cấp vốn đã ẩn với người trong công ty (`externalOnly`), chỉ hiện trong danh sách rà.
+- **Hết tràn ngang trên điện thoại** ở Điều phối, Tiến độ dự án, Đấu thầu: danh sách chỉ hiện trên điện thoại (`ul/ol.bo-cuc-chi-dien-thoai`) xếp dọc; thẻ bấm được `a.ui-the.ui-the-chon` (đấu thầu, hiện trường, NCR, lệnh sửa chữa) là khối thường, nội dung xuống dòng; cụm `.ui-khong-xuong-dong` trong ô dạng thẻ được bẻ dòng.
+- **Danh sách dài được chia trang hoặc gập:** bảng `PagedDataTable` trên điện thoại hiện `MOBILE_PAGE_SIZE` = 15 dòng một trang (máy tính giữ 50). Chuyển sang bảng phân trang: Người dùng trong công ty, Máy thi công, Mức sẵn sàng hồ sơ, Chờ tôi duyệt, Nhắc hạn (thông báo mới 20 dòng, các hạn cần nhắc 30 dòng). Việc định kỳ chia trang 20 mẫu. Hôm nay hiện 20 việc đầu kèm nút "Xem thêm", 5 nhắc hạn chưa đọc kèm số còn lại. Ô tìm người khi giao việc hiện 8 người đầu kèm "Xem thêm người".
+- Kết quả đo trên điện thoại (dữ liệu giả lập): Nhắc hạn 98.583 → 9.431 px; Quản trị 41.581 → 8.032; Máy thi công 37.193 → 8.771; Mức sẵn sàng hồ sơ 36.162 → 14.017; Hôm nay 19.504 → 7.145; Chờ tôi duyệt 15.760 → 7.300; Việc định kỳ 14.428 → 3.178.
+- **GitHub Actions:** kiểm tràn ngang (`scripts/chup-anh-giao-dien.cjs`, 219 ảnh) báo tràn ở Bản vẽ chi tiết (6 px), Bảo hành và chi tiết bảo hành (56 px) trên điện thoại; đã sửa (`.ui-ds-the` cột `minmax(0, 1fr)`, nút trong thẻ xuống dòng, nhãn trạng thái dài trong ô thẻ xuống dòng). Dựng image giao diện (`app/web/Dockerfile`) thiếu `app/server/src/completion/file-naming.ts` và `app/server/src/bim/bim-progress.ts` mà giao diện dùng chung; đã chép thêm hai tệp này.
+- Bài kiểm thử: `tests/web/gon-giao-dien-gd19.test.tsx`, `tests/web/gon-giao-dien-gd19b.test.tsx`.
 
 ### 15.14 Sửa theo Issue #52 (GD-17 · Điều hành và Tổng quan, 13/12/2026)
 

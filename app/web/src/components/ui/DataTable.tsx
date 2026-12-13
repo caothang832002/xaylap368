@@ -72,6 +72,24 @@ export function DataTable<T>({ columns, rows, rowKey, caption, empty, rowTone, f
 
 /** GL-6 (docs/59 mục 5, docs/60): số dòng mỗi trang mặc định của bảng dài (bộ công ty giả lập có hàng trăm thẻ, phiếu, vật tư). */
 export const PAGE_SIZE = 50;
+/** GD-19: trên điện thoại (≤ 640px) mỗi dòng thành một thẻ cao, nên bảng phân trang chỉ hiện chừng này dòng một trang. */
+export const MOBILE_PAGE_SIZE = 15;
+const CARD_QUERY = '(max-width: 640px)';
+const cardMode = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(CARD_QUERY).matches;
+
+/** Màn hình đang ở dạng thẻ (điện thoại). Nơi không có matchMedia (bài kiểm thử) coi là màn hình rộng. */
+function useCardMode(): boolean {
+  const [on, setOn] = useState(cardMode);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(CARD_QUERY);
+    const onChange = () => setOn(media.matches);
+    onChange();
+    media.addEventListener?.('change', onChange);
+    return () => media.removeEventListener?.('change', onChange);
+  }, []);
+  return on;
+}
 
 /** GL-6: các dòng của trang `page` (đếm từ 1); trang vượt quá số trang thì lấy trang cuối. */
 export function pageRows<T>(rows: readonly T[], page: number, pageSize = PAGE_SIZE): { rows: readonly T[]; page: number } {
@@ -84,7 +102,8 @@ export function pageRows<T>(rows: readonly T[], page: number, pageSize = PAGE_SI
  * GL-6 (docs/59 mục 5, docs/60): bảng có phân trang phía máy khách cho danh sách dài — dưới `pageSize` dòng thì như DataTable thường.
  * `resetKey` đổi (ví dụ đổi bộ lọc) thì quay về trang 1. Chỉ cắt trang để hiển thị: không đổi, không tính lại số nào của máy chủ.
  */
-export function PagedDataTable<T>({ pageSize = PAGE_SIZE, resetKey = '', ...table }: Parameters<typeof DataTable<T>>[0] & { pageSize?: number; resetKey?: string }) {
+export function PagedDataTable<T>({ pageSize: wideSize = PAGE_SIZE, resetKey = '', ...table }: Parameters<typeof DataTable<T>>[0] & { pageSize?: number; resetKey?: string }) {
+  const pageSize = useCardMode() ? Math.min(wideSize, MOBILE_PAGE_SIZE) : wideSize;
   const [page, setPage] = useState(1);
   const seenKey = useRef(resetKey);
   // Chỉ về trang 1 khi bộ lọc đổi. Không đặt lại lúc mở bảng, kẻo hiệu ứng chạy sau cú bấm "Trang sau".
