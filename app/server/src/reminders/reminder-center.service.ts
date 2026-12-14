@@ -74,99 +74,98 @@ export class ReminderCenterService {
   // (chỉ có ở mục THANH_TOAN — vốn chỉ hiện với người có DONG_TIEN_XEM ở dự án đó). API nhắc hạn không trả trường này.
   async board(me: UserContext, at: Date, duAnId?: string, loai?: string, opts: { giuSoTien?: boolean } = {}) {
     const thresholds = await reminderThresholds(this.prisma);
-    const scoped = this.prisma.forUser(me);
-    const guarantees = await scoped.guarantee.findMany({
-      where: { status: 'HIEU_LUC' },
-      include: { bank: { select: { name: true } } },
-      orderBy: { expiryDate: 'asc' },
-    });
-    // M19-7b: dòng đã nối hồ sơ nhân viên nhắc theo chứng chỉ ở hồ sơ (keyPersonnelCertificateReminders), không theo certExpiry.
-    const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null }, employeeId: null }, orderBy: { certExpiry: 'asc' } });
     const confirmDays = await diaryConfirmDays(this.prisma);
-    const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
-    // duAnId null: mục không thuộc dự án (TRAM_TRON — trạm trộn là danh mục toàn công ty, M16-1b).
-    const all: { loai: ReminderKind; id: string; khoaId?: string; duAnId: string | null; moTa: string; hetHan: Date; muc: ReminderLevel; soTien?: bigint }[] = [
-      // M11-3 (docs/47 mục 4.6, 4.7): hạn thông báo và chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt.
-      ...(await changeReminders(this.prisma, me, at, thresholds)),
-      // M12-3 (docs/48 mục 4.3): công việc chậm và công việc có nguy cơ trễ mốc hợp đồng của các bản tiến độ đang dùng.
-      ...(await scheduleReminders(this.prisma, me, at, thresholds)),
-      // M12-6 (docs/48 mục 4.6): ô hạng mục × khoản mục sắp vượt, vượt dự toán (người có CHI_PHI_XEM).
-      ...(await costReminders(this.prisma, me, at)),
-      // M28-5 (docs/61 mục 4.6): phiên bản bản vẽ mới duyệt còn người chưa xác nhận đã xem quá số ngày cấu hình (giám đốc dự án).
-      ...(await drawingReminders(this.prisma, me, at)),
-      // M28-2b (docs/61 mục 4.11): tài liệu kho hồ sơ đến hạn lưu trữ chờ xem xét (người quản lý kho của phạm vi) — một dòng một phạm vi.
-      ...(await docStoreReminders(this.prisma, me, at)),
-      // M21-3 (docs/54 mục 4.2): sản lượng tháng theo nhật ký dưới ngưỡng kế hoạch (giám đốc dự án, chỉ huy trưởng; một lần mỗi tháng mỗi dự án).
-      ...(await outputReminders(this.prisma, me, at)),
-      // M21-5 (docs/54 mục 4.4): lệch giá thành ngày (đỏ, hoặc vàng liên tiếp) — một dòng một ngày một nhắc; không có tiền với người không có CHI_PHI_XEM.
-      ...(await dailyCostReminders(this.prisma, me, at)),
-      // M24-7 (docs/57 mục 4.6, 6.4): máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày.
-      ...(await cameraReminders(this.prisma, me, at)),
-      // M23-1 (docs/56 mục 3.7): khung nhắc AN_TOAN — tài liệu an toàn bắt buộc chưa có bản duyệt (khi 368 đã đánh dấu loại bắt buộc).
-      ...(await safetyReminders(this.prisma, me, at)),
-      // M31-2 (docs/64 mục 4.3): thí nghiệm đến ngày dự kiến (trước 1 ngày) và quá ngày chưa có kết quả.
-      ...(await qualityTestReminders(this.prisma, me, at)),
-      // M31-11 (docs/64 mục 4.7): hiệu chuẩn thiết bị đo trước hạn và quá hạn; thu hồi công cụ khi người giữ nghỉ việc (mỗi ngày một lần).
-      ...(await toolReminders(this.prisma, me, at)),
-      // M21-7 (docs/54 mục 4.8): hao hụt thi công vượt cho phép theo tháng (chỉ huy trưởng, phòng vật tư); kiểm kê kho thiếu vượt cho phép (phòng vật tư, kế toán).
-      ...(await lossReminders(this.prisma, me, at)),
-      // M13-2 (docs/49 mục 6.7): thẻ chấm công chưa duyệt quá số ngày cấu hình (người có CHAM_CONG_DUYET).
-      ...(await timesheetReminders(this.prisma, me, at)),
-      // M13-5 (docs/49 mục 6.7): bảo dưỡng đến hạn, sắp đến hạn, lệnh sửa chữa tồn, tiêu hao nhiên liệu bất thường.
-      ...(await machineReminders(this.prisma, me, at)),
-      // M13-6 (docs/49 mục 4.7): máy thuê sắp trả, quá ngày trả, nằm không.
-      ...(await rentalReminders(this.prisma, me, at)),
-      // M14-1 (docs/51 mục M14.4): chứng từ chờ đúng người này duyệt (kể cả duyệt thay theo ủy quyền) quá số giờ của cấp.
-      ...(await approvalReminders(this.prisma, me, at)),
-      // M16-1b (docs/51 mục M16.4): mẻ trộn vượt sai số cân chưa ghi cách xử lý (người có TRAM_TRON_GHI; không thuộc dự án).
-      ...(await mixingReminders(this.prisma, me, at)),
-      // M16-3 (docs/51 mục M16.4): tiêu hao nhiên liệu theo chuyến xe lệch định mức quá ngưỡng (người có CHUYEN_XE_XAC_NHAN).
-      ...(await haulFuelReminders(this.prisma, me, at)),
-      // M17-1 (docs/51 mục M17.4): chứng chỉ năng lực doanh nghiệp sắp hết hạn (người có NANG_LUC_SUA toàn công ty; không thuộc dự án).
-      ...(await capabilityReminders(this.prisma, me, at, thresholds)),
-      // M17-2 (docs/51 mục M17.4): hạn nộp thầu (mặc định 7, 3, 1 ngày), hạn làm rõ chưa trả lời (DAU_THAU_SUA toàn công ty hoặc người phụ trách).
-      ...(await bidReminders(this.prisma, me, at)),
-      // M20-2 (docs/53 mục 4.4): việc sắp đến hạn, quá hạn, chưa nhận, chờ duyệt. Việc không gắn dự án có duAnId null.
-      ...(await workReminders(this.prisma, me, at)),
-      // M30-8 (docs/63 mục 4.6): nhắc cuộc họp. Người từ chối không được nhắc. Cuộc họp không gắn dự án có duAnId null.
-      ...(await meetingReminders(this.prisma, me, at)),
-      // M19-1 (docs/52 mục 4.1): nhân viên đã nghỉ còn tài khoản hoạt động (người có NGUOI_DUNG_QUAN_LY toàn công ty; không thuộc dự án).
-      ...(await hrReminders(this.prisma, me, at)),
-      // M19-7b (docs/52 mục 4.7): chứng chỉ hành nghề ở hồ sơ của nhân sự chủ chốt đã nối (chỉ huy trưởng, giám đốc dự án).
-      ...(await keyPersonnelCertificateReminders(this.prisma, me, at, thresholds)),
-      // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
-      ...(await deadlineReminders(this.prisma, me, at, thresholds)),
-      // M23-7 (docs/56 mục 3.7): người phụ trách an toàn nhận nhắc kiểm định của dự án mình phụ trách (kể cả khi không có vai trò ở dự án).
-      ...(await safetyOfficerInspectionReminders(this.prisma, me, at, thresholds)),
-      ...(await this.cashflowItems(me, at)),
-      // M10-1 (docs/46): đề trình, hỏi đáp chờ trả lời và tồn tại chưa sửa đến gần hoặc quá hạn.
-      ...(await fieldworkReminders(this.prisma, me, at)),
-      ...waiting.flatMap((d) => {
-        const due = confirmationDueDate(d.submittedAt!, at, confirmDays);
-        if (!due) return [];
-        const ngay = d.date.toISOString().slice(0, 10).split('-').reverse().join('/');
-        return [{ loai: 'NHAT_KY' as const, id: d.id, duAnId: d.projectId, moTa: `Nhật ký thi công ngày ${ngay} chưa được xác nhận`, hetHan: due, muc: { kind: 'QUA_HAN' as const, daysLeft: daysBetween(at, due) } }];
-      }),
-      ...guarantees
-        .filter((g) => effectiveGuaranteeStatus(g, at) !== 'DA_THU_HOI')
-        .map((g) => ({
-          loai: 'BAO_LANH' as const,
-          id: g.id,
-          duAnId: g.projectId,
-          moTa: `Bảo lãnh ${GUARANTEE_LABELS[g.type] ?? g.type} số ${g.letterNumber} (${g.bank.name})`,
-          hetHan: g.expiryDate,
-          muc: reminderLevel(g.expiryDate, at, thresholds),
-        })),
-      ...people.map((p) => ({
-        loai: 'CHUNG_CHI' as const,
-        id: p.id,
-        duAnId: p.projectId,
-        moTa: `Chứng chỉ hành nghề của ${p.personName} (${ROLE_LABELS[p.role] ?? p.role})`,
-        hetHan: p.certExpiry!,
-        muc: reminderLevel(p.certExpiry!, at, thresholds),
-      })),
-    ];
     const kinds = (loai ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    // GL-8f (docs/48): chỉ tính nguồn có loại được hỏi. Trước đây mọi nguồn đều chạy rồi mới lọc, nên lọc một loại vẫn chậm như cả
+    // bảng. Mỗi nguồn khai các loại nó trả về; kiểu `source` bắt kiểu `loai` của hàm nằm trong danh sách đã khai (khai thiếu là lỗi biên dịch).
+    const wanted = (declared: readonly ReminderKind[]) => kinds.length === 0 || declared.some((k) => kinds.includes(k));
+    const scoped = this.prisma.forUser(me);
+    // duAnId null: mục không thuộc dự án (TRAM_TRON — trạm trộn là danh mục toàn công ty, M16-1b).
+    type Row = { loai: ReminderKind; id: string; khoaId?: string; duAnId: string | null; moTa: string; hetHan: Date; muc: ReminderLevel; soTien?: bigint };
+    const source = <K extends ReminderKind>(declared: readonly K[], run: () => Promise<(Row & { loai: NoInfer<K> })[]>) => ({ declared, run });
+    const sources = [
+      // M11-3 (docs/47 mục 4.6, 4.7): hạn thông báo và chờ phản hồi của thay đổi hợp đồng; mốc hợp đồng chưa đạt.
+      source(['THAY_DOI', 'MOC_HOP_DONG'], () => changeReminders(this.prisma, me, at, thresholds)),
+      // M12-3 (docs/48 mục 4.3): công việc chậm và công việc có nguy cơ trễ mốc hợp đồng của các bản tiến độ đang dùng.
+      source(['TIEN_DO'], () => scheduleReminders(this.prisma, me, at, thresholds)),
+      // M12-6 (docs/48 mục 4.6): ô hạng mục × khoản mục sắp vượt, vượt dự toán (người có CHI_PHI_XEM).
+      source(['CHI_PHI'], () => costReminders(this.prisma, me, at)),
+      // M28-5 (docs/61 mục 4.6): phiên bản bản vẽ mới duyệt còn người chưa xác nhận đã xem quá số ngày cấu hình (giám đốc dự án).
+      source(['BAN_VE'], () => drawingReminders(this.prisma, me, at)),
+      // M28-2b (docs/61 mục 4.11): tài liệu kho hồ sơ đến hạn lưu trữ chờ xem xét (người quản lý kho của phạm vi) — một dòng một phạm vi.
+      source(['KHO_HO_SO'], () => docStoreReminders(this.prisma, me, at)),
+      // M21-3 (docs/54 mục 4.2): sản lượng tháng theo nhật ký dưới ngưỡng kế hoạch (giám đốc dự án, chỉ huy trưởng; một lần mỗi tháng mỗi dự án).
+      source(['SAN_LUONG'], () => outputReminders(this.prisma, me, at)),
+      // M21-5 (docs/54 mục 4.4): lệch giá thành ngày (đỏ, hoặc vàng liên tiếp) — một dòng một ngày một nhắc; không có tiền với người không có CHI_PHI_XEM.
+      source(['SAN_LUONG'], () => dailyCostReminders(this.prisma, me, at)),
+      // M24-7 (docs/57 mục 4.6, 6.4): máy phân tích mất kết nối, camera mất tín hiệu, đối chiếu chờ xem quá 3 ngày.
+      source(['CAMERA'], () => cameraReminders(this.prisma, me, at)),
+      // M23-1 (docs/56 mục 3.7): khung nhắc AN_TOAN — tài liệu an toàn bắt buộc chưa có bản duyệt (khi 368 đã đánh dấu loại bắt buộc).
+      source(['AN_TOAN'], () => safetyReminders(this.prisma, me, at)),
+      // M31-2 (docs/64 mục 4.3): thí nghiệm đến ngày dự kiến (trước 1 ngày) và quá ngày chưa có kết quả.
+      source(['THI_NGHIEM'], () => qualityTestReminders(this.prisma, me, at)),
+      // M31-11 (docs/64 mục 4.7): hiệu chuẩn thiết bị đo trước hạn và quá hạn; thu hồi công cụ khi người giữ nghỉ việc (mỗi ngày một lần).
+      source(['HIEU_CHUAN_CONG_CU', 'THU_HOI_CONG_CU'], () => toolReminders(this.prisma, me, at)),
+      // M21-7 (docs/54 mục 4.8): hao hụt thi công vượt cho phép theo tháng (chỉ huy trưởng, phòng vật tư); kiểm kê kho thiếu vượt cho phép (phòng vật tư, kế toán).
+      source(['SAN_LUONG'], () => lossReminders(this.prisma, me, at)),
+      // M13-2 (docs/49 mục 6.7): thẻ chấm công chưa duyệt quá số ngày cấu hình (người có CHAM_CONG_DUYET).
+      source(['CHAM_CONG'], () => timesheetReminders(this.prisma, me, at)),
+      // M13-5 (docs/49 mục 6.7): bảo dưỡng đến hạn, sắp đến hạn, lệnh sửa chữa tồn, tiêu hao nhiên liệu bất thường.
+      source(['MAY_THI_CONG'], () => machineReminders(this.prisma, me, at)),
+      // M13-6 (docs/49 mục 4.7): máy thuê sắp trả, quá ngày trả, nằm không.
+      source(['MAY_THI_CONG'], () => rentalReminders(this.prisma, me, at)),
+      // M14-1 (docs/51 mục M14.4): chứng từ chờ đúng người này duyệt (kể cả duyệt thay theo ủy quyền) quá số giờ của cấp.
+      source(['CHO_DUYET'], () => approvalReminders(this.prisma, me, at)),
+      // M16-1b (docs/51 mục M16.4): mẻ trộn vượt sai số cân chưa ghi cách xử lý (người có TRAM_TRON_GHI; không thuộc dự án).
+      source(['TRAM_TRON'], () => mixingReminders(this.prisma, me, at)),
+      // M16-3 (docs/51 mục M16.4): tiêu hao nhiên liệu theo chuyến xe lệch định mức quá ngưỡng (người có CHUYEN_XE_XAC_NHAN).
+      source(['MAY_THI_CONG'], () => haulFuelReminders(this.prisma, me, at)),
+      // M17-1 (docs/51 mục M17.4): chứng chỉ năng lực doanh nghiệp sắp hết hạn (người có NANG_LUC_SUA toàn công ty; không thuộc dự án).
+      source(['DAU_THAU'], () => capabilityReminders(this.prisma, me, at, thresholds)),
+      // M17-2 (docs/51 mục M17.4): hạn nộp thầu (mặc định 7, 3, 1 ngày), hạn làm rõ chưa trả lời (DAU_THAU_SUA toàn công ty hoặc người phụ trách).
+      source(['DAU_THAU'], () => bidReminders(this.prisma, me, at)),
+      // M20-2 (docs/53 mục 4.4): việc sắp đến hạn, quá hạn, chưa nhận, chờ duyệt. Việc không gắn dự án có duAnId null.
+      source(['CONG_VIEC'], () => workReminders(this.prisma, me, at)),
+      // M30-8 (docs/63 mục 4.6): nhắc cuộc họp. Người từ chối không được nhắc. Cuộc họp không gắn dự án có duAnId null.
+      source(['CUOC_HOP'], () => meetingReminders(this.prisma, me, at)),
+      // M19-1 (docs/52 mục 4.1): nhân viên đã nghỉ còn tài khoản hoạt động (người có NGUOI_DUNG_QUAN_LY toàn công ty; không thuộc dự án).
+      source(['NHAN_SU', 'CHUNG_CHI'], () => hrReminders(this.prisma, me, at)),
+      // M19-7b (docs/52 mục 4.7): chứng chỉ hành nghề ở hồ sơ của nhân sự chủ chốt đã nối (chỉ huy trưởng, giám đốc dự án).
+      source(['CHUNG_CHI', 'NHAN_SU'], () => keyPersonnelCertificateReminders(this.prisma, me, at, thresholds)),
+      // M7-1 (docs/46 mục M7): bảo hiểm, kiểm định, bảo hành, sửa chữa bảo hành, tồn tại nghiệm thu.
+      source(['BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'TON_TAI_NGHIEM_THU'], () => deadlineReminders(this.prisma, me, at, thresholds)),
+      // M23-7 (docs/56 mục 3.7): người phụ trách an toàn nhận nhắc kiểm định của dự án mình phụ trách (kể cả khi không có vai trò ở dự án).
+      source(['BAO_HIEM', 'KIEM_DINH', 'BAO_HANH', 'SUA_CHUA_BAO_HANH', 'TON_TAI_NGHIEM_THU'], () => safetyOfficerInspectionReminders(this.prisma, me, at, thresholds)),
+      // M5-2 (docs/44 mục 3): hạn thanh toán, nghĩa vụ lập hóa đơn (chỉ người có DONG_TIEN_XEM ở dự án đó).
+      source(['THANH_TOAN', 'HOA_DON'], () => this.cashflowItems(me, at)),
+      // M10-1 (docs/46): đề trình, hỏi đáp chờ trả lời và tồn tại chưa sửa đến gần hoặc quá hạn.
+      source(['DE_TRINH', 'HOI_DAP', 'TON_TAI'], () => fieldworkReminders(this.prisma, me, at)),
+      // docs/41 mục 3: nhật ký thi công gửi quá số ngày cấu hình mà chưa xác nhận.
+      source(['NHAT_KY'], async () => {
+        const waiting = await scoped.siteDiary.findMany({ where: { status: 'CHO_XAC_NHAN', submittedAt: { not: null } }, select: { id: true, projectId: true, date: true, submittedAt: true } });
+        return waiting.flatMap((d) => {
+          const due = confirmationDueDate(d.submittedAt!, at, confirmDays);
+          if (!due) return [];
+          const ngay = d.date.toISOString().slice(0, 10).split('-').reverse().join('/');
+          return [{ loai: 'NHAT_KY' as const, id: d.id, duAnId: d.projectId, moTa: `Nhật ký thi công ngày ${ngay} chưa được xác nhận`, hetHan: due, muc: { kind: 'QUA_HAN' as const, daysLeft: daysBetween(at, due) } }];
+        });
+      }),
+      // docs/40 mục 4.8: bảo lãnh còn hiệu lực.
+      source(['BAO_LANH'], async () => {
+        const guarantees = await scoped.guarantee.findMany({ where: { status: 'HIEU_LUC' }, include: { bank: { select: { name: true } } }, orderBy: { expiryDate: 'asc' } });
+        return guarantees
+          .filter((g) => effectiveGuaranteeStatus(g, at) !== 'DA_THU_HOI')
+          .map((g) => ({ loai: 'BAO_LANH' as const, id: g.id, duAnId: g.projectId, moTa: `Bảo lãnh ${GUARANTEE_LABELS[g.type] ?? g.type} số ${g.letterNumber} (${g.bank.name})`, hetHan: g.expiryDate, muc: reminderLevel(g.expiryDate, at, thresholds) }));
+      }),
+      // docs/40 mục 6.5: chứng chỉ chỉ huy trưởng. M19-7b: dòng đã nối hồ sơ nhân viên nhắc theo chứng chỉ ở hồ sơ, không theo certExpiry.
+      source(['CHUNG_CHI'], async () => {
+        const people = await scoped.keyPersonnel.findMany({ where: { certExpiry: { not: null }, employeeId: null }, orderBy: { certExpiry: 'asc' } });
+        return people.map((p) => ({ loai: 'CHUNG_CHI' as const, id: p.id, duAnId: p.projectId, moTa: `Chứng chỉ hành nghề của ${p.personName} (${ROLE_LABELS[p.role] ?? p.role})`, hetHan: p.certExpiry!, muc: reminderLevel(p.certExpiry!, at, thresholds) }));
+      }),
+    ];
+    const all: Row[] = [];
+    // Chạy tuần tự như trước (giữ thứ tự mục và không dồn nhiều truy vấn cùng lúc lên một kết nối).
+    for (const s of sources) if (wanted(s.declared)) all.push(...(await s.run()));
     const items = all
       .filter((i): i is typeof i & { muc: NonNullable<ReminderLevel> } => i.muc !== null)
       .filter((i) => (!duAnId || i.duAnId === duAnId) && (kinds.length === 0 || kinds.includes(i.loai)))

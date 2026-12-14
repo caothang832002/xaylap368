@@ -252,7 +252,7 @@ export function httpApiClient(baseUrl: string): ApiClient {
   async function upload(path: string, fields: Record<string, string>, file: { name: string; type: string; content: string | Uint8Array }, token: string): Promise<Json> {
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) form.append(k, v);
-    form.append('tep', new Blob([file.content], { type: file.type }), file.name);
+    form.append('tep', new Blob([typeof file.content === 'string' ? file.content : new Uint8Array(file.content)], { type: file.type }), file.name);
     const res = await fetch(`${baseUrl}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
     const text = await res.text();
     if (!res.ok) throw new Error(`POST ${path} → ${res.status}: ${text}`);
