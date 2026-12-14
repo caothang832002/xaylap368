@@ -1,6 +1,6 @@
 // KT-VT-9 (issue #53, anh Thắng chốt "Chặn" ngày 14/12/2026): trang lập (nhật ký, chấm công, biên bản nghiệm thu) mở thẳng bằng
 // địa chỉ khi thiếu quyền lập ở dự án đó thì không vẽ biểu mẫu, chỉ báo không có quyền. Dữ liệu giả lập. Không đổi quyền máy chủ.
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/web/src/App';
 import { setToken } from '../../app/web/src/api';
@@ -53,4 +53,35 @@ describe('KT-VT-9: quy tắc chặn trang lập', () => {
     // Biểu mẫu không được vẽ: không gọi dữ liệu riêng của trang lập nhật ký.
     expect(server.calls.some((c) => c.url.startsWith('/api/du-an/p1/nhat-ky'))).toBe(false);
   });
+});
+
+// KT-VT-10 (issue #53, GPT 04:54 ngày 14/12/2026): tải `/api/toi` lỗi 503 thì trước đây `me = null`, `meKnown = true` nên trang lập
+// vẫn được vẽ khi chưa biết quyền. Nay không vẽ, báo lỗi và cho thử lại; thử lại thành công thì xét quyền như thường.
+describe('KT-VT-10: tải quyền lỗi thì không mở trang lập', () => {
+  for (const [hash, prefix] of [
+    ['#/du-an/p1/nhat-ky/lap', '/api/du-an/p1/nhat-ky'],
+    ['#/du-an/p1/cham-cong/lap', '/api/du-an/p1/cham-cong'],
+    ['#/du-an/p1/nghiem-thu/lap', '/api/du-an/p1/nghiem-thu'],
+  ] as const) {
+    it(`${hash}: /api/toi trả 503 thì báo lỗi, không gọi dữ liệu trang; thử lại với tài khoản thiếu quyền thì báo không có quyền`, async () => {
+      setToken('token-gia-lap-kt-vt-10');
+      window.location.hash = hash;
+      // CallHost cũng gọi /api/toi, nên lỗi theo cờ (không theo số lần gọi): lỗi cho tới khi bấm "Thử lại".
+      let down = true;
+      const thieuQuyen = { hoTen: 'Kế toán giả lập', vaiTro: [{ vaiTro: 'KE_TOAN', duAnId: 'p1', quyen: ['DU_AN_XEM', 'THANH_TOAN_XEM'] }] };
+      const server = mockServer({
+        '/api/toi': () => (down ? { status: 503, body: { message: 'Máy chủ đang bận.' } } : { body: thieuQuyen }),
+        '/api/du-an': [{ id: 'p1', code: 'GL-01', name: 'Dự án cầu giả lập' }],
+        '/api/nhac-han': { muc: [] },
+      });
+      render(<App loadHealth={healthy} />);
+      expect(await screen.findByText('Chưa kiểm tra được quyền của bạn')).toBeInTheDocument();
+      expect(server.calls.some((c) => c.url.startsWith(prefix))).toBe(false);
+      down = false;
+      fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+      expect(await screen.findByText('Bạn không có quyền ở trang này')).toBeInTheDocument();
+      expect(screen.queryByText('Chưa kiểm tra được quyền của bạn')).not.toBeInTheDocument();
+      expect(server.calls.some((c) => c.url.startsWith(prefix))).toBe(false);
+    });
+  }
 });

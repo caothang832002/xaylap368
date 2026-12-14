@@ -11,6 +11,11 @@ const CREATE_PAGES: Partial<Record<Route['page'], { permission: string; label: s
   'lap-nghiem-thu': { permission: 'NGHIEM_THU_LAP', label: 'lập biên bản nghiệm thu' },
 };
 
+/** Có phải trang lập theo dự án cần xét quyền (nhật ký, chấm công, biên bản nghiệm thu) không. */
+export function isCreatePage(route: Route): boolean {
+  return CREATE_PAGES[route.page] !== undefined;
+}
+
 export interface CreatePageDenial {
   projectId: string;
   label: string;
@@ -18,7 +23,8 @@ export interface CreatePageDenial {
 
 /**
  * Trả lý do chặn nếu đây là trang lập mà `me` thiếu quyền ở dự án trên địa chỉ; null nếu được mở hoặc không phải trang lập.
- * Chưa biết người dùng (`me = null`) thì trả null: App đã chờ tải người dùng trước khi vẽ các trang này.
+ * Chưa biết người dùng (`me = null`) thì trả null. Khi tải `/toi` lỗi, App không vẽ các trang này mà báo lỗi và cho thử lại
+ * (`isCreatePage`, KT-VT-10), nên null ở đây không có nghĩa là được mở.
  */
 export function createPageDenial(route: Route, me: Me | null): CreatePageDenial | null {
   const rule = CREATE_PAGES[route.page];
