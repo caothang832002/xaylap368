@@ -15,6 +15,14 @@ function LightBadge({ den, nhan }: { den: Light; nhan: string }) {
   return <StatusBadge tone={LIGHT_TONE[den]}>{LIGHT_WORD[den]} — {nhan}</StatusBadge>;
 }
 
+/**
+ * KT-VT-6 (bộ kiểm thử vai trò tìm ra, 14/12/2026): thẻ "Vốn nhà nước" đọc số tiền (máy chủ đòi DONG_TIEN_XEM ở dự án), nên chỉ hiện
+ * với người có quyền đó ở dự án đang mở. Chưa biết người dùng thì hiện đủ; máy chủ vẫn chặn. Không đổi quyền.
+ */
+export function visibleUniqueTabs(me: Me | null, projectId: string): UniqueTab[] {
+  return UNIQUE_TABS.filter((id) => id !== 'von' || me === null || canDo(me, 'DONG_TIEN_XEM', projectId));
+}
+
 export function UniquePage({ projectId, tab }: { projectId: string; tab: UniqueTab }) {
   const [me, setMe] = useState<Me | null>(null);
   const [data, setData] = useState<unknown>(null);
@@ -48,7 +56,7 @@ export function UniquePage({ projectId, tab }: { projectId: string; tab: UniqueT
     <>
       <Breadcrumb items={[{ label: 'Dự án', href: `#/du-an/${projectId}` }, { label: 'Hồ sơ thông minh' }]} />
       <PageHeader title="Hồ sơ thông minh" />
-      <Tabs label="Việc của hồ sơ thông minh" active={tab} items={UNIQUE_TABS.map((id) => ({ id, label: UNIQUE_TAB_LABEL[id], href: `#/${uniquePath(projectId, id)}` }))} />
+      <Tabs label="Việc của hồ sơ thông minh" active={tab} items={visibleUniqueTabs(me, projectId).map((id) => ({ id, label: UNIQUE_TAB_LABEL[id], href: `#/${uniquePath(projectId, id)}` }))} />
       <Notice passive>Hai ý cần dịch vụ hoặc dữ liệu bên ngoài chưa làm: Zalo hai chiều (cần tài khoản Zalo Official đã xác thực) và AI đếm, đo từ ảnh (cần mô hình có giấy phép và ảnh mẫu thật). Các mục dưới đây cần luật sư hoặc kỹ sư đối chiếu trước khi coi là đúng văn bản.</Notice>
       {error && <Notice tone="loi">{error}</Notice>}
       {info && <Notice>{info}</Notice>}
