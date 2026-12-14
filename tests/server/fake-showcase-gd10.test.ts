@@ -11,7 +11,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
 import { bidDay, bidDeadline, bidSteps, loadBidOpportunities, type BidLoadResult } from '../../app/server/src/seed/fake-bids-loader.js';
-import { closedMoneyProjects, closedPlan, closedSubcontractProjects, companyUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
+import { closedMoneyProjects, closedPlan, closedSubcontractProjects, companyUnits, lateUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
 import { closedSubcontractPayDay, closedSubcontractRange, periodEnds } from '../../app/server/src/seed/fake-company-money.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
@@ -62,12 +62,12 @@ describe('GD-10: dữ liệu giả lập trong tệp', () => {
     const units = companyUnits(full);
     const added = closedSubcontractProjects(full).map((p: Json) => `chi-thau-phu:${p.ma}`);
     expect(added.length).toBeGreaterThanOrEqual(2);
-    // nối sau: máy đã nạp dở vẫn nạp tiếp; chỉ phần đơn vị – nhân viên GY-0002b, tài khoản kiêm nhiệm KT-VT-6 và chuỗi mua hàng
-    // GL-8a, ảnh – bản vẽ GL-8b đứng sau (các phần mới luôn nối vào cuối).
-    const buy = units.filter((u) => u.startsWith('mua-hang:') || u.startsWith('anh:'));
-    const tail = 2 + buy.length;
+    // nối sau: máy đã nạp dở vẫn nạp tiếp; chỉ phần đơn vị – nhân viên GY-0002b, tài khoản kiêm nhiệm KT-VT-6 và các đợt GL-8 đứng sau
+    // (các phần mới luôn nối vào cuối).
+    const late = lateUnits(units);
+    const tail = 2 + late.length;
     expect(units.slice(-added.length - tail, -tail)).toEqual(added);
-    expect(units.slice(-tail)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan', ...buy]);
+    expect(units.slice(-tail, -late.length || undefined)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
     for (const code of CODES) expect(added).toContain(`chi-thau-phu:${code}`);
 
     expect(closedSubcontractRange({ from: '2025-06-25', to: '2026-10-17', donePct: 100, allClosed: true }, '2025-07-15')).toEqual({ from: '2025-07-15', to: '2026-10-17' });

@@ -1,7 +1,7 @@
 // GL-8a (docs/59): chuỗi mua hàng đầy đủ của bộ công ty giả lập — phần tính thuần (không cần cơ sở dữ liệu).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { companyUnits, supplierProjects } from '../../app/server/src/seed/fake-company-loader';
+import { companyUnits, lateUnits, supplierProjects } from '../../app/server/src/seed/fake-company-loader';
 import { PROCUREMENT_TRADES, procurementScenario, QUOTE_PLAN, quotePrice } from '../../app/server/src/seed/fake-company-procurement';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -13,9 +13,8 @@ describe('GL-8a: chuỗi mua hàng giả lập', () => {
     const buy = units.filter((u) => u.startsWith('mua-hang:'));
     expect(buy).toEqual(supplierProjects(data).map((p: any) => `mua-hang:${p.ma}`));
     expect(buy.length).toBeGreaterThan(0);
-    // Sau chuỗi mua hàng chỉ còn phần ảnh, bản vẽ GL-8b (nối sau cùng).
-    const media = units.filter((u) => u.startsWith('anh:'));
-    expect(units.slice(-buy.length - media.length, media.length ? -media.length : undefined)).toEqual(buy);
+    // Chuỗi mua hàng là phần đầu của nhóm GL-8 (nối sau tài khoản kiêm nhiệm).
+    expect(lateUnits(units).slice(0, buy.length)).toEqual(buy);
   });
 
   it('mỗi ngành hàng có ít nhất ba nhà cung cấp cùng ngành và hai vật tư', () => {

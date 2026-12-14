@@ -18,6 +18,7 @@ import { loadTemplates } from '../config-templates/template-schema.js';
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procurement.js';
 import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
+import { loadProjectSiteOps, loadSiteOpsCompany, SITE_OPS_COMPANY_UNIT } from './fake-company-site-ops.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
@@ -96,6 +97,27 @@ export function multiRoleAccountsOf(data: Json): Json[] {
 }
 
 /** Thứ tự các phần của bộ khung. */
+/**
+ * Tiền tố các phần nạp theo dự án (sau phần `du-an:`): dự án bị ngắt giữa chừng (dở dang) thì các phần này của dự án đó cũng bỏ qua.
+ * Thêm phần mới theo dự án thì thêm tiền tố vào đây, mỗi dòng một tiền tố.
+ */
+export const PROJECT_UNIT_PREFIXES = [
+  'van-hanh:', 'tien-do:', 'cham-cong:', 'kho:', 'bo-sung:', 'tien-do-msp:', 'tien:', 'tien-ncc:', 'tien-thau-phu:', 'chi-phi:', 'thay-doi:',
+  'hien-truong:', 'vat-lieu:', 'chi-thau-phu:',
+  'mua-hang:', // GL-8a
+  'anh:', // GL-8b
+  'cong-truong:', // GL-8c
+] as const;
+
+/**
+ * Các phần nạp từ đợt GL-8 trở đi (nối sau phần tài khoản kiêm nhiệm KT-VT-6). Bài kiểm thử dùng hàm này thay cho danh sách viết cứng,
+ * để thêm đợt dữ liệu mới không phải sửa lại thứ tự ở nhiều bài kiểm thử.
+ */
+export function lateUnits(units: readonly string[]): string[] {
+  const k = units.indexOf('kiem-nhiem:tai-khoan');
+  return k < 0 ? [] : units.slice(k + 1);
+}
+
 export function companyUnits(data: Json): string[] {
   return [
     'khung:doi-tac', 'khung:nguoi-dung', 'khung:vat-tu', 'khung:nhan-cong', 'khung:may', ...data.duAn.map((p: Json) => `du-an:${p.ma}`),
@@ -138,6 +160,8 @@ export function companyUnits(data: Json): string[] {
     ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`),
     // GL-8b: ảnh và bản vẽ (bản vẽ có phiên bản, ảnh 360, flycam, hồ sơ dự án, tem vị trí, album). Nối sau cùng.
     ...moneyProjects(data).map((p: Json) => `anh:${p.ma}`),
+    // GL-8c: công trường — an toàn, chất lượng, vận chuyển, trạm trộn, môi trường (danh mục toàn công ty trước). Nối sau cùng.
+    SITE_OPS_COMPANY_UNIT, ...moneyProjects(data).map((p: Json) => `cong-truong:${p.ma}`),
   ];
 }
 
@@ -261,7 +285,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:') || unit.startsWith('chi-thau-phu:') || unit.startsWith('mua-hang:') || unit.startsWith('anh:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if (PROJECT_UNIT_PREFIXES.some((x) => unit.startsWith(x)) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -347,6 +371,7 @@ class CompanyContext {
     else if (unit === 'kiem-nhiem:tai-khoan') await this.multiRoleAccounts();
     else if (unit.startsWith('mua-hang:')) return this.procurement(unit.slice('mua-hang:'.length));
     else if (unit.startsWith('anh:')) return this.media(unit.slice('anh:'.length));
+    else if (unit.startsWith('cong-truong:')) return this.siteOps(unit.slice('cong-truong:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1745,6 +1770,30 @@ class CompanyContext {
       code, projectName: p.ten, projectId: project.id, today: isoDay(this.opts.today), from, to, actual: (p.kichBan?.tienDoThucTePhanTram ?? 30) / 100,
       ownerName: owner ? owner.ten : 'Chủ đầu tư (giả lập)', siteManagerId: idOf(this.actor('CHI_HUY_TRUONG', code))!, externalViewerId: idOf(external), seed: hash(code) % 1000,
     });
+   * GL-8c (docs/59): công trường — xem `fake-company-site-ops.ts`. `cong-ty`: danh mục, trạm trộn toàn công ty (bỏ qua mã đã có).
+   * Dự án: dấu hiệu đã làm là dự án đã có phân tích rủi ro công việc nào thì coi là dở dang, không làm lại.
+   */
+  private async siteOps(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const company = async (role: string) => {
+      const u = this.data.nguoiDung.find((x: Json) => x.vaiTro === role && x.toanCongTy && !x.taiKhoanNgoai) ?? this.data.nguoiDung.find((x: Json) => x.vaiTro === role && !x.taiKhoanNgoai);
+      if (!u) throw new Error(`Bộ dữ liệu giả lập thiếu tài khoản ${role} toàn công ty.`);
+      return this.token(this.username(u));
+    };
+    const tokens = {
+      admin: this.admin, safety: await company('CAN_BO_AN_TOAN'), quality: await company('CAN_BO_CHAT_LUONG'), plant: await company('TRAM_TRUONG'),
+      equipment: await company('PHONG_THIET_BI'), boss: await company('BAN_GIAM_DOC'), chiefAccountant: await company('KE_TOAN_TRUONG'),
+    };
+    const today = isoDay(this.opts.today);
+    if (code === 'cong-ty') return loadSiteOpsCompany(this.api, tokens, { today, sfx: this.sfx, data: this.data, addDays });
+    const project = await this.projectByCode(code);
+    if (!project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const engineer = await this.token(this.username(this.actor('KY_THUAT_HIEN_TRUONG', code)));
+    if (((await this.call(engineer, 'GET', `/du-an/${project.id}/an-toan/phan-tich-rui-ro`)) as unknown[]).length > 0) return 'DANG_DO';
+    await loadProjectSiteOps(this.api, {
+      ...tokens, engineer,
+      manager: await this.token(this.username(this.actor('CHI_HUY_TRUONG', code))),
+      director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))),
+    }, { code, index: moneyProjects(this.data).findIndex((x: Json) => x.ma === code), projectId: project.id, today, sfx: this.sfx, data: this.data, addDays });
     return 'XONG';
   }
 

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { employeeUnitCode, closedMoneyProjects, closedMoneyReference, closedSubcontractProjects, supplierProjects, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
+import { lateUnits, employeeUnitCode, closedMoneyProjects, closedMoneyReference, closedSubcontractProjects, supplierProjects, companyBudgetMs, companyUnits, moneyProjects, mspProjects, mspScheduleName, operatingProjects, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS, tradeName, type CompanyStepResult } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { loadTemplates } from '../../app/server/src/config-templates/template-schema.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
@@ -69,9 +69,13 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     // GY-0002b: cây đơn vị và nhân viên giả lập thuộc đơn vị, nối sau cùng.
     // KT-VT-6: tài khoản kiêm nhiệm (vai trò khác nhau ở các dự án) nối sau cùng.
     // GL-8a: chuỗi mua hàng có báo giá của dự án có kho công trình và nhật ký, nối sau cùng.
-    // GL-8b: ảnh, bản vẽ của dự án có phần tiền, nối sau cùng.
-    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan', ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`), ...moneyProjects(data).map((p: Json) => `anh:${p.ma}`)]);
-    expect(units).toHaveLength(after + closedSubs.length + 2 + supplierProjects(data).length + moneyProjects(data).length);
+    // GL-8 trở đi (mua hàng, ảnh, công trường, văn phòng, tài chính…): nối sau cùng, mỗi phần là phần toàn công ty hoặc phần của một dự án.
+    expect(units.slice(after + closedSubs.length, after + closedSubs.length + 2)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
+    const late = lateUnits(units);
+    expect(units).toHaveLength(after + closedSubs.length + 2 + late.length);
+    const codes = new Set(data.duAn.map((p: Json) => p.ma));
+    expect(late.every((u) => u.endsWith(':cong-ty') || codes.has(u.slice(u.indexOf(':') + 1)))).toBe(true);
+    expect(late.filter((u) => u.startsWith('mua-hang:'))).toEqual(supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`));
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -560,10 +564,10 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     for (let i = 0; i < 30 && !last.xong; i++) last = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 0 }, lost);
     expect(last.xong).toBe(true);
     // KT-VT-6: phần tài khoản kiêm nhiệm (nối sau cùng) chạy lại xong ngay, không tạo trùng.
-    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan', 'to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
-    expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:') || u.startsWith('mua-hang:') || u.startsWith('anh:')),
-    );
+    // Dự án bị ngắt giữa chừng: mọi phần theo dự án đều dở dang; phần toàn công ty vẫn nạp.
+    const isProjectUnit = (u: string) => data.duAn.some((p: Json) => u.endsWith(`:${p.ma}`));
+    expect(lost.value!.daNap).toEqual(companyUnits(data).filter((u) => !isProjectUnit(u)));
+    expect(lost.value!.dangDo).toEqual(companyUnits(data).filter(isProjectUnit));
     expect(await count()).toEqual(before);
   }, 300_000);
 });

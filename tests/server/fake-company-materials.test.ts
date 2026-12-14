@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
 import { materialLotPlan } from '../../app/server/src/seed/fake-company-materials.js';
-import { companyUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
+import { lateUnits, companyUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -22,7 +22,7 @@ describe('GL-5d3: chọn dự án, chứng từ theo lô', () => {
     const units = companyUnits(full).filter((u) => u.startsWith('vat-lieu:'));
     expect(units).toEqual(moneyProjects(full).map((p: Json) => `vat-lieu:${p.ma}`));
     expect(units).toHaveLength(11);
-    const after = companyUnits(full).filter((u) => u.startsWith('chi-thau-phu:') || u === 'to-chuc:don-vi' || u === 'kiem-nhiem:tai-khoan' || u.startsWith('mua-hang:') || u.startsWith('anh:')).length; // GD-10b, GY-0002b, KT-VT-6, GL-8a, GL-8b nối sau GL-5d3
+    const after = companyUnits(full).filter((u) => u.startsWith('chi-thau-phu:') || u === 'to-chuc:don-vi' || u === 'kiem-nhiem:tai-khoan').length + lateUnits(companyUnits(full)).length; // GD-10b, GY-0002b, KT-VT-6, GL-8 nối sau GL-5d3
     expect(companyUnits(full).slice(-units.length - after, after ? -after : undefined)).toEqual(units);
     expect(materialLotPlan(0, 1)).toEqual({ chungTu: ['XUAT_XU', 'CHAT_LUONG', 'THI_NGHIEM'], ketQuaThiNghiem: 'DAT', ganNghiemThu: false });
     expect(materialLotPlan(0, 3).chungTu).toContain('CHAT_LUONG');
@@ -47,9 +47,9 @@ describe.skipIf(!hasDatabase)('GL-5d3: nạp hồ sơ vật liệu qua API (Post
     const adminName = uniq('nap-vl');
     await t.prisma.user.create({ data: { username: adminName, fullName: 'Nạp dữ liệu', passwordHash: await hashPassword(password), roles: { create: { role: 'QUAN_TRI', projectId: null } } } });
     adminToken = await client.login(adminName, password);
-    // GL-8a (chuỗi mua hàng có báo giá, nối sau cùng) và GL-8b (ảnh, bản vẽ) thêm phiếu nhập sau khi hồ sơ lô đã lập; bài này kiểm phần GL-5d3 nên đánh dấu
-    // GL-8a đã nạp để lệnh nạp bỏ qua. GL-8a có bài riêng (fake-company-procurement.test.ts).
-    store.value = { daNap: companyUnits(data).filter((u) => u.startsWith('mua-hang:') || u.startsWith('anh:')), dangDo: [], dangLam: null };
+    // Các phần GL-8 (nối sau cùng) thêm phiếu nhập, đơn mua sau khi hồ sơ lô đã lập; bài này kiểm phần GL-5d3 nên đánh dấu các phần
+    // GL-8 đã nạp để lệnh nạp bỏ qua. Mỗi đợt GL-8 có bài riêng.
+    store.value = { daNap: lateUnits(companyUnits(data)), dangDo: [], dangLam: null };
     const r = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 900_000 }, store);
     expect(r.dangDo).toEqual([]);
     expect(r.xong).toBe(true);
