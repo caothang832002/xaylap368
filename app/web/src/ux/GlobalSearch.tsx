@@ -1,12 +1,12 @@
 // UX mục A.4: ô tìm trên mọi màn hình, kể cả điện thoại. Nói được khi trình duyệt nghe được tiếng Việt.
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
 import { api } from '../api';
 import { href } from '../router';
 import type { MenuItem } from '../layout/menu';
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import type { Me } from '../components/common';
-import { commandHit, deniedCommand, exactProject, filterRows, menuHits, projectHits, type ProjectHit, type SearchHit } from './search';
+import { commandHit, deniedCommand, pendingCommand, exactProject, filterRows, menuHits, projectHits, type ProjectHit, type SearchHit } from './search';
 
 const KIND_LABEL: Record<SearchHit['kind'], string> = {
   'du-an': 'Dự án',
@@ -24,6 +24,15 @@ export function GlobalSearch({ projects, projectId, items, go, me = null }: { pr
   const [note, setNote] = useState<string | null>(null);
   const searchGen = useRef(0);
 
+  // Issue #53 (GPT 14/12 03:18): đổi dự án hoặc đổi phiên thì xóa kết quả cũ và bỏ mọi phản hồi tìm đang chờ,
+  // để liên kết, hợp đồng, biên bản của dự án A không hiện khi đã đứng ở dự án B.
+  const sessionKey = me ? `${(me as { id?: string }).id ?? ''}|${(me.vaiTro ?? []).map((r) => `${r.vaiTro}@${r.duAnId ?? ''}`).join(',')}` : '';
+  useEffect(() => {
+    searchGen.current += 1;
+    setHits([]);
+    setNote(null);
+  }, [projectId, sessionKey]);
+
   const open = (path: string) => {
     searchGen.current += 1;
     setQuery('');
@@ -36,6 +45,14 @@ export function GlobalSearch({ projects, projectId, items, go, me = null }: { pr
     event.preventDefault();
     const text = query.trim();
     if (!text) return;
+    // Issue #53: chưa tải xong quyền thì lệnh cần quyền không mở trang lập; báo chờ để người dùng thử lại.
+    const pending = pendingCommand(text, me);
+    if (pending) {
+      searchGen.current += 1;
+      setHits([]);
+      setNote(`Đang tải quyền của bạn, chưa mở được "${pending}". Thử lại sau giây lát.`);
+      return;
+    }
     const command = commandHit(text, projectId, me);
     if (command) {
       open(command.path);

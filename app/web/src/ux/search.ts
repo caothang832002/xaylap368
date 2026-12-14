@@ -55,6 +55,16 @@ export function deniedCommand(query: string, projectId: string | null, me: Me | 
   return found && blocked(found, projectId, me) ? found.label : null;
 }
 
+/**
+ * Issue #53 (GPT 14/12 03:18): lệnh cần quyền khi chưa tải xong quyền người dùng (`me === null`).
+ * Trả tên lệnh để ô tìm không mở trang lập mà báo chờ và thử lại. `me === undefined` (nơi gọi không xét quyền) thì null.
+ */
+export function pendingCommand(query: string, me: Me | null | undefined): string | null {
+  if (me !== null) return null;
+  const found = findCommand(query);
+  return found?.permission ? found.label : null;
+}
+
 function projectLabel(project: ProjectHit): string {
   return `${project.code} — ${project.name}`;
 }
