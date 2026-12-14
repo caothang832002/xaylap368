@@ -12,7 +12,7 @@ import {
   type DebtItem,
   type JvMemberWeight,
 } from './debt-calc.js';
-import { loadLedger } from './cashflow-queries.js';
+import { loadLedgers, type Ledger } from './cashflow-queries.js';
 
 export async function cashflowConfig(prisma: PrismaService): Promise<CashflowConfig> {
   const setting = await prisma.appSetting.findUnique({ where: { key: CASHFLOW_SETTING_KEY } });
@@ -36,17 +36,27 @@ export async function jvMembersOf(db: ScopedPrisma, contractId: string): Promise
 
 /** Trọng số chia tiền của từng kỳ cho thành viên liên danh, theo phần việc của kỳ (phạm vi việc gắn theo phiên bản hợp đồng). */
 export async function periodWeights(db: ScopedPrisma, contractId: string, members: readonly JvMemberWeight[], periodIds: readonly string[]) {
-  const result = new Map<string, ReturnType<typeof periodMemberWeights>>();
-  if (!members.length || !periodIds.length) return result;
-  const periods = await db.paymentPeriod.findMany({ where: { id: { in: [...periodIds] }, contractId }, select: { id: true, contractVersionId: true, lines: { select: { boqLineKey: true, amount: true } } } });
-  const versionIds = [...new Set(periods.map((p) => p.contractVersionId).filter((v): v is string => Boolean(v)))];
+  return (await periodWeightsMany(db, [{ contractId, members, periodIds }])).get(contractId)!;
+}
+
+/** GL-8g: như `periodWeights` cho nhiều hợp đồng, mỗi bảng đọc một lần. */
+async function periodWeightsMany(db: ScopedPrisma, requests: readonly { contractId: string; members: readonly JvMemberWeight[]; periodIds: readonly string[] }[]) {
+  const out = new Map<string, Map<string, ReturnType<typeof periodMemberWeights>>>();
+  for (const r of requests) out.set(r.contractId, new Map());
+  const asked = requests.filter((r) => r.members.length && r.periodIds.length);
+  if (!asked.length) return out;
+  const periodsAll = await db.paymentPeriod.findMany({ where: { OR: asked.map((r) => ({ id: { in: [...r.periodIds] }, contractId: r.contractId })) }, select: { id: true, contractId: true, contractVersionId: true, lines: { select: { boqLineKey: true, amount: true } } } });
+  const versionIds = [...new Set(periodsAll.map((p) => p.contractVersionId).filter((v): v is string => Boolean(v)))];
   const scope = versionIds.length ? await db.jvScopeItem.findMany({ where: { versionId: { in: versionIds } } }) : [];
   const boq = versionIds.length ? await db.boqLine.findMany({ where: { versionId: { in: versionIds } }, select: { versionId: true, lineKey: true, wbsNodeId: true } }) : [];
-  for (const p of periods) {
-    const wbsOf = new Map(boq.filter((b) => b.versionId === p.contractVersionId).map((b) => [b.lineKey, b.wbsNodeId]));
-    result.set(p.id, periodMemberWeights(p.lines.map((l) => ({ lineKey: l.boqLineKey, wbsNodeId: wbsOf.get(l.boqLineKey) ?? null, amount: l.amount })), scope.filter((s) => s.versionId === p.contractVersionId), members));
+  for (const r of asked) {
+    const result = out.get(r.contractId)!;
+    for (const p of periodsAll.filter((x) => x.contractId === r.contractId)) {
+      const wbsOf = new Map(boq.filter((b) => b.versionId === p.contractVersionId).map((b) => [b.lineKey, b.wbsNodeId]));
+      result.set(p.id, periodMemberWeights(p.lines.map((l) => ({ lineKey: l.boqLineKey, wbsNodeId: wbsOf.get(l.boqLineKey) ?? null, amount: l.amount })), scope.filter((s) => s.versionId === p.contractVersionId), r.members));
+    }
   }
-  return result;
+  return out;
 }
 
 const fmt = (iso: Date) => iso.toISOString().slice(0, 10).split('-').reverse().join('/');
@@ -56,13 +66,48 @@ const fmt = (iso: Date) => iso.toISOString().slice(0, 10).split('-').reverse().j
  * Khoản nợ gồm: (1) mỗi kỳ thanh toán đã trình duyệt trở đi, chưa hủy; (2) mỗi hóa đơn còn hiệu lực CHƯA gắn với kỳ nào.
  */
 export async function contractDebt(db: ScopedPrisma, prisma: PrismaService, contract: DebtContract, config: CashflowConfig, at: Date) {
-  const ledger = await loadLedger(db, contract.id);
-  const periodDetails = await db.paymentPeriod.findMany({ where: { contractId: contract.id, status: { notIn: ['NHAP', 'HUY'] } }, select: { id: true, periodNo: true, status: true, sentDate: true, paymentDueDate: true, paymentDueNote: true }, orderBy: { periodNo: 'asc' } });
-  const members = contract.direction === 'NHAN_THAU' ? await jvMembersOf(db, contract.id) : [];
-  const partyB = await prisma.partner.findUnique({ where: { id: contract.partyBId }, select: { isInternal: true, name: true } });
-  const partyA = await prisma.partner.findUnique({ where: { id: contract.partyAId }, select: { name: true } });
+  return (await contractDebts(db, prisma, [contract], config, at)).get(contract.id)!;
+}
+
+/**
+ * GL-8g (docs/44 mục 3): công nợ của NHIỀU hợp đồng một lần — sổ, kỳ, thành viên liên danh, đối tác, trọng số đọc một lần cho cả
+ * danh sách (không truy vấn lặp theo từng hợp đồng) rồi tính từng hợp đồng bằng đúng `debtOf`; `contractDebt` đi qua hàm này nên
+ * cách tính tiền chỉ có một.
+ */
+export async function contractDebts(db: ScopedPrisma, prisma: PrismaService, contracts: readonly DebtContract[], config: CashflowConfig, at: Date) {
+  const ids = contracts.map((c) => c.id);
+  const out = new Map<string, DebtResult>();
+  if (!ids.length) return out;
+  const ledgers = await loadLedgers(db, ids);
+  const periodDetailsAll = await db.paymentPeriod.findMany({ where: { contractId: { in: ids }, status: { notIn: ['NHAP', 'HUY'] } }, select: { id: true, contractId: true, periodNo: true, status: true, sentDate: true, paymentDueDate: true, paymentDueNote: true }, orderBy: { periodNo: 'asc' } });
+  const jvIds = contracts.filter((c) => c.direction === 'NHAN_THAU').map((c) => c.id);
+  const membersAll = jvIds.length ? await db.jvMember.findMany({ where: { contractId: { in: jvIds } }, include: { partner: { select: { id: true, name: true, isInternal: true } } }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }) : [];
+  const partnerIds = [...new Set(contracts.flatMap((c) => [c.partyAId, c.partyBId]))];
+  const partners = new Map((await prisma.partner.findMany({ where: { id: { in: partnerIds } }, select: { id: true, isInternal: true, name: true } })).map((p) => [p.id, p]));
+  const membersOf = new Map(contracts.map((c) => [c.id, membersAll.filter((m) => m.contractId === c.id).map((m) => ({ id: m.id, role: m.role, value: m.value, isInternal: m.partner.isInternal, partnerId: m.partner.id, name: m.partner.name }))]));
+  const periodDetailsOf = new Map(contracts.map((c) => [c.id, periodDetailsAll.filter((p) => p.contractId === c.id)]));
+  const weightsOf = await periodWeightsMany(db, contracts.map((c) => ({ contractId: c.id, members: membersOf.get(c.id)!, periodIds: periodDetailsOf.get(c.id)!.map((p) => p.id) })));
+  for (const contract of contracts) {
+    out.set(contract.id, debtOf(contract, config, at, {
+      ledger: ledgers.get(contract.id)!, periodDetails: periodDetailsOf.get(contract.id)!, members: membersOf.get(contract.id)!,
+      partyA: partners.get(contract.partyAId) ?? null, partyB: partners.get(contract.partyBId) ?? null, weights: weightsOf.get(contract.id)!,
+    }));
+  }
+  return out;
+}
+
+interface DebtInputs {
+  ledger: Ledger;
+  periodDetails: { id: string; periodNo: number; status: string; sentDate: Date | null; paymentDueDate: Date | null; paymentDueNote: string | null }[];
+  members: (JvMemberWeight & { partnerId: string; name: string })[];
+  partyA: { name: string } | null;
+  partyB: { isInternal: boolean; name: string } | null;
+  weights: Map<string, ReturnType<typeof periodMemberWeights>>;
+}
+
+/** Tính công nợ của một hợp đồng từ dữ liệu đã nạp (không truy vấn). */
+function debtOf(contract: DebtContract, config: CashflowConfig, at: Date, { ledger, periodDetails, members, partyA, partyB, weights }: DebtInputs) {
   const shareCtx = { direction: contract.direction, partyBIsInternal: partyB?.isInternal ?? false, members };
-  const weights = await periodWeights(db, contract.id, members, periodDetails.map((p) => p.id));
 
   // Hóa đơn điều chỉnh cộng vào công nợ của kỳ mà hóa đơn gốc gắn tới.
   const adjustmentOfPeriod = new Map<string, bigint>();
@@ -135,4 +180,5 @@ export async function contractDebt(db: ScopedPrisma, prisma: PrismaService, cont
   };
 }
 
-export type ContractDebt = Awaited<ReturnType<typeof contractDebt>>;
+type DebtResult = ReturnType<typeof debtOf>;
+export type ContractDebt = DebtResult;

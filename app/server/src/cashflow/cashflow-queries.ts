@@ -102,13 +102,43 @@ export function periodValueOf(p: { periodNo: number; status: string; proposedAmo
 
 /** Sổ của một hợp đồng: hóa đơn, thu chi kèm phân bổ, kỳ thanh toán, và các số đã phân bổ. */
 export async function loadLedger(db: ScopedPrisma, contractId: string) {
-  const invoices = await db.invoice.findMany({ where: { contractId }, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }] });
-  const entries = await db.cashEntry.findMany({ where: { contractId }, include: { allocations: { orderBy: { createdAt: 'asc' } } }, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }] });
-  const periodRows = await db.paymentPeriod.findMany({ where: { contractId }, select: { id: true, periodNo: true, status: true, proposedAmount: true, acceptedAmount: true, fromDate: true, toDate: true }, orderBy: { periodNo: 'asc' } });
-  const periods = new Map(periodRows.map((p) => [p.id, periodValueOf(p)]));
-  const liveEntries = entries.filter((e) => !e.cancelledAt);
-  const allocations: (AllocationRow & { cashEntryId: string })[] = liveEntries.flatMap((e) => e.allocations);
-  return { invoices, entries, liveEntries, periodRows, periods, allocations, effective: effectiveInvoices(invoices), totals: ledgerTotals(invoices, allocations) };
+  return (await loadLedgers(db, [contractId])).get(contractId)!;
+}
+
+/**
+ * GL-8g: sổ của NHIỀU hợp đồng một lần — mỗi bảng đọc một lần cho cả danh sách (cùng điều kiện, cùng thứ tự sắp như đọc một hợp
+ * đồng) rồi chia về từng hợp đồng; `loadLedger` đi qua đúng hàm này.
+ */
+export async function loadLedgers(db: ScopedPrisma, contractIds: readonly string[]) {
+  const ids = [...new Set(contractIds)];
+  const invoicesAll = await db.invoice.findMany({ where: { contractId: { in: ids } }, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }] });
+  const entriesAll = await db.cashEntry.findMany({ where: { contractId: { in: ids } }, include: { allocations: { orderBy: { createdAt: 'asc' } } }, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }] });
+  const periodRowsAll = await db.paymentPeriod.findMany({ where: { contractId: { in: ids } }, select: { id: true, contractId: true, periodNo: true, status: true, proposedAmount: true, acceptedAmount: true, fromDate: true, toDate: true }, orderBy: { periodNo: 'asc' } });
+  const invoicesOf = groupByContract(invoicesAll);
+  const entriesOf = groupByContract(entriesAll);
+  const periodRowsOf = groupByContract(periodRowsAll.map(({ contractId, ...p }) => ({ contractId, row: p })));
+  return new Map(
+    ids.map((id) => {
+      const invoices = invoicesOf.get(id) ?? [];
+      const entries = entriesOf.get(id) ?? [];
+      const periodRows = (periodRowsOf.get(id) ?? []).map((p) => p.row);
+      const periods = new Map(periodRows.map((p) => [p.id, periodValueOf(p)]));
+      const liveEntries = entries.filter((e) => !e.cancelledAt);
+      const allocations: (AllocationRow & { cashEntryId: string })[] = liveEntries.flatMap((e) => e.allocations);
+      return [id, { invoices, entries, liveEntries, periodRows, periods, allocations, effective: effectiveInvoices(invoices), totals: ledgerTotals(invoices, allocations) }] as const;
+    }),
+  );
+}
+
+/** Chia theo hợp đồng, giữ nguyên thứ tự đọc. */
+function groupByContract<T extends { contractId: string }>(rows: readonly T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const r of rows) {
+    const list = out.get(r.contractId);
+    if (list) list.push(r);
+    else out.set(r.contractId, [r]);
+  }
+  return out;
 }
 
 export type Ledger = Awaited<ReturnType<typeof loadLedger>>;
