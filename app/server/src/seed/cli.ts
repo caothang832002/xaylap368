@@ -167,7 +167,7 @@ async function main(): Promise<void> {
           await prisma.appSetting.upsert({ where: { key: COMPANY_PROGRESS_KEY }, create: { key: COMPANY_PROGRESS_KEY, value: value as never }, update: { value: value as never } });
         },
       };
-      const step = await loadCompanyStep(api, adminToken, companyData, { today: new Date(), suffix: '', password, budgetMs: companyBudgetMs(process.env.SEED_CONG_TY_GIAY), log: (m) => console.log(`  ${m}`) }, store);
+      const step = await loadCompanyStep(api, adminToken, companyData, { today: new Date(), suffix: '', password, budgetMs: companyBudgetMs(process.env.SEED_CONG_TY_GIAY), log: (m) => console.log(`  ${m}`), khoaKyQuanTri: true }, store);
       if (step.xong) console.log(step.daNapLanNay.length ? 'Đã nạp xong bộ công ty giả lập (20 dự án).' : 'Bộ công ty giả lập đã nạp đủ; bỏ qua.');
       else console.log(`Bộ công ty giả lập: lần này nạp ${step.daNapLanNay.length} phần, còn ${step.conLai.length} phần — lần cập nhật sau nạp tiếp.`);
       if (step.dangDo.length) console.log(`Cảnh báo: ${step.dangDo.length} phần dự án bị ngắt giữa chừng ở lần trước, không nạp lại: ${step.dangDo.join(', ')}.`);

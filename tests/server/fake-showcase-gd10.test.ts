@@ -131,6 +131,9 @@ describe.skipIf(!hasDatabase)('GD-10: nạp trên cơ sở dữ liệu sạch (P
     const adminName = uniq('nap-gd10');
     await t.prisma.user.create({ data: { username: adminName, fullName: 'Nạp dữ liệu', passwordHash: await hashPassword(password), roles: { create: { role: 'QUAN_TRI', projectId: null } } } });
     adminToken = await client.login(adminName, password);
+    // GL-8e (nối sau cùng) tự nạp bộ cơ hội dự thầu khi chưa có; bài này kiểm chính bộ cơ hội nạp sau bộ công ty nên đánh dấu GL-8e đã
+    // nạp. GL-8e có bài riêng (fake-company-finance.test.ts).
+    store.value = { daNap: companyUnits(data).filter((u) => u.startsWith('tai-chinh:')), dangDo: [], dangLam: null };
     const r = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 900_000 }, store);
     expect(r.dangDo).toEqual([]);
     expect(r.xong).toBe(true);

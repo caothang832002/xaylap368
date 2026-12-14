@@ -20,6 +20,7 @@ import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procu
 import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
 import { loadProjectSiteOps, loadSiteOpsCompany, SITE_OPS_COMPANY_UNIT } from './fake-company-site-ops.js';
 import { loadCompanyOffice, loadProjectOffice, OFFICE_KPI_CODES, officeKpiCode, type OfficeContext, type OfficeUser } from './fake-company-office.js';
+import { financeUnits, loadFinanceUnit } from './fake-company-finance.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
@@ -56,6 +57,11 @@ export interface CompanyLoadOptions {
   /** Đồng hồ (bài kiểm thử thay được). */
   now?: () => number;
   log?: (message: string) => void;
+  /**
+   * GL-8e: khóa hai kỳ quản trị (cách đây 6 và 5 tháng) rồi chốt hiệu quả hai tháng đó. Kỳ quản trị là của toàn công ty (không theo
+   * hậu tố), khóa thì chặn ghi chứng từ vào tháng đó — chỉ lệnh nạp bật; bài kiểm thử dùng chung cơ sở dữ liệu nên để tắt.
+   */
+  khoaKyQuanTri?: boolean;
 }
 
 export interface CompanyStepResult {
@@ -109,6 +115,7 @@ export const PROJECT_UNIT_PREFIXES = [
   'anh:', // GL-8b
   'cong-truong:', // GL-8c
   'van-phong:', // GL-8d
+  'tai-chinh:', // GL-8e
 ] as const;
 
 /**
@@ -166,6 +173,8 @@ export function companyUnits(data: Json): string[] {
     SITE_OPS_COMPANY_UNIT, ...moneyProjects(data).map((p: Json) => `cong-truong:${p.ma}`),
     // GL-8d: phần văn phòng (nhân sự, chỉ tiêu, biểu mẫu, văn thư, họp) toàn công ty, rồi từng dự án có phần tiền. Nối sau cùng.
     ...(moneyProjects(data).length > 0 ? ['van-phong:cong-ty', ...moneyProjects(data).map((p: Json) => `van-phong:${p.ma}`)] : []),
+    // GL-8e: kế toán, dự thầu, bảo hiểm, thiết bị, công cụ dụng cụ, bảo hành (phần toàn công ty rồi từng dự án). Nối sau cùng.
+    ...financeUnits(data, moneyProjects(data).map((p: Json) => p.ma)),
   ];
 }
 
@@ -377,6 +386,7 @@ class CompanyContext {
     else if (unit.startsWith('anh:')) return this.media(unit.slice('anh:'.length));
     else if (unit.startsWith('cong-truong:')) return this.siteOps(unit.slice('cong-truong:'.length));
     else if (unit.startsWith('van-phong:')) return this.office(unit.slice('van-phong:'.length));
+    else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1844,6 +1854,14 @@ class CompanyContext {
       ownerName: owner?.ten ?? 'Chủ đầu tư (giả lập)',
     });
     return 'XONG';
+  }
+
+  /** GL-8e (docs/59): kế toán, dự thầu, bảo hiểm, thiết bị, công cụ, bảo hành — xem `fake-company-finance.ts`. */
+  private finance(part: string): Promise<'XONG' | 'DANG_DO'> {
+    return loadFinanceUnit(
+      { api: this.api, login: (u) => this.token(u), admin: this.admin, data: this.data, sfx: this.sfx, today: isoDay(this.opts.today), password: this.opts.password, lockPeriods: this.opts.khoaKyQuanTri ?? false },
+      part, moneyProjects(this.data).map((p: Json) => p.ma),
+    );
   }
 
   // ================================================================ GL-4d: kho — định mức, đề xuất, mua, nhập, chuyển, xuất
