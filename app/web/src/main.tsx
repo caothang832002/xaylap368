@@ -34,6 +34,8 @@ import './photos/photo360.css';
 import './photos/drone.css';
 import './schedule/weekly-quick.css';
 import './ux/gd16.css';
+// BẢN THỬ Hallmark (nhánh thu-giao-dien-hallmark): bỏ dòng dưới là về giao diện cũ.
+import './hallmark-thu.css';
 import { applyThemeMode, readThemeMode } from './ux/theme-mode';
 
 const root = document.getElementById('root');

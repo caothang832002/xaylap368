@@ -1,0 +1,272 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: restyle
+ * paper: #f6f5f0 · accent: #14594d · display: Be Vietnam Pro · body: Be Vietnam Pro
+ * nav: kept (thanh trái, chuyển sang nền trung tính thứ hai) · signature: kept · states: loading, empty, error, full
+ * axes: warm paper/one sans/deep green · posture: app · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E3 S4 R4 V3 · weakest: E, giữ nguyên bố cục nên chỉ đổi hệ thống */
+/* BẢN THỬ (nhánh thu-giao-dien-hallmark, 14/12/2026): làm lại hệ thống hình ảnh theo skill Hallmark, mức "restyle" cho màn hình
+   ứng dụng. Giữ nguyên bố cục, nội dung, đường dẫn, quyền và tông xanh lá của 368. Đổi: bề mặt phẳng viền mảnh thay bóng mềm, góc
+   bo nhỏ, nút chữ nhật thay nút viên thuốc, thanh trái nền sáng, màu nhấn chỉ ở việc chính / mục đang chọn / trạng thái, nhãn
+   không viết hoa giãn chữ, số liệu chữ số đều cột. Tệp nạp sau cùng; bỏ dòng import trong main.tsx là về giao diện cũ. */
+
+:root {
+  --nen: #f6f5f0;
+  --be-mat: #ffffff;
+  --be-mat-phu: #efeee7;
+  --vien: #dedccf;
+  --vien-dam: #c2c0b0;
+  --chu: #17211e;
+  --chu-phu: #4d5753;
+
+  /* Thanh trái: nền trung tính thứ hai, chữ mực; mục đang chọn là dải xanh nhạt chữ xanh đậm. */
+  --menu-nen: #eceae1;
+  --menu-nen-noi: #e2e0d5;
+  --menu-vien: #d7d5c8;
+  --menu-chu: #2c3835;
+  --menu-chu-noi: #0f463d;
+  --menu-tieu-de: #56605c;
+  --menu-chon-nen: #14594d;
+  --menu-chon-chu: #ffffff;
+
+  --bo-goc: 6px;
+  --bo-goc-lon: 8px;
+  --bo-goc-menu: 6px;
+  --bong-nhe: none;
+  --bong-vua: 0 1px 0 var(--vien);
+  --bong-menu-chon: none;
+  --vang-sang-chinh: none;
+  --co-tieu-de-1: 22px;
+  --co-tieu-de-2: 17px;
+  --co-so-lieu: 26px;
+  --the-dem: 18px;
+  --chuyen-dong: 120ms ease-out;
+}
+
+[data-theme='toi'] {
+  --nen: #0c1513;
+  --be-mat: #121d1a;
+  --be-mat-phu: #17241f;
+  --vien: #25382f;
+  --vien-dam: #385046;
+  --menu-nen: #0f1a17;
+  --menu-nen-noi: #18302a;
+  --menu-vien: #1e332c;
+  --menu-chu: #cfdcd7;
+  --menu-chu-noi: #ffffff;
+  --menu-tieu-de: #a9bcb5;
+  --menu-chon-nen: #14594d;
+  --menu-chon-chu: #ffffff;
+  --bong-nhe: none;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------- Nút: chữ nhật, một kiểu chính, không vầng sáng, không nhấc lên */
+.ui-nut {
+  border-radius: var(--bo-goc);
+  box-shadow: none;
+  transition: background-color var(--chuyen-dong), border-color var(--chuyen-dong), color var(--chuyen-dong);
+}
+
+.ui-nut-chinh,
+.ui-nut-chinh:hover:not(:disabled) {
+  box-shadow: none;
+}
+
+.ui-nut-chinh:hover:not(:disabled),
+.ui-nut-phu:hover:not(:disabled),
+a.ui-the:hover,
+.ui-the-nhanh:hover {
+  transform: none;
+}
+
+.ui-nut-phu {
+  border-color: var(--vien-dam);
+  background: var(--be-mat);
+}
+
+.ui-nut:focus-visible,
+.bo-cuc-menu-muc:focus-visible,
+.ui-the-chon a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--mau-chinh);
+  outline-offset: 2px;
+  transition: none;
+}
+
+/* ---------------------------------------------------------------- Thẻ: phẳng, viền mảnh */
+.ui-the,
+.ui-so-lieu,
+.ui-hop-thoai {
+  box-shadow: none;
+}
+
+.ui-hop-thoai {
+  border-radius: var(--bo-goc-lon);
+  border: 1px solid var(--vien-dam);
+}
+
+a.ui-the:hover,
+.ui-the-nhanh:hover {
+  box-shadow: none;
+  border-color: var(--mau-chinh);
+}
+
+.ui-the-dau h2 {
+  font-size: var(--co-tieu-de-2);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- Ô chỉ số: con số và nhãn, không ô biểu tượng, không sọc cạnh */
+.ui-so-lieu {
+  border-left: 1px solid var(--vien);
+  border-radius: var(--bo-goc-lon);
+  padding: var(--kc-4) var(--the-dem);
+}
+
+.ui-so-lieu .ui-so-lieu-bieu-tuong,
+.ui-so-lieu-dau .ui-so-lieu-bieu-tuong,
+span.ui-so-lieu-bieu-tuong,
+.tq-dau-bieu-tuong {
+  display: none;
+}
+
+/* Thanh dưới điện thoại: nhãn không tràn sang ô bên cạnh. */
+.bo-cuc-thanh-duoi a,
+.bo-cuc-thanh-duoi button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-so-lieu-gia-tri,
+.ui-so-lieu strong,
+.ui-bang td,
+.ui-bang-the td {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-so-lieu-gia-tri {
+  font-size: var(--co-so-lieu);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Trạng thái của ô chỉ số chuyển từ sọc cạnh sang màu của chính con số. */
+.ui-so-lieu-loi .ui-so-lieu-gia-tri {
+  color: var(--loi);
+}
+
+.ui-so-lieu-cho .ui-so-lieu-gia-tri {
+  color: var(--cho);
+}
+
+/* ---------------------------------------------------------------- Nhãn, bảng: không viết hoa, không giãn chữ */
+.bo-cuc-menu-tieu-de {
+  font-size: var(--co-chu-nho);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ui-bang thead th {
+  background: var(--be-mat);
+  border-bottom: 1px solid var(--vien-dam);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ui-bang tbody tr:hover td {
+  background: var(--be-mat-phu);
+}
+
+.ui-nhan {
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- Thanh trái và thanh trên */
+.bo-cuc-menu {
+  border-right: 1px solid var(--menu-vien);
+}
+
+.bo-cuc-menu-muc {
+  min-height: 38px;
+}
+
+.bo-cuc-menu-muc.active,
+a.bo-cuc-menu-muc.active:hover {
+  box-shadow: none;
+}
+
+.bo-cuc-bieu-trung,
+.bo-cuc-menu .bo-cuc-bieu-trung {
+  border-radius: var(--bo-goc);
+  box-shadow: none;
+}
+
+.bo-cuc-tim input {
+  border-radius: var(--bo-goc);
+}
+
+.bo-cuc-menu-nhan,
+.bo-cuc-menu-sap-co .bo-cuc-menu-nhan {
+  border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------- Thẻ chọn (tab): gạch chân 2px, thẻ đang chọn chữ mực đậm */
+.ui-the-chon a {
+  border-bottom-width: 2px;
+  font-weight: 500;
+}
+
+.ui-the-chon a.active {
+  color: var(--chu);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- Đăng nhập */
+.dang-nhap-khung form,
+.dang-nhap-khung .ui-nut,
+.dang-nhap-ban-thu {
+  border-radius: var(--bo-goc);
+}
+
+/* ---------------------------------------------------------------- Chuyển động: chỉ để báo trạng thái */
+.bo-cuc-noi-dung > *,
+.ui-hop-thoai {
+  animation: none;
+}
+
+.ui-hop-thoai-nen {
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-nut,
+  .ui-the,
+  .bo-cuc-menu-muc {
+    transition: none;
+  }
+}
+
+/* Hình bên trái trang đăng nhập là tranh của 368 (cầu dây văng trên nền xanh đậm): giữ nguyên bộ màu tối cho riêng khối này. */
+.dang-nhap-hinh {
+  --menu-nen: #12302c;
+  --menu-nen-noi: #1b423c;
+  --menu-chu: #cfdcd7;
+  --menu-chu-noi: #ffffff;
+}
