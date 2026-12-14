@@ -1775,6 +1775,10 @@ class CompanyContext {
       code, projectName: p.ten, projectId: project.id, today: isoDay(this.opts.today), from, to, actual: (p.kichBan?.tienDoThucTePhanTram ?? 30) / 100,
       ownerName: owner ? owner.ten : 'Chủ đầu tư (giả lập)', siteManagerId: idOf(this.actor('CHI_HUY_TRUONG', code))!, externalViewerId: idOf(external), seed: hash(code) % 1000,
     });
+    return 'XONG';
+  }
+
+  /**
    * GL-8c (docs/59): công trường — xem `fake-company-site-ops.ts`. `cong-ty`: danh mục, trạm trộn toàn công ty (bỏ qua mã đã có).
    * Dự án: dấu hiệu đã làm là dự án đã có phân tích rủi ro công việc nào thì coi là dở dang, không làm lại.
    */
@@ -1799,6 +1803,10 @@ class CompanyContext {
       manager: await this.token(this.username(this.actor('CHI_HUY_TRUONG', code))),
       director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))),
     }, { code, index: moneyProjects(this.data).findIndex((x: Json) => x.ma === code), projectId: project.id, today, sfx: this.sfx, data: this.data, addDays });
+    return 'XONG';
+  }
+
+  /**
    * GL-8d (docs/59): phần văn phòng — xem `fake-company-office.ts`. Dấu hiệu đã làm: toàn công ty — đã có chỉ tiêu GL-8d; dự án — đã
    * có phiếu hỏi đáp kỹ thuật nào (coi là dở dang, không làm lại).
    */
