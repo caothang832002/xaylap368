@@ -259,7 +259,7 @@ function CandidatePicker({ album, onClose, onAdded }: { album: AlbumDetail; onCl
                   return (
                     <article key={key} className="ui-anh-o">
                       <CheckInput checked={on} onChange={(e) => setSelected((cur) => (e.target.checked ? [...cur, key] : cur.filter((k) => k !== key)))}>
-                        {`Chọn ${c.tenTep}`}
+                        <span className="ui-an">{`Chọn ${c.tenTep}`}</span>
                       </CheckInput>
                       <div className="ui-anh-khung">
                         <AuthImage path={candidateThumb(c)} alt="" />

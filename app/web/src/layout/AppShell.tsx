@@ -344,7 +344,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               </a>
               <small>{roleText(me)}</small>
             </span>
-            <button type="button" className="ui-nut ui-nut-phu ui-nut-nho" onClick={onLogout}>
+            <button type="button" className="ui-nut ui-nut-phu ui-nut-nho" onClick={onLogout} title="Đăng xuất">
               <LogOut aria-hidden="true" width={16} height={16} />
               <span className="bo-cuc-nut-chu">Đăng xuất</span>
             </button>

@@ -175,3 +175,29 @@ export class Raster {
     return PNG.sync.write(png, { colorType: 2 });
   }
 }
+
+/**
+ * Ảnh hiện trường giả lập dạng PNG (320×180): trời, nền đất, một vệt đường và máy đơn giản, nhãn "ẢNH GIẢ LẬP" và dòng chú thích.
+ * Thay cho ảnh SVG trước đây: máy chủ chỉ làm ảnh thu nhỏ cho JPEG/PNG (không nhận SVG vì có thể chứa mã), nên ảnh SVG hiện thành ô trống.
+ * Cùng chú thích cho cùng ảnh (màu theo mã băm của chữ), để chạy lại không sinh khác.
+ */
+export function fakeSitePhotoPng(caption: string): Buffer {
+  let h = 0;
+  for (const ch of caption) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  const r = new Raster(320, 180);
+  r.gradient(0, 110, [182, 214, 236], [226, 238, 245]);
+  r.rect(0, 110, 320, 70, [176 + (h % 20), 150 + (h % 16), 116]);
+  r.speckle(0, 112, 320, 66, [140, 118, 90], 260, h);
+  r.polygon([[110, 180], [150, 110], [176, 110], [230, 180]], [96, 98, 102]);
+  r.line(163, 116, 163, 178, 2, [236, 236, 230], 0.8);
+  const x = 30 + (h % 140);
+  r.rect(x, 96, 46, 18, [232, 160, 32]);
+  r.rect(x + 30, 84, 16, 14, [232, 160, 32]);
+  r.line(x + 40, 86, x + 72, 66, 4, [210, 140, 24]);
+  r.line(x + 72, 66, x + 86, 92, 4, [210, 140, 24]);
+  r.circle(x + 8, 116, 6, [40, 40, 40]);
+  r.circle(x + 38, 116, 6, [40, 40, 40]);
+  r.label('ẢNH GIẢ LẬP', 8, 8, 2, [255, 255, 255], [180, 30, 30]);
+  r.label(caption.slice(0, 44), 8, 158, 1, [255, 255, 255], [20, 40, 34]);
+  return r.toPng();
+}

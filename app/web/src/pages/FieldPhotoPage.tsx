@@ -1,5 +1,6 @@
 // TQ-4 (docs/58 D.3): lưới ảnh hiện trường. Bấm ảnh có chứng từ thì mở chứng từ; ảnh camera mở xem lớn.
 // Ảnh lấy bằng mã thông báo rồi tạo địa chỉ blob — thẻ img không gửi được Authorization.
+import { ImageOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, downloadFilePost, getToken } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
@@ -23,12 +24,19 @@ interface ProjectOption {
   name: string;
 }
 
-/** Ảnh tải bằng mã thông báo (dùng lại ở album ảnh SX-5b). */
+/**
+ * Ảnh tải bằng mã thông báo (dùng lại ở album ảnh SX-5b).
+ * GD-20: không xem trước được (định dạng máy chủ không làm ảnh thu nhỏ, ví dụ SVG, HEIC; hoặc lỗi tải) thì hiện ô ghi rõ
+ * "Chưa xem trước được" thay cho ô xám trống; tệp gốc vẫn mở được từ tên tệp bên dưới.
+ */
 export function AuthImage({ path, alt }: { path: string; alt: string }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
     let created: string | null = null;
+    setUrl(null);
+    setFailed(false);
     const token = getToken();
     fetch(`/api${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       .then(async (response) => {
@@ -41,13 +49,21 @@ export function AuthImage({ path, alt }: { path: string; alt: string }) {
         setUrl(created);
       })
       .catch(() => {
-        if (!cancelled) setUrl(null);
+        if (!cancelled) setFailed(true);
       });
     return () => {
       cancelled = true;
       if (created) URL.revokeObjectURL(created);
     };
   }, [path]);
+  if (failed) {
+    return (
+      <span className="ui-anh-khong-xem" role="img" aria-label="Chưa xem trước được ảnh này">
+        <ImageOff aria-hidden="true" width={22} height={22} />
+        <span>Chưa xem trước được</span>
+      </span>
+    );
+  }
   if (!url) return null;
   return <img src={url} alt={alt} />;
 }
@@ -209,7 +225,8 @@ function FieldPhotoGrid({
                     setSelected((current) => (on ? [...current, photo.id] : current.filter((id) => id !== photo.id)));
                   }}
                 >
-                  {`Chọn ${photo.tenTep}`}
+                  {/* GD-20: tên tệp đã hiện bên dưới ảnh; chữ "Chọn …" chỉ cho trình đọc màn hình, khỏi chiếm nửa ô ảnh. */}
+                  <span className="ui-an">{`Chọn ${photo.tenTep}`}</span>
                 </CheckInput>
                 <div className="ui-anh-khung">
                   <AuthImage path={photo.thuNho} alt="" />

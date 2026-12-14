@@ -134,6 +134,49 @@ a.ui-the:hover,
   display: block;
 }
 
+/* GD-20: thanh trên trên máy tính màn hình nhỏ (laptop 1024–1400px, hoặc bật Chữ to đến 1600px) không đủ một hàng — trước đây nút
+   Đăng xuất bị đẩy ra ngoài mép và tên người dùng bị ép còn một chữ. Cách xếp giống điện thoại (GD-18): hàng trên giữ dự án và các
+   nút; trạng thái đồng bộ, ô tìm, nút Nói xuống hàng dưới. Tên người dùng giữ tối thiểu khoảng 6 chữ. */
+@media (min-width: 901px) {
+  .bo-cuc-nguoi-dung-chu {
+    min-width: 6em;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1400px) {
+  .bo-cuc-thanh-tren {
+    flex-wrap: wrap;
+    row-gap: var(--kc-2);
+    padding-block: var(--kc-2);
+  }
+  .bo-cuc-thanh-tren .bo-cuc-dong-bo { order: 5; }
+  .bo-cuc-thanh-tren .bo-cuc-tim { order: 6; flex: 1 1 calc(100% - 240px); max-width: none; min-width: 0; }
+}
+
+@media (min-width: 901px) and (max-width: 1600px) {
+  html[data-chu-to='1'] .bo-cuc-thanh-tren {
+    flex-wrap: wrap;
+    row-gap: var(--kc-2);
+    padding-block: var(--kc-2);
+  }
+  html[data-chu-to='1'] .bo-cuc-thanh-tren .bo-cuc-dong-bo { order: 5; }
+  html[data-chu-to='1'] .bo-cuc-thanh-tren .bo-cuc-tim { order: 6; flex: 1 1 calc(100% - 260px); max-width: none; min-width: 0; }
+}
+
+/* Màn hẹp hơn nữa (hoặc Chữ to): nút Đăng xuất chỉ còn biểu tượng (trình đọc màn hình vẫn đọc chữ), ẩn dòng vai trò dưới tên. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .bo-cuc-thanh-tren .bo-cuc-nut-chu,
+  .bo-cuc-thanh-tren .bo-cuc-nguoi-dung-chu small {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1600px) {
+  html[data-chu-to='1'] .bo-cuc-thanh-tren .bo-cuc-nut-chu {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

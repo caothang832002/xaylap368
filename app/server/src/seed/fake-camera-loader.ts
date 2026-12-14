@@ -7,7 +7,8 @@
 // Cổng nhận chỉ nhận sự kiện trễ tối đa `camera.nhanTreGio` giờ (mặc định 72). Lệnh nạp thật TẠM nâng giá trị này đủ cho cả tuần rồi trả
 // lại giá trị cũ (tamNangNhanTre); bài kiểm thử không đổi cấu hình dùng chung mà chỉ nạp những ngày còn trong cửa sổ.
 // Không ghi thẳng cơ sở dữ liệu, không bật quy tắc pháp lý nào. Không có người thật, biển số, khuôn mặt, địa chỉ luồng hay mật khẩu đầu ghi.
-import { FAKE_PNG, signedRequest, type SignedRequest } from '../camera/camera-simulator.js';
+import { signedRequest, type SignedRequest } from '../camera/camera-simulator.js';
+import { fakeSitePhotoPng } from './fake-image-draw.js';
 import { HEADER_EVENT_KEY, MAX_BATCH_EVENTS } from '../camera/camera-signing.js';
 import type { ApiClient } from './fake-data-loader.js';
 import { resolveDate } from './fake-data-loader.js';
@@ -249,7 +250,8 @@ export async function loadCameraWeek(api: ApiClient, ctx: CameraSeedContext, spe
         for (const l of res.body.loi ?? []) result.loi.push({ ngay: day.ngay, eventKey: l.eventKey, loi: l.loi });
       }
       for (const key of day.anh) {
-        const res = await sendSigned('POST', `${base}/snapshots`, FAKE_PNG, 'image/png', { [HEADER_EVENT_KEY]: key });
+        // GD-20: ảnh minh chứng là ảnh hiện trường giả lập 320×180 ghi "ẢNH GIẢ LẬP" (trước là ảnh 1×1 điểm, hiện thành ô xanh đặc).
+        const res = await sendSigned('POST', `${base}/snapshots`, fakeSitePhotoPng(`Camera ${key}`), 'image/png', { [HEADER_EVENT_KEY]: key });
         if (res.status >= 300) result.loi.push({ ngay: day.ngay, eventKey: key, loi: `Ảnh: ${res.status} ${JSON.stringify(res.body)}` });
         else result.anhNhan++;
       }

@@ -9,6 +9,7 @@
 //   lời không được trước hôm nay (quy tắc của phân hệ) nên không có đề trình quá hạn.
 // - Tồn tại: chất lượng mức trung bình hạn sửa đã qua 3 ngày, còn mở (quá hạn — chỉ dự án thứ chẵn); an toàn mức nhẹ hạn 5 ngày nữa,
 //   còn mở; môi trường đã báo sửa, chờ đóng; chất lượng mức nhẹ đã sửa và đã đóng.
+import { fakeSitePhotoPng } from './fake-image-draw.js';
 import type { ApiClient } from './fake-data-loader.js';
 import type { MoneyActors } from './fake-company-money.js';
 
@@ -52,11 +53,8 @@ export function fieldworkPlan(ordinal: number): { deTrinh: SubmittalPlan[]; tonT
 
 const DAY_MS = 86_400_000;
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00.000Z`) + n * DAY_MS).toISOString().slice(0, 10);
-const photo = (text: string) => ({
-  name: 'anh-gia-lap.svg',
-  type: 'image/svg+xml',
-  content: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#ddd"/><text x="16" y="96" font-size="16">${text} (ảnh giả lập)</text></svg>`,
-});
+// Ảnh PNG (không dùng SVG: máy chủ chỉ làm ảnh thu nhỏ cho JPEG/PNG), ghi rõ "ẢNH GIẢ LẬP".
+const photo = (text: string) => ({ name: 'anh-gia-lap.png', type: 'image/png', content: new Uint8Array(fakeSitePhotoPng(`${text} (giả lập)`)) });
 
 export interface FieldworkSpec {
   code: string;

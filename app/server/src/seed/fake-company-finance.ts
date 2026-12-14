@@ -30,6 +30,7 @@
 //   cầu sửa chữa (cầu 24 tháng, đường 12 tháng); còn hạn thì có một yêu cầu đang mở đã quá hạn sửa; hết hạn thì giám đốc dự án
 //   xác nhận hoàn thành bảo hành.
 // Tiền đều là số nguyên đồng; phép chia làm tròn xuống đến đồng (hoặc đến 1.000 đồng khi ghi rõ).
+import { fakeSitePhotoPng } from './fake-image-draw.js';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -549,12 +550,11 @@ class Finance {
         { loai: 'THIET_BI', ten: 'Máy đầm cóc (giả lập)', donVi: 'cái', soLuong: '1', tinhTrang: 'Hoạt động bình thường' },
       ],
     });
-    // Ảnh hiện trường bắt buộc trước khi trình: ảnh giả lập (SVG ghi rõ "ảnh giả lập").
+    // Ảnh hiện trường bắt buộc trước khi trình: ảnh giả lập PNG ghi rõ "ẢNH GIẢ LẬP".
     if (!this.c.api.upload) throw new Error('Lệnh nạp cần gửi được tệp (ảnh hiện trường bàn giao dở dang).');
     for (const label of ['Hiện trạng phần việc dở dang', 'Vật tư, thiết bị bàn giao']) {
       await this.c.api.upload('/tep', { doiTuong: 'WipHandover', doiTuongId: h.id }, {
-        name: 'anh-ban-giao-gia-lap.svg', type: 'image/svg+xml',
-        content: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#ddd"/><text x="16" y="96" font-size="16">${label} (ảnh giả lập)</text></svg>`,
+        name: 'anh-ban-giao-gia-lap.png', type: 'image/png', content: new Uint8Array(fakeSitePhotoPng(label)),
       }, manager);
     }
     await this.call(manager, 'POST', `/ban-giao-do-dang/${h.id}/trinh`);

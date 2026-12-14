@@ -23,6 +23,7 @@
 //   - Trạm trộn (dự án GLC-LC-01, nơi có trạm): mẻ trộn hôm qua và hôm nay (một mẻ lệch cấp phối cần xử lý, đã xử lý), phiếu cân xe bồn,
 //     vé giao bê tông lên hạng mục, kỹ thuật xác nhận nhận (một vé có phần loại bỏ, một vé chưa nhận), gom tiêu hao nguyên liệu hôm qua.
 // Số liệu (khối lượng, kết quả thí nghiệm, cự ly, giờ công) là số giả do phần mềm chọn.
+import { fakeSitePhotoPng } from './fake-image-draw.js';
 import type { ApiClient } from './fake-data-loader.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -111,10 +112,8 @@ export interface SiteOpsCompanySpec {
 type Call = (token: string, method: string, path: string, body?: unknown) => Promise<Json>;
 const caller = (api: ApiClient): Call => (token, method, path, body) => api.call(method, path, body ?? {}, token);
 
-const fakePhoto = (text: string) => ({
-  name: 'anh-gia-lap.svg', type: 'image/svg+xml',
-  content: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#ddd"/><text x="16" y="96" font-size="16">${text} (ẢNH GIẢ LẬP)</text></svg>`,
-});
+// Ảnh PNG (không dùng SVG: máy chủ chỉ làm ảnh thu nhỏ cho JPEG/PNG), ghi rõ "ẢNH GIẢ LẬP".
+const fakePhoto = (text: string) => ({ name: 'anh-gia-lap.png', type: 'image/png', content: new Uint8Array(fakeSitePhotoPng(text)) });
 const fakeFile = (title: string, lines: string[]) => ({ name: 'tai-lieu-gia-lap.txt', type: 'text/plain', content: `${title} — TÀI LIỆU GIẢ LẬP, không phải văn bản thật.\n${lines.join('\n')}\n` });
 
 /** Phần toàn công ty. Trả 'XONG' (mỗi bước bỏ qua nếu mã đã có, nên chạy lại không nhân đôi). */
