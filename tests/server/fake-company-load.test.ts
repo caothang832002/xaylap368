@@ -566,8 +566,11 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     // KT-VT-6: phần tài khoản kiêm nhiệm (nối sau cùng) chạy lại xong ngay, không tạo trùng.
     // Dự án bị ngắt giữa chừng: mọi phần theo dự án đều dở dang; phần toàn công ty vẫn nạp.
     const isProjectUnit = (u: string) => data.duAn.some((p: Json) => u.endsWith(`:${p.ma}`));
-    expect(lost.value!.daNap).toEqual(companyUnits(data).filter((u) => !isProjectUnit(u)));
-    expect(lost.value!.dangDo).toEqual(companyUnits(data).filter(isProjectUnit));
+    // Phần toàn công ty của các đợt GL-8 (…:cong-ty) tự nhận ra đã nạp: có đợt bỏ qua mã đã có (đã nạp), có đợt ghi dở dang.
+    const all = companyUnits(data);
+    expect([...lost.value!.daNap, ...lost.value!.dangDo].sort()).toEqual([...all].sort());
+    expect(all.filter((u) => !isProjectUnit(u) && !lateUnits([u]).length).every((u) => lost.value!.daNap.includes(u))).toBe(true);
+    expect(all.filter(isProjectUnit).every((u) => lost.value!.dangDo.includes(u))).toBe(true);
     expect(await count()).toEqual(before);
   }, 300_000);
 });

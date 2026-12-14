@@ -327,6 +327,7 @@ describe.skipIf(!hasDatabase)('M31-2: phiếu kiểm tra chất lượng và th�
     expect(out.ketQua[0]!.goiYCuaMay).toBe('KHONG_SO');
     expect((await t.prisma.materialDossier.findUniqueOrThrow({ where: { id: dossier.id } })).testResult).toBe('KHONG_DAT');
     // Không tự mở NCR từ thí nghiệm.
-    expect(await t.prisma.siteIssue.count({ where: { sourceType: 'THI_NGHIEM' } })).toBe(0);
+    // Đếm trong dự án của bài (cơ sở dữ liệu kiểm thử dùng chung; bộ giả lập GL-8c có NCR mở từ thí nghiệm ở dự án khác).
+    expect(await t.prisma.siteIssue.count({ where: { projectId, sourceType: 'THI_NGHIEM' } })).toBe(0);
   });
 });

@@ -59,12 +59,13 @@ describe.skipIf(!hasDatabase)('GL-4e: bổ sung tài khoản, nhật ký, chấm
     expect(before.diaries).toBe(0);
     expect(before.sheets).toBe(0);
 
+    const loadedBefore = new Set(store.value?.daNap ?? []);
     const step = await loadCompanyStep(client, adminToken, data, opts(), store);
     // GL-5: tệp mới có kỹ thuật hiện trường nên dự án có thêm phần tiền (nối sau cùng), nạp sau khi đã có nhật ký. GL-5c: thêm phần
     // nhà cung cấp — kho của máy đã nạp không nạp lại (chưa có đơn mua) nên phần này không có gì để làm.
     // GL-5c2: rồi kỳ thanh toán giao thầu theo nhật ký vừa nạp.
-    // GL-5d, GL-5d2, GL-5d3: rồi phát sinh, gia hạn; đề trình, tồn tại; hồ sơ vật liệu (dự án có phần tiền). Rồi các phần GL-8 của dự án (mua hàng, ảnh, công trường…).
-    expect(step.daNapLanNay).toEqual(['bo-sung:tai-khoan', `bo-sung:${CODE}`, `tien:${CODE}`, `tien-ncc:${CODE}`, `tien-thau-phu:${CODE}`, `thay-doi:${CODE}`, `hien-truong:${CODE}`, `vat-lieu:${CODE}`, ...lateUnits(companyUnits(data)).filter((u) => u.endsWith(`:${CODE}`))]);
+    // GL-5d, GL-5d2, GL-5d3: rồi phát sinh, gia hạn; đề trình, tồn tại; hồ sơ vật liệu (dự án có phần tiền). Rồi các phần GL-8 của dự án (mua hàng, ảnh, công trường…) và phần toàn công ty của đợt GL-8 nào lần trước chưa nạp (tệp cũ chưa có dự án đủ điều kiện).
+    expect(step.daNapLanNay).toEqual(['bo-sung:tai-khoan', `bo-sung:${CODE}`, `tien:${CODE}`, `tien-ncc:${CODE}`, `tien-thau-phu:${CODE}`, `thay-doi:${CODE}`, `hien-truong:${CODE}`, `vat-lieu:${CODE}`, ...lateUnits(companyUnits(data)).filter((u) => u.endsWith(`:${CODE}`) || (u.endsWith(':cong-ty') && !loadedBefore.has(u)))]);
     // Hóa đơn của phần GL-5c (đơn mua GL-4d) không có; chuỗi mua hàng GL-8a có đơn mua, hóa đơn riêng (đơn lập từ quyết định chọn báo giá).
     const gl4dOrders = (await t.prisma.purchaseOrder.findMany({ where: { projectId: project.id, quotationAwardId: null }, select: { id: true } })).map((o) => o.id);
     expect(await t.prisma.supplierInvoice.count({ where: { projectId: project.id, purchaseOrderId: { in: gl4dOrders } } })).toBe(0);

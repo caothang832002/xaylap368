@@ -191,11 +191,17 @@ describe.skipIf(!hasDatabase)('M17-2: cơ hội dự thầu qua API (PostgreSQL)
 
     const check = await call('get', planning, `/dau-thau/co-hoi/${o.id}/doi-chieu-nang-luc`, undefined, 200);
     expect(check.loc.tieuChi.ngayDongThau).toBe(ymd(deadlineDay));
-    expect(check.canhBao.map((w: { ma: string }) => w.ma)).toEqual(expect.arrayContaining(['CHUNG_CHI_HET_HAN', 'HOP_DONG_TUONG_TU', 'BAO_LANH_HET_HAN', 'HAN_MUC_NGAN_HANG']));
+    // Kho năng lực là của toàn công ty và cơ sở dữ liệu kiểm thử dùng chung với các bài khác (ví dụ bộ công ty giả lập GL-8e có chứng
+    // chỉ ISO còn hạn). Cảnh báo "chứng chỉ hết hạn" chỉ đúng khi công ty KHÔNG còn chứng chỉ cùng loại nào còn hạn đến ngày đóng thầu;
+    // có thì không cảnh báo. Trường hợp hết hạn được kiểm chặt ở phần tính `decisionWarnings` phía trên.
+    const stillValid = await t.prisma.companyCertificate.count({ where: { certType: 'HE_THONG_QUAN_LY', active: true, OR: [{ expiryDate: null }, { expiryDate: { gte: deadlineDay } }] } });
+    const codes = check.canhBao.map((w: { ma: string }) => w.ma);
+    expect(codes).toEqual(expect.arrayContaining(['HOP_DONG_TUONG_TU', 'BAO_LANH_HET_HAN', 'HAN_MUC_NGAN_HANG']));
+    expect(codes.includes('CHUNG_CHI_HET_HAN')).toBe(stillValid === 0);
 
     const submitted = await call('post', planning, `/dau-thau/co-hoi/${o.id}/trinh-quyet-dinh`, { ghiChu: 'Đề nghị tham gia' }, 201);
     expect(submitted.trangThai).toBe('CHO_QUYET_DINH');
-    expect(submitted.canhBao.map((w: { ma: string }) => w.ma)).toEqual(expect.arrayContaining(['CHUNG_CHI_HET_HAN', 'HOP_DONG_TUONG_TU', 'BAO_LANH_HET_HAN', 'HAN_MUC_NGAN_HANG']));
+    expect(submitted.canhBao.map((w: { ma: string }) => w.ma)).toEqual(codes);
     expect(submitted.phienDuyet).toMatchObject({ status: 'DANG_DUYET', currentLevel: 1 });
     // Đang chờ quyết định: không sửa, không trình lại; phòng kế hoạch không duyệt được (không phải ban giám đốc).
     await call('put', planning, `/dau-thau/co-hoi/${o.id}`, { tenGoiThau: 'Đổi tên' }, 409);

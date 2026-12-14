@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
 import { MONEY_KEYS, COUNT_KEYS } from '../../app/server/src/overview/overview-calc.js';
-import { loadCompanyStep, memoryProgressStore } from '../../app/server/src/seed/fake-company-loader.js';
+import { companyUnits, lateUnits, loadCompanyStep, memoryProgressStore } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -56,6 +56,9 @@ describe.skipIf(!hasDatabase)('GL-5e: tổng quan lãnh đạo khớp dữ liệ
     const adminName = uniq('nap-tq');
     await t.prisma.user.create({ data: { username: adminName, fullName: 'Nạp dữ liệu', passwordHash: await hashPassword(password), roles: { create: { role: 'QUAN_TRI', projectId: null } } } });
     adminToken = await client.login(adminName, password);
+    // Các phần GL-8 (nối sau cùng) thêm dữ liệu vào cùng dự án; bài này kiểm phần cũ nên đánh dấu các phần GL-8 đã nạp để lệnh nạp bỏ
+    // qua. Mỗi đợt GL-8 có bài riêng.
+    store.value = { daNap: lateUnits(companyUnits(data)), dangDo: [], dangLam: null };
     const r = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 900_000 }, store);
     expect(r.dangDo).toEqual([]);
     expect(r.xong).toBe(true);
