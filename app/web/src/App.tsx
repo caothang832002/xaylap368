@@ -22,8 +22,8 @@ import { ChangeDetailPage } from './pages/ChangeDetailPage';
 import { ChangesProjectPage } from './pages/ChangeListPage';
 import { ContractPage } from './pages/ContractPage';
 import type { Me } from './components/common';
-import { Notice, Skeleton } from './components/ui';
-import { createPageDenial } from './access/create-page-gate';
+import { Button, Notice, Skeleton } from './components/ui';
+import { createPageDenial, isCreatePage } from './access/create-page-gate';
 import { externalPageAllowed } from './external/model';
 import { clearCachedLists } from './diary/cache';
 import { AppShell } from './layout/AppShell';
@@ -159,6 +159,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   const [me, setMe] = useState<(Me & { hoTen: string }) | null>(null);
   // M8-7: đã hỏi xong máy chủ "tôi là ai" chưa — trang dự án, trang hợp đồng chờ biết rồi mới chọn bản đầy đủ hay bản rút gọn.
   const [meKnown, setMeKnown] = useState(false);
+  // KT-VT-10 (issue #53): tải "tôi là ai" lỗi (503, mất mạng) thì ghi nhận riêng, không coi như đã biết quyền; nút "Thử lại" tăng số này.
+  const [meFailed, setMeFailed] = useState(false);
+  const [meAttempt, setMeAttempt] = useState(0);
   const route = useRoute();
   const external = me?.taiKhoanNgoai === true;
   // M26-2: địa chỉ trống thì chờ biết trang đầu rồi mới vẽ, để người nội bộ không thấy chớp danh sách dự án.
@@ -177,12 +180,16 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   useEffect(() => {
     if (!loggedIn || setupOnly) return;
     setMeKnown(false);
+    setMeFailed(false);
     api
       .get<Me & { hoTen: string }>('/toi')
       .then(setMe)
-      .catch(() => setMe(null))
+      .catch(() => {
+        setMe(null);
+        setMeFailed(true);
+      })
       .finally(() => setMeKnown(true));
-  }, [loggedIn, setupOnly]);
+  }, [loggedIn, setupOnly, meAttempt]);
 
   // M26-2 (docs/58 mục C.1): sau đăng nhập, địa chỉ trống thì người nội bộ vào trang đầu đã lưu (mặc định Hôm nay).
   // Tài khoản ngoài giữ trang dự án rút gọn. Không đọc được trang đầu thì vẫn vào Hôm nay.
@@ -264,7 +271,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   const blocked = meKnown && external && !externalPageAllowed(route.page, me);
   // KT-VT-9 (issue #53): trang lập mở thẳng khi thiếu quyền lập ở dự án đó thì không vẽ biểu mẫu.
   const createDenied = meKnown && !blocked ? createPageDenial(route, me) : null;
-  const page = waiting || blocked || createDenied ? null : route.page;
+  // KT-VT-10 (issue #53): tải quyền lỗi thì không vẽ trang lập (chưa xác nhận được quyền), báo lỗi và cho thử lại.
+  const createUnverified = meKnown && meFailed && !blocked && isCreatePage(route);
+  const page = waiting || blocked || createDenied || createUnverified ? null : route.page;
   const holdLanding = loggedIn && !external && !landingSettled && isBareLanding(window.location.hash);
 
   // GD-1 (docs/60 mục 3): khung bố cục dùng chung — menu trái, thanh trên, thanh dưới trên điện thoại.
@@ -287,6 +296,14 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {blocked && (
         <Notice tone="tin" passive title="Phần này không mở cho tài khoản của bạn">
           Tài khoản của bạn chỉ dùng các mục có ở menu. <a href={href('du-an')}>Về danh sách dự án</a>
+        </Notice>
+      )}
+      {createUnverified && (
+        <Notice tone="loi" title="Chưa kiểm tra được quyền của bạn">
+          Không tải được thông tin tài khoản nên chưa mở trang này.{' '}
+          <Button variant="phu" small onClick={() => setMeAttempt((n) => n + 1)}>
+            Thử lại
+          </Button>
         </Notice>
       )}
       {createDenied && (
