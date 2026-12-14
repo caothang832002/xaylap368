@@ -132,7 +132,8 @@ export function EmptySketch() {
 export function useCountUp(text: string | number, ms = 1100): string | number {
   const raw = String(text);
   const m = /^(\d{1,3}(?:\.\d{3})*|\d+)(,\d+)?(.*)$/.exec(raw);
-  const can = Boolean(m) && import.meta.env.MODE !== 'test' && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  const mode = (import.meta as { env?: { MODE?: string } }).env?.MODE; // viết như brand.ts để tsconfig của bài kiểm thử (không có vite/client) vẫn biên dịch
+  const can = Boolean(m) && mode !== 'test' && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [shown, setShown] = useState<string | null>(can ? '0' : null);
   useEffect(() => {
