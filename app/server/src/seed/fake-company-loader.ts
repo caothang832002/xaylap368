@@ -16,6 +16,7 @@
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import { loadTemplates } from '../config-templates/template-schema.js';
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
+import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procurement.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
@@ -132,6 +133,8 @@ export function companyUnits(data: Json): string[] {
     ...(data.donVi ? ['to-chuc:don-vi'] : []),
     // KT-VT-6 (issue #53): tài khoản kiêm nhiệm (vai trò khác nhau ở dự án khác nhau) cho bộ kiểm thử vai trò. Nối sau cùng.
     ...(multiRoleAccountsOf(data).length > 0 ? ['kiem-nhiem:tai-khoan'] : []),
+    // GL-8a: chuỗi mua hàng đầy đủ (đề xuất → hỏi giá → ba báo giá → chọn → đơn mua → nhập, kiểm nhận → hóa đơn → đánh giá). Nối sau cùng.
+    ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`),
   ];
 }
 
@@ -255,7 +258,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:') || unit.startsWith('chi-thau-phu:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:') || unit.startsWith('chi-thau-phu:') || unit.startsWith('mua-hang:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -339,6 +342,7 @@ class CompanyContext {
     else if (unit.startsWith('vat-lieu:')) return this.materialLots(unit.slice('vat-lieu:'.length));
     else if (unit === 'to-chuc:don-vi') await this.orgUnitsAndEmployees();
     else if (unit === 'kiem-nhiem:tai-khoan') await this.multiRoleAccounts();
+    else if (unit.startsWith('mua-hang:')) return this.procurement(unit.slice('mua-hang:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1675,6 +1679,40 @@ class CompanyContext {
         });
       }
     }
+    return 'XONG';
+  }
+
+  /**
+   * GL-8a (docs/59): chuỗi mua hàng đầy đủ của một dự án có kho công trình và nhật ký — xem `fake-company-procurement.ts`.
+   * Dấu hiệu đã làm: dự án đã có yêu cầu báo giá nào thì coi là dở dang, không làm lại.
+   */
+  private async procurement(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const project = await this.projectByCode(code);
+    if (!project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const siteStoreId = await this.warehouseId(this.data.kho.find((k: Json) => k.duAn === code).ma);
+    if (!siteStoreId) throw new Error(`Dự án ${code}: chưa có kho công trình (phần van-hanh chưa nạp).`);
+    const purchasing = await this.token(this.username(this.actor('PHONG_VAT_TU', code)));
+    if (((await this.call(purchasing, 'GET', `/du-an/${project.id}/yeu-cau-bao-gia`)) as unknown[]).length > 0) return 'DANG_DO';
+    const index = supplierProjects(this.data).findIndex((x: Json) => x.ma === code);
+    const trade = PROCUREMENT_TRADES[index % PROCUREMENT_TRADES.length]!;
+    const ids = new Map(((await this.call(this.admin, 'GET', '/vat-tu?tatCa=1')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    const materials = (this.data.vatTu as Json[]).filter((m) => trade.nhom.includes(m.nhom)).slice(0, 3)
+      .map((m) => ({ id: ids.get(`${m.ma}${this.sfx}`)!, ten: m.ten as string, gia: BigInt(PRICE_OF_GROUP[m.nhom] ?? 100_000) }));
+    const listed = (await this.call(purchasing, 'GET', '/nha-cung-cap')) as { id: string; ma: string }[];
+    const suppliers = (this.data.doiTac as Json[])
+      .filter((x) => [x.vaiTro].flat().includes('NHA_CUNG_CAP') && trade.nhaCungCap.some((k) => String(x.ten).includes(k)))
+      .map((x) => ({ id: listed.find((r) => r.ma === `${x.ma}${this.sfx}`)?.id, ten: x.ten as string }))
+      .filter((x): x is { id: string; ten: string } => Boolean(x.id)).slice(0, 3);
+    if (materials.length < 2 || suppliers.length < 3) throw new Error(`Dự án ${code}: thiếu vật tư hoặc nhà cung cấp giả lập cho ngành hàng ${trade.nhaCungCap.join(', ')}.`);
+    const keeperUser = this.data.nguoiDung.find((u: Json) => u.vaiTro === 'THU_KHO' && u.duAn.includes(code));
+    await loadProjectProcurement(this.api, {
+      manager: await this.token(this.username(this.actor('CHI_HUY_TRUONG', code))),
+      director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))),
+      purchasing,
+      keeper: keeperUser ? await this.token(this.username(keeperUser)) : this.admin,
+      accountant: await this.token(this.username(this.actor('KE_TOAN', code))),
+      chief: await this.token(this.username(this.actor('KE_TOAN_TRUONG', code))),
+    }, { code, index, projectId: project.id, siteStoreId, today: isoDay(this.opts.today), materials, suppliers, trade, sfx: this.sfx, addDays });
     return 'XONG';
   }
 

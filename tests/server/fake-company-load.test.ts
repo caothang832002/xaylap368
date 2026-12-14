@@ -4,6 +4,7 @@
 // - lần chạy nào cũng tiến ít nhất một phần, hết giờ thì không bắt đầu phần mới;
 // - phần dự án bị ngắt giữa chừng không nạp lại (ghi "dở dang").
 // Bài này kiểm cơ chế nạp và khung; phần vận hành GL-4, GL-4b, GL-4c (chấm công, ca máy, nhiên liệu, bảo dưỡng, sửa chữa), GL-4d (kho); tiền là việc GL-5.
+import { PROCUREMENT_REQUISITION_NOTES } from '../../app/server/src/seed/fake-company-procurement.js';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -67,8 +68,9 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     expect(units.slice(after, after + closedSubs.length)).toEqual(closedSubs);
     // GY-0002b: cây đơn vị và nhân viên giả lập thuộc đơn vị, nối sau cùng.
     // KT-VT-6: tài khoản kiêm nhiệm (vai trò khác nhau ở các dự án) nối sau cùng.
-    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
-    expect(units).toHaveLength(after + closedSubs.length + 2);
+    // GL-8a: chuỗi mua hàng có báo giá của dự án có kho công trình và nhật ký, nối sau cùng.
+    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan', ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`)]);
+    expect(units).toHaveLength(after + closedSubs.length + 2 + supplierProjects(data).length);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -405,7 +407,8 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
       const posted = issues.filter((v) => v.status === 'DA_GHI_SO');
       const drafts = issues.filter((v) => v.status === 'NHAP');
       const confirmed = await db.siteDiary.count({ where: { projectId: project.id, status: 'DA_XAC_NHAN' } });
-      const requisitions = await db.materialRequisition.findMany({ where: { projectId: project.id } });
+      // Chỉ xét đề xuất, đơn mua của phần GL-4d; chuỗi mua hàng có báo giá GL-8a (nối sau cùng) có bài riêng.
+      const requisitions = await db.materialRequisition.findMany({ where: { projectId: project.id, OR: [{ note: null }, { note: { notIn: [...PROCUREMENT_REQUISITION_NOTES] } }] } });
       // "Chặn chờ giải trình": một phiếu xuất nháp vượt ngưỡng cần duyệt, có giải trình, chưa duyệt — thủ kho không ghi sổ được.
       if (p.kichBan?.vuotDinhMuc === 'CHAN_CHO_GIAI_TRINH') {
         expect(drafts).toHaveLength(1);
@@ -424,7 +427,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
       const approved = requisitions.filter((r) => r.status === 'DA_DUYET');
       expect(approved).toHaveLength(1);
       expect(approved[0].decidedById).not.toBe(approved[0].createdById);
-      const orders = await db.purchaseOrder.findMany({ where: { projectId: project.id } });
+      const orders = await db.purchaseOrder.findMany({ where: { projectId: project.id, quotationAwardId: null } });
       expect(orders).toHaveLength(1);
       expect(orders[0].status).toBe('DA_DUYET');
       expect(vouchers.some((v) => v.kind === 'PHIEU_NHAP' && v.purchaseOrderId === orders[0].id && v.status === 'DA_GHI_SO')).toBe(true);
@@ -558,7 +561,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     // KT-VT-6: phần tài khoản kiêm nhiệm (nối sau cùng) chạy lại xong ngay, không tạo trùng.
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan', 'to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:') || u.startsWith('mua-hang:')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);
