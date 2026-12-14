@@ -118,13 +118,15 @@ export const PROJECT_UNIT_PREFIXES = [
   'tai-chinh:', // GL-8e
 ] as const;
 
+/** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:'] as const;
+
 /**
- * Các phần nạp từ đợt GL-8 trở đi (nối sau phần tài khoản kiêm nhiệm KT-VT-6). Bài kiểm thử dùng hàm này thay cho danh sách viết cứng,
- * để thêm đợt dữ liệu mới không phải sửa lại thứ tự ở nhiều bài kiểm thử.
+ * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
+ * thứ tự ở nhiều bài kiểm thử; bài kiểm thử phần cũ dùng để đánh dấu các phần này đã nạp (bỏ qua).
  */
 export function lateUnits(units: readonly string[]): string[] {
-  const k = units.indexOf('kiem-nhiem:tai-khoan');
-  return k < 0 ? [] : units.slice(k + 1);
+  return units.filter((u) => LATE_UNIT_PREFIXES.some((x) => u.startsWith(x)));
 }
 
 export function companyUnits(data: Json): string[] {
