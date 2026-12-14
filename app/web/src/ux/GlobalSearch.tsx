@@ -5,7 +5,8 @@ import { api } from '../api';
 import { href } from '../router';
 import type { MenuItem } from '../layout/menu';
 import { appendSpoken, VoiceButton } from '../diary/voice';
-import { commandHit, exactProject, filterRows, menuHits, projectHits, type ProjectHit, type SearchHit } from './search';
+import type { Me } from '../components/common';
+import { commandHit, deniedCommand, exactProject, filterRows, menuHits, projectHits, type ProjectHit, type SearchHit } from './search';
 
 const KIND_LABEL: Record<SearchHit['kind'], string> = {
   'du-an': 'Dự án',
@@ -17,7 +18,7 @@ const KIND_LABEL: Record<SearchHit['kind'], string> = {
   'vat-tu': 'Vật tư',
 };
 
-export function GlobalSearch({ projects, projectId, items, go }: { projects: ProjectHit[]; projectId: string | null; items: MenuItem[]; go: (path: string) => void }) {
+export function GlobalSearch({ projects, projectId, items, go, me = null }: { projects: ProjectHit[]; projectId: string | null; items: MenuItem[]; go: (path: string) => void; me?: Me | null }) {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -35,11 +36,13 @@ export function GlobalSearch({ projects, projectId, items, go }: { projects: Pro
     event.preventDefault();
     const text = query.trim();
     if (!text) return;
-    const command = commandHit(text, projectId);
+    const command = commandHit(text, projectId, me);
     if (command) {
       open(command.path);
       return;
     }
+    // Issue #53: lệnh lập thiếu quyền ở dự án đang chọn thì không mở trang lập, báo rõ và vẫn tìm như thường.
+    const denied = deniedCommand(text, projectId, me);
     const exact = exactProject(text, projects);
     if (exact) {
       open(`du-an/${exact.id}`);
@@ -48,7 +51,8 @@ export function GlobalSearch({ projects, projectId, items, go }: { projects: Pro
     const generation = ++searchGen.current;
     const local = [...projectHits(text, projects), ...menuHits(text, items, projectId)];
     setHits(local);
-    setNote(local.length === 0 ? 'Không tìm thấy dự án.' : null);
+    const deniedNote = denied ? `Bạn không có quyền "${denied}" ở dự án đang chọn.` : null;
+    setNote(deniedNote ?? (local.length === 0 ? 'Không tìm thấy dự án.' : null));
     const encoded = encodeURIComponent(text);
     const jobs: Promise<SearchHit[]>[] = [
       api.get<unknown>(`/nhan-vien?q=${encoded}`).then((body) => filterRows(body, text, 'nguoi', (row) => (typeof row.id === 'string' ? `nhan-su/${row.id}` : null))).catch(() => []),
@@ -65,7 +69,7 @@ export function GlobalSearch({ projects, projectId, items, go }: { projects: Pro
       const remote = groups.flat();
       const merged = [...local, ...remote].filter((hit, index, all) => all.findIndex((row) => row.path === hit.path && row.label === hit.label) === index).slice(0, 8);
       setHits(merged);
-      setNote(merged.length === 0 ? 'Không tìm thấy dự án.' : null);
+      setNote(deniedNote ?? (merged.length === 0 ? 'Không tìm thấy dự án.' : null));
     });
   };
 

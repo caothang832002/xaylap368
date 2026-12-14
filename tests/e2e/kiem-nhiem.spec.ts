@@ -10,7 +10,7 @@ import { test } from './lib/ghi-nhan';
 import { BASE_URL, dangNhapApi, goiApi, nguCanhDaDangNhap } from './lib/phien';
 import { coTaiDuAn } from './lib/quyen';
 import { KIEM_NHIEM } from './lib/tai-khoan';
-import { cauThieuQuyen, choTrang, docMenu, theoDoi } from './lib/trang';
+import { cauThieuQuyen, choTrang, docMenu, thanhDuoi, theoDoi } from './lib/trang';
 
 /** Thẻ việc trên Hôm nay theo vai trò ở dự án đang chọn; null là vai trò không có thẻ riêng. */
 const THE_VIEC: Record<string, string | null> = {
@@ -88,6 +88,25 @@ test.describe('Người kiêm nhiệm nhiều vai trò ở các dự án khác n
             g.bang(`Việc làm nhanh ở ${code}: "Yêu cầu nghiệm thu" đúng quyền`, has('Yêu cầu nghiệm thu'), coTaiDuAn(toi, 'NGHIEM_THU_LAP', p.id));
             g.bang(`Việc làm nhanh ở ${code}: "Đề xuất vật tư" đúng quyền`, has('Đề xuất vật tư'), coTaiDuAn(toi, 'VAT_TU_DE_XUAT', p.id));
             await quick.click();
+          }
+
+          // 3b (KT-VT-7, GPT 14/12): thanh dưới điện thoại theo vai trò ở dự án đang chọn.
+          if (dienThoai) {
+            const bar = await thanhDuoi(page);
+            g.quanSat(`thanhDuoi-${code}`, bar);
+            if (!duocTien) g.ghi(`Thanh dưới ở ${code}: không có Dòng tiền (không có quyền tiền ở dự án này)`, !bar.includes('Dòng tiền'), bar.join(', '));
+            if (r.vaiTro === 'DOI_TRUONG') g.ghi(`Thanh dưới ở ${code}: có Chấm công của đội trưởng`, bar.includes('Chấm công'), bar.join(', '));
+          }
+          // 3c (KT-VT-7): ô tìm chung — gõ "Lập nhật ký" rồi Enter chỉ mở trang lập khi có quyền lập ở dự án đang chọn.
+          if (!dienThoai) {
+            const box = page.getByLabel('Tìm dự án').first();
+            await box.fill('Lập nhật ký');
+            await box.press('Enter');
+            await choTrang(page, 5_000);
+            const moLap = new URL(page.url()).hash.includes('/nhat-ky/lap');
+            g.bang(`Ô tìm ở ${code}: "Lập nhật ký" ${coTaiDuAn(toi, 'NHAT_KY_LAP', p.id) ? 'mở trang lập' : 'không mở trang lập (thiếu quyền)'}`, moLap, coTaiDuAn(toi, 'NHAT_KY_LAP', p.id));
+            await page.goto(`${BASE_URL}/#/hom-nay`);
+            await choTrang(page);
           }
 
           // 4. Mở từng mục menu khi đứng ở dự án này.

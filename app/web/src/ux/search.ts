@@ -1,5 +1,6 @@
 // UX mục A.4: ô tìm chung — dự án, người, hợp đồng, biên bản, vật tư, và tên việc ("lập nhật ký").
 import type { MenuItem } from '../layout/menu';
+import { canDo, type Me } from '../components/common';
 
 export interface ProjectHit {
   id: string;
@@ -18,22 +19,40 @@ export function foldVi(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().trim();
 }
 
-const COMMANDS: { label: string; phrases: string[]; path: (projectId: string | null) => string }[] = [
-  { label: 'Lập nhật ký', phrases: ['lap nhat ky', 'tao nhat ky'], path: (id) => (id ? `du-an/${id}/nhat-ky/lap` : 'du-an') },
+// Issue #53 (GPT 14/12): mỗi lệnh lập ghi quyền cần ở dự án đang chọn; thiếu quyền thì không chuyển tới trang lập.
+const COMMANDS: { label: string; phrases: string[]; path: (projectId: string | null) => string; permission?: string }[] = [
+  { label: 'Lập nhật ký', phrases: ['lap nhat ky', 'tao nhat ky'], path: (id) => (id ? `du-an/${id}/nhat-ky/lap` : 'du-an'), permission: 'NHAT_KY_LAP' },
   // Issue #53: "Yêu cầu nghiệm thu" mở thẻ Yêu cầu nghiệm thu (lập phiếu đề nghị, hẹn ngày); lập biên bản là việc riêng.
-  { label: 'Yêu cầu nghiệm thu', phrases: ['yeu cau nghiem thu', 'de nghi nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/yeu-cau` : 'du-an') },
-  { label: 'Lập biên bản nghiệm thu', phrases: ['lap bien ban nghiem thu', 'bien ban nghiem thu', 'lap nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/lap` : 'du-an') },
-  { label: 'Đề xuất vật tư', phrases: ['de xuat vat tu', 'de xuat vat'], path: (id) => (id ? `du-an/${id}/kho/de-xuat` : 'du-an') },
-  { label: 'Chấm công', phrases: ['cham cong', 'lap cham cong'], path: (id) => (id ? `du-an/${id}/cham-cong/lap` : 'du-an') },
+  { label: 'Yêu cầu nghiệm thu', phrases: ['yeu cau nghiem thu', 'de nghi nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/yeu-cau` : 'du-an'), permission: 'NGHIEM_THU_LAP' },
+  { label: 'Lập biên bản nghiệm thu', phrases: ['lap bien ban nghiem thu', 'bien ban nghiem thu', 'lap nghiem thu'], path: (id) => (id ? `du-an/${id}/nghiem-thu/lap` : 'du-an'), permission: 'NGHIEM_THU_LAP' },
+  { label: 'Đề xuất vật tư', phrases: ['de xuat vat tu', 'de xuat vat'], path: (id) => (id ? `du-an/${id}/kho/de-xuat` : 'du-an'), permission: 'VAT_TU_DE_XUAT' },
+  { label: 'Chấm công', phrases: ['cham cong', 'lap cham cong'], path: (id) => (id ? `du-an/${id}/cham-cong/lap` : 'du-an'), permission: 'CHAM_CONG_LAP' },
   { label: 'Chụp ảnh hiện trường', phrases: ['chup anh', 'anh hien truong'], path: () => 'anh-hien-truong' },
 ];
 
-export function commandHit(query: string, projectId: string | null): SearchHit | null {
+function findCommand(query: string) {
   const folded = foldVi(query);
   if (folded.length < 3) return null;
-  const found = COMMANDS.find((command) => command.phrases.some((phrase) => folded === phrase || folded.includes(phrase)));
-  if (!found) return null;
+  return COMMANDS.find((command) => command.phrases.some((phrase) => folded === phrase || folded.includes(phrase))) ?? null;
+}
+
+/** Lệnh đó có bị chặn với người này ở dự án đang chọn không. Chưa biết người dùng thì không chặn (máy chủ vẫn quyết). */
+function blocked(command: { permission?: string }, projectId: string | null, me: Me | null | undefined): boolean {
+  if (!command.permission || !me) return false;
+  return !canDo(me, command.permission, projectId ?? 'BAT_KY');
+}
+
+/** Lệnh "việc" khớp câu tìm. Truyền `me` thì lệnh thiếu quyền ở dự án đang chọn trả null (xem `deniedCommand`). */
+export function commandHit(query: string, projectId: string | null, me?: Me | null): SearchHit | null {
+  const found = findCommand(query);
+  if (!found || blocked(found, projectId, me)) return null;
   return { kind: 'viec', label: found.label, path: found.path(projectId) };
+}
+
+/** Tên lệnh khớp câu tìm nhưng người này không có quyền ở dự án đang chọn; null nếu không có. */
+export function deniedCommand(query: string, projectId: string | null, me: Me | null | undefined): string | null {
+  const found = findCommand(query);
+  return found && blocked(found, projectId, me) ? found.label : null;
 }
 
 function projectLabel(project: ProjectHit): string {

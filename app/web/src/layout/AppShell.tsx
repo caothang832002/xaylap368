@@ -13,7 +13,7 @@ import { mobileBarItems, projectOfRoute, roleText, visibleMenu, type MenuItem } 
 import { GlobalSearch } from '../ux/GlobalSearch';
 import { Onboarding, openOnboarding } from '../ux/Onboarding';
 import { GLOSSARY } from '../ux/glossary';
-import { primaryMenu, ROLE_MOBILE_IDS, roleFamily } from '../ux/role-menu';
+import { primaryMenu, ROLE_MOBILE_IDS, roleFamilyAt } from '../ux/role-menu';
 import { Dialog } from '../components/ui';
 import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
@@ -145,7 +145,9 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   }, [largeText]);
 
   const catalog = visibleMenu(me, projectId);
-  const family = roleFamily(me);
+  // Issue #53 (GPT 14/12): nhóm vai trò theo dự án đang chọn — người kiêm nhiệm đứng ở dự án làm đội trưởng thì menu ngắn, thanh dưới
+  // theo đội trưởng, không theo kế toán ở dự án khác.
+  const family = roleFamilyAt(me, projectId);
   const flat = catalog.flatMap((group) => group.items);
   const primary = family ? primaryMenu(family, flat) : null;
   const groups = primary && !showAll ? [{ title: 'Việc của bạn', items: primary }] : catalog;
@@ -304,7 +306,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
               <HealthDot mau={lights.get(projectId)!.tong.mau} compact label="Sức khỏe dự án đang chọn" />
             </a>
           )}
-          <GlobalSearch projects={projects} projectId={projectId} items={items} go={go} />
+          <GlobalSearch projects={projects} projectId={projectId} items={items} go={go} me={me} />
           {!external && (
             <div className="bo-cuc-bieu-tuong">
               {/* M22-5 (docs/55 mục 6.2): trợ lý — máy tính mở ngăn bên phải, điện thoại sang trang #/tro-ly. */}
