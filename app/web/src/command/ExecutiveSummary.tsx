@@ -4,7 +4,7 @@
 // ngưỡng. "Chậm tiến độ" và "Cần chú ý" là đèn tiến độ đỏ, vàng do máy chủ tính theo ngưỡng 368 cấu hình (GD-15, `denSucKhoeDuAn`);
 // ô "An toàn" đếm dự án có đèn an toàn vàng hoặc đỏ. Giao diện chỉ đếm, lọc và xếp các dòng máy chủ đã trả. Số người xem không được xem thì hiện "không được xem".
 // Không có quyền xem Tổng quan (403) thì khối này ẩn, phần còn lại của trang Điều hành giữ nguyên.
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { ApiError, api } from '../api';
 import { useLoad } from '../components/common';
@@ -83,20 +83,51 @@ function money(value: string | null | undefined): { text: string; title?: string
   return { text: formatCompactMoney(value), title: formatFullMoney(value) };
 }
 
+// BẢN THỬ unslop (nhánh thu-giao-dien-unslop): cầu dây văng vẽ như nét mực trên bản vẽ thi công, tự vẽ dần khi mở trang.
+// Mỗi nét có pathLength = 1 để CSS chạy nét vẽ; --i là thứ tự vẽ.
 function Bridge() {
+  // Mỗi đoạn thẳng là một <path> riêng (pathLength = 1) để nét vẽ chạy đúng từ đầu đến cuối.
+  const strokes = (d: string, i: number, cls?: string) =>
+    d.split('M').filter(Boolean).map((seg, k) => <path key={`${i}-${k}-${seg}`} className={cls} d={`M${seg.trim()}`} pathLength={1} style={{ '--i': i } as CSSProperties} />);
+  const fan = (x: number, top: number, dir: 1 | -1, reach: number, deck: (x: number) => number) =>
+    [0, 1, 2, 3, 4, 5].map((k) => { const end = x + dir * (6 - k) * reach; return `M${x} ${top + 8 + k * 9} L${end} ${deck(end)}`; }).join(' ');
+  const deck = (x: number) => 138 - (x - 40) * 0.02;
   return (
-    <svg className="dh-cau" viewBox="0 0 520 160" aria-hidden="true" preserveAspectRatio="xMaxYMax slice">
-      <circle cx="430" cy="42" r="26" className="dh-cau-mat-troi" />
-      <path d="M150 160 L250 78 L330 120 L400 70 L520 130 L520 160 Z" className="dh-cau-nui" />
-      <path d="M60 160 L170 104 L260 140 L340 110 L520 150 L520 160 Z" className="dh-cau-nui-gan" />
-      <g className="dh-cau-day">
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => <path key={`a${i}`} d={`M300 ${22 + i * 9} L${300 - (7 - i) * 22} 118`} />)}
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => <path key={`b${i}`} d={`M300 ${22 + i * 9} L${300 + (7 - i) * 22} 110`} />)}
+    <svg className="dh-cau" viewBox="0 0 640 200" aria-hidden="true" preserveAspectRatio="xMaxYMax meet">
+      <defs>
+        <filter id="dh-net-tay" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" />
+        </filter>
+      </defs>
+      <circle cx="560" cy="40" r="20" className="dh-cau-mat-troi" />
+      <g className="dh-cau-net" filter="url(#dh-net-tay)">
+        {strokes('M70 132 C150 96 196 92 250 112 S344 84 404 100 S520 112 640 88', 0, 'dh-net-mo')}
+        {strokes(`M40 ${deck(40)} L640 ${deck(640)} M40 ${deck(40) + 6} L640 ${deck(640) + 6}`, 1)}
+        {strokes('M214 22 L208 176 M226 22 L232 176 M211 70 L229 70 M212 100 L228 100', 2)}
+        {strokes('M446 18 L440 172 M458 18 L464 172 M443 66 L461 66 M444 96 L460 96', 2)}
+        {strokes(fan(220, 22, -1, 25, deck), 3)}
+        {strokes(fan(220, 22, 1, 17, deck), 3.4)}
+        {strokes(fan(452, 18, -1, 17, deck), 4)}
+        {strokes(fan(452, 18, 1, 25, deck), 4.4)}
+        {strokes('M100 144 L100 178 M108 144 L108 178 M332 140 L332 178 M340 140 L340 178 M578 134 L578 178 M586 134 L586 178', 5)}
+        {strokes('M50 186 q14 -6 28 0 t28 0 t28 0 M250 190 q14 -6 28 0 t28 0 t28 0 t28 0 M470 186 q14 -6 28 0 t28 0 t28 0', 6, 'dh-net-mo')}
+        {/* Đường ghi kích thước nhịp chính: nét đặc trưng của bản vẽ, dùng lại ở tiêu đề trang và thước tiến độ. */}
+        {strokes('M220 160 L452 160 M220 153 L220 167 M452 153 L452 167 M215 165 L225 155 M447 165 L457 155', 7, 'dh-net-kich-thuoc')}
       </g>
-      <path d="M296 14 h8 l4 132 h-16 z" className="dh-cau-tru" />
-      <path d="M90 126 L520 104 L520 114 L90 134 Z" className="dh-cau-mat" />
-      <path d="M190 131 v29 h10 v-29 z M420 112 v48 h12 v-48 z" className="dh-cau-tru" />
     </svg>
+  );
+}
+
+/** BẢN THỬ unslop: thước tiến độ — vạch đầy là thực tế, vạch đứng là kế hoạch. Chỉ là hình minh họa cho hai con số bên cạnh. */
+function ProgressRuler({ actualBp, planBp }: { actualBp: number | null; planBp: number | null }) {
+  if (actualBp === null || planBp === null) return <span className="dh-thuoc dh-thuoc-trong" aria-hidden="true" />;
+  const pct = (bp: number) => `${Math.max(0, Math.min(100, bp / 100))}%`;
+  return (
+    <span className="dh-thuoc" aria-hidden="true" style={{ '--tt': pct(actualBp), '--kh': pct(planBp) } as CSSProperties}>
+      <span className="dh-thuoc-day" />
+      <span className="dh-thuoc-ke-hoach" />
+    </span>
   );
 }
 
@@ -194,7 +225,7 @@ export function ExecutiveSummary() {
                 <li key={p.duAnId}>
                   <a href={href(`du-an/${p.duAnId}`)}>
                     <span className="dh-ten"><strong>{p.ten}</strong><span className="ui-chu-phu ui-chu-nho">{p.ma}</span></span>
-                    <span className="dh-tien-do">{progressCell(p)}</span>
+                    <span className="dh-tien-do"><ProgressRuler actualBp={p.tienDoThucTePhanVan ?? null} planBp={p.tienDoKeHoachPhanVan ?? null} />{progressCell(p)}</span>
                     <StatusBadge tone={red ? 'loi' : 'cho'}>{!p.den ? 'Dưới kế hoạch' : red ? 'Chậm tiến độ' : 'Cần chú ý'}</StatusBadge>
                     <ChevronRight aria-hidden="true" size={18} />
                   </a>

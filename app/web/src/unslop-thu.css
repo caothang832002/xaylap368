@@ -1,0 +1,469 @@
+/* BẢN THỬ (nhánh thu-giao-dien-unslop, 14/12/2026). Làm theo quy trình của skill "unslop" của Damir Sokolovsky (@heydamir),
+   giấy phép CC BY 4.0 — https://github.com/heydamir/unslop. Giữ dòng ghi công này trong mọi bản sao.
+   Hướng thiết kế (năm dòng của skill):
+   - Sản phẩm: phần mềm điều hành công trình cầu đường của Xây lắp 368, cho ban giám đốc và chỉ huy công trường.
+   - Tính cách: vững, đo đạc chính xác, có hơi tay người vẽ.
+   - Thế giới: bản vẽ thi công, giấy can, mực xanh đậm, sổ nhật ký công trường.
+   - Khoảnh khắc: (1) cây cầu dây văng tự vẽ bằng nét mực ở đầu trang Điều hành; (2) thước tiến độ của từng dự án.
+   - Nét riêng: đường ghi kích thước (vạch ngang có hai gạch đầu mút) dưới tiêu đề trang và trên thước tiến độ.
+   Giữ nguyên nội dung, thứ tự, đường dẫn, quyền, tông xanh lá. Bỏ dòng import trong main.tsx là về giao diện cũ. */
+
+:root {
+  --us-cong: cubic-bezier(0.22, 1, 0.36, 1);
+  --us-nhanh: 140ms;
+  --us-vao: 520ms;
+  --phong-tieu-de: 'Fraunces Variable', 'Be Vietnam Pro', Georgia, serif;
+
+  --nen: #f4f2ec;
+  --be-mat: #fffefb;
+  --be-mat-phu: #f0ede4;
+  --vien: #e2ded2;
+  --vien-dam: #c9c4b4;
+  --chu: #18231f;
+  --chu-phu: #55605b;
+
+  --bo-goc: 9px;
+  --bo-goc-lon: 14px;
+  --bo-goc-menu: 9px;
+  --bong-nhe: 0 1px 2px rgba(24, 35, 31, 0.05);
+  --bong-vua: 0 2px 6px rgba(24, 35, 31, 0.07), 0 10px 24px rgba(24, 35, 31, 0.06);
+  --bong-menu-chon: none;
+  --vang-sang-chinh: none;
+  --co-tieu-de-1: 34px;
+  --co-tieu-de-2: 19px;
+  --co-so-lieu: 30px;
+}
+
+/* ---------------------------------------------------------------- Chữ: tiêu đề lớn và con số lớn dùng chữ có chân */
+h1,
+.ui-the-dau h2,
+.dh-so-lon strong,
+.dh-o strong,
+.tq-dau-so,
+.ui-so-lieu-gia-tri {
+  font-family: var(--phong-tieu-de);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+main h1,
+.bo-cuc-noi-dung h1,
+.ui-dau-trang h1 {
+  font-weight: 480;
+}
+
+h1 {
+  position: relative;
+  display: block;
+  width: fit-content;
+  line-height: 1.15;
+  padding-bottom: 14px;
+  margin-bottom: var(--kc-3);
+}
+
+.dh-so-lon strong,
+.dh-o strong,
+.ui-so-lieu-gia-tri,
+.dh-tien-do {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.dh-so-lon strong {
+  font-size: clamp(28px, 2.9vw, 42px);
+  font-weight: 450;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* Nét riêng: đường ghi kích thước dưới tiêu đề trang, tự kéo ra từ trái. */
+h1::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  width: min(100%, 220px);
+  height: 9px;
+  background:
+    linear-gradient(var(--mau-chinh), var(--mau-chinh)) left center / 1.5px 9px no-repeat,
+    linear-gradient(var(--mau-chinh), var(--mau-chinh)) right center / 1.5px 9px no-repeat,
+    linear-gradient(var(--mau-chinh), var(--mau-chinh)) center / 100% 1.5px no-repeat;
+  transform-origin: left center;
+  animation: us-keo 700ms var(--us-cong) 120ms both;
+}
+
+.dang-nhap-khung h1::after,
+.ui-hop-thoai h1::after {
+  display: none;
+}
+
+.bo-cuc-menu-tieu-de,
+.ui-bang thead th {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+}
+
+.bo-cuc-menu-tieu-de {
+  font-size: var(--co-chu-nho);
+}
+
+/* ---------------------------------------------------------------- Nút: góc 9px, nhấn thì lún nhẹ */
+.ui-nut {
+  border-radius: var(--bo-goc);
+  box-shadow: none;
+  transition: background-color var(--us-nhanh) var(--us-cong), border-color var(--us-nhanh) var(--us-cong), color var(--us-nhanh) var(--us-cong), transform var(--us-nhanh) var(--us-cong);
+}
+
+.ui-nut-chinh,
+.ui-nut-chinh:hover:not(:disabled) {
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+}
+
+.ui-nut-chinh:hover:not(:disabled),
+.ui-nut-phu:hover:not(:disabled) {
+  transform: none;
+}
+
+.ui-nut:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ui-nut:focus-visible,
+.bo-cuc-menu-muc:focus-visible,
+.ui-the-chon a:focus-visible {
+  outline: 2px solid var(--mau-chinh);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- Thẻ và ô chỉ số */
+.ui-the,
+.ui-so-lieu,
+.dh-hang {
+  box-shadow: var(--bong-nhe);
+}
+
+.ui-so-lieu {
+  border-left: 1px solid var(--vien);
+}
+
+.ui-so-lieu .ui-so-lieu-bieu-tuong,
+span.ui-so-lieu-bieu-tuong,
+.tq-dau-bieu-tuong {
+  display: none;
+}
+
+.tq-dau-so {
+  font-size: var(--co-so-lieu);
+  font-variant-numeric: tabular-nums lining-nums;
+  animation: us-so 720ms var(--us-cong) 160ms both;
+}
+
+.tq-dau {
+  animation: us-vao var(--us-vao) var(--us-cong) both;
+}
+
+.tq-dau:nth-child(2) { animation-delay: 60ms; }
+.tq-dau:nth-child(3) { animation-delay: 120ms; }
+.tq-dau:nth-child(4) { animation-delay: 180ms; }
+
+a.ui-the:hover,
+.ui-the-nhanh:hover {
+  transform: none;
+  border-color: var(--vien-dam);
+  box-shadow: var(--bong-vua);
+}
+
+.ui-hop-thoai-nen {
+  backdrop-filter: none;
+}
+
+/* Vào trang: nội dung hiện dần và nhích lên, từng khối cách nhau một nhịp. Chỉ một lần khi khối xuất hiện. */
+.bo-cuc-noi-dung > * {
+  animation: none;
+}
+
+.bo-cuc-noi-dung .ui-the,
+.bo-cuc-noi-dung .ui-so-lieu,
+.bo-cuc-noi-dung .dh-dai,
+.bo-cuc-noi-dung .dh-hang {
+  animation: us-vao var(--us-vao) var(--us-cong) both;
+}
+
+.bo-cuc-noi-dung .ui-so-lieu:nth-child(2),
+.bo-cuc-noi-dung .ui-the:nth-of-type(2) {
+  animation-delay: 60ms;
+}
+
+.bo-cuc-noi-dung .ui-so-lieu:nth-child(3),
+.bo-cuc-noi-dung .ui-the:nth-of-type(3) {
+  animation-delay: 120ms;
+}
+
+.bo-cuc-noi-dung .ui-so-lieu:nth-child(4),
+.bo-cuc-noi-dung .ui-the:nth-of-type(4) {
+  animation-delay: 180ms;
+}
+
+/* Con số lớn trồi lên từ dưới, như vừa được ghi vào sổ. */
+.dh-so-lon strong,
+.dh-o strong,
+.ui-so-lieu-gia-tri {
+  animation: us-so 720ms var(--us-cong) 160ms both;
+}
+
+.dh-so-lon:nth-child(2) strong,
+.dh-o:nth-child(2) strong {
+  animation-delay: 230ms;
+}
+
+.dh-so-lon:nth-child(3) strong,
+.dh-o:nth-child(3) strong {
+  animation-delay: 300ms;
+}
+
+.dh-o:nth-child(4) strong {
+  animation-delay: 370ms;
+}
+
+.dh-o:nth-child(5) strong {
+  animation-delay: 440ms;
+}
+
+/* ---------------------------------------------------------------- Khoảnh khắc 1: đầu trang Điều hành như một tờ bản vẽ */
+.dh-dai {
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 0.8fr)) minmax(0, 2.2fr);
+  min-height: 228px;
+  align-items: start;
+  padding: var(--kc-6) var(--khung-dem);
+  border-color: var(--vien-dam);
+  background-color: var(--be-mat);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--mau-chinh) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--mau-chinh) 7%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dh-cau {
+  width: 50%;
+  height: 100%;
+}
+
+.dh-cau-net path {
+  fill: none;
+  stroke: var(--mau-chinh-dam);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: us-ve 1100ms var(--us-cong) both;
+  animation-delay: calc(var(--i, 0) * 170ms + 200ms);
+}
+
+.dh-cau-net path.dh-net-mo {
+  stroke: var(--mau-chinh-sang);
+  stroke-width: 1.1;
+  opacity: 0.55;
+}
+
+.dh-cau-net path.dh-net-kich-thuoc {
+  stroke: var(--mau-nhan);
+  stroke-width: 1.4;
+}
+
+.dh-cau-mat-troi {
+  fill: var(--mau-nhan);
+  animation: us-moc 1400ms var(--us-cong) 300ms both;
+}
+
+/* ---------------------------------------------------------------- Khoảnh khắc 2: thước tiến độ từng dự án */
+.dh-bang a {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.5fr) auto 18px;
+  transition: background-color var(--us-nhanh) var(--us-cong);
+}
+
+.dh-bang a > svg {
+  transition: transform var(--us-nhanh) var(--us-cong);
+}
+
+.dh-bang a:hover > svg {
+  transform: translateX(3px);
+}
+
+.dh-tien-do {
+  display: block;
+  white-space: normal;
+}
+
+.dh-thuoc {
+  position: relative;
+  display: block;
+  height: 10px;
+  margin-bottom: 8px;
+  background:
+    repeating-linear-gradient(to right, var(--vien-dam) 0 1px, transparent 1px 10%) left bottom / 100% 5px no-repeat,
+    linear-gradient(var(--vien-dam), var(--vien-dam)) left bottom / 100% 1px no-repeat;
+}
+
+.dh-thuoc-trong {
+  opacity: 0.4;
+}
+
+.dh-thuoc-day {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--tt);
+  height: 4px;
+  background: var(--mau-chinh);
+  transform-origin: left center;
+  animation: us-keo 900ms var(--us-cong) 500ms both;
+}
+
+.dh-thuoc-ke-hoach {
+  position: absolute;
+  left: var(--kh);
+  bottom: 0;
+  width: 1.5px;
+  height: 10px;
+  background: var(--mau-nhan);
+  animation: us-hien 400ms var(--us-cong) 1100ms both;
+}
+
+/* ---------------------------------------------------------------- Thanh trái: mục đang chọn có vạch mốc màu cam ở mép */
+.bo-cuc-menu-muc {
+  position: relative;
+  min-height: 38px;
+  transition: background-color var(--us-nhanh) var(--us-cong), color var(--us-nhanh) var(--us-cong);
+}
+
+.bo-cuc-menu-muc.active,
+a.bo-cuc-menu-muc.active:hover {
+  box-shadow: none;
+}
+
+.bo-cuc-menu-muc.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--mau-nhan);
+  transform-origin: center;
+  animation: us-moc-doc 360ms var(--us-cong) both;
+}
+
+.bo-cuc-menu-muc svg {
+  transition: transform var(--us-nhanh) var(--us-cong);
+}
+
+a.bo-cuc-menu-muc:hover svg {
+  transform: translateX(2px);
+}
+
+/* ---------------------------------------------------------------- Thẻ chọn (tab) */
+.ui-the-chon a {
+  border-bottom-width: 2px;
+  transition: color var(--us-nhanh) var(--us-cong), border-color var(--us-nhanh) var(--us-cong);
+}
+
+/* ---------------------------------------------------------------- Trang đăng nhập: tranh cầu tự vẽ */
+.dang-nhap-khau-hieu {
+  font-family: var(--phong-tieu-de);
+  animation: us-vao 800ms var(--us-cong) 500ms both;
+}
+
+.dang-nhap-khung form,
+.dang-nhap-khung .ui-nut,
+.dang-nhap-ban-thu {
+  border-radius: var(--bo-goc);
+}
+
+.dang-nhap-khung {
+  animation: us-vao 600ms var(--us-cong) 150ms both;
+}
+
+/* ---------------------------------------------------------------- Khung chuyển động */
+@keyframes us-vao {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes us-so {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(-10% 0 -10% 0);
+  }
+}
+
+@keyframes us-keo {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes us-moc-doc {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes us-hien {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes us-ve {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes us-moc {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@media (max-width: 900px) {
+  .dh-dai {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 0;
+    padding: var(--kc-4) var(--kc-4) 120px;
+  }
+
+  .dh-cau {
+    width: 100%;
+    height: 120px;
+  }
+
+  .dh-bang a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :root {
+    --co-tieu-de-1: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
