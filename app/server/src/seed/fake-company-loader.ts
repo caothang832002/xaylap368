@@ -19,6 +19,7 @@ import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procurement.js';
 import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
 import { loadProjectSiteOps, loadSiteOpsCompany, SITE_OPS_COMPANY_UNIT } from './fake-company-site-ops.js';
+import { loadCompanyOffice, loadProjectOffice, OFFICE_KPI_CODES, officeKpiCode, type OfficeContext, type OfficeUser } from './fake-company-office.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
@@ -107,6 +108,7 @@ export const PROJECT_UNIT_PREFIXES = [
   'mua-hang:', // GL-8a
   'anh:', // GL-8b
   'cong-truong:', // GL-8c
+  'van-phong:', // GL-8d
 ] as const;
 
 /**
@@ -162,6 +164,8 @@ export function companyUnits(data: Json): string[] {
     ...moneyProjects(data).map((p: Json) => `anh:${p.ma}`),
     // GL-8c: công trường — an toàn, chất lượng, vận chuyển, trạm trộn, môi trường (danh mục toàn công ty trước). Nối sau cùng.
     SITE_OPS_COMPANY_UNIT, ...moneyProjects(data).map((p: Json) => `cong-truong:${p.ma}`),
+    // GL-8d: phần văn phòng (nhân sự, chỉ tiêu, biểu mẫu, văn thư, họp) toàn công ty, rồi từng dự án có phần tiền. Nối sau cùng.
+    ...(moneyProjects(data).length > 0 ? ['van-phong:cong-ty', ...moneyProjects(data).map((p: Json) => `van-phong:${p.ma}`)] : []),
   ];
 }
 
@@ -372,6 +376,7 @@ class CompanyContext {
     else if (unit.startsWith('mua-hang:')) return this.procurement(unit.slice('mua-hang:'.length));
     else if (unit.startsWith('anh:')) return this.media(unit.slice('anh:'.length));
     else if (unit.startsWith('cong-truong:')) return this.siteOps(unit.slice('cong-truong:'.length));
+    else if (unit.startsWith('van-phong:')) return this.office(unit.slice('van-phong:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1794,6 +1799,42 @@ class CompanyContext {
       manager: await this.token(this.username(this.actor('CHI_HUY_TRUONG', code))),
       director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))),
     }, { code, index: moneyProjects(this.data).findIndex((x: Json) => x.ma === code), projectId: project.id, today, sfx: this.sfx, data: this.data, addDays });
+   * GL-8d (docs/59): phần văn phòng — xem `fake-company-office.ts`. Dấu hiệu đã làm: toàn công ty — đã có chỉ tiêu GL-8d; dự án — đã
+   * có phiếu hỏi đáp kỹ thuật nào (coi là dở dang, không làm lại).
+   */
+  private async office(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const userIds = new Map(((await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string }[]).map((u) => [u.username, u.id]));
+    const user = async (tenDangNhap: string): Promise<OfficeUser> => {
+      const username = `${tenDangNhap}${this.sfx}`;
+      const id = userIds.get(username);
+      if (!id) throw new Error(`Tài khoản giả lập ${username} chưa có.`);
+      return { id, username, token: () => this.token(username) };
+    };
+    const ctx: OfficeContext = {
+      api: this.api, today: isoDay(this.opts.today), sfx: this.sfx, data: this.data, user, admin: this.admin, addDays,
+      actor: (role: string, projectCode: string) => user(this.actor(role, projectCode).tenDangNhap),
+    };
+    if (code === 'cong-ty') {
+      const kpis = ((await this.call(this.admin, 'GET', '/chi-tieu/thu-vien')).chiTieu ?? []) as { ma: string }[];
+      if (kpis.some((k) => k.ma === officeKpiCode(OFFICE_KPI_CODES[0], this.sfx))) return 'DANG_DO';
+      await loadCompanyOffice(ctx);
+      return 'XONG';
+    }
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    if (((await this.call(this.admin, 'GET', `/du-an/${project.id}/hoi-dap`)) as unknown[]).length > 0) return 'DANG_DO';
+    const contracts = (await this.call(this.admin, 'GET', `/du-an/${project.id}/hop-dong`)) as { id: string; direction: string }[];
+    const partners = (await this.call(this.admin, 'GET', '/doi-tac')) as { id: string; code: string }[];
+    const owner = this.data.doiTac.find((x: Json) => x.khoa === p.chuDauTu);
+    const supervisor = this.data.doiTac.find((x: Json) => x.khoa === p.tuVanGiamSat);
+    await loadProjectOffice(ctx, {
+      code, index: moneyProjects(this.data).findIndex((x: Json) => x.ma === code), projectId: project.id,
+      contractId: contracts.find((x) => x.direction === 'NHAN_THAU')?.id ?? null,
+      supervisorName: supervisor?.ten ?? 'Tư vấn giám sát (giả lập)',
+      ownerPartnerId: owner ? partners.find((x) => x.code === `${owner.ma}${this.sfx}`)?.id ?? null : null,
+      ownerName: owner?.ten ?? 'Chủ đầu tư (giả lập)',
+    });
     return 'XONG';
   }
 
