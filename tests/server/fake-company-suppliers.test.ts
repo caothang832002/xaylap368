@@ -49,7 +49,8 @@ describe.skipIf(!hasDatabase)('GL-5c: nạp hóa đơn, chi trả nhà cung cấ
     adminToken = await client.login(adminName, password);
     // GL-8a (chuỗi mua hàng có báo giá, nối sau cùng) có đơn mua, hóa đơn riêng của nó; bài này kiểm phần GL-5c nên đánh dấu GL-8a đã
     // nạp để lệnh nạp bỏ qua. GL-8a có bài riêng (fake-company-procurement.test.ts).
-    store.value = { daNap: companyUnits(data).filter((u) => u.startsWith('mua-hang:')), dangDo: [], dangLam: null };
+    // GL-8e (kế toán, dự thầu, bảo hiểm…) cũng nối sau cùng và có bài riêng (fake-company-finance.test.ts) nên cũng đánh dấu đã nạp.
+    store.value = { daNap: companyUnits(data).filter((u) => u.startsWith('mua-hang:') || u.startsWith('tai-chinh:')), dangDo: [], dangLam: null };
     const r = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 900_000 }, store);
     expect(r.dangDo).toEqual([]);
     expect(r.xong).toBe(true);

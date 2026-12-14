@@ -5,6 +5,7 @@
 // - phần dự án bị ngắt giữa chừng không nạp lại (ghi "dở dang").
 // Bài này kiểm cơ chế nạp và khung; phần vận hành GL-4, GL-4b, GL-4c (chấm công, ca máy, nhiên liệu, bảo dưỡng, sửa chữa), GL-4d (kho); tiền là việc GL-5.
 import { PROCUREMENT_REQUISITION_NOTES } from '../../app/server/src/seed/fake-company-procurement.js';
+import { financeUnits } from '../../app/server/src/seed/fake-company-finance.js';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -69,8 +70,11 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     // GY-0002b: cây đơn vị và nhân viên giả lập thuộc đơn vị, nối sau cùng.
     // KT-VT-6: tài khoản kiêm nhiệm (vai trò khác nhau ở các dự án) nối sau cùng.
     // GL-8a: chuỗi mua hàng có báo giá của dự án có kho công trình và nhật ký, nối sau cùng.
-    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan', ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`)]);
-    expect(units).toHaveLength(after + closedSubs.length + 2 + supplierProjects(data).length);
+    // GL-8e: kế toán, dự thầu, bảo hiểm, công cụ, bảo hành — phần toàn công ty rồi từng dự án, nối sau cùng.
+    const finance = financeUnits(data, moneyProjects(data).map((p: Json) => p.ma));
+    expect(finance[0]).toBe('tai-chinh:cong-ty');
+    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan', ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`), ...finance]);
+    expect(units).toHaveLength(after + closedSubs.length + 2 + supplierProjects(data).length + finance.length);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -561,7 +565,7 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     // KT-VT-6: phần tài khoản kiêm nhiệm (nối sau cùng) chạy lại xong ngay, không tạo trùng.
     expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan', 'to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:') || u.startsWith('mua-hang:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:') || u.startsWith('mua-hang:') || u.startsWith('tai-chinh:')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);

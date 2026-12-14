@@ -17,6 +17,7 @@ import { formatQuantity, parseQuantity } from '../money/money.js';
 import { loadTemplates } from '../config-templates/template-schema.js';
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procurement.js';
+import { financeUnits, loadFinanceUnit } from './fake-company-finance.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
@@ -53,6 +54,11 @@ export interface CompanyLoadOptions {
   /** Đồng hồ (bài kiểm thử thay được). */
   now?: () => number;
   log?: (message: string) => void;
+  /**
+   * GL-8e: khóa hai kỳ quản trị (cách đây 6 và 5 tháng) rồi chốt hiệu quả hai tháng đó. Kỳ quản trị là của toàn công ty (không theo
+   * hậu tố), khóa thì chặn ghi chứng từ vào tháng đó — chỉ lệnh nạp bật; bài kiểm thử dùng chung cơ sở dữ liệu nên để tắt.
+   */
+  khoaKyQuanTri?: boolean;
 }
 
 export interface CompanyStepResult {
@@ -135,6 +141,8 @@ export function companyUnits(data: Json): string[] {
     ...(multiRoleAccountsOf(data).length > 0 ? ['kiem-nhiem:tai-khoan'] : []),
     // GL-8a: chuỗi mua hàng đầy đủ (đề xuất → hỏi giá → ba báo giá → chọn → đơn mua → nhập, kiểm nhận → hóa đơn → đánh giá). Nối sau cùng.
     ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`),
+    // GL-8e: kế toán, dự thầu, bảo hiểm, thiết bị, công cụ dụng cụ, bảo hành (phần toàn công ty rồi từng dự án). Nối sau cùng.
+    ...financeUnits(data, moneyProjects(data).map((p: Json) => p.ma)),
   ];
 }
 
@@ -258,7 +266,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:') || unit.startsWith('chi-thau-phu:') || unit.startsWith('mua-hang:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:') || unit.startsWith('chi-thau-phu:') || unit.startsWith('mua-hang:') || unit.startsWith('tai-chinh:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -343,6 +351,7 @@ class CompanyContext {
     else if (unit === 'to-chuc:don-vi') await this.orgUnitsAndEmployees();
     else if (unit === 'kiem-nhiem:tai-khoan') await this.multiRoleAccounts();
     else if (unit.startsWith('mua-hang:')) return this.procurement(unit.slice('mua-hang:'.length));
+    else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1714,6 +1723,14 @@ class CompanyContext {
       chief: await this.token(this.username(this.actor('KE_TOAN_TRUONG', code))),
     }, { code, index, projectId: project.id, siteStoreId, today: isoDay(this.opts.today), materials, suppliers, trade, sfx: this.sfx, addDays });
     return 'XONG';
+  }
+
+  /** GL-8e (docs/59): kế toán, dự thầu, bảo hiểm, thiết bị, công cụ, bảo hành — xem `fake-company-finance.ts`. */
+  private finance(part: string): Promise<'XONG' | 'DANG_DO'> {
+    return loadFinanceUnit(
+      { api: this.api, login: (u) => this.token(u), admin: this.admin, data: this.data, sfx: this.sfx, today: isoDay(this.opts.today), password: this.opts.password, lockPeriods: this.opts.khoaKyQuanTri ?? false },
+      part, moneyProjects(this.data).map((p: Json) => p.ma),
+    );
   }
 
   // ================================================================ GL-4d: kho — định mức, đề xuất, mua, nhập, chuyển, xuất
