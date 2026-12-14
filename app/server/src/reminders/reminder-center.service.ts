@@ -35,6 +35,8 @@ import { toolReminders } from '../tools/tool-reminders.js';
 import { drawingReminders } from '../completion/drawing-tracking.js';
 import { docStoreReminders } from '../doc-store/lifecycle.js';
 import { dailyCostReminders, lossReminders, outputReminders } from '../output/output-reminders.js';
+import { mapLimited } from '../overview/overview-concurrency.js';
+import { reminderConcurrency } from './reminder-concurrency.js';
 
 const GUARANTEE_LABELS: Record<string, string> = {
   DU_THAU: 'dự thầu',
@@ -163,9 +165,9 @@ export class ReminderCenterService {
         return people.map((p) => ({ loai: 'CHUNG_CHI' as const, id: p.id, duAnId: p.projectId, moTa: `Chứng chỉ hành nghề của ${p.personName} (${ROLE_LABELS[p.role] ?? p.role})`, hetHan: p.certExpiry!, muc: reminderLevel(p.certExpiry!, at, thresholds) }));
       }),
     ];
-    const all: Row[] = [];
-    // Chạy tuần tự như trước (giữ thứ tự mục và không dồn nhiều truy vấn cùng lúc lên một kết nối).
-    for (const s of sources) if (wanted(s.declared)) all.push(...(await s.run()));
+    // GL-8g (docs/48): các nguồn chạy song song có giới hạn (trước đây tuần tự nên cả bảng bằng tổng thời gian mọi nguồn); kết quả
+    // ghép theo đúng thứ tự nguồn nên thứ tự mục (cả khi cùng hạn) như trước.
+    const all: Row[] = (await mapLimited(sources.filter((s) => wanted(s.declared)), reminderConcurrency.limit, async (s): Promise<Row[]> => s.run())).flat();
     const items = all
       .filter((i): i is typeof i & { muc: NonNullable<ReminderLevel> } => i.muc !== null)
       .filter((i) => (!duAnId || i.duAnId === duAnId) && (kinds.length === 0 || kinds.includes(i.loai)))
@@ -193,11 +195,19 @@ export class ReminderCenterService {
     const money = (v: bigint) => v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const items: { loai: 'THANH_TOAN' | 'HOA_DON'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel; soTien?: bigint }[] = [];
     const contracts = await scoped.contract.findMany({ where: { ...inScope, OR: [{ paymentPeriods: { some: { status: { notIn: ['NHAP', 'HUY'] } } } }, { id: { in: (await scoped.invoice.findMany({ where: { ...inScope, cancelledAt: null }, select: { contractId: true }, distinct: ['contractId'] })).map((i) => i.contractId) } }] } });
+<<<<<<< HEAD
     // GL-8g: công nợ mọi hợp đồng tính một lần (không truy vấn lặp theo hợp đồng), cùng hàm tính với trang công nợ.
     const visible = contracts.filter((contract) => inProjectSet(allowed, contract.projectId) && canSeeContractPriceTotals(out, contract));
     const debts = await contractDebts(scoped, this.prisma, visible, config, at);
     for (const contract of visible) {
       const debt = debts.get(contract.id)!;
+=======
+    // GL-8g (docs/48): công nợ từng hợp đồng tính song song có giới hạn; mục ghi theo đúng thứ tự hợp đồng như trước. Cách tính không đổi.
+    const visible = contracts.filter((contract) => inProjectSet(allowed, contract.projectId) && canSeeContractPriceTotals(out, contract));
+    const debts = await mapLimited(visible, reminderConcurrency.limit, (contract) => contractDebt(scoped, this.prisma, contract, config, at));
+    for (const [n, contract] of visible.entries()) {
+      const debt = debts[n];
+>>>>>>> viec-GL-8g
       for (const k of debt.khoan) {
         if (k.conLai <= 0n || !k.hanThanhToan) continue;
         items.push({ loai: 'THANH_TOAN', id: k.id, duAnId: contract.projectId, moTa: `${debt.loaiCongNo === 'PHAI_THU' ? 'Còn phải thu' : 'Còn phải trả'} ${money(k.conLai)} đồng — hợp đồng ${contract.number}, ${k.nhan}`, hetHan: k.hanThanhToan, muc: reminderLevel(k.hanThanhToan, at, config.nhacTruocNgay), soTien: k.conLai });
