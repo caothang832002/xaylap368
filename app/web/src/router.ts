@@ -341,7 +341,7 @@ export function parseRoute(hash: string): Route {
   }
   // GD-15: danh sách dự án lọc theo màu đèn sức khỏe (từ dải đèn ở Tổng quan): du-an/den/<XANH|VANG|DO|CHUA_RO>.
   if (parts[0] === 'du-an' && parts[1] === 'den') {
-    const den = parts[2];
+    const den = (parts[2] ?? '').split('?')[0]; // Issue #52 X16: đường dẫn có thể kèm bộ lọc ?khuVucId=…
     return den === 'XANH' || den === 'VANG' || den === 'DO' || den === 'CHUA_RO' ? { page: 'du-an', den } : { page: 'du-an' };
   }
   if (parts[0] === 'du-an' && parts[1] && parts[2] === 'hop-dong' && !parts[3]) return { page: 'chi-tiet-du-an', id: parts[1], tab: 'hop-dong' };

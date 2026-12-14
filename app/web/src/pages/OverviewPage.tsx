@@ -21,7 +21,7 @@ import { completedMonthCashTrend, OverviewHeadline } from '../overview/OverviewH
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
 import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
-import { readOverviewFilters, syncOverviewFilters } from '../overview/filter-url';
+import { overviewFilterQuery, overviewHref, readOverviewFilters, syncOverviewFilters } from '../overview/filter-url';
 import { RegionFilter } from '../org/RegionFilter';
 import { FieldPhotoBrowser } from './FieldPhotoPage';
 import { KpiCurrentPanel } from './KpiEditors';
@@ -83,14 +83,15 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
         </SelectInput>
       )}
       <RegionFilter row value={unitFilter} onChange={setUnitFilter} />
-      <Tabs label="Các phần của tổng quan" active={tab} items={OVERVIEW_TABS.map(([id, label]) => ({ id, label, href: href(id === 'tien' ? 'tong-quan' : `tong-quan/${id}`) }))} />
+      <Tabs label="Các phần của tổng quan" active={tab} items={OVERVIEW_TABS.map(([id, label]) => ({ id, label, href: overviewHref(id, { phase, unit: unitFilter }) }))} />
       {tab === 'anh' && <FieldPhotoBrowser />}
       {tab === 'vat-tu' && <MaterialsPanel phase={phase} />}
       {tab === 'tien' && (
         <Status state={overview}>{(o) => (
           <>
-            {/* GD-15 (docs/60 mục 15.9): dải đèn sức khỏe — số dự án đỏ, vàng, xanh do máy chủ đếm; bấm ra danh sách dự án đã lọc. */}
-            <HealthStrip counts={o.demDen} linkOf={(mau) => href(`du-an/den/${mau}`)} />
+            {/* GD-15 (docs/60 mục 15.9): dải đèn sức khỏe — số dự án đỏ, vàng, xanh do máy chủ đếm; bấm ra danh sách dự án đã lọc.
+                Issue #52 X16: đường dẫn mang theo Giai đoạn, Khu vực, Đội đang chọn để danh sách khớp số trên đèn. */}
+            <HealthStrip counts={o.demDen} linkOf={(mau) => href(`du-an/den/${mau}${overviewFilterQuery({ phase, unit: unitFilter })}`)} />
             {/* GD-9 (docs/60 mục 15.6): đầu trang là bốn chỉ số chính và các biểu đồ; bảng số đầy đủ gập lại bên dưới. */}
             <OverviewHeadline
               totals={o.tong}

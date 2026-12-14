@@ -19,6 +19,7 @@ import { SiteLocationCard } from '../evidence/SiteLocationCard';
 import { ProjectSafetyKpis } from './SafetyPage';
 import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
 import { ProjectRegionCard, RegionFilter } from '../org/RegionFilter';
+import { readOverviewFilters, syncOverviewFilters } from '../overview/filter-url';
 
 interface Project {
   id: string;
@@ -41,7 +42,12 @@ interface Project {
 export function ProjectsPage({ den = null }: { den?: HealthColor | null } = {}) {
   const lights = useProjectHealthMap();
   // M32-4 (docs/67 mục 6.6): bộ lọc Khu vực, Đội — máy chủ chỉ thu hẹp trong phạm vi người xem.
-  const [unitFilter, setUnitFilter] = useState<UnitFilter>(EMPTY_UNIT_FILTER);
+  // Issue #52 X16: mở từ dải đèn của Tổng quan thì đọc Giai đoạn, Khu vực, Đội từ địa chỉ trang (?giaiDoan=…&khuVucId=…&doiId=…),
+  // để danh sách khớp số dự án trên đèn; đổi bộ lọc ở đây thì ghi lại lên địa chỉ (tải lại, gửi đường dẫn vẫn giữ).
+  const [initial] = useState(() => readOverviewFilters(typeof window === 'undefined' ? '' : window.location.hash));
+  const [unitFilter, setUnitFilter] = useState<UnitFilter>(initial.unit ?? EMPTY_UNIT_FILTER);
+  const [phase, setPhase] = useState(initial.phase);
+  useEffect(() => syncOverviewFilters({ phase, unit: unitFilter }), [phase, unitFilter]);
   const query = new URLSearchParams(unitFilterParams(unitFilter)).toString();
   const state = useLoad(() => api.get<Project[]>(`/du-an${query ? `?${query}` : ''}`), [query]);
   const me = useLoad(() => api.get<Me>('/toi'), []);
@@ -90,12 +96,19 @@ export function ProjectsPage({ den = null }: { den?: HealthColor | null } = {}) 
       <RegionFilter row value={unitFilter} onChange={setUnitFilter} />
       <Status state={state}>
         {(all) => {
-          const projects = filterByHealth(all, lights, den);
+          const inPhase = phase ? all.filter((p) => p.phaseCode === phase) : all;
+          const projects = filterByHealth(inPhase, lights, den);
           return (
           <>
             {den && (
               <Notice tone="tin">
-                Đang lọc các dự án có đèn sức khỏe "{HEALTH_TEXT[den]}" ({projects.length}/{all.length} dự án). <a href={href('du-an')}>Xem tất cả dự án</a>
+                Đang lọc các dự án có đèn sức khỏe "{HEALTH_TEXT[den]}" ({projects.length}/{all.length} dự án
+                {unitFilter.khuVucId || unitFilter.doiId ? ' trong khu vực, đội đang chọn' : ''}). <a href={href('du-an')}>Xem tất cả dự án</a>
+              </Notice>
+            )}
+            {phase && (
+              <Notice tone="tin">
+                Chỉ hiện dự án ở giai đoạn <Badge code={phase} /> (lọc từ Tổng quan). <Button variant="chu" small onClick={() => setPhase('')}>Bỏ lọc giai đoạn</Button>
               </Notice>
             )}
             <KpiRow>
