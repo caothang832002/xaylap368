@@ -14,13 +14,6 @@
   --us-vao: 520ms;
   --phong-tieu-de: 'Fraunces Variable', 'Be Vietnam Pro', Georgia, serif;
 
-  --nen: #f4f2ec;
-  --be-mat: #fffefb;
-  --be-mat-phu: #f0ede4;
-  --vien: #e2ded2;
-  --vien-dam: #c9c4b4;
-  --chu: #18231f;
-  --chu-phu: #55605b;
 
   --bo-goc: 9px;
   --bo-goc-lon: 14px;
@@ -462,6 +455,17 @@ a.bo-cuc-menu-muc:hover svg {
 /* ================================================================ ĐỢT 2 (14/12 chiều): hình vẽ nhiều hơn, chuyển động mạnh hơn */
 
 /* Vào trang mạnh hơn: khối trượt lên xa hơn, hơi nghiêng rồi nằm thẳng, cách nhau một nhịp rõ. */
+/* Màu giấy ấm chỉ dùng cho chế độ sáng; chế độ tối giữ bộ màu tối của GD-16 (ux/gd16.css). */
+:root:not([data-theme='toi']) {
+  --nen: #f4f2ec;
+  --be-mat: #fffefb;
+  --be-mat-phu: #f0ede4;
+  --vien: #e2ded2;
+  --vien-dam: #c9c4b4;
+  --chu: #18231f;
+  --chu-phu: #55605b;
+}
+
 :root { --us-vao: 760ms; --us-nay: cubic-bezier(0.34, 1.45, 0.64, 1); }
 
 @keyframes us-vao {
@@ -691,6 +695,14 @@ h1::after { animation: us-keo 1000ms var(--us-nay) 150ms both; }
   0% { transform: translate(880px, 546px) scaleX(-1); }
   100% { transform: translate(-60px, 546px) scaleX(-1); }
 }
+
+/* Điện thoại: hình vẽ đầu trang chiếm cả một hàng và đẩy nội dung xuống, nên ẩn; hình ở ô trống vẫn giữ. */
+@media (max-width: 600px) {
+  .ui-dau-trang > .nv-canh { display: none; }
+}
+
+/* Chữ to: tiêu đề trang và con số lớn to theo, không nhỏ hơn chữ thường. */
+html[data-chu-to='1'] { --co-tieu-de-1: 40px; --co-tieu-de-2: 22px; --co-so-lieu: 34px; }
 
 @media (max-width: 900px) {
   .nv-canh { flex-basis: 150px; width: 150px; height: 56px; margin: 0; max-width: 46%; }
