@@ -253,6 +253,22 @@ async function runJob(prisma: PrismaService, jobId: string, config: TrichChuConf
   }
 }
 
+/**
+ * PostgreSQL không nhận ký tự U+0000 trong cột chữ và JSON (lỗi 22021 "invalid byte sequence for encoding UTF8"). pdfjs trả U+0000 cho
+ * ký hiệu công thức không có mã chữ (QCVN 26:2025, QCVN 41:2024 có rất nhiều) nên cả việc trích chữ thất bại. Bỏ các ký tự đó và nửa
+ * cặp UTF-16 lẻ; phần chữ còn lại giữ nguyên.
+ */
+export function cleanPageText(text: string): string {
+  return text.replace(/\u0000/g, '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+}
+
+function cleanJson(value: unknown): unknown {
+  if (typeof value === 'string') return cleanPageText(value);
+  if (Array.isArray(value)) return value.map(cleanJson);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [cleanPageText(k), cleanJson(v)]));
+  return value;
+}
+
 async function saveOutcome(
   prisma: PrismaService,
   job: { id: string; requestedById: string | null },
@@ -269,14 +285,17 @@ async function saveOutcome(
     await tx.fileTextPage.deleteMany({ where: { attachmentId: attachment.id } });
     if (outcome.pages.length) {
       await tx.fileTextPage.createMany({
-        data: outcome.pages.map((page) => ({
-          attachmentId: attachment.id,
-          pageNumber: page.pageNumber,
-          text: page.text,
-          textFolded: foldVietnamese(page.text),
-          confidence: page.confidence,
-          blocks: page.blocks ? (page.blocks as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
-        })),
+        data: outcome.pages.map((page) => {
+          const text = cleanPageText(page.text);
+          return {
+            attachmentId: attachment.id,
+            pageNumber: page.pageNumber,
+            text,
+            textFolded: foldVietnamese(text),
+            confidence: page.confidence,
+            blocks: page.blocks ? (cleanJson(page.blocks) as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+          };
+        }),
       });
     }
     await tx.textExtractionJob.update({
