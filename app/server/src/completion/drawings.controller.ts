@@ -18,6 +18,7 @@ import { PrismaService, type ScopedPrisma } from '../prisma/prisma.service.js';
 import { DRAWING_ATTACHMENT } from './completion-queries.js';
 import { drawingConfig, drawingRecipients, recordRevisionNotices, USE_STATUS_LABELS } from './drawing-tracking.js';
 import { canAddRevision, CDE_SETTING_KEY, CDE_STATE_LABELS, CDE_STATES, cdeConfigFrom, cdeState, currentRevisions, DRAWING_KINDS, drawingUseStatus, selfApprovalBlocked, usableForConstruction, type CdeState } from './records-calc.js';
+import { RELEASE_VIEW_SETTING_KEY, releaseViewCheck, releaseViewConfigFrom } from './drawing-release-view.js';
 
 const DrawingInput = z.object({ soHieu: zText(100, 'Phải ghi số hiệu bản vẽ.'), ten: zText(300, 'Phải ghi tên bản vẽ.'), boMon: zOptionalText(100), hangMucId: zUuid.nullable().optional() });
 const RevisionInput = z.object({ kyHieu: zText(50, 'Phải ghi ký hiệu phiên bản.'), loai: z.enum(DRAWING_KINDS), noiDungThayDoi: zOptionalText(2000) });
@@ -138,7 +139,11 @@ export class DrawingsController {
     if (!row.sharedAt && cdeConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: CDE_SETTING_KEY } }))?.value).batBuocChiaSeTruocPhatHanh) {
       throw new ConflictException('Phiên bản còn ở trạng thái Đang soạn. Theo cấu hình của công ty, phải chia sẻ để xem xét trước khi ghi nhận duyệt (Phát hành).');
     }
-    if ((await scoped.attachment.count({ where: { entityType: DRAWING_ATTACHMENT, entityId: id } })) === 0) throw new BadRequestException('Phải đính kèm tệp bản vẽ trước khi ghi nhận duyệt.');
+    const revisionFiles = await scoped.attachment.findMany({ where: { entityType: DRAWING_ATTACHMENT, entityId: id }, select: { mimeType: true } });
+    if (revisionFiles.length === 0) throw new BadRequestException('Phải đính kèm tệp bản vẽ trước khi ghi nhận duyệt.');
+    // BV-PDF-1: 368 đặt "bắt buộc" thì phiên bản chỉ có DWG (không có PDF hoặc ảnh) không ghi nhận duyệt được. Mặc định chỉ nhắc.
+    const releaseView = releaseViewCheck(revisionFiles, releaseViewConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: RELEASE_VIEW_SETTING_KEY } }))?.value));
+    if (releaseView.chan) throw new ConflictException(releaseView.canhBao);
     // M28-5 (docs/61 mục 4.6): duyệt phiên bản làm bản đã duyệt trước đó thành BI_THAY_THE (suy ra) thì báo người theo dõi và ghi dòng chờ xác nhận.
     const siblings = await scoped.drawingRevision.findMany({ where: { drawingId: row.drawingId }, select: { id: true, seq: true, kind: true, status: true, label: true } });
     const before = drawingUseStatus(siblings);

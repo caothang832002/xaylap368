@@ -160,6 +160,11 @@ export function RevisionFiles({ revisionId, label, approved, canAck, onAck }: { 
           {flags.canhBaoThayThe}
         </Notice>
       )}
+      {!approved && flags.phatHanhThieuBanXem && (
+        <Notice passive tone={flags.phatHanhThieuBanXem.chan ? 'loi' : 'cho'} title={flags.phatHanhThieuBanXem.chan ? 'Chưa phát hành được: thiếu PDF.' : 'Nên kèm PDF trước khi phát hành.'}>
+          {flags.phatHanhThieuBanXem.canhBao}
+        </Notice>
+      )}
       {flags.canhBao.map((w) => (
         <Notice key={w} passive tone="cho">
           {w}

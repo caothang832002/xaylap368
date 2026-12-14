@@ -17,6 +17,7 @@ import { DRAWING_ATTACHMENT } from './completion-queries.js';
 import { drawingConfig, USE_STATUS_LABELS } from './drawing-tracking.js';
 import { canViewOnline, CDE_SETTING_KEY, cdeConfigFrom, DRAWING_RECIPIENT_ROLE_CHOICES, DRAWING_SETTING_KEY, drawingConfigFrom, drawingUseStatus, isDwgLike, type DrawingUseStatus } from './records-calc.js';
 import { readStoredFile } from '../attachments/file-store.js';
+import { RELEASE_VIEW_MODES, RELEASE_VIEW_SETTING_KEY, releaseViewCheck, releaseViewConfigFrom } from './drawing-release-view.js';
 
 const ConfigInput = z.object({
   nguoiNhanMacDinh: z.array(z.enum(DRAWING_RECIPIENT_ROLE_CHOICES)).max(DRAWING_RECIPIENT_ROLE_CHOICES.length),
@@ -27,6 +28,8 @@ const CdeConfigInput = z.object({
   // VC-1d: loại hồ sơ kho M28 đi theo vòng đời thông tin. Gửi thiếu trường nào thì giữ giá trị cũ của trường đó.
   loaiHoSoThietKe: z.array(z.string().trim().regex(/^[A-Z0-9_]{1,40}$/, 'Mã loại hồ sơ chỉ gồm chữ in hoa, số, gạch dưới.')).max(50).optional(),
 });
+// BV-PDF-1: mức nhắc hay chặn khi phiên bản phát hành chưa có PDF (cấu hình của 368).
+const ReleaseViewInput = z.object({ kemBanXemKhiPhatHanh: z.enum(RELEASE_VIEW_MODES, { message: 'Chọn một trong: không nhắc, chỉ nhắc, bắt buộc.' }) });
 const FollowInput = z.object({ phamVi: z.enum(['BAN_VE', 'HANG_MUC', 'DU_AN']), banVeId: zUuid.optional(), hangMucId: zUuid.optional() });
 const vnDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10).split('-').reverse().join('/') : '');
 
@@ -72,6 +75,24 @@ export class DrawingTrackingController {
     const next = cdeConfigFrom({ ...before, ...Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)) });
     await this.prisma.appSetting.upsert({ where: { key: CDE_SETTING_KEY }, create: { key: CDE_SETTING_KEY, value: { ...next } }, update: { value: { ...next } } });
     await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: CDE_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: next });
+    return next;
+  }
+
+  /** BV-PDF-1: phiên bản phát hành có phải kèm PDF (hoặc ảnh) xem được trên web không: TAT, NHAC (mặc định), BAT_BUOC. */
+  @Get('cau-hinh/ban-ve-phat-hanh')
+  async getReleaseViewConfig(@CurrentUser() me: UserContext) {
+    internalOnly(me);
+    return releaseViewConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: RELEASE_VIEW_SETTING_KEY } }))?.value);
+  }
+
+  @Put('cau-hinh/ban-ve-phat-hanh')
+  async setReleaseViewConfig(@CurrentUser() me: UserContext, @Body() body: unknown) {
+    if (!can(me, 'NGUOI_DUNG_QUAN_LY', null)) throw new ForbiddenException('Chỉ quản trị đổi được cấu hình kèm PDF khi phát hành bản vẽ.');
+    const input = parseInput(ReleaseViewInput, body);
+    const before = releaseViewConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: RELEASE_VIEW_SETTING_KEY } }))?.value);
+    const next = releaseViewConfigFrom(input);
+    await this.prisma.appSetting.upsert({ where: { key: RELEASE_VIEW_SETTING_KEY }, create: { key: RELEASE_VIEW_SETTING_KEY, value: { ...next } }, update: { value: { ...next } } });
+    await writeAudit(this.prisma, { entityType: 'AppSetting', entityId: RELEASE_VIEW_SETTING_KEY, action: 'SUA', projectId: null, userId: me.userId, before, after: next });
     return next;
   }
 
@@ -242,7 +263,10 @@ export class DrawingTrackingController {
     const rows = await scoped.attachment.findMany({ where: { entityType: DRAWING_ATTACHMENT, entityId: id }, orderBy: { createdAt: 'asc' } });
     const warnings: string[] = [];
     if (rows.length && rows.every((f) => isDwgLike(f.fileName))) warnings.push('Phiên bản này chỉ có tệp DWG hoặc DXF (chỉ tải về, không xem trực tuyến được). Nên tải kèm tệp PDF cùng phiên bản.');
+    // BV-PDF-1: trạng thái kèm PDF khi phát hành theo cấu hình, để màn hình báo trước khi ghi nhận duyệt.
+    const release = releaseViewCheck(rows, releaseViewConfigFrom((await this.prisma.appSetting.findUnique({ where: { key: RELEASE_VIEW_SETTING_KEY } }))?.value));
     return {
+      phatHanhThieuBanXem: release.canhBao ? { chan: release.chan, canhBao: release.canhBao } : null,
       ...ctx.flags,
       tep: rows.map((f) => ({ id: f.id, tenTep: f.fileName, loaiTep: f.mimeType, kichThuoc: f.size, maBam: f.sha256, xemTrucTuyen: canViewOnline(f.mimeType), lapLuc: f.createdAt })),
       canhBao: warnings,

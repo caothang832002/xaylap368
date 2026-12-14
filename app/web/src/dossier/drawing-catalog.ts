@@ -51,6 +51,8 @@ export interface FileFlags {
   canhBaoThayThe: string;
   tep: { id: string; tenTep: string; loaiTep: string; kichThuoc: number; maBam: string; xemTrucTuyen: boolean; lapLuc: string }[];
   canhBao: string[];
+  /** BV-PDF-1: phiên bản chưa có PDF (hoặc ảnh) theo cấu hình kèm PDF khi phát hành; null khi không cần báo. */
+  phatHanhThieuBanXem?: { chan: boolean; canhBao: string } | null;
 }
 
 export interface Watchers {
