@@ -1,4 +1,5 @@
 // GD-1, GD-5 (docs/60 mục 1, 3, 15): Thẻ nội dung và Thẻ chỉ số (KPI) 2.0 có biểu tượng tròn, xu hướng theo nghĩa và bấm mở nguồn.
+import { PageSketch } from '../../ux/NetVe';
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
 
@@ -148,6 +149,7 @@ export function PageHeader({ title, status, actions, children }: { title: string
         </h1>
         {children}
       </div>
+      <PageSketch title={title} />
       {actions && <div className="ui-dau-trang-nut">{actions}</div>}
     </header>
   );

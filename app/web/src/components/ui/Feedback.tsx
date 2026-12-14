@@ -1,4 +1,5 @@
 // GD-1, GD-5 (docs/60 mục 1, 15): Nhãn trạng thái viên thuốc, Thông báo, Ô trống (empty state), Khung tải (skeleton).
+import { EmptySketch } from '../../ux/NetVe';
 import type { ReactNode } from 'react';
 import { label } from '../../format';
 import type { Tone } from './Card';
@@ -47,9 +48,10 @@ export function Notice({ tone = 'tin', title, children, onClose, passive }: { to
 
 /** Ô trống: nói rõ vì sao chưa có gì và làm gì tiếp theo. */
 export function EmptyState({ title, hint, action, icon }: { title: string; hint?: string; action?: ReactNode; icon?: ReactNode }) {
+  void icon; // BẢN THỬ unslop: ô trống dùng hình vẽ tay chung thay cho biểu tượng.
   return (
     <div className="ui-o-trong">
-      {icon && <div className="ui-o-trong-bieu-tuong" aria-hidden="true">{icon}</div>}
+      <EmptySketch />
       <p className="ui-o-trong-tieu-de">{title}</p>
       {hint && <p className="ui-o-trong-goi-y">{hint}</p>}
       {action && <div>{action}</div>}
