@@ -18,15 +18,12 @@ import { pickEffectiveVersion } from '../contracts/versioning.js';
 import { allocate, lineAmount } from '../money/money.js';
 import { loadSummariesWithChanges } from '../payments/payment-summary-queries.js';
 import { scaled } from '../purchasing/purchasing-queries.js';
-import { mapLimited } from '../overview/overview-concurrency.js';
-import { reminderConcurrency } from '../reminders/reminder-concurrency.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { effectiveBudgetAt, type CostConfig } from './cost-calc.js';
 import { documentIdOf } from './cost-posting.js';
 import { costCodes, costConfig } from './cost-queries.js';
 import { buildCostReport, paidPortion, type CellAmount } from './cost-report-calc.js';
 
-<<<<<<< HEAD
 export async function loadCostReport(prisma: PrismaService, scoped: ScopedPrisma, projectId: string, at: Date, showSubcontract: boolean) {
   return (await loadCostReports(prisma, scoped, [projectId], at, () => showSubcontract)).get(projectId)!;
 }
@@ -52,16 +49,6 @@ export async function loadCostReports(prisma: PrismaService, scoped: ScopedPrism
   const ids = [...new Set(projectIds)];
   const config = await costConfig(prisma);
   const codes = await costCodes(prisma);
-=======
-/** Cấu hình chi phí và danh mục khoản mục dùng chung cho mọi dự án; gọi nhiều dự án thì nạp một lần rồi truyền vào (GL-8g). */
-export async function costReportShared(prisma: PrismaService) {
-  const [config, codes] = await Promise.all([costConfig(prisma), costCodes(prisma)]);
-  return { config, codes };
-}
-
-export async function loadCostReport(prisma: PrismaService, scoped: ScopedPrisma, projectId: string, at: Date, showSubcontract: boolean, shared?: Awaited<ReturnType<typeof costReportShared>>) {
-  const { config, codes } = shared ?? (await costReportShared(prisma));
->>>>>>> viec-GL-8g
   const codeIdOf = new Map(codes.map((c) => [c.code.toUpperCase(), c.id]));
   const wbsAll = await scoped.wbsNode.findMany({ where: { projectId: { in: ids } }, select: { id: true, parentId: true, code: true, name: true, sortOrder: true, projectId: true } });
 
@@ -292,19 +279,11 @@ const percentText = (bp: number | null) => (bp === null ? '' : `${(bp / 100).toF
 export async function costReminders(prisma: PrismaService, me: UserContext, at: Date): Promise<CostReminder[]> {
   const scoped = prisma.forUser(me);
   const projects = (await scoped.costBudget.findMany({ where: { status: 'DA_DUYET', effectiveDate: { lte: at } }, select: { projectId: true }, distinct: ['projectId'] })).map((b) => b.projectId).filter((id) => can(me, 'CHI_PHI_XEM', id));
-<<<<<<< HEAD
   const items: CostReminder[] = [];
   // GL-8g: báo cáo mọi dự án tính một lần (không truy vấn lặp theo dự án); mục ra giữ nguyên như khi tính từng dự án.
   const reports = projects.length ? await loadCostReports(prisma, scoped, projects, at, (projectId) => can(me, 'XEM_DON_GIA_GIAO_THAU', projectId)) : new Map<string, never>();
   for (const projectId of projects) {
     const { report } = reports.get(projectId)!;
-=======
-  // GL-8g (docs/48): cấu hình, danh mục khoản mục nạp một lần; các dự án tính song song có giới hạn, giữ thứ tự dự án như trước.
-  const shared = await costReportShared(prisma);
-  const perProject = await mapLimited(projects, reminderConcurrency.limit, async (projectId) => {
-    const items: CostReminder[] = [];
-    const { report } = await loadCostReport(prisma, scoped, projectId, at, can(me, 'XEM_DON_GIA_GIAO_THAU', projectId), shared);
->>>>>>> viec-GL-8g
     const wbsName = new Map(report.hangMuc.map((h) => [h.id, h.ma ? `${h.ma} ${h.ten}` : h.ten]));
     const codeName = new Map(report.khoanMuc.map((k) => [k.id, `${k.ma} ${k.ten}`]));
     for (const c of report.o) {
@@ -316,7 +295,6 @@ export async function costReminders(prisma: PrismaService, me: UserContext, at: 
         muc: c.muc === 'DO' ? { kind: 'QUA_HAN', daysLeft: 0 } : { kind: 'MOC', moc: 0, daysLeft: 0 },
       });
     }
-    return items;
-  });
-  return perProject.flat();
+  }
+  return items;
 }

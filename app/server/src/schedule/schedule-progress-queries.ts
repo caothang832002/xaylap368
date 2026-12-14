@@ -23,8 +23,6 @@ import {
 } from './schedule-progress.js';
 import { baselineView, currentBoqs, projectCalendars, type BoqInfo } from './schedule-queries.js';
 import { userNames } from '../fieldwork/fieldwork-queries.js';
-import { mapLimited } from '../overview/overview-concurrency.js';
-import { reminderConcurrency } from '../reminders/reminder-concurrency.js';
 
 type ScheduleRow = { id: string; projectId: string; contractId: string | null; name: string; status: string };
 const scaled = (value: { toString(): string }) => parseQuantity(value.toString()) ?? 0n;
@@ -303,21 +301,12 @@ function alwaysLevel(due: Date, at: Date, thresholds: readonly number[]): NonNul
  */
 export async function scheduleReminders(prisma: PrismaService, me: UserContext, at: Date, thresholds: readonly number[]): Promise<ScheduleReminder[]> {
   const scoped = prisma.forUser(me);
-<<<<<<< HEAD
   const schedules = await scoped.schedule.findMany({ where: { status: 'DANG_DUNG' } });
   const items: ScheduleReminder[] = [];
   // GL-8g: nạp dữ liệu mọi bản tiến độ một lần (không truy vấn lặp theo bản), tính từng bản bằng đúng hàm của trang tiến độ.
   const inputs = schedules.length ? await loadScheduleInputs(prisma, scoped, schedules, at) : new Map<string, ScheduleInputs>();
   for (const schedule of schedules) {
     const progress = await progressFrom(prisma, scoped, schedule, at, inputs.get(schedule.id)!);
-=======
-  // GL-8g (docs/48): bản tiến độ không có công việc nào thì không có mục nhắc, nên không tính tiến độ của nó; các bản còn lại tính
-  // song song có giới hạn, giữ thứ tự bản tiến độ như trước.
-  const schedules = await scoped.schedule.findMany({ where: { status: 'DANG_DUNG', tasks: { some: {} } } });
-  const perSchedule = await mapLimited(schedules, reminderConcurrency.limit, async (schedule) => {
-    const items: ScheduleReminder[] = [];
-    const progress = await scheduleProgress(prisma, scoped, schedule, at);
->>>>>>> viec-GL-8g
     for (const t of progress.congViec) {
       if (t.loai !== 'TOM_TAT' && t.mucCham) {
         const due = t.baselineKetThuc ?? t.ketThuc;
@@ -328,7 +317,6 @@ export async function scheduleReminders(prisma: PrismaService, me: UserContext, 
         items.push({ loai: 'TIEN_DO', id: t.id, khoaId: `${t.id}:MOC_HOP_DONG`, duAnId: schedule.projectId, moTa: `Công việc "${t.ten}" (${schedule.name}) có nguy cơ trễ mốc hợp đồng "${t.mocHopDong.ten}" (ngày hiện hành ${vnDate(t.mocHopDong.ngayHienHanh)})`, hetHan: t.mocHopDong.ngayHienHanh, muc: alwaysLevel(t.mocHopDong.ngayHienHanh, at, thresholds) });
       }
     }
-    return items;
-  });
-  return perSchedule.flat();
+  }
+  return items;
 }
