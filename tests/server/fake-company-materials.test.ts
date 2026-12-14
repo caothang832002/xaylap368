@@ -22,7 +22,7 @@ describe('GL-5d3: chọn dự án, chứng từ theo lô', () => {
     const units = companyUnits(full).filter((u) => u.startsWith('vat-lieu:'));
     expect(units).toEqual(moneyProjects(full).map((p: Json) => `vat-lieu:${p.ma}`));
     expect(units).toHaveLength(11);
-    const after = companyUnits(full).filter((u) => u.startsWith('chi-thau-phu:') || u === 'to-chuc:don-vi' || u === 'kiem-nhiem:tai-khoan' || u.startsWith('mua-hang:')).length; // GD-10b, GY-0002b, KT-VT-6, GL-8a nối sau GL-5d3
+    const after = companyUnits(full).filter((u) => u.startsWith('chi-thau-phu:') || u === 'to-chuc:don-vi' || u === 'kiem-nhiem:tai-khoan' || u.startsWith('mua-hang:') || u.startsWith('cong-truong:')).length; // GD-10b, GY-0002b, KT-VT-6, GL-8a, GL-8c nối sau GL-5d3
     expect(companyUnits(full).slice(-units.length - after, after ? -after : undefined)).toEqual(units);
     expect(materialLotPlan(0, 1)).toEqual({ chungTu: ['XUAT_XU', 'CHAT_LUONG', 'THI_NGHIEM'], ketQuaThiNghiem: 'DAT', ganNghiemThu: false });
     expect(materialLotPlan(0, 3).chungTu).toContain('CHAT_LUONG');
@@ -48,8 +48,8 @@ describe.skipIf(!hasDatabase)('GL-5d3: nạp hồ sơ vật liệu qua API (Post
     await t.prisma.user.create({ data: { username: adminName, fullName: 'Nạp dữ liệu', passwordHash: await hashPassword(password), roles: { create: { role: 'QUAN_TRI', projectId: null } } } });
     adminToken = await client.login(adminName, password);
     // GL-8a (chuỗi mua hàng có báo giá, nối sau cùng) thêm phiếu nhập sau khi hồ sơ lô đã lập; bài này kiểm phần GL-5d3 nên đánh dấu
-    // GL-8a đã nạp để lệnh nạp bỏ qua. GL-8a có bài riêng (fake-company-procurement.test.ts).
-    store.value = { daNap: companyUnits(data).filter((u) => u.startsWith('mua-hang:')), dangDo: [], dangLam: null };
+    // GL-8a, GL-8c (công trường) đã nạp để lệnh nạp bỏ qua. GL-8a, GL-8c có bài riêng.
+    store.value = { daNap: companyUnits(data).filter((u) => u.startsWith('mua-hang:') || u.startsWith('cong-truong:')), dangDo: [], dangLam: null };
     const r = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 900_000 }, store);
     expect(r.dangDo).toEqual([]);
     expect(r.xong).toBe(true);

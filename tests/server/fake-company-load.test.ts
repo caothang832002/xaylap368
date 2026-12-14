@@ -69,8 +69,9 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     // GY-0002b: cây đơn vị và nhân viên giả lập thuộc đơn vị, nối sau cùng.
     // KT-VT-6: tài khoản kiêm nhiệm (vai trò khác nhau ở các dự án) nối sau cùng.
     // GL-8a: chuỗi mua hàng có báo giá của dự án có kho công trình và nhật ký, nối sau cùng.
-    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan', ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`)]);
-    expect(units).toHaveLength(after + closedSubs.length + 2 + supplierProjects(data).length);
+    // GL-8c: công trường (danh mục toàn công ty, rồi từng dự án có phần tiền), nối sau cùng.
+    expect(units.slice(after + closedSubs.length)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan', ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`), 'cong-truong:cong-ty', ...moneyProjects(data).map((p: Json) => `cong-truong:${p.ma}`)]);
+    expect(units).toHaveLength(after + closedSubs.length + 2 + supplierProjects(data).length + 1 + moneyProjects(data).length);
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });
 
@@ -559,9 +560,9 @@ describe.skipIf(!hasDatabase)('GL-3: nạp từng phần qua API (PostgreSQL)', 
     for (let i = 0; i < 30 && !last.xong; i++) last = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 0 }, lost);
     expect(last.xong).toBe(true);
     // KT-VT-6: phần tài khoản kiêm nhiệm (nối sau cùng) chạy lại xong ngay, không tạo trùng.
-    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan', 'to-chuc:don-vi', 'kiem-nhiem:tai-khoan']);
+    expect(lost.value!.daNap).toEqual([...companyUnits(data).slice(0, 5), 'van-hanh:kho-tong', 'cham-cong:may', 'bo-sung:tai-khoan', 'to-chuc:don-vi', 'kiem-nhiem:tai-khoan', 'cong-truong:cong-ty']);
     expect(lost.value!.dangDo).toEqual(
-      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:') || u.startsWith('mua-hang:')),
+      companyUnits(data).filter((u) => u.startsWith('du-an:') || u.startsWith('tien-do:') || (u.startsWith('van-hanh:') && u !== 'van-hanh:kho-tong') || (u.startsWith('cham-cong:') && u !== 'cham-cong:may') || u.startsWith('kho:') || (u.startsWith('bo-sung:') && u !== 'bo-sung:tai-khoan') || u.startsWith('tien-do-msp:') || u.startsWith('tien:') || u.startsWith('tien-ncc:') || u.startsWith('tien-thau-phu:') || u.startsWith('chi-phi:') || u.startsWith('thay-doi:') || u.startsWith('hien-truong:') || u.startsWith('vat-lieu:') || u.startsWith('chi-thau-phu:') || u.startsWith('mua-hang:') || (u.startsWith('cong-truong:') && u !== 'cong-truong:cong-ty')),
     );
     expect(await count()).toEqual(before);
   }, 300_000);

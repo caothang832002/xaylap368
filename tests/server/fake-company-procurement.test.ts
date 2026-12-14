@@ -13,7 +13,9 @@ describe('GL-8a: chuỗi mua hàng giả lập', () => {
     const buy = units.filter((u) => u.startsWith('mua-hang:'));
     expect(buy).toEqual(supplierProjects(data).map((p: any) => `mua-hang:${p.ma}`));
     expect(buy.length).toBeGreaterThan(0);
-    expect(units.slice(-buy.length)).toEqual(buy);
+    // Sau chuỗi mua hàng chỉ còn phần công trường GL-8c (nối sau).
+    const site = units.filter((u) => u.startsWith('cong-truong:'));
+    expect(units.slice(-buy.length - site.length, units.length - site.length)).toEqual(buy);
   });
 
   it('mỗi ngành hàng có ít nhất ba nhà cung cấp cùng ngành và hai vật tư', () => {

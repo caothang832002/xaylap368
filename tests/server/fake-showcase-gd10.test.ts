@@ -64,7 +64,8 @@ describe('GD-10: dữ liệu giả lập trong tệp', () => {
     expect(added.length).toBeGreaterThanOrEqual(2);
     // nối sau: máy đã nạp dở vẫn nạp tiếp; chỉ phần đơn vị – nhân viên GY-0002b, tài khoản kiêm nhiệm KT-VT-6 và chuỗi mua hàng
     // GL-8a đứng sau (các phần mới luôn nối vào cuối).
-    const buy = units.filter((u) => u.startsWith('mua-hang:'));
+    // GL-8c: công trường nối sau chuỗi mua hàng.
+    const buy = units.filter((u) => u.startsWith('mua-hang:') || u.startsWith('cong-truong:'));
     const tail = 2 + buy.length;
     expect(units.slice(-added.length - tail, -tail)).toEqual(added);
     expect(units.slice(-tail)).toEqual(['to-chuc:don-vi', 'kiem-nhiem:tai-khoan', ...buy]);
