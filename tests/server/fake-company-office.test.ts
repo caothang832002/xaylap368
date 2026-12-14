@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
-import { companyUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
+import { lateUnits, companyUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
 import { fakeSalary, FAKE_HOLIDAYS_2026, mondayOf, officeFormCode, officeKpiCode, raisedSalary, workingDay } from '../../app/server/src/seed/fake-company-office.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -19,7 +19,9 @@ describe('GL-8d: phần văn phòng — phần tính', () => {
     const units = companyUnits(full);
     const office = units.filter((u) => u.startsWith('van-phong:'));
     expect(office).toEqual(['van-phong:cong-ty', ...moneyProjects(full).map((p: Json) => `van-phong:${p.ma}`)]);
-    expect(units.slice(-office.length)).toEqual(office);
+    // Nằm liền một khối trong nhóm GL-8 (nối sau tài khoản kiêm nhiệm); các đợt GL-8 khác có thể đứng sau.
+    const late = lateUnits(units);
+    expect(late.slice(late.indexOf(office[0]!), late.indexOf(office[0]!) + office.length)).toEqual(office);
     expect(units.indexOf('van-phong:cong-ty')).toBeGreaterThan(units.lastIndexOf(units.find((u) => u.startsWith('mua-hang:'))!));
   });
 

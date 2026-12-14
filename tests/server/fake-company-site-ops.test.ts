@@ -2,7 +2,7 @@
 // cơ sở dữ liệu); phần nạp qua API chạy trong các bài nạp cả bộ công ty (fake-company-load, fake-company-supplement).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { companyUnits, moneyProjects } from '../../app/server/src/seed/fake-company-loader';
+import { lateUnits, companyUnits, moneyProjects } from '../../app/server/src/seed/fake-company-loader';
 import {
   chainageM, chainageText, HAZARDS, haulTrucksOf, MIX_DESIGNS, PLANT_PROJECT, PLANT_STOCK, SITE_OPS_COMPANY_UNIT, TEST_TYPES, testPlan, WORK_TYPES,
 } from '../../app/server/src/seed/fake-company-site-ops';
@@ -15,7 +15,9 @@ describe('GL-8c: công trường giả lập', () => {
     const units = companyUnits(data);
     const site = units.filter((u) => u.startsWith('cong-truong:'));
     expect(site).toEqual([SITE_OPS_COMPANY_UNIT, ...moneyProjects(data).map((p: any) => `cong-truong:${p.ma}`)]);
-    expect(units.slice(-site.length)).toEqual(site);
+    // Nằm liền một khối trong nhóm GL-8 (nối sau tài khoản kiêm nhiệm); các đợt GL-8 khác có thể đứng sau.
+    const late = lateUnits(units);
+    expect(late.slice(late.indexOf(site[0]!), late.indexOf(site[0]!) + site.length)).toEqual(site);
   });
 
   it('dự án có ô tô tự đổ được điều động thì có chuyến vận chuyển; trạm trộn cấp cho dự án có máy trạm trộn', () => {

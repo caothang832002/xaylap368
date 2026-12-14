@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
 import { chainageMeters, chainageText, DRONE_BATCHES, drawingPdf, droneImage, PANO_DAYS, panoImage, splitChainage } from '../../app/server/src/seed/fake-company-media.js';
-import { companyUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
+import { lateUnits, companyUnits, loadCompanyStep, memoryProgressStore, moneyProjects } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -22,7 +22,9 @@ describe('GL-8b: ảnh và bản vẽ giả lập — phần tính thuần', () 
     const units = companyUnits(full);
     const media = units.filter((u) => u.startsWith('anh:'));
     expect(media).toEqual(moneyProjects(full).map((p: Json) => `anh:${p.ma}`));
-    expect(units.slice(-media.length)).toEqual(media);
+    // Nằm liền một khối trong nhóm GL-8 (nối sau tài khoản kiêm nhiệm); các đợt GL-8 khác có thể đứng sau.
+    const late = lateUnits(units);
+    expect(late.slice(late.indexOf(media[0]!), late.indexOf(media[0]!) + media.length)).toEqual(media);
   });
 
   it('lý trình: đọc, ghi, chia đoạn liền nhau', () => {
