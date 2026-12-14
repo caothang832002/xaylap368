@@ -23,6 +23,7 @@ import { ChangesProjectPage } from './pages/ChangeListPage';
 import { ContractPage } from './pages/ContractPage';
 import type { Me } from './components/common';
 import { Notice, Skeleton } from './components/ui';
+import { createPageDenial } from './access/create-page-gate';
 import { externalPageAllowed } from './external/model';
 import { clearCachedLists } from './diary/cache';
 import { AppShell } from './layout/AppShell';
@@ -261,7 +262,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   const common = externalPageAllowed(route.page, null);
   const waiting = !meKnown && !common;
   const blocked = meKnown && external && !externalPageAllowed(route.page, me);
-  const page = waiting || blocked ? null : route.page;
+  // KT-VT-9 (issue #53): trang lập mở thẳng khi thiếu quyền lập ở dự án đó thì không vẽ biểu mẫu.
+  const createDenied = meKnown && !blocked ? createPageDenial(route, me) : null;
+  const page = waiting || blocked || createDenied ? null : route.page;
   const holdLanding = loggedIn && !external && !landingSettled && isBareLanding(window.location.hash);
 
   // GD-1 (docs/60 mục 3): khung bố cục dùng chung — menu trái, thanh trên, thanh dưới trên điện thoại.
@@ -284,6 +287,11 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {blocked && (
         <Notice tone="tin" passive title="Phần này không mở cho tài khoản của bạn">
           Tài khoản của bạn chỉ dùng các mục có ở menu. <a href={href('du-an')}>Về danh sách dự án</a>
+        </Notice>
+      )}
+      {createDenied && (
+        <Notice tone="tin" passive title="Bạn không có quyền ở trang này">
+          Bạn không có quyền {createDenied.label} ở dự án này. <a href={href(`du-an/${createDenied.projectId}`)}>Về trang dự án</a>
         </Notice>
       )}
       {!holdLanding && route.page === 'du-an' && <ProjectsPage den={route.den ?? null} />}
