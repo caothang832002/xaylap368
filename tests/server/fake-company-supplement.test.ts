@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../app/server/src/auth/password.js';
-import { loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS } from '../../app/server/src/seed/fake-company-loader.js';
+import { companyUnits, loadCompanyStep, memoryProgressStore, TIMESHEET_DAYS } from '../../app/server/src/seed/fake-company-loader.js';
 import { httpApiClient, type ApiClient } from '../../app/server/src/seed/fake-data-loader.js';
 import { createTestApp, hasDatabase, uniq, type TestApp } from './helpers/app.js';
 
@@ -40,6 +40,8 @@ describe.skipIf(!hasDatabase)('GL-4e: bổ sung tài khoản, nhật ký, chấm
     const first = await loadCompanyStep(client, adminToken, oldData, opts(), store);
     expect(first.xong).toBe(true);
     store.value!.daNap = store.value!.daNap.filter((u) => !u.startsWith('bo-sung:'));
+    // GL-8d (phần văn phòng) có bài riêng; đánh dấu đã nạp để bài này chỉ kiểm phần bổ sung.
+    store.value!.daNap.push(...companyUnits(data).filter((u) => u.startsWith('van-phong:')));
   }, 600_000);
 
   afterAll(async () => {
@@ -85,6 +87,8 @@ describe.skipIf(!hasDatabase)('GL-4e: bổ sung tài khoản, nhật ký, chấm
     const project = await t.prisma.project.findUniqueOrThrow({ where: { code: `${CODE}${suffix}` } });
     const before = await counts(project.id);
     store.value!.daNap = store.value!.daNap.filter((u) => !u.startsWith('bo-sung:'));
+    // GL-8d (phần văn phòng) có bài riêng; đánh dấu đã nạp để bài này chỉ kiểm phần bổ sung.
+    store.value!.daNap.push(...companyUnits(data).filter((u) => u.startsWith('van-phong:')));
     const again = await loadCompanyStep(client, adminToken, data, opts(), store);
     expect(again.daNapLanNay).toEqual(['bo-sung:tai-khoan', `bo-sung:${CODE}`]);
     expect(await counts(project.id)).toEqual(before);
