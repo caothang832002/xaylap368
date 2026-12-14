@@ -47,9 +47,9 @@ describe.skipIf(!hasDatabase)('GL-5c: nạp hóa đơn, chi trả nhà cung cấ
     const adminName = uniq('nap-ncc');
     await t.prisma.user.create({ data: { username: adminName, fullName: 'Nạp dữ liệu', passwordHash: await hashPassword(password), roles: { create: { role: 'QUAN_TRI', projectId: null } } } });
     adminToken = await client.login(adminName, password);
-    // GL-8a (chuỗi mua hàng có báo giá, nối sau cùng) có đơn mua, hóa đơn riêng của nó; bài này kiểm phần GL-5c nên đánh dấu GL-8a đã
+    // GL-8a (chuỗi mua hàng có báo giá, nối sau cùng) và GL-8b (ảnh, bản vẽ) có đơn mua, hóa đơn riêng của nó; bài này kiểm phần GL-5c nên đánh dấu GL-8a đã
     // nạp để lệnh nạp bỏ qua. GL-8a có bài riêng (fake-company-procurement.test.ts).
-    store.value = { daNap: companyUnits(data).filter((u) => u.startsWith('mua-hang:')), dangDo: [], dangLam: null };
+    store.value = { daNap: companyUnits(data).filter((u) => u.startsWith('mua-hang:') || u.startsWith('anh:')), dangDo: [], dangLam: null };
     const r = await loadCompanyStep(client, adminToken, data, { today: new Date(), suffix, password, budgetMs: 900_000 }, store);
     expect(r.dangDo).toEqual([]);
     expect(r.xong).toBe(true);

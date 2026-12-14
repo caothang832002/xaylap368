@@ -17,6 +17,7 @@ import { formatQuantity, parseQuantity } from '../money/money.js';
 import { loadTemplates } from '../config-templates/template-schema.js';
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procurement.js';
+import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
@@ -135,6 +136,8 @@ export function companyUnits(data: Json): string[] {
     ...(multiRoleAccountsOf(data).length > 0 ? ['kiem-nhiem:tai-khoan'] : []),
     // GL-8a: chuỗi mua hàng đầy đủ (đề xuất → hỏi giá → ba báo giá → chọn → đơn mua → nhập, kiểm nhận → hóa đơn → đánh giá). Nối sau cùng.
     ...supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`),
+    // GL-8b: ảnh và bản vẽ (bản vẽ có phiên bản, ảnh 360, flycam, hồ sơ dự án, tem vị trí, album). Nối sau cùng.
+    ...moneyProjects(data).map((p: Json) => `anh:${p.ma}`),
   ];
 }
 
@@ -258,7 +261,7 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     if (doneNow.length > 0 && now() - started >= opts.budgetMs) break;
     // Phần vận hành, tiến độ của dự án có khung dở dang: không nạp (dữ liệu khung chưa đủ).
     const projectOf = unit.includes(':') ? unit.slice(unit.indexOf(':') + 1) : '';
-    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:') || unit.startsWith('chi-thau-phu:') || unit.startsWith('mua-hang:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
+    if ((unit.startsWith('van-hanh:') || unit.startsWith('tien-do:') || unit.startsWith('cham-cong:') || unit.startsWith('kho:') || unit.startsWith('bo-sung:') || unit.startsWith('tien-do-msp:') || unit.startsWith('tien:') || unit.startsWith('tien-ncc:') || unit.startsWith('tien-thau-phu:') || unit.startsWith('chi-phi:') || unit.startsWith('thay-doi:') || unit.startsWith('hien-truong:') || unit.startsWith('vat-lieu:') || unit.startsWith('chi-thau-phu:') || unit.startsWith('mua-hang:') || unit.startsWith('anh:')) && progress.dangDo.includes(`du-an:${projectOf}`)) {
       progress.dangDo.push(unit);
       await store.write(progress);
       continue;
@@ -343,6 +346,7 @@ class CompanyContext {
     else if (unit === 'to-chuc:don-vi') await this.orgUnitsAndEmployees();
     else if (unit === 'kiem-nhiem:tai-khoan') await this.multiRoleAccounts();
     else if (unit.startsWith('mua-hang:')) return this.procurement(unit.slice('mua-hang:'.length));
+    else if (unit.startsWith('anh:')) return this.media(unit.slice('anh:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1713,6 +1717,34 @@ class CompanyContext {
       accountant: await this.token(this.username(this.actor('KE_TOAN', code))),
       chief: await this.token(this.username(this.actor('KE_TOAN_TRUONG', code))),
     }, { code, index, projectId: project.id, siteStoreId, today: isoDay(this.opts.today), materials, suppliers, trade, sfx: this.sfx, addDays });
+    return 'XONG';
+  }
+
+  /**
+   * GL-8b (docs/59): ảnh và bản vẽ của một dự án đang thi công có phần tiền — xem `fake-company-media.ts`. Dấu hiệu đã làm: dự án đã có
+   * bản vẽ nào thì coi là dở dang, không làm lại.
+   */
+  private async media(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const engineer = await this.token(this.username(this.actor('KY_THUAT_HIEN_TRUONG', code)));
+    if (((await this.call(engineer, 'GET', `/du-an/${project.id}/ban-ve`)) as unknown[]).length > 0) return 'DANG_DO';
+    const users = (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string }[];
+    const idOf = (u: Json | undefined) => (u ? (users.find((x) => x.username === this.username(u))?.id ?? null) : null);
+    const external = this.data.nguoiDung.find((u: Json) => u.taiKhoanNgoai && ['TU_VAN_GIAM_SAT', 'CHU_DAU_TU'].includes(u.vaiTro) && u.duAn.includes(code));
+    const owner = this.data.doiTac.find((d: Json) => d.khoa === p.chuDauTu);
+    const range = [p.lyTrinh?.tu, p.lyTrinh?.den].map((t: string) => chainageMeters(t));
+    const from = range[0] ?? 0;
+    const to = range[1] !== null && range[1]! > from ? range[1]! : from + 1000;
+    await loadProjectMedia(this.api, {
+      engineer,
+      siteManager: await this.token(this.username(this.actor('CHI_HUY_TRUONG', code))),
+      director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))),
+    }, {
+      code, projectName: p.ten, projectId: project.id, today: isoDay(this.opts.today), from, to, actual: (p.kichBan?.tienDoThucTePhanTram ?? 30) / 100,
+      ownerName: owner ? owner.ten : 'Chủ đầu tư (giả lập)', siteManagerId: idOf(this.actor('CHI_HUY_TRUONG', code))!, externalViewerId: idOf(external), seed: hash(code) % 1000,
+    });
     return 'XONG';
   }
 
