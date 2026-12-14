@@ -59,6 +59,27 @@ export async function confirmedWorkLines(scoped: ScopedPrisma, contractId: strin
   return lines.map((l) => ({ lineKey: l.boqLineKey!, quantity: scaled(l.quantity!), wbsNodeId: l.wbsNodeId, date: l.diary.date }));
 }
 
+/**
+ * GL-8g: như `confirmedWorkLines` cho nhiều hợp đồng một lần (nhật ký đính chính chỉ loại bản bị đính chính của CÙNG hợp đồng,
+ * đúng như khi đọc từng hợp đồng).
+ */
+export async function confirmedWorkLinesMany(scoped: ScopedPrisma, contractIds: readonly string[], at: Date): Promise<Map<string, (LineQuantity & { wbsNodeId: string | null; date: Date })[]>> {
+  const ids = [...new Set(contractIds)];
+  const out = new Map<string, (LineQuantity & { wbsNodeId: string | null; date: Date })[]>(ids.map((id) => [id, []]));
+  if (!ids.length) return out;
+  const superseded = await scoped.siteDiary.findMany({ where: { contractId: { in: ids }, status: 'DA_XAC_NHAN', correctsDiaryId: { not: null } }, select: { contractId: true, correctsDiaryId: true } });
+  const skip = new Set(superseded.map((d) => `${d.contractId}|${d.correctsDiaryId}`));
+  const lines = await scoped.siteDiaryWorkLine.findMany({
+    where: { boqLineKey: { not: null }, quantity: { not: null }, diary: { contractId: { in: ids }, status: 'DA_XAC_NHAN', date: { lte: at } } },
+    select: { boqLineKey: true, quantity: true, wbsNodeId: true, diary: { select: { id: true, contractId: true, date: true } } },
+  });
+  for (const l of lines) {
+    if (skip.has(`${l.diary.contractId}|${l.diary.id}`)) continue;
+    out.get(l.diary.contractId!)!.push({ lineKey: l.boqLineKey!, quantity: scaled(l.quantity!), wbsNodeId: l.wbsNodeId, date: l.diary.date });
+  }
+  return out;
+}
+
 interface DiaryForWarnings {
   id: string;
   projectId: string;

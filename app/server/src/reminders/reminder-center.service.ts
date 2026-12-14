@@ -7,7 +7,7 @@
 import { Injectable } from '@nestjs/common';
 import { canSeeContractPriceTotals, outputContextFor } from '../access/redaction.js';
 import { inProjectSet, projectsWith, type UserContext } from '../access/user-context.js';
-import { cashflowConfig, contractDebt } from '../cashflow/debt-queries.js';
+import { cashflowConfig, contractDebts } from '../cashflow/debt-queries.js';
 import { changeReminders } from '../changes/changes-reminders.js';
 import { reminderKey } from '../deadlines/deadlines-calc.js';
 import { deadlineReminders, safetyOfficerInspectionReminders } from '../deadlines/deadlines-queries.js';
@@ -193,9 +193,11 @@ export class ReminderCenterService {
     const money = (v: bigint) => v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const items: { loai: 'THANH_TOAN' | 'HOA_DON'; id: string; duAnId: string; moTa: string; hetHan: Date; muc: ReminderLevel; soTien?: bigint }[] = [];
     const contracts = await scoped.contract.findMany({ where: { ...inScope, OR: [{ paymentPeriods: { some: { status: { notIn: ['NHAP', 'HUY'] } } } }, { id: { in: (await scoped.invoice.findMany({ where: { ...inScope, cancelledAt: null }, select: { contractId: true }, distinct: ['contractId'] })).map((i) => i.contractId) } }] } });
-    for (const contract of contracts) {
-      if (!inProjectSet(allowed, contract.projectId) || !canSeeContractPriceTotals(out, contract)) continue;
-      const debt = await contractDebt(scoped, this.prisma, contract, config, at);
+    // GL-8g: công nợ mọi hợp đồng tính một lần (không truy vấn lặp theo hợp đồng), cùng hàm tính với trang công nợ.
+    const visible = contracts.filter((contract) => inProjectSet(allowed, contract.projectId) && canSeeContractPriceTotals(out, contract));
+    const debts = await contractDebts(scoped, this.prisma, visible, config, at);
+    for (const contract of visible) {
+      const debt = debts.get(contract.id)!;
       for (const k of debt.khoan) {
         if (k.conLai <= 0n || !k.hanThanhToan) continue;
         items.push({ loai: 'THANH_TOAN', id: k.id, duAnId: contract.projectId, moTa: `${debt.loaiCongNo === 'PHAI_THU' ? 'Còn phải thu' : 'Còn phải trả'} ${money(k.conLai)} đồng — hợp đồng ${contract.number}, ${k.nhan}`, hetHan: k.hanThanhToan, muc: reminderLevel(k.hanThanhToan, at, config.nhacTruocNgay), soTien: k.conLai });

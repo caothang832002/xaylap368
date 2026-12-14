@@ -12,7 +12,7 @@ import type { UserContext } from '../access/user-context.js';
 import { milestoneRows } from '../changes/milestone-queries.js';
 import { computeCpm } from './schedule-cpm.js';
 import { zUuid } from '../common/validation.js';
-import { confirmedWorkLines } from '../diary/diary-queries.js';
+import { confirmedWorkLinesMany } from '../diary/diary-queries.js';
 import { effectiveVersionAt } from '../contracts/versioning.js';
 import { formatQuantity, lineAmount, parseQuantity, roundingRuleOf, type Money } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
@@ -21,7 +21,7 @@ import { outline, taskDuration } from './schedule-calc.js';
 import {
   actualDatesFromDiary, actualDependencyViolated, allocateDiaryLines, computeProgress, forecastEnd, FULL_BP, manualPercentAt, quantityPercentBp, scheduleColumns, weightedPercentBp, type ProgressTask,
 } from './schedule-progress.js';
-import { baselineView, currentBoq, projectCalendar } from './schedule-queries.js';
+import { baselineView, currentBoqs, projectCalendars, type BoqInfo } from './schedule-queries.js';
 import { userNames } from '../fieldwork/fieldwork-queries.js';
 
 type ScheduleRow = { id: string; projectId: string; contractId: string | null; name: string; status: string };
@@ -50,13 +50,57 @@ export interface ProgressOptions {
  * DUYỆT mới nhất; chưa có baseline đã duyệt thì so với ngày kế hoạch hiện tại. Kết quả luôn nói rõ đang so với gì.
  */
 export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPrisma, schedule: ScheduleRow, at: Date, baselineId?: string, options: ProgressOptions = {}) {
-  const [{ calendar, config, view: lich }, tasks, dependencies, baselines, boq] = await Promise.all([
-    projectCalendar(prisma, scoped, schedule.projectId),
-    scoped.scheduleTask.findMany({ where: { scheduleId: schedule.id }, include: { quantities: true, manualLogs: { select: { percentBp: true, recordedDate: true, createdAt: true } } } }),
-    scoped.scheduleDependency.findMany({ where: { scheduleId: schedule.id } }),
-    scoped.scheduleBaseline.findMany({ where: { scheduleId: schedule.id }, orderBy: { seq: 'asc' } }),
-    schedule.contractId ? currentBoq(scoped, schedule.contractId) : Promise.resolve(new Map() as Awaited<ReturnType<typeof currentBoq>>),
+  const inputs = (await loadScheduleInputs(prisma, scoped, [schedule], at)).get(schedule.id)!;
+  return progressFrom(prisma, scoped, schedule, at, inputs, baselineId, options);
+}
+
+/**
+ * GL-8g (docs/48 mục 4.3): nạp dữ liệu tính tình hình của NHIỀU bản tiến độ một lần — mỗi bảng đọc một lần cho cả danh sách (không
+ * truy vấn lặp theo từng bản tiến độ) rồi chia về từng bản. `scheduleProgress` (một bản) cũng nạp qua hàm này nên hai đường cùng số.
+ * Nạp sẵn dòng của baseline ĐÃ DUYỆT mới nhất (baseline mặc định) và tên người chụp, người duyệt của nó.
+ */
+async function loadScheduleInputs(prisma: PrismaService, scoped: ScopedPrisma, schedules: readonly ScheduleRow[], at: Date) {
+  const scheduleIds = schedules.map((s) => s.id);
+  const contractIds = [...new Set(schedules.flatMap((s) => (s.contractId ? [s.contractId] : [])))];
+  const projectIds = [...new Set(schedules.map((s) => s.projectId))];
+  const [calendars, tasksAll, dependenciesAll, baselinesAll, boqs, diaryLinesOf, wbsAll] = await Promise.all([
+    projectCalendars(prisma, scoped, projectIds),
+    scoped.scheduleTask.findMany({ where: { scheduleId: { in: scheduleIds } }, include: { quantities: true, manualLogs: { select: { percentBp: true, recordedDate: true, createdAt: true } } } }),
+    scoped.scheduleDependency.findMany({ where: { scheduleId: { in: scheduleIds } } }),
+    scoped.scheduleBaseline.findMany({ where: { scheduleId: { in: scheduleIds } }, orderBy: { seq: 'asc' } }),
+    currentBoqs(scoped, contractIds),
+    confirmedWorkLinesMany(scoped, contractIds, at),
+    scoped.wbsNode.findMany({ where: { projectId: { in: projectIds } }, select: { id: true, parentId: true, projectId: true } }),
   ]);
+  const defaultBaselines = schedules.flatMap((s) => baselinesAll.filter((b) => b.scheduleId === s.id && b.status === 'DA_DUYET').slice(-1));
+  const defaultLines = defaultBaselines.length ? await scoped.scheduleBaselineTask.findMany({ where: { baselineId: { in: defaultBaselines.map((b) => b.id) } } }) : [];
+  const names = await userNames(prisma, defaultBaselines.flatMap((b) => [b.capturedById, b.approvedById]));
+  // Mốc hợp đồng chỉ của chính dự án của bản tiến độ (như khi đọc từng bản); chỉ đọc khi có công việc gắn mốc.
+  const milestoneProjects = [...new Set(schedules.filter((s) => tasksAll.some((t) => t.scheduleId === s.id && t.milestoneId !== null)).map((s) => s.projectId))];
+  const milestonesAll = milestoneProjects.length ? await milestoneRows(scoped, { projectId: { in: milestoneProjects } }, at) : [];
+  return new Map(
+    schedules.map((schedule) => {
+      const baselines = baselinesAll.filter((b) => b.scheduleId === schedule.id);
+      const defaultBaseline = baselines.filter((b) => b.status === 'DA_DUYET').at(-1) ?? null;
+      return [schedule.id, {
+        ...calendars.get(schedule.projectId)!,
+        tasks: tasksAll.filter((t) => t.scheduleId === schedule.id),
+        dependencies: dependenciesAll.filter((d) => d.scheduleId === schedule.id),
+        baselines,
+        boq: schedule.contractId ? boqs.get(schedule.contractId)! : (new Map() as Map<string, BoqInfo>),
+        diaryLines: schedule.contractId ? diaryLinesOf.get(schedule.contractId)! : [],
+        wbsNodes: wbsAll.filter((n) => n.projectId === schedule.projectId),
+        milestones: new Map(milestonesAll.filter((m) => m.projectId === schedule.projectId).map((m) => [m.id, m])),
+        defaultBaseline: defaultBaseline ? { id: defaultBaseline.id, lines: defaultLines.filter((l) => l.baselineId === defaultBaseline.id), names } : null,
+      }] as const;
+    }),
+  );
+}
+
+type ScheduleInputs = NonNullable<ReturnType<Awaited<ReturnType<typeof loadScheduleInputs>>['get']>>;
+
+async function progressFrom(prisma: PrismaService, scoped: ScopedPrisma, schedule: ScheduleRow, at: Date, inputs: ScheduleInputs, baselineId?: string, options: ProgressOptions = {}) {
+  const { calendar, config, view: lich, tasks, dependencies, baselines, boq, diaryLines, wbsNodes, milestones } = inputs;
   let baseline = baselines.filter((b) => b.status === 'DA_DUYET').at(-1) ?? null;
   if (baselineId) {
     baseline = (zUuid.safeParse(baselineId).success && baselines.find((b) => b.id === baselineId)) || null;
@@ -67,16 +111,12 @@ export async function scheduleProgress(prisma: PrismaService, scoped: ScopedPris
   if (kieuSo === 'HIEN_TAI_THUC_TE') baseline = null;
   // Kiểu 1, 2: % kế hoạch theo ngày kế hoạch hiện tại; kiểu 3: theo ngày của baseline.
   const planFromBaseline = kieuSo === 'BASELINE_THUC_TE';
-  const baselineLines = baseline ? new Map((await scoped.scheduleBaselineTask.findMany({ where: { baselineId: baseline.id } })).map((l) => [l.taskKey, l])) : new Map();
-  const names = await userNames(prisma, baseline ? [baseline.capturedById, baseline.approvedById] : []);
+  const preloaded = baseline && inputs.defaultBaseline?.id === baseline.id ? inputs.defaultBaseline : null;
+  const baselineLines = baseline ? new Map((preloaded ? preloaded.lines : await scoped.scheduleBaselineTask.findMany({ where: { baselineId: baseline.id } })).map((l) => [l.taskKey, l])) : new Map();
+  const names = preloaded ? preloaded.names : await userNames(prisma, baseline ? [baseline.capturedById, baseline.approvedById] : []);
 
   // Khối lượng nhật ký đã xác nhận đến ngày xem, chia về công việc theo dòng BOQ (và hạng mục khi một dòng gắn nhiều việc).
-  const diaryLines = schedule.contractId ? await confirmedWorkLines(scoped, schedule.contractId, at) : [];
-  const wbsNodes = await scoped.wbsNode.findMany({ where: { projectId: schedule.projectId }, select: { id: true, parentId: true } });
   const allocation = allocateDiaryLines(tasks.flatMap((t) => t.quantities.map((q) => ({ taskId: t.id, lineKey: q.boqLineKey, wbsNodeId: t.wbsNodeId }))), diaryLines, new Map(wbsNodes.map((n) => [n.id, n.parentId])));
-
-  const milestoneIds = [...new Set(tasks.map((t) => t.milestoneId).filter((id): id is string => id !== null))];
-  const milestones = new Map((milestoneIds.length ? await milestoneRows(scoped, { projectId: { in: [schedule.projectId] } }, at) : []).map((m) => [m.id, m]));
 
   const prepared = tasks.map((t) => {
     const base = baselineLines.get(t.taskKey) as { plannedStart: Date; plannedEnd: Date } | undefined;
@@ -263,8 +303,10 @@ export async function scheduleReminders(prisma: PrismaService, me: UserContext, 
   const scoped = prisma.forUser(me);
   const schedules = await scoped.schedule.findMany({ where: { status: 'DANG_DUNG' } });
   const items: ScheduleReminder[] = [];
+  // GL-8g: nạp dữ liệu mọi bản tiến độ một lần (không truy vấn lặp theo bản), tính từng bản bằng đúng hàm của trang tiến độ.
+  const inputs = schedules.length ? await loadScheduleInputs(prisma, scoped, schedules, at) : new Map<string, ScheduleInputs>();
   for (const schedule of schedules) {
-    const progress = await scheduleProgress(prisma, scoped, schedule, at);
+    const progress = await progressFrom(prisma, scoped, schedule, at, inputs.get(schedule.id)!);
     for (const t of progress.congViec) {
       if (t.loai !== 'TOM_TAT' && t.mucCham) {
         const due = t.baselineKetThuc ?? t.ketThuc;

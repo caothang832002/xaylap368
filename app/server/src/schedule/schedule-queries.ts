@@ -2,7 +2,7 @@
 // % thực tế M12-3). Mọi truy vấn dữ liệu dự án đi qua client đã lọc phạm vi; cấu hình chung đọc bằng client hệ thống.
 import { NotFoundException } from '@nestjs/common';
 import { zUuid } from '../common/validation.js';
-import { effectiveVersionAt, today } from '../contracts/versioning.js';
+import { pickEffectiveVersion, today } from '../contracts/versioning.js';
 import { userNames } from '../fieldwork/fieldwork-queries.js';
 import { formatQuantity, parseQuantity } from '../money/money.js';
 import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
@@ -22,10 +22,21 @@ function holidayList(value: unknown): string[] | null {
 
 /** Lịch làm việc áp cho một dự án: cấu hình chung, ngày nghỉ của dự án (nếu có) thay danh sách chung. */
 export async function projectCalendar(prisma: PrismaService, scoped: ScopedPrisma, projectId: string) {
+  return (await projectCalendars(prisma, scoped, [projectId])).get(projectId)!;
+}
+
+/** GL-8g: lịch làm việc của nhiều dự án, đọc cấu hình chung và ngày nghỉ riêng một lần. */
+export async function projectCalendars(prisma: PrismaService, scoped: ScopedPrisma, projectIds: readonly string[]) {
   const config = await scheduleConfig(prisma);
-  const own = holidayList((await scoped.scheduleSetting.findUnique({ where: { projectId } }))?.holidays);
-  const calendar: WorkCalendar = calendarOf(config, own);
-  return { config, calendar, view: { ngayLamViec: config.ngayLamViec, ngayNghi: own ?? config.ngayNghi, nguonNgayNghi: own ? ('DU_AN' as const) : ('CHUNG' as const) } };
+  const ids = [...new Set(projectIds)];
+  const settings = new Map((await scoped.scheduleSetting.findMany({ where: { projectId: { in: ids } } })).map((r) => [r.projectId, r]));
+  return new Map(
+    ids.map((projectId) => {
+      const own = holidayList(settings.get(projectId)?.holidays);
+      const calendar: WorkCalendar = calendarOf(config, own);
+      return [projectId, { config, calendar, view: { ngayLamViec: config.ngayLamViec, ngayNghi: own ?? config.ngayNghi, nguonNgayNghi: own ? ('DU_AN' as const) : ('CHUNG' as const) } }] as const;
+    }),
+  );
 }
 
 export async function scheduleOr404(scoped: ScopedPrisma, id: string) {
@@ -82,10 +93,33 @@ export interface BoqInfo {
  * Chỉ lấy mã, nội dung, đơn vị, khối lượng — KHÔNG lấy đơn giá (tiến độ không hiện tiền, docs/48 mục 4.8).
  */
 export async function currentBoq(scoped: ScopedPrisma, contractId: string): Promise<Map<string, BoqInfo>> {
-  const version = (await effectiveVersionAt(scoped, contractId, today())) ?? (await scoped.contractVersion.findFirst({ where: { contractId, status: { not: 'HUY' } }, orderBy: { seq: 'desc' } }));
-  if (!version) return new Map();
-  const lines = await scoped.boqLine.findMany({ where: { versionId: version.id }, select: { lineKey: true, code: true, description: true, unit: true, quantity: true } });
-  return new Map(lines.map((l) => [l.lineKey, { ma: l.code, noiDung: l.description, donVi: l.unit, quantity: parseQuantity(l.quantity.toString()) ?? 0n }]));
+  return (await currentBoqs(scoped, [contractId])).get(contractId)!;
+}
+
+/**
+ * GL-8g: BOQ hiện hành của nhiều hợp đồng một lần. Như `currentBoq`: phiên bản hiệu lực hôm nay; chưa có thì phiên bản chưa hủy có
+ * số thứ tự lớn nhất.
+ */
+export async function currentBoqs(scoped: ScopedPrisma, contractIds: readonly string[]): Promise<Map<string, Map<string, BoqInfo>>> {
+  const ids = [...new Set(contractIds)];
+  const out = new Map<string, Map<string, BoqInfo>>(ids.map((id) => [id, new Map()]));
+  if (!ids.length) return out;
+  const day = today();
+  const versions = await scoped.contractVersion.findMany({ where: { contractId: { in: ids }, status: { not: 'HUY' } } });
+  const versionOf = new Map<string, string>();
+  for (const id of ids) {
+    const own = versions.filter((v) => v.contractId === id);
+    const effective = pickEffectiveVersion(own.filter((v) => v.status === 'HIEU_LUC' && v.effectiveDate !== null && v.effectiveDate <= day), day);
+    const latest = own.reduce<(typeof own)[number] | null>((best, v) => (!best || v.seq > best.seq ? v : best), null);
+    const version = effective ?? latest;
+    if (version) versionOf.set(id, version.id);
+  }
+  const versionIds = [...new Set(versionOf.values())];
+  const lines = versionIds.length ? await scoped.boqLine.findMany({ where: { versionId: { in: versionIds } }, select: { versionId: true, lineKey: true, code: true, description: true, unit: true, quantity: true } }) : [];
+  for (const [contractId, versionId] of versionOf) {
+    out.set(contractId, new Map(lines.filter((l) => l.versionId === versionId).map((l) => [l.lineKey, { ma: l.code, noiDung: l.description, donVi: l.unit, quantity: parseQuantity(l.quantity.toString()) ?? 0n }])));
+  }
+  return out;
 }
 
 const vnDate = (date: Date) => `${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${date.getUTCFullYear()}`;
