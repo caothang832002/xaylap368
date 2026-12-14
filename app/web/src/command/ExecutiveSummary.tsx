@@ -12,6 +12,7 @@ import { Button, ButtonLink, Card, formatCompactMoney, formatFullMoney, Notice, 
 import { formatRateBp } from '../format';
 import { partialNote, visibleTotal, type Overview, type OverviewProject } from '../overview/model';
 import { href } from '../router';
+import { useCountUp } from '../ux/NetVe';
 
 const HIDDEN = 'không được xem';
 /** Số dòng hiện ở bảng "Thấp hơn kế hoạch" (chỉ là độ dài danh sách trên màn hình, không phải ngưỡng nghiệp vụ). */
@@ -100,7 +101,13 @@ function Bridge() {
           <feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" />
         </filter>
       </defs>
-      <circle cx="560" cy="40" r="20" className="dh-cau-mat-troi" />
+      <g className="dh-cau-mat-troi">
+        <circle cx="560" cy="40" r="20" />
+        <path className="dh-cau-tia" d={Array.from({ length: 12 }, (_, k) => { const a = (k * Math.PI) / 6; return `M${(560 + Math.cos(a) * 27).toFixed(1)} ${(40 + Math.sin(a) * 27).toFixed(1)} L${(560 + Math.cos(a) * 36).toFixed(1)} ${(40 + Math.sin(a) * 36).toFixed(1)}`; }).join(' ')} />
+      </g>
+      <path className="dh-cau-may" d="M90 44 q6 -15 21 -9 q8 -14 23 -4 q15 -5 17 10 q10 3 3 12 h-63 q-11 -4 -1 -9z" />
+      <path className="dh-cau-may dh-cau-may-2" d="M330 30 q5 -12 17 -7 q6 -11 18 -3 q12 -4 14 8 q8 2 2 10 h-50 q-9 -3 -1 -8z" />
+      <path className="dh-cau-chim" d="M300 62 q5 -6 10 0 q5 -6 10 0 M326 52 q4 -5 8 0 q4 -5 8 0" />
       <g className="dh-cau-net" filter="url(#dh-net-tay)">
         {strokes('M70 132 C150 96 196 92 250 112 S344 84 404 100 S520 112 640 88', 0, 'dh-net-mo')}
         {strokes(`M40 ${deck(40)} L640 ${deck(640)} M40 ${deck(40) + 6} L640 ${deck(640) + 6}`, 1)}
@@ -111,8 +118,11 @@ function Bridge() {
         {strokes(fan(452, 18, -1, 17, deck), 4)}
         {strokes(fan(452, 18, 1, 25, deck), 4.4)}
         {strokes('M100 144 L100 178 M108 144 L108 178 M332 140 L332 178 M340 140 L340 178 M578 134 L578 178 M586 134 L586 178', 5)}
-        {strokes('M50 186 q14 -6 28 0 t28 0 t28 0 M250 190 q14 -6 28 0 t28 0 t28 0 t28 0 M470 186 q14 -6 28 0 t28 0 t28 0', 6, 'dh-net-mo')}
+        <g className="dh-cau-song">{strokes('M50 186 q14 -6 28 0 t28 0 t28 0 M250 190 q14 -6 28 0 t28 0 t28 0 t28 0 M470 186 q14 -6 28 0 t28 0 t28 0', 6, 'dh-net-mo')}</g>
         {/* Đường ghi kích thước nhịp chính: nét đặc trưng của bản vẽ, dùng lại ở tiêu đề trang và thước tiến độ. */}
+        {/* Xe tải và xe ben chạy qua cầu, nối đuôi nhau. */}
+        <g className="dh-cau-xe"><path d="M0 0 h26 v-13 h-26 z M26 0 h12 v-8 l-5 -5 h-7 z" /><circle cx="8" cy="1.5" r="3.2" /><circle cx="30" cy="1.5" r="3.2" /></g>
+        <g className="dh-cau-xe dh-cau-xe-2"><path d="M0 0 h18 l3 -11 h-21 z M22 0 h10 v-7 l-4 -4 h-6 z" /><circle cx="7" cy="1.5" r="3" /><circle cx="26" cy="1.5" r="3" /></g>
         {strokes('M220 160 L452 160 M220 153 L220 167 M452 153 L452 167 M215 165 L225 155 M447 165 L457 155', 7, 'dh-net-kich-thuoc')}
       </g>
     </svg>
@@ -131,7 +141,8 @@ function ProgressRuler({ actualBp, planBp }: { actualBp: number | null; planBp: 
   );
 }
 
-function HeroStat({ label, value, title, note, warn }: { label: string; value: string | number; title?: string; note?: string; warn?: boolean }) {
+function HeroStat({ label, value: raw, title, note, warn }: { label: string; value: string | number; title?: string; note?: string; warn?: boolean }) {
+  const value = useCountUp(raw);
   return (
     <div className="dh-so-lon">
       <span className="dh-nhan">{label}</span>
@@ -141,7 +152,8 @@ function HeroStat({ label, value, title, note, warn }: { label: string; value: s
   );
 }
 
-function StripStat({ label, value, title, note, to }: { label: string; value: string | number; title?: string; note?: string; to: string }) {
+function StripStat({ label, value: raw, title, note, to }: { label: string; value: string | number; title?: string; note?: string; to: string }) {
+  const value = useCountUp(raw, 900);
   return (
     <a className="dh-o" href={href(to)}>
       <span className="dh-nhan">{label}</span>
