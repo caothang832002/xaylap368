@@ -268,12 +268,12 @@ export async function loadProjectSiteOps(api: ApiClient, t: SiteOpsTokens & Site
   const leafs = leaves(tree);
   const wbs = (k: number) => leafs[k % leafs.length];
   const teams = (await call(t.admin, 'GET', '/to-doi?tatCa=1')) as { id: string; ma: string }[];
-  const workers = (await call(t.admin, 'GET', '/cong-nhan?tatCa=1')) as { id: string; toDoiId: string | null }[];
   const machines = (await call(t.admin, 'GET', '/may')) as { id: string; ma: string }[];
   const dispatched = (s.data.dieuDong as Json[]).filter((d) => d.duAn === s.code);
   const teamCodes = dispatched.filter((d) => d.loai === 'TO_DOI').map((d) => `${d.ma}${sfx}`);
   const team = teams.find((x) => x.ma === teamCodes[0]) ?? null;
-  const crew = team ? workers.filter((w) => w.toDoiId === team.id).slice(0, 4).map((w) => w.id) : [];
+  // GD-22e: hỏi đúng tổ đội — danh sách chung chỉ trả tối đa 5.000 công nhân.
+  const crew = team ? ((await call(t.admin, 'GET', `/cong-nhan?tatCa=1&toDoiId=${team.id}`)) as { id: string }[]).slice(0, 4).map((w) => w.id) : [];
   const machineOf = (ma: string) => machines.find((m) => m.ma === `${ma}${sfx}`)?.id ?? null;
   const crane = dispatched.map((d) => d.ma).find((ma) => (s.data.may as Json[]).find((m) => m.ma === ma)?.loai === 'CAN_CAU');
   const hazards = new Map(((await call(t.safety, 'GET', '/an-toan/moi-nguy')) as { id: string; ma: string }[]).map((h) => [h.ma, h.id]));

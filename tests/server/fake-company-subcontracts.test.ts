@@ -42,11 +42,17 @@ describe.skipIf(!hasDatabase)('GL-5c2: nạp kỳ thanh toán giao thầu qua AP
   const password = 'mat-khau-kiem-thu';
   const suffix = `.${uniq('gl5c2')}`;
   const store = memoryProgressStore();
+  const workerQueries: string[] = [];
 
   beforeAll(async () => {
     t = await createTestApp();
     await t.app.listen(0, '127.0.0.1');
     client = httpApiClient(`http://127.0.0.1:${(t.app.getHttpServer().address() as AddressInfo).port}/api`);
+    const { call } = client;
+    client.call = (method, path, body, token) => {
+      if (method === 'GET' && path.startsWith('/cong-nhan?')) workerQueries.push(path);
+      return call(method, path, body, token);
+    };
     const adminName = uniq('nap-tp');
     await t.prisma.user.create({ data: { username: adminName, fullName: 'Nạp dữ liệu', passwordHash: await hashPassword(password), roles: { create: { role: 'QUAN_TRI', projectId: null } } } });
     adminToken = await client.login(adminName, password);
@@ -87,6 +93,11 @@ describe.skipIf(!hasDatabase)('GL-5c2: nạp kỳ thanh toán giao thầu qua AP
       }
     }
     expect(subsWithPeriods).toBeGreaterThanOrEqual(3);
+  });
+
+  it('GD-22e: danh sách công nhân luôn hỏi theo hậu tố của bộ đang nạp hoặc theo tổ đội (API trả tối đa 5.000 dòng, cơ sở dữ liệu thử dùng chung có thể vượt)', () => {
+    expect(workerQueries.length).toBeGreaterThan(0);
+    for (const path of workerQueries) expect(path).toMatch(/[?&](tim|toDoiId)=[^&]+/);
   });
 
   it('GL-5c2: chạy lại không nhân đôi kỳ, biên bản, lần chi', async () => {

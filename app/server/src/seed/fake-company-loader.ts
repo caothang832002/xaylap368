@@ -627,6 +627,14 @@ class CompanyContext {
 
   // ---------------------------------------------------------------- khung:nhan-cong
 
+  /**
+   * GD-22e: API danh sách công nhân trả tối đa 5.000 dòng. Cơ sở dữ liệu thử dùng chung có thể vượt số đó, khi ấy danh sách bị cắt và
+   * thiếu công nhân của bộ đang nạp; có hậu tố thì chỉ hỏi công nhân mang hậu tố đó.
+   */
+  private workerListPath(): string {
+    return `/cong-nhan?tatCa=1${this.sfx ? `&tim=${encodeURIComponent(this.sfx)}` : ''}`;
+  }
+
   private async labor(): Promise<void> {
     // Danh mục nghề là cấu hình: chỉ thêm tên còn thiếu.
     const trades = new Set<string>([...this.data.congNhan.map((w: Json) => w.nghe), ...this.data.donGiaCong.map((r: Json) => r.nghe)]);
@@ -649,7 +657,7 @@ class CompanyContext {
       });
       crews.set(code, created.id);
     }
-    const workerRows = (await this.call(this.admin, 'GET', '/cong-nhan?tatCa=1')) as { ma: string }[];
+    const workerRows = (await this.call(this.admin, 'GET', this.workerListPath())) as { ma: string }[];
     const workers = new Set(workerRows.map((r) => r.ma));
     // PL-17: công nhân chỉ có mã, họ tên giả, nghề, bậc — không số căn cước, điện thoại, tài khoản.
     for (const w of this.data.congNhan) {
@@ -1698,7 +1706,7 @@ class CompanyContext {
     const { lines, shifts, slots, perSlot } = plan;
 
     const crews = new Map(((await this.call(this.admin, 'GET', '/to-doi?tatCa=1')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
-    const workers = new Map(((await this.call(this.admin, 'GET', '/cong-nhan?tatCa=1')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    const workers = new Map(((await this.call(this.admin, 'GET', this.workerListPath())) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
     const machineIds = new Map(((await this.call(this.admin, 'GET', '/may')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
     const shiftOf = new Map<string, Json>(this.data.caLamViec.map((c: Json) => [c.ma, c]));
     const active = (d: Json, date: string) => !d.trungLich && this.date(d.tuNgay)! <= date && (!d.denNgay || this.date(d.denNgay)! >= date);
