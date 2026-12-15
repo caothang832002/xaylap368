@@ -183,6 +183,28 @@ describe.skipIf(!hasDatabase)('GD-10: nạp trên cơ sở dữ liệu sạch (P
     expect((all.dongTien.thucTe as Json[]).filter((m) => BigInt(m.chi) > 0n).length).toBeGreaterThanOrEqual(8);
   }, 120_000);
 
+  it('GD-21b: số hợp đồng giao thầu trong tệp khác số đã nạp (máy nạp từ bản tệp cũ) → phần chi trả thầu phụ ghi dở dang, không làm hỏng lượt nạp (lượt nạp chạy hết, các phần sau không bị chặn)', async () => {
+    // Như máy chạy thử: dự án GLC-HT-02 nạp ngày 28/11 với số 07.1/2024/HĐTP-GLC, GD-10 (07/12) đổi tệp sang 07.1/2025/HĐTP-GLC.
+    const old: Json = JSON.parse(JSON.stringify(data));
+    const p = old.duAn.find((x: Json) => x.ma === 'GLC-HT-02');
+    const renamed = p.hopDongGiaoThau[0].so.replace('2025', '2024-tep-cu');
+    p.hopDongGiaoThau[0].so = renamed;
+    const units = companyUnits(old);
+    const unit = 'chi-thau-phu:GLC-HT-02';
+    // Lần nạp trước bị ngắt giữa phần này (như máy chạy thử): mọi phần khác đã nạp.
+    const again = memoryProgressStore();
+    again.value = { daNap: units.filter((u) => u !== unit), dangDo: [], dangLam: unit };
+    const logs: string[] = [];
+    const before = await t.prisma.paymentPeriod.count({ where: { contract: { project: { code: `GLC-HT-02${suffix}` } } } });
+    const r = await loadCompanyStep(client, adminToken, old, { today: new Date(), suffix, password, budgetMs: 600_000, log: (m) => logs.push(m) }, again);
+    expect(r.dangDo).toEqual([unit]);
+    expect(r.daNapLanNay).toEqual([]);
+    expect(r.xong).toBe(true);
+    expect(logs.some((m) => m.includes(renamed) && m.includes('bỏ qua phần kỳ thanh toán thầu phụ'))).toBe(true);
+    // Không đoán hợp đồng, không ghi thêm kỳ nào.
+    expect(await t.prisma.paymentPeriod.count({ where: { contract: { project: { code: `GLC-HT-02${suffix}` } } } })).toBe(before);
+  }, 600_000);
+
   it('GD-10: GET /dau-thau/co-hoi có ≥ 8 cơ hội của bộ ở đúng trạng thái; một gói trúng đã chuyển thành dự án', async () => {
     expect(bids.boQua).toBe(false);
     const list = (await client.call('GET', '/dau-thau/co-hoi', {}, bossToken)) as Json[];

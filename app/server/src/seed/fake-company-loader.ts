@@ -1138,6 +1138,7 @@ class CompanyContext {
     const contracts = (await this.call(actors.contracts, 'GET', `/du-an/${project.id}/hop-dong`)) as { id: string; direction: string; number?: string; so?: string }[];
     const main = contracts.find((c) => c.direction === 'NHAN_THAU')!;
     const subs = contracts.filter((c) => c.direction === 'GIAO_THAU');
+    if (this.subcontractsMissing(code, p, subs)) return 'DANG_DO';
     for (const sub of subs) if (((await this.call(actors.contracts, 'GET', `/hop-dong/${sub.id}/thanh-toan/ky`)) as unknown[]).length > 0) return 'DANG_DO';
     // Chỉ huy trưởng duyệt nội bộ biên bản nghiệm thu công việc (như GL-5; đặt lại không hại).
     await this.call(actors.siteManager, 'PUT', `/du-an/${project.id}/nghiem-thu/cau-hinh`, { vaiTroKy: { CONG_VIEC: ['CHI_HUY_TRUONG'] } });
@@ -1147,6 +1148,19 @@ class CompanyContext {
       await loadSubcontractMoney(this.api, actors, { code, projectId: project.id, today: isoDay(this.opts.today), suffix: this.sfx, tag: `TP${k + 1}`, periods: 2 }, sub.id, main.id, s.ngayKy);
     }
     return 'XONG';
+  }
+
+  /**
+   * GD-21b: hợp đồng giao thầu trong tệp mà cơ sở dữ liệu không có (dự án nạp từ bản tệp cũ: GD-10 ngày 07/12 đổi số hợp đồng giao thầu
+   * GLC-HT-02 từ 07.1/2024 sang 07.1/2025, máy chạy thử đã nạp số cũ ngày 28/11). Không đoán hợp đồng nào khớp, không sửa số trong cơ sở
+   * dữ liệu: coi phần này là dở dang (ghi lại, như dự án nạp dở), để các phần sau vẫn nạp được. Trước đây lỗi này làm hỏng cả lượt nạp.
+   */
+  private subcontractsMissing(code: string, p: Json, subs: { number?: string; so?: string }[]): boolean {
+    const have = new Set(subs.map((c) => c.number ?? c.so));
+    const missing = ((p.hopDongGiaoThau ?? []) as Json[]).map((s) => s.so as string).filter((so) => !have.has(so));
+    if (!missing.length) return false;
+    this.opts.log?.(`Dự án ${code}: cơ sở dữ liệu không có hợp đồng giao thầu ${missing.join(', ')} như tệp giả lập (có ${[...have].join(', ') || 'không hợp đồng nào'}); nạp từ bản tệp cũ — bỏ qua phần kỳ thanh toán thầu phụ.`);
+    return true;
   }
 
   /**
@@ -1167,6 +1181,7 @@ class CompanyContext {
     };
     const contracts = (await this.call(actors.contracts, 'GET', `/du-an/${project.id}/hop-dong`)) as { id: string; direction: string; number?: string; so?: string }[];
     const subs = contracts.filter((c) => c.direction === 'GIAO_THAU');
+    if (this.subcontractsMissing(code, p, subs)) return 'DANG_DO';
     for (const sub of subs) if (((await this.call(actors.contracts, 'GET', `/hop-dong/${sub.id}/thanh-toan/ky`)) as unknown[]).length > 0) return 'DANG_DO';
     await this.call(actors.siteManager, 'PUT', `/du-an/${project.id}/nghiem-thu/cau-hinh`, { vaiTroKy: { CONG_VIEC: ['CHI_HUY_TRUONG'] } });
     const today = isoDay(this.opts.today);
