@@ -19,7 +19,7 @@ import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procurement.js';
 import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
 import { loadProjectSiteOps, loadSiteOpsCompany, SITE_OPS_COMPANY_UNIT } from './fake-company-site-ops.js';
-import { loadCompanyOffice, loadProjectOffice, OFFICE_KPI_CODES, officeKpiCode, type OfficeContext, type OfficeUser } from './fake-company-office.js';
+import { loadCompanyOffice, loadCompanyOfficeTail, loadProjectOffice, OFFICE_FORM_CODES, OFFICE_KPI_CODES, officeFormCode, officeKpiCode, type OfficeContext, type OfficeUser } from './fake-company-office.js';
 import { financeUnits, loadFinanceUnit } from './fake-company-finance.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
@@ -1859,7 +1859,14 @@ class CompanyContext {
     };
     if (code === 'cong-ty') {
       const kpis = ((await this.call(this.admin, 'GET', '/chi-tieu/thu-vien')).chiTieu ?? []) as { ma: string }[];
-      if (kpis.some((k) => k.ma === officeKpiCode(OFFICE_KPI_CODES[0], this.sfx))) return 'DANG_DO';
+      if (kpis.some((k) => k.ma === officeKpiCode(OFFICE_KPI_CODES[0], this.sfx))) {
+        // GD-21b: mục 1–8 đã làm; biểu mẫu (mục 9) chưa có nghĩa là lần trước hỏng giữa chừng — nạp tiếp từ mục 9, không làm lại.
+        const forms = (await this.call(this.admin, 'GET', '/bieu-mau-noi-bo')) as { ma: string }[];
+        if (forms.some((f) => f.ma === officeFormCode(OFFICE_FORM_CODES.xe, this.sfx))) return 'DANG_DO';
+        this.opts.log?.('Phần văn phòng công ty nạp dở ở lần trước (đã có chỉ tiêu, chưa có biểu mẫu) — nạp tiếp từ biểu mẫu, văn thư, họp giao ban.');
+        await loadCompanyOfficeTail(ctx);
+        return 'XONG';
+      }
       await loadCompanyOffice(ctx);
       return 'XONG';
     }
@@ -2112,7 +2119,39 @@ class CompanyContext {
         await this.call(this.admin, 'POST', `/nguoi-dung/${row.id}/vai-tro`, { vaiTro: u.vaiTro, duAnId: projectId });
       }
     }
+    await this.linkAccountsToEmployees(users);
     return 'XONG';
+  }
+
+  /**
+   * GD-21b: hồ sơ nhân viên giả lập chưa nối tài khoản mà tài khoản cùng mã nhân viên đã có thì nối. Máy chạy thử tạo nhân viên (phần
+   * to-chuc:don-vi) trước khi có tài khoản thêm sau vào tệp, nên tài khoản đó không tự đánh giá chỉ tiêu được (404 ở phần van-phong).
+   * Chỉ nối khi cả hai bên đều chưa nối với ai (không đổi liên kết đã có).
+   */
+  private async linkAccountsToEmployees(users: Map<string, { id: string }>): Promise<void> {
+    const employees = new Map(((await this.call(this.admin, 'GET', '/nhan-vien')) as { id: string; ma: string }[]).map((e) => [e.ma, e.id]));
+    if (!employees.size) return;
+    const linkedUsers = new Set<string>();
+    const pending: { employeeId: string; userId: string }[] = [];
+    for (const u of this.data.nguoiDung.filter((x: Json) => x.maNhanVien && !x.taiKhoanNgoai)) {
+      const employeeId = employees.get(`${u.maNhanVien}${this.sfx}`);
+      const userId = users.get(this.username(u))?.id;
+      if (!employeeId || !userId) continue;
+      const detail = (await this.call(this.admin, 'GET', `/nhan-vien/${employeeId}`)) as { taiKhoan: { id: string } | null };
+      if (detail.taiKhoan) linkedUsers.add(detail.taiKhoan.id);
+      else pending.push({ employeeId, userId });
+    }
+    for (const x of pending) {
+      if (linkedUsers.has(x.userId)) continue;
+      try {
+        await this.call(this.admin, 'PUT', `/nhan-vien/${x.employeeId}/tai-khoan`, { taiKhoanId: x.userId });
+        linkedUsers.add(x.userId);
+      } catch (e) {
+        // Tài khoản đã nối nhân viên khác (409): giữ nguyên liên kết đã có, ghi lại.
+        if (!String(e).includes('409')) throw e;
+        this.opts.log?.(`Không nối tài khoản vào nhân viên ${x.employeeId}: ${String(e).slice(0, 200)}`);
+      }
+    }
   }
 
   /**

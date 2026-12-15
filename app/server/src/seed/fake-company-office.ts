@@ -328,6 +328,22 @@ export async function loadCompanyOffice(c: OfficeContext): Promise<Record<string
     add('danhGiaCaNhan', 2);
   }
 
+  await loadCompanyOfficeTail(c, add);
+  return n;
+}
+
+/**
+ * Phần toàn công ty từ mục 9 (biểu mẫu nội bộ, văn thư, nhãn việc, họp giao ban). GD-21b: tách riêng để lần nạp hỏng sau mục 8 (máy chạy
+ * thử: 404 khi tự đánh giá chỉ tiêu vì tài khoản chưa nối nhân viên) nạp tiếp được phần này mà không làm lại mục 1–8.
+ */
+export async function loadCompanyOfficeTail(c: OfficeContext, add: (k: string, v?: number) => void = () => undefined): Promise<void> {
+  const hr = await c.user('nhansu.tp.gialap');
+  const boss = await c.user('tgd.cty.gialap');
+  const chief = await c.user('ktt.cty.gialap');
+  const clerk = await c.user('vanthu.gialap');
+  const contracts = await c.user('hopdong.tp.gialap');
+  const bossT = await boss.token();
+  const year = c.today.slice(0, 4);
   // 9. Biểu mẫu nội bộ.
   const formCode = (code: string) => officeFormCode(code, c.sfx);
   await call(c.api, bossT, 'POST', '/bieu-mau-noi-bo', {
@@ -403,7 +419,10 @@ export async function loadCompanyOffice(c: OfficeContext): Promise<Record<string
   }
 
   // 11. Nhãn việc công ty; họp giao ban công ty: một cuộc đã họp tuần trước có biên bản, một chuỗi hằng tuần.
-  const label = await call(c.api, bossT, 'POST', '/cong-viec/nhan', { ten: `Ưu tiên quý IV (giả lập)${c.sfx}`, mau: 'dp-mau-3', phamVi: 'CONG_TY' });
+  // GD-21b: phần này có thể chạy lại (nạp tiếp sau lần hỏng): nhãn cùng tên đã có thì dùng lại.
+  const labelName = `Ưu tiên quý IV (giả lập)${c.sfx}`;
+  const existingLabel = (((await call(c.api, bossT, 'GET', '/cong-viec/nhan')).nhan ?? []) as { id: string; ten: string; phamVi?: string }[]).find((x) => x.ten === labelName);
+  const label = existingLabel ?? (await call(c.api, bossT, 'POST', '/cong-viec/nhan', { ten: labelName, mau: 'dp-mau-3', phamVi: 'CONG_TY' }));
   add('nhanViec');
   const heads = ['hopdong.tp.gialap', 'ktt.cty.gialap', 'nhansu.tp.gialap', 'vattu.tp.gialap', 'pgd.thicong.gialap'];
   const people = [] as OfficeUser[];
@@ -440,7 +459,6 @@ export async function loadCompanyOffice(c: OfficeContext): Promise<Record<string
   const generated = (await call(c.api, bossT, 'GET', `/cuoc-hop/${held.id}/bien-ban`)) as Json;
   const taskIds = collectTaskIds(generated);
   for (const id of taskIds) await call(c.api, bossT, 'POST', `/cong-viec/${id}/gan-nhan`, { nhanId: label.id }).catch(() => undefined);
-  return n;
 }
 
 /** Lấy id việc đã sinh từ biên bản (dòng kết luận có `viecId`). */

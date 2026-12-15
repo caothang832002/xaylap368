@@ -189,6 +189,28 @@ describe.skipIf(!hasDatabase)('GL-8d: nạp phần văn phòng qua API (PostgreS
     expect(await count()).toEqual(before);
   }, 300_000);
 
+  it('GD-21b: phần văn phòng công ty hỏng sau mục chỉ tiêu (máy chạy thử) thì lượt sau nạp tiếp từ biểu mẫu; hồ sơ nhân viên chưa nối tài khoản được nối lại', async () => {
+    // Như máy chạy thử: nhân viên của một tài khoản văn phòng chưa nối tài khoản, phần van-phong:cong-ty dừng sau mục 8 (chưa có biểu mẫu).
+    const account = full.nguoiDung.find((u: Json) => u.tenDangNhap === 'vanthu.gialap');
+    const employee = await t.prisma.employee.findUniqueOrThrow({ where: { code: `${account.maNhanVien}${suffix}` } });
+    const user = await userOf(account.tenDangNhap);
+    expect(employee.userId).toBe(user.id);
+    await t.prisma.employee.update({ where: { id: employee.id }, data: { userId: null } });
+    const formCodes = [officeFormCode('GL-SO-XE', suffix), officeFormCode('GL-BHLD', suffix)];
+    const forms = await t.prisma.internalForm.findMany({ where: { code: { in: formCodes } }, select: { id: true } });
+    expect(forms.length).toBe(2);
+    // Biểu mẫu đã có phiếu nhập ở phần dự án nên không xóa được: đổi mã đi để giống như chưa có.
+    for (const [k, f] of forms.entries()) await t.prisma.internalForm.update({ where: { id: f.id }, data: { code: `CU${k}${f.id.replace(/-/g, '').slice(0, 12).toUpperCase()}` } });
+    store.value!.daNap = store.value!.daNap.filter((u) => u !== 'van-phong:cong-ty');
+    store.value!.dangDo = store.value!.dangDo.filter((u) => u !== 'van-phong:cong-ty');
+    const logs: string[] = [];
+    const r = await loadCompanyStep(client, adminToken, data, { ...opts(), log: (m) => logs.push(m) }, store);
+    expect(r.daNapLanNay).toContain('van-phong:cong-ty');
+    expect(logs.some((m) => m.includes('nạp tiếp từ biểu mẫu'))).toBe(true);
+    expect(await t.prisma.internalForm.count({ where: { code: { in: formCodes } } })).toBe(2);
+    expect((await t.prisma.employee.findUniqueOrThrow({ where: { id: employee.id } })).userId).toBe(user.id);
+  }, 300_000);
+
   it('GD-21b: tài khoản thêm vào tệp sau khi máy đã nạp phần khung được tạo trước phần GL-8 đầu tiên của lượt (máy chạy thử thiếu trưởng trạm, cán bộ an toàn, chất lượng nên phần cong-truong bị 401)', async () => {
     const base = full.nguoiDung.find((u: Json) => u.vaiTro === 'TRAM_TRUONG' && !u.taiKhoanNgoai);
     const added = { ...base, tenDangNhap: `them-sau.${base.tenDangNhap}`, hoTen: 'Trưởng trạm thêm sau (giả lập)', toanCongTy: true };
