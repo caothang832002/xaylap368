@@ -188,6 +188,11 @@ Tệp `m21-san-luong-hieu-qua.json`, nạp **qua API** bằng đúng vai trò t�
 - Hồ sơ pháp lý camera của dự án điền đủ (PL-44, PL-70 — CHUA-DOI-CHIEU) kèm tệp đánh giá tác động ghi "TÀI LIỆU GIẢ LẬP", nên không có cảnh báo vàng; dự án GL-CAU-01 của bộ M24 vẫn cố ý dở dang.
 - Máy phân tích của dự án đã có thì bỏ qua (không tạo trùng). Không có camera thật, khuôn mặt, danh tính, biển số, địa chỉ luồng hay mật khẩu đầu ghi. Bài kiểm thử: `tests/server/fake-company-camera.test.ts`.
 
+## Hồ sơ năng lực, trạm trộn Nghệ An (việc GD-22c)
+
+- Khối `nangLucVanChuyen` trong `cong-ty-gia-lap.json`: 6 công trình đã làm (trước khi dùng phần mềm, số giả lập, không phải công trình thật) cho kho hồ sơ năng lực, một công trình ghi `duocDung: false` để thấy "chưa cho phép dùng"; trạm trộn thứ hai GLC-TT-02 ở Nghệ An cấp bê tông cho GLC-NA-01..04; xe `xeChoDat` chở đất cho dự án chưa có ô tô tự đổ điều động.
+- Nạp qua lệnh nạp chung (phần `nang-luc:cong-ty`, `nang-luc:<mã>`, nối sau cùng). Hợp đồng đã nghiệm thu hoàn thành trong phần mềm thì đưa vào kho theo gợi ý (số liệu lấy từ phần mềm). Tệp minh chứng là tệp văn bản ghi "TÀI LIỆU GIẢ LẬP". Bài kiểm thử: `tests/server/fake-company-capability.test.ts`.
+
 ## Dự toán Excel giả lập Eta và GXD (`docs/71`, PL-51)
 
 - `du-toan/eta-gia-lap.xlsx` và `du-toan/gxd-gia-lap.xlsx`: bố cục tự soạn để thử trang Nhập dự toán Excel. **Không phải** tệp xuất thật của Eta hay GXD. Phải đối chiếu lại khi có tệp đã xóa thông tin nhạy cảm.

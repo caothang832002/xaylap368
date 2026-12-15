@@ -20,6 +20,7 @@ import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procu
 import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
 import { loadProjectTechDocs } from './fake-company-tech-docs.js';
 import { loadProjectSiteOps, loadSiteOpsCompany, SITE_OPS_COMPANY_UNIT } from './fake-company-site-ops.js';
+import { capabilityUnits, loadCapabilityCompany, loadCapabilityProject, type CapabilityContext } from './fake-company-capability.js';
 import { loadCompanyOffice, loadCompanyOfficeTail, loadProjectOffice, OFFICE_FORM_CODES, OFFICE_KPI_CODES, officeFormCode, officeKpiCode, type OfficeContext, type OfficeUser } from './fake-company-office.js';
 import { financeUnits, loadFinanceUnit } from './fake-company-finance.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
@@ -129,10 +130,11 @@ export const PROJECT_UNIT_PREFIXES = [
   'tai-chinh:', // GL-8e
   'camera:', // GD-22d
   'ho-so-ky-thuat:', // GD-22b
+  'nang-luc:', // GD-22c
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -194,6 +196,8 @@ export function companyUnits(data: Json): string[] {
     ...cameraProjects(data).map((p: Json) => `camera:${p.ma}`),
     // GD-22b: mô hình BIM, ghim lỗi trên ảnh 360 mặc định, hồ sơ hoàn thành của dự án có phần tiền (sau ảnh GL-8b). Nối sau cùng.
     ...moneyProjects(data).map((p: Json) => `ho-so-ky-thuat:${p.ma}`),
+    // GD-22c: kho hồ sơ năng lực, trạm trộn thứ hai cấp bê tông và chuyến xe cho các dự án Nghệ An. Nối sau cùng.
+    ...capabilityUnits(data),
   ];
 }
 
@@ -433,6 +437,7 @@ class CompanyContext {
     else if (unit.startsWith('anh:')) return this.media(unit.slice('anh:'.length));
     else if (unit.startsWith('cong-truong:')) return this.siteOps(unit.slice('cong-truong:'.length));
     else if (unit.startsWith('van-phong:')) return this.office(unit.slice('van-phong:'.length));
+    else if (unit.startsWith('nang-luc:')) return this.capability(unit.slice('nang-luc:'.length));
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
     else if (unit.startsWith('ho-so-ky-thuat:')) return this.techDocs(unit.slice('ho-so-ky-thuat:'.length));
@@ -1916,6 +1921,27 @@ class CompanyContext {
       director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))),
     }, { code, index: moneyProjects(this.data).findIndex((x: Json) => x.ma === code), projectId: project.id, today, sfx: this.sfx, data: this.data, addDays });
     return 'XONG';
+  }
+
+  /**
+   * GD-22c: kho hồ sơ năng lực và vận chuyển, trạm trộn cho dự án Nghệ An — xem `fake-company-capability.ts`. Dấu hiệu đã làm: toàn công
+   * ty — đã có công trình đã làm đầu tiên của tệp và trạm thứ hai; dự án — đã có vé giao của trạm thứ hai.
+   */
+  private async capability(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const ctx: CapabilityContext = {
+      api: this.api, admin: this.admin, today: isoDay(this.opts.today), sfx: this.sfx, data: this.data, addDays,
+      companyToken: async (role: string) => {
+        const u = this.data.nguoiDung.find((x: Json) => x.vaiTro === role && x.toanCongTy && !x.taiKhoanNgoai) ?? this.data.nguoiDung.find((x: Json) => x.vaiTro === role && !x.taiKhoanNgoai);
+        if (!u) throw new Error(`Bộ dữ liệu giả lập thiếu tài khoản ${role} toàn công ty.`);
+        return this.token(this.username(u));
+      },
+      projectToken: async (role: string, at: string) => this.token(this.username(this.actor(role, at))),
+      log: this.opts.log,
+    };
+    if (code === 'cong-ty') return (await loadCapabilityCompany(ctx)).outcome;
+    const project = await this.projectByCode(code);
+    if (!project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    return (await loadCapabilityProject(ctx, code, project.id)).outcome;
   }
 
   /**
