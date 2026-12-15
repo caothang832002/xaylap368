@@ -10,6 +10,8 @@ export interface ApiClient {
   login(username: string, password: string): Promise<string>;
   /** Gửi tệp dạng multipart (trường tệp tên `tep`) kèm các trường chữ — dùng cho API nhập tệp (GL-4f nhập tiến độ). */
   upload?(path: string, fields: Record<string, string>, file: { name: string; type: string; content: string | Uint8Array }, token: string): Promise<Json>;
+  /** GD-22d: địa chỉ gốc API (ví dụ http://127.0.0.1:3000/api) — phần camera gửi yêu cầu có ký tới cổng nhận cùng máy chủ. */
+  baseUrl?: string;
 }
 
 export interface LoadOptions {
@@ -259,6 +261,7 @@ export function httpApiClient(baseUrl: string): ApiClient {
     return text ? JSON.parse(text) : null;
   }
   return {
+    baseUrl,
     call: (method, path, body, token) => call(method, path, body, token),
     upload,
     login: async (username, password) => (await call('POST', '/dang-nhap', { tenDangNhap: username, matKhau: password }, null)).token,

@@ -24,6 +24,7 @@ import { financeUnits, loadFinanceUnit } from './fake-company-finance.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
 import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
+import { cameraProjects, loadProjectCamera } from './fake-company-camera.js';
 import { loadProjectMaterialLots, type LotSource } from './fake-company-materials.js';
 import { loadOtherCosts, loadClosedSubcontractMoney, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
@@ -125,10 +126,11 @@ export const PROJECT_UNIT_PREFIXES = [
   'cong-truong:', // GL-8c
   'van-phong:', // GL-8d
   'tai-chinh:', // GL-8e
+  'camera:', // GD-22d
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:'] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'camera:'] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -186,6 +188,8 @@ export function companyUnits(data: Json): string[] {
     ...(moneyProjects(data).length > 0 ? ['van-phong:cong-ty', ...moneyProjects(data).map((p: Json) => `van-phong:${p.ma}`)] : []),
     // GL-8e: kế toán, dự thầu, bảo hiểm, thiết bị, công cụ dụng cụ, bảo hành (phần toàn công ty rồi từng dự án). Nối sau cùng.
     ...financeUnits(data, moneyProjects(data).map((p: Json) => p.ma)),
+    // GD-22d: camera giả lập (máy phân tích, ba camera, sự kiện một tuần, hồ sơ pháp lý đủ) cho dự án ghi trong tệp camera. Nối sau cùng.
+    ...cameraProjects(data).map((p: Json) => `camera:${p.ma}`),
   ];
 }
 
@@ -426,6 +430,7 @@ class CompanyContext {
     else if (unit.startsWith('cong-truong:')) return this.siteOps(unit.slice('cong-truong:'.length));
     else if (unit.startsWith('van-phong:')) return this.office(unit.slice('van-phong:'.length));
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
+    else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -892,6 +897,25 @@ class CompanyContext {
   }
 
   // ================================================================ GL-4: phần vận hành
+
+  /**
+   * GD-22d: camera giả lập của một dự án (fake-company-camera.ts). Dấu hiệu đã làm: máy phân tích của dự án đã có → dở dang, không làm
+   * lại. Lệnh nạp thật (không hậu tố) tạm nâng "nhận trễ" của cổng nhận đủ cả tuần rồi trả lại; bài kiểm thử chỉ gửi 3 ngày gần nhất.
+   */
+  private async projectCamera(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const project = await this.projectByCode(code);
+    if (!project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    if (!this.api.baseUrl) throw new Error('Phần camera cần địa chỉ máy chủ (ApiClient.baseUrl) để gửi yêu cầu có ký tới cổng nhận.');
+    const real = this.sfx === '';
+    const index = cameraProjects(this.data).findIndex((p: Json) => p.ma === code);
+    const r = await loadProjectCamera(this.api, {
+      now: this.opts.today, adminToken: this.admin, code, index: Math.max(index, 0), projectId: project.id, sfx: this.sfx,
+      origin: this.api.baseUrl.replace(/\/api\/?$/, ''), tamNangNhanTre: real, ...(real ? {} : { tuLech: -2, nghiMs: 0 }),
+    });
+    if (r.camera.boQua) return 'DANG_DO';
+    if (r.camera.loi.length) this.opts.log?.(`Camera ${code}: cổng nhận từ chối ${r.camera.loi.length} sự kiện (${r.camera.loi.slice(0, 3).map((l) => `${l.eventKey}: ${l.loi}`).join('; ')}).`);
+    return 'XONG';
+  }
 
   private async projectByCode(code: string): Promise<{ id: string; code: string } | null> {
     const projects = (await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string }[];

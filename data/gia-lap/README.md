@@ -176,6 +176,12 @@ Tệp `m21-san-luong-hieu-qua.json`, nạp **qua API** bằng đúng vai trò t�
 - Lệnh nạp dùng các ảnh này cho ảnh tồn tại, sau sửa, sau gia cường, bàn giao dở dang và ảnh camera tuần M24. Thiếu thư mục thì quay về ảnh PNG vẽ sẵn.
 - Ảnh giả lập đã nạp ở các lần trước (SVG, PNG vẽ, PNG 1×1 thành ô xanh) được lệnh nạp đổi sang ảnh mới một lần (`SEED_THAY_ANH=khong` để tắt). Chỉ đụng tệp do lệnh nạp tạo: tên tệp seed cũ, ảnh camera nguồn GIA_LAP. Bài kiểm thử: `tests/server/fake-site-photos-gd-21.test.ts`.
 
+## Camera của các dự án GLC (việc GD-22d)
+
+- `gd22d-camera-du-an.json`: mẫu camera giả lập áp cho GLC-NA-01..04 (phần `camera:<mã>` của bộ công ty, nối sau cùng). Mỗi dự án một máy phân tích `MAY-<mã dự án>`, ba camera `CAM-<mã dự án>-TC/CG/MY` (toàn cảnh, cổng, máy), bốn vùng, lịch chụp, sự kiện một tuần gửi qua cổng nhận có ký như máy thật, ảnh minh chứng JPEG giả lập (`anh-cong-truong/`).
+- Hồ sơ pháp lý camera của dự án điền đủ (PL-44, PL-70 — CHUA-DOI-CHIEU) kèm tệp đánh giá tác động ghi "TÀI LIỆU GIẢ LẬP", nên không có cảnh báo vàng; dự án GL-CAU-01 của bộ M24 vẫn cố ý dở dang.
+- Máy phân tích của dự án đã có thì bỏ qua (không tạo trùng). Không có camera thật, khuôn mặt, danh tính, biển số, địa chỉ luồng hay mật khẩu đầu ghi. Bài kiểm thử: `tests/server/fake-company-camera.test.ts`.
+
 ## Dự toán Excel giả lập Eta và GXD (`docs/71`, PL-51)
 
 - `du-toan/eta-gia-lap.xlsx` và `du-toan/gxd-gia-lap.xlsx`: bố cục tự soạn để thử trang Nhập dự toán Excel. **Không phải** tệp xuất thật của Eta hay GXD. Phải đối chiếu lại khi có tệp đã xóa thông tin nhạy cảm.

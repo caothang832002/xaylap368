@@ -1,0 +1,573 @@
+{
+  "_ghiChu": "GD-22d: camera GIẢ LẬP cho các dự án GLC đang thi công (mục Camera của dự án). Mỗi dự án một máy phân tích, ba camera (toàn cảnh, cổng, máy), vùng, lịch chụp, hồ sơ pháp lý đủ (PL-44, PL-70: có ngày đánh giá tác động và tệp, ngày thông báo, quy chế, biển báo), sự kiện một tuần gửi qua cổng nhận có ký như máy thật. Không có camera thật, khuôn mặt, danh tính, biển số, địa chỉ luồng hay mật khẩu đầu ghi. Mã camera, máy phân tích ghép mã dự án; số người, số xe tăng nhẹ theo thứ tự dự án.",
+  "duAn": [
+    "GLC-NA-01",
+    "GLC-NA-02",
+    "GLC-NA-03",
+    "GLC-NA-04"
+  ],
+  "mayPhanTich": {
+    "ten": "Máy phân tích giả lập công trường",
+    "noiDat": "Lán ban chỉ huy công trường (giả lập)",
+    "ghiChu": "Máy giả lập — sự kiện do bộ nạp dữ liệu phát, không có camera thật.",
+    "khaNang": {
+      "duongLayDuLieu": [
+        "ANH_CHUP",
+        "TU_PHAN_TICH"
+      ],
+      "loaiSuKien": [
+        "ANH_TIEN_DO",
+        "XE_QUA_VACH",
+        "DEM_NGUOI",
+        "MAY_HOAT_DONG",
+        "KHONG_MU",
+        "KHONG_AO_PHAN_QUANG",
+        "VAO_VUNG_CAM",
+        "MAT_TIN_HIEU",
+        "CO_TIN_HIEU_LAI"
+      ],
+      "moHinh": [
+        {
+          "ten": "gia-lap",
+          "phienBan": "0.1",
+          "giayPhep": "Không áp dụng (giả lập)"
+        }
+      ]
+    }
+  },
+  "camera": [
+    {
+      "khoa": "toanCanh",
+      "duoi": "TC",
+      "ten": "Toàn cảnh công trường",
+      "soKenh": 1,
+      "viTri": "Cột đèn cạnh lán ban chỉ huy, nhìn dọc mặt bằng thi công (giả lập)",
+      "mucDich": [
+        "ANH_TIEN_DO",
+        "DEM_NGUOI",
+        "AN_TOAN"
+      ]
+    },
+    {
+      "khoa": "cong",
+      "duoi": "CG",
+      "ten": "Cổng công trường",
+      "soKenh": 2,
+      "viTri": "Trên nhà bảo vệ, nhìn ra cổng chính (giả lập)",
+      "mucDich": [
+        "CONG_RA_VAO",
+        "AN_TOAN",
+        "ANH_TIEN_DO"
+      ]
+    },
+    {
+      "khoa": "may",
+      "duoi": "MY",
+      "ten": "Khu máy thi công",
+      "soKenh": 3,
+      "viTri": "Cột tạm cạnh bãi tập kết máy (giả lập)",
+      "mucDich": [
+        "MAY_THI_CONG",
+        "ANH_TIEN_DO"
+      ]
+    }
+  ],
+  "vung": [
+    {
+      "khoa": "vungCam",
+      "camera": "toanCanh",
+      "ten": "Hố đào, mép taluy — vùng cấm",
+      "loai": "VUNG_CAM",
+      "diem": [
+        [
+          0.3,
+          0.6
+        ],
+        [
+          0.7,
+          0.58
+        ],
+        [
+          0.76,
+          0.9
+        ],
+        [
+          0.26,
+          0.92
+        ]
+      ]
+    },
+    {
+      "khoa": "khuLamViec",
+      "camera": "toanCanh",
+      "ten": "Mặt bằng thi công",
+      "loai": "VUNG_LAM_VIEC",
+      "diem": [
+        [
+          0.04,
+          0.3
+        ],
+        [
+          0.96,
+          0.28
+        ],
+        [
+          0.98,
+          0.96
+        ],
+        [
+          0.02,
+          0.96
+        ]
+      ],
+      "khungGio": [
+        "06:00-18:00"
+      ]
+    },
+    {
+      "khoa": "vachCong",
+      "camera": "cong",
+      "ten": "Vạch cổng chính",
+      "loai": "VACH_CONG",
+      "diem": [
+        [
+          0.2,
+          0.72
+        ],
+        [
+          0.8,
+          0.72
+        ]
+      ],
+      "chieuVao": "TRAI",
+      "loaiXe": [
+        "XE_TAI_BEN",
+        "XE_BON_BE_TONG",
+        "XE_CON",
+        "XE_MAY"
+      ]
+    },
+    {
+      "khoa": "choMay",
+      "camera": "may",
+      "ten": "Chỗ đứng máy đào",
+      "loai": "VUNG_MAY",
+      "diem": [
+        [
+          0.34,
+          0.4
+        ],
+        [
+          0.66,
+          0.4
+        ],
+        [
+          0.66,
+          0.82
+        ],
+        [
+          0.34,
+          0.82
+        ]
+      ],
+      "loaiMay": "Máy đào"
+    }
+  ],
+  "lichChup": [
+    {
+      "camera": "toanCanh",
+      "gio": [
+        "07:00",
+        "11:00",
+        "16:00"
+      ],
+      "goiYNhatKy": true
+    },
+    {
+      "camera": "cong",
+      "gio": [
+        "07:00"
+      ],
+      "goiYNhatKy": false
+    },
+    {
+      "camera": "may",
+      "gio": [
+        "07:00"
+      ],
+      "goiYNhatKy": false
+    }
+  ],
+  "phapLy": {
+    "ngayDanhGiaTacDong": "HOM_NAY-40",
+    "ngayThongBao": "HOM_NAY-30",
+    "quyChe": "Quy chế giám sát bằng camera tại công trường số 01/QC-GL (giả lập)",
+    "daCoBienBao": true,
+    "ghiChu": "Hồ sơ giả lập: đánh giá tác động, thông báo người lao động, quy chế và biển báo đã có (CHUA-DOI-CHIEU với mẫu của pháp chế 368).",
+    "tepDanhGia": "Ho so danh gia tac dong xu ly du lieu ca nhan camera (gia lap)"
+  },
+  "nhip": {
+    "phienBanGoi": "gia-lap-0.1",
+    "tai": {
+      "cpuPct": 28,
+      "gpuPct": 18,
+      "diaPct": 36
+    },
+    "suKienDangCho": 0
+  },
+  "tuan": {
+    "soNgay": 7,
+    "mauNgay": [
+      {
+        "khoa": "anh-07-toan-canh",
+        "camera": "toanCanh",
+        "loai": "ANH_TIEN_DO",
+        "gio": "07:00",
+        "soLieu": {
+          "gioChup": "07:00"
+        },
+        "anh": true
+      },
+      {
+        "khoa": "anh-11-toan-canh",
+        "camera": "toanCanh",
+        "loai": "ANH_TIEN_DO",
+        "gio": "11:00",
+        "soLieu": {
+          "gioChup": "11:00"
+        },
+        "anh": true
+      },
+      {
+        "khoa": "anh-16-toan-canh",
+        "camera": "toanCanh",
+        "loai": "ANH_TIEN_DO",
+        "gio": "16:00",
+        "soLieu": {
+          "gioChup": "16:00"
+        },
+        "anh": true
+      },
+      {
+        "khoa": "anh-07-cong",
+        "camera": "cong",
+        "loai": "ANH_TIEN_DO",
+        "gio": "07:00",
+        "soLieu": {
+          "gioChup": "07:00"
+        },
+        "anh": true
+      },
+      {
+        "khoa": "anh-07-may",
+        "camera": "may",
+        "loai": "ANH_TIEN_DO",
+        "gio": "07:00",
+        "soLieu": {
+          "gioChup": "07:00"
+        },
+        "anh": true
+      },
+      {
+        "khoa": "xe-may-0710-vao",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "07:10",
+        "soLieu": {
+          "chieu": "VAO",
+          "loaiXe": "XE_MAY",
+          "soLuong": 8
+        },
+        "doTinCayBp": 8000
+      },
+      {
+        "khoa": "xe-0745-vao",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "07:45",
+        "soLieu": {
+          "chieu": "VAO",
+          "loaiXe": "XE_TAI_BEN",
+          "soLuong": 2
+        },
+        "doTinCayBp": 9200
+      },
+      {
+        "khoa": "xe-0820-ra",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "08:20",
+        "soLieu": {
+          "chieu": "RA",
+          "loaiXe": "XE_TAI_BEN",
+          "soLuong": 2
+        },
+        "doTinCayBp": 9000
+      },
+      {
+        "khoa": "xe-bon-0950-vao",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "09:50",
+        "soLieu": {
+          "chieu": "VAO",
+          "loaiXe": "XE_BON_BE_TONG",
+          "soLuong": 1
+        },
+        "doTinCayBp": 9400
+      },
+      {
+        "khoa": "xe-bon-1030-ra",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "10:30",
+        "soLieu": {
+          "chieu": "RA",
+          "loaiXe": "XE_BON_BE_TONG",
+          "soLuong": 1
+        },
+        "doTinCayBp": 9300
+      },
+      {
+        "khoa": "xe-1330-vao",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "13:30",
+        "soLieu": {
+          "chieu": "VAO",
+          "loaiXe": "XE_TAI_BEN",
+          "soLuong": 3
+        },
+        "doTinCayBp": 8900
+      },
+      {
+        "khoa": "xe-1415-ra",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "14:15",
+        "soLieu": {
+          "chieu": "RA",
+          "loaiXe": "XE_TAI_BEN",
+          "soLuong": 3
+        },
+        "doTinCayBp": 8800
+      },
+      {
+        "khoa": "xe-con-1500-vao",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "15:00",
+        "soLieu": {
+          "chieu": "VAO",
+          "loaiXe": "XE_CON",
+          "soLuong": 1
+        },
+        "doTinCayBp": 9500
+      },
+      {
+        "khoa": "xe-con-1540-ra",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "15:40",
+        "soLieu": {
+          "chieu": "RA",
+          "loaiXe": "XE_CON",
+          "soLuong": 1
+        },
+        "doTinCayBp": 9500
+      },
+      {
+        "khoa": "xe-may-1710-ra",
+        "camera": "cong",
+        "vung": "vachCong",
+        "loai": "XE_QUA_VACH",
+        "gio": "17:10",
+        "soLieu": {
+          "chieu": "RA",
+          "loaiXe": "XE_MAY",
+          "soLuong": 8
+        },
+        "doTinCayBp": 8000
+      },
+      {
+        "khoa": "nguoi-0830",
+        "camera": "toanCanh",
+        "vung": "khuLamViec",
+        "loai": "DEM_NGUOI",
+        "gio": "08:30",
+        "soLieu": {
+          "soNguoi": 14
+        },
+        "doTinCayBp": 8600
+      },
+      {
+        "khoa": "nguoi-1000",
+        "camera": "toanCanh",
+        "vung": "khuLamViec",
+        "loai": "DEM_NGUOI",
+        "gio": "10:00",
+        "soLieu": {
+          "soNguoi": 18
+        },
+        "doTinCayBp": 8500
+      },
+      {
+        "khoa": "nguoi-1430",
+        "camera": "toanCanh",
+        "vung": "khuLamViec",
+        "loai": "DEM_NGUOI",
+        "gio": "14:30",
+        "soLieu": {
+          "soNguoi": 16
+        },
+        "doTinCayBp": 8400
+      },
+      {
+        "khoa": "nguoi-1600",
+        "camera": "toanCanh",
+        "vung": "khuLamViec",
+        "loai": "DEM_NGUOI",
+        "gio": "16:00",
+        "soLieu": {
+          "soNguoi": 12
+        },
+        "doTinCayBp": 8500
+      },
+      {
+        "khoa": "may-sang-chay",
+        "camera": "may",
+        "vung": "choMay",
+        "loai": "MAY_HOAT_DONG",
+        "gio": "07:30",
+        "keoDaiPhut": 240,
+        "soLieu": {
+          "trangThai": "CHAY",
+          "soGiay": 14400
+        },
+        "doTinCayBp": 8200
+      },
+      {
+        "khoa": "may-trua-dung",
+        "camera": "may",
+        "vung": "choMay",
+        "loai": "MAY_HOAT_DONG",
+        "gio": "11:30",
+        "keoDaiPhut": 90,
+        "soLieu": {
+          "trangThai": "DUNG_YEN",
+          "soGiay": 5400
+        },
+        "doTinCayBp": 8000
+      },
+      {
+        "khoa": "may-chieu-chay",
+        "camera": "may",
+        "vung": "choMay",
+        "loai": "MAY_HOAT_DONG",
+        "gio": "13:00",
+        "keoDaiPhut": 210,
+        "soLieu": {
+          "trangThai": "CHAY",
+          "soGiay": 12600
+        },
+        "doTinCayBp": 8200
+      }
+    ],
+    "bienDong": [
+      {
+        "ngay": -4,
+        "them": [
+          {
+            "khoa": "khong-mu-0915",
+            "camera": "toanCanh",
+            "vung": "khuLamViec",
+            "loai": "KHONG_MU",
+            "gio": "09:15",
+            "soLieu": {
+              "soNguoi": 1
+            },
+            "doTinCayBp": 7800,
+            "anh": true
+          }
+        ]
+      },
+      {
+        "ngay": -3,
+        "them": [
+          {
+            "khoa": "xe-them-1110-vao",
+            "camera": "cong",
+            "vung": "vachCong",
+            "loai": "XE_QUA_VACH",
+            "gio": "11:10",
+            "soLieu": {
+              "chieu": "VAO",
+              "loaiXe": "XE_TAI_BEN",
+              "soLuong": 2
+            },
+            "doTinCayBp": 8700
+          },
+          {
+            "khoa": "xe-them-1150-ra",
+            "camera": "cong",
+            "vung": "vachCong",
+            "loai": "XE_QUA_VACH",
+            "gio": "11:50",
+            "soLieu": {
+              "chieu": "RA",
+              "loaiXe": "XE_TAI_BEN",
+              "soLuong": 2
+            },
+            "doTinCayBp": 8700
+          }
+        ]
+      },
+      {
+        "ngay": -2,
+        "them": [
+          {
+            "khoa": "khong-ao-1020",
+            "camera": "toanCanh",
+            "vung": "khuLamViec",
+            "loai": "KHONG_AO_PHAN_QUANG",
+            "gio": "10:20",
+            "soLieu": {
+              "soNguoi": 1
+            },
+            "doTinCayBp": 7300,
+            "anh": true
+          }
+        ]
+      },
+      {
+        "ngay": -1,
+        "bo": [
+          "may-trua-dung"
+        ],
+        "them": [
+          {
+            "khoa": "vung-cam-1405",
+            "camera": "toanCanh",
+            "vung": "vungCam",
+            "loai": "VAO_VUNG_CAM",
+            "gio": "14:05",
+            "soLieu": {
+              "soNguoi": 1
+            },
+            "doTinCayBp": 8400,
+            "anh": true
+          }
+        ]
+      }
+    ]
+  }
+}
