@@ -23,7 +23,7 @@
 //   - Trạm trộn (dự án GLC-LC-01, nơi có trạm): mẻ trộn hôm qua và hôm nay (một mẻ lệch cấp phối cần xử lý, đã xử lý), phiếu cân xe bồn,
 //     vé giao bê tông lên hạng mục, kỹ thuật xác nhận nhận (một vé có phần loại bỏ, một vé chưa nhận), gom tiêu hao nguyên liệu hôm qua.
 // Số liệu (khối lượng, kết quả thí nghiệm, cự ly, giờ công) là số giả do phần mềm chọn.
-import { fakeSitePhotoPng } from './fake-image-draw.js';
+import { fakeSitePhoto, type FakePhotoKind } from './fake-site-photos.js';
 import type { ApiClient } from './fake-data-loader.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -113,7 +113,11 @@ type Call = (token: string, method: string, path: string, body?: unknown) => Pro
 const caller = (api: ApiClient): Call => (token, method, path, body) => api.call(method, path, body ?? {}, token);
 
 // Ảnh PNG (không dùng SVG: máy chủ chỉ làm ảnh thu nhỏ cho JPEG/PNG), ghi rõ "ẢNH GIẢ LẬP".
-const fakePhoto = (text: string) => ({ name: 'anh-gia-lap.png', type: 'image/png', content: new Uint8Array(fakeSitePhotoPng(text)) });
+// GD-21: ảnh giống ảnh chụp thật (data/gia-lap/anh-cong-truong), chọn theo khóa nên chạy lại ra cùng ảnh.
+const fakePhoto = (text: string, kind: FakePhotoKind, key: string) => {
+  const f = fakeSitePhoto(kind, key, text);
+  return { name: f.name, type: f.type, content: new Uint8Array(f.content) };
+};
 const fakeFile = (title: string, lines: string[]) => ({ name: 'tai-lieu-gia-lap.txt', type: 'text/plain', content: `${title} — TÀI LIỆU GIẢ LẬP, không phải văn bản thật.\n${lines.join('\n')}\n` });
 
 /** Phần toàn công ty. Trả 'XONG' (mỗi bước bỏ qua nếu mã đã có, nên chạy lại không nhân đôi). */
@@ -529,7 +533,7 @@ export async function loadProjectSiteOps(api: ApiClient, t: SiteOpsTokens & Site
     });
     const ncrView = await call(t.engineer, 'GET', `/chat-luong/ncr/${ncr.id}`);
     const issueId = ncrView.tonTaiId ?? ncrView.tonTai?.id ?? ncrView.siteIssueId;
-    await api.upload!('/tep', { doiTuong: 'SiteIssueFix', doiTuongId: issueId }, fakePhoto('Sau gia cường'), t.engineer);
+    await api.upload!('/tep', { doiTuong: 'SiteIssueFix', doiTuongId: issueId }, fakePhoto('Sau gia cường', 'an-toan', `an-toan:${issueId}`), t.engineer);
     await call(t.engineer, 'POST', `/ton-tai/${issueId}/da-sua`, { ghiChu: 'Đã gia cường theo phương án được duyệt (giả lập).' });
     await call(t.quality, 'POST', `/chat-luong/ncr/${ncr.id}/kiem-tra-lai`, { ketQua: 'DAT', ghiChu: 'Khoan lõi kiểm tra lại đạt (giả lập).' });
     result.chatLuong += 1;

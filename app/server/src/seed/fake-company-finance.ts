@@ -30,7 +30,7 @@
 //   cầu sửa chữa (cầu 24 tháng, đường 12 tháng); còn hạn thì có một yêu cầu đang mở đã quá hạn sửa; hết hạn thì giám đốc dự án
 //   xác nhận hoàn thành bảo hành.
 // Tiền đều là số nguyên đồng; phép chia làm tròn xuống đến đồng (hoặc đến 1.000 đồng khi ghi rõ).
-import { fakeSitePhotoPng } from './fake-image-draw.js';
+import { fakeSitePhoto } from './fake-site-photos.js';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -553,9 +553,9 @@ class Finance {
     // Ảnh hiện trường bắt buộc trước khi trình: ảnh giả lập PNG ghi rõ "ẢNH GIẢ LẬP".
     if (!this.c.api.upload) throw new Error('Lệnh nạp cần gửi được tệp (ảnh hiện trường bàn giao dở dang).');
     for (const label of ['Hiện trạng phần việc dở dang', 'Vật tư, thiết bị bàn giao']) {
-      await this.c.api.upload('/tep', { doiTuong: 'WipHandover', doiTuongId: h.id }, {
-        name: 'anh-ban-giao-gia-lap.png', type: 'image/png', content: new Uint8Array(fakeSitePhotoPng(label)),
-      }, manager);
+      // GD-21: ảnh giống ảnh chụp thật (data/gia-lap/anh-cong-truong), có nhãn ẢNH GIẢ LẬP – AI.
+      const f = fakeSitePhoto('ban-giao', `ban-giao:${h.id}:${label}`, label, 'anh-ban-giao-gia-lap');
+      await this.c.api.upload('/tep', { doiTuong: 'WipHandover', doiTuongId: h.id }, { name: f.name, type: f.type, content: new Uint8Array(f.content) }, manager);
     }
     await this.call(manager, 'POST', `/ban-giao-do-dang/${h.id}/trinh`);
     const director = await this.as('GIAM_DOC_DU_AN', code);

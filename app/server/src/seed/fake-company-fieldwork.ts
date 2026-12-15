@@ -9,7 +9,7 @@
 //   lời không được trước hôm nay (quy tắc của phân hệ) nên không có đề trình quá hạn.
 // - Tồn tại: chất lượng mức trung bình hạn sửa đã qua 3 ngày, còn mở (quá hạn — chỉ dự án thứ chẵn); an toàn mức nhẹ hạn 5 ngày nữa,
 //   còn mở; môi trường đã báo sửa, chờ đóng; chất lượng mức nhẹ đã sửa và đã đóng.
-import { fakeSitePhotoPng } from './fake-image-draw.js';
+import { fakeSitePhoto, type FakePhotoKind } from './fake-site-photos.js';
 import type { ApiClient } from './fake-data-loader.js';
 import type { MoneyActors } from './fake-company-money.js';
 
@@ -54,7 +54,11 @@ export function fieldworkPlan(ordinal: number): { deTrinh: SubmittalPlan[]; tonT
 const DAY_MS = 86_400_000;
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00.000Z`) + n * DAY_MS).toISOString().slice(0, 10);
 // Ảnh PNG (không dùng SVG: máy chủ chỉ làm ảnh thu nhỏ cho JPEG/PNG), ghi rõ "ẢNH GIẢ LẬP".
-const photo = (text: string) => ({ name: 'anh-gia-lap.png', type: 'image/png', content: new Uint8Array(fakeSitePhotoPng(`${text} (giả lập)`)) });
+// GD-21: ảnh giống ảnh chụp thật (data/gia-lap/anh-cong-truong), chọn theo khóa nên chạy lại ra cùng ảnh.
+const photo = (text: string, kind: FakePhotoKind, key: string) => {
+  const f = fakeSitePhoto(kind, key, `${text} (giả lập)`);
+  return { name: f.name, type: f.type, content: new Uint8Array(f.content) };
+};
 
 export interface FieldworkSpec {
   code: string;
@@ -88,9 +92,9 @@ export async function loadProjectFieldwork(api: ApiClient, actors: MoneyActors, 
       loai: s.loai, mucDo: s.mucDo, tieuDe: s.tieuDe, viTri: 'Theo hạng mục ghi kèm (giả lập)', hangMucId: spec.wbsId,
       nguoiChiuTrachNhiem: 'Tổ thi công của 368 (giả lập)', hanSua: addDays(spec.today, s.hanSuaNgay), moTa: `${s.tieuDe} — phát hiện khi kiểm tra hiện trường.`,
     });
-    await api.upload('/tep', { doiTuong: 'SiteIssue', doiTuongId: row.id }, photo('Tồn tại'), actors.engineer);
+    await api.upload('/tep', { doiTuong: 'SiteIssue', doiTuongId: row.id }, photo('Tồn tại', 'ton-tai', `ton-tai:${row.id}`), actors.engineer);
     if (s.trangThai === 'MO') continue;
-    await api.upload('/tep', { doiTuong: 'SiteIssueFix', doiTuongId: row.id }, photo('Sau sửa'), actors.engineer);
+    await api.upload('/tep', { doiTuong: 'SiteIssueFix', doiTuongId: row.id }, photo('Sau sửa', 'sau-sua', `sau-sua:${row.id}`), actors.engineer);
     await call(actors.engineer, 'POST', `/ton-tai/${row.id}/da-sua`, { ghiChu: 'Đã sửa xong (giả lập).' });
     if (s.trangThai === 'DA_SUA') continue;
     await call(actors.siteManager, 'POST', `/ton-tai/${row.id}/dong`, { ghiChu: 'Kiểm tra đạt (giả lập).' });

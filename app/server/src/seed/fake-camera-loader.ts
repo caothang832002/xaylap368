@@ -8,7 +8,7 @@
 // lại giá trị cũ (tamNangNhanTre); bài kiểm thử không đổi cấu hình dùng chung mà chỉ nạp những ngày còn trong cửa sổ.
 // Không ghi thẳng cơ sở dữ liệu, không bật quy tắc pháp lý nào. Không có người thật, biển số, khuôn mặt, địa chỉ luồng hay mật khẩu đầu ghi.
 import { signedRequest, type SignedRequest } from '../camera/camera-simulator.js';
-import { fakeSitePhotoPng } from './fake-image-draw.js';
+import { cameraPhotoKind, fakeSitePhoto } from './fake-site-photos.js';
 import { HEADER_EVENT_KEY, MAX_BATCH_EVENTS } from '../camera/camera-signing.js';
 import type { ApiClient } from './fake-data-loader.js';
 import { resolveDate } from './fake-data-loader.js';
@@ -250,8 +250,10 @@ export async function loadCameraWeek(api: ApiClient, ctx: CameraSeedContext, spe
         for (const l of res.body.loi ?? []) result.loi.push({ ngay: day.ngay, eventKey: l.eventKey, loi: l.loi });
       }
       for (const key of day.anh) {
-        // GD-20: ảnh minh chứng là ảnh hiện trường giả lập 320×180 ghi "ẢNH GIẢ LẬP" (trước là ảnh 1×1 điểm, hiện thành ô xanh đặc).
-        const res = await sendSigned('POST', `${base}/snapshots`, fakeSitePhotoPng(`Camera ${key}`), 'image/png', { [HEADER_EVENT_KEY]: key });
+        // GD-21: ảnh minh chứng giống ảnh camera thật theo loại camera (toàn cảnh, cổng, bãi, máy), có nhãn ẢNH GIẢ LẬP – AI.
+        // Chọn theo khóa sự kiện: bước thay ảnh cũ ở lệnh nạp chọn cùng ảnh, nên gửi lại thì cổng nhận coi là ảnh đã có.
+        const shot = fakeSitePhoto(cameraPhotoKind(key), key, `Camera ${key}`);
+        const res = await sendSigned('POST', `${base}/snapshots`, shot.content, shot.type, { [HEADER_EVENT_KEY]: key });
         if (res.status >= 300) result.loi.push({ ngay: day.ngay, eventKey: key, loi: `Ảnh: ${res.status} ${JSON.stringify(res.body)}` });
         else result.anhNhan++;
       }

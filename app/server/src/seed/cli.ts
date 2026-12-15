@@ -26,6 +26,7 @@ import { loadOutputData } from './fake-output-loader.js';
 import { fetchSender, loadCameraWeek } from './fake-camera-loader.js';
 import { loadSafetyTraining } from './fake-safety-loader.js';
 import { loadBidOpportunities } from './fake-bids-loader.js';
+import { replaceOldFakePhotos } from './fake-site-photos.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FILE = resolve(here, '../../../../data/gia-lap/m1-du-an-cau-duong.json');
@@ -275,6 +276,12 @@ async function main(): Promise<void> {
     if (result.duAnId) {
       const congCu = await loadToolSamples(api, adminToken, result.duAnId);
       console.log(congCu.boQuaNhapDauKy ? `Dự án giả lập đã có công cụ; bỏ qua nhập đầu kỳ (thêm ${congCu.loaiNap.length} loại).` : `Đã nạp công cụ dụng cụ giả lập: ${congCu.loaiNap.length} loại, ${congCu.soDongNhap} dòng nhập đầu kỳ.`);
+    }
+    // GD-21: ảnh giả lập đã nạp ở các lần trước (hình vẽ, ảnh 1×1 điểm thành ô xanh) đổi sang ảnh giống ảnh chụp thật. Chạy lại không
+    // làm gì thêm. Chỉ đụng tệp do lệnh nạp giả lập tạo. SEED_THAY_ANH=khong để tắt.
+    if (process.env.SEED_THAY_ANH !== 'khong') {
+      const thay = await replaceOldFakePhotos(prisma, { log: (m) => console.log(`  ${m}`) });
+      if (thay.tep) console.log(`Đã đổi ${thay.tep} ảnh giả lập cũ sang ảnh công trường mới (${thay.banGhi} bản ghi đính kèm).`);
     }
     console.log(`Dự án: ${result.duAnId}`);
     console.log('Tài khoản (mật khẩu theo SEED_PASSWORD):');
