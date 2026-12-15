@@ -3,7 +3,7 @@
 // Điểm danh trên điện thoại: danh sách thẻ, mỗi người một nút "Có mặt / Vắng" bấm một chạm như thẻ chấm công (vùng bấm 44px, không bảng
 // nhiều cột). Người đã xác nhận ĐẠT thì khóa (đã sinh chứng chỉ, đánh giá năng lực — máy chủ cũng chặn sửa).
 // Máy chủ quyết định quyền (training.controller.ts): người xác nhận không tự xác nhận kết quả của mình, buổi chưa diễn ra chưa ghi kết quả.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api';
 import { errorText, Status, useLoad, type Me } from '../components/common';
 import { Button, Card, CheckInput, Dialog, EmptyState, FormActions, Notice, PageHeader, SelectInput, StatusBadge, TextInput } from '../components/ui';
@@ -42,10 +42,13 @@ function SessionView({ session: s, canEdit, reload }: { session: SessionDetail; 
   const [confirming, setConfirming] = useState(false);
   const [adding, setAdding] = useState(false);
   // Tải lại buổi thì bỏ phần chưa lưu (dữ liệu mới từ máy chủ).
-  useEffect(() => {
+  // GD-22f: dọn ngay lúc vẽ khi có dữ liệu mới, không dùng useEffect — hiệu ứng chạy sau khi ô đã hiện nên xóa mất kết quả vừa chọn.
+  const [loaded, setLoaded] = useState(s);
+  if (loaded !== s) {
+    setLoaded(s);
     setPresent({});
     setMarks({});
-  }, [s]);
+  }
 
   const isPresent = (lid: string, fallback: boolean) => present[lid] ?? fallback;
   const changes = attendancePayload(s.nguoiHoc, present);

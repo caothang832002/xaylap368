@@ -284,7 +284,8 @@ describe('M19-11 màn hình', () => {
     });
     render(<TrainingSessionPage id={SID} />);
     const groupB = await screen.findByRole('group', { name: 'Học viên B giả lập' });
-    fireEvent.change(within(groupB).getByLabelText('Kết quả'), { target: { value: 'DAT' } });
+    // /toi và buổi tải song song: ô nhập chỉ có khi đã biết quyền sửa.
+    fireEvent.change(await within(groupB).findByLabelText('Kết quả'), { target: { value: 'DAT' } });
     fireEvent.change(within(groupB).getByLabelText('Điểm'), { target: { value: '90' } });
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận kết quả (1)' }));
     const dialog = await screen.findByRole('dialog');
@@ -292,6 +293,31 @@ describe('M19-11 màn hình', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
     expect(await screen.findByText(/sinh 1 chứng chỉ \(hạn 10\/06\/2028\), 2 đánh giá năng lực/)).toBeTruthy();
     expect(JSON.parse(String(calls.find((c) => c.method === 'POST')!.body))).toEqual({ ketQua: [{ nguoiHocId: 'b', coMat: true, ketQua: 'DAT', diem: 90 }] });
+  });
+
+  it('một buổi: chọn kết quả ngay khi ô vừa hiện thì không bị xóa mất (GD-22f)', async () => {
+    mockServer({ '/api/toi': viewer(['DAO_TAO_SUA']), [`/api/dao-tao/buoi/${SID}`]: session() });
+    // Bấm đúng lúc trang vừa vẽ xong, trước các hiệu ứng chạy sau khi vẽ: trước đây phần dọn "chưa lưu" chạy trễ xóa mất lựa chọn đầu tiên.
+    let picked = false;
+    const observer = new MutationObserver(() => {
+      const group = document.querySelector('[role="group"][aria-label="Học viên B giả lập"]');
+      const select = group?.querySelector('select');
+      if (!select || picked) return;
+      picked = true;
+      fireEvent.change(select, { target: { value: 'DAT' } });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      render(<TrainingSessionPage id={SID} />);
+      const group = await screen.findByRole('group', { name: 'Học viên B giả lập' });
+      const select = await within(group).findByLabelText('Kết quả') as HTMLSelectElement;
+      await waitFor(() => expect(picked).toBe(true));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(select.value).toBe('DAT');
+      expect(screen.getByRole('button', { name: 'Xác nhận kết quả (1)' })).toBeTruthy();
+    } finally {
+      observer.disconnect();
+    }
   });
 
   it('một buổi: người không có quyền đào tạo ở dự án của buổi chỉ xem, không có nút điểm danh, thêm người', async () => {
