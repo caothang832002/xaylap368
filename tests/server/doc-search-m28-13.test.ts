@@ -88,7 +88,16 @@ describe.skipIf(!hasDatabase)('M28-13: tìm theo nghĩa trên PostgreSQL', () =>
   const fake = createFakeEmbeddingProvider();
   let restore: () => void = () => undefined;
   const ids: Record<string, string> = {};
-  const word = `x${randomUUID().replace(/-/g, '').slice(0, 8)}`; // từ riêng của lượt chạy để không lẫn dữ liệu bài khác
+  // Từ riêng của lượt chạy để không lẫn dữ liệu bài khác. Bộ giả lập băm mỗi từ vào 64 ô: từ ngẫu nhiên trùng ô với từ trong các mô tả
+  // (khoảng 1/64 lượt) làm hai mô tả khác nghĩa vượt ngưỡng điểm, nên lấy từ rơi vào ô chưa mô tả nào dùng (GD-22f).
+  const described = fakeVector('công nhân đổ bê tông dầm ban đêm giàn giáo bao che mố cầu mặt cắt cống hộp cốt thép chủ bàn về chậm tiến độ cọc khoan nhồi cần cẩu nâng dầm super');
+  const pickWord = (): string => {
+    for (;;) {
+      const candidate = `x${randomUUID().replace(/-/g, '').slice(0, 8)}`;
+      if (cosine(fakeVector(candidate), described) === 0) return candidate;
+    }
+  };
+  const word = pickWord();
 
   const png = (lines: string[]) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`\n${lines.join('\n')}\n${randomUUID()}\n`)]);
   const pdf = (lines: string[]) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n${randomUUID()}\n%%EOF`);
