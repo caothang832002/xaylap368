@@ -21,7 +21,8 @@ describe('GD-22b: hồ sơ kỹ thuật giả lập — phần tính thuần', (
     const units = companyUnits(full);
     const tech = units.filter((u) => u.startsWith('ho-so-ky-thuat:'));
     expect(tech).toEqual(moneyProjects(full).map((p: Json) => `ho-so-ky-thuat:${p.ma}`));
-    expect(units.slice(-tech.length)).toEqual(tech);
+    // GD-22: bốn đợt GD-22a–d nối sau GL-8e; các phần của một đợt liền một khối trong nhóm GL-8 (đợt khác có thể đứng sau).
+    { const i = units.indexOf(tech[0]!); expect(units.slice(i, i + tech.length)).toEqual(tech); expect(i).toBeGreaterThan(units.lastIndexOf(units.find((u) => u.startsWith('tai-chinh:'))!)); }
     expect(lateUnits(units)).toEqual(expect.arrayContaining(tech));
     expect(units.indexOf(tech[0]!)).toBeGreaterThan(units.indexOf(`anh:${moneyProjects(full)[0].ma}`));
   });

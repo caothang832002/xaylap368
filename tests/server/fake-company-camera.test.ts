@@ -17,12 +17,13 @@ const full: Json = JSON.parse(readFileSync(new URL('../../data/gia-lap/cong-ty-g
 const CODE = 'GLC-NA-01';
 
 describe('GD-22d: bộ camera dự án trong tệp', () => {
-  it('bốn dự án GLC-NA-01..04 đều có trong bộ công ty; phần camera nối sau cùng, sau mọi phần GL-8 khác', () => {
+  it('bốn dự án GLC-NA-01..04 đều có trong bộ công ty; phần camera nối sau GL-8e, liền một khối', () => {
     expect(cameraProjects(full).map((p: Json) => p.ma)).toEqual(['GLC-NA-01', 'GLC-NA-02', 'GLC-NA-03', 'GLC-NA-04']);
     const units = companyUnits(full);
     const cams = units.filter((u) => u.startsWith('camera:'));
     expect(cams).toEqual(['camera:GLC-NA-01', 'camera:GLC-NA-02', 'camera:GLC-NA-03', 'camera:GLC-NA-04']);
-    expect(units.slice(-cams.length)).toEqual(cams);
+    // GD-22: bốn đợt GD-22a–d nối sau GL-8e; các phần của một đợt liền một khối trong nhóm GL-8 (đợt khác có thể đứng sau).
+    { const i = units.indexOf(cams[0]!); expect(units.slice(i, i + cams.length)).toEqual(cams); expect(i).toBeGreaterThan(units.lastIndexOf(units.find((u) => u.startsWith('tai-chinh:'))!)); }
     expect(lateUnits(units)).toEqual(expect.arrayContaining(cams));
   });
 
