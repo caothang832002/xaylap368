@@ -256,6 +256,9 @@ describe('M23-8: màn hình điện thoại', () => {
     const s = server(routes());
     render(<SafetyFieldPage projectId="p1" tab="su-co" queue={queue} />);
     await screen.findByText('Bước 1/3');
+    // Cấu hình an toàn (cho phép ẩn tên) phải về máy trước khi ngắt mạng: form hiện ra trước khi lệnh tải cấu hình chạy xong, nên ngắt
+    // ngay lúc thấy "Bước 1/3" thì máy chậm sẽ không có ô "Ẩn tên người báo" (bài hỏng thất thường trên GitHub 15/12).
+    await waitFor(() => expect(localStorage.getItem('xaylap368.danh-muc./an-toan/cau-hinh')).not.toBeNull());
     setOnline(false);
     fireEvent.click(screen.getByRole('button', { name: 'Suýt xảy ra' }));
     expect(screen.getByText('Bước 2/3')).toBeTruthy();
@@ -263,7 +266,7 @@ describe('M23-8: màn hình điện thoại', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
     expect(await screen.findByText('Ghi một dòng mô tả sự việc.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Một dòng mô tả'), { target: { value: 'Rơi cờ lê từ giàn' } });
-    fireEvent.click(screen.getByLabelText('Ẩn tên người báo'));
+    fireEvent.click(await screen.findByLabelText('Ẩn tên người báo'));
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
     expect(await screen.findByText(/đã lưu trong máy, sẽ tự gửi khi có sóng/)).toBeTruthy();
     expect(screen.getByText('Chờ gửi')).toBeTruthy();
