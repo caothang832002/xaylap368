@@ -18,6 +18,7 @@ import { loadTemplates } from '../config-templates/template-schema.js';
 import { resolveDate, type ApiClient } from './fake-data-loader.js';
 import { loadProjectProcurement, PROCUREMENT_TRADES } from './fake-company-procurement.js';
 import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
+import { loadProjectTechDocs } from './fake-company-tech-docs.js';
 import { loadProjectSiteOps, loadSiteOpsCompany, SITE_OPS_COMPANY_UNIT } from './fake-company-site-ops.js';
 import { loadCompanyOffice, loadCompanyOfficeTail, loadProjectOffice, OFFICE_FORM_CODES, OFFICE_KPI_CODES, officeFormCode, officeKpiCode, type OfficeContext, type OfficeUser } from './fake-company-office.js';
 import { financeUnits, loadFinanceUnit } from './fake-company-finance.js';
@@ -125,10 +126,11 @@ export const PROJECT_UNIT_PREFIXES = [
   'cong-truong:', // GL-8c
   'van-phong:', // GL-8d
   'tai-chinh:', // GL-8e
+  'ho-so-ky-thuat:', // GD-22b
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:'] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'ho-so-ky-thuat:' /* GD-22b */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -186,6 +188,8 @@ export function companyUnits(data: Json): string[] {
     ...(moneyProjects(data).length > 0 ? ['van-phong:cong-ty', ...moneyProjects(data).map((p: Json) => `van-phong:${p.ma}`)] : []),
     // GL-8e: kế toán, dự thầu, bảo hiểm, thiết bị, công cụ dụng cụ, bảo hành (phần toàn công ty rồi từng dự án). Nối sau cùng.
     ...financeUnits(data, moneyProjects(data).map((p: Json) => p.ma)),
+    // GD-22b: mô hình BIM, ghim lỗi trên ảnh 360 mặc định, hồ sơ hoàn thành của dự án có phần tiền (sau ảnh GL-8b). Nối sau cùng.
+    ...moneyProjects(data).map((p: Json) => `ho-so-ky-thuat:${p.ma}`),
   ];
 }
 
@@ -426,6 +430,7 @@ class CompanyContext {
     else if (unit.startsWith('cong-truong:')) return this.siteOps(unit.slice('cong-truong:'.length));
     else if (unit.startsWith('van-phong:')) return this.office(unit.slice('van-phong:'.length));
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
+    else if (unit.startsWith('ho-so-ky-thuat:')) return this.techDocs(unit.slice('ho-so-ky-thuat:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1838,6 +1843,25 @@ class CompanyContext {
     }, {
       code, projectName: p.ten, projectId: project.id, today: isoDay(this.opts.today), from, to, actual: (p.kichBan?.tienDoThucTePhanTram ?? 30) / 100,
       ownerName: owner ? owner.ten : 'Chủ đầu tư (giả lập)', siteManagerId: idOf(this.actor('CHI_HUY_TRUONG', code))!, externalViewerId: idOf(external), seed: hash(code) % 1000,
+    });
+    return 'XONG';
+  }
+
+  /**
+   * GD-22b: hồ sơ kỹ thuật — xem `fake-company-tech-docs.ts`. Dấu hiệu đã làm: dự án đã có mô hình BIM nào thì coi là dở dang, không làm lại.
+   */
+  private async techDocs(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const p = this.data.duAn.find((x: Json) => x.ma === code);
+    const project = await this.projectByCode(code);
+    if (!p || !project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const engineer = await this.token(this.username(this.actor('KY_THUAT_HIEN_TRUONG', code)));
+    if (((await this.call(engineer, 'GET', `/du-an/${project.id}/mo-hinh`)) as unknown[]).length > 0) return 'DANG_DO';
+    const users = (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string }[];
+    const siteManager = this.actor('CHI_HUY_TRUONG', code);
+    const owner = this.data.doiTac.find((d: Json) => d.khoa === p.chuDauTu);
+    await loadProjectTechDocs(this.api, { engineer, director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))) }, {
+      code, projectName: p.ten, projectId: project.id, today: isoDay(this.opts.today), ownerName: owner ? owner.ten : 'Chủ đầu tư (giả lập)',
+      siteManagerId: users.find((x) => x.username === this.username(siteManager))?.id ?? null, seed: hash(code) % 1000,
     });
     return 'XONG';
   }
