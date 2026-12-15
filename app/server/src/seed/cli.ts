@@ -4,7 +4,7 @@
 // Chạy ứng dụng trong tiến trình, nạp dữ liệu qua chính API (đủ kiểm tra nghiệp vụ, phân quyền).
 // Chỉ dùng dữ liệu GIẢ trong data/gia-lap/. Không chạy trên cơ sở dữ liệu thật.
 import 'reflect-metadata';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
@@ -175,10 +175,18 @@ async function main(): Promise<void> {
           await prisma.appSetting.upsert({ where: { key: COMPANY_PROGRESS_KEY }, create: { key: COMPANY_PROGRESS_KEY, value: value as never }, update: { value: value as never } });
         },
       };
+      // GD-21c: ghi trước khi nạp, để lượt nạp hỏng giữa chừng thì lượt sau vẫn nạp lại (xem dưới).
+      if (process.env.SEED_TRANG_THAI_FILE) writeFileSync(process.env.SEED_TRANG_THAI_FILE, `dang nap (${new Date().toISOString()})\n`);
       const step = await loadCompanyStep(api, adminToken, companyData, { today: new Date(), suffix: '', password, budgetMs: companyBudgetMs(process.env.SEED_CONG_TY_GIAY), log: (m) => console.log(`  ${m}`), khoaKyQuanTri: true }, store);
       if (step.xong) console.log(step.daNapLanNay.length ? 'Đã nạp xong bộ công ty giả lập (20 dự án).' : 'Bộ công ty giả lập đã nạp đủ; bỏ qua.');
       else console.log(`Bộ công ty giả lập: lần này nạp ${step.daNapLanNay.length} phần, còn ${step.conLai.length} phần — lần cập nhật sau nạp tiếp.`);
       if (step.dangDo.length) console.log(`Cảnh báo: ${step.dangDo.length} phần dự án bị ngắt giữa chừng ở lần trước, không nạp lại: ${step.dangDo.join(', ')}.`);
+      // GD-21c: tệp trạng thái cho tác vụ cập nhật trên máy chạy thử (deploy/windows/cap-nhat.ps1): còn phần chưa nạp thì ghi tệp, lượt
+      // 15 phút sau (không có bản mới) nạp tiếp; nạp xong thì xóa tệp. Không đặt biến này thì không ghi gì.
+      if (process.env.SEED_TRANG_THAI_FILE) {
+        if (step.xong) rmSync(process.env.SEED_TRANG_THAI_FILE, { force: true });
+        else writeFileSync(process.env.SEED_TRANG_THAI_FILE, `con ${step.conLai.length} phan, lan nay nap ${step.daNapLanNay.length} (${new Date().toISOString()})\n`);
+      }
       // GD-10: 10 cơ hội dự thầu giả lập cho phễu Tổng quan (cần tài khoản, chủ đầu tư của bộ công ty). Cơ hội đầu tiên đã có thì bỏ qua.
       if (step.xong && process.env.SEED_DAU_THAU !== 'khong') {
         const bidData = JSON.parse(readFileSync(process.env.SEED_DAU_THAU_FILE ?? DEFAULT_BID_FILE, 'utf8'));

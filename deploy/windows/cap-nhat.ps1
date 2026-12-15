@@ -17,6 +17,25 @@ function DoiTen($tu, $den) {
   Ghi "Khong doi ten duoc $tu -> $den"; return $false
 }
 function DangChay { try { (Invoke-WebRequest 'http://127.0.0.1:8080/api/suc-khoe' -UseBasicParsing -TimeoutSec 15).StatusCode -eq 200 } catch { $false } }
+# 15/12/2026 (GD-21c): bộ dữ liệu giả lập nạp theo lượt khoảng 3 phút, chỉ khi có bản mới nên nhiều ngày chưa đủ. Lệnh nạp ghi tệp này khi
+# còn phần chưa nạp; lượt 15 phút không có bản mới thì nạp tiếp (tối đa 10 phút, bản đang chạy vẫn chạy), nạp đủ thì lệnh nạp xóa tệp.
+$conNap = "$Cfg\nap-gia-lap-con-lai.txt"
+function NapThem($S) {
+  $khoa = "$Cfg\kiem-thu-chung.lock"
+  if ((Test-Path $khoa) -and (((Get-Date) - (Get-Item $khoa).LastWriteTime).TotalMinutes -lt 90)) { return }
+  Set-Content -Path $khoa -Value "Nap them gia lap $(Get-Date -Format s)"
+  try {
+    Ghi "Nap them du lieu gia lap ($(Get-Content $conNap -ErrorAction SilentlyContinue))."
+    MoiTruong $S
+    $env:NODE_ENV = 'production'; $env:SEED_CONG_TY_GIAY = '600'; $env:SEED_TRANG_THAI_FILE = $conNap
+    "===== $(Get-Date) nap them =====" | Add-Content "$Cfg\log\nap-them.txt" -Encoding UTF8
+    Push-Location "$Dir\app\server"; & $node dist/seed/cli.js *>> "$Cfg\log\nap-them.txt"; Pop-Location
+    if (Test-Path $conNap) { Ghi "Nap them xong luot: $(Get-Content $conNap -ErrorAction SilentlyContinue)" } else { Ghi 'Da nap du bo du lieu gia lap.' }
+  } finally {
+    $env:SEED_CONG_TY_GIAY = $null; $env:SEED_TRANG_THAI_FILE = $null
+    if ((Get-Content $khoa -ErrorAction SilentlyContinue) -like 'Nap them gia lap*') { Remove-Item $khoa -ErrorAction SilentlyContinue }
+  }
+}
 # 11/12/2026: đường hầm Cloudflare (368.bonben.us) có thể tự tắt khi mạng lỗi lúc khởi động; máy chủ trong vẫn chạy nên DangChay không thấy.
 function DuongHamChay { @(Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" | Where-Object { $_.CommandLine -like '*xaylap368-demo*' }).Count -gt 0 }
 function MoiTruong($S) {
@@ -57,7 +76,11 @@ try {
   $cur = "$(Get-Content "$Cfg\phien-ban.txt" -ErrorAction SilentlyContinue)".Trim()
   # 10/12/2026: cờ nhường máy (docs/02 mục "Nhường máy cho demo"). Demo đã đúng bản mới nhất thì gỡ cờ.
   $hoan = "$Cfg\demo-bi-hoan.txt"; $nhuong = "$Cfg\demo-cho-cap-nhat.flag"
-  if (-not $remote -or $remote -eq $cur) { Remove-Item $hoan, $nhuong -ErrorAction SilentlyContinue; return }
+  if (-not $remote -or $remote -eq $cur) {
+    Remove-Item $hoan, $nhuong -ErrorAction SilentlyContinue
+    if ((Test-Path $conNap) -and (DangChay)) { NapThem $S }
+    return
+  }
   Ghi "Co ban moi $remote (dang chay '$cur'). Bat dau dung ban moi."
 
   # 06/12: Grok/Antigravity đang chạy kiểm thử thì không dựng (cùng lúc làm máy hết bộ nhớ, sập cả PostgreSQL); để lượt 15 phút sau.
@@ -96,7 +119,9 @@ try {
   if (-not (DoiTen $Dir $Old)) { KhoiDong; return }
   if (-not (DoiTen $New $Dir)) { DoiTen $Old $Dir | Out-Null; KhoiDong; return }
   $env:NODE_ENV = 'production'
+  $env:SEED_TRANG_THAI_FILE = $conNap
   Push-Location "$Dir\app\server"; & $node dist/seed/cli.js *>> $npmLog; Pop-Location
+  $env:SEED_TRANG_THAI_FILE = $null
   KhoiDong; Start-Sleep 20
   # 11/12/2026: máy bận thì bản mới mở chậm hơn 20 giây (13:45 và 18:56 bị quay về bản cũ oan); chờ thêm tối đa 2 phút.
   for ($i = 0; $i -lt 10 -and -not (DangChay); $i++) { Start-Sleep 10 }
