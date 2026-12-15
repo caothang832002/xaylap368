@@ -170,6 +170,11 @@ Tệp `m21-san-luong-hieu-qua.json`, nạp **qua API** bằng đúng vai trò t�
 - **Hồ sơ pháp lý dự án cố ý dở dang**: có ngày thông báo người lao động, chưa có hồ sơ đánh giá tác động (PL-44), quy chế, biển báo (PL-70) — để thấy cảnh báo vàng ở Quản trị → Camera → Pháp lý dự án. Không chặn camera, không bật quy tắc nào.
 - Bí mật của máy phân tích giả lập chỉ dùng trong lần nạp, không in ra; muốn gửi thêm sự kiện bằng bộ giả lập dòng lệnh (`npm run camera:gia-lap -w app/server`, kịch bản ngắn sẵn có dùng đúng mã máy và camera này) thì đổi khóa ở Quản trị → Camera để lấy bí mật mới. Bài kiểm thử: `tests/server/fake-camera-load.test.ts`.
 
+## Cộng tác giả lập (việc GD-22a)
+
+- Không thêm tệp dữ liệu: dùng tài khoản trong `cong-ty-gia-lap.json`. Phần `cong-tac:cong-ty` lập nhóm tin nhắn lãnh đạo công ty; phần `cong-tac:<mã>` của mỗi dự án có phần tiền lập nhóm ban chỉ huy, trao đổi một-một, lô chuyển giao việc tạm thời (kỹ thuật nghỉ phép) và bản ghi sổ nội bộ theo biểu mẫu GL-8d khi dự án chưa có.
+- Mọi tin, tiêu đề, ghi chú có chữ "(giả lập)"; biển số xe ghi "Xe giả lập …", không có số điện thoại hay thông tin người thật. Bài kiểm thử: `tests/server/fake-company-collab.test.ts`.
+
 ## Ảnh công trường giả lập (việc GD-21)
 
 - `anh-cong-truong/`: 28 ảnh JPEG do Ây ai tạo, giống ảnh chụp công trường thật (camera toàn cảnh, cổng, bãi đắp nền, máy đào; tồn tại bê tông, sau sửa, rào chắn hố đào, bàn giao dở dang). Mỗi ảnh có nhãn "ẢNH GIẢ LẬP – AI". Xem `anh-cong-truong/README.md`.
