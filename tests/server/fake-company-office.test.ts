@@ -211,6 +211,23 @@ describe.skipIf(!hasDatabase)('GL-8d: nạp phần văn phòng qua API (PostgreS
     expect((await t.prisma.employee.findUniqueOrThrow({ where: { id: employee.id } })).userId).toBe(user.id);
   }, 300_000);
 
+  it('GD-21c: van-phong:cong-ty đang dở dang được thử lại đúng một lần; đã đủ thì vẫn là dở dang, không tạo trùng', async () => {
+    store.value!.daNap = store.value!.daNap.filter((u) => u !== 'van-phong:cong-ty');
+    store.value!.dangDo = [...store.value!.dangDo.filter((u) => u !== 'van-phong:cong-ty'), 'van-phong:cong-ty'];
+    store.value!.daThuLai = [];
+    const forms = () => t.prisma.internalForm.count({ where: { code: { in: [officeFormCode('GL-SO-XE', suffix), officeFormCode('GL-BHLD', suffix)] } } });
+    const before = await forms();
+    const logs: string[] = [];
+    const r = await loadCompanyStep(client, adminToken, data, { ...opts(), log: (m) => logs.push(m) }, store);
+    expect(logs.filter((m) => m.includes('Thử lại một lần phần dở dang van-phong:cong-ty'))).toHaveLength(1);
+    expect(r.dangDo).toContain('van-phong:cong-ty');
+    expect(store.value!.daThuLai).toEqual(['van-phong:cong-ty']);
+    expect(await forms()).toBe(before);
+    const logs2: string[] = [];
+    await loadCompanyStep(client, adminToken, data, { ...opts(), log: (m) => logs2.push(m) }, store);
+    expect(logs2.some((m) => m.includes('Thử lại'))).toBe(false);
+  }, 300_000);
+
   it('GD-21b: tài khoản thêm vào tệp sau khi máy đã nạp phần khung được tạo trước phần GL-8 đầu tiên của lượt (máy chạy thử thiếu trưởng trạm, cán bộ an toàn, chất lượng nên phần cong-truong bị 401)', async () => {
     const base = full.nguoiDung.find((u: Json) => u.vaiTro === 'TRAM_TRUONG' && !u.taiKhoanNgoai);
     const added = { ...base, tenDangNhap: `them-sau.${base.tenDangNhap}`, hoTen: 'Trưởng trạm thêm sau (giả lập)', toanCongTy: true };

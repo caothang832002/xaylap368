@@ -40,7 +40,16 @@ export interface CompanyProgress {
   dangDo: string[];
   /** Phần đang làm (để biết lần trước có bị ngắt không). */
   dangLam: string | null;
+  /** GD-21c: các phần dở dang đã cho thử lại một lần (xem `RETRY_DANG_DO_ONCE`). */
+  daThuLai?: string[];
 }
+
+/**
+ * GD-21c: phần dở dang được thử lại đúng một lần vì phần đó nay nạp tiếp được sau lần hỏng. `van-phong:cong-ty` trên máy chạy thử bị
+ * xếp dở dang (lượt 17:41 ngày 15/12, bản trước khi có `loadCompanyOfficeTail`) nên thiếu biểu mẫu, văn thư, họp giao ban công ty.
+ * Phần này tự nhận biết đã làm đủ (có biểu mẫu thì trả DANG_DO), nên thử lại không tạo trùng.
+ */
+export const RETRY_DANG_DO_ONCE = ['van-phong:cong-ty'] as const;
 
 export interface ProgressStore {
   read(): Promise<CompanyProgress | null>;
@@ -291,6 +300,13 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
   const started = now();
   const progress: CompanyProgress = { daNap: [], dangDo: [], dangLam: null, ...((await store.read()) ?? {}) };
   if (progress.dangLam) log(`Lần nạp trước bị ngắt khi đang làm phần ${progress.dangLam}.`);
+  for (const unit of RETRY_DANG_DO_ONCE) {
+    if (!progress.dangDo.includes(unit) || (progress.daThuLai ?? []).includes(unit)) continue;
+    progress.dangDo = progress.dangDo.filter((u) => u !== unit);
+    progress.daThuLai = [...(progress.daThuLai ?? []), unit];
+    log(`Thử lại một lần phần dở dang ${unit} (nay nạp tiếp được).`);
+    await store.write(progress);
+  }
   const units = companyUnits(data);
   const ctx = new CompanyContext(api, adminToken, data, opts);
   const doneNow: string[] = [];
