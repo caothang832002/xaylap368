@@ -6672,5 +6672,18 @@
     },
     "theoPhongBan": {"BGD":"CTY368","KH_KT":"PTH","HOP_DONG":"PTH","VAT_TU_THIET_BI":"PTH","AN_TOAN":"PTH","PHAP_CHE":"PTH","TC_KT":"PTC","TC_HC":"PTC"},
     "loaiTheoKhoi": {"BAN_GIAM_DOC":"VAN_PHONG","VAN_PHONG":"VAN_PHONG","CONG_TRUONG":"GIAN_TIEP_CONG_TRUONG"}
+  },
+  "nangLucVanChuyen": {
+    "ghiChu": "GD-22c: công trình đã làm cho kho hồ sơ năng lực (số giả lập, không phải công trình thật), trạm trộn thứ hai cấp bê tông cho các dự án Nghệ An và xe chở đất cho dự án chưa có ô tô tự đổ điều động.",
+    "congTrinhDaLam": [
+      {"ma":"GLC-NL-01","ten":"Cầu Bến Giả qua sông Lam (giả lập)","tenChuDauTu":"Ban quản lý dự án giao thông tỉnh Giả Lập (giả lập)","loaiCongTrinh":"CAU","capCongTrinh":"II","diaDiem":"Huyện Thanh Chương, tỉnh Nghệ An (giả lập)","vaiTro":"THAU_CHINH","giaTriHopDong":"186450000000","giaTriPhan368":"186450000000","namKhoiCong":2019,"namHoanThanh":2021,"ghiChu":"Chỉ huy trưởng: Nguyễn Văn Giả (giả lập). Cầu dầm Super-T 5 nhịp 40 m (giả lập).","duocDung":true},
+      {"ma":"GLC-NL-02","ten":"Nâng cấp quốc lộ đoạn Km120–Km138 tuyến Giả Lập (giả lập)","tenChuDauTu":"Cục Đường bộ khu vực Giả Lập (giả lập)","loaiCongTrinh":"DUONG","capCongTrinh":"III","diaDiem":"Tỉnh Hà Tĩnh (giả lập)","vaiTro":"THANH_VIEN_LIEN_DANH","giaTriHopDong":"412800000000","giaTriPhan368":"247680000000","namKhoiCong":2020,"namHoanThanh":2022,"ghiChu":"Liên danh 368 – Công ty Giả Lập Hai, phần 368 60% (giả lập). Giám đốc dự án: Trần Thị Giả (giả lập).","duocDung":true},
+      {"ma":"GLC-NL-03","ten":"Nút giao khác mức tỉnh lộ Giả Lập (giả lập)","tenChuDauTu":"Sở Giao thông vận tải tỉnh Giả Lập (giả lập)","loaiCongTrinh":"NUT_GIAO","capCongTrinh":"II","diaDiem":"Tỉnh Thanh Hóa (giả lập)","vaiTro":"THAU_CHINH","giaTriHopDong":"238600000000","giaTriPhan368":"238600000000","namKhoiCong":2021,"namHoanThanh":2023,"ghiChu":"Chỉ huy trưởng: Lê Văn Mẫu (giả lập).","duocDung":true},
+      {"ma":"GLC-NL-04","ten":"Hạ tầng kỹ thuật khu tái định cư Giả Lập (giả lập)","tenChuDauTu":"UBND huyện Giả Lập (giả lập)","loaiCongTrinh":"HA_TANG_KY_THUAT","capCongTrinh":"III","diaDiem":"Tỉnh Nghệ An (giả lập)","vaiTro":"THAU_CHINH","giaTriHopDong":"96350000000","giaTriPhan368":"96350000000","namKhoiCong":2022,"namHoanThanh":2023,"ghiChu":"Đường nội bộ, thoát nước, cấp nước, chiếu sáng (giả lập).","duocDung":true},
+      {"ma":"GLC-NL-05","ten":"Cầu vượt đường sắt khu Giả Lập (giả lập)","tenChuDauTu":"Ban quản lý dự án đầu tư xây dựng tỉnh Giả Lập (giả lập)","loaiCongTrinh":"CAU","capCongTrinh":"I","diaDiem":"Tỉnh Ninh Bình (giả lập)","vaiTro":"THAU_PHU","giaTriHopDong":"154200000000","giaTriPhan368":"61680000000","namKhoiCong":2022,"namHoanThanh":2024,"ghiChu":"368 làm thầu phụ phần mố trụ và kết cấu nhịp (giả lập).","duocDung":true},
+      {"ma":"GLC-NL-06","ten":"Đường giao thông nông thôn liên xã Giả Lập (giả lập)","tenChuDauTu":"UBND xã Giả Lập (giả lập)","loaiCongTrinh":"DUONG","capCongTrinh":"IV","diaDiem":"Tỉnh Quảng Bình (giả lập)","vaiTro":"THAU_CHINH","giaTriHopDong":"28750000000","giaTriPhan368":"28750000000","namKhoiCong":2017,"namHoanThanh":2018,"ghiChu":"Hồ sơ nghiệm thu bản gốc chưa tìm được, chưa cho phép dùng cho dự thầu (giả lập).","duocDung":false}
+    ],
+    "tramTron": {"ma":"GLC-TT-02","ten":"Trạm trộn bê tông xi măng Nghệ An (giả lập)","kho":"GLC-KHO-TRAM-NA","tenKho":"Kho nguyên liệu trạm trộn Nghệ An (giả lập)","diaDiem":"Khu vực Quỳnh Lưu, tỉnh Nghệ An (giả lập)","duAn":["GLC-NA-01","GLC-NA-02","GLC-NA-03","GLC-NA-04"]},
+    "xeChoDat": "GLC-MAY-034"
   }
 }
