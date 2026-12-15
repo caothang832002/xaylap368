@@ -307,7 +307,20 @@ export async function loadCompanyStep(api: ApiClient, adminToken: string, data: 
     }
     progress.dangLam = unit;
     await store.write(progress);
-    const outcome = await ctx.run(unit);
+    let outcome: 'XONG' | 'DANG_DO';
+    try {
+      outcome = await ctx.run(unit);
+    } catch (e) {
+      // GD-21c: một phần GL-8 hỏng (dữ liệu máy chạy thử nạp từ bản tệp cũ) từng làm dừng cả lượt nạp mỗi 15 phút, các phần sau không
+      // bao giờ vào. Chỉ với các phần GL-8 (độc lập nhau): ghi lỗi rõ, xếp vào dở dang (không nạp lại), nạp tiếp phần sau. Phần cũ vẫn
+      // dừng lượt nạp như trước. Bài kiểm thử vẫn bắt được vì kiểm `dangDo` rỗng.
+      if (!LATE_UNIT_PREFIXES.some((x) => unit.startsWith(x))) throw e;
+      log(`LỖI phần ${unit} (xếp dở dang, nạp tiếp phần sau): ${e instanceof Error ? e.message : String(e)}`);
+      progress.dangDo.push(unit);
+      progress.dangLam = null;
+      await store.write(progress);
+      continue;
+    }
     if (outcome === 'DANG_DO') {
       progress.dangDo.push(unit);
       log(`Phần ${unit}: dự án đã có trong cơ sở dữ liệu nhưng chưa nạp xong ở lần trước — bỏ qua, không nạp lại.`);

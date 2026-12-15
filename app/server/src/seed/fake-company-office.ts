@@ -412,9 +412,11 @@ export async function loadCompanyOfficeTail(c: OfficeContext, add: (k: string, v
       trichYeu: 'V/v gửi hồ sơ gia hạn bảo lãnh thực hiện hợp đồng (giả lập)', ngayVanBan: c.today, nguoiKy: 'Tổng giám đốc (giả lập)', doKhan: 'KHAN', soTrang: 1, soBan: 2,
       traLoiChoId: firstIncoming ?? undefined, noiNhan: bank && partnerId(bank.khoa) ? [{ loai: 'DOI_TAC', id: partnerId(bank.khoa), ten: bank.ten }] : [{ loai: 'KHAC', ten: 'Ngân hàng giả lập' }],
     });
-    await call(c.api, contractsT, 'POST', `/van-thu/muc/${draft.id}/trinh`, {});
-    await call(c.api, bossT, 'POST', `/van-thu/muc/${draft.id}/duyet`, { yKien: 'Đồng ý phát hành (giả lập).' });
-    await call(c.api, clerkT, 'POST', `/van-thu/muc/${draft.id}/phat-hanh`, { ngayPhatHanh: c.today, cachGui: 'THU_DIEN_TU' });
+    if (docId) {
+      await call(c.api, contractsT, 'POST', `/van-thu/muc/${draft.id}/trinh`, {});
+      await call(c.api, bossT, 'POST', `/van-thu/muc/${draft.id}/duyet`, { yKien: 'Đồng ý phát hành (giả lập).' });
+      await call(c.api, clerkT, 'POST', `/van-thu/muc/${draft.id}/phat-hanh`, { ngayPhatHanh: c.today, cachGui: 'THU_DIEN_TU' });
+    }
     add('vanBanDi');
   }
 
@@ -532,6 +534,8 @@ export async function loadProjectOffice(c: OfficeContext, s: ProjectOfficeSpec):
     add('vanBanDen');
   }
   if (outBook) {
+    // GD-21c: dự án nạp trước khi có mẫu thư mục hồ sơ (máy chạy thử, dự án tạo 28/11) chưa có thư mục nào → bổ sung từ mẫu trước.
+    await call(c.api, c.admin, 'POST', `/du-an/${s.projectId}/ho-so/bo-sung-tu-mau`, {});
     const folder = writableFolder((await call(c.api, mT, 'GET', `/du-an/${s.projectId}/ho-so/thu-muc`)) as never);
     const summaryOut = `V/v báo cáo kế hoạch đẩy nhanh tiến độ thi công dự án ${s.code} (giả lập)`;
     const docId = folder ? await uploadDraft(c.api, mT, `/du-an/${s.projectId}/ho-so/tai-lieu`, folder, `Du thao bao cao tien do ${s.code}${c.sfx}`, summaryOut) : null;
@@ -541,8 +545,9 @@ export async function loadProjectOffice(c: OfficeContext, s: ProjectOfficeSpec):
       traLoiChoId: incomingId ?? undefined, hopDongId: s.contractId ?? undefined,
       noiNhan: s.ownerPartnerId ? [{ loai: 'DOI_TAC', id: s.ownerPartnerId, ten: s.ownerName }] : [{ loai: 'KHAC', ten: s.ownerName }],
     });
-    await call(c.api, mT, 'POST', `/van-thu/muc/${draft.id}/trinh`, {});
-    if (s.index % 2 === 0) {
+    // Không tải được dự thảo (không có thư mục ghi được) thì để mục ở trạng thái dự thảo: không trình được khi chưa có tệp dự thảo.
+    if (docId) await call(c.api, mT, 'POST', `/van-thu/muc/${draft.id}/trinh`, {});
+    if (docId && s.index % 2 === 0) {
       // Bảng duyệt văn bản đi mặc định: cấp 1 là ban giám đốc (phó tổng phụ trách thi công duyệt).
       await call(c.api, await (await c.user('pgd.thicong.gialap')).token(), 'POST', `/van-thu/muc/${draft.id}/duyet`, { yKien: 'Đồng ý (giả lập).' });
       await call(c.api, clerkT, 'POST', `/van-thu/muc/${draft.id}/phat-hanh`, { ngayPhatHanh: c.today, cachGui: 'GIAY' });
