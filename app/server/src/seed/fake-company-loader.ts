@@ -21,6 +21,7 @@ import { chainageMeters, loadProjectMedia } from './fake-company-media.js';
 import { loadProjectTechDocs } from './fake-company-tech-docs.js';
 import { loadProjectSiteOps, loadSiteOpsCompany, SITE_OPS_COMPANY_UNIT } from './fake-company-site-ops.js';
 import { capabilityUnits, loadCapabilityCompany, loadCapabilityProject, type CapabilityContext } from './fake-company-capability.js';
+import { COLLAB_COMPANY_UNIT, loadCompanyCollab, loadProjectCollab } from './fake-company-collab.js';
 import { loadCompanyOffice, loadCompanyOfficeTail, loadProjectOffice, OFFICE_FORM_CODES, OFFICE_KPI_CODES, officeFormCode, officeKpiCode, type OfficeContext, type OfficeUser } from './fake-company-office.js';
 import { financeUnits, loadFinanceUnit } from './fake-company-finance.js';
 import { buildMspXml, type MspRange } from './fake-msp-xml.js';
@@ -128,13 +129,14 @@ export const PROJECT_UNIT_PREFIXES = [
   'cong-truong:', // GL-8c
   'van-phong:', // GL-8d
   'tai-chinh:', // GL-8e
+  'cong-tac:', // GD-22a
   'camera:', // GD-22d
   'ho-so-ky-thuat:', // GD-22b
   'nang-luc:', // GD-22c
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -192,6 +194,8 @@ export function companyUnits(data: Json): string[] {
     ...(moneyProjects(data).length > 0 ? ['van-phong:cong-ty', ...moneyProjects(data).map((p: Json) => `van-phong:${p.ma}`)] : []),
     // GL-8e: kế toán, dự thầu, bảo hiểm, thiết bị, công cụ dụng cụ, bảo hành (phần toàn công ty rồi từng dự án). Nối sau cùng.
     ...financeUnits(data, moneyProjects(data).map((p: Json) => p.ma)),
+    // GD-22a: cộng tác — tin nhắn, chuyển giao việc, sổ nội bộ (nhóm lãnh đạo công ty trước, rồi từng dự án có phần tiền). Nối sau cùng.
+    ...(moneyProjects(data).length > 0 ? [COLLAB_COMPANY_UNIT, ...moneyProjects(data).map((p: Json) => `cong-tac:${p.ma}`)] : []),
     // GD-22d: camera giả lập (máy phân tích, ba camera, sự kiện một tuần, hồ sơ pháp lý đủ) cho dự án ghi trong tệp camera. Nối sau cùng.
     ...cameraProjects(data).map((p: Json) => `camera:${p.ma}`),
     // GD-22b: mô hình BIM, ghim lỗi trên ảnh 360 mặc định, hồ sơ hoàn thành của dự án có phần tiền (sau ảnh GL-8b). Nối sau cùng.
@@ -441,6 +445,7 @@ class CompanyContext {
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
     else if (unit.startsWith('ho-so-ky-thuat:')) return this.techDocs(unit.slice('ho-so-ky-thuat:'.length));
+    else if (unit.startsWith('cong-tac:')) return this.collab(unit.slice('cong-tac:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -1989,6 +1994,29 @@ class CompanyContext {
       ownerName: owner?.ten ?? 'Chủ đầu tư (giả lập)',
     });
     return 'XONG';
+  }
+
+  /**
+   * GD-22a: cộng tác — xem `fake-company-collab.ts`. Từng mục (tin nhắn, chuyển giao việc, sổ nội bộ) tự bỏ qua khi đã có; không có
+   * mục nào làm thêm thì coi là dở dang (đã nạp ở lần trước).
+   */
+  private async collab(code: string): Promise<'XONG' | 'DANG_DO'> {
+    const userIds = new Map(((await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string }[]).map((u) => [u.username, u.id]));
+    const user = async (tenDangNhap: string): Promise<OfficeUser> => {
+      const username = `${tenDangNhap}${this.sfx}`;
+      const id = userIds.get(username);
+      if (!id) throw new Error(`Tài khoản giả lập ${username} chưa có.`);
+      return { id, username, token: () => this.token(username) };
+    };
+    const ctx: OfficeContext = {
+      api: this.api, today: isoDay(this.opts.today), sfx: this.sfx, data: this.data, user, admin: this.admin, addDays,
+      actor: (role: string, projectCode: string) => user(this.actor(role, projectCode).tenDangNhap),
+    };
+    if (code === 'cong-ty') return Object.keys(await loadCompanyCollab(ctx)).length ? 'XONG' : 'DANG_DO';
+    const project = await this.projectByCode(code);
+    if (!project) throw new Error(`Dự án giả lập ${code} chưa có trong cơ sở dữ liệu (phần du-an:${code} chưa nạp).`);
+    const made = await loadProjectCollab(ctx, { code, index: moneyProjects(this.data).findIndex((x: Json) => x.ma === code), projectId: project.id });
+    return Object.keys(made).length ? 'XONG' : 'DANG_DO';
   }
 
   /** GL-8e (docs/59): kế toán, dự thầu, bảo hiểm, thiết bị, công cụ, bảo hành — xem `fake-company-finance.ts`. */
