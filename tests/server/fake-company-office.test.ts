@@ -188,4 +188,18 @@ describe.skipIf(!hasDatabase)('GL-8d: nạp phần văn phòng qua API (PostgreS
     expect(again.dangDo).toEqual(expect.arrayContaining(['van-phong:cong-ty', `van-phong:${CODE}`]));
     expect(await count()).toEqual(before);
   }, 300_000);
+
+  it('GD-21b: tài khoản thêm vào tệp sau khi máy đã nạp phần khung được tạo trước phần GL-8 đầu tiên của lượt (máy chạy thử thiếu trưởng trạm, cán bộ an toàn, chất lượng nên phần cong-truong bị 401)', async () => {
+    const base = full.nguoiDung.find((u: Json) => u.vaiTro === 'TRAM_TRUONG' && !u.taiKhoanNgoai);
+    const added = { ...base, tenDangNhap: `them-sau.${base.tenDangNhap}`, hoTen: 'Trưởng trạm thêm sau (giả lập)', toanCongTy: true };
+    const later: Json = { ...data, nguoiDung: [added, ...data.nguoiDung] };
+    const username = `${added.tenDangNhap}${suffix}`;
+    expect(await t.prisma.user.findUnique({ where: { username } })).toBeNull();
+    store.value!.daNap = store.value!.daNap.filter((u) => u !== 'van-phong:cong-ty');
+    store.value!.dangDo = store.value!.dangDo.filter((u) => u !== 'van-phong:cong-ty');
+    await loadCompanyStep(client, adminToken, later, opts(), store);
+    const user = await t.prisma.user.findUniqueOrThrow({ where: { username }, include: { roles: true } });
+    expect(user.roles.map((r) => [r.role, r.projectId])).toEqual([['TRAM_TRUONG', null]]);
+    expect(await client.login(username, password)).toBeTruthy();
+  }, 300_000);
 });

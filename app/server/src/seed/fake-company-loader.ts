@@ -339,6 +339,7 @@ class CompanyContext {
   private readonly sfx: string;
   private partnerIds: Map<string, string> | null = null;
   private userIds: Map<string, string> | null = null;
+  private lateAccountsChecked = false;
   private readonly tokens = new Map<string, string>();
 
   constructor(
@@ -359,6 +360,13 @@ class CompanyContext {
   }
 
   async run(unit: string): Promise<'XONG' | 'DANG_DO'> {
+    // GD-21b: tài khoản thêm vào tệp sau khi máy đã nạp phần khung và phần bo-sung:tai-khoan (trưởng trạm, cán bộ an toàn, chất lượng
+    // thêm ở M16-1 và GL-8c) chưa có trong cơ sở dữ liệu, nên phần GL-8 đăng nhập bằng các tài khoản đó bị từ chối (401) và lượt nạp hỏng.
+    // Trước phần GL-8 đầu tiên của mỗi lượt, bổ sung tài khoản còn thiếu (chạy lại không tạo trùng; cơ sở dữ liệu mới thì không có gì).
+    if (!this.lateAccountsChecked && LATE_UNIT_PREFIXES.some((x) => unit.startsWith(x))) {
+      await this.addMissingAccounts();
+      this.lateAccountsChecked = true;
+    }
     if (unit === 'khung:doi-tac') await this.partners();
     else if (unit === 'khung:nguoi-dung') await this.users();
     else if (unit === 'khung:vat-tu') await this.materials();
