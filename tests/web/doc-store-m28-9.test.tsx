@@ -295,6 +295,25 @@ describe('chi tiết tài liệu (docs/61 mục 6 số 1)', () => {
     expect(jsonOf(calls.find((call) => call.method === 'PATCH')!.body)).toEqual({ soVanBan: '12A/QĐ-GL' });
   });
 
+  it('GD-22e: sửa ô bản nháp ngay lúc ô vừa hiện thì chữ vừa gõ không bị giá trị đọc được đè mất', async () => {
+    server();
+    let first: string | null = null;
+    const observer = new MutationObserver(() => {
+      const input = screen.queryByLabelText(/^Số$/) as HTMLInputElement | null;
+      if (!input || first !== null) return;
+      first = input.value;
+      fireEvent.change(input, { target: { value: '12A/QĐ-GL' } });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    render(<DocStorePage {...CONG_TY} folderId="f1" documentId="d1" />);
+    expect(await screen.findByText('Tin cậy 95%')).toBeInTheDocument();
+    observer.disconnect();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(first).toBe('12/QĐ-GL');
+    expect(screen.getByLabelText(/^Số$/)).toHaveValue('12A/QĐ-GL');
+    expect(screen.getByLabelText(/Trích yếu|Về việc/)).toHaveValue('V/v giả lập');
+  });
+
   it('xem trực tuyến có thanh trang; thông tin, phiên bản, lịch sử; nhắc chưa kiểm chữ ký số (PL-16)', async () => {
     const { calls } = server();
     render(<DocStorePage {...CONG_TY} folderId="f1" documentId="d1" />);

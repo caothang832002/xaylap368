@@ -290,16 +290,20 @@ interface DraftState {
 /** Khối "Thông tin đọc được từ bản quét": bản nháp, mỗi trường chấp nhận hoặc sửa. Không tự điền vào tài liệu (TC-PL-015). */
 function ScanDraft({ document, canEdit, locked, onApplied }: { document: StoreDocument; canEdit: boolean; locked: boolean; onApplied: () => void }) {
   const state = useLoad(() => api.get<DraftState>(`${BASE}/${document.id}/chu`), [document.id, document.trangThaiChu]);
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [accepted, setAccepted] = useState<Record<string, boolean>>({});
+  // GD-22e: chỉ giữ phần người dùng đã sửa, gắn với mã bản nháp; chưa sửa thì hiện đúng giá trị đọc được. Không chép giá trị vào ô bằng
+  // useEffect: hiệu ứng chạy sau khi ô đã hiện nên có thể đè mất chữ người dùng vừa gõ.
+  const [edits, setEdits] = useState<{ draftId: string | null; values: Record<string, string>; accepted: Record<string, boolean> }>({ draftId: null, values: {}, accepted: {} });
   const draft = state.data?.banNhap ?? null;
+  const draftId = draft?.id ?? null;
   const fields = Object.entries(draft?.deXuat.truong ?? {});
-  useEffect(() => {
-    if (!draft) return;
-    setValues(Object.fromEntries(fields.map(([name, field]) => [name, field.giaTri])));
-    setAccepted({});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft?.id]);
+  const current = edits.draftId === draftId ? edits : { draftId, values: {}, accepted: {} };
+  const accepted: Record<string, boolean> = current.accepted;
+  const values: Record<string, string> = { ...Object.fromEntries(fields.map(([name, field]) => [name, field.giaTri])), ...current.values };
+  const edit = (kind: 'values' | 'accepted', name: string, value: string | boolean) =>
+    setEdits((before) => {
+      const base = before.draftId === draftId ? before : { draftId, values: {}, accepted: {} };
+      return { ...base, [kind]: { ...base[kind], [name]: value } };
+    });
   const statusText = textStatusLabel(document.trangThaiChu);
   return (
     <Card title="Thông tin đọc được từ bản quét">
@@ -322,14 +326,14 @@ function ScanDraft({ document, canEdit, locked, onApplied }: { document: StoreDo
                         label={DRAFT_FIELD_LABELS[name] ?? name}
                         value={values[name] ?? ''}
                         disabled={!canEdit}
-                        onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
+                        onChange={(event) => edit('values', name, event.target.value)}
                         hint={`Câu gốc: ${field.cauGoc}`}
                       />
                       <StatusBadge tone={confidenceTone(field.doTinCay)}>Tin cậy {confidencePercent(field.doTinCay)}</StatusBadge>
                       {canEdit && (
                         <label className="ui-chu-phu">
                           {' '}
-                          <input type="checkbox" checked={Boolean(accepted[name])} onChange={(event) => setAccepted((current) => ({ ...current, [name]: event.target.checked }))} /> Chấp nhận
+                          <input type="checkbox" checked={Boolean(accepted[name])} onChange={(event) => edit('accepted', name, event.target.checked)} /> Chấp nhận
                         </label>
                       )}
                     </li>

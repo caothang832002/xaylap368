@@ -21,7 +21,7 @@ const FILE_TEXT = readFileSync(resolve(DIR, 'cong-ty-gia-lap.json'), 'utf8');
 const data: Json = JSON.parse(FILE_TEXT);
 
 // Các khóa chứa tiền (chuỗi số nguyên đồng) và khóa chứa mã số thuế: được phép là dãy số dài.
-const MONEY_KEYS = new Set(['giaTri', 'giaTri368', 'donGia', 'thanhTien', 'soTien', 'hanMuc', 'giaDuThau', 'donVi']);
+const MONEY_KEYS = new Set(['giaTri', 'giaTri368', 'donGia', 'thanhTien', 'soTien', 'hanMuc', 'giaDuThau', 'donVi', 'giaTriHopDong', 'giaTriPhan368' /* GD-22c */]);
 
 function walk(value: Json, visit: (key: string, v: string, path: string) => void, key = '', path = ''): void {
   if (typeof value === 'string') visit(key, value, path);
