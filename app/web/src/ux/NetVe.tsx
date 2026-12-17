@@ -1,7 +1,7 @@
 // BẢN THỬ unslop (nhánh thu-giao-dien-unslop): các hình vẽ tay kiểu nét mực trên bản vẽ thi công, tự vẽ dần khi hiện ra.
 // Tự vẽ bằng SVG, không dùng ảnh hay hình của bên nào khác. Chỉ để trang trí nên ẩn với trình đọc màn hình.
 // Mỗi nét là một <path pathLength={1}> để CSS chạy nét vẽ; lớp nv-i-N là thứ tự vẽ (không dùng style rời để giữ quy ước của bộ thành phần).
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 export function strokes(d: string, i: number, cls?: string): ReactNode[] {
   return d.split('M').filter(Boolean).map((seg, k) => (
@@ -125,33 +125,4 @@ export function EmptySketch() {
   );
 }
 
-/**
- * Con số chạy từ 0 lên khi vừa hiện (chỉ là chuyển động). Chạy xong thì trả đúng nguyên chuỗi máy chủ đã định dạng.
- * Không chạy khi người dùng tắt chuyển động, và không chạy trong kiểm thử.
- */
-export function useCountUp(text: string | number, ms = 1100): string | number {
-  const raw = String(text);
-  const m = /^(\d{1,3}(?:\.\d{3})*|\d+)(,\d+)?(.*)$/.exec(raw);
-  const mode = (import.meta as { env?: { MODE?: string } }).env?.MODE; // viết như brand.ts để tsconfig của bài kiểm thử (không có vite/client) vẫn biên dịch
-  const can = Boolean(m) && mode !== 'test' && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [shown, setShown] = useState<string | null>(can ? '0' : null);
-  useEffect(() => {
-    if (!can || !m) { setShown(null); return; }
-    const decimals = m[2] ? m[2].length - 1 : 0;
-    const target = Number(m[1].replace(/\./g, '') + (m[2] ? `.${m[2].slice(1)}` : ''));
-    const start = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / ms);
-      if (t >= 1) { setShown(null); return; }
-      const eased = 1 - Math.pow(1 - t, 4);
-      setShown((target * eased).toLocaleString('vi-VN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + m[3]);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw, can, ms]);
-  return shown ?? text;
-}
+// GD-23b: con số chạy lên chuyển sang motion/CountUp.tsx (tắt cùng các hiệu ứng khác theo lớp html.co-hieu-ung).

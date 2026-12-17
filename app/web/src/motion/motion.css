@@ -1,0 +1,267 @@
+/* GD-23b: hiệu ứng chuyển động theo bản mẫu anh Thắng duyệt 17/12 ("Áp dụng").
+   MỌI luật ở đây nằm dưới html.co-hieu-ung — lớp chỉ được thêm trong main.tsx khi ĐƯỢC chạy hiệu ứng (motion/motion-env.ts):
+   không có khi trình duyệt tự động (webdriver), jsdom/vitest, người dùng chọn giảm chuyển động. Bật ép bằng ?hieu-ung=1.
+   Chỉ chạy transform, opacity, stroke-dashoffset, width. Không đổi màu (màu nền tối là việc GD-23a). */
+
+:root {
+  --mo-cong: cubic-bezier(0.22, 1, 0.36, 1);
+  --mo-buoc: 70ms;
+}
+
+/* ------------------------------------------------------------ 2. Thẻ và dòng danh sách hiện lần lượt
+   Trượt lên 16px + mờ vào, trễ nhau 70ms theo thứ tự trong khối cha, trễ tối đa 600ms để trang dài không chờ lâu.
+   Hoạt ảnh CSS chỉ chạy khi phần tử vừa được chèn vào trang, React vẽ lại không làm chạy lại.
+   fill-mode backwards: chạy xong là trả lại kiểu gốc (hiệu ứng rê chuột của thẻ vẫn dùng được). */
+html.co-hieu-ung .tq-dau,
+html.co-hieu-ung .dh-hang {
+  animation: none;
+}
+
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o) {
+  animation: mo-vao 560ms var(--mo-cong) backwards;
+  animation-delay: var(--mo-tre, 0ms);
+}
+
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-bang tbody > tr, .dh-bang > li > a, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li) {
+  animation: mo-vao 520ms var(--mo-cong) backwards;
+  animation-delay: calc(var(--mo-tre, 0ms) + 120ms);
+}
+
+/* Thứ tự trong khối cha → độ trễ (0, 70, 140 … 560ms; từ phần tử thứ 10 trở đi 600ms). */
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(2),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(2) > a { --mo-tre: calc(1 * var(--mo-buoc)); }
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(3),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(3) > a { --mo-tre: calc(2 * var(--mo-buoc)); }
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(4),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(4) > a { --mo-tre: calc(3 * var(--mo-buoc)); }
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(5),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(5) > a { --mo-tre: calc(4 * var(--mo-buoc)); }
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(6),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(6) > a { --mo-tre: calc(5 * var(--mo-buoc)); }
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(7),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(7) > a { --mo-tre: calc(6 * var(--mo-buoc)); }
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(8),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(8) > a { --mo-tre: calc(7 * var(--mo-buoc)); }
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(9),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(9) > a { --mo-tre: calc(8 * var(--mo-buoc)); }
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-the, .ui-so-lieu, .tq-dau-the, .dh-dai, .dh-o, .ui-bang tbody > tr, .ui-ds-gon > li, .ui-ds-the > li, .ui-tien-do-ds > li, .ui-ds > li):nth-child(n + 10),
+html.co-hieu-ung .bo-cuc-noi-dung .dh-bang > li:nth-child(n + 10) > a { --mo-tre: 600ms; }
+
+/* Thẻ lồng trong thẻ không chờ thêm lần nữa. */
+html.co-hieu-ung .bo-cuc-noi-dung .ui-the .ui-the {
+  --mo-tre: 0ms;
+}
+
+@keyframes mo-vao {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* ------------------------------------------------------------ 3. Chuyển trang (motion/usePageTransition.ts chạy Web Animations)
+   Trong lúc nội dung lướt vào từ phải, cắt phần tràn ngang để không hiện thanh cuộn ngang thoáng qua. */
+html.co-hieu-ung .bo-cuc-than:has(> [data-mo-chuyen-trang]) {
+  overflow-x: clip;
+}
+
+/* ------------------------------------------------------------ 4. Khung chọn menu trái trượt theo mục chọn (motion/useMenuIndicator.ts) */
+html.co-hieu-ung .bo-cuc-menu-danh-sach {
+  position: relative;
+}
+
+html.co-hieu-ung .mo-chi-bao {
+  position: absolute;
+  z-index: 0;
+  border-radius: var(--bo-goc-menu);
+  background: var(--menu-chon-nen);
+  box-shadow: var(--bong-menu-chon);
+  pointer-events: none;
+}
+
+html.co-hieu-ung .mo-chi-bao[data-san] {
+  transition:
+    top 400ms var(--mo-cong),
+    height 400ms var(--mo-cong),
+    left 200ms var(--mo-cong),
+    width 200ms var(--mo-cong),
+    opacity 200ms var(--mo-cong);
+}
+
+/* Vạch mốc màu cam ở mép trái đi theo khối chỉ báo (thay vạch của từng mục). */
+html.co-hieu-ung .mo-chi-bao::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--mau-nhan);
+}
+
+html.co-hieu-ung .bo-cuc-menu-danh-sach .bo-cuc-menu-nhom {
+  position: relative;
+  z-index: 1;
+}
+
+/* Chỉ khi khối chỉ báo đang hiện, nền và vạch của riêng mục chọn mới trong suốt. */
+html.co-hieu-ung .bo-cuc-menu-danh-sach[data-mo-chi-bao] .bo-cuc-menu-muc.active,
+html.co-hieu-ung .bo-cuc-menu-danh-sach[data-mo-chi-bao] a.bo-cuc-menu-muc.active:hover {
+  background: transparent;
+  box-shadow: none;
+}
+
+html.co-hieu-ung .bo-cuc-menu-danh-sach[data-mo-chi-bao] .bo-cuc-menu-muc.active::before {
+  content: none;
+}
+
+/* ------------------------------------------------------------ 5. Biểu đồ */
+/* Đường biểu đồ tự vẽ dần (path có pathLength="1"); đường nét đứt (kế hoạch) chỉ mờ vào để giữ nét đứt. */
+html.co-hieu-ung .bo-cuc-noi-dung .ui-bieu-do-duong:not(.ui-bieu-do-duong-dut),
+html.co-hieu-ung .bo-cuc-noi-dung .tq-dau-duong polyline {
+  stroke-dasharray: 1;
+  animation: mo-ve 1600ms cubic-bezier(0.65, 0, 0.35, 1) 300ms backwards;
+}
+
+html.co-hieu-ung .bo-cuc-noi-dung .ui-bieu-do-duong-dut {
+  animation: mo-hien 900ms var(--mo-cong) 600ms backwards;
+}
+
+/* Vùng tô và các điểm hiện sau khi đường đã vẽ gần xong. */
+html.co-hieu-ung .bo-cuc-noi-dung .ui-bieu-do-vung {
+  animation: mo-hien 800ms var(--mo-cong) 1300ms backwards;
+}
+
+html.co-hieu-ung .bo-cuc-noi-dung .ui-bieu-do-diem {
+  animation: mo-hien 500ms var(--mo-cong) 1500ms backwards;
+}
+
+/* Thanh ngang (biểu đồ thanh) kéo dài từ trái; phễu nở từ giữa. */
+html.co-hieu-ung .bo-cuc-noi-dung rect.ui-bieu-do-vien-chon {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: mo-keo-ngang 1100ms var(--mo-cong) 250ms backwards;
+}
+
+html.co-hieu-ung .bo-cuc-noi-dung polygon.ui-bieu-do-vien-chon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mo-keo-ngang 1100ms var(--mo-cong) 250ms backwards;
+}
+
+/* Cột biểu đồ mọc từ đáy, cột sau trễ hơn cột trước một nhịp. */
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-dong-tien-thu, .ui-dong-tien-chi, .ui-bieu-do-cot-chay, .ui-bieu-do-cot-cho, .cam-cot-nguoi, [class^='kl-cot-svg-'], .mo-cot) {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: mo-moc 900ms var(--mo-cong) backwards;
+  animation-delay: calc(var(--mo-cot, 0) * 60ms + 300ms);
+}
+
+html.co-hieu-ung .bo-cuc-noi-dung :is(.ui-dong-tien-chi) {
+  animation-delay: calc(var(--mo-cot, 0) * 60ms + 380ms);
+}
+
+html.co-hieu-ung .bo-cuc-noi-dung svg g:nth-of-type(2) { --mo-cot: 1; }
+html.co-hieu-ung .bo-cuc-noi-dung svg g:nth-of-type(3) { --mo-cot: 2; }
+html.co-hieu-ung .bo-cuc-noi-dung svg g:nth-of-type(4) { --mo-cot: 3; }
+html.co-hieu-ung .bo-cuc-noi-dung svg g:nth-of-type(5) { --mo-cot: 4; }
+html.co-hieu-ung .bo-cuc-noi-dung svg g:nth-of-type(6) { --mo-cot: 5; }
+html.co-hieu-ung .bo-cuc-noi-dung svg g:nth-of-type(7) { --mo-cot: 6; }
+html.co-hieu-ung .bo-cuc-noi-dung svg g:nth-of-type(8) { --mo-cot: 7; }
+html.co-hieu-ung .bo-cuc-noi-dung svg g:nth-of-type(n + 9) { --mo-cot: 8; }
+
+/* Vòng khuyên: từng phần quay quanh tâm vòng tới đúng chỗ, phần sau nối tiếp phần trước. */
+html.co-hieu-ung .bo-cuc-noi-dung .ui-bieu-do-vanh-hinh .ui-bieu-do-vien-chon {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: mo-quay 1300ms var(--mo-cong) backwards;
+  animation-delay: calc(var(--mo-cot, 0) * 110ms + 250ms);
+}
+
+/* ------------------------------------------------------------ 6. Thanh tiến độ chạy từ 0 tới giá trị */
+html.co-hieu-ung .bo-cuc-noi-dung .ui-tien-trinh > span {
+  animation: mo-rong 1300ms var(--mo-cong) 400ms backwards;
+}
+
+/* ------------------------------------------------------------ 7. Đèn đỏ: vòng tỏa nhẹ lặp lại */
+html.co-hieu-ung .ui-den-do {
+  position: relative;
+}
+
+html.co-hieu-ung .ui-den-do::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--loi);
+  pointer-events: none;
+  animation: mo-toa 1600ms ease-out 1000ms infinite backwards;
+}
+
+/* ------------------------------------------------------------ 1. Con số chạy lên: giữ bề rộng chữ số đều để số không nhảy ngang */
+html.co-hieu-ung .mo-dem {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ Khung chuyển động */
+@keyframes mo-ve {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes mo-hien {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mo-keo-ngang {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes mo-moc {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes mo-quay {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.92);
+  }
+}
+
+@keyframes mo-rong {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes mo-toa {
+  0% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35, 1.6);
+  }
+}
+
+/* Người dùng đổi sang giảm chuyển động khi trang đang mở: tắt ngay, trừ khi đang ép bật để quay video. */
+@media (prefers-reduced-motion: reduce) {
+  html.co-hieu-ung:not([data-hieu-ung-ep]) *,
+  html.co-hieu-ung:not([data-hieu-ung-ep]) *::before,
+  html.co-hieu-ung:not([data-hieu-ung-ep]) *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

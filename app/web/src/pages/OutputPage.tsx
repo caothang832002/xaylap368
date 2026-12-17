@@ -63,10 +63,10 @@ function BarChart({ report, measure }: { report: OutputReport; measure: Measure 
           const x0 = pad + i * slot + slot * 0.15;
           return (
             <g key={b.thang}>
-              <rect x={x0} y={y(b.keHoach)} width={bw} height={H - pad - y(b.keHoach)} fill="var(--chu-phu)" fillOpacity={0.45}>
+              <rect className="mo-cot" x={x0} y={y(b.keHoach)} width={bw} height={H - pad - y(b.keHoach)} fill="var(--chu-phu)" fillOpacity={0.45}>
                 <title>{`Tháng ${b.thang} — kế hoạch ${money(report.thang[i]!.keHoach)} đ`}</title>
               </rect>
-              <rect x={x0 + bw + 2} y={y(b.thucHien)} width={bw} height={H - pad - y(b.thucHien)} fill="var(--mau-chinh)">
+              <rect className="mo-cot" x={x0 + bw + 2} y={y(b.thucHien)} width={bw} height={H - pad - y(b.thucHien)} fill="var(--mau-chinh)">
                 <title>{`Tháng ${b.thang} — thực hiện ${money(measureValue(report.thang[i]!, measure))} đ`}</title>
               </rect>
               <text x={x0 + bw} y={H - 8} textAnchor="middle" fontSize={10} fill="currentColor">
