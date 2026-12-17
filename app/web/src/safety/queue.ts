@@ -9,6 +9,7 @@
 import { api, ApiError } from '../api';
 import { browserPhotoStore, defaultStore, type KeyValueStore, type PhotoStore } from '../offline/store';
 import { evidenceForm, type CaptureMeta } from '../evidence/photo';
+import { inMemoryBlob, LocalFileUnreadableError } from '../offline/upload-body';
 
 /** Người dự gửi lên máy chủ (đúng một chủ thể; khách không có số giấy tờ — PL-17). */
 export interface QueuedAttendee {
@@ -172,7 +173,8 @@ export class SafetyQueue {
   /** Lưu ảnh vào máy rồi trả mô tả để gắn vào bản ghi. */
   async keepPhoto(blob: Blob, ten: string, vaiTro: QueuedPhoto['vaiTro'], extra: Partial<Pick<QueuedPhoto, 'nguoiDuThuTu' | 'mucId' | 'meta'>> = {}): Promise<QueuedPhoto> {
     const khoa = `${PHOTO_PREFIX}${newSyncKey('anh')}`;
-    await this.photos.put(khoa, blob);
+    // GD-24c: lưu bản trong bộ nhớ (Blob thường), không lưu File của máy ảnh — Safari/iOS gửi File nằm trên đĩa với thân rỗng.
+    await this.photos.put(khoa, await inMemoryBlob(blob));
     return { khoa, ten, vaiTro, nguoiDuThuTu: extra.nguoiDuThuTu, mucId: extra.mucId, meta: extra.meta ?? null, tepId: null, daGan: false };
   }
 
@@ -230,7 +232,10 @@ export class SafetyQueue {
   private async uploadPhotos(key: string, kind: SafetyKind, serverId: string): Promise<SafetyItem> {
     let item = this.get(key) as SafetyItem;
     for (const photo of item.anh.filter((p) => !p.tepId)) {
-      const blob = await this.photos.get(photo.khoa);
+      const stored = await this.photos.get(photo.khoa);
+      // GD-24c: đọc ảnh ra byte trước khi gửi (ảnh IndexedDB trả về trên iPhone là tệp nằm trên đĩa, gửi thẳng thì thân rỗng →
+      // máy chủ báo "Unexpected end of form"). Đọc không được thì báo lỗi ở máy (LocalFileUnreadableError), không gửi yêu cầu cụt.
+      const blob = stored ? await inMemoryBlob(stored) : null;
       // Ảnh mất khỏi máy (người dùng xóa dữ liệu trình duyệt): bỏ ảnh đó, vẫn gửi phần còn lại.
       const uploaded = blob ? await api.upload<{ id: string }>('/tep', evidenceForm(blob, photo.ten, { doiTuong: ENTITY[kind], doiTuongId: serverId }, photo.meta, { queued: true })) : null;
       const current = this.get(key) as SafetyItem;
@@ -308,6 +313,11 @@ export class SafetyQueue {
       await this.remove(key);
       return { khoaDongBo: key, ketQua: 'DA_GUI', so };
     } catch (error) {
+      // GD-24c: ảnh trong máy không đọc được — gửi lại cũng không khỏi, giữ lại có lý do để người lập bỏ và chụp lại.
+      if (error instanceof LocalFileUnreadableError) {
+        this.patch(key, { trangThai: 'LOI', loi: error.message });
+        return { khoaDongBo: key, ketQua: 'LOI', thongBao: error.message };
+      }
       // Không kết nối được, hoặc hết phiên đăng nhập: giữ nguyên, lần sau gửi tiếp từ bước dang dở.
       if (!(error instanceof ApiError) || error.status === 401) return { khoaDongBo: key, ketQua: 'CHO_MANG' };
       this.patch(key, { trangThai: 'LOI', loi: error.message });

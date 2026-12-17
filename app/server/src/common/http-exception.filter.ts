@@ -4,6 +4,7 @@ import { ArgumentsHost, Catch, HttpException } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import { outputContextFor, toOutput } from '../access/redaction.js';
 import type { AuthedRequest } from '../auth/auth.guard.js';
+import { uploadErrorBody } from './upload-errors.js';
 
 @Catch()
 export class HttpExceptionFilter extends BaseExceptionFilter {
@@ -17,7 +18,8 @@ export class HttpExceptionFilter extends BaseExceptionFilter {
     const request = http.getRequest<AuthedRequest>();
     const response = http.getResponse<{ status(code: number): { json(body: unknown): void } }>();
     const raw = exception.getResponse();
-    const body = typeof raw === 'string' ? { statusCode: exception.getStatus(), message: raw } : raw;
+    // GD-24c: lỗi đọc tệp gửi lên (multer/busboy) đổi sang lời tiếng Việt (common/upload-errors.ts).
+    const body = uploadErrorBody(exception) ?? (typeof raw === 'string' ? { statusCode: exception.getStatus(), message: raw } : raw);
     response.status(exception.getStatus()).json(toOutput(body, outputContextFor(request.user)));
   }
 }
