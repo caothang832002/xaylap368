@@ -279,7 +279,16 @@ function Detail({ d, reload, queue, external }: { d: DiaryDetail; reload: () => 
               Gửi xác nhận
             </ActionButton>
             {d.status === 'NHAP' && d.round === 0 && (
-              <ActionButton variant="phu" confirm="Xóa nháp nhật ký này?" action={() => api.delete(`/nhat-ky/${d.id}`)} onDone={() => goTo(`du-an/${d.projectId}/nhat-ky`)}>
+              <ActionButton
+                variant="phu"
+                confirm="Xóa nháp nhật ký này? Bản nháp của nhật ký này lưu trong máy (nếu có) cũng được bỏ."
+                action={async () => {
+                  await api.delete(`/nhat-ky/${d.id}`);
+                  // GD-24b: không để lại nháp trong máy trỏ vào nhật ký vừa xóa (trước đây kẹt mãi "Không tìm thấy nhật ký.").
+                  await queue.forgetServerDiary(d.id);
+                }}
+                onDone={() => goTo(`du-an/${d.projectId}/nhat-ky`)}
+              >
                 Xóa nháp
               </ActionButton>
             )}

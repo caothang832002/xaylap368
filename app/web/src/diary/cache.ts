@@ -2,6 +2,7 @@
 // một bản trong máy sau mỗi lần tải được, để khi mất mạng vẫn chọn được. Chỉ là bản đọc; máy chủ vẫn là nguồn chính.
 // Dòng BOQ lấy từ máy chủ đã che đơn giá theo quyền, nên bản lưu trong máy cũng không có gì hơn những gì người dùng được xem.
 import { api, ApiError } from '../api';
+import { rememberedOwner } from '../offline/field-queue';
 
 const PREFIX = 'xaylap368.danh-muc.';
 
@@ -24,6 +25,30 @@ export async function cachedGet<T>(path: string): Promise<T> {
       // Không đọc được bản lưu: báo lỗi kết nối như thường.
     }
     throw new Error('Đang mất mạng và chưa có bản lưu trong máy cho dữ liệu này.');
+  }
+}
+
+/** GD-24b: ghi sẵn một bản vào kho danh mục trong máy (dữ liệu vừa tải ở nơi khác, ví dụ "tôi là ai" của khung ứng dụng). */
+export function primeCache(path: string, data: unknown): void {
+  try {
+    localStorage.setItem(PREFIX + path, JSON.stringify(data));
+  } catch {
+    // Hết chỗ lưu hoặc trình duyệt chặn: bỏ qua.
+  }
+}
+
+/**
+ * GD-24b (kịch bản 8a): người đang đăng nhập cho form nhật ký. Mất mạng mà chưa có bản "tôi là ai" trong máy thì dùng mã người
+ * đăng nhập khung ứng dụng đã ghi nhớ (offline/field-queue), để vẫn lập và lưu được nháp thay vì chặn cả trang.
+ */
+export async function loadMe<T extends { id: string; hoTen: string }>(): Promise<T> {
+  try {
+    return await cachedGet<T>('/toi');
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    const id = rememberedOwner();
+    if (id) return { id, hoTen: '' } as T;
+    throw error;
   }
 }
 

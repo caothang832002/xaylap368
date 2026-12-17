@@ -20,6 +20,7 @@ import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assist
 import { FeedbackButton } from '../feedback/FeedbackButton';
 import { HEALTH_SYMBOL, HEALTH_TEXT, HealthDot } from '../components/ui';
 import { rememberOwner } from '../offline/field-queue';
+import { useDiaryOffline } from '../diary/prefetch';
 import { SyncStatus } from '../offline/SyncStatus';
 import { useProjectHealthMap } from '../projects/health-model';
 import { routeKeyOf, usePageTransition } from '../motion/usePageTransition';
@@ -101,6 +102,8 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   useEffect(() => {
     if (ownerId) rememberOwner(ownerId);
   }, [ownerId]);
+  // GD-24b: lưu sẵn danh mục form nhật ký cho lúc mất sóng; tự gửi nháp nhật ký chờ khi có mạng trở lại.
+  useDiaryOffline(me, projects.map((p) => p.id));
   const known = me !== null;
   useEffect(() => {
     if (!known || external) return;
