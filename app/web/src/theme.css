@@ -160,46 +160,52 @@ html[data-chu-to='1'] {
   }
 }
 
-/* GD-4 (docs/60 mục 15): bộ biến nền cho chế độ tối tùy chọn (mặc định là chế độ sáng ở :root). */
+/* GD-4 (docs/60 mục 15): bộ biến nền cho chế độ tối.
+   GD-23a (17/12/2026): chế độ tối là MẶC ĐỊNH (ux/theme-mode.ts) và đổi theo bản mẫu giao diện tối chủ đầu tư đã duyệt
+   (nền xanh đen #0b1210, thẻ #131f1c→#172622, viền #22332e, màu chính xanh ngọc #4fc3a6, màu nhấn cam #f28c4b thay hổ phách,
+   đỏ #ef5b5b, vàng #f2c14b). Các luật riêng (quầng sáng, thẻ gradient, chữ tiêu đề, menu) ở ux/gd23-toi.css.
+   Chỗ lệch khỏi bản mẫu vì tương phản WCAG AA (≥ 4,5:1):
+   - chữ tiêu đề nhóm menu: bản mẫu #6c8079 chỉ đạt 4,34:1 trên nền menu → dùng #768a83 (4,98:1; 4,62:1 trên thẻ);
+   - nền nhạt của màu đỏ: pha 14% đỏ trên thẻ (#322725) chỉ đạt 4,35:1 với chữ đỏ → dùng nền tối hơn #2a1a19 (5,01:1). */
 [data-theme='toi'] {
   --mau-chinh: #4fc3a6;
   --mau-chinh-dam: #3aa98d;
-  --mau-chinh-nhat: #12332d;
+  --mau-chinh-nhat: #1b362f;
   --mau-chinh-sang: #86dcc6;
   --chu-tren-chinh: #0c1f1b;
-  --mau-nhan: #f59e0b;
-  --mau-nhan-nhat: #451a03;
-  --chu-tren-nhan: #0f172a;
+  --mau-nhan: #f28c4b;
+  --mau-nhan-nhat: #322e23;
+  --chu-tren-nhan: #2a1406;
 
-  --nen: #0b1614;
-  --be-mat: #11211e;
-  --be-mat-phu: #162a26;
-  --chu: #eef4f1;
-  --chu-phu: #9db0a9;
-  --vien: #24403a;
-  --vien-dam: #36574f;
+  --nen: #0b1210;
+  --be-mat: #131f1c;
+  --be-mat-phu: #172622;
+  --chu: #e8efec;
+  --chu-phu: #9fb3ac;
+  --vien: #22332e;
+  --vien-dam: #2f4741;
 
-  --menu-nen: #08110f;
-  --menu-nen-noi: #163029;
-  --menu-vien: #163029;
-  --menu-chu: #cfdcd7;
-  --menu-chu-noi: #ffffff;
-  --menu-tieu-de: #b4c7c0;
-  --menu-chon-nen: #14594d;
-  --menu-chon-chu: #ffffff;
+  --menu-nen: #0e1714;
+  --menu-nen-noi: #172622;
+  --menu-vien: #22332e;
+  --menu-chu: #9fb3ac;
+  --menu-chu-noi: #e8efec;
+  --menu-tieu-de: #768a83;
+  --menu-chon-nen: #1b3931;
+  --menu-chon-chu: #e8efec;
 
-  --dat: #4ade80;
-  --dat-nen: #052e16;
-  --cho: #fdba74;
-  --cho-nen: #431407;
-  --bd-cho: #fbbf24;
-  --loi: #f87171;
-  --loi-nen: #450a0a;
+  --dat: #4fc3a6;
+  --dat-nen: #1b362f;
+  --cho: #f2c14b;
+  --cho-nen: #323623;
+  --bd-cho: #f2c14b;
+  --loi: #ef5b5b;
+  --loi-nen: #2a1a19;
   --chu-tren-loi: #0f172a;
   --nhap: #cbd5e1;
   --nhap-nen: #1f2937;
   --tin: #86dcc6;
-  --tin-nen: #12332d;
+  --tin-nen: #1b362f;
 
   --bong-nhe: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 16px rgba(0, 0, 0, 0.35);
   --bong-vua: 0 4px 12px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.4);
@@ -224,11 +230,11 @@ html[data-chu-to='1'] {
   --av-7-chu: #ddd6fe;
 
   /* GD-6: tám màu biểu đồ đạt tương phản WCAG AA (≥ 4,5:1) trên nền thẻ tối (--be-mat). */
-  --bd-mau-0: #5fd0b3;
+  --bd-mau-0: #4fc3a6;
   --bd-mau-1: #6aa3f7;
-  --bd-mau-2: #fbbf24;
+  --bd-mau-2: #f2c14b;
   --bd-mau-3: #38bdf8;
-  --bd-mau-4: #f87171;
+  --bd-mau-4: #ef5b5b;
   --bd-mau-5: #c084fc;
   --bd-mau-6: #f472b6;
   --bd-mau-7: #94a3b8;

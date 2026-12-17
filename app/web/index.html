@@ -13,6 +13,18 @@
     <meta name="apple-mobile-web-app-title" content="Xây lắp 368" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Xây lắp 368 — Quản trị</title>
+    <!-- GD-23a: nền tối là mặc định. Đặt chế độ ngay khi trang mở, trước khi tải CSS và React, để không nháy trắng.
+         Phải khớp với app/web/src/ux/theme-mode.ts (khóa 'xaylap368.giao-dien'; chỉ khi đã chọn 'sang' mới dùng nền sáng). -->
+    <script>
+      try {
+        if (localStorage.getItem('xaylap368.giao-dien') !== 'sang') document.documentElement.dataset.theme = 'toi';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'toi';
+      }
+    </script>
+    <style>
+      html[data-theme='toi'] { background: #0b1210; color-scheme: dark; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

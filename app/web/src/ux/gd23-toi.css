@@ -1,0 +1,220 @@
+/* GD-23a (17/12/2026, anh Thắng 13:45 "Áp dụng" bản mẫu giao diện tối): luật riêng cho chế độ tối kiểu mới.
+   Bảng màu nằm ở theme.css ([data-theme='toi']); tệp này chỉ thêm hình thức: quầng sáng nền trang, thẻ gradient bo 14px,
+   tiêu đề chữ không chân Be Vietnam Pro 700 (thay Fraunces của unslop-thu.css), mục menu đang chọn, nút chính và huy hiệu
+   đếm màu cam. MỌI luật đều nằm dưới [data-theme='toi'] — chế độ sáng giữ nguyên. Không có hiệu ứng chuyển động ở đây
+   (phần chuyển động là việc GD-23b). Nạp trong main.tsx SAU unslop-thu.css để ghi đè được. */
+
+[data-theme='toi'] {
+  --bo-goc-lon: 14px;
+  --bo-goc-menu: 9px;
+  --gd23-the-nen: linear-gradient(180deg, var(--be-mat-phu), var(--be-mat));
+  --gd23-quang-chinh: rgba(79, 195, 166, 0.1);
+  --gd23-quang-nhan: rgba(242, 140, 75, 0.07);
+  --bong-nhe: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --bong-vua: 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+  --bong-menu-chon: none;
+  --vang-sang-chinh: none;
+}
+
+/* ---------------------------------------------------------------- Nền trang: hai quầng sáng mờ (xanh ngọc trên phải, cam dưới trái) */
+[data-theme='toi'] body {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, var(--gd23-quang-chinh), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, var(--gd23-quang-nhan), transparent 60%),
+    var(--nen);
+  background-attachment: fixed;
+}
+
+/* Thanh trên trong suốt trên nền trang, chỉ một đường viền dưới như bản mẫu. */
+[data-theme='toi'] .bo-cuc-thanh-tren {
+  background: color-mix(in srgb, var(--nen) 82%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- Thẻ: nền gradient dọc nhẹ, viền mảnh, bo 14px */
+[data-theme='toi'] .ui-the,
+[data-theme='toi'] .ui-so-lieu,
+[data-theme='toi'] .ui-bang-khung,
+[data-theme='toi'] .dh-hang,
+[data-theme='toi'] .ui-hop-thoai {
+  background: var(--gd23-the-nen);
+  border-color: var(--vien);
+  box-shadow: var(--bong-nhe);
+}
+
+[data-theme='toi'] .ui-the,
+[data-theme='toi'] .ui-so-lieu,
+[data-theme='toi'] .ui-bang-khung,
+[data-theme='toi'] .dh-hang,
+[data-theme='toi'] .dh-dai {
+  border-radius: 14px;
+}
+
+/* Ô chỉ số: giữ vạch màu bên trái của GD-4 nhưng dùng viền mảnh như thẻ bản mẫu. */
+[data-theme='toi'] .ui-so-lieu {
+  border-left-color: var(--vien);
+}
+
+/* Đầu trang Điều hành: giữ lưới bản vẽ của unslop nhưng nền theo thẻ tối. */
+[data-theme='toi'] .dh-dai {
+  border-color: var(--vien);
+  background-color: var(--be-mat);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--mau-chinh) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--mau-chinh) 5%, transparent) 1px, transparent 1px),
+    var(--gd23-the-nen);
+  background-size: 24px 24px, 24px 24px, auto;
+}
+
+[data-theme='toi'] .bo-cuc-noi-dung .ui-the:hover,
+[data-theme='toi'] a.ui-the:hover,
+[data-theme='toi'] .ui-the-nhanh:hover {
+  border-color: var(--vien-dam);
+}
+
+/* ---------------------------------------------------------------- Chữ: tiêu đề và con số lớn dùng Be Vietnam Pro đậm (không dùng Fraunces) */
+[data-theme='toi'] h1,
+[data-theme='toi'] .ui-the-dau h2,
+[data-theme='toi'] .dh-so-lon strong,
+[data-theme='toi'] .dh-o strong,
+[data-theme='toi'] .tq-dau-so,
+[data-theme='toi'] .ui-so-lieu-gia-tri,
+[data-theme='toi'] .dang-nhap-khau-hieu {
+  font-family: var(--phong);
+  font-optical-sizing: auto;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+[data-theme='toi'] main h1,
+[data-theme='toi'] .bo-cuc-noi-dung h1,
+[data-theme='toi'] .ui-dau-trang h1 {
+  font-weight: 700;
+}
+
+/* Trang đăng nhập: dòng phụ dưới tiêu đề giữ cỡ chữ thường, chỉ đổi phông. */
+[data-theme='toi'] .dang-nhap-khung h1 {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+[data-theme='toi'] .dang-nhap-mot-cot .dang-nhap-khung h1 {
+  font-weight: 700;
+}
+
+[data-theme='toi'] .dang-nhap-khau-hieu p:not(:first-child) {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* ---------------------------------------------------------------- Thanh menu trái: nền tối, mục đang chọn kiểu bản mẫu */
+[data-theme='toi'] .bo-cuc-menu {
+  background: color-mix(in srgb, var(--menu-nen) 88%, transparent);
+  border-right: 1px solid var(--menu-vien);
+}
+
+[data-theme='toi'] .bo-cuc-menu-dau {
+  border-bottom-color: var(--menu-vien);
+}
+
+[data-theme='toi'] .bo-cuc-menu .bo-cuc-bieu-trung,
+[data-theme='toi'] .bo-cuc-bieu-trung {
+  background: linear-gradient(135deg, #1d7a69, #14594d);
+  border: 1px solid #2b6e60;
+  color: #dff7f0;
+}
+
+[data-theme='toi'] a.bo-cuc-menu-muc:hover {
+  background: var(--menu-nen-noi);
+  color: var(--menu-chu-noi);
+}
+
+/* Nền gradient xanh ngọc trong suốt + viền xanh ngọc mờ + vạch dọc xanh ngọc bên trái (thay vạch cam của unslop). */
+[data-theme='toi'] .bo-cuc-menu-muc.active,
+[data-theme='toi'] a.bo-cuc-menu-muc.active:hover {
+  background: linear-gradient(90deg, rgba(79, 195, 166, 0.2), rgba(79, 195, 166, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(79, 195, 166, 0.35);
+  color: var(--menu-chon-chu);
+}
+
+[data-theme='toi'] .bo-cuc-menu-muc.active::before {
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--mau-chinh);
+}
+
+/* Huy hiệu đếm trên menu: nền cam chữ nâu đậm. */
+[data-theme='toi'] .bo-cuc-menu-so {
+  background: var(--mau-nhan);
+  color: var(--chu-tren-nhan);
+}
+
+/* Số trên chuông / việc: nền cam chữ nâu đậm như huy hiệu bản mẫu (trước là chữ trắng trên đỏ, chưa đủ tương phản ở nền tối). */
+[data-theme='toi'] .bo-cuc-chuong-so {
+  background: var(--mau-nhan);
+  color: var(--chu-tren-nhan);
+}
+
+/* ---------------------------------------------------------------- Nút: nút chính nền cam chữ nâu đậm, nút phụ nền thẻ viền mảnh */
+[data-theme='toi'] .ui-nut-chinh {
+  background: var(--mau-nhan);
+  color: var(--chu-tren-nhan);
+  box-shadow: none;
+}
+
+/* Rê chuột: cam sáng hơn một chút (chữ #2a1406 trên #f59a60 vẫn > 7:1). */
+[data-theme='toi'] .ui-nut-chinh:hover:not(:disabled) {
+  background: #f59a60;
+  box-shadow: none;
+}
+
+[data-theme='toi'] .ui-nut-phu {
+  background: var(--be-mat);
+  border-color: var(--vien);
+  color: var(--chu-phu);
+}
+
+[data-theme='toi'] .ui-nut-phu:hover:not(:disabled) {
+  border-color: var(--vien-dam);
+  color: var(--chu);
+}
+
+/* Ô nhập: nền thẻ, viền mảnh. */
+[data-theme='toi'] .ui-o input,
+[data-theme='toi'] .ui-o select,
+[data-theme='toi'] .ui-o textarea,
+[data-theme='toi'] .bo-cuc-tim input {
+  background: var(--be-mat);
+  border-color: var(--vien);
+  color: var(--chu);
+}
+
+/* Trang đăng nhập: nền trang tối có quầng sáng; tranh cầu trên khối xanh đậm giữ nguyên. */
+[data-theme='toi'] .dang-nhap {
+  background: transparent;
+}
+
+[data-theme='toi'] .dang-nhap-hinh {
+  background: linear-gradient(155deg, #0e1714 0%, #14594d 60%, #1d7a69 100%);
+  border-right: 1px solid var(--vien);
+}
+
+[data-theme='toi'] .dn-net path.dn-cam,
+[data-theme='toi'] .dn-tia {
+  stroke: var(--mau-nhan);
+}
+
+[data-theme='toi'] .dn-mat-troi circle,
+[data-theme='toi'] .dn-net .dn-xe-2 path {
+  fill: var(--mau-nhan);
+}
+
+/* Khẩu hiệu trên tranh: chữ trắng để đọc rõ trên khối xanh (5,2:1 ở cả đầu sáng nhất #1d7a69); dòng phụ hơi mờ đi bằng cỡ
+   chữ và độ đậm, không giảm độ sáng. */
+[data-theme='toi'] .dang-nhap-khau-hieu p {
+  color: #ffffff;
+}

@@ -37,12 +37,14 @@ import './ux/gd16.css';
 // BẢN THỬ unslop (nhánh thu-giao-dien-unslop): bỏ hai dòng dưới là về giao diện cũ.
 import '@fontsource-variable/fraunces/wght.css';
 import './unslop-thu.css';
+// GD-23a (17/12/2026): giao diện tối theo bản mẫu chủ đầu tư đã duyệt; chỉ có luật dưới [data-theme='toi'].
+import './ux/gd23-toi.css';
 import { applyThemeMode, readThemeMode } from './ux/theme-mode';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Không tìm thấy phần tử #root.');
 
-// GD-16: đặt chế độ sáng / tối trước khi vẽ để không chớp màu.
+// GD-16: đặt chế độ sáng / tối trước khi vẽ để không chớp màu (GD-23a: index.html đã đặt sớm hơn nữa; đây đặt lại cho khớp).
 applyThemeMode(readThemeMode());
 createRoot(root).render(
   <StrictMode>

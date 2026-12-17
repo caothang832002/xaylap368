@@ -74,35 +74,10 @@ a.ui-the:hover,
   }
 }
 
-/* Chế độ tối xanh đêm: nền sâu hơn, thẻ có viền sáng mảnh phía trên như kính, nút chính sáng hơn. */
+/* Chế độ tối: GD-23a (17/12/2026) thay bộ màu "xanh đêm" cũ bằng bản mẫu giao diện tối chủ đầu tư đã duyệt — bảng màu ở
+   theme.css ([data-theme='toi']), quầng sáng nền, thẻ, nút, menu ở ux/gd23-toi.css. */
 [data-theme='toi'] {
-  --nen: #070d1a;
-  --be-mat: #0e1829;
-  --be-mat-phu: #13203a;
-  --vien: #1f2f4d;
-  --vien-dam: #2f4470;
-  --menu-nen: #050a14;
-  --menu-nen-noi: #12203a;
-  --menu-vien: #14213a;
   color-scheme: dark;
-}
-
-[data-theme='toi'] body {
-  background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(75, 139, 245, 0.12), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(75, 139, 245, 0.06), transparent 60%),
-    var(--nen);
-  background-attachment: fixed;
-}
-
-[data-theme='toi'] .ui-the,
-[data-theme='toi'] .ui-hop-thoai {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 120px), var(--be-mat);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--bong-nhe);
-}
-
-[data-theme='toi'] .ui-nut-chinh {
-  box-shadow: 0 0 0 1px rgba(138, 180, 248, 0.25), 0 8px 24px -8px rgba(75, 139, 245, 0.7);
 }
 
 /* Nút đổi sáng / tối trên thanh trên cùng. */
