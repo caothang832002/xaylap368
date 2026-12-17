@@ -1,5 +1,6 @@
 // Gọi API máy chủ. Mã thông báo đăng nhập giữ trong localStorage (tiện cho từng máy; mất thì đăng nhập lại).
 // Quyền và che trường đều do máy chủ quyết định (docs/40 mục 5); giao diện chỉ hiển thị kết quả.
+import { detachFormFiles, LocalFileUnreadableError } from './offline/upload-body';
 
 export interface HealthStatus {
   trangThai: 'ok';
@@ -45,11 +46,17 @@ export class ApiError extends Error {
   }
 }
 
+/** Cùng lời với máy chủ (app/server/src/common/upload-errors.ts). */
+export const UPLOAD_INCOMPLETE_TEXT =
+  'Tệp gửi lên bị thiếu dữ liệu (mạng chập chờn hoặc điện thoại không đọc được ảnh đã lưu). Bấm "Gửi lại"; nếu vẫn lỗi, chụp lại ảnh rồi gửi.';
+
 function messageOf(status: number, body: unknown): string {
   if (body && typeof body === 'object' && 'message' in body) {
     const m = (body as { message: unknown }).message;
     const details = (body as { chiTiet?: unknown }).chiTiet;
     const text = Array.isArray(m) ? m.join('; ') : String(m);
+    // GD-24c: máy chủ cũ còn trả câu tiếng Anh của bộ đọc tệp — đổi sang lời dễ hiểu cho công nhân.
+    if (/^Multipart:|Unexpected end of (form|file)/.test(text)) return UPLOAD_INCOMPLETE_TEXT;
     return Array.isArray(details) && details.length ? `${text} ${details.join('; ')}` : text;
   }
   if (status === 401) return 'Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn.';
@@ -69,7 +76,15 @@ async function request<T>(method: string, path: string, body?: unknown, fetchImp
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   let payload: BodyInit | undefined;
-  if (body instanceof FormData) payload = body;
+  if (body instanceof FormData) {
+    // GD-24c: tệp gửi đi là bản sao trong bộ nhớ (Safari/iOS gửi thân rỗng với tệp nằm trên đĩa — offline/upload-body.ts).
+    try {
+      payload = await detachFormFiles(body);
+    } catch (error) {
+      if (error instanceof LocalFileUnreadableError) throw new ApiError(0, error.message, { ma: 'TEP_TRONG_MAY_KHONG_DOC_DUOC' });
+      throw error;
+    }
+  }
   else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
