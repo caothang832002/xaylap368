@@ -8,10 +8,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { ActionButton, Badge, Field, Status, useLoad, usePermission, Warnings } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, Collapsible, EmptyState, Notice, PageHeader, StatusBadge, Table, Tabs, TextArea, type Tone } from '../components/ui';
-import { cachedGet } from '../diary/cache';
+import { cachedGet, loadMe } from '../diary/cache';
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { loadProjectHeader } from '../external/model';
-import { diaryQueue, startAutoSync, type DiaryDraft, type DiaryQueue, type SyncOutcome } from '../diary/queue';
+import { diaryQueue, needsAttention, OTHER_ACCOUNT_TEXT, startAutoSync, type DiaryDraft, type DiaryQueue, type SyncOutcome } from '../diary/queue';
+import { shiftName, useShifts } from '../shifts';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
 import { useOnline, type MeInfo } from './DiaryEditPage';
@@ -79,6 +80,7 @@ const DRAFT_STATUS: Record<DiaryDraft['trangThai'], [string, Tone]> = {
   CHO_GUI: ['Chờ gửi', 'cho'],
   XUNG_DOT: ['Trùng với bản trên máy chủ', 'loi'],
   LOI: ['Máy chủ chưa nhận', 'loi'],
+  KHONG_CON_TREN_MAY_CHU: ['Máy chủ không còn nhật ký này', 'loi'],
 };
 
 function useDrafts(queue: DiaryQueue, ownerId: string | undefined): DiaryDraft[] {
@@ -91,9 +93,11 @@ function useDrafts(queue: DiaryQueue, ownerId: string | undefined): DiaryDraft[]
 }
 
 export function MyDiaries({ projectId, queue }: { projectId: string; queue: DiaryQueue }) {
-  const me = useLoad(() => cachedGet<MeInfo>('/toi'), []);
+  // GD-24b: mất mạng mà chưa có bản "tôi là ai" trong máy vẫn hiện được nháp của người đang đăng nhập.
+  const me = useLoad(() => loadMe<MeInfo>(), []);
   const ownerId = me.data?.id;
   const online = useOnline();
+  const shifts = useShifts();
   const drafts = useDrafts(queue, ownerId).filter((d) => d.duAnId === projectId);
   const mine = useLoad(() => cachedGet<DiaryRow[]>(`/du-an/${projectId}/nhat-ky?cuaToi=true`), [projectId]);
   const [lastSync, setLastSync] = useState<string | null>(null);
@@ -101,10 +105,18 @@ export function MyDiaries({ projectId, queue }: { projectId: string; queue: Diar
   const report = (outcomes: SyncOutcome[]) => {
     const sent = outcomes.filter((o) => o.ketQua === 'DA_GUI').length;
     const waiting = outcomes.filter((o) => o.ketQua === 'CHO_MANG').length;
-    const problems = outcomes.length - sent - waiting;
-    setLastSync([sent ? `Đã gửi ${sent} nháp lên máy chủ.` : '', waiting ? `${waiting} nháp chưa gửi được, sẽ thử lại khi có mạng.` : '', problems ? `${problems} nháp cần bạn xem lại.` : ''].filter(Boolean).join(' '));
+    // GD-24b: mã đăng nhập không phải của người lập nháp — giữ nháp, báo rõ.
+    const otherAccount = outcomes.filter((o) => o.ketQua === 'KHAC_NGUOI').length;
+    const problems = outcomes.length - sent - waiting - otherAccount;
+    setLastSync([sent ? `Đã gửi ${sent} nháp lên máy chủ.` : '', waiting ? `${waiting} nháp chưa gửi được, sẽ thử lại khi có mạng.` : '', otherAccount ? OTHER_ACCOUNT_TEXT : '', problems ? `${problems} nháp cần bạn xem lại.` : ''].filter(Boolean).join(' '));
     if (sent) mine.reload();
   };
+
+  // GD-24b: nháp đã kẹt "Không tìm thấy nhật ký." từ bản cũ được hỏi lại máy chủ một lần khi mở trang.
+  useEffect(() => {
+    if (ownerId && online) void queue.recheckBound(ownerId).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue, ownerId]);
 
   // Tự gửi các nháp đang chờ: ngay khi mở màn hình và mỗi lần có mạng trở lại.
   useEffect(() => {
@@ -114,6 +126,14 @@ export function MyDiaries({ projectId, queue }: { projectId: string; queue: Diar
   }, [queue, ownerId]);
 
   const waitingCount = drafts.filter((d) => d.trangThai === 'CHO_GUI').length;
+  // GD-24b: nháp lỗi, trùng, mất trên máy chủ không tự gửi nhưng phải hiện ở trạng thái đồng bộ, không báo "không có gì".
+  const attentionCount = drafts.filter(needsAttention).length;
+  const syncText = [
+    waitingCount === 0 ? (attentionCount === 0 ? 'Không có nháp nào chờ gửi.' : 'Không có nháp nào đang tự gửi.') : `${waitingCount} nháp chờ gửi lên máy chủ${online ? '.' : '; sẽ tự gửi khi có mạng.'}`,
+    attentionCount > 0 ? `${attentionCount} nháp máy chủ chưa nhận, cần bạn xem lại bên dưới.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <>
@@ -121,7 +141,7 @@ export function MyDiaries({ projectId, queue }: { projectId: string; queue: Diar
       <div role="status" aria-label="Trạng thái đồng bộ">
         <p>
           {online ? <Badge code="CO_MANG" tone="ok" /> : <Badge code="MAT_MANG" tone="bad" />}{' '}
-          {waitingCount === 0 ? 'Không có nháp nào chờ gửi.' : `${waitingCount} nháp chờ gửi lên máy chủ${online ? '.' : '; sẽ tự gửi khi có mạng.'}`}
+          {syncText}
         </p>
         {lastSync && <p className="ui-chu-phu ui-chu-nho">{lastSync}</p>}
         {ownerId && waitingCount > 0 && (
@@ -137,16 +157,16 @@ export function MyDiaries({ projectId, queue }: { projectId: string; queue: Diar
           <h2>Nháp trong máy này</h2>
           <ul className="ui-ds-the" aria-label="Nháp trong máy">
             {drafts.map((d) => (
-              <li key={d.khoaDongBo} className={`ui-the ${d.trangThai === 'XUNG_DOT' || d.trangThai === 'LOI' ? 'ui-the-loi' : ''}`}>
+              <li key={d.khoaDongBo} className={`ui-the ${needsAttention(d) ? 'ui-the-loi' : ''}`}>
                 <strong>
-                  {formatDate(d.ngay)} · {label(d.ca)}
+                  {formatDate(d.ngay)} · {shiftName(shifts, d.ca) || label(d.ca)}
                 </strong>{' '}
                 <StatusBadge tone={DRAFT_STATUS[d.trangThai][1]}>{DRAFT_STATUS[d.trangThai][0]}</StatusBadge>
                 {d.guiXacNhan && d.trangThai === 'CHO_GUI' && <span className="ui-chu-phu ui-chu-nho"> · gửi xác nhận luôn khi có mạng</span>}
                 <div className="ui-chu-phu ui-chu-nho">
                   {d.noiDung.congViec.length} công việc · {d.anh.length} ảnh
                 </div>
-                {d.trangThai === 'LOI' && d.loi && <p className="ui-chu-loi">{d.loi}</p>}
+                {(d.trangThai === 'LOI' || d.trangThai === 'KHONG_CON_TREN_MAY_CHU') && d.loi && <p className="ui-chu-loi">{d.loi}</p>}
                 {d.trangThai === 'XUNG_DOT' && d.nhatKyTrungId ? (
                   <div>
                     <p>
@@ -170,13 +190,39 @@ export function MyDiaries({ projectId, queue }: { projectId: string; queue: Diar
                       </ActionButton>
                     </div>
                   </div>
+                ) : d.trangThai === 'KHONG_CON_TREN_MAY_CHU' ? (
+                  // GD-24b: hai lối ra rõ ràng thay cho nháp kẹt "Không tìm thấy nhật ký."
+                  <div className="ui-thanh">
+                    <ActionButton
+                      action={async () => {
+                        // Chuyển sang khóa đồng bộ mới rồi gửi thành nhật ký mới.
+                        queue.recreate(d.khoaDongBo);
+                        return ownerId ? queue.sync(ownerId) : [];
+                      }}
+                      onDone={(o) => report(o as SyncOutcome[])}
+                    >
+                      Tạo lại từ nháp
+                    </ActionButton>
+                    <a href={href(`du-an/${projectId}/nhat-ky/lap/${d.khoaDongBo}`)}>Mở để xem</a>
+                    <ActionButton variant="phu" confirm="Bỏ nháp này khỏi máy? Nội dung chưa gửi sẽ mất." action={() => queue.remove(d.khoaDongBo)}>
+                      Bỏ nháp
+                    </ActionButton>
+                  </div>
                 ) : (
                   <div className="ui-thanh">
                     <a href={href(`du-an/${projectId}/nhat-ky/lap/${d.khoaDongBo}`)}>Mở để sửa</a>
-                    {d.nhatKyId === null && (
+                    {d.nhatKyId !== null && d.trangThai === 'LOI' && <a href={href(`nhat-ky/${d.nhatKyId}`)}>Xem nhật ký trên máy chủ</a>}
+                    {d.nhatKyId === null ? (
                       <ActionButton variant="phu" confirm="Xóa nháp này khỏi máy?" action={() => queue.remove(d.khoaDongBo)}>
                         Xóa nháp
                       </ActionButton>
+                    ) : (
+                      d.trangThai !== 'CHO_GUI' && (
+                        // GD-24b: nháp đã gắn nhật ký trên máy chủ vẫn bỏ được bản trong máy (bản trên máy chủ giữ nguyên).
+                        <ActionButton variant="phu" confirm="Bỏ bản trong máy? Nhật ký trên máy chủ giữ nguyên, phần sửa chưa gửi sẽ mất." action={() => queue.remove(d.khoaDongBo)}>
+                          Bỏ bản trong máy
+                        </ActionButton>
+                      )
                     )}
                   </div>
                 )}

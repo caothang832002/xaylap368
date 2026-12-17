@@ -11,7 +11,7 @@ import { Breadcrumb, Button, ButtonLink, Card, FormActions, Notice, PageHeader, 
 import { EvidenceBanner, readEvidencePrefill } from '../chat/evidence-prefill';
 import { prefillLinks } from '../schedule/cost-center-model';
 import { TaskPrefillNotice, useTaskPrefill } from '../schedule/task-prefill';
-import { cachedGet } from '../diary/cache';
+import { cachedGet, loadMe } from '../diary/cache';
 import {
   contentFromDiary,
   emptyContent,
@@ -42,7 +42,7 @@ import {
   type WorkLineDraft,
 } from '../diary/model';
 import { CameraTodayPhotos } from '../camera/TodayPhotos';
-import { diaryQueue, type DiaryDraft, type DiaryQueue, type DraftPhoto } from '../diary/queue';
+import { diaryQueue, MISSING_ON_SERVER_TEXT, OTHER_ACCOUNT_TEXT, type DiaryDraft, type DiaryQueue, type DraftPhoto } from '../diary/queue';
 import { VoicePackCard } from '../diary/VoicePackCard';
 import { appendSpoken, VoiceButton } from '../diary/voice';
 import { formatDate, label } from '../format';
@@ -352,8 +352,15 @@ export function DiaryEditor({ projectId, value, onChange, lockDay = false, extra
   );
 
   const hide = (current: 1 | 2 | 3) => (step === current ? undefined : 'ux-buoc-an');
+  // GD-24b (kịch bản 8a): mất sóng mà danh mục chưa có bản trong máy thì vẫn lập được phần tối thiểu, chỉ báo phần nào để trống.
+  const missingLists = [contracts.error ? 'hợp đồng' : '', wbs.error ? 'hạng mục' : '', template.error ? 'mẫu nhật ký' : ''].filter(Boolean);
   return (
     <>
+      {missingLists.length > 0 && (
+        <Notice tone="cho">
+          Chưa tải được danh mục {missingLists.join(', ')} (mất mạng và chưa có bản lưu trong máy). Bạn vẫn ghi được ngày, ca, mô tả công việc, khối lượng, đơn vị và ảnh; phần còn lại chọn sau khi có mạng.
+        </Notice>
+      )}
       <div className="ux-buoc" role="group" aria-label="Các bước lập nhật ký">
         {([[1, 'Hôm nay làm gì'], [2, 'Người và máy'], [3, 'Ảnh và kiến nghị']] as const).map(([number, name]) => (
           <Button key={number} variant={step === number ? 'chinh' : 'phu'} aria-pressed={step === number} onClick={() => setStep(number)}>
@@ -574,7 +581,7 @@ function newDraft(projectId: string, syncKey: string, ownerId: string): DiaryDra
 
 /** Lập hoặc sửa một nháp nhật ký. Chưa có khóa nháp trên đường dẫn thì sinh khóa mới. */
 export function DiaryEditPage({ projectId, syncKey, queue = diaryQueue }: { projectId: string; syncKey: string | null; queue?: DiaryQueue }) {
-  const me = useLoad(() => cachedGet<MeInfo>('/toi'), []);
+  const me = useLoad(() => loadMe<MeInfo>(), []);
   const key = useMemo(() => syncKey ?? newSyncKey(), [syncKey]);
   return (
     <section>
@@ -582,6 +589,30 @@ export function DiaryEditPage({ projectId, syncKey, queue = diaryQueue }: { proj
       <PageHeader title="Lập nhật ký thi công" />
       <Status state={me}>{(user) => <DraftForm key={key} projectId={projectId} syncKey={key} owner={user} queue={queue} />}</Status>
     </section>
+  );
+}
+
+/** GD-24b: mã nhật ký trên máy chủ mà lượt gửi nền đã ghi vào bản trong máy (bản trên màn hình có thể chưa có). */
+function storedServerId(queue: DiaryQueue, syncKey: string, ownerId: string): Partial<DiaryDraft> {
+  const stored = queue.get(syncKey);
+  return stored && stored.nguoiLapId === ownerId && stored.nhatKyId ? { nhatKyId: stored.nhatKyId, daGhiNoiDung: stored.daGhiNoiDung } : {};
+}
+
+/** GD-24b: nháp gắn với nhật ký máy chủ không còn — báo rõ và cho hai lối ra, thay cho "Không tìm thấy nhật ký." kẹt mãi. */
+function MissingOnServer({ onRecreate, onDiscard }: { onRecreate: (submit: boolean) => Promise<void>; onDiscard: () => Promise<void> }) {
+  return (
+    <Notice tone="loi" title="Máy chủ không còn nhật ký này">
+      {MISSING_ON_SERVER_TEXT}
+      <span className="ui-thanh">
+        <ActionButton action={() => onRecreate(false)}>Tạo lại từ nháp</ActionButton>
+        <ActionButton variant="phu" action={() => onRecreate(true)}>
+          Tạo lại và gửi xác nhận
+        </ActionButton>
+        <ActionButton variant="phu" confirm="Bỏ nháp này khỏi máy? Nội dung chưa gửi sẽ mất." action={onDiscard}>
+          Bỏ nháp
+        </ActionButton>
+      </span>
+    </Notice>
   );
 }
 
@@ -609,13 +640,18 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
     if (!evidencePrefill) return base;
     return { ...base, daGhiNoiDung: true, noiDung: { ...base.noiDung, ghiChu: evidencePrefill.noiDung } };
   });
-  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(() => (draft.trangThai === 'LOI' && draft.loi ? { tone: 'error', text: draft.loi } : null));
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string; link?: { href: string; text: string } } | null>(() => (draft.trangThai === 'LOI' && draft.loi ? { tone: 'error', text: draft.loi } : null));
   const [busy, setBusy] = useState(false);
   const online = useOnline();
 
   /** Mọi thay đổi đều lưu ngay vào máy; nháp đang sửa không tự gửi cho tới khi bấm lưu. */
   const update = (change: Partial<DiaryDraft>) => {
-    const next: DiaryDraft = { ...draft, ...change, trangThai: 'TRONG_MAY', guiXacNhan: false, daGhiNoiDung: false, loi: null };
+    // GD-24b: lượt gửi chạy nền (tự gửi khi có mạng) có thể vừa ghi mã nhật ký trên máy chủ vào bản trong máy; giữ lại mã đó,
+    // không để bản trên màn hình (cũ hơn) ghi đè làm mất liên kết.
+    const stored = queue.get(syncKey);
+    const serverId = stored && stored.nguoiLapId === owner.id && stored.nhatKyId ? { nhatKyId: stored.nhatKyId } : {};
+    const keepMissing = (stored?.trangThai ?? draft.trangThai) === 'KHONG_CON_TREN_MAY_CHU';
+    const next: DiaryDraft = { ...draft, ...serverId, ...change, trangThai: keepMissing ? 'KHONG_CON_TREN_MAY_CHU' : 'TRONG_MAY', guiXacNhan: false, daGhiNoiDung: false, loi: keepMissing ? (stored?.loi ?? draft.loi) : null };
     setDraft(next);
     queue.save(next);
   };
@@ -635,7 +671,12 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
       return;
     }
     setBusy(true);
-    const next: DiaryDraft = { ...draft, trangThai: 'CHO_GUI', guiXacNhan: submit, loi: null };
+    // GD-24b: nháp mà máy chủ không còn nhật ký thì không gửi lại vào mã cũ; người lập chọn tạo lại hoặc bỏ ở thông báo bên dưới.
+    if (draft.trangThai === 'KHONG_CON_TREN_MAY_CHU') {
+      setMessage({ tone: 'error', text: 'Nhật ký gắn với nháp này không còn trên máy chủ. Hãy bấm "Tạo lại từ nháp" hoặc "Bỏ nháp" ở thông báo phía trên.' });
+      return;
+    }
+    const next: DiaryDraft = { ...draft, ...storedServerId(queue, syncKey, owner.id), trangThai: 'CHO_GUI', guiXacNhan: submit, loi: null };
     setDraft(next);
     queue.save(next);
     try {
@@ -647,7 +688,11 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
       } else if (outcome.ketQua === 'DA_GUI') {
         goTo(`nhat-ky/${outcome.nhatKyId}`);
       } else if (outcome.ketQua === 'XUNG_DOT') {
-        setMessage({ tone: 'error', text: 'Trên máy chủ đã có nhật ký của bạn cho ngày và ca này. Phần mềm giữ cả hai bản; hãy vào danh sách nhật ký để chọn bản cần giữ.' });
+        setMessage({ tone: 'error', text: 'Trên máy chủ đã có nhật ký của bạn cho ngày và ca này. Phần mềm giữ cả hai bản; hãy vào danh sách nhật ký để chọn bản cần giữ.', link: { href: href(`nhat-ky/${outcome.nhatKyTrungId}`), text: 'Mở nhật ký đã có trên máy chủ' } });
+      } else if (outcome.ketQua === 'KHONG_CON_TREN_MAY_CHU') {
+        setMessage(null);
+      } else if (outcome.ketQua === 'KHAC_NGUOI') {
+        setMessage({ tone: 'error', text: OTHER_ACCOUNT_TEXT });
       } else {
         setMessage({ tone: 'error', text: outcome.thongBao });
       }
@@ -678,6 +723,24 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
       <p role="status" className={online ? 'ui-chu-phu ui-chu-nho' : 'ui-thong-bao ui-thong-bao-cho'}>
         {online ? 'Đang có mạng. Nháp vẫn được lưu trong máy sau mỗi thay đổi.' : 'Đang mất mạng. Nháp và ảnh lưu trong máy, sẽ tự gửi khi có mạng.'}
       </p>
+      {draft.trangThai === 'KHONG_CON_TREN_MAY_CHU' && (
+        <MissingOnServer
+          onRecreate={async (submit) => {
+            // Nháp được chuyển sang khóa đồng bộ mới rồi gửi thành nhật ký mới.
+            const fresh = queue.recreate(syncKey);
+            const recreated = fresh ? queue.get(fresh) : null;
+            if (!fresh || !recreated) return;
+            queue.save({ ...recreated, guiXacNhan: submit });
+            const outcome = (await queue.sync(owner.id)).find((o) => o.khoaDongBo === fresh);
+            if (outcome?.ketQua === 'DA_GUI') goTo(`nhat-ky/${outcome.nhatKyId}`);
+            else goTo(`du-an/${projectId}/nhat-ky/lap/${fresh}`);
+          }}
+          onDiscard={async () => {
+            await queue.remove(syncKey);
+            goTo(`du-an/${projectId}/nhat-ky`);
+          }}
+        />
+      )}
       <EvidenceBanner prefill={evidencePrefill} />
       <TaskPrefillNotice prefill={taskPrefill} />
       <DiaryEditor
@@ -718,7 +781,17 @@ function DraftForm({ projectId, syncKey, owner, queue }: { projectId: string; sy
         }
       />
 
-      {message && <Notice tone={message.tone === 'error' ? 'loi' : 'dat'}>{message.text}</Notice>}
+      {message && (
+        <Notice tone={message.tone === 'error' ? 'loi' : 'dat'}>
+          {message.text}
+          {message.link && (
+            <>
+              {' '}
+              <a href={message.link.href}>{message.link.text}</a>
+            </>
+          )}
+        </Notice>
+      )}
       <FormActions>
         <Button variant="phu" disabled={busy} onClick={() => void save(false)}>
           {busy ? 'Đang xử lý…' : 'Lưu nháp'}
