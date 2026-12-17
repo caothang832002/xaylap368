@@ -362,6 +362,12 @@ a {
   color: var(--chu);
 }
 
+/* GD-23c: câu chữ thay cho con số (không có quyền xem giá…) được xuống dòng, không đẩy trang tràn ngang trên điện thoại. */
+.ui-so-lieu-gia-tri-chu {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .ui-so-lieu-xu-huong {
   display: inline-flex;
   align-items: center;

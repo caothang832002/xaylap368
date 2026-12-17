@@ -70,6 +70,11 @@ export interface KpiProps {
   loading?: boolean;
 }
 
+/** GD-23c: giá trị là câu chữ, không có con số (ví dụ "không có quyền xem giá") thì được xuống dòng; số tiền vẫn giữ một dòng. */
+function isTextValue(value: ReactNode): boolean {
+  return typeof value === 'string' && !/\d/.test(value);
+}
+
 /** Thẻ chỉ số 2.0: biểu tượng tròn nền màu, nhãn, số lớn (chữ số đều), dòng xu hướng theo nghĩa, bấm mở danh sách gốc. */
 export function Kpi({ label, value, note, tone, icon, iconTone, trend, href, onClick, ariaLabel, loading }: KpiProps) {
   const interactive = Boolean(href || onClick);
@@ -103,7 +108,7 @@ export function Kpi({ label, value, note, tone, icon, iconTone, trend, href, onC
         </div>
       ) : (
         <>
-          <div className="ui-so-lieu-gia-tri">{countUpNode(value)}</div>
+          <div className={isTextValue(value) ? 'ui-so-lieu-gia-tri ui-so-lieu-gia-tri-chu' : 'ui-so-lieu-gia-tri'}>{countUpNode(value)}</div>
           {trend && trendTone && (
             <div className={`ui-so-lieu-xu-huong ui-so-lieu-xu-huong-${trendTone}`}>
               <span className="ui-so-lieu-mui-ten" aria-hidden="true">
