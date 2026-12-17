@@ -9,12 +9,35 @@ export interface HealthStatus {
 
 const TOKEN_KEY = 'xaylap368.token';
 
-export function getToken(): string | null {
+/*
+ * Việc GD-24a (Zalo nhóm Xây lắp 368, 17/12 — mục 2, 3): MÃ THÔNG BÁO THEO TỪNG THẺ.
+ * Trước đây mọi thẻ đọc chung localStorage: thẻ A đang hiện chỉ huy trưởng, thẻ B đăng nhập kỹ thuật hiện trường thì yêu cầu của thẻ A
+ * đi bằng mã của thẻ B (máy chủ từ chối NHAT_KY_XAC_NHAN, che sản lượng; hàng đợi nháp gửi nhầm người → "Không tìm thấy nhật ký").
+ * Nay mỗi thẻ giữ mã của mình (bộ nhớ trang + sessionStorage để tải lại thẻ không đổi người); localStorage chỉ là "lần đăng nhập gần nhất
+ * của máy" cho thẻ mới mở. Quyền vẫn do máy chủ quyết định, phần này chỉ bảo đảm thẻ gửi đúng mã của người đang hiện trên thẻ.
+ */
+let tabToken: string | null | undefined; // undefined = chưa đọc
+
+function readStore(store: () => Storage): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return store().getItem(TOKEN_KEY);
   } catch {
     return null;
   }
+}
+
+function writeStore(store: () => Storage, token: string | null): void {
+  try {
+    if (token) store().setItem(TOKEN_KEY, token);
+    else store().removeItem(TOKEN_KEY);
+  } catch {
+    // Trình duyệt chặn lưu trữ: vẫn dùng được trong phiên hiện tại (bộ nhớ trang).
+  }
+}
+
+export function getToken(): string | null {
+  if (tabToken === undefined) tabToken = readStore(() => sessionStorage) ?? readStore(() => localStorage);
+  return tabToken;
 }
 
 /** Issue #52 mục 04: bộ nhớ tạm theo phiên đăng nhập đăng ký ở đây để bị xóa khi đổi phiên (đăng nhập, đăng xuất, hết phiên 401). */
@@ -25,14 +48,28 @@ export function onSessionChange(listener: () => void): () => void {
 }
 
 export function setToken(token: string | null): void {
-  const changed = getToken() !== token;
-  if (changed) for (const listener of sessionListeners) listener();
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // Trình duyệt chặn lưu trữ: vẫn dùng được trong phiên hiện tại.
-  }
+  const previous = getToken();
+  if (previous !== token) for (const listener of sessionListeners) listener();
+  tabToken = token;
+  writeStore(() => sessionStorage, token);
+  // GD-24a: đăng xuất chỉ xóa mã chung khi mã đó còn là của thẻ này (thẻ khác có thể vừa đăng nhập người khác).
+  if (token || readStore(() => localStorage) === previous) writeStore(() => localStorage, token);
+}
+
+/**
+ * GD-24a: thẻ khác đăng xuất ĐÚNG tài khoản của thẻ này (mã chung bị xóa, giá trị cũ là mã của thẻ này) thì thẻ này cũng về màn hình
+ * đăng nhập. Thẻ khác đăng nhập hay đăng xuất người khác thì thẻ này giữ nguyên người đang hiện.
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== TOKEN_KEY || event.newValue !== null) return;
+    const mine = getToken();
+    if (!mine || event.oldValue !== mine) return;
+    for (const listener of sessionListeners) listener();
+    tabToken = null;
+    writeStore(() => sessionStorage, null);
+    if (onUnauthorized) onUnauthorized();
+  });
 }
 
 export class ApiError extends Error {
