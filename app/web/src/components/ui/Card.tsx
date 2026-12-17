@@ -1,5 +1,6 @@
 // GD-1, GD-5 (docs/60 mục 1, 3, 15): Thẻ nội dung và Thẻ chỉ số (KPI) 2.0 có biểu tượng tròn, xu hướng theo nghĩa và bấm mở nguồn.
 import { PageSketch } from '../../ux/NetVe';
+import { countUpNode } from '../../motion/CountUp'; // GD-23b: con số chạy lên
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
 
@@ -102,7 +103,7 @@ export function Kpi({ label, value, note, tone, icon, iconTone, trend, href, onC
         </div>
       ) : (
         <>
-          <div className="ui-so-lieu-gia-tri">{value}</div>
+          <div className="ui-so-lieu-gia-tri">{countUpNode(value)}</div>
           {trend && trendTone && (
             <div className={`ui-so-lieu-xu-huong ui-so-lieu-xu-huong-${trendTone}`}>
               <span className="ui-so-lieu-mui-ten" aria-hidden="true">

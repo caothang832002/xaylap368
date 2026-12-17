@@ -37,13 +37,18 @@ import './ux/gd16.css';
 // BẢN THỬ unslop (nhánh thu-giao-dien-unslop): bỏ hai dòng dưới là về giao diện cũ.
 import '@fontsource-variable/fraunces/wght.css';
 import './unslop-thu.css';
+// GD-23b: hiệu ứng chuyển động (chỉ chạy dưới html.co-hieu-ung).
+import './motion/motion.css';
 import { applyThemeMode, readThemeMode } from './ux/theme-mode';
+import { applyMotionClass } from './motion/motion-env';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Không tìm thấy phần tử #root.');
 
 // GD-16: đặt chế độ sáng / tối trước khi vẽ để không chớp màu.
 applyThemeMode(readThemeMode());
+// GD-23b: bật lớp co-hieu-ung trước khi vẽ (tắt khi webdriver, giảm chuyển động, jsdom; ép bật bằng ?hieu-ung=1).
+applyMotionClass();
 createRoot(root).render(
   <StrictMode>
     <App />

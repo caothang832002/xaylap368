@@ -22,6 +22,8 @@ import { HEALTH_SYMBOL, HEALTH_TEXT, HealthDot } from '../components/ui';
 import { rememberOwner } from '../offline/field-queue';
 import { SyncStatus } from '../offline/SyncStatus';
 import { useProjectHealthMap } from '../projects/health-model';
+import { routeKeyOf, usePageTransition } from '../motion/usePageTransition';
+import { useMenuIndicator } from '../motion/useMenuIndicator';
 
 interface ProjectOption {
   id: string;
@@ -78,6 +80,9 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   const [showAll, setShowAll] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  // GD-23b: chuyển trang lướt vào và khung chọn menu trượt theo mục chọn (chỉ chạy khi html.co-hieu-ung).
+  const mainRef = usePageTransition<HTMLElement>(routeKeyOf(route));
+  const menuRef = useMenuIndicator();
 
   // GD-15: đèn sức khỏe dự án cho ô chọn (tài khoản ngoài không có tổng quan nên không gọi). Lỗi thì không có chấm đèn.
   const lights = useProjectHealthMap(me !== null && me.taiKhoanNgoai !== true);
@@ -178,7 +183,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   ].filter((action) => action.show);
 
   const menu = (
-    <nav aria-label="Chức năng chính" className="bo-cuc-menu-danh-sach">
+    <nav ref={menuRef} aria-label="Chức năng chính" className="bo-cuc-menu-danh-sach">
       {groups.map((g) => (
         <div key={g.title} className="bo-cuc-menu-nhom">
           <p className="bo-cuc-menu-tieu-de">{g.title}</p>
@@ -351,7 +356,7 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
           </div>
         </header>
 
-        <main className="khung bo-cuc-noi-dung">
+        <main ref={mainRef} className="khung bo-cuc-noi-dung">
           <WorkingProjectContext.Provider value={projectId}>
             {/* GD-18: thẻ làm quen chỉ hiện ở trang Hôm nay, không đẩy nội dung các trang khác xuống. */}
             {route.page === 'hom-nay' && <Onboarding me={me} />}

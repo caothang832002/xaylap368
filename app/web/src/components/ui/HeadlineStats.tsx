@@ -4,6 +4,7 @@
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { Children, type ReactNode } from 'react';
 import { resolveTrendTone, type KpiTrend, type Tone } from './Card';
+import { countUpNode } from '../../motion/CountUp'; // GD-23b: con số chạy lên
 
 /** Màu vòng biểu tượng: tím, lam, lục, cam, đỏ, xám. */
 export type HeadlineAccent = 'tim' | 'lam' | 'luc' | 'cam' | 'do' | 'xam';
@@ -83,7 +84,7 @@ export function HeadlineStat({ label, value, full, note, icon, accent, trend, sp
       <span className="tq-dau-noi-dung">
         <span className="tq-dau-nhan">{label}</span>
         <span className="tq-dau-so" title={fullText ?? undefined}>
-          {shown}
+          {countUpNode(shown)}
         </span>
         {trend && tone && (
           <span className={`tq-dau-xu-huong tq-dau-xu-huong-${tone}`}>
@@ -96,7 +97,7 @@ export function HeadlineStat({ label, value, full, note, icon, accent, trend, sp
       {spark && spark.length >= 2 && (
         <span className={`tq-dau-duong tq-dau-duong-${tone ?? 'nhap'}`} aria-hidden="true">
           <svg viewBox="0 0 72 28" preserveAspectRatio="none">
-            <polyline points={sparkPoints(spark)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <polyline pathLength={1} points={sparkPoints(spark)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {sparkLabel && <span className="tq-dau-duong-nhan">{sparkLabel}</span>}
         </span>

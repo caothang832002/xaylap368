@@ -247,7 +247,7 @@ export function AreaLineChart({
                     <g key={k}>
                       {showArea && seg.length > 1 && <path className="ui-bieu-do-vung" d={areaPath} fill={s.colorVar} fillOpacity={0.14} />}
                       {seg.length > 1 && (
-                        <path className={['ui-bieu-do-duong', s.dashed ? 'ui-bieu-do-duong-dut' : ''].filter(Boolean).join(' ')} d={linePath} stroke={s.colorVar} />
+                        <path className={['ui-bieu-do-duong', s.dashed ? 'ui-bieu-do-duong-dut' : ''].filter(Boolean).join(' ')} d={linePath} stroke={s.colorVar} pathLength={s.dashed ? undefined : 1} />
                       )}
                     </g>
                   );

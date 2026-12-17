@@ -12,7 +12,7 @@ import { Button, ButtonLink, Card, formatCompactMoney, formatFullMoney, Notice, 
 import { formatRateBp } from '../format';
 import { partialNote, visibleTotal, type Overview, type OverviewProject } from '../overview/model';
 import { href } from '../router';
-import { useCountUp } from '../ux/NetVe';
+import { CountUp } from '../motion/CountUp'; // GD-23b: con số chạy lên dùng chung, tắt theo html.co-hieu-ung
 
 const HIDDEN = 'không được xem';
 /** Số dòng hiện ở bảng "Thấp hơn kế hoạch" (chỉ là độ dài danh sách trên màn hình, không phải ngưỡng nghiệp vụ). */
@@ -142,22 +142,20 @@ function ProgressRuler({ actualBp, planBp }: { actualBp: number | null; planBp: 
 }
 
 function HeroStat({ label, value: raw, title, note, warn }: { label: string; value: string | number; title?: string; note?: string; warn?: boolean }) {
-  const value = useCountUp(raw);
   return (
     <div className="dh-so-lon">
       <span className="dh-nhan">{label}</span>
-      <strong className={warn ? 'dh-canh-bao' : undefined} title={title}>{value}</strong>
+      <strong className={warn ? 'dh-canh-bao' : undefined} title={title}><CountUp value={raw} /></strong>
       {note && <span className="dh-ghi-chu">{note}</span>}
     </div>
   );
 }
 
 function StripStat({ label, value: raw, title, note, to }: { label: string; value: string | number; title?: string; note?: string; to: string }) {
-  const value = useCountUp(raw, 900);
   return (
     <a className="dh-o" href={href(to)}>
       <span className="dh-nhan">{label}</span>
-      <strong title={title}>{value}</strong>
+      <strong title={title}><CountUp value={raw} duration={900} /></strong>
       {note && <span className="dh-ghi-chu">{note}</span>}
     </a>
   );
