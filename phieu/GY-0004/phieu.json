@@ -8,7 +8,7 @@
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "3e0e3d1",
+  "phienBanSua": "c8fba1c",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -44,6 +44,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Các chỗ anh hẹn ở tin trước đã sửa xong:\n1. Tổng quan: bấm ô \"Phải thu đã quá hạn\" giờ ra bảng phải thu quá hạn theo từng dự án, bấm vào số thì mở sổ công nợ của dự án đó.\n2. Điều hành: bấm \"Mở\" một việc rồi bấm nút Quay lại của trình duyệt thì về đúng chỗ đang xem trong danh sách, không phải làm lại từ đầu.\n3. Giám đốc bấm bước \"Gán người theo vai trò dự án\" thì trang báo rõ là không có quyền dùng phần này. Gán người là việc của tài khoản quản trị.\n\nRiêng bước \"Mẫu nhật ký và thành phần ký nghiệm thu\" giữ như cũ: giám đốc bấm vào vẫn báo không có quyền, vì đây là việc của chỉ huy trưởng hoặc giám đốc dự án.\n\nBản demo cập nhật trong khoảng 30 phút, các em tải lại trang (F5) rồi thử lại giúp anh, nhớ dùng đúng tài khoản anh ghi ở tin trước.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-18T12:41:03.595Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Phần còn lại anh để \"giữ như cũ\" ở tin trước, bước \"Mẫu nhật ký và thành phần ký nghiệm thu\", nay cũng đã sửa xong:\n1. Trong khối \"Khởi tạo dự án\", tài khoản không có quyền làm bước nào thì thấy dòng \"Vai trò phụ trách: …\" thay cho nút \"Làm bước này\", nên biết ngay việc đó thuộc về ai.\n2. Nhật ký có thêm thẻ \"Mẫu nhật ký\" để chọn các mục bắt buộc. Chỉ huy trưởng, giám đốc dự án dùng được thẻ này. Tổng giám đốc không làm bước này là đúng.\n\nBản demo cập nhật trong khoảng 30 phút sau khi sửa, các em tải lại trang (F5) rồi thử giúp anh:\n1. Đăng nhập tgd.cty.gialap, mở dự án GLC-NA-01, xem khối \"Khởi tạo dự án\" (nếu dự án đã đủ các bước thì khối này tên là \"Đã khởi tạo xong\", bấm vào để mở ra). Bước \"Mẫu nhật ký và thành phần ký nghiệm thu\" phải ghi vai trò phụ trách.\n2. Đăng nhập cht.na01.gialap, chọn GLC-NA-01, vào Nhật ký, bấm thẻ \"Mẫu nhật ký\". Trang phải mở được và có nút \"Lưu mẫu nhật ký\".\n\nChỗ nào chưa đúng thì các em nhắn vào phiếu này kèm ảnh nhé.",
       "tep": []
     }
   ]
