@@ -44,8 +44,9 @@ describe('GD-25b: nhật ký — chỉ dẫn theo quyền lập nhật ký', () 
   it('kế toán trưởng: thẻ Của tôi trống không bảo bấm "Lập nhật ký hôm nay", chỉ sang thẻ Lịch; không có nút lập', async () => {
     mockServer({ '/api/toi': CHIEF_ACCOUNTANT, ...PROJECT });
     render(<DiaryProjectPage projectId="p1" tab="cua-toi" queue={newQueue()} />);
-    expect(await screen.findByText('Thẻ này chỉ có nhật ký do chính bạn lập.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Mở thẻ Lịch' })).toHaveAttribute('href', '#/du-an/p1/nhat-ky/lich');
+    // Gộp với GY-0003 (luồng G, cùng ngày): giữ lời của bản đã lên main, cùng hành vi.
+    expect(await screen.findByText('Tài khoản của bạn chỉ xem nhật ký ở dự án này.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem lịch nhật ký' })).toHaveAttribute('href', '#/du-an/p1/nhat-ky/lich');
     expect(screen.queryByText(/Bấm “Lập nhật ký hôm nay”/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Lập nhật ký hôm nay/ })).not.toBeInTheDocument();
   });
