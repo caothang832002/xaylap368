@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, fetchHealth, getToken, setToken, setUnauthorizedHandler } from './api';
 import { isBareLanding, landingPath } from './today/model';
 import { AdminPage } from './pages/AdminPage';
@@ -26,6 +26,8 @@ import { Button, Notice, Skeleton } from './components/ui';
 import { createPageDenial, isCreatePage } from './access/create-page-gate';
 import { externalPageAllowed } from './external/model';
 import { clearCachedLists } from './diary/cache';
+import { isNetworkError } from './offline/field-queue';
+import { clearSavedMe, loadSavedMe, saveMe, savedAtText } from './offline/me-cache';
 import { AppShell } from './layout/AppShell';
 import { DiaryDetailPage } from './pages/DiaryDetailPage';
 import { DiaryCorrectionPage, DiaryEditPage } from './pages/DiaryEditPage';
@@ -137,7 +139,9 @@ export function ServerStatus({ loadHealth = fetchHealth }: { loadHealth?: typeof
       .then(() => !cancelled && setServer({ kind: 'ok' }))
       .catch((error: unknown) => {
         if (cancelled) return;
-        setServer({ kind: 'loi', message: error instanceof Error ? error.message : 'Lỗi không xác định.' });
+        // GD-25d: lỗi mạng của trình duyệt ("Failed to fetch") đổi sang lời dễ hiểu.
+        const offline = isNetworkError(error);
+        setServer({ kind: 'loi', message: offline ? 'đang mất mạng, nháp lưu trong máy sẽ tự gửi khi có mạng.' : error instanceof Error ? error.message : 'Lỗi không xác định.' });
       });
     return () => {
       cancelled = true;
@@ -162,6 +166,10 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
   // KT-VT-10 (issue #53): tải "tôi là ai" lỗi (503, mất mạng) thì ghi nhận riêng, không coi như đã biết quyền; nút "Thử lại" tăng số này.
   const [meFailed, setMeFailed] = useState(false);
   const [meAttempt, setMeAttempt] = useState(0);
+  // GD-25d (góp ý GY-0010): mất mạng thì dùng bản "tôi là ai" lưu trong máy của đúng tài khoản; ghi lại lúc lưu để hiện dải báo.
+  const [meSavedAt, setMeSavedAt] = useState<string | null>(null);
+  const meSavedAtRef = useRef<string | null>(null);
+  meSavedAtRef.current = meSavedAt;
   const route = useRoute();
   const external = me?.taiKhoanNgoai === true;
   // M26-2: địa chỉ trống thì chờ biết trang đầu rồi mới vẽ, để người nội bộ không thấy chớp danh sách dự án.
@@ -169,6 +177,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      clearSavedMe();
       setToken(null);
       setSetupPending(false);
       setSetupOnly(false);
@@ -179,17 +188,42 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
 
   useEffect(() => {
     if (!loggedIn || setupOnly) return;
-    setMeKnown(false);
-    setMeFailed(false);
+    // GD-25d: đang dùng bản lưu (mất mạng) thì hỏi lại máy chủ ngầm, không đóng trang đang mở (form nhật ký đang nhập dở).
+    const background = meSavedAtRef.current !== null;
+    if (!background) {
+      setMeKnown(false);
+      setMeFailed(false);
+    }
     api
       .get<Me & { hoTen: string }>('/toi')
-      .then(setMe)
-      .catch(() => {
+      .then((fresh) => {
+        saveMe(fresh);
+        setMe(fresh);
+        setMeSavedAt(null);
+        setMeFailed(false);
+      })
+      .catch((error: unknown) => {
+        if (background) return; // vẫn giữ bản lưu và dải báo; lần có mạng sau hỏi lại
+        // KT-VT-10: lỗi máy chủ thật (5xx khi có mạng) vẫn chặn. GD-25d: chỉ khi MẤT MẠNG mới dùng bản lưu của đúng tài khoản.
+        const saved = isNetworkError(error) ? loadSavedMe<Me & { hoTen: string }>() : null;
+        if (saved) {
+          setMe(saved.me);
+          setMeSavedAt(saved.luc);
+          return;
+        }
         setMe(null);
         setMeFailed(true);
       })
       .finally(() => setMeKnown(true));
   }, [loggedIn, setupOnly, meAttempt]);
+
+  // GD-25d: có mạng trở lại khi đang dùng bản lưu (hoặc đang báo lỗi tải quyền) thì tự hỏi lại máy chủ.
+  useEffect(() => {
+    if (!loggedIn || setupOnly || (meSavedAt === null && !meFailed)) return;
+    const retry = () => setMeAttempt((n) => n + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [loggedIn, setupOnly, meSavedAt, meFailed]);
 
   // M26-2 (docs/58 mục C.1): sau đăng nhập, địa chỉ trống thì người nội bộ vào trang đầu đã lưu (mặc định Hôm nay).
   // Tài khoản ngoài giữ trang dự án rút gọn. Không đọc được trang đầu thì vẫn vào Hôm nay.
@@ -283,6 +317,9 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       route={route}
       footer={<ServerStatus loadHealth={loadHealth} />}
       onLogout={() => {
+        // GD-25d: xóa bản "tôi là ai" lưu cho lúc mất mạng của tài khoản này (trước khi xóa mã để biết tài khoản nào).
+        clearSavedMe();
+        setMeSavedAt(null);
         setToken(null);
         setSetupPending(false);
         // Danh mục lưu trong máy để dùng khi mất mạng: xóa khi đăng xuất. Nháp nhật ký chưa gửi thì giữ lại cho người lập.
@@ -293,6 +330,12 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
     >
       <CallHost />
       {(holdLanding || waiting) && <Skeleton />}
+      {meSavedAt && (
+        <Notice tone="cho" passive title="Đang mất mạng.">
+          Đang dùng thông tin tài khoản lưu lúc {savedAtText(meSavedAt)} vì mất mạng. Nháp lưu trong máy và tự gửi khi có mạng; máy chủ kiểm tra
+          quyền khi nhận.
+        </Notice>
+      )}
       {blocked && (
         <Notice tone="tin" passive title="Phần này không mở cho tài khoản của bạn">
           Tài khoản của bạn chỉ dùng các mục có ở menu. <a href={href('du-an')}>Về danh sách dự án</a>

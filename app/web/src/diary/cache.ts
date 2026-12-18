@@ -3,12 +3,15 @@
 // Dòng BOQ lấy từ máy chủ đã che đơn giá theo quyền, nên bản lưu trong máy cũng không có gì hơn những gì người dùng được xem.
 import { api, ApiError } from '../api';
 import { rememberedOwner } from '../offline/field-queue';
+import { isOwnMe, loadSavedMe, saveMe } from '../offline/me-cache';
 
 const PREFIX = 'xaylap368.danh-muc.';
 
 export async function cachedGet<T>(path: string): Promise<T> {
   try {
     const data = await api.get<T>(path);
+    // GD-25d: "tôi là ai" còn lưu riêng theo tài khoản của mã đăng nhập (offline/me-cache) cho lúc tải lại trang khi mất mạng.
+    if (path === '/toi' && data && typeof data === 'object') saveMe(data);
     try {
       localStorage.setItem(PREFIX + path, JSON.stringify(data));
     } catch {
@@ -18,9 +21,17 @@ export async function cachedGet<T>(path: string): Promise<T> {
   } catch (error) {
     // Máy chủ trả lời (kể cả từ chối) thì không dùng bản cũ; chỉ dùng khi không kết nối được.
     if (error instanceof ApiError) throw error;
+    if (path === '/toi') {
+      // GD-25d: ưu tiên bản gắn đúng tài khoản; bản trong kho danh mục chỉ dùng khi đúng người của mã đăng nhập của thẻ.
+      const own = loadSavedMe<T>();
+      if (own) return own.me;
+    }
     try {
       const saved = localStorage.getItem(PREFIX + path);
-      if (saved !== null) return JSON.parse(saved) as T;
+      if (saved !== null) {
+        const parsed = JSON.parse(saved) as T;
+        if (path !== '/toi' || isOwnMe(parsed)) return parsed;
+      }
     } catch {
       // Không đọc được bản lưu: báo lỗi kết nối như thường.
     }
@@ -47,7 +58,8 @@ export async function loadMe<T extends { id: string; hoTen: string }>(): Promise
   } catch (error) {
     if (error instanceof ApiError) throw error;
     const id = rememberedOwner();
-    if (id) return { id, hoTen: '' } as T;
+    // GD-25d: người ghi nhớ của máy phải trùng người của mã đăng nhập của thẻ.
+    if (id && isOwnMe({ id })) return { id, hoTen: '' } as T;
     throw error;
   }
 }

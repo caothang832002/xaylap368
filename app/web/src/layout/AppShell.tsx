@@ -19,7 +19,8 @@ import { WORKING_PROJECT_KEY, WorkingProjectContext } from './working-project';
 import { AssistantDrawer, AssistantTopbarLink, canUseAssistant } from '../assistant/AssistantShell';
 import { FeedbackButton } from '../feedback/FeedbackButton';
 import { HEALTH_SYMBOL, HEALTH_TEXT, HealthDot } from '../components/ui';
-import { rememberOwner } from '../offline/field-queue';
+import { isNetworkError, rememberOwner } from '../offline/field-queue';
+import { loadSavedProjects, saveProjects } from '../offline/me-cache';
 import { useDiaryOffline } from '../diary/prefetch';
 import { SyncStatus } from '../offline/SyncStatus';
 import { useProjectHealthMap } from '../projects/health-model';
@@ -90,7 +91,20 @@ export function AppShell({ me, route, onLogout, children, footer }: { me: (Me & 
   // Danh sách dự án cho ô chọn và ô tìm. Lỗi mạng thì bỏ qua: khung vẫn dùng được.
   useEffect(() => {
     let cancelled = false;
-    api.get<ProjectOption[]>('/du-an').then((list) => !cancelled && Array.isArray(list) && setProjects(list)).catch(() => undefined);
+    // GD-25d (góp ý GY-0010): lưu danh sách theo tài khoản; mất mạng (tải lại trang khi chế độ máy bay) thì dùng bản lưu để ô dự án
+    // chọn lại đúng dự án đang làm thay vì "Chưa có dự án".
+    api
+      .get<ProjectOption[]>('/du-an')
+      .then((list) => {
+        if (cancelled || !Array.isArray(list)) return;
+        saveProjects(list);
+        setProjects(list);
+      })
+      .catch((error: unknown) => {
+        if (cancelled || !isNetworkError(error)) return;
+        const saved = loadSavedProjects<ProjectOption>();
+        if (saved) setProjects(saved);
+      });
     return () => {
       cancelled = true;
     };
