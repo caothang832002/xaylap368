@@ -1,0 +1,6 @@
+{
+  "ma": "GY-0006",
+  "maTraLoi": "GY-0006-20261218-1542-noi-bo",
+  "noiDung": "Ghi chú nội bộ cho anh Cao Thắng: đã đọc mã và xác nhận lộ đơn giá hợp đồng nhận thầu cho thủ kho qua API BOQ. Phần mềm hiện chỉ che đơn giá giao thầu. Đã thêm việc GY-0006 vào docs/01 cho luồng A, A2 (dính phân quyền nên luồng G không tự sửa).",
+  "noiBo": true
+}
