@@ -5,6 +5,7 @@
 // Nhắc tóm tắt cho người theo dõi chưa có kênh gửi (M25). Phần này chỉ lưu danh sách người nhận.
 
 import { z } from 'zod';
+import { ROLE_PERMISSIONS, type Permission } from '../access/permissions.js';
 
 export const SETUP_STEPS_KEY = 'khoiTaoDuAn.buoc';
 export const SETUP_CATALOG_KEY = 'khoiTaoDuAn.danhMuc';
@@ -117,7 +118,7 @@ export function defaultStepConfig(): StepConfig {
       step('HOP_DONG_GIAO_THAU', 'Hợp đồng giao thầu', false, 'du-an/{duAnId}'),
       step('DU_TOAN_NOI_BO', 'Dự toán nội bộ đã duyệt', true, 'du-an/{duAnId}/chi-phi'),
       step('GAN_NGUOI', 'Gán người theo vai trò dự án', true, 'quan-tri/nguoi-dung'),
-      step('MAU_NHAT_KY_VA_KY', 'Mẫu nhật ký và thành phần ký nghiệm thu', true, 'du-an/{duAnId}/nhat-ky/lap'),
+      step('MAU_NHAT_KY_VA_KY', 'Mẫu nhật ký và thành phần ký nghiệm thu', true, 'du-an/{duAnId}/nhat-ky/mau'),
     ],
   };
 }
@@ -206,6 +207,41 @@ export interface CheckResult {
   duongDan?: string;
 }
 
+/**
+ * GY-0004b: quyền cần có để làm từng bước, đúng quyền mà API của bước đó đòi; không cấp thêm quyền nào.
+ * `toanCongTy` = quyền phải có ở phạm vi toàn công ty (quản lý người dùng).
+ */
+export function stepPermission(code: string, facts: Pick<CheckFacts, 'diaryTemplateSaved'>): { quyen: Permission; toanCongTy: boolean } | null {
+  const inProject = (quyen: Permission) => ({ quyen, toanCongTy: false });
+  switch (code) {
+    case 'THONG_TIN_DU_AN':
+      return inProject('DU_AN_SUA');
+    case 'HOP_DONG_NHAN_THAU':
+    case 'HOP_DONG_GIAO_THAU':
+      return inProject('HOP_DONG_SUA');
+    case 'TIEN_DO_DANG_DUNG':
+      return inProject('TIEN_DO_SUA');
+    case 'DINH_MUC_VAT_TU':
+      return inProject('KHO_DINH_MUC_SUA');
+    case 'DU_TOAN_NOI_BO':
+      return inProject('CHI_PHI_DU_TOAN_SUA');
+    case 'GAN_NGUOI':
+      return { quyen: 'NGUOI_DUNG_QUAN_LY', toanCongTy: true };
+    case 'MAU_NHAT_KY_VA_KY':
+      // Cùng điều kiện với đường dẫn ở checkStep: lưu mẫu nhật ký trước, xong thì tới thành phần ký.
+      return inProject(facts.diaryTemplateSaved ? 'NGHIEM_THU_CAU_HINH_SUA' : 'NHAT_KY_MAU_SUA');
+    default:
+      return null;
+  }
+}
+
+/** Mã vai trò đang có quyền này. Quản trị có mọi quyền nên chỉ nêu khi không còn vai trò nào khác. */
+export function rolesWith(permission: Permission): string[] {
+  const roles = Object.entries(ROLE_PERMISSIONS).filter(([, permissions]) => permissions.includes(permission)).map(([role]) => role);
+  const others = roles.filter((role) => role !== 'QUAN_TRI');
+  return others.length ? others : roles;
+}
+
 export function checkStep(code: string, facts: CheckFacts, thresholdBp: number, projectId: string, requireCoordinates = SITE_COORDINATES_READY): CheckResult {
   switch (code) {
     case 'THONG_TIN_DU_AN': {
@@ -250,7 +286,7 @@ export function checkStep(code: string, facts: CheckFacts, thresholdBp: number, 
     }
     case 'MAU_NHAT_KY_VA_KY': {
       const missing = [facts.diaryTemplateSaved ? null : 'chưa lưu mẫu nhật ký', facts.acceptanceSettingSaved ? null : 'chưa lưu thành phần ký nghiệm thu'].filter((item): item is string => !!item);
-      const duongDan = facts.diaryTemplateSaved ? `du-an/${projectId}/nghiem-thu/cau-hinh` : `du-an/${projectId}/nhat-ky/lap`;
+      const duongDan = facts.diaryTemplateSaved ? `du-an/${projectId}/nghiem-thu/cau-hinh` : `du-an/${projectId}/nhat-ky/mau`;
       return missing.length
         ? { dat: false, chiTiet: `Chưa chọn: ${missing.join('; ')}.`, duongDan }
         : { dat: true, chiTiet: 'Đã chọn mẫu nhật ký và thành phần ký nghiệm thu.', duongDan };

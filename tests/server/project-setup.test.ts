@@ -109,7 +109,7 @@ describe.skipIf(!hasDatabase)('M26-3, C.6 số 3: khởi tạo dự án từ d�
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     return res.body as {
       xong: boolean; soDat: number; soBuoc: number; duocSua: boolean;
-      buoc: { ma: string; trangThai: string; chiTiet: string; lyDo: string | null; batBuoc: boolean; duongDan: string }[];
+      buoc: { ma: string; trangThai: string; chiTiet: string; lyDo: string | null; batBuoc: boolean; duongDan: string; lamDuoc: boolean; vaiTroPhuTrach: string[] }[];
       an: { ma: string; lyDo: string }[];
       nguoiTheoDoi: { nguoiDungId: string }[];
       nguoiNoiBo: { id: string }[] | null;
@@ -285,6 +285,25 @@ describe.skipIf(!hasDatabase)('M26-3, C.6 số 3: khởi tạo dự án từ d�
     expect((await api(t.app, admin).put(`/du-an/${projectId}/nghiem-thu/cau-hinh`, { noiBoDatTruoc: true })).status).toBe(200);
     const signing = step(await setup(projectId), 'MAU_NHAT_KY_VA_KY');
     expect(signing.trangThai).toBe('DAT');
+  });
+
+  it('GY-0004b, PL-01: bước mẫu nhật ký dẫn tới thẻ Mẫu nhật ký; từng bước báo người gọi làm được không và vai trò phụ trách', async () => {
+    const projectId = await createProject(t.prisma);
+    const chief = await createUser(t.prisma, [{ role: 'CHI_HUY_TRUONG', projectId }]);
+    const director = await createUser(t.prisma, [{ role: 'BAN_GIAM_DOC', projectId: null }]);
+    const forChief = await setup(projectId, chief);
+    expect(step(forChief, 'MAU_NHAT_KY_VA_KY')).toMatchObject({ duongDan: `du-an/${projectId}/nhat-ky/mau`, lamDuoc: true });
+    expect(step(forChief, 'GAN_NGUOI')).toMatchObject({ lamDuoc: false, vaiTroPhuTrach: ['QUAN_TRI'] });
+    expect(step(forChief, 'HOP_DONG_NHAN_THAU').lamDuoc).toBe(false);
+    const forDirector = step(await setup(projectId, director), 'MAU_NHAT_KY_VA_KY');
+    expect(forDirector.lamDuoc).toBe(false);
+    expect(forDirector.vaiTroPhuTrach).toContain('CHI_HUY_TRUONG');
+    expect(forDirector.vaiTroPhuTrach).not.toContain('QUAN_TRI');
+    // Cờ chỉ để hiển thị: API vẫn tự kiểm quyền, đúng với cờ.
+    const body = { truongBatBuoc: ['thoiTiet'] };
+    expect((await api(t.app, director).put(`/du-an/${projectId}/nhat-ky/mau`, body)).status).toBe(403);
+    expect((await api(t.app, chief).put(`/du-an/${projectId}/nhat-ky/mau`, body)).status).toBe(200);
+    expect((await setup(projectId, admin)).buoc.every((item) => item.lamDuoc)).toBe(true);
   });
 
   it('lọc tổng quan theo giai đoạn không đổi danh sách khi không gửi mã; mã lạ thì từ chối', async () => {

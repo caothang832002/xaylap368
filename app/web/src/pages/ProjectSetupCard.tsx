@@ -6,6 +6,7 @@ import { api } from '../api';
 import { ActionButton, errorText, useLoad } from '../components/common';
 import { Button, ButtonLink, Card, Collapsible, Dialog, SelectInput, StatusBadge, TextArea } from '../components/ui';
 import { formatDate } from '../format';
+import { ROLE_LABELS } from '../layout/menu';
 import { href } from '../router';
 
 interface CatalogItem { ma: string; ten: string }
@@ -19,6 +20,9 @@ interface SetupStep {
   lyDo: string | null;
   nguoi: { id: string; hoTen: string } | null;
   luc: string | null;
+  /** GY-0004b. Bản máy chủ cũ không có hai trường này: vẫn hiện nút. */
+  lamDuoc?: boolean;
+  vaiTroPhuTrach?: string[];
 }
 interface SetupView {
   xong: boolean;
@@ -46,6 +50,10 @@ function progressPercent(done: number, total: number): string {
 function labelOf(items: CatalogItem[], code: string | null): string {
   if (!code) return 'Chưa chọn';
   return items.find((item) => item.ma === code)?.ten ?? 'Chưa chọn';
+}
+
+function responsibleText(roles: string[] | undefined): string {
+  return roles?.length ? roles.map((role) => ROLE_LABELS[role] ?? role).join(', ') : 'chưa có vai trò nào được giao';
 }
 
 export function ProjectSetupCard({ projectId }: { projectId: string }) {
@@ -84,7 +92,11 @@ function StepList({ projectId, data, onChange }: { projectId: string; data: Setu
             <strong>{step.ten}</strong>
             {!step.batBuoc && <span className="ui-chu-phu"> (không bắt buộc)</span>}
             <p className="ui-chu-phu">{step.chiTiet}</p>
-            <ButtonLink href={href(step.duongDan)} variant="phu" small>Làm bước này</ButtonLink>
+            {step.lamDuoc === false ? (
+              <p className="ui-chu-phu">Vai trò phụ trách: {responsibleText(step.vaiTroPhuTrach)}.</p>
+            ) : (
+              <ButtonLink href={href(step.duongDan)} variant="phu" small>Làm bước này</ButtonLink>
+            )}
             {data.duocSua && step.trangThai === 'CHUA' && (
               <Button variant="chu" small onClick={() => setWaiving(step)}>Không áp dụng</Button>
             )}
