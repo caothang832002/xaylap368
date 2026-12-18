@@ -1,14 +1,14 @@
 {
   "ma": "GY-0010",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)",
   "noiDung": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)",
-  "trangThai": "MO_LAI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": "3b62d6e",
+  "phienBanSua": "3ae41a2",
   "soLanMoLai": 1,
   "lyDoMoLai": "1. Lúc còn mạng, đăng nhập kt.na01.gialap và mở trang Nhật ký của GLC-NA-01 một lần.\n2. Bật chế độ máy bay, vào Lập nhật ký, nhập rồi bấm Lưu.\nLàm đến bước 2 -> ok\ntuy nhiên đó là tài nguyên mà app tải về khi có mạng ->Khi vuốt xuống để Reload lại trang hoặc ấn đa nhiệm ( vuốt cho đóng app) thì lại mất-> Để tối ưu tốt nhất cho app trên điện thoại thì Cần có Option cố định trên app điện thoại\nKhi cài về máy điện thoại là sẵn có Option đó ( cho dù có mạng hay mất mạng thì vẫn luôn hiện Option đó), không phụ thuộc vào mạng.\nĐể khi mất mạng thì có sẵn ô đó, kỹ sư cứ thể điền vào nhật ký thôi",
   "haiLong": null,
@@ -136,6 +136,14 @@
           "tep": "tep/2a0d65a5-1797584876309_2291868637295223352_g531958728530072983_e76a9ed9729e1bceb96df95c990e1c6a.jpg"
         }
       ]
+    },
+    {
+      "luc": "2026-12-18T11:26:03.538Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Các em báo đúng, cảm ơn các em. Lỗi do hai chỗ: khi mất mạng phần mềm không nhớ thông tin tài khoản nên chặn cả trang, và điện thoại chưa giữ đủ phần mềm trong máy nên tải lại thì không vào được. Anh đã cho sửa cả hai, bản sửa lên demo lúc 18:15 hôm nay. Các em thử lại giúp anh:\n1. Lúc có mạng, mở 368.bonben.us, đăng nhập, mở trang Nhật ký của dự án một lần, rồi tải lại trang thêm một lần để điện thoại giữ bản mới.\n2. Cài lên màn hình chính: Android (Chrome) bấm menu ⋮ → \"Thêm vào màn hình chính\" hoặc \"Cài đặt ứng dụng\"; iPhone (Safari) bấm Chia sẻ → \"Thêm vào MH chính\". Từ đó mở bằng biểu tượng 368.\n3. Bật chế độ máy bay, vuốt tải lại hoặc đóng hẳn app rồi mở lại: trang vẫn mở, có dải vàng \"Đang dùng thông tin tài khoản lưu lúc …\". Vào Lập nhật ký, điền và bấm Lưu.\n4. Tắt chế độ máy bay, chờ vài giây là nhật ký tự gửi lên.\nLưu ý: nếu bấm Đăng xuất thì phải đăng nhập lại một lần lúc có mạng thì mới dùng được khi mất mạng.",
+      "tep": []
     }
   ]
 }
