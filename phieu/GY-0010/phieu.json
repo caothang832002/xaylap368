@@ -50,6 +50,45 @@
       "noiBo": false,
       "noiDung": "Lỗi này các em đã báo trên Zalo hôm 17/12, anh đã cho sửa xong và bản sửa lên demo lúc 18:30 ngày 17/12. Ảnh các em gửi kèm là ảnh chụp trước giờ đó. Bây giờ mất sóng thì trang Lập nhật ký vẫn có đủ ô nhập và nút Lưu, nhật ký lưu trong máy và tự gửi lên khi có sóng lại. Các em thử lại giúp anh:\n1. Lúc còn mạng, đăng nhập kt.na01.gialap và mở trang Nhật ký của GLC-NA-01 một lần.\n2. Bật chế độ máy bay, vào Lập nhật ký, nhập rồi bấm Lưu.\n3. Tắt chế độ máy bay, chờ vài giây là nhật ký tự gửi lên.",
       "tep": []
+    },
+    {
+      "luc": "2026-12-18T09:12:56.883Z",
+      "tu": "NGUOI_GUI",
+      "nguoiViet": "Pháp chế giả lập",
+      "noiBo": false,
+      "noiDung": "1. Lúc còn mạng, đăng nhập kt.na01.gialap và mở trang Nhật ký của GLC-NA-01 một lần.\r\n2. Bật chế độ máy bay, vào Lập nhật ký, nhập rồi bấm Lưu.\r\nLàm đến bước 2 -> ok\r\ntuy nhiên đó là tài nguyên mà app tải về khi có mạng ->Khi vuốt xuống để Reload lại trang hoặc ấn đa nhiệm ( vuốt cho đóng app) thì lại mất-> Để tối ưu tốt nhất cho app trên điện thoại thì Cần có Option cố định trên app điện thoại\r\nKhi cài về máy điện thoại là sẵn có Option đó ( cho dù có mạng hay mất mạng thì vẫn luôn hiện Option đó), không phụ thuộc vào mạng.\r\nĐể khi mất mạng thì có sẵn ô đó, kỹ sư cứ thể điền vào nhật ký thôi",
+      "tep": [
+        {
+          "ten": "1797584875923_2291868637295223352_g531958728530072983_3e76c251557b79b7f933a65f127027ed.jpg",
+          "loai": "image/jpeg",
+          "kichThuoc": 169155,
+          "tep": "tep/8b358a9f-1797584875923_2291868637295223352_g531958728530072983_3e76c251557b79b7f933a65f127027ed.jpg"
+        },
+        {
+          "ten": "1797584875995_2291868637295223352_g531958728530072983_ab979e3a61f46721913377fffb639db9.jpg",
+          "loai": "image/jpeg",
+          "kichThuoc": 171413,
+          "tep": "tep/9f60d740-1797584875995_2291868637295223352_g531958728530072983_ab979e3a61f46721913377fffb639db9.jpg"
+        },
+        {
+          "ten": "1797584876065_2291868637295223352_g531958728530072983_342268bfc7c7635d76f0532d063e0235.jpg",
+          "loai": "image/jpeg",
+          "kichThuoc": 571232,
+          "tep": "tep/6494d03d-1797584876065_2291868637295223352_g531958728530072983_342268bfc7c7635d76f0532d063e0235.jpg"
+        },
+        {
+          "ten": "1797584876205_2291868637295223352_g531958728530072983_47c9cadeaf22e81d39825fec66f35cca.jpg",
+          "loai": "image/jpeg",
+          "kichThuoc": 259733,
+          "tep": "tep/a0b18da9-1797584876205_2291868637295223352_g531958728530072983_47c9cadeaf22e81d39825fec66f35cca.jpg"
+        },
+        {
+          "ten": "1797584876309_2291868637295223352_g531958728530072983_e76a9ed9729e1bceb96df95c990e1c6a.jpg",
+          "loai": "image/jpeg",
+          "kichThuoc": 295225,
+          "tep": "tep/73e3bea8-1797584876309_2291868637295223352_g531958728530072983_e76a9ed9729e1bceb96df95c990e1c6a.jpg"
+        }
+      ]
     }
   ]
 }
