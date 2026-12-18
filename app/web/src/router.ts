@@ -352,7 +352,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'hom-nay') return { page: 'hom-nay' };
   if (parts[0] === 'ho-so-tap-trung') return { page: 'ho-so-chung' };
   // M22-3 (docs/55 mục 6.1): trung tâm điều hành (việc cần xử lý, dự báo, xu hướng). Không cần chọn dự án.
-  if (parts[0] === 'dieu-hanh') return { page: 'dieu-hanh' };
+  // GD-25c: địa chỉ có thể kèm bộ lọc `?duAn=…&xemHet=1` (command/filter-url.ts) để Quay lại giữ bộ lọc.
+  if ((parts[0] ?? '').split('?')[0] === 'dieu-hanh') return { page: 'dieu-hanh' };
   // VC-5 (docs/74): bảng điều hành hồ sơ kỹ thuật (tồn tại, RFI, đề trình) — toàn phạm vi hoặc lọc một dự án.
   if (parts[0] === 'bang-dieu-hanh-ky-thuat') return { page: 'bang-dieu-hanh-ky-thuat', projectId: parts[1] ?? null };
   // M22-5 (docs/55 mục 6.2): trang Trợ lý (điện thoại; máy tính mở ngăn bên phải). Không cần chọn dự án.

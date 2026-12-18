@@ -13,7 +13,7 @@ import { Banknote, BookOpenCheck, CalendarClock, ClipboardCheck, FilePlus2, File
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Status, useLoad } from '../components/common';
-import { Card, Collapsible, DataTable, HealthStrip, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, type Column } from '../components/ui';
+import { Card, Collapsible, DataTable, HealthStrip, Kpi, KpiRow, Notice, PageHeader, SelectInput, StatusBadge, Tabs, toBigIntValue, type Column } from '../components/ui';
 import { formatDate, formatMoney, formatRateBp } from '../format';
 import { hiddenNote, needsAttention, openingProjectCount, scopedTotals, sourcePath, totalScope, type Overview, type OverviewKey, type OverviewProject } from '../overview/model';
 import { type DiaryWindow, type OverviewSupplement } from '../overview/supplement-view';
@@ -21,7 +21,7 @@ import { completedMonthCashTrend, OverviewHeadline } from '../overview/OverviewH
 import { OVERVIEW_TABS, type OverviewTab } from '../overview/tabs';
 import { href } from '../router';
 import { EMPTY_UNIT_FILTER, unitFilterParams, type UnitFilter } from '../org/model';
-import { overviewFilterQuery, overviewHref, readOverviewFilters, syncOverviewFilters } from '../overview/filter-url';
+import { overdueReceivablesHref, overviewFilterQuery, overviewHref, readOverviewFilters, readOverviewTable, syncOverviewFilters, type OverviewTable } from '../overview/filter-url';
 import { RegionFilter } from '../org/RegionFilter';
 import { FieldPhotoBrowser } from './FieldPhotoPage';
 import { KpiCurrentPanel } from './KpiEditors';
@@ -51,10 +51,13 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
   );
   // M32-4 (docs/67 mục 6.6): bộ lọc Khu vực, Đội cho bảng tổng quan (máy chủ chỉ thu hẹp trong phạm vi người xem).
   const [unitFilter, setUnitFilter] = useState<UnitFilter>(() => (typeof window === 'undefined' ? EMPTY_UNIT_FILTER : readOverviewFilters(window.location.hash).unit));
+  // GD-25c: bảng mở sẵn theo địa chỉ (`?bang=phai-thu-qua-han`), theo Quay lại / Tiến tới.
+  const [table, setTable] = useState<OverviewTable | null>(() => (typeof window === 'undefined' ? null : readOverviewTable(window.location.hash)));
   useEffect(() => syncOverviewFilters({ phase, unit: unitFilter }), [phase, unitFilter, tab]);
   useEffect(() => {
     // Quay lại / Tiến tới tới một địa chỉ có bộ lọc khác: theo bộ lọc của địa chỉ đó.
     const onHash = () => {
+      setTable(readOverviewTable(window.location.hash));
       if (!window.location.hash.includes('?')) return;
       const f = readOverviewFilters(window.location.hash);
       setPhase(f.phase);
@@ -91,6 +94,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
           <>
             {/* GD-15 (docs/60 mục 15.9): dải đèn sức khỏe — số dự án đỏ, vàng, xanh do máy chủ đếm; bấm ra danh sách dự án đã lọc.
                 Issue #52 X16: đường dẫn mang theo Giai đoạn, Khu vực, Đội đang chọn để danh sách khớp số trên đèn. */}
+            {table === 'phai-thu-qua-han' && <OverdueReceivables o={o} resetHref={overviewHref('tien', { phase, unit: unitFilter })} />}
             <HealthStrip counts={o.demDen} linkOf={(mau) => href(`du-an/den/${mau}${overviewFilterQuery({ phase, unit: unitFilter })}`)} />
             {/* GD-9 (docs/60 mục 15.6): đầu trang là bốn chỉ số chính và các biểu đồ; bảng số đầy đủ gập lại bên dưới. */}
             <OverviewHeadline
@@ -100,6 +104,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
               cash={supplement.data?.dongTien?.thucTe}
               singleProjectLink={o.duAn.length === 1 ? (key) => sourcePath(key, o.duAn[0]!.duAnId) : undefined}
               openingProjects={openingProjectCount(o.duAn)}
+              overdueHref={overdueReceivablesHref({ phase, unit: unitFilter })}
             />
             <OverviewDashboardV2
               overview={o}
@@ -111,7 +116,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
               filters={{ phase, unit: unitFilter }}
             />
             <Collapsible title="Toàn bộ chỉ số và bảng số liệu theo từng dự án">
-              <OverviewView o={o} supplement={supplement.data} />
+              <OverviewView o={o} supplement={supplement.data} overdueHref={overdueReceivablesHref({ phase, unit: unitFilter })} />
               <OverviewOutputPanel phase={phase} />
               <Status state={supplement}>{(extra) => (extra ? <MoneySupplement data={extra} /> : null)}</Status>
             </Collapsible>
@@ -127,7 +132,41 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
   );
 }
 
-function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSupplement | null }) {
+/**
+ * GD-25c (góp ý GY-0004, 18/12/2026): bảng phải thu quá hạn theo dự án — đích của ô "Phải thu đã quá hạn" toàn công ty. Chỉ các dự án
+ * máy chủ trả số quá hạn lớn hơn 0, quá hạn lớn xếp trước; số lấy nguyên từ máy chủ (không cộng, không tính lại); bấm số ra sổ công nợ
+ * của dự án. Dự án người xem không được xem số này thì không có dòng, ghi số dự án bị thiếu.
+ */
+function OverdueReceivables({ o, resetHref }: { o: Overview; resetHref: string }) {
+  const rows = o.duAn
+    .filter((p) => p.phaiThuQuaHan368 !== null && toBigIntValue(p.phaiThuQuaHan368) > 0n)
+    .sort((a, b) => {
+      const x = toBigIntValue(a.phaiThuQuaHan368);
+      const y = toBigIntValue(b.phaiThuQuaHan368);
+      return x === y ? a.ma.localeCompare(b.ma, 'vi') : x > y ? -1 : 1;
+    });
+  const hidden = o.duAn.filter((p) => p.phaiThuQuaHan368 === null).length;
+  const columns: Column<OverviewProject>[] = [
+    { key: 'du-an', header: 'Dự án', wide: true, render: (p) => <ProjectName p={p} /> },
+    { key: 'con-thu', header: 'Còn phải thu', numeric: true, render: (p) => <Cell p={p} k="conPhaiThu368" /> },
+    { key: 'qua-han', header: 'Phải thu quá hạn', numeric: true, render: (p) => <Cell p={p} k="phaiThuQuaHan368" strong /> },
+  ];
+  return (
+    <Card title="Công nợ phải thu quá hạn theo dự án (đồng)" actions={<a href={resetHref}>Xem toàn bộ Tổng quan</a>}>
+      <p className="ui-chu-phu">Theo hạn thanh toán của từng kỳ, phần của 368. Bấm số quá hạn để mở sổ công nợ của dự án.</p>
+      {hidden > 0 && <p className="ui-chu-phu">Chưa gồm {hidden} dự án bạn không được xem số này.</p>}
+      <DataTable
+        caption="Phải thu quá hạn theo dự án"
+        columns={columns}
+        rows={rows}
+        rowKey={(p) => p.duAnId}
+        empty={{ title: 'Không có dự án nào có phải thu quá hạn.', hint: 'Bảng chỉ gồm các dự án bạn được xem số công nợ.' }}
+      />
+    </Card>
+  );
+}
+
+function OverviewView({ o, supplement, overdueHref }: { o: Overview; supplement?: OverviewSupplement | null; overdueHref?: string }) {
   const t = o.tong;
   // Issue #52 ca X01: số bị ẩn ở MỌI dự án (người xem không có quyền ở dự án nào) hiện "không được xem", không hiện 0 đ;
   // thiếu quyền ở một phần dự án thì giữ ghi chú "chưa gồm N dự án bạn không được xem số này".
@@ -191,7 +230,7 @@ function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSup
           <Kpi label="Đã nghiệm thu" value={moneyKpi('daNghiemThu368')} note={note('daNghiemThu368', 'biên bản đã ký')} icon={<ClipboardCheck />} href={href(singleProject ? sourcePath('daNghiemThu368', singleProject) : 'du-an')} />
           <Kpi label="Đã xuất hóa đơn" value={moneyKpi('daXuatHoaDon368')} note={note('daXuatHoaDon368', 'hóa đơn còn hiệu lực, gồm thuế')} icon={<ReceiptText />} href={href(singleProject ? sourcePath('daXuatHoaDon368', singleProject) : 'du-an')} />
           <Kpi label="Đã thu" value={moneyKpi('daThu368')} tone="dat" trend={cashInTrend} note={note('daThu368', allHidden('conPhaiThu368') ? undefined : `còn phải thu ${dong(t.conPhaiThu368)}`)} icon={<Banknote />} href={href(singleProject ? sourcePath('daThu368', singleProject) : 'du-an')} />
-          <Kpi label="Phải thu đã quá hạn" value={moneyKpi('phaiThuQuaHan368')} tone={v.phaiThuQuaHan368 === null ? 'nhap' : v.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} href={href(singleProject ? sourcePath('phaiThuQuaHan368', singleProject) : 'nhac-han')} />
+          <Kpi label="Phải thu đã quá hạn" value={moneyKpi('phaiThuQuaHan368')} tone={v.phaiThuQuaHan368 === null ? 'nhap' : v.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} href={singleProject ? href(sourcePath('phaiThuQuaHan368', singleProject)) : (overdueHref ?? overdueReceivablesHref())} />
           <Kpi label="Phải trả thầu phụ đã quá hạn" value={moneyKpi('phaiTraQuaHan')} tone={v.phaiTraQuaHan === null ? 'nhap' : v.phaiTraQuaHan === '0' ? 'dat' : 'cho'} note={note('phaiTraQuaHan', allHidden('conPhaiTra') ? undefined : `còn phải trả ${dong(t.conPhaiTra)}`)} icon={<HandCoins />} href={href(singleProject ? sourcePath('phaiTraQuaHan', singleProject) : 'nhac-han')} />
           <Kpi label="Tạm ứng đã nhận chưa thu hồi" value={moneyKpi('tamUngNhanChuaThuHoi368')} tone="nhap" note="chủ đầu tư còn trừ dần vào các kỳ thanh toán" icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngNhanChuaThuHoi368', singleProject) : 'du-an')} />
           <Kpi label="Tạm ứng cho thầu phụ chưa thu hồi" value={moneyKpi('tamUngGiaoChuaThuHoi')} tone="nhap" note={note('tamUngGiaoChuaThuHoi')} icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngGiaoChuaThuHoi', singleProject) : 'du-an')} />
