@@ -65,7 +65,7 @@ export function DiaryProjectPage({ projectId, tab: requestedTab, queue = diaryQu
           Chỉ hiện nhật ký nhà thầu đã gửi xác nhận. Bấm vào một nhật ký để xem và xác nhận hoặc từ chối với tư cách của bạn.
         </Notice>
       )}
-      {tab === 'cua-toi' && <MyDiaries projectId={projectId} queue={queue} />}
+      {tab === 'cua-toi' && <MyDiaries projectId={projectId} queue={queue} canWrite={canWrite} />}
       {tab === 'lich' && <DiaryCalendar projectId={projectId} external={external} />}
       {tab === 'luy-ke' && <CumulativeView projectId={projectId} />}
       {tab === 'lenh-dung' && <StopOrders projectId={projectId} />}
@@ -92,7 +92,7 @@ function useDrafts(queue: DiaryQueue, ownerId: string | undefined): DiaryDraft[]
   return JSON.parse(version) as DiaryDraft[];
 }
 
-export function MyDiaries({ projectId, queue }: { projectId: string; queue: DiaryQueue }) {
+export function MyDiaries({ projectId, queue, canWrite = true }: { projectId: string; queue: DiaryQueue; canWrite?: boolean }) {
   // GD-24b: mất mạng mà chưa có bản "tôi là ai" trong máy vẫn hiện được nháp của người đang đăng nhập.
   const me = useLoad(() => loadMe<MeInfo>(), []);
   const ownerId = me.data?.id;
@@ -235,7 +235,18 @@ export function MyDiaries({ projectId, queue }: { projectId: string; queue: Diar
       <h2>Nhật ký tôi đã lập</h2>
       <Status state={mine}>
         {(rows) =>
-          rows.length === 0 ? (
+          rows.length === 0 && !canWrite ? (
+            // GY-0003: người chỉ xem (ví dụ kế toán trưởng) không có nút lập — chỉ sang thẻ Lịch thay vì bảo bấm nút không có.
+            <EmptyState
+              title="Tài khoản của bạn chỉ xem nhật ký ở dự án này."
+              hint="Nhật ký do kỹ thuật hiện trường lập. Mở thẻ Lịch để xem nhật ký các ngày của dự án."
+              action={
+                <ButtonLink href={href(`du-an/${projectId}/nhat-ky/lich`)} variant="phu">
+                  Xem lịch nhật ký
+                </ButtonLink>
+              }
+            />
+          ) : rows.length === 0 ? (
             <EmptyState title="Bạn chưa có nhật ký nào trên máy chủ ở dự án này." hint="Bấm “Lập nhật ký hôm nay” để bắt đầu; mất mạng vẫn lưu nháp trong máy được." />
           ) : (
             <ul className="ui-ds-the" aria-label="Nhật ký của tôi">
