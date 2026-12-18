@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0006",
-  "maTraLoi": "GY-0006-20261218-1708",
-  "noiDung": "Lỗi lộ giá đã sửa xong ở máy chủ: thủ kho không còn nhận được đơn giá, thành tiền của hợp đồng, kể cả khi mở F12 hay xuất Excel bảng khối lượng. Bản demo cập nhật trong khoảng 30 phút, các em tải lại trang (F5) rồi thử lại giúp anh:\n1. Đăng nhập thukho.na01.gialap, chọn GLC-NA-01, vào Vật tư kho, thẻ \"Nhập, xuất\".\n2. Mở F12, thẻ Network, lọc chữ boq như lần trước. Hai dòng unitPrice và amount phải là null.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "3e0e3d1"
-}

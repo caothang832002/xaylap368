@@ -4,11 +4,11 @@
   "loai": "LOI",
   "tieuDe": "Test 1: Acc giám đốc",
   "noiDung": "Test 1: Acc giám đốc\r\n- Mục phải thu quá hạn không xuất ra bảng công nợ\r\n- Phát sinh chờ chấp thuận không tìm thấy tên này trên web -> thấy có mục cần xử lý có phải hay không? \r\n- Ấn mở một việc trong danh sách \" Việc cần xử lý\" của mục Điều hành không thể quay lại trang điều hành mà phải ấn lại từ đầu => mất thời gian, thiếu tính liên tục. \r\n- Mục gán người theo vai trò dự án nên hiểu như thế nào? là giao quyền cho người có chức năng hay thông tin gì khác? Khi ấn vào ra nhật ký truy cập có đúng không? \r\n- Mẫu Nhật ký và thành phần kí nghiệm thu báo không có quyền, test tài khoản giám độc không có quyền vậy quyền này thuộc về ai? \r\n\r\nTest 2: Test trên CAU - 01, Không có NA - 01 \r\nTest tài khoản kế toán\r\n- \"Nhật ký\" được nhắc đến trong tài liệu là mục nào? có phải nhật kí thi công không? Không hiện nhật ký các ngày trước.\r\n- Lập nhật kí hôm nay tại mục lệnh dừng, ấn vào báo không có quyền.\r\nTest chỉ huy trưởng\r\n- Mục chờ tôi duyệt không có thông tin\r\n\r\nTest 3: Test trên CAU - 01, Không có NA - 01\r\n- Không test được tài khoản thủ kho do không có tài khoản giả lập\r\n- Không có dự án NA - 04 để test chức năng\r\n\r\nTest 4: Test trên CAU - 01, Không có NA - 01 \r\n- Không tìm được mục thanh toán ra kết quả như mong muốn\r\n- Không tìm được thẻ tổng hợp\r\n- Tài khoản Gdda.gialap -kỳ chờ duyệt không tìm thấy? có phải mục chờ tôi duyệt hay không? => không hẹn như bảng kết quả.\r\n- Ketoan.tonghop.gialap không có thông tin, không rõ nên test chức năng trên ketoan.gialap hay ktt.gialap. Thực tế test trên cả 2 tk đã đưa đều không được kết quả theo hướng dẫn",
-  "trangThai": "DANG_XU_LY",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "3e0e3d1",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -36,6 +36,14 @@
       "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
       "noiBo": false,
       "noiDung": "Anh trả lời từng mục nhé. Lưu ý chung: các bài trong tài liệu chạy trên dự án GLC-NA-01, GLC-NA-03, GLC-NA-04. Các tài khoản ketoan.gialap, gdda.gialap, cht.gialap chỉ có dự án GL-CAU-01 nên không ra kết quả như tài liệu.\n\nBÀI 1 (tgd.cty.gialap)\n- Phải thu quá hạn: đúng là ô này đang mở trang Nhắc hạn chứ chưa ra bảng công nợ, anh đã ghi lại để sửa. Trong lúc chờ: vào Tổng quan, mở phần \"Toàn bộ chỉ số và bảng số liệu theo từng dự án\", bấm vào số ở cột \"Phải thu quá hạn\" của dự án cần xem.\n- Phát sinh chờ chấp thuận: xem ở Tổng quan, cũng trong phần \"Toàn bộ chỉ số và bảng số liệu theo từng dự án\". \"Việc cần xử lý\" ở Điều hành là danh sách khác, gộp nhiều loại cảnh báo.\n- Mở một việc ở Điều hành rồi quay lại: anh đã ghi lại để sửa. Tạm thời các em bấm nút Quay lại của trình duyệt, hoặc giữ Ctrl khi bấm \"Mở\" để mở sang thẻ mới.\n- \"Gán người theo vai trò dự án\" là giao người làm giám đốc dự án, chỉ huy trưởng, thủ kho cho dự án đó. Việc này do tài khoản quản trị làm. Giám đốc bấm vào lại ra Nhật ký truy cập là chưa hợp lý, anh đã ghi lại để sửa.\n- \"Mẫu nhật ký và thành phần ký nghiệm thu\": mẫu nhật ký do giám đốc dự án hoặc chỉ huy trưởng phụ trách. Nút này đang dẫn sai sang trang lập nhật ký nên mới báo không có quyền, anh cũng đã ghi lại để sửa.\n\nBÀI 2 (nhật ký)\n1. Đăng nhập kt.na01.gialap, chọn GLC-NA-01, vào Nhật ký, bấm thẻ \"Lịch\" để xem các ngày trước. Kế toán không có quyền lập nhật ký là đúng.\n2. Đăng nhập cht.na01.gialap, vào Nhật ký, thẻ \"Lịch\", mở ngày đang chờ rồi bấm \"Xác nhận\". Nhật ký không nằm trong mục \"Chờ tôi duyệt\".\n\nBÀI 3 (vật tư)\n1. Định mức của GLC-NA-03 và đề xuất của GLC-NA-04: dùng gdda.cum1.gialap.\n2. Thủ kho: dùng thukho.na01.gialap, dự án GLC-NA-01.\n\nBÀI 4 (thanh toán, dự án GLC-NA-01)\n1. Đăng nhập hopdong.tp.gialap, vào Thanh toán, bấm vào Kỳ 3 (Đã gửi), rồi bấm thẻ \"Tổng hợp\".\n2. Đăng nhập gdda.cum1.gialap, vào Thanh toán, mở Kỳ 4 (Chờ duyệt), bấm \"Duyệt\". Nếu kỳ này có trong mục \"Chờ tôi duyệt\" thì mở từ đó cũng được.\n3. Đăng nhập ketoan.tonghop.gialap, vào Thanh toán, mở Kỳ 3, nhập số tiền rồi bấm \"Ghi giá trị được chấp nhận\", sau đó bấm \"Chốt kỳ\".\n\nCác em thử lại với đúng tài khoản ở trên, chỗ nào chưa ra thì nhắn vào phiếu này kèm ảnh nhé.",
+      "tep": []
+    },
+    {
+      "luc": "2026-12-18T10:11:03.562Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Các chỗ anh hẹn ở tin trước đã sửa xong:\n1. Tổng quan: bấm ô \"Phải thu đã quá hạn\" giờ ra bảng phải thu quá hạn theo từng dự án, bấm vào số thì mở sổ công nợ của dự án đó.\n2. Điều hành: bấm \"Mở\" một việc rồi bấm nút Quay lại của trình duyệt thì về đúng chỗ đang xem trong danh sách, không phải làm lại từ đầu.\n3. Giám đốc bấm bước \"Gán người theo vai trò dự án\" thì trang báo rõ là không có quyền dùng phần này. Gán người là việc của tài khoản quản trị.\n\nRiêng bước \"Mẫu nhật ký và thành phần ký nghiệm thu\" giữ như cũ: giám đốc bấm vào vẫn báo không có quyền, vì đây là việc của chỉ huy trưởng hoặc giám đốc dự án.\n\nBản demo cập nhật trong khoảng 30 phút, các em tải lại trang (F5) rồi thử lại giúp anh, nhớ dùng đúng tài khoản anh ghi ở tin trước.",
       "tep": []
     }
   ]

@@ -1,8 +1,0 @@
-{
-  "ma": "GY-0007",
-  "maTraLoi": "GY-0007-20261218-1708",
-  "noiDung": "Lỗi \"Không tìm thấy dự án\" sau khi đổi tài khoản đã sửa xong. Nếu trang đang mở thuộc dự án của tài khoản trước, ô dự án phía trên sẽ hiện \"Chọn dự án\", các em chọn dự án của mình là vào được ngay.\n\nBản demo cập nhật trong khoảng 30 phút, các em tải lại trang (F5) rồi thử lại giúp anh:\n1. Đăng nhập một tài khoản, mở GLC-NA-03, rồi đăng xuất.\n2. Đăng nhập kt.na01.gialap (hoặc thukho.na01.gialap). Ô dự án hiện \"Chọn dự án\" thì chọn GLC-NA-01.\n3. Vào \"Nhật ký\" (hoặc \"Vật tư kho\"), trang phải mở bình thường.",
-  "noiBo": false,
-  "trangThai": "CHO_XAC_NHAN",
-  "phienBanSua": "3e0e3d1"
-}

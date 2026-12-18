@@ -1,9 +1,7 @@
 {
-  "xuatLuc": "2026-12-18T09:56:03.711Z",
+  "xuatLuc": "2026-12-18T10:11:04.621Z",
   "soPhieu": 15,
   "canTraLoi": [
-    "GY-0005",
-    "GY-0006",
     "GY-0010"
   ],
   "phieu": [
@@ -27,25 +25,25 @@
     },
     {
       "ma": "GY-0004",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Test 1: Acc giám đốc"
     },
     {
       "ma": "GY-0005",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "- Tài khoản nhacungcap.na01.gialap đăng nhập lỗi"
     },
     {
       "ma": "GY-0006",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng"
     },
     {
       "ma": "GY-0007",
-      "trangThai": "DANG_XU_LY",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Lỗi test- cụ thể check video"
     },

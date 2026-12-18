@@ -1,14 +1,14 @@
 {
   "ma": "GY-0005",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "- Tài khoản nhacungcap.na01.gialap đăng nhập lỗi",
   "noiDung": "- Tài khoản nhacungcap.na01.gialap đăng nhập lỗi",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "3e0e3d1",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -36,5 +36,14 @@
       "tep": "tep/79825d57-1797403949043_2291868637295223352_g531958728530072983_5a0df7ddac66db56a603a787d3f0a6a1.jpg"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-18T10:11:03.572Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Các em báo đúng: tài khoản này có trong tài liệu nhưng trên bản demo chưa được tạo, nên đăng nhập báo sai tên hoặc mật khẩu. Phần nạp dữ liệu đã sửa để tạo bù tài khoản này, kèm một yêu cầu báo giá đang nhận ở dự án GLC-NA-01 để các em thử.\n\nBản demo cập nhật trong khoảng 30 phút, sau đó các em thử giúp anh:\n1. Đăng nhập nhacungcap.na01.gialap, mật khẩu giống các tài khoản giả lập khác trong tài liệu.\n2. Vào mục \"Báo giá\" ở menu để xem yêu cầu báo giá và gửi báo giá.\n3. Vào mục \"Đơn mua\" để xem đơn mua.\nNếu vẫn chưa đăng nhập được, các em bấm \"Chưa ổn\" và gửi ảnh màn hình nhé.",
+      "tep": []
+    }
+  ]
 }
