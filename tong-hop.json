@@ -1,5 +1,5 @@
 {
-  "xuatLuc": "2026-12-18T08:26:04.158Z",
+  "xuatLuc": "2026-12-18T08:41:04.269Z",
   "soPhieu": 15,
   "canTraLoi": [
     "GY-0003",
@@ -77,7 +77,7 @@
     },
     {
       "ma": "GY-0012",
-      "trangThai": "CHO_XAC_NHAN",
+      "trangThai": "DA_DONG",
       "loai": "LOI",
       "tieuDe": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01"
     },

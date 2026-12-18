@@ -4,14 +4,14 @@
   "loai": "LOI",
   "tieuDe": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01",
   "noiDung": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01\r\n•\tTài khoản: tgd.cty.gialap (Ngô Hữu Quý — Ban giám đốc)\r\n•\tThao tác: Chọn dự án GL-CAU-01 → vào Ảnh 360 → mở thẻ Ghim lỗi & khắc phục.\r\n•\tHiện trạng: Khung Ghim lỗi & tạo phiếu khắc phục bị khóa và báo \"Bạn chỉ có quyền xem ghim lỗi trên ảnh 360 ở dự án này. Cần quyền mở tồn tại hiện trường để tạo ghim mới.\"",
-  "trangThai": "CHO_XAC_NHAN",
+  "trangThai": "DA_DONG",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
   "phienBanSua": null,
   "soLanMoLai": 0,
   "lyDoMoLai": null,
-  "haiLong": null,
+  "haiLong": 5,
   "nguoiGui": {
     "hoTen": "Pháp chế giả lập",
     "vaiTro": [
