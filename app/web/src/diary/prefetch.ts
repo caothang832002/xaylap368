@@ -5,6 +5,7 @@
 // Chỉ đọc; máy chủ vẫn là nguồn chính. Đăng xuất thì clearCachedLists() xóa hết (kể cả mốc lần lưu sẵn bên dưới).
 import { useEffect } from 'react';
 import { canDo, type Me } from '../components/common';
+import { saveMe } from '../offline/me-cache';
 import { cachedGet, primeCache } from './cache';
 import { todayVietnam } from './model';
 import { diaryQueue, startAutoSync, type DiaryQueue } from './queue';
@@ -44,6 +45,7 @@ function readStamp(): { stamp: string; at: number } | null {
 export async function prefetchDiaryForms(me: ShellMe, projectIds: readonly string[], force = false): Promise<void> {
   if (!me.id) return;
   primeCache('/toi', me);
+  saveMe(me);
   const projects = diaryProjects(me, projectIds);
   if (!projects.length) return;
   const stamp = stampOf(me, projects);

@@ -5,13 +5,69 @@
 //   đi thẳng máy chủ; nháp nhật ký do ứng dụng tự lưu trong máy và tự gửi khi có mạng.
 // - Trang: ưu tiên mạng (để nhận bản mới), mất mạng thì dùng bản đã giữ. Tệp tĩnh có mã băm trong tên: dùng bản đã giữ.
 // 09/12/2026: lên v4 — vẫn không giữ /api. Thêm sự kiện đồng bộ nền để báo trang gửi hàng đợi hiện trường.
+// GD-25d (góp ý GY-0010): tải lại trang hoặc mở từ Màn hình chính lúc mất mạng thì vỏ ứng dụng phải chạy được. Trước đây mã JS/CSS
+// chỉ được giữ khi trình duyệt tải chúng SAU khi service worker đã chạy, nên lần mở đầu tiên (service worker vừa cài) không giữ
+// được tệp mã chính → tải lại khi mất mạng có thể trắng trang. Nay mỗi lần giữ trang ('/') thì đọc trang đó và giữ luôn các tệp
+// mã, kiểu dáng mà trang trỏ tới; bỏ bản mã chính cũ không còn dùng. Cách cập nhật không đổi: trang vẫn ưu tiên mạng.
 const CACHE = 'xaylap368-vo-ung-dung-v4';
+const SHELL_FILES = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
+
+/** Tệp mã, kiểu dáng (/assets/…) mà trang vỏ trỏ tới. */
+function assetsOf(html) {
+  const found = new Set();
+  const pattern = /(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g;
+  let match;
+  while ((match = pattern.exec(html)) !== null) found.add(match[1]);
+  return [...found];
+}
+
+/** Giữ trang vỏ cùng các tệp nó cần; bỏ tệp mã chính (index-*) của bản cũ. Lỗi từng tệp thì bỏ qua (lần sau giữ lại). */
+async function keepShell(cache, response) {
+  const html = await response.clone().text();
+  await cache.put('/', response);
+  const assets = assetsOf(html);
+  const keep = async (path) => {
+    const had = await cache.match(path, { ignoreVary: true });
+    if (had) return had;
+    try {
+      const file = await fetch(path);
+      if (!file.ok) return null;
+      await cache.put(path, file.clone());
+      return file;
+    } catch {
+      return null; // Mất mạng giữa chừng: tệp này được giữ ở lần tải sau.
+    }
+  };
+  await Promise.all(
+    assets.map(async (path) => {
+      const file = await keep(path);
+      // Phông chữ mà tệp kiểu dáng trỏ tới (vài trăm KB), để mất mạng chữ vẫn đúng kiểu.
+      if (!file || !path.endsWith('.css')) return;
+      const fonts = new Set((await file.text()).match(/\/assets\/[^)"'\s]+\.woff2/g) ?? []);
+      await Promise.all([...fonts].map(keep));
+    }),
+  );
+  if (!assets.length) return;
+  const keys = await cache.keys();
+  await Promise.all(
+    keys
+      .filter((req) => {
+        const path = new URL(req.url).pathname;
+        return /^\/assets\/index-[^/]+\.(?:js|css)$/.test(path) && !assets.includes(path);
+      })
+      .map((req) => cache.delete(req)),
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(['/', '/manifest.webmanifest', '/icon.svg']))
+      .then(async (cache) => {
+        await cache.addAll(SHELL_FILES.filter((path) => path !== '/'));
+        const page = await fetch('/', { cache: 'no-cache' });
+        if (page.ok) await keepShell(cache, page);
+      })
       .then(() => self.skipWaiting()),
   );
 });
@@ -37,19 +93,23 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           // Chỉ giữ trang tải được bình thường; trang lỗi (ví dụ 502 lúc máy chủ đang đổi bản) không ghi đè vỏ đã giữ.
-          if (response.ok) {
+          // GD-25d: giữ kèm các tệp mã, kiểu dáng của trang này, để tải lại lúc mất mạng vẫn chạy được.
+          if (response.ok && (response.headers.get('content-type') ?? '').includes('text/html')) {
             const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put('/', copy));
+            event.waitUntil(caches.open(CACHE).then((cache) => keepShell(cache, copy)).catch(() => undefined));
           }
           return response;
         })
-        .catch(() => caches.match('/').then((cached) => cached ?? Response.error())),
+        // Mất mạng: mọi địa chỉ trong phạm vi ứng dụng (mở từ Màn hình chính là '/', có thể kèm ?…) đều dùng vỏ đã giữ.
+        .catch(() => caches.match('/', { ignoreSearch: true }).then((cached) => cached ?? Response.error())),
     );
     return;
   }
 
+  // GD-25d: bỏ qua "Vary" khi tìm bản đã giữ. Trang tải mã bằng thẻ có crossorigin (kèm tiêu đề Origin) còn bản giữ sẵn lấy bằng
+  // fetch trong service worker (không kèm), nên máy chủ trả "Vary: Origin" làm hai bên không khớp → mất mạng thì trắng trang.
   event.respondWith(
-    caches.match(request).then(
+    caches.match(request, { ignoreVary: true }).then(
       (cached) =>
         cached ??
         fetch(request).then((response) => {
