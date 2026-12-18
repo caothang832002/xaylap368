@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0013",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Lỗi Lập nhật ký hôm nay",
+  "noiDung": "Lập nhật ký hôm nay, ấn lưu và xác nhận xong máy báo như ảnh. Sau 15 ấn lại không cập nhật. Sửa nhật kí cũng không cập nhật.\r\nNếu tạo nhật ký vào ca khác thì được",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:36:48.239Z",
+  "hanTraLoi": "2026-12-19T07:36:00.000Z",
+  "hanSua": "2026-12-30T07:36:00.000Z",
+  "tep": [
+    {
+      "ten": "1797479882678_8716756741837910798_g531958728530072983_fecbda24cadff3b4f1372f741ed2cea4.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 193369,
+      "tep": "tep/219d79cb-1797479882678_8716756741837910798_g531958728530072983_fecbda24cadff3b4f1372f741ed2cea4.jpg"
+    },
+    {
+      "ten": "1797480524323_8716756741837910798_g531958728530072983_cfe34a6a11c612a1330082d0eb10744e.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 166893,
+      "tep": "tep/f96f6be7-1797480524323_8716756741837910798_g531958728530072983_cfe34a6a11c612a1330082d0eb10744e.jpg"
+    }
+  ],
+  "tin": []
+}

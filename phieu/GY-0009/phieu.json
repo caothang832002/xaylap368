@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0009",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )",
+  "noiDung": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:33:06.810Z",
+  "hanTraLoi": "2026-12-19T07:33:00.000Z",
+  "hanSua": "2026-12-30T07:33:00.000Z",
+  "tep": [
+    {
+      "ten": "1797473662755_8705785122170034727_g531958728530072983_1b8e662840aa169023c91f372596ae3f.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 42829,
+      "tep": "tep/9ba1543a-1797473662755_8705785122170034727_g531958728530072983_1b8e662840aa169023c91f372596ae3f.jpg"
+    },
+    {
+      "ten": "1797473662799_8705785122170034727_g531958728530072983_47f3dccd9d9799b8051796cd9695d7b3.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 176153,
+      "tep": "tep/acde3ced-1797473662799_8705785122170034727_g531958728530072983_47f3dccd9d9799b8051796cd9695d7b3.jpg"
+    }
+  ],
+  "tin": []
+}

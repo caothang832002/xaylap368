@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0014",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "tài khoản này không được phân quyền xác nhận nhật ký",
+  "noiDung": "cht.na01.gialap - xác nhận nhật ký\r\nBáo lỗi: tài khoản này không được phân quyền xác nhận nhật ký",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:37:45.017Z",
+  "hanTraLoi": "2026-12-19T07:37:00.000Z",
+  "hanSua": "2026-12-30T07:37:00.000Z",
+  "tep": [
+    {
+      "ten": "1797480692118_8716756741837910798_g531958728530072983_5f55eff7f7d3d946c0018b0887a1535c.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 32519,
+      "tep": "tep/8e749a91-1797480692118_8716756741837910798_g531958728530072983_5f55eff7f7d3d946c0018b0887a1535c.jpg"
+    },
+    {
+      "ten": "1797480727813_8716756741837910798_g531958728530072983_29192699bf5ca4a81ad3e7111869ad44.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 165619,
+      "tep": "tep/7e32d6f8-1797480727813_8716756741837910798_g531958728530072983_29192699bf5ca4a81ad3e7111869ad44.jpg"
+    }
+  ],
+  "tin": []
+}

@@ -1,0 +1,64 @@
+{
+  "ma": "GY-0007",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Lỗi test- cụ thể check video",
+  "noiDung": "Lỗi test- cụ thể check video",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:30:56.094Z",
+  "hanTraLoi": "2026-12-19T07:30:00.000Z",
+  "hanSua": "2026-12-30T07:30:00.000Z",
+  "tep": [
+    {
+      "ten": "1797412513667_8716756741837910798_g531958728530072983.mp4",
+      "loai": "video/mp4",
+      "kichThuoc": 21481536,
+      "tep": "tep/b0f45287-1797412513667_8716756741837910798_g531958728530072983.mp4"
+    },
+    {
+      "ten": "1797412517385_8716756741837910798_g531958728530072983.mp4",
+      "loai": "video/mp4",
+      "kichThuoc": 9808013,
+      "tep": "tep/97fd6fc6-1797412517385_8716756741837910798_g531958728530072983.mp4"
+    },
+    {
+      "ten": "1797412517437_8716756741837910798_g531958728530072983.mp4",
+      "loai": "video/mp4",
+      "kichThuoc": 3338132,
+      "tep": "tep/efee5aa5-1797412517437_8716756741837910798_g531958728530072983.mp4"
+    },
+    {
+      "ten": "1797412522661_8716756741837910798_g531958728530072983.mp4",
+      "loai": "video/mp4",
+      "kichThuoc": 4847415,
+      "tep": "tep/81be3263-1797412522661_8716756741837910798_g531958728530072983.mp4"
+    },
+    {
+      "ten": "1797412522702_8716756741837910798_g531958728530072983.mp4",
+      "loai": "video/mp4",
+      "kichThuoc": 9601670,
+      "tep": "tep/aa5160a2-1797412522702_8716756741837910798_g531958728530072983.mp4"
+    }
+  ],
+  "tin": []
+}

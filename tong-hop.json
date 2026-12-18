@@ -1,8 +1,20 @@
 {
-  "xuatLuc": "2026-12-18T07:26:04.285Z",
-  "soPhieu": 3,
+  "xuatLuc": "2026-12-18T07:41:03.737Z",
+  "soPhieu": 15,
   "canTraLoi": [
-    "GY-0003"
+    "GY-0003",
+    "GY-0004",
+    "GY-0005",
+    "GY-0006",
+    "GY-0007",
+    "GY-0008",
+    "GY-0009",
+    "GY-0010",
+    "GY-0011",
+    "GY-0012",
+    "GY-0013",
+    "GY-0014",
+    "GY-0015"
   ],
   "phieu": [
     {
@@ -22,6 +34,78 @@
       "trangThai": "MOI",
       "loai": "LOI",
       "tieuDe": "Test 02 tài khoản kế toán trưởng"
+    },
+    {
+      "ma": "GY-0004",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Test 1: Acc giám đốc"
+    },
+    {
+      "ma": "GY-0005",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "- Tài khoản nhacungcap.na01.gialap đăng nhập lỗi"
+    },
+    {
+      "ma": "GY-0006",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng"
+    },
+    {
+      "ma": "GY-0007",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Lỗi test- cụ thể check video"
+    },
+    {
+      "ma": "GY-0008",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
+    },
+    {
+      "ma": "GY-0009",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
+    },
+    {
+      "ma": "GY-0010",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)"
+    },
+    {
+      "ma": "GY-0011",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh"
+    },
+    {
+      "ma": "GY-0012",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01"
+    },
+    {
+      "ma": "GY-0013",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Lỗi Lập nhật ký hôm nay"
+    },
+    {
+      "ma": "GY-0014",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "tài khoản này không được phân quyền xác nhận nhật ký"
+    },
+    {
+      "ma": "GY-0015",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Sản lượng cần check không biết hiển thị ở mục nào?"
     }
   ]
 }

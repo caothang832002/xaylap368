@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0010",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)",
+  "noiDung": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:33:43.798Z",
+  "hanTraLoi": "2026-12-19T07:33:00.000Z",
+  "hanSua": "2026-12-30T07:33:00.000Z",
+  "tep": [
+    {
+      "ten": "1797473180206_8705785122170034727_g531958728530072983_f81c9b3c7c86f284a929aabba8439234.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 48895,
+      "tep": "tep/178702be-1797473180206_8705785122170034727_g531958728530072983_f81c9b3c7c86f284a929aabba8439234.jpg"
+    },
+    {
+      "ten": "1797473180250_8705785122170034727_g531958728530072983_14b48274ed5cf896b0f4dc2dda2dff39.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 136655,
+      "tep": "tep/ccd46e1c-1797473180250_8705785122170034727_g531958728530072983_14b48274ed5cf896b0f4dc2dda2dff39.jpg"
+    }
+  ],
+  "tin": []
+}

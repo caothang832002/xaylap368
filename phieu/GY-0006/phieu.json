@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0006",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng",
+  "noiDung": "[Lỗi bảo mật / Phân quyền API — Bài 3, bước 3]- Thủ kho bị lộ đơn giá hợp đồng\r\n•\tTài khoản: thukho.na01.gialap (Đặng Minh Tùng — Thủ kho)\r\n•\tThao tác: Vào GLC-NA-01 → Vật tư, kho → Nhập, xuất (mở F12 → Network → lọc boq).\r\n•\tHiện trạng: Giao diện đã ẩn cột giá, nhưng API GET /api/hop-dong/56cbe091-61b9-4cda-ab88-49bb6bf77d68/boq vẫn trả về đầy đủ cả unitPrice (2560000) và amount (67906560) cho vai Thủ kho (như ảnh đính kèm).\r\n•\tĐề xuất: Lọc bỏ trường unitPrice và amount ở tầng backend đối với vai trò không có quyền xem giá.",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:28:49.222Z",
+  "hanTraLoi": "2026-12-19T07:28:00.000Z",
+  "hanSua": "2026-12-30T07:28:00.000Z",
+  "tep": [
+    {
+      "ten": "1797410144175_2291868637295223352_g531958728530072983_2a94b94a58c6d760f5a49cfa4655247d.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 333372,
+      "tep": "tep/a9e86f57-1797410144175_2291868637295223352_g531958728530072983_2a94b94a58c6d760f5a49cfa4655247d.jpg"
+    },
+    {
+      "ten": "1797410417196_2291868637295223352_g531958728530072983_f61977d7298ff694825df324a3ad75d0.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 225419,
+      "tep": "tep/bfca7cae-1797410417196_2291868637295223352_g531958728530072983_f61977d7298ff694825df324a3ad75d0.jpg"
+    }
+  ],
+  "tin": []
+}

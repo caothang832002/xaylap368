@@ -1,0 +1,40 @@
+{
+  "ma": "GY-0012",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01",
+  "noiDung": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01\r\n•\tTài khoản: tgd.cty.gialap (Ngô Hữu Quý — Ban giám đốc)\r\n•\tThao tác: Chọn dự án GL-CAU-01 → vào Ảnh 360 → mở thẻ Ghim lỗi & khắc phục.\r\n•\tHiện trạng: Khung Ghim lỗi & tạo phiếu khắc phục bị khóa và báo \"Bạn chỉ có quyền xem ghim lỗi trên ảnh 360 ở dự án này. Cần quyền mở tồn tại hiện trường để tạo ghim mới.\"",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:35:21.540Z",
+  "hanTraLoi": "2026-12-19T07:35:00.000Z",
+  "hanSua": "2026-12-30T07:35:00.000Z",
+  "tep": [
+    {
+      "ten": "1797477651647_2291868637295223352_g531958728530072983_1478fc0b13228cb14101fa5d5956385a.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 489994,
+      "tep": "tep/3903ad89-1797477651647_2291868637295223352_g531958728530072983_1478fc0b13228cb14101fa5d5956385a.jpg"
+    }
+  ],
+  "tin": []
+}

@@ -1,0 +1,33 @@
+{
+  "ma": "GY-0004",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Test 1: Acc giám đốc",
+  "noiDung": "Test 1: Acc giám đốc\r\n- Mục phải thu quá hạn không xuất ra bảng công nợ\r\n- Phát sinh chờ chấp thuận không tìm thấy tên này trên web -> thấy có mục cần xử lý có phải hay không? \r\n- Ấn mở một việc trong danh sách \" Việc cần xử lý\" của mục Điều hành không thể quay lại trang điều hành mà phải ấn lại từ đầu => mất thời gian, thiếu tính liên tục. \r\n- Mục gán người theo vai trò dự án nên hiểu như thế nào? là giao quyền cho người có chức năng hay thông tin gì khác? Khi ấn vào ra nhật ký truy cập có đúng không? \r\n- Mẫu Nhật ký và thành phần kí nghiệm thu báo không có quyền, test tài khoản giám độc không có quyền vậy quyền này thuộc về ai? \r\n\r\nTest 2: Test trên CAU - 01, Không có NA - 01 \r\nTest tài khoản kế toán\r\n- \"Nhật ký\" được nhắc đến trong tài liệu là mục nào? có phải nhật kí thi công không? Không hiện nhật ký các ngày trước.\r\n- Lập nhật kí hôm nay tại mục lệnh dừng, ấn vào báo không có quyền.\r\nTest chỉ huy trưởng\r\n- Mục chờ tôi duyệt không có thông tin\r\n\r\nTest 3: Test trên CAU - 01, Không có NA - 01\r\n- Không test được tài khoản thủ kho do không có tài khoản giả lập\r\n- Không có dự án NA - 04 để test chức năng\r\n\r\nTest 4: Test trên CAU - 01, Không có NA - 01 \r\n- Không tìm được mục thanh toán ra kết quả như mong muốn\r\n- Không tìm được thẻ tổng hợp\r\n- Tài khoản Gdda.gialap -kỳ chờ duyệt không tìm thấy? có phải mục chờ tôi duyệt hay không? => không hẹn như bảng kết quả.\r\n- Ketoan.tonghop.gialap không có thông tin, không rõ nên test chức năng trên ketoan.gialap hay ktt.gialap. Thực tế test trên cả 2 tk đã đưa đều không được kết quả theo hướng dẫn",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:27:09.957Z",
+  "hanTraLoi": "2026-12-19T07:27:00.000Z",
+  "hanSua": "2026-12-30T07:27:00.000Z",
+  "tep": [],
+  "tin": []
+}

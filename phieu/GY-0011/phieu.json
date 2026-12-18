@@ -1,0 +1,46 @@
+{
+  "ma": "GY-0011",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh",
+  "noiDung": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "hom-nay",
+    "duongDan": "https://368.bonben.us/#/hom-nay",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:34:30.620Z",
+  "hanTraLoi": "2026-12-19T07:34:00.000Z",
+  "hanSua": "2026-12-30T07:34:00.000Z",
+  "tep": [
+    {
+      "ten": "1797474433928_8705785122170034727_g531958728530072983_ab21903ca800b8debcd70f5efba7d3e0.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 185805,
+      "tep": "tep/5067827f-1797474433928_8705785122170034727_g531958728530072983_ab21903ca800b8debcd70f5efba7d3e0.jpg"
+    },
+    {
+      "ten": "1797474433974_8705785122170034727_g531958728530072983_ac0cd7ad71bd99647342d1e71c90ce35.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 25176,
+      "tep": "tep/6ac01e82-1797474433974_8705785122170034727_g531958728530072983_ac0cd7ad71bd99647342d1e71c90ce35.jpg"
+    }
+  ],
+  "tin": []
+}
