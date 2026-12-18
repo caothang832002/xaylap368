@@ -29,6 +29,7 @@ import { changeStates, loadProjectChanges } from './fake-company-changes.js';
 import { loadProjectFieldwork } from './fake-company-fieldwork.js';
 import { cameraProjects, loadProjectCamera } from './fake-company-camera.js';
 import { loadProjectMaterialLots, type LotSource } from './fake-company-materials.js';
+import { GD25B_UNIT, missingExternalAccounts, openSupplierRfq } from './fake-company-gd25b.js';
 import { loadOtherCosts, loadClosedSubcontractMoney, loadProjectMoney, loadSubcontractMoney, type MoneyActors } from './fake-company-money.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -136,7 +137,7 @@ export const PROJECT_UNIT_PREFIXES = [
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'bo-sung-gd25b:' /* GD-25b */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -200,6 +201,9 @@ export function companyUnits(data: Json): string[] {
     ...cameraProjects(data).map((p: Json) => `camera:${p.ma}`),
     // GD-22b: mô hình BIM, ghim lỗi trên ảnh 360 mặc định, hồ sơ hoàn thành của dự án có phần tiền (sau ảnh GL-8b). Nối sau cùng.
     ...moneyProjects(data).map((p: Json) => `ho-so-ky-thuat:${p.ma}`),
+    // GD-25b: tài khoản ngoài thêm vào tệp sau khi máy đã nạp dự án, yêu cầu báo giá đang nhận cho nhà cung cấp (fake-company-gd25b.ts).
+    // Đặt trước phần năng lực để phần năng lực vẫn là phần cuối như bài kiểm thử GD-22c; máy đã nạp xong vẫn nạp phần này ở lượt sau.
+    GD25B_UNIT,
     // GD-22c: kho hồ sơ năng lực, trạm trộn thứ hai cấp bê tông và chuyến xe cho các dự án Nghệ An. Nối sau cùng.
     ...capabilityUnits(data),
   ];
@@ -442,6 +446,7 @@ class CompanyContext {
     else if (unit.startsWith('cong-truong:')) return this.siteOps(unit.slice('cong-truong:'.length));
     else if (unit.startsWith('van-phong:')) return this.office(unit.slice('van-phong:'.length));
     else if (unit.startsWith('nang-luc:')) return this.capability(unit.slice('nang-luc:'.length));
+    else if (unit === GD25B_UNIT) return this.gd25bTopUp();
     else if (unit.startsWith('tai-chinh:')) return this.finance(unit.slice('tai-chinh:'.length));
     else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
     else if (unit.startsWith('ho-so-ky-thuat:')) return this.techDocs(unit.slice('ho-so-ky-thuat:'.length));
@@ -2316,6 +2321,47 @@ class CompanyContext {
         }
       }
     }
+  }
+
+  /**
+   * GD-25b (góp ý GY-0005): tài khoản ngoài có trong tệp mà chưa có thì mời theo cơ chế tài khoản ngoài; nhà cung cấp có tài khoản ngoài
+   * thì có một yêu cầu báo giá đang nhận ở dự án được mời — xem `fake-company-gd25b.ts`. Không đổi, không xóa gì đã có; chạy lại không
+   * tạo trùng (tài khoản đã có thì bỏ qua, yêu cầu báo giá GD-25b đã có thì bỏ qua).
+   */
+  private async gd25bTopUp(): Promise<'XONG'> {
+    const rows = (await this.call(this.admin, 'GET', '/nguoi-dung')) as { id: string; username: string }[];
+    const projects = new Map(((await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string }[]).map((x) => [x.code, x.id]));
+    const partners = await this.partnerMap();
+    const projectIdOf = (code: string) => projects.get(`${code}${this.sfx}`);
+    const plans = missingExternalAccounts(this.data.nguoiDung, new Set(rows.map((r) => r.username)), projectIdOf, (u) => this.username(u), (key) => partners.get(key));
+    for (const plan of plans) {
+      await this.call(this.admin, 'POST', '/tai-khoan-ngoai', { ...plan, matKhau: this.opts.password });
+      this.opts.log?.(`GD-25b: đã tạo tài khoản ngoài ${plan.tenDangNhap} (${plan.vaiTro}).`);
+    }
+    this.userIds = null;
+    const today = isoDay(this.opts.today);
+    const ids = new Map(((await this.call(this.admin, 'GET', '/vat-tu?tatCa=1')) as { id: string; ma: string }[]).map((r) => [r.ma, r.id]));
+    for (const u of this.data.nguoiDung.filter((x: Json) => x.taiKhoanNgoai && x.vaiTro === 'NHA_CUNG_CAP' && x.doiTac)) {
+      const partner = this.data.doiTac.find((x: Json) => x.khoa === u.doiTac);
+      const supplierId = partners.get(u.doiTac);
+      const trade = PROCUREMENT_TRADES.find((tr) => tr.nhaCungCap.some((k) => String(partner?.ten ?? '').includes(k)));
+      if (!partner || !supplierId || !trade) continue;
+      const materials = (this.data.vatTu as Json[]).filter((m) => trade.nhom.includes(m.nhom)).slice(0, 2)
+        .map((m, i) => ({ id: ids.get(`${m.ma}${this.sfx}`), soLuong: trade.soLuong[i] ?? trade.soLuong[0]!, gia: BigInt(PRICE_OF_GROUP[m.nhom] ?? 100_000) }))
+        .filter((m): m is { id: string; soLuong: string; gia: bigint } => Boolean(m.id));
+      if (!materials.length) continue;
+      for (const code of u.duAn as string[]) {
+        const projectId = projectIdOf(code);
+        if (!projectId) continue;
+        const made = await openSupplierRfq(this.api, {
+          manager: await this.token(this.username(this.actor('CHI_HUY_TRUONG', code))),
+          director: await this.token(this.username(this.actor('GIAM_DOC_DU_AN', code))),
+          purchasing: await this.token(this.username(this.actor('PHONG_VAT_TU', code))),
+        }, { code, projectId, supplierId, today, materials, addDays });
+        if (made) this.opts.log?.(`GD-25b: đã lập yêu cầu báo giá đang nhận ở ${code} cho ${u.tenDangNhap}.`);
+      }
+    }
+    return 'XONG';
   }
 
   /** Dự án có kỹ thuật hiện trường mà chưa có nhật ký thì nạp nhật ký theo ca (như GL-4), rồi thẻ chấm công – ca máy (như GL-4c) nếu chưa có. */

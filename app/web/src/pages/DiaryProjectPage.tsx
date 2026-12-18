@@ -100,6 +100,9 @@ export function MyDiaries({ projectId, queue, canWrite = true }: { projectId: st
   const shifts = useShifts();
   const drafts = useDrafts(queue, ownerId).filter((d) => d.duAnId === projectId);
   const mine = useLoad(() => cachedGet<DiaryRow[]>(`/du-an/${projectId}/nhat-ky?cuaToi=true`), [projectId]);
+  // GD-25b (góp ý GY-0003): người không có quyền lập nhật ký (kế toán, giám đốc…) không thấy nút "Lập nhật ký hôm nay", nên lời nhắc
+  // không bảo bấm nút đó mà chỉ sang thẻ Lịch, nơi xem nhật ký mọi người đã gửi.
+  const mayWrite = usePermission('NHAT_KY_LAP', projectId);
   const [lastSync, setLastSync] = useState<string | null>(null);
 
   const report = (outcomes: SyncOutcome[]) => {
@@ -458,6 +461,8 @@ export function StopOrders({ projectId }: { projectId: string }) {
   const status = useLoad(() => api.get<WbsStatus>(`/du-an/${projectId}/hang-muc/trang-thai-thi-cong`), [projectId]);
   const wbs = useLoad(() => api.get<WbsNode[]>(`/du-an/${projectId}/hang-muc`), [projectId]);
   const canEdit = usePermission('LENH_DUNG_SUA', projectId);
+  // GD-25b (góp ý GY-0004): nút "Lập nhật ký hôm nay" chỉ hiện với người được lập nhật ký; lời nhắc chỉ nói "form phía trên" khi có form.
+  const mayWriteDiary = usePermission('NHAT_KY_LAP', projectId);
   const nodes = flattenWbs(wbs.data ?? []);
   const nameOf = (id: string | null) => (id === null ? 'Toàn dự án' : (nodes.find((n) => n.id === id)?.name ?? 'Hạng mục'));
   const reload = () => {
@@ -528,7 +533,11 @@ export function StopOrders({ projectId }: { projectId: string }) {
       <Status state={orders}>
         {(rows) =>
           rows.length === 0 ? (
-            <EmptyState title="Chưa có lệnh dừng thi công nào." hint="Lệnh dừng xuất hiện khi nhật ký có sự việc an toàn mức nặng, hoặc khi bạn lập lệnh ở form phía trên." action={<ButtonLink href={href(`du-an/${projectId}/nhat-ky/lap`)}>Lập nhật ký hôm nay</ButtonLink>} />
+            <EmptyState
+              title="Chưa có lệnh dừng thi công nào."
+              hint={canEdit ? 'Lệnh dừng xuất hiện khi nhật ký có sự việc an toàn mức nặng, hoặc khi bạn lập lệnh ở form phía trên.' : 'Lệnh dừng xuất hiện khi nhật ký có sự việc an toàn mức nặng, hoặc khi người có quyền lập lệnh dừng.'}
+              action={mayWriteDiary ? <ButtonLink href={href(`du-an/${projectId}/nhat-ky/lap`)}>Lập nhật ký hôm nay</ButtonLink> : undefined}
+            />
           ) : (
             <ul className="ui-ds-the" aria-label="Các lệnh dừng">
               {rows.map((o) => (

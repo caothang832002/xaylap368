@@ -16,6 +16,7 @@
 //   mới có hai báo giá, hạn nhận ba ngày nữa.
 // Số lượng nhỏ để giá trị đơn mua dưới hạn mức duyệt một cấp. Đơn giá, điểm đánh giá là số giả.
 import type { ApiClient } from './fake-data-loader.js';
+import { GD25B_REQUISITION_NOTE } from './fake-company-gd25b.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -30,7 +31,8 @@ export interface ProcurementTrade {
 }
 
 /** Ghi chú của các đề xuất vật tư GL-8a (bài kiểm thử phần GL-4d dùng để tách đề xuất của GL-8a ra). */
-export const PROCUREMENT_REQUISITION_NOTES = ['Đề xuất vật tư cho đợt thi công hai tuần tới (giả lập)', 'Đề xuất bổ sung cho tháng tới (giả lập)'] as const;
+/** GD-25b: thêm ghi chú đề xuất của yêu cầu báo giá đang nhận cho cổng nhà cung cấp (fake-company-gd25b.ts) — cũng thuộc đường hỏi giá. */
+export const PROCUREMENT_REQUISITION_NOTES = ['Đề xuất vật tư cho đợt thi công hai tuần tới (giả lập)', 'Đề xuất bổ sung cho tháng tới (giả lập)', GD25B_REQUISITION_NOTE] as const;
 
 /** Bốn ngành hàng; dự án thứ i dùng ngành i % 4. */
 export const PROCUREMENT_TRADES: ProcurementTrade[] = [
