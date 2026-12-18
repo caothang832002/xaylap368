@@ -1,9 +1,8 @@
 {
-  "xuatLuc": "2026-12-18T08:56:05.085Z",
+  "xuatLuc": "2026-12-18T09:11:05.205Z",
   "soPhieu": 15,
   "canTraLoi": [
-    "GY-0005",
-    "GY-0007"
+    "GY-0005"
   ],
   "phieu": [
     {
@@ -44,7 +43,7 @@
     },
     {
       "ma": "GY-0007",
-      "trangThai": "MOI",
+      "trangThai": "DANG_XU_LY",
       "loai": "LOI",
       "tieuDe": "Lỗi test- cụ thể check video"
     },

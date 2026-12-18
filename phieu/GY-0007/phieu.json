@@ -1,10 +1,10 @@
 {
   "ma": "GY-0007",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Lỗi test- cụ thể check video",
   "noiDung": "Lỗi test- cụ thể check video",
-  "trangThai": "MOI",
+  "trangThai": "DANG_XU_LY",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -60,5 +60,14 @@
       "tep": "tep/aa5160a2-1797412522702_8716756741837910798_g531958728530072983.mp4"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-18T09:11:04.167Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Anh đã xem hình trong cả 5 video. Có một lỗi thật, và hai chỗ cần làm khác đi một chút.\n\n1. Lỗi \"Không tìm thấy dự án\" (Bài 2 với kt.na01, Bài 3 với thukho.na01): khi đăng xuất rồi đăng nhập tài khoản khác, trang vẫn giữ dự án của tài khoản trước nên mục nào cũng báo lỗi. Chỗ này đang được sửa. Trong lúc chờ, các em làm như sau:\n   1) Đăng nhập tài khoản mới.\n   2) Bấm mục \"Dự án\" ở menu trái.\n   3) Bấm vào GLC-NA-01 trong danh sách, rồi mới mở \"Nhật ký\" hoặc \"Vật tư, kho\".\n\n2. Bài 4 (thanh toán): các em đã vào đúng trang. Thẻ \"Tổng hợp\" nằm bên trong từng kỳ: bấm vào \"Kỳ 3\" (trạng thái Đã gửi) trong bảng, rồi bấm thẻ \"Tổng hợp\".\n\n3. Bài 1 (giám đốc): ô phải thu quá hạn mở ra trang nhắc hạn và nút \"Làm bước này\" dẫn sai chỗ là đúng như các em báo. Hai chỗ này đã ghi nhận để sửa theo phiếu GY-0004.\n\nSửa xong mục 1 sẽ báo lại ngay ở phiếu này.",
+      "tep": []
+    }
+  ]
 }
