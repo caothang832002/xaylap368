@@ -74,7 +74,9 @@ describe('GL-3: các phần nạp của bộ công ty giả lập', () => {
     const late = lateUnits(units);
     expect(units).toHaveLength(after + closedSubs.length + 2 + late.length);
     const codes = new Set(data.duAn.map((p: Json) => p.ma));
-    expect(late.every((u) => u.endsWith(':cong-ty') || codes.has(u.slice(u.indexOf(':') + 1)))).toBe(true);
+    const external = data.nguoiDung.filter((u: Json) => u.taiKhoanNgoai).map((u: Json) => `tai-khoan-ngoai:${u.tenDangNhap}`); // GY-0005
+    expect(late.slice(-external.length)).toEqual(external);
+    expect(late.slice(0, -external.length).every((u) => u.endsWith(':cong-ty') || codes.has(u.slice(u.indexOf(':') + 1)))).toBe(true);
     expect(late.filter((u) => u.startsWith('mua-hang:'))).toEqual(supplierProjects(data).map((p: Json) => `mua-hang:${p.ma}`));
     expect(tradeName('BE_TONG')).toBe('Thợ bê tông');
   });

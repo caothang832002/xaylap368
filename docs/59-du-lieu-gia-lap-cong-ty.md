@@ -50,3 +50,4 @@ Số liệu tiền phải **khớp nhau** giữa các màn hình: nghiệm thu, 
   - chạy lại không nhân đôi;
   - các con số tổng ở tổng quan lãnh đạo khớp với tổng tính từ tệp.
 - Cập nhật `data/gia-lap/README.md` (mục mới "Công ty giả lập") và danh sách tài khoản trình diễn theo vai trò trong `docs/50-mot-ngay-lam-viec.md`. Mật khẩu vẫn lấy từ `SEED_PASSWORD`, không ghi mật khẩu vào kho.
+- **GY-0005 (18/12/2026):** mỗi tài khoản ngoài của tệp có một phần nạp riêng nối sau cùng (`tai-khoan-ngoai:<tên đăng nhập>`). Máy đã nạp dự án từ trước khi tệp có thêm tài khoản (ví dụ `nhacungcap.na01.gialap`) thì lần nạp tới mời tài khoản còn thiếu bằng API mời; tài khoản đã có giữ nguyên.

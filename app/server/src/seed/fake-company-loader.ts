@@ -136,7 +136,7 @@ export const PROJECT_UNIT_PREFIXES = [
 ] as const;
 
 /** Tiền tố các phần nạp từ đợt GL-8 trở đi (luôn nối sau cùng). Thêm đợt mới thì thêm tiền tố vào đây. */
-export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */] as const;
+export const LATE_UNIT_PREFIXES = ['mua-hang:', 'anh:', 'cong-truong:', 'van-phong:', 'tai-chinh:', 'cong-tac:' /* GD-22a */, 'camera:' /* GD-22d */, 'ho-so-ky-thuat:' /* GD-22b */, 'nang-luc:' /* GD-22c */, 'tai-khoan-ngoai:' /* GY-0005 */] as const;
 
 /**
  * Các phần nạp từ đợt GL-8 trở đi. Bài kiểm thử dùng hàm này thay cho danh sách viết cứng, để thêm đợt dữ liệu mới không phải sửa lại
@@ -202,7 +202,16 @@ export function companyUnits(data: Json): string[] {
     ...moneyProjects(data).map((p: Json) => `ho-so-ky-thuat:${p.ma}`),
     // GD-22c: kho hồ sơ năng lực, trạm trộn thứ hai cấp bê tông và chuyến xe cho các dự án Nghệ An. Nối sau cùng.
     ...capabilityUnits(data),
+    // GY-0005: tài khoản ngoài thêm vào tệp sau khi máy đã nạp dự án của tài khoản đó (ví dụ nhà cung cấp ở M8-10). Mỗi tài khoản một
+    // phần, để tài khoản thêm về sau tự có phần mới. Máy nạp mới thì không còn gì để làm. Nối sau cùng.
+    ...externalAccountsOf(data).map((u: Json) => `tai-khoan-ngoai:${u.tenDangNhap}`),
   ];
+}
+
+/** GY-0005: tài khoản ngoài của bộ dữ liệu có dự án nằm trong bộ (bài kiểm thử nạp một phần dự án thì bỏ tài khoản của dự án khác). */
+export function externalAccountsOf(data: Json): Json[] {
+  const codes = new Set((data.duAn ?? []).map((p: Json) => p.ma));
+  return (data.nguoiDung ?? []).filter((u: Json) => u.taiKhoanNgoai && (u.duAn ?? []).some((c: string) => codes.has(c)));
 }
 
 /**
@@ -446,6 +455,7 @@ class CompanyContext {
     else if (unit.startsWith('camera:')) return this.projectCamera(unit.slice('camera:'.length));
     else if (unit.startsWith('ho-so-ky-thuat:')) return this.techDocs(unit.slice('ho-so-ky-thuat:'.length));
     else if (unit.startsWith('cong-tac:')) return this.collab(unit.slice('cong-tac:'.length));
+    else if (unit.startsWith('tai-khoan-ngoai:')) await this.missingExternalAccount(unit.slice('tai-khoan-ngoai:'.length));
     else throw new Error(`Không biết phần nạp "${unit}".`);
     return 'XONG';
   }
@@ -746,8 +756,7 @@ class CompanyContext {
       if (u.taiKhoanNgoai) {
         const username = this.username(u);
         if (users.has(username)) continue;
-        const created = await this.call(this.admin, 'POST', '/tai-khoan-ngoai', { tenDangNhap: username, hoTen: u.hoTen, matKhau: this.opts.password, vaiTro: u.vaiTro, duAnId: projectId, doiTacId: u.doiTac ? await this.partner(u.doiTac) : null });
-        users.set(username, created.id);
+        users.set(username, await this.inviteExternal(u, projectId));
       } else {
         const id = users.get(this.username(u));
         if (!id) throw new Error(`Tài khoản ${this.username(u)} chưa có (phần khung:nguoi-dung chưa nạp).`);
@@ -2291,6 +2300,28 @@ class CompanyContext {
         this.opts.log?.(`Không nối tài khoản vào nhân viên ${x.employeeId}: ${String(e).slice(0, 200)}`);
       }
     }
+  }
+
+  /** Mời một tài khoản ngoài vào dự án bằng đúng API mời (vai trò, đối tác ghi trong tệp). Trả về mã người dùng. */
+  private async inviteExternal(u: Json, projectId: string): Promise<string> {
+    const created = await this.call(this.admin, 'POST', '/tai-khoan-ngoai', { tenDangNhap: this.username(u), hoTen: u.hoTen, matKhau: this.opts.password, vaiTro: u.vaiTro, duAnId: projectId, doiTacId: u.doiTac ? await this.partner(u.doiTac) : null });
+    return created.id;
+  }
+
+  /**
+   * GY-0005 (phiếu góp ý 18/12/2026): tài khoản ngoài có trong tệp mà cơ sở dữ liệu chưa có thì mời vào dự án của tài khoản đó. Tài
+   * khoản đã có thì giữ nguyên (không đổi mật khẩu, vai trò, đối tác, hạn dùng), nên chạy lại không tạo trùng.
+   */
+  private async missingExternalAccount(name: string): Promise<void> {
+    const u = externalAccountsOf(this.data).find((x: Json) => x.tenDangNhap === name);
+    if (!u) throw new Error(`Bộ dữ liệu giả lập không có tài khoản ngoài ${name}.`);
+    if ((await this.userMap()).has(this.username(u))) return;
+    const projects = new Map(((await this.call(this.admin, 'GET', '/du-an')) as { id: string; code: string }[]).map((x) => [x.code, x.id]));
+    const code = (u.duAn as string[]).find((c) => projects.has(`${c}${this.sfx}`));
+    if (!code) throw new Error(`Tài khoản ngoài ${this.username(u)}: dự án ${u.duAn.join(', ')} chưa có trong cơ sở dữ liệu.`);
+    const id = await this.inviteExternal(u, projects.get(`${code}${this.sfx}`)!);
+    this.userIds?.set(this.username(u), id);
+    this.opts.log?.(`Đã mời tài khoản ngoài ${this.username(u)} vào dự án ${code}.`);
   }
 
   /**
