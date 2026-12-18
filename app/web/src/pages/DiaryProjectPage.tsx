@@ -9,6 +9,7 @@ import { api } from '../api';
 import { ActionButton, Badge, Field, Status, useLoad, usePermission, Warnings } from '../components/common';
 import { Breadcrumb, Button, ButtonLink, Card, Collapsible, EmptyState, Notice, PageHeader, StatusBadge, Table, Tabs, TextArea, type Tone } from '../components/ui';
 import { cachedGet, loadMe } from '../diary/cache';
+import { DiaryTemplateTab } from '../diary/TemplateTab';
 import { flattenWbs, todayVietnam, type WbsNode } from '../diary/model';
 import { loadProjectHeader } from '../external/model';
 import { diaryQueue, needsAttention, OTHER_ACCOUNT_TEXT, startAutoSync, type DiaryDraft, type DiaryQueue, type SyncOutcome } from '../diary/queue';
@@ -44,7 +45,9 @@ export function DiaryProjectPage({ projectId, tab: requestedTab, queue = diaryQu
   const project = useLoad(() => (external ? loadProjectHeader(projectId, true) : cachedGet<{ code: string; name: string }>(`/du-an/${projectId}`)), [projectId, external]);
   const mayWrite = usePermission('NHAT_KY_LAP', projectId);
   const canWrite = mayWrite && !external;
-  const tabs = external ? EXTERNAL_TABS : TABS;
+  // GY-0004: thẻ Mẫu nhật ký chỉ hiện với người sửa được mẫu (hoặc đang mở thẳng thẻ đó).
+  const editsTemplate = usePermission('NHAT_KY_MAU_SUA', projectId);
+  const tabs: [string, string][] = external ? EXTERNAL_TABS : editsTemplate || requestedTab === 'mau' ? [...TABS, ['mau', 'Mẫu nhật ký']] : TABS;
   const tab = external ? 'lich' : requestedTab;
   return (
     <section>
@@ -69,6 +72,7 @@ export function DiaryProjectPage({ projectId, tab: requestedTab, queue = diaryQu
       {tab === 'lich' && <DiaryCalendar projectId={projectId} external={external} />}
       {tab === 'luy-ke' && <CumulativeView projectId={projectId} />}
       {tab === 'lenh-dung' && <StopOrders projectId={projectId} />}
+      {tab === 'mau' && <DiaryTemplateTab projectId={projectId} />}
     </section>
   );
 }

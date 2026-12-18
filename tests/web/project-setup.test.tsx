@@ -9,7 +9,8 @@ beforeEach(() => setToken('tok'));
 afterEach(() => vi.unstubAllGlobals());
 
 const PROJECT = {
-  '/api/toi': { vaiTro: [] },
+  // GY-0004: nút "Làm bước này" chỉ hiện với người có quyền làm bước đó.
+  '/api/toi': { vaiTro: [{ vaiTro: 'GIAM_DOC_DU_AN', duAnId: 'p1', quyen: ['TIEN_DO_SUA'] }] },
   '/api/du-an/p1': { id: 'p1', code: 'DA-GL-01', name: 'Dự án cầu giả lập', location: 'Tỉnh giả lập', fundingSource: null, workGrade: null, investor: null, pmu: null, supervisor: null, investmentDecisionDate: null, bidPackages: [] },
   '/api/du-an/p1/hop-dong': [],
   '/api/du-an/p1/nhan-su': [],
@@ -47,7 +48,7 @@ describe('M26-3: khối khởi tạo trên trang dự án', () => {
     expect(screen.getByText('0/1 bước')).toBeInTheDocument();
     expect(screen.getByText('Chưa')).toBeInTheDocument();
     expect(screen.getByText('Tiến độ đang dùng')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Làm bước này' })).toHaveAttribute('href', '#/du-an/p1/tien-do');
+    expect(await screen.findByRole('link', { name: 'Làm bước này' })).toHaveAttribute('href', '#/du-an/p1/tien-do');
     expect(screen.getByText('Người theo dõi nhận nhắc tóm tắt, không được thêm quyền xem dự án.')).toBeInTheDocument();
     expect(screen.queryByText('Đã khởi tạo xong')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Không áp dụng' }));
@@ -66,7 +67,7 @@ describe('M26-3: khối khởi tạo trên trang dự án', () => {
     const summary = await screen.findByText('Đã khởi tạo xong');
     const box = summary.closest('details');
     expect(box).toHaveProperty('open', false);
-    const link = screen.getByRole('link', { name: 'Làm bước này' });
+    const link = await screen.findByRole('link', { name: 'Làm bước này' });
     expect(box).toContainElement(link);
     expect(link).toHaveAttribute('href', '#/du-an/p1/tien-do');
     fireEvent.click(summary);

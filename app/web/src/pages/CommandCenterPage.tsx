@@ -10,7 +10,7 @@
 // GD-11 (docs/60 mục 15.7): bốn ô số đầu trang là hàng chỉ số chính dùng chung (HeadlineRow); hai ô số việc vẫn chỉ hiện trên máy tính.
 // Mọi con số do máy chủ tính và che. Nút chỉ ẩn bớt; máy chủ vẫn quyết. Dùng bộ thành phần components/ui.
 import { CalendarX2, CircleAlert, TrendingUp, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { api } from '../api';
 import { ActionButton, Status, useLoad } from '../components/common';
 import {
@@ -22,6 +22,7 @@ import {
   delayText, dueText, forecastDateText, HIDDEN, levelText, levelTone, moneyOrNull, moneyText, overrunText, projectQuery, scheduleInputsText, schedulePath,
   tomorrowVn, trendSeries, type AttentionList, type AttentionView, type CostRow, type ForecastView, type ScheduleRow, type TrendView,
 } from '../command/model';
+import { attentionElementId, clearReturnPoint, readReturnPoint, saveReturnPoint, scrollToAttention } from '../command/return-point';
 import { sourcePath } from '../reminders/model';
 import { href } from '../router';
 import { AssistantButton } from '../assistant/AssistantShell';
@@ -57,12 +58,17 @@ function HideDialog({ item, onClose, onDone }: { item: AttentionView; onClose: (
   );
 }
 
-function AttentionCard({ item, projectName, onChanged, onHide }: { item: AttentionView; projectName: (id: string | null) => string; onChanged: () => void; onHide: () => void }) {
+function AttentionCard({ item, projectName, onChanged, onHide, onLeave }: { item: AttentionView; projectName: (id: string | null) => string; onChanged: () => void; onHide: () => void; onLeave: () => void }) {
   const open = sourcePath(item.loai, item.nguonId, item.duAnId, item.khoaNhac);
   const money = moneyOrNull(item.soTien);
   const setState = (trangThai: 'DA_XEM' | 'BO_DANH_DAU') => api.put('/dieu-hanh/viec-can-xu-ly/trang-thai', { khoa: item.khoa, trangThai });
+  // GY-0004: rời trang qua một nút của việc thì ghi nhớ chỗ đang xem. Mở sang thẻ trình duyệt mới thì trang này không đổi nên không ghi.
+  const remember = (e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof Element) || !e.target.closest('a')) return;
+    onLeave();
+  };
   return (
-    <li className="ui-the ui-the-gon" aria-label={`${levelText(item.muc)}: ${item.tieuDe}`}>
+    <li id={attentionElementId(item.khoa)} tabIndex={-1} onClick={remember} className="ui-the ui-the-gon" aria-label={`${levelText(item.muc)}: ${item.tieuDe}`}>
       <span>
         <StatusBadge tone={levelTone(item.muc)}>{levelText(item.muc)}</StatusBadge> <StatusBadge tone="nhap">{item.tenLoai}</StatusBadge>{' '}
         {item.daXem && <StatusBadge tone="nhap">Đã xem</StatusBadge>}{' '}
@@ -97,10 +103,18 @@ function AttentionCard({ item, projectName, onChanged, onHide }: { item: Attenti
 /** Số việc hiện sẵn ở khối "Việc cần xử lý" (độ dài danh sách trên màn hình, không phải ngưỡng nghiệp vụ). */
 export const ATTENTION_FIRST = 10;
 
-function AttentionBlock({ list, projectName, reload }: { list: AttentionList; projectName: (id: string | null) => string; reload: () => void }) {
+function AttentionBlock({ list, projectName, reload, duAnId }: { list: AttentionList; projectName: (id: string | null) => string; reload: () => void; duAnId: string }) {
   const [hiding, setHiding] = useState<AttentionView | null>(null);
   // GD-18 (docs/60 mục 15.12): trang không kéo dài theo số việc — hiện ATTENTION_FIRST việc đầu bảng, bấm mới mở hết.
-  const [all, setAll] = useState(false);
+  // GY-0004: quay lại từ trang của một việc thì mở danh sách như lúc rời đi và cuộn tới đúng việc đó (chỉ một lần).
+  const back = useRef(readReturnPoint());
+  const [all, setAll] = useState(() => back.current !== null && (back.current.all || list.viec.findIndex((v) => v.khoa === back.current!.khoa) >= ATTENTION_FIRST));
+  useEffect(() => {
+    const point = back.current;
+    if (!point) return undefined;
+    clearReturnPoint();
+    return scrollToAttention(point.khoa);
+  }, []);
   const t = list.tongHop;
   const shown = all ? list.viec : list.viec.slice(0, ATTENTION_FIRST);
   return (
@@ -116,7 +130,7 @@ function AttentionBlock({ list, projectName, reload }: { list: AttentionList; pr
       ) : (
         <ul className="ui-ds-the" aria-label="Việc cần xử lý">
           {shown.map((item) => (
-            <AttentionCard key={item.khoa} item={item} projectName={projectName} onChanged={reload} onHide={() => setHiding(item)} />
+            <AttentionCard key={item.khoa} item={item} projectName={projectName} onChanged={reload} onHide={() => setHiding(item)} onLeave={() => saveReturnPoint({ duAnId, all, khoa: item.khoa })} />
           ))}
         </ul>
       )}
@@ -269,7 +283,7 @@ function TrendBlock({ duAnId }: { duAnId: string }) {
 }
 
 export function CommandCenterPage() {
-  const [duAnId, setDuAnId] = useState('');
+  const [duAnId, setDuAnId] = useState(() => readReturnPoint()?.duAnId ?? '');
   const query = projectQuery(duAnId);
   const projects = useLoad(() => api.get<ProjectOption[]>('/du-an'), []);
   const list = useLoad(() => api.get<AttentionList>(`/dieu-hanh/viec-can-xu-ly${query}`), [query]);
@@ -311,7 +325,7 @@ export function CommandCenterPage() {
           note={costTotal === null ? HIDDEN : ft && ft.chiPhiDo !== null ? `${ft.chiPhiDo} đỏ, ${ft.chiPhiVang ?? 0} vàng` : undefined}
         />
       </HeadlineRow>
-      <Status state={list}>{(l) => <AttentionBlock list={l} projectName={projectName} reload={list.reload} />}</Status>
+      <Status state={list}>{(l) => <AttentionBlock list={l} projectName={projectName} reload={list.reload} duAnId={duAnId} />}</Status>
       <Status state={forecast}>
         {(f) => (
           <>

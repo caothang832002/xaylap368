@@ -70,6 +70,9 @@ import { PaymentProjectPage } from './pages/PaymentListPage';
 import { PaymentPeriodPage } from './pages/PaymentPeriodPage';
 import { FieldPhotoPage } from './pages/FieldPhotoPage';
 import { OverviewPage } from './pages/OverviewPage';
+import { OverdueDebtPage } from './pages/OverdueDebtPage';
+import { BackToCommand } from './command/BackToCommand';
+import { clearReturnPoint } from './command/return-point';
 import { ProjectDetailPage, ProjectsPage } from './pages/ProjectsPage';
 import { CreateFromTemplatePage, ProjectTemplateDetailPage, ProjectTemplateListPage } from './pages/ProjectTemplatePage';
 import { DeadlinesProjectPage } from './pages/DeadlinesPage';
@@ -287,11 +290,13 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
         setSetupPending(false);
         // Danh mục lưu trong máy để dùng khi mất mạng: xóa khi đăng xuất. Nháp nhật ký chưa gửi thì giữ lại cho người lập.
         clearCachedLists();
+        clearReturnPoint();
         setMe(null);
         setLoggedIn(false);
       }}
     >
       <CallHost />
+      {!external && <BackToCommand page={route.page} />}
       {(holdLanding || waiting) && <Skeleton />}
       {blocked && (
         <Notice tone="tin" passive title="Phần này không mở cho tài khoản của bạn">
@@ -318,6 +323,7 @@ export function App({ loadHealth = fetchHealth }: { loadHealth?: typeof fetchHea
       {!holdLanding && route.page === 'hom-nay' && page && <TodayPage />}
       {route.page === 'ho-so-chung' && page && <HoSoHubPage />}
       {route.page === 'tong-quan' && page && <OverviewPage tab={route.tab} />}
+      {route.page === 'cong-no-qua-han' && page && <OverdueDebtPage />}
       {/* M22-3 (docs/55 mục 6.1): trung tâm điều hành (tài khoản ngoài bị chặn bởi `page`). */}
       {route.page === 'dieu-hanh' && page && <CommandCenterPage />}
       {/* M22-5 (docs/55 mục 6.2): trang Trợ lý (tài khoản ngoài bị chặn bởi `page`; máy chủ chặn lần nữa). */}

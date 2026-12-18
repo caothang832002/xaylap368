@@ -3,9 +3,10 @@
 // Lỗi tải thì ẩn khối, để trang chi tiết vẫn mở khi máy chủ chưa có đường dẫn này.
 import { useEffect, useState, type CSSProperties } from 'react';
 import { api } from '../api';
-import { ActionButton, errorText, useLoad } from '../components/common';
+import { ActionButton, errorText, useLoad, type Me } from '../components/common';
 import { Button, ButtonLink, Card, Collapsible, Dialog, SelectInput, StatusBadge, TextArea } from '../components/ui';
 import { formatDate } from '../format';
+import { canDoSetupStep, setupStepOwner } from '../projects/setup-step-access';
 import { href } from '../router';
 
 interface CatalogItem { ma: string; ten: string }
@@ -75,6 +76,8 @@ function SetupBlock({ projectId, data, onChange }: { projectId: string; data: Se
 
 function StepList({ projectId, data, onChange }: { projectId: string; data: SetupView; onChange: () => void }) {
   const [waiving, setWaiving] = useState<SetupStep | null>(null);
+  // GY-0004: người không làm được bước thì thấy ai phụ trách, không thấy nút dẫn tới trang báo không có quyền.
+  const me = useLoad(() => api.get<Me>('/toi').catch(() => null), []);
   return (
     <>
       <ul className="ui-ds-gon">
@@ -84,7 +87,11 @@ function StepList({ projectId, data, onChange }: { projectId: string; data: Setu
             <strong>{step.ten}</strong>
             {!step.batBuoc && <span className="ui-chu-phu"> (không bắt buộc)</span>}
             <p className="ui-chu-phu">{step.chiTiet}</p>
-            <ButtonLink href={href(step.duongDan)} variant="phu" small>Làm bước này</ButtonLink>
+            {me.loading && !me.data ? null : canDoSetupStep(me.data, step.ma, projectId) ? (
+              <ButtonLink href={href(step.duongDan)} variant="phu" small>Làm bước này</ButtonLink>
+            ) : (
+              <p className="ui-chu-phu">Người phụ trách: {setupStepOwner(step.ma)}.</p>
+            )}
             {data.duocSua && step.trangThai === 'CHUA' && (
               <Button variant="chu" small onClick={() => setWaiving(step)}>Không áp dụng</Button>
             )}

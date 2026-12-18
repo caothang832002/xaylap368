@@ -47,6 +47,7 @@ export type Route =
   | { page: 'gop-y'; view: 'cua-toi' | 'xu-ly' }
   | { page: 'chi-tiet-gop-y'; id: string }
   | { page: 'tong-quan'; tab: OverviewTab }
+  | { page: 'cong-no-qua-han' }
   | { page: 'bao-cao'; code: string | null }
   | { page: 'anh-hien-truong' }
   // KT-VT-2 (issue #53): `du-an/<mã>/hop-dong` mở trang dự án ở thẻ "Hợp đồng và gói thầu" (mục menu Hợp đồng dẫn tới đây).
@@ -425,6 +426,8 @@ export function parseRoute(hash: string): Route {
   }
   // TQ-1, TQ-5: tổng quan lãnh đạo. Bốn thẻ: tiền (mặc định), thi công, ảnh hiện trường, vật tư.
   // Issue #52 X16: địa chỉ Tổng quan có thể kèm bộ lọc `?giaiDoan=…&khuVucId=…&doiId=…` (overview/filter-url.ts).
+  // GY-0004: bảng công nợ phải thu quá hạn (từ ô "Phải thu đã quá hạn" ở Tổng quan), địa chỉ có thể kèm bộ lọc của Tổng quan.
+  if ((parts[0] ?? '').split('?')[0] === 'cong-no-qua-han') return { page: 'cong-no-qua-han' };
   if ((parts[0] ?? '').split('?')[0] === 'tong-quan') {
     const tab = parts[0]!.includes('?') ? undefined : (parts[1] ?? '').split('?')[0];
     return { page: 'tong-quan', tab: isOverviewTab(tab) ? tab : 'tien' };

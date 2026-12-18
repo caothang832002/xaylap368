@@ -91,7 +91,7 @@ export const MENU: MenuGroup[] = [
       // M22-3 (docs/55 mục 6.1): trung tâm điều hành — ngay trên Tổng quan, chỉ hiện với DIEU_HANH_XEM (máy chủ vẫn quyết); tài khoản ngoài
       // không thấy. Trên điện thoại mở từ nút "Thêm".
       { id: 'dieu-hanh', label: 'Điều hành', icon: Radar, path: () => 'dieu-hanh', pages: ['dieu-hanh'], anyPermission: ['DIEU_HANH_XEM'] },
-      { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'tong-quan', pages: ['tong-quan'] },
+      { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard, path: () => 'tong-quan', pages: ['tong-quan', 'cong-no-qua-han'] },
       { id: 'du-an', label: 'Dự án', icon: Building2, path: () => 'du-an', pages: ['du-an', 'chi-tiet-du-an', 'du-an-mau', 'chi-tiet-du-an-mau', 'tao-tu-mau'], externalRoles: EXTERNAL_ALL },
       // M8-11 (docs/58 mục G.3): trang rút gọn của nhà cung cấp — chỉ tài khoản ngoài vai trò NHA_CUNG_CAP thấy.
       { id: 'bao-gia-ncc', label: 'Báo giá', icon: Receipt, path: () => 'nha-cung-cap/bao-gia', pages: ['bao-gia-ncc'], mobile: true, externalRoles: ['NHA_CUNG_CAP'], externalOnly: true },

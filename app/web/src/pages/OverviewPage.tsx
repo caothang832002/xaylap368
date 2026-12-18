@@ -100,6 +100,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
               cash={supplement.data?.dongTien?.thucTe}
               singleProjectLink={o.duAn.length === 1 ? (key) => sourcePath(key, o.duAn[0]!.duAnId) : undefined}
               openingProjects={openingProjectCount(o.duAn)}
+              overdueQuery={overviewFilterQuery({ phase, unit: unitFilter })}
             />
             <OverviewDashboardV2
               overview={o}
@@ -111,7 +112,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
               filters={{ phase, unit: unitFilter }}
             />
             <Collapsible title="Toàn bộ chỉ số và bảng số liệu theo từng dự án">
-              <OverviewView o={o} supplement={supplement.data} />
+              <OverviewView o={o} supplement={supplement.data} overdueQuery={overviewFilterQuery({ phase, unit: unitFilter })} />
               <OverviewOutputPanel phase={phase} />
               <Status state={supplement}>{(extra) => (extra ? <MoneySupplement data={extra} /> : null)}</Status>
             </Collapsible>
@@ -127,7 +128,7 @@ export function OverviewPage({ tab = 'tien' }: { tab?: OverviewTab }) {
   );
 }
 
-function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSupplement | null }) {
+function OverviewView({ o, supplement, overdueQuery = '' }: { o: Overview; supplement?: OverviewSupplement | null; overdueQuery?: string }) {
   const t = o.tong;
   // Issue #52 ca X01: số bị ẩn ở MỌI dự án (người xem không có quyền ở dự án nào) hiện "không được xem", không hiện 0 đ;
   // thiếu quyền ở một phần dự án thì giữ ghi chú "chưa gồm N dự án bạn không được xem số này".
@@ -191,7 +192,7 @@ function OverviewView({ o, supplement }: { o: Overview; supplement?: OverviewSup
           <Kpi label="Đã nghiệm thu" value={moneyKpi('daNghiemThu368')} note={note('daNghiemThu368', 'biên bản đã ký')} icon={<ClipboardCheck />} href={href(singleProject ? sourcePath('daNghiemThu368', singleProject) : 'du-an')} />
           <Kpi label="Đã xuất hóa đơn" value={moneyKpi('daXuatHoaDon368')} note={note('daXuatHoaDon368', 'hóa đơn còn hiệu lực, gồm thuế')} icon={<ReceiptText />} href={href(singleProject ? sourcePath('daXuatHoaDon368', singleProject) : 'du-an')} />
           <Kpi label="Đã thu" value={moneyKpi('daThu368')} tone="dat" trend={cashInTrend} note={note('daThu368', allHidden('conPhaiThu368') ? undefined : `còn phải thu ${dong(t.conPhaiThu368)}`)} icon={<Banknote />} href={href(singleProject ? sourcePath('daThu368', singleProject) : 'du-an')} />
-          <Kpi label="Phải thu đã quá hạn" value={moneyKpi('phaiThuQuaHan368')} tone={v.phaiThuQuaHan368 === null ? 'nhap' : v.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} href={href(singleProject ? sourcePath('phaiThuQuaHan368', singleProject) : 'nhac-han')} />
+          <Kpi label="Phải thu đã quá hạn" value={moneyKpi('phaiThuQuaHan368')} tone={v.phaiThuQuaHan368 === null ? 'nhap' : v.phaiThuQuaHan368 === '0' ? 'dat' : 'loi'} note={note('phaiThuQuaHan368', 'theo hạn thanh toán của từng kỳ')} icon={<TriangleAlert />} href={href(singleProject ? sourcePath('phaiThuQuaHan368', singleProject) : `cong-no-qua-han${overdueQuery}`)} />
           <Kpi label="Phải trả thầu phụ đã quá hạn" value={moneyKpi('phaiTraQuaHan')} tone={v.phaiTraQuaHan === null ? 'nhap' : v.phaiTraQuaHan === '0' ? 'dat' : 'cho'} note={note('phaiTraQuaHan', allHidden('conPhaiTra') ? undefined : `còn phải trả ${dong(t.conPhaiTra)}`)} icon={<HandCoins />} href={href(singleProject ? sourcePath('phaiTraQuaHan', singleProject) : 'nhac-han')} />
           <Kpi label="Tạm ứng đã nhận chưa thu hồi" value={moneyKpi('tamUngNhanChuaThuHoi368')} tone="nhap" note="chủ đầu tư còn trừ dần vào các kỳ thanh toán" icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngNhanChuaThuHoi368', singleProject) : 'du-an')} />
           <Kpi label="Tạm ứng cho thầu phụ chưa thu hồi" value={moneyKpi('tamUngGiaoChuaThuHoi')} tone="nhap" note={note('tamUngGiaoChuaThuHoi')} icon={<Wallet />} href={href(singleProject ? sourcePath('tamUngGiaoChuaThuHoi', singleProject) : 'du-an')} />

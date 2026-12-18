@@ -117,7 +117,7 @@ export function defaultStepConfig(): StepConfig {
       step('HOP_DONG_GIAO_THAU', 'Hợp đồng giao thầu', false, 'du-an/{duAnId}'),
       step('DU_TOAN_NOI_BO', 'Dự toán nội bộ đã duyệt', true, 'du-an/{duAnId}/chi-phi'),
       step('GAN_NGUOI', 'Gán người theo vai trò dự án', true, 'quan-tri/nguoi-dung'),
-      step('MAU_NHAT_KY_VA_KY', 'Mẫu nhật ký và thành phần ký nghiệm thu', true, 'du-an/{duAnId}/nhat-ky/lap'),
+      step('MAU_NHAT_KY_VA_KY', 'Mẫu nhật ký và thành phần ký nghiệm thu', true, 'du-an/{duAnId}/nhat-ky/mau'),
     ],
   };
 }
@@ -250,7 +250,7 @@ export function checkStep(code: string, facts: CheckFacts, thresholdBp: number, 
     }
     case 'MAU_NHAT_KY_VA_KY': {
       const missing = [facts.diaryTemplateSaved ? null : 'chưa lưu mẫu nhật ký', facts.acceptanceSettingSaved ? null : 'chưa lưu thành phần ký nghiệm thu'].filter((item): item is string => !!item);
-      const duongDan = facts.diaryTemplateSaved ? `du-an/${projectId}/nghiem-thu/cau-hinh` : `du-an/${projectId}/nhat-ky/lap`;
+      const duongDan = facts.diaryTemplateSaved ? `du-an/${projectId}/nghiem-thu/cau-hinh` : `du-an/${projectId}/nhat-ky/mau`; // GY-0004: thẻ Mẫu nhật ký, không phải trang lập nhật ký
       return missing.length
         ? { dat: false, chiTiet: `Chưa chọn: ${missing.join('; ')}.`, duongDan }
         : { dat: true, chiTiet: 'Đã chọn mẫu nhật ký và thành phần ký nghiệm thu.', duongDan };

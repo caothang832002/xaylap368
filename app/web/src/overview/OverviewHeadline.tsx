@@ -69,6 +69,7 @@ export function OverviewHeadline({
   cash,
   singleProjectLink,
   openingProjects = 0,
+  overdueQuery = '',
 }: {
   /** Dòng toàn công ty máy chủ trả (kèm `soDuAnKhongCong`); phạm vi từng số được tính ở đây (Issue #52 mục 01). */
   totals: TotalsInput;
@@ -79,6 +80,8 @@ export function OverviewHeadline({
   singleProjectLink?: (key: 'giaTriHopDong368' | 'daNghiemThu368' | 'daThu368' | 'phaiThuQuaHan368') => string;
   /** M32-16e: số dự án có số đầu kỳ đã cộng vào đã nghiệm thu, đã thu, còn phải thu — ghi nguồn "số đầu kỳ" ở chú thích. */
   openingProjects?: number;
+  /** GY-0004: bộ lọc của Tổng quan (`?…`) để bảng công nợ quá hạn mở ra gồm đúng các dự án đang xem. */
+  overdueQuery?: string;
 }) {
   const fromOpening = (note: string | undefined) => (openingProjects > 0 ? `${note ? `${note} · ` : ''}gồm số đầu kỳ của ${openingProjects} dự án` : note);
   // Issue #52 mục 01: số bị ẩn ở MỌI dự án thành null ("không được xem"); thiếu một phần thì ghi "Đã cộng x/y dự án".
@@ -134,7 +137,7 @@ export function OverviewHeadline({
         note={overheadNote(totals, projectCount)}
         icon={<TriangleAlert />}
         accent={hasOverdue ? 'do' : 'cam'}
-        href={link('phaiThuQuaHan368', 'nhac-han')}
+        href={link('phaiThuQuaHan368', `cong-no-qua-han${overdueQuery}`)}
       />
     </HeadlineRow>
   );

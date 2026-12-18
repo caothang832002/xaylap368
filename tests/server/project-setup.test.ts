@@ -278,6 +278,8 @@ describe.skipIf(!hasDatabase)('M26-3, C.6 số 3: khởi tạo dự án từ d�
       expect((await api(t.app, admin).post(`/nguoi-dung/${admin.id}/vai-tro`, { vaiTro, duAnId: projectId })).status).toBe(201);
     }
     expect(step(await setup(projectId), 'GAN_NGUOI').trangThai).toBe('DAT');
+    // GY-0004: bước mẫu nhật ký dẫn tới thẻ Mẫu nhật ký, không dẫn tới trang lập nhật ký.
+    expect(step(await setup(projectId), 'MAU_NHAT_KY_VA_KY').duongDan).toBe(`du-an/${projectId}/nhat-ky/mau`);
 
     expect((await api(t.app, admin).put(`/du-an/${projectId}/nhat-ky/mau`, { truongBatBuoc: ['thoiTiet'] })).status).toBe(200);
     expect(step(await setup(projectId), 'MAU_NHAT_KY_VA_KY').trangThai).toBe('CHUA');
