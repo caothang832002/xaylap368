@@ -87,8 +87,8 @@ Bài kiểm thử: `tests/web/diary-gd25b.test.tsx`.
    (trạng thái Chờ duyệt) → Duyệt".
 8. **Thêm mục "Khối Khởi tạo dự án"** (hoặc vào Bản đồ menu): "Trang dự án có khối Khởi tạo dự án; mỗi bước do đúng vai trò làm: **Gán người
    theo vai trò dự án** — `quantri` (Quản trị → Người dùng); **Mẫu nhật ký và thành phần ký nghiệm thu** — chỉ huy trưởng
-   (`cht.na01.gialap`): lưu mẫu nhật ký, rồi đặt thành phần ký ở Nghiệm thu → thẻ Cấu hình. Giám đốc bấm 'Làm bước này' ở các bước đó sẽ
-   thấy báo không có quyền — đúng phân quyền."
+   (`cht.na01.gialap`): lưu mẫu nhật ký ở Nhật ký thi công → thẻ Mẫu nhật ký, rồi đặt thành phần ký ở Nghiệm thu → thẻ Cấu hình. Từ GY-0004b,
+   người không có quyền làm bước nào thì bước đó ghi 'Vai trò phụ trách: …' thay cho nút 'Làm bước này'."
 9. **Bài 7 phần nhà cung cấp** (bảng tài khoản, dòng Nhà cung cấp, cột Dùng cho bài): "Báo giá → mở yêu cầu báo giá đang nhận của
    GLC-NA-01 (nơi giao '…hỏi giá qua cổng nhà cung cấp') → gửi báo giá; Đơn mua → xem đơn của nhà cung cấp mình."
 10. **Cách ghi lỗi**: thêm "Ghi rõ tên đăng nhập đã dùng" (đã có cột) và "nếu tài khoản không thấy dự án trong bài, kiểm tra lại đúng tên

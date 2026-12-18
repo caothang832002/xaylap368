@@ -6,7 +6,7 @@ import type { PrismaService, ScopedPrisma } from '../prisma/prisma.service.js';
 import { normsOfVersion } from '../stock/norm-queries.js';
 import {
   catalogOf, catalogRemovalError, classifierError, type Catalog, type CheckFacts, coveredAmounts, defaultCatalog, defaultStepConfig,
-  measuredVersion, type StepConfig, stepConfigOf, SETUP_CATALOG_KEY, SETUP_STEPS_KEY, assembleSetup, type WaiverFact,
+  measuredVersion, type StepConfig, stepConfigOf, SETUP_CATALOG_KEY, SETUP_STEPS_KEY, assembleSetup, rolesWith, stepPermission, type WaiverFact,
 } from './setup.js';
 
 const PROJECT_ROLES = ['GIAM_DOC_DU_AN', 'CHI_HUY_TRUONG', 'THU_KHO'] as const;
@@ -141,8 +141,18 @@ export async function buildSetupView(prisma: PrismaService, me: UserContext, pro
       take: 1000,
     })).map((user) => ({ id: user.id, hoTen: user.fullName, tenDangNhap: user.username }))
     : null;
+  const setup = assembleSetup(config, facts, projectId, waivers);
   return {
-    ...assembleSetup(config, facts, projectId, waivers),
+    ...setup,
+    // GY-0004b: người không có quyền làm bước thì giao diện ghi vai trò phụ trách thay cho nút. API của từng bước vẫn tự kiểm quyền.
+    buoc: setup.buoc.map((step) => {
+      const need = stepPermission(step.ma, facts);
+      return {
+        ...step,
+        lamDuoc: !need || can(me, need.quyen, need.toanCongTy ? null : projectId),
+        vaiTroPhuTrach: need ? rolesWith(need.quyen) : [],
+      };
+    }),
     danhMuc: catalog,
     // GD-14b: tỉnh, thành phố của dự án (danh mục cấu hình `danhMucTinh`, CHUA-DOI-CHIEU).
     danhMucTinh: provinces.danhSach.map((item) => ({ ma: item.ma, ten: item.ten, dangDung: item.dangDung })),

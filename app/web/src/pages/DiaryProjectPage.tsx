@@ -2,6 +2,7 @@
 // - "Của tôi" (dùng trên điện thoại): nháp trong máy và trạng thái đồng bộ, nhật ký tôi đã lập.
 // - "Lịch": lịch nhật ký theo tháng của dự án. - "Lũy kế": khối lượng lũy kế theo dòng BOQ (không có đơn giá).
 // - "Lệnh dừng" (PL-08): hạng mục đang dừng thi công, điều kiện và cho thi công lại. Phần mềm chỉ hiển thị, cảnh báo.
+// - "Mẫu nhật ký" (GY-0004b, PL-01): mục bắt buộc của nhật ký dự án, cho người có quyền NHAT_KY_MAU_SUA.
 // GD-3 (docs/60 mục 3): đầu trang, thanh thẻ, thẻ, bảng, ô trống, nút của bộ thành phần chung.
 import { NotebookPen } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -16,6 +17,7 @@ import { shiftName, useShifts } from '../shifts';
 import { formatDate, formatQuantity, label } from '../format';
 import { href } from '../router';
 import { useOnline, type MeInfo } from './DiaryEditPage';
+import { DiaryTemplateView } from './DiaryTemplateView';
 
 interface DiaryRow {
   id: string;
@@ -36,6 +38,8 @@ const TABS: [string, string][] = [
   ['lenh-dung', 'Lệnh dừng'],
 ];
 
+const TEMPLATE_TAB: [string, string] = ['mau', 'Mẫu nhật ký'];
+
 // M8-8: tài khoản ngoài của bên giám sát (tư vấn giám sát, chủ đầu tư) chỉ có phần xem nhật ký nhà thầu đã gửi — máy chủ không mở
 // cho họ nháp, lũy kế, lệnh dừng, nên trang không gọi các đường dẫn đó và không hiện nút lập.
 const EXTERNAL_TABS: [string, string][] = [['lich', 'Nhật ký theo ngày']];
@@ -44,7 +48,9 @@ export function DiaryProjectPage({ projectId, tab: requestedTab, queue = diaryQu
   const project = useLoad(() => (external ? loadProjectHeader(projectId, true) : cachedGet<{ code: string; name: string }>(`/du-an/${projectId}`)), [projectId, external]);
   const mayWrite = usePermission('NHAT_KY_LAP', projectId);
   const canWrite = mayWrite && !external;
-  const tabs = external ? EXTERNAL_TABS : TABS;
+  // GY-0004b: người khác không thấy thẻ; mở thẳng đường dẫn thì chỉ xem được.
+  const mayEditTemplate = usePermission('NHAT_KY_MAU_SUA', projectId);
+  const tabs = external ? EXTERNAL_TABS : mayEditTemplate || requestedTab === 'mau' ? [...TABS, TEMPLATE_TAB] : TABS;
   const tab = external ? 'lich' : requestedTab;
   return (
     <section>
@@ -69,6 +75,7 @@ export function DiaryProjectPage({ projectId, tab: requestedTab, queue = diaryQu
       {tab === 'lich' && <DiaryCalendar projectId={projectId} external={external} />}
       {tab === 'luy-ke' && <CumulativeView projectId={projectId} />}
       {tab === 'lenh-dung' && <StopOrders projectId={projectId} />}
+      {tab === 'mau' && <DiaryTemplateView projectId={projectId} canEdit={mayEditTemplate} />}
     </section>
   );
 }
