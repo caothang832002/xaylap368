@@ -1,14 +1,14 @@
 {
   "ma": "GY-0009",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )",
   "noiDung": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "3b62d6e",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -42,5 +42,14 @@
       "tep": "tep/acde3ced-1797473662799_8705785122170034727_g531958728530072983_47f3dccd9d9799b8051796cd9695d7b3.jpg"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-18T08:11:04.286Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Lỗi này các em đã báo trên Zalo hôm 17/12, anh đã cho sửa xong và bản sửa lên demo lúc 18:30 ngày 17/12. Ảnh các em gửi kèm là ảnh chụp trước giờ đó. Phiếu này trùng với GY-0008, các em xem cách thử lại ở phiếu GY-0008 nhé.",
+      "tep": []
+    }
+  ]
 }

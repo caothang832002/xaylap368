@@ -1,14 +1,14 @@
 {
   "ma": "GY-0010",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)",
   "noiDung": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
-  "phienBanSua": null,
+  "phienBanSua": "3b62d6e",
   "soLanMoLai": 0,
   "lyDoMoLai": null,
   "haiLong": null,
@@ -42,5 +42,14 @@
       "tep": "tep/ccd46e1c-1797473180250_8705785122170034727_g531958728530072983_14b48274ed5cf896b0f4dc2dda2dff39.jpg"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-18T08:11:04.291Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Lỗi này các em đã báo trên Zalo hôm 17/12, anh đã cho sửa xong và bản sửa lên demo lúc 18:30 ngày 17/12. Ảnh các em gửi kèm là ảnh chụp trước giờ đó. Bây giờ mất sóng thì trang Lập nhật ký vẫn có đủ ô nhập và nút Lưu, nhật ký lưu trong máy và tự gửi lên khi có sóng lại. Các em thử lại giúp anh:\n1. Lúc còn mạng, đăng nhập kt.na01.gialap và mở trang Nhật ký của GLC-NA-01 một lần.\n2. Bật chế độ máy bay, vào Lập nhật ký, nhập rồi bấm Lưu.\n3. Tắt chế độ máy bay, chờ vài giây là nhật ký tự gửi lên.",
+      "tep": []
+    }
+  ]
 }

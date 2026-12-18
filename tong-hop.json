@@ -1,20 +1,12 @@
 {
-  "xuatLuc": "2026-12-18T07:56:03.564Z",
+  "xuatLuc": "2026-12-18T08:11:05.666Z",
   "soPhieu": 15,
   "canTraLoi": [
     "GY-0003",
     "GY-0004",
     "GY-0005",
     "GY-0006",
-    "GY-0007",
-    "GY-0008",
-    "GY-0009",
-    "GY-0010",
-    "GY-0011",
-    "GY-0012",
-    "GY-0013",
-    "GY-0014",
-    "GY-0015"
+    "GY-0007"
   ],
   "phieu": [
     {
@@ -61,49 +53,49 @@
     },
     {
       "ma": "GY-0008",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
     },
     {
       "ma": "GY-0009",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "8b. Lỗi - Ko ổn định ( mic ko ổn định, lúc nhận được lúc ko )"
     },
     {
       "ma": "GY-0010",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "8a. Lỗi (mất sóng - vào lập nhật ký -> ko thấy có nút LƯU)"
     },
     {
       "ma": "GY-0011",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "8d. Lỗi ko gửi được BÁO SỰ CỐ ( chọn lại sự cố -> chụp ảnh -> mô tả -> KO GỬI ĐƯỢC ) thông báo như ảnh"
     },
     {
       "ma": "GY-0012",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01"
     },
     {
       "ma": "GY-0013",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Lỗi Lập nhật ký hôm nay"
     },
     {
       "ma": "GY-0014",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "tài khoản này không được phân quyền xác nhận nhật ký"
     },
     {
       "ma": "GY-0015",
-      "trangThai": "MOI",
+      "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Sản lượng cần check không biết hiển thị ở mục nào?"
     }

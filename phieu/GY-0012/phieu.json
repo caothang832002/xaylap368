@@ -1,10 +1,10 @@
 {
   "ma": "GY-0012",
-  "canTraLoi": true,
+  "canTraLoi": false,
   "loai": "LOI",
   "tieuDe": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01",
   "noiDung": "Lỗi phân quyền - Giám đốc (tgd.cty.gialap) bị chặn không tạo được ghim lỗi trên Ảnh 360 ở dự án GL-CAU-01\r\n•\tTài khoản: tgd.cty.gialap (Ngô Hữu Quý — Ban giám đốc)\r\n•\tThao tác: Chọn dự án GL-CAU-01 → vào Ảnh 360 → mở thẻ Ghim lỗi & khắc phục.\r\n•\tHiện trạng: Khung Ghim lỗi & tạo phiếu khắc phục bị khóa và báo \"Bạn chỉ có quyền xem ghim lỗi trên ảnh 360 ở dự án này. Cần quyền mở tồn tại hiện trường để tạo ghim mới.\"",
-  "trangThai": "MOI",
+  "trangThai": "CHO_XAC_NHAN",
   "mucUuTien": "P3",
   "anhHuong": null,
   "coCachKhac": null,
@@ -36,5 +36,14 @@
       "tep": "tep/3903ad89-1797477651647_2291868637295223352_g531958728530072983_1478fc0b13228cb14101fa5d5956385a.jpg"
     }
   ],
-  "tin": []
+  "tin": [
+    {
+      "luc": "2026-12-18T08:11:04.300Z",
+      "tu": "TRO_LY_AI",
+      "nguoiViet": "Đội hỗ trợ (trợ lý AI)",
+      "noiBo": false,
+      "noiDung": "Chỗ này không phải lỗi các em ạ. Theo chính sách quyền hiện tại, Ban giám đốc chỉ xem ghim lỗi trên Ảnh 360, người tạo ghim là chỉ huy trưởng hoặc kỹ thuật hiện trường. Anh đã quyết giữ nguyên chính sách này. Tài liệu hướng dẫn kiểm thử Bài 8 bước 3 anh đã cho sửa: các em dùng tài khoản cht.gialap (chỉ huy trưởng dự án GL-CAU-01) để tạo ghim, các bước còn lại của Bài 8 vẫn dùng tgd.cty.gialap.",
+      "tep": []
+    }
+  ]
 }
