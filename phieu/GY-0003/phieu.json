@@ -1,0 +1,64 @@
+{
+  "ma": "GY-0003",
+  "canTraLoi": true,
+  "loai": "LOI",
+  "tieuDe": "Test 02 tài khoản kế toán trưởng",
+  "noiDung": "Test 02 tài khoản kế toán trưởng, các mục hiển thị theo hướng dẫn không đúng, màn hình thử nghiệm hiện các bước như bên dưới\r\nvới tài khoản ketoan.gialap không có dự án NA-01 không thể check theo tài liệu",
+  "trangThai": "MOI",
+  "mucUuTien": "P3",
+  "anhHuong": null,
+  "coCachKhac": null,
+  "phienBanSua": null,
+  "soLanMoLai": 0,
+  "lyDoMoLai": null,
+  "haiLong": null,
+  "nguoiGui": {
+    "hoTen": "Pháp chế giả lập",
+    "vaiTro": [
+      "PHAP_CHE"
+    ]
+  },
+  "nguCanh": {
+    "trang": "gop-y",
+    "duongDan": "https://368.bonben.us/#/gop-y",
+    "trinhDuyet": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "manHinh": "1920x993",
+    "phienBan": null
+  },
+  "taoLuc": "2026-12-18T07:25:21.400Z",
+  "hanTraLoi": "2026-12-19T07:25:00.000Z",
+  "hanSua": "2026-12-30T07:25:00.000Z",
+  "tep": [
+    {
+      "ten": "1797392371939_8716756741837910798_g531958728530072983_2e69374cfc0da57d9cee0664a8138232.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 107707,
+      "tep": "tep/d6241230-1797392371939_8716756741837910798_g531958728530072983_2e69374cfc0da57d9cee0664a8138232.jpg"
+    },
+    {
+      "ten": "1797392413957_8716756741837910798_g531958728530072983_ef1595e25bc59e776de4478bcd9b28c0.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 214642,
+      "tep": "tep/138b97d8-1797392413957_8716756741837910798_g531958728530072983_ef1595e25bc59e776de4478bcd9b28c0.jpg"
+    },
+    {
+      "ten": "1797392444969_8716756741837910798_g531958728530072983_ff043be75fe0f107f6b936fa7505414d.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 104080,
+      "tep": "tep/e339e613-1797392444969_8716756741837910798_g531958728530072983_ff043be75fe0f107f6b936fa7505414d.jpg"
+    },
+    {
+      "ten": "1797392650270_8716756741837910798_g531958728530072983_4d7cb656d8f83ca2fe1c5e5e390cf1e6.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 195811,
+      "tep": "tep/806fbb36-1797392650270_8716756741837910798_g531958728530072983_4d7cb656d8f83ca2fe1c5e5e390cf1e6.jpg"
+    },
+    {
+      "ten": "1797393144503_8716756741837910798_g531958728530072983_6cc8befd3ee02633772fbeea93ab61ad.jpg",
+      "loai": "image/jpeg",
+      "kichThuoc": 160972,
+      "tep": "tep/9c6cd949-1797393144503_8716756741837910798_g531958728530072983_6cc8befd3ee02633772fbeea93ab61ad.jpg"
+    }
+  ],
+  "tin": []
+}

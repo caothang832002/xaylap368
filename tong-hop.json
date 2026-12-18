@@ -1,7 +1,9 @@
 {
-  "xuatLuc": "2026-12-18T07:11:04.167Z",
-  "soPhieu": 2,
-  "canTraLoi": [],
+  "xuatLuc": "2026-12-18T07:26:04.285Z",
+  "soPhieu": 3,
+  "canTraLoi": [
+    "GY-0003"
+  ],
   "phieu": [
     {
       "ma": "GY-0001",
@@ -14,6 +16,12 @@
       "trangThai": "CHO_XAC_NHAN",
       "loai": "LOI",
       "tieuDe": "Một số lỗi khi giao việc"
+    },
+    {
+      "ma": "GY-0003",
+      "trangThai": "MOI",
+      "loai": "LOI",
+      "tieuDe": "Test 02 tài khoản kế toán trưởng"
     }
   ]
 }
